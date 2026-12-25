@@ -39,7 +39,7 @@ bool cScriptEntity::IsPlaying()
 INCLUDE_ASM("scripter/scriptentity", cScriptEntity_DetachEntity);
 #ifdef SKIP_ASM
 /**
- * Cuts the bound InSeq player entity (mpEntity) off from this script entity: cScriptPlayerEntity_SetEntityComm(entity,
+ * Cuts the bound InSeq player entity (mpEntity) off from this script entity: cScriptPlayerEntity::SetEntityComm(entity,
  * 0).
  *
  * Does nothing when no entity is bound.
@@ -94,7 +94,7 @@ void cScriptEntity::OnInSeqRelease(cScriptPlayerEntity* pEntity, int type)
 INCLUDE_ASM("scripter/scriptentity", cScriptEntity_PauseEntityScript);
 #ifdef SKIP_ASM
 /**
- * Pauses the script driving this entity: cScriptPlayerMain_Pause on the bound entity's owner player (mpOwner).
+ * Pauses the script driving this entity: cScriptPlayerMain::Pause on the bound entity's owner player (mpOwner).
  *
  * Does nothing when no entity is bound.
  */
@@ -111,7 +111,7 @@ void cScriptEntity::PauseEntityScript()
 INCLUDE_ASM("scripter/scriptentity", cScriptEntity_ResumeEntityScript);
 #ifdef SKIP_ASM
 /**
- * Resumes the script driving this entity: cScriptPlayerMain_Resume on the bound entity's owner player (mpOwner).
+ * Resumes the script driving this entity: cScriptPlayerMain::Resume on the bound entity's owner player (mpOwner).
  *
  * Does nothing when no entity is bound.
  */

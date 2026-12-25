@@ -68,7 +68,7 @@ INCLUDE_ASM("camera/script/scriptcontroller", addCamera__23cScriptCameraControll
 /**
  * Creates the camera algorithm for a script camera object and adds it to the controller.
  *
- * The kind (eScriptCameraKind, cScriptPlayerEntity_GetType on the object's data) picks a manual, target, subject or
+ * The kind (eScriptCameraKind, cScriptPlayerEntity::GetType on the object's data) picks a manual, target, subject or
  * algorithmic script camera algorithm; other kinds are ignored. The algorithm is bound to the object, stored at its
  * +0x1C, added as owned (cScriptCameraController::addAlgorithm, probably addAlgorithm) and the controller becomes active (+0x18 = 1).
  *

@@ -490,7 +490,7 @@ CHECK_OFFSET(tSSXHeaderCameraSubject, anchorPos, 0x20);
 CHECK_OFFSET(tSSXHeaderCameraSubject, subType, 0x21);
 CHECK_SIZE(tSSXHeaderCameraSubject, 0x24);
 
-// An SSX script entity's type (tInSeqEntityHeader::type, cScriptPlayerEntity_GetType). Names ours (On Tour's DWARF has
+// An SSX script entity's type (tInSeqEntityHeader::type, cScriptPlayerEntity::GetType). Names ours (On Tour's DWARF has
 // no such enum). [U] the camera code picks the header getter by it: 0 GetSSXCameraManualHeader, 1 ...TargetHeader,
 // 2 ...SubjectHeader, 3 ...AlgorithmicHeader (cScriptEntityCamera_OnInSeqLock, cScriptCameraController::addCamera,
 // cScriptObjCamera_CalculateBaseTransform_SE); cScriptObjCameraManager_IsMatchingEntity takes only type 4; the role

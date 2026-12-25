@@ -93,7 +93,7 @@ INCLUDE_ASM("scripter/scriptdbobject", GetSSXCameraManualHeader1);
 #ifdef SKIP_ASM
 /**
  * Returns the custom header of variation @p variationIndex of a camera script entity's script
- * (cScriptPlayerEntity_GetHeader).
+ * (cScriptPlayerEntity::GetHeader).
  *
  * @param pPlayer  the script entity player (a cScriptPlayerEntity)
  * @param variationIndex  the variation index
@@ -170,7 +170,7 @@ INCLUDE_ASM("scripter/scriptdbobject", GetSSXCameraTargetHeader1);
 #ifdef SKIP_ASM
 /**
  * Returns the custom header of variation @p variationIndex of a camera script entity's script
- * (cScriptPlayerEntity_GetHeader).
+ * (cScriptPlayerEntity::GetHeader).
  *
  * @param pPlayer  the script entity player (a cScriptPlayerEntity)
  * @param variationIndex  the variation index
@@ -247,7 +247,7 @@ INCLUDE_ASM("scripter/scriptdbobject", GetSSXCameraSubjectHeader1);
 #ifdef SKIP_ASM
 /**
  * Returns the custom header of variation @p variationIndex of a camera script entity's script
- * (cScriptPlayerEntity_GetHeader).
+ * (cScriptPlayerEntity::GetHeader).
  *
  * @param pPlayer  the script entity player (a cScriptPlayerEntity)
  * @param variationIndex  the variation index
@@ -323,7 +323,7 @@ INCLUDE_ASM("scripter/scriptdbobject", GetSSXCameraAlgorithmicHeader1);
 #ifdef SKIP_ASM
 /**
  * Returns the custom header of variation @p variationIndex of a camera script entity's script
- * (cScriptPlayerEntity_GetHeader).
+ * (cScriptPlayerEntity::GetHeader).
  *
  * @param pPlayer  the script entity player (a cScriptPlayerEntity)
  * @param variationIndex  the variation index
@@ -399,7 +399,7 @@ INCLUDE_ASM("scripter/scriptdbobject", GetSSXCameraManagerHeader1);
 #ifdef SKIP_ASM
 /**
  * Returns the custom header of variation @p variationIndex of a camera script entity's script
- * (cScriptPlayerEntity_GetHeader).
+ * (cScriptPlayerEntity::GetHeader).
  *
  * @param pPlayer  the script entity player (a cScriptPlayerEntity)
  * @param variationIndex  the variation index
@@ -471,7 +471,7 @@ INCLUDE_ASM("scripter/scriptdbobject", GetSSXActorHeader1__FPv);
 #ifdef SKIP_ASM
 /**
  * Returns the custom header of variation @p variationIndex of an actor script entity's script
- * (cScriptPlayerEntity_GetHeader).
+ * (cScriptPlayerEntity::GetHeader).
  *
  * @param pPlayer  the script entity player (a cScriptPlayerEntity)
  * @param variationIndex  the variation index

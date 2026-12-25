@@ -14,7 +14,7 @@
 #include "scripter/scanimmgr.h"
 
 //100%
-INCLUDE_ASM("inseq/scriptplayerchannel", cScriptPlayerChannelBlock_cScriptPlayerChannelBlock);
+INCLUDE_ASM("inseq/scriptplayerchannel", __25cScriptPlayerChannelBlock);
 #ifdef SKIP_ASM
 /**
  * Constructs a block channel: clears the data, owner, header, next-key, block-array and active-block fields.
@@ -46,17 +46,17 @@ cScriptPlayerChannelBlock::~cScriptPlayerChannelBlock()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("inseq/scriptplayerchannel", cScriptPlayerChannelBlock_Play);
+INCLUDE_ASM("inseq/scriptplayerchannel", Play__25cScriptPlayerChannelBlockPCcP19cScriptPlayerEntityRi);
 #ifdef SKIP_ASM
-extern "C" void cScriptPlayerChannelBlock_LoadNextScriptKey(cScriptPlayerChannelBlock* self);
+extern "C" void LoadNextScriptKey__25cScriptPlayerChannelBlock(cScriptPlayerChannelBlock* self);
 
 /**
  * Starts a block channel of an in-game script sequence and activates every key that starts at frame 0.
  *
  * Stores the data and owner; when the channel has keys it allocates data[1] active-key records of 0x1C bytes from
- * the owner's script heap (cScriptHeap_AllocMem, On Tour cScriptHeap::AllocMem), resets the index and starts at the first
+ * the owner's script heap (cScriptHeap::AllocMem, On Tour cScriptHeap::AllocMem), resets the index and starts at the first
  * key (data + 4). Each key whose start frame (+4) is 0 sets 0x4 in @p events and is activated
- * (cScriptPlayerChannelBlock_AddActiveKey, LoadNextScriptKey).
+ * (cScriptPlayerChannelBlock::AddActiveKey, LoadNextScriptKey).
  *
  * @param pScriptData  the channel's script data: key count, active-key count, keys
  * @param pOwner  the script player entity that owns the channel
@@ -87,7 +87,7 @@ bool cScriptPlayerChannelBlock::Play(const char* pScriptData, cScriptPlayerEntit
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("inseq/scriptplayerchannel", cScriptPlayerChannelBlock_Stop);
+INCLUDE_ASM("inseq/scriptplayerchannel", Stop__25cScriptPlayerChannelBlock);
 #ifdef SKIP_ASM
 /**
  * Stops a block channel: frees its active-key buffer to the owner's script heap and clears its state (only when it
@@ -114,7 +114,7 @@ void cScriptPlayerChannelBlock::Stop()
 #endif
 
 //100%
-INCLUDE_ASM("inseq/scriptplayerchannel", cScriptPlayerChannelBlock_Update);
+INCLUDE_ASM("inseq/scriptplayerchannel", Update__25cScriptPlayerChannelBlockffRi);
 #ifdef SKIP_ASM
 /**
  * Advances a block channel to a frame: drops active keys that have ended and activates every key that has started.
@@ -164,7 +164,7 @@ loop:
 #endif
 
 //100%
-INCLUDE_ASM("inseq/scriptplayerchannel", cScriptPlayerChannelBlock_GetNextKeyFrame);
+INCLUDE_ASM("inseq/scriptplayerchannel", GetNextKeyFrame__25cScriptPlayerChannelBlock);
 #ifdef SKIP_ASM
 struct sCacheTimeNode {
     char pad[0xC];
@@ -207,7 +207,7 @@ int cScriptPlayerChannelBlock::GetNextKeyFrame()
 #endif
 
 //100%
-INCLUDE_ASM("inseq/scriptplayerchannel", cScriptPlayerChannelBlock_AddActiveKey);
+INCLUDE_ASM("inseq/scriptplayerchannel", AddActiveKey__25cScriptPlayerChannelBlockP21tInSeqBlockChannelKey);
 #ifdef SKIP_ASM
 /**
  * Starts a block key: fills mpBlockArray[key track] from the key and pushes it on mpActiveBlockList.
@@ -238,7 +238,7 @@ tBlockEntry* cScriptPlayerChannelBlock::AddActiveKey(tInSeqBlockChannelKey* pKey
 #endif
 
 //100%
-INCLUDE_ASM("inseq/scriptplayerchannel", cScriptPlayerChannelBlock_LoadNextScriptKey);
+INCLUDE_ASM("inseq/scriptplayerchannel", LoadNextScriptKey__25cScriptPlayerChannelBlock);
 #ifdef SKIP_ASM
 /**
  * Steps mpNextKey to the following key (each key starts with its size), or to 0 after the header's last key.
@@ -259,7 +259,7 @@ void cScriptPlayerChannelBlock::LoadNextScriptKey()
 #endif
 
 //100%
-INCLUDE_ASM("inseq/scriptplayerchannel", cScriptPlayerChannelEvent_cScriptPlayerChannelEvent);
+INCLUDE_ASM("inseq/scriptplayerchannel", __25cScriptPlayerChannelEvent);
 #ifdef SKIP_ASM
 /**
  * Constructs an event channel: clears the data, owner, header, next-key and event-array fields, mNumActiveEvents
@@ -292,17 +292,17 @@ cScriptPlayerChannelEvent::~cScriptPlayerChannelEvent()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("inseq/scriptplayerchannel", cScriptPlayerChannelEvent_Play);
+INCLUDE_ASM("inseq/scriptplayerchannel", Play__25cScriptPlayerChannelEventPCcP19cScriptPlayerEntityRi);
 #ifdef SKIP_ASM
-extern "C" tEventEntry* cScriptPlayerChannelEvent_AddActiveKey(cScriptPlayerChannelEvent* self,
+extern "C" tEventEntry* AddActiveKey__25cScriptPlayerChannelEventP21tInSeqEventChannelKey(cScriptPlayerChannelEvent* self,
                                                                tInSeqEventChannelKey* rec);
-extern "C" void cScriptPlayerChannelEvent_LoadNextScriptKey(cScriptPlayerChannelEvent* self);
+extern "C" void LoadNextScriptKey__25cScriptPlayerChannelEvent(cScriptPlayerChannelEvent* self);
 
 /**
  * Starts an event channel of an in-game script sequence and fires every event key at frame 0.
  *
  * Stores the data and owner; when the channel has keys it allocates data[1] records of 8 bytes from the owner's
- * script heap (cScriptHeap_AllocMem), resets the index and starts at the first key (data + 4). Each key whose frame (+2)
+ * script heap (cScriptHeap::AllocMem), resets the index and starts at the first key (data + 4). Each key whose frame (+2)
  * is 0 sets 0x10 in @p events and is fired (AddActiveKey, LoadNextScriptKey); the last-fired frame (+0x24) is reset
  * each time.
  *
@@ -336,7 +336,7 @@ bool cScriptPlayerChannelEvent::Play(const char* pScriptData, cScriptPlayerEntit
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("inseq/scriptplayerchannel", cScriptPlayerChannelEvent_Stop);
+INCLUDE_ASM("inseq/scriptplayerchannel", Stop__25cScriptPlayerChannelEvent);
 #ifdef SKIP_ASM
 /**
  * Stops an event channel: frees its key buffer to the owner's script heap and clears its state (only when it has an
@@ -363,7 +363,7 @@ void cScriptPlayerChannelEvent::Stop()
 #endif
 
 //100%
-INCLUDE_ASM("inseq/scriptplayerchannel", cScriptPlayerChannelEvent_Update);
+INCLUDE_ASM("inseq/scriptplayerchannel", Update__25cScriptPlayerChannelEventffRi);
 #ifdef SKIP_ASM
 /**
  * Advances an event channel to a frame and fires every event key that has been reached.
@@ -394,7 +394,7 @@ bool cScriptPlayerChannelEvent::Update(float currFrameNum, float frameDelta, int
 #endif
 
 //100%
-INCLUDE_ASM("inseq/scriptplayerchannel", cScriptPlayerChannelEvent_GetNextKeyFrame);
+INCLUDE_ASM("inseq/scriptplayerchannel", GetNextKeyFrame__25cScriptPlayerChannelEvent);
 #ifdef SKIP_ASM
 /**
  * Returns the frame of the event channel's next pending key.
@@ -419,7 +419,7 @@ int cScriptPlayerChannelEvent::GetNextKeyFrame()
 #endif
 
 //100%
-INCLUDE_ASM("inseq/scriptplayerchannel", cScriptPlayerChannelEvent_AddActiveKey);
+INCLUDE_ASM("inseq/scriptplayerchannel", AddActiveKey__25cScriptPlayerChannelEventP21tInSeqEventChannelKey);
 #ifdef SKIP_ASM
 /**
  * Fires an event key: fills mpEventArray[mNumActiveEvents] with the key's id and its payload (the bytes after the
@@ -442,7 +442,7 @@ tEventEntry* cScriptPlayerChannelEvent::AddActiveKey(tInSeqEventChannelKey* rec)
 #endif
 
 //100%
-INCLUDE_ASM("inseq/scriptplayerchannel", cScriptPlayerChannelEvent_LoadNextScriptKey);
+INCLUDE_ASM("inseq/scriptplayerchannel", LoadNextScriptKey__25cScriptPlayerChannelEvent);
 #ifdef SKIP_ASM
 /**
  * Steps mpNextKey to the following key (each key starts with its size), or to 0 after the header's last key.
@@ -463,7 +463,7 @@ void cScriptPlayerChannelEvent::LoadNextScriptKey()
 #endif
 
 //100%
-INCLUDE_ASM("inseq/scriptplayerchannel", cScriptPlayerChannelObject_cScriptPlayerChannelObject);
+INCLUDE_ASM("inseq/scriptplayerchannel", __26cScriptPlayerChannelObject);
 #ifdef SKIP_ASM
 /**
  * Constructs an object channel: clears the data, owner, header, next-key, object-array and active-object fields.
@@ -495,17 +495,17 @@ cScriptPlayerChannelObject::~cScriptPlayerChannelObject()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("inseq/scriptplayerchannel", cScriptPlayerChannelObject_Play);
+INCLUDE_ASM("inseq/scriptplayerchannel", Play__26cScriptPlayerChannelObjectPCcP19cScriptPlayerEntityRi);
 #ifdef SKIP_ASM
-extern "C" void cScriptPlayerChannelObject_LoadNextScriptKey(cScriptPlayerChannelObject* self);
+extern "C" void LoadNextScriptKey__26cScriptPlayerChannelObject(cScriptPlayerChannelObject* self);
 
 /**
  * Starts an object channel of an in-game script sequence and activates every key that starts at frame 0.
  *
  * Stores the data and owner; when the channel has keys it allocates data[1] active-key records of 0x24 bytes from
- * the owner's script heap (cScriptHeap_AllocMem; an empty loop over them follows), resets the index and starts at the
+ * the owner's script heap (cScriptHeap::AllocMem; an empty loop over them follows), resets the index and starts at the
  * first key. Each key whose start frame (+4) is 0 sets 0x1 in @p events and is activated
- * (cScriptPlayerChannelObject_AddActiveKey, LoadNextScriptKey).
+ * (cScriptPlayerChannelObject::AddActiveKey, LoadNextScriptKey).
  *
  * @param pScriptData  the channel's script data: key count, active-key count, keys
  * @param pOwner  the script player entity that owns the channel
@@ -538,7 +538,7 @@ bool cScriptPlayerChannelObject::Play(const char* pScriptData, cScriptPlayerEnti
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("inseq/scriptplayerchannel", cScriptPlayerChannelObject_Stop);
+INCLUDE_ASM("inseq/scriptplayerchannel", Stop__26cScriptPlayerChannelObject);
 #ifdef SKIP_ASM
 /**
  * Stops an object channel: frees its active-key buffer to the owner's script heap and clears its state (only when
@@ -565,7 +565,7 @@ void cScriptPlayerChannelObject::Stop()
 #endif
 
 //100%
-INCLUDE_ASM("inseq/scriptplayerchannel", cScriptPlayerChannelObject_Update);
+INCLUDE_ASM("inseq/scriptplayerchannel", Update__26cScriptPlayerChannelObjectffRi);
 #ifdef SKIP_ASM
 /**
  * Advances an object channel to a frame: moves active keys on, drops ended ones and activates every key that has
@@ -622,7 +622,7 @@ loop:
 #endif
 
 //100%
-INCLUDE_ASM("inseq/scriptplayerchannel", cScriptPlayerChannelObject_GetNextKeyFrame);
+INCLUDE_ASM("inseq/scriptplayerchannel", GetNextKeyFrame__26cScriptPlayerChannelObject);
 #ifdef SKIP_ASM
 struct sCacheTimeNode2 {
     char pad[0x8];
@@ -665,7 +665,7 @@ int cScriptPlayerChannelObject::GetNextKeyFrame()
 #endif
 
 //100%
-INCLUDE_ASM("inseq/scriptplayerchannel", cScriptPlayerChannelObject_AddActiveKey);
+INCLUDE_ASM("inseq/scriptplayerchannel", AddActiveKey__26cScriptPlayerChannelObjectP22tInSeqObjectChannelKey);
 #ifdef SKIP_ASM
 /**
  * Starts an object key: fills mpObjectArray[key track] from the key and pushes it on mpActiveObjectList.
@@ -698,7 +698,7 @@ tObjectEntry* cScriptPlayerChannelObject::AddActiveKey(tInSeqObjectChannelKey* p
 #endif
 
 //100%
-INCLUDE_ASM("inseq/scriptplayerchannel", cScriptPlayerChannelObject_LoadNextScriptKey);
+INCLUDE_ASM("inseq/scriptplayerchannel", LoadNextScriptKey__26cScriptPlayerChannelObject);
 #ifdef SKIP_ASM
 /**
  * Steps mpNextKey to the following key (each key starts with its size), or to 0 after the header's last key.

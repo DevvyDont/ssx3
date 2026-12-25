@@ -1151,7 +1151,8 @@ INCLUDE_ASM("scripter/nislist", tNISList_OnScriptUpdate);
  * Per-frame script callback: starts the transition to the next NIS once the playing script nears its end.
  *
  * Only for the list's own script player (tNISList_IsPlayingScriptOwner, On Tour IsPlayingScriptOwner) on the cut-scene
- * list (+0x4) and while the player's +0x1C word is 0: when the updates left (cScriptPlayerMain_GetNumUpdatesToEndLeft()
+ * list (+0x4) and while the player's +0x1C word is 0: when the updates left
+ * (cScriptPlayerMain::GetNumUpdatesToEndLeft()
  * + 1) drop to the script header's next-transition in-frame count (short at +0x12 of GetSSXScriptHeader's header),
  * calls tNISList_DoTransitionToNext (On Tour DoTransitionToNext). The current frame and frame delta that On Tour passes
  * are not declared (unused).

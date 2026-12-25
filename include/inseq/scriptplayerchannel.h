@@ -3,9 +3,10 @@
 #pragma interface
 
 // The in-game sequence (InSeq) script player's channels: one per animated channel of a script entity, created by the
-// entity's Play (cScriptPlayerEntity_SetupPlay) by channel type from the entity's heap: 0 spline, 1 object, 2 block, 3 event
-// (operator_new3(size, heap) + constructor). Each channel has a vtable (slots 1..10: Play, Stop, Update, GetValue,
-// GetCustom, GetNextKeyFrame, GetType, GetOwner, IsPlaying, destructor; the spline channel has no destructor slot).
+// entity's Play (cScriptPlayerEntity::SetupPlay) by channel type from the entity's heap: 0 spline, 1 object, 2 block, 3 event
+// (cScriptMemOp::operator new(size, heap) + constructor). Each channel has a vtable (slots 1..10: Play, Stop, Update,
+// GetValue, GetCustom, GetNextKeyFrame, GetType, GetOwner, IsPlaying, destructor; the spline channel has no destructor
+// slot).
 // EA's source: z:/main/game/source/inseq/all_in_one_inseq.cpp in SSX On Tour's DWARF (the July 2003 preview has no
 // assert for these classes), hence inseq/. Retail code: unit inseq/scriptplayerchannel 0x002725B8-0x002738F8 plus the
 // out-of-line accessors at 0x002752F0-0x002753A8.
@@ -13,8 +14,8 @@
 // Base cScriptPlayerChannel (abstract; no retail vtable of its own seen) over the empty cScriptMemOp. On Tour's base
 // is only a vptr (size 4) and every derived member there is 4 bytes lower than here: g++ 2.95 gives the empty
 // cScriptMemOp base a word at 0x0, so the vptr is at 0x4 [R] (every constructor stores its vtable at +4, and the
-// virtual calls in cScriptPlayerEntity_SetupPlay / _Stop / _Restart load it from +4). Sizes [R]:
-// cScriptPlayerEntity_SetupPlay allocates 0x28 (spline), 0x28 (object), 0x2C (block), 0x28 (event); On Tour
+// virtual calls in cScriptPlayerEntity::SetupPlay / _Stop / _Restart load it from +4). Sizes [R]:
+// cScriptPlayerEntity::SetupPlay allocates 0x28 (spline), 0x28 (object), 0x2C (block), 0x28 (event); On Tour
 // 0x24/0x24/0x28/0x24.
 //
 // Real C++ classes (`#pragma interface`: no unit emits their vtables; the equates bind g++'s names to the retail
@@ -50,8 +51,8 @@ enum eChannelType {
 // The abstract base, as seen through a channel pointer of unknown type (e.g. the entity's channel array). g++ 2.95
 // puts the vptr after the empty cScriptMemOp base's word, at 0x4, where [R] every constructor stores its vtable.
 // Slots [O] (On Tour's order, names, parameters and return types; int& events as int*); [U]
-// cScriptPlayerEntity_SetupPlay / _Restart call Play, _Restart Stop, _DoFrameUpdate Update, _Update GetNextKeyFrame.
-// Slot 10 is the object, block and event channels' own virtual destructor (cScriptPlayerEntity_Stop deletes them
+// cScriptPlayerEntity::SetupPlay / _Restart call Play, _Restart Stop, _DoFrameUpdate Update, _Update GetNextKeyFrame.
+// Slot 10 is the object, block and event channels' own virtual destructor (cScriptPlayerEntity::Stop deletes them
 // through it); the base declares none (On Tour lists no ~cScriptPlayerChannel; the spline channel has none).
 struct cScriptPlayerChannel : public cScriptMemOp {
     // 0x000: the empty cScriptMemOp base's word; 0x004: the vptr
@@ -67,9 +68,9 @@ struct cScriptPlayerChannel : public cScriptMemOp {
     virtual bool IsPlaying() = 0;                                                             // 9
 };
 
-// cScriptPlayerChannelSpline: size 0x28 [R] (cScriptPlayerEntity_SetupPlay allocates 0x28); GetType() = 0;
+// cScriptPlayerChannelSpline: size 0x28 [R] (cScriptPlayerEntity::SetupPlay allocates 0x28); GetType() = 0;
 // vtable cScriptPlayerChannelSpline_vtbl (0x00481A10),
-// constructor cScriptPlayerChannelSpline_cScriptPlayerChannelSpline, no destructor.
+// constructor cScriptPlayerChannelSpline::cScriptPlayerChannelSpline, no destructor.
 struct cScriptPlayerChannelSpline : public cScriptPlayerChannel {
     // --- cScriptPlayerChannel (see above): 0x000 cScriptMemOp, 0x004 the vptr
     const char* mpData;            // 0x008 [O]; [U] Play stores the script data; IsPlaying = (mpData != 0); Stop
@@ -79,7 +80,7 @@ struct cScriptPlayerChannelSpline : public cScriptPlayerChannel {
                                    //       *(*(owner + 8) + 8) + 8
     // --- cScriptPlayerChannelSpline
     tInSeqSplineChannelHeader* mpHeader; // 0x010 [O]; [U] Play stores the data; header[0] (a word) = key count
-    tInSeqSplineChannelKey* mpCurrKey; // 0x014 [O]; [U] Play: data + 4; Update (cScriptPlayerChannelSpline_Update) advances it to
+    tInSeqSplineChannelKey* mpCurrKey; // 0x014 [O]; [U] Play: data + 4; Update (cScriptPlayerChannelSpline::Update) advances it to
                                    //       mpNextKey
     unsigned int mCurrKeyIndex;    // 0x018 [O]; [U] Play 0; Update ++ it, compares it with header[0] - 1
     float mCurrKeyValue;           // 0x01C [O]; [U] Play/Update store the evaluated cubic (GetCubicSplineValue) with swc1;
@@ -90,24 +91,22 @@ struct cScriptPlayerChannelSpline : public cScriptPlayerChannel {
                                    //       when it is 0
 
     // Methods bound to their retail symbols by asm labels; the virtuals override cScriptPlayerChannel's slots.
-    cScriptPlayerChannelSpline() __asm__("cScriptPlayerChannelSpline_cScriptPlayerChannelSpline");
-    virtual bool Play(const char* pScriptData, cScriptPlayerEntity* pOwner, int& events)
-        __asm__("cScriptPlayerChannelSpline_Play");  // 1
-    virtual void Stop() __asm__("cScriptPlayerChannelSpline_Stop__FPv");  // 2
-    virtual bool Update(float currFrameNum, float frameDelta, int& events)
-        __asm__("cScriptPlayerChannelSpline_Update");  // 3
-    virtual void* GetValue() __asm__("cScriptPlayerChannelSpline_GetValue__FPv");  // 4
-    virtual void* GetCustom() __asm__("cScriptPlayerChannelSpline_GetCustom__FPv");  // 5
-    virtual int GetNextKeyFrame() __asm__("cScriptPlayerChannelSpline_GetNextKeyFrame__FPv");  // 6
-    virtual eChannelType GetType() __asm__("cScriptPlayerChannelSpline_GetType__FPv");  // 7
-    virtual cScriptPlayerEntity* GetOwner() __asm__("cScriptPlayerChannelSpline_GetOwner__FPv");  // 8
-    virtual bool IsPlaying() __asm__("cScriptPlayerChannelSpline_IsPlaying__FPv");  // 9
+    cScriptPlayerChannelSpline();
+    virtual bool Play(const char* pScriptData, cScriptPlayerEntity* pOwner, int& events);  // 1
+    virtual void Stop();  // 2
+    virtual bool Update(float currFrameNum, float frameDelta, int& events);  // 3
+    virtual void* GetValue();  // 4
+    virtual void* GetCustom();  // 5
+    virtual int GetNextKeyFrame();  // 6
+    virtual eChannelType GetType();  // 7
+    virtual cScriptPlayerEntity* GetOwner();  // 8
+    virtual bool IsPlaying();  // 9
 };
 RETAIL_VTABLE_ALIAS("_vt$26cScriptPlayerChannelSpline", "cScriptPlayerChannelSpline_vtbl")
 
-// cScriptPlayerChannelObject: size 0x28 [R] (cScriptPlayerEntity_SetupPlay allocates 0x28); GetType() = 1;
+// cScriptPlayerChannelObject: size 0x28 [R] (cScriptPlayerEntity::SetupPlay allocates 0x28); GetType() = 1;
 // vtable cScriptPlayerChannelObject_vtbl (0x004818F0),
-// constructor cScriptPlayerChannelObject_cScriptPlayerChannelObject, destructor _$_26cScriptPlayerChannelObject.
+// constructor cScriptPlayerChannelObject::cScriptPlayerChannelObject, destructor _$_26cScriptPlayerChannelObject.
 struct cScriptPlayerChannelObject : public cScriptPlayerChannel {
     // --- cScriptPlayerChannel (see above): 0x000 cScriptMemOp, 0x004 the vptr
     const char* mpData;            // 0x008 [O]; [U] Play stores the script data; IsPlaying = (mpData != 0); Stop
@@ -118,36 +117,34 @@ struct cScriptPlayerChannelObject : public cScriptPlayerChannel {
     // --- cScriptPlayerChannelObject
     tInSeqObjectChannelHeader* mpHeader; // 0x010 [O]; [U] Play stores the data; header[0] = key count, header[1] =
                                    //       object count
-    tInSeqObjectChannelKey* mpNextKey; // 0x014 [O]; [U] Play: data + 4; cScriptPlayerChannelObject_LoadNextScriptKey steps it
-    int mNextKeyIndex;             // 0x018 [O]; [U] cScriptPlayerChannelObject_LoadNextScriptKey counts it
+    tInSeqObjectChannelKey* mpNextKey; // 0x014 [O]; [U] Play: data + 4; cScriptPlayerChannelObject::LoadNextScriptKey steps it
+    int mNextKeyIndex;             // 0x018 [O]; [U] cScriptPlayerChannelObject::LoadNextScriptKey counts it
     tObjectEntry* mpObjectArray;   // 0x01C [O]; [U] Play allocates header[1] x 0x24 (tObjectEntry); Stop frees it;
-                                   //       cScriptPlayerChannelObject_AddActiveKey indexes it
-    tObjectEntry* mpActiveObjectList; // 0x020 [O]; [U] cScriptPlayerChannelObject_AddActiveKey pushes onto it; Update
-                                   //       (cScriptPlayerChannelObject_Update) unlinks ended entries; GetCustom returns it
+                                   //       cScriptPlayerChannelObject::AddActiveKey indexes it
+    tObjectEntry* mpActiveObjectList; // 0x020 [O]; [U] cScriptPlayerChannelObject::AddActiveKey pushes onto it; Update
+                                   //       (cScriptPlayerChannelObject::Update) unlinks ended entries; GetCustom returns it
     int mNumActiveObjects;         // 0x024 [O]; [U] ++ by AddActiveKey, -- by Update; GetValue returns its address
 
     // Methods bound to their retail symbols by asm labels; the virtuals override cScriptPlayerChannel's slots.
-    cScriptPlayerChannelObject() __asm__("cScriptPlayerChannelObject_cScriptPlayerChannelObject");
+    cScriptPlayerChannelObject();
     virtual ~cScriptPlayerChannelObject();  // 10 (_$_26cScriptPlayerChannelObject)
-    virtual bool Play(const char* pScriptData, cScriptPlayerEntity* pOwner, int& events)
-        __asm__("cScriptPlayerChannelObject_Play");  // 1
-    virtual void Stop() __asm__("cScriptPlayerChannelObject_Stop");  // 2
-    virtual bool Update(float currFrameNum, float frameDelta, int& events)
-        __asm__("cScriptPlayerChannelObject_Update");  // 3
-    virtual void* GetValue() __asm__("cScriptPlayerChannelObject_GetValue__FPv");  // 4
-    virtual void* GetCustom() __asm__("cScriptPlayerChannelObject_GetCustom__FPv");  // 5
-    virtual int GetNextKeyFrame() __asm__("cScriptPlayerChannelObject_GetNextKeyFrame");  // 6
-    virtual eChannelType GetType() __asm__("cScriptPlayerChannelObject_GetType__FPv");  // 7
-    virtual cScriptPlayerEntity* GetOwner() __asm__("cScriptPlayerChannelObject_GetOwner__FPv");  // 8
-    virtual bool IsPlaying() __asm__("cScriptPlayerChannelObject_IsPlaying__FPv");  // 9
-    tObjectEntry* AddActiveKey(tInSeqObjectChannelKey* pKey) __asm__("cScriptPlayerChannelObject_AddActiveKey");
-    void LoadNextScriptKey() __asm__("cScriptPlayerChannelObject_LoadNextScriptKey");
+    virtual bool Play(const char* pScriptData, cScriptPlayerEntity* pOwner, int& events);  // 1
+    virtual void Stop();  // 2
+    virtual bool Update(float currFrameNum, float frameDelta, int& events);  // 3
+    virtual void* GetValue();  // 4
+    virtual void* GetCustom();  // 5
+    virtual int GetNextKeyFrame();  // 6
+    virtual eChannelType GetType();  // 7
+    virtual cScriptPlayerEntity* GetOwner();  // 8
+    virtual bool IsPlaying();  // 9
+    tObjectEntry* AddActiveKey(tInSeqObjectChannelKey* pKey);
+    void LoadNextScriptKey();
 };
 RETAIL_VTABLE_ALIAS("_vt$26cScriptPlayerChannelObject", "cScriptPlayerChannelObject_vtbl")
 
-// cScriptPlayerChannelBlock: size 0x2C [R] (cScriptPlayerEntity_SetupPlay allocates 0x2C); GetType() = 2;
+// cScriptPlayerChannelBlock: size 0x2C [R] (cScriptPlayerEntity::SetupPlay allocates 0x2C); GetType() = 2;
 // vtable cScriptPlayerChannelBlock_vtbl (0x004819B0),
-// constructor cScriptPlayerChannelBlock_cScriptPlayerChannelBlock, destructor _$_25cScriptPlayerChannelBlock.
+// constructor cScriptPlayerChannelBlock::cScriptPlayerChannelBlock, destructor _$_25cScriptPlayerChannelBlock.
 struct cScriptPlayerChannelBlock : public cScriptPlayerChannel {
     // --- cScriptPlayerChannel (see above): 0x000 cScriptMemOp, 0x004 the vptr
     const char* mpData;            // 0x008 [O]; [U] Play stores the script data; IsPlaying = (mpData != 0); Stop
@@ -158,39 +155,37 @@ struct cScriptPlayerChannelBlock : public cScriptPlayerChannel {
     // --- cScriptPlayerChannelBlock
     tInSeqBlockChannelHeader* mpHeader; // 0x010 [O]; [U] Play stores the data; header[0] = key count, header[1] =
                                    //       block count
-    tInSeqBlockChannelKey* mpNextKey; // 0x014 [O]; [U] Play: data + 4; cScriptPlayerChannelBlock_LoadNextScriptKey steps it by
+    tInSeqBlockChannelKey* mpNextKey; // 0x014 [O]; [U] Play: data + 4; cScriptPlayerChannelBlock::LoadNextScriptKey steps it by
                                    //       the key's size (0 at the end)
-    int mNextKeyIndex;             // 0x018 [O]; [U] cScriptPlayerChannelBlock_LoadNextScriptKey counts it up to header[0] - 1
+    int mNextKeyIndex;             // 0x018 [O]; [U] cScriptPlayerChannelBlock::LoadNextScriptKey counts it up to header[0] - 1
     tInSeqBlock* mpDataArray;      // 0x01C [O]; no retail access seen (the ctor and Stop skip it: placed by the
                                    //       order)
     tBlockEntry* mpBlockArray;     // 0x020 [O]; [U] Play allocates header[1] x 0x1C (tBlockEntry) from the owner's
-                                   //       heap; Stop frees it; cScriptPlayerChannelBlock_AddActiveKey indexes it
-    tBlockEntry* mpActiveBlockList; // 0x024 [O]; [U] cScriptPlayerChannelBlock_AddActiveKey pushes onto it; Update
-                                   //       (cScriptPlayerChannelBlock_Update) unlinks ended entries; GetCustom returns it
+                                   //       heap; Stop frees it; cScriptPlayerChannelBlock::AddActiveKey indexes it
+    tBlockEntry* mpActiveBlockList; // 0x024 [O]; [U] cScriptPlayerChannelBlock::AddActiveKey pushes onto it; Update
+                                   //       (cScriptPlayerChannelBlock::Update) unlinks ended entries; GetCustom returns it
     int mNumActiveBlocks;          // 0x028 [O]; [U] ++ by AddActiveKey, -- by Update; GetValue returns its address
 
     // Methods bound to their retail symbols by asm labels; the virtuals override cScriptPlayerChannel's slots.
-    cScriptPlayerChannelBlock() __asm__("cScriptPlayerChannelBlock_cScriptPlayerChannelBlock");
+    cScriptPlayerChannelBlock();
     virtual ~cScriptPlayerChannelBlock();  // 10 (_$_25cScriptPlayerChannelBlock)
-    virtual bool Play(const char* pScriptData, cScriptPlayerEntity* pOwner, int& events)
-        __asm__("cScriptPlayerChannelBlock_Play");  // 1
-    virtual void Stop() __asm__("cScriptPlayerChannelBlock_Stop");  // 2
-    virtual bool Update(float currFrameNum, float frameDelta, int& events)
-        __asm__("cScriptPlayerChannelBlock_Update");  // 3
-    virtual void* GetValue() __asm__("cScriptPlayerChannelBlock_GetValue__FPv");  // 4
-    virtual void* GetCustom() __asm__("cScriptPlayerChannelBlock_GetCustom__FPv");  // 5
-    virtual int GetNextKeyFrame() __asm__("cScriptPlayerChannelBlock_GetNextKeyFrame");  // 6
-    virtual eChannelType GetType() __asm__("cScriptPlayerChannelBlock_GetType__FPv");  // 7
-    virtual cScriptPlayerEntity* GetOwner() __asm__("cScriptPlayerChannelBlock_GetOwner__FPv");  // 8
-    virtual bool IsPlaying() __asm__("cScriptPlayerChannelBlock_IsPlaying__FPv");  // 9
-    tBlockEntry* AddActiveKey(tInSeqBlockChannelKey* pKey) __asm__("cScriptPlayerChannelBlock_AddActiveKey");
-    void LoadNextScriptKey() __asm__("cScriptPlayerChannelBlock_LoadNextScriptKey");
+    virtual bool Play(const char* pScriptData, cScriptPlayerEntity* pOwner, int& events);  // 1
+    virtual void Stop();  // 2
+    virtual bool Update(float currFrameNum, float frameDelta, int& events);  // 3
+    virtual void* GetValue();  // 4
+    virtual void* GetCustom();  // 5
+    virtual int GetNextKeyFrame();  // 6
+    virtual eChannelType GetType();  // 7
+    virtual cScriptPlayerEntity* GetOwner();  // 8
+    virtual bool IsPlaying();  // 9
+    tBlockEntry* AddActiveKey(tInSeqBlockChannelKey* pKey);
+    void LoadNextScriptKey();
 };
 RETAIL_VTABLE_ALIAS("_vt$25cScriptPlayerChannelBlock", "cScriptPlayerChannelBlock_vtbl")
 
-// cScriptPlayerChannelEvent: size 0x28 [R] (cScriptPlayerEntity_SetupPlay allocates 0x28); GetType() = 3;
+// cScriptPlayerChannelEvent: size 0x28 [R] (cScriptPlayerEntity::SetupPlay allocates 0x28); GetType() = 3;
 // vtable cScriptPlayerChannelEvent_vtbl (0x00481950),
-// constructor cScriptPlayerChannelEvent_cScriptPlayerChannelEvent, destructor _$_25cScriptPlayerChannelEvent.
+// constructor cScriptPlayerChannelEvent::cScriptPlayerChannelEvent, destructor _$_25cScriptPlayerChannelEvent.
 struct cScriptPlayerChannelEvent : public cScriptPlayerChannel {
     // --- cScriptPlayerChannel (see above): 0x000 cScriptMemOp, 0x004 the vptr
     const char* mpData;            // 0x008 [O]; [U] Play stores the script data; IsPlaying = (mpData != 0); Stop
@@ -201,31 +196,29 @@ struct cScriptPlayerChannelEvent : public cScriptPlayerChannel {
     // --- cScriptPlayerChannelEvent
     tInSeqEventChannelHeader* mpHeader; // 0x010 [O]; [U] Play stores the data; header[0] = key count, header[1] =
                                    //       event count
-    tInSeqEventChannelKey* mpNextKey; // 0x014 [O]; [U] Play: data + 4; cScriptPlayerChannelEvent_LoadNextScriptKey steps it
-    int mNextKeyIndex;             // 0x018 [O]; [U] cScriptPlayerChannelEvent_LoadNextScriptKey counts it
+    tInSeqEventChannelKey* mpNextKey; // 0x014 [O]; [U] Play: data + 4; cScriptPlayerChannelEvent::LoadNextScriptKey steps it
+    int mNextKeyIndex;             // 0x018 [O]; [U] cScriptPlayerChannelEvent::LoadNextScriptKey counts it
     tEventEntry* mpEventArray;     // 0x01C [O]; [U] Play allocates header[1] x 8 (tEventEntry); Stop frees it;
-                                   //       cScriptPlayerChannelEvent_AddActiveKey fills entry [mNumActiveEvents]; GetCustom returns it
-    int mNumActiveEvents;          // 0x020 [O]; [U] cScriptPlayerChannelEvent_AddActiveKey ++; Update (cScriptPlayerChannelEvent_Update) resets it to 0 on a new
+                                   //       cScriptPlayerChannelEvent::AddActiveKey fills entry [mNumActiveEvents]; GetCustom returns it
+    int mNumActiveEvents;          // 0x020 [O]; [U] cScriptPlayerChannelEvent::AddActiveKey ++; Update (cScriptPlayerChannelEvent::Update) resets it to 0 on a new
                                    //       frame; GetValue returns its address
     float mEventFrame;             // 0x024 [O]; [U] Update compares/stores it as a float (lwc1/swc1); Play and Stop
                                    //       store 0 with sw $zero
 
     // Methods bound to their retail symbols by asm labels; the virtuals override cScriptPlayerChannel's slots.
-    cScriptPlayerChannelEvent() __asm__("cScriptPlayerChannelEvent_cScriptPlayerChannelEvent");
+    cScriptPlayerChannelEvent();
     virtual ~cScriptPlayerChannelEvent();  // 10 (_$_25cScriptPlayerChannelEvent)
-    virtual bool Play(const char* pScriptData, cScriptPlayerEntity* pOwner, int& events)
-        __asm__("cScriptPlayerChannelEvent_Play");  // 1
-    virtual void Stop() __asm__("cScriptPlayerChannelEvent_Stop");  // 2
-    virtual bool Update(float currFrameNum, float frameDelta, int& events)
-        __asm__("cScriptPlayerChannelEvent_Update");  // 3
-    virtual void* GetValue() __asm__("cScriptPlayerChannelEvent_GetValue__FPv");  // 4
-    virtual void* GetCustom() __asm__("cScriptPlayerChannelEvent_GetCustom__FPv");  // 5
-    virtual int GetNextKeyFrame() __asm__("cScriptPlayerChannelEvent_GetNextKeyFrame");  // 6
-    virtual eChannelType GetType() __asm__("cScriptPlayerChannelEvent_GetType__FPv");  // 7
-    virtual cScriptPlayerEntity* GetOwner() __asm__("cScriptPlayerChannelEvent_GetOwner__FPv");  // 8
-    virtual bool IsPlaying() __asm__("cScriptPlayerChannelEvent_IsPlaying__FPv");  // 9
-    tEventEntry* AddActiveKey(tInSeqEventChannelKey* rec) __asm__("cScriptPlayerChannelEvent_AddActiveKey");
-    void LoadNextScriptKey() __asm__("cScriptPlayerChannelEvent_LoadNextScriptKey");
+    virtual bool Play(const char* pScriptData, cScriptPlayerEntity* pOwner, int& events);  // 1
+    virtual void Stop();  // 2
+    virtual bool Update(float currFrameNum, float frameDelta, int& events);  // 3
+    virtual void* GetValue();  // 4
+    virtual void* GetCustom();  // 5
+    virtual int GetNextKeyFrame();  // 6
+    virtual eChannelType GetType();  // 7
+    virtual cScriptPlayerEntity* GetOwner();  // 8
+    virtual bool IsPlaying();  // 9
+    tEventEntry* AddActiveKey(tInSeqEventChannelKey* rec);
+    void LoadNextScriptKey();
 };
 RETAIL_VTABLE_ALIAS("_vt$25cScriptPlayerChannelEvent", "cScriptPlayerChannelEvent_vtbl")
 
@@ -269,7 +262,7 @@ CHECK_OFFSET(cScriptPlayerChannelEvent, mEventFrame, 0x24);
 CHECK_SIZE(cScriptPlayerChannelEvent, 0x28);
 
 // Block-channel key and active-block record (On Tour tInSeqBlockChannelKey 0x14, tInSeqBlock 0x14, tBlockEntry 0x1C).
-// [R] cScriptPlayerChannelBlock_Play allocates header[1] x 0x1C entries; [U] cScriptPlayerChannelBlock_AddActiveKey
+// [R] cScriptPlayerChannelBlock::Play allocates header[1] x 0x1C entries; [U] cScriptPlayerChannelBlock::AddActiveKey
 // copies key +0x8 / +0x2 / +0x4 / +0x6 / +0xC into entry +0x0 / +0x4 / +0x8 / +0xC / +0x10, stores the custom
 // pointer at +0x14 and pushes the entry through +0x18; Update reads key +0x4 (view sCacheRec_2F28) and entry +0xC /
 // +0x18 (view sCacheEvent_2F28).
@@ -320,8 +313,8 @@ CHECK_OFFSET(tBlockEntry, pNext, 0x18);
 CHECK_SIZE(tBlockEntry, 0x1C);
 
 // Object-channel key and active-object record (On Tour tInSeqObjectChannelKey 0x1C, tInSeqObject 0x1C,
-// tObjectEntry 0x24). [R] cScriptPlayerChannelObject_Play allocates header[1] x 0x24 entries; [U]
-// cScriptPlayerChannelObject_Update reads key +0x4 (view sCacheRec_3698) and entry +0x8 / +0x10 / +0x14 / +0x20
+// tObjectEntry 0x24). [R] cScriptPlayerChannelObject::Play allocates header[1] x 0x24 entries; [U]
+// cScriptPlayerChannelObject::Update reads key +0x4 (view sCacheRec_3698) and entry +0x8 / +0x10 / +0x14 / +0x20
 // (view sCacheEvent_3698).
 struct tInSeqObjectChannelKey {
     unsigned short keySize;         // 0x00 [O]
@@ -385,7 +378,7 @@ CHECK_SIZE(tObjectEntry, 0x24);
 // the header and set mpNextKey (or mpCurrKey) to header + 4; Update / LoadNextScriptKey step keys by keySize.
 // dummyPad bytes have no retail use (unk_005 / unk_009 / unk_015).
 struct tInSeqSplineChannelHeader {
-    unsigned int numKeys;           // 0x0 [O]; [U] cScriptPlayerChannelSpline_Play / Update read data[0] as a word
+    unsigned int numKeys;           // 0x0 [O]; [U] cScriptPlayerChannelSpline::Play / Update read data[0] as a word
     char keyStart;                  // 0x4 [O]; [U] Play: mpCurrKey = data + 4
     char unk_005[3];                // 0x5 [O] dummyPad
 };
@@ -409,7 +402,7 @@ CHECK_OFFSET(tInSeqSplineChannelKey, customDataStart, 0x14);
 CHECK_SIZE(tInSeqSplineChannelKey, 0x18);
 
 struct tInSeqEventChannelHeader {
-    unsigned short numKeys;         // 0x0 [O]; [U] cScriptPlayerChannelEvent_Play tests data[0]; LoadNextScriptKey
+    unsigned short numKeys;         // 0x0 [O]; [U] cScriptPlayerChannelEvent::Play tests data[0]; LoadNextScriptKey
                                     //      compares the index with numKeys - 1
     unsigned short maxSimultaneousEvents; // 0x2 [O]; [U] Play allocates data[1] x 8 event entries
     char keyStart;                  // 0x4 [O]; [U] Play: mpNextKey = header + 4
@@ -435,8 +428,8 @@ CHECK_OFFSET(tInSeqEventChannelKey, enumVal, 0x4);
 CHECK_OFFSET(tInSeqEventChannelKey, customDataStart, 0x8);
 CHECK_SIZE(tInSeqEventChannelKey, 0xC);
 
-// An active event (On Tour tEventEntry, 0x8; same layout). [R] cScriptPlayerChannelEvent_Play allocates
-// maxSimultaneousEvents x 8 of them (mpEventArray); [U] cScriptPlayerChannelEvent_AddActiveKey fills entry
+// An active event (On Tour tEventEntry, 0x8; same layout). [R] cScriptPlayerChannelEvent::Play allocates
+// maxSimultaneousEvents x 8 of them (mpEventArray); [U] cScriptPlayerChannelEvent::AddActiveKey fills entry
 // [mNumActiveEvents] from a key.
 struct tEventEntry {
     int eventID;                    // 0x0 [O]; [U] AddActiveKey: the key's enumVal
@@ -448,7 +441,7 @@ CHECK_OFFSET(tEventEntry, pCustom, 0x4);
 CHECK_SIZE(tEventEntry, 0x8);
 
 struct tInSeqBlockChannelHeader {
-    unsigned short numKeys;         // 0x0 [O]; [U] cScriptPlayerChannelBlock_Play tests data[0]; the key loaders
+    unsigned short numKeys;         // 0x0 [O]; [U] cScriptPlayerChannelBlock::Play tests data[0]; the key loaders
                                     //      compare the index with it
     unsigned short numTracks;       // 0x2 [O]; [U] Play allocates data[1] x 0x1C block entries (tBlockEntry)
     char keyStart;                  // 0x4 [O]; [U] Play: mpNextKey = header + 4
@@ -461,7 +454,7 @@ CHECK_OFFSET(tInSeqBlockChannelHeader, keyStart, 0x4);
 CHECK_SIZE(tInSeqBlockChannelHeader, 0x8);
 
 struct tInSeqObjectChannelHeader {
-    unsigned short numKeys;         // 0x0 [O]; [U] cScriptPlayerChannelObject_Play tests data[0]; the key loaders
+    unsigned short numKeys;         // 0x0 [O]; [U] cScriptPlayerChannelObject::Play tests data[0]; the key loaders
                                     //      compare the index with it
     unsigned short numTracks;       // 0x2 [O]; [U] Play allocates data[1] x 0x24 object entries (tObjectEntry)
     char keyStart;                  // 0x4 [O]; [U] Play: mpNextKey = header + 4

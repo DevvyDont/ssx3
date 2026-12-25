@@ -32,7 +32,7 @@ struct cCamera;
 struct cScriptObjCamera;
 
 struct cScriptCameraController : public cCameraController {
-    // A script camera entity's kind, cScriptPlayerEntity_GetType's result (names ours, from the algorithm name strings
+    // A script camera entity's kind, cScriptPlayerEntity::GetType's result (names ours, from the algorithm name strings
     // addCamera tags each with: "Manual", "Target", "Subject" and "Algorithmic Script Camera Algo"). [U] addCamera
     // builds a manual, point, target or relative script algorithm for them and ignores other kinds.
     enum eScriptCameraKind {

@@ -20,22 +20,22 @@
 
 #ifdef SKIP_ASM
 void* operator new[](unsigned int size, cScriptHeap* heap) __asm__("operator_new_array__FPv");
-extern "C" void cScriptPlayerMain_UpdateFrame(cScriptPlayerMain* p);
+extern "C" void UpdateFrame__17cScriptPlayerMain(cScriptPlayerMain* p);
 extern "C" void* cScriptPlayerMain_Init(void* data, void* src, void* owner, int id);
-extern "C" void cScriptPlayerMain_DeInit(cScriptPlayerMain* p);
-extern "C" void cScriptPlayerMain_Preview(cScriptPlayerMain* self, int flag);
-extern "C" void cScriptPlayerMain_Stop(cScriptPlayerMain* p);
-extern "C" void cScriptPlayerMain_Pause(cScriptPlayerMain* self);
-extern "C" void cScriptPlayerMain_Resume(cScriptPlayerMain* self);
-extern "C" int cScriptPlayerMain_GetProjectID(tInSeqScriptHeader* scriptHeader);
-extern "C" int cScriptPlayerMain_GetDataSize(tInSeqScriptHeader* scriptHeader);
-extern "C" unsigned char cScriptPlayerMain_GetNumEntities(tInSeqScriptHeader* scriptHeader);
-extern "C" int cScriptPlayerMain_GetInSeqCommInterface(cScriptPlayerMain* self);
+extern "C" void DeInit__17cScriptPlayerMain(cScriptPlayerMain* p);
+extern "C" void Preview__17cScriptPlayerMainP10cInSeqComm(cScriptPlayerMain* self, int flag);
+extern "C" void Stop__17cScriptPlayerMain(cScriptPlayerMain* p);
+extern "C" void Pause__17cScriptPlayerMain(cScriptPlayerMain* self);
+extern "C" void Resume__17cScriptPlayerMain(cScriptPlayerMain* self);
+extern "C" int GetProjectID_impl__17cScriptPlayerMainP18tInSeqScriptHeader(tInSeqScriptHeader* scriptHeader);
+extern "C" int GetDataSize_impl__17cScriptPlayerMainP18tInSeqScriptHeader(tInSeqScriptHeader* scriptHeader);
+extern "C" unsigned char GetNumEntities_impl__17cScriptPlayerMainP18tInSeqScriptHeader(tInSeqScriptHeader* scriptHeader);
+extern "C" int GetInSeqCommInterface__17cScriptPlayerMain(cScriptPlayerMain* self);
 extern "C" int cScriptPlayerEntity_GetDataSize1(int *blockHeader);
 #endif
 
 //100%
-INCLUDE_ASM("inseq/scriptplayermain", cScriptPlayerMain_cScriptPlayerMain);
+INCLUDE_ASM("inseq/scriptplayermain", __17cScriptPlayerMain);
 #ifdef SKIP_ASM
 /**
  * Constructs a stopped InSeq script player with no script loaded.
@@ -70,7 +70,7 @@ cScriptPlayerMain::cScriptPlayerMain()
 INCLUDE_ASM("inseq/scriptplayermain", _$_17cScriptPlayerMain);
 #ifdef SKIP_ASM
 /**
- * Destroys a script player: shuts it down with cScriptPlayerMain_DeInit and frees the object when asked.
+ * Destroys a script player: shuts it down with cScriptPlayerMain::DeInit and frees the object when asked.
  */
 cScriptPlayerMain::~cScriptPlayerMain()
 {
@@ -97,7 +97,7 @@ INCLUDE_ASM("inseq/scriptplayermain", cScriptPlayerMain_Init);
  * mLoopScript = 0; mpDataHeader = @p data + 0xC when the header is at least 0xD bytes. With entities it allocates
  * numEntities 0x3C-byte cScriptPlayerEntity objects from the manager's heap (owner + 8, cScriptMemOp's operator new[]
  * operator_new_array), constructs them, and calls cScriptPlayerEntity_Init on each with the data that follows the header,
- * each consuming its block. cInSeq_ReadyPlayer calls it.
+ * each consuming its block. cInSeq::ReadyPlayer calls it.
  *
  * @param data   the script data (On Tour pScriptData)
  * @param owner  the owning cInSeq manager (On Tour pManager)
@@ -130,16 +130,16 @@ int cScriptPlayerMain::Init(tInSeqScriptHeader* data, char* owner, int playerId)
 #endif
 
 //100%
-INCLUDE_ASM("inseq/scriptplayermain", cScriptPlayerMain_DeInit);
+INCLUDE_ASM("inseq/scriptplayermain", DeInit__17cScriptPlayerMain);
 #ifdef SKIP_ASM
 /**
  * Shuts a script player down: stops it, frees its entities and resets every field.
  *
- * Does nothing when no script is loaded (mpData null). Otherwise calls cScriptPlayerMain_Stop,
- * cScriptPlayerEntity_DeInit on each of the numEntities entities, deletes the entity array (delete[]: each entity's
+ * Does nothing when no script is loaded (mpData null). Otherwise calls cScriptPlayerMain::Stop,
+ * cScriptPlayerEntity::DeInit on each of the numEntities entities, deletes the entity array (delete[]: each entity's
  * destructor back to front, count from the 16-byte array cookie, then operator_delete_array). Then clears mID (-1),
  * mpData, mpManager, mpUserData, the header pointers, mLoopScript, mPlayState, mCurrFrame, mNumPaused and mNumSteps,
- * and sets mScriptLength and mJumpFrame to -1 and mPlaySpeed to 1.0. cInSeq_RecyclePlayer and the destructor
+ * and sets mScriptLength and mJumpFrame to -1 and mPlaySpeed to 1.0. cInSeq::RecyclePlayer and the destructor
  * cScriptPlayerMain::~cScriptPlayerMain call it.
  *
  */
@@ -173,7 +173,7 @@ void cScriptPlayerMain::DeInit()
 #endif
 
 //100%
-INCLUDE_ASM("inseq/scriptplayermain", cScriptPlayerMain_SetPlaySpeed__FPvf);
+INCLUDE_ASM("inseq/scriptplayermain", SetPlaySpeed__17cScriptPlayerMainf);
 #ifdef SKIP_ASM
 /**
  * Sets the script player's playback speed (mPlaySpeed).
@@ -189,12 +189,12 @@ void cScriptPlayerMain::SetPlaySpeed(float val)
 #endif
 
 //100%
-INCLUDE_ASM("inseq/scriptplayermain", cScriptPlayerMain_Play__FPv);
+INCLUDE_ASM("inseq/scriptplayermain", Play__17cScriptPlayerMain);
 #ifdef SKIP_ASM
 /**
- * Starts the script player with its current loop setting: calls cScriptPlayerMain_Play1 with mLoopScript.
+ * Starts the script player with its current loop setting: calls cScriptPlayerMain::Play1 with mLoopScript.
  *
- * cScriptPlayerMain_UpdateFrame calls it to restart a looping script.
+ * cScriptPlayerMain::UpdateFrame calls it to restart a looping script.
  */
 void cScriptPlayerMain::Play()
 {
@@ -203,7 +203,7 @@ void cScriptPlayerMain::Play()
 #endif
 
 //100%
-INCLUDE_ASM("inseq/scriptplayermain", cScriptPlayerMain_Play1);
+INCLUDE_ASM("inseq/scriptplayermain", Play1__17cScriptPlayerMaini);
 #ifdef SKIP_ASM
 // the unit declares this as returning void*; the body returns nothing,
 // so bind a void body to the symbol
@@ -212,8 +212,8 @@ INCLUDE_ASM("inseq/scriptplayermain", cScriptPlayerMain_Play1);
  * Starts the script player: a stopped player becomes PlayPending (mPlayState 1) with mLoopScript set to @p loopScript.
  *
  * If the player is not stopped and an entity update is in progress (mEntityUpdateInProgress), a stop requested during
- * it (mDoStopInEntityUpdate) is cancelled instead; otherwise a running player is left alone. cInSeq_Play,
- * cInSeq_Preview and cScriptPlayerMain_Play call it.
+ * it (mDoStopInEntityUpdate) is cancelled instead; otherwise a running player is left alone. cInSeq::Play,
+ * cInSeq::Preview and cScriptPlayerMain::Play call it.
  *
  * @param loopScript  non-zero to loop the script
  */
@@ -231,7 +231,7 @@ void cScriptPlayerMain::Play1(int loopScript)
 #endif
 
 //100%
-INCLUDE_ASM("inseq/scriptplayermain", cScriptPlayerMain_SetLoop);
+INCLUDE_ASM("inseq/scriptplayermain", SetLoop__17cScriptPlayerMaini);
 #ifdef SKIP_ASM
 /**
  * Sets whether the script player loops (mLoopScript).
@@ -244,14 +244,14 @@ void cScriptPlayerMain::SetLoop(int loopScript)
 }
 #endif
 //100%
-INCLUDE_ASM("inseq/scriptplayermain", cScriptPlayerMain_Preview);
+INCLUDE_ASM("inseq/scriptplayermain", Preview__17cScriptPlayerMainP10cInSeqComm);
 #ifdef SKIP_ASM
 /**
  * Runs the whole script at once through a preview comm interface, then restores the player's speed and loop
  * setting.
  *
- * Sets mpPreviewCommInterface, starts playback without looping (cScriptPlayerMain_Play1, which only starts a stopped
- * player) and calls the frame update cScriptPlayerMain_UpdateFrame at speed 1.0 until the play state is back to stopped; then
+ * Sets mpPreviewCommInterface, starts playback without looping (cScriptPlayerMain::Play1, which only starts a stopped
+ * player) and calls the frame update cScriptPlayerMain::UpdateFrame at speed 1.0 until the play state is back to stopped; then
  * restores mPlaySpeed and mLoopScript and clears the preview interface.
  *
  * @param pPreviewCommInterface  the comm interface to preview through ([O])
@@ -273,7 +273,7 @@ void cScriptPlayerMain::Preview(cInSeqComm* pPreviewCommInterface)
 }
 #endif
 //100%
-INCLUDE_ASM("inseq/scriptplayermain", cScriptPlayerMain_GoToFrame);
+INCLUDE_ASM("inseq/scriptplayermain", GoToFrame__17cScriptPlayerMaini);
 #ifdef SKIP_ASM
 /**
  * Asks the script player to jump to frame @p frameNum on its next update (mJumpFrame) and clears mNumSteps.
@@ -287,7 +287,7 @@ void cScriptPlayerMain::GoToFrame(int frameNum)
 }
 #endif
 //100%
-INCLUDE_ASM("inseq/scriptplayermain", cScriptPlayerMain_StepNextFrame);
+INCLUDE_ASM("inseq/scriptplayermain", StepNextFrame__17cScriptPlayerMain);
 #ifdef SKIP_ASM
 /**
  * Asks the script player to advance one more frame step (increments mNumSteps).
@@ -300,14 +300,14 @@ void cScriptPlayerMain::StepNextFrame()
 #endif
 
 //100%
-INCLUDE_ASM("inseq/scriptplayermain", cScriptPlayerMain_Stop);
+INCLUDE_ASM("inseq/scriptplayermain", Stop__17cScriptPlayerMain);
 #ifdef SKIP_ASM
 /**
  * Stops the script: stops every entity and resets the play state, frame and cached length.
  *
  * Does nothing when already stopped. During an entity update (mEntityUpdateInProgress) it only sets
  * mDoStopInEntityUpdate, so the update stops afterwards. Otherwise it stops each entity
- * (cScriptPlayerEntity_Stop), zeroes mPlayState, mCurrFrame, mNumPaused and mNumSteps, sets mScriptLength and
+ * (cScriptPlayerEntity::Stop), zeroes mPlayState, mCurrFrame, mNumPaused and mNumSteps, sets mScriptLength and
  * mJumpFrame to -1 and calls the comm interface's slot 4 (OnInSeqStop by On Tour's order).
  */
 void cScriptPlayerMain::Stop()
@@ -334,12 +334,12 @@ void cScriptPlayerMain::Stop()
 #endif
 
 //100%
-INCLUDE_ASM("inseq/scriptplayermain", cScriptPlayerMain_Pause);
+INCLUDE_ASM("inseq/scriptplayermain", Pause__17cScriptPlayerMain);
 #ifdef SKIP_ASM
 /**
  * Pauses a playing script by raising its pause count (mNumPaused).
  *
- * Pauses nest: each needs a matching cScriptPlayerMain_Resume(). Nothing happens while stopped.
+ * Pauses nest: each needs a matching cScriptPlayerMain::Resume(). Nothing happens while stopped.
  */
 void cScriptPlayerMain::Pause()
 {
@@ -350,7 +350,7 @@ void cScriptPlayerMain::Pause()
 #endif
 
 //100%
-INCLUDE_ASM("inseq/scriptplayermain", cScriptPlayerMain_Resume);
+INCLUDE_ASM("inseq/scriptplayermain", Resume__17cScriptPlayerMain);
 #ifdef SKIP_ASM
 /**
  * Undoes one pause of a playing script: lowers mNumPaused, not below 0.
@@ -370,10 +370,10 @@ void cScriptPlayerMain::Resume()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("inseq/scriptplayermain", cScriptPlayerMain_UpdateFrame);
+INCLUDE_ASM("inseq/scriptplayermain", UpdateFrame__17cScriptPlayerMain);
 #ifdef SKIP_ASM
-extern "C" int cScriptPlayerMain_GetScriptLength(cScriptPlayerMain* self);
-extern "C" void cScriptPlayerMain_DoUpdateFrame(void* self);
+extern "C" int GetScriptLength__17cScriptPlayerMain(cScriptPlayerMain* self);
+extern "C" void DoUpdateFrame__17cScriptPlayerMain(void* self);
 
 
 /**
@@ -382,8 +382,8 @@ extern "C" void cScriptPlayerMain_DoUpdateFrame(void* self);
  * A pending mJumpFrame (wrapped by the script length when looping) is played up to with mNumPaused cleared: back to the
  * start (Stop, Play, update) when the target is earlier, then a partial step to the next whole frame and whole-frame
  * updates until mCurrFrame reaches it. A pending mNumSteps runs that many updates and then pauses
- * (cScriptPlayerMain_Pause) unless already paused. Otherwise it runs one cScriptPlayerMain_DoUpdateFrame.
- * cInSeq_UpdateFrame calls it for each player.
+ * (cScriptPlayerMain::Pause) unless already paused. Otherwise it runs one cScriptPlayerMain::DoUpdateFrame.
+ * cInSeq::UpdateFrame calls it for each player.
  *
  */
 void cScriptPlayerMain::UpdateFrame()
@@ -456,7 +456,7 @@ void cScriptPlayerMain::UpdateFrame()
 #endif
 
 //100%
-INCLUDE_ASM("inseq/scriptplayermain", cScriptPlayerMain_SetUserData__FPvi);
+INCLUDE_ASM("inseq/scriptplayermain", SetUserData__17cScriptPlayerMainPv);
 #ifdef SKIP_ASM
 /**
  * Replaces the script player's mpUserData with @p userData and returns the previous value.
@@ -476,7 +476,7 @@ void* cScriptPlayerMain::SetUserData(void* pUserData)
 #endif
 
 //100%
-INCLUDE_ASM("inseq/scriptplayermain", cScriptPlayerMain_GetEntity);
+INCLUDE_ASM("inseq/scriptplayermain", GetEntity__17cScriptPlayerMaini);
 #ifdef SKIP_ASM
 /**
  * Returns one of the script's entity players: mpEntityPlayers + index * 0x3C.
@@ -512,7 +512,7 @@ void* cScriptPlayerMain::GetHeader(tInSeqScriptHeader* scriptHeader)
 #endif
 
 //100%
-INCLUDE_ASM("inseq/scriptplayermain", cScriptPlayerMain_GetProjectID);
+INCLUDE_ASM("inseq/scriptplayermain", GetProjectID_impl__17cScriptPlayerMainP18tInSeqScriptHeader);
 #ifdef SKIP_ASM
 /**
  * Returns the projectID (+0x4) of InSeq script data (tInSeqScriptHeader).
@@ -525,7 +525,7 @@ int cScriptPlayerMain::GetProjectID_impl(tInSeqScriptHeader* scriptHeader) {
 }
 #endif
 //100%
-INCLUDE_ASM("inseq/scriptplayermain", cScriptPlayerMain_GetDataSize);
+INCLUDE_ASM("inseq/scriptplayermain", GetDataSize_impl__17cScriptPlayerMainP18tInSeqScriptHeader);
 #ifdef SKIP_ASM
 /**
  * Returns the size (+0x8) of InSeq script data (tInSeqScriptHeader).
@@ -538,7 +538,7 @@ int cScriptPlayerMain::GetDataSize_impl(tInSeqScriptHeader* scriptHeader) {
 }
 #endif
 //100%
-INCLUDE_ASM("inseq/scriptplayermain", cScriptPlayerMain_GetNumEntities);
+INCLUDE_ASM("inseq/scriptplayermain", GetNumEntities_impl__17cScriptPlayerMainP18tInSeqScriptHeader);
 #ifdef SKIP_ASM
 /**
  * Returns the entity count (numEntities, byte +0x1) of InSeq script data (tInSeqScriptHeader).
@@ -552,12 +552,12 @@ unsigned char cScriptPlayerMain::GetNumEntities_impl(tInSeqScriptHeader* scriptH
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("inseq/scriptplayermain", cScriptPlayerMain_GetScriptLength);
+INCLUDE_ASM("inseq/scriptplayermain", GetScriptLength__17cScriptPlayerMain);
 #ifdef SKIP_ASM
 /**
  * Returns the script's length in frames: the longest numFrames among its entities' current variations.
  *
- * Uses mScriptLength when it is not negative; otherwise computes the maximum with cScriptPlayerEntity_GetScriptLength over the
+ * Uses mScriptLength when it is not negative; otherwise computes the maximum with cScriptPlayerEntity::GetScriptLength over the
  * entities and caches it only while the script is playing.
  *
  * @return the length in frames
@@ -584,12 +584,12 @@ int cScriptPlayerMain::GetScriptLength()
 #endif
 
 //100%
-INCLUDE_ASM("inseq/scriptplayermain", cScriptPlayerMain_GetNumUpdatesToEndLeft);
+INCLUDE_ASM("inseq/scriptplayermain", GetNumUpdatesToEndLeft__17cScriptPlayerMain);
 #ifdef SKIP_ASM
 /**
  * Returns how many more updates the script needs to reach its end at the current play speed.
  *
- * Computes (cScriptPlayerMain_GetScriptLength() - mCurrFrame) / mPlaySpeed and rounds it up.
+ * Computes (cScriptPlayerMain::GetScriptLength() - mCurrFrame) / mPlaySpeed and rounds it up.
  *
  * @return the number of updates left, rounded up
  */
@@ -605,7 +605,7 @@ int cScriptPlayerMain::GetNumUpdatesToEndLeft()
 #endif
 
 //100%
-INCLUDE_ASM("inseq/scriptplayermain", cScriptPlayerMain_GetInSeqCommInterface);
+INCLUDE_ASM("inseq/scriptplayermain", GetInSeqCommInterface__17cScriptPlayerMain);
 #ifdef SKIP_ASM
 /**
  * Returns the comm interface the script reports to: the preview interface when set, else the manager's.
@@ -652,11 +652,11 @@ extern "C" char* cScriptPlayerMain_GetEntityScriptData(char* scriptData, int cou
 #endif
 
 //100%
-INCLUDE_ASM("inseq/scriptplayermain", cScriptPlayerMain_DoUpdateFrame);
+INCLUDE_ASM("inseq/scriptplayermain", DoUpdateFrame__17cScriptPlayerMain);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // Advances playback by one step: plays tracks up to the new time, handles looping and stop/finish events.
-// Like cScriptPlayerMain_DoUpdate, it collects the tracks' "changed" results; this build never reads them.
+// Like cScriptPlayerMain::DoUpdate, it collects the tracks' "changed" results; this build never reads them.
 
 
 
@@ -665,10 +665,10 @@ INCLUDE_ASM("inseq/scriptplayermain", cScriptPlayerMain_DoUpdateFrame);
  * end of the script.
  *
  * Skipped while stopped or paused (mNumPaused > 0). State 1 becomes 2 and the comm interface hears about it (slot 1).
- * In states 3/4 it advances by mPlaySpeed through cScriptPlayerMain_DoUpdate, clamped to the script length; otherwise
- * it sets up and executes every entity (cScriptPlayerEntity_SetupPlay, _ExecutePlay), enters state 3 and notifies the
+ * In states 3/4 it advances by mPlaySpeed through cScriptPlayerMain::DoUpdate, clamped to the script length; otherwise
+ * it sets up and executes every entity (cScriptPlayerEntity::SetupPlay, _ExecutePlay), enters state 3 and notifies the
  * interface (slot 2). A pending stop request (mDoStopInEntityUpdate, +0x40) or state 4 stops the player. At the end of
- * the script a looping player restarts its entities (cScriptPlayerEntity_Restart) and replays the overshoot; otherwise
+ * the script a looping player restarts its entities (cScriptPlayerEntity::Restart) and replays the overshoot; otherwise
  * the comm interface (slot 5) is consulted before stopping.
  */
 void cScriptPlayerMain::DoUpdateFrame()
@@ -778,14 +778,14 @@ void cScriptPlayerMain::DoUpdateFrame()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("inseq/scriptplayermain", cScriptPlayerMain_DoUpdate);
+INCLUDE_ASM("inseq/scriptplayermain", DoUpdate__17cScriptPlayerMainfff);
 #ifdef SKIP_ASM
 /**
  * Updates every entity of a script player to a new frame.
  *
  * Stores @p time in mCurrFrame and treats the step as a jump when @p speed is above 1 or the step crosses an integer
- * frame, then calls cScriptPlayerEntity_Update on each entity (0x3C bytes apiece) and tells the comm interface
- * (cScriptPlayerMain_GetInSeqCommInterface, slot 2) the new time and speed.
+ * frame, then calls cScriptPlayerEntity::Update on each entity (0x3C bytes apiece) and tells the comm interface
+ * (cScriptPlayerMain::GetInSeqCommInterface, slot 2) the new time and speed.
  *
  * @param time   the new frame number
  * @param prev   the previous frame number

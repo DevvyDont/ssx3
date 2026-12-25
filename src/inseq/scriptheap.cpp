@@ -15,7 +15,7 @@
 #include "scripter/scanimmgr.h"
 
 //100%
-INCLUDE_ASM("inseq/scriptheap", cScriptHeap_cScriptHeap__FPvN20);
+INCLUDE_ASM("inseq/scriptheap", __11cScriptHeapPci);
 #ifdef SKIP_ASM
 /**
  * Constructs a script heap over a caller-supplied buffer: the whole buffer becomes one free block.
@@ -38,7 +38,7 @@ cScriptHeap::cScriptHeap(char* pHeap, int heapSize)
 #endif
 
 //100%
-INCLUDE_ASM("inseq/scriptheap", cScriptHeap_AllocMem);
+INCLUDE_ASM("inseq/scriptheap", AllocMem__11cScriptHeapUi);
 #ifdef SKIP_ASM
 // First-fit allocation from the heap's free list (8-byte block headers); splits a block that has room to spare.
 // PORT: the unit declares it as void*(void*, int); defined under its own name bound to the symbol.
@@ -104,7 +104,7 @@ struct sRcBlock {
  * directly after it. cScriptMemOp's operator delete (operator_delete1) and the script channel and entity Stop methods free
  * through it.
  *
- * @param pMem           memory returned by cScriptHeap_AllocMem
+ * @param pMem           memory returned by cScriptHeap::AllocMem
  */
 void cScriptHeap::FreeMem(void* pMem)
 {
@@ -165,7 +165,7 @@ void cScriptHeap::FreeMem(void* pMem)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("inseq/scriptheap", operator_new3);
+INCLUDE_ASM("inseq/scriptheap", __nw__12cScriptMemOpUiP11cScriptHeap);
 #ifdef SKIP_ASM
 /**
  * cScriptMemOp's operator new: allocates @p size bytes from script heap @p heap, with the heap pointer stored in front
@@ -191,7 +191,8 @@ void* cScriptMemOp::operator new(unsigned int size, cScriptHeap* heap)
 INCLUDE_ASM("inseq/scriptheap", operator_new_array__FPv);
 #ifdef SKIP_ASM
 /**
- * The script heap's operator new[]: allocates script heap memory through cScriptMemOp's operator new (operator_new3).
+ * The script heap's operator new[]: allocates script heap memory through cScriptMemOp's operator new
+ * (cScriptMemOp::operator new).
  *
  * cScriptPlayerMain::~cScriptPlayerMain uses it for its entity player array.
  *
@@ -209,14 +210,14 @@ void* operator_new_array(unsigned int size, cScriptHeap* heap)
 INCLUDE_ASM("inseq/scriptheap", operator_delete1);
 #ifdef SKIP_ASM
 /**
- * cScriptMemOp's operator delete: frees memory from its operator new (operator_new3) by stepping back over the stored
- * heap pointer and returning the block to that script heap.
+ * cScriptMemOp's operator delete: frees memory from its operator new (cScriptMemOp::operator new) by stepping back over
+ * the stored heap pointer and returning the block to that script heap.
  *
  * Reads the cScriptHeap pointer kScriptHeapPointerSize bytes before @p userBlock and calls cScriptHeap_FreeMem on it
  * with the block start. The script channel and entity destructors free themselves through it. (The unit also declares
  * operator_delete1 as a C function returning void* for its forwarding helpers.)
  *
- * @param userBlock  the memory operator_new3 returned
+ * @param userBlock  the memory cScriptMemOp::operator new returned
  */
 void cScriptMemOp::operator delete(void* userBlock)
 {
@@ -233,7 +234,7 @@ INCLUDE_ASM("inseq/scriptheap", operator_delete_array__FPv);
 /**
  * Frees script heap memory by forwarding to operator_delete1.
  *
- * cScriptPlayerMain_DeInit frees its entity player array (allocated with operator_new_array) through it.
+ * cScriptPlayerMain::DeInit frees its entity player array (allocated with operator_new_array) through it.
  */
 void operator_delete_array(void* self)
 {
@@ -247,7 +248,7 @@ INCLUDE_ASM("inseq/scriptheap", func_00272530);
 /**
  * Frees script heap memory by forwarding @p mem to operator_delete1.
  *
- * @param mem  the memory operator_new3 returned
+ * @param mem  the memory cScriptMemOp::operator new returned
  */
 extern "C" void func_00272530(void *mem) {
     operator_delete1(mem);
@@ -259,7 +260,7 @@ INCLUDE_ASM("inseq/scriptheap", func_00272550);
 /**
  * Frees script heap memory by forwarding @p userBlock to operator_delete1.
  *
- * @param userBlock  the memory operator_new3 returned
+ * @param userBlock  the memory cScriptMemOp::operator new returned
  */
 extern "C" void func_00272550(void *userBlock) {
     operator_delete1(userBlock);

@@ -18,7 +18,7 @@ INCLUDE_ASM("inseq/scriptplayerchannelspline", GetCubicSplineValue);
  * Evaluates a cubic spline segment at a parameter value.
  *
  * Returns p[0] * t^3 + p[1] * t^2 + p[2] * t + p[3] by Horner's rule (just p[3] when @p paramValue is 0). The script spline
- * channel (cScriptPlayerChannelSpline_Play, cScriptPlayerChannelSpline_Update) uses it with the frames elapsed since
+ * channel (cScriptPlayerChannelSpline::Play, cScriptPlayerChannelSpline::Update) uses it with the frames elapsed since
  * the current key.
  *
  * @param pCoefficientArray  the four coefficients, highest power first
@@ -42,7 +42,7 @@ extern "C" float GetCubicSplineValue(float* pCoefficientArray, float paramValue)
 #endif
 
 //100%
-INCLUDE_ASM("inseq/scriptplayerchannelspline", cScriptPlayerChannelSpline_cScriptPlayerChannelSpline);
+INCLUDE_ASM("inseq/scriptplayerchannelspline", __26cScriptPlayerChannelSpline);
 #ifdef SKIP_ASM
 /**
  * Constructs a spline channel: clears the data, owner, header, current-key and next-key fields.
@@ -61,7 +61,7 @@ cScriptPlayerChannelSpline::cScriptPlayerChannelSpline()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("inseq/scriptplayerchannelspline", cScriptPlayerChannelSpline_Play);
+INCLUDE_ASM("inseq/scriptplayerchannelspline", Play__26cScriptPlayerChannelSplinePCcP19cScriptPlayerEntityRi);
 #ifdef SKIP_ASM
 /**
  * Starts a spline channel of an in-game script sequence at its first key and evaluates its value at frame 0.
@@ -104,7 +104,7 @@ bool cScriptPlayerChannelSpline::Play(const char* pScriptData, cScriptPlayerEnti
 #endif
 
 //100%
-INCLUDE_ASM("inseq/scriptplayerchannelspline", cScriptPlayerChannelSpline_Stop__FPv);
+INCLUDE_ASM("inseq/scriptplayerchannelspline", Stop__26cScriptPlayerChannelSpline);
 #ifdef SKIP_ASM
 /**
  * Stops a spline channel: clears its data, owner, header, keys, key index, value and custom data (+0x8 .. +0x24).
@@ -123,7 +123,7 @@ void cScriptPlayerChannelSpline::Stop()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("inseq/scriptplayerchannelspline", cScriptPlayerChannelSpline_Update);
+INCLUDE_ASM("inseq/scriptplayerchannelspline", Update__26cScriptPlayerChannelSplineffRi);
 #ifdef SKIP_ASM
 /**
  * Advances a spline channel to a frame and evaluates the current key's spline there.

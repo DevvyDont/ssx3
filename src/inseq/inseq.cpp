@@ -18,7 +18,7 @@
 #include "scripter/scanimmgr.h"
 
 //100%
-INCLUDE_ASM("inseq/inseq", __6cInSeqPvT1Uii);
+INCLUDE_ASM("inseq/inseq", __6cInSeqPcUiUiP10cInSeqComm);
 #ifdef SKIP_ASM
 // PORT: array new[] with a heap argument; same symbol as the unit's operator_new_array(void*). The heap is typed:
 // clang takes operator new[](size_t, void*) for the reserved placement form and never calls it, so the host would
@@ -33,13 +33,13 @@ void* operator new[](unsigned int size, cScriptHeap* heap) __asm__("operator_new
  * Sets up the heap member over @p pHeap, stores @p commInterface at +0x0 and @p count at +0x4, then allocates
  * @p count 0x58-byte script nodes from that heap (each constructs its cScriptPlayerMain), numbers them and links
  * them all into the free list (+0x18); the active list (+0x1C) starts empty. This build's symbol
- * __6cInSeqPvT1Uii mangles (void*, void*, unsigned int, int); the parameters carry the types the callers pass, as
+ * cInSeq::cInSeq mangles (void*, void*, unsigned int, int); the parameters carry the types the callers pass, as
  * On Tour's (char*, unsigned int, int, cInSeqComm*) do.
  *
  * @param pHeap     start of the memory the manager's heap manages
  * @param heapSize  size of that memory in bytes
  * @param count     number of script players to create (On Tour maxScripts)
- * @param commInterface  the comm interface (On Tour pCommInterface): cScriptPlayerMain_GetInSeqCommInterface() falls
+ * @param commInterface  the comm interface (On Tour pCommInterface): cScriptPlayerMain::GetInSeqCommInterface() falls
  *                       back to it
  */
 cInSeq::cInSeq(char* pHeap, unsigned int heapSize, unsigned int count, cInSeqComm* commInterface)
@@ -75,10 +75,10 @@ cInSeq::~cInSeq()
 #endif
 
 //100%
-INCLUDE_ASM("inseq/inseq", cInSeq_UpdateFrame);
+INCLUDE_ASM("inseq/inseq", UpdateFrame__6cInSeq);
 #ifdef SKIP_ASM
 /**
- * Updates every playing script: cScriptPlayerMain::UpdateFrame (cScriptPlayerMain_UpdateFrame) on each node of mpScriptUsed.
+ * Updates every playing script: cScriptPlayerMain::UpdateFrame (cScriptPlayerMain::UpdateFrame) on each node of mpScriptUsed.
  */
 void cInSeq::UpdateFrame()
 {
@@ -91,7 +91,7 @@ void cInSeq::UpdateFrame()
 #endif
 
 //100%
-INCLUDE_ASM("inseq/inseq", cInSeq_ReadyPlayer);
+INCLUDE_ASM("inseq/inseq", ReadyPlayer__6cInSeqPCc);
 #ifdef SKIP_ASM
 /**
  * Readies a script player for a script (On Tour ReadyPlayer(const char* pScriptData)).
@@ -122,14 +122,14 @@ int cInSeq::ReadyPlayer(const char* src)
 #endif
 
 //100%
-INCLUDE_ASM("inseq/inseq", cInSeq_RecyclePlayer);
+INCLUDE_ASM("inseq/inseq", RecyclePlayer__6cInSeqi);
 #ifdef SKIP_ASM
-extern "C" void cInSeq_Stop(cInSeq* self, int a1);
+extern "C" void Stop__6cInSeqi(cInSeq* self, int a1);
 
 /**
  * Gives a script player back to the free pool.
  *
- * Calls cInSeq_Stop() on it, shuts its cScriptPlayerMain down (cScriptPlayerMain_DeInit), unlinks its 0x58-byte node from
+ * Calls cInSeq::Stop() on it, shuts its cScriptPlayerMain down (cScriptPlayerMain::DeInit), unlinks its 0x58-byte node from
  * mpScriptUsed and pushes it on mpScriptUnused.
  *
  * @param playerID  the player id
@@ -163,10 +163,10 @@ void cInSeq::RecyclePlayer(int playerID)
 #endif
 
 //100%
-INCLUDE_ASM("inseq/inseq", cInSeq_RecycleAll);
+INCLUDE_ASM("inseq/inseq", RecycleAll__6cInSeq);
 #ifdef SKIP_ASM
 /**
- * Gives every playing script's player back to the free pool (cInSeq_RecyclePlayer, RecyclePlayer, on each used node).
+ * Gives every playing script's player back to the free pool (cInSeq::RecyclePlayer, RecyclePlayer, on each used node).
  */
 void cInSeq::RecycleAll()
 {
@@ -179,12 +179,12 @@ void cInSeq::RecycleAll()
 }
 #endif
 //100%
-INCLUDE_ASM("inseq/inseq", cInSeq_Preview);
+INCLUDE_ASM("inseq/inseq", Preview__6cInSeqiP10cInSeqComm);
 #ifdef SKIP_ASM
-extern "C" void* cInSeq_GetPlayer(cInSeq* self, int a1);
+extern "C" void* GetPlayer__6cInSeqi(cInSeq* self, int a1);
 
 /**
- * Previews one script player (cScriptPlayerMain_Preview) through @p pPreviewCommInterface.
+ * Previews one script player (cScriptPlayerMain::Preview) through @p pPreviewCommInterface.
  *
  * @param playerID  the script player
  * @param pPreviewCommInterface  the comm interface to preview through ([O])
@@ -196,10 +196,10 @@ void cInSeq::Preview(int playerID, cInSeqComm* pPreviewCommInterface)
 #endif
 
 //100%
-INCLUDE_ASM("inseq/inseq", cInSeq_Play);
+INCLUDE_ASM("inseq/inseq", Play__6cInSeqii);
 #ifdef SKIP_ASM
 /**
- * Plays one script player (cScriptPlayerMain_Play1, cScriptPlayerMain::Play).
+ * Plays one script player (cScriptPlayerMain::Play1, cScriptPlayerMain::Play).
  *
  * @param playerID  the script player
  * @param loopScript  nonzero to loop the script
@@ -211,10 +211,10 @@ void cInSeq::Play(int playerID, int loopScript)
 #endif
 
 //100%
-INCLUDE_ASM("inseq/inseq", cInSeq_PlayAll);
+INCLUDE_ASM("inseq/inseq", PlayAll__6cInSeqi);
 #ifdef SKIP_ASM
 /**
- * Plays every script player on the used list (mpScriptUsed, linked through +0x50) with cInSeq_Play.
+ * Plays every script player on the used list (mpScriptUsed, linked through +0x50) with cInSeq::Play.
  *
  * Each node's id (+0x4) is passed with @p loopScript.
  *
@@ -235,10 +235,10 @@ void cInSeq::PlayAll(int loopScript)
 #endif
 
 //100%
-INCLUDE_ASM("inseq/inseq", cInSeq_Stop);
+INCLUDE_ASM("inseq/inseq", Stop__6cInSeqi);
 #ifdef SKIP_ASM
 /**
- * Stops one script player (cScriptPlayerMain_Stop).
+ * Stops one script player (cScriptPlayerMain::Stop).
  *
  * @param playerID  the script player
  */
@@ -249,10 +249,10 @@ void cInSeq::Stop(int playerID)
 #endif
 
 //100%
-INCLUDE_ASM("inseq/inseq", cInSeq_StopAll);
+INCLUDE_ASM("inseq/inseq", StopAll__6cInSeq);
 #ifdef SKIP_ASM
 /**
- * Stops every playing script player (cInSeq_Stop on each node of mpScriptUsed).
+ * Stops every playing script player (cInSeq::Stop on each node of mpScriptUsed).
  */
 void cInSeq::StopAll()
 {
@@ -263,10 +263,10 @@ void cInSeq::StopAll()
 }
 #endif
 //100%
-INCLUDE_ASM("inseq/inseq", cInSeq_Pause);
+INCLUDE_ASM("inseq/inseq", Pause__6cInSeqi);
 #ifdef SKIP_ASM
 /**
- * Pauses one script player (cScriptPlayerMain_Pause).
+ * Pauses one script player (cScriptPlayerMain::Pause).
  *
  * @param playerID  the script player
  */
@@ -276,10 +276,10 @@ void cInSeq::Pause(int playerID)
 }
 #endif
 //100%
-INCLUDE_ASM("inseq/inseq", cInSeq_PauseAll);
+INCLUDE_ASM("inseq/inseq", PauseAll__6cInSeq);
 #ifdef SKIP_ASM
 /**
- * Pauses every playing script player (cInSeq_Pause on each node of mpScriptUsed).
+ * Pauses every playing script player (cInSeq::Pause on each node of mpScriptUsed).
  */
 void cInSeq::PauseAll()
 {
@@ -290,10 +290,10 @@ void cInSeq::PauseAll()
 }
 #endif
 //100%
-INCLUDE_ASM("inseq/inseq", cInSeq_Resume);
+INCLUDE_ASM("inseq/inseq", Resume__6cInSeqi);
 #ifdef SKIP_ASM
 /**
- * Resumes one script player (cScriptPlayerMain_Resume).
+ * Resumes one script player (cScriptPlayerMain::Resume).
  *
  * @param playerID  the script player
  */
@@ -303,10 +303,10 @@ void cInSeq::Resume(int playerID)
 }
 #endif
 //100%
-INCLUDE_ASM("inseq/inseq", cInSeq_ResumeAll);
+INCLUDE_ASM("inseq/inseq", ResumeAll__6cInSeq);
 #ifdef SKIP_ASM
 /**
- * Resumes every playing script player (cInSeq_Resume on each node of mpScriptUsed).
+ * Resumes every playing script player (cInSeq::Resume on each node of mpScriptUsed).
  */
 void cInSeq::ResumeAll()
 {
@@ -318,7 +318,7 @@ void cInSeq::ResumeAll()
 #endif
 
 //100%
-INCLUDE_ASM("inseq/inseq", cInSeq_GetPlayer);
+INCLUDE_ASM("inseq/inseq", GetPlayer__6cInSeqi);
 #ifdef SKIP_ASM
 /**
  * Returns the script player of pool slot @p playerID (mpScriptHeap[playerID].script) when it has script data
@@ -336,11 +336,11 @@ void* cInSeq::GetPlayer(int playerID)
 #endif
 
 //100%
-INCLUDE_ASM("inseq/inseq", cInSeq_GetScriptDataProjectID);
+INCLUDE_ASM("inseq/inseq", GetScriptDataProjectID__6cInSeqP18tInSeqScriptHeader);
 #ifdef SKIP_ASM
 /**
- * Returns the project id of an InSeq script by forwarding the script data to cScriptPlayerMain_GetProjectID (header
- * word +0x4). No retail caller was found.
+ * Returns the project id of an InSeq script by forwarding the script data to cScriptPlayerMain::GetProjectID_impl
+ * (header word +0x4). No retail caller was found.
  *
  * @param scriptData  the script data
  * @return its projectID
@@ -350,10 +350,10 @@ int cInSeq::GetScriptDataProjectID(tInSeqScriptHeader* scriptData) {
 }
 #endif
 //100%
-INCLUDE_ASM("inseq/inseq", cInSeq_GetScriptDataSize);
+INCLUDE_ASM("inseq/inseq", GetScriptDataSize__6cInSeqP18tInSeqScriptHeader);
 #ifdef SKIP_ASM
 /**
- * Returns the size of an InSeq script by forwarding the script data to cScriptPlayerMain_GetDataSize (header word
+ * Returns the size of an InSeq script by forwarding the script data to cScriptPlayerMain::GetDataSize_impl (header word
  * +0x8). No retail caller was found.
  *
  * @param scriptData  the script data
@@ -364,10 +364,10 @@ int cInSeq::GetScriptDataSize(tInSeqScriptHeader* scriptData) {
 }
 #endif
 //100%
-INCLUDE_ASM("inseq/inseq", cInSeq_GetScriptDataNumEntities);
+INCLUDE_ASM("inseq/inseq", GetScriptDataNumEntities__6cInSeqP18tInSeqScriptHeader);
 #ifdef SKIP_ASM
 /**
- * Returns the entity count of an InSeq script by forwarding the script data to cScriptPlayerMain_GetNumEntities
+ * Returns the entity count of an InSeq script by forwarding the script data to cScriptPlayerMain::GetNumEntities_impl
  * (header byte +0x1). No retail caller was found.
  *
  * @param scriptData  the script data
@@ -383,7 +383,7 @@ INCLUDE_ASM("inseq/inseq", cInSeq_GetScriptDataNumEntityVariations);
 /**
  * Returns the number of variations of one entity of an InSeq script.
  *
- * cScriptPlayerMain_GetEntityScriptData finds the entity's block; cScriptPlayerEntity_GetNumVariations1 reads its
+ * cScriptPlayerMain_GetEntityScriptData finds the entity's block; cScriptPlayerEntity::GetNumVariations1_impl reads its
  * numVariations. No retail caller was found.
  *
  * @param scriptData  the script data

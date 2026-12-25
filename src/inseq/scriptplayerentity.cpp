@@ -19,11 +19,11 @@
 
 #ifdef SKIP_ASM
 void* operator new[](unsigned int size, cScriptHeap* heap) __asm__("operator_new_array__FPv");
-extern "C" int cScriptPlayerEntity_GetNumVariations1(tInSeqScriptEntityBlockHeader* blockHeader);
+extern "C" int GetNumVariations1_impl__19cScriptPlayerEntityP29tInSeqScriptEntityBlockHeader(tInSeqScriptEntityBlockHeader* blockHeader);
 #endif
 
 //100%
-INCLUDE_ASM("inseq/scriptplayerentity", cScriptPlayerEntity_cScriptPlayerEntity);
+INCLUDE_ASM("inseq/scriptplayerentity", __19cScriptPlayerEntity);
 #ifdef SKIP_ASM
 /**
  * Constructs an InSeq script entity player with no script, channels or entity comm interface.
@@ -50,7 +50,7 @@ cScriptPlayerEntity::cScriptPlayerEntity()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("inseq/scriptplayerentity", _$_19cScriptPlayerEntity);
 #ifdef SKIP_ASM
-extern "C" void cScriptPlayerEntity_DeInit(cScriptPlayerEntity* self);
+extern "C" void DeInit__19cScriptPlayerEntity(cScriptPlayerEntity* self);
 
 /**
  * Destroys an entity player: runs DeInit().
@@ -97,14 +97,14 @@ int cScriptPlayerEntity::Init(tInSeqScriptEntityBlockHeader* data, int size)
 #endif
 
 //100%
-INCLUDE_ASM("inseq/scriptplayerentity", cScriptPlayerEntity_DeInit);
+INCLUDE_ASM("inseq/scriptplayerentity", DeInit__19cScriptPlayerEntity);
 #ifdef SKIP_ASM
-extern "C" void cScriptPlayerEntity_Stop(cScriptPlayerEntity* self);
+extern "C" void Stop__19cScriptPlayerEntity(cScriptPlayerEntity* self);
 
 /**
  * Unbinds the entity player from its script data, stopping it first.
  *
- * Only acts when mpData is set: calls cScriptPlayerEntity_Stop(), then clears the data, owner, user data,
+ * Only acts when mpData is set: calls cScriptPlayerEntity::Stop(), then clears the data, owner, user data,
  * header and variation fields and the three setup flags (mSetupScriptHasKeysLeft,
  * mSetupScriptInitialEventBits, mWaitingPlayExec).
  */
@@ -128,7 +128,7 @@ void cScriptPlayerEntity::DeInit()
 #endif
 
 //100%
-INCLUDE_ASM("inseq/scriptplayerentity", cScriptPlayerEntity_SetEntityVariation);
+INCLUDE_ASM("inseq/scriptplayerentity", SetEntityVariation__19cScriptPlayerEntityi);
 #ifdef SKIP_ASM
 /**
  * Selects which variation of the entity's script is played.
@@ -153,17 +153,17 @@ void cScriptPlayerEntity::SetEntityVariation(int idx)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("inseq/scriptplayerentity", cScriptPlayerEntity_SetupPlay);
+INCLUDE_ASM("inseq/scriptplayerentity", SetupPlay__19cScriptPlayerEntity);
 #ifdef SKIP_ASM
 /**
  * Creates and starts the channel players of one script entity.
  *
  * Clears mSetupScriptHasKeysLeft (+0x30) and the event bits (+0x34). For an entity with channels it allocates
- * mpChannelPlayers (+0x24) from the cInSeq heap (mpOwner->mpManager + 8, cScriptHeap_AllocMem) and, per channel record
+ * mpChannelPlayers (+0x24) from the cInSeq heap (mpOwner->mpManager + 8, cScriptHeap::AllocMem) and, per channel record
  * (type +0x0, size +0x2), creates a spline (0x28 bytes), object (0x28), block (0x2C) or event (0x28) channel with
- * cScriptMemOp's operator new (operator_new3), then starts it with the virtual Play, ORing in whether keys
+ * cScriptMemOp's operator new (cScriptMemOp::operator new), then starts it with the virtual Play, ORing in whether keys
  * are left and its event bits. Sets mIsPlaying (+0x28), asks the comm interface
- * (cScriptPlayerMain_GetInSeqCommInterface, slot 6) for the entity's comm object (mpEntityComm, +0x2C) and notifies it
+ * (cScriptPlayerMain::GetInSeqCommInterface, slot 6) for the entity's comm object (mpEntityComm, +0x2C) and notifies it
  * (slot 1), and sets +0x38.
  *
  * @return mIsPlaying (1)
@@ -230,7 +230,7 @@ int cScriptPlayerEntity::SetupPlay()
 #endif
 
 //100%
-INCLUDE_ASM("inseq/scriptplayerentity", cScriptPlayerEntity_ExecutePlay);
+INCLUDE_ASM("inseq/scriptplayerentity", ExecutePlay__19cScriptPlayerEntity);
 #ifdef SKIP_ASM
 /**
  * Finishes a pending play: reports the setup's initial events to the entity comm interface and clears the
@@ -263,7 +263,7 @@ int cScriptPlayerEntity::ExecutePlay()
 #endif
 
 //100%
-INCLUDE_ASM("inseq/scriptplayerentity", cScriptPlayerEntity_Stop);
+INCLUDE_ASM("inseq/scriptplayerentity", Stop__19cScriptPlayerEntity);
 #ifdef SKIP_ASM
 /**
  * Stops the entity's playback: releases its comm interface and deletes all of its channel players.
@@ -310,7 +310,7 @@ void cScriptPlayerEntity::Stop()
 #endif
 
 //100%
-INCLUDE_ASM("inseq/scriptplayerentity", cScriptPlayerEntity_Restart);
+INCLUDE_ASM("inseq/scriptplayerentity", Restart__19cScriptPlayerEntity);
 #ifdef SKIP_ASM
 /**
  * Restarts every channel of a playing entity from the start of its data and reports the initial events.
@@ -360,15 +360,15 @@ int cScriptPlayerEntity::Restart()
 #endif
 
 //100%
-INCLUDE_ASM("inseq/scriptplayerentity", cScriptPlayerEntity_Update);
+INCLUDE_ASM("inseq/scriptplayerentity", Update__19cScriptPlayerEntityfffi);
 #ifdef SKIP_ASM
-extern "C" int cScriptPlayerEntity_DoFrameUpdate(cScriptPlayerEntity* self, float t, float dt);
+extern "C" int DoFrameUpdate__19cScriptPlayerEntityff(cScriptPlayerEntity* self, float t, float dt);
 
 /**
  * Advances one script entity's channels to a new frame.
  *
  * Returns 1 at once when the entity is not playing (mIsPlaying). Without @p jump, a single
- * cScriptPlayerEntity_DoFrameUpdate(@p time, @p speed). With @p jump it walks from @p prev to @p time in steps that
+ * cScriptPlayerEntity::DoFrameUpdate(@p time, @p speed). With @p jump it walks from @p prev to @p time in steps that
  * stop at every channel key in between (each channel's next key time, vtable slot 6) and updates at each, stopping
  * early when an update returns 0.
  *
@@ -376,7 +376,7 @@ extern "C" int cScriptPlayerEntity_DoFrameUpdate(cScriptPlayerEntity* self, floa
  * @param time   the new frame number
  * @param speed  the frame delta
  * @param jump   nonzero to visit every key between @p prev and @p time
- * @return the last cScriptPlayerEntity_DoFrameUpdate result (1 when not playing)
+ * @return the last cScriptPlayerEntity::DoFrameUpdate result (1 when not playing)
  */
 int cScriptPlayerEntity::Update(float prev, float time, float speed, int jump)
 {
@@ -408,7 +408,7 @@ int cScriptPlayerEntity::Update(float prev, float time, float speed, int jump)
 #endif
 
 //100%
-INCLUDE_ASM("inseq/scriptplayerentity", cScriptPlayerEntity_SetUserData);
+INCLUDE_ASM("inseq/scriptplayerentity", SetUserData__19cScriptPlayerEntityPv);
 #ifdef SKIP_ASM
 /**
  * Replaces the entity's mpUserData with @p userData and returns the previous value.
@@ -425,7 +425,7 @@ void* cScriptPlayerEntity::SetUserData(void* pUserData)
 #endif
 
 //100%
-INCLUDE_ASM("inseq/scriptplayerentity", cScriptPlayerEntity_SetEntityComm);
+INCLUDE_ASM("inseq/scriptplayerentity", SetEntityComm__19cScriptPlayerEntityP16cInSeqCommEntity);
 #ifdef SKIP_ASM
 /**
  * Replaces the entity's comm interface, releasing the old one and locking the new one.
@@ -451,12 +451,12 @@ cInSeqCommEntity* cScriptPlayerEntity::SetEntityComm(cInSeqCommEntity* pEntityCo
 #endif
 
 //100%
-INCLUDE_ASM("inseq/scriptplayerentity", cScriptPlayerEntity_GetChannel__FPvi);
+INCLUDE_ASM("inseq/scriptplayerentity", GetChannel__19cScriptPlayerEntityi);
 #ifdef SKIP_ASM
 /**
  * Returns one of the entity's channel players.
  *
- * Reads mpChannelPlayers[@p channelIndex] (+0x24, the table cScriptPlayerEntity_SetupPlay fills); no bounds check.
+ * Reads mpChannelPlayers[@p channelIndex] (+0x24, the table cScriptPlayerEntity::SetupPlay fills); no bounds check.
  *
  * @param channelIndex  the channel index
  * @return the channel player
@@ -468,7 +468,7 @@ cScriptPlayerChannel* cScriptPlayerEntity::GetChannel(int channelIndex)
 #endif
 
 //100%
-INCLUDE_ASM("inseq/scriptplayerentity", cScriptPlayerEntity_GetHeader);
+INCLUDE_ASM("inseq/scriptplayerentity", GetHeader__19cScriptPlayerEntityi);
 #ifdef SKIP_ASM
 /**
  * Returns the custom header of variation @p i of the entity's script, or 0 when the variation has none.
@@ -517,12 +517,12 @@ extern "C" void* cScriptPlayerEntity_GetHeader1(char* base, int idx)
 #endif
 
 //100%
-INCLUDE_ASM("inseq/scriptplayerentity", cScriptPlayerEntity_GetScriptLength__FPv);
+INCLUDE_ASM("inseq/scriptplayerentity", GetScriptLength__19cScriptPlayerEntity);
 #ifdef SKIP_ASM
 /**
  * Returns the frame count of the entity's current variation (mpSystemHeader->numFrames).
  *
- * cScriptPlayerMain_GetScriptLength takes the maximum over all entities.
+ * cScriptPlayerMain::GetScriptLength takes the maximum over all entities.
  *
  * @return the length in frames
  */
@@ -533,12 +533,12 @@ int cScriptPlayerEntity::GetScriptLength()
 #endif
 
 //100%
-INCLUDE_ASM("inseq/scriptplayerentity", cScriptPlayerEntity_getVariationLength);
+INCLUDE_ASM("inseq/scriptplayerentity", getVariationLength__19cScriptPlayerEntity);
 #ifdef SKIP_ASM
 /**
  * Returns the frame count of the entity's current variation, looked up through the variation table.
  *
- * Reads numFrames from the header at mpData + mpVariationTable[mCurrVariation]; the same value cScriptPlayerEntity_GetScriptLength reads
+ * Reads numFrames from the header at mpData + mpVariationTable[mCurrVariation]; the same value cScriptPlayerEntity::GetScriptLength reads
  * through mpSystemHeader once a variation is set. No retail caller was found.
  *
  * @return the length in frames
@@ -553,7 +553,7 @@ int cScriptPlayerEntity::getVariationLength()
 }
 #endif
 //100%
-INCLUDE_ASM("inseq/scriptplayerentity", cScriptPlayerEntity_GetCurrVariation);
+INCLUDE_ASM("inseq/scriptplayerentity", GetCurrVariation__19cScriptPlayerEntity);
 #ifdef SKIP_ASM
 /**
  * Returns the entity's current variation index (mCurrVariation).
@@ -567,7 +567,7 @@ int cScriptPlayerEntity::GetCurrVariation()
 #endif
 
 //100%
-INCLUDE_ASM("inseq/scriptplayerentity", cScriptPlayerEntity_GetNumVariations__FPv);
+INCLUDE_ASM("inseq/scriptplayerentity", GetNumVariations__19cScriptPlayerEntity);
 #ifdef SKIP_ASM
 /**
  * Returns how many variations the entity's script block has (mpBlockHeader->numVariations).
@@ -583,7 +583,7 @@ int cScriptPlayerEntity::GetNumVariations()
 #endif
 
 //100%
-INCLUDE_ASM("inseq/scriptplayerentity", cScriptPlayerEntity_GetNumVariations1);
+INCLUDE_ASM("inseq/scriptplayerentity", GetNumVariations1_impl__19cScriptPlayerEntityP29tInSeqScriptEntityBlockHeader);
 #ifdef SKIP_ASM
 /**
  * Returns the variation count (+0x4) of an entity script data block (tInSeqScriptEntityBlockHeader).
@@ -596,7 +596,7 @@ int cScriptPlayerEntity::GetNumVariations1_impl(tInSeqScriptEntityBlockHeader* b
 }
 #endif
 //100%
-INCLUDE_ASM("inseq/scriptplayerentity", cScriptPlayerEntity_GetProjectID);
+INCLUDE_ASM("inseq/scriptplayerentity", GetProjectID__19cScriptPlayerEntity);
 #ifdef SKIP_ASM
 /**
  * Returns the project id of the script this entity belongs to (mpOwner's mpSystemHeader, word +0x4).
@@ -609,7 +609,7 @@ int cScriptPlayerEntity::GetProjectID()
 }
 #endif
 //100%
-INCLUDE_ASM("inseq/scriptplayerentity", cScriptPlayerEntity_GetDataSize);
+INCLUDE_ASM("inseq/scriptplayerentity", GetDataSize__19cScriptPlayerEntity);
 #ifdef SKIP_ASM
 /**
  * Returns the size in bytes of the entity's script data block (mpBlockHeader->blockSize).
@@ -638,7 +638,7 @@ extern "C" int cScriptPlayerEntity_GetDataSize1(int *blockHeader) {
 #endif
 
 //100%
-INCLUDE_ASM("inseq/scriptplayerentity", cScriptPlayerEntity_GetType__FPv);
+INCLUDE_ASM("inseq/scriptplayerentity", GetType__19cScriptPlayerEntity);
 #ifdef SKIP_ASM
 /**
  * Returns the type of the entity's current variation (mpSystemHeader->type).
@@ -674,7 +674,7 @@ extern "C" unsigned char cScriptPlayerEntity_GetType1(tInSeqScriptEntityBlockHea
 #endif
 
 //100%
-INCLUDE_ASM("inseq/scriptplayerentity", cScriptPlayerEntity_DoFrameUpdate);
+INCLUDE_ASM("inseq/scriptplayerentity", DoFrameUpdate__19cScriptPlayerEntityff);
 #ifdef SKIP_ASM
 /**
  * Advances every channel of the entity to a frame and passes the resulting events to the entity comm

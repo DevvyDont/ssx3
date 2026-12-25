@@ -88,9 +88,9 @@ static inline void slotNop_2820B0(void* self, void* slot) {}
 /**
  * Per-frame update of the script engine.
  *
- * Calls cInSeq_UpdateFrame() on the sequencer (mpInSeq), then for each of the 16 requests that is data pending runs its
- * pending-state handler by request type: an animation request goes to UpdatePendingRequestState, the other states to
- * slotNop_2820B0 (On Tour does this in UpdatePendingRequestState).
+ * Calls cInSeq::UpdateFrame() on the sequencer (mpInSeq), then for each of the 16 requests that is data pending runs
+ * its pending-state handler by request type: an animation request goes to UpdatePendingRequestState, the other states
+ * to slotNop_2820B0 (On Tour does this in UpdatePendingRequestState).
  */
 void cBXScriptEngine::Update()
 {
@@ -176,8 +176,8 @@ INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_RequestAnimationScript);
  * Takes a free request from mScriptRequests with CreateNewRequest. When mpScriptDatabase[@p scriptIndex] holds no data
  * yet, the request waits for it (data pending, with loadingScriptIndex and loadPending set); the engine's virtual at
  * vtable slot 7 (cSSXScriptEngine_OnDataUnavailable) is asked to fetch it, and on refusal the request is reset with
- * ResetRequest and -1 is returned. Otherwise the request is ready: an InSeq player is readied (cInSeq_ReadyPlayer,
- * cInSeq_GetPlayer on mpInSeq), stored in pPlayer and given the request as user data (cScriptPlayerMain_SetUserData),
+ * ResetRequest and -1 is returned. Otherwise the request is ready: an InSeq player is readied (cInSeq::ReadyPlayer,
+ * cInSeq::GetPlayer on mpInSeq), stored in pPlayer and given the request as user data (cScriptPlayerMain::SetUserData),
  * and the script's lock count goes up. @p pUserData is stored in the request.
  *
  * Likely bug: CreateNewRequest returns 0 when all 16 requests are in use, and the result is used unchecked.
@@ -220,12 +220,12 @@ INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_PlayScript);
  * Starts playing a ready script request and returns its state.
  *
  * Looks the request up with GetRequest (0 for a free handle). Only a ready request is started: @p autoRecycle goes to
- * purgeAfterPlay, and an animation request becomes play pending and its player is started with cInSeq_Play on
+ * purgeAfterPlay, and an animation request becomes play pending and its player is started with cInSeq::Play on
  * mpInSeq. Any other state is returned unchanged.
  *
  * @param requestHandle  the request handle
  * @param autoRecycle  nonzero to release the request when it finishes playing
- * @param loop  passed to cInSeq_Play
+ * @param loop  passed to cInSeq::Play
  * @return the request state afterwards, or keScriptRequestState_Invalid for a free handle
  */
 eScriptRequestState cBXScriptEngine::PlayScript(int requestHandle, bool autoRecycle, bool loop)
@@ -253,7 +253,7 @@ INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_StopScript);
 /**
  * Stops a script request's InSeq player if it is running.
  *
- * Looks the request up with GetRequest and calls cInSeq_Stop on mpInSeq for its player's mID when the player (pPlayer)
+ * Looks the request up with GetRequest and calls cInSeq::Stop on mpInSeq for its player's mID when the player (pPlayer)
  * exists, its mPlayState is not 0 (stopped), and the request is an animation request.
  *
  * Quirk: the lookup result is not checked, so a free handle would be dereferenced; the callers only pass live requests.
@@ -318,7 +318,7 @@ INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_ForcePlayUpdate);
  * Forces an immediate frame update of a playing script request.
  *
  * Finds the request record with GetRequest. When it exists and is play pending or playing (OnInSeqPlay moves the
- * first to the second), runs cScriptPlayerMain_UpdateFrame (On Tour cScriptPlayerMain::UpdateFrame) on the request's
+ * first to the second), runs cScriptPlayerMain::UpdateFrame (On Tour cScriptPlayerMain::UpdateFrame) on the request's
  * player. cSSXScriptEngine_ForcePlayUpdate calls it before updating its camera managers.
  *
  * @param requestHandle  the request handle
@@ -346,7 +346,7 @@ INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_SetScriptPlayRate);
  * Sets the play rate of a script request, or remembers it until the request's data arrives.
  *
  * Rates below 0.01 are refused. A data-pending request keeps the rate in playSpeedRequest for
- * UpdatePendingRequestState to apply; otherwise the rate goes to its player with cScriptPlayerMain_SetPlaySpeed.
+ * UpdatePendingRequestState to apply; otherwise the rate goes to its player with cScriptPlayerMain::SetPlaySpeed.
  *
  * @param requestHandle  the request handle
  * @param playRate  the new play rate
@@ -371,7 +371,7 @@ INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_SetRequestUserData);
 /**
  * Replaces the user data of the request bound to InSeq player @p pPlayer and returns the old value.
  *
- * The request is the player's mpUserData (set by cScriptPlayerMain_SetUserData).
+ * The request is the player's mpUserData (set by cScriptPlayerMain::SetUserData).
  *
  * @param pPlayer  the InSeq player
  * @param pUserData  the new user data
@@ -418,7 +418,7 @@ INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_ReleaseRequest);
  * for data calls the engine's virtual at vtable slot 8 (cSSXScriptEngine_OnPendingDataCancelled) with the pending
  * index while that script has no data; a request that is starting, playing or paused is stopped with StopScript. It
  * then calls the virtual at slot 12 (cSSXScriptEngine_OnReleaseRequest) with the handle and the user data. A player
- * gets its user data cleared (cScriptPlayerMain_SetUserData) and goes back to the InSeq pool (cInSeq_RecyclePlayer
+ * gets its user data cleared (cScriptPlayerMain::SetUserData) and goes back to the InSeq pool (cInSeq::RecyclePlayer
  * with its ID). The lock count of the request's script in mpScriptDatabase drops, and at zero the virtual at slot 9
  * (cSSXScriptEngine_OnScriptDataReleased) is called. Last, the record is cleared with ResetRequest (its Reset state
  * store is overwritten there).
@@ -473,7 +473,7 @@ eScriptRequestState cBXScriptEngine::ReleaseRequest(int requestHandle)
 INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_PauseAll);
 #ifdef SKIP_ASM
 /**
- * Pauses every InSeq script player: cInSeq_PauseAll on mpInSeq.
+ * Pauses every InSeq script player: cInSeq::PauseAll on mpInSeq.
  */
 void cBXScriptEngine::PauseAll() {
     mpInSeq->PauseAll();
@@ -483,7 +483,7 @@ void cBXScriptEngine::PauseAll() {
 INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_ResumeAll);
 #ifdef SKIP_ASM
 /**
- * Resumes every InSeq script player: cInSeq_ResumeAll on mpInSeq.
+ * Resumes every InSeq script player: cInSeq::ResumeAll on mpInSeq.
  */
 void cBXScriptEngine::ResumeAll() {
     mpInSeq->ResumeAll();
@@ -496,7 +496,7 @@ INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_PauseScript);
 /**
  * Pauses script request @p requestHandle.
  *
- * Calls cScriptPlayerMain_Pause on the request's player (pPlayer) and marks the request paused when the player's
+ * Calls cScriptPlayerMain::Pause on the request's player (pPlayer) and marks the request paused when the player's
  * mNumPaused is above 0. The request is indexed directly in mScriptRequests without checking that it is live.
  *
  * @param requestHandle  the request handle (0-15)
@@ -517,7 +517,7 @@ INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_ResumeScript);
 /**
  * Resumes script request @p requestHandle.
  *
- * Calls cScriptPlayerMain_Resume on the request's player. A paused request whose player is no longer paused
+ * Calls cScriptPlayerMain::Resume on the request's player. A paused request whose player is no longer paused
  * (mNumPaused at or below 0) goes back to playing when the player's mPlayState is Playing or PlayEnding, else to
  * play pending. The request is indexed directly in mScriptRequests.
  *
@@ -665,9 +665,9 @@ INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_UpdatePendingRequestState
  * Makes a data-pending script request ready once its script data has been attached.
  *
  * Does nothing while mpScriptDatabase[pending index] has no data. Otherwise binds the index, clears the pending index
- * (-1) and flag, marks the request ready, readies an InSeq player for the data (cInSeq_ReadyPlayer, cInSeq_GetPlayer
- * on mpInSeq), stores it in pPlayer with the request as its user data (cScriptPlayerMain_SetUserData), applies and
- * clears a stored play rate (cScriptPlayerMain_SetPlaySpeed) and raises the script's lock count.
+ * (-1) and flag, marks the request ready, readies an InSeq player for the data (cInSeq::ReadyPlayer, cInSeq::GetPlayer
+ * on mpInSeq), stores it in pPlayer with the request as its user data (cScriptPlayerMain::SetUserData), applies and
+ * clears a stored play rate (cScriptPlayerMain::SetPlaySpeed) and raises the script's lock count.
  *
  * @param pRequest  the request record (an mScriptRequests entry)
  */
@@ -774,7 +774,7 @@ INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_OnInSeqRemoteScriptPlayer
  * Wraps a remotely started InSeq player in a new ready script request.
  *
  * Takes an animation request (CreateNewRequest), marks it ready with no script index (-1) and @p pPlayer as its
- * player, and binds the request as the player's user data (cScriptPlayerMain_SetUserData).
+ * player, and binds the request as the player's user data (cScriptPlayerMain::SetUserData).
  *
  * Likely bug: the request is used unchecked when all 16 are in use.
  *
@@ -885,10 +885,10 @@ cScriptPlayerMain* cBXScriptEngine::GetRequestPlayerByReqHandle(int requestHandl
 INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_GetRequestPlayerByPlayerID__FPv);
 #ifdef SKIP_ASM
 /**
- * Returns the sequencer's script player for a player ID: cInSeq_GetPlayer on mpInSeq.
+ * Returns the sequencer's script player for a player ID: cInSeq::GetPlayer on mpInSeq.
  *
  * @param playerID  the InSeq player ID
- * @return the cScriptPlayerMain cInSeq_GetPlayer returns
+ * @return the cScriptPlayerMain cInSeq::GetPlayer returns
  */
 cScriptPlayerMain* cBXScriptEngine::GetRequestPlayerByPlayerID(int playerID)
 {

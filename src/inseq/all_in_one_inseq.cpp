@@ -12,7 +12,7 @@
 #include "scripter/scanimmgr.h"
 
 //100%
-INCLUDE_ASM("inseq/all_in_one_inseq", cScriptPlayerChannelSpline_GetValue__FPv);
+INCLUDE_ASM("inseq/all_in_one_inseq", GetValue__26cScriptPlayerChannelSpline);
 #ifdef SKIP_ASM
 /**
  * Returns the address of the spline channel's value storage at +0x1C.
@@ -26,7 +26,7 @@ void* cScriptPlayerChannelSpline::GetValue()
 #endif
 
 //100%
-INCLUDE_ASM("inseq/all_in_one_inseq", cScriptPlayerChannelSpline_GetCustom__FPv);
+INCLUDE_ASM("inseq/all_in_one_inseq", GetCustom__26cScriptPlayerChannelSpline);
 #ifdef SKIP_ASM
 /**
  * Returns the spline channel's custom data word at +0x20.
@@ -40,7 +40,7 @@ void* cScriptPlayerChannelSpline::GetCustom()
 #endif
 
 //100%
-INCLUDE_ASM("inseq/all_in_one_inseq", cScriptPlayerChannelSpline_GetNextKeyFrame__FPv);
+INCLUDE_ASM("inseq/all_in_one_inseq", GetNextKeyFrame__26cScriptPlayerChannelSpline);
 #ifdef SKIP_ASM
 /**
  * Reports that a spline channel has no next key frame.
@@ -54,7 +54,7 @@ int cScriptPlayerChannelSpline::GetNextKeyFrame()
 #endif
 
 //100%
-INCLUDE_ASM("inseq/all_in_one_inseq", cScriptPlayerChannelSpline_GetType__FPv);
+INCLUDE_ASM("inseq/all_in_one_inseq", GetType__26cScriptPlayerChannelSpline);
 #ifdef SKIP_ASM
 /**
  * Returns the channel type id of a spline channel.
@@ -68,7 +68,7 @@ eChannelType cScriptPlayerChannelSpline::GetType()
 #endif
 
 //100%
-INCLUDE_ASM("inseq/all_in_one_inseq", cScriptPlayerChannelSpline_GetOwner__FPv);
+INCLUDE_ASM("inseq/all_in_one_inseq", GetOwner__26cScriptPlayerChannelSpline);
 #ifdef SKIP_ASM
 /**
  * Returns the spline channel's owner, the word at +0xC.
@@ -82,7 +82,7 @@ cScriptPlayerEntity* cScriptPlayerChannelSpline::GetOwner()
 #endif
 
 //100%
-INCLUDE_ASM("inseq/all_in_one_inseq", cScriptPlayerChannelSpline_IsPlaying__FPv);
+INCLUDE_ASM("inseq/all_in_one_inseq", IsPlaying__26cScriptPlayerChannelSpline);
 #ifdef SKIP_ASM
 /**
  * Tells whether the spline channel is playing, from its word at +0x8.
@@ -96,7 +96,7 @@ bool cScriptPlayerChannelSpline::IsPlaying()
 #endif
 
 //100%
-INCLUDE_ASM("inseq/all_in_one_inseq", cScriptPlayerChannelBlock_GetValue__FPv);
+INCLUDE_ASM("inseq/all_in_one_inseq", GetValue__25cScriptPlayerChannelBlock);
 #ifdef SKIP_ASM
 /**
  * Returns the address of the block channel's value storage at +0x28.
@@ -110,7 +110,7 @@ void* cScriptPlayerChannelBlock::GetValue()
 #endif
 
 //100%
-INCLUDE_ASM("inseq/all_in_one_inseq", cScriptPlayerChannelBlock_GetCustom__FPv);
+INCLUDE_ASM("inseq/all_in_one_inseq", GetCustom__25cScriptPlayerChannelBlock);
 #ifdef SKIP_ASM
 /**
  * Returns the block channel's custom data word at +0x24.
@@ -124,7 +124,7 @@ void* cScriptPlayerChannelBlock::GetCustom()
 #endif
 
 //100%
-INCLUDE_ASM("inseq/all_in_one_inseq", cScriptPlayerChannelBlock_GetType__FPv);
+INCLUDE_ASM("inseq/all_in_one_inseq", GetType__25cScriptPlayerChannelBlock);
 #ifdef SKIP_ASM
 /**
  * Returns the channel type id of a block channel.
@@ -138,7 +138,7 @@ eChannelType cScriptPlayerChannelBlock::GetType()
 #endif
 
 //100%
-INCLUDE_ASM("inseq/all_in_one_inseq", cScriptPlayerChannelBlock_GetOwner__FPv);
+INCLUDE_ASM("inseq/all_in_one_inseq", GetOwner__25cScriptPlayerChannelBlock);
 #ifdef SKIP_ASM
 /**
  * Returns the block channel's owner, the word at +0xC.
@@ -152,7 +152,7 @@ cScriptPlayerEntity* cScriptPlayerChannelBlock::GetOwner()
 #endif
 
 //100%
-INCLUDE_ASM("inseq/all_in_one_inseq", cScriptPlayerChannelBlock_IsPlaying__FPv);
+INCLUDE_ASM("inseq/all_in_one_inseq", IsPlaying__25cScriptPlayerChannelBlock);
 #ifdef SKIP_ASM
 /**
  * Tells whether the block channel is playing, from its word at +0x8.
@@ -166,7 +166,7 @@ bool cScriptPlayerChannelBlock::IsPlaying()
 #endif
 
 //100%
-INCLUDE_ASM("inseq/all_in_one_inseq", cScriptPlayerChannelEvent_GetValue__FPv);
+INCLUDE_ASM("inseq/all_in_one_inseq", GetValue__25cScriptPlayerChannelEvent);
 #ifdef SKIP_ASM
 /**
  * Returns the address of the event channel's value storage at +0x20.
@@ -180,7 +180,7 @@ void* cScriptPlayerChannelEvent::GetValue()
 #endif
 
 //100%
-INCLUDE_ASM("inseq/all_in_one_inseq", cScriptPlayerChannelEvent_GetCustom__FPv);
+INCLUDE_ASM("inseq/all_in_one_inseq", GetCustom__25cScriptPlayerChannelEvent);
 #ifdef SKIP_ASM
 /**
  * Returns the event channel's custom data word at +0x1C.
@@ -194,7 +194,7 @@ void* cScriptPlayerChannelEvent::GetCustom()
 #endif
 
 //100%
-INCLUDE_ASM("inseq/all_in_one_inseq", cScriptPlayerChannelEvent_GetType__FPv);
+INCLUDE_ASM("inseq/all_in_one_inseq", GetType__25cScriptPlayerChannelEvent);
 #ifdef SKIP_ASM
 /**
  * Returns the channel type id of an event channel.
@@ -208,7 +208,7 @@ eChannelType cScriptPlayerChannelEvent::GetType()
 #endif
 
 //100%
-INCLUDE_ASM("inseq/all_in_one_inseq", cScriptPlayerChannelEvent_GetOwner__FPv);
+INCLUDE_ASM("inseq/all_in_one_inseq", GetOwner__25cScriptPlayerChannelEvent);
 #ifdef SKIP_ASM
 /**
  * Returns the event channel's owner, the word at +0xC.
@@ -222,7 +222,7 @@ cScriptPlayerEntity* cScriptPlayerChannelEvent::GetOwner()
 #endif
 
 //100%
-INCLUDE_ASM("inseq/all_in_one_inseq", cScriptPlayerChannelEvent_IsPlaying__FPv);
+INCLUDE_ASM("inseq/all_in_one_inseq", IsPlaying__25cScriptPlayerChannelEvent);
 #ifdef SKIP_ASM
 /**
  * Tells whether the event channel is playing, from its word at +0x8.
@@ -236,7 +236,7 @@ bool cScriptPlayerChannelEvent::IsPlaying()
 #endif
 
 //100%
-INCLUDE_ASM("inseq/all_in_one_inseq", cScriptPlayerChannelObject_GetValue__FPv);
+INCLUDE_ASM("inseq/all_in_one_inseq", GetValue__26cScriptPlayerChannelObject);
 #ifdef SKIP_ASM
 /**
  * Returns the address of the object channel's value storage at +0x24.
@@ -250,7 +250,7 @@ void* cScriptPlayerChannelObject::GetValue()
 #endif
 
 //100%
-INCLUDE_ASM("inseq/all_in_one_inseq", cScriptPlayerChannelObject_GetCustom__FPv);
+INCLUDE_ASM("inseq/all_in_one_inseq", GetCustom__26cScriptPlayerChannelObject);
 #ifdef SKIP_ASM
 /**
  * Returns the object channel's custom data word at +0x20.
@@ -264,7 +264,7 @@ void* cScriptPlayerChannelObject::GetCustom()
 #endif
 
 //100%
-INCLUDE_ASM("inseq/all_in_one_inseq", cScriptPlayerChannelObject_GetType__FPv);
+INCLUDE_ASM("inseq/all_in_one_inseq", GetType__26cScriptPlayerChannelObject);
 #ifdef SKIP_ASM
 /**
  * Returns the channel type id of an object channel.
@@ -278,7 +278,7 @@ eChannelType cScriptPlayerChannelObject::GetType()
 #endif
 
 //100%
-INCLUDE_ASM("inseq/all_in_one_inseq", cScriptPlayerChannelObject_GetOwner__FPv);
+INCLUDE_ASM("inseq/all_in_one_inseq", GetOwner__26cScriptPlayerChannelObject);
 #ifdef SKIP_ASM
 /**
  * Returns the object channel's owner, the word at +0xC.
@@ -292,7 +292,7 @@ cScriptPlayerEntity* cScriptPlayerChannelObject::GetOwner()
 #endif
 
 //100%
-INCLUDE_ASM("inseq/all_in_one_inseq", cScriptPlayerChannelObject_IsPlaying__FPv);
+INCLUDE_ASM("inseq/all_in_one_inseq", IsPlaying__26cScriptPlayerChannelObject);
 #ifdef SKIP_ASM
 /**
  * Tells whether the object channel is playing, from its word at +0x8.

@@ -37,7 +37,7 @@ INCLUDE_ASM("scripter/scriptentitycam", cScriptEntityCamera_OnInSeqLock);
  * data.
  *
  * Runs the base lock (cScriptEntity::OnInSeqLock), then copies the sub-type byte of the entity's camera header into
- * mSubType, picking the header by the entity's type (cScriptPlayerEntity_GetType): GetSSXCameraManualHeader,
+ * mSubType, picking the header by the entity's type (cScriptPlayerEntity::GetType): GetSSXCameraManualHeader,
  * GetSSXCameraTargetHeader, GetSSXCameraSubjectHeader or GetSSXCameraAlgorithmicHeader. Other types leave it
  * unchanged.
  *

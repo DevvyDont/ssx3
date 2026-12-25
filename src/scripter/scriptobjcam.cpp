@@ -471,7 +471,7 @@ extern "C" void cScriptObjCamera_CalculateBaseTransform_SE(sScrCam_SE* self, sSc
  * camera entity @p cam.
  *
  * Starts from t4mat_Identity and zero angles, then by the type (eSSXEntityType) of the entity's InSeq entity (+0x8,
- * cScriptPlayerEntity_GetType): - keSSXEntityType_CameraManual, CameraTarget and CameraSubject (header from
+ * cScriptPlayerEntity::GetType): - keSSXEntityType_CameraManual, CameraTarget and CameraSubject (header from
  * GetSSXCameraManualHeader, GetSSXCameraTargetHeader or GetSSXCameraSubjectHeader): the header's X, Y and Z angles in
  * degrees (+0x1C, +0x18, +0x14) and offset (+0x8-+0x10) form a local matrix (translate, then about Z by -z, Y, X). The
  * anchor of type header byte +0x20 (cSSXScriptEngine_GetAnchorOrientation for the entity's owner player) gives a

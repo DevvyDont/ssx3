@@ -91,7 +91,7 @@ union uScriptRequestData {
 // (cBXScriptEngine_GetRequest: self + 0x2C0 + handle * 0x24, 0 when requestType is 0).
 struct tScriptRequestInfo {
     cScriptPlayerMain* pPlayer;     // 0x00 [O]; [R] ResetInstVars / ResetRequest zero it; [U] the cInSeq player
-                                    //      (ForcePlayUpdate: cScriptPlayerMain_UpdateFrame(pPlayer))
+                                    //      (ForcePlayUpdate: cScriptPlayerMain::UpdateFrame(pPlayer))
     eScriptRequestState state;      // 0x04 [O] eScriptRequestState: 0 Invalid, 1 DataPending, 2 Ready, 3 PlayPending,
                                     //      4 Playing, 5 Paused, 6 Released, 7 Reset; [U] PauseScript, ForcePlayUpdate
                                     //       ...

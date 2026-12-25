@@ -6,19 +6,19 @@
 // cScriptPlayerMain owns an array of them, one per entity block of the script data, and an entity owns one
 // cScriptPlayerChannel per animated channel (inseq/scriptplayerchannel.h). No virtual functions, no base class.
 // Size 0x3C [R]: cScriptPlayerMain's Init (cScriptPlayerMain_Init) allocates numEntities x 0x3C (+ the 0x10 array cookie) from
-// the cInSeq heap with operator_new_array and runs the constructor cScriptPlayerEntity_cScriptPlayerEntity on each 0x3C stride; the destructor loop
-// in cScriptPlayerMain_DeInit walks the same stride. On Tour's class is 0x38.
+// the cInSeq heap with operator_new_array and runs the constructor cScriptPlayerEntity::cScriptPlayerEntity on each 0x3C stride; the destructor loop
+// in cScriptPlayerMain::DeInit walks the same stride. On Tour's class is 0x38.
 // EA's source: z:/main/game/source/inseq/all_in_one_inseq.cpp in SSX On Tour's DWARF (the July 2003 preview has no
 // assert or out-of-line accessor for this class), hence inseq/. Retail code: unit inseq/scriptplayerentity
 // 0x00273938-0x00274514.
 //
 // Retail has one more word than On Tour at 0x0 (as in the channel classes and cInSeq's tScriptMainNode): every On
 // Tour member is 4 bytes higher here, placed by [R] the constructor (zeroes 0x4..0x2C = On Tour's 0x0..0x28) and
-// [U] Init (cScriptPlayerEntity_Init), DeInit (cScriptPlayerEntity_DeInit), SetEntityVariation (cScriptPlayerEntity_SetEntityVariation), SetupPlay (cScriptPlayerEntity_SetupPlay),
-// ExecutePlay (cScriptPlayerEntity_ExecutePlay) and the accessors. On Tour's bools are 1 byte; retail's are words.
+// [U] Init (cScriptPlayerEntity_Init), DeInit (cScriptPlayerEntity::DeInit), SetEntityVariation (cScriptPlayerEntity::SetEntityVariation), SetupPlay (cScriptPlayerEntity::SetupPlay),
+// ExecutePlay (cScriptPlayerEntity::ExecutePlay) and the accessors. On Tour's bools are 1 byte; retail's are words.
 //
 // A FLAT layout, like main/game.h: every field at its retail offset, no C++ inheritance. Evidence tags:
-//   [R] the constructor cScriptPlayerEntity_cScriptPlayerEntity and the allocation in cScriptPlayerMain_Init;
+//   [R] the constructor cScriptPlayerEntity::cScriptPlayerEntity and the allocation in cScriptPlayerMain_Init;
 //   [U] how retail code uses the field (asm of the 22 methods listed in methods.txt);
 //   [O] SSX On Tour's DWARF (class cScriptPlayerEntity: same member order, +4).
 
@@ -31,7 +31,7 @@ struct cInSeqCommEntity;  // On Tour: interface, vptr only (OnInSeqLock, OnInSeq
 // The entity block at the start of an entity's script data (On Tour tInSeqScriptEntityBlockHeader, 0xC).
 struct tInSeqScriptEntityBlockHeader {
     unsigned int blockSize;           // 0x0 [O]; [U] Init returns it (the caller steps to the next block); GetDataSize
-    unsigned int numVariations;       // 0x4 [O]; [U] GetNumVariations (cScriptPlayerEntity_GetNumVariations)
+    unsigned int numVariations;       // 0x4 [O]; [U] GetNumVariations (cScriptPlayerEntity::GetNumVariations)
     unsigned int varOffsetTableStart; // 0x8 [O] first entry of the variation offset table (mpVariationTable)
 };
 
@@ -39,8 +39,8 @@ struct tInSeqScriptEntityBlockHeader {
 struct tInSeqEntityHeader {
     unsigned short headerSize;        // 0x0 [O]; [U] channel records start at this + headerSize; > 8 = has a custom header
     unsigned char numChannels;        // 0x2 [O]; [U] SetupPlay/Stop/Restart/DoFrameUpdate loop to it
-    unsigned char type;               // 0x3 [O]; [U] GetType (cScriptPlayerEntity_GetType); passed to the cInSeqCommEntity calls
-    int numFrames;                    // 0x4 [O]; [U] GetScriptLength (cScriptPlayerEntity_GetScriptLength, cScriptPlayerEntity_getVariationLength)
+    unsigned char type;               // 0x3 [O]; [U] GetType (cScriptPlayerEntity::GetType); passed to the cInSeqCommEntity calls
+    int numFrames;                    // 0x4 [O]; [U] GetScriptLength (cScriptPlayerEntity::GetScriptLength, cScriptPlayerEntity::getVariationLength)
     char nextSectionStart;            // 0x8 [O] the custom header (mpHeader) when headerSize > 8
     char dummyPad[3];                 // 0x9 [O]
 };
@@ -51,26 +51,26 @@ struct cScriptPlayerEntity {
     const char* mpData;                           // 0x04 [O]; [R] ctor 0; [U] Init stores pScriptData; DeInit tests it;
                                                   //      GetHeader(int) = mpData + mpVariationTable[i]
     cScriptPlayerMain* mpOwner;                   // 0x08 [O]; [U] Init's 2nd argument; SetupPlay/Stop reach the cInSeq
-                                                  //      heap as mpOwner->mpManager + 8; GetProjectID (cScriptPlayerEntity_GetProjectID)
-    void* mpUserData;                             // 0x0C [O]; [R] ctor 0; [U] SetUserData (cScriptPlayerEntity_SetUserData) swaps it
+                                                  //      heap as mpOwner->mpManager + 8; GetProjectID (cScriptPlayerEntity::GetProjectID)
+    void* mpUserData;                             // 0x0C [O]; [R] ctor 0; [U] SetUserData (cScriptPlayerEntity::SetUserData) swaps it
     tInSeqScriptEntityBlockHeader* mpBlockHeader; // 0x10 [O]; [U] Init = pScriptData and returns ->blockSize;
-                                                  //      GetNumVariations, GetDataSize (cScriptPlayerEntity_GetDataSize)
+                                                  //      GetNumVariations, GetDataSize (cScriptPlayerEntity::GetDataSize)
     unsigned int* mpVariationTable;               // 0x14 [O]; [U] Init = pScriptData + 8; SetEntityVariation and
                                                   //      GetHeader(int) index it
     int mCurrVariation;                           // 0x18 [O]; [U] Init 0; SetEntityVariation stores varIndex;
-                                                  //      GetCurrVariation (cScriptPlayerEntity_GetCurrVariation)
+                                                  //      GetCurrVariation (cScriptPlayerEntity::GetCurrVariation)
     tInSeqEntityHeader* mpSystemHeader;           // 0x1C [O]; [U] Init/SetEntityVariation: mpData +
                                                   //      mpVariationTable[var]; numChannels/type/numFrames readers
     const char* mpHeader;                         // 0x20 [O]; [U] &mpSystemHeader->nextSectionStart when headerSize > 8,
                                                   //      else 0
     cScriptPlayerChannel** mpChannelPlayers;      // 0x24 [O]; [U] SetupPlay allocates numChannels x 4 from the cInSeq
-                                                  //      heap (cScriptHeap_AllocMem) and creates each channel; GetChannel
-                                                  //      (cScriptPlayerEntity_GetChannel); Stop frees it (cScriptHeap_FreeMem)
+                                                  //      heap (cScriptHeap::AllocMem) and creates each channel; GetChannel
+                                                  //      (cScriptPlayerEntity::GetChannel); Stop frees it (cScriptHeap_FreeMem)
     int mIsPlaying;                               // 0x28 [O] (On Tour bool); [U] SetupPlay 1 (and returns it); Stop,
                                                   //      Restart, Update test it; Stop clears it
     cInSeqCommEntity* mpEntityComm;               // 0x2C [O]; [U] SetupPlay: GetInSeqCommInterface() ->
                                                   //      OnInSeqRequestEntityCommInterface (slot 6); SetEntityComm
-                                                  //      (cScriptPlayerEntity_SetEntityComm) swaps it; its vtable calls (slots 1..4)
+                                                  //      (cScriptPlayerEntity::SetEntityComm) swaps it; its vtable calls (slots 1..4)
     int mSetupScriptHasKeysLeft;                  // 0x30 [O] (bool); [U] SetupPlay 0, then ORs each channel Play result
                                                   //      into it; ExecutePlay returns and clears it
     int mSetupScriptInitialEventBits;             // 0x34 [O]; [U] SetupPlay 0, then ORs each channel's event bits;
@@ -79,35 +79,34 @@ struct cScriptPlayerEntity {
 
     // Methods bound to their retail symbols by asm labels.
     int Init(tInSeqScriptEntityBlockHeader* data, int size) __asm__("cScriptPlayerEntity_Init");
-    void DeInit() __asm__("cScriptPlayerEntity_DeInit");
-    void SetEntityVariation(int idx) __asm__("cScriptPlayerEntity_SetEntityVariation");
-    int SetupPlay() __asm__("cScriptPlayerEntity_SetupPlay");
-    int ExecutePlay() __asm__("cScriptPlayerEntity_ExecutePlay");
-    void Stop() __asm__("cScriptPlayerEntity_Stop");
-    int Restart() __asm__("cScriptPlayerEntity_Restart");
-    int Update(float prev, float time, float speed, int jump) __asm__("cScriptPlayerEntity_Update");
-    void* SetUserData(void* pUserData) __asm__("cScriptPlayerEntity_SetUserData");
-    cInSeqCommEntity* SetEntityComm(cInSeqCommEntity* pEntityComm) __asm__("cScriptPlayerEntity_SetEntityComm");
-    cScriptPlayerChannel* GetChannel(int channelIndex) __asm__("cScriptPlayerEntity_GetChannel__FPvi");
-    void* GetHeader(int i) __asm__("cScriptPlayerEntity_GetHeader");
-    int GetScriptLength() __asm__("cScriptPlayerEntity_GetScriptLength__FPv");
-    int GetCurrVariation() __asm__("cScriptPlayerEntity_GetCurrVariation");
-    int GetNumVariations() __asm__("cScriptPlayerEntity_GetNumVariations__FPv");
-    int GetProjectID() __asm__("cScriptPlayerEntity_GetProjectID");
-    int GetDataSize() __asm__("cScriptPlayerEntity_GetDataSize");
-    unsigned char GetType() __asm__("cScriptPlayerEntity_GetType__FPv");
-    int DoFrameUpdate(float currFrameNum, float dt) __asm__("cScriptPlayerEntity_DoFrameUpdate");
-    int getVariationLength() __asm__("cScriptPlayerEntity_getVariationLength");
+    void DeInit();
+    void SetEntityVariation(int idx);
+    int SetupPlay();
+    int ExecutePlay();
+    void Stop();
+    int Restart();
+    int Update(float prev, float time, float speed, int jump);
+    void* SetUserData(void* pUserData);
+    cInSeqCommEntity* SetEntityComm(cInSeqCommEntity* pEntityComm);
+    cScriptPlayerChannel* GetChannel(int channelIndex);
+    void* GetHeader(int i);
+    int GetScriptLength();
+    int GetCurrVariation();
+    int GetNumVariations();
+    int GetProjectID();
+    int GetDataSize();
+    unsigned char GetType();
+    int DoFrameUpdate(float currFrameNum, float dt);
+    int getVariationLength();
 
     // Constructor (bound to its retail symbol) / destructor (g++ 2.95 names it _$_<n>cX).
-    cScriptPlayerEntity() __asm__("cScriptPlayerEntity_cScriptPlayerEntity");
+    cScriptPlayerEntity();
     ~cScriptPlayerEntity();
-    // [R] the deleting destructor frees through operator_delete1 (the cInSeq heap's free); cScriptPlayerMain_DeInit's
+    // [R] the deleting destructor frees through operator_delete1 (the cInSeq heap's free); cScriptPlayerMain::DeInit's
     // delete[] frees the array with operator_delete_array.
     static void operator delete(void* p) __asm__("operator_delete1");
     static void operator delete[](void* p) __asm__("operator_delete_array__FPv");
-    static int GetNumVariations1_impl(tInSeqScriptEntityBlockHeader* blockHeader)
-        __asm__("cScriptPlayerEntity_GetNumVariations1");
+    static int GetNumVariations1_impl(tInSeqScriptEntityBlockHeader* blockHeader);
 };
 
 CHECK_OFFSET(tInSeqScriptEntityBlockHeader, blockSize, 0x0);
@@ -143,7 +142,7 @@ CHECK_SIZE(cScriptPlayerEntity, 0x3C);
 // OnInSeqRelease 2, OnInSeqKeyEvent 3, OnInSeqUpdate 4; the vptr is its only data, at 0x0). cScriptEntity derives
 // from it (scripter/scriptentity.h: cScriptEntity_vtbl slots 1..4 are these); being abstract, it has no retail table
 // (the header's `#pragma interface` keeps g++ from emitting one, or its typeinfo). [U]
-// cScriptPlayerEntity_SetupPlay / _SetEntityComm call slots 1 / 2, cScriptPlayerEntity_ExecutePlay / _Restart /
+// cScriptPlayerEntity::SetupPlay / _SetEntityComm call slots 1 / 2, cScriptPlayerEntity::ExecutePlay / _Restart /
 // _DoFrameUpdate slots 3 / 4. Parameters [O] (On Tour's cScriptEntity::OnInSeqKeyEvent(pEntity, type, currFrame,
 // eventBits) and OnInSeqUpdate(pEntity, type, currFrame, frameDelta, eventBits)).
 struct cInSeqCommEntity {
@@ -158,7 +157,7 @@ struct cInSeqCommEntity {
 CHECK_SIZE(cInSeqCommEntity, 0x4);
 
 // One channel record of a variation (On Tour tInSeqEntityChannelHeader, 0x8): the channel type and the size of its
-// data. [U] cScriptPlayerEntity_SetupPlay reads type (+0) and steps by dataSize (+2) (view sRcRec_273AA8).
+// data. [U] cScriptPlayerEntity::SetupPlay reads type (+0) and steps by dataSize (+2) (view sRcRec_273AA8).
 struct tInSeqEntityChannelHeader {
     unsigned short type;            // 0x0 [O]; [U] SetupPlay switches on it (eChannelType)
     unsigned short dataSize;        // 0x2 [O]; [U] SetupPlay steps to the next record by it
