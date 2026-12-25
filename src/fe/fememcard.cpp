@@ -362,7 +362,7 @@ extern "C" void GetMessage__17cMCOverlayManagerPv(void* app, char* buf, int n);
  * Memory card callback: starts writing the current save (settings, replay or profile).
  *
  * kTYPE_GAMEOPTIONS (cFEMemCard_mInstance +0x1BC) writes settings (cMCOverlayManager::SettingsWriteStart). kTYPE_REPLAY
- * saves the replay: cReplay_initSave,
+ * saves the replay: cReplay::initSave,
  * a read buffer of the back end's data size filled by cBE_writeToData, then cMCOverlayManager_WriteFile under a title built from
  * the file name and "%s %s%04d". kTYPE_PROFILE saves the profile from the save interface
  * (cBESaveInterface::generateSaveProfile, cBESaveInterface::getSaveProfileSize). The first time (+0x210 and +0x208

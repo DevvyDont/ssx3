@@ -226,7 +226,7 @@ INCLUDE_ASM("main/gamestate", gainFocus__18cGFFinishlineStatei);
  * Starts the finish-line state: ends the replay, clears the UI states and NIS list, and starts the 180-frame results
  * delay.
  *
- * Calls cReplay_endReplay() on the game's Replay, cUIStateStack_purgeNormalStates() on the game UI's state stack and
+ * Calls cReplay::endReplay() on the game's Replay, cUIStateStack_purgeNormalStates() on the game UI's state stack and
  * cSSXScriptEngine_ResetNISList() for list 0, sets the sub-state (+0x10) to 0 and the delay (+0x14) to 180, shows load
  * indicator bit 4 (cBXLoadIndicator::Show()) and, with a cGameComm_mGameComm, calls cGameComm::stopSyncInput() on it and sets its
  * mAtFinishLine to 1. gainFocus slot of vtable cGFFinishlineState_vtbl.
@@ -2027,7 +2027,7 @@ INCLUDE_ASM("main/gamestate", gainFocus__19cGFSectionLoadStatei);
 /**
  * Starts the section-load game state: back end state 0, replay reset, and on the career path resets each rider's entry.
  *
- * Calls cBE::setState(0) and cReplay_reset on the game's replay; when the race's cGamePath is 0, calls
+ * Calls cBE::setState(0) and cReplay::reset on the game's replay; when the race's cGamePath is 0, calls
  * cBENewPlayerInterface::setIsFirstTimeWC(player interface, i, 0) for each of the race's iNumberRiders. Clears the sub-state (+0x10). Slot +0x2C
  * (gainFocus) of cGFSectionLoadState_vtbl.
  */

@@ -3414,7 +3414,7 @@ extern "C" void PcHook_replay_frame_room(struct cReplayFramePtr* frame, int byte
  * each human's replay input cache gets a buffer of kRaceCacheRuns command runs (the PS2's kPs2CacheRuns). A run is one
  * command for up to 4,095 ticks: a pad's analog input changes it every few ticks, so the PS2's buffer can fill in a
  * few minutes, and the first full cache of any human ends the whole replay's recording (ReplayError). The same on
- * every machine of the race. Online races offer no replay save (cReplay_writeInput keeps 0x8000 bytes a cache).
+ * every machine of the race. Online races offer no replay save (cReplay::writeInput keeps 0x8000 bytes a cache).
  * @param cache the cache being constructed
  * @return 1 when the hook allocated the buffer
  */

@@ -3739,7 +3739,7 @@ CHECK_SIZE(tReplayData, 0x8);
 /**
  * Script function (gLunoCFunctions[85]): records a world-script event in the replay.
  *
- * Calls cReplay_eventWScript(SSXApp->Game->Replay, cWScriptMan_TheWScriptMan->Being, Cmd).
+ * Calls cReplay::eventWScript(SSXApp->Game->Replay, cWScriptMan_TheWScriptMan->Being, Cmd).
  *
  * @param numArgs  the number of script arguments
  * @param params  the script arguments (each: field index, value, value type)

@@ -9,7 +9,7 @@
 // and the
 // replay loader. No EA source path in the preview asserts; retail methods: the object/animdeltanode splat unit
 // (0x00359228..0x0035945C) and the dtor / getNodeState in object/all_in_one_object (0x00361DE0, 0x00361E08).
-// Size 0x70: [R] cMemMan_alloc(0x70, "AnimDelta") in cReplay_restoreObject (src/replay/frame.cpp) and
+// Size 0x70: [R] cMemMan_alloc(0x70, "AnimDelta") in cReplay::restoreObject (src/replay/frame.cpp) and
 // cMemMan_alloc(0x70) in MakeAnimDeltaFunc; cAnimObjectNode is 0x6C (object/animobject.h) and Delta follows at 0x6C
 // (the replay ctor reads 4 bytes there after cAnimObjectNode's; writeToReplayFrame writes them);
 // [O] On Tour 0x6C (Delta 0x68: its cAnimObjectNode is 0x68); [P] the preview has Delta at 0x68 (+ 4 in retail,

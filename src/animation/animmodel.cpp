@@ -1780,7 +1780,7 @@ INCLUDE_ASM("animation/animmodel", writeToReplayFrame__10cAnimModelP14cBxReplayF
 /**
  * Writes the model's bone transforms (numBones x 0x20 bytes) to a replay frame.
  *
- * Calls the stream's first virtual, which is the replay stream's write (as in cReplay_saveFrame()); the local
+ * Calls the stream's first virtual, which is the replay stream's write (as in cReplay::saveFrame()); the local
  * cAmStream class has the two names swapped and calls it read.
  *
  * @param data  the replay frame stream (On Tour: cBxReplayFrame*)
@@ -1797,7 +1797,7 @@ INCLUDE_ASM("animation/animmodel", readFromReplayFrame__10cAnimModelP14cBxReplay
 /**
  * Reads the model's bone transforms (numBones x 0x20 bytes) back from a replay frame.
  *
- * Calls the stream's second virtual, which is the replay stream's read (as in cReplay_restoreFrame()); the
+ * Calls the stream's second virtual, which is the replay stream's read (as in cReplay::restoreFrame()); the
  * local cAmStream class has the two names swapped and calls it write.
  *
  * @param data  the replay frame stream (On Tour: cBxReplayFrame*)

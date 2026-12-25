@@ -8,7 +8,7 @@
 // d:/ssx/code/source/object/animnode.cpp (preview assert path). Retail methods: object/animnode (0x0034E448..
 // 0x0034EBE0), object/animnode (ctors, dtor, cacheFrame, makeAnimMats, ... 0x0034D9B0..0x0034E3D8) and the one-liners
 // in object/all_in_one_object (0x00361060..0x00361140).
-// Size 0x50: [R] cAnimObjectNode (cMemMan_alloc(0x6C, "AnimObject") in cReplay_restoreObject) is its 0x1C-byte state
+// Size 0x50: [R] cAnimObjectNode (cMemMan_alloc(0x6C, "AnimObject") in cReplay::restoreObject) is its 0x1C-byte state
 // block + cAnimNode at +0x1C (cAnimObjectNode::cAnimObjectNode runs cAnimNode::cAnimNode on +0x1C); cAnimNode's last
 // member MeshVelocity is at 0x4C (setAnimMeshCache sw 0x4C; dtor frees it); [O] On Tour 0x50 (its members are 4 bytes
 // earlier and end at 0x4C; it pads to 0x50). No allocation of the class itself.

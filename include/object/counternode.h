@@ -9,9 +9,10 @@
 // source
 // path in the preview asserts; retail methods: object/counternode (0x00343768..0x00343A64) and the dtor in
 // object/all_in_one_object (0x00361530).
-// Size 0x24: [R] cMemMan_alloc(0x24, "Counter") in cReplay_restoreObject (src/replay/frame.cpp) and cMemMan_alloc(0x24)
-// in MakeCounterFunc; the replay ctor reads the 8-byte cCounterNodeState into +0x1C (and writeToReplayFrame writes
-// it); [O] On Tour 0x20 = cInstanceNode 0x18 + cCounterNodeState 0x8 (state after the base, as here).
+// Size 0x24: [R] cMemMan_alloc(0x24, "Counter") in cReplay::restoreObject (src/replay/frame.cpp) and
+// cMemMan_alloc(0x24) in MakeCounterFunc; the replay ctor reads the 8-byte cCounterNodeState into +0x1C (and
+// writeToReplayFrame writes it); [O] On Tour 0x20 = cInstanceNode 0x18 + cCounterNodeState 0x8 (state after the base,
+// as here).
 // Bases: cInstanceNode (0x00-0x1C, object/instancenode.h: cObjNode/cTypeObjNode/cSortObjNode/cInstanceNode), then
 // cCounterNodeState (On Tour 0x8) at 0x1C (the state written out). The vptr is at 0xC.
 // Constructors: cCounterNode::cCounterNode (bucket, record, tMakeCounterData*: cInstanceNode::cInstanceNode(this,

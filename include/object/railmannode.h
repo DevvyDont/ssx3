@@ -10,7 +10,7 @@
 // away; the destructor re-enables all. Node type 18. EA's source: d:/ssx/code/source/object/railmannode.cpp (preview
 // assert path). Retail methods: the object/railmannode splat unit (0x003584F0..0x00358C30) and getSectionId in
 // object/all_in_one_object (0x00361D78).
-// Size 0x218: [R] cMemMan_alloc(0x218, "RailMan") in cRailManNode_addRail (addRail) and cReplay_restoreObject; the ctors
+// Size 0x218: [R] cMemMan_alloc(0x218, "RailMan") in cRailManNode_addRail (addRail) and cReplay::restoreObject; the ctors
 // fill 128 4-byte slots from 0x18 (writeToReplayFrame / the replay ctor move 0x200 bytes at +0x18); [O] On Tour
 // 0x214 (RailInfo[128] at 0x14; its cObjNode is 4 bytes smaller).
 // Bases: cSortObjNode (0x00-0x18, object/objnode.h: cObjNode 0x00-0x10, cTypeObjNodeState 0x10, cSortObjNodeState

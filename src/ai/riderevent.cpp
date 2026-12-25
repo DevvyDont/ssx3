@@ -257,7 +257,7 @@ static inline int state_0010E5D8() { return cBENewRaceInterface_newRace.cGameMod
  * kGAMEMODE_HALFPIPE, or kGAMEMODE_TIMECHALLENGE / kGAMEMODE_PNTSCHALLENGE with the game-mode manager's +0x98 set (On
  * Tour isLastHeat), or the location is kLOCATION_BRA2 or kLOCATION_ASS1 to kLOCATION_EHP3, or a game path is set; then
  * a rider not yet past the line (mFinishTime < 0) gets cRider::doFinishEvent. A chapter event (PE_Chapter) calls
- * cReplay_eventChapter on the game's replay with the rider's id (cBeing vtable slot 7) and the event's Arg.
+ * cReplay::eventChapter on the game's replay with the rider's id (cBeing vtable slot 7) and the event's Arg.
  *
  * @p isPrev and @p isCur (On Tour isPrev/isCur) are not read.
  *
@@ -395,7 +395,7 @@ void cRider_flagEventBoostPowerUp_fi(void*, float, int) __asm__("flagEventBoostP
  *
  * Takes the metrix totals before and after cRiderMetrix_evLand (On Tour cRiderMetrix::evLand(riding switch =
  * IsRidingFakie != IsGoofyStance, @p isPipe, @p rsm, @p pressMode)), whose result is the boost earned, and logs the
- * landing to the replay (cReplay_eventLand with mAIIndex and the metrix stats at +0xFC). Uber tricks landed
+ * landing to the replay (cReplay::eventLand with mAIIndex and the metrix stats at +0xFC). Uber tricks landed
  * (Totals.NumUberTricks, metrix +0x114, grew) raise mUberLevel by that many, capped at eUS_SuperUberMax; reaching it
  * sets mUberTimer to 60.
  *

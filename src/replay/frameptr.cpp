@@ -31,13 +31,13 @@
 #include "fe/festaterewards.h"
 
 //100%
-INCLUDE_ASM("replay/frameptr", cReplayHighlight_begin);
+INCLUDE_ASM("replay/frameptr", begin__16cReplayHighlightP12cReplayFramePC11tRiderStats);
 #ifdef SKIP_ASM
 /**
  * Starts marking a highlight for this player on frame @p rider: flags the frame and keeps a copy of the rider stats.
  *
  * Sets bit PlayerId in the frame's highlight byte (+0x1E), resets the player's ranking on the frame to 0
- * (cReplayFrame_setRanking), stores the frame in Frame (+0xB0) and copies the 0xAC bytes of @p src into Stats (+0x4).
+ * (cReplayFrame::setRanking), stores the frame in Frame (+0xB0) and copies the 0xAC bytes of @p src into Stats (+0x4).
  *
  * @param frame  the replay frame the highlight starts on
  * @param stats  the rider stats at the start of the highlight
@@ -52,12 +52,12 @@ void cReplayHighlight::begin(cReplayFrame* frame, const tRiderStats* stats)
 #endif
 
 //100%
-INCLUDE_ASM("replay/frameptr", cReplayHighlight_end__FPv);
+INCLUDE_ASM("replay/frameptr", end__16cReplayHighlight);
 #ifdef SKIP_ASM
 /**
  * Ends this player's highlight mark: clears Frame (+0xB0) and leaves the frame's highlight flag and ranking in place.
  *
- * cReplay_endMarkHighlight calls it on Highlight[playerId] once the highlight is kept.
+ * cReplay::endMarkHighlight calls it on Highlight[playerId] once the highlight is kept.
  */
 void cReplayHighlight::end()
 {
@@ -66,7 +66,7 @@ void cReplayHighlight::end()
 #endif
 
 //100%
-INCLUDE_ASM("replay/frameptr", cReplayHighlight_cancel);
+INCLUDE_ASM("replay/frameptr", cancel__16cReplayHighlight);
 #ifdef SKIP_ASM
 /**
  * Cancels this player's highlight mark: clears bit PlayerId in the marked frame's highlight byte (+0x1E) and clears
@@ -85,7 +85,7 @@ void cReplayHighlight::cancel()
 #endif
 
 //100%
-INCLUDE_ASM("replay/frameptr", cReplayHighlight_setRanking);
+INCLUDE_ASM("replay/frameptr", setRanking__16cReplayHighlightPC11tRiderStatsb);
 #ifdef SKIP_ASM
 /**
  * Ranks this player's highlight from the rider stats at its end and stores the ranking on the marked frame.
@@ -94,7 +94,7 @@ INCLUDE_ASM("replay/frameptr", cReplayHighlight_setRanking);
  * copy) give the ranking when they are at least 1000; otherwise an air time (float at +0x44) of at least 5.0 gives air
  * time * 1000. With no gain at all the result is false. Without @p mode, or when neither rule applied, the ranking is
  * minus the increase of the word at +0xA4 (On Tour TotalPointsLostToWipeouts), and false is returned when it did not
- * change. The ranking is stored with cReplayFrame_setRanking on Frame (+0xB0) for PlayerId.
+ * change. The ranking is stored with cReplayFrame::setRanking on Frame (+0xB0) for PlayerId.
  *
  * @param stats  the rider stats now (On Tour tRiderStats)
  * @param mode  non-zero when the highlight ended with a landing
@@ -123,7 +123,7 @@ bool cReplayHighlight::setRanking(const tRiderStats* stats, bool mode)
 #endif
 
 //100%
-INCLUDE_ASM("replay/frameptr", cReplayFramePtr_cReplayFramePtr__FPv);
+INCLUDE_ASM("replay/frameptr", __15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Constructs an empty replay frame: installs the cReplayFramePtr vtable (cReplayFramePtr_vtbl) and clears Block,
@@ -135,11 +135,11 @@ cReplayFramePtr::cReplayFramePtr() : Block(0), WriteData(0), ReadData(0), Size(0
 #endif
 
 //100%
-INCLUDE_ASM("replay/frameptr", cReplayFramePtr_initBlock);
+INCLUDE_ASM("replay/frameptr", initBlock__15cReplayFramePtri);
 #ifdef SKIP_ASM
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
 
-// same body as cReplayFramePtr_setBlock, inlined here
+// same body as cReplayFramePtr::setBlock, inlined here
 static inline void cReplayFramePtr_setBlockInl(void* vself, char* buf, int size)
 {
     cReplayFramePtr* self = (cReplayFramePtr*)vself;
@@ -164,7 +164,7 @@ void cReplayFramePtr::initBlock(int size)
 #endif
 
 //100%
-INCLUDE_ASM("replay/frameptr", cReplayFramePtr_setBlock);
+INCLUDE_ASM("replay/frameptr", setBlock__15cReplayFramePtrPci);
 #ifdef SKIP_ASM
 /**
  * Points the replay frame at an existing block of data: the read cursor at its start, the write cursor at its end.
@@ -184,7 +184,7 @@ void cReplayFramePtr::setBlock(char* data, int size)
 #endif
 
 //100%
-INCLUDE_ASM("replay/frameptr", cReplayFramePtr_purgeBlock);
+INCLUDE_ASM("replay/frameptr", purgeBlock__15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Frees the frame's data block, when it has one, and resets the block and its cursors to empty (size 0).
@@ -201,7 +201,7 @@ void cReplayFramePtr::purgeBlock()
 
 
 //100%
-INCLUDE_ASM("replay/frameptr", cReplayFramePtr_readRewind__FP15cReplayFramePtr);
+INCLUDE_ASM("replay/frameptr", readRewind__15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Rewinds the frame pointer's read position (+0xC) to the start of its block (+0x4).
@@ -213,12 +213,12 @@ void cReplayFramePtr::readRewind()
 #endif
 
 //100%
-INCLUDE_ASM("replay/frameptr", cReplayFramePtr_writeRewind__FPv);
+INCLUDE_ASM("replay/frameptr", writeRewind__15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Rewinds the frame pointer's write position: sets WriteData to Block and Size to 0, so the block is rewritten.
  *
- * cReplay_saveFrame calls it before writing a frame; cReplayFramePtr_readRewind is the read-side counterpart.
+ * cReplay::saveFrame calls it before writing a frame; cReplayFramePtr::readRewind is the read-side counterpart.
  *
  * @return the block start (Block)
  */
@@ -232,7 +232,7 @@ char* cReplayFramePtr::writeRewind()
 #endif
 
 //100%
-INCLUDE_ASM("replay/frameptr", cReplayFramePtr_write);
+INCLUDE_ASM("replay/frameptr", write__15cReplayFramePtrPCci);
 #ifdef SKIP_ASM
 /**
  * Appends @p n bytes to the frame: copies them to WriteData, then advances WriteData and grows Size by @p n.
@@ -250,7 +250,7 @@ void cReplayFramePtr::write(const char* src, int n)
 #endif
 
 //100%
-INCLUDE_ASM("replay/frameptr", cReplayFramePtr_read);
+INCLUDE_ASM("replay/frameptr", read__15cReplayFramePtrPci);
 #ifdef SKIP_ASM
 /**
  * Reads the next @p n bytes of the frame into @p dst and advances ReadData.
@@ -266,7 +266,7 @@ void cReplayFramePtr::read(char* dst, int n)
 #endif
 
 //100%
-INCLUDE_ASM("replay/frameptr", cReplayFramePtr_peekObjNodeType);
+INCLUDE_ASM("replay/frameptr", peekObjNodeType__15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Reads the type of the next object record in the replay frame without consuming it.
@@ -290,7 +290,7 @@ short cReplayFramePtr::peekObjNodeType()
 #endif
 
 //100%
-INCLUDE_ASM("replay/frameptr", cReplayFramePtr_loadBlock);
+INCLUDE_ASM("replay/frameptr", loadBlock__15cReplayFramePtrPPcP13tFramePtrSave);
 #ifdef SKIP_ASM
 extern "C" int HUFF_decode(void* src, int a, char* dst);
 
@@ -299,7 +299,7 @@ extern "C" int HUFF_decode(void* src, int a, char* dst);
  *
  * Reads the 4-byte size at *@p pp and steps over it, unpacks the data that follows into Block (HUFF_decode, which
  * returns the unpacked size), steps *@p pp past the saved size, sets WriteData to Block + the unpacked size and
- * calls cReplayFramePtr_readRewind. The 4-byte tag copied from @p src is not used.
+ * calls cReplayFramePtr::readRewind. The 4-byte tag copied from @p src is not used.
  *
  * @param pp  the read cursor in the saved data (On Tour char** d); advanced past the block
  * @param src  the frame's save record (On Tour tFramePtrSave* ptrsave)
@@ -331,7 +331,7 @@ INCLUDE_ASM("replay/frameptr", cReplayFramePtr_readReplayInstance);
  * The id is read through the stream's read slot (virtual slot 2). An id of 0xFFFFFFFF gives 0. Otherwise the instance
  * manager is asked first (cInstanceMan_getInstanceRecord on SSXApp->Game->InstanceMan); if it has no record, the world cache of
  * cWorld_m_pTheWorld is used: set (id & 0xFF), entry (id >> 8), whose upper 24 bits are the record address / 4.
- * cReplayFramePtr_writeReplayInstance writes what this reads.
+ * cReplayFramePtr::writeReplayInstance writes what this reads.
  *
  * @param stream  the frame pointer to read from
  * @return the instance record, or 0 for no id or an unknown one
@@ -374,7 +374,7 @@ struct sNode_EC08 {
  * The id and a 16-bit type are read through the stream's read slot (virtual slot 2). An id of 0xFFFFFFFF gives 0;
  * otherwise the record comes from the world cache of cWorld_m_pTheWorld (set id & 0xFF, entry id >> 8, upper 24 bits =
  * address / 4), with no null check. The record's word at +0xC is set to @p owner and the low 16 bits of its flags
- * (+0x8) are replaced by the saved type, keeping bits 8 and 9. cReplayFramePtr_writeReplayInstance1 writes what this reads.
+ * (+0x8) are replaced by the saved type, keeping bits 8 and 9. cReplayFramePtr::writeReplayInstance writes what this reads.
  *
  * @param stream  the frame pointer to read from
  * @param owner  the node that becomes the record's owner (stored at +0xC)
@@ -395,7 +395,7 @@ extern "C" void* cReplayFramePtr_readReplayInstance1(cBxReplayFrame* stream, voi
 #endif
 
 //100%
-INCLUDE_ASM("replay/frameptr", cReplayFramePtr_writeReplayInstance);
+INCLUDE_ASM("replay/frameptr", writeReplayInstance__15cReplayFramePtrPC15tInstanceRecord);
 #ifdef SKIP_ASM
 /**
  * Writes the 4-byte id of instance record @p obj (its word at +0x78) to the frame, or 0xFFFFFFFF when @p obj is null.
@@ -415,7 +415,7 @@ void cReplayFramePtr::writeReplayInstance(const tInstanceRecord* obj)
 #endif
 
 //100%
-INCLUDE_ASM("replay/frameptr", cReplayFramePtr_writeReplayInstance1);
+INCLUDE_ASM("replay/frameptr", writeReplayInstance__15cReplayFramePtrP13cInstanceNode);
 #ifdef SKIP_ASM
 /**
  * Writes an 8-byte reference to the instance record of node @p obj (its pointer at +0x18) to the frame.
@@ -445,13 +445,13 @@ void cReplayFramePtr::writeReplayInstance(cInstanceNode* obj)
 #endif
 
 //100%
-INCLUDE_ASM("replay/frameptr", cReplayFramePtr_putFrameBlock__FPv);
+INCLUDE_ASM("replay/frameptr", putFrameBlock__15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Hands a frame's data block back to storage: a no-op on the PS2.
  *
- * An empty stub, as in On Tour. cReplayFrame_loadFrame (cReplayFrame_loadFrame) calls it with (frame, 1) after
- * cReplayFramePtr_loadBlock; the wait flag in $a1 is ignored.
+ * An empty stub, as in On Tour. cReplayFrame::loadFrame (cReplayFrame::loadFrame) calls it with (frame, 1) after
+ * cReplayFramePtr::loadBlock; the wait flag in $a1 is ignored.
  */
 void cReplayFramePtr::putFrameBlock()
 {
@@ -459,7 +459,7 @@ void cReplayFramePtr::putFrameBlock()
 #endif
 
 //100%
-INCLUDE_ASM("replay/frameptr", cReplayFramePtr_getFrameBlock__Fv);
+INCLUDE_ASM("replay/frameptr", getFrameBlock__15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Does nothing and returns nothing, despite the name: the body is empty.

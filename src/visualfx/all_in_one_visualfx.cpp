@@ -553,7 +553,7 @@ void cLensFxMan::Lock(bool locked)
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cReplay_isRecording);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", isRecording__C7cReplay);
 #ifdef SKIP_ASM
 /**
  * Returns whether the replay is recording (State is kGameRecording).

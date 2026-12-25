@@ -10,7 +10,7 @@
 // keeps slot 0 of a vtable for the type_info entry, so write is slot 1 (+0x8), read slot 2 (+0x10) ... as in
 // cReplayFramePtr_vtbl (slots 1..6 below, 7 the cReplayFramePtr destructor).
 // [P] the preview's linkonce names (writeToReplayFrame__8cObjNodeP14cBxReplayFrame ...); [O] SSX On Tour's DWARF:
-// class cBxReplayFrame (size 0x4), these six virtuals in this order (cReplayFramePtr's overrides list the same order); [R] retail cReplayFramePtr_vtbl / cReplayFrame_vtbl slots 1..6 = cReplayFramePtr_write,
+// class cBxReplayFrame (size 0x4), these six virtuals in this order (cReplayFramePtr's overrides list the same order); [R] retail cReplayFramePtr_vtbl / cReplayFrame_vtbl slots 1..6 = cReplayFramePtr::write,
 // _read, _readReplayInstance, _readReplayInstance1, _writeReplayInstance, _writeReplayInstance1; [U] every
 // writeToReplayFrame calls slot 1 with (data, byte count), every readFromReplayFrame slot 2.
 

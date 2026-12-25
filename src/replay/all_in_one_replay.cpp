@@ -68,7 +68,7 @@ extern "C" void cReplayFramePtr__cReplayFramePtr(cReplayFramePtr* self, int flag
 #endif
 
 //100%
-INCLUDE_ASM("replay/all_in_one_replay", cReplayFramePtr_clearBlock);
+INCLUDE_ASM("replay/all_in_one_replay", clearBlock__15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Empties the frame without freeing its block: clears WriteData, ReadData and Size.
@@ -81,7 +81,7 @@ void cReplayFramePtr::clearBlock()
 }
 #endif
 //100%
-INCLUDE_ASM("replay/all_in_one_replay", cReplayFramePtr_getBlock);
+INCLUDE_ASM("replay/all_in_one_replay", getBlock__15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Returns the frame pointer's data block (Block).
@@ -94,12 +94,12 @@ char* cReplayFramePtr::getBlock()
 }
 #endif
 //100%
-INCLUDE_ASM("replay/all_in_one_replay", cReplayFramePtr_getReadPos);
+INCLUDE_ASM("replay/all_in_one_replay", getReadPos__15cReplayFramePtrR9tFramePos);
 #ifdef SKIP_ASM
 /**
  * Saves the frame pointer's read position: stores ReadData in the position record @p outPos (On Tour tFramePos).
  *
- * cReplayFramePtr_setReadPos restores it. The preview's version asserted Block and ReadData; this one checks nothing.
+ * cReplayFramePtr::setReadPos restores it. The preview's version asserted Block and ReadData; this one checks nothing.
  *
  * @param outPos  receives the read position
  */
@@ -109,12 +109,12 @@ void cReplayFramePtr::getReadPos(tFramePos& outPos)
 }
 #endif
 //100%
-INCLUDE_ASM("replay/all_in_one_replay", cReplayFramePtr_setReadPos);
+INCLUDE_ASM("replay/all_in_one_replay", setReadPos__15cReplayFramePtrRC9tFramePos);
 #ifdef SKIP_ASM
 /**
  * Restores the frame pointer's read position: sets ReadData (+0xC) from the position record @p readPos.
  *
- * The record comes from cReplayFramePtr_getReadPos. The preview's version asserted Block and the saved position; this one checks
+ * The record comes from cReplayFramePtr::getReadPos. The preview's version asserted Block and the saved position; this one checks
  * nothing.
  *
  * @param readPos  the saved read position
@@ -125,12 +125,12 @@ void cReplayFramePtr::setReadPos(const tFramePos& readPos)
 }
 #endif
 //100%
-INCLUDE_ASM("replay/all_in_one_replay", cReplayFramePtr_getBlockSaveSize);
+INCLUDE_ASM("replay/all_in_one_replay", getBlockSaveSize__15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Returns the number of bytes written to the frame block (Size), the amount a save stores.
  *
- * cReplayFramePtr_GetSize returns the same field.
+ * cReplayFramePtr::GetSize returns the same field.
  *
  * @return Size
  */
@@ -140,12 +140,12 @@ int cReplayFramePtr::getBlockSaveSize()
 }
 #endif
 //100%
-INCLUDE_ASM("replay/all_in_one_replay", cReplayFramePtr_GetSize);
+INCLUDE_ASM("replay/all_in_one_replay", GetSize__15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Returns the number of bytes written to the frame block (Size).
  *
- * Same body as cReplayFramePtr_getBlockSaveSize.
+ * Same body as cReplayFramePtr::getBlockSaveSize.
  *
  * @return Size
  */
@@ -170,7 +170,7 @@ extern "C" void func_00272248(int *dest, int newValue) {
 }
 #endif
 //100%
-INCLUDE_ASM("replay/all_in_one_replay", cReplayFramePtr_setBlockPointer);
+INCLUDE_ASM("replay/all_in_one_replay", setBlockPointer__15cReplayFramePtrPc);
 #ifdef SKIP_ASM
 /**
  * Stores @p block in the word at +0x4 of @p framePtr (Block, for a cReplayFramePtr).
@@ -206,12 +206,12 @@ extern "C" void cReplayFrame__cReplayFrame(cReplayFrame* self, int flags)
 #endif
 
 //100%
-INCLUDE_ASM("replay/all_in_one_replay", cReplayHighlight_reset);
+INCLUDE_ASM("replay/all_in_one_replay", reset__16cReplayHighlight);
 #ifdef SKIP_ASM
 /**
  * Clears a highlight record: PlayerId = -1, Frame (+0xB0) = 0 and the 0xAC bytes of Stats (+0x4) zeroed.
  *
- * cReplay::cReplay runs it on both Highlight records; cReplay_reset then gives them their player numbers.
+ * cReplay::cReplay runs it on both Highlight records; cReplay::reset then gives them their player numbers.
  */
 void cReplayHighlight::reset()
 {

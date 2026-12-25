@@ -2495,7 +2495,7 @@ INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Mix_readFromReplayFr
 #ifdef SKIP_ASM
 /**
  * Reads m_MixPreset and then m_wpTravelDistance (4 bytes each) back from a replay frame through the frame's virtual
- * read (slot 2 of its vtable, cReplayFramePtr_read for a cReplayFramePtr).
+ * read (slot 2 of its vtable, cReplayFramePtr::read for a cReplayFramePtr).
  *
  * Slot 65 of tWPInGameData_Mix's vtable tWPInGameData_Mix_vtbl; the order matches the class's writeToReplayFrame (tWPInGameData_Mix_writeToReplayFrame).
  *
@@ -2513,7 +2513,7 @@ INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Ambience_readFromRep
 #ifdef SKIP_ASM
 /**
  * Reads m_BankID and then m_wpTravelDistance (4 bytes each) back from a replay frame through the frame's virtual read
- * (slot 2 of its vtable, cReplayFramePtr_read for a cReplayFramePtr).
+ * (slot 2 of its vtable, cReplayFramePtr::read for a cReplayFramePtr).
  *
  * Slot 65 of tWPInGameData_Ambience's vtable tWPInGameData_Ambience_vtbl; the order matches the class's writeToReplayFrame
  * (tWPInGameData_Ambience_writeToReplayFrame).
@@ -2532,7 +2532,7 @@ INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Speech_readFromRepla
 #ifdef SKIP_ASM
 /**
  * Reads m_SpeechID and then m_wpTravelDistance (4 bytes each) back from a replay frame through the frame's virtual read
- * (slot 2 of its vtable, cReplayFramePtr_read for a cReplayFramePtr).
+ * (slot 2 of its vtable, cReplayFramePtr::read for a cReplayFramePtr).
  *
  * Slot 65 of tWPInGameData_Speech's vtable tWPInGameData_Speech_vtbl; the order matches the class's writeToReplayFrame
  * (tWPInGameData_Speech_writeToReplayFrame).
@@ -2551,7 +2551,7 @@ INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Camera_readFromRepla
 #ifdef SKIP_ASM
 /**
  * Reads m_DrawDistance and then m_wpTravelDistance (4 bytes each) back from a replay frame through the frame's virtual
- * read (slot 2 of its vtable, cReplayFramePtr_read for a cReplayFramePtr).
+ * read (slot 2 of its vtable, cReplayFramePtr::read for a cReplayFramePtr).
  *
  * Slot 65 of tWPInGameData_Camera's vtable tWPInGameData_Camera_vtbl; the order matches the class's writeToReplayFrame
  * (tWPInGameData_Camera_writeToReplayFrame).
@@ -2656,7 +2656,7 @@ INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_SkyBox_readFromRepla
 #ifdef SKIP_ASM
 /**
  * Reads m_SkyBoxRotation and then m_wpTravelDistance (4 bytes each) back from a replay frame through the frame's
- * virtual read (slot 2 of its vtable, cReplayFramePtr_read for a cReplayFramePtr).
+ * virtual read (slot 2 of its vtable, cReplayFramePtr::read for a cReplayFramePtr).
  *
  * Slot 65 of tWPInGameData_SkyBox's vtable tWPInGameData_SkyBox_vtbl; the order matches the class's writeToReplayFrame
  * (tWPInGameData_SkyBox_writeToReplayFrame).
@@ -2709,7 +2709,7 @@ INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Surface_readFromRepl
 #ifdef SKIP_ASM
 /**
  * Reads m_SnowSparkleDensity and then m_wpTravelDistance (4 bytes each) back from a replay frame through the frame's
- * virtual read (slot 2 of its vtable, cReplayFramePtr_read for a cReplayFramePtr).
+ * virtual read (slot 2 of its vtable, cReplayFramePtr::read for a cReplayFramePtr).
  *
  * Slot 65 of tWPInGameData_Surface's vtable tWPInGameData_Surface_vtbl; the order matches the class's writeToReplayFrame
  * (tWPInGameData_Surface_writeToReplayFrame).
@@ -2851,7 +2851,7 @@ INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Mix_writeToReplayFra
 #ifdef SKIP_ASM
 /**
  * Writes m_MixPreset and then m_wpTravelDistance (4 bytes each) to a replay frame through the frame's virtual write
- * (slot 1 of its vtable, cReplayFramePtr_write for a cReplayFramePtr).
+ * (slot 1 of its vtable, cReplayFramePtr::write for a cReplayFramePtr).
  *
  * Slot 64 of tWPInGameData_Mix's vtable tWPInGameData_Mix_vtbl; tWPInGameData_Mix_readFromReplayFrame reads them back in the same order.
  *
@@ -2869,7 +2869,7 @@ INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Ambience_writeToRepl
 #ifdef SKIP_ASM
 /**
  * Writes m_BankID and then m_wpTravelDistance (4 bytes each) to a replay frame through the frame's virtual write (slot
- * 1 of its vtable, cReplayFramePtr_write for a cReplayFramePtr).
+ * 1 of its vtable, cReplayFramePtr::write for a cReplayFramePtr).
  *
  * Slot 64 of tWPInGameData_Ambience's vtable tWPInGameData_Ambience_vtbl; tWPInGameData_Ambience_readFromReplayFrame reads them back in the same order.
  *
@@ -2887,7 +2887,7 @@ INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Speech_writeToReplay
 #ifdef SKIP_ASM
 /**
  * Writes m_SpeechID and then m_wpTravelDistance (4 bytes each) to a replay frame through the frame's virtual write
- * (slot 1 of its vtable, cReplayFramePtr_write for a cReplayFramePtr).
+ * (slot 1 of its vtable, cReplayFramePtr::write for a cReplayFramePtr).
  *
  * Slot 64 of tWPInGameData_Speech's vtable tWPInGameData_Speech_vtbl; tWPInGameData_Speech_readFromReplayFrame reads them back in the same order.
  *
@@ -2905,7 +2905,7 @@ INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Camera_writeToReplay
 #ifdef SKIP_ASM
 /**
  * Writes m_DrawDistance and then m_wpTravelDistance (4 bytes each) to a replay frame through the frame's virtual write
- * (slot 1 of its vtable, cReplayFramePtr_write for a cReplayFramePtr).
+ * (slot 1 of its vtable, cReplayFramePtr::write for a cReplayFramePtr).
  *
  * Slot 64 of tWPInGameData_Camera's vtable tWPInGameData_Camera_vtbl; tWPInGameData_Camera_readFromReplayFrame reads them back in the same order.
  *
@@ -3009,7 +3009,7 @@ INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_SkyBox_writeToReplay
 #ifdef SKIP_ASM
 /**
  * Writes m_SkyBoxRotation and then m_wpTravelDistance (4 bytes each) to a replay frame through the frame's virtual
- * write (slot 1 of its vtable, cReplayFramePtr_write for a cReplayFramePtr).
+ * write (slot 1 of its vtable, cReplayFramePtr::write for a cReplayFramePtr).
  *
  * Slot 64 of tWPInGameData_SkyBox's vtable tWPInGameData_SkyBox_vtbl; tWPInGameData_SkyBox_readFromReplayFrame reads them back in the same order.
  *
@@ -3061,7 +3061,7 @@ INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Surface_writeToRepla
 #ifdef SKIP_ASM
 /**
  * Writes m_SnowSparkleDensity and then m_wpTravelDistance (4 bytes each) to a replay frame through the frame's virtual
- * write (slot 1 of its vtable, cReplayFramePtr_write for a cReplayFramePtr).
+ * write (slot 1 of its vtable, cReplayFramePtr::write for a cReplayFramePtr).
  *
  * Slot 64 of tWPInGameData_Surface's vtable tWPInGameData_Surface_vtbl; tWPInGameData_Surface_readFromReplayFrame reads them back in the same order.
  *

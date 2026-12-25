@@ -260,11 +260,11 @@ static inline void* wsPlayback8C60()
  * Sets up the world's missions: in game mode kGAMEMODE_FREERIDE with one player, creates a mission process for every
  * mission script of every world section.
  *
- * First releases the playback manager's loaded data (cPlaybackMan_purgeLocation). When cGameMode (newRace.cGameMode) is
- * kGAMEMODE_FREERIDE and the AI's NumberOfPlayersAllocated is 1, it adds a cWScriptMission (cWScriptMan_addProcess1)
+ * First releases the playback manager's loaded data (cPlaybackMan::purgeLocation). When cGameMode (newRace.cGameMode)
+ * is kGAMEMODE_FREERIDE and the AI's NumberOfPlayersAllocated is 1, it adds a cWScriptMission (cWScriptMan_addProcess1)
  * per 0x54-byte mission script (tWScriptMissionData), keyed (section << 16) + section, and calls
- * cPlaybackMan_initLocation() for the race location's data (+0x34). cWScriptMan_updateWorld() always runs last: it runs
- * each mission script's code at +0x4C and clears the manager's mission state.
+ * cPlaybackMan::initLocation() for the race location's data (+0x34). cWScriptMan_updateWorld() always runs last: it
+ * runs each mission script's code at +0x4C and clears the manager's mission state.
  */
 void cWScriptMan::setupMissions()
 {
@@ -454,11 +454,11 @@ INCLUDE_ASM("wscript/wscriptman", cWScriptMan_processLocalMissionCmd);
  *
  * Switches on the request at +0x2AC (eWScriptLocalMissionCmd) for the mission saved in +0x2B0: kLocalMissionCmd_Start
  * (cWScriptMan_startLocalMission) updates the world, sends kMissionCmd_Start, plays the big-challenge start audio
- * (cSSXAudio_BigChallengeBegin) and calls cReplay_startRace; kLocalMissionCmd_Restart (cWScriptMan_restartLocalMission)
- * sends kMissionCmd_Restart; kLocalMissionCmd_Cancel (cWScriptMan_cancelLocalMission) and kLocalMissionCmd_Quit
- * (cWScriptMan_quitLocalMission) send kMissionCmd_End and kMissionCmd_Fail, update the world and play the failure audio
- * (cSSXAudio_BigChallengeFailed); kLocalMissionCmd_Preview (cWScriptMan_previewLocalMission) starts the playback
- * preview (cPlaybackMan_startPreview), sends kMissionCmd_Start for rider 1 and updates the world;
+ * (cSSXAudio_BigChallengeBegin) and calls cReplay::startRace; kLocalMissionCmd_Restart
+ * (cWScriptMan_restartLocalMission) sends kMissionCmd_Restart; kLocalMissionCmd_Cancel (cWScriptMan_cancelLocalMission)
+ * and kLocalMissionCmd_Quit (cWScriptMan_quitLocalMission) send kMissionCmd_End and kMissionCmd_Fail, update the world
+ * and play the failure audio (cSSXAudio_BigChallengeFailed); kLocalMissionCmd_Preview (cWScriptMan_previewLocalMission)
+ * starts the playback preview (cPlaybackMan::startPreview), sends kMissionCmd_Start for rider 1 and updates the world;
  * kLocalMissionCmd_CancelPreview (cWScriptMan_cancelPreviewLocalMission) sends kMissionCmd_End and updates the world.
  * The request is then cleared (kLocalMissionCmd_None, mission kWScriptId_None). Mission commands go through
  * cWScriptMan_doMissionCmd.
@@ -2363,8 +2363,8 @@ void cWScriptMan::updateMissionTrick(const tTrickNameDef& src)
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_startLocalMission);
 #ifdef SKIP_ASM
 /**
- * Requests the start of the local mission: stops the playback manager (cPlaybackMan_stop), resets the replay
- * (cReplay_reset) and queues mission command 1 (+0x2AC) for the local mission ID (+0x2A0, copied to +0x2B0).
+ * Requests the start of the local mission: stops the playback manager (cPlaybackMan::stop), resets the replay
+ * (cReplay::reset) and queues mission command 1 (+0x2AC) for the local mission ID (+0x2A0, copied to +0x2B0).
  */
 void cWScriptMan::startLocalMission()
 {
@@ -2380,7 +2380,7 @@ INCLUDE_ASM("wscript/wscriptman", cWScriptMan_previewLocalMission);
 #ifdef SKIP_ASM
 /**
  * Requests a preview of the local mission: stops the playback manager and resets the replay, then loads the mission's
- * playback (cPlaybackMan_setupPreview with the local mission ID, +0x2A0); on success requests kLocalMissionCmd_Preview
+ * playback (cPlaybackMan::setupPreview with the local mission ID, +0x2A0); on success requests kLocalMissionCmd_Preview
  * (+0x2AC) for that mission (+0x2B0).
  *
  * @return true when the preview was queued
@@ -2403,8 +2403,8 @@ bool cWScriptMan::previewLocalMission()
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_cancelPreviewLocalMission);
 #ifdef SKIP_ASM
 /**
- * Cancels the local mission preview: stops and resets the playback manager (cPlaybackMan_stop, cPlaybackMan_reset) and
- * queues mission command 6 (+0x2AC) for the local mission (+0x2A0, copied to +0x2B0).
+ * Cancels the local mission preview: stops and resets the playback manager (cPlaybackMan::stop, cPlaybackMan::reset)
+ * and queues mission command 6 (+0x2AC) for the local mission (+0x2A0, copied to +0x2B0).
  */
 void cWScriptMan::cancelPreviewLocalMission()
 {
@@ -2421,7 +2421,7 @@ INCLUDE_ASM("wscript/wscriptman", cWScriptMan_cancelLocalMission);
 /**
  * Cancels the local (big challenge) mission and resets the rider.
  *
- * Stops and resets the playback manager (cPlaybackMan_stop, cPlaybackMan_reset__FPv), resets the replay and restarts
+ * Stops and resets the playback manager (cPlaybackMan::stop, cPlaybackMan::reset), resets the replay and restarts
  * its race, resets the rider whose index is Being for the mission, then sets LocalMissionCmd to 3, saves the mission id
  * (LocalMissionId) in LocalMissionCmdId and sets the id to -1.
  */
@@ -2444,7 +2444,7 @@ INCLUDE_ASM("wscript/wscriptman", cWScriptMan_restartLocalMission);
 /**
  * Restarts the local (big challenge) mission.
  *
- * Stops the playback manager (cPlaybackMan_stop), resets the replay and restarts its race, sets the state at +0x2AC to
+ * Stops the playback manager (cPlaybackMan::stop), resets the replay and restarts its race, sets the state at +0x2AC to
  * 2 and copies the mission id (+0x2A0) to +0x2B0.
  */
 void cWScriptMan::restartLocalMission()

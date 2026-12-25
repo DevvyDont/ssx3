@@ -11,7 +11,7 @@
 // by MakeBoostFunc (wscript/wscriptfunc) and the
 // replay loader. No EA source path in the preview asserts; retail methods: the object/boostnode splat unit
 // (0x00341388..0x00341A9C) and the empty boostStart / boostEnd in object/all_in_one_object (0x00360AF0, 0x00360AF8).
-// Size 0x50: [R] cMemMan_alloc(0x50, "Boost") in cReplay_restoreObject (src/replay/frame.cpp) and cMemMan_alloc(0x50)
+// Size 0x50: [R] cMemMan_alloc(0x50, "Boost") in cReplay::restoreObject (src/replay/frame.cpp) and cMemMan_alloc(0x50)
 // in MakeBoostFunc; the replay ctor reads the 0x30-byte cBoostNodeState into +0x20 (writeToReplayFrame writes it),
 // ending at 0x50; [O] On Tour 0x50 (cInstanceNode 0x18, the 16-aligned state at 0x20).
 // Bases: cInstanceNode (0x00-0x1C, object/instancenode.h: cObjNode/cTypeObjNode/cSortObjNode/cInstanceNode), a 4-byte

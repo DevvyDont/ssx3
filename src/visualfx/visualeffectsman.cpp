@@ -110,7 +110,7 @@ struct tARGBCtor : tARGB {
  *
  * Unless cDepthFog::m_OverrideWP is set, the fog density, near and far planes and colour come from the matching
  * queries; unless cScreenTint::m_OverrideWP is set, the tint scale and fill colours and the lightning chance do too
- * (lightning is enabled when the game's Replay state is kGamePlayback or cReplay_isRecording says so); unless
+ * (lightning is enabled when the game's Replay state is kGamePlayback or cReplay::isRecording says so); unless
  * cLightGlow::m_OverrideWP is set, the light-glow intensities and scales do. The in-NIS flag and the remaining
  * per-camera values are stored per @p i in the graphics context.
  *

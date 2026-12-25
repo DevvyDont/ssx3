@@ -146,8 +146,8 @@ extern "C" void cWScriptMan_runScriptCode(cWScriptMan*, void *, char* scriptCode
  * (cBEMissionInterface::setIsShowIcon), the pass script (MissionScriptCode[1]) runs through cWScriptMan_runScriptCode,
  * and a locked next mission is unlocked, made ready and shown (cBEMissionInterface::setIsLocked,
  * cBEMissionInterface::setIsReady, cBEMissionInterface::setIsShowIcon); with no next mission only the pass script runs.
- * Ends with cWScriptMan_updateWorld and cWScriptMan_processPass on the script manager (Manager), then cReplay_reset and
- * cReplay_startRace on SSXApp->Game->Replay.
+ * Ends with cWScriptMan_updateWorld and cWScriptMan_processPass on the script manager (Manager), then cReplay::reset
+ * and cReplay::startRace on SSXApp->Game->Replay.
  *
  * On Tour also awards leaderboard points and a medal and triggers an overlay; retail has none of that.
  */

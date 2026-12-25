@@ -473,7 +473,7 @@ INCLUDE_ASM("ai/focusbox", writeToReplayFrame__9cFocusManP15cReplayFramePtr);
  *
  * Through the frame's write it stores LastUpdateTick (4 bytes) and the 16-byte LastUpdatePos of each registered
  * record in Boxes, then NumFocusInstances; each of FocusInstances goes through writeReplayInstance. Called by
- * cReplay_saveFrame; cFocusMan::readFromReplayFrame reads it back.
+ * cReplay::saveFrame; cFocusMan::readFromReplayFrame reads it back.
  *
  * @param data  the replay frame (cReplayFramePtr) written to
  */

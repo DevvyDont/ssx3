@@ -41,7 +41,7 @@ INCLUDE_ASM("replay/playbackman", __12cPlaybackMani);
  * holding a new 0x2A4-byte "cInputPad" block (+0x68) and the input's second word. Finally opens
  * "|data\missions\playback.big" through a new cBigFile (+0x0).
  *
- * @param maxPlaybackFiles  number of playback-file entries cPlaybackMan_initLocation() allocates (cGame
+ * @param maxPlaybackFiles  number of playback-file entries cPlaybackMan::initLocation() allocates (cGame
  *                          passes 40)
  */
 cPlaybackMan::cPlaybackMan(int maxPlaybackFiles)
@@ -81,8 +81,8 @@ INCLUDE_ASM("replay/playbackman", _$_12cPlaybackMan);
  * Destroys the playback manager: frees its big file, input pads and location data, then itself if asked.
  *
  * Deletes BigFile (+0x0), deletes the playback input objects at +0x6C and +0x68 (+0x68 is the pad
- * cPlaybackMan_isPauseAI feeds) and purges the location (cPlaybackMan_purgeLocation). Then the saved frame SaveFramePtr
- * (+0x14) is destroyed (its inline destructor) and cGame::purge's delete frees the manager.
+ * cPlaybackMan::isPauseAI feeds) and purges the location (cPlaybackMan::purgeLocation). Then the saved frame
+ * SaveFramePtr (+0x14) is destroyed (its inline destructor) and cGame::purge's delete frees the manager.
  */
 cPlaybackMan::~cPlaybackMan()
 {
@@ -94,7 +94,7 @@ cPlaybackMan::~cPlaybackMan()
 #endif
 
 //100%
-INCLUDE_ASM("replay/playbackman", cPlaybackMan_update);
+INCLUDE_ASM("replay/playbackman", update__12cPlaybackMan);
 #ifdef SKIP_ASM
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
 
@@ -110,7 +110,7 @@ static inline void allocPackData(tPlaybackFile& entry, int size)
  *
  * When the async request (AsyncHandle) has completed (ASYNCFILE_getstatus() == kASYNCFILE_Done), releases it, copies
  * a non-empty result into a new "PlaybackFile" buffer stored with its size in entries[cur], frees the loaded buffer
- * and sets the handle to kNoAsyncHandle. cPlaybackMan_load starts these loads.
+ * and sets the handle to kNoAsyncHandle. cPlaybackMan::load starts these loads.
  */
 void cPlaybackMan::update()
 {
@@ -130,7 +130,7 @@ void cPlaybackMan::update()
 #endif
 
 //100%
-INCLUDE_ASM("replay/playbackman", cPlaybackMan_initLocation);
+INCLUDE_ASM("replay/playbackman", initLocation__12cPlaybackManPCc);
 #ifdef SKIP_ASM
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
 extern "C" void MEM_fill(void* dst, int c, int n);
@@ -175,7 +175,7 @@ void cPlaybackMan::initLocation(const char* name)
 #endif
 
 //100%
-INCLUDE_ASM("replay/playbackman", cPlaybackMan_purgeLocation);
+INCLUDE_ASM("replay/playbackman", purgeLocation__12cPlaybackMan);
 #ifdef SKIP_ASM
 /**
  * Releases everything the current playback location loaded.
@@ -220,12 +220,12 @@ void cPlaybackMan::purgeLocation()
 #endif
 
 //100%
-INCLUDE_ASM("replay/playbackman", cPlaybackMan_isLoaded);
+INCLUDE_ASM("replay/playbackman", isLoaded__12cPlaybackMani);
 #ifdef SKIP_ASM
 /**
  * Returns whether playback file @p fileId is ready to use: 1 when it is listed and its load has finished.
  *
- * Looks the id up with cPlaybackMan_findFileById. The file counts as ready when its entry's data pointer (+0x4) is
+ * Looks the id up with cPlaybackMan::findFileById. The file counts as ready when its entry's data pointer (+0x4) is
  * set, or when no async load is pending (handle +0x78 negative), so a failed load also reports ready. An unknown id
  * gives 0.
  *
@@ -245,7 +245,7 @@ bool cPlaybackMan::isLoaded(int fileId)
 }
 #endif
 //100%
-INCLUDE_ASM("replay/playbackman", cPlaybackMan_load);
+INCLUDE_ASM("replay/playbackman", load__12cPlaybackMani);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -256,10 +256,10 @@ extern "C" int ASYNCFILE_load(char* path, int flags);
 /**
  * Starts loading playback file @p key asynchronously; returns 1 when it is already loaded or the load has started.
  *
- * Looks the id up with cPlaybackMan_findFileById. A listed file whose data pointer (PackData) is set needs nothing.
+ * Looks the id up with cPlaybackMan::findFileById. A listed file whose data pointer (PackData) is set needs nothing.
  * Otherwise the entry index becomes the current async file (AsyncFileNum), the path is built with sprintf from the
  * format at cPlaybackMan::fileNameFormat, str_bar_c, kPlaybackPath, the location name (Location) and the file id, and
- * ASYNCFILE_load(path, 0x100) is started; its handle is kept in AsyncHandle (-1 on failure). cPlaybackMan_update
+ * ASYNCFILE_load(path, 0x100) is started; its handle is kept in AsyncHandle (-1 on failure). cPlaybackMan::update
  * copies the finished file into the entry.
  *
  * @param key  the playback file id
@@ -287,16 +287,16 @@ bool cPlaybackMan::load(int key)
 #endif
 
 //100%
-INCLUDE_ASM("replay/playbackman", cPlaybackMan_restart);
+INCLUDE_ASM("replay/playbackman", restart__12cPlaybackMan);
 #ifdef SKIP_ASM
-extern "C" void cPlaybackMan_stop(cPlaybackMan* self);
+extern "C" void stop__12cPlaybackMan(cPlaybackMan* self);
 
 /**
  * Restarts the playback manager: ends the active playback mode and clears the CurrentFrame buffer.
  *
- * cPlaybackMan_stop ends playback mode 1 or 2; then the words at +0x10 and +0x70 (the mode) are zeroed. If the
+ * cPlaybackMan::stop ends playback mode 1 or 2; then the words at +0x10 and +0x70 (the mode) are zeroed. If the
  * CurrentFrame buffer at +0x4 exists, its 0x1C22C bytes are cleared and its header rewritten (0xDBAC0101,
- * 0x1C200), as cPlaybackMan_initLocation() does. cGame::resetWorld() and cGame::partialRestart() call it.
+ * 0x1C200), as cPlaybackMan::initLocation() does. cGame::resetWorld() and cGame::partialRestart() call it.
  */
 void cPlaybackMan::restart()
 {
@@ -313,16 +313,16 @@ void cPlaybackMan::restart()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("replay/playbackman", cPlaybackMan_setupPreview);
+INCLUDE_ASM("replay/playbackman", setupPreview__12cPlaybackMani);
 #ifdef SKIP_ASM
-extern "C" bool cPlaybackMan_setupFile(cPlaybackMan* self, int idx);
+extern "C" bool setupFile__12cPlaybackMani(cPlaybackMan* self, int idx);
 
 /**
  * Loads playback file @p fileId and unpacks it into the current frame, waiting for the load; returns 1 if it holds input.
  *
- * Only while the manager is idle (mode +0x70 == 0) and the id is listed (cPlaybackMan_findFileById): starts the load
- * (cPlaybackMan_load), then blocks until cPlaybackMan_isLoaded reports it ready, running cPlaybackMan_update, SYNCTASK_run(0) and
- * THREAD_yieldticks(1) each pass. cPlaybackMan_setupFile then unpacks the file into the current frame (+0x4). cWScriptMan_previewLocalMission
+ * Only while the manager is idle (mode +0x70 == 0) and the id is listed (cPlaybackMan::findFileById): starts the load
+ * (cPlaybackMan::load), then blocks until cPlaybackMan::isLoaded reports it ready, running cPlaybackMan::update, SYNCTASK_run(0) and
+ * THREAD_yieldticks(1) each pass. cPlaybackMan::setupFile then unpacks the file into the current frame (+0x4). cWScriptMan_previewLocalMission
  * (wscript) calls it before starting a preview.
  *
  * @param fileId  the playback file id
@@ -347,13 +347,13 @@ bool cPlaybackMan::setupPreview(int fileId)
 #endif
 
 //100%
-INCLUDE_ASM("replay/playbackman", cPlaybackMan_reset__FPv);
+INCLUDE_ASM("replay/playbackman", reset__12cPlaybackMan);
 #ifdef SKIP_ASM
 /**
  * Forgets the saved replay frame.
  *
- * Clears the saved-frame flag (+0x10) that cPlaybackMan_saveFrame sets and cPlaybackMan_restoreFrame tests. The mission
- * scripts call it after cPlaybackMan_stop when a local mission is cancelled or quit.
+ * Clears the saved-frame flag (+0x10) that cPlaybackMan::saveFrame sets and cPlaybackMan::restoreFrame tests. The
+ * mission scripts call it after cPlaybackMan::stop when a local mission is cancelled or quit.
  */
 void cPlaybackMan::reset()
 {
@@ -362,12 +362,12 @@ void cPlaybackMan::reset()
 #endif
 
 //100%
-INCLUDE_ASM("replay/playbackman", cPlaybackMan_saveFrame);
+INCLUDE_ASM("replay/playbackman", saveFrame__12cPlaybackMan);
 #ifdef SKIP_ASM
 /**
  * Saves the replay's current state into the playback manager's frame, once.
  *
- * Unless the saved-frame flag (+0x10) is already set, calls cReplay_saveFrame1 (On Tour cReplay::saveFrame(frame, type)) on
+ * Unless the saved-frame flag (+0x10) is already set, calls cReplay::saveFrame1 (On Tour cReplay::saveFrame(frame, type)) on
  * Game->Replay (+0x5C, +0x28) with the frame at +0x14 and a type-1 descriptor, then sets the flag.
  */
 void cPlaybackMan::saveFrame()
@@ -385,15 +385,15 @@ void cPlaybackMan::saveFrame()
 #endif
 
 //100%
-INCLUDE_ASM("replay/playbackman", cPlaybackMan_restoreFrame);
+INCLUDE_ASM("replay/playbackman", restoreFrame__12cPlaybackMan);
 #ifdef SKIP_ASM
 // cReplay::restoreFrame1 under its C name, taking the saved frame as an untyped pointer.
 
 /**
  * Restores the replay from the playback manager's saved frame, if one was saved.
  *
- * When the saved-frame flag (+0x10) is set, calls cReplay_restoreFrame1 on Game->Replay with the frame at +0x14. The
- * flag stays set (cPlaybackMan_reset clears it).
+ * When the saved-frame flag (+0x10) is set, calls cReplay::restoreFrame1 on Game->Replay with the frame at +0x14. The
+ * flag stays set (cPlaybackMan::reset clears it).
  *
  * @return nothing meaningful: declared void* in this unit, the body returns no value
  */
@@ -409,13 +409,13 @@ void* cPlaybackMan::restoreFrame()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("replay/playbackman", cPlaybackMan_startPreview);
+INCLUDE_ASM("replay/playbackman", startPreview__12cPlaybackMan);
 #ifdef SKIP_ASM
 /**
  * Starts previewing a recorded run: resets the mission riders, saves the replay state and plays the recording.
  *
  * Only in mode 0 (+0x70) with recorded input (input buffer +0x4, end +0xC > 0): purges and reinits the AI's (+0x60)
- * mission riders, saves the replay State into SaveState and sets state 14, saves the frame (cPlaybackMan_saveFrame),
+ * mission riders, saves the replay State into SaveState and sets state 14, saves the frame (cPlaybackMan::saveFrame),
  * rewinds the input buffer (+0x8 = 0), reseeds the AI random generator from the recording (AIsetseed__FPv on buffer +
  * 0x1C214; AI + 0x8 = the word at buffer + 0x1C210), sets mode 1 and switches the chase camera's target
  * (cCamera::switchChaseControllerTargetRider) to the AI's mission rider (+0x70).
@@ -441,13 +441,14 @@ void cPlaybackMan::startPreview()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("replay/playbackman", cPlaybackMan_stopPreview);
+INCLUDE_ASM("replay/playbackman", stopPreview__12cPlaybackMan);
 #ifdef SKIP_ASM
 /**
  * Ends a preview: resets the mission riders, restores the replay state and frame, and refocuses the camera.
  *
  * Only in mode 1 (+0x70): purges and reinits the AI's mission riders, restores the replay state from SaveState,
- * restores the frame (cPlaybackMan_restoreFrame), sets mode 0 and switches the chase camera back to the first rider (AI
+ * restores the frame (cPlaybackMan::restoreFrame), sets mode 0 and switches the chase camera back to the first rider
+ * (AI
  * + 0x28).
  */
 void cPlaybackMan::stopPreview()
@@ -466,14 +467,14 @@ void cPlaybackMan::stopPreview()
 #endif
 
 //100%
-INCLUDE_ASM("replay/playbackman", cPlaybackMan_startPerform);
+INCLUDE_ASM("replay/playbackman", startPerform__12cPlaybackMan);
 #ifdef SKIP_ASM
 /**
  * Starts a performance: saves the replay frame, rewinds the recorded input and sets the playback mode to 2.
  *
- * Calls cPlaybackMan_saveFrame, sets the current frame's input position (+0x8) to 0 and the mode (+0x70) to 2, which
- * cPlaybackMan_stop ends with cPlaybackMan_stopPerform. Unlike cPlaybackMan_startPreview it checks no mode and does not
- * reseed the AI. No retail caller was found.
+ * Calls cPlaybackMan::saveFrame, sets the current frame's input position (+0x8) to 0 and the mode (+0x70) to 2, which
+ * cPlaybackMan::stop ends with cPlaybackMan::stopPerform. Unlike cPlaybackMan::startPreview it checks no mode and does
+ * not reseed the AI. No retail caller was found.
  */
 void cPlaybackMan::startPerform()
 {
@@ -484,12 +485,12 @@ void cPlaybackMan::startPerform()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("replay/playbackman", cPlaybackMan_stopPerform__FPv);
+INCLUDE_ASM("replay/playbackman", stopPerform__12cPlaybackMan);
 #ifdef SKIP_ASM
 /**
  * Ends a performance: restores the saved replay frame and clears the playback mode.
  *
- * Calls cPlaybackMan_restoreFrame, then sets the mode (+0x70) to 0. cPlaybackMan_stop uses it for mode 2.
+ * Calls cPlaybackMan::restoreFrame, then sets the mode (+0x70) to 0. cPlaybackMan::stop uses it for mode 2.
  */
 void cPlaybackMan::stopPerform()
 {
@@ -499,13 +500,13 @@ void cPlaybackMan::stopPerform()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("replay/playbackman", cPlaybackMan_stop);
+INCLUDE_ASM("replay/playbackman", stop__12cPlaybackMan);
 #ifdef SKIP_ASM
 /**
  * Stops whatever the playback manager is doing.
  *
- * State kPreview calls cPlaybackMan_stopPreview, kPerform cPlaybackMan_stopPerform; other states do nothing. Called by
- * cPlaybackMan_restart and the mission scripts.
+ * State kPreview calls cPlaybackMan::stopPreview, kPerform cPlaybackMan::stopPerform; other states do nothing. Called
+ * by cPlaybackMan::restart and the mission scripts.
  */
 void cPlaybackMan::stop()
 {
@@ -524,7 +525,7 @@ void cPlaybackMan::stop()
 #endif
 
 //100%
-INCLUDE_ASM("replay/playbackman", cPlaybackMan_isPauseAI);
+INCLUDE_ASM("replay/playbackman", isPauseAI__12cPlaybackMan);
 #ifdef SKIP_ASM
 /**
  * Steps the recorded pad input by one frame and says whether the AI should pause.
@@ -583,7 +584,7 @@ bool cPlaybackMan::isPauseAI()
 #endif
 
 //100%
-INCLUDE_ASM("replay/playbackman", cPlaybackMan_findFileById);
+INCLUDE_ASM("replay/playbackman", findFileById__12cPlaybackMani);
 #ifdef SKIP_ASM
 /**
  * Returns the index of the playback file whose id is @p id, or -1.
@@ -607,7 +608,7 @@ int cPlaybackMan::findFileById(int id)
 }
 #endif
 //100%
-INCLUDE_ASM("replay/playbackman", cPlaybackMan_setupFile);
+INCLUDE_ASM("replay/playbackman", setupFile__12cPlaybackMani);
 #ifdef SKIP_ASM
 extern "C" int HUFF_decode(void* src, int a, void* dst);
 

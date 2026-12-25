@@ -9,7 +9,7 @@
 // (object/flexrailnode.h). No EA source path of its own in the preview asserts: its methods sit in
 // d:/ssx/code/source/object/flexrailnode.cpp's unit (EA probably declares it in flexrailnode.h). Retail methods: the
 // object/flexrailnode splat unit (0x00348D98..0x00349AD0) and getMesh in object/railmodifier.
-// Size 0x80: [R] cMemMan_alloc(0x80, "FloatRail") in cReplay_restoreObject (src/replay/frame.cpp); the last member
+// Size 0x80: [R] cMemMan_alloc(0x80, "FloatRail") in cReplay::restoreObject (src/replay/frame.cpp); the last member
 // (Nodes) is at 0x70 and the class is 16-byte aligned (cFlexRailNode's tBoundBox); [O] On Tour 0x70 (Nodes at 0x6C);
 // [P] the preview's paired methods use Nodes at 0x70 too (tools/layout_xlate.py).
 // Bases: cFlexRailNode (0x00-0x60, object/flexrailnode.h: cInstanceNode 0x00-0x1C + cFlexRailNodeState at 0x20 + Mats,

@@ -249,7 +249,7 @@ cMissionRider::~cMissionRider()
 #endif
 
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_end", cPlaybackMan_isRecord);
+INCLUDE_ASM("ai/all_in_one_ai_end", isRecord__C12cPlaybackMan);
 #ifdef SKIP_ASM
 /**
  * Returns whether the playback manager's mode word (State, +0x70) is kRecord.

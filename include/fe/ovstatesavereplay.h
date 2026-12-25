@@ -57,7 +57,7 @@ struct cOVState_SAVEREPLAY : public cFEMemCard {
     //   mState: [U] onWidgetEvent / displayStatus switch on it
     //   mSlot: [U] onWidgetEvent stores the picked row
     //   mIsReplayAlloc: 0x1C8 [O] (bool); [U] onDestroyScreen / onPopupEvent purge the replay save buffer
-    //       (cReplay_purgeSave) and clear it
+    //       (cReplay::purgeSave) and clear it
     //   mIsSavePressed: [U] onWidgetEvent sets it
     //   mIsCancelPressed: [U] onWidgetEvent sets it (back)
     //   mScreenStatus: [U] displayStatus tests 3 and moves there (virtual triggerDisplayState, slot 35)

@@ -9,7 +9,7 @@
 // path in the preview's asserts (its siblings are in object/animnode.cpp); retail methods are in the
 // object/animcombonode splat unit (0x358C80..0x359224) plus getNodeState/getAnimDir in object/all_in_one_object
 // (0x361D88, 0x361D90).
-// Size 0x88: retail cMemMan_alloc(0x88, "AnimCombo") in MakeAnimComboFunc and cReplay_restoreObject; On Tour 0x88.
+// Size 0x88: retail cMemMan_alloc(0x88, "AnimCombo") in MakeAnimComboFunc and cReplay::restoreObject; On Tour 0x88.
 //
 // EA's node classes put each class's state block (cXxxNodeState, a base listed before the node base) in front of the
 // node, so the chain cAnimComboNode -> cAnimObjectNode -> cAnimNode -> cMoveNode lays out as:

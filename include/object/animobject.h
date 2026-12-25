@@ -9,9 +9,9 @@
 // (object/animcombonode.h) and cAnimDeltaNode. EA's source: d:/ssx/code/source/object/animobject.cpp (preview assert
 // path). Retail methods: the object/animobject splat unit (0x00341AA0..0x00342150) and the one-liners in
 // object/all_in_one_object (0x00361150..0x00361198).
-// Size 0x6C: [R] cMemMan_alloc(0x6C, ...) in MakeAnimObjectFunc and cReplay_restoreObject ("AnimObject"); its last base
-// member (cAnimNode::MeshVelocity) is at 0x68; [O] On Tour 0x68 (its cAnimObjectNodeState is 0x14 with byte bools and
-// its cObjNode 4 bytes smaller; it pads the end to 0x68, retail has no tail gap).
+// Size 0x6C: [R] cMemMan_alloc(0x6C, ...) in MakeAnimObjectFunc and cReplay::restoreObject ("AnimObject"); its last
+// base member (cAnimNode::MeshVelocity) is at 0x68; [O] On Tour 0x68 (its cAnimObjectNodeState is 0x14 with byte bools
+// and its cObjNode 4 bytes smaller; it pads the end to 0x68, retail has no tail gap).
 // Bases (state first, as in every EA node): cAnimObjectNodeState (On Tour 0x14, retail 0x1C: the two bools are words)
 // at 0x00, then cAnimNode (0x50, object/animnode.h) at 0x1C. The vptr is cMoveNode's: 0x1C + 0x20 = 0x3C
 // (ANIMOBJECTNODE_VPTR); g++'s table _vt$15cAnimObjectNode (the preview's name) is equated to cAnimObjectNode_vtbl.

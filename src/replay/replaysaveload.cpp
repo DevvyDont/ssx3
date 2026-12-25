@@ -19,12 +19,12 @@
 
 #ifdef SKIP_ASM
 void cReplayFrameList_addFrame_view(cReplayFrameList* list, void* node) __asm__("cReplayFrameList_addFrame");
-extern "C" void cReplay_allocSaveSpace(cReplay* self);
+extern "C" void allocSaveSpace__7cReplay(cReplay* self);
 #endif
-extern "C" void* cReplay_purgeSaveSpace(cReplay* self);
+extern "C" void* purgeSaveSpace__7cReplay(cReplay* self);
 
 //100%
-INCLUDE_ASM("replay/replaysaveload", cReplay_allocSaveSpace);
+INCLUDE_ASM("replay/replaysaveload", allocSaveSpace__7cReplay);
 #ifdef SKIP_ASM
 /**
  * Allocates the save buffers: WriteBlock, a 0x4000-byte memory-card block (cMemMan_alloc, tag str_WriteBlock
@@ -38,7 +38,7 @@ void cReplay::allocSaveSpace()
 #endif
 
 //100%
-INCLUDE_ASM("replay/replaysaveload", cReplay_purgeSaveSpace);
+INCLUDE_ASM("replay/replaysaveload", purgeSaveSpace__7cReplay);
 #ifdef SKIP_ASM
 /**
  * Frees the save buffers and clears WriteBlock and WriteTmp.
@@ -46,10 +46,10 @@ INCLUDE_ASM("replay/replaysaveload", cReplay_purgeSaveSpace);
  * WriteBlock (from cMemMan_alloc) goes to operator_delete and WriteTmp (from operator_new) to cMemMan_free: each
  * is released by the other allocator's partner.
  *
- * @return nothing meaningful (declared void*; the unit's tail-call wrapper cReplay_purgeSave uses this declaration)
+ * @return nothing meaningful (declared void*; the unit's tail-call wrapper cReplay::purgeSave uses this declaration)
  */
 // The unit declares this as returning void* (line ~198, used by the tail-call
-// wrapper cReplay_purgeSave); nothing meaningful is returned.
+// wrapper cReplay::purgeSave); nothing meaningful is returned.
 void* cReplay::purgeSaveSpace()
 {
     operator_delete((int*)WriteBlock);
@@ -66,7 +66,7 @@ void* cReplay::purgeSaveSpace()
 #endif
 
 //100%
-INCLUDE_ASM("replay/replaysaveload", cReplay_writeBuffered);
+INCLUDE_ASM("replay/replaysaveload", writeBuffered__7cReplay);
 #ifdef SKIP_ASM
 /**
  * Copies as much pending save data (WriteSrc, WriteSrcSize bytes) as fits into the rest of the 0x4000-byte
@@ -91,7 +91,7 @@ void cReplay::writeBuffered()
 #endif
 
 //100%
-INCLUDE_ASM("replay/replaysaveload", cReplay_writeSetup);
+INCLUDE_ASM("replay/replaysaveload", writeSetup__7cReplayPci);
 #ifdef SKIP_ASM
 /**
  * Queues @p size bytes of @p data for saving: adds the size to WriteCheckSum.Size and WriteSaveSize and every
@@ -116,15 +116,15 @@ void cReplay::writeSetup(char* data, int size)
 INCLUDE_ASM("replay/replaysaveload", cReplay_getSaveData);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cReplay_writeHeaderStart(cReplay* self);
-extern "C" void cReplay_writeHeader(cReplay* self);
-extern "C" void cReplay_writeFramesStart(cReplay* self);
-extern "C" void cReplay_writeFrames(cReplay* self);
-extern "C" void cReplay_writeInputStart(cReplay* self);
-extern "C" void cReplay_writeInput(cReplay* self);
-extern "C" void cReplay_writePadStart(cReplay* self);
-extern "C" void cReplay_writePad(cReplay* self);
-extern "C" void cReplay_writeCheckSum(cReplay* self);
+extern "C" void writeHeaderStart__7cReplay(cReplay* self);
+extern "C" void writeHeader__7cReplay(cReplay* self);
+extern "C" void writeFramesStart__7cReplay(cReplay* self);
+extern "C" void writeFrames__7cReplay(cReplay* self);
+extern "C" void writeInputStart__7cReplay(cReplay* self);
+extern "C" void writeInput__7cReplay(cReplay* self);
+extern "C" void writePadStart__7cReplay(cReplay* self);
+extern "C" void writePad__7cReplay(cReplay* self);
+extern "C" void writeCheckSum__7cReplay(cReplay* self);
 
 
 /**
@@ -175,9 +175,9 @@ done:
 #endif
 
 //100%
-INCLUDE_ASM("replay/replaysaveload", cReplay_writeHeaderStart);
+INCLUDE_ASM("replay/replaysaveload", writeHeaderStart__7cReplay);
 #ifdef SKIP_ASM
-extern "C" int cReplay_writeFrameCount(cReplay* self);
+extern "C" int writeFrameCount__7cReplay(cReplay* self);
 
 
 /**
@@ -207,7 +207,7 @@ void cReplay::writeHeaderStart()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("replay/replaysaveload", cReplay_writeHeader);
+INCLUDE_ASM("replay/replaysaveload", writeHeader__7cReplay);
 #ifdef SKIP_ASM
 /**
  * Queues the 0x28-byte header from WriteTmp (writeSetup) and advances WriteState.
@@ -220,7 +220,7 @@ void cReplay::writeHeader()
 #endif
 
 //100%
-INCLUDE_ASM("replay/replaysaveload", cReplay_writeFrameCount);
+INCLUDE_ASM("replay/replaysaveload", writeFrameCount__7cReplay);
 #ifdef SKIP_ASM
 /**
  * Counts the recorded frames that will be saved: walks FrameList from the oldest frame, leaving out SaveFrame. Leaves
@@ -250,7 +250,7 @@ int cReplay::writeFrameCount()
 #endif
 
 //100%
-INCLUDE_ASM("replay/replaysaveload", cReplay_writeFramesStart);
+INCLUDE_ASM("replay/replaysaveload", writeFramesStart__7cReplay);
 #ifdef SKIP_ASM
 /**
  * Starts writing frames: WriteFrame = the oldest recorded frame (or the next one when the oldest is SaveFrame),
@@ -272,11 +272,11 @@ void cReplay::writeFramesStart()
 #endif
 
 //100%
-INCLUDE_ASM("replay/replaysaveload", cReplay_writeFrames);
+INCLUDE_ASM("replay/replaysaveload", writeFrames__7cReplay);
 #ifdef SKIP_ASM
-// PORT: cReplayFramePtr_getFrameBlock is mangled with no parameters (__Fv) but is
+// PORT: cReplayFramePtr::getFrameBlock is mangled with no parameters (__Fv) but is
 // called with (frame, n); bind the 2-arg form to the symbol.
-void cReplayFramePtr_getFrameBlock_2(void* frame, int n) __asm__("cReplayFramePtr_getFrameBlock__Fv");
+void cReplayFramePtr_getFrameBlock_2(void* frame, int n) __asm__("getFrameBlock__15cReplayFramePtr");
 
 
 
@@ -284,7 +284,7 @@ void cReplayFramePtr_getFrameBlock_2(void* frame, int n) __asm__("cReplayFramePt
  * Writes the next piece of the recorded frames to the replay save data; one call per step of cReplay_getSaveData.
  *
  * If a frame block is pending (WriteBlockData) it is compressed with HUFF_encode into WriteTmp after a size word and
- * written (cReplay_writeSetup), and the pending block is cleared. Otherwise, while WriteFrame is set, it counts the
+ * written (cReplay::writeSetup), and the pending block is cleared. Otherwise, while WriteFrame is set, it counts the
  * frame (WriteFrameCount), fetches its block, writes a 40-byte header (tag 0x11111113, size, the words at +0x30/+0x34
  * and +0x20..+0x2C, end tag 0x11111111), makes the block pending and moves WriteFrame to the next frame, skipping
  * SaveFrame. With no frame left it clears WriteSrc / WriteSrcSize and advances WriteState.
@@ -333,7 +333,7 @@ void cReplay::writeFrames()
 #endif
 
 //100%
-INCLUDE_ASM("replay/replaysaveload", cReplay_writeInputStart);
+INCLUDE_ASM("replay/replaysaveload", writeInputStart__7cReplay);
 #ifdef SKIP_ASM
 /**
  * Starts writing the input caches: WriteIndexMax = 2 (the InputCache count), WriteIndex 0, no pending cache header or
@@ -353,7 +353,7 @@ void cReplay::writeInputStart()
 #endif
 
 //100%
-INCLUDE_ASM("replay/replaysaveload", cReplay_writeInput);
+INCLUDE_ASM("replay/replaysaveload", writeInput__7cReplay);
 #ifdef SKIP_ASM
 /**
  * Writes the next piece of the input caches to the replay save data; one call per step of cReplay_getSaveData.
@@ -407,7 +407,7 @@ void cReplay::writeInput()
 #endif
 
 //100%
-INCLUDE_ASM("replay/replaysaveload", cReplay_writePadStart);
+INCLUDE_ASM("replay/replaysaveload", writePadStart__7cReplay);
 #ifdef SKIP_ASM
 extern "C" void MEM_fill(void* dst, int c, int n);
 
@@ -425,7 +425,7 @@ void cReplay::writePadStart()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("replay/replaysaveload", cReplay_writePad);
+INCLUDE_ASM("replay/replaysaveload", writePad__7cReplay);
 #ifdef SKIP_ASM
 /**
  * Queues up to 0x4000 zero bytes of padding from WriteTmp per call until WriteRemaining is used up, then advances
@@ -445,7 +445,7 @@ void cReplay::writePad()
 #endif
 
 //100%
-INCLUDE_ASM("replay/replaysaveload", cReplay_writeCheckSumStart__FPv);
+INCLUDE_ASM("replay/replaysaveload", writeCheckSumStart__7cReplay);
 #ifdef SKIP_ASM
 /**
  * Starts the checksum step: advances WriteState and clears WriteSrc / WriteSrcSize.
@@ -459,7 +459,7 @@ void cReplay::writeCheckSumStart()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("replay/replaysaveload", cReplay_writeCheckSum);
+INCLUDE_ASM("replay/replaysaveload", writeCheckSum__7cReplay);
 #ifdef SKIP_ASM
 /**
  * Queues the 8-byte WriteCheckSum (Size, CheckSum) from a copy in WriteTmp and advances WriteState. writeSetup adds
@@ -474,7 +474,7 @@ void cReplay::writeCheckSum()
 #endif
 
 //100%
-INCLUDE_ASM("replay/replaysaveload", cReplay_load);
+INCLUDE_ASM("replay/replaysaveload", load__7cReplayPc);
 #ifdef SKIP_ASM
 /**
  * Loads a saved replay from a memory-card buffer and starts playing it.

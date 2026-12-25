@@ -123,9 +123,9 @@ extern "C" void cWScriptMan_runScriptCode(void* wm, void* process, char* code);
 extern "C" void cWScriptMan_updateWorld(void* wm);
 extern "C" void cWScriptMan_addProcess1(void* self, int section, void* def, int key, bool front);
 extern "C" void cProcessList_deleteAll(void* list);
-extern "C" void cPlaybackMan_purgeLocation(void* pb);
-extern "C" void cReplay_reset(void* replay);
-extern "C" void cReplay_startRace(void* replay);
+extern "C" void cPlaybackMan_purgeLocation(void* pb) __asm__("purgeLocation__12cPlaybackMan");
+extern "C" void cReplay_reset(void* replay) __asm__("reset__7cReplay");
+extern "C" void cReplay_startRace(void* replay) __asm__("startRace__7cReplay");
 extern "C" int PcNetSessionOn(void);                    // pc/net/netgame.cpp
 extern "C" int PcNetIsServer(void);
 extern "C" int PcNetCareerSend(int slot, int kind, int arg, int seq, int tick);

@@ -343,7 +343,7 @@ INCLUDE_ASM("fe/ovstateeventresults", onInputBegin__23cOVState_HEAT_STANDINGSP8c
  * Notes the input's pad in the replay while the standings menu has its third button highlighted (vtable entry 8).
  *
  * When the screen's "overlayMenu" has row 2 selected (+0x95; Replay in the default option list) passes the input's byte
- * +0x4 to the replay (cReplay_setReplayPadNum).
+ * +0x4 to the replay (cReplay::setReplayPadNum).
  *
  * @param input  the input
  * @return 0
@@ -924,7 +924,7 @@ INCLUDE_ASM("fe/ovstateeventresults", onInputBegin__24cOVState_FINAL_STANDINGSP8
 /**
  * Handles input on the final standings overlay (vtable entry 8, onInputBegin).
  *
- * Passes the input's pad byte (+0x4) to the replay (cReplay_setReplayPadNum) while "overlayMenu" has row 2 selected; in a
+ * Passes the input's pad byte (+0x4) to the replay (cReplay::setReplayPadNum) while "overlayMenu" has row 2 selected; in a
  * connected network game triggers overlay 40 when the input's vtable entry 27 answers nonzero.
  *
  * @param input  the input

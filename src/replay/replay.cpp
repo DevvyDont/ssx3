@@ -26,9 +26,9 @@
 #include "scripter/scanimmgr.h"
 
 //100%
-INCLUDE_ASM("replay/replay", cReplay_cycleReplayCameraAlgorithm);
+INCLUDE_ASM("replay/replay", cycleReplayCameraAlgorithm__7cReplay);
 #ifdef SKIP_ASM
-extern "C" void cReplay_setCurrentReplayCamera(cReplay* self);
+extern "C" void setCurrentReplayCamera__7cReplay(cReplay* self);
 
 /**
  * Steps the replay camera to the next of the 9 (CurrentReplayCamIndex + 1, mod 9) and applies it to every view.
@@ -41,7 +41,7 @@ void cReplay::cycleReplayCameraAlgorithm()
 #endif
 
 //100%
-INCLUDE_ASM("replay/replay", cReplay_setCurrentReplayCamera);
+INCLUDE_ASM("replay/replay", setCurrentReplayCamera__7cReplay);
 #ifdef SKIP_ASM
 /**
  * Switches every view's chase camera (rider + 0xA8) to replay camera camSubset[CurrentReplayCamIndex].
@@ -58,7 +58,7 @@ void cReplay::setCurrentReplayCamera()
 #endif
 
 //100%
-INCLUDE_ASM("replay/replay", cReplay_setupReplayCameras);
+INCLUDE_ASM("replay/replay", setupReplayCameras__7cReplay);
 #ifdef SKIP_ASM
 /**
  * Puts the cameras into replay mode: the camera triggers' replay set (cCameraTriggerMan::setReplayTriggers, setReplayTriggers), then the
@@ -72,7 +72,7 @@ void cReplay::setupReplayCameras()
 #endif
 
 //100%
-INCLUDE_ASM("replay/replay", cReplay_setupGameCamerasOnExitReplay);
+INCLUDE_ASM("replay/replay", setupGameCamerasOnExitReplay__7cReplay);
 #ifdef SKIP_ASM
 struct sRiderList_EEA0 {
     int count;
@@ -102,7 +102,7 @@ void cReplay::setupGameCamerasOnExitReplay()
 #endif
 
 //100%
-INCLUDE_ASM("replay/replay", cReplay_setupInstantReplayCameras);
+INCLUDE_ASM("replay/replay", setupInstantReplayCameras__7cReplay);
 #ifdef SKIP_ASM
 /**
  * Sets up the instant-replay cameras: installs the replay camera triggers (cCameraTriggerMan::setReplayTriggers, cCameraTriggerMan::
@@ -116,14 +116,14 @@ void cReplay::setupInstantReplayCameras()
 #endif
 
 //100%
-INCLUDE_ASM("replay/replay", cReplay_setupGameCamerasOnExitInstantReplay);
+INCLUDE_ASM("replay/replay", setupGameCamerasOnExitInstantReplay__7cReplay);
 #ifdef SKIP_ASM
 /**
  * Gives the cameras back to the game after an instant replay.
  *
  * Restores the in-game camera triggers (cCameraTriggerMan::setInGameTriggers on gCamTriggerMan) and sets the current
- * controller of the view manager's first camera (+0x4) to 2. cReplay_stopReplay calls it instead of
- * cReplay_setupGameCamerasOnExitReplay when InstantReplay is set after the save frame is restored.
+ * controller of the view manager's first camera (+0x4) to 2. cReplay::stopReplay calls it instead of
+ * cReplay::setupGameCamerasOnExitReplay when InstantReplay is set after the save frame is restored.
  */
 void cReplay::setupGameCamerasOnExitInstantReplay()
 {
@@ -139,7 +139,7 @@ INCLUDE_ASM("replay/replay", __7cReplay);
  * Constructs the replay manager.
  *
  * The members are built first: the 16 frames (Frames, cReplayFrame's constructor), FrameList and FreeFrameList
- * (cReplayFrameList's). Then the body resets the two Highlight records (cReplayHighlight_reset), sets the state to
+ * (cReplayFrameList's). Then the body resets the two Highlight records (cReplayHighlight::reset), sets the state to
  * 15 (kReplayInit) and clears both InputCache pointers.
  */
 cReplay::cReplay()
@@ -161,7 +161,7 @@ INCLUDE_ASM("replay/replay", _$_7cReplay);
 /**
  * Destroys the replay system: stops any playback, purges it, then destroys its members.
  *
- * Calls stopReplay when State is 1..9, then frameSync (cReplay_frameSync__FPv) and purge. The members go after the
+ * Calls stopReplay when State is 1..9, then frameSync (cReplay::frameSync) and purge. The members go after the
  * body: Highlight[2] (+0x494, 0xB4 each; empty destructors, an empty loop), then Frames[16] (+0x2C, 0x38 each) last
  * to first through their virtual destructor (slot 7, flags 0). cGame::purge's delete then frees the manager.
  */
@@ -182,15 +182,15 @@ cReplay::~cReplay()
 #endif
 
 //100%
-INCLUDE_ASM("replay/replay", cReplay_init);
+INCLUDE_ASM("replay/replay", init__7cReplay);
 #ifdef SKIP_ASM
-extern "C" void cReplay_reset(cReplay* self);
+extern "C" void reset__7cReplay(cReplay* self);
 
 /**
  * Sets up the replay system: allocates its frame blocks, enters the pre-race state and resets.
  *
  * Uses 0x14000-byte blocks, as many as fit in 0xC9800 bytes (10), clears SaveFrameTicks, sets the state to
- * kPreRace (10) and calls cReplay_reset().
+ * kPreRace (10) and calls cReplay::reset().
  */
 void cReplay::init()
 {
@@ -209,10 +209,10 @@ void cReplay::init()
 #endif
 
 //100%
-INCLUDE_ASM("replay/replay", cReplay_reset);
+INCLUDE_ASM("replay/replay", reset__7cReplay);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-void cReplayCache_reset(void* self) __asm__("cReplayCache_reset__FPv");
+void cReplayCache_reset(void* self) __asm__("reset__12cReplayCache");
 void cReplayFrameList_addFrame_view(void* list, void* block) __asm__("cReplayFrameList_addFrame");
 extern "C" void MEM_fill(void* dst, int c, int n);
 
@@ -222,7 +222,7 @@ extern "C" void MEM_fill(void* dst, int c, int n);
  * list.
  *
  * Does nothing in kReplayPaused (14) or kReplayInit (15). Otherwise sets SaveState 15 and State kPreRace
- * (10), zeroes the playback, record and writer fields, resets both input caches (cReplayCache_reset) and
+ * (10), zeroes the playback, record and writer fields, resets both input caches (cReplayCache::reset) and
  * highlights (PlayerId 0 / 1, no frame, stats cleared), empties FrameList and FreeFrameList and adds all
  * MaxFrames frames to the free list. With one human player (cAI NumberOfPlayersAllocated == 1) it keeps 3
  * highlights and 3 chapters, else 1 and 0.
@@ -309,7 +309,7 @@ void cReplay::reset()
 #endif
 
 //100%
-INCLUDE_ASM("replay/replay", cReplay_purge);
+INCLUDE_ASM("replay/replay", purge__7cReplay);
 #ifdef SKIP_ASM
 /**
  * Frees the data block of each of the MaxFrames frames and empties FrameList and FreeFrameList.
@@ -326,12 +326,12 @@ void cReplay::purge()
 #endif
 
 //100%
-INCLUDE_ASM("replay/replay", cReplay_frameSync__FPv);
+INCLUDE_ASM("replay/replay", frameSync__7cReplay);
 #ifdef SKIP_ASM
 /**
  * Waits for pending frame transfers: a no-op on the PS2.
  *
- * An empty stub, as in On Tour. cReplay_reset and the destructor ~cReplay call it before touching the frames.
+ * An empty stub, as in On Tour. cReplay::reset and the destructor ~cReplay call it before touching the frames.
  */
 void cReplay::frameSync()
 {
@@ -353,7 +353,7 @@ void cReplay::setReplayState(int val)
 #endif
 
 //100%
-INCLUDE_ASM("replay/replay", cReplay_update);
+INCLUDE_ASM("replay/replay", update__7cReplay);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct sFrameDesc_F4A8 {
@@ -364,8 +364,8 @@ struct sFrameDesc_F4A8 {
 // PORT: local views of callees declared with other parameter types later in the unit
 // PORT: cReplay_addReplayFrame is mangled with one parameter (__FPv) but is called here
 // with (self, block); bind the 2-arg form to the symbol.
-extern "C" void cReplay_updateInput(void* self, bool a1);
-extern "C" void cReplay_processInput(cReplay* self);
+extern "C" void updateInput__7cReplayb(void* self, bool a1);
+extern "C" void processInput__7cReplay(cReplay* self);
 int cInput_getState(void* obj, int id) __asm__("cInput_getState__FPvi");
 struct sApp_F4A8 {
     char pad0[0xB0];
@@ -396,7 +396,7 @@ static inline void addFrame_F4A8(cReplay* self, short type)
  *   kInstantPlayback (2). Otherwise every 60 ticks without ReplayError it purges idle frames and saves a frame, a
  *   full one (type 1) at tick 0 and every SaveFrameTicks ticks; EndRecordTick (without ReplayError) and RecordTick
  *   advance.
- * - 2 (instant replay) reads input (cReplay_updateInput, updateInput) and runs processInput until PlaybackTick reaches
+ * - 2 (instant replay) reads input (cReplay::updateInput, updateInput) and runs processInput until PlaybackTick reaches
  *   RecordTick minus 1, then stops the instant replay and falls into recording.
  * - 3 (kPlaybackInput) reads input when the replay pad (PadNum) has button state 0x6B, then processInput.
  * - 9 starts an auto replay (startReplay(0, 0, 1)), enters kGamePlayback (1) and sets AutoReplay; 8 starts a replay
@@ -490,7 +490,7 @@ void cReplay::update()
 #endif
 
 //100%
-INCLUDE_ASM("replay/replay", cReplay_startRace);
+INCLUDE_ASM("replay/replay", startRace__7cReplay);
 #ifdef SKIP_ASM
 /**
  * Marks the race start for the replay: moves the state from kPreRace (10) to kStartRace (11).
@@ -510,7 +510,7 @@ void cReplay::startRace()
 #endif
 
 //100%
-INCLUDE_ASM("replay/replay", cReplay_pushReplaySaveFrame);
+INCLUDE_ASM("replay/replay", pushReplaySaveFrame__7cReplay);
 #ifdef SKIP_ASM
 // PORT: cReplay_addReplayFrame is mangled with one parameter (__FPv) but is called here
 // with (self, block); bind the 2-arg form to the symbol.
@@ -536,7 +536,7 @@ void cReplay::pushReplaySaveFrame()
 #endif
 
 //100%
-INCLUDE_ASM("replay/replay", cReplay_popReplaySaveFrame);
+INCLUDE_ASM("replay/replay", popReplaySaveFrame__7cReplay);
 #ifdef SKIP_ASM
 /**
  * Restores the live game from SaveFrame and frees that frame, when one was saved.
@@ -553,7 +553,7 @@ void cReplay::popReplaySaveFrame()
 #endif
 
 //100%
-INCLUDE_ASM("replay/replay", cReplay_setReplayPadNum__FPvi);
+INCLUDE_ASM("replay/replay", setReplayPadNum__7cReplayi);
 #ifdef SKIP_ASM
 /**
  * Sets the replay's PadNum, the controller whose pad drives the replay controls.
@@ -567,14 +567,14 @@ void cReplay::setReplayPadNum(int val)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("replay/replay", cReplay_startReplay);
+INCLUDE_ASM("replay/replay", startReplay__7cReplayP12cReplayFramebT2);
 #ifdef SKIP_ASM
 /**
  * Starts playing back the replay from @p frame, unless the replay is paused (14) or not set up (15).
  *
- * Saves the live game first unless a loaded replay is playing (cReplay_pushReplaySaveFrame), sets state 7
+ * Saves the live game first unless a loaded replay is playing (cReplay::pushReplaySaveFrame), sets state 7
  * (kPlaybackStart), clears Cmd and AutoReplay, stores @p instantReplay, rewinds to @p frame and steps one frame. An
- * instant replay sets up its cameras with cReplay_setupInstantReplayCameras, any other with cReplay_setupReplayCameras. A replay that is
+ * instant replay sets up its cameras with cReplay::setupInstantReplayCameras, any other with cReplay::setupReplayCameras. A replay that is
  * neither instant nor automatic also calls the sound bank manager's cSSXAudio_BeginReplayMusic. AutoReplay is cleared even when @p
  * autoReplay is set.
  *
@@ -608,15 +608,15 @@ void cReplay::startReplay(cReplayFrame* frame, bool instantReplay, bool autoRepl
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("replay/replay", cReplay_stopReplay);
+INCLUDE_ASM("replay/replay", stopReplay__7cReplay);
 #ifdef SKIP_ASM
 /**
  * Stops playback, unless the replay is paused (14) or not set up (15).
  *
  * Cancels a marked instant replay, calls the sound bank manager's cSSXAudio_EndReplayMusic unless the replay was automatic or
  * instant, and clears AutoReplay, InstantReplay and StartInstantReplay. Unless a loaded replay is playing, restores
- * the live game (cReplay_popReplaySaveFrame), gives the cameras back and sets state 13 (kReplayEnd) when EndReplay is
- * set, else 0 (kGameRecording). InstantReplay is cleared before it is tested, so cReplay_setupGameCamerasOnExitInstantReplay (the instant-replay
+ * the live game (cReplay::popReplaySaveFrame), gives the cameras back and sets state 13 (kReplayEnd) when EndReplay is
+ * set, else 0 (kGameRecording). InstantReplay is cleared before it is tested, so cReplay::setupGameCamerasOnExitInstantReplay (the instant-replay
  * camera exit) runs only if restoring the save frame sets InstantReplay again.
  */
 void cReplay::stopReplay()
@@ -648,12 +648,12 @@ void cReplay::stopReplay()
 #endif
 
 //100%
-INCLUDE_ASM("replay/replay", cReplay_endReplay);
+INCLUDE_ASM("replay/replay", endReplay__7cReplay);
 #ifdef SKIP_ASM
 /**
  * Requests the end of the recording: sets EndReplay unless the replay is paused or uninitialised (kReplayPaused /
  * kReplayInit).
- * cReplay_update acts on it.
+ * cReplay::update acts on it.
  */
 void cReplay::endReplay()
 {
@@ -666,7 +666,7 @@ void cReplay::endReplay()
 #endif
 
 //100%
-INCLUDE_ASM("replay/replay", cReplay_updateCameraSelect);
+INCLUDE_ASM("replay/replay", updateCameraSelect__7cReplay);
 #ifdef SKIP_ASM
 static inline bool isStateFA78(int* self, int s)
 {
@@ -701,7 +701,7 @@ void cReplay::updateCameraSelect()
 #endif
 
 //100%
-INCLUDE_ASM("replay/replay", cReplay_updateInput);
+INCLUDE_ASM("replay/replay", updateInput__7cReplayb);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 
@@ -741,8 +741,8 @@ static inline bool isIdleNoCamFB88(char* s)
  * gives kReplayCmd_Pause outside kPlaybackInput and none when the playback cursor is already at the end (0x69: at the
  * start). 0x66 stops the replay through cGame (cGame::stopReplay, Cmd kReplayCmd_Stop) when @p debug is set, else
  * queues kReplayCmd_Pause outside kPlaybackInput, and returns false; 0x6C cycles the camera algorithm
- * (cReplay_cycleReplayCameraAlgorithm). Menu sounds go through the front end's sound interface (gUISoundNull when there
- * is none), cUISoundInterface::playSound. Stores the command in Cmd.
+ * (cReplay::cycleReplayCameraAlgorithm). Menu sounds go through the front end's sound interface (gUISoundNull when
+ * there is none), cUISoundInterface::playSound. Stores the command in Cmd.
  *
  * @param debug  nonzero to stop the replay at once on input 0x66 (On Tour: bool debug)
  * @return true when a command was queued
@@ -811,7 +811,7 @@ bool cReplay::updateInput(bool debug)
 #endif
 
 //100%
-INCLUDE_ASM("replay/replay", cReplay_processInput);
+INCLUDE_ASM("replay/replay", processInput__7cReplay);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -921,7 +921,7 @@ void cReplay::processInput()
 #endif
 
 //100%
-INCLUDE_ASM("replay/replay", cReplay_addCache);
+INCLUDE_ASM("replay/replay", addCache__7cReplay);
 #ifdef SKIP_ASM
 /**
  * Adds a recorded-input cache to the replay: builds a new cReplayCache in the first free InputCache slot.
@@ -945,7 +945,7 @@ void* cReplay::addCache()
 #endif
 
 //100%
-INCLUDE_ASM("replay/replay", cReplay_removeCache);
+INCLUDE_ASM("replay/replay", removeCache__7cReplayP12cReplayCache);
 #ifdef SKIP_ASM
 /**
  * Removes a rider's input cache: finds @p pCache in InputCache[2], destroys it (cReplayCache::~cReplayCache, flags 3) and clears
@@ -969,14 +969,14 @@ void cReplay::removeCache(cReplayCache* pCache)
 #endif
 
 //100%
-INCLUDE_ASM("replay/replay", cReplay_allocReplayFrame);
+INCLUDE_ASM("replay/replay", allocReplayFrame__7cReplay);
 #ifdef SKIP_ASM
-extern "C" void cReplay_freeOneReplayFrame(cReplay* self);
+extern "C" void freeOneReplayFrame__7cReplay(cReplay* self);
 extern "C" void* cReplayFrameList_remTail(void* list);
 
 
 /**
- * Takes a frame off FreeFrameList, first freeing a recorded one (cReplay_freeOneReplayFrame) when the free list is empty.
+ * Takes a frame off FreeFrameList, first freeing a recorded one (cReplay::freeOneReplayFrame) when the free list is empty.
  *
  * The frame (cReplayFrameList_remTail, the free list's oldest) gets frame type 0, -1 in the words at +0x20, +0x24 and +0x34, and
  * FrameStartTick (+0x30) 0.
@@ -1004,9 +1004,9 @@ void* cReplay::allocReplayFrame()
 #endif
 
 //100%
-INCLUDE_ASM("replay/replay", cReplay_freeOneReplayFrame);
+INCLUDE_ASM("replay/replay", freeOneReplayFrame__7cReplay);
 #ifdef SKIP_ASM
-extern "C" void cReplay_freeReplayFrame(cReplay* self, void* node);
+extern "C" void freeReplayFrame__7cReplayP12cReplayFrame(cReplay* self, void* node);
 
 
 /**
@@ -1040,13 +1040,13 @@ void cReplay::freeOneReplayFrame()
 #endif
 
 //100%
-INCLUDE_ASM("replay/replay", cReplay_freeReplayFrame);
+INCLUDE_ASM("replay/replay", freeReplayFrame__7cReplayP12cReplayFrame);
 #ifdef SKIP_ASM
 extern "C" void cReplayFrameList_remFrame(cReplayFrameList* list, void* node);
 void cReplayFrameList_addFrame_view(cReplayFrameList* list, void* node) __asm__("cReplayFrameList_addFrame");
 
 /**
- * Gives a frame back: unlinks it from FrameList (cReplayFrameList_remFrame), clears it (cReplayFrame_clearFrame) and adds it to
+ * Gives a frame back: unlinks it from FrameList (cReplayFrameList_remFrame), clears it (cReplayFrame::clearFrame) and adds it to
  * FreeFrameList (cReplayFrameList_addFrame).
  *
  * @param node  the frame (On Tour cReplayFrame*)
@@ -1060,7 +1060,7 @@ void cReplay::freeReplayFrame(cReplayFrame* node)
 #endif
 
 //100%
-INCLUDE_ASM("replay/replay", cReplay_isPauseAI);
+INCLUDE_ASM("replay/replay", isPauseAI__C7cReplay);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /**
@@ -1097,13 +1097,13 @@ int cReplay::isPauseAI() const
 #endif
 
 //100%
-INCLUDE_ASM("replay/replay", cReplay_rewind);
+INCLUDE_ASM("replay/replay", rewind__7cReplayP12cReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Moves playback to the start of @p frame, or of the oldest recorded frame when it is null.
  *
  * Clears NextFrame, sets PlaybackFrame, takes PlaybackTick from the frame's FrameStartTick and moves each input cache
- * to it (cReplayCache_moveTo, cReplayCache::moveTo).
+ * to it (cReplayCache::moveTo, cReplayCache::moveTo).
  *
  * @param frame  the frame to start from, or 0 for the first
  */
@@ -1127,11 +1127,11 @@ void cReplay::rewind(cReplayFrame* frame)
 #endif
 
 //100%
-INCLUDE_ASM("replay/replay", cReplay_lastFrame);
+INCLUDE_ASM("replay/replay", lastFrame__7cReplay);
 #ifdef SKIP_ASM
 /**
  * Moves the playback cursor to the newest recorded frame: clears NextFrame, PlaybackFrame = the frame containing tick
- * 100000000, PlaybackTick = its FrameStartTick, and every input cache moves there (cReplayCache_moveTo,
+ * 100000000, PlaybackTick = its FrameStartTick, and every input cache moves there (cReplayCache::moveTo,
  * cReplayCache::moveTo).
  */
 void cReplay::lastFrame()
@@ -1151,12 +1151,12 @@ void cReplay::lastFrame()
 #endif
 
 //100%
-INCLUDE_ASM("replay/replay", cReplay_stepFrame);
+INCLUDE_ASM("replay/replay", stepFrame__7cReplayb);
 #ifdef SKIP_ASM
 /**
  * Advances playback by one tick, or (@p reset) jumps to the frame holding PlaybackTick and restores it.
  *
- * With @p reset, PlaybackFrame becomes the frame for PlaybackTick (cReplay_findFrame); SaveFrame is skipped (its +0x18
+ * With @p reset, PlaybackFrame becomes the frame for PlaybackTick (cReplay::findFrame); SaveFrame is skipped (its +0x18
  * link); PlaybackTick moves to that frame's start, the input caches follow and the frame is restored. Otherwise the
  * tick advances until EndRecordTick: there an automatic replay rewinds, steps, switches the first view's chase camera
  * to its chapter camera (slot 4 of its controller) and updates every view; any other replay stops at EndRecordTick in
@@ -1205,7 +1205,7 @@ void cReplay::stepFrame(bool reset)
 #endif
 
 //100%
-INCLUDE_ASM("replay/replay", cReplay_purgeIdleFrames);
+INCLUDE_ASM("replay/replay", purgeIdleFrames__7cReplay);
 #ifdef SKIP_ASM
 /**
  * Frees every recorded frame that carries nothing: plain frames (FrameType.Type 0) that are not marked as a highlight
@@ -1228,13 +1228,13 @@ void cReplay::purgeIdleFrames()
 #endif
 
 //100%
-INCLUDE_ASM("replay/replay", cReplay_beginMarkInstantReplay__FPv);
+INCLUDE_ASM("replay/replay", beginMarkInstantReplay__7cReplayPC11tRiderStats);
 #ifdef SKIP_ASM
 /**
  * Does nothing (empty body).
  *
- * cReplay_eventJump and cReplay_eventWScript call it where an instant-replay mark would begin;
- * cReplay_endMarkInstantReplay and cReplay_cancelMarkInstantReplay do the real work.
+ * cReplay::eventJump and cReplay::eventWScript call it where an instant-replay mark would begin;
+ * cReplay::endMarkInstantReplay and cReplay_cancelMarkInstantReplay do the real work.
  *
  * @param stats  the rider's stats ([O] const tRiderStats* stats; unused)
  */
@@ -1244,9 +1244,9 @@ void cReplay::beginMarkInstantReplay(const tRiderStats* stats)
 #endif
 
 //100%
-INCLUDE_ASM("replay/replay", cReplay_endMarkInstantReplay);
+INCLUDE_ASM("replay/replay", endMarkInstantReplay__7cReplayPC11tRiderStatsb);
 #ifdef SKIP_ASM
-extern "C" void cReplay_startInstantReplay(cReplay* self);
+extern "C" void startInstantReplay__7cReplay(cReplay* self);
 
 /**
  * Finishes marking an instant replay after a landing or wipeout (On Tour endMarkInstantReplay(const tRiderStats*
@@ -1317,10 +1317,10 @@ extern "C" void cReplay_cancelMarkInstantReplay(cReplay* self)
 #endif
 
 //100%
-INCLUDE_ASM("replay/replay", cReplay_startInstantReplay);
+INCLUDE_ASM("replay/replay", startInstantReplay__7cReplay);
 #ifdef SKIP_ASM
 /**
- * Requests an instant replay: sets StartInstantReplay unless one is already playing (InstantReplay). cReplay_update
+ * Requests an instant replay: sets StartInstantReplay unless one is already playing (InstantReplay). cReplay::update
  * starts it.
  */
 void cReplay::startInstantReplay()
@@ -1332,7 +1332,7 @@ void cReplay::startInstantReplay()
 #endif
 
 //100%
-INCLUDE_ASM("replay/replay", cReplay_stopInstantReplay);
+INCLUDE_ASM("replay/replay", stopInstantReplay__7cReplay);
 #ifdef SKIP_ASM
 /**
  * Stops a playing instant replay: stopReplay, then resets the HUD effects of player 0's rider metrix
@@ -1348,7 +1348,7 @@ void cReplay::stopInstantReplay()
 #endif
 
 //100%
-INCLUDE_ASM("replay/replay", cReplay_startAutoReplay);
+INCLUDE_ASM("replay/replay", startAutoReplay__7cReplay);
 #ifdef SKIP_ASM
 /**
  * Switches to kStartAutoReplay unless an automatic replay is already on or the state is already kStartAutoReplay.
@@ -1363,14 +1363,14 @@ void cReplay::startAutoReplay()
 
 
 //100%
-INCLUDE_ASM("replay/replay", cReplay_stopAutoReplay__FPv);
+INCLUDE_ASM("replay/replay", stopAutoReplay__7cReplay);
 #ifdef SKIP_ASM
 /**
  * Stops an auto replay and puts the replay into the kReplayEnd state (13).
  *
- * When AutoReplay (+0x61C) is set it first calls cReplay_stopReplay (probably stopReplay: it clears AutoReplay,
+ * When AutoReplay (+0x61C) is set it first calls cReplay::stopReplay (probably stopReplay: it clears AutoReplay,
  * InstantReplay and StartInstantReplay and, unless Loaded, restores the saved frame). The state is then set
- * to 13 either way, overriding the one cReplay_stopReplay chose.
+ * to 13 either way, overriding the one cReplay::stopReplay chose.
  */
 void cReplay::stopAutoReplay()
 {
@@ -1395,7 +1395,7 @@ static inline cAI* replayAI()
  *
  * Walks SSXApp->Game->AI's Players (NumberOfPlayersAllocated of them) and asks each player's rider (its cRider base)
  * for its
- * AI index (cRider::getAIIndex, vtable slot 7). The cReplay event recorders (cReplay_eventJump, _eventLand,
+ * AI index (cRider::getAIIndex, vtable slot 7). The cReplay event recorders (cReplay::eventJump, _eventLand,
  * _eventWipeout, _eventReset, _eventWScript, _eventChapter) use it to file events per rider.
  *
  * The replay keeps highlights for two players (cReplay::Highlight[2]). The host's online races seat up to 6 humans
@@ -1422,14 +1422,14 @@ extern "C" int findPlayerId(int id)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("replay/replay", cReplay_eventJump);
+INCLUDE_ASM("replay/replay", eventJump__7cReplayiRC11tRiderStats);
 #ifdef SKIP_ASM
 /**
  * Records a rider's jump while recording (On Tour eventJump(int rider, const tRiderStats& stats)).
  *
  * Ignored during auto or instant replays, after ReplayError or EndReplay, or outside kGameRecording. Otherwise, for a
- * rider that is a player (findPlayerId, findPlayerId), begins a highlight mark for that player (cReplay_beginMarkHighlight) and
- * an instant-replay mark (cReplay_beginMarkInstantReplay).
+ * rider that is a player (findPlayerId, findPlayerId), begins a highlight mark for that player (cReplay::beginMarkHighlight) and
+ * an instant-replay mark (cReplay::beginMarkInstantReplay).
  *
  * @param key  the rider index (On Tour rider)
  * @param stats  the rider's stats ([O] const tRiderStats& stats)
@@ -1449,14 +1449,14 @@ void cReplay::eventJump(int key, const tRiderStats& stats)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("replay/replay", cReplay_eventLand);
+INCLUDE_ASM("replay/replay", eventLand__7cReplayiRC11tRiderStats);
 #ifdef SKIP_ASM
 /**
  * Records a rider's landing while recording (On Tour eventLand(int rider, const tRiderStats& stats)).
  *
  * Ignored during auto or instant replays or outside kGameRecording. For a player rider (findPlayerId) ends the
- * highlight mark as a landing (cReplay_endMarkHighlight with land 1) and ends the instant-replay mark
- * (cReplay_endMarkInstantReplay with land 1).
+ * highlight mark as a landing (cReplay::endMarkHighlight with land 1) and ends the instant-replay mark
+ * (cReplay::endMarkInstantReplay with land 1).
  *
  * @param key  the rider index (On Tour rider)
  * @param stats  the rider's stats ([O] const tRiderStats& stats)
@@ -1475,14 +1475,14 @@ void cReplay::eventLand(int key, const tRiderStats& stats)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("replay/replay", cReplay_eventWipeout);
+INCLUDE_ASM("replay/replay", eventWipeout__7cReplayiRC11tRiderStats);
 #ifdef SKIP_ASM
 /**
  * Records a rider's wipeout while recording (On Tour eventWipeout(int rider, const tRiderStats& stats)).
  *
  * Ignored during auto or instant replays or outside kGameRecording. For a player rider (findPlayerId) ends the
- * highlight mark as a wipeout (cReplay_endMarkHighlight with land 0) and ends the instant-replay mark
- * (cReplay_endMarkInstantReplay with land 0).
+ * highlight mark as a wipeout (cReplay::endMarkHighlight with land 0) and ends the instant-replay mark
+ * (cReplay::endMarkInstantReplay with land 0).
  *
  * @param key  the rider index (On Tour rider)
  * @param stats  the rider's stats ([O] const tRiderStats& stats)
@@ -1501,10 +1501,10 @@ void cReplay::eventWipeout(int key, const tRiderStats& stats)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("replay/replay", cReplay_eventReset);
+INCLUDE_ASM("replay/replay", eventReset__7cReplayi);
 #ifdef SKIP_ASM
 struct sRcSlots;
-extern "C" void cReplay_cancelMarkHighlight(cReplay* self, int i);
+extern "C" void cancelMarkHighlight__7cReplayi(cReplay* self, int i);
 
 /**
  * Records a rider's reset during live recording: cancels that rider's marked highlight and any marked instant replay.
@@ -1528,14 +1528,14 @@ void cReplay::eventReset(int key)
 #endif
 
 //100%
-INCLUDE_ASM("replay/replay", cReplay_eventWScript);
+INCLUDE_ASM("replay/replay", eventWScript__7cReplayii);
 #ifdef SKIP_ASM
 /**
  * Handles a world-script replay command for a rider while recording (On Tour eventWScript(int rider, int cmd)).
  *
  * Ignored during auto or instant replays, after ReplayError or EndReplay, or outside kGameRecording. For a player
  * rider (findPlayerId) it takes the rider's stats (mMetrix->Totals of cAI Riders[rider]): command 0
- * begins an instant-replay mark (cReplay_beginMarkInstantReplay), command 1 begins a highlight mark (cReplay_beginMarkHighlight); others are
+ * begins an instant-replay mark (cReplay::beginMarkInstantReplay), command 1 begins a highlight mark (cReplay::beginMarkHighlight); others are
  * ignored.
  *
  * @param key  the rider index (On Tour rider)
@@ -1563,7 +1563,7 @@ void cReplay::eventWScript(int key, int mode)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("replay/replay", cReplay_eventChapter);
+INCLUDE_ASM("replay/replay", eventChapter__7cReplayii);
 #ifdef SKIP_ASM
 static inline int cReplay_eventChapter_isClear(int v, int bit)
 {
@@ -1601,7 +1601,7 @@ void cReplay::eventChapter(int key, int bit)
 #endif
 
 //100%
-INCLUDE_ASM("replay/replay", cReplay_beginMarkHighlight);
+INCLUDE_ASM("replay/replay", beginMarkHighlight__7cReplayiPC11tRiderStats);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -1616,7 +1616,7 @@ static inline bool highlightIsFree(cReplayHighlight* highlight)
  * Begins marking a highlight for player @p playerId on the newest recorded frame, while the replay is recording.
  *
  * Only in kGameRecording (State 0) and when Highlight[playerId] is not already marking (its Frame is null): runs
- * cReplayHighlight_begin on it with FrameList's Head (the newest frame) and @p id. cReplay_eventJump and cReplay_eventWScript
+ * cReplayHighlight::begin on it with FrameList's Head (the newest frame) and @p id. cReplay::eventJump and cReplay::eventWScript
  * call it.
  *
  * @param playerId  the player (0 or 1)
@@ -1632,7 +1632,7 @@ void cReplay::beginMarkHighlight(int playerId, const tRiderStats* stats)
 #endif
 
 //100%
-INCLUDE_ASM("replay/replay", cReplay_countHighlights);
+INCLUDE_ASM("replay/replay", countHighlights__C7cReplayib);
 #ifdef SKIP_ASM
 /**
  * Counts player @p i's highlight frames of one kind (On Tour countHighlights(int playerId, bool land)).
@@ -1663,7 +1663,7 @@ int cReplay::countHighlights(int i, bool positive) const
 #endif
 
 //100%
-INCLUDE_ASM("replay/replay", cReplay_maxHighlights);
+INCLUDE_ASM("replay/replay", maxHighlights__C7cReplayb);
 #ifdef SKIP_ASM
 /**
  * Returns how many highlights a player may keep of one kind: MaxPlayerHighlights for landings, 1 for wipeouts.
@@ -1681,7 +1681,7 @@ int cReplay::maxHighlights(bool land) const
 #endif
 
 //100%
-INCLUDE_ASM("replay/replay", cReplay_compareHighlights);
+INCLUDE_ASM("replay/replay", compareHighlights__C7cReplayiP12cReplayFrameb);
 #ifdef SKIP_ASM
 /**
  * Finds player @p i's weakest highlight of one kind, starting from @p best (On Tour compareHighlights(playerId,
@@ -1718,7 +1718,7 @@ cReplayFrame* cReplay::compareHighlights(int i, cReplayFrame* best, bool positiv
 #endif
 
 //100%
-INCLUDE_ASM("replay/replay", cReplay_endMarkHighlight);
+INCLUDE_ASM("replay/replay", endMarkHighlight__7cReplayiPC11tRiderStatsb);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -1739,14 +1739,14 @@ static inline cReplayFrame* highlightFrame(cReplayHighlight* highlight)
  * Ends player @p playerId's highlight mark: keeps it if it ranks, replacing the weakest highlight when the list is
  * full.
  *
- * Only when Highlight[playerId] is marking a frame. cReplayHighlight_setRanking ranks it from @p id and @p positive; when it ranks
- * and the player already has cReplay_maxHighlights(@p positive) highlights (cReplay_countHighlights), the frame
- * cReplay_compareHighlights picks loses this player's highlight bit (+0x1E). When it does not rank the mark is
- * cancelled (cReplayHighlight_cancel). Either way the mark ends with cReplayHighlight_end.
+ * Only when Highlight[playerId] is marking a frame. cReplayHighlight::setRanking ranks it from @p id and @p positive; when it ranks
+ * and the player already has cReplay::maxHighlights(@p positive) highlights (cReplay::countHighlights), the frame
+ * cReplay::compareHighlights picks loses this player's highlight bit (+0x1E). When it does not rank the mark is
+ * cancelled (cReplayHighlight::cancel). Either way the mark ends with cReplayHighlight::end.
  *
  * @param playerId  the player (0 or 1)
  * @param stats  the rider stats at the end ([O] const tRiderStats* stats)
- * @param positive  non-zero for a landing (cReplay_eventLand), 0 for a wipeout (cReplay_eventWipeout)
+ * @param positive  non-zero for a landing (cReplay::eventLand), 0 for a wipeout (cReplay::eventWipeout)
  */
 void cReplay::endMarkHighlight(int playerId, const tRiderStats* stats, bool positive)
 {
@@ -1767,7 +1767,7 @@ void cReplay::endMarkHighlight(int playerId, const tRiderStats* stats, bool posi
 #endif
 
 //100%
-INCLUDE_ASM("replay/replay", cReplay_cancelMarkHighlight);
+INCLUDE_ASM("replay/replay", cancelMarkHighlight__7cReplayi);
 #ifdef SKIP_ASM
 struct sRcSlots {
     int state;
@@ -1776,7 +1776,7 @@ struct sRcSlots {
 };
 
 /**
- * Cancels a player's marked highlight (cReplayHighlight_cancel on Highlight[i]), only while recording (state 0).
+ * Cancels a player's marked highlight (cReplayHighlight::cancel on Highlight[i]), only while recording (state 0).
  *
  * @param i  the player (On Tour int playerId)
  */
@@ -1789,10 +1789,10 @@ void cReplay::cancelMarkHighlight(int i)
 #endif
 
 //100%
-INCLUDE_ASM("replay/replay", cReplay_cancelMarkHighlights);
+INCLUDE_ASM("replay/replay", cancelMarkHighlights__7cReplay);
 #ifdef SKIP_ASM
 /**
- * Cancels both players' open highlight marks (cReplayHighlight_cancel on Highlight[0] and [1]) while recording (State 0).
+ * Cancels both players' open highlight marks (cReplayHighlight::cancel on Highlight[0] and [1]) while recording (State 0).
  */
 void cReplay::cancelMarkHighlights()
 {
@@ -1805,7 +1805,7 @@ void cReplay::cancelMarkHighlights()
 #endif
 
 //100%
-INCLUDE_ASM("replay/replay", cReplay_initSave);
+INCLUDE_ASM("replay/replay", initSave__7cReplay);
 #ifdef SKIP_ASM
 /**
  * Prepares the replay for saving: allocates the save buffers (allocSaveSpace), clears every writer field and seeds
@@ -1834,15 +1834,15 @@ void cReplay::initSave()
 #endif
 
 //100%
-INCLUDE_ASM("replay/replay", cReplay_purgeSave__FPv);
+INCLUDE_ASM("replay/replay", purgeSave__7cReplay);
 #ifdef SKIP_ASM
 /**
- * Releases the replay save buffers by calling cReplay_purgeSaveSpace.
+ * Releases the replay save buffers by calling cReplay::purgeSaveSpace.
  *
  * The replay save screen (cOVState_SAVEREPLAY::onDestroyScreen, _onWidgetEvent, _onPopupEvent) calls it when it drops a
  * held save buffer.
  *
- * @return cReplay_purgeSaveSpace's (meaningless) result
+ * @return cReplay::purgeSaveSpace's (meaningless) result
  */
 void* cReplay::purgeSave()
 {
@@ -1852,12 +1852,12 @@ void* cReplay::purgeSave()
 
 
 //100%
-INCLUDE_ASM("replay/replay", cReplay_initLoad__FPv);
+INCLUDE_ASM("replay/replay", initLoad__7cReplay);
 #ifdef SKIP_ASM
 /**
  * Prepares the replay system for loading a saved replay: resets it.
  *
- * Tail call to cReplay_reset. cGame::load calls it, then cReplay_purgeLoad.
+ * Tail call to cReplay::reset. cGame::load calls it, then cReplay::purgeLoad.
  */
 void cReplay::initLoad()
 {
@@ -1866,12 +1866,12 @@ void cReplay::initLoad()
 #endif
 
 //100%
-INCLUDE_ASM("replay/replay", cReplay_purgeLoad__FPv);
+INCLUDE_ASM("replay/replay", purgeLoad__7cReplay);
 #ifdef SKIP_ASM
 /**
  * Releases replay-load resources: a no-op in this build.
  *
- * An empty stub, as in On Tour. cGame::load calls it right after cReplay_initLoad.
+ * An empty stub, as in On Tour. cGame::load calls it right after cReplay::initLoad.
  */
 void cReplay::purgeLoad()
 {

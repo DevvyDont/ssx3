@@ -11,7 +11,7 @@
 // (wscript/wscriptfunc) and the replay loader. EA's source: d:/ssx/code/source/object/meshanimnode.cpp (preview assert
 // path).
 // Retail methods: the object/meshanimnode splat unit (0x00351B40..0x00352AA4).
-// Size 0x6C0: [R] cMemMan_alloc(0x6C0, "MeshAnim") in cReplay_restoreObject (src/replay/frame.cpp) and
+// Size 0x6C0: [R] cMemMan_alloc(0x6C0, "MeshAnim") in cReplay::restoreObject (src/replay/frame.cpp) and
 // cMemMan_alloc(0x6C0) in MakeMeshAnimFunc / checkActiveNode; the last members Type / Drag are at 0x6B0 / 0x6B4 and the
 // t4Vector arrays make the class 16-byte aligned; [O] On Tour 0x6C0 with the same member offsets (its smaller base is
 // absorbed by the alignment gap before Qrot); [P] preview == retail (0xC, 0x18, 0x1C, 0x24, 0x6B0).

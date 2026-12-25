@@ -46,7 +46,7 @@ INCLUDE_ASM("ai/rideranim", readFromReplayFrame__9cFocusManP15cReplayFramePtr);
  * Reads back what cFocusMan::writeToReplayFrame stored: LastUpdateTick, the LastUpdatePos of each registered box
  * record, NumFocusInstances and the instance records (the frame's readReplayInstance). It sets IsEven to 1
  * and marks every restored record as in focus: m_iFlags gets 0x100 set and 0x200 cleared. Called by
- * cReplay_restoreFrame.
+ * cReplay::restoreFrame.
  *
  * @param data  the replay frame (cReplayFramePtr) read from
  */

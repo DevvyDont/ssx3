@@ -9,7 +9,7 @@
 // (wscript/wscriptfunc) and the replay loader. No EA source path in the preview asserts; retail methods:
 // object/conveyornode
 // (0x00343010..0x00343764) and the dtor / getNodeState in object/all_in_one_object (0x00361500, 0x00361528).
-// Size 0x48: [R] cMemMan_alloc(0x48, "Conveyor") in cReplay_restoreObject (src/replay/frame.cpp) and
+// Size 0x48: [R] cMemMan_alloc(0x48, "Conveyor") in cReplay::restoreObject (src/replay/frame.cpp) and
 // cMemMan_alloc(0x48)
 // in MakeConveyorFunc; the replay ctor reads the 0x2C-byte cConveyorNodeState into +0x1C (writeToReplayFrame writes
 // it; getNodeState returns +0x1C), ending at 0x48; [O] On Tour 0x44 = cInstanceNode 0x18 + cConveyorNodeState 0x2C.

@@ -9,7 +9,7 @@
 // made by checkActiveNode and the replay loader. No EA source path in the preview asserts; retail methods: the ctor in
 // the object/debouncenode splat unit (0x00342C08), the rest at the start of object/debouncenode (0x00342D10..
 // 0x00342FA8) and the dtor / onCollide in object/all_in_one_object (0x003614D0, 0x003614F8).
-// Size 0x34: [R] cMemMan_alloc(0x34, "Debounce") in cReplay_restoreObject (src/replay/frame.cpp); the last member
+// Size 0x34: [R] cMemMan_alloc(0x34, "Debounce") in cReplay::restoreObject (src/replay/frame.cpp); the last member
 // (Type) is at 0x30 (the replay ctor reads 4 bytes there); [O] On Tour 0x30 (Life 0x28, Type 0x2C: its cMoveNode is 4
 // bytes smaller); [P] the preview's paired methods have Life/Type at 0x28/0x2C (+ 4 in retail, tools/layout_xlate.py).
 // Base: cMoveNode (0x00-0x2C, object/movenode.h: cObjNode/cTypeObjNode/cSortObjNode/cInstanceNode/cMoveNode), written

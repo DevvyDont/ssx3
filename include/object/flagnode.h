@@ -10,7 +10,7 @@
 // Made by MakeFlagFunc (wscript/wscriptfunc) and the replay loader. Adds no members. EA's source:
 // d:/ssx/code/source/object/flagnode.cpp (preview assert path; it may also hold cFlagManager). Retail methods: the
 // object/flagnode splat unit (0x0034ADD8..0x0034AF1C).
-// Size 0x1C: [R] cMemMan_alloc(0x1C, "Flag") in cReplay_restoreObject (src/replay/frame.cpp) and cMemMan_alloc(0x1C)
+// Size 0x1C: [R] cMemMan_alloc(0x1C, "Flag") in cReplay::restoreObject (src/replay/frame.cpp) and cMemMan_alloc(0x1C)
 // in MakeFlagFunc; [O] On Tour 0x18 = its cInstanceNode (no own members; its cObjNode is 4 bytes smaller).
 // Base: cInstanceNode (0x00-0x1C, object/instancenode.h: cObjNode/cTypeObjNode/cSortObjNode/cInstanceNode), written
 // out inline with that header's member names; the vptr is at 0xC.

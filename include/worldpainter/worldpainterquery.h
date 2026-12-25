@@ -101,7 +101,7 @@ struct tWPInGameData {
     // base vtable D_00485D50. Slots: [R] the vtables (tools/.harness/classes/tWPInGameData/methods.txt maps each
     // entry), names and types [O] On Tour's tWPInGameData (the getters in its declaration order; it lost the pure
     // virtuals' parameters, which come from the subclasses' retail code). 64 / 65: the version in slot 64 calls the
-    // frame's slot 1 (cReplayFramePtr_write), the one in slot 65 its slot 2 (read).
+    // frame's slot 1 (cReplayFramePtr::write), the one in slot 65 its slot 2 (read).
     virtual const int& Type() const __asm__("tWPInGameData_Type");   // 1
     virtual const int& Value() const __asm__("tWPInGameData_Value"); // 2
     virtual const int& MixPreset() const __asm__("tWPInGameData_MixPreset"); // 3

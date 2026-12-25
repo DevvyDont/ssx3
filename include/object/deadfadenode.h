@@ -11,7 +11,7 @@
 // checkActiveNode (wscript/wscriptfunc); the replay loader builds one and deletes it at once. No EA source path in the
 // preview asserts; retail methods: object/instancenode (0x00350750..0x00350E8C) and the empty signal in
 // object/all_in_one_object (0x00360A68).
-// Size 0x3C: [R] cMemMan_alloc(0x3C, "DeadFade") in cReplay_restoreObject (src/replay/frame.cpp) and
+// Size 0x3C: [R] cMemMan_alloc(0x3C, "DeadFade") in cReplay::restoreObject (src/replay/frame.cpp) and
 // cMemMan_alloc(0x3C)
 // in MakeDeadFadeFunc / checkActiveNode; the last member (AnimMats) is at 0x38 (both ctors store it, the dtor frees
 // it); [O] On Tour 0x38 (Data 0x18 .. AnimMats 0x34: its cInstanceNode is 4 bytes smaller); [P] preview == retail.

@@ -9,7 +9,7 @@
 // EA's source: d:/ssx/code/source/object/flexbridgenode.cpp (preview assert path). Retail methods: ctors/dtor at the
 // end of the object/flexbridgenode splat unit (0x00346350..0x00346568), the rest in object/flexbridgenode (0x003466A0..
 // 0x00347D38) and four one-liners in object/all_in_one_object (0x00361558..0x00361570).
-// Size 0xB0: [R] cMemMan_alloc(0xB0, "FlexBridge") in cReplay_restoreObject; BoundBox (0x20) ends at 0xB0
+// Size 0xB0: [R] cMemMan_alloc(0xB0, "FlexBridge") in cReplay::restoreObject; BoundBox (0x20) ends at 0xB0
 // (dtor/setupGrid lq/sq 0x90 and 0xA0); [O] On Tour 0xB0 with the same member offsets (its smaller cObjNode is absorbed
 // by the 16-byte alignment of cFlexBridgeNodeState); [P] the preview's paired methods use the same offsets (0xC ..
 // 0xA0).

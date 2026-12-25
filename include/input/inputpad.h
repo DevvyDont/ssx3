@@ -7,7 +7,7 @@
 // {int NumButtons; tButton Buttons[24]} (0x184 with 1-byte bools; retail's bools are words, tButton 0x1C:
 // 4 + 24 x 0x1C = 0x2A4). Retail code: cInputPad::update (unit input/inputpad) writes a value per entry 0x1C apart
 // (Value at +0, the flag words at +4 / +8 / +0xC, a counter at +0x18).
-// Users here: cPlaybackMan_isPauseAI packs / unpacks the live pad (cPlaybackMan::RealInputPad, view sPbAxes_26CE50:
+// Users here: cPlaybackMan::isPauseAI packs / unpacks the live pad (cPlaybackMan::RealInputPad, view sPbAxes_26CE50:
 // count, then 0x1C-byte entries with the value at +0).
 //
 // Evidence tags: [O] On Tour's DWARF; [P] the preview; [R] the allocation; [U] retail use.

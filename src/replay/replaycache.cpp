@@ -30,8 +30,8 @@ INCLUDE_ASM("replay/replaycache", __12cReplayCache);
 /**
  * Constructs a replay input cache: allocates its 0x8000-byte command buffer ("CmdFrame", +0xC) and resets it.
  *
- * The buffer holds up to 0x1000 8-byte command chunks. cReplayCache_reset then zeroes the chunk count and read position.
- * cReplay_addCache calls it on a new 0x10-byte "ReplayCache" block.
+ * The buffer holds up to 0x1000 8-byte command chunks. cReplayCache::reset then zeroes the chunk count and read position.
+ * cReplay::addCache calls it on a new 0x10-byte "ReplayCache" block.
  */
 cReplayCache::cReplayCache()
 {
@@ -44,12 +44,12 @@ cReplayCache::cReplayCache()
 //100%
 INCLUDE_ASM("replay/replaycache", _$_12cReplayCache);
 #ifdef SKIP_ASM
-extern "C" void cReplayCache_purge(cReplayCache* self);
+extern "C" void purge__12cReplayCache(cReplayCache* self);
 
 /**
- * Destroys a replay input cache: frees its command buffer (cReplayCache_purge) and the object itself when asked.
+ * Destroys a replay input cache: frees its command buffer (cReplayCache::purge) and the object itself when asked.
  *
- * cReplay_removeCache calls it with flags 3.
+ * cReplay::removeCache calls it with flags 3.
  */
 cReplayCache::~cReplayCache()
 {
@@ -58,7 +58,7 @@ cReplayCache::~cReplayCache()
 #endif
 
 //100%
-INCLUDE_ASM("replay/replaycache", cReplayCache_purge);
+INCLUDE_ASM("replay/replaycache", purge__12cReplayCache);
 #ifdef SKIP_ASM
 /**
  * Frees the replay input cache's command buffer (+0xC), if any, and clears the pointer.
@@ -76,13 +76,13 @@ void cReplayCache::purge()
 #endif
 
 //100%
-INCLUDE_ASM("replay/replaycache", cReplayCache_reset__FPv);
+INCLUDE_ASM("replay/replaycache", reset__12cReplayCache);
 #ifdef SKIP_ASM
 /**
  * Empties a replay input cache: zeroes its chunk count (+0x0), read chunk index (+0x4) and ticks left in that chunk
  * (+0x8).
  *
- * The command buffer itself is kept. cReplay_init and cReplay_reset call it for each input cache.
+ * The command buffer itself is kept. cReplay::init and cReplay::reset call it for each input cache.
  */
 void cReplayCache::reset()
 {
@@ -93,22 +93,22 @@ void cReplayCache::reset()
 #endif
 
 //100%
-INCLUDE_ASM("replay/replaycache", cReplayCache_updateControlCmd);
+INCLUDE_ASM("replay/replaycache", updateControlCmd__12cReplayCacheR11tControlCmd);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" int cReplayCache_addControlCmd(cReplayCache* self, tControlCmd* cmd);
-extern "C" bool cReplayCache_getControlCmd(cReplayCache* self, tControlCmd* cmd);
+extern "C" bool getControlCmd__12cReplayCacheR11tControlCmd(cReplayCache* self, tControlCmd* cmd);
 /**
  * Records or plays back one frame's control command, depending on the replay state.
  *
  * Returns 0 at once when the cache has no command buffer (+0xC). In kGameRecording the command is appended with
  * cReplayCache_addControlCmd, unless the replay has EndReplay, Loaded or ReplayError set; in kPreRace, kStartRace,
  * kStartRace1 and kReplayPaused nothing happens and the result is 0. In kGamePlayback, kInstantPlayback and
- * kPlaybackStep the command is replaced by the next recorded one (cReplayCache_getControlCmd). Every other state leaves
- * it and returns 1. cPlayer::getControlCmd calls it each frame when a replay recorder is attached.
+ * kPlaybackStep the command is replaced by the next recorded one (cReplayCache::getControlCmd). Every other state
+ * leaves it and returns 1. cPlayer::getControlCmd calls it each frame when a replay recorder is attached.
  *
  * @param controlCmd  the 8-byte control command: read when recording, overwritten during playback
- * @return 0 when recording or idle, cReplayCache_getControlCmd's result during playback, 1 in the other states
+ * @return 0 when recording or idle, cReplayCache::getControlCmd's result during playback, 1 in the other states
  */
 int cReplayCache::updateControlCmd(tControlCmd& controlCmd)
 {
@@ -199,14 +199,14 @@ int cReplayCache::addControlCmd(tControlCmd* chunk)
 #endif
 
 //100%
-INCLUDE_ASM("replay/replaycache", cReplayCache_truncate);
+INCLUDE_ASM("replay/replaycache", truncate__12cReplayCacheUi);
 #ifdef SKIP_ASM
 /**
  * Cuts the cache's recorded commands at tick @p pos: the chunk that holds that tick becomes the last one.
  *
  * Sums the chunks' 12-bit repeat counts until the total passes @p pos (or the chunks run out), then sets that chunk's
  * count to total - pos + 1 and the chunk count (+0x0) to its index + 1. The new count is the ticks from @p pos to the
- * chunk's end (the remaining count cReplayCache_moveTo computes), not the ticks before @p pos, which looks like a
+ * chunk's end (the remaining count cReplayCache::moveTo computes), not the ticks before @p pos, which looks like a
  * likely bug. No retail caller was found.
  *
  * @param pos  the tick to cut at
@@ -236,7 +236,7 @@ void cReplayCache::truncate(unsigned int pos)
 #endif
 
 //100%
-INCLUDE_ASM("replay/replaycache", cReplayCache_getControlCmd);
+INCLUDE_ASM("replay/replaycache", getControlCmd__12cReplayCacheR11tControlCmd);
 #ifdef SKIP_ASM
 /**
  * Plays back the next recorded control command into @p out; returns 0 when the recording is used up.
@@ -266,7 +266,7 @@ bool cReplayCache::getControlCmd(tControlCmd& out)
 #endif
 
 //100%
-INCLUDE_ASM("replay/replaycache", cReplayCache_moveTo);
+INCLUDE_ASM("replay/replaycache", moveTo__12cReplayCacheUi);
 #ifdef SKIP_ASM
 struct sPlaybackChunk {
     unsigned int info;
@@ -277,8 +277,8 @@ struct sPlaybackChunk {
  * Positions a replay input cache at a tick.
  *
  * Walks the cache's command chunks (+0xC; the low 12 bits of each chunk's first word are its tick count) until the
- * running total passes @p pos, then stores that chunk's index (+0x4) and the ticks left in it (+0x8). cReplay_rewind,
- * cReplay_rewindFrame, cReplay_lastFrame and cReplay_stepFrame call it for each InputCache with PlaybackTick.
+ * running total passes @p pos, then stores that chunk's index (+0x4) and the ticks left in it (+0x8). cReplay::rewind,
+ * cReplay::rewindFrame, cReplay::lastFrame and cReplay::stepFrame call it for each InputCache with PlaybackTick.
  *
  * @param pos  the tick to move to
  * @return true on success, false when the tick lies past the recorded input
@@ -304,14 +304,14 @@ bool cReplayCache::moveTo(unsigned int pos)
 #endif
 
 //100%
-INCLUDE_ASM("replay/replaycache", cReplayCache_load);
+INCLUDE_ASM("replay/replaycache", load__12cReplayCachePPc);
 #ifdef SKIP_ASM
 /**
  * Loads a replay input cache from saved replay data.
  *
  * Reads the 8-byte save header from *@p pp (its second word goes to +0x0), then a 4-byte size, and decodes the
  * compressed commands into the cache buffer (+0xC) with HUFF_decode (On Tour HUFF_decode); advances *@p pp past all
- * of it. On Tour asserts the save type and size; retail does not check. Called by cReplay_load.
+ * of it. On Tour asserts the save type and size; retail does not check. Called by cReplay::load.
  *
  * @param pp  in/out: the read cursor in the save data
  * @return 1 (always)

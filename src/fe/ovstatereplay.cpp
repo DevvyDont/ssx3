@@ -196,7 +196,7 @@ static inline char* replay_20DF38() { return *(char**)(SSXApp_20DF38->game + 0x2
  * hidden Save item is never reached.
  *
  * @param basePInput  the UI input (its pad number mPadNum)
- * @return true when handled here, false while the menu is open (the menu handles it), else cReplay_updateInput()'s result
+ * @return true when handled here, false while the menu is open (the menu handles it), else cReplay::updateInput()'s result
  */
 bool cOVState_REPLAY::onInputBegin(cUIInput* basePInput)
 {
@@ -319,7 +319,7 @@ extern "C" void setupTicker__15cOVState_REPLAY(cOVState_REPLAY* self);
  *
  * After cOVState::onUpdate() the panel position (+0xA4) moves by the speed and stops at its ends (+0xAC /
  * +0xB0); "hidehelp" shows at the start, "showhelp" at the end, and "bottom" takes the position as its y.
- * "ReplayMenuPopup" shows while the menu is open, else the replay advances (cReplay_updateCameraSelect).
+ * "ReplayMenuPopup" shows while the menu is open, else the replay advances (cReplay::updateCameraSelect).
  *
  */
 void cOVState_REPLAY::onUpdate()

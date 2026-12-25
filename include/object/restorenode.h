@@ -8,7 +8,7 @@
 // Adds no members. No EA source path in the preview asserts; retail methods: the ctors and writeToReplayFrame in
 // object/instancenode (0x00350F60..0x0035102C) and the dtor and empty virtuals in object/all_in_one_object
 // (0x00360AB8..0x00360AEC).
-// Size 0x1C: [R] cMemMan_alloc(0x1C, "Restore") in cReplay_restoreObject (src/replay/frame.cpp) and
+// Size 0x1C: [R] cMemMan_alloc(0x1C, "Restore") in cReplay::restoreObject (src/replay/frame.cpp) and
 // cMemMan_alloc(0x1C, "RestoreNode") in makeDead (wscript/wscriptfunc) and cDebounceNode::expire; [O] On Tour 0x18 =
 // its cInstanceNode (no own members; its cObjNode is 4 bytes smaller).
 // Base: cInstanceNode (0x00-0x1C, object/instancenode.h: cObjNode/cTypeObjNode/cSortObjNode/cInstanceNode), written

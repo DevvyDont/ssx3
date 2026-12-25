@@ -39,12 +39,12 @@
 #include "worldpainter/worldpainterman.h"
 
 #ifdef SKIP_ASM
-extern "C" void cReplayFrame_clearFrame(cReplayFrame* self);
-extern "C" void cReplay_saveFrame1(cReplay* self, cReplayFrame* out, tReplayFrameType* src);
+extern "C" void clearFrame__12cReplayFrame(cReplayFrame* self);
+extern "C" void saveFrame1__7cReplayP12cReplayFrameP16tReplayFrameType(cReplay* self, cReplayFrame* out, tReplayFrameType* src);
 #endif
 
 //100%
-INCLUDE_ASM("replay/frame", cReplayFrame_cReplayFrame);
+INCLUDE_ASM("replay/frame", __12cReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Constructs an empty replay frame.
@@ -60,7 +60,7 @@ cReplayFrame::cReplayFrame()
 #endif
 
 //100%
-INCLUDE_ASM("replay/frame", cReplayFrame_clearFrame);
+INCLUDE_ASM("replay/frame", clearFrame__12cReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Resets a replay frame's fields to their empty values.
@@ -89,20 +89,20 @@ void cReplayFrame::clearFrame()
 #endif
 
 //100%
-INCLUDE_ASM("replay/frame", cReplayFrame_loadFrame);
+INCLUDE_ASM("replay/frame", loadFrame__12cReplayFramePPc);
 #ifdef SKIP_ASM
-extern "C" int cReplayFramePtr_loadBlock(void* self, char** pp, void* src);
-// PORT: cReplayFramePtr_putFrameBlock is an empty (void*) stub, but this caller passes a second
+extern "C" int loadBlock__15cReplayFramePtrPPcP13tFramePtrSave(void* self, char** pp, void* src);
+// PORT: cReplayFramePtr::putFrameBlock is an empty (void*) stub, but this caller passes a second
 // argument; bind the 2-arg form to the symbol.
-void cReplayFramePtr_putFrameBlock_2(void* self, int a) __asm__("cReplayFramePtr_putFrameBlock__FPv");
+void cReplayFramePtr_putFrameBlock_2(void* self, int a) __asm__("putFrameBlock__15cReplayFramePtr");
 
 /**
  * Loads a replay frame from saved replay data.
  *
  * Copies the 0x28-byte frame header from *@p pp and advances past it; restores +0x10, the tick (+0x30, written by
- * cReplay_saveFrame1 from RecordTick), +0x34, the 4-byte frame type descriptor (+0x1C, named colour in this unit), and the
- * four words +0x20..+0x2C (likely the rider rankings: cReplayFrame_setRanking stores word i there). Then loads the data block
- * (cReplayFramePtr_loadBlock, header + 0x24) and calls cReplayFramePtr_putFrameBlock(self, 1).
+ * cReplay::saveFrame1 from RecordTick), +0x34, the 4-byte frame type descriptor (+0x1C, named colour in this unit), and the
+ * four words +0x20..+0x2C (likely the rider rankings: cReplayFrame::setRanking stores word i there). Then loads the data block
+ * (cReplayFramePtr::loadBlock, header + 0x24) and calls cReplayFramePtr::putFrameBlock(self, 1).
  *
  * @param pp  in/out: the read cursor in the save data
  * @return 1 (always; On Tour asserts the save type)
@@ -121,19 +121,19 @@ int cReplayFrame::loadFrame(char** pp)
     Ranking[1] = header.Ranking[1];
     HighlightEndTick[0] = header.HighlightEndTick[0];
     HighlightEndTick[1] = header.HighlightEndTick[1];
-    cReplayFramePtr_loadBlock(this, pp, start + 0x24);
+    loadBlock__15cReplayFramePtrPPcP13tFramePtrSave(this, pp, start + 0x24);
     cReplayFramePtr_putFrameBlock_2(this, 1);
     return 1;
 }
 #endif
 
 //100%
-INCLUDE_ASM("replay/frame", cReplayFrame_setRanking__FPvii);
+INCLUDE_ASM("replay/frame", setRanking__12cReplayFrameii);
 #ifdef SKIP_ASM
 /**
  * Stores @p value as the frame's ranking word for player @p i (the array of words at +0x20; no bounds check).
  *
- * The highlight code in replay/frameptr (cReplayHighlight_setRanking, cReplayHighlight_begin) stores rider scores and
+ * The highlight code in replay/frameptr (cReplayHighlight::setRanking, cReplayHighlight::begin) stores rider scores and
  * 0 here.
  *
  * @param i  the player index
@@ -165,15 +165,15 @@ void cReplay::addReplayFrame(void* frame)
 //100%
 INCLUDE_ASM("replay/frame", cReplay_saveReplayFrame);
 #ifdef SKIP_ASM
-extern "C" void cReplay_saveFrame(cReplay* self, cBxReplayFrame* out);
-// PORT: cReplayFramePtr_putFrameBlock is an empty (void*) stub, but this caller passes a second
+extern "C" void saveFrame__7cReplayP15cReplayFramePtr(cReplay* self, cBxReplayFrame* out);
+// PORT: cReplayFramePtr::putFrameBlock is an empty (void*) stub, but this caller passes a second
 // argument; bind the 2-arg form to the symbol.
 
 /**
  * Takes a free frame, stores its type, saves the game into it and closes its block.
  *
- * Copies the 4-byte frame type from @p src to FrameType (+0x1C), saves (cReplay_saveFrame), stores RecordTick as
- * FrameStartTick (+0x30) and calls cReplayFramePtr_putFrameBlock(frame, 0) (putFrameBlock).
+ * Copies the 4-byte frame type from @p src to FrameType (+0x1C), saves (cReplay::saveFrame), stores RecordTick as
+ * FrameStartTick (+0x30) and calls cReplayFramePtr::putFrameBlock(frame, 0) (putFrameBlock).
  *
  * @param src  the frame type, passed by address here (On Tour tReplayFrameType type)
  * @return the saved frame
@@ -190,13 +190,13 @@ void* cReplay::saveReplayFrame(tReplayFrameType* src)
 #endif
 
 //100%
-INCLUDE_ASM("replay/frame", cReplay_saveFrame1);
+INCLUDE_ASM("replay/frame", saveFrame1__7cReplayP12cReplayFrameP16tReplayFrameType);
 #ifdef SKIP_ASM
 /**
  * Saves the replay's current state into frame @p out, tagged with frame type @p src and the current RecordTick.
  *
- * Copies the 4-byte frame type descriptor to +0x1C of the frame, writes the frame with cReplay_saveFrame and stores
- * RecordTick at +0x30. cPlaybackMan_saveFrame calls it with its embedded frame and a type-1 descriptor.
+ * Copies the 4-byte frame type descriptor to +0x1C of the frame, writes the frame with cReplay::saveFrame and stores
+ * RecordTick at +0x30. cPlaybackMan::saveFrame calls it with its embedded frame and a type-1 descriptor.
  *
  * @param out  the replay frame to fill
  * @param src  the 4-byte frame type descriptor
@@ -210,25 +210,25 @@ void cReplay::saveFrame1(cReplayFrame* out, tReplayFrameType* src)
 #endif
 
 //100%
-INCLUDE_ASM("replay/frame", cReplay_saveFrame);
+INCLUDE_ASM("replay/frame", saveFrame__7cReplayP15cReplayFramePtr);
 #ifdef SKIP_ASM
 struct sPbTime {
     int v[6];
 };
 
-extern "C" void cReplay_saveBucket(cReplay* self, cBxReplayFrame* s, int a);
-extern "C" void cReplay_saveDeadBucket(cReplay* self, cBxReplayFrame* s);
+extern "C" void saveBucket__7cReplayP15cReplayFramePtri(cReplay* self, cBxReplayFrame* s, int a);
+extern "C" void saveDeadBucket__7cReplayP15cReplayFramePtr(cReplay* self, cBxReplayFrame* s);
 
 extern void* cWScriptMan_TheWScriptMan;
 
 /**
  * Writes one replay key frame: the state of every game system that a restore needs.
  *
- * In order: the frame start (cReplayFramePtr_writeRewind), a 0x18-byte time block (AIgetseed), the object-id counters
+ * In order: the frame start (cReplayFramePtr::writeRewind), a 0x18-byte time block (AIgetseed), the object-id counters
  * cSortObjNode::ObjNodeSortIndex and cSortObjNode::ObjNodeNoSortIndex, the BE state, the game and its AI (their save
  * virtuals), cAvalanche_writeToReplayFrame (where the restore reads the avalanche), the world-script manager,
- * TheCrowdMan2d, TheCrowdMan3d, the multi-particle manager, the object buckets (cReplay_saveBucket with 1,
- * cReplay_saveDeadBucket) and the AI's focus manager. cReplay_restoreFrame() reads them back in the same order.
+ * TheCrowdMan2d, TheCrowdMan3d, the multi-particle manager, the object buckets (cReplay::saveBucket with 1,
+ * cReplay::saveDeadBucket) and the AI's focus manager. cReplay::restoreFrame() reads them back in the same order.
  *
  * @param stream  the frame stream to write (On Tour: cReplayFramePtr*)
  */
@@ -260,7 +260,7 @@ void cReplay::saveFrame(cReplayFramePtr* stream)
 #endif
 
 //100%
-INCLUDE_ASM("replay/frame", cReplay_saveBucket);
+INCLUDE_ASM("replay/frame", saveBucket__7cReplayP15cReplayFramePtri);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct cBucketMan;
@@ -297,7 +297,7 @@ void cReplay::saveBucket(cReplayFramePtr* data, int bucket)
 #endif
 
 //100%
-INCLUDE_ASM("replay/frame", cReplay_saveDeadBucket);
+INCLUDE_ASM("replay/frame", saveDeadBucket__7cReplayP15cReplayFramePtr);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct cBucketMan;
@@ -336,13 +336,13 @@ void cReplay::saveDeadBucket(cReplayFramePtr* data)
 //100%
 INCLUDE_ASM("replay/frame", cReplay_restoreReplayFrame);
 #ifdef SKIP_ASM
-// PORT: cReplayFramePtr_getFrameBlock is mangled with no parameters (__Fv) but is
+// PORT: cReplayFramePtr::getFrameBlock is mangled with no parameters (__Fv) but is
 // called here with (frame, 1); bind the 2-arg form to the symbol.
-void cReplayFramePtr_getFrameBlock_2(void* frame, int n) __asm__("cReplayFramePtr_getFrameBlock__Fv");
+void cReplayFramePtr_getFrameBlock_2(void* frame, int n) __asm__("getFrameBlock__15cReplayFramePtr");
 
 /**
- * Restores the game from a saved frame: opens its block for reading (cReplayFramePtr_putFrameBlock-style getFrameBlock(1)), then
- * cReplay_restoreFrame1.
+ * Restores the game from a saved frame: opens its block for reading (cReplayFramePtr::putFrameBlock-style getFrameBlock(1)), then
+ * cReplay::restoreFrame1.
  *
  * @param frame  the frame to restore (On Tour cReplayFrame*)
  */
@@ -354,10 +354,10 @@ void cReplay::restoreReplayFrame(void* frame)
 #endif
 
 //100%
-INCLUDE_ASM("replay/frame", cReplay_restoreFrame1);
+INCLUDE_ASM("replay/frame", restoreFrame1__7cReplayP12cReplayFrame);
 #ifdef SKIP_ASM
 /**
- * Thin wrapper that restores a replay frame through cReplay_restoreFrame().
+ * Thin wrapper that restores a replay frame through cReplay::restoreFrame().
  *
  * @param stream  the frame's stream
  */
@@ -368,14 +368,14 @@ void cReplay::restoreFrame1(cReplayFrame* stream)
 #endif
 
 //100%
-INCLUDE_ASM("replay/frame", cReplay_restoreFrame);
+INCLUDE_ASM("replay/frame", restoreFrame__7cReplayP15cReplayFramePtr);
 #ifdef SKIP_ASM
 class cStreamRB;
 class cStreamRDB;
 struct cReplayFramePtr;
 extern "C" void mergeBucket__10cBucketMani(void* mgr, int bucket);
-extern "C" void cReplay_restoreDeadBucket(cReplay* self, cBxReplayFrame* stream);
-extern "C" void cReplay_applyBucket(cReplay* self, int a);
+extern "C" void restoreDeadBucket__7cReplayP15cReplayFramePtr(cReplay* self, cBxReplayFrame* stream);
+extern "C" void applyBucket__7cReplayi(cReplay* self, int a);
 extern void* cWScriptMan_TheWScriptMan;
 
 /**
@@ -423,7 +423,7 @@ void cReplay::restoreFrame(cReplayFramePtr* stream)
 #endif
 
 //100%
-INCLUDE_ASM("replay/frame", cReplay_restoreBucket);
+INCLUDE_ASM("replay/frame", restoreBucket__7cReplayiP15cReplayFramePtr);
 #ifdef SKIP_ASM
 class cStreamRB {
 public:
@@ -436,7 +436,7 @@ public:
 /**
  * Restores one bucket of scene objects from a replay stream and merges it into the global bucket manager.
  *
- * Reads an 8-byte header whose first word is the object count, then calls cReplay_restoreObject() that many
+ * Reads an 8-byte header whose first word is the object count, then calls cReplay::restoreObject() that many
  * times.
  *
  * @param bucket  the bucket the objects are restored into
@@ -458,7 +458,7 @@ void cReplay::restoreBucket(int bucket, cReplayFramePtr* stream)
 #endif
 
 //100%
-INCLUDE_ASM("replay/frame", cReplay_applyBucket);
+INCLUDE_ASM("replay/frame", applyBucket__7cReplayi);
 #ifdef SKIP_ASM
 struct cBucketMan;
 void* cBucketMan_first(cBucketMan* self, int index) __asm__("first__10cBucketMani");
@@ -480,7 +480,7 @@ void cReplay::applyBucket(int bucket)
 #endif
 
 //100%
-INCLUDE_ASM("replay/frame", cReplay_restoreObject);
+INCLUDE_ASM("replay/frame", restoreObject__7cReplayiP15cReplayFramePtr);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void* cDebounceNode_cDebounceNode_RO(void* self, int bucket, void* stream)
@@ -592,7 +592,7 @@ void cReplay::restoreObject(int bucket, cReplayFramePtr* stream)
 #endif
 
 //100%
-INCLUDE_ASM("replay/frame", cReplay_restoreDeadBucket);
+INCLUDE_ASM("replay/frame", restoreDeadBucket__7cReplayP15cReplayFramePtr);
 #ifdef SKIP_ASM
 class cStreamRDB {
 public:
@@ -630,12 +630,12 @@ void cReplay::restoreDeadBucket(cReplayFramePtr* stream)
 
 
 //100%
-INCLUDE_ASM("replay/frame", cReplay_findFrame__FPv);
+INCLUDE_ASM("replay/frame", findFrame__7cReplayi);
 #ifdef SKIP_ASM
 /**
  * Returns the recorded frame that holds a tick, by searching FrameList (+0x3B0) with cReplayFrameList_findFrame.
  *
- * cReplay_findNextFrame, cReplay_findPrevFrame and cReplay_lastFrame use it.
+ * cReplay::findNextFrame, cReplay::findPrevFrame and cReplay::lastFrame use it.
  *
  * @param tick  the tick to look for
  * @return the frame containing the tick (see cReplayFrameList_findFrame)
@@ -647,13 +647,13 @@ void* cReplay::findFrame(int tick)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("replay/frame", cReplay_findNextFrame);
+INCLUDE_ASM("replay/frame", findNextFrame__7cReplayi);
 #ifdef SKIP_ASM
 /**
  * Returns the recorded frame after the one containing a tick, or that frame itself when it is the newest (On Tour
  * findNextFrame(int tick)).
  *
- * Finds the frame with cReplay_findFrame; its Next (+0x14) is taken when non-null.
+ * Finds the frame with cReplay::findFrame; its Next (+0x14) is taken when non-null.
  *
  * @param tick  the tick to look for
  * @return the next cReplayFrame
@@ -670,13 +670,13 @@ void* cReplay::findNextFrame(int tick)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("replay/frame", cReplay_findPrevFrame);
+INCLUDE_ASM("replay/frame", findPrevFrame__7cReplayi);
 #ifdef SKIP_ASM
 /**
  * Returns the recorded frame before the one containing a tick, or that frame itself when it is the oldest (On Tour
  * findPrevFrame(int tick)).
  *
- * Finds the frame with cReplay_findFrame; its Prev (+0x18) is taken when non-null.
+ * Finds the frame with cReplay::findFrame; its Prev (+0x18) is taken when non-null.
  *
  * @param tick  the tick to look for
  * @return the previous cReplayFrame
@@ -693,11 +693,11 @@ void* cReplay::findPrevFrame(int tick)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("replay/frame", cReplay_rewindFrame);
+INCLUDE_ASM("replay/frame", rewindFrame__7cReplay);
 #ifdef SKIP_ASM
 /**
  * Moves the playback cursor back to the start of its frame: PlaybackFrame = the frame containing PlaybackTick,
- * PlaybackTick = its FrameStartTick (+0x30), and each rider input cache moves there (cReplayCache_moveTo,
+ * PlaybackTick = its FrameStartTick (+0x30), and each rider input cache moves there (cReplayCache::moveTo,
  * cReplayCache::moveTo).
  *
  */
@@ -718,7 +718,7 @@ void cReplay::rewindFrame()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("replay/frame", cReplay_nextFrame);
+INCLUDE_ASM("replay/frame", nextFrame__7cReplay);
 #ifdef SKIP_ASM
 /**
  * Moves the playback cursor to the start of the next recorded frame (findNextFrame of PlaybackTick), then rewindFrame
@@ -734,7 +734,7 @@ void cReplay::nextFrame()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("replay/frame", cReplay_prevFrame);
+INCLUDE_ASM("replay/frame", prevFrame__7cReplay);
 #ifdef SKIP_ASM
 /**
  * Moves the playback cursor to the start of the previous recorded frame (findPrevFrame of PlaybackTick), then
@@ -750,7 +750,7 @@ void cReplay::prevFrame()
 #endif
 
 //100%
-INCLUDE_ASM("replay/frame", cReplayFrameList_cReplayFrameList__FPv);
+INCLUDE_ASM("replay/frame", __16cReplayFrameList);
 #ifdef SKIP_ASM
 /**
  * Constructs an empty replay frame list: zeroes Tail (+0x0), Head (+0x4) and NumFrames (+0x8).
@@ -766,13 +766,13 @@ cReplayFrameList::cReplayFrameList()
 #endif
 
 //100%
-INCLUDE_ASM("replay/frame", cReplayFrameList_reset__FPv);
+INCLUDE_ASM("replay/frame", reset__16cReplayFrameList);
 #ifdef SKIP_ASM
 /**
  * Empties a replay frame list.
  *
- * Clears the head (+0x0), tail (+0x4) and count (+0x8) without touching the frames. cReplay_reset and cReplay_purge
- * reset FrameList and FreeFrameList with it, cReplay_load FrameList.
+ * Clears the head (+0x0), tail (+0x4) and count (+0x8) without touching the frames. cReplay::reset and cReplay::purge
+ * reset FrameList and FreeFrameList with it, cReplay::load FrameList.
  */
 void cReplayFrameList::reset()
 {
@@ -829,7 +829,7 @@ INCLUDE_ASM("replay/frame", cReplayFrameList_remFrame);
  *
  * If the frame is the list's first (oldest, +0x0) or last (newest, +0x4) entry that end moves to its neighbour; the
  * neighbours' Next (+0x14) and Prev (+0x18) are joined and the frame's own links cleared. The frame must be in the
- * list: nothing is checked. cReplay_freeReplayFrame calls it on FrameList.
+ * list: nothing is checked. cReplay::freeReplayFrame calls it on FrameList.
  *
  * @param list  the frame list
  * @param node  the frame to remove
@@ -861,7 +861,7 @@ INCLUDE_ASM("replay/frame", cReplayFrameList_remTail);
  * Removes the oldest frame (Tail, +0x0) from the replay frame list and returns it.
  *
  * Unlinks it with cReplayFrameList_remFrame. The list must not be empty: a null Tail is passed on unchecked.
- * cReplay_allocReplayFrame takes free frames from FreeFrameList with it.
+ * cReplay::allocReplayFrame takes free frames from FreeFrameList with it.
  *
  * @param list  the frame list
  * @return the removed frame

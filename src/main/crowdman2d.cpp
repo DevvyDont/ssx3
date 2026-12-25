@@ -626,7 +626,7 @@ INCLUDE_ASM("main/crowdman2d", writeToReplayFrame__11cCrowdMan2dP14cBxReplayFram
  * Saves the 2D crowd manager into a replay frame: writes its 128 resource ids (0x200 bytes at +0x8) with the stream's
  * first virtual.
  *
- * cReplay_saveFrame calls it.
+ * cReplay::saveFrame calls it.
  *
  * @param stream  the replay stream
  */
@@ -649,7 +649,7 @@ struct sCrowdId_229E58 {
  * Restores the 2D crowd manager from a replay frame: releases and resets every slot, reads 128 resource ids (0x200
  * bytes) with the stream's second virtual and places each used one again (cCrowdMan2d_placeQuad).
  *
- * The slot delays restart at random values (cCrowdMan2d::resetSlots). cReplay_restoreFrame calls it.
+ * The slot delays restart at random values (cCrowdMan2d::resetSlots). cReplay::restoreFrame calls it.
  *
  * @param stream  the replay stream
  */

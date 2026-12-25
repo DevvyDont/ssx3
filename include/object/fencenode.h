@@ -6,7 +6,7 @@
 // +-ForceMax), bends an 8x2 grid mesh (top and bottom rows of 8 points) and pushes the neighbouring fence instances
 // after a short delay. EA's source: d:/ssx/code/source/object/fencenode.cpp (preview asserts); retail methods are in
 // the object/fencenode splat unit (0x34C8E8..0x34D9AC).
-// Size 0x10C: retail cMemMan_alloc(0x10C, "Fence") in cReplay_restoreObject (src/replay/frame.cpp) and the
+// Size 0x10C: retail cMemMan_alloc(0x10C, "Fence") in cReplay::restoreObject (src/replay/frame.cpp) and the
 // neighbour fences made by cFenceNode::makeNeighbour; On Tour 0x108 (its cInstanceNode is 4 bytes smaller).
 // Constructors: cFenceNode::cFenceNode1 (hit: bucket, record, tMakeFenceData*, tIntersectInfo*), cFenceNode_cFenceNode2
 // (a

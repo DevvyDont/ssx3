@@ -2108,7 +2108,7 @@ struct cAvalanche_writeToReplayFrame_sSave {
  *
  * For each slot of cAvalanche_m_activeAvalanches it stores the avalanche's id (first word of the slot's avalanche) or
  * -1 when the slot is empty, and the slot's time (+0x18) or 0. The 0x80-byte block goes out through the stream's first
- * virtual function (data, size). cReplay_saveFrame calls it.
+ * virtual function (data, size). cReplay::saveFrame calls it.
  *
  * @param stream  the replay stream
  */

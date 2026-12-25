@@ -551,7 +551,7 @@ extern "C" int HUFF_decompress_2(int, int) __asm__("HUFF_decompress");
 /**
  * Decompresses HUFF data into a buffer: returns HUFF_decompress(@p packBuf, @p unpackBuf).
  *
- * @p packedSizePtr is not used. The replay code (cReplayFramePtr_loadBlock, cPlaybackMan_setupFile, cReplayCache_load) calls it
+ * @p packedSizePtr is not used. The replay code (cReplayFramePtr::loadBlock, cPlaybackMan::setupFile, cReplayCache::load) calls it
  * with 0 there.
  *
  * @param packBuf  the compressed data

@@ -7,7 +7,7 @@
 // onCollide are empty). Node type 16, bucket 1. Adds no members. No EA source path in the preview asserts; retail
 // methods: the ctors and writeToReplayFrame in object/instancenode (0x00350E90..0x00350F5C) and the dtor and empty
 // virtuals in object/all_in_one_object (0x00360A70..0x00360AB4).
-// Size 0x1C: [R] cMemMan_alloc(0x1C, "Hide") in cReplay_restoreObject (src/replay/frame.cpp) and cMemMan_alloc(0x1C)
+// Size 0x1C: [R] cMemMan_alloc(0x1C, "Hide") in cReplay::restoreObject (src/replay/frame.cpp) and cMemMan_alloc(0x1C)
 // in HideInstanceFunc (wscript/wscriptfunc); [O] On Tour 0x18 = its cInstanceNode (no own members; its cObjNode is 4
 // bytes
 // smaller).

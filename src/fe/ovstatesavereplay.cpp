@@ -125,10 +125,10 @@ INCLUDE_ASM("fe/ovstatesavereplay", onDestroyScreen__19cOVState_SAVEREPLAY);
 /**
  * Tears down the save-replay overlay and restarts the replay.
  *
- * When a replay save buffer is still held (+0x1C8, On Tour mIsReplayAlloc) it releases it (cReplay_purgeSave on
+ * When a replay save buffer is still held (+0x1C8, On Tour mIsReplayAlloc) it releases it (cReplay::purgeSave on
  * SSXApp->Game->Replay, On Tour cReplay::purgeSave) and clears the flag. Pops the pause state (cPauseState_Flags =
  * cPauseState_FlagsTable[cPauseState_Stack[--cPauseState_StackIdx]]), runs cFEMemCard::onDestroyScreen and restarts playback with
- * cReplay_startReplay(Replay, 0, 0, 0).
+ * cReplay::startReplay(Replay, 0, 0, 0).
  */
 void cOVState_SAVEREPLAY::onDestroyScreen()
 {
@@ -337,7 +337,7 @@ extern "C" void cMCOverlayManager_SetAction_v(void* self, int mode) __asm__("Set
  *
  * Ignores events without a widget or while busy (+0x1A8, mIsProcessing). kONNEXT (select), when the screen is not
  * leaving (mState +0x1C0 != kDONE) and the display state (+0x214) is kDISPLAY_ON: stores the widget's slot (miMiscData)
- * in +0x1C4 (mSlot) and the manager's mFileCursor, releases a held replay buffer (+0x1C8, cReplay_purgeSave on the
+ * in +0x1C4 (mSlot) and the manager's mFileCursor, releases a held replay buffer (+0x1C8, cReplay::purgeSave on the
  * replay), starts the replay save with cMCOverlayManager::writeSetFileType(manager, 0, -1) (On Tour writeSetFileType,
  * file type 0 = replay), and sets mIsProcessing, mIsSavePressed (+0x1DC) and mState 3 (kSAVING). kONPREV (back) sets
  * mIsCancelPressed (+0x1E4), resets the manager to state 0 (vtable slot 1, cMCOverlayManager::SetState) when mState is
@@ -427,7 +427,7 @@ INCLUDE_ASM("fe/ovstatesavereplay", onPopupEvent__19cOVState_SAVEREPLAYP8cUIStat
  * Handles the save-replay overlay's popup events: frees the replay buffer once the save-done popup closes.
  *
  * On kONPOPUPDESTROY while the popup type (+0x19C, mPopupType) is kPOP_SAVEDONE, releases the replay save buffer
- * (cReplay_purgeSave on SSXApp->Game->Replay) and clears +0x1C8 (mIsReplayAlloc); then hands every event to the memory-card
+ * (cReplay::purgeSave on SSXApp->Game->Replay) and clears +0x1C8 (mIsReplayAlloc); then hands every event to the memory-card
  * base handler cFEMemCard::onPopupEvent.
  *
  * @param popup  the popup state that sent the event

@@ -113,12 +113,12 @@ extern "C" int cPauseState_Stack[];
 extern "C" int cPauseState_StackIdx;
 extern "C" int cPauseState_FlagsTable[];
 extern "C" int cOVStateManager_mStatus;
-extern "C" int cReplay_isPauseAI(void* replay);
+extern "C" int cReplay_isPauseAI(void* replay) __asm__("isPauseAI__C7cReplay");
 extern "C" void cGameViewMan_updateAll(void* viewMan) __asm__("updateAll__12cGameViewMan");
 extern "C" void cSectionMan_update(void* sectionMan) __asm__("update__11cSectionMan");
 extern "C" int cGameViewMan_isStreamReady(void* viewMan) __asm__("isStreamReady__12cGameViewMan");
 extern "C" void HostYieldEeThreads(void);       // host/plat/eekernel.c (round SP)
-extern "C" int cPlaybackMan_isPauseAI(void* playback);
+extern "C" int cPlaybackMan_isPauseAI(void* playback) __asm__("isPauseAI__12cPlaybackMan");
 int cInput_getState(void* input, int state) __asm__("cInput_getState__FPvi");     // input/input.h (as pause.cpp)
 extern char gPaths[];
 extern cWScriptMan* sFrWScriptMan __asm__("cWScriptMan_TheWScriptMan");

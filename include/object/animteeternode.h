@@ -10,7 +10,7 @@
 // source
 // path in the preview asserts; retail methods: the object/animteeternode splat unit (0x003421A0..0x00342764) and the
 // dtor / getNodeState / getAnimDir in object/all_in_one_object (0x00361400..0x00361484).
-// Size 0x80: [R] cMemMan_alloc(0x80, "AnimTeeter") in cReplay_restoreObject (src/replay/frame.cpp) and
+// Size 0x80: [R] cMemMan_alloc(0x80, "AnimTeeter") in cReplay::restoreObject (src/replay/frame.cpp) and
 // cMemMan_alloc(0x80) in MakeAnimTeeterFunc; the ctors run cAnimNode's ctor on +0x30 and cAnimNode is 0x50
 // (object/animnode.h); the replay ctor reads the 0x30-byte state into +0x0 (writeToReplayFrame writes it);
 // [O] On Tour 0x84 (cAnimTeeterNodeState 0x30 at 0x00 with the same offsets; the rest is not listed); [P] preview ==
