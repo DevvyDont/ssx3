@@ -1533,7 +1533,7 @@ INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_SUBTITLE_SetA);
  *
  * @param value  the alpha value (low byte stored)
  */
-void RCMP_AV_SUBTITLE::SetA(signed char value)
+void RCMP_AV_SUBTITLE::SetA(unsigned int value)
 {
     mA = value;
 }
@@ -1548,7 +1548,7 @@ INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_SUBTITLE_SetR);
  *
  * @param value  the red value (low byte stored)
  */
-void RCMP_AV_SUBTITLE::SetR(signed char value)
+void RCMP_AV_SUBTITLE::SetR(unsigned int value)
 {
     mR = value;
 }
@@ -1563,7 +1563,7 @@ INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_SUBTITLE_SetG);
  *
  * @param value  the green value (low byte stored)
  */
-void RCMP_AV_SUBTITLE::SetG(signed char value)
+void RCMP_AV_SUBTITLE::SetG(unsigned int value)
 {
     mG = value;
 }
@@ -1578,7 +1578,7 @@ INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_SUBTITLE_SetB);
  *
  * @param value  the blue value (low byte stored)
  */
-void RCMP_AV_SUBTITLE::SetB(signed char value)
+void RCMP_AV_SUBTITLE::SetB(unsigned int value)
 {
     mB = value;
 }

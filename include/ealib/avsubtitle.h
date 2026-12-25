@@ -52,10 +52,25 @@ struct RCMP_AV_SUBTITLE {
     void SetJustifyX(int value) __asm__("RCMP_AV_SUBTITLE_SetJustifyX");
     void SetJustifyY(int value) __asm__("RCMP_AV_SUBTITLE_SetJustifyY");
     void SetShapeIndex(int value) __asm__("RCMP_AV_SUBTITLE_SetShapeIndex");
-    void SetA(signed char value) __asm__("RCMP_AV_SUBTITLE_SetA");
-    void SetR(signed char value) __asm__("RCMP_AV_SUBTITLE_SetR");
-    void SetG(signed char value) __asm__("RCMP_AV_SUBTITLE_SetG");
-    void SetB(signed char value) __asm__("RCMP_AV_SUBTITLE_SetB");
+    void SetA(unsigned int value) __asm__("RCMP_AV_SUBTITLE_SetA");
+    void SetR(unsigned int value) __asm__("RCMP_AV_SUBTITLE_SetR");
+    void SetG(unsigned int value) __asm__("RCMP_AV_SUBTITLE_SetG");
+    void SetB(unsigned int value) __asm__("RCMP_AV_SUBTITLE_SetB");
+
+    // [O] The inline getters of On Tour; the subtitle-file parser func_003AF7F0 reads the row before through them.
+    unsigned int GetFrameNumber() { return mFrameNumber; }
+    unsigned int GetStrID() { return mStrID; }
+    unsigned int GetWidth() { return mWidth; }
+    unsigned int GetHeight() { return mHeight; }
+    int GetJustifyX() { return mJustifyX; }
+    int GetJustifyY() { return mJustifyY; }
+    unsigned int GetShapeIndex() { return mShapeIndex; }
+    int GetPosX() { return mPosX; }
+    int GetPosY() { return mPosY; }
+    unsigned char GetA() { return mA; }
+    unsigned char GetR() { return mR; }
+    unsigned char GetG() { return mG; }
+    unsigned char GetB() { return mB; }
 };
 
 struct RCMP_AV_SUBTITLE_ARRAY {
