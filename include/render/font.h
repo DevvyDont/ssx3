@@ -60,6 +60,7 @@ struct cFont {
     char FontName[32];              // 0x64 [O]; [R] cFont_loadFont sprintf("font:%24s")
 
     void setScale(float sx, float sy) { Scale.x = BaseScale.x * sx; Scale.y = BaseScale.y * sy; }
+    void setScale(const t2Vector& scale) { Scale.x = BaseScale.x * scale.x; Scale.y = BaseScale.y * scale.y; }   // [O]
     void setShadowOffset(const t2Vector& offset) { ShadowOffset = offset; }
     void setColor(const tARGB& color) { Color = color; }
 
@@ -74,6 +75,12 @@ struct cFont {
     float textExtent1(const unsigned short* unicodeText, void* r_, int mono, float sx, float sy)
         __asm__("cFont_textExtent1");
     char* textSmartLimit(const char* str, char* dst, int max, float sx, float width) __asm__("cFont_textSmartLimit");
+    // In the font's own scale ([O] textExtent).
+    float textExtent(const char* str) { return textExtent(str, 0, 0, Scale.x, Scale.y); }
+    char* textSmartLimit(const char* str, char* dst, int max, float width)
+    {
+        return textSmartLimit(str, dst, max, Scale.x, width);
+    }
     unsigned short* textSmartLimit1(float sx, float width, const unsigned short* str, unsigned short* dst, int max)
         __asm__("cFont_textSmartLimit1");
     void centertext(float x, float y, const char* str) __asm__("cFont_centertext");

@@ -1,5 +1,6 @@
 #include "common.h"
 #include "bx/blockman.h"
+#include "bx/memnew.h"
 
 //100%
 INCLUDE_ASM("bx/blockman", cBlockMan_cBlockMan__FPv);
@@ -37,8 +38,51 @@ int cBlockMan::allignSize(int size)
 }
 #endif
 
+//100%
 INCLUDE_ASM("bx/blockman", cBlockMan_init);
+#ifdef SKIP_ASM
+/** Block @p index of a group whose memory starts at @p mem. */
+static inline tMemBlock* getBlock(char* mem, int index, const int& size) { return (tMemBlock*)(mem + size * index); }
 
+/** Whether block @p index of @p numBlocks has one after it. */
+static inline bool hasNext(int index, const int& numBlocks) { return index < numBlocks - 1; }
+
+/**
+ * Allocates the memory of all groups and links each one's blocks into its free list.
+ *
+ * The memory starts with the group records; the groups' blocks follow. Nothing in retail's C calls it.
+ *
+ * @param num  the number of groups
+ * @param numsize  each group's number of blocks and block size, sizes going up (alloc takes the first that fits)
+ * @param allign  what the block sizes are rounded up to a multiple of
+ */
+void cBlockMan::init(int num, const int (*numsize)[2], int allign)
+{
+    Allignment = allign;
+    int groupsSize = allignSize(num * sizeof(tBlockGroup));
+    MemorySize = groupsSize;
+    for (int i = 0; i < num; i++)
+        MemorySize += numsize[i][0] * allignSize(numsize[i][1]);
+    char* mem = new ("BlockManMem", 0, 0) char[MemorySize];
+    NumGroups = num;
+    char* blocks = mem + groupsSize;
+    Groups = (tBlockGroup*)mem;
+    Memory = mem;
+    for (int i = 0; i < num; i++) {
+        int size = allignSize(numsize[i][1]);
+        int bytes = numsize[i][0] * size;
+        Groups[i].Size = size;
+        Groups[i].FreeBlocks = (tMemBlock*)blocks;
+        Groups[i].MemBlock = blocks;
+        Groups[i].MemBlockSize = bytes;
+        int numBlocks = numsize[i][0];
+        for (int j = 0; hasNext(j, numBlocks); j++)
+            getBlock(blocks, j, size)->Next = getBlock(blocks, j + 1, size);
+        getBlock(blocks, numsize[i][0] - 1, size)->Next = 0;
+        blocks += bytes;
+    }
+}
+#endif
 
 //100%
 INCLUDE_ASM("bx/blockman", cBlockMan_isBlock);

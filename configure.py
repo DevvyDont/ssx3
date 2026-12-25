@@ -118,6 +118,9 @@ UNIT_CFLAGS = {
     # The same for cRenderStateMan_update, which keeps the address of a member across a branch; the unit's 74 other
     # functions do not tell (2026-12-24).
     "visualfx/renderstateman": "-fforce-addr",
+    # cOVStateHUD1P::onUpdate is plain C++ only with the flag; the unit's 26 other functions match with and without it
+    # (2026-12-25).
+    "fe/ovstatehud": "-fforce-addr",
     # Library tail C units (split 2026-11-10, as in peak3project's fork): these reach .sdata/.sbss globals with lui/%lo
     # and never via $gp.
     "seg/seg_2F0F40": "-G0",

@@ -167,6 +167,18 @@ struct cOVStateHUD1P : public cUIState {
         keUberCharState_Unlit = 0, keUberCharState_UberInProgress = 1, keUberCharState_UberLocked = 2
     };
 
+    // mRenderFlags' bits, what the HUD shows (names ours; [U] onUpdate sets them, onRender2D draws by them). A rider's
+    // panel takes away its renderFilterMask and adds its renderAddMask.
+    enum eRenderFlag {
+        kRenderFlag_Rank = 0x1, kRenderFlag_Clock = 0x4, kRenderFlag_ClockFraction = 0x8,
+        kRenderFlag_ScoreTargets = 0x10,        // [O] kHUD_RENDERFLAG_PTCHALQUAL: the three scores to beat
+        kRenderFlag_PointTarget = 0x20, kRenderFlag_MissionPoints = 0x400, kRenderFlag_MissionCount = 0x800,
+        kRenderFlag_MissionHeight = 0x1000, kRenderFlag_BigRadio = 0x10000, kRenderFlag_Message = 0x20000,
+        kRenderFlag_FlashIcon = 0x80000, kRenderFlag_CenterArea = 0x100000, kRenderFlag_MissionIndicator = 0x400000
+    };
+    enum { kEventState_None = 80 };             // mEventStateHFX without an effect (name ours)
+    enum eShowClockState { kClock_None = 0, kClock_Event = 1, kClock_Mission = 2 }; // [O] the type; the names ours
+
     // cUIState (ui/uistate.h, 0x48): the vptr at 0x008:
     //   [R] cOVStateHUD1P_vtbl (both ctors and the dtor)
     // cOVStateHUD1P's notes on cUIState's fields:

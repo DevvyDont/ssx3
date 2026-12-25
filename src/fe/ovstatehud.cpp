@@ -28,10 +28,19 @@
 #include "libc.h"
 #include "sound/audiointerface.h"
 #include "util/bxps2memcard.h"
-#if !RETAIL_VTABLES
-#include "ai/ai.h"                 // the local players for the HUD panels (onCreateScreen's host loop)
+#include "ai/ai.h"
 #include "ai/player.h"
-#endif
+#include "ai/ridermetrix.h"
+#include "ai/hudfx.h"
+#include "be/begamemode.h"
+#include "be/beintnetwork.h"
+#include "be/beintoption.h"
+#include "main/gamemode.h"
+#include "main/gameviewman.h"
+#include "main/pausestate.h"
+#include "pc_hook.h"
+#include "scripter/ssxscriptengine.h"
+#include "wscript/wscriptman.h"
 
 //100%
 INCLUDE_ASM("fe/ovstatehud", cOVStateHiScoreList_onCreateScreen);
@@ -986,7 +995,572 @@ void cOVStateHUD1P::onCreateScreen()
 }
 #endif
 
+//100%
 INCLUDE_ASM("fe/ovstatehud", cOVStateHUD1P_onUpdate);
+#ifdef SKIP_ASM
+extern "C" int sprintf(char* buf, const char* fmt, ...);
+extern "C" void updateRadarRiders(void);
+extern int D_00478078[];                    // the HUD elements of each game event (On Tour kGameEventHUDElem)
+extern const sHudElem_9AD0 D_00477120;      // the "Now Playing" text's element
+extern const sHudElem_9AD0 D_00476BEC;      // the score targets' text
+extern char* D_004A227C;                    // the "Now Playing" heading
+extern char str_pct_d_j[];
+extern tARGB kUberGlowColourLevel1;
+extern tARGB kUberGlowColourLevel2;
+extern tARGB kUberGlowColourLevel3;
+extern tARGB kUberGlowColourLevel4;
+
+/**
+ * Moves an animation's phase on and stops it at the end.
+ *
+ * @param animPercent  the phase; -1 once it has been at @p end for a step
+ * @param step  how far it moves
+ * @param end  where it ends
+ * @return false when it has ended
+ */
+static inline bool updateAnimPlayOnce(float& animPercent, float step, float end)
+{
+    if (animPercent >= end) {
+        animPercent = -1.0f;
+        return false;
+    }
+    animPercent += step;
+    if (animPercent > end)
+        animPercent = end;
+    return true;
+}
+
+/** Moves a looping animation's phase on by @p step; past @p end it starts again. */
+static inline void updateAnimPlayCycle(float& animPercent, float step, float end)
+{
+    animPercent += step;
+    while (animPercent > end)
+        animPercent -= end;
+}
+
+/** cSSXScriptEngine::IsNISActive, inline: a cut-scene list is playing. */
+static inline bool isNISActive(cSSXScriptEngine* engine) { return engine->mPlayingNISList != keNISList_Num; }
+
+static inline cAI* AI() { return SSXApp->getGame()->getAI(); }
+
+// Seconds of an update, and the phase steps of the animations: the seconds over each one's length (names ours, after
+// On Tour's kNISSkipTextAnimCycleLength, kMessageDuration, kRankGlowCycle ...).
+const float kUpdateTime = 1.0f / 60.0f;
+const float kNISSkipTextStep = 1.0f / 120.0f;
+const float kMessageStep = 0.0033334857f;
+const float kRankChangeStep = 0.14841716f;
+const float kFirstPlaceChangeStep = 0.026456889f;
+const float kRankGlowStep = 0.026782159f;
+const float kUberSpinStep = 0.087916344f;
+const float kTrickLevelStep = 1.0f / 48.0f;
+// The "Now Playing" box (names ours).
+const float kTextScale = 0.75001717f;       // the song's lines against the heading
+const float kHeadingHeight = 20.99884f;
+const float kTitleGap = 2.999871f;          // under the title's last line
+const float kBoxMarginX = 40.0f;
+const float kBoxMarginY = 28.004713f;
+
+/**
+ * Updates the HUD (cUIState's onUpdate, once a frame): what is shown, and the phases of its animations. onRender2D
+ * draws from what this leaves in the members.
+ *
+ * In order: the HUD elements of the event (mRenderFlags); the "press X to skip" line; the "Now Playing" box, whose
+ * text is laid out in its first frame and which lives 8 seconds; the three score targets, with the player's score at
+ * its place; the career's mission (Big Challenge) and its counters; the mission's start and success and the message
+ * line; the clock, which counts down with a time limit and warns in its last ten seconds; the flashing icon; what the
+ * minimal HUD and the end of the race leave out. Then each local rider's panel: finished or not, the centre message,
+ * the rank, the uber letters' glow, the trick in progress and the point target.
+ */
+void cOVStateHUD1P::onUpdate()
+{
+    cBE::getBE()->getInterface(0);
+    int gameEvent = cBENewRaceInterface_newRace.cGameEvent;
+#ifdef HOST
+    int gameMode = cBENewRaceInterface_newRace.cGameMode;
+    PC_HOOK(freeride_hud, &gameEvent, &gameMode); // PC: a standalone free ride's HUD (pc/tracks/freeride.cpp)
+#endif /* HOST */
+    mRenderFlags = D_00478078[gameEvent] | (mRenderFlags & 0x70000);
+    PC_HOOK(freestyle_hud, (int*)&mRenderFlags); // PC: a solo Freestyle has no standings panel (pc/tracks/freestyle.cpp)
+    cGameModeMan* pGameMode = SSXApp->getGameManager();
+#ifndef HOST
+    int gameMode = cBENewRaceInterface_newRace.cGameMode;
+#endif /* !HOST */
+    bool doHeatPointAcc = false;
+    if (pGameMode->iHeatNum == cGameModeMan::kHeat2
+        && (gameMode == kGAMEMODE_SLOPESTYLE || gameMode == kGAMEMODE_BIGAIR || gameMode == kGAMEMODE_HALFPIPE))
+        doHeatPointAcc = true;
+    if (pGameMode->bHasPointTarget) {
+        mRenderFlags |= kRenderFlag_PointTarget | 0x2;
+        mRenderFlags &= ~0x100;
+    }
+    if (AI()->getNumPlayers() + AI()->getNumComputers() >= 2) {
+        mRenderFlags |= kRenderFlag_Rank;
+        mRenderFlags &= ~(kRenderFlag_ScoreTargets | kRenderFlag_PointTarget);
+        cBE::getBE()->getInterface(7);
+        if (cBENewRaceInterface_newRace.cGamePath != kGAMEPATH_MULTIPLAYER || cBENetworkInterface_networkOpt.bIsNetworkGame) {
+            if (gameMode != kGAMEMODE_RACE && gameMode != kGAMEMODE_TIMECHALLENGE)
+                mRenderFlags |= 0x8000000;
+        }
+    }
+#ifdef HOST
+    // PC (round UX2): online trick events: the standings panel with every rider's live score (pc/net/format.cpp)
+    int liveId[3], liveScore[3];
+    const bool live = PC_HOOK_HANDLED(net_hud_standings, (int*)&mRenderFlags, liveId, liveScore);
+#endif /* HOST */
+    int showClockState = kClock_None;
+    if (gameMode != kGAMEMODE_FREERIDE) {
+        if (AI()->getAIState() != AIS_EndRace) {
+            showClockState = kClock_Event;
+            if (AI()->getAIState() != AIS_Race)
+                mRenderFlags &= ~kRenderFlag_Rank;
+        } else {
+            mRenderFlags &= ~(kRenderFlag_ScoreTargets | kRenderFlag_PointTarget);
+        }
+    }
+    if (cPauseState::isActive(cPauseState::kStopScripts) && isNISActive(ScriptEngine) && ScriptEngine->IsActiveNISSkippable()
+        && !PC_HOOK_HANDLED(nis_skip_prompt, 0)) { // PC: no prompt where no skip is taken (pc/net/dropin.cpp)
+        if (mNISSkipMessageFrame >= 0.0f)
+            updateAnimPlayCycle(mNISSkipMessageFrame, 1.0f / 120.0f, 1.0f);
+        else
+            mNISSkipMessageFrame = 0.0f;
+    } else {
+        mNISSkipMessageFrame = -1.0f;
+    }
+    if (cPauseState::isPaused())
+        return;
+
+    if (mRenderFlags & kRenderFlag_BigRadio) {
+        float frame = mBigRadioAnimFrame;
+        float lineHeight = 0.0f;
+        if (frame < 0.0f) {
+            mBigRadioAnimFrame = 0.0f;
+            mBigRadioBkgdAnimFrame = 0.0f;
+            mBigRadioTextAnimFrame = 0.0f;
+            mBigRadioTextLinesNum = 0;
+            mBigRadioTextLineSongIndexMax = 0;
+            t2Vector shadow(0.0f, 0.0f);
+            float height;
+            float maxWidth = height = 0.0f;
+            t2Vector scale;
+            getElemScale_9AD0(&D_00477120, &scale);
+            mpHUDFont->setScale(scale);
+            mpFEFont->setScale(t2Vector(scale.x * kTextScale, scale.y * kTextScale));
+            mpHUDFont->setShadowOffset(shadow);
+            mpFEFont->setShadowOffset(shadow);
+            lineHeight = mpFEFont->MaxCharHeight * mpFEFont->BaseScale.y * scale.y * kTextScale;
+            cSSXAudio* audio = cAudioInterface::bxAudio();
+            strcpy(mBigRadioText[mBigRadioTextLinesNum].text, D_004A227C);
+            mBigRadioText[mBigRadioTextLinesNum].width = mpHUDFont->textExtent(mBigRadioText[mBigRadioTextLinesNum].text);
+            if (maxWidth < mBigRadioText[mBigRadioTextLinesNum].width)
+                maxWidth = mBigRadioText[mBigRadioTextLinesNum].width;
+            height = mBigRadioText[mBigRadioTextLinesNum].height = kHeadingHeight;
+            mBigRadioTextLinesNum++;
+            const char* pStr = audio->GetSongTitle(-1);
+            do {
+                pStr = mpFEFont->textSmartLimit(pStr, mBigRadioText[mBigRadioTextLinesNum].text, 0x60, 300.0f);
+                mBigRadioText[mBigRadioTextLinesNum].width = mpFEFont->textExtent(mBigRadioText[mBigRadioTextLinesNum].text);
+                if (maxWidth < mBigRadioText[mBigRadioTextLinesNum].width)
+                    maxWidth = mBigRadioText[mBigRadioTextLinesNum].width;
+                mBigRadioText[mBigRadioTextLinesNum].height = lineHeight;
+                height += mBigRadioText[mBigRadioTextLinesNum].height;
+                mBigRadioTextLinesNum++;
+            } while (pStr);
+            mBigRadioTextLineSongIndexMax = mBigRadioTextLinesNum - 1;
+            mBigRadioText[mBigRadioTextLineSongIndexMax].height += kTitleGap;
+            height += kTitleGap;
+            strcpy(mBigRadioText[mBigRadioTextLinesNum].text, audio->GetSongArtist(-1));
+            mBigRadioText[mBigRadioTextLinesNum].width = mpFEFont->textExtent(mBigRadioText[mBigRadioTextLinesNum].text);
+            if (maxWidth < mBigRadioText[mBigRadioTextLinesNum].width)
+                maxWidth = mBigRadioText[mBigRadioTextLinesNum].width;
+            mBigRadioText[mBigRadioTextLinesNum].height = lineHeight;
+            height += mBigRadioText[mBigRadioTextLinesNum].height;
+            mBigRadioTextLinesNum++;
+            strcpy(mBigRadioText[mBigRadioTextLinesNum].text, audio->GetSongAlbum(-1));
+            mBigRadioText[mBigRadioTextLinesNum].width = mpFEFont->textExtent(mBigRadioText[mBigRadioTextLinesNum].text);
+            if (maxWidth < mBigRadioText[mBigRadioTextLinesNum].width)
+                maxWidth = mBigRadioText[mBigRadioTextLinesNum].width;
+            mBigRadioText[mBigRadioTextLinesNum].height = lineHeight;
+            height += mBigRadioText[mBigRadioTextLinesNum].height;
+            mBigRadioTextLinesNum++;
+            mBigRadioBkgdSize[0] = maxWidth + kBoxMarginX;
+            mBigRadioBkgdSize[1] = height + kBoxMarginY;
+            t2Vector defShadow(2.0f, 2.0f);
+            mpHUDFont->setScale(t2Vector(1.0f, 1.0f));
+            mpFEFont->setScale(t2Vector(1.0f, 1.0f));
+            mpHUDFont->setShadowOffset(defShadow);
+            mpFEFont->setShadowOffset(defShadow);
+        } else {
+            mBigRadioAnimFrame += kUpdateTime;
+            if (mBigRadioAnimFrame < 0.4f) {
+                mBigRadioTextAnimFrame = 0.0f;
+                mBigRadioBkgdAnimFrame = mBigRadioAnimFrame * 2.5f;
+            } else if (mBigRadioAnimFrame < 0.8f) {
+                mBigRadioBkgdAnimFrame = 1.0f;
+                mBigRadioTextAnimFrame = (mBigRadioAnimFrame - 0.4f) * 2.5f;
+            } else if (mBigRadioAnimFrame < 7.2f) {
+                mBigRadioBkgdAnimFrame = 1.0f;
+                mBigRadioTextAnimFrame = 1.0f;
+            } else if (mBigRadioAnimFrame < 7.6f) {
+                mBigRadioBkgdAnimFrame = 1.0f;
+                mBigRadioTextAnimFrame = 1.0f - (mBigRadioAnimFrame - 7.2f) * 2.5f;
+            } else if (mBigRadioAnimFrame < 8.0f) {
+                mBigRadioTextAnimFrame = 0.0f;
+                mBigRadioBkgdAnimFrame = 1.0f - (mBigRadioAnimFrame - 7.6f) * 2.5f;
+            } else {
+                mLastSongNameHashId = 0xF0000000;
+                mRenderFlags &= ~kRenderFlag_BigRadio;
+                mBigRadioAnimFrame = -1.0f;
+                mBigRadioBkgdAnimFrame = 0.0f;
+                mBigRadioTextAnimFrame = 0.0f;
+                mBigRadioTextLinesNum = 0;
+                mBigRadioTextLineSongIndexMax = 0;
+            }
+        }
+    }
+
+    if (mRenderFlags & kRenderFlag_ScoreTargets) {
+        cPlayer* pCurrPlayer = AI()->getPlayer(0);
+        int pointTotal = pCurrPlayer->mMetrix->Totals.TotalPoints;
+        if (doHeatPointAcc)
+            pointTotal += pGameMode->getHeatScore(pCurrPlayer->getAIIndex(), 0);
+        t2Vector placeTextScale;
+        getElemScale_9AD0(&D_00476BEC, &placeTextScale);
+        mpHUDFont->setScale(placeTextScale);
+        mMaxScoreTextWidth = 0.0f;
+        int currRankIndex = 0;
+        for (signed char placeInfoIndex = 0; placeInfoIndex < 3; placeInfoIndex++) {
+#ifdef HOST
+            if (live) { // PC: the live standings (a place no rider holds: empty, not drawn)
+                tSSPlaceInfo& place = mSlopeStylePlaceInfo[placeInfoIndex];
+                place.aiIndex = liveId[placeInfoIndex] < -1 ? -1 : liveId[placeInfoIndex];
+                place.scoreText[0] = 0;
+                if (liveId[placeInfoIndex] >= -1)
+                    sprintf(place.scoreText, str_pct_d_j, liveScore[placeInfoIndex]);
+                place.scoreOffsetX = mpHUDFont->textExtent(place.scoreText);
+                if (place.scoreOffsetX > mMaxScoreTextWidth)
+                    mMaxScoreTextWidth = place.scoreOffsetX;
+                continue;
+            }
+#endif /* HOST */
+            signed char riderIndex = cGameModeMan::iCharRank[currRankIndex];
+            int currRankScore = cGameModeMan::uiFinalScores[riderIndex];
+            if (pointTotal >= currRankScore) {
+                mSlopeStylePlaceInfo[placeInfoIndex].aiIndex = pCurrPlayer->getAIIndex();
+                sprintf(mSlopeStylePlaceInfo[placeInfoIndex].scoreText, str_pct_d_j, pointTotal);
+                pointTotal = -1;
+            } else {
+                mSlopeStylePlaceInfo[placeInfoIndex].aiIndex = -1;
+                sprintf(mSlopeStylePlaceInfo[placeInfoIndex].scoreText, str_pct_d_j, currRankScore);
+                currRankIndex++;
+            }
+            float scoreWidth = mpHUDFont->textExtent(mSlopeStylePlaceInfo[placeInfoIndex].scoreText);
+            mSlopeStylePlaceInfo[placeInfoIndex].scoreOffsetX = scoreWidth;
+            if (scoreWidth > mMaxScoreTextWidth)
+                mMaxScoreTextWidth = scoreWidth;
+        }
+        for (signed char placeInfoIndex = 0; placeInfoIndex < 3; placeInfoIndex++)
+            mSlopeStylePlaceInfo[placeInfoIndex].scoreOffsetX = mMaxScoreTextWidth - mSlopeStylePlaceInfo[placeInfoIndex].scoreOffsetX;
+    }
+
+    PC_HOOK(career_hud_bank, 1); // PC: a co-op career: the shown rider's Big Challenge (pc/ctm/coopmission.cpp)
+    cWScriptMan* pWScriptMan = cWScriptMan::TheWScriptMan;
+    unsigned int currMissionID = pWScriptMan->LocalMissionId;
+    if (currMissionID != 0xFFFFFFFF && pWScriptMan->isLocalMissionActive()) {
+        mLastMissionID = currMissionID;
+        mRenderFlags |= kRenderFlag_MissionIndicator;
+        mRenderFlags &= ~0x80;
+        if (pWScriptMan->MissionPointsEnable) {
+            mRenderFlags |= kRenderFlag_MissionPoints;
+            mRenderFlags &= ~0x302;
+        }
+        if (pWScriptMan->MissionCountEnable)
+            mRenderFlags |= kRenderFlag_MissionCount;
+        if (pWScriptMan->MissionHeightEnable)
+            mRenderFlags |= kRenderFlag_MissionHeight;
+        if (pWScriptMan->MissionTrickEnable)
+            mRenderFlags |= 0x6000;
+        if (pWScriptMan->MissionTicksEnable)
+            showClockState = kClock_Mission;
+    }
+    PC_HOOK(career_hud_bank, 0);
+
+    if (mEventStateHFX != kEventState_None) {
+        if (!updateAnimPlayOnce(mEventStateFrame, kUpdateTime, 1.0f)) {
+            mEventStateHFX = kEventState_None;
+            mEventStateFrame = 0.0f;
+        }
+    }
+    if (mRenderFlags & kRenderFlag_Message) {
+        if (!updateAnimPlayOnce(mMessageFrame, kMessageStep, 1.0f)) {
+            mRenderFlags &= ~kRenderFlag_Message;
+            mMessage[0] = 0;
+        }
+    }
+
+    bool newEventState = false;
+    PC_HOOK(freeroam_hud, (int*)&mRenderFlags, &showClockState); // PC: a multi-rider free ride: the session clock (pc/net)
+    if (showClockState != kClock_None) {
+        int timeTicks;
+        int isTimedEvent = 0;
+        mRenderFlags |= kRenderFlag_Clock;
+        if (showClockState == kClock_Event) {
+            timeTicks = AI()->getEventTimerTick();
+            isTimedEvent = pGameMode->bIsTimedEvent && !cBERules_mRules.getNoCheckPoints();
+            if (isTimedEvent) {
+                int timeLimit = (int)(unsigned int)(SSXApp->getGameManager()->uiTimeLimit * kUpdateTime);
+                timeTicks = timeLimit * 60 - timeTicks;
+                PC_HOOK(net_hud_clock, &timeTicks); // PC: online Jam: the local rider's own clock (pc/net/format.cpp)
+            }
+        } else {
+            PC_HOOK(career_hud_bank, 1); // PC: the same rider's clock
+            isTimedEvent = pWScriptMan->MissionTicksDir < 0;
+            timeTicks = pWScriptMan->MissionTicks;
+            PC_HOOK(career_hud_bank, 0);
+            mRenderFlags |= kRenderFlag_ClockFraction;
+        }
+        PC_HOOK(freeroam_hud_clock, &timeTicks, &isTimedEvent); // PC: a multi-rider free ride's time left (pc/net)
+#ifdef HOST
+        int alertTicks = 600;           // PC: online, the stopwatch turned countdown (pc/net/leaver.cpp)
+        PC_HOOK(net_finish_clock, &timeTicks, &isTimedEvent, (int*)&mRenderFlags, &alertTicks);
+#else
+        const int alertTicks = 600;
+#endif /* HOST */
+        if (timeTicks <= 0) {
+            mTimeHour = 0;
+            mTimeMin = 0;
+            mTimeSec = 0;
+            mTimeSecFrac = 0;
+        } else {
+            float timeFloat = timeTicks * kUpdateTime;
+            int timeInt = (int)timeFloat;
+            if (!(mRenderFlags & kRenderFlag_ClockFraction)) {
+                mTimeSecFrac = 0;
+                if (isTimedEvent && timeTicks - timeInt * 60 > 0)
+                    timeInt++;
+            } else {
+                mTimeSecFrac = (int)((timeFloat - timeInt) * 100.0f);
+            }
+            mTimeHour = timeInt / 3600;
+            timeInt = timeInt % 3600;
+            mTimeMin = timeInt / 60;
+            mTimeSec = timeInt % 60;
+        }
+#ifdef HOST
+        if (isTimedEvent && alertTicks < 0) // PC: always the warning colour, without the flashing
+            mTimeAlertAnimFrame = 0.5f;
+        else
+#endif /* HOST */
+        if (isTimedEvent && timeTicks <= alertTicks) {
+            if (timeTicks > 0) {
+                if (mTimeAlertAnimFrame < 0.0f)
+                    mTimeAlertAnimFrame = 0.0f;
+                else
+                    updateAnimPlayCycle(mTimeAlertAnimFrame, kUpdateTime, 1.0f);
+            } else {
+                mTimeAlertAnimFrame = 0.5f;
+            }
+        } else {
+            mTimeAlertAnimFrame = -1.0f;
+        }
+    }
+
+    if (mbFlashIcon && !mbHideHUD && !mHideHUDOV) {
+        mRenderFlags |= kRenderFlag_FlashIcon;
+        updateAnimPlayCycle(mFlashIconPhase, kUpdateTime, 1.0f);
+        if (!updateAnimPlayOnce(mFlashIconTime, kUpdateTime, 5.0f)) {
+            mbFlashIcon = 0;
+            mFlashIconPhase = 0.0f;
+            mFlashIconTime = 0.0f;
+            mRenderFlags &= ~kRenderFlag_FlashIcon;
+        }
+    }
+
+    if (SSXApp->getGame()->getViewMan()->getNumView() >= 2)
+        mRenderFlags &= ~0x1000000;
+
+    cBENewPlayerInterface* pPlayerInt = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
+    cBE::getBE()->getInterface(4);
+    bool isMinHUD = false;
+    tBEOptionDB options = cBEOptionInterface::mOption;
+    if (options.iHUDDetail == 1) {
+        isMinHUD = true;
+        mRenderFlags &= 0xF8EF7FBF;
+        if (!(mRenderFlags & 0x2000))
+            mRenderFlags &= ~0x4000;
+    }
+    if (AI()->isRaceFinished())
+        mRenderFlags &= 0x170000;
+
+    for (int currRiderIndex = 0; currRiderIndex < 2; currRiderIndex++) {
+        tHUDRiderInfo* pCurrRiderInfo = &mRiderInfo[currRiderIndex];
+        pCurrRiderInfo->renderFilterMask = 0;
+        pCurrRiderInfo->renderAddMask = 0;
+        pCurrRiderInfo->pointOffset = 0;
+        pCurrRiderInfo->renderCenterAreaDisplay = 0;
+        if (pCurrRiderInfo->rider < 0)
+            break;
+        cRider* pRider = AI()->getRider(pCurrRiderInfo->rider);
+        if (doHeatPointAcc)
+            pCurrRiderInfo->pointOffset = pGameMode->getHeatScore(pRider->getAIIndex(), 0);
+        if (gameMode != kGAMEMODE_FREERIDE && pRider->isPastFinishLine()) {
+            if (pRider->mDidNotFinish)
+                pCurrRiderInfo->renderCenterAreaDisplay = 2;
+            else
+                pCurrRiderInfo->renderCenterAreaDisplay = 1;
+            pCurrRiderInfo->renderFilterMask = 0xFFEFFFFF;
+            continue;
+        }
+        if (pPlayerInt->hasVisitedPeakWC(pCurrRiderInfo->rider, 1) || pPlayerInt->hasVisitedPeakWC(pCurrRiderInfo->rider, 2))
+            pCurrRiderInfo->renderFilterMask |= 0x1000000;
+        cRiderMetrix* pRiderMetrix = pRider->mMetrix;
+        if (mRenderFlags & kRenderFlag_CenterArea) {
+            if ((mRenderFlags & kRenderFlag_Clock) && (pRiderMetrix->hasActiveHUDfx(kHFX_CheckpointTime)
+                                         || pRiderMetrix->hasActiveHUDfx(kHFX_SplitTime)
+                                         || pRiderMetrix->hasActiveHUDfx(kHFX_SplitPoints))) {
+                pCurrRiderInfo->renderFilterMask |= 0x100000;
+            } else if (pRiderMetrix->hasActiveHUDfx(kHFX_WrongWay)) {
+                pCurrRiderInfo->renderCenterAreaDisplay = 4;
+            } else if ((mRenderFlags & 0x4000) && pRiderMetrix->hasActiveHUDfx(kHFX_EarnMonsterTrick)) {
+                pCurrRiderInfo->renderCenterAreaDisplay = 5;
+            } else if (pRiderMetrix->hasActiveHUDfx(kHFX_Frag)) {
+                pCurrRiderInfo->renderCenterAreaDisplay = 6;
+            }
+        }
+        if (pRiderMetrix->hasActiveHUDfx(kHFX_EarnCollectible)) {
+            pCurrRiderInfo->renderAddMask |= 0x80;
+            pCurrRiderInfo->renderFilterMask |= 0x8400031;
+            if (pCurrRiderInfo->renderCenterAreaDisplay == 0 || pCurrRiderInfo->renderCenterAreaDisplay >= 4)
+                pCurrRiderInfo->renderCenterAreaDisplay = 3;
+        }
+        if (pRiderMetrix->hasActiveHUDfx(kHFX_WipeoutRecover) || pRiderMetrix->hasActiveHUDfx(kHFX_EarnWipeoutRecover))
+            pCurrRiderInfo->renderFilterMask |= 0x4000;
+        if (mRenderFlags & kRenderFlag_Rank) {
+            bool inFirstPlace = pRider->RaceRanking == 0;
+            if (pCurrRiderInfo->currRank >= 0) {
+                if (pCurrRiderInfo->rankAnimFrame >= 0.0f) {
+                    float animStep = kRankChangeStep;
+                    if (inFirstPlace)
+                        animStep = kFirstPlaceChangeStep;
+                    updateAnimPlayOnce(pCurrRiderInfo->rankAnimFrame, animStep, 1.0f);
+                }
+                if (pCurrRiderInfo->currRank != pRider->RaceRanking)
+                    pCurrRiderInfo->rankAnimFrame = 0.0f;
+            }
+            pCurrRiderInfo->currRank = pRider->RaceRanking;
+            if (inFirstPlace) {
+                if (pCurrRiderInfo->rankGlowFrame >= 0.0f)
+                    updateAnimPlayCycle(pCurrRiderInfo->rankGlowFrame, kRankGlowStep, 2.0f);
+                else
+                    pCurrRiderInfo->rankGlowFrame = 0.0f;
+            } else {
+                pCurrRiderInfo->rankGlowFrame = -1.0f;
+            }
+        } else if (pCurrRiderInfo->currRank >= 0) {
+            pCurrRiderInfo->currRank = -1;
+            pCurrRiderInfo->rankAnimFrame = -1.0f;
+            pCurrRiderInfo->rankGlowFrame = -1.0f;
+        }
+
+        cHUDFX* hfx = pRiderMetrix->getHUDfx(kHFX_UberState);
+        if (!hfx->isExpired()) {
+            int uberState = hfx->getData();
+            if (uberState < 5)
+                pCurrRiderInfo->uberGlowColour = kUberGlowColourLevel1;
+            else if (uberState < 10)
+                pCurrRiderInfo->uberGlowColour = kUberGlowColourLevel2;
+            else if (uberState == 10)
+                pCurrRiderInfo->uberGlowColour = kUberGlowColourLevel3;
+            else
+                pCurrRiderInfo->uberGlowColour = kUberGlowColourLevel4;
+            if (hfx->getAnimPercent() == 1.0f) {
+                pCurrRiderInfo->uberGlowFrame = -1.0f;
+                mTextUberIndexLast = (mTextUberIndexLast + 1) % 2;
+                makeTextPictLineAscii_reen(&mTextUberHelp, D_004A21D0[mTextUberIndexLast], mpFEFont, &D_004A4F50);
+            } else {
+                if (pCurrRiderInfo->uberGlowFrame < 0.0f)
+                    pCurrRiderInfo->uberGlowFrame = 1.0f;
+                else
+                    updateAnimPlayCycle(pCurrRiderInfo->uberGlowFrame,
+                                        kUpdateTime * 2.0f / ((1.0f - hfx->getAnimPercent()) * 0.9104143977165222f + 0.029972560703754425f), 2.0f);
+                if (!pRiderMetrix->hasActiveHUDfx(kHFX_TrickName) && !pRiderMetrix->hasActiveHUDfx(kHFX_EarnWipeoutRecover)
+                    && !pRiderMetrix->hasActiveHUDfx(kHFX_WipeoutRecover))
+                    pCurrRiderInfo->renderAddMask |= 0x2000000;
+            }
+        } else {
+            pCurrRiderInfo->uberGlowFrame = -1.0f;
+        }
+
+        hfx = pRiderMetrix->getHUDfx(kHFX_AirUber);
+        if (!hfx->isExpired()) {
+            if (pCurrRiderInfo->uberSpinFrame < 0.0f)
+                pCurrRiderInfo->uberSpinFrame = 0.5f;
+            else
+                updateAnimPlayCycle(pCurrRiderInfo->uberSpinFrame, kUberSpinStep, 1.0f);
+        } else {
+            pCurrRiderInfo->uberSpinFrame = -1.0f;
+        }
+
+        hfx = pRiderMetrix->getHUDfx(kHFX_PotentialPoints);
+        if (!hfx->isExpired()) {
+            int currTrickLevel = hfx->getData();
+            if (pCurrRiderInfo->potentialTrickLevelChangeAnimFrame >= 0.0f)
+                updateAnimPlayOnce(pCurrRiderInfo->potentialTrickLevelChangeAnimFrame, kTrickLevelStep, 1.0f);
+            if (pCurrRiderInfo->lastPotentialTrickLevel >= 0 && pCurrRiderInfo->lastPotentialTrickLevel != currTrickLevel)
+                pCurrRiderInfo->potentialTrickLevelChangeAnimFrame = 0.0f;
+            pCurrRiderInfo->lastPotentialTrickLevel = currTrickLevel;
+        } else if (pCurrRiderInfo->lastPotentialTrickLevel >= 0) {
+            pCurrRiderInfo->lastPotentialTrickLevel = -1;
+            pCurrRiderInfo->potentialTrickLevelChangeAnimFrame = -1.0f;
+        }
+
+        if (mRenderFlags & kRenderFlag_PointTarget) {
+            int pointTotal = pRider->mMetrix->Totals.TotalPoints;
+            int pointTarget = pGameMode->uiPointTarget;
+            if (pCurrRiderInfo->pointChallengeSuccessAnimFrame >= 0.0f) {
+                updateAnimPlayOnce(pCurrRiderInfo->pointChallengeSuccessAnimFrame, kUpdateTime, 1.0f);
+            } else if (!pCurrRiderInfo->beatPointChallenge && pointTotal >= pointTarget) {
+                pCurrRiderInfo->pointChallengeSuccessAnimFrame = 0.0f;
+                pCurrRiderInfo->beatPointChallenge = 1;
+            } else if (pCurrRiderInfo->beatPointChallenge && pointTotal < pointTarget) {
+                pCurrRiderInfo->beatPointChallenge = 0;
+                pCurrRiderInfo->pointChallengeSuccessAnimFrame = -1.0f;
+            }
+        } else if (pCurrRiderInfo->beatPointChallenge && !pGameMode->bHasPointTarget) {
+            pCurrRiderInfo->beatPointChallenge = 0;
+            pCurrRiderInfo->pointChallengeSuccessAnimFrame = -1.0f;
+        }
+
+        if (!newEventState) {
+            cHUDFX* hfx = pRiderMetrix->getHUDfx(kHFX_MissionStart);
+            if (!hfx->isExpired() && hfx->getAnimPercent() == 0.0f) {
+                newEventState = true;
+                mEventStateFrame = 0.0f;
+                mEventStateHFX = 8;
+                mEventStateData = 0;
+            }
+        }
+        if (!newEventState) {
+            cHUDFX* hfx = pRiderMetrix->getHUDfx(kHFX_MissionSuccess);
+            if (!hfx->isExpired()) {
+                mRenderFlags |= kRenderFlag_MissionIndicator;
+                if (hfx->getAnimPercent() == 0.0f) {
+                    newEventState = true;
+                    mEventStateFrame = 0.0f;
+                    mEventStateHFX = 0x3A;
+                    mEventStateData = hfx->getDisplayInt();
+                }
+            }
+        }
+        if (isMinHUD)
+            pCurrRiderInfo->renderAddMask &= 0xF8EF7FBF;
+    }
+    if (mEventStateHFX != kEventState_None)
+        mRenderFlags &= ~kRenderFlag_CenterArea;
+    cHUDRadar::showRadarFlag = ((int)mRenderFlags >> 6) & 1;
+    updateRadarRiders();
+    PC_HOOK(marathon_radar, mRenderFlags); // PC: a Marathon run's progress bar: the whole run (pc/net/marathon.cpp)
+}
+#endif
 
 //100%
 INCLUDE_ASM("fe/ovstatehud", cOVStateHUD1P_handleEvent);

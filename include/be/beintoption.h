@@ -238,7 +238,7 @@ struct tBERuleOptionDB {
     bool getNoIconMultiplier() const { return MyRules.NoIconMultiplier; }
     bool getNoIconPoints() const { return MyRules.NoIconPoints; }
     bool getNoIconPowerUp() const { return MyRules.NoIconPowerUp; }
-    bool getNoCheckPoints() const { return MyRules.NoCheckPoints; }
+    bool getNoCheckPoints() const { return (MyRules.Flags >> 9) & 1; }
     bool getFastRecovery(int player) const { return Bragging[player].FastRecovery; }
     bool getLevel1Character(int player) const { return Bragging[player].Level1Character; }
     bool getHalfPoints(int player) const { return Bragging[player].HalfPoints; }

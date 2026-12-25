@@ -1307,7 +1307,7 @@ static int LiveOrder(const cAI* ai, int* order, int* score)
 }
 
 /**
- * net_hud_standings (cOVStateHUD1P::onUpdate, the HUD draft, after its flags for two riders or more): where the
+ * net_hud_standings (cOVStateHUD1P::onUpdate, after its flags for two riders or more): where the
  * standings are live (LiveStandings) the HUD is the solo trick event's: the standings panel (flag 0x10: three places
  * with their scores, the shown rider's row its name when it holds one) with the riders' live scores, the first three
  * of LiveOrder, in the top-left corner the place on the course (flag 1, "3RD / 3") held. The game shows that panel

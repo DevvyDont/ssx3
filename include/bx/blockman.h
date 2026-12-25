@@ -46,6 +46,8 @@ struct cBlockMan {
     int Allignment;                 // 0x010 [O]
 
     // Methods bound to their retail symbols by asm labels.
+    // num groups; numsize: the number of blocks and the block size of each, sizes going up.
+    void init(int num, const int (*numsize)[2], int allign) __asm__("cBlockMan_init"); // [O]
     int allignSize(int size) __asm__("cBlockMan_allignSize");
     int isBlock(int addr) __asm__("cBlockMan_isBlock");
     int* alloc(unsigned int size) __asm__("cBlockMan_alloc");

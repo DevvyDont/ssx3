@@ -705,3 +705,7 @@ rom:0x5C7FC reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Trick_kTrickColourLevel5_be
 // The end of cBELibrary_profileLib[3][10], where its destruction starts; it is also the address of cBELibrary_rewardDB.
 rom:0x5CA60 reloc:MIPS_HI16 symbol:cBELibrary_profileLib addend:0x1D1F0
 rom:0x5CA64 reloc:MIPS_LO16 symbol:cBELibrary_profileLib addend:0x1D1F0
+
+// cBERules::mRules.MyRules.Flags in cOVStateHUD1P::onUpdate: the row's data symbol D_005308D0 is this member.
+rom:0xEC514 reloc:MIPS_HI16 symbol:cBERules_mRules addend:0x18 // cOVStateHUD1P_onUpdate
+rom:0xEC51C reloc:MIPS_LO16 symbol:cBERules_mRules addend:0x18 // cOVStateHUD1P_onUpdate

@@ -2,7 +2,6 @@ func	unit	size_bytes
 __sti__all_in_one_fe_cpp	fe/all_in_one_fe	40536
 cOVStateHUD1P_onRender2D	fe/ovstatehud	19712
 cPS2GraphicsMan_RenderModel	render/ps2graphicsman	8520
-cOVStateHUD1P_onUpdate	fe/ovstatehud	6336
 __sti__all_in_one_render_cpp	render/all_in_one_render	3932
 func_003CFC30	ealib/seg_2B4578	3816
 cUITemplate_MAP_onWidgetEvent	fe/uitemplatemap	3724
@@ -26,7 +25,6 @@ func_003D88C8	ealib/seg_2D7498	1000
 func_003D7418	ealib/seg_2D7498	728
 func_003E4648	ealib/seg_2DCAE8	656
 func_003E3758	ealib/seg_2DCAE8	528
-cBlockMan_init	bx/blockman	404
 func_003D3658	ealib/seg_2B4578	328
 func_0029B818	sound/ssxSFX	324
 func_0037BB10	render/ps2graphicsman	304
