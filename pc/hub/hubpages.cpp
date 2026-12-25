@@ -42,8 +42,8 @@
 #include "../controls/players.h"
 
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
-int cUIScreen_getFrameByLabel(cUIScreen* self, int hash) __asm__("cUIScreen_getFrameByLabel__FP9cUIScreeni");
+extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag) __asm__("playFrame__9cUIScreenUsi");
+int cUIScreen_getFrameByLabel(cUIScreen* self, int hash) __asm__("getFrameByLabel__9cUIScreenUi");
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 namespace {

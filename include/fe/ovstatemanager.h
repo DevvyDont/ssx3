@@ -32,7 +32,7 @@ enum tOVManagerStatus {
     kOVSTATUS_IDLE = 0,
     kOVSTATUS_GOTONEXT = 1,         // update: cOVStateManager_gotoNextOverlay
     kOVSTATUS_EXIT = 2,             // update: stop the auto replay, let the current game state continue
-    kOVSTATUS_PURGENORMAL = 3,      // update: removePDATemplate + cUIStateStack_purgeNormalStates
+    kOVSTATUS_PURGENORMAL = 3,      // update: removePDATemplate + cUIStateStack::purgeNormalStates
     kOVSTATUS_GOTOMAP = 4           // update: cGame_setState(game, 0xE, 2, 0)
 };
 

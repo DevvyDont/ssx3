@@ -304,13 +304,13 @@ void cOVState_HEAT_STANDINGS::onUpdate()
 //100%
 INCLUDE_ASM("fe/ovstateeventresults", onGainFocus__23cOVState_HEAT_STANDINGSP8cUIState);
 #ifdef SKIP_ASM
-// cUIState_onGainFocus returns nothing (ends in a void vcall); the unit's later void* declaration is a guess.
-void cUIState_onGainFocus_v(void* self) __asm__("cUIState_onGainFocus");
+// cUIState::onGainFocus returns nothing (ends in a void vcall); the unit's later void* declaration is a guess.
+void cUIState_onGainFocus_v(void* self) __asm__("onGainFocus__8cUIStateP8cUIState");
 
 /**
  * Pulses the player's standings row when the freestyle standings overlay gains focus (vtable entry 6, onGainFocus).
  *
- * Runs cUIState_onGainFocus, fades the human rider's "rider_%d" row and the "run_%d_%d" entry (heat from the game mode
+ * Runs cUIState::onGainFocus, fades the human rider's "rider_%d" row and the "run_%d_%d" entry (heat from the game mode
  * manager's first word) with "@TextPulseWhiteOrange" (cOVState::triggerTextFade; place capped at 6) and plays menu
  * sound 0xE.
  */
@@ -795,13 +795,13 @@ void cOVState_FINAL_STANDINGS::onWidgetCreate(cUIThing* menu)
 //100%
 INCLUDE_ASM("fe/ovstateeventresults", onGainFocus__24cOVState_FINAL_STANDINGSP8cUIState);
 #ifdef SKIP_ASM
-// cUIState_onGainFocus returns nothing (ends in a void vcall); the unit's later void* declaration is a guess.
+// cUIState::onGainFocus returns nothing (ends in a void vcall); the unit's later void* declaration is a guess.
 
 
 /**
  * Highlights the players' rows and sets up online chat when the final standings overlay gains focus (vtable entry 6).
  *
- * Runs cUIState_onGainFocus, fades the human riders' "rider%d" and "timePoints%d" entries with "@TextPulseWhiteOrange"
+ * Runs cUIState::onGainFocus, fades the human riders' "rider%d" and "timePoints%d" entries with "@TextPulseWhiteOrange"
  * (player 1, and player 2 online; neither online in freestyle or challenge modes). In a connected network game shows
  * "ChatGroup", sets "chatText" to kT_POPUP235Chat, shows "helptexts" and prepares "textScrollChat" (chat window mode,
  * selected colour cOVState_FINAL_STANDINGS::chatSelectedColour, input map 1, hidden). Plays menu sound 0xE.
@@ -1603,15 +1603,15 @@ void cOVState_PEAKCHAL_RESULTS::onWidgetEvent(cUIThing* popup, unsigned int even
 //100%
 INCLUDE_ASM("fe/ovstateeventresults", onGainFocus__25cOVState_PEAKCHAL_RESULTSP8cUIState);
 #ifdef SKIP_ASM
-extern "C" void* cUIState_onGainFocus(void* self);
+extern "C" void* onGainFocus__8cUIStateP8cUIState(void* self);
 
 /**
- * Plays menu sound 0xE when the peak challenge results overlay gains focus, after cUIState_onGainFocus (vtable entry
+ * Plays menu sound 0xE when the peak challenge results overlay gains focus, after cUIState::onGainFocus (vtable entry
  * 6).
  */
 void cOVState_PEAKCHAL_RESULTS::onGainFocus(cUIState*)
 {
-    cUIState_onGainFocus(this);
+    onGainFocus__8cUIStateP8cUIState(this);
     cAudioInterface::bxAudio()->MenuSound(keMenuSoundType_IGOverlayPopup);
 }
 #endif

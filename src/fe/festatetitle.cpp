@@ -134,7 +134,7 @@ static inline int isActive_1948A8(cInputPad* l, int j)
 /**
  * Counts idle frames on the title screen and requests the attract movie after 1800 of them.
  *
- * After the UI update (cUIState_onUpdate), a held button on either controller's pad (SSXApp->Inputs[i]->Pad) resets
+ * After the UI update (cUIState::onUpdate), a held button on either controller's pad (SSXApp->Inputs[i]->Pad) resets
  * the timer (mNumTicksIdle). Past 1800 frames (30 s at 60 Hz) the timer restarts and bit 0x4 of cRealFE::mMovieList
  * is set, which cRealFE::update plays as a skippable movie. The PC port's hook title_update (pc/title.cpp) lets any
  * key, gamepad button or left click continue; the PS2 has none.

@@ -34,7 +34,7 @@
 #include "fe/festateoptions.h"
 
 #ifdef SKIP_ASM
-extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
+extern "C" cUIThing* getObjectByHashName__9cUIScreenUi(void* self, int hash);
 #endif
 
 //100%
@@ -112,7 +112,7 @@ extern "C" void DisableTextWidget(void* obj);
  * Greys out Multi Play without two controllers and Online without online support, every frame.
  *
  * "3multi play" is greyed out (DisableTextWidget) with fewer than two active pads (+0x55); otherwise, while the
- * state's mode is 5, it is restored: slot 25 (cUIText_setUseStaticColour) and slot 8 (cUIThing_setStatic) cleared, alpha 1. "5online" is greyed out while EnableOnline (set by initOnline) is 0.
+ * state's mode is 5, it is restored: slot 25 (cUIText::setUseStaticColour) and slot 8 (cUIThing::setStatic) cleared, alpha 1. "5online" is greyed out while EnableOnline (set by initOnline) is 0.
  */
 void cFEStateMainMenu::onPreRender2D()
 {
@@ -228,7 +228,7 @@ extern "C" void cUIState_cUIState1(void* self, void* engine, void* owner);
 
 static inline void setWidgetHidden_194EB0(char* self, char* name)
 {
-    cUIThing* o = cUIScreen_getObjectByHashName(*(void**)(self + 0x40), GetHashValue32(name));
+    cUIThing* o = getObjectByHashName__9cUIScreenUi(*(void**)(self + 0x40), GetHashValue32(name));
     if (o != 0) {
         o->setVisible(0);
     }
@@ -236,7 +236,7 @@ static inline void setWidgetHidden_194EB0(char* self, char* name)
 
 static inline void setWidgetVisible_194EB0(char* self, char* name)
 {
-    cUIThing* o = cUIScreen_getObjectByHashName(*(void**)(self + 0x40), GetHashValue32(name));
+    cUIThing* o = getObjectByHashName__9cUIScreenUi(*(void**)(self + 0x40), GetHashValue32(name));
     if (o != 0) {
         o->setStatic(0);
     }
@@ -377,7 +377,7 @@ INCLUDE_ASM("fe/festatemainmenu", onPopupEvent__16cFEStateMainMenuP8cUIStateUi);
 #ifdef SKIP_ASM
 static inline void Show195328(void* self, char* name)
 {
-    cUIThing* o = cUIScreen_getObjectByHashName(*(void**)((char*)self + 0x40), GetHashValue32(name));
+    cUIThing* o = getObjectByHashName__9cUIScreenUi(*(void**)((char*)self + 0x40), GetHashValue32(name));
     if (o != 0) {
         o->setVisible(1);
     }
@@ -388,7 +388,7 @@ static inline void Show195328(void* self, char* name)
  * item.
  *
  * Only kONPOPUPDESTROY acts. If the popup's getData(0) (slot 23) is nonzero it sets the choice flag (+0x48),
- * restores mCurrentCtrl from +0x50, calls cUIThing_playKeyframerEvent(item, 2) and its own onWidgetEvent (slot 19) with the
+ * restores mCurrentCtrl from +0x50, calls cUIThing::playKeyframerEvent(item, 2) and its own onWidgetEvent (slot 19) with the
  * item (+0x4C) and 5. Then "hl", "3 help multi", "btext5" and "ps2sq" are shown again.
  *
  * @param obj  the popup state (On Tour pPopup)

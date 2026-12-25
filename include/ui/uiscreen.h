@@ -12,10 +12,10 @@
 //
 // Member names are EA's, from SSX On Tour's PSP DWARF (class cUIScreen), placed at retail offsets by:
 //   [P] the July 2003 preview's inline accessors; retail keeps out-of-line copies of them in the preview's order in
-//       ui/all_in_one_ui (cUIScreen_getHashName getHashName ... cUIScreen_getParentState getParentState), which places
-//       each one: unshifted up
+//       ui/all_in_one_ui (cUIScreen::getHashName getHashName ... cUIScreen::getParentState getParentState), which
+//       places each one: unshifted up
 //       to the root group, + 8 after it (the embedded cUIGroup grew from 0x88 to 0x90 bytes, as cUIThing did);
-//   [R] retail's constructors (cUIScreen_cUIScreen1, cUIScreen_cUIScreen), destructor (cUIScreen__cUIScreen) and cUIScreen_setData;
+//   [R] retail's constructors (cUIScreen::cUIScreen1, cUIScreen_cUIScreen), destructor (cUIScreen__cUIScreen) and cUIScreen::setData;
 //   [U] how retail code uses the field;
 //   [O] On Tour's member order alone, where the fields on both sides of it are placed by [P] or [R].
 // Retail = On Tour up to mRootGroup; mpState is at 0xD0 (On Tour 0xE0: its cUIGroup is 0xA0 bytes).
@@ -48,80 +48,78 @@ struct tUIKCPKeyframeJump;
 struct tUIKCPBase;
 
 struct cUIScreen : public cListNode {
-    // cListNode: mpPrev 0x000 and mpNext 0x004 ([R] the constructors self-link them; [U] cUIState_updateScreens walks
-    // screens by mpNext), the vptr 0x008 ([R] cUIScreen_vtbl, stored by cUIScreen_cUIScreen1 / cUIScreen_cUIScreen /
+    // cListNode: mpPrev 0x000 and mpNext 0x004 ([R] the constructors self-link them; [U] cUIState::updateScreens walks
+    // screens by mpNext), the vptr 0x008 ([R] cUIScreen_vtbl, stored by cUIScreen::cUIScreen1 / cUIScreen_cUIScreen /
     // the destructor). Slots [R] cUIScreen_vtbl (2-3 cListNode's traverseFlat / traverseRecurse), names [O]:
     virtual ~cUIScreen();            // 1 cUIScreen__cUIScreen (a C function, see util/list.h)
-    virtual bool onInput(const cUIInput* pInput) __asm__("cUIScreen_onInput__FPv");   // 4
-    char* mpBuffer;                  // 0x00C [O]; [R] = 0; cUIScreen_setData stores its "UIScreenData" copy of the record here;
+    virtual bool onInput(const cUIInput* pInput);   // 4
+    char* mpBuffer;                  // 0x00C [O]; [R] = 0; cUIScreen::setData stores its "UIScreenData" copy of the record here;
                                      //       cUIScreen__cUIScreen frees it when mAttrScreen bit 1 (mBufferAlloc) is set
-    tUIScreenHeader* mpScreenHeader; // 0x010 [P] getHashName = mpScreenHeader's first word (preview lw 0x10; retail cUIScreen_getHashName);
-                                     //       [R] = 0; cUIScreen_setData stores the record
-    int mAttrScreen;                 // 0x014 [P] tAttrScreen: hasFocus/setFocus (bit 0, lw/sw 0x14; retail cUIScreen_hasFocus/cUIScreen_setFocus);
-                                     //       [R] tAttrScreen ctor tAttrScreen_tAttrScreen(this + 0x14); [U] bit 1 set/cleared by cUIScreen_setData
-    cList mThreads;                  // 0x018 [O] cList of cUIThread; [U] cUIScreen_playFrame appends a "UIThread",
-                                     //       cUIScreen_getPrimaryThread walks it; [R] the destructor tears down its vptrs (0x20/0x2C/0x30)
-    tUIKeyframeBlock* mpKeyframeBlock; // 0x034 [O]; [R] = 0; cUIScreen_setData = record + record[2]; [U] the frame list searched by
-                                     //       cUIScreen_getFrameByLabel and cUIScreen_getFrameByIndex
-    tUIObjectBlock* mpObjectBlock;   // 0x038 [O]; [R] = 0; cUIScreen_setData = record + record[1]; [U] object count + records read by
-                                     //       cUIScreen_createAllObjects, cUIScreen_createObjectByHashName, cUIScreen_getObjectByHashName
-    cUIThing** mppObjectList;        // 0x03C [O]; [R] = 0; [U] cUIScreen_createAllObjects allocates count * 4 ("UIScreenObjs");
-                                     //       cUIScreen_getObjectByHashName searches it; the destructor frees it
+    tUIScreenHeader* mpScreenHeader; // 0x010 [P] getHashName = mpScreenHeader's first word (preview lw 0x10; retail cUIScreen::getHashName);
+                                     //       [R] = 0; cUIScreen::setData stores the record
+    int mAttrScreen;                 // 0x014 [P] tAttrScreen: hasFocus/setFocus (bit 0, lw/sw 0x14; retail cUIScreen::hasFocus/cUIScreen::setFocus);
+                                     //       [R] tAttrScreen ctor tAttrScreen_tAttrScreen(this + 0x14); [U] bit 1 set/cleared by cUIScreen::setData
+    cList mThreads;                  // 0x018 [O] cList of cUIThread; [U] cUIScreen::playFrame appends a "UIThread",
+                                     //       cUIScreen::getPrimaryThread walks it; [R] the destructor tears down its vptrs (0x20/0x2C/0x30)
+    tUIKeyframeBlock* mpKeyframeBlock; // 0x034 [O]; [R] = 0; cUIScreen::setData = record + record[2]; [U] the frame list searched by
+                                     //       cUIScreen::getFrameByLabel and cUIScreen::getFrameByIndex
+    tUIObjectBlock* mpObjectBlock;   // 0x038 [O]; [R] = 0; cUIScreen::setData = record + record[1]; [U] object count + records read by
+                                     //       cUIScreen::createAllObjects, cUIScreen::createObjectByHashName, cUIScreen::getObjectByHashName
+    cUIThing** mppObjectList;        // 0x03C [O]; [R] = 0; [U] cUIScreen::createAllObjects allocates count * 4 ("UIScreenObjs");
+                                     //       cUIScreen::getObjectByHashName searches it; the destructor frees it
     cUIGroup mRootGroup;             // 0x040 [P] getRootGroup (preview addiu 0x40; retail cUIScreen_getRootGroup), rootGroupPushBack appends to its
-                                     //       list at 0xB4 (preview 0xAC; retail cUIScreen_rootGroupPushBack); [R] cUIThing ctor + _vt$8cUIGroup
-                                     //       (cUIGroup_vtbl) at 0x48; [U] cUIScreen_onInput/cUIScreen_update/cUIScreen_parseScreenFocusLose
-                                     //       pass it to cUIGroup_onInput/cUIGroup_update/cUIGroup_setFocus
-    cUIState* mpState;               // 0x0D0 [P] getParentState (preview lw 0xC8; retail cUIScreen_getParentState lw 0xD0), getEngine = mpState's
-                                     //       mpEngine (retail cUIScreen_getEngine); [R] = pState (cUIScreen_cUIScreen, cUIEngine_addScreenByHashName)
+                                     //       list at 0xB4 (preview 0xAC; retail cUIScreen::rootGroupPushBack); [R] cUIThing ctor + _vt$8cUIGroup
+                                     //       (cUIGroup_vtbl) at 0x48; [U] cUIScreen::onInput/cUIScreen::update/cUIScreen::parseScreenFocusLose
+                                     //       pass it to cUIGroup::onInput/cUIGroup::update/cUIGroup::setFocus
+    cUIState* mpState;               // 0x0D0 [P] getParentState (preview lw 0xC8; retail cUIScreen::getParentState lw 0xD0), getEngine = mpState's
+                                     //       mpEngine (retail cUIScreen::getEngine); [R] = pState (cUIScreen_cUIScreen, cUIEngine_addScreenByHashName)
 
-    // The "no frame" frame number (names ours). [U] cUIScreen_getFrameByLabel returns it for a label the screen does
-    // not have and cUIThing_getKeyframerEvent for a thing without events; callers then skip cUIScreen_playFrame.
+    // The "no frame" frame number (names ours). [U] cUIScreen::getFrameByLabel returns it for a label the screen does
+    // not have and cUIThing::getKeyframerEvent for a thing without events; callers then skip cUIScreen::playFrame.
     enum { kNoFrame = 0xFFFF };
 
     // Methods bound to their retail symbols by asm labels.
-    void setData(tUIScreenHeader* data) __asm__("cUIScreen_setData");
-    tUIFrameHeader* getFrameByIndex(unsigned short frame) __asm__("cUIScreen_getFrameByIndex");
-    unsigned short getFrameByLabel(unsigned int label) __asm__("cUIScreen_getFrameByLabel__FP9cUIScreeni");
-    void parseObjectAnim(tUIFrameHeader* pFrame, tUIKCPObjectAnimate* msg) __asm__("cUIScreen_parseObjectAnim");
-    void parseObjectSetPos(int pFrame, int* msg) __asm__("cUIScreen_parseObjectSetPos");
-    void parseEventTrigger(void* pFrame, int* msg) __asm__("cUIScreen_parseEventTrigger");
-    void parseScreenFocusGain() __asm__("cUIScreen_parseScreenFocusGain");
-    void parseScreenFocusLose() __asm__("cUIScreen_parseScreenFocusLose");
-    cUIThing* createObjectByStruct(tUIBaseObject* rec) __asm__("cUIScreen_createObjectByStruct");
-    void update() __asm__("cUIScreen_update");
-    cUIThing* getObjectByHashName(unsigned int hash) __asm__("cUIScreen_getObjectByHashName");
-    void* cUIScreen1() __asm__("cUIScreen_cUIScreen1");
+    void setData(tUIScreenHeader* data);
+    tUIFrameHeader* getFrameByIndex(unsigned short frame);
+    unsigned short getFrameByLabel(unsigned int label);
+    void parseObjectAnim(tUIFrameHeader* pFrame, tUIKCPObjectAnimate* msg);
+    void parseObjectSetPos(int pFrame, int* msg);
+    void parseEventTrigger(void* pFrame, int* msg);
+    void parseScreenFocusGain();
+    void parseScreenFocusLose();
+    cUIThing* createObjectByStruct(tUIBaseObject* rec);
+    void update();
+    cUIThing* getObjectByHashName(unsigned int hash);
+    void* cUIScreen1();
 #if !RETAIL_VTABLES
-    // Host build: the screen-less constructor; retail has only its out-of-line copy cUIScreen_cUIScreen1.
+    // Host build: the screen-less constructor; retail has only its out-of-line copy cUIScreen::cUIScreen1.
     cUIScreen();
     // Host build: the constructor (On Tour cUIScreen(cUIState* pState)); the PS2 build keeps retail's
     // cUIScreen_cUIScreen as a C function.
     cUIScreen(cUIState* pState) __asm__("cUIScreen_cUIScreen");
 #endif
-    int getHashName() const __asm__("cUIScreen_getHashName");
-    int hasFocus() const __asm__("cUIScreen_hasFocus");
-    void setFocus(bool focused) __asm__("cUIScreen_setFocus");
-    void setVisible(bool enable) __asm__("cUIScreen_setVisible");
-    bool isVisible() const __asm__("cUIScreen_isVisible");
-    cUIEngine* getEngine() __asm__("cUIScreen_getEngine");
-    cUIState* getParentState() __asm__("cUIScreen_getParentState");
-    void parseObjectVisible() __asm__("cUIScreen_parseObjectVisible__FPv");
-    void parseEventAudio() __asm__("cUIScreen_parseEventAudio__FPv");
-    void parseScreenStart() __asm__("cUIScreen_parseScreenStart__FPv");
-    cUIThread* getPrimaryThread() __asm__("cUIScreen_getPrimaryThread");
-    void jumpToFrame(unsigned short frame) __asm__("cUIScreen_jumpToFrame__FPvUs");
-    void playFrameByThread(cUIThread* thread) __asm__("cUIScreen_playFrameByThread");
-    void parseKeyframePause(tUIFrameHeader* pFrame, tUIKCPBase* pKCP, cUIThread* pThread)
-        __asm__("cUIScreen_parseKeyframePause");
+    int getHashName() const;
+    int hasFocus() const;
+    void setFocus(bool focused);
+    void setVisible(bool enable);
+    bool isVisible() const;
+    cUIEngine* getEngine();
+    cUIState* getParentState();
+    void parseObjectVisible();
+    void parseEventAudio();
+    void parseScreenStart();
+    cUIThread* getPrimaryThread();
+    void jumpToFrame(unsigned short frame);
+    void playFrameByThread(cUIThread* thread);
+    void parseKeyframePause(tUIFrameHeader* pFrame, tUIKCPBase* pKCP, cUIThread* pThread);
     void parseKeyframeJump(tUIFrameHeader* pFrame, tUIKCPKeyframeJump* pKCP, cUIThread* pThread)
         __asm__("cUIScreen_parseKeyframeJump");
-    void parseKeyframeSpawn(void* pFrame, tUIKCPKeyframeJump* pKCP) __asm__("cUIScreen_parseKeyframeSpawn");
-    void parseScreenEnd(tUIFrameHeader* pFrame, tUIKCPBase* pKCP, cUIThread* pThread)
-        __asm__("cUIScreen_parseScreenEnd");
-    void createAllObjects() __asm__("cUIScreen_createAllObjects");
-    void* createObjectByHashName(int key) __asm__("cUIScreen_createObjectByHashName");
-    void* playFrame(unsigned short frame, int ThreadType) __asm__("cUIScreen_playFrame");
-    void rootGroupPushBack(cUIThing* thing) __asm__("cUIScreen_rootGroupPushBack");
+    void parseKeyframeSpawn(void* pFrame, tUIKCPKeyframeJump* pKCP);
+    void parseScreenEnd(tUIFrameHeader* pFrame, tUIKCPBase* pKCP, cUIThread* pThread);
+    void createAllObjects();
+    void* createObjectByHashName(int key);
+    void* playFrame(unsigned short frame, int ThreadType);
+    void rootGroupPushBack(cUIThing* thing);
 };
 
 CHECK_OFFSET(cUIScreen, mpBuffer, 0x00C);
@@ -139,14 +137,14 @@ RETAIL_VTABLE_ALIAS("_vt$9cUIScreen", "cUIScreen_vtbl")
 
 // ---------------------------------------------------------------------------------------------------------------------
 // cUIThread: one animation thread of a UI screen (cUIScreen::mThreads): the frame it is on, the last frame evaluated, a
-// stop frame, the step, and active / primary flags. cUIScreen_playFrame creates it (one primary thread per screen,
-// replacing the old one; extra threads otherwise), the keyframe handlers stop it, cUIScreen_getPrimaryThread finds the
+// stop frame, the step, and active / primary flags. cUIScreen::playFrame creates it (one primary thread per screen,
+// replacing the old one; extra threads otherwise), the keyframe handlers stop it, cUIScreen::getPrimaryThread finds the
 // primary one. EA's source: d:/ssx/code/source/ui/uiscreen.cpp (the preview's assert strings name the unit). Retail
 // code: deleteThread in ui/uiscreen (0x0039C518), the dtor in ui/all_in_one_ui (0x003A5B48); the ctor and the
 // accessors are
 // inlined.
 //
-// Size 0x14: [R] cUIScreen_playFrame: cMemMan_alloc(0x14, "UIThread") and the inlined ctor (stores up to 0x13, the
+// Size 0x14: [R] cUIScreen::playFrame: cMemMan_alloc(0x14, "UIThread") and the inlined ctor (stores up to 0x13, the
 // flag byte, through the word at 0x10); [O] On Tour's class is 0x14 with the same members at the same offsets.
 // A real class: cUIThread : cListNode (mpPrev / mpNext, the vptr at 0x8). Vtable _vt$9cUIThread = cUIThread_vtbl (3
 // slots: 1 the dtor _$_9cUIThread, 2 / 3 cListNode_traverseFlat / traverseRecurse); the dtor inlines ~cListNode
@@ -159,8 +157,9 @@ RETAIL_VTABLE_ALIAS("_vt$9cUIScreen", "cUIScreen_vtbl")
 
 class cUIThread : public cListNode {
 public:
-    // cListNode: mpPrev 0x000 / mpNext 0x004 ([R] cUIScreen_playFrame links the node to itself, then
-    // cList_addToEnd(&screen->mThreads); [U] cUIScreen_getPrimaryThread walks the list through mpNext), the vptr 0x008.
+    // cListNode: mpPrev 0x000 / mpNext 0x004 ([R] cUIScreen::playFrame links the node to itself, then
+    // cList_addToEnd(&screen->mThreads); [U] cUIScreen::getPrimaryThread walks the list through mpNext), the vptr
+    // 0x008.
     unsigned short mCurrentFrameNumber; // 0x00C [O]; [R] playFrame's frame (sh)
     unsigned short mLastFrameNumber; // 0x00E [O]; [R] 0xFFFF (sh)
     unsigned short mStopFrameNumber; // 0x010 [O]; [R] 0xFFFF (sh)
@@ -168,9 +167,9 @@ public:
     unsigned int mIsActive : 1;     // 0x013 bit 0 (bit 24 of the word at 0x10) [O]; [R] playFrame sets it; [U] the
                                     //       keyframe stop handlers clear it (&= 0xFEFFFFFF)
     unsigned int mIsPrimary : 1;    // 0x013 bit 1 (bit 25 of the word at 0x10) [O]; [R] playFrame: ThreadType == 0; [U]
-                                    //       cUIScreen_getPrimaryThread tests it
+                                    //       cUIScreen::getPrimaryThread tests it
 
-    // [O] cUIThread(), inline: [R] cUIScreen_playFrame stores the stop frame and the step and clears both flags, then
+    // [O] cUIThread(), inline: [R] cUIScreen::playFrame stores the stop frame and the step and clears both flags, then
     // sets the step and the stop frame again through the setters.
     cUIThread()
     {
@@ -182,7 +181,7 @@ public:
     virtual ~cUIThread();   // 1 g++'s own symbol _$_9cUIThread (ui/all_in_one_ui)
 
     // [O] On Tour's inline accessors (cUIThread::getCurrentFrameNumber ... setPrimary); retail inlines them in
-    // cUIScreen_playFrame / cUIScreen_playFrameByThread.
+    // cUIScreen::playFrame / cUIScreen::playFrameByThread.
     unsigned short getCurrentFrameNumber() { return mCurrentFrameNumber; }
     signed char getFrameIncrement() { return mFrameIncrement; }
     void setCurrentFrameNumber(unsigned short v) { mCurrentFrameNumber = v; }
@@ -192,8 +191,7 @@ public:
     void setActive(bool b) { mIsActive = b; }
     void setPrimary(bool b) { mIsPrimary = b; }
 
-    // Methods bound to their retail symbols by asm labels.
-    void deleteThread() __asm__("cUIThread_deleteThread__FPv");
+    void deleteThread();
 };
 
 CHECK_OFFSET(cUIThread, mCurrentFrameNumber, 0x00C);

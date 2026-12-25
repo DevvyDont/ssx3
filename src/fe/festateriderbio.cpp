@@ -101,8 +101,8 @@ extern "C" void fillBioInfo__16cFEStateRiderBio(cFEStateRiderBio* self);
  * Page 0 is DNA ("DNALabels", "DNAText", cFEStateRiderBio::fillDNAInfo), 1 favourites ("FavesLabels", "FavesText",
  * cFEStateRiderBio::fillFavesInfo), 2 Q&A ("QNALabels", "QNAText", cFEStateRiderBio::fillQnAInfo) and 3 the bio
  * ("BIOAutoScrollText", cFEStateRiderBio::fillBioInfo). The page's objects are shown and the other pages' hidden
- * (cUIState_showObjSafe, cUIState_hideObjSafe); "vertical_dash" and "horizontal_dash" are shown on pages 0-1 and hidden
- * on 2-3. Any other value does nothing.
+ * (cUIState::showObjSafe, cUIState::hideObjSafe); "vertical_dash" and "horizontal_dash" are shown on pages 0-1 and
+ * hidden on 2-3. Any other value does nothing.
  */
 void cFEStateRiderBio::setupBioScreen()
 {
@@ -171,8 +171,8 @@ extern sNames_0CD8 D_0045E470;
  * Shows the picture objects of the rider in +0x48 (On Tour mCharID) and hides the other riders'.
  *
  * For each of the ten rider names in D_0045E470 ("moby", "kaori", ...) the object of that name and its "<name>_s"
- * companion (str_pct_s_s, "%s_s") are shown when the index equals +0x48 and hidden otherwise (cUIState_showObjSafe,
- * cUIState_hideObjSafe).
+ * companion (str_pct_s_s, "%s_s") are shown when the index equals +0x48 and hidden otherwise (cUIState::showObjSafe,
+ * cUIState::hideObjSafe).
  */
 void cFEStateRiderBio::setupCharPics()
 {
@@ -289,7 +289,7 @@ INCLUDE_ASM("fe/festateriderbio", fillBioInfo__16cFEStateRiderBio);
  *
  * The name is what cBECharacterInterface::getShortNameByCharacter() returns for the character ID at +0x48 (its character record, which
  * probably starts with the name; character interface, BE interface 2). The scroller's old lines are freed
- * (cUITextScroll_clearBuffer) before cUITextScroll_addUnicodeStringByID() sets the new string ID. Nothing happens when the object is missing.
+ * (cUITextScroll::clearBuffer) before cUITextScroll::addUnicodeStringByID() sets the new string ID. Nothing happens when the object is missing.
  */
 void cFEStateRiderBio::fillBioInfo()
 {

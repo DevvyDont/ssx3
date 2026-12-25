@@ -28,7 +28,7 @@
 
 #ifdef SKIP_ASM
 struct cUIScreen;
-int cUIScreen_getFrameByLabel(cUIScreen* screen, int hash) __asm__("cUIScreen_getFrameByLabel__FP9cUIScreeni");
+int cUIScreen_getFrameByLabel(cUIScreen* screen, int hash) __asm__("getFrameByLabel__9cUIScreenUi");
 #endif
 
 //100%
@@ -189,7 +189,7 @@ INCLUDE_ASM("fe/festatelodgeriderdetail", onWidgetMenu__24cFEStateLodgeRiderDeta
 /**
  * Answers the rider-details menu's events: 0x100 for the option and misc buttons (8, 9), else 0x101.
  *
- * cUIMenu_onInput() sends 6 for the next button, 7 for previous, 8 for option and 9 for misc. Bit 0x100 plays
+ * cUIMenu::onInput() sends 6 for the next button, 7 for previous, 8 for option and 9 for misc. Bit 0x100 plays
  * the selected item's feedback frame and bit 0 also plays its mSound[1], so a 0x100 answer leaves the button
  * silent.
  *

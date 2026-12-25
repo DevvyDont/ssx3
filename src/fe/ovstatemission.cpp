@@ -52,7 +52,7 @@ INCLUDE_ASM("fe/ovstatemission", onGainFocus__19cOVState_ENTERLODGEP8cUIState);
 /**
  * Tags the Yes / No items with their choice ids, then runs the base focus handling.
  *
- * "yes" gets miscData 0 and "no" 1, then cUIState_onGainFocus(self, pPrevState).
+ * "yes" gets miscData 0 and "no" 1, then cUIState::onGainFocus(self, pPrevState).
  *
  * @param pPrevState  the state that had the focus before (passed on)
  */
@@ -408,7 +408,7 @@ struct cUIScreen;
  *
  * Ignored for a null @p item. kONNEXT (select) on "yes_b" (misc data 0) puts the mission id (+0x9C) into
  * cWScriptMan_TheWScriptMan + 0x2A0, restarts it (cWScriptMan_restartLocalMission), pops this state from mpEngine's
- * state stack (cUIStateStack_pop), pops the pause-mode stack (cPauseState_Stack / cPauseState_StackIdx) into cPauseState_Flags and calls
+ * state stack (cUIStateStack::pop), pops the pause-mode stack (cPauseState_Stack / cPauseState_StackIdx) into cPauseState_Flags and calls
  * cSSXAudio::SetBigChallengeStarting on the audio object. On "info" (misc data 2) it opens overlay 29 (cOVStateManager_triggerOverlay) and
  * stays. kONPREV (back) first plays mpScreen's "TransitionOut_b" frame when it has one. kONPREV, and kONNEXT on any
  * other widget, then cancel the challenge (cWScriptMan_cancelLocalMission), pop the state and restore cPauseState_Flags

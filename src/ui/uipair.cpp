@@ -15,7 +15,7 @@ struct cUIThing;
 #endif
 
 //100%
-INCLUDE_ASM("ui/uipair", cUIPair_setUIData__FPv);
+INCLUDE_ASM("ui/uipair", setUIData__7cUIPairP13tUIBaseObject);
 #ifdef SKIP_ASM
 /**
  * Sets the pair's UI data using the base cUIThing::setUIData().
@@ -29,7 +29,7 @@ void cUIPair::setUIData(tUIBaseObject* pObj)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uipair", cUIPair_setActive);
+INCLUDE_ASM("ui/uipair", setActive__7cUIPairb);
 #ifdef SKIP_ASM
 /**
  * Marks a UI pair and both of its child objects as active or not.
@@ -51,7 +51,7 @@ void cUIPair::setActive(bool on)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uipair", cUIPair_setVisible);
+INCLUDE_ASM("ui/uipair", setVisible__7cUIPairi);
 #ifdef SKIP_ASM
 /**
  * Shows or hides a widget pair and both of its widgets.
@@ -73,7 +73,7 @@ void cUIPair::setVisible(int on)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uipair", cUIPair_setFocus);
+INCLUDE_ASM("ui/uipair", setFocus__7cUIPairi);
 #ifdef SKIP_ASM
 struct cUIThing;
 
@@ -124,7 +124,7 @@ void cUIPair::setFocus(int on)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uipair", cUIPair_traverseFlat);
+INCLUDE_ASM("ui/uipair", traverseFlat__7cUIPairP13cListOperator);
 #ifdef SKIP_ASM
 /**
  * Applies a list operator to the pair itself, without visiting its two child objects.
@@ -141,7 +141,7 @@ void* cUIPair::traverseFlat(cListOperator* pOperator)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uipair", cUIPair_traverseRecurse);
+INCLUDE_ASM("ui/uipair", traverseRecurse__7cUIPairP13cListOperator);
 #ifdef SKIP_ASM
 /**
  * Searches the pair and then its two widgets for the first one the operator accepts.
@@ -165,7 +165,7 @@ void* cUIPair::traverseRecurse(cListOperator* pOperator)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uipair", cUIPair_updateLocale);
+INCLUDE_ASM("ui/uipair", updateLocale__7cUIPair);
 #ifdef SKIP_ASM
 /**
  * Refreshes the localized text of both widgets of a pair.
@@ -184,7 +184,7 @@ void cUIPair::updateLocale()
 #endif
 
 //100%
-INCLUDE_ASM("ui/uipair", cUIPair_destroyPair);
+INCLUDE_ASM("ui/uipair", destroyPair__7cUIPair);
 #ifdef SKIP_ASM
 /**
  * Deletes both widgets of a pair and clears the pointers.
@@ -205,7 +205,7 @@ void cUIPair::destroyPair()
 #endif
 
 //100%
-INCLUDE_ASM("ui/uipair", cUIPair_onInput);
+INCLUDE_ASM("ui/uipair", onInput__7cUIPairPC8cUIInput);
 #ifdef SKIP_ASM
 struct cUIThing;
 
@@ -274,7 +274,7 @@ bool cUIPair::onInput(const cUIInput* in)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uipair", cUIPair_render2D);
+INCLUDE_ASM("ui/uipair", render2D__7cUIPairff);
 #ifdef SKIP_ASM
 /**
  * Draws both widgets of a pair at the pair's position plus the given offset.
@@ -296,7 +296,7 @@ void cUIPair::render2D(float x, float y)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uipair", cUIPair_update);
+INCLUDE_ASM("ui/uipair", update__7cUIPairUs);
 #ifdef SKIP_ASM
 /**
  * Updates the pair's animation for a frame, then both of its widgets.

@@ -172,7 +172,7 @@ INCLUDE_ASM("online/lobbyman", lobbyman_postEventToTopScreen);
 /**
  * Passes an event to the front end's top screen.
  *
- * When the front end exists, takes the top state of its UI engine's state stack (cUIStateStack_getTopState) and calls
+ * When the front end exists, takes the top state of its UI engine's state stack (cUIStateStack::getTopState) and calls
  * its handleEvent (virtual slot 24) with the event's type and the event. dispatchLobbyEvent calls it.
  *
  * @param event  the event

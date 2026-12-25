@@ -13,7 +13,7 @@
 #include "fe/festaterewards.h"
 
 //100%
-INCLUDE_ASM("ui/uigroup", cUIGroup_setUIData__FPv);
+INCLUDE_ASM("ui/uigroup", setUIData__8cUIGroupP13tUIBaseObject);
 #ifdef SKIP_ASM
 /**
  * Sets the group's UI data using the base cUIThing::setUIData().
@@ -27,7 +27,7 @@ void cUIGroup::setUIData(tUIBaseObject* pObj)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uigroup", cUIGroup_setFocus);
+INCLUDE_ASM("ui/uigroup", setFocus__8cUIGroupi);
 #ifdef SKIP_ASM
 /**
  * Gives or removes focus on a widget group and all of its children.
@@ -45,7 +45,7 @@ void cUIGroup::setFocus(int on)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uigroup", cUIGroup_getObjectByHashName);
+INCLUDE_ASM("ui/uigroup", getObjectByHashName__8cUIGroupUi);
 #ifdef SKIP_ASM
 /**
  * Finds a widget by name hash in a group: the group itself, or the first child (searched recursively) that
@@ -74,7 +74,7 @@ cUIThing* cUIGroup::getObjectByHashName(unsigned int id)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uigroup", cUIGroup_updateLocale);
+INCLUDE_ASM("ui/uigroup", updateLocale__8cUIGroup);
 #ifdef SKIP_ASM
 /**
  * Refreshes the localised text of every object in a UI group.
@@ -94,7 +94,7 @@ void cUIGroup::updateLocale()
 #endif
 
 //100%
-INCLUDE_ASM("ui/uigroup", cUIGroup_onInput);
+INCLUDE_ASM("ui/uigroup", onInput__8cUIGroupPC8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Offers an input to a group's children until one of them uses it; a disabled group (bit 5 of its flags)
@@ -114,7 +114,7 @@ bool cUIGroup::onInput(const cUIInput* pInput)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uigroup", cUIGroup_render3D);
+INCLUDE_ASM("ui/uigroup", render3D__8cUIGroupP16cUIRenderContext);
 #ifdef SKIP_ASM
 /**
  * Renders a group's children in 3D.
@@ -134,7 +134,7 @@ void cUIGroup::render3D(cUIRenderContext* pRenCon)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uigroup", cUIGroup_render2D);
+INCLUDE_ASM("ui/uigroup", render2D__8cUIGroupff);
 #ifdef SKIP_ASM
 /**
  * Draws a group's visible children at the group's position plus the given offset.
@@ -157,12 +157,12 @@ void cUIGroup::render2D(float x, float y)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uigroup", cUIGroup_update);
+INCLUDE_ASM("ui/uigroup", update__8cUIGroupUs);
 #ifdef SKIP_ASM
 /**
  * Updates every object in a UI group for a frame, then the group itself.
  *
- * Calls update (vtable slot 19) on each child in the group's list, then cUIThing_update() on the group.
+ * Calls update (vtable slot 19) on each child in the group's list, then cUIThing::update() on the group.
  *
  * @param ev  frame number (On Tour: FrameNum), passed to every update
  */

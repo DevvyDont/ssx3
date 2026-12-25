@@ -104,14 +104,14 @@ INCLUDE_ASM("fe/festatecredits", onGainFocus__15cFEStateCreditsP8cUIState);
  * Loads the credits text into the "TextScroll" widget, then gives the state focus.
  *
  * Keeps the widget at 0x5C (On Tour mpTextScroll), sets its width to 600, hides it (onRender2D() draws the
- * lines) and adds kT_CREDITS000 to kT_CREDITS167 by string ID (cUITextScroll_addUnicodeStringByID) with 006a, 006b and 074a,
+ * lines) and adds kT_CREDITS000 to kT_CREDITS167 by string ID (cUITextScroll::addUnicodeStringByID) with 006a, 006b and 074a,
  * leaving out 047-048, 081-086, 089, 146 and 149. Ends with cFEState::onGainFocus().
  *
  * @param pPrevState  the state that had focus before, passed on to cFEState::onGainFocus()
  */
 void cFEStateCredits::onGainFocus(cUIState* pPrevState)
 {
-    // "TextScroll" is the credits' text scroll (cUITextScroll_addUnicodeStringByID below)
+    // "TextScroll" is the credits' text scroll (cUITextScroll::addUnicodeStringByID below)
     cUITextScroll* textScroll =
         static_cast<cUITextScroll*>(mpScreen->getObjectByHashName(GetHashValue32("TextScroll")));
     mpTextScroll = textScroll;
@@ -177,7 +177,7 @@ void cFEStateCredits::onGainFocus(cUIState* pPrevState)
 //100%
 INCLUDE_ASM("fe/festatecredits", onRender2D__15cFEStateCredits);
 #ifdef SKIP_ASM
-extern "C" unsigned short* cUITextScroll_getStringByIndex(void* self, int idx);
+extern "C" unsigned short* getStringByIndex__13cUITextScrolli(void* self, int idx);
 
 
 
@@ -205,7 +205,7 @@ static inline void DrawText_185F40(char* vfont, unsigned short* s, float x, floa
  * Line spacing is the text scroll's font height x scale + 3; the first line and pixel offset come from the
  * scroll position (0x60). A line starting with '~' places the Dolby icon (0x58) there instead; '^' draws in
  * white at the scroll's scale, other lines in its colour at a scale 0.1 smaller. The position wraps from one
- * end to the other in the scroll direction (0x64). Ends with the base state render cUIState_onRender2D().
+ * end to the other in the scroll direction (0x64). Ends with the base state render cUIState::onRender2D().
  */
 void cFEStateCredits::onRender2D()
 {
@@ -239,7 +239,7 @@ void cFEStateCredits::onRender2D()
                 rem = -scroll % rows;
             for (int i = 0; i < count; i++)
             {
-                unsigned short* line = cUITextScroll_getStringByIndex(mpTextScroll, i + first);
+                unsigned short* line = getStringByIndex__13cUITextScrolli(mpTextScroll, i + first);
                 float frows = (float)rows;
                 if (line != 0)
                 {
@@ -308,7 +308,7 @@ INCLUDE_ASM("fe/festatecredits", onUpdate__15cFEStateCredits);
  * Scrolls the credits by one step, then runs the base UI state update.
  *
  * Adds the scroll speed (+0x64, which input moves between -8 and 8) to the scroll position (+0x60), then calls
- * cUIState_onUpdate().
+ * cUIState::onUpdate().
  */
 void cFEStateCredits::onUpdate()
 {
@@ -353,7 +353,7 @@ INCLUDE_ASM("fe/festatecredits", onWidgetMenu__15cFEStateCreditsP7cUIMenuUiUi);
 /**
  * Answers the credits menu's events: 0x100 for next, option and misc (6, 8, 9), 0x101 for the rest.
  *
- * cUIMenu_onInput() sends 6 for the next button, 7 for previous, 8 for option and 9 for misc. Bit 0x100 plays
+ * cUIMenu::onInput() sends 6 for the next button, 7 for previous, 8 for option and 9 for misc. Bit 0x100 plays
  * the selected item's feedback frame and bit 0 also plays its mSound[1], so a 0x100 answer leaves the button
  * silent.
  *

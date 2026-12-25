@@ -543,7 +543,7 @@ void cFEStateLobbyMenu::createRoom(const char* namePtr, char* channelName, const
 INCLUDE_ASM("fe/festatenetlobby", onNetEvent__17cFEStateLobbyMenuiPv);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" const char* cUIListBox_getCurrentAsciiText(void* a);
+extern "C" const char* getCurrentAsciiText__10cUIListBox(void* a);
 extern "C" void handleErrorEvent__17cFEStateLobbyMenuiPv(cFEStateLobbyMenu* self, int a1, void* a2);
 
 /**
@@ -568,7 +568,7 @@ int cFEStateLobbyMenu::onNetEvent(int msgId, void* data)
         int n = mpMenuRoomMenus->mpSelected->mMiscData;
         miSelectedChannel = n;
         if (n < 4) {
-            cBXString_operatorE1(&mszChannelName, cUIListBox_getCurrentAsciiText(mpChannelList[n]));
+            cBXString_operatorE1(&mszChannelName, getCurrentAsciiText__10cUIListBox(mpChannelList[n]));
         }
         rebuildChannelLists();
         restoreChannelSelections();
@@ -1002,12 +1002,12 @@ void cFEStateLobbyMenu::restoreChannelSelections()
 INCLUDE_ASM("fe/festatenetlobby", rebuildChannelLists__17cFEStateLobbyMenu);
 #ifdef SKIP_ASM
 // PORT: the data argument is an unsigned/handle value here (-1 as 0xFFFFFFFF)
-extern "C" int cUIListBox_addEntryByStringID_u(void* box, int id, unsigned int a2) __asm__("cUIListBox_addEntryByStringID");
+extern "C" int cUIListBox_addEntryByStringID_u(void* box, int id, unsigned int a2) __asm__("addEntryByStringID__10cUIListBoxUiPv");
 
 /**
  * Rebuilds the four channel room lists from LobbyMan's room list.
  *
- * Clears the four mpChannelList boxes (cUIListBox_deleteAllEntries). For each of LobbyMan's rooms (count LobbyMan::getnumrooms, name
+ * Clears the four mpChannelList boxes (cUIListBox::deleteAllEntries). For each of LobbyMan's rooms (count LobbyMan::getnumrooms, name
  * LobbyMan::getRoomNameAt) the name is split at its last '.': the part before it picks the channel by comparing
  * (strcmp) with cFEStateLobbyMenu::beginnerChannelName (list 0, beginner), cFEStateLobbyMenu::intermediateChannelName
  * (1, voice), cFEStateLobbyMenu::advancedChannelName (2, advanced) and cFEStateLobbyMenu::eliteChannelName (3, expert);

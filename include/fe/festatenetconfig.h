@@ -67,7 +67,7 @@ struct cFEStateNetConfig : public cFEStateNet {
     //       ctor(mem, mpEngine)); mpEngine + 0x18 = the state stack
     //   mpParentState: [U] cFEStateNet::onNestedChallengePopupEvent calls its slot 17 (onPopupEvent)
     //   mpScreen: [U] cUIEngine_addScreenByHashName result (onCreateScreen overrides),
-    //       cUIScreen_getObjectByHashName(mpScreen, ...) everywhere
+    //       cUIScreen::getObjectByHashName(mpScreen, ...) everywhere
     //   mUserNum: [R] cUIState ctor -1, then cFEStateNet::cFEStateNet stores 0 (sb)
     // cFEStateNet (fe/festatenet.h, 0x6D0)
     // --- cFEStateNetConfig
@@ -88,7 +88,7 @@ struct cFEStateNetConfig : public cFEStateNet {
     cUIThing* mpPairSettings;       // 0x6EC [U] widget "PairSettings"; enabled / disabled (its slot 8) by cFEStateNetConfig::showConfigLists and the popup
                                     //       handlers
     int unk_6F0;                    // 0x6F0 [R] 0 in the default constructor cFEStateNetConfig::cFEStateNetConfig only; no other access seen
-    cUIMenu* mpMenuConfig;          // 0x6F4 [R] 0; [U] widget "MenuConfig"; cFEStateNetConfig::showConfigLists cUIMenu_setSelectedByIndex(.., 0 / 1)
+    cUIMenu* mpMenuConfig;          // 0x6F4 [R] 0; [U] widget "MenuConfig"; cFEStateNetConfig::showConfigLists cUIMenu::setSelectedByIndex(.., 0 / 1)
     cUIThing* mpConfigRectangle;    // 0x6F8 [R] 0; [U] widget "configrectangle1"; cFEStateNetConfig::showConfigLists shows / hides it (slot 9)
     cUIThing* mpNoConfiguration;    // 0x6FC [R] 0; [U] widget "NoConfiguration"; cFEStateNetConfig::showConfigLists shows it when there is no
                                     //       configuration
@@ -181,7 +181,7 @@ struct cFEStateNetAccountMem : public cFEBlankPopup {
     //       ctor(mem, mpEngine)); mpEngine + 0x18 = the state stack
     //   mpParentState: [U] cFEStateNet::onNestedChallengePopupEvent calls its slot 17 (onPopupEvent)
     //   mpScreen: [U] cUIEngine_addScreenByHashName result (onCreateScreen overrides),
-    //       cUIScreen_getObjectByHashName(mpScreen, ...) everywhere
+    //       cUIScreen::getObjectByHashName(mpScreen, ...) everywhere
     //   mUserNum: [R] cUIState ctor -1, then cFEStateNet::cFEStateNet stores 0 (sb)
     // cFEStateNet (fe/festatenet.h, 0x6D0), cFEBlankPopup (fe/feblankpopup.h, no members)
     // --- cFEStateNetAccountMem

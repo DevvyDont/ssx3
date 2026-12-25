@@ -54,13 +54,13 @@ struct cFEStateOnlineCharacterSelect : public cFEStateNet {
     //       ctor(mem, mpEngine)); mpEngine + 0x18 = the state stack
     //   mpParentState: [U] cFEStateNet::onNestedChallengePopupEvent calls its slot 17 (onPopupEvent)
     //   mpScreen: [U] cUIEngine_addScreenByHashName result (onCreateScreen overrides),
-    //       cUIScreen_getObjectByHashName(mpScreen, ...) everywhere
+    //       cUIScreen::getObjectByHashName(mpScreen, ...) everywhere
     //   mUserNum: [R] cUIState ctor -1, then cFEStateNet::cFEStateNet stores 0 (sb)
     // cFEStateNet (fe/festatenet.h, 0x6D0)
     // --- cFEStateOnlineCharacterSelect
     cUIListBox* mpLBChallengerSelect; // 0x6D0 [U] onWidgetCreate cFEStateOnlineCharacterSelect::onWidgetCreate: widget "LBChallengerSelect" (10 rider
                                     //       names from cFEStateCharSelect_characterOrder), preset to the current rider; its value
-                                    //       (cUIListBox_getCurrentEntryData) is the picked rider in cFEStateOnlineCharacterSelect::onGainTransition / onWidgetEvent
+                                    //       (cUIListBox::getCurrentEntryData) is the picked rider in cFEStateOnlineCharacterSelect::onGainTransition / onWidgetEvent
                                     //       cFEStateOnlineCharacterSelect::onWidgetEvent
     int unk_6D4;                    // 0x6D4 no access seen
     int miConfirmCtrl;              // 0x6D8 [R] 0 (cFEStateOnlineCharacterSelect::cFEStateOnlineCharacterSelect); [U] onWidgetEvent cFEStateOnlineCharacterSelect::onWidgetEvent stores

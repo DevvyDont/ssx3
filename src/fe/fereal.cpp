@@ -401,8 +401,8 @@ static inline sFeGs* feDrawState(cPS2GraphicsMan* graphicsMan) { return (sFeGs*)
  * cMoviePlayer::asyncRender), it flips the frame (slot 20) and returns true. While cRealFE::mMovieList is non-zero it
  * draws a full-screen black quad in an orthographic viewport (slot 26) as a 4-vertex tri strip (slot 71). Otherwise it
  * sets the perspective from the camera (+0x10, +0x14, +0x18 to slot 25) and the view matrix (+0x50 to slot 34), draws
- * the scene with a fixed draw state (cUIEngine_render3D on the UI engine at +0xC, cFERiderManager::render on the rider
- * manager at +0xB0), then the UI (cUIEngine_render2D), flips the frame and calls cSSXAudio::Update on the audio object
+ * the scene with a fixed draw state (cUIEngine::render3D on the UI engine at +0xC, cFERiderManager::render on the rider
+ * manager at +0xB0), then the UI (cUIEngine::render2D), flips the frame and calls cSSXAudio::Update on the audio object
  * with 0.02.
  *
  * @return true when a frame was drawn, false when the renderer was not ready
@@ -534,7 +534,7 @@ extern unsigned int cBEOptionInterface_mOption[];
  * also makes the movie skippable (+0xB5AD8). While a movie plays it runs cMoviePlayer::asyncUpdate() and, when
  * skippable, ends it on a press of input 0x70 or 122 on either pad; when it ends the player is destroyed, +0xB5ADC is
  * set to 1 and, if no movie is left, cMusicSys::ResumeSong is called on the audio object (+0x118). Without a movie it
- * updates the UI engine (+0xC, cUIEngine_update; or sets +0x8 when SSXApp +0x4 is set), the camera at +0x10 (its
+ * updates the UI engine (+0xC, cUIEngine::update; or sets +0x8 when SSXApp +0x4 is set), the camera at +0x10 (its
  * virtual slot 3), cFEBoltFileManager::update on +0x1A70, the rider manager (+0xB0, cFERiderManager::update) and the
  * async file manager, and, when EnableOnline is set, the online members at +0xB5AB0 and +0xB5ABC and the lobby manager.
  */

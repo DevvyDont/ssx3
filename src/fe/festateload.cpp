@@ -103,14 +103,14 @@ bool cFEStateEventSelect::onGainTransition(bool on)
 //100%
 INCLUDE_ASM("fe/festateload", onGainFocus__19cFEStateEventSelectP8cUIState);
 #ifdef SKIP_ASM
-extern "C" void* cUIState_onGainFocus(void* self);
+extern "C" void* onGainFocus__8cUIStateP8cUIState(void* self);
 
 /**
- * Gives focus to the event select state: runs cUIState_onGainFocus(), then the map template's (+0x48) handler.
+ * Gives focus to the event select state: runs cUIState::onGainFocus(), then the map template's (+0x48) handler.
  */
 void cFEStateEventSelect::onGainFocus(cUIState*)
 {
-    cUIState_onGainFocus(this);
+    onGainFocus__8cUIStateP8cUIState(this);
     mMap.onGainFocus();
 }
 #endif
@@ -121,7 +121,7 @@ INCLUDE_ASM("fe/festateload", onDestroyScreen__19cFEStateEventSelect);
 /**
  * Destroys the event select state's screens, then tears down its map template (+0x48).
  *
- * After cUIState_onDestroyScreen(), cUITemplate_MAP::onDestroyScreen() unloads the template's async file, removes the PDA template
+ * After cUIState::onDestroyScreen(), cUITemplate_MAP::onDestroyScreen() unloads the template's async file, removes the PDA template
  * in map states 1, 3 and 4, and calls cSSXAudio::LeaveMapScreen() on the audio object with 0.
  */
 void cFEStateEventSelect::onDestroyScreen()
@@ -165,7 +165,7 @@ static inline void Opened1867A8(void* vself, void* item)
  *
  * Every event first goes to the embedded map template's handler, cUITemplate_MAP_onWidgetEvent() on +0x48. For kONNEXT
  * (accept) or 6 (back) that the template answers with 1: online (cFEStateNet::fePath == 1) it plays the screen's
- * "TransitionOut" frame and pops this state (cUIStateStack_pop() with count 1 on the engine's state stack, mpEngine
+ * "TransitionOut" frame and pops this state (cUIStateStack::pop() with count 1 on the engine's state stack, mpEngine
  * +0x18); otherwise it asks the engine's FE custom object for a state (cFECustom_getNextState(), slot 4, for 5;
  * cFECustom_getPrevState(), slot 5, for 6) with the widget's id (+0x18) and, when one comes back, calls handleEvent
  * (slot 24) with (1, 0) on the state at the custom object's +0x10, plays "TransitionOut" and pushes the new state.
@@ -261,7 +261,7 @@ INCLUDE_ASM("fe/festateload", onUpdate__19cFEStateEventSelect);
 /**
  * Per-frame update of the event select screen: the base UI state update, then the map template's.
  *
- * Calls cUIState_onUpdate() and then cUITemplate_MAP::onUpdate() on the template embedded at +0x48.
+ * Calls cUIState::onUpdate() and then cUITemplate_MAP::onUpdate() on the template embedded at +0x48.
  */
 void cFEStateEventSelect::onUpdate()
 {

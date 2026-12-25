@@ -30,9 +30,9 @@ extern sFlowState_865A8 gFlowState;
  * Gives an FE state focus and restores the selection of its first screen's "Menu" from the FE flow state.
  *
  * The index saved for the state's id (mHashName, 0xC) is read from the flow state (gFlowState, cFEFlowState::getValue)
- * and set with cUIMenu_setSelectedByIndex(); then cUIState_onGainFocus() runs.
+ * and set with cUIMenu::setSelectedByIndex(); then cUIState::onGainFocus() runs.
  *
- * @param pPrevState  the state that had focus before, passed on to cUIState_onGainFocus()
+ * @param pPrevState  the state that had focus before, passed on to cUIState::onGainFocus()
  */
 void cFEState::onGainFocus(cUIState* pPrevState)
 {

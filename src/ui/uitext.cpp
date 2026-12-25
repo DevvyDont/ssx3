@@ -22,7 +22,7 @@
 #include "util/bxps2memcard.h"
 
 //100%
-INCLUDE_ASM("ui/uitext", cUIText_cUIText);
+INCLUDE_ASM("ui/uitext", __7cUITextP9cUIScreenP8cUIThing);
 #ifdef SKIP_ASM
 
 struct cUIText_cUIText_sQuad {
@@ -37,8 +37,8 @@ extern cUIText_cUIText_sQuad gStaticColour;
  * Runs the cUIThing constructor (cUIThing_cUIThing) with the screen and parent, stores cUIText_vtbl, sets tAttrText's
  * shadow bit (bit 2) and clears bits 3-6 (unicode, static colour, disabled colour, ellipses), zeroes mNumLines,
  * mpLineOffset, mStringID, mpString, mStringSize and mLineSize, and copies the default colour gStaticColour into
- * mStaticColour and mDisabledColour. cUIScreen_createObjectByStruct calls it on a 0xBC-byte "UIText" allocation;
- * cUIText_cUIText1 is the default constructor.
+ * mStaticColour and mDisabledColour. cUIScreen::createObjectByStruct calls it on a 0xBC-byte "UIText" allocation;
+ * cUIText::cUIText1 is the default constructor.
  *
  * @param pScreen  the screen that owns the widget (On Tour pScreen)
  * @param pParent  the parent widget, or 0 (On Tour pParent)
@@ -58,7 +58,7 @@ cUIText::cUIText(cUIScreen* pScreen, cUIThing* pParent) : cUIThing(pScreen, pPar
 #endif
 
 //100%
-INCLUDE_ASM("ui/uitext", cUIText_setUIData);
+INCLUDE_ASM("ui/uitext", setUIData__7cUITextP13tUIBaseObject);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -97,7 +97,7 @@ void cUIText::setUIData(tUIBaseObject* pObj)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uitext", cUIText_getFont);
+INCLUDE_ASM("ui/uitext", getFont__7cUIText);
 #ifdef SKIP_ASM
 /**
  * Returns the font of the text widget's font slot from the UI engine's font interface.
@@ -117,7 +117,7 @@ cFont* cUIText::getFont()
 #endif
 
 //100%
-INCLUDE_ASM("ui/uitext", cUIText_updateLocale);
+INCLUDE_ASM("ui/uitext", updateLocale__7cUIText);
 #ifdef SKIP_ASM
 
 /**
@@ -147,7 +147,7 @@ void cUIText::updateLocale()
 #endif
 
 //100%
-INCLUDE_ASM("ui/uitext", cUIText_render2D);
+INCLUDE_ASM("ui/uitext", render2D__7cUITextff);
 #ifdef SKIP_ASM
 // The unit declares these with the string as int; bind pointer-typed views.
 extern "C" void usprintf(unsigned short* dst, unsigned short* fmt, unsigned short* str);
@@ -195,7 +195,7 @@ static inline int localeTextNumChar(cUILocaleInterface* loc)
  * Refreshes the string through updateLocale (slot 16) when there is none or the cached bit is clear. Picks
  * the static colour (static thing with use-static-colour set), the disabled colour (disabled thing with
  * use-disabled-colour set) or the normal colour, and adds a drop shadow when the shadow bit is set. Each line
- * is measured, placed by cUIThing_applyPivot and drawn 3 pixels below the last; with ellipses on and several lines,
+ * is measured, placed by cUIThing::applyPivot and drawn 3 pixels below the last; with ellipses on and several lines,
  * only the first line is drawn, followed by "...". When the engine's locale interface has mTextNumChar set (the
  * kDisplayNumChar display mode), every line is replaced by a row of 'W's as wide as the object.
  *
@@ -291,7 +291,7 @@ void cUIText::render2D(float x, float y)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uitext", cUIText_deleteText);
+INCLUDE_ASM("ui/uitext", deleteText__7cUIText);
 #ifdef SKIP_ASM
 /**
  * Frees the text object's string and line table and resets its line count.
@@ -313,7 +313,7 @@ void cUIText::deleteText()
 #endif
 
 //100%
-INCLUDE_ASM("ui/uitext", cUIText_getNumTextLines);
+INCLUDE_ASM("ui/uitext", getNumTextLines__7cUIText);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /**
@@ -347,7 +347,7 @@ char cUIText::getNumTextLines()
 #endif
 
 //100%
-INCLUDE_ASM("ui/uitext", cUIText_getAsciiString);
+INCLUDE_ASM("ui/uitext", getAsciiString__C7cUIText);
 #ifdef SKIP_ASM
 /**
  * Returns the text's string when the text is not flagged as Unicode.
@@ -366,7 +366,7 @@ const char* cUIText::getAsciiString() const
 #endif
 
 //100%
-INCLUDE_ASM("ui/uitext", cUIText_getUnicodeString);
+INCLUDE_ASM("ui/uitext", getUnicodeString__C7cUIText);
 #ifdef SKIP_ASM
 /**
  * Returns the text's string when the text is flagged as Unicode.
@@ -384,15 +384,15 @@ const unsigned short* cUIText::getUnicodeString() const
 }
 #endif
 
-extern "C" void cUIText_setAsciiStringPrivate(cUIText* self, const char* str);
+extern "C" void setAsciiStringPrivate__7cUITextPCc(cUIText* self, const char* str);
 
 //100%
-INCLUDE_ASM("ui/uitext", cUIText_setAsciiString__FP7cUITextPCc);
+INCLUDE_ASM("ui/uitext", setAsciiString__7cUITextPCc);
 #ifdef SKIP_ASM
 /**
  * Replaces the text with an ASCII string, detaching it from any localised string ID.
  *
- * Clears mStringID, then calls cUIText_setAsciiStringPrivate(), which converts @p str to UCS-2 and stores it
+ * Clears mStringID, then calls cUIText::setAsciiStringPrivate(), which converts @p str to UCS-2 and stores it
  * (strings of 511 or more characters are ignored).
  *
  * @param str  NUL-terminated ASCII text
@@ -405,15 +405,15 @@ void cUIText::setAsciiString(const char* str)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uitext", cUIText_setAsciiStringPrivate);
+INCLUDE_ASM("ui/uitext", setAsciiStringPrivate__7cUITextPCc);
 #ifdef SKIP_ASM
-extern "C" void cUIText_setUnicodeStringPrivate(cUIText* self, const unsigned short* str);
+extern "C" void setUnicodeStringPrivate__7cUITextPCUs(cUIText* self, const unsigned short* str);
 
 /**
  * Sets a text object's string from an ASCII string.
  *
  * Marks the text cached (setCached(1), slot 5) and not Unicode (setUnicode(0), slot 24), then converts the
- * string to UCS-2 and stores it with cUIText_setUnicodeStringPrivate(). A string of 0x200 characters or more
+ * string to UCS-2 and stores it with cUIText::setUnicodeStringPrivate(). A string of 0x200 characters or more
  * is ignored.
  *
  * @param str  the ASCII string
@@ -431,7 +431,7 @@ void cUIText::setAsciiStringPrivate(const char* str)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uitext", cUIText_setUnicodeStringWrap);
+INCLUDE_ASM("ui/uitext", setUnicodeStringWrap__7cUITextPCUs);
 #ifdef SKIP_ASM
 extern "C" void USTR_copy(unsigned short* dst, const unsigned short* src);
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
@@ -441,7 +441,7 @@ extern "C" void USTR_copy(unsigned short* dst, const unsigned short* src);
  *
  * Copies the string, then walks it adding up character widths (scaled by mScale.x); when a line gets wider
  * than mSize.x, the last space is replaced by a carriage return. Doubled line-break markers reset the line
- * width. The result goes to cUIText_setUnicodeStringPrivate(). Nothing happens when the text has no font.
+ * width. The result goes to cUIText::setUnicodeStringPrivate(). Nothing happens when the text has no font.
  *
  * @param str  the UCS-2 string
  */
@@ -485,12 +485,12 @@ void cUIText::setUnicodeStringWrap(const unsigned short* str)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uitext", cUIText_setUnicodeString);
+INCLUDE_ASM("ui/uitext", setUnicodeString__7cUITextPCUs);
 #ifdef SKIP_ASM
 /**
  * Replaces the text with a UCS-2 string, detaching it from any localised string ID.
  *
- * Clears mStringID, then calls cUIText_setUnicodeStringPrivate() to copy @p str and split it into lines.
+ * Clears mStringID, then calls cUIText::setUnicodeStringPrivate() to copy @p str and split it into lines.
  *
  * @param str  NUL-terminated UCS-2 text
  */
@@ -502,7 +502,7 @@ void cUIText::setUnicodeString(const unsigned short* str)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("ui/uitext", cUIText_setUnicodeStringPrivate);
+INCLUDE_ASM("ui/uitext", setUnicodeStringPrivate__7cUITextPCUs);
 #ifdef SKIP_ASM
 /**
  * Stores a copy of a UCS-2 string in a text object and splits it into lines.
@@ -554,7 +554,7 @@ void cUIText::setUnicodeStringPrivate(const unsigned short* str)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uitext", cUIText_setUnicodeStringByID__FP7cUITexti);
+INCLUDE_ASM("ui/uitext", setUnicodeStringByID__7cUITextUi);
 #ifdef SKIP_ASM
 /**
  * Makes a text widget show a localised string, given the string's id.
@@ -571,14 +571,14 @@ void cUIText::setUnicodeStringByID(unsigned int id)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uitext", cUIText_getTextExtent);
+INCLUDE_ASM("ui/uitext", getTextExtent__7cUITextP8t3Vector);
 #ifdef SKIP_ASM
 /**
  * Returns the size of a UI text's string at its font and scale.
  *
  * Refreshes the text first (virtual slot 16) when it has no string (+0xB4) or bit 2 of +0x14 is clear; then measures
- * the string with cFont::textExtent1 using cUIText_getFont and mScale and returns the measured tRect's W and H as x and
- * y. Without a string or font it returns t3vect_Zero. cFEStateUberTrick::updateTrickMenu uses it to size
+ * the string with cFont::textExtent1 using cUIText::getFont and mScale and returns the measured tRect's W and H as x
+ * and y. Without a string or font it returns t3vect_Zero. cFEStateUberTrick::updateTrickMenu uses it to size
  * the trick menu.
  *
  * @param out  receives the size (x, y)
@@ -602,12 +602,12 @@ void cUIText::getTextExtent(t3Vector* out)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uitext", cUIText_getNumLinesOfString);
+INCLUDE_ASM("ui/uitext", getNumLinesOfString__7cUIText);
 #ifdef SKIP_ASM
 /**
  * Returns a UI text's line count (+0xA8), refreshing the text first (virtual slot 16) when needed.
  *
- * The refresh condition is the one cUIText_getTextExtent uses. Nothing in the retail code references it.
+ * The refresh condition is the one cUIText::getTextExtent uses. Nothing in the retail code references it.
  *
  * @return the number of lines
  */

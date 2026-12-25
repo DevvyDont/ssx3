@@ -594,7 +594,7 @@ cUIVector::~cUIVector()
 #endif
 
 //100%
-INCLUDE_ASM("ui/uivector", cUIVector_setColour);
+INCLUDE_ASM("ui/uivector", setColour__9cUIVectorRC5tARGB);
 #ifdef SKIP_ASM
 /**
  * Sets a UI vector shape's colour, also recolouring every vertex.
@@ -625,7 +625,7 @@ void cUIVector::setColour(const tARGB& colour)
 // Flag words at cUIVector + 0x14 and + 0x74. The setters take an int and store it into a
 // bool bitfield: that int->bool conversion is the `sltu` in their asm.
 //100%
-INCLUDE_ASM("ui/uivector", cUIVector_setUIData);
+INCLUDE_ASM("ui/uivector", setUIData__9cUIVectorP13tUIBaseObject);
 #ifdef SKIP_ASM
 // The vertex arrays' element types: the real records with the empty constructors retail's new[] runs per element,
 // allocated through the tagged operator_new__FUi.
@@ -685,12 +685,12 @@ void cUIVector::setUIData(tUIBaseObject* pUIBase)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uivector", cUIVector_setChannelData);
+INCLUDE_ASM("ui/uivector", setChannelData__9cUIVectorUsf);
 #ifdef SKIP_ASM
 /**
  * Sets one animated channel of a UI vector shape.
  *
- * Channels below kUIChannel_FirstVertex (21) go to cUIThing_setChannelData(). Higher channels address vertex data,
+ * Channels below kUIChannel_FirstVertex (21) go to cUIThing::setChannelData(). Higher channels address vertex data,
  * kVertexChannels (nine) per vertex: x, y, z, u, v and the four colour components in tARGB order. Does nothing at all,
  * even for base channels, while the shape has no vertex positions; vertex channels past the last vertex are ignored.
  *
@@ -726,12 +726,12 @@ void cUIVector::setChannelData(unsigned short key, float data)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uivector", cUIVector_setChannelDataKCP);
+INCLUDE_ASM("ui/uivector", setChannelDataKCP__9cUIVectorUiPs);
 #ifdef SKIP_ASM
 /**
  * Applies a list of keyframed (channel, value) pairs to a UI vector shape.
  *
- * Vertex channels (21 and up) set position or colour like cUIVector_setChannelData() (no UVs). Base channels
+ * Vertex channels (21 and up) set position or colour like cUIVector::setChannelData() (no UVs). Base channels
  * are handled here: 0/1 position, 6/7 size, 9/10 scale in percent, 12 the 6-bit attribute field at bits 13-18
  * (mPivot in On Tour's tAttrThing), 13-16 the colour components divided by 255. Nothing happens while the
  * shape has no vertex positions.
@@ -782,7 +782,7 @@ void cUIVector::setChannelDataKCP(unsigned int n, short* keys)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uivector", cUIVector_render2D);
+INCLUDE_ASM("ui/uivector", render2D__9cUIVectorff);
 #ifdef SKIP_ASM
 // PORT: fptoui is libgcc's __fixunssfsi (float -> unsigned); called by its address name.
 
@@ -872,7 +872,7 @@ void cUIVector::render2D(float x, float y)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uivector", cUIVector_update);
+INCLUDE_ASM("ui/uivector", update__9cUIVectorUs);
 #ifdef SKIP_ASM
 /**
  * Advances a UI vector shape's animation, if it has one, to a frame.
@@ -932,7 +932,7 @@ void cUIVector::getSize(t3Vector* out)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uivector", cUIVector_setSize);
+INCLUDE_ASM("ui/uivector", setSize__9cUIVectorRC8t3Vector);
 #ifdef SKIP_ASM
 /**
  * Sets a UI vector's size, rebuilding its corners when it is a four-vertex quad.

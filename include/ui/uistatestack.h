@@ -22,31 +22,30 @@ struct cUIStateStack {
     cList mStack;                   // 0x000 [O]
     cList mExplicitStack;           // 0x01C [O]
 
-    // Methods bound to their retail symbols by asm labels.
-    bool enableState(char id) __asm__("cUIStateStack_enableState");
-    bool checkForState(char id) __asm__("cUIStateStack_checkForState");
-    void render2D() __asm__("cUIStateStack_render2D");
-    int updateLoop() __asm__("cUIStateStack_updateLoop");
-    void update() __asm__("cUIStateStack_update");
-    cUIState* pop(int count) __asm__("cUIStateStack_pop");
-    void pop1(cUIState* node) __asm__("cUIStateStack_pop1");
-    void pushExplicit(cUIState* state) __asm__("cUIStateStack_pushExplicit");
-    void push(cUIState* pPushState) __asm__("cUIStateStack_push");
-    void pushPopup(cUIState* pPushState) __asm__("cUIStateStack_pushPopup");
-    void pushSpecial(cUIState* pPushState, bool bEnable, bool bDestroyCurrent) __asm__("cUIStateStack_pushSpecial");
-    void pushCheck(cUIState* pPushState) __asm__("cUIStateStack_pushCheck");
-    void setVisibleToChain(cUIState* state, bool on, bool last) __asm__("cUIStateStack_setVisibleToChain");
-    void purgeNormalStates() __asm__("cUIStateStack_purgeNormalStates");
-    void destroyStates() __asm__("cUIStateStack_destroyStates");
-    cUIState* findState(unsigned int id) __asm__("cUIStateStack_findState");
-    void* getCurrentState() __asm__("cUIStateStack_getCurrentState");
-    void* getTopState() __asm__("cUIStateStack_getTopState");
-    void render3D() __asm__("cUIStateStack_render3D__FPv");
+    bool enableState(char id);
+    bool checkForState(char id);
+    void render2D();
+    int updateLoop();
+    void update();
+    cUIState* pop(int count);
+    void pop1(cUIState* node);
+    void pushExplicit(cUIState* state);
+    void push(cUIState* pPushState);
+    void pushPopup(cUIState* pPushState);
+    void pushSpecial(cUIState* pPushState, bool bEnable, bool bDestroyCurrent);
+    void pushCheck(cUIState* pPushState);
+    void setVisibleToChain(cUIState* state, bool on, bool last);
+    void purgeNormalStates();
+    void destroyStates();
+    cUIState* findState(unsigned int id);
+    void* getCurrentState();
+    void* getTopState();
+    void render3D();
 
     // Destructor (g++ 2.95's symbol _$_13cUIStateStack): defined as the C function cUIStateStack__cUIStateStack in
     // ui/uistatestack.cpp, which inlines ~cList for both members (a real one cannot match the member at +0x1C).
     ~cUIStateStack();
-    cUIState* popToFloor() __asm__("cUIStateStack_popToFloor");
+    cUIState* popToFloor();
 };
 
 CHECK_OFFSET(cUIStateStack, mStack, 0x000);

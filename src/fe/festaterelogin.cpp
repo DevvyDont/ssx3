@@ -71,7 +71,7 @@ struct cUIText;
 
 /**
  * Fills in the relogin screen's text: the widget named "TextReconnecting" (hash at +0x38) gets the localised
- * "kT_POPUPCMNReconnecting" string (cUIText_setUnicodeStringByID).
+ * "kT_POPUPCMNReconnecting" string (cUIText::setUnicodeStringByID).
  *
  * @param pWidget  the widget being created
  */
@@ -158,7 +158,7 @@ extern "C" void* lobbyman_getConnMan();
  *
  * Every event goes to cFEStateNet::onPopupEvent first. On 0xF (first option) or 20 (back) it then runs cUIStateStack_popToState on
  * the state stack (mpEngine + 0x18), sets bit 0x80 in the current state's mAttrState (+0x1C,
- * cUIStateStack_getCurrentState), logs out of the online services (cConnMan::disconnect on lobbyman_getConnMan(), no error) and
+ * cUIStateStack::getCurrentState), logs out of the online services (cConnMan::disconnect on lobbyman_getConnMan(), no error) and
  * pushes a new cFEStateNetConfig (2332 bytes) through cFEStateNet::pushState. Popup handler slot (+0x10C) of
  * cFEStateRelogin_vtbl.
  *

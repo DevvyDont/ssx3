@@ -637,7 +637,7 @@ void cFEStateNetConfig::onCardErrorPopupEvent(cUIState* popup, unsigned int even
 INCLUDE_ASM("fe/festatenetconfig", loadConfigs__17cFEStateNetConfig);
 #ifdef SKIP_ASM
 extern "C" void reportLoadResult__17cFEStateNetConfigi(cFEStateNetConfig* self, int err);
-extern "C" void* cUIListBox_getFont(void* box);
+extern "C" void* getFont__10cUIListBox(void* box);
 // the 'netw'/'list' reply buffer filled by cCommSystem_netConnQuery (10 entries of 0x100 bytes, count in cCommSystem_mNumNetConn)
 struct sNetEntry_4CD8 { int f0; char name4[0x3E]; char name42[0xBE]; };
 extern sNetEntry_4CD8 cCommSystem_mNetConns[10];
@@ -700,7 +700,7 @@ void cFEStateNetConfig::loadConfigs()
             int len;
             if (miNumSettings >= 2) {
                 len = sprintf(buf, "%d: ", i + 1);
-                w = pos.X - ((cFont*)cUIListBox_getFont(mpLBSettings))->textExtent(buf, &size, 1, scale.x, scale.y);
+                w = pos.X - ((cFont*)getFont__10cUIListBox(mpLBSettings))->textExtent(buf, &size, 1, scale.x, scale.y);
             } else {
                 w = pos.X;
                 len = 0;
@@ -709,7 +709,7 @@ void cFEStateNetConfig::loadConfigs()
             char* rec = cCommSystem_mNetConns[i].name4;
             _Utf8DecodeStringToUCS2(name, 0x40, nm);
             UIAsciiToUnicode(line, buf);
-            ((cFont*)cUIListBox_getFont(mpLBSettings))->textSmartLimit1(scale.x, w, name, line + len, 0x40 - len);
+            ((cFont*)getFont__10cUIListBox(mpLBSettings))->textSmartLimit1(scale.x, w, name, line + len, 0x40 - len);
             mpLBSettings->addEntryByUnicodeString(line, i + 20);
             if (strcmp(cFEStateNetConfig::ethernetDeviceName, rec) == 0) {
                 mpLBAdapters->addEntryByAsciiString(rec, i + 0x1E);
@@ -764,7 +764,7 @@ INCLUDE_ASM("fe/festatenetconfig", showConfigLists__17cFEStateNetConfigi);
 /**
  * Switches the network-configuration screen between the configuration lists and "NoConfiguration".
  *
- * @p configCount <= 0: clears both list boxes (cUIListBox_deleteAllEntries), makes mpLBSettings, mpLBAdapters and mpPairSettings static, hides
+ * @p configCount <= 0: clears both list boxes (cUIListBox::deleteAllEntries), makes mpLBSettings, mpLBAdapters and mpPairSettings static, hides
  * the lists and mpConfigRectangle, shows mpNoConfiguration (colour gStaticColour) and selects row 0 of mpMenuConfig.
  * Otherwise the reverse, selecting row 1.
  *
@@ -804,7 +804,7 @@ INCLUDE_ASM("fe/festatenetconfig", rescanConfigs__17cFEStateNetConfigi);
  * Restarts the network-configuration scan: clears the lists and checks the card in slot 1 again.
  *
  * Selects row 0 of mpMenuConfig, sets cFEStateNetConfig::cardDevice to 0 and miResult to 1, clears mpLBAdapters and
- * mpLBSettings (cUIListBox_deleteAllEntries), shows the "checking" popup for slot 1
+ * mpLBSettings (cUIListBox::deleteAllEntries), shows the "checking" popup for slot 1
  * (cFEStateNetConfig::showCheckingCardPopup) and sets miState 1.
  *
  * @param ignored  unused
@@ -1269,7 +1269,7 @@ static inline unsigned short* Loc1B5E28(char* name)
 /**
  * Handles online events on the network-configuration screen (cFEStateNetConfig's vtable entry 31).
  *
- * 261 pops the top state (cUIStateStack_pop(mpEngine + 0x18, 1)) when bit 1 or 2 of mAttrState is set. 277 and 278
+ * 261 pops the top state (cUIStateStack::pop(mpEngine + 0x18, 1)) when bit 1 or 2 of mAttrState is set. 277 and 278
  * (connection errors) with a non-zero code (+0x8) show an OK popup (id 2076) whose text is a new heap copy in
  * mpustrPopupText (the old one is freed): cFEStateNet::getNetErrorText's text for the code, or, when it has none,
  * "kT_POPUP200WarningProblemISP". The "kT_POPUP200WarningCommProblem" chosen for '-dev', '-ath', '-cfg', '-ini', '-dif'
@@ -2127,7 +2127,7 @@ static inline unsigned short* Loc1B70D0(char* name)
  * "kT_POPUPTITLEDeleteAccount" Yes/No (id 22). 22: deletes (func_00265E20, "kT_MEMDeletingPS2"). 25:
  * "kT_MEMOVDamagedDataPS2" Yes/No (id 26). 26: func_00265E20 with the saving text. 27: like 16 without the space check.
  * 3, 9, 15, 17, 23 (after copying the names) and 28 show the result popup cFEStateNetAccountMem::showErrorPopup for miError. 4, 10, 18, 24, 29
- * pop this popup (cUIStateStack_pop). 8, 22 and 26 jump to 9, 23 and 28 when mbCardError is set; mbCardBusy is 1 while
+ * pop this popup (cUIStateStack::pop). 8, 22 and 26 jump to 9, 23 and 28 when mbCardError is set; mbCardBusy is 1 while
  * a request runs. 0, 5, 11 and 19 clear mbCardError and mbCardBusy, 2 only mbCardBusy. The Yes/No popups' ids are the
  * next step (default option 1).
  *

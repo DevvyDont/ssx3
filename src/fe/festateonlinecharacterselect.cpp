@@ -73,7 +73,7 @@ extern "C" void* __29cFEStateOnlineCharacterSelectP9cUIEngine(cFEStateOnlineChar
         cUIEngine* a1);
 void func_001A94D8(void* self);
 extern int cFEStateChallengePopup_raceSetup;
-extern "C" void cUIListBox_setCurrentEntryByIndex(void* self, int a1);
+extern "C" void setCurrentEntryByIndex__10cUIListBoxi(void* self, int a1);
 extern "C" unsigned char cUIListBox_addEntryByAsciiString(void* self, const char* text, int data);
 #endif
 
@@ -228,7 +228,7 @@ void cFEStateOnlineCharacterSelect::onWidgetCreate(cUIThing* pWidget)
         box->setVisible(1);
         int id = ((cBENewPlayerInterface*)SSXApp->BE->getInterface(1))->getPlayerCharID(0);
         miCharID = id;
-        cUIListBox_setCurrentEntryByIndex(text, (unsigned char)findOnlineCharacterRow(id));
+        setCurrentEntryByIndex__10cUIListBoxi(text, (unsigned char)findOnlineCharacterRow(id));
         mpLBChallengerSelect = box;
         box->setUseStaticColour(true);
     } else if (IsHash_001B10F8(text->mHashName, "TextOpponentSelect")) {
@@ -582,7 +582,7 @@ extern char str_0RightAttribute[];
  * cBENetworkInterface_networkOpt.oppCharacterAttributes); the left side uses 40 for each in
  * a ranked game (cBENetworkInterface_networkOpt.bIsRankedGame), else player 0's attributes for this rider (cBEStatInterface::getHumanSpeed .. cBEStatInterface::getHumanStability). Attribute i
  * goes to "<i>RightValue" / "<i>LeftValue" as value / 5 (made visible) and to the progress bar "<i>RightAttribute" /
- * "<i>LeftAttribute" (mNumValues 55, cUIProgress_setValue). The widget names are built by writing the digit into those
+ * "<i>LeftAttribute" (mNumValues 55, cUIProgress::setValue). The widget names are built by writing the digit into those
  * shared string globals.
  *
  * @param index  the rider id (0-29)

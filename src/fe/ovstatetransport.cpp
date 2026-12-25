@@ -82,15 +82,16 @@ bool cOVState_TRANSPORT::onGainTransition(bool on)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/ovstatetransport", onGainFocus__18cOVState_TRANSPORTP8cUIState);
 #ifdef SKIP_ASM
-extern "C" void cUIState_onGainFocus(void* self);
+extern "C" void onGainFocus__8cUIStateP8cUIState(void* self);
 
 /**
- * Transport overlay's gain-focus hook: runs cUIState_onGainFocus, then cUITemplate_MAP::onGainFocus for the template at
+ * Transport overlay's gain-focus hook: runs cUIState::onGainFocus, then cUITemplate_MAP::onGainFocus for the template
+ * at
  * +0x9C.
  */
 void cOVState_TRANSPORT::onGainFocus(cUIState*)
 {
-    cUIState_onGainFocus(this);
+    onGainFocus__8cUIStateP8cUIState(this);
     mMap.onGainFocus();
 }
 #endif
@@ -118,7 +119,7 @@ INCLUDE_ASM("fe/ovstatetransport", onWidgetEvent__18cOVState_TRANSPORTP8cUIThing
  * Transport overlay's widget handler: when the map template reports a pick (cUITemplate_MAP_onWidgetEvent returns 1),
  * closes the overlay.
  *
- * Then pops one state from mpEngine's state stack (cUIStateStack_pop, On Tour cUIStateStack::pop) and sets mode 7 plus the
+ * Then pops one state from mpEngine's state stack (cUIStateStack::pop, On Tour cUIStateStack::pop) and sets mode 7 plus the
  * pending-delete bit in mAttrState (bits 8-13 = 7, bit 7 set). The template call gets the template (+0x9C) and the
  * widget and event, passed on.
  *

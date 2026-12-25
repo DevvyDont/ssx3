@@ -664,7 +664,7 @@ extern "C" void GetMessage__17cMCOverlayManagerPv(void*, unsigned short*, int);
  * The memory-card state's override of vtable slot +0xD4 (cFEMemCard::displayStatus in the base vtable). When the
  * manager's mState is a load state (kMCOverlay_LoadStart..LoadDoneWait) or a check state (kMCOverlay_CheckCardsWait,
  * CheckCards, ReadingCard, InitCardsCheck..InitFileCheckDevice), it fetches the message (cMCOverlayManager::GetMessage,
- * 800 chars), word-wraps it into the object (cUIText_setUnicodeStringWrap) and shows it (slot 9 with 1); otherwise it
+ * 800 chars), word-wraps it into the object (cUIText::setUnicodeStringWrap) and shows it (slot 9 with 1); otherwise it
  * hides the object (slot 9 with 0). The object is used without a null check.
  */
 void cFEStateMemCard::displayStatus()
@@ -695,7 +695,7 @@ INCLUDE_ASM("fe/festatememcard", startProfileRead__15cFEStateMemCard);
 #ifdef SKIP_ASM
 // PORT: callers pass more args than the unit's declarations of these take.
 extern "C" void cMCOverlayManager_getFileName_r(void* self, int mode, void* buf, int size) __asm__("getFileName__17cMCOverlayManageriPvi");
-extern "C" void cUIThing_playAnimation(void* obj, void* anim, int a, int b, int c);
+extern "C" void playAnimation__8cUIThingPvUcUs(void* obj, void* anim, int a, int b, int c);
 
 
 /**
@@ -743,7 +743,7 @@ void cFEStateMemCard::startProfileRead()
         cUIAnimationBank* bank = &cFEStateMemCard_mInstance_86F90->mpEngine->mAnimBank;
         void* anim = bank->getAnimationByHashName(GetHashValue32("@loadanim"));
         if (anim)
-            cUIThing_playAnimation(obj, anim, 9, 0, 0);
+            playAnimation__8cUIThingPvUcUs(obj, anim, 9, 0, 0);
     }
 }
 #endif
@@ -781,7 +781,7 @@ void cFEStateMemCard::startSettingsRead()
         cUIAnimationBank* bank = &cFEStateMemCard_mInstance_86F90->mpEngine->mAnimBank;
         void* anim = bank->getAnimationByHashName(GetHashValue32("@loadanim"));
         if (anim)
-            cUIThing_playAnimation(obj, anim, 9, 0, 0);
+            playAnimation__8cUIThingPvUcUs(obj, anim, 9, 0, 0);
     }
     ((cFEMemCard*)cFEStateMemCard_mInstance_2)->SetLoadPressed(true);
     cFEStateMemCard_mInstance_86F90->mIsProcessing = 1;
@@ -863,7 +863,7 @@ INCLUDE_ASM("fe/festatememcard", onInputBegin__15cFEStateMemCardP8cUIInput);
 /**
  * Leaves controller input to the memory-card state's screens.
  *
- * The base UI update cUIState_onUpdate() hands the input on to the state's screens when this returns 0.
+ * The base UI update cUIState::onUpdate() hands the input on to the state's screens when this returns 0.
  *
  * @return always 0 (input not consumed)
  */

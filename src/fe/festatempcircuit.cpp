@@ -67,20 +67,20 @@ void cFEStateMPCircuit::onWidgetCreate(cUIThing*)
 INCLUDE_ASM("fe/festatempcircuit", onGainFocus__17cFEStateMPCircuitP8cUIState);
 #ifdef SKIP_ASM
 struct cUIScreen;
-extern "C" char* cUIListBox_getCurrentAsciiText(void* self);
+extern "C" char* getCurrentAsciiText__10cUIListBox(void* self);
 
 /**
  * Plays the screen frame named after the list box's current entry, then gives the state focus.
  *
  * cFEStateMPCircuit::updateWidget() is empty in this build.
  *
- * @param pPreSt  the state that had focus before (On Tour pPreSt), passed on to cUIState_onGainFocus()
+ * @param pPreSt  the state that had focus before (On Tour pPreSt), passed on to cUIState::onGainFocus()
  */
 void cFEStateMPCircuit::onGainFocus(cUIState* pPreSt)
 {
     void* obj = mpScreen->getObjectByHashName(GetHashValue32("ListBox"));
     if (obj != 0) {
-        int frame = mpScreen->getFrameByLabel(GetHashValue32(cUIListBox_getCurrentAsciiText(obj)));
+        int frame = mpScreen->getFrameByLabel(GetHashValue32(getCurrentAsciiText__10cUIListBox(obj)));
         if (frame != cUIScreen::kNoFrame) {
             mpScreen->playFrame(frame, 1);
         }
@@ -126,7 +126,7 @@ void cFEStateMPCircuit::onWidgetEvent(cUIThing* item, unsigned int msg)
         break;
     }
     case cUIState::kONCHANGE: {
-        int frame = mpScreen->getFrameByLabel(GetHashValue32(cUIListBox_getCurrentAsciiText(item)));
+        int frame = mpScreen->getFrameByLabel(GetHashValue32(getCurrentAsciiText__10cUIListBox(item)));
         if (frame != cUIScreen::kNoFrame) {
             mpScreen->playFrame(frame, 1);
         }

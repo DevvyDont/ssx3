@@ -201,7 +201,7 @@ INCLUDE_ASM("fe/ovstatepause", onGainFocus__21cOVTemplate_PauseMenuP8cUIState);
 /**
  * Recolours the pause menu rows for focus (selected or not, enabled or disabled), then gives the state focus.
  *
- * @param pPrevState  the state that had focus before, passed on to cUIState_onGainFocus()
+ * @param pPrevState  the state that had focus before, passed on to cUIState::onGainFocus()
  */
 void cOVTemplate_PauseMenu::onGainFocus(cUIState* pPrevState)
 {
@@ -314,7 +314,7 @@ INCLUDE_ASM("fe/ovstatepause", onDestroyScreen__21cOVTemplate_PauseMenu);
  * Destroys the pause menu's screens: forgets its playing screen animation (+0xC4), then runs
  * cOVState::onDestroyScreen().
  *
- * The pointer at +0xC4 holds the result of cUIScreen_playFrame() while a frame animation plays.
+ * The pointer at +0xC4 holds the result of cUIScreen::playFrame() while a frame animation plays.
  */
 void cOVTemplate_PauseMenu::onDestroyScreen()
 {
@@ -690,7 +690,7 @@ void cOVState_PAUSE_ONLINE::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/ovstatepause", onCreateScreen__22cOVState_PAUSE_OPTIONS);
 #ifdef SKIP_ASM
-extern "C" int cUIListBox_addEntryByStringID(void* box, int id, int idx);
+extern "C" int addEntryByStringID__10cUIListBoxUiPv(void* box, int id, int idx);
 extern "C" void sprintf1(unsigned short* dst, unsigned short* fmt, ...);
 
 // The pause-options settings word (same layout as cOVState_PAUSE_OPTIONS::onWidgetEvent's view). Member names are
@@ -777,7 +777,7 @@ static inline cGameViewMan* views_PO()
  * In a network game the EA Talk widgets (EATalkPair, EATalk, EATalksl) are shown and made selectable, and the
  * voice slider (0..10) is loaded from cVoipMan::getVoiceLevel's level / 10, calling cVoipMan::turnVoiceOff below level 10, else
  * cVoipMan::turnVoiceOn (probably voice off / on); otherwise EATalk is hidden and made static in its static colour.
- * setStatic / setUseStaticColour are vtable slots 8 / 25 (cUIThing_setStatic / cUIText_setUseStaticColour).
+ * setStatic / setUseStaticColour are vtable slots 8 / 25 (cUIThing::setStatic / cUIText::setUseStaticColour).
  */
 void cOVState_PAUSE_OPTIONS::onCreateScreen()
 {
@@ -794,8 +794,8 @@ void cOVState_PAUSE_OPTIONS::onCreateScreen()
         cUIListBox* w = (cUIListBox*)find_PO(this, "0lb");
         if (w != 0) {
             w->addEntryByStringID(GetHashValue32("kT_CMNHUDFull"), 0);
-            cUIListBox_addEntryByStringID(w, GetHashValue32("kT_CMNHUDMinimal"), 1);
-            cUIListBox_addEntryByStringID(w, GetHashValue32("kT_CMNHUDNone"), 2);
+            addEntryByStringID__10cUIListBoxUiPv(w, GetHashValue32("kT_CMNHUDMinimal"), 1);
+            addEntryByStringID__10cUIListBoxUiPv(w, GetHashValue32("kT_CMNHUDNone"), 2);
             if (w->getEntryByData(Options_PO().iHUDDetail, &sel))
                 w->setCurrentEntryByIndex(sel);
         }
@@ -803,9 +803,9 @@ void cOVState_PAUSE_OPTIONS::onCreateScreen()
     {
         cUIListBox* w = (cUIListBox*)find_PO(this, "1lb");
         if (w != 0) {
-            cUIListBox_addEntryByStringID(w, GetHashValue32("kT_OVRCMNNear"), 0x3C);
-            cUIListBox_addEntryByStringID(w, GetHashValue32("kT_OVRCMNMid"), 61);
-            cUIListBox_addEntryByStringID(w, GetHashValue32("kT_OVRCMNFar"), 0x3E);
+            addEntryByStringID__10cUIListBoxUiPv(w, GetHashValue32("kT_OVRCMNNear"), 0x3C);
+            addEntryByStringID__10cUIListBoxUiPv(w, GetHashValue32("kT_OVRCMNMid"), 61);
+            addEntryByStringID__10cUIListBoxUiPv(w, GetHashValue32("kT_OVRCMNFar"), 0x3E);
             cCamera* camera = views_PO()->PlayerCamera[0];
             if (w->getEntryByData(camera->ChaseController->LatestAlgoType, &sel))
                 w->setCurrentEntryByIndex(sel);
@@ -818,9 +818,9 @@ void cOVState_PAUSE_OPTIONS::onCreateScreen()
     {
         cUIListBox* w = (cUIListBox*)find_PO(this, "2lb");
         if (w != 0) {
-            cUIListBox_addEntryByStringID(w, GetHashValue32("kT_OVRCMNNear"), 0x3C);
-            cUIListBox_addEntryByStringID(w, GetHashValue32("kT_OVRCMNMid"), 61);
-            cUIListBox_addEntryByStringID(w, GetHashValue32("kT_OVRCMNFar"), 0x3E);
+            addEntryByStringID__10cUIListBoxUiPv(w, GetHashValue32("kT_OVRCMNNear"), 0x3C);
+            addEntryByStringID__10cUIListBoxUiPv(w, GetHashValue32("kT_OVRCMNMid"), 61);
+            addEntryByStringID__10cUIListBoxUiPv(w, GetHashValue32("kT_OVRCMNFar"), 0x3E);
             cGameViewMan* views = views_PO();
             if (views->m_uiNumView >= 2) {
                 cCamera* camera = views->PlayerCamera[1];
@@ -861,7 +861,7 @@ void cOVState_PAUSE_OPTIONS::onCreateScreen()
         cUIListBox* w = (cUIListBox*)find_PO(this, "7lb");
         if (w != 0) {
             w->addEntryByStringID(GetHashValue32("kT_CMNOff"), 0);
-            cUIListBox_addEntryByStringID(w, GetHashValue32("kT_CMNOn"), 1);
+            addEntryByStringID__10cUIListBoxUiPv(w, GetHashValue32("kT_CMNOn"), 1);
             unsigned char sel2;
             if (w->getEntryByData(Options_PO().iUseDJSpeech, &sel2))
                 w->setCurrentEntryByIndex(sel2);
@@ -872,7 +872,7 @@ void cOVState_PAUSE_OPTIONS::onCreateScreen()
         cUIListBox* w = (cUIListBox*)find_PO(this, "8lb");
         if (w != 0) {
             w->addEntryByStringID(GetHashValue32("kT_CMNOff"), 0);
-            cUIListBox_addEntryByStringID(w, GetHashValue32("kT_CMNOn"), 1);
+            addEntryByStringID__10cUIListBoxUiPv(w, GetHashValue32("kT_CMNOn"), 1);
             unsigned char sel3;
             if (w->getEntryByData(Options_PO().iUseArcadeSFX, &sel3))
                 w->setCurrentEntryByIndex(sel3);
@@ -1007,7 +1007,7 @@ static inline cCamera* Camera_A238(int view)
  * value is stored and applied at once.
  *
  * Cross (kONNEXT) on "save" pushes a new 0x27C-byte "Save Profile" state (cOVState_PROFILE::cOVState_PROFILE, kind
- * 0x2A) as a special state; Triangle (kONPREV) closes this state (cUIStateStack_pop).
+ * 0x2A) as a special state; Triangle (kONPREV) closes this state (cUIStateStack::pop).
  * A value change (kONCHANGE) writes the widget's value into the settings word cBEOptionInterface_mOption and applies
  * it: HUD mode, player 1 / 2 camera (cChaseCameraController_switchCamera_UserChange on game view 1 / 2), music /
  * effects / speech volume, DJ and arcade audio; in a network game EATalksl sets the voice level (value x 10). The
@@ -1088,7 +1088,7 @@ struct cUIScreen;
  * Closes the in-game options when an online pause or overlay timeout runs out.
  *
  * After cOVState::onUpdate(), if a cGameComm exists and its mPauseTimeout or mOverlayTimeout is 0, plays the
- * screen's "TransitionOut" frame and closes the state (cUIStateStack_pop).
+ * screen's "TransitionOut" frame and closes the state (cUIStateStack::pop).
  */
 void cOVState_PAUSE_OPTIONS::onUpdate()
 {
@@ -1293,7 +1293,7 @@ INCLUDE_ASM("fe/ovstatepause", onGainTransition__27cOVState_PAUSE_ONLINE_ERRORb)
 /**
  * Ends the online-error pause overlay's gain transition at once.
  *
- * The state stack update cUIStateStack_updateLoop() ends a state's gain transition once this returns true.
+ * The state stack update cUIStateStack::updateLoop() ends a state's gain transition once this returns true.
  *
  * @return always true (transition finished)
  */
@@ -1352,7 +1352,7 @@ INCLUDE_ASM("fe/ovstatepause", enableCancelButton__27cOVState_PAUSE_ONLINE_ERROR
  * Shows or hides the online-error overlay's "Cancel game" option.
  *
  * Sets the "Text_CancelGame" text visible and live (setVisible(@p on), setStatic(!@p on)). When showing it, also gives
- * the "Menu_b" menu the focus (setFocus(1)) and selects its entry 1 (cUIMenu_setSelectedByIndex). The online-error
+ * the "Menu_b" menu the focus (setFocus(1)) and selects its entry 1 (cUIMenu::setSelectedByIndex). The online-error
  * overlay's cOVState_PAUSE_ONLINE_ERROR::onCreateScreen and cOVState_PAUSE_ONLINE_ERROR::onUpdate call it.
  *
  * @param on  true to show and select the option, false to hide it and make it static

@@ -226,7 +226,7 @@ INCLUDE_ASM("main/gamestate", gainFocus__18cGFFinishlineStatei);
  * Starts the finish-line state: ends the replay, clears the UI states and NIS list, and starts the 180-frame results
  * delay.
  *
- * Calls cReplay::endReplay() on the game's Replay, cUIStateStack_purgeNormalStates() on the game UI's state stack and
+ * Calls cReplay::endReplay() on the game's Replay, cUIStateStack::purgeNormalStates() on the game UI's state stack and
  * cSSXScriptEngine_ResetNISList() for list 0, sets the sub-state (+0x10) to 0 and the delay (+0x14) to 180, shows load
  * indicator bit 4 (cBXLoadIndicator::Show()) and, with a cGameComm_mGameComm, calls cGameComm::stopSyncInput() on it and sets its
  * mAtFinishLine to 1. gainFocus slot of vtable cGFFinishlineState_vtbl.
@@ -910,7 +910,7 @@ INCLUDE_ASM("main/gamestate", gainFocus__14cGFRidingStatei);
  * Calls cAI::setAIState on the game's AI (cGameState_mpGame->AI) with 5; unless the race's game mode
  * (newRace.cGameMode) is kGAMEMODE_FREERIDE, sets the AI's ComputerRidersActive to 1 and ComputerActorsActive to 0.
  * Then cBE::setState(1) and, when no replay is playing (Replay state outside 1-9), purges the UI's normal states
- * (cUIStateStack_purgeNormalStates). Slot +0x2C (gainFocus) of cGFRidingState_vtbl.
+ * (cUIStateStack::purgeNormalStates). Slot +0x2C (gainFocus) of cGFRidingState_vtbl.
  */
 void cGFRidingState::gainFocus(int)
 {
@@ -1081,7 +1081,7 @@ struct sGame {
     char pad_0x14[0x14];
     int* f28;                   // 0x28
     char pad_0x2C[0x1C];
-    char* f48;                  // 0x48 (+0x18: the list for cUIStateStack_purgeNormalStates / func_0039F9D8)
+    char* f48;                  // 0x48 (+0x18: the list for cUIStateStack::purgeNormalStates / func_0039F9D8)
     char pad_0x4C[0x18];
     void* f64;                  // 0x64
     char pad_0x68[0x10];
@@ -2374,7 +2374,7 @@ void cGFPostEventState::update()
 INCLUDE_ASM("main/gamestate", loseFocus__17cGFPostEventState);
 #ifdef SKIP_ASM
 /**
- * Ends the post-event game state: purges the UI's normal states (cUIStateStack_purgeNormalStates on the UI engine's
+ * Ends the post-event game state: purges the UI's normal states (cUIStateStack::purgeNormalStates on the UI engine's
  * mStateStack, cGameState_mpGame->UI).
  *
  * Slot +0x3C (loseFocus) of cGFPostEventState_vtbl.

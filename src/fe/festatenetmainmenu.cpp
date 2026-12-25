@@ -346,7 +346,7 @@ INCLUDE_ASM("fe/festatenetmainmenu", onDisconnectPopupEvent__22cFEStateOnlineMai
  *
  * On kONSCREENPOPUPOPTION0 it runs cFEStateNet::onPopupEvent, logs BuddyMan out (BuddyMan::disconnect), then calls
  * BuddyMan::deleteMessages and BuddyMan::clearConnectSettings on it, disconnects the lobby (LobbyMan::disconnect) and pushes a new cFEStateNetAccountMem
- * (mode 0, miMiscData 0x832) as a popup (cUIStateStack_pushPopup). BuddyMan is used without the null check other
+ * (mode 0, miMiscData 0x832) as a popup (cUIStateStack::pushPopup). BuddyMan is used without the null check other
  * handlers do. Other events only run cFEStateNet::onPopupEvent.
  *
  * @param popup  the popup that sent the event

@@ -168,7 +168,7 @@ static inline cUIText* getObj_ECA0(cUIState* self, char* name)
  * (cFEMemCard::setMenuHighlight), writes the selected device's label into "Memory_card_info" and the free-space text
  * into "1percentage_b" (then hidden), and looks up kT_MEMEmpty_b without using it. "1memory_card_b" gets file slot 0's
  * title (cPS2MemCard_GetTitleString, through +0x230) and is live when empty on a formatted card, or when it holds a
- * save on a usable device and is not disabled; otherwise static (setStatic(1), slot 25 cUIText_setUseStaticColour 1).
+ * save on a usable device and is not disabled; otherwise static (setStatic(1), slot 25 cUIText::setUseStaticColour 1).
  * The device arrows follow cFEMemCard::checkNextAvailableDevice. Outside display state 3 (+0x214) the slot ends up
  * static with the normal colour.
  */

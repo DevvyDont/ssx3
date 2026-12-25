@@ -140,7 +140,7 @@ INCLUDE_ASM("fe/festatebuyattrib", onGainTransition__17cFEStateBuyAttribb);
  * Refreshes the experience display when the buy-attribute state's gain transition starts.
  *
  * Calls cFEStateBuyAttrib::updateExperienceDisplay() only when @p on is nonzero, and returns 0 like the base
- * cUIState_onGainTransition().
+ * cUIState::onGainTransition().
  *
  * @param on  the state's first-time flag as passed by the state stack; nonzero on the transition's first call
  * @return always 0
@@ -179,7 +179,7 @@ INCLUDE_ASM("fe/festatebuyattrib", onWidgetMenu__17cFEStateBuyAttribP7cUIMenuUiU
 /**
  * Answers the attribute menu's events: 0x100 for the option and misc buttons (8 and 9), 0x101 for the rest.
  *
- * cUIMenu_onInput() sends 6 for the next button, 7 for previous, 8 for option and 9 for misc. Bit 0x100 plays
+ * cUIMenu::onInput() sends 6 for the next button, 7 for previous, 8 for option and 9 for misc. Bit 0x100 plays
  * the selected item's feedback frame and bit 0 also plays its mSound[1], so a 0x100 answer leaves the button
  * silent.
  *

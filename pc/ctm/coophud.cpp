@@ -702,10 +702,10 @@ extern "C" int PcCtmCoopEndSummary(char* duo, int duoSize, int place[2], char me
 }
 
 // round K15: the game's results list (cOVState_FINAL_STANDINGS) after a co-op event's end; strings and calls the game's
-extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-extern "C" void cUIState_hideObjSafe(void* state, char* name);
-extern "C" void cUIState_showObjSafe(void* state, char* name);
-extern "C" void cUIIcon_setTextureByHashValue(void* self, int hash);
+extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash) __asm__("getObjectByHashName__9cUIScreenUi");
+extern "C" void cUIState_hideObjSafe(void* state, char* name) __asm__("hideObjSafe__8cUIStatePc");
+extern "C" void cUIState_showObjSafe(void* state, char* name) __asm__("showObjSafe__8cUIStatePc");
+extern "C" void cUIIcon_setTextureByHashValue(void* self, int hash) __asm__("setTextureByHashValue__7cUIIconi");
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_gold[], str_silver[], str_bronze[], str_helptext_b[], str_title_b[], str_kT_OVRFinalResults[];
 extern char str_kT_HELPCongratWonChal[], str_kT_OVRHELPSorryLose[], str_kT_OVRCongratulationsPlatinum[];

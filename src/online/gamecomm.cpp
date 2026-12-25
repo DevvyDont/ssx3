@@ -1664,7 +1664,7 @@ void cGameComm::sendChat(const char* message)
 //100%
 INCLUDE_ASM("online/gamecomm", updateMessageDisplay__9cGameComm);
 #ifdef SKIP_ASM
-extern "C" cUIState* cUIStateStack_findState(void* mgr, int hash);
+extern "C" cUIState* findState__13cUIStateStackUi(void* mgr, int hash);
 extern "C" void strcpy1(char* dst, const unsigned short* src);
 
 // Whether no NIS cut-scene list is playing: mPlayingNISList is 2 when none is (the engine's constructor sets 2,
@@ -1701,7 +1701,7 @@ void cGameComm::updateMessageDisplay()
     if (ui == 0) {
         return;
     }
-    cUIState* item = cUIStateStack_findState(ui + 0x18, GetHashValue32("hud"));
+    cUIState* item = findState__13cUIStateStackUi(ui + 0x18, GetHashValue32("hud"));
     if (item == 0) {
         return;
     }

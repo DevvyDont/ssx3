@@ -57,7 +57,7 @@ void PcHubRaceReady(const PcHubRace& r);    // pc/hub/hubrace.cpp: the race hand
 extern "C" int PcNetSessionOn(void);        // pc/net/netgame.cpp: a race session (the last segment's) still runs
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 int cListNode_isSentinel(cListNode*) __asm__("cListNode_isSentinel__FP9cListNode");
-extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
+extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag) __asm__("playFrame__9cUIScreenUsi");
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 

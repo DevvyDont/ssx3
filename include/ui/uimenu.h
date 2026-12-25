@@ -4,14 +4,14 @@
 
 // cUIMenu: a UI group whose children are selectable items (the "Menu0000" / "MenuFroms" widgets of the FE and overlay
 // screens). EA's source is d:/ssx/code/source/ui/uimenu.cpp (preview assert path). Retail spreads its code over
-// ui/uimenu (cUIMenu_setFocus .. cUIMenu_getNext, cUIMenu_getPrev), ui/uimenu (cUIMenu_setSelected ..
-// cUIMenu_setSelectedByIndex) and ui/all_in_one_ui (the constructor cUIMenu_cUIMenu, the destructor cUIMenu__cUIMenu,
+// ui/uimenu (cUIMenu::setFocus .. cUIMenu::getNext, cUIMenu::getPrev), ui/uimenu (cUIMenu::setSelected ..
+// cUIMenu::setSelectedByIndex) and ui/all_in_one_ui (the constructor cUIMenu::cUIMenu, the destructor cUIMenu__cUIMenu,
 // getType
-// and the out-of-line inline accessors tAttrMenu::tAttrMenu .. cUIMenu_getSelectedIndex).
+// and the out-of-line inline accessors tAttrMenu::tAttrMenu .. cUIMenu::getSelectedIndex).
 //
-// Size 0xA8: cUIScreen_createObjectByStruct (record type 0x13) does operator new(0xA8, "UIMenu") and builds it inline
+// Size 0xA8: cUIScreen::createObjectByStruct (record type 0x13) does operator new(0xA8, "UIMenu") and builds it inline
 // (cUIThing ctor cUIThing_cUIThing, cUIGroup's vtable, cList ctor cList_cList at 0x74, cUIMenu's vtable, tAttrMenu ctor
-// tAttrMenu::tAttrMenu at 0x90, then the stores below); cUIMenu_cUIMenu is the same constructor out of line. Retail vtable
+// tAttrMenu::tAttrMenu at 0x90, then the stores below); cUIMenu::cUIMenu is the same constructor out of line. Retail vtable
 // _vt$7cUIMenu = D_00494928 (cUIMenu_vtbl).
 // Bases: cUIGroup (0x90 bytes: cUIThing 0x74 + cList mList 0x1C; ui/uigroup.h, tag "cUIGroup" 0x90) <- cUIThing <-
 // cListNode, written out flat below. The vptr is cUIThing's (0x8).
@@ -22,11 +22,11 @@
 //   [P] the July 2003 preview's inline accessors (linkonce names isFlipInput / setFlipInput / getScrollIndex /
 //       getScrollOffset / getScrollNum / setScrollIndex / setScrollNum / setScrollOffset / getSelected /
 //       getSelectedIndex, in that declaration order). Retail keeps out-of-line copies of them in the same order in
-//       ui/all_in_one_ui (cUIMenu_isFlipInput .. cUIMenu_getSelectedIndex), which places each one; retail adds get/set
-//       pairs for two more
-//       tAttrMenu bits (cUIMenu_isDisableDirSound/cUIMenu_setDisableDirSound bit 3, cUIMenu_isCreateThead/cUIMenu_setCreateThread bit 0);
-//   [R] retail's constructors (cUIMenu_cUIMenu and the inlined copy in cUIScreen_createObjectByStruct), the destructor
-//       cUIMenu__cUIMenu and the 0xA8 allocation;
+//       ui/all_in_one_ui (cUIMenu::isFlipInput .. cUIMenu::getSelectedIndex), which places each one; retail adds
+//       get/set pairs for two more
+//       tAttrMenu bits (cUIMenu::isDisableDirSound/cUIMenu::setDisableDirSound bit 3, cUIMenu::isCreateThead/cUIMenu::setCreateThread bit 0);
+//   [R] retail's constructors (cUIMenu::cUIMenu and the inlined copy in cUIScreen::createObjectByStruct), the
+//       destructor cUIMenu__cUIMenu and the 0xA8 allocation;
 //   [U] how retail code uses the field;
 //   [O] On Tour's member order and types alone, where the fields on both sides of it are placed by [P] or [R].
 //
@@ -34,8 +34,8 @@
 // tAttrMenu::tAttrMenu clears the 4 bits with a byte access (lbu/andi 0xF0/sb), while every accessor and the menu code
 // read-modify-write the aligned word at 0x90 (lw/sw): g++ 2.95 does exactly that for a 1-byte bitfield struct
 // embedded in a word-aligned object (SLOW_BYTE_ACCESS). Checked with ee-gcc 2.95.3 -O2: `p->mFlipInput = 0 ...` on a
-// tAttrMenu* gives lbu/andi 0xf0/sb, `self->mAttrMenu.mFlipInput = enable != 0` gives retail cUIMenu_setFlipInput's
-// lw/sltu/li -3/sll/and/or/sw, and a bool getter gives lw/sra/andi (cUIMenu_isFlipInput). mInputMap follows at 0x91.
+// tAttrMenu* gives lbu/andi 0xf0/sb, `self->mAttrMenu.mFlipInput = enable != 0` gives retail cUIMenu::setFlipInput's
+// lw/sltu/li -3/sll/and/or/sw, and a bool getter gives lw/sra/andi (cUIMenu::isFlipInput). mInputMap follows at 0x91.
 
 #include "layout.h"
 #include "vtable.h"
@@ -50,11 +50,13 @@ struct cUIScrollBar;
 
 // EA's tAttrMenu (On Tour DWARF: struct tAttrMenu, size 0x1). Retail: tAttrMenu::tAttrMenu() is tAttrMenu::tAttrMenu.
 struct tAttrMenu {
-    unsigned char mCreateThread : 1;    // bit 0 [U] cUIMenu_isCreateThead/cUIMenu_setCreateThread; passed to cUIMenu_setSelected by onInputChangeItem
-    unsigned char mFlipInput : 1;       // bit 1 [P] isFlipInput/setFlipInput (cUIMenu_isFlipInput/cUIMenu_setFlipInput)
-    unsigned char mScrollMenu : 1;      // bit 2 [O]; [U] cUIMenu_setScrollableMenu sets it; getNext / cUIMenu_getPrev /
-                                        //       cUIMenu_findFirstHighlightable / cUIMenu_reverseFindFirstHighlightable / onInputChangeItem test it
-    unsigned char mDisableDirSound : 1; // bit 3 [O]; [U] cUIMenu_isDisableDirSound/cUIMenu_setDisableDirSound; cUIMenu_onInput tests it
+    unsigned char mCreateThread : 1;    // bit 0 [U] cUIMenu::isCreateThead/cUIMenu::setCreateThread; passed to cUIMenu::setSelected by onInputChangeItem
+    unsigned char mFlipInput : 1;       // bit 1 [P] isFlipInput/setFlipInput
+                                        //       (cUIMenu::isFlipInput/cUIMenu::setFlipInput)
+    unsigned char mScrollMenu : 1;      // bit 2 [O]; [U] cUIMenu::setScrollableMenu sets it; getNext / cUIMenu::getPrev
+                                        //       / cUIMenu::findFirstHighlightable /
+                                        //       cUIMenu::reverseFindFirstHighlightable / onInputChangeItem test it
+    unsigned char mDisableDirSound : 1; // bit 3 [O]; [U] cUIMenu::isDisableDirSound/cUIMenu::setDisableDirSound; cUIMenu::onInput tests it
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     tAttrMenu() __asm__("__9tAttrMenu");
@@ -69,16 +71,16 @@ struct cUIMenu : public cUIGroup {
     //   [R] _vt$7cUIMenu D_00494928 (cUIMenu_vtbl), stored after cUIGroup's D_004949E8; the destructor stores
     //       cUIGroup's back
     // cUIMenu's uses of cUIThing's fields:
-    //   mAttr: [U] cUIMenu_setFocus, cUIMenu_getNext and cUIMenu_onInput test its bits
-    //   mpEvents: [U] cUIThing_getKeyframerEvent
-    //   mPosition: [U] cUIMenu_render2D
-    //   mpScreen: [U] cUIScreen_playFrame(mpScreen, ...) in cUIMenu_setSelected, cUIMenu_setFocus, cUIMenu_onInput
-    //   mList: [U] cList_size(&mList) in cUIMenu_setScrollableMenu / setUIData, cList_getByIndex in the menu code
+    //   mAttr: [U] cUIMenu::setFocus, cUIMenu::getNext and cUIMenu::onInput test its bits
+    //   mpEvents: [U] cUIThing::getKeyframerEvent
+    //   mPosition: [U] cUIMenu::render2D
+    //   mpScreen: [U] cUIScreen::playFrame(mpScreen, ...) in cUIMenu::setSelected, cUIMenu::setFocus, cUIMenu::onInput
+    //   mList: [U] cList_size(&mList) in cUIMenu::setScrollableMenu / setUIData, cList_getByIndex in the menu code
     // --- cUIMenu
     // EA's tUIMenuEvent: the Event a state's onWidgetMenu(pMenu, Event, index) receives. [O] On Tour enum
-    // cUIMenu::tUIMenuEvent, names and values. [U] retail fits: cUIMenu_getNext / getPrev ask kISHIGHLIGHTABLE (1)
-    // for each row; cUIMenu_onInputChangeItem sends kSCROLLUP (2) or kSCROLLDOWN (3), then kSCROLLUPDATE (4) with the
-    // new offset and kSCROLLCHANGE (5); cUIMenu_onInput sends kONNEXT / kONPREVIOUS / kONOPTION / kONMISC (6..9) for
+    // cUIMenu::tUIMenuEvent, names and values. [U] retail fits: cUIMenu::getNext / getPrev ask kISHIGHLIGHTABLE (1)
+    // for each row; cUIMenu::onInputChangeItem sends kSCROLLUP (2) or kSCROLLDOWN (3), then kSCROLLUPDATE (4) with the
+    // new offset and kSCROLLCHANGE (5); cUIMenu::onInput sends kONNEXT / kONPREVIOUS / kONOPTION / kONMISC (6..9) for
     // the state events kONNEXT / kONPREV / kONOPTION / kONMISC (5..8).
     enum tUIMenuEvent {
         kISSELECTABLE = 0,
@@ -93,64 +95,64 @@ struct cUIMenu : public cUIGroup {
         kONMISC = 9
     };
 
-    // The "no item" index (names ours): [U] cUIMenu_findFirstHighlightable returns it when no item can be highlighted
+    // The "no item" index (names ours): [U] cUIMenu::findFirstHighlightable returns it when no item can be highlighted
     // and treats it as "from the start"; [R] the ctor stores it in mStoredIndex.
     enum { kNoItem = 0xFF };
 
     // cUIMenu's own slots ([R] cUIMenu_vtbl; types [O] On Tour's class cUIMenu):
-    virtual char getType() __asm__("cUIMenu_getType__FPv");   // 22 cUIMenu_getType__FPv
+    virtual char getType();   // 22 cUIMenu::getType
     tAttrMenu mAttrMenu;             // 0x090 [O] tAttrMenu; [P] isFlipInput/setFlipInput (bit 1, lw/sw the word at 0x90;
-                                     //       retail cUIMenu_isFlipInput/cUIMenu_setFlipInput); [R] tAttrMenu() tAttrMenu::tAttrMenu clears
-                                     //       bits 0-3 (byte); [U] cUIMenu_getNext / onInput / setScrollableMenu (bit 2)
-    signed char mInputMap[4];        // 0x091 [O] char mInputMap[4]; [U] cUIMenu_setInputMap stores 4 bytes (sb 0x91..0x94),
-                                     //       cUIMenu_onInput reads them (lb)
+                                     //       retail cUIMenu::isFlipInput/cUIMenu::setFlipInput); [R] tAttrMenu() tAttrMenu::tAttrMenu clears
+                                     //       bits 0-3 (byte); [U] cUIMenu::getNext / onInput / setScrollableMenu (bit
+                                     //       2)
+    signed char mInputMap[4];        // 0x091 [O] char mInputMap[4]; [U] cUIMenu::setInputMap stores 4 bytes (sb 0x91..0x94),
+                                     //       cUIMenu::onInput reads them (lb)
     unsigned char mScrollItemCurrent; // 0x095 [P] getScrollIndex/setScrollIndex/getSelectedIndex (lbu/sb 0x95; retail
-                                     //       cUIMenu_getScrollIndex/cUIMenu_setScrollIndex/cUIMenu_getSelectedIndex); [R] = 0; [U] the selected row
+                                     //       cUIMenu::getScrollIndex/cUIMenu::setScrollIndex/cUIMenu::getSelectedIndex); [R] = 0; [U] the selected row
                                      //       (fe/fepopupmisc reads/writes menu + 0x95)
-    unsigned char mScrollItemNum;    // 0x096 [P] getScrollNum/setScrollNum (lbu/sb 0x96; retail cUIMenu_getScrollNum/cUIMenu_setScrollNum);
-                                     //       [R] = 0; [U] cUIMenu_setUIData / setScrollableMenu store the item count
-    unsigned char mScrollItemNumVisible; // 0x097 [O]; [R] = 0; [U] cUIMenu_setUIData / setScrollableMenu store it,
-                                     //       cUIMenu_render2D / onInputChangeItem / setSelectedByIndex read it
-    unsigned char mScrollItemOffset; // 0x098 [P] getScrollOffset/setScrollOffset (lbu/sb 0x98; retail cUIMenu_getScrollOffset/
-                                     //       cUIMenu_setScrollOffset); [R] = 0
+    unsigned char mScrollItemNum;    // 0x096 [P] getScrollNum/setScrollNum (lbu/sb 0x96; retail cUIMenu::getScrollNum/cUIMenu::setScrollNum);
+                                     //       [R] = 0; [U] cUIMenu::setUIData / setScrollableMenu store the item count
+    unsigned char mScrollItemNumVisible; // 0x097 [O]; [R] = 0; [U] cUIMenu::setUIData / setScrollableMenu store it,
+                                     //       cUIMenu::render2D / onInputChangeItem / setSelectedByIndex read it
+    unsigned char mScrollItemOffset; // 0x098 [P] getScrollOffset/setScrollOffset (lbu/sb 0x98; retail cUIMenu::getScrollOffset/
+                                     //       cUIMenu::setScrollOffset); [R] = 0
     char unk_099[0x3];               // 0x099 padding
-    cUIScrollBar* mpScrollBar;       // 0x09C [O]; [R] = 0; [U] cUIMenu_setScrollBar stores it, cUIMenu_render2D reads it
-    cUIThing* mpSelected;            // 0x0A0 [P] getSelected (lw 0xA0; retail cUIMenu_getSelected); [R] = 0; [U] cUIMenu_setSelected
-                                     //       stores the item, cUIMenu_setFocus / onInput read it
-    unsigned char mStoredIndex;      // 0x0A4 [O]; [R] = 0xFF; [U] cUIMenu_setSelected / setSelectedByIndex store it (sb),
-                                     //       cUIMenu_setFocus reads it (lbu)
+    cUIScrollBar* mpScrollBar;       // 0x09C [O]; [R] = 0; [U] cUIMenu::setScrollBar stores it, cUIMenu::render2D reads it
+    cUIThing* mpSelected;            // 0x0A0 [P] getSelected (lw 0xA0; retail cUIMenu::getSelected); [R] = 0; [U] cUIMenu::setSelected
+                                     //       stores the item, cUIMenu::setFocus / onInput read it
+    unsigned char mStoredIndex;      // 0x0A4 [O]; [R] = 0xFF; [U] cUIMenu::setSelected / setSelectedByIndex store it (sb),
+                                     //       cUIMenu::setFocus reads it (lbu)
     char unk_0A5[0x3];               // 0x0A5 padding (placed by the 0xA8 allocation)
 
-    // Methods bound to their retail symbols by asm labels.
-    cUIMenu(cUIScreen* pScreen, cUIThing* pParent) __asm__("cUIMenu_cUIMenu");
-    void setInputMap(char value) __asm__("cUIMenu_setInputMap");
-    unsigned char getNext() __asm__("cUIMenu_getNext");
-    unsigned char getPrev() __asm__("cUIMenu_getPrev");
-    void setSelected(cUIThing* item, bool play) __asm__("cUIMenu_setSelected");
-    bool onInputChangeItem(unsigned char OldScrollItemCurrent) __asm__("cUIMenu_onInputChangeItem");
-    void setScrollableMenu(unsigned char NumItems) __asm__("cUIMenu_setScrollableMenu");
-    void setScrollBar(cUIScrollBar* scrollBar) __asm__("cUIMenu_setScrollBar");
-    unsigned char findFirstHighlightable(unsigned char start) __asm__("cUIMenu_findFirstHighlightable");
-    unsigned char reverseFindFirstHighlightable(unsigned char idx) __asm__("cUIMenu_reverseFindFirstHighlightable");
-    void setSelectedByIndex(unsigned char idx) __asm__("cUIMenu_setSelectedByIndex");
-    bool isFlipInput() const __asm__("cUIMenu_isFlipInput");
-    void setFlipInput(bool enable) __asm__("cUIMenu_setFlipInput");
-    bool isDisableDirSound() const __asm__("cUIMenu_isDisableDirSound");
-    void setDisableDirSound(bool enable) __asm__("cUIMenu_setDisableDirSound");
-    bool isCreateThead() const __asm__("cUIMenu_isCreateThead");
-    void setCreateThread(int createThread) __asm__("cUIMenu_setCreateThread");
-    unsigned char getScrollIndex() const __asm__("cUIMenu_getScrollIndex");
-    unsigned char getScrollOffset() const __asm__("cUIMenu_getScrollOffset");
-    unsigned char getScrollNum() const __asm__("cUIMenu_getScrollNum");
-    void setScrollIndex(unsigned char scrollItemCurrent) __asm__("cUIMenu_setScrollIndex");
-    void setScrollNum(unsigned char scrollItemNum) __asm__("cUIMenu_setScrollNum");
-    void setScrollOffset(unsigned char scrollItemOffset) __asm__("cUIMenu_setScrollOffset");
-    cUIThing* getSelected() const __asm__("cUIMenu_getSelected");
-    unsigned char getSelectedIndex() const __asm__("cUIMenu_getSelectedIndex");
-    virtual void setUIData(tUIBaseObject*) __asm__("cUIMenu_setUIData");
-    virtual void setFocus(int on) __asm__("cUIMenu_setFocus");
-    virtual void render2D(float x, float y) __asm__("cUIMenu_render2D");
-    virtual bool onInput(const cUIInput* in) __asm__("cUIMenu_onInput");
+    cUIMenu(cUIScreen* pScreen, cUIThing* pParent);
+    void setInputMap(char value);
+    unsigned char getNext();
+    unsigned char getPrev();
+    void setSelected(cUIThing* item, bool play);
+    bool onInputChangeItem(unsigned char OldScrollItemCurrent);
+    void setScrollableMenu(unsigned char NumItems);
+    void setScrollBar(cUIScrollBar* scrollBar);
+    unsigned char findFirstHighlightable(unsigned char start);
+    unsigned char reverseFindFirstHighlightable(unsigned char idx);
+    void setSelectedByIndex(unsigned char idx);
+    bool isFlipInput() const;
+    void setFlipInput(bool enable);
+    bool isDisableDirSound() const;
+    void setDisableDirSound(bool enable);
+    bool isCreateThead() const;
+    void setCreateThread(int createThread);
+    unsigned char getScrollIndex() const;
+    unsigned char getScrollOffset() const;
+    unsigned char getScrollNum() const;
+    void setScrollIndex(unsigned char scrollItemCurrent);
+    void setScrollNum(unsigned char scrollItemNum);
+    void setScrollOffset(unsigned char scrollItemOffset);
+    cUIThing* getSelected() const;
+    unsigned char getSelectedIndex() const;
+    virtual void setUIData(tUIBaseObject*);
+    virtual void setFocus(int on);
+    virtual void render2D(float x, float y);
+    virtual bool onInput(const cUIInput* in);
 };
 
 CHECK_OFFSET(cUIMenu, mAttrMenu, 0x090);

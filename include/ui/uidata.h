@@ -1,7 +1,7 @@
 #ifndef UI_UIDATA_H
 #define UI_UIDATA_H
 
-// The UI screen data records: what a screen file holds and the UI engine reads in place (cUIScreen_createAllObjects /
+// The UI screen data records: what a screen file holds and the UI engine reads in place (cUIScreen::createAllObjects /
 // createObjectByHashName walk the object records, each object's setUIData reads its own record, the keyframer walks
 // the frames and their key-channel packets, cUIAnimation reads its header). Every object record starts with the
 // 0x20-byte tUIBaseObject and continues with the kind's own fields from 0x20.
@@ -9,8 +9,8 @@
 // Names and layouts: SSX On Tour's DWARF ([O] tUIBaseObject, tUIText, tUITextScroll, tUIIcon, tUIListBox, tUIARGB,
 // tUIAnimation, tUIFrameHeader, tUIKCPBase, tUIKCPObjectAnimate, tUIKCPKeyframeJump, tUIHeaderBlock, tUIScreenHeader,
 // tUIKeyframeBlock, tUIObjectBlock, tUIPlaceWidget), placed by retail use ([U], the setUIData functions in
-// ui/uithing, ui/uitext and ui/uiengine; cUIScreen_createObjectByHashName / playFrameByThread in ui/uiscreen;
-// cUIAnimation_updateThing in ui/uianimation). The records are byte data, so On Tour's sizes and offsets hold
+// ui/uithing, ui/uitext and ui/uiengine; cUIScreen::createObjectByHashName / playFrameByThread in ui/uiscreen;
+// cUIAnimation::updateThing in ui/uianimation). The records are byte data, so On Tour's sizes and offsets hold
 // unchanged (no bools, no vptrs). The derived records repeat tUIBaseObject's members (flat, like main/game.h).
 //
 // Evidence tags: [O] On Tour's DWARF; [U] how retail code uses the field.
@@ -36,14 +36,14 @@ struct sUIBaseFlags {
 // The common head of every object record. [O] struct tUIBaseObject (0x20).
 struct tUIBaseObject {
     // The object kinds mTag holds (names ours). [U] cUIScreen::createObjectByStruct builds the widget for each, and
-    // each widget class's getType returns its own (cUIGroup_getType 0x10 .. cUIScrollBar_getType 0x21).
+    // each widget class's getType returns its own (cUIGroup::getType 0x10 .. cUIScrollBar::getType 0x21).
     enum eUIObjectType {
         kUIObj_Group = 0x10, kUIObj_Icon = 0x11, kUIObj_ListBox = 0x12, kUIObj_Menu = 0x13, kUIObj_Pair = 0x15,
         kUIObj_Slider = 0x16, kUIObj_Text = 0x17, kUIObj_Vector = 0x18, kUIObj_Progress = 0x19,
         kUIObj_TextScroll = 0x20, kUIObj_ScrollBar = 0x21
     };
     unsigned short mTag;            // 0x00 [O] the object kind
-    unsigned short mByteSize;       // 0x02 [O]; [U] cUIScreen_createObjectByHashName steps to the next record by it
+    unsigned short mByteSize;       // 0x02 [O]; [U] cUIScreen::createObjectByHashName steps to the next record by it
     unsigned int mHashID;           // 0x04 [O]; [U] createObjectByHashName matches the hash; the object's mHashName
     union {
         unsigned int mBaseFlags;    // 0x08 [O]; [U] the base setUIData reads the layer, orientation, wrap and
@@ -60,11 +60,11 @@ struct tUIText {
     unsigned int mHashID;           // 0x04 [O]
     unsigned int mBaseFlags;        // 0x08 [O]
     unsigned short mEventAnims[10]; // 0x0C [O]
-    unsigned char mFontID;          // 0x20 [O]; [U] cUIText_setUIData: & 3 (one of the four fonts)
+    unsigned char mFontID;          // 0x20 [O]; [U] cUIText::setUIData: & 3 (one of the four fonts)
     unsigned char mTypeFlags;       // 0x21 [O]
-    unsigned char mBools1;          // 0x22 [O]; [U] cUIText_setUIData passes bit 0 to vtable slot 23
+    unsigned char mBools1;          // 0x22 [O]; [U] cUIText::setUIData passes bit 0 to vtable slot 23
     unsigned char mPad1_tUIText;    // 0x23 [O]
-    unsigned int mStringID;         // 0x24 [O]; [U] cUIText_setUnicodeStringByID's id
+    unsigned int mStringID;         // 0x24 [O]; [U] cUIText::setUnicodeStringByID's id
     tUIARGB mSColour;               // 0x28 [O]; [U] the static colour (bytes / 255)
 };
 
@@ -75,8 +75,8 @@ struct tUITextScroll {
     unsigned int mHashID;           // 0x04 [O]
     unsigned int mBaseFlags;        // 0x08 [O]
     unsigned short mEventAnims[10]; // 0x0C [O]
-    unsigned char mFontID;          // 0x20 [O]; [U] cUITextScroll_setUIData: the font
-    unsigned char mTextFlags;       // 0x21 [O]; [U] cUITextScroll_setUIData uses bit 0
+    unsigned char mFontID;          // 0x20 [O]; [U] cUITextScroll::setUIData: the font
+    unsigned char mTextFlags;       // 0x21 [O]; [U] cUITextScroll::setUIData uses bit 0
     unsigned char mNumItems;        // 0x22 [O]
     unsigned char mPad1_tUITextScroll; // 0x23 [O]
     unsigned int mStringID;         // 0x24 [O]; [U] the text's string id
@@ -90,7 +90,7 @@ struct tUIIcon {
     unsigned int mHashID;           // 0x04 [O]
     unsigned int mBaseFlags;        // 0x08 [O]
     unsigned short mEventAnims[10]; // 0x0C [O]
-    unsigned int mIconFlags;        // 0x20 [O]; [U] cUIIcon_setUIData copies bits 0-1 (alignment) and bit 2 (clip)
+    unsigned int mIconFlags;        // 0x20 [O]; [U] cUIIcon::setUIData copies bits 0-1 (alignment) and bit 2 (clip)
     unsigned int mTextureID;        // 0x24 [O]; [U] the texture-bank element's hash (getElementByHashname)
     unsigned short mTiledU;         // 0x28 [O]; [U] the tile size u in hundredths (x 0.01)
     unsigned short mTiledV;         // 0x2A [O]; [U] the tile size v in hundredths
@@ -103,13 +103,13 @@ struct tUIListBox {
     unsigned int mHashID;           // 0x04 [O]
     unsigned int mBaseFlags;        // 0x08 [O]
     unsigned short mEventAnims[10]; // 0x0C [O]
-    unsigned char mFontID;          // 0x20 [O]; [U] cUIListBox_setUIData: & 3
+    unsigned char mFontID;          // 0x20 [O]; [U] cUIListBox::setUIData: & 3
     unsigned char mNumEntries;      // 0x21 [O]
-    unsigned short mFlags;          // 0x22 [O]; [U] cUIListBox_setUIData passes bit 0 to vtable slot 23
+    unsigned short mFlags;          // 0x22 [O]; [U] cUIListBox::setUIData passes bit 0 to vtable slot 23
     tUIARGB mSColour;               // 0x24 [O]; [U] the static colour (bytes / 255)
 };
 
-// A vector (polygon) object's record. [O] struct tUIVector : tUIBaseObject (0x24); [U] cUIVector_setUIData reads
+// A vector (polygon) object's record. [O] struct tUIVector : tUIBaseObject (0x24); [U] cUIVector::setUIData reads
 // mNumVertices / mNumTriangles / mFlags (bit 0 fill, bit 1 loop) into tAttrVector and allocates mNumVertices
 // vertices and colours (ui/uivector's view sUIVecData_34C0, which keeps these names).
 struct tUIVector {
@@ -127,12 +127,12 @@ struct tUIVector {
 // A child a container record places: the hash name of an object created earlier on the same screen.
 // [O] struct tUIPlaceWidget (0x4) and On Tour cUIScreen::createObjectByStruct's locals tUIPlaceWidget * pPBW.
 struct tUIPlaceWidget {
-    unsigned int mHashID;           // 0x0 [O]; [U] cUIScreen_createObjectByStruct finds the child by it
+    unsigned int mHashID;           // 0x0 [O]; [U] cUIScreen::createObjectByStruct finds the child by it
 };
 
 // The container records (group, menu, pair, progress, scroll bar, slider). On Tour has no types for them: its
 // cUIScreen::createObjectByStruct reads them through a local char * base. Type and field names ours, placed by [U]
-// cUIScreen_createObjectByStruct (the only reader past 0x20; these kinds' setUIData read only tUIBaseObject).
+// cUIScreen::createObjectByStruct (the only reader past 0x20; these kinds' setUIData read only tUIBaseObject).
 
 // A group's record (type 0x10): its children. A variable-length record (name ours).
 struct tUIGroup {
@@ -205,8 +205,8 @@ struct tUISlider {
 // An animation's header. [O] struct tUIAnimation (0x10).
 struct tUIAnimation {
     unsigned short mTag;            // 0x00 [O]
-    unsigned short mNumFrames;      // 0x02 [O]; [U] cUIAnimation_updateThing: the frame count
-    unsigned int mNumChannels;      // 0x04 [O]; [U] cUIAnimation_updateThing: the channel count
+    unsigned short mNumFrames;      // 0x02 [O]; [U] cUIAnimation::updateThing: the frame count
+    unsigned int mNumChannels;      // 0x04 [O]; [U] cUIAnimation::updateThing: the channel count
     unsigned int mHashID;           // 0x08 [O]
     unsigned int mByteSize;         // 0x0C [O]
 };
@@ -216,10 +216,10 @@ struct tUIAnimation {
 // 0x8. [O] struct tUIAnimChannel (0x8).
 struct tUIAnimChannel {
     unsigned short mTag;            // 0x0 [O]
-    unsigned short mType;           // 0x2 [O]; [U] cUIAnimationChannel_getAnimChanType returns it (lhu 0x2), the
-                                    //     property cUIAnimation_updateThing hands to the object's setChannelData
-    unsigned short mByteSize;       // 0x4 [O]; [U] cUIAnimation_cUIAnimation steps to the next record by it
-    unsigned short mPoints;         // 0x6 [O]; [U] cUIAnimationChannel_evalAtFrameFloat: the key count (lhu 0x6)
+    unsigned short mType;           // 0x2 [O]; [U] cUIAnimationChannel::getAnimChanType returns it (lhu 0x2), the
+                                    //     property cUIAnimation::updateThing hands to the object's setChannelData
+    unsigned short mByteSize;       // 0x4 [O]; [U] cUIAnimation::cUIAnimation steps to the next record by it
+    unsigned short mPoints;         // 0x6 [O]; [U] cUIAnimationChannel::evalAtFrameFloat: the key count (lhu 0x6)
 };
 
 // One key of a channel record: the frames since the previous key and the value there. [O] struct tUIAnimLine (0x4)
@@ -240,20 +240,20 @@ struct tUIFrameHeader {
     unsigned int mHashID;           // 0x00 [O]
     unsigned int mByteSize;         // 0x04 [O]
     unsigned short mFrameNumber;    // 0x08 [O]
-    unsigned short mNumKCP;         // 0x0A [O]; [U] cUIScreen_playFrameByThread runs this many packets
+    unsigned short mNumKCP;         // 0x0A [O]; [U] cUIScreen::playFrameByThread runs this many packets
 };
 
 // The head of every key-channel packet in a frame. [O] struct tUIKCPBase (0x4).
 struct tUIKCPBase {
     // The packet kinds mTag holds: keyframe 0x1x, object 0x2x, event 0x3x, screen 0x4x. Names ours, after the
-    // [O] handler each one goes to in cUIScreen_playFrameByThread (parseKeyframePause .. parseScreenFocusLose).
+    // [O] handler each one goes to in cUIScreen::playFrameByThread (parseKeyframePause .. parseScreenFocusLose).
     enum eKCPTag {
         kKCP_KeyframePause = 0x10, kKCP_KeyframeJump = 0x11, kKCP_KeyframeSpawn = 0x12,
         kKCP_ObjectAnim = 0x20, kKCP_ObjectSetPos = 0x21, kKCP_ObjectVisible = 0x22,
         kKCP_EventTrigger = 0x30, kKCP_EventAudio = 0x31,
         kKCP_ScreenStart = 0x40, kKCP_ScreenEnd = 0x41, kKCP_ScreenFocusGain = 0x42, kKCP_ScreenFocusLose = 0x43
     };
-    unsigned char mTag;             // 0x0 [O]; [U] cUIScreen_playFrameByThread switches on it
+    unsigned char mTag;             // 0x0 [O]; [U] cUIScreen::playFrameByThread switches on it
     unsigned char mPad1_tUIKCPBase; // 0x1 [O]
     unsigned short mPacketSize;     // 0x2 [O]; [U] playFrameByThread steps to the next packet by it
 };
@@ -264,10 +264,10 @@ struct tUIKCPObjectAnimate {
     unsigned char mTag;             // 0x0 [O] tUIKCPBase
     unsigned char mPad1_tUIKCPBase; // 0x1 [O]
     unsigned short mPacketSize;     // 0x2 [O]
-    unsigned int mAnimationID;      // 0x4 [O]; [U] cUIScreen_parseObjectAnim: cUIAnimationBank_getAnimationByHashName's hash
-    unsigned int mObjectHashID;     // 0x8 [O]; [U] cUIScreen_parseObjectAnim: cUIScreen_getObjectByHashName's hash
-    unsigned int mPlaybackStatus;   // 0xC [O]; [U] cUIScreen_parseObjectAnim passes it (read as a byte) to
-                                    //     cUIThing_playAnimation
+    unsigned int mAnimationID;      // 0x4 [O]; [U] cUIScreen::parseObjectAnim: cUIAnimationBank::getAnimationByHashName's hash
+    unsigned int mObjectHashID;     // 0x8 [O]; [U] cUIScreen::parseObjectAnim: cUIScreen::getObjectByHashName's hash
+    unsigned int mPlaybackStatus;   // 0xC [O]; [U] cUIScreen::parseObjectAnim passes it (read as a byte) to
+                                    //     cUIThing::playAnimation
 };
 
 // The keyframe jump / spawn key-channel packet. [O] struct tUIKCPKeyframeJump : tUIKCPBase (0x8) and On Tour
@@ -285,31 +285,31 @@ struct tUIKCPKeyframeJump {
 struct tUIHeaderBlock {
     char unk_000[4];                // 0x00 [O] mSignature; no retail access seen
     int unk_004;                    // 0x04 [O] mCookie (float); no retail access seen
-    unsigned int mAnimBlockOffset;  // 0x08 [O]; [U] cUIEngine_loadFile hands file + it to cUIAnimationBank_setData
+    unsigned int mAnimBlockOffset;  // 0x08 [O]; [U] cUIEngine::loadFile hands file + it to cUIAnimationBank::setData
     unsigned int mScreenBlockOffset; // 0x0C [O]; [U] cUIEngine_addScreenByHashName finds the screen table at file + it
-    unsigned int mTextureBlockOffset; // 0x10 [O]; [U] cUIEngine_loadFile hands file + it to cUITextureBank_setData
+    unsigned int mTextureBlockOffset; // 0x10 [O]; [U] cUIEngine::loadFile hands file + it to cUITextureBank::setData
     unsigned int unk_014;           // 0x14 [O] mFontBlockOffset; no retail access seen
 };
 
 // A screen's header: its hash and the offsets (from the header) of its blocks. [O] struct tUIScreenHeader (0x10) and
 // On Tour cUIScreen::setData(tUIScreenHeader * pScreenHeader); cUIScreen::mpScreenHeader (ui/uiscreen.h).
 struct tUIScreenHeader {
-    unsigned int mHashID;           // 0x0 [O]; [U] cUIScreen_getHashName returns it
-    unsigned int mObjectBlockOffset; // 0x4 [O]; [U] cUIScreen_setData: mpObjectBlock = header + it
-    unsigned int mFrameBlockOffset; // 0x8 [O]; [U] cUIScreen_setData: mpKeyframeBlock = header + it
+    unsigned int mHashID;           // 0x0 [O]; [U] cUIScreen::getHashName returns it
+    unsigned int mObjectBlockOffset; // 0x4 [O]; [U] cUIScreen::setData: mpObjectBlock = header + it
+    unsigned int mFrameBlockOffset; // 0x8 [O]; [U] cUIScreen::setData: mpKeyframeBlock = header + it
     unsigned int unk_00C;           // 0xC [O] mAnimBlockOffset; no retail access seen
 };
 
 // A screen's keyframe block: the frame count, then the frames (tUIFrameHeader, each mByteSize long) from 0x4.
 // [O] struct tUIKeyframeBlock (0x4); cUIScreen::mpKeyframeBlock (ui/uiscreen.h).
 struct tUIKeyframeBlock {
-    unsigned int mNumFrames;        // 0x0 [O]; [U] cUIScreen_getFrameByIndex loops over this many frames from +0x4
+    unsigned int mNumFrames;        // 0x0 [O]; [U] cUIScreen::getFrameByIndex loops over this many frames from +0x4
 };
 
 // A screen's object block: the object count, then the object records (each mByteSize long) from 0x4.
 // [O] struct tUIObjectBlock (0x4); cUIScreen::mpObjectBlock (ui/uiscreen.h).
 struct tUIObjectBlock {
-    unsigned int mNumObjects;       // 0x0 [O]; [U] cUIScreen_createAllObjects / createObjectByHashName /
+    unsigned int mNumObjects;       // 0x0 [O]; [U] cUIScreen::createAllObjects / createObjectByHashName /
                                     //     getObjectByHashName loop over this many records from +0x4
 };
 

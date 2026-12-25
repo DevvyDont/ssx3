@@ -171,21 +171,22 @@ void cOVState_HEAT_PREEVENT::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/ovstatepreevent", onGainFocus__22cOVState_HEAT_PREEVENTP8cUIState);
 #ifdef SKIP_ASM
-extern "C" void cUIState_onGainFocus(void* self);
+extern "C" void onGainFocus__8cUIStateP8cUIState(void* self);
 
 /**
  * Gains focus on the race pre-event overlay: pulses the riders' labels and starts the online overlay timeout.
  *
- * Runs cUIState_onGainFocus, then plays "@TextPulseWhiteOrange" (cOVState::triggerTextFade) on "rider<n>" for the first
- * human rider (cBENewPlayerInterface::getHumanRider(.., 0) + 1) and, in an online race (cBENewRaceInterface_newRace's
- * cGamePath == kGAMEPATH_MULTIPLAYER), for the second. With a cGameComm_mGameComm link it sets mOverlayTimeout to 1200
- * frames, after which cOVState_HEAT_PREEVENT::onUpdate closes the overlay. The overlay factory builds this state
- * (vtable cOVState_HEAT_PREEVENT_vtbl, screen "40race_pre") for overlay type 8. BE interface 0 is fetched and unused.
+ * Runs cUIState::onGainFocus, then plays "@TextPulseWhiteOrange" (cOVState::triggerTextFade) on "rider<n>" for the
+ * first human rider (cBENewPlayerInterface::getHumanRider(.., 0) + 1) and, in an online race
+ * (cBENewRaceInterface_newRace's cGamePath == kGAMEPATH_MULTIPLAYER), for the second. With a cGameComm_mGameComm link
+ * it sets mOverlayTimeout to 1200 frames, after which cOVState_HEAT_PREEVENT::onUpdate closes the overlay. The overlay
+ * factory builds this state (vtable cOVState_HEAT_PREEVENT_vtbl, screen "40race_pre") for overlay type 8. BE interface
+ * 0 is fetched and unused.
  */
 void cOVState_HEAT_PREEVENT::onGainFocus(cUIState*)
 {
     char buf[32];
-    cUIState_onGainFocus(this);
+    onGainFocus__8cUIStateP8cUIState(this);
     cBENewPlayerInterface* iface = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
     cBE::getBE()->getInterface(0);
     sprintf(buf, "rider%d", iface->getHumanRider(false) + 1);
@@ -483,7 +484,7 @@ INCLUDE_ASM("fe/ovstatepreevent", onGainFocus__27cOVState_FREESTYLE_PREEVENTP8cU
 /**
  * Gains focus on the freestyle pre-event overlay: pulses the players' rows and plays its menu sound.
  *
- * Runs cUIState_onGainFocus and plays "@TextPulseWhiteOrange" (cOVState::triggerTextFade) on "p0rider" and on
+ * Runs cUIState::onGainFocus and plays "@TextPulseWhiteOrange" (cOVState::triggerTextFade) on "p0rider" and on
  * "p0dashes" in heat 2 (SSXApp->GameModeMan's iHeatNum, kHeat2) or "p0run1" otherwise; in an online race
  * (cBENewRaceInterface_newRace's cGamePath == kGAMEPATH_MULTIPLAYER) also on "p1rider" and "p1dashes". Then plays menu
  * sound 0xE (cSSXAudio::MenuSound) and calls cSSXAudio::SpeakPAEventStart on the sound system (cAudioInterface::bxAudio()). BE interface
@@ -491,7 +492,7 @@ INCLUDE_ASM("fe/ovstatepreevent", onGainFocus__27cOVState_FREESTYLE_PREEVENTP8cU
  */
 void cOVState_FREESTYLE_PREEVENT::onGainFocus(cUIState*)
 {
-    cUIState_onGainFocus(this);
+    onGainFocus__8cUIStateP8cUIState(this);
     cBE::getBE()->getInterface(0);
     int* mode = (int*)SSXApp->GameModeMan;
     triggerTextFade("p0rider", "@TextPulseWhiteOrange");
@@ -716,12 +717,12 @@ INCLUDE_ASM("fe/ovstatepreevent", onGainFocus__23cOVState_MULTI_PREEVENTP8cUISta
 /**
  * Gains focus on the two-player pre-event overlay: starts the online overlay timeout and plays its menu sound.
  *
- * Runs cUIState_onGainFocus, sets cGameComm_mGameComm's mOverlayTimeout to 1200 frames when there is a link
+ * Runs cUIState::onGainFocus, sets cGameComm_mGameComm's mOverlayTimeout to 1200 frames when there is a link
  * (cOVState_MULTI_PREEVENT::onUpdate closes the overlay when it runs out) and plays menu sound 0xE (cSSXAudio::MenuSound).
  */
 void cOVState_MULTI_PREEVENT::onGainFocus(cUIState*)
 {
-    cUIState_onGainFocus(this);
+    onGainFocus__8cUIStateP8cUIState(this);
     cGameComm* gameComm = cGameComm_mGameComm;
     if (gameComm != 0) {
         gameComm->mOverlayTimeout = 1200;
@@ -1036,7 +1037,7 @@ INCLUDE_ASM("fe/ovstatepreevent", onWidgetEvent__27cOVState_CHALLENGE_PREEVENTP8
  * On kONNEXT (select) with a widget: sets cOVStateManager_mStatus to 3 (close the overlay), sets mOverlayDone of
  * the current game state (SSXApp->Game->mCurrentState) to 1 as the overlay manager does to let the game state continue,
  * calls cSSXAudio::StartEventWithNoStartGate on the sound system (cAudioInterface::bxAudio()) and pops the top state of
- * the engine's state stack (cUIStateStack_pop(&mpEngine->mStateStack, 1)).
+ * the engine's state stack (cUIStateStack::pop(&mpEngine->mStateStack, 1)).
  *
  * @param widget  the widget the event is for; nothing happens when it is null
  * @param event  the widget event

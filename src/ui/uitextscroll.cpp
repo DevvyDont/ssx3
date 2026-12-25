@@ -31,14 +31,14 @@ INCLUDE_ASM("ui/uitextscroll", cUITextScroll_cUITextScroll);
 #ifdef SKIP_ASM
 extern "C" void* cUIThing_cUIThing(void* self, int a1, int a2);
 extern "C" void* cList_cList(void* self);
-extern "C" void cUITextScroll_setInputMap(cUITextScroll* self, char a1);
+extern "C" void setInputMap__13cUITextScrollc(cUITextScroll* self, char a1);
 
 /**
  * Constructs an empty text scroll.
  *
  * Runs the cUIThing constructor (cUIThing_cUIThing) with the screen and parent, stores cUITextScroll_vtbl, clears mMode,
  * mShadow, mUnicode and mStaticColour, constructs mList and clears mpScrollBar, mpLineOffset, mStringID,
- * mSelectedIndex, mLinesOffset, mLineSize and mPixelOffset; then cUITextScroll_setInputMap(self, 0).
+ * mSelectedIndex, mLinesOffset, mLineSize and mPixelOffset; then cUITextScroll::setInputMap(self, 0).
  *
  * @param pState  the screen (On Tour cUIScreen* pState)
  * @param pParent  the parent object (On Tour cUIThing* pParent)
@@ -88,10 +88,10 @@ cUITextScroll::cUITextScroll(cUIScreen* pState, cUIThing* pParent) : cUIThing(pS
 #endif
 
 //100%
-INCLUDE_ASM("ui/uitextscroll", cUITextScroll_setUIData);
+INCLUDE_ASM("ui/uitextscroll", setUIData__13cUITextScrollP13tUIBaseObject);
 #ifdef SKIP_ASM
 // PORT: called with only self here (the unit declares two arguments).
-extern "C" void cUITextScroll_addUnicodeStringByID(cUITextScroll* self, int id);
+extern "C" void addUnicodeStringByID__13cUITextScrollUi(cUITextScroll* self, int id);
 
 // A tARGB with EA's constructors (ours has none): mShadowColour is a tARGB ([O]).
 struct tARGBInit : tARGB {
@@ -102,8 +102,8 @@ struct tARGBInit : tARGB {
 /**
  * Sets a text scroll up from its screen record.
  *
- * Runs cUIThing's setUIData, takes mFont from the record's +0x20 byte, calls slot 23 (cUITextScroll_setShadow) with bit 0 of
- * its +0x21 byte, and loads the record's text id (+0x24) when nonzero (clear, cUITextScroll_clearBuffer; add, cUITextScroll_addUnicodeStringByID).
+ * Runs cUIThing's setUIData, takes mFont from the record's +0x20 byte, calls slot 23 (cUITextScroll::setShadow) with bit 0 of
+ * its +0x21 byte, and loads the record's text id (+0x24) when nonzero (clear, cUITextScroll::clearBuffer; add, cUITextScroll::addUnicodeStringByID).
  * When mShadow is then set, takes mShadowColour from its RGBA bytes (+0x28, scaled by 1/255).
  *
  * @param pObj  the screen record (On Tour tUIBaseObject* pUIBase)
@@ -128,7 +128,7 @@ void cUITextScroll::setUIData(tUIBaseObject* pObj)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uitextscroll", cUITextScroll_getFont);
+INCLUDE_ASM("ui/uitextscroll", getFont__13cUITextScroll);
 #ifdef SKIP_ASM
 /**
  * Returns the text box's font: the mpFont of entry mFont (bits 1-2 of mAttrTextScroll) in the UI engine's font table
@@ -147,7 +147,7 @@ cFont* cUITextScroll::getFont()
 #endif
 
 //100%
-INCLUDE_ASM("ui/uitextscroll", cUITextScroll_setInputMap);
+INCLUDE_ASM("ui/uitextscroll", setInputMap__13cUITextScrollc);
 #ifdef SKIP_ASM
 /**
  * Fills mInputMap with input ids 0, 1, 2, 3 when @p value is 0, else 4, 5, 6, 7.
@@ -171,14 +171,14 @@ void cUITextScroll::setInputMap(char value)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uitextscroll", cUITextScroll_updateLocale);
+INCLUDE_ASM("ui/uitextscroll", updateLocale__13cUITextScroll);
 #ifdef SKIP_ASM
-extern "C" void cUITextScroll_setUnicodeStringWrap(cUITextScroll* self, void* a1);
+extern "C" void setUnicodeStringWrap__13cUITextScrollPCUs(cUITextScroll* self, void* a1);
 
 /**
  * Reloads the text scroll's string (mStringID) in the engine's current language and sets it cached (slot 5).
  *
- * Does nothing without a string id or a locale; the text is replaced (cUITextScroll_setUnicodeStringWrap) only when the locale has it.
+ * Does nothing without a string id or a locale; the text is replaced (cUITextScroll::setUnicodeStringWrap) only when the locale has it.
  */
 void cUITextScroll::updateLocale()
 {
@@ -197,7 +197,7 @@ void cUITextScroll::updateLocale()
 #endif
 
 //100%
-INCLUDE_ASM("ui/uitextscroll", cUITextScroll_onInput);
+INCLUDE_ASM("ui/uitextscroll", onInput__13cUITextScrollPC8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Scrolls the text, or moves the selection in a selectable list (mMode), on the keys in mInputMap.
@@ -256,7 +256,7 @@ bool cUITextScroll::onInput(const cUIInput* input)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uitextscroll", cUITextScroll_render2D);
+INCLUDE_ASM("ui/uitextscroll", render2D__13cUITextScrollff);
 #ifdef SKIP_ASM
 extern "C" float textExtent1__5cFontPCUsPviff(void* font, int str, void* out, int flags, float sx, float sy);
 extern "C" void text1__5cFontffPCUs(void* font, float x, float y, int str);
@@ -277,7 +277,7 @@ struct sLayerBits_1588 {
 /**
  * Draws the visible lines of the text scroll from mLinesOffset, then updates its scroll bar.
  *
- * Calls slot 16 (cUITextScroll_updateLocale) first unless mCached is set; needs a font. Uses mScale, mShadow (mShadowColour with
+ * Calls slot 16 (cUITextScroll::updateLocale) first unless mCached is set; needs a font. Uses mScale, mShadow (mShadowColour with
  * its first component from mColour, at (2, 2)) and draw layer mLayer + 9. Each line that fits in mSize.y is drawn at
  * the position plus (@p x, @p y), mPixelOffset lower, in mColour (mSelectedColour for the selected line in mMode);
  * then mpScrollBar gets the offset, the rows and the line count (cUIScrollBar::setValues).
@@ -339,7 +339,7 @@ void cUITextScroll::render2D(float x, float y)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uitextscroll", cUITextScroll_clearBuffer);
+INCLUDE_ASM("ui/uitextscroll", clearBuffer__13cUITextScroll);
 #ifdef SKIP_ASM
 /**
  * Frees every text line (mpLineOffset[0 .. mLineSize - 1]) and the line array, then zeroes mpLineOffset, mLinesOffset
@@ -365,7 +365,7 @@ void cUITextScroll::clearBuffer()
 #endif
 
 //100%
-INCLUDE_ASM("ui/uitextscroll", cUITextScroll_allocLine);
+INCLUDE_ASM("ui/uitextscroll", allocLine__13cUITextScroll);
 #ifdef SKIP_ASM
 extern "C" void* func_0041605C(void* dst, const void* src, int n);
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
@@ -397,14 +397,14 @@ int cUITextScroll::allocLine()
 #endif
 
 //100%
-INCLUDE_ASM("ui/uitextscroll", cUITextScroll_addAsciiString);
+INCLUDE_ASM("ui/uitextscroll", addAsciiString__13cUITextScrollPc);
 #ifdef SKIP_ASM
-extern "C" void cUITextScroll_addUnicodeString(cUITextScroll* self, unsigned short* str);
+extern "C" void addUnicodeString__13cUITextScrollPCUs(cUITextScroll* self, unsigned short* str);
 
 /**
  * Appends ASCII text, word-wrapped to the box width (On Tour addAsciiString).
  *
- * Calls virtual slot 5 (cUIThing_setCached) with 1 and needs a font. Widens the text into a temporary UTF-16 buffer
+ * Calls virtual slot 5 (cUIThing::setCached) with 1 and needs a font. Widens the text into a temporary UTF-16 buffer
  * (tag str_UITEXTTEMP_b "UITEXTTEMP") and adds lines with addUnicodeString: a doubled backslash or a carriage return ends a
  * line; otherwise character advances (cFont::charAdvance times mScale.x) add up and the line breaks at the last space
  * once the width passes mSize.x. Without a space it breaks before the overflowing character and the character before
@@ -472,7 +472,7 @@ void cUITextScroll::addAsciiString(char* str)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("ui/uitextscroll", cUITextScroll_addUnicodeString);
+INCLUDE_ASM("ui/uitextscroll", addUnicodeString__13cUITextScrollPCUs);
 #ifdef SKIP_ASM
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
 
@@ -491,14 +491,14 @@ void cUITextScroll::addUnicodeString(const unsigned short* str)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uitextscroll", cUITextScroll_setAsciiString);
+INCLUDE_ASM("ui/uitextscroll", setAsciiString__13cUITextScrollPc);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 
 
 /**
  * Replaces the text with ASCII text: clears the lines (cUITextScroll_clearBuffer_1), clears mStringID, calls virtual
- * slot 5 (cUIThing_setCached) with 1 and slot 24 (cUITextScroll_setUnicode) with 0, then addAsciiString.
+ * slot 5 (cUIThing::setCached) with 1 and slot 24 (cUITextScroll::setUnicode) with 0, then addAsciiString.
  *
  * @param str  the ASCII text (On Tour pAscii)
  */
@@ -513,9 +513,9 @@ void cUITextScroll::setAsciiString(char* str)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uitextscroll", cUITextScroll_setUnicodeStringWrap);
+INCLUDE_ASM("ui/uitextscroll", setUnicodeStringWrap__13cUITextScrollPCUs);
 #ifdef SKIP_ASM
-extern "C" void cUITextScroll_addUnicodeStringWrap(cUITextScroll*, void*);
+extern "C" void addUnicodeStringWrap__13cUITextScrollPCUs(cUITextScroll*, void*);
 
 /**
  * Replaces the text with word-wrapped UTF-16 text: clearBuffer, then addUnicodeStringWrap. mStringID is left as it
@@ -531,7 +531,7 @@ void cUITextScroll::setUnicodeStringWrap(const unsigned short* pString)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uitextscroll", cUITextScroll_addUnicodeStringWrap);
+INCLUDE_ASM("ui/uitextscroll", addUnicodeStringWrap__13cUITextScrollPCUs);
 #ifdef SKIP_ASM
 /**
  * Appends UTF-16 text, word-wrapped to the box width (On Tour addUnicodeStringWrap).
@@ -596,12 +596,12 @@ void cUITextScroll::addUnicodeStringWrap(const unsigned short* vstr)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uitextscroll", cUITextScroll_addUnicodeStringByID);
+INCLUDE_ASM("ui/uitextscroll", addUnicodeStringByID__13cUITextScrollUi);
 #ifdef SKIP_ASM
 /**
  * Appends the localised string @p id: stores mStringID, looks the string up through the UI engine's string table
  * (engine + 0x10, its virtual slot 4), adds it with addUnicodeStringWrap when found and calls virtual slot 5
- * (cUIThing_setCached) with 1. Does nothing without a string table.
+ * (cUIThing::setCached) with 1. Does nothing without a string table.
  *
  * @param id  the string's hash id (On Tour hashname)
  */
@@ -620,7 +620,7 @@ void cUITextScroll::addUnicodeStringByID(unsigned int id)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uitextscroll", cUITextScroll_deleteLineByIndex);
+INCLUDE_ASM("ui/uitextscroll", deleteLineByIndex__13cUITextScrolli);
 #ifdef SKIP_ASM
 /**
  * Removes line @p idx: allocates a line array one shorter (tag str_UITEXTSCBUF "UITEXTSCBUF"), copies the lines before and
@@ -655,7 +655,7 @@ void cUITextScroll::deleteLineByIndex(int idx)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uitextscroll", cUITextScroll_getStringByIndex);
+INCLUDE_ASM("ui/uitextscroll", getStringByIndex__13cUITextScrolli);
 #ifdef SKIP_ASM
 /**
  * Returns entry @p i of a text scroller's line table (+0xBC), or 0 when there is no table or @p i is out of range.

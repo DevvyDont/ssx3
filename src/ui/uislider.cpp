@@ -32,7 +32,7 @@ cUISlider::~cUISlider()
 #endif
 
 //100%
-INCLUDE_ASM("ui/uislider", cUISlider_setUIData);
+INCLUDE_ASM("ui/uislider", setUIData__9cUISliderP13tUIBaseObject);
 #ifdef SKIP_ASM
 /**
  * Sets a slider up from its screen record: cUIThing's setUIData, then mNumValues 10 and mBackWidth 100.
@@ -50,7 +50,7 @@ void cUISlider::setUIData(tUIBaseObject* pObj)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uislider", cUISlider_onInput);
+INCLUDE_ASM("ui/uislider", onInput__9cUISliderPC8cUIInput);
 #ifdef SKIP_ASM
 struct cUIThing;
 
@@ -100,7 +100,7 @@ bool cUISlider::onInput(const cUIInput* input)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uislider", cUISlider_render2D);
+INCLUDE_ASM("ui/uislider", render2D__9cUISliderff);
 #ifdef SKIP_ASM
 /**
  * Draws the slider's background, then its knob moved along it by the value.

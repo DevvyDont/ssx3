@@ -438,7 +438,7 @@ void cOVState_REPLAY::setupTicker()
 INCLUDE_ASM("fe/ovstatereplay", onRender2D__8cOVState);
 #ifdef SKIP_ASM
 /**
- * Renders the overlay state's 2D layer with the shared UI-screen render routine cUIState_onRender2D().
+ * Renders the overlay state's 2D layer with the shared UI-screen render routine cUIState::onRender2D().
  */
 void cOVState::onRender2D()
 {
@@ -452,7 +452,7 @@ INCLUDE_ASM("fe/ovstatereplay", onUpdate__8cOVState);
 extern "C" void activatePauseMenu__5cGameb(void* game, int a);
 
 /**
- * Updates the overlay state: calls cGame::activatePauseMenu(SSXApp->Game, 1), then the UI-screen update cUIState_onUpdate().
+ * Updates the overlay state: calls cGame::activatePauseMenu(SSXApp->Game, 1), then the UI-screen update cUIState::onUpdate().
  */
 void cOVState::onUpdate()
 {

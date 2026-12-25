@@ -519,10 +519,10 @@ ea-mem	MEM_fill	be/bedbbolt	freeData__9cBEBoltDB	be/bedbbolt.cpp	boundary
 ea-mem	MEM_copy	be/beprofilelib	cBEProfileLib_copy	be/beprofilelib.cpp	boundary
 ea-mem	MEM_copy	be/beprofilelib	backupCharProfile__13cBEProfileLibi	be/beprofilelib.cpp	boundary
 ea-mem	MEM_copy	be/beprofilelib	restoreCharProfile__13cBEProfileLib	be/beprofilelib.cpp	boundary
-ea-file	FILE_load	ui/uiengine	cUIEngine_loadFile	ui/uiengine.cpp	boundary
-ea-file	FILE_loadpack	ui/uitexturebank	cUITextureBank_setData	ui/uitexturebank.cpp	boundary
-ea-mem	MEM_free	ui/uitexturebank	cUITextureBank_setData	ui/uitexturebank.cpp	boundary
-ea-mem	MEM_fill	ui/uiscreen	cUIScreen_createAllObjects	ui/uiscreen.cpp	boundary
+ea-file	FILE_load	ui/uiengine	loadFile__9cUIEnginePCc	ui/uiengine.cpp	boundary
+ea-file	FILE_loadpack	ui/uitexturebank	setData__14cUITextureBankPCcPc	ui/uitexturebank.cpp	boundary
+ea-mem	MEM_free	ui/uitexturebank	setData__14cUITextureBankPCcPc	ui/uitexturebank.cpp	boundary
+ea-mem	MEM_fill	ui/uiscreen	createAllObjects__9cUIScreen	ui/uiscreen.cpp	boundary
 ea-timer	TIMER_gettick	util/bxps2memcard	gameLink_getTick	util/bxps2memcard.cpp	boundary
 ea-mem	MEM_free_ret	util/bxps2memcard	gameLink_free	util/bxps2memcard.cpp	boundary
 ea-mem	MEM_copy	util/bxps2memcard	gameLink_memcpy	util/bxps2memcard.cpp	boundary

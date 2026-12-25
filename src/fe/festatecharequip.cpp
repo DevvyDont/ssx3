@@ -150,11 +150,11 @@ extern "C" void* cUIState_cUIState(void* self);
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void MEM_fill(void* dst, unsigned int value, int size);
-extern "C" int cUITextureBank_getElementByHashname(void* list, int hash);
+extern "C" int getElementByHashname__14cUITextureBankUi(void* list, int hash);
 
 static inline cTextureElement* Find_8DB8(cUIEngine* mgr, int hash)
 {
-    return (cTextureElement*)cUITextureBank_getElementByHashname(&mgr->mTextureBank, hash);
+    return (cTextureElement*)getElementByHashname__14cUITextureBankUi(&mgr->mTextureBank, hash);
 }
 
 #if RETAIL_VTABLES
@@ -503,7 +503,7 @@ INCLUDE_ASM("fe/festatecharequip", onDestroyScreen__17cFEStateCharEquip);
 /**
  * Takes the user's FE rider off the draw layers (mDrawLayer = -1), then destroys the screens like the base state.
  *
- * The rider is left alone when SSXApp->RealFE is null; cUIState_onDestroyScreen() does the rest.
+ * The rider is left alone when SSXApp->RealFE is null; cUIState::onDestroyScreen() does the rest.
  */
 void cFEStateCharEquip::onDestroyScreen()
 {
@@ -755,7 +755,7 @@ extern "C" void updatePreviewLoad__17cFEStateCharEquip(cFEStateCharEquip* self);
 /**
  * Updates the equip-gear state each frame: the icon file's arrival, the "loading text" and the preview loads.
  *
- * Runs the base update cUIState_onUpdate(); once the icon file (0xA64) is ready in the FE file cache, marks it
+ * Runs the base update cUIState::onUpdate(); once the icon file (0xA64) is ready in the FE file cache, marks it
  * (0xA60) and refreshes the selected item's preview (cFEStateCharEquip::updatePreview). "loading text" shows in store mode while
  * a large preview is pending (0xA6C, 0x95C), otherwise until the FE rider's model is shown (+0xCC8). Then
  * cFEStateCharEquip::updatePreviewLoad() advances the preview load and cFEStateCharEquip_update3DPositions() places the camera and models.

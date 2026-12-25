@@ -48,7 +48,7 @@ struct cFEStateOnlineAgreement : public cFEStateNet {
     //       ctor(mem, mpEngine)); mpEngine + 0x18 = the state stack
     //   mpParentState: [U] cFEStateNet::onNestedChallengePopupEvent calls its slot 17 (onPopupEvent)
     //   mpScreen: [U] cUIEngine_addScreenByHashName result (onCreateScreen overrides),
-    //       cUIScreen_getObjectByHashName(mpScreen, ...) everywhere
+    //       cUIScreen::getObjectByHashName(mpScreen, ...) everywhere
     //   mUserNum: [R] cUIState ctor -1, then cFEStateNet::cFEStateNet stores 0 (sb)
     // cFEStateNet (fe/festatenet.h, 0x6D0)
     // --- cFEStateOnlineAgreement
@@ -56,7 +56,7 @@ struct cFEStateOnlineAgreement : public cFEStateNet {
                                     //       operator_new_tag(miNumTOSLines * 4, "cFEStateOnlineAgreement") filled
                                     //       with the hashes of "kT_TOS000".."kT_TOS165" (with the a/b/.. variants);
                                     //       onUpdate cFEStateOnlineAgreement::onUpdate hands mpTOSLines[miNextTOSLine++] to
-                                    //       "AgTextScroll" (cUITextScroll_addUnicodeStringByID); the destructor frees it
+                                    //       "AgTextScroll" (cUITextScroll::addUnicodeStringByID); the destructor frees it
     unsigned int miNumTOSLines;     // 0x6D4 [U] cFEStateOnlineAgreement::buildTOSLines stores 0xB2; onUpdate compares miNextTOSLine with it
                                     //       (sltu)
     unsigned int miNextTOSLine;     // 0x6D8 [R] 0 (all three ctors); [U] onUpdate cFEStateOnlineAgreement::onUpdate post-increments it

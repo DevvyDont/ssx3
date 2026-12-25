@@ -465,7 +465,7 @@ INCLUDE_ASM("fe/festaterewards", onGainFocus__25cFEStateRewardGalleryBaseP8cUISt
  *
  * Vtable slot 6 of all six gallery vtables (the slot cFEStateCharEquip::onGainFocus fills in cFEStateCharEquip_vtbl).
  * With the first cell (+0x924) and the select bar (+0x8F8, "orange_select_bar") both bound, stores the bar's position
- * minus the cell's (cUIThing_getAbsPosition) in +0x70 (x) and +0x74 (y); cFEStateRewardGalleryBase::updateHighlither adds this offset back onto the highlighted
+ * minus the cell's (cUIThing::getAbsPosition) in +0x70 (x) and +0x74 (y); cFEStateRewardGalleryBase::updateHighlither adds this offset back onto the highlighted
  * cell. Resets the first visible row (+0x64) to 0. When flags +0x48 have bit 3 (icons loaded) and bit 1 (rewards
  * loaded), the first cell becomes the current cell (+0x8FC) if none is set, then vtable slot 40 (cFEStateRewardGalleryBase::updateList)
  * refreshes the grid and slot 33 (cFEStateRewardGalleryBase::updateHelpText) shows the help text for reward 0.
@@ -504,7 +504,7 @@ extern "C" void updateIconsLoad__25cFEStateRewardGalleryBase(cFEStateRewardGalle
 
 /**
  * Runs the reward gallery's per-frame update: finishes the reward-list load, then the icon-file load, then the base
- * cUIState_onUpdate().
+ * cUIState::onUpdate().
  *
  * Vtable slot 12 of the gallery vtables (cFEStateCharEquip::onUpdate's slot). Calls cFEStateRewardGalleryBase::updateRewardsLoad() and cFEStateRewardGalleryBase::updateIconsLoad().
  */
@@ -537,7 +537,7 @@ static inline void Play_F270(cUISoundInterface* snd, int id)
  * slot n of @p in.
  * - Back (test 6): sound 3, hides all 32 grid cells (mpIcons, setVisible 0), plays the screen's "TransitionOut" frame,
  *   asks the engine's cFECustom (*mpEngine, its vtable slot 5: cFECustom_getPrevState) for the state to return to, passing 1
- *   when a store number is set (+0x8F0 >= 0), and pushes that with cUIStateStack_push().
+ *   when a store number is set (+0x8F0 >= 0), and pushes that with cUIStateStack::push().
  * - Accept (test 5): the reward index is first visible row (+0x64) * columns (+0x5C) + the current cell's mMiscData. An
  *   empty gallery (reward count +0x68 = 0) gets sound 4. An owned reward (slot 38, cFEStateRewardGalleryBase::isRewardOwned) opens with sound 6
  *   and slot 31 (cFEStateRewardGalleryBase::showReward), except cheat characters (type +0x4C = kRewardCheatChar), which
@@ -1157,7 +1157,7 @@ void cBuyPopupInfo_initBuyReward_view(void* self, int type, const char* name, in
  * reward comes from getReward (slot 34, the per-gallery reward getter). The popup is built by
  * cUIStateBuyPopup::cUIStateBuyPopup() (the engine, this gallery as parent, mUserNum);
  * cBuyPopupInfo_initBuyReward() fills its mInfo (+0x48) with the reward type (+0x4C), the reward's name (slot 37), its cost (slot 35)
- * and the cash (+0x54); cUIStateStack_pushPopup() pushes it on the engine's state stack (mpEngine + 0x18).
+ * and the cash (+0x54); cUIStateStack::pushPopup() pushes it on the engine's state stack (mpEngine + 0x18).
  *
  * @param rIndex  the reward index
  */
@@ -2417,7 +2417,7 @@ extern "C" void updateTextureLoad__21cFEStatePreviewReward(cFEStatePreviewReward
  *
  * While the async slot at 0x6C is not negative, cFEStatePreviewReward::updateTextureLoad() checks the load; once it has loaded, the shape
  * is handed to GrMan, the slot is released and set to -1 and the preview widget shows it. Then runs the base
- * UI-state update cUIState_onUpdate().
+ * UI-state update cUIState::onUpdate().
  */
 void cFEStatePreviewReward::onUpdate()
 {
@@ -2652,7 +2652,7 @@ INCLUDE_ASM("fe/festaterewards", onRender2D__19cFEStateVideoPlayer);
 #ifdef SKIP_ASM
 /**
  * Draws the playing movie: with a movie player (+0x248), sets the rendered flag (+0x278) and calls
- * cMoviePlayer::asyncRender(player, 0); then runs cUIState_onRender2D().
+ * cMoviePlayer::asyncRender(player, 0); then runs cUIState::onRender2D().
  *
  * Vtable slot 15 of cFEStateVideoPlayer_vtbl.
  */
@@ -2678,7 +2678,7 @@ extern "C" void Stop__19cFEStateVideoPlayer(cFEStateVideoPlayer* self);
  * Vtable slot 12 of cFEStateVideoPlayer_vtbl. With a movie player (+0x248): sets the updated flag (+0x274), runs
  * cMoviePlayer::asyncUpdate(), and calls cFEStateVideoPlayer::Stop() when a stop was requested (+0x27C) and a frame has been drawn
  * since playback started (+0x278), or when the player's first word (its status) is nonzero. Then runs
- * cUIState_onUpdate().
+ * cUIState::onUpdate().
  */
 void cFEStateVideoPlayer::onUpdate()
 {
@@ -2772,7 +2772,7 @@ INCLUDE_ASM("fe/festaterewards", Stop__19cFEStateVideoPlayer);
  *
  * Calls cMusicSys::ResumeSong() on cAudioInterface::bxAudio() + 0x118 (it sets the current song's level back to 0x1000), clears the stop
  * request (+0x27C), and marks the front state on the engine's state stack (mpEngine + 0x18) pending delete in mode 6
- * with cUIStateStack_pop(stack, 1). Called by cFEStateVideoPlayer::onUpdate.
+ * with cUIStateStack::pop(stack, 1). Called by cFEStateVideoPlayer::onUpdate.
  */
 void cFEStateVideoPlayer::Stop()
 {
@@ -2791,7 +2791,7 @@ INCLUDE_ASM("fe/festaterewards", __20cFEStateMountainRoomP9cUIEngineSc);
 
 
 
-extern "C" int cUITextureBank_getElementByHashname(void* self, int id);
+extern "C" int getElementByHashname__14cUITextureBankUi(void* self, int id);
 
 
 
@@ -2855,9 +2855,9 @@ cFEStateMountainRoom::cFEStateMountainRoom(cUIEngine* ui, signed char idx) : cFE
     room->mTextureFileIndex = -1;
     room->mFrontTextureID = -1;
     room->mpPeakPassInfo = (tPeakPassInfo*)item;
-    (*(int*)&room->mpNotDoneElem) = cUITextureBank_getElementByHashname((char*)&ui->mTextureBank,
+    (*(int*)&room->mpNotDoneElem) = getElementByHashname__14cUITextureBankUi((char*)&ui->mTextureBank,
                                                                         GetHashValue32("dot_loc arrow"));
-    (*(int*)&room->mpDoneElem) = cUITextureBank_getElementByHashname((char*)&ui->mTextureBank,
+    (*(int*)&room->mpDoneElem) = getElementByHashname__14cUITextureBankUi((char*)&ui->mTextureBank,
                                                                      GetHashValue32("dot_visit arrow"));
     loadPeakPass();
 }
@@ -3251,7 +3251,7 @@ extern "C" void updateTextureLoad__20cFEStateMountainRoom(cFEStateMountainRoom* 
  *
  * While the async slot at 0xBC is not -1, cFEStateMountainRoom::updateTextureLoad() checks the load; once it has loaded, the data is
  * handed to GrMan under the name "pass" and attached to the widget at 0x50, and the slot is released. Then runs
- * the base UI-state update cUIState_onUpdate().
+ * the base UI-state update cUIState::onUpdate().
  */
 void cFEStateMountainRoom::onUpdate()
 {
@@ -3603,7 +3603,7 @@ void cFEStatePeakRoom::onWidgetCreate(cUIThing* pWidget)
 INCLUDE_ASM("fe/festaterewards", onGainFocus__16cFEStatePeakRoomP8cUIState);
 #ifdef SKIP_ASM
 /**
- * Gives the peak-room state focus using the base cUIState_onGainFocus().
+ * Gives the peak-room state focus using the base cUIState::onGainFocus().
  *
  * @param pPrevState  the state that had focus before, passed on
  */
@@ -3771,7 +3771,7 @@ void cFEStatePeakRoom::updateMedalsList(int peak)
             tMedalInfo* medalInfo = (tMedalInfo*)iface->getMedal(peak, ch);
             cUIEngine* eng = self->mpEngine;
             int hash = GetHashValue32(medalInfo->mpIconName);
-            int textureElem = cUITextureBank_getElementByHashname(&eng->mTextureBank, hash);
+            int textureElem = getElementByHashname__14cUITextureBankUi(&eng->mTextureBank, hash);
             cUIIcon* w = icon[i];
             *(int*)&w->mpTextureElem = textureElem;
             w->mTextureID = -1;
@@ -3845,17 +3845,17 @@ void cFEStateTrophyRoom::onCreateScreen()
 }
 #endif
 
-extern "C" void* cUIState_onGainFocus(void* self);
+extern "C" void* onGainFocus__8cUIStateP8cUIState(void* self);
 
 //100%
 INCLUDE_ASM("fe/festaterewards", onGainFocus__18cFEStateTrophyRoomP8cUIState);
 #ifdef SKIP_ASM
 /**
- * Gives the trophy-room state focus using the base cUIState_onGainFocus().
+ * Gives the trophy-room state focus using the base cUIState::onGainFocus().
  */
 void cFEStateTrophyRoom::onGainFocus(cUIState*)
 {
-    cUIState_onGainFocus(this);
+    onGainFocus__8cUIStateP8cUIState(this);
 }
 #endif
 
@@ -3939,7 +3939,7 @@ INCLUDE_ASM("fe/festaterewards", onWidgetMenu__18cFEStateTrophyRoomP7cUIMenuUiUi
 /**
  * Answers the trophy-room menu's events: 0x100 for next, option and misc (6, 8, 9), else 0x101.
  *
- * cUIMenu_onInput() sends 6 for the next button, 7 for previous, 8 for option and 9 for misc. Bit 0x100 plays
+ * cUIMenu::onInput() sends 6 for the next button, 7 for previous, 8 for option and 9 for misc. Bit 0x100 plays
  * the selected item's feedback frame and bit 0 also plays its mSound[1], so a 0x100 answer leaves the button
  * silent.
  *
@@ -4011,7 +4011,7 @@ extern "C" void updateTexturesLoad__18cFEStateTrophyRoom(cFEStateTrophyRoom* sel
  *
  * While the pending count at 0x5C is positive, cFEStateTrophyRoom::updateTexturesLoad() hands each of the five slots that has finished
  * loading to GrMan under the name "trph", releases it and decrements the count. Then runs the base UI-state
- * update cUIState_onUpdate().
+ * update cUIState::onUpdate().
  */
 void cFEStateTrophyRoom::onUpdate()
 {
@@ -4319,7 +4319,7 @@ INCLUDE_ASM("fe/festaterewards", onWidgetMenu__19cFEStateRewardsRoomP7cUIMenuUiU
 /**
  * Answers the rewards-room menu's events: 0x100 for the option and misc buttons (8, 9), else 0x101.
  *
- * cUIMenu_onInput() sends 6 for the next button, 7 for previous, 8 for option and 9 for misc. Bit 0x100 plays
+ * cUIMenu::onInput() sends 6 for the next button, 7 for previous, 8 for option and 9 for misc. Bit 0x100 plays
  * the selected item's feedback frame and bit 0 also plays its mSound[1], so a 0x100 answer leaves the button
  * silent.
  *

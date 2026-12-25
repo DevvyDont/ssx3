@@ -149,7 +149,7 @@ struct cUIText;
  *
  * Adds and plays the screen, sets bit 0 of "AgreementSlider"'s attributes (+0x14) and links it to "ChatUpArrow",
  * "ChatDownArrow" and "slideroutline2" (+0x7C..+0x84, mode 2 at +0x88). "textScrollChat", when found, gets bit 0 of
- * +0x74 and bit 7 of +0x14, cUITextScroll_setInputMap(1), setVisible(1), setColour (1, 0, 0, 0), a copy of
+ * +0x74 and bit 7 of +0x14, cUITextScroll::setInputMap(1), setVisible(1), setColour (1, 0, 0, 0), a copy of
  * mTextColour at +0xA8 and the slider at +0xB8.
  */
 void cFEStateReadMessagePopup::onCreateScreen()

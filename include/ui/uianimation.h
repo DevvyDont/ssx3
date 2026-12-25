@@ -23,7 +23,7 @@ struct tUIAnimation;
 // them, one per channel of the animation record): a wrapper of the channel's data record that evaluates it at a frame.
 // Methods in ui/uianimation: setAnimChanData, evalAtFrameFloat, getAnimChanType. No vtable.
 // Size 0x4: [O] On Tour's class is 0x4 (mpAnimChan; methods evalAtFrameFloat, getAnimChanType, setAnimChanData);
-// [R] cUIAnimation_cUIAnimation allocates the array with operator new(n * 4 + 0x10, "UIAnimChan") and calls
+// [R] cUIAnimation::cUIAnimation allocates the array with operator new(n * 4 + 0x10, "UIAnimChan") and calls
 // cUIAnimationChannel_setAnimChanData(mpAnimChannels + (i << 2), record) for each channel.
 struct tUIAnimChannel;
 
@@ -32,8 +32,8 @@ struct cUIAnimationChannel {
                                      //       and getAnimChanType read it (lw 0x0) and walk the record
 
     // Methods bound to their retail symbols by asm labels.
-    float evalAtFrameFloat(int FrameNum) const __asm__("cUIAnimationChannel_evalAtFrameFloat");   // [O] signature
-    unsigned short getAnimChanType() const __asm__("cUIAnimationChannel_getAnimChanType");
+    float evalAtFrameFloat(int FrameNum) const;   // [O] signature
+    unsigned short getAnimChanType() const;
     void setAnimChanData(int val) __asm__("cUIAnimationChannel_setAnimChanData__FPvi");
 };
 
@@ -66,19 +66,18 @@ struct cUIAnimation {
     // the members). Its one slot:
     virtual ~cUIAnimation();             // 1 g++'s own symbol _$_12cUIAnimation (the retail label renamed)
 
-    // [O] EA's constructor over an animation record ([R] cUIAnimationBank_getAnimationByHashName news one).
-    cUIAnimation(tUIAnimation* pAnimHeader) __asm__("cUIAnimation_cUIAnimation");
+    // [O] EA's constructor over an animation record ([R] cUIAnimationBank::getAnimationByHashName news one).
+    cUIAnimation(tUIAnimation* pAnimHeader);
     // [R] a default constructor (ui/all_in_one_ui; nothing in retail calls it).
-    cUIAnimation() __asm__("cUIAnimation_cUIAnimation1");
+    cUIAnimation();
 
-    // Methods bound to their retail symbols by asm labels.
-    bool isLastFrame() __asm__("cUIAnimation_isLastFrame");
-    short getNumFrames() __asm__("cUIAnimation_getNumFrames");
-    void start(unsigned char mode, unsigned short FrameNum) __asm__("cUIAnimation_start");
-    void updateFrame(unsigned char flags) __asm__("cUIAnimation_updateFrame");
-    void updateThing(cUIThing* obj, unsigned char mode, unsigned short FrameNum) __asm__("cUIAnimation_updateThing");
-    int getHashName() const __asm__("cUIAnimation_getHashName");
-    void setFrameNumber(short frame) __asm__("cUIAnimation_setFrameNumber");
+    bool isLastFrame();
+    short getNumFrames();
+    void start(unsigned char mode, unsigned short FrameNum);
+    void updateFrame(unsigned char flags);
+    void updateThing(cUIThing* obj, unsigned char mode, unsigned short FrameNum);
+    int getHashName() const;
+    void setFrameNumber(short frame);
 };
 
 CHECK_OFFSET(cUIAnimation, mpAnimHeader, 0x000);
@@ -98,7 +97,7 @@ RETAIL_VTABLE_ALIAS("_vt$12cUIAnimation", "cUIAnimation_vtbl")
 // (preview assert strings). Retail code: setData (splat puts it at the end of ui/uianimation, 0x00397138) and
 // getAnimationByHashName in ui/uianimation (0x00397140); the ctor and setEngine are inlined.
 //
-// Size 0x8: [O] On Tour's class is 0x8 (mpAnimationBlock, mpEngine); [R] cUIEngine_cUIEngine stores the engine at
+// Size 0x8: [O] On Tour's class is 0x8 (mpAnimationBlock, mpEngine); [R] cUIEngine::cUIEngine stores the engine at
 // engine + 0x54 (= mAnimBank + 0x4), and the engine's next member (mTextureBank) is at 0x58. No base, no vtable.
 // A FLAT layout. Evidence tags: [R] the engine's ctor; [U] how retail code uses the field; [O] SSX On Tour's DWARF
 // (class cUIAnimationBank): names, types and order.
@@ -109,12 +108,10 @@ struct cUIEngine;
 struct cUIAnimationBank {
     tUIAnimationBlock* mpAnimationBlock; // 0x000 [O]; [U] setData stores the block; getAnimationByHashName reads its
                                     //       count (first word) and walks the entries after it
-    cUIEngine* mpEngine;            // 0x004 [O]; [R] cUIEngine_cUIEngine stores the engine (sw this, 0x54)
+    cUIEngine* mpEngine;            // 0x004 [O]; [R] cUIEngine::cUIEngine stores the engine (sw this, 0x54)
 
-    // Methods bound to their retail symbols by asm labels.
-    void setData(char* pData) __asm__("cUIAnimationBank_setData__FPvi");   // [O] signature
-    cUIAnimation* getAnimationByHashName(unsigned int hash)
-        __asm__("cUIAnimationBank_getAnimationByHashName");                // [O] signature
+    void setData(char* pData);   // [O] signature
+    cUIAnimation* getAnimationByHashName(unsigned int hash);                // [O] signature
 };
 
 CHECK_OFFSET(cUIAnimationBank, mpAnimationBlock, 0x000);

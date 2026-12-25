@@ -18,7 +18,7 @@ INCLUDE_ASM("ui/uistatestack", _$_13cUIStateStack);
 // ~cUIStateStack (g++'s symbol): kept a C function, since ~cList inlined for the member at +0x1C cannot match.
 
 /**
- * Destroys a UI state stack: destroys its states (cUIStateStack_destroyStates), then its two lists.
+ * Destroys a UI state stack: destroys its states (cUIStateStack::destroyStates), then its two lists.
  *
  * The lists are the main stack (+0x0) and the explicit stack (+0x1C); bit 0 of @p flags frees the object. The UI engine
  * destructor ~cUIEngine runs it on its mStateStack.
@@ -36,7 +36,7 @@ cUIStateStack::~cUIStateStack()
 #endif
 
 //100%
-INCLUDE_ASM("ui/uistatestack", cUIStateStack_enableState);
+INCLUDE_ASM("ui/uistatestack", enableState__13cUIStateStackc);
 #ifdef SKIP_ASM
 // One attribute bit or field of a state (cUIState::mAttrBits), set through a call as retail's code does.
 static inline void setStateVisible(cUIState* state, int visible) { state->mAttrBits.mVisible = visible; }
@@ -50,7 +50,7 @@ static inline void setStatePendingDelete(cUIState* state, int pending) { state->
  * kPENDINGCREATE.
  *
  * Modes are bits 8..13 of the state's attribute word (+0x1C); explicit states (bit 6) are skipped.
- * cUIStateStack_updateLoop uses it to bring up a kPENDINGNEXT or kNOFOCUS state when nothing is current.
+ * cUIStateStack::updateLoop uses it to bring up a kPENDINGNEXT or kNOFOCUS state when nothing is current.
  *
  * @param id  the mode to look for
  * @return true when a state was enabled, else false
@@ -75,12 +75,12 @@ bool cUIStateStack::enableState(char id)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uistatestack", cUIStateStack_checkForState);
+INCLUDE_ASM("ui/uistatestack", checkForState__13cUIStateStackc);
 #ifdef SKIP_ASM
 /**
  * Returns whether a state stack holds a non-explicit state of mode @p id.
  *
- * cUIStateStack_updateLoop uses it with kPENDINGNEXT when a popup closes.
+ * cUIStateStack::updateLoop uses it with kPENDINGNEXT when a popup closes.
  *
  * @param id  the mode to look for
  * @return true when one exists, else false
@@ -101,12 +101,12 @@ bool cUIStateStack::checkForState(char id)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uistatestack", cUIStateStack_render2D);
+INCLUDE_ASM("ui/uistatestack", render2D__13cUIStateStack);
 #ifdef SKIP_ASM
 /**
  * Draws a state stack: calls virtual slot 15 (2D render) on every visible state of the main and explicit lists.
  *
- * Visible is bit 3 of a state's attribute word (+0x1C). cUIEngine_render2D calls it on the engine's state stack.
+ * Visible is bit 3 of a state's attribute word (+0x1C). cUIEngine::render2D calls it on the engine's state stack.
  */
 void cUIStateStack::render2D()
 {
@@ -132,12 +132,12 @@ void cUIStateStack::render2D()
 #endif
 
 //100%
-INCLUDE_ASM("ui/uistatestack", cUIStateStack_render3D__FPv);
+INCLUDE_ASM("ui/uistatestack", render3D__13cUIStateStack);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the state stack's 3D render.
  *
- * cUIEngine_render3D calls it on the engine's state stack.
+ * cUIEngine::render3D calls it on the engine's state stack.
  */
 void cUIStateStack::render3D()
 {
@@ -145,7 +145,7 @@ void cUIStateStack::render3D()
 #endif
 
 //100%
-INCLUDE_ASM("ui/uistatestack", cUIStateStack_updateLoop);
+INCLUDE_ASM("ui/uistatestack", updateLoop__13cUIStateStack);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 
@@ -153,7 +153,7 @@ INCLUDE_ASM("ui/uistatestack", cUIStateStack_updateLoop);
  * Runs one pass of the UI state life cycle over the enabled states of a state stack's main list.
  *
  * By mode (cUIState::tUIStateMode, attribute bits 8..13): kPENDINGCREATE calls onCreateScreen and becomes
- * kGAINTRANSITION (a popup also shows its parent chain with cUIStateStack_setVisibleToChain and sends the parent
+ * kGAINTRANSITION (a popup also shows its parent chain with cUIStateStack::setVisibleToChain and sends the parent
  * kONPOPUPCREATE through onPopupEvent); kGAINTRANSITION waits for onGainTransition (passed the first-time bit) to
  * return true, then kGAINFOCUS; kGAINFOCUS calls onGainFocus and becomes kUPDATE; kUPDATE calls onUpdate each pass;
  * kLOSETRANSITION waits for onLoseTransition, then kLOSEFOCUS; kLOSEFOCUS calls onLoseFocus and onDestroyScreen,
@@ -161,10 +161,10 @@ INCLUDE_ASM("ui/uistatestack", cUIStateStack_updateLoop);
  * marked pending delete, lowers its parent's popup count (re-enabling the parent at 0) and sends it kONPOPUPDESTROY;
  * but when a kPENDINGNEXT state exists (checked unless the push-check bit 14 is set) it only hides its parent chain. A
  * pending-delete state is unlinked and deleted, others are hidden. When nothing is current afterwards,
- * a kPENDINGNEXT state (or else a kNOFOCUS one) is enabled with cUIStateStack_enableState. Changed states run
- * cUIState_updateScreens.
+ * a kPENDINGNEXT state (or else a kNOFOCUS one) is enabled with cUIStateStack::enableState. Changed states run
+ * cUIState::updateScreens.
  *
- * @return nonzero when a state finished closing and none started in this pass (cUIStateStack_update then runs another pass)
+ * @return nonzero when a state finished closing and none started in this pass (cUIStateStack::update then runs another pass)
  */
 int cUIStateStack::updateLoop()
 {
@@ -276,14 +276,14 @@ int cUIStateStack::updateLoop()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("ui/uistatestack", cUIStateStack_update);
+INCLUDE_ASM("ui/uistatestack", update__13cUIStateStack);
 #ifdef SKIP_ASM
 /**
- * Updates a state stack: runs cUIStateStack_updateLoop (a second pass when the first returns nonzero), then updates the explicit
+ * Updates a state stack: runs cUIStateStack::updateLoop (a second pass when the first returns nonzero), then updates the explicit
  * states.
  *
- * Every state of the explicit list (+0x1C) gets virtual slot 12 when enabled and cUIState_updateScreens. The UI engine
- * update cUIEngine_update calls it.
+ * Every state of the explicit list (+0x1C) gets virtual slot 12 when enabled and cUIState::updateScreens. The UI engine
+ * update cUIEngine::update calls it.
  */
 void cUIStateStack::update()
 {
@@ -304,12 +304,12 @@ void cUIStateStack::update()
 #endif
 
 //100%
-INCLUDE_ASM("ui/uistatestack", cUIStateStack_pop);
+INCLUDE_ASM("ui/uistatestack", pop__13cUIStateStacki);
 #ifdef SKIP_ASM
 /**
  * Closes the top @p count states of a state stack: sets each to mode 6 (kLOSETRANSITION) and pending delete.
  *
- * Popups and front-end states call it with 1 to close themselves; the states then leave through cUIStateStack_updateLoop.
+ * Popups and front-end states call it with 1 to close themselves; the states then leave through cUIStateStack::updateLoop.
  *
  * @param count  how many states to close
  * @return the state below the closed ones, or null
@@ -333,7 +333,7 @@ done:
 
 
 //100%
-INCLUDE_ASM("ui/uistatestack", cUIStateStack_pop1);
+INCLUDE_ASM("ui/uistatestack", pop1__13cUIStateStackP8cUIState);
 #ifdef SKIP_ASM
 /**
  * Closes one active state: when @p node is enabled and in kUPDATE it becomes kLOSETRANSITION and pending delete.
@@ -352,7 +352,7 @@ void cUIStateStack::pop1(cUIState* node)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uistatestack", cUIStateStack_pushExplicit);
+INCLUDE_ASM("ui/uistatestack", pushExplicit__13cUIStateStackP8cUIState);
 #ifdef SKIP_ASM
 /**
  * Adds an explicit state: enables it, notifies it and appends it to the stack's second list.
@@ -371,7 +371,7 @@ void cUIStateStack::pushExplicit(cUIState* state)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uistatestack", cUIStateStack_pushPopup);
+INCLUDE_ASM("ui/uistatestack", pushPopup__13cUIStateStackP8cUIState);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -408,7 +408,7 @@ void cUIStateStack::pushPopup(cUIState* pPushState)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uistatestack", cUIStateStack_pushSpecial);
+INCLUDE_ASM("ui/uistatestack", pushSpecial__13cUIStateStackP8cUIStatebT2);
 #ifdef SKIP_ASM
 static inline int stateMode(cUIState* state) { return state->mAttrBits.mMode; }
 
@@ -443,7 +443,7 @@ void cUIStateStack::pushSpecial(cUIState* pPushState, bool bEnable, bool bDestro
 #endif
 
 //100%
-INCLUDE_ASM("ui/uistatestack", cUIStateStack_push);
+INCLUDE_ASM("ui/uistatestack", push__13cUIStateStackP8cUIState);
 #ifdef SKIP_ASM
 /**
  * Pushes a state onto the front of the stack, retiring the state on top.
@@ -478,7 +478,7 @@ void cUIStateStack::push(cUIState* pPushState)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uistatestack", cUIStateStack_pushCheck);
+INCLUDE_ASM("ui/uistatestack", pushCheck__13cUIStateStackP8cUIState);
 #ifdef SKIP_ASM
 static inline void setPendingDelete(cUIState* state, int v) { state->mAttrBits.mPendingDelete = v; }
 static inline void setPushCheck(cUIState* state, int v) { state->mAttrBits.mPushCheck = v; }
@@ -536,7 +536,7 @@ void cUIStateStack::pushCheck(cUIState* pPushState)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uistatestack", cUIStateStack_popToFloor);
+INCLUDE_ASM("ui/uistatestack", popToFloor__13cUIStateStack);
 #ifdef SKIP_ASM
 struct cList;
 void* cList_first_2(cList*) __asm__("cList_first__FP5cList");
@@ -678,7 +678,7 @@ extern "C" cUIStateStack_popToStateInclusive_node* cUIStateStack_popToStateInclu
 #endif
 
 //100%
-INCLUDE_ASM("ui/uistatestack", cUIStateStack_setVisibleToChain);
+INCLUDE_ASM("ui/uistatestack", setVisibleToChain__13cUIStateStackP8cUIStatebT2);
 #ifdef SKIP_ASM
 // Sets mVisible (bit 3 of mAttrState) unless the state's mMode (bits 8-13) is 6 or above. Retail reads and writes
 // the whole word (lw/sw 0x1C), so the bits are handled on the int, not through tAttrState's halfword fields.
@@ -693,7 +693,7 @@ static inline void Set39F7B8(cUIState* s, int on)
  * Sets the visible bit of a chain of states, from @p state down through the states that have a parent.
  *
  * Walks next links (mpNext) while the state's mpParentState is set, then also the last one when @p last is nonzero;
- * states in mode 6 or above are left alone. cUIStateStack_updateLoop uses it on a popup's parent chain.
+ * states in mode 6 or above are left alone. cUIStateStack::updateLoop uses it on a popup's parent chain.
  *
  * @param state  the first state of the chain
  * @param on  1 to show, 0 to hide
@@ -717,7 +717,7 @@ void cUIStateStack::setVisibleToChain(cUIState* state, bool on, bool last)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uistatestack", cUIStateStack_purgeNormalStates);
+INCLUDE_ASM("ui/uistatestack", purgeNormalStates__13cUIStateStack);
 #ifdef SKIP_ASM
 struct cList;
 
@@ -746,7 +746,7 @@ void cUIStateStack::purgeNormalStates()
 #endif
 
 //100%
-INCLUDE_ASM("ui/uistatestack", cUIStateStack_destroyStates);
+INCLUDE_ASM("ui/uistatestack", destroyStates__13cUIStateStack);
 #ifdef SKIP_ASM
 struct cList;
 
@@ -779,7 +779,7 @@ void cUIStateStack::destroyStates()
 #endif
 
 //100%
-INCLUDE_ASM("ui/uistatestack", cUIStateStack_findState);
+INCLUDE_ASM("ui/uistatestack", findState__13cUIStateStackUi);
 #ifdef SKIP_ASM
 /**
  * Finds a state by its hash name, searching the state stack and then the explicit-state list (+0x1C).
@@ -812,7 +812,7 @@ cUIState* cUIStateStack::findState(unsigned int id)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uistatestack", cUIStateStack_getCurrentState);
+INCLUDE_ASM("ui/uistatestack", getCurrentState__13cUIStateStack);
 #ifdef SKIP_ASM
 struct cList;
 
@@ -839,7 +839,7 @@ void* cUIStateStack::getCurrentState()
 struct cList;
 
 //100%
-INCLUDE_ASM("ui/uistatestack", cUIStateStack_getTopState);
+INCLUDE_ASM("ui/uistatestack", getTopState__13cUIStateStack);
 #ifdef SKIP_ASM
 /**
  * Returns the top state of a state stack (the first node of its main list).

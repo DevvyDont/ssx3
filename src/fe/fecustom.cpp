@@ -70,7 +70,7 @@ extern sVE0720 cFEStateTransition_vtbl[];
  *
  * Stores the engine at +0x0 and the vtable cFECustom_vtbl, allocates a "cFEStateTransition" state (cUIState on
  * the same engine, +0x48 and +0x4C zeroed), keeps it at +0x10, runs its slot 4 (onCreateScreen) and pushes it
- * with cUIStateStack_pushExplicit().
+ * with cUIStateStack::pushExplicit().
  *
  * @param owner  the UI engine
  */

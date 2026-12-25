@@ -20,7 +20,7 @@
 #include "render/graphicsman.h"
 
 //100%
-INCLUDE_ASM("ui/uiicon", cUIIcon_setUIData);
+INCLUDE_ASM("ui/uiicon", setUIData__7cUIIconP13tUIBaseObject);
 #ifdef SKIP_ASM
 /**
  * Sets an icon up from its screen-data record: clip and alignment bits, its texture element and its size.
@@ -48,7 +48,7 @@ INCLUDE_ASM("ui/uiicon", SwapFloats__FPvT0);
 /**
  * Swaps two floats.
  *
- * cUIIcon_render2D uses it to flip a quad's u or v coordinates.
+ * cUIIcon::render2D uses it to flip a quad's u or v coordinates.
  *
  * @param first  the first float
  * @param second  the second float
@@ -62,7 +62,7 @@ void SwapFloats(void* first, void* second)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uiicon", cUIIcon_render2D);
+INCLUDE_ASM("ui/uiicon", render2D__7cUIIconff);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -302,7 +302,7 @@ void cUIIcon::render2D(float x, float y)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("ui/uiicon", cUIIcon_setTextureByHashValue);
+INCLUDE_ASM("ui/uiicon", setTextureByHashValue__7cUIIconi);
 #ifdef SKIP_ASM
 /**
  * Points the icon at a texture by name hash: mpTextureElem from the engine's texture bank (engine + 0x58,

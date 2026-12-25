@@ -1246,7 +1246,7 @@ static inline void PushBack1A5898(cFEStateNetMessenger* feStateNetMessenger, voi
  * Only once the roster is complete (mbRosterDone). After emptying the list (cFEStateNetMessenger::clearNames) it appends copies of: each
  * pending challenger's name that is in the roster (BuddyMan::getChallenge, BuddyMan::findRosterEntry); the roster names with no challenge
  * (BuddyMan::hasChallengeFrom) and no flag 0x100000 (BuddyMan::isTempEntry) whose byte +0xA7 is non-zero; those with flag 0x100000; and the
- * rest with byte +0xA7 zero. Finally resizes "playerMenu" (cUIMenu_setScrollableMenu) when its item count (+0x96)
+ * rest with byte +0xA7 zero. Finally resizes "playerMenu" (cUIMenu::setScrollableMenu) when its item count (+0x96)
  * differs. Returns early when the roster is empty.
  *
  */
@@ -1646,7 +1646,7 @@ void cFEStateNetMessenger::redrawList()
 INCLUDE_ASM("fe/festatenetmessenger", selectMenuItem__20cFEStateNetMessengeri);
 #ifdef SKIP_ASM
 /**
- * Selects entry @p idx of the "playerMenu" menu (cUIMenu_setSelectedByIndex) when the screen exists.
+ * Selects entry @p idx of the "playerMenu" menu (cUIMenu::setSelectedByIndex) when the screen exists.
  *
  * @param idx  menu index; negative values are ignored
  */

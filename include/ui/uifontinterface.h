@@ -4,8 +4,8 @@
 // cUIFontInterface: the UI engine's font table (cUIEngine::mpFontInterface, SSXApp->Fonts). setData takes the font
 // chunk of the UI data (a tUIFontTableHeader, then per font {hash, name length, name}) and adds one cUIFontEntry per
 // font; loadFonts creates each entry's cFont (cMemMan_alloc(132, "UI Font") + cFont::cFont); getFontByHashName looks a
-// font up by hash; purgeFonts deletes them. Retail code: ui/uifontinterface (cUIFontInterface_getFontByHashName ..
-// cUIFontInterface_loadFonts).
+// font up by hash; purgeFonts deletes them. Retail code: ui/uifontinterface (cUIFontInterface::getFontByHashName ..
+// cUIFontInterface::loadFonts).
 //
 // Size 0x44: [R] cSSXApp::initload: new (0x44, "cUIFontInterface") with the inline constructor zeroing 0x0, 0x34, 0x38,
 // 0x3C and 0x40 and each entry's three words; [O] On Tour's class cUIFontInterface is 0x44 with the same members. No
@@ -26,7 +26,7 @@ struct cUIEngine;
 
 // The font chunk's header: the number of font records after it. [O] struct tUIFontTableHeader (0x4).
 struct tUIFontTableHeader {
-    unsigned int mNumEntries;       // 0x0 [O]; [U] cUIFontInterface_setData loops over it
+    unsigned int mNumEntries;       // 0x0 [O]; [U] cUIFontInterface::setData loops over it
 };
 
 // One font: its hash, its file name (inside the UI data) and the loaded font. [O] class cUIFontEntry (0xC).
@@ -54,12 +54,11 @@ struct cUIFontInterface {
     // [O] cUIFontInterface(); [R] inlined into cSSXApp::initload (the zero stores above, then each entry's).
     cUIFontInterface() : mpFontTableHeader(0) { mFontCount = 0; mpEngine = 0; mpFontPath = 0; mpFontExt = 0; }
 
-    // Methods bound to their retail symbols by asm labels.
-    cFont* getFontByHashName(unsigned int hashname) __asm__("cUIFontInterface_getFontByHashName");  // [O]
-    void purgeFonts() __asm__("cUIFontInterface_purgeFonts");
-    void setData(tUIFontTableHeader* hdr) __asm__("cUIFontInterface_setData");
-    void loadFonts() __asm__("cUIFontInterface_loadFonts");
-    void addFontEntry(int index, char* pszFontName, unsigned int hashID) __asm__("cUIFontInterface_addFontEntry");
+    cFont* getFontByHashName(unsigned int hashname);  // [O]
+    void purgeFonts();
+    void setData(tUIFontTableHeader* hdr);
+    void loadFonts();
+    void addFontEntry(int index, char* pszFontName, unsigned int hashID);
 };
 
 CHECK_OFFSET(tUIFontTableHeader, mNumEntries, 0x0);

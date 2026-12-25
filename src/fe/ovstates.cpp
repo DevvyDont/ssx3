@@ -101,7 +101,7 @@ INCLUDE_ASM("fe/ovstates", onDestroyScreen__8cOVState);
  * Common overlay tear-down: restores cut-scene TV mode, tells the HUD, removes the PDA template.
  *
  * Undoes cOVState::onCreateScreen (cCutSceneTransitionMan_ForceToCutSceneMode when mRestoreCutSceneMode is set; "hud" slot 24 with (4, 0)),
- * calls cOVStateManager_removePDATemplate when mRemovePDA is set, then cUIState_onDestroyScreen.
+ * calls cOVStateManager_removePDATemplate when mRemovePDA is set, then cUIState::onDestroyScreen.
  */
 void cOVState::onDestroyScreen()
 {
@@ -203,7 +203,7 @@ void cOVState::onWidgetEvent(cUIThing* pWidget, unsigned int Event)
 //100%
 INCLUDE_ASM("fe/ovstates", triggerTextFade__8cOVStatePcT1);
 #ifdef SKIP_ASM
-extern "C" void cUIThing_playAnimation(void* self, void* anim, int mode, int v, int a4);
+extern "C" void playAnimation__8cUIThingPvUcUs(void* self, void* anim, int mode, int v, int a4);
 
 /**
  * Plays a named animation on a named object of the overlay's screen.
@@ -220,7 +220,7 @@ void cOVState::triggerTextFade(char* objName, char* animName)
         cUIAnimationBank* bank = &mpEngine->mAnimBank;
         void* anim = bank->getAnimationByHashName(GetHashValue32(animName));
         if (anim != 0) {
-            cUIThing_playAnimation(obj, anim, 3, 0, 0);
+            playAnimation__8cUIThingPvUcUs(obj, anim, 3, 0, 0);
         }
     }
 }
@@ -970,8 +970,8 @@ struct sDlgSlot_BAB8 {
  * cOVState_MESSAGECENTER::cOVState_MESSAGECENTER, cOVState_PROFILE::cOVState_PROFILE with 42,
  * cOVState_AUTOSAVE::cOVState_AUTOSAVE), 29 and 30 load their challenge data (cOVState_BIGCHALLENGE_START::getChallengeData, cOVState_BIGCHALLENGE_FAIL::getChallengeData) and 33
  * initialises its map template at +0x9C (cUITemplate_MAP::init). Unlike cOVStateManager_triggerOverlay it records the state
- * that was current (cUIStateStack_getCurrentState) as the new state's mpParentState and pushes it with
- * cUIStateStack_pushPopup on the engine's state stack.
+ * that was current (cUIStateStack::getCurrentState) as the new state's mpParentState and pushes it with
+ * cUIStateStack::pushPopup on the engine's state stack.
  *
  * There is no default case: any other type leaves the result null and the mpParentState write dereferences it (likely
  * bug, shared with cOVStateManager_triggerOverlay). Nothing in the program calls it.
@@ -1567,17 +1567,17 @@ extern "C" void cOVStateManager_triggerPauseMenu(void)
 //100%
 INCLUDE_ASM("fe/ovstates", cOVStateManager_replayOverlayActive);
 #ifdef SKIP_ASM
-extern "C" int cUIStateStack_findState(void* stack, int hash);
+extern "C" int findState__13cUIStateStackUi(void* stack, int hash);
 
 /**
  * Tells whether a "64replay" state is on the game UI's state stack.
  *
- * @return 1 when cUIStateStack_findState finds the hash of "64replay" on SSXApp->Game->UI's stack, else 0
+ * @return 1 when cUIStateStack::findState finds the hash of "64replay" on SSXApp->Game->UI's stack, else 0
  */
 extern "C" bool cOVStateManager_replayOverlayActive(void)
 {
     char* stack = (char*)&SSXApp->Game->UI->mStateStack;
-    return cUIStateStack_findState(stack, GetHashValue32("64replay")) != 0;
+    return findState__13cUIStateStackUi(stack, GetHashValue32("64replay")) != 0;
 }
 #endif
 
@@ -1590,12 +1590,12 @@ INCLUDE_ASM("fe/ovstates", cOVStateManager_pauseOverlayActive);
  * cGame::update checks it before updating the playback manager, and cOVStateManager_allowPauseMenu refuses the pause menu while it is
  * open.
  *
- * @return 1 when cUIStateStack_findState finds the hash of "cOVTemplate_PauseMenu", else 0
+ * @return 1 when cUIStateStack::findState finds the hash of "cOVTemplate_PauseMenu", else 0
  */
 extern "C" bool cOVStateManager_pauseOverlayActive(void)
 {
     char* stack = (char*)&SSXApp->Game->UI->mStateStack;
-    return cUIStateStack_findState(stack, GetHashValue32("cOVTemplate_PauseMenu")) != 0;
+    return findState__13cUIStateStackUi(stack, GetHashValue32("cOVTemplate_PauseMenu")) != 0;
 }
 #endif
 
@@ -1606,7 +1606,7 @@ INCLUDE_ASM("fe/ovstates", cOVStateManager_allowPauseMenu);
  * Tells whether the pause menu may be opened now.
  *
  * No while the pause menu is already open (cOVStateManager_pauseOverlayActive). Otherwise asks the game UI's current state
- * (cUIStateStack_getCurrentState): with no state the answer is yes; a popup state (mAttrState bit 0, On Tour mIsPopup)
+ * (cUIStateStack::getCurrentState): with no state the answer is yes; a popup state (mAttrState bit 0, On Tour mIsPopup)
  * says no; any other state answers through its virtual slot 25 (cOVState::allowPauseMenu in the overlay vtables).
  *
  * @return nonzero when the pause menu may open
@@ -1783,8 +1783,8 @@ INCLUDE_ASM("fe/ovstates", cOVStateManager_update);
  *
  * kOVSTATUS_GOTONEXT goes to the next overlay (cOVStateManager_gotoNextOverlay); kOVSTATUS_EXIT stops the auto
  * replay, flags the current game state to continue and, in an online race's pre-event state (kOVSTATE_HEAT_PREEVENT),
- * purges the UI states (cUIStateStack_purgeNormalStates); kOVSTATUS_PURGENORMAL removes the PDA template and purges the
- * UI states; kOVSTATUS_GOTOMAP sets game state kGFSM_UserSelect via cGame_setState. Each case clears mStatus first.
+ * purges the UI states (cUIStateStack::purgeNormalStates); kOVSTATUS_PURGENORMAL removes the PDA template and purges
+ * the UI states; kOVSTATUS_GOTOMAP sets game state kGFSM_UserSelect via cGame_setState. Each case clears mStatus first.
  */
 extern "C" void cOVStateManager_update(void)
 {

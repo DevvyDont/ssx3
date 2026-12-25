@@ -75,9 +75,9 @@ struct cOVState : public cUIState {
         strcpy(mszChatBuff, " ");
     }
     // cOVState's notes on cUIState's fields:
-    //   mpEngine: [R] the ctor's engine argument; [U] cUIStateStack_findState(mpEngine + 0x18)
-    //   mCtrlBits: [R] ctor stores 0xF; [U] masks in cUIState_setCtrlBitsByCtrlIndex / cFEState::setControllerFilter
-    //   mpScreen: [R] ctor zeroes it; [U] cUIScreen_getObjectByHashName(mpScreen, ...)
+    //   mpEngine: [R] the ctor's engine argument; [U] cUIStateStack::findState(mpEngine + 0x18)
+    //   mCtrlBits: [R] ctor stores 0xF; [U] masks in cUIState::setCtrlBitsByCtrlIndex / cFEState::setControllerFilter
+    //   mpScreen: [R] ctor zeroes it; [U] cUIScreen::getObjectByHashName(mpScreen, ...)
     // --- cOVState
     // cOVState's own slots ([R] cOVState_vtbl; types [O] On Tour's class cOVState):
     // inline and empty: every overlay's destructor inlines it; retail's out-of-line copy cOVState__cOVState stays a

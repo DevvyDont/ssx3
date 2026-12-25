@@ -155,14 +155,14 @@ cUIThing::~cUIThing()
 #endif
 
 //100%
-INCLUDE_ASM("ui/uithing", cUIThing_playAnimation);
+INCLUDE_ASM("ui/uithing", playAnimation__8cUIThingPvUcUs);
 #ifdef SKIP_ASM
-extern "C" void cUIThing_deleteAnimation(cUIThing* self);
+extern "C" void deleteAnimation__8cUIThing(cUIThing* self);
 
 /**
  * Starts an animation on the UI thing, deleting the previous animation when it is a different one.
  *
- * Stores the playback mode in mAnimPlaybackStatus and the animation in mpAnim, then calls cUIAnimation_start().
+ * Stores the playback mode in mAnimPlaybackStatus and the animation in mpAnim, then calls cUIAnimation::start().
  * On Tour's version also takes an expire flag, which this one does not.
  *
  * @param anim  the animation to play (On Tour cUIAnimation* pAnim)
@@ -181,7 +181,7 @@ void cUIThing::playAnimation(void* anim, unsigned char mode, unsigned short fram
 #endif
 
 //100%
-INCLUDE_ASM("ui/uithing", cUIThing_deleteAnimation);
+INCLUDE_ASM("ui/uithing", deleteAnimation__8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Deletes the UI thing's animation (mpAnim) and clears mpAnim.
@@ -198,12 +198,12 @@ void cUIThing::deleteAnimation()
 #endif
 
 //100%
-INCLUDE_ASM("ui/uithing", cUIThing_setFrameByPercent);
+INCLUDE_ASM("ui/uithing", setFrameByPercent__8cUIThingf);
 #ifdef SKIP_ASM
 /**
  * Sets a UI thing's animation frame (+0xA of mpAnim) to its frame count times @p fraction, truncated.
  *
- * Does nothing without an animation. The count comes from cUIAnimation_getNumFrames.
+ * Does nothing without an animation. The count comes from cUIAnimation::getNumFrames.
  *
  * @param fraction  the position in the animation, 0..1
  */
@@ -217,14 +217,14 @@ void cUIThing::setFrameByPercent(float fraction)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/uithing", cUIThing_isLastAnimFrame);
+INCLUDE_ASM("ui/uithing", isLastAnimFrame__8cUIThing);
 #ifdef SKIP_ASM
-extern "C" bool cUIAnimation_isLastFrame(int);
+extern "C" bool isLastFrame__12cUIAnimation(int);
 
 /**
  * Returns whether a UI thing's animation (mpAnim) is on its last frame; false without an animation.
  *
- * Uses cUIAnimation_isLastFrame.
+ * Uses cUIAnimation::isLastFrame.
  *
  * @return 1 at the last frame, else 0
  */
@@ -236,14 +236,14 @@ int cUIThing::isLastAnimFrame()
     temp_4 = ((int)mpAnim);
     var_2 = 0;
     if (temp_4 != 0) {
-        var_2 = cUIAnimation_isLastFrame(temp_4);
+        var_2 = isLastFrame__12cUIAnimation(temp_4);
     }
     return var_2;
 }
 #endif
 
 //100%
-INCLUDE_ASM("ui/uithing", cUIThing_setUIData);
+INCLUDE_ASM("ui/uithing", setUIData__8cUIThingP13tUIBaseObject);
 #ifdef SKIP_ASM
 /**
  * Initialises a UI object from its screen-data record: hash name, layer, flags, visibility and event table.
@@ -266,7 +266,7 @@ void cUIThing::setUIData(tUIBaseObject* pObj)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uithing", cUIThing_applyPivot);
+INCLUDE_ASM("ui/uithing", applyPivot__8cUIThingP8t3VectorRC8t3Vector);
 #ifdef SKIP_ASM
 // The thing's pivot bits (tAttrThing::mPivot), read through an inline call as retail's register use has it.
 static inline unsigned int pivotOf(cUIThing* thing)
@@ -305,7 +305,7 @@ void cUIThing::applyPivot(t3Vector* pos, const t3Vector& size)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uithing", cUIThing_getEngine__FPv);
+INCLUDE_ASM("ui/uithing", getEngine__8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Returns the UI engine a widget belongs to.
@@ -321,7 +321,7 @@ cUIEngine* cUIThing::getEngine()
 #endif
 
 //100%
-INCLUDE_ASM("ui/uithing", cUIThing_getObjectByHashName);
+INCLUDE_ASM("ui/uithing", getObjectByHashName__8cUIThingUi);
 #ifdef SKIP_ASM
 /**
  * Returns this UI thing when its hash name matches; the base version does not search any children.
@@ -336,7 +336,7 @@ cUIThing* cUIThing::getObjectByHashName(unsigned int hashname)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uithing", cUIThing_getKeyframerEvent__FP8cUIThingi);
+INCLUDE_ASM("ui/uithing", getKeyframerEvent__8cUIThingc);
 #ifdef SKIP_ASM
 /**
  * Returns the keyframer event id stored at an index.
@@ -355,11 +355,11 @@ unsigned short cUIThing::getKeyframerEvent(char x)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uithing", cUIThing_playKeyframerEvent);
+INCLUDE_ASM("ui/uithing", playKeyframerEvent__8cUIThingSc);
 #ifdef SKIP_ASM
 
 /**
- * Plays the object's keyframer event @p idx on its screen (cUIScreen_playFrame(.., event, 1)).
+ * Plays the object's keyframer event @p idx on its screen (cUIScreen::playFrame(.., event, 1)).
  *
  * Nothing happens when the object has no event table, the event is cUIScreen::kNoFrame (0xFFFF, none) or there is no
  * screen.
@@ -381,13 +381,13 @@ bool cUIThing::playKeyframerEvent(signed char idx)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uithing", cUIThing_update);
+INCLUDE_ASM("ui/uithing", update__8cUIThingUs);
 #ifdef SKIP_ASM
 
 /**
- * Advances the UI thing's current animation, if any, through cUIAnimation_updateThing() and _updateFrame().
+ * Advances the UI thing's current animation, if any, through cUIAnimation::updateThing() and _updateFrame().
  *
- * @param ev  the animation frame number, passed to cUIAnimation_updateThing() (On Tour FrameNum)
+ * @param ev  the animation frame number, passed to cUIAnimation::updateThing() (On Tour FrameNum)
  */
 void cUIThing::update(unsigned short ev)
 {
@@ -400,7 +400,7 @@ void cUIThing::update(unsigned short ev)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uithing", cUIThing_setChannelData);
+INCLUDE_ASM("ui/uithing", setChannelData__8cUIThingUsf);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /**
@@ -462,7 +462,7 @@ void cUIThing::setChannelData(unsigned short key, float data)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uithing", cUIThing_setChannelDataKCP);
+INCLUDE_ASM("ui/uithing", setChannelDataKCP__8cUIThingUiPs);
 #ifdef SKIP_ASM
 /**
  * Applies a list of animation key values to the UI thing, one channel per pair.
@@ -534,7 +534,7 @@ void cUIThing::setChannelDataKCP(unsigned int count, short*pPtr)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uithing", cUIThing_getAbsPosition);
+INCLUDE_ASM("ui/uithing", getAbsPosition__8cUIThingP8t3Vector);
 #ifdef SKIP_ASM
 
 
@@ -560,13 +560,13 @@ void cUIThing::getAbsPosition(t3Vector* out)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uithing", cUIThing_getSound);
+INCLUDE_ASM("ui/uithing", getSound__C8cUIThingc);
 #ifdef SKIP_ASM
 /**
  * Returns the UI thing's sound id number @p soundIndex (mSound[soundIndex]; the index is taken as a signed char).
  *
- * cUIMenu_onInput and cUIListBox_onInput fetch sound 0 or 1 of the selected widget with it when the selection moves or
- * is confirmed.
+ * cUIMenu::onInput and cUIListBox::onInput fetch sound 0 or 1 of the selected widget with it when the selection moves
+ * or is confirmed.
  *
  * @param soundIndex  which of the two sounds (0 or 1)
  * @return the sound id stored there (the cUIThing constructor stores 4 and 6)
@@ -578,7 +578,7 @@ int cUIThing::getSound(char soundIndex) const
 #endif
 
 //100%
-INCLUDE_ASM("ui/uithing", cUIThing_setSound);
+INCLUDE_ASM("ui/uithing", setSound__8cUIThingci);
 #ifdef SKIP_ASM
 /**
  * Stores @p sound as the UI thing's sound number @p soundIndex (mSound[soundIndex]; the index is taken as a signed

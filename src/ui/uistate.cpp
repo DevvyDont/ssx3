@@ -29,7 +29,7 @@ extern "C" void* cList_cList(void* self);
 #endif
 
 //100%
-INCLUDE_ASM("ui/uistate", cUISoundInterface_cUISoundInterface__FPv);
+INCLUDE_ASM("ui/uistate", __17cUISoundInterface);
 #ifdef SKIP_ASM
 /**
  * Constructs a UI sound interface: installs the base sound-interface vtable cUISoundInterface_vtbl.
@@ -205,7 +205,7 @@ extern "C" void cUIState__cUIState(cUIState* self, int flags)
 
 
 //100%
-INCLUDE_ASM("ui/uistate", cUIState_setCtrlBitsByCtrlIndex);
+INCLUDE_ASM("ui/uistate", setCtrlBitsByCtrlIndex__8cUIStateSc);
 #ifdef SKIP_ASM
 /**
  * Sets controller bit @p bit of a UI state's controller mask (+0x15), or all 8 bits when @p bit is negative.
@@ -224,7 +224,7 @@ void cUIState::setCtrlBitsByCtrlIndex(signed char bit)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/uistate", cUIState_clearCtrlBits);
+INCLUDE_ASM("ui/uistate", clearCtrlBits__8cUIStateSc);
 #ifdef SKIP_ASM
 /**
  * Clears controller bit @p bit of a UI state's controller mask (+0x15).
@@ -241,7 +241,7 @@ void cUIState::clearCtrlBits(signed char bit)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uistate", cUIState_onDestroyScreen__FPv);
+INCLUDE_ASM("ui/uistate", onDestroyScreen__8cUIState);
 #ifdef SKIP_ASM
 /**
  * Destroys all screens of a UI state by destroying its screen list (mScreens, +0x24) with cList_destroyList().
@@ -253,7 +253,7 @@ void cUIState::onDestroyScreen()
 #endif
 
 //100%
-INCLUDE_ASM("ui/uistate", cUIState_onGainFocus);
+INCLUDE_ASM("ui/uistate", onGainFocus__8cUIStateP8cUIState);
 #ifdef SKIP_ASM
 /**
  * Gives a UI state focus by focusing its first screen's root group (slot 13).
@@ -270,7 +270,7 @@ void cUIState::onGainFocus(cUIState*)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uistate", cUIState_onInputAlways__FPv);
+INCLUDE_ASM("ui/uistate", onInputAlways__8cUIStateP8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the base UI state's onInputAlways has an empty body.
@@ -281,7 +281,7 @@ void cUIState::onInputAlways(cUIInput*)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uistate", cUIState_onUpdate);
+INCLUDE_ASM("ui/uistate", onUpdate__8cUIState);
 #ifdef SKIP_ASM
 /**
  * Base per-frame update of a UI state: routes controller input to the state and its screens.
@@ -323,7 +323,7 @@ void cUIState::onUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("ui/uistate", cUIState_onMenuGainFocus);
+INCLUDE_ASM("ui/uistate", onMenuGainFocus__8cUIStateP8cUIGroup);
 #ifdef SKIP_ASM
 /**
  * Default handling when a state's menu group gains focus: gives the group focus.
@@ -339,7 +339,7 @@ void cUIState::onMenuGainFocus(cUIGroup*obj)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uistate", cUIState_onRender2D);
+INCLUDE_ASM("ui/uistate", onRender2D__8cUIState);
 #ifdef SKIP_ASM
 struct cListNode;
 
@@ -347,7 +347,7 @@ struct cListNode;
 /**
  * Base 2D render of a UI state: draws each of its visible screens.
  *
- * If the screen list at +0x24 is not empty, calls virtual slot 14 (cUIState_onPreRender2D) and then each screen whose
+ * If the screen list at +0x24 is not empty, calls virtual slot 14 (cUIState::onPreRender2D) and then each screen whose
  * visible bit (bit 6 of +0x54) is set is drawn through the virtual slot 17 of its object at +0x40 with (0.0f, 0.0f).
  */
 void cUIState::onRender2D()
@@ -374,7 +374,7 @@ void cUIState::onRender2D()
 struct cListNode;
 
 //100%
-INCLUDE_ASM("ui/uistate", cUIState_addScreen);
+INCLUDE_ASM("ui/uistate", addScreen__8cUIStateP9cUIScreen);
 #ifdef SKIP_ASM
 /**
  * Appends a screen to the UI state's screen list (mScreens, +0x24).
@@ -388,7 +388,7 @@ void cUIState::addScreen(cUIScreen* node)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uistate", cUIState_hideScreens);
+INCLUDE_ASM("ui/uistate", hideScreens__8cUIState);
 #ifdef SKIP_ASM
 struct cListNode;
 
@@ -424,7 +424,7 @@ void cUIState::hideScreens()
 }
 #endif
 //100%
-INCLUDE_ASM("ui/uistate", cUIState_showScreens);
+INCLUDE_ASM("ui/uistate", showScreens__8cUIState);
 #ifdef SKIP_ASM
 struct cListNode;
 
@@ -461,10 +461,10 @@ void cUIState::showScreens()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("ui/uistate", cUIState_updateScreens);
+INCLUDE_ASM("ui/uistate", updateScreens__8cUIState);
 #ifdef SKIP_ASM
 /**
- * Updates every screen of the UI state with cUIScreen_update(), in list order.
+ * Updates every screen of the UI state with cUIScreen::update(), in list order.
  */
 void cUIState::updateScreens()
 {
@@ -479,7 +479,7 @@ void cUIState::updateScreens()
 #endif
 
 //100%
-INCLUDE_ASM("ui/uistate", cUIState_hideObjSafe);
+INCLUDE_ASM("ui/uistate", hideObjSafe__8cUIStatePc);
 #ifdef SKIP_ASM
 struct cListNode;
 
@@ -509,7 +509,7 @@ void cUIState::hideObjSafe(char* name)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uistate", cUIState_showObjSafe);
+INCLUDE_ASM("ui/uistate", showObjSafe__8cUIStatePc);
 #ifdef SKIP_ASM
 struct cListNode;
 

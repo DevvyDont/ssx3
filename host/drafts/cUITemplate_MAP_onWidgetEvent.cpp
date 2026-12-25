@@ -1,7 +1,7 @@
 extern "C" void* cBE_getBE();
-extern "C" void* cUIScreen_getObjectByHashName(void* self, int hash);
-extern "C" void cUIState_hideObjSafe(void* self, char* name);
-extern "C" void cUIState_showObjSafe(void* self, char* name);
+extern "C" void* cUIScreen_getObjectByHashName(void* self, int hash) __asm__("getObjectByHashName__9cUIScreenUi");
+extern "C" void cUIState_hideObjSafe(void* self, char* name) __asm__("hideObjSafe__8cUIStatePc");
+extern "C" void cUIState_showObjSafe(void* self, char* name) __asm__("showObjSafe__8cUIStatePc");
 #include "main/game.h"
 #include "pc_hook.h"
 // Declarations the unit gave this draft when it was scored (retyped or renamed since), bound by asm labels.

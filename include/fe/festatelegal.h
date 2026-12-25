@@ -12,7 +12,7 @@
 //   [O] On Tour's class is 0x4C: int mDisplayTicks at 0x48;
 //   [R] cFEStateLegal::cFEStateLegal clears the word at 0x48 (the last one).
 // Base: cUIState (ui/uistate.h, 0x48) : cListNode (vptr at 0x8); not a cFEState (vtable slot 6 is
-// cUIState_onGainFocus, and the dtor runs cUIState__cUIState right after its own vtable store). cFEStateLegal::cFEStateLegal runs
+// cUIState::onGainFocus, and the dtor runs cUIState__cUIState right after its own vtable store). cFEStateLegal::cFEStateLegal runs
 // cUIState_cUIState1(this, pEngine, pParent) (the C definition declares only this) and stores cFEStateLegal_vtbl
 // (0x0046B4A0, 24 slots: 1 dtor, 4 onCreateScreen, 7 onGainTransition, 12 onUpdate).
 //

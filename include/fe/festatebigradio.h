@@ -63,7 +63,7 @@ struct cFEStateRequestLine : public cFEState {
     int mSongOrder[kMaxSongs];      // 0x04C [O]; [R] MEM_fill(this + 0x4C, 0, 0x100); [U] generatePlayList fills it,
                                     //       the rows index it (mSongOrder[mFirstVisibleSong + row])
     int mNumSongs;                  // 0x14C [O]; [P] preview 0x148; [R] the audio object's word +0x504;
-                                    //       [U] onCreateScreen passes its low byte (lbu) to cUIMenu_setScrollableMenu
+                                    //       [U] onCreateScreen passes its low byte (lbu) to cUIMenu::setScrollableMenu
     int mFirstVisibleSong;          // 0x150 [O]; [R] 0; [U] the top row (onWidgetMenu scrolls it)
     int mNumSongsInPlayList;        // 0x154 [O] only: no retail access (getNumSongsInPlaylist counts mPlaylist's bits)
     tSongMask mPlaylist;            // 0x158 [O]; [R] 0, then

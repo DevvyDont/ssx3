@@ -15,7 +15,7 @@
 struct cTextureElement;
 struct cUIEngine;
 // The UI file's texture table: a header word, then mNumEntries entries. [O] struct tUITextureTableHeader (0x4) and
-// struct tUITextureTableEntry (0x18), cUITextureBank::mpTextureTableHeader's type; [R] cUITextureBank_setData (On
+// struct tUITextureTableEntry (0x18), cUITextureBank::mpTextureTableHeader's type; [R] cUITextureBank::setData (On
 // Tour cUITextureBank::setData(pShapeName, pData)) stores pData there, takes the element count from its first word
 // and reads entries of 0x18 bytes from +0x4 (ui/uitexturebank's view sUITexData8138).
 struct tUITextureTableHeader {
@@ -55,10 +55,9 @@ struct cUITextureBank {
     int mNumElements;                            // 0x010 [O]
     cUIEngine* mpEngine;                         // 0x014 [O]
 
-    // Methods bound to their retail symbols by asm labels.
-    void setData(const char* pShapeName, char* vdata) __asm__("cUITextureBank_setData");   // [O] pShapeName
-    cTextureElement* getElementByHashname(unsigned int id) __asm__("cUITextureBank_getElementByHashname");
-    int getTextureByHashname(int key) __asm__("cUITextureBank_getTextureByHashname");
+    void setData(const char* pShapeName, char* vdata);   // [O] pShapeName
+    cTextureElement* getElementByHashname(unsigned int id);
+    int getTextureByHashname(int key);
 
     // Destructor: g++ 2.95 names its symbol itself (_$_<n>cX).
     ~cUITextureBank();

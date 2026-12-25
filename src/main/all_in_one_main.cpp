@@ -2574,7 +2574,7 @@ struct cUIText;
  *
  * When the counter at +0x4C reaches 0 while the flag at +0x48 is 0 (the "switched to progressive" message), sets the
  * flag to 1, rewrites "Title", "yes" and "no" as cUIStateDisplayModePopup::onCreateScreen() does (so the text now says the mode was set to
- * interlaced) and calls cGraphicsMan_TheGraphicsMan's SetDTV (slot 8) with 0. Always ends with cUIState_onUpdate().
+ * interlaced) and calls cGraphicsMan_TheGraphicsMan's SetDTV (slot 8) with 0. Always ends with cUIState::onUpdate().
  */
 void cUIStateDisplayModePopup::onUpdate()
 {
@@ -2611,7 +2611,7 @@ void cUIStateDisplayModePopup::onUpdate()
 INCLUDE_ASM("main/all_in_one_main", cUIStateDisplayModePopup_onWidgetEvent);
 #ifdef SKIP_ASM
 extern "C" void* __15cFEStateMemCardP9cUIEngine(void* self, void* engine);
-extern "C" void cUIStateStack_push(void* list, void* item);
+extern "C" void push__13cUIStateStackP8cUIState(void* list, void* item);
 
 /**
  * Handles a button press on the display-mode popup: "yes" (accept, kONNEXT) pushes a new memory-card load state.
@@ -2631,7 +2631,7 @@ extern "C" void cUIStateDisplayModePopup_onWidgetEvent(cUIState* self, void* ite
             if (hash == GetHashValue32("yes")) {
                 void* state = __15cFEStateMemCardP9cUIEngine(cMemMan_alloc(584, "cFEStateMemCard", 0, 0),
                                                                self->mpEngine);
-                cUIStateStack_push((char*)self->mpEngine + 0x18, state);
+                push__13cUIStateStackP8cUIState((char*)self->mpEngine + 0x18, state);
             }
         }
     }
@@ -2970,7 +2970,7 @@ struct sName5_6CF8 { char c[5]; };
  * 40, the rule bit shows all stats 5, otherwise the level is the sum of oppCharacterAttributes / 35 and the stats come
  * from the BE stat block cBENetworkInterface_networkOpt.oppCharacterAttributes. Writes the level ("%d") into
  * "ranking00" or "ranking01"; for each stat i shows label "<player+1>0<i>" (setVisible 1, text "kT_CMNLvNum" with stat
- * / 5) and sets bar "<player><i>pb" to range 55 (+0x80) and value stat (cUIProgress_setValue()). The picture widget
+ * / 5) and sets bar "<player><i>pb" to range 55 (+0x80) and value stat (cUIProgress::setValue()). The picture widget
  * "<player>" takes this player's portrait texture (+0x10 or +0x14 of the load screen at +0x48, loaded by
  * cFELoadScreen::loadTexture()).
  * cGameLoadState::onCreateScreen() and cGameLoadState::onGainTransition() call it for players 0 and 1.

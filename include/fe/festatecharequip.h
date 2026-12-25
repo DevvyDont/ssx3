@@ -67,7 +67,7 @@ struct cFEStateCharEquip : public cFEState {
     cUIText* mpButtonHelpText;      // 0x050 [O]; [R] 0; [U] "btext5" (the switch-mode button), switchEquipMode
     cUIIcon* mpButtonHelpIcon;      // 0x054 [O]; [R] 0; [U] "ps2sq" / "xby" / "ngcy"
     cUIText* mpHeading;             // 0x058 [O]; [R] 0; [U] "heading", updateHeading
-    cUIMenu* mpMenu;                // 0x05C [O]; [R] 0; [U] "MnuGroups": cUIMenu_setScrollableMenu(mpMenu, mNumItems)
+    cUIMenu* mpMenu;                // 0x05C [O]; [R] 0; [U] "MnuGroups": cUIMenu::setScrollableMenu(mpMenu, mNumItems)
     cUIThing* mpMoneyGroup;         // 0x060 [O]; [R] 0; [U] "buytotals" (shown in store mode only)
     cUIText* mpBank;                // 0x064 [O]; [R] 0; [U] "1right", updateBankWidget (getDollarString(money))
     cUIText* mpCost;                // 0x068 [O]; [R] 0; [U] "2right", the store preview's price x 10
@@ -99,7 +99,7 @@ struct cFEStateCharEquip : public cFEState {
                                     //       0, 2100))
     int mNumItems;                  // 0x958 [R] 0; [U] the count of mpItems (cFEStateCharEquip_buildItemList clears and appends,
                                     //       cFEStateCharEquip::removeItem removes one); cFEStateCharEquip::redrawRows passes its low byte (lbu) to
-                                    //       cUIMenu_setScrollableMenu
+                                    //       cUIMenu::setScrollableMenu
     int mLargePreviewDelay;         // 0x95C [O]; [R] -1; [U] startLargePreviewLoad sets 20 or 1, updatePreviewLoad
                                     //       counts it down, cancelLargePreviewLoad sets -1
     char mLargePreviewFileName[255]; // 0x960 [O]; [R] [0] = 0; [U] startLargePreviewLoad builds the file name here

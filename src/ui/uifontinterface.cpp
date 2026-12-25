@@ -19,7 +19,7 @@ void* operator new[](unsigned int size, const char* tag, unsigned int flags, int
 #endif
 
 //100%
-INCLUDE_ASM("ui/uifontinterface", cUIFontInterface_getFontByHashName);
+INCLUDE_ASM("ui/uifontinterface", getFontByHashName__16cUIFontInterfaceUi);
 #ifdef SKIP_ASM
 /**
  * Returns the font of the font-interface entry with hash name @p hashname, or 0.
@@ -44,7 +44,7 @@ cFont* cUIFontInterface::getFontByHashName(unsigned int hashname)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uifontinterface", cUIFontInterface_purgeFonts);
+INCLUDE_ASM("ui/uifontinterface", purgeFonts__16cUIFontInterface);
 #ifdef SKIP_ASM
 /**
  * Releases all fonts of a font interface and empties it.
@@ -65,7 +65,7 @@ void cUIFontInterface::purgeFonts()
 #endif
 
 //100%
-INCLUDE_ASM("ui/uifontinterface", cUIFontInterface_addFontEntry);
+INCLUDE_ASM("ui/uifontinterface", addFontEntry__16cUIFontInterfaceiPcUi);
 #ifdef SKIP_ASM
 // cUIFontInterface::addFontEntry (On Tour): fill font slot `index` (cUIFontEntry::setFileName then
 // setHashName, both inline here) and bump the font count.
@@ -84,7 +84,7 @@ static inline void uiFontSetHashName(cUIFontEntry* e, unsigned int hash)
  * Fills font-interface entry @p index with a font file name and hash name and counts it, unless 4 entries are already
  * used.
  *
- * cSSXApp::initload adds "fefont" and "hudfont" with it; cUIFontInterface_setData adds the entries of a font table.
+ * cSSXApp::initload adds "fefont" and "hudfont" with it; cUIFontInterface::setData adds the entries of a font table.
  *
  * @param index  the entry to fill, 0..3
  * @param pszFontName  the font file name
@@ -101,13 +101,13 @@ void cUIFontInterface::addFontEntry(int index, char* pszFontName, unsigned int h
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("ui/uifontinterface", cUIFontInterface_setData);
+INCLUDE_ASM("ui/uifontinterface", setData__16cUIFontInterfaceP18tUIFontTableHeader);
 #ifdef SKIP_ASM
 /**
  * Points a font interface at a font table and adds each of its records as a font entry.
  *
  * Stores @p hdr in mpFontTableHeader; each record (after the 4-byte count) has its hash name at +0x0, its size at
- * +0x4 and the file name from +0x8, and goes to cUIFontInterface_addFontEntry with its index. Nothing in the C code
+ * +0x4 and the file name from +0x8, and goes to cUIFontInterface::addFontEntry with its index. Nothing in the C code
  * calls it directly.
  *
  * @param hdr  the font table: a count followed by the records
@@ -130,7 +130,7 @@ void cUIFontInterface::setData(tUIFontTableHeader* hdr)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uifontinterface", cUIFontInterface_loadFonts);
+INCLUDE_ASM("ui/uifontinterface", loadFonts__16cUIFontInterface);
 #ifdef SKIP_ASM
 extern "C" int __5cFontPCci(void* mem, int name, int a2);
 

@@ -461,7 +461,7 @@ struct cOVStateHiScoreList : public cOVState {
     // cOVStateHiScoreList's notes on cUIState's fields:
     //   mpEngine: [U] onCreateScreen adds "hiscorelist" through it; onWidgetEvent calls its custom interface (+0x0)
     //       slot 4 and pushes the result on its stack (+0x18)
-    //   mpScreen: [U] onCreateScreen stores the screen; cUIState_showObjSafe / hideObjSafe(this, ...) use it
+    //   mpScreen: [U] onCreateScreen stores the screen; cUIState::showObjSafe / hideObjSafe(this, ...) use it
     // cOVState (fe/ovstate.h, 0x9C)
 
     cOVStateHiScoreList();

@@ -82,7 +82,7 @@ static inline void showIdx_182928(cFEStateCharSetup* self, char* name, int idx)
  * "kT_TITLEPlayer2SetupCharacter".
  *
  * "Option_Continue", "Option_Equip", "Option_Rider" and "Option_Radio" are shown with misc data 0 to 3;
- * "Option_GBA" is hidden and gets vtable slot 8 (cUIThing_setStatic) with 1.
+ * "Option_GBA" is hidden and gets vtable slot 8 (cUIThing::setStatic) with 1.
  */
 void cFEStateCharSetup::onCreateScreen()
 {
@@ -131,7 +131,7 @@ INCLUDE_ASM("fe/festatecharsetup", cFEStateCharSetup_onDestroyScreen);
 extern "C" void show3DCharacter__17cFEStateCharSetupi(cFEStateCharSetup* self, int a1);
 
 /**
- * Hides the user's 3D rider (cFEStateCharSetup::show3DCharacter with 0), then destroys the screens (cUIState_onDestroyScreen).
+ * Hides the user's 3D rider (cFEStateCharSetup::show3DCharacter with 0), then destroys the screens (cUIState::onDestroyScreen).
  *
  * It fills the onDestroyScreen slot (+0x2C) of cFEStateCharSetup_vtbl and cFEStateRiderDetail_vtbl.
  */
@@ -151,7 +151,7 @@ extern "C" void updateCharacter3DPos__17cFEStateCharSetup(cFEStateCharSetup* sel
 /**
  * Updates the character-setup state: runs the base UI-state update, then poses the front-end rider model.
  *
- * cUIState_onUpdate() is the base UI-state update, which dispatches controller input to the state and its screens.
+ * cUIState::onUpdate() is the base UI-state update, which dispatches controller input to the state and its screens.
  * cFEStateCharSetup::updateCharacter3DPos() places the loaded rider model and, when the state asks for it, restarts its animation.
  */
 void cFEStateCharSetup::onUpdate()
@@ -188,7 +188,7 @@ INCLUDE_ASM("fe/festatecharsetup", onWidgetEvent__17cFEStateCharSetupP8cUIThingU
  * kONNEXT pushes the custom interface's getNextState result, if any, and always hides the rider
  * (cFEStateCharSetup::show3DCharacter(self, 0)); kONPREV does the same with slot 5 (probably getPrevState) but hides
  * the rider only when a state came back. kONOPTION builds a cFEStateOptions (0x54 bytes, "FEOptions"), sets its mode
- * (mAttrState bits 8-13) to 1 and pushes it with cUIStateStack_pushSpecial(.., 0, 0).
+ * (mAttrState bits 8-13) to 1 and pushes it with cUIStateStack::pushSpecial(.., 0, 0).
  *
  * @param item  the widget (On Tour pWidget)
  * @param event  the event (On Tour Event)

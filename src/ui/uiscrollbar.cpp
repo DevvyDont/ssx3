@@ -35,7 +35,7 @@ cUIScrollBar::~cUIScrollBar()
 
 
 //100%
-INCLUDE_ASM("ui/uiscrollbar", cUIScrollBar_setUIData__FPv);
+INCLUDE_ASM("ui/uiscrollbar", setUIData__12cUIScrollBarP13tUIBaseObject);
 #ifdef SKIP_ASM
 /**
  * Sets a scroll bar up from its screen record: only cUIThing's setUIData.
@@ -51,7 +51,7 @@ void cUIScrollBar::setUIData(tUIBaseObject* pObj)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uiscrollbar", cUIScrollBar_render2D);
+INCLUDE_ASM("ui/uiscrollbar", render2D__12cUIScrollBarff);
 #ifdef SKIP_ASM
 /**
  * Draws the scroll bar's background and knob (each when visible, slot 17 render2D) at its position plus (@p x, @p y);
@@ -78,7 +78,7 @@ void cUIScrollBar::render2D(float x, float y)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uiscrollbar", cUIScrollBar_setValues);
+INCLUDE_ASM("ui/uiscrollbar", setValues__12cUIScrollBariii);
 #ifdef SKIP_ASM
 /**
  * Updates a scroll bar's position, visible count and total, and resizes its knob to match.
@@ -187,7 +187,7 @@ void cUIScrollBar::setValues(int pos, int visible, int total)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uiscrollbar", cUIScrollBar_setScrollVisibile);
+INCLUDE_ASM("ui/uiscrollbar", setScrollVisibile__12cUIScrollBarb);
 #ifdef SKIP_ASM
 /**
  * Shows or hides the whole scroll bar: setVisible on the up and down arrows and mpHideOnEmpty when they

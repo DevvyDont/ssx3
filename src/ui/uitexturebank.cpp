@@ -41,7 +41,7 @@ cUITextureBank::~cUITextureBank()
 #endif
 
 //100%
-INCLUDE_ASM("ui/uitexturebank", cUITextureBank_setData);
+INCLUDE_ASM("ui/uitexturebank", setData__14cUITextureBankPCcPc);
 #ifdef SKIP_ASM
 struct sUITexElem8138 {
     int mSourceShape;                // 0x00
@@ -128,7 +128,7 @@ void cUITextureBank::setData(const char* pShapeName, char* vdata)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uitexturebank", cUITextureBank_getElementByHashname);
+INCLUDE_ASM("ui/uitexturebank", getElementByHashname__14cUITextureBankUi);
 #ifdef SKIP_ASM
 /**
  * Looks up a texture element by its hashed name.
@@ -153,7 +153,7 @@ cTextureElement* cUITextureBank::getElementByHashname(unsigned int id)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uitexturebank", cUITextureBank_getTextureByHashname);
+INCLUDE_ASM("ui/uitexturebank", getTextureByHashname__14cUITextureBanki);
 #ifdef SKIP_ASM
 /**
  * Returns the texture of the UI texture bank element with hash name @p key, or 0.

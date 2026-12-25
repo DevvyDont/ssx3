@@ -51,7 +51,7 @@ struct cFEStateProfileLoad : public cFEMemCard {
     //   [R] cFEStateProfileLoad_vtbl, stored over cFEMemCard_vtbl by both ctors; the dtor stores it first
     // cFEStateProfileLoad's notes on cUIState's fields:
     //   mpEngine: [U] onCreateScreen adds "93profile_load"; onWidgetEvent builds the cKeyboardPopup for it
-    //   mpScreen: [U] every widget lookup (cUIScreen_getObjectByHashName)
+    //   mpScreen: [U] every widget lookup (cUIScreen::getObjectByHashName)
     // cOVState (fe/ovstate.h, 0x9C)
     // cFEStateProfileLoad's notes on cOVState's fields:
     //   mOVID: [O] tOVStateEnum; [R] 0 (cFEMemCard::cFEMemCard)
@@ -86,7 +86,7 @@ struct cFEStateProfileLoad : public cFEMemCard {
                                     //       stores the new hidden state
     unsigned short mTitle[33];      // 0x238 [O] ([32] in On Tour; 33 chars as cOVState_PROFILE::mTitle); [U] displayOn
                                     //       has the card (manager +0x434, slot 14) write each slot's title here and
-                                    //       shows it (cUIText_setUnicodeString)
+                                    //       shows it (cUIText::setUnicodeString)
     char unk_27A[0x2];              // 0x27A padding
     int mTypeOfQuit;                // 0x27C [O]; [R] the ctor clears it; [U] the setter cFEStateProfileLoad::setQuitPath (0, 1 or 2);
                                     //       updateDone: 0 pushes the parent factory's next state, 1 starts a pre-game

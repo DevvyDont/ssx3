@@ -100,7 +100,7 @@ extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes
 extern "C" int atoi(const char* s);
 extern int cGameModeMan_iRanking[];         // main/gamemode: each rider's place (0-based)
 extern int cGameModeMan_iCharRank[];        // main/gamemode: the rider at each place
-extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
+extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash) __asm__("getObjectByHashName__9cUIScreenUi");
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_timePointspct_d[];          // "timePoints%d": a results row's score
 extern "C" int PcRaceHeatRestart(struct cGame* game, int heat, int base);  // pc/net/race.cpp
@@ -129,9 +129,10 @@ extern "C" void PcRaceHeatEndSign(struct cGame* game);                     // pc
 extern "C" unsigned long long PlatNetNowNs(void);                          // host/plat/udp.h: the session's clock
 signed char cBELibrary_getCharacterID(int index);                         // be/belibrary: a race rider's character
 extern "C" void cOVStateManager_triggerOverlay(int state);                // fe/ovstates (round HR)
-extern "C" void cUIEngine_update(void* engine);                           // ui/uiengine: the UI's frame
-extern "C" void cUIState_hideObjSafe(void* state, char* name);
-extern "C" void cUIState_showObjSafe(void* state, char* name);
+extern "C" void cUIEngine_update(void* engine)
+    __asm__("update__9cUIEngine");                           // ui/uiengine: the UI's frame
+extern "C" void cUIState_hideObjSafe(void* state, char* name) __asm__("hideObjSafe__8cUIStatePc");
+extern "C" void cUIState_showObjSafe(void* state, char* name) __asm__("showObjSafe__8cUIStatePc");
 extern "C" void cOVState_triggerTextFade(void* state, char* objName, char* animName)
     __asm__("triggerTextFade__8cOVStatePcT1");
 extern "C" void* cAudioInterface_bxAudio(void) __asm__("bxAudio__15cAudioInterface");

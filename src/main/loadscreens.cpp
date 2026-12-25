@@ -834,7 +834,7 @@ extern "C" void* cUIState_cUIState(void* self, void* engine);
  * Loads the start screen: creates its UI engine from "data/ui/su" and pushes the memory card or progressive-scan state.
  *
  * Calls GrMan's InitTextures (slot 44) with 0x100, builds a 0x70-byte UI engine (tag "UIEngine") into mpUI, loads
- * "data/ui/su" (cUIEngine_loadFile), gives it SSXApp's FELocale (mpLocaleInterface) and Fonts (mpFontInterface) and a
+ * "data/ui/su" (cUIEngine::loadFile), gives it SSXApp's FELocale (mpLocaleInterface) and Fonts (mpFontInterface) and a
  * new 0x1C-byte cFEInput (tag "GLUIInput", vtable cFEInput_vtbl, fields cleared) as its mpInput. Type
  * (meStartScreen_type) eStartScreen_Legal pushes a cFEStateMemCard (584 bytes, cFEStateMemCard::cFEStateMemCard);
  * eStartScreen_Progressive pushes a 72-byte "cFEStateProgressive" (cUIState base cUIState_cUIState, vtable
@@ -919,7 +919,7 @@ bool cStartScreen::loseFocus()
 INCLUDE_ASM("main/loadscreens", update__12cStartScreen);
 #ifdef SKIP_ASM
 /**
- * Updates the start screen: runs the load-screen update (cLoadScreen::update), updates the UI engine (cUIEngine_update
+ * Updates the start screen: runs the load-screen update (cLoadScreen::update), updates the UI engine (cUIEngine::update
  * on +0xC) and counts a display tick (+0x14).
  *
  * Update slot (+0x34) of cStartScreen_vtbl.
@@ -957,7 +957,7 @@ INCLUDE_ASM("main/loadscreens", render__12cStartScreen);
  * Renders the start screen once the renderer is ready: the UI engine unless the fade covers the screen, then the frame.
  *
  * Returns false while GrMan's IsRenderReady (slot 17) is 0. Otherwise draws the fade (cFadeScreen::drawFade) and, when
- * it is not fully opaque, the UI engine (cUIEngine_render2D on +0xC), then DrawFrame (slot 20). Render slot (+0x3C) of
+ * it is not fully opaque, the UI engine (cUIEngine::render2D on +0xC), then DrawFrame (slot 20). Render slot (+0x3C) of
  * cStartScreen_vtbl.
  *
  * @return true when a frame was drawn
@@ -1030,7 +1030,7 @@ struct cLoadItemC_2E20 {
  * Loads the game load screen: creates its UI engine from "data/ui/gl" and pushes the loading state for the race.
  *
  * Calls GrMan's InitTextures (slot 44) with 0x100 and cBE_getInterface (result unused), builds a 0x70-byte UI engine
- * (tag "UIEngine", cUIEngine_cUIEngine) into +0xC, loads "data/ui/gl", gives it SSXApp's Fonts and FELocale and a 0x1C-byte
+ * (tag "UIEngine", cUIEngine::cUIEngine) into +0xC, loads "data/ui/gl", gives it SSXApp's Fonts and FELocale and a 0x1C-byte
  * "GLUIInput" input. Then pushes one 0x48-byte state built on cUIState_cUIState:
  * - "cGameLoadStateOutLodge" (vtable cGameLoadStateOutLodge_vtbl, clears gInLodge) when gInLodge is set, or on the career path
  *   (cGamePath kGAMEPATH_WORLDCIRCUIT) in kGAMEMODE_TIMECHALLENGE or kGAMEMODE_PNTSCHALLENGE;
@@ -1252,7 +1252,7 @@ INCLUDE_ASM("main/loadscreens", render__15cGameLoadScreen);
  * Renders the game load screen once the renderer is ready: the UI engine unless the fade covers the screen, then the
  * frame.
  *
- * Same body as cStartScreen::render (IsRenderReady, cFadeScreen::drawFade, cUIEngine_render2D on +0xC, DrawFrame). Render slot (+0x3C) of
+ * Same body as cStartScreen::render (IsRenderReady, cFadeScreen::drawFade, cUIEngine::render2D on +0xC, DrawFrame). Render slot (+0x3C) of
  * cGameLoadScreen_vtbl.
  *
  * @return true when a frame was drawn
@@ -1275,7 +1275,7 @@ bool cGameLoadScreen::render()
 INCLUDE_ASM("main/loadscreens", update__15cGameLoadScreen);
 #ifdef SKIP_ASM
 /**
- * Updates the game load screen: updates the UI engine (cUIEngine_update on +0xC), then runs the load-screen update
+ * Updates the game load screen: updates the UI engine (cUIEngine::update on +0xC), then runs the load-screen update
  * (cLoadScreen::update).
  *
  * Update slot (+0x34) of cGameLoadScreen_vtbl.
@@ -1520,7 +1520,7 @@ INCLUDE_ASM("main/loadscreens", render__13cFELoadScreen);
  * Draws the front-end load screen.
  *
  * Returns 0 when the graphics manager's slot 17 (IsRenderReady) says no. Unless cFadeScreen::drawFade (the base fade) draws
- * this frame, the UI object at +0xC is drawn (cUIEngine_render2D); then the frame is flipped (slot 20) and 1 returned.
+ * this frame, the UI object at +0xC is drawn (cUIEngine::render2D); then the frame is flipped (slot 20) and 1 returned.
  *
  * @return true when a frame was drawn, false when the renderer was not ready
  */
@@ -1544,7 +1544,7 @@ bool cFELoadScreen::render()
 INCLUDE_ASM("main/loadscreens", update__13cFELoadScreen);
 #ifdef SKIP_ASM
 /**
- * Per-frame update of the front-end load screen: updates its UI object (+0xC, cUIEngine_update), then runs the base
+ * Per-frame update of the front-end load screen: updates its UI object (+0xC, cUIEngine::update), then runs the base
  * update cLoadScreen::update (which calls cFadeScreen::update()).
  */
 void cFELoadScreen::update()

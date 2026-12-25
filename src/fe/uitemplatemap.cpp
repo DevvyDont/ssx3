@@ -1151,7 +1151,7 @@ INCLUDE_ASM("fe/uitemplatemap", setupPeakInfo__15cUITemplate_MAP);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
-// A UI widget as cUIScreen_getObjectByHashName returns it: vptr at 0x8. Slot names from the prototype's
+// A UI widget as cUIScreen::getObjectByHashName returns it: vptr at 0x8. Slot names from the prototype's
 // _vt$8cUIThing (as in fe/feasyncfile); the other slots are known only by position.
 struct cUIText;
 
@@ -1495,7 +1495,7 @@ INCLUDE_ASM("fe/uitemplatemap", setupPeakGoals__15cUITemplate_MAP);
 // g++ 2.95 vtable slot: this-pointer adjustment, index, function (F is the slot's function type;
 // sVEntry<void> is a raw slot). Virtual calls in this unit go through these by hand.
 
-// A UI widget as cUIScreen_getObjectByHashName returns it: vptr at 0x8. Slot names from the prototype's
+// A UI widget as cUIScreen::getObjectByHashName returns it: vptr at 0x8. Slot names from the prototype's
 // _vt$8cUIThing (as in fe/feasyncfile); the other slots are known only by position.
 
 struct cUIText;

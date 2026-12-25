@@ -64,7 +64,7 @@
 
 #ifdef SKIP_ASM
 extern "C" void* cBXString_operatorE1(void* self, const char* str);
-extern "C" int cUIListBox_addEntryByStringID(void* box, int id, int a2);
+extern "C" int addEntryByStringID__10cUIListBoxUiPv(void* box, int id, int a2);
 struct cUIScreen;
 #endif
 
@@ -137,10 +137,10 @@ void cFEStateNetCreateRoomPopup::onWidgetCreate(cUIThing* pWidget)
     cUIText* text = (cUIText*)pWidget;
     int id = text->mHashName;
     if (id == GetHashValue32("LBChannelName")) {
-        cUIListBox_addEntryByStringID(text, GetHashValue32("kT_POPUP232Beginner"), 2);
-        cUIListBox_addEntryByStringID(text, GetHashValue32("kT_POPUP232Advanced"), 1);
-        cUIListBox_addEntryByStringID(text, GetHashValue32("kT_POPUP232Elite"), 0);
-        cUIListBox_addEntryByStringID(text, GetHashValue32("kT_POPUP232Voice"), 3);
+        addEntryByStringID__10cUIListBoxUiPv(text, GetHashValue32("kT_POPUP232Beginner"), 2);
+        addEntryByStringID__10cUIListBoxUiPv(text, GetHashValue32("kT_POPUP232Advanced"), 1);
+        addEntryByStringID__10cUIListBoxUiPv(text, GetHashValue32("kT_POPUP232Elite"), 0);
+        addEntryByStringID__10cUIListBoxUiPv(text, GetHashValue32("kT_POPUP232Voice"), 3);
         cBXString_operatorE1(&mszChannelName, cFEStateLobbyMenu::beginnerChannelName);
         mpLBChannelName = static_cast<cUIListBox*>(pWidget);
     } else if (id == GetHashValue32("EnterRoomName")) {

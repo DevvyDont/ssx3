@@ -279,8 +279,8 @@ static inline void Measure1C2578(cUIText* text, const char* s, tRect* out)
  * Takes the widget's bounds from its virtual slot 20, scales its font's current size (font + 0x38/0x3C) by the widget's
  * scale (+0x50), copies @p str into an 80-byte buffer and, while the measured width (cFont_textExtent) exceeds the
  * available width minus the width of str_dot_dot_dot (the ellipsis), drops the last character. A shortened string gets
- * str_dot_dot_dot appended; an unshortened one is set unchanged (cUIText_setAsciiString). The buffer copy has no length
- * check.
+ * str_dot_dot_dot appended; an unshortened one is set unchanged (cUIText::setAsciiString). The buffer copy has no
+ * length check.
  *
  * @param vtext  the cUIText to set
  * @param str  the text to show

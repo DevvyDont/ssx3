@@ -47,7 +47,7 @@
 #include "fe/ovstatesavereplay.h"
 
 #ifdef SKIP_ASM
-extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
+extern "C" void* playFrame__9cUIScreenUsi(void* self, unsigned short frame, int flag);
 
 inline void* operator new[](unsigned int, void* p) { return p; }
 
@@ -252,7 +252,7 @@ INCLUDE_ASM("fe/ovtemplatedialog", onWidgetEvent__18cOVTemplate_DialogP8cUIThing
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 struct cUIScreen;
-extern "C" void cUIStateStack_pop(void* self, int a1);
+extern "C" void pop__13cUIStateStacki(void* self, int a1);
 void cGameModeMan_restorePreviousHeat(void* self) __asm__("restorePreviousHeat__12cGameModeMan");
 
 // Same vtable entry; the void/int return only changes v0/v1 choice around the call.
@@ -262,7 +262,7 @@ static inline void Play_20D5A8(char* self)
 {
     int f = (*(cUIScreen**)(self + 0x40))->getFrameByLabel(GetHashValue32("TransitionOut"));
     if (f != 0xFFFF) {
-        cUIScreen_playFrame(*(void**)(self + 0x40), f, 1);
+        playFrame__9cUIScreenUsi(*(void**)(self + 0x40), f, 1);
     }
 }
 
@@ -410,7 +410,7 @@ void cOVTemplate_Dialog::onWidgetEvent(cUIThing* w, unsigned int ev)
             break;
         case 1:
             if (mDialogType != 6) {
-                cUIStateStack_pop(&mpEngine->mStateStack, 1);
+                pop__13cUIStateStacki(&mpEngine->mStateStack, 1);
             } else {
                 mRemovePDA = 1;
                 cGame_exit(SSXApp->Game, 0);
@@ -421,7 +421,7 @@ void cOVTemplate_Dialog::onWidgetEvent(cUIThing* w, unsigned int ev)
     case 6:
         if (mDialogType != ev) {
             Play_20D5A8(((char*)this));
-            cUIStateStack_pop(&mpEngine->mStateStack, 1);
+            pop__13cUIStateStacki(&mpEngine->mStateStack, 1);
         }
         break;
     }
@@ -438,9 +438,9 @@ struct cUIScreen;
  * "TransitionOut" frame and pops the state.
  *
  * After cOVState::onUpdate, when cGameComm_mGameComm exists and its mPauseTimeout or mOverlayTimeout is 0: plays the
- * "TransitionOut" label of mpScreen (cUIScreen_getFrameByLabel, cUIScreen_playFrame) when it exists, and pops one state
- * from mpEngine's state stack (cUIStateStack_pop, On Tour cUIStateStack::pop). It is the onUpdate slot (+0x64) of
- * cOVState_QUIT_vtbl, the dialog type 1 overlay (cOVStateManager_triggerOverlay type 0x18).
+ * "TransitionOut" label of mpScreen (cUIScreen::getFrameByLabel, cUIScreen::playFrame) when it exists, and pops one
+ * state from mpEngine's state stack (cUIStateStack::pop, On Tour cUIStateStack::pop). It is the onUpdate slot (+0x64)
+ * of cOVState_QUIT_vtbl, the dialog type 1 overlay (cOVStateManager_triggerOverlay type 0x18).
  */
 void cOVState_QUIT::onUpdate()
 {

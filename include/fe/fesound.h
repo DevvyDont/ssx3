@@ -26,7 +26,7 @@
 
 struct cFESound : public cUISoundInterface {
     // cUISoundInterface (ui/uiengine.h): the vptr at 0x000; [R] cFESound::cFESound stores cFESound_vtbl after
-    // cUISoundInterface_cUISoundInterface; the dtor stores cUISoundInterface_vtbl back
+    // cUISoundInterface::cUISoundInterface; the dtor stores cUISoundInterface_vtbl back
     // --- cFESound
     int mDummyVar;                   // 0x004 [O] (0x4 in On Tour too); [R] cFESound::cFESound zeroes it (sw $0, 0x4);
                                      //       no other access
@@ -45,7 +45,7 @@ RETAIL_VTABLE_ALIAS("_vt$8cFESound", "cFESound_vtbl")
 
 struct cOVSound : public cUISoundInterface {
     // cUISoundInterface (ui/uiengine.h): the vptr at 0x000; [R] cOVSound::cOVSound stores cOVSound_vtbl after
-    // cUISoundInterface_cUISoundInterface; the dtor stores cUISoundInterface_vtbl back
+    // cUISoundInterface::cUISoundInterface; the dtor stores cUISoundInterface_vtbl back
     // --- cOVSound
     int mDummyVar;                   // 0x004 [O] (0x4 in On Tour too); [R] cOVSound::cOVSound zeroes it (sw $0, 0x4);
                                      //       no other access

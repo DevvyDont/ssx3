@@ -89,7 +89,7 @@ cUIListBox::cUIListBox(cUIScreen* pState, cUIThing* pParent) : cUIThing(pState, 
 #endif
 
 //100%
-INCLUDE_ASM("ui/uilistbox", cUIListBox_setUIData);
+INCLUDE_ASM("ui/uilistbox", setUIData__10cUIListBoxP13tUIBaseObject);
 #ifdef SKIP_ASM
 // A tARGB built from its four components (A, R, G, B).
 struct tARGBInit : tARGB {
@@ -99,7 +99,7 @@ struct tARGBInit : tARGB {
 /**
  * Sets a list box up from its screen record.
  *
- * Runs cUIThing's setUIData, takes the font (mFont) from the record's mFontID, calls slot 23 (cUIListBox_setShadow)
+ * Runs cUIThing's setUIData, takes the font (mFont) from the record's mFontID, calls slot 23 (cUIListBox::setShadow)
  * with bit 0 of its mFlags and, when mShadow is then set, takes mShadowColour from its mSColour bytes (scaled by
  * 1/255). Always sets mWrap (bit 7 of mAttr).
  *
@@ -110,9 +110,9 @@ void cUIListBox::setUIData(tUIBaseObject* pObj)
     tUIListBox* data = (tUIListBox*)pObj;
     cUIThing::setUIData(pObj);
     mAttrListBox.mFont = data->mFontID & 3;
-    // slot 23 (cUIListBox_setShadow) by hand: cUIListBox declares no virtual for it
+    // slot 23 (cUIListBox::setShadow) by hand: cUIListBox declares no virtual for it
     setShadow(data->mFlags & 1);
-    // hasShadow, read as cUIListBox_hasShadow does: mShadow from the attribute word
+    // hasShadow, read as cUIListBox::hasShadow does: mShadow from the attribute word
     if (mAttrListBox.hasShadow()) {
         mShadowColour = tARGBInit(data->mSColour.a * (1.0f / 255.0f),
                                         data->mSColour.r * (1.0f / 255.0f),
@@ -124,7 +124,7 @@ void cUIListBox::setUIData(tUIBaseObject* pObj)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uilistbox", cUIListBox_getFont);
+INCLUDE_ASM("ui/uilistbox", getFont__10cUIListBox);
 #ifdef SKIP_ASM
 struct cUIListBox_getFont_sEntry {
     int a;
@@ -134,7 +134,7 @@ struct cUIListBox_getFont_sEntry {
 
 /**
  * Returns the list box's font: entry mFont + 1 of the UI engine's font table (engine + 8, 12-byte entries), found
- * through getEngine (cUIThing_getEngine).
+ * through getEngine (cUIThing::getEngine).
  *
  * @return the cFont (as an int), or 0 without an engine
  */
@@ -150,7 +150,7 @@ int cUIListBox::getFont()
 #endif
 
 //100%
-INCLUDE_ASM("ui/uilistbox", cUIListBox_onInput);
+INCLUDE_ASM("ui/uilistbox", onInput__10cUIListBoxPC8cUIInput);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -265,7 +265,7 @@ bool cUIListBox::onInput(const cUIInput* in)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uilistbox", cUIListBox_setUnicodePrivate);
+INCLUDE_ASM("ui/uilistbox", setUnicodePrivate__10cUIListBoxUcPCUs);
 #ifdef SKIP_ASM
 extern "C" void USTR_copy(unsigned short* dst, const unsigned short* src);
 
@@ -303,7 +303,7 @@ void cUIListBox::setUnicodePrivate(unsigned char idx, const unsigned short* str)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("ui/uilistbox", cUIListBox_updateLocale);
+INCLUDE_ASM("ui/uilistbox", updateLocale__10cUIListBox);
 #ifdef SKIP_ASM
 /**
  * The locale interface's mTextBox flag (tAttrLocale, its byte at 0x3). The PS2 reads it as bit 26 of the word at
@@ -325,7 +325,7 @@ static inline int localeTextBox(cUILocaleInterface* loc)
  * Re-reads every entry's localised text after a language change.
  *
  * For each entry with a string id (mStringID), looks the text up in the engine's locale (getStringByHash, slot 4) and
- * stores it (cUIListBox_setUnicodePrivate); then sets the box cached (slot 5, setCached(1)). Does nothing without a
+ * stores it (cUIListBox::setUnicodePrivate); then sets the box cached (slot 5, setCached(1)). Does nothing without a
  * locale.
  */
 void cUIListBox::updateLocale()
@@ -350,7 +350,7 @@ void cUIListBox::updateLocale()
 #endif
 
 //100%
-INCLUDE_ASM("ui/uilistbox", cUIListBox_render2D);
+INCLUDE_ASM("ui/uilistbox", render2D__10cUIListBoxff);
 #ifdef SKIP_ASM
 extern "C" float textExtent1__5cFontPCUsPviff(void* font, int str, void* out, int flags, float sx, float sy);
 extern "C" void text1__5cFontffPCUs(void* font, float x, float y, int str);
@@ -509,7 +509,7 @@ unsigned char cUIListBox::addEntryByAsciiString(const char* text, int data)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uilistbox", cUIListBox_addEntryByUnicodeString);
+INCLUDE_ASM("ui/uilistbox", addEntryByUnicodeString__10cUIListBoxPUsi);
 #ifdef SKIP_ASM
 extern "C" void USTR_copy(unsigned short* dst, const unsigned short* src);
 
@@ -536,7 +536,7 @@ unsigned char cUIListBox::addEntryByUnicodeString(unsigned short* str, int data)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uilistbox", cUIListBox_addEntryByStringID);
+INCLUDE_ASM("ui/uilistbox", addEntryByStringID__10cUIListBoxUiPv);
 #ifdef SKIP_ASM
 /**
  * Appends a list-box entry showing a localized string, copied from the UI string table ("UILBStrID").
@@ -566,7 +566,7 @@ unsigned char cUIListBox::addEntryByStringID(unsigned int id, void* data)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uilistbox", cUIListBox_deleteAllEntries);
+INCLUDE_ASM("ui/uilistbox", deleteAllEntries__10cUIListBox);
 #ifdef SKIP_ASM
 /**
  * Deletes all entries of a list box: frees their strings and sets the entry count and current index to 0.
@@ -595,7 +595,7 @@ void cUIListBox::deleteAllEntries()
 #endif
 
 //100%
-INCLUDE_ASM("ui/uilistbox", cUIListBox_getCurrentAsciiText);
+INCLUDE_ASM("ui/uilistbox", getCurrentAsciiText__10cUIListBox);
 #ifdef SKIP_ASM
 /**
  * Returns the ASCII text of the current entry (mpAsciiString), or 0 when mCurrentEntry is out of range.
@@ -612,7 +612,7 @@ int cUIListBox::getCurrentAsciiText()
 #endif
 
 //100%
-INCLUDE_ASM("ui/uilistbox", cUIListBox_getCurrentEntryData);
+INCLUDE_ASM("ui/uilistbox", getCurrentEntryData__C10cUIListBox);
 #ifdef SKIP_ASM
 /**
  * Returns the user data of the current entry (mpData), or 0 when mCurrentEntry is out of range.
@@ -652,7 +652,7 @@ bool cUIListBox::getEntryByData(int key, unsigned char* out)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uilistbox", cUIListBox_setCurrentEntryByIndex);
+INCLUDE_ASM("ui/uilistbox", setCurrentEntryByIndex__10cUIListBoxi);
 #ifdef SKIP_ASM
 /**
  * Makes entry @p Index current; the index is truncated to a byte and ignored when not below mNumEntries.
@@ -669,7 +669,7 @@ void cUIListBox::setCurrentEntryByIndex(int Index)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uilistbox", cUIListBox_setEntryDataByIndex);
+INCLUDE_ASM("ui/uilistbox", setEntryDataByIndex__10cUIListBoxii);
 #ifdef SKIP_ASM
 /**
  * Sets the user data of entry @p Index; the index is truncated to a byte and ignored when not below mNumEntries.
@@ -687,7 +687,7 @@ void cUIListBox::setEntryDataByIndex(int Index, int value)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uilistbox", cUIListBox_setEntryByAsciiString);
+INCLUDE_ASM("ui/uilistbox", setEntryByAsciiString__10cUIListBoxUcPCcPv);
 #ifdef SKIP_ASM
 /**
  * Sets a list box entry's text from an ASCII string, plus its data word.
@@ -721,7 +721,7 @@ void cUIListBox::setEntryByAsciiString(unsigned char idx, const char* text, void
 #endif
 
 //100%
-INCLUDE_ASM("ui/uilistbox", cUIListBox_setCallbackListBox);
+INCLUDE_ASM("ui/uilistbox", setCallbackListBox__10cUIListBoxi);
 #ifdef SKIP_ASM
 /**
  * Turns the list box into a callback list of @p count entries: mNumEntries = count, mCurrentEntry 0, sets mCallback

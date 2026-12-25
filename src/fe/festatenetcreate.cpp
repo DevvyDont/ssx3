@@ -72,12 +72,12 @@
 extern "C" int BuddyMan_isLoggedIn(void* self);
 extern "C" void* cBXString_operatorE1(void* self, const char* str);
 extern "C" void* cBXString_operatorE(void* self, void* other);
-extern "C" int cUIListBox_addEntryByStringID(void* box, int id, int a2);
-extern "C" void cUIListBox_setCurrentEntryByIndex(void* self, int a1);
+extern "C" int addEntryByStringID__10cUIListBoxUiPv(void* box, int id, int a2);
+extern "C" void setCurrentEntryByIndex__10cUIListBoxi(void* self, int a1);
 extern "C" void* __23cFEStateCreateDuplicateP9cUIEnginei(cFEStateCreateDuplicate* self, cUIEngine* a1, int a2);
 extern "C" unsigned char cUIListBox_addEntryByAsciiString(void* self, const char* text, int data);
 struct cBXString;
-extern "C" void cUIListBox_deleteAllEntries(void* self);
+extern "C" void deleteAllEntries__10cUIListBox(void* self);
 struct cUIText;
 struct cUIScreen;
 #endif
@@ -658,7 +658,7 @@ void cFEStateCreateStep1::selectInformOption()
     if (box != 0) {
         unsigned char out = 0;
         cUIListBox_getEntryByData(box, mpAccount->mSpam[0] != 0, &out);
-        cUIListBox_setCurrentEntryByIndex(box, out);
+        setCurrentEntryByIndex__10cUIListBoxi(box, out);
     }
 }
 #endif
@@ -677,7 +677,7 @@ void cFEStateCreateStep1::selectShareInfoOption()
     if (box != 0) {
         unsigned char out = 0;
         cUIListBox_getEntryByData(box, mpAccount->mSpam[1] != 0, &out);
-        cUIListBox_setCurrentEntryByIndex(box, out);
+        setCurrentEntryByIndex__10cUIListBoxi(box, out);
     }
 }
 #endif
@@ -1263,7 +1263,7 @@ void cFEStateCreateStep2::onWidgetCreate(cUIThing* box)
 INCLUDE_ASM("fe/festatenetcreate", onWidgetEvent__19cFEStateCreateStep2P8cUIThingUi);
 #ifdef SKIP_ASM
 struct cUIText;
-extern "C" void cUIListBox_setEntryByAsciiString(void* box, int index, const char* str, int a3);
+extern "C" void setEntryByAsciiString__10cUIListBoxUcPCcPv(void* box, int index, const char* str, int a3);
 extern "C" void submitAccount__19cFEStateCreateStep2i(cFEStateCreateStep2* self, int a1);
 
 static inline int IsHash_001BA618(int id, char* name) { return id == GetHashValue32(name); }
@@ -1564,7 +1564,7 @@ static inline void* GetSession_001BADE8()
  * On kONSCREENPOPUPOPTION0 (first option) or kONSCREENPOPUPPREV (back) it runs the default handler
  * (cFEStateNet::onPopupEvent), creates BuddyMan when needed (BuddyMan::createInstance, then BuddyMan::reconnect if BuddyMan_isLoggedIn says it
  * is not running), logs it out (BuddyMan::disconnect), disconnects the lobby (LobbyMan::disconnect) and pushes a new
- * cFEStateNetAccountMem (mode 0, no name or password; miMiscData 0x832) as a popup (cUIStateStack_pushPopup on the
+ * cFEStateNetAccountMem (mode 0, no name or password; miMiscData 0x832) as a popup (cUIStateStack::pushPopup on the
  * state stack reached through mpScreen). Any other event only runs cFEStateNet::onPopupEvent.
  *
  * @param popup  the popup that sent the event
@@ -1707,7 +1707,7 @@ INCLUDE_ASM("fe/festatenetcreate", onSaveAccountPopupEvent__19cFEStateCreateStep
  * memory card, no logs in straight away.
  *
  * kONSCREENPOPUPOPTION0 (yes) runs cFEStateNet::onPopupEvent and pushes a new cFEStateNetAccountMem in mode 1 with
- * mpAccount's mName and mPassword (miMiscData 0x82C) as a popup (cUIStateStack_pushPopup). OPTION1 (no) and
+ * mpAccount's mName and mPassword (miMiscData 0x82C) as a popup (cUIStateStack::pushPopup). OPTION1 (no) and
  * kONSCREENPOPUPPREV (back) run cFEStateNet::onPopupEvent, show "kT_POPUP201Verify" with a "kT_BTNCancel" option
  * (miMiscData 0x80E), copy the name and password into LobbyMan + 0x48 / 0x4C and send the login request LobbyMan::authenticate.
  * Other events only run cFEStateNet::onPopupEvent.
@@ -1766,7 +1766,7 @@ void cFEStateCreateStep2::selectBornMonth()
     if (box != 0) {
         unsigned char out = 0;
         cUIListBox_getEntryByData(box, mpAccount->mBornMonth, &out);
-        cUIListBox_setCurrentEntryByIndex(box, out);
+        setCurrentEntryByIndex__10cUIListBoxi(box, out);
     }
 }
 #endif
@@ -1787,7 +1787,7 @@ void cFEStateCreateStep2::selectBornDay()
     if (box != 0) {
         unsigned char out = 0;
         cUIListBox_getEntryByData(box, mpAccount->mBornDay, &out);
-        cUIListBox_setCurrentEntryByIndex(box, out);
+        setCurrentEntryByIndex__10cUIListBoxi(box, out);
     }
 }
 #endif
@@ -1810,8 +1810,8 @@ void cFEStateCreateStep2::selectBornYear()
     cUIText* box = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("LBYear"));
     if (box != 0) {
         sprintf(buf, "%d", mpAccount->mBornYear);
-        cUIListBox_setEntryByAsciiString(box, 0, buf, 0);
-        cUIListBox_setCurrentEntryByIndex(box, (unsigned char)(mpAccount->mBornYear - 108));
+        setEntryByAsciiString__10cUIListBoxUcPCcPv(box, 0, buf, 0);
+        setCurrentEntryByIndex__10cUIListBoxi(box, (unsigned char)(mpAccount->mBornYear - 108));
     }
 }
 #endif
@@ -1832,7 +1832,7 @@ void cFEStateCreateStep2::selectGender()
     if (box != 0) {
         unsigned char out = 0;
         cUIListBox_getEntryByData(box, mpAccount->mGender, &out);
-        cUIListBox_setCurrentEntryByIndex(box, out);
+        setCurrentEntryByIndex__10cUIListBoxi(box, out);
     }
 }
 #endif
@@ -1854,7 +1854,7 @@ void cFEStateCreateStep2::selectLegalAccepted()
     if (box != 0) {
         unsigned char out = 0;
         cUIListBox_getEntryByData(box, mpAccount->mLegalAccepted != 0, &out);
-        cUIListBox_setCurrentEntryByIndex(box, out);
+        setCurrentEntryByIndex__10cUIListBoxi(box, out);
     }
 }
 #endif
@@ -1878,7 +1878,7 @@ void cFEStateCreateStep2::fillGenderListBox(cUIListBox* box, int flag)
     box->mAttr.mOrientation = cUIThing::kORIENTATION_HORIZONTAL;
     box->mAttr.mWrap = true;
     box->addEntryByStringID(GetHashValue32("kT_CMNMale"), 0);
-    cUIListBox_addEntryByStringID(box, GetHashValue32("kT_CMNFemale"), 1);
+    addEntryByStringID__10cUIListBoxUiPv(box, GetHashValue32("kT_CMNFemale"), 1);
     box->getEntryByData(flag == 0, &out);
     box->setCurrentEntryByIndex(out);
     ((cUIThing*)box)->setVisible(1);
@@ -1903,18 +1903,18 @@ void cFEStateCreateStep2::fillMonthListBox(cUIListBox* box, int ignored)
     unsigned char out = 0;
     box->mAttr.mOrientation = cUIThing::kORIENTATION_HORIZONTAL;
     box->mAttr.mWrap = true;
-    cUIListBox_addEntryByStringID(box, GetHashValue32("kT_CMNJanuary"), 1);
-    cUIListBox_addEntryByStringID(box, GetHashValue32("kT_CMNFebruary"), 2);
-    cUIListBox_addEntryByStringID(box, GetHashValue32("kT_CMNMarch"), 3);
-    cUIListBox_addEntryByStringID(box, GetHashValue32("kT_CMNApril"), 4);
-    cUIListBox_addEntryByStringID(box, GetHashValue32("kT_CMNMay"), 5);
-    cUIListBox_addEntryByStringID(box, GetHashValue32("kT_CMNJune"), 6);
-    cUIListBox_addEntryByStringID(box, GetHashValue32("kT_CMNJuly"), 7);
-    cUIListBox_addEntryByStringID(box, GetHashValue32("kT_CMNAugust"), 8);
-    cUIListBox_addEntryByStringID(box, GetHashValue32("kT_CMNSeptember"), 9);
-    cUIListBox_addEntryByStringID(box, GetHashValue32("kT_CMNOctober"), 10);
-    cUIListBox_addEntryByStringID(box, GetHashValue32("kT_CMNNovember"), 11);
-    cUIListBox_addEntryByStringID(box, GetHashValue32("kT_CMNDecember"), 12);
+    addEntryByStringID__10cUIListBoxUiPv(box, GetHashValue32("kT_CMNJanuary"), 1);
+    addEntryByStringID__10cUIListBoxUiPv(box, GetHashValue32("kT_CMNFebruary"), 2);
+    addEntryByStringID__10cUIListBoxUiPv(box, GetHashValue32("kT_CMNMarch"), 3);
+    addEntryByStringID__10cUIListBoxUiPv(box, GetHashValue32("kT_CMNApril"), 4);
+    addEntryByStringID__10cUIListBoxUiPv(box, GetHashValue32("kT_CMNMay"), 5);
+    addEntryByStringID__10cUIListBoxUiPv(box, GetHashValue32("kT_CMNJune"), 6);
+    addEntryByStringID__10cUIListBoxUiPv(box, GetHashValue32("kT_CMNJuly"), 7);
+    addEntryByStringID__10cUIListBoxUiPv(box, GetHashValue32("kT_CMNAugust"), 8);
+    addEntryByStringID__10cUIListBoxUiPv(box, GetHashValue32("kT_CMNSeptember"), 9);
+    addEntryByStringID__10cUIListBoxUiPv(box, GetHashValue32("kT_CMNOctober"), 10);
+    addEntryByStringID__10cUIListBoxUiPv(box, GetHashValue32("kT_CMNNovember"), 11);
+    addEntryByStringID__10cUIListBoxUiPv(box, GetHashValue32("kT_CMNDecember"), 12);
     box->getEntryByData(1, &out);
     box->setCurrentEntryByIndex(out);
     box->setCurrentEntryByIndex(1);
@@ -1928,8 +1928,8 @@ INCLUDE_ASM("fe/festatenetcreate", fillYearListBox__19cFEStateCreateStep2P10cUIL
 /**
  * Sets up the year list box as a callback list of 103 entries and selects a year.
  *
- * Resets the box (cUIListBox_deleteAllEntries), clears bit 0 and sets 0x80 in its flags word (+0x14), makes it a callback list box of
- * 103 entries (cUIListBox_setCallbackListBox), writes @p value printed by "%d" into entry 0 and makes entry (unsigned
+ * Resets the box (cUIListBox::deleteAllEntries), clears bit 0 and sets 0x80 in its flags word (+0x14), makes it a callback list box of
+ * 103 entries (cUIListBox::setCallbackListBox), writes @p value printed by "%d" into entry 0 and makes entry (unsigned
  * char)(value - 108) current, which is value - 1900 modulo 256. Then calls the box's virtual slot 9 with 1.
  *
  * @param box  the "LBYear" list box
@@ -1957,7 +1957,7 @@ extern "C" int getDaysInMonth__19cFEStateCreateStep2ii(cFEStateCreateStep2* self
 /**
  * Refills the day list box with the days of a month and selects one, clamping it to the month's length.
  *
- * Gets the month's length from cFEStateCreateStep2::getDaysInMonth, resets the box (cUIListBox_deleteAllEntries), clears bit 0 and sets 0x80 in its flags
+ * Gets the month's length from cFEStateCreateStep2::getDaysInMonth, resets the box (cUIListBox::deleteAllEntries), clears bit 0 and sets 0x80 in its flags
  * word (+0x14) and adds entries "1".."n" with data 1..n. When @p sel is past the end it becomes n and is also stored in
  * mpAccount->mBornDay. The entry with data sel is made current and the box's virtual slot 9 is called with 1. Used on
  * creation (month 1, 1985, day 1) and when cFEStateCreateStep2::onWidgetEvent sees the month or year change.
@@ -1972,7 +1972,7 @@ void cFEStateCreateStep2::fillDayListBox(cUIText* box, int month, int year, int 
     char buf[16];
     unsigned char idx;
     int n = getDaysInMonth(month, year);
-    cUIListBox_deleteAllEntries(box);
+    deleteAllEntries__10cUIListBox(box);
     box->mAttr.mOrientation = cUIThing::kORIENTATION_HORIZONTAL;
     box->mAttr.mWrap = true;
     int i;
@@ -1986,7 +1986,7 @@ void cFEStateCreateStep2::fillDayListBox(cUIText* box, int month, int year, int 
     }
     idx = 0;
     cUIListBox_getEntryByData(box, sel, &idx);
-    cUIListBox_setCurrentEntryByIndex(box, idx);
+    setCurrentEntryByIndex__10cUIListBoxi(box, idx);
     ((cUIThing*)box)->setVisible(1);
 }
 #endif
@@ -2487,7 +2487,7 @@ INCLUDE_ASM("fe/festatenetcreate", onNetEvent__23cFEStateCreateDuplicateiPv);
  * kNetEvent_AccountCreated (account created) shows the yes/no popup "kT_POPUP211Congratulations2" (miMiscData 0x81F,
  * mbReceivePrev 0). kNetEvent_Authentication (logged in) resets the new-account form (LobbyMan::resetNewAccount) and falls through
  * to kNetEvent_PersonaCreated, which switches to a new cFEStateSelectPersona (cMemMan_alloc 0x6D8, cFEStateNet::pushState).
- * kNetEvent_Error with status 'dupl' (the name is still taken) closes the top popup (cUIStateStack_pop on the engine's
+ * kNetEvent_Error with status 'dupl' (the name is still taken) closes the top popup (cUIStateStack::pop on the engine's
  * state stack) when the open popup is the 0x820 or 0x815 "submitting" one, then shows the new suggestions
  * (cFEStateCreateDuplicate::showNameSuggestions); other kNetEvent_Error codes go to cFEStateNet::onNetEvent. Any other id returns cFEStateNet::onNetEvent's result.
  *
@@ -2596,7 +2596,7 @@ static inline void* GetSession_001BC728()
  * Identical to cFEStateCreateStep2's cFEStateCreateStep2::onVerifyPopupEvent: on kONSCREENPOPUPOPTION0 or kONSCREENPOPUPPREV it runs
  * cFEStateNet::onPopupEvent, makes sure BuddyMan exists and is started (BuddyMan::createInstance, BuddyMan_isLoggedIn, BuddyMan::reconnect),
  * logs it out (BuddyMan::disconnect), disconnects the lobby (LobbyMan::disconnect) and pushes a new cFEStateNetAccountMem (mode 0,
- * miMiscData 0x832) as a popup (cUIStateStack_pushPopup). Other events only run cFEStateNet::onPopupEvent.
+ * miMiscData 0x832) as a popup (cUIStateStack::pushPopup). Other events only run cFEStateNet::onPopupEvent.
  *
  * @param popup  the popup that sent the event
  * @param event  the popup event (kONSCREENPOPUPOPTION0 + option index, kONSCREENPOPUPPREV back, kONPOPUPDESTROY closed)

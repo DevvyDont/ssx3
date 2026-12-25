@@ -75,7 +75,7 @@ cHUDRadar::~cHUDRadar()
 INCLUDE_ASM("fe/hudradar", init__9cHUDRadarP5tRectT1);
 #ifdef SKIP_ASM
 extern "C" void calcLayout__9cHUDRadarP5tRectT1(cHUDRadar* self, tRect* a, tRect* r);
-extern "C" int cUITextureBank_getElementByHashname(void* bank, int name);
+extern "C" int getElementByHashname__14cUITextureBankUi(void* bank, int name);
 extern cFont* cHUDRadar_font;
 struct sTex_20EB50 {
     int name;
@@ -90,8 +90,8 @@ extern sTex_20EB50 cHUDRadar_textureTable[];
  *
  * On the first call after the last tracker was destroyed (cHUDRadar::texturesLoadedFlag clear) it looks up the 11 icon
  * records of cHUDRadar_textureTable (name hash, width, height, texture) in the UI texture bank (SSXApp->Game->UI +
- * 0x58, cUITextureBank_getElementByHashname) and the "fefont" font in the UI's font bank
- * (cUIFontInterface_getFontByHashName on UI + 0x8) into cHUDRadar_font, and sets cHUDRadar::texturesLoadedFlag. Then
+ * 0x58, cUITextureBank::getElementByHashname) and the "fefont" font in the UI's font bank
+ * (cUIFontInterface::getFontByHashName on UI + 0x8) into cHUDRadar_font, and sets cHUDRadar::texturesLoadedFlag. Then
  * cHUDRadar::calcLayout does the layout. cOVStateHUD1P::onCreateScreen calls it for both
  * panels' trackers.
  *
@@ -104,7 +104,7 @@ void cHUDRadar::init(tRect* screenRect, tRect* area)
         cUIEngine* res = SSXApp->Game->UI;
         int i;
         for (i = 0; i < 11; i++) {
-            cHUDRadar_textureTable[i].handle = cUITextureBank_getElementByHashname(&res->mTextureBank, cHUDRadar_textureTable[i].name);
+            cHUDRadar_textureTable[i].handle = getElementByHashname__14cUITextureBankUi(&res->mTextureBank, cHUDRadar_textureTable[i].name);
         }
         cUIFontInterface* bank = res->mpFontInterface;
         cHUDRadar_font = bank->getFontByHashName(GetHashValue32("fefont"));

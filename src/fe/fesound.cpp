@@ -58,7 +58,7 @@ INCLUDE_ASM("fe/fesound", __8cFESound);
 /**
  * Constructs the front end's sound interface.
  *
- * Runs the base constructor (cUISoundInterface_cUISoundInterface), stores the vtable cFESound_vtbl and zeroes +0x4.
+ * Runs the base constructor (cUISoundInterface::cUISoundInterface), stores the vtable cFESound_vtbl and zeroes +0x4.
  */
 cFESound::cFESound()
 {
@@ -110,7 +110,7 @@ INCLUDE_ASM("fe/fesound", __8cOVSound);
 /**
  * Constructs the overlay sound interface.
  *
- * Runs cUISoundInterface_cUISoundInterface (the UI sound interface base), installs cOVSound_vtbl at +0x0 and clears +0x4.
+ * Runs cUISoundInterface::cUISoundInterface (the UI sound interface base), installs cOVSound_vtbl at +0x0 and clears +0x4.
  */
 cOVSound::cOVSound()
 {

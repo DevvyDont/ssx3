@@ -13,7 +13,7 @@
 //   [R] cMemMan_alloc(76, "cFEPopupOptionReset") + cUIState_cUIState1(mem, mpEngine, this state), vtable, byte 0x48 = 0
 //       in cFEStateOptions::saveOptionPrompt and cFEStateOptionsGame / HUD / Sound / Controller_onWidgetEvent;
 //   [O] On Tour's class is 0x4C: char mAccept at 0x48.
-// Base: cUIState (ui/uistate.h, 0x48) : cListNode (vptr at 0x8); not a cFEState (slot 6 is cUIState_onGainFocus; the
+// Base: cUIState (ui/uistate.h, 0x48) : cListNode (vptr at 0x8); not a cFEState (slot 6 is cUIState::onGainFocus; the
 // dtor stores cFEPopupOptionReset_vtbl and runs cUIState__cUIState). Vtable cFEPopupOptionReset_vtbl (0x0046B3D0,
 // 24 slots: 1 dtor, 4 onCreateScreen, 19 onWidgetEvent, 20 onWidgetMenu, 23 getData).
 // Evidence tags as below, and [P] the July 2003 preview's getData (an lb, like retail's).

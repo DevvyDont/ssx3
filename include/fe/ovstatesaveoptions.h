@@ -46,7 +46,7 @@ struct cOVState_SAVEOPTIONS : public cFEMemCard {
     // cOVState_SAVEOPTIONS's notes on cUIState's fields:
     //   mpEngine: [U] onCreateScreen adds the screens; updateDone pops its state stack (+0x18)
     //   mpScreen: [U] onCreateScreen keeps the overlay screen here; every widget lookup
-    //       (cUIScreen_getObjectByHashName)
+    //       (cUIScreen::getObjectByHashName)
     // cOVState (fe/ovstate.h, 0x9C)
     // cOVState_SAVEOPTIONS's notes on cOVState's fields:
     //   mOVID: [O] tOVStateEnum; [R] func_001D5330's eOVState (19 from cOVStateManager_triggerOverlay)
@@ -67,7 +67,7 @@ struct cOVState_SAVEOPTIONS : public cFEMemCard {
     unsigned short mTitle[33];      // 0x230 [O] ([32] in On Tour; retail titles are kMCTitleStringSize = 33 chars,
                                     //       like cMCOverlayManager::mActiveTitleString[33]); [U] displayStatus has the
                                     //       card (mpMemCard slot 14, GetTitleString) write a slot's title here and
-                                    //       shows it (cUIText_setUnicodeString)
+                                    //       shows it (cUIText::setUnicodeString)
     char unk_272[0x2];              // 0x272 padding to the 4-byte size
 
     // Methods bound to their retail symbols by asm labels.

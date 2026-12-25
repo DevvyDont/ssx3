@@ -22,7 +22,7 @@ host build at the object level, and this module handles both:
    (the Linux host build's) widens it to 32 bits in the callee (movzbl %al, %eax), clang 23 (llvm-mingw's) sets only
    %al / %ax, on every x86 target. ~500 game call sites read such a result as `int` (sigcheck: def i1, call i32: a
    bool function bound as int-returning), and with clang 23 they see the garbage upper bits: cListNode_isSentinel
-   read that way stopped cUIStateStack_updateLoop from ever running the start screen's memory card state.
+   read that way stopped cUIStateStack::updateLoop from ever running the start screen's memory card state.
    `widen_returns` restores clang 18's behaviour: such definitions return i32, extended (zext / sext) before `ret`.
 4. Assembler dialect. `coff_asm` rewrites the GNU-as text host_build and gen_hostdata generate for ELF (hostdata.s,
    vutext.s, the PROVIDE aliases) for COFF: '_' on every symbol, no .type / .size / .note.GNU-stack, .rodata ->

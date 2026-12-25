@@ -64,8 +64,8 @@ extern "C" void cBENewPlayerInterface_setPlayerCheatCharID(void* iface, int ride
     __asm__("setPlayerCheatCharID__21cBENewPlayerInterfaceii");
 extern "C" cFERider* cFERiderManager_getHuman1(void* self, int a1) __asm__("getHuman1__15cFERiderManageri");
 extern "C" void cFERider_setVisible(void* self, int a1) __asm__("setVisible__8cFERideri");
-extern "C" void cUIMenu_setSelectedByIndex(void* menu, unsigned char idx);
-extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
+extern "C" void cUIMenu_setSelectedByIndex(void* menu, unsigned char idx) __asm__("setSelectedByIndex__7cUIMenuUc");
+extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash) __asm__("getObjectByHashName__9cUIScreenUi");
 extern signed char cFEStateCharSelect_characterOrder[];
 extern tBEStatDefault cBELibrary_statDefault[];             // be/belibrary: each character's start and maximum levels
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");

@@ -76,8 +76,8 @@ extern "C" void* cBXString_operatorE(void* self, void* other);
 extern "C" void sprintf1(void* str, const unsigned short* fmt, char* buf);
 struct cUIScreen;
 extern int cFEStateChallengePopup_raceSetup;
-extern "C" int cUIListBox_addEntryByStringID(void* box, int id, int a2);
-extern "C" void cUIListBox_setCurrentEntryByIndex(void* self, int a1);
+extern "C" int addEntryByStringID__10cUIListBoxUiPv(void* box, int id, int a2);
+extern "C" void setCurrentEntryByIndex__10cUIListBoxi(void* self, int a1);
 struct cBXString;
 extern "C" void showQualityMeter(void* screen, int slot, int ping);
 extern "C" void* __30cFEStateChallengeReceivedPopupP9cUIEngineP11cFEStateNetPCc(cFEStateChallengeReceivedPopup* self,
@@ -323,13 +323,13 @@ void cFEStateChallengePopup::onWidgetCreate(cUIThing* pWidget)
         item->mMiscData = 10;
         item->setVisible(1);
     } else if (IsHash1AE128(item->mHashName, "ListBoxRankedGame")) {
-        cUIListBox_addEntryByStringID(item, GetHashValue32("kT_CMNYes"), 1);
-        cUIListBox_addEntryByStringID(item, GetHashValue32("kT_CMNNo"), 0);
+        addEntryByStringID__10cUIListBoxUiPv(item, GetHashValue32("kT_CMNYes"), 1);
+        addEntryByStringID__10cUIListBoxUiPv(item, GetHashValue32("kT_CMNNo"), 0);
         item->setVisible(1);
         static_cast<cUIListBox*>(pWidget)->setUseStaticColour(true);
         mpLBRankedGame = static_cast<cUIListBox*>(pWidget);
     } else if (IsHash1AE128(item->mHashName, "ListBoxCPURiders")) {
-        cUIListBox_addEntryByStringID(item, GetHashValue32("kT_CMNHUDNone"), 0);
+        addEntryByStringID__10cUIListBoxUiPv(item, GetHashValue32("kT_CMNHUDNone"), 0);
         cUIListBox_addEntryByAsciiString(item, "1", 1);
         cUIListBox_addEntryByAsciiString(item, "2", 2);
         cUIListBox_addEntryByAsciiString(item, "3", 3);
@@ -337,22 +337,22 @@ void cFEStateChallengePopup::onWidgetCreate(cUIThing* pWidget)
         item->setVisible(1);
         static_cast<cUIListBox*>(pWidget)->setUseStaticColour(true);
         mpLBCPURiders = static_cast<cUIListBox*>(pWidget);
-        cUIListBox_setCurrentEntryByIndex(item, cFEStateChallengePopup_raceSetup_E128[4]);
+        setCurrentEntryByIndex__10cUIListBoxi(item, cFEStateChallengePopup_raceSetup_E128[4]);
     } else if (IsHash1AE128(item->mHashName, "ListBoxPowerUps")) {
-        cUIListBox_addEntryByStringID(item, GetHashValue32("kT_CMNYes"), 0);
-        cUIListBox_addEntryByStringID(item, GetHashValue32("kT_CMNNo"), 1);
+        addEntryByStringID__10cUIListBoxUiPv(item, GetHashValue32("kT_CMNYes"), 0);
+        addEntryByStringID__10cUIListBoxUiPv(item, GetHashValue32("kT_CMNNo"), 1);
         item->setVisible(1);
         static_cast<cUIListBox*>(pWidget)->setUseStaticColour(true);
         mpLBPowerUps = static_cast<cUIListBox*>(pWidget);
     } else if (IsHash1AE128(item->mHashName, "ListBoxMultipliers")) {
-        cUIListBox_addEntryByStringID(item, GetHashValue32("kT_CMNYes"), 0);
-        cUIListBox_addEntryByStringID(item, GetHashValue32("kT_CMNNo"), 1);
+        addEntryByStringID__10cUIListBoxUiPv(item, GetHashValue32("kT_CMNYes"), 0);
+        addEntryByStringID__10cUIListBoxUiPv(item, GetHashValue32("kT_CMNNo"), 1);
         item->setVisible(1);
         static_cast<cUIListBox*>(pWidget)->setUseStaticColour(true);
         mpLBMultipliers = static_cast<cUIListBox*>(pWidget);
     } else if (IsHash1AE128(item->mHashName, "ListBoxPointicons")) {
-        cUIListBox_addEntryByStringID(item, GetHashValue32("kT_CMNYes"), 0);
-        cUIListBox_addEntryByStringID(item, GetHashValue32("kT_CMNNo"), 1);
+        addEntryByStringID__10cUIListBoxUiPv(item, GetHashValue32("kT_CMNYes"), 0);
+        addEntryByStringID__10cUIListBoxUiPv(item, GetHashValue32("kT_CMNNo"), 1);
         item->setVisible(1);
         static_cast<cUIListBox*>(pWidget)->setUseStaticColour(true);
         mpLBPointIcons = static_cast<cUIListBox*>(pWidget);
@@ -414,7 +414,7 @@ extern "C" void* cFEStateEventSelect_cFEStateEventSelect1_E7A0(void* mem, cUIEng
  * options, marks the challenge sent (cFEStateChallengePopup::setChallengeSent), stores the ranked flag in the network options, sets the race
  * options (all on with no AI riders when ranked, else from the multiplier, power-up, point-icon and CPU-rider boxes)
  * and sends the challenge to mOpponent (LobbyMan::challengePlayer); 10 cancels a sent challenge (LobbyMan::cancelChallenge(0, 1)) and pops
- * the popup (cUIStateStack_popToFloor). kONPREV cancels (LobbyMan::cancelChallenge(0, mbChallengeSent)) and pops. kONCHANGE (a list
+ * the popup (cUIStateStack::popToFloor). kONPREV cancels (LobbyMan::cancelChallenge(0, mbChallengeSent)) and pops. kONCHANGE (a list
  * box changed) applies that box's value at once; kONGAINFOCUS and kONLOSEFOCUS call cFEStateChallengePopup::showListBoxArrows with 1 / 0; kONOPTION
  * is ignored; the rest go to the cFEStateNet handler.
  *

@@ -3,7 +3,7 @@
 #pragma interface
 
 // cUIThing: the base of every object on a UI screen (cUIGroup, cUIText, cUIIcon, cUIMenu, cUIPair, cUIListBox,
-// cUIProgress, cUIScroll, cUISlider, cUITextScroll, cUIVector). cUIScreen_createObjectByStruct builds each kind by
+// cUIProgress, cUIScroll, cUISlider, cUITextScroll, cUIVector). cUIScreen::createObjectByStruct builds each kind by
 // calling the cUIThing constructor cUIThing_cUIThing(this, pScreen, pParent) and then storing the derived vtable; derived
 // members all start at 0x74 (cUIGroup = 0x74 + a 0x1C cList = 0x90 bytes, tag "cUIGroup"), so cUIThing is 0x74 bytes.
 //
@@ -14,7 +14,7 @@
 //
 // Member names are EA's, from SSX On Tour's PSP DWARF (class cUIThing), placed at retail offsets by:
 //   [P] the July 2003 preview's inline accessors (getAnimation lw 0xC ... getScreen lw 0x68). Retail keeps their
-//       out-of-line copies in the same order as the preview (cUIThing_isPlayingAnimation isPlayingAnimation ... func_003A4CB0 setSize,
+//       out-of-line copies in the same order as the preview (cUIThing::isPlayingAnimation isPlayingAnimation ... func_003A4CB0 setSize,
 //       in ui/all_in_one_ui), which places each one: unshifted up to mScale, then mpScreen moved in front of mSize;
 //   [R] retail's constructor cUIThing_cUIThing (stores every field; pScreen -> 0x5C, pParent -> 0x40);
 //   [U] how retail code uses the field;
@@ -46,20 +46,20 @@ struct tAttrThing {
     unsigned int mActive : 1;        // bit 1 [O]; [P] isActive / setActive
     unsigned int mCached : 1;        // bit 2 [O]; [P] isCached / setCached (vtable slot 5)
     unsigned int mEnabled : 1;       // bit 3 [O]; [P] isEnabled / setEnabled (slot 6)
-    unsigned int mFocused : 1;       // bit 4 [O]; [P] isFocused / setFocus (slot 7); [U] cUIMenu_setFocus sets bit 4
+    unsigned int mFocused : 1;       // bit 4 [O]; [P] isFocused / setFocus (slot 7); [U] cUIMenu::setFocus sets bit 4
     unsigned int mStatic : 1;        // bit 5 [O]; [P] isStatic / setStatic (slot 8)
     unsigned int mVisible : 1;       // bit 6 [O]; [P] isVisible / setVisible (slot 9)
     unsigned int mWrap : 1;          // bit 7 [O]; [P] isWrap
     unsigned int mLayer : 5;         // bits 8-12 [O]; [P] getDrawLayer / setDrawLayer
     unsigned int mPivot : 6;         // bits 13-18 [O]; [P] getPivot / setPivot; [U] cScreenPopup::changePivot and
-                                     //       cUIVector_setChannelDataKCP channel 12 write bits 13-18
+                                     //       cUIVector::setChannelDataKCP channel 12 write bits 13-18
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     tAttrThing() __asm__("__10tAttrThing");
 
     // The bodies of cUIThing's inline bit accessors ([O] cUIThing isHorizontal .. isWrap, bool; [P] the preview's
     // inline accessors). They are placed on the bit struct because cUIThing's own isHorizontal .. isWrap are the
-    // out-of-line copies retail keeps (cUIThing_isHorizontal .. cUIThing_isWrap); callers use these, which inline.
+    // out-of-line copies retail keeps (cUIThing::isHorizontal .. cUIThing::isWrap); callers use these, which inline.
     bool isHorizontal() const { return mOrientation == 0; }   // 0: cUIThing::kORIENTATION_HORIZONTAL
     bool isVertical() const { return mOrientation != 0; }
     bool isCached() const { return mCached; }
@@ -72,7 +72,7 @@ struct tAttrThing {
 
 struct t3Vector;
 
-// The bits of tAttrThing::mPivot, the anchor a thing's position refers to (names ours). [U] cUIThing_applyPivot:
+// The bits of tAttrThing::mPivot, the anchor a thing's position refers to (names ours). [U] cUIThing::applyPivot:
 // with kPivotTop set it leaves y alone, with kPivotBottom it subtracts the height, otherwise (kPivotMiddle) half of it;
 // with kPivotLeft it leaves x alone, with kPivotRight it subtracts the width, otherwise (kPivotCenter) half of it.
 // [R] tAttrThing::tAttrThing sets kPivotTopLeft (9); [U] cScreenPopup::changePivot moves x by half a width between the
@@ -93,22 +93,23 @@ enum tUIPivot {
 struct cUIThing : public cListNode {
     // cListNode (util/list.h): mpPrev 0x000 and mpNext 0x004 ([R] the constructor self-links them; [U] walked by the
     // cList code), the vptr 0x008 ([R] _vt$8cUIThing (cUIThing_vtbl), stored by cUIThing_cUIThing and cUIThing_cUIThing1)
-    cUIAnimation* mpAnim;            // 0x00C [P] getAnimation/isPlayingAnimation (lw 0xC; retail cUIThing_getAnimation/cUIThing_isPlayingAnimation);
-                                     //       [U] cUIThing_playAnimation stores it, cUIThing_deleteAnimation deletes it
-    unsigned char mAnimPlaybackStatus; // 0x010 [O]; [R] = 0; [U] cUIThing_playAnimation stores the playback mode, cUIThing_update passes it on
+    cUIAnimation* mpAnim;            // 0x00C [P] getAnimation/isPlayingAnimation (lw 0xC; retail cUIThing::getAnimation/cUIThing::isPlayingAnimation);
+                                     //       [U] cUIThing::playAnimation stores it, cUIThing::deleteAnimation deletes
+                                     //       it
+    unsigned char mAnimPlaybackStatus; // 0x010 [O]; [R] = 0; [U] cUIThing::playAnimation stores the playback mode, cUIThing::update passes it on
     char unk_011[0x3];               // 0x011 padding
     tAttrThing mAttr;                // 0x014 [O] tAttrThing; [P] isActive..isWrap, get/setDrawLayer, get/setPivot
-                                     //       (lw/sw 0x14; retail cUIThing_isHorizontal..cUIThing_getPivot,
-                                     //       cUIThing_setActive..setVisible); [R] ctor sets it
-    int mMiscData;                   // 0x018 [P] getMiscData/setMiscData (lw/sw 0x18; retail cUIThing_getMiscData/cUIThing_setMiscData); [R] = 0
-    tARGB mColour;                   // 0x01C [P] setColour/getColour (0x1C; retail cUIThing_setColour, cUIThing_getColour/cUIThing_getColour1);
-                                     //       [R] = {1,1,1,1}; [U] keyframe channels 13-16 (x 1/255) in cUIThing_setChannelData
-    t3Vector mAngle;                 // 0x02C [O]; [P] getRadAngle/setRadAngle = mAngle.z (lwc1/swc1 0x34; retail cUIThing_getRadAngle/cUIThing_setRadAngle);
+                                     //       (lw/sw 0x14; retail cUIThing::isHorizontal..cUIThing::getPivot,
+                                     //       cUIThing::setActive..setVisible); [R] ctor sets it
+    int mMiscData;                   // 0x018 [P] getMiscData/setMiscData (lw/sw 0x18; retail cUIThing::getMiscData/cUIThing_setMiscData); [R] = 0
+    tARGB mColour;                   // 0x01C [P] setColour/getColour (0x1C; retail cUIThing::setColour, cUIThing_getColour/cUIThing::getColour1);
+                                     //       [R] = {1,1,1,1}; [U] keyframe channels 13-16 (x 1/255) in cUIThing::setChannelData
+    t3Vector mAngle;                 // 0x02C [O]; [P] getRadAngle/setRadAngle = mAngle.z (lwc1/swc1 0x34; retail cUIThing::getRadAngle/cUIThing::setRadAngle);
                                      //       [R] = t3vect_Zero; [U] channels 3-5 (degrees -> radians)
-    int mHashName;                   // 0x038 [P] getHashName/setHashName (lw/sw 0x38; retail cUIThing_getHashName/cUIThing_setHashName);
-                                     //       [U] compared by cUIThing_getObjectByHashName; set from the object record (cUIScreen_createAllObjects)
-    // Keyframe channels (names ours). [U] cUIThing_setChannelData / setChannelDataKCP: position, angle in degrees,
-    // size, scale in percent, the pivot bits of mAttr and the colour in 0-255; cUIVector_setChannelData takes the
+    int mHashName;                   // 0x038 [P] getHashName/setHashName (lw/sw 0x38; retail cUIThing::getHashName/cUIThing::setHashName);
+                                     //       [U] compared by cUIThing::getObjectByHashName; set from the object record (cUIScreen::createAllObjects)
+    // Keyframe channels (names ours). [U] cUIThing::setChannelData / setChannelDataKCP: position, angle in degrees,
+    // size, scale in percent, the pivot bits of mAttr and the colour in 0-255; cUIVector::setChannelData takes the
     // channels from kUIChannel_FirstVertex on as vertex data and passes the rest here.
     // [O] cUIThing::tOrientation, the value of tAttrThing::mOrientation (setOrientation's parameter).
     enum tOrientation { kORIENTATION_HORIZONTAL = 0, kORIENTATION_VERTICAL = 1 };
@@ -118,16 +119,16 @@ struct cUIThing : public cListNode {
         kUIChannel_ScaleY = 10, kUIChannel_Pivot = 12, kUIChannel_Alpha = 13, kUIChannel_Red = 14,
         kUIChannel_Green = 15, kUIChannel_Blue = 16, kUIChannel_FirstVertex = 21
     };
-    unsigned short* mpEvents;        // 0x03C [O]; [R] = 0; [U] keyframer event per index, 0xFFFF = none (cUIThing_getKeyframerEvent);
-                                     //       cUIThing_setUIData points it after the object record
-    cUIThing* mpParent;              // 0x040 [P] getParent/setParent (lw/sw 0x40; retail cUIThing_getParent/cUIThing_setParent); [R] = pParent;
-                                     //       [U] cUIThing_getAbsPosition sums mPosition up the parent chain
-    t3Vector mPosition;              // 0x044 [P] getPosition/setPosition (retail cUIThing_getPosition/cUIThing_setPosition); [U] channels 0-1
-    t3Vector mScale;                 // 0x050 [P] getScale/setScale (retail cUIThing_getScale/cUIThing_setScale); [R] = {1,1,1}; [U] channels 9-10 (x 0.01)
-    cUIScreen* mpScreen;             // 0x05C [P] getScreen (preview lw 0x68; retail cUIThing_getScreen lw 0x5C); [R] = pScreen
+    unsigned short* mpEvents;        // 0x03C [O]; [R] = 0; [U] keyframer event per index, 0xFFFF = none (cUIThing::getKeyframerEvent);
+                                     //       cUIThing::setUIData points it after the object record
+    cUIThing* mpParent;              // 0x040 [P] getParent/setParent (lw/sw 0x40; retail cUIThing::getParent/cUIThing::setParent); [R] = pParent;
+                                     //       [U] cUIThing::getAbsPosition sums mPosition up the parent chain
+    t3Vector mPosition;              // 0x044 [P] getPosition/setPosition (retail cUIThing::getPosition/cUIThing::setPosition); [U] channels 0-1
+    t3Vector mScale;                 // 0x050 [P] getScale/setScale (retail cUIThing::getScale/cUIThing::setScale); [R] = {1,1,1}; [U] channels 9-10 (x 0.01)
+    cUIScreen* mpScreen;             // 0x05C [P] getScreen (preview lw 0x68; retail cUIThing::getScreen lw 0x5C); [R] = pScreen
     t3Vector mSize;                  // 0x060 [P] getSize/setSize (preview 0x5C; retail cUIThing_getSize/setSize, vtable slots 20/21);
                                      //       [U] channels 6-7; cUIText wraps at mSize.x
-    int mSound[2];                   // 0x06C [O] (On Tour: int mSound[2]); [R] = {4, 6}; [U] cUIThing_getSound/cUIThing_setSound get/set by index
+    int mSound[2];                   // 0x06C [O] (On Tour: int mSound[2]); [R] = {4, 6}; [U] cUIThing::getSound/cUIThing::setSound get/set by index
 
     // EA's inline accessor ([P] the preview's setMiscData, sw 0x18; retail's out-of-line copy cUIThing_setMiscData).
     void setMiscData(int data) { mMiscData = data; }
@@ -138,98 +139,81 @@ struct cUIThing : public cListNode {
 
     // Virtuals. Slots [R] cUIThing_vtbl (slots 2-3 are cListNode's traverseFlat / traverseRecurse, not overridden),
     // names and order [O] (On Tour class cUIThing); parameter types from the retail implementations (the bool
-    // parameters are words: cUIThing_setActive(cUIThing*, int)), pointers where On Tour passes references
+    // parameters are words: cUIThing::setActive(cUIThing*, int)), pointers where On Tour passes references
     // (but setColour takes a const tARGB&: [P] setColour__8cUIThingRC5tARGB). Slot 22 is
     // getType: pure here ([R] cUIThing_vtbl[22] = __pure_virtual; On Tour's DWARF drops pure entries), and every
     // subclass vtable fills it with its own <class>_getType ([O] each subclass declares virtual char getType()).
     virtual ~cUIThing();          // 1  g++'s own symbol _$_8cUIThing (the retail label renamed)
-    virtual void setActive(bool a)
-        __asm__("cUIThing_setActive");                                        // 4  cUIThing_setActive
-    virtual void setCached(bool a)
-        __asm__("cUIThing_setCached");                                        // 5  cUIThing_setCached
-    virtual void setEnabled(bool a)
-        __asm__("cUIThing_setEnabled");                                       // 6  cUIThing_setEnabled
-    virtual void setFocus(int a)
-        __asm__("cUIThing_setFocus");                                         // 7  cUIThing_setFocus
-    virtual void setStatic(int a)
-        __asm__("cUIThing_setStatic");                                        // 8  cUIThing_setStatic
-    virtual void setVisible(int a)
-        __asm__("cUIThing_setVisible");                                       // 9  cUIThing_setVisible
-    virtual void setUIData(tUIBaseObject* pObj)
-        __asm__("cUIThing_setUIData");                                        // 10 cUIThing_setUIData
-    virtual void setColour(const tARGB& colour)
-        __asm__("cUIThing_setColour");                          // 11 cUIThing_setColour
-    virtual void setChannelData(unsigned short channel, float data)
-        __asm__("cUIThing_setChannelData");      // 12 cUIThing_setChannelData
-    virtual void setChannelDataKCP(unsigned int NumChannels, short* pPtr)
-        __asm__("cUIThing_setChannelDataKCP"); // 13 cUIThing_setChannelDataKCP
-    virtual cUIThing* getObjectByHashName(unsigned int hashname)
-        __asm__("cUIThing_getObjectByHashName");         // 14 cUIThing_getObjectByHashName
-    virtual bool onInput(const cUIInput* pInput)
-        __asm__("cUIThing_onInput__FPv");                         // 15 cUIThing_onInput
-    virtual void updateLocale()
-        __asm__("cUIThing_updateLocale__FPv");                                          // 16 cUIThing_updateLocale
-    virtual void render2D(float x, float y)
-        __asm__("cUIThing_render2D__FPv");                              // 17 cUIThing_render2D
-    virtual void render3D(cUIRenderContext* pRenCon)
-        __asm__("cUIThing_render3D__FPv");                     // 18 cUIThing_render3D
-    virtual void update(unsigned short FrameNum)
-        __asm__("cUIThing_update");                         // 19 cUIThing_update
+    virtual void setActive(bool a);                                        // 4  cUIThing::setActive
+    virtual void setCached(bool a);                                        // 5  cUIThing::setCached
+    virtual void setEnabled(bool a);                                       // 6  cUIThing::setEnabled
+    virtual void setFocus(int a);                                         // 7  cUIThing::setFocus
+    virtual void setStatic(int a);                                        // 8  cUIThing::setStatic
+    virtual void setVisible(int a);                                       // 9  cUIThing::setVisible
+    virtual void setUIData(tUIBaseObject* pObj);                                        // 10 cUIThing::setUIData
+    virtual void setColour(const tARGB& colour);                          // 11 cUIThing::setColour
+    virtual void setChannelData(unsigned short channel, float data);      // 12 cUIThing::setChannelData
+    virtual void setChannelDataKCP(unsigned int NumChannels, short* pPtr); // 13 cUIThing::setChannelDataKCP
+    virtual cUIThing* getObjectByHashName(unsigned int hashname);         // 14 cUIThing::getObjectByHashName
+    virtual bool onInput(const cUIInput* pInput);                         // 15 cUIThing::onInput
+    virtual void updateLocale();                                          // 16 cUIThing::updateLocale
+    virtual void render2D(float x, float y);                              // 17 cUIThing::render2D
+    virtual void render3D(cUIRenderContext* pRenCon);                     // 18 cUIThing::render3D
+    virtual void update(unsigned short FrameNum);                         // 19 cUIThing::update
     virtual void getSize(t3Vector* vec)
         __asm__("cUIThing_getSize");                                  // 20 cUIThing_getSize
-    virtual void setSize(const t3Vector& size)
-        __asm__("cUIThing_setSize");                            // 21 cUIThing_setSize
+    virtual void setSize(const t3Vector& size);                            // 21 cUIThing::setSize
     virtual char getType() = 0;                                           // 22 __pure_virtual
 
     // Methods bound to their retail symbols by asm labels.
     // callers pass 3-float positions and sizes (mPosition / mSize copies); only x and y are used
-    void applyPivot(t3Vector* pos, const t3Vector& size) __asm__("cUIThing_applyPivot");
-    void playAnimation(void* anim, unsigned char mode, unsigned short frameNum) __asm__("cUIThing_playAnimation");
-    void deleteAnimation() __asm__("cUIThing_deleteAnimation");
-    void setFrameByPercent(float fraction) __asm__("cUIThing_setFrameByPercent");
-    int isLastAnimFrame() __asm__("cUIThing_isLastAnimFrame");
-    cUIEngine* getEngine() __asm__("cUIThing_getEngine__FPv");
-    unsigned short getKeyframerEvent(char x) __asm__("cUIThing_getKeyframerEvent__FP8cUIThingi");
-    bool playKeyframerEvent(signed char idx) __asm__("cUIThing_playKeyframerEvent");
-    void getAbsPosition(t3Vector* out) __asm__("cUIThing_getAbsPosition");
-    int getSound(char soundIndex) const __asm__("cUIThing_getSound");
-    void setSound(char soundIndex, int sound) __asm__("cUIThing_setSound");
+    void applyPivot(t3Vector* pos, const t3Vector& size);
+    void playAnimation(void* anim, unsigned char mode, unsigned short frameNum);
+    void deleteAnimation();
+    void setFrameByPercent(float fraction);
+    int isLastAnimFrame();
+    cUIEngine* getEngine();
+    unsigned short getKeyframerEvent(char x);
+    bool playKeyframerEvent(signed char idx);
+    void getAbsPosition(t3Vector* out);
+    int getSound(char soundIndex) const;
+    void setSound(char soundIndex, int sound);
     // the constructor: out of line ([R] cUIThing_cUIThing, a C function: it inlines tAttrThing's constructor); the
-    // engine-less copies cUIIcon_cUIIcon1, ... pass (0, 0)
+    // engine-less copies cUIIcon::cUIIcon1, ... pass (0, 0)
     cUIThing(cUIScreen* pScreen = 0, cUIThing* pParent = 0) __asm__("cUIThing_cUIThing");
     void* cUIThing1() __asm__("cUIThing_cUIThing1");
 #if !RETAIL_VTABLES
     // Retail's bare constructor (no screen or parent; nothing calls it): the host defines the C copy above as it.
     cUIThing() __asm__("cUIThing_cUIThing1");
 #endif /* !RETAIL_VTABLES */
-    bool isPlayingAnimation() __asm__("cUIThing_isPlayingAnimation");
-    cUIAnimation* getAnimation() __asm__("cUIThing_getAnimation");
-    bool isHorizontal() const __asm__("cUIThing_isHorizontal");
-    bool isVertical() const __asm__("cUIThing_isVertical");
-    bool isActive() const __asm__("cUIThing_isActive");
-    bool isCached() const __asm__("cUIThing_isCached");
-    bool isEnabled() const __asm__("cUIThing_isEnabled");
-    bool isFocused() const __asm__("cUIThing_isFocused");
-    bool isStatic() const __asm__("cUIThing_isStatic");
-    bool isVisible() const __asm__("cUIThing_isVisible");
-    bool isWrap() const __asm__("cUIThing_isWrap");
-    void setWrap(bool enable) __asm__("cUIThing_setWrap");
-    int getMiscData() const __asm__("cUIThing_getMiscData");
+    bool isPlayingAnimation();
+    cUIAnimation* getAnimation();
+    bool isHorizontal() const;
+    bool isVertical() const;
+    bool isActive() const;
+    bool isCached() const;
+    bool isEnabled() const;
+    bool isFocused() const;
+    bool isStatic() const;
+    bool isVisible() const;
+    bool isWrap() const;
+    void setWrap(bool enable);
+    int getMiscData() const;
     void setOrientation(int orientation) __asm__("cUIThing_setOrientation");
-    void getColour1(tARGB& out) __asm__("cUIThing_getColour1");
-    void setRadAngle(float fparg0) __asm__("cUIThing_setRadAngle");
-    float getRadAngle() const __asm__("cUIThing_getRadAngle");
-    void setPivot(unsigned char pivot) __asm__("cUIThing_setPivot");
-    int getPivot() const __asm__("cUIThing_getPivot");
-    void setHashName(unsigned int hashName) __asm__("cUIThing_setHashName");
-    int getHashName() const __asm__("cUIThing_getHashName");
-    void setParent(cUIThing* parent) __asm__("cUIThing_setParent");
-    cUIThing* getParent() __asm__("cUIThing_getParent");
-    void getPosition(t3Vector& out) const __asm__("cUIThing_getPosition");
-    void setPosition(const t3Vector& out) __asm__("cUIThing_setPosition");
-    void getScale(t3Vector& out) const __asm__("cUIThing_getScale");
-    void setScale(const t3Vector& out) __asm__("cUIThing_setScale");
-    cUIScreen* getScreen() __asm__("cUIThing_getScreen");
+    void getColour1(tARGB& out);
+    void setRadAngle(float fparg0);
+    float getRadAngle() const;
+    void setPivot(unsigned char pivot);
+    int getPivot() const;
+    void setHashName(unsigned int hashName);
+    int getHashName() const;
+    void setParent(cUIThing* parent);
+    cUIThing* getParent();
+    void getPosition(t3Vector& out) const;
+    void setPosition(const t3Vector& out);
+    void getScale(t3Vector& out) const;
+    void setScale(const t3Vector& out);
+    cUIScreen* getScreen();
 };
 
 CHECK_SIZE(tAttrThing, 0x4);

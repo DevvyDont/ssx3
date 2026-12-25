@@ -1112,7 +1112,7 @@ extern "C" void handlePersonaError__21cFEStateSelectPersonaPv(cFEStateSelectPers
  *
  * 217 shows the button-less "kT_POPUP220SelectingPersona" popup (id 2071). kNetEvent_BuddyConnect disconnects BuddyMan
  * and the lobby and shows "kT_POPUPCMNErrorEAMessenger" (OK, id 2073), then falls through (likely missing break) into
- * kNetEvent_PersonaCreated, which pops the top state (cUIStateStack_pop), and kNetEvent_PersonaDeleted, which re-runs
+ * kNetEvent_PersonaCreated, which pops the top state (cUIStateStack::pop), and kNetEvent_PersonaDeleted, which re-runs
  * onWidgetCreate (vtable entry 18) on "PersonaMenu". kNetEvent_Error errors go to cFEStateSelectPersona::handlePersonaError, 273 pushes
  * cFEStateOnlineMainMenu, kNetEvent_RankListUpdate is ignored; anything else goes to cFEStateNet::onNetEvent.
  *

@@ -25,7 +25,7 @@
 // Real polymorphic classes (each vptr follows the class's own data, as ee-gcc 2.95.3 places it). `#pragma
 // interface`: no unit emits their vtables or out-of-line copies of the inline members; the equates after each class
 // bind g++'s vtable names to the retail tables. The destructors are EA's inline ones ([R] cUIGroup's destructor
-// inlines ~cList and ~cListNode; cUIGroup_setFocus / cUIGroup_onInput inline the operators' constructors and
+// inlines ~cList and ~cListNode; cUIGroup::setFocus / cUIGroup::onInput inline the operators' constructors and
 // destructors); retail's out-of-line copies (cListNode__cListNode, cList__cList, cListOperator__cListOperator,
 // cListOpOnInput__cListOpOnInput, cListOpSetFocus__cListOpSetFocus in ui/all_in_one_ui) stay C functions. So do the
 // destructors that inline ~cList / ~cListNode for an embedded member (cUIGroup, cUIMenu, cUITextScroll, cUIScreen):
@@ -122,7 +122,7 @@ public:
     // retail's copy cListOpOnInput__cListOpOnInput)
     const cUIInput* mpInput;    // 0x4 [O]; [U] onListNode passes it to each node's onInput (slot 15)
 
-    // [O] EA's inline constructor ([R] inlined in cUIGroup_onInput).
+    // [O] EA's inline constructor ([R] inlined in cUIGroup::onInput).
     cListOpOnInput(const cUIInput* input) : mpInput(input) {}
     virtual void* onListNode(cListNode* pNode) __asm__("cListOpOnInput_onListNode");   // 2
 };
@@ -138,7 +138,7 @@ public:
     int mbState;                // 0x4 [O] bool (a word in retail: lw); [U] onListNode passes it to each node's
                                 //     setFocus (slot 7)
 
-    // [O] EA's inline constructor ([R] inlined in cUIGroup_setFocus).
+    // [O] EA's inline constructor ([R] inlined in cUIGroup::setFocus).
     cListOpSetFocus(int b) : mbState(b) {}
     virtual void* onListNode(cListNode* pNode) __asm__("cListOpSetFocus_onListNode");   // 2
 };

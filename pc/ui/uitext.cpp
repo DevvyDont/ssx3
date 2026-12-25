@@ -22,7 +22,7 @@
 // Round OL4 (docs/online/HUB.md section 32): every draw sets up the front end's 2D itself (Scope2D:
 // cUIEngine::render2D's draw state, view and 640 x 480 orthographic viewport), so the text draws in any state. The
 // hub's pages draw inside a UI engine's render2D and had it; the loading screen (game_load_2d replaces
-// cUIEngine_render2D) did not, and its glyphs went through whatever view the game had left: no text at all on the
+// cUIEngine::render2D) did not, and its glyphs went through whatever view the game had left: no text at all on the
 // user's loading screen. Each draw is checked (Check): a string with glyphs that makes no draw, a draw without the
 // font's texture or one a back end skips, or glyphs far from where they were asked for, is logged as "[ui] text: NOT
 // DRAWN" (the gates fail on it).

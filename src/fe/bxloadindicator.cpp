@@ -46,7 +46,7 @@ INCLUDE_ASM("fe/bxloadindicator", Init__16cBXLoadIndicator);
  * Loads the loading indicator's text and font and clears its state.
  *
  * mpLoadText becomes the localized "kT_ovrcmnloading_b" string (its GetHashValue32 looked up through SSXApp->FELocale's
- * getStringByHash, slot 4) and mpFont the "fefont" font from the UI's font bank (cUIFontInterface_getFontByHashName on
+ * getStringByHash, slot 4) and mpFont the "fefont" font from the UI's font bank (cUIFontInterface::getFontByHashName on
  * SSXApp->Game->UI->mpFontInterface); mLoadIndicators and mAnimFrame are cleared. cGame::gainFocus calls it.
  *
  */

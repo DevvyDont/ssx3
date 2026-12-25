@@ -57,7 +57,7 @@ struct cFEStateNetCreateRoomPopup : public cFEStateNet {
     //       ctor(mem, mpEngine)); mpEngine + 0x18 = the state stack
     //   mpParentState: [U] cFEStateNet::onNestedChallengePopupEvent calls its slot 17 (onPopupEvent)
     //   mpScreen: [U] cUIEngine_addScreenByHashName result (onCreateScreen overrides),
-    //       cUIScreen_getObjectByHashName(mpScreen, ...) everywhere
+    //       cUIScreen::getObjectByHashName(mpScreen, ...) everywhere
     //   mUserNum: [R] cUIState ctor -1, then cFEStateNet::cFEStateNet stores 0 (sb)
     // cFEStateNet (fe/festatenet.h, 0x6D0)
     // --- cFEStateNetCreateRoomPopup
@@ -68,7 +68,7 @@ struct cFEStateNetCreateRoomPopup : public cFEStateNet {
                                     //       ("kT_POPUP231AddPassword") and shows mszPassword in it
     cUIListBox* mpLBChannelName;    // 0x6D8 [U] onWidgetCreate: widget "LBChannelName" (4 entries); onWidgetEvent
                                     //       event 9 compares the widget with it and sets mszChannelName from its
-                                    //       selection (cUIListBox_getCurrentEntryData)
+                                    //       selection (cUIListBox::getCurrentEntryData)
     cBXString mszRoomName;          // 0x6DC [P] getRoomName (preview 0xB8); [R] cBXString_EmptyString (both ctors), destroyed by
                                     //       _$_26cFEStateNetCreateRoomPopup; [U] cBXString assigned from the keyboard text (event 13,
                                     //       keyboard id 1); cFEStateNetCreateRoomPopup::checkRoomName refuses an empty name

@@ -86,7 +86,7 @@ struct cFEStateChallengePopup : public cFEStateNet {
     //       ctor(mem, mpEngine)); mpEngine + 0x18 = the state stack
     //   mpParentState: [U] cFEStateNet::onNestedChallengePopupEvent calls its slot 17 (onPopupEvent)
     //   mpScreen: [U] cUIEngine_addScreenByHashName result (onCreateScreen overrides),
-    //       cUIScreen_getObjectByHashName(mpScreen, ...) everywhere
+    //       cUIScreen::getObjectByHashName(mpScreen, ...) everywhere
     //   mUserNum: [R] cUIState ctor -1, then cFEStateNet::cFEStateNet stores 0 (sb)
     // cFEStateNet (fe/festatenet.h, 0x6D0)
     // --- cFEStateChallengePopup
@@ -111,8 +111,8 @@ struct cFEStateChallengePopup : public cFEStateNet {
     cUIListBox* mpLBRankedGame;     // 0x6DC [R] 0 (cFEStateChallengePopup::cFEStateChallengePopup); [U] onWidgetCreate
                                     //       cFEStateChallengePopup::onWidgetCreate: widget
                                     //       "ListBoxRankedGame" (yes / no); cFEStateChallengePopup::applyRaceOptions / onWidgetEvent read its
-                                    //       value (cUIListBox_getCurrentEntryData) into D_00534B34; onGainFocus sets it
-                                    //       (cUIListBox_setCurrentEntryByIndex)
+                                    //       value (cUIListBox::getCurrentEntryData) into D_00534B34; onGainFocus sets
+                                    //       it (cUIListBox::setCurrentEntryByIndex)
     cUIListBox* mpLBCPURiders;      // 0x6E0 [U] onWidgetCreate: widget "ListBoxCPURiders" (none, 1-4); its value is
                                     //       the new-race interface's number of AI riders
                                     //       (cBENewRaceInterface::setNumberAI); cFEStateChallengePopup::fillRaceTexts reads its slot 8
@@ -183,7 +183,7 @@ struct cFEStateChallengeReceivedPopup : public cFEStateNet {
     //       ctor(mem, mpEngine)); mpEngine + 0x18 = the state stack
     //   mpParentState: [U] cFEStateNet::onNestedChallengePopupEvent calls its slot 17 (onPopupEvent)
     //   mpScreen: [U] cUIEngine_addScreenByHashName result (onCreateScreen overrides),
-    //       cUIScreen_getObjectByHashName(mpScreen, ...) everywhere
+    //       cUIScreen::getObjectByHashName(mpScreen, ...) everywhere
     //   mUserNum: [R] cUIState ctor -1, then cFEStateNet::cFEStateNet stores 0 (sb)
     // cFEStateNet (fe/festatenet.h, 0x6D0)
     // --- cFEStateChallengeReceivedPopup

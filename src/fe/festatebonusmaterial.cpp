@@ -110,7 +110,7 @@ int cFEStateBonusMaterial::onWidgetMenu(cUIMenu* menu, unsigned int key, unsigne
 INCLUDE_ASM("fe/festatebonusmaterial", onGainFocus__21cFEStateBonusMaterialP8cUIState);
 #ifdef SKIP_ASM
 /**
- * Gives the bonus-material state focus using the base cUIState_onGainFocus().
+ * Gives the bonus-material state focus using the base cUIState::onGainFocus().
  *
  * @param pPrevState  the state that had focus before, passed on
  */

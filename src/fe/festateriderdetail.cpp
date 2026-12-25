@@ -128,11 +128,11 @@ void cFEStateRiderDetail::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/festateriderdetail", onGainFocus__19cFEStateRiderDetailP8cUIState);
 #ifdef SKIP_ASM
-extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
+extern "C" cUIThing* getObjectByHashName__9cUIScreenUi(void* self, int hash);
 
 static inline void showObj_001833D0(void* self, char* name, int id)
 {
-    cUIThing* obj = cUIScreen_getObjectByHashName(*(void**)((char*)self + 0x40), GetHashValue32(name));
+    cUIThing* obj = getObjectByHashName__9cUIScreenUi(*(void**)((char*)self + 0x40), GetHashValue32(name));
     if (obj != 0) {
         obj->setVisible(1);
         obj->mMiscData = id;
@@ -185,7 +185,7 @@ void cFEStateRiderDetail::onPreRender2D()
 INCLUDE_ASM("fe/festateriderdetail", onRender2D__19cFEStateRiderDetail);
 #ifdef SKIP_ASM
 /**
- * Renders the rider-detail state's 2D layer with the shared UI-state render routine cUIState_onRender2D().
+ * Renders the rider-detail state's 2D layer with the shared UI-state render routine cUIState::onRender2D().
  */
 void cFEStateRiderDetail::onRender2D()
 {
@@ -201,7 +201,7 @@ extern "C" void updateCharacter3DPos__17cFEStateCharSetup(void*);
 /**
  * Updates the rider-detail state: runs the base UI-state update, then poses the front-end rider model.
  *
- * cUIState_onUpdate() is the base UI-state update, which dispatches controller input to the state and its screens.
+ * cUIState::onUpdate() is the base UI-state update, which dispatches controller input to the state and its screens.
  * cFEStateCharSetup::updateCharacter3DPos() (shared with the character-setup state) places the loaded rider model and, when the state asks
  * for it, restarts its animation.
  */

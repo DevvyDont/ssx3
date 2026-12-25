@@ -95,7 +95,7 @@ INCLUDE_ASM("fe/ovstatehud", onWidgetEvent__19cOVStateHiScoreListP8cUIThingUi);
 /**
  * On Cross, pushes the front end's next state for the item with choice 1.
  *
- * Other items push a null state, which cUIStateStack_push() does not check.
+ * Other items push a null state, which cUIStateStack::push() does not check.
  *
  * @param item  the chosen item; ignored when null
  * @param Event  the widget event; only kONNEXT (Cross) acts

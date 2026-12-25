@@ -36,7 +36,7 @@ INCLUDE_ASM("fe/ovstateprivatemessage", onCreateScreen__23cOVState_PRIVATEMESSAG
  * Shows "TextFromX" with the opponent's name (cBENetworkInterface_networkOpt.strOpponentName, as an ASCII string).
  * "AgreementSlider" becomes a vertical scroll bar (mAttr bit 0) with "ChatUpArrow", "ChatDownArrow" and
  * "slideroutline2" as its mpUpArrow, mpDownArrow and mpHideOnEmpty and meHideState 2. The chat scroller
- * "textScrollChat" gets bit 0 of mAttrTextScroll and input map 1 (cUITextScroll_setInputMap), is shown, gets the wrap
+ * "textScrollChat" gets bit 0 of mAttrTextScroll and input map 1 (cUITextScroll::setInputMap), is shown, gets the wrap
  * bit (mAttr 0x80), the colour (1, 0, 0, 0) through its virtual slot 11, mSelectedColour
  * cOVState_PRIVATEMESSAGE::chatSelectedColour and the scroll bar
  * as mpScrollBar. Ends with cOVState::onCreateScreen; returns early when the screen cannot be added. "AgreementSlider"
@@ -123,7 +123,7 @@ INCLUDE_ASM("fe/ovstateprivatemessage", addChatLine__23cOVState_PRIVATEMESSAGEPc
  * Finds "textScrollChat" and does nothing without it. It saves the scroller's mLineSize, mSelectedIndex and
  * mLinesOffset, builds the line in a cBXString from our name (cBENetworkInterface_networkOpt.strMyName) when @p
  * ownMessage is set or the opponent's (cBENetworkInterface_networkOpt.strOpponentName) otherwise, ": " (str_colon_sp_b)
- * and @p text, adds it with cUITextScroll_addAsciiString, then trimAndRestoreTextScroll trims the scroller to 30 lines
+ * and @p text, adds it with cUITextScroll::addAsciiString, then trimAndRestoreTextScroll trims the scroller to 30 lines
  * and restores its scroll state from the saved values.
  *
  * @param text  the message text
@@ -210,7 +210,7 @@ INCLUDE_ASM("fe/ovstateprivatemessage", onWidgetEvent__23cOVState_PRIVATEMESSAGE
 /**
  * Handles the chat overlay's widget events: closing it, opening the keyboard and sending the typed message.
  *
- * Ignored without a screen. kONPREV, while no keyboard is open, pops the top state (cUIStateStack_pop on the engine's
+ * Ignored without a screen. kONPREV, while no keyboard is open, pops the top state (cUIStateStack::pop on the engine's
  * stack) and sets this state's mAttrState to mode 7 with mPendingDelete. kONNEXT, while no keyboard is open, opens the
  * keyboard (openKeyboard, empty texts, 61 characters) and calls setIncludeKey(75, 1, 2) on it. kONKEYBOARDEND first
  * shows any incoming message (cGameComm_getQueuedChat, addChatLine), then sends the keyboard's mszEditString when it
@@ -290,7 +290,7 @@ INCLUDE_ASM("fe/ovstateprivatemessage", createKeyboard__23cOVState_PRIVATEMESSAG
  *
  * Allocates a 1092-byte cKeyboardPopup ("cKeyboardPopup", flags 0x100), constructs it for this state's engine with this
  * state as owner, @p password and controller bits 0xF, stores it in mpKeyboard and pushes it with
- * cUIStateStack_pushPopup on the state stack of the screen's engine (mpScreen->mpState->mpEngine). Then it sets the
+ * cUIStateStack::pushPopup on the state stack of the screen's engine (mpScreen->mpState->mpEngine). Then it sets the
  * popup's miMiscData to @p miscData, setMaxCharacters(@p maxChars), meType 0, includes key 75 and keys 0..13
  * (setIncludeKey, setIncludeQuickKeyRow), sets mbCallParentsUpdate and stores @p textObj in unk_0DC.
  *

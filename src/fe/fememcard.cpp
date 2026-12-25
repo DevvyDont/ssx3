@@ -1478,7 +1478,7 @@ INCLUDE_ASM("fe/fememcard", callbackDisplayNoCards__10cFEMemCard);
  * when the display state (+0x214) is not kDISPLAY_OFF yet it records kDISPLAY_OFF there and calls triggerDisplayState
  * (vtable slot 35, cFEMemCard::triggerDisplayState) with it. When the screen has a "text box message" object, the
  * localized kT_MEMNoCardsPS2 text is copied into a 2000-byte "Temp String" buffer, word-wrapped into the object
- * (cUIText_setUnicodeStringWrap) and the object is shown (slot 9 with 1).
+ * (cUIText::setUnicodeStringWrap) and the object is shown (slot 9 with 1).
  */
 void cFEMemCard::callbackDisplayNoCards()
 {
@@ -1585,7 +1585,7 @@ INCLUDE_ASM("fe/fememcard", getPopup__10cFEMemCardPUsbT2iT2T2);
  * cFEMemCard_mInstance) is kPOP_STATUS. An existing popup (+0x218) gets initPopup (popup vtable slot 28) with the six
  * arguments; otherwise a cFEPopupConfirm is allocated (cMemMan_alloc(3068, "cFEPopupConfirm", 0x100, 0)), constructed
  * with the instance's engine (+0x10) and the instance as parent, stored in +0x218 and pushed onto the engine's state
- * stack (+0x18, cUIStateStack_pushPopup). For popup id kPOP_OVERWRITE it makes button 1 the default (popup slot 25).
+ * stack (+0x18, cUIStateStack::pushPopup). For popup id kPOP_OVERWRITE it makes button 1 the default (popup slot 25).
  *
  * Reads the popup id through cFEMemCard_mInstance but writes +0x210 and +0x218 through @p self_; callers pass the
  * instance.
@@ -1705,8 +1705,8 @@ static inline void notifyK1D8700(char* vself, char* mp)
  *   and +0x1E8, choice 1 clears +0x1E8, cancels, finishes.
  * - kPOP_DELETEFAIL, kPOP_FILEEXISTS, kPOP_CARDCHANGED: cancel.
  *
- * Unless the popup id is kPOP_STATUS, cUIStateStack_pop then flags the top state of the engine's state stack (+0x18) to
- * close; +0x210 is cleared. kONPOPUPDESTROY (popup closed) clears the words +0x1A4 and +0x1A0 when +0x1A0 is set;
+ * Unless the popup id is kPOP_STATUS, cUIStateStack::pop then flags the top state of the engine's state stack (+0x18)
+ * to close; +0x210 is cleared. kONPOPUPDESTROY (popup closed) clears the words +0x1A4 and +0x1A0 when +0x1A0 is set;
  * otherwise it clears +0x210 (popup id kPOP_STATUS only) and the instance's popup pointer (+0x218).
  *
  * @param popup  the popup state that sent the event (unused)
@@ -2001,7 +2001,7 @@ extern "C" bool isManagerDone__17cMCOverlayManager(void*);
  * status display.
  *
  * Without a popup (mStatusPopup) and with no keyboard (mpKeyboard) it runs the base update: cOVState::onUpdate in game
- * (SSXApp->Game set), cUIState_onUpdate otherwise. The first time (mIsManagerStarted clear) it starts the manager
+ * (SSXApp->Game set), cUIState::onUpdate otherwise. The first time (mIsManagerStarted clear) it starts the manager
  * (cMCOverlayManager::ManagerStart), sets mIsManagerStarted, display state kDISPLAY_OFF (mScreenStatus and
  * triggerDisplayState) and the manager's kMCOverlay_InitCardsCheck. cMCOverlayManager::update runs unless mState is
  * kDONE and the card work is over;
@@ -2107,7 +2107,7 @@ INCLUDE_ASM("fe/fememcard", setMenuHighlight__10cFEMemCard);
  * Highlights a valid entry of the memory card screen's menu.
  *
  * Finds the "onmenu" menu on the screen (+0x40). When it has no current item or the current one is disabled
- * (flag bit 5), picks the first highlightable item; selects that index with cUIMenu_setSelectedByIndex (index 0
+ * (flag bit 5), picks the first highlightable item; selects that index with cUIMenu::setSelectedByIndex (index 0
  * when none is highlightable) and stores it at +0x1C4.
  */
 void cFEMemCard::setMenuHighlight()
@@ -2249,14 +2249,14 @@ bool cFEMemCard::onLoseTransition()
 INCLUDE_ASM("fe/fememcard", triggerArrowPulse__10cFEMemCardPCcT1);
 #ifdef SKIP_ASM
 // GetHashValue32 takes a char* but only reads the string (the calls below cast the const away).
-extern "C" void cUIThing_playAnimation(void* obj, void* anim, int a, int b, int c);
+extern "C" void playAnimation__8cUIThingPvUcUs(void* obj, void* anim, int a, int b, int c);
 
 /**
  * Plays an animation on a named widget of the memory-card screen.
  *
  * Looks up the widget @p objName on the state's screen (mpScreen, +0x40) and the animation @p animName in the UI
- * engine's animation bank (mpEngine + 0x50, cUIAnimationBank_getAnimationByHashName), both by GetHashValue32(), and
- * plays it with cUIThing_playAnimation(widget, anim, 3, 0, 1). Does nothing when either is missing.
+ * engine's animation bank (mpEngine + 0x50, cUIAnimationBank::getAnimationByHashName), both by GetHashValue32(), and
+ * plays it with cUIThing::playAnimation(widget, anim, 3, 0, 1). Does nothing when either is missing.
  *
  * @param objName   name of the widget to animate
  * @param animName  name of the animation to play
@@ -2268,7 +2268,7 @@ void cFEMemCard::triggerArrowPulse(const char* objName, const char* animName)
         cUIAnimationBank* bank = &mpEngine->mAnimBank;
         void* anim = bank->getAnimationByHashName(GetHashValue32(animName));
         if (anim != 0) {
-            cUIThing_playAnimation(obj, anim, 3, 0, 1);
+            playAnimation__8cUIThingPvUcUs(obj, anim, 3, 0, 1);
         }
     }
 }
@@ -2392,17 +2392,17 @@ int cFEMemCard::checkNextAvailableDevice(cMCOverlayManager* list, int idx, bool 
 //100%
 INCLUDE_ASM("fe/fememcard", onGainFocus__10cFEMemCardP8cUIState);
 #ifdef SKIP_ASM
-extern "C" void* cUIState_onGainFocus(void* self);
+extern "C" void* onGainFocus__8cUIStateP8cUIState(void* self);
 
 /**
  * Gains focus for the memory-card screen and hides its "text box message" widget.
  *
- * Runs the base cUIState_onGainFocus(), then looks up "text box message" (str_text_box_message) on mpScreen (+0x40) and
- * calls its setVisible (cUIThing vtable slot 9) with 0.
+ * Runs the base cUIState::onGainFocus(), then looks up "text box message" (str_text_box_message) on mpScreen (+0x40)
+ * and calls its setVisible (cUIThing vtable slot 9) with 0.
  */
 void cFEMemCard::onGainFocus(cUIState*)
 {
-    cUIState_onGainFocus(this);
+    onGainFocus__8cUIStateP8cUIState(this);
     cUIThing* obj = (cUIThing*)mpScreen->getObjectByHashName(GetHashValue32("text box message"));
     if (((void*)obj) != 0) {
         obj->setVisible(0);

@@ -446,7 +446,7 @@ void cScreenPopup::onCreateScreen()
 INCLUDE_ASM("fe/fepopup", onDestroyScreen__12cScreenPopup);
 #ifdef SKIP_ASM
 /**
- * Clears the popup's showing flag, then destroys its screens with the base cUIState_onDestroyScreen().
+ * Clears the popup's showing flag, then destroys its screens with the base cUIState::onDestroyScreen().
  */
 void cScreenPopup::onDestroyScreen()
 {
@@ -619,7 +619,7 @@ void cScreenPopup::SetTextObjectsVisibility(int visible)
 //100%
 INCLUDE_ASM("fe/fepopup", SetTextObjectsAlpha__12cScreenPopupf);
 #ifdef SKIP_ASM
-extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
+extern "C" cUIThing* getObjectByHashName__9cUIScreenUi(void* self, int hash);
 
 static inline void SetAlpha_5F20(cUIThing* o, float t)
 {
@@ -1550,8 +1550,8 @@ struct cUIText;
 /**
  * Sets a text widget's string from a popup string element.
  *
- * By @p info's eType (tPopupElement, ePopupStringType): Unicode sets the unicode string (cUIText_setUnicodeString),
- * Ascii the ascii string (cUIText_setAsciiString), ID the localised string by id (cUIText_setUnicodeStringByID);
+ * By @p info's eType (tPopupElement, ePopupStringType): Unicode sets the unicode string (cUIText::setUnicodeString),
+ * Ascii the ascii string (cUIText::setAsciiString), ID the localised string by id (cUIText::setUnicodeStringByID);
  * Invalid sets the empty string str_empty_d. Other types leave the text unchanged.
  *
  * @param text  the text widget to fill
@@ -2431,7 +2431,7 @@ struct cUIText;
  * Sets bit 7 of the widget's mAttr; returns when the widget has no font. On a copy of @p strp (allocated "UITEXTTEMP")
  * it adds character widths (cFont_charAdvance1 times mScale.x), restarting at backslash pairs and '\r'; when the width
  * passes the widget's width (getSize) after a space was seen, that space becomes '\r' and scanning resumes after it.
- * The wrapped copy is measured into @p out with cScreenPopup::getTextBoxSize1() and set with cUIText_setUnicodeString(), then freed.
+ * The wrapped copy is measured into @p out with cScreenPopup::getTextBoxSize1() and set with cUIText::setUnicodeString(), then freed.
  *
  * @param text  the text widget
  * @param str   the unicode string
@@ -2492,7 +2492,7 @@ struct cUIText;
 /**
  * Grows a box size to fit an ascii string and puts the string in the text widget.
  *
- * Runs cScreenPopup::getTextBoxSize2() and then cUIText_setAsciiString(); the ascii string is not wrapped.
+ * Runs cScreenPopup::getTextBoxSize2() and then cUIText::setAsciiString(); the ascii string is not wrapped.
  *
  * @param text     the text widget
  * @param str      the ascii string
@@ -2594,9 +2594,9 @@ void cScreenPopup::adjustLayer(int layerOffset)
     ADD_LAYER(mpEnterBox);
     ADD_LAYER(mpStaticBox);
     ADD_LAYER(mpEnterBoxBackground);
-    ADD_LAYER(cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("ngca")));
-    ADD_LAYER(cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("xba")));
-    ADD_LAYER(cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("ps2x")));
+    ADD_LAYER(getObjectByHashName__9cUIScreenUi(mpScreen, GetHashValue32("ngca")));
+    ADD_LAYER(getObjectByHashName__9cUIScreenUi(mpScreen, GetHashValue32("xba")));
+    ADD_LAYER(getObjectByHashName__9cUIScreenUi(mpScreen, GetHashValue32("ps2x")));
     for (int i = 0; i < 5; i++) {
         ADD_LAYER(mpOptions[i]);
     }
@@ -2843,7 +2843,7 @@ INCLUDE_ASM("fe/fepopup", onUpdate__12cScreenPopup);
  * Updates the popup, first updating its parent state when the popup passes updates through.
  *
  * When mbPassUpdate is set, calls the parent state's onUpdate (vtable slot 12); then runs the base UI-state
- * update cUIState_onUpdate().
+ * update cUIState::onUpdate().
  */
 void cScreenPopup::onUpdate()
 {
@@ -2860,7 +2860,7 @@ void cScreenPopup::onUpdate()
 INCLUDE_ASM("fe/fepopup", onRender2D__12cScreenPopup);
 #ifdef SKIP_ASM
 /**
- * Renders the popup's 2D layer with the shared UI-screen render routine cUIState_onRender2D().
+ * Renders the popup's 2D layer with the shared UI-screen render routine cUIState::onRender2D().
  */
 void cScreenPopup::onRender2D()
 {
@@ -3462,8 +3462,8 @@ INCLUDE_ASM("fe/fepopup", onUpdate__14cKeyboardPopup);
 /**
  * Updates the on-screen keyboard and closes it when the online overlay timeout runs out in a game.
  *
- * Runs the base UI-state update cUIState_onUpdate(). When cGameComm exists, its mOverlayTimeout is 0 and a game is
- * running, pops the top state off the UI state stack (cUIStateStack_pop(stack, 1)). When mbCallParentsUpdate is set,
+ * Runs the base UI-state update cUIState::onUpdate(). When cGameComm exists, its mOverlayTimeout is 0 and a game is
+ * running, pops the top state off the UI state stack (cUIStateStack::pop(stack, 1)). When mbCallParentsUpdate is set,
  * also calls the parent state's onUpdate (vtable slot 12). The PC port's hook keyboard_update (pc/textentry.cpp) lets
  * the PC keyboard type into the box; the PS2 typed from a USB keyboard through the same input (onInputBegin).
  */
@@ -4943,9 +4943,9 @@ INCLUDE_ASM("fe/fepopup", onGainFocus__14cKeyboardPopupP8cUIState);
  * Keeps the keyboard's text cursor inside the text when the keyboard regains focus.
  *
  * Steps miCursorPos back by one when it sits at miMaxCharacters, redraws the cursor with
- * cKeyboardPopup::updateCursor(), then runs the base cUIState_onGainFocus().
+ * cKeyboardPopup::updateCursor(), then runs the base cUIState::onGainFocus().
  *
- * @param pPrevState  the state that had focus before (On Tour: pPrevState), passed on to cUIState_onGainFocus()
+ * @param pPrevState  the state that had focus before (On Tour: pPrevState), passed on to cUIState::onGainFocus()
  */
 void cKeyboardPopup::onGainFocus(cUIState* pPrevState)
 {

@@ -15,12 +15,12 @@
 #include "bx/memory.h"
 
 //100%
-INCLUDE_ASM("ui/uianimation", cUIAnimationBank_setData__FPvi);
+INCLUDE_ASM("ui/uianimation", setData__16cUIAnimationBankPc);
 #ifdef SKIP_ASM
 /**
  * Points an animation bank at its loaded animation block.
  *
- * cUIEngine_loadFile calls it for the engine's bank (mAnimBank) with the UI file's animation block (file +
+ * cUIEngine::loadFile calls it for the engine's bank (mAnimBank) with the UI file's animation block (file +
  * mAnimBlockOffset).
  *
  * @param pData  the animation block
@@ -32,7 +32,7 @@ void cUIAnimationBank::setData(char* pData)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uianimation", cUIAnimationBank_getAnimationByHashName);
+INCLUDE_ASM("ui/uianimation", getAnimationByHashName__16cUIAnimationBankUi);
 #ifdef SKIP_ASM
 // PORT: cMemMan_alloc is the game's tagged operator new(size, tag, flags, d); bound by asm label.
 
@@ -62,7 +62,7 @@ cUIAnimation* cUIAnimationBank::getAnimationByHashName(unsigned int hash)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uianimation", cUIAnimationChannel_evalAtFrameFloat);
+INCLUDE_ASM("ui/uianimation", evalAtFrameFloat__C19cUIAnimationChanneli);
 #ifdef SKIP_ASM
 /**
  * Evaluates an animation channel at a frame by linear interpolation between its keys.
@@ -104,12 +104,12 @@ float cUIAnimationChannel::evalAtFrameFloat(int FrameNum) const
 #endif
 
 //100%
-INCLUDE_ASM("ui/uianimation", cUIAnimationChannel_getAnimChanType);
+INCLUDE_ASM("ui/uianimation", getAnimChanType__C19cUIAnimationChannel);
 #ifdef SKIP_ASM
 /**
  * Returns the channel's type, the 16-bit word at +0x2 of its data, or 0 when it has no data.
  *
- * The type selects the property the channel drives; cUIAnimation_updateThing() passes it to the object's
+ * The type selects the property the channel drives; cUIAnimation::updateThing() passes it to the object's
  * setChannelData.
  *
  * @return the channel type
@@ -130,7 +130,7 @@ INCLUDE_ASM("ui/uianimation", cUIAnimationChannel_setAnimChanData__FPvi);
 /**
  * Points an animation channel at its channel data record (stores @p val at +0x0).
  *
- * cUIAnimation_cUIAnimation calls it for each channel slot with that channel's record from the animation data.
+ * cUIAnimation::cUIAnimation calls it for each channel slot with that channel's record from the animation data.
  *
  * @param val  the channel data record
  */
@@ -141,7 +141,7 @@ void cUIAnimationChannel::setAnimChanData(int val)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uianimation", cUIAnimation_cUIAnimation);
+INCLUDE_ASM("ui/uianimation", __12cUIAnimationP12tUIAnimation);
 #ifdef SKIP_ASM
 /**
  * Constructs an animation over an animation record and points one channel at each of its tracks.
@@ -203,12 +203,12 @@ cUIAnimation::~cUIAnimation()
 #endif
 
 //100%
-INCLUDE_ASM("ui/uianimation", cUIAnimation_isLastFrame);
+INCLUDE_ASM("ui/uianimation", isLastFrame__12cUIAnimation);
 #ifdef SKIP_ASM
 /**
  * Returns whether an animation's current frame (+0xA) has reached its frame count (header +0x2).
  *
- * cUIThing_isLastAnimFrame uses it.
+ * cUIThing::isLastAnimFrame uses it.
  *
  * @return true at or past the last frame, else false
  */
@@ -218,12 +218,12 @@ bool cUIAnimation::isLastFrame()
 }
 #endif
 //100%
-INCLUDE_ASM("ui/uianimation", cUIAnimation_getNumFrames);
+INCLUDE_ASM("ui/uianimation", getNumFrames__12cUIAnimation);
 #ifdef SKIP_ASM
 /**
  * Returns an animation's frame count: the short at +0x2 of its header (+0x0).
  *
- * cUIThing_setFrameByPercent uses it.
+ * cUIThing::setFrameByPercent uses it.
  *
  * @return the number of frames
  */
@@ -234,7 +234,7 @@ short cUIAnimation::getNumFrames()
 #endif
 
 //100%
-INCLUDE_ASM("ui/uianimation", cUIAnimation_start);
+INCLUDE_ASM("ui/uianimation", start__12cUIAnimationUcUs);
 #ifdef SKIP_ASM
 /**
  * Starts the animation in a playback mode.
@@ -263,7 +263,7 @@ void cUIAnimation::start(unsigned char mode, unsigned short FrameNum)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uianimation", cUIAnimation_updateFrame);
+INCLUDE_ASM("ui/uianimation", updateFrame__12cUIAnimationUc);
 #ifdef SKIP_ASM
 struct cUIAnimation_updateFrame_sData {
     short pad0;
@@ -336,7 +336,7 @@ void cUIAnimation::updateFrame(unsigned char flags)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uianimation", cUIAnimation_updateThing);
+INCLUDE_ASM("ui/uianimation", updateThing__12cUIAnimationP8cUIThingUcUs);
 #ifdef SKIP_ASM
 /**
  * Applies the animation's current frame to a UI object, once per new frame.

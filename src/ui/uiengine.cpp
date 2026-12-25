@@ -39,7 +39,7 @@ void UIAsciiToUnicode(unsigned short* dst, const char* src)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uiengine", cUIEngine_cUIEngine);
+INCLUDE_ASM("ui/uiengine", __9cUIEngine);
 #ifdef SKIP_ASM
 /**
  * Constructs a UI engine: clears its interface pointers and builds its state stack, animation bank and texture bank.
@@ -82,7 +82,7 @@ cUIEngine::~cUIEngine()
 #endif
 
 //100%
-INCLUDE_ASM("ui/uiengine", cUIEngine_loadFile);
+INCLUDE_ASM("ui/uiengine", loadFile__9cUIEnginePCc);
 #ifdef SKIP_ASM
 extern "C" void* FILE_load(const char* name, int flags);
 
@@ -195,7 +195,7 @@ void* cUIEngine::addScreenByHashName(cUIState* owner, unsigned int hash, void* s
 #endif
 
 //100%
-INCLUDE_ASM("ui/uiengine", cUIEngine_render2D);
+INCLUDE_ASM("ui/uiengine", render2D__9cUIEngine);
 #ifdef SKIP_ASM
 struct sUIRS_7DF8 {
     unsigned int f0_0 : 2;
@@ -270,7 +270,7 @@ static inline void setF4_2_7DF8(sUIRS_7DF8* rs, int v) { rs->f4_2 = v; }
  *
  * Pushes a copy of the draw state and resets it to sDrawState_s_defaultDrawState, sets a 0..640 x 0..480 view (z -1..1)
  * and the identity matrix t4mat_Identity through GrMan virtuals, sets the 2D draw-state bits, then renders the state
- * stack (+0x18) with cUIStateStack_render2D and pops the draw state. cRealFE::render, the load screens and the game and app
+ * stack (+0x18) with cUIStateStack::render2D and pops the draw state. cRealFE::render, the load screens and the game and app
  * render code call it each frame.
  */
 void cUIEngine::render2D()
@@ -298,12 +298,12 @@ void cUIEngine::render2D()
 
 
 //100%
-INCLUDE_ASM("ui/uiengine", cUIEngine_render3D);
+INCLUDE_ASM("ui/uiengine", render3D__9cUIEngine);
 #ifdef SKIP_ASM
 /**
- * Draws a UI engine's 3D layer: calls cUIStateStack_render3D__FPv (empty) on the state stack (+0x18).
+ * Draws a UI engine's 3D layer: calls cUIStateStack::render3D (empty) on the state stack (+0x18).
  *
- * cRealFE::render calls it just before cUIEngine_render2D.
+ * cRealFE::render calls it just before cUIEngine::render2D.
  */
 void cUIEngine::render3D()
 {
@@ -312,10 +312,10 @@ void cUIEngine::render3D()
 #endif
 
 //100%
-INCLUDE_ASM("ui/uiengine", cUIEngine_update);
+INCLUDE_ASM("ui/uiengine", update__9cUIEngine);
 #ifdef SKIP_ASM
 /**
- * Updates a UI engine: polls its input object (+0xC, virtual slot 46), then updates the state stack (cUIStateStack_update on
+ * Updates a UI engine: polls its input object (+0xC, virtual slot 46), then updates the state stack (cUIStateStack::update on
  * +0x18).
  *
  * cRealFE::update, cFELoadScreen::update, the game loader and the app's UI loops call it.

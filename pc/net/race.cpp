@@ -151,13 +151,13 @@ extern int cGameModeMan_iRanking[];                     // main/gamemode: each r
 extern int cGameModeMan_iCharRank[];                    // main/gamemode: the rider in each place
 extern "C" int cAI_isRaceFinished(void* ai)
     __asm__("isRaceFinished__3cAI");            // ai/ai: every human has crossed the finish line
-extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
+extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash) __asm__("getObjectByHashName__9cUIScreenUi");
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" int cBERules_getMaxDelaySecs();             // be/beintoption: the largest head start of the rules
 extern "C" void cOVState_triggerTextFade(void* state, char* objName, char* animName)
     __asm__("triggerTextFade__8cOVStatePcT1");
-extern "C" void cUIState_hideObjSafe(void* state, char* name);
-extern "C" void cUIState_showObjSafe(void* state, char* name);
+extern "C" void cUIState_hideObjSafe(void* state, char* name) __asm__("hideObjSafe__8cUIStatePc");
+extern "C" void cUIState_showObjSafe(void* state, char* name) __asm__("showObjSafe__8cUIStatePc");
 extern char str_riderpct_d[];           // "rider%d": a results row's name (cOVState_FINAL_STANDINGS)
 extern char str_timePointspct_d[];      // "timePoints%d": its time or score
 extern char str_at_TextPulseWhiteOrange[];  // the rows' highlight: the human's row pulses white and orange

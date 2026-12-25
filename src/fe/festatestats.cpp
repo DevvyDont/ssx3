@@ -67,11 +67,11 @@
 
 #ifdef SKIP_ASM
 extern "C" int BuddyMan_isLoggedIn(void* self);
-extern "C" int cUIListBox_addEntryByStringID(void* box, int id, int a2);
-extern "C" void cUIListBox_setCurrentEntryByIndex(void* self, int a1);
+extern "C" int addEntryByStringID__10cUIListBoxUiPv(void* box, int id, int a2);
+extern "C" void setCurrentEntryByIndex__10cUIListBoxi(void* self, int a1);
 extern "C" unsigned char cUIListBox_addEntryByAsciiString(void* self, const char* text, int data);
-extern "C" int cUIListBox_getCurrentEntryData(void* a);
-extern "C" void cUIListBox_deleteAllEntries(void* self);
+extern "C" int getCurrentEntryData__C10cUIListBox(void* a);
+extern "C" void deleteAllEntries__10cUIListBox(void* self);
 struct cUIScreen;
 #endif
 
@@ -290,7 +290,7 @@ extern char str_sp_s __asm__("str_sp");
  * Fills the ten rows of the high-score screen from LobbyMan's result list.
  *
  * Does nothing until mpScreen exists. Gets the result count (LobbyMan::getNumRankRows), resizes the "ResultsMenu" scroll range
- * (cUIMenu_setScrollableMenu; 1 when empty) when it changed, and starts at miFirstResult, pulled back so the last page
+ * (cUIMenu::setScrollableMenu; 1 when empty) when it changed, and starts at miFirstResult, pulled back so the last page
  * is full when there are more than 10. For each row it fills "personaItem0%i" with the name (entry + 8),
  * "resultsItem0%i" with entry + 4 printed by "%3d" and "pointsItem0%i" with the score printed as a time by
  * cFEStateStats::formatTime when mbShowTime is set, else by "%d" (entry and score from LobbyMan::getRankRow). Rows past the end get
@@ -389,7 +389,7 @@ INCLUDE_ASM("fe/festatestats", onWidgetEvent__13cFEStateStatsP8cUIThingUi);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void cFEStateNet_onWidgetEvent_3668(void* self, void* w, int msg) __asm__("onWidgetEvent__11cFEStateNetP8cUIThingUi");
-extern "C" void cUIThing_getAbsPosition_3668(void* w, void* pos) __asm__("cUIThing_getAbsPosition");
+extern "C" void cUIThing_getAbsPosition_3668(void* w, void* pos) __asm__("getAbsPosition__8cUIThingP8t3Vector");
 
 // The stats screen's widgets as retail calls them (PS2 build; the host uses cUIThing).
 class cObj_3668 {
@@ -841,7 +841,7 @@ extern "C" void fillCourseList__13cFEStateStats(cFEStateStats* self);
 /**
  * Refills the high-score screen's "EventList" box with the events of the current mode.
  *
- * Does nothing when the box is missing. Mode 0 clears it (cUIListBox_deleteAllEntries) and calls slot 8 with 1. Mode 1 clears it,
+ * Does nothing when the box is missing. Mode 0 clears it (cUIListBox::deleteAllEntries) and calls slot 8 with 1. Mode 1 clears it,
  * calls slot 8 with 0 and adds the 2 event ids of cFEStateStats::raceEventIds; mode 2 does the same with the 4 ids of
  * cFEStateStats::freestyleEventIds. Id 4 is added as "kT_CMNBackCountry" by string id, the others by the name
  * cBENewRaceInterface::getModeName1 returns from cBE_getInterface kind
@@ -865,7 +865,7 @@ void cFEStateStats::fillEventList()
         for (int i = 0; i < 2; i++) {
             int id = cFEStateStats::raceEventIds[i];
             if (id == 4) {
-                cUIListBox_addEntryByStringID(box, GetHashValue32("kT_CMNBackCountry"), 4);
+                addEntryByStringID__10cUIListBoxUiPv(box, GetHashValue32("kT_CMNBackCountry"), 4);
             } else {
                 box->addEntryByAsciiString((const char*)iface->getModeName1(id), id);
             }
@@ -878,7 +878,7 @@ void cFEStateStats::fillEventList()
         for (int j = 0; j < 4; j++) {
             int id = cFEStateStats::freestyleEventIds[j];
             if (id == 4) {
-                cUIListBox_addEntryByStringID(box, GetHashValue32("kT_CMNBackCountry"), 4);
+                addEntryByStringID__10cUIListBoxUiPv(box, GetHashValue32("kT_CMNBackCountry"), 4);
             } else {
                 box->addEntryByAsciiString((const char*)iface->getModeName1(id), id);
             }
@@ -899,7 +899,7 @@ struct cUIText;
  * Refills the high-score screen's "CourseList" with the courses of the selected event and asks for the first one's
  * results.
  *
- * Reads the selected "EventList" entry's data (the event key), clears "CourseList" (cUIListBox_deleteAllEntries) and
+ * Reads the selected "EventList" entry's data (the event key), clears "CourseList" (cUIListBox::deleteAllEntries) and
  * walks the 29 entries of cFEStateStats_courseTable: each with that miEvent and miMode is added with its location name
  * (cBENewRaceInterface::getLocationName on cBE_getInterface kind 0) and its miRankSlot. When the first match's
  * miRankSlot is in 0..28 it requests those results (cFEStateStats::requestResults), selects course 0 and row 0 of
@@ -913,13 +913,13 @@ void cFEStateStats::fillCourseList()
     if (box == 0) {
         return;
     }
-    int key = cUIListBox_getCurrentEntryData(box);
+    int key = getCurrentEntryData__C10cUIListBox(box);
     cBENewRaceInterface* iface = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
     box = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("CourseList"));
     if (box == 0) {
         return;
     }
-    cUIListBox_deleteAllEntries(box);
+    deleteAllEntries__10cUIListBox(box);
     int found = 0;
     sStatsCourseEntry first;
     int i;
@@ -937,7 +937,7 @@ void cFEStateStats::fillCourseList()
     if (first.miRankSlot >= 0) {
         if (first.miRankSlot < 29) {
             requestResults(first.miRankSlot);
-            cUIListBox_setCurrentEntryByIndex(box, 0);
+            setCurrentEntryByIndex__10cUIListBoxi(box, 0);
             ((cUIMenu*)mpScreen->getObjectByHashName(GetHashValue32("ResultsMenu")))->setSelectedByIndex(0);
         }
     }

@@ -22,8 +22,8 @@ setBrightnessColour__15cPS2GraphicsManP4tRGB plat/gfx  the display copy's state:
 cPS2GraphicsMan_getBrightnessColour plat/gfx  the display copy's state: kept in cNullGraphicsMan
 setScreenFade__15cPS2GraphicsManf       plat/gfx  the display copy's state: kept in cNullGraphicsMan (cSpeedBoostFX's dtor)
 getScreenFade__15cPS2GraphicsMan       plat/gfx  the display copy's state: kept in cNullGraphicsMan
-cUIStateStack_render2D              plat/gfx  the UI state traversal, noting the state each 2D draw comes from (S10)
-cUIGroup_render2D                   plat/gfx  the UI group traversal, noting each draw's top-level widget (S10)
+render2D__13cUIStateStack              plat/gfx  the UI state traversal, noting the state each 2D draw comes from (S10)
+render2D__8cUIGroupff                   plat/gfx  the UI group traversal, noting each draw's top-level widget (S10)
 renderText1__13cOVStateHUD1PfP5cFontP7tHUDDefiiPCciPfT8P5tARGBT8ii           plat/gfx  a HUD flyout's text, noting its flight for the native layout (Q1)
 renderTrickLevel__13cOVStateHUD1PPciiP8t2VectorT4f      plat/gfx  the trick-level stars, joining the flight they are centred on (Q1)
 tHUDDef_getPos                      plat/gfx  a HUD element's position, noting the element its draws come from (U1)

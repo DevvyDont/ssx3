@@ -196,7 +196,7 @@ INCLUDE_ASM("fe/ovstatemap", onGainFocus__12cOVState_MAPP8cUIState);
  *
  * Calls the object's virtual slots 7 and 9 with 0 (probably disable and hide).
  *
- * @param pPrevState  the state that had focus before, passed on to cUIState_onGainFocus
+ * @param pPrevState  the state that had focus before, passed on to cUIState::onGainFocus
  */
 void cOVState_MAP::onGainFocus(cUIState* pPrevState)
 {

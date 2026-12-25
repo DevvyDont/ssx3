@@ -54,14 +54,14 @@ struct cFEStateLobbyMenu : public cFEStateNet {
     //       ctor(mem, mpEngine)); mpEngine + 0x18 = the state stack
     //   mpParentState: [U] cFEStateNet::onNestedChallengePopupEvent calls its slot 17 (onPopupEvent)
     //   mpScreen: [U] cUIEngine_addScreenByHashName result (onCreateScreen overrides),
-    //       cUIScreen_getObjectByHashName(mpScreen, ...) everywhere
+    //       cUIScreen::getObjectByHashName(mpScreen, ...) everywhere
     //   mUserNum: [R] cUIState ctor -1, then cFEStateNet::cFEStateNet stores 0 (sb)
     // cFEStateNet (fe/festatenet.h, 0x6D0)
     // --- cFEStateLobbyMenu
     cUIMenu* mpMenuPlayers;         // 0x6D0 [R] 0; [U] onWidgetCreate: widget "MenuPlayers" (input map 1, scrollable); cFEStateLobbyMenu::fillPlayerRows
                                     //       stores the player count into it (+ 0x96)
     cUIMenu* mpMenuRoomMenus;       // 0x6D4 [R] 0; [U] widget "MenuRoomMenus"; its selected item's + 0x18 picks the channel
-                                    //       (cFEStateLobbyMenu::onNetEvent event 0xDF); onGainTransition cUIMenu_setSelectedByIndex(.., miSelectedChannel)
+                                    //       (cFEStateLobbyMenu::onNetEvent event 0xDF); onGainTransition cUIMenu::setSelectedByIndex(.., miSelectedChannel)
     cUIText* mpTextPlayer[10];      // 0x6D8 [R] 0; [U] widgets "TextPlayer%d" (their + 0x18 = the index); cFEStateLobbyMenu::fillPlayerRows writes the
                                     //       player names from miFirstPlayer on
     cUIText* mpTextCreateRoom;      // 0x700 [U] widget "TextCreateRoom" (its + 0x18 = 4)
@@ -79,7 +79,7 @@ struct cFEStateLobbyMenu : public cFEStateNet {
     cUIThing* mpChannelLock[4];     // 0x740 [R] 0; [U] widgets "LockBeginner", "LockVoice", "LockAdvanced", "LockElite";
                                     //       cFEStateLobbyMenu::selectChannelRoom
     unsigned int miChannelRow[4];   // 0x750 [R] 0; [U] cFEStateLobbyMenu::restoreChannelSelections: the selected row of each channel list, clamped to
-                                    //       its count and selected again (cUIListBox_setCurrentEntryByIndex)
+                                    //       its count and selected again (cUIListBox::setCurrentEntryByIndex)
     int mbRoomChanged;              // 0x760 [U] onWidgetEvent cFEStateLobbyMenu::onWidgetEvent sets it with miSelectedChannel / miSelectedRoom;
                                     //       onGainTransition cFEStateLobbyMenu::onGainTransition reselects them when set and clears it
     int miSelectedChannel;          // 0x764 [U] cFEStateLobbyMenu::onWidgetEvent / cFEStateLobbyMenu::onNetEvent (event 0xDF: the RoomMenus row); < 4 indexes the
@@ -87,7 +87,7 @@ struct cFEStateLobbyMenu : public cFEStateNet {
     int miSelectedRoom;             // 0x768 [U] cFEStateLobbyMenu::onWidgetEvent stores the room list's selected row (list + 0x319); onGainTransition
                                     //       clamps it to the list count and selects it
     cBXString mszChannelName;       // 0x76C [R] cBXString (empty rep cBXString_EmptyString; destroyed by cFEStateLobbyMenu__cFEStateLobbyMenu); [U] cFEStateLobbyMenu::onNetEvent
-                                    //       assigns the selected list entry's text (cUIListBox_getCurrentAsciiText)
+                                    //       assigns the selected list entry's text (cUIListBox::getCurrentAsciiText)
     int mbRoomHasPassword;          // 0x770 [U] cFEStateLobbyMenu::joinRoomById / cFEStateLobbyMenu::joinRoomByName: 1 when a password was given when entering the room;
                                     //       cFEStateLobbyMenu::handleJoinRoomError asks for the password ("kT_POPUP231RoomPassword") only when it is 0
     int miRoomId;                   // 0x774 [U] onWidgetEvent cFEStateLobbyMenu::onWidgetEvent stores the chosen room id and asks LobbyMan for it

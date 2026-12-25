@@ -364,7 +364,7 @@ extern "C" void cTransitionMan_StartTransitionScreenGrab(void* snd, int a1, int 
  *
  * Polls a loading list first (keNISListState_Loading: tNISList::CheckOnLoading, On Tour CheckOnLoading) and does
  * nothing unless the state (+0xA4) is keNISListState_Ready. It sets the state to keNISListState_Playing and calls
- * virtual slot 24 of the "hud" UI state (cUIStateStack_findState) with (0, 0) when that state is up.
+ * virtual slot 24 of the "hud" UI state (cUIStateStack::findState) with (0, 0) when that state is up.
  *
  * A script entry (tNISList::IsVideo, On Tour IsVideo, returns 0) is started with cSSXScriptEngine::PlayRequestScript
  * (the last flag is bit 3 of the entry's flags, +0x8). On the cut-scene list (+0x4) the running transition is ended
@@ -576,7 +576,7 @@ INCLUDE_ASM("scripter/nislist", Reset__8tNISListb);
  * tNISList::DoPause(self, 0, 0)). When the cut-scene list (+0x4) is playing: with @p resetTransition, puts the game's
  * cut-scene transition manager back in regular mode (cCutSceneTransitionMan_ForceToRegularMode) and ends a running
  * script transition (+0xB0) with cTransitionMan_EndTransition; then calls virtual slot 24 of the "hud" UI state
- * (cUIStateStack_findState) with (1, 0). Last it drops all five entries (tNISList::RemoveFromHead) and clears the
+ * (cUIStateStack::findState) with (1, 0). Last it drops all five entries (tNISList::RemoveFromHead) and clears the
  * pending index (-1), state and the flag and counter words at +0xAC-+0xC8.
  *
  * @param resetTransition  nonzero to also leave cut-scene mode and end the running transition

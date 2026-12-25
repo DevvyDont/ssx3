@@ -255,7 +255,7 @@ extern "C" void* handleEvent__11cFEStateNetiPv(void* self, int size, int a2);
  *
  * Calls the state's own virtuals at vtable entries 27 (cFEStateNet::pollPendingMessages: polls the session for new messages and challenges
  * at most once per 60 frames) and 28 (cFEStateNet::blinkPendingHints: blinks "IconMessageHint" / "TextMessageCount" /
- * "IconChallengeHint"), then cUIState_onUpdate, and returns handleEvent cFEStateNet::handleEvent(this, 276, 0).
+ * "IconChallengeHint"), then cUIState::onUpdate, and returns handleEvent cFEStateNet::handleEvent(this, 276, 0).
  */
 void cFEStateNet::onUpdate()
 {
@@ -273,7 +273,7 @@ INCLUDE_ASM("fe/festatenet", onGainFocus__11cFEStateNetP8cUIState);
  * Runs when an online front-end state gets the focus: refreshes the buddy presence and enables event processing.
  *
  * Calls the state's own virtual at vtable entry 32 (cFEStateNet's cFEStateNet::publishPresence unless overridden, which sets the
- * player's buddy presence through BuddyMan::setPresence), then cUIState_onGainFocus with @p pPrevState, and sets mHasFocus to 1
+ * player's buddy presence through BuddyMan::setPresence), then cUIState::onGainFocus with @p pPrevState, and sets mHasFocus to 1
  * (cFEStateNet::isProcessingEvents reports the state as processing events only while it is set).
  *
  * @param pPrevState  the state that had the focus (On Tour: cUIState* pPrevState)
@@ -344,7 +344,7 @@ INCLUDE_ASM("fe/festatenet", onWidgetEvent__11cFEStateNetP8cUIThingUi);
  * When @p pWidget is set and @p msg is kONOPTION, allocates a cFEStateNetHelpPopup (cMemMan_alloc(320,
  * "cFEStateNetHelpPopup"), constructed by cFEStateNetHelpPopup::cFEStateNetHelpPopup with mpEngine and this state as
  * parent), sets its mbReferEventsToParent, lets the state fill it through its own virtual at vtable entry 25 (the
- * messenger's is cFEStateNetMessenger::fillHelpPopup) and pushes it on the engine's state stack (cUIStateStack_pushPopup on mpEngine + 0x18).
+ * messenger's is cFEStateNetMessenger::fillHelpPopup) and pushes it on the engine's state stack (cUIStateStack::pushPopup on mpEngine + 0x18).
  * Other events are ignored.
  *
  * @param pWidget  the widget (On Tour: cUIThing* pWidget)
@@ -400,7 +400,7 @@ struct cUIScreen;
  *
  * Recurses through mpParentState to the topmost state, which vets @p pState with validatePushState() (its vtable
  * entry 26); if the state survives, plays the root screen's "TransitionOut" frame (when it exists) and pushes the state
- * with cUIStateStack_pushCheck(&mpEngine->mStateStack, ..).
+ * with cUIStateStack::pushCheck(&mpEngine->mStateStack, ..).
  *
  * @param pState  the new state
  * @return true when the state was pushed, false when it was refused
@@ -834,7 +834,7 @@ INCLUDE_ASM("fe/festatenet", handleDefaultPopupEvent__11cFEStateNetP8cUIStatei);
  * Default popup-event handling of an online state: pops the popup on a choice and forgets mpPopup when it is gone.
  *
  * Options 0-3 (kONSCREENPOPUPOPTION0..3) and kONSCREENPOPUPPREV mark the top state of the engine's stack for removal
- * (cUIStateStack_pop(mpEngine + 0x18, 1)); kONPOPUPDESTROY clears mpPopup when it is @p popup;
+ * (cUIStateStack::pop(mpEngine + 0x18, 1)); kONPOPUPDESTROY clears mpPopup when it is @p popup;
  * kONSCREENPOPUPOPTION4 and kONPOPUPCREATE are ignored.
  *
  * @param popup  the popup state
@@ -1196,7 +1196,7 @@ void cFEStateNet::showDisconnectPopup()
 //100%
 INCLUDE_ASM("fe/festatenet", fillYesNoListBox__11cFEStateNetP10cUIListBoxi);
 #ifdef SKIP_ASM
-extern "C" int cUIListBox_addEntryByStringID(void* box, int id, int a2);
+extern "C" int addEntryByStringID__10cUIListBoxUiPv(void* box, int id, int a2);
 
 /**
  * Fills a list box with Yes (1) and No (0) and selects the entry for @p value.
@@ -1211,7 +1211,7 @@ void cFEStateNet::fillYesNoListBox(cUIListBox* box, int value)
 {
     box->mAttr.mOrientation = cUIThing::kORIENTATION_HORIZONTAL;
     box->mAttr.mWrap = true;
-    cUIListBox_addEntryByStringID(box, GetHashValue32("kT_CMNYes"), 1);
+    addEntryByStringID__10cUIListBoxUiPv(box, GetHashValue32("kT_CMNYes"), 1);
     box->addEntryByStringID(GetHashValue32("kT_CMNNo"), 0);
     box->setCurrentEntryByIndex(value == 0);
     box->setVisible(1);
@@ -1233,7 +1233,7 @@ void cFEStateNet::fillOnOffListBox(cUIListBox* box, int value)
 {
     box->mAttr.mOrientation = cUIThing::kORIENTATION_HORIZONTAL;
     box->mAttr.mWrap = true;
-    cUIListBox_addEntryByStringID(box, GetHashValue32("kT_CMNOn"), 1);
+    addEntryByStringID__10cUIListBoxUiPv(box, GetHashValue32("kT_CMNOn"), 1);
     box->addEntryByStringID(GetHashValue32("kT_CMNOff"), 0);
     box->setCurrentEntryByIndex(value == 0);
     box->setVisible(1);

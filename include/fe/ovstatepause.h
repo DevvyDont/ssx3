@@ -69,7 +69,7 @@ struct cOVTemplate_PauseMenu : public cOVState {
                                     //       cUIEngine_addScreenByHashName("31paus_freeride"); every lookup goes
                                     //       through it
     cUIThread* mpThread;            // 0x0C4 [O] (On Tour onDestroyScreen clears it: sw zero,0xB8); [R] constructors
-                                    //       zero it; [U] setPDAIconColor keeps cUIScreen_playFrame's result here;
+                                    //       zero it; [U] setPDAIconColor keeps cUIScreen::playFrame's result here;
                                     //       onDestroyScreen clears it
     float mNewMailAlpha;            // 0x0C8 [O]; [U] onUpdate pulses it between 0 and 1 and sets the "NewMail"
                                     //       icon's alpha; onCreateScreen zeroes it (sw $zero)

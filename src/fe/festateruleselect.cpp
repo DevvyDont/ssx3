@@ -59,7 +59,7 @@ INCLUDE_ASM("fe/festateruleselect", setupMenu__18cFEStateRuleSelectSc);
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct cUIScreen;
 struct cUIText;
-extern "C" unsigned char cUIListBox_addEntryByStringID(void* box, int id, int idx);
+extern "C" unsigned char addEntryByStringID__10cUIListBoxUiPv(void* box, int id, int idx);
 // The entry data is unsigned here: the negative time steps are passed as 0xFFFFFFFD etc.
 extern "C" unsigned char cUIListBox_addEntryByAsciiString(void* box, const char* str, unsigned int data);
 extern "C" int getBEData__18cFEStateRuleSelecti(cFEStateRuleSelect* self, int rule);
@@ -114,11 +114,11 @@ void cFEStateRuleSelect::setupMenu(signed char first)
                 break;
             case 1:
                 ((cUIListBox*)lb)->addEntryByStringID(GetHashValue32("kT_CMNOff"), 0);
-                cUIListBox_addEntryByStringID(lb, GetHashValue32("kT_CMNOn"), 1);
+                addEntryByStringID__10cUIListBoxUiPv(lb, GetHashValue32("kT_CMNOn"), 1);
                 break;
             case 2:
                 ((cUIListBox*)lb)->addEntryByStringID(GetHashValue32("kT_CMNONo"), 0);
-                cUIListBox_addEntryByStringID(lb, GetHashValue32("kT_CMNYes"), 1);
+                addEntryByStringID__10cUIListBoxUiPv(lb, GetHashValue32("kT_CMNYes"), 1);
                 break;
             case 3:
                 ((cUIListBox*)lb)->addEntryByStringID(GetHashValue32("kT_CMNOff"), 0);
@@ -191,7 +191,7 @@ INCLUDE_ASM("fe/festateruleselect", onCreateScreen__18cFEStateRuleSelect);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct cUIText;
-extern "C" void cUIMenu_setScrollableMenu(void* menu, int count);
+extern "C" void setScrollableMenu__7cUIMenuUc(void* menu, int count);
 extern "C" void MEM_fill(void* dst, int c, int n);
 struct sStr3_19188 { char c[3]; };
 struct sStr2_19188 { char c[2]; };
@@ -261,7 +261,7 @@ void cFEStateRuleSelect::onCreateScreen()
     cUIThing* menu = (cUIThing*)find_19188(this, "Menu");
     if (menu != 0) {
         menu->mAttr.mWrap = true;
-        cUIMenu_setScrollableMenu(menu, count);
+        setScrollableMenu__7cUIMenuUc(menu, count);
         ((cUIMenu*)menu)->setSelectedByIndex(0);
         cUIText* help = (cUIText*)find_19188(this, "rule help");
         int rule = mpGameEventMapping[0];
@@ -292,7 +292,7 @@ void cFEStateRuleSelect::onCreateScreen()
 INCLUDE_ASM("fe/festateruleselect", onGainFocus__18cFEStateRuleSelectP8cUIState);
 #ifdef SKIP_ASM
 /**
- * Gives the rule-select state focus using the base cUIState_onGainFocus().
+ * Gives the rule-select state focus using the base cUIState::onGainFocus().
  *
  * @param pPrevState  the state that had focus before, passed on
  */
@@ -567,7 +567,7 @@ INCLUDE_ASM("fe/festateruleselect", checkConflictForMenu__18cFEStateRuleSelectP1
  *
  * The rule is the list box's mMiscData; cFEStateRuleSelect::ruleCompatMasks[rule] << 1 has a bit for each rule (1-14)
  * that may stay on with it, so every rule whose bit is clear conflicts. When the list box's current entry data
- * (cUIListBox_getCurrentEntryData) is 0 each conflicting rule's counter in mcRuleConflictRefTable is decremented, not
+ * (cUIListBox::getCurrentEntryData) is 0 each conflicting rule's counter in mcRuleConflictRefTable is decremented, not
  * below 0; otherwise each is incremented and that rule's setting is cleared (cFEStateRuleSelect::updateBE with 0).
  * Then the menu is recoloured (cFEStateRuleSelect::updateMenuColor).
  *
@@ -708,7 +708,7 @@ struct tARGBInit : tARGB {
  *
  * Does nothing without a menu (mpPlayerMenu). Skips missing list boxes and rows not enabled
  * (cBraggingRightsMenu::isItemEnable). The row equal to the menu's mScrollItemCurrent gets (A, R, G, B) = (1, 1, 1, 1);
- * a row whose current entry data (cUIListBox_getCurrentEntryData) is non-zero gets (1, 0.592, 0.043, 0) and the rest
+ * a row whose current entry data (cUIListBox::getCurrentEntryData) is non-zero gets (1, 0.592, 0.043, 0) and the rest
  * (1, 0.145, 0.027, 0.020), through setColour (vtable slot 11).
  */
 void cBraggingRightsMenu::setMenuItemColor()
@@ -894,7 +894,7 @@ INCLUDE_ASM("fe/festateruleselect", onCreateScreen__22cFEStateBraggingRights);
 struct cUIText;
 // PORT: several callees are declared with other parameter types elsewhere; bind local views by asm label
 extern "C" int getBEData__22cFEStateBraggingRightsii(cFEStateBraggingRights* self, int player, int which);
-extern "C" unsigned char cUIListBox_addEntryByStringID_2DB0(void* box, int id, int idx) __asm__("cUIListBox_addEntryByStringID");
+extern "C" unsigned char cUIListBox_addEntryByStringID_2DB0(void* box, int id, int idx) __asm__("addEntryByStringID__10cUIListBoxUiPv");
 extern char str_1_c[];
 
 struct sStr2_2DB0 { char c[2]; };
@@ -1046,7 +1046,7 @@ INCLUDE_ASM("fe/festateruleselect", onGainTransition__22cFEStateBraggingRightsb)
 /**
  * Does no gain-transition work for the bragging-rights state.
  *
- * Returns 0, as the base cUIState_onGainTransition() does.
+ * Returns 0, as the base cUIState::onGainTransition() does.
  *
  * @return always 0
  */
@@ -1061,7 +1061,7 @@ bool cFEStateBraggingRights::onGainTransition(bool)
 INCLUDE_ASM("fe/festateruleselect", onRender2D__22cFEStateBraggingRights);
 #ifdef SKIP_ASM
 /**
- * Renders the bragging-rights state's 2D layer with the shared UI-state render routine cUIState_onRender2D().
+ * Renders the bragging-rights state's 2D layer with the shared UI-state render routine cUIState::onRender2D().
  */
 void cFEStateBraggingRights::onRender2D()
 {
@@ -1167,8 +1167,8 @@ void cFEStateBraggingRights::onUpdate()
 INCLUDE_ASM("fe/festateruleselect", onGainFocus__22cFEStateBraggingRightsP8cUIState);
 #ifdef SKIP_ASM
 struct cUIScreen;
-// cUIState_onGainFocus returns nothing (ends in a void vcall).
-void cUIState_onGainFocus_v(void* self) __asm__("cUIState_onGainFocus");
+// cUIState::onGainFocus returns nothing (ends in a void vcall).
+void cUIState_onGainFocus_v(void* self) __asm__("onGainFocus__8cUIStateP8cUIState");
 
 static inline int isOn00193568()
 {

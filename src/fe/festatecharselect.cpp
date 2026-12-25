@@ -115,7 +115,7 @@ INCLUDE_ASM("fe/festatecharselect", onDestroyScreen__18cFEStateCharSelect);
 /**
  * Destroys the character-select screen; off game path 0 it first resets the user's front-end rider.
  *
- * The rider (cFE::mRiderManager slot for mUserNum) gets cFERider::setVisible with 0, then cUIState_onDestroyScreen()
+ * The rider (cFE::mRiderManager slot for mUserNum) gets cFERider::setVisible with 0, then cUIState::onDestroyScreen()
  * runs.
  */
 void cFEStateCharSelect::onDestroyScreen()
@@ -164,7 +164,7 @@ extern "C" void updateCharacter3DPos__18cFEStateCharSelect(cFEStateCharSelect* s
  *
  * Finds the player's character among the 10 selectable ones (cFEStateCharSelect::characterOrder) and selects its
  * entry. The front-end rider is then set to cFEStateCharSelect::characterOrder[0] (not the player's character), its
- * +0xCCC cleared, and cFEStateCharSelect::updateCharacter3DPos places it before cUIState_onGainFocus() runs.
+ * +0xCCC cleared, and cFEStateCharSelect::updateCharacter3DPos places it before cUIState::onGainFocus() runs.
  *
  * @param pPrevState  the state that had focus before, passed on
  */
@@ -193,7 +193,7 @@ void cFEStateCharSelect::onGainFocus(cUIState* pPrevState)
 INCLUDE_ASM("fe/festatecharselect", onRender2D__18cFEStateCharSelect);
 #ifdef SKIP_ASM
 /**
- * Renders the character-select state's 2D layer with the shared UI-state render routine cUIState_onRender2D().
+ * Renders the character-select state's 2D layer with the shared UI-state render routine cUIState::onRender2D().
  */
 void cFEStateCharSelect::onRender2D()
 {
@@ -209,7 +209,7 @@ INCLUDE_ASM("fe/festatecharselect", onUpdate__18cFEStateCharSelect);
  * Updates the character-select state: poses the front-end rider model, then runs the base UI-state update.
  *
  * cFEStateCharSelect::updateCharacter3DPos() places and turns the rider model once it is loaded and restarts its animation when the state
- * asks for it. cUIState_onUpdate() is the base UI-state update, which dispatches controller input to the state and
+ * asks for it. cUIState::onUpdate() is the base UI-state update, which dispatches controller input to the state and
  * its screens.
  */
 void cFEStateCharSelect::onUpdate()
@@ -623,7 +623,7 @@ void cFEStateCharSelect::updateCharacter3DPos()
 //100%
 INCLUDE_ASM("fe/festatecharselect", __23cFEStateCheatCharSelectP9cUIEngineP8cUIStateSci);
 #ifdef SKIP_ASM
-extern "C" int cUITextureBank_getElementByHashname(void* self, int id);
+extern "C" int getElementByHashname__14cUITextureBankUi(void* self, int id);
 
 /**
  * Constructs the cheat-character select state for a user and a base character.
@@ -650,7 +650,7 @@ cFEStateCheatCharSelect::cFEStateCheatCharSelect(cUIEngine* engine, cUIState* ow
     mCharIDs[0] = 0;
     cUIEngine* ui = mpEngine;
     int faceHash = GetHashValue32(cFEStateCheatCharSelect::facePicTable[slot]);
-    mpCharElem[0] = (cTextureElement*)cUITextureBank_getElementByHashname(&ui->mTextureBank, faceHash);
+    mpCharElem[0] = (cTextureElement*)getElementByHashname__14cUITextureBankUi(&ui->mTextureBank, faceHash);
     cBERewardInterface* iface = (cBERewardInterface*)cBE::getBE()->getInterface(13);
     cBERewardDB* list = cBERewardInterface::getDB();
     int n = list->mNumCheatChars;
@@ -662,7 +662,7 @@ cFEStateCheatCharSelect::cFEStateCheatCharSelect(cUIEngine* engine, cUIState* ow
             cUIEngine* entryEngine = mpEngine;
             int labelHash = GetHashValue32(lbl);
             mpCharElem[mNumCharacters] =
-                (cTextureElement*)cUITextureBank_getElementByHashname(&entryEngine->mTextureBank, labelHash);
+                (cTextureElement*)getElementByHashname__14cUITextureBankUi(&entryEngine->mTextureBank, labelHash);
             mpCharNames[mNumCharacters] = charEntry->mNameStringID;
             mNumCharacters++;
         }

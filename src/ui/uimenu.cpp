@@ -15,7 +15,7 @@
 #include "fe/festaterewards.h"
 
 //100%
-INCLUDE_ASM("ui/uimenu", cUIMenu_setFocus);
+INCLUDE_ASM("ui/uimenu", setFocus__7cUIMenui);
 #ifdef SKIP_ASM
 struct cUIThing;
 
@@ -75,10 +75,10 @@ void cUIMenu::setFocus(int on)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uimenu", cUIMenu_setUIData);
+INCLUDE_ASM("ui/uimenu", setUIData__7cUIMenuP13tUIBaseObject);
 #ifdef SKIP_ASM
 extern "C" char cList_size(void*);
-extern "C" void cUIMenu_setInputMap(cUIMenu* self, char a1);
+extern "C" void setInputMap__7cUIMenuc(cUIMenu* self, char a1);
 
 /**
  * Sets a menu up from its screen data: one row per child widget, all visible, with the vertical input map.
@@ -98,7 +98,7 @@ void cUIMenu::setUIData(tUIBaseObject* pObj)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uimenu", cUIMenu_setInputMap);
+INCLUDE_ASM("ui/uimenu", setInputMap__7cUIMenuc);
 #ifdef SKIP_ASM
 /**
  * Chooses which inputs move a menu's selection: 0 maps inputs 0-3, anything else inputs 4-7.
@@ -122,7 +122,7 @@ void cUIMenu::setInputMap(char value)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uimenu", cUIMenu_getNext);
+INCLUDE_ASM("ui/uimenu", getNext__7cUIMenu);
 #ifdef SKIP_ASM
 /**
  * Finds the next selectable item after the current one, wrapping to the start when the menu wraps (mAttr bit
@@ -158,7 +158,7 @@ unsigned char cUIMenu::getNext()
 #endif
 
 //100%
-INCLUDE_ASM("ui/uimenu", cUIMenu_getPrev);
+INCLUDE_ASM("ui/uimenu", getPrev__7cUIMenu);
 #ifdef SKIP_ASM
 /**
  * Finds the selectable item before the current one (mScrollItemCurrent), wrapping to the last when mWrap is set.
@@ -202,7 +202,7 @@ unsigned char cUIMenu::getPrev()
 #endif
 
 //100%
-INCLUDE_ASM("ui/uimenu", cUIMenu_setSelected);
+INCLUDE_ASM("ui/uimenu", setSelected__7cUIMenuP8cUIThingb);
 #ifdef SKIP_ASM
 struct cUIThing;
 
@@ -251,7 +251,7 @@ void cUIMenu::setSelected(cUIThing* item, bool play)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uimenu", cUIMenu_onInputChangeItem);
+INCLUDE_ASM("ui/uimenu", onInputChangeItem__7cUIMenuUc);
 #ifdef SKIP_ASM
 // PORT: called with an int index here (the unit declares an unsigned char parameter).
 
@@ -294,7 +294,7 @@ bool cUIMenu::onInputChangeItem(unsigned char OldScrollItemCurrent)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("ui/uimenu", cUIMenu_onInput);
+INCLUDE_ASM("ui/uimenu", onInput__7cUIMenuPC8cUIInput);
 #ifdef SKIP_ASM
 // tAttrMenu::mDisableDirSound. The PS2 build reads it as bit 3 of the word at 0x90 (lw, as EA's inline
 // isDisableDirSound does); the 1-byte bit-field reads with lbu.
@@ -460,7 +460,7 @@ bool cUIMenu::onInput(const cUIInput* in)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uimenu", cUIMenu_render2D);
+INCLUDE_ASM("ui/uimenu", render2D__7cUIMenuff);
 #ifdef SKIP_ASM
 /**
  * Draws the menu's scroll bar and its visible child widgets at the menu's position plus the given offset.
@@ -487,7 +487,7 @@ void cUIMenu::render2D(float x, float y)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uimenu", cUIMenu_setScrollableMenu);
+INCLUDE_ASM("ui/uimenu", setScrollableMenu__7cUIMenuUc);
 #ifdef SKIP_ASM
 /**
  * Makes the menu scroll over @p NumItems items with as many visible rows as it has widgets, starting at the
@@ -506,7 +506,7 @@ void cUIMenu::setScrollableMenu(unsigned char NumItems)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uimenu", cUIMenu_setScrollBar);
+INCLUDE_ASM("ui/uimenu", setScrollBar__7cUIMenuP12cUIScrollBar);
 #ifdef SKIP_ASM
 /**
  * Sets a menu's scroll bar (+0x9C).
@@ -522,7 +522,7 @@ void cUIMenu::setScrollBar(cUIScrollBar* scrollBar)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uimenu", cUIMenu_findFirstHighlightable);
+INCLUDE_ASM("ui/uimenu", findFirstHighlightable__7cUIMenuUc);
 #ifdef SKIP_ASM
 /**
  * Finds the first menu item, from a start index, that can be highlighted.
@@ -555,12 +555,12 @@ unsigned char cUIMenu::findFirstHighlightable(unsigned char start)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uimenu", cUIMenu_reverseFindFirstHighlightable);
+INCLUDE_ASM("ui/uimenu", reverseFindFirstHighlightable__7cUIMenuUc);
 #ifdef SKIP_ASM
 /**
  * Finds the last selectable item at or before @p idx (clamped to mScrollItemNum - 1), searching down to 0.
  *
- * Selectable as in cUIMenu_getPrev: accepted by the state's onWidgetMenu(self, 1, i) for a scrollable menu, else its
+ * Selectable as in cUIMenu::getPrev: accepted by the state's onWidgetMenu(self, 1, i) for a scrollable menu, else its
  * mStatic bit is clear.
  *
  * @param idx  the index to start from (On Tour startIndex)
@@ -592,7 +592,7 @@ unsigned char cUIMenu::reverseFindFirstHighlightable(unsigned char idx)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uimenu", cUIMenu_setSelectedByIndex);
+INCLUDE_ASM("ui/uimenu", setSelectedByIndex__7cUIMenuUc);
 #ifdef SKIP_ASM
 // PORT: called with an int index here (the unit declares an unsigned char parameter).
 

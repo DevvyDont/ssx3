@@ -6,7 +6,7 @@
 // loading music and the fade into the race. Only its 2D is replaced (UX1.md 8.3: the two-player 103MPStat screen
 // cannot show six riders):
 //   - hook game_load_pictures (loadTexture): its CharaPics / coursePics are not uploaded; pc/ui's warm-up starts;
-//   - hook game_load_2d (render, when the fade does not cover the screen): nonzero skips cUIEngine_render2D and pc/ui
+//   - hook game_load_2d (render, when the fade does not cover the screen): nonzero skips cUIEngine::render2D and pc/ui
 //     draws this screen in the same frame, at the fade's opacity.
 // What it shows (the prototype's Loading, version 3):
 //   - the riders down the left in start order, one landscape card each: the start number (orange for you, whose card

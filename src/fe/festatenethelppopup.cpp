@@ -128,7 +128,7 @@ INCLUDE_ASM("fe/festatenethelppopup", onInputBegin__20cFEStateNetHelpPopupP8cUII
 /**
  * Consumes all controller input for the network help popup before its screens see it.
  *
- * The base UI update cUIState_onUpdate() skips the state's screens when this returns nonzero; onInputAlways still
+ * The base UI update cUIState::onUpdate() skips the state's screens when this returns nonzero; onInputAlways still
  * runs.
  *
  * @return always true (input consumed)
@@ -206,8 +206,8 @@ void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm
  *
  * Looks up each non-zero description id at +0x58 (stopping at the first 0) through SSXApp's FELocale (slot 4),
  * allocates one buffer of the total length (tag "cFEStateNetHelpPopup"), appends the strings with strcat1(),
- * hands it to cUIText_setUnicodeStringWrap() on the text at +0xAC and frees it again. With no description the text gets
- * a null string. cFEStateNetHelpPopup::onGainTransition() calls it.
+ * hands it to cUIText::setUnicodeStringWrap() on the text at +0xAC and frees it again. With no description the text
+ * gets a null string. cFEStateNetHelpPopup::onGainTransition() calls it.
  *
  */
 void cFEStateNetHelpPopup::createAndSetDescriptionString()

@@ -871,7 +871,7 @@ extern "C" int cRealFE_getGameConnMan(int realFe) {
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUIInput_setKey);
+INCLUDE_ASM("fe/all_in_one_festate", setKey__8cUIInputi);
 #ifdef SKIP_ASM
 /**
  * Sets the key code this UI input reports.
@@ -4122,7 +4122,7 @@ INCLUDE_ASM("fe/all_in_one_festate", onGainTransition__13cFEStateLegalb);
 /**
  * Ends the legal screen's gain transition at once.
  *
- * Declared without parameters. The state stack update cUIStateStack_updateLoop() ends a state's gain transition once this
+ * Declared without parameters. The state stack update cUIStateStack::updateLoop() ends a state's gain transition once this
  * returns true.
  *
  * @return always true (transition finished)
@@ -4151,7 +4151,7 @@ INCLUDE_ASM("fe/all_in_one_festate", onCreateScreen__19cFEPopupOptionReset);
  * Opens the options-reset popup's screen: looks up the screen "111resetopts" and starts it from frame 0.
  *
  * Stores GetHashValue32("111resetopts") in mHashName (+0xC), adds the screen with cUIEngine_addScreenByHashName on the
- * engine (+0x10), keeps it at +0x40 and, when it exists, calls cUIScreen_playFrame(screen, 0, 0).
+ * engine (+0x10), keeps it at +0x40 and, when it exists, calls cUIScreen::playFrame(screen, 0, 0).
  */
 void cFEPopupOptionReset::onCreateScreen()
 {
@@ -4199,7 +4199,7 @@ INCLUDE_ASM("fe/all_in_one_festate", onWidgetEvent__19cFEPopupOptionResetP8cUITh
  *
  * On event cUIState::kONNEXT from a widget, compares the widget's hash (+0x38) with GetHashValue32("yes") and ("no");
  * sets the accept byte (+0x48) to 1 or 0 and pops the engine's state stack (mStateStack, +0x18) with
- * cUIStateStack_pop. Other events and other widgets are ignored.
+ * cUIStateStack::pop. Other events and other widgets are ignored.
  *
  * @param widget  the widget (may be null)
  * @param event  the widget event
@@ -4256,7 +4256,7 @@ INCLUDE_ASM("fe/all_in_one_festate", onGainTransition__24cFEPopupVideoCalibratio
 /**
  * Ends the video-calibration popup's gain transition at once.
  *
- * Declared without parameters. The state stack update cUIStateStack_updateLoop() ends a state's gain transition once this
+ * Declared without parameters. The state stack update cUIStateStack::updateLoop() ends a state's gain transition once this
  * returns true.
  *
  * @return always true (transition finished)
@@ -4272,7 +4272,7 @@ INCLUDE_ASM("fe/all_in_one_festate", onLoseTransition__24cFEPopupVideoCalibratio
 /**
  * Ends the video-calibration popup's lose transition at once.
  *
- * Declared without parameters. The state stack update cUIStateStack_updateLoop() ends a state's lose transition once this
+ * Declared without parameters. The state stack update cUIStateStack::updateLoop() ends a state's lose transition once this
  * returns true.
  *
  * @return always true (transition finished)
@@ -4286,7 +4286,7 @@ bool cFEPopupVideoCalibration::onLoseTransition() {
 INCLUDE_ASM("fe/all_in_one_festate", onCreateScreen__24cFEPopupVideoCalibration);
 #ifdef SKIP_ASM
 struct cUIText;
-void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
+void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("setUnicodeStringByID__7cUITextUi");
 
 /**
  * Opens the THX video-calibration popup ("156thx") on its brightness page.
@@ -4448,7 +4448,7 @@ extern "C" int cFEPopupScreenPos_getData(cFEPopupScreenPos* self, int i)
 INCLUDE_ASM("fe/all_in_one_festate", onUpdate__17cFEPopupScreenPos);
 #ifdef SKIP_ASM
 struct cUIScreen;
-// PORT: the unit declares cUIScreen_getFrameByLabel as returning int; the frame id is an unsigned short.
+// PORT: the unit declares cUIScreen::getFrameByLabel as returning int; the frame id is an unsigned short.
 
 
 static inline void sound_F050(cFEPopupScreenPos* s, int msg)
@@ -4479,7 +4479,7 @@ static inline int clamp_F050(int v, int lo, int hi)
     return v;
 }
 
-// cUIState::setPendingDelete as an inline (retail's own out-of-line copy is cUIState_setPendingDelete).
+// cUIState::setPendingDelete as an inline (retail's own out-of-line copy is cUIState::setPendingDelete).
 static inline void setPendingDelete_F050(cUIState* state, bool pendingDelete)
 {
     state->mAttrBits.mPendingDelete = pendingDelete;
@@ -4541,7 +4541,7 @@ INCLUDE_ASM("fe/all_in_one_festate", onLoseTransition__17cFEPopupScreenPos);
 /**
  * Ends the screen-position popup's lose transition at once.
  *
- * The state stack update cUIStateStack_updateLoop() ends a state's lose transition once this returns nonzero.
+ * The state stack update cUIStateStack::updateLoop() ends a state's lose transition once this returns nonzero.
  *
  * @return always true (transition finished)
  */
@@ -4961,7 +4961,7 @@ INCLUDE_ASM("fe/all_in_one_festate", onLoseTransition__20cFEStateNetHelpPopup);
 /**
  * Ends the network help popup's lose transition at once.
  *
- * The state stack update cUIStateStack_updateLoop() ends a state's lose transition once this returns nonzero.
+ * The state stack update cUIStateStack::updateLoop() ends a state's lose transition once this returns nonzero.
  *
  * @return always true (transition finished)
  */
@@ -6435,7 +6435,7 @@ INCLUDE_ASM("fe/all_in_one_festate", onWidgetMenu__29cFEPopupSelectMultiplayerMo
 /**
  * Handles the multiplayer-mode popup's menu events by moving the selection on scroll events.
  *
- * cUIMenu_onInputChangeItem() sends kSCROLLUP when the menu scrolls up and kSCROLLDOWN when it scrolls down.
+ * cUIMenu::onInputChangeItem() sends kSCROLLUP when the menu scrolls up and kSCROLLDOWN when it scrolls down.
  * kSCROLLDOWN selects item @p idx + 1; kSCROLLUP selects @p idx - 1 and then, falling through into kSCROLLDOWN's
  * case, @p idx + 1.
  *
@@ -6490,7 +6490,7 @@ INCLUDE_ASM("fe/all_in_one_festate", onGainTransition__29cFEPopupSelectMultiplay
 /**
  * Ends the multiplayer-mode selection popup's gain transition at once.
  *
- * The state stack update cUIStateStack_updateLoop() ends a state's gain transition once this returns nonzero.
+ * The state stack update cUIStateStack::updateLoop() ends a state's gain transition once this returns nonzero.
  *
  * @return always true (transition finished)
  */
@@ -6506,7 +6506,7 @@ INCLUDE_ASM("fe/all_in_one_festate", onLoseTransition__29cFEPopupSelectMultiplay
 /**
  * Ends the multiplayer-mode selection popup's lose transition at once.
  *
- * The state stack update cUIStateStack_updateLoop() ends a state's lose transition once this returns nonzero.
+ * The state stack update cUIStateStack::updateLoop() ends a state's lose transition once this returns nonzero.
  *
  * @return always true (transition finished)
  */
@@ -7696,7 +7696,7 @@ extern "C" void cUISoundInterface__cUISoundInterface(cUISoundInterface* self, in
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUISoundInterface_playSound__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", playSound__17cUISoundInterfacei);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the base UI sound interface plays no sound (entry 2 of cUISoundInterface_vtbl).
@@ -7707,7 +7707,7 @@ void cUISoundInterface::playSound(int)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUISoundInterface_soundInitialize__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", soundInitialize__17cUISoundInterface);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the base UI sound interface needs no set-up (entry 3 of cUISoundInterface_vtbl).
@@ -7718,7 +7718,7 @@ void cUISoundInterface::soundInitialize()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUISoundInterface_soundShutdown__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", soundShutdown__17cUISoundInterface);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the base UI sound interface has nothing to shut down (entry 4 of cUISoundInterface_vtbl).
@@ -7766,7 +7766,7 @@ extern "C" void cUICustomInterface__cUICustomInterface(cUICustomInterface* self,
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUICustomInterface_onUpdate__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", onUpdate__18cUICustomInterface);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the base UI custom interface has no per-frame work (entry 2 of cUICustomInterface_vtbl).
@@ -7777,7 +7777,7 @@ void cUICustomInterface::onUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUICustomInterface_onScreenEvent__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", onScreenEvent__18cUICustomInterfaceP9cUIScreenUi);
 #ifdef SKIP_ASM
 /**
  * Returns 0: the base UI custom interface handles no screen event (entry 3 of cUICustomInterface_vtbl).
@@ -7836,7 +7836,7 @@ extern "C" void cUIInput__cUIInput(cUIInput* self, int flags)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUIInput_getState__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", getState__C8cUIInputc);
 #ifdef SKIP_ASM
 /**
  * Base UI input's getState: always 0 (On Tour getState(char state); retail's stub reads no state).
@@ -7850,7 +7850,7 @@ bool cUIInput::getState(char) const
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUIInput_isStart__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", isStart__C8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Base UI input's start test: always 0; device classes override it.
@@ -7864,7 +7864,7 @@ bool cUIInput::isStart() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUIInput_isSelect__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", isSelect__C8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Base UI input's select test: always 0; device classes override it.
@@ -7878,7 +7878,7 @@ bool cUIInput::isSelect() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUIInput_isNext__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", isNext__C8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Base UI input's next test: always 0; device classes override it.
@@ -7892,7 +7892,7 @@ bool cUIInput::isNext() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUIInput_isPrevious__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", isPrevious__C8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Base UI input's previous test: always 0; device classes override it.
@@ -7906,7 +7906,7 @@ bool cUIInput::isPrevious() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUIInput_isOption__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", isOption__C8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Base UI input's option test: always 0; device classes override it.
@@ -7920,7 +7920,7 @@ bool cUIInput::isOption() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUIInput_isMisc__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", isMisc__C8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Base UI input's misc test: always 0; device classes override it.
@@ -7934,7 +7934,7 @@ bool cUIInput::isMisc() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUIInput_isNextHeld__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", isNextHeld__C8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Base UI input's next-held test: always 0; device classes override it.
@@ -7948,7 +7948,7 @@ bool cUIInput::isNextHeld() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUIInput_isPreviousHeld__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", isPreviousHeld__C8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Base UI input's previous-held test: always 0; device classes override it.
@@ -7962,7 +7962,7 @@ bool cUIInput::isPreviousHeld() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUIInput_isOptionHeld__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", isOptionHeld__C8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Base UI input's option-held test: always 0; device classes override it.
@@ -7976,7 +7976,7 @@ bool cUIInput::isOptionHeld() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUIInput_isMiscHeld__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", isMiscHeld__C8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Base UI input's misc-held test: always 0; device classes override it.
@@ -7990,7 +7990,7 @@ bool cUIInput::isMiscHeld() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUIInput_isNextReleased__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", isNextReleased__C8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Base UI input's next-released test: always 0; device classes override it.
@@ -8004,7 +8004,7 @@ bool cUIInput::isNextReleased() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUIInput_isPreviousReleased__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", isPreviousReleased__C8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Base UI input's previous-released test: always 0; device classes override it.
@@ -8018,7 +8018,7 @@ bool cUIInput::isPreviousReleased() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUIInput_isOptionReleased__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", isOptionReleased__C8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Base UI input's option-released test: always 0; device classes override it.
@@ -8032,7 +8032,7 @@ bool cUIInput::isOptionReleased() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUIInput_isMiscReleased__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", isMiscReleased__C8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Base UI input's misc-released test: always 0; device classes override it.
@@ -8046,7 +8046,7 @@ bool cUIInput::isMiscReleased() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUIInput_isUp__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", isUp__C8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Base UI input's up test: always 0; device classes override it.
@@ -8060,7 +8060,7 @@ bool cUIInput::isUp() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUIInput_isDown__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", isDown__C8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Base UI input's down test: always 0; device classes override it.
@@ -8074,7 +8074,7 @@ bool cUIInput::isDown() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUIInput_isLeft__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", isLeft__C8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Base UI input's left test: always 0; device classes override it.
@@ -8088,7 +8088,7 @@ bool cUIInput::isLeft() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUIInput_isRight__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", isRight__C8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Base UI input's right test: always 0; device classes override it.
@@ -8102,7 +8102,7 @@ bool cUIInput::isRight() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUIInput_isUpHeld__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", isUpHeld__C8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Base UI input's up-held test: always 0; device classes override it.
@@ -8116,7 +8116,7 @@ bool cUIInput::isUpHeld() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUIInput_isDownHeld__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", isDownHeld__C8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Base UI input's down-held test: always 0; device classes override it.
@@ -8130,7 +8130,7 @@ bool cUIInput::isDownHeld() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUIInput_isLeftHeld__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", isLeftHeld__C8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Base UI input's left-held test: always 0; device classes override it.
@@ -8144,7 +8144,7 @@ bool cUIInput::isLeftHeld() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUIInput_isRightHeld__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", isRightHeld__C8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Base UI input's right-held test: always 0; device classes override it.
@@ -8158,7 +8158,7 @@ bool cUIInput::isRightHeld() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUIInput_isRShift1__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", isRShift1__C8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Base UI input's R1 test: always 0; device classes override it.
@@ -8172,7 +8172,7 @@ bool cUIInput::isRShift1() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUIInput_isRShift2__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", isRShift2__C8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Base UI input's R2 test: always 0; device classes override it.
@@ -8186,7 +8186,7 @@ bool cUIInput::isRShift2() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUIInput_isLShift1__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", isLShift1__C8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Base UI input's L1 test: always 0; device classes override it.
@@ -8200,7 +8200,7 @@ bool cUIInput::isLShift1() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUIInput_isLShift2__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", isLShift2__C8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Base UI input's L2 test: always 0; device classes override it.
@@ -8214,7 +8214,7 @@ bool cUIInput::isLShift2() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUIInput_isRShift1Held__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", isRShift1Held__C8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Base UI input's R1-held test: always 0; device classes override it.
@@ -8228,7 +8228,7 @@ bool cUIInput::isRShift1Held() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUIInput_isRShift2Held__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", isRShift2Held__C8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Base UI input's R2-held test: always 0; device classes override it.
@@ -8242,7 +8242,7 @@ bool cUIInput::isRShift2Held() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUIInput_isLShift1Held__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", isLShift1Held__C8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Base UI input's L1-held test: always 0; device classes override it.
@@ -8256,7 +8256,7 @@ bool cUIInput::isLShift1Held() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUIInput_isLShift2Held__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", isLShift2Held__C8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Base UI input's L2-held test: always 0; device classes override it.
@@ -8270,7 +8270,7 @@ bool cUIInput::isLShift2Held() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUIInput_isCamZoom__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", isCamZoom__C8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Base UI input's camera-zoom test: always 0; device classes override it.
@@ -8284,7 +8284,7 @@ bool cUIInput::isCamZoom() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUIInput_isCamPan__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", isCamPan__C8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Base UI input's camera-pan test: always 0; device classes override it.
@@ -8298,7 +8298,7 @@ bool cUIInput::isCamPan() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUIInput_isCamRotate__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", isCamRotate__C8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Base UI input's camera-rotate test: always 0; device classes override it.
@@ -8312,7 +8312,7 @@ bool cUIInput::isCamRotate() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUIInput_getCamZoom__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", getCamZoom__C8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Base UI input's camera-zoom amount: always 0.0; device classes override it.
@@ -8326,7 +8326,7 @@ float cUIInput::getCamZoom() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUIInput_getCamPan__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", getCamPan__C8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Base UI input's camera-pan amount: always 0.0; device classes override it.
@@ -8340,7 +8340,7 @@ float cUIInput::getCamPan() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUIInput_getCamRotate__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", getCamRotate__C8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Base UI input's camera-rotate amount: always 0.0; device classes override it.
@@ -8354,7 +8354,7 @@ float cUIInput::getCamRotate() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUIInput_keyPressed__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", keyPressed__C8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Base UI input's key-pressed test: always 0; device classes override it.
@@ -8368,7 +8368,7 @@ bool cUIInput::keyPressed() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUIInput_getKeyReady__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", getKeyReady__C8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Base UI input's key-ready test (a typed key waiting): always 0; device classes override it.
@@ -8382,7 +8382,7 @@ bool cUIInput::getKeyReady() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUIInput_getVKey__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", getVKey__C8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Base UI input's virtual key code: always 0; device classes override it.
@@ -8396,7 +8396,7 @@ int cUIInput::getVKey() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUIInput_getAsciiKey__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", getAsciiKey__C8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Base UI input's typed ASCII key: always 0; device classes override it.
@@ -8410,7 +8410,7 @@ int cUIInput::getAsciiKey() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUIInput_setPadNum__FPvi);
+INCLUDE_ASM("fe/all_in_one_festate", setPadNum__8cUIInputUc);
 #ifdef SKIP_ASM
 /**
  * Sets the controller pad number of a UI input object.
@@ -8424,7 +8424,7 @@ void cUIInput::setPadNum(unsigned char val)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUIInput_isActive__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", isActive__8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Base UI input's active test: always 0; device classes override it.
@@ -8438,7 +8438,7 @@ bool cUIInput::isActive()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUIInput_update__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", update__8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Base UI input's per-frame update: an empty stub; device classes override it.

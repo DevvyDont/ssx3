@@ -61,9 +61,9 @@ extern "C" int PcNetMatchRestartRow(void);                      // pc/net/match.
 extern "C" void PcNetMatchRestartAsked(void);
 struct cUIText;
 struct cUIThing;
-extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
+extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash) __asm__("getObjectByHashName__9cUIScreenUi");
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
+void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("setAsciiString__7cUITextPCc");
 int cInput_getState(void* input, int state) __asm__("cInput_getState__FPvi");
 extern void* cOVStateManager_mpPDATemplate;
 int GetHashValue32(const char* name) __asm__("GetHashValue32__FPc");

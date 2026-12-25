@@ -148,7 +148,7 @@ void cFEStateLodge::onWidgetCreate(cUIThing* w)
 INCLUDE_ASM("fe/festatelodge", onWidgetEvent__13cFEStateLodgeP8cUIThingUi);
 #ifdef SKIP_ASM
 struct cUIScreen;
-int cUIScreen_getFrameByLabel(cUIScreen* screen, int hash) __asm__("cUIScreen_getFrameByLabel__FP9cUIScreeni");
+int cUIScreen_getFrameByLabel(cUIScreen* screen, int hash) __asm__("getFrameByLabel__9cUIScreenUi");
 
 
 
@@ -221,7 +221,7 @@ INCLUDE_ASM("fe/festatelodge", onWidgetMenu__13cFEStateLodgeP7cUIMenuUiUi);
 /**
  * Answers the lodge menu's events: 0x100 for previous, option and misc (7, 8, 9), 0x101 for the rest.
  *
- * cUIMenu_onInput() sends 6 for the next button, 7 for previous, 8 for option and 9 for misc. Bit 0x100 plays
+ * cUIMenu::onInput() sends 6 for the next button, 7 for previous, 8 for option and 9 for misc. Bit 0x100 plays
  * the selected item's feedback frame and bit 0 also plays its mSound[1], so a 0x100 answer leaves the button
  * silent.
  *

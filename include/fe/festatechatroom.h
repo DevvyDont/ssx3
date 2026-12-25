@@ -61,7 +61,7 @@ struct cFEStateChatRoom : public cFEStateNet {
     //       ctor(mem, mpEngine)); mpEngine + 0x18 = the state stack
     //   mpParentState: [U] cFEStateNet::onNestedChallengePopupEvent calls its slot 17 (onPopupEvent)
     //   mpScreen: [U] cUIEngine_addScreenByHashName result (onCreateScreen overrides),
-    //       cUIScreen_getObjectByHashName(mpScreen, ...) everywhere
+    //       cUIScreen::getObjectByHashName(mpScreen, ...) everywhere
     //   mUserNum: [R] cUIState ctor -1, then cFEStateNet::cFEStateNet stores 0 (sb)
     // cFEStateNet (fe/festatenet.h, 0x6D0)
     // --- cFEStateChatRoom
@@ -74,10 +74,10 @@ struct cFEStateChatRoom : public cFEStateNet {
                                     //       bar; attr bit 0 set); onCreateScreen cFEStateChatRoom::onCreateScreen stores its
                                     //       mpUpArrow / mpDownArrow / mpHideOnEmpty (+ 0x7C/0x80/0x84) and meHideState = 2
                                     //       (+ 0x88) (ui/uiscrollbar.h); cFEStateChatRoom::highlightRow updates it from miMenuScroll[0]
-                                    //       (cUIScrollBar_setValues); cFEStateChatRoom::onGainTransition hides it (cUIScrollBar_setScrollVisibile)
+                                    //       (cUIScrollBar::setValues); cFEStateChatRoom::onGainTransition hides it (cUIScrollBar::setScrollVisibile)
     cUITextScroll* mpTextScrollChat; // 0x6F0 [R] 0; [U] onWidgetCreate: widget "TextScrollChat" (the chat history);
                                     //       onCreateScreen gives it mChatColour (+ 0xA8) and mpSlider2 (+ 0xB8);
-                                    //       cFEStateChatRoom::addChatLine appends "name: message" lines to it (cUITextScroll_addAsciiString,
+                                    //       cFEStateChatRoom::addChatLine appends "name: message" lines to it (cUITextScroll::addAsciiString,
                                     //       trimAndRestoreTextScroll)
     cUIScrollBar* mpSlider2;        // 0x6F4 [R] 0; [U] onWidgetCreate: widget "slider2" (the chat history's scroll
                                     //       bar); onCreateScreen sets it up like mpSlider1 and also copies the highlight

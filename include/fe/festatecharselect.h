@@ -113,7 +113,7 @@ struct cFEStateCheatCharSelect : public cFEState {
     int mNumCharacters;             // 0x078 [O][P]; [R] ctor: 1 + the owned cheat characters; [U] onWidgetMenu,
                                     //       onWidgetCreate
     int mCharIDs[30];               // 0x07C [O] (On Tour [82]); [R] ctor: 0, then each owned character's id
-    cTextureElement* mpCharElem[30]; // 0x0F4 [O] (On Tour [82]); [R] ctor: cUITextureBank_getElementByHashname of
+    cTextureElement* mpCharElem[30]; // 0x0F4 [O] (On Tour [82]); [R] ctor: cUITextureBank::getElementByHashname of
                                     //       each picture; [U] onWidgetCreate / updateCharWidgets copy it to the slots
     const char* mpCharNames[30];    // 0x16C [O] (On Tour [82]); [R] ctor: the base character's short name, then each
                                     //       reward entry's name; [U] onWidgetEvent shows it

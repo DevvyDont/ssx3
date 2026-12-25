@@ -151,7 +151,7 @@ extern char str_slideroutline1[];
  *
  * Returns when the screen cannot be added. Otherwise plays it, fills the player list (cFEStateChatRoom::refreshPlayerList(this, 1)), shows
  * the player's own info (cFEStateChatRoom::selectPlayerByName with LobbyMan's mPersona), and gives mpTextScrollChat bit 0 of +0x74,
- * cUITextScroll_setInputMap(1), mChatColour (+0xA8) and mpSlider2 (+0xB8). mpSlider2 gets "ChatUpArrow", "ChatDownArrow",
+ * cUITextScroll::setInputMap(1), mChatColour (+0xA8) and mpSlider2 (+0xB8). mpSlider2 gets "ChatUpArrow", "ChatDownArrow",
  * "slideroutline2", the highlight names "hlu2" / "hld2" (+0x8C / +0xA5, copied when at most 24 characters) and mode
  * 2; mpSlider1 gets "UpArrow", "DownArrow", "slideroutline1" and mode 2.
  */
@@ -262,7 +262,7 @@ extern "C" void highlightRow__16cFEStateChatRoomii(cFEStateChatRoom* self, int i
  * Refreshes the chat room's player list: 6 visible rows from the room's player list, plus the room name.
  *
  * Only with a screen. Takes the player count (LobbyMan::getNumUsers), resets the stats panel (cFEStateChatRoom::highlightRow(.., -1, 0)),
- * re-sizes "PlayerListMenu" (cUIMenu_setScrollableMenu) when the count changed and clears miMenuScroll[0] below 7
+ * re-sizes "PlayerListMenu" (cUIMenu::setScrollableMenu) when the count changed and clears miMenuScroll[0] below 7
  * players. Each row "PlayerListItem%02d" gets its colour reset, the player's name (LobbyMan::getUserName) or " ", and the
  * player index in miMiscData. A row whose player has the user-list flag (bit 21) set also writes the room's display
  * name (buildRoomDisplayName) to mpTextRoomName. When not in a room (LobbyMan::getRoomName is 0) it also pushes a cFEStateLobbyMenu,
@@ -496,7 +496,7 @@ struct cBXString;
  * Appends a chat message ("name: text") to the chat history mpTextScrollChat.
  *
  * Only with a screen and the text box. Joins the event's mSender and mText with ": ", adds it
- * (cUITextScroll_addAsciiString) and keeps the last 64 lines with 6 visible (trimAndRestoreTextScroll), scrolling to the end when
+ * (cUITextScroll::addAsciiString) and keeps the last 64 lines with 6 visible (trimAndRestoreTextScroll), scrolling to the end when
  * the box was empty.
  *
  * @param info  the chat event
@@ -885,8 +885,8 @@ INCLUDE_ASM("fe/festatechatroom", onChallengeSetupPopupEvent__16cFEStateChatRoom
 /**
  * Handles events from the challenge setup popup (id 2048) in the chat room: kONSCREENPOPUPOPTION0 opens rider select.
  *
- * On kONSCREENPOPUPOPTION0 marks the popups on the engine's state stack for removal (cUIStateStack_popToFloor, stopping
- * at a state with bit 15 of mAttrState set) and pushes a new cFEStateOnlineCharacterSelect; other events go to
+ * On kONSCREENPOPUPOPTION0 marks the popups on the engine's state stack for removal (cUIStateStack::popToFloor,
+ * stopping at a state with bit 15 of mAttrState set) and pushes a new cFEStateOnlineCharacterSelect; other events go to
  * cFEStateNet::onPopupEvent. cFEStateChatRoom::onChallengeReceivedPopupEvent has the same body.
  *
  * @param popup  the popup state
@@ -910,7 +910,7 @@ INCLUDE_ASM("fe/festatechatroom", onChallengeReceivedPopupEvent__16cFEStateChatR
  * Handles events from the received-challenge popup (id 2049) in the chat room: kONSCREENPOPUPOPTION0 opens rider
  * select.
  *
- * Same body as cFEStateChatRoom::onChallengeSetupPopupEvent: on kONSCREENPOPUPOPTION0 cUIStateStack_popToFloor on the engine's state stack and a new
+ * Same body as cFEStateChatRoom::onChallengeSetupPopupEvent: on kONSCREENPOPUPOPTION0 cUIStateStack::popToFloor on the engine's state stack and a new
  * cFEStateOnlineCharacterSelect; other events go to cFEStateNet::onPopupEvent.
  *
  * @param popup  the popup state
@@ -1131,10 +1131,10 @@ static inline cUIText* Get1B3D20(cUIState* self, char* name)
 /**
  * Highlights a row of the chat room's player list and shows that player's info.
  *
- * Only with a screen. First updates the list's scroll bar (cUIScrollBar_setValues on mpSlider1 with miMenuScroll[0], 6
+ * Only with a screen. First updates the list's scroll bar (cUIScrollBar::setValues on mpSlider1 with miMenuScroll[0], 6
  * rows and the player count). Returns when row "PlayerListItem%02d" is missing for an index 0-5. Otherwise colours the
  * 6 rows black (vtable entry 11, setColour) and, when "hl" exists, hides it (@p on 0) or moves it to row
- * "whitebar%02d"'s absolute position plus (2, 3) (cUIThing_getAbsPosition), shows it, shows the row's player (cFEStateChatRoom::showSelectedPlayer with
+ * "whitebar%02d"'s absolute position plus (2, 3) (cUIThing::getAbsPosition), shows it, shows the row's player (cFEStateChatRoom::showSelectedPlayer with
  * the row's miMiscData) and colours the row white.
  *
  * @param idx  the visible row (0-5; -1 for none)

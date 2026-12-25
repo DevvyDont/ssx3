@@ -682,8 +682,8 @@ INCLUDE_ASM("fe/all_in_one_fe", tAttrIcon_tAttrIcon1);
 /**
  * Clears the low four bits of a flag byte and returns its address.
  *
- * Used by cUIIcon_cUIIcon, cUIScreen_createObjectByStruct and cOVState_MAP::setupPlayerIndicator on the flag byte of a
- * UI object (see include/ui/uiicon.h).
+ * Used by cUIIcon::cUIIcon, cUIScreen::createObjectByStruct and cOVState_MAP::setupPlayerIndicator on the flag byte of
+ * a UI object (see include/ui/uiicon.h).
  *
  * @param flags  the flag byte
  * @return @p flags
@@ -3088,7 +3088,7 @@ cOVState_MAP::~cOVState_MAP()
 #endif
 
 /**
- * Does nothing: cOVState_MAP's empty onMenuGainFocus (slot +0x6C of cOVState_MAP_vtbl, cUIState_onMenuGainFocus in the
+ * Does nothing: cOVState_MAP's empty onMenuGainFocus (slot +0x6C of cOVState_MAP_vtbl, cUIState::onMenuGainFocus in the
  * base).
  */
 void cOVState_MAP::onMenuGainFocus(cUIGroup*) {

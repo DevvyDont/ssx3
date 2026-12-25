@@ -66,7 +66,7 @@ struct cScreenPopup : public cUIState {
     cUIVector* mpBackGroundShadow;  // 0x060 [O]; [U] widget "Shadow"
     cUIVector* mpBackGroundGreyFade; // 0x064 [O]; [U] widget "grey background"
     cUIVector* mpBackGroundBlack;   // 0x068 [O]; [U] widget "black bg"
-    cUIMenu* mpMenu;                // 0x06C [O]; [U] widget "Menu0000"; cUIMenu_setSelectedByIndex in setPrivateDefaultOption
+    cUIMenu* mpMenu;                // 0x06C [O]; [U] widget "Menu0000"; cUIMenu::setSelectedByIndex in setPrivateDefaultOption
     cUIGroup* mpButtonGroup;        // 0x070 [O]; [U] widget "buttons"
     cUIText* mpMessageText;         // 0x074 [O]; [U] widget "popupText"; cScreenPopup::setPopupMessage
     cUIText* mpPostText;            // 0x078 [O]; [U] widget "popupPost"; cScreenPopup::handlePostPending

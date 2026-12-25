@@ -1108,7 +1108,7 @@ class Scan:
     def derived(self, base, ctx, cls):
         """The derived class of cls a variable really holds, by its other uses in the function: a cast of it to a
         pointer to one (`(cUIText*)w`), an argument whose parameter is one, or argument 0 of a free function named
-        after one (`cUIProgress_setValue(bar, ..)`); the most derived of them when they lie on one chain."""
+        after one (`cUIProgress::setValue(bar, ..)`); the most derived of them when they lie on one chain."""
         r = strip(base)
         if r.kind != K.DECL_REF_EXPR or r.referenced is None:
             return None

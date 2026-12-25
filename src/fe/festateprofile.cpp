@@ -219,7 +219,7 @@ void cFEStateProfileLoad::onCreateScreen()
 INCLUDE_ASM("fe/festateprofile", onRender2D__19cFEStateProfileLoad);
 #ifdef SKIP_ASM
 /**
- * Draws the profile load screen by running cUIState_onRender2D.
+ * Draws the profile load screen by running cUIState::onRender2D.
  *
  * Fills slot +0x7C (onRender2D) of cFEStateProfileLoad_vtbl.
  */
@@ -303,7 +303,7 @@ INCLUDE_ASM("fe/festateprofile", hideDeleteButton__19cFEStateProfileLoadb);
  * Shows or hides the profile load screen's delete button.
  *
  * Except on the load screen (cFEStateProfileLoad::mScreenAction kScreenActionLoad) sets "btext5" and "ps2sq" visible
- * when @p on is false (cUIThing_setVisible); always stores !@p on in +0x220, which cFEStateProfileLoad::onWidgetMenu
+ * when @p on is false (cUIThing::setVisible); always stores !@p on in +0x220, which cFEStateProfileLoad::onWidgetMenu
  * tests for kONOPTION. Fills slot +0x134 of cFEStateProfileLoad_vtbl (cFEMemCard::hideDeleteButton's slot).
  *
  * @param on  true to hide the button
@@ -493,7 +493,7 @@ INCLUDE_ASM("fe/festateprofile", displayOff__19cFEStateProfileLoad);
  * When this state's vtable slot 42 (cFEMemCard::displayFileOK) passes and the memory card (the card manager's mpMemCard) passes its
  * slot-53 check (cPS2MemCard_IsAvailable1), it switches the display state to 3 (slot 35, cFEMemCard::triggerDisplayState) and runs
  * cFEStateProfileLoad::displayOn. Otherwise it resets the six rows "player1" to "player6": slot 25
- * (cUIText_setUseStaticColour for a text) with 0 and setStatic(1). Called by cFEStateProfileLoad::displayStatus and by
+ * (cUIText::setUseStaticColour for a text) with 0 and setStatic(1). Called by cFEStateProfileLoad::displayStatus and by
  * cFEStateProfileLoad::displayOn when no card is found.
  */
 void cFEStateProfileLoad::displayOff()
@@ -524,8 +524,8 @@ INCLUDE_ASM("fe/festateprofile", updateDone__19cFEStateProfileLoad);
  *
  * Runs once: unless +0x1AC is already set it switches on +0x27C (On Tour mTypeOfQuit). kQuitToPrevious asks the engine
  * owner (the first word of the engine at +0x10) for the next state through its vtable slot 5 (cFECustom_getPrevState in
- * cFECustom_vtbl) with this state and the mode (+0x1BC), and pushes it with cUIStateStack_pushCheck. kQuitToHub sets up
- * a race on the new-race interface (game mode 4, event 0xC), sets cBENewRaceInterface::bIsBamLocation to 1 and the
+ * cFECustom_vtbl) with this state and the mode (+0x1BC), and pushes it with cUIStateStack::pushCheck. kQuitToHub sets
+ * up a race on the new-race interface (game mode 4, event 0xC), sets cBENewRaceInterface::bIsBamLocation to 1 and the
  * location (cBENewRaceInterface_newRace.iLocationIdx) to the player's last hub (cBENewPlayerInterface::getLastHub),
  * submits it (the interface's vtable slot 1, cBENewRaceInterface::submit) and makes a new cPreGameLoadScreen the next
  * app module. kQuitToTitle clears gInLodge and pushes a new title state (cFEStateTitle::cFEStateTitle1,
@@ -636,7 +636,7 @@ static inline unsigned short* GetText_K18FD90(char* key)
  * and at least 1 character, key 75 (space) included in both key sets, mbDisableForFirst set, keys 0xF-0x18 excluded
  * from the alternate set (cKeyboardPopup::setDisableShiftNumbers) and keys 14, 25, 26, 39, 40, 52, 53, 64, 65 and 66
  * from both; each time it sets the "kT_KEYUserName" label, mbClearOnFirst and the player's current name, pushes it as
- * a popup on the engine's state stack (cUIStateStack_pushPopup) and sets +0x1A0 and clears +0x19C. On the load screen
+ * a popup on the engine's state stack (cUIStateStack::pushPopup) and sets +0x1A0 and clears +0x19C. On the load screen
  * (kScreenActionLoad) with the main button active it starts a load of file type 1 (cMCOverlayManager::readSetFileType)
  * and calls this state's vtable slot 44 (cFEMemCard::confirmLoad).
  *
@@ -849,7 +849,7 @@ INCLUDE_ASM("fe/festateprofile", initLoadScreen__19cFEStateProfileLoad);
 /**
  * Sets up the profile screen as the load screen.
  *
- * Shows "Title_LoadProfile", "helptext_load" and "btext3a", hides "ps2sq" (cUIThing_setVisible), clears
+ * Shows "Title_LoadProfile", "helptext_load" and "btext3a", hides "ps2sq" (cUIThing::setVisible), clears
  * mDeleteButtonActive, sets mMainButtonActive and clears the card manager's mPollForFullCard.
  * cFEStateProfileLoad::onCreateScreen runs it when cFEStateProfileLoad::mScreenAction is kScreenActionLoad.
  */
@@ -871,7 +871,7 @@ INCLUDE_ASM("fe/festateprofile", initSaveScreen__19cFEStateProfileLoad);
 /**
  * Sets up the profile screen as the save screen.
  *
- * Shows "Title_SaveProfile", "helptext_save", "btext3" and "btext5" (cUIThing_setVisible) and sets
+ * Shows "Title_SaveProfile", "helptext_save", "btext3" and "btext5" (cUIThing::setVisible) and sets
  * mDeleteButtonActive and mMainButtonActive. cFEStateProfileLoad::onCreateScreen
  * runs it when cFEStateProfileLoad::mScreenAction is kScreenActionSave.
  */

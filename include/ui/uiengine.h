@@ -5,11 +5,11 @@
 // cUIEngine: EA's front-end UI engine (one per front end: cFEReal's, the in-game overlay's). It holds the UI data
 // file, the interfaces the game plugs in (custom, font, input, locale, sound), the stack of cUIState screens, and the
 // animation and texture banks. Every front-end state keeps it in cUIState::mpEngine (0x10); the states push and pop
-// popups on mStateStack (cUIStateStack_pushPopup / pushSpecial) and play sounds through mpSound.
+// popups on mStateStack (cUIStateStack::pushPopup / pushSpecial) and play sounds through mpSound.
 //
 // Size 0x70 (On Tour 0x70). A FLAT layout, like main/game.h. Member names are EA's, from SSX On Tour's PSP DWARF
 // (class cUIEngine), placed by:
-//   [R] retail's constructor cUIEngine_cUIEngine (ui/uiengine): zeroes 0x0-0x14, builds the two cLists of the state
+//   [R] retail's constructor cUIEngine::cUIEngine (ui/uiengine): zeroes 0x0-0x14, builds the two cLists of the state
 //       stack (0x18, 0x34), zeroes the banks and stores itself into both banks' mpEngine (0x54, 0x6C);
 //   [U] how retail code uses the field;
 //   [O] On Tour's member order.
@@ -34,20 +34,20 @@ class cUISoundInterface;
 
 struct cUIEngine {
     cUICustomInterface* mpCustom;          // 0x00 [O]; [R] ctor = 0
-    char* mpData;                          // 0x04 [O]; [R] ctor = 0; [U] cUIEngine_loadFile's data
+    char* mpData;                          // 0x04 [O]; [R] ctor = 0; [U] cUIEngine::loadFile's data
     cUIFontInterface* mpFontInterface;     // 0x08 [O]; [R] ctor = 0
     cUIInput* mpInput;                     // 0x0C [O]; [R] ctor = 0
     cUILocaleInterface* mpLocaleInterface; // 0x10 [O]; [R] ctor = 0
     cUISoundInterface* mpSound;            // 0x14 [O]; [R] ctor = 0; [U] the states' UI sounds
     cUIStateStack mStateStack;             // 0x18 [O] cUIStateStack (ui/uistatestack.h): cList mStack (0x18), cList
-                                           //      mExplicitStack (0x34); [R] cUIEngine_cUIEngine: cList_cList on both;
-                                           //      [U] cUIStateStack_push / pushPopup ... (&mStateStack)
+                                           //      mExplicitStack (0x34); [R] cUIEngine::cUIEngine: cList_cList on both;
+                                           //      [U] cUIStateStack::push / pushPopup ... (&mStateStack)
     cUIAnimationBank mAnimBank;            // 0x50 [O] cUIAnimationBank (ui/uianimation.h): mpAnimationBlock, mpEngine
                                            //      (0x54); [R] the ctor stores this in mAnimBank.mpEngine; [U]
-                                           //      cUIAnimationBank_setData (cUIEngine_loadFile)
+                                           //      cUIAnimationBank::setData (cUIEngine::loadFile)
     cUITextureBank mTextureBank;           // 0x58 [O] cUITextureBank (ui/uitexturebank.h): header, texture IDs, count,
                                            //      elements, count (0x58..0x68, zeroed by the ctor), mpEngine (0x6C = this,
-                                           //      [R]); [U] cUITextureBank_getElementByHashname(&mTextureBank, ...)
+                                           //      [R]); [U] cUITextureBank::getElementByHashname(&mTextureBank, ...)
 
     void setFontInterface(cUIFontInterface* pFontInterface) { mpFontInterface = pFontInterface; }
     void setInput(cUIInput* pInput) { mpInput = pInput; }
@@ -55,15 +55,15 @@ struct cUIEngine {
     void setSoundInterface(cUISoundInterface* pSound) { mpSound = pSound; }
 
     // Methods bound to their retail symbols by asm labels.
-    int loadFile(const char* pszFilename) __asm__("cUIEngine_loadFile");   // [O] pszFilename (bool in On Tour)
+    int loadFile(const char* pszFilename);   // [O] pszFilename (bool in On Tour)
     void* addScreenByHashName(cUIState* owner, unsigned int hash, void* screen)
         __asm__("cUIEngine_addScreenByHashName");
-    void render2D() __asm__("cUIEngine_render2D");
-    void render3D() __asm__("cUIEngine_render3D");
-    void update() __asm__("cUIEngine_update");
+    void render2D();
+    void render3D();
+    void update();
 
     // Constructor (bound to its retail symbol) / destructor (g++ 2.95 names it _$_<n>cX).
-    cUIEngine() __asm__("cUIEngine_cUIEngine");
+    cUIEngine();
     ~cUIEngine();
     static void operator delete(void* p) { operator_delete((int*)p); }
 };
@@ -96,10 +96,8 @@ public:
     // slot 1; inline and empty: cFECustom's destructor inlines it (retail's out-of-line copy
     // cUICustomInterface__cUICustomInterface stays a C function)
     virtual ~cUICustomInterface() {}
-    virtual void onUpdate()
-        __asm__("cUICustomInterface_onUpdate__FPv");                                            // slot 2
-    virtual bool onScreenEvent(cUIScreen* pScreen, unsigned int Event)
-        __asm__("cUICustomInterface_onScreenEvent__FPv"); // slot 3
+    virtual void onUpdate();                                            // slot 2
+    virtual bool onScreenEvent(cUIScreen* pScreen, unsigned int Event); // slot 3
     virtual cUIState* getNextState(cUIState* pCurrentState, int pData)
         __asm__("cUICustomInterface_getNextState__FPv"); // slot 4
     virtual cUIState* getPrevState(cUIState* pCurrentState, int pData)
@@ -126,16 +124,16 @@ public:
         kNone = 0, kMenuNavHorizontal = 1, kMenuNavVertical = 2, kMenuCancel = 3, kMenuError = 4, kMenuOption = 5,
         kMenuSelect = 6
     };
-    // 0x000: the vptr only ([O] On Tour size 0x4). [R] cUISoundInterface_vtbl (cUISoundInterface_cUISoundInterface;
+    // 0x000: the vptr only ([O] On Tour size 0x4). [R] cUISoundInterface_vtbl (cUISoundInterface::cUISoundInterface;
     // the cFESound / cOVSound dtors restore it); cFESound::cFESound stores cFESound_vtbl. Slots [R], names [O]:
     // slot 1; inline and empty: cFESound's and cOVSound's destructors inline it (retail's out-of-line copy
     // cUISoundInterface__cUISoundInterface stays a C function)
     virtual ~cUISoundInterface() {}
-    // the constructor: out of line ([R] cUISoundInterface_cUISoundInterface__FPv, ui/uistate.cpp)
-    cUISoundInterface() __asm__("cUISoundInterface_cUISoundInterface__FPv");
-    virtual void playSound(int e) __asm__("cUISoundInterface_playSound__FPv");     // slot 2
-    virtual void soundInitialize() __asm__("cUISoundInterface_soundInitialize__FPv");    // slot 3
-    virtual void soundShutdown() __asm__("cUISoundInterface_soundShutdown__FPv");      // slot 4
+    // the constructor: out of line ([R] cUISoundInterface::cUISoundInterface, ui/uistate.cpp)
+    cUISoundInterface();
+    virtual void playSound(int e);     // slot 2
+    virtual void soundInitialize();    // slot 3
+    virtual void soundShutdown();      // slot 4
 };
 
 CHECK_SIZE(cUISoundInterface, 0x4);

@@ -24,7 +24,7 @@
 #include "util/list.h"
 
 //100%
-INCLUDE_ASM("ui/uiscreen", cUIThread_deleteThread__FPv);
+INCLUDE_ASM("ui/uiscreen", deleteThread__9cUIThread);
 #ifdef SKIP_ASM
 /**
  * Unlinks an animation thread from its screen's thread list and deletes it.
@@ -113,7 +113,7 @@ extern "C" void cUIScreen__cUIScreen(cUIScreen* self, int flags)
 #endif /* !RETAIL_VTABLES */
 
 //100%
-INCLUDE_ASM("ui/uiscreen", cUIScreen_setData);
+INCLUDE_ASM("ui/uiscreen", setData__9cUIScreenP15tUIScreenHeader);
 #ifdef SKIP_ASM
 extern "C" void* unpack(void* src, void* dst);
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
@@ -147,7 +147,7 @@ void cUIScreen::setData(tUIScreenHeader* data)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uiscreen", cUIScreen_getFrameByIndex);
+INCLUDE_ASM("ui/uiscreen", getFrameByIndex__9cUIScreenUs);
 #ifdef SKIP_ASM
 /**
  * Finds a screen's keyframe header by frame number.
@@ -176,7 +176,7 @@ tUIFrameHeader* cUIScreen::getFrameByIndex(unsigned short frame)
 
 
 //100%
-INCLUDE_ASM("ui/uiscreen", cUIScreen_getFrameByLabel__FP9cUIScreeni);
+INCLUDE_ASM("ui/uiscreen", getFrameByLabel__9cUIScreenUi);
 #ifdef SKIP_ASM
 /**
  * Looks up a keyframe label's frame number in the screen's keyframe block.
@@ -201,7 +201,7 @@ unsigned short cUIScreen::getFrameByLabel(unsigned int label)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uiscreen", cUIScreen_getPrimaryThread);
+INCLUDE_ASM("ui/uiscreen", getPrimaryThread__9cUIScreen);
 #ifdef SKIP_ASM
 /**
  * Returns the screen's primary animation thread: the first one in mThreads with mIsPrimary (bit 25 of its word
@@ -223,15 +223,15 @@ cUIThread* cUIScreen::getPrimaryThread()
 }
 #endif
 
-extern "C" void cUIScreen_playFrame(void* self, unsigned short frame, int flag);
+extern "C" void playFrame__9cUIScreenUsi(void* self, unsigned short frame, int flag);
 
 //99.75%
-INCLUDE_ASM("ui/uiscreen", cUIScreen_jumpToFrame__FPvUs);
+INCLUDE_ASM("ui/uiscreen", jumpToFrame__9cUIScreenUs);
 #ifdef SKIP_ASM
 /**
  * Restarts the screen's animation at a given frame.
  *
- * Deletes the primary animation thread if there is one, then calls cUIScreen_playFrame(self, frame, 0).
+ * Deletes the primary animation thread if there is one, then calls cUIScreen::playFrame(self, frame, 0).
  *
  * @param frame  frame to play from
  */
@@ -246,11 +246,11 @@ void cUIScreen::jumpToFrame(unsigned short frame)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uiscreen", cUIScreen_playFrame);
+INCLUDE_ASM("ui/uiscreen", playFrame__9cUIScreenUsi);
 #ifdef SKIP_ASM
 // PORT: cMemMan_alloc is the game's tagged operator new(size, tag, flags, d); bound by asm label.
 
-// PORT: the unit declares cUIScreen_playFrame as void; the body returns the new thread. Bound by asm label.
+// PORT: the unit declares cUIScreen::playFrame as void; the body returns the new thread. Bound by asm label.
 
 /**
  * Starts an animation thread at a frame; a primary thread (type 0) replaces the screen's current primary
@@ -283,19 +283,19 @@ void* cUIScreen::playFrame(unsigned short frame, int ThreadType)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uiscreen", cUIScreen_playFrameByThread);
+INCLUDE_ASM("ui/uiscreen", playFrameByThread__9cUIScreenP9cUIThread);
 #ifdef SKIP_ASM
 // Command handlers: every one is called with (self, list, cmd, thread); the unit's definitions declare only the
 // parameters each reads, so they're bound here by asm label with the full argument list.
-extern void cUIScreen_parseKeyframeSpawn_4(void *, void *, void *, void *) __asm__("cUIScreen_parseKeyframeSpawn");
-extern void cUIScreen_parseObjectAnim_4(void *, void *, void *, void *) __asm__("cUIScreen_parseObjectAnim");
-extern void cUIScreen_parseObjectSetPos_4(void *, void *, void *, void *) __asm__("cUIScreen_parseObjectSetPos");
-extern void cUIScreen_parseObjectVisible_4(void *, void *, void *, void *) __asm__("cUIScreen_parseObjectVisible__FPv");
-extern void cUIScreen_parseEventAudio_4(void *, void *, void *, void *) __asm__("cUIScreen_parseEventAudio__FPv");
-extern void cUIScreen_parseEventTrigger_4(void *, void *, void *, void *) __asm__("cUIScreen_parseEventTrigger");
-extern void cUIScreen_parseScreenFocusGain_4(void *, void *, void *, void *) __asm__("cUIScreen_parseScreenFocusGain");
-extern void cUIScreen_parseScreenFocusLose_4(void *, void *, void *, void *) __asm__("cUIScreen_parseScreenFocusLose");
-extern void cUIScreen_parseScreenStart_4(void *, void *, void *, void *) __asm__("cUIScreen_parseScreenStart__FPv");
+extern void cUIScreen_parseKeyframeSpawn_4(void *, void *, void *, void *) __asm__("parseKeyframeSpawn__9cUIScreenPvP18tUIKCPKeyframeJump");
+extern void cUIScreen_parseObjectAnim_4(void *, void *, void *, void *) __asm__("parseObjectAnim__9cUIScreenP14tUIFrameHeaderP19tUIKCPObjectAnimate");
+extern void cUIScreen_parseObjectSetPos_4(void *, void *, void *, void *) __asm__("parseObjectSetPos__9cUIScreeniPi");
+extern void cUIScreen_parseObjectVisible_4(void *, void *, void *, void *) __asm__("parseObjectVisible__9cUIScreen");
+extern void cUIScreen_parseEventAudio_4(void *, void *, void *, void *) __asm__("parseEventAudio__9cUIScreen");
+extern void cUIScreen_parseEventTrigger_4(void *, void *, void *, void *) __asm__("parseEventTrigger__9cUIScreenPvPi");
+extern void cUIScreen_parseScreenFocusGain_4(void *, void *, void *, void *) __asm__("parseScreenFocusGain__9cUIScreen");
+extern void cUIScreen_parseScreenFocusLose_4(void *, void *, void *, void *) __asm__("parseScreenFocusLose__9cUIScreen");
+extern void cUIScreen_parseScreenStart_4(void *, void *, void *, void *) __asm__("parseScreenStart__9cUIScreen");
 
 /**
  * Advances a thread one frame (toward its stop frame, if any) and runs the commands of the frame it was on.
@@ -381,7 +381,7 @@ void cUIScreen::playFrameByThread(cUIThread* thread)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uiscreen", cUIScreen_parseKeyframePause);
+INCLUDE_ASM("ui/uiscreen", parseKeyframePause__9cUIScreenP14tUIFrameHeaderP10tUIKCPBaseP9cUIThread);
 #ifdef SKIP_ASM
 /**
  * Handles a keyframe pause command by stopping the playing thread.
@@ -424,7 +424,7 @@ void cUIScreen::parseKeyframeJump(tUIFrameHeader* pFrame, tUIKCPKeyframeJump* pK
 #endif
 
 //100%
-INCLUDE_ASM("ui/uiscreen", cUIScreen_parseKeyframeSpawn);
+INCLUDE_ASM("ui/uiscreen", parseKeyframeSpawn__9cUIScreenPvP18tUIKCPKeyframeJump);
 #ifdef SKIP_ASM
 /**
  * Runs a keyframe spawn command: starts an extra thread at the frame with the command's label.
@@ -448,11 +448,11 @@ void cUIScreen::parseKeyframeSpawn(void* pFrame, tUIKCPKeyframeJump* pKCP)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uiscreen", cUIScreen_parseObjectAnim);
+INCLUDE_ASM("ui/uiscreen", parseObjectAnim__9cUIScreenP14tUIFrameHeaderP19tUIKCPObjectAnimate);
 #ifdef SKIP_ASM
-extern "C" cUIThing* cUIScreen_getObjectByHashName(cUIScreen* self, int hash);
-// PORT: callers pass a 5th arg (0) that cUIThing_playAnimation never reads
-extern "C" void cUIThing_playAnimation(void* self, void* anim, unsigned char mode, unsigned short v, int x);
+extern "C" cUIThing* getObjectByHashName__9cUIScreenUi(cUIScreen* self, int hash);
+// PORT: callers pass a 5th arg (0) that cUIThing::playAnimation never reads
+extern "C" void playAnimation__8cUIThingPvUcUs(void* self, void* anim, unsigned char mode, unsigned short v, int x);
 
 /**
  * Handles a keyframe command that starts an animation on one of the screen's objects.
@@ -469,14 +469,14 @@ void cUIScreen::parseObjectAnim(tUIFrameHeader* pFrame, tUIKCPObjectAnimate* msg
     if (obj != 0) {
         void* anim = mpState->mpEngine->mAnimBank.getAnimationByHashName((int)msg->mAnimationID);
         if (anim != 0) {
-            cUIThing_playAnimation(obj, anim, *(unsigned char*)&msg->mPlaybackStatus, pFrame->mFrameNumber, 0);
+            playAnimation__8cUIThingPvUcUs(obj, anim, *(unsigned char*)&msg->mPlaybackStatus, pFrame->mFrameNumber, 0);
         }
     }
 }
 #endif
 
 //100%
-INCLUDE_ASM("ui/uiscreen", cUIScreen_parseObjectSetPos);
+INCLUDE_ASM("ui/uiscreen", parseObjectSetPos__9cUIScreeniPi);
 #ifdef SKIP_ASM
 /**
  * Handles a keyframe command that sets one of the screen's objects' channel values directly.
@@ -498,7 +498,7 @@ void cUIScreen::parseObjectSetPos(int pFrame, int* msg)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uiscreen", cUIScreen_parseObjectVisible__FPv);
+INCLUDE_ASM("ui/uiscreen", parseObjectVisible__9cUIScreen);
 #ifdef SKIP_ASM
 /**
  * Handles a keyframe visibility command; does nothing in this build.
@@ -509,13 +509,13 @@ void cUIScreen::parseObjectVisible()
 #endif
 
 //100%
-INCLUDE_ASM("ui/uiscreen", cUIScreen_parseEventAudio__FPv);
+INCLUDE_ASM("ui/uiscreen", parseEventAudio__9cUIScreen);
 #ifdef SKIP_ASM
 /**
  * Does nothing.
  *
- * cUIScreen_playFrameByThread dispatches keyframe command 0x31 to it (0x30 goes to cUIScreen_parseEventTrigger); it
- * sits between cUIScreen_parseObjectVisible__FPv and cUIScreen_parseEventTrigger.
+ * cUIScreen::playFrameByThread dispatches keyframe command 0x31 to it (0x30 goes to cUIScreen::parseEventTrigger); it
+ * sits between cUIScreen::parseObjectVisible and cUIScreen::parseEventTrigger.
  */
 void cUIScreen::parseEventAudio()
 {
@@ -523,7 +523,7 @@ void cUIScreen::parseEventAudio()
 #endif
 
 //100%
-INCLUDE_ASM("ui/uiscreen", cUIScreen_parseEventTrigger);
+INCLUDE_ASM("ui/uiscreen", parseEventTrigger__9cUIScreenPvPi);
 #ifdef SKIP_ASM
 /**
  * Handles a keyframe event command by raising a screen event.
@@ -547,7 +547,7 @@ void cUIScreen::parseEventTrigger(void* pFrame, int* msg)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uiscreen", cUIScreen_parseScreenFocusGain);
+INCLUDE_ASM("ui/uiscreen", parseScreenFocusGain__9cUIScreen);
 #ifdef SKIP_ASM
 /**
  * Handles a keyframe command that marks the owning state as having gained focus.
@@ -564,7 +564,7 @@ void cUIScreen::parseScreenFocusGain()
 #endif
 
 //100%
-INCLUDE_ASM("ui/uiscreen", cUIScreen_parseScreenFocusLose);
+INCLUDE_ASM("ui/uiscreen", parseScreenFocusLose__9cUIScreen);
 #ifdef SKIP_ASM
 /**
  * Runs a screen focus-lose command: unfocuses the screen's root group and sets the owning state's mode to
@@ -581,7 +581,7 @@ void cUIScreen::parseScreenFocusLose()
 #endif
 
 //100%
-INCLUDE_ASM("ui/uiscreen", cUIScreen_parseScreenStart__FPv);
+INCLUDE_ASM("ui/uiscreen", parseScreenStart__9cUIScreen);
 #ifdef SKIP_ASM
 /**
  * Handles a keyframe screen-start command; does nothing in this build.
@@ -592,7 +592,7 @@ void cUIScreen::parseScreenStart()
 #endif
 
 //100%
-INCLUDE_ASM("ui/uiscreen", cUIScreen_parseScreenEnd);
+INCLUDE_ASM("ui/uiscreen", parseScreenEnd__9cUIScreenP14tUIFrameHeaderP10tUIKCPBaseP9cUIThread);
 #ifdef SKIP_ASM
 /**
  * Handles a keyframe screen-end command: stops the thread and marks the owning state as finished.
@@ -615,11 +615,11 @@ void cUIScreen::parseScreenEnd(tUIFrameHeader* pFrame, tUIKCPBase* pKCP, cUIThre
 #endif
 
 //100%
-INCLUDE_ASM("ui/uiscreen", cUIScreen_createAllObjects);
+INCLUDE_ASM("ui/uiscreen", createAllObjects__9cUIScreen);
 #ifdef SKIP_ASM
 struct cListNode;
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
-extern "C" cUIThing* cUIScreen_createObjectByStruct(cUIScreen* self, tUIBaseObject* rec);
+extern "C" cUIThing* createObjectByStruct__9cUIScreenP13tUIBaseObject(cUIScreen* self, tUIBaseObject* rec);
 extern "C" void* MEM_fill(void* dst, int c, int n);
 
 /**
@@ -660,13 +660,13 @@ void cUIScreen::createAllObjects()
 #endif
 
 //100%
-INCLUDE_ASM("ui/uiscreen", cUIScreen_createObjectByHashName);
+INCLUDE_ASM("ui/uiscreen", createObjectByHashName__9cUIScreeni);
 #ifdef SKIP_ASM
 /**
  * Creates the object of a UI screen whose record has hash name @p key.
  *
  * Walks the screen's object records (mpObjectBlock's mNumObjects of them, each mByteSize long, matched by mHashID);
- * the match is built with cUIScreen_createObjectByStruct and gets @p key as its mHashName.
+ * the match is built with cUIScreen::createObjectByStruct and gets @p key as its mHashName.
  *
  * @param key  the object hash name
  * @return the new object, or 0 when no record matches
@@ -689,7 +689,7 @@ void* cUIScreen::createObjectByHashName(int key)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uiscreen", cUIScreen_createObjectByStruct);
+INCLUDE_ASM("ui/uiscreen", createObjectByStruct__9cUIScreenP13tUIBaseObject);
 #ifdef SKIP_ASM
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as fresh memory (no aliasing with the record or the vtables).
@@ -978,7 +978,7 @@ cUIThing* cUIScreen::createObjectByStruct(tUIBaseObject* rec)
 
 
 //100%
-INCLUDE_ASM("ui/uiscreen", cUIScreen_onInput__FPv);
+INCLUDE_ASM("ui/uiscreen", onInput__9cUIScreenPC8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Passes controller input to the screen's root group (mRootGroup).
@@ -993,7 +993,7 @@ bool cUIScreen::onInput(const cUIInput* pInput)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("ui/uiscreen", cUIScreen_update);
+INCLUDE_ASM("ui/uiscreen", update__9cUIScreen);
 #ifdef SKIP_ASM
 /**
  * Runs the screen's animation threads for a frame, deleting finished ones, then updates the root group.
@@ -1037,7 +1037,7 @@ void cUIScreen::update()
 #endif
 
 //100%
-INCLUDE_ASM("ui/uiscreen", cUIScreen_getObjectByHashName);
+INCLUDE_ASM("ui/uiscreen", getObjectByHashName__9cUIScreenUi);
 #ifdef SKIP_ASM
 /**
  * Finds a screen widget by its name hash.

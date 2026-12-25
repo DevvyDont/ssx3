@@ -282,7 +282,7 @@ struct cBXString;
  *
  * For kNetEvent_News, when the "TextScroll_News" widget exists, copies the message text (online_NewsEvent mText) into a
  * cBXString and, working from the last newline back, turns each "\n\n" pair into "\r\r" and every other single '\n'
- * into a space, then appends it to the scroller (cUITextScroll_addAsciiString). Other ids go to
+ * into a space, then appends it to the scroller (cUITextScroll::addAsciiString). Other ids go to
  * cFEStateNet::onNetEvent.
  *
  * @param msg  the net event id

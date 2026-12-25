@@ -47,7 +47,7 @@ extern "C" void sprintf1(unsigned short* dst, unsigned short* fmt, ...);
 struct cUIScreen;
 extern "C" char* cBENewRaceInterface_getLocationName1(void* iface);
 extern "C" void sprintf2(unsigned short* buf, unsigned short* fmt, ...);
-extern "C" void cUIState_onGainFocus(void* self);
+extern "C" void onGainFocus__8cUIStateP8cUIState(void* self);
 // Looks up a localized string by the hash of its key (SSXApp->FELocale's virtual slot 4).
 
 extern "C" unsigned short* getPeakChallengeEventName(int id);
@@ -106,11 +106,11 @@ extern "C" void updateMenu__16cOVState_REWARDSi(cOVState_REWARDS* self, int a1);
 /**
  * Runs the base UI-state focus handling, then refreshes the rewards menu.
  *
- * Calls cUIState_onGainFocus() and then cOVState_REWARDS::updateMenu(this, 0).
+ * Calls cUIState::onGainFocus() and then cOVState_REWARDS::updateMenu(this, 0).
  */
 void cOVState_REWARDS::onGainFocus(cUIState*)
 {
-    cUIState_onGainFocus(this);
+    onGainFocus__8cUIStateP8cUIState(this);
     updateMenu(0);
 }
 #endif

@@ -35,7 +35,7 @@ INCLUDE_ASM("fe/ovstatetoptimes", onCreateScreen__17cOVState_TOPTIMES);
 #ifdef SKIP_ASM
 struct cUIText;
 // PORT: bound with an int return by asm label; the unit declares it void
-int cUIText_setAsciiString_i(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
+int cUIText_setAsciiString_i(cUIText* self, const char* str) __asm__("setAsciiString__7cUITextPCc");
 extern "C" int cBENewRaceInterface_getLocationName1(void* iface);
 extern "C" char* getCurrentHighScore__17cBEScoreInterfacei(void* iface, int i);
 extern "C" char* formatMinutesSeconds(char* s);

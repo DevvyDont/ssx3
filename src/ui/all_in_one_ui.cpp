@@ -44,7 +44,7 @@ CFM_SAV_DECLARE(ui)
  *
  * Only when @p priority is 0xFFFF: with @p initialize set it constructs 59 tARGB colour constants (cfm_sav_*, A/R/G/B,
  * many 1/1/1/1 or 1/0/0/0), constructs the null UI sound interface gUISoundNull with
- * cUISoundInterface_cUISoundInterface and sets kDefaultShadowOffset, the default text shadow offset that uitext copies
+ * cUISoundInterface::cUISoundInterface and sets kDefaultShadowOffset, the default text shadow offset that uitext copies
  * into each font, to (2, 2). With @p initialize clear it only puts the base sound-interface vtable
  * cUISoundInterface_vtbl back into gUISoundNull (its destructor). The static initialiser func_003A6648 calls it with
  * (1, 0xFFFF), the static destructor func_003A6668 with (0, 0xFFFF).
@@ -71,7 +71,7 @@ extern "C" void __sti__all_in_one_ui_cpp(int initialize, int priority)
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIAnimation_cUIAnimation1);
+INCLUDE_ASM("ui/all_in_one_ui", __12cUIAnimation);
 #ifdef SKIP_ASM
 /**
  * Constructs a cUIAnimation with no data: only its vptr is set.
@@ -83,7 +83,7 @@ cUIAnimation::cUIAnimation()
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIAnimation_getHashName);
+INCLUDE_ASM("ui/all_in_one_ui", getHashName__C12cUIAnimation);
 #ifdef SKIP_ASM
 /**
  * Returns the animation's hash name: the word at +0x8 of the animation header its first member points to.
@@ -96,7 +96,7 @@ int cUIAnimation::getHashName() const
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIAnimation_setFrameNumber);
+INCLUDE_ASM("ui/all_in_one_ui", setFrameNumber__12cUIAnimations);
 #ifdef SKIP_ASM
 /**
  * Sets the animation's current frame number (the short at +0xA) to @p frame.
@@ -115,7 +115,7 @@ INCLUDE_ASM("ui/all_in_one_ui", cListOperator__cListOperator);
 /**
  * Destroys a list operator: restores cListOperator's vtable pointer, then frees the object when asked to.
  *
- * List operators are the functor objects the UI applies to each node of a list (cUIGroup_setFocus uses a
+ * List operators are the functor objects the UI applies to each node of a list (cUIGroup::setFocus uses a
  * cListOpSetFocus).
  *
  * @param flags  g++ destructor flags; bit 0 set frees the object's memory
@@ -289,7 +289,7 @@ cUIThing::cUIThing()
 #endif /* RETAIL_VTABLES */
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIThing_isPlayingAnimation);
+INCLUDE_ASM("ui/all_in_one_ui", isPlayingAnimation__8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Returns whether the UI thing has an animation attached (mpAnim is not null).
@@ -302,7 +302,7 @@ bool cUIThing::isPlayingAnimation()
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIThing_getAnimation);
+INCLUDE_ASM("ui/all_in_one_ui", getAnimation__8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Returns the UI thing's current animation (mpAnim).
@@ -315,7 +315,7 @@ cUIAnimation* cUIThing::getAnimation()
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIThing_isHorizontal);
+INCLUDE_ASM("ui/all_in_one_ui", isHorizontal__C8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Returns whether the UI thing is horizontal: 1 when the orientation bit (mAttr bit 0) is clear.
@@ -328,7 +328,7 @@ bool cUIThing::isHorizontal() const
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIThing_isVertical);
+INCLUDE_ASM("ui/all_in_one_ui", isVertical__C8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Returns whether the UI thing is vertical: the orientation bit (mAttr bit 0).
@@ -341,7 +341,7 @@ bool cUIThing::isVertical() const
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIThing_isActive);
+INCLUDE_ASM("ui/all_in_one_ui", isActive__C8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Returns the UI thing's active flag (mAttr bit 1).
@@ -354,7 +354,7 @@ bool cUIThing::isActive() const
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIThing_isCached);
+INCLUDE_ASM("ui/all_in_one_ui", isCached__C8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Returns the UI thing's cached flag (mAttr bit 2).
@@ -367,7 +367,7 @@ bool cUIThing::isCached() const
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIThing_isEnabled);
+INCLUDE_ASM("ui/all_in_one_ui", isEnabled__C8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Returns the UI thing's enabled flag (mAttr bit 3).
@@ -380,7 +380,7 @@ bool cUIThing::isEnabled() const
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIThing_isFocused);
+INCLUDE_ASM("ui/all_in_one_ui", isFocused__C8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Returns the UI thing's focused flag (mAttr bit 4).
@@ -393,7 +393,7 @@ bool cUIThing::isFocused() const
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIThing_isStatic);
+INCLUDE_ASM("ui/all_in_one_ui", isStatic__C8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Returns the UI thing's static flag (mAttr bit 5).
@@ -406,7 +406,7 @@ bool cUIThing::isStatic() const
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIThing_isVisible);
+INCLUDE_ASM("ui/all_in_one_ui", isVisible__C8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Returns the UI thing's visible flag (mAttr bit 6).
@@ -419,7 +419,7 @@ bool cUIThing::isVisible() const
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIThing_isWrap);
+INCLUDE_ASM("ui/all_in_one_ui", isWrap__C8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Returns the UI thing's wrap flag (mAttr bit 7).
@@ -433,7 +433,7 @@ bool cUIThing::isWrap() const
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIThing_setActive);
+INCLUDE_ASM("ui/all_in_one_ui", setActive__8cUIThingb);
 #ifdef SKIP_ASM
 /**
  * Marks a UI thing as active or not.
@@ -449,7 +449,7 @@ void cUIThing::setActive(bool enable)
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIThing_setCached);
+INCLUDE_ASM("ui/all_in_one_ui", setCached__8cUIThingb);
 #ifdef SKIP_ASM
 /**
  * Marks a UI thing as cached or not.
@@ -465,7 +465,7 @@ void cUIThing::setCached(bool enable)
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIThing_setEnabled);
+INCLUDE_ASM("ui/all_in_one_ui", setEnabled__8cUIThingb);
 #ifdef SKIP_ASM
 /**
  * Marks a UI thing as enabled or not.
@@ -481,7 +481,7 @@ void cUIThing::setEnabled(bool enable)
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIThing_setFocus);
+INCLUDE_ASM("ui/all_in_one_ui", setFocus__8cUIThingi);
 #ifdef SKIP_ASM
 /**
  * Marks a UI thing as focused or not.
@@ -497,7 +497,7 @@ void cUIThing::setFocus(int enable)
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIThing_setStatic);
+INCLUDE_ASM("ui/all_in_one_ui", setStatic__8cUIThingi);
 #ifdef SKIP_ASM
 /**
  * Marks a UI thing as static or not.
@@ -513,7 +513,7 @@ void cUIThing::setStatic(int enable)
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIThing_setVisible);
+INCLUDE_ASM("ui/all_in_one_ui", setVisible__8cUIThingi);
 #ifdef SKIP_ASM
 /**
  * Marks a UI thing as visible or not.
@@ -529,7 +529,7 @@ void cUIThing::setVisible(int enable)
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIThing_setWrap);
+INCLUDE_ASM("ui/all_in_one_ui", setWrap__8cUIThingb);
 #ifdef SKIP_ASM
 /**
  * Sets the wrap flag (mWrap, bit 7 of mAttr).
@@ -542,7 +542,7 @@ void cUIThing::setWrap(bool enable)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIThing_getMiscData);
+INCLUDE_ASM("ui/all_in_one_ui", getMiscData__C8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Returns the UI thing's caller-defined data word (mMiscData).
@@ -582,7 +582,7 @@ void cUIThing::setOrientation(int orientation)
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIThing_setColour);
+INCLUDE_ASM("ui/all_in_one_ui", setColour__8cUIThingRC5tARGB);
 #ifdef SKIP_ASM
 /**
  * Sets the UI thing's colour by copying a 16-byte tARGB value into mColour.
@@ -609,7 +609,7 @@ extern "C" int cUIThing_getColour(int uiThing) {
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIThing_getColour1);
+INCLUDE_ASM("ui/all_in_one_ui", getColour1__8cUIThingR5tARGB);
 #ifdef SKIP_ASM
 /**
  * Copies the UI thing's colour (mColour) into @p out.
@@ -622,7 +622,7 @@ void cUIThing::getColour1(tARGB& out)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIThing_setRadAngle);
+INCLUDE_ASM("ui/all_in_one_ui", setRadAngle__8cUIThingf);
 #ifdef SKIP_ASM
 /**
  * Sets the UI thing's rotation in radians (mAngle.z) to @p fparg0.
@@ -635,7 +635,7 @@ void cUIThing::setRadAngle(float fparg0)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIThing_getRadAngle);
+INCLUDE_ASM("ui/all_in_one_ui", getRadAngle__C8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Returns the UI thing's rotation in radians (mAngle.z).
@@ -674,7 +674,7 @@ extern "C" void cUIThing_setDrawLayer(cUIThing* uiThing, int layer) {
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIThing_setPivot);
+INCLUDE_ASM("ui/all_in_one_ui", setPivot__8cUIThingUc);
 #ifdef SKIP_ASM
 /**
  * Sets the UI thing's pivot (mAttr bits 13-18) to the low 6 bits of @p pivot.
@@ -687,7 +687,7 @@ void cUIThing::setPivot(unsigned char pivot)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIThing_getPivot);
+INCLUDE_ASM("ui/all_in_one_ui", getPivot__C8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Returns the UI thing's pivot (mAttr bits 13-18, 0..63).
@@ -700,7 +700,7 @@ int cUIThing::getPivot() const
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIThing_setHashName);
+INCLUDE_ASM("ui/all_in_one_ui", setHashName__8cUIThingUi);
 #ifdef SKIP_ASM
 /**
  * Sets the UI thing's hash name (mHashName) to @p hashName.
@@ -713,7 +713,7 @@ void cUIThing::setHashName(unsigned int hashName)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIThing_getHashName);
+INCLUDE_ASM("ui/all_in_one_ui", getHashName__C8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Returns the UI thing's hash name (mHashName).
@@ -727,7 +727,7 @@ int cUIThing::getHashName() const
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIThing_onInput__FPv);
+INCLUDE_ASM("ui/all_in_one_ui", onInput__8cUIThingPC8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Does no input handling for a UI thing and reports the input as not handled.
@@ -741,7 +741,7 @@ bool cUIThing::onInput(const cUIInput*)
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIThing_updateLocale__FPv);
+INCLUDE_ASM("ui/all_in_one_ui", updateLocale__8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Does nothing: cUIThing's updateLocale has an empty body.
@@ -752,7 +752,7 @@ void cUIThing::updateLocale()
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIThing_render2D__FPv);
+INCLUDE_ASM("ui/all_in_one_ui", render2D__8cUIThingff);
 #ifdef SKIP_ASM
 /**
  * Draws nothing: cUIThing's render2D has an empty body.
@@ -763,7 +763,7 @@ void cUIThing::render2D(float, float)
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIThing_render3D__FPv);
+INCLUDE_ASM("ui/all_in_one_ui", render3D__8cUIThingP16cUIRenderContext);
 #ifdef SKIP_ASM
 /**
  * Draws nothing: cUIThing's render3D has an empty body.
@@ -774,7 +774,7 @@ void cUIThing::render3D(cUIRenderContext*)
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIThing_setParent);
+INCLUDE_ASM("ui/all_in_one_ui", setParent__8cUIThingP8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Sets the UI thing's parent (mpParent, at +0x40) to @p parent.
@@ -787,7 +787,7 @@ void cUIThing::setParent(cUIThing* parent)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIThing_getParent);
+INCLUDE_ASM("ui/all_in_one_ui", getParent__8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Returns the UI thing's parent (mpParent).
@@ -800,7 +800,7 @@ cUIThing* cUIThing::getParent()
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIThing_getPosition);
+INCLUDE_ASM("ui/all_in_one_ui", getPosition__C8cUIThingR8t3Vector);
 #ifdef SKIP_ASM
 /**
  * Copies mPosition into @p out.
@@ -813,7 +813,7 @@ void cUIThing::getPosition(t3Vector& out) const
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIThing_setPosition);
+INCLUDE_ASM("ui/all_in_one_ui", setPosition__8cUIThingRC8t3Vector);
 #ifdef SKIP_ASM
 /**
  * Sets mPosition from @p out.
@@ -826,7 +826,7 @@ void cUIThing::setPosition(const t3Vector& out)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIThing_getScale);
+INCLUDE_ASM("ui/all_in_one_ui", getScale__C8cUIThingR8t3Vector);
 #ifdef SKIP_ASM
 /**
  * Copies mScale into @p out.
@@ -839,7 +839,7 @@ void cUIThing::getScale(t3Vector& out) const
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIThing_setScale);
+INCLUDE_ASM("ui/all_in_one_ui", setScale__8cUIThingRC8t3Vector);
 #ifdef SKIP_ASM
 /**
  * Sets mScale from @p out.
@@ -852,7 +852,7 @@ void cUIThing::setScale(const t3Vector& out)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIThing_getScreen);
+INCLUDE_ASM("ui/all_in_one_ui", getScreen__8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Returns the screen the UI thing belongs to (mpScreen).
@@ -880,7 +880,7 @@ void cUIThing::getSize(t3Vector*out)
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIThing_setSize);
+INCLUDE_ASM("ui/all_in_one_ui", setSize__8cUIThingRC8t3Vector);
 #ifdef SKIP_ASM
 /**
  * Sets the UI thing's size by copying a vector into mSize.
@@ -994,7 +994,7 @@ INCLUDE_ASM("ui/all_in_one_ui", cUISoundInterface_playSound1);
 #ifdef SKIP_ASM
 /**
  * Does nothing (an empty function: the base UI sound interface's play-sound method, a copy of
- * cUISoundInterface_playSound__FPv). Nothing in retail references this copy.
+ * cUISoundInterface::playSound). Nothing in retail references this copy.
  */
 extern "C" void cUISoundInterface_playSound1(void) {
 
@@ -1005,7 +1005,7 @@ INCLUDE_ASM("ui/all_in_one_ui", cUISoundInterface_soundInitialize1);
 #ifdef SKIP_ASM
 /**
  * Does nothing (an empty function: the base UI sound interface's initialise method, a copy of
- * cUISoundInterface_soundInitialize__FPv). Nothing in retail references this copy.
+ * cUISoundInterface::soundInitialize). Nothing in retail references this copy.
  */
 extern "C" void cUISoundInterface_soundInitialize1(void) {
 
@@ -1016,14 +1016,14 @@ INCLUDE_ASM("ui/all_in_one_ui", cUISoundInterface_soundShutdown1);
 #ifdef SKIP_ASM
 /**
  * Does nothing (an empty function: the base UI sound interface's shutdown method, a copy of
- * cUISoundInterface_soundShutdown__FPv). Nothing in retail references this copy.
+ * cUISoundInterface::soundShutdown). Nothing in retail references this copy.
  */
 extern "C" void cUISoundInterface_soundShutdown1(void) {
 
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIIcon_cUIIcon1);
+INCLUDE_ASM("ui/all_in_one_ui", cUIIcon1__7cUIIcon);
 #ifdef SKIP_ASM
 extern "C" void* cUIThing_cUIThing(void* self, int a, int b);
 extern "C" void* tAttrIcon_tAttrIcon1(void* p);
@@ -1032,7 +1032,7 @@ extern "C" void* tAttrIcon_tAttrIcon1(void* p);
  * Constructs a cUIIcon with no screen or parent: runs cUIThing_cUIThing(this, 0, 0), stores cUIIcon_vtbl and constructs
  * the tAttrIcon word mAttrIcon (+0x74) with tAttrIcon_tAttrIcon1.
  *
- * Unlike cUIIcon_cUIIcon it leaves mTextureID and mpTextureElem unset. Nothing in retail calls it.
+ * Unlike cUIIcon::cUIIcon it leaves mTextureID and mpTextureElem unset. Nothing in retail calls it.
  *
  * @return the object
  */
@@ -1060,7 +1060,7 @@ cUIIcon::cUIIcon() : cUIThing(0, 0)
 }
 #endif /* !RETAIL_VTABLES */
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIIcon_cUIIcon);
+INCLUDE_ASM("ui/all_in_one_ui", __7cUIIconP9cUIScreenP8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Constructs a UI icon: the cUIThing constructor (cUIThing_cUIThing) with the screen and parent, cUIIcon_vtbl, the
@@ -1089,7 +1089,7 @@ cUIIcon::~cUIIcon()
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIIcon_getType__FPv);
+INCLUDE_ASM("ui/all_in_one_ui", getType__7cUIIcon);
 #ifdef SKIP_ASM
 /**
  * Returns the UI type id of an icon.
@@ -1120,7 +1120,7 @@ extern "C" unsigned char *tAttrIcon_tAttrIcon(unsigned char *attr) {
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIIcon_isTiled);
+INCLUDE_ASM("ui/all_in_one_ui", isTiled__C7cUIIcon);
 #ifdef SKIP_ASM
 /**
  * Returns whether the icon is drawn tiled (mAttrIcon bit 0, mIconTiled).
@@ -1133,7 +1133,7 @@ bool cUIIcon::isTiled() const
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIIcon_setTiled);
+INCLUDE_ASM("ui/all_in_one_ui", setTiled__7cUIIconb);
 #ifdef SKIP_ASM
 /**
  * Sets the icon's tiled flag (mAttrIcon bit 0, mIconTiled) to @p tiled != 0.
@@ -1146,7 +1146,7 @@ void cUIIcon::setTiled(bool tiled)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIIcon_isIconFlip);
+INCLUDE_ASM("ui/all_in_one_ui", isIconFlip__C7cUIIcon);
 #ifdef SKIP_ASM
 /**
  * Returns the icon's flip flag (mAttrIcon bit 1, mIconFlip).
@@ -1159,7 +1159,7 @@ bool cUIIcon::isIconFlip() const
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIIcon_setIconFlip);
+INCLUDE_ASM("ui/all_in_one_ui", setIconFlip__7cUIIconb);
 #ifdef SKIP_ASM
 /**
  * Sets the icon's flip flag (mAttrIcon bit 1, mIconFlip) to the low bit of @p enable.
@@ -1172,7 +1172,7 @@ void cUIIcon::setIconFlip(bool enable)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIIcon_isIconRotate);
+INCLUDE_ASM("ui/all_in_one_ui", isIconRotate__C7cUIIcon);
 #ifdef SKIP_ASM
 /**
  * Returns whether the icon is drawn rotated: whether its 2-bit rotate field (mAttrIcon bits 2-3, mIconRotate) is
@@ -1186,7 +1186,7 @@ bool cUIIcon::isIconRotate() const
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIIcon_setIconRotate);
+INCLUDE_ASM("ui/all_in_one_ui", setIconRotate__7cUIIconb);
 #ifdef SKIP_ASM
 /**
  * Sets the icon's rotate field (mAttrIcon bits 2-3, mIconRotate) to 1 when @p enable is non-zero, else to 0 (the field
@@ -1200,7 +1200,7 @@ void cUIIcon::setIconRotate(bool enable)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIIcon_getElement);
+INCLUDE_ASM("ui/all_in_one_ui", getElement__C7cUIIcon);
 #ifdef SKIP_ASM
 /**
  * Returns the icon's texture element (mpTextureElem; null when the icon draws by texture id).
@@ -1213,7 +1213,7 @@ const cTextureElement* cUIIcon::getElement() const
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIIcon_setElement);
+INCLUDE_ASM("ui/all_in_one_ui", setElement__7cUIIconPC15cTextureElement);
 #ifdef SKIP_ASM
 /**
  * Makes the icon draw the texture element @p textureElem: stores it in mpTextureElem and sets mTextureID to -1.
@@ -1227,7 +1227,7 @@ void cUIIcon::setElement(const cTextureElement* textureElem)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIIcon_getTexture);
+INCLUDE_ASM("ui/all_in_one_ui", getTexture__C7cUIIcon);
 #ifdef SKIP_ASM
 /**
  * Returns the icon's texture id (mTextureID; -1 when it draws a texture element instead).
@@ -1240,7 +1240,7 @@ int cUIIcon::getTexture() const
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIIcon_setTexture);
+INCLUDE_ASM("ui/all_in_one_ui", setTexture__7cUIIconi);
 #ifdef SKIP_ASM
 /**
  * Makes the icon draw texture @p textureId: stores it in mTextureID and clears mpTextureElem.
@@ -1254,7 +1254,7 @@ void cUIIcon::setTexture(int textureId)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIIcon_getTileUV);
+INCLUDE_ASM("ui/all_in_one_ui", getTileUV__7cUIIcon);
 #ifdef SKIP_ASM
 /**
  * Returns the icon's tile counts (mTileUV, two floats: repeats across and down).
@@ -1267,7 +1267,7 @@ t2Vector cUIIcon::getTileUV()
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIIcon_setTileUV);
+INCLUDE_ASM("ui/all_in_one_ui", setTileUV__7cUIIconG8t2Vector);
 #ifdef SKIP_ASM
 /**
  * Sets the icon's tile counts (mTileUV) from @p uv (repeats across, repeats down).
@@ -1280,7 +1280,7 @@ void cUIIcon::setTileUV(t2Vector uv)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIIcon_setTileUV1);
+INCLUDE_ASM("ui/all_in_one_ui", setTileUV__7cUIIconff);
 #ifdef SKIP_ASM
 /**
  * Sets the icon's tile counts (mTileUV) to @p x across and @p y down.
@@ -1297,7 +1297,7 @@ void cUIIcon::setTileUV(float x, float y)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIGroup_cUIGroup1);
+INCLUDE_ASM("ui/all_in_one_ui", cUIGroup1__8cUIGroup);
 #ifdef SKIP_ASM
 extern "C" void* cList_cList(void* p);
 extern void* cUIGroup_vtbl_view[] __asm__("cUIGroup_vtbl");
@@ -1306,7 +1306,7 @@ extern void* cUIGroup_vtbl_view[] __asm__("cUIGroup_vtbl");
  * Constructs a cUIGroup with no screen or parent: runs cUIThing_cUIThing(this, 0, 0), stores cUIGroup_vtbl and
  * constructs the child list mList (+0x74) with cList_cList.
  *
- * Nothing in retail calls it; cUIScreen_createObjectByStruct uses cUIGroup_cUIGroup.
+ * Nothing in retail calls it; cUIScreen::createObjectByStruct uses cUIGroup_cUIGroup.
  *
  * @return the object
  */
@@ -1371,7 +1371,7 @@ extern "C" void cUIGroup__cUIGroup(cUIGroup* self, int flag)
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIGroup_getType__FPv);
+INCLUDE_ASM("ui/all_in_one_ui", getType__8cUIGroup);
 #ifdef SKIP_ASM
 /**
  * Returns the UI type id of a group.
@@ -1385,7 +1385,7 @@ char cUIGroup::getType()
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIGroup_first);
+INCLUDE_ASM("ui/all_in_one_ui", first__8cUIGroup);
 #ifdef SKIP_ASM
 /**
  * Returns the group's first child: cList_first__FP5cList on its child list mList (+0x74).
@@ -1398,7 +1398,7 @@ cListNode* cUIGroup::first()
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIGroup_last);
+INCLUDE_ASM("ui/all_in_one_ui", last__8cUIGroup);
 #ifdef SKIP_ASM
 /**
  * Returns the group's last child: cList_last (the list's last node) on its child list mList (+0x74).
@@ -1411,7 +1411,7 @@ int* cUIGroup::last()
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIGroup_getByIndex);
+INCLUDE_ASM("ui/all_in_one_ui", getByIndex__8cUIGroupi);
 #ifdef SKIP_ASM
 /**
  * Returns the group's child at an index: cList_getByIndex on its child list mList (+0x74).
@@ -1425,7 +1425,7 @@ cListNode* cUIGroup::getByIndex(int index)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIGroup_addToFront);
+INCLUDE_ASM("ui/all_in_one_ui", addToFront__8cUIGroupP9cListNode);
 #ifdef SKIP_ASM
 /**
  * Links a node at the front of the group's child list: cList_addToFront__FP5cListP9cListNode on mList (+0x74).
@@ -1438,7 +1438,7 @@ void cUIGroup::addToFront(cListNode* node)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIGroup_addToEnd);
+INCLUDE_ASM("ui/all_in_one_ui", addToEnd__8cUIGroupP9cListNode);
 #ifdef SKIP_ASM
 /**
  * Links a node at the end of the group's child list: cList_addToEnd__FP5cListP9cListNode on mList (+0x74).
@@ -1452,7 +1452,7 @@ void cUIGroup::addToEnd(cListNode* node)
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIGroup_traverseFlat);
+INCLUDE_ASM("ui/all_in_one_ui", traverseFlat__8cUIGroupP13cListOperator);
 #ifdef SKIP_ASM
 /**
  * Applies a list operator to the group itself, without visiting its children.
@@ -1469,7 +1469,7 @@ void* cUIGroup::traverseFlat(cListOperator* pOperator)
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIGroup_traverseRecurse);
+INCLUDE_ASM("ui/all_in_one_ui", traverseRecurse__8cUIGroupP13cListOperator);
 #ifdef SKIP_ASM
 /**
  * Runs a list operator on a UI group and then, recursively, on its children.
@@ -1490,7 +1490,7 @@ void* cUIGroup::traverseRecurse(cListOperator* pOperator)
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIMenu_cUIMenu);
+INCLUDE_ASM("ui/all_in_one_ui", __7cUIMenuP9cUIScreenP8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Constructs an empty menu.
@@ -1549,7 +1549,7 @@ extern "C" void cUIMenu__cUIMenu(cUIMenu* self, int flag)
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIMenu_getType__FPv);
+INCLUDE_ASM("ui/all_in_one_ui", getType__7cUIMenu);
 #ifdef SKIP_ASM
 /**
  * Returns the UI type id of a menu.
@@ -1576,7 +1576,7 @@ tAttrMenu::tAttrMenu()
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIMenu_isFlipInput);
+INCLUDE_ASM("ui/all_in_one_ui", isFlipInput__C7cUIMenu);
 #ifdef SKIP_ASM
 /**
  * Returns the menu's flip-input flag (mAttrMenu bit 1, mFlipInput).
@@ -1589,7 +1589,7 @@ bool cUIMenu::isFlipInput() const
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIMenu_setFlipInput);
+INCLUDE_ASM("ui/all_in_one_ui", setFlipInput__7cUIMenub);
 #ifdef SKIP_ASM
 /**
  * Sets the menu's flip-input flag (mAttrMenu bit 1, mFlipInput) to the low bit of @p enable.
@@ -1602,7 +1602,7 @@ void cUIMenu::setFlipInput(bool enable)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIMenu_isDisableDirSound);
+INCLUDE_ASM("ui/all_in_one_ui", isDisableDirSound__C7cUIMenu);
 #ifdef SKIP_ASM
 /**
  * Returns the menu's disable-direction-sound flag (mAttrMenu bit 3, mDisableDirSound): when set the menu stays silent
@@ -1616,7 +1616,7 @@ bool cUIMenu::isDisableDirSound() const
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIMenu_setDisableDirSound);
+INCLUDE_ASM("ui/all_in_one_ui", setDisableDirSound__7cUIMenub);
 #ifdef SKIP_ASM
 /**
  * Stores bit 0 of @p enable in mAttrMenu.mDisableDirSound (no sound when the selection moves).
@@ -1629,11 +1629,11 @@ void cUIMenu::setDisableDirSound(bool enable)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIMenu_isCreateThead);
+INCLUDE_ASM("ui/all_in_one_ui", isCreateThead__C7cUIMenu);
 #ifdef SKIP_ASM
 /**
- * Returns the menu's create-thread flag (mAttrMenu bit 0, mCreateThread), which cUIMenu_onInputChangeItem passes on to
- * cUIMenu_setSelected.
+ * Returns the menu's create-thread flag (mAttrMenu bit 0, mCreateThread), which cUIMenu::onInputChangeItem passes on to
+ * cUIMenu::setSelected.
  *
  * @return 1 when set, else 0
  */
@@ -1643,7 +1643,7 @@ bool cUIMenu::isCreateThead() const
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIMenu_setCreateThread);
+INCLUDE_ASM("ui/all_in_one_ui", setCreateThread__7cUIMenui);
 #ifdef SKIP_ASM
 /**
  * Sets the menu's create-thread flag (mAttrMenu bit 0, mCreateThread) to @p createThread != 0.
@@ -1656,7 +1656,7 @@ void cUIMenu::setCreateThread(int createThread)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIMenu_getScrollIndex);
+INCLUDE_ASM("ui/all_in_one_ui", getScrollIndex__C7cUIMenu);
 #ifdef SKIP_ASM
 /**
  * Returns the menu's current item index (mScrollItemCurrent).
@@ -1669,7 +1669,7 @@ unsigned char cUIMenu::getScrollIndex() const
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIMenu_getScrollOffset);
+INCLUDE_ASM("ui/all_in_one_ui", getScrollOffset__C7cUIMenu);
 #ifdef SKIP_ASM
 /**
  * Returns the menu's scroll offset (mScrollItemOffset), the first item shown.
@@ -1682,7 +1682,7 @@ unsigned char cUIMenu::getScrollOffset() const
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIMenu_getScrollNum);
+INCLUDE_ASM("ui/all_in_one_ui", getScrollNum__C7cUIMenu);
 #ifdef SKIP_ASM
 /**
  * Returns the menu's item count (mScrollItemNum).
@@ -1695,7 +1695,7 @@ unsigned char cUIMenu::getScrollNum() const
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIMenu_setScrollIndex);
+INCLUDE_ASM("ui/all_in_one_ui", setScrollIndex__7cUIMenuUc);
 #ifdef SKIP_ASM
 /**
  * Sets the menu's current item index (mScrollItemCurrent) to @p scrollItemCurrent, without touching the selection.
@@ -1708,7 +1708,7 @@ void cUIMenu::setScrollIndex(unsigned char scrollItemCurrent)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIMenu_setScrollNum);
+INCLUDE_ASM("ui/all_in_one_ui", setScrollNum__7cUIMenuUc);
 #ifdef SKIP_ASM
 /**
  * Sets the menu's item count (mScrollItemNum) to @p scrollItemNum.
@@ -1721,7 +1721,7 @@ void cUIMenu::setScrollNum(unsigned char scrollItemNum)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIMenu_setScrollOffset);
+INCLUDE_ASM("ui/all_in_one_ui", setScrollOffset__7cUIMenuUc);
 #ifdef SKIP_ASM
 /**
  * Sets the menu's scroll offset (mScrollItemOffset, the first item shown) to @p scrollItemOffset.
@@ -1734,7 +1734,7 @@ void cUIMenu::setScrollOffset(unsigned char scrollItemOffset)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIMenu_getSelected);
+INCLUDE_ASM("ui/all_in_one_ui", getSelected__C7cUIMenu);
 #ifdef SKIP_ASM
 /**
  * Returns the menu's selected item (mpSelected).
@@ -1747,10 +1747,10 @@ cUIThing* cUIMenu::getSelected() const
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIMenu_getSelectedIndex);
+INCLUDE_ASM("ui/all_in_one_ui", getSelectedIndex__C7cUIMenu);
 #ifdef SKIP_ASM
 /**
- * Returns the menu's selected item index (mScrollItemCurrent, the same byte cUIMenu_getScrollIndex returns).
+ * Returns the menu's selected item index (mScrollItemCurrent, the same byte cUIMenu::getScrollIndex returns).
  *
  * @return mScrollItemCurrent
  */
@@ -1760,7 +1760,7 @@ unsigned char cUIMenu::getSelectedIndex() const
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIPair_cUIPair1);
+INCLUDE_ASM("ui/all_in_one_ui", cUIPair1__7cUIPair);
 #ifdef SKIP_ASM
 extern "C" void* __9tAttrPair(tAttrPair* p);
 
@@ -1768,7 +1768,7 @@ extern "C" void* __9tAttrPair(tAttrPair* p);
  * Constructs a cUIPair with no screen or parent: runs cUIThing_cUIThing(this, 0, 0), stores cUIPair_vtbl and constructs
  * mAttrPair (+0x74) with tAttrPair::tAttrPair.
  *
- * Unlike cUIPair_cUIPair it leaves mpEntry / mpWidget unset. Nothing in retail calls it.
+ * Unlike cUIPair::cUIPair it leaves mpEntry / mpWidget unset. Nothing in retail calls it.
  *
  * @return the object
  */
@@ -1795,7 +1795,7 @@ cUIPair::cUIPair() : cUIThing(0, 0)
 }
 #endif /* !RETAIL_VTABLES */
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIPair_cUIPair);
+INCLUDE_ASM("ui/all_in_one_ui", __7cUIPairP9cUIScreenP8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Constructs a UI pair: the cUIThing constructor (cUIThing_cUIThing) with the screen and parent, cUIPair_vtbl, its tAttrPair (tAttrPair::tAttrPair), no entry or widget, and sets mActive (bit 1 of mAttr).
@@ -1825,7 +1825,7 @@ cUIPair::~cUIPair()
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIPair_getType__FPv);
+INCLUDE_ASM("ui/all_in_one_ui", getType__7cUIPair);
 #ifdef SKIP_ASM
 /**
  * Returns the UI type id of a pair.
@@ -1853,7 +1853,7 @@ tAttrPair::tAttrPair()
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIPair_getEntry);
+INCLUDE_ASM("ui/all_in_one_ui", getEntry__C7cUIPair);
 #ifdef SKIP_ASM
 /**
  * Returns the pair's entry (label) object (mpEntry).
@@ -1866,7 +1866,7 @@ cUIThing* cUIPair::getEntry() const
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIPair_setEntry);
+INCLUDE_ASM("ui/all_in_one_ui", setEntry__7cUIPairP8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Replaces the pair's entry object: destroys the old one through its virtual destructor (slot 1, flags 3) and stores
@@ -1882,7 +1882,7 @@ void cUIPair::setEntry(cUIThing* obj)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIPair_getWidget);
+INCLUDE_ASM("ui/all_in_one_ui", getWidget__C7cUIPair);
 #ifdef SKIP_ASM
 /**
  * Returns the pair's widget (value) object (mpWidget).
@@ -1895,7 +1895,7 @@ cUIThing* cUIPair::getWidget() const
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIPair_setWidget);
+INCLUDE_ASM("ui/all_in_one_ui", setWidget__7cUIPairP8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Replaces the pair's widget object: destroys the old one through its virtual destructor (slot 1, flags 3) and stores
@@ -1911,7 +1911,7 @@ void cUIPair::setWidget(cUIThing* obj)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIListBox_cUIListBox1);
+INCLUDE_ASM("ui/all_in_one_ui", cUIListBox1__10cUIListBox);
 #ifdef SKIP_ASM
 extern "C" void *__13tListBoxEntry(tListBoxEntry* arg0);
 
@@ -1968,12 +1968,12 @@ cUIListBox::~cUIListBox()
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIListBox_getType__FPv);
+INCLUDE_ASM("ui/all_in_one_ui", getType__10cUIListBox);
 #ifdef SKIP_ASM
 /**
  * Returns the UI type id of a list box object.
  *
- * Virtual slot 22, as for every cUIThing type (cUIIcon_getType returns 0x11).
+ * Virtual slot 22, as for every cUIThing type (cUIIcon::getType returns 0x11).
  *
  * @return always 0x12 (18)
  */
@@ -1984,7 +1984,7 @@ char cUIListBox::getType()
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIListBox_setFontIndex);
+INCLUDE_ASM("ui/all_in_one_ui", setFontIndex__10cUIListBoxUc);
 #ifdef SKIP_ASM
 /**
  * Sets the list box's font index (mAttrListBox bits 0-1, mFont) to the low two bits of @p font.
@@ -1997,7 +1997,7 @@ void cUIListBox::setFontIndex(unsigned char font)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIListBox_hasShadow);
+INCLUDE_ASM("ui/all_in_one_ui", hasShadow__C10cUIListBox);
 #ifdef SKIP_ASM
 /**
  * Returns whether the list box draws its text with a shadow (mAttrListBox bit 2, mShadow).
@@ -2011,7 +2011,7 @@ bool cUIListBox::hasShadow() const
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIListBox_setShadow);
+INCLUDE_ASM("ui/all_in_one_ui", setShadow__10cUIListBoxb);
 #ifdef SKIP_ASM
 /**
  * Sets the shadow flag (mShadow, bit 2 of mAttrListBox).
@@ -2025,7 +2025,7 @@ void cUIListBox::setShadow(bool enable)
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIListBox_getUseStaticColour);
+INCLUDE_ASM("ui/all_in_one_ui", getUseStaticColour__C10cUIListBox);
 #ifdef SKIP_ASM
 /**
  * Returns whether the list box uses its static colour (mAttrListBox bit 5, mStaticColour).
@@ -2039,7 +2039,7 @@ bool cUIListBox::getUseStaticColour() const
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIListBox_setUseStaticColour);
+INCLUDE_ASM("ui/all_in_one_ui", setUseStaticColour__10cUIListBoxb);
 #ifdef SKIP_ASM
 /**
  * Sets the static-colour flag (mStaticColour, bit 5 of mAttrListBox).
@@ -2053,7 +2053,7 @@ void cUIListBox::setUseStaticColour(bool enable)
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIListBox_isWrapping);
+INCLUDE_ASM("ui/all_in_one_ui", isWrapping__C10cUIListBox);
 #ifdef SKIP_ASM
 /**
  * Returns whether the list box wraps around at its ends: the cUIThing wrap flag (mAttr bit 7).
@@ -2066,7 +2066,7 @@ bool cUIListBox::isWrapping() const
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIListBox_setWrapping);
+INCLUDE_ASM("ui/all_in_one_ui", setWrapping__10cUIListBoxb);
 #ifdef SKIP_ASM
 /**
  * Sets the list box's wrap flag (cUIThing mAttr bit 7) to the low bit of @p enable.
@@ -2079,7 +2079,7 @@ void cUIListBox::setWrapping(bool enable)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIListBox_setShadowColour);
+INCLUDE_ASM("ui/all_in_one_ui", setShadowColour__10cUIListBoxP5tARGB);
 #ifdef SKIP_ASM
 /**
  * Copies @p in into mShadowColour.
@@ -2092,7 +2092,7 @@ void cUIListBox::setShadowColour(tARGB* in)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIListBox_setStaticColour);
+INCLUDE_ASM("ui/all_in_one_ui", setStaticColour__10cUIListBoxP5tARGB);
 #ifdef SKIP_ASM
 /**
  * Copies @p in into mStaticColour.
@@ -2105,7 +2105,7 @@ void cUIListBox::setStaticColour(tARGB* in)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIListBox_getCurrentEntryIndex);
+INCLUDE_ASM("ui/all_in_one_ui", getCurrentEntryIndex__C10cUIListBox);
 #ifdef SKIP_ASM
 /**
  * Returns the index of the list box's current entry (mCurrentEntry).
@@ -2118,7 +2118,7 @@ unsigned char cUIListBox::getCurrentEntryIndex() const
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIListBox_getNumEntries);
+INCLUDE_ASM("ui/all_in_one_ui", getNumEntries__10cUIListBox);
 #ifdef SKIP_ASM
 /**
  * Returns the number of entries in the list box (mNumEntries).
@@ -2168,7 +2168,7 @@ cUIState::cUIState()
 #endif /* RETAIL_VTABLES */
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIState_setHashName);
+INCLUDE_ASM("ui/all_in_one_ui", setHashName__8cUIStateUi);
 #ifdef SKIP_ASM
 /**
  * Sets the state's hash name (mHashName, the state id) to @p hashName.
@@ -2181,7 +2181,7 @@ void cUIState::setHashName(unsigned int hashName)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIState_getHashName);
+INCLUDE_ASM("ui/all_in_one_ui", getHashName__C8cUIState);
 #ifdef SKIP_ASM
 /**
  * Returns the state's hash name (mHashName, the state id).
@@ -2194,7 +2194,7 @@ int cUIState::getHashName() const
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIState_getEngine);
+INCLUDE_ASM("ui/all_in_one_ui", getEngine__8cUIState);
 #ifdef SKIP_ASM
 /**
  * Returns the UI engine that owns the state (mpEngine).
@@ -2207,7 +2207,7 @@ cUIEngine* cUIState::getEngine()
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIState_setCurrentCtrl);
+INCLUDE_ASM("ui/all_in_one_ui", setCurrentCtrl__8cUIStatec);
 #ifdef SKIP_ASM
 /**
  * Sets the state's current controller (mCurrentCtrl) to @p currentCtrl.
@@ -2220,7 +2220,7 @@ void cUIState::setCurrentCtrl(char currentCtrl)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIState_getCurrentCtrl);
+INCLUDE_ASM("ui/all_in_one_ui", getCurrentCtrl__8cUIState);
 #ifdef SKIP_ASM
 /**
  * Returns the state's current controller (mCurrentCtrl, sign-extended; -1 for none).
@@ -2233,7 +2233,7 @@ signed char cUIState::getCurrentCtrl()
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIState_setAllCtrlBits);
+INCLUDE_ASM("ui/all_in_one_ui", setAllCtrlBits__8cUIStateUc);
 #ifdef SKIP_ASM
 /**
  * Sets the state's whole controller bit mask (mCtrlBits) to @p ctrlBits.
@@ -2246,7 +2246,7 @@ void cUIState::setAllCtrlBits(unsigned char ctrlBits)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIState_getCtrlBitMask);
+INCLUDE_ASM("ui/all_in_one_ui", getCtrlBitMask__C8cUIState);
 #ifdef SKIP_ASM
 /**
  * Returns the state's controller bit mask (mCtrlBits).
@@ -2259,7 +2259,7 @@ unsigned char cUIState::getCtrlBitMask() const
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIState_getMiscData);
+INCLUDE_ASM("ui/all_in_one_ui", getMiscData__8cUIState);
 #ifdef SKIP_ASM
 /**
  * Returns the state's caller-defined data word (miMiscData).
@@ -2272,7 +2272,7 @@ int cUIState::getMiscData()
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIState_setMiscData);
+INCLUDE_ASM("ui/all_in_one_ui", setMiscData__8cUIStatei);
 #ifdef SKIP_ASM
 /**
  * Sets the state's caller-defined data word (miMiscData) to @p miscData.
@@ -2285,7 +2285,7 @@ void cUIState::setMiscData(int miscData)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIState_getMode);
+INCLUDE_ASM("ui/all_in_one_ui", getMode__C8cUIState);
 #ifdef SKIP_ASM
 /**
  * Returns the state's mode (mAttrState bits 8-13, read from byte +0x1D; the constructors start it at 2).
@@ -2298,7 +2298,7 @@ int cUIState::getMode() const
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIState_setMode);
+INCLUDE_ASM("ui/all_in_one_ui", setMode__8cUIStateUc);
 #ifdef SKIP_ASM
 /**
  * Sets the state's mode (mAttrState bits 8-13) to the low six bits of @p mode.
@@ -2311,7 +2311,7 @@ void cUIState::setMode(unsigned char mode)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIState_isFirstTime);
+INCLUDE_ASM("ui/all_in_one_ui", isFirstTime__C8cUIState);
 #ifdef SKIP_ASM
 /**
  * Returns the state's first-time flag (mAttrState bit 4).
@@ -2324,7 +2324,7 @@ int cUIState::isFirstTime() const
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIState_setFirstTime);
+INCLUDE_ASM("ui/all_in_one_ui", setFirstTime__8cUIStateb);
 #ifdef SKIP_ASM
 /**
  * Sets the state's first-time flag (mAttrState bit 4) to the low bit of @p firstTime.
@@ -2337,7 +2337,7 @@ void cUIState::setFirstTime(bool firstTime)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIState_isEnabled);
+INCLUDE_ASM("ui/all_in_one_ui", isEnabled__C8cUIState);
 #ifdef SKIP_ASM
 /**
  * Returns the state's enabled flag (mAttrState bit 5).
@@ -2350,7 +2350,7 @@ int cUIState::isEnabled() const
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIState_setEnabled);
+INCLUDE_ASM("ui/all_in_one_ui", setEnabled__8cUIStateb);
 #ifdef SKIP_ASM
 /**
  * Sets the state's enabled flag (mAttrState bit 5) to the low bit of @p enabled.
@@ -2363,7 +2363,7 @@ void cUIState::setEnabled(bool enabled)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIState_isPushCheck);
+INCLUDE_ASM("ui/all_in_one_ui", isPushCheck__C8cUIState);
 #ifdef SKIP_ASM
 /**
  * Returns the state's push-check flag (mAttrState bit 14).
@@ -2376,7 +2376,7 @@ int cUIState::isPushCheck() const
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIState_setPushCheck);
+INCLUDE_ASM("ui/all_in_one_ui", setPushCheck__8cUIStateb);
 #ifdef SKIP_ASM
 /**
  * Sets the state's push-check flag (mAttrState bit 14) to the low bit of @p pushCheck.
@@ -2389,7 +2389,7 @@ void cUIState::setPushCheck(bool pushCheck)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIState_isPopFloor);
+INCLUDE_ASM("ui/all_in_one_ui", isPopFloor__8cUIState);
 #ifdef SKIP_ASM
 /**
  * Returns the state's pop-floor flag (mAttrState bit 15).
@@ -2402,7 +2402,7 @@ int cUIState::isPopFloor()
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIState_setPopFloor);
+INCLUDE_ASM("ui/all_in_one_ui", setPopFloor__8cUIStatei);
 #ifdef SKIP_ASM
 /**
  * Sets the state's pop-floor flag (mAttrState bit 15) to the low bit of @p popFloor.
@@ -2415,7 +2415,7 @@ void cUIState::setPopFloor(int popFloor)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIState_isExplicit);
+INCLUDE_ASM("ui/all_in_one_ui", isExplicit__C8cUIState);
 #ifdef SKIP_ASM
 /**
  * Returns the state's explicit flag (mAttrState bit 6).
@@ -2428,7 +2428,7 @@ int cUIState::isExplicit() const
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIState_setExplicit);
+INCLUDE_ASM("ui/all_in_one_ui", setExplicit__8cUIStateb);
 #ifdef SKIP_ASM
 /**
  * Sets the state's explicit flag (mAttrState bit 6) to the low bit of @p isExplicit.
@@ -2441,7 +2441,7 @@ void cUIState::setExplicit(bool isExplicit)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIState_isPendingDelete);
+INCLUDE_ASM("ui/all_in_one_ui", isPendingDelete__C8cUIState);
 #ifdef SKIP_ASM
 /**
  * Returns the state's pending-delete flag (mAttrState bit 7).
@@ -2455,7 +2455,7 @@ int cUIState::isPendingDelete() const
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIState_setPendingDelete);
+INCLUDE_ASM("ui/all_in_one_ui", setPendingDelete__8cUIStateb);
 #ifdef SKIP_ASM
 /**
  * Sets the state's pending-delete flag (mAttrState bit 7) to the low bit of @p pendingDelete.
@@ -2468,7 +2468,7 @@ void cUIState::setPendingDelete(bool pendingDelete)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIState_hasPopup);
+INCLUDE_ASM("ui/all_in_one_ui", hasPopup__C8cUIState);
 #ifdef SKIP_ASM
 /**
  * Returns whether the state has a popup open: whether its 2-bit popup count (mAttrState bits 1-2) is non-zero.
@@ -2481,7 +2481,7 @@ bool cUIState::hasPopup() const
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIState_numPopup);
+INCLUDE_ASM("ui/all_in_one_ui", numPopup__C8cUIState);
 #ifdef SKIP_ASM
 /**
  * Returns the state's popup count (mAttrState bits 1-2, 0..3).
@@ -2494,7 +2494,7 @@ int cUIState::numPopup() const
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIState_setHasPopup);
+INCLUDE_ASM("ui/all_in_one_ui", setHasPopup__8cUIStateUc);
 #ifdef SKIP_ASM
 /**
  * Sets the state's popup count (mAttrState bits 1-2) to the low two bits of @p popupCount.
@@ -2507,7 +2507,7 @@ void cUIState::setHasPopup(unsigned char popupCount)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIState_incrementPopup);
+INCLUDE_ASM("ui/all_in_one_ui", incrementPopup__8cUIState);
 #ifdef SKIP_ASM
 struct sUIVecMode1C {
     unsigned int bit0 : 1;
@@ -2523,7 +2523,7 @@ void cUIState::incrementPopup()
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIState_decrementPopup);
+INCLUDE_ASM("ui/all_in_one_ui", decrementPopup__8cUIState);
 #ifdef SKIP_ASM
 /**
  * Decrements the state's popup count (mHasPopup, bits 1-2 of mAttrState) when it is non-zero.
@@ -2536,7 +2536,7 @@ void cUIState::decrementPopup()
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIState_isPopup);
+INCLUDE_ASM("ui/all_in_one_ui", isPopup__C8cUIState);
 #ifdef SKIP_ASM
 /**
  * Returns whether the state is a popup (mAttrState bit 0).
@@ -2549,7 +2549,7 @@ int cUIState::isPopup() const
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIState_setPopup);
+INCLUDE_ASM("ui/all_in_one_ui", setPopup__8cUIStateb);
 #ifdef SKIP_ASM
 /**
  * Sets the state's popup flag (mAttrState bit 0) to the low bit of @p isPopup.
@@ -2562,7 +2562,7 @@ void cUIState::setPopup(bool isPopup)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIState_isVisible);
+INCLUDE_ASM("ui/all_in_one_ui", isVisible__C8cUIState);
 #ifdef SKIP_ASM
 /**
  * Returns the state's visible flag (mAttrState bit 3).
@@ -2575,7 +2575,7 @@ int cUIState::isVisible() const
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIState_setVisible);
+INCLUDE_ASM("ui/all_in_one_ui", setVisible__8cUIStateb);
 #ifdef SKIP_ASM
 /**
  * Sets the state's visible flag (mAttrState bit 3) to the low bit of @p visible.
@@ -2589,7 +2589,7 @@ void cUIState::setVisible(bool visible)
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIState_onCreateScreen__FPv);
+INCLUDE_ASM("ui/all_in_one_ui", onCreateScreen__8cUIState);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the base cUIState's create-screen handler (vtable slot 4), which states override to set up their
@@ -2601,7 +2601,7 @@ void cUIState::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIState_onGainTransition__FPv);
+INCLUDE_ASM("ui/all_in_one_ui", onGainTransition__8cUIStateb);
 #ifdef SKIP_ASM
 /**
  * Does nothing for the base UI state's gain transition.
@@ -2615,7 +2615,7 @@ bool cUIState::onGainTransition(bool)
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIState_onInputBegin__FPv);
+INCLUDE_ASM("ui/all_in_one_ui", onInputBegin__8cUIStateP8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Default hook called before input is routed to a state's screens; does not consume it.
@@ -2629,7 +2629,7 @@ bool cUIState::onInputBegin(cUIInput*)
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIState_onLoseTransition__FPv);
+INCLUDE_ASM("ui/all_in_one_ui", onLoseTransition__8cUIState);
 #ifdef SKIP_ASM
 /**
  * Default hook for a state's losing-focus transition; reports nothing to play.
@@ -2643,7 +2643,7 @@ bool cUIState::onLoseTransition()
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIState_onLoseFocus__FPv);
+INCLUDE_ASM("ui/all_in_one_ui", onLoseFocus__8cUIStateP8cUIState);
 #ifdef SKIP_ASM
 /**
  * Default handler for a state losing focus; does nothing.
@@ -2654,7 +2654,7 @@ void cUIState::onLoseFocus(cUIState*)
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIState_onPreRender2D__FPv);
+INCLUDE_ASM("ui/all_in_one_ui", onPreRender2D__8cUIState);
 #ifdef SKIP_ASM
 /**
  * Default hook called before a state's screens are drawn; does nothing.
@@ -2665,7 +2665,7 @@ void cUIState::onPreRender2D()
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIState_onScreenEvent__FPv);
+INCLUDE_ASM("ui/all_in_one_ui", onScreenEvent__8cUIStateP9cUIScreenUi);
 #ifdef SKIP_ASM
 /**
  * Default handler for an event raised by one of a state's screens; does not handle it.
@@ -2679,7 +2679,7 @@ bool cUIState::onScreenEvent(cUIScreen*, unsigned int)
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIState_setParentState);
+INCLUDE_ASM("ui/all_in_one_ui", setParentState__8cUIStateP8cUIState);
 #ifdef SKIP_ASM
 /**
  * Sets the state's parent state (mpParentState) to @p parentState.
@@ -2692,7 +2692,7 @@ void cUIState::setParentState(cUIState* parentState)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIState_getParentState);
+INCLUDE_ASM("ui/all_in_one_ui", getParentState__8cUIState);
 #ifdef SKIP_ASM
 /**
  * Returns the state's parent state (mpParentState).
@@ -2705,7 +2705,7 @@ cUIState* cUIState::getParentState()
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIState_getScreen);
+INCLUDE_ASM("ui/all_in_one_ui", getScreen__8cUIState);
 #ifdef SKIP_ASM
 /**
  * Returns the state's screen (mpScreen).
@@ -2718,7 +2718,7 @@ cUIScreen* cUIState::getScreen()
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIState_setUserNum);
+INCLUDE_ASM("ui/all_in_one_ui", setUserNum__8cUIStatec);
 #ifdef SKIP_ASM
 /**
  * Sets the user (player) number the state belongs to (mUserNum) to @p userNum.
@@ -2731,7 +2731,7 @@ void cUIState::setUserNum(char userNum)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIState_getUserNum);
+INCLUDE_ASM("ui/all_in_one_ui", getUserNum__C8cUIState);
 #ifdef SKIP_ASM
 /**
  * Returns the user (player) number the state belongs to (mUserNum, sign-extended; -1 for none).
@@ -2745,7 +2745,7 @@ signed char cUIState::getUserNum() const
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIState_onPopupEvent__FPv);
+INCLUDE_ASM("ui/all_in_one_ui", onPopupEvent__8cUIStateP8cUIStateUi);
 #ifdef SKIP_ASM
 /**
  * Ignores popup events: the base UI state's onPopupEvent has an empty body.
@@ -2756,7 +2756,7 @@ void cUIState::onPopupEvent(cUIState*, unsigned int)
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIState_onWidgetCreate__FPv);
+INCLUDE_ASM("ui/all_in_one_ui", onWidgetCreate__8cUIStateP8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the base UI state's onWidgetCreate has an empty body.
@@ -2767,7 +2767,7 @@ void cUIState::onWidgetCreate(cUIThing*)
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIState_onWidgetEvent__FPv);
+INCLUDE_ASM("ui/all_in_one_ui", onWidgetEvent__8cUIStateP8cUIThingUi);
 #ifdef SKIP_ASM
 /**
  * Ignores widget events: the base UI state's onWidgetEvent has an empty body.
@@ -2778,7 +2778,7 @@ void cUIState::onWidgetEvent(cUIThing*, unsigned int)
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIState_onWidgetMenu__FPv);
+INCLUDE_ASM("ui/all_in_one_ui", onWidgetMenu__8cUIStateP7cUIMenuUiUi);
 #ifdef SKIP_ASM
 /**
  * Default handler for a menu widget event; returns the default result.
@@ -2792,7 +2792,7 @@ int cUIState::onWidgetMenu(cUIMenu*, unsigned int, unsigned int)
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIState_onWidgetPair__FPv);
+INCLUDE_ASM("ui/all_in_one_ui", onWidgetPair__8cUIStateP7cUIPairUi);
 #ifdef SKIP_ASM
 /**
  * Default handler for a pair widget event; returns the default result.
@@ -2806,7 +2806,7 @@ int cUIState::onWidgetPair(cUIPair*, unsigned int)
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIState_onWidgetListBox__FPv);
+INCLUDE_ASM("ui/all_in_one_ui", onWidgetListBox__8cUIStateP10cUIListBoxUi);
 #ifdef SKIP_ASM
 /**
  * Default handler for a list box widget event; returns the default result.
@@ -2820,7 +2820,7 @@ int cUIState::onWidgetListBox(cUIListBox*, unsigned int)
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIState_getData__FPv);
+INCLUDE_ASM("ui/all_in_one_ui", getData__8cUIStatei);
 #ifdef SKIP_ASM
 /**
  * Returns no data for the base UI state.
@@ -2834,7 +2834,7 @@ void* cUIState::getData(int)
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIState_handleEvent__FPv);
+INCLUDE_ASM("ui/all_in_one_ui", handleEvent__8cUIStateiPv);
 #ifdef SKIP_ASM
 /**
  * Handles no event for the base UI state and reports it as not handled.
@@ -2859,7 +2859,7 @@ cUIThread::~cUIThread()
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIScreen_cUIScreen1);
+INCLUDE_ASM("ui/all_in_one_ui", cUIScreen1__9cUIScreen);
 #ifdef SKIP_ASM
 extern "C" void* tAttrScreen_tAttrScreen(void* self);
 extern void* cUIScreen_vtbl_view[] __asm__("cUIScreen_vtbl");
@@ -2956,7 +2956,7 @@ cUIScreen::cUIScreen(cUIState* pState)
 #endif /* RETAIL_VTABLES */
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIScreen_getHashName);
+INCLUDE_ASM("ui/all_in_one_ui", getHashName__C9cUIScreen);
 #ifdef SKIP_ASM
 /**
  * Returns the screen's hash name: the first word of its screen record (mpScreenHeader).
@@ -2984,7 +2984,7 @@ extern "C" unsigned short *tAttrScreen_tAttrScreen1(unsigned short *attr) {
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIScreen_hasFocus);
+INCLUDE_ASM("ui/all_in_one_ui", hasFocus__C9cUIScreen);
 #ifdef SKIP_ASM
 /**
  * Returns whether the screen has focus (mAttrScreen bit 0).
@@ -2997,7 +2997,7 @@ int cUIScreen::hasFocus() const
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIScreen_setFocus);
+INCLUDE_ASM("ui/all_in_one_ui", setFocus__9cUIScreenb);
 #ifdef SKIP_ASM
 /**
  * Sets the screen's focus flag (mAttrScreen bit 0) to @p focused != 0.
@@ -3010,7 +3010,7 @@ void cUIScreen::setFocus(bool focused)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIScreen_rootGroupPushBack);
+INCLUDE_ASM("ui/all_in_one_ui", rootGroupPushBack__9cUIScreenP8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Appends a UI object to the screen's root group: cList_addToEnd__FP5cListP9cListNode on mRootGroup's child list
@@ -3037,7 +3037,7 @@ extern "C" int cUIScreen_getRootGroup(int screen) {
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIScreen_setVisible);
+INCLUDE_ASM("ui/all_in_one_ui", setVisible__9cUIScreenb);
 #ifdef SKIP_ASM
 /**
  * Shows or hides the screen through its root group's visible flag (bit 6 of +0x54).
@@ -3050,7 +3050,7 @@ void cUIScreen::setVisible(bool enable)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIScreen_isVisible);
+INCLUDE_ASM("ui/all_in_one_ui", isVisible__C9cUIScreen);
 #ifdef SKIP_ASM
 /**
  * Returns whether the screen is visible: the visible bit (bit 6) of its root group's mAttr (+0x54).
@@ -3063,7 +3063,7 @@ bool cUIScreen::isVisible() const
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIScreen_getEngine);
+INCLUDE_ASM("ui/all_in_one_ui", getEngine__9cUIScreen);
 #ifdef SKIP_ASM
 /**
  * Returns the UI engine of the screen's state (mpState's mpEngine).
@@ -3076,7 +3076,7 @@ cUIEngine* cUIScreen::getEngine()
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIScreen_getParentState);
+INCLUDE_ASM("ui/all_in_one_ui", getParentState__9cUIScreen);
 #ifdef SKIP_ASM
 /**
  * Returns the state that owns the screen (mpState).
@@ -3089,13 +3089,13 @@ cUIState* cUIScreen::getParentState()
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIText_cUIText1);
+INCLUDE_ASM("ui/all_in_one_ui", cUIText1__7cUIText);
 #ifdef SKIP_ASM
 /**
  * Constructs a cUIText with no screen or parent: runs cUIThing_cUIThing(this, 0, 0), stores cUIText_vtbl and constructs
  * the tAttrText word mAttrText (+0x74) with tAttrText_tAttrText.
  *
- * Unlike cUIText_cUIText it leaves the colours and the string members unset. Nothing in retail calls it.
+ * Unlike cUIText::cUIText it leaves the colours and the string members unset. Nothing in retail calls it.
  *
  * @return the object
  */
@@ -3137,12 +3137,12 @@ cUIText::~cUIText()
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIText_getType__FPv);
+INCLUDE_ASM("ui/all_in_one_ui", getType__7cUIText);
 #ifdef SKIP_ASM
 /**
  * Returns the UI type id of a text object.
  *
- * Virtual slot 22, as for every cUIThing type (cUIIcon_getType returns 0x11).
+ * Virtual slot 22, as for every cUIThing type (cUIIcon::getType returns 0x11).
  *
  * @return always 0x17 (23)
  */
@@ -3153,7 +3153,7 @@ char cUIText::getType()
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIText_setFontIndex);
+INCLUDE_ASM("ui/all_in_one_ui", setFontIndex__7cUITextUc);
 #ifdef SKIP_ASM
 /**
  * Sets the text's font index (mAttrText bits 0-1, mFont) to the low two bits of @p fontIndex.
@@ -3166,7 +3166,7 @@ void cUIText::setFontIndex(unsigned char fontIndex)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIText_hasShadow);
+INCLUDE_ASM("ui/all_in_one_ui", hasShadow__C7cUIText);
 #ifdef SKIP_ASM
 /**
  * Returns whether the text is drawn with a shadow (mAttrText bit 2, mShadow).
@@ -3179,7 +3179,7 @@ bool cUIText::hasShadow() const
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIText_isUnicode);
+INCLUDE_ASM("ui/all_in_one_ui", isUnicode__C7cUIText);
 #ifdef SKIP_ASM
 /**
  * Returns whether the text holds a Unicode (UCS-2) string (mAttrText bit 3, mUnicode).
@@ -3192,10 +3192,10 @@ bool cUIText::isUnicode() const
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIText_getUseStaticColour);
+INCLUDE_ASM("ui/all_in_one_ui", getUseStaticColour__C7cUIText);
 #ifdef SKIP_ASM
 /**
- * Returns whether the text uses its static colour (mAttrText bit 4), which cUIText_render2D applies when the thing is
+ * Returns whether the text uses its static colour (mAttrText bit 4), which cUIText::render2D applies when the thing is
  * static.
  *
  * @return 1 when set, else 0
@@ -3206,11 +3206,11 @@ bool cUIText::getUseStaticColour() const
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIText_getUseDisabledColour);
+INCLUDE_ASM("ui/all_in_one_ui", getUseDisabledColour__C7cUIText);
 #ifdef SKIP_ASM
 /**
- * Returns whether the text uses its disabled colour (mAttrText bit 5), which cUIText_render2D applies when the thing is
- * not enabled.
+ * Returns whether the text uses its disabled colour (mAttrText bit 5), which cUIText::render2D applies when the thing
+ * is not enabled.
  *
  * @return 1 when set, else 0
  */
@@ -3220,7 +3220,7 @@ bool cUIText::getUseDisabledColour() const
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIText_isEllipses);
+INCLUDE_ASM("ui/all_in_one_ui", isEllipses__C7cUIText);
 #ifdef SKIP_ASM
 /**
  * Returns the text's ellipses flag (mAttrText bit 6).
@@ -3234,7 +3234,7 @@ bool cUIText::isEllipses() const
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIText_setShadow);
+INCLUDE_ASM("ui/all_in_one_ui", setShadow__7cUITextb);
 #ifdef SKIP_ASM
 /**
  * Sets or clears bit 2 of a text object's attributes (+0x74): whether the text draws a drop shadow.
@@ -3248,7 +3248,7 @@ void cUIText::setShadow(bool enable)
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIText_setUnicode);
+INCLUDE_ASM("ui/all_in_one_ui", setUnicode__7cUITextb);
 #ifdef SKIP_ASM
 /**
  * Sets or clears bit 3 of a text object's attributes (+0x74): whether the text holds a Unicode string.
@@ -3262,7 +3262,7 @@ void cUIText::setUnicode(bool enable)
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIText_setUseStaticColour);
+INCLUDE_ASM("ui/all_in_one_ui", setUseStaticColour__7cUITexti);
 #ifdef SKIP_ASM
 /**
  * Sets or clears bit 4 of a text object's attributes (+0x74): whether the text uses its static colour while
@@ -3277,7 +3277,7 @@ void cUIText::setUseStaticColour(int enable)
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIText_setUseDisabledColour);
+INCLUDE_ASM("ui/all_in_one_ui", setUseDisabledColour__7cUITextb);
 #ifdef SKIP_ASM
 /**
  * Sets or clears bit 5 of a text object's attributes (+0x74): whether the text uses its disabled colour while
@@ -3292,7 +3292,7 @@ void cUIText::setUseDisabledColour(bool enable)
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIText_setEllipses);
+INCLUDE_ASM("ui/all_in_one_ui", setEllipses__7cUITextb);
 #ifdef SKIP_ASM
 /**
  * Sets or clears bit 6 of a text object's attributes (+0x74): whether the text draws only its first line
@@ -3307,7 +3307,7 @@ void cUIText::setEllipses(bool enable)
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIText_setShadowColour);
+INCLUDE_ASM("ui/all_in_one_ui", setShadowColour__7cUITextP5tARGB);
 #ifdef SKIP_ASM
 /**
  * Copies @p in into mShadowColour.
@@ -3320,7 +3320,7 @@ void cUIText::setShadowColour(tARGB* in)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIText_setStaticColour);
+INCLUDE_ASM("ui/all_in_one_ui", setStaticColour__7cUITextP5tARGB);
 #ifdef SKIP_ASM
 /**
  * Copies @p in into mStaticColour.
@@ -3333,7 +3333,7 @@ void cUIText::setStaticColour(tARGB* in)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIText_getStringID);
+INCLUDE_ASM("ui/all_in_one_ui", getStringID__C7cUIText);
 #ifdef SKIP_ASM
 /**
  * Returns the text's string-table id (mStringID; 0 when the text was set directly).
@@ -3346,7 +3346,7 @@ int cUIText::getStringID() const
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIScrollBar_cUIScrollBar1);
+INCLUDE_ASM("ui/all_in_one_ui", cUIScrollBar1__12cUIScrollBar);
 #ifdef SKIP_ASM
 /**
  * Constructs a cUIScrollBar with no screen or parent: runs cUIThing_cUIThing(this, 0, 0) and stores cUIScrollBar_vtbl;
@@ -3376,7 +3376,7 @@ cUIScrollBar::cUIScrollBar() : cUIThing(0, 0)
 }
 #endif /* !RETAIL_VTABLES */
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIScrollBar_cUIScrollBar);
+INCLUDE_ASM("ui/all_in_one_ui", __12cUIScrollBarP9cUIScreenP8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Constructs a UI scroll bar: the cUIThing constructor (cUIThing_cUIThing) with the screen and parent,
@@ -3403,12 +3403,12 @@ cUIScrollBar::cUIScrollBar(cUIScreen* pScreen, cUIThing* pParent) : cUIThing(pSc
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIScrollBar_getType__FPv);
+INCLUDE_ASM("ui/all_in_one_ui", getType__12cUIScrollBar);
 #ifdef SKIP_ASM
 /**
  * Returns the UI type id of a scroll bar object.
  *
- * Virtual slot 22, as for every cUIThing type (cUIIcon_getType returns 0x11).
+ * Virtual slot 22, as for every cUIThing type (cUIIcon::getType returns 0x11).
  *
  * @return always 0x21 (33)
  */
@@ -3419,7 +3419,7 @@ char cUIScrollBar::getType()
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIScrollBar_setBackgroundObject);
+INCLUDE_ASM("ui/all_in_one_ui", setBackgroundObject__12cUIScrollBarP8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Sets the scroll bar's background object (mpObjBackground) to @p background.
@@ -3432,7 +3432,7 @@ void cUIScrollBar::setBackgroundObject(cUIThing* background)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIScrollBar_setKnobObject);
+INCLUDE_ASM("ui/all_in_one_ui", setKnobObject__12cUIScrollBarP8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Sets the scroll bar's knob object (mpObjKnob) to @p knob.
@@ -3445,7 +3445,7 @@ void cUIScrollBar::setKnobObject(cUIThing* knob)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIScrollBar_setUpArrowObject);
+INCLUDE_ASM("ui/all_in_one_ui", setUpArrowObject__12cUIScrollBarP8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Sets the scroll bar's up-arrow object (mpUpArrow) to @p upArrow.
@@ -3458,7 +3458,7 @@ void cUIScrollBar::setUpArrowObject(cUIThing* upArrow)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIScrollBar_setDownArrowObject);
+INCLUDE_ASM("ui/all_in_one_ui", setDownArrowObject__12cUIScrollBarP8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Sets the scroll bar's down-arrow object (mpDownArrow) to @p downArrow.
@@ -3471,7 +3471,7 @@ void cUIScrollBar::setDownArrowObject(cUIThing* downArrow)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIScrollBar_setHideOnEmpty);
+INCLUDE_ASM("ui/all_in_one_ui", setHideOnEmpty__12cUIScrollBarP8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Sets the object the scroll bar hides when there is nothing to scroll (mpHideOnEmpty) to @p hideOnEmpty.
@@ -3484,7 +3484,7 @@ void cUIScrollBar::setHideOnEmpty(cUIThing* hideOnEmpty)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIScrollBar_setHideState);
+INCLUDE_ASM("ui/all_in_one_ui", setHideState__12cUIScrollBari);
 #ifdef SKIP_ASM
 /**
  * Sets the scroll bar's hide mode (meHideState) to @p hideState.
@@ -3497,7 +3497,7 @@ void cUIScrollBar::setHideState(int hideState)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIScrollBar_setUpAnimationName);
+INCLUDE_ASM("ui/all_in_one_ui", setUpAnimationName__12cUIScrollBarPc);
 #ifdef SKIP_ASM
 /**
  * Copies @p str into the scroll bar's up-animation name (mszUpAnimation, 25 bytes); a name of 25 or more characters is
@@ -3515,7 +3515,7 @@ void cUIScrollBar::setUpAnimationName(char* str)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIScrollBar_setDownAnimationName);
+INCLUDE_ASM("ui/all_in_one_ui", setDownAnimationName__12cUIScrollBarPc);
 #ifdef SKIP_ASM
 /**
  * Copies @p str into the scroll bar's down-animation name (mszDownAnimation, 25 bytes); a name of 25 or more characters
@@ -3533,7 +3533,7 @@ void cUIScrollBar::setDownAnimationName(char* str)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIScrollBar_getValue);
+INCLUDE_ASM("ui/all_in_one_ui", getValue__12cUIScrollBar);
 #ifdef SKIP_ASM
 /**
  * Returns the scroll bar's current position (mValue).
@@ -3546,7 +3546,7 @@ int cUIScrollBar::getValue()
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIProgress_cUIProgress1);
+INCLUDE_ASM("ui/all_in_one_ui", cUIProgress1__11cUIProgress);
 #ifdef SKIP_ASM
 /**
  * Constructs a cUIProgress with no screen or parent: runs cUIThing_cUIThing(this, 0, 0) and stores cUIProgress_vtbl; no
@@ -3576,7 +3576,7 @@ cUIProgress::cUIProgress() : cUIThing(0, 0)
 }
 #endif /* !RETAIL_VTABLES */
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIProgress_cUIProgress);
+INCLUDE_ASM("ui/all_in_one_ui", __11cUIProgressP9cUIScreenP8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Constructs a UI progress bar: the cUIThing constructor (cUIThing_cUIThing) with the screen and parent,
@@ -3596,7 +3596,7 @@ cUIProgress::cUIProgress(cUIScreen* pScreen, cUIThing* pParent) : cUIThing(pScre
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIProgress_getType__FPv);
+INCLUDE_ASM("ui/all_in_one_ui", getType__11cUIProgress);
 #ifdef SKIP_ASM
 /**
  * Returns the UI type id of a progress bar.
@@ -3610,7 +3610,7 @@ char cUIProgress::getType()
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIProgress_setBackgroundObject);
+INCLUDE_ASM("ui/all_in_one_ui", setBackgroundObject__11cUIProgressP8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Sets the progress bar's background object (mpObjBackground) to @p background.
@@ -3623,7 +3623,7 @@ void cUIProgress::setBackgroundObject(cUIThing* background)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIProgress_setKnobObject);
+INCLUDE_ASM("ui/all_in_one_ui", setKnobObject__11cUIProgressP8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Sets the progress bar's knob object (mpObjKnob) to @p knob.
@@ -3636,7 +3636,7 @@ void cUIProgress::setKnobObject(cUIThing* knob)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIProgress_getValue);
+INCLUDE_ASM("ui/all_in_one_ui", getValue__C11cUIProgress);
 #ifdef SKIP_ASM
 /**
  * Returns the progress bar's value (mValue).
@@ -3649,7 +3649,7 @@ int cUIProgress::getValue() const
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIProgress_setNumValues);
+INCLUDE_ASM("ui/all_in_one_ui", setNumValues__11cUIProgressi);
 #ifdef SKIP_ASM
 /**
  * Sets the progress bar's number of steps (mNumValues) to @p numValues.
@@ -3662,7 +3662,7 @@ void cUIProgress::setNumValues(int numValues)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUISlider_cUISlider1);
+INCLUDE_ASM("ui/all_in_one_ui", cUISlider1__9cUISlider);
 #ifdef SKIP_ASM
 /**
  * Constructs a cUISlider with no screen or parent: runs cUIThing_cUIThing(this, 0, 0) and stores cUISlider_vtbl; no
@@ -3692,7 +3692,7 @@ cUISlider::cUISlider() : cUIThing(0, 0)
 }
 #endif /* !RETAIL_VTABLES */
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUISlider_cUISlider);
+INCLUDE_ASM("ui/all_in_one_ui", __9cUISliderP9cUIScreenP8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Constructs a UI slider: the cUIThing constructor (cUIThing_cUIThing) with the screen and parent, cUISlider_vtbl, mValue, mNumValues, mStartPixel and mBackWidth 0, no background or knob.
@@ -3712,7 +3712,7 @@ cUISlider::cUISlider(cUIScreen* pScreen, cUIThing* pParent) : cUIThing(pScreen, 
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUISlider_getType__FPv);
+INCLUDE_ASM("ui/all_in_one_ui", getType__9cUISlider);
 #ifdef SKIP_ASM
 /**
  * Returns 22, the UI object type of a slider (cUISlider vtable slot 21).
@@ -3726,7 +3726,7 @@ char cUISlider::getType()
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUISlider_getValue);
+INCLUDE_ASM("ui/all_in_one_ui", getValue__C9cUISlider);
 #ifdef SKIP_ASM
 /**
  * Returns the slider's value (mValue).
@@ -3739,7 +3739,7 @@ int cUISlider::getValue() const
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUISlider_setValue);
+INCLUDE_ASM("ui/all_in_one_ui", setValue__9cUISlideri);
 #ifdef SKIP_ASM
 /**
  * Sets the slider's value (mValue) to @p value, with no range check.
@@ -3752,7 +3752,7 @@ void cUISlider::setValue(int value)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUISlider_setNumValues);
+INCLUDE_ASM("ui/all_in_one_ui", setNumValues__9cUISlideri);
 #ifdef SKIP_ASM
 /**
  * Sets the slider's number of steps (mNumValues) to @p numValues.
@@ -3765,7 +3765,7 @@ void cUISlider::setNumValues(int numValues)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUISlider_setBackgroundObject);
+INCLUDE_ASM("ui/all_in_one_ui", setBackgroundObject__9cUISliderP8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Sets the slider's background object (mpObjBackground) to @p background.
@@ -3778,7 +3778,7 @@ void cUISlider::setBackgroundObject(cUIThing* background)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUISlider_setKnobObject);
+INCLUDE_ASM("ui/all_in_one_ui", setKnobObject__9cUISliderP8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Sets the slider's knob object (mpObjKnob) to @p knob.
@@ -3791,7 +3791,7 @@ void cUISlider::setKnobObject(cUIThing* knob)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUITextScroll_cUITextScroll1);
+INCLUDE_ASM("ui/all_in_one_ui", cUITextScroll1__13cUITextScroll);
 #ifdef SKIP_ASM
 /**
  * Constructs a cUITextScroll with no screen or parent: runs cUIThing_cUIThing(this, 0, 0), stores cUITextScroll_vtbl,
@@ -3835,7 +3835,7 @@ INCLUDE_ASM("ui/all_in_one_ui", cUITextScroll__cUITextScroll);
 extern "C" void* cUIThing__cUIThing_dtor(void* self, int flags) __asm__("_$_8cUIThing");
 
 /**
- * Destroys a text scroll: frees its text buffer (cUITextScroll_clearBuffer), destroys mList with its end and start nodes, then
+ * Destroys a text scroll: frees its text buffer (cUITextScroll::clearBuffer), destroys mList with its end and start nodes, then
  * runs the cUIThing destructor.
  *
  * @param flags  g++ destructor flags; bit 0 set frees the object (handled by the cUIThing destructor)
@@ -3866,12 +3866,12 @@ cUITextScroll::~cUITextScroll()
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUITextScroll_getType__FPv);
+INCLUDE_ASM("ui/all_in_one_ui", getType__13cUITextScroll);
 #ifdef SKIP_ASM
 /**
  * Returns the UI type id of a scrolling text object.
  *
- * Virtual slot 22, as for every cUIThing type (cUIIcon_getType returns 0x11).
+ * Virtual slot 22, as for every cUIThing type (cUIIcon::getType returns 0x11).
  *
  * @return always 0x20 (32)
  */
@@ -3882,7 +3882,7 @@ char cUITextScroll::getType()
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUITextScroll_setFontIndex);
+INCLUDE_ASM("ui/all_in_one_ui", setFontIndex__13cUITextScrollUc);
 #ifdef SKIP_ASM
 /**
  * Sets the text scroll's font index (mAttrTextScroll bits 1-2, mFont) to the low two bits of @p font.
@@ -3895,7 +3895,7 @@ void cUITextScroll::setFontIndex(unsigned char font)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUITextScroll_hasShadow);
+INCLUDE_ASM("ui/all_in_one_ui", hasShadow__C13cUITextScroll);
 #ifdef SKIP_ASM
 /**
  * Returns whether the text scroll draws its text with a shadow (mAttrTextScroll bit 3, mShadow).
@@ -3908,7 +3908,7 @@ bool cUITextScroll::hasShadow() const
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUITextScroll_isUnicode);
+INCLUDE_ASM("ui/all_in_one_ui", isUnicode__C13cUITextScroll);
 #ifdef SKIP_ASM
 /**
  * Returns whether the text scroll's lines are Unicode (mAttrTextScroll bit 4, mUnicode).
@@ -3922,7 +3922,7 @@ bool cUITextScroll::isUnicode() const
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUITextScroll_setShadow);
+INCLUDE_ASM("ui/all_in_one_ui", setShadow__13cUITextScrollb);
 #ifdef SKIP_ASM
 /**
  * Sets the shadow flag (mShadow, bit 3 of mAttrTextScroll).
@@ -3936,7 +3936,7 @@ void cUITextScroll::setShadow(bool enable)
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUITextScroll_setUnicode);
+INCLUDE_ASM("ui/all_in_one_ui", setUnicode__13cUITextScrollb);
 #ifdef SKIP_ASM
 /**
  * Sets the Unicode flag (mUnicode, bit 4 of mAttrTextScroll).
@@ -3950,7 +3950,7 @@ void cUITextScroll::setUnicode(bool enable)
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUITextScroll_setShadowColour);
+INCLUDE_ASM("ui/all_in_one_ui", setShadowColour__13cUITextScrollP5tARGB);
 #ifdef SKIP_ASM
 /**
  * Copies @p in into mShadowColour.
@@ -3963,7 +3963,7 @@ void cUITextScroll::setShadowColour(tARGB* in)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUITextScroll_first);
+INCLUDE_ASM("ui/all_in_one_ui", first__13cUITextScroll);
 #ifdef SKIP_ASM
 /**
  * Returns the text scroll's first line object: cList_first__FP5cList on its list mList (+0x8C).
@@ -3976,7 +3976,7 @@ cListNode* cUITextScroll::first()
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUITextScroll_last);
+INCLUDE_ASM("ui/all_in_one_ui", last__13cUITextScroll);
 #ifdef SKIP_ASM
 /**
  * Returns the text scroll's last line object: cList_last (the list's last node) on its list mList (+0x8C).
@@ -3989,7 +3989,7 @@ int* cUITextScroll::last()
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUITextScroll_getByIndex);
+INCLUDE_ASM("ui/all_in_one_ui", getByIndex__13cUITextScrolli);
 #ifdef SKIP_ASM
 /**
  * Returns the text scroll's line object at an index: cList_getByIndex on its list mList (+0x8C).
@@ -4003,7 +4003,7 @@ cListNode* cUITextScroll::getByIndex(int index)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUITextScroll_addToFront);
+INCLUDE_ASM("ui/all_in_one_ui", addToFront__13cUITextScrollP9cListNode);
 #ifdef SKIP_ASM
 /**
  * Links a node at the front of the text scroll's list: cList_addToFront__FP5cListP9cListNode on mList (+0x8C).
@@ -4016,7 +4016,7 @@ void cUITextScroll::addToFront(cListNode* node)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUITextScroll_addToEnd);
+INCLUDE_ASM("ui/all_in_one_ui", addToEnd__13cUITextScrollP9cListNode);
 #ifdef SKIP_ASM
 /**
  * Links a node at the end of the text scroll's list: cList_addToEnd__FP5cListP9cListNode on mList (+0x8C).
@@ -4029,7 +4029,7 @@ void cUITextScroll::addToEnd(cListNode* node)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUITextScroll_setChatWindowMode);
+INCLUDE_ASM("ui/all_in_one_ui", setChatWindowMode__13cUITextScroll);
 #ifdef SKIP_ASM
 /**
  * Puts the text scroll into chat-window mode: sets mAttrTextScroll bit 0 (mMode). There is no way here to clear it.
@@ -4041,7 +4041,7 @@ void cUITextScroll::setChatWindowMode()
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUITextScroll_isChatWindowMode);
+INCLUDE_ASM("ui/all_in_one_ui", isChatWindowMode__C13cUITextScroll);
 #ifdef SKIP_ASM
 /**
  * Returns whether the text scroll is in chat-window mode (mAttrTextScroll bit 0, mMode).
@@ -4054,10 +4054,10 @@ bool cUITextScroll::isChatWindowMode() const
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUITextScroll_setSelectedColour);
+INCLUDE_ASM("ui/all_in_one_ui", setSelectedColour__13cUITextScrollP5tARGB);
 #ifdef SKIP_ASM
 /**
- * Copies the colour @p in into the text scroll's selected-line colour (mSelectedColour), which cUITextScroll_render2D
+ * Copies the colour @p in into the text scroll's selected-line colour (mSelectedColour), which cUITextScroll::render2D
  * uses for the selected line.
  *
  * @param in  the colour (a, r, g, b)
@@ -4068,7 +4068,7 @@ void cUITextScroll::setSelectedColour(tARGB* in)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUITextScroll_setScrollBar);
+INCLUDE_ASM("ui/all_in_one_ui", setScrollBar__13cUITextScrollP8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Sets the scroll bar the text scroll drives (mpScrollBar) to @p scrollBar.
@@ -4081,7 +4081,7 @@ void cUITextScroll::setScrollBar(cUIThing* scrollBar)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUITextScroll_setLineOffset);
+INCLUDE_ASM("ui/all_in_one_ui", setLineOffset__13cUITextScrolls);
 #ifdef SKIP_ASM
 /**
  * Sets the text scroll's first visible line (mLinesOffset) to @p linesOffset.
@@ -4094,7 +4094,7 @@ void cUITextScroll::setLineOffset(short linesOffset)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUITextScroll_getLineOffset);
+INCLUDE_ASM("ui/all_in_one_ui", getLineOffset__13cUITextScroll);
 #ifdef SKIP_ASM
 /**
  * Returns the text scroll's first visible line (mLinesOffset).
@@ -4107,7 +4107,7 @@ unsigned short cUITextScroll::getLineOffset()
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUITextScroll_getLineSize);
+INCLUDE_ASM("ui/all_in_one_ui", getLineSize__13cUITextScroll);
 #ifdef SKIP_ASM
 /**
  * Returns the number of lines in the text scroll (mLineSize).
@@ -4120,7 +4120,7 @@ unsigned short cUITextScroll::getLineSize()
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUITextScroll_setSelectedIndex);
+INCLUDE_ASM("ui/all_in_one_ui", setSelectedIndex__13cUITextScrolls);
 #ifdef SKIP_ASM
 /**
  * Sets the text scroll's selected line (mSelectedIndex) to @p selectedIndex.
@@ -4133,7 +4133,7 @@ void cUITextScroll::setSelectedIndex(short selectedIndex)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUITextScroll_getSelectedIndex);
+INCLUDE_ASM("ui/all_in_one_ui", getSelectedIndex__13cUITextScroll);
 #ifdef SKIP_ASM
 /**
  * Returns the text scroll's selected line (mSelectedIndex).
@@ -4146,7 +4146,7 @@ unsigned short cUITextScroll::getSelectedIndex()
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIVector_cUIVector1);
+INCLUDE_ASM("ui/all_in_one_ui", cUIVector1__9cUIVector);
 #ifdef SKIP_ASM
 extern "C" void* __11tAttrVector(tAttrVector* p);
 
@@ -4182,7 +4182,7 @@ cUIVector::cUIVector() : cUIThing(0, 0)
 #endif /* !RETAIL_VTABLES */
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cUIVector_getType__FPv);
+INCLUDE_ASM("ui/all_in_one_ui", getType__9cUIVector);
 #ifdef SKIP_ASM
 /**
  * Returns the UI type id of a vector.
@@ -4228,7 +4228,7 @@ INCLUDE_ASM("ui/all_in_one_ui", tAttrListBox_tAttrListBox);
  * Constructs a cUIListBox's tAttrListBox byte and returns it: sets mShadow (bit 2) and clears mFont (bits 0-1),
  * mUnicode (bit 3), mCallback (bit 4) and mStaticColour (bit 5); bits 6-7 are kept.
  *
- * cUIListBox_cUIListBox1 runs it on mAttrListBox (+0x74).
+ * cUIListBox::cUIListBox1 runs it on mAttrListBox (+0x74).
  *
  * @param attr  the tAttrListBox (cUIListBox + 0x74)
  * @return @p attr
@@ -4245,7 +4245,7 @@ INCLUDE_ASM("ui/all_in_one_ui", __13tListBoxEntry);
  * Constructs one list-box entry (tListBoxEntry, 0x14 bytes) and returns it: zeroes mStringID, mpString, mpAsciiString,
  * mpData and the byte mUnicodeBufferSize.
  *
- * cUIListBox_cUIListBox1 runs it on each of a cUIListBox's 32 mpEntries.
+ * cUIListBox::cUIListBox1 runs it on each of a cUIListBox's 32 mpEntries.
  */
 tListBoxEntry::tListBoxEntry()
 {
@@ -4277,7 +4277,7 @@ INCLUDE_ASM("ui/all_in_one_ui", tAttrText_tAttrText);
  * Constructs a cUIText's tAttrText byte and returns it: sets mShadow (bit 2) and clears mUnicode (bit 3), mStaticColour
  * (bit 4), mDisabledColour (bit 5) and mEllipses (bit 6); the font index (bits 0-1) and bit 7 are kept.
  *
- * cUIText_cUIText1 runs it on mAttrText (+0x74).
+ * cUIText::cUIText1 runs it on mAttrText (+0x74).
  *
  * @param attr  the tAttrText (cUIText + 0x74)
  * @return @p attr
@@ -4294,7 +4294,7 @@ INCLUDE_ASM("ui/all_in_one_ui", tAttrTextScroll_tAttrTextScroll);
  * Constructs a cUITextScroll's tAttrTextScroll byte and returns it: clears mMode (bit 0), mShadow (bit 3), mUnicode
  * (bit 4) and mStaticColour (bit 5); the font index (bits 1-2) and bits 6-7 are kept.
  *
- * cUITextScroll_cUITextScroll1 runs it on mAttrTextScroll (+0x74).
+ * cUITextScroll::cUITextScroll1 runs it on mAttrTextScroll (+0x74).
  *
  * @param attr  the tAttrTextScroll (cUITextScroll + 0x74)
  * @return @p attr
@@ -4311,7 +4311,7 @@ INCLUDE_ASM("ui/all_in_one_ui", __11tAttrVector);
  * Constructs a cUIVector's tAttrVector word and returns it: clears mFill (bit 0), mLoop (bit 1) and the 15-bit vertex
  * count mNumVertices (bits 17-31); the triangle count (bits 2-16) is left as it was.
  *
- * cUIVector_cUIVector1 runs it on mAttrVector (+0x74).
+ * cUIVector::cUIVector1 runs it on mAttrVector (+0x74).
  */
 tAttrVector::tAttrVector()
 {

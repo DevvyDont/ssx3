@@ -184,7 +184,7 @@ static inline cUIText* getObj_DF40(cUIState* self, char* name)
  * through the buffer at +0x230). An empty slot (no cPS2MemCard_HasFileName, not cPS2MemCard_IsFileSlotDisabled) on a
  * formatted card (slot 55) is live only if it is the first such one; later empty ones are static. A slot with a save is
  * live when the device is usable (slot 54) and the slot is not disabled; anything else is static. Static means
- * setStatic(1) and vtable slot 25 (cUIText_setUseStaticColour) 1. "arrw_left_b" / "arrw_right_b" are shown when
+ * setStatic(1) and vtable slot 25 (cUIText::setUseStaticColour) 1. "arrw_left_b" / "arrw_right_b" are shown when
  * cFEMemCard::checkNextAvailableDevice finds a device that way. When the display state (+0x214) is not 3, all four
  * slots end up static with the normal colour.
  */

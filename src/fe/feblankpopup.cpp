@@ -82,7 +82,7 @@ INCLUDE_ASM("fe/feblankpopup", onCreateScreen__13cFEBlankPopup);
 #ifdef SKIP_ASM
 /**
  * Creates the popup's screen: adds the "Blank" screen (cUIEngine_addScreenByHashName with its hash) to mpEngine, stores
- * it in mpScreen and plays it from frame 0 (cUIScreen_playFrame).
+ * it in mpScreen and plays it from frame 0 (cUIScreen::playFrame).
  */
 void cFEBlankPopup::onCreateScreen()
 {

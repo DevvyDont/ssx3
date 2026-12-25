@@ -29,13 +29,13 @@ cUIProgress::~cUIProgress()
 #endif
 
 //100%
-INCLUDE_ASM("ui/uiprogress", cUIProgress_setUIData);
+INCLUDE_ASM("ui/uiprogress", setUIData__11cUIProgressP13tUIBaseObject);
 #ifdef SKIP_ASM
 /**
  * Sets up a progress bar from its UI data, then sets its default range.
  *
  * Runs the base cUIThing::setUIData(), then stores 10 at 0x80 (the full-scale value that the bar setter
- * cUIProgress_setValue() divides by) and 100 at 0x84.
+ * cUIProgress::setValue() divides by) and 100 at 0x84.
  *
  * @param pObj  the object's screen-data record (On Tour tUIBaseObject* pObj)
  */
@@ -48,7 +48,7 @@ void cUIProgress::setUIData(tUIBaseObject* pObj)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uiprogress", cUIProgress_render2D);
+INCLUDE_ASM("ui/uiprogress", render2D__11cUIProgressff);
 #ifdef SKIP_ASM
 /**
  * Draws a progress bar's two widgets (when both exist) at its position plus the given offset.
@@ -70,7 +70,7 @@ void cUIProgress::render2D(float x, float y)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uiprogress", cUIProgress_update);
+INCLUDE_ASM("ui/uiprogress", update__11cUIProgressUs);
 #ifdef SKIP_ASM
 /**
  * Updates the progress bar's own animation for a frame, then its two widgets.
@@ -95,7 +95,7 @@ void cUIProgress::update(unsigned short ev)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uiprogress", cUIProgress_setValue);
+INCLUDE_ASM("ui/uiprogress", setValue__11cUIProgressi);
 #ifdef SKIP_ASM
 /**
  * Sets the progress value and resizes the knob to match (On Tour setValue(int value)).

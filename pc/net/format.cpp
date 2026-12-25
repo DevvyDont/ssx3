@@ -86,9 +86,9 @@ extern int cGameModeMan_iRanking[];         // main/gamemode: each rider's place
 extern int cGameModeMan_iCharRank[];        // main/gamemode: the rider at each place
 extern cGameModeHandler* cGameModeMan_aHandler[];   // main/gamemode: the handlers by iCurrModeHandler
 extern "C" int cAI_isRaceFinished(void* ai) __asm__("isRaceFinished__3cAI");
-extern "C" void cUIState_hideObjSafe(void* state, char* name);
-extern "C" void cUIState_showObjSafe(void* state, char* name);
-extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
+extern "C" void cUIState_hideObjSafe(void* state, char* name) __asm__("hideObjSafe__8cUIStatePc");
+extern "C" void cUIState_showObjSafe(void* state, char* name) __asm__("showObjSafe__8cUIStatePc");
+extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash) __asm__("getObjectByHashName__9cUIScreenUi");
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_gold[];                     // the results' medal icons, one each, by the first three rows
 extern char str_silver[];

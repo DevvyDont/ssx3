@@ -482,7 +482,7 @@ INCLUDE_ASM("fe/screenkeyboard", onInput__15cScreenKeyboardPC8cUIInput);
  * moves the highlight to match.
  *
  * Before acting, it builds the highlighted key's object name for the current key index (mCurrentKey) with
- * getCursorObjName() and hides that screen object (found with cUIScreen_getObjectByHashName()); after acting it does
+ * getCursorObjName() and hides that screen object (found with cUIScreen::getObjectByHashName()); after acting it does
  * the same for the new index and shows it. Only the first matching input is handled, in this order: isLeft
  * kbMoveLeft(), isRight kbMoveRight(), isUp kbMoveUp(), isDown kbMoveDown() (cursor moves), isNext
  * pressKey() (types the key), isRShift2 toggleShift() (toggles mShiftOn).

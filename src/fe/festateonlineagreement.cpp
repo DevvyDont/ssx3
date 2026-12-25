@@ -248,7 +248,7 @@ INCLUDE_ASM("fe/festateonlineagreement", onUpdate__23cFEStateOnlineAgreement);
 /**
  * Adds one terms-of-service line per frame to "AgTextScroll" until all miNumTOSLines are in.
  *
- * Each frame hands mpTOSLines[miNextTOSLine++] to the text scroll (cUITextScroll_addUnicodeStringByID), then runs the cFEStateNet update.
+ * Each frame hands mpTOSLines[miNextTOSLine++] to the text scroll (cUITextScroll::addUnicodeStringByID), then runs the cFEStateNet update.
  */
 void cFEStateOnlineAgreement::onUpdate()
 {
@@ -292,7 +292,7 @@ extern char str_bot_arrow[];
  *
  * Calls its slot 32, then gives "AgreementSlider" the arrows "ChatUpArrow" / "ChatDownArrow", the highlight names
  * "top arrow" / "bot arrow" (+0x8C / +0xA5, copied when at most 24 characters; the second is copied twice) and the
- * outline "slideroutline2"; "AgTextScroll" gets the slider (+0xB8), cUITextScroll_setInputMap(1) and focus. The slider is made
+ * outline "slideroutline2"; "AgTextScroll" gets the slider (+0xB8), cUITextScroll::setInputMap(1) and focus. The slider is made
  * visible only when found, although it was already written to before that check.
  *
  * @return 1 (the transition is done)

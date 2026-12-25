@@ -35,11 +35,11 @@ INCLUDE_ASM("fe/festatebigradio", cFEStateRequestLine_cFEStateRequestLine);
 #ifdef SKIP_ASM
 extern "C" void* cUIState_cUIState(void* self);
 extern "C" void MEM_fill(void* p, int c, int n);
-extern "C" int cUITextureBank_getElementByHashname(void* list, int hash);
+extern "C" int getElementByHashname__14cUITextureBankUi(void* list, int hash);
 
 static inline cTextureElement* Find_196B90(cUIEngine* mgr, int hash)
 {
-    return (cTextureElement*)cUITextureBank_getElementByHashname(&mgr->mTextureBank, hash);
+    return (cTextureElement*)getElementByHashname__14cUITextureBankUi(&mgr->mTextureBank, hash);
 }
 
 #if RETAIL_VTABLES
@@ -280,7 +280,7 @@ INCLUDE_ASM("fe/festatebigradio", onGainTransition__19cFEStateRequestLineb);
 /**
  * Refreshes the request line's list arrows, button texts and help text when its gain transition starts.
  *
- * Does the refresh only when @p bFirstTime is nonzero, and returns 0 like the base cUIState_onGainTransition().
+ * Does the refresh only when @p bFirstTime is nonzero, and returns 0 like the base cUIState::onGainTransition().
  *
  * @param bFirstTime  the state's first-time flag as passed by the state stack; nonzero on the transition's first call
  * @return always 0
@@ -828,7 +828,8 @@ INCLUDE_ASM("fe/festatebigradio", updateCurrentlyPlaying__19cFEStateRequestLine)
  * (cMusicSys::GetSongTitle) and artist (cMusicSys::GetSongArtist) from the music list at +0x118. A non-empty title shows the title text
  * (setVisible) and sets it to the localised "NowPlaying" format (FELocale, hash of str_kT_16NowPlaying) printed with
  * the title through sprintf1 into a temporary 16-bit buffer (operator new tagged "cFEStateRequestLine", freed after
- * cUIText_setUnicodeString); an empty title hides it. The artist text gets the same treatment with the "Artist" format.
+ * cUIText::setUnicodeString); an empty title hides it. The artist text gets the same treatment with the "Artist"
+ * format.
  * With no current song both texts are hidden.
  *
  */

@@ -89,7 +89,7 @@ struct cFE : public cFadeScreen {
     //   IsEnding 0x008 [O] (bool, a word); [R] 0
     // --- cFE
     cUIEngine* mpUI;                // 0x00C [O][P] getUI; [R] cFE::cFE: cMemMan_alloc(0x70, "UIEngine") +
-                                    //       cUIEngine_cUIEngine; cFE__cFE deletes it (~cUIEngine, flags 3) when
+                                    //       cUIEngine::cUIEngine; cFE__cFE deletes it (~cUIEngine, flags 3) when
                                     //       set; [U] cFE::getUI returns it
     cFECamera mCamera;              // 0x010 [O] cFECamera mCamera (a cSimpleCamera, camera/camera.h, with cFECamera's
                                     //       vtable at 0xA0); [P] getCamera returns this + 0x10; [R] cFE::cFE:
@@ -131,7 +131,7 @@ struct cRealFE : public cFE {
     //       set
     // cFE's members (On Tour 0x33C0; retail 0xB5AB0), with cRealFE's notes on them:
     //   mpUI 0x00C [O][P] getUI (preview 0x18); [R] cFE::cFE: cMemMan_alloc(0x70, "UIEngine") +
-    //       cUIEngine_cUIEngine; [U] load / loadStartState / render / update
+    //       cUIEngine::cUIEngine; [U] load / loadStartState / render / update
     //   mCamera 0x010 [O] cFECamera mCamera (On Tour 0xA0: a cSimpleCamera, no data of its own); [P]
     //       getCamera returns this + 0x10; [R] cSimpleCamera::cSimpleCamera(&mCamera), cFECamera's
     //       vtable cFECamera_vtbl at its vptr (0xA0), cSimpleCamera::init; [U] render passes

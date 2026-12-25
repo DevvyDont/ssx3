@@ -54,7 +54,7 @@ struct cFEMemCard : public cOVState {
     // cFEMemCard's notes on cUIState's fields:
     //   mpEngine: [R] the ctor's engine argument; [U] cFEMemCard::getPopup passes it to cFEPopupConfirm and pushes the
     //       popup on its state stack (+0x18)
-    //   mpScreen: [U] cUIScreen_getObjectByHashName(mpScreen, "onmenu" ...) (onGainFocus, setMenuHighlight,
+    //   mpScreen: [U] cUIScreen::getObjectByHashName(mpScreen, "onmenu" ...) (onGainFocus, setMenuHighlight,
     //       triggerDisplayState, triggerArrowPulse, onUpdate)
     //   mUserNum: [U] cFEStateProfileLoad's ctor sets it from mPlayerIdx
     // cOVState (fe/ovstate.h, 0x9C)

@@ -99,7 +99,7 @@ extern "C" void setupHighlightsList__19cFEStateCareerStats(cFEStateCareerStats* 
  * Builds the highlights list when the career-stats state's gain transition starts.
  *
  * Calls cFEStateCareerStats::setupHighlightsList() only when @p on is nonzero, and returns 0 like the base
- * cUIState_onGainTransition().
+ * cUIState::onGainTransition().
  *
  * @param on  the state's first-time flag as passed by the state stack; nonzero on the transition's first call
  * @return always 0
@@ -139,7 +139,7 @@ INCLUDE_ASM("fe/festatecareerstats", onWidgetMenu__19cFEStateCareerStatsP7cUIMen
 /**
  * Answers the career-stats menu's events: 0x100 for next, option and misc (6, 8, 9), 0x101 for the rest.
  *
- * cUIMenu_onInput() sends 6 for the next button, 7 for previous, 8 for option and 9 for misc. Bit 0x100 plays
+ * cUIMenu::onInput() sends 6 for the next button, 7 for previous, 8 for option and 9 for misc. Bit 0x100 plays
  * the selected item's feedback frame and bit 0 also plays its mSound[1], so a 0x100 answer leaves the button
  * silent.
  *

@@ -553,7 +553,7 @@ extern "C" void cUIState_cUIState1(void* self, void* engine, void* owner);
  *
  * Allocates the 76-byte popup (tag "cFEPopupOptionReset"), constructs it as a child of this state (cUIState_cUIState1 with
  * the engine at +0x10), stores its vtable cFEPopupOptionReset_vtbl, clears its byte at +0x48 and pushes it onto the engine's state
- * stack (engine + 0x18) with cUIStateStack_pushPopup. cFEStateOptions::onPopupEvent sets the popup's question to
+ * stack (engine + 0x18) with cUIStateStack::pushPopup. cFEStateOptions::onPopupEvent sets the popup's question to
  * kT_FESaveOptionsQuesPS2 and handles the answer.
  *
  * It then clears the game, sound, HUD and controller changed flags (cFEStateOptions::gameChangedFlag,
@@ -604,7 +604,7 @@ cFEStateOptionsGame::cFEStateOptionsGame(cUIEngine* engine) : cFEState(engine)
 //100%
 INCLUDE_ASM("fe/festateoptions", onCreateScreen__19cFEStateOptionsGame);
 #ifdef SKIP_ASM
-extern "C" int cUIListBox_addEntryByStringID_i(void* box, int id, int idx) __asm__("cUIListBox_addEntryByStringID");
+extern "C" int cUIListBox_addEntryByStringID_i(void* box, int id, int idx) __asm__("addEntryByStringID__10cUIListBoxUiPv");
 struct cUIText;
 
 
@@ -708,17 +708,17 @@ void cFEStateOptionsGame::onCreateScreen()
 }
 #endif
 
-extern "C" void* cUIState_onGainFocus(void* self);
+extern "C" void* onGainFocus__8cUIStateP8cUIState(void* self);
 
 //100%
 INCLUDE_ASM("fe/festateoptions", onGainFocus__19cFEStateOptionsGameP8cUIState);
 #ifdef SKIP_ASM
 /**
- * Gives the game-options state focus using the base cUIState_onGainFocus().
+ * Gives the game-options state focus using the base cUIState::onGainFocus().
  */
 void cFEStateOptionsGame::onGainFocus(cUIState*)
 {
-    cUIState_onGainFocus(this);
+    onGainFocus__8cUIStateP8cUIState(this);
 }
 #endif
 
@@ -1185,11 +1185,11 @@ void cFEStateOptionsSound::onPopupEvent(cUIState* popup, unsigned int event)
 INCLUDE_ASM("fe/festateoptions", onGainFocus__20cFEStateOptionsSoundP8cUIState);
 #ifdef SKIP_ASM
 /**
- * Gives the sound-options state focus using the base cUIState_onGainFocus().
+ * Gives the sound-options state focus using the base cUIState::onGainFocus().
  */
 void cFEStateOptionsSound::onGainFocus(cUIState*)
 {
-    cUIState_onGainFocus(this);
+    onGainFocus__8cUIStateP8cUIState(this);
 }
 #endif
 
@@ -1608,11 +1608,11 @@ void cFEStateOptionsHUD::onCreateScreen()
 INCLUDE_ASM("fe/festateoptions", onGainFocus__18cFEStateOptionsHUDP8cUIState);
 #ifdef SKIP_ASM
 /**
- * Gives the HUD options state focus using the base cUIState_onGainFocus().
+ * Gives the HUD options state focus using the base cUIState::onGainFocus().
  */
 void cFEStateOptionsHUD::onGainFocus(cUIState*)
 {
-    cUIState_onGainFocus(this);
+    onGainFocus__8cUIStateP8cUIState(this);
 }
 #endif
 
@@ -1778,8 +1778,8 @@ static inline int optMode_C478(sOptions_C478 o)
  * Finds "Menu" on mpScreen (+0x40) and looks up items "1", "2", "3" with the menu's virtual slot 14
  * (getObjectByHashName). Each item found gets its index (0-2) in mMiscData (+0x18); the item whose index equals bits
  * 30-31 of cBEOptionInterface::mOption (the view's `mode`) is shown (virtual slot 9, setVisible) and selected
- * (cUIMenu_setSelectedByIndex), the others are hidden. Finally it clears bit 0 of the menu's mAttr (+0x14; mOrientation
- * in On Tour's tAttrThing). The option interface (cBE interface 4) is fetched but not used.
+ * (cUIMenu::setSelectedByIndex), the others are hidden. Finally it clears bit 0 of the menu's mAttr (+0x14;
+ * mOrientation in On Tour's tAttrThing). The option interface (cBE interface 4) is fetched but not used.
  *
  */
 void cFEStateOptionsHUD::updateWidget()
@@ -1831,7 +1831,7 @@ cFEStateOptionsController::cFEStateOptionsController(cUIEngine* engine) : cFESta
 //100%
 INCLUDE_ASM("fe/festateoptions", onCreateScreen__25cFEStateOptionsController);
 #ifdef SKIP_ASM
-extern "C" void cUIListBox_addEntryByStringID(void* box, int id, int idx);
+extern "C" void addEntryByStringID__10cUIListBoxUiPv(void* box, int id, int idx);
 extern "C" void vibratePad__25cFEStateOptionsControlleriff(cFEStateOptionsController* self, int idx, float x, float y);
 extern "C" void updateWidget__25cFEStateOptionsController(cFEStateOptionsController* self);
 
@@ -1855,22 +1855,22 @@ void cFEStateOptionsController::onCreateScreen()
     cUIListBox* listBox = (cUIListBox*)mpScreen->getObjectByHashName(GetHashValue32("1lb"));
     if (listBox != 0) {
         listBox->addEntryByStringID(GetHashValue32("kT_CMNOff"), 0);
-        cUIListBox_addEntryByStringID(listBox, GetHashValue32("kT_CMNOn"), 1);
+        addEntryByStringID__10cUIListBoxUiPv(listBox, GetHashValue32("kT_CMNOn"), 1);
     }
     listBox = (cUIListBox*)mpScreen->getObjectByHashName(GetHashValue32("2lb"));
     if (listBox != 0) {
         listBox->addEntryByStringID(GetHashValue32("kT_CMNOff"), 0);
-        cUIListBox_addEntryByStringID(listBox, GetHashValue32("kT_CMNOn"), 1);
+        addEntryByStringID__10cUIListBoxUiPv(listBox, GetHashValue32("kT_CMNOn"), 1);
     }
     listBox = (cUIListBox*)mpScreen->getObjectByHashName(GetHashValue32("3lb"));
     if (listBox != 0) {
         listBox->addEntryByStringID(GetHashValue32("kT_20PresetDefault"), 0);
-        cUIListBox_addEntryByStringID(listBox, GetHashValue32("kT_OVRCMNPro"), 1);
+        addEntryByStringID__10cUIListBoxUiPv(listBox, GetHashValue32("kT_OVRCMNPro"), 1);
     }
     listBox = (cUIListBox*)mpScreen->getObjectByHashName(GetHashValue32("4lb"));
     if (listBox != 0) {
         listBox->addEntryByStringID(GetHashValue32("kT_20PresetDefault"), 0);
-        cUIListBox_addEntryByStringID(listBox, GetHashValue32("kT_OVRCMNPro"), 1);
+        addEntryByStringID__10cUIListBoxUiPv(listBox, GetHashValue32("kT_OVRCMNPro"), 1);
     }
     float zero = 0.0f;
     vibratePad(0, zero, zero);
@@ -1886,7 +1886,7 @@ INCLUDE_ASM("fe/festateoptions", onDestroyScreen__25cFEStateOptionsController);
  * Sets both controllers' output channels to zero, then destroys the controller-options state's screens.
  *
  * Calls vibratePad(pad, 0, 0) for pads 0 and 1; for a pad whose device reports state 2 that sets both
- * of its output channels to 0, which probably stops any vibration. cUIState_onDestroyScreen() then destroys the
+ * of its output channels to 0, which probably stops any vibration. cUIState::onDestroyScreen() then destroys the
  * state's screen list.
  */
 void cFEStateOptionsController::onDestroyScreen()
@@ -2097,8 +2097,8 @@ INCLUDE_ASM("fe/festateoptions", updateWidget__25cFEStateOptionsController);
  *
  * On mpScreen (+0x40), "1lb" and "2lb" get pad 0's and pad 1's vibration flag (cBENewPlayerInterface::getUseDualShock), "3lb" and "4lb" their
  * button layout (cBENewPlayerInterface::getControllerMapping on cBE interface 1); each list selects the entry whose
- * data matches (cUIListBox_getEntryByData, cUIListBox_setCurrentEntryByIndex). With "3lb" present it also shows pad 0's
- * layout picture (cFEStateOptionsController::displayPadConfig with layout == 0). Missing lists are skipped.
+ * data matches (cUIListBox_getEntryByData, cUIListBox::setCurrentEntryByIndex). With "3lb" present it also shows pad
+ * 0's layout picture (cFEStateOptionsController::displayPadConfig with layout == 0). Missing lists are skipped.
  *
  * Likely bug: the result of cUIListBox_getEntryByData is not checked, so a value no entry matches selects an
  * uninitialised index.
@@ -2170,7 +2170,7 @@ void cFEStateOptionsController::displayPadConfig(int on)
 INCLUDE_ASM("fe/festateoptions", onUpdate__25cFEStateOptionsController);
 #ifdef SKIP_ASM
 /**
- * Runs the base cUIState_onUpdate() and counts down each pad's test vibration, stopping it when its timer runs out.
+ * Runs the base cUIState::onUpdate() and counts down each pad's test vibration, stopping it when its timer runs out.
  *
  * For pad 0 (bit 0 of +0x50, timer +0x48) and pad 1 (bit 1, timer +0x4C): while the bit is set the timer drops by one
  * per update; once it reaches 0 the bit is cleared and cFEStateOptionsController::vibratePad(self, pad, 0, 0) sets the pad's motor levels to 0.
@@ -2765,7 +2765,7 @@ INCLUDE_ASM("fe/festateoptions", hideActionButtons__27cFEStateOptionsDeviceSelec
  *
  * Does nothing when mIsHidden already equals @p on. Otherwise sets "ps2x" visible when @p on is 0 and hidden when 1,
  * and likewise "btext3", "btext5" and "ps2sq" on a save screen (mIsSaveScreen) or "btext3a" otherwise
- * (cUIThing_setVisible), then stores @p on in mIsHidden. Fills slot +0x12C of cFEStateOptionsDeviceSelect_vtbl, the
+ * (cUIThing::setVisible), then stores @p on in mIsHidden. Fills slot +0x12C of cFEStateOptionsDeviceSelect_vtbl, the
  * slot of cFEMemCard::hideActionButtons in the memory-card base vtable.
  *
  * @param on  true to hide the buttons, false to show them
@@ -2793,7 +2793,7 @@ INCLUDE_ASM("fe/festateoptions", hideDeleteButton__27cFEStateOptionsDeviceSelect
 /**
  * Shows or hides the device select screen's delete button.
  *
- * On a save screen (+0x22C) sets "btext5" and "ps2sq" visible when @p on is false (cUIThing_setVisible); always stores !@p on in +0x220 (the delete-button-active flag that event 8 of the profile menu
+ * On a save screen (+0x22C) sets "btext5" and "ps2sq" visible when @p on is false (cUIThing::setVisible); always stores !@p on in +0x220 (the delete-button-active flag that event 8 of the profile menu
  * tests). Fills slot +0x134 of cFEStateOptionsDeviceSelect_vtbl (cFEMemCard::hideDeleteButton's slot).
  *
  * @param on  true to hide the button
@@ -2850,7 +2850,7 @@ INCLUDE_ASM("fe/festateoptions", updateDone__27cFEStateOptionsDeviceSelect);
  * (set by backing out) is set or +0x1B4 is clear, and 2 when the screen was opened online (+0x230). It asks the engine
  * owner (the first word of the engine at +0x10) for the next state through its vtable slot 5 (cFECustom_getPrevState in
  * cFECustom_vtbl) with this state and the choice, and pushes the result on the engine's state stack (+0x18) with
- * cUIStateStack_pushCheck. Sets +0x1AC afterwards. Fills slot +0x10C (cFEMemCard::updateDone's slot).
+ * cUIStateStack::pushCheck. Sets +0x1AC afterwards. Fills slot +0x10C (cFEMemCard::updateDone's slot).
  */
 void cFEStateOptionsDeviceSelect::updateDone()
 {
@@ -2893,7 +2893,7 @@ extern "C" void GetDeviceDisplayString__17cMCOverlayManageriPc(void* mgr, int de
  *
  * Then for entries 1 to 4 (only entry 1 unless mType is 1) it sets the "%dmemory card" text to the card's title
  * string for file slot i - 1 (mpMemCard slot 14, cPS2MemCard_GetTitleString) and makes the entry selectable
- * (setStatic(0) and slot 25, cUIText_setUseStaticColour(0)) or static (both 1): an empty, enabled slot on a usable
+ * (setStatic(0) and slot 25, cUIText::setUseStaticColour(0)) or static (both 1): an empty, enabled slot on a usable
  * card (slots 67 and 66 false, slot 55 true) is static in mType 1, and on a save screen (mIsSaveScreen) only the
  * first one is selectable; any other slot is selectable when the selected device passes slot 54 and the slot is not
  * disabled. The "arrow left" and "arrow right" widgets are shown when cFEMemCard::checkNextAvailableDevice finds a

@@ -71,7 +71,7 @@ struct cFEStateNet : public cUIState {
     //       ctor(mem, mpEngine)); mpEngine + 0x18 = the state stack
     //   mpParentState: [U] cFEStateNet::onNestedChallengePopupEvent calls its slot 17 (onPopupEvent)
     //   mpScreen: [U] cUIEngine_addScreenByHashName result (onCreateScreen overrides),
-    //       cUIScreen_getObjectByHashName(mpScreen, ...) everywhere
+    //       cUIScreen::getObjectByHashName(mpScreen, ...) everywhere
     //   mUserNum: [R] cUIState ctor -1, then cFEStateNet::cFEStateNet stores 0 (sb)
     // --- cFEStateNet
     int mHasFocus;                  // 0x048 [R] 0; [U] the onGainFocus override cFEStateNet::onGainFocus sets 1;
@@ -90,7 +90,7 @@ struct cFEStateNet : public cUIState {
                                     //       cFEStateLogin; cFEStateNet_onInputBegin (slot 7, the onInputBegin
                                     //       override) returns it (input swallowed while set)
     char mszMaskedText[0x40];       // 0x05C [U] cFEStateNet::setMaskedText writes one '*' per character of its string (at most 0x3F;
-                                    //       " " when empty) and a NUL; cUIText_setAsciiString(.., mszMaskedText) in
+                                    //       " " when empty) and a NUL; cUIText::setAsciiString(.., mszMaskedText) in
                                     //       cFEUseExistingAccount::handleKeyboardText, cFEStateCreateStep1::showPassword, cFEStateCreateStep1::showConfirmPassword, cFEStateCreateStep1::handleKeyboardText (password boxes)
     unsigned short mustrMessage[0x200]; // 0x09C [U] sprintf1 (EA's unicode sprintf) target that becomes the popup's
                                     //       message (cFEStateNetMessenger::showFindUserError); extent: up to the next used offset
@@ -104,7 +104,7 @@ struct cFEStateNet : public cUIState {
                                     //       cScreenPopup::cScreenPopup, reused (cPopupInfo::clear) when set; cFEStateNet::showPopup
                                     //       shows it; cFEStateNet::handleDefaultPopupEvent clears it when that popup closes (event 22)
     cUIText* mpKeyboardText;        // 0x6A4 [R] 0; [U] cFEStateNet::createKeyboard stores its a1 (the text box the
-                                    //       keyboard edits); cUIText_setAsciiString(mpKeyboardText, mszMaskedText)
+                                    //       keyboard edits); cUIText::setAsciiString(mpKeyboardText, mszMaskedText)
     int mNeedsLobby;                // 0x6A8 [R] 1; 0 in the ctors of cFEUseExistingAccount, cFEStateNetConfig,
                                     //       cFEStateAuthDNAS, cFEStateCreateStep1/2, cFEStateCreateDuplicate,
                                     //       cFEStateLogin; [U] while set and the lobby is disconnected, cFEStateNet::validatePushState

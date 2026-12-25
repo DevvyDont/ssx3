@@ -97,7 +97,7 @@ INCLUDE_ASM("render/font", _$_5cFont);
 /**
  * Destroys a font: calls cFont::purge and frees the object when bit 0 of g++'s delete flag is set.
  *
- * Callers: cDebugFE::purge, cGame::purge and cUIFontInterface_purgeFonts.
+ * Callers: cDebugFE::purge, cGame::purge and cUIFontInterface::purgeFonts.
  */
 cFont::~cFont()
 {

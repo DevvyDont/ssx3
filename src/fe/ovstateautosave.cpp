@@ -107,7 +107,7 @@ INCLUDE_ASM("fe/ovstateautosave", onInputBegin__17cOVState_AUTOSAVEP8cUIInput);
 /**
  * Leaves controller input to the autosave overlay's screens.
  *
- * The base UI update cUIState_onUpdate() hands the input on to the state's screens when this returns false.
+ * The base UI update cUIState::onUpdate() hands the input on to the state's screens when this returns false.
  *
  * @return always false (input not consumed)
  */
@@ -143,7 +143,7 @@ void cOVState_AUTOSAVE::displayStatus()
 //100%
 INCLUDE_ASM("fe/ovstateautosave", displayOn__17cOVState_AUTOSAVE);
 #ifdef SKIP_ASM
-extern "C" void cUIThing_playAnimation(void* obj, void* anim, int a2, int a3, int a4);
+extern "C" void playAnimation__8cUIThingPvUcUs(void* obj, void* anim, int a2, int a3, int a4);
 struct cUIText;
 
 
@@ -170,7 +170,7 @@ void cOVState_AUTOSAVE::displayOn()
         cUIAnimationBank* bank = &mpEngine->mAnimBank;
         void* anim = bank->getAnimationByHashName(GetHashValue32("@pulsingicon"));
         if (anim != 0) {
-            cUIThing_playAnimation(obj, anim, 9, 0, 0);
+            playAnimation__8cUIThingPvUcUs(obj, anim, 9, 0, 0);
         }
         cUIText* autosaveText = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("autosave_text"));
         autosaveText->setVisible(1);

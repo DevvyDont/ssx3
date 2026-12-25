@@ -1915,7 +1915,7 @@ INCLUDE_ASM("fe/messagecenter", __22cOVState_MESSAGECENTERP9cUIEngine12tOVStateE
  * mDoneTransition, mAllowPauseMenu and mRemovePDA and copies " " into mszChatBuff. Then the eight-row widget tables
  * (unread mail, FAQ icon, from, subject, number) and the labels, menu, buttons and arrows (not mpNoMessage) are zeroed,
  * and the "folder", "minus folder" and "questmark" textures are looked up in the engine's texture bank
- * (cUITextureBank_getElementByHashname). miMiscData becomes the opening mode: 2 when
+ * (cUITextureBank::getElementByHashname). miMiscData becomes the opening mode: 2 when
  * cOVState_MESSAGECENTER::openRequest is -1, else 0 or 1 by whether new-player hint 7 is set (isMessageFlagSet), which
  * it then sets (setMessageFlag(7, 1)).
  *
@@ -1983,7 +1983,7 @@ extern "C" void updateScrollArrows__22cOVState_MESSAGECENTER(cOVState_MESSAGECEN
  *
  * Adds the "112messagecenter" screen (cUIEngine_addScreenByHashName), keeps it in mpMessageScreen and plays its first
  * frame, runs cOVState::onCreateScreen, adds the PDA template in opening modes 0 and 1 (miMiscData), zeroes
- * mScrollOffset, sizes the menu to the queued messages plus every FAQ row (cUIMenu_setScrollableMenu), refreshes the
+ * mScrollOffset, sizes the menu to the queued messages plus every FAQ row (cUIMenu::setScrollableMenu), refreshes the
  * rows, labels, buttons and arrows (cOVState_MESSAGECENTER::fillRows, cOVState_MESSAGECENTER::showMessageCounts,
  * cOVState_MESSAGECENTER::updateButtons, cOVState_MESSAGECENTER::updateScrollArrows) and sets
  * cOVState_MESSAGECENTER::openFlag (message center open).
@@ -2180,7 +2180,7 @@ extern "C" void deleteMessage__22cOVState_MESSAGECENTERi(cOVState_MESSAGECENTER*
  * on a FAQ row either toggles the folder (when the row is a folder's first message: flips the group's message flag and
  * refreshes rows, arrows and buttons) or opens the view popup. kONOPTION: clears mbMessageDeleted and, on a queued row,
  * deletes that message (cOVState_MESSAGECENTER::deleteMessage) and sets mbMessageDeleted, then refreshes the buttons. kONPREV: plays the
- * screen's "TransitionOut" frame, calls cUIStateStack_pop(mpEngine + 0x18, 1) and clears
+ * screen's "TransitionOut" frame, calls cUIStateStack::pop(mpEngine + 0x18, 1) and clears
  * cOVState_MESSAGECENTER::openFlag. kONGAINFOCUS: calls setCached(0) on the eight subject texts. Ignores a null @p
  * widget.
  *
@@ -2342,7 +2342,7 @@ INCLUDE_ASM("fe/messagecenter", onPopupEvent__22cOVState_MESSAGECENTERP8cUIState
  * Refreshes the message center when its view popup closes (vtable entry 17, onPopupEvent).
  *
  * On kONSCREENPOPUPPREV (sent by the view popup) refreshes the rows and the count labels (cOVState_MESSAGECENTER::fillRows, cOVState_MESSAGECENTER::showMessageCounts)
- * and calls cUIStateStack_pop(mpEngine + 0x18, 1).
+ * and calls cUIStateStack::pop(mpEngine + 0x18, 1).
  *
  * @param popup  the popup
  * @param event  the popup event
@@ -2475,7 +2475,7 @@ unsigned char getMessageCount_noarg() __asm__("getMessageCount__FPv");
  * "MessageHighlights" groups, shows "NoMessages" and hides the buttons. Otherwise shows them and fills the rows from
  * mScrollOffset: queued messages newest first (cOVState_MESSAGECENTER::fillRow with the list position and the entry's variant), then FAQ
  * rows (cOVState_MESSAGECENTER::fillRow with -1 and cOVState_MESSAGECENTER::getFAQSubjectVariant's variant), hiding a row's widgets past the end. Finally resets the
- * menu's item count (cUIMenu_setScrollableMenu) while keeping its selected row (+0x95) and stores the scroll offset's
+ * menu's item count (cUIMenu::setScrollableMenu) while keeping its selected row (+0x95) and stores the scroll offset's
  * low byte in the menu's +0x98.
  *
  */
@@ -2732,8 +2732,8 @@ extern "C" void* __18cOVState_ViewPopupP9cUIEngineP22cOVState_MESSAGECENTERii(cO
  * Opens the view popup for a message.
  *
  * Allocates a cOVState_ViewPopup (0x70 bytes, cMemMan_alloc), constructs it (cOVState_ViewPopup::cOVState_ViewPopup
- * with mpEngine, this, @p messageIndex, @p messageNumber) and pushes it (cUIStateStack_pushPopup) on the state stack of
- * the engine of mpMessageScreen's state.
+ * with mpEngine, this, @p messageIndex, @p messageNumber) and pushes it (cUIStateStack::pushPopup) on the state stack
+ * of the engine of mpMessageScreen's state.
  *
  * @param messageIndex  the message index (the popup's miMessage)
  * @param messageNumber  the number to show (miNumber; -1 from onGainFocus)
@@ -2827,7 +2827,7 @@ void cOVState_ViewPopup::onCreateScreen()
 INCLUDE_ASM("fe/messagecenter", cOVState_ViewPopup_onUpdate__FPv);
 #ifdef SKIP_ASM
 /**
- * Runs one frame of the message view popup: only the cUIState update (cUIState_onUpdate).
+ * Runs one frame of the message view popup: only the cUIState update (cUIState::onUpdate).
  */
 void cOVState::ViewPopup_onUpdate()
 {

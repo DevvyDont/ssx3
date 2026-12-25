@@ -163,7 +163,7 @@ INCLUDE_ASM("fe/festateubertrick", updateTrickMenu__17cFEStateUberTrick);
 #ifdef SKIP_ASM
 struct cUIText;
 extern "C" tBEUber* getUberVariants__16cBEBAGTInterfaceiiPi(void* iface, int player, int slot, void* out);
-extern "C" int cUITextureBank_getElementByHashname(void* self, int id);
+extern "C" int getElementByHashname__14cUITextureBankUi(void* self, int id);
 extern "C" void fitThingToTexture_2(void* obj, int colour, float a) __asm__("fitThingToTexture");
 
 
@@ -177,7 +177,7 @@ static inline int lookup_3DE0(char* self, char* name)
 {
     char* mgr = *(char**)(self + 0x10);
     int h = GetHashValue32(name);
-    return cUITextureBank_getElementByHashname(mgr + 0x58, h);
+    return getElementByHashname__14cUITextureBankUi(mgr + 0x58, h);
 }
 
 static inline char* getObj_3DE0(void* screen, char* name)
@@ -568,7 +568,7 @@ void cFEStateUberTrick::onCreateScreen()
 INCLUDE_ASM("fe/festateubertrick", onDestroyScreen__17cFEStateUberTrick);
 #ifdef SKIP_ASM
 /**
- * Hides the user's FE rider when the uber-trick screen goes away, then runs cUIState_onDestroyScreen.
+ * Hides the user's FE rider when the uber-trick screen goes away, then runs cUIState::onDestroyScreen.
  *
  * The rider is hidden with cFERiderManager::setHumanVisible (user mUserNum, 0) on RealFE + 0xB0, skipped when there is no front end.
  * onDestroyScreen slot (+0x2C) of the vtable cFEStateUberTrick_vtbl.
@@ -611,9 +611,9 @@ INCLUDE_ASM("fe/festateubertrick", onGainFocus__17cFEStateUberTrickP8cUIState);
  * Gives the uber-trick screen's category menu the focus when the state gains focus.
  *
  * Runs cFEStateUberTrick::activateMainMenu, calls setFocus(1) on the category menu +0x4C and setFocus(0) on the trick menu +0x50 (vtable slot
- * 7; skipped when missing), then cUIState_onGainFocus. onGainFocus slot (+0x34) of the vtable cFEStateUberTrick_vtbl.
+ * 7; skipped when missing), then cUIState::onGainFocus. onGainFocus slot (+0x34) of the vtable cFEStateUberTrick_vtbl.
  *
- * @param prevState  the state that had focus before, passed on to cUIState_onGainFocus
+ * @param prevState  the state that had focus before, passed on to cUIState::onGainFocus
  */
 void cFEStateUberTrick::onGainFocus(cUIState* prevState)
 {
@@ -635,7 +635,7 @@ void cFEStateUberTrick::onGainFocus(cUIState* prevState)
 INCLUDE_ASM("fe/festateubertrick", onUpdate__17cFEStateUberTrick);
 #ifdef SKIP_ASM
 /**
- * Poses the user's FE rider on the uber-trick screen once it has loaded, then runs cUIState_onUpdate.
+ * Poses the user's FE rider on the uber-trick screen once it has loaded, then runs cUIState::onUpdate.
  *
  * Until mbModelVisible is set it takes the user's FE rider (cFERiderManager::getHuman1 on RealFE's mRiderManager).
  * When the rider's mCharID is below 10 and mDoneLoadingTextures and mCompiledModel are both set, it sets the rider's
@@ -690,7 +690,7 @@ void cFEStateUberTrick::onUpdate()
 INCLUDE_ASM("fe/festateubertrick", onPopupEvent__17cFEStateUberTrickP8cUIStateUi);
 #ifdef SKIP_ASM
 struct cUIText;
-void cUIText_setUnicodeStringByID(cUIText* t, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
+void cUIText_setUnicodeStringByID(cUIText* t, int id) __asm__("setUnicodeStringByID__7cUITextUi");
 
 
 /**

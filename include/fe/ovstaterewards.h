@@ -40,7 +40,7 @@ struct cOVState_REWARDS : public cOVState {
     int mItemSize;                  // 0x09C [O]; [U] the number of reward rows: onCreateScreen zeroes it and
                                     //       checkRewardList(self, 0, -1) stores the count; onCreateScreen /
                                     //       updateMenu / onWidgetMenu compare it with the visible rows (one lbu
-                                    //       passes its low byte to cUIMenu_setScrollableMenu)
+                                    //       passes its low byte to cUIMenu::setScrollableMenu)
 
     cOVState_REWARDS(cUIEngine* engine, tOVStateEnum overlayId);
     void checkRewardList(unsigned short* pText, int index);
