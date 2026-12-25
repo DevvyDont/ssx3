@@ -2245,7 +2245,73 @@ int isceSifSendCmd(int cmdId, int packet, int packetSize, int extraSrc, int extr
 }
 #endif
 
+//100%
 INCLUDE_ASM("seg/seg_325220", func_00426230);
+#ifdef SKIP_ASM
+typedef unsigned int u_long128_6230 __attribute__((mode(TI))); /* PORT: Sony's u_long128 (eetypes.h) */
+/* The head of a SIF command packet (Sony's sifcmd.h). */
+typedef struct {
+    unsigned int psize:8;
+    unsigned int dsize:24;
+    unsigned int daddr;
+    int cid;
+    unsigned int opt;
+} sSifCmdHdr_6230;
+typedef struct { void (*func)(void *, void *); void *data; } sSifCmdHandler_6230;
+/* sifcmd_data is declared int[] in this unit; this is its real layout (sceSifInitCmd's sCmdData_5D38) */
+typedef struct {
+    sSifCmdHdr_6230 *pktbuf;
+    void *unused;
+    void *iopbuf;
+    sSifCmdHandler_6230 *sys;
+    int nsys;
+    sSifCmdHandler_6230 *usr;
+    int nusr;
+} sSifCmdData_6230;
+extern int isceSifSetDChain(void);
+/**
+ * Handles a SIF command from the IOP (the interrupt handler of DMA channel 5, libkernel sifcmd).
+ *
+ * Copies the packet out of the receive buffer, frees the buffer (packet size 0), restarts the receiving DMA and calls
+ * the handler of the command number: from the system table when the number's top bit is set, else from the user's.
+ * sceSifInitCmd installs it.
+ *
+ * @return 0
+ */
+int func_00426230(void) {
+    u_long128_6230 packet[7];
+    volatile sSifCmdHdr_6230 *hdr;
+    u_long128_6230 *src;
+    void (*func)(void *, void *);
+    int n, i; /* n: the packet's size, then the command's number */
+    sSifCmdData_6230 *cmdData = (sSifCmdData_6230 *)sifcmd_data;
+
+    EIntr();
+    hdr = cmdData->pktbuf;
+    n = hdr->psize;
+    if (n == 0)
+        return 0;
+    n = (n + 15) / 16;
+    hdr->psize = 0;
+    src = (u_long128_6230 *)cmdData->pktbuf;
+    for (i = 0; i < n; i++)
+        packet[i] = *src++;
+    isceSifSetDChain();
+    hdr = (volatile sSifCmdHdr_6230 *)packet;
+    if (hdr->cid < 0) {
+        n = hdr->cid & 0x7FFFFFFF;
+        if (n < cmdData->nsys && (func = cmdData->sys[n].func) != 0)
+            func(packet, cmdData->sys[n].data);
+    } else {
+        n = hdr->cid;
+        if (n < cmdData->nusr && (func = cmdData->usr[n].func) != 0)
+            func(packet, cmdData->usr[n].data);
+    }
+    SYNC_4248();
+    EI_4248();
+    return 0;
+}
+#endif
 
 //100%
 INCLUDE_ASM("seg/seg_325220", func_00426358);
