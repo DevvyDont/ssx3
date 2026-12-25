@@ -94,7 +94,7 @@ extern "C" {
 #endif
 int HUFF_encode(void* src, int len, void* dst, int* opts);
 int HUFF_packfile(struct HuffEncodeContext* EC, struct HUFFMemStruct* in, struct HUFFMemStruct* out, int len, int mode);
-void HUFF_analysis(void* s, int a, int b);
+void HUFF_analysis(struct HuffEncodeContext* EC, unsigned int opt, unsigned int chainsaw);
 void HUFF_deltabytes(unsigned char* src, unsigned char* dst, int n);
 void HUFF_pack(struct HuffEncodeContext* vs, struct HUFFMemStruct* out, int opt);
 void HUFF_treechase(struct HuffEncodeContext* self, unsigned int i, int bits);

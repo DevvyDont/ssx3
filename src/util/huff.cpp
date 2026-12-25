@@ -918,7 +918,488 @@ extern "C" void HUFF_init(HuffState_8CF8* EC)
 }
 #endif
 
+//100%
 INCLUDE_ASM("util/huff", HUFF_analysis);
+#ifdef SKIP_ASM
+// GPL-3.0: EA EAC HUFF_analysis, from huffencode.cpp in EA's Command & Conquer Generals Zero Hour source release
+// (Copyright 2025 Electronic Arts Inc., published under the GNU General Public License, version 3 or later; the
+// original file: Copyright (C) Electronic Arts Canada Inc. 1995-2002). This function stays under GPL v3; the
+// repository's CC0 dedication does not apply to it (README, License).
+extern "C" void HUFF_maketree(HuffEncodeContext *self);
+extern "C" int HUFF_minrep(HuffEncodeContext *self, unsigned remaining, unsigned n);
+/**
+ * Plans the Huffman coding of a buffer: which unused bytes become the clue codes and every symbol's length and code.
+ *
+ * Counts the bytes, the deltas and the runs, takes the two longest ranges of unused bytes as the clues for runs and
+ * deltas, and builds a first tree with their counts. With its lengths it counts again, each run and delta as the
+ * cheaper form, and builds the second tree. Codes longer than @p chainsaw bits are shortened by grafting. At the end
+ * the symbols are sorted by length (sortptr) and get their codes (patternarray).
+ *
+ * @param EC        the encoder's context: the buffer, its end and length are set
+ * @param opt       what is allowed: bit 0 runs, 1 more run lengths, 2 deltas, 3 codes other than 8 bits, 5 a forced clue
+ * @param chainsaw  the longest code in bits
+ */
+extern "C" void HUFF_analysis(HuffEncodeContext *EC, unsigned int opt, unsigned int chainsaw)
+{
+    unsigned char           *bptr1;
+    unsigned char           *bptr2;
+    unsigned int            i;
+    unsigned int            i1;
+    unsigned int            i2=0;
+    unsigned int            i3;
+
+    unsigned int            thres=0;
+    int                     di;
+    unsigned int            pattern;
+    unsigned int            rep1;
+    unsigned int            repn;
+    unsigned int            ncode;
+    unsigned int            irep;
+    unsigned int            remaining;
+
+    unsigned int            count2[256];
+    unsigned int            dcount[256];
+
+/* count file (pass 1) */
+
+/* registers vars usage
+    i  - current byte
+    i1 - previous byte
+    i2 - rep
+    i3 - checksum
+*/
+
+    for (i=0; i<768; ++i)
+        EC->count[i] = 0;
+
+    bptr1 = EC->buffer;
+    i1 = 256;
+    i3 = 0;
+    while (bptr1<EC->bufptr)
+    {   i = (unsigned int) *bptr1++;
+        i3 = i3 + i;
+        if (i == i1)
+        {
+            i2 = 0;
+            bptr2 = bptr1+30000;
+            if (bptr2>(EC->bufptr))
+                bptr2 = EC->bufptr;
+
+            while ((i == i1) && (bptr1 < bptr2))
+            {   ++i2;
+                i = (unsigned int) *bptr1++;
+                i3 = i3 + i;
+            }
+
+            if (i2 < 255)
+                ++EC->count[512+i2];
+            else
+                ++EC->count[512];
+        }
+        ++EC->count[i];
+        ++EC->count[((i+256-i1)&255)+256];
+        i1 = i;
+    }
+    EC->csum = i3;
+    if (!EC->count[512])
+        ++EC->count[512];
+
+/* find clue bytes */
+
+/* registers vars usage
+    i  - code
+    i1 - cluebyte
+    i2 - clues
+    i3 - best forced clue
+*/
+
+    EC->clues = 0;
+    EC->dclues = 0;
+    i3 = 0;
+    for (i=0;i<256; ++i)
+    {   i1 = i;
+        i2 = 0;
+        if (EC->count[i]<EC->count[i3])
+            i3 = i;
+        while (!EC->count[i] && (i<256))
+        {   ++i2;
+            ++i;
+        }
+        if (i2 >= EC->dclues)
+        {   EC->dclue = i1;
+            EC->dclues = i2;
+            if (EC->dclues >= EC->clues)
+            {   EC->dclue = EC->clue;
+                EC->dclues = EC->clues;
+                EC->clue = i1;
+                EC->clues = i2;
+            }
+        }
+    }
+
+/* force a clue byte */
+
+    if (opt & 32)
+    {   if (!EC->clues)
+        {   EC->clues = 1;
+            EC->clue = i3;
+        }
+    }
+
+/* disable & split clue bytes */
+
+    if ((~opt) & 2)
+    {   if (EC->clues>1)
+            EC->clues = 1;
+        if ((~opt) & 1)
+            EC->clues = 0;
+    }
+    if ((~opt) & 4)
+        EC->dclues = 0;
+    else
+    {   if (EC->dclues > 10)
+        {   i1 = EC->clue;
+            i2 = EC->clues;
+            EC->clue = EC->dclue;
+            EC->clues = EC->dclues;
+            EC->dclue = i1;
+            EC->dclues = i2;
+        }
+
+        if ((EC->clues*4) < EC->dclues)
+        {   EC->clues = EC->dclues/4;
+            EC->dclues = EC->dclues-EC->clues;
+            EC->clue = EC->dclue+EC->dclues;
+        }
+    }
+
+
+/* copy delta clue bytes */
+
+    if (EC->dclues)
+    {
+        EC->mindelta = -((int)EC->dclues/2);
+        EC->maxdelta = EC->dclues+EC->mindelta;
+        thres = (int) (EC->ulen/25);
+
+        for (i=1;i<=(unsigned int)EC->maxdelta;++i)
+            if (EC->count[256+i] > thres)
+                EC->count[EC->dclue+(i-1)*2] = EC->count[256+i];
+        for (i=1;i<=(unsigned int)(-EC->mindelta);++i)
+            if (EC->count[512-i] > thres)
+                EC->count[EC->dclue+(i-1)*2+1] = EC->count[512-i];
+
+/* adjust delta clues */
+
+        for (i=0, i2=0;i<EC->dclues;++i)
+            if (EC->count[EC->dclue+i])
+                i2 = i;
+        di = EC->dclues-i2-1;
+        EC->dclues -= di;
+        if (EC->clue == (EC->dclue+EC->dclues+di))
+        {   EC->clue -= di;
+            EC->clues += di;
+        }
+        EC->mindelta = -((int)EC->dclues/2);
+        EC->maxdelta = EC->dclues+EC->mindelta;
+    }
+
+/* copy rep clue bytes */
+
+    if (EC->clues)
+    {
+        for (i=0;i<EC->clues;++i)
+            EC->count[EC->clue+i] = EC->count[512+i];
+    }
+
+/* make a first approximation tree */
+
+    HUFF_maketree(EC);
+
+
+
+/* remove implied rep clues */
+
+/* registers vars usage
+    i  - clues
+    i1 - minrep
+    i2 -
+    i3 -
+*/
+
+    if (EC->clues>1)
+    {
+        for (i=1; i<EC->clues; ++i)
+        {   i1 = i-1;
+            if (i1>8)
+                i1 = 8;
+            if (EC->count[EC->clue+i])
+            {   i1 = HUFF_minrep(EC,i,i1);
+                if ((i1 <= EC->bitsarray[EC->clue+i])
+                     || (EC->count[EC->clue+i]*(i1-EC->bitsarray[EC->clue+i])<(i/2)))
+                {   EC->count[EC->clue+i] = 0;
+                }
+            }
+        }
+    }
+
+/* count file (pass 2) */
+
+/* registers vars usage
+    i  - current byte
+    i1 - previous byte
+    i2 - rep
+    i3 - rep2
+*/
+
+    for (i=0; i<256; ++i)
+    {   count2[i] = EC->count[i];
+        dcount[i] = 0;
+        EC->count[i] = 0;
+        EC->count[256+i] = 0;
+        EC->count[512+i] = 0;
+    }
+
+    i = 1;
+    i1 = 256;
+    bptr1 = EC->buffer;
+    while (bptr1<EC->bufptr)
+    {   i = (unsigned int) *bptr1++;
+        if (i == i1)
+        {
+            i2 = 0;
+            bptr2 = bptr1+30000;
+            if (bptr2>(EC->bufptr))
+                bptr2 = EC->bufptr;
+
+            while ((i == i1) && (bptr1 < bptr2))
+            {   i = (unsigned int) *bptr1++;
+                ++i2;
+            }
+
+            repn = 32000;
+            irep = 32000;
+            ncode = i2*EC->bitsarray[i1];
+            if (EC->clues)
+            {
+                if (count2[EC->clue])
+                {   repn = 20;
+                    if (i2 < 252)
+                        repn = EC->bitsarray[EC->clue]+3+EC->repbits[i2]*2;
+                }
+                if (EC->clues>1)
+                {
+                    remaining = i2;
+                    irep = 0;
+                    i3=EC->clues-1;
+                    while (i3)
+                    {   if (count2[EC->clue+i3])
+                        {   rep1 = remaining/i3;
+                            irep = irep+rep1*EC->bitsarray[EC->clue+i3];
+                            remaining = remaining-rep1*i3;
+                        }
+                        --i3;
+                    }
+                    if (remaining)
+                        irep=32000;
+                }
+            }
+
+            if ((ncode<=repn) && (ncode<=irep))
+                EC->count[i1] += i2;
+            else
+            {   if (repn < irep)
+                    ++EC->count[EC->clue];
+                else
+                {
+                    remaining = i2;
+                    irep = 0;
+                    i3=EC->clues-1;
+                    while (i3)
+                    {   if (count2[EC->clue+i3])
+                        {   rep1 = remaining/i3;
+                            irep = irep+rep1*EC->bitsarray[EC->clue+i3];
+                            remaining = remaining-rep1*i3;
+                            EC->count[EC->clue+i3] += rep1;
+                        }
+                        --i3;
+                    }
+                }
+            }
+        }
+        if (EC->dclues)
+        {   i3 = 0;
+            di = i-i1;
+            if (di <= EC->maxdelta)
+            {   if (di >= EC->mindelta)
+                {   di = (i-i1-1)*2+EC->dclue;
+                    if (i<i1)
+                        di = (i1-i-1)*2+EC->dclue+1;
+                    if (count2[di]>thres)
+                    {   if (count2[i]<4)
+                            ++i3;
+                        if (EC->bitsarray[di] < EC->bitsarray[i])
+                            ++i3;
+                        if (EC->bitsarray[di] == EC->bitsarray[i])
+                            if (EC->count[di] > EC->count[i])
+                                ++i3;
+                    }
+                }
+            }
+            if (i3)
+                ++EC->count[di];
+            else
+                ++EC->count[i];
+        }
+        else
+            ++EC->count[i];
+        i1 = i;
+    }
+
+/* force a clue byte */
+
+    if (opt & 32)
+        ++EC->count[EC->clue];
+
+/* make a second approximation tree */
+
+    HUFF_maketree(EC);
+
+/* chainsaw IV branch clipping algorithm */
+
+/* - maintains perfect tree
+
+   - find intest code
+   - find intest branch thats shorter than maximum bits
+   - graft one branch to the shorter branch
+   - shorten the other code by 1
+*/
+
+/* registers vars usage
+    i  - code
+    i1 - codes lengths
+    i2 - int code1 ptr
+    i3 - int code2 ptr
+*/
+
+    EC->chainused = 0;
+    i1 = 99;
+    while (i1>chainsaw)
+    {   i1 = 0;
+        for (i=0; i<256; ++i)                   /* find intest code */
+        {   if (EC->count[i])
+            {   if (EC->bitsarray[i]>=i1)
+                {   i3 = i2;
+                    i2 = i;
+                    i1 = EC->bitsarray[i];
+                }
+            }
+        }
+
+        if (i1>chainsaw)
+        {
+            i1 = 0;
+            while (i1<256)
+            {   if (EC->count[i1])
+                {
+                    if (EC->bitsarray[i1]<chainsaw)
+                        break;
+                }
+                ++i1;
+            }
+            for (i=i1; i<256; ++i)              /* find code to graft to */
+            {   if (EC->count[i])
+                {
+                    if ((EC->bitsarray[i]<chainsaw) && (EC->bitsarray[i]>EC->bitsarray[i1]))
+                        i1 = i;
+                }
+            }
+
+            i = EC->bitsarray[i1]+1;                /* graft to short code */
+            EC->bitsarray[i1] = i;
+            EC->bitsarray[i2] = i;
+            EC->bitsarray[i3] = EC->bitsarray[i3]-1;/* shorten other code by 1 */
+
+            EC->chainused = chainsaw;
+            i1 = 99;
+        }
+    }
+
+/* if huffman inhibited make all codes 8 bits */
+
+/* registers vars usage
+    i  - code
+    i1 - 8
+    i2 -
+    i3 -
+*/
+
+    if ((~opt) & 8)
+    {
+        i1 = 8;
+        for (i=0; i<256; ++i)
+            EC->bitsarray[i] = i1;
+    }
+
+/* count bitnums */
+
+/* registers vars usage
+    i  - code/bits
+    i1 -
+    i2 -
+    i3 -
+*/
+
+    for (i=0; i<=16; ++i)
+        EC->bitnum[i] = 0;
+    for (i=0; i<256; ++i)
+    {   if (EC->bitsarray[i]<=16)
+            ++EC->bitnum[EC->bitsarray[i]];
+    }
+
+/* sort codes */
+
+/* registers vars usage
+    i  - next sorted ptr
+    i1 - code
+    i2 - bits
+    i3 - EC->mostbits
+*/
+
+    i=0;
+    i3=0;
+    for (i2=1; i2<=16; ++i2)
+    {   if (EC->bitnum[i2])
+        {   for (i1=0; i1<256; ++i1)
+                if (EC->bitsarray[i1] == i2)
+                    EC->sortptr[i++] = i1;
+            i3 = i2;
+        }
+    }
+    EC->mostbits = i3;
+
+/* assign bit patterns */
+
+/* registers vars usage
+    i  - code index
+    i1 - code
+    i2 - bits
+    i3 -
+*/
+
+    pattern = 0L;
+    i2 = 0;
+    for (i=0; i<EC->codes; ++i)
+    {   i1 = EC->sortptr[i];
+        while (i2 < EC->bitsarray[i1])
+        {   ++i2;
+            pattern = pattern << 1;
+        }
+        EC->patternarray[i1] = pattern;
+        ++pattern;
+    }
+}
+#endif
 
 //100%
 INCLUDE_ASM("util/huff", HUFF_pack);
