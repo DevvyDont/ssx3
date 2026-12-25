@@ -42,7 +42,6 @@ func_00403E00	seg/seg_2FE810	592
 func_00389308	render/irradiance	536
 func_003E3758	ealib/seg_2DCAE8	528
 func_003FF708	seg/seg_2FE810	484
-func_002EB938	visualfx/transitionobj	468
 func_00426408	seg/seg_325220	412
 cBlockMan_init	bx/blockman	404
 func_003D3658	ealib/seg_2B4578	328

@@ -25,7 +25,7 @@
 #include "vtable.h"
 #include "visualfx/lensfx.h"
 
-struct sBTRect4;
+struct tRect;
 struct tARGB;
 
 struct cPS2LensFxMan : cLensFxMan {
@@ -63,6 +63,7 @@ extern float gVHeight;
 extern float gVStart;
 
 extern "C" void FigureOutTransitionUVs();
-extern "C" void func_002EB938(sBTRect4* pos, sBTRect4* rect, const tARGB* color, float f);
+// A flat rectangle: its place on the screen (0..640 by 0..480), the part of the texture on it, its colour and depth.
+void drawRect(const tRect& pos, const tRect& uv, const tARGB& colour, float z) __asm__("func_002EB938");
 
 #endif /* VISUALFX_PS2LENSFX_H */

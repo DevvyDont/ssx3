@@ -97,7 +97,7 @@ RETAIL_VTABLE_ALIAS("_vt$10cWipe_TObj", "cWipe_TObj_vtbl")
 struct cCircle_TObj : public cTransitionObj {
     // cTransitionObj: the vptr 0x00 [R] cCircle_TObj_vtbl (both ctors)
     tARGB mScreenColour;            // 0x04 [O]; [R] both ctors; [U] Draw passes its address to the rectangle and
-                                    //      vertex helpers (func_002EB938, InitVertex)
+                                    //      vertex helpers (drawRect, InitVertex)
     float mOriginX;                 // 0x14 [O]; [R] ctor (rand % 1000) * 0.64, cCircle_TObj_cCircle_TObj1 originX; [U]
                                     //      Draw (lwc1)
     float mOriginY;                 // 0x18 [O]; [R] ctor (rand % 1000) * 0.48, cCircle_TObj_cCircle_TObj1 originY; [U]

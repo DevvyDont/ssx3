@@ -40,22 +40,57 @@ extern "C" void FigureOutTransitionUVs(void)
 }
 #endif
 
+//100%
 INCLUDE_ASM("visualfx/transitionobj", func_002EB938);
+#ifdef SKIP_ASM
+/**
+ * Draws a flat rectangle on the screen as a strip of two triangles.
+ *
+ * @param pos  its place on the screen
+ * @param uv  the part of the current texture on it
+ * @param colour  its colour; under a texture 128 is full brightness, without one 255
+ * @param z  its depth
+ */
+void drawRect(const tRect& pos, const tRect& uv, const tARGB& colour, float z)
+{
+    tBxVertex v[4];
+    if (cGraphicsMan_TheGraphicsMan->m_pCurrentDrawState->m_textureState.m_texid[0] != sTextureState::kNoTexture) {
+        v[0].r = (int)(colour.R * 128.0f);
+        v[0].g = (int)(colour.G * 128.0f);
+        v[0].b = (int)(colour.B * 128.0f);
+        v[0].a = (int)(colour.A * 128.0f);
+    } else {
+        v[0].r = (int)(colour.R * 255.0f);
+        v[0].g = (int)(colour.G * 255.0f);
+        v[0].b = (int)(colour.B * 255.0f);
+        v[0].a = (int)(colour.A * 128.0f);
+    }
+    v[0].one = 1.0f;
+    v[1] = v[2] = v[3] = v[0];
+    v[0].p = t4Vector(pos.X, pos.Y, z, 1.0f);
+    v[1].p = t4Vector(pos.X + pos.W, pos.Y, z, 1.0f);
+    v[2].p = t4Vector(pos.X, pos.Y + pos.H, z, 1.0f);
+    v[3].p = t4Vector(pos.X + pos.W, pos.Y + pos.H, z, 1.0f);
+    v[0].u = uv.X;
+    v[0].v = uv.Y;
+    v[1].u = uv.X + uv.W;
+    v[1].v = uv.Y;
+    v[2].u = uv.X;
+    v[2].v = uv.Y + uv.H;
+    v[3].u = uv.X + uv.W;
+    v[3].v = uv.Y + uv.H;
+    cGraphicsMan_TheGraphicsMan->RenderTriStrip(4, v, 0);
+}
+#endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("visualfx/transitionobj", cFade_TObj_Draw);
 #ifdef SKIP_ASM
-struct sBTRect4 {
-    float x, y, z, w;
-};
-
-
-
 /**
  * Draws the fade transition: a full-screen (640x480) rectangle in the fade colour with its alpha scaled by @p amount.
  *
  * The texture rectangle is the screen's UV rectangle (gUStart, gVStart, gUWidth, gVHeight); drawn with
- * func_002EB938 (On Tour drawRect).
+ * drawRect.
  *
  * @param amount  how far the fade has covered the screen, 0..1 (On Tour d)
  */
@@ -63,17 +98,17 @@ void cFade_TObj::Draw(float amount)
 {
     tARGB color = mColour;
     color.A = mColour.A * amount;
-    sBTRect4 pos;
-    pos.x = 0.0f;
-    pos.y = 0.0f;
-    pos.z = 640.0f;
-    pos.w = 480.0f;
-    sBTRect4 rect;
-    rect.x = gUStart;
-    rect.y = gVStart;
-    rect.z = gUWidth;
-    rect.w = gVHeight;
-    func_002EB938(&pos, &rect, &color, pos.x);
+    tRect pos;
+    pos.X = 0.0f;
+    pos.Y = 0.0f;
+    pos.W = 640.0f;
+    pos.H = 480.0f;
+    tRect rect;
+    rect.X = gUStart;
+    rect.Y = gVStart;
+    rect.W = gUWidth;
+    rect.H = gVHeight;
+    drawRect(pos, rect, color, pos.X);
 }
 #endif
 
@@ -104,7 +139,7 @@ INCLUDE_ASM("visualfx/transitionobj", cWipe_TObj_Draw);
  * Draws the wipe transition: a full-screen rectangle in the wipe colour slid in from the side by @p amount.
  *
  * The rectangle is offset by (1 - @p amount) of the screen in the horizontal (+0x14) and vertical (+0x18) directions and
- * cropped to the screen, with its texture rectangle cropped to match; drawn with func_002EB938 (On Tour drawRect).
+ * cropped to the screen, with its texture rectangle cropped to match; drawn with drawRect.
  *
  * @param amount  how far the wipe has covered the screen, 0..1 (On Tour d)
  */
@@ -139,17 +174,17 @@ void cWipe_TObj::Draw(float amount)
     }
     float uw = uEnd - uStart;
     float vh = vEnd - vStart;
-    sBTRect4 pos;
-    pos.x = dx;
-    pos.y = dy;
-    pos.z = w;
-    pos.w = height;
-    sBTRect4 rect;
-    rect.x = uStart;
-    rect.y = vStart;
-    rect.z = uw;
-    rect.w = vh;
-    func_002EB938(&pos, &rect, &mColour, 0.0f);
+    tRect pos;
+    pos.X = dx;
+    pos.Y = dy;
+    pos.W = w;
+    pos.H = height;
+    tRect rect;
+    rect.X = uStart;
+    rect.Y = vStart;
+    rect.W = uw;
+    rect.H = vh;
+    drawRect(pos, rect, mColour, 0.0f);
 }
 #endif
 
@@ -298,27 +333,27 @@ void cCircle_TObj::Draw(float amount)
     float radius = (1.0f - amount) * 800.0f;
     float x1 = mOriginX + radius;
     float x0 = mOriginX - radius;
-    sBTRect4 pos;
-    sBTRect4 rect;
-    pos.x = 0.0f;
-    pos.y = 0.0f;
-    pos.z = x0;
-    pos.w = 480.0f;
-    rect.z = gUStart + gUWidth * 0.0015625f * x0;
-    rect.x = gUStart;
-    rect.y = gVStart;
-    rect.w = gVHeight;
-    func_002EB938(&pos, &rect, &mScreenColour, 0.0f);
+    tRect pos;
+    tRect rect;
+    pos.X = 0.0f;
+    pos.Y = 0.0f;
+    pos.W = x0;
+    pos.H = 480.0f;
+    rect.W = gUStart + gUWidth * 0.0015625f * x0;
+    rect.X = gUStart;
+    rect.Y = gVStart;
+    rect.H = gVHeight;
+    drawRect(pos, rect, mScreenColour, 0.0f);
     float w = 640.0f - x1;
-    pos.x = x1;
-    pos.y = 0.0f;
-    pos.z = w;
-    pos.w = 480.0f;
-    rect.x = gUStart + gUWidth * 0.0015625f * x1;
-    rect.y = gVStart;
-    rect.z = gUStart + gUWidth * w * 0.0015625f;
-    rect.w = gVHeight;
-    func_002EB938(&pos, &rect, &mScreenColour, 0.0f);
+    pos.X = x1;
+    pos.Y = 0.0f;
+    pos.W = w;
+    pos.H = 480.0f;
+    rect.X = gUStart + gUWidth * 0.0015625f * x1;
+    rect.Y = gVStart;
+    rect.W = gUStart + gUWidth * w * 0.0015625f;
+    rect.H = gVHeight;
+    drawRect(pos, rect, mScreenColour, 0.0f);
 
     float ys[40];
     float xs[40];
