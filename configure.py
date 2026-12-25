@@ -105,6 +105,8 @@ UNIT_CFLAGS = {
     "visualfx/transitionobj": "-fforce-addr",
     # tAvalancheNode::calculate is plain C++ only with the flag; none of the unit's other functions changes (2026-12-25).
     "visualfx/avalanche": "-fforce-addr",
+    # cAnimModel::getFrameRoot is plain C++ only with the flag; none of the unit's other functions changes (2026-12-25).
+    "animation/animmodel": "-fforce-addr",
     # cSurfPropCache::init is plain C++ (every row in the members' order) only with the flag; none of the unit's other 131
     # functions changes (2026-12-24).
     "util/bxps2memcard": "-fforce-addr",

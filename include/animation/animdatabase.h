@@ -14,7 +14,8 @@
 #include "layout.h"
 #include "bx/memory.h"
 
-struct cAdfDataSource;
+#include "animation/adfdatasource.h"
+#include "animation/animsequencer.h"   // tAnimSourceFrame
 
 
 struct cAnimDataBase {
@@ -29,6 +30,15 @@ struct cAnimDataBase {
 
     // EA's ([O]). A bank's number is the low byte of an animation id.
     cAdfDataSource* getSource(unsigned char id) const { return DataSources[id]; }
+    int getNumFrameParts(unsigned int animID) const { return getSource(animID)->getNumFrameParts(animID >> 8); }
+    int getFramePartID(unsigned int animID, int part) const
+    {
+        return getSource(animID)->getFramePartID(animID >> 8, part);
+    }
+    void getFramePartData(float* dest, const tAnimSourceFrame* frame, int part, int startChan, int numChans) const
+    {
+        getSource(frame->AnimID)->getFramePartData(dest, (unsigned int*)frame, part, startChan, numChans);
+    }
     void addSource(unsigned char id, cAdfDataSource* source) { DataSources[id] = source; }
     void removeSource(unsigned char id)
     {

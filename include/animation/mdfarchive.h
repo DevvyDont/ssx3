@@ -8,6 +8,7 @@
 // Tour's PSP DWARF ([O]), and every retail access through `this` falls on a member start (tools/gen/self_offsets.py).
 
 #include "layout.h"
+#include "bx/math3d.h"
 #include "bx/memory.h"
 
 struct tMdfArchive;
@@ -57,16 +58,25 @@ CHECK_SIZE(tMdfModelHeader, 0x60);
 // the names. [Staged by views2 group A.]
 struct tMdfBone {
     char mName[16];                 // 0x00 [O]; [U] getBoneSkelIndex compares it
-    short unk_010;                  // 0x10 [O] mParentPartId (no retail read seen)
+    short mParentPartId;            // 0x10 [O] [U] -1: the root of the skeleton
     short mParentId;                // 0x12 [O]; [U] cAnimModel_transform: the parent bone (lh 0x12)
-    char unk_014[0x3C];             // 0x14 [O] mChanMask, mFlipSourceChanID, mFlipQuat, padding, mOffset[4],
-                                    //      mQuaternion[4], mFlipOffsetScale[4]
+    // [O] the rest; [U] cAnimModel::getFrameRoot and blend. The mFlip members mirror a pose for a rider who rides the
+    // other way round (tAnimBlendFrame::IsFlipped).
+    unsigned short mChanMask;       // 0x14 1: position channels, 2: rotation channels
+    short mFlipSourceChanID;        // 0x16 whose channels the flipped bone takes
+    unsigned char mFlipQuat[4];     // 0x18 for x, y, z, w: which component to take, 4 more: negated
+    char unk_01C[0x4];              // 0x1C padding
+    t4Vector mOffset;               // 0x20 at rest
+    tQuaternion mQuaternion;        // 0x30 at rest
+    t4Vector mFlipOffsetScale;      // 0x40
 };
 
 CHECK_OFFSET(tMdfBone, mName, 0x00);
-CHECK_OFFSET(tMdfBone, unk_010, 0x10);
+CHECK_OFFSET(tMdfBone, mParentPartId, 0x10);
 CHECK_OFFSET(tMdfBone, mParentId, 0x12);
-CHECK_OFFSET(tMdfBone, unk_014, 0x14);
+CHECK_OFFSET(tMdfBone, mChanMask, 0x14);
+CHECK_OFFSET(tMdfBone, mFlipQuat, 0x18);
+CHECK_OFFSET(tMdfBone, mFlipOffsetScale, 0x40);
 CHECK_SIZE(tMdfBone, 0x50);
 
 // One hot spot of a model part (On Tour struct tMdfHotSpot, 0x10: a point fixed to a bone). [U]

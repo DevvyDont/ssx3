@@ -136,7 +136,7 @@ struct tPose {
     t4Vector P;
     tQuaternion Q;
 
-    static tPose Identity __asm__("tPose_Identity");
+    static const tPose Identity __asm__("tPose_Identity");
 
     tPose() {}
     tPose(const t4Vector& p, const tQuaternion& q) : P(p), Q(q) {}

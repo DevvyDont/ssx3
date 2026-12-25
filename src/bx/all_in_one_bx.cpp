@@ -90,7 +90,7 @@ extern "C" void __sti__all_in_one_bx_cpp(int init, int prio)
             new (t4mat_Identity) sM44_0550(1.0f);
             new (t4mat_Zero) sM44_0550(0.0f);
             new (&tquat_Identity) tQuaternion(1.0f, 0.0f, 0.0f, 0.0f);
-            new (&tPose::Identity) tPose(t4vect_Origin, tquat_Identity);
+            new ((void*)&tPose::Identity) tPose(t4vect_Origin, tquat_Identity);
             new (TheDynamicMemMan) cDynamicMemMan;
         } else {
             ((cDynamicMemMan*)TheDynamicMemMan)->~cDynamicMemMan();

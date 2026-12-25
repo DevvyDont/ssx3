@@ -458,7 +458,6 @@ void cRider::flagEventLand(bool isPipe, int rsm, int pressMode, tIntersectInfo* 
 //100%
 INCLUDE_ASM("ai/riderevent", cRider_flagEventWipeout);
 #ifdef SKIP_ASM
-extern "C" void func_0030ECD8(void* xf, void* model, void* buf, int a3);
 void cRider_verifyRailslideModeDEBUG_view(cRider* self) __asm__("cRider_verifyRailslideModeDEBUG");
 struct sCfg_EB30 { int a; int b; };
 extern sCfg_EB30 kAnimIDInvalid_ai;
@@ -686,7 +685,7 @@ static inline sXf_EB30 Combine_EB30(const sXf_EB30& a, const sXf_EB30& b)
  * heading offset follows.
  *
  * It then clears RailslideMode, channels 0, 2 and 8 and PressMode, poses the first frame of @p anim
- * (cRiderAnimBase_getAIAnimFrame, func_0030ECD8), moves the rider so that pose's hip bone (mBoneHips) stays where it
+ * (cRiderAnimBase_getAIAnimFrame, cAnimModel::getFrameRoot), moves the rider so that pose's hip bone (mBoneHips) stays where it
  * is, stores the inverse as the anim orientation offset, plays @p anim and sets CS_Wipeout and MS_Wipeout.
  *
  * @param anim  the wipeout animation (On Tour tAIAnimID wipeoutAnim)
@@ -730,15 +729,14 @@ void cRider::flagEventWipeout(int anim, bool isPunch, int surf, tCollideInfo* ev
     mSlewed[8].rate = 0.0f;
     PressMode = kPM_None;
     tAnimBlendFrame frame = mRiderAnim->getAIAnimFrame(anim, mSlewed[0].target, kAnimIDInvalid_ai.a);
-    sXf_EB30 animPose;
-    func_0030ECD8(&animPose, mAnimModel, &frame, 0);
+    tPose animPose = mAnimModel->getFrameRoot(frame, 0);
     cAnimModel* trk = mAnimModel;
     sQuat_EB30* n = (sQuat_EB30*)((mBoneHips << 4) + (int)trk->localPos);
     sXf_EB30 node;
     node.pos = sQuat_EB30(n->x * trk->ScaleVect.x, n->y * trk->ScaleVect.y,
                           n->z * trk->ScaleVect.z, n->w * trk->ScaleVect.w);
     node.rot = *(sQuat_EB30*)((char*)mAnimModel->localRot + (mBoneHips << 4));
-    sXf_EB30 y = Combine_EB30(node, Invert_EB30(animPose));
+    sXf_EB30 y = Combine_EB30(node, Invert_EB30((const sXf_EB30&)animPose));
     *(sXf_EB30*)&mPosition = Combine_EB30(*(sXf_EB30*)&mPosition, y);
     updateOrientationImplicit();
     sXf_EB30 w = Invert_EB30(y);

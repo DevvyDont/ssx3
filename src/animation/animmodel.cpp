@@ -493,7 +493,170 @@ void cAnimModel::addAnimMinPart(int i)
 }
 #endif
 
+//100%
 INCLUDE_ASM("animation/animmodel", func_0030ECD8);
+#ifdef SKIP_ASM
+// PORT: PS2-only VU0/MMI asm. Per component of a (x, y, z): s = an approximation of sin, c = the matching
+// cos (sqrt(1 - s*s) with the sign fixed up).
+static inline void SinCosHalfPi(const t4Vector& a, t4Vector& s, t4Vector& c)
+{
+#if EE_INLINE_ASM
+    float t;
+    __asm__(
+        "lqc2       $vf3, %3\n"
+        "vaddw.xyz  $vf4, $vf0, $vf0w\n"
+        "vabs.xyz   $vf6, $vf3\n"
+        "vftoi0.xyzw $vf8, $vf3\n"
+        "vadd.xyz   $vf7, $vf3, $vf6\n"
+        "qmfc2.ni   $4, $vf8\n"
+        "vftoi0.xyz $vf6, $vf4\n"
+        "qmfc2.ni   $5, $vf7\n"
+        "pceqw      $5, $5, $0\n"
+        "paddw      $4, $4, $5\n"
+        "psraw      $5, $4, 1\n"
+        "qmtc2.ni   $5, $vf7\n"
+        "qmfc2.ni   $2, $vf6\n"
+        "paddw      $2, $2, $4\n"
+        "vitof0.xyzw $vf7, $vf7\n"
+        "psllw      $4, $4, 15\n"
+        "psllw      $4, $4, 15\n"
+        "pceqw      $5, $4, $0\n"
+        "vsuba.xyz  ACC, $vf3, $vf7\n"
+        "vmsubw.xyz $vf3, $vf7, $vf0w\n"
+        "pcgtw      $4, $4, $0\n"
+        "por        $4, $4, $5\n"
+        "vsubaw.xyz ACC, $vf3, $vf0w\n"
+        "vmsubw.xyz $vf5, $vf4, $vf0w\n"
+        "psllw      $2, $2, 15\n"
+        "psllw      $2, $2, 15\n"
+        "vmul.xyz   $vf5, $vf5, $vf3\n"
+        "vsub.xyz   $vf9, $vf0, $vf5\n"
+        "vmula.xyz  ACC, $vf9, $vf5\n"
+        "vmaddw.xyz $vf10, $vf4, $vf0w\n"
+        "qmfc2.ni   $5, $vf9\n"
+        "pand       $5, $5, $4\n"
+        "qmfc2.ni   $3, $vf5\n"
+        "pnor       $4, $4, $0\n"
+        "pand       $4, $4, $3\n"
+        "por        $5, $5, $4\n"
+        "sq         $5, %0\n"
+        "sqc2       $vf10, %1\n"
+        "lwc1       %2, 0+%1\n"
+        "sqrt.s     %2, %2\n"
+        "swc1       %2, 0+%1\n"
+        "lwc1       %2, 4+%1\n"
+        "sqrt.s     %2, %2\n"
+        "swc1       %2, 4+%1\n"
+        "lwc1       %2, 8+%1\n"
+        "sqrt.s     %2, %2\n"
+        "swc1       %2, 8+%1\n"
+        "lqc2       $vf3, %1\n"
+        "pceqw      $5, $2, $0\n"
+        "pcgtw      $2, $2, $0\n"
+        "por        $2, $2, $5\n"
+        "vsub.xyz   $vf4, $vf0, $vf3\n"
+        "qmfc2.ni   $5, $vf3\n"
+        "pand       $5, $5, $2\n"
+        "pnor       $2, $2, $0\n"
+        "qmfc2.ni   $3, $vf4\n"
+        "pand       $2, $2, $3\n"
+        "por        $5, $5, $2\n"
+        "sq         $5, %1\n"
+        : "=m"(s), "=m"(c), "=&f"(t)
+        : "m"(a)
+        : "$2", "$3", "$4", "$5");
+#else
+    // PORT: the VU0 / MMI code's math, lane by lane on x, y and z: n = a truncated (vftoi0, saturating), less 1 where
+    // a + |a| is +0.0 (a <= 0); r = a - 2 (n >> 1), in [0, 2] while |a| < 2^24; s = r (2 - r), or (r - 2) r where bit 1
+    // of n is set; c = sqrt(1 - s * s) (sqrt.s takes |x|), or 0 - c where bit 1 of n + 1 is set; each step rounded as
+    // the VU rounds it. The asm's w lanes are left-over VU register contents (callers read x, y, z); the host writes 0.
+    const float* in = &a.x;
+    float* so = &s.x;
+    float* co = &c.x;
+    for (int i = 0; i < 3; i++) {
+        float x = in[i];
+        float nonNeg = x + __builtin_fabsf(x);
+        unsigned int nonNegBits;
+        __builtin_memcpy(&nonNegBits, &nonNeg, 4);
+        int whole = x >= 2147483648.0f ? 0x7FFFFFFF : x <= -2147483648.0f ? (int)0x80000000u : (int)x;
+        unsigned int n = (unsigned int)whole - (nonNegBits == 0 ? 1u : 0u);
+        float half = (float)((int)n >> 1);
+        float acc = x - half;
+        float r = acc - half;
+        float rm1 = r - 1.0f;
+        float lo = (rm1 - 1.0f) * r;            // (r - 2) r, <= 0
+        float hi = 0.0f - lo;                   // r (2 - r)
+        float sq = hi * lo;
+        float cs = SqrtF(__builtin_fabsf(sq + 1.0f));
+        so[i] = (n & 2u) == 0 ? hi : lo;
+        co[i] = ((n + 1u) & 2u) == 0 ? cs : 0.0f - cs;
+    }
+    s.w = 0.0f;
+    c.w = 0.0f;
+#endif /* EE_INLINE_ASM */
+}
+
+// The rotation of three animated angles.
+static inline void DecodeQuat(tQuaternion* q, const float* a)
+{
+    t4Vector angles(a[0], a[1], a[2], 0.0f);
+    t4Vector s, c;
+    SinCosHalfPi(angles, s, c);
+    float qw = s.x * s.y * s.z;
+    float qy = s.x * s.y * c.z;
+    float qz = s.x * c.y;
+    float qx = c.x;
+    q->x = qx;
+    q->y = qy;
+    q->z = qz;
+    q->w = qw;
+}
+
+// v given in the pose's own space: a point (w is 1) is turned and moved, a direction (w is 0) only turned.
+static inline t4Vector xformPose(const tPose& pose, const t4Vector& v)
+{
+    if (v.w == 0.0f)
+        return pose.Q.xform(v);
+    return pose.Q.xform(v - t4vect_Origin) + pose.P;
+}
+
+tPose cAnimModel::getFrameRoot(const tAnimBlendFrame& frame, int partID)
+{
+    int numFrameParts = cAnimDataBase_TheAnimDataBase->getNumFrameParts(frame.SourceFrame.AnimID);
+    for (int i = 0; i < numFrameParts; i++) {
+        int framePart = cAnimDataBase_TheAnimDataBase->getFramePartID(frame.SourceFrame.AnimID, i);
+        if (framePart == partID) {
+            tPose root;
+            const sAnimModelPart* part = &parts[partIndex[framePart]];
+            int boneOffset = part->firstBone;
+            const tMdfBone* bone = (const tMdfBone*)part->boneNames;
+            int chan = frame.IsFlipped ? boneChannelIndex[bone->mFlipSourceChanID + boneOffset]
+                                       : boneChannelIndex[boneOffset];
+            chan -= boneChannelIndex[boneOffset];
+            float pos[3];
+            cAnimDataBase_TheAnimDataBase->getFramePartData(pos, &frame.SourceFrame, i, chan, 3);
+            root.P = t4Vector(pos[0], pos[1], pos[2], 1.0f);
+            if (frame.IsFlipped)
+                root.P = root.P.scale(bone->mFlipOffsetScale);
+            if (bone->mParentPartId == -1)
+                root.P = xformPose(frame.OrientationOffset, root.P);
+            chan += 3;
+            float euler[3];
+            cAnimDataBase_TheAnimDataBase->getFramePartData(euler, &frame.SourceFrame, i, chan, 3);
+            DecodeQuat(&root.Q, euler);
+            if (frame.IsFlipped) {
+#define FLIPPED(k) (bone->mFlipQuat[k] < 4 ? root.Q[bone->mFlipQuat[k]] : -root.Q[bone->mFlipQuat[k] - 4])
+                root.Q = tQuaternion(FLIPPED(3), FLIPPED(0), FLIPPED(1), FLIPPED(2));
+#undef FLIPPED
+            }
+            if (bone->mParentPartId == -1)
+                root.Q = frame.OrientationOffset.Q * root.Q;
+            return root;
+        }
+    }
+    return tPose::Identity;
+}
+#endif
 
 //100%
 INCLUDE_ASM("animation/animmodel", func_0030F2B0);
@@ -590,106 +753,6 @@ static inline t4Vector amTransform_F2B0(const sAmXform_F2B0& xf, const t4Vector&
     if (v.w == 0.0f)
         return QuatRotate(xf.rot, v);
     return QuatRotate(xf.rot, v - (t4vect_Origin)) + xf.pos;
-}
-
-// PORT: PS2-only VU0/MMI asm. Per component of a (x, y, z): s = an approximation of sin, c = the matching
-// cos (sqrt(1 - s*s) with the sign fixed up).
-static inline void amSinCos_F2B0(const t4Vector& a, t4Vector& s, t4Vector& c)
-{
-#if EE_INLINE_ASM
-    float t;
-    __asm__(
-        "lqc2       $vf3, %3\n"
-        "vaddw.xyz  $vf4, $vf0, $vf0w\n"
-        "vabs.xyz   $vf6, $vf3\n"
-        "vftoi0.xyzw $vf8, $vf3\n"
-        "vadd.xyz   $vf7, $vf3, $vf6\n"
-        "qmfc2.ni   $4, $vf8\n"
-        "vftoi0.xyz $vf6, $vf4\n"
-        "qmfc2.ni   $5, $vf7\n"
-        "pceqw      $5, $5, $0\n"
-        "paddw      $4, $4, $5\n"
-        "psraw      $5, $4, 1\n"
-        "qmtc2.ni   $5, $vf7\n"
-        "qmfc2.ni   $2, $vf6\n"
-        "paddw      $2, $2, $4\n"
-        "vitof0.xyzw $vf7, $vf7\n"
-        "psllw      $4, $4, 15\n"
-        "psllw      $4, $4, 15\n"
-        "pceqw      $5, $4, $0\n"
-        "vsuba.xyz  ACC, $vf3, $vf7\n"
-        "vmsubw.xyz $vf3, $vf7, $vf0w\n"
-        "pcgtw      $4, $4, $0\n"
-        "por        $4, $4, $5\n"
-        "vsubaw.xyz ACC, $vf3, $vf0w\n"
-        "vmsubw.xyz $vf5, $vf4, $vf0w\n"
-        "psllw      $2, $2, 15\n"
-        "psllw      $2, $2, 15\n"
-        "vmul.xyz   $vf5, $vf5, $vf3\n"
-        "vsub.xyz   $vf9, $vf0, $vf5\n"
-        "vmula.xyz  ACC, $vf9, $vf5\n"
-        "vmaddw.xyz $vf10, $vf4, $vf0w\n"
-        "qmfc2.ni   $5, $vf9\n"
-        "pand       $5, $5, $4\n"
-        "qmfc2.ni   $3, $vf5\n"
-        "pnor       $4, $4, $0\n"
-        "pand       $4, $4, $3\n"
-        "por        $5, $5, $4\n"
-        "sq         $5, %0\n"
-        "sqc2       $vf10, %1\n"
-        "lwc1       %2, 0+%1\n"
-        "sqrt.s     %2, %2\n"
-        "swc1       %2, 0+%1\n"
-        "lwc1       %2, 4+%1\n"
-        "sqrt.s     %2, %2\n"
-        "swc1       %2, 4+%1\n"
-        "lwc1       %2, 8+%1\n"
-        "sqrt.s     %2, %2\n"
-        "swc1       %2, 8+%1\n"
-        "lqc2       $vf3, %1\n"
-        "pceqw      $5, $2, $0\n"
-        "pcgtw      $2, $2, $0\n"
-        "por        $2, $2, $5\n"
-        "vsub.xyz   $vf4, $vf0, $vf3\n"
-        "qmfc2.ni   $5, $vf3\n"
-        "pand       $5, $5, $2\n"
-        "pnor       $2, $2, $0\n"
-        "qmfc2.ni   $3, $vf4\n"
-        "pand       $2, $2, $3\n"
-        "por        $5, $5, $2\n"
-        "sq         $5, %1\n"
-        : "=m"(s), "=m"(c), "=&f"(t)
-        : "m"(a)
-        : "$2", "$3", "$4", "$5", "memory");
-#else
-    // PORT: the VU0 / MMI code's math, lane by lane on x, y and z: n = a truncated (vftoi0, saturating), less 1 where
-    // a + |a| is +0.0 (a <= 0); r = a - 2 (n >> 1), in [0, 2] while |a| < 2^24; s = r (2 - r), or (r - 2) r where bit 1
-    // of n is set; c = sqrt(1 - s * s) (sqrt.s takes |x|), or 0 - c where bit 1 of n + 1 is set; each step rounded as
-    // the VU rounds it. The asm's w lanes are left-over VU register contents (callers read x, y, z); the host writes 0.
-    const float* in = &a.x;
-    float* so = &s.x;
-    float* co = &c.x;
-    for (int i = 0; i < 3; i++) {
-        float x = in[i];
-        float nonNeg = x + __builtin_fabsf(x);
-        unsigned int nonNegBits;
-        __builtin_memcpy(&nonNegBits, &nonNeg, 4);
-        int whole = x >= 2147483648.0f ? 0x7FFFFFFF : x <= -2147483648.0f ? (int)0x80000000u : (int)x;
-        unsigned int n = (unsigned int)whole - (nonNegBits == 0 ? 1u : 0u);
-        float half = (float)((int)n >> 1);
-        float acc = x - half;
-        float r = acc - half;
-        float rm1 = r - 1.0f;
-        float lo = (rm1 - 1.0f) * r;            // (r - 2) r, <= 0
-        float hi = 0.0f - lo;                   // r (2 - r)
-        float sq = hi * lo;
-        float cs = SqrtF(__builtin_fabsf(sq + 1.0f));
-        so[i] = (n & 2u) == 0 ? hi : lo;
-        co[i] = ((n + 1u) & 2u) == 0 ? cs : 0.0f - cs;
-    }
-    s.w = 0.0f;
-    c.w = 0.0f;
-#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm: d = d * (1 - t) + v * t.
@@ -1031,7 +1094,7 @@ extern "C" void func_0030F2B0(cAnimModel* self, int nLayers, sAnimLayer_F2B0* la
                             float* v = &data[c];
                             t4Vector a(v[0], v[1], v[2], 0.0f);
                             t4Vector s, cs;
-                            amSinCos_F2B0(a, s, cs);
+                            SinCosHalfPi(a, s, cs);
                             float qw = s.x * s.y * s.z;
                             float qy = s.x * s.y * cs.z;
                             float qz = s.x * cs.y;

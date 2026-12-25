@@ -44,7 +44,7 @@ CHECK_SIZE(tAdfArchive, 0x10);
 struct tAdfAnimHeader {
     unsigned int mHashName;             // 0x00 [O]; [U] cGameAnimMap_addSource / remSource map this word (setMap)
     unsigned int mAnimChunkIndex;       // 0x04 [O]; [U] getFramePartData: the first chunk entry (sSeqAM::base x 8)
-    unsigned short unk_08;              // 0x08 [O] mNumParts (no retail read seen)
+    unsigned short mNumParts;           // 0x08 [O]; [U] cAnimModel::getFrameRoot, blend
     unsigned short mNumChunksPerPart;   // 0x0A [O]; [U] getFramePartData: chunks per part (sSeqAM::a)
     unsigned short mNumAnimFrames;      // 0x0C [O]; [U] getAIAnimDuration: (frames - 1) / 30; getFramePartData (sSeqAM::n)
     unsigned short mNumFramesPerChunk;  // 0x0E [O]; [U] getFramePartData: frames per chunk (sSeqAM::b)
@@ -54,7 +54,7 @@ struct tAdfAnimHeader {
 
 CHECK_OFFSET(tAdfAnimHeader, mHashName, 0x00);
 CHECK_OFFSET(tAdfAnimHeader, mAnimChunkIndex, 0x04);
-CHECK_OFFSET(tAdfAnimHeader, unk_08, 0x08);
+CHECK_OFFSET(tAdfAnimHeader, mNumParts, 0x08);
 CHECK_OFFSET(tAdfAnimHeader, mNumChunksPerPart, 0x0A);
 CHECK_OFFSET(tAdfAnimHeader, mNumAnimFrames, 0x0C);
 CHECK_OFFSET(tAdfAnimHeader, mNumFramesPerChunk, 0x0E);
@@ -183,6 +183,14 @@ struct cAdfDataSource {
     void populateFromData(tAdfArchive* data) __asm__("cAdfDataSource_populateFromData");
     void getFramePartData(float* dest, unsigned int* frame, int part, int startChan, int64_t numChans)
         __asm__("cAdfDataSource_getFramePartData");
+
+    // The model parts an animation moves, and which part its n-th one is.
+    int getNumFrameParts(int anim) const { return Anims[anim].mNumParts; }
+    int getFramePartID(int anim, int part) const
+    {
+        const tAdfAnimHeader& header = Anims[anim];
+        return Chunks[header.mAnimChunkIndex + part * header.mNumChunksPerPart].mPartID;
+    }
 
     // Constructors (bound to their retail symbols) / destructor (g++ 2.95 names it _$_<n>cX).
     cAdfDataSource(const char* src) __asm__("cAdfDataSource_cAdfDataSource");

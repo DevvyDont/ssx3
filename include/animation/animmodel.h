@@ -131,20 +131,8 @@ struct cAnimModel {
     tPose& getSkelPose(int bone) { return ((tPose*)bones)[bone]; }
     const tPose& getSkelPose(int bone) const { return ((tPose*)bones)[bone]; }
 
-    /** Where an animation has the root bone. */
-#if RETAIL_VTABLES
+    /** Where a frame of an animation has the root bone of part @p partID (the identity when it has no such part). */
     tPose getFrameRoot(const tAnimBlendFrame& frame, int partID) __asm__("func_0030ECD8");
-#else
-    // The PC's own function takes the pose to fill as a pointer (host/drafts/func_0030ECD8.cpp).
-    static void getFrameRoot(tPose* root, cAnimModel* model, const tAnimBlendFrame* frame, int partID)
-        __asm__("func_0030ECD8");
-    tPose getFrameRoot(const tAnimBlendFrame& frame, int partID)
-    {
-        tPose root;
-        getFrameRoot(&root, this, &frame, partID);
-        return root;
-    }
-#endif /* RETAIL_VTABLES */
 
     // Methods bound to their retail symbols by asm labels.
     void addModelPartLOD(int lod, char* part, int index) __asm__("cAnimModel_addModelPartLOD");
