@@ -865,7 +865,7 @@ static inline int optLanguage_228A78(sOptions_228A78 o)
  * Creates the front-end locale if needed and sets it to the language chosen in the options.
  *
  * Allocates the 0xC0-byte "FELocale" on first use, passes the options' language field (bits 22-24 of
- * cBEOptionInterface::mOption) to its setLanguage (vtable slot 3), then calls cFELocale_loadCommon() on it. BE
+ * cBEOptionInterface::mOption) to its setLanguage (vtable slot 3), then calls cFELocale::loadCommon() on it. BE
  * interface 4 is fetched and unused.
  */
 void cSSXApp::initLocale()

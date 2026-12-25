@@ -27,11 +27,11 @@
 #include "wscript/wscriptman.h"
 
 //100%
-INCLUDE_ASM("util/menu", cMenuItem_cMenuItem__FP9cMenuItemPv);
+INCLUDE_ASM("util/menu", __9cMenuItemi);
 #ifdef SKIP_ASM
 /**
  * Constructs a base menu item: active (Flags = 1), with the given ID and no argument. Menu is left for
- * cMenu_addItem() to fill.
+ * cMenu::addItem() to fill.
  *
  * @param id  the item's ID (On Tour cMenuItem::ID); derived items pass -1 for none
  */
@@ -68,10 +68,10 @@ extern "C" void cMenuItem__cMenuItem(cMenuItem* self, int flags)
 #endif /* !RETAIL_VTABLES */
 
 //100%
-INCLUDE_ASM("util/menu", cMenuItem_input);
+INCLUDE_ASM("util/menu", input__9cMenuItem);
 #ifdef SKIP_ASM
 /**
- * Returns the base menu navigation for the current key (cMenuItem_getKey): Back pops this menu, Cancel exits all
+ * Returns the base menu navigation for the current key (cMenuItem::getKey): Back pops this menu, Cancel exits all
  * menus, Up moves to the previous item and Down to the next, anything else gives MIR_Null.
  *
  * @return the navigation result (tMIR: MIR_Null, MIR_PopMenu, MIR_ExitMenu, MIR_NextItem or MIR_PrevItem)
@@ -93,15 +93,15 @@ int cMenuItem::input()
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cMenuItem_canHaveFocus);
+INCLUDE_ASM("util/menu", canHaveFocus__9cMenuItem);
 #ifdef SKIP_ASM
-extern "C" int cMenuItem_isActive(cMenuItem* self);
-extern "C" int cMenuItem_isLocked(cMenuItem* self);
+extern "C" int isActive__9cMenuItem(cMenuItem* self);
+extern "C" int isLocked__9cMenuItem(cMenuItem* self);
 
 /**
  * Tells whether a menu item can take the focus.
  *
- * @return 1 when the item is active (cMenuItem_isActive) and not locked (cMenuItem_isLocked), else 0
+ * @return 1 when the item is active (cMenuItem::isActive) and not locked (cMenuItem::isLocked), else 0
  */
 int cMenuItem::canHaveFocus()
 {
@@ -114,7 +114,7 @@ int cMenuItem::canHaveFocus()
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cMenuItem_gainFocus__FPv);
+INCLUDE_ASM("util/menu", gainFocus__9cMenuItem12tMIGainFocus);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the base menu item's gainFocus has an empty body.
@@ -125,7 +125,7 @@ void cMenuItem::gainFocus(tMIGainFocus)
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cMenuItem_loseFocus__FPv);
+INCLUDE_ASM("util/menu", loseFocus__9cMenuItem);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the base menu item's loseFocus (cMenuItem_vtbl slot 7).
@@ -136,7 +136,7 @@ void cMenuItem::loseFocus()
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cMenuItem_isActive);
+INCLUDE_ASM("util/menu", isActive__9cMenuItem);
 #ifdef SKIP_ASM
 /**
  * Tells whether the menu item is active: bit 0 of its Flags (+0x4).
@@ -150,11 +150,11 @@ int cMenuItem::isActive()
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cMenuItem_activate);
+INCLUDE_ASM("util/menu", activate__9cMenuItemi);
 #ifdef SKIP_ASM
 /**
  * Activates or deactivates a menu item: sets bit 0 of Flags (+0x4) when @p enable is nonzero, else clears it
- * (cMenuItem_isActive reads it).
+ * (cMenuItem::isActive reads it).
  *
  * @param enable  nonzero to activate
  */
@@ -169,7 +169,7 @@ void cMenuItem::activate(int enable)
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cMenuItem_isLocked);
+INCLUDE_ASM("util/menu", isLocked__9cMenuItem);
 #ifdef SKIP_ASM
 /**
  * Tells whether the menu item is locked: bit 3 of its Flags (+0x4).
@@ -185,11 +185,11 @@ int cMenuItem::isLocked()
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cMenuItem_lock);
+INCLUDE_ASM("util/menu", lock__9cMenuItemi);
 #ifdef SKIP_ASM
 /**
  * Locks or unlocks a menu item: sets bit 3 of Flags (+0x4) when @p enable is nonzero, else clears it
- * (cMenuItem_isLocked reads it; a locked item ignores value changes).
+ * (cMenuItem::isLocked reads it; a locked item ignores value changes).
  *
  * @param enable  nonzero to lock
  */
@@ -206,10 +206,10 @@ void cMenuItem::lock(int enable)
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cMenuItem_getKey);
+INCLUDE_ASM("util/menu", getKey__9cMenuItem);
 #ifdef SKIP_ASM
 /**
- * Returns the menu system's current key: cMenuSys_getKey__FPv (the word at +0x48) on the item's menu's MenuSys
+ * Returns the menu system's current key: cMenuSys::getKey (the word at +0x48) on the item's menu's MenuSys
  * (Menu->MenuSys, +0x124 of the menu).
  *
  * @return the key (0 Up, 1 Down, 2 Left, 3 Right, 4 / 5 left / right shift, 6 Select, 7 Cancel, 8 Back, ...)
@@ -221,10 +221,10 @@ int cMenuItem::getKey()
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cMenuItem_getLeft__FPv);
+INCLUDE_ASM("util/menu", getLeft__9cMenuItem);
 #ifdef SKIP_ASM
 /**
- * Returns the menu system's left-direction input value: cMenuSys_getLeft__FPv (cInput_getValue of input 0x3E) on the
+ * Returns the menu system's left-direction input value: cMenuSys::getLeft (cInput_getValue of input 0x3E) on the
  * item's menu's MenuSys.
  *
  * @return the axis value
@@ -236,10 +236,10 @@ float cMenuItem::getLeft()
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cMenuItem_getRight__FPv);
+INCLUDE_ASM("util/menu", getRight__9cMenuItem);
 #ifdef SKIP_ASM
 /**
- * Returns the menu system's right-direction input value: cMenuSys_getRight__FPv (cInput_getValue of input 0x3F) on the
+ * Returns the menu system's right-direction input value: cMenuSys::getRight (cInput_getValue of input 0x3F) on the
  * item's menu's MenuSys.
  *
  * @return the axis value
@@ -251,10 +251,10 @@ float cMenuItem::getRight()
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cMenuItem_getUp__FPv);
+INCLUDE_ASM("util/menu", getUp__9cMenuItem);
 #ifdef SKIP_ASM
 /**
- * Returns the menu system's up-direction input value: cMenuSys_getUp__FPv (cInput_getValue of input 0x40) on the item's
+ * Returns the menu system's up-direction input value: cMenuSys::getUp (cInput_getValue of input 0x40) on the item's
  * menu's MenuSys.
  *
  * @return the axis value
@@ -266,10 +266,10 @@ float cMenuItem::getUp()
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cMenuItem_getDown__FPv);
+INCLUDE_ASM("util/menu", getDown__9cMenuItem);
 #ifdef SKIP_ASM
 /**
- * Returns the menu system's down-direction input value: cMenuSys_getDown__FPv (cInput_getValue of input 0x41) on the
+ * Returns the menu system's down-direction input value: cMenuSys::getDown (cInput_getValue of input 0x41) on the
  * item's menu's MenuSys.
  *
  * @return the axis value
@@ -280,46 +280,46 @@ float cMenuItem::getDown()
 }
 #endif
 
-extern "C" void* cMenuSys_getLeftShift(cMenuSys*);
+extern "C" void* getLeftShift__8cMenuSys(cMenuSys*);
 
 //100%
-INCLUDE_ASM("util/menu", cMenuItem_getLeftShift__FPv);
+INCLUDE_ASM("util/menu", getLeftShift__9cMenuItem);
 #ifdef SKIP_ASM
 /**
  * Tells whether the menu's left-shift key is held, asked of the item's Menu->MenuSys.
  *
- * Forwards to cMenuSys_getLeftShift (cMenuSys: cInput value 66 is nonzero) on the item's Menu->MenuSys. The
- * expandable items (cExpandMenuItem_input, cVectorMenuItem_input) test it together with cMenuItem_getRightShift.
+ * Forwards to cMenuSys::getLeftShift (cMenuSys: cInput value 66 is nonzero) on the item's Menu->MenuSys. The
+ * expandable items (cExpandMenuItem::input, cVectorMenuItem::input) test it together with cMenuItem::getRightShift.
  *
  * @return nonzero while left shift is held
  */
 void* cMenuItem::getLeftShift()
 {
-    return cMenuSys_getLeftShift(Menu->MenuSys);
+    return getLeftShift__8cMenuSys(Menu->MenuSys);
 }
 #endif
 
-extern "C" void* cMenuSys_getRightShift(cMenuSys*);
+extern "C" void* getRightShift__8cMenuSys(cMenuSys*);
 
 //100%
-INCLUDE_ASM("util/menu", cMenuItem_getRightShift__FPv);
+INCLUDE_ASM("util/menu", getRightShift__9cMenuItem);
 #ifdef SKIP_ASM
 /**
  * Tells whether the menu's right-shift key is held, asked of the item's Menu->MenuSys.
  *
- * Forwards to cMenuSys_getRightShift (cMenuSys: cInput value 67 is nonzero) on the item's Menu->MenuSys. The
- * expandable items test it together with cMenuItem_getLeftShift.
+ * Forwards to cMenuSys::getRightShift (cMenuSys: cInput value 67 is nonzero) on the item's Menu->MenuSys. The
+ * expandable items test it together with cMenuItem::getLeftShift.
  *
  * @return nonzero while right shift is held
  */
 void* cMenuItem::getRightShift()
 {
-    return cMenuSys_getRightShift(Menu->MenuSys);
+    return getRightShift__8cMenuSys(Menu->MenuSys);
 }
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cMenuItem_textPreRender);
+INCLUDE_ASM("util/menu", textPreRender__9cMenuItemPCcN21);
 #ifdef SKIP_ASM
 static inline cFont* font_2CA4C8(cMenuItem* item)
 {
@@ -396,7 +396,7 @@ tRect cMenuItem::textPreRender(const char* left, const char* center, const char*
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cMenuItem_textRender);
+INCLUDE_ASM("util/menu", textRender__9cMenuItemRC5tRectPCcN22RC5tARGBT5);
 #ifdef SKIP_ASM
 static inline cFont* font_2CA768(cMenuItem* item)
 {
@@ -406,7 +406,7 @@ static inline cFont* font_2CA768(cMenuItem* item)
 /**
  * Draws a menu row: its box in @p style, then up to three texts in colour @p color.
  *
- * Calls the menu's vtable slot 8 (cMenu's cMenu_drawBox, the box drawer) with @p rect and @p style, sets the menu
+ * Calls the menu's vtable slot 8 (cMenu's cMenu::drawBox, the box drawer) with @p rect and @p style, sets the menu
  * font's Color to @p color and its ShadowOffset to (2, 2), and draws with cFont::text at y = rect.y + 5:
  * @p left at rect.x + 16, @p center centred in the rect, @p right ending 16 before the right edge (widths from
  * cFont_textExtent). Resets ShadowOffset to (0, 0) at the end. The unit's callers declare it with other types.
@@ -445,9 +445,9 @@ void cMenuItem::textRender(const tRect& rect, const char* left, const char* cent
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("util/menu", cMenuItem_textRender1);
+INCLUDE_ASM("util/menu", textRender1__9cMenuItemRC5tRectPCcN22);
 #ifdef SKIP_ASM
-extern "C" void* cMenu_getFocusItem(cMenu* self);
+extern "C" void* getFocusItem__5cMenu(cMenu* self);
 
 struct cMenuItem_textRender1_sVec3 {
     float x;
@@ -458,9 +458,9 @@ extern cMenuItem_textRender1_sVec3 kTextSelectedColor;
 extern cMenuItem_textRender1_sVec3 kTextUnselectedColor;
 
 /**
- * Draws a menu row in the focused or normal colours, through cMenuItem_textRender.
+ * Draws a menu row in the focused or normal colours, through cMenuItem::textRender.
  *
- * When the item is its menu's focus item (cMenu_getFocusItem) it uses box colour kBoxSelectedColor and text colour kTextSelectedColor;
+ * When the item is its menu's focus item (cMenu::getFocusItem) it uses box colour kBoxSelectedColor and text colour kTextSelectedColor;
  * otherwise kBoxUnselectedColor and kTextUnselectedColor. The text colour is built with alpha 1 and the stored r, g, b.
  *
  * @param rect  the row's rect
@@ -483,7 +483,7 @@ void cMenuItem::textRender1(const tRect& rect, const char* left, const char* cen
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cMenu_cMenu__FPv);
+INCLUDE_ASM("util/menu", __5cMenu);
 #ifdef SKIP_ASM
 /**
  * Constructs an empty menu: no items, focus and top row 0 and no menu system.
@@ -523,15 +523,15 @@ extern "C" void cMenu__cMenu(cMenu* self, int flags)
 #endif /* !RETAIL_VTABLES */
 
 //100%
-INCLUDE_ASM("util/menu", cMenu_checkFocus);
+INCLUDE_ASM("util/menu", checkFocus__5cMenu);
 #ifdef SKIP_ASM
-extern "C" void cMenu_nextFocus(cMenu* self);
+extern "C" void nextFocus__5cMenu(cMenu* self);
 
 /**
  * Moves focus off the focused item when that item can no longer hold it.
  *
  * Asks Items[FocusItem] through its virtual slot 3 (the base version: active and not locked); on 0, calls
- * cMenu_nextFocus().
+ * cMenu::nextFocus().
  */
 void cMenu::checkFocus()
 {
@@ -543,7 +543,7 @@ void cMenu::checkFocus()
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cMenu_nextFocus);
+INCLUDE_ASM("util/menu", nextFocus__5cMenu);
 #ifdef SKIP_ASM
 /**
  * Moves the menu's focus forward to the next item that can take it, wrapping past the last item.
@@ -568,7 +568,7 @@ void cMenu::nextFocus()
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cMenu_prevFocus);
+INCLUDE_ASM("util/menu", prevFocus__5cMenu);
 #ifdef SKIP_ASM
 /**
  * Moves the menu's focus back to the previous item that can take it, wrapping past the first item.
@@ -593,13 +593,13 @@ void cMenu::prevFocus()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("util/menu", cMenu_input);
+INCLUDE_ASM("util/menu", input__5cMenu);
 #ifdef SKIP_ASM
 /**
  * Runs one frame of menu input.
  *
- * Calls cMenu_checkFocus, then the focus item's input (virtual slot 2 of the item at Items[FocusItem]). MIR_NextItem
- * moves the focus down (cMenu_nextFocus) and MIR_PrevItem up (cMenu_prevFocus), both returning MIR_Null; any other
+ * Calls cMenu::checkFocus, then the focus item's input (virtual slot 2 of the item at Items[FocusItem]). MIR_NextItem
+ * moves the focus down (cMenu::nextFocus) and MIR_PrevItem up (cMenu::prevFocus), both returning MIR_Null; any other
  * result is returned.
  *
  * @return the focus item's input result (tMIR), or MIR_Null when the focus moved
@@ -622,7 +622,7 @@ int cMenu::input()
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cMenu_onCommand__FPv);
+INCLUDE_ASM("util/menu", onCommand__5cMenuP9cMenuItemi);
 #ifdef SKIP_ASM
 /**
  * Handles no command for the base menu and reports it as not handled.
@@ -636,7 +636,7 @@ int cMenu::onCommand(cMenuItem*, int)
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cMenu_onChange__FPv);
+INCLUDE_ASM("util/menu", onChange__5cMenuP9cMenuItem);
 #ifdef SKIP_ASM
 /**
  * Default notification that a menu item's value changed; does nothing.
@@ -647,7 +647,7 @@ void cMenu::onChange(cMenuItem*)
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cMenu_render);
+INCLUDE_ASM("util/menu", render__5cMenu);
 #ifdef SKIP_ASM
 // tRect with an empty default constructor: retail constructs the item[70] array (an empty loop over its elements),
 // so the original's rect type had one.
@@ -661,10 +661,10 @@ static const float kArrowEdgeOffset = 32.0f;
 static const float kArrowHeight = 15.0f;
 
 // PORT: these are declared later in the unit without the self/rect parameters.
-void cMenu_preRender_s(void* self) __asm__("cMenu_preRender");
-void cMenu_postRender_s(void* self) __asm__("cMenu_postRender");
-void cMenu_renderUpArrow_r(void* self, const tRect& r) __asm__("cMenu_renderUpArrow");
-void cMenu_renderDownArrow_r(void* self, const tRect& r) __asm__("cMenu_renderDownArrow");
+void cMenu_preRender_s(void* self) __asm__("preRender__5cMenu");
+void cMenu_postRender_s(void* self) __asm__("postRender__5cMenu");
+void cMenu_renderUpArrow_r(void* self, const tRect& r) __asm__("renderUpArrow__5cMenuRC5tRect");
+void cMenu_renderDownArrow_r(void* self, const tRect& r) __asm__("renderDownArrow__5cMenuRC5tRect");
 
 /**
  * Draws a menu: its background, scroll arrows and visible items.
@@ -741,7 +741,7 @@ void cMenu::render()
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cMenu_preRender);
+INCLUDE_ASM("util/menu", preRender__5cMenu);
 #ifdef SKIP_ASM
 struct cMenu_preRender_sRS {
     int f0;
@@ -776,8 +776,8 @@ static inline void preRenderSetF4_2(sDrawState* state, int v) { preRenderBits(st
  * Copies GrMan's current draw state (m_pCurrentDrawState) to the next stack entry and moves to it, calls GrMan's vtable
  * slots 21 (cPS2GraphicsMan::PushViewport) and 31 (cPS2GraphicsMan::PushView), sets bit fields of the new draw state
  * (word +0x8 bits 5-9 = 17, word +0x4: bits 23-24 = 2, bits 20-21 = 3, bits 12-19 = 20, bits 2-6 = 5), then calls slot
- * 26 (cPS2GraphicsMan::SetViewportOrthographic) with (0, 0, 0, 0, 640, 480, 0, 1) and slot 34 (cPS2GraphicsMan::SetView1) with t4mat_Identity. cMenu_render
- * calls it before drawing and cMenu_postRender undoes it.
+ * 26 (cPS2GraphicsMan::SetViewportOrthographic) with (0, 0, 0, 0, 640, 480, 0, 1) and slot 34 (cPS2GraphicsMan::SetView1) with t4mat_Identity. cMenu::render
+ * calls it before drawing and cMenu::postRender undoes it.
  */
 void cMenu::preRender()
 {
@@ -797,13 +797,13 @@ void cMenu::preRender()
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cMenu_postRender);
+INCLUDE_ASM("util/menu", postRender__5cMenu);
 #ifdef SKIP_ASM
 /**
- * Undoes cMenu_preRender: pops the view and the viewport and drops the pushed draw state.
+ * Undoes cMenu::preRender: pops the view and the viewport and drops the pushed draw state.
  *
  * Calls GrMan's vtable slots 32 (cPS2GraphicsMan::PopView) and 22 (cPS2GraphicsMan::PopViewport), then moves
- * m_pCurrentDrawState back one 20-byte entry. cMenu_render calls it last.
+ * m_pCurrentDrawState back one 20-byte entry. cMenu::render calls it last.
  */
 void cMenu::postRender()
 {
@@ -821,7 +821,7 @@ INCLUDE_ASM("util/menu", drawTexturedScreenQuad);
  *
  * Fills the positions (x, y, 0, 1) of the four corners (top-left, top-right, bottom-left, bottom-right) of @p screenRect and
  * their u, v from @p texRect, leaving the vertices' colours as the caller set them, and sends them through GrMan's vtable
- * slot 71 (cPS2GraphicsMan::RenderTriStrip) with flags 0. cMenu_drawBox draws the nine pieces of a menu box with it.
+ * slot 71 (cPS2GraphicsMan::RenderTriStrip) with flags 0. cMenu::drawBox draws the nine pieces of a menu box with it.
  *
  * @param quadVerts  four vertices (colour already set) to fill and draw
  * @param screenRect  screen rect (x, y, w, h)
@@ -846,7 +846,7 @@ extern "C" void drawTexturedScreenQuad(tBxVertex* quadVerts, float* screenRect, 
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cMenu_drawBox);
+INCLUDE_ASM("util/menu", drawBox__5cMenuRC5tRectRC5tARGB);
 #ifdef SKIP_ASM
 // The 5-bit field at bits 5-9 of the draw state's third bit word (m_bitGroups[2]).
 static inline int drawBoxGetF8_5(sDrawState* state)
@@ -932,7 +932,7 @@ void cMenu::drawBox(const tRect& rect, const tARGB& col)
 INCLUDE_ASM("util/menu", cMenu_drawBox1);
 #ifdef SKIP_ASM
 /**
- * Draws a menu box in the selected or normal colour: the virtual drawBox (cMenu_drawBox for cMenu) with @p rect and
+ * Draws a menu box in the selected or normal colour: the virtual drawBox (cMenu::drawBox for cMenu) with @p rect and
  * kBoxSelectedColor when @p on is nonzero, else kBoxUnselectedColor.
  *
  * cMenu's vtable slot 9.
@@ -947,7 +947,7 @@ void cMenu::drawBox1(tRect* rect, bool on)
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cMenu_renderUpArrow);
+INCLUDE_ASM("util/menu", renderUpArrow__5cMenuRC5tRect);
 #ifdef SKIP_ASM
 /**
  * Draws the menu's "more above" arrow: a box in the selected colour with an upward chevron in it.
@@ -955,7 +955,7 @@ INCLUDE_ASM("util/menu", cMenu_renderUpArrow);
  * Draws the box with the virtual drawBox in colour kBoxSelectedColor, sets the current draw state's texture id
  * (+0x10) to -1 (untextured) and word +0x4 bits 2-6 to 1, and draws a 6-vertex strip in colour kTextSelectedColor (alpha 0x80):
  * a 3-unit-thick chevron from the bottom corners (rect inset 6 at the sides, 4 at the bottom) up to the middle of the
- * top (inset 3), via GrMan's vtable slot 71 (cPS2GraphicsMan::RenderTriStrip). cMenu_render calls it when TopItem is
+ * top (inset 3), via GrMan's vtable slot 71 (cPS2GraphicsMan::RenderTriStrip). cMenu::render calls it when TopItem is
  * not
  * 0.
  *
@@ -1001,14 +1001,14 @@ void cMenu::renderUpArrow(const tRect& rect)
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cMenu_renderDownArrow);
+INCLUDE_ASM("util/menu", renderDownArrow__5cMenuRC5tRect);
 #ifdef SKIP_ASM
 /**
  * Draws the menu's "more below" arrow: a box in the selected colour with a downward chevron in it.
  *
- * The mirror of cMenu_renderUpArrow: the box (the virtual drawBox) in colour kBoxSelectedColor, then an untextured
+ * The mirror of cMenu::renderUpArrow: the box (the virtual drawBox) in colour kBoxSelectedColor, then an untextured
  * 6-vertex strip in colour kTextSelectedColor from the top corners (rect inset 6 at the sides, 3 at the top) down to the middle
- * of the bottom (inset 4), via GrMan's vtable slot 71. cMenu_render calls it when items are hidden below.
+ * of the bottom (inset 4), via GrMan's vtable slot 71. cMenu::render calls it when items are hidden below.
  *
  * @param rect  the arrow's rect (x, y, w, h)
  */
@@ -1052,7 +1052,7 @@ void cMenu::renderDownArrow(const tRect& rect)
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cMenu_addItem);
+INCLUDE_ASM("util/menu", addItem__5cMenuP9cMenuItemi);
 #ifdef SKIP_ASM
 /**
  * Inserts an item into the menu at an index, shifting later items up.
@@ -1082,14 +1082,14 @@ void cMenu::addItem(cMenuItem* item, int index)
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cMenu_remItem);
+INCLUDE_ASM("util/menu", remItem__5cMenui);
 #ifdef SKIP_ASM
 /**
  * Removes the item at @p index from a menu, closing the gap in Items and keeping the focus valid.
  *
  * Shifts the later entries of Items down one and decrements NumItems; moves FocusItem back one when the removed item
  * was before it and clamps it to the last item; when the removed index is the focus, re-checks it with
- * cMenu_checkFocus; finally clamps FocusItem at 0. cExpandMenuItem_remItem and cExpandMenuItem_setTitle call it on a cExpandMenuItem's
+ * cMenu::checkFocus; finally clamps FocusItem at 0. cExpandMenuItem::remItem and cExpandMenuItem::setTitle call it on a cExpandMenuItem's
  * embedded menu (+0x18).
  *
  * @param index  the position to remove
@@ -1115,7 +1115,7 @@ void cMenu::remItem(int index)
 }
 #endif
 //100%
-INCLUDE_ASM("util/menu", cMenu_remAllItems);
+INCLUDE_ASM("util/menu", remAllItems__5cMenu);
 #ifdef SKIP_ASM
 /**
  * Empties a menu: sets FocusItem (+0x4) and NumItems (+0x0) to 0 (TopItem and the Items pointers stay).
@@ -1127,7 +1127,7 @@ void cMenu::remAllItems()
 }
 #endif
 //100%
-INCLUDE_ASM("util/menu", cMenu_sortItems);
+INCLUDE_ASM("util/menu", sortItems__5cMenuPFii_i);
 #ifdef SKIP_ASM
 void qsort_view(void* base, int n, int size, int (*cmp)(const void*, const void*)) __asm__("qsort");
 extern "C" int cMenu_compareSortItems(const void*, const void*);
@@ -1137,7 +1137,7 @@ extern "C" int cMenu_compareSortItems(const void*, const void*);
  *
  * Stores @p cmp in cMenu::sortCompareFunc for the trampoline cMenu_compareSortItems, sorts the NumItems pointers of
  * Items (+0xC) with qsort (a qsort: base, count, element size 4, compare), clears cMenu::sortCompareFunc and calls
- * cMenu_checkFocus. FocusItem keeps its index, so the focus moves to whichever item lands there.
+ * cMenu::checkFocus. FocusItem keeps its index, so the focus moves to whichever item lands there.
  *
  * @param cmp  compares two items; called through cMenu_compareSortItems
  */
@@ -1151,7 +1151,7 @@ void cMenu::sortItems(int (*cmp)(int, int))
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("util/menu", cMenu_setFocus);
+INCLUDE_ASM("util/menu", setFocus__5cMenui);
 #ifdef SKIP_ASM
 /**
  * Gives focus to the item at an index, notifying the old and new items.
@@ -1177,12 +1177,12 @@ void cMenu::setFocus(int index)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("util/menu", cMenu_getFocus);
+INCLUDE_ASM("util/menu", getFocus__5cMenu);
 #ifdef SKIP_ASM
 /**
  * Returns the index of the menu's focused item after checking that the item can hold focus.
  *
- * cMenu_checkFocus() first moves focus on with cMenu_nextFocus() when the focused item's third virtual returns
+ * cMenu::checkFocus() first moves focus on with cMenu::nextFocus() when the focused item's third virtual returns
  * 0.
  *
  * @return FocusItem after the check
@@ -1195,12 +1195,12 @@ int cMenu::getFocus()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("util/menu", cMenu_getFocusItem);
+INCLUDE_ASM("util/menu", getFocusItem__5cMenu);
 #ifdef SKIP_ASM
 /**
  * Returns the menu's focused item after checking that it can hold focus.
  *
- * @return Items[cMenu_getFocus()], the focused cMenuItem
+ * @return Items[cMenu::getFocus()], the focused cMenuItem
  */
 cMenuItem* cMenu::getFocusItem()
 {
@@ -1209,12 +1209,12 @@ cMenuItem* cMenu::getFocusItem()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("util/menu", cMenu_onGainFocus);
+INCLUDE_ASM("util/menu", onGainFocus__5cMenuP8cMenuSys);
 #ifdef SKIP_ASM
 /**
  * Activates the menu: records its owner, clamps the focus index and tells the focused item it has focus.
  *
- * Clamps FocusItem to NumItems - 1, calls that item's gainFocus(MIGF_FromOutside), then cMenu_checkFocus().
+ * Clamps FocusItem to NumItems - 1, calls that item's gainFocus(MIGF_FromOutside), then cMenu::checkFocus().
  *
  * @param menuSys  the owning cMenuSys (On Tour's onGainFocus parent), stored in MenuSys
  */
@@ -1230,7 +1230,7 @@ void cMenu::onGainFocus(cMenuSys* menuSys)
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cMenu_onLoseFocus);
+INCLUDE_ASM("util/menu", onLoseFocus__5cMenu);
 #ifdef SKIP_ASM
 /**
  * Deactivates the menu: tells its focused item it lost focus, then forgets the owning menu system.
@@ -1251,7 +1251,7 @@ INCLUDE_ASM("util/menu", __8cMenuSys);
 /**
  * Constructs the debug menu system.
  *
- * Clears the first word and calls cMenuSys_init__FPv to reset the rest.
+ * Clears the first word and calls cMenuSys::init to reset the rest.
  */
 cMenuSys::cMenuSys()
 {
@@ -1289,7 +1289,7 @@ extern "C" void cMenuSys__cMenuSys(cMenuSys* self, int flags)
 #endif /* !RETAIL_VTABLES */
 
 //100%
-INCLUDE_ASM("util/menu", cMenuSys_init__FPv);
+INCLUDE_ASM("util/menu", init__8cMenuSys);
 #ifdef SKIP_ASM
 /**
  * Resets the debug menu system's state.
@@ -1309,7 +1309,7 @@ void cMenuSys::init()
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cMenuSys_isActive);
+INCLUDE_ASM("util/menu", isActive__8cMenuSys);
 #ifdef SKIP_ASM
 /**
  * Tells whether the debug menu system is open.
@@ -1327,13 +1327,13 @@ int cMenuSys::isActive()
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cMenuSys_activate__FPvi);
+INCLUDE_ASM("util/menu", activate__8cMenuSysi);
 #ifdef SKIP_ASM
 /**
  * Switches the menu system on or off: stores @p val in its active flag (+0x54).
  *
- * cMenuSys_pushMenu sets it when a menu is pushed and cMenuSys_popMenu clears it when the last one is popped;
- * cMenuSys_isActive reads it.
+ * cMenuSys::pushMenu sets it when a menu is pushed and cMenuSys::popMenu clears it when the last one is popped;
+ * cMenuSys::isActive reads it.
  *
  * @param val  nonzero to activate
  */
@@ -1344,10 +1344,10 @@ void cMenuSys::activate(int val)
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cMenuSys_input);
+INCLUDE_ASM("util/menu", input__8cMenuSys);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cMenuSys_popMenu(cMenuSys* p);
+extern "C" void popMenu__8cMenuSys(cMenuSys* p);
 
 // The menu system's input is usable: it has a pad, and the pad has buttons.
 static inline int padHasButtons(cInput* input)
@@ -1363,7 +1363,7 @@ static inline int padHasButtons(cInput* input)
  * has no key (-1) and a USB keyboard exists (Keyboard), cUsbKeyboard::readKey reads its key into VKey and AsciiKey: an ASCII
  * value below 0x20 becomes -1, and the virtual keys up, down, left, right, insert, delete, enter and escape become the
  * menu keys up, down, left, right, Opt1, Opt2, select and cancel. Then calls the top menu's vtable slot 2 (input):
- * MIR_PopMenu pops one menu (cMenuSys_popMenu), MIR_ExitMenu pops until none is left.
+ * MIR_PopMenu pops one menu (cMenuSys::popMenu), MIR_ExitMenu pops until none is left.
  */
 void cMenuSys::input()
 {
@@ -1408,7 +1408,7 @@ void cMenuSys::input()
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cMenuSys_getKey__FPv);
+INCLUDE_ASM("util/menu", getKey__8cMenuSys);
 #ifdef SKIP_ASM
 /**
  * Returns the menu key read this frame (Key, +0x48; -1 for none).
@@ -1422,7 +1422,7 @@ int cMenuSys::getKey()
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cMenuSys_getVKey__FPv);
+INCLUDE_ASM("util/menu", getVKey__8cMenuSys);
 #ifdef SKIP_ASM
 /**
  * Returns the keyboard's virtual key read this frame (VKey, +0x4C; -1 for none).
@@ -1436,7 +1436,7 @@ int cMenuSys::getVKey()
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cMenuSys_getAsciiKey__FPv);
+INCLUDE_ASM("util/menu", getAsciiKey__8cMenuSys);
 #ifdef SKIP_ASM
 /**
  * Returns the keyboard's ASCII key read this frame (AsciiKey, +0x50; -1 for none or a control character).
@@ -1450,12 +1450,12 @@ int cMenuSys::getAsciiKey()
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cMenuSys_getLeft__FPv);
+INCLUDE_ASM("util/menu", getLeft__8cMenuSys);
 #ifdef SKIP_ASM
 /**
  * Returns the pad's menu-left value: cInput_getValue on the cInput at +0x5C, value 62.
  *
- * Declared returning a pointer; callers read it as a float (cIntMenuItem_input and the others use right minus left).
+ * Declared returning a pointer; callers read it as a float (cIntMenuItem::input and the others use right minus left).
  *
  * @return the left value
  */
@@ -1466,7 +1466,7 @@ float cMenuSys::getLeft()
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cMenuSys_getRight__FPv);
+INCLUDE_ASM("util/menu", getRight__8cMenuSys);
 #ifdef SKIP_ASM
 /**
  * Returns the pad's menu-right value: cInput_getValue on the cInput at +0x5C, value 63.
@@ -1482,7 +1482,7 @@ float cMenuSys::getRight()
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cMenuSys_getUp__FPv);
+INCLUDE_ASM("util/menu", getUp__8cMenuSys);
 #ifdef SKIP_ASM
 /**
  * Returns the pad's menu-up value: cInput_getValue on the cInput at +0x5C, value 64.
@@ -1498,7 +1498,7 @@ float cMenuSys::getUp()
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cMenuSys_getDown__FPv);
+INCLUDE_ASM("util/menu", getDown__8cMenuSys);
 #ifdef SKIP_ASM
 /**
  * Returns the pad's menu-down value: cInput_getValue on the cInput at +0x5C, value 65.
@@ -1514,9 +1514,9 @@ float cMenuSys::getDown()
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cMenuSys_getLeftShift);
+INCLUDE_ASM("util/menu", getLeftShift__8cMenuSys);
 #ifdef SKIP_ASM
-// PORT: the unit declares cMenuSys_getLeftShift as void*(cMenuSys*); the body returns a bool.
+// PORT: the unit declares cMenuSys::getLeftShift as void*(cMenuSys*); the body returns a bool.
 
 /**
  * Tells whether the menu's left-shift key is held: cInput_getValue on the cInput at +0x5C, value 66, is not 0.
@@ -1530,9 +1530,9 @@ bool cMenuSys::getLeftShift()
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cMenuSys_getRightShift);
+INCLUDE_ASM("util/menu", getRightShift__8cMenuSys);
 #ifdef SKIP_ASM
-// PORT: the unit declares cMenuSys_getRightShift as void*(cMenuSys*); the body returns a bool.
+// PORT: the unit declares cMenuSys::getRightShift as void*(cMenuSys*); the body returns a bool.
 
 /**
  * Tells whether the menu's right-shift key is held: cInput_getValue on the cInput at +0x5C, value 67, is not 0.
@@ -1546,7 +1546,7 @@ bool cMenuSys::getRightShift()
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cMenuSys_render);
+INCLUDE_ASM("util/menu", render__8cMenuSys);
 #ifdef SKIP_ASM
 struct cMenuSys_render_sVec2 {
     float x;
@@ -1562,7 +1562,7 @@ struct cMenuSys_render_sVec2 {
  * Draws the menu system's top menu with the font scaled to 0.85 of its base size.
  *
  * Sets the font's Scale to BaseScale * 0.85 on both axes and renders the top menu (MenuStack[MenuDepth - 1]).
- * Callers check that the system is active (cMenuSys_isActive) first.
+ * Callers check that the system is active (cMenuSys::isActive) first.
  */
 void cMenuSys::render()
 {
@@ -1575,13 +1575,13 @@ void cMenuSys::render()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("util/menu", cMenuSys_pushMenu);
+INCLUDE_ASM("util/menu", pushMenu__8cMenuSysP5cMenu);
 #ifdef SKIP_ASM
 /**
  * Opens a menu: pushes @p item on top of the menu stack and activates the menu system.
  *
  * Tells the old top menu it lost the focus (onLoseFocus), stores @p item at MenuStack[MenuDepth++], calls its
- * onGainFocus with the menu system, then cMenuSys_activate with 1. There is no overflow check.
+ * onGainFocus with the menu system, then cMenuSys::activate with 1. There is no overflow check.
  *
  * @param item  the menu to open
  */
@@ -1597,13 +1597,13 @@ void cMenuSys::pushMenu(cMenu* item)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("util/menu", cMenuSys_popMenu);
+INCLUDE_ASM("util/menu", popMenu__8cMenuSys);
 #ifdef SKIP_ASM
 /**
  * Closes the top menu of the menu system and deactivates the system when none is left.
  *
  * Decrements MenuDepth, calls the popped menu's onLoseFocus and, when a menu remains, the new top's onGainFocus with
- * the menu system; with none left it calls cMenuSys_activate with 0. There is no underflow check.
+ * the menu system; with none left it calls cMenuSys::activate with 0. There is no underflow check.
  *
  */
 void cMenuSys::popMenu()
@@ -1621,7 +1621,7 @@ void cMenuSys::popMenu()
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cBoolMenuItem_cBoolMenuItem);
+INCLUDE_ASM("util/menu", __13cBoolMenuItemiPiPCcN23);
 #ifdef SKIP_ASM
 /**
  * Constructs an on/off menu item: a caption plus the text shown for each state of an int flag.
@@ -1643,12 +1643,12 @@ cBoolMenuItem::cBoolMenuItem(int id, int* flag, const char* caption, const char*
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cBoolMenuItem_input);
+INCLUDE_ASM("util/menu", input__13cBoolMenuItem);
 #ifdef SKIP_ASM
 /**
  * Handles input for an on/off item: toggles its flag on select, or on left/right when it has both state texts.
  *
- * Runs the base item input (cMenuItem_input) first. Unless the item is locked (cMenuItem_isLocked) or the base input
+ * Runs the base item input (cMenuItem::input) first. Unless the item is locked (cMenuItem::isLocked) or the base input
  * returned nonzero, the select key, or left/right when both the on and off texts are set, flips bit 0 of the int at
  * the flag pointer and tells the menu (onChange).
  *
@@ -1670,13 +1670,13 @@ int cBoolMenuItem::input()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("util/menu", cBoolMenuItem_preRender);
+INCLUDE_ASM("util/menu", preRender__13cBoolMenuItem);
 #ifdef SKIP_ASM
 /**
  * Measures an on/off item: caption on the left with the wider of the two state texts on the right, or the caption
  * alone, centred, when either state text is missing.
  *
- * Calls cMenuItem_textPreRender (caption, 0, on text) and (caption, 0, off text) and keeps the wider rect.
+ * Calls cMenuItem::textPreRender (caption, 0, on text) and (caption, 0, off text) and keeps the wider rect.
  *
  * @return the row's rect
  */
@@ -1701,7 +1701,7 @@ INCLUDE_ASM("util/menu", cBoolMenuItem_render);
  * Draws an on/off item: caption on the left and the OnText or OffText on the right, chosen by the int at the
  * flag pointer Flag; with either text missing, just the caption, centred.
  *
- * Draws through cMenuItem_textRender1 (the focus-coloured row).
+ * Draws through cMenuItem::textRender1 (the focus-coloured row).
  *
  * @param rect  the row's rect
  */
@@ -1718,7 +1718,7 @@ void cBoolMenuItem::render(tRect* rect)
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cEnumMenuItem_cEnumMenuItem);
+INCLUDE_ASM("util/menu", __13cEnumMenuItem);
 #ifdef SKIP_ASM
 /**
  * Constructs an empty list-choice item: ID -1, no caption, no value pointer and no entries.
@@ -1731,7 +1731,7 @@ cEnumMenuItem::cEnumMenuItem() : cMenuItem(-1)
 }
 #endif
 //100%
-INCLUDE_ASM("util/menu", cEnumMenuItem_cEnumMenuItem1);
+INCLUDE_ASM("util/menu", __13cEnumMenuItemi);
 #ifdef SKIP_ASM
 /**
  * Constructs an empty list-choice item with an ID: caption, value pointer and entry count start at 0.
@@ -1746,7 +1746,7 @@ cEnumMenuItem::cEnumMenuItem(int id) : cMenuItem(id)
 }
 #endif
 //100%
-INCLUDE_ASM("util/menu", cEnumMenuItem_cEnumMenuItem2);
+INCLUDE_ASM("util/menu", __13cEnumMenuItemiPiPCciPC11tCFMEnumTag);
 #ifdef SKIP_ASM
 /**
  * Constructs a list-choice item: a caption and an int that takes one of the values of a {name, value} table.
@@ -1791,7 +1791,7 @@ void cEnumMenuItem::setEnumTagsNullTerm(int *table)
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cEnumMenuItem_input);
+INCLUDE_ASM("util/menu", input__13cEnumMenuItem);
 #ifdef SKIP_ASM
 // Tells the item's menu that its value changed (onChange).
 static inline void notifyChange(cEnumMenuItem* self)
@@ -1803,7 +1803,7 @@ static inline void notifyChange(cEnumMenuItem* self)
  * Handles input for a list-choice item: left steps the int to the previous table value, right to the next (both wrap);
  * select calls the menu's onCommand.
  *
- * Runs the base item input (cMenuItem_input); a locked item or a nonzero base result returns that result. The select
+ * Runs the base item input (cMenuItem::input); a locked item or a nonzero base result returns that result. The select
  * key returns the menu's vtable slot 3 (onCommand) with (item, 0). Otherwise it finds the current value (*(+0x20)) in
  * the table (+0x1C, count +0x18): left or up picks the previous entry and right or down the next, modulo the count;
  * when the value is not in the table, left/up pick the first entry and right/down the last. Each change calls the
@@ -1859,13 +1859,13 @@ done:
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("util/menu", cEnumMenuItem_preRender);
+INCLUDE_ASM("util/menu", preRender__13cEnumMenuItem);
 #ifdef SKIP_ASM
 extern char str_Invalid_b[];
 
 /**
  * Measures a list-choice item: the caption on the left with the widest of "Invalid" (str_Invalid_b) and every entry
- * name on the right (cMenuItem_textPreRender for each).
+ * name on the right (cMenuItem::textPreRender for each).
  *
  * @return the widest row's rect
  */
@@ -1888,7 +1888,7 @@ INCLUDE_ASM("util/menu", cEnumMenuItem_render);
 #ifdef SKIP_ASM
 /**
  * Draws a list-choice item: the caption on the left and, on the right, the Text of the Tags entry whose Value equals
- * *Enum, or "Invalid" (str_Invalid_b) when none does (cMenuItem_textRender1).
+ * *Enum, or "Invalid" (str_Invalid_b) when none does (cMenuItem::textRender1).
  *
  * @param rect  the row's rect
  */
@@ -1910,7 +1910,7 @@ void cEnumMenuItem::render(tRect* rect)
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cSubMenuItem_cSubMenuItem);
+INCLUDE_ASM("util/menu", __12cSubMenuItemP5cMenuPCc);
 #ifdef SKIP_ASM
 /**
  * Constructs a menu item that opens a sub-menu: ID -1, the label and the sub-menu.
@@ -1928,16 +1928,16 @@ cSubMenuItem::cSubMenuItem(cMenu* sub, const char* caption) : cMenuItem(-1)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("util/menu", cSubMenuItem_input);
+INCLUDE_ASM("util/menu", input__12cSubMenuItem);
 #ifdef SKIP_ASM
 /**
  * Handles input for a sub-menu item: the select command pushes the item's sub-menu onto the menu system.
  *
  * When the item is not locked, the base navigation result is 0 and the menu system's current command is
- * kMenuKeySelect (Enter on a USB keyboard), it pushes the sub-menu (+0x18) onto Menu->MenuSys with cMenuSys_pushMenu,
+ * kMenuKeySelect (Enter on a USB keyboard), it pushes the sub-menu (+0x18) onto Menu->MenuSys with cMenuSys::pushMenu,
  * which takes focus from the current menu.
  *
- * @return the base navigation result from cMenuItem_input (tMIR: 0 none, 1 close this menu, 2 close all menus,
+ * @return the base navigation result from cMenuItem::input (tMIR: 0 none, 1 close this menu, 2 close all menus,
  *         3 next item, 4 previous item)
  */
 int cSubMenuItem::input()
@@ -1951,12 +1951,12 @@ int cSubMenuItem::input()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("util/menu", cSubMenuItem_preRender);
+INCLUDE_ASM("util/menu", preRender__12cSubMenuItem);
 #ifdef SKIP_ASM
 /**
  * Computes a sub-menu item's row rectangle: its label measured as centred text.
  *
- * cMenuItem_textPreRender measures the texts in the menu system's font, adds 12 to the height and makes the width at
+ * cMenuItem::textPreRender measures the texts in the menu system's font, adds 12 to the height and makes the width at
  * least 100, plus 32.
  *
  * @return the row rectangle
@@ -1973,7 +1973,7 @@ INCLUDE_ASM("util/menu", cSubMenuItem_render__FPvi);
 /**
  * Draws a sub-menu item: its row background and its label centred.
  *
- * cMenuItem_textRender1 picks the focused or normal style and text colour (is the item its menu's focus item?), draws
+ * cMenuItem::textRender1 picks the focused or normal style and text colour (is the item its menu's focus item?), draws
  * the row background through the menu (vtable slot 8), then the text with a 2-pixel drop shadow.
  *
  * @param rect  the row rectangle
@@ -1985,10 +1985,10 @@ void cSubMenuItem::render(tRect* rect)
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cPopMenuItem_cPopMenuItem);
+INCLUDE_ASM("util/menu", __12cPopMenuItemPCc);
 #ifdef SKIP_ASM
 /**
- * Constructs a "back" menu item with ID -1 and the given caption; selecting it closes the menu (cPopMenuItem_input).
+ * Constructs a "back" menu item with ID -1 and the given caption; selecting it closes the menu (cPopMenuItem::input).
  *
  * The help and debug menus use it for their "Cancel" and "Continue" entries.
  *
@@ -2001,11 +2001,11 @@ cPopMenuItem::cPopMenuItem(const char* caption) : cMenuItem(-1)
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cPopMenuItem_input);
+INCLUDE_ASM("util/menu", input__12cPopMenuItem);
 #ifdef SKIP_ASM
 /**
  * Handles input for a "back" item: on select (kMenuKeySelect), unless locked or already handled by the base input
- * (cMenuItem_input), closes the top menu (cMenuSys_popMenu on Menu->MenuSys).
+ * (cMenuItem::input), closes the top menu (cMenuSys::popMenu on Menu->MenuSys).
  *
  * @return the base input's result
  */
@@ -2020,10 +2020,10 @@ int cPopMenuItem::input()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("util/menu", cPopMenuItem_preRender);
+INCLUDE_ASM("util/menu", preRender__12cPopMenuItem);
 #ifdef SKIP_ASM
 /**
- * Measures a "back" item: its caption alone, centred (cMenuItem_textPreRender with (0, caption, 0)).
+ * Measures a "back" item: its caption alone, centred (cMenuItem::textPreRender with (0, caption, 0)).
  *
  * @return the row rectangle
  */
@@ -2037,7 +2037,7 @@ tRect cPopMenuItem::preRender()
 INCLUDE_ASM("util/menu", cPopMenuItem_render__FPvi);
 #ifdef SKIP_ASM
 /**
- * Draws a "back" item: its caption, centred, through cMenuItem_textRender1.
+ * Draws a "back" item: its caption, centred, through cMenuItem::textRender1.
  *
  * @param rect  the row's rect
  */
@@ -2048,13 +2048,13 @@ void cPopMenuItem::render(tRect* rect)
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cCommandMenuItem_cCommandMenuItem);
+INCLUDE_ASM("util/menu", __16cCommandMenuItem);
 #ifdef SKIP_ASM
 /**
  * Constructs an empty command item: ID -1, no caption, state text, argument or data.
  *
  * The net help popups build their persona, room and chat lists from these and fill them in later
- * (cCommandMenuItem_init).
+ * (cCommandMenuItem::init).
  */
 cCommandMenuItem::cCommandMenuItem() : cMenuItem(-1)
 {
@@ -2066,7 +2066,7 @@ cCommandMenuItem::cCommandMenuItem() : cMenuItem(-1)
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cCommandMenuItem_cCommandMenuItem1);
+INCLUDE_ASM("util/menu", __16cCommandMenuItemi);
 #ifdef SKIP_ASM
 /**
  * Constructs an empty command item with an ID: caption, state text, argument and data start at 0.
@@ -2083,7 +2083,7 @@ cCommandMenuItem::cCommandMenuItem(int id) : cMenuItem(id)
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cCommandMenuItem_cCommandMenuItem2);
+INCLUDE_ASM("util/menu", __16cCommandMenuItemiPCci);
 #ifdef SKIP_ASM
 /**
  * Constructs a command item: an ID, a caption and the argument that selecting the item passes to the menu's onCommand.
@@ -2104,7 +2104,7 @@ cCommandMenuItem::cCommandMenuItem(int id, const char* caption, int commandArg) 
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cCommandMenuItem_init);
+INCLUDE_ASM("util/menu", init__16cCommandMenuItemPCci);
 #ifdef SKIP_ASM
 /**
  * Sets a command item's caption (+0x14) and argument (+0x1C) and clears its state text (+0x18).
@@ -2121,11 +2121,11 @@ void cCommandMenuItem::init(const char* label, int commandArg)
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cCommandMenuItem_input);
+INCLUDE_ASM("util/menu", input__16cCommandMenuItem);
 #ifdef SKIP_ASM
 /**
  * Handles input for a command item: on select (kMenuKeySelect), unless locked or handled by the base input
- * (cMenuItem_input), returns the menu's onCommand (slot 3) called with the item and its argument (CmdArg).
+ * (cMenuItem::input), returns the menu's onCommand (slot 3) called with the item and its argument (CmdArg).
  *
  * @return the base input's result, or onCommand's
  */
@@ -2141,11 +2141,11 @@ int cCommandMenuItem::input()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("util/menu", cCommandMenuItem_preRender);
+INCLUDE_ASM("util/menu", preRender__16cCommandMenuItem);
 #ifdef SKIP_ASM
 /**
  * Measures a command item: caption on the left with the State text on the right, or the caption alone, centred,
- * without one (cMenuItem_textPreRender).
+ * without one (cMenuItem::textPreRender).
  *
  * @return the row's rect
  */
@@ -2165,7 +2165,7 @@ INCLUDE_ASM("util/menu", cCommandMenuItem_render);
 #ifdef SKIP_ASM
 /**
  * Draws a command item: caption on the left with the State text on the right, or the caption alone, centred,
- * without one (cMenuItem_textRender1).
+ * without one (cMenuItem::textRender1).
  *
  * @param rect  the row's rect
  */
@@ -2181,7 +2181,7 @@ void cCommandMenuItem::render(tRect* rect)
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cCallbackMenuItem_cCallbackMenuItem);
+INCLUDE_ASM("util/menu", __17cCallbackMenuItem);
 #ifdef SKIP_ASM
 /**
  * Constructs an empty callback item: ID -1, no caption and no callback.
@@ -2193,7 +2193,7 @@ cCallbackMenuItem::cCallbackMenuItem() : cMenuItem(-1)
 }
 #endif
 //100%
-INCLUDE_ASM("util/menu", cCallbackMenuItem_cCallbackMenuItem1);
+INCLUDE_ASM("util/menu", __17cCallbackMenuItemiPCcPFv_v);
 #ifdef SKIP_ASM
 /**
  * Constructs a callback item: an ID, a caption and the function that selecting the item calls.
@@ -2209,7 +2209,7 @@ cCallbackMenuItem::cCallbackMenuItem(int id, const char* caption, void (*callbac
 }
 #endif
 //100%
-INCLUDE_ASM("util/menu", cCallbackMenuItem_init);
+INCLUDE_ASM("util/menu", init__17cCallbackMenuItemPCcPFv_v);
 #ifdef SKIP_ASM
 /**
  * Sets a callback item's caption (+0x14) and function (+0x18).
@@ -2225,11 +2225,11 @@ void cCallbackMenuItem::init(const char* label, void (*callback)())
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cCallbackMenuItem_input);
+INCLUDE_ASM("util/menu", input__17cCallbackMenuItem);
 #ifdef SKIP_ASM
 /**
  * Handles input for a callback item: on select (kMenuKeySelect), unless locked or handled by the base input
- * (cMenuItem_input), calls the function at +0x18 with no arguments.
+ * (cMenuItem::input), calls the function at +0x18 with no arguments.
  *
  * @return the base input's result
  */
@@ -2244,13 +2244,13 @@ int cCallbackMenuItem::input()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("util/menu", cCallbackMenuItem_preRender);
+INCLUDE_ASM("util/menu", preRender__17cCallbackMenuItem);
 #ifdef SKIP_ASM
 extern char str_Callback_on_Select[];
 
 /**
  * Measures a callback item: its caption on the left and "[Callback on Select]" (str_Callback_on_Select) on the right
- * (cMenuItem_textPreRender).
+ * (cMenuItem::textPreRender).
  *
  * @return the row rectangle
  */
@@ -2265,7 +2265,7 @@ tRect cCallbackMenuItem::preRender()
 INCLUDE_ASM("util/menu", cCallbackMenuItem_render__FPvi);
 #ifdef SKIP_ASM
 /**
- * Draws a callback item: its caption on the left and "[Callback on Select]" (str_Callback_on_Select) on the right (cMenuItem_textRender1).
+ * Draws a callback item: its caption on the left and "[Callback on Select]" (str_Callback_on_Select) on the right (cMenuItem::textRender1).
  *
  * @param rect  the row's rect
  */
@@ -2276,7 +2276,7 @@ void cCallbackMenuItem::render(tRect* rect)
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cNullMenuItem_cNullMenuItem__FP13cNullMenuItemPv);
+INCLUDE_ASM("util/menu", __13cNullMenuItemPCc);
 #ifdef SKIP_ASM
 /**
  * Constructs a text-only menu item that has no value to edit: ID -1 and the text render draws.
@@ -2290,7 +2290,7 @@ cNullMenuItem::cNullMenuItem(const char* caption) : cMenuItem(-1)
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cNullMenuItem_canHaveFocus__FPv);
+INCLUDE_ASM("util/menu", canHaveFocus__13cNullMenuItem);
 #ifdef SKIP_ASM
 /**
  * Tells whether this menu item can take the focus: never.
@@ -2304,12 +2304,12 @@ int cNullMenuItem::canHaveFocus()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("util/menu", cNullMenuItem_preRender);
+INCLUDE_ASM("util/menu", preRender__13cNullMenuItem);
 #ifdef SKIP_ASM
 /**
  * Computes a text-only menu item's row rectangle: its text measured as centred text.
  *
- * cMenuItem_textPreRender measures the texts in the menu system's font, adds 12 to the height and makes the width at
+ * cMenuItem::textPreRender measures the texts in the menu system's font, adds 12 to the height and makes the width at
  * least 100, plus 32.
  *
  * @return the row rectangle
@@ -2326,7 +2326,7 @@ INCLUDE_ASM("util/menu", cNullMenuItem_render__FPvi);
 /**
  * Draws a text-only menu item: its row background and its text (+0x14) centred.
  *
- * cMenuItem_textRender1 picks the focused or normal style and text colour (is the item its menu's focus item?), draws
+ * cMenuItem::textRender1 picks the focused or normal style and text colour (is the item its menu's focus item?), draws
  * the row background through the menu (vtable slot 8), then the text with a 2-pixel drop shadow.
  *
  * @param rect  the row rectangle
@@ -2338,7 +2338,7 @@ void cNullMenuItem::render(tRect* rect)
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cSpaceMenuItem_cSpaceMenuItem__FP14cSpaceMenuItemPv);
+INCLUDE_ASM("util/menu", __14cSpaceMenuItemi);
 #ifdef SKIP_ASM
 /**
  * Constructs a blank spacer menu item of a given size: ID -1.
@@ -2354,7 +2354,7 @@ cSpaceMenuItem::cSpaceMenuItem(int space) : cMenuItem(-1)
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cSpaceMenuItem_canHaveFocus__FPv);
+INCLUDE_ASM("util/menu", canHaveFocus__14cSpaceMenuItem);
 #ifdef SKIP_ASM
 /**
  * Tells whether this menu item can take the focus: never.
@@ -2368,7 +2368,7 @@ int cSpaceMenuItem::canHaveFocus()
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cSpaceMenuItem_preRender);
+INCLUDE_ASM("util/menu", preRender__14cSpaceMenuItem);
 #ifdef SKIP_ASM
 /**
  * Returns a spacer item's row rectangle: zero position and width, with the spacer's size (+0x14) as the
@@ -2399,7 +2399,7 @@ void cSpaceMenuItem::render(tRect*)
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cCharMenuItem_cCharMenuItem);
+INCLUDE_ASM("util/menu", __13cCharMenuItem);
 #ifdef SKIP_ASM
 /**
  * Constructs an empty signed-byte item: ID -1, no caption or value pointer, range 0..0 and cleared acceleration state.
@@ -2416,7 +2416,7 @@ cCharMenuItem::cCharMenuItem() : cMenuItem(-1)
 }
 #endif
 //100%
-INCLUDE_ASM("util/menu", cCharMenuItem_cCharMenuItem1);
+INCLUDE_ASM("util/menu", __13cCharMenuItemi);
 #ifdef SKIP_ASM
 /**
  * Constructs an empty signed-byte item with an ID: the same zeroed fields as the default constructor.
@@ -2435,7 +2435,7 @@ cCharMenuItem::cCharMenuItem(int id) : cMenuItem(id)
 }
 #endif
 //100%
-INCLUDE_ASM("util/menu", cCharMenuItem_cCharMenuItem2);
+INCLUDE_ASM("util/menu", __13cCharMenuItemiPScScScPCc);
 #ifdef SKIP_ASM
 /**
  * Constructs a signed-byte item that edits the byte at @p value within [@p minValue, @p maxValue].
@@ -2462,7 +2462,7 @@ cCharMenuItem::cCharMenuItem(int id, signed char* value, signed char minValue, s
 }
 #endif
 //100%
-INCLUDE_ASM("util/menu", cCharMenuItem_setMinMax);
+INCLUDE_ASM("util/menu", setMinMax__13cCharMenuItemii);
 #ifdef SKIP_ASM
 /**
  * Sets a signed-byte item's range to [@p lo, @p hi] (+0x1C, +0x1D) and clamps the current value into it, when the item
@@ -2487,7 +2487,7 @@ void cCharMenuItem::setMinMax(int lo, int hi)
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cCharMenuItem_zeroValue);
+INCLUDE_ASM("util/menu", zeroValue__13cCharMenuItem);
 #ifdef SKIP_ASM
 /**
  * Resets a signed-byte item's value: the byte at +0x18 becomes the minimum (+0x1C) when that is positive, else 0.
@@ -2505,15 +2505,15 @@ void cCharMenuItem::zeroValue()
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cCharMenuItem_input);
+INCLUDE_ASM("util/menu", input__13cCharMenuItem);
 #ifdef SKIP_ASM
 /**
  * Handles input for a signed-byte item: left and right step the value, faster the longer one direction is held.
  *
- * Unless the item is locked or the base input (cMenuItem_input) returned nonzero, it takes right minus left
- * (cMenuItem_getRight - cMenuItem_getLeft, dead zone 0.1) as the direction and counts the frames it is held (+0x20, direction
+ * Unless the item is locked or the base input (cMenuItem::input) returned nonzero, it takes right minus left
+ * (cMenuItem::getRight - cMenuItem::getLeft, dead zone 0.1) as the direction and counts the frames it is held (+0x20, direction
  * +0x24); a new direction seeds the fraction (+0x28) with 1 or -1 so the value steps at once. While held it adds input
- * * 0.1 * (held^2 / 288, an integer), divided by 50 with both shift keys (cMenuItem_getLeftShift, cMenuItem_getRightShift), 20 with left
+ * * 0.1 * (held^2 / 288, an integer), divided by 50 with both shift keys (cMenuItem::getLeftShift, cMenuItem::getRightShift), 20 with left
  * shift and 5 with right shift. The byte (+0x18) becomes floor(value + fraction) clamped to [+0x1C, +0x1D]; the
  * leftover stays in the fraction, and the menu's onChange (slot 4) is called.
  *
@@ -2580,11 +2580,11 @@ int cCharMenuItem::input()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("util/menu", cCharMenuItem_preRender);
+INCLUDE_ASM("util/menu", preRender__13cCharMenuItem);
 #ifdef SKIP_ASM
 /**
  * Measures a signed-byte item: its caption on the left with room for "-99999999" (str_99999999) on the right
- * (cMenuItem_textPreRender).
+ * (cMenuItem::textPreRender).
  *
  * @return the row rectangle
  */
@@ -2599,7 +2599,7 @@ INCLUDE_ASM("util/menu", cCharMenuItem_render);
 #ifdef SKIP_ASM
 /**
  * Draws a signed-byte item: its caption on the left and the byte at +0x18, printed with "%d", on the right
- * (cMenuItem_textRender1).
+ * (cMenuItem::textRender1).
  *
  * @param rect  the row's rect
  */
@@ -2612,7 +2612,7 @@ void cCharMenuItem::render(tRect* rect)
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cIntMenuItem_cIntMenuItem1);
+INCLUDE_ASM("util/menu", __12cIntMenuItem);
 #ifdef SKIP_ASM
 /**
  * Constructs an empty int item: ID -1; caption, value pointer, range, held-frames counter, direction and fraction
@@ -2630,7 +2630,7 @@ cIntMenuItem::cIntMenuItem() : cMenuItem(-1)
 }
 #endif
 //100%
-INCLUDE_ASM("util/menu", cIntMenuItem_cIntMenuItem2);
+INCLUDE_ASM("util/menu", __12cIntMenuItemi);
 #ifdef SKIP_ASM
 /**
  * Constructs an empty int item with an ID: the same zeroed fields as the default constructor.
@@ -2650,7 +2650,7 @@ cIntMenuItem::cIntMenuItem(int id) : cMenuItem(id)
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cIntMenuItem_cIntMenuItem);
+INCLUDE_ASM("util/menu", __12cIntMenuItemiPiiiPCc);
 #ifdef SKIP_ASM
 /**
  * Constructs a menu item that edits an integer variable within a range.
@@ -2676,7 +2676,7 @@ cIntMenuItem::cIntMenuItem(int id, int* value, int minValue, int maxValue, const
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cIntMenuItem_setMinMax);
+INCLUDE_ASM("util/menu", setMinMax__12cIntMenuItemii);
 #ifdef SKIP_ASM
 /**
  * Sets an int item's range to [@p minValue, @p maxValue] (+0x1C, +0x20) and clamps its value (*(+0x18)) into it when it
@@ -2708,7 +2708,7 @@ void cIntMenuItem::setMinMax(int minValue, int maxValue)
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cIntMenuItem_zeroValue);
+INCLUDE_ASM("util/menu", zeroValue__12cIntMenuItem);
 #ifdef SKIP_ASM
 /**
  * Resets the edited integer to its zero point: 0, or the minimum when the range starts above 0.
@@ -2728,7 +2728,7 @@ void cIntMenuItem::zeroValue()
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cIntMenuItem_input);
+INCLUDE_ASM("util/menu", input__12cIntMenuItem);
 #ifdef SKIP_ASM
 /**
  * Handles input for an int item: left and right step the value, faster the longer the direction is held.
@@ -2741,7 +2741,7 @@ INCLUDE_ASM("util/menu", cIntMenuItem_input);
  * The new value is floor(value + accumulator) clamped to [+0x1C, +0x20]; the fraction left over stays in the
  * accumulator, and the menu's onChange (slot 4) is called.
  *
- * @return the base navigation result from cMenuItem_input (tMIR: 0 none, 1 close this menu, 2 close all menus,
+ * @return the base navigation result from cMenuItem::input (tMIR: 0 none, 1 close this menu, 2 close all menus,
  *         3 next item, 4 previous item)
  */
 int cIntMenuItem::input()
@@ -2805,12 +2805,12 @@ int cIntMenuItem::input()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("util/menu", cIntMenuItem_preRender);
+INCLUDE_ASM("util/menu", preRender__12cIntMenuItem);
 #ifdef SKIP_ASM
 /**
  * Computes an int item's row rectangle: its label on the left and room for "-99999999" on the right.
  *
- * cMenuItem_textPreRender measures the texts in the menu system's font, adds 12 to the height and makes the width at
+ * cMenuItem::textPreRender measures the texts in the menu system's font, adds 12 to the height and makes the width at
  * least 100, plus 32.
  *
  * @return the row rectangle
@@ -2827,7 +2827,7 @@ INCLUDE_ASM("util/menu", cIntMenuItem_render);
 /**
  * Draws an int item: its label on the left and the variable's value ("%d") on the right.
  *
- * cMenuItem_textRender1 picks the focused or normal style and text colour (is the item its menu's focus item?), draws
+ * cMenuItem::textRender1 picks the focused or normal style and text colour (is the item its menu's focus item?), draws
  * the row background through the menu (vtable slot 8), then the text with a 2-pixel drop shadow.
  *
  * @param rect  the row rectangle
@@ -2841,7 +2841,7 @@ void cIntMenuItem::render(tRect* rect)
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cFloatMenuItem_cFloatMenuItem1);
+INCLUDE_ASM("util/menu", __14cFloatMenuItem);
 #ifdef SKIP_ASM
 /**
  * Constructs an empty float item: ID -1, value scale 1; caption, value pointer, range, offset, held-frames counter
@@ -2861,12 +2861,12 @@ cFloatMenuItem::cFloatMenuItem() : cMenuItem(-1)
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cFloatMenuItem_cFloatMenuItem);
+INCLUDE_ASM("util/menu", __14cFloatMenuItemiPfffPCc);
 #ifdef SKIP_ASM
 /**
  * Constructs a menu item that edits a float variable within a range.
  *
- * The display scale starts at 1.0, the display offset and the input repeat state at 0. cFloatMenuItem_input() edits
+ * The display scale starts at 1.0, the display offset and the input repeat state at 0. cFloatMenuItem::input() edits
  * the value as scale * value + offset.
  *
  * @param id  the item's ID
@@ -2890,7 +2890,7 @@ cFloatMenuItem::cFloatMenuItem(int id, float* value, float minValue, float maxVa
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cFloatMenuItem_input);
+INCLUDE_ASM("util/menu", input__14cFloatMenuItem);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -2910,7 +2910,7 @@ INCLUDE_ASM("util/menu", cFloatMenuItem_input);
  * It works on the displayed value (scale * value + offset), clamps that to [+0x1C, +0x20], converts it back
  * into the variable and calls the menu's onChange (slot 4).
  *
- * @return the base navigation result from cMenuItem_input (tMIR: 0 none, 1 close this menu, 2 close all menus,
+ * @return the base navigation result from cMenuItem::input (tMIR: 0 none, 1 close this menu, 2 close all menus,
  *         3 next item, 4 previous item)
  */
 int cFloatMenuItem::input()
@@ -2972,7 +2972,7 @@ int cFloatMenuItem::input()
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cFloatMenuItem_zeroValue);
+INCLUDE_ASM("util/menu", zeroValue__14cFloatMenuItem);
 #ifdef SKIP_ASM
 /**
  * Resets the edited float to its zero point: 0.0, or the minimum when the range starts above 0.
@@ -2993,12 +2993,12 @@ void cFloatMenuItem::zeroValue()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("util/menu", cFloatMenuItem_preRender);
+INCLUDE_ASM("util/menu", preRender__14cFloatMenuItem);
 #ifdef SKIP_ASM
 /**
  * Computes a float item's row rectangle: its label on the left and room for "-9999999999.999" on the right.
  *
- * cMenuItem_textPreRender measures the texts in the menu system's font, adds 12 to the height and makes the width at
+ * cMenuItem::textPreRender measures the texts in the menu system's font, adds 12 to the height and makes the width at
  * least 100, plus 32.
  *
  * @return the row rectangle
@@ -3055,7 +3055,7 @@ INCLUDE_ASM("util/menu", cFloatMenuItem_render);
  * Draws a float item: its label on the left and the displayed value on the right.
  *
  * The value is scale (+0x24) * variable + offset (+0x28), formatted by prettyFloat() into a temporary
- * cBXString that is destroyed afterwards. cMenuItem_textRender1 picks the focused or normal style and text colour (is
+ * cBXString that is destroyed afterwards. cMenuItem::textRender1 picks the focused or normal style and text colour (is
  * the item its menu's focus item?), draws the row background through the menu (vtable slot 8), then the text
  * with a 2-pixel drop shadow.
  *
@@ -3068,7 +3068,7 @@ void cFloatMenuItem::render(tRect* rect)
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cAngleMenuItem_cAngleMenuItem);
+INCLUDE_ASM("util/menu", __14cAngleMenuItemiPfPCcff);
 #ifdef SKIP_ASM
 /**
  * Constructs an angle item that edits the float at @p value within [@p minValue, @p maxValue].
@@ -3094,7 +3094,7 @@ cAngleMenuItem::cAngleMenuItem(int id, float* value, const char* caption, float 
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cAngleMenuItem_input);
+INCLUDE_ASM("util/menu", input__14cAngleMenuItem);
 #ifdef SKIP_ASM
 /**
  * Handles input for an angle item: left and right move the angle by a fraction of its range, faster while
@@ -3106,7 +3106,7 @@ INCLUDE_ASM("util/menu", cAngleMenuItem_input);
  * +0x20], and calls the menu's onChange (slot 4). Unlike the int and float items there is no modifier
  * slow-down.
  *
- * @return the base navigation result from cMenuItem_input (tMIR: 0 none, 1 close this menu, 2 close all menus,
+ * @return the base navigation result from cMenuItem::input (tMIR: 0 none, 1 close this menu, 2 close all menus,
  *         3 next item, 4 previous item)
  */
 int cAngleMenuItem::input()
@@ -3155,12 +3155,12 @@ int cAngleMenuItem::input()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("util/menu", cAngleMenuItem_preRender);
+INCLUDE_ASM("util/menu", preRender__14cAngleMenuItem);
 #ifdef SKIP_ASM
 /**
  * Computes an angle item's row rectangle: its label on the left and room for "-9999999999.999" on the right.
  *
- * cMenuItem_textPreRender measures the texts in the menu system's font, adds 12 to the height and makes the width at
+ * cMenuItem::textPreRender measures the texts in the menu system's font, adds 12 to the height and makes the width at
  * least 100, plus 32.
  *
  * @return the row rectangle
@@ -3178,7 +3178,7 @@ INCLUDE_ASM("util/menu", cAngleMenuItem_render);
  * Draws an angle item: its label on the left and the angle in degrees ("%3.2f") on the right.
  *
  * The variable holds radians; it is multiplied by 57.2958 and passed to sprintf as a double (fptodp).
- * cMenuItem_textRender1 picks the focused or normal style and text colour (is the item its menu's focus item?), draws
+ * cMenuItem::textRender1 picks the focused or normal style and text colour (is the item its menu's focus item?), draws
  * the row background through the menu (vtable slot 8), then the text with a 2-pixel drop shadow.
  *
  * @param rect  the row rectangle
@@ -3192,7 +3192,7 @@ void cAngleMenuItem::render(tRect* rect)
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cTextMenuItem_cTextMenuItem);
+INCLUDE_ASM("util/menu", __13cTextMenuItemPCcT1);
 #ifdef SKIP_ASM
 /**
  * Constructs a text-entry item: ID -1, the caption, the text copied from @p text (at most 15 characters, always
@@ -3213,14 +3213,14 @@ cTextMenuItem::cTextMenuItem(const char* caption, const char* text) : cMenuItem(
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cTextMenuItem_input);
+INCLUDE_ASM("util/menu", input__13cTextMenuItem);
 #ifdef SKIP_ASM
 static inline int validChar_E488(char c)
 {
     return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_' || c == '!';
 }
 
-// Steps *c by step until it is a valid name character. (cTextMenuItem_input passes &Text[CursorPos]: an inline
+// Steps *c by step until it is a valid name character. (cTextMenuItem::input passes &Text[CursorPos]: an inline
 // function's argument keeps retail's address order, index + this, then + 0x18.)
 static inline void stepChar_E488(char* c, int step)
 {
@@ -3232,11 +3232,11 @@ static inline void stepChar_E488(char* c, int step)
 /**
  * Handles input for a text-entry item: moves the cursor, cycles, inserts and deletes characters, and takes typed keys.
  *
- * Only when the base input (cMenuItem_input) returns 0. With len the text's length, the left/right keys move the cursor
- * (+0x28) modulo min(len + 1, 15); the left/right shift keys step the character under the cursor down/up until it is a
- * letter, '_' or '!'; Opt1 (insert) inserts '_' at the cursor and Opt2 (delete) deletes the character there; select
- * returns MIR_NextItem (focus the next item). Otherwise it reads the keyboard (cMenuSys_getVKey VKey,
- * cMenuSys_getAsciiKey AsciiKey of Menu->MenuSys): backspace (kVK_Back) deletes and moves the cursor back, and a
+ * Only when the base input (cMenuItem::input) returns 0. With len the text's length, the left/right keys move the
+ * cursor (+0x28) modulo min(len + 1, 15); the left/right shift keys step the character under the cursor down/up until
+ * it is a letter, '_' or '!'; Opt1 (insert) inserts '_' at the cursor and Opt2 (delete) deletes the character there;
+ * select returns MIR_NextItem (focus the next item). Otherwise it reads the keyboard (cMenuSys::getVKey VKey,
+ * cMenuSys::getAsciiKey AsciiKey of Menu->MenuSys): backspace (kVK_Back) deletes and moves the cursor back, and a
  * letter, '_' or '!' is inserted at the cursor, both only while the text is shorter than 14. Likely bugs: the insert
  * loops copy forwards (text[i + 1] = text[i] from the cursor up), smearing the character at the cursor over the rest of
  * the text instead of shifting it, and backspace removes the character under the cursor rather than the one before it.
@@ -3304,11 +3304,11 @@ int cTextMenuItem::input()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("util/menu", cTextMenuItem_preRender);
+INCLUDE_ASM("util/menu", preRender__13cTextMenuItem);
 #ifdef SKIP_ASM
 /**
  * Measures a text-entry item: its caption on the left and its text on the right, with a trailing "_" (str_underscore) when
- * the item has the focus and the cursor (+0x28) is at the end of the text and below 15 (cMenuItem_textPreRender).
+ * the item has the focus and the cursor (+0x28) is at the end of the text and below 15 (cMenuItem::textPreRender).
  * Retail measures into a local and copies it twice: into rowRect, then into the result.
  *
  * @return the row's rect
@@ -3336,7 +3336,7 @@ INCLUDE_ASM("util/menu", cTextMenuItem_render);
 /**
  * Draws a text-entry item: box, caption, the text right-aligned and, when it has the focus, an underline cursor.
  *
- * Builds the text as cTextMenuItem_preRender does (a trailing "_" when the focused cursor is at the end), draws the box through
+ * Builds the text as cTextMenuItem::preRender does (a trailing "_" when the focused cursor is at the end), draws the box through
  * the menu's vtable slot 8 in kBoxSelectedColor (focused) or kBoxUnselectedColor, sets the menu font's Color to kTextSelectedColor or
  * kTextUnselectedColor (alpha 1) and ShadowOffset to (2, 2), and draws the caption at rect.x + 16 and the text ending 16 before
  * the right edge (cFont::text, y = rect.y + 5). When focused it draws an untextured quad (draw state bits 2-6 = 1,
@@ -3432,7 +3432,7 @@ void cTextMenuItem::render(tRect* rect)
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cColorMenuItem_cColorMenuItem);
+INCLUDE_ASM("util/menu", __14cColorMenuItemP5tARGBi);
 #ifdef SKIP_ASM
 /**
  * Constructs a menu item that edits one channel of a colour: ID -1, the colour and the channel.
@@ -3450,7 +3450,7 @@ cColorMenuItem::cColorMenuItem(tARGB* color, int adjust) : cMenuItem(-1)
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cColorMenuItem_input);
+INCLUDE_ASM("util/menu", input__14cColorMenuItem);
 #ifdef SKIP_ASM
 /**
  * Handles input for a colour-channel item: left and right move the channel between 0 and 1, faster while
@@ -3461,7 +3461,7 @@ INCLUDE_ASM("util/menu", cColorMenuItem_input);
  * then adds input * max(1, held^2 / 288) / 2560 to channel +0x18 of the colour at +0x14, clamped to [0, 1],
  * and calls the menu's onChange (slot 4).
  *
- * @return the base navigation result from cMenuItem_input (tMIR: 0 none, 1 close this menu, 2 close all menus,
+ * @return the base navigation result from cMenuItem::input (tMIR: 0 none, 1 close this menu, 2 close all menus,
  *         3 next item, 4 previous item)
  */
 int cColorMenuItem::input()
@@ -3578,7 +3578,7 @@ static inline float& colorChannel(tARGB* color, int adjust)
  * bar fading from the colour with this channel at 0 to the colour with it at 1, and a triangle above the bar
  * at the value.
  *
- * The bar uses render state 5 instead of 1 when the colour's alpha is not 1. Unlike cMenuItem_textRender it leaves
+ * The bar uses render state 5 instead of 1 when the colour's alpha is not 1. Unlike cMenuItem::textRender it leaves
  * the menu font's ShadowOffset at (2, 2).
  *
  * @param rect  the row rectangle (x, y, w, h)
@@ -3703,7 +3703,7 @@ void cColorMenuItem::render(tRect* rect)
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cExpandMenuItemMenu_onCommand);
+INCLUDE_ASM("util/menu", onCommand__19cExpandMenuItemMenuP9cMenuItemi);
 #ifdef SKIP_ASM
 /**
  * Passes a command from an expandable item's inner menu on to the menu that holds the expandable item.
@@ -3721,7 +3721,7 @@ int cExpandMenuItemMenu::onCommand(cMenuItem* item, int commandArg)
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cExpandMenuItemMenu_onChange);
+INCLUDE_ASM("util/menu", onChange__19cExpandMenuItemMenuP9cMenuItem);
 #ifdef SKIP_ASM
 /**
  * Reports a value change in an expandable item's inner menu to the menu that holds the expandable item.
@@ -3738,10 +3738,10 @@ void cExpandMenuItemMenu::onChange(cMenuItem* item)
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cExpandMenuItem_cExpandMenuItem1);
+INCLUDE_ASM("util/menu", cExpandMenuItem1__15cExpandMenuItem);
 #ifdef SKIP_ASM
-void* cMenu_cMenu(void* self) __asm__("cMenu_cMenu__FPv");
-cMenuItem* cMenuItem_cMenuItem_id(cMenuItem* self, int id) __asm__("cMenuItem_cMenuItem__FP9cMenuItemPv");
+void* cMenu_cMenu(void* self) __asm__("__5cMenu");
+cMenuItem* cMenuItem_cMenuItem_id(cMenuItem* self, int id) __asm__("__9cMenuItemi");
 
 // Element type of an inline-constructed array; its empty constructor leaves only the loop counters.
 struct sMenuSlot_F7E8 {
@@ -3756,7 +3756,7 @@ struct sMenuSlot_F7E8 {
  * Constructs an empty expandable item: ID -1, no title (+0x14), and its embedded sub-menu (+0x18, a cMenu with the
  * cExpandMenuItemMenu vtable) pointing back at the item (+0x148).
  *
- * Stores cExpandMenuItem_vtbl, runs cMenu_cMenu on +0x18, then stores cExpandMenuItemMenu_vtbl at +0x144 (the
+ * Stores cExpandMenuItem_vtbl, runs cMenu::cMenu on +0x18, then stores cExpandMenuItemMenu_vtbl at +0x144 (the
  * sub-menu's vtable slot) and runs the empty constructor loop over the 70 rects at +0x24 (as written; On Tour has the
  * rects at +0x14C).
  *
@@ -3830,11 +3830,11 @@ cExpandMenuItem::cExpandMenuItem(int id, cMenuItem* title) : cMenuItem(id), Titl
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cExpandMenuItem_zeroValue);
+INCLUDE_ASM("util/menu", zeroValue__15cExpandMenuItem);
 #ifdef SKIP_ASM
 /**
  * Resets the value of the item that has the focus inside an expandable menu item: the embedded menu's focus item
- * (cMenu_getFocusItem) gets zeroValue.
+ * (cMenu::getFocusItem) gets zeroValue.
  */
 void cExpandMenuItem::zeroValue()
 {
@@ -3844,10 +3844,10 @@ void cExpandMenuItem::zeroValue()
 
 
 //100%
-INCLUDE_ASM("util/menu", cExpandMenuItem_addItem__FPvT0);
+INCLUDE_ASM("util/menu", addItem__15cExpandMenuItemP9cMenuItemi);
 #ifdef SKIP_ASM
 /**
- * Adds an item to an expandable menu item's embedded sub-menu (cMenu_addItem).
+ * Adds an item to an expandable menu item's embedded sub-menu (cMenu::addItem).
  *
  * @param item  the menu item to add
  * @param index  where to insert it, or -1 to append
@@ -3859,10 +3859,10 @@ void cExpandMenuItem::addItem(cMenuItem* item, int index)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("util/menu", cExpandMenuItem_remItem);
+INCLUDE_ASM("util/menu", remItem__15cExpandMenuItemi);
 #ifdef SKIP_ASM
 /**
- * Removes an item from an expandable item's sub-menu: forwards to cMenu_remItem on the embedded menu (+0x18).
+ * Removes an item from an expandable item's sub-menu: forwards to cMenu::remItem on the embedded menu (+0x18).
  *
  * @param index  the position of the item to remove
  */
@@ -3872,11 +3872,11 @@ void cExpandMenuItem::remItem(int index)
 }
 #endif
 //100%
-INCLUDE_ASM("util/menu", cExpandMenuItem_remAllItems);
+INCLUDE_ASM("util/menu", remAllItems__15cExpandMenuItem);
 #ifdef SKIP_ASM
 /**
- * Empties an expandable item's sub-menu (cMenu_remAllItems on +0x18), then adds the title item (+0x14) back to it, when
- * there is one.
+ * Empties an expandable item's sub-menu (cMenu::remAllItems on +0x18), then adds the title item (+0x14) back to it,
+ * when there is one.
  */
 void cExpandMenuItem::remAllItems()
 {
@@ -3888,11 +3888,11 @@ void cExpandMenuItem::remAllItems()
 }
 #endif
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("util/menu", cExpandMenuItem_setTitle);
+INCLUDE_ASM("util/menu", setTitle__15cExpandMenuItemP9cMenuItem);
 #ifdef SKIP_ASM
 /**
  * Replaces an expandable item's title: removes the old title (+0x14) from the sub-menu (+0x18) if it is there, stores
- * @p item and adds it at position 0 (cExpandMenuItem_addItem).
+ * @p item and adds it at position 0 (cExpandMenuItem::addItem).
  *
  * @param item  the new title item
  */
@@ -3910,7 +3910,7 @@ void cExpandMenuItem::setTitle(cMenuItem* item)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("util/menu", cExpandMenuItem_input);
+INCLUDE_ASM("util/menu", input__15cExpandMenuItem);
 #ifdef SKIP_ASM
 /**
  * Handles input for an expandable menu item by passing it to the focused item of its embedded menu.
@@ -3952,7 +3952,7 @@ int cExpandMenuItem::input()
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cExpandMenuItem_onCommand);
+INCLUDE_ASM("util/menu", onCommand__15cExpandMenuItemP9cMenuItemi);
 #ifdef SKIP_ASM
 /**
  * Passes a command from an item inside an expandable menu item on to the menu that owns it: returns the parent
@@ -3969,7 +3969,7 @@ int cExpandMenuItem::onCommand(cMenuItem* item, int commandArg)
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cExpandMenuItem_onChange);
+INCLUDE_ASM("util/menu", onChange__15cExpandMenuItemP9cMenuItem);
 #ifdef SKIP_ASM
 /**
  * Tells the parent menu that this expandable menu item's value changed (its onChange with this item); the inner item
@@ -3982,7 +3982,7 @@ void cExpandMenuItem::onChange(cMenuItem*)
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cExpandMenuItem_preRender);
+INCLUDE_ASM("util/menu", preRender__15cExpandMenuItem);
 #ifdef SKIP_ASM
 /**
  * Measures an expandable menu item, including its sub-items when it is expanded.
@@ -4032,7 +4032,7 @@ tRect cExpandMenuItem::preRender()
 //100%
 INCLUDE_ASM("util/menu", cExpandMenuItem_render);
 #ifdef SKIP_ASM
-// cMenu::getItem as an inline (the 2003 preview's; retail's own out-of-line copy is cMenu_getItem).
+// cMenu::getItem as an inline (the 2003 preview's; retail's own out-of-line copy is cMenu::getItem).
 static inline cMenuItem* menuItemAt(cMenu* menu, int i)
 {
     return menu->Items[i];
@@ -4067,12 +4067,12 @@ void cExpandMenuItem::render(tRect* rect)
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cExpandMenuItem_gainFocus);
+INCLUDE_ASM("util/menu", gainFocus__15cExpandMenuItem12tMIGainFocus);
 #ifdef SKIP_ASM
 /**
  * Gives an expandable menu item the focus and selects the sub-item matching the direction it was entered from.
  *
- * Calls cMenuItem_gainFocus, then sets the embedded menu (+0x18) focus to the first item when the focus came from
+ * Calls cMenuItem::gainFocus, then sets the embedded menu (+0x18) focus to the first item when the focus came from
  * above (MIGF_FromAbove) or the last (-1) when it came from below, and calls the embedded menu's onGainFocus with the
  * parent menu's menu system.
  *
@@ -4094,7 +4094,7 @@ void cExpandMenuItem::gainFocus(tMIGainFocus from)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("util/menu", cExpandMenuItem_loseFocus);
+INCLUDE_ASM("util/menu", loseFocus__15cExpandMenuItem);
 #ifdef SKIP_ASM
 /**
  * Takes the focus away from an expandable menu item and its sub-menu.
@@ -4109,7 +4109,7 @@ void cExpandMenuItem::loseFocus()
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cRGBTitleMenuItem_cRGBTitleMenuItem);
+INCLUDE_ASM("util/menu", __17cRGBTitleMenuItemPCcP5tARGB);
 #ifdef SKIP_ASM
 /**
  * Constructs the title row of a colour editor menu item: ID -1, the colour and the title.
@@ -4127,7 +4127,7 @@ cRGBTitleMenuItem::cRGBTitleMenuItem(const char* caption, tARGB* color) : cMenuI
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cRGBTitleMenuItem_canHaveFocus__FPv);
+INCLUDE_ASM("util/menu", canHaveFocus__17cRGBTitleMenuItem);
 #ifdef SKIP_ASM
 /**
  * Tells whether this menu item can take the focus: never.
@@ -4141,13 +4141,13 @@ int cRGBTitleMenuItem::canHaveFocus()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("util/menu", cRGBTitleMenuItem_preRender);
+INCLUDE_ASM("util/menu", preRender__17cRGBTitleMenuItem);
 #ifdef SKIP_ASM
 /**
  * Computes a colour title row's rectangle: the title as left text, 36 wider for the swatch and at least 29
  * high.
  *
- * Measures with cMenuItem_textPreRender and returns the tRect by value.
+ * Measures with cMenuItem::textPreRender and returns the tRect by value.
  *
  * @return the row's rect
  */
@@ -4166,7 +4166,7 @@ INCLUDE_ASM("util/menu", cRGBTitleMenuItem_render);
 /**
  * Draws a colour title row: the title on the left and a 20 x 17 swatch of the colour at the right edge.
  *
- * The text goes through cMenuItem_textRender1 (row background, focused or normal colours, shadow). The swatch is a
+ * The text goes through cMenuItem::textRender1 (row background, focused or normal colours, shadow). The swatch is a
  * 4-vertex primitive in the colour's channels (alpha included, scaled to 0-128) drawn through GrMan's slot
  * 71, with render state 5 instead of 1 when the alpha is not 1.
  *
@@ -4231,7 +4231,7 @@ void cRGBTitleMenuItem::render(tRect* rect)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("util/menu", cARGBMenuItem_cARGBMenuItem);
+INCLUDE_ASM("util/menu", __13cARGBMenuItemiPCcP5tARGB);
 #ifdef SKIP_ASM
 /**
  * Constructs a colour editor menu item: an expandable item with a colour title row and one slider per
@@ -4259,12 +4259,12 @@ cARGBMenuItem::cARGBMenuItem(int id, const char* caption, tARGB* color)
 #endif
 
 //99.29%
-INCLUDE_ASM("util/menu", cARGBMenuItem_input__FPv);
+INCLUDE_ASM("util/menu", input__13cARGBMenuItem);
 #ifdef SKIP_ASM
 /**
- * Handles input for an ARGB menu item using cExpandMenuItem_input().
+ * Handles input for an ARGB menu item using cExpandMenuItem::input().
  *
- * @return the result of cExpandMenuItem_input()
+ * @return the result of cExpandMenuItem::input()
  */
 int cARGBMenuItem::input()
 {
@@ -4273,7 +4273,7 @@ int cARGBMenuItem::input()
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cVectorTitleMenuItem_cVectorTitleMenuItem);
+INCLUDE_ASM("util/menu", __20cVectorTitleMenuItemPCcP8t3Vector);
 #ifdef SKIP_ASM
 /**
  * Constructs a vector title item: ID -1, the caption and the vector that it shows.
@@ -4291,7 +4291,7 @@ cVectorTitleMenuItem::cVectorTitleMenuItem(const char* caption, t3Vector* vector
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cVectorTitleMenuItem_canHaveFocus__FPv);
+INCLUDE_ASM("util/menu", canHaveFocus__20cVectorTitleMenuItem);
 #ifdef SKIP_ASM
 /**
  * Returns 0: a vector title item never takes the focus.
@@ -4305,11 +4305,11 @@ int cVectorTitleMenuItem::canHaveFocus()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("util/menu", cVectorTitleMenuItem_preRender);
+INCLUDE_ASM("util/menu", preRender__20cVectorTitleMenuItem);
 #ifdef SKIP_ASM
 /**
  * Measures a vector title item: its caption on the left and the vector at +0x14 printed with "%.2f, %.2f, %.2f" on the
- * right (cMenuItem_textPreRender).
+ * right (cMenuItem::textPreRender).
  *
  * @return the row's rect
  */
@@ -4330,7 +4330,7 @@ INCLUDE_ASM("util/menu", cVectorTitleMenuItem_render);
 #ifdef SKIP_ASM
 /**
  * Draws a vector title item: its caption on the left and the vector at +0x14 printed with "%.2f, %.2f, %.2f" on the
- * right (cMenuItem_textRender1).
+ * right (cMenuItem::textRender1).
  *
  * @param rect  the row's rect
  */
@@ -4347,7 +4347,7 @@ void cVectorTitleMenuItem::render(tRect* rect)
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cVectorMenuItem_cVectorMenuItem);
+INCLUDE_ASM("util/menu", __15cVectorMenuItemiP8t3VectorPCcff);
 #ifdef SKIP_ASM
 extern char str_X[];
 extern char str_Y_b[];
@@ -4380,10 +4380,10 @@ cVectorMenuItem::cVectorMenuItem(int id, t3Vector* vector, const char* caption, 
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cVectorMenuItem_input);
+INCLUDE_ASM("util/menu", input__15cVectorMenuItem);
 #ifdef SKIP_ASM
 // The float a cFloatMenuItem edits, read and written through the item (like its inline setValue(float), out of line in
-// util/all_in_one_util as cFloatMenuItem_setValue1); retail forms each item's address once and keeps it for the write
+// util/all_in_one_util as cFloatMenuItem::setValue1); retail forms each item's address once and keeps it for the write
 // back.
 static inline float itemValue(cFloatMenuItem* item)
 {
@@ -4415,10 +4415,10 @@ static inline void normalize(t3Vector& out, const t3Vector& v)
 /**
  * Handles input for a vector editor menu item, keeping the vector normalised when its channels are linked.
  *
- * Runs cExpandMenuItem_input(); then, when the linked flag is set, rebuilds the vector from its three channels
+ * Runs cExpandMenuItem::input(); then, when the linked flag is set, rebuilds the vector from its three channels
  * (scale * value + offset), normalises it and writes the components back.
  *
- * @return cExpandMenuItem_input()'s result
+ * @return cExpandMenuItem::input()'s result
  */
 int cVectorMenuItem::input()
 {
@@ -4438,7 +4438,7 @@ int cVectorMenuItem::input()
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cGraphMenuItem_cGraphMenuItem);
+INCLUDE_ASM("util/menu", __14cGraphMenuItemiiiiP8t2VectorN25);
 #ifdef SKIP_ASM
 extern void* str_Hello_there[];
 
@@ -4473,7 +4473,7 @@ cGraphMenuItem::cGraphMenuItem(int numPoints, int xLockBits, int yLockBits, int 
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("util/menu", cGraphMenuItem_gainFocus);
+INCLUDE_ASM("util/menu", gainFocus__14cGraphMenuItem12tMIGainFocus);
 #ifdef SKIP_ASM
 /**
  * Gives a graph item the focus: runs the base cMenuItem gainFocus and leaves edit mode.
@@ -4488,15 +4488,15 @@ void cGraphMenuItem::gainFocus(tMIGainFocus from)
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cGraphMenuItem_input);
+INCLUDE_ASM("util/menu", input__14cGraphMenuItem);
 #ifdef SKIP_ASM
 /**
  * Handles input for a graph item: select toggles edit mode; in edit mode keys pick a point and the stick moves it
  * within the range, the locks and the slope rule.
  *
  * Does nothing when locked. The select key flips the edit flag (+0x40). Outside edit mode it returns the base input
- * (cMenuItem_input). In edit mode back and cancel leave it; left/right shift select the previous/next point (+0x24,
- * kept within the point count +0x18). Up minus down (cMenuItem_getUp - cMenuItem_getDown) moves the point's y by that
+ * (cMenuItem::input). In edit mode back and cancel leave it; left/right shift select the previous/next point (+0x24,
+ * kept within the point count +0x18). Up minus down (cMenuItem::getUp - cMenuItem::getDown) moves the point's y by that
  * much times the y range / 120 unless its bit in the y-lock mask (+0x20) is set, clamped to [+0x30, +0x38] and, with a
  * slope rule (+0x3C) > 0, kept between its neighbours' y (< 0: the reverse). Right minus left moves its x the same way
  * unless x-locked (+0x1C), clamped to [+0x2C, +0x34] and kept at least (x range) / max(2 * count, 50) from its
@@ -4869,7 +4869,7 @@ void cGraphMenuItem::render(tRect* rect)
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cErrorMenu_cErrorMenu);
+INCLUDE_ASM("util/menu", __10cErrorMenu);
 #ifdef SKIP_ASM
 /**
  * Constructs an empty error menu with its three items, added in order: a text item with no caption, a space of 10
@@ -4883,7 +4883,7 @@ cErrorMenu::cErrorMenu() : Error(0), Space(10), Ok(0)
 }
 #endif
 //100%
-INCLUDE_ASM("util/menu", cErrorMenu_cErrorMenu1);
+INCLUDE_ASM("util/menu", __10cErrorMenuPCcT1);
 #ifdef SKIP_ASM
 /**
  * Constructs an error menu with an error text and a button caption: like the default constructor, but the text item

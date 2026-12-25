@@ -3,7 +3,7 @@
 
 // cUsbKeyboard: the USB keyboard reader for the online front end (chat, account forms). It starts Sony's USB keyboard
 // library, and once per frame (cUsbKeyboard::update, from cSSXApp::preUpdate) copies each connected keyboard's new key codes
-// into a 64-entry ring per keyboard; the front end's input (cFEInput::update, cMenuSys_input) takes them one pair at a
+// into a 64-entry ring per keyboard; the front end's input (cFEInput::update, cMenuSys::input) takes them one pair at a
 // time (cUsbKeyboard::readKey).
 // EA's source: d:/ssx/code/source/online/usbkeyboard.cpp and ../source/online/usbkeyboard.h (the July 2003 preview's
 // assert strings: "!Keyboard", "(device >= 0) && (device < kMaxKeyboard)", "device >= 0", and the allocation tag

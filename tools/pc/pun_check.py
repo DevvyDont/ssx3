@@ -9,7 +9,7 @@
 Background (include/layout.h, tools/.harness/poly/BRIEF_PUN.md): g++ 2.95 puts a class's vptr after the first
 polymorphic class's own data; clang (the host) puts it at offset 0, and the host build keeps clang's layout for every
 polymorphic class. Code that reads such an object by the retail layout instead of through the class reads the wrong
-bytes on the host while the PS2 build stays byte-identical. Round boot's first crash: cMenu_addItem read cMenu's
+bytes on the host while the PS2 build stays byte-identical. Round boot's first crash: cMenu::addItem read cMenu's
 NumItems through `struct cMenuList` (count at 0), where the host has the vptr.
 
 Every src/ unit the host links (host_build.DROPPED left out) and host/ (but host/stubs) is parsed with libclang with

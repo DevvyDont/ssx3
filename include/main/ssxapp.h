@@ -13,7 +13,7 @@
 //       InputMaps 0x88, getGameManager 0x90, getUserName 0x94, getNetMan 0xA0, GetFEAsyncManager 0xC4), which
 //       retail moved by a constant per block (+0x24 up to FELocale, +0x30 from InputPads to NetMan);
 //   [R] retail's own code: cSSXApp_cSSXApp and cSSXApp::init store each subsystem with its allocation tag
-//       ("InputPad", "loadicon", "LoadIndicator", "FEAsyncManager"; cConsoleConfig_construct, cGameModeMan::getGM);
+//       ("InputPad", "loadicon", "LoadIndicator", "FEAsyncManager"; cConsoleConfig::construct, cGameModeMan::getGM);
 //   [U] how retail code uses the field (which class's functions receive it).
 // On Tour's layout differs before Game (it adds three Apt UI members) and keeps one input per player
 // (getNumInputs is 2 in SSX 3). Unnamed fields are unk_XXX; rename only with evidence, and say which kind.
@@ -63,7 +63,7 @@ struct cSSXApp : cAppMan {
     cAnimDataBase* AnimDataBase;         // 0x090 On Tour member order (between FELocale and ConsoleConfig)
     cGameAnimMap* GameAnimMap;           // 0x094 On Tour member order
     cConfMan* ConfMan;                   // 0x098 On Tour member order
-    cConsoleConfig* ConsoleConfig;       // 0x09C [R] init stores cConsoleConfig_construct()
+    cConsoleConfig* ConsoleConfig;       // 0x09C [R] init stores cConsoleConfig::construct()
     int LoadIconTextureID;               // 0x0A0 [R] init loads the "loadicon" texture into it
     cLoadIndicator* LoadIndicator;       // 0x0A4 [R] init: new ("LoadIndicator")
     cInputPad* InputPads[2];             // 0x0A8 [R] init: one 0x2A4-byte "InputPad" per player

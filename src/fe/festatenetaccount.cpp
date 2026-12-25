@@ -873,12 +873,12 @@ void cFEStateSelectPersona::onWidgetCreate(cUIThing* pWidget)
 INCLUDE_ASM("fe/festatenetaccount", fillPersonaMenu__21cFEStateSelectPersonaP7cUIText);
 #ifdef SKIP_ASM
 struct cUIText;
-extern "C" cUIText* cList_getByIndex(void* list, int i);
+extern "C" cUIText* getByIndex__5cListi(void* list, int i);
 
 /**
  * Fills the persona menu's 4 rows: the account's personas, then "kT_220CreateNewPersona" in the free rows.
  *
- * Uses LobbyMan_mLobbyMan's mNumPersonas / mPersonas; each row (cList_getByIndex on the menu's list at +0x74) gets its
+ * Uses LobbyMan_mLobbyMan's mNumPersonas / mPersonas; each row (cList::getByIndex on the menu's list at +0x74) gets its
  * index in miMiscData and is made visible.
  *
  * @param text  the persona menu ("PersonaMenu")
@@ -888,13 +888,13 @@ void cFEStateSelectPersona::fillPersonaMenu(cUIText* text)
     LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
     int i = 0;
     for (; i < lobbyMan->mNumPersonas; i++) {
-        cUIText* item = cList_getByIndex((char*)&text->mAttrText, i);
+        cUIText* item = getByIndex__5cListi((char*)&text->mAttrText, i);
         item->mMiscData = i;
         item->setAsciiString(lobbyMan->mPersonas[i].Str);
         ((cUIThing*)item)->setVisible(1);
     }
     for (; i < 4; i++) {
-        cUIText* item = cList_getByIndex((char*)&text->mAttrText, i);
+        cUIText* item = getByIndex__5cListi((char*)&text->mAttrText, i);
         item->mMiscData = i;
         item->setUnicodeStringByID(GetHashValue32("kT_220CreateNewPersona"));
         ((cUIThing*)item)->setVisible(1);

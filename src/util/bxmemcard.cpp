@@ -34,13 +34,13 @@ extern "C" void func_002C2208(void) {
 #endif
 
 //100%
-INCLUDE_ASM("util/bxmemcard", cMemCard_AsciiToShiftJIS);
+INCLUDE_ASM("util/bxmemcard", AsciiToShiftJIS__8cMemCardPsPCc);
 #ifdef SKIP_ASM
 /**
  * Converts an ASCII string into 16-bit Shift-JIS full-width characters, one convertAsciiCharToShiftJis call per byte, and ends @p
  * dst with a 0.
  *
- * A character convertAsciiCharToShiftJis has no full-width form for becomes 0 and so ends the output early. cPS2MemCard_enterState (state 38)
+ * A character convertAsciiCharToShiftJis has no full-width form for becomes 0 and so ends the output early. cPS2MemCard::enterState (state 38)
  * uses it for the save title of the icon.sys it writes.
  *
  * @param dst  the 16-bit output buffer
@@ -56,13 +56,13 @@ void cMemCard::AsciiToShiftJIS(short* dst, const char* src)
 #endif
 
 //100%
-INCLUDE_ASM("util/bxmemcard", cMemCard_ShiftJISToAscii);
+INCLUDE_ASM("util/bxmemcard", ShiftJISToAscii__8cMemCardPcPCs);
 #ifdef SKIP_ASM
 /**
  * Converts a 16-bit Shift-JIS string into ASCII, one convertShiftJisCharToAscii call per character, and ends @p dst with a 0.
  *
  * A character with no ASCII form becomes 0 in the output (the loop goes on; the string just reads shorter).
- * cPS2MemCard_Update uses it for the save titles it reads from the cards.
+ * cPS2MemCard::Update uses it for the save titles it reads from the cards.
  *
  * @param dst  the ASCII output buffer
  * @param src  the 16-bit Shift-JIS string
@@ -77,7 +77,7 @@ void cMemCard::ShiftJISToAscii(char* dst, const short* src)
 #endif
 
 //100%
-INCLUDE_ASM("util/bxmemcard", cMemCard_CreateInstance);
+INCLUDE_ASM("util/bxmemcard", CreateInstance__8cMemCard);
 #ifdef SKIP_ASM
 /**
  * Creates the memory-card driver: a new cPS2MemCard (0x1500 bytes tagged "cPS2MemCard", memory flags 0x100).
@@ -91,7 +91,7 @@ cMemCard* cMemCard::CreateInstance()
 #endif
 
 //100%
-INCLUDE_ASM("util/bxmemcard", cMemCard_DeleteInstance);
+INCLUDE_ASM("util/bxmemcard", DeleteInstance__8cMemCardP8cMemCard);
 #ifdef SKIP_ASM
 /**
  * Destroys a memory card object.

@@ -4445,7 +4445,7 @@ static __inline__ int get16_B9D8(const void *field) {
 /**
  * Returns a value of a locale (.loc) file's header, read little-endian: state 0 the current languageid, 1 the
  * languagecount, 2 the current language's stringcount (its LOCALE_LANGUAGE chunk's offset is entry [languageid] of the
- * table after the header), 3 whether it has an index (bit 0 of the flags); 0 for other states. cLocaleFile_loadFile
+ * table after the header), 3 whether it has an index (bit 0 of the flags); 0 for other states. cLocaleFile::loadFile
  * reads state 2.
  *
  * @param table  the locale file

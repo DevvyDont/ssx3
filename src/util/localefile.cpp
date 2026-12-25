@@ -16,7 +16,7 @@
 INCLUDE_ASM("util/localefile", _$_11cLocaleFile);
 #ifdef SKIP_ASM
 /**
- * Destroys a locale file (the 0x14-byte "LocaleFile" entry cFELocale_addFile creates): frees its loaded data (+0x4)
+ * Destroys a locale file (the 0x14-byte "LocaleFile" entry cFELocale::addFile creates): frees its loaded data (+0x4)
  * with MEM_free when set and, when bit 0 of g++'s delete flag is set, frees the object with operator_delete.
  */
 cLocaleFile::~cLocaleFile()
@@ -31,7 +31,7 @@ cLocaleFile::~cLocaleFile()
 // LOCALE_getstr(const void* localefile, int stringid) (On Tour)
 
 //100%
-INCLUDE_ASM("util/localefile", cLocaleFile_getStringByIndex__FPv);
+INCLUDE_ASM("util/localefile", getStringByIndex__11cLocaleFilei);
 #ifdef SKIP_ASM
 /**
  * Returns the string at an index of the loaded locale data: LOCALE_getstr on the file data (+0x4).
@@ -46,14 +46,14 @@ unsigned short* cLocaleFile::getStringByIndex(int index)
 #endif
 
 //100%
-INCLUDE_ASM("util/localefile", cLocaleFile_getStringByHash);
+INCLUDE_ASM("util/localefile", getStringByHash__11cLocaleFileUi);
 #ifdef SKIP_ASM
 /**
  * Looks a string up by its hash in the locale file's sorted {hash, string} table (+0x10, +0x8 entries).
  *
  * Returns 0 when the file has no "LOCT" table (+0xC is 0), when the key lies outside the first and last keys, or when
  * the binary search does not find it. The range check and the search start at entry [+0x8], one past the entries
- * cLocaleFile_loadFile converts (likely bug, unless the table ends with a sentinel).
+ * cLocaleFile::loadFile converts (likely bug, unless the table ends with a sentinel).
  *
  * @param key  the string's hash (GetHashValue32 of its id)
  * @return the string, or 0
@@ -86,7 +86,7 @@ int cLocaleFile::getStringByHash(unsigned int key)
 #endif
 
 //100%
-INCLUDE_ASM("util/localefile", cLocaleFile_loadFile);
+INCLUDE_ASM("util/localefile", loadFile__11cLocaleFilePCcc);
 #ifdef SKIP_ASM
 extern "C" void* FILE_load(const char* name, int flags);
 
@@ -101,10 +101,11 @@ struct cLocaleFile_loadFile_sChunk {
  * Stores @p kind (the language) at +0x0, loads the file with FILE_load into +0x4 and counts its strings with
  * LOCALE_getstate(data, 2) into +0x8. The chunk after the first one (data + its size) must be "LOCT"; otherwise +0xC is
  * set to 0 and the function returns. Then +0xC points at that chunk, +0x10 at the {hash, index} table after it, and
- * each entry's index is replaced by its string pointer (cLocaleFile_getStringByIndex__FPv).
+ * each entry's index is replaced by its string pointer (cLocaleFile::getStringByIndex).
  *
  * @param name  the file path
- * @param kind  the language byte stored at +0x0 (cFELocale_addFile passes the file's cFELocale_fileLanguageTable entry)
+ * @param kind  the language byte stored at +0x0 (cFELocale::addFile passes the file's cFELocale_fileLanguageTable
+ * entry)
  */
 void cLocaleFile::loadFile(const char* name, char kind)
 {

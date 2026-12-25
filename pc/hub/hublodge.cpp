@@ -566,7 +566,7 @@ void PcHubOnlineCustomizeLeave(void)
     Leave(true);
 }
 
-int cListNode_isSentinel(cListNode*) __asm__("cListNode_isSentinel__FP9cListNode");
+int cListNode_isSentinel(cListNode*) __asm__("isSentinel__9cListNode");
 
 /** Round K15 (pc/testctl.cpp's states): the front end's state stack, in the log. */
 extern "C" void PcHubTestStates(void)

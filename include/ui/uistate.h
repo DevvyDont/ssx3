@@ -9,7 +9,7 @@
 //
 // A real class: cUIState : cListNode (util/list.h; the vptr at 0x8), its own members at their retail offsets.
 // Base class: cListNode (On Tour: mpPrev 0x0, mpNext 0x4; its vptr follows at 0x8). _vt$8cUIState (cUIState_vtbl)
-// keeps cListNode's traverseFlat/traverseRecurse (cListNode_traverseFlat/cListNode_traverseRecurse) in slots 2-3.
+// keeps cListNode's traverseFlat/traverseRecurse (cListNode::traverseFlat/cListNode::traverseRecurse) in slots 2-3.
 //
 // Member names are EA's, from SSX On Tour's PSP DWARF (class cUIState, size 0x48: the same offsets as retail),
 // placed at retail offsets by:
@@ -106,8 +106,8 @@ struct cUIState : public cListNode {
     cList mScreens;                  // 0x024 [O] cList mScreens, the state's cUIScreens (util/list.h: mStart 0x24, mEnd 0x30, vptr 0x3C);
                                      //       [R] the ctors cList_cList(&mScreens); the destructor _$_8cUIState restores
                                      //       mScreens.mVtbl (0x3C, cList_vtbl), mEnd.mVtbl (0x38) and mStart.mVtbl (0x2C, cListNode_vtbl);
-                                     //       [U] cUIState::addScreen appends (cList_addToEnd), cUIState::updateScreens / cUIState::onUpdate
-                                     //       walk it (cList_first), cUIState::onDestroyScreen destroys it
+                                     //       [U] cUIState::addScreen appends (cList::addToEnd), cUIState::updateScreens / cUIState::onUpdate
+                                     //       walk it (cList::first), cUIState::onDestroyScreen destroys it
     cUIScreen* mpScreen;             // 0x040 [P] getScreen (retail cUIState::getScreen); [R] = 0
     signed char mUserNum;            // 0x044 [P] getUserNum/setUserNum (lb/sb; retail cUIState::getUserNum/cUIState::setUserNum); [R] = -1 (On Tour: char)
     char unk_045[0x3];               // 0x045 padding

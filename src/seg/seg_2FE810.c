@@ -4130,7 +4130,7 @@ extern void scePrintf();
  *
  * Takes the S-command channel (_sceCd_scmd_prechk(15)), prints "Libcdvd call Clock read 1" and "... 2" around the call
  * (debug), copies the 8 bytes after the result word of the 16-byte reply _sceCd_scmdrdata to @p clockOut and releases the semaphore.
- * systemInit and cPS2ConsoleConfig_cPS2ConsoleConfig call it.
+ * systemInit and cPS2ConsoleConfig::cPS2ConsoleConfig call it.
  *
  * @param clockOut  receives the 8-byte clock record
  * @return the result word (non-zero on success), 0 on failure
@@ -10262,7 +10262,7 @@ extern void sleep_A328(int) __asm__("libmc_sleepTicks");
  * p when @p cmdOut is set. When the call is done it clears libmc_pendingCall, stores the result word libmc_rpcResult[0] in *@p resultOut (when
  * set) and releases the lock libmc_lockSema. Any mode other than 0 only polls.
  *
- * cPS2MemCard_Update and cPS2MemCard_CleanUp poll it; sceMcInit waits with it before re-initialising.
+ * cPS2MemCard::Update and cPS2MemCard::CleanUp poll it; sceMcInit waits with it before re-initialising.
  *
  * @param syncMode  0 to wait, otherwise poll
  * @param cmdOut  receives the call's code, or 0
@@ -10330,7 +10330,7 @@ extern void func_00426358(int, int);
  * semaphore libmc_lockSema (PollSema). On success it records 1 as the pending call (libmc_pendingCall) and keeps the lock until
  * sceMcSync sees the call finish; when sceSifCallRpc fails it releases the lock.
  *
- * cPS2MemCard's cPS2MemCard_startGetInfo passes cPS2MemCard_mcInfoType, cPS2MemCard_mcInfoFree and cPS2MemCard_mcInfoFormat.
+ * cPS2MemCard's cPS2MemCard::startGetInfo passes cPS2MemCard_mcInfoType, cPS2MemCard_mcInfoFree and cPS2MemCard_mcInfoFormat.
  *
  * @param cardPort  the memory-card port
  * @param cardSlot  the slot
@@ -10413,7 +10413,7 @@ extern void func_00426358(int, int);
  * sceMcSync sees the call finish; when sceSifCallRpc fails it releases the lock. The number of entries arrives as
  * sceMcSync's result.
  *
- * cPS2MemCard's cPS2MemCard_issueGetDir lists up to 6 entries and cPS2MemCard_issueGetFileInfo one entry.
+ * cPS2MemCard's cPS2MemCard::issueGetDir lists up to 6 entries and cPS2MemCard::issueGetFileInfo one entry.
  *
  * @param cardPort  the memory-card port
  * @param cardSlot  the slot
@@ -11354,7 +11354,7 @@ extern void GetOsdConfigParam(unsigned *);
  * On a T10000 development kit (libscf_isT10000) it returns the override byte libscf_configOverride.f2[2] that
  * func_0040BA48 sets. Otherwise it reads the OSD configuration (GetOsdConfigParam): Consoles whose OSD configuration
  * has version 0 (bits 13..15) give the Japanese-language flag (bit 4)., newer ones the language field (bits 16..20).
- * Quirk: it calls GetOsdConfigParam once more at the start, unused. cPS2ConsoleConfig_cPS2ConsoleConfig keeps 0..7 as
+ * Quirk: it calls GetOsdConfigParam once more at the start, unused. cPS2ConsoleConfig::cPS2ConsoleConfig keeps 0..7 as
  * its language.
  *
  * @return the language number
@@ -11424,8 +11424,8 @@ extern void GetOsdConfigParam(unsigned *);
  * Returns the console's S/PDIF (digital audio output) setting.
  *
  * On a T10000 development kit (libscf_isT10000) it returns the override byte libscf_configOverride.f2[3] that
- * func_0040BA48 sets. Otherwise it returns bit 0 of the OSD configuration. cPS2ConsoleConfig_cPS2ConsoleConfig treats 0
- * as enabled.
+ * func_0040BA48 sets. Otherwise it returns bit 0 of the OSD configuration. cPS2ConsoleConfig::cPS2ConsoleConfig treats
+ * 0 as enabled.
  *
  * @return the S/PDIF setting (0 on, 1 off)
  */
@@ -11477,7 +11477,7 @@ extern int GetOsdConfigParam2(unsigned *, int, int);
  * On a T10000 development kit (libscf_isT10000) it returns the override byte libscf_configOverride.f2[1] that
  * func_0040BA48 sets. Consoles whose OSD configuration has version 0 (bits 13..15) give 0. Newer ones read the second
  * byte of the extra OSD configuration (GetOsdConfigParam2) and return its bits 6..7.
- * cPS2ConsoleConfig_cPS2ConsoleConfig keeps 0..2.
+ * cPS2ConsoleConfig::cPS2ConsoleConfig keeps 0..2.
  *
  * @return the date format (0..2)
  */
@@ -11547,7 +11547,7 @@ extern int GetOsdConfigParam2(unsigned *, int, int);
  *
  * On a T10000 development kit (libscf_isT10000) it returns the override byte libscf_configOverride.f2[5] that
  * func_0040BA48 sets. Consoles whose OSD configuration has version 0 (bits 13..15) give 0. Newer ones return bit 5 of
- * the extra OSD configuration byte (GetOsdConfigParam2). cPS2ConsoleConfig_cPS2ConsoleConfig keeps 0 or 1.
+ * the extra OSD configuration byte (GetOsdConfigParam2). cPS2ConsoleConfig::cPS2ConsoleConfig keeps 0 or 1.
  *
  * @return the time notation (0 or 1)
  */
@@ -11811,7 +11811,7 @@ extern void libscf_addMinutes(int, int);
  * Converts a console clock record from Japan time to the console's local time.
  *
  * Adds the time zone (sceScfGetTimeZone) minus 540 minutes, plus 60 when summer time is on (sceScfGetSummerTime), through
- * libscf_addMinutes. cPS2ConsoleConfig_cPS2ConsoleConfig converts the clock read by sceCdReadClock with it.
+ * libscf_addMinutes. cPS2ConsoleConfig::cPS2ConsoleConfig converts the clock read by sceCdReadClock with it.
  *
  * @param clockAddr  the BCD clock record
  */

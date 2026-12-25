@@ -57,7 +57,7 @@ struct cFEStateCharEquip : public cFEState {
     //   mpEngine: [U] the state stack (+0x18) and texture bank (+0x58) are reached through it
     //   mCtrlBits: [R] the ctor stores cFECustom::getPlayerCtrlMask(engine, userNum)
     //   mAttrState: [U] onPopupEvent clears / sets bit 3 (mVisible) while its buy popup is up (lw/sw)
-    //   mScreens: [U] onUpdate: cList_first(&mScreens)
+    //   mScreens: [U] onUpdate: cList::first(&mScreens)
     //   mUserNum: [U] passed to the BE player / economy / shop interfaces and cFERiderManager everywhere
     // cFEState (fe/festate.h, 0x48)
     // --- cFEStateCharEquip

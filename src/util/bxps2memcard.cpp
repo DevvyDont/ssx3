@@ -37,7 +37,7 @@ extern convertAsciiCharToShiftJis_sRange asciiToSjis_rangeTable[];
  *
  * Space and the punctuation ranges (0x20-0x2F, 0x3A-0x40, 0x5B-0x60, 0x7B-0x7E) come from the table asciiToSjis_punctuationTable; digits,
  * upper-case and lower-case letters are their range's first code (asciiToSjis_rangeTable) plus the offset into the range. Any other
- * byte (control characters, 0x7F and above) gives 0. cMemCard_AsciiToShiftJIS calls it per character.
+ * byte (control characters, 0x7F and above) gives 0. cMemCard::AsciiToShiftJIS calls it per character.
  *
  * @param asciiChar  the ASCII character
  * @return the 16-bit Shift-JIS code with its bytes swapped, or 0
@@ -92,7 +92,7 @@ enum { kSJISLeadPunctuation = 0x81, kSJISLeadAlphanumeric = 0x82 };
  * (0x81-0x9A), mapped through the range table
  * sjisToAscii_rangeTable (its ASCII column read from &sjisToAscii_rangeTable[1]; a trail byte outside the three ranges
  * is mapped with the digits' entry). Any other lead byte
- * gives 0. cMemCard_ShiftJISToAscii calls it per character.
+ * gives 0. cMemCard::ShiftJISToAscii calls it per character.
  *
  * @param code  the 16-bit character (lead byte low, trail byte high)
  * @return the ASCII character, or 0
@@ -1736,7 +1736,7 @@ void cSurfPropCache::init()
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cSurfPropCache_purge__FPv);
+INCLUDE_ASM("util/bxps2memcard", purge__14cSurfPropCache);
 #ifdef SKIP_ASM
 /**
  * Releases the surface property cache; does nothing in this build.
@@ -1747,7 +1747,7 @@ void cSurfPropCache::purge()
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_cPS2MemCard);
+INCLUDE_ASM("util/bxps2memcard", __11cPS2MemCard);
 #ifdef SKIP_ASM
 /**
  * Constructs the PS2 memory card object: resets every field (Init, called directly).
@@ -1780,7 +1780,7 @@ cPS2MemCard::~cPS2MemCard()
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_Init);
+INCLUDE_ASM("util/bxps2memcard", Init__11cPS2MemCard);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void MEM_fill_4050(void* dst, int c, int n) __asm__("MEM_fill");
@@ -1844,11 +1844,11 @@ void cPS2MemCard::Init()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_GetDir1);
+INCLUDE_ASM("util/bxps2memcard", GetDir1__11cPS2MemCardPUs);
 #ifdef SKIP_ASM
 /**
  * Starts a directory listing from a 16-bit pattern: converts @p name to ASCII into a 1000-byte stack buffer (strcpy2)
- * and passes it to the card's virtual slot 6 (cPS2MemCard_GetDir).
+ * and passes it to the card's virtual slot 6 (cPS2MemCard::GetDir).
  *
  * @param name  the sceMcGetDir pattern (16-bit characters)
  */
@@ -1861,11 +1861,11 @@ void cPS2MemCard::GetDir1(unsigned short* name)
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_GetDir);
+INCLUDE_ASM("util/bxps2memcard", GetDir__11cPS2MemCardPCc);
 #ifdef SKIP_ASM
 /**
- * Starts a directory listing: copies @p name into the search pattern (mDirPattern) and calls cPS2MemCard_enterState with state
- * 5; cPS2MemCard_Update then runs cPS2MemCard_issueGetDir (sceMcGetDir of up to 6 entries into mDirTable).
+ * Starts a directory listing: copies @p name into the search pattern (mDirPattern) and calls cPS2MemCard::enterState with state
+ * 5; cPS2MemCard::Update then runs cPS2MemCard::issueGetDir (sceMcGetDir of up to 6 entries into mDirTable).
  *
  * @param name  the sceMcGetDir pattern (ASCII; no length check)
  */
@@ -1877,16 +1877,16 @@ void cPS2MemCard::GetDir(const char* name)
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_issueGetDir);
+INCLUDE_ASM("util/bxps2memcard", issueGetDir__11cPS2MemCard);
 #ifdef SKIP_ASM
 extern "C" void* MEM_fill(void* dst, int c, int n);
 
 /**
- * Issues the directory listing of cPS2MemCard_GetDir: clears the directory table (mDirTable, 0x1000 bytes) and calls
+ * Issues the directory listing of cPS2MemCard::GetDir: clears the directory table (mDirTable, 0x1000 bytes) and calls
  * sceMcGetDir (sceMcGetDir) on the current port (mDevice) with the pattern mDirPattern, for at most 6 entries.
  *
- * The result goes to cPS2MemCard::mcResult; a negative one moves to the error state 1 (cPS2MemCard_enterState),
- * otherwise to state 6, where cPS2MemCard_Update waits for the listing. cPS2MemCard_Update calls it in state 5.
+ * The result goes to cPS2MemCard::mcResult; a negative one moves to the error state 1 (cPS2MemCard::enterState),
+ * otherwise to state 6, where cPS2MemCard::Update waits for the listing. cPS2MemCard::Update calls it in state 5.
  */
 void cPS2MemCard::issueGetDir()
 {
@@ -1902,17 +1902,17 @@ void cPS2MemCard::issueGetDir()
 }
 #endif
 
-extern "C" void* cPS2MemCard_enterState(cPS2MemCard*, int);
+extern "C" void* enterState__11cPS2MemCardi(cPS2MemCard*, int);
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_startReadFileInfo__FPvi);
+INCLUDE_ASM("util/bxps2memcard", startReadFileInfo__11cPS2MemCardi);
 #ifdef SKIP_ASM
 /**
  * Starts reading the directory entry of a file slot: stores @p fileSlot in the current slot (mCurrentFileSlot) and
- * calls cPS2MemCard_enterState with state 34; cPS2MemCard_Update then runs cPS2MemCard_issueGetFileInfo. Card vtable slot 76.
+ * calls cPS2MemCard::enterState with state 34; cPS2MemCard::Update then runs cPS2MemCard::issueGetFileInfo. Card vtable slot 76.
  *
  * @param fileSlot  the file slot index (0 .. mMaxFiles - 1; not checked)
- * @return cPS2MemCard_enterState's return register (it returns nothing)
+ * @return cPS2MemCard::enterState's return register (it returns nothing)
  */
 void* cPS2MemCard::startReadFileInfo(int fileSlot)
 {
@@ -1922,15 +1922,15 @@ void* cPS2MemCard::startReadFileInfo(int fileSlot)
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_issueGetFileInfo);
+INCLUDE_ASM("util/bxps2memcard", issueGetFileInfo__11cPS2MemCard);
 #ifdef SKIP_ASM
 /**
  * Issues the single-entry directory read for the current file slot: clears mFileInfoValid, copies the slot's name
  * (mFileSlots[mCurrentFileSlot].mFileName) into the file name (mFileName), writes "/<name>/<name>" into the path
  * (mFilePath) and calls sceMcGetDir (sceMcGetDir) for that path with one entry into mFileDirEntry.
  *
- * The result goes to cPS2MemCard::mcResult; a negative one moves to the error state 1 (cPS2MemCard_enterState),
- * otherwise to state 35. cPS2MemCard_Update calls it in state 34; cPS2MemCard_GetDataSize__FPv later reads the entry's
+ * The result goes to cPS2MemCard::mcResult; a negative one moves to the error state 1 (cPS2MemCard::enterState),
+ * otherwise to state 35. cPS2MemCard::Update calls it in state 34; cPS2MemCard::GetDataSize later reads the entry's
  * m_fileSizeByte.
  */
 void cPS2MemCard::issueGetFileInfo()
@@ -1951,13 +1951,13 @@ void cPS2MemCard::issueGetFileInfo()
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_Format__FPv);
+INCLUDE_ASM("util/bxps2memcard", Format__11cPS2MemCard);
 #ifdef SKIP_ASM
 /**
  * Starts formatting the card in the current port.
  *
- * Calls cPS2MemCard_enterState with state 17; Update (cPS2MemCard_Update) then issues sceMcFormat through cPS2MemCard_issueFormat.
- * cPS2MemCard_DidFormatFail (slot 9) reports a failure afterwards.
+ * Calls cPS2MemCard::enterState with state 17; Update (cPS2MemCard::Update) then issues sceMcFormat through cPS2MemCard::issueFormat.
+ * cPS2MemCard::DidFormatFail (slot 9) reports a failure afterwards.
  */
 void cPS2MemCard::Format()
 {
@@ -1966,13 +1966,13 @@ void cPS2MemCard::Format()
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_issueFormat);
+INCLUDE_ASM("util/bxps2memcard", issueFormat__11cPS2MemCard);
 #ifdef SKIP_ASM
 /**
- * Issues the format of cPS2MemCard_Format__FPv: calls sceMcFormat (sceMcFormat) on the current port (mDevice).
+ * Issues the format of cPS2MemCard::Format: calls sceMcFormat (sceMcFormat) on the current port (mDevice).
  *
- * The result goes to cPS2MemCard::mcResult; a negative one moves to the error state 1 (cPS2MemCard_enterState),
- * otherwise to state 18. cPS2MemCard_Update calls it in state 17.
+ * The result goes to cPS2MemCard::mcResult; a negative one moves to the error state 1 (cPS2MemCard::enterState),
+ * otherwise to state 18. cPS2MemCard::Update calls it in state 17.
  */
 void cPS2MemCard::issueFormat()
 {
@@ -1987,13 +1987,14 @@ void cPS2MemCard::issueFormat()
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_DeleteFileSlot__FPvi);
+INCLUDE_ASM("util/bxps2memcard", DeleteFileSlot__11cPS2MemCardi);
 #ifdef SKIP_ASM
 /**
  * Starts deleting the save in a file slot.
  *
- * Stores @p fileSlot in mCurrentFileSlot and calls cPS2MemCard_enterState with state 19; Update (cPS2MemCard_Update) then runs
- * cPS2MemCard_startDeleteSave, which builds the "<name>/<name>" path from the slot and requests the sceMcDelete states.
+ * Stores @p fileSlot in mCurrentFileSlot and calls cPS2MemCard::enterState with state 19; Update (cPS2MemCard::Update) then runs
+ * cPS2MemCard::startDeleteSave, which builds the "<name>/<name>" path from the slot and requests the sceMcDelete
+ * states.
  *
  * @param fileSlot  the file slot (0..mMaxFiles-1)
  */
@@ -2005,12 +2006,12 @@ void cPS2MemCard::DeleteFileSlot(int fileSlot)
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_GetDataSize__FPv);
+INCLUDE_ASM("util/bxps2memcard", GetDataSize__11cPS2MemCard);
 #ifdef SKIP_ASM
 /**
  * Returns the size of the save file found by the last file lookup.
  *
- * The whole body reads mFileDirEntry.m_fileSizeByte (+0x490), filled by the single-entry sceMcGetDir of cPS2MemCard_issueGetFileInfo.
+ * The whole body reads mFileDirEntry.m_fileSizeByte (+0x490), filled by the single-entry sceMcGetDir of cPS2MemCard::issueGetFileInfo.
  *
  * @return the file size in bytes
  */
@@ -2021,13 +2022,13 @@ int cPS2MemCard::GetDataSize()
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_SetDataSize__FPvi);
+INCLUDE_ASM("util/bxps2memcard", SetDataSize__11cPS2MemCardi);
 #ifdef SKIP_ASM
 /**
  * Sets the size of the save data the next operations expect.
  *
  * Stores @p val in mDataSize: Update compares it with the directory entry's m_fileSizeByte, slot 23
- * (cPS2MemCard_SpaceRequired1) turns it into the space needed, and the raw read/write requests use it as the transfer
+ * (cPS2MemCard::SpaceRequired1) turns it into the space needed, and the raw read/write requests use it as the transfer
  * size.
  *
  * @param val  the data size in bytes
@@ -2039,15 +2040,15 @@ void cPS2MemCard::SetDataSize(int val)
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_startDeleteSave);
+INCLUDE_ASM("util/bxps2memcard", startDeleteSave__11cPS2MemCard);
 #ifdef SKIP_ASM
 /**
  * Starts deleting the save in the current file slot: clears mFileInfoValid, copies the slot's name
  * (mFileSlots[mCurrentFileSlot].mFileName) into the file name (mFileName), writes "/<name>/<name>" into the path
- * (mFilePath) and calls cPS2MemCard_enterState with state 54.
+ * (mFilePath) and calls cPS2MemCard::enterState with state 54.
  *
  * States 54-59 then delete the data file, the icon files, icon.sys and finally the directory (sceMcDelete each).
- * cPS2MemCard_Update calls it in state 19, which cPS2MemCard_DeleteFileSlot__FPvi requests.
+ * cPS2MemCard::Update calls it in state 19, which cPS2MemCard::DeleteFileSlot requests.
  */
 void cPS2MemCard::startDeleteSave()
 {
@@ -2060,14 +2061,14 @@ void cPS2MemCard::startDeleteSave()
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_CheckDevice);
+INCLUDE_ASM("util/bxps2memcard", CheckDevice__11cPS2MemCardi);
 #ifdef SKIP_ASM
 /**
  * Selects a memory-card port and starts checking what is in it.
  *
- * Stores @p device in mDevice; when the card is not busy (virtual slot 11, cPS2MemCard_IsBusy) also stores it in
- * mGetInfoDevice and calls cPS2MemCard_enterState with state 3, which starts a sceMcGetInfo on the port (cPS2MemCard_startGetInfo). Update
- * (cPS2MemCard_Update) records the result in the device record.
+ * Stores @p device in mDevice; when the card is not busy (virtual slot 11, cPS2MemCard::IsBusy) also stores it in
+ * mGetInfoDevice and calls cPS2MemCard::enterState with state 3, which starts a sceMcGetInfo on the port (cPS2MemCard::startGetInfo). Update
+ * (cPS2MemCard::Update) records the result in the device record.
  *
  * @param device  the port to use (0 or 1)
  */
@@ -2082,7 +2083,7 @@ void cPS2MemCard::CheckDevice(int device)
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_ClearCardChanged);
+INCLUDE_ASM("util/bxps2memcard", ClearCardChanged__11cPS2MemCard);
 #ifdef SKIP_ASM
 /**
  * Clears the current port's card-changed flag (mCardChanged of mDevices[mDevice]) and turns a last libmc result
@@ -2098,13 +2099,13 @@ void cPS2MemCard::ClearCardChanged()
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_CreateFileSlot);
+INCLUDE_ASM("util/bxps2memcard", CreateFileSlot__11cPS2MemCardPCc);
 #ifdef SKIP_ASM
 /**
  * Starts creating a save directory: copies @p name into the file name (mFileName), writes "/<name>" into the path
- * (mFilePath) and calls cPS2MemCard_enterState with state 20.
+ * (mFilePath) and calls cPS2MemCard::enterState with state 20.
  *
- * cPS2MemCard_Update then, once no error is pending, runs state 36 (sceMcMkdir of the path) and the icon.sys and icon
+ * cPS2MemCard::Update then, once no error is pending, runs state 36 (sceMcMkdir of the path) and the icon.sys and icon
  * file writes that follow (states 37-51).
  *
  * @param name  the directory name (ASCII; no length check)
@@ -2119,14 +2120,14 @@ void cPS2MemCard::CreateFileSlot(const char* name)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_CreateFileSlot1);
+INCLUDE_ASM("util/bxps2memcard", CreateFileSlot1__11cPS2MemCardPUs);
 #ifdef SKIP_ASM
 // PORT: strcpy2 takes (dst, src); the unit declares it with one arg
 
 /**
  * Starts creating a save directory from a 16-bit name: converts @p name to ASCII into the file name (mFileName,
- * strcpy2), writes "/<name>" into the path (mFilePath) and calls cPS2MemCard_enterState with state 20, like
- * cPS2MemCard_CreateFileSlot.
+ * strcpy2), writes "/<name>" into the path (mFilePath) and calls cPS2MemCard::enterState with state 20, like
+ * cPS2MemCard::CreateFileSlot.
  *
  * @param name  the directory name (16-bit characters)
  */
@@ -2140,13 +2141,13 @@ void cPS2MemCard::CreateFileSlot1(unsigned short* name)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_StartFileSlotWrite1);
+INCLUDE_ASM("util/bxps2memcard", StartFileSlotWrite1__11cPS2MemCardPUsii);
 #ifdef SKIP_ASM
 // PORT: strcpy2 takes (dst, src); the unit declares it with one arg
 
 /**
  * Starts writing a save file named by a 16-bit string: converts @p wname to ASCII into the file name (mFileName,
- * strcpy2), then does what cPS2MemCard_StartFileSlotWrite does (path "/<name>/<name>", buffer, size, state 21).
+ * strcpy2), then does what cPS2MemCard::StartFileSlotWrite does (path "/<name>/<name>", buffer, size, state 21).
  *
  * @param wname  the save directory and file name (16-bit characters)
  * @param writeBuffer  the data to write
@@ -2164,13 +2165,13 @@ void cPS2MemCard::StartFileSlotWrite1(unsigned short* wname, int writeBuffer, in
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_StartFileSlotWrite);
+INCLUDE_ASM("util/bxps2memcard", StartFileSlotWrite__11cPS2MemCardPCcii);
 #ifdef SKIP_ASM
 /**
  * Starts writing a save file: copies @p src into the file name (mFileName), writes "/<name>/<name>" into the path
- * (mFilePath), stores the buffer in mBuffer and the size in mTransferSize and calls cPS2MemCard_enterState with state 21.
+ * (mFilePath), stores the buffer in mBuffer and the size in mTransferSize and calls cPS2MemCard::enterState with state 21.
  *
- * cPS2MemCard_Update then, once no error is pending, opens the path for writing (state 22, sceMcOpen mode 0x203) and
+ * cPS2MemCard::Update then, once no error is pending, opens the path for writing (state 22, sceMcOpen mode 0x203) and
  * writes the buffer (state 23, sceMcWrite).
  *
  * @param src  the save directory and file name (ASCII; no length check)
@@ -2189,13 +2190,13 @@ void cPS2MemCard::StartFileSlotWrite(const char* src, int writeBuffer, int write
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_StartFileSlotWrite2);
+INCLUDE_ASM("util/bxps2memcard", StartFileSlotWrite2__11cPS2MemCardiii);
 #ifdef SKIP_ASM
-extern "C" void cPS2MemCard_getFileSlotName(cPS2MemCard* self, int a1, char* dst);
+extern "C" void getFileSlotName__11cPS2MemCardiPc(cPS2MemCard* self, int a1, char* dst);
 
 /**
  * Starts writing a save file into an existing file slot: copies the slot's name into a 64-byte stack buffer
- * (cPS2MemCard_getFileSlotName) and passes it, @p writeBuffer and @p writeSize to the card's virtual slot 36 (cPS2MemCard_StartFileSlotWrite).
+ * (cPS2MemCard::getFileSlotName) and passes it, @p writeBuffer and @p writeSize to the card's virtual slot 36 (cPS2MemCard::StartFileSlotWrite).
  *
  * @param fileSlot  the file slot index (0 .. mMaxFiles - 1; not checked)
  * @param writeBuffer  the data to write
@@ -2210,11 +2211,11 @@ void cPS2MemCard::StartFileSlotWrite2(int fileSlot, int writeBuffer, int writeSi
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_WriteData__FPvii);
+INCLUDE_ASM("util/bxps2memcard", WriteData__11cPS2MemCardii);
 #ifdef SKIP_ASM
 /**
  * Starts writing more data to the open save file: stores the buffer in mBuffer and the size in mTransferSize and calls
- * cPS2MemCard_enterState with state 23, which issues sceMcWrite on mFileDescriptor. Card vtable slot 41.
+ * cPS2MemCard::enterState with state 23, which issues sceMcWrite on mFileDescriptor. Card vtable slot 41.
  *
  * @param buffer  the data to write
  * @param transferSize  the number of bytes to write
@@ -2228,7 +2229,7 @@ void cPS2MemCard::WriteData(int buffer, int transferSize)
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_IsWriteWaiting);
+INCLUDE_ASM("util/bxps2memcard", IsWriteWaiting__11cPS2MemCard);
 #ifdef SKIP_ASM
 /**
  * Tests whether a file write is waiting for the caller.
@@ -2242,11 +2243,11 @@ bool cPS2MemCard::IsWriteWaiting()
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_SetWriteFailed__FPv);
+INCLUDE_ASM("util/bxps2memcard", SetWriteFailed__11cPS2MemCard);
 #ifdef SKIP_ASM
 /**
- * Marks the current write as failed: sets mWriteFailed to 1, and cPS2MemCard_Update then abandons the write by calling
- * cPS2MemCard_enterState with state 24, which closes the save file. On Tour's cMemCard::SetWriteFailed; card vtable slot 44.
+ * Marks the current write as failed: sets mWriteFailed to 1, and cPS2MemCard::Update then abandons the write by calling
+ * cPS2MemCard::enterState with state 24, which closes the save file. On Tour's cMemCard::SetWriteFailed; card vtable slot 44.
  */
 void cPS2MemCard::SetWriteFailed()
 {
@@ -2255,10 +2256,10 @@ void cPS2MemCard::SetWriteFailed()
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_SetWriteClose__FPv);
+INCLUDE_ASM("util/bxps2memcard", SetWriteClose__11cPS2MemCard);
 #ifdef SKIP_ASM
 /**
- * Closes the save file after writing: calls cPS2MemCard_enterState with state 24, which issues sceMcClose when mFileDescriptor
+ * Closes the save file after writing: calls cPS2MemCard::enterState with state 24, which issues sceMcClose when mFileDescriptor
  * is open and otherwise goes on to state 25. On Tour's cMemCard::SetWriteClose; card vtable slot 43.
  */
 void cPS2MemCard::SetWriteClose()
@@ -2268,15 +2269,15 @@ void cPS2MemCard::SetWriteClose()
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_startLoadFile);
+INCLUDE_ASM("util/bxps2memcard", startLoadFile__11cPS2MemCardPcii);
 #ifdef SKIP_ASM
 /**
  * Starts reading a save file: copies @p src into the file name (mFileName), writes "/<name>/<name>" into the path
- * (mFilePath), stores the buffer in mBuffer and the size in mTransferSize and calls cPS2MemCard_enterState with state 27.
+ * (mFilePath), stores the buffer in mBuffer and the size in mTransferSize and calls cPS2MemCard::enterState with state 27.
  *
- * cPS2MemCard_Update then, once no error is pending, opens the path for reading (state 28, sceMcOpen mode 1) and reads
+ * cPS2MemCard::Update then, once no error is pending, opens the path for reading (state 28, sceMcOpen mode 1) and reads
  * the buffer (state 29, sceMcRead); a read that returns fewer bytes than asked for ends in the error state with -10001.
- * cPS2MemCard_StartFileSlotRead calls it with a file slot's name.
+ * cPS2MemCard::StartFileSlotRead calls it with a file slot's name.
  *
  * @param src  the save directory and file name (ASCII; no length check)
  * @param readBuffer  the buffer to read into
@@ -2294,12 +2295,12 @@ void cPS2MemCard::startLoadFile(char* src, int readBuffer, int readSize)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_StartFileSlotRead);
+INCLUDE_ASM("util/bxps2memcard", StartFileSlotRead__11cPS2MemCardiii);
 #ifdef SKIP_ASM
 /**
  * Starts loading the save in a file slot into a buffer.
  *
- * Copies the slot's directory name into a local buffer (cPS2MemCard_getFileSlotName) and hands it to cPS2MemCard_startLoadFile, which builds the
+ * Copies the slot's directory name into a local buffer (cPS2MemCard::getFileSlotName) and hands it to cPS2MemCard::startLoadFile, which builds the
  * "<name>/<name>" path, records the buffer and size and requests the open/read states.
  *
  * @param fileSlot  the file slot to read
@@ -2315,11 +2316,11 @@ void cPS2MemCard::StartFileSlotRead(int fileSlot, int buffer, int transferSize)
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_ReadData__FPvii);
+INCLUDE_ASM("util/bxps2memcard", ReadData__11cPS2MemCardii);
 #ifdef SKIP_ASM
 /**
  * Starts reading more data from the open save file: stores the buffer in mBuffer and the size in mTransferSize and
- * calls cPS2MemCard_enterState with state 29, which issues sceMcRead on mFileDescriptor. Card vtable slot 30.
+ * calls cPS2MemCard::enterState with state 29, which issues sceMcRead on mFileDescriptor. Card vtable slot 30.
  *
  * @param buffer  the buffer to read into
  * @param transferSize  the number of bytes to read
@@ -2333,7 +2334,7 @@ void cPS2MemCard::ReadData(int buffer, int transferSize)
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_IsReadWaiting);
+INCLUDE_ASM("util/bxps2memcard", IsReadWaiting__11cPS2MemCard);
 #ifdef SKIP_ASM
 /**
  * Tests whether a file read is waiting for the caller.
@@ -2347,11 +2348,11 @@ bool cPS2MemCard::IsReadWaiting()
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_SetReadFailed__FPv);
+INCLUDE_ASM("util/bxps2memcard", SetReadFailed__11cPS2MemCard);
 #ifdef SKIP_ASM
 /**
- * Marks the current read as failed: sets mReadFailed to 1, and cPS2MemCard_Update then abandons the read by calling
- * cPS2MemCard_enterState with state 30, which closes the save file. On Tour's cMemCard::SetReadFailed; card vtable slot 33.
+ * Marks the current read as failed: sets mReadFailed to 1, and cPS2MemCard::Update then abandons the read by calling
+ * cPS2MemCard::enterState with state 30, which closes the save file. On Tour's cMemCard::SetReadFailed; card vtable slot 33.
  */
 void cPS2MemCard::SetReadFailed()
 {
@@ -2360,10 +2361,10 @@ void cPS2MemCard::SetReadFailed()
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_SetReadClose__FPv);
+INCLUDE_ASM("util/bxps2memcard", SetReadClose__11cPS2MemCard);
 #ifdef SKIP_ASM
 /**
- * Closes the save file after reading: calls cPS2MemCard_enterState with state 30, which issues sceMcClose when mFileDescriptor
+ * Closes the save file after reading: calls cPS2MemCard::enterState with state 30, which issues sceMcClose when mFileDescriptor
  * is open and otherwise goes on to state 31. On Tour's cMemCard::SetReadClose; card vtable slot 32.
  */
 void cPS2MemCard::SetReadClose()
@@ -2373,10 +2374,10 @@ void cPS2MemCard::SetReadClose()
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_enterState);
+INCLUDE_ASM("util/bxps2memcard", enterState__11cPS2MemCardi);
 #ifdef SKIP_ASM
-extern "C" int cPS2MemCard_startGetInfo(cPS2MemCard* self);
-extern "C" void cPS2MemCard_markIconSysUnreadable(cPS2MemCard* self, int a1);
+extern "C" int startGetInfo__11cPS2MemCard(cPS2MemCard* self);
+extern "C" void markIconSysUnreadable__11cPS2MemCardi(cPS2MemCard* self, int a1);
 extern "C" int ASYNCFILE_load(char* path, int a1);
 
 struct sIconSys_48C0 {
@@ -2409,14 +2410,14 @@ static inline int slotOf_48C0(int state, int a, int b)
  * Stores @p state in mState. Each sceMc* result goes to cPS2MemCard::mcResult, and a negative result (for opens and
  * reads a nonzero one) moves to the error state 1 by a recursive call. State 1 records the result in the current
  * port's record (mDevices[mDevice].mLastError), frees the icon data (mIconFileData), closes an open file (then state
- * 2) and clears the transfer fields; 3 starts sceMcGetInfo (cPS2MemCard_startGetInfo); 7 finds the next named file
+ * 2) and clears the transfer fields; 3 starts sceMcGetInfo (cPS2MemCard::startGetInfo); 7 finds the next named file
  * slot and opens its icon.sys (8), whose read (10), close (9) and directory reads of the slot's files (11-14) fill the
- * file list (a failed read marks the slot with cPS2MemCard_markIconSysUnreadable); 22/23 open and write the save file,
+ * file list (a failed read marks the slot with cPS2MemCard::markIconSysUnreadable); 22/23 open and write the save file,
  * 28/29 open and read it, 24 and 30 close it; 36-51 create the save directory and write icon.sys (title from mTitle
- * through cMemCard_AsciiToShiftJIS, colours and lights from cPS2MemCard::iconBgColor..cPS2MemCard::iconAmbient) and
+ * through cMemCard::AsciiToShiftJIS, colours and lights from cPS2MemCard::iconBgColor..cPS2MemCard::iconAmbient) and
  * the icon files (loaded asynchronously with ASYNCFILE_load from
  * mSourceIconPath); 54-59 delete a save's files and directory. Waiting states return without a call; any other state
- * starts sceMcGetInfo when none is pending (mGetInfoPending clear). cPS2MemCard_Update polls sceMcSync and picks the
+ * starts sceMcGetInfo when none is pending (mGetInfoPending clear). cPS2MemCard::Update polls sceMcSync and picks the
  * next state.
  *
  * @param state  the new state
@@ -2737,13 +2738,13 @@ void* cPS2MemCard::enterState(int state)
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_startGetInfo);
+INCLUDE_ASM("util/bxps2memcard", startGetInfo__11cPS2MemCard);
 #ifdef SKIP_ASM
 /**
  * Starts a sceMcGetInfo on the current port: clears mTransferSize and the three result words (type
  * cPS2MemCard::mcInfoType, free clusters cPS2MemCard::mcInfoFree, format cPS2MemCard::mcInfoFormat), calls
  * sceMcGetInfo on mDevice, stores whether the call was accepted in
- * mGetInfoPending (the pending flag cPS2MemCard_Update polls) and sets unk_04C to 5.
+ * mGetInfoPending (the pending flag cPS2MemCard::Update polls) and sets unk_04C to 5.
  *
  * @return 1 when the request was issued, else 0
  */
@@ -2763,7 +2764,7 @@ int cPS2MemCard::startGetInfo()
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_IsBusy);
+INCLUDE_ASM("util/bxps2memcard", IsBusy__11cPS2MemCard);
 #ifdef SKIP_ASM
 /**
  * Tests whether the card object is in the middle of an operation.
@@ -2780,7 +2781,7 @@ bool cPS2MemCard::IsBusy()
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_DidFormatFail);
+INCLUDE_ASM("util/bxps2memcard", DidFormatFail__11cPS2MemCard);
 #ifdef SKIP_ASM
 /**
  * Tests whether the last card operation in the current port failed.
@@ -2808,13 +2809,13 @@ bool cPS2MemCard::DidFormatFail()
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_GetLastError);
+INCLUDE_ASM("util/bxps2memcard", GetLastError__11cPS2MemCardi);
 #ifdef SKIP_ASM
 /**
  * Returns the last libmc result of a port (mLastError of device record mDevices[@p i]) when it is one of the codes the
  * driver knows (0, -1 .. -7, -10001, -10002), and -10 for anything else (-8, -9, -10, other negatives, positives).
  *
- * cPS2MemCard_Update resets the port's info (cPS2MemCard_clearDeviceInfo) on -10 or -1 and the directory data (cPS2MemCard_clearDirData) on -10
+ * cPS2MemCard::Update resets the port's info (cPS2MemCard::clearDeviceInfo) on -10 or -1 and the directory data (cPS2MemCard::clearDirData) on -10
  * or -2.
  *
  * @param i  the memory-card port (0 or 1)
@@ -2844,11 +2845,11 @@ int cPS2MemCard::GetLastError(int i)
 #endif
 
 //99.38%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_DidErrorOccur__FPv);
+INCLUDE_ASM("util/bxps2memcard", DidErrorOccur__11cPS2MemCard);
 #ifdef SKIP_ASM
 /**
  * Returns whether the current port (mDevice) has an error: GetLastError for it is nonzero. Card vtable slot 73;
- * cPS2MemCard_Update checks it before starting a create, write or read.
+ * cPS2MemCard::Update checks it before starting a create, write or read.
  *
  * @return true when GetLastError returns nonzero
  */
@@ -2859,7 +2860,7 @@ bool cPS2MemCard::DidErrorOccur()
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_clearDeviceInfo);
+INCLUDE_ASM("util/bxps2memcard", clearDeviceInfo__11cPS2MemCard);
 #ifdef SKIP_ASM
 /**
  * Clears the current port's card type (mType) and free-cluster count (mFreeClusters) in mDevices[mDevice].
@@ -2872,13 +2873,13 @@ void cPS2MemCard::clearDeviceInfo()
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_clearDirData);
+INCLUDE_ASM("util/bxps2memcard", clearDirData__11cPS2MemCard);
 #ifdef SKIP_ASM
-extern "C" void cPS2MemCard_clearFileDirEntry(cPS2MemCard* self);
+extern "C" void clearFileDirEntry__11cPS2MemCard(cPS2MemCard* self);
 
 /**
  * Empties the directory data: clears unk_050 and mNumDirTable, the single directory entry mFileDirEntry (0x40 bytes),
- * the six file slots mFileSlots (720 bytes) and the directory table mDirTable (0x1000 bytes), then calls cPS2MemCard_clearFileDirEntry
+ * the six file slots mFileSlots (720 bytes) and the directory table mDirTable (0x1000 bytes), then calls cPS2MemCard::clearFileDirEntry
  * (which clears mFileDirEntry again).
  */
 void cPS2MemCard::clearDirData()
@@ -2893,7 +2894,7 @@ void cPS2MemCard::clearDirData()
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_clearFileDirEntry);
+INCLUDE_ASM("util/bxps2memcard", clearFileDirEntry__11cPS2MemCard);
 #ifdef SKIP_ASM
 /**
  * Clears the single directory entry mFileDirEntry (0x40 bytes).
@@ -2905,11 +2906,11 @@ void cPS2MemCard::clearFileDirEntry()
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_IsInvalid);
+INCLUDE_ASM("util/bxps2memcard", IsInvalid__11cPS2MemCardi);
 #ifdef SKIP_ASM
 /**
  * Returns whether the last libmc result of a port (mLastError of device record mDevices[@p device]) is
- * kMcResNotPS2Card (-10002), the code cPS2MemCard_Update stores for a card that is not a PS2 memory card.
+ * kMcResNotPS2Card (-10002), the code cPS2MemCard::Update stores for a card that is not a PS2 memory card.
  *
  * @param device  the memory-card port (0 or 1)
  * @return true for a non-PS2 card
@@ -2921,7 +2922,7 @@ bool cPS2MemCard::IsInvalid(int device)
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_GetFreeSpace1);
+INCLUDE_ASM("util/bxps2memcard", GetFreeSpace1__11cPS2MemCardi);
 #ifdef SKIP_ASM
 /**
  * Returns the free space on the card in a port: the free-cluster count (mFreeClusters) sceMcGetInfo stored in device
@@ -2937,12 +2938,12 @@ int cPS2MemCard::GetFreeSpace1(int device)
 #endif
 
 //99.29%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_GetFreeSpace__FPv);
+INCLUDE_ASM("util/bxps2memcard", GetFreeSpace__11cPS2MemCard);
 #ifdef SKIP_ASM
 /**
  * Returns the free space on the card in the current port.
  *
- * Calls cPS2MemCard_GetFreeSpace1 with mDevice, which returns the free-cluster count sceMcGetInfo reported
+ * Calls cPS2MemCard::GetFreeSpace1 with mDevice, which returns the free-cluster count sceMcGetInfo reported
  * (mDevices[mDevice].mFreeClusters; 1 KB clusters).
  *
  * @return the free space in KB
@@ -2954,7 +2955,7 @@ int cPS2MemCard::GetFreeSpace()
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_IsAvailable);
+INCLUDE_ASM("util/bxps2memcard", IsAvailable__11cPS2MemCardi);
 #ifdef SKIP_ASM
 /**
  * Returns whether the last libmc result of a port (mLastError of device record mDevices[@p i]) is one that leaves a
@@ -2981,7 +2982,7 @@ bool cPS2MemCard::IsAvailable(int i)
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_IsFormatted);
+INCLUDE_ASM("util/bxps2memcard", IsFormatted1__11cPS2MemCardi);
 #ifdef SKIP_ASM
 /**
  * Returns whether the card in a port is formatted: the format word (mFormat) sceMcGetInfo stored in device record
@@ -2997,11 +2998,11 @@ bool cPS2MemCard::IsFormatted1(int device)
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_CardChanged);
+INCLUDE_ASM("util/bxps2memcard", CardChanged__11cPS2MemCardi);
 #ifdef SKIP_ASM
 /**
  * Returns whether the card in a port has changed: the card-changed flag (mCardChanged) of device record mDevices[@p
- * device], which cPS2MemCard_Update sets.
+ * device], which cPS2MemCard::Update sets.
  *
  * @param device  the memory-card port (0 or 1)
  * @return true when the flag is set
@@ -3013,7 +3014,7 @@ bool cPS2MemCard::CardChanged(int device)
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_GetStatus);
+INCLUDE_ASM("util/bxps2memcard", GetStatus__11cPS2MemCardiPUs);
 #ifdef SKIP_ASM
 extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
 
@@ -3023,7 +3024,7 @@ extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
  * When the port's format word (mFormat of mDevices[@p idx]) is 0 or its last result (mLastError) is not 0, the line is
  * a single space (str_sp_d, widened by strcpy3). For a result of 0 it is the front-end locale's "kT_MEMFreePS2"
  * string (looked up through slot 4 of SSXApp->FELocale's vtable) formatted by sprintf1 with the free clusters
- * (cPS2MemCard_GetFreeSpace1, at least 0).
+ * (cPS2MemCard::GetFreeSpace1, at least 0).
  *
  * @param idx  the memory-card port (0 or 1)
  * @param dst  the 16-bit output buffer
@@ -3052,7 +3053,7 @@ void cPS2MemCard::GetStatus(int idx, unsigned short* dst)
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_getFileSlotName);
+INCLUDE_ASM("util/bxps2memcard", getFileSlotName__11cPS2MemCardiPc);
 #ifdef SKIP_ASM
 /**
  * Copies the name of a file slot (mFileSlots[@p fileSlot].mFileName) into @p dst with strcpy.
@@ -3067,7 +3068,7 @@ void cPS2MemCard::getFileSlotName(int fileSlot, char* dst)
 #endif
 
 //99.29%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_SetTitleString__FPv);
+INCLUDE_ASM("util/bxps2memcard", SetTitleString__11cPS2MemCardPUs);
 #ifdef SKIP_ASM
 /**
  * Sets the save title (mTitle): converts the 16-bit string @p title to ASCII into it with strcpy2 (no length check
@@ -3082,7 +3083,7 @@ void cPS2MemCard::SetTitleString(unsigned short* title)
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_SetTitleString1__FPv);
+INCLUDE_ASM("util/bxps2memcard", SetTitleString1__11cPS2MemCard);
 #ifdef SKIP_ASM
 /**
  * Does nothing (card vtable slot 46).
@@ -3093,7 +3094,7 @@ void cPS2MemCard::SetTitleString1()
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_HasFileName);
+INCLUDE_ASM("util/bxps2memcard", HasFileName__11cPS2MemCardi);
 #ifdef SKIP_ASM
 /**
  * Tests whether a file slot has a directory name (holds a save).
@@ -3108,13 +3109,13 @@ bool cPS2MemCard::HasFileName(int fileSlot)
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_SetBrokenFile);
+INCLUDE_ASM("util/bxps2memcard", SetBrokenFile__11cPS2MemCardi);
 #ifdef SKIP_ASM
 /**
  * Marks a file slot as broken (corrupt).
  *
- * Sets mFileSlots[@p fileSlot].mBroken to 1; cPS2MemCard_GetTitleString then shows the slot as corrupt and
- * cPS2MemCard_GetLastSavedFile skips it.
+ * Sets mFileSlots[@p fileSlot].mBroken to 1; cPS2MemCard::GetTitleString then shows the slot as corrupt and
+ * cPS2MemCard::GetLastSavedFile skips it.
  *
  * @param fileSlot  the file slot
  */
@@ -3125,11 +3126,11 @@ void cPS2MemCard::SetBrokenFile(int fileSlot)
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_markIconSysUnreadable);
+INCLUDE_ASM("util/bxps2memcard", markIconSysUnreadable__11cPS2MemCardi);
 #ifdef SKIP_ASM
 /**
- * Marks a file slot as unreadable: sets mIconSysUnreadable of mFileSlots[@p fileSlot] to 1. cPS2MemCard_enterState and
- * cPS2MemCard_Update call it when the slot's icon.sys cannot be opened or read.
+ * Marks a file slot as unreadable: sets mIconSysUnreadable of mFileSlots[@p fileSlot] to 1. cPS2MemCard::enterState and
+ * cPS2MemCard::Update call it when the slot's icon.sys cannot be opened or read.
  *
  * @param fileSlot  the file slot index
  */
@@ -3140,11 +3141,11 @@ void cPS2MemCard::markIconSysUnreadable(int fileSlot)
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_IsFileSlotBroken);
+INCLUDE_ASM("util/bxps2memcard", IsFileSlotBroken__11cPS2MemCardi);
 #ifdef SKIP_ASM
 /**
- * Returns whether a file slot is flagged: its mBroken (set by cPS2MemCard_SetBrokenFile) or mIconSysUnreadable (set by
- * cPS2MemCard_markIconSysUnreadable) is nonzero. Card vtable slot 65.
+ * Returns whether a file slot is flagged: its mBroken (set by cPS2MemCard::SetBrokenFile) or mIconSysUnreadable (set by
+ * cPS2MemCard::markIconSysUnreadable) is nonzero. Card vtable slot 65.
  *
  * @param fileSlot  the file slot index (0 .. mMaxFiles - 1; not checked)
  * @return true when either flag is set
@@ -3159,12 +3160,12 @@ bool cPS2MemCard::IsFileSlotBroken(int fileSlot)
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_IsFileSlotDisabled);
+INCLUDE_ASM("util/bxps2memcard", IsFileSlotDisabled__11cPS2MemCardi);
 #ifdef SKIP_ASM
 /**
  * Tests whether a file slot is disabled.
  *
- * Tests mFileSlots[@p fileSlot].mDisabled; cPS2MemCard_GetTitleString shows such a slot as kT_MEMNoFreeSpace.
+ * Tests mFileSlots[@p fileSlot].mDisabled; cPS2MemCard::GetTitleString shows such a slot as kT_MEMNoFreeSpace.
  *
  * @param fileSlot  the file slot
  * @return true when the flag is set
@@ -3176,21 +3177,21 @@ bool cPS2MemCard::IsFileSlotDisabled(int fileSlot)
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_Update);
+INCLUDE_ASM("util/bxps2memcard", Update__11cPS2MemCard);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 // PORT: the unit declares these later with other signatures; bound by asm label.
 extern "C" int sceMcSync_i(int a0, int* a1, int* out) __asm__("sceMcSync");
-extern "C" bool cPS2MemCard_isResultInErrorRange(cPS2MemCard* self, unsigned int a1);
-extern "C" void cPS2MemCard_issueListDir(cPS2MemCard* self);
-extern "C" void cPS2MemCard_issueOpenFile(cPS2MemCard* self);
-extern "C" void cPS2MemCard_issueCloseFile(cPS2MemCard* self);
-extern "C" void cPS2MemCard_issueSeekFile(cPS2MemCard* self);
-extern "C" void cPS2MemCard_issueFlushFile(cPS2MemCard* self);
-extern "C" void cPS2MemCard_issueReadFile(cPS2MemCard* self);
-extern "C" void cPS2MemCard_issueWriteFile(cPS2MemCard* self);
-extern "C" void cPS2MemCard_issueMakeDir(cPS2MemCard* self);
-extern "C" void cPS2MemCard_issueDeletePath(cPS2MemCard* self);
+extern "C" bool isResultInErrorRange__11cPS2MemCardUi(cPS2MemCard* self, unsigned int a1);
+extern "C" void issueListDir__11cPS2MemCard(cPS2MemCard* self);
+extern "C" void issueOpenFile__11cPS2MemCard(cPS2MemCard* self);
+extern "C" void issueCloseFile__11cPS2MemCard(cPS2MemCard* self);
+extern "C" void issueSeekFile__11cPS2MemCard(cPS2MemCard* self);
+extern "C" void issueFlushFile__11cPS2MemCard(cPS2MemCard* self);
+extern "C" void issueReadFile__11cPS2MemCard(cPS2MemCard* self);
+extern "C" void issueWriteFile__11cPS2MemCard(cPS2MemCard* self);
+extern "C" void issueMakeDir__11cPS2MemCard(cPS2MemCard* self);
+extern "C" void issueDeletePath__11cPS2MemCard(cPS2MemCard* self);
 // PORT: void-returning alias of MEM_fill (memset); the unused result changes register choice in case 6.
 extern "C" void MEM_fill_v(void* dst, int c, int n) __asm__("MEM_fill");
 
@@ -3202,9 +3203,9 @@ extern "C" void MEM_fill_v(void* dst, int c, int n) __asm__("MEM_fill");
  * (mGetInfoPending) it polls sceMcSync (sceMcSync) without waiting, maps the result (ranges of libmc codes to -10, a
  * non- PS2 card to -10002, an unformatted one to -2, -1/-2 set the device's changed flag) and stores type, free
  * clusters, result and format word in the device record (mDevices). Then, for a state that waits on a libmc call, polls
- * sceMcSync the same way and moves to the next state with cPS2MemCard_enterState, or to the error state 1 on a failure; the
- * request states (5, 17, 19, 34...) call their handlers (cPS2MemCard_issueGetDir, cPS2MemCard_issueFormat, cPS2MemCard_startDeleteSave,
- * cPS2MemCard_issueGetFileInfo...). Also finishes the directory scan (copies names, titles and dates into the file slots) and the
+ * sceMcSync the same way and moves to the next state with cPS2MemCard::enterState, or to the error state 1 on a failure; the
+ * request states (5, 17, 19, 34...) call their handlers (cPS2MemCard::issueGetDir, cPS2MemCard::issueFormat, cPS2MemCard::startDeleteSave,
+ * cPS2MemCard::issueGetFileInfo...). Also finishes the directory scan (copies names, titles and dates into the file slots) and the
  * asynchronous icon file loads. mFileInfoValid is 1 while no call is outstanding.
  */
 void cPS2MemCard::Update()
@@ -3586,7 +3587,7 @@ void cPS2MemCard::Update()
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_GetTitleString);
+INCLUDE_ASM("util/bxps2memcard", GetTitleString__11cPS2MemCardiPUs);
 #ifdef SKIP_ASM
 static inline unsigned short* qtLoc6128(char* key)
 {
@@ -3597,10 +3598,10 @@ static inline unsigned short* qtLoc6128(char* key)
 /**
  * Builds the text the save menus show for a file slot.
  *
- * Picks a localized message when the slot cannot be shown: kT_MEMEmpty when slot 53 (cPS2MemCard_IsAvailable1) fails,
- * kT_MEMUnavailable when slot 55 (cPS2MemCard_IsFormatted1) fails, kT_MEMFileCorruptPS2 when the slot's mBroken or
+ * Picks a localized message when the slot cannot be shown: kT_MEMEmpty when slot 53 (cPS2MemCard::IsAvailable1) fails,
+ * kT_MEMUnavailable when slot 55 (cPS2MemCard::IsFormatted) fails, kT_MEMFileCorruptPS2 when the slot's mBroken or
  * mIconSysUnreadable flag is set, kT_MEMNoFreeSpace when mDisabled is set, kT_MEMEmpty again when the slot has no name
- * (slot 67, cPS2MemCard_HasFileName). Otherwise widens the save title (mFileSlots[i].unk_4C from byte 6 on) with
+ * (slot 67, cPS2MemCard::HasFileName). Otherwise widens the save title (mFileSlots[i].unk_4C from byte 6 on) with
  * strcpy3. The text is cut to 32 characters and copied to @p dst.
  *
  * @param fileSlot  the file slot
@@ -3628,15 +3629,16 @@ void cPS2MemCard::GetTitleString(int fileSlot, unsigned short* dst)
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_updateDisabledSlots);
+INCLUDE_ASM("util/bxps2memcard", updateDisabledSlots__11cPS2MemCard);
 #ifdef SKIP_ASM
 /**
  * Marks the empty file slots a new save no longer fits in.
  *
- * Takes the free space from virtual slot 20 (cPS2MemCard_GetFreeSpace__FPv) and the space one save needs from slot 22
- * (cPS2MemCard_SpaceRequired with mDataSize). For each of the mMaxFiles slots it clears mDisabled; for a slot without a
- * name (slot 67, cPS2MemCard_HasFileName, returns 0) it subtracts the needed space while enough is left and otherwise
- * sets mDisabled to 1, the flag cPS2MemCard_IsFileSlotDisabled reads. cPS2MemCard_Update calls it in state 7.
+ * Takes the free space from virtual slot 20 (cPS2MemCard::GetFreeSpace) and the space one save needs from slot 22
+ * (cPS2MemCard::SpaceRequired with mDataSize). For each of the mMaxFiles slots it clears mDisabled; for a slot without
+ * a name (slot 67, cPS2MemCard::HasFileName, returns 0) it subtracts the needed space while enough is left and
+ * otherwise sets mDisabled to 1, the flag cPS2MemCard::IsFileSlotDisabled reads. cPS2MemCard::Update calls it in state
+ * 7.
  */
 void cPS2MemCard::updateDisabledSlots()
 {
@@ -3657,7 +3659,7 @@ void cPS2MemCard::updateDisabledSlots()
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_CleanUp);
+INCLUDE_ASM("util/bxps2memcard", CleanUp__11cPS2MemCard);
 #ifdef SKIP_ASM
 extern "C" void sceMcSync(int a0, int a1, int* out);
 
@@ -3667,7 +3669,7 @@ extern "C" void sceMcSync(int a0, int a1, int* out);
  * When a sceMcGetInfo is pending (mGetInfoPending) it waits for it (sceMcSync, sceMcSync, blocking) and sets the
  * current device's changed flag on a -1 result. Then clears mGetInfoPending, mDevice (back to port 0), the first four
  * words of device record 0 (mDevices[0]: type, free clusters, result, format word), mFileInfoValid and the directory
- * table (cPS2MemCard_clearDirData). mState is left as it is. Called by the destructor.
+ * table (cPS2MemCard::clearDirData). mState is left as it is. Called by the destructor.
  *
  */
 void cPS2MemCard::CleanUp()
@@ -3692,12 +3694,12 @@ void cPS2MemCard::CleanUp()
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_isResultInErrorRange);
+INCLUDE_ASM("util/bxps2memcard", isResultInErrorRange__11cPS2MemCardUi);
 #ifdef SKIP_ASM
 /**
  * Returns whether a libmc result lies in -9999 .. -10 (as an unsigned compare of status + 9999 against 9990).
  *
- * cPS2MemCard_Update uses it while polling: results outside this range are taken as they are.
+ * cPS2MemCard::Update uses it while polling: results outside this range are taken as they are.
  *
  * @param status  the result code
  * @return true for -9999 .. -10
@@ -3709,7 +3711,7 @@ bool cPS2MemCard::isResultInErrorRange(unsigned int status)
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_GetDeviceName);
+INCLUDE_ASM("util/bxps2memcard", GetDeviceName__11cPS2MemCardiPUsi);
 #ifdef SKIP_ASM
 // PORT: void view of sprintf1 (defined returning int); this caller treats it as void.
 extern "C" void sprintf1_v(unsigned short* dst, const unsigned short* fmt, ...) __asm__("sprintf1");
@@ -3740,7 +3742,7 @@ void cPS2MemCard::GetDeviceName(int device, unsigned short* dst, int dstLen)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_GetFileDate);
+INCLUDE_ASM("util/bxps2memcard", GetFileDate__11cPS2MemCardiPUs);
 #ifdef SKIP_ASM
 /**
  * Writes a file slot's save date as text; the PS2 version has none and writes a single space.
@@ -3757,7 +3759,7 @@ void cPS2MemCard::GetFileDate(int fileSlot, unsigned short* dst)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_GetFileTime);
+INCLUDE_ASM("util/bxps2memcard", GetFileTime__11cPS2MemCardiPUs);
 #ifdef SKIP_ASM
 /**
  * Writes a file slot's save time as text; the PS2 version has none and writes a single space.
@@ -3774,7 +3776,7 @@ void cPS2MemCard::GetFileTime(int fileSlot, unsigned short* dst)
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_GetLastSavedFile);
+INCLUDE_ASM("util/bxps2memcard", GetLastSavedFile__11cPS2MemCard);
 #ifdef SKIP_ASM
 /**
  * Returns the file slot holding the most recent save, or -1.
@@ -3831,7 +3833,7 @@ int cPS2MemCard::GetLastSavedFile()
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_SetFileSlotInfo);
+INCLUDE_ASM("util/bxps2memcard", SetFileSlotInfo__11cPS2MemCardPCci);
 #ifdef SKIP_ASM
 /**
  * Sets the source path the save icon files are loaded from.
@@ -3851,7 +3853,7 @@ void cPS2MemCard::SetFileSlotInfo(const char* name, int flag)
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_FileExistsError);
+INCLUDE_ASM("util/bxps2memcard", FileExistsError__11cPS2MemCard);
 #ifdef SKIP_ASM
 /**
  * Tests whether the last card operation in the current port failed because the file exists.
@@ -3867,7 +3869,7 @@ bool cPS2MemCard::FileExistsError()
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_IsEncodingCorrect__FPv);
+INCLUDE_ASM("util/bxps2memcard", IsEncodingCorrect__11cPS2MemCardi);
 #ifdef SKIP_ASM
 /**
  * Tells whether a port's card uses the right encoding: always true on PS2 (card vtable slot 57; the port is unused).
@@ -3881,7 +3883,7 @@ bool cPS2MemCard::IsEncodingCorrect(int)
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_IsEncodingCorrect1__FPv);
+INCLUDE_ASM("util/bxps2memcard", IsEncodingCorrect1__11cPS2MemCard);
 #ifdef SKIP_ASM
 /**
  * Tells whether the current port's card uses the right encoding: always true on PS2 (card vtable slot 58).
@@ -3895,11 +3897,11 @@ bool cPS2MemCard::IsEncodingCorrect1()
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_IsRemovable1__FPv);
+INCLUDE_ASM("util/bxps2memcard", IsRemovable__11cPS2MemCardi);
 #ifdef SKIP_ASM
 /**
  * Tells whether a port's card can be removed: always true on PS2 (card vtable slot 61, which
- * cPS2MemCard_IsRemovable calls; the port is unused).
+ * cPS2MemCard::IsRemovable1 calls; the port is unused).
  *
  * @return true
  */
@@ -3910,11 +3912,11 @@ bool cPS2MemCard::IsRemovable(int)
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_IsRemovable);
+INCLUDE_ASM("util/bxps2memcard", IsRemovable1__11cPS2MemCard);
 #ifdef SKIP_ASM
 /**
  * Tells whether the card in the current port (mDevice) can be removed: asks the card's virtual IsRemovable (slot 61)
- * about it and passes the result back; cPS2MemCard's own (cPS2MemCard_IsRemovable1__FPv) always returns true. Card
+ * about it and passes the result back; cPS2MemCard's own (cPS2MemCard::IsRemovable) always returns true. Card
  * vtable slot 62.
  *
  * @return IsRemovable(mDevice)
@@ -3926,7 +3928,7 @@ bool cPS2MemCard::IsRemovable1()
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_GetBlockSize__FPv);
+INCLUDE_ASM("util/bxps2memcard", GetBlockSize__11cPS2MemCard);
 #ifdef SKIP_ASM
 /**
  * Returns the card's block size.
@@ -3940,7 +3942,7 @@ int cPS2MemCard::GetBlockSize()
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_GetTotalSpace__FPv);
+INCLUDE_ASM("util/bxps2memcard", GetTotalSpace__11cPS2MemCard);
 #ifdef SKIP_ASM
 /**
  * Returns the card's total space; not available on PS2.
@@ -3954,7 +3956,7 @@ int cPS2MemCard::GetTotalSpace()
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_SpaceRequired);
+INCLUDE_ASM("util/bxps2memcard", SpaceRequired__11cPS2MemCardi);
 #ifdef SKIP_ASM
 /**
  * Returns the card space a save of @p byteSize bytes needs: its size rounded up to 1 KB clusters plus 77 clusters for
@@ -3970,10 +3972,10 @@ int cPS2MemCard::SpaceRequired(int byteSize)
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_SpaceRequired1);
+INCLUDE_ASM("util/bxps2memcard", SpaceRequired1__11cPS2MemCard);
 #ifdef SKIP_ASM
 /**
- * Asks the card's virtual SpaceRequired (slot 22, cPS2MemCard_SpaceRequired) for the space the current data size
+ * Asks the card's virtual SpaceRequired (slot 22, cPS2MemCard::SpaceRequired) for the space the current data size
  * (mDataSize) needs and passes its result back. Card vtable slot 23.
  *
  * @return SpaceRequired(mDataSize)
@@ -3985,11 +3987,11 @@ int cPS2MemCard::SpaceRequired1()
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_IsDamaged1__FPv);
+INCLUDE_ASM("util/bxps2memcard", IsDamaged__11cPS2MemCardi);
 #ifdef SKIP_ASM
 /**
- * Tells whether a port's card is damaged: always false on PS2 (card vtable slot 50, which cPS2MemCard_IsDamaged calls;
- * the port is unused).
+ * Tells whether a port's card is damaged: always false on PS2 (card vtable slot 50, which cPS2MemCard::IsDamaged1
+ * calls; the port is unused).
  *
  * @return false
  */
@@ -4000,11 +4002,11 @@ bool cPS2MemCard::IsDamaged(int)
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_IsDamaged);
+INCLUDE_ASM("util/bxps2memcard", IsDamaged1__11cPS2MemCard);
 #ifdef SKIP_ASM
 /**
  * Tells whether the card in the current port (mDevice) is damaged: asks the card's virtual IsDamaged (slot 50) about
- * it and passes the result back; cPS2MemCard's own (cPS2MemCard_IsDamaged1__FPv) always returns false. Card vtable
+ * it and passes the result back; cPS2MemCard's own (cPS2MemCard::IsDamaged) always returns false. Card vtable
  * slot 51.
  *
  * @return IsDamaged(mDevice)
@@ -4016,7 +4018,7 @@ bool cPS2MemCard::IsDamaged1()
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_GetFreeDirEntries__FPv);
+INCLUDE_ASM("util/bxps2memcard", GetFreeDirEntries__11cPS2MemCard);
 #ifdef SKIP_ASM
 /**
  * Returns the number of free directory entries on the card; not available on PS2.
@@ -4030,17 +4032,17 @@ int cPS2MemCard::GetFreeDirEntries()
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_selectDevice__FPvi);
+INCLUDE_ASM("util/bxps2memcard", selectDevice__11cPS2MemCardi);
 #ifdef SKIP_ASM
 /**
- * Selects a port and checks its card: stores @p device in mDevice and mGetInfoDevice and calls cPS2MemCard_enterState with state
- * 3, which starts a sceMcGetInfo (cPS2MemCard_startGetInfo).
+ * Selects a port and checks its card: stores @p device in mDevice and mGetInfoDevice and calls cPS2MemCard::enterState with state
+ * 3, which starts a sceMcGetInfo (cPS2MemCard::startGetInfo).
  *
  * The network-config screen (cFEStateNetConfig) and the network-account library's card callbacks (dirtysock/tagsunk)
  * call it.
  *
  * @param device  the memory-card port (0 or 1)
- * @return cPS2MemCard_enterState's return register (it returns nothing)
+ * @return cPS2MemCard::enterState's return register (it returns nothing)
  */
 void* cPS2MemCard::selectDevice(int device)
 {
@@ -4051,11 +4053,11 @@ void* cPS2MemCard::selectDevice(int device)
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_startListDir);
+INCLUDE_ASM("util/bxps2memcard", startListDir__11cPS2MemCardPCc);
 #ifdef SKIP_ASM
 /**
  * Starts a full directory listing: clears mNumDirTable, copies @p name into the search pattern (mDirPattern) and calls
- * cPS2MemCard_enterState with state 60; cPS2MemCard_Update then runs cPS2MemCard_issueListDir.
+ * cPS2MemCard::enterState with state 60; cPS2MemCard::Update then runs cPS2MemCard::issueListDir.
  *
  * @param name  the sceMcGetDir pattern (ASCII; no length check)
  */
@@ -4068,14 +4070,14 @@ void cPS2MemCard::startListDir(const char* name)
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_issueListDir);
+INCLUDE_ASM("util/bxps2memcard", issueListDir__11cPS2MemCard);
 #ifdef SKIP_ASM
 /**
- * Issues the listing of cPS2MemCard_startListDir: clears the directory table (mDirTable, 0x1000 bytes) and calls sceMcGetDir
+ * Issues the listing of cPS2MemCard::startListDir: clears the directory table (mDirTable, 0x1000 bytes) and calls sceMcGetDir
  * (sceMcGetDir) on mDevice with the pattern mDirPattern, for at most 64 entries.
  *
- * The result goes to cPS2MemCard::mcResult; a negative one moves to the error state 1 (cPS2MemCard_enterState),
- * otherwise to state 61. cPS2MemCard_Update calls it in state 60.
+ * The result goes to cPS2MemCard::mcResult; a negative one moves to the error state 1 (cPS2MemCard::enterState),
+ * otherwise to state 61. cPS2MemCard::Update calls it in state 60.
  */
 void cPS2MemCard::issueListDir()
 {
@@ -4092,7 +4094,7 @@ void cPS2MemCard::issueListDir()
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_getDirEntryName);
+INCLUDE_ASM("util/bxps2memcard", getDirEntryName__11cPS2MemCardiPc);
 #ifdef SKIP_ASM
 /**
  * Copies the name (m_entryName) of directory table entry @p i (mDirTable[i]) into @p dst with strcpy.
@@ -4108,7 +4110,7 @@ void cPS2MemCard::getDirEntryName(int i, char* dst)
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_GetNumFiles);
+INCLUDE_ASM("util/bxps2memcard", GetNumFiles__11cPS2MemCard);
 #ifdef SKIP_ASM
 /**
  * Counts the file slots that hold a save.
@@ -4131,11 +4133,11 @@ int cPS2MemCard::GetNumFiles()
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_startOpenFile);
+INCLUDE_ASM("util/bxps2memcard", startOpenFile__11cPS2MemCardPCci);
 #ifdef SKIP_ASM
 /**
  * Starts opening a file: stores the sceMcOpen mode in mOpenMode, copies @p name into the path (mFilePath) and calls
- * cPS2MemCard_enterState with state 63; cPS2MemCard_Update then runs cPS2MemCard_issueOpenFile and, when the open completes, stores the
+ * cPS2MemCard::enterState with state 63; cPS2MemCard::Update then runs cPS2MemCard::issueOpenFile and, when the open completes, stores the
  * descriptor in mFileDescriptor.
  *
  * @param name  the file path (ASCII; no length check)
@@ -4150,14 +4152,14 @@ void cPS2MemCard::startOpenFile(const char* name, int openMode)
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_issueOpenFile);
+INCLUDE_ASM("util/bxps2memcard", issueOpenFile__11cPS2MemCard);
 #ifdef SKIP_ASM
 /**
- * Issues the open of cPS2MemCard_startOpenFile: sets mFileDescriptor to -1 and calls sceMcOpen (sceMcOpen) on mDevice with the
+ * Issues the open of cPS2MemCard::startOpenFile: sets mFileDescriptor to -1 and calls sceMcOpen (sceMcOpen) on mDevice with the
  * path mFilePath and the mode mOpenMode.
  *
- * The result goes to cPS2MemCard::mcResult; a negative one moves to the error state 1 (cPS2MemCard_enterState),
- * otherwise to state 64. cPS2MemCard_Update calls it in state 63.
+ * The result goes to cPS2MemCard::mcResult; a negative one moves to the error state 1 (cPS2MemCard::enterState),
+ * otherwise to state 64. cPS2MemCard::Update calls it in state 63.
  */
 void cPS2MemCard::issueOpenFile()
 {
@@ -4173,12 +4175,12 @@ void cPS2MemCard::issueOpenFile()
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_startCloseFile__FPv);
+INCLUDE_ASM("util/bxps2memcard", startCloseFile__11cPS2MemCard);
 #ifdef SKIP_ASM
 /**
- * Starts closing the open file: calls cPS2MemCard_enterState with state 73; cPS2MemCard_Update then runs cPS2MemCard_issueCloseFile.
+ * Starts closing the open file: calls cPS2MemCard::enterState with state 73; cPS2MemCard::Update then runs cPS2MemCard::issueCloseFile.
  *
- * @return cPS2MemCard_enterState's return register (it returns nothing)
+ * @return cPS2MemCard::enterState's return register (it returns nothing)
  */
 void* cPS2MemCard::startCloseFile()
 {
@@ -4187,16 +4189,16 @@ void* cPS2MemCard::startCloseFile()
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_issueCloseFile);
+INCLUDE_ASM("util/bxps2memcard", issueCloseFile__11cPS2MemCard);
 #ifdef SKIP_ASM
-// PORT: the unit declares cPS2MemCard_enterState as returning void*, but its body returns
+// PORT: the unit declares cPS2MemCard::enterState as returning void*, but its body returns
 // nothing (v0 is leftover); this caller needs the void prototype.
-extern "C" void cPS2MemCard_enterState_v(void* self, int state) __asm__("cPS2MemCard_enterState");
+extern "C" void cPS2MemCard_enterState_v(void* self, int state) __asm__("enterState__11cPS2MemCardi");
 
 /**
- * Issues the close of cPS2MemCard_startCloseFile: stores sceMcClose(mFileDescriptor) (sceMcClose) in
- * cPS2MemCard::mcResult and calls cPS2MemCard_enterState with state 74, without checking the result.
- * cPS2MemCard_Update calls it in state 73.
+ * Issues the close of cPS2MemCard::startCloseFile: stores sceMcClose(mFileDescriptor) (sceMcClose) in
+ * cPS2MemCard::mcResult and calls cPS2MemCard::enterState with state 74, without checking the result.
+ * cPS2MemCard::Update calls it in state 73.
  */
 void cPS2MemCard::issueCloseFile()
 {
@@ -4206,15 +4208,15 @@ void cPS2MemCard::issueCloseFile()
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_startSeekFile__FPvii);
+INCLUDE_ASM("util/bxps2memcard", startSeekFile__11cPS2MemCardii);
 #ifdef SKIP_ASM
 /**
  * Starts a seek in the open file: stores the offset in mSeekOffset and the origin in mSeekOrigin and calls
- * cPS2MemCard_enterState with state 65; cPS2MemCard_Update then runs cPS2MemCard_issueSeekFile.
+ * cPS2MemCard::enterState with state 65; cPS2MemCard::Update then runs cPS2MemCard::issueSeekFile.
  *
  * @param seekOffset  the offset in bytes
  * @param seekOrigin  the sceMcSeek origin
- * @return cPS2MemCard_enterState's return register (it returns nothing)
+ * @return cPS2MemCard::enterState's return register (it returns nothing)
  */
 void* cPS2MemCard::startSeekFile(int seekOffset, int seekOrigin)
 {
@@ -4225,14 +4227,14 @@ void* cPS2MemCard::startSeekFile(int seekOffset, int seekOrigin)
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_issueSeekFile);
+INCLUDE_ASM("util/bxps2memcard", issueSeekFile__11cPS2MemCard);
 #ifdef SKIP_ASM
 /**
- * Issues the seek of cPS2MemCard_startSeekFile__FPvii: calls sceMcSeek (sceMcSeek) on mFileDescriptor with mSeekOffset and
+ * Issues the seek of cPS2MemCard::startSeekFile: calls sceMcSeek (sceMcSeek) on mFileDescriptor with mSeekOffset and
  * mSeekOrigin.
  *
- * The result goes to cPS2MemCard::mcResult; a negative one moves to the error state 1 (cPS2MemCard_enterState),
- * otherwise to state 66. cPS2MemCard_Update calls it in state 65.
+ * The result goes to cPS2MemCard::mcResult; a negative one moves to the error state 1 (cPS2MemCard::enterState),
+ * otherwise to state 66. cPS2MemCard::Update calls it in state 65.
  */
 void cPS2MemCard::issueSeekFile()
 {
@@ -4247,12 +4249,12 @@ void cPS2MemCard::issueSeekFile()
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_startFlushFile__FPv);
+INCLUDE_ASM("util/bxps2memcard", startFlushFile__11cPS2MemCard);
 #ifdef SKIP_ASM
 /**
- * Starts flushing the open file: calls cPS2MemCard_enterState with state 71; cPS2MemCard_Update then runs cPS2MemCard_issueFlushFile.
+ * Starts flushing the open file: calls cPS2MemCard::enterState with state 71; cPS2MemCard::Update then runs cPS2MemCard::issueFlushFile.
  *
- * @return cPS2MemCard_enterState's return register (it returns nothing)
+ * @return cPS2MemCard::enterState's return register (it returns nothing)
  */
 void* cPS2MemCard::startFlushFile()
 {
@@ -4261,13 +4263,13 @@ void* cPS2MemCard::startFlushFile()
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_issueFlushFile);
+INCLUDE_ASM("util/bxps2memcard", issueFlushFile__11cPS2MemCard);
 #ifdef SKIP_ASM
 /**
- * Issues the flush of cPS2MemCard_startFlushFile__FPv: calls sceMcFlush (sceMcFlush) on mFileDescriptor.
+ * Issues the flush of cPS2MemCard::startFlushFile: calls sceMcFlush (sceMcFlush) on mFileDescriptor.
  *
- * The result goes to cPS2MemCard::mcResult; a negative one moves to the error state 1 (cPS2MemCard_enterState),
- * otherwise to state 72. cPS2MemCard_Update calls it in state 71.
+ * The result goes to cPS2MemCard::mcResult; a negative one moves to the error state 1 (cPS2MemCard::enterState),
+ * otherwise to state 72. cPS2MemCard::Update calls it in state 71.
  */
 void cPS2MemCard::issueFlushFile()
 {
@@ -4282,15 +4284,15 @@ void cPS2MemCard::issueFlushFile()
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_startReadFile__FPvii);
+INCLUDE_ASM("util/bxps2memcard", startReadFile__11cPS2MemCardii);
 #ifdef SKIP_ASM
 /**
- * Starts a read from the open file: stores the buffer in mBuffer and the size in mDataSize and calls cPS2MemCard_enterState with
- * state 67; cPS2MemCard_Update then runs cPS2MemCard_issueReadFile.
+ * Starts a read from the open file: stores the buffer in mBuffer and the size in mDataSize and calls cPS2MemCard::enterState with
+ * state 67; cPS2MemCard::Update then runs cPS2MemCard::issueReadFile.
  *
  * @param buffer  the buffer to read into
  * @param ioSize  the number of bytes to read
- * @return cPS2MemCard_enterState's return register (it returns nothing)
+ * @return cPS2MemCard::enterState's return register (it returns nothing)
  */
 void* cPS2MemCard::startReadFile(int buffer, int ioSize)
 {
@@ -4301,14 +4303,14 @@ void* cPS2MemCard::startReadFile(int buffer, int ioSize)
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_issueReadFile);
+INCLUDE_ASM("util/bxps2memcard", issueReadFile__11cPS2MemCard);
 #ifdef SKIP_ASM
 /**
- * Issues the read of cPS2MemCard_startReadFile__FPvii: calls sceMcRead (sceMcRead) on mFileDescriptor into mBuffer for mDataSize
+ * Issues the read of cPS2MemCard::startReadFile: calls sceMcRead (sceMcRead) on mFileDescriptor into mBuffer for mDataSize
  * bytes.
  *
- * The result goes to cPS2MemCard::mcResult; a negative one moves to the error state 1 (cPS2MemCard_enterState),
- * otherwise to state 68. cPS2MemCard_Update calls it in state 67.
+ * The result goes to cPS2MemCard::mcResult; a negative one moves to the error state 1 (cPS2MemCard::enterState),
+ * otherwise to state 68. cPS2MemCard::Update calls it in state 67.
  */
 void cPS2MemCard::issueReadFile()
 {
@@ -4323,15 +4325,15 @@ void cPS2MemCard::issueReadFile()
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_startWriteFile__FPvii);
+INCLUDE_ASM("util/bxps2memcard", startWriteFile__11cPS2MemCardii);
 #ifdef SKIP_ASM
 /**
- * Starts a write to the open file: stores the buffer in mBuffer and the size in mDataSize and calls cPS2MemCard_enterState with
- * state 69; cPS2MemCard_Update then runs cPS2MemCard_issueWriteFile.
+ * Starts a write to the open file: stores the buffer in mBuffer and the size in mDataSize and calls cPS2MemCard::enterState with
+ * state 69; cPS2MemCard::Update then runs cPS2MemCard::issueWriteFile.
  *
  * @param buffer  the data to write
  * @param ioSize  the number of bytes to write
- * @return cPS2MemCard_enterState's return register (it returns nothing)
+ * @return cPS2MemCard::enterState's return register (it returns nothing)
  */
 void* cPS2MemCard::startWriteFile(int buffer, int ioSize)
 {
@@ -4342,14 +4344,14 @@ void* cPS2MemCard::startWriteFile(int buffer, int ioSize)
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_issueWriteFile);
+INCLUDE_ASM("util/bxps2memcard", issueWriteFile__11cPS2MemCard);
 #ifdef SKIP_ASM
 /**
- * Issues the write of cPS2MemCard_startWriteFile__FPvii: calls sceMcWrite (sceMcWrite) on mFileDescriptor from mBuffer for
+ * Issues the write of cPS2MemCard::startWriteFile: calls sceMcWrite (sceMcWrite) on mFileDescriptor from mBuffer for
  * mDataSize bytes.
  *
- * The result goes to cPS2MemCard::mcResult; a negative one moves to the error state 1 (cPS2MemCard_enterState),
- * otherwise to state 70. cPS2MemCard_Update calls it in state 69.
+ * The result goes to cPS2MemCard::mcResult; a negative one moves to the error state 1 (cPS2MemCard::enterState),
+ * otherwise to state 70. cPS2MemCard::Update calls it in state 69.
  */
 void cPS2MemCard::issueWriteFile()
 {
@@ -4364,11 +4366,11 @@ void cPS2MemCard::issueWriteFile()
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_startMakeDir);
+INCLUDE_ASM("util/bxps2memcard", startMakeDir__11cPS2MemCardPCci);
 #ifdef SKIP_ASM
 /**
  * Starts creating a directory: stores @p requestValue in mTransferSize, copies @p name into the path (mFilePath) and
- * calls cPS2MemCard_enterState with state 75; cPS2MemCard_Update then runs cPS2MemCard_issueMakeDir (sceMcMkdir). The mkdir does not use
+ * calls cPS2MemCard::enterState with state 75; cPS2MemCard::Update then runs cPS2MemCard::issueMakeDir (sceMcMkdir). The mkdir does not use
  * mTransferSize.
  *
  * @param name  the directory path (ASCII; no length check)
@@ -4383,13 +4385,13 @@ void cPS2MemCard::startMakeDir(const char* name, int requestValue)
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_issueMakeDir);
+INCLUDE_ASM("util/bxps2memcard", issueMakeDir__11cPS2MemCard);
 #ifdef SKIP_ASM
 /**
- * Issues the mkdir of cPS2MemCard_startMakeDir: calls sceMcMkdir (sceMcMkdir) on mDevice with the path mFilePath.
+ * Issues the mkdir of cPS2MemCard::startMakeDir: calls sceMcMkdir (sceMcMkdir) on mDevice with the path mFilePath.
  *
- * The result goes to cPS2MemCard::mcResult; a negative one moves to the error state 1 (cPS2MemCard_enterState),
- * otherwise to state 76. cPS2MemCard_Update calls it in state 75.
+ * The result goes to cPS2MemCard::mcResult; a negative one moves to the error state 1 (cPS2MemCard::enterState),
+ * otherwise to state 76. cPS2MemCard::Update calls it in state 75.
  */
 void cPS2MemCard::issueMakeDir()
 {
@@ -4404,11 +4406,11 @@ void cPS2MemCard::issueMakeDir()
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_startDeletePath);
+INCLUDE_ASM("util/bxps2memcard", startDeletePath__11cPS2MemCardPCc);
 #ifdef SKIP_ASM
 /**
- * Starts deleting a file or directory: copies @p name into the path (mFilePath) and calls cPS2MemCard_enterState with state 77;
- * cPS2MemCard_Update then runs cPS2MemCard_issueDeletePath (sceMcDelete).
+ * Starts deleting a file or directory: copies @p name into the path (mFilePath) and calls cPS2MemCard::enterState with state 77;
+ * cPS2MemCard::Update then runs cPS2MemCard::issueDeletePath (sceMcDelete).
  *
  * @param name  the path (ASCII; no length check)
  */
@@ -4420,13 +4422,14 @@ void cPS2MemCard::startDeletePath(const char* name)
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", cPS2MemCard_issueDeletePath);
+INCLUDE_ASM("util/bxps2memcard", issueDeletePath__11cPS2MemCard);
 #ifdef SKIP_ASM
 /**
- * Issues the delete of cPS2MemCard_startDeletePath: calls sceMcDelete (sceMcDelete) on mDevice with the path mFilePath.
+ * Issues the delete of cPS2MemCard::startDeletePath: calls sceMcDelete (sceMcDelete) on mDevice with the path
+ * mFilePath.
  *
- * The result goes to cPS2MemCard::mcResult; a negative one moves to the error state 1 (cPS2MemCard_enterState),
- * otherwise to state 78. cPS2MemCard_Update calls it in state 77.
+ * The result goes to cPS2MemCard::mcResult; a negative one moves to the error state 1 (cPS2MemCard::enterState),
+ * otherwise to state 78. cPS2MemCard::Update calls it in state 77.
  */
 void cPS2MemCard::issueDeletePath()
 {

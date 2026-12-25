@@ -174,19 +174,19 @@ static inline cUIText* getObj_DF40(cUIState* self, char* name)
  * Refreshes the save-replay overlay's device panel: card name, free space, the four save slots and the device arrows.
  *
  * Works on the memory-card manager (cSSXApp::getMCManager). When cFEMemCard::displayFileOK (vtable slot 42) reports the card can be
- * shown, a missing card (mpMemCard slot 53, cPS2MemCard_IsAvailable on the current device) shows the no-cards message
+ * shown, a missing card (mpMemCard slot 53, cPS2MemCard::IsAvailable on the current device) shows the no-cards message
  * (cFEMemCard::callbackDisplayNoCards), else the screen moves to display state 3 (cFEMemCard::triggerDisplayState) unless already there. When
  * slot 42 still holds, it re-highlights the menu (cFEMemCard::setMenuHighlight), writes the selected device's label
  * (cMCOverlayManager::GetDeviceDisplayString on mSelectedDevice) into "Memory_card_info", puts the free-space text
  * (mpMemCard slot 64) into "1percentage_b" and hides it. It looks up kT_MEMEmpty_b and drops the result.
  *
- * Each of "1memory_card_b".."4memory_card_b" gets its file slot's title (mpMemCard slot 14, cPS2MemCard_GetTitleString,
- * through the buffer at +0x230). An empty slot (no cPS2MemCard_HasFileName, not cPS2MemCard_IsFileSlotDisabled) on a
- * formatted card (slot 55) is live only if it is the first such one; later empty ones are static. A slot with a save is
- * live when the device is usable (slot 54) and the slot is not disabled; anything else is static. Static means
- * setStatic(1) and vtable slot 25 (cUIText::setUseStaticColour) 1. "arrw_left_b" / "arrw_right_b" are shown when
- * cFEMemCard::checkNextAvailableDevice finds a device that way. When the display state (+0x214) is not 3, all four
- * slots end up static with the normal colour.
+ * Each of "1memory_card_b".."4memory_card_b" gets its file slot's title (mpMemCard slot 14,
+ * cPS2MemCard::GetTitleString, through the buffer at +0x230). An empty slot (no cPS2MemCard::HasFileName, not
+ * cPS2MemCard::IsFileSlotDisabled) on a formatted card (slot 55) is live only if it is the first such one; later empty
+ * ones are static. A slot with a save is live when the device is usable (slot 54) and the slot is not disabled;
+ * anything else is static. Static means setStatic(1) and vtable slot 25 (cUIText::setUseStaticColour) 1. "arrw_left_b"
+ * / "arrw_right_b" are shown when cFEMemCard::checkNextAvailableDevice finds a device that way. When the display state
+ * (+0x214) is not 3, all four slots end up static with the normal colour.
  */
 void cOVState_SAVEREPLAY::displayStatus()
 {
@@ -342,7 +342,7 @@ extern "C" void cMCOverlayManager_SetAction_v(void* self, int mode) __asm__("Set
  * file type 0 = replay), and sets mIsProcessing, mIsSavePressed (+0x1DC) and mState 3 (kSAVING). kONPREV (back) sets
  * mIsCancelPressed (+0x1E4), resets the manager to state 0 (vtable slot 1, cMCOverlayManager::SetState) when mState is
  * kSTART, kCHECKING or kSKIP, and sets mState kDONE. kONOPTION, on a usable device (mpMemCard slot 54) in mState
- * kCHECKING for a slot holding a save (cPS2MemCard_HasFileName): mIsProcessing, mState kDELETING,
+ * kCHECKING for a slot holding a save (cPS2MemCard::HasFileName): mIsProcessing, mState kDELETING,
  * cMCOverlayManager::SetAction(0) and manager state 0x18 (On Tour kMCOverlay_DeleteConfirm).
  *
  * @param msg  the widget the event is for (its mMiscData is the file slot)

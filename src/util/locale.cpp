@@ -19,7 +19,7 @@
 #include "fe/festatebigradio.h"
 
 //100%
-INCLUDE_ASM("util/locale", cFELocale_cFELocale);
+INCLUDE_ASM("util/locale", __9cFELocale);
 #ifdef SKIP_ASM
 extern "C" void memset(void* dst, int value, int size);
 
@@ -40,7 +40,7 @@ cFELocale::cFELocale() : mModule(kModuleNone)
 //100%
 INCLUDE_ASM("util/locale", _$_9cFELocale);
 #ifdef SKIP_ASM
-extern "C" void cFELocale_deleteAllFiles(cFELocale* self);
+extern "C" void deleteAllFiles__9cFELocale(cFELocale* self);
 
 /**
  * Destroys the front-end locale: deletes all its string files (deleteAllFiles); the cUILocaleInterface part does the
@@ -53,10 +53,10 @@ cFELocale::~cFELocale()
 #endif
 
 //100%
-INCLUDE_ASM("util/locale", cFELocale_deleteAllFiles);
+INCLUDE_ASM("util/locale", deleteAllFiles__9cFELocale);
 #ifdef SKIP_ASM
 /**
- * Deletes all 20 string files of the front-end locale (cFELocale_deleteFile for each index).
+ * Deletes all 20 string files of the front-end locale (cFELocale::deleteFile for each index).
  */
 void cFELocale::deleteAllFiles()
 {
@@ -68,7 +68,7 @@ void cFELocale::deleteAllFiles()
 #endif
 
 //100%
-INCLUDE_ASM("util/locale", cFELocale_addFile);
+INCLUDE_ASM("util/locale", addFile__9cFELocalec);
 #ifdef SKIP_ASM
 // PORT: cMemMan_alloc is probably the game's overloaded operator new(size, tag, flags, align). Calling it as
 // operator new gives gcc's malloc-like (REG_NOALIAS) aliasing that the target shows. On PC use a real operator new.
@@ -77,7 +77,7 @@ INCLUDE_ASM("util/locale", cFELocale_addFile);
 /**
  * Loads the common string file for a language unless it is already loaded.
  *
- * For lang 0-3 this is data/locale/cmnamer, cmnfren, cmngrmn or cmnspan.loc, loaded by cLocaleFile_loadFile() into a
+ * For lang 0-3 this is data/locale/cmnamer, cmnfren, cmngrmn or cmnspan.loc, loaded by cLocaleFile::loadFile() into a
  * new cLocaleFile ("LocaleFile", 0x14 bytes) in mpLocaleFile[lang]. A negative lang does nothing.
  *
  * @param lang  language index (0 English, 1 French, 2 German, 3 Spanish)
@@ -99,7 +99,7 @@ void cFELocale::addFile(char lang)
 #endif
 
 //100%
-INCLUDE_ASM("util/locale", cFELocale_deleteFile);
+INCLUDE_ASM("util/locale", deleteFile__9cFELocalec);
 #ifdef SKIP_ASM
 struct s195A50Arr {
     void* items[4];
@@ -133,18 +133,18 @@ extern "C" void func_00195A98(void) {
 #endif
 
 //100%
-INCLUDE_ASM("util/locale", cFELocale_setLanguage);
+INCLUDE_ASM("util/locale", setLanguage__9cFELocalec);
 #ifdef SKIP_ASM
-extern "C" void cFELocale_loadFE(cFELocale* self);
-extern "C" void cFELocale_loadOV(cFELocale* self);
+extern "C" void loadFE__9cFELocale(cFELocale* self);
+extern "C" void loadOV__9cFELocale(cFELocale* self);
 
 /**
  * Switches the front-end locale to another language and reloads its string files.
  *
  * Does nothing when @p lang is already the language (+0x1). Otherwise it stores it and, unless bit 0 of the locale
- * flags (+0x3, On Tour's tAttrLocale mLocaleTest) is set, deletes every file (cFELocale_deleteAllFiles), loads the
- * common file for languages 0-3 (cFELocale_addFile; -1, which loads nothing, for any other value), then the front-end
- * set (cFELocale_loadFE) when the module byte (+0x58) is kModuleFrontEnd, else the in-game set (cFELocale_loadOV).
+ * flags (+0x3, On Tour's tAttrLocale mLocaleTest) is set, deletes every file (cFELocale::deleteAllFiles), loads the
+ * common file for languages 0-3 (cFELocale::addFile; -1, which loads nothing, for any other value), then the front-end
+ * set (cFELocale::loadFE) when the module byte (+0x58) is kModuleFrontEnd, else the in-game set (cFELocale::loadOV).
  * Locale vtable slot 3.
  *
  * @param lang  the language index (the options' eOptionSpeechLanguage: kOPTLANG_English, French, German, Spanish)
@@ -183,13 +183,13 @@ void cFELocale::setLanguage(char lang)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("util/locale", cFELocale_loadCommon);
+INCLUDE_ASM("util/locale", loadCommon__9cFELocale);
 #ifdef SKIP_ASM
 /**
  * Loads the string file shared by every front-end screen for the current language.
  *
  * Maps the language at +0x1 (kOPTLANG_English to kOPTLANG_Spanish) to the matching file entry (0 to 3), or -1 for
- * any other value, and passes it to cFELocale_addFile.
+ * any other value, and passes it to cFELocale::addFile.
  */
 void cFELocale::loadCommon()
 {
@@ -213,12 +213,12 @@ void cFELocale::loadCommon()
 #endif
 
 //100%
-INCLUDE_ASM("util/locale", cFELocale_loadFE);
+INCLUDE_ASM("util/locale", loadFE__9cFELocale);
 #ifdef SKIP_ASM
 /**
  * Loads the front-end string files for the current language: sets the module byte (+0x58) to kModuleFrontEnd and adds
  * file entries 4-7, 8-11 and 16-19, the one of each group that matches the language (+0x1, kOPTLANG_English to
- * kOPTLANG_Spanish) with cFELocale_addFile. Any other language adds nothing.
+ * kOPTLANG_Spanish) with cFELocale::addFile. Any other language adds nothing.
  *
  */
 void cFELocale::loadFE()
@@ -275,11 +275,11 @@ void cFELocale::loadFE()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("util/locale", cFELocale_unloadFE);
+INCLUDE_ASM("util/locale", unloadFE__9cFELocale);
 #ifdef SKIP_ASM
 /**
  * Unloads the front-end string files: unless bit 0 of the locale flags (+0x3, mLocaleTest) is set, deletes file entries
- * 4-7 and 16-19 with cFELocale_deleteFile. Entries 8-11, which cFELocale_loadFE also loads, stay loaded, and the module byte is
+ * 4-7 and 16-19 with cFELocale::deleteFile. Entries 8-11, which cFELocale::loadFE also loads, stay loaded, and the module byte is
  * not changed.
  */
 void cFELocale::unloadFE()
@@ -299,12 +299,12 @@ void cFELocale::unloadFE()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("util/locale", cFELocale_loadOV);
+INCLUDE_ASM("util/locale", loadOV__9cFELocale);
 #ifdef SKIP_ASM
 /**
  * Loads the in-game string file for the current language: sets the module byte (+0x58) to kModuleInGame and adds
  * file entry 12-15, the one matching the language (+0x1, kOPTLANG_English to kOPTLANG_Spanish), with
- * cFELocale_addFile (-1, nothing, for any other language).
+ * cFELocale::addFile (-1, nothing, for any other language).
  */
 void cFELocale::loadOV()
 {
@@ -329,11 +329,11 @@ void cFELocale::loadOV()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("util/locale", cFELocale_unloadOV);
+INCLUDE_ASM("util/locale", unloadOV__9cFELocale);
 #ifdef SKIP_ASM
 /**
  * Unloads the in-game string files: unless bit 0 of the locale flags (+0x3, mLocaleTest) is set, deletes file entries
- * 12-15 with cFELocale_deleteFile.
+ * 12-15 with cFELocale::deleteFile.
  */
 void cFELocale::unloadOV()
 {
@@ -348,9 +348,9 @@ void cFELocale::unloadOV()
 #endif
 
 //100%
-INCLUDE_ASM("util/locale", cFELocale_getStringByHash);
+INCLUDE_ASM("util/locale", getStringByHash__9cFELocaleUi);
 #ifdef SKIP_ASM
-extern "C" unsigned short* cLocaleFile_getStringByHash(void* file, int key);
+extern "C" unsigned short* getStringByHash__11cLocaleFileUi(void* file, int key);
 extern "C" void sprintf2(unsigned short* dst, const char* src);
 
 /**
@@ -359,7 +359,7 @@ extern "C" void sprintf2(unsigned short* dst, const char* src);
  * The PC port's hook locale_text may return its own text first (pc/text.cpp: the PC wording); the PS2 has none.
  *
  * When the display mode (+0x0) is 0, searches the 20 file entries (+0x8) for loaded files whose language byte equals
- * the current language (+0x1) and returns the first cLocaleFile_getStringByHash hit. Otherwise, or when no file has it, it writes
+ * the current language (+0x1) and returns the first cLocaleFile::getStringByHash hit. Otherwise, or when no file has it, it writes
  * str_sp (a single space) into the 16-bit buffer at +0x5A with sprintf2 and returns that buffer. Locale vtable slot
  * 4.
  *
@@ -376,7 +376,7 @@ unsigned short* cFELocale::getStringByHash(unsigned int key)
         for (signed char i = 0; i < 20; i++) {
             signed char* localeFile = ((signed char*)mpLocaleFile[i]);
             if (localeFile != 0 && *localeFile == mLanguage) {
-                unsigned short* foundString = cLocaleFile_getStringByHash(localeFile, key);
+                unsigned short* foundString = getStringByHash__11cLocaleFileUi(localeFile, key);
                 if (foundString != 0) {
                     return foundString;
                 }
@@ -390,13 +390,13 @@ unsigned short* cFELocale::getStringByHash(unsigned int key)
 #endif
 
 //100%
-INCLUDE_ASM("util/locale", cFELocale_getStringByIndex);
+INCLUDE_ASM("util/locale", getStringByIndex__9cFELocaleUi);
 #ifdef SKIP_ASM
 /**
- * Returns the string at an index from the first loaded locale file that has one: calls cLocaleFile_getStringByIndex__FPv on each of
+ * Returns the string at an index from the first loaded locale file that has one: calls cLocaleFile::getStringByIndex on each of
  * the 20 file entries (+0x8) and returns the first nonzero result, or 0.
  *
- * Unlike cFELocale_getStringByHash it does not check the files' language. Locale vtable slot 5.
+ * Unlike cFELocale::getStringByHash it does not check the files' language. Locale vtable slot 5.
  *
  * @param stringIndex  the string index
  * @return the string, or 0

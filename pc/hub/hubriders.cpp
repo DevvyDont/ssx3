@@ -69,7 +69,7 @@ extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash) __asm__
 extern signed char cFEStateCharSelect_characterOrder[];
 extern tBEStatDefault cBELibrary_statDefault[];             // be/belibrary: each character's start and maximum levels
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-int cListNode_isSentinel(cListNode*) __asm__("cListNode_isSentinel__FP9cListNode");
+int cListNode_isSentinel(cListNode*) __asm__("isSentinel__9cListNode");
 
 namespace {
 

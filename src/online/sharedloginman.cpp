@@ -108,7 +108,7 @@ extern sDsInit265950 D_004A5B48_s __asm__("sharedlogin_initParams");
  * operation), MemCardDevice (port), sharedlogin_cardCheckedFlag (card-checked flag) and sharedlogin_cardCheckRetryCount (retry count), hands the 17-entry
  * memory-card callback table sharedlogin_cardCallbackTable (sharedlogin_cardGetDir .. sharedlogin_cardGetFoundName) to the library through slogin_init
  * (sharedlogin_initParams = {table, 0}), clears the 0x40-byte name buffer sharedlogin_dirEntryName and creates the memory-card object sharedlogin_memCard
- * with cMemCard_CreateInstance (a cPS2MemCard).
+ * with cMemCard::CreateInstance (a cPS2MemCard).
  *
  * @param vself  the shared-login manager
  */
@@ -135,7 +135,7 @@ INCLUDE_ASM("online/sharedloginman", shutdown__15cSharedLoginMan);
 /**
  * Shuts the shared-login manager down: clears its state word, closes the network-account library and frees the card.
  *
- * Calls slogin_shutdown (the library shutdown) and cMemCard_DeleteInstance(sharedlogin_memCard).
+ * Calls slogin_shutdown (the library shutdown) and cMemCard::DeleteInstance(sharedlogin_memCard).
  */
 void cSharedLoginMan::shutdown()
 {
@@ -151,7 +151,7 @@ INCLUDE_ASM("online/sharedloginman", recheckCard__15cSharedLoginMan);
 /**
  * Restarts the card check on the account's port once the memory card is idle.
  *
- * When the card sharedlogin_memCard is not busy (virtual slot 11, cPS2MemCard_IsBusy) it calls slot 5 (cPS2MemCard_CheckDevice)
+ * When the card sharedlogin_memCard is not busy (virtual slot 11, cPS2MemCard::IsBusy) it calls slot 5 (cPS2MemCard::CheckDevice)
  * with the port MemCardDevice that sharedlogin_cardCheckPort recorded. cFEStateNetAccountMem::onUpdate calls it in its popup-wait
  * states 7, 13, 21 and 25.
  */
@@ -167,7 +167,7 @@ void cSharedLoginMan::recheckCard()
 INCLUDE_ASM("online/sharedloginman", getCardFreeSpace__15cSharedLoginMan);
 #ifdef SKIP_ASM
 /**
- * Returns the free space on the memory card, through the card's virtual slot 20 (cPS2MemCard_GetFreeSpace).
+ * Returns the free space on the memory card, through the card's virtual slot 20 (cPS2MemCard::GetFreeSpace).
  *
  * cFEStateNetAccountMem::setStep needs at least 17 before it starts saving a new account (cSharedLoginMan::requestCreateAccount).
  *
@@ -192,11 +192,11 @@ extern "C" void startFormat__15cSharedLoginMan(cSharedLoginMan* state);
  * Updates the shared-login manager's card state machine one step.
  *
  * First runs the card's Update (virtual slot 3 of sharedlogin_memCard). Then by the state word: 2, 6, 10 and 14 wait for the
- * card to be idle (slot 11, cPS2MemCard_IsBusy) and start their account operation (cSharedLoginMan::startReadAccount, cSharedLoginMan::startSaveAccount,
+ * card to be idle (slot 11, cPS2MemCard::IsBusy) and start their account operation (cSharedLoginMan::startReadAccount, cSharedLoginMan::startSaveAccount,
  * cSharedLoginMan::startCreateAccount, func_00265EC8); 3, 7, 11 and 15 poll it with slogin_update, store the error in the result word (+0x4)
  * and step to the next state when it finished (status 2) or two states on when it failed; 4, 8, 12, 16 and 21 restart
  * the card check on port 0 (slot 5) whenever the card is idle; 18 waits idle and starts the format setup
- * (cSharedLoginMan::startFormat); 19 formats the card (slot 8, cPS2MemCard_Format) and goes to 20; 20 waits idle and goes to 22 when
+ * (cSharedLoginMan::startFormat); 19 formats the card (slot 8, cPS2MemCard::Format) and goes to 20; 20 waits idle and goes to 22 when
  * the last libmc result cPS2MemCard::mcResult is non-zero, else 21. cFEStateNetAccountMem::onUpdate calls it every
  * frame.
  *
@@ -286,8 +286,8 @@ INCLUDE_ASM("online/sharedloginman", isCardUnformatted__15cSharedLoginMan);
 /**
  * Tells whether the memory card is present but unformatted.
  *
- * Uses the card's virtual slots 53 (cPS2MemCard_IsAvailable1, cPS2MemCard_IsAvailable for the current port) and 55
- * (cPS2MemCard_IsFormatted1, cPS2MemCard_IsFormatted for it).
+ * Uses the card's virtual slots 53 (cPS2MemCard::IsAvailable1, cPS2MemCard::IsAvailable for the current port) and 55
+ * (cPS2MemCard::IsFormatted, cPS2MemCard::IsFormatted1 for it).
  *
  * @return true when the card is available and not formatted
  */
@@ -305,7 +305,7 @@ INCLUDE_ASM("online/sharedloginman", clearCardChanged__15cSharedLoginMan);
 #ifdef SKIP_ASM
 /**
  * Clears the memory card's changed flag for the current port, through the card's virtual slot 47
- * (cPS2MemCard_ClearCardChanged).
+ * (cPS2MemCard::ClearCardChanged).
  *
  * That slot also turns a last result of -1 into 0. cFEStateNetAccountMem::setStep calls it before starting most card steps.
  */
@@ -320,7 +320,7 @@ INCLUDE_ASM("online/sharedloginman", hasCardChanged__15cSharedLoginMan);
 #ifdef SKIP_ASM
 /**
  * Tells whether the memory card in the current port was changed, through the card's virtual slot 63
- * (cPS2MemCard_CardChanged1, cPS2MemCard_CardChanged).
+ * (cPS2MemCard::CardChanged, cPS2MemCard::CardChanged).
  *
  * @return non-zero when the card was changed
  */
@@ -334,8 +334,8 @@ int cSharedLoginMan::hasCardChanged()
 INCLUDE_ASM("online/sharedloginman", isCardMissing__15cSharedLoginMan);
 #ifdef SKIP_ASM
 /**
- * Tells whether there is no usable memory card, by negating the card's virtual slot 53 (cPS2MemCard_IsAvailable1,
- * cPS2MemCard_IsAvailable for the current port).
+ * Tells whether there is no usable memory card, by negating the card's virtual slot 53 (cPS2MemCard::IsAvailable1,
+ * cPS2MemCard::IsAvailable for the current port).
  *
  * @return true when the card is not available
  */
@@ -550,7 +550,7 @@ extern "C" int mcReq_getPortSlot(int code, void* out);
  * Memory-card callback 0 of the network-account library: starts a directory search on the card.
  *
  * Decodes @p code into a port/slot pair (mcReq_getPortSlot; the result is not used), clears the 0x40-byte name buffer
- * sharedlogin_dirEntryName and starts a sceMcGetDir with @p pattern as the pattern (cPS2MemCard_startListDir on the card sharedlogin_memCard). Sets the
+ * sharedlogin_dirEntryName and starts a sceMcGetDir with @p pattern as the pattern (cPS2MemCard::startListDir on the card sharedlogin_memCard). Sets the
  * card operation sharedlogin_cardOp to 2; sharedlogin_cardPollStatus then looks for a matching entry. Entry 0 of sharedlogin_cardCallbackTable.
  *
  * @param pattern   the directory pattern
@@ -606,13 +606,13 @@ extern "C" void func_00266038(int code)
 //100%
 INCLUDE_ASM("online/sharedloginman", sharedlogin_cardCheckPort);
 #ifdef SKIP_ASM
-void cPS2MemCard_selectDevice(void* self, int a1) __asm__("cPS2MemCard_selectDevice__FPvi");
+void cPS2MemCard_selectDevice(void* self, int a1) __asm__("selectDevice__11cPS2MemCardi");
 
 /**
  * Memory-card callback 3 of the network-account library: starts checking the card in a port.
  *
  * Decodes @p code into a port/slot pair (mcReq_getPortSlot), stores the port in MemCardDevice, sets the retry count
- * sharedlogin_cardCheckRetryCount to 9, starts a card check on that port (cPS2MemCard_selectDevice: sceMcGetInfo) and sets the card operation
+ * sharedlogin_cardCheckRetryCount to 9, starts a card check on that port (cPS2MemCard::selectDevice: sceMcGetInfo) and sets the card operation
  * sharedlogin_cardOp to 1. sharedlogin_cardPollStatus repeats the check until the retries run out. Entry 3 of sharedlogin_cardCallbackTable.
  *
  * @param code  the library's card unit code (port in the high bits, slot in the low two)
@@ -654,7 +654,7 @@ INCLUDE_ASM("online/sharedloginman", sharedlogin_cardOpenFile);
  * Memory-card callback 5 of the network-account library: opens a file on the card.
  *
  * Decodes @p code (mcReq_getPortSlot), joins @p dirName and @p fileName with "%s/%s" into an 80-byte stack buffer (no
- * length check), starts a sceMcOpen of it with mode @p openMode (cPS2MemCard_startOpenFile) and sets the card operation sharedlogin_cardOp
+ * length check), starts a sceMcOpen of it with mode @p openMode (cPS2MemCard::startOpenFile) and sets the card operation sharedlogin_cardOp
  * to 4. Entry 5 of sharedlogin_cardCallbackTable.
  *
  * @param dirName    the directory name
@@ -676,10 +676,10 @@ extern "C" void sharedlogin_cardOpenFile(const char* dirName, const char* fileNa
 //100%
 INCLUDE_ASM("online/sharedloginman", sharedlogin_cardCloseFile);
 #ifdef SKIP_ASM
-void cPS2MemCard_startCloseFile(void* obj) __asm__("cPS2MemCard_startCloseFile__FPv");
+void cPS2MemCard_startCloseFile(void* obj) __asm__("startCloseFile__11cPS2MemCard");
 
 /**
- * Memory-card callback 6 of the network-account library: closes the open card file (cPS2MemCard_startCloseFile, sceMcClose).
+ * Memory-card callback 6 of the network-account library: closes the open card file (cPS2MemCard::startCloseFile, sceMcClose).
  *
  * Sets the card operation sharedlogin_cardOp to 8. Entry 6 of sharedlogin_cardCallbackTable.
  */
@@ -697,7 +697,7 @@ INCLUDE_ASM("online/sharedloginman", sharedlogin_cardMakeDir);
  * Memory-card callback 7 of the network-account library: creates a directory on the card.
  *
  * Decodes @p code (mcReq_getPortSlot), copies @p name into an 80-byte stack buffer (no length check), starts a sceMcMkdir
- * of it (cPS2MemCard_startMakeDir, which also stores @p requestValue in the card's unk_020) and sets the card operation sharedlogin_cardOp
+ * of it (cPS2MemCard::startMakeDir, which also stores @p requestValue in the card's unk_020) and sets the card operation sharedlogin_cardOp
  * to 11. Entry 7 of sharedlogin_cardCallbackTable.
  *
  * @param name  the directory name
@@ -722,7 +722,7 @@ INCLUDE_ASM("online/sharedloginman", sharedlogin_cardDeleteFile);
  * Memory-card callback 8 of the network-account library: deletes a file on the card.
  *
  * Decodes @p code (mcReq_getPortSlot), joins @p dirName and @p fileName with "%s/%s" into an 80-byte stack buffer (no
- * length check), starts a sceMcDelete of it (cPS2MemCard_startDeletePath) and sets the card operation sharedlogin_cardOp to 12. Entry 8 of
+ * length check), starts a sceMcDelete of it (cPS2MemCard::startDeletePath) and sets the card operation sharedlogin_cardOp to 12. Entry 8 of
  * sharedlogin_cardCallbackTable.
  *
  * @param dirName    the directory name
@@ -747,7 +747,7 @@ INCLUDE_ASM("online/sharedloginman", sharedlogin_cardDeleteDir);
  * Memory-card callback 9 of the network-account library: deletes a directory on the card.
  *
  * Decodes @p code (mcReq_getPortSlot), copies @p name into an 80-byte stack buffer (no length check), starts a sceMcDelete
- * of it (cPS2MemCard_startDeletePath) and sets the card operation sharedlogin_cardOp to 13. Entry 9 of sharedlogin_cardCallbackTable.
+ * of it (cPS2MemCard::startDeletePath) and sets the card operation sharedlogin_cardOp to 13. Entry 9 of sharedlogin_cardCallbackTable.
  *
  * @param name  the directory name
  * @param code  the library's card unit code
@@ -766,12 +766,12 @@ extern "C" void sharedlogin_cardDeleteDir(const char* name, int code)
 //100%
 INCLUDE_ASM("online/sharedloginman", sharedlogin_cardReadFile);
 #ifdef SKIP_ASM
-void cPS2MemCard_startReadFile(void* obj, int a1, int a2) __asm__("cPS2MemCard_startReadFile__FPvii");
+void cPS2MemCard_startReadFile(void* obj, int a1, int a2) __asm__("startReadFile__11cPS2MemCardii");
 
 /**
  * Memory-card callback 10 of the network-account library: reads from the open card file.
  *
- * Starts a sceMcRead into @p dest of @p byteCount bytes (cPS2MemCard_startReadFile) and sets the card operation sharedlogin_cardOp to 6;
+ * Starts a sceMcRead into @p dest of @p byteCount bytes (cPS2MemCard::startReadFile) and sets the card operation sharedlogin_cardOp to 6;
  * sharedlogin_cardPollStatus reports the libmc result (bytes read). Entry 10 of sharedlogin_cardCallbackTable.
  *
  * @param fileHandle  not read (the library's file handle)
@@ -788,12 +788,12 @@ extern "C" void sharedlogin_cardReadFile(int fileHandle, int dest, int byteCount
 //100%
 INCLUDE_ASM("online/sharedloginman", sharedlogin_cardWriteFile);
 #ifdef SKIP_ASM
-void cPS2MemCard_startWriteFile(void* obj, int a1, int a2) __asm__("cPS2MemCard_startWriteFile__FPvii");
+void cPS2MemCard_startWriteFile(void* obj, int a1, int a2) __asm__("startWriteFile__11cPS2MemCardii");
 
 /**
  * Memory-card callback 11 of the network-account library: writes to the open card file.
  *
- * Starts a sceMcWrite from @p source of @p byteCount bytes (cPS2MemCard_startWriteFile) and sets the card operation sharedlogin_cardOp to
+ * Starts a sceMcWrite from @p source of @p byteCount bytes (cPS2MemCard::startWriteFile) and sets the card operation sharedlogin_cardOp to
  * 14; sharedlogin_cardPollStatus reports the libmc result (bytes written). Entry 11 of sharedlogin_cardCallbackTable.
  *
  * @param fileHandle  not read (the library's file handle)
@@ -810,12 +810,12 @@ extern "C" void sharedlogin_cardWriteFile(int fileHandle, int source, int byteCo
 //100%
 INCLUDE_ASM("online/sharedloginman", sharedlogin_cardSeekFile);
 #ifdef SKIP_ASM
-void cPS2MemCard_startSeekFile(void* obj, int a1, int a2) __asm__("cPS2MemCard_startSeekFile__FPvii");
+void cPS2MemCard_startSeekFile(void* obj, int a1, int a2) __asm__("startSeekFile__11cPS2MemCardii");
 
 /**
  * Memory-card callback 12 of the network-account library: seeks in the open card file.
  *
- * Starts a sceMcSeek to @p offset (cPS2MemCard_startSeekFile) and sets the card operation sharedlogin_cardOp to 5. The origin passed on is
+ * Starts a sceMcSeek to @p offset (cPS2MemCard::startSeekFile) and sets the card operation sharedlogin_cardOp to 5. The origin passed on is
  * 1 when @p origin is 1 and 0 otherwise. Quirk: an origin of 2 (from the end) becomes 0 (from the start). Entry 12 of
  * sharedlogin_cardCallbackTable.
  *
@@ -837,10 +837,10 @@ extern "C" void sharedlogin_cardSeekFile(int fileHandle, int offset, int origin)
 //100%
 INCLUDE_ASM("online/sharedloginman", sharedlogin_cardFlushFile);
 #ifdef SKIP_ASM
-void cPS2MemCard_startFlushFile(void* obj) __asm__("cPS2MemCard_startFlushFile__FPv");
+void cPS2MemCard_startFlushFile(void* obj) __asm__("startFlushFile__11cPS2MemCard");
 
 /**
- * Memory-card callback 13 of the network-account library: flushes the open card file (cPS2MemCard_startFlushFile, sceMcFlush).
+ * Memory-card callback 13 of the network-account library: flushes the open card file (cPS2MemCard::startFlushFile, sceMcFlush).
  *
  * Sets the card operation sharedlogin_cardOp to 7. Entry 13 of sharedlogin_cardCallbackTable.
  */
@@ -874,9 +874,9 @@ INCLUDE_ASM("online/sharedloginman", sharedlogin_cardPollStatus);
  *
  * Operations 3, 15 and 16 report done (status 2) at once, operation 10 reports done with 0x800. Otherwise, while the
  * card sharedlogin_memCard is busy (slot 11) the status is 1; when it is idle the status is 2, and a card error
- * (cPS2MemCard_GetLastError for the current port) is returned through sharedlogin_cardMapError. Per operation sharedlogin_cardOp: 1
+ * (cPS2MemCard::GetLastError for the current port) is returned through sharedlogin_cardMapError. Per operation sharedlogin_cardOp: 1
  * re-runs the card check while the retry count sharedlogin_cardCheckRetryCount lasts (status stays 1), then sets sharedlogin_cardCheckedFlag; 2 copies each
- * directory entry (mNumDirTable at +0x54, cPS2MemCard_getDirEntryName) into sharedlogin_dirEntryName and reports 1 for the first one mcReq_filterDirEntry
+ * directory entry (mNumDirTable at +0x54, cPS2MemCard::getDirEntryName) into sharedlogin_dirEntryName and reports 1 for the first one mcReq_filterDirEntry
  * accepts; 5, 6 and 14 report the last libmc result cPS2MemCard::mcResult; 9 reports the free space (slot 20) times
  * 1024.
  *

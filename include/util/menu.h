@@ -15,7 +15,7 @@
 // Member names are EA's, from On Tour's PSP DWARF (class cMenu), placed by:
 //   [P] the July 2003 preview's inline accessors, at the same offsets as retail (getNumItems = lw 0x0,
 //       getItem = lw 0xC(this + 4i), getMenuSys = lw 0x124; layout_xlate sees 0x12C -> 0x12C);
-//   [R] retail's own code: cMenu_cMenu (zeroes 0x0/0x4/0x8/0x124, stores _vt$5cMenu cMenu_vtbl at 0x12C);
+//   [R] retail's own code: cMenu::cMenu (zeroes 0x0/0x4/0x8/0x124, stores _vt$5cMenu cMenu_vtbl at 0x12C);
 //   [U] how retail code uses the field;
 //   [O] On Tour's member order alone, where the fields on both sides of it are placed by [P], [R] or [U].
 // Unnamed fields would be unk_XXX; rename only with evidence.
@@ -34,46 +34,46 @@ struct tBxVertex;
 
 
 struct cMenu {
-    int NumItems;                    // 0x000 [P] getNumItems (lw 0x0); [R] zeroed by cMenu_cMenu; [U] item count in cMenu_addItem, cMenu_nextFocus (modulus)
-    int FocusItem;                   // 0x004 [O]; [U] returned by cMenu_getFocus, stepped by cMenu_nextFocus/cMenu_prevFocus, set by cMenu_setFocus
-    int TopItem;                     // 0x008 [O]; [U] first visible row: cMenu_render (cMenu::render) scrolls it towards FocusItem or resets it to 0
-    cMenuItem* Items[70];            // 0x00C [P] getItem (lw 0xC(this + 4i), retail cMenu_getItem); [U] cMenu_addItem shifts and inserts here
-    cMenuSys* MenuSys;               // 0x124 [P] getMenuSys (lw 0x124); [U] cMenu_onGainFocus(cMenuSys*) stores its argument,
-                                     //       cMenu_onLoseFocus clears it; cMenu_render reads the display size through it
+    int NumItems;                    // 0x000 [P] getNumItems (lw 0x0); [R] zeroed by cMenu::cMenu; [U] item count in cMenu::addItem, cMenu::nextFocus (modulus)
+    int FocusItem;                   // 0x004 [O]; [U] returned by cMenu::getFocus, stepped by cMenu::nextFocus/cMenu::prevFocus, set by cMenu::setFocus
+    int TopItem;                     // 0x008 [O]; [U] first visible row: cMenu::render (cMenu::render) scrolls it towards FocusItem or resets it to 0
+    cMenuItem* Items[70];            // 0x00C [P] getItem (lw 0xC(this + 4i), retail cMenu::getItem); [U] cMenu::addItem shifts and inserts here
+    cMenuSys* MenuSys;               // 0x124 [P] getMenuSys (lw 0x124); [U] cMenu::onGainFocus(cMenuSys*) stores its argument,
+                                     //       cMenu::onLoseFocus clears it; cMenu::render reads the display size through it
     int DrawLayer;                   // 0x128 [O] (On Tour: int, between MenuSys and the vptr); no retail access seen
     // vptr 0x12C [R] _vt$5cMenu (cMenu_vtbl), stored by the constructor and the destructor
 
-    cMenu() __asm__("cMenu_cMenu__FPv");
+    cMenu() __asm__("__5cMenu");
     // The virtuals, in cMenu_vtbl's slot order (1-9).
     virtual ~cMenu();
-    virtual int input() __asm__("cMenu_input");
-    virtual int onCommand(cMenuItem* item, int arg) __asm__("cMenu_onCommand__FPv");
-    virtual void onChange(cMenuItem* item) __asm__("cMenu_onChange__FPv");
-    virtual void render() __asm__("cMenu_render");
-    virtual void onGainFocus(cMenuSys* menuSys) __asm__("cMenu_onGainFocus");
-    virtual void onLoseFocus() __asm__("cMenu_onLoseFocus");
-    virtual void drawBox(const tRect& rect, const tARGB& col) __asm__("cMenu_drawBox");
+    virtual int input();
+    virtual int onCommand(cMenuItem* item, int arg);
+    virtual void onChange(cMenuItem* item);
+    virtual void render();
+    virtual void onGainFocus(cMenuSys* menuSys);
+    virtual void onLoseFocus();
+    virtual void drawBox(const tRect& rect, const tARGB& col);
     virtual void drawBox1(tRect* rect, bool on) __asm__("cMenu_drawBox1");
 
     // Methods bound to their retail symbols by asm labels.
-    cMenuItem* getItem(int itemIndex) __asm__("cMenu_getItem");
-    int getNumItems() __asm__("cMenu_getNumItems");
-    void addItem(cMenuItem* item, int index) __asm__("cMenu_addItem");
-    void remItem(int index) __asm__("cMenu_remItem");
-    cMenuSys* getMenuSys() __asm__("cMenu_getMenuSys");
-    cFont* getFont() __asm__("cMenu_getFont");
-    void checkFocus() __asm__("cMenu_checkFocus");
-    void setFocus(int index) __asm__("cMenu_setFocus");
-    void nextFocus() __asm__("cMenu_nextFocus");
-    void prevFocus() __asm__("cMenu_prevFocus");
-    void renderUpArrow(const tRect& rect) __asm__("cMenu_renderUpArrow");
-    void renderDownArrow(const tRect& rect) __asm__("cMenu_renderDownArrow");
-    void remAllItems() __asm__("cMenu_remAllItems");
-    void sortItems(int (*cmp)(int, int)) __asm__("cMenu_sortItems");
-    int getFocus() __asm__("cMenu_getFocus");
-    cMenuItem* getFocusItem() __asm__("cMenu_getFocusItem");
-    static void preRender() __asm__("cMenu_preRender");
-    static void postRender() __asm__("cMenu_postRender");
+    cMenuItem* getItem(int itemIndex);
+    int getNumItems();
+    void addItem(cMenuItem* item, int index);
+    void remItem(int index);
+    cMenuSys* getMenuSys();
+    cFont* getFont();
+    void checkFocus();
+    void setFocus(int index);
+    void nextFocus();
+    void prevFocus();
+    void renderUpArrow(const tRect& rect);
+    void renderDownArrow(const tRect& rect);
+    void remAllItems();
+    void sortItems(int (*cmp)(int, int));
+    int getFocus();
+    cMenuItem* getFocusItem();
+    static void preRender();
+    static void postRender();
 
     static int (*sortCompareFunc)(int, int) __asm__("cMenu_sortCompareFunc");
 };
@@ -88,8 +88,8 @@ CHECK_SIZE(cMenu, 0x130);
 RETAIL_VTABLE_ALIAS("_vt$5cMenu", "cMenu_vtbl")
 
 // A menu item's input result (cMenuItem::input and the derived rows' input, cMenu::input): what the menu should do
-// next. [O] On Tour's enum tMIR, names and values; [U] cMenuItem_input returns 1 for the back key and 2 for cancel,
-// cMenuSys_input pops one menu on 1 and every menu on 2, and cMenu_input moves the focus down on 3 and up on 4.
+// next. [O] On Tour's enum tMIR, names and values; [U] cMenuItem::input returns 1 for the back key and 2 for cancel,
+// cMenuSys::input pops one menu on 1 and every menu on 2, and cMenu::input moves the focus down on 3 and up on 4.
 enum tMIR {
     MIR_Null = 0,
     MIR_PopMenu = 1,
@@ -99,8 +99,8 @@ enum tMIR {
 };
 
 // Where the focus came from when a row gains it (cMenuItem's gainFocus slot). [O] On Tour's enum tMIGainFocus, names
-// and values; [U] cMenu_nextFocus passes 0 (the row above had it), cMenu_prevFocus 1 and cMenu_setFocus 2, and
-// cExpandMenuItem_gainFocus focuses its first sub-row for 0 and its last for 1.
+// and values; [U] cMenu::nextFocus passes 0 (the row above had it), cMenu::prevFocus 1 and cMenu::setFocus 2, and
+// cExpandMenuItem::gainFocus focuses its first sub-row for 0 and its last for 1.
 enum tMIGainFocus {
     MIGF_FromAbove = 0,
     MIGF_FromBelow = 1,
@@ -110,51 +110,48 @@ enum tMIGainFocus {
 // cMenuItem: the base of every debug-menu row (cSpaceMenuItem, cIntMenuItem, cFloatMenuItem, cColorMenuItem,
 // cRGBTitleMenuItem, cExpandMenuItem, ...; each derived constructor stores its own vtable at +0x10). Size 0x14: On
 // Tour's, and retail's methods reach the vptr at +0x10 (g++ 2.95 puts it after the members). Member names are EA's,
-// from On Tour's DWARF ([O]); [R] retail's constructor cMenuItem_cMenuItem; [U] how retail code uses the field.
+// from On Tour's DWARF ([O]); [R] retail's constructor cMenuItem::cMenuItem; [U] how retail code uses the field.
 struct tRect;
 
 struct cMenuItem {
-    cMenu* Menu;                     // 0x00 [O]; [U] cMenu_addItem fills it
+    cMenu* Menu;                     // 0x00 [O]; [U] cMenu::addItem fills it
     int Flags;                       // 0x04 [O]; [R] ctor = 1 (active)
     int ID;                          // 0x08 [O]; [R] ctor = its argument (-1 from derived items without one)
     void* Arg;                       // 0x0C [O]; [R] ctor = 0
     // vptr 0x10 [R] ctor = cMenuItem_vtbl; derived ctors store their own
 
-    cMenuItem(int id) __asm__("cMenuItem_cMenuItem__FP9cMenuItemPv");
+    cMenuItem(int id) __asm__("__9cMenuItemi");
     // The virtuals, in cMenuItem_vtbl's slot order (1-8; preRender and render are pure, __pure_virtual in retail).
     virtual ~cMenuItem();
-    virtual int input() __asm__("cMenuItem_input");
-    virtual int canHaveFocus() __asm__("cMenuItem_canHaveFocus");
+    virtual int input();
+    virtual int canHaveFocus();
     virtual tRect preRender() = 0;
     virtual void render(tRect* rect) = 0;
-    virtual void gainFocus(tMIGainFocus from) __asm__("cMenuItem_gainFocus__FPv");
-    virtual void loseFocus() __asm__("cMenuItem_loseFocus__FPv");
+    virtual void gainFocus(tMIGainFocus from);
+    virtual void loseFocus();
     virtual void zeroValue() __asm__("cMenuItem_zeroValue");
 
-    // Methods bound to their retail symbols by asm labels.
-    cMenu* getMenu() __asm__("cMenuItem_getMenu");
-    void setID(int itemId) __asm__("cMenuItem_setID");
-    int getID() __asm__("cMenuItem_getID");
-    int getKey() __asm__("cMenuItem_getKey");
-    void setArg(void* itemArg) __asm__("cMenuItem_setArg");
-    void* getArg() __asm__("cMenuItem_getArg");
-    cFont* getFont() __asm__("cMenuItem_getFont");
-    int isActive() __asm__("cMenuItem_isActive");
-    void activate(int enable) __asm__("cMenuItem_activate");
-    int isLocked() __asm__("cMenuItem_isLocked");
-    void lock(int enable) __asm__("cMenuItem_lock");
-    float getLeft() __asm__("cMenuItem_getLeft__FPv");
-    float getRight() __asm__("cMenuItem_getRight__FPv");
-    float getUp() __asm__("cMenuItem_getUp__FPv");
-    float getDown() __asm__("cMenuItem_getDown__FPv");
-    void* getLeftShift() __asm__("cMenuItem_getLeftShift__FPv");
-    void* getRightShift() __asm__("cMenuItem_getRightShift__FPv");
+    cMenu* getMenu();
+    void setID(int itemId);
+    int getID();
+    int getKey();
+    void setArg(void* itemArg);
+    void* getArg();
+    cFont* getFont();
+    int isActive();
+    void activate(int enable);
+    int isLocked();
+    void lock(int enable);
+    float getLeft();
+    float getRight();
+    float getUp();
+    float getDown();
+    void* getLeftShift();
+    void* getRightShift();
     void textRender(const tRect& rect, const char* left, const char* center, const char* right, const tARGB& style,
-                    const tARGB& color)
-        __asm__("cMenuItem_textRender");
-    void textRender1(const tRect& rect, const char* left, const char* center, const char* right)
-        __asm__("cMenuItem_textRender1");
-    tRect textPreRender(const char* left, const char* center, const char* right) __asm__("cMenuItem_textPreRender");
+                    const tARGB& color);
+    void textRender1(const tRect& rect, const char* left, const char* center, const char* right);
+    tRect textPreRender(const char* left, const char* center, const char* right);
 };
 
 CHECK_OFFSET(cMenuItem, Flags, 0x04);
@@ -213,24 +210,23 @@ struct cBoolMenuItem : cMenuItem {
     //   ID 0x08 [O] cMenuItem::ID; [R] = id
     //   Arg 0x0C [O] cMenuItem::Arg; [R] = 0
     //   vptr 0x10 [R] cBoolMenuItem_vtbl (ctor)
-    const char* Caption;             // 0x14 [O]; [R] ctor; [P] setCaption (sw 0x14; retail cBoolMenuItem_setCaption);
+    const char* Caption;             // 0x14 [O]; [R] ctor; [P] setCaption (sw 0x14; retail cBoolMenuItem::setCaption);
                                      //       [U] preRender/render left text
     const char* OnText;              // 0x18 [O]; [R] ctor; [U] input/preRender/render (shown when *Flag != 0)
     const char* OffText;             // 0x1C [O]; [R] ctor; [U] input/preRender/render
     int* Flag;                       // 0x20 [O] (EA: bool*; retail bools are words); [R] ctor; [P] setValue (sw 0x20; retail
                                      //       cBoolMenuItem_setValue); [U] input xors bit 0 of *Flag (lw/sw), render reads it
 
-    cBoolMenuItem(int id, int* flag, const char* caption, const char* onText, const char* offText)
-        __asm__("cBoolMenuItem_cBoolMenuItem");
+    cBoolMenuItem(int id, int* flag, const char* caption, const char* onText, const char* offText);
 
     // The cMenuItem virtuals it overrides (cBoolMenuItem_vtbl slots, in order).
-    virtual int input() __asm__("cBoolMenuItem_input");
-    virtual tRect preRender() __asm__("cBoolMenuItem_preRender");
+    virtual int input();
+    virtual tRect preRender();
     virtual void render(tRect* rect) __asm__("cBoolMenuItem_render");
 
     // Methods bound to their retail symbols by asm labels.
     void setValue(int* value) __asm__("cBoolMenuItem_setValue");
-    void setCaption(const char* value) __asm__("cBoolMenuItem_setCaption");
+    void setCaption(const char* value);
 };
 
 CHECK_OFFSET(cBoolMenuItem, Caption, 0x14);
@@ -240,7 +236,7 @@ CHECK_OFFSET(cBoolMenuItem, Flag, 0x20);
 CHECK_SIZE(cBoolMenuItem, 0x24);
 RETAIL_VTABLE_ALIAS("_vt$13cBoolMenuItem", "cBoolMenuItem_vtbl")
 
-// One {name, value} entry of a cEnumMenuItem's table (On Tour struct tCFMEnumTag, 0x8). [U] cEnumMenuItem_input/render
+// One {name, value} entry of a cEnumMenuItem's table (On Tour struct tCFMEnumTag, 0x8). [U] cEnumMenuItem::input/render
 // read entries at 8-byte steps (name +0x0, value +0x4); setEnumTagsNullTerm stops at a null Text.
 struct tCFMEnumTag {
     const char* Text;                // 0x0 [O]; [U] the name preRender/render print
@@ -261,29 +257,28 @@ struct cEnumMenuItem : cMenuItem {
     //   Arg 0x0C [O] cMenuItem::Arg; [R] = 0
     //   vptr 0x10 [R] cEnumMenuItem_vtbl (the three ctors)
     const char* Caption;             // 0x14 [O]; [R] ctors (0 or caption); [P] setCaption/getCaption (retail
-                                     //       cEnumMenuItem_setCaption/getCaption); [U] preRender/render
-    int NumTags;                     // 0x18 [O]; [R] ctors; [P] setEnumTags (sw a1, 0x18; retail cEnumMenuItem_setEnumTags);
+                                     //       cEnumMenuItem::setCaption/getCaption); [U] preRender/render
+    int NumTags;                     // 0x18 [O]; [R] ctors; [P] setEnumTags (sw a1, 0x18; retail cEnumMenuItem::setEnumTags);
                                      //       [U] setEnumTagsNullTerm counts into it, input/preRender/render loop bound
-    const tCFMEnumTag* Tags;         // 0x1C [O]; [R] cEnumMenuItem_cEnumMenuItem2; [P] setEnumTags (sw a2, 0x1C);
+    const tCFMEnumTag* Tags;         // 0x1C [O]; [R] cEnumMenuItem::cEnumMenuItem; [P] setEnumTags (sw a2, 0x1C);
                                      //       [U] setEnumTagsNullTerm, input/preRender/render
-    int* Enum;                       // 0x20 [O]; [R] ctors; [P] setEnum (sw 0x20; retail cEnumMenuItem_setEnum); [U] input
+    int* Enum;                       // 0x20 [O]; [R] ctors; [P] setEnum (sw 0x20; retail cEnumMenuItem::setEnum); [U] input
                                      //       writes *Enum, render compares it
 
-    cEnumMenuItem() __asm__("cEnumMenuItem_cEnumMenuItem");
-    cEnumMenuItem(int id) __asm__("cEnumMenuItem_cEnumMenuItem1");
-    cEnumMenuItem(int id, int* value, const char* caption, int numTags, const tCFMEnumTag* tags)
-        __asm__("cEnumMenuItem_cEnumMenuItem2");
+    cEnumMenuItem();
+    cEnumMenuItem(int id);
+    cEnumMenuItem(int id, int* value, const char* caption, int numTags, const tCFMEnumTag* tags);
 
     // The cMenuItem virtuals it overrides (cEnumMenuItem_vtbl slots, in order).
-    virtual int input() __asm__("cEnumMenuItem_input");
-    virtual tRect preRender() __asm__("cEnumMenuItem_preRender");
+    virtual int input();
+    virtual tRect preRender();
     virtual void render(tRect* rect) __asm__("cEnumMenuItem_render");
 
     // Methods bound to their retail symbols by asm labels.
-    void setEnumTags(int numTags, const tCFMEnumTag* tagTable) __asm__("cEnumMenuItem_setEnumTags");
-    void setEnum(int* value) __asm__("cEnumMenuItem_setEnum");
-    void setCaption(const char* value) __asm__("cEnumMenuItem_setCaption");
-    const char* getCaption() const __asm__("cEnumMenuItem_getCaption");
+    void setEnumTags(int numTags, const tCFMEnumTag* tagTable);
+    void setEnum(int* value);
+    void setCaption(const char* value);
+    const char* getCaption() const;
     void setEnumTagsNullTerm(int *table) __asm__("cEnumMenuItem_setEnumTagsNullTerm");
 };
 
@@ -305,18 +300,17 @@ struct cSubMenuItem : cMenuItem {
     //   vptr 0x10 [R] cSubMenuItem_vtbl (ctor)
     const char* Caption;             // 0x14 [O]; [R] ctor (cap); [U] preRender/render centre text
     cMenu* Sub;                      // 0x18 [O]; [R] ctor (sub); [P] setMenu/getSubMenu (sw/lw 0x18; retail
-                                     //       cSubMenuItem_setMenu/getSubMenu); [U] input: cMenuSys_pushMenu(MenuSys, Sub)
+                                     //       cSubMenuItem::setMenu/getSubMenu); [U] input: cMenuSys::pushMenu(MenuSys, Sub)
 
-    cSubMenuItem(cMenu* sub, const char* caption) __asm__("cSubMenuItem_cSubMenuItem");
+    cSubMenuItem(cMenu* sub, const char* caption);
 
     // The cMenuItem virtuals it overrides (cSubMenuItem_vtbl slots, in order).
-    virtual int input() __asm__("cSubMenuItem_input");
-    virtual tRect preRender() __asm__("cSubMenuItem_preRender");
+    virtual int input();
+    virtual tRect preRender();
     virtual void render(tRect* rect) __asm__("cSubMenuItem_render__FPvi");
 
-    // Methods bound to their retail symbols by asm labels.
-    void setMenu(cMenu* value) __asm__("cSubMenuItem_setMenu");
-    cMenu* getSubMenu() __asm__("cSubMenuItem_getSubMenu");
+    void setMenu(cMenu* value);
+    cMenu* getSubMenu();
 };
 
 CHECK_OFFSET(cSubMenuItem, Caption, 0x14);
@@ -333,18 +327,17 @@ struct cPopMenuItem : cMenuItem {
     //   ID 0x08 [O] cMenuItem::ID; [R] = -1
     //   Arg 0x0C [O] cMenuItem::Arg; [R] = 0
     //   vptr 0x10 [R] cPopMenuItem_vtbl (ctor)
-    const char* Caption;             // 0x14 [O]; [R] ctor; [P] setCaption (sw 0x14; retail cPopMenuItem_setCaption);
+    const char* Caption;             // 0x14 [O]; [R] ctor; [P] setCaption (sw 0x14; retail cPopMenuItem::setCaption);
                                      //       [U] preRender/render centre text
 
-    cPopMenuItem(const char* caption) __asm__("cPopMenuItem_cPopMenuItem");
+    cPopMenuItem(const char* caption) __asm__("__12cPopMenuItemPCc");
 
     // The cMenuItem virtuals it overrides (cPopMenuItem_vtbl slots, in order).
-    virtual int input() __asm__("cPopMenuItem_input");
-    virtual tRect preRender() __asm__("cPopMenuItem_preRender");
+    virtual int input();
+    virtual tRect preRender();
     virtual void render(tRect* rect) __asm__("cPopMenuItem_render__FPvi");
 
-    // Methods bound to their retail symbols by asm labels.
-    void setCaption(const char* value) __asm__("cPopMenuItem_setCaption");
+    void setCaption(const char* value);
 };
 
 CHECK_OFFSET(cPopMenuItem, Caption, 0x14);
@@ -360,31 +353,30 @@ struct cCommandMenuItem : cMenuItem {
     //   ID 0x08 [O] cMenuItem::ID; [R] = id or -1; [U] all_in_one_main stores list indices
     //   Arg 0x0C [O] cMenuItem::Arg; [R] = 0
     //   vptr 0x10 [R] cCommandMenuItem_vtbl (the three ctors)
-    const char* Caption;             // 0x14 [O]; [R] ctors, cCommandMenuItem_init; [P] setCaption/getCaption (retail
-                                     //       cCommandMenuItem_setCaption/getCaption); [U] preRender/render
+    const char* Caption;             // 0x14 [O]; [R] ctors, cCommandMenuItem::init; [P] setCaption/getCaption (retail
+                                     //       cCommandMenuItem::setCaption/getCaption); [U] preRender/render
     const char* State;               // 0x18 [O]; [R] ctors = 0, init = 0; [P] setStateText (sw 0x18; retail
-                                     //       cCommandMenuItem_setStateText); [U] preRender/render right text when set
+                                     //       cCommandMenuItem::setStateText); [U] preRender/render right text when set
     int CmdArg;                      // 0x1C [O] cCommandMenuItem::Arg (renamed: the base already has an Arg); [R] ctors,
                                      //       init; [U] input passes it to Menu's onCommand
     void* Data;                      // 0x20 [O]; [R] ctors = 0; [P] setData/getData (sw/lw 0x20; retail
-                                     //       cCommandMenuItem_setData/getData)
+                                     //       cCommandMenuItem::setData/getData)
 
-    cCommandMenuItem() __asm__("cCommandMenuItem_cCommandMenuItem");
-    cCommandMenuItem(int id) __asm__("cCommandMenuItem_cCommandMenuItem1");
-    cCommandMenuItem(int id, const char* caption, int commandArg) __asm__("cCommandMenuItem_cCommandMenuItem2");
+    cCommandMenuItem();
+    cCommandMenuItem(int id);
+    cCommandMenuItem(int id, const char* caption, int commandArg) __asm__("__16cCommandMenuItemiPCci");
 
     // The cMenuItem virtuals it overrides (cCommandMenuItem_vtbl slots, in order).
-    virtual int input() __asm__("cCommandMenuItem_input");
-    virtual tRect preRender() __asm__("cCommandMenuItem_preRender");
+    virtual int input();
+    virtual tRect preRender();
     virtual void render(tRect* rect) __asm__("cCommandMenuItem_render");
 
-    // Methods bound to their retail symbols by asm labels.
-    void setStateText(const char* value) __asm__("cCommandMenuItem_setStateText");
-    void setCaption(const char* value) __asm__("cCommandMenuItem_setCaption");
-    const char* getCaption() const __asm__("cCommandMenuItem_getCaption");
-    void setData(void* value) __asm__("cCommandMenuItem_setData");
-    void* getData() __asm__("cCommandMenuItem_getData");
-    void init(const char* label, int commandArg) __asm__("cCommandMenuItem_init");
+    void setStateText(const char* value);
+    void setCaption(const char* value);
+    const char* getCaption() const;
+    void setData(void* value);
+    void* getData();
+    void init(const char* label, int commandArg);
 };
 
 CHECK_OFFSET(cCommandMenuItem, Caption, 0x14);
@@ -403,23 +395,21 @@ struct cCallbackMenuItem : cMenuItem {
     //   ID 0x08 [O] cMenuItem::ID; [R] = id or -1
     //   Arg 0x0C [O] cMenuItem::Arg; [R] = 0
     //   vptr 0x10 [R] cCallbackMenuItem_vtbl (both ctors)
-    const char* Caption;             // 0x14 [O]; [R] ctors, cCallbackMenuItem_init; [P] setCaption/getCaption (retail
-                                     //       cCallbackMenuItem_setCaption/getCaption); [U] preRender/render
+    const char* Caption;             // 0x14 [O]; [R] ctors, cCallbackMenuItem::init; [P] setCaption/getCaption (retail
+                                     //       cCallbackMenuItem::setCaption/getCaption); [U] preRender/render
     void (*Callback)();              // 0x18 [O]; [R] ctors, init; [U] input calls it (jalr) on select
 
-    cCallbackMenuItem() __asm__("cCallbackMenuItem_cCallbackMenuItem");
-    cCallbackMenuItem(int id, const char* caption, void (*callback)())
-        __asm__("cCallbackMenuItem_cCallbackMenuItem1");
+    cCallbackMenuItem();
+    cCallbackMenuItem(int id, const char* caption, void (*callback)());
 
     // The cMenuItem virtuals it overrides (cCallbackMenuItem_vtbl slots, in order).
-    virtual int input() __asm__("cCallbackMenuItem_input");
-    virtual tRect preRender() __asm__("cCallbackMenuItem_preRender");
+    virtual int input();
+    virtual tRect preRender();
     virtual void render(tRect* rect) __asm__("cCallbackMenuItem_render__FPvi");
 
-    // Methods bound to their retail symbols by asm labels.
-    void setCaption(const char* value) __asm__("cCallbackMenuItem_setCaption");
-    const char* getCaption() const __asm__("cCallbackMenuItem_getCaption");
-    void init(const char* label, void (*callback)()) __asm__("cCallbackMenuItem_init");
+    void setCaption(const char* value);
+    const char* getCaption() const;
+    void init(const char* label, void (*callback)());
 };
 
 CHECK_OFFSET(cCallbackMenuItem, Caption, 0x14);
@@ -436,21 +426,20 @@ struct cNullMenuItem : cMenuItem {
     //   ID 0x08 [O] cMenuItem::ID; [R] = -1
     //   Arg 0x0C [O] cMenuItem::Arg; [R] = 0
     //   vptr 0x10 [R] cNullMenuItem_vtbl (ctor)
-    const char* Caption;             // 0x14 [O]; [R] ctor (text); [P] setCaption (sw 0x14; retail cNullMenuItem_setCaption);
+    const char* Caption;             // 0x14 [O]; [R] ctor (text); [P] setCaption (sw 0x14; retail cNullMenuItem::setCaption);
                                      //       [U] preRender/render centre text
-    const char* State;               // 0x18 [O]; [P] setStateText (sw 0x18; retail cNullMenuItem_setStateText); the ctor
+    const char* State;               // 0x18 [O]; [P] setStateText (sw 0x18; retail cNullMenuItem::setStateText); the ctor
                                      //       leaves it unset, preRender/render never read it
 
-    cNullMenuItem(const char* caption) __asm__("cNullMenuItem_cNullMenuItem__FP13cNullMenuItemPv");
+    cNullMenuItem(const char* caption) __asm__("__13cNullMenuItemPCc");
 
     // The cMenuItem virtuals it overrides (cNullMenuItem_vtbl slots, in order).
-    virtual int canHaveFocus() __asm__("cNullMenuItem_canHaveFocus__FPv");
-    virtual tRect preRender() __asm__("cNullMenuItem_preRender");
+    virtual int canHaveFocus();
+    virtual tRect preRender();
     virtual void render(tRect* rect) __asm__("cNullMenuItem_render__FPvi");
 
-    // Methods bound to their retail symbols by asm labels.
-    void setCaption(const char* value) __asm__("cNullMenuItem_setCaption");
-    void setStateText(const char* value) __asm__("cNullMenuItem_setStateText");
+    void setCaption(const char* value);
+    void setStateText(const char* value);
 };
 
 CHECK_OFFSET(cNullMenuItem, Caption, 0x14);
@@ -470,11 +459,11 @@ struct cSpaceMenuItem : cMenuItem {
     int Space;                       // 0x14 [O]; [R] ctor (callers pass 10 or 30); [U] preRender returns it (as float) as
                                      //       the row height
 
-    cSpaceMenuItem(int space) __asm__("cSpaceMenuItem_cSpaceMenuItem__FP14cSpaceMenuItemPv");
+    cSpaceMenuItem(int space) __asm__("__14cSpaceMenuItemi");
 
     // The cMenuItem virtuals it overrides (cSpaceMenuItem_vtbl slots, in order).
-    virtual int canHaveFocus() __asm__("cSpaceMenuItem_canHaveFocus__FPv");
-    virtual tRect preRender() __asm__("cSpaceMenuItem_preRender");
+    virtual int canHaveFocus();
+    virtual tRect preRender();
     virtual void render(tRect* rect) __asm__("cSpaceMenuItem_render__FPv");
 };
 
@@ -491,7 +480,7 @@ struct cCharMenuItem : cMenuItem {
     //   ID 0x08 [O] cMenuItem::ID; [R] = id or -1
     //   Arg 0x0C [O] cMenuItem::Arg; [R] = 0
     //   vptr 0x10 [R] cCharMenuItem_vtbl (the three ctors)
-    const char* Caption;             // 0x14 [O]; [R] ctors; [P] setCaption (sw 0x14; retail cCharMenuItem_setCaption);
+    const char* Caption;             // 0x14 [O]; [R] ctors; [P] setCaption (sw 0x14; retail cCharMenuItem::setCaption);
                                      //       [U] preRender/render
     signed char* Value;              // 0x18 [O] (char*); [R] ctors; [P] setValue (sw 0x18; retail cCharMenuItem_setValue);
                                      //       [U] input/zeroValue/setMinMax write *Value (sb), render reads it (lb)
@@ -502,21 +491,20 @@ struct cCharMenuItem : cMenuItem {
     int AccelDir;                    // 0x24 [O]; [R] ctors = 0; [U] input: -1, 0, 1
     float Fraction;                  // 0x28 [O]; [R] ctors = 0; [U] input: the sub-step accumulator (lwc1/swc1)
 
-    cCharMenuItem() __asm__("cCharMenuItem_cCharMenuItem");
-    cCharMenuItem(int id) __asm__("cCharMenuItem_cCharMenuItem1");
-    cCharMenuItem(int id, signed char* value, signed char minValue, signed char maxValue, const char* caption)
-        __asm__("cCharMenuItem_cCharMenuItem2");
+    cCharMenuItem();
+    cCharMenuItem(int id);
+    cCharMenuItem(int id, signed char* value, signed char minValue, signed char maxValue, const char* caption);
 
     // The cMenuItem virtuals it overrides (cCharMenuItem_vtbl slots, in order).
-    virtual int input() __asm__("cCharMenuItem_input");
-    virtual tRect preRender() __asm__("cCharMenuItem_preRender");
+    virtual int input();
+    virtual tRect preRender();
     virtual void render(tRect* rect) __asm__("cCharMenuItem_render");
-    virtual void zeroValue() __asm__("cCharMenuItem_zeroValue");
+    virtual void zeroValue();
 
     // Methods bound to their retail symbols by asm labels.
     void setValue(signed char* value) __asm__("cCharMenuItem_setValue");
-    void setCaption(const char* value) __asm__("cCharMenuItem_setCaption");
-    void setMinMax(int lo, int hi) __asm__("cCharMenuItem_setMinMax");
+    void setCaption(const char* value);
+    void setMinMax(int lo, int hi);
 };
 
 CHECK_OFFSET(cCharMenuItem, Caption, 0x14);
@@ -539,9 +527,9 @@ struct cIntMenuItem : cMenuItem {
     //   ID 0x08 [O] cMenuItem::ID; [R] = id or -1
     //   Arg 0x0C [O] cMenuItem::Arg; [R] = 0
     //   vptr 0x10 [R] cIntMenuItem_vtbl (the three ctors)
-    const char* Caption;             // 0x14 [O]; [R] ctors; [P] setCaption (sw 0x14; retail cIntMenuItem_setCaption);
+    const char* Caption;             // 0x14 [O]; [R] ctors; [P] setCaption (sw 0x14; retail cIntMenuItem::setCaption);
                                      //       [U] preRender/render
-    int* Value;                      // 0x18 [O]; [R] ctors; [P] setValue (sw 0x18; retail cIntMenuItem_setValue); [U] input,
+    int* Value;                      // 0x18 [O]; [R] ctors; [P] setValue (sw 0x18; retail cIntMenuItem::setValue); [U] input,
                                      //       zeroValue, setMinMax write *Value, render prints it
     int Min;                         // 0x1C [O]; [R] ctors; [U] setMinMax, zeroValue, input clamp
     int Max;                         // 0x20 [O]; [R] ctors; [U] setMinMax, input clamp
@@ -549,21 +537,19 @@ struct cIntMenuItem : cMenuItem {
     int AccelDir;                    // 0x28 [O]; [R] ctors = 0; [U] input: -1, 0, 1
     float Fraction;                  // 0x2C [O]; [R] ctors = 0; [U] input: the sub-step accumulator (lwc1/swc1)
 
-    cIntMenuItem() __asm__("cIntMenuItem_cIntMenuItem1");
-    cIntMenuItem(int id) __asm__("cIntMenuItem_cIntMenuItem2");
-    cIntMenuItem(int id, int* value, int minValue, int maxValue, const char* caption)
-        __asm__("cIntMenuItem_cIntMenuItem");
+    cIntMenuItem();
+    cIntMenuItem(int id);
+    cIntMenuItem(int id, int* value, int minValue, int maxValue, const char* caption);
 
     // The cMenuItem virtuals it overrides (cIntMenuItem_vtbl slots, in order).
-    virtual int input() __asm__("cIntMenuItem_input");
-    virtual tRect preRender() __asm__("cIntMenuItem_preRender");
+    virtual int input();
+    virtual tRect preRender();
     virtual void render(tRect* rect) __asm__("cIntMenuItem_render");
-    virtual void zeroValue() __asm__("cIntMenuItem_zeroValue");
+    virtual void zeroValue();
 
-    // Methods bound to their retail symbols by asm labels.
-    void setValue(int* value) __asm__("cIntMenuItem_setValue");
-    void setCaption(const char* value) __asm__("cIntMenuItem_setCaption");
-    void setMinMax(int minValue, int maxValue) __asm__("cIntMenuItem_setMinMax");
+    void setValue(int* value);
+    void setCaption(const char* value);
+    void setMinMax(int minValue, int maxValue);
 };
 
 CHECK_OFFSET(cIntMenuItem, Caption, 0x14);
@@ -585,38 +571,38 @@ struct cFloatMenuItem : cMenuItem {
     //   ID 0x08 [O] cMenuItem::ID; [R] = id or -1
     //   Arg 0x0C [O] cMenuItem::Arg; [R] = 0
     //   vptr 0x10 [R] cFloatMenuItem_vtbl (both ctors)
-    const char* Caption;             // 0x14 [O]; [R] ctors; [P] setCaption (sw 0x14; retail cFloatMenuItem_setCaption);
+    const char* Caption;             // 0x14 [O]; [R] ctors; [P] setCaption (sw 0x14; retail
+                                     //       cFloatMenuItem::setCaption);
                                      //       [U] preRender/render
-    float* Value;                    // 0x18 [O]; [R] ctors; [P] setValue(float*) (sw 0x18; retail cFloatMenuItem_setValue),
+    float* Value;                    // 0x18 [O]; [R] ctors; [P] setValue(float*) (sw 0x18; retail cFloatMenuItem::setValue),
                                      //       setValue(float)/getValue (lw 0x18, then *Value; retail
-                                     //       cFloatMenuItem_setValue1/getValue); [U] input, zeroValue, render
-    float Min;                       // 0x1C [O]; [R] ctors; [P] setMinMax (swc1 0x1C; retail cFloatMenuItem_setMinMax);
+                                     //       cFloatMenuItem::setValue1/getValue); [U] input, zeroValue, render
+    float Min;                       // 0x1C [O]; [R] ctors; [P] setMinMax (swc1 0x1C; retail
+                                     //       cFloatMenuItem::setMinMax);
                                      //       [U] input clamp, zeroValue
     float Max;                       // 0x20 [O]; [R] ctors; [P] setMinMax (swc1 0x20); [U] input clamp
     float ValueScale;                // 0x24 [O]; [R] ctors = 1.0; [P] setValueScale/getValue (0x24; retail
-                                     //       cFloatMenuItem_setValueScale/getValue); [U] input, render; cVectorMenuItem_input
+                                     //       cFloatMenuItem::setValueScale/getValue); [U] input, render; cVectorMenuItem::input
     float ValueOffset;               // 0x28 [O]; [R] ctors = 0; [P] setValueScale/getValue (0x28); [U] input, render;
-                                     //       cVectorMenuItem_input
+                                     //       cVectorMenuItem::input
     int AccelCount;                  // 0x2C [O]; [R] ctors = 0; [U] input: frames the direction is held
     int AccelDir;                    // 0x30 [O]; [R] ctors = 0; [U] input: -1, 0, 1
 
-    cFloatMenuItem() __asm__("cFloatMenuItem_cFloatMenuItem1");
-    cFloatMenuItem(int id, float* value, float minValue, float maxValue, const char* caption)
-        __asm__("cFloatMenuItem_cFloatMenuItem");
+    cFloatMenuItem();
+    cFloatMenuItem(int id, float* value, float minValue, float maxValue, const char* caption);
 
     // The cMenuItem virtuals it overrides (cFloatMenuItem_vtbl slots, in order).
-    virtual int input() __asm__("cFloatMenuItem_input");
-    virtual tRect preRender() __asm__("cFloatMenuItem_preRender");
+    virtual int input();
+    virtual tRect preRender();
     virtual void render(tRect* rect) __asm__("cFloatMenuItem_render");
-    virtual void zeroValue() __asm__("cFloatMenuItem_zeroValue");
+    virtual void zeroValue();
 
-    // Methods bound to their retail symbols by asm labels.
-    void setValue(float* value) __asm__("cFloatMenuItem_setValue");
-    void setMinMax(float fparg0, float fparg1) __asm__("cFloatMenuItem_setMinMax");
-    void setCaption(const char* value) __asm__("cFloatMenuItem_setCaption");
-    void setValueScale(float fparg0, float fparg1) __asm__("cFloatMenuItem_setValueScale");
-    void setValue1(float fparg0) __asm__("cFloatMenuItem_setValue1");
-    float getValue() __asm__("cFloatMenuItem_getValue");
+    void setValue(float* value);
+    void setMinMax(float fparg0, float fparg1);
+    void setCaption(const char* value);
+    void setValueScale(float fparg0, float fparg1);
+    void setValue1(float fparg0);
+    float getValue();
 };
 
 CHECK_OFFSET(cFloatMenuItem, Caption, 0x14);
@@ -639,28 +625,26 @@ struct cAngleMenuItem : cMenuItem {
     //   ID 0x08 [O] cMenuItem::ID; [R] = id
     //   Arg 0x0C [O] cMenuItem::Arg; [R] = 0
     //   vptr 0x10 [R] cAngleMenuItem_vtbl (ctor)
-    const char* Caption;             // 0x14 [O]; [R] ctor; [P] setCaption (sw 0x14; retail cAngleMenuItem_setCaption);
+    const char* Caption;             // 0x14 [O]; [R] ctor; [P] setCaption (sw 0x14; retail cAngleMenuItem::setCaption);
                                      //       [U] preRender/render
-    float* Value;                    // 0x18 [O]; [R] ctor; [P] setValue (sw 0x18; retail cAngleMenuItem_setValue);
+    float* Value;                    // 0x18 [O]; [R] ctor; [P] setValue (sw 0x18; retail cAngleMenuItem::setValue);
                                      //       [U] input writes *Value, render prints it * 57.2958
-    float Min;                       // 0x1C [O]; [R] ctor; [P] setMinMax (swc1 0x1C; retail cAngleMenuItem_setMinMax);
+    float Min;                       // 0x1C [O]; [R] ctor; [P] setMinMax (swc1 0x1C; retail cAngleMenuItem::setMinMax);
                                      //       [U] input clamp
     float Max;                       // 0x20 [O]; [R] ctor; [P] setMinMax (swc1 0x20); [U] input clamp
     int AccelCount;                  // 0x24 [O]; [R] ctor = 0; [U] input: frames the direction is held
     int AccelDir;                    // 0x28 [O]; [R] ctor = 0; [U] input: -1, 0, 1
 
-    cAngleMenuItem(int id, float* value, const char* caption, float minValue, float maxValue)
-        __asm__("cAngleMenuItem_cAngleMenuItem");
+    cAngleMenuItem(int id, float* value, const char* caption, float minValue, float maxValue);
 
     // The cMenuItem virtuals it overrides (cAngleMenuItem_vtbl slots, in order).
-    virtual int input() __asm__("cAngleMenuItem_input");
-    virtual tRect preRender() __asm__("cAngleMenuItem_preRender");
+    virtual int input();
+    virtual tRect preRender();
     virtual void render(tRect* rect) __asm__("cAngleMenuItem_render");
 
-    // Methods bound to their retail symbols by asm labels.
-    void setValue(float* value) __asm__("cAngleMenuItem_setValue");
-    void setMinMax(float fparg0, float fparg1) __asm__("cAngleMenuItem_setMinMax");
-    void setCaption(const char* value) __asm__("cAngleMenuItem_setCaption");
+    void setValue(float* value);
+    void setMinMax(float fparg0, float fparg1);
+    void setCaption(const char* value);
 };
 
 CHECK_OFFSET(cAngleMenuItem, Caption, 0x14);
@@ -687,11 +671,11 @@ struct cTextMenuItem : cMenuItem {
                                      //       edits it byte by byte, preRender/render print it
     int CursorPos;                   // 0x28 [O]; [R] ctor = 0; [U] input moves it, preRender/render draw the cursor there
 
-    cTextMenuItem(const char* caption, const char* text) __asm__("cTextMenuItem_cTextMenuItem");
+    cTextMenuItem(const char* caption, const char* text) __asm__("__13cTextMenuItemPCcT1");
 
     // The cMenuItem virtuals it overrides (cTextMenuItem_vtbl slots, in order).
-    virtual int input() __asm__("cTextMenuItem_input");
-    virtual tRect preRender() __asm__("cTextMenuItem_preRender");
+    virtual int input();
+    virtual tRect preRender();
     virtual void render(tRect* rect) __asm__("cTextMenuItem_render");
 
     // Methods bound to their retail symbols by asm labels.
@@ -718,10 +702,10 @@ struct cColorMenuItem : cMenuItem {
     int AccelCount;                  // 0x1C [O]; [U] input: frames the direction is held (the ctor leaves it unset)
     int AccelDir;                    // 0x20 [O]; [U] input: -1, 0, 1 (the ctor leaves it unset)
 
-    cColorMenuItem(tARGB* color, int adjust) __asm__("cColorMenuItem_cColorMenuItem");
+    cColorMenuItem(tARGB* color, int adjust);
 
     // The cMenuItem virtuals it overrides (cColorMenuItem_vtbl slots, in order).
-    virtual int input() __asm__("cColorMenuItem_input");
+    virtual int input();
     virtual tRect preRender() __asm__("cColorMenuItem_preRender");
     virtual void render(tRect* rect) __asm__("cColorMenuItem_render");
 };
@@ -744,18 +728,17 @@ struct cRGBTitleMenuItem : cMenuItem {
     //   Arg 0x0C [O] cMenuItem::Arg; [R] = 0
     //   vptr 0x10 [R] cRGBTitleMenuItem_vtbl (ctor)
     tARGB* Color;                    // 0x14 [O]; [R] ctor; [U] render draws the swatch in it
-    const char* Caption;             // 0x18 [O]; [R] ctor; [P] setCaption (sw 0x18; retail cRGBTitleMenuItem_setCaption);
+    const char* Caption;             // 0x18 [O]; [R] ctor; [P] setCaption (sw 0x18; retail cRGBTitleMenuItem::setCaption);
                                      //       [U] preRender/render left text
 
-    cRGBTitleMenuItem(const char* caption, tARGB* color) __asm__("cRGBTitleMenuItem_cRGBTitleMenuItem");
+    cRGBTitleMenuItem(const char* caption, tARGB* color);
 
     // The cMenuItem virtuals it overrides (cRGBTitleMenuItem_vtbl slots, in order).
-    virtual int canHaveFocus() __asm__("cRGBTitleMenuItem_canHaveFocus__FPv");
-    virtual tRect preRender() __asm__("cRGBTitleMenuItem_preRender");
+    virtual int canHaveFocus();
+    virtual tRect preRender();
     virtual void render(tRect* rect) __asm__("cRGBTitleMenuItem_render");
 
-    // Methods bound to their retail symbols by asm labels.
-    void setCaption(const char* value) __asm__("cRGBTitleMenuItem_setCaption");
+    void setCaption(const char* value);
 };
 
 CHECK_OFFSET(cRGBTitleMenuItem, Color, 0x14);
@@ -774,19 +757,17 @@ struct cVectorTitleMenuItem : cMenuItem {
     //   Arg 0x0C [O] cMenuItem::Arg; [R] = 0
     //   vptr 0x10 [R] cVectorTitleMenuItem_vtbl (ctor)
     t3Vector* Vector;                // 0x14 [O]; [R] ctor; [U] preRender/render print its three floats
-    const char* Caption;             // 0x18 [O]; [R] ctor; [P] setCaption (sw 0x18; retail cVectorTitleMenuItem_setCaption);
+    const char* Caption;             // 0x18 [O]; [R] ctor; [P] setCaption (sw 0x18; retail cVectorTitleMenuItem::setCaption);
                                      //       [U] preRender/render left text
 
-    cVectorTitleMenuItem(const char* caption, t3Vector* vector)
-        __asm__("cVectorTitleMenuItem_cVectorTitleMenuItem");
+    cVectorTitleMenuItem(const char* caption, t3Vector* vector);
 
     // The cMenuItem virtuals it overrides (cVectorTitleMenuItem_vtbl slots, in order).
-    virtual int canHaveFocus() __asm__("cVectorTitleMenuItem_canHaveFocus__FPv");
-    virtual tRect preRender() __asm__("cVectorTitleMenuItem_preRender");
+    virtual int canHaveFocus();
+    virtual tRect preRender();
     virtual void render(tRect* rect) __asm__("cVectorTitleMenuItem_render");
 
-    // Methods bound to their retail symbols by asm labels.
-    void setCaption(const char* value) __asm__("cVectorTitleMenuItem_setCaption");
+    void setCaption(const char* value);
 };
 
 CHECK_OFFSET(cVectorTitleMenuItem, Vector, 0x14);
@@ -804,7 +785,7 @@ struct cGraphMenuItem : cMenuItem {
     //   Arg 0x0C [O] cMenuItem::Arg; [R] = 0
     //   vptr 0x10 [R] cGraphMenuItem_vtbl (ctor)
     const char* Caption;             // 0x14 [O]; [R] ctor = "Hello there!" (str_Hello_there); [P] setCaption (sw 0x14; retail
-                                     //       cGraphMenuItem_setCaption); [U] preRender/render
+                                     //       cGraphMenuItem::setCaption); [U] preRender/render
     int NumPoints;                   // 0x18 [O]; [R] ctor; [U] input/render loop bound
     unsigned int XLock;              // 0x1C [O]; [R] ctor; [U] input: bit i set = point i's x is fixed
     unsigned int YLock;              // 0x20 [O]; [R] ctor; [U] input: bit i set = point i's y is fixed
@@ -816,19 +797,18 @@ struct cGraphMenuItem : cMenuItem {
                                      //       (lwc1 0x34/0x38)
     int Slope;                       // 0x3C [O]; [R] ctor; [U] input: > 0 keeps y rising, < 0 falling, 0 free
     int IsEditMode;                  // 0x40 [O] (bool; retail word); [R] ctor = 0; [U] input toggles it (key 6),
-                                     //       cGraphMenuItem_gainFocus clears it, preRender/render test it
+                                     //       cGraphMenuItem::gainFocus clears it, preRender/render test it
 
     cGraphMenuItem(int numPoints, int xLockBits, int yLockBits, int slope, t2Vector* points, t2Vector* minPoint,
-        t2Vector* maxPoint) __asm__("cGraphMenuItem_cGraphMenuItem");
+        t2Vector* maxPoint);
 
     // The cMenuItem virtuals it overrides (cGraphMenuItem_vtbl slots, in order).
-    virtual int input() __asm__("cGraphMenuItem_input");
+    virtual int input();
     virtual tRect preRender() __asm__("cGraphMenuItem_preRender");
     virtual void render(tRect* rect) __asm__("cGraphMenuItem_render");
-    virtual void gainFocus(tMIGainFocus from) __asm__("cGraphMenuItem_gainFocus");
+    virtual void gainFocus(tMIGainFocus from);
 
-    // Methods bound to their retail symbols by asm labels.
-    void setCaption(const char* value) __asm__("cGraphMenuItem_setCaption");
+    void setCaption(const char* value);
 };
 
 CHECK_OFFSET(cGraphMenuItem, Caption, 0x14);
@@ -848,19 +828,19 @@ RETAIL_VTABLE_ALIAS("_vt$14cGraphMenuItem", "cGraphMenuItem_vtbl")
 // owns it. [O] size 0x134; [R] embedded at cExpandMenuItem+0x18 with cExpandMenuItem::ItemRect at 0x14C. Base cMenu.
 struct cExpandMenuItemMenu : cMenu {
     // inherited from cMenu (0x000-0x12F):
-    //   NumItems 0x000 [O] cMenu::NumItems; [R] cMenu_cMenu; [U] cExpandMenuItem_preRender/render/setTitle
-    //   FocusItem 0x004 [O] cMenu::FocusItem; [U] cExpandMenuItem_input
+    //   NumItems 0x000 [O] cMenu::NumItems; [R] cMenu::cMenu; [U] cExpandMenuItem::preRender/render/setTitle
+    //   FocusItem 0x004 [O] cMenu::FocusItem; [U] cExpandMenuItem::input
     //   TopItem 0x008 [O] cMenu::TopItem
-    //   Items 0x00C [O] cMenu::Items; [U] cExpandMenuItem_input/preRender/render/setTitle
-    //   MenuSys 0x124 [O] cMenu::MenuSys; [U] cExpandMenuItem_preRender copies the parent menu's into it
+    //   Items 0x00C [O] cMenu::Items; [U] cExpandMenuItem::input/preRender/render/setTitle
+    //   MenuSys 0x124 [O] cMenu::MenuSys; [U] cExpandMenuItem::preRender copies the parent menu's into it
     //   DrawLayer 0x128 [O] cMenu::DrawLayer
     //   vptr 0x12C [R] cExpandMenuItem ctors store cExpandMenuItemMenu_vtbl (at item+0x144)
     cExpandMenuItem* Item;           // 0x130 [O]; [R] cExpandMenuItem ctors store the item (at item+0x148); [U]
-                                     //       cExpandMenuItemMenu_onCommand/onChange call its entries 9/10
+                                     //       cExpandMenuItemMenu::onCommand/onChange call its entries 9/10
 
     // The cMenu virtuals it overrides (cExpandMenuItemMenu_vtbl slots, in order).
-    virtual int onCommand(cMenuItem* item, int arg) __asm__("cExpandMenuItemMenu_onCommand");
-    virtual void onChange(cMenuItem* item) __asm__("cExpandMenuItemMenu_onChange");
+    virtual int onCommand(cMenuItem* item, int arg);
+    virtual void onChange(cMenuItem* item);
 };
 
 CHECK_OFFSET(cExpandMenuItemMenu, Item, 0x130);
@@ -879,32 +859,31 @@ struct cExpandMenuItem : cMenuItem {
     //   vptr 0x010 [R] cExpandMenuItem_vtbl (both ctors)
     cMenuItem* Title;                // 0x014 [O]; [R] ctors (title or 0); [U] setTitle, remAllItems; preRender/render compare
                                      //       rows with it
-    cExpandMenuItemMenu ExpandMenu;  // 0x018 [O]; [R] ctors: cMenu_cMenu(this + 0x18), vtable at 0x144, Item at 0x148;
+    cExpandMenuItemMenu ExpandMenu;  // 0x018 [O]; [R] ctors: cMenu::cMenu(this + 0x18), vtable at 0x144, Item at 0x148;
                                      //       destructor ~cMenu (_$_5cMenu(this + 0x18, 2)); [U] addItem/remItem/
                                      //       setFocus on it
     tRect ItemRect[70];              // 0x14C [O]; [U] preRender stores each row's rect (sq/lq at 0x14C + 16i), render
                                      //       draws each row in it
 
     cExpandMenuItem(int id, cMenuItem* title) __asm__("cExpandMenuItem_cExpandMenuItem");
-    // The default constructor, as a method: its embedded menu is built by hand (cMenu_cMenu, then the vptr), as
+    // The default constructor, as a method: its embedded menu is built by hand (cMenu::cMenu, then the vptr), as
     // retail does; g++'s implicit member construction keeps &ExpandMenu in a register.
-    void* cExpandMenuItem1() __asm__("cExpandMenuItem_cExpandMenuItem1");
+    void* cExpandMenuItem1();
 
     // The cMenuItem virtuals it overrides (cExpandMenuItem_vtbl slots, in order).
-    virtual int input() __asm__("cExpandMenuItem_input");
-    virtual tRect preRender() __asm__("cExpandMenuItem_preRender");
+    virtual int input();
+    virtual tRect preRender();
     virtual void render(tRect* rect) __asm__("cExpandMenuItem_render");
-    virtual void gainFocus(tMIGainFocus from) __asm__("cExpandMenuItem_gainFocus");
-    virtual void loseFocus() __asm__("cExpandMenuItem_loseFocus");
-    virtual void zeroValue() __asm__("cExpandMenuItem_zeroValue");
-    virtual int onCommand(cMenuItem* item, int arg) __asm__("cExpandMenuItem_onCommand");
-    virtual void onChange(cMenuItem* item) __asm__("cExpandMenuItem_onChange");
+    virtual void gainFocus(tMIGainFocus from);
+    virtual void loseFocus();
+    virtual void zeroValue();
+    virtual int onCommand(cMenuItem* item, int arg);
+    virtual void onChange(cMenuItem* item);
 
-    // Methods bound to their retail symbols by asm labels.
-    void addItem(cMenuItem* item, int index) __asm__("cExpandMenuItem_addItem__FPvT0");
-    void remItem(int index) __asm__("cExpandMenuItem_remItem");
-    void remAllItems() __asm__("cExpandMenuItem_remAllItems");
-    void setTitle(cMenuItem* item) __asm__("cExpandMenuItem_setTitle");
+    void addItem(cMenuItem* item, int index);
+    void remItem(int index);
+    void remAllItems();
+    void setTitle(cMenuItem* item);
 };
 
 CHECK_OFFSET(cExpandMenuItem, Title, 0x014);
@@ -927,21 +906,20 @@ struct cARGBMenuItem : cExpandMenuItem {
     //   ExpandMenu 0x018 [O] cExpandMenuItem::ExpandMenu; [R] destructor ~cMenu (_$_5cMenu(this + 0x18, 2))
     //   ItemRect 0x14C [O] cExpandMenuItem::ItemRect
     tARGB* Color;                    // 0x5AC [O]; [R] ctor
-    cColorMenuItem Alpha;            // 0x5B0 [O]; [R] ctor cColorMenuItem_cColorMenuItem(this + 0x5B0, color, 0), dtor
+    cColorMenuItem Alpha;            // 0x5B0 [O]; [R] ctor cColorMenuItem::cColorMenuItem(this + 0x5B0, color, 0), dtor
     cColorMenuItem Red;              // 0x5D4 [O]; [R] ctor (channel 1), dtor
     cColorMenuItem Green;            // 0x5F8 [O]; [R] ctor (channel 2), dtor
     cColorMenuItem Blue;             // 0x61C [O]; [R] ctor (channel 3), dtor
     cRGBTitleMenuItem TitleItem;     // 0x640 [O] cARGBMenuItem::Title (renamed: the base already has a Title); [R] ctor,
                                      //       dtor; [P] setCaption writes TitleItem.Caption (sw 0x658; retail
-                                     //       cARGBMenuItem_setCaption)
+                                     //       cARGBMenuItem::setCaption)
 
-    cARGBMenuItem(int id, const char* caption, tARGB* color) __asm__("cARGBMenuItem_cARGBMenuItem");
+    cARGBMenuItem(int id, const char* caption, tARGB* color);
 
     // The cExpandMenuItem virtuals it overrides (cARGBMenuItem_vtbl slots, in order).
-    virtual int input() __asm__("cARGBMenuItem_input__FPv");
+    virtual int input();
 
-    // Methods bound to their retail symbols by asm labels.
-    void setCaption(const char* value) __asm__("cARGBMenuItem_setCaption");
+    void setCaption(const char* value);
 };
 
 CHECK_OFFSET(cARGBMenuItem, Color, 0x5AC);
@@ -969,23 +947,21 @@ struct cVectorMenuItem : cExpandMenuItem {
     t3Vector* Vector;                // 0x5AC [O]; [R] ctor
     float Min;                       // 0x5B0 [O]; no retail access seen (the ctor passes min/max straight to X, Y, Z)
     float Max;                       // 0x5B4 [O]; no retail access seen
-    cFloatMenuItem X;                // 0x5B8 [O]; [R] ctor cFloatMenuItem_cFloatMenuItem(this + 0x5B8, 0, &v->x, ...), dtor;
+    cFloatMenuItem X;                // 0x5B8 [O]; [R] ctor cFloatMenuItem::cFloatMenuItem(this + 0x5B8, 0, &v->x, ...), dtor;
                                      //       [U] input reads Value/ValueScale/ValueOffset (0x5D0/0x5DC/0x5E0)
     cFloatMenuItem Y;                // 0x5EC [O]; [R] ctor, dtor; [U] input
     cFloatMenuItem Z;                // 0x620 [O]; [R] ctor, dtor; [U] input
     cVectorTitleMenuItem TitleItem;  // 0x654 [O] cVectorMenuItem::Title (renamed: the base already has a Title); [R] ctor,
                                      //       dtor; [P] setCaption writes TitleItem.Caption (sw 0x66C; retail
-                                     //       cVectorMenuItem_setCaption)
+                                     //       cVectorMenuItem::setCaption)
     int Normalize;                   // 0x670 [O] (bool; retail word); [R] ctor = 0; [U] input renormalises the vector when set
 
-    cVectorMenuItem(int id, t3Vector* vector, const char* caption, float minValue, float maxValue)
-        __asm__("cVectorMenuItem_cVectorMenuItem");
+    cVectorMenuItem(int id, t3Vector* vector, const char* caption, float minValue, float maxValue);
 
     // The cExpandMenuItem virtuals it overrides (cVectorMenuItem_vtbl slots, in order).
-    virtual int input() __asm__("cVectorMenuItem_input");
+    virtual int input();
 
-    // Methods bound to their retail symbols by asm labels.
-    void setCaption(const char* value) __asm__("cVectorMenuItem_setCaption");
+    void setCaption(const char* value);
 };
 
 CHECK_OFFSET(cVectorMenuItem, Vector, 0x5AC);
@@ -1004,19 +980,19 @@ RETAIL_VTABLE_ALIAS("_vt$15cVectorMenuItem", "cVectorMenuItem_vtbl")
 // Base cMenu.
 struct cErrorMenu : cMenu {
     // inherited from cMenu (0x000-0x12F):
-    //   NumItems 0x000 [O] cMenu::NumItems; [R] cMenu_cMenu
-    //   FocusItem 0x004 [O] cMenu::FocusItem; [R] cMenu_cMenu
-    //   TopItem 0x008 [O] cMenu::TopItem; [R] cMenu_cMenu
-    //   Items 0x00C [O] cMenu::Items; [U] cMenu_addItem (the three rows)
-    //   MenuSys 0x124 [O] cMenu::MenuSys; [R] cMenu_cMenu
+    //   NumItems 0x000 [O] cMenu::NumItems; [R] cMenu::cMenu
+    //   FocusItem 0x004 [O] cMenu::FocusItem; [R] cMenu::cMenu
+    //   TopItem 0x008 [O] cMenu::TopItem; [R] cMenu::cMenu
+    //   Items 0x00C [O] cMenu::Items; [U] cMenu::addItem (the three rows)
+    //   MenuSys 0x124 [O] cMenu::MenuSys; [R] cMenu::cMenu
     //   DrawLayer 0x128 [O] cMenu::DrawLayer
     //   vptr 0x12C [R] both ctors store cErrorMenu_vtbl
-    cNullMenuItem Error;             // 0x130 [O]; [R] ctors cNullMenuItem_cNullMenuItem(this + 0x130, text), dtor
+    cNullMenuItem Error;             // 0x130 [O]; [R] ctors cNullMenuItem::cNullMenuItem(this + 0x130, text), dtor
     cSpaceMenuItem Space;            // 0x14C [O]; [R] ctors (space 10 or 30), dtor
-    cPopMenuItem Ok;                 // 0x164 [O]; [R] ctors cPopMenuItem_cPopMenuItem(this + 0x164, caption), dtor
+    cPopMenuItem Ok;                 // 0x164 [O]; [R] ctors cPopMenuItem::cPopMenuItem(this + 0x164, caption), dtor
 
-    cErrorMenu() __asm__("cErrorMenu_cErrorMenu");
-    cErrorMenu(const char* text, const char* okText) __asm__("cErrorMenu_cErrorMenu1");
+    cErrorMenu();
+    cErrorMenu(const char* text, const char* okText);
 
 };
 

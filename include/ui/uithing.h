@@ -9,7 +9,7 @@
 //
 // A real class: cUIThing : cListNode (util/list.h: mpPrev 0x0, mpNext 0x4, the vptr at 0x8), its own members at
 // their retail offsets from 0xC. The derived widgets' headers still copy these fields (FLAT). cUIThing's vtable
-// _vt$8cUIThing (cUIThing_vtbl) keeps cListNode's traverseFlat/traverseRecurse (cListNode_traverseFlat/cListNode_traverseRecurse) in
+// _vt$8cUIThing (cUIThing_vtbl) keeps cListNode's traverseFlat/traverseRecurse (cListNode::traverseFlat/cListNode::traverseRecurse) in
 // slots 2-3. Objects are linked into their group's cList through mpPrev/mpNext.
 //
 // Member names are EA's, from SSX On Tour's PSP DWARF (class cUIThing), placed at retail offsets by:

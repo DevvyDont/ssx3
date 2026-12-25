@@ -1859,7 +1859,7 @@ static inline cMenu* menuSysTop(cMenuSys* menuSys)
  *
  * Calls the comm system update cCommSystem::update (cCommSystem_mCommSystem) and the lobby manager update LobbyMan::update
  * (LobbyMan_mLobbyMan), which delivers queued lobby events to cDebugLobbyScreen::handleLobbyEvent through dispatchLobbyEvent. When the menu system
- * mMenuSys has a menu open it runs its input (cMenuSys_input), then cDebugLobbyScreen::runStateMachine advances the state. cDebugFE::update
+ * mMenuSys has a menu open it runs its input (cMenuSys::input), then cDebugLobbyScreen::runStateMachine advances the state. cDebugFE::update
  * calls it through the active screen's virtual slot 2.
  */
 void cDebugLobbyScreen::update()
@@ -1888,7 +1888,7 @@ void LobbyMan_sendDecline(void* a, int b) __asm__("sendDecline__8LobbyManPCc");
  *
  * The event type is at +0x0 of @p ev and its argument at +0x8. SSXApp->unk_74 set (automatic lobby login) skips the
  * menus. By type:
- * - 277 (disconnected): closes all menus (cMenuSys_popMenu until the stack is empty); automatic mode restarts at state 0,
+ * - 277 (disconnected): closes all menus (cMenuSys::popMenu until the stack is empty); automatic mode restarts at state 0,
  *   otherwise state 19 with the Continue menu (+0x604).
  * - 258 (error): cDebugLobbyScreen::showLobbyError with the error code.
  * - 201 (connected to the lobby server): automatic mode copies SSXApp->UserName and Password into LobbyMan's mUserName
@@ -2095,10 +2095,10 @@ INCLUDE_ASM("fe/debugfe", runStateMachine__17cDebugLobbyScreen);
  *   state 1.
  * - 1: once mNetConnState is neither 3 nor 4, starts connecting to the lobby server (LobbyMan::connect) and sets state 2.
  * - 3, 6, 10, 15: reopens Login Method (+0x70), Select Persona (+0x74C), Select Room (+0xD2C) or the challenge menu
- *   (+0x18C0) when no menu is open (cMenuSys_pushMenu); state 10 also refreshes the room list (LobbyMenu::updaterooms) every pass.
+ *   (+0x18C0) when no menu is open (cMenuSys::pushMenu); state 10 also refreshes the room list (LobbyMenu::updaterooms) every pass.
  * - 12: with no menu open it joins the empty-named room (LobbyMan::joinRoomAt with index -1) and sets state 11; otherwise it
  *   refreshes the occupant list (RoomMenu::updateusers).
- * - 13: opens the Abort menu (+0x1AAC) when the menu system is inactive (cMenuSys_isActive).
+ * - 13: opens the Abort menu (+0x1AAC) when the menu system is inactive (cMenuSys::isActive).
  * - 14: with no menu open, state 12 and Room Occupants (+0x1044).
  * - After the Continue menu closes: 17 and 24 return to Room Occupants (state 12), 20 and 21 to Login Method (state 3),
  *   22 to a refilled Select Persona (state 6), 23 to Select Room (state 10), 18 and 19 to state 0.
@@ -2312,7 +2312,7 @@ extern char str_pleaseat_get_lost[];
  * Creates a lobby account from the debug "Create Account" menu: keeps the typed name and password and sends the
  * request.
  *
- * Closes all menus (cMenuSys_popMenu until the stack is empty), copies @p userName and @p password into the screen's
+ * Closes all menus (cMenuSys::popMenu until the stack is empty), copies @p userName and @p password into the screen's
  * strings at +0x1C04 and +0x1C08 and sets state 4 ("Creating account"). Fills LobbyMan's mNewAccount form: mName @p
  * userName, mPassword and mConfirmPassword @p password, mMail "please@get.lost", born 1950-01-01 (mBornYear,
  * mBornMonth, mBornDay), mGender 1 (sent as 'F'), both mSpam flags 0, and sends it with LobbyMan::createAccount. On event 203
@@ -2657,9 +2657,10 @@ static inline int isEq17E5C8(int a, int b) { return a == b; }
  * LobbyMan::getErrorText builds for mErrorCode. State 16 shows "Play Game!" and, at scale 0.7 in pale yellow,
  * rows 20 apart from y 200 with labels at x 110 and values right-aligned at x 530: Game (LobbyMan mGameName), Opponent
  * (mOpponent), Host/Client ("Host" or "Client" by mIsHost), Host Address (mHostAddr) and Client Address (mOppoAddr) in
- * dotted form, and Seed (mSeed). Then, at scale 0.9, the menu system renders its top menu (cMenuSys_render) when one is
- * open, and while the comm system is connected (mNetConnState 5) this console's address (cCommSystem_netConnLocalAddr) is centred in
- * yellow at (320, 420), scale 0.8. cDebugFE::render calls it through the active screen's virtual slot 3.
+ * dotted form, and Seed (mSeed). Then, at scale 0.9, the menu system renders its top menu (cMenuSys::render) when one
+ * is open, and while the comm system is connected (mNetConnState 5) this console's address
+ * (cCommSystem_netConnLocalAddr) is centred in yellow at (320, 420), scale 0.8. cDebugFE::render calls it through the
+ * active screen's virtual slot 3.
  */
 void cDebugLobbyScreen::draw()
 {

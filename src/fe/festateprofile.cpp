@@ -236,7 +236,7 @@ INCLUDE_ASM("fe/festateprofile", onWidgetMenu__19cFEStateProfileLoadP7cUIMenuUiU
  * Answers the profile load screen's menu events: refuses events the current screen cannot take.
  *
  * kONNEXT gives 0x100 when the card manager's mSelectedDevice fails the memory card's slot-54 check (mpMemCard,
- * cPS2MemCard_IsActionable); kONOPTION gives 0x100 on the load screen (cFEStateProfileLoad::mScreenAction
+ * cPS2MemCard::IsActionable); kONOPTION gives 0x100 on the load screen (cFEStateProfileLoad::mScreenAction
  * kScreenActionLoad) or while the delete button is inactive (+0x220 clear); kONMISC always gives 0x100; everything else
  * gives 0x101. Fills slot +0xA4 (onWidgetMenu) of cFEStateProfileLoad_vtbl.
  *
@@ -491,7 +491,7 @@ INCLUDE_ASM("fe/festateprofile", displayOff__19cFEStateProfileLoad);
  * Resets the profile rows when no card is ready, or hands over to cFEStateProfileLoad::displayOn when one is.
  *
  * When this state's vtable slot 42 (cFEMemCard::displayFileOK) passes and the memory card (the card manager's mpMemCard) passes its
- * slot-53 check (cPS2MemCard_IsAvailable1), it switches the display state to 3 (slot 35, cFEMemCard::triggerDisplayState) and runs
+ * slot-53 check (cPS2MemCard::IsAvailable1), it switches the display state to 3 (slot 35, cFEMemCard::triggerDisplayState) and runs
  * cFEStateProfileLoad::displayOn. Otherwise it resets the six rows "player1" to "player6": slot 25
  * (cUIText::setUseStaticColour for a text) with 0 and setStatic(1). Called by cFEStateProfileLoad::displayStatus and by
  * cFEStateProfileLoad::displayOn when no card is found.
@@ -648,8 +648,8 @@ static inline unsigned short* GetText_K18FD90(char* key)
  * kONPREV (back): unless busy is 1 or state is kDONE, sets +0x1E4, resets the manager (cMCOverlayManager::SetState,
  * kMCOverlay_Idle) when state is kSTART, kCHECKING or kSKIP, and sets state kDONE. kONOPTION: unless busy, in state
  * kDONE, on the load screen or with the delete
- * button inactive (+0x220), and only when the selected device passes the card's slot-54 check (cPS2MemCard_IsActionable): takes
- * the widget's slot as for kONNEXT; in state kCHECKING with a file in it (cPS2MemCard_HasFileName) sets busy and state
+ * button inactive (+0x220), and only when the selected device passes the card's slot-54 check (cPS2MemCard::IsActionable): takes
+ * the widget's slot as for kONNEXT; in state kCHECKING with a file in it (cPS2MemCard::HasFileName) sets busy and state
  * kDELETING, cMCOverlayManager::SetAction(0) and manager state kMCOverlay_DeleteConfirm. kONKEYBOARDCANCEL does
  * nothing.
  * Fills slot +0x9C (onWidgetEvent) of cFEStateProfileLoad_vtbl.

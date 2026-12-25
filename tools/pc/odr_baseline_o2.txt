@@ -2,11 +2,11 @@
 # by the -O0 build's odr_check) and differ at -O2 only by what their unit can inline, each checked by disassembly
 # (round O2B, 2026-12-05; docs/port/O2.md section 8). One per line, the reason after the #.
 #
-# ~cList: ui/uidef.cpp defines cList_destroyList and inlines it into the destructor; the UI units call it.
-_ZN5cListD2Ev             # cList::~cList, ui/uidef inlines cList_destroyList
-# ~cUIGroup: ui/all_in_one_ui.cpp defines cListNode_destroyListNode (retail's out-of-line copy) and inlines it into the
-# member ~cListNode calls (it calls cListNode_removeFromList); ui/uiscreen calls cListNode_destroyListNode.
-_ZN8cUIGroupD2Ev          # cUIGroup::~cUIGroup, ui/all_in_one_ui inlines cListNode_destroyListNode
+# ~cList: ui/uidef.cpp defines destroyList__5cList and inlines it into the destructor; the UI units call it.
+_ZN5cListD2Ev             # cList::~cList, ui/uidef inlines destroyList__5cList
+# ~cUIGroup: ui/all_in_one_ui.cpp defines destroyListNode__9cListNode (retail's out-of-line copy) and inlines it into the
+# member ~cListNode calls (it calls removeFromList__9cListNode); ui/uiscreen calls destroyListNode__9cListNode.
+_ZN8cUIGroupD2Ev          # cUIGroup::~cUIGroup, ui/all_in_one_ui inlines destroyListNode__9cListNode
 # StartLocationMusic__9cSSXAudioiiii (weak at -O2: a sound seam function): the draft test objects (OUT/drafts/test, compiled
 # to try one draft each, never linked) hold different drafts of sound/ssxMusic, so each inlines another set
 # (func_0028F108, func_00289C18); the linked unit's copy is the one with every draft.

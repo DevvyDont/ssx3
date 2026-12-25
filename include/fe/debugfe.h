@@ -337,7 +337,7 @@ struct cDebugLobbyScreen : public cDebugScreen {
                                     //       cMenuSys::~cMenuSys(.., 2); the ctor sets mMenuSys.Font / Input /
                                     //       BoxTexture (0x60 / 0x64 / 0x68) from the debug FE's Font, SSXApp's
                                     //       Inputs[0] and BoxTID; [U] the open-menu stack (MenuDepth, MenuStack):
-                                    //       cMenuSys_pushMenu / popMenu (cDebugLobbyScreen::selectOccupant /
+                                    //       cMenuSys::pushMenu / popMenu (cDebugLobbyScreen::selectOccupant /
                                     //       cDebugLobbyScreen::openChatMenu pop while MenuDepth != 0) / isActive /
                                     //       input / render
     AccountMenu mLoginMenu;         // 0x0070 [R] the "Login Method" menu (Create Account, Login): AccountMenu::AccountMenu(this +

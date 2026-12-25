@@ -5,7 +5,7 @@
 #include "sce/libscf.h"
 
 //100%
-INCLUDE_ASM("util/consoleconfig", cConsoleConfig_setTimeString);
+INCLUDE_ASM("util/consoleconfig", setTimeString__14cConsoleConfigPciiiii);
 #ifdef SKIP_ASM
 extern "C" void sprintf2(char* buf, const char* fmt, ...);
 extern "C" void strncpy1(char* dst, const char* src, int size);
@@ -46,7 +46,7 @@ void cConsoleConfig::setTimeString(char* dst, int size, int hour, int min, int s
 #endif
 
 //100%
-INCLUDE_ASM("util/consoleconfig", cConsoleConfig_setDateString);
+INCLUDE_ASM("util/consoleconfig", setDateString__14cConsoleConfigPciiiii);
 #ifdef SKIP_ASM
 /**
  * Formats a date into @p dst, in one of three orders.
@@ -54,7 +54,7 @@ INCLUDE_ASM("util/consoleconfig", cConsoleConfig_setDateString);
  * kCDate_YYYYMMDD prints "yyyy:mm:dd" (str_pct_04d_pct_02d_pct_02d, year, month, day), kCDate_MMDDYYYY "mm:dd:yyyy" and
  * kCDate_DDMMYYYY "dd:mm:yyyy" (both str_pct_02d_pct_02d_pct_04d). Any other mode copies an uninitialised buffer. The
  * text goes to
- * @p dst through strncpy1(), a bounded copy of 16-bit units, as in cConsoleConfig_setTimeString.
+ * @p dst through strncpy1(), a bounded copy of 16-bit units, as in cConsoleConfig::setTimeString.
  *
  * @param dst  destination buffer
  * @param size  most units strncpy1() copies
@@ -81,12 +81,12 @@ void cConsoleConfig::setDateString(char* dst, int size, int day, int month, int 
 }
 #endif
 //100%
-INCLUDE_ASM("util/consoleconfig", cConsoleConfig_getTime);
+INCLUDE_ASM("util/consoleconfig", getTime__14cConsoleConfigPiN21);
 #ifdef SKIP_ASM
-extern "C" void cConsoleConfig_updateDateTime(cConsoleConfig*);
+extern "C" void updateDateTime__14cConsoleConfig(cConsoleConfig*);
 
 /**
- * Brings the console clock up to date (cConsoleConfig_updateDateTime) and returns the time: hour (+0x8), minute (+0xC) and second
+ * Brings the console clock up to date (cConsoleConfig::updateDateTime) and returns the time: hour (+0x8), minute (+0xC) and second
  * (+0x10).
  *
  * @param hour  receives the hour
@@ -102,10 +102,10 @@ void cConsoleConfig::getTime(int *hour, int *minute, int *second)
 }
 #endif
 //100%
-INCLUDE_ASM("util/consoleconfig", cConsoleConfig_getDate);
+INCLUDE_ASM("util/consoleconfig", getDate__14cConsoleConfigPiN21);
 #ifdef SKIP_ASM
 /**
- * Brings the console clock up to date (cConsoleConfig_updateDateTime) and returns the date: day (+0x1C), month (+0x18) and year
+ * Brings the console clock up to date (cConsoleConfig::updateDateTime) and returns the date: day (+0x1C), month (+0x18) and year
  * (+0x14).
  *
  * @param day  receives the day of the month
@@ -121,7 +121,7 @@ void cConsoleConfig::getDate(int *day, int *month, int *year)
 }
 #endif
 //100%
-INCLUDE_ASM("util/consoleconfig", cConsoleConfig_isLeapYear);
+INCLUDE_ASM("util/consoleconfig", isLeapYear__14cConsoleConfigi);
 #ifdef SKIP_ASM
 /**
  * Tells whether @p year is a Gregorian leap year: divisible by 4, and not by 100 unless also by 400.
@@ -144,7 +144,7 @@ int cConsoleConfig::isLeapYear(int year)
 }
 #endif
 //100%
-INCLUDE_ASM("util/consoleconfig", cConsoleConfig_numberOfDays);
+INCLUDE_ASM("util/consoleconfig", numberOfDays__14cConsoleConfigii);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -168,7 +168,7 @@ int cConsoleConfig::numberOfDays(int month, int year)
 }
 #endif
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("util/consoleconfig", cConsoleConfig_addDaysToDate);
+INCLUDE_ASM("util/consoleconfig", addDaysToDate__14cConsoleConfigPiN21i);
 #ifdef SKIP_ASM
 /**
  * Adds @p count days to the date @p day / @p month / @p year, carrying into the next month and year.
@@ -211,7 +211,7 @@ void cConsoleConfig::addDaysToDate(int* day, int* month, int* year, int count)
 }
 #endif
 //100%
-INCLUDE_ASM("util/consoleconfig", cConsoleConfig_addSecondsToTime);
+INCLUDE_ASM("util/consoleconfig", addSecondsToTime__14cConsoleConfigPiN21i);
 #ifdef SKIP_ASM
 /**
  * Adds @p add seconds to the time @p hour : @p min : @p sec and returns the whole days that overflowed.
@@ -241,15 +241,15 @@ int cConsoleConfig::addSecondsToTime(int* sec, int* min, int* hour, int add)
 }
 #endif
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("util/consoleconfig", cConsoleConfig_updateDateTime);
+INCLUDE_ASM("util/consoleconfig", updateDateTime__14cConsoleConfig);
 #ifdef SKIP_ASM
 /**
  * Advances the console clock by the whole seconds elapsed since the last advance.
  *
  * The elapsed seconds are (SSXApp + 0x18, the current tick - the start tick +0x20) / SSXApp + 0x10 (ticks per second).
  * When at least one has passed it sets the start tick to now (so the sub-second remainder is dropped and the clock
- * slowly falls behind), adds them to second/minute/hour (cConsoleConfig_addSecondsToTime on +0x10/+0xC/+0x8) and adds the carried days to
- * day/month/year (cConsoleConfig_addDaysToDate on +0x1C/+0x18/+0x14).
+ * slowly falls behind), adds them to second/minute/hour (cConsoleConfig::addSecondsToTime on +0x10/+0xC/+0x8) and adds the carried days to
+ * day/month/year (cConsoleConfig::addDaysToDate on +0x1C/+0x18/+0x14).
  */
 void cConsoleConfig::updateDateTime()
 {
@@ -270,7 +270,7 @@ void cConsoleConfig::updateDateTime()
 #endif
 
 //100%
-INCLUDE_ASM("util/consoleconfig", cConsoleConfig_construct);
+INCLUDE_ASM("util/consoleconfig", construct__14cConsoleConfig);
 #ifdef SKIP_ASM
 /**
  * Allocates and constructs the console configuration object.
@@ -287,7 +287,7 @@ cConsoleConfig* cConsoleConfig::construct()
 #endif
 
 //100%
-INCLUDE_ASM("util/consoleconfig", cPS2ConsoleConfig_cPS2ConsoleConfig);
+INCLUDE_ASM("util/consoleconfig", __17cPS2ConsoleConfig);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern "C" int sceCdReadClock(unsigned char* clock);

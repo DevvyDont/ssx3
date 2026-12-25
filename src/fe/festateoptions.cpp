@@ -2616,7 +2616,7 @@ INCLUDE_ASM("fe/festateoptions", onWidgetMenu__27cFEStateOptionsDeviceSelectP7cU
  * Answers the device select menu's events: refuses accepting on an unusable memory card.
  *
  * kONNEXT and kONOPTION give 0x100 when the selected device (the card manager's mSelectedDevice) fails the memory
- * card's slot-54 check (mpMemCard vtable, cPS2MemCard_IsActionable for a cPS2MemCard); kONMISC always gives 0x100;
+ * card's slot-54 check (mpMemCard vtable, cPS2MemCard::IsActionable for a cPS2MemCard); kONMISC always gives 0x100;
  * everything else gives 0x101. The extra event-8 test on a save screen (+0x22C) returns 0x101 early for a usable card,
  * the same result as falling through. Fills slot +0xA4 (onWidgetMenu) of cFEStateOptionsDeviceSelect_vtbl.
  *
@@ -2658,7 +2658,7 @@ extern "C" void SetAction__17cMCOverlayManager23tMCOverlayManagerAction(void* ap
  * from the widget (mMiscData) into mSlot and the card manager's mFileCursor. In mode 2 on a save screen
  * (mIsSaveScreen) it starts a save of file type 2 (cMCOverlayManager::writeSetFileType with profile -1), sets
  * mIsSavePressed, busy and state 3 and calls displayStatusPopup (virtual slot 47: the status popup with the
- * manager's message). Otherwise a slot holding a file (cPS2MemCard_HasFileName through mpMemCard) starts a load
+ * manager's message). Otherwise a slot holding a file (cPS2MemCard::HasFileName through mpMemCard) starts a load
  * (cMCOverlayManager::readSetFileType, file type 0 in mode 1, else 2) and calls confirmLoad (slot 44); an empty slot
  * calls displayStatusPopup.
  *
@@ -2666,8 +2666,8 @@ extern "C" void SetAction__17cMCOverlayManager23tMCOverlayManagerAction(void* ap
  * manager (cMCOverlayManager::SetState, state 0) when state is kSTART, kCHECKING or kSKIP, and sets state kDONE.
  *
  * kONOPTION: on a save screen, not busy and not in state kDONE, with the selected device passing the card's slot-54
- * check (cPS2MemCard_IsActionable), takes the widget's slot as for kONNEXT; in state kCHECKING with a file in that slot
- * it sets busy and state kDELETING, cMCOverlayManager::SetAction(0) and the manager state 0x18.
+ * check (cPS2MemCard::IsActionable), takes the widget's slot as for kONNEXT; in state kCHECKING with a file in that
+ * slot it sets busy and state kDELETING, cMCOverlayManager::SetAction(0) and the manager state 0x18.
  *
  * @param widget  the widget that sent the event (its mMiscData is the slot index)
  * @param event  the widget event
@@ -2885,14 +2885,14 @@ extern "C" void GetDeviceDisplayString__17cMCOverlayManageriPc(void* mgr, int de
  * Refreshes the device select screen's memory-card panel: the device label, the slot entries and the device arrows.
  *
  * When this state's vtable slot 42 (cFEMemCard::displayFileOK) passes: with no card found (mpMemCard slot 53,
- * cPS2MemCard_IsAvailable1) it shows the no-cards message (cFEMemCard::callbackDisplayNoCards), otherwise it switches
+ * cPS2MemCard::IsAvailable1) it shows the no-cards message (cFEMemCard::callbackDisplayNoCards), otherwise it switches
  * the display state to 3 (slot 35, cFEMemCard::triggerDisplayState) unless mScreenStatus is 3 already. If slot 42
  * still passes it highlights a menu entry (slot 43, cFEMemCard::setMenuHighlight), puts the label of the card
  * manager's mSelectedDevice (cMCOverlayManager::GetDeviceDisplayString) in "Memory card text", stores that device in
  * mLastSelectedDevice and hides "1percentage".
  *
  * Then for entries 1 to 4 (only entry 1 unless mType is 1) it sets the "%dmemory card" text to the card's title
- * string for file slot i - 1 (mpMemCard slot 14, cPS2MemCard_GetTitleString) and makes the entry selectable
+ * string for file slot i - 1 (mpMemCard slot 14, cPS2MemCard::GetTitleString) and makes the entry selectable
  * (setStatic(0) and slot 25, cUIText::setUseStaticColour(0)) or static (both 1): an empty, enabled slot on a usable
  * card (slots 67 and 66 false, slot 55 true) is static in mType 1, and on a save screen (mIsSaveScreen) only the
  * first one is selectable; any other slot is selectable when the selected device passes slot 54 and the slot is not

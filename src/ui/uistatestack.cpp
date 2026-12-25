@@ -9,7 +9,7 @@
 #ifdef SKIP_ASM
 struct cList;
 struct cListNode;
-cListNode* cList_first(cList*) __asm__("cList_first__FP5cList");
+cListNode* cList_first(cList*) __asm__("first__5cList");
 #endif
 
 //100%
@@ -539,7 +539,7 @@ void cUIStateStack::pushCheck(cUIState* pPushState)
 INCLUDE_ASM("ui/uistatestack", popToFloor__13cUIStateStack);
 #ifdef SKIP_ASM
 struct cList;
-void* cList_first_2(cList*) __asm__("cList_first__FP5cList");
+void* cList_first_2(cList*) __asm__("first__5cList");
 
 static inline void setMode(cUIState* state, int mode) { state->mAttrBits.mMode = mode; }
 
@@ -726,7 +726,7 @@ static inline void setEnabled(cUIState* state, int v) { state->mAttrBits.mEnable
 /**
  * Marks every state on a UI state list for removal.
  *
- * Walks the list from cList_first to the sentinel and, in each state's mAttrState (+0x1C), sets mMode to 7 and
+ * Walks the list from cList::first to the sentinel and, in each state's mAttrState (+0x1C), sets mMode to 7 and
  * mPendingDelete and mEnabled to 1. Callers pass the UI engine's state stack (+0x18).
  *
  */

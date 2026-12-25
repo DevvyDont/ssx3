@@ -167,7 +167,7 @@ static inline cUIText* getObj_ECA0(cUIState* self, char* name)
  * (cFEMemCard::triggerDisplayState) unless already there. When slot 42 still holds, it re-highlights the menu
  * (cFEMemCard::setMenuHighlight), writes the selected device's label into "Memory_card_info" and the free-space text
  * into "1percentage_b" (then hidden), and looks up kT_MEMEmpty_b without using it. "1memory_card_b" gets file slot 0's
- * title (cPS2MemCard_GetTitleString, through +0x230) and is live when empty on a formatted card, or when it holds a
+ * title (cPS2MemCard::GetTitleString, through +0x230) and is live when empty on a formatted card, or when it holds a
  * save on a usable device and is not disabled; otherwise static (setStatic(1), slot 25 cUIText::setUseStaticColour 1).
  * The device arrows follow cFEMemCard::checkNextAvailableDevice. Outside display state 3 (+0x214) the slot ends up
  * static with the normal colour.
@@ -312,7 +312,7 @@ INCLUDE_ASM("fe/ovstatesaveoptions", onWidgetEvent__20cOVState_SAVEOPTIONSP8cUIT
  * mIsSavePressed (+0x1DC) and mState 3 (kSAVING). kONPREV (back) sets mIsCancelPressed (+0x1E4), resets the manager
  * to state 0 (vtable slot 1, cMCOverlayManager::SetState) when mState is kSTART, kCHECKING or kSKIP, and sets mState
  * kDONE. kONOPTION, on a usable device (mpMemCard slot 54) in mState kCHECKING for a slot holding a save
- * (cPS2MemCard_HasFileName): mIsProcessing, mState kDELETING,
+ * (cPS2MemCard::HasFileName): mIsProcessing, mState kDELETING,
  * cMCOverlayManager::SetAction(0) and manager state 0x18 (On Tour kMCOverlay_DeleteConfirm).
  *
  * @param msg  the widget the event is for (its mMiscData is the file slot)

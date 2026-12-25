@@ -4,7 +4,7 @@
 #include "util/list.h"
 
 //100%
-INCLUDE_ASM("ui/uidef", cListNode_isSentinel__FP9cListNode);
+INCLUDE_ASM("ui/uidef", isSentinel__9cListNode);
 #ifdef SKIP_ASM
 /**
  * Tells whether a list node is an end marker, i.e. links to itself in either direction.
@@ -18,7 +18,7 @@ bool cListNode::isSentinel()
 #endif
 
 //100%
-INCLUDE_ASM("ui/uidef", cListNode_removeFromList);
+INCLUDE_ASM("ui/uidef", removeFromList__9cListNode);
 #ifdef SKIP_ASM
 /**
  * Unlinks the node from its neighbours and leaves it linked only to itself.
@@ -50,7 +50,7 @@ void cListNode::removeFromList()
 #endif
 
 //100%
-INCLUDE_ASM("ui/uidef", cListNode_traverseFlat);
+INCLUDE_ASM("ui/uidef", traverseFlat__9cListNodeP13cListOperator);
 #ifdef SKIP_ASM
 /**
  * Applies a list operator to this single node.
@@ -67,7 +67,7 @@ void* cListNode::traverseFlat(cListOperator* pOperator)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uidef", cListNode_traverseRecurse);
+INCLUDE_ASM("ui/uidef", traverseRecurse__9cListNodeP13cListOperator);
 #ifdef SKIP_ASM
 /**
  * Applies a list operator to this node and its children; a plain node has none.
@@ -90,7 +90,7 @@ INCLUDE_ASM("ui/uidef", cList_cList);
  * Constructs an empty intrusive list.
  *
  * Points the list's own node links at itself, sets cList_vtbl at +0x18 and cListNode_vtbl at +0x8 and +0x14, links the
- * sentinel node at +0xC to itself and calls cList_clear__FPv to empty the list.
+ * sentinel node at +0xC to itself and calls cList::clear to empty the list.
  *
  * @return this
  */
@@ -120,7 +120,7 @@ cList::cList()
 #endif
 
 //100%
-INCLUDE_ASM("ui/uidef", cList_first__FP5cList);
+INCLUDE_ASM("ui/uidef", first__5cList);
 #ifdef SKIP_ASM
 /**
  * Returns the list's first node.
@@ -135,7 +135,7 @@ cListNode* cList::first()
 #endif
 
 //100%
-INCLUDE_ASM("ui/uidef", cList_last);
+INCLUDE_ASM("ui/uidef", last__5cList);
 #ifdef SKIP_ASM
 /**
  * Returns the last node of a list: the end sentinel's mpPrev (mEnd.mpPrev, +0xC), or 0 when that node's mpPrev points
@@ -151,12 +151,12 @@ int * cList::last()
 #endif
 
 //100%
-INCLUDE_ASM("ui/uidef", cList_getByIndex);
+INCLUDE_ASM("ui/uidef", getByIndex__5cListi);
 #ifdef SKIP_ASM
 /**
  * Returns the list node at a given position.
  *
- * Starts at cList_first and follows the next links @p count times, stopping early at a null node or the sentinel.
+ * Starts at cList::first and follows the next links @p count times, stopping early at a null node or the sentinel.
  *
  * @param count  zero-based position (On Tour index)
  * @return the node, or 0 when it is null or the sentinel (the list is shorter)
@@ -194,13 +194,13 @@ extern "C" int func_003978E8(void) {
 #endif
 
 //100%
-INCLUDE_ASM("ui/uidef", cList_addToFront__FP5cListP9cListNode);
+INCLUDE_ASM("ui/uidef", addToFront__5cListP9cListNode);
 #ifdef SKIP_ASM
 /**
  * Links a node in at the head of the list and makes it the first node (list->mStart.mpNext).
  *
  * Sets newNode->next to the old head, newNode->prev to the old head's prev, and the old head's prev to newNode.
- * In this list, next links run from the head towards the tail (cList_size() walks them).
+ * In this list, next links run from the head towards the tail (cList::size() walks them).
  *
  * @param newNode  node to insert
  */
@@ -215,7 +215,7 @@ void cList::addToFront(cListNode* newNode)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uidef", cList_addToEnd__FP5cListP9cListNode);
+INCLUDE_ASM("ui/uidef", addToEnd__5cListP9cListNode);
 #ifdef SKIP_ASM
 /**
  * Links a node in at the tail of the list and makes it the last node (list->mEnd.mpPrev).
@@ -236,7 +236,7 @@ void cList::addToEnd(cListNode* newNode)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uidef", cList_clear__FPv);
+INCLUDE_ASM("ui/uidef", clear__5cList);
 #ifdef SKIP_ASM
 /**
  * Resets a list to empty without destroying its nodes.
@@ -255,13 +255,13 @@ void cList::clear()
 #endif
 
 //100%
-INCLUDE_ASM("ui/uidef", cList_destroyList);
+INCLUDE_ASM("ui/uidef", destroyList__5cList);
 #ifdef SKIP_ASM
 /**
  * Deletes every node in the list through its virtual destructor, then resets the list to empty.
  *
  * Walks from the head (+0x4) along the next links up to the self-linked end node, deleting each node
- * (its virtual destructor), then relinks the empty list (cList_clear). The null check on each
+ * (its virtual destructor), then relinks the empty list (cList::clear). The null check on each
  * node comes after its next link has been read.
  */
 void cList::destroyList()
@@ -277,7 +277,7 @@ void cList::destroyList()
 #endif
 
 //100%
-INCLUDE_ASM("ui/uidef", cList_size);
+INCLUDE_ASM("ui/uidef", size__5cList);
 #ifdef SKIP_ASM
 /**
  * Counts the nodes in the list.
@@ -299,7 +299,7 @@ int cList::size()
 #endif
 
 //100%
-INCLUDE_ASM("ui/uidef", cList_traverseFlat);
+INCLUDE_ASM("ui/uidef", traverseFlat__5cListP13cListOperator);
 #ifdef SKIP_ASM
 /**
  * Applies an operator to each node of the list, without visiting sub-lists, until one returns nonzero.
@@ -326,12 +326,12 @@ void* cList::traverseFlat(cListOperator* pOperator)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uidef", cList_traverseRecurse);
+INCLUDE_ASM("ui/uidef", traverseRecurse__5cListP13cListOperator);
 #ifdef SKIP_ASM
 /**
  * Applies an operator to each node of the list and its sub-lists, until one returns nonzero.
  *
- * The same walk as cList_traverseFlat, calling each node's traverseRecurse (the recursive form) instead.
+ * The same walk as cList::traverseFlat, calling each node's traverseRecurse (the recursive form) instead.
  *
  * @param pOperator  the operator to apply (On Tour cListOperator* pOperator)
  * @return the first non-null node result, or 0

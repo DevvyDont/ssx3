@@ -62,8 +62,8 @@ struct cUITextScroll : public cUIThing {
     char mInputMap[4];               // 0x088 [O]; [R] cUITextScroll::setInputMap (called by the ctor) fills the four bytes; [U] onInput
                                      //       cUITextScroll::onInput (lb 0x88 / 0x89)
     cList mList;                     // 0x08C [O] the text lines' child objects (util/list.h); [R] ctor cList_cList on
-                                     //       this + 0x8C, dtor cUITextScroll__cUITextScroll (cList_destroyList, vptrs 0xA4 / 0xA0 / 0x94);
-                                     //       createObjectByStruct adds the record's children (cList_addToEnd on o + 0x8C);
+                                     //       this + 0x8C, dtor cUITextScroll__cUITextScroll (cList::destroyList, vptrs 0xA4 / 0xA0 / 0x94);
+                                     //       createObjectByStruct adds the record's children (cList::addToEnd on o + 0x8C);
                                      //       [U] cUITextScroll::first..cUITextScroll::addToEnd (first/last/getByIndex/addToFront/addToEnd)
     tARGB mSelectedColour;           // 0x0A8 [O]; [U] cUITextScroll::setSelectedColour (set, ldl/ldr), render2D cUITextScroll::render2D
     cUIThing* mpScrollBar;           // 0x0B8 [O] cUIScrollBar*; [R] = 0; [U] cUITextScroll::setScrollBar setScrollBar (sw); render2D

@@ -4,7 +4,7 @@
 
 // cConsoleConfig: the console's system settings and clock - the OSD date/time format, the wall clock (hour .. day,
 // advanced from the app timer by updateDateTime), the TV aspect, digital sound out, the sound mode and the system
-// language. One object, made by the static cConsoleConfig::construct (cConsoleConfig_construct:
+// language. One object, made by the static cConsoleConfig::construct (cConsoleConfig::construct:
 // `cMemMan_alloc(0x38, "cPS2ConsoleConfig", 0, 0)` + the cPS2ConsoleConfig ctor) and kept as SSXApp->ConsoleConfig
 // (0x9C, main/ssxapp.h). cPS2ConsoleConfig (below) is the PS2 implementation: its ctor fills every member from
 // sceScf* / sceCdReadClock and adds no members.
@@ -12,14 +12,14 @@
 // (z:/main/game/source/util/all_in_one_util.cpp), and retail keeps the methods in unit util/consoleconfig
 // (0x002C6F78..0x002C7478) and the destructors in seg/seg_1D3510, so the header goes under util/.
 //
-// Size 0x38: [R] cConsoleConfig_construct allocates 0x38; [O] On Tour cConsoleConfig and cPSPConsoleConfig are 0x38.
+// Size 0x38: [R] cConsoleConfig::construct allocates 0x38; [O] On Tour cConsoleConfig and cPSPConsoleConfig are 0x38.
 // Base classes: none. cConsoleConfig declares the first virtual (its destructor: vtable cConsoleConfig_vtbl, 1 slot =
 // cConsoleConfig__cConsoleConfig), so its vptr follows its data (g++ 2.95): 0x34.
 //
 // Real C++ classes (`#pragma interface`: no unit emits their vtables; the equates bind g++'s names to the retail
 // tables). Evidence tags:
-//   [R] the constructor cPS2ConsoleConfig_cPS2ConsoleConfig (src/util/consoleconfig.cpp: stores every word 0x00..0x34),
-//       the destructors _$_17cPS2ConsoleConfig / cConsoleConfig__cConsoleConfig (store the vtable at
+//   [R] the constructor cPS2ConsoleConfig::cPS2ConsoleConfig (src/util/consoleconfig.cpp: stores every word
+//       0x00..0x34), the destructors _$_17cPS2ConsoleConfig / cConsoleConfig__cConsoleConfig (store the vtable at
 //       0x34) and the 0x38 allocation;
 //   [U] how retail code uses the field (getTime / getDate / updateDateTime; cBEOptionInterface::defaultGame reads
 //       SSXApp->ConsoleConfig + 0x24);
@@ -78,25 +78,22 @@ struct cConsoleConfig {
     //       destructors); slot 1 = destructor
 
     // [O] static cConsoleConfig* construct() (cMemMan_alloc + the cPS2ConsoleConfig ctor).
-    static cConsoleConfig* construct() __asm__("cConsoleConfig_construct");
+    static cConsoleConfig* construct();
     // [O] cConsoleConfig() and ~cConsoleConfig() (On Tour's ctor is inline). The destructor is inline here: [R]
     // ~cPS2ConsoleConfig stores cConsoleConfig_vtbl itself; retail's out-of-line copy cConsoleConfig__cConsoleConfig
     // (util/all_in_one_util) stays a C function.
     cConsoleConfig() {}
     virtual ~cConsoleConfig() {}    // 1
 
-    // Methods bound to their retail symbols by asm labels.
-    void setTimeString(char* dst, int size, int hour, int min, int sec, int mode)
-        __asm__("cConsoleConfig_setTimeString");
-    void setDateString(char* dst, int size, int day, int month, int year, int mode)
-        __asm__("cConsoleConfig_setDateString");
-    void getTime(int *hour, int *minute, int *second) __asm__("cConsoleConfig_getTime");
-    void getDate(int *day, int *month, int *year) __asm__("cConsoleConfig_getDate");
-    int isLeapYear(int year) __asm__("cConsoleConfig_isLeapYear");
-    int numberOfDays(int month, int year) __asm__("cConsoleConfig_numberOfDays");
-    void addDaysToDate(int* day, int* month, int* year, int count) __asm__("cConsoleConfig_addDaysToDate");
-    int addSecondsToTime(int* sec, int* min, int* hour, int add) __asm__("cConsoleConfig_addSecondsToTime");
-    void updateDateTime() __asm__("cConsoleConfig_updateDateTime");
+    void setTimeString(char* dst, int size, int hour, int min, int sec, int mode);
+    void setDateString(char* dst, int size, int day, int month, int year, int mode);
+    void getTime(int *hour, int *minute, int *second);
+    void getDate(int *day, int *month, int *year);
+    int isLeapYear(int year);
+    int numberOfDays(int month, int year);
+    void addDaysToDate(int* day, int* month, int* year, int count);
+    int addSecondsToTime(int* sec, int* min, int* hour, int add);
+    void updateDateTime();
 };
 
 CHECK_OFFSET(cConsoleConfig, mDateFormat, 0x00);
@@ -123,8 +120,7 @@ struct cPS2ConsoleConfig : public cConsoleConfig {
     // m_bDigitalOut for kSpdifOn and clears it for kSpdifOff or anything else.
     enum eSpdif { kSpdifOn = 0, kSpdifOff = 1 };
 
-    // Methods bound to their retail symbols by asm labels.
-    cPS2ConsoleConfig() __asm__("cPS2ConsoleConfig_cPS2ConsoleConfig");
+    cPS2ConsoleConfig();
     ~cPS2ConsoleConfig();           // 1 (_$_17cPS2ConsoleConfig)
 };
 RETAIL_VTABLE_ALIAS("_vt$17cPS2ConsoleConfig", "cPS2ConsoleConfig_vtbl")

@@ -122,14 +122,14 @@ INCLUDE_ASM("fe/debuglobbymenus", __18AccountDetailsMenuRCP17cDebugLobbyScreenPC
 #ifdef SKIP_ASM
 struct cNullMenuItem;
 struct cSpaceMenuItem;
-void* cMenu_cMenu(void* self) __asm__("cMenu_cMenu__FPv");
+void* cMenu_cMenu(void* self) __asm__("__5cMenu");
 cNullMenuItem* cNullMenuItem_cNullMenuItem(cNullMenuItem* self, void* text)
-    __asm__("cNullMenuItem_cNullMenuItem__FP13cNullMenuItemPv");
+    __asm__("__13cNullMenuItemPCc");
 cSpaceMenuItem* cSpaceMenuItem_cSpaceMenuItem(cSpaceMenuItem* self, void* text)
-    __asm__("cSpaceMenuItem_cSpaceMenuItem__FP14cSpaceMenuItemPv");
-extern "C" void* cTextMenuItem_cTextMenuItem(void* self, void* a1, const char* name);
-extern "C" void* cCommandMenuItem_cCommandMenuItem2(void* self, int a1, void* a2, int a3);
-extern "C" void* cPopMenuItem_cPopMenuItem(void* self, void* text);
+    __asm__("__14cSpaceMenuItemi");
+extern "C" void* __13cTextMenuItemPCcT1(void* self, void* a1, const char* name);
+extern "C" void* __16cCommandMenuItemiPCci(void* self, int a1, void* a2, int a3);
+extern "C" void* __12cPopMenuItemPCc(void* self, void* text);
 extern char str_Create_Account[];
 extern char str_Login_Name[];
 extern char str_Password[];
@@ -184,7 +184,7 @@ static inline void copyName_1DA7E8(char* dst, const char* src)
  * Constructs the debug "Login" menu: the same items as AccountDetailsMenu::AccountDetailsMenu ("Create Account" title, "Login Name", "Password",
  * an action item, "Cancel") with the Login vtable.
  *
- * Runs cMenu_cMenu(), stores vtable AccountDetailsMenu1_vtbl (onCommand AccountLoginMenu::onCommand, which logs in with the typed name and
+ * Runs cMenu::cMenu(), stores vtable AccountDetailsMenu1_vtbl (onCommand AccountLoginMenu::onCommand, which logs in with the typed name and
  * password) and the owner from @p vinfo at +0x130, builds and adds the six items, and pre-fills the name and password
  * entries (+0x180, +0x1AC) with up to 15 characters of SSXApp's UserName and Password. The title is "Create Account"
  * here too (likely a copy-paste slip; AccountMenu::AccountMenu labels the sub-menu "Login").
@@ -200,10 +200,10 @@ void* AccountDetailsMenu::AccountDetailsMenu1(void* vinfo, void* actionLabel)
     mScreen = (cDebugLobbyScreen*)(*(int*)vinfo);
     cNullMenuItem_cNullMenuItem((cNullMenuItem*)(&mTitleItem), str_Create_Account);
     cSpaceMenuItem_cSpaceMenuItem((cSpaceMenuItem*)(&mSpaceItem), (void*)10);
-    cTextMenuItem_cTextMenuItem(&mLoginNameItem, str_Login_Name, str_empty_d);
-    cTextMenuItem_cTextMenuItem(&mPasswordItem, str_Password, str_empty_d);
-    cCommandMenuItem_cCommandMenuItem2(&mActionItem, 0, actionLabel, 0);
-    cPopMenuItem_cPopMenuItem(&mCancelItem, str_Cancel);
+    __13cTextMenuItemPCcT1(&mLoginNameItem, str_Login_Name, str_empty_d);
+    __13cTextMenuItemPCcT1(&mPasswordItem, str_Password, str_empty_d);
+    __16cCommandMenuItemiPCci(&mActionItem, 0, actionLabel, 0);
+    __12cPopMenuItemPCc(&mCancelItem, str_Cancel);
     addItem(&mTitleItem, -1);
     addItem(&mSpaceItem, -1);
     addItem(&mLoginNameItem, -1);
@@ -429,7 +429,7 @@ ChatMenu::ChatMenu(cDebugLobbyScreen* const& screen)
 }
 #endif
 
-void* cMenu_cMenu(void* self) __asm__("cMenu_cMenu__FPv");
+void* cMenu_cMenu(void* self) __asm__("__5cMenu");
 
 //100%
 INCLUDE_ASM("fe/debuglobbymenus", ChallengeResponseMenu_ChallengeResponseMenu);
@@ -438,11 +438,11 @@ struct cNullMenuItem;
 struct cSpaceMenuItem;
 
 extern "C" void cCommandMenuItem_cCommandMenuItem2_2(char*, int, const char*, int)
-    __asm__("cCommandMenuItem_cCommandMenuItem2");
+    __asm__("__16cCommandMenuItemiPCci");
 void cNullMenuItem_cNullMenuItem_2(cNullMenuItem* self, void* label)
-    __asm__("cNullMenuItem_cNullMenuItem__FP13cNullMenuItemPv");
+    __asm__("__13cNullMenuItemPCc");
 void cSpaceMenuItem_cSpaceMenuItem_2(cSpaceMenuItem* self, void* height)
-    __asm__("cSpaceMenuItem_cSpaceMenuItem__FP14cSpaceMenuItemPv");
+    __asm__("__14cSpaceMenuItemi");
 
 extern char str_You_ve_been_Challenged[];
 extern char str_by[];
@@ -549,7 +549,7 @@ static inline void setPersonaCaption(cCommandMenuItem* item, const char* name)
  * Fills the debug "Delete Persona" menu with every persona except the first.
  *
  * For each persona i from 1 to LobbyMan::mNumPersonas - 1 it uses command item i - 1 (mPersonaItems, 0x24 bytes each
- * from +0x168): the item's Caption becomes mPersonas[i], the item is activated (cMenuItem_activate with 1) and its ID
+ * from +0x168): the item's Caption becomes mPersonas[i], the item is activated (cMenuItem::activate with 1) and its ID
  * is set to i. The remaining items up to 4 are deactivated. Persona 0 is never offered for deletion.
  *
  * The object is the Delete Persona menu (built by DeletePersonaMenu::DeletePersonaMenu).
@@ -581,7 +581,7 @@ INCLUDE_ASM("fe/debuglobbymenus", setpersonas__11PersonaMenuP8LobbyMan);
  * Fills the debug "Select Persona" menu from the lobby manager's persona list.
  *
  * For each of LobbyMan::mNumPersonas personas, the command item at +0x518 + i * 0x24 gets the persona name as its
- * caption, is activated (cMenuItem_activate) and gets ID i; the remaining items up to 4 are deactivated. It then refreshes
+ * caption, is activated (cMenuItem::activate) and gets ID i; the remaining items up to 4 are deactivated. It then refreshes
  * the Delete Persona submenu at +0x2E8 (DeletePersonaMenu::setpersonas), enables the "Delete Persona" item (+0x5C4) only when there are
  * at least 2 personas, and the "Create Persona" item (+0x5A8) only while there are fewer than 4.
  *

@@ -42,10 +42,10 @@ struct cDebugLobbyScreen;
 // ContinueMenu::ContinueMenu (fe/debugfe), dtor ContinueMenu__ContinueMenu (slot 1). cDebugLobbyScreen +0x604.
 
 struct ContinueMenu : cMenu {
-    // inherited from cMenu (util/menu.h, 0x000-0x12F): NumItems, FocusItem, TopItem, Items (cMenu_addItem
+    // inherited from cMenu (util/menu.h, 0x000-0x12F): NumItems, FocusItem, TopItem, Items (cMenu::addItem
     //   appends each row below), MenuSys, DrawLayer; the vptr 0x12C [R] ContinueMenu::ContinueMenu stores
     //   ContinueMenu_vtbl
-    cPopMenuItem mContinueItem;      // 0x130 [R] ctor cPopMenuItem_cPopMenuItem(this + 0x130, "Continue");
+    cPopMenuItem mContinueItem;      // 0x130 [R] ctor cPopMenuItem::cPopMenuItem(this + 0x130, "Continue");
                                      //       ContinueMenu__ContinueMenu destroys it
 
     ContinueMenu();
@@ -61,23 +61,23 @@ RETAIL_VTABLE_ALIAS("_vt$12ContinueMenu", "ContinueMenu_vtbl")
 // AccountLoginMenu::onCommand, dtor AccountDetailsMenu__AccountDetailsMenu1). AccountMenu embeds one of each at 0x130 / 0x32C.
 
 struct AccountDetailsMenu : cMenu {
-    // inherited from cMenu (util/menu.h, 0x000-0x12F): NumItems, FocusItem, TopItem, Items (cMenu_addItem
+    // inherited from cMenu (util/menu.h, 0x000-0x12F): NumItems, FocusItem, TopItem, Items (cMenu::addItem
     //   appends each row below), MenuSys, DrawLayer; the vptr 0x12C [R] ctors store AccountDetailsMenu_vtbl
     //   (OnCreate) / AccountDetailsMenu1_vtbl (OnLogin)
     cDebugLobbyScreen* mScreen;      // 0x130 [R] ctor stores the first word of its functor argument (preview template
                                      //       argument cDebugLobbyScreen::OnCreate / OnLogin: the owning screen); [U]
                                      //       onCommand passes it to cDebugLobbyScreen::createAccount / cDebugLobbyScreen::login
-    cNullMenuItem mTitleItem;        // 0x134 [R] ctor cNullMenuItem_cNullMenuItem(this + 0x134, title ("Create Account"
-                                     //       / "Login")); destroyed by the dtor
-    cSpaceMenuItem mSpaceItem;       // 0x150 [R] ctor cSpaceMenuItem_cSpaceMenuItem(this + 0x150, h); destroyed by the
+    cNullMenuItem mTitleItem;        // 0x134 [R] ctor cNullMenuItem::cNullMenuItem(this + 0x134, title ("Create
+                                     //       Account" / "Login")); destroyed by the dtor
+    cSpaceMenuItem mSpaceItem;       // 0x150 [R] ctor cSpaceMenuItem::cSpaceMenuItem(this + 0x150, h); destroyed by the
                                      //       dtor
-    cTextMenuItem mLoginNameItem;    // 0x168 [R] ctor cTextMenuItem_cTextMenuItem(this + 0x168, "Login Name");
+    cTextMenuItem mLoginNameItem;    // 0x168 [R] ctor cTextMenuItem::cTextMenuItem(this + 0x168, "Login Name");
                                      //       destroyed by the dtor [U] onCommand passes its Text (this + 0x180)
-    cTextMenuItem mPasswordItem;     // 0x194 [R] ctor cTextMenuItem_cTextMenuItem(this + 0x194, "Password"); destroyed
+    cTextMenuItem mPasswordItem;     // 0x194 [R] ctor cTextMenuItem::cTextMenuItem(this + 0x194, "Password"); destroyed
                                      //       by the dtor [U] onCommand passes its Text (this + 0x1AC)
-    cCommandMenuItem mActionItem;    // 0x1C0 [R] ctor cCommandMenuItem_cCommandMenuItem2 (the action row); destroyed by
+    cCommandMenuItem mActionItem;    // 0x1C0 [R] ctor cCommandMenuItem::cCommandMenuItem (the action row); destroyed by
                                      //       the dtor
-    cPopMenuItem mCancelItem;        // 0x1E4 [R] ctor cPopMenuItem_cPopMenuItem(this + 0x1E4, "Cancel"); destroyed by
+    cPopMenuItem mCancelItem;        // 0x1E4 [R] ctor cPopMenuItem::cPopMenuItem(this + 0x1E4, "Cancel"); destroyed by
                                      //       the dtor
 
     // Methods bound to their retail symbols by asm labels.
@@ -127,20 +127,20 @@ RETAIL_VTABLE_ALIAS("_vt$16AccountLoginMenu", "AccountDetailsMenu1_vtbl")
 // AccountMenu__AccountMenu (it inlines both AccountDetailsMenu destructors). cDebugLobbyScreen +0x070 (mLoginMenu).
 
 struct AccountMenu : cMenu {
-    // inherited from cMenu (util/menu.h, 0x000-0x12F): NumItems, FocusItem, TopItem, Items (cMenu_addItem
+    // inherited from cMenu (util/menu.h, 0x000-0x12F): NumItems, FocusItem, TopItem, Items (cMenu::addItem
     //   appends each row below), MenuSys, DrawLayer; the vptr 0x12C [R] AccountMenu::AccountMenu stores
     //   AccountMenu_vtbl
     AccountDetailsMenu mCreateAccountMenu; // 0x130 [R] ctor AccountDetailsMenu::AccountDetailsMenu(this + 0x130,
                                      //       functor, "Create Account"); dtor destroys its rows
     AccountLoginMenu mLoginMenu;     // 0x32C [R] ctor AccountDetailsMenu_AccountDetailsMenu1(this + 0x32C, functor,
                                      //       "Login"); dtor destroys its rows
-    cNullMenuItem mTitleItem;        // 0x528 [R] ctor cNullMenuItem_cNullMenuItem(this + 0x528, "Login Method");
+    cNullMenuItem mTitleItem;        // 0x528 [R] ctor cNullMenuItem::cNullMenuItem(this + 0x528, "Login Method");
                                      //       destroyed by the dtor
-    cSpaceMenuItem mSpaceItem;       // 0x544 [R] ctor cSpaceMenuItem_cSpaceMenuItem(this + 0x544, h); destroyed by the
+    cSpaceMenuItem mSpaceItem;       // 0x544 [R] ctor cSpaceMenuItem::cSpaceMenuItem(this + 0x544, h); destroyed by the
                                      //       dtor
-    cSubMenuItem mCreateAccountItem; // 0x55C [R] ctor cSubMenuItem_cSubMenuItem(this + 0x55C, "Create Account", this +
+    cSubMenuItem mCreateAccountItem; // 0x55C [R] ctor cSubMenuItem::cSubMenuItem(this + 0x55C, "Create Account", this +
                                      //       0x130); destroyed by the dtor
-    cSubMenuItem mLoginItem;         // 0x578 [R] ctor cSubMenuItem_cSubMenuItem(this + 0x578, "Login", this + 0x32C);
+    cSubMenuItem mLoginItem;         // 0x578 [R] ctor cSubMenuItem::cSubMenuItem(this + 0x578, "Login", this + 0x32C);
                                      //       destroyed by the dtor
 
     AccountMenu(cDebugLobbyScreen* const& createScreen, cDebugLobbyScreen* const& loginScreen);
@@ -159,20 +159,20 @@ RETAIL_VTABLE_ALIAS("_vt$11AccountMenu", "AccountMenu_vtbl")
 // Preview vtable pairs with retail CreatePersonaMenu_vtbl; ctor CreatePersonaMenu::CreatePersonaMenu, onCommand CreatePersonaMenu::onCommand, dtor CreatePersonaMenu__CreatePersonaMenu.
 
 struct CreatePersonaMenu : cMenu {
-    // inherited from cMenu (util/menu.h, 0x000-0x12F): NumItems, FocusItem, TopItem, Items (cMenu_addItem
+    // inherited from cMenu (util/menu.h, 0x000-0x12F): NumItems, FocusItem, TopItem, Items (cMenu::addItem
     //   appends each row below), MenuSys, DrawLayer; the vptr 0x12C [R] CreatePersonaMenu::CreatePersonaMenu stores
     //   CreatePersonaMenu_vtbl
     cDebugLobbyScreen* mScreen;      // 0x130 [R] ctor stores the first word of its functor argument (preview template
                                      //       argument cDebugLobbyScreen::OnCreatePersona: the owning screen); [U]
                                      //       CreatePersonaMenu::onCommand passes it to cDebugLobbyScreen::createPersona
-    cNullMenuItem mTitleItem;        // 0x134 [R] ctor cNullMenuItem_cNullMenuItem(this + 0x134, "Create Persona");
+    cNullMenuItem mTitleItem;        // 0x134 [R] ctor cNullMenuItem::cNullMenuItem(this + 0x134, "Create Persona");
                                      //       destroyed by the dtor
-    cSpaceMenuItem mSpaceItem;       // 0x150 [R] ctor cSpaceMenuItem_cSpaceMenuItem(this + 0x150, h); destroyed by the
+    cSpaceMenuItem mSpaceItem;       // 0x150 [R] ctor cSpaceMenuItem::cSpaceMenuItem(this + 0x150, h); destroyed by the
                                      //       dtor
-    cTextMenuItem mPersonaNameItem;  // 0x168 [R] ctor cTextMenuItem_cTextMenuItem(this + 0x168, "Persona Name");
+    cTextMenuItem mPersonaNameItem;  // 0x168 [R] ctor cTextMenuItem::cTextMenuItem(this + 0x168, "Persona Name");
                                      //       destroyed by the dtor [U] CreatePersonaMenu::onCommand passes its Text
                                      //       (this + 0x180)
-    cCommandMenuItem mCreateItem;    // 0x194 [R] ctor cCommandMenuItem_cCommandMenuItem2 ("Create"); destroyed by the
+    cCommandMenuItem mCreateItem;    // 0x194 [R] ctor cCommandMenuItem::cCommandMenuItem ("Create"); destroyed by the
                                      //       dtor
 
     CreatePersonaMenu(cDebugLobbyScreen* const& screen);
@@ -194,17 +194,17 @@ RETAIL_VTABLE_ALIAS("_vt$17CreatePersonaMenu", "CreatePersonaMenu_vtbl")
 struct LobbyMan;
 
 struct DeletePersonaMenu : cMenu {
-    // inherited from cMenu (util/menu.h, 0x000-0x12F): NumItems, FocusItem, TopItem, Items (cMenu_addItem
+    // inherited from cMenu (util/menu.h, 0x000-0x12F): NumItems, FocusItem, TopItem, Items (cMenu::addItem
     //   appends each row below), MenuSys, DrawLayer; the vptr 0x12C [R] DeletePersonaMenu::DeletePersonaMenu stores
     //   DeletePersonaMenu_vtbl
     cDebugLobbyScreen* mScreen;      // 0x130 [R] ctor stores the first word of its functor argument (preview template
                                      //       argument cDebugLobbyScreen::OnDeletePersona: the owning screen); [U]
                                      //       DeletePersonaMenu::onCommand passes it to cDebugLobbyScreen::deletePersona
-    cNullMenuItem mTitleItem;        // 0x134 [R] ctor cNullMenuItem_cNullMenuItem(this + 0x134, "Delete Persona");
+    cNullMenuItem mTitleItem;        // 0x134 [R] ctor cNullMenuItem::cNullMenuItem(this + 0x134, "Delete Persona");
                                      //       destroyed by the dtor
-    cSpaceMenuItem mSpaceItem;       // 0x150 [R] ctor cSpaceMenuItem_cSpaceMenuItem(this + 0x150, h); destroyed by the
+    cSpaceMenuItem mSpaceItem;       // 0x150 [R] ctor cSpaceMenuItem::cSpaceMenuItem(this + 0x150, h); destroyed by the
                                      //       dtor
-    cCommandMenuItem mPersonaItems[4]; // 0x168 [R] ctor cCommandMenuItem_cCommandMenuItem2 (4 persona rows); destroyed
+    cCommandMenuItem mPersonaItems[4]; // 0x168 [R] ctor cCommandMenuItem::cCommandMenuItem (4 persona rows); destroyed
                                      //       by the dtor (loop of 4) [U] DeletePersonaMenu::setpersonas sets their
                                      //       captions and IDs
 
@@ -229,7 +229,7 @@ struct cMenuItem;
 struct LobbyMan;
 
 struct PersonaMenu : cMenu {
-    // inherited from cMenu (util/menu.h, 0x000-0x12F): NumItems, FocusItem, TopItem, Items (cMenu_addItem
+    // inherited from cMenu (util/menu.h, 0x000-0x12F): NumItems, FocusItem, TopItem, Items (cMenu::addItem
     //   appends each row below), MenuSys, DrawLayer; the vptr 0x12C [R] PersonaMenu::PersonaMenu stores
     //   PersonaMenu_vtbl
     CreatePersonaMenu mCreatePersonaMenu; // 0x130 [R] ctor CreatePersonaMenu::CreatePersonaMenu(this + 0x130, functor);
@@ -240,16 +240,16 @@ struct PersonaMenu : cMenu {
     cDebugLobbyScreen* mScreen;      // 0x4E0 [R] ctor stores the first word of its functor argument (preview template
                                      //       argument cDebugLobbyScreen::OnSelectPersona: the owning screen); [U]
                                      //       PersonaMenu::onCommand passes it to cDebugLobbyScreen::selectPersona
-    cNullMenuItem mTitleItem;        // 0x4E4 [R] ctor cNullMenuItem_cNullMenuItem(this + 0x4E4, "Select Persona");
+    cNullMenuItem mTitleItem;        // 0x4E4 [R] ctor cNullMenuItem::cNullMenuItem(this + 0x4E4, "Select Persona");
                                      //       destroyed by the dtor
-    cSpaceMenuItem mSpaceItem;       // 0x500 [R] ctor cSpaceMenuItem_cSpaceMenuItem(this + 0x500, h); destroyed by the
+    cSpaceMenuItem mSpaceItem;       // 0x500 [R] ctor cSpaceMenuItem::cSpaceMenuItem(this + 0x500, h); destroyed by the
                                      //       dtor
-    cCommandMenuItem mPersonaItems[4]; // 0x518 [R] ctor cCommandMenuItem_cCommandMenuItem2 (4 persona rows); destroyed
+    cCommandMenuItem mPersonaItems[4]; // 0x518 [R] ctor cCommandMenuItem::cCommandMenuItem (4 persona rows); destroyed
                                      //       by the dtor [U] PersonaMenu::setpersonas sets their data and IDs (view
                                      //       Menu_B418 items[4])
-    cSubMenuItem mCreatePersonaItem; // 0x5A8 [R] ctor cSubMenuItem_cSubMenuItem(this + 0x5A8, "Create Persona", this +
+    cSubMenuItem mCreatePersonaItem; // 0x5A8 [R] ctor cSubMenuItem::cSubMenuItem(this + 0x5A8, "Create Persona", this +
                                      //       0x130); destroyed by the dtor
-    cSubMenuItem mDeletePersonaItem; // 0x5C4 [R] ctor cSubMenuItem_cSubMenuItem(this + 0x5C4, "Delete Persona", this +
+    cSubMenuItem mDeletePersonaItem; // 0x5C4 [R] ctor cSubMenuItem::cSubMenuItem(this + 0x5C4, "Delete Persona", this +
                                      //       0x2E8); destroyed by the dtor
 
     PersonaMenu(cDebugLobbyScreen* const& selectScreen, cDebugLobbyScreen* const& createScreen,
@@ -281,16 +281,16 @@ struct LobbyMan;
 struct cMenuItem;
 
 struct LobbyMenu : cMenu {
-    // inherited from cMenu (util/menu.h, 0x000-0x12F): NumItems, FocusItem, TopItem, Items (cMenu_addItem
+    // inherited from cMenu (util/menu.h, 0x000-0x12F): NumItems, FocusItem, TopItem, Items (cMenu::addItem
     //   appends each row below), MenuSys, DrawLayer; the vptr 0x12C [R] LobbyMenu::LobbyMenu stores LobbyMenu_vtbl
     cDebugLobbyScreen* mScreen;      // 0x130 [R] ctor stores the first word of its functor argument (preview template
                                      //       argument cDebugLobbyScreen::OnSelectRoom: the owning screen); [U]
                                      //       LobbyMenu::onCommand passes it to cDebugLobbyScreen::joinRoom
-    cNullMenuItem mTitleItem;        // 0x134 [R] ctor cNullMenuItem_cNullMenuItem(this + 0x134, "Select Room");
+    cNullMenuItem mTitleItem;        // 0x134 [R] ctor cNullMenuItem::cNullMenuItem(this + 0x134, "Select Room");
                                      //       destroyed by the dtor
-    cSpaceMenuItem mSpaceItem;       // 0x150 [R] ctor cSpaceMenuItem_cSpaceMenuItem(this + 0x150, h); destroyed by the
+    cSpaceMenuItem mSpaceItem;       // 0x150 [R] ctor cSpaceMenuItem::cSpaceMenuItem(this + 0x150, h); destroyed by the
                                      //       dtor
-    cCommandMenuItem mRoomItems[12]; // 0x168 [R] ctor cCommandMenuItem_cCommandMenuItem2 (12 room rows); destroyed by
+    cCommandMenuItem mRoomItems[12]; // 0x168 [R] ctor cCommandMenuItem::cCommandMenuItem (12 room rows); destroyed by
                                      //       the dtor (loop of 12) [U] LobbyMenu::updaterooms sets their data (+0x14
                                      //       Caption) and ID (view Menu_B528 items[12])
 
@@ -317,7 +317,7 @@ struct RoomMenu : cMenu {
     // RoomMenu::updateusers gives the "No users in room" line kItem_NoUsers, and RoomMenu::onCommand opens the chat
     // menu for kItem_Chat and ignores kItem_NoUsers.
     enum { kItem_Chat = -2, kItem_NoUsers = -1 };
-    // inherited from cMenu (util/menu.h, 0x000-0x12F): NumItems, FocusItem, TopItem, Items (cMenu_addItem
+    // inherited from cMenu (util/menu.h, 0x000-0x12F): NumItems, FocusItem, TopItem, Items (cMenu::addItem
     //   appends each row below), MenuSys, DrawLayer; the vptr 0x12C [R] RoomMenu::RoomMenu stores RoomMenu_vtbl
     cDebugLobbyScreen* mSelectUserScreen; // 0x130 [R] ctor stores the first word of its functor argument (preview
                                      //       template argument cDebugLobbyScreen::OnSelectUser: the owning screen); [U]
@@ -325,14 +325,14 @@ struct RoomMenu : cMenu {
     cDebugLobbyScreen* mChatScreen;  // 0x134 [R] ctor stores the first word of its functor argument (preview template
                                      //       argument cDebugLobbyScreen::OnChat: the owning screen); [U]
                                      //       RoomMenu::onCommand passes it to cDebugLobbyScreen::openChatMenu (ID -2, "Chat")
-    cNullMenuItem mTitleItem;        // 0x138 [R] ctor cNullMenuItem_cNullMenuItem(this + 0x138, "Room Occupants");
+    cNullMenuItem mTitleItem;        // 0x138 [R] ctor cNullMenuItem::cNullMenuItem(this + 0x138, "Room Occupants");
                                      //       destroyed by the dtor
-    cSpaceMenuItem mSpaceItem;       // 0x154 [R] ctor cSpaceMenuItem_cSpaceMenuItem(this + 0x154, h); destroyed by the
+    cSpaceMenuItem mSpaceItem;       // 0x154 [R] ctor cSpaceMenuItem::cSpaceMenuItem(this + 0x154, h); destroyed by the
                                      //       dtor
-    cCommandMenuItem mUserItems[24]; // 0x16C [R] ctor cCommandMenuItem_cCommandMenuItem2 (24 user rows); destroyed by
+    cCommandMenuItem mUserItems[24]; // 0x16C [R] ctor cCommandMenuItem::cCommandMenuItem (24 user rows); destroyed by
                                      //       the dtor [U] RoomMenu::updateusers sets their data and ID (view Menu_B620
                                      //       items[24])
-    cCommandMenuItem mChatItem;      // 0x4CC [R] ctor cCommandMenuItem_cCommandMenuItem2 ("Chat"); destroyed by the
+    cCommandMenuItem mChatItem;      // 0x4CC [R] ctor cCommandMenuItem::cCommandMenuItem ("Chat"); destroyed by the
                                      //       dtor
 
     RoomMenu(cDebugLobbyScreen* const& selectUserScreen, cDebugLobbyScreen* const& chatScreen);
@@ -356,18 +356,18 @@ RETAIL_VTABLE_ALIAS("_vt$8RoomMenu", "RoomMenu_vtbl")
 struct cCommandMenuItem;
 
 struct ChatMenu : cMenu {
-    // inherited from cMenu (util/menu.h, 0x000-0x12F): NumItems, FocusItem, TopItem, Items (cMenu_addItem
+    // inherited from cMenu (util/menu.h, 0x000-0x12F): NumItems, FocusItem, TopItem, Items (cMenu::addItem
     //   appends each row below), MenuSys, DrawLayer; the vptr 0x12C [R] ChatMenu::ChatMenu stores ChatMenu_vtbl
     cDebugLobbyScreen* mScreen;      // 0x130 [R] ctor stores the first word of its functor argument (preview template
                                      //       argument cDebugLobbyScreen::OnMessage: the owning screen); [U]
                                      //       ChatMenu::onCommand passes it to cDebugLobbyScreen::sendChatLine
-    cNullMenuItem mTitleItem;        // 0x134 [R] ctor cNullMenuItem_cNullMenuItem(this + 0x134, "Chat Menu"); destroyed
-                                     //       by the dtor
-    cSpaceMenuItem mSpaceItem;       // 0x150 [R] ctor cSpaceMenuItem_cSpaceMenuItem(this + 0x150, h); destroyed by the
-                                     //       dtor
-    cTextMenuItem mEnterChatItem;    // 0x168 [R] ctor cTextMenuItem_cTextMenuItem(this + 0x168, "Enter Chat");
+    cNullMenuItem mTitleItem;        // 0x134 [R] ctor cNullMenuItem::cNullMenuItem(this + 0x134, "Chat Menu");
                                      //       destroyed by the dtor
-    cCommandMenuItem mMessageItems[14]; // 0x194 [R] ctor cCommandMenuItem_cCommandMenuItem2 (14 message rows);
+    cSpaceMenuItem mSpaceItem;       // 0x150 [R] ctor cSpaceMenuItem::cSpaceMenuItem(this + 0x150, h); destroyed by the
+                                     //       dtor
+    cTextMenuItem mEnterChatItem;    // 0x168 [R] ctor cTextMenuItem::cTextMenuItem(this + 0x168, "Enter Chat");
+                                     //       destroyed by the dtor
+    cCommandMenuItem mMessageItems[14]; // 0x194 [R] ctor cCommandMenuItem::cCommandMenuItem (14 message rows);
                                      //       destroyed by the dtor (loop of 14)
 
     // Methods bound to their retail symbols by asm labels.
@@ -396,7 +396,7 @@ struct ChallengeResponseMenu : cMenu {
     // The command items' IDs (names ours): [U] ChallengeResponseMenu_ChallengeResponseMenu builds mAcceptItem with
     // kItem_Accept and mDeclineItem with kItem_Decline; onCommand answers or declines the challenge by them.
     enum { kItem_Accept = 0, kItem_Decline = 1 };
-    // inherited from cMenu (util/menu.h, 0x000-0x12F): NumItems, FocusItem, TopItem, Items (cMenu_addItem
+    // inherited from cMenu (util/menu.h, 0x000-0x12F): NumItems, FocusItem, TopItem, Items (cMenu::addItem
     //   appends each row below), MenuSys, DrawLayer; the vptr 0x12C [R] ctor (0x001DB148) stores ChallengeResponseMenu_vtbl
     cDebugLobbyScreen* mAcceptScreen; // 0x130 [R] ctor stores the first word of its functor argument (preview template
                                      //       argument cDebugLobbyScreen::OnAcceptChallenge: the owning screen); [U]
@@ -404,17 +404,17 @@ struct ChallengeResponseMenu : cMenu {
     cDebugLobbyScreen* mDeclineScreen; // 0x134 [R] ctor stores the first word of its functor argument (preview template
                                      //       argument cDebugLobbyScreen::OnDeclineChallenge: the owning screen); [U]
                                      //       ChallengeResponseMenu::onCommand ID 1 calls cDebugLobbyScreen::declineChallenge with it
-    cNullMenuItem mTitleItem;        // 0x138 [R] ctor cNullMenuItem_cNullMenuItem(this + 0x138, "You've been
+    cNullMenuItem mTitleItem;        // 0x138 [R] ctor cNullMenuItem::cNullMenuItem(this + 0x138, "You've been
                                      //       Challenged!"); destroyed by the dtor
-    cNullMenuItem mByItem;           // 0x154 [R] ctor cNullMenuItem_cNullMenuItem(this + 0x154, "by"); destroyed by the
-                                     //       dtor
-    cNullMenuItem mChallengerItem;   // 0x170 [R] ctor cNullMenuItem_cNullMenuItem(this + 0x170, "" (the challenger));
-                                     //       destroyed by the dtor
-    cSpaceMenuItem mSpaceItem;       // 0x18C [R] ctor cSpaceMenuItem_cSpaceMenuItem(this + 0x18C, h); destroyed by the
-                                     //       dtor
-    cCommandMenuItem mAcceptItem;    // 0x1A4 [R] ctor cCommandMenuItem_cCommandMenuItem2 (ID 0 "Accept"); destroyed by
+    cNullMenuItem mByItem;           // 0x154 [R] ctor cNullMenuItem::cNullMenuItem(this + 0x154, "by"); destroyed by
                                      //       the dtor
-    cCommandMenuItem mDeclineItem;   // 0x1C8 [R] ctor cCommandMenuItem_cCommandMenuItem2 (ID 1 "Decline"); destroyed by
+    cNullMenuItem mChallengerItem;   // 0x170 [R] ctor cNullMenuItem::cNullMenuItem(this + 0x170, "" (the challenger));
+                                     //       destroyed by the dtor
+    cSpaceMenuItem mSpaceItem;       // 0x18C [R] ctor cSpaceMenuItem::cSpaceMenuItem(this + 0x18C, h); destroyed by the
+                                     //       dtor
+    cCommandMenuItem mAcceptItem;    // 0x1A4 [R] ctor cCommandMenuItem::cCommandMenuItem (ID 0 "Accept"); destroyed by
+                                     //       the dtor
+    cCommandMenuItem mDeclineItem;   // 0x1C8 [R] ctor cCommandMenuItem::cCommandMenuItem (ID 1 "Decline"); destroyed by
                                      //       the dtor
 
     // Methods bound to their retail symbols by asm labels.
@@ -437,12 +437,12 @@ CHECK_SIZE(ChallengeResponseMenu, 0x1EC);
 // AbortMenu_vtbl; ctor AbortMenu::AbortMenu, onCommand AbortMenu::onCommand, dtor AbortMenu__AbortMenu. cDebugLobbyScreen +0x1AAC.
 
 struct AbortMenu : cMenu {
-    // inherited from cMenu (util/menu.h, 0x000-0x12F): NumItems, FocusItem, TopItem, Items (cMenu_addItem
+    // inherited from cMenu (util/menu.h, 0x000-0x12F): NumItems, FocusItem, TopItem, Items (cMenu::addItem
     //   appends each row below), MenuSys, DrawLayer; the vptr 0x12C [R] AbortMenu::AbortMenu stores AbortMenu_vtbl
     cDebugLobbyScreen* mScreen;      // 0x130 [R] ctor stores the first word of its functor argument (preview template
                                      //       argument cDebugLobbyScreen::OnAbortChallenge: the owning screen); [U]
                                      //       AbortMenu::onCommand passes it to cDebugLobbyScreen::abortChallenge
-    cCommandMenuItem mAbortItem;     // 0x134 [R] ctor cCommandMenuItem_cCommandMenuItem2 (ID 0 "Abort"); destroyed by
+    cCommandMenuItem mAbortItem;     // 0x134 [R] ctor cCommandMenuItem::cCommandMenuItem (ID 0 "Abort"); destroyed by
                                      //       the dtor
 
     AbortMenu(cDebugLobbyScreen* const& screen);

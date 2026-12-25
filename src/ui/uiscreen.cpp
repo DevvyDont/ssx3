@@ -39,7 +39,7 @@ void cUIThread::deleteThread()
 //100%
 INCLUDE_ASM("ui/uiscreen", cUIScreen__cUIScreen);
 #ifdef SKIP_ASM
-extern "C" void cListNode_destroyListNode(void*);
+extern "C" void destroyListNode__9cListNode(void*);
 extern "C" void cUIThing__cUIThing(void* self, int flags) __asm__("_$_8cUIThing");
 extern void* cUIScreen_vtbl_view[] __asm__("cUIScreen_vtbl");
 extern void* cUIGroup_vtbl_view[] __asm__("cUIGroup_vtbl");
@@ -67,14 +67,14 @@ extern "C" void cUIScreen__cUIScreen(cUIScreen* self, int flags)
     VPTR_OF(cListNode, &self->mRootGroup.mList.mEnd) = cListNode_vtbl;
     self->mRootGroup.mList.mEnd.destroyListNode();
     VPTR_OF(cListNode, &self->mRootGroup.mList.mStart) = cListNode_vtbl;
-    cListNode_destroyListNode(&self->mRootGroup.mList);
+    destroyListNode__9cListNode(&self->mRootGroup.mList);
     cUIThing__cUIThing(rootGroup, 2);
     VPTR_OF(cList, &self->mThreads) = cList_vtbl;
     self->mThreads.destroyList();
     VPTR_OF(cListNode, &self->mThreads.mEnd) = cListNode_vtbl;
     self->mThreads.mEnd.destroyListNode();
     VPTR_OF(cListNode, &self->mThreads.mStart) = cListNode_vtbl;
-    cListNode_destroyListNode(&self->mThreads);
+    destroyListNode__9cListNode(&self->mThreads);
     VPTR_OF(cListNode, self) = cListNode_vtbl;
     self->destroyListNode();
     if (flags & 1) {

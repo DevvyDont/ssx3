@@ -75,7 +75,7 @@ struct cUIMenu : public cUIGroup {
     //   mpEvents: [U] cUIThing::getKeyframerEvent
     //   mPosition: [U] cUIMenu::render2D
     //   mpScreen: [U] cUIScreen::playFrame(mpScreen, ...) in cUIMenu::setSelected, cUIMenu::setFocus, cUIMenu::onInput
-    //   mList: [U] cList_size(&mList) in cUIMenu::setScrollableMenu / setUIData, cList_getByIndex in the menu code
+    //   mList: [U] cList::size(&mList) in cUIMenu::setScrollableMenu / setUIData, cList::getByIndex in the menu code
     // --- cUIMenu
     // EA's tUIMenuEvent: the Event a state's onWidgetMenu(pMenu, Event, index) receives. [O] On Tour enum
     // cUIMenu::tUIMenuEvent, names and values. [U] retail fits: cUIMenu::getNext / getPrev ask kISHIGHLIGHTABLE (1)

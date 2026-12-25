@@ -229,7 +229,7 @@ extern "C" void showConfigLists__17cFEStateNetConfigi(cFEStateNetConfig* self, i
 extern "C" void checkCardAndLoadConfigs__17cFEStateNetConfig(cFEStateNetConfig* self);
 extern "C" void checkCardSlot__17cFEStateNetConfig(cFEStateNetConfig* self);
 extern "C" void connectWithSelectedConfig__17cFEStateNetConfig(cFEStateNetConfig* self);
-void cPS2MemCard_selectDevice(void* self, int a1) __asm__("cPS2MemCard_selectDevice__FPvi");
+void cPS2MemCard_selectDevice(void* self, int a1) __asm__("selectDevice__11cPS2MemCardi");
 
 
 
@@ -238,13 +238,13 @@ void cPS2MemCard_selectDevice(void* self, int a1) __asm__("cPS2MemCard_selectDev
  * machine.
  *
  * Updates the memory card cFEStateNetConfig::memCard (cMemCard::Update) each frame, then by miState: 1 -> 2; 2 (card
- * not busy, cMemCard::IsBusy) cPS2MemCard_selectDevice(card, cFEStateNetConfig::cardDevice), -> 3; 3 (idle)
+ * not busy, cMemCard::IsBusy) cPS2MemCard::selectDevice(card, cFEStateNetConfig::cardDevice), -> 3; 3 (idle)
  * cFEStateNetConfig::checkCardSlot; 4 cFEStateNetConfig::checkCardAndLoadConfigs; 5 counts miWaitFrames down and, when
  * it runs out, either reports error popup 0x842 (no card, IsAvailable1: cFEStateNetConfig::showConfigLists(self, -1),
  * cFEStateNetConfig::showCardErrorPopup(self, 0x842, 0x18, cFEStateNetConfig::cardDevice)) or
  * pops the state stack (cUIStateStack_popToState on mpEngine + 0x18), then returns to 0; while still waiting it falls through
  * to state 0, which (idle) checks the device cFEStateNetConfig::cardDevice (CheckDevice). States 6 -> 7, 7 (idle)
- * cPS2MemCard_selectDevice, -> 8,
+ * cPS2MemCard::selectDevice, -> 8,
  * 8 (idle) cFEStateNetConfig::connectWithSelectedConfig (connect with the chosen setting). Ends with the cFEStateNet update (cFEStateNet::onUpdate).
  */
 void cFEStateNetConfig::onUpdate()
@@ -351,7 +351,7 @@ INCLUDE_ASM("fe/festatenetconfig", checkCardSlot__17cFEStateNetConfig);
  * Runs miState 3 of the network-configuration screen: checks the card in the current slot, trying slot 2 next.
  *
  * cFEStateNetConfig::cardDevice is the memory-card slot (0 or 1). When the card (the memory card object
- * cFEStateNetConfig::memCard (cMemCard_CreateInstance, cMemCard::CreateInstance)) is not available or not formatted on
+ * cFEStateNetConfig::memCard (cMemCard::CreateInstance, cMemCard::CreateInstance)) is not available or not formatted on
  * slot 1 the check moves to slot 2 (cFEStateNetConfig::cardDevice = 1, the
  * "checking" popup cFEStateNetConfig::showCheckingCardPopup(.., 2), miState 2; an unformatted card also sets miResult to -200). When slot 2 fails
  * as well miState becomes 0 and, unless miResult is 1, the slot goes back to 0 and cFEStateNetConfig::reportLoadResult reports miResult; with

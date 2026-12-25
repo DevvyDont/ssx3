@@ -153,11 +153,11 @@ extern "C" void *cListNode_cListNode(cListNode* self) {
 //100%
 INCLUDE_ASM("ui/all_in_one_ui", cListNode__cListNode);
 #ifdef SKIP_ASM
-extern "C" void cListNode_destroyListNode(cListNode* self);
+extern "C" void destroyListNode__9cListNode(cListNode* self);
 
 
 /**
- * Destroys a list node: restores cListNode_vtbl, unlinks it (cListNode_destroyListNode, cListNode::~cListNode) and frees it when
+ * Destroys a list node: restores cListNode_vtbl, unlinks it (cListNode::destroyListNode, cListNode::~cListNode) and frees it when
  * bit 0 of @p flags is set.
  *
  * @param flags  g++ destructor flags; bit 0 set frees the object's memory
@@ -173,7 +173,7 @@ extern "C" void cListNode__cListNode(cListNode* self, int flags)
 
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cListNode_prev);
+INCLUDE_ASM("ui/all_in_one_ui", prev__9cListNode);
 #ifdef SKIP_ASM
 /**
  * Returns the list node's previous node (mpPrev).
@@ -186,7 +186,7 @@ cListNode* cListNode::prev()
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cListNode_next);
+INCLUDE_ASM("ui/all_in_one_ui", next__9cListNode);
 #ifdef SKIP_ASM
 /**
  * Returns the list node's next node (mpNext).
@@ -199,7 +199,7 @@ cListNode* cListNode::next()
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cListNode_setPrev);
+INCLUDE_ASM("ui/all_in_one_ui", setPrev__9cListNodeP9cListNode);
 #ifdef SKIP_ASM
 /**
  * Sets the list node's previous node (mpPrev) to @p prev.
@@ -212,7 +212,7 @@ void cListNode::setPrev(cListNode* prev)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cListNode_setNext);
+INCLUDE_ASM("ui/all_in_one_ui", setNext__9cListNodeP9cListNode);
 #ifdef SKIP_ASM
 /**
  * Sets the list node's next node (mpNext) to @p next.
@@ -226,10 +226,10 @@ void cListNode::setNext(cListNode* next)
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cListNode_destroyListNode);
+INCLUDE_ASM("ui/all_in_one_ui", destroyListNode__9cListNode);
 #ifdef SKIP_ASM
 /**
- * Unlinks the node from its list (cListNode_removeFromList).
+ * Unlinks the node from its list (cListNode::removeFromList).
  */
 void cListNode::destroyListNode()
 {
@@ -912,7 +912,7 @@ extern "C" void cListOpOnInput__cListOpOnInput(cListOpOnInput* self, int flags)
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cListOpOnInput_onListNode);
+INCLUDE_ASM("ui/all_in_one_ui", onListNode__14cListOpOnInputP9cListNode);
 #ifdef SKIP_ASM
 /**
  * Offers the operator's controller input to one list node.
@@ -950,7 +950,7 @@ extern "C" void cListOpSetFocus__cListOpSetFocus(cListOpSetFocus* self, int flag
 #endif
 
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", cListOpSetFocus_onListNode);
+INCLUDE_ASM("ui/all_in_one_ui", onListNode__15cListOpSetFocusP9cListNode);
 #ifdef SKIP_ASM
 /**
  * List operator callback that sets the focus state of one UI node.
@@ -1359,7 +1359,7 @@ extern "C" void cUIGroup__cUIGroup(cUIGroup* self, int flag)
     VPTR_OF(cListNode, &self->mList.mEnd) = cListNode_vtbl;
     self->mList.mEnd.destroyListNode();
     VPTR_OF(cListNode, &self->mList.mStart) = cListNode_vtbl;
-    cListNode_destroyListNode((cListNode*)(&self->mList));
+    destroyListNode__9cListNode((cListNode*)(&self->mList));
     cUIThing__cUIThing_2(((char*)self), flag);
 #else
     self->cUIGroup::~cUIGroup();
@@ -1388,7 +1388,7 @@ char cUIGroup::getType()
 INCLUDE_ASM("ui/all_in_one_ui", first__8cUIGroup);
 #ifdef SKIP_ASM
 /**
- * Returns the group's first child: cList_first__FP5cList on its child list mList (+0x74).
+ * Returns the group's first child: cList::first on its child list mList (+0x74).
  *
  * @return the first node, or 0 when the list is empty
  */
@@ -1401,7 +1401,7 @@ cListNode* cUIGroup::first()
 INCLUDE_ASM("ui/all_in_one_ui", last__8cUIGroup);
 #ifdef SKIP_ASM
 /**
- * Returns the group's last child: cList_last (the list's last node) on its child list mList (+0x74).
+ * Returns the group's last child: cList::last (the list's last node) on its child list mList (+0x74).
  *
  * @return the last node, or 0 when the list is empty
  */
@@ -1414,7 +1414,7 @@ int* cUIGroup::last()
 INCLUDE_ASM("ui/all_in_one_ui", getByIndex__8cUIGroupi);
 #ifdef SKIP_ASM
 /**
- * Returns the group's child at an index: cList_getByIndex on its child list mList (+0x74).
+ * Returns the group's child at an index: cList::getByIndex on its child list mList (+0x74).
  *
  * @param index  zero-based position
  * @return the node, or 0 when the list is shorter
@@ -1428,7 +1428,7 @@ cListNode* cUIGroup::getByIndex(int index)
 INCLUDE_ASM("ui/all_in_one_ui", addToFront__8cUIGroupP9cListNode);
 #ifdef SKIP_ASM
 /**
- * Links a node at the front of the group's child list: cList_addToFront__FP5cListP9cListNode on mList (+0x74).
+ * Links a node at the front of the group's child list: cList::addToFront on mList (+0x74).
  *
  * @param node  the node to link
  */
@@ -1441,7 +1441,7 @@ void cUIGroup::addToFront(cListNode* node)
 INCLUDE_ASM("ui/all_in_one_ui", addToEnd__8cUIGroupP9cListNode);
 #ifdef SKIP_ASM
 /**
- * Links a node at the end of the group's child list: cList_addToEnd__FP5cListP9cListNode on mList (+0x74).
+ * Links a node at the end of the group's child list: cList::addToEnd on mList (+0x74).
  *
  * @param node  the node to link
  */
@@ -1537,7 +1537,7 @@ extern "C" void cUIMenu__cUIMenu(cUIMenu* self, int flag)
     VPTR_OF(cListNode, &self->mList.mEnd) = cListNode_vtbl;
     self->mList.mEnd.destroyListNode();
     VPTR_OF(cListNode, &self->mList.mStart) = cListNode_vtbl;
-    cListNode_destroyListNode((cListNode*)(&self->mList));
+    destroyListNode__9cListNode((cListNode*)(&self->mList));
     cUIThing__cUIThing_2(((char*)self), flag);
 #else
     self->cUIMenu::~cUIMenu();
@@ -3013,7 +3013,7 @@ void cUIScreen::setFocus(bool focused)
 INCLUDE_ASM("ui/all_in_one_ui", rootGroupPushBack__9cUIScreenP8cUIThing);
 #ifdef SKIP_ASM
 /**
- * Appends a UI object to the screen's root group: cList_addToEnd__FP5cListP9cListNode on mRootGroup's child list
+ * Appends a UI object to the screen's root group: cList::addToEnd on mRootGroup's child list
  * (+0xB4).
  *
  * @param thing  the UI object to append
@@ -3850,7 +3850,7 @@ extern "C" void cUITextScroll__cUITextScroll(cUITextScroll* self, int flags)
     VPTR_OF(cListNode, &self->mList.mEnd) = cListNode_vtbl;
     self->mList.mEnd.destroyListNode();
     VPTR_OF(cListNode, &self->mList.mStart) = cListNode_vtbl;
-    cListNode_destroyListNode((cListNode*)&self->mList);
+    destroyListNode__9cListNode((cListNode*)&self->mList);
     cUIThing__cUIThing_dtor(self, flags);
 }
 #else
@@ -3966,7 +3966,7 @@ void cUITextScroll::setShadowColour(tARGB* in)
 INCLUDE_ASM("ui/all_in_one_ui", first__13cUITextScroll);
 #ifdef SKIP_ASM
 /**
- * Returns the text scroll's first line object: cList_first__FP5cList on its list mList (+0x8C).
+ * Returns the text scroll's first line object: cList::first on its list mList (+0x8C).
  *
  * @return the first node, or 0 when the list is empty
  */
@@ -3979,7 +3979,7 @@ cListNode* cUITextScroll::first()
 INCLUDE_ASM("ui/all_in_one_ui", last__13cUITextScroll);
 #ifdef SKIP_ASM
 /**
- * Returns the text scroll's last line object: cList_last (the list's last node) on its list mList (+0x8C).
+ * Returns the text scroll's last line object: cList::last (the list's last node) on its list mList (+0x8C).
  *
  * @return the last node, or 0 when the list is empty
  */
@@ -3992,7 +3992,7 @@ int* cUITextScroll::last()
 INCLUDE_ASM("ui/all_in_one_ui", getByIndex__13cUITextScrolli);
 #ifdef SKIP_ASM
 /**
- * Returns the text scroll's line object at an index: cList_getByIndex on its list mList (+0x8C).
+ * Returns the text scroll's line object at an index: cList::getByIndex on its list mList (+0x8C).
  *
  * @param index  zero-based position
  * @return the node, or 0 when the list is shorter
@@ -4006,7 +4006,7 @@ cListNode* cUITextScroll::getByIndex(int index)
 INCLUDE_ASM("ui/all_in_one_ui", addToFront__13cUITextScrollP9cListNode);
 #ifdef SKIP_ASM
 /**
- * Links a node at the front of the text scroll's list: cList_addToFront__FP5cListP9cListNode on mList (+0x8C).
+ * Links a node at the front of the text scroll's list: cList::addToFront on mList (+0x8C).
  *
  * @param node  the node to link
  */
@@ -4019,7 +4019,7 @@ void cUITextScroll::addToFront(cListNode* node)
 INCLUDE_ASM("ui/all_in_one_ui", addToEnd__13cUITextScrollP9cListNode);
 #ifdef SKIP_ASM
 /**
- * Links a node at the end of the text scroll's list: cList_addToEnd__FP5cListP9cListNode on mList (+0x8C).
+ * Links a node at the end of the text scroll's list: cList::addToEnd on mList (+0x8C).
  *
  * @param node  the node to link
  */

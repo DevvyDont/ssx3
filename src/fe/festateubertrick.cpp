@@ -432,7 +432,7 @@ INCLUDE_ASM("fe/festateubertrick", previewVisible__17cFEStateUberTricki);
 /**
  * Shows or hides the uber-trick screen's "btext5" and "ps2sq" objects.
  *
- * Looks both up on the state's first screen (cList_first on mScreens) and calls setVisible (vtable slot 9).
+ * Looks both up on the state's first screen (cList::first on mScreens) and calls setVisible (vtable slot 9).
  * cFEStateUberTrick::onWidgetEvent shows them with the cost display when the trick menu gets focus and hides them when
  * it is left; cFEStateUberTrick::onCreateScreen hides them.
  *

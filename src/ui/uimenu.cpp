@@ -77,7 +77,7 @@ void cUIMenu::setFocus(int on)
 //100%
 INCLUDE_ASM("ui/uimenu", setUIData__7cUIMenuP13tUIBaseObject);
 #ifdef SKIP_ASM
-extern "C" char cList_size(void*);
+extern "C" char size__5cList(void*);
 extern "C" void setInputMap__7cUIMenuc(cUIMenu* self, char a1);
 
 /**
@@ -90,7 +90,7 @@ extern "C" void setInputMap__7cUIMenuc(cUIMenu* self, char a1);
 void cUIMenu::setUIData(tUIBaseObject* pObj)
 {
     cUIThing::setUIData(pObj);
-    char count = cList_size((char*)&mList);
+    char count = size__5cList((char*)&mList);
     mScrollItemNumVisible = count;
     mScrollItemNum = count;
     setInputMap(0);

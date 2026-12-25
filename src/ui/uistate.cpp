@@ -22,7 +22,7 @@
 #include "util/list.h"
 
 #ifdef SKIP_ASM
-extern "C" void cListNode_destroyListNode(void*);
+extern "C" void destroyListNode__9cListNode(void*);
 struct cList;
 struct cListNode;
 extern "C" void* cList_cList(void* self);
@@ -169,7 +169,7 @@ extern "C" void cUIState__cUIState(cUIState* self, int flags)
     VPTR_OF(cListNode, &self->mScreens.mEnd) = cListNode_vtbl;
     self->mScreens.mEnd.destroyListNode();
     VPTR_OF(cListNode, &self->mScreens.mStart) = cListNode_vtbl;
-    cListNode_destroyListNode((char*)&self->mScreens);
+    destroyListNode__9cListNode((char*)&self->mScreens);
     VPTR_OF(cListNode, self) = cListNode_vtbl;
     self->destroyListNode();
     if (flags & 1) {
@@ -244,7 +244,7 @@ void cUIState::clearCtrlBits(signed char bit)
 INCLUDE_ASM("ui/uistate", onDestroyScreen__8cUIState);
 #ifdef SKIP_ASM
 /**
- * Destroys all screens of a UI state by destroying its screen list (mScreens, +0x24) with cList_destroyList().
+ * Destroys all screens of a UI state by destroying its screen list (mScreens, +0x24) with cList::destroyList().
  */
 void cUIState::onDestroyScreen()
 {

@@ -2,15 +2,15 @@
 #define UTIL_LIST_H
 #pragma interface
 
-// EA's intrusive doubly linked list (retail unit ui/uidef: cListNode_isSentinel .. cList_traverseRecurse,
+// EA's intrusive doubly linked list (retail unit ui/uidef: cListNode::isSentinel .. cList::traverseRecurse,
 // 0x397718-0x397AD8; the inline members are out of line in ui/all_in_one_ui 0x3A47A8-0x3A4DA8 and render/font).
 // Every UI object (cUIThing and all widgets) is a cListNode; cUIGroup, cUIMenu, cUITextScroll and cUIScreen own a
 // cList of their children. EA's source file is not known (On Tour: ui/all_in_one_ui.cpp); util/list.h names the unit.
 //
 //   cListNode (0xC)       mpPrev 0x0, mpNext 0x4, vptr 0x8 (_vt$9cListNode cListNode_vtbl: ~cListNode cListNode__cListNode,
-//                         traverseFlat cListNode_traverseFlat, traverseRecurse cListNode_traverseRecurse). Ctor cListNode_cListNode self-links it.
+//                         traverseFlat cListNode::traverseFlat, traverseRecurse cListNode::traverseRecurse). Ctor cListNode_cListNode self-links it.
 //   cList (0x1C)          two sentinel nodes mStart (0x0) and mEnd (0xC), vptr 0x18 (cList_vtbl D_00494C98).
-//                         Ctor cList_cList (also points both sentinels' vptrs at cListNode_vtbl), clear() cList_clear.
+//                         Ctor cList_cList (also points both sentinels' vptrs at cListNode_vtbl), clear() cList::clear.
 //   cListOperator (0x4)   vptr only (cListOperator_vtbl D_00494CE8): the functor cList/cListNode traverse* call per
 //                         node (onListNode, pure).
 //   cListOpOnInput (0x8)  + mpInput;  cListOpSetFocus (0x8) + mbState.
@@ -18,9 +18,9 @@
 // destructors restore cList_vtbl at +0x18 and cListNode's at +0x14 / +0x8 (cList__cList, cUIGroup__cUIGroup); every
 // UI object's vptr sits at 0x8 after cListNode's two links. On Tour's DWARF (cListNode 0xC, cList 0x1C, cListOperator 0x4,
 // cListOpOnInput 0x8, cListOpSetFocus 0x8) has the same members at the same offsets.
-// NOTE: src/ui/uidef.cpp's local `struct cListNode { next 0x0; prev 0x4 }` swaps EA's names: cList::first (cList_first,
-// lw 0x4) returns mStart.mpNext, last (cList_last, lw 0xC) returns mEnd.mpPrev, and clear() (cList_clear) stores
-// mStart.mpPrev = &mStart, mStart.mpNext = &mEnd, mEnd.mpPrev = &mStart, mEnd.mpNext = &mEnd.
+// NOTE: src/ui/uidef.cpp's local `struct cListNode { next 0x0; prev 0x4 }` swaps EA's names: cList::first
+// (cList::first, lw 0x4) returns mStart.mpNext, last (cList::last, lw 0xC) returns mEnd.mpPrev, and clear()
+// (cList::clear) stores mStart.mpPrev = &mStart, mStart.mpNext = &mEnd, mEnd.mpPrev = &mStart, mEnd.mpNext = &mEnd.
 //
 // Real polymorphic classes (each vptr follows the class's own data, as ee-gcc 2.95.3 places it). `#pragma
 // interface`: no unit emits their vtables or out-of-line copies of the inline members; the equates after each class
@@ -41,10 +41,11 @@ struct cListOperator;
 
 class cListNode {
 public:
-    cListNode* mpPrev;          // 0x0 [O]; [R] ctor cListNode_cListNode self-links it; [U] cListNode_removeFromList, clear()
-                                //     cList_clear; cListNode_prev prev() (lw 0x0), cListNode_setPrev setPrev() (sw 0x0)
-    cListNode* mpNext;          // 0x4 [O]; [R] self-linked; [U] cListNode_next next() (lw 0x4), cListNode_setNext setNext()
-                                //     (sw 0x4); cList_first reads mStart.mpNext
+    cListNode* mpPrev;          // 0x0 [O]; [R] ctor cListNode_cListNode self-links it; [U] cListNode::removeFromList, clear()
+                                //     cList::clear; cListNode::prev prev() (lw 0x0), cListNode::setPrev setPrev() (sw
+                                //     0x0)
+    cListNode* mpNext;          // 0x4 [O]; [R] self-linked; [U] cListNode::next next() (lw 0x4), cListNode::setNext setNext()
+                                //     (sw 0x4); cList::first reads mStart.mpNext
     // 0x8: the vptr. [R] _vt$9cListNode cListNode_vtbl (ctor cListNode_cListNode, dtor cListNode__cListNode); slots
     // [R] that table, names and types [O]:
     virtual ~cListNode() { destroyListNode(); }                  // 1 inline (copy: cListNode__cListNode)
@@ -55,19 +56,16 @@ public:
      */
     cListNode() : mpPrev(this), mpNext(this) {}
 #endif
-    virtual void* traverseFlat(cListOperator* pOperator)
-        __asm__("cListNode_traverseFlat");        // 2 cListNode_traverseFlat
-    virtual void* traverseRecurse(cListOperator* pOperator)
-        __asm__("cListNode_traverseRecurse");     // 3 cListNode_traverseRecurse
+    virtual void* traverseFlat(cListOperator* pOperator);        // 2 cListNode::traverseFlat
+    virtual void* traverseRecurse(cListOperator* pOperator);     // 3 cListNode::traverseRecurse
 
-    // Methods bound to their retail symbols by asm labels.
-    cListNode* prev() __asm__("cListNode_prev");
-    void setPrev(cListNode* prev) __asm__("cListNode_setPrev");
-    cListNode* next() __asm__("cListNode_next");
-    void setNext(cListNode* next) __asm__("cListNode_setNext");
-    void destroyListNode() __asm__("cListNode_destroyListNode");
-    bool isSentinel() __asm__("cListNode_isSentinel__FP9cListNode");
-    void removeFromList() __asm__("cListNode_removeFromList");
+    cListNode* prev();
+    void setPrev(cListNode* prev);
+    cListNode* next();
+    void setNext(cListNode* next);
+    void destroyListNode();
+    bool isSentinel();
+    void removeFromList();
 };
 
 CHECK_OFFSET(cListNode, mpPrev, 0x0);
@@ -77,27 +75,25 @@ RETAIL_VTABLE_ALIAS("_vt$9cListNode", "cListNode_vtbl")
 
 class cList {
 public:
-    cListNode mStart;           // 0x00 [O] start sentinel; [R] ctor cList_cList / clear() cList_clear;
-                                //      [U] cList_first (lw 0x4), cList_addToFront (lw/sw 0x4), cList_size, traverse*
-    cListNode mEnd;             // 0x0C [O] end sentinel; [R] ditto; [U] cList_last last() (lw 0xC),
-                                //      cList_addToEnd (lw/sw 0xC)
+    cListNode mStart;           // 0x00 [O] start sentinel; [R] ctor cList_cList / clear() cList::clear;
+                                //      [U] cList::first (lw 0x4), cList::addToFront (lw/sw 0x4), cList::size, traverse*
+    cListNode mEnd;             // 0x0C [O] end sentinel; [R] ditto; [U] cList::last last() (lw 0xC),
+                                //      cList::addToEnd (lw/sw 0xC)
     // 0x18: the vptr. [R] cList_vtbl D_00494C98 (ctor cList_cList, dtor cList__cList); slots [R], names [O]:
     cList() __asm__("cList_cList");   // out of line (src/ui/uidef.cpp)
     virtual ~cList() { destroyList(); }                          // 1 inline (copy: cList__cList); then
                                                                  //   ~mEnd and ~mStart
-    virtual void* traverseFlat(cListOperator* pOperator) __asm__("cList_traverseFlat");        // 2 cList_traverseFlat
-    virtual void* traverseRecurse(cListOperator* pOperator)
-        __asm__("cList_traverseRecurse");     // 3 cList_traverseRecurse
+    virtual void* traverseFlat(cListOperator* pOperator);        // 2 cList::traverseFlat
+    virtual void* traverseRecurse(cListOperator* pOperator);     // 3 cList::traverseRecurse
 
-    // Methods bound to their retail symbols by asm labels.
-    cListNode* first() __asm__("cList_first__FP5cList");
-    int * last() __asm__("cList_last");
-    cListNode* getByIndex(int count) __asm__("cList_getByIndex");
-    void addToFront(cListNode* newNode) __asm__("cList_addToFront__FP5cListP9cListNode");
-    void addToEnd(cListNode* newNode) __asm__("cList_addToEnd__FP5cListP9cListNode");
-    void destroyList() __asm__("cList_destroyList");
-    int size() __asm__("cList_size");
-    void clear() __asm__("cList_clear__FPv");
+    cListNode* first();
+    int * last();
+    cListNode* getByIndex(int count);
+    void addToFront(cListNode* newNode);
+    void addToEnd(cListNode* newNode);
+    void destroyList();
+    int size();
+    void clear();
 };
 
 CHECK_OFFSET(cList, mStart, 0x00);
@@ -124,7 +120,7 @@ public:
 
     // [O] EA's inline constructor ([R] inlined in cUIGroup::onInput).
     cListOpOnInput(const cUIInput* input) : mpInput(input) {}
-    virtual void* onListNode(cListNode* pNode) __asm__("cListOpOnInput_onListNode");   // 2
+    virtual void* onListNode(cListNode* pNode);   // 2
 };
 
 CHECK_OFFSET(cListOpOnInput, mpInput, 0x4);
@@ -140,7 +136,7 @@ public:
 
     // [O] EA's inline constructor ([R] inlined in cUIGroup::setFocus).
     cListOpSetFocus(int b) : mbState(b) {}
-    virtual void* onListNode(cListNode* pNode) __asm__("cListOpSetFocus_onListNode");   // 2
+    virtual void* onListNode(cListNode* pNode);   // 2
 };
 
 CHECK_OFFSET(cListOpSetFocus, mbState, 0x4);

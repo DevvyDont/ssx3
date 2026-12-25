@@ -5,19 +5,19 @@
 // strings (LOCALE_getstate), and when the chunk after the first is "LOCT" points at that hash-table chunk and converts
 // its {hash, index} entries to {hash, string}; getStringByHash binary-searches that table, getStringByIndex goes through
 // LOCALE_getstr. The front-end locale (cFELocale, util/locale.h) keeps up to 20 of them (mpLocaleFile[], +0x8);
-// cFELocale_addFile allocates and constructs them (the ctor is inlined there) and cFELocale_deleteFile deletes them.
+// cFELocale::addFile allocates and constructs them (the ctor is inlined there) and cFELocale::deleteFile deletes them.
 // EA's source: d:/ssx/code/source/util/localefile.cpp (July 2003 preview assert strings). Retail methods: splat unit
-// util/localefile (0x002C6D70 dtor .. 0x002C6E98 loadFile); the ctor is inlined in cFELocale_addFile
+// util/localefile (0x002C6D70 dtor .. 0x002C6E98 loadFile); the ctor is inlined in cFELocale::addFile
 // (util/locale).
 //
-// Size 0x14: [R] cFELocale_addFile does operator new(20, "LocaleFile") (cMemMan_alloc) and the inlined ctor writes
+// Size 0x14: [R] cFELocale::addFile does operator new(20, "LocaleFile") (cMemMan_alloc) and the inlined ctor writes
 // 0x0, 0x4 and 0xC; loadFile writes 0x0-0x10. On Tour: 0x124 (the same five members at the same offsets, then four
 // statics-turned-members g_StringDatabase .. g_CurrentLanguageID and m_StringNotFound[128] from 0x14, which retail
 // does not have: the allocation is 0x14).
-// No base class, no vtable (the dtor is called directly: cFELocale_deleteFile -> cLocaleFile::~cLocaleFile(file, 3)).
+// No base class, no vtable (the dtor is called directly: cFELocale::deleteFile -> cLocaleFile::~cLocaleFile(file, 3)).
 //
 // A FLAT layout, like main/game.h. Evidence tags:
-//   [R] the inlined ctor in cFELocale_addFile, the dtor cLocaleFile::~cLocaleFile and the 0x14 allocation;
+//   [R] the inlined ctor in cFELocale::addFile, the dtor cLocaleFile::~cLocaleFile and the 0x14 allocation;
 //   [P] none (no paired methods, no inline accessors);
 //   [U] how retail code uses the field;
 //   [O] SSX On Tour's DWARF (class cLocaleFile: mLanguage 0x0, mpStringTableData 0x4, mNumEntries 0x8,
@@ -40,7 +40,7 @@ CHECK_SIZE(tHashEntry, 0x8);
 
 struct cLocaleFile {
     signed char mLanguage;              // 0x00 [O] char; [R] inlined ctor -1 (sb); [U] loadFile stores its Language
-                                        //      argument (sb); cFELocale_getStringByHash compares it (lb) with the
+                                        //      argument (sb); cFELocale::getStringByHash compares it (lb) with the
                                         //      current language
     char unk_01[0x3];                   // 0x01 padding
     char* mpStringTableData;            // 0x04 [O]; [R] inlined ctor 0; [U] loadFile = FILE_load(...); the dtor frees it
@@ -52,10 +52,9 @@ struct cLocaleFile {
     tHashEntry* mpHashTableData;        // 0x10 [O]; [U] loadFile points it after the LOCT chunk header and converts the
                                         //      entries; getStringByHash binary-searches it
 
-    // Methods bound to their retail symbols by asm labels.
-    unsigned short* getStringByIndex(int index) __asm__("cLocaleFile_getStringByIndex__FPv");
-    int getStringByHash(unsigned int key) __asm__("cLocaleFile_getStringByHash");
-    void loadFile(const char* name, char kind) __asm__("cLocaleFile_loadFile");
+    unsigned short* getStringByIndex(int index);
+    int getStringByHash(unsigned int key);
+    void loadFile(const char* name, char kind);
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     ~cLocaleFile();

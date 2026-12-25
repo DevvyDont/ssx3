@@ -17,7 +17,7 @@ struct cInput;
 struct cMenu;
 
 // A menu key (cMenuSys::Key, and the value cInput_getValue reports for the menu-key input state 61, On Tour
-// kIS_MenuKey). [O] On Tour's enum tMenuKeys, names and values; [R] cMenuSys_init stores kMenuKeyNull (11); [U]
+// kIS_MenuKey). [O] On Tour's enum tMenuKeys, names and values; [R] cMenuSys::init stores kMenuKeyNull (11); [U]
 // cDebugMenuScreen::update moves its cursor with kMenuKeyUp / kMenuKeyDown, changes a row with kMenuKeyLeft /
 // kMenuKeyRight and runs the network and lobby rows on kMenuKeySelect.
 enum tMenuKeys {
@@ -37,7 +37,7 @@ enum tMenuKeys {
 
 
 struct cMenuSys {
-    // Key, VKey and AsciiKey when nothing was read this frame (name ours). [U] cMenuSys_input stores -1 in VKey and
+    // Key, VKey and AsciiKey when nothing was read this frame (name ours). [U] cMenuSys::input stores -1 in VKey and
     // AsciiKey before reading, and asks the USB keyboard only when the pad's menu key is -1.
     enum { kNoKey = -1 };
 
@@ -45,8 +45,8 @@ struct cMenuSys {
     cMenu* MenuStack[16];           // 0x004 [O]
     int Owner;                      // 0x044 [O]
     int Key;                        // 0x048 [O] tMenuKeys (an enum, 4 bytes: kMenuKeyUp 0 .. kMenuKeyNull 11);
-                                    //       [R] cMenuSys_init stores 11 (kMenuKeyNull, sw); [U] cMenuSys_getKey returns it (lw),
-                                    //       cMenuSys_input stores the pad's menu key
+                                    //       [R] cMenuSys::init stores 11 (kMenuKeyNull, sw); [U] cMenuSys::getKey returns it (lw),
+                                    //       cMenuSys::input stores the pad's menu key
     int VKey;                       // 0x04C [O]
     int AsciiKey;                   // 0x050 [O]
     int Active;                     // 0x054 [O]
@@ -63,27 +63,27 @@ struct cMenuSys {
 #endif
 
     // Methods bound to their retail symbols by asm labels.
-    int isActive() __asm__("cMenuSys_isActive");
-    void activate(int val) __asm__("cMenuSys_activate__FPvi");
-    int getKey() __asm__("cMenuSys_getKey__FPv");
-    int getVKey() __asm__("cMenuSys_getVKey__FPv");
-    int getAsciiKey() __asm__("cMenuSys_getAsciiKey__FPv");
-    float getLeft() __asm__("cMenuSys_getLeft__FPv");
-    float getRight() __asm__("cMenuSys_getRight__FPv");
-    float getUp() __asm__("cMenuSys_getUp__FPv");
-    float getDown() __asm__("cMenuSys_getDown__FPv");
-    void render() __asm__("cMenuSys_render");
-    void pushMenu(cMenu* item) __asm__("cMenuSys_pushMenu");
-    void popMenu() __asm__("cMenuSys_popMenu");
-    bool getLeftShift() __asm__("cMenuSys_getLeftShift");
-    bool getRightShift() __asm__("cMenuSys_getRightShift");
-    void init() __asm__("cMenuSys_init__FPv");
+    int isActive();
+    void activate(int val);
+    int getKey();
+    int getVKey();
+    int getAsciiKey();
+    float getLeft();
+    float getRight();
+    float getUp();
+    float getDown();
+    void render();
+    void pushMenu(cMenu* item);
+    void popMenu();
+    bool getLeftShift();
+    bool getRightShift();
+    void init();
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     cMenuSys() __asm__("__8cMenuSys");
     ~cMenuSys();
     static void operator delete(void* p) { operator_delete((int*)p); }
-    void input() __asm__("cMenuSys_input");
+    void input();
 };
 
 CHECK_OFFSET(cMenuSys, MenuDepth, 0x000);

@@ -21,7 +21,7 @@ struct cSurfPropCache {
 
     // Methods bound to their retail symbols by asm labels.
     void init() __asm__("func_002C2F18");
-    void purge() __asm__("cSurfPropCache_purge__FPv");
+    void purge();
 };
 
 CHECK_OFFSET(cSurfPropCache, SurfData, 0x000);

@@ -661,12 +661,12 @@ extern "C" void cUILocaleInterface__cUILocaleInterface(cUILocaleInterface* self,
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUILocaleInterface_setDisplayMode);
+INCLUDE_ASM("fe/all_in_one_festate", setDisplayMode__18cUILocaleInterfacec);
 #ifdef SKIP_ASM
 /**
  * Sets the locale's display mode (the byte at +0x0) and turns the text-num-char flag on for kDisplayNumChar.
  *
- * Stores @p mode at +0x0, then calls cUILocaleInterface_setTextNumCharFlag, which sets bit 3 of the attribute byte at
+ * Stores @p mode at +0x0, then calls cUILocaleInterface::setTextNumCharFlag, which sets bit 3 of the attribute byte at
  * +0x3 (tAttrLocale's fourth flag, On Tour's mTextNumChar) when @p mode is kDisplayNumChar and clears it otherwise. It
  * is slot 0x14 of both the base locale vtable cUILocaleInterface_vtbl and the front-end locale's cFELocale_vtbl.
  *
@@ -682,12 +682,12 @@ void cUILocaleInterface::setDisplayMode(char mode)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUILocaleInterface_setLanguage);
+INCLUDE_ASM("fe/all_in_one_festate", setLanguage__18cUILocaleInterfacec);
 #ifdef SKIP_ASM
 /**
  * Sets the locale's language: the byte at +0x1.
  *
- * The base locale's version (vtable cUILocaleInterface_vtbl, slot 0x1C); the front-end locale overrides it with cFELocale_setLanguage, which
+ * The base locale's version (vtable cUILocaleInterface_vtbl, slot 0x1C); the front-end locale overrides it with cFELocale::setLanguage, which
  * also reloads the language files.
  *
  * @param language  the language index
@@ -717,7 +717,7 @@ extern "C" unsigned char *tAttrLocale_tAttrLocale(unsigned char *attr) {
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUILocaleInterface_getStringByHash);
+INCLUDE_ASM("fe/all_in_one_festate", getStringByHash__18cUILocaleInterfaceUi);
 #ifdef SKIP_ASM
 /**
  * Returns 0: the base locale's default for vtable slot 0x24 (cUILocaleInterface_vtbl).
@@ -7729,13 +7729,13 @@ void cUISoundInterface::soundShutdown()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUILocaleInterface_setTextNumCharFlag);
+INCLUDE_ASM("fe/all_in_one_festate", setTextNumCharFlag__18cUILocaleInterfaceb);
 #ifdef SKIP_ASM
 /**
  * Sets or clears a locale interface's text-num-char flag (mAttrLocale.mTextNumChar: bit 3 of the attribute byte,
  * stored through the whole word at 0x0 as bit 27).
  *
- * cUILocaleInterface_setDisplayMode calls it with (mode == 2).
+ * cUILocaleInterface::setDisplayMode calls it with (mode == 2).
  *
  * @param enabled  nonzero to set the flag
  */

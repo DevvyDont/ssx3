@@ -147,8 +147,8 @@ RETAIL_VTABLE_ALIAS("_vt$9cUIScreen", "cUIScreen_vtbl")
 // Size 0x14: [R] cUIScreen::playFrame: cMemMan_alloc(0x14, "UIThread") and the inlined ctor (stores up to 0x13, the
 // flag byte, through the word at 0x10); [O] On Tour's class is 0x14 with the same members at the same offsets.
 // A real class: cUIThread : cListNode (mpPrev / mpNext, the vptr at 0x8). Vtable _vt$9cUIThread = cUIThread_vtbl (3
-// slots: 1 the dtor _$_9cUIThread, 2 / 3 cListNode_traverseFlat / traverseRecurse); the dtor inlines ~cListNode
-// (cListNode_vtbl, cListNode_destroyListNode).
+// slots: 1 the dtor _$_9cUIThread, 2 / 3 cListNode::traverseFlat / traverseRecurse); the dtor inlines ~cListNode
+// (cListNode_vtbl, cListNode::destroyListNode).
 // The two flags are On Tour's `unsigned char mIsActive : 1, mIsPrimary : 1` at 0x13, but retail reads and writes them
 // as bits 24 / 25 of the word at 0x10 (lw / and / or / sw), so they are int bitfields here (a bitfield has no
 // CHECK_OFFSET; CHECK_SIZE covers it).
@@ -158,7 +158,7 @@ RETAIL_VTABLE_ALIAS("_vt$9cUIScreen", "cUIScreen_vtbl")
 class cUIThread : public cListNode {
 public:
     // cListNode: mpPrev 0x000 / mpNext 0x004 ([R] cUIScreen::playFrame links the node to itself, then
-    // cList_addToEnd(&screen->mThreads); [U] cUIScreen::getPrimaryThread walks the list through mpNext), the vptr
+    // cList::addToEnd(&screen->mThreads); [U] cUIScreen::getPrimaryThread walks the list through mpNext), the vptr
     // 0x008.
     unsigned short mCurrentFrameNumber; // 0x00C [O]; [R] playFrame's frame (sh)
     unsigned short mLastFrameNumber; // 0x00E [O]; [R] 0xFFFF (sh)

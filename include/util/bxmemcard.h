@@ -3,7 +3,7 @@
 #pragma interface
 
 // cMemCard: the abstract memory-card interface (views group D: cMovieDecoder_241540, _241400, _240D90, _240860,
-// _23FD40, _23F578 in movie/mcoverlaymanager). cMemCard::CreateInstance (cMemCard_CreateInstance) returns a new
+// _23FD40, _23F578 in movie/mcoverlaymanager). cMemCard::CreateInstance (cMemCard::CreateInstance) returns a new
 // cPS2MemCard (util/bxps2memcard.h, derived from it); callers hold a cMemCard* and call the
 // virtuals: cMCOverlayManager::mpMemCard (movie/mcoverlaymanager.h, [P] getMemCard), sharedlogin_memCard (dirtysock).
 // EA's source: util/bxmemcard.cpp (bxps2memcard.h's comment; [P] the preview's assert paths).
@@ -55,12 +55,12 @@ public:
     virtual int SpaceRequired1() = 0;                                         // slot 23
     virtual int GetBlockSize() = 0;                                           // slot 24
     virtual int GetFreeDirEntries() = 0;                                      // slot 25
-    virtual bool IsDeviceChanged(int device) __asm__("cMemCard_IsDeviceChanged");          // slot 26
-    virtual void ClearDeviceChanges(int device) __asm__("cMemCard_ClearDeviceChanges");    // slot 27
+    virtual bool IsDeviceChanged(int device);          // slot 26
+    virtual void ClearDeviceChanges(int device);    // slot 27
     // 26 / 27 take the device: [R] cMCOverlayManager's card poll passes it (IsDeviceChanged(i) in its device loop,
     // ClearDeviceChanges(mCurrCheckDevice)); cMemCard's own stubs ignore it and cPS2MemCard keeps them; On Tour's
     // DWARF lists no parameters for any of cMemCard's declarations (its pure ones lose theirs too).
-    virtual void SetAllDevicesChanged() __asm__("cMemCard_SetAllDevicesChanged");          // slot 28
+    virtual void SetAllDevicesChanged();          // slot 28
     virtual void StartFileSlotRead(int fileSlot, int buffer, int transferSize) = 0;// slot 29
     virtual void ReadData(int buffer, int transferSize) = 0;                  // slot 30
     virtual bool IsReadWaiting() = 0;                                         // slot 31
@@ -87,16 +87,16 @@ public:
     virtual bool IsAvailable(int device) = 0;                                 // slot 52
     virtual bool IsAvailable1() = 0;                                          // slot 53
     virtual bool IsActionable(int device) = 0;                                // slot 54; [R] callers pass the port
-    virtual bool IsFormatted() = 0;                                           // slot 55; retail symbol cPS2MemCard_IsFormatted1
-    virtual bool IsFormatted1(int device) = 0;                                // slot 56; retail symbol cPS2MemCard_IsFormatted
+    virtual bool IsFormatted() = 0;                                           // slot 55; retail symbol cPS2MemCard::IsFormatted
+    virtual bool IsFormatted1(int device) = 0;                                // slot 56; retail symbol cPS2MemCard::IsFormatted1
     virtual bool IsEncodingCorrect(int device) = 0;                           // slot 57; [R] callers pass the port
     virtual bool IsEncodingCorrect1() = 0;                                    // slot 58
     virtual bool IsWrongDevice() = 0;                                         // slot 59
     virtual bool IsWrongDevice1(int device) = 0;                              // slot 60; [R] callers pass the port
     virtual bool IsRemovable(int device) = 0;                                 // slot 61; [R] callers pass the port
     virtual bool IsRemovable1() = 0;                                          // slot 62
-    virtual bool CardChanged() = 0;                                           // slot 63; retail symbol cPS2MemCard_CardChanged1
-    virtual void GetStatus(unsigned short* outText) = 0;                      // slot 64; retail symbol cPS2MemCard_GetStatus1
+    virtual bool CardChanged() = 0;                                           // slot 63; retail symbol cPS2MemCard::CardChanged
+    virtual void GetStatus(unsigned short* outText) = 0;                      // slot 64; retail symbol cPS2MemCard::GetStatus
     virtual bool IsFileSlotBroken(int fileSlot) = 0;                          // slot 65
     virtual bool IsFileSlotDisabled(int fileSlot) = 0;                        // slot 66
     virtual bool HasFileName(int fileSlot) = 0;                               // slot 67
@@ -106,15 +106,15 @@ public:
     virtual void GetDeviceNameRaw(int device, unsigned short* dst, int dstLen) = 0; // slot 71
     virtual bool HasCustomDeviceName() = 0;                                   // slot 72
     virtual bool DidErrorOccur() = 0;                                         // slot 73
-    virtual bool FileExistsError() __asm__("cMemCard_FileExistsError");                    // slot 74
+    virtual bool FileExistsError();                    // slot 74
     virtual bool IsFileInfoValid() = 0;                                       // slot 75
 
     // Methods bound to their retail symbols by asm labels. [O] CreateInstance, DeleteInstance(pMemCard): static ([R]
     // callers pass no object; DeleteInstance's $a0 is the card).
-    static cMemCard* CreateInstance() __asm__("cMemCard_CreateInstance");
-    static void DeleteInstance(cMemCard* pMemCard) __asm__("cMemCard_DeleteInstance");
-    void AsciiToShiftJIS(short* dst, const char* src) __asm__("cMemCard_AsciiToShiftJIS");
-    void ShiftJISToAscii(char* dst, const short* src) __asm__("cMemCard_ShiftJISToAscii");
+    static cMemCard* CreateInstance();
+    static void DeleteInstance(cMemCard* pMemCard);
+    void AsciiToShiftJIS(short* dst, const char* src);
+    void ShiftJISToAscii(char* dst, const short* src);
 };
 RETAIL_VTABLE_ALIAS("_vt$8cMemCard", "cMemCard_vtbl")
 
