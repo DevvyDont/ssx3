@@ -830,7 +830,8 @@ def gate(r, loc, shots=""):
         c.send("env SSX3_CTM_GATE_ASK_TEST=")
     if not was:
         return None
-    ask = r.until(lambda: r.server_log().find(r"at an event gate \(mode"), 40)
+    # (rider 0's, the switch's: the other may have started beside a gate and asked already)
+    ask = r.until(lambda: r.server_log().find(r"rider 0 at an event gate \(mode"), 40)
     time.sleep(1.0 / r.a.speed)     # (the answer is due in 600 ticks: 10 s, 2.5 s at --speed 4)
     if shots:
         a.shot(shots + "_gate_waits")
