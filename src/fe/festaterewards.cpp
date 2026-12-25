@@ -2754,7 +2754,7 @@ INCLUDE_ASM("fe/festaterewards", cFEStateVideoPlayer_Start);
  */
 void cFEStateVideoPlayer::Start()
 {
-    cAudioInterface_bxAudio()->PauseSong();
+    cAudioInterface::bxAudio()->PauseSong();
     mOptions.bSoundOn = 1;
     mpMoviePlayer->init(mOptions);
     mpMoviePlayer->asyncPlay();
@@ -2775,7 +2775,7 @@ INCLUDE_ASM("fe/festaterewards", cFEStateVideoPlayer_Stop);
  */
 void cFEStateVideoPlayer::Stop()
 {
-    cAudioInterface_bxAudio()->ResumeSong();
+    cAudioInterface::bxAudio()->ResumeSong();
     mStopPending = 0;
     mpEngine->mStateStack.pop(1);
 }
@@ -2913,7 +2913,7 @@ void cFEStateMountainRoom::onCreateScreen()
     if (textObj3 != 0) {
         textObj3->setAsciiString("3");
     }
-    cAudioInterface_bxAudio()->SetFrontEndMusicMode(7);
+    cAudioInterface::bxAudio()->SetFrontEndMusicMode(7);
 }
 #endif
 
@@ -4224,7 +4224,7 @@ void cFEStateRewardsRoom::onCreateScreen()
     if (screen != 0) {
         screen->playFrame(0, 0);
     }
-    cAudioInterface_bxAudio()->SetFrontEndMusicMode(6);
+    cAudioInterface::bxAudio()->SetFrontEndMusicMode(6);
 }
 #endif
 

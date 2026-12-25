@@ -186,7 +186,7 @@ void cFEStateNetConfig::onCreateScreen()
         cGameComm::destroy();
     }
     this->rescanConfigs(0);
-    cAudioInterface_bxAudio()->StopSong();
+    cAudioInterface::bxAudio()->StopSong();
 }
 #endif
 
@@ -201,7 +201,7 @@ void cFEStateNetConfig::onDestroyScreen()
 {
     // retail calls cUIState::onDestroyScreen directly (not virtually)
     cUIState::onDestroyScreen();
-    cAudioInterface_bxAudio()->PlayCharSelSong();
+    cAudioInterface::bxAudio()->PlayCharSelSong();
 }
 #endif
 
@@ -1161,7 +1161,7 @@ void cFEStateNetConfig::onCreateConfigPopupEvent(cUIState* popup, unsigned int k
     switch (kind) {
     case cUIState::kONSCREENPOPUPOPTION0: {
         cFEStateNet::onPopupEvent(popup, cUIState::kONSCREENPOPUPOPTION0);
-        cAudioInterface_bxAudio()->FrontEndPurge();
+        cAudioInterface::bxAudio()->FrontEndPurge();
         netConfig_launchGui();
         cUIText* createConfigText = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("TextCreateConfig"));
         if (createConfigText != 0) {

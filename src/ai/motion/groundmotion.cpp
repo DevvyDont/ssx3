@@ -731,7 +731,7 @@ void cGroundMotion::checkWallCollisions()
     tc.Reflect = ti.Inorm;
     tc.Vel = normVel;
     reactToCollision(&tc, ti.Stype);
-    cAudioInterface_bxAudio()->WallCollision(this);
+    cAudioInterface::bxAudio()->WallCollision(this);
 }
 #endif
 

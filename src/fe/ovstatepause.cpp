@@ -149,7 +149,7 @@ void cOVTemplate_PauseMenu::onCreateScreen()
         menu->setSelectedByIndex(cOVTemplate_PauseMenu::mSelectedMenuIndex);
     }
     if (!PC_HOOK_HANDLED(pause_live, SSXApp->Game)) // PC: online, the race's sound plays on (pc/net/pause.cpp)
-        cAudioInterface_bxAudio()->PauseAudio();
+        cAudioInterface::bxAudio()->PauseAudio();
 }
 #endif
 
@@ -403,7 +403,7 @@ void cOVTemplate_PauseMenu::onWidgetEvent(cUIThing* pWidget, unsigned int event)
             cOVStateManager_removePDATemplate();
             mpEngine->mStateStack.pop(1);
             cPauseState_Flags = cPauseState_FlagsTable[cPauseState_Stack[--cPauseState_StackIdx]];
-            cAudioInterface_bxAudio()->ResumeAudio();
+            cAudioInterface::bxAudio()->ResumeAudio();
             break;
         case 2:
             cOVStateManager_mIsPauseDialog = 1;
@@ -455,7 +455,7 @@ void cOVTemplate_PauseMenu::onWidgetEvent(cUIThing* pWidget, unsigned int event)
         cOVStateManager_removePDATemplate();
         cPauseState_Flags = cPauseState_FlagsTable[cPauseState_Stack[--cPauseState_StackIdx]];
         mpEngine->mStateStack.pop(1);
-        cAudioInterface_bxAudio()->ResumeAudio();
+        cAudioInterface::bxAudio()->ResumeAudio();
         break;
     case cUIState::kONGAINFOCUS: {
         if (mScreenExiting == 0) {
@@ -838,7 +838,7 @@ void cOVState_PAUSE_OPTIONS::onCreateScreen()
         if (w != 0) {
             w->mNumValues = 12;
             w->mValue = Options_PO().iRadioBigVolume;
-            cAudioInterface_bxAudio()->ApplyMusicVolume(Cfg_PO().iRadioBigVolume);
+            cAudioInterface::bxAudio()->ApplyMusicVolume(Cfg_PO().iRadioBigVolume);
         }
     }
     {
@@ -846,7 +846,7 @@ void cOVState_PAUSE_OPTIONS::onCreateScreen()
         if (w != 0) {
             w->mNumValues = 12;
             w->mValue = Options_PO().iSFXVolume;
-            cAudioInterface_bxAudio()->SetSFXVolume(Cfg_PO().iSFXVolume);
+            cAudioInterface::bxAudio()->SetSFXVolume(Cfg_PO().iSFXVolume);
         }
     }
     {
@@ -854,7 +854,7 @@ void cOVState_PAUSE_OPTIONS::onCreateScreen()
         if (w != 0) {
             w->mNumValues = 12;
             w->mValue = Options_PO().iCharVolume;
-            cAudioInterface_bxAudio()->ApplySpeechVolume(Cfg_PO().iCharVolume);
+            cAudioInterface::bxAudio()->ApplySpeechVolume(Cfg_PO().iCharVolume);
         }
     }
     {
@@ -865,7 +865,7 @@ void cOVState_PAUSE_OPTIONS::onCreateScreen()
             unsigned char sel2;
             if (w->getEntryByData(Options_PO().iUseDJSpeech, &sel2))
                 w->setCurrentEntryByIndex(sel2);
-            cAudioInterface_bxAudio()->SetDJSpeech(Cfg_PO().iUseDJSpeech != 0);
+            cAudioInterface::bxAudio()->SetDJSpeech(Cfg_PO().iUseDJSpeech != 0);
         }
     }
     {
@@ -876,7 +876,7 @@ void cOVState_PAUSE_OPTIONS::onCreateScreen()
             unsigned char sel3;
             if (w->getEntryByData(Options_PO().iUseArcadeSFX, &sel3))
                 w->setCurrentEntryByIndex(sel3);
-            cAudioInterface_bxAudio()->SetArcadeSFX(Cfg_PO().iUseArcadeSFX != 0);
+            cAudioInterface::bxAudio()->SetArcadeSFX(Cfg_PO().iUseArcadeSFX != 0);
         }
     }
     cUIThing* eaTalkPair = find_PO(this, "EATalkPair");
@@ -1046,19 +1046,19 @@ void cOVState_PAUSE_OPTIONS::onWidgetEvent(cUIThing* obj, unsigned int msg)
             Camera_A238(1)->ChaseController->switchCamera_UserChange(type);
         } else if (IsId_A238(obj, "4sl")) {
             SetRadioBigVolume_A238(((cUISlider*)obj)->mValue);
-            cAudioInterface_bxAudio()->ApplyMusicVolume(iface->getOptions().iRadioBigVolume);
+            cAudioInterface::bxAudio()->ApplyMusicVolume(iface->getOptions().iRadioBigVolume);
         } else if (IsId_A238(obj, "5sl")) {
             SetSFXVolume_A238(((cUISlider*)obj)->mValue);
-            cAudioInterface_bxAudio()->SetSFXVolume(iface->getOptions().iSFXVolume);
+            cAudioInterface::bxAudio()->SetSFXVolume(iface->getOptions().iSFXVolume);
         } else if (IsId_A238(obj, "6sl")) {
             SetCharVolume_A238(((cUISlider*)obj)->mValue);
-            cAudioInterface_bxAudio()->ApplySpeechVolume(iface->getOptions().iCharVolume);
+            cAudioInterface::bxAudio()->ApplySpeechVolume(iface->getOptions().iCharVolume);
         } else if (IsId_A238(obj, "7lb")) {
             cBEOptionInterface_mOption_A238.iUseDJSpeech = ((cUIListBox*)obj)->getCurrentEntryData() != 0;
-            cAudioInterface_bxAudio()->SetDJSpeech(iface->getOptions().iUseDJSpeech != 0);
+            cAudioInterface::bxAudio()->SetDJSpeech(iface->getOptions().iUseDJSpeech != 0);
         } else if (IsId_A238(obj, "8lb")) {
             cBEOptionInterface_mOption_A238.iUseArcadeSFX = ((cUIListBox*)obj)->getCurrentEntryData() != 0;
-            cAudioInterface_bxAudio()->SetArcadeSFX(iface->getOptions().iUseArcadeSFX != 0);
+            cAudioInterface::bxAudio()->SetArcadeSFX(iface->getOptions().iUseArcadeSFX != 0);
         }
         SSXApp->BE->getInterface(7);
         if (cBENetworkInterface_networkOpt.bIsNetworkGame != 0 && IsId_A238(obj, "EATalksl")) {

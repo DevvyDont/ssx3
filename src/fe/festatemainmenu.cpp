@@ -90,7 +90,7 @@ void cFEStateMainMenu::onCreateScreen()
     cBEInterface* iface = SSXApp->BE->getInterface(7);
     cBENetworkInterface_networkOpt.bIsNetworkGame = 0;
     iface->submit();
-    cAudioInterface_bxAudio()->SetFrontEndMusicMode(1);
+    cAudioInterface::bxAudio()->SetFrontEndMusicMode(1);
     cUIInput* input = mpEngine->mpInput;
     mNumOfCtrl = 0;
     for (int i = 0; i < 2; i++) {

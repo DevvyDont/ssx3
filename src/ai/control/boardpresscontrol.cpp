@@ -448,7 +448,7 @@ bool cBoardPressControl::checkForWipeout(const tBoardPressCmd& cmd)
         float weight = MinOf(BalanceSec * (1.0f / kBPTimeToHard), 1.0f);
         desRate = easyRate * (1.0f - weight) + hardRate * weight;
         if (BoardPressBal.cur > 0.8f)
-            cAudioInterface_bxAudio()->SpeakOffBalance(this);
+            cAudioInterface::bxAudio()->SpeakOffBalance(this);
     }
     BoardPressBal.RateSlide(desPress, desRate * dt);
 

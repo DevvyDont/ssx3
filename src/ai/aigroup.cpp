@@ -155,7 +155,7 @@ void cAI::UpdateRankingPlacement()
                 pPrevPosRider = Riders[pos[i - 1]];
             if (i < NumberOfRidersAllocated - 1)
                 pNextPosRider = Riders[pos[i + 1]];
-            cAudioInterface_bxAudio()->ChangePosition(Riders[pos[i]], pNextPosRider, pPrevPosRider,
+            cAudioInterface::bxAudio()->ChangePosition(Riders[pos[i]], pNextPosRider, pPrevPosRider,
                                                       Riders[pos[i]]->RaceRanking, i);
         }
         Riders[pos[i]]->RaceRanking = i;

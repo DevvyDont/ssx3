@@ -182,7 +182,7 @@ bool cRailslideControl::checkForUberGrind(int grindHeld)
             return true;
         }
         if (grindHeld != PrevGrindHeld)
-            cAudioInterface_bxAudio()->UberRailDeny(this);
+            cAudioInterface::bxAudio()->UberRailDeny(this);
     }
     PrevGrindHeld = grindHeld;
     return false;

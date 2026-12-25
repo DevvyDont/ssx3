@@ -163,8 +163,8 @@ void cOVState_HEAT_PREEVENT::onCreateScreen()
     }
     textObj = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("topTime"));
     textObj->setAsciiString(formatMinutesSeconds(cBEScoreInterface_getCurrentHighScore(iface8, 0)));
-    cAudioInterface_bxAudio()->MenuSound(keMenuSoundType_IGOverlayPopup);
-    cAudioInterface_bxAudio()->SpeakPAEventStart();
+    cAudioInterface::bxAudio()->MenuSound(keMenuSoundType_IGOverlayPopup);
+    cAudioInterface::bxAudio()->SpeakPAEventStart();
 }
 #endif
 
@@ -504,8 +504,8 @@ void cOVState_FREESTYLE_PREEVENT::onGainFocus(cUIState*)
         triggerTextFade("p1rider", "@TextPulseWhiteOrange");
         triggerTextFade("p1dashes", "@TextPulseWhiteOrange");
     }
-    cAudioInterface_bxAudio()->MenuSound(keMenuSoundType_IGOverlayPopup);
-    cAudioInterface_bxAudio()->SpeakPAEventStart();
+    cAudioInterface::bxAudio()->MenuSound(keMenuSoundType_IGOverlayPopup);
+    cAudioInterface::bxAudio()->SpeakPAEventStart();
 }
 #endif
 
@@ -725,7 +725,7 @@ void cOVState_MULTI_PREEVENT::onGainFocus(cUIState*)
     if (gameComm != 0) {
         gameComm->mOverlayTimeout = 1200;
     }
-    cAudioInterface_bxAudio()->MenuSound(keMenuSoundType_IGOverlayPopup);
+    cAudioInterface::bxAudio()->MenuSound(keMenuSoundType_IGOverlayPopup);
 }
 #endif
 
@@ -745,7 +745,7 @@ void cOVState_MULTI_PREEVENT::onLoseFocus(cUIState*)
         gameComm->mOverlayTimeout = -1;
     }
     if (!PC_HOOK_HANDLED(event_music, 0)) // PC: a later drop-in heat's song starts at its GO (pc/net/dropin.cpp)
-        cAudioInterface_bxAudio()->StartEventWithNoStartGate();
+        cAudioInterface::bxAudio()->StartEventWithNoStartGate();
 }
 #endif
 
@@ -828,7 +828,7 @@ void cOVState_CHALLENGE_PREEVENT::onCreateScreen()
         screen->playFrame(0, 0);
     }
     cOVState::onCreateScreen();
-    cAudioInterface_bxAudio()->MenuSound(keMenuSoundType_IGOverlayPopup);
+    cAudioInterface::bxAudio()->MenuSound(keMenuSoundType_IGOverlayPopup);
 }
 #endif
 
@@ -1045,7 +1045,7 @@ void cOVState_CHALLENGE_PREEVENT::onWidgetEvent(cUIThing* widget, unsigned int e
     if (widget != 0 && event == cUIState::kONNEXT) {
         cOVStateManager_mStatus = 3;
         (((SSXApp)->Game)->mCurrentState)->mOverlayDone = 1;
-        cAudioInterface_bxAudio()->StartEventWithNoStartGate();
+        cAudioInterface::bxAudio()->StartEventWithNoStartGate();
         mpEngine->mStateStack.pop(1);
     }
 }

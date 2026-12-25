@@ -110,7 +110,7 @@ void cFEStateOnlineMainMenu::onCreateScreen()
     if (cGameComm_mGameComm != 0) {
         cGameComm::destroy();
     }
-    cAudioInterface_bxAudio()->SetFrontEndMusicMode(1);
+    cAudioInterface::bxAudio()->SetFrontEndMusicMode(1);
 }
 #endif
 

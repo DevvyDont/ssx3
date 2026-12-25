@@ -493,7 +493,7 @@ void cFEStateCharEquip::onCreateScreen()
     mPlayerRotation = 0.0f;
     mPan = -1.0f;
     update3DPositions();
-    cAudioInterface_bxAudio()->SetFrontEndMusicMode(2);
+    cAudioInterface::bxAudio()->SetFrontEndMusicMode(2);
 }
 #endif
 

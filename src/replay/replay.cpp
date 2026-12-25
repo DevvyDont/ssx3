@@ -601,7 +601,7 @@ void cReplay::startReplay(cReplayFrame* frame, bool instantReplay, bool autoRepl
             setupReplayCameras();
         }
         if (instantReplay == 0 && autoReplay == 0) {
-            cAudioInterface_bxAudio()->BeginReplayMusic();
+            cAudioInterface::bxAudio()->BeginReplayMusic();
         }
     }
 }
@@ -625,7 +625,7 @@ void cReplay::stopReplay()
     if (ok) {
         cReplay_cancelMarkInstantReplay((this));
         if (AutoReplay == 0 && InstantReplay == 0) {
-            cAudioInterface_bxAudio()->EndReplayMusic();
+            cAudioInterface::bxAudio()->EndReplayMusic();
         }
         AutoReplay = 0;
         InstantReplay = 0;

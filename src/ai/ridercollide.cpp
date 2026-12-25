@@ -1425,7 +1425,7 @@ void cRider::doBump(tCollideInfo* info, int flag)
         }
     }
     if (flag)
-        cAudioInterface_bxAudio()->SpeakBump(this, played);
+        cAudioInterface::bxAudio()->SpeakBump(this, played);
     setControlState(CS_Bump);
 }
 #endif

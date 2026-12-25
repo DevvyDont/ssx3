@@ -701,7 +701,7 @@ bool cSpinControl::isGrabPlaying(int grabHeld, bool isTweaked)
                 mRiderAnim->play(grabTable->getTweakAnim(mAIIndex, CurrentGrab), false, -1.0f);
             else
                 mRiderAnim->play(grabTable->getUberAnim(mAIIndex, CurrentGrab, isSuperUber), false, -1.0f);
-            cAudioInterface_bxAudio()->Tweak(this);
+            cAudioInterface::bxAudio()->Tweak(this);
             mRiderAnim->getCurrentAnimSequence(kSEQR_Body)->TimeScale = playRate;
             GrabState = kGS_TweakLocked;
         }

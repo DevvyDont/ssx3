@@ -332,7 +332,7 @@ void cOVState_HEAT_STANDINGS::onGainFocus(cUIState*)
     triggerTextFade(buf, "@TextPulseWhiteOrange");
     sprintf(buf, "run_%d.%d", x, n);
     triggerTextFade(buf, "@TextPulseWhiteOrange");
-    cAudioInterface_bxAudio()->MenuSound(keMenuSoundType_IGOverlayPopup);
+    cAudioInterface::bxAudio()->MenuSound(keMenuSoundType_IGOverlayPopup);
 }
 #endif
 
@@ -858,7 +858,7 @@ void cOVState_FINAL_STANDINGS::onGainFocus(cUIState*)
         chatScroll->setInputMap(1);
         chatScroll->setVisible(0);
     }
-    cAudioInterface_bxAudio()->MenuSound(keMenuSoundType_IGOverlayPopup);
+    cAudioInterface::bxAudio()->MenuSound(keMenuSoundType_IGOverlayPopup);
 }
 #endif
 
@@ -1085,7 +1085,7 @@ void cOVState_RACE_FINISHOV::onCreateScreen()
         hideObjSafe("screendata");
         hideObjSafe("3D Ov");
     } else {
-        cAudioInterface_bxAudio()->MenuSound(keMenuSoundType_IGOverlayPopup);
+        cAudioInterface::bxAudio()->MenuSound(keMenuSoundType_IGOverlayPopup);
     }
 }
 #endif
@@ -1321,7 +1321,7 @@ void cOVState_BASSSP_QUAL_FINISHOV::onCreateScreen()
         hideObjSafe("3D Ov");
     }
     PC_HOOK(freeride_screen, this); // PC: a standalone free ride's finish (pc/tracks/freeride.cpp)
-    cAudioInterface_bxAudio()->MenuSound(keMenuSoundType_IGOverlayPopup);
+    cAudioInterface::bxAudio()->MenuSound(keMenuSoundType_IGOverlayPopup);
 }
 #endif
 
@@ -1612,7 +1612,7 @@ extern "C" void* cUIState_onGainFocus(void* self);
 void cOVState_PEAKCHAL_RESULTS::onGainFocus(cUIState*)
 {
     cUIState_onGainFocus(this);
-    cAudioInterface_bxAudio()->MenuSound(keMenuSoundType_IGOverlayPopup);
+    cAudioInterface::bxAudio()->MenuSound(keMenuSoundType_IGOverlayPopup);
 }
 #endif
 
@@ -1640,7 +1640,7 @@ void cOVState_TOURNAMENT_STANDINGS::onCreateScreen()
     }
     func_001E8FC0(this);
     cOVState::onCreateScreen();
-    cAudioInterface_bxAudio()->MenuSound(keMenuSoundType_IGOverlayPopup);
+    cAudioInterface::bxAudio()->MenuSound(keMenuSoundType_IGOverlayPopup);
 }
 #endif
 

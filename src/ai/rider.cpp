@@ -164,7 +164,7 @@ cRider::cRider()
     InitScriptObject();
     mWipeoutSlideHandle = -1;
     mWipeoutTumbleHandle = -1;
-    cAudioInterface_bxAudio()->RiderCreated(this);
+    cAudioInterface::bxAudio()->RiderCreated(this);
     mBoostMeterStart = 0.0f;
     mBoostMode = 1;
     mWipeoutRecoveryMode = 1;
@@ -192,7 +192,7 @@ inline cBeing::~cBeing() {}
 
 cRider::~cRider()
 {
-    cAudioInterface_bxAudio()->RiderDeleted(this);
+    cAudioInterface::bxAudio()->RiderDeleted(this);
     DeInitScriptObject();
     delete mRiderAnim;
     delete mAnimModel;
@@ -1718,7 +1718,7 @@ INCLUDE_ASM("ai/rider", cRider_updateSplit12);
 // Smooths the slope of the ground: 15 % of the way a tick.
 void cRider::updateSplit12()
 {
-    cAudioInterface_bxAudio()->UpdateAudioWorldPainter(this);
+    cAudioInterface::bxAudio()->UpdateAudioWorldPainter(this);
     if (isGroundNormalValid()) {
         t2Vector normalXY(mGroundNormal.x, mGroundNormal.y);
         float slope = ATan2F(SqrtF(normalXY.x * normalXY.x + normalXY.y * normalXY.y), mGroundNormal.z);
@@ -2359,7 +2359,7 @@ void cRider::OnEndObjectUse(int playerID)
     if (!PC_HOOK_HANDLED(net_podium_reset, this)) // PC: online, the podium's end: the race's rider stays (pc/net)
         initAlways();
     if (mHasTriggeredSpeechEvents)
-        func_002A1BD0(cAudioInterface_bxAudio());
+        func_002A1BD0(cAudioInterface::bxAudio());
     mNISShowBoardVisualFX = 0;
     mLastSpeed = 0;
     mIsInNIS = 0;
@@ -2393,7 +2393,7 @@ void cRider::OnEndObjectUse(int playerID)
     }
     for (int i = 0; i < 4; i++) {
         if (mSoundHandles[i] >= 0)
-            cAudioInterface_bxAudio()->BANKMONITOR_StopHandle(mSoundHandles[i], 1, 0.0f);
+            cAudioInterface::bxAudio()->BANKMONITOR_StopHandle(mSoundHandles[i], 1, 0.0f);
         mSoundHandles[i] = -1;
     }
 }
@@ -2428,11 +2428,11 @@ void cRider::OnInSeqKeyEvent(cScriptPlayerEntity* pEntity, int type, float currF
             if (eventID == 102)
                 continue;
             if (eventID < 100) {
-                cAudioInterface_bxAudio()->HandleRiderSpeechMessage(eventID, this);
+                cAudioInterface::bxAudio()->HandleRiderSpeechMessage(eventID, this);
                 mHasTriggeredSpeechEvents = 1;
             } else {
                 eventID -= 100;
-                cSSXAudio* audio = cAudioInterface_bxAudio();
+                cSSXAudio* audio = cAudioInterface::bxAudio();
                 cRider* subject = ScriptEngine->GetSubjectRider(*(signed char*)event->pCustom, pEntity->mpOwner);
                 audio->HandleSubjectSpeechEvent(eventID, this, subject);
                 mHasTriggeredSpeechEvents = 1;
@@ -2733,7 +2733,7 @@ void cRider::doFinishEvent()
     gameModeMan->raceFinish(getAIIndex(), &mMetrix->Totals);
     if (hasView())
         SSXApp->Game->ViewMan->PlayerCamera[mViewIndex]->ChaseController->switchCamera_EndRace();
-    cAudioInterface_bxAudio()->OnFinishEvent(this);
+    cAudioInterface::bxAudio()->OnFinishEvent(this);
     if (mDidNotFinish == true)
         ShouldCelebrateAtFinish = 0;
 }
@@ -2758,7 +2758,7 @@ bool cRider::updateFinishTest()
             if (secs * kFrameUpdateHz < now) {
                 mDidNotFinish = 1;
                 doFinishEvent();
-                cAudioInterface_bxAudio()->SpeakArcadeResult(this, 2);
+                cAudioInterface::bxAudio()->SpeakArcadeResult(this, 2);
                 return isPastLine();
             }
         }
@@ -2788,7 +2788,7 @@ INCLUDE_ASM("ai/rider", cRider_DoInSeqSoundUpdate);
 void cRider::DoInSeqSoundUpdate(tSSXFrameActor* pFrameInfo, float currFrame, float frameDelta, int eventBits)
 {
     int* handles = mSoundHandles;
-    cSSXAudio* audio = cAudioInterface_bxAudio();
+    cSSXAudio* audio = cAudioInterface::bxAudio();
     int i;
     for (i = 0; i < 4; i++) {
         if (handles[i] >= 0 && audio->BANKMONITOR_GetHandle(handles[i], 1) == 0)

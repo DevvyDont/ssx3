@@ -1711,7 +1711,7 @@ extern "C" luno_cLunoVar DetachAudioFunc(int numArgs, luno_cLunoCArg* params) {
     if (inst) {
         int soundId = data->SoundId;
         int meshIndex = data->Mesh;
-        cSSXAudio_DetachSound_0260(cAudioInterface_bxAudio(), inst, soundId, meshIndex);
+        cSSXAudio_DetachSound_0260(cAudioInterface::bxAudio(), inst, soundId, meshIndex);
     }
     return luno_gLunoNil;
 }
@@ -2539,7 +2539,7 @@ static inline void sectionCommand(int being, int location, int cmd, int mode)
         break;
     case kSectionCmd_UserSelectDJ:
         SSXApp->Game->setState(kGFSM_UserSelect, 2, 0);
-        cAudioInterface_bxAudio()->BeginScriptedDJLine();
+        cAudioInterface::bxAudio()->BeginScriptedDJLine();
         break;
     case kSectionCmd_UserSelect:
         SSXApp->Game->setState(kGFSM_UserSelect, 0, 0);

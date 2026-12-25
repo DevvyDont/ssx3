@@ -954,14 +954,14 @@ void tActiveAvalanche::update()
             cAnimObjectNode_cAnimObjectNode1(cMemMan_alloc(108, "AnimObject", 0x20000000, 0), 1, 1,
                     ((sAvData_7EF8*)m_avalanche)->events[m_nextCollision].obj, &tActiveAvalanche_update_data);
         }
-        cSSXAudio_AvalancheGroundHit_7EF8(cAudioInterface_bxAudio(),
+        cSSXAudio_AvalancheGroundHit_7EF8(cAudioInterface::bxAudio(),
                 pos_7EF8(((sAvData_7EF8*)m_avalanche)->events[m_nextCollision].obj));
         m_nextCollision++;
     }
     while (m_nextGroundCollision < ((sAvData_7EF8*)m_avalanche)->nSounds && (float)soundFrame_7EF8(this) <= toFrames_7EF8(m_currTime)) {
         sAvObj_7EF8* cueObj = ((sAvObj_7EF8*)m_activeNodeArray[((sAvData_7EF8*)m_avalanche)->sounds[m_nextGroundCollision].obj]);
         if (cueObj != 0) {
-            cSSXAudio_AvalancheGroundHit_7EF8(cAudioInterface_bxAudio(), cueObj->sndPos);
+            cSSXAudio_AvalancheGroundHit_7EF8(cAudioInterface::bxAudio(), cueObj->sndPos);
         }
         m_nextGroundCollision++;
     }
@@ -994,7 +994,7 @@ void tActiveAvalanche::end()
             n = (tActiveAvalancheNode*)n->m_next;
         }
         *(int*)this = 0;
-        cAudioInterface_bxAudio()->Avalanche(false);
+        cAudioInterface::bxAudio()->Avalanche(false);
         cDangerMan* dangerMan = SSXApp->Game->AI->DangerMan;
         if (dangerMan->mNumActiveAvalanche != 0) {
             dangerMan->mNumActiveAvalanche = dangerMan->mNumActiveAvalanche - 1;
@@ -1766,7 +1766,7 @@ int cAvalanche::triggerAvalanche(int id)
                 }
             }
             slot->buildArray();
-            cAudioInterface_bxAudio()->Avalanche(true);
+            cAudioInterface::bxAudio()->Avalanche(true);
             (SSXApp->Game->AI->DangerMan->mNumActiveAvalanche)++;
             return slot - D_slots_D97A8;
         }

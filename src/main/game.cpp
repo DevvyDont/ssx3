@@ -558,7 +558,7 @@ void cGame::partialRestart()
         hud->handleEvent(7, 0);
     cWScriptMan::TheWScriptMan->runGlobalScripts();
     WScriptMan->setupMissions();
-    cAudioInterface_bxAudio()->PartialRestart();
+    cAudioInterface::bxAudio()->PartialRestart();
 }
 #endif
 
@@ -573,7 +573,7 @@ void cGame::restart()
     for (int i = 0; i < AI->getNumRiders(); i++)
         AI->getRider(i)->BoostPowerBar = 0.0f;
     setState(kGFSM_EventStart, cGFEventStartState::keStartUpFlag_Restart, true);
-    cAudioInterface_bxAudio()->RestartEvent();
+    cAudioInterface::bxAudio()->RestartEvent();
 }
 #endif
 

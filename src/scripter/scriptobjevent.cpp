@@ -78,7 +78,7 @@ INCLUDE_ASM("scripter/scriptobjevent", cScriptObjEvent_Update);
  */
 void cScriptObjEvent::Update()
 {
-    cSSXAudio* snd = cAudioInterface_bxAudio();
+    cSSXAudio* snd = cAudioInterface::bxAudio();
     for (int i = 0; i < 4; i++) {
         tScriptObjEventSound* soundSlot = &((&mSounds[0]))[i];
         if (soundSlot->soundHandle >= 0) {
@@ -168,12 +168,12 @@ void cScriptObjEvent::OnEndObjectUse(int playerID)
                                                            mAbortWorldScripts[i].hashID);
     }
     if (mHasTriggeredSpeechEvents != 0) {
-        func_002A1BD0(cAudioInterface_bxAudio());
+        func_002A1BD0(cAudioInterface::bxAudio());
     }
     for (int i = 0; i < 4; i++) {
         int id = mSounds[i].soundHandle;
         if (id >= 0) {
-            cAudioInterface_bxAudio()->BANKMONITOR_StopHandle(
+            cAudioInterface::bxAudio()->BANKMONITOR_StopHandle(
                     id, 1, 0.0f);
         }
         tScriptObjEventSound* soundSlot = &mSounds[i];
@@ -303,7 +303,7 @@ void cScriptObjEvent::OnInSeqKeyEvent(cScriptPlayerEntity* obj, int entityType, 
     if (flags & 4) {
         cRenderStateMan::m_indoor = 1;
     }
-    cSSXAudio* snd = cAudioInterface_bxAudio();
+    cSSXAudio* snd = cAudioInterface::bxAudio();
     for (i = 0; i < info.numMusicEvent; i++) {
         sSeCmd_08E8* audioEvent = &((sSeCmd_08E8*)info.pMusicEventArray)[i];
         int id = audioEvent->id;

@@ -76,7 +76,7 @@ void cVidEngine::ResetVideoEngine()
         delete mpPlayer;
         if (mIsPlaying != 0) {
             cPauseState_Flags = cPauseState_FlagsTable[cPauseState_Stack[--cPauseState_StackIdx]];
-            cAudioInterface_bxAudio()->ResumeSFX();
+            cAudioInterface::bxAudio()->ResumeSFX();
             GrMan->SetTVDisplayFormat(mSavedDisplayFormat);
             if (mRestoreCutSceneMode != 0) {
                 mRestoreCutSceneMode = 0;
@@ -175,7 +175,7 @@ bool cVidEngine::PlayVideo()
         cPS2GraphicsMan* ps2GraphicsMan = GrMan;
         ps2GraphicsMan->SetTVDisplayFormat(0);
     }
-    cAudioInterface_bxAudio()->PauseSFX();
+    cAudioInterface::bxAudio()->PauseSFX();
     return true;
 }
 #endif

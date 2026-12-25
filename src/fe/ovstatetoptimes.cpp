@@ -155,7 +155,7 @@ void cOVState_TOPTIMES::onCreateScreen()
         }
         timeText->setAsciiString(line);
     }
-    cAudioInterface_bxAudio()->MenuSound(keMenuSoundType_IGOverlayPopup);
+    cAudioInterface::bxAudio()->MenuSound(keMenuSoundType_IGOverlayPopup);
 }
 #endif
 

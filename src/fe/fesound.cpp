@@ -83,22 +83,22 @@ void cFESound::playSound(int sel)
 {
     switch (sel) {
     case kMenuNavHorizontal:
-        cAudioInterface_bxAudio()->MenuSound(keMenuSoundType_FELeftRight);
+        cAudioInterface::bxAudio()->MenuSound(keMenuSoundType_FELeftRight);
         break;
     case kMenuNavVertical:
-        cAudioInterface_bxAudio()->MenuSound(keMenuSoundType_FEUpDown);
+        cAudioInterface::bxAudio()->MenuSound(keMenuSoundType_FEUpDown);
         break;
     case kMenuCancel:
-        cAudioInterface_bxAudio()->MenuSound(keMenuSoundType_FEBack);
+        cAudioInterface::bxAudio()->MenuSound(keMenuSoundType_FEBack);
         break;
     case kMenuError:
-        cAudioInterface_bxAudio()->MenuSound(keMenuSoundType_FEError);
+        cAudioInterface::bxAudio()->MenuSound(keMenuSoundType_FEError);
         break;
     case kMenuOption:
-        cAudioInterface_bxAudio()->MenuSound(keMenuSoundType_FEForward);
+        cAudioInterface::bxAudio()->MenuSound(keMenuSoundType_FEForward);
         break;
     case kMenuSelect:
-        cAudioInterface_bxAudio()->MenuSound(keMenuSoundType_FEForward);
+        cAudioInterface::bxAudio()->MenuSound(keMenuSoundType_FEForward);
         break;
     }
 }
@@ -135,22 +135,22 @@ void cOVSound::playSound(int sel)
 {
     switch (sel) {
     case kMenuNavHorizontal:
-        cAudioInterface_bxAudio()->MenuSound(keMenuSoundType_IGLeftRight);
+        cAudioInterface::bxAudio()->MenuSound(keMenuSoundType_IGLeftRight);
         break;
     case kMenuNavVertical:
-        cAudioInterface_bxAudio()->MenuSound(keMenuSoundType_IGUpDown);
+        cAudioInterface::bxAudio()->MenuSound(keMenuSoundType_IGUpDown);
         break;
     case kMenuCancel:
-        cAudioInterface_bxAudio()->MenuSound(keMenuSoundType_IGBack);
+        cAudioInterface::bxAudio()->MenuSound(keMenuSoundType_IGBack);
         break;
     case kMenuError:
-        cAudioInterface_bxAudio()->MenuSound(keMenuSoundType_IGError);
+        cAudioInterface::bxAudio()->MenuSound(keMenuSoundType_IGError);
         break;
     case kMenuOption:
-        cAudioInterface_bxAudio()->MenuSound(keMenuSoundType_IGForward);
+        cAudioInterface::bxAudio()->MenuSound(keMenuSoundType_IGForward);
         break;
     case kMenuSelect:
-        cAudioInterface_bxAudio()->MenuSound(keMenuSoundType_IGForward);
+        cAudioInterface::bxAudio()->MenuSound(keMenuSoundType_IGForward);
         break;
     }
 }

@@ -472,7 +472,7 @@ void cWScriptMan::processLocalMissionCmd()
     case kLocalMissionCmd_Start:
         updateWorld();
         doMissionCmd((int)LocalMissionCmdId, kMissionCmd_Start, 0);
-        cSSXAudio_BigChallengeBegin(cAudioInterface_bxAudio(), (int)LocalMissionId);
+        cSSXAudio_BigChallengeBegin(cAudioInterface::bxAudio(), (int)LocalMissionId);
         SSXApp->Game->Replay->startRace();
         break;
     case kLocalMissionCmd_Restart:
@@ -481,12 +481,12 @@ void cWScriptMan::processLocalMissionCmd()
     case kLocalMissionCmd_Cancel:
         doMissionCmd((int)LocalMissionCmdId, kMissionCmd_End, 0);
         updateWorld();
-        cAudioInterface_bxAudio()->BigChallengeFailed(true);
+        cAudioInterface::bxAudio()->BigChallengeFailed(true);
         break;
     case kLocalMissionCmd_Quit:
         doMissionCmd((int)LocalMissionCmdId, kMissionCmd_Fail, 0);
         updateWorld();
-        cAudioInterface_bxAudio()->BigChallengeFailed(true);
+        cAudioInterface::bxAudio()->BigChallengeFailed(true);
         break;
     case kLocalMissionCmd_Preview:
         SSXApp->Game->PlaybackMan->startPreview();
@@ -1646,7 +1646,7 @@ int cWScriptMan::doMissionCmd(unsigned int id, int cmd, int ctx)
         }
         if (obj != 0) {
             obj->missionRestart();
-            cSSXAudio_BigChallengeBegin(cAudioInterface_bxAudio(), id);
+            cSSXAudio_BigChallengeBegin(cAudioInterface::bxAudio(), id);
         }
         break;
     case kMissionCmd_Complete:
@@ -1663,7 +1663,7 @@ int cWScriptMan::doMissionCmd(unsigned int id, int cmd, int ctx)
         }
         if (obj != 0) {
             obj->missionFail();
-            cAudioInterface_bxAudio()->BigChallengeFailed(false);
+            cAudioInterface::bxAudio()->BigChallengeFailed(false);
         }
         break;
     case kMissionCmd_UpdateWorld:
@@ -2616,7 +2616,7 @@ void cWScriptMan::collect(int rider, unsigned int id, int instId)
     for (i = 0; i < 1; i++) {
         if (slots[i].id == id) {
             cCollectPool_collect((cCollectPool*)&slots[i], instId);
-            cAudioInterface_bxAudio()->PlayIconSound(keIcon_Collectable, 0, 1.0f);
+            cAudioInterface::bxAudio()->PlayIconSound(keIcon_Collectable, 0, 1.0f);
             void* newRace = cBE::getBE()->getInterface(0);
             cBEEconInterface* econ = (cBEEconInterface*)cBE::getBE()->getInterface(11);
             int lvl = cBENewRaceInterface_getLocationPeak1(newRace);

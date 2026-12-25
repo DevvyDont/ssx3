@@ -296,7 +296,7 @@ void cOVState_BIGCHALLENGE_START::onWidgetEvent(cUIThing* item, unsigned int msg
             }
             cOVStateManager_mStatus = 3;
             cPauseState_Flags = cPauseState_FlagsTable[cPauseState_Stack[--cPauseState_StackIdx]];
-            cAudioInterface_bxAudio()->SetBigChallengeStarting();
+            cAudioInterface::bxAudio()->SetBigChallengeStarting();
             break;
         }
     case cUIState::kONPREV:
@@ -432,7 +432,7 @@ void cOVState_BIGCHALLENGE_FAIL::onWidgetEvent(cUIThing* item, unsigned int msg)
             ((cWScriptMan*)cWScriptMan_TheWScriptMan)->restartLocalMission();
             mpEngine->mStateStack.pop(1);
             cPauseState_Flags = cPauseState_FlagsTable[cPauseState_Stack[--cPauseState_StackIdx]];
-            cAudioInterface_bxAudio()->SetBigChallengeStarting();
+            cAudioInterface::bxAudio()->SetBigChallengeStarting();
             return;
         }
         if (choice == 2) {

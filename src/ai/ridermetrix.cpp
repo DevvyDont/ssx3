@@ -144,7 +144,7 @@ bool cRider::checkForReset(bool isResetInput, eAutoReset forceAutoReset)
         mRiderHandler->IsAutoReset = forceAutoReset != eAR_None;
         setControlState(CS_Reset);
         setMotionState(MS_Static);
-        cAudioInterface_bxAudio()->PlayerResetEvent(this);
+        cAudioInterface::bxAudio()->PlayerResetEvent(this);
         SSXApp->Game->Replay->eventReset(mAIIndex);
         return true;
     }
@@ -980,7 +980,7 @@ void cRiderMetrix::update()
     }
     memset(ActiveFXListCache, 0, sizeof(ActiveFXListCache));
     IsActiveFXListCacheInvalid = true;
-    cAudioInterface_bxAudio()->SetCurTrickPower(Rider, CurTrickPower);
+    cAudioInterface::bxAudio()->SetCurTrickPower(Rider, CurTrickPower);
 }
 #endif
 
@@ -1002,7 +1002,7 @@ void cRiderMetrix::updateStaticHUD()
     int curTrickPoints = getCurTrickPoints();
     if (curTrickPoints > 0) {
         addHUDfx(kHFX_PotentialPoints, curTrickPoints, kTrickAnimInfiniteSec, calcTrickLevel(curTrickPoints));
-        cAudioInterface_bxAudio()->PointsEvent(Rider, curTrickPoints);
+        cAudioInterface::bxAudio()->PointsEvent(Rider, curTrickPoints);
     }
 
     if (Rider->getControlState() == CS_Wipeout && Rider->mRiderHandler->canRecover())
@@ -1230,27 +1230,27 @@ void cRiderMetrix::updateStaticHUD()
             numUbersInAir = maxInAirUberShow;
         if (HUDfx[kHFX_AirUber].isExpired()) {
             HUDfx[kHFX_AirUber].setAsync(kHFX_AirUber, 0, 0.0f, 0);
-            cAudioInterface_bxAudio()->StartUberSpin(Rider);
+            cAudioInterface::bxAudio()->StartUberSpin(Rider);
         }
         float lastPercent = HUDfx[kHFX_AirUber].getAnimPercent();
         float curPercent = rateslide(lastPercent, MinOf(numUbersInAir * (1.0f / 9.0f), 1.0f), kUpdateTime);
         HUDfx[kHFX_AirUber].setAsync(kHFX_AirUber, 0, curPercent, numUbersInAir);
     } else {
         if (!HUDfx[kHFX_AirUber].isExpired())
-            cAudioInterface_bxAudio()->EndUberSpin(Rider);
+            cAudioInterface::bxAudio()->EndUberSpin(Rider);
         removeHUDfx(kHFX_AirUber);
     }
 
     if (HUDfx[kHFX_UberState].isExpired()) {
         if (Rider->mUberTimer > 0.0f) {
             HUDfx[kHFX_UberState].setAsync(kHFX_UberState, 0, 0.0f, 0);
-            cAudioInterface_bxAudio()->MaxPowerEvent(Rider);
+            cAudioInterface::bxAudio()->MaxPowerEvent(Rider);
         }
     } else {
         float pu = HUDfx[kHFX_UberState].CurDecay / HUDfx[kHFX_UberState].MaxDecay;
         if (pu == 1.0f && Rider->mUberTimer == 0.0f) {
             removeHUDfx(kHFX_UberState);
-            cAudioInterface_bxAudio()->LoseMaxPowerEvent(Rider);
+            cAudioInterface::bxAudio()->LoseMaxPowerEvent(Rider);
         } else {
             HUDfx[kHFX_UberState].setAsync(kHFX_UberState, 0,
                                            rateslide(pu, 1.0f - Rider->mUberTimer * (1.0f / 20.0f), kUpdateTime),
@@ -1475,7 +1475,7 @@ float cRiderMetrix::evCheckpoint(int sec)
             addHUDfx(kHFX_CheckpointTime, sec, kTrickAnimCheckpointSec, 0);
             bool isLocalHuman = Rider->mIsHuman && Rider->mIsLocal;
             if (isLocalHuman)
-                cAudioInterface_bxAudio()->SpeakArcadeCheckpoint(Rider, 1);
+                cAudioInterface::bxAudio()->SpeakArcadeCheckpoint(Rider, 1);
         }
     }
     return 0.0f;
@@ -1931,7 +1931,7 @@ void cRiderMetrix::earnName(bool isFakieLand, bool isPipeLand, int rsmLand, int 
         if (monsterPoints > 0) {
             CurTrickPower += monsterPoints * kPointsToTrickPower;
             addHUDfx(kHFX_EarnMonsterTrick, monsterPoints, kTrickAnimEarnMonsterTrickSec, 0);
-            cAudioInterface_bxAudio()->LandedMonsterCombo(Rider);
+            cAudioInterface::bxAudio()->LandedMonsterCombo(Rider);
         }
         addTrick(&tn, addToHistory(&tn) > 0);
     }
@@ -1969,7 +1969,7 @@ float cRiderMetrix::earnNameAndPoints(bool isFakieLand, bool isPipeLand, int rsm
             if (monsterPoints > 0) {
                 CurTrickPower += monsterPoints * kPointsToTrickPower;
                 addHUDfx(kHFX_EarnMonsterTrick, monsterPoints, kTrickAnimEarnMonsterTrickSec, 0);
-                cAudioInterface_bxAudio()->LandedMonsterCombo(Rider);
+                cAudioInterface::bxAudio()->LandedMonsterCombo(Rider);
             }
             numRepeats = addToHistory(&tn);
             addTrick(&tn, numRepeats > 0);
@@ -2000,7 +2000,7 @@ float cRiderMetrix::earnNameAndPoints(bool isFakieLand, bool isPipeLand, int rsm
         Totals.NumGrabs += CurTrickNumGrabs;
         Totals.NumHandplants += CurTrickNumHandplants;
         if (CurTrickNumUbers > 0)
-            cAudioInterface_bxAudio()->LandedUberTrick(Rider, CurTrickNumUbers, Totals.NumUberTricks);
+            cAudioInterface::bxAudio()->LandedUberTrick(Rider, CurTrickNumUbers, Totals.NumUberTricks);
         Totals.NumUberTricks += CurTrickNumUbers;
         Totals.NumSuperUberTricks += CurTrickNumSuperUbers;
         Totals.NumUberGrindTricks += CurTrickNumUberGrinds;

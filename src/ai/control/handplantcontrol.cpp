@@ -38,7 +38,7 @@ void cHandplantControl::gainFocus(eControlState prev)
     AnimLean.RateSlide(0.0f, kHandplantUndoSliderRate);
     Lean.RateSlide(0.0f, kHandplantUndoSliderRate);
     HandplantMode = kHM_Enter;
-    cAudioInterface_bxAudio()->HandPlantSound(this);
+    cAudioInterface::bxAudio()->HandPlantSound(this);
     float enterAnimSec = mRiderAnim->getAIAnimDuration(kHandplantAnim[HandplantMode][HandplantType].TypeAnim);
     mRiderAnim->FrameRateFactor = enterAnimSec / EnterSec;
     playHandplantAnim((eHandplantMode)HandplantMode, (eHandplantType)HandplantType);

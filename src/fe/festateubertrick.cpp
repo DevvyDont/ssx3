@@ -558,7 +558,7 @@ void cFEStateUberTrick::onCreateScreen()
         int iconHash = GetHashValue32("yell_dollar sign");
         mpDollarSign = (cTextureElement*)uiEngine->mTextureBank.getElementByHashname(iconHash);
     }
-    cAudioInterface_bxAudio()->SetFrontEndMusicMode(5);
+    cAudioInterface::bxAudio()->SetFrontEndMusicMode(5);
     costVisible(0);
     previewVisible(0);
 }

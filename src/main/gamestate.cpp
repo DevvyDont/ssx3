@@ -799,9 +799,9 @@ void cGFGateState::gainFocus(int)
         return;
     }
     cGameState_mpGame->AI->setAIState(AIS_Countdown);
-    cAudioInterface_bxAudio()->CountdownStart();
+    cAudioInterface::bxAudio()->CountdownStart();
     if (!PC_HOOK_HANDLED(countdown_beep, 3)) // PC: a drop-in start's gate has no first beep (pc/net/dropin.cpp)
-        cAudioInterface_bxAudio()->CountdownBeep(3);
+        cAudioInterface::bxAudio()->CountdownBeep(3);
     runScript(GetHashValue32("StartlightBegin"));
     cGameState_mpGame->UI->mStateStack.purgeNormalStates();
 }
@@ -858,14 +858,14 @@ void cGFGateState::update()
         if (obj != 0) {
             obj->handleEvent(6, 0);
         }
-        cAudioInterface_bxAudio()->CountdownGateDrop();
-        cAudioInterface_bxAudio()->SetJumpCountdown(0x78);
+        cAudioInterface::bxAudio()->CountdownGateDrop();
+        cAudioInterface::bxAudio()->SetJumpCountdown(0x78);
         gotoNextState();
     }
     int frames = cGameState_mpGame->AI->CountdownTicksLeft;
     float secs = frames / 60;
     if (frames % 60 == 0) {
-        cAudioInterface_bxAudio()->CountdownBeep((int)FloorF(secs));
+        cAudioInterface::bxAudio()->CountdownBeep((int)FloorF(secs));
     }
 }
 #endif
@@ -1007,7 +1007,7 @@ void cGFTrackStartState::preloadInit()
             cBENewPlayerInterface* iface = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
             cRider& rider = *cGameState_mpGame->AI->Players[0];
             if (iface->isFirstTimeOnTrack(rider.getAIIndex(), locationId) != 0) {
-                cSSXAudio* audio = cAudioInterface_bxAudio();
+                cSSXAudio* audio = cAudioInterface::bxAudio();
                 audio->mPeakIntroDone = 0;
                 audio->mFirstTimeOnPeak = 1;
                 audio->mInTransport = 1;
@@ -1176,8 +1176,8 @@ extern "C" void cGFTrackStartState_preloadUpdate(cGFTrackStartState* self)
             if (locationId == 14) {
                 if (!PC_HOOK_HANDLED(story_movie, locationId)) // PC: no story movie online (pc/net/viewer.cpp)
                     cSSXScriptEngine_AddToNISListByVideoCategory(ScriptEngine, 1, 29, 3);
-                cSSXAudio_PlayPkTransSong(cAudioInterface_bxAudio());
-                cAudioInterface_bxAudio()->PauseSong();
+                cSSXAudio_PlayPkTransSong(cAudioInterface::bxAudio());
+                cAudioInterface::bxAudio()->PauseSong();
                 cSSXScriptEngine_AddToNISListByScriptCategory(ScriptEngine, 1, 0, 3, 0, -1, -1, -1);
                 cSSXScriptEngine_AddToNISListByScriptCategory(ScriptEngine, 1, 1, 3, 0, -1, -1, -1);
             } else {
@@ -1374,8 +1374,8 @@ void cGFTrackStartState::gainFocus(int)
     } else if (mPlayFirstTimeBCVideo) {
         ScriptEngine->PlayNISList(keNISList_AuxTransition, true, false);
     }
-    cAudioInterface_bxAudio()->ResumeSong();
-    cAudioInterface_bxAudio()->StopSpeechForPkTrans();
+    cAudioInterface::bxAudio()->ResumeSong();
+    cAudioInterface::bxAudio()->StopSpeechForPkTrans();
 }
 #endif
 
@@ -2291,7 +2291,7 @@ void cGFPreEventState::ResetGameState()
         cGameState_mpGame->AI->restart(AIS_PreRace);
         cGameState_mpGame->AI->ComputerRidersActive = 1;
     }
-    cAudioInterface_bxAudio()->ResetAudioVariables();
+    cAudioInterface::bxAudio()->ResetAudioVariables();
 }
 #endif
 
@@ -2425,7 +2425,7 @@ INCLUDE_ASM("main/gamestate", cGFPodiumState_gainFocus);
  */
 void cGFPodiumState::gainFocus(int)
 {
-    cAudioInterface_bxAudio()->PlayCharTune();
+    cAudioInterface::bxAudio()->PlayCharTune();
     SSXApp->Game->AI->ComputerActorsActive = 1;
 }
 #endif

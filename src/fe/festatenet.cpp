@@ -529,7 +529,7 @@ int cFEStateNet::handleEvent(int msg, void* pParam)
                 onNetEvent(item->mType, item);
                 switch (item->mType) {
                 case 236:
-                    cAudioInterface_bxAudio()->MenuSound(keMenuSoundType_FEChallenge);
+                    cAudioInterface::bxAudio()->MenuSound(keMenuSoundType_FEChallenge);
                 case 237:
                 case 239:
                 case 241:
@@ -538,7 +538,7 @@ int cFEStateNet::handleEvent(int msg, void* pParam)
                     pollPendingMessages();
                     break;
                 case 265:
-                    cAudioInterface_bxAudio()->MenuSound(keMenuSoundType_FEMail);
+                    cAudioInterface::bxAudio()->MenuSound(keMenuSoundType_FEMail);
                     pollPendingMessages();
                     break;
                 }

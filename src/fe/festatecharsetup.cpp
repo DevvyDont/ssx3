@@ -98,7 +98,7 @@ void cFEStateCharSetup::onCreateScreen()
     iface->discard();
     SSXApp->RealFE->mRiderManager.setHumanVisible(mUserNum, 0);
     SSXApp->RealFE->mRiderManager.setHumanCharacter(mUserNum, charId, 0);
-    cAudioInterface_bxAudio()->SetFrontEndMusicMode(1);
+    cAudioInterface::bxAudio()->SetFrontEndMusicMode(1);
     cUIText* txt = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("title"));
     if (txt != 0) {
         cBE::getBE()->getInterface(0);

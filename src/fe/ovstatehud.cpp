@@ -76,7 +76,7 @@ void cOVStateHiScoreList::onCreateScreen()
         hideObjSafe("helptxt01");
         hideObjSafe("helptxt02");
     }
-    cAudioInterface_bxAudio()->MenuSound(keMenuSoundType_IGOverlayPopup);
+    cAudioInterface::bxAudio()->MenuSound(keMenuSoundType_IGOverlayPopup);
 }
 #endif
 
@@ -1048,7 +1048,7 @@ int cOVStateHUD1P::handleEvent(int msg, void* pParam)
         break;
     case 5: {
         mRenderFlags &= ~0x10000;
-        char* name = (char*)cAudioInterface_bxAudio()->GetSongTitle(-1);
+        char* name = (char*)cAudioInterface::bxAudio()->GetSongTitle(-1);
         unsigned int hash = 0xF0000000;
         if (name != 0 && *name != 0) {
             mRenderFlags |= 0x10000;

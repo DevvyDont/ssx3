@@ -296,7 +296,7 @@ void cOVState_MAP::onWidgetEvent(cUIThing* pWidget, unsigned int Event)
             }
             cBEMissionInterface* iface = (cBEMissionInterface*)cBE::getBE()->getInterface(10);
             iface->nextSessionID = mSelectedSessionPoint;
-            cAudioInterface_bxAudio()->RestartMusicAfterMap();
+            cAudioInterface::bxAudio()->RestartMusicAfterMap();
             cGame* game = SSXApp->Game;
             cOVStateManager_mStatus = 3;
             cPauseState_Flags = cPauseState_FlagsTable[cPauseState_Stack[--cPauseState_StackIdx]];

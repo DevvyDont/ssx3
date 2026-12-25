@@ -2258,7 +2258,7 @@ void cSSXScriptEngine::PlayTransportSequence(bool online, bool intro)
     }
     ReadyNISList(keNISList_AuxTransition);
     PlayNISList(keNISList_AuxTransition, false, true);
-    cAudioInterface_bxAudio()->HandleMusicEvent(20, 1);
+    cAudioInterface::bxAudio()->HandleMusicEvent(20, 1);
 }
 #endif
 
@@ -3105,7 +3105,7 @@ void cSSXScriptEngine::ClearNISPlayListState()
     if (mPlayingNISList != keNISList_Num) {
         mPlayingNISList = keNISList_Num;
         mNumFramesNoSkip = 0;
-        cAudioInterface_bxAudio()->EndTransportMusic();
+        cAudioInterface::bxAudio()->EndTransportMusic();
         cRenderStateMan::setInNIS(false);
     }
 }

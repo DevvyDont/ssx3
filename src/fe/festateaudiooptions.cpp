@@ -88,7 +88,7 @@ void cFEStateAudioOptions::onCreateScreen()
         }
     } else {
         name = "140audio";
-        cAudioInterface_bxAudio()->SetFrontEndMusicMode(4);
+        cAudioInterface::bxAudio()->SetFrontEndMusicMode(4);
     }
     cUIEngine* engine = mpEngine;
     cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32(name), 0);
@@ -296,7 +296,7 @@ static inline void applyMode_AOWE(cFEStateAudioOptions* state)
 {
     ((cBERewardInterface*)cBE::getBE()->getInterface(0xD))->setRadioMode(
             state->mUserNum, state->mCharID, state->mRadioMode);
-    cAudioInterface_bxAudio()->SetRadioMode(state->mRadioMode);
+    cAudioInterface::bxAudio()->SetRadioMode(state->mRadioMode);
 }
 
 /**

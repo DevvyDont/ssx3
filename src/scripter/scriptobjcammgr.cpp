@@ -453,7 +453,7 @@ void cScriptObjCameraManager::OnInSeqUpdate(cScriptPlayerEntity* obj, int type, 
     GetSSXCameraManagerFrame(obj, &frame);
     if (GetSSXCameraManagerHeader(obj)->musicSync != 0) {
         mBeatOccurred = 0;
-        cSSXAudio* soundMan = cAudioInterface_bxAudio();
+        cSSXAudio* soundMan = cAudioInterface::bxAudio();
         cMusicSys& timer = *soundMan;
         if (soundMan->mSongPlaying != 0) {
             float now = timer.GetTimeToNextBeat();

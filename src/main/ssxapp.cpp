@@ -829,13 +829,13 @@ void cSSXApp::initload()
     GameAnimMap->initMap();
     AnimDataBase = new ("AnimDataBase", 0, 0) cAnimDataBase;
     cBE::getBE()->getInterface(4);
-    SSXAUDIO_Init(cAudioInterface_bxAudio()->BEAudioModeToAudioMode(cBEOptionInterface::mOption.iSoundMode));
+    SSXAUDIO_Init(cAudioInterface::bxAudio()->BEAudioModeToAudioMode(cBEOptionInterface::mOption.iSoundMode));
     setLoaderThreadPriority();
-    cAudioInterface_bxAudio()->ApplyMusicVolume(getOptions().iRadioBigVolume);
-    cAudioInterface_bxAudio()->SetSFXVolume(getOptions().iSFXVolume);
-    cAudioInterface_bxAudio()->ApplySpeechVolume(getOptions().iCharVolume);
-    cAudioInterface_bxAudio()->SetDJSpeech(getOptions().iUseDJSpeech != 0);
-    cAudioInterface_bxAudio()->SetArcadeSFX(getOptions().iUseArcadeSFX != 0);
+    cAudioInterface::bxAudio()->ApplyMusicVolume(getOptions().iRadioBigVolume);
+    cAudioInterface::bxAudio()->SetSFXVolume(getOptions().iSFXVolume);
+    cAudioInterface::bxAudio()->ApplySpeechVolume(getOptions().iCharVolume);
+    cAudioInterface::bxAudio()->SetDJSpeech(getOptions().iUseDJSpeech != 0);
+    cAudioInterface::bxAudio()->SetArcadeSFX(getOptions().iUseArcadeSFX != 0);
     WORLDTRIGGERMANAGER_Init();
     if (strcmp(CommandLineTrack.Str, "")) {
         cBE::getBE()->getInterface(0);

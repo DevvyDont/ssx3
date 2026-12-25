@@ -102,7 +102,7 @@ inline bool cGame::updateUI()
         if (entry->Cmd == kMissionCmd_MenuStart) {
             cOVStateManager_triggerOverlay(kOVSTATE_BIGCHALLENGE_START);
             cPauseState::push(kPauseState_Mission);
-            cAudioInterface_bxAudio()->PlayIconSound(keIcon_Mission, 0, 1.0f);
+            cAudioInterface::bxAudio()->PlayIconSound(keIcon_Mission, 0, 1.0f);
             return false;
         }
         if (entry->Cmd == kMissionCmd_MenuFail) {
@@ -121,7 +121,7 @@ inline bool cGame::updateUI()
         cOVStateManager_triggerOverlay(kOVSTATE_MESSAGECENTER);
         cPauseState::push(kPauseState_MessageCenter);
         cOVState_MESSAGECENTER::openRequest = cOVState_MESSAGECENTER::kNoRequest;
-        cAudioInterface_bxAudio()->StopRiderLoops();
+        cAudioInterface::bxAudio()->StopRiderLoops();
         return false;
     }
     if (MenuSys->isActive()) {
@@ -137,8 +137,8 @@ inline bool cGame::updateUI()
         UI->mpInput->setPadNum(PauseOwner);
         if (PC_HOOK_HANDLED(pause_open, this)) // PC: online, the race runs on under the menu (pc/net/pause.cpp)
             return true;
-        cAudioInterface_bxAudio()->PauseAudio();
-        cAudioInterface_bxAudio()->PlayPauseSound();
+        cAudioInterface::bxAudio()->PauseAudio();
+        cAudioInterface::bxAudio()->PlayPauseSound();
         return false;
     }
     bool wasPaused = cPauseState::isPaused();

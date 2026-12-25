@@ -88,7 +88,7 @@ void cFEStateTitle::onCreateScreen()
     if (screen != 0) {
         screen->playFrame(0, 0);
     }
-    cAudioInterface_bxAudio()->SetFrontEndMusicMode(0);
+    cAudioInterface::bxAudio()->SetFrontEndMusicMode(0);
 }
 #endif
 

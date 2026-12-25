@@ -42,7 +42,7 @@ void cWipeoutControl::gainFocus(eControlState prev)
     mPowerUpBoostTimer = 0.0f;
     IsNewImpact = false;
     RecoverPercent = 0.0f;
-    cAudioInterface_bxAudio()->ResetWipeoutRecoverHit(this);
+    cAudioInterface::bxAudio()->ResetWipeoutRecoverHit(this);
     RiderPrevPose = mAnimModel->getSkelPose()[mBoneHips];
     BoardPrevPose = mAnimModel->getSkelPose()[mBoneBoardChild];
     RiderPrevPose.P += mModelOffset;
@@ -81,9 +81,9 @@ void cWipeoutControl::update(const tWipeoutCmd& cmd)
             }
             RecoverPercent += wipeoutRecoverRate * kUpdateTime;
             if (RecoverPercent >= 1.0f)
-                cAudioInterface_bxAudio()->PlayWipeoutRecoverFull(this);
+                cAudioInterface::bxAudio()->PlayWipeoutRecoverFull(this);
             else
-                cAudioInterface_bxAudio()->PlayWipeoutRecoverHit(this, RecoverPercent);
+                cAudioInterface::bxAudio()->PlayWipeoutRecoverHit(this, RecoverPercent);
         }
     }
 
@@ -142,9 +142,9 @@ void cWipeoutControl::updateLaunch()
             playWipeoutHitTransitionAnim();
             if (mRiderAnim->getCurrentAnimCategory(kSEQR_Body) == kANCAT_WSlide ||
                 mRiderAnim->getCurrentAnimCategory(kSEQR_Body) == kANCAT_WSlideNoBoard)
-                cAudioInterface_bxAudio()->WipeoutSlideStart(this);
+                cAudioInterface::bxAudio()->WipeoutSlideStart(this);
             else
-                cAudioInterface_bxAudio()->WipeoutTumbleStart(this);
+                cAudioInterface::bxAudio()->WipeoutTumbleStart(this);
         }
         return;
     }
@@ -190,8 +190,8 @@ void cWipeoutControl::updateGround()
     if (isYardsale() && speed < kph2cps(1.0f)) {
         playWipeoutStuckAnim();
         RiderState = kRS_Stuck;
-        cAudioInterface_bxAudio()->WipeoutSlideEnd(this);
-        cAudioInterface_bxAudio()->WipeoutTumbleEnd(this);
+        cAudioInterface::bxAudio()->WipeoutSlideEnd(this);
+        cAudioInterface::bxAudio()->WipeoutTumbleEnd(this);
         return;
     }
     // a slide loops: it can end at any time
@@ -216,17 +216,17 @@ void cWipeoutControl::updateGround()
         } else {
             flagEventWipeoutRecover(forceRecover);
             if (mRiderAnim->getCurrentAnimCategory(kSEQR_Body) == kANCAT_WTumble)
-                cAudioInterface_bxAudio()->PlayGrunt(this, keCharGruntLength_Long, false);
+                cAudioInterface::bxAudio()->PlayGrunt(this, keCharGruntLength_Long, false);
             playWipeoutGroundRecoverAnim();
             RiderState = kRS_Recover;
         }
-        cAudioInterface_bxAudio()->WipeoutSlideEnd(this);
-        cAudioInterface_bxAudio()->WipeoutTumbleEnd(this);
+        cAudioInterface::bxAudio()->WipeoutSlideEnd(this);
+        cAudioInterface::bxAudio()->WipeoutTumbleEnd(this);
     } else if (mRiderHandler->WipeoutMotionState == cWipeoutMotion::kWMS_Air) {
         playWipeoutAirAnim();
         RiderState = kRS_Air;
-        cAudioInterface_bxAudio()->WipeoutSlideEnd(this);
-        cAudioInterface_bxAudio()->WipeoutTumbleEnd(this);
+        cAudioInterface::bxAudio()->WipeoutSlideEnd(this);
+        cAudioInterface::bxAudio()->WipeoutTumbleEnd(this);
     } else {
         if (mRiderAnim->isCurrentAnimEndFlag(kSEQR_Body))
             playWipeoutGroundAnim();
@@ -251,18 +251,18 @@ void cWipeoutControl::updateAir()
                 if (mRiderAnim->getCurrentAnimCategory(kSEQR_Body) == kANCAT_WSlide ||
                     mRiderAnim->getCurrentAnimCategory(kSEQR_Body) == kANCAT_WSlideNoBoard) {
                     playWipeoutGroundImpactAnim();
-                    cAudioInterface_bxAudio()->WipeoutSlideStart(this);
+                    cAudioInterface::bxAudio()->WipeoutSlideStart(this);
                 } else {
                     // the tumble goes on where it is
                     float fp = mRiderAnim->getCurrentAnimFramePercent(kSEQR_Body);
                     playWipeoutGroundAnim();
                     float len = mRiderAnim->getCurrentAnimSequence(kSEQR_Body)->SubAnims[0].TotalTime;
                     mRiderAnim->getCurrentAnimSequence(kSEQR_Body)->setSubAnimTime(0, len * fp);
-                    cAudioInterface_bxAudio()->WipeoutTumbleStart(this);
+                    cAudioInterface::bxAudio()->WipeoutTumbleStart(this);
                 }
                 RiderState = kRS_Ground;
             }
-            cAudioInterface_bxAudio()->WipeoutHit(this);
+            cAudioInterface::bxAudio()->WipeoutHit(this);
         }
         IsNewImpact = false;
         vibrationBump(Vec4Length(LatestImpact));
@@ -301,7 +301,7 @@ void cWipeoutControl::updateRecover()
     if (IsNewImpact) {
         IsNewImpact = false;
         vibrationBump(Vec4Length(LatestImpact));
-        cAudioInterface_bxAudio()->Land(this, 0.0f);
+        cAudioInterface::bxAudio()->Land(this, 0.0f);
     }
     if (mRiderHandler->WipeoutMotionState == cWipeoutMotion::kWMS_Ground)
         vibrationRumble((1.0f - mRiderAnim->getCurrentAnimFramePercent(kSEQR_Body)) * 2.0f);
@@ -577,7 +577,7 @@ void cWipeoutControl::loseFocus(eControlState next)
     if ((AITick() & 1) == 0) {
         if (isHuman())
             flagEventReaction(kREACT_Neg, 0.0f);
-        cAudioInterface_bxAudio()->SpeakWipeout(this);
+        cAudioInterface::bxAudio()->SpeakWipeout(this);
     }
 }
 #endif

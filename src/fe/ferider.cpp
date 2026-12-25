@@ -1385,10 +1385,10 @@ INCLUDE_ASM("fe/ferider", cFERider_speak);
 void cFERider::speak()
 {
     if (mCustomized != 0) {
-        cAudioInterface_bxAudio()->SpeakCustomize(*(int*)this);
+        cAudioInterface::bxAudio()->SpeakCustomize(*(int*)this);
         mCustomized = 0;
     } else if (mSelected != 0) {
-        cAudioInterface_bxAudio()->SpeakCharacterSelect(*(int*)this);
+        cAudioInterface::bxAudio()->SpeakCharacterSelect(*(int*)this);
         mSelected = 0;
     }
 }

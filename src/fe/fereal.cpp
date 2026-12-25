@@ -285,7 +285,7 @@ void cRealFE::load()
     void* fontInterface = *(void**)(g + 0x88);
     ((sUI_1E80*)mpUI)->f8 = fontInterface;
     ((cIrradianceDataBase*)cIrradianceDataBase_TheDataBase)->Load();
-    cAudioInterface_bxAudio()->FrontEndLoad();
+    cAudioInterface::bxAudio()->FrontEndLoad();
 }
 #endif
 
@@ -346,7 +346,7 @@ void cRealFE::purge()
     cSSXApp* st = SSXApp;
     st->RealFE = 0;
     st->DebugFE = 0;
-    cAudioInterface_bxAudio()->FrontEndPurge();
+    cAudioInterface::bxAudio()->FrontEndPurge();
 }
 #endif
 
@@ -513,7 +513,7 @@ bool cRealFE::render()
     GrMan->PopViewport();
     mpUI->render2D();
     GrMan->DrawFrame();
-    cAudioInterface_bxAudio()->Update(0.02f, false);
+    cAudioInterface::bxAudio()->Update(0.02f, false);
     return true;
 }
 #endif
@@ -545,7 +545,7 @@ void cRealFE::update()
     if (mpMoviePlayer == 0) {
         if (cRealFE::mMovieList != 0) {
             mpMoviePlayer = new ("MoviePlayer", 0x100, 0) cMoviePlayer;
-            cAudioInterface_bxAudio()->PauseSong();
+            cAudioInterface::bxAudio()->PauseSong();
             tMoviePlayOptions info;
             info.SetDefaults();
             int movieBits = cRealFE::mMovieList;
@@ -561,7 +561,7 @@ void cRealFE::update()
             } else if (movieBits & 4) {
                 cBE::getBE()->getInterface(4);
                 if (((cBEOptionInterface_mOption[0] >> 22) & 7) == 0
-                    && cAudioInterface_bxAudio()->PlayIntroMovieWithDJ() != 0) {
+                    && cAudioInterface::bxAudio()->PlayIntroMovieWithDJ() != 0) {
                     (*(int*)&info.sAudioFileName) = cRealFE::introDJAudioFile;
                     (*(int*)&info.sVideoFileName) = cRealFE::introDJMovieFile[0];
                 } else {
@@ -603,7 +603,7 @@ void cRealFE::update()
     mpMoviePlayer = 0;
     mMovieSkippable = 0;
     if (movieBits == 0) {
-        cAudioInterface_bxAudio()->ResumeSong();
+        cAudioInterface::bxAudio()->ResumeSong();
     }
     return;
     }

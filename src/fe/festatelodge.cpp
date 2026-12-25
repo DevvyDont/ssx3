@@ -81,7 +81,7 @@ void cFEStateLodge::onCreateScreen()
     }
     mCheatCharID = ((cBENewPlayerInterface*)cBE::getBE()->getInterface(1))->getPlayerCheatCharID(mUserNum);
     gLodgeOptionUnlocked[7] = 0;
-    cAudioInterface_bxAudio()->SetFrontEndMusicMode(1);
+    cAudioInterface::bxAudio()->SetFrontEndMusicMode(1);
     bToNextState = 0;
     mPathToSaveProfile = 18;
     mbIsYesOrNo = 0;

@@ -771,7 +771,7 @@ void cFEStateOptionsGame::onPopupEvent(cUIState* popup, unsigned int event)
                 iface->defaultGame();
                 cFEStateOptions::gameChangedFlag = 1;
                 updateWidget();
-                cAudioInterface_bxAudio()->OpenSpeechLanguage(1);
+                cAudioInterface::bxAudio()->OpenSpeechLanguage(1);
             }
         } else if (Is_189610(popup->mHashName, "24screen_position")) {
             if (popup->getData(2)) {
@@ -959,7 +959,7 @@ void cFEStateOptionsGame::onWidgetEvent(cUIThing* widget, unsigned int event)
             cFELocale* locale = SSXApp->FELocale;
             locale->setLanguage(((cUIListBox*)widget)->getCurrentEntryData());
             Refresh_189980((this));
-            cAudioInterface_bxAudio()->OpenSpeechLanguage(1);
+            cAudioInterface::bxAudio()->OpenSpeechLanguage(1);
         }
         // the language-slot widgets are list boxes (their names come from the list box name table)
         if (((signed char*)&mLanguageSlot)[1] >= 0 && Is_189980(widget->mHashName,
@@ -1167,11 +1167,11 @@ void cFEStateOptionsSound::onPopupEvent(cUIState* popup, unsigned int event)
             if (popup->getData(2)) {
                 iface->defaultSound();
                 setSoundMode(cBEOptionInterface_mOption_18A3D8.output);
-                cAudioInterface_bxAudio()->ApplyMusicVolume(Cfg_18A3D8().sfxVol);
-                cAudioInterface_bxAudio()->SetSFXVolume(Cfg_18A3D8().speechVol);
-                cAudioInterface_bxAudio()->ApplySpeechVolume(Cfg_18A3D8().musicVol);
-                cAudioInterface_bxAudio()->SetDJSpeech(Cfg_18A3D8().iUseDJSpeech != 0);
-                cAudioInterface_bxAudio()->SetArcadeSFX(Cfg_18A3D8().iUseArcadeSFX != 0);
+                cAudioInterface::bxAudio()->ApplyMusicVolume(Cfg_18A3D8().sfxVol);
+                cAudioInterface::bxAudio()->SetSFXVolume(Cfg_18A3D8().speechVol);
+                cAudioInterface::bxAudio()->ApplySpeechVolume(Cfg_18A3D8().musicVol);
+                cAudioInterface::bxAudio()->SetDJSpeech(Cfg_18A3D8().iUseDJSpeech != 0);
+                cAudioInterface::bxAudio()->SetArcadeSFX(Cfg_18A3D8().iUseArcadeSFX != 0);
                 updateWidget();
             }
             cFEStateOptions::soundChangedFlag = 1;
@@ -1308,11 +1308,11 @@ void cFEStateOptionsSound::onWidgetEvent(cUIThing* widget, unsigned int event)
         {
             iface->submit();
         }
-        cAudioInterface_bxAudio()->ApplyMusicVolume(Cfg_18A8D0().sfxVol);
-        cAudioInterface_bxAudio()->SetSFXVolume(Cfg_18A8D0().speechVol);
-        cAudioInterface_bxAudio()->ApplySpeechVolume(Cfg_18A8D0().musicVol);
-        cAudioInterface_bxAudio()->SetDJSpeech(Cfg_18A8D0().iUseDJSpeech != 0);
-        cAudioInterface_bxAudio()->SetArcadeSFX(Cfg_18A8D0().iUseArcadeSFX != 0);
+        cAudioInterface::bxAudio()->ApplyMusicVolume(Cfg_18A8D0().sfxVol);
+        cAudioInterface::bxAudio()->SetSFXVolume(Cfg_18A8D0().speechVol);
+        cAudioInterface::bxAudio()->ApplySpeechVolume(Cfg_18A8D0().musicVol);
+        cAudioInterface::bxAudio()->SetDJSpeech(Cfg_18A8D0().iUseDJSpeech != 0);
+        cAudioInterface::bxAudio()->SetArcadeSFX(Cfg_18A8D0().iUseArcadeSFX != 0);
         cUICustomInterface* custom = mpEngine->mpCustom;
         cUIState* nextState = custom->getPrevState(this, widget->mMiscData);
         if (nextState != 0)
@@ -1330,25 +1330,25 @@ void cFEStateOptionsSound::onWidgetEvent(cUIThing* widget, unsigned int event)
         else if (Is_18A8D0(widget->mHashName, "2sl")) {
             unsigned char vol = (unsigned char)static_cast<cUISlider*>(widget)->mValue;
             cBEOptionInterface_mOption_18A8D0.sfxVol = vol;
-            cAudioInterface_bxAudio()->ApplyMusicVolume(Cfg_18A8D0().sfxVol);
+            cAudioInterface::bxAudio()->ApplyMusicVolume(Cfg_18A8D0().sfxVol);
         }
         else if (Is_18A8D0(widget->mHashName, "3sl")) {
             unsigned char vol = (unsigned char)static_cast<cUISlider*>(widget)->mValue;
             cBEOptionInterface_mOption_18A8D0.speechVol = vol;
-            cAudioInterface_bxAudio()->SetSFXVolume(Cfg_18A8D0().speechVol);
+            cAudioInterface::bxAudio()->SetSFXVolume(Cfg_18A8D0().speechVol);
         }
         else if (Is_18A8D0(widget->mHashName, "4sl")) {
             unsigned char vol = (unsigned char)static_cast<cUISlider*>(widget)->mValue;
             cBEOptionInterface_mOption_18A8D0.musicVol = vol;
-            cAudioInterface_bxAudio()->ApplySpeechVolume(Cfg_18A8D0().musicVol);
+            cAudioInterface::bxAudio()->ApplySpeechVolume(Cfg_18A8D0().musicVol);
         }
         else if (Is_18A8D0(widget->mHashName, "5lb")) {
             cBEOptionInterface_mOption_18A8D0.iUseDJSpeech = ((cUIListBox*)widget)->getCurrentEntryData() != 0;
-            cAudioInterface_bxAudio()->SetDJSpeech(Cfg_18A8D0().iUseDJSpeech != 0);
+            cAudioInterface::bxAudio()->SetDJSpeech(Cfg_18A8D0().iUseDJSpeech != 0);
         }
         else if (Is_18A8D0(widget->mHashName, "6lb")) {
             cBEOptionInterface_mOption_18A8D0.iUseArcadeSFX = ((cUIListBox*)widget)->getCurrentEntryData() != 0;
-            cAudioInterface_bxAudio()->SetArcadeSFX(Cfg_18A8D0().iUseArcadeSFX != 0);
+            cAudioInterface::bxAudio()->SetArcadeSFX(Cfg_18A8D0().iUseArcadeSFX != 0);
         }
         bool on = cFEStateNet::fePath == cFEStateNet::kFEPathOnline;
         if (on && Is_18A8D0(widget->mHashName, "7lb"))
@@ -1432,7 +1432,7 @@ void cFEStateOptionsSound::updateWidget()
         cUIListBox_addEntryByStringID_i(w, GetHashValue32("kT_20SpeakerMono"), 2);
         cUIListBox_addEntryByStringID_i(w, GetHashValue32("kT_20SpeakerDTS"), 3);
         unsigned char sel;
-        if (w->getEntryByData(cAudioInterface_bxAudio()->GetCurrentSoundMode(), &sel))
+        if (w->getEntryByData(cAudioInterface::bxAudio()->GetCurrentSoundMode(), &sel))
             w->setCurrentEntryByIndex(sel);
     }
     }
@@ -1441,7 +1441,7 @@ void cFEStateOptionsSound::updateWidget()
     if (w != 0) {
         *(int*)(w + 0x78) = 12;
         *(int*)(w + 0x74) = Opts_18B380().sfxVol;
-        cAudioInterface_bxAudio()->ApplyMusicVolume(Cfg_18B380().sfxVol);
+        cAudioInterface::bxAudio()->ApplyMusicVolume(Cfg_18B380().sfxVol);
     }
     }
     {
@@ -1449,7 +1449,7 @@ void cFEStateOptionsSound::updateWidget()
     if (w != 0) {
         *(int*)(w + 0x78) = 12;
         *(int*)(w + 0x74) = Opts_18B380().speechVol;
-        cAudioInterface_bxAudio()->SetSFXVolume(Cfg_18B380().speechVol);
+        cAudioInterface::bxAudio()->SetSFXVolume(Cfg_18B380().speechVol);
     }
     }
     {
@@ -1457,7 +1457,7 @@ void cFEStateOptionsSound::updateWidget()
     if (w != 0) {
         *(int*)(w + 0x78) = 12;
         *(int*)(w + 0x74) = Opts_18B380().musicVol;
-        cAudioInterface_bxAudio()->ApplySpeechVolume(Cfg_18B380().musicVol);
+        cAudioInterface::bxAudio()->ApplySpeechVolume(Cfg_18B380().musicVol);
     }
     }
     {
@@ -1469,7 +1469,7 @@ void cFEStateOptionsSound::updateWidget()
         unsigned char sel;
         if (w->getEntryByData(Opts_18B380().iUseDJSpeech, &sel))
             w->setCurrentEntryByIndex(sel);
-        cAudioInterface_bxAudio()->SetDJSpeech(Cfg_18B380().iUseDJSpeech != 0);
+        cAudioInterface::bxAudio()->SetDJSpeech(Cfg_18B380().iUseDJSpeech != 0);
     }
     }
     {
@@ -1481,7 +1481,7 @@ void cFEStateOptionsSound::updateWidget()
         unsigned char sel;
         if (w->getEntryByData(Opts_18B380().iUseArcadeSFX, &sel))
             w->setCurrentEntryByIndex(sel);
-        cAudioInterface_bxAudio()->SetArcadeSFX(Cfg_18B380().iUseArcadeSFX != 0);
+        cAudioInterface::bxAudio()->SetArcadeSFX(Cfg_18B380().iUseArcadeSFX != 0);
     }
     }
     bool on = cFEStateNet::fePath == cFEStateNet::kFEPathOnline;
@@ -1538,23 +1538,23 @@ void cFEStateOptionsSound::setSoundMode(unsigned int mode)
         audioMode = keSOUNDDEF_MODE_STEREO;
         break;
     }
-    if (cAudioInterface_bxAudio()->SetMode(audioMode) == keSOUNDMANAGER_SETMODE_RESTART) {
-        float sfxVolume = cAudioInterface_bxAudio()->GetMusicVolumeSetting();
-        float speechVolume = cAudioInterface_bxAudio()->GetSFXVolume();
-        float musicVolume = cAudioInterface_bxAudio()->GetSpeechVolumeSetting();
-        int djSpeech = cAudioInterface_bxAudio()->mDJSpeech;
-        int arcadeSfx = cAudioInterface_bxAudio()->mArcadeSFX;
-        int saved534 = cAudioInterface_bxAudio()->mMusicState;
-        cAudioInterface_bxAudio()->FrontEndPurge();
+    if (cAudioInterface::bxAudio()->SetMode(audioMode) == keSOUNDMANAGER_SETMODE_RESTART) {
+        float sfxVolume = cAudioInterface::bxAudio()->GetMusicVolumeSetting();
+        float speechVolume = cAudioInterface::bxAudio()->GetSFXVolume();
+        float musicVolume = cAudioInterface::bxAudio()->GetSpeechVolumeSetting();
+        int djSpeech = cAudioInterface::bxAudio()->mDJSpeech;
+        int arcadeSfx = cAudioInterface::bxAudio()->mArcadeSFX;
+        int saved534 = cAudioInterface::bxAudio()->mMusicState;
+        cAudioInterface::bxAudio()->FrontEndPurge();
         SSXAUDIO_DeInit();
         SSXAUDIO_Init(audioMode);
-        cAudioInterface_bxAudio()->ApplyMusicVolume((int)sfxVolume);
-        cAudioInterface_bxAudio()->SetSFXVolume((int)speechVolume);
-        cAudioInterface_bxAudio()->ApplySpeechVolume((int)musicVolume);
-        cAudioInterface_bxAudio()->SetDJSpeech(djSpeech);
-        cAudioInterface_bxAudio()->SetArcadeSFX(arcadeSfx);
-        cAudioInterface_bxAudio()->FrontEndLoad();
-        cSSXAudio* snd = cAudioInterface_bxAudio();
+        cAudioInterface::bxAudio()->ApplyMusicVolume((int)sfxVolume);
+        cAudioInterface::bxAudio()->SetSFXVolume((int)speechVolume);
+        cAudioInterface::bxAudio()->ApplySpeechVolume((int)musicVolume);
+        cAudioInterface::bxAudio()->SetDJSpeech(djSpeech);
+        cAudioInterface::bxAudio()->SetArcadeSFX(arcadeSfx);
+        cAudioInterface::bxAudio()->FrontEndLoad();
+        cSSXAudio* snd = cAudioInterface::bxAudio();
         cMusicSys& sub = *snd;
         snd->SetMusicState(saved534);
     }

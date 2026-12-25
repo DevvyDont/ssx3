@@ -220,7 +220,7 @@ void* cPS2ChunkResolve::resolve(int msg, unsigned int RID, char* obj)
         ScriptEngine->AttachAnchorDataTable(RID & 0xFF, (unsigned int*)obj);
         break;
     case kBxStreamData_AudioBank:
-        cSSXAudio_AttachAudioBank(cAudioInterface_bxAudio(), RID, obj);
+        cSSXAudio_AttachAudioBank(cAudioInterface::bxAudio(), RID, obj);
         break;
     case kBxStreamData_Mission:
         cBEMissionInterface_addStreamData_AE68(cBE::getBE()->getInterface(10), RID & 0xFF, obj + 4, *(int*)obj);
@@ -399,7 +399,7 @@ void* cPS2ChunkResolve::unresolve(unsigned int msg, unsigned int resourceId, cha
         break;
     }
     case kBxStreamData_IcePick:
-        cWorldSound_PurgeWorldAudioFile(cAudioInterface_getGame()->WorldSound, data, resourceId);
+        cWorldSound_PurgeWorldAudioFile(cAudioInterface::getGame()->WorldSound, data, resourceId);
         break;
     case kBxStreamData_CameraFile:
         gCamTriggerMan_unresolve(resourceId);
@@ -413,7 +413,7 @@ void* cPS2ChunkResolve::unresolve(unsigned int msg, unsigned int resourceId, cha
         ScriptEngine->DetachAnchorDataTable((unsigned char)resourceId);
         break;
     case kBxStreamData_AudioBank:
-        cSSXAudio_UnAttachAudioBank(cAudioInterface_bxAudio(), resourceId, data);
+        cSSXAudio_UnAttachAudioBank(cAudioInterface::bxAudio(), resourceId, data);
         break;
     case kBxStreamData_Mission:
         cBEMissionInterface_remStreamData_2(cBE::getBE()->getInterface(10), resourceId);

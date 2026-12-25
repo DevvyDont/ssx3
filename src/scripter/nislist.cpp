@@ -1306,7 +1306,7 @@ void tNISList::RemoveFromHead(int n)
                         snd = ent->musicEventSkip;
                     }
                     if (snd >= 0) {
-                        cSSXAudio* soundMan = cAudioInterface_bxAudio();
+                        cSSXAudio* soundMan = cAudioInterface::bxAudio();
                         cMusicSys& sys = *soundMan;
                         soundMan->SetMusicState(snd);
                     }

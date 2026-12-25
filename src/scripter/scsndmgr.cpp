@@ -77,7 +77,7 @@ int cScriptSoundBankManager::LinkBank(int id, void* data, int dataSize)
         bankInfo = GetEmptyBankInfo();
         bankInfo->userID = id;
         bankInfo->pData = (char*)data;
-        cAudioInterface_bxAudio()->BANK_Attach(bankInfo->bankNum, data, dataSize);
+        cAudioInterface::bxAudio()->BANK_Attach(bankInfo->bankNum, data, dataSize);
     }
     return bankInfo->bankNum;
 }
@@ -160,7 +160,7 @@ INCLUDE_ASM("scripter/scsndmgr", cScriptSoundBankManager_UnlinkBank);
  */
 void cScriptSoundBankManager::UnlinkBank(tScriptSoundBankInfo* pBankInfo)
 {
-    cAudioInterface_bxAudio()->BANK_UnAttach(pBankInfo->bankNum);
+    cAudioInterface::bxAudio()->BANK_UnAttach(pBankInfo->bankNum);
     pBankInfo->userID = -1;
     pBankInfo->pData = 0;
 }

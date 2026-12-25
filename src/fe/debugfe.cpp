@@ -822,8 +822,8 @@ cDebugMenuScreen::cDebugMenuScreen()
     CurrentChar = 2;
     iface1->setPlayerCharID(0, 2);
     CurrentMap = iface1->getControllerMapping(0);
-    cSSXAudio* snd = cAudioInterface_bxAudio();
-    snd->SelectPlayList(cAudioInterface_bxAudio()->mPlayListName[CurrentPlaylist]);
+    cSSXAudio* snd = cAudioInterface::bxAudio();
+    snd->SelectPlayList(cAudioInterface::bxAudio()->mPlayListName[CurrentPlaylist]);
     iface1->submit();
     iface0->submit();
 }
@@ -885,13 +885,13 @@ static inline bool netOn_B4E0(int mode)
 
 static inline int numSongs_B4E0()
 {
-    return cAudioInterface_bxAudio()->mNumPlayLists;
+    return cAudioInterface::bxAudio()->mNumPlayLists;
 }
 
 static inline void playSong_B4E0(cDebugMenuScreen* self)
 {
-    cSSXAudio* snd = cAudioInterface_bxAudio();
-    snd->SelectPlayList(cAudioInterface_bxAudio()->mPlayListName[self->CurrentPlaylist]);
+    cSSXAudio* snd = cAudioInterface::bxAudio();
+    snd->SelectPlayList(cAudioInterface::bxAudio()->mPlayListName[self->CurrentPlaylist]);
 }
 
 static inline int bgCount_B4E0(cBackgroundMan* bg)
@@ -1503,7 +1503,7 @@ extern "C" void cDebugMenuScreen_draw(cDebugMenuScreen* self)
     font->setColor(self->SelectedItem == 11 ? selectColor : normalColor);
     cFont_text(font, 60.0f, y, str_Playlist);
     cFont_righttextf(font, 580.0f, y, str_pct_s,
-        ((char*)cAudioInterface_bxAudio()) + (self->CurrentPlaylist * 20 + 24740));
+        ((char*)cAudioInterface::bxAudio()) + (self->CurrentPlaylist * 20 + 24740));
     y += lineheight;
     unsigned int ip = 0;
     if (cCommSystem_mCommSystem != 0)

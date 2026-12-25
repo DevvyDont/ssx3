@@ -611,14 +611,14 @@ bool cFEMemCard::readDone()
     case cFEMemCard::kTYPE_GAMEOPTIONS:
         if (!iface->loadSaveGame((cFEMemCard_mInstance)->mpReadBuffer))
             return false;
-        if (cAudioInterface_bxAudio() != 0) {
+        if (cAudioInterface::bxAudio() != 0) {
             cBE::getBE()->getInterface(4);
             cFEMemCard::setSoundMode(Cfg_1D5F40().output);
-            cAudioInterface_bxAudio()->ApplyMusicVolume(Cfg_1D5F40().sfxVol);
-            cAudioInterface_bxAudio()->SetSFXVolume(Cfg_1D5F40().speechVol);
-            cAudioInterface_bxAudio()->ApplySpeechVolume(Cfg_1D5F40().musicVol);
-            cAudioInterface_bxAudio()->SetDJSpeech(Cfg_1D5F40().iUseDJSpeech != 0);
-            cAudioInterface_bxAudio()->SetArcadeSFX(Cfg_1D5F40().iUseArcadeSFX != 0);
+            cAudioInterface::bxAudio()->ApplyMusicVolume(Cfg_1D5F40().sfxVol);
+            cAudioInterface::bxAudio()->SetSFXVolume(Cfg_1D5F40().speechVol);
+            cAudioInterface::bxAudio()->ApplySpeechVolume(Cfg_1D5F40().musicVol);
+            cAudioInterface::bxAudio()->SetDJSpeech(Cfg_1D5F40().iUseDJSpeech != 0);
+            cAudioInterface::bxAudio()->SetArcadeSFX(Cfg_1D5F40().iUseArcadeSFX != 0);
         }
         break;
     case cFEMemCard::kTYPE_PROFILE:
@@ -675,25 +675,25 @@ void cFEMemCard::setSoundMode(unsigned int mode)
         lang = keSOUNDDEF_MODE_STEREO;
         break;
     }
-    cMusicSys& musicSys = *cAudioInterface_bxAudio();
+    cMusicSys& musicSys = *cAudioInterface::bxAudio();
     cSoundSys& soundSys = musicSys;
     if (soundSys.SetMode(lang) == keSOUNDMANAGER_SETMODE_RESTART) {
-        float sfxVolume = cAudioInterface_bxAudio()->GetMusicVolumeSetting();
-        float speechVolume = cAudioInterface_bxAudio()->GetSFXVolume();
-        float musicVolume = cAudioInterface_bxAudio()->GetSpeechVolumeSetting();
-        int djSpeech = cAudioInterface_bxAudio()->mDJSpeech;
-        int arcadeSfx = cAudioInterface_bxAudio()->mArcadeSFX;
-        int savedMusicState = cAudioInterface_bxAudio()->mMusicState;
-        cAudioInterface_bxAudio()->FrontEndPurge();
+        float sfxVolume = cAudioInterface::bxAudio()->GetMusicVolumeSetting();
+        float speechVolume = cAudioInterface::bxAudio()->GetSFXVolume();
+        float musicVolume = cAudioInterface::bxAudio()->GetSpeechVolumeSetting();
+        int djSpeech = cAudioInterface::bxAudio()->mDJSpeech;
+        int arcadeSfx = cAudioInterface::bxAudio()->mArcadeSFX;
+        int savedMusicState = cAudioInterface::bxAudio()->mMusicState;
+        cAudioInterface::bxAudio()->FrontEndPurge();
         SSXAUDIO_DeInit();
         SSXAUDIO_Init(lang);
-        cAudioInterface_bxAudio()->ApplyMusicVolume((int)sfxVolume);
-        cAudioInterface_bxAudio()->SetSFXVolume((int)speechVolume);
-        cAudioInterface_bxAudio()->ApplySpeechVolume((int)musicVolume);
-        cAudioInterface_bxAudio()->SetDJSpeech(djSpeech);
-        cAudioInterface_bxAudio()->SetArcadeSFX(arcadeSfx);
-        cAudioInterface_bxAudio()->FrontEndLoad();
-        cSSXAudio* audio = cAudioInterface_bxAudio();
+        cAudioInterface::bxAudio()->ApplyMusicVolume((int)sfxVolume);
+        cAudioInterface::bxAudio()->SetSFXVolume((int)speechVolume);
+        cAudioInterface::bxAudio()->ApplySpeechVolume((int)musicVolume);
+        cAudioInterface::bxAudio()->SetDJSpeech(djSpeech);
+        cAudioInterface::bxAudio()->SetArcadeSFX(arcadeSfx);
+        cAudioInterface::bxAudio()->FrontEndLoad();
+        cSSXAudio* audio = cAudioInterface::bxAudio();
         audio->SetMusicState(savedMusicState);
     }
 }

@@ -264,7 +264,7 @@ INCLUDE_ASM("fe/uitemplatemap", cUITemplate_MAP_onGainFocus);
 void cUITemplate_MAP::onGainFocus()
 {
     setupMenuFocus(cUITemplate_MAP::mMapState);
-    cAudioInterface_bxAudio()->EnterMapScreen();
+    cAudioInterface::bxAudio()->EnterMapScreen();
 }
 #endif
 
@@ -288,7 +288,7 @@ void cUITemplate_MAP::onDestroyScreen()
         || cUITemplate_MAP::mMapStyle == cUITemplate_MAP::kMAPSTYLE_EOE_TRANSPORT) {
         cOVStateManager_removePDATemplate();
     }
-    cAudioInterface_bxAudio()->LeaveMapScreen(0);
+    cAudioInterface::bxAudio()->LeaveMapScreen(0);
 }
 #endif
 

@@ -86,7 +86,7 @@ void cFEStateCareerStats::onCreateScreen()
     mStatsState = 0;
     initTotalEventMedal();
     setupLayout();
-    cAudioInterface_bxAudio()->SetFrontEndMusicMode(8);
+    cAudioInterface::bxAudio()->SetFrontEndMusicMode(8);
 }
 #endif
 

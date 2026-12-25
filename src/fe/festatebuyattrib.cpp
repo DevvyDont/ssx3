@@ -100,7 +100,7 @@ void cFEStateBuyAttrib::onCreateScreen()
     updateCostPerLevel();
     updateExperienceDisplay();
     updateBank();
-    cAudioInterface_bxAudio()->SetFrontEndMusicMode(3);
+    cAudioInterface::bxAudio()->SetFrontEndMusicMode(3);
 }
 #endif
 

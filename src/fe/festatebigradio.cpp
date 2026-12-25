@@ -117,7 +117,7 @@ extern "C" void* cFEStateRequestLine_cFEStateRequestLine(cFEStateRequestLine* re
     PC_HOOK(music_owned_songs, &self->mOwnedSong); // PC: the packs' songs owned, in the store too (pc/packmusic.cpp)
     self->mPlaylist = ifc->getPlayList(self->mUserNum, self->mCharID);
     PC_HOOK(music_playlist_load, &self->mPlaylist); // PC: the song packs' ticked songs (pc/packmusic.cpp)
-    self->mNumSongs = cAudioInterface_bxAudio()->mNumFESongs;
+    self->mNumSongs = cAudioInterface::bxAudio()->mNumFESongs;
     self->generatePlayList();
     PC_HOOK(music_list_order, self->mSongOrder, self->mNumSongs); // PC: packs' songs after SSX 3's (pc/packmusic.cpp)
     return self;
@@ -180,7 +180,7 @@ cFEStateRequestLine::cFEStateRequestLine(cUIEngine* engine, signed char userNum,
     PC_HOOK(music_owned_songs, &mOwnedSong); // PC: the packs' songs owned, in the store too (pc/packmusic.cpp)
     mPlaylist = ifc->getPlayList(mUserNum, mCharID);
     PC_HOOK(music_playlist_load, &mPlaylist); // PC: the song packs' ticked songs (pc/packmusic.cpp)
-    mNumSongs = cAudioInterface_bxAudio()->mNumFESongs;
+    mNumSongs = cAudioInterface::bxAudio()->mNumFESongs;
     generatePlayList();
     PC_HOOK(music_list_order, mSongOrder, mNumSongs); // PC: the packs' songs after SSX 3's (pc/packmusic.cpp)
 }
@@ -515,9 +515,9 @@ void cFEStateRequestLine::onWidgetEvent(cUIThing* item, unsigned int msg)
         PC_HOOK(music_playlist_save, &self->mPlaylist); // PC: the packs' ticks saved (pc/packmusic.cpp)
         iface->setPlayList(self->mUserNum, self->mCharID, SONG_PROFILE(self->mPlaylist));
         iface->setOwnedSongList(self->mUserNum, self->mCharID, SONG_PROFILE(self->mOwnedSong));
-        cAudioInterface_bxAudio()->SetRadioPlayList(self->mPlaylist);
+        cAudioInterface::bxAudio()->SetRadioPlayList(self->mPlaylist);
         if (self->mInStore != 0) {
-            cSSXAudio* pl = cAudioInterface_bxAudio();
+            cSSXAudio* pl = cAudioInterface::bxAudio();
             cMusicSys& obj = *pl;
             pl->SendMusicEvent(10);
         }
@@ -602,11 +602,11 @@ int cFEStateRequestLine::onWidgetMenu(cUIMenu* item, unsigned int msg, unsigned 
                 ret10:
                     return 0x10;
                 }
-                cAudioInterface_bxAudio()->mCurrentSongNum = idx;
-                cAudioInterface_bxAudio()->StartLocationMusic(0, 0, -1, 1);
+                cAudioInterface::bxAudio()->mCurrentSongNum = idx;
+                cAudioInterface::bxAudio()->StartLocationMusic(0, 0, -1, 1);
                 self->updateCurrentlyPlaying();
             } else {
-                cAudioInterface_bxAudio()->PreviewSong(idx);
+                cAudioInterface::bxAudio()->PreviewSong(idx);
             }
         }
         break;
@@ -838,10 +838,10 @@ void cFEStateRequestLine::updateCurrentlyPlaying()
     if (self->mpCurSongTitle == 0 || self->mpCurSongArtist == 0) {
         return;
     }
-    int cur = cAudioInterface_bxAudio()->mCurrentSongNum;
-    if (cur < cAudioInterface_bxAudio()->mNumFESongs) {
-        char* name = (char*)cAudioInterface_bxAudio()->GetSongTitle(cur);
-        char* artist = (char*)cAudioInterface_bxAudio()->GetSongArtist(cur);
+    int cur = cAudioInterface::bxAudio()->mCurrentSongNum;
+    if (cur < cAudioInterface::bxAudio()->mNumFESongs) {
+        char* name = (char*)cAudioInterface::bxAudio()->GetSongTitle(cur);
+        char* artist = (char*)cAudioInterface::bxAudio()->GetSongArtist(cur);
         if ((int)strlen(name) != 0) {
             self->mpCurSongTitle->setVisible(1);
             cFELocale* db = SSXApp->FELocale;
@@ -1217,7 +1217,7 @@ INCLUDE_ASM("fe/festatebigradio", cFEStateRequestLine_getSongTitle);
  */
 void* cFEStateRequestLine::getSongTitle(int i)
 {
-    return cAudioInterface_bxAudio()->GetSongTitle(i);
+    return cAudioInterface::bxAudio()->GetSongTitle(i);
 }
 #endif
 
@@ -1233,7 +1233,7 @@ INCLUDE_ASM("fe/festatebigradio", cFEStateRequestLine_getSongArtist);
  */
 void* cFEStateRequestLine::getSongArtist(int i)
 {
-    return cAudioInterface_bxAudio()->GetSongArtist(i);
+    return cAudioInterface::bxAudio()->GetSongArtist(i);
 }
 #endif
 

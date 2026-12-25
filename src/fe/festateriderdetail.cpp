@@ -117,7 +117,7 @@ void cFEStateRiderDetail::onCreateScreen()
     pi->discard();
     SSXApp->RealFE->mRiderManager.setHumanVisible(mUserNum, 0);
     SSXApp->RealFE->mRiderManager.setHumanCharacter(mUserNum, charID, 0);
-    cAudioInterface_bxAudio()->SetFrontEndMusicMode(1);
+    cAudioInterface::bxAudio()->SetFrontEndMusicMode(1);
     mbCheatCharEnable = 1;
     if (((cBERewardInterface*)cBE::getBE()->getInterface(13))->getNumOwnedCheatChars(mUserNum, charID) == 0) {
         mbCheatCharEnable = 0;

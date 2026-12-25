@@ -107,7 +107,7 @@ void cWScriptMission::processComplete()
     if (Manager->isProcessActive(this)) {
         processEnd();
         missionPass();
-        cSSXAudio_BigChallengeComplete_7240(cAudioInterface_bxAudio());
+        cSSXAudio_BigChallengeComplete_7240(cAudioInterface::bxAudio());
     }
 }
 #endif
