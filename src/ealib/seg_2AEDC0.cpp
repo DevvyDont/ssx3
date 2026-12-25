@@ -1346,7 +1346,266 @@ extern "C" void FindFirstCommand(char** ps, unsigned int* plen, char** words, un
     *outIdx = 0xFFFFFFFF;
 }
 #endif
+//100%
 INCLUDE_ASM("ealib/seg_2AEDC0", func_003AF7F0);
+#ifdef SKIP_ASM
+extern "C" unsigned int strlen(const char* s);
+
+// The 13 column names of a subtitle file (D_00495340), in the order of the switch below.
+struct sSubtitleColumns {
+    char* e[13];
+};
+extern const sSubtitleColumns D_00495340;
+
+// The row before r, whose values stand in for a column without a value (the first row stands in for itself).
+static inline int PrevRow(int r)
+{
+    return (r - 1 >= 0) ? r - 1 : 0;
+}
+
+// FAKEMATCH: the last loop stands in a `do { } while (0)`; plain form 99.04%. It behaves like the plain form.
+/**
+ * Fills a subtitle array from a tab-separated text (a spreadsheet's export). On Tour's name for it is
+ * RCMP::AV_SUBTITLE_ARRAY::Init(Data, DataSize); the names of the locals are from there.
+ *
+ * Finds the first line that has one of the 13 column names, allocates one subtitle for each line after it, and notes
+ * in which column each name stands. Then it reads the lines: a number per cell (ReadNumber), a word for the two
+ * justifications (FindJust). A cell without a value takes the value of the row before, and each new row starts as a
+ * copy of the row before. The text is changed for a moment (a cell is ended with a 0) and put back. Without a header
+ * line the array is empty. Nothing in the code or data calls it.
+ *
+ * @param self      the array; entries it has are not freed
+ * @param File      the text
+ * @param DataSize  its length
+ */
+extern "C" void func_003AF7F0(RCMP_AV_SUBTITLE_ARRAY* self, char* File, unsigned int DataSize)
+{
+    unsigned int i;
+    int FirstRow = -1;
+    int MaxRows = 0;
+    const char Tab = '\t';
+    const char LineFeed = '\n';
+    int FrameColumn = -1;
+    int StringIDColumn = -1;
+    int WidthColumn = -1;
+    int HeightColumn = -1;
+    int JustifyColumnX = -1;
+    int JustifyColumnY = -1;
+    int ShapeColumn = -1;
+    int XColumn = -1;
+    int YColumn = -1;
+    int AColumn = -1;
+    int RColumn = -1;
+    int GColumn = -1;
+    int BColumn = -1;
+    unsigned int FoundCommandID;
+    sSubtitleColumns Commands = D_00495340;
+    unsigned int CommandsStrLen[13];
+    bool FirstCol;
+    char backup;
+    char* s;
+    for (i = 0; i < 13; i++) {
+        CommandsStrLen[i] = strlen(Commands.e[i]);
+    }
+    backup = 0;
+    FirstCol = true;
+    for (i = 0; i < DataSize; i++) {
+        if (File[i] == Tab || FirstCol == true) {
+            FirstCol = false;
+            s = &File[i];
+            if (FirstRow == -1) {
+                unsigned int DataLeft = DataSize - i;
+                char* CurFilePos = s;
+                FindFirstCommand(&CurFilePos, &DataLeft, Commands.e, CommandsStrLen, 13, &FoundCommandID);
+                if (FoundCommandID != 0xFFFFFFFF) {
+                    FirstRow = MaxRows;
+                }
+            }
+        }
+        s = &File[i];
+        if (*s == LineFeed) {
+            MaxRows++;
+            FirstCol = true;
+        }
+    }
+    if (FirstRow == -1) {
+        self->mSubTitle = 0;
+        self->mNumberOfSubtitle = 0;
+        return;
+    }
+    MaxRows = MaxRows - FirstRow - 1;
+    {
+        RCMP_AV_SUBTITLE_NEWBLOCK* raw = (RCMP_AV_SUBTITLE_NEWBLOCK*)RCMP_rcmp_sys.AllocMemFunc(
+            "", MaxRows * sizeof(RCMP_AV_SUBTITLE) + 0x10, 0, 0, RCMP_rcmp_sys.m_DefaultMemDir);
+        int n = MaxRows - 1;
+        RCMP_AV_SUBTITLE* arr = raw->elements;
+        RCMP_AV_SUBTITLE* p = arr;
+        raw->count = MaxRows;
+        while (n != -1) {
+            p->AV_SUBTITLE();
+            p++;
+            n--;
+        }
+        self->mSubTitle = arr;
+    }
+    self->mNumberOfSubtitle = MaxRows;
+    int CurColumn = 0;
+    int CurRow = 0;
+    for (i = 0; i < DataSize; i++) {
+        if (File[i] == LineFeed) {
+            CurRow++;
+        }
+        if (FirstRow == CurRow) {
+            break;
+        }
+    }
+    FirstCol = true;
+    for (; i < DataSize; i++) {
+        if (File[i] == Tab || FirstCol == true) {
+            unsigned int DataLeft = DataSize - i;
+            char* CurFilePos = &File[i];
+            FirstCol = false;
+            FindFirstCommand(&CurFilePos, &DataLeft, Commands.e, CommandsStrLen, 13, &FoundCommandID);
+            switch (FoundCommandID) {
+            case 0: FrameColumn = CurColumn; break;
+            case 1: StringIDColumn = CurColumn; break;
+            case 2: XColumn = CurColumn; break;
+            case 3: YColumn = CurColumn; break;
+            case 4: WidthColumn = CurColumn; break;
+            case 5: HeightColumn = CurColumn; break;
+            case 6: JustifyColumnX = CurColumn; break;
+            case 7: JustifyColumnY = CurColumn; break;
+            case 8: ShapeColumn = CurColumn; break;
+            case 9: AColumn = CurColumn; break;
+            case 10: RColumn = CurColumn; break;
+            case 11: GColumn = CurColumn; break;
+            case 12: BColumn = CurColumn; break;
+            }
+            CurColumn++;
+        }
+        if (File[i] == LineFeed) {
+            i++;
+            FirstCol = true;
+            break;
+        }
+    }
+    CurColumn = 0;
+    CurRow = 0;
+    do {
+        while (i < DataSize) {
+            if (File[i] == Tab || FirstCol == true) {
+                if (FirstCol == false) {
+                    i++;
+                }
+                int j = 0;
+                while (i + j < DataSize && !(File[i + j] == '\t' || File[i + j] == '\n')) {
+                    j++;
+                }
+                if (i + j != DataSize) {
+                    backup = File[i + j];
+                    File[i + j] = 0;
+                }
+                FirstCol = false;
+                if (CurColumn == FrameColumn) {
+                    unsigned int DataLeft = DataSize - i;
+                    char* CurFilePos = &File[i];
+                    int frame = self->mSubTitle[PrevRow(CurRow)].GetFrameNumber();
+                    ReadNumber((unsigned char**)&CurFilePos, &DataLeft, &frame);
+                    self->mSubTitle[CurRow].SetFrameNumber(frame);
+                } else if (CurColumn == StringIDColumn) {
+                    unsigned int DataLeft = DataSize - i;
+                    char* CurFilePos = &File[i];
+                    int id = self->mSubTitle[PrevRow(CurRow)].GetStrID();
+                    ReadNumber((unsigned char**)&CurFilePos, &DataLeft, &id);
+                    self->mSubTitle[CurRow].SetStrID(id);
+                } else if (CurColumn == WidthColumn) {
+                    unsigned int DataLeft = DataSize - i;
+                    char* CurFilePos = &File[i];
+                    int Width = self->mSubTitle[PrevRow(CurRow)].GetWidth();
+                    ReadNumber((unsigned char**)&CurFilePos, &DataLeft, &Width);
+                    self->mSubTitle[CurRow].SetWidth(Width);
+                } else if (CurColumn == HeightColumn) {
+                    unsigned int DataLeft = DataSize - i;
+                    char* CurFilePos = &File[i];
+                    int Height = self->mSubTitle[PrevRow(CurRow)].GetHeight();
+                    ReadNumber((unsigned char**)&CurFilePos, &DataLeft, &Height);
+                    self->mSubTitle[CurRow].SetHeight(Height);
+                } else if (CurColumn == JustifyColumnX) {
+                    int Ret = (int)FindJust(&File[i], DataSize - i);
+                    if (Ret != -1) {
+                        self->mSubTitle[CurRow].SetJustifyX(Ret);
+                    } else {
+                        self->mSubTitle[CurRow].SetJustifyX(self->mSubTitle[PrevRow(CurRow)].GetJustifyX());
+                    }
+                } else if (CurColumn == JustifyColumnY) {
+                    int Ret = (int)FindJust(&File[i], DataSize - i);
+                    if (Ret != -1) {
+                        self->mSubTitle[CurRow].SetJustifyY(Ret);
+                    } else {
+                        self->mSubTitle[CurRow].SetJustifyY(self->mSubTitle[PrevRow(CurRow)].GetJustifyY());
+                    }
+                } else if (CurColumn == ShapeColumn) {
+                    unsigned int DataLeft = DataSize - i;
+                    char* CurFilePos = &File[i];
+                    int Index = self->mSubTitle[PrevRow(CurRow)].GetShapeIndex();
+                    ReadNumber((unsigned char**)&CurFilePos, &DataLeft, &Index);
+                    self->mSubTitle[CurRow].SetShapeIndex(Index);
+                } else if (CurColumn == XColumn) {
+                    unsigned int DataLeft = DataSize - i;
+                    char* CurFilePos = &File[i];
+                    int x = self->mSubTitle[PrevRow(CurRow)].GetPosX();
+                    ReadNumber((unsigned char**)&CurFilePos, &DataLeft, &x);
+                    f03A8_F0C8(&self->mSubTitle[CurRow], x);
+                } else if (CurColumn == YColumn) {
+                    unsigned int DataLeft = DataSize - i;
+                    char* CurFilePos = &File[i];
+                    int y = self->mSubTitle[PrevRow(CurRow)].GetPosY();
+                    ReadNumber((unsigned char**)&CurFilePos, &DataLeft, &y);
+                    self->mSubTitle[CurRow].SetPosY(y);
+                } else if (CurColumn == AColumn) {
+                    unsigned int DataLeft = DataSize - i;
+                    char* CurFilePos = &File[i];
+                    int a = self->mSubTitle[PrevRow(CurRow)].GetA();
+                    ReadNumber((unsigned char**)&CurFilePos, &DataLeft, &a);
+                    self->mSubTitle[CurRow].SetA(a);
+                } else if (CurColumn == RColumn) {
+                    unsigned int DataLeft = DataSize - i;
+                    char* CurFilePos = &File[i];
+                    int r = self->mSubTitle[PrevRow(CurRow)].GetR();
+                    ReadNumber((unsigned char**)&CurFilePos, &DataLeft, &r);
+                    self->mSubTitle[CurRow].SetR(r);
+                } else if (CurColumn == GColumn) {
+                    unsigned int DataLeft = DataSize - i;
+                    char* CurFilePos = &File[i];
+                    int g = self->mSubTitle[PrevRow(CurRow)].GetG();
+                    ReadNumber((unsigned char**)&CurFilePos, &DataLeft, &g);
+                    self->mSubTitle[CurRow].SetG(g);
+                } else if (CurColumn == BColumn) {
+                    unsigned int DataLeft = DataSize - i;
+                    char* CurFilePos = &File[i];
+                    int b = self->mSubTitle[PrevRow(CurRow)].GetB();
+                    ReadNumber((unsigned char**)&CurFilePos, &DataLeft, &b);
+                    self->mSubTitle[CurRow].SetB(b);
+                }
+                CurColumn++;
+                if (i + j != DataSize) {
+                    File[i + j] = backup;
+                }
+            } else {
+                if (File[i] == LineFeed) {
+                    CurColumn = 0;
+                    CurRow++;
+                    self->mSubTitle[(unsigned int)CurRow < self->mNumberOfSubtitle - 1 ? CurRow
+                                                                                       : self->mNumberOfSubtitle - 1] =
+                        self->mSubTitle[CurRow - 1];
+                    FirstCol = true;
+                }
+                i++;
+            }
+        }
+    } while (0);
+}
+#endif
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_SUBTITLE_AV_SUBTITLE);
 #ifdef SKIP_ASM

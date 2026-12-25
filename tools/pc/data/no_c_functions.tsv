@@ -9,7 +9,6 @@ cAnimModel_compile	animation/animmodel	3600
 func_002D2988	util/all_in_one_util	3580
 func_002E02B8	visualfx/dynamicsprayfx	3120
 func_00374D00	render/playershadow	2956
-func_003AF7F0	ealib/seg_2AEDC0	2892
 cPS2GraphicsMan_Init	render/ps2graphicsman	2084
 func_003D41A8	ealib/seg_2B4578	1776
 func_003905E8	render/screentint	1592
