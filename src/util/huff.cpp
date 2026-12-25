@@ -936,7 +936,8 @@ extern "C" int HUFF_minrep(HuffEncodeContext *self, unsigned remaining, unsigned
  * the symbols are sorted by length (sortptr) and get their codes (patternarray).
  *
  * @param EC        the encoder's context: the buffer, its end and length are set
- * @param opt       what is allowed: bit 0 runs, 1 more run lengths, 2 deltas, 3 codes other than 8 bits, 5 a forced clue
+ * @param opt       what is allowed: bit 0 runs, 1 more run lengths, 2 deltas, 3 codes other than 8 bits; bit 5 forces
+ *                  a clue byte
  * @param chainsaw  the longest code in bits
  */
 extern "C" void HUFF_analysis(HuffEncodeContext *EC, unsigned int opt, unsigned int chainsaw)
