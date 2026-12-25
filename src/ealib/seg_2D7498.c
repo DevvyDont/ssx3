@@ -2251,7 +2251,8 @@ static __inline__ unsigned char *rows_88C8(unsigned char *node) {
  * @param tbl  the request arguments
  * @return the number of rows added
  */
-int func_003D88C8(struct sSelSet *self, unsigned char *hdr, struct sSel *slot, struct sCond *rule, struct sTblEnt *tbl) {
+int func_003D88C8(struct sSelSet *self, unsigned char *hdr, struct sSel *slot, struct sCond *rule,
+                  struct sTblEnt *tbl) {
     int rowCount;
     int best;
     int count;
