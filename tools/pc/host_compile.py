@@ -129,7 +129,7 @@ def no_weak_jump_tables(text: str) -> str:
     """-O2 (docs/port/O2.md, "Jump tables in .text"): the functions a linker may replace (weak: the replaced and seam
     functions after `weaken`, the inline functions' linkonce_odr copies) get no jump tables. LLVM puts a weak
     function's jump table in the function's own section, .text, and determinism_audit then disassembles the table's
-    addresses as instructions (an x87 `fidivs` in cSSXAudio_PlayScriptSpeechEvent). Their switches become compare
+    addresses as instructions (an x87 `fidivs` in cSSXAudio::PlayScriptSpeechEvent). Their switches become compare
     trees; the other functions keep their tables in .rodata / .rdata."""
     out = []
     for ln in text.split("\n"):

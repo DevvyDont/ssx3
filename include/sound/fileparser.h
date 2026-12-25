@@ -8,7 +8,7 @@
 // Retail methods: sound/fileparser unit 0x2A77F8..0x2A8138 (19, On Tour's methods except Reset, which retail inlines as
 // `mPtr = mBasePtr`). EA's source file is unknown (no asserts): the header path is ours.
 // Size 0x80C [O]; [R] every user builds it on the stack (data/config/crowd.inf, speech.inf, music.inf, the SFX and mix
-// tables of cSSXAudio) and reserves 0x810 (the next local starts 0x810 after it, e.g. cSpeechInstance_ReadConfig). No vtable.
+// tables of cSSXAudio) and reserves 0x810 (the next local starts 0x810 after it, e.g. cSpeechInstance::ReadConfig). No vtable.
 //
 // A FLAT layout, like main/game.h. Evidence tags:
 //   [R] the constructor FileParser::FileParser (FileParser(const char* Filename, int MemType)) and destructor FileParser::~FileParser;
@@ -20,31 +20,31 @@
 
 
 struct FileParser {
-    int mFileSize;       // 0x000 [O]; [R] ctor = BXFILE_size(Filename); [U] IsEOF (FileParser_IsEOF) stops at mPtr - mBasePtr >= mFileSize
+    int mFileSize;       // 0x000 [O]; [R] ctor = BXFILE_size(Filename); [U] IsEOF (FileParser::IsEOF) stops at mPtr - mBasePtr >= mFileSize
     char* mBasePtr;      // 0x004 [O]; [R] ctor operator new(mFileSize + 1, Filename, MemType), loads the file and 0-terminates it; dtor cMemMan_free()s it
-    char* mPtr;          // 0x008 [O]; [R] ctor = mBasePtr; [U] GetChar (FileParser_GetChar__FPv) returns *mPtr++; every scan method reads *mPtr
+    char* mPtr;          // 0x008 [O]; [R] ctor = mBasePtr; [U] GetChar (FileParser::GetChar) returns *mPtr++; every scan method reads *mPtr
     char mTempStr[2048]; // 0x00C [O]; [U] FindNextSection / GetString / GetName copy the token here and return it; GetFloat/GetInt sscanf it; Assign* compare the key in it
 
     void Reset() { mPtr = mBasePtr; }   // back to the start of the file
 
     // Methods bound to their retail symbols by asm labels.
-    bool SkipComment() __asm__("FileParser_SkipComment");
-    void SkipSectionNames() __asm__("FileParser_SkipSectionNames");
-    bool FindEOL() __asm__("FileParser_FindEOL");
-    char* FindNextSection() __asm__("FileParser_FindNextSection");
-    bool FindSection(const char* name) __asm__("FileParser_FindSection");
-    bool FindPartialSection(const char* name) __asm__("FileParser_FindPartialSection");
-    char* GetString() __asm__("FileParser_GetString");
-    float GetFloat() __asm__("FileParser_GetFloat");
-    int GetInt() __asm__("FileParser_GetInt");
-    int ExpectToken(const char* name) __asm__("FileParser_ExpectToken");
-    int IsEOF() __asm__("FileParser_IsEOF");
-    bool AssignString(const char* name, char* out) __asm__("FileParser_AssignString");
-    bool AssignFloat(const char* name, float* out) __asm__("FileParser_AssignFloat");
-    bool AssignInt(const char* name, int* out) __asm__("FileParser_AssignInt");
-    signed char GetChar() __asm__("FileParser_GetChar__FPv");
-    int SkipSpace() __asm__("FileParser_SkipSpace");
-    char* GetName() __asm__("FileParser_GetName");
+    bool SkipComment();
+    void SkipSectionNames();
+    bool FindEOL();
+    char* FindNextSection();
+    bool FindSection(const char* name);
+    bool FindPartialSection(const char* name);
+    char* GetString();
+    float GetFloat();
+    int GetInt();
+    int ExpectToken(const char* name);
+    int IsEOF();
+    bool AssignString(const char* name, char* out);
+    bool AssignFloat(const char* name, float* out);
+    bool AssignInt(const char* name, int* out);
+    signed char GetChar();
+    int SkipSpace();
+    char* GetName();
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     FileParser(const char* name, int flags) __asm__("__10FileParserPCci");

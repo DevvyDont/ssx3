@@ -326,7 +326,7 @@ bool cBoardPressControl::checkForOllie(const tBoardPressCmd& cmd)
     applyJumpPop(kOlliePopStrength);
     setMotionState(MS_Air);
     setControlState(CS_Spin);
-    cSSXAudio_Lift(gSSXAudio, this);
+    Lift__9cSSXAudioP6cRider(gSSXAudio, this);
     return true;
 }
 #endif

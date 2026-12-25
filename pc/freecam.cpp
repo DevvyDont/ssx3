@@ -46,7 +46,7 @@ extern "C" int atoi(const char* s);
 extern "C" double atof(const char* s);
 extern "C" float sqrtf(float x);
 extern "C" float expf(float x);
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
+extern "C" cSSXAudio* cAudioInterface_bxAudio() __asm__("bxAudio__15cAudioInterface");
 extern "C" int cPauseState_Flags;
 extern "C" int cPauseState_FlagsTable[];
 extern "C" int PcNetSessionOn(void);            // pc/net/netgame.cpp

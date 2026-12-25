@@ -212,7 +212,7 @@ int cSSXAudio::SetMode(int mode)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_PlayPositional);
+INCLUDE_ASM("sound/ssxAudio", PlayPositional__9cSSXAudioiPCciPC8t4Vectoriifii);
 #ifdef SKIP_ASM
 // Starts a line of speech at its speaker. Without a radius of its own a player is heard 30 m away, an AI rider 100 m.
 int cSSXAudio::PlayPositional(int streamIndex, const char* fileName, int fileOffset, const t4Vector* position,
@@ -300,7 +300,7 @@ float cSSXAudio::Calc3DPos(cBankMonitorInstance* source, SNDPLAYOPTS* outAngles)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_SetAudioUpdateState);
+INCLUDE_ASM("sound/ssxAudio", SetAudioUpdateState__9cSSXAudio12eUpdateState);
 #ifdef SKIP_ASM
 void cSSXAudio::SetAudioUpdateState(eUpdateState State)
 {
@@ -311,7 +311,7 @@ void cSSXAudio::SetAudioUpdateState(eUpdateState State)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_Update);
+INCLUDE_ASM("sound/ssxAudio", Update__9cSSXAudiofb);
 #ifdef SKIP_ASM
 void cSSXAudio::Update(float dt, bool)
 {
@@ -360,7 +360,7 @@ void cSSXAudio::Update(float dt, bool)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_GetFocusRider);
+INCLUDE_ASM("sound/ssxAudio", GetFocusRider__9cSSXAudioi);
 #ifdef SKIP_ASM
 // The rider a view's sounds follow. There are two more questions to ask than a view's number: the best placed player on
 // this machine (kFocusLeadingHuman), and the first (kFocusFirstHuman). In a replay it is always the first player.
@@ -401,7 +401,7 @@ cRider* cSSXAudio::GetFocusRider(int view)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_BANKMONITOR_DestroyAll);
+INCLUDE_ASM("sound/ssxAudio", BANKMONITOR_DestroyAll__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::BANKMONITOR_DestroyAll()
 {
@@ -420,7 +420,7 @@ void cSSXAudio::BANKMONITOR_DestroyAll(tSndCallback callback)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_FrontEndLoad);
+INCLUDE_ASM("sound/ssxAudio", FrontEndLoad__9cSSXAudio);
 #ifdef SKIP_ASM
 // The menus have the character select song and a bank of their own.
 void cSSXAudio::FrontEndLoad()
@@ -462,7 +462,7 @@ void cSSXAudio::FrontEndLoad()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_FrontEndFadeSong);
+INCLUDE_ASM("sound/ssxAudio", FrontEndFadeSong__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::FrontEndFadeSong()
 {
@@ -471,7 +471,7 @@ void cSSXAudio::FrontEndFadeSong()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_FrontEndPurge);
+INCLUDE_ASM("sound/ssxAudio", FrontEndPurge__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::FrontEndPurge()
 {
@@ -488,7 +488,7 @@ void cSSXAudio::FrontEndPurge()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_InGameLoad);
+INCLUDE_ASM("sound/ssxAudio", InGameLoad__9cSSXAudio);
 #ifdef SKIP_ASM
 // Loads the sound banks that data/config/banks.inf names for the mountain, and the crowd.
 void cSSXAudio::InGameLoad()
@@ -575,7 +575,7 @@ void cSSXAudio::InGameLoad()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_InGameInit);
+INCLUDE_ASM("sound/ssxAudio", InGameInit__9cSSXAudio);
 #ifdef SKIP_ASM
 WPR_DECLARE(sound)
 
@@ -629,7 +629,7 @@ void cSSXAudio::InGameInit()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_InGameDeInit);
+INCLUDE_ASM("sound/ssxAudio", InGameDeInit__9cSSXAudio);
 #ifdef SKIP_ASM
 static inline void DeleteQuery(tWorldPainterQuery*& query)
 {
@@ -660,7 +660,7 @@ void cSSXAudio::InGameDeInit()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_InGamePurge);
+INCLUDE_ASM("sound/ssxAudio", InGamePurge__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::InGamePurge()
 {
@@ -695,7 +695,7 @@ void cSSXAudio::AttachAudioBank(unsigned int resourceID, char* data)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_UnAttachAudioBank);
+INCLUDE_ASM("sound/ssxAudio", UnAttachAudioBank__9cSSXAudioUi);
 #ifdef SKIP_ASM
 void cSSXAudio::UnAttachAudioBank(unsigned int resourceID)
 {
@@ -718,7 +718,7 @@ void cSSXAudio::UnAttachAudioBank(unsigned int resourceID)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_StartEvent);
+INCLUDE_ASM("sound/ssxAudio", StartEvent__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::StartEvent()
 {
@@ -734,7 +734,7 @@ void cSSXAudio::StartEvent()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_OnFinishEvent);
+INCLUDE_ASM("sound/ssxAudio", OnFinishEvent__9cSSXAudioP6cRider);
 #ifdef SKIP_ASM
 // A view's rider finishes: the crowd cheers, the song ends (or goes on quietly until the next heat) and the PA says the
 // place, for good once all heats are over.
@@ -790,7 +790,7 @@ void cSSXAudio::OnFinishEvent(cRider* rider)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_RestartEvent);
+INCLUDE_ASM("sound/ssxAudio", RestartEvent__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::RestartEvent()
 {
@@ -802,7 +802,7 @@ void cSSXAudio::RestartEvent()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_PartialRestart);
+INCLUDE_ASM("sound/ssxAudio", PartialRestart__9cSSXAudio);
 #ifdef SKIP_ASM
 // The next heat begins. The DJ opens it unless that was done already.
 void cSSXAudio::PartialRestart()
@@ -818,7 +818,7 @@ void cSSXAudio::PartialRestart()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_ResetAudioVariables);
+INCLUDE_ASM("sound/ssxAudio", ResetAudioVariables__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::ResetAudioVariables()
 {
@@ -842,7 +842,7 @@ void cSSXAudio::ResetAudioVariables()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_StartEventWithNoStartGate);
+INCLUDE_ASM("sound/ssxAudio", StartEventWithNoStartGate__9cSSXAudio);
 #ifdef SKIP_ASM
 // The peaks' time and points challenges, which start without a gate: what CountdownGateDrop does elsewhere.
 void cSSXAudio::StartEventWithNoStartGate()
@@ -877,7 +877,7 @@ void cSSXAudio::StartEventWithNoStartGate()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_Volume2Float);
+INCLUDE_ASM("sound/ssxAudio", Volume2Float__9cSSXAudioi);
 #ifdef SKIP_ASM
 // The options' volumes go from 0 to 11.
 float cSSXAudio::Volume2Float(int setting)
@@ -887,7 +887,7 @@ float cSSXAudio::Volume2Float(int setting)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_ApplyMusicVolume);
+INCLUDE_ASM("sound/ssxAudio", ApplyMusicVolume__9cSSXAudioi);
 #ifdef SKIP_ASM
 void cSSXAudio::ApplyMusicVolume(int setting)
 {
@@ -901,7 +901,7 @@ void cSSXAudio::ApplyMusicVolume(int setting)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_SetSFXVolume);
+INCLUDE_ASM("sound/ssxAudio", SetSFXVolume__9cSSXAudioi);
 #ifdef SKIP_ASM
 void cSSXAudio::SetSFXVolume(int setting)
 {
@@ -918,7 +918,7 @@ void cSSXAudio::SetSFXVolume(int setting)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_ApplySpeechVolume);
+INCLUDE_ASM("sound/ssxAudio", ApplySpeechVolume__9cSSXAudioi);
 #ifdef SKIP_ASM
 void cSSXAudio::ApplySpeechVolume(int setting)
 {
@@ -927,7 +927,7 @@ void cSSXAudio::ApplySpeechVolume(int setting)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_SetDJSpeech);
+INCLUDE_ASM("sound/ssxAudio", SetDJSpeech__9cSSXAudioi);
 #ifdef SKIP_ASM
 // The DJ belongs to the radio: silent with the mountain's ambience and the player's own playlist.
 void cSSXAudio::SetDJSpeech(int on)
@@ -943,7 +943,7 @@ void cSSXAudio::SetDJSpeech(int on)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_SetArcadeSFX);
+INCLUDE_ASM("sound/ssxAudio", SetArcadeSFX__9cSSXAudioi);
 #ifdef SKIP_ASM
 void cSSXAudio::SetArcadeSFX(int on)
 {
@@ -959,7 +959,7 @@ void cSSXAudio::SetArcadeSFX(int on)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_GetMusicVolumeSetting);
+INCLUDE_ASM("sound/ssxAudio", GetMusicVolumeSetting__9cSSXAudio);
 #ifdef SKIP_ASM
 int cSSXAudio::GetMusicVolumeSetting()
 {
@@ -968,7 +968,7 @@ int cSSXAudio::GetMusicVolumeSetting()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_GetSFXVolume);
+INCLUDE_ASM("sound/ssxAudio", GetSFXVolume__9cSSXAudio);
 #ifdef SKIP_ASM
 int cSSXAudio::GetSFXVolume()
 {
@@ -977,7 +977,7 @@ int cSSXAudio::GetSFXVolume()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_GetSpeechVolumeSetting);
+INCLUDE_ASM("sound/ssxAudio", GetSpeechVolumeSetting__9cSSXAudio);
 #ifdef SKIP_ASM
 int cSSXAudio::GetSpeechVolumeSetting()
 {
@@ -1073,7 +1073,7 @@ void cSSXAudio::SetCurrVolume(int control, float volume)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_GetCurrSetVolume);
+INCLUDE_ASM("sound/ssxAudio", GetCurrSetVolume__9cSSXAudio14eVolumeControl);
 #ifdef SKIP_ASM
 float cSSXAudio::GetCurrSetVolume(eVolumeControl control)
 {
@@ -1082,7 +1082,7 @@ float cSSXAudio::GetCurrSetVolume(eVolumeControl control)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_GetCurrAppliedVolume);
+INCLUDE_ASM("sound/ssxAudio", GetCurrAppliedVolume__9cSSXAudioii);
 #ifdef SKIP_ASM
 float cSSXAudio::GetCurrAppliedVolume(int control, int character)
 {
@@ -1106,7 +1106,7 @@ float* cSSXAudio::GetCurrAppliedVolumePtr(int control, int character)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_GetCurrSetVolumePtr);
+INCLUDE_ASM("sound/ssxAudio", GetCurrSetVolumePtr__9cSSXAudioi);
 #ifdef SKIP_ASM
 float* cSSXAudio::GetCurrSetVolumePtr(int control)
 {
@@ -1115,7 +1115,7 @@ float* cSSXAudio::GetCurrSetVolumePtr(int control)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_IncCurrVolume);
+INCLUDE_ASM("sound/ssxAudio", IncCurrVolume__9cSSXAudioi);
 #ifdef SKIP_ASM
 void cSSXAudio::IncCurrVolume(int control)
 {
@@ -1124,7 +1124,7 @@ void cSSXAudio::IncCurrVolume(int control)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_DecCurrVolume);
+INCLUDE_ASM("sound/ssxAudio", DecCurrVolume__9cSSXAudioi);
 #ifdef SKIP_ASM
 void cSSXAudio::DecCurrVolume(int control)
 {
@@ -1133,7 +1133,7 @@ void cSSXAudio::DecCurrVolume(int control)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_DuckVolume);
+INCLUDE_ASM("sound/ssxAudio", DuckVolume__9cSSXAudioUiff);
 #ifdef SKIP_ASM
 static inline void DuckControl(cSSXAudio* audio, int control, float level)
 {
@@ -1192,7 +1192,7 @@ void cSSXAudio::DuckVolume(unsigned int controls, float finalLevel, float time)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_UpdateDuck);
+INCLUDE_ASM("sound/ssxAudio", UpdateDuck__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::UpdateDuck()
 {
@@ -1243,7 +1243,7 @@ void cSSXAudio::UpdateDuck()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_DuckToStream);
+INCLUDE_ASM("sound/ssxAudio", DuckToStream__9cSSXAudioiff);
 #ifdef SKIP_ASM
 // Turns the other sounds down for as long as a stream plays (Update watches it), or with kNoDuckStream up again.
 void cSSXAudio::DuckToStream(int duckStream, float fadeTime, float duckLevel)
@@ -1266,7 +1266,7 @@ void cSSXAudio::DuckToStream(int duckStream, float fadeTime, float duckLevel)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_LoadMixes);
+INCLUDE_ASM("sound/ssxAudio", LoadMixes__9cSSXAudio);
 #ifdef SKIP_ASM
 // Reads the mixes, one a section: the controls' levels in percent and the time a change takes in milliseconds.
 void cSSXAudio::LoadMixes()
@@ -1328,7 +1328,7 @@ void cSSXAudio::LoadMixes()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_MixIntToFloat);
+INCLUDE_ASM("sound/ssxAudio", MixIntToFloat__9cSSXAudioii);
 #ifdef SKIP_ASM
 // A negative level leaves the control where it is, or is going.
 float cSSXAudio::MixIntToFloat(int control, int percent)
@@ -1344,7 +1344,7 @@ float cSSXAudio::MixIntToFloat(int control, int percent)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_MixVolume);
+INCLUDE_ASM("sound/ssxAudio", MixVolume__9cSSXAudioi);
 #ifdef SKIP_ASM
 // Changes to another mix. The SFX control is not part of one.
 void cSSXAudio::MixVolume(int mix)
@@ -1405,7 +1405,7 @@ void cSSXAudio::MixVolume(int mix)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_ChangeMixFinalAndStepValues);
+INCLUDE_ASM("sound/ssxAudio", ChangeMixFinalAndStepValues__9cSSXAudioiffb);
 #ifdef SKIP_ASM
 void cSSXAudio::ChangeMixFinalAndStepValues(int control, float level, float time, bool changes)
 {
@@ -1421,7 +1421,7 @@ void cSSXAudio::ChangeMixFinalAndStepValues(int control, float level, float time
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_UpdateMix);
+INCLUDE_ASM("sound/ssxAudio", UpdateMix__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::UpdateMix()
 {
@@ -1456,7 +1456,7 @@ void cSSXAudio::UpdateMix()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_GetClosestCamera);
+INCLUDE_ASM("sound/ssxAudio", GetClosestCamera__9cSSXAudioPC8t4Vector);
 #ifdef SKIP_ASM
 // Which of two views is nearer to a place.
 // FAKEMATCH: `nearest` pinned to $2; retail's register allocation puts it there by itself (94.02% without).
@@ -1495,7 +1495,7 @@ int cSSXAudio::GetClosestCamera(cRider* rider)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_GetCameraPos__FPvi);
+INCLUDE_ASM("sound/ssxAudio", GetCameraPos__9cSSXAudioi);
 #ifdef SKIP_ASM
 const t4Vector& cSSXAudio::GetCameraPos(int view)
 {
@@ -1504,7 +1504,7 @@ const t4Vector& cSSXAudio::GetCameraPos(int view)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_ReplayMode);
+INCLUDE_ASM("sound/ssxAudio", ReplayMode__9cSSXAudio);
 #ifdef SKIP_ASM
 bool cSSXAudio::ReplayMode()
 {
@@ -1520,7 +1520,7 @@ bool cSSXAudio::ReplayMode()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_CameraInRange);
+INCLUDE_ASM("sound/ssxAudio", CameraInRange__9cSSXAudioRC8t4Vectorf);
 #ifdef SKIP_ASM
 // The first view whose camera is within a radius (in metres) of a place, or -1.
 int cSSXAudio::CameraInRange(const t4Vector& pos, float radius)
@@ -1538,7 +1538,7 @@ int cSSXAudio::CameraInRange(const t4Vector& pos, float radius)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_InCameraView);
+INCLUDE_ASM("sound/ssxAudio", InCameraView__9cSSXAudioRC8t4Vectorf);
 #ifdef SKIP_ASM
 // Retail's test for "in front of the camera" is that the camera is higher than the place.
 bool cSSXAudio::InCameraView(const t4Vector& pos, float radius)
@@ -1556,7 +1556,7 @@ bool cSSXAudio::InCameraView(const t4Vector& pos, float radius)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_GetNumViews);
+INCLUDE_ASM("sound/ssxAudio", GetNumViews__9cSSXAudio);
 #ifdef SKIP_ASM
 int cSSXAudio::GetNumViews()
 {
@@ -1568,7 +1568,7 @@ int cSSXAudio::GetNumViews()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_InitSoundLevels);
+INCLUDE_ASM("sound/ssxAudio", InitSoundLevels__9cSSXAudio16eGameAudioStates);
 #ifdef SKIP_ASM
 // The balance between the volume controls, and between the characters' voices, in the menus and on the mountain.
 void cSSXAudio::InitSoundLevels(eGameAudioStates state)
@@ -1631,7 +1631,7 @@ void cSSXAudio::InitSoundLevels(eGameAudioStates state)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_SetPreset);
+INCLUDE_ASM("sound/ssxAudio", SetPreset__9cSSXAudioi);
 #ifdef SKIP_ASM
 // Which kinds of sound are on, for the debug menu. On is 10 of 11.
 #define ON (10.0f / 11.0f)
@@ -1725,7 +1725,7 @@ void cSSXAudio::SetPreset(int preset)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_PrevPreset);
+INCLUDE_ASM("sound/ssxAudio", PrevPreset__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::PrevPreset()
 {
@@ -1739,7 +1739,7 @@ void cSSXAudio::PrevPreset()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_NextPreset);
+INCLUDE_ASM("sound/ssxAudio", NextPreset__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::NextPreset()
 {
@@ -1752,7 +1752,7 @@ void cSSXAudio::NextPreset()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_DelayMonitorTriggers);
+INCLUDE_ASM("sound/ssxAudio", DelayMonitorTriggers__9cSSXAudio);
 #ifdef SKIP_ASM
 // Turns the world's triggers on in a quarter of a second.
 void cSSXAudio::DelayMonitorTriggers()
@@ -1762,7 +1762,7 @@ void cSSXAudio::DelayMonitorTriggers()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_HandleDelayMonitorTriggers);
+INCLUDE_ASM("sound/ssxAudio", HandleDelayMonitorTriggers__9cSSXAudioP16cMonitorInstance);
 #ifdef SKIP_ASM
 int cSSXAudio::HandleDelayMonitorTriggers(cMonitorInstance*)
 {
@@ -1772,7 +1772,7 @@ int cSSXAudio::HandleDelayMonitorTriggers(cMonitorInstance*)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_ReadPlayListNames);
+INCLUDE_ASM("sound/ssxAudio", ReadPlayListNames__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::ReadPlayListNames()
 {
@@ -1794,7 +1794,7 @@ void cSSXAudio::ReadPlayListNames()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_SelectPlayList);
+INCLUDE_ASM("sound/ssxAudio", SelectPlayList__9cSSXAudioPCc);
 #ifdef SKIP_ASM
 void cSSXAudio::SelectPlayList(const char* name)
 {
@@ -1837,7 +1837,7 @@ extern "C" void cSSXAudio_HandleUserChunk(void* msg)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_HandleStreamChunk__FPv);
+INCLUDE_ASM("sound/ssxAudio", HandleStreamChunk__9cSSXAudioPv);
 #ifdef SKIP_ASM
 void cSSXAudio::HandleStreamChunk(void*)
 {
@@ -1845,7 +1845,7 @@ void cSSXAudio::HandleStreamChunk(void*)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_ApplyRMSData);
+INCLUDE_ASM("sound/ssxAudio", ApplyRMSData__9cSSXAudio);
 #ifdef SKIP_ASM
 // Turns the music down while a line is loud, by the loudness that came with its stream. Nothing fills that data in
 // retail.
@@ -1918,7 +1918,7 @@ void cSSXAudio::ApplyRMSData()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_DuckByRMS);
+INCLUDE_ASM("sound/ssxAudio", DuckByRMS__9cSSXAudiof);
 #ifdef SKIP_ASM
 void cSSXAudio::DuckByRMS(float duckLevel)
 {
@@ -1930,7 +1930,7 @@ void cSSXAudio::DuckByRMS(float duckLevel)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_CancelRMSData);
+INCLUDE_ASM("sound/ssxAudio", CancelRMSData__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::CancelRMSData()
 {
@@ -1942,7 +1942,7 @@ void cSSXAudio::CancelRMSData()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_UpdateAudioWorldPainter);
+INCLUDE_ASM("sound/ssxAudio", UpdateAudioWorldPainter__9cSSXAudioP6cRider);
 #ifdef SKIP_ASM
 // The ground can be painted with music triggers, mixes and ambiences. This looks at what is under a rider with a view.
 void cSSXAudio::UpdateAudioWorldPainter(cRider* rider)
@@ -1967,7 +1967,7 @@ void cSSXAudio::UpdateAudioWorldPainter(cRider* rider)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_NeedWPAmbience);
+INCLUDE_ASM("sound/ssxAudio", NeedWPAmbience__9cSSXAudio);
 #ifdef SKIP_ASM
 bool cSSXAudio::NeedWPAmbience()
 {
@@ -1976,7 +1976,7 @@ bool cSSXAudio::NeedWPAmbience()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_ReactToWPAmbienceEvent);
+INCLUDE_ASM("sound/ssxAudio", ReactToWPAmbienceEvent__9cSSXAudioP6cRiderPC13tWPInGameData);
 #ifdef SKIP_ASM
 // A painted region's ambience, while the radio plays the mountain's.
 void cSSXAudio::ReactToWPAmbienceEvent(cRider* rider, const tWPInGameData* data)
@@ -2006,7 +2006,7 @@ void cSSXAudio::ReactToWPAmbienceEvent(cRider* rider, const tWPInGameData* data)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_RiderCreated__FPv);
+INCLUDE_ASM("sound/ssxAudio", RiderCreated__9cSSXAudioP6cRider);
 #ifdef SKIP_ASM
 void cSSXAudio::RiderCreated(cRider* rider)
 {
@@ -2014,7 +2014,7 @@ void cSSXAudio::RiderCreated(cRider* rider)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_RiderDeleted__FPv);
+INCLUDE_ASM("sound/ssxAudio", RiderDeleted__9cSSXAudioP6cRider);
 #ifdef SKIP_ASM
 void cSSXAudio::RiderDeleted(cRider* rider)
 {
@@ -2023,7 +2023,7 @@ void cSSXAudio::RiderDeleted(cRider* rider)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_PlayAniTag);
+INCLUDE_ASM("sound/ssxAudio", PlayAniTag__9cSSXAudioP6cRideri);
 #ifdef SKIP_ASM
 void cSSXAudio::PlayAniTag(cRider* rider, int tag)
 {
@@ -2038,7 +2038,7 @@ void cSSXAudio::PlayAniTag(cRider* rider, int tag)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_PauseAudio);
+INCLUDE_ASM("sound/ssxAudio", PauseAudio__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::PauseAudio()
 {
@@ -2051,7 +2051,7 @@ void cSSXAudio::PauseAudio()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_ResumeAudio);
+INCLUDE_ASM("sound/ssxAudio", ResumeAudio__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::ResumeAudio()
 {
@@ -2069,7 +2069,7 @@ void cSSXAudio::ResumeAudio()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_GetCharacterLevel);
+INCLUDE_ASM("sound/ssxAudio", GetCharacterLevel__9cSSXAudioP6cRider);
 #ifdef SKIP_ASM
 int cSSXAudio::GetCharacterLevel(cRider* rider)
 {
@@ -2086,7 +2086,7 @@ int cSSXAudio::GetCharacterLevel(cRider* rider)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_ReactToWPMixEvent);
+INCLUDE_ASM("sound/ssxAudio", ReactToWPMixEvent__9cSSXAudioP6cRiderP13tWPInGameData);
 #ifdef SKIP_ASM
 void cSSXAudio::ReactToWPMixEvent(cRider* rider, tWPInGameData* data)
 {
@@ -2097,7 +2097,7 @@ void cSSXAudio::ReactToWPMixEvent(cRider* rider, tWPInGameData* data)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_BEAudioModeToAudioMode);
+INCLUDE_ASM("sound/ssxAudio", BEAudioModeToAudioMode__9cSSXAudioUc);
 #ifdef SKIP_ASM
 int cSSXAudio::BEAudioModeToAudioMode(unsigned char beMode)
 {
@@ -2120,7 +2120,7 @@ int cSSXAudio::BEAudioModeToAudioMode(unsigned char beMode)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_AudioModeToBEAudioMode);
+INCLUDE_ASM("sound/ssxAudio", AudioModeToBEAudioMode__9cSSXAudioi);
 #ifdef SKIP_ASM
 int cSSXAudio::AudioModeToBEAudioMode(int audioMode)
 {
@@ -2143,7 +2143,7 @@ int cSSXAudio::AudioModeToBEAudioMode(int audioMode)
 #endif
 
 //99.29%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_GetCurrentSoundMode__FPv);
+INCLUDE_ASM("sound/ssxAudio", GetCurrentSoundMode__9cSSXAudio);
 #ifdef SKIP_ASM
 int cSSXAudio::GetCurrentSoundMode()
 {
@@ -2152,7 +2152,7 @@ int cSSXAudio::GetCurrentSoundMode()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cSSXAudio_PlayIntroMovieWithDJ__FPv);
+INCLUDE_ASM("sound/ssxAudio", PlayIntroMovieWithDJ__9cSSXAudio);
 #ifdef SKIP_ASM
 // True once, the first time the menus start.
 int cSSXAudio::PlayIntroMovieWithDJ()

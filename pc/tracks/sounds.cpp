@@ -88,8 +88,8 @@
 extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's
 extern "C" void* malloc(unsigned long size);
 extern "C" int SNDSYS_getLargestUnusedMem(int outAddr);
-extern "C" cSSXAudio* cAudioInterface_bxAudio(void);
-extern "C" unsigned int BXrandom[6];    // bx/bxrandom.cpp: the presentation generator (cSoundSys_SndRand draws it)
+extern "C" cSSXAudio* cAudioInterface_bxAudio(void) __asm__("bxAudio__15cAudioInterface");
+extern "C" unsigned int BXrandom[6];    // bx/bxrandom.cpp: the presentation generator (cSoundSys::SndRand draws it)
 
 namespace {
 
@@ -212,7 +212,7 @@ unsigned char* sSwapWork;
 /**
  * The scope of every sound call this file makes (round R2D): the sound seam's presentation scope (the call is not
  * recorded with the frame: a rollback's re-simulation neither replays nor undoes it) and this file's copy of the
- * presentation generator in BXrandom (cSoundSys_SndRand's draws stay out of the game's sequence).
+ * presentation generator in BXrandom (cSoundSys::SndRand's draws stay out of the game's sequence).
  */
 struct Presentation {
     unsigned int game[6];

@@ -94,8 +94,8 @@ struct sBox_AE68 {
 // nash_Nash_findkey is declared again further down with the removal helper's types; bind this one by symbol.
 void nash_Nash_findkey_AE68(sHashKey_AE68* out, sBox_AE68* box) __asm__("nash_Nash_findkey");
 // PORT: the unit declares this later returning void*; bind this char* view by symbol.
-char* cAudioInterface_getGame_AE68() __asm__("cAudioInterface_getGame");
-extern "C" void cWorldSound_InitWorldAudioFile(void* self, void* obj, unsigned int arg);
+char* cAudioInterface_getGame_AE68() __asm__("getGame__15cAudioInterface");
+extern "C" void InitWorldAudioFile__11cWorldSoundPc(void* self, void* obj, unsigned int arg);
 extern char* SSXApp_AE68 __asm__("SSXApp");
 extern "C" bool cAI_swaploadInjectedPathFile(void* self, int a, unsigned int b, void* obj);
 extern "C" void cWScriptCache_load1(void* self, int a, void* obj);
@@ -199,7 +199,7 @@ void* cPS2ChunkResolve::resolve(int msg, unsigned int RID, char* obj)
         resolveCollideModel(RID, (tCollideModelRecord*)obj);
         break;
     case kBxStreamData_IcePick:
-        cWorldSound_InitWorldAudioFile(*(void**)(cAudioInterface_getGame_AE68() + 0x4C), obj, RID);
+        InitWorldAudioFile__11cWorldSoundPc(*(void**)(cAudioInterface_getGame_AE68() + 0x4C), obj, RID);
         break;
     case kBxStreamData_CameraFile:
         gCamTriggerMan_resolve((void*)RID, (int)obj);
@@ -253,8 +253,8 @@ INCLUDE_ASM("world/ps2chunkresolve", cPS2ChunkResolve_unresolve);
 void cBEMissionInterface_remStreamData_2(void* iface, unsigned char id) __asm__("remStreamData__19cBEMissionInterface");
 extern "C" void gCamTriggerMan_unresolve(unsigned int param);
 extern "C" void clearRadarCourseData(void* data);
-extern "C" void cSSXAudio_UnAttachAudioBank(void* p, unsigned int param, void* data);
-extern "C" void cWorldSound_PurgeWorldAudioFile(void* p, void* data, unsigned int param);
+extern "C" void UnAttachAudioBank__9cSSXAudioUi(void* p, unsigned int param, void* data);
+extern "C" void PurgeWorldAudioFile__11cWorldSoundPc(void* p, void* data, unsigned int param);
 extern "C" void cWorldPainterSection_unload(void* entry);
 extern "C" void nash_Nash_findkey(void* out, const void* box);
 
@@ -322,7 +322,7 @@ static inline void update_B498(char* w, int idx, void* item, const sWVBox_B498* 
  * Undoes the resolve of a stream data chunk that is about to be unloaded.
  *
  * Dispatches on @p msg: spatial types take their nodes out of the world's spatial hash (nash_Nash_findkey, nash_Cell::remnode)
- * and free them; type 13 purges a world audio file (cWorldSound_PurgeWorldAudioFile), 15 unloads a world-painter section (cWorldPainterSection_unload),
+ * and free them; type 13 purges a world audio file (cWorldSound::PurgeWorldAudioFile), 15 unloads a world-painter section (cWorldPainterSection_unload),
  * 18 detaches a script anchor table, 20 unattaches an audio bank, 19 removes mission stream data through BE interface
  * 10, 11 removes an occlusion curtain (cOcclusionMan::removeVisCurtain), 14 drops an AI file (cAI::removeInjectedFile) and 22 resets the avalanche;
  * types 17 and 21 go to gCamTriggerMan_unresolve and clearRadarCourseData. Other types need nothing.
@@ -399,7 +399,7 @@ void* cPS2ChunkResolve::unresolve(unsigned int msg, unsigned int resourceId, cha
         break;
     }
     case kBxStreamData_IcePick:
-        cWorldSound_PurgeWorldAudioFile(cAudioInterface::getGame()->WorldSound, data, resourceId);
+        PurgeWorldAudioFile__11cWorldSoundPc(cAudioInterface::getGame()->WorldSound, data, resourceId);
         break;
     case kBxStreamData_CameraFile:
         gCamTriggerMan_unresolve(resourceId);
@@ -413,7 +413,7 @@ void* cPS2ChunkResolve::unresolve(unsigned int msg, unsigned int resourceId, cha
         ScriptEngine->DetachAnchorDataTable((unsigned char)resourceId);
         break;
     case kBxStreamData_AudioBank:
-        cSSXAudio_UnAttachAudioBank(cAudioInterface::bxAudio(), resourceId, data);
+        UnAttachAudioBank__9cSSXAudioUi(cAudioInterface::bxAudio(), resourceId, data);
         break;
     case kBxStreamData_Mission:
         cBEMissionInterface_remStreamData_2(cBE::getBE()->getInterface(10), resourceId);

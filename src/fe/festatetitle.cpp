@@ -75,7 +75,7 @@ INCLUDE_ASM("fe/festatetitle", onCreateScreen__13cFEStateTitle);
 #ifdef SKIP_ASM
 /**
  * Builds the title screen ("06title"), plays its first frame, clears its idle timer and sets the front-end
- * music state to the title (cSSXAudio_SetFrontEndMusicMode(audio, 0)).
+ * music state to the title (cSSXAudio::SetFrontEndMusicMode(audio, 0)).
  */
 void cFEStateTitle::onCreateScreen()
 {

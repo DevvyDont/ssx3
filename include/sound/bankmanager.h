@@ -10,10 +10,10 @@
 // "mpNext == NULL && mpPrev == NULL", ... and the tags "StaticSoundMem", "DynamicSoundMem").
 //
 //   cBankManager : cAsyncSys (0x0), cBankMonitor (0x1D8), virtual cSoundSys
-// Retail methods: cBankManager_cBankManager (0x28B9B8) .. cBankManager_ASYNCSYS_OnEndAsyncLoad (0x28BF38) in the
+// Retail methods: cBankManager_cBankManager (0x28B9B8) .. cBankManager::ASYNCSYS_OnEndAsyncLoad (0x28BF38) in the
 // splat unit sound/bankmanager, and the out-of-line inlines BANK_Status / BANK_Used / BANK_Loading / BANK_InUse /
-// BANK_Handle (bx/seg_1BA100). cBankInstance's methods: cBankInstance::cBankInstance .. cBankInstance_Unload
-// (0x28B248..0x28B588, splat unit sound/bankmanager) and cBankInstance_AllocMem .. cBankInstance_OnEndAsyncLoad
+// BANK_Handle (bx/seg_1BA100). cBankInstance's methods: cBankInstance::cBankInstance .. cBankInstance::Unload
+// (0x28B248..0x28B588, splat unit sound/bankmanager) and cBankInstance::AllocMem .. cBankInstance::OnEndAsyncLoad
 // (0x28B588..0x28B9B8, sound/bankmanager). gpBankManager (0x004A3614) is the one cBankManager [O] (On Tour static
 // gpBankManager); [R] its ctor stores this, its dtor clears it.
 //
@@ -82,21 +82,20 @@ struct cBankInstance {
     int Handle() { return mBankHandle; }
 
     // Methods bound to their retail symbols by asm labels.
-    void SharedUnload() __asm__("cBankInstance_SharedUnload");
-    void* AllocMem(int size, int extra, int tag) __asm__("cBankInstance_AllocMem");
-    void DeallocMem() __asm__("cBankInstance_DeallocMem");
-    void ShareBank(cBankInstance* src) __asm__("cBankInstance_ShareBank");
-    void UnshareBank() __asm__("cBankInstance_UnshareBank");
+    void SharedUnload();
+    void* AllocMem(int size, int extra, int tag);
+    void DeallocMem();
+    void ShareBank(cBankInstance* src);
+    void UnshareBank();
     int IsBankLoaded(void* name) __asm__("cBankInstance_IsBankLoaded");
-    int OnAsyncMainMemSize() __asm__("cBankInstance_OnAsyncMainMemSize__FPv");
-    void SyncLoad(char* file, int align) __asm__("cBankInstance_SyncLoad");
-    void Unload() __asm__("cBankInstance_Unload");
-    void UnAttach() __asm__("cBankInstance_UnAttach");
-    void OnBeginAsyncLoad() __asm__("cBankInstance_OnBeginAsyncLoad");
-    void* OnAsyncMainMemAlloc(int size, int flags) __asm__("cBankInstance_OnAsyncMainMemAlloc");
+    int OnAsyncMainMemSize();
+    void SyncLoad(char* file, int align);
+    void Unload();
+    void UnAttach();
+    void OnBeginAsyncLoad();
+    void* OnAsyncMainMemAlloc(int size, int flags);
     void Attach(void* mainMemData, int mainMemSize) __asm__("cBankInstance_Attach");
-    void OnEndAsyncLoad(int id, eAsyncSysEndState flag, char* name, void* pBuffer, int dataSize)
-        __asm__("cBankInstance_OnEndAsyncLoad");
+    void OnEndAsyncLoad(int id, eAsyncSysEndState flag, char* name, void* pBuffer, int dataSize);
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     cBankInstance();
@@ -128,28 +127,26 @@ struct cBankManager : cAsyncSys, cBankMonitor {
     ~cBankManager();     // overrides ~cAsyncSys (cBankManager_vtbl slot 1) and ~cSoundSys (cBankManager_cSoundSys_vtbl)
 
     // Methods bound to their retail symbols by asm labels.
-    int BANK_Status(int bankId) __asm__("cBankManager_BANK_Status");
-    bool BANK_Used(int bankId) __asm__("cBankManager_BANK_Used");
-    bool BANK_Loading(int bankId) __asm__("cBankManager_BANK_Loading");
-    int BANK_InUse(int bankId) __asm__("cBankManager_BANK_InUse");
-    int BANK_Handle(int bankId) __asm__("cBankManager_BANK_Handle");
+    int BANK_Status(int bankId);
+    bool BANK_Used(int bankId);
+    bool BANK_Loading(int bankId);
+    int BANK_InUse(int bankId);
+    int BANK_Handle(int bankId);
     void BANK_SyncLoad(int i, void* id, int mainMemFlag) __asm__("cBankManager_BANK_SyncLoad");
-    void BANK_UnLoad(int i) __asm__("cBankManager_BANK_UnLoad");
-    void BANK_AsyncLoad(int i, void* id, int mainMemFlag) __asm__("cBankManager_BANK_AsyncLoad");
-    void BANK_AllocMem(int i, int mainMemSize, int soundMemSize, int memFlags) __asm__("cBankManager_BANK_AllocMem");
-    void BANK_DeallocMem(int i) __asm__("cBankManager_BANK_DeallocMem");
-    void BANK_ShareBank(int i, int j) __asm__("cBankManager_BANK_ShareBank");
-    void BANK_UnshareBank(int i) __asm__("cBankManager_BANK_UnshareBank");
+    void BANK_UnLoad(int i);
+    void BANK_AsyncLoad(int i, void* id, int mainMemFlag);
+    void BANK_AllocMem(int i, int mainMemSize, int soundMemSize, int memFlags);
+    void BANK_DeallocMem(int i);
+    void BANK_ShareBank(int i, int j);
+    void BANK_UnshareBank(int i);
     void BANK_Attach(int i, void* mainMemData, int mainMemSize) __asm__("cBankManager_BANK_Attach");
-    void BANK_UnAttach(int i) __asm__("cBankManager_BANK_UnAttach");
+    void BANK_UnAttach(int i);
     // cAsyncSys's load hooks (cBankManager_vtbl slots 2..5).
-    void ASYNCSYS_OnBeginAsyncLoad(int i) __asm__("cBankManager_ASYNCSYS_OnBeginAsyncLoad");
-    void* ASYNCSYS_OnAsyncMainMemAlloc(int i, int size, int memflags)
-        __asm__("cBankManager_ASYNCSYS_OnAsyncMainMemAlloc");
-    int ASYNCSYS_OnAsyncMainMemSize(int i) __asm__("cBankManager_ASYNCSYS_OnAsyncMainMemSize");
+    void ASYNCSYS_OnBeginAsyncLoad(int i);
+    void* ASYNCSYS_OnAsyncMainMemAlloc(int i, int size, int memflags);
+    int ASYNCSYS_OnAsyncMainMemSize(int i);
     void ASYNCSYS_OnEndAsyncLoad(int i, int soundHandle, eAsyncSysEndState endState, char* pFilename, void* pBuffer,
-                                 int dataSize)
-        __asm__("cBankManager_ASYNCSYS_OnEndAsyncLoad");
+                                 int dataSize);
 };
 
 CHECK_OFFSET(cBankInstance, mBankStatus, 0x00);

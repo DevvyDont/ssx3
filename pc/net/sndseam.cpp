@@ -13,7 +13,7 @@
 //    deeper stack), its result, and the handles of the sounds it started (SNDBANK_play, an inner seam);
 //  - in a re-simulated frame: matched in order against the frame's record (a look-ahead of 8 calls). A matched call
 //    is not run: its recorded result is returned, so the game objects end with the handles, flags and answers they
-//    had, and nothing plays twice. A call that drew the game's presentation generator (cSoundSys_SndRand draws
+//    had, and nothing plays twice. A call that drew the game's presentation generator (cSoundSys::SndRand draws
 //    BXrandom) leaves it as its first run did (round N0A3: the particles' draws that follow stay the same). A call
 //    with no match (a misprediction changed the game) runs at once: a sound a corrected tick starts plays late, by
 //    the re-simulation's length. Recorded calls the re-simulation did not make
@@ -43,7 +43,7 @@
 
 extern "C" int SNDstop(int handle);
 extern "C" void PcNetGlueMusicTrace(const char* why);   // pc/net/netglue.cpp (round MU)
-extern "C" unsigned int BXrandom[6];    // bx/bxrandom.cpp: the presentation generator (cSoundSys_SndRand draws it)
+extern "C" unsigned int BXrandom[6];    // bx/bxrandom.cpp: the presentation generator (cSoundSys::SndRand draws it)
 
 namespace {
 
@@ -84,7 +84,7 @@ struct sCall {
     sPlatSeamResult res;
     int handles[kHandles];          // the sounds it started (SNDBANK_play results)
     int nh;
-    int bxSet;                      // the call drew BXrandom (cSoundSys_SndRand): its state after the call in bx
+    int bxSet;                      // the call drew BXrandom (cSoundSys::SndRand): its state after the call in bx
     unsigned int bx[6];
 };
 
@@ -224,11 +224,11 @@ bool MusicFn(int id)
     static signed char music[kFnCount + 1];
     if (!music[kFnCount]) {
         static const char* const kNames[] = {
-            "cSSXAudio_InGameInit", "cSSXAudio_InGameDeInit", "cSSXAudio_StartLocationMusic",
-            "cSSXAudio_CountdownBeep", "cSSXAudio_CountdownGateDrop", "cSSXAudio_OnFinishEvent",
-            "cSSXAudio_PartialRestart", "cSSXAudio_RestartEvent", "cSSXAudio_StartLoadingLoop",
-            "cSSXAudio_StopLoadingLoop", "cSSXAudio_StopSong__FPv", "cSSXAudio_StartEventWithNoStartGate",
-            "cSSXAudio_HandleMusicEvent", "cSSXAudio_PlayPkTransSong", "cMusicSys_PauseSong", "cMusicSys_ResumeSong"};
+            "InGameInit__9cSSXAudio", "InGameDeInit__9cSSXAudio", "StartLocationMusic__9cSSXAudioiiii",
+            "CountdownBeep__9cSSXAudioi", "CountdownGateDrop__9cSSXAudio", "OnFinishEvent__9cSSXAudioP6cRider",
+            "PartialRestart__9cSSXAudio", "RestartEvent__9cSSXAudio", "StartLoadingLoop__9cSSXAudio",
+            "StopLoadingLoop__9cSSXAudiof", "StopSong__9cSSXAudio", "StartEventWithNoStartGate__9cSSXAudio",
+            "HandleMusicEvent__9cSSXAudioii", "PlayPkTransSong__9cSSXAudio", "PauseSong__9cMusicSys", "ResumeSong__9cMusicSys"};
         for (int i = 0; i < kFnCount; i++) {
             music[i] = 0;
             for (unsigned int k = 0; k < sizeof kNames / sizeof kNames[0]; k++)

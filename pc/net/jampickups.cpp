@@ -69,8 +69,9 @@ extern "C" int cWorld_getWScriptHeaderId(void* world, tInstanceRecord* inst, int
 extern "C" float cObjectInterface_getUpdateTime();
 extern "C" t4Vector* cObjectInterface_getPosition(int id);
 extern "C" cBeing* cObjectInterface_getBeing(int id);
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" void cSSXAudio_PlayIconSound(void*, int, void*, float);
+extern "C" cSSXAudio* cAudioInterface_bxAudio() __asm__("bxAudio__15cAudioInterface");
+extern "C" void cSSXAudio_PlayIconSound(void*, int, void*, float)
+    __asm__("PlayIconSound__9cSSXAudio9eIconTypeP6cRiderf");
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" int cBENewRaceInterface_getLocationPeak1(void* iface);

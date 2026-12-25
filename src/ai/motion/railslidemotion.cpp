@@ -331,7 +331,7 @@ void cRailslideMotion::resolve()
     checkOpponentCollisions();
     if (ForceNaturalAir != 0 && getMotionState() == MS_Railslide) {
         setMotionState(MS_Air);
-        cSSXAudio_Lift(gSSXAudio, this);
+        Lift__9cSSXAudioP6cRider(gSSXAudio, this);
     }
     float lenv = Vec4Length(mVelocity);
     if (TerminalVelocity < lenv)

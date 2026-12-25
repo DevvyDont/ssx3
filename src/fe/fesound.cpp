@@ -74,7 +74,7 @@ INCLUDE_ASM("fe/fesound", playSound__8cFESoundi);
  * Plays the front-end menu sound for a UI sound event (vtable cFESound_vtbl entry 2, playSound).
  *
  * kMenuNavHorizontal plays keMenuSoundType_FELeftRight, kMenuNavVertical FEUpDown, kMenuCancel FEBack, kMenuError
- * FEError, and kMenuOption and kMenuSelect FEForward (cSSXAudio_MenuSound on cAudioInterface_bxAudio()); other events
+ * FEError, and kMenuOption and kMenuSelect FEForward (cSSXAudio::MenuSound on cAudioInterface::bxAudio()); other events
  * are silent.
  *
  * @param sel  the UI sound event (cUISoundInterface::tUISoundEnums)
@@ -125,8 +125,8 @@ INCLUDE_ASM("fe/fesound", playSound__8cOVSoundi);
 /**
  * Plays the overlay menu sound for a UI sound event.
  *
- * Maps @p sel to an in-game menu sound played with cSSXAudio_MenuSound() on the audio object
- * (cAudioInterface_bxAudio()): kMenuNavHorizontal plays keMenuSoundType_IGLeftRight, kMenuNavVertical IGUpDown,
+ * Maps @p sel to an in-game menu sound played with cSSXAudio::MenuSound() on the audio object
+ * (cAudioInterface::bxAudio()): kMenuNavHorizontal plays keMenuSoundType_IGLeftRight, kMenuNavVertical IGUpDown,
  * kMenuCancel IGBack, kMenuError IGError, and kMenuOption and kMenuSelect IGForward; other values play nothing.
  *
  * @param sel  the sound event (cUISoundInterface::tUISoundEnums; On Tour: int e)

@@ -426,7 +426,7 @@ extern "C" int GetCameraObjectByTrack__23cScriptObjCameraManageri(cScriptObjCame
  * Updates the camera manager for this frame: tracks the music beat and advances the running camera transition.
  *
  * With music sync on (the header's musicSync, GetSSXCameraManagerHeader): clears the beat flag (mBeatOccurred); when
- * the audio's song plays (MusicSys.mSongPlaying) the beat time left (cMusicSys_GetTimeToNextBeat) rising above the last value
+ * the audio's song plays (MusicSys.mSongPlaying) the beat time left (cMusicSys::GetTimeToNextBeat) rising above the last value
  * (mLastBeatTimeLeft) is a beat: the flag is set and a pending cut (mCutOnBeat) runs now
  * (cScriptObjCameraManager::DoCameraTransition). The value is stored in mLastBeatTimeLeft. Without a song the beat flag
  * is just set.

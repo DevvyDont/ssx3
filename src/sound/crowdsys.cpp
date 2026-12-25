@@ -55,10 +55,10 @@ tCrowdEventData::tCrowdEventData()
 //100%
 INCLUDE_ASM("sound/crowdsys", _$_15tCrowdEventData);
 #ifdef SKIP_ASM
-extern "C" void tCrowdEventData_FreeSamples(tCrowdEventData*);
+extern "C" void FreeSamples__15tCrowdEventData(tCrowdEventData*);
 
 /**
- * Destroys a crowd sample list: frees its samples (tCrowdEventData_FreeSamples) and, with bit 0 of g++'s delete flag, the list itself.
+ * Destroys a crowd sample list: frees its samples (tCrowdEventData::FreeSamples) and, with bit 0 of g++'s delete flag, the list itself.
  *
  * _$_9cCrowdSys runs it for each list.
  */
@@ -69,14 +69,14 @@ tCrowdEventData::~tCrowdEventData()
 #endif
 
 //100%
-INCLUDE_ASM("sound/crowdsys", tCrowdEventData_LoadSample);
+INCLUDE_ASM("sound/crowdsys", LoadSample__15tCrowdEventDataPCci);
 #ifdef SKIP_ASM
 extern "C" void* FILE_loadz(const char* name, int flags);
 
 /**
  * Loads one crowd sample file (FILE_loadz) into the next free slot of a sample list; returns whether it was added.
  *
- * A full list (5 samples) or a failed load returns false. cCrowdSys_ReadSection calls it for the TRICK, FALL and ANTICIPATE
+ * A full list (5 samples) or a failed load returns false. cCrowdSys::ReadSection calls it for the TRICK, FALL and ANTICIPATE
  * entries of crowd.inf.
  *
  * @param name  the file name
@@ -95,7 +95,7 @@ bool tCrowdEventData::LoadSample(const char* name, int flags)
 #endif
 
 //100%
-INCLUDE_ASM("sound/crowdsys", tCrowdEventData_GetRandomSample);
+INCLUDE_ASM("sound/crowdsys", GetRandomSample__15tCrowdEventData);
 #ifdef SKIP_ASM
 void* tCrowdEventData::GetRandomSample()
 {
@@ -107,7 +107,7 @@ void* tCrowdEventData::GetRandomSample()
 #endif
 
 //100%
-INCLUDE_ASM("sound/crowdsys", tCrowdEventData_FreeSamples);
+INCLUDE_ASM("sound/crowdsys", FreeSamples__15tCrowdEventData);
 #ifdef SKIP_ASM
 /**
  * Frees every sample of a crowd sample list (cMemMan_free) and empties it.
@@ -126,7 +126,7 @@ void tCrowdEventData::FreeSamples()
 #endif
 
 //100%
-INCLUDE_ASM("sound/crowdsys", cCrowdInstance_cCrowdInstance);
+INCLUDE_ASM("sound/crowdsys", __14cCrowdInstance);
 #ifdef SKIP_ASM
 cCrowdInstance::cCrowdInstance()
     : mViewPort(-1), mCrowdPos(0.0f, 0.0f, 0.0f, 0.0f), mNumCrowdObjects(0), mCrowdBank(-1), mNumCrowdAmbience(0),
@@ -150,14 +150,14 @@ cCrowdInstance::cCrowdInstance()
 //100%
 INCLUDE_ASM("sound/crowdsys", _$_14cCrowdInstance);
 #ifdef SKIP_ASM
-extern "C" void cCrowdInstance_StopCheer(cCrowdInstance* self);
-extern "C" void cCrowdInstance_RemoveAllObjects(cCrowdInstance* self, float v);
+extern "C" void StopCheer__14cCrowdInstance(cCrowdInstance* self);
+extern "C" void RemoveAllObjects__14cCrowdInstancef(cCrowdInstance* self, float v);
 
 /**
- * Destroys a crowd instance: stops its cheer (cCrowdInstance_StopCheer), removes all its crowd objects (cCrowdInstance_RemoveAllObjects(self, 0))
+ * Destroys a crowd instance: stops its cheer (cCrowdInstance::StopCheer), removes all its crowd objects (cCrowdInstance::RemoveAllObjects(self, 0))
  * and, with bit 0 of g++'s delete flag, deletes it.
  *
- * cCrowdSys_Shutdown runs it on each element of the "CrowdInstances" array, from the last one down.
+ * cCrowdSys::Shutdown runs it on each element of the "CrowdInstances" array, from the last one down.
  */
 cCrowdInstance::~cCrowdInstance()
 {
@@ -167,7 +167,7 @@ cCrowdInstance::~cCrowdInstance()
 #endif
 
 //100%
-INCLUDE_ASM("sound/crowdsys", cCrowdInstance_Update);
+INCLUDE_ASM("sound/crowdsys", Update__14cCrowdInstance);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // EA's vector has an index for this; retail's code shows it.
@@ -339,12 +339,12 @@ void cCrowdInstance::Update()
 #endif
 
 //100%
-INCLUDE_ASM("sound/crowdsys", cCrowdInstance_SetObjectLoudness);
+INCLUDE_ASM("sound/crowdsys", SetObjectLoudness__14cCrowdInstanceii);
 #ifdef SKIP_ASM
 /**
  * Sets the loudness of one crowd object of a crowd instance, when that slot is in use.
  *
- * cCrowdSys_SetObjectLoudness calls it for a world trigger's crowd.
+ * cCrowdSys::SetObjectLoudness calls it for a world trigger's crowd.
  *
  * @param i  the crowd object slot, or a negative value for none
  * @param newValue  the loudness, 0..127
@@ -360,7 +360,7 @@ void cCrowdInstance::SetObjectLoudness(int i, int newValue)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/crowdsys", cCrowdInstance_AddObject);
+INCLUDE_ASM("sound/crowdsys", AddObject__14cCrowdInstanceP12cBankMonitori);
 #ifdef SKIP_ASM
 // Adds an object to the crowd, as the sound options describe it, with the ambience it makes. The first object gives the
 // crowd its view and volume control; the first one of an ambience starts that loop.
@@ -420,7 +420,7 @@ int cCrowdInstance::AddObject(cBankMonitor* opts, int ambientPatch)
 #endif
 
 //100%
-INCLUDE_ASM("sound/crowdsys", cCrowdInstance_RemoveObject);
+INCLUDE_ASM("sound/crowdsys", RemoveObject__14cCrowdInstanceif);
 #ifdef SKIP_ASM
 /**
  * Removes a crowd object from a crowd instance, stopping its ambient loop when no object feeds it any more.
@@ -430,7 +430,7 @@ INCLUDE_ASM("sound/crowdsys", cCrowdInstance_RemoveObject);
  * lowered. When the last object goes, the cheer time mCheerTimeLeft is capped at 0.25, the cheer voice is stopped (only
  * when
  * @p fade is 0) and forgotten, a playing anticipation (state 2) drops back to 1, and mLoudness and mViewPort are reset.
- * cCrowdInstance_RemoveAllObjects and cCrowdSys_RemoveObject call it.
+ * cCrowdInstance::RemoveAllObjects and cCrowdSys::RemoveObject call it.
  *
  * @param idx  the crowd object slot
  * @param fade  the fade time for the loop's voice
@@ -467,10 +467,10 @@ void cCrowdInstance::RemoveObject(int idx, float fade)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/crowdsys", cCrowdInstance_RemoveAllObjects);
+INCLUDE_ASM("sound/crowdsys", RemoveAllObjects__14cCrowdInstancef);
 #ifdef SKIP_ASM
 /**
- * Removes every crowd object of a crowd instance (cCrowdInstance_RemoveObject on each used slot) with the given fade.
+ * Removes every crowd object of a crowd instance (cCrowdInstance::RemoveObject on each used slot) with the given fade.
  *
  * @param fade  the fade time for the ambient loops
  */
@@ -485,7 +485,7 @@ void cCrowdInstance::RemoveAllObjects(float fade)
 #endif
 
 //100%
-INCLUDE_ASM("sound/crowdsys", cCrowdInstance_PlayTrickCheer);
+INCLUDE_ASM("sound/crowdsys", PlayTrickCheer__14cCrowdInstancei);
 #ifdef SKIP_ASM
 void cCrowdInstance::PlayTrickCheer(int intensity)
 {
@@ -512,7 +512,7 @@ void cCrowdInstance::PlayTrickCheer(int intensity)
 #endif
 
 //100%
-INCLUDE_ASM("sound/crowdsys", cCrowdInstance_PlayFallCheer);
+INCLUDE_ASM("sound/crowdsys", PlayFallCheer__14cCrowdInstancei);
 #ifdef SKIP_ASM
 void cCrowdInstance::PlayFallCheer(int intensity)
 {
@@ -539,10 +539,10 @@ void cCrowdInstance::PlayFallCheer(int intensity)
 #endif
 
 //100%
-INCLUDE_ASM("sound/crowdsys", cCrowdInstance_RequestAnticipation);
+INCLUDE_ASM("sound/crowdsys", RequestAnticipation__14cCrowdInstance);
 #ifdef SKIP_ASM
 /**
- * Asks a crowd instance for an anticipation cheer: the cheer state mCheerState goes from 0 to 1 (cCrowdInstance_Update starts
+ * Asks a crowd instance for an anticipation cheer: the cheer state mCheerState goes from 0 to 1 (cCrowdInstance::Update starts
  * it).
  */
 void cCrowdInstance::RequestAnticipation()
@@ -554,7 +554,7 @@ void cCrowdInstance::RequestAnticipation()
 #endif
 
 //100%
-INCLUDE_ASM("sound/crowdsys", cCrowdInstance_CancelAnticipation);
+INCLUDE_ASM("sound/crowdsys", CancelAnticipation__14cCrowdInstance);
 #ifdef SKIP_ASM
 /**
  * Cancels a crowd instance's anticipation: stops the cheer when one is playing (state 2) and sets the state to 0.
@@ -569,7 +569,7 @@ void cCrowdInstance::CancelAnticipation()
 #endif
 
 //100%
-INCLUDE_ASM("sound/crowdsys", cCrowdInstance_StopCheer);
+INCLUDE_ASM("sound/crowdsys", StopCheer__14cCrowdInstance);
 #ifdef SKIP_ASM
 /**
  * Stops a crowd instance's cheer: caps the cheer time mCheerTimeLeft at 0.25, clears the state and stops the voice
@@ -592,16 +592,16 @@ void cCrowdInstance::StopCheer()
 #endif
 
 //100%
-INCLUDE_ASM("sound/crowdsys", cCrowdInstance_UpdateLoopPitch);
+INCLUDE_ASM("sound/crowdsys", UpdateLoopPitch__14cCrowdInstanceP20cBankMonitorInstancef);
 #ifdef SKIP_ASM
 /**
  * Bends the pitch of a crowd ambient loop over a cheer's attack and decay, or resets the monitor once the voice is
  * gone.
  *
- * A voice handle (+4) below 0 resets the instance (cBankMonitorInstance_Reset). Otherwise, while the cheer time
+ * A voice handle (+4) below 0 resets the instance (cBankMonitorInstance::Reset). Otherwise, while the cheer time
  * mCheerTimeLeft is above 0 it is lowered by @p dt and the pitch bend (SNDpitchbend, in a sound-driver critical
  * section) is set from the intensity's tCrowdData: rising to 0x40 + mMaxBend during mAttack, then falling back to 0x40
- * over mDecay. cCrowdSys_LoopPitchCallback (the loops' callback) calls it.
+ * over mDecay. cCrowdSys::LoopPitchCallback (the loops' callback) calls it.
  *
  * @param obj  the voice's monitor instance (cBankMonitorInstance)
  * @param dt  the elapsed time
@@ -674,7 +674,7 @@ cCrowdSys::~cCrowdSys()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/crowdsys", cCrowdSys_Update);
+INCLUDE_ASM("sound/crowdsys", Update__9cCrowdSys);
 #ifdef SKIP_ASM
 void cCrowdSys::Update()
 {
@@ -685,7 +685,7 @@ void cCrowdSys::Update()
 #endif
 
 //100%
-INCLUDE_ASM("sound/crowdsys", cCrowdSys_Init);
+INCLUDE_ASM("sound/crowdsys", Init__9cCrowdSysPCcT1ii);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 
@@ -694,7 +694,7 @@ INCLUDE_ASM("sound/crowdsys", cCrowdSys_Init);
  *
  * Allocates the instances (operator new[], "CrowdInstances") into mpCrowdInstances, clears every intensity's mAttack,
  * mDecay, mMaxBend and sample lists, gives each instance the cheer bank @p cheerBank (mCrowdBank), and reads the file
- * @p name with a FileParser: section "GLOBAL" and then section @p key go through cCrowdSys_ReadSection. cSSXAudio_InGameLoad
+ * @p name with a FileParser: section "GLOBAL" and then section @p key go through cCrowdSys::ReadSection. cSSXAudio::InGameLoad
  * calls it with 2 instances in the multiplayer game path, else 1, and bank 5.
  *
  * @param name  the crowd.inf path
@@ -727,16 +727,16 @@ void cCrowdSys::Init(const char* name, const char* key, int n, int cheerBank)
 #endif
 
 //100%
-INCLUDE_ASM("sound/crowdsys", cCrowdSys_Shutdown);
+INCLUDE_ASM("sound/crowdsys", Shutdown__9cCrowdSys);
 #ifdef SKIP_ASM
-extern "C" void cCrowdSys_RemoveAllObjects(cCrowdSys* self);
+extern "C" void RemoveAllObjects__9cCrowdSys(cCrowdSys* self);
 
 /**
  * Shuts the crowd system down: removes all crowd objects, destroys the crowd instances and frees the sample lists.
  *
- * Calls cCrowdSys_RemoveAllObjects, deletes the instance array (delete[]: each cCrowdInstance::~cCrowdInstance from
+ * Calls cCrowdSys::RemoveAllObjects, deletes the instance array (delete[]: each cCrowdInstance::~cCrowdInstance from
  * the last one down, then cMemMan_free) and clears mpCrowdInstances and mNumInstances, then clears every intensity's
- * mAttack, mDecay, mMaxBend and its ANTICIPATE, FALL and TRICK lists (tCrowdEventData_FreeSamples). cSSXAudio_InGamePurge and
+ * mAttack, mDecay, mMaxBend and its ANTICIPATE, FALL and TRICK lists (tCrowdEventData::FreeSamples). cSSXAudio::InGamePurge and
  * _$_9cCrowdSys call it.
  */
 void cCrowdSys::Shutdown()
@@ -759,7 +759,7 @@ void cCrowdSys::Shutdown()
 #endif
 
 //100%
-INCLUDE_ASM("sound/crowdsys", cCrowdSys_ReadSection);
+INCLUDE_ASM("sound/crowdsys", ReadSection__9cCrowdSysPv);
 #ifdef SKIP_ASM
 extern "C" int strcasecmp(const char* a, const char* b);
 
@@ -767,7 +767,7 @@ extern "C" int strcasecmp(const char* a, const char* b);
  * Reads the crowd entries of one crowd.inf section until the end of the file.
  *
  * For each name, intensities 1..3 are tried: TRICK<n>, FALL<n> and ANTICIPATE<n> load a sample file into that list
- * (tCrowdEventData_LoadSample); ATTACK<n>, DECAY<n> and MAXBEND<n> set mAttack, mDecay and mMaxBend (FileParser_AssignFloat). Names
+ * (tCrowdEventData::LoadSample); ATTACK<n>, DECAY<n> and MAXBEND<n> set mAttack, mDecay and mMaxBend (FileParser::AssignFloat). Names
  * compare case-insensitively; others are skipped.
  *
  * @param parser  the FileParser positioned in the section
@@ -819,12 +819,12 @@ void cCrowdSys::ReadSection(void* parser)
 #endif
 
 //100%
-INCLUDE_ASM("sound/crowdsys", cCrowdSys_UnpackHandle);
+INCLUDE_ASM("sound/crowdsys", UnpackHandle__9cCrowdSysiPiT2);
 #ifdef SKIP_ASM
 /**
  * Splits a crowd object handle into its crowd instance (low 8 bits) and object slot (the rest).
  *
- * @param packedId  the handle from cCrowdSys_AddObject
+ * @param packedId  the handle from cCrowdSys::AddObject
  * @param outInstance  receives the crowd instance (viewport)
  * @param outSlot  receives the object slot
  */
@@ -836,14 +836,14 @@ void cCrowdSys::UnpackHandle(int packedId, int* outInstance, int* outSlot)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/crowdsys", cCrowdSys_RemoveObject);
+INCLUDE_ASM("sound/crowdsys", RemoveObject__9cCrowdSysif);
 #ifdef SKIP_ASM
 /**
- * Removes a crowd object by its handle (cCrowdInstance_RemoveObject), fading its ambient loop over @p fade.
+ * Removes a crowd object by its handle (cCrowdInstance::RemoveObject), fading its ambient loop over @p fade.
  *
- * cWorldTriggerInstance_Stop calls it with 0.25 for a trigger with the crowd flag.
+ * cWorldTriggerInstance::Stop calls it with 0.25 for a trigger with the crowd flag.
  *
- * @param id  the crowd object handle (cCrowdSys_AddObject), or negative for none
+ * @param id  the crowd object handle (cCrowdSys::AddObject), or negative for none
  * @param fade  the fade time
  */
 void cCrowdSys::RemoveObject(int id, float fade)
@@ -858,14 +858,14 @@ void cCrowdSys::RemoveObject(int id, float fade)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/crowdsys", cCrowdSys_SetObjectLoudness);
+INCLUDE_ASM("sound/crowdsys", SetObjectLoudness__9cCrowdSysii);
 #ifdef SKIP_ASM
 /**
- * Sets the loudness of a crowd object by its handle (cCrowdInstance_SetObjectLoudness).
+ * Sets the loudness of a crowd object by its handle (cCrowdInstance::SetObjectLoudness).
  *
- * The world trigger update cWorldTriggerInstance_Update passes the trigger's level * 127.
+ * The world trigger update cWorldTriggerInstance::Update passes the trigger's level * 127.
  *
- * @param id  the crowd object handle (cCrowdSys_AddObject), or negative for none
+ * @param id  the crowd object handle (cCrowdSys::AddObject), or negative for none
  * @param value  the loudness, 0..127
  */
 void cCrowdSys::SetObjectLoudness(int id, int value)
@@ -880,12 +880,12 @@ void cCrowdSys::SetObjectLoudness(int id, int value)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/crowdsys", cCrowdSys_PlayTrickCheer);
+INCLUDE_ASM("sound/crowdsys", PlayTrickCheer__9cCrowdSysii);
 #ifdef SKIP_ASM
 /**
- * Plays a TRICK cheer at an intensity on the crowd instance of a viewport (cCrowdInstance_PlayTrickCheer), when instances exist.
+ * Plays a TRICK cheer at an intensity on the crowd instance of a viewport (cCrowdInstance::PlayTrickCheer), when instances exist.
  *
- * cSSXAudio_Land uses intensities 0..2 by the landed trick, and cSSXAudio_CheerOnStreamDoneCallback and cSSXAudio_OnFinishEvent use 0.
+ * cSSXAudio::Land uses intensities 0..2 by the landed trick, and cSSXAudio::CheerOnStreamDoneCallback and cSSXAudio::OnFinishEvent use 0.
  *
  * @param slot  the crowd intensity (0..2)
  * @param i  the crowd instance (viewport)
@@ -900,12 +900,12 @@ void cCrowdSys::PlayTrickCheer(int slot, int i)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/crowdsys", cCrowdSys_PlayFallCheer);
+INCLUDE_ASM("sound/crowdsys", PlayFallCheer__9cCrowdSysii);
 #ifdef SKIP_ASM
 /**
- * Plays a FALL cheer at an intensity on the crowd instance of a viewport (cCrowdInstance_PlayFallCheer), when instances exist.
+ * Plays a FALL cheer at an intensity on the crowd instance of a viewport (cCrowdInstance::PlayFallCheer), when instances exist.
  *
- * cSSXAudio_Wipeout (a wipeout) uses intensities 0..2.
+ * cSSXAudio::Wipeout (a wipeout) uses intensities 0..2.
  *
  * @param slot  the crowd intensity (0..2)
  * @param i  the crowd instance (viewport)
@@ -920,12 +920,12 @@ void cCrowdSys::PlayFallCheer(int slot, int i)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/crowdsys", cCrowdSys_RequestAnticipation);
+INCLUDE_ASM("sound/crowdsys", RequestAnticipation__9cCrowdSysi);
 #ifdef SKIP_ASM
 /**
- * Asks the crowd instance of a viewport for an anticipation cheer (cCrowdInstance_RequestAnticipation), when instances exist.
+ * Asks the crowd instance of a viewport for an anticipation cheer (cCrowdInstance::RequestAnticipation), when instances exist.
  *
- * cSSXAudio_LiftWithAirTime calls it as the rider leaves the ground.
+ * cSSXAudio::LiftWithAirTime calls it as the rider leaves the ground.
  *
  * @param i  the crowd instance (viewport)
  */
@@ -939,12 +939,12 @@ void cCrowdSys::RequestAnticipation(int i)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/crowdsys", cCrowdSys_CancelAnticipation);
+INCLUDE_ASM("sound/crowdsys", CancelAnticipation__9cCrowdSysi);
 #ifdef SKIP_ASM
 /**
- * Cancels the anticipation cheer of a viewport's crowd instance (cCrowdInstance_CancelAnticipation), when instances exist.
+ * Cancels the anticipation cheer of a viewport's crowd instance (cCrowdInstance::CancelAnticipation), when instances exist.
  *
- * cSSXAudio_Land (nothing gained) and cSSXAudio_Wipeout call it.
+ * cSSXAudio::Land (nothing gained) and cSSXAudio::Wipeout call it.
  *
  * @param i  the crowd instance (viewport)
  */
@@ -958,7 +958,7 @@ void cCrowdSys::CancelAnticipation(int i)
 #endif
 
 //100%
-INCLUDE_ASM("sound/crowdsys", cCrowdSys_OpenObjectOpts);
+INCLUDE_ASM("sound/crowdsys", OpenObjectOpts__9cCrowdSys);
 #ifdef SKIP_ASM
 // The options that follow describe the crowd object that AddObject adds.
 void cCrowdSys::OpenObjectOpts()
@@ -968,7 +968,7 @@ void cCrowdSys::OpenObjectOpts()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/crowdsys", cCrowdSys_AddObject);
+INCLUDE_ASM("sound/crowdsys", AddObject__9cCrowdSysi);
 #ifdef SKIP_ASM
 // Returns a handle for the object (its slot, and its view in the low byte), or -1 when there is no crowd or no room.
 int cCrowdSys::AddObject(int ambientPatch)
@@ -986,7 +986,7 @@ int cCrowdSys::AddObject(int ambientPatch)
 #endif
 
 //100%
-INCLUDE_ASM("sound/crowdsys", cCrowdSys_RemoveAllObjects);
+INCLUDE_ASM("sound/crowdsys", RemoveAllObjects__9cCrowdSys);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -994,8 +994,8 @@ INCLUDE_ASM("sound/crowdsys", cCrowdSys_RemoveAllObjects);
 /**
  * Removes every crowd object of every crowd instance and destroys the bank monitor instances of the crowd callback.
  *
- * Calls cCrowdInstance_RemoveAllObjects(instance, 0) for each instance, then the bank monitor's vtable slot 3 with the
- * callback cCrowdSys_LoopPitchCallback. cSSXAudio_BANKMONITOR_DestroyAll and cCrowdSys_Shutdown call it.
+ * Calls cCrowdInstance::RemoveAllObjects(instance, 0) for each instance, then the bank monitor's vtable slot 3 with the
+ * callback cCrowdSys::LoopPitchCallback. cSSXAudio::BANKMONITOR_DestroyAll and cCrowdSys::Shutdown call it.
  */
 void cCrowdSys::RemoveAllObjects()
 {
@@ -1008,12 +1008,12 @@ void cCrowdSys::RemoveAllObjects()
 #endif
 
 //100%
-INCLUDE_ASM("sound/crowdsys", cCrowdSys_LoopPitchCallback);
+INCLUDE_ASM("sound/crowdsys", LoopPitchCallback__9cCrowdSysP20cBankMonitorInstancef);
 #ifdef SKIP_ASM
 /**
- * Monitor callback of the crowd voices: forwards to cCrowdInstance_UpdateLoopPitch for the crowd instance stored in the voice's mPtr.
+ * Monitor callback of the crowd voices: forwards to cCrowdInstance::UpdateLoopPitch for the crowd instance stored in the voice's mPtr.
  *
- * cCrowdInstance_Update and cCrowdInstance_AddObject install it on the loop voices.
+ * cCrowdInstance::Update and cCrowdInstance::AddObject install it on the loop voices.
  *
  * @param obj  the voice's monitor instance
  * @param dt  the elapsed time
@@ -1025,7 +1025,7 @@ void cCrowdSys::LoopPitchCallback(cBankMonitorInstance* obj, float dt)
 #endif
 
 //100%
-INCLUDE_ASM("sound/crowdsys", cCrowdSys_GetCurrentCheer);
+INCLUDE_ASM("sound/crowdsys", GetCurrentCheer__9cCrowdSysi);
 #ifdef SKIP_ASM
 /**
  * Returns the cheer value unk_18C of a crowd instance, or 0 for an index past mNumInstances.

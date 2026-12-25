@@ -122,7 +122,7 @@ INCLUDE_ASM("fe/festateload", onDestroyScreen__19cFEStateEventSelect);
  * Destroys the event select state's screens, then tears down its map template (+0x48).
  *
  * After cUIState_onDestroyScreen(), cUITemplate_MAP::onDestroyScreen() unloads the template's async file, removes the PDA template
- * in map states 1, 3 and 4, and calls cSSXAudio_LeaveMapScreen() on the audio object with 0.
+ * in map states 1, 3 and 4, and calls cSSXAudio::LeaveMapScreen() on the audio object with 0.
  */
 void cFEStateEventSelect::onDestroyScreen()
 {

@@ -736,6 +736,6 @@ extern "C" void PcNetGlueMusicPreEventDone(void)
                 PcRaceTick(), TraceSecs(),
                 gate ? "starts in its prepare phase, as at any event's load (the gate's drop: its event phase)"
                      : "starts with the overlay's close (cSSXAudio::StartEventWithNoStartGate: its event phase)");
-    PcNetGlueMusicTrace(marathon ? "cSSXAudio_StartEventWithNoStartGate" : gate ? "cSSXAudio_StartLocationMusic"
-                        : "cMusicSys_StopSong");
+    PcNetGlueMusicTrace(marathon ? "StartEventWithNoStartGate__9cSSXAudio" : gate ? "StartLocationMusic__9cSSXAudioiiii"
+                        : "StopSong__9cMusicSys");
 }

@@ -52,37 +52,35 @@ struct cStreamSys : virtual cBankManager {
     // overrides the virtual-base dtors (cStreamSys_cSoundSys_vtbl, cStreamSys_cBankManager_vtbl slot 1)
     ~cStreamSys();
 
-    // Methods bound to their retail symbols by asm labels.
-    void STREAM_CreateInstance(int idx, int heap, int extra) __asm__("cStreamSys_STREAM_CreateInstance");
-    void STREAM_CreateInstance(int idx, int heap, char* mem, int size, int n, int maxChunks)
-        __asm__("cStreamSys_STREAM_CreateInstance1");
+    void STREAM_CreateInstance(int idx, int heap, int extra);
+    void STREAM_CreateInstance(int idx, int heap, char* mem, int size, int n, int maxChunks);
     void STREAM_Create(int streamIndex, float* volControl, int memType,
-            int buffSpace) __asm__("cStreamSys_STREAM_Create");
-    void STREAM_SetBigFile(int i, const char* val) __asm__("cStreamSys_STREAM_SetBigFile");
-    void STREAM_Destroy(int i) __asm__("cStreamSys_STREAM_Destroy");
-    void STREAM_Update() __asm__("cStreamSys_STREAM_Update");
-    void STREAM_Pause() __asm__("cStreamSys_STREAM_Pause");
-    void STREAM_Resume() __asm__("cStreamSys_STREAM_Resume");
-    int STREAM_Queue(int i, int holdTime, const char* buf, int offset) __asm__("cStreamSys_STREAM_Queue");
-    int STREAM_Queue1(int idx, int holdTime, int element, int offset) __asm__("cStreamSys_STREAM_Queue1");
-    int STREAM_Requests(int i) __asm__("cStreamSys_STREAM_Requests");
-    void STREAM_Purge(int i) __asm__("cStreamSys_STREAM_Purge");
-    float STREAM_TimeRemaining(int i) __asm__("cStreamSys_STREAM_TimeRemaining");
-    float STREAM_RequestLength(int idx) __asm__("cStreamSys_STREAM_RequestLength");
-    bool STREAM_IsBufferFilled(int idx, int minVal) __asm__("cStreamSys_STREAM_IsBufferFilled");
-    bool STREAM_IsCurrRequestedRead(int idx) __asm__("cStreamSys_STREAM_IsCurrRequestedRead");
-    bool STREAM_IsRequestedDequeued(int handle) __asm__("cStreamSys_STREAM_IsRequestedDequeued");
-    bool STREAM_IsRequestedPlaying(int handle) __asm__("cStreamSys_STREAM_IsRequestedPlaying");
-    bool STREAM_Playing(int i) __asm__("cStreamSys_STREAM_Playing");
-    void STREAM_ReleaseHold(int idx) __asm__("cStreamSys_STREAM_ReleaseHold");
-    void STREAM_ReleaseHold1(int idx, int requestHandle) __asm__("cStreamSys_STREAM_ReleaseHold1");
-    void STREAM_SetVolControl(int i, float* val) __asm__("cStreamSys_STREAM_SetVolControl");
-    void STREAM_SetBaseVolume(int idx, int val) __asm__("cStreamSys_STREAM_SetBaseVolume");
-    int STREAM_GetHandle(int idx) __asm__("cStreamSys_STREAM_GetHandle");
-    int STREAM_GetCurrActiveSampleHandle(int i) __asm__("cStreamSys_STREAM_GetCurrActiveSampleHandle");
-    cStreamInstance* STREAM_GetInstance(int index) __asm__("cStreamSys_STREAM_GetInstance__FPvi");
-    int STREAM_ReleaseHoldCallback(cMonitorInstance* monitorInst) __asm__("cStreamSys_STREAM_ReleaseHoldCallback");
-    int STREAM_TimeMult(int idx, int multAmount) __asm__("cStreamSys_STREAM_TimeMult");
+            int buffSpace);
+    void STREAM_SetBigFile(int i, const char* val);
+    void STREAM_Destroy(int i);
+    void STREAM_Update();
+    void STREAM_Pause();
+    void STREAM_Resume();
+    int STREAM_Queue(int i, int holdTime, const char* buf, int offset);
+    int STREAM_Queue1(int idx, int holdTime, int element, int offset);
+    int STREAM_Requests(int i);
+    void STREAM_Purge(int i);
+    float STREAM_TimeRemaining(int i);
+    float STREAM_RequestLength(int idx);
+    bool STREAM_IsBufferFilled(int idx, int minVal);
+    bool STREAM_IsCurrRequestedRead(int idx);
+    bool STREAM_IsRequestedDequeued(int handle);
+    bool STREAM_IsRequestedPlaying(int handle);
+    bool STREAM_Playing(int i);
+    void STREAM_ReleaseHold(int idx);
+    void STREAM_ReleaseHold1(int idx, int requestHandle);
+    void STREAM_SetVolControl(int i, float* val);
+    void STREAM_SetBaseVolume(int idx, int val);
+    int STREAM_GetHandle(int idx);
+    int STREAM_GetCurrActiveSampleHandle(int i);
+    cStreamInstance* STREAM_GetInstance(int index);
+    int STREAM_ReleaseHoldCallback(cMonitorInstance* monitorInst);
+    int STREAM_TimeMult(int idx, int multAmount);
 };
 
 CHECK_OFFSET(cStreamSys, mNumStreams, 0x004);

@@ -645,7 +645,7 @@ void cGroundMotion::resolve()
     checkOpponentCollisions();
     if (ForceNaturalAir != 0 && getMotionState() == MS_Ground) {
         setMotionState(MS_Air);
-        cSSXAudio_Lift(gSSXAudio, this);
+        Lift__9cSSXAudioP6cRider(gSSXAudio, this);
     }
 
     DampGroundNormal = Vec4Normalize(DampGroundNormal + mGroundNormal * 0.5f);

@@ -81,7 +81,7 @@ extern "C" void updateBank__17cFEStateBuyAttrib(cFEStateBuyAttrib* self);
  * Keeps the screen at 0x48 (On Tour mpScreen) and plays frame 0, sets the bank (0xA4, mBank) to the money of
  * user 0's character from the economy interface (11), clears the total cost (0xA0) and the prompt flag
  * (0xA8), runs the five update functions and switches the audio's front-end sound-bank mode to 3
- * (cSSXAudio_SetFrontEndMusicMode on gSSXAudio).
+ * (cSSXAudio::SetFrontEndMusicMode on gSSXAudio).
  */
 void cFEStateBuyAttrib::onCreateScreen()
 {

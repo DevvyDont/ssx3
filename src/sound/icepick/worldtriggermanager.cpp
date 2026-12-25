@@ -99,7 +99,7 @@ cWorldTriggerInstance::~cWorldTriggerInstance()
 #endif
 
 //100%
-INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerInstance_SameTriggerInstance);
+INCLUDE_ASM("sound/icepick/worldtriggermanager", SameTriggerInstance__21cWorldTriggerInstanceiii);
 #ifdef SKIP_ASM
 /**
  * Returns whether a world trigger instance is for the given object, audio volume and viewport.
@@ -123,17 +123,17 @@ bool cWorldTriggerInstance::SameTriggerInstance(int objectRef, int volNum, int v
 #endif
 
 //100%
-INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerInstance_Update);
+INCLUDE_ASM("sound/icepick/worldtriggermanager", Update__21cWorldTriggerInstance);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" int cWorldTriggerInstance_CrowdTrigger(cWorldTriggerInstance* self, int idx);
+extern "C" int CrowdTrigger__21cWorldTriggerInstancei(cWorldTriggerInstance* self, int idx);
 extern "C" int cWorldTriggerInstance_TriggerToPatch(cWorldTriggerInstance* self, int idx, int* type, int* a, int* b, int c, int d);
-extern "C" int cWorldTriggerInstance_SwapTriggerToString(cWorldTriggerInstance* self, int idx, char* dst);
-extern "C" void cWorldTriggerInstance_Reset(cWorldTriggerInstance* self);
-extern "C" int cWorldTriggerManager_AfterCollisionTrigger(cWorldTriggerManager* self, unsigned int i);
-extern "C" int cWorldTriggerManager_ObjectHit(cWorldTriggerManager* self, int id);
-extern "C" int cWorldTriggerManager_SyncToAnimationTrigger(cWorldTriggerManager* self, unsigned int i);
-extern "C" int cWorldTriggerManager_ObjectRefFirstFrame(cWorldTriggerManager* self, int objectRef,
+extern "C" int SwapTriggerToString__21cWorldTriggerInstanceiPc(cWorldTriggerInstance* self, int idx, char* dst);
+extern "C" void Reset__21cWorldTriggerInstance(cWorldTriggerInstance* self);
+extern "C" int AfterCollisionTrigger__20cWorldTriggerManagerUi(cWorldTriggerManager* self, unsigned int i);
+extern "C" int ObjectHit__20cWorldTriggerManageri(cWorldTriggerManager* self, int id);
+extern "C" int SyncToAnimationTrigger__20cWorldTriggerManagerUi(cWorldTriggerManager* self, unsigned int i);
+extern "C" int ObjectRefFirstFrame__20cWorldTriggerManageriP21cWorldTriggerInstance(cWorldTriggerManager* self, int objectRef,
     cWorldTriggerInstance* state);
 
 // The options every sound of a trigger has: its volume, and its place when it has one.
@@ -154,22 +154,22 @@ static inline void SetTriggerOpts(cWorldTriggerInstance* trigger)
  * Per-frame update of a touched world trigger instance: starts its sound once, then keeps its volume current.
  *
  * Without a sound (+0x30 == kAudioNotStarted): records whether it is a crowd trigger
- * (cWorldTriggerInstance_CrowdTrigger, +0x38); a non-crowd trigger whose object volume is already playing elsewhere
- * (cWorldTriggerManager_PlayingTriggerInstance) is reset (cWorldTriggerInstance_Reset). It resolves the bank and patch
- * (cWorldTriggerInstance_TriggerToPatch, kept in +0x60 / +0x64); a no-audio trigger gets the handle kAudioNone. A swap
- * trigger (kSwapTriggerBank) needs the focus rider's viewport, no other swap trigger playing
- * (cWorldTriggerManager_SwapTriggerPlaying) and its swap string (cWorldTriggerInstance_SwapTriggerToString); its string
- * goes to func_0029B818 and it plays only when that returns 1.
+ * (cWorldTriggerInstance::CrowdTrigger, +0x38); a non-crowd trigger whose object volume is already playing elsewhere
+ * (cWorldTriggerManager::PlayingTriggerInstance) is reset (cWorldTriggerInstance::Reset). It resolves the bank and
+ * patch (cWorldTriggerInstance_TriggerToPatch, kept in +0x60 / +0x64); a no-audio trigger gets the handle kAudioNone. A
+ * swap trigger (kSwapTriggerBank) needs the focus rider's viewport, no other swap trigger playing
+ * (cWorldTriggerManager::SwapTriggerPlaying) and its swap string (cWorldTriggerInstance::SwapTriggerToString); its
+ * string goes to func_0029B818 and it plays only when that returns 1.
  *
- * The sound plays only when the trigger is not an after-collision trigger (cWorldTriggerManager_AfterCollisionTrigger) or its object was hit
- * (cWorldTriggerManager_ObjectHit); a sync-to-animation trigger (cWorldTriggerManager_SyncToAnimationTrigger) also waits for its object's first frame (cWorldTriggerManager_ObjectRefFirstFrame).
- * Crowd triggers go to the crowd system (cCrowdSys_OpenObjectOpts, cCrowdSys_AddObject); others play through cBankSys_SFX_Begin-style
+ * The sound plays only when the trigger is not an after-collision trigger (cWorldTriggerManager::AfterCollisionTrigger) or its object was hit
+ * (cWorldTriggerManager::ObjectHit); a sync-to-animation trigger (cWorldTriggerManager::SyncToAnimationTrigger) also waits for its object's first frame (cWorldTriggerManager::ObjectRefFirstFrame).
+ * Crowd triggers go to the crowd system (cCrowdSys::OpenObjectOpts, cCrowdSys::AddObject); others play through cBankSys::SFX_Begin-style
  * options with volume +0x10 x 127, volume control 5, the position (+0x20) when positional and the viewport, ending in
- * cBankSys_SFX_End.
+ * cBankSys::SFX_End.
  *
  * With a sound: a sync-to-animation trigger restarts on each new first frame (stopping the old handle with a 0.1 s
- * fade); otherwise the volume is re-applied (cCrowdSys_SetObjectLoudness for crowd triggers, else the bank monitor instance's volume
- * through cBankMonitor_BANKMONITOR_GetHandle). Called by cWorldTriggerManager_Update for touched instances.
+ * fade); otherwise the volume is re-applied (cCrowdSys::SetObjectLoudness for crowd triggers, else the bank monitor instance's volume
+ * through cBankMonitor_BANKMONITOR_GetHandle). Called by cWorldTriggerManager::Update for touched instances.
  *
  */
 void cWorldTriggerInstance::Update()
@@ -272,13 +272,13 @@ void cWorldTriggerInstance::Update()
 #endif
 
 //100%
-INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerInstance_Stop);
+INCLUDE_ASM("sound/icepick/worldtriggermanager", Stop__21cWorldTriggerInstance);
 #ifdef SKIP_ASM
 /**
  * Stops a world audio trigger instance's sound and resets the instance.
  *
  * If the handle at +0x30 (On Tour m_iAudioHandle) is live (not kAudioNone) it is stopped with a 0.25 s fade: through
- * the crowd system (cCrowdSys_RemoveObject on gSSXAudio, cAudioInterface_bxAudio) when the crowd flag at +0x38 is set, else
+ * the crowd system (cCrowdSys::RemoveObject on gSSXAudio, cAudioInterface::bxAudio) when the crowd flag at +0x38 is set, else
  * through cBankMonitor_BANKMONITOR_StopHandle on the bank monitor. Then the handle becomes kAudioNotStarted, the swap
  * name at +0x40 is emptied (On Tour strcpy(name, "")), +0x68 (On Tour m_iLastAnimFrame) is set to -1.0f and +0x60,
  * +0x64 and +0x6C are zeroed.
@@ -329,7 +329,7 @@ int cWorldTriggerInstance::TriggerToPatch(int trigger, int& bank, int& patch, in
 #endif
 
 //100%
-INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerInstance_CrowdTrigger);
+INCLUDE_ASM("sound/icepick/worldtriggermanager", CrowdTrigger__21cWorldTriggerInstancei);
 #ifdef SKIP_ASM
 /**
  * Returns whether a world trigger plays from the crowd bank (kCrowdTriggerBank from an eTriggerToPatchCheck_Crowd
@@ -352,16 +352,16 @@ bool cWorldTriggerInstance::CrowdTrigger(int trigger)
 #endif
 
 //100%
-INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerInstance_SwapTriggerToString);
+INCLUDE_ASM("sound/icepick/worldtriggermanager", SwapTriggerToString__21cWorldTriggerInstanceiPc);
 #ifdef SKIP_ASM
-extern "C" int cWorldTriggerManager_SwapTriggerToString(cWorldTriggerManager* self, int idx, char* dst);
+extern "C" int SwapTriggerToString__20cWorldTriggerManageriPc(cWorldTriggerManager* self, int idx, char* dst);
 
 /**
- * Copies a swap trigger's string into dst through the manager (cWorldTriggerManager_SwapTriggerToString on gWorldTriggerManager).
+ * Copies a swap trigger's string into dst through the manager (cWorldTriggerManager::SwapTriggerToString on gWorldTriggerManager).
  *
  * @param idx  the trigger number
  * @param dst  receives the string
- * @return cWorldTriggerManager_SwapTriggerToString's result (1 when copied)
+ * @return cWorldTriggerManager::SwapTriggerToString's result (1 when copied)
  */
 int cWorldTriggerInstance::SwapTriggerToString(int idx, char* dst)
 {
@@ -370,7 +370,7 @@ int cWorldTriggerInstance::SwapTriggerToString(int idx, char* dst)
 #endif
 
 //100%
-INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerInstance_Reset);
+INCLUDE_ASM("sound/icepick/worldtriggermanager", Reset__21cWorldTriggerInstance);
 #ifdef SKIP_ASM
 /**
  * Resets a world trigger instance to unused: no sound (-1), untouched, empty swap string, last frame -1.0.
@@ -429,7 +429,7 @@ cWorldTriggerManager::~cWorldTriggerManager()
 #endif
 
 //100%
-INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerManager_LoadTriggerInfo);
+INCLUDE_ASM("sound/icepick/worldtriggermanager", LoadTriggerInfo__20cWorldTriggerManager);
 #ifdef SKIP_ASM
 extern "C" char* FILE_loadpack(const char* name, int a1);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
@@ -482,7 +482,7 @@ bool cWorldTriggerManager::LoadTriggerInfo()
 #endif
 
 //100%
-INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerManager_UnloadTriggerInfo);
+INCLUDE_ASM("sound/icepick/worldtriggermanager", UnloadTriggerInfo__20cWorldTriggerManager);
 #ifdef SKIP_ASM
 /**
  * Frees the loaded trigger info: MEM_free on the file (+0x338), cMemMan_free on the table (+0x33C), count 0.
@@ -506,7 +506,7 @@ void cWorldTriggerManager::UnloadTriggerInfo()
 #endif
 
 //100%
-INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerManager_GetFreeInstance);
+INCLUDE_ASM("sound/icepick/worldtriggermanager", GetFreeInstance__20cWorldTriggerManager);
 #ifdef SKIP_ASM
 /**
  * Returns the first unused world trigger instance of the 40, or 0 when all are in use.
@@ -525,10 +525,10 @@ cWorldTriggerInstance* cWorldTriggerManager::GetFreeInstance()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerManager_GetTriggerInstance);
+INCLUDE_ASM("sound/icepick/worldtriggermanager", GetTriggerInstance__20cWorldTriggerManageriii);
 #ifdef SKIP_ASM
 /**
- * Returns the in-use world trigger instance for an object, volume and viewport (cWorldTriggerInstance_SameTriggerInstance), or 0.
+ * Returns the in-use world trigger instance for an object, volume and viewport (cWorldTriggerInstance::SameTriggerInstance), or 0.
  *
  * @param objectRef  the object reference
  * @param volNum  the audio volume number
@@ -553,10 +553,10 @@ INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerManager_HandleTrig
 /**
  * Records a world audio trigger hit for this frame: finds or claims its instance, fills it and touches it.
  *
- * Only while triggers are monitored (+0x334, set by cWorldTriggerManager_MonitorTriggers). An existing instance (cWorldTriggerManager_GetTriggerInstance) gets the new
- * volume; otherwise a free one (cWorldTriggerManager_GetFreeInstance) is marked in use with the object, volume number, viewport, trigger,
+ * Only while triggers are monitored (+0x334, set by cWorldTriggerManager::MonitorTriggers). An existing instance (cWorldTriggerManager::GetTriggerInstance) gets the new
+ * volume; otherwise a free one (cWorldTriggerManager::GetFreeInstance) is marked in use with the object, volume number, viewport, trigger,
  * volume, positional flag and position (w 1.0). Note: the free instance is not checked for 0. Either way +0x34
- * (touched) is set so cWorldTriggerManager_Update keeps it playing. Called by cWorldSound_TriggerGridAudioNode.
+ * (touched) is set so cWorldTriggerManager::Update keeps it playing. Called by cWorldSound::TriggerGridAudioNode.
  *
  * @param objectRef  the object reference
  * @param volNum  the audio volume number in the object
@@ -593,12 +593,12 @@ void cWorldTriggerManager::HandleTrigger(int objectRef, int volNum, int viewPort
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerManager_Update);
+INCLUDE_ASM("sound/icepick/worldtriggermanager", Update__20cWorldTriggerManager);
 #ifdef SKIP_ASM
-// PORT: cSSXAudio_SwapBankStopped__FPv is an empty stub whose caller passes (mgr, name).
-void cSSXAudio_SwapBankStopped_2(void* mgr, void* name) __asm__("cSSXAudio_SwapBankStopped__FPv");
+// PORT: cSSXAudio::SwapBankStopped is an empty stub whose caller passes (mgr, name).
+void cSSXAudio_SwapBankStopped_2(void* mgr, void* name) __asm__("SwapBankStopped__9cSSXAudio");
 
-// Tells the audio system the instance's swap bank stopped (cSSXAudio_SwapBankStopped with its swap string). An inline
+// Tells the audio system the instance's swap bank stopped (cSSXAudio::SwapBankStopped with its swap string). An inline
 // function's argument keeps retail's index-first address add for &m_aWorldTriggerInstances[i].
 static inline void swapBankStopped(cSSXAudio* audio, cWorldTriggerInstance* inst)
 {
@@ -609,8 +609,8 @@ static inline void swapBankStopped(cSSXAudio* audio, cWorldTriggerInstance* inst
  * Per-frame update of the world triggers: stops untouched instances, updates touched ones, clears the touches.
  *
  * Skipped while the sound effects are paused (mSFXPaused). For each in-use instance: when untouched it releases a swap
- * string (cSSXAudio_SwapBankStopped), marks it unused and stops it (cWorldTriggerInstance_Stop); when touched it runs
- * cWorldTriggerInstance_Update. Called every frame from the game (cGame::renderVideo).
+ * string (cSSXAudio::SwapBankStopped), marks it unused and stops it (cWorldTriggerInstance::Stop); when touched it runs
+ * cWorldTriggerInstance::Update. Called every frame from the game (cGame::renderVideo).
  */
 void cWorldTriggerManager::Update()
 {
@@ -633,13 +633,13 @@ void cWorldTriggerManager::Update()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerManager_StopAllTriggers);
+INCLUDE_ASM("sound/icepick/worldtriggermanager", StopAllTriggers__20cWorldTriggerManager);
 #ifdef SKIP_ASM
 /**
  * Stops every active world audio trigger instance.
  *
  * Walks the 40 instances in the array at this+0; each whose active flag (m_bInUse) is set is marked inactive and
- * stopped with cWorldTriggerInstance_Stop.
+ * stopped with cWorldTriggerInstance::Stop.
  */
 void cWorldTriggerManager::StopAllTriggers()
 {
@@ -653,10 +653,10 @@ void cWorldTriggerManager::StopAllTriggers()
 #endif
 
 //100%
-INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerManager_StopTrigger);
+INCLUDE_ASM("sound/icepick/worldtriggermanager", StopTrigger__20cWorldTriggerManageri);
 #ifdef SKIP_ASM
 /**
- * Stops every in-use world trigger instance playing trigger id (marks it unused, cWorldTriggerInstance_Stop).
+ * Stops every in-use world trigger instance playing trigger id (marks it unused, cWorldTriggerInstance::Stop).
  *
  * @param id  the trigger number
  */
@@ -675,17 +675,17 @@ void cWorldTriggerManager::StopTrigger(int id)
 //100%
 INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerManager_HandleCollision);
 #ifdef SKIP_ASM
-extern "C" int cWorldTriggerManager_HasAfterCollisionTrigger(cWorldTriggerManager* self, int inst);
-extern "C" void cWorldTriggerManager_AddHitObject(cWorldTriggerManager* self, int id);
+extern "C" int HasAfterCollisionTrigger__20cWorldTriggerManageri(cWorldTriggerManager* self, int inst);
+extern "C" void AddHitObject__20cWorldTriggerManageri(cWorldTriggerManager* self, int id);
 
 
 /**
  * Plays the sound of a world trigger hit by a rider (collision): returns its handle, or -1.
  *
  * A trigger whose info type is eTRIGGERTYPE_Swap returns -1. When inst differs from the last hit object (+0x328) and
- * has an after-collision trigger (cWorldTriggerManager_HasAfterCollisionTrigger) it is added to the hit objects
- * (cWorldTriggerManager_AddHitObject); inst becomes the last hit object. Resolves the bank and patch
- * (cWorldTriggerManager_TriggerToPatch, viewport 1); with audio it plays them like cBankSys_SFX_Begin / SFX_End with
+ * has an after-collision trigger (cWorldTriggerManager::HasAfterCollisionTrigger) it is added to the hit objects
+ * (cWorldTriggerManager::AddHitObject); inst becomes the last hit object. Resolves the bank and patch
+ * (cWorldTriggerManager_TriggerToPatch, viewport 1); with audio it plays them like cBankSys::SFX_Begin / SFX_End with
  * volume vol, volume control 7 and, for a rider, the rider's position (+0x110) and cSSXAudio_GetClosestCamera1. Called
  * by cSSXAudio_CollisionSound.
  *
@@ -736,7 +736,7 @@ extern "C" int cWorldTriggerManager_AdvancedTriggerToPatch(cWorldTriggerManager*
  *
  * Clears *noAudio. A trigger number at or past m_iNumTriggers gives bank 0, patch 0 and returns 0. Otherwise the
  * m_aTriggerInfo entry decides: eTRIGGERTYPE_Banked gives its tBankedTrigger's bank and patch; eTRIGGERTYPE_Random
- * gives its tRandomTrigger's bank and one of the four patches, picked with BXrand (cSoundSys_SndRand) by the weights
+ * gives its tRandomTrigger's bank and one of the four patches, picked with BXrand (cSoundSys::SndRand) by the weights
  * out of m_iTotalWeight; type 3 (Swap) gives bank 3 and patch 0. Other types go to
  * cWorldTriggerManager_AdvancedTriggerToPatch when @p check is 0; with another @p check they return 1 and leave *bank
  * and *patch unwritten.
@@ -793,14 +793,14 @@ INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerManager_AdvancedTr
  * audio system itself.
  *
  * Clears *bank, *patch and *noAudio. For kAUDIO_TRIGGER_PA_Trigger it sets *noAudio to 1 and returns
- * cSSXAudio_SpeakPAPlace(gSSXAudio, no rider, 1, @p viewPort); any other trigger returns 0.
+ * cSSXAudio::SpeakPAPlace(gSSXAudio, no rider, 1, @p viewPort); any other trigger returns 0.
  *
  * @param trigger   the trigger number
  * @param bank      out: the sound bank (always 0)
  * @param patch     out: the patch in the bank (always 0)
  * @param noAudio   out: 1 when the trigger plays no bank sound of its own (On Tour noaudio)
  * @param viewPort  the viewport the trigger fired in
- * @return 0, or cSSXAudio_SpeakPAPlace's result for kAUDIO_TRIGGER_PA_Trigger
+ * @return 0, or cSSXAudio::SpeakPAPlace's result for kAUDIO_TRIGGER_PA_Trigger
  */
 int cWorldTriggerManager::AdvancedTriggerToPatch(int trigger, int& bank, int& patch, int* noAudio, int viewPort)
 {
@@ -817,11 +817,11 @@ int cWorldTriggerManager::AdvancedTriggerToPatch(int trigger, int& bank, int& pa
 #endif
 
 //100%
-INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerManager_SwapTriggerToString);
+INCLUDE_ASM("sound/icepick/worldtriggermanager", SwapTriggerToString__20cWorldTriggerManageriPc);
 #ifdef SKIP_ASM
-// NOTE: cWorldTriggerManager_AdvancedTriggerToString is a `return 0` stub; this caller leaves idx/out live in a1/a2 at the call,
+// NOTE: cWorldTriggerManager::AdvancedTriggerToString is a `return 0` stub; this caller leaves idx/out live in a1/a2 at the call,
 // so the original most likely passed them through (the stub ignores them).
-int cWorldTriggerManager_AdvancedTriggerToString_3(void* self, int idx, char* out) __asm__("cWorldTriggerManager_AdvancedTriggerToString__FPv");
+int cWorldTriggerManager_AdvancedTriggerToString_3(void* self, int idx, char* out) __asm__("AdvancedTriggerToString__20cWorldTriggerManager");
 
 struct sWorldTriggerInfo8 {
     int type;
@@ -830,13 +830,13 @@ struct sWorldTriggerInfo8 {
 
 /**
  * Copies a swap trigger's string: an eTRIGGERTYPE_Swap trigger's text (+0x10 of its data); eTRIGGERTYPE_Advanced goes
- * to cWorldTriggerManager_AdvancedTriggerToString.
+ * to cWorldTriggerManager::AdvancedTriggerToString.
  *
  * Returns 0 for a trigger number at or past the count (+0x340) and for other types.
  *
  * @param idx  the trigger number
  * @param out  receives the string
- * @return 1 when copied, else 0 (or cWorldTriggerManager_AdvancedTriggerToString's 0)
+ * @return 1 when copied, else 0 (or cWorldTriggerManager::AdvancedTriggerToString's 0)
  */
 int cWorldTriggerManager::SwapTriggerToString(int idx, char* out)
 {
@@ -855,12 +855,12 @@ int cWorldTriggerManager::SwapTriggerToString(int idx, char* out)
 #endif
 
 //100%
-INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerManager_AdvancedTriggerToString__FPv);
+INCLUDE_ASM("sound/icepick/worldtriggermanager", AdvancedTriggerToString__20cWorldTriggerManager);
 #ifdef SKIP_ASM
 /**
  * Returns 0: the advanced-trigger string lookup is a stub.
  *
- * cWorldTriggerManager_SwapTriggerToString reaches it for type-4 triggers with the trigger and buffer still in the argument registers.
+ * cWorldTriggerManager::SwapTriggerToString reaches it for type-4 triggers with the trigger and buffer still in the argument registers.
  *
  * @return 0
  */
@@ -871,12 +871,12 @@ int cWorldTriggerManager::AdvancedTriggerToString()
 #endif
 
 //100%
-INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerManager_SwapTriggerPlaying);
+INCLUDE_ASM("sound/icepick/worldtriggermanager", SwapTriggerPlaying__20cWorldTriggerManageri);
 #ifdef SKIP_ASM
 /**
  * Counts the in-use instances that hold a swap string and play a trigger other than id.
  *
- * cWorldTriggerInstance_Update does not start a swap trigger while this is above 0.
+ * cWorldTriggerInstance::Update does not start a swap trigger while this is above 0.
  *
  * @param id  the trigger to leave out
  * @return the count
@@ -895,7 +895,7 @@ int cWorldTriggerManager::SwapTriggerPlaying(int id)
 #endif
 
 //100%
-INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerManager_PlayingTriggerInstance);
+INCLUDE_ASM("sound/icepick/worldtriggermanager", PlayingTriggerInstance__20cWorldTriggerManageriiP21cWorldTriggerInstance);
 #ifdef SKIP_ASM
 /**
  * Returns whether another in-use instance (not except) plays the same object and audio volume.
@@ -920,12 +920,12 @@ bool cWorldTriggerManager::PlayingTriggerInstance(int objectRef, int volNum, cWo
 #endif
 
 //100%
-INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerManager_HasAfterCollisionTrigger);
+INCLUDE_ASM("sound/icepick/worldtriggermanager", HasAfterCollisionTrigger__20cWorldTriggerManageri);
 #ifdef SKIP_ASM
 /**
- * Returns whether any of an object's four audio volumes uses an after-collision trigger (cWorldTriggerManager_AfterCollisionTrigger).
+ * Returns whether any of an object's four audio volumes uses an after-collision trigger (cWorldTriggerManager::AfterCollisionTrigger).
  *
- * The trigger numbers come from the game's cWorldSound (cWorldSound_GetAudioVolumeTriggers). Called by cWorldTriggerManager_HandleCollision.
+ * The trigger numbers come from the game's cWorldSound (cWorldSound::GetAudioVolumeTriggers). Called by cWorldTriggerManager_HandleCollision.
  *
  * @param inst  the instance record, as an int (On Tour pInst)
  * @return true when one of them is
@@ -951,7 +951,7 @@ bool cWorldTriggerManager::HasAfterCollisionTrigger(int inst)
 #endif
 
 //100%
-INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerManager_AfterCollisionTrigger);
+INCLUDE_ASM("sound/icepick/worldtriggermanager", AfterCollisionTrigger__20cWorldTriggerManagerUi);
 #ifdef SKIP_ASM
 /**
  * Returns whether trigger i is an after-collision trigger: its m_HitObjectTrigger is set (never for i < 2).
@@ -970,7 +970,7 @@ bool cWorldTriggerManager::AfterCollisionTrigger(unsigned int i)
 #endif
 
 //100%
-INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerManager_ObjectHit);
+INCLUDE_ASM("sound/icepick/worldtriggermanager", ObjectHit__20cWorldTriggerManageri);
 #ifdef SKIP_ASM
 /**
  * Returns whether an object is in the hit-object list (+0x4, count +0x324), caching the last answer.
@@ -999,7 +999,7 @@ int cWorldTriggerManager::ObjectHit(int id)
 #endif
 
 //100%
-INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerManager_AddHitObject);
+INCLUDE_ASM("sound/icepick/worldtriggermanager", AddHitObject__20cWorldTriggerManageri);
 #ifdef SKIP_ASM
 /**
  * Adds an object to the hit-object list (at most 200) when not already there and invalidates the cache.
@@ -1019,12 +1019,12 @@ void cWorldTriggerManager::AddHitObject(int id)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerManager_Reset);
+INCLUDE_ASM("sound/icepick/worldtriggermanager", Reset__20cWorldTriggerManager);
 #ifdef SKIP_ASM
 /**
  * Stops all world audio triggers and clears the manager's trigger state.
  *
- * Calls cWorldTriggerManager_StopAllTriggers then cWorldTriggerManager_ResetStates__FPv.
+ * Calls cWorldTriggerManager::StopAllTriggers then cWorldTriggerManager::ResetStates.
  */
 void cWorldTriggerManager::Reset()
 {
@@ -1034,7 +1034,7 @@ void cWorldTriggerManager::Reset()
 #endif
 
 //100%
-INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerManager_ResetStates__FPv);
+INCLUDE_ASM("sound/icepick/worldtriggermanager", ResetStates__20cWorldTriggerManager);
 #ifdef SKIP_ASM
 /**
  * Clears the world trigger manager's tracking state.
@@ -1051,13 +1051,13 @@ void cWorldTriggerManager::ResetStates()
 #endif
 
 //100%
-INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerManager_SwapTrigger);
+INCLUDE_ASM("sound/icepick/worldtriggermanager", SwapTrigger__20cWorldTriggerManageri);
 #ifdef SKIP_ASM
 /**
  * Returns whether a world trigger is a swap trigger (kSwapTriggerBank from an eTriggerToPatchCheck_Swap TriggerToPatch
  * lookup).
  *
- * As in cWorldTriggerInstance_CrowdTrigger, an unresolved advanced trigger leaves bank uninitialised. No caller found.
+ * As in cWorldTriggerInstance::CrowdTrigger, an unresolved advanced trigger leaves bank uninitialised. No caller found.
  *
  * @param trigger  the trigger number
  * @return true for a swap trigger
@@ -1072,12 +1072,12 @@ bool cWorldTriggerManager::SwapTrigger(int trigger)
 }
 #endif
 //100%
-INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerManager_MonitorTriggers);
+INCLUDE_ASM("sound/icepick/worldtriggermanager", MonitorTriggers__20cWorldTriggerManagerii);
 #ifdef SKIP_ASM
 /**
  * Turns world trigger monitoring on or off (+0x334), or with delay asks the audio system to turn it on later.
  *
- * With enable and delay both set it calls cSSXAudio_DelayMonitorTriggers, whose callback cSSXAudio_HandleDelayMonitorTriggers calls back with
+ * With enable and delay both set it calls cSSXAudio::DelayMonitorTriggers, whose callback cSSXAudio::HandleDelayMonitorTriggers calls back with
  * (1, 0) after 250 ms.
  *
  * @param enable  nonzero to monitor triggers
@@ -1094,7 +1094,7 @@ void cWorldTriggerManager::MonitorTriggers(int enable, int delay)
 #endif
 
 //100%
-INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerManager_SyncToAnimationTrigger);
+INCLUDE_ASM("sound/icepick/worldtriggermanager", SyncToAnimationTrigger__20cWorldTriggerManagerUi);
 #ifdef SKIP_ASM
 /**
  * Returns whether trigger i syncs to its object's animation: its m_SyncToAnimation is set (never for i < 2).
@@ -1113,7 +1113,7 @@ bool cWorldTriggerManager::SyncToAnimationTrigger(unsigned int i)
 #endif
 
 //100%
-INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerManager_ObjectRefFirstFrame);
+INCLUDE_ASM("sound/icepick/worldtriggermanager", ObjectRefFirstFrame__20cWorldTriggerManageriP21cWorldTriggerInstance);
 #ifdef SKIP_ASM
 /**
  * Returns whether an object's animation just restarted: the frame (virtual slot 30) went down and back up.
@@ -1145,7 +1145,7 @@ int cWorldTriggerManager::ObjectRefFirstFrame(int objectRef, cWorldTriggerInstan
 #endif
 
 //100%
-INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerManager_DuckAmbientAudioTrigger);
+INCLUDE_ASM("sound/icepick/worldtriggermanager", DuckAmbientAudioTrigger__20cWorldTriggerManagerUi);
 #ifdef SKIP_ASM
 /**
  * Returns whether trigger idx ducks ambient audio: its m_DuckAmbientAudio is set (never for idx < 2).
@@ -1165,12 +1165,12 @@ bool cWorldTriggerManager::DuckAmbientAudioTrigger(unsigned int idx)
 #endif
 
 //100%
-INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerManager_TouchAllUsed);
+INCLUDE_ASM("sound/icepick/worldtriggermanager", TouchAllUsed__20cWorldTriggerManager);
 #ifdef SKIP_ASM
 /**
  * Marks every in-use world trigger instance touched (+0x34) so the next update keeps them all.
  *
- * Called by cSSXAudio_ResumeSFX.
+ * Called by cSSXAudio::ResumeSFX.
  */
 void cWorldTriggerManager::TouchAllUsed()
 {

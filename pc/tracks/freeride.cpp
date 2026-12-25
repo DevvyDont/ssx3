@@ -63,8 +63,8 @@
 #include "tracks.h"
 
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" int cSSXAudio_ReplayMode(void* self);
+extern "C" cSSXAudio* cAudioInterface_bxAudio() __asm__("bxAudio__15cAudioInterface");
+extern "C" int cSSXAudio_ReplayMode(void* self) __asm__("ReplayMode__9cSSXAudio");
 extern "C" void cUIState_hideObjSafe(void* self, char* name);
 extern "C" char* formatMinutesSeconds(int seconds);
 extern char* cOVState_overlayOptionTextIDs[];   // the overlay option texts' ids, by option

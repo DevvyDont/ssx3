@@ -62,7 +62,7 @@ extern "C" char* getenv(const char* name);      // not <stdlib.h> (common.h's ul
 extern "C" int atoi(const char* s);
 extern "C" int setenv(const char* name, const char* value, int overwrite);
 extern "C" void exit(int code) __attribute__((noreturn));
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
+extern "C" cSSXAudio* cAudioInterface_bxAudio() __asm__("bxAudio__15cAudioInterface");
 extern "C" int cPauseState_Flags;
 extern "C" int cPauseState_FlagsTable[];
 

@@ -1379,8 +1379,8 @@ INCLUDE_ASM("fe/ferider", speak__8cFERider);
 /**
  * Plays the front-end rider's pending speech line and clears the request.
  *
- * The customize request (+0xC1C, set by the equip screen) plays through cSSXAudio_SpeakCustomize (sound 8381); otherwise the
- * character-select request (+0xC20) through cSSXAudio_SpeakCharacterSelect (sound 8380); both on cAudioInterface_bxAudio() with the character id.
+ * The customize request (+0xC1C, set by the equip screen) plays through cSSXAudio::SpeakCustomize (sound 8381); otherwise the
+ * character-select request (+0xC20) through cSSXAudio::SpeakCharacterSelect (sound 8380); both on cAudioInterface::bxAudio() with the character id.
  */
 void cFERider::speak()
 {

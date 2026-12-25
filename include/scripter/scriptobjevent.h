@@ -63,7 +63,7 @@ CHECK_SIZE(tScriptObjEventWSAbort, 0x8);
 
 // One script sound slot (On Tour tScriptObjEventSound, 0xC; its bool is a word in retail).
 struct tScriptObjEventSound {
-    int soundHandle;               // 0x0 [O]; [R] ctor -1; [U] OnInSeqKeyEvent stores the cBankSys_SFX_End handle;
+    int soundHandle;               // 0x0 [O]; [R] ctor -1; [U] OnInSeqKeyEvent stores the cBankSys::SFX_End handle;
                                    //     Update / OnEndObjectUse stop it (cBankMonitor_BANKMONITOR_StopHandle) when >= 0
     int endSound;                  // 0x4 [O] bool (word here); [R] ctor 0; [U] OnInSeqKeyEvent (event bit 2) sets 1 on
                                    //     playing slots and 0 on the frame's; Update stops a slot that has it set
@@ -191,7 +191,7 @@ struct cScriptObjEvent : public cScriptEntity, public cScriptObject {
                                                  //      (func_002A1BD0) and clears it
     int mCheckForStopOnSpeechEnd;                // 0xF4 [O] bool (word here; On Tour byte 0xF1); [R] ctor 0; [U]
                                                  //      OnInSeqKeyEvent sets 1 on speech event 16; Update tests and clears
-                                                 //      it (then cSpeechSys_CanTakeSpeech decides cSSXScriptEngine_SkipNISListScripts)
+                                                 //      it (then cSpeechSys::CanTakeSpeech decides cSSXScriptEngine_SkipNISListScripts)
     tScriptSoundBankInfo* mpSoundBankInfo;       // 0xF8 [O] (On Tour 0xF4); [R] ctor 0; [U] OnStartObjectUse binds the
                                                  //      script's bank (cSSXScriptEngine::GetSoundBankInfo), OnEndObjectUse
                                                  //      clears it, ScriptSoundIDToGameSoundInfo reads its bankNum (+0x4)

@@ -747,7 +747,7 @@ static inline tBEOptionDB Cfg_189610()
  * meaning accepted, and the popup is told apart by its mHashName (+0xC):
  * - "111resetopts" accepted: resets the game options to their defaults (cBEOptionInterface::defaultGame), sets the changed flag
  *   cFEStateOptions::gameChangedFlag, refreshes the widgets (cFEStateOptionsGame::updateWidget) and reloads the
- *   language audio (cSSXAudio_OpenSpeechLanguage on cAudioInterface_bxAudio's
+ *   language audio (cSSXAudio::OpenSpeechLanguage on cAudioInterface::bxAudio's
  *   gSSXAudio, restart 1).
  * - "24screen_position" accepted: stores the popup's getData(0) and getData(1) into iHzDelta and iVtDelta of
  *   cBEOptionInterface::mOption, the horizontal and vertical screen offsets, and sets cFEStateOptions::gameChangedFlag.
@@ -1146,9 +1146,9 @@ static inline sSndCfg_18A3D8 Cfg_18A3D8()
  * Only kONPOPUPDESTROY from the popup hashed "111resetopts" does anything. When the popup's virtual slot 23 (getData)
  * with 2 is nonzero it resets the sound options (cBEOptionInterface::defaultSound, the sound step of
  * cBEOptionInterface::revert), switches the speaker mode to bits 12-13 (`output`) with
- * cFEStateOptionsSound::setSoundMode, re-applies the effects, speech and music volumes (cSSXAudio_ApplyMusicVolume,
- * cSSXAudio_SetSFXVolume, cSSXAudio_ApplySpeechVolume on gSSXAudio), bit 17 (`iUseDJSpeech`) through cSSXAudio_SetDJSpeech and bit 16
- * (`iUseArcadeSFX`) through cSSXAudio_SetArcadeSFX, and refreshes the widgets with cFEStateOptionsSound::updateWidget.
+ * cFEStateOptionsSound::setSoundMode, re-applies the effects, speech and music volumes (cSSXAudio::ApplyMusicVolume,
+ * cSSXAudio::SetSFXVolume, cSSXAudio::ApplySpeechVolume on gSSXAudio), bit 17 (`iUseDJSpeech`) through cSSXAudio::SetDJSpeech and bit 16
+ * (`iUseArcadeSFX`) through cSSXAudio::SetArcadeSFX, and refreshes the widgets with cFEStateOptionsSound::updateWidget.
  *
  * It sets the sound changed flag cFEStateOptions::soundChangedFlag even when the reset is declined, unlike the game
  * and HUD popup handlers.
@@ -1272,13 +1272,13 @@ static inline sSndCfg_18A8D0 Cfg_18A8D0()
  * A null widget is ignored, and kONNEXT does nothing. kONOPTION pushes a cFEPopupOptionReset popup (vtable
  * cFEPopupOptionReset_vtbl) onto the engine's state stack. kONPREV (back) calls virtual slot 1 of the option interface
  * (cBE interface 4), re-applies the effects, speech and music volumes and the two switches (`iUseDJSpeech` through
- * cSSXAudio_SetDJSpeech, `iUseArcadeSFX` through cSSXAudio_SetArcadeSFX), then pushes the state that virtual slot 5 of
- * the engine's custom interface (engine + 0x0) returns for the widget's mMiscData.
+ * cSSXAudio::SetDJSpeech, `iUseArcadeSFX` through cSSXAudio::SetArcadeSFX), then pushes the state that virtual slot 5
+ * of the engine's custom interface (engine + 0x0) returns for the widget's mMiscData.
  *
  * kONCHANGE (a value changed) stores the widget's value into cBEOptionInterface::mOption and applies it: "1lb" the
- * speaker mode `output` (cFEStateOptionsSound::setSoundMode), the sliders "2sl" `sfxVol` (cSSXAudio_ApplyMusicVolume), "3sl"
- * `speechVol` (cSSXAudio_SetSFXVolume) and "4sl" `musicVol` (cSSXAudio_ApplySpeechVolume) from the slider value at +0x74, "5lb" bit
- * 17 (cSSXAudio_SetDJSpeech) and "6lb" bit 16 (cSSXAudio_SetArcadeSFX); "7lb" sets bit 18 (`iUseVOIP`) only while
+ * speaker mode `output` (cFEStateOptionsSound::setSoundMode), the sliders "2sl" `sfxVol` (cSSXAudio::ApplyMusicVolume), "3sl"
+ * `speechVol` (cSSXAudio::SetSFXVolume) and "4sl" `musicVol` (cSSXAudio::ApplySpeechVolume) from the slider value at +0x74, "5lb" bit
+ * 17 (cSSXAudio::SetDJSpeech) and "6lb" bit 16 (cSSXAudio::SetArcadeSFX); "7lb" sets bit 18 (`iUseVOIP`) only while
  * cFEStateNet::fePath is kFEPathOnline. Every kONCHANGE sets the sound changed flag cFEStateOptions::soundChangedFlag.
  *
  * @param widget  the widget the event is for (null: nothing happens)
@@ -1411,9 +1411,9 @@ static inline void* Find_18B380(cFEStateOptionsSound* self, char* name)
 /**
  * Fills the sound options widgets from the current sound settings and applies them.
  *
- * "1lb" lists stereo/surround/mono/DTS and selects the sound manager's current mode (cSSXAudio_GetCurrentSoundMode); the
+ * "1lb" lists stereo/surround/mono/DTS and selects the sound manager's current mode (cSSXAudio::GetCurrentSoundMode); the
  * sliders "2sl", "3sl", "4sl" (range 12) show the effects, speech and music volumes and push them to the
- * sound manager (cAudioInterface_bxAudio); "5lb" and "6lb" are off/on switches applied the same way; "7lb" is filled
+ * sound manager (cAudioInterface::bxAudio); "5lb" and "6lb" are off/on switches applied the same way; "7lb" is filled
  * only when cFEStateNet::fePath is 1.
  *
  * @param vself  the cFEStateOptionsSound state
@@ -1507,14 +1507,14 @@ INCLUDE_ASM("fe/festateoptions", setSoundMode__20cFEStateOptionsSoundUi);
  *
  * @p mode is mapped to an audio mode (eSOUNDDEF_MODE): kSpeakerStereo to keSOUNDDEF_MODE_STEREO, kSpeakerSurround to
  * keSOUNDDEF_MODE_DOLBYSURROUND, kSpeakerMono to keSOUNDDEF_MODE_MONO, kSpeakerDTS to the unnamed mode 3, anything else
- * to keSOUNDDEF_MODE_STEREO. The device object is reached from gSSXAudio (cAudioInterface_bxAudio) + 0x118 through two
+ * to keSOUNDDEF_MODE_STEREO. The device object is reached from gSSXAudio (cAudioInterface::bxAudio) + 0x118 through two
  * loads and then +0x1D8; its virtual slot 2 (probably the sound manager's SetMode) is asked to take the audio mode, and
  * only keSOUNDMANAGER_SETMODE_RESTART goes on.
  *
- * The restart saves the effects, speech and music levels (cSSXAudio_GetMusicVolumeSetting, cSSXAudio_GetSFXVolume, cSSXAudio_GetSpeechVolumeSetting, 0-11 scale), the
- * switches at gSSXAudio + 0x62B8 (cSSXAudio_SetDJSpeech's flag) and + 0x62B4 (cSSXAudio_SetArcadeSFX's flag) and the word at + 0x534;
- * calls cSSXAudio_FrontEndPurge, SSXAUDIO_DeInit and SSXAUDIO_Init(audio mode); re-applies the volumes (cSSXAudio_ApplyMusicVolume,
- * cSSXAudio_SetSFXVolume, cSSXAudio_ApplySpeechVolume), the two switches (cSSXAudio_SetDJSpeech, cSSXAudio_SetArcadeSFX) and cSSXAudio_FrontEndLoad; and
+ * The restart saves the effects, speech and music levels (cSSXAudio::GetMusicVolumeSetting, cSSXAudio::GetSFXVolume, cSSXAudio::GetSpeechVolumeSetting, 0-11 scale), the
+ * switches at gSSXAudio + 0x62B8 (cSSXAudio::SetDJSpeech's flag) and + 0x62B4 (cSSXAudio::SetArcadeSFX's flag) and the word at + 0x534;
+ * calls cSSXAudio::FrontEndPurge, SSXAUDIO_DeInit and SSXAUDIO_Init(audio mode); re-applies the volumes (cSSXAudio::ApplyMusicVolume,
+ * cSSXAudio::SetSFXVolume, cSSXAudio::ApplySpeechVolume), the two switches (cSSXAudio::SetDJSpeech, cSSXAudio::SetArcadeSFX) and cSSXAudio::FrontEndLoad; and
  * finally passes the saved + 0x534 word to virtual slot 4 of the sub-object at gSSXAudio + 0x118 (its vtable pointer is
  * at + 0x5558).
  *

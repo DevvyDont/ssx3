@@ -81,7 +81,7 @@ cSndPlayOpts::~cSndPlayOpts()
 #endif
 
 //100%
-INCLUDE_ASM("sound/sndplayopts", cSndPlayOpts_OPTS_Radius);
+INCLUDE_ASM("sound/sndplayopts", OPTS_Radius__12cSndPlayOptsff);
 #ifdef SKIP_ASM
 /**
  * Sets the current play-option level's two 3D distances; a negative second one copies the first.

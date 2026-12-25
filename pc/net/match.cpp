@@ -134,8 +134,8 @@ extern "C" void cUIState_hideObjSafe(void* state, char* name);
 extern "C" void cUIState_showObjSafe(void* state, char* name);
 extern "C" void cOVState_triggerTextFade(void* state, char* objName, char* animName)
     __asm__("triggerTextFade__8cOVStatePcT1");
-extern "C" void* cAudioInterface_bxAudio(void);
-extern "C" void cSSXAudio_MenuSound(void* audio, int sound);
+extern "C" void* cAudioInterface_bxAudio(void) __asm__("bxAudio__15cAudioInterface");
+extern "C" void cSSXAudio_MenuSound(void* audio, int sound) __asm__("MenuSound__9cSSXAudio14eMenuSoundType");
 extern "C" const char* cBENewRaceInterface_getLocationName1(void* iface);
 extern "C" char* cBECharacterInterface_getShortNameByCharacter(void* iface, int character, int cheat)
     __asm__("getShortNameByCharacter__21cBECharacterInterfaceii");

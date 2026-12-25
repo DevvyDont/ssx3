@@ -273,7 +273,7 @@ static inline float rands_229530(float lo, float hi)
 /**
  * Spawns markers over the crowd quads at a rate that follows the crowd's cheer level.
  *
- * Takes the absolute value of cCrowdSys_GetCurrentCheer(gSSXAudio, 0) (crowd instance 0's cheer value); when it changes, stores it
+ * Takes the absolute value of cCrowdSys::GetCurrentCheer(gSSXAudio, 0) (crowd instance 0's cheer value); when it changes, stores it
  * as the crowd level (+0x2210) and sets the animation's target state (+0x0) to it, at least 1. Each used slot's delay
  * (+0x30) falls by 10 * level + 4; when it reaches 0, a marker goes into the ring (cCrowdMan2d::addMarker, lifetime 3) at the
  * slot's centre (+0x0) plus its two half-axes (+0x10, +0x20) each scaled by a random value in [-1, 1), and the delay

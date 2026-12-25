@@ -13,8 +13,8 @@ extern "C" void cUITemplate_MAP_setupPeakInfo_raw(void* self) __asm__("setupPeak
 extern "C" void cUITemplate_MAP_setupPopup_raw(char* self) __asm__("setupPopup__15cUITemplate_MAP");
 extern char cBENewRaceInterface_newRace_raw[] __asm__("cBENewRaceInterface_newRace");
 extern "C" void func_00201868(void* self) __asm__("setupScreenExit__15cUITemplate_MAP");
-extern "C" void* func_0028B180(void) __asm__("cAudioInterface_bxAudio");
-extern "C" void func_0028F678(void* mgr, int a) __asm__("cSSXAudio_LeaveMapScreen");
+extern "C" void* func_0028B180(void) __asm__("bxAudio__15cAudioInterface");
+extern "C" void func_0028F678(void* mgr, int a) __asm__("LeaveMapScreen__9cSSXAudioi");
 
 void* cBE_getInterface_Fv_raw(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void cBE_setState(int state) __asm__("setState__3cBEi");
@@ -25,8 +25,8 @@ extern "C" void func_00231250(void* self, int a, int b, int refresh) __asm__("cG
 extern "C" void cGame_exit(void* game, int a);
 extern "C" int func_00145D38(void* iface, int a, int b) __asm__("cBENewPlayerInterface_isFirstTimeOnTrack");
 extern "C" void MEM_fill(void* dst, int c, int n);
-extern "C" void func_0028F520(void* mgr) __asm__("cSSXAudio_StopRadioSong");
-extern "C" void func_0028F558(void* mgr, int a) __asm__("cSSXAudio_SetTransportTrack");
+extern "C" void func_0028F520(void* mgr) __asm__("StopRadioSong__9cSSXAudio");
+extern "C" void func_0028F558(void* mgr, int a) __asm__("SetTransportTrack__9cSSXAudio13eBELocationID");
 extern "C" void func_002083D8(void* self, void* obj, int on) __asm__("cUITemplate_MAP_setWidgetHiliteColor");
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" void cUITemplate_MAP_setWidgetUnHiliteColor(void* self, void* obj, int on);

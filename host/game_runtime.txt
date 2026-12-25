@@ -15,7 +15,7 @@ tanf                seg/seg_2FE810  s_tanf.c: SetViewportPerspective__15cPS2Grap
 __ieee754_rem_pio2f seg/seg_2FE810  e_rem_pio2f.c (tanf)
 __kernel_rem_pio2f  seg/seg_2FE810  k_rem_pio2f.c (tanf)
 __kernel_tanf       seg/seg_2FE810  k_tanf.c (tanf)
-fmodf               seg/seg_2FE810  wrapper (wf_fmod.c): cSongInstance_GetTimeToNextBeat
+fmodf               seg/seg_2FE810  wrapper (wf_fmod.c): GetTimeToNextBeat__13cSongInstance
 __ieee754_fmodf     seg/seg_2FE810  e_fmodf.c
 log                 seg/seg_2FE810  wrapper (w_log.c): AddTexture__15cPS2GraphicsManPC5SHAPEPCciii's texture LOD
 __ieee754_log       seg/seg_2FE810  e_log.c

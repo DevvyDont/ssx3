@@ -6,13 +6,13 @@
 // SFX_End plays the patch through the shared cBankManager and hands the voice to its cBankMonitor).
 //   cBankSys : virtual cBankManager (: cAsyncSys, cBankMonitor, virtual cSoundSys)
 // Retail methods: sound/banksys unit 0x28FD00..0x290B58 (ctor cBankSys_cBankSys, dtor _$_8cBankSys, the two
-// monitor callbacks, SFX_End cBankSys_SFX_End) and the out-of-line inlines in sound/all_in_one_sound
+// monitor callbacks, SFX_End cBankSys::SFX_End) and the out-of-line inlines in sound/all_in_one_sound
 // 0x2B9FB8..0x2BAC30 (the
 // preview's linkonce SFX_Bank, SFX_Patch, SFX_Begin x3, SFX_Play2D, SFX_Play2DVol). EA's source file is unknown (no
 // asserts; the preview's .gnu.linkonce.t.SFX_*__8cBankSys* show the inlines live in its header); the path is ours.
 // Non-virtual part 0x10 [R]: the ctor (in charge) puts the virtual base cSoundSys at this + 0x10 and cBankManager at
 // this + 0x18 (sw this + 0x18 into 0x0, this + 0x10 into cBankManager + 0x1D8 = 0x1F0); vtable cBankSys_vtbl (one
-// slot, cBankSys_SFX_Play2D) is stored at 0xC. cMidiSys / cCrowdSys / cController / cSSXAudio derive from it at offset
+// slot, cBankSys::SFX_Play2D) is stored at 0xC. cMidiSys / cCrowdSys / cController / cSSXAudio derive from it at offset
 // 0 (sound/midisys.h, sound/crowdsys.h, sound/controller.h, sound/ssxaudio.h). The only instance is cSSXAudio + 0x0;
 // the ctor stores it in gBankSys (EA name unknown).
 // Vtables: cBankSys_vtbl is cBankSys's primary vtable (preview _vt$8cBankSys). cMidiSys adds no primary-table virtual,
@@ -36,8 +36,8 @@ struct cMonitorInstance;
 struct cBankSys : virtual cBankManager {
     // 0x000: g++ 2.95's virtual-base pointer to cBankManager ([R] this + 0x18 in a complete cBankSys; cSSXAudio +
     //        0x6C98); [U] every SFX_ method reaches the play options through it (cBankManager's cBankMonitor)
-    int* mBank;                   // 0x004 [O]; [R] operator new(0x10, "mBank") (one per play-option level); [U] SFX_Bank (cBankSys_SFX_Bank) / SFX_Begin store mBank[mInst], SFX_End (cBankSys_SFX_End) reads it
-    int* mPatch;                  // 0x008 [O]; [R] operator new(0x10, "mPath") (EA's tag spelling); [U] SFX_Patch (cBankSys_SFX_Patch) / SFX_Begin store mPatch[mInst], SFX_End reads it
+    int* mBank;                   // 0x004 [O]; [R] operator new(0x10, "mBank") (one per play-option level); [U] SFX_Bank (cBankSys::SFX_Bank) / SFX_Begin store mBank[mInst], SFX_End (cBankSys::SFX_End) reads it
+    int* mPatch;                  // 0x008 [O]; [R] operator new(0x10, "mPath") (EA's tag spelling); [U] SFX_Patch (cBankSys::SFX_Patch) / SFX_Begin store mPatch[mInst], SFX_End reads it
     // 0x00C: g++ 2.95's vptr ([R] cBankSys_vtbl in the cBankSys / cMidiSys ctors and dtors, cCrowdSys_vtbl in
     //        cCrowdSys / cController, cSSXAudio_vtbl in cSSXAudio)
 
@@ -50,18 +50,17 @@ struct cBankSys : virtual cBankManager {
     ~cBankSys();     // overrides the virtual-base dtors (cBankSys_cSoundSys_vtbl, cBankSys_cBankManager_vtbl slot 1)
 
     // The virtual in cBankSys_vtbl's slot 1.
-    virtual int SFX_Play2D(int bank, int patch) __asm__("cBankSys_SFX_Play2D");   // 1
+    virtual int SFX_Play2D(int bank, int patch);   // 1
 
-    // Methods bound to their retail symbols by asm labels.
-    void SFX_Bank(int bank) __asm__("cBankSys_SFX_Bank");
-    void SFX_Patch(int patch) __asm__("cBankSys_SFX_Patch");
-    void SFX_Begin() __asm__("cBankSys_SFX_Begin");
-    void SFX_Begin(int bank) __asm__("cBankSys_SFX_Begin1");
-    void SFX_Begin(int bank, int patch) __asm__("cBankSys_SFX_Begin2");
-    void SFX_Play2DVol(int bank, int patch, int volume) __asm__("cBankSys_SFX_Play2DVol");
-    int Play2DCallback(cMonitorInstance* req) __asm__("cBankSys_Play2DCallback");
-    int Play2DCallbackWithPitchMult(cMonitorInstance* req) __asm__("cBankSys_Play2DCallbackWithPitchMult");
-    int SFX_End() __asm__("cBankSys_SFX_End");
+    void SFX_Bank(int bank);
+    void SFX_Patch(int patch);
+    void SFX_Begin();
+    void SFX_Begin(int bank);
+    void SFX_Begin(int bank, int patch);
+    void SFX_Play2DVol(int bank, int patch, int volume);
+    int Play2DCallback(cMonitorInstance* req);
+    int Play2DCallbackWithPitchMult(cMonitorInstance* req);
+    int SFX_End();
 };
 
 CHECK_OFFSET(cBankSys, mBank, 0x004);

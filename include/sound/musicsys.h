@@ -33,11 +33,11 @@
 struct cSongConfiguration;
 struct cSongInstance;  // sound/songinstance.h
 
-// The tag the audio code puts on the song it starts (cSongInstance::mSongTag; cMusicSys_SetSongTag sets it, cMusicSys_GetSongTag
-// returns it). Names ours, after the song each tag marks: [U] cSSXAudio_StartLocationMusic tags the peak themes "Peak1" .. "Peak3" 1-3
-// and the peak ambiences "Peak1Amb" .. "Peak3Amb" 101-103, cSSXAudio_PlayCharTune the podium tune "chartune" 201, cSSXAudio_PlayCharSelSong
-// and cSSXAudio_FrontEndLoad "charsel" 301, cSSXAudio_PlayPkTransSong and cSSXAudio_HandleMusicEvent the peak transition "pktrans" 401; [R] the
-// cSongInstance ctor stores -1, and cMusicSys_GetSongTag returns -1 with no song playing.
+// The tag the audio code puts on the song it starts (cSongInstance::mSongTag; cMusicSys::SetSongTag sets it, cMusicSys::GetSongTag
+// returns it). Names ours, after the song each tag marks: [U] cSSXAudio::StartLocationMusic tags the peak themes "Peak1" .. "Peak3" 1-3
+// and the peak ambiences "Peak1Amb" .. "Peak3Amb" 101-103, cSSXAudio::PlayCharTune the podium tune "chartune" 201, cSSXAudio::PlayCharSelSong
+// and cSSXAudio::FrontEndLoad "charsel" 301, cSSXAudio::PlayPkTransSong and cSSXAudio::HandleMusicEvent the peak transition "pktrans" 401; [R] the
+// cSongInstance ctor stores -1, and cMusicSys::GetSongTag returns -1 with no song playing.
 enum eSongTag {
     kSONGTAG_None = -1,
     kSONGTAG_Peak1 = 1, kSONGTAG_Peak2 = 2, kSONGTAG_Peak3 = 3,
@@ -47,7 +47,7 @@ enum eSongTag {
     kSONGTAG_PkTrans = 401
 };
 
-// A song without a SEDVALUE (cSongConfiguration::mSedValue; cMusicSys_GetCurrentSongSedValue returns the current song's). Name ours.
+// A song without a SEDVALUE (cSongConfiguration::mSedValue; cMusicSys::GetCurrentSongSedValue returns the current song's). Name ours.
 // [R] the cSongConfiguration ctor stores -1 and only a music.inf SEDVALUE key replaces it.
 enum { kNoSedValue = -1 };
 
@@ -58,40 +58,40 @@ struct SNDPLAYOPTS;
 struct cMusicSys : virtual cStreamSys {
     // 0x0000: g++ 2.95's virtual-base pointer to cStreamSys (= this + 0x5F20 in a complete object; cSSXAudio + 0x7768);
     //         [U] every method reaches cBankManager as **(this) and its cBankMonitor as **(this) + 0x1D8
-    cSongConfiguration* mSongConfig[kMaxSongs];      // 0x0004 [R] one cMemMan_alloc(0xAC, "cSongConfiguration") + ctor cSongConfiguration_cSongConfiguration per song (PATHDATA/MUSDATA/LOOPDATA/BeatsPerMeasure.. go into it); dtor deletes each through its vtable (+0xA8); [U] cMusicSys_StartSong, cMusicSys_GetCurrentSongSedValue__FPv, cMusicSys_PreviewSong
-    char mBasePath[0x20];                     // 0x0104 [R] ini GLOBAL/BASEPATH; [U] cMusicSys_StartSong passes it to the song instance ctor
-    char mSongName[kMaxSongs][11];                   // 0x0124 [P] MUSIC_SongName returns this + 0x124 + 11 * mCurrentSongNum; [R] ctor copies each song's section name; [U] cMusicSys_StartSong/cMusicSys_AddActiveSongByName search it
+    cSongConfiguration* mSongConfig[kMaxSongs];      // 0x0004 [R] one cMemMan_alloc(0xAC, "cSongConfiguration") + ctor cSongConfiguration::cSongConfiguration per song (PATHDATA/MUSDATA/LOOPDATA/BeatsPerMeasure.. go into it); dtor deletes each through its vtable (+0xA8); [U] cMusicSys::StartSong, cMusicSys::GetCurrentSongSedValue, cMusicSys::PreviewSong
+    char mBasePath[0x20];                     // 0x0104 [R] ini GLOBAL/BASEPATH; [U] cMusicSys::StartSong passes it to the song instance ctor
+    char mSongName[kMaxSongs][11];                   // 0x0124 [P] MUSIC_SongName returns this + 0x124 + 11 * mCurrentSongNum; [R] ctor copies each song's section name; [U] cMusicSys::StartSong/cMusicSys::AddActiveSongByName search it
     int mNumSongs;                            // 0x03E4 [P] MUSIC_GetNumSongs (retail 0x2BAC60); [R] ctor counts the songs
-    int mNumActiveSongs;                      // 0x03E8 [P] MUSIC_GetNumActiveSongs (retail 0x2BAC68); [U] cMusicSys_ClearActiveSongs 0, cMusicSys_AddActiveSongByName/cMusicSys_AddActiveSong ++ (max 64)
-    int mNumFESongs;                          // 0x03EC [P] MUSIC_GetNumFESongs (retail 0x2BAC70); [R] ctor counts ADDTOFE = 1; [U] cMusicSys_SetActiveSongs loop bound
-    int mCurrentSongNum;                      // 0x03F0 [P] MUSIC_GetCurrentSongNum (retail 0x2BAC90); retail setter 0x2BACE0; [U] cMusicSys_PrevActiveSong/cMusicSys_NextActiveSong step it through mActiveMap
+    int mNumActiveSongs;                      // 0x03E8 [P] MUSIC_GetNumActiveSongs (retail 0x2BAC68); [U] cMusicSys::ClearActiveSongs 0, cMusicSys::AddActiveSongByName/cMusicSys::AddActiveSong ++ (max 64)
+    int mNumFESongs;                          // 0x03EC [P] MUSIC_GetNumFESongs (retail 0x2BAC70); [R] ctor counts ADDTOFE = 1; [U] cMusicSys::SetActiveSongs loop bound
+    int mCurrentSongNum;                      // 0x03F0 [P] MUSIC_GetCurrentSongNum (retail 0x2BAC90); retail setter 0x2BACE0; [U] cMusicSys::PrevActiveSong/cMusicSys::NextActiveSong step it through mActiveMap
     char unk_3F4[0x4];                        // 0x03F4 padding (mActiveMap is 8-aligned)
     tSongMask mActiveMap;                     // 0x03F8 [P] MUSIC_StoreDefaultActiveMap (ld); [R] ctor sets bit n for
-                                              //     song n; [U] cMusicSys_AddActiveSongByName /
-                                              //     cMusicSys_AddActiveSong / cMusicSys_getActiveMap /
-                                              //     cMusicSys_IsCurrentSongActive
+                                              //     song n; [U] cMusicSys::AddActiveSongByName /
+                                              //     cMusicSys::AddActiveSong / cMusicSys::getActiveMap /
+                                              //     cMusicSys::IsCurrentSongActive
     tSongMask mDefaultActiveMap;              // 0x0400 [P] MUSIC_StoreDefaultActiveMap (sd) / MUSIC_GetDefaultActiveMap
                                               //     (retail 0x2BACD8)
-    cSongInstance* mSongInstance;                  // 0x0408 [P] assert "mSongInstance" (musicsys.cpp:1487, this+0x408); MUSIC_Current (retail 0x2BAC30), MUSIC_GetStreamHandle, MUSIC_SetDelay; [U] cMusicSys_StartSong: cSongInstance_Create = cMemMan_alloc(0xC4, "SongInstance") + ctor cSongInstance_cSongInstance; dtor cSongInstance::~cSongInstance
-    float mFadeStep;                          // 0x040C (our name) [U] cMusicSys_FadeBaseVolume: volume fade step per tick;
-                                              //        cMusicSys_StepBaseVolumeFade (monitor callback) adds it
-    float mFadeVolume;                        // 0x0410 (our name) [U] cMusicSys_FadeBaseVolume/cMusicSys_StepBaseVolumeFade: current faded volume
-    int mFadeTarget;                          // 0x0414 (our name) [U] cMusicSys_FadeBaseVolume/cMusicSys_StepBaseVolumeFade: fade target volume
-    int mSongPlaying;                         // 0x0418 [P] IsSongPlaying (retail 0x2BACB8); retail 0x2BACC0 zeroes it; [U] cMusicSys_StartSong 1, cMusicSys_StopSong 0; tested by most MUSIC_ wrappers
-    int mMusicState;                          // 0x041C (our name) [U] the current music state: cMusicSys_StartSong -1;
-                                              //        cMusicSys_SetMusicState (virtual slot 4) compares / stores its argument;
+    cSongInstance* mSongInstance;                  // 0x0408 [P] assert "mSongInstance" (musicsys.cpp:1487, this+0x408); MUSIC_Current (retail 0x2BAC30), MUSIC_GetStreamHandle, MUSIC_SetDelay; [U] cMusicSys::StartSong: cSongInstance::Create = cMemMan_alloc(0xC4, "SongInstance") + ctor cSongInstance::cSongInstance; dtor cSongInstance::~cSongInstance
+    float mFadeStep;                          // 0x040C (our name) [U] cMusicSys::FadeBaseVolume: volume fade step per tick;
+                                              //        cMusicSys::StepBaseVolumeFade (monitor callback) adds it
+    float mFadeVolume;                        // 0x0410 (our name) [U] cMusicSys::FadeBaseVolume/cMusicSys::StepBaseVolumeFade: current faded volume
+    int mFadeTarget;                          // 0x0414 (our name) [U] cMusicSys::FadeBaseVolume/cMusicSys::StepBaseVolumeFade: fade target volume
+    int mSongPlaying;                         // 0x0418 [P] IsSongPlaying (retail 0x2BACB8); retail 0x2BACC0 zeroes it; [U] cMusicSys::StartSong 1, cMusicSys::StopSong 0; tested by most MUSIC_ wrappers
+    int mMusicState;                          // 0x041C (our name) [U] the current music state: cMusicSys::StartSong -1;
+                                              //        cMusicSys::SetMusicState (virtual slot 4) compares / stores its argument;
                                               //        retail accessor 0x2BACE8
-    int mCategory[kMaxSongs][5];                     // 0x0420 [R] ctor zeroes; ini CATEGORY n (< 5) sets mCategory[song][n] = 1; [U] cMusicSys_PrevActiveSong/cMusicSys_NextActiveSong filter by it
-    int mCategoryCount[5];                    // 0x0920 [R] ctor zeroes; [U] cMusicSys_AddActiveSongByName/cMusicSys_AddActiveSong count active songs per category, cMusicSys_ClearActiveSongs resets
-    char mDisplaySongName[kMaxSongs][100];                     // 0x0934 [P] assert strlen(mDisplaySongName[...]) (musicsys.cpp, preview +0xA38, -0x104); [R] ini TITLE; [U] cMusicSys_GetSongTitle returns [i or mCurrentSongNum]
-    char mDisplaySongArtist[kMaxSongs][100];                    // 0x2234 [P] assert strlen(mDisplaySongArtist[...]) (preview +0x2338); [R] ini ARTIST; [U] cMusicSys_GetSongArtist
-    char mDisplaySongAlbum[kMaxSongs][100];                     // 0x3B34 [P] assert strlen(mDisplaySongAlbum[...]) (preview +0x3C38); [R] ini ALBUM; [U] cMusicSys_GetSongAlbum
-    char* mMPFFile;                           // 0x5434 [R] operator new[](0x6400, "MPF data file"), freed by the dtor; preview assert "gMusicSys->GetMPFFile() != NULL"; [U] cMusicSys_GetMPFFile__FPv returns it, cMusicSys_LoadMPFFile loads into it
-    void* mpMpfFile;                          // 0x5438 (our name) [R] ctor 0; [U] cMusicSys_LoadMPFFile: async file handle of
-                                              //        the MPF load (ASYNCFILE_cancel/release), cMusicSys_IsMPFLoaded polls it
+    int mCategory[kMaxSongs][5];                     // 0x0420 [R] ctor zeroes; ini CATEGORY n (< 5) sets mCategory[song][n] = 1; [U] cMusicSys::PrevActiveSong/cMusicSys::NextActiveSong filter by it
+    int mCategoryCount[5];                    // 0x0920 [R] ctor zeroes; [U] cMusicSys::AddActiveSongByName/cMusicSys::AddActiveSong count active songs per category, cMusicSys::ClearActiveSongs resets
+    char mDisplaySongName[kMaxSongs][100];                     // 0x0934 [P] assert strlen(mDisplaySongName[...]) (musicsys.cpp, preview +0xA38, -0x104); [R] ini TITLE; [U] cMusicSys::GetSongTitle returns [i or mCurrentSongNum]
+    char mDisplaySongArtist[kMaxSongs][100];                    // 0x2234 [P] assert strlen(mDisplaySongArtist[...]) (preview +0x2338); [R] ini ARTIST; [U] cMusicSys::GetSongArtist
+    char mDisplaySongAlbum[kMaxSongs][100];                     // 0x3B34 [P] assert strlen(mDisplaySongAlbum[...]) (preview +0x3C38); [R] ini ALBUM; [U] cMusicSys::GetSongAlbum
+    char* mMPFFile;                           // 0x5434 [R] operator new[](0x6400, "MPF data file"), freed by the dtor; preview assert "gMusicSys->GetMPFFile() != NULL"; [U] cMusicSys::GetMPFFile returns it, cMusicSys::LoadMPFFile loads into it
+    void* mpMpfFile;                          // 0x5438 (our name) [R] ctor 0; [U] cMusicSys::LoadMPFFile: async file handle of
+                                              //        the MPF load (ASYNCFILE_cancel/release), cMusicSys::IsMPFLoaded polls it
     int mShortcut;                            // 0x543C [R] ctor 0; [P] SetShortcut / GetOnShortcut (preview 0x5540, bracketed 0x5434..0x5440)
     // 0x5440: g++ 2.95's vptr ([R] cMusicSys_vtbl in the cMusicSys ctor/dtor, cSSXAudio_cMusicSys_vtbl in cSSXAudio;
-    //         [U] cMusicSys_SetMusicState / cMusicSys_OverlayBeatCallback / cMusicSys_PreviewSong call through it),
+    //         [U] cMusicSys::SetMusicState / cMusicSys::OverlayBeatCallback / cMusicSys::PreviewSong call through it),
     //         then 4 bytes of padding (the class is 8-aligned: unsigned long members)
 
     // The retail label on the PS2 build only (a class with virtual bases: see cSndPlayOpts in sound/bankmonitor.h).
@@ -103,80 +103,79 @@ struct cMusicSys : virtual cStreamSys {
     ~cMusicSys();    // overrides the virtual-base dtors (cMusicSys_cSoundSys_vtbl, cMusicSys_cBankManager_vtbl slot 1)
 
     // The virtuals in cMusicSys_vtbl's slot order (slot 1 is pure here; cSSXAudio_cMusicSys_vtbl:
-    // cSSXAudio_PlayLoopBeat).
+    // cSSXAudio::PlayLoopBeat).
     virtual int PlayLoopBeat(cMonitorInstance* cue) = 0;                                                       // 1
     virtual void PlaySong(const char* songName, int bankIndex, float* volumeControl,
-            int syncLoad) __asm__("cMusicSys_PlaySong"); // 2
-    virtual void SendMusicEvent(int musicEvent) __asm__("cMusicSys_SendMusicEvent");                           // 3
-    virtual int SetMusicState(int musicState) __asm__("cMusicSys_SetMusicState");                              // 4
+            int syncLoad); // 2
+    virtual void SendMusicEvent(int musicEvent);                           // 3
+    virtual int SetMusicState(int musicState);                              // 4
 
     // Methods bound to their retail symbols by asm labels.
-    void PrevActiveSong(int filter, int kind) __asm__("cMusicSys_PrevActiveSong");
-    void NextActiveSong(int filter, int kind) __asm__("cMusicSys_NextActiveSong");
-    cSongInstance* MUSIC_Current() __asm__("cMusicSys_MUSIC_Current");
-    int MUSIC_GetStreamHandle() __asm__("cMusicSys_MUSIC_GetStreamHandle");
-    int MUSIC_GetNumSongs() __asm__("cMusicSys_MUSIC_GetNumSongs");
-    int MUSIC_GetNumActiveSongs() __asm__("cMusicSys_MUSIC_GetNumActiveSongs");
-    int MUSIC_GetNumFESongs() __asm__("cMusicSys_MUSIC_GetNumFESongs");
-    char* MUSIC_SongName() __asm__("cMusicSys_MUSIC_SongName");
-    int MUSIC_GetCurrentSongNum() __asm__("cMusicSys_MUSIC_GetCurrentSongNum");
-    void MUSIC_SetDelay() __asm__("cMusicSys_MUSIC_SetDelay");
-    int IsSongPlaying() __asm__("cMusicSys_IsSongPlaying");
-    void MUSIC_StoreDefaultActiveMap() __asm__("cMusicSys_MUSIC_StoreDefaultActiveMap");
-    tSongMaskS MUSIC_GetDefaultActiveMap() __asm__("cMusicSys_MUSIC_GetDefaultActiveMap");
-    void setCurrentSongNum(int songNum) __asm__("cMusicSys_setCurrentSongNum");
-    tSongMaskS getActiveMap() __asm__("cMusicSys_getActiveMap");
-    char* GetMPFFile() __asm__("cMusicSys_GetMPFFile__FPv");
-    void clearSongPlaying() __asm__("cMusicSys_clearSongPlaying");
-    int getMusicState() __asm__("cMusicSys_getMusicState");
-    void StartSong(const char* songName, int bankIndex, int syncLoad) __asm__("cMusicSys_StartSong");
-    void PreviewSong(int songNum) __asm__("cMusicSys_PreviewSong");
-    char* GetSongTitle(int songNum) __asm__("cMusicSys_GetSongTitle");
-    char* GetSongArtist(int songNum) __asm__("cMusicSys_GetSongArtist");
-    char* GetSongAlbum(int songNum) __asm__("cMusicSys_GetSongAlbum");
-    void PauseSong() __asm__("cMusicSys_PauseSong");
-    void ResumeSong() __asm__("cMusicSys_ResumeSong");
-    void StopSong() __asm__("cMusicSys_StopSong");
-    void SetVolume(int volume) __asm__("cMusicSys_SetVolume");
+    void PrevActiveSong(int filter, int kind);
+    void NextActiveSong(int filter, int kind);
+    cSongInstance* MUSIC_Current();
+    int MUSIC_GetStreamHandle();
+    int MUSIC_GetNumSongs();
+    int MUSIC_GetNumActiveSongs();
+    int MUSIC_GetNumFESongs();
+    char* MUSIC_SongName();
+    int MUSIC_GetCurrentSongNum();
+    void MUSIC_SetDelay();
+    int IsSongPlaying();
+    void MUSIC_StoreDefaultActiveMap();
+    tSongMaskS MUSIC_GetDefaultActiveMap();
+    void setCurrentSongNum(int songNum);
+    tSongMaskS getActiveMap();
+    char* GetMPFFile();
+    void clearSongPlaying();
+    int getMusicState();
+    void StartSong(const char* songName, int bankIndex, int syncLoad);
+    void PreviewSong(int songNum);
+    char* GetSongTitle(int songNum);
+    char* GetSongArtist(int songNum);
+    char* GetSongAlbum(int songNum);
+    void PauseSong();
+    void ResumeSong();
+    void StopSong();
+    void SetVolume(int volume);
     void SetPlayPosition(int position) __asm__("func_002B3C60");
-    void SetBaseVolume(signed char baseVol) __asm__("cMusicSys_SetBaseVolume");
-    void SetVolumeEnabled(int enabled) __asm__("cMusicSys_SetVolumeEnabled");
-    void SetLowPass(int cutoff) __asm__("cMusicSys_SetLowPass");
-    void SetOverlayLevel(signed char levelPercent) __asm__("cMusicSys_SetOverlayLevel");
-    void FadeOut(float fadeTime) __asm__("cMusicSys_FadeOut");
-    void FadeBaseVolume(signed char target, float duration) __asm__("cMusicSys_FadeBaseVolume");
-    bool StepBaseVolumeFade() __asm__("cMusicSys_StepBaseVolumeFade");
-    void ClearActiveSongs() __asm__("cMusicSys_ClearActiveSongs");
-    void AddActiveSongByName(const char* name) __asm__("cMusicSys_AddActiveSongByName");
-    void AddActiveSong(int idx) __asm__("cMusicSys_AddActiveSong");
-    void SetActiveSongs(tSongMask mask) __asm__("cMusicSys_SetActiveSongs");
-    void SelectActiveSong(int n) __asm__("cMusicSys_SelectActiveSong");
-    void UpdateSong() __asm__("cMusicSys_UpdateSong");
-    void LoadRandomLoopBank() __asm__("cMusicSys_LoadRandomLoopBank");
-    void ArmOverlay() __asm__("cMusicSys_ArmOverlay");
-    void CancelOverlay() __asm__("cMusicSys_CancelOverlay");
-    void OverlayBeatCallback(cMonitorInstance* cue) __asm__("cMusicSys_OverlayBeatCallback");
-    void ArmBeatCallback(cSongInstance* ent) __asm__("cMusicSys_ArmBeatCallback");
-    int StartOverlay() __asm__("cMusicSys_StartOverlay");
-    void RequestOverlay() __asm__("cMusicSys_RequestOverlay");
-    int IsOverlayArmed() __asm__("cMusicSys_IsOverlayArmed");
-    void ClearOverlayArmed() __asm__("cMusicSys_ClearOverlayArmed");
-    int GetBaseVolume() __asm__("cMusicSys_GetBaseVolume");
-    bool WaitLoopBankCallback() __asm__("cMusicSys_WaitLoopBankCallback");
-    bool CheckLoopBankCallback() __asm__("cMusicSys_CheckLoopBankCallback");
-    int GetDuckToLoops() __asm__("cMusicSys_GetDuckToLoops");
-    int GetSedValue() __asm__("cMusicSys_GetSedValue");
-    int GetCurrentSongSedValue() __asm__("cMusicSys_GetCurrentSongSedValue__FPv");
-    float GetTimeToNextBeat() __asm__("cMusicSys_GetTimeToNextBeat");
-    void SetSongTag(int songTag) __asm__("cMusicSys_SetSongTag");
-    int GetSongTag() __asm__("cMusicSys_GetSongTag");
-    void SetHoldEvents(int holdEvents) __asm__("cMusicSys_SetHoldEvents");
-    void LoadMPFFile(void* name, int sync) __asm__("cMusicSys_LoadMPFFile");
-    bool IsMPFLoaded(int force) __asm__("cMusicSys_IsMPFLoaded");
-    ulong IsCurrentSongActive() __asm__("cMusicSys_IsCurrentSongActive");
-    static int OpenStream(SNDPLAYOPTS* entry, int n, int maxChunks, char* mem, int size)
-        __asm__("cMusicSys_OpenStream");
-    static void PurgeStream() __asm__("cMusicSys_PurgeStream");
+    void SetBaseVolume(signed char baseVol);
+    void SetVolumeEnabled(int enabled);
+    void SetLowPass(int cutoff);
+    void SetOverlayLevel(signed char levelPercent);
+    void FadeOut(float fadeTime);
+    void FadeBaseVolume(signed char target, float duration);
+    bool StepBaseVolumeFade();
+    void ClearActiveSongs();
+    void AddActiveSongByName(const char* name);
+    void AddActiveSong(int idx);
+    void SetActiveSongs(tSongMask mask);
+    void SelectActiveSong(int n);
+    void UpdateSong();
+    void LoadRandomLoopBank();
+    void ArmOverlay();
+    void CancelOverlay();
+    void OverlayBeatCallback(cMonitorInstance* cue);
+    void ArmBeatCallback(cSongInstance* ent);
+    int StartOverlay();
+    void RequestOverlay();
+    int IsOverlayArmed();
+    void ClearOverlayArmed();
+    int GetBaseVolume();
+    bool WaitLoopBankCallback();
+    bool CheckLoopBankCallback();
+    int GetDuckToLoops();
+    int GetSedValue();
+    int GetCurrentSongSedValue();
+    float GetTimeToNextBeat();
+    void SetSongTag(int songTag);
+    int GetSongTag();
+    void SetHoldEvents(int holdEvents);
+    void LoadMPFFile(void* name, int sync);
+    bool IsMPFLoaded(int force);
+    ulong IsCurrentSongActive();
+    static int OpenStream(SNDPLAYOPTS* entry, int n, int maxChunks, char* mem, int size);
+    static void PurgeStream();
 
     static const char* musicInfPath __asm__("cMusicSys_musicInfPath");
 };

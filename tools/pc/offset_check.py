@@ -1236,7 +1236,7 @@ SELFTEST = (   # (rev, file, function, class, offset, expected): `wrong`, or the
     ("d7c5c7f9^", "src/fe/fememcard.cpp", "callbackConfirmFormat__15cFEStateMemCard", "cMCOverlayManager", 0x428,
      "wrong"),
     ("ece85b04^", "src/fe/ovtemplatedialog.cpp", "Rider_D5A8", "cAI", 0x40, "wrong"),   # GP_01
-    ("ece85b04", "src/sound/soundsys.cpp", "cSSXAudio_SpeakPAResult", "cAI", 0x28, "wrong"),   # PA_01
+    ("ece85b04", "src/sound/soundsys.cpp", "SpeakPAResult__9cSSXAudio", "cAI", 0x28, "wrong"),   # PA_01
     # round T2's patterns (fork 4038e359): a view's array member indexed (not a pointer loaded from it), a derived
     # class from the variable's other uses, every derived class agreeing, a record that starts with the class, the
     # data after a header, the head of a plain class below its first probed member, an earlier array element

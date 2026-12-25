@@ -80,7 +80,7 @@ struct cCrowdMan2d {
     char unk_0208[0x8];             // 0x0208 no access (alignment of mQuad)
     tCrowdQuad2d mQuad[128];        // 0x0210 [R] ctor builds 128, reset MEM_fill's 0x2000 bytes; [U] cCrowdMan2d_placeQuad
                                     //        places one, cCrowdMan2d::spawnMarkers walks the used ones
-    int mCheerLevel;                // 0x2210 [R] reset 0; [U] cCrowdMan2d::spawnMarkers: |cCrowdSys_GetCurrentCheer(gSSXAudio, 0)|
+    int mCheerLevel;                // 0x2210 [R] reset 0; [U] cCrowdMan2d::spawnMarkers: |cCrowdSys::GetCurrentCheer(gSSXAudio, 0)|
     int mMarkerIndex;               // 0x2214 [R] reset 0; [U] cCrowdMan2d::addMarker: the next ring entry, modulo 40
     char unk_2218[0x8];             // 0x2218 no access (alignment of mMarker)
     tCrowdMarker2d mMarker[40];     // 0x2220 [R] ctor builds 40, reset MEM_fill's 1280 bytes; [U] cCrowdMan2d::addMarker adds,

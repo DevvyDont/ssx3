@@ -4,7 +4,7 @@
 
 // cController: the sound controller, the base of the game's audio system cSSXAudio (sound/ssxaudio.h: cSSXAudio's
 // cController part is 0x0-0x5728). It joins the crowd, music and speech systems over the shared stream system / bank
-// manager / sound system and updates them each frame (cController_Update: async loads, crowd, bank monitor, music,
+// manager / sound system and updates them each frame (cController::Update: async loads, crowd, bank monitor, music,
 // speech, streams). EA's source file is not known (no preview assert names it); retail's methods are in the
 // sound/controller unit (0x2AB200 ctor, 0x2AB478 dtor, 0x2AB7A0 BANKMONITOR_Update, 0x2AB8E8 MONITOR_Update, 0x2AB958
 // Update), so the header sits in sound/. Class names: the July 2003 preview's vtables (_vt$11cController$...).
@@ -39,8 +39,8 @@ struct cController : cCrowdSys, cMusicSys, cSpeechSys {
     //         cBankManager at 0x0, the vptr at 0xC: [R] _vt$9cCrowdSys (cCrowdSys_vtbl) in the ctor and dtor)
     // 0x0118 .. 0x555F: cMusicSys (sound/musicsys.h; its virtual-base pointer to cStreamSys at 0x118, its vptr at
     //         0x5558: cMusicSys_vtbl); [U] every cController method reaches cBankManager as **(this + 0x118)
-    // 0x5560 .. 0x571F: cSpeechSys (sound/speechsys.h; its vptr at 0x571C: cSpeechSys_vtbl); [U] cController_Update
-    //         passes this + 0x5560 to the speech update (cSpeechSys_Update)
+    // 0x5560 .. 0x571F: cSpeechSys (sound/speechsys.h; its vptr at 0x571C: cSpeechSys_vtbl); [U] cController::Update
+    //         passes this + 0x5560 to the speech update (cSpeechSys::Update)
     int execFlag;                   // 0x5720 [O] (cController's only member in On Tour); [R] ctor 0
     // 0x5724: padding (the non-virtual part ends 8-aligned; cSoundSys starts at 0x5728)
 
@@ -53,11 +53,10 @@ struct cController : cCrowdSys, cMusicSys, cSpeechSys {
     ~cController();  // overrides the virtual-base dtors (cController_cSoundSys_vtbl, cController_cBankManager_vtbl)
 
     // cBankMonitor's virtuals (cController_cBankMonitor_vtbl slots 1 and 5).
-    void MONITOR_Update() __asm__("cController_MONITOR_Update");
-    void BANKMONITOR_Update(float time) __asm__("cController_BANKMONITOR_Update");
+    void MONITOR_Update();
+    void BANKMONITOR_Update(float time);
 
-    // Methods bound to their retail symbols by asm labels.
-    void Update(float frameTime) __asm__("cController_Update");
+    void Update(float frameTime);
 };
 
 CHECK_OFFSET(cController, execFlag, 0x5720);

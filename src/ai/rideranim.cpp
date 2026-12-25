@@ -1245,11 +1245,11 @@ extern "C" int cRiderAnim_onExpireNOP(int riderAnim, void* sequencer, void* sequ
 //100%
 INCLUDE_ASM("ai/rideranim", triggerAnimSound__10cRiderAnimUs);
 #ifdef SKIP_ASM
-extern "C" void cSSXAudio_PlayAniTag_4CC8(int, cRider *, int) __asm__("cSSXAudio_PlayAniTag");
+extern "C" void cSSXAudio_PlayAniTag_4CC8(int, cRider *, int) __asm__("PlayAniTag__9cSSXAudioP6cRideri");
 extern int gSSXAudio_4CC8 __asm__("gSSXAudio");
 
 /**
- * Plays an animation sound tag for the rider: cSSXAudio_PlayAniTag(gSSXAudio, rider, id & 0xFFFF) when the rider
+ * Plays an animation sound tag for the rider: cSSXAudio::PlayAniTag(gSSXAudio, rider, id & 0xFFFF) when the rider
  * (+0x60) is set.
  *
  * cRiderAnim::checkForSoundEvents calls it.

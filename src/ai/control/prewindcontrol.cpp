@@ -54,7 +54,7 @@ void cPrewindControl::update(const tPrewindCmd& cmd)
         if (getMotionState() != MS_Air) {
             applyJumpPop(Crouch.cur);
             setMotionState(MS_Air);
-            cSSXAudio_Lift(gSSXAudio, this);
+            Lift__9cSSXAudioP6cRider(gSSXAudio, this);
         }
         setupLean(0.0f);
         setupCrouchBrake(0.0f, 0.0f);

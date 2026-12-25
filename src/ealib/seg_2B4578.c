@@ -1511,12 +1511,12 @@ extern void *SNDMEMI_alloc_5158(int) __asm__("SNDMEMI_alloc");
  * SNDPLATFORM_init failure it undoes the platform (SNDPLATFORM_restore, SNDI_mutexfree) and returns the error. Finally it fills
  * the speaker angle table (+0x2E0) for 2..6 outputs and calls func_003BC0B0.
  *
- * Called by cPS2SoundManager_Init and System_Init.
+ * Called by cPS2SoundManager::Init and System_Init.
  *
  * @param buf  the sound heap
  * @param size  its size
  * @param headerVersion  the snd.h header version the caller was built with (On Tour: headerversion;
- *              cPS2SoundManager_Init passes 0x80303, V8.03.03; System_Init passes its own argument); this build does
+ *              cPS2SoundManager::Init passes 0x80303, V8.03.03; System_Init passes its own argument); this build does
  *              not check it
  * @return 0, or a negative error
  */
@@ -1594,7 +1594,7 @@ extern void SNDSYS_leavecritical_5320() __asm__("SNDSYS_leavecritical");
  * Returns -14 when it is not started. Stops everything (SNDFX_configureBuses(0, 0, 0, -1, -1)), runs the shutdown hooks
  * (restorehook1..3, streamrestore, midirestore), SNDI_freespkrtable, SND_stopAll, bankremove with -1,
  * SNDPLATFORM_restore, frees the channel and bank-slot tables with SNDMEMI_free in a critical section, restores memory
- * (SNDMEMI_restore), clears the started flag and calls SNDI_mutexfree. Called by cPS2SoundManager_Shutdown and
+ * (SNDMEMI_restore), clears the started flag and calls SNDI_mutexfree. Called by cPS2SoundManager::Shutdown and
  * System_Restore.
  *
  * @return SNDMEMI_restore's result, or -14 when not started
@@ -1674,7 +1674,7 @@ extern void REAL_addexit_5478(void *) __asm__("REAL_addexit");
  *
  * Stores SNDREAL_abortmsg in the options-tail hook sndgs.sso.vec.abortmsg, registers SNDREAL_systemtask once as a
  * SYNCTASK (SYNCTASK_add with 0, 1; systaskadded remembers it) and passes SNDREAL_exithandler to REAL_addexit. Called
- * by cPS2SoundManager_Init.
+ * by cPS2SoundManager::Init.
  *
  * @return 0
  */
@@ -2006,9 +2006,9 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDSYS_setMemLimits);
 /**
  * Sets the address range of sound memory the driver may use.
  *
- * Calls SNDPLATFORM_memlimits inside the critical section. Called by cPS2SoundManager_SetSoundMemLoadLimits,
- * cPS2SoundManager_RestoreSoundMemLoadLimits, cPS2SoundManager_AllocSoundMem, cPS2SoundManager_Shutdown and
- * cPS2SoundManager_FreeTopBlock.
+ * Calls SNDPLATFORM_memlimits inside the critical section. Called by cPS2SoundManager::SetSoundMemLoadLimits,
+ * cPS2SoundManager::RestoreSoundMemLoadLimits, cPS2SoundManager::AllocSoundMem, cPS2SoundManager::Shutdown and
+ * cPS2SoundManager::FreeTopBlock.
  *
  * @param startAddr  first usable address
  * @param endAddr  end of the usable range
@@ -2032,7 +2032,7 @@ extern int SNDPLATFORM_memlargestunused(int);
 /**
  * Finds the largest unused block of sound memory.
  *
- * Calls SNDPLATFORM_memlargestunused inside the critical section. Called by cPS2SoundManager_Init and cPS2SoundManager_AllocSoundMem.
+ * Calls SNDPLATFORM_memlargestunused inside the critical section. Called by cPS2SoundManager::Init and cPS2SoundManager::AllocSoundMem.
  *
  * @param outAddr  receives the block's address
  * @return the block's size
@@ -7240,7 +7240,7 @@ extern void *D_0050C848[];
  * Installs the output effect hooks: DTSENC_getBufferSizes, DTSENC_init and DTSENC_encodeFrame.
  *
  * They go to D_0050C840 (asked for buffer sizes), D_0050C844 (set up with the allocated buffer) and D_0050C848 (run on
- * the output), which the driver uses when option bit 2 of +0x49 is set. cPS2SoundManager_SetMode calls it for mode 3.
+ * the output), which the driver uses when option bit 2 of +0x49 is set. cPS2SoundManager::SetMode calls it for mode 3.
  */
 void DTSENC_install(void) {
     D_0050C840[0] = DTSENC_getBufferSizes;
@@ -24013,7 +24013,7 @@ static inline unsigned int has_0D70(unsigned int a, unsigned int b) { return a &
  * values below 0x80 are applied; each of the 4 players (PATHI_players) that is in use (+0x34) and shares a class bit
  * (0xF0000000) and a group bit (0x0F000000) with @p mask is selected with PATHI_selectPlayer and all 24 of its voices
  * (+0x58) are updated, whatever the low mask bits say. Clears the selection (PATHI_selectedId, PATHI_selectedPlayer) at the end.
- * cSongInstance_SetVolume calls it for 0x11000001, passing its own second argument through.
+ * cSongInstance::SetVolume calls it for 0x11000001, passing its own second argument through.
  *
  * @param mask  the path id mask (class, group and voice bits)
  * @param val  the new value (0..0x7F)
@@ -24132,7 +24132,7 @@ static inline unsigned int has_1038(unsigned int a, unsigned int b) { return a &
  * Does nothing unless the path system is up and idle. A mask of -1 also stores @p val as the global state (D_0044F42D).
  * For each player in use whose class and group bits overlap @p mask (selected with PATHI_selectPlayer), every voice whose
  * bit is set in the low 24 bits of @p mask gets pathxSND_setPaused(+0x54, val) and +0x3 = val. Clears the selection at the
- * end. cSongInstance_Pause passes 1 after setting the stream pitch to 0, cSongInstance_Resume passes 0 after restoring it.
+ * end. cSongInstance::Pause passes 1 after setting the stream pitch to 0, cSongInstance::Resume passes 0 after restoring it.
  *
  * @param mask  the path id mask
  * @param val  1 to pause, 0 to resume
@@ -24491,7 +24491,7 @@ static inline unsigned int has_16F0(unsigned int a, unsigned int b) { return a &
  * copies it into the player's buffer and the copy, stamped with the current time (pathxSND_getTimeMs) at +0x0 and +0x8,
  * joins the pending list (+0xDC, count +0x91C) of every player in use with the same class and group byte (a full list
  * gives -13). Likely bug: PATHI_copyevent's 0 (buffer full) is not checked, so the stamp is written through a null
- * pointer. cSongInstance_SendMusicEvent posts the music events with mask -1.
+ * pointer. cSongInstance::SendMusicEvent posts the music events with mask -1.
  *
  * @param mask  the path id mask (-1 for all)
  * @param prog  the event: group in bits 8-11, event number in the low byte
@@ -25525,7 +25525,7 @@ INCLUDE_ASM("ealib/seg_2B4578", PATH_getVoiceMonitor);
 /**
  * Returns the sound-monitor index (+0x54) of the path voice PATHI_findVoice finds, or -8.
  *
- * cSongInstance_GetStreamHandle passes 0x11000001, PATH_getPlayingVoiceId its mask.
+ * cSongInstance::GetStreamHandle passes 0x11000001, PATH_getPlayingVoiceId its mask.
  *
  * @param pathId  the voice id
  * @return the voice's monitor index, or -8 when no voice matches

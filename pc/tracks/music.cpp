@@ -75,9 +75,9 @@
 #include "packs.h"
 #include "tracks.h"
 
-extern "C" cGame* cAudioInterface_getGame();
-extern "C" void* cAudioInterface_getAI();
-cRider* cSSXAudio_GetFocusRider_m(void* self, int which) __asm__("cSSXAudio_GetFocusRider");
+extern "C" cGame* cAudioInterface_getGame() __asm__("getGame__15cAudioInterface");
+extern "C" void* cAudioInterface_getAI() __asm__("getAI__15cAudioInterface");
+cRider* cSSXAudio_GetFocusRider_m(void* self, int which) __asm__("GetFocusRider__9cSSXAudioi");
 extern char gPaths[];           // the race's cPathSys (path/pathsys): its track paths
 
 /**

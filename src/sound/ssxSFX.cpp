@@ -36,7 +36,7 @@
 // world objects. Several functions were first matched in the forks of peak3project and candidtheartist (GitHub).
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", AudioTable_evaluate);
+INCLUDE_ASM("sound/ssxSFX", evaluate__10AudioTablef);
 #ifdef SKIP_ASM
 // The curve's value at x, straight lines between its five points and flat outside them.
 float AudioTable::evaluate(float x)
@@ -58,7 +58,7 @@ float AudioTable::evaluate(float x)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", AudioTable_evaluateByIndex);
+INCLUDE_ASM("sound/ssxSFX", evaluateByIndex__10AudioTableif);
 #ifdef SKIP_ASM
 float AudioTable::evaluateByIndex(int i, float inputValue)
 {
@@ -67,7 +67,7 @@ float AudioTable::evaluateByIndex(int i, float inputValue)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_GetGruntVol);
+INCLUDE_ASM("sound/ssxSFX", GetGruntVol__9cSSXAudioP6cRider);
 #ifdef SKIP_ASM
 // A grunt is as loud as the rider is fast, 0 .. 127.
 int cSSXAudio::GetGruntVol(cRider* rider)
@@ -84,7 +84,7 @@ int cSSXAudio::GetGruntVol(cRider* rider)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_SFX_Play2D);
+INCLUDE_ASM("sound/ssxSFX", SFX_Play2D__9cSSXAudioii);
 #ifdef SKIP_ASM
 // A sound without a place, at the volume of the effects.
 int cSSXAudio::SFX_Play2D(int bank, int patch)
@@ -96,7 +96,7 @@ int cSSXAudio::SFX_Play2D(int bank, int patch)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_SetCurTrickPower);
+INCLUDE_ASM("sound/ssxSFX", SetCurTrickPower__9cSSXAudioP6cRiderf);
 #ifdef SKIP_ASM
 // The power of the trick a rider is doing, for the crowd's cheers. Only the riders a view follows count.
 void cSSXAudio::SetCurTrickPower(cRider* rider, float value)
@@ -110,7 +110,7 @@ void cSSXAudio::SetCurTrickPower(cRider* rider, float value)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_GetTrickPowerLevel);
+INCLUDE_ASM("sound/ssxSFX", GetTrickPowerLevel__9cSSXAudioiPiT2);
 #ifdef SKIP_ASM
 // How big the trick of a view's rider is: 0 .. 2, or 3 for none. Only the last three seconds before the landing count.
 int cSSXAudio::GetTrickPowerLevel(int view, int* pitchScale, int* volumeScale)
@@ -141,7 +141,7 @@ int cSSXAudio::GetTrickPowerLevel(int view, int* pitchScale, int* volumeScale)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_BeginWind);
+INCLUDE_ASM("sound/ssxSFX", BeginWind__9cSSXAudio);
 #ifdef SKIP_ASM
 // The wind in a long jump: a loop whose volume UpdateAirTimeVolume sets. HandleWind does nothing, but EndWind finds the
 // loop by it.
@@ -160,7 +160,7 @@ void cSSXAudio::BeginWind()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_EndWind);
+INCLUDE_ASM("sound/ssxSFX", EndWind__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::EndWind()
 {
@@ -171,7 +171,7 @@ void cSSXAudio::EndWind()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_HandleWind);
+INCLUDE_ASM("sound/ssxSFX", HandleWind__9cSSXAudioP20cBankMonitorInstancef);
 #ifdef SKIP_ASM
 void cSSXAudio::HandleWind(cBankMonitorInstance*, float)
 {
@@ -179,7 +179,7 @@ void cSSXAudio::HandleWind(cBankMonitorInstance*, float)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_PlayThunder);
+INCLUDE_ASM("sound/ssxSFX", PlayThunder__9cSSXAudiof);
 #ifdef SKIP_ASM
 // It always comes at once: nothing reads the delay.
 void cSSXAudio::PlayThunder(float)
@@ -194,7 +194,7 @@ void cSSXAudio::PlayThunder(float)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_Surface);
+INCLUDE_ASM("sound/ssxSFX", Surface__9cSSXAudioP6cRider);
 #ifdef SKIP_ASM
 // What the board sounds like on the ground, or the rail, under the rider.
 int cSSXAudio::Surface(cRider* rider)
@@ -241,7 +241,7 @@ int cSSXAudio::Surface(cRider* rider)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_GetBoardBank);
+INCLUDE_ASM("sound/ssxSFX", GetBoardBank__9cSSXAudioi);
 #ifdef SKIP_ASM
 int cSSXAudio::GetBoardBank(int surface)
 {
@@ -253,7 +253,7 @@ int cSSXAudio::GetBoardBank(int surface)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_BeginChatter);
+INCLUDE_ASM("sound/ssxSFX", BeginChatter__9cSSXAudioP6cRider);
 #ifdef SKIP_ASM
 // The board's rattle on hard ground. All three board loops start silent; their callbacks set volume and pitch each
 // frame.
@@ -282,7 +282,7 @@ void cSSXAudio::BeginChatter(cRider* rider)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_BeginGlide);
+INCLUDE_ASM("sound/ssxSFX", BeginGlide__9cSSXAudioP6cRideri);
 #ifdef SKIP_ASM
 // The board running straight over a surface.
 void cSSXAudio::BeginGlide(cRider* rider, int surface)
@@ -319,7 +319,7 @@ void cSSXAudio::BeginGlide(cRider* rider, int surface)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_BeginCarve);
+INCLUDE_ASM("sound/ssxSFX", BeginCarve__9cSSXAudioP6cRideri);
 #ifdef SKIP_ASM
 // The board's edge cutting in.
 void cSSXAudio::BeginCarve(cRider* rider, int surface)
@@ -347,7 +347,7 @@ void cSSXAudio::BeginCarve(cRider* rider, int surface)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_BeginAllRiderSound);
+INCLUDE_ASM("sound/ssxSFX", BeginAllRiderSound__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::BeginAllRiderSound()
 {
@@ -360,7 +360,7 @@ void cSSXAudio::BeginAllRiderSound()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_BeginRiderSound);
+INCLUDE_ASM("sound/ssxSFX", BeginRiderSound__9cSSXAudioP6cRider);
 #ifdef SKIP_ASM
 void cSSXAudio::BeginRiderSound(cRider* rider)
 {
@@ -377,7 +377,7 @@ void cSSXAudio::BeginRiderSound(cRider* rider)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_StopRiderSound);
+INCLUDE_ASM("sound/ssxSFX", StopRiderSound__9cSSXAudioP6cRider);
 #ifdef SKIP_ASM
 void cSSXAudio::StopRiderSound(cRider* rider)
 {
@@ -387,7 +387,7 @@ void cSSXAudio::StopRiderSound(cRider* rider)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_StopAllRiderSounds);
+INCLUDE_ASM("sound/ssxSFX", StopAllRiderSounds__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::StopAllRiderSounds()
 {
@@ -407,7 +407,7 @@ void cSSXAudio::StopAllRiderSounds()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_HandleChatter);
+INCLUDE_ASM("sound/ssxSFX", HandleChatter__9cSSXAudioP20cBankMonitorInstancef);
 #ifdef SKIP_ASM
 void cSSXAudio::HandleChatter(cBankMonitorInstance* sound, float)
 {
@@ -434,7 +434,7 @@ void cSSXAudio::HandleChatter(cBankMonitorInstance* sound, float)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_HandleGlide);
+INCLUDE_ASM("sound/ssxSFX", HandleGlide__9cSSXAudioP20cBankMonitorInstancef);
 #ifdef SKIP_ASM
 // A new surface needs another sample: the loop is ended and a new one started.
 void cSSXAudio::HandleGlide(cBankMonitorInstance* sound, float)
@@ -474,7 +474,7 @@ void cSSXAudio::HandleGlide(cBankMonitorInstance* sound, float)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_HandleAIGlide);
+INCLUDE_ASM("sound/ssxSFX", HandleAIGlide__9cSSXAudioP20cBankMonitorInstancef);
 #ifdef SKIP_ASM
 void cSSXAudio::HandleAIGlide(cBankMonitorInstance* sound, float)
 {
@@ -505,7 +505,7 @@ void cSSXAudio::HandleAIGlide(cBankMonitorInstance* sound, float)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_HandleCarve);
+INCLUDE_ASM("sound/ssxSFX", HandleCarve__9cSSXAudioP20cBankMonitorInstancef);
 #ifdef SKIP_ASM
 // As HandleGlide, for the edge's loop.
 void cSSXAudio::HandleCarve(cBankMonitorInstance* sound, float)
@@ -542,7 +542,7 @@ void cSSXAudio::HandleCarve(cBankMonitorInstance* sound, float)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_ChatterProgram);
+INCLUDE_ASM("sound/ssxSFX", ChatterProgram__9cSSXAudioP6cRiderRiT2);
 #ifdef SKIP_ASM
 void cSSXAudio::ChatterProgram(cRider* rider, int& volume, int& bend)
 {
@@ -555,7 +555,7 @@ void cSSXAudio::ChatterProgram(cRider* rider, int& volume, int& bend)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_GlideProgram);
+INCLUDE_ASM("sound/ssxSFX", GlideProgram__9cSSXAudioiP6cRiderRiT3);
 #ifdef SKIP_ASM
 void cSSXAudio::GlideProgram(int surface, cRider* rider, int& volume, int& bend)
 {
@@ -573,7 +573,7 @@ void cSSXAudio::GlideProgram(int surface, cRider* rider, int& volume, int& bend)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_AIGlideProgram);
+INCLUDE_ASM("sound/ssxSFX", AIGlideProgram__9cSSXAudioiP6cRiderRiT3);
 #ifdef SKIP_ASM
 void cSSXAudio::AIGlideProgram(int surface, cRider* rider, int& volume, int& bend)
 {
@@ -591,7 +591,7 @@ void cSSXAudio::AIGlideProgram(int surface, cRider* rider, int& volume, int& ben
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_CarveProgram);
+INCLUDE_ASM("sound/ssxSFX", CarveProgram__9cSSXAudioiP6cRiderRiT3);
 #ifdef SKIP_ASM
 void cSSXAudio::CarveProgram(int surface, cRider* rider, int& volume, int& bend)
 {
@@ -609,7 +609,7 @@ void cSSXAudio::CarveProgram(int surface, cRider* rider, int& volume, int& bend)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_GetSurfaceProgramType);
+INCLUDE_ASM("sound/ssxSFX", GetSurfaceProgramType__9cSSXAudioiP6cRider);
 #ifdef SKIP_ASM
 int cSSXAudio::GetSurfaceProgramType(int surface, cRider* rider)
 {
@@ -639,7 +639,7 @@ int cSSXAudio::GetSurfaceProgramType(int surface, cRider* rider)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_HardGlideProgram);
+INCLUDE_ASM("sound/ssxSFX", HardGlideProgram__9cSSXAudioP6cRiderRiT2);
 #ifdef SKIP_ASM
 // The glide is loud when the rider presses down and neither carves nor brakes. A jump in the level is slewed.
 void cSSXAudio::HardGlideProgram(cRider* rider, int& volume, int& bend)
@@ -669,7 +669,7 @@ void cSSXAudio::HardGlideProgram(cRider* rider, int& volume, int& bend)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_SoftGlideProgram);
+INCLUDE_ASM("sound/ssxSFX", SoftGlideProgram__9cSSXAudioP6cRiderRiT2);
 #ifdef SKIP_ASM
 void cSSXAudio::SoftGlideProgram(cRider* rider, int& volume, int& bend)
 {
@@ -698,7 +698,7 @@ void cSSXAudio::SoftGlideProgram(cRider* rider, int& volume, int& bend)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_RailGlideProgram);
+INCLUDE_ASM("sound/ssxSFX", RailGlideProgram__9cSSXAudioP6cRiderRiT2);
 #ifdef SKIP_ASM
 void cSSXAudio::RailGlideProgram(cRider* rider, int& volume, int& bend)
 {
@@ -727,7 +727,7 @@ void cSSXAudio::RailGlideProgram(cRider* rider, int& volume, int& bend)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_AIHardGlideProgram);
+INCLUDE_ASM("sound/ssxSFX", AIHardGlideProgram__9cSSXAudioP6cRiderRiT2);
 #ifdef SKIP_ASM
 void cSSXAudio::AIHardGlideProgram(cRider* rider, int& volume, int& bend)
 {
@@ -736,7 +736,7 @@ void cSSXAudio::AIHardGlideProgram(cRider* rider, int& volume, int& bend)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_AISoftGlideProgram);
+INCLUDE_ASM("sound/ssxSFX", AISoftGlideProgram__9cSSXAudioP6cRiderRiT2);
 #ifdef SKIP_ASM
 void cSSXAudio::AISoftGlideProgram(cRider* rider, int& volume, int& bend)
 {
@@ -745,7 +745,7 @@ void cSSXAudio::AISoftGlideProgram(cRider* rider, int& volume, int& bend)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_AIRailGlideProgram);
+INCLUDE_ASM("sound/ssxSFX", AIRailGlideProgram__9cSSXAudioP6cRiderRiT2);
 #ifdef SKIP_ASM
 void cSSXAudio::AIRailGlideProgram(cRider* rider, int& volume, int& bend)
 {
@@ -754,7 +754,7 @@ void cSSXAudio::AIRailGlideProgram(cRider* rider, int& volume, int& bend)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_HardCarveProgram);
+INCLUDE_ASM("sound/ssxSFX", HardCarveProgram__9cSSXAudioP6cRiderRiT2);
 #ifdef SKIP_ASM
 // The carve is as loud as the rider edges or brakes, and the pressure bends its pitch. It comes up slower than it
 // fades.
@@ -785,7 +785,7 @@ void cSSXAudio::HardCarveProgram(cRider* rider, int& volume, int& bend)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_SoftCarveProgram);
+INCLUDE_ASM("sound/ssxSFX", SoftCarveProgram__9cSSXAudioP6cRiderRiT2);
 #ifdef SKIP_ASM
 void cSSXAudio::SoftCarveProgram(cRider* rider, int& volume, int& bend)
 {
@@ -814,7 +814,7 @@ void cSSXAudio::SoftCarveProgram(cRider* rider, int& volume, int& bend)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_RailCarveProgram);
+INCLUDE_ASM("sound/ssxSFX", RailCarveProgram__9cSSXAudioP6cRiderRiT2);
 #ifdef SKIP_ASM
 // On a rail the carve is always at full volume. The level is still kept, for the surface after the rail.
 void cSSXAudio::RailCarveProgram(cRider* rider, int& volume, int& bend)
@@ -843,7 +843,7 @@ void cSSXAudio::RailCarveProgram(cRider* rider, int& volume, int& bend)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_Lift);
+INCLUDE_ASM("sound/ssxSFX", Lift__9cSSXAudioP6cRider);
 #ifdef SKIP_ASM
 static inline int ClampLiftVolume(int volume, int low, int high)
 {
@@ -892,7 +892,7 @@ void cSSXAudio::Lift(cRider* rider)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_LiftWithAirTime);
+INCLUDE_ASM("sound/ssxSFX", LiftWithAirTime__9cSSXAudioP6cRider);
 #ifdef SKIP_ASM
 // What depends on how long the jump will be. The prediction takes a few frames: until it is done, UpdateLift tries
 // again.
@@ -918,7 +918,7 @@ void cSSXAudio::LiftWithAirTime(cRider* rider)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_UpdateLift);
+INCLUDE_ASM("sound/ssxSFX", UpdateLift__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::UpdateLift()
 {
@@ -936,7 +936,7 @@ void cSSXAudio::UpdateLift()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_GetNeedLift);
+INCLUDE_ASM("sound/ssxSFX", GetNeedLift__9cSSXAudioi);
 #ifdef SKIP_ASM
 int cSSXAudio::GetNeedLift(int i)
 {
@@ -948,7 +948,7 @@ int cSSXAudio::GetNeedLift(int i)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_SetNeedLift);
+INCLUDE_ASM("sound/ssxSFX", SetNeedLift__9cSSXAudioib);
 #ifdef SKIP_ASM
 void cSSXAudio::SetNeedLift(int i, bool needLift)
 {
@@ -959,7 +959,7 @@ void cSSXAudio::SetNeedLift(int i, bool needLift)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_ResetLift);
+INCLUDE_ASM("sound/ssxSFX", ResetLift__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::ResetLift()
 {
@@ -970,7 +970,7 @@ void cSSXAudio::ResetLift()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_Land);
+INCLUDE_ASM("sound/ssxSFX", Land__9cSSXAudioP6cRiderf);
 #ifdef SKIP_ASM
 // The landing's thump, and the crowd's cheer for the power the landed trick earned.
 void cSSXAudio::Land(cRider* rider, float powerupGained)
@@ -1034,7 +1034,7 @@ void cSSXAudio::Land(cRider* rider, float powerupGained)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_PlayPauseSound);
+INCLUDE_ASM("sound/ssxSFX", PlayPauseSound__9cSSXAudio);
 #ifdef SKIP_ASM
 int cSSXAudio::PlayPauseSound()
 {
@@ -1043,7 +1043,7 @@ int cSSXAudio::PlayPauseSound()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_MenuSound);
+INCLUDE_ASM("sound/ssxSFX", MenuSound__9cSSXAudio14eMenuSoundType);
 #ifdef SKIP_ASM
 void cSSXAudio::MenuSound(eMenuSoundType cue)
 {
@@ -1093,7 +1093,7 @@ void cSSXAudio::MenuSound(eMenuSoundType cue)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_PlayHistoryExists);
+INCLUDE_ASM("sound/ssxSFX", PlayHistoryExists__9cSSXAudioii);
 #ifdef SKIP_ASM
 // The play history keeps a sound from being started again too soon. A record is five numbers: what caused the sound (an
 // ePlayEvent, or the instance's address), its handle (0: none), the monitor's clock when it lapses, whether it loops,
@@ -1117,7 +1117,7 @@ bool cSSXAudio::PlayHistoryExists(int Ptr, int Hull)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_PlayHistoryUpdate);
+INCLUDE_ASM("sound/ssxSFX", PlayHistoryUpdate__9cSSXAudio);
 #ifdef SKIP_ASM
 // Drops the records that have lapsed, and stops their loops.
 void cSSXAudio::PlayHistoryUpdate()
@@ -1176,7 +1176,7 @@ void cSSXAudio::PlayHistoryAdd(int Ptr, int Handle, int Time, int Looping, int H
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_PlayHistoryUpdateTime);
+INCLUDE_ASM("sound/ssxSFX", PlayHistoryUpdateTime__9cSSXAudioiii);
 #ifdef SKIP_ASM
 // Retail counts numbers here, not records, so the history goes round five times. It ends up the same.
 void cSSXAudio::PlayHistoryUpdateTime(int SearchPtr, int NewTime, int SearchHull)
@@ -1201,7 +1201,7 @@ void cSSXAudio::PlayHistoryUpdateTime(int SearchPtr, int NewTime, int SearchHull
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_PlayHistoryTimeout);
+INCLUDE_ASM("sound/ssxSFX", PlayHistoryTimeout__9cSSXAudioi);
 #ifdef SKIP_ASM
 // Forgets every sound of one cause and stops its loops. (Five times round, as PlayHistoryUpdateTime.) Nothing calls it.
 void cSSXAudio::PlayHistoryTimeout(int SearchPtr)
@@ -1269,7 +1269,7 @@ void cSSXAudio::CollisionSound(cRider* rider, tInstanceRecord* inst, int hull)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_Wipeout);
+INCLUDE_ASM("sound/ssxSFX", Wipeout__9cSSXAudioP6cRiderf);
 #ifdef SKIP_ASM
 // The crowd's reaction to a crash, by the boost it cost, and the music's dip.
 void cSSXAudio::Wipeout(cRider* rider, float powerupLost)
@@ -1300,7 +1300,7 @@ void cSSXAudio::Wipeout(cRider* rider, float powerupLost)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_WipeoutStart);
+INCLUDE_ASM("sound/ssxSFX", WipeoutStart__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::WipeoutStart()
 {
@@ -1308,7 +1308,7 @@ void cSSXAudio::WipeoutStart()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_WipeoutHit);
+INCLUDE_ASM("sound/ssxSFX", WipeoutHit__9cSSXAudioP6cRider);
 #ifdef SKIP_ASM
 // The body hits the ground: snow has its own sound, anything else one of three (retail's random number can also give a
 // fourth, the slide's).
@@ -1353,7 +1353,7 @@ void cSSXAudio::WipeoutHit(cRider* rider)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_WipeoutSlideStart);
+INCLUDE_ASM("sound/ssxSFX", WipeoutSlideStart__9cSSXAudioP15cWipeoutControl);
 #ifdef SKIP_ASM
 // The body sliding over the snow, until WipeoutSlideEnd. HandleWipeoutSlide sets the volume.
 void cSSXAudio::WipeoutSlideStart(cWipeoutControl* rider)
@@ -1396,7 +1396,7 @@ void cSSXAudio::WipeoutSlideStart(cWipeoutControl* rider)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_HandleWipeoutSlide);
+INCLUDE_ASM("sound/ssxSFX", HandleWipeoutSlide__9cSSXAudioP20cBankMonitorInstancef);
 #ifdef SKIP_ASM
 void cSSXAudio::HandleWipeoutSlide(cBankMonitorInstance*, float)
 {
@@ -1404,7 +1404,7 @@ void cSSXAudio::HandleWipeoutSlide(cBankMonitorInstance*, float)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_WipeoutSlideEnd);
+INCLUDE_ASM("sound/ssxSFX", WipeoutSlideEnd__9cSSXAudioP6cRider);
 #ifdef SKIP_ASM
 void cSSXAudio::WipeoutSlideEnd(cRider* rider)
 {
@@ -1416,7 +1416,7 @@ void cSSXAudio::WipeoutSlideEnd(cRider* rider)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_WipeoutTumbleStart);
+INCLUDE_ASM("sound/ssxSFX", WipeoutTumbleStart__9cSSXAudioP15cWipeoutControl);
 #ifdef SKIP_ASM
 // The body tumbling, until WipeoutTumbleEnd. HandleWipeoutTumble sets the volume.
 void cSSXAudio::WipeoutTumbleStart(cWipeoutControl* rider)
@@ -1459,7 +1459,7 @@ void cSSXAudio::WipeoutTumbleStart(cWipeoutControl* rider)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_HandleWipeoutTumble);
+INCLUDE_ASM("sound/ssxSFX", HandleWipeoutTumble__9cSSXAudioP20cBankMonitorInstancef);
 #ifdef SKIP_ASM
 void cSSXAudio::HandleWipeoutTumble(cBankMonitorInstance*, float)
 {
@@ -1467,7 +1467,7 @@ void cSSXAudio::HandleWipeoutTumble(cBankMonitorInstance*, float)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_WipeoutTumbleEnd);
+INCLUDE_ASM("sound/ssxSFX", WipeoutTumbleEnd__9cSSXAudioP6cRider);
 #ifdef SKIP_ASM
 void cSSXAudio::WipeoutTumbleEnd(cRider* rider)
 {
@@ -1479,7 +1479,7 @@ void cSSXAudio::WipeoutTumbleEnd(cRider* rider)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_WipeoutEnd);
+INCLUDE_ASM("sound/ssxSFX", WipeoutEnd__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::WipeoutEnd()
 {
@@ -1487,7 +1487,7 @@ void cSSXAudio::WipeoutEnd()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_WorldSound);
+INCLUDE_ASM("sound/ssxSFX", WorldSound__9cSSXAudioP15tInstanceRecordi);
 #ifdef SKIP_ASM
 // Plays one of the world's sounds once, at an object. The sound's number says its bank: up to 99 the mountain's, then
 // 50 numbers for each of the two track banks, and the transport's from 200.
@@ -1539,7 +1539,7 @@ void cSSXAudio::WorldSound(tInstanceRecord* inst, int sound)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_AttachSound);
+INCLUDE_ASM("sound/ssxSFX", AttachSound__9cSSXAudioP15tInstanceRecordii);
 #ifdef SKIP_ASM
 // Plays one of the world's sounds (see WorldSound) for as long as an object is there, and moves it along with one
 // mesh of the object or, for kModelMesh, with the whole.
@@ -1620,7 +1620,7 @@ void cSSXAudio::AttachSound(tInstanceRecord* inst, int sound, int mesh)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_DetachSound);
+INCLUDE_ASM("sound/ssxSFX", DetachSound__9cSSXAudioP15tInstanceRecordi);
 #ifdef SKIP_ASM
 void cSSXAudio::DetachSound(tInstanceRecord* inst, int sound)
 {
@@ -1634,7 +1634,7 @@ void cSSXAudio::DetachSound(tInstanceRecord* inst, int sound)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_InitAttachedSounds);
+INCLUDE_ASM("sound/ssxSFX", InitAttachedSounds__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::InitAttachedSounds()
 {
@@ -1645,7 +1645,7 @@ void cSSXAudio::InitAttachedSounds()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_UpdateAttachedSounds);
+INCLUDE_ASM("sound/ssxSFX", UpdateAttachedSounds__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::UpdateAttachedSounds()
 {
@@ -1670,7 +1670,7 @@ void cSSXAudio::UpdateAttachedSounds()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_ResetAttachedSounds);
+INCLUDE_ASM("sound/ssxSFX", ResetAttachedSounds__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::ResetAttachedSounds()
 {
@@ -1684,7 +1684,7 @@ void cSSXAudio::ResetAttachedSounds()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_Punch);
+INCLUDE_ASM("sound/ssxSFX", Punch__9cSSXAudioP6cRiderT1);
 #ifdef SKIP_ASM
 void cSSXAudio::Punch(cRider* rider, cRider* opponent)
 {
@@ -1704,7 +1704,7 @@ void cSSXAudio::Punch(cRider* rider, cRider* opponent)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_RiderCollision);
+INCLUDE_ASM("sound/ssxSFX", RiderCollision__9cSSXAudioP6cRiderT1);
 #ifdef SKIP_ASM
 // Two riders bump into each other.
 void cSSXAudio::RiderCollision(cRider* rider, cRider* opponent)
@@ -1736,7 +1736,7 @@ void cSSXAudio::RiderCollision(cRider* rider, cRider* opponent)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_WallCollision);
+INCLUDE_ASM("sound/ssxSFX", WallCollision__9cSSXAudioP6cRider);
 #ifdef SKIP_ASM
 void cSSXAudio::WallCollision(cRider* rider)
 {
@@ -1757,7 +1757,7 @@ void cSSXAudio::WallCollision(cRider* rider)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_KnockdownSFX);
+INCLUDE_ASM("sound/ssxSFX", KnockdownSFX__9cSSXAudioP6cRider);
 #ifdef SKIP_ASM
 // The chime for knocking a rival down, a quarter of a second after the hit.
 void cSSXAudio::KnockdownSFX(cRider* rider)
@@ -1770,7 +1770,7 @@ void cSSXAudio::KnockdownSFX(cRider* rider)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_TurboUseCheck);
+INCLUDE_ASM("sound/ssxSFX", TurboUseCheck__9cSSXAudioP16cMonitorInstance);
 #ifdef SKIP_ASM
 int cSSXAudio::TurboUseCheck(cMonitorInstance*)
 {
@@ -1779,7 +1779,7 @@ int cSSXAudio::TurboUseCheck(cMonitorInstance*)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_TurboOn);
+INCLUDE_ASM("sound/ssxSFX", TurboOn__9cSSXAudioP6cRiderb);
 #ifdef SKIP_ASM
 // The boost's roar. It plays once however many boosts overlap; `first` adds the kick at the start.
 void cSSXAudio::TurboOn(cRider* rider, bool first)
@@ -1807,7 +1807,7 @@ void cSSXAudio::TurboOn(cRider* rider, bool first)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_TurboOff);
+INCLUDE_ASM("sound/ssxSFX", TurboOff__9cSSXAudioP6cRider);
 #ifdef SKIP_ASM
 void cSSXAudio::TurboOff(cRider* rider)
 {
@@ -1827,7 +1827,7 @@ void cSSXAudio::TurboOff(cRider* rider)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_TurboDeny);
+INCLUDE_ASM("sound/ssxSFX", TurboDeny__9cSSXAudioP6cRider);
 #ifdef SKIP_ASM
 // The player asks for a boost and has none.
 void cSSXAudio::TurboDeny(cRider* rider)
@@ -1846,7 +1846,7 @@ void cSSXAudio::TurboDeny(cRider* rider)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_MaxPowerEvent);
+INCLUDE_ASM("sound/ssxSFX", MaxPowerEvent__9cSSXAudioP6cRider);
 #ifdef SKIP_ASM
 // The boost bar is full: a chime, and the announcer.
 void cSSXAudio::MaxPowerEvent(cRider* rider)
@@ -1878,7 +1878,7 @@ void cSSXAudio::MaxPowerEvent(cRider* rider)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_LoseMaxPowerEvent);
+INCLUDE_ASM("sound/ssxSFX", LoseMaxPowerEvent__9cSSXAudioP6cRider);
 #ifdef SKIP_ASM
 // The boost bar is no longer full.
 void cSSXAudio::LoseMaxPowerEvent(cRider* rider)
@@ -1909,7 +1909,7 @@ void cSSXAudio::LoseMaxPowerEvent(cRider* rider)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_UberRailDeny);
+INCLUDE_ASM("sound/ssxSFX", UberRailDeny__9cSSXAudioP6cRider);
 #ifdef SKIP_ASM
 void cSSXAudio::UberRailDeny(cRider* rider)
 {
@@ -1925,7 +1925,7 @@ void cSSXAudio::UberRailDeny(cRider* rider)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_ChangePosition);
+INCLUDE_ASM("sound/ssxSFX", ChangePosition__9cSSXAudioP6cRiderN21ii);
 #ifdef SKIP_ASM
 // A rider's place in the race changes: a chime for the lead, and the riders' taunts.
 void cSSXAudio::ChangePosition(cRider* rider, cRider* prevPosRider, cRider* nextPosRider, int prevPos, int pos)
@@ -1966,7 +1966,7 @@ void cSSXAudio::ChangePosition(cRider* rider, cRider* prevPosRider, cRider* next
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_PlayerResetEvent);
+INCLUDE_ASM("sound/ssxSFX", PlayerResetEvent__9cSSXAudioP6cRider);
 #ifdef SKIP_ASM
 // The rider is put back on the course.
 void cSSXAudio::PlayerResetEvent(cRider* rider)
@@ -1989,7 +1989,7 @@ void cSSXAudio::PlayerResetEvent(cRider* rider)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_Tweak);
+INCLUDE_ASM("sound/ssxSFX", Tweak__9cSSXAudioP6cRider);
 #ifdef SKIP_ASM
 void cSSXAudio::Tweak(cRider* rider)
 {
@@ -2002,7 +2002,7 @@ void cSSXAudio::Tweak(cRider* rider)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_PointsEvent);
+INCLUDE_ASM("sound/ssxSFX", PointsEvent__9cSSXAudioP6cRideri);
 #ifdef SKIP_ASM
 // A tick for every hundred points.
 void cSSXAudio::PointsEvent(cRider* rider, int points)
@@ -2026,7 +2026,7 @@ void cSSXAudio::PointsEvent(cRider* rider, int points)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_BoostBar);
+INCLUDE_ASM("sound/ssxSFX", BoostBar__9cSSXAudioP6cRider);
 #ifdef SKIP_ASM
 // The boost bar starts to fill: its ticks begin at the lowest pitch again.
 void cSSXAudio::BoostBar(cRider* rider)
@@ -2039,7 +2039,7 @@ void cSSXAudio::BoostBar(cRider* rider)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_UpdateBoostBar);
+INCLUDE_ASM("sound/ssxSFX", UpdateBoostBar__9cSSXAudio);
 #ifdef SKIP_ASM
 // A tick for every tenth of the boost bar that fills, each a little higher, and the beeps of the uber time running out:
 // every second below 6.5 s, every half second below 2.5 s.
@@ -2099,7 +2099,7 @@ void cSSXAudio::UpdateBoostBar()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_StartUberSpin);
+INCLUDE_ASM("sound/ssxSFX", StartUberSpin__9cSSXAudioP6cRider);
 #ifdef SKIP_ASM
 void cSSXAudio::StartUberSpin(cRider* rider)
 {
@@ -2118,7 +2118,7 @@ void cSSXAudio::StartUberSpin(cRider* rider)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_EndUberSpin);
+INCLUDE_ASM("sound/ssxSFX", EndUberSpin__9cSSXAudioP6cRider);
 #ifdef SKIP_ASM
 // Without a rider it stops the sound whoever spins.
 void cSSXAudio::EndUberSpin(cRider* rider)
@@ -2136,7 +2136,7 @@ void cSSXAudio::EndUberSpin(cRider* rider)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_LandedUberTrick);
+INCLUDE_ASM("sound/ssxSFX", LandedUberTrick__9cSSXAudioP6cRiderii);
 #ifdef SKIP_ASM
 // From four uber tricks on the announcer has something to say too.
 void cSSXAudio::LandedUberTrick(cRider* rider, int iNum, int iPrevious)
@@ -2161,7 +2161,7 @@ void cSSXAudio::LandedUberTrick(cRider* rider, int iNum, int iPrevious)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_UpdateLandedUber);
+INCLUDE_ASM("sound/ssxSFX", UpdateLandedUber__9cSSXAudio);
 #ifdef SKIP_ASM
 // The announcer's line for the highest uber level, once, when the player reaches it.
 void cSSXAudio::UpdateLandedUber()
@@ -2183,7 +2183,7 @@ void cSSXAudio::UpdateLandedUber()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_LandedMonsterCombo);
+INCLUDE_ASM("sound/ssxSFX", LandedMonsterCombo__9cSSXAudioP6cRider);
 #ifdef SKIP_ASM
 void cSSXAudio::LandedMonsterCombo(cRider* rider)
 {
@@ -2196,7 +2196,7 @@ void cSSXAudio::LandedMonsterCombo(cRider* rider)
 INCLUDE_ASM("sound/ssxSFX", func_0029B818);
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_SwapBankStopped__FPv);
+INCLUDE_ASM("sound/ssxSFX", SwapBankStopped__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::SwapBankStopped()
 {
@@ -2204,7 +2204,7 @@ void cSSXAudio::SwapBankStopped()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_BindingsOn);
+INCLUDE_ASM("sound/ssxSFX", BindingsOn__9cSSXAudioP6cRider);
 #ifdef SKIP_ASM
 void cSSXAudio::BindingsOn(cRider* rider)
 {
@@ -2220,7 +2220,7 @@ void cSSXAudio::BindingsOn(cRider* rider)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_BindingsOff);
+INCLUDE_ASM("sound/ssxSFX", BindingsOff__9cSSXAudioP6cRider);
 #ifdef SKIP_ASM
 void cSSXAudio::BindingsOff(cRider* rider)
 {
@@ -2236,7 +2236,7 @@ void cSSXAudio::BindingsOff(cRider* rider)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_UndoBindings);
+INCLUDE_ASM("sound/ssxSFX", UndoBindings__9cSSXAudioP6cRider);
 #ifdef SKIP_ASM
 void cSSXAudio::UndoBindings(cRider* rider)
 {
@@ -2252,7 +2252,7 @@ void cSSXAudio::UndoBindings(cRider* rider)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_CountdownStart__FPv);
+INCLUDE_ASM("sound/ssxSFX", CountdownStart__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::CountdownStart()
 {
@@ -2260,7 +2260,7 @@ void cSSXAudio::CountdownStart()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_CountdownBeep);
+INCLUDE_ASM("sound/ssxSFX", CountdownBeep__9cSSXAudioi);
 #ifdef SKIP_ASM
 // The start gate's three beeps. The first fades the menu's or the peak's music out, the last loads the race's song and
 // holds it until the gate drops.
@@ -2295,7 +2295,7 @@ void cSSXAudio::CountdownBeep(int secondsLeft)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_CountdownGateDrop);
+INCLUDE_ASM("sound/ssxSFX", CountdownGateDrop__9cSSXAudio);
 #ifdef SKIP_ASM
 // The gate drops: its bang, the music, and the DJ, who says which song it is.
 void cSSXAudio::CountdownGateDrop()
@@ -2357,7 +2357,7 @@ void cSSXAudio::CountdownGateDrop()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_UpdateTimedEvent);
+INCLUDE_ASM("sound/ssxSFX", UpdateTimedEvent__9cSSXAudio);
 #ifdef SKIP_ASM
 // The beeps at the end of a timed event: 10, 8 and 6 seconds, then every second.
 void cSSXAudio::UpdateTimedEvent()
@@ -2392,7 +2392,7 @@ void cSSXAudio::UpdateTimedEvent()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_PauseSFX);
+INCLUDE_ASM("sound/ssxSFX", PauseSFX__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::PauseSFX()
 {
@@ -2405,7 +2405,7 @@ void cSSXAudio::PauseSFX()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_ResumeSFX);
+INCLUDE_ASM("sound/ssxSFX", ResumeSFX__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::ResumeSFX()
 {
@@ -2420,7 +2420,7 @@ void cSSXAudio::ResumeSFX()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_PlayIconSound);
+INCLUDE_ASM("sound/ssxSFX", PlayIconSound__9cSSXAudio9eIconTypeP6cRiderf);
 #ifdef SKIP_ASM
 // A pickup, and for a multiplier the announcer as well.
 void cSSXAudio::PlayIconSound(eIconType icon, cRider* rider, float multiplier)
@@ -2458,7 +2458,7 @@ void cSSXAudio::PlayIconSound(eIconType icon, cRider* rider, float multiplier)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_UpdateTrackBanks);
+INCLUDE_ASM("sound/ssxSFX", UpdateTrackBanks__9cSSXAudio);
 #ifdef SKIP_ASM
 // The player rides on to another part of the mountain: the old part's sounds fade out in five seconds.
 void cSSXAudio::UpdateTrackBanks()
@@ -2482,7 +2482,7 @@ void cSSXAudio::UpdateTrackBanks()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_StartTone);
+INCLUDE_ASM("sound/ssxSFX", StartTone__9cSSXAudio);
 #ifdef SKIP_ASM
 // The tone of the part of the mountain the rider is on, from the bank that came with it.
 void cSSXAudio::StartTone()
@@ -2497,7 +2497,7 @@ void cSSXAudio::StartTone()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_UpdateTone);
+INCLUDE_ASM("sound/ssxSFX", UpdateTone__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::UpdateTone()
 {
@@ -2511,7 +2511,7 @@ void cSSXAudio::UpdateTone()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_StopTone);
+INCLUDE_ASM("sound/ssxSFX", StopTone__9cSSXAudiof);
 #ifdef SKIP_ASM
 void cSSXAudio::StopTone(float FadeTime)
 {
@@ -2526,7 +2526,7 @@ void cSSXAudio::StopTone(float FadeTime)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_SetBigChallengeStarting__FPv);
+INCLUDE_ASM("sound/ssxSFX", SetBigChallengeStarting__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::SetBigChallengeStarting()
 {
@@ -2535,7 +2535,7 @@ void cSSXAudio::SetBigChallengeStarting()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_BigChallengeBegin);
+INCLUDE_ASM("sound/ssxSFX", BigChallengeBegin__9cSSXAudioUi);
 #ifdef SKIP_ASM
 // A Big Challenge has its own music state by its kind. In a peak's own song, the location's music starts instead.
 // FAKEMATCH: the loop that runs once, at the end; without it two registers swap.
@@ -2596,7 +2596,7 @@ void cSSXAudio::BigChallengeBegin(unsigned int mission)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_BigChallengeComplete);
+INCLUDE_ASM("sound/ssxSFX", BigChallengeComplete__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::BigChallengeComplete()
 {
@@ -2616,7 +2616,7 @@ void cSSXAudio::BigChallengeComplete()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_BigChallengeFailed);
+INCLUDE_ASM("sound/ssxSFX", BigChallengeFailed__9cSSXAudiob);
 #ifdef SKIP_ASM
 void cSSXAudio::BigChallengeFailed(bool quit)
 {
@@ -2638,7 +2638,7 @@ void cSSXAudio::BigChallengeFailed(bool quit)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_HandPlantSound);
+INCLUDE_ASM("sound/ssxSFX", HandPlantSound__9cSSXAudioP6cRider);
 #ifdef SKIP_ASM
 void cSSXAudio::HandPlantSound(cRider* rider)
 {
@@ -2651,7 +2651,7 @@ void cSSXAudio::HandPlantSound(cRider* rider)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_Avalanche);
+INCLUDE_ASM("sound/ssxSFX", Avalanche__9cSSXAudiob);
 #ifdef SKIP_ASM
 // The rumble of the avalanches near the focus rider: one loop, however many run.
 void cSSXAudio::Avalanche(bool on)
@@ -2688,7 +2688,7 @@ void cSSXAudio::Avalanche(bool on)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_GetAvalancheVolume);
+INCLUDE_ASM("sound/ssxSFX", GetAvalancheVolume__9cSSXAudioP24tAvalanchePositionalData);
 #ifdef SKIP_ASM
 int cSSXAudio::GetAvalancheVolume(tAvalanchePositionalData* data)
 {
@@ -2706,7 +2706,7 @@ int cSSXAudio::GetAvalancheVolume(tAvalanchePositionalData* data)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_HandleAvalanche);
+INCLUDE_ASM("sound/ssxSFX", HandleAvalanche__9cSSXAudioP20cBankMonitorInstancef);
 #ifdef SKIP_ASM
 void cSSXAudio::HandleAvalanche(cBankMonitorInstance* sound, float)
 {
@@ -2719,7 +2719,7 @@ void cSSXAudio::HandleAvalanche(cBankMonitorInstance* sound, float)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_AvalancheGroundHit__FPv);
+INCLUDE_ASM("sound/ssxSFX", AvalancheGroundHit__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::AvalancheGroundHit()
 {
@@ -2727,7 +2727,7 @@ void cSSXAudio::AvalancheGroundHit()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_AvalancheObjectHit);
+INCLUDE_ASM("sound/ssxSFX", AvalancheObjectHit__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::AvalancheObjectHit()
 {
@@ -2735,7 +2735,7 @@ void cSSXAudio::AvalancheObjectHit()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_BonusSFX);
+INCLUDE_ASM("sound/ssxSFX", BonusSFX__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::BonusSFX()
 {
@@ -2743,7 +2743,7 @@ void cSSXAudio::BonusSFX()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_ResetWipeoutRecoverHit);
+INCLUDE_ASM("sound/ssxSFX", ResetWipeoutRecoverHit__9cSSXAudioP6cRider);
 #ifdef SKIP_ASM
 void cSSXAudio::ResetWipeoutRecoverHit(cRider* rider)
 {
@@ -2753,7 +2753,7 @@ void cSSXAudio::ResetWipeoutRecoverHit(cRider* rider)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_PlayWipeoutRecoverHit);
+INCLUDE_ASM("sound/ssxSFX", PlayWipeoutRecoverHit__9cSSXAudioP6cRiderf);
 #ifdef SKIP_ASM
 // The button the player hammers to get up again: its sound rises in five steps with the recovery.
 void cSSXAudio::PlayWipeoutRecoverHit(cRider* rider, float percent)
@@ -2776,7 +2776,7 @@ void cSSXAudio::PlayWipeoutRecoverHit(cRider* rider, float percent)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_PlayWipeoutRecoverFull);
+INCLUDE_ASM("sound/ssxSFX", PlayWipeoutRecoverFull__9cSSXAudioP6cRider);
 #ifdef SKIP_ASM
 // The rider gets up: once a wipeout.
 void cSSXAudio::PlayWipeoutRecoverFull(cRider* rider)
@@ -2799,7 +2799,7 @@ void cSSXAudio::PlayWipeoutRecoverFull(cRider* rider)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", cSSXAudio_StopRiderLoops);
+INCLUDE_ASM("sound/ssxSFX", StopRiderLoops__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::StopRiderLoops()
 {

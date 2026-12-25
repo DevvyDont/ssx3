@@ -17,8 +17,8 @@
 #include "sound/ps2soundman.h"
 
 #ifdef SKIP_ASM
-extern "C" int cBankMonitorInstance_IsFree(cBankMonitorInstance* self);
-extern "C" void cBankMonitorInstance_Update3D(cBankMonitorInstance* voice, cBankMonitor* bm, float v);
+extern "C" int IsFree__20cBankMonitorInstance(cBankMonitorInstance* self);
+extern "C" void Update3D__20cBankMonitorInstanceP12cBankMonitorf(cBankMonitorInstance* voice, cBankMonitor* bm, float v);
 #endif
 
 //100%
@@ -51,7 +51,7 @@ cBankMonitorInstance::~cBankMonitorInstance()
 #endif
 
 //100%
-INCLUDE_ASM("sound/bankmonitor", cBankMonitorInstance_DonePlaying);
+INCLUDE_ASM("sound/bankmonitor", DonePlaying__20cBankMonitorInstance);
 #ifdef SKIP_ASM
 // PORT: the unit declares SNDSTRM_requeststatus(int, int); its second argument is a status buffer here.
 
@@ -97,13 +97,13 @@ int cBankMonitorInstance::DonePlaying()
 #endif
 
 //100%
-INCLUDE_ASM("sound/bankmonitor", cBankMonitorInstance_Reset);
+INCLUDE_ASM("sound/bankmonitor", Reset__20cBankMonitorInstance);
 #ifdef SKIP_ASM
-extern "C" void cBankMonitorInstance_StopSound(cBankMonitorInstance*);
+extern "C" void StopSound__20cBankMonitorInstance(cBankMonitorInstance*);
 
 /**
  * Stops an instance's sound and returns it to the free state.
- * Calls cBankMonitorInstance_StopSound, then sets the cached pitch (+0xB0) to 0x8000, the cached volume (+0xB4) to -1, the cached
+ * Calls cBankMonitorInstance::StopSound, then sets the cached pitch (+0xB0) to 0x8000, the cached volume (+0xB4) to -1, the cached
  * position (+0xB8) to 0xFFFF and clears the type (+0), the stopping flag (+0x54) and +0x58.
  */
 void cBankMonitorInstance::Reset()
@@ -119,13 +119,13 @@ void cBankMonitorInstance::Reset()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/bankmonitor", cBankMonitorInstance_IsFree);
+INCLUDE_ASM("sound/bankmonitor", IsFree__20cBankMonitorInstance);
 #ifdef SKIP_ASM
 /**
  * Returns whether an instance is free, releasing it if its sound has finished.
  *
  * An instance with no type (+0) is free. One without the auto-release flag (+0x9C) is never free. Otherwise it is free
- * once cBankMonitorInstance_DonePlaying says the sound is done, after cBankMonitorInstance_Reset resets it.
+ * once cBankMonitorInstance::DonePlaying says the sound is done, after cBankMonitorInstance::Reset resets it.
  *
  * @return true when free
  */
@@ -146,7 +146,7 @@ bool cBankMonitorInstance::IsFree()
 #endif
 
 //100%
-INCLUDE_ASM("sound/bankmonitor", cBankMonitorInstance_DistSq);
+INCLUDE_ASM("sound/bankmonitor", DistSq__20cBankMonitorInstancePfT1);
 #ifdef SKIP_ASM
 /**
  * Returns the squared distance between two positions.
@@ -194,7 +194,7 @@ int ExpScale(int vol, float dist, float range)
 #endif
 
 //99.29%
-INCLUDE_ASM("sound/bankmonitor", cBankMonitorInstance_Dist2Vol__FPvi);
+INCLUDE_ASM("sound/bankmonitor", Dist2Vol__20cBankMonitorInstanceiff);
 #ifdef SKIP_ASM
 /**
  * Converts a distance to a volume for this instance (forwards to ExpScale).
@@ -211,7 +211,7 @@ int cBankMonitorInstance::Dist2Vol(int vol, float dist, float range)
 #endif
 
 //100%
-INCLUDE_ASM("sound/bankmonitor", cBankMonitorInstance_Doppler);
+INCLUDE_ASM("sound/bankmonitor", Doppler__20cBankMonitorInstanceff);
 #ifdef SKIP_ASM
 /**
  * Returns the Doppler pitch factor for a change in distance over a time step.
@@ -234,7 +234,7 @@ float cBankMonitorInstance::Doppler(float delta, float time)
 #endif
 
 //100%
-INCLUDE_ASM("sound/bankmonitor", cBankMonitorInstance_SetBank__FPvii);
+INCLUDE_ASM("sound/bankmonitor", SetBank__20cBankMonitorInstanceii);
 #ifdef SKIP_ASM
 /**
  * Records a monitor instance's bank and patch (+0xC, +0x10).
@@ -250,7 +250,7 @@ void cBankMonitorInstance::SetBank(int bank, int patch)
 #endif
 
 //100%
-INCLUDE_ASM("sound/bankmonitor", cBankMonitorInstance_SetStream);
+INCLUDE_ASM("sound/bankmonitor", SetStream__20cBankMonitorInstanceP15cStreamInstancePCci);
 #ifdef SKIP_ASM
 /**
  * Records a monitor instance's stream: the stream instance (+0xC), the file name (+0x10) and the offset (+0x50).
@@ -268,7 +268,7 @@ void cBankMonitorInstance::SetStream(cStreamInstance* stream, const char* name, 
 #endif
 
 //100%
-INCLUDE_ASM("sound/bankmonitor", cBankMonitorInstance_SetMIDI__FPvii);
+INCLUDE_ASM("sound/bankmonitor", SetMIDI__20cBankMonitorInstanceii);
 #ifdef SKIP_ASM
 /**
  * Records a monitor instance's MIDI sequence and bank (+0xC, +0x10).
@@ -284,7 +284,7 @@ void cBankMonitorInstance::SetMIDI(int midiData, int bank)
 #endif
 
 //100%
-INCLUDE_ASM("sound/bankmonitor", cBankMonitorInstance_SetLastDistance);
+INCLUDE_ASM("sound/bankmonitor", SetLastDistance__20cBankMonitorInstanceP12cBankMonitor);
 #ifdef SKIP_ASM
 /**
  * Records a monitor instance's current distance: the square root of the monitor's Calc3DPos (vtable slot 6) for it,
@@ -303,13 +303,13 @@ void cBankMonitorInstance::SetLastDistance(cBankMonitor* Monitor)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/bankmonitor", cBankMonitorInstance_PosUpdate);
+INCLUDE_ASM("sound/bankmonitor", PosUpdate__20cBankMonitorInstanceii);
 #ifdef SKIP_ASM
 /**
  * Updates the 3D position (azimuth, elevation) of an instance's sound.
  *
  * Does nothing when the azimuth differs from the cached one (+0xB8) by less than 0x200; otherwise caches it and, by
- * type, calls SND3dpos (sample), SNDMIDI_azimuth (sequence) or cStreamInstance_Set3DPosition (stream at +0xC).
+ * type, calls SND3dpos (sample), SNDMIDI_azimuth (sequence) or cStreamInstance::Set3DPosition (stream at +0xC).
  *
  * @param pos  the azimuth (On Tour Azimuth)
  * @param elevation  the elevation (On Tour Elevation)
@@ -340,13 +340,13 @@ void cBankMonitorInstance::PosUpdate(int pos, int elevation)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/bankmonitor", cBankMonitorInstance_PitchUpdate);
+INCLUDE_ASM("sound/bankmonitor", PitchUpdate__20cBankMonitorInstancei);
 #ifdef SKIP_ASM
 /**
  * Sets the pitch multiplier of an instance's sound.
  *
  * The value is clamped to 0..0x3FFF (0x1000 = normal pitch) and ignored when within 0xFF of the cached pitch at +0xB0;
- * otherwise it is cached and applied by type: SNDpitchmult (sample), SNDMIDI_pitchmult (sequence) or cStreamInstance_SetPitch (stream
+ * otherwise it is cached and applied by type: SNDpitchmult (sample), SNDMIDI_pitchmult (sequence) or cStreamInstance::SetPitch (stream
  * at +0xC). Note the parameter is named vol but is a pitch.
  *
  * @param vol  the pitch multiplier, 4.12 fixed point (On Tour Pitch)
@@ -383,14 +383,14 @@ void cBankMonitorInstance::PitchUpdate(int vol)
 #endif
 
 //100%
-INCLUDE_ASM("sound/bankmonitor", cBankMonitorInstance_VolUpdate);
+INCLUDE_ASM("sound/bankmonitor", VolUpdate__20cBankMonitorInstancei);
 #ifdef SKIP_ASM
 /**
  * Sets the volume of an instance's sound, or stops it for -1.
  *
  * The volume is scaled by the factor at +0x90 when that is non-negative, clamped to 0..127 and ignored when within 4 of
  * the cached volume at +0xB4. A requested -1 stops the sound instead: SNDstop (sample), SNDseqstop (sequence)
- * or cStreamInstance_Purge__FPv (stream); other values go to SNDvol, SNDseqvol or cStreamInstance_SetBaseVolume__FPvi.
+ * or cStreamInstance::Purge (stream); other values go to SNDvol, SNDseqvol or cStreamInstance::SetBaseVolume.
  *
  * @param vol  the volume 0..127, or -1 to stop (On Tour Vol)
  */
@@ -467,7 +467,7 @@ void cBankMonitorInstance::VolUpdate(int vol)
 #endif
 
 //100%
-INCLUDE_ASM("sound/bankmonitor", cBankMonitorInstance_StopSound);
+INCLUDE_ASM("sound/bankmonitor", StopSound__20cBankMonitorInstance);
 #ifdef SKIP_ASM
 /**
  * Starts fading an instance's sound out.
@@ -498,7 +498,7 @@ void cBankMonitorInstance::StopSound()
 #endif
 
 //100%
-INCLUDE_ASM("sound/bankmonitor", cBankMonitorInstance_RestartSound);
+INCLUDE_ASM("sound/bankmonitor", RestartSound__20cBankMonitorInstanceP12cBankMonitor);
 #ifdef SKIP_ASM
 extern "C" int SNDBANK_play(int a, int b, void* desc);
 extern "C" int SNDMIDI_play(void* desc, int a, int b, int c);
@@ -534,14 +534,14 @@ void cBankMonitorInstance::RestartSound(cBankMonitor* opts)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/bankmonitor", cBankMonitorInstance_CheckActive);
+INCLUDE_ASM("sound/bankmonitor", CheckActive__20cBankMonitorInstanceP12cBankMonitorf);
 #ifdef SKIP_ASM
 /**
  * Starts or stops an instance's sound as it crosses its audible distance.
  *
  * With no limit (+0x8C == 0) the sound is always active. A playing sound (+0x8 set) farther than the limit is stopped
- * (cBankMonitorInstance_StopSound, returns false); a silent one within it is restarted
- * (cBankMonitorInstance_RestartSound, returns true).
+ * (cBankMonitorInstance::StopSound, returns false); a silent one within it is restarted
+ * (cBankMonitorInstance::RestartSound, returns true).
  *
  * @param monitor  the instance's bank monitor, whose play options RestartSound uses
  * @param radius  the current distance (On Tour Radius)
@@ -569,7 +569,7 @@ bool cBankMonitorInstance::CheckActive(cBankMonitor* monitor, float radius)
 #endif
 
 //100%
-INCLUDE_ASM("sound/bankmonitor", cBankMonitorInstance_Update3D);
+INCLUDE_ASM("sound/bankmonitor", Update3D__20cBankMonitorInstanceP12cBankMonitorf);
 #ifdef SKIP_ASM
 // PORT: the unit declares SNDSTRM_requeststatus(int, int); its second argument is a status buffer here.
 
@@ -579,16 +579,16 @@ INCLUDE_ASM("sound/bankmonitor", cBankMonitorInstance_Update3D);
  * A free instance (type +0x0 is 0) is skipped, and so is a stream (MONITOR_STREAM) when SNDSTRM_requeststatus returns 0
  * or less and the status word is not kSNDREQUEST_Playing. For a positioned instance (+0x68) while the monitor has 3D on
  * (+0x8E4), the distance is the square root of the monitor's virtual slot 6. When the instance is held active (+0x94)
- * or cBankMonitorInstance_CheckActive says so, the Doppler factor (cBankMonitorInstance_Doppler, from the previous
- * distance at +0x5C, when +0x8E0 enables it), azimuth and elevation (cBankMonitorInstance_PosUpdate), pitch
- * (cBankMonitorInstance_PitchUpdate, factor * 4096) and volume (the fixed +0x64 when held, else
- * cBankMonitorInstance_Dist2Vol__FPvi over the range at +0x88, default 30, rescaled by kSNDMaxVol / the maximum at
+ * or cBankMonitorInstance::CheckActive says so, the Doppler factor (cBankMonitorInstance::Doppler, from the previous
+ * distance at +0x5C, when +0x8E0 enables it), azimuth and elevation (cBankMonitorInstance::PosUpdate), pitch
+ * (cBankMonitorInstance::PitchUpdate, factor * 4096) and volume (the fixed +0x64 when held, else
+ * cBankMonitorInstance::Dist2Vol over the range at +0x88, default 30, rescaled by kSNDMaxVol / the maximum at
  * +0x98) are applied; an inactive one gets volume 0. The distance is kept at +0x5C. Otherwise the fixed volume at +0x64
  * is used.
  *
  * Unless the instance is stopping (+0x54), the volume is multiplied by the optional factor at +0x60 and set with
- * cBankMonitorInstance_VolUpdate; a stopping instance whose sound is done (cBankMonitorInstance_DonePlaying) is cleared
- * instead (+0x8 and +0x54 zeroed, handle +0x4 set to -1).
+ * cBankMonitorInstance::VolUpdate; a stopping instance whose sound is done (cBankMonitorInstance::DonePlaying) is
+ * cleared instead (+0x8 and +0x54 zeroed, handle +0x4 set to -1).
  *
  * @param bm     the bank monitor (On Tour Monitor)
  * @param time   elapsed time (On Tour Time); reused for the Doppler factor
@@ -668,7 +668,7 @@ void cBankMonitorInstance::Update3D(cBankMonitor* bm, float time)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/bankmonitor", cBankMonitorInstance_Pause);
+INCLUDE_ASM("sound/bankmonitor", Pause__20cBankMonitorInstance);
 #ifdef SKIP_ASM
 /**
  * Pauses an instance's sound.
@@ -689,14 +689,14 @@ void cBankMonitorInstance::Pause()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/bankmonitor", cBankMonitorInstance_Resume);
+INCLUDE_ASM("sound/bankmonitor", Resume__20cBankMonitorInstance);
 #ifdef SKIP_ASM
 /**
  * Resumes an instance's sound after a pause.
  *
- * For a non-free instance (cBankMonitorInstance_IsFree) it restores normal pitch (cBankMonitorInstance_PitchUpdate with
- * 0x1000) and, for a MIDI sequence (MONITOR_MIDI), resumes it with SNDseqresume on its handle (+4). The volume that
- * cBankMonitorInstance_Pause set to 0 is not restored here. cBankMonitor_BANKMONITOR_Resume calls it for all 64
+ * For a non-free instance (cBankMonitorInstance::IsFree) it restores normal pitch (cBankMonitorInstance::PitchUpdate
+ * with 0x1000) and, for a MIDI sequence (MONITOR_MIDI), resumes it with SNDseqresume on its handle (+4). The volume
+ * that cBankMonitorInstance::Pause set to 0 is not restored here. cBankMonitor::BANKMONITOR_Resume calls it for all 64
  * instances.
  */
 void cBankMonitorInstance::Resume()
@@ -711,7 +711,7 @@ void cBankMonitorInstance::Resume()
 #endif
 
 //100%
-INCLUDE_ASM("sound/bankmonitor", cBankMonitorInstance_Fade);
+INCLUDE_ASM("sound/bankmonitor", Fade__20cBankMonitorInstanceiif);
 #ifdef SKIP_ASM
 /**
  * Fades an instance's sound to a volume level over a duration, or out and stopped for level -1.
@@ -817,7 +817,7 @@ cBankMonitor::~cBankMonitor()
 #endif
 
 //100%
-INCLUDE_ASM("sound/bankmonitor", cBankMonitor_FindFreeInstance);
+INCLUDE_ASM("sound/bankmonitor", FindFreeInstance__12cBankMonitori);
 #ifdef SKIP_ASM
 /**
  * Finds a free bank-sound instance, skipping some free ones.
@@ -850,13 +850,13 @@ typedef void (cController::*sSndCallback)(cController*, cBankMonitorInstance*, f
 #endif
 
 //100%
-INCLUDE_ASM("sound/bankmonitor", cBankMonitor_BANKMONITOR_Create);
+INCLUDE_ASM("sound/bankmonitor", BANKMONITOR_Create__12cBankMonitorii12eMonitorType);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void bxLogPrint(const char* fmt, ...);
 extern char str_WARNING_Out_of_BankMonitor_instances[];
 
-// cSndPlayOpts::OPTS_GetCallback (prototype name; out-of-line copy in bx is cSndPlayOpts_OPTS_GetCallback)
+// cSndPlayOpts::OPTS_GetCallback (prototype name; out-of-line copy in bx is cSndPlayOpts::OPTS_GetCallback)
 static inline tSndCallback OPTS_GetCallback_Create(cBankMonitor* monitor)
 {
     return monitor->mCallback[monitor->mInst];
@@ -870,7 +870,7 @@ static inline void setCallback_Create(cBankMonitorInstance* instance, tSndCallba
 /**
  * Starts monitoring a playing sound in a free bank monitor voice, using the current play options.
  *
- * The voice is reset (cBankMonitorInstance_Reset) and gets the handle, kind and volume, plus the current option slot's
+ * The voice is reset (cBankMonitorInstance::Reset) and gets the handle, kind and volume, plus the current option slot's
  * target position, callback and other settings; the target is copied into the voice when the options ask for that. With
  * no free voice it logs "Out of BankMonitor instances" and releases the handle with SNDstop() (MONITOR_BANK) or
  * SNDseqstop() (MONITOR_MIDI). The re-entry counter mReEntry is raised for the duration.
@@ -930,7 +930,7 @@ cBankMonitorInstance* cBankMonitor::BANKMONITOR_Create(int id, int vol, eMonitor
 #endif
 
 //100%
-INCLUDE_ASM("sound/bankmonitor", cBankMonitor_BANKMONITOR_Pause);
+INCLUDE_ASM("sound/bankmonitor", BANKMONITOR_Pause__12cBankMonitor);
 #ifdef SKIP_ASM
 /**
  * Pauses every bank-sound instance and marks the monitor paused (+0x8E8).
@@ -945,7 +945,7 @@ void cBankMonitor::BANKMONITOR_Pause()
 #endif
 
 //100%
-INCLUDE_ASM("sound/bankmonitor", cBankMonitor_BANKMONITOR_Resume);
+INCLUDE_ASM("sound/bankmonitor", BANKMONITOR_Resume__12cBankMonitor);
 #ifdef SKIP_ASM
 /**
  * Resumes every bank-sound instance and clears the monitor's paused flag (+0x8E8).
@@ -960,7 +960,7 @@ void cBankMonitor::BANKMONITOR_Resume()
 #endif
 
 //100%
-INCLUDE_ASM("sound/bankmonitor", cBankMonitor_BANKMONITOR_FadeOut);
+INCLUDE_ASM("sound/bankmonitor", BANKMONITOR_FadeOut__12cBankMonitoriif);
 #ifdef SKIP_ASM
 extern "C" void* cBankMonitor_BANKMONITOR_GetHandle(cBankMonitor* self, int idx, int a2);
 
@@ -982,10 +982,10 @@ void cBankMonitor::BANKMONITOR_FadeOut(int idx, int type, float FadeTime)
 #endif
 
 //100%
-INCLUDE_ASM("sound/bankmonitor", cBankMonitor_BANKMONITOR_Destroy);
+INCLUDE_ASM("sound/bankmonitor", BANKMONITOR_Destroy__12cBankMonitori);
 #ifdef SKIP_ASM
 /**
- * Destroys one bank-sound instance (cBankMonitorInstance_Reset).
+ * Destroys one bank-sound instance (cBankMonitorInstance::Reset).
  *
  * @param i  the instance index (On Tour Index)
  */
@@ -996,10 +996,10 @@ void cBankMonitor::BANKMONITOR_Destroy(int i)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/bankmonitor", cBankMonitor_BANKMONITOR_DestroyAll);
+INCLUDE_ASM("sound/bankmonitor", BANKMONITOR_DestroyAll__12cBankMonitor);
 #ifdef SKIP_ASM
 /**
- * Destroys all 64 of the bank monitor's monitored sounds (cBankMonitor_BANKMONITOR_Destroy on each index).
+ * Destroys all 64 of the bank monitor's monitored sounds (cBankMonitor::BANKMONITOR_Destroy on each index).
  *
  * cBankMonitor's virtual slot 2 (cBankMonitor_vtbl). A cSSXAudio method in sound/ssxAudio.cpp calls it on the shared
  * cBankManager's monitor (+0x1D8).
@@ -1024,7 +1024,7 @@ static inline int callbackMatches(cBankMonitorInstance* e, tSndCallback k)
 /**
  * Resets every monitored sound whose callback is the given pointer to member function.
  *
- * Walks the 64 cBankMonitorInstance records (mBankMonitorInstance, 0xC0 each) and calls cBankMonitorInstance_Reset on
+ * Walks the 64 cBankMonitorInstance records (mBankMonitorInstance, 0xC0 each) and calls cBankMonitorInstance::Reset on
  * each one whose callback (mCallback, a g++ 2.95 pointer to member: delta, index, then the function or vtable offset)
  * matches key: same index, and the same vtable offset (virtual) or the same function word.
  *
@@ -1043,7 +1043,7 @@ void cBankMonitor::BANKMONITOR_DestroyAll(tSndCallback key)
 #endif
 
 //100%
-INCLUDE_ASM("sound/bankmonitor", cBankMonitor_BANKMONITOR_DestroyAllWithPtr);
+INCLUDE_ASM("sound/bankmonitor", BANKMONITOR_DestroyAllWithPtr__12cBankMonitorPv);
 #ifdef SKIP_ASM
 /**
  * Destroys every bank-sound instance whose owner pointer (+0x80, On Tour mPtr) matches.
@@ -1109,9 +1109,9 @@ void cBankMonitor::BANKMONITOR_StopHandle(int idx, int type, float FadeTime)
 #endif
 
 //100%
-INCLUDE_ASM("sound/bankmonitor", cBankMonitor_BANKMONITOR_StopBank);
+INCLUDE_ASM("sound/bankmonitor", BANKMONITOR_StopBank__12cBankMonitorif);
 #ifdef SKIP_ASM
-// PORT: same ABI as the unit's cBankMonitorInstance_Fade(void*, int, int, float); the float is
+// PORT: same ABI as the unit's cBankMonitorInstance::Fade(void*, int, int, float); the float is
 // the 2nd parameter in the original, which orders the argument moves.
 // The host passes the arguments in the definition's order.
 #ifdef HOST
@@ -1120,7 +1120,7 @@ static inline void cBankMonitorInstance_Fade_f(void* voice, float v, int a, int 
     ((cBankMonitorInstance*)voice)->Fade(a, b, v);
 }
 #else
-void cBankMonitorInstance_Fade_f(void* voice, float v, int a, int b) __asm__("cBankMonitorInstance_Fade");
+void cBankMonitorInstance_Fade_f(void* voice, float v, int a, int b) __asm__("Fade__20cBankMonitorInstanceiif");
 #endif /* HOST */
 
 
@@ -1151,7 +1151,7 @@ void cBankMonitor::BANKMONITOR_StopBank(int id, float FadeTime)
 #endif
 
 //100%
-INCLUDE_ASM("sound/bankmonitor", cBankMonitor_BANKMONITOR_Active);
+INCLUDE_ASM("sound/bankmonitor", BANKMONITOR_Active__12cBankMonitor);
 #ifdef SKIP_ASM
 /**
  * Counts the bank monitor's busy instances (of 64, 0xC0 bytes each) whose active word is set.
@@ -1174,7 +1174,7 @@ int cBankMonitor::BANKMONITOR_Active()
 }
 #endif
 //100%
-INCLUDE_ASM("sound/bankmonitor", cBankMonitor_BANKMONITOR_Used);
+INCLUDE_ASM("sound/bankmonitor", BANKMONITOR_Used__12cBankMonitor);
 #ifdef SKIP_ASM
 /**
  * Counts the bank monitor's busy instances (of 64): those cBankMonitorInstance::IsFree reports in use.
@@ -1194,7 +1194,7 @@ int cBankMonitor::BANKMONITOR_Used()
 #endif
 
 //100%
-INCLUDE_ASM("sound/bankmonitor", cBankMonitor_BANKMONITOR_CameraChange);
+INCLUDE_ASM("sound/bankmonitor", BANKMONITOR_CameraChange__12cBankMonitor);
 #ifdef SKIP_ASM
 /**
  * Forgets every instance's last listener distance (+0x5C = -1) after a camera cut, so no Doppler jump is

@@ -60,7 +60,7 @@ extern "C" int atoi(const char* s);
 #include "pc_hook.h"
 #include "tracks/tracks.h"
 
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
+extern "C" cSSXAudio* cAudioInterface_bxAudio() __asm__("bxAudio__15cAudioInterface");
 extern "C" int PcRaceTick(void);                        // pc/net/race.cpp
 
 namespace {

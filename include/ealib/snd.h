@@ -60,7 +60,7 @@ typedef struct SNDPACKET SNDPACKET;
 // every member: vol / drylevel / fxlevel0 / velocity 0x7F, bend 0x40, keynum 0x3C, pitchmult / timemult / tempomult
 // 0x1000, lowpasscutoff 0xFFFF, the rest 0.
 // kSNDMaxVol (name ours): the loudest volume, SNDPLAYOPTS::vol's default ([U] SNDplaysetdef 0x7F; the bank monitor
-// clamps every volume to 0..127, cBankMonitorInstance_Fade / _Update3D).
+// clamps every volume to 0..127, cBankMonitorInstance::Fade / _Update3D).
 enum { kSNDMaxVol = 127 };
 struct SNDPLAYOPTS {
     signed char vol;               // 0x00 [O]; [U] SNDplaysetdef 0x7F; BANKMONITOR/MUSIC code seeds mBaseVol[mInst] from it
@@ -672,9 +672,9 @@ CHECK_SIZE(SNDIPACKETCALLBACK, 0x8);
 // SNDREQUESTSTATUS (0x10 [O] sstrstat.c: int SNDSTRM_requeststatus(int sndrequesthandle, SNDREQUESTSTATUS* psrs)):
 // a stream request's status. [R] retail SNDSTRM_requeststatus (ealib/seg_2B4578) clears and fills the four words in this
 // order: the state (0 header not parsed, 1 queued, 2 playing, 3 finished), the position in ms, the time to the end in ms
-// and the submitted time in ms; [U] the song instance's position getters (sound/musicsys cSongInstance_GetPlayPosition
+// and the submitted time in ms; [U] the song instance's position getters (sound/musicsys cSongInstance::GetPlayPosition
 // /
-// cSongInstance_GetTimeToEnd) read state == 2, then currenttime / timetoend.
+// cSongInstance::GetTimeToEnd) read state == 2, then currenttime / timetoend.
 struct SNDREQUESTSTATUS {
     int state;                      // 0x0 [O]; [R]
     int currenttime;                // 0x4 [O]; [R] position * 1000 / sample rate
@@ -704,20 +704,21 @@ CHECK_SIZE(SNDSTREAMSTATUS, 0xC);
 
 // SNDREQUESTSTATUS::state (names ours). [R] SNDSTRM_requeststatus: 0 until the request's header has been parsed (and
 // for an invalid handle), 1 while it is queued behind the request at the head, 2 while it is the head request (the one
-// playing), 3 once it has left the queue (finished). [U] cStreamInstance_Playing tests 2, STREAM_IsRequestedDequeued 3.
+// playing), 3 once it has left the queue (finished). [U] cStreamInstance::Playing tests 2, STREAM_IsRequestedDequeued
+// 3.
 enum eSndRequestState {
     kSNDREQUEST_NotParsed = 0, kSNDREQUEST_Queued = 1, kSNDREQUEST_Playing = 2, kSNDREQUEST_Done = 3
 };
 
 // A MIDI sequence's state, SNDseqstatus's result (names ours). [R] SNDseqstatus returns the sequence's state byte: 2
 // stopped, 3 playing (6 when a fade step is set), 5 paused (SNDseqpause moves 3 to 5); negative for an invalid handle.
-// [U] cBankMonitorInstance_DonePlaying counts 2 as done.
+// [U] cBankMonitorInstance::DonePlaying counts 2 as done.
 enum eSndSeqStatus { kSNDSEQ_Stopped = 2, kSNDSEQ_Playing = 3, kSNDSEQ_Paused = 5, kSNDSEQ_Fading = 6 };
 
 // SNDbankadd's results (names ours). [R] SNDbankadd returns 7 when it uploaded sample data to sound memory, so only
 // the bank's header has to stay in main memory, 8 for a bank with nothing to upload (it plays from where it was
-// loaded), -6 when sound memory runs out. [U] cBankInstance_SyncLoad keeps just the header for 7 and the whole file
-// for 8; cAsyncSys_ASYNCSYS_Update does the same.
+// loaded), -6 when sound memory runs out. [U] cBankInstance::SyncLoad keeps just the header for 7 and the whole file
+// for 8; cAsyncSys::ASYNCSYS_Update does the same.
 enum eSndBankAddResult { kSNDBANKADD_Uploaded = 7, kSNDBANKADD_Resident = 8 };
 
 // EA::Snd's result codes, output modes and devices: [O] On Tour's DWARF enums EA::Snd::Result, OutputMode and Device

@@ -1663,7 +1663,7 @@ extern int __svfscanf(struct __sFILE *, const char *, char *);
  *
  * Builds a read-only string stream (flags 4, buffer and count from the string and its strlen, read callback
  * eofread, no ungetc or line buffer, reentrancy pointer _impure_ptr) and calls __svfscanf. Callers include
- * FileParser_GetInt, FileParser_GetFloat and LobbyMan::onchatmsg.
+ * FileParser::GetInt, FileParser::GetFloat and LobbyMan::onchatmsg.
  *
  * @param str  the input string
  * @param fmt  the scanf format
@@ -4173,7 +4173,7 @@ INCLUDE_ASM("seg/seg_316FB8", strstr);
  * Returns the first occurrence of one string inside another, or null.
  *
  * A plain double loop; an empty search string matches at the start. Callers include cBXString::find1 and
- * FileParser_FindPartialSection.
+ * FileParser::FindPartialSection.
  *
  * @param searchee  the string searched
  * @param lookfor   the string searched for

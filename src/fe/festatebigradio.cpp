@@ -556,7 +556,7 @@ INCLUDE_ASM("fe/festatebigradio", onWidgetMenu__19cFEStateRequestLineP7cUIMenuUi
  *
  * kONNEXT returns 0x10 (refuse) for the last playlist song, for an unowned song outside the store, and in the
  * store when there is no free credit and too little cash. kONOPTION plays an owned song in game (sound manager
- * +0x508, cSSXAudio_StartLocationMusic) or previews it in the front end (cMusicSys_PreviewSong); kSCROLLUPDATE scrolls the list to the row;
+ * +0x508, cSSXAudio::StartLocationMusic) or previews it in the front end (cMusicSys::PreviewSong); kSCROLLUPDATE scrolls the list to the row;
  * kONMISC gives 0.
  *
  * @param item  the menu (unused)
@@ -824,8 +824,8 @@ INCLUDE_ASM("fe/festatebigradio", updateCurrentlyPlaying__19cFEStateRequestLine)
  * Shows the title and artist of the song now playing on the request line.
  *
  * Returns at once unless both now-playing texts exist (mpCurSongTitle, mpCurSongArtist). When the audio object's
- * current song (+0x508 of cAudioInterface_bxAudio) is below its song count (+0x504), takes that song's title
- * (cMusicSys_GetSongTitle) and artist (cMusicSys_GetSongArtist) from the music list at +0x118. A non-empty title shows the title text
+ * current song (+0x508 of cAudioInterface::bxAudio) is below its song count (+0x504), takes that song's title
+ * (cMusicSys::GetSongTitle) and artist (cMusicSys::GetSongArtist) from the music list at +0x118. A non-empty title shows the title text
  * (setVisible) and sets it to the localised "NowPlaying" format (FELocale, hash of str_kT_16NowPlaying) printed with
  * the title through sprintf1 into a temporary 16-bit buffer (operator new tagged "cFEStateRequestLine", freed after
  * cUIText_setUnicodeString); an empty title hides it. The artist text gets the same treatment with the "Artist" format.
@@ -1210,7 +1210,7 @@ void cFEStateRequestLine::showBuyPopup(int idx)
 INCLUDE_ASM("fe/festatebigradio", getSongTitle__19cFEStateRequestLinei);
 #ifdef SKIP_ASM
 /**
- * Returns a song title from the audio object's music list (gSSXAudio + 0x118) through cMusicSys_GetSongTitle().
+ * Returns a song title from the audio object's music list (gSSXAudio + 0x118) through cMusicSys::GetSongTitle().
  *
  * @param i  the song index
  * @return the song title
@@ -1225,8 +1225,8 @@ void* cFEStateRequestLine::getSongTitle(int i)
 INCLUDE_ASM("fe/festatebigradio", getSongArtist__19cFEStateRequestLinei);
 #ifdef SKIP_ASM
 /**
- * Returns the artist of a request-line song from the audio object's music list (cAudioInterface_bxAudio + 0x118) through
- * cMusicSys_GetSongArtist.
+ * Returns the artist of a request-line song from the audio object's music list (cAudioInterface::bxAudio + 0x118) through
+ * cMusicSys::GetSongArtist.
  *
  * @param i  the song index
  * @return the artist string

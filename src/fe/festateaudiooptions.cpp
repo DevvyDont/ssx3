@@ -74,7 +74,7 @@ INCLUDE_ASM("fe/festateaudiooptions", onCreateScreen__20cFEStateAudioOptions);
  * Opens the audio options screen: the PDA version ("142audio_pda") in game, otherwise "140audio".
  *
  * In game it tells the "hud" state handleEvent(3, 0); in the front end it calls
- * cSSXAudio_SetFrontEndMusicMode(cAudioInterface_bxAudio(), 4).
+ * cSSXAudio::SetFrontEndMusicMode(cAudioInterface::bxAudio(), 4).
  * The new screen is kept at +0x40 and starts at frame 0.
  */
 void cFEStateAudioOptions::onCreateScreen()

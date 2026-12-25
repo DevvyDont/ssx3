@@ -454,12 +454,13 @@ INCLUDE_ASM("wscript/wscriptman", cWScriptMan_processLocalMissionCmd);
  *
  * Switches on the request at +0x2AC (eWScriptLocalMissionCmd) for the mission saved in +0x2B0: kLocalMissionCmd_Start
  * (cWScriptMan_startLocalMission) updates the world, sends kMissionCmd_Start, plays the big-challenge start audio
- * (cSSXAudio_BigChallengeBegin) and calls cReplay::startRace; kLocalMissionCmd_Restart
+ * (cSSXAudio::BigChallengeBegin) and calls cReplay::startRace; kLocalMissionCmd_Restart
  * (cWScriptMan_restartLocalMission) sends kMissionCmd_Restart; kLocalMissionCmd_Cancel (cWScriptMan_cancelLocalMission)
  * and kLocalMissionCmd_Quit (cWScriptMan_quitLocalMission) send kMissionCmd_End and kMissionCmd_Fail, update the world
- * and play the failure audio (cSSXAudio_BigChallengeFailed); kLocalMissionCmd_Preview (cWScriptMan_previewLocalMission)
- * starts the playback preview (cPlaybackMan::startPreview), sends kMissionCmd_Start for rider 1 and updates the world;
- * kLocalMissionCmd_CancelPreview (cWScriptMan_cancelPreviewLocalMission) sends kMissionCmd_End and updates the world.
+ * and play the failure audio (cSSXAudio::BigChallengeFailed); kLocalMissionCmd_Preview
+ * (cWScriptMan_previewLocalMission) starts the playback preview (cPlaybackMan::startPreview), sends kMissionCmd_Start
+ * for rider 1 and updates the world; kLocalMissionCmd_CancelPreview (cWScriptMan_cancelPreviewLocalMission) sends
+ * kMissionCmd_End and updates the world.
  * The request is then cleared (kLocalMissionCmd_None, mission kWScriptId_None). Mission commands go through
  * cWScriptMan_doMissionCmd.
  *
@@ -472,7 +473,7 @@ void cWScriptMan::processLocalMissionCmd()
     case kLocalMissionCmd_Start:
         updateWorld();
         doMissionCmd((int)LocalMissionCmdId, kMissionCmd_Start, 0);
-        cSSXAudio_BigChallengeBegin(cAudioInterface::bxAudio(), (int)LocalMissionId);
+        BigChallengeBegin__9cSSXAudioUi(cAudioInterface::bxAudio(), (int)LocalMissionId);
         SSXApp->Game->Replay->startRace();
         break;
     case kLocalMissionCmd_Restart:
@@ -1646,7 +1647,7 @@ int cWScriptMan::doMissionCmd(unsigned int id, int cmd, int ctx)
         }
         if (obj != 0) {
             obj->missionRestart();
-            cSSXAudio_BigChallengeBegin(cAudioInterface::bxAudio(), id);
+            BigChallengeBegin__9cSSXAudioUi(cAudioInterface::bxAudio(), id);
         }
         break;
     case kMissionCmd_Complete:

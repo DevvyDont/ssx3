@@ -172,7 +172,8 @@ extern "C" void rescanConfigs__17cFEStateNetConfigi(cFEStateNetConfig* self, int
  *
  * Adds the screen by hash (cUIEngine_addScreenByHashName) into mpScreen and plays its frame 0; calls cGameComm::destroy
  * (cGameComm destroy) when cGameComm_mGameComm is set; cFEStateNetConfig::rescanConfigs selects menu row 0, clears
- * cFEStateNetConfig::cardDevice and calls cSSXAudio_PlayCharSelSong(gSSXAudio); finally cSSXAudio_StopSong(gSSXAudio).
+ * cFEStateNetConfig::cardDevice and calls cSSXAudio::PlayCharSelSong(gSSXAudio); finally
+ * cSSXAudio::StopSong(gSSXAudio).
  */
 void cFEStateNetConfig::onCreateScreen()
 {
@@ -194,7 +195,7 @@ void cFEStateNetConfig::onCreateScreen()
 INCLUDE_ASM("fe/festatenetconfig", onDestroyScreen__17cFEStateNetConfig);
 #ifdef SKIP_ASM
 /**
- * Closes the network-configuration screen: the cUIState handler, then cSSXAudio_PlayCharSelSong(gSSXAudio) (an audio bank
+ * Closes the network-configuration screen: the cUIState handler, then cSSXAudio::PlayCharSelSong(gSSXAudio) (an audio bank
  * call).
  */
 void cFEStateNetConfig::onDestroyScreen()
@@ -1149,7 +1150,7 @@ struct cUIText;
 /**
  * Handles the "create configuration" popup (id 2116): Yes launches the network configuration program.
  *
- * On kONSCREENPOPUPOPTION0 closes the popup, purges the front end's audio (cSSXAudio_FrontEndPurge), runs netConfig_launchGui
+ * On kONSCREENPOPUPOPTION0 closes the popup, purges the front end's audio (cSSXAudio::FrontEndPurge), runs netConfig_launchGui
  * (cdrom0:\NETGUI\NTGUI.ELF), disables "TextCreateConfig" (vtable entry 6) and greys it, and sets its own state-stack
  * mode (bits 8-13 of mAttrState) to 7, as cUIStateStack_popToState does to the popups it closes. Other events go to cFEStateNet::onPopupEvent.
  *

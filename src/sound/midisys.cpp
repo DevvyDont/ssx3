@@ -72,7 +72,7 @@ cMidiSys::~cMidiSys()
 #endif
 
 //100%
-INCLUDE_ASM("sound/midisys", cMidiSys_OpenMidiOpts);
+INCLUDE_ASM("sound/midisys", MIDI_Begin__8cMidiSysiPv);
 #ifdef SKIP_ASM
 // The MIDI form of cBankSys::SFX_Begin: `data` is the sequence, played with a bank's sounds.
 void cMidiSys::MIDI_Begin(int bank, void* data)
@@ -84,7 +84,7 @@ void cMidiSys::MIDI_Begin(int bank, void* data)
 #endif
 
 //100%
-INCLUDE_ASM("sound/midisys", cMidiSys_PlayMidi);
+INCLUDE_ASM("sound/midisys", MIDI_End__8cMidiSys);
 #ifdef SKIP_ASM
 extern "C" int SNDMIDI_play(void* ch, int id, int bank, int a3);
 
@@ -138,7 +138,7 @@ int cMidiSys::MIDI_End()
 #endif
 
 //100%
-INCLUDE_ASM("sound/midisys", cMidiSys_EchoCallback);
+INCLUDE_ASM("sound/midisys", EchoCallback__8cMidiSysP16cMonitorInstance);
 #ifdef SKIP_ASM
 int cMidiSys::EchoCallback(cMonitorInstance* echo)
 {

@@ -100,7 +100,7 @@ extern "C" void updateWidget__17cFEStateCharSetup(void* self);
  * Creates the rider-details screen "154rider_details" and shows the player's character.
  *
  * Runs cFEStateCharSetup::updateWidget, reloads the player table (the interface's slot 2, discard), sets up the user's
- * front-end rider with the player's character, calls cSSXAudio_SetFrontEndMusicMode with 1, and sets +0x50 when the character
+ * front-end rider with the player's character, calls cSSXAudio::SetFrontEndMusicMode with 1, and sets +0x50 when the character
  * has any cheat characters unlocked (cBERewardInterface::getNumOwnedCheatChars).
  */
 void cFEStateRiderDetail::onCreateScreen()

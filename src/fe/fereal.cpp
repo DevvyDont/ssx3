@@ -209,7 +209,7 @@ static inline void progress_1E80(float t)
  * "data/ui/fe" into the UI engine and the character animations, and calls cFEBoltFileManager::init on +0x1A70 and
  * cFERiderManager::init on the rider manager (+0xB0). The camera gets (0, 0, -195) and (0, 1, 0) and is updated. The
  * engine gets a cFEInput ("FEUIInput"), a cFECustom ("FEUICustom"), a sound object ("FEUISound"), the app's
- * fonts and locale; finally it loads the irradiance database and calls cSSXAudio_FrontEndLoad(cAudioInterface_bxAudio()).
+ * fonts and locale; finally it loads the irradiance database and calls cSSXAudio::FrontEndLoad(cAudioInterface::bxAudio()).
  */
 // Front end: loads the UI files, rider data and sound for the front end.
 void cRealFE::load()
@@ -333,7 +333,7 @@ extern "C" void purgeCharAnimations__7cRealFE(cRealFE* self);
  * Calls the graphics manager's slot 19 (cGraphicsMan::FlushRenderer) first, then cRealFE::purgeCharAnimations (releases the animation
  * data sources that cRealFE::loadCharAnimations() registered), cFERiderManager::purge on the rider manager (+0xB0),
  * cFEBoltFileManager::purge on +0x1A70 and cIrradianceDataBase::Purge on cIrradianceDataBase_TheDataBase, clears the app's words at +0x7C and +0x80 and finally
- * calls cSSXAudio_FrontEndPurge() on the audio object.
+ * calls cSSXAudio::FrontEndPurge() on the audio object.
  */
 void cRealFE::purge()
 {
@@ -402,7 +402,7 @@ static inline sFeGs* feDrawState(cPS2GraphicsMan* graphicsMan) { return (sFeGs*)
  * draws a full-screen black quad in an orthographic viewport (slot 26) as a 4-vertex tri strip (slot 71). Otherwise it
  * sets the perspective from the camera (+0x10, +0x14, +0x18 to slot 25) and the view matrix (+0x50 to slot 34), draws
  * the scene with a fixed draw state (cUIEngine_render3D on the UI engine at +0xC, cFERiderManager::render on the rider
- * manager at +0xB0), then the UI (cUIEngine_render2D), flips the frame and calls cSSXAudio_Update on the audio object
+ * manager at +0xB0), then the UI (cUIEngine_render2D), flips the frame and calls cSSXAudio::Update on the audio object
  * with 0.02.
  *
  * @return true when a frame was drawn, false when the renderer was not ready
@@ -530,10 +530,10 @@ extern unsigned int cBEOptionInterface_mOption[];
  * Does nothing while +0xB5ADC (a frame counter that cRealFE::render() counts down) is set; then calls
  * cFadeScreen::update(). If there is no movie player (+0xB5AD4) and cRealFE::mMovieList has a bit set, it creates one
  * ("MoviePlayer", 68 bytes) and starts the movie of the lowest set bit (1, 2 or 4; for 4 the file depends on the BE
- * option bits and cSSXAudio_PlayIntroMovieWithDJ), clearing that bit and recording it in cRealFE::currentMovie; bit 4
+ * option bits and cSSXAudio::PlayIntroMovieWithDJ), clearing that bit and recording it in cRealFE::currentMovie; bit 4
  * also makes the movie skippable (+0xB5AD8). While a movie plays it runs cMoviePlayer::asyncUpdate() and, when
  * skippable, ends it on a press of input 0x70 or 122 on either pad; when it ends the player is destroyed, +0xB5ADC is
- * set to 1 and, if no movie is left, cMusicSys_ResumeSong is called on the audio object (+0x118). Without a movie it
+ * set to 1 and, if no movie is left, cMusicSys::ResumeSong is called on the audio object (+0x118). Without a movie it
  * updates the UI engine (+0xC, cUIEngine_update; or sets +0x8 when SSXApp +0x4 is set), the camera at +0x10 (its
  * virtual slot 3), cFEBoltFileManager::update on +0x1A70, the rider manager (+0xB0, cFERiderManager::update) and the
  * async file manager, and, when EnableOnline is set, the online members at +0xB5AB0 and +0xB5ABC and the lobby manager.

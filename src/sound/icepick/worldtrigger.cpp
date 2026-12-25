@@ -15,7 +15,7 @@
 #include "sound/audiointerface.h"
 
 #ifdef SKIP_ASM
-extern "C" void cWorldSound_GetAudioVolumeTriggers(cWorldSound* self, tInstanceRecord* obj, int* o0, int* o1, int* o2,
+extern "C" void GetAudioVolumeTriggers__11cWorldSoundP15tInstanceRecordRiN32(cWorldSound* self, tInstanceRecord* obj, int* o0, int* o1, int* o2,
     int* o3);
 static inline t3Vector operator*(const t3Vector& v, float s)
 {
@@ -46,15 +46,15 @@ static inline t3Vector Cross_2B6F40(const t3Vector& a, const t3Vector& b)
     return t3Vector(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x);
 }
 
-extern "C" void cWorldSound_RemoveInstanceFromOverlapList(cWorldSound* self, tInstanceAudio* pInst);
+extern "C" void RemoveInstanceFromOverlapList__11cWorldSoundP14tInstanceAudio(cWorldSound* self, tInstanceAudio* pInst);
 #endif
 
 //100%
-INCLUDE_ASM("sound/icepick/worldtrigger", cAudioOverlapList_update);
+INCLUDE_ASM("sound/icepick/worldtrigger", update__17cAudioOverlapListRC8t4Vector);
 #ifdef SKIP_ASM
 // PORT: PS2-only VU0 inline asm (4-component vector length).
-// The result's mtc1 is its own statement (as in peak3project's fork): cWorldSound_TriggerGridAudioNode schedules the next lwc1 between
-// mtc1 and its abs.s, which one block forbids; a C union pun instead of the mtc1 costs cAudioOverlapList_update its v1 (99.92).
+// The result's mtc1 is its own statement (as in peak3project's fork): cWorldSound::TriggerGridAudioNode schedules the next lwc1 between
+// mtc1 and its abs.s, which one block forbids; a C union pun instead of the mtc1 costs cAudioOverlapList::update its v1 (99.92).
 static inline float Length_75D0(const t4Vector& v)
 {
     float r;
@@ -83,7 +83,7 @@ static inline float Length_75D0(const t4Vector& v)
  * Refreshes a viewport's overlap list when the position moved more than 10 units (or on first use).
  *
  * Clears the count and queries the eight octree roots (game +0x20) around pos with nash_privy_QueryHelper::help1, then stores pos as
- * the last position. Called by cWorldSound_TriggerWorldAudio.
+ * the last position. Called by cWorldSound::TriggerWorldAudio.
  *
  * @param pos  the listener position
  */
@@ -129,7 +129,7 @@ void cAudioOverlapList::update(const t4Vector& pos)
 #endif
 
 //100%
-INCLUDE_ASM("sound/icepick/worldtrigger", cWorldSound_RemoveInstanceFromOverlapList);
+INCLUDE_ASM("sound/icepick/worldtrigger", RemoveInstanceFromOverlapList__11cWorldSoundP14tInstanceAudio);
 #ifdef SKIP_ASM
 // On Tour cAudioOverlapList::getoverlap(int i).
 static inline tInstanceAudio* getOverlap(cAudioOverlapList* list, int j)
@@ -160,12 +160,12 @@ void cWorldSound::RemoveInstanceFromOverlapList(tInstanceAudio* pInst)
 #endif
 
 //100%
-INCLUDE_ASM("sound/icepick/worldtrigger", cWorldSound_TriggerWorldAudio);
+INCLUDE_ASM("sound/icepick/worldtrigger", TriggerWorldAudio__11cWorldSoundRC8t4Vectori);
 #ifdef SKIP_ASM
 /**
  * Fires the world audio triggers around a position for one viewport.
  *
- * Refreshes the viewport's overlap list (slot @p k, 0x120 bytes each) for @p pos with cAudioOverlapList_update, then calls
+ * Refreshes the viewport's overlap list (slot @p k, 0x120 bytes each) for @p pos with cAudioOverlapList::update, then calls
  * TriggerGridAudioNode for every non-zero trigger id in it.
  *
  * @param pos  world position to trigger around (On Tour wpos)
@@ -183,7 +183,7 @@ void cWorldSound::TriggerWorldAudio(const t4Vector& pos, int k)
 #endif
 
 //100%
-INCLUDE_ASM("sound/icepick/worldtrigger", cWorldSound_TriggerGridAudioNode);
+INCLUDE_ASM("sound/icepick/worldtrigger", TriggerGridAudioNode__11cWorldSoundRC8t4VectoriP14tInstanceAudio);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 static inline t3Vector operator-(const t3Vector& a, const t3Vector& b)
@@ -228,8 +228,8 @@ static inline float Acos_7908(float x)
  *
  * For each volume record, at the object position plus its centre: type 0 (sphere) inside the radius, type 1 (ellipsoid
  * along its axis basis) inside 1, type 2 (cone) inside the radius and the cone angle, type 3 inside the radius (volume
- * 1.0 up to 0.9, then 10 x (1 - distance)). The volume comes from cWorldSound_CalculateVolume with the record's decay curve; hits go
- * to cWorldTriggerManager_HandleTrigger (positional except type 3). Called by cWorldSound_TriggerWorldAudio for each instance in the overlap
+ * 1.0 up to 0.9, then 10 x (1 - distance)). The volume comes from cWorldSound::CalculateVolume with the record's decay curve; hits go
+ * to cWorldTriggerManager_HandleTrigger (positional except type 3). Called by cWorldSound::TriggerWorldAudio for each instance in the overlap
  * list.
  *
  * @param listener  the listener position
@@ -359,7 +359,7 @@ void cWorldSound::TriggerGridAudioNode(const t4Vector& listener, int viewPort, t
 #endif
 
 //100%
-INCLUDE_ASM("sound/icepick/worldtrigger", cWorldSound_GetAudioVolumeTriggers);
+INCLUDE_ASM("sound/icepick/worldtrigger", GetAudioVolumeTriggers__11cWorldSoundP15tInstanceRecordRiN32);
 #ifdef SKIP_ASM
 /**
  * Returns the trigger numbers of an object's (up to four) audio volumes through id0..id3 (0 when absent).
@@ -443,13 +443,13 @@ void cWorldSound::GetAudioVolumeTriggers(tInstanceRecord* obj, int& id0, int& id
 #endif
 
 //100%
-INCLUDE_ASM("sound/icepick/worldtrigger", cWorldSound_CalculateVolume);
+INCLUDE_ASM("sound/icepick/worldtrigger", CalculateVolume__11cWorldSoundff);
 #ifdef SKIP_ASM
 /**
  * Maps a distance ratio (0..1) to a volume with decay curve type 0-5; other types give 0.
  *
  * 0: 1 - r^2; 1: 1 - r / (1.5 - r / 2); 2: 1 - r; 3: (1 - r) / (1.5 - (1 - r) / 2); 4: (1 - r)^2; 5: 1 up to 0.7, then
- * (1 - r) x 3.33. The curve arrives as a float. Called by cWorldSound_TriggerGridAudioNode.
+ * (1 - r) x 3.33. The curve arrives as a float. Called by cWorldSound::TriggerGridAudioNode.
  *
  * @param curve  the decay curve type
  * @param ratio  the distance ratio

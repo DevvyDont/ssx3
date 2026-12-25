@@ -7776,7 +7776,7 @@ INCLUDE_ASM("ealib/seg_2DCAE8", TIMER_waitticks);
  * Waits a number of library ticks, running the sync tasks meanwhile.
  *
  * Until the tick counter (TIMER_gettick) reaches the start plus @p ticks it calls SYNCTASK_run(0) and yields the thread
- * with THREAD_yield(0). cAsyncSys_ASYNCSYS_DeInit waits 2 ticks this way.
+ * with THREAD_yield(0). cAsyncSys::ASYNCSYS_DeInit waits 2 ticks this way.
  *
  * @param ticks  the number of ticks to wait
  */

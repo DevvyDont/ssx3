@@ -17,7 +17,7 @@
 // object (cMonitor + 0x8DC, cBankMonitor + 0x8F0; On Tour sizes 0x8E4 / 0x8F4) and gives the class a pointer to it at
 // 0x0. The structs below are the NON-VIRTUAL parts, so they can be embedded where the object lives: the only
 // cBankMonitor is the one inside cBankManager (+0x1D8), i.e. cSSXAudio + 0x6E70 (sound/ssxaudio.h). gMonitor is the
-// current cMonitor (cMonitor_cMonitor stores this, _$_8cMonitor clears it; the static tick cMonitor_Tick100Hz calls
+// current cMonitor (cMonitor_cMonitor stores this, _$_8cMonitor clears it; the static tick cMonitor::Tick100Hz calls
 // its
 // virtual slot 1, MONITOR_Update).
 //
@@ -38,8 +38,8 @@
 // playing with the current play options; 3D position / Doppler / distance volume, fades, restart when back in range).
 // EA defines it in this file too: the preview's bankmonitor.cpp asserts start with its "mMonitorType == MONITOR_BANK",
 // "mMonitorType == MONITOR_STREAM", "mMonitorType == MONITOR_MIDI", "!mFading", "mHandle < 0 || mFading". Retail's
-// methods sit just before the splat split at 0x2ACD08 (cBankMonitorInstance_Update 0x2AB6B0, then
-// cBankMonitorInstance::cBankMonitorInstance 0x2AB9E0 .. cBankMonitorInstance_Fade 0x2ACB80, splat unit
+// methods sit just before the splat split at 0x2ACD08 (cBankMonitorInstance::Update 0x2AB6B0, then
+// cBankMonitorInstance::cBankMonitorInstance 0x2AB9E0 .. cBankMonitorInstance::Fade 0x2ACB80, splat unit
 // sound/bankmonitor). Size 0xC0 [R] (cBankMonitor ctor: operator new[](64 x 0xC0, "mBankMonitorInstance") with
 // cBankMonitorInstance::cBankMonitorInstance) [O] (On Tour 0xC0). Retail follows On Tour's member order and offsets up
 // to mCloseOnEnd; On Tour's bools are bytes (mCloseOnEnd 0x9C, mTwoPlayerPan 0x9D), retail's are words, so retail's
@@ -67,12 +67,12 @@ struct cStreamInstance;
 // cSndPlayOpts::OPTS_Callback takes it (preview .gnu.linkonce.t.OPTS_Callback__12cSndPlayOptsPM11cControllerFP11
 // cControllerP20cBankMonitorInstancef_v: g++ 2.95 mangles a method type's arguments with `this`, so the method
 // takes (cBankMonitorInstance*, float)). [O] On Tour's handlers have that signature (cSSXAudio::HandleWind(
-// cBankMonitorInstance* Inst, float Time) ...); cBankMonitorInstance_Update calls it every frame.
+// cBankMonitorInstance* Inst, float Time) ...); cBankMonitorInstance::Update calls it every frame.
 typedef void (cController::*tSndCallback)(cBankMonitorInstance*, float);
 
 struct cMonitorInstance;
 
-// A monitor callback (type name ours): the pointer to a cController member function that cMonitorInstance_Update
+// A monitor callback (type name ours): the pointer to a cController member function that cMonitorInstance::Update
 // calls every period with the instance; a nonzero result frees the instance. [O] On Tour's monitor callbacks are
 // int (cMonitorInstance* Inst) (cBankSys::Play2DCallback, cSSXAudio::TurboUseCheck ...).
 typedef int (cController::*tMonitorCallback)(cMonitorInstance*);
@@ -81,7 +81,7 @@ typedef int (cController::*tMonitorCallback)(cMonitorInstance*);
 
 
 // One cSndPlayOpts::mDelay level (On Tour struct cDelayOpts, 0x10); [U] reset to 100 / 0 / 90 / 50 on every push
-// (cMusicSys_PlaySong).
+// (cMusicSys::PlaySong).
 struct cDelayOpts {
     int mTime;     // 0x0 [O]
     int mCount;    // 0x4 [O]
@@ -90,9 +90,9 @@ struct cDelayOpts {
 };
 
 // One of cMonitor's 48 timed callbacks (On Tour class cMonitorInstance, 0x2C). Methods 0x2AD848..0x2AD998: ctor
-// cMonitorInstance_cMonitorInstance__FPv, dtor cMonitorInstance::~cMonitorInstance, Create cMonitorInstance_Create,
-// IsFree cMonitorInstance_IsFree, Reset cMonitorInstance_Reset, CountReset
-// cMonitorInstance_CountReset__FPvi, Enable cMonitorInstance_Enable__FPv, Disable cMonitorInstance_Disable__FPv (On
+// cMonitorInstance::cMonitorInstance, dtor cMonitorInstance::~cMonitorInstance, Create cMonitorInstance_Create,
+// IsFree cMonitorInstance::IsFree, Reset cMonitorInstance::Reset, CountReset
+// cMonitorInstance::CountReset, Enable cMonitorInstance::Enable, Disable cMonitorInstance::Disable (On
 // Tour's order).
 
 struct cMonitorInstance {
@@ -113,33 +113,33 @@ struct cMonitorInstance {
     // Methods bound to their retail symbols by asm labels.
     void Create(int Freq, tMonitorCallback CallbackFn, void* Ptr, int Data1, int Data2, int Data3, int Data4)
         __asm__("cMonitorInstance_Create");
-    bool IsFree() __asm__("cMonitorInstance_IsFree");
-    void Reset() __asm__("cMonitorInstance_Reset");
-    void CountReset(int periodMs) __asm__("cMonitorInstance_CountReset__FPvi");
-    void Disable() __asm__("cMonitorInstance_Disable__FPv");
-    void Enable() __asm__("cMonitorInstance_Enable__FPv");
-    void Update(cController* monitor) __asm__("cMonitorInstance_Update");
+    bool IsFree();
+    void Reset();
+    void CountReset(int periodMs);
+    void Disable();
+    void Enable();
+    void Update(cController* monitor);
 
     // Constructor (bound to its retail symbol) / destructor (g++ 2.95 names it _$_<n>cX).
-    cMonitorInstance() __asm__("cMonitorInstance_cMonitorInstance__FPv");
+    cMonitorInstance() __asm__("__16cMonitorInstance");
     ~cMonitorInstance();
     static void operator delete(void* p) { operator_delete((int*)p); }
 };
 
 // cBankMonitorInstance::mRestartInfo (On Tour: an anonymous union __C1 of three anonymous structs, members bank /
 // stream / midi; the type names here are ours): what RestartSound needs to start the sound again.
-struct tBankRestartInfo {           // On Tour __C1 (8); [U] cBankMonitorInstance_SetBank
+struct tBankRestartInfo {           // On Tour __C1 (8); [U] cBankMonitorInstance::SetBank
     int mBank;                      // 0x0 [O]; [U] SetBank; RestartSound passes it to SNDBANK_play;
                                     //       BANKMONITOR_StopBank compares it (On Tour GetBank)
     int mPatch;                     // 0x4 [O]; [U] SetBank; RestartSound passes it to SNDBANK_play
 };
-struct tStreamRestartInfo {         // On Tour __C2 (0x48); [U] cBankMonitorInstance_SetStream
+struct tStreamRestartInfo {         // On Tour __C2 (0x48); [U] cBankMonitorInstance::SetStream
     cStreamInstance* mStreamID;     // 0x00 [O]; [U] SetStream; PosUpdate / PitchUpdate / VolUpdate / Fade call
                                     //       cStreamInstance_* on it
     char mFilename[64];             // 0x04 [O]; [U] SetStream strcpy()s it
     int mOffset;                    // 0x44 [O]; [U] SetStream
 };
-struct tMIDIRestartInfo {           // On Tour __C3 (8); [U] cBankMonitorInstance_SetMIDI
+struct tMIDIRestartInfo {           // On Tour __C3 (8); [U] cBankMonitorInstance::SetMIDI
     void* mpData;                   // 0x0 [O]; [U] SetMIDI; RestartSound passes it to SNDMIDI_play
     int mBank;                      // 0x4 [O]; [U] SetMIDI; RestartSound passes it to SNDMIDI_play
 };
@@ -206,39 +206,38 @@ struct cBankMonitorInstance {
     int mTwoPlayerPan;              // 0xA0 [O] (On Tour bool 0x9D); [U] BANKMONITOR_Create copies mTwoPlayerPan[mInst]
     int mTwoPlayerSide;             // 0xA4 [O] (On Tour 0xA0); [U] BANKMONITOR_Create copies mTwoPlayerSide[mInst]
     tSndCallback mCallback;         // 0xA8 [O] (On Tour 0xA4, a member-function pointer); [U]
-                                    //       cBankMonitorInstance_Update calls it on the cController (lh 0xA8 / 0xAA, lw
-                                    //       0xAC); BANKMONITOR_Create copies it; BANKMONITOR_DestroyAll1 compares it
+                                    //       cBankMonitorInstance::Update calls it on the cController (lh 0xA8 / 0xAA,
+                                    //       lw 0xAC); BANKMONITOR_Create copies it; BANKMONITOR_DestroyAll1 compares it
                                     //       (On Tour Calls)
     int mLastPitch;                 // 0xB0 [O] (On Tour 0xAC); [R] ctor 0x8000; [U] PitchUpdate's cache; Reset 0x8000
     int mLastVolume;                // 0xB4 [O] (On Tour 0xB0); [R] ctor -1; [U] VolUpdate's cache; Reset -1
     int mLastAzimuth;               // 0xB8 [O] (On Tour 0xB4); [R] ctor -30000; [U] PosUpdate's cache; Reset 0xFFFF
     char unk_BC[0x4];               // 0xBC tail padding (the class is 16-aligned); no access seen
 
-    // Methods bound to their retail symbols by asm labels.
-    void Update(cController* controller, float time) __asm__("cBankMonitorInstance_Update");
-    int DonePlaying() __asm__("cBankMonitorInstance_DonePlaying");
-    void Reset() __asm__("cBankMonitorInstance_Reset");
-    bool IsFree() __asm__("cBankMonitorInstance_IsFree");
-    float DistSq(float* posA, float* posB) __asm__("cBankMonitorInstance_DistSq");
-    void SetBank(int bank, int patch) __asm__("cBankMonitorInstance_SetBank__FPvii");
-    void SetStream(cStreamInstance* stream, const char* name, int fileOffset) __asm__("cBankMonitorInstance_SetStream");
-    void SetMIDI(int midiData, int bank) __asm__("cBankMonitorInstance_SetMIDI__FPvii");
-    void PosUpdate(int pos, int elevation) __asm__("cBankMonitorInstance_PosUpdate");
-    void PitchUpdate(int vol) __asm__("cBankMonitorInstance_PitchUpdate");
-    void VolUpdate(int vol) __asm__("cBankMonitorInstance_VolUpdate");
-    void StopSound() __asm__("cBankMonitorInstance_StopSound");
-    bool CheckActive(cBankMonitor* monitor, float radius) __asm__("cBankMonitorInstance_CheckActive");
-    float Doppler(float delta, float time) __asm__("cBankMonitorInstance_Doppler");
-    void Fade(int n, int resetMonitor, float duration) __asm__("cBankMonitorInstance_Fade");
+    void Update(cController* controller, float time);
+    int DonePlaying();
+    void Reset();
+    bool IsFree();
+    float DistSq(float* posA, float* posB);
+    void SetBank(int bank, int patch);
+    void SetStream(cStreamInstance* stream, const char* name, int fileOffset);
+    void SetMIDI(int midiData, int bank);
+    void PosUpdate(int pos, int elevation);
+    void PitchUpdate(int vol);
+    void VolUpdate(int vol);
+    void StopSound();
+    bool CheckActive(cBankMonitor* monitor, float radius);
+    float Doppler(float delta, float time);
+    void Fade(int n, int resetMonitor, float duration);
 
     // Fade's level that fades the sound out and stops it (name ours). [U] Fade sets mFading for -1 (a stream is
     // purged) and clamps any other level to 0..127; cBankMonitor's BANKMONITOR_FadeOut / StopHandle pass it.
     enum { kFadeStop = -1 };
-    int Dist2Vol(int vol, float dist, float range) __asm__("cBankMonitorInstance_Dist2Vol__FPvi");
-    void Update3D(cBankMonitor* bm, float time) __asm__("cBankMonitorInstance_Update3D");
-    void SetLastDistance(cBankMonitor* Monitor) __asm__("cBankMonitorInstance_SetLastDistance");
-    void Pause() __asm__("cBankMonitorInstance_Pause");
-    void Resume() __asm__("cBankMonitorInstance_Resume");
+    int Dist2Vol(int vol, float dist, float range);
+    void Update3D(cBankMonitor* bm, float time);
+    void SetLastDistance(cBankMonitor* Monitor);
+    void Pause();
+    void Resume();
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     cBankMonitorInstance();
@@ -246,7 +245,7 @@ struct cBankMonitorInstance {
     static void operator delete(void* p) { operator_delete((int*)p); }
     // [R] cBankMonitor's dtor frees the array (count cookie 0x10 bytes before it) with cMemMan_free.
     static void operator delete[](void* p) { cMemMan_free(p); }
-    void RestartSound(cBankMonitor* opts) __asm__("cBankMonitorInstance_RestartSound");
+    void RestartSound(cBankMonitor* opts);
 };
 
 CHECK_OFFSET(tBankRestartInfo, mBank, 0x0);
@@ -300,7 +299,7 @@ struct t4Vector;
 struct cSndPlayOpts : virtual cSoundSys {
     // 0x000: g++ 2.95's virtual-base pointer to cSoundSys ([R] this + 0x88 in a complete object; every ctor/dtor in
     //        the chain loads it to patch the cSoundSys vptr)
-    SNDPLAYOPTS mDefault;            // 0x004 [O]; [U] OPTS push copies it into mCurrent[++mInst] (cMusicSys_PlaySong)
+    SNDPLAYOPTS mDefault;            // 0x004 [O]; [U] OPTS push copies it into mCurrent[++mInst] (cMusicSys::PlaySong)
     volatile int mInst;              // 0x01C [O] (volatile); [R] ctor; [U] every OPTS_ access indexes the arrays below
                                      //       with it
     SNDPLAYOPTS* mCurrent;           // 0x020 [R] operator new[](0x60, "mCurrent") (4 levels)
@@ -333,56 +332,56 @@ struct cSndPlayOpts : virtual cSoundSys {
     ~cSndPlayOpts();     // overrides ~cSoundSys in the cSoundSys vtable (cSndPlayOpts_cSoundSys_vtbl slot 1)
 
     // Methods bound to their retail symbols by asm labels.
-    int OPTS_Instance() __asm__("cSndPlayOpts_OPTS_Instance");
-    SNDPLAYOPTS* OPTS_Current() __asm__("cSndPlayOpts_OPTS_Current");
-    const t4Vector* OPTS_GetPos() __asm__("cSndPlayOpts_OPTS_GetPos");
-    int OPTS_GetStaticPos() __asm__("cSndPlayOpts_OPTS_GetStaticPos");
-    int OPTS_GetVol() __asm__("cSndPlayOpts_OPTS_GetVol");
-    float* OPTS_GetVolControl() __asm__("cSndPlayOpts_OPTS_GetVolControl");
-    tSndCallback OPTS_GetCallback() __asm__("cSndPlayOpts_OPTS_GetCallback");
-    unsigned short OPTS_GetAzimuth() __asm__("cSndPlayOpts_OPTS_GetAzimuth");
-    short OPTS_GetElevation() __asm__("cSndPlayOpts_OPTS_GetElevation");
-    cDelayOpts* OPTS_GetDelay() __asm__("cSndPlayOpts_OPTS_GetDelay");
-    void* OPTS_GetPtr() __asm__("cSndPlayOpts_OPTS_GetPtr");
-    int OPTS_GetViewport() __asm__("cSndPlayOpts_OPTS_GetViewport");
-    float OPTS_GetVanish() __asm__("cSndPlayOpts_OPTS_GetVanish");
-    float OPTS_GetRadius() __asm__("cSndPlayOpts_OPTS_GetRadius");
-    int OPTS_GetExternalVol() __asm__("cSndPlayOpts_OPTS_GetExternalVol");
-    int OPTS_GetMapToMaxVol() __asm__("cSndPlayOpts_OPTS_GetMapToMaxVol");
-    int OPTS_GetCloseOnEnd() __asm__("cSndPlayOpts_OPTS_GetCloseOnEnd");
-    int OPTS_GetTwoPlayerPan() __asm__("cSndPlayOpts_OPTS_GetTwoPlayerPan");
-    int OPTS_GetTwoPlayerSide() __asm__("cSndPlayOpts_OPTS_GetTwoPlayerSide");
-    void OPTS_LibDefault() __asm__("cSndPlayOpts_OPTS_LibDefault");
-    void OPTS_SetDefault() __asm__("cSndPlayOpts_OPTS_SetDefault");
-    void OPTS_Reset() __asm__("cSndPlayOpts_OPTS_Reset");
-    void OPTS_Open() __asm__("cSndPlayOpts_OPTS_Open");
-    void OPTS_Close() __asm__("cSndPlayOpts_OPTS_Close");
-    void OPTS_Key(signed char value) __asm__("cSndPlayOpts_OPTS_Key");
-    void OPTS_Velocity(signed char value) __asm__("cSndPlayOpts_OPTS_Velocity");
-    void OPTS_Vol(int vol) __asm__("cSndPlayOpts_OPTS_Vol");
-    void OPTS_ScaleVol(float scale) __asm__("cSndPlayOpts_OPTS_ScaleVol");
-    void OPTS_ScaleVol(int scale) __asm__("cSndPlayOpts_OPTS_ScaleVol1");
-    void OPTS_Bend(signed char value) __asm__("cSndPlayOpts_OPTS_Bend");
-    void OPTS_PitchMult(unsigned short value) __asm__("cSndPlayOpts_OPTS_PitchMult");
-    void OPTS_DelayCount(int value) __asm__("cSndPlayOpts_OPTS_DelayCount");
-    void OPTS_DelayTime(int value) __asm__("cSndPlayOpts_OPTS_DelayTime");
-    void OPTS_DelayFeedback(int value) __asm__("cSndPlayOpts_OPTS_DelayFeedback");
-    void OPTS_DelayLevel(int value) __asm__("cSndPlayOpts_OPTS_DelayLevel");
-    void OPTS_Azimuth(unsigned short value) __asm__("cSndPlayOpts_OPTS_Azimuth");
-    void OPTS_Elevation(short value) __asm__("cSndPlayOpts_OPTS_Elevation");
-    void OPTS_Position(const t4Vector* position) __asm__("cSndPlayOpts_OPTS_Position");
-    void OPTS_StaticPos() __asm__("cSndPlayOpts_OPTS_StaticPos");
-    void OPTS_Viewport(int viewport) __asm__("cSndPlayOpts_OPTS_Viewport");
-    void OPTS_LowPassCutOffFrequency(int value) __asm__("cSndPlayOpts_OPTS_LowPassCutOffFrequency");
-    void OPTS_Ptr(void* userPtr) __asm__("cSndPlayOpts_OPTS_Ptr");
-    void OPTS_VolControl(float* volControl) __asm__("cSndPlayOpts_OPTS_VolControl");
+    int OPTS_Instance();
+    SNDPLAYOPTS* OPTS_Current();
+    const t4Vector* OPTS_GetPos();
+    int OPTS_GetStaticPos();
+    int OPTS_GetVol();
+    float* OPTS_GetVolControl();
+    tSndCallback OPTS_GetCallback();
+    unsigned short OPTS_GetAzimuth();
+    short OPTS_GetElevation();
+    cDelayOpts* OPTS_GetDelay();
+    void* OPTS_GetPtr();
+    int OPTS_GetViewport();
+    float OPTS_GetVanish();
+    float OPTS_GetRadius();
+    int OPTS_GetExternalVol();
+    int OPTS_GetMapToMaxVol();
+    int OPTS_GetCloseOnEnd();
+    int OPTS_GetTwoPlayerPan();
+    int OPTS_GetTwoPlayerSide();
+    void OPTS_LibDefault();
+    void OPTS_SetDefault();
+    void OPTS_Reset();
+    void OPTS_Open();
+    void OPTS_Close();
+    void OPTS_Key(signed char value);
+    void OPTS_Velocity(signed char value);
+    void OPTS_Vol(int vol);
+    void OPTS_ScaleVol(float scale);
+    void OPTS_ScaleVol(int scale);
+    void OPTS_Bend(signed char value);
+    void OPTS_PitchMult(unsigned short value);
+    void OPTS_DelayCount(int value);
+    void OPTS_DelayTime(int value);
+    void OPTS_DelayFeedback(int value);
+    void OPTS_DelayLevel(int value);
+    void OPTS_Azimuth(unsigned short value);
+    void OPTS_Elevation(short value);
+    void OPTS_Position(const t4Vector* position);
+    void OPTS_StaticPos();
+    void OPTS_Viewport(int viewport);
+    void OPTS_LowPassCutOffFrequency(int value);
+    void OPTS_Ptr(void* userPtr);
+    void OPTS_VolControl(float* volControl);
     void OPTS_Callback(tSndCallback callback) __asm__("cSndPlayOpts_OPTS_Callback");
-    void OPTS_ExternalVol(bool externalVol) __asm__("cSndPlayOpts_OPTS_ExternalVol");
-    void OPTS_MapToMaxVol(int mapToMaxVol) __asm__("cSndPlayOpts_OPTS_MapToMaxVol");
-    void OPTS_CloseOnEnd(bool closeOnEnd) __asm__("cSndPlayOpts_OPTS_CloseOnEnd");
-    void OPTS_TwoPlayerPan(bool twoPlayerPan) __asm__("cSndPlayOpts_OPTS_TwoPlayerPan");
-    void OPTS_TwoPlayerSide(int twoPlayerSide) __asm__("cSndPlayOpts_OPTS_TwoPlayerSide");
-    void OPTS_Radius(float dist, float vanish) __asm__("cSndPlayOpts_OPTS_Radius");
+    void OPTS_ExternalVol(bool externalVol);
+    void OPTS_MapToMaxVol(int mapToMaxVol);
+    void OPTS_CloseOnEnd(bool closeOnEnd);
+    void OPTS_TwoPlayerPan(bool twoPlayerPan);
+    void OPTS_TwoPlayerSide(int twoPlayerSide);
+    void OPTS_Radius(float dist, float vanish);
 };
 
 CHECK_OFFSET(cSndPlayOpts, mDefault, 0x004);
@@ -397,15 +396,15 @@ struct cMonitor : cSndPlayOpts {
     // 0x000 .. 0x087: cSndPlayOpts (its virtual-base pointer to cSoundSys is this + 0x8DC in a complete cMonitor)
     // --- cMonitor (On Tour: mCounter 0x8C .. mMonitorInstance 0x9C, 4 bytes later than retail)
     volatile int mCounter;           // 0x088 [P] MONITOR_Counter / MONITOR_Delta (preview 0x7C, seen); [R] ctor 0; [U]
-                                     //       MONITOR_Update (cMonitor_MONITOR_Update) increments it unless paused
+                                     //       MONITOR_Update (cMonitor::MONITOR_Update) increments it unless paused
     volatile int mLastCounter;       // 0x08C [P] MONITOR_Delta (preview 0x80, seen); [R] ctor 0
     volatile int mReEntryCheck;      // 0x090 [O]; [R] ctor 0; [U] MONITOR_Create (cMonitor_MONITOR_Create) ++/-- around
                                      //       the slot search
     int mPaused;                     // 0x094 [P] MONITOR_Paused/Pause/Resume (preview 0x88, seen); [U]
-                                     //       cMonitor_MONITOR_Update
-    cMonitorInstance mMonitorInstance[48]; // 0x098 [O]; [R] ctor constructs 48 (cMonitorInstance_cMonitorInstance),
+                                     //       cMonitor::MONITOR_Update
+    cMonitorInstance mMonitorInstance[48]; // 0x098 [O]; [R] ctor constructs 48 (cMonitorInstance::cMonitorInstance),
                                            //       dtor destroys them; [U]
-                                           //       cMonitor_MONITOR_GetFreeInstance/cMonitor_MONITOR_Create/cMonitor_MONITOR_Destroy/cMonitor_MONITOR_DestroyAll/cMonitor_MONITOR_DestroyAll1
+                                           //       cMonitor::MONITOR_GetFreeInstance/cMonitor_MONITOR_Create/cMonitor::MONITOR_Destroy/cMonitor::MONITOR_DestroyAll/cMonitor_MONITOR_DestroyAll1
     // 0x8D8: g++ 2.95's vptr ([R] cMonitor_vtbl in the cMonitor ctor / dtor; cBankMonitor_vtbl in a cBankMonitor)
 
     // The virtual in cMonitor_vtbl's slot 1 (the dtor overrides ~cSoundSys in cMonitor_cSoundSys_vtbl instead).
@@ -415,23 +414,23 @@ struct cMonitor : cSndPlayOpts {
 #else
     cMonitor(int audioMode);
 #endif /* RETAIL_VTABLES */
-    virtual void MONITOR_Update() __asm__("cMonitor_MONITOR_Update");   // 1
+    virtual void MONITOR_Update();   // 1
     ~cMonitor();
 
     // Methods bound to their retail symbols by asm labels.
-    void MONITOR_Pause() __asm__("cMonitor_MONITOR_Pause");
-    void MONITOR_Resume() __asm__("cMonitor_MONITOR_Resume");
-    int MONITOR_Paused() __asm__("cMonitor_MONITOR_Paused");
-    int MONITOR_Counter() __asm__("cMonitor_MONITOR_Counter");
-    float MONITOR_Delta() __asm__("cMonitor_MONITOR_Delta");
-    int MONITOR_GetFreeInstance(int n) __asm__("cMonitor_MONITOR_GetFreeInstance");
+    void MONITOR_Pause();
+    void MONITOR_Resume();
+    int MONITOR_Paused();
+    int MONITOR_Counter();
+    float MONITOR_Delta();
+    int MONITOR_GetFreeInstance(int n);
     int MONITOR_Create(int Freq, tMonitorCallback CallbackFn, void* Ptr, int Data1, int Data2, int Data3, int Data4)
         __asm__("cMonitor_MONITOR_Create");
-    void MONITOR_Destroy(int idx) __asm__("cMonitor_MONITOR_Destroy");
-    void MONITOR_DestroyAll() __asm__("cMonitor_MONITOR_DestroyAll");
+    void MONITOR_Destroy(int idx);
+    void MONITOR_DestroyAll();
     void MONITOR_DestroyAll(tMonitorCallback callback) __asm__("cMonitor_MONITOR_DestroyAll1");
     void MONITOR_BeginMonitoring() __asm__("cMonitor_MONITOR_BeginMonitoring__FPv");
-    static void Tick100Hz() __asm__("cMonitor_Tick100Hz");
+    static void Tick100Hz();
 };
 
 struct cBankMonitor : cMonitor {
@@ -447,8 +446,8 @@ struct cBankMonitor : cMonitor {
                                      //       BANKMONITOR_PositionalEnabled/SetPositional (preview 0x8D8, bracketed)
     int mBankMonitorPaused;          // 0x8E8 [O] cBankMonitor::mPaused (renamed: cMonitor's mPaused is at 0x94); [P]
                                      //       BANKMONITOR_Paused (preview 0x8DC, bracketed); [U] BANKMONITOR_Pause
-                                     //       (cBankMonitor_BANKMONITOR_Pause) 1, Resume
-                                     //       (cBankMonitor_BANKMONITOR_Resume) 0
+                                     //       (cBankMonitor::BANKMONITOR_Pause) 1, Resume
+                                     //       (cBankMonitor::BANKMONITOR_Resume) 0
     cBankMonitorInstance* mBankMonitorInstance; // 0x8EC [O]; [R] operator new[](64 x 0xC0, "mBankMonitorInstance"); [P]
                                                 //       BANKMONITOR_GetInstance (preview 0x8E0 -> 0x8EC, seen)
 
@@ -462,32 +461,31 @@ struct cBankMonitor : cMonitor {
 
     // The virtuals in cBankMonitor_vtbl's slot order, after cMonitor's MONITOR_Update (slot 1); slots 5 and 6 are
     // pure here ([R] __pure_virtual; cController / cSSXAudio override them).
-    virtual void BANKMONITOR_DestroyAll() __asm__("cBankMonitor_BANKMONITOR_DestroyAll");                // 2
+    virtual void BANKMONITOR_DestroyAll();                // 2
     virtual void BANKMONITOR_DestroyAll(tSndCallback callback) __asm__("cBankMonitor_BANKMONITOR_DestroyAll1"); // 3
-    virtual void BANKMONITOR_DestroyAllWithPtr(void* Ptr) __asm__("cBankMonitor_BANKMONITOR_DestroyAllWithPtr");  // 4
+    virtual void BANKMONITOR_DestroyAllWithPtr(void* Ptr);  // 4
     virtual void BANKMONITOR_Update(float time) = 0;                                                    // 5
     virtual float Calc3DPos(cBankMonitorInstance* source, SNDPLAYOPTS* outAngles) = 0;                  // 6
 
     // Methods bound to their retail symbols by asm labels.
-    cBankMonitorInstance* BANKMONITOR_GetInstance(int instance) __asm__("cBankMonitor_BANKMONITOR_GetInstance");
-    int BANKMONITOR_Paused() __asm__("cBankMonitor_BANKMONITOR_Paused");
-    void BANKMONITOR_SetDoppler(bool enable) __asm__("cBankMonitor_BANKMONITOR_SetDoppler");
-    void BANKMONITOR_SetPositional(bool enable) __asm__("cBankMonitor_BANKMONITOR_SetPositional");
-    int BANKMONITOR_DopplerEnabled() __asm__("cBankMonitor_BANKMONITOR_DopplerEnabled");
-    int BANKMONITOR_PositionalEnabled() __asm__("cBankMonitor_BANKMONITOR_PositionalEnabled");
-    int FindFreeInstance(int n) __asm__("cBankMonitor_FindFreeInstance");
-    cBankMonitorInstance* BANKMONITOR_Create(int id, int vol, eMonitorType kind)
-        __asm__("cBankMonitor_BANKMONITOR_Create");
-    void BANKMONITOR_Pause() __asm__("cBankMonitor_BANKMONITOR_Pause");
-    void BANKMONITOR_Resume() __asm__("cBankMonitor_BANKMONITOR_Resume");
-    void BANKMONITOR_FadeOut(int idx, int type, float FadeTime) __asm__("cBankMonitor_BANKMONITOR_FadeOut");
-    void BANKMONITOR_Destroy(int i) __asm__("cBankMonitor_BANKMONITOR_Destroy");
+    cBankMonitorInstance* BANKMONITOR_GetInstance(int instance);
+    int BANKMONITOR_Paused();
+    void BANKMONITOR_SetDoppler(bool enable);
+    void BANKMONITOR_SetPositional(bool enable);
+    int BANKMONITOR_DopplerEnabled();
+    int BANKMONITOR_PositionalEnabled();
+    int FindFreeInstance(int n);
+    cBankMonitorInstance* BANKMONITOR_Create(int id, int vol, eMonitorType kind);
+    void BANKMONITOR_Pause();
+    void BANKMONITOR_Resume();
+    void BANKMONITOR_FadeOut(int idx, int type, float FadeTime);
+    void BANKMONITOR_Destroy(int i);
     cBankMonitorInstance* BANKMONITOR_GetHandle(int idx, int key) __asm__("cBankMonitor_BANKMONITOR_GetHandle");
     void BANKMONITOR_StopHandle(int idx, int type, float FadeTime) __asm__("cBankMonitor_BANKMONITOR_StopHandle");
-    void BANKMONITOR_StopBank(int id, float FadeTime) __asm__("cBankMonitor_BANKMONITOR_StopBank");
-    int BANKMONITOR_Active() __asm__("cBankMonitor_BANKMONITOR_Active");
-    int BANKMONITOR_Used() __asm__("cBankMonitor_BANKMONITOR_Used");
-    void BANKMONITOR_CameraChange() __asm__("cBankMonitor_BANKMONITOR_CameraChange");
+    void BANKMONITOR_StopBank(int id, float FadeTime);
+    int BANKMONITOR_Active();
+    int BANKMONITOR_Used();
+    void BANKMONITOR_CameraChange();
 };
 
 CHECK_SIZE(cDelayOpts, 0x10);

@@ -21,9 +21,9 @@
 #include "vtable.h"
 #include "sound/banksys.h"   // the base
 
-// One cMidiSys::mMidiBanks level (8 bytes; member names are ours). [U] MIDI_Begin (cMidiSys_OpenMidiOpts) stores (bank,
-// data) at [mInst]; MIDI_End (cMidiSys_PlayMidi) plays data from bank, passes them to cBankMonitorInstance SetMIDI
-// (cBankMonitorInstance_SetMIDI, On Tour SetMIDI(void* pData, int Bank)) and to the delay-echo monitors.
+// One cMidiSys::mMidiBanks level (8 bytes; member names are ours). [U] MIDI_Begin (cMidiSys::MIDI_Begin) stores (bank,
+// data) at [mInst]; MIDI_End (cMidiSys::MIDI_End) plays data from bank, passes them to cBankMonitorInstance SetMIDI
+// (cBankMonitorInstance::SetMIDI, On Tour SetMIDI(void* pData, int Bank)) and to the delay-echo monitors.
 struct tMidiBank {
     int mBank;    // 0x0 [U] cBankManager bank index (BANK_Handle'd before playing)
     void* mpData; // 0x4 [U] the MIDI sequence inside the bank (On Tour SetMIDI's pData)
@@ -33,7 +33,7 @@ struct cMonitorInstance;
 
 struct cMidiSys : cBankSys {
     // 0x000 .. 0x00F: cBankSys (sound/banksys.h; its vptr at 0xC holds [R] cBankSys_vtbl in the cMidiSys ctor/dtor)
-    tMidiBank* mMidiBanks;        // 0x010 [R] operator new(0x20, "MIDIBANKS") (4 play-option levels); dtor cMemMan_free()s it; [U] cMidiSys_OpenMidiOpts / cMidiSys_PlayMidi
+    tMidiBank* mMidiBanks;        // 0x010 [R] operator new(0x20, "MIDIBANKS") (4 play-option levels); dtor cMemMan_free()s it; [U] cMidiSys::MIDI_Begin / cMidiSys::MIDI_End
 
     // The retail label on the PS2 build only (a class with virtual bases: see cSndPlayOpts in sound/bankmonitor.h).
 #if RETAIL_VTABLES
@@ -43,10 +43,9 @@ struct cMidiSys : cBankSys {
 #endif /* RETAIL_VTABLES */
     ~cMidiSys();     // overrides the virtual-base dtors (cMidiSys_cSoundSys_vtbl, cMidiSys_cBankManager_vtbl slot 1)
 
-    // Methods bound to their retail symbols by asm labels.
-    int EchoCallback(cMonitorInstance* obj) __asm__("cMidiSys_EchoCallback");
-    void MIDI_Begin(int bank, void* data) __asm__("cMidiSys_OpenMidiOpts");
-    int MIDI_End() __asm__("cMidiSys_PlayMidi");
+    int EchoCallback(cMonitorInstance* obj);
+    void MIDI_Begin(int bank, void* data);
+    int MIDI_End();
 };
 
 CHECK_OFFSET(tMidiBank, mBank, 0x0);

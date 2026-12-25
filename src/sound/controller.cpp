@@ -45,13 +45,13 @@ cController::~cController()
 #endif
 
 //100%
-INCLUDE_ASM("sound/controller", cBankMonitorInstance_Update);
+INCLUDE_ASM("sound/controller", Update__20cBankMonitorInstanceP11cControllerf);
 #ifdef SKIP_ASM
 /**
  * Updates one bank-monitor instance for a frame.
  *
- * Only when the instance is in use (cBankMonitorInstance_IsFree returns 0) and @p time is positive: calls the
- * member-function callback mCallback on the controller (if set), then cBankMonitorInstance_Update3D with the
+ * Only when the instance is in use (cBankMonitorInstance::IsFree returns 0) and @p time is positive: calls the
+ * member-function callback mCallback on the controller (if set), then cBankMonitorInstance::Update3D with the
  * controller's bank monitor (the shared cBankManager's BankMonitor, or 0 without a controller).
  *
  * @param controller  the controller (On Tour cController* Monitor)
@@ -69,13 +69,13 @@ void cBankMonitorInstance::Update(cController* controller, float time)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/controller", cController_BANKMONITOR_Update);
+INCLUDE_ASM("sound/controller", BANKMONITOR_Update__11cControllerf);
 #ifdef SKIP_ASM
 /**
  * Updates all 64 bank-monitor instances.
  *
  * Uses a time of 0 when the bank monitor's pause flag (mBankMonitorPaused) is set, then calls
- * cBankMonitorInstance_Update for each instance of mBankMonitorInstance.
+ * cBankMonitorInstance::Update for each instance of mBankMonitorInstance.
  *
  * @param time  elapsed time (On Tour Time)
  */
@@ -91,12 +91,12 @@ void cController::BANKMONITOR_Update(float time)
 #endif
 
 //100%
-INCLUDE_ASM("sound/controller", cMonitorInstance_Update);
+INCLUDE_ASM("sound/controller", Update__16cMonitorInstanceP11cController);
 #ifdef SKIP_ASM
 /**
  * Updates one monitor instance by 10 ms: when active and its count drops below 5, calls its callback on the controller
- * (pointer to member); a nonzero result resets the instance (cMonitorInstance_Reset), else the count is re-armed by the
- * period.
+ * (pointer to member); a nonzero result resets the instance (cMonitorInstance::Reset), else the count is re-armed by
+ * the period.
  *
  * @param monitor  the controller whose member the callback is
  */
@@ -115,13 +115,13 @@ void cMonitorInstance::Update(cController* monitor)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/controller", cController_MONITOR_Update);
+INCLUDE_ASM("sound/controller", MONITOR_Update__11cController);
 #ifdef SKIP_ASM
 /**
- * Updates the monitors unless paused: cMonitor_MONITOR_Update and then each of the 48 monitor instances
- * (cMonitorInstance_Update).
+ * Updates the monitors unless paused: cMonitor::MONITOR_Update and then each of the 48 monitor instances
+ * (cMonitorInstance::Update).
  *
- * It fills slot 1 of cSSXAudio's cBankMonitor vtable (D_00483640), where cBankMonitor has cMonitor_MONITOR_Update.
+ * It fills slot 1 of cSSXAudio's cBankMonitor vtable (D_00483640), where cBankMonitor has cMonitor::MONITOR_Update.
  */
 void cController::MONITOR_Update()
 {
@@ -137,13 +137,14 @@ void cController::MONITOR_Update()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/controller", cController_Update);
+INCLUDE_ASM("sound/controller", Update__11cControllerf);
 #ifdef SKIP_ASM
 /**
  * Updates the sound controller each frame: async loads, crowd, bank monitor, music, speech and streams.
  *
- * Runs cAsyncSys_ASYNCSYS_Update, cCrowdSys_Update (crowd), the bank monitor's vtable slot 5 (BANKMONITOR_Update) with
- * @p frameTime, cMusicSys_UpdateSong (music), cSpeechSys_Update (speech) and cStreamSys_STREAM_Update (streams). cSSXAudio_Update calls it.
+ * Runs cAsyncSys::ASYNCSYS_Update, cCrowdSys::Update (crowd), the bank monitor's vtable slot 5 (BANKMONITOR_Update)
+ * with
+ * @p frameTime, cMusicSys::UpdateSong (music), cSpeechSys::Update (speech) and cStreamSys::STREAM_Update (streams). cSSXAudio::Update calls it.
  *
  * @param frameTime  the frame time
  */

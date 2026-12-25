@@ -54,10 +54,10 @@ cBankInstance::cBankInstance()
 //100%
 INCLUDE_ASM("sound/bankmanager", _$_13cBankInstance);
 #ifdef SKIP_ASM
-extern "C" void cBankInstance_Unload(cBankInstance* self);
+extern "C" void Unload__13cBankInstance(cBankInstance* self);
 
 /**
- * Destroys a sound-bank instance: unloads it (cBankInstance_Unload), then runs cBankInstance_UnshareBank and cBankInstance_DeallocMem, and frees it
+ * Destroys a sound-bank instance: unloads it (cBankInstance::Unload), then runs cBankInstance::UnshareBank and cBankInstance::DeallocMem, and frees it
  * with operator_delete when bit 0 of g++'s delete flag is set.
  *
  * _$_12cBankManager destroys its bank table with it.
@@ -71,11 +71,11 @@ cBankInstance::~cBankInstance()
 #endif
 
 //100%
-INCLUDE_ASM("sound/bankmanager", cBankInstance_SharedUnload);
+INCLUDE_ASM("sound/bankmanager", SharedUnload__13cBankInstance);
 #ifdef SKIP_ASM
 /**
  * Unloads every other instance sharing this bank: walks the share ring through +0x18 (On Tour mpNext) back to this
- * instance and runs cBankInstance_Unload on each.
+ * instance and runs cBankInstance::Unload on each.
  *
  * Does nothing when the instance is not shared (+0x18 null).
  */
@@ -90,7 +90,7 @@ void cBankInstance::SharedUnload()
 #endif
 
 //100%
-INCLUDE_ASM("sound/bankmanager", cBankInstance_SyncLoad);
+INCLUDE_ASM("sound/bankmanager", SyncLoad__13cBankInstancePci);
 #ifdef SKIP_ASM
 extern "C" void* FILE_loadsizez(const char* name, int* size, int align);
 extern "C" int FILE_loadatz(const char* name, void* data, int size);
@@ -98,7 +98,7 @@ extern "C" int FILE_loadatz(const char* name, void* data, int size);
 /**
  * Loads a sound-bank file synchronously into this bank instance and registers it with the sound library.
  *
- * First unloads the instance (cBankInstance_Unload) and the instances sharing it (cBankInstance_SharedUnload). By +0x8 (On Tour
+ * First unloads the instance (cBankInstance::Unload) and the instances sharing it (cBankInstance::SharedUnload). By +0x8 (On Tour
  * mAllocLocation, an eSoundMemLocation): keSoundMemLocation_Dynamic loads the whole file with FILE_loadsizez using
  * @p align as its flags, keSoundMemLocation_Sound the same with flags 0x100, keSoundMemLocation_Main loads into the
  * instance's main memory (+0x10 mpMainMemData, +0x14 mMainMemDataSize bytes) with FILE_loadatz; a missing file returns
@@ -182,7 +182,7 @@ void cBankInstance::SyncLoad(char* file, int align)
 #endif
 
 //100%
-INCLUDE_ASM("sound/bankmanager", cBankInstance_Unload);
+INCLUDE_ASM("sound/bankmanager", Unload__13cBankInstance);
 #ifdef SKIP_ASM
 /**
  * Unloads this sound-bank instance when it holds a bank.
@@ -207,7 +207,7 @@ void cBankInstance::Unload()
 #endif
 
 //100%
-INCLUDE_ASM("sound/bankmanager", cBankInstance_AllocMem);
+INCLUDE_ASM("sound/bankmanager", AllocMem__13cBankInstanceiii);
 #ifdef SKIP_ASM
 extern char str_StaticSoundMem[];
 #include "sound/soundsys.h"
@@ -248,16 +248,16 @@ void* cBankInstance::AllocMem(int size, int extra, int tag)
 #endif
 
 //100%
-INCLUDE_ASM("sound/bankmanager", cBankInstance_DeallocMem);
+INCLUDE_ASM("sound/bankmanager", DeallocMem__13cBankInstance);
 #ifdef SKIP_ASM
 /**
  * Unloads the bank and frees the memory it was given.
  *
- * Calls cBankInstance_Unload; then, when the allocation location at +0x8 is non-zero: for keSoundMemLocation_Sound it
- * frees the sound-memory handle at +0xC through cPS2SoundManager_DeallocSoundMem (the virtual of the shared cSoundSys's
- * pManager, reached from gpBankManager's cBankMonitor) and sets the handle to -1; it then MEM_frees the main-memory
- * data at +0x10 and zeroes the data pointer, the size at +0x14 and the location. Called by
- * cBankInstance::~cBankInstance and, by bank index, by cBankManager_BANK_DeallocMem.
+ * Calls cBankInstance::Unload; then, when the allocation location at +0x8 is non-zero: for keSoundMemLocation_Sound it
+ * frees the sound-memory handle at +0xC through cPS2SoundManager::DeallocSoundMem (the virtual of the shared
+ * cSoundSys's pManager, reached from gpBankManager's cBankMonitor) and sets the handle to -1; it then MEM_frees the
+ * main-memory data at +0x10 and zeroes the data pointer, the size at +0x14 and the location. Called by
+ * cBankInstance::~cBankInstance and, by bank index, by cBankManager::BANK_DeallocMem.
  */
 void cBankInstance::DeallocMem()
 {
@@ -277,7 +277,7 @@ void cBankInstance::DeallocMem()
 #endif
 
 //100%
-INCLUDE_ASM("sound/bankmanager", cBankInstance_ShareBank);
+INCLUDE_ASM("sound/bankmanager", ShareBank__13cBankInstanceP13cBankInstance);
 #ifdef SKIP_ASM
 /**
  * Makes bank @p dst share the memory of bank @p src.
@@ -285,7 +285,7 @@ INCLUDE_ASM("sound/bankmanager", cBankInstance_ShareBank);
  * Links @p dst into @p src's ring of sharing banks (mpNext / mpPrev): after @p src when @p src is already in a ring,
  * else @p src and @p dst become a two-bank ring. When @p src has an allocation (mAllocLocation non-zero), copies the
  * location, the main-memory data and size (mpMainMemData, mMainMemDataSize) and the sound-memory handle
- * (mSoundMemHandle) into @p dst. Called by cBankManager_BANK_ShareBank with two banks of the manager's array.
+ * (mSoundMemHandle) into @p dst. Called by cBankManager::BANK_ShareBank with two banks of the manager's array.
  *
  * @param src  the bank whose memory is shared
  */
@@ -315,7 +315,7 @@ void cBankInstance::ShareBank(cBankInstance* src)
 #endif
 
 //100%
-INCLUDE_ASM("sound/bankmanager", cBankInstance_UnshareBank);
+INCLUDE_ASM("sound/bankmanager", UnshareBank__13cBankInstance);
 #ifdef SKIP_ASM
 /**
  * Takes the bank out of the ring of banks sharing one block of memory.
@@ -323,7 +323,7 @@ INCLUDE_ASM("sound/bankmanager", cBankInstance_UnshareBank);
  * Does nothing when next is null. Otherwise it sets the sound-memory handle unkC to -1, zeroes the main-memory data
  * unk10, its size unk14 and the location unk8 (nothing is freed), and unlinks the bank: when next == prev (a two-bank
  * ring) the other bank's next and prev are cleared, otherwise the neighbours are joined. Its own next and prev are then
- * cleared. Called by cBankInstance::~cBankInstance and, by bank index, by cBankManager_BANK_UnshareBank.
+ * cleared. Called by cBankInstance::~cBankInstance and, by bank index, by cBankManager::BANK_UnshareBank.
  */
 void cBankInstance::UnshareBank()
 {
@@ -348,13 +348,13 @@ void cBankInstance::UnshareBank()
 //100%
 INCLUDE_ASM("sound/bankmanager", cBankInstance_Attach);
 #ifdef SKIP_ASM
-extern "C" void cBankInstance_UnAttach(cBankInstance*);
+extern "C" void UnAttach__13cBankInstance(cBankInstance*);
 extern "C" int SNDbankadd_2(void* sema, void* bankImage) __asm__("SNDbankadd");
 
 /**
  * Attaches a bank image already in main memory to the bank.
  *
- * Calls cBankInstance_UnAttach to drop any attached bank, stores @p mainMemData and @p mainMemSize at +0x10 and +0x14, registers
+ * Calls cBankInstance::UnAttach to drop any attached bank, stores @p mainMemData and @p mainMemSize at +0x10 and +0x14, registers
  * the image with SNDbankadd (the bank handle goes to +0x4) and sets the status word at +0x0 to 1 (loaded). Called, by
  * bank index, by cBankManager_BANK_Attach (from cScriptSoundBankManager_LinkBank and cSSXAudio_AttachAudioBank).
  *
@@ -372,14 +372,14 @@ void cBankInstance::Attach(void* mainMemData, int mainMemSize)
 #endif
 
 //100%
-INCLUDE_ASM("sound/bankmanager", cBankInstance_UnAttach);
+INCLUDE_ASM("sound/bankmanager", UnAttach__13cBankInstance);
 #ifdef SKIP_ASM
 /**
  * Detaches the bank attached by cBankInstance_Attach.
  *
  * Sets mBankStatus to EMPTY; when mBankHandle is not kNoBankHandle it removes the bank with SNDbankremove and sets the
  * handle to kNoBankHandle; then it zeroes the main-memory data (+0x10) and size (+0x14) without freeing them. Called by
- * cBankInstance_Attach and, by bank index, by cBankManager_BANK_UnAttach.
+ * cBankInstance_Attach and, by bank index, by cBankManager::BANK_UnAttach.
  */
 void cBankInstance::UnAttach()
 {
@@ -400,7 +400,7 @@ INCLUDE_ASM("sound/bankmanager", cBankInstance_IsBankLoaded);
  * Returns whether the bank holds the loaded file @p name.
  *
  * True only when mBankStatus is USED (loaded) and strcmp (strcmp) finds @p name equal to the bank's filename at +0x20.
- * cBankManager_BANK_SyncLoad and cBankManager_BANK_AsyncLoad use it to skip reloading a bank that is already loaded.
+ * cBankManager_BANK_SyncLoad and cBankManager::BANK_AsyncLoad use it to skip reloading a bank that is already loaded.
  *
  * @param name  file name to compare
  * @return 1 when the bank is loaded from @p name, else 0
@@ -419,12 +419,12 @@ int cBankInstance::IsBankLoaded(void* name)
 #endif
 
 //100%
-INCLUDE_ASM("sound/bankmanager", cBankInstance_OnBeginAsyncLoad);
+INCLUDE_ASM("sound/bankmanager", OnBeginAsyncLoad__13cBankInstance);
 #ifdef SKIP_ASM
 /**
  * Prepares a bank slot for an asynchronous load: unloads whatever it holds and marks it loading.
  *
- * Calls cBankInstance_Unload and cBankInstance_SharedUnload (On Tour Unload and SharedUnload), sets mBankStatus to
+ * Calls cBankInstance::Unload and cBankInstance::SharedUnload (On Tour Unload and SharedUnload), sets mBankStatus to
  * LOADING and, for a bank held in sound memory (mAllocLocation keSoundMemLocation_Sound), passes its sound memory
  * handle (+0xC) to virtual slot 6 (SetSoundMemLoadLimits) of the sound manager, the pManager of the cSoundSys virtual
  * base reached through gpBankManager->BankMonitor.mpVSoundSys. On Tour asserts the bank was not already loading and
@@ -442,7 +442,7 @@ void cBankInstance::OnBeginAsyncLoad()
 #endif
 
 //100%
-INCLUDE_ASM("sound/bankmanager", cBankInstance_OnAsyncMainMemAlloc);
+INCLUDE_ASM("sound/bankmanager", OnAsyncMainMemAlloc__13cBankInstanceii);
 #ifdef SKIP_ASM
 extern char str_DynamicSoundMem[];
 
@@ -467,7 +467,7 @@ void* cBankInstance::OnAsyncMainMemAlloc(int size, int flags)
 #endif
 
 //100%
-INCLUDE_ASM("sound/bankmanager", cBankInstance_OnAsyncMainMemSize__FPv);
+INCLUDE_ASM("sound/bankmanager", OnAsyncMainMemSize__13cBankInstance);
 #ifdef SKIP_ASM
 /**
  * Returns the size of the main-memory buffer reserved for a bank's asynchronous load.
@@ -481,7 +481,7 @@ int cBankInstance::OnAsyncMainMemSize()
 #endif
 
 //100%
-INCLUDE_ASM("sound/bankmanager", cBankInstance_OnEndAsyncLoad);
+INCLUDE_ASM("sound/bankmanager", OnEndAsyncLoad__13cBankInstancei17eAsyncSysEndStatePcPvi);
 #ifdef SKIP_ASM
 /**
  * Finishes a bank's asynchronous load: records the sound handle, the outcome and the file name.
@@ -549,35 +549,35 @@ cBankManager::~cBankManager()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/bankmanager", cBankManager_BANK_SyncLoad);
 #ifdef SKIP_ASM
-extern "C" void cBankInstance_SyncLoad(void* bank, void* id, int a3);
+extern "C" void SyncLoad__13cBankInstancePci(void* bank, void* id, int a3);
 
 /**
  * Loads bank file @p id into bank slot @p i now, unless that slot already holds it.
  *
  * The slots are 0x60-byte bank instances in the array at +0xACC. When cBankInstance_IsBankLoaded says slot @p i is not loaded from
- * @p id, it cancels any queued asynchronous load of the slot (cAsyncSys_ASYNCSYS_Cancel) and loads it synchronously
- * with cBankInstance_SyncLoad. Callers pass the cBankManager reached through cMusicSys's mpVStreamSys
- * (cSSXAudio_InGameLoad, cSSXAudio_FrontEndLoad, cSSXAudio_LoadGruntBanks, cSSXAudio_LoadLoadingScreenBank).
+ * @p id, it cancels any queued asynchronous load of the slot (cAsyncSys::ASYNCSYS_Cancel) and loads it synchronously
+ * with cBankInstance::SyncLoad. Callers pass the cBankManager reached through cMusicSys's mpVStreamSys
+ * (cSSXAudio::InGameLoad, cSSXAudio::FrontEndLoad, cSSXAudio::LoadGruntBanks, cSSXAudio::LoadLoadingScreenBank).
  *
  * @param i  bank slot index
  * @param id  bank file name
- * @param mainMemFlag  passed to cBankInstance_SyncLoad (callers pass 0)
+ * @param mainMemFlag  passed to cBankInstance::SyncLoad (callers pass 0)
  */
 void cBankManager::BANK_SyncLoad(int i, void* id, int mainMemFlag)
 {
     int off = i * 0x60;
     if (((cBankInstance*)((char*)mBank + off))->IsBankLoaded(id) == 0) {
         ASYNCSYS_Cancel(i);
-        cBankInstance_SyncLoad((char*)mBank + off, id, mainMemFlag);
+        SyncLoad__13cBankInstancePci((char*)mBank + off, id, mainMemFlag);
     }
 }
 #endif
 
 //100%
-INCLUDE_ASM("sound/bankmanager", cBankManager_BANK_UnLoad);
+INCLUDE_ASM("sound/bankmanager", BANK_UnLoad__12cBankManageri);
 #ifdef SKIP_ASM
 /**
- * Unloads bank slot @p i: calls cBankInstance_Unload on the 0x60-byte bank instance @p i of the array at +0xACC.
+ * Unloads bank slot @p i: calls cBankInstance::Unload on the 0x60-byte bank instance @p i of the array at +0xACC.
  *
  * @param i  bank slot index
  */
@@ -588,14 +588,14 @@ void cBankManager::BANK_UnLoad(int i)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/bankmanager", cBankManager_BANK_AsyncLoad);
+INCLUDE_ASM("sound/bankmanager", BANK_AsyncLoad__12cBankManageriPvi);
 #ifdef SKIP_ASM
 /**
  * Queues an asynchronous load of bank file @p id into bank slot @p i, unless that slot already holds it.
  *
  * When cBankInstance_IsBankLoaded says slot @p i (a 0x60-byte bank instance of the array at +0xACC) is not loaded from @p id, it
- * cancels any queued load of the slot (cAsyncSys_ASYNCSYS_Cancel) and calls cAsyncSys_ASYNCSYS_QueueLoad with the
- * slot's allocation location (+0x8 of the instance) and @p mainMemFlag. Called from cMusicSys_LoadRandomLoopBank (with 0x100) and
+ * cancels any queued load of the slot (cAsyncSys::ASYNCSYS_Cancel) and calls cAsyncSys::ASYNCSYS_QueueLoad with the
+ * slot's allocation location (+0x8 of the instance) and @p mainMemFlag. Called from cMusicSys::LoadRandomLoopBank (with 0x100) and
  * func_0029B818.
  *
  * @param i  bank slot index
@@ -612,19 +612,19 @@ void cBankManager::BANK_AsyncLoad(int i, void* id, int mainMemFlag)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/bankmanager", cBankManager_BANK_AllocMem);
+INCLUDE_ASM("sound/bankmanager", BANK_AllocMem__12cBankManageriiii);
 #ifdef SKIP_ASM
 /**
- * Allocates memory for bank slot @p i: forwards to cBankInstance_AllocMem on the 0x60-byte bank instance @p i of the
+ * Allocates memory for bank slot @p i: forwards to cBankInstance::AllocMem on the 0x60-byte bank instance @p i of the
  * array at +0xACC and returns its result.
  *
- * cSSXAudio_InGameLoad uses it to reserve slots 3 (0x19000 bytes) and 12 (0x6A400 bytes) of main memory.
+ * cSSXAudio::InGameLoad uses it to reserve slots 3 (0x19000 bytes) and 12 (0x6A400 bytes) of main memory.
  *
  * @param i  bank slot index
  * @param mainMemSize  bytes of main memory
  * @param soundMemSize  bytes of sound memory
  * @param memFlags  allocation flags
- * @return cBankInstance_AllocMem's result
+ * @return cBankInstance::AllocMem's result
  */
 void cBankManager::BANK_AllocMem(int i, int mainMemSize, int soundMemSize, int memFlags)
 {
@@ -633,12 +633,12 @@ void cBankManager::BANK_AllocMem(int i, int mainMemSize, int soundMemSize, int m
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/bankmanager", cBankManager_BANK_DeallocMem);
+INCLUDE_ASM("sound/bankmanager", BANK_DeallocMem__12cBankManageri);
 #ifdef SKIP_ASM
 /**
- * Frees the memory of bank slot @p i: calls cBankInstance_DeallocMem on the 0x60-byte bank instance @p i of the array at +0xACC.
+ * Frees the memory of bank slot @p i: calls cBankInstance::DeallocMem on the 0x60-byte bank instance @p i of the array at +0xACC.
  *
- * cSSXAudio_InGamePurge uses it for slots 3 and 12, which cSSXAudio_InGameLoad allocated with cBankManager_BANK_AllocMem.
+ * cSSXAudio::InGamePurge uses it for slots 3 and 12, which cSSXAudio::InGameLoad allocated with cBankManager::BANK_AllocMem.
  *
  * @param i  bank slot index
  */
@@ -649,10 +649,10 @@ void cBankManager::BANK_DeallocMem(int i)
 #endif
 
 //100%
-INCLUDE_ASM("sound/bankmanager", cBankManager_BANK_ShareBank);
+INCLUDE_ASM("sound/bankmanager", BANK_ShareBank__12cBankManagerii);
 #ifdef SKIP_ASM
 /**
- * Makes bank slot @p i share the memory of bank slot @p j: calls cBankInstance_ShareBank with those two 0x60-byte bank instances
+ * Makes bank slot @p i share the memory of bank slot @p j: calls cBankInstance::ShareBank with those two 0x60-byte bank instances
  * of the array at +0xACC.
  *
  * @param i  bank slot that shares
@@ -664,10 +664,10 @@ void cBankManager::BANK_ShareBank(int i, int j)
 }
 #endif
 //100%
-INCLUDE_ASM("sound/bankmanager", cBankManager_BANK_UnshareBank);
+INCLUDE_ASM("sound/bankmanager", BANK_UnshareBank__12cBankManageri);
 #ifdef SKIP_ASM
 /**
- * Takes bank slot @p i out of its sharing ring: calls cBankInstance_UnshareBank on the 0x60-byte bank instance @p i of the array at
+ * Takes bank slot @p i out of its sharing ring: calls cBankInstance::UnshareBank on the 0x60-byte bank instance @p i of the array at
  * +0xACC.
  *
  * @param i  bank slot index
@@ -698,13 +698,13 @@ void cBankManager::BANK_Attach(int i, void* mainMemData, int mainMemSize)
 #endif
 
 //100%
-INCLUDE_ASM("sound/bankmanager", cBankManager_BANK_UnAttach);
+INCLUDE_ASM("sound/bankmanager", BANK_UnAttach__12cBankManageri);
 #ifdef SKIP_ASM
 /**
- * Detaches the bank image from bank slot @p i: calls cBankInstance_UnAttach on the 0x60-byte bank instance @p i of the array at
+ * Detaches the bank image from bank slot @p i: calls cBankInstance::UnAttach on the 0x60-byte bank instance @p i of the array at
  * +0xACC.
  *
- * Called by cScriptSoundBankManager::UnlinkBank and cSSXAudio_UnAttachAudioBank.
+ * Called by cScriptSoundBankManager::UnlinkBank and cSSXAudio::UnAttachAudioBank.
  *
  * @param i  bank slot index
  */
@@ -715,12 +715,12 @@ void cBankManager::BANK_UnAttach(int i)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/bankmanager", cBankManager_ASYNCSYS_OnBeginAsyncLoad);
+INCLUDE_ASM("sound/bankmanager", ASYNCSYS_OnBeginAsyncLoad__12cBankManageri);
 #ifdef SKIP_ASM
 /**
  * Async-loader callback for the start of a bank load: forwards it to that bank's instance.
  *
- * Calls cBankInstance_OnBeginAsyncLoad (On Tour cBankInstance::OnBeginAsyncLoad) on mBank[handle] (array at +0xACC, 0x60-byte records).
+ * Calls cBankInstance::OnBeginAsyncLoad (On Tour cBankInstance::OnBeginAsyncLoad) on mBank[handle] (array at +0xACC, 0x60-byte records).
  * Slot 2 of the cAsyncSys interface vtable cSSXAudio_cBankManager_vtbl.
  *
  * @param i  the user handle given to the loader: the bank number
@@ -732,7 +732,7 @@ void cBankManager::ASYNCSYS_OnBeginAsyncLoad(int i)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/bankmanager", cBankManager_ASYNCSYS_OnAsyncMainMemAlloc);
+INCLUDE_ASM("sound/bankmanager", ASYNCSYS_OnAsyncMainMemAlloc__12cBankManageriii);
 #ifdef SKIP_ASM
 /**
  * Async-loader callback that allocates a bank's main-memory buffer: forwards it to that bank's instance.
@@ -752,12 +752,12 @@ void* cBankManager::ASYNCSYS_OnAsyncMainMemAlloc(int i, int size, int memflags)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/bankmanager", cBankManager_ASYNCSYS_OnAsyncMainMemSize);
+INCLUDE_ASM("sound/bankmanager", ASYNCSYS_OnAsyncMainMemSize__12cBankManageri);
 #ifdef SKIP_ASM
 /**
  * Async-loader callback asking for the size of a bank's main-memory buffer: forwards it to that bank's instance.
  *
- * Calls cBankInstance::OnAsyncMainMemSize (cBankInstance_OnAsyncMainMemSize__FPv) on mBank[handle] (+0xACC, 0x60-byte
+ * Calls cBankInstance::OnAsyncMainMemSize (cBankInstance::OnAsyncMainMemSize) on mBank[handle] (+0xACC, 0x60-byte
  * records). Slot 4 of the cAsyncSys interface vtable cSSXAudio_cBankManager_vtbl.
  *
  * @param i  the user handle given to the loader: the bank number
@@ -770,12 +770,12 @@ int cBankManager::ASYNCSYS_OnAsyncMainMemSize(int i)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/bankmanager", cBankManager_ASYNCSYS_OnEndAsyncLoad);
+INCLUDE_ASM("sound/bankmanager", ASYNCSYS_OnEndAsyncLoad__12cBankManagerii17eAsyncSysEndStatePcPvi);
 #ifdef SKIP_ASM
 /**
  * Async-loader callback for the end of a bank load: forwards the outcome to that bank's instance.
  *
- * Calls cBankInstance_OnEndAsyncLoad (On Tour cBankInstance::OnEndAsyncLoad) on mBank[handle] (+0xACC, 0x60-byte records) with the
+ * Calls cBankInstance::OnEndAsyncLoad (On Tour cBankInstance::OnEndAsyncLoad) on mBank[handle] (+0xACC, 0x60-byte records) with the
  * other five arguments unchanged. Slot 5 of the cAsyncSys interface vtable cSSXAudio_cBankManager_vtbl.
  *
  * @param i  the user handle given to the loader: the bank number

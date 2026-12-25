@@ -10,13 +10,13 @@
 // _vt$16cPS2SoundManager. Retail methods: sound/ps2soundman unit 0x2A8C20..0x2A9350.
 //   cPS2SoundManager : cSoundManager (On Tour: an interface with only a vptr, size 0x4; On Tour's PSP version is
 //   cPSPSoundManager, 0x8)
-// Size 0x320 [R]: cSoundManager::Construct (cSoundManager_Construct) = ctor cPS2SoundManager_cPS2SoundManager(cMemMan_alloc(0x320,
+// Size 0x320 [R]: cSoundManager::Construct (cSoundManager::Construct) = ctor cPS2SoundManager::cPS2SoundManager(cMemMan_alloc(0x320,
 // "PS2SoundManager")). Vtable cPS2SoundManager_vtbl: Init, SetMode, Shutdown, AllocSoundMem, DeallocSoundMem,
 // SetSoundMemLoadLimits, RestoreSoundMemLoadLimits, dtor (preview cPS2SoundManager::<virtual slot 1..8>, On Tour's
 // cSoundManager method order). The preview's offsets agree with retail (asserts at preview 0x27A37C..0x27AD4C).
 //
 // A real polymorphic class over the empty interface cSoundManager (its vptr at 0x0, the data after it). Evidence tags:
-//   [R] the constructor cPS2SoundManager_cPS2SoundManager, Init cPS2SoundManager_Init (allocation tag), the
+//   [R] the constructor cPS2SoundManager::cPS2SoundManager, Init cPS2SoundManager::Init (allocation tag), the
 //       destructor _$_16cPS2SoundManager;
 //   [P] the preview's assert strings next to the field they test;
 //   [O] SSX On Tour's DWARF (cSoundManager / cPSPSoundManager: method names only);
@@ -43,7 +43,7 @@ struct tPS2SoundMemNode {
 // cPS2SoundManager's virtual destructor is that class's own last slot (8), cPS2SoundManager's ctor and dtor store
 // only cPS2SoundManager_vtbl, and cSoundSys's destructor deletes the manager without a virtual call.
 struct cSoundManager {
-    static cSoundManager* Construct() __asm__("cSoundManager_Construct");
+    static cSoundManager* Construct();
     // Retail has no body for these: plain declarations on the PS2 build; pure on the host, so clang needs no vtable
     // or type_info keyed on Init().
 #if RETAIL_VTABLES
@@ -68,31 +68,30 @@ struct cSoundManager {
 struct cPS2SoundManager : cSoundManager {
     // 0x000: cSoundManager's vptr: [R] cPS2SoundManager_vtbl (_vt$16cPS2SoundManager), stored by the ctor and dtor
     void* mSoundHeap;                 // 0x004 [P] "mSoundHeap == NULL" (preview dtor lw 4); [R] Init: operator new(0x32000, "mSoundHeap"), passed to the sound driver; Shutdown / dtor cMemMan_free() it
-    int mModeGroup;                   // 0x008 (name ours) [R] ctor 0; [U] the mode group cPS2SoundManager_SetMode
+    int mModeGroup;                   // 0x008 (name ours) [R] ctor 0; [U] the mode group cPS2SoundManager::SetMode
                                       //        applied (2 after mode 3, 1 after the others); it refuses (returns 1)
                                       //        when the OTHER group is recorded, likely an inverted test
     tPS2SoundMemNode mNodes[32];      // 0x00C [P] kPS2SOUNDMANAGER_MAX_SOUNDMEM_ALLOCS (preview sltiu 32, stride 24, base 12); [R] Init chains them
     int mMainMemHighAddr;             // 0x30C [P] "(mainMemLowAddr + mainMemSize) == mMainMemHighAddr", "pNode->lowAddr == mMainMemHighAddr" (preview lw 780); [R] ctor -1, Init = sound RAM top; [U] AllocSoundMem moves it down
     int mUnusedNodeHead;              // 0x310 (name ours) [R] ctor -1, Init 31; [U] head of the unused-node chain
-                                      //        (cPS2SoundManager_TakeUnusedNode pops, cPS2SoundManager_FreeTopBlock pushes)
+                                      //        (cPS2SoundManager::TakeUnusedNode pops, cPS2SoundManager::FreeTopBlock pushes)
     char unk_314[0x4];                // 0x314 no access
     int mFreeNodeHead;                // 0x318 (name ours) [R] ctor -1; Init -1; [U] head of the free-block list (sorted
                                       //        by address: AllocSoundMem / DeallocSoundMem)
-    int mMemLoadLimited;              // 0x31C [R] ctor 0; [U] SetSoundMemLoadLimits (cPS2SoundManager_SetSoundMemLoadLimits) 1, RestoreSoundMemLoadLimits (cPS2SoundManager_RestoreSoundMemLoadLimits) 0; AllocSoundMem returns -2 while set (preview lw 796)
+    int mMemLoadLimited;              // 0x31C [R] ctor 0; [U] SetSoundMemLoadLimits (cPS2SoundManager::SetSoundMemLoadLimits) 1, RestoreSoundMemLoadLimits (cPS2SoundManager::RestoreSoundMemLoadLimits) 0; AllocSoundMem returns -2 while set (preview lw 796)
 
-    cPS2SoundManager() __asm__("cPS2SoundManager_cPS2SoundManager");
-    virtual void Init(int mode) __asm__("cPS2SoundManager_Init");
-    virtual int SetMode(int mode) __asm__("cPS2SoundManager_SetMode");
-    virtual void Shutdown() __asm__("cPS2SoundManager_Shutdown");
-    virtual int AllocSoundMem(int size) __asm__("cPS2SoundManager_AllocSoundMem");
-    virtual void DeallocSoundMem(int memHandle) __asm__("cPS2SoundManager_DeallocSoundMem");
-    virtual void SetSoundMemLoadLimits(int memHandle) __asm__("cPS2SoundManager_SetSoundMemLoadLimits");
-    virtual void RestoreSoundMemLoadLimits() __asm__("cPS2SoundManager_RestoreSoundMemLoadLimits");
+    cPS2SoundManager();
+    virtual void Init(int mode);
+    virtual int SetMode(int mode);
+    virtual void Shutdown();
+    virtual int AllocSoundMem(int size);
+    virtual void DeallocSoundMem(int memHandle);
+    virtual void SetSoundMemLoadLimits(int memHandle);
+    virtual void RestoreSoundMemLoadLimits();
     virtual ~cPS2SoundManager();
 
-    // Methods bound to their retail symbols by asm labels.
-    tPS2SoundMemNode* TakeUnusedNode() __asm__("cPS2SoundManager_TakeUnusedNode");
-    void FreeTopBlock(tPS2SoundMemNode* memNode) __asm__("cPS2SoundManager_FreeTopBlock");
+    tPS2SoundMemNode* TakeUnusedNode();
+    void FreeTopBlock(tPS2SoundMemNode* memNode);
 };
 RETAIL_VTABLE_ALIAS("_vt$16cPS2SoundManager", "cPS2SoundManager_vtbl")
 

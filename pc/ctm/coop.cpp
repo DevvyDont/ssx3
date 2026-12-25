@@ -83,8 +83,9 @@ cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface_
 extern "C" int cBEEconInterface_getCollectableCash(void* self, int level);
 extern "C" void cRider_flagEventAddCollectible(void* rider, int level, int money)
     __asm__("flagEventAddCollectible__6cRiderii");
-extern "C" void* cAudioInterface_bxAudio();
-extern "C" void cSSXAudio_PlayIconSound(void*, int, void*, float);
+extern "C" void* cAudioInterface_bxAudio() __asm__("bxAudio__15cAudioInterface");
+extern "C" void cSSXAudio_PlayIconSound(void*, int, void*, float)
+    __asm__("PlayIconSound__9cSSXAudio9eIconTypeP6cRiderf");
 extern "C" int PcNetFreeRideRiderLocation(int rider, int next);   // pc/net/freeride.cpp
 extern "C" t4Vector* cObjectInterface_getPosition(int id);
 extern cBERaceDB cBELibrary_raceDB;

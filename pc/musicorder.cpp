@@ -21,7 +21,7 @@
 // mountain radio (the peaks' ambience) and the stations' peak themes pick nothing: unchanged. So is the front end.
 //
 // Determinism: the hook (music_pick) runs at PickRandomSong's end, after the PS2's pick has drawn its two numbers from
-// BXrand (cSoundSys_SndRand) as always, so Shuffle and Classic draw the same; the replacement comes from this file's
+// BXrand (cSoundSys::SndRand) as always, so Shuffle and Classic draw the same; the replacement comes from this file's
 // generator (xorshift64*, seeded from BXrandom's state at the first pick: read, never drawn), and it writes only
 // cMusicSys::mCurrentSongNum, the music system's, which lives with the sound subsystem in the presentation pool
 // (outside the rollback set and the state hash). Online, each machine hears its own setting's songs: presentation.

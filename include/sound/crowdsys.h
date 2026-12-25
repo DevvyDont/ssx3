@@ -13,13 +13,13 @@
 //   cCrowdSys : cMidiSys (0x0) : cBankSys, virtual cBankManager
 // cCrowdSys non-virtual part 0x118 [R]: its ctor cCrowdSys_cCrowdSys (inchrg != 0) puts cSoundSys at this + 0x118 and
 // cBankManager at this + 0x120 (vtables cCrowdSys_cSoundSys_vtbl / cCrowdSys_cBankManager_vtbl have deltas -0x118 / -0x120), stores vtable
-// cCrowdSys_vtbl at 0xC (_vt$9cCrowdSys: slot 1 cBankSys's cBankSys_SFX_Play2D, slot 2 pure virtual) and itself in
+// cCrowdSys_vtbl at 0xC (_vt$9cCrowdSys: slot 1 cBankSys's cBankSys::SFX_Play2D, slot 2 pure virtual) and itself in
 // gpCrowdSys (EA name gpCrowdSys). In cSSXAudio the next base, cMusicSys, starts at 0x118 (sound/ssxaudio.h). The
 // preview's cCrowdSys / cCrowdInstance offsets agree with retail (asserts checked at preview 0x275AF8..0x278E0C).
 //
 // cCrowdSys is a real C++ class (`#pragma interface`; equates after the class) over cMidiSys. Evidence tags:
-//   [R] retail constructors / destructors (cCrowdSys_cCrowdSys / _$_9cCrowdSys, cCrowdInstance cCrowdInstance_cCrowdInstance /
-//       cCrowdInstance::~cCrowdInstance), allocation tags, the crowd.inf keys cCrowdSys_ReadSection parses;
+//   [R] retail constructors / destructors (cCrowdSys_cCrowdSys / _$_9cCrowdSys, cCrowdInstance cCrowdInstance::cCrowdInstance /
+//       cCrowdInstance::~cCrowdInstance), allocation tags, the crowd.inf keys cCrowdSys::ReadSection parses;
 //   [P] the July 2003 preview: assert strings next to the field they test, CROWD_GetData's linkonce;
 //   [U] how the retail methods use the field.
 // On Tour has no crowd sound system: no [O] evidence. Struct names other than cCrowdSys / cCrowdInstance are ours.
@@ -32,17 +32,16 @@
 
 
 // One crowd sample list (0x18; our name): up to 5 loaded sample banks (kCROWDSYS_MAXVARIATIONS_PER_CATEGORY), one
-// picked at random. Methods: ctor tCrowdEventData::tCrowdEventData, dtor tCrowdEventData::~tCrowdEventData, Add tCrowdEventData_LoadSample (FILE_loadz the file),
-// Pick tCrowdEventData_GetRandomSample (mpData[BXrand() % mNumEventData]), Clear tCrowdEventData_FreeSamples (cMemMan_free each).
+// picked at random. Methods: ctor tCrowdEventData::tCrowdEventData, dtor tCrowdEventData::~tCrowdEventData, Add tCrowdEventData::LoadSample (FILE_loadz the file),
+// Pick tCrowdEventData::GetRandomSample (mpData[BXrand() % mNumEventData]), Clear tCrowdEventData::FreeSamples (cMemMan_free each).
 
 struct tCrowdEventData {
     int mNumEventData; // 0x00 [P] assert "mNumEventData < kCROWDSYS_MAXVARIATIONS_PER_CATEGORY" (Add); [R] ctor 0
     void* mpData[5];   // 0x04 [P] asserts "mpData[ mNumEventData ] == NULL", "mpData[ iCount ]"; [R] ctor zeroes 5
 
-    // Methods bound to their retail symbols by asm labels.
-    bool LoadSample(const char* name, int flags) __asm__("tCrowdEventData_LoadSample");
-    void* GetRandomSample() __asm__("tCrowdEventData_GetRandomSample");
-    void FreeSamples() __asm__("tCrowdEventData_FreeSamples");
+    bool LoadSample(const char* name, int flags);
+    void* GetRandomSample();
+    void FreeSamples();
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     tCrowdEventData();
@@ -51,24 +50,24 @@ struct tCrowdEventData {
 };
 
 // One crowd intensity's cheer data (0x54; [P] cCrowdSys::CROWD_GetData(eCrowdIntensity) returns &mCrowdData[i]).
-// The crowd.inf keys (cCrowdSys_ReadSection, "<KEY><intensity + 1>") name the members.
+// The crowd.inf keys (cCrowdSys::ReadSection, "<KEY><intensity + 1>") name the members.
 struct tCrowdData {
     tCrowdEventData mTrick;      // 0x00 [R] crowd.inf TRICK%d sample files
     tCrowdEventData mFall;       // 0x18 [R] crowd.inf FALL%d
     tCrowdEventData mAnticipate; // 0x30 [R] crowd.inf ANTICIPATE%d
-    float mAttack;               // 0x48 [R] crowd.inf ATTACK%d (AssignFloat); [U] cheer volume ramp (cCrowdInstance_UpdateLoopPitch), start time (cCrowdInstance_PlayTrickCheer: mAttack + mDecay)
-    float mDecay;                // 0x4C [R] crowd.inf DECAY%d (AssignFloat); [U] cCrowdInstance_UpdateLoopPitch
-    float mMaxBend;              // 0x50 [R] crowd.inf MAXBEND%d (AssignFloat); [U] cCrowdInstance_UpdateLoopPitch scales the cheer's bend by it
+    float mAttack;               // 0x48 [R] crowd.inf ATTACK%d (AssignFloat); [U] cheer volume ramp (cCrowdInstance::UpdateLoopPitch), start time (cCrowdInstance::PlayTrickCheer: mAttack + mDecay)
+    float mDecay;                // 0x4C [R] crowd.inf DECAY%d (AssignFloat); [U] cCrowdInstance::UpdateLoopPitch
+    float mMaxBend;              // 0x50 [R] crowd.inf MAXBEND%d (AssignFloat); [U] cCrowdInstance::UpdateLoopPitch scales the cheer's bend by it
 };
 
 // One crowd object of a cCrowdInstance (0xC; our struct name, EA member names from the preview's asserts).
 struct tCrowdAmbientInfo;
 struct tCrowdObjectInfo {
     const t4Vector* pCrowdObjectPos; // 0x0 [P] "mCrowdObjectsInfo[ crowdObjectHandle ].pCrowdObjectPos != NULL", "pCurrCrowdObjectInfo->pCrowdObjectPos"; [U] 0 = free slot
-    int loudness;                       // 0x4 (name ours) [U] cCrowdInstance_AddObject takes the object's OPTS base volume;
-                                        //        cCrowdSys cCrowdSys_SetObjectLoudness -> cCrowdInstance_SetObjectLoudness sets it; cCrowdInstance_Update
+    int loudness;                       // 0x4 (name ours) [U] cCrowdInstance::AddObject takes the object's OPTS base volume;
+                                        //        cCrowdSys cCrowdSys::SetObjectLoudness -> cCrowdInstance::SetObjectLoudness sets it; cCrowdInstance::Update
                                         //        weights the positions and loops by it
-    tCrowdAmbientInfo* pInfo;        // 0x8 [P] "pCurrCrowdObjectInfo->pInfo" (the ambient loop the object feeds; cCrowdInstance_Update calls it pCurrAmbientInfo)
+    tCrowdAmbientInfo* pInfo;        // 0x8 [P] "pCurrCrowdObjectInfo->pInfo" (the ambient loop the object feeds; cCrowdInstance::Update calls it pCurrAmbientInfo)
 };
 
 // One ambient loop of a cCrowdInstance (0x30; our struct name, EA member names from the preview's asserts).
@@ -77,14 +76,14 @@ struct tCrowdAmbientInfo {
     int handle;        // 0x04 [P] "mCrowdAmbientInfo[ iCount ].handle == -1" (preview lw 0xE4 + i * 0x30); [R] ctor -1
     int numObjects;    // 0x08 [P] "pInfo->numObjects"; [R] ctor 0; [U] crowd objects feeding this loop
     char unk_0C[0x4];  // 0x0C padding (t4Vector alignment)
-    t4Vector averagePos;                // 0x10 (name ours) [U] cCrowdInstance_Update: the loop's averaged object position;
-                                        //        cCrowdInstance_AddObject plays the loop there
-    int index;                          // 0x20 (name ours) [R] ctor stores the loop's index (0..2); [U] cCrowdInstance_Update
+    t4Vector averagePos;                // 0x10 (name ours) [U] cCrowdInstance::Update: the loop's averaged object position;
+                                        //        cCrowdInstance::AddObject plays the loop there
+    int index;                          // 0x20 (name ours) [R] ctor stores the loop's index (0..2); [U] cCrowdInstance::Update
                                         //        indexes its per-loop sums with it
     char unk_24[0xC];  // 0x24 padding (16-byte stride)
 };
 
-// cCrowdInstance: one viewport's crowd sound (0x190 [R]: cCrowdSys::Init (cCrowdSys_Init) allocates
+// cCrowdInstance: one viewport's crowd sound (0x190 [R]: cCrowdSys::Init (cCrowdSys::Init) allocates
 // operator new[](n x 0x190, "CrowdInstances"), every cCrowdSys method indexes mpCrowdInstances with stride 0x190).
 // Class name from that tag and the preview's "pCrowdInstance" / "kCrowdInstanceTagBits". No vtable.
 struct cBankMonitor;
@@ -96,56 +95,55 @@ enum { keCrowdIntensity_Num = 3 };
 enum eCheerState { kCheer_None = 0, kCheer_Requested = 1, kCheer_Playing = 2 };
 
 struct cCrowdInstance {
-    int mViewPort;                             // 0x000 [P] "mViewPort >= 0", "mViewPort == -1", "mViewPort == pOpts->OPTS_GetViewport()"; [R] ctor -1; [U] OPTS_Viewport of its sounds (cCrowdInstance_PlayTrickCheer)
+    int mViewPort;                             // 0x000 [P] "mViewPort >= 0", "mViewPort == -1", "mViewPort == pOpts->OPTS_GetViewport()"; [R] ctor -1; [U] OPTS_Viewport of its sounds (cCrowdInstance::PlayTrickCheer)
     char unk_004[0xC];                         // 0x004 no access (t4Vector alignment)
     t4Vector mCrowdPos;                 // 0x010 (name ours) [R] ctor zeroes; [U] Update / AddObject (sq):
-                                        //        the crowd's averaged position; cCrowdInstance_PlayTrickCheer passes &mCrowdPos as the
+                                        //        the crowd's averaged position; cCrowdInstance::PlayTrickCheer passes &mCrowdPos as the
                                         //        cheer's OPTS_Position
     tCrowdObjectInfo mCrowdObjectsInfo[15];    // 0x020 [P] "crowdObjectHandle < kCROWDSYS_MAXCROWDOBJECTS_PER_VIEWPORT" (15: preview slti 15); [R] ctor zeroes
     int mNumCrowdObjects;                      // 0x0D4 [P] "mNumCrowdObjects > 0" (preview lw 0xD4); [R] ctor 0
     int mCrowdBank;                     // 0x0D8 (name ours) [R] ctor -1; cCrowdSys::Init sets every instance's to its
                                         //        4th argument; [U] the MIDI bank of the cheer and the ambient loops
-                                        //        (cCrowdInstance_PlayTrickCheer -> MIDI_Begin(mCrowdBank, sample))
+                                        //        (cCrowdInstance::PlayTrickCheer -> MIDI_Begin(mCrowdBank, sample))
     char unk_0DC[0x4];                         // 0x0DC no access (padding)
     tCrowdAmbientInfo mCrowdAmbientInfo[3];    // 0x0E0 [P] the asserts above; [R] ctor
     int mNumCrowdAmbience;                     // 0x170 [P] "mNumCrowdAmbience" (preview lw 0x170); [R] ctor 0
-    int mCheerHandle;                   // 0x174 (name ours) [R] ctor -1; [U] the cheer's voice handle (cCrowdInstance_PlayTrickCheer =
-                                        //        MIDI_End(); cCrowdInstance_StopCheer BANKMONITOR_StopHandle()s it and resets -1)
-    int mLoudness;                      // 0x178 (name ours) [R] ctor 0; [U] the crowd's loudness: cCrowdInstance_Update /
-                                        //        cCrowdInstance_RemoveObject write it, cCrowdInstance_PlayTrickCheer plays the cheer at it (OPTS_Vol)
-    float* mpVolControl;                // 0x17C (name ours) [R] ctor 0; [U] cCrowdInstance_AddObject copies the object's
-                                        //        OPTS_VolControl (a float*) in; cCrowdInstance_PlayTrickCheer and the ambient loops
+    int mCheerHandle;                   // 0x174 (name ours) [R] ctor -1; [U] the cheer's voice handle (cCrowdInstance::PlayTrickCheer =
+                                        //        MIDI_End(); cCrowdInstance::StopCheer BANKMONITOR_StopHandle()s it and resets -1)
+    int mLoudness;                      // 0x178 (name ours) [R] ctor 0; [U] the crowd's loudness: cCrowdInstance::Update /
+                                        //        cCrowdInstance::RemoveObject write it, cCrowdInstance::PlayTrickCheer plays the cheer at it (OPTS_Vol)
+    float* mpVolControl;                // 0x17C (name ours) [R] ctor 0; [U] cCrowdInstance::AddObject copies the object's
+                                        //        OPTS_VolControl (a float*) in; cCrowdInstance::PlayTrickCheer and the ambient loops
                                         //        play with it
-    int mCheerState;                    // 0x180 (name ours) [R] ctor 0; [U] cheer state 0/1/2 (cCrowdInstance_RequestAnticipation 0 -> 1,
-                                        //        cCrowdInstance_CancelAnticipation / cCrowdInstance_StopCheer -> 0, cCrowdInstance_RemoveObject 2 -> 1)
-    int mAmbientCheerIntensity;                // 0x184 [P] "mAmbientCheerIntensity != keCrowdIntensity_Num" (preview lw 0x184 vs 3); [R] ctor 3 (keCrowdIntensity_Num); [U] cCrowdInstance_PlayTrickCheer / cCrowdInstance_PlayFallCheer store the intensity played
-    float mCheerTimeLeft;               // 0x188 (name ours) [R] ctor 0; [U] cheer time left: cCrowdInstance_PlayTrickCheer = mAttack +
-                                        //        mDecay, cCrowdInstance_UpdateLoopPitch counts it down, cCrowdInstance_StopCheer / cCrowdInstance_RemoveObject
+    int mCheerState;                    // 0x180 (name ours) [R] ctor 0; [U] cheer state 0/1/2 (cCrowdInstance::RequestAnticipation 0 -> 1,
+                                        //        cCrowdInstance::CancelAnticipation / cCrowdInstance::StopCheer -> 0, cCrowdInstance::RemoveObject 2 -> 1)
+    int mAmbientCheerIntensity;                // 0x184 [P] "mAmbientCheerIntensity != keCrowdIntensity_Num" (preview lw 0x184 vs 3); [R] ctor 3 (keCrowdIntensity_Num); [U] cCrowdInstance::PlayTrickCheer / cCrowdInstance::PlayFallCheer store the intensity played
+    float mCheerTimeLeft;               // 0x188 (name ours) [R] ctor 0; [U] cheer time left: cCrowdInstance::PlayTrickCheer = mAttack +
+                                        //        mDecay, cCrowdInstance::UpdateLoopPitch counts it down, cCrowdInstance::StopCheer / cCrowdInstance::RemoveObject
                                         //        clamp it to 0.25
-    int mCurrentCheer;                  // 0x18C (name ours) [R] ctor 0; [U] the cheer playing: cCrowdInstance_PlayTrickCheer =
-                                        //        intensity + 1 (ANTICIPATE), cCrowdInstance_PlayFallCheer = ~intensity (FALL),
-                                        //        cCrowdInstance_RemoveObject / cCrowdInstance_Update 0 (none); cCrowdSys cCrowdSys_GetCurrentCheer
+    int mCurrentCheer;                  // 0x18C (name ours) [R] ctor 0; [U] the cheer playing: cCrowdInstance::PlayTrickCheer =
+                                        //        intensity + 1 (ANTICIPATE), cCrowdInstance::PlayFallCheer = ~intensity (FALL),
+                                        //        cCrowdInstance::RemoveObject / cCrowdInstance::Update 0 (none); cCrowdSys cCrowdSys::GetCurrentCheer
                                         //        returns it
 
-    // Methods bound to their retail symbols by asm labels.
-    int AddObject(cBankMonitor* opts, int ambientPatch) __asm__("cCrowdInstance_AddObject");
-    void RemoveObject(int idx, float fade) __asm__("cCrowdInstance_RemoveObject");
-    void RemoveAllObjects(float fade) __asm__("cCrowdInstance_RemoveAllObjects");
-    void SetObjectLoudness(int i, int newValue) __asm__("cCrowdInstance_SetObjectLoudness");
-    void PlayTrickCheer(int intensity) __asm__("cCrowdInstance_PlayTrickCheer");
-    void PlayFallCheer(int intensity) __asm__("cCrowdInstance_PlayFallCheer");
-    void RequestAnticipation() __asm__("cCrowdInstance_RequestAnticipation");
-    void CancelAnticipation() __asm__("cCrowdInstance_CancelAnticipation");
-    void StopCheer() __asm__("cCrowdInstance_StopCheer");
-    void Update() __asm__("cCrowdInstance_Update");
-    void UpdateLoopPitch(cBankMonitorInstance* obj, float dt) __asm__("cCrowdInstance_UpdateLoopPitch");
+    int AddObject(cBankMonitor* opts, int ambientPatch);
+    void RemoveObject(int idx, float fade);
+    void RemoveAllObjects(float fade);
+    void SetObjectLoudness(int i, int newValue);
+    void PlayTrickCheer(int intensity);
+    void PlayFallCheer(int intensity);
+    void RequestAnticipation();
+    void CancelAnticipation();
+    void StopCheer();
+    void Update();
+    void UpdateLoopPitch(cBankMonitorInstance* obj, float dt);
 
     // Constructor (defined in sound/crowdsys.cpp through the constructor's own view of the class) / destructor (g++
     // 2.95 names its symbol itself, _$_<n>cX).
-    cCrowdInstance() __asm__("cCrowdInstance_cCrowdInstance");
+    cCrowdInstance();
     ~cCrowdInstance();
     static void operator delete(void* p) { operator_delete((int*)p); }
-    // [R] cCrowdSys_Shutdown frees the "CrowdInstances" array (count cookie 0x10 bytes before it) with cMemMan_free.
+    // [R] cCrowdSys::Shutdown frees the "CrowdInstances" array (count cookie 0x10 bytes before it) with cMemMan_free.
     static void operator delete[](void* p) { cMemMan_free(p); }
 };
 
@@ -154,8 +152,8 @@ struct cBankMonitorInstance;
 struct cCrowdSys : cMidiSys {
     // 0x000 .. 0x013: cMidiSys (sound/midisys.h; the vptr at 0xC holds [R] cCrowdSys_vtbl in the cCrowdSys ctor/dtor,
     //        cSSXAudio_vtbl in cSSXAudio)
-    int mNumInstances;                 // 0x014 [P] "viewport >= 0 && viewport < mNumInstances" (preview lw 0x14); [R] ctor 0; Init (cCrowdSys_Init) stores n; [U] cCrowdSys_Update / cCrowdSys_RemoveAllObjects / cCrowdSys_GetCurrentCheer loop to it
-    cCrowdInstance* mpCrowdInstances;  // 0x018 [P] "mpCrowdInstances == NULL" (preview lw 0x18); [R] ctor 0; Init: operator new[](n x 0x190, "CrowdInstances"); DeInit cCrowdSys_Shutdown destroys and frees them
+    int mNumInstances;                 // 0x014 [P] "viewport >= 0 && viewport < mNumInstances" (preview lw 0x14); [R] ctor 0; Init (cCrowdSys::Init) stores n; [U] cCrowdSys::Update / cCrowdSys::RemoveAllObjects / cCrowdSys::GetCurrentCheer loop to it
+    cCrowdInstance* mpCrowdInstances;  // 0x018 [P] "mpCrowdInstances == NULL" (preview lw 0x18); [R] ctor 0; Init: operator new[](n x 0x190, "CrowdInstances"); DeInit cCrowdSys::Shutdown destroys and frees them
     tCrowdData mCrowdData[3];          // 0x01C [P] CROWD_GetData(eCrowdIntensity) returns this + 0x1C + i * 0x54; [R] ctor constructs 3 (each list by tCrowdEventData::tCrowdEventData); Init/DeInit clear them
 
     // The retail label on the PS2 build only (a class with virtual bases: see cSndPlayOpts in sound/bankmonitor.h).
@@ -166,29 +164,29 @@ struct cCrowdSys : cMidiSys {
 #endif /* RETAIL_VTABLES */
     ~cCrowdSys();     // overrides the virtual-base dtors (cCrowdSys_cSoundSys_vtbl, cCrowdSys_cBankManager_vtbl slot 1)
 
-    // The virtual cCrowdSys adds in its slot 2 (cCrowdSys_vtbl: pure; cSSXAudio_vtbl: cSSXAudio_GetTrickPowerLevel).
-    // [U] cCrowdInstance_Update passes its view and its cheer pitch / volume scales (4.12 fixed point, 0x1000 = 1.0)
+    // The virtual cCrowdSys adds in its slot 2 (cCrowdSys_vtbl: pure; cSSXAudio_vtbl: cSSXAudio::GetTrickPowerLevel).
+    // [U] cCrowdInstance::Update passes its view and its cheer pitch / volume scales (4.12 fixed point, 0x1000 = 1.0)
     // for the override to adjust; cSSXAudio's leaves them as they are.
     virtual int GetTrickPowerLevel(int which, int* pitchScale, int* volumeScale) = 0;   // 2
 
     // Methods bound to their retail symbols by asm labels.
     tCrowdData* CROWD_GetData(int i) __asm__("cCrowdSys_CROWD_GetData");
-    void Update() __asm__("cCrowdSys_Update");
-    void Init(const char* name, const char* key, int n, int cheerBank) __asm__("cCrowdSys_Init");
-    void Shutdown() __asm__("cCrowdSys_Shutdown");
-    void ReadSection(void* parser) __asm__("cCrowdSys_ReadSection");
-    void UnpackHandle(int packedId, int* outInstance, int* outSlot) __asm__("cCrowdSys_UnpackHandle");
-    void RemoveObject(int id, float fade) __asm__("cCrowdSys_RemoveObject");
-    void SetObjectLoudness(int id, int value) __asm__("cCrowdSys_SetObjectLoudness");
-    void PlayTrickCheer(int slot, int i) __asm__("cCrowdSys_PlayTrickCheer");
-    void PlayFallCheer(int slot, int i) __asm__("cCrowdSys_PlayFallCheer");
-    void RequestAnticipation(int i) __asm__("cCrowdSys_RequestAnticipation");
-    void CancelAnticipation(int i) __asm__("cCrowdSys_CancelAnticipation");
-    int AddObject(int ambientPatch) __asm__("cCrowdSys_AddObject");
-    void RemoveAllObjects() __asm__("cCrowdSys_RemoveAllObjects");
-    void LoopPitchCallback(cBankMonitorInstance* obj, float dt) __asm__("cCrowdSys_LoopPitchCallback");
-    int GetCurrentCheer(int i) __asm__("cCrowdSys_GetCurrentCheer");
-    void OpenObjectOpts() __asm__("cCrowdSys_OpenObjectOpts");
+    void Update();
+    void Init(const char* name, const char* key, int n, int cheerBank);
+    void Shutdown();
+    void ReadSection(void* parser);
+    void UnpackHandle(int packedId, int* outInstance, int* outSlot);
+    void RemoveObject(int id, float fade);
+    void SetObjectLoudness(int id, int value);
+    void PlayTrickCheer(int slot, int i);
+    void PlayFallCheer(int slot, int i);
+    void RequestAnticipation(int i);
+    void CancelAnticipation(int i);
+    int AddObject(int ambientPatch);
+    void RemoveAllObjects();
+    void LoopPitchCallback(cBankMonitorInstance* obj, float dt);
+    int GetCurrentCheer(int i);
+    void OpenObjectOpts();
 };
 
 CHECK_OFFSET(tCrowdEventData, mNumEventData, 0x00);

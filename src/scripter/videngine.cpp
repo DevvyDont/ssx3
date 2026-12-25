@@ -145,8 +145,8 @@ struct sVidOwner { char pad0[0x64]; sVidObj* obj; };
  * cPauseState_FlagsTable[10]. On Tour asserts the pause stack has room; retail does not. It then records in +0x14
  * whether the state (+0x10) of the game's +0x64 object (the cCutSceneTransitionMan) is neither kRegularMode nor
  * kTransitionToRegularMode, calls cCutSceneTransitionMan_ForceToRegularMode on that object, saves GrMan's virtual slot
- * 42 result in +0x10, calls GrMan's slot 40 with 0, and pauses the sound effects (cSSXAudio_PauseSFX on
- * cAudioInterface_bxAudio()).
+ * 42 result in +0x10, calls GrMan's slot 40 with 0, and pauses the sound effects (cSSXAudio::PauseSFX on
+ * cAudioInterface::bxAudio()).
  *
  * @return true if the video is (now) playing, false without a movie player
  */

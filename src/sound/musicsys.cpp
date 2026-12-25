@@ -26,7 +26,7 @@ void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm
 tPathPlayer* pathxSND_getPlayer(int slot);
 
 //100%
-INCLUDE_ASM("sound/musicsys", cMusicSys_OpenStream);
+INCLUDE_ASM("sound/musicsys", OpenStream__9cMusicSysP11SNDPLAYOPTSiiPci);
 #ifdef SKIP_ASM
 // Opens the music's stream (stream 2) for Pathfinder, with the play options it gives.
 int cMusicSys::OpenStream(SNDPLAYOPTS* playOpts, int maxRequests, int maxChunks, char* mem, int size)
@@ -39,10 +39,10 @@ int cMusicSys::OpenStream(SNDPLAYOPTS* playOpts, int maxRequests, int maxChunks,
 }
 #endif
 //100%
-INCLUDE_ASM("sound/musicsys", cMusicSys_PurgeStream);
+INCLUDE_ASM("sound/musicsys", PurgeStream__9cMusicSys);
 #ifdef SKIP_ASM
 /**
- * Purges cStreamSys stream 2 (cStreamSys_STREAM_Purge on gMusicSys's stream system).
+ * Purges cStreamSys stream 2 (cStreamSys::STREAM_Purge on gMusicSys's stream system).
  */
 void cMusicSys::PurgeStream() {
     gMusicSys->STREAM_Purge(2);
@@ -50,7 +50,7 @@ void cMusicSys::PurgeStream() {
 #endif
 
 //100%
-INCLUDE_ASM("sound/musicsys", cSongConfiguration_cSongConfiguration);
+INCLUDE_ASM("sound/musicsys", __18cSongConfiguration);
 #ifdef SKIP_ASM
 // What a song has when its section in music.inf doesn't say otherwise.
 cSongConfiguration::cSongConfiguration()
@@ -81,7 +81,7 @@ cSongConfiguration::~cSongConfiguration()
 #endif
 
 //100%
-INCLUDE_ASM("sound/musicsys", cSongInstance_Create);
+INCLUDE_ASM("sound/musicsys", Create__13cSongInstancePCcT1P18cSongConfigurationP12cBankMonitorcPfii);
 #ifdef SKIP_ASM
 cSongInstance* cSongInstance::Create(const char* basePath, const char* sectionName, cSongConfiguration* config,
                                      cBankMonitor* playOpts, char baseVol, float* volControl, int bankIndex,
@@ -93,7 +93,7 @@ cSongInstance* cSongInstance::Create(const char* basePath, const char* sectionNa
 #endif
 
 //100%
-INCLUDE_ASM("sound/musicsys", cSongInstance_cSongInstance);
+INCLUDE_ASM("sound/musicsys", __13cSongInstancePCcT1P18cSongConfigurationP12cBankMonitorcPfii);
 #ifdef SKIP_ASM
 // The song's streams open here only when it must play at once (syncLoad); otherwise Update opens them.
 cSongInstance::cSongInstance(const char* basePath, const char*, cSongConfiguration* config, cBankMonitor* playOpts,
@@ -129,9 +129,9 @@ INCLUDE_ASM("sound/musicsys", _$_13cSongInstance);
 /**
  * Destroys a cSongInstance: cancels its overlay bank load, closes its Pathfinder streams and frees its buffers.
  *
- * Cancels the async load of bank mBankIndex (cAsyncSys_ASYNCSYS_Cancel), closes the main path stream (PATH_closeVoice
+ * Cancels the async load of bank mBankIndex (cAsyncSys::ASYNCSYS_Cancel), closes the main path stream (PATH_closeVoice
  * with 0x11000001) and, when the song has loop banks (mNumBankData > 0), the overlay (0x11000002), and frees the stream
- * and overlay buffers (mpPathfinderStream, mpPathfinderOverlay). Called with 3 by cMusicSys_StopSong and the cMusicSys
+ * and overlay buffers (mpPathfinderStream, mpPathfinderOverlay). Called with 3 by cMusicSys::StopSong and the cMusicSys
  * destructor.
  */
 cSongInstance::~cSongInstance()
@@ -151,14 +151,14 @@ cSongInstance::~cSongInstance()
 #endif
 
 //100%
-INCLUDE_ASM("sound/musicsys", cSongInstance_Pause);
+INCLUDE_ASM("sound/musicsys", Pause__13cSongInstance);
 #ifdef SKIP_ASM
-extern "C" int cSongInstance_GetStreamHandle(cSongInstance* self);
+extern "C" int GetStreamHandle__13cSongInstance(cSongInstance* self);
 
 /**
  * Pauses a song: sets its main stream's pitch multiplier to 0 and pauses the overlay (PATH_setPaused(.., 1)).
  *
- * The pitch change runs inside the critical section and only when the stream has a handle (cSongInstance_GetStreamHandle).
+ * The pitch change runs inside the critical section and only when the stream has a handle (cSongInstance::GetStreamHandle).
  */
 void cSongInstance::Pause()
 {
@@ -173,10 +173,10 @@ void cSongInstance::Pause()
 #endif
 
 //100%
-INCLUDE_ASM("sound/musicsys", cSongInstance_Resume);
+INCLUDE_ASM("sound/musicsys", Resume__13cSongInstance);
 #ifdef SKIP_ASM
 /**
- * Resumes a song paused by cSongInstance_Pause: pitch multiplier 0x1000 and PATH_setPaused(0x11000002, 0).
+ * Resumes a song paused by cSongInstance::Pause: pitch multiplier 0x1000 and PATH_setPaused(0x11000002, 0).
  */
 void cSongInstance::Resume()
 {
@@ -191,7 +191,7 @@ void cSongInstance::Resume()
 #endif
 
 //100%
-INCLUDE_ASM("sound/musicsys", cSongInstance_SendMusicEvent);
+INCLUDE_ASM("sound/musicsys", SendMusicEvent__13cSongInstanceii);
 #ifdef SKIP_ASM
 extern "C" void PATH_postEvent(int id, short v);
 
@@ -199,8 +199,8 @@ extern "C" void PATH_postEvent(int id, short v);
  * Sends a music event to the song's Pathfinder players (PATH_postEvent(-1, v)), or parks it until they open.
  *
  * Does nothing while mHoldEvents is set unless force is. Without open streams (mStreamsOpen 0) the event is kept in
- * mPendingEvent (only when none is parked yet); cSongInstance_Update sends it with force after opening them. Reached from
- * cMusicSys's slot 3 (cMusicSys_SendMusicEvent).
+ * mPendingEvent (only when none is parked yet); cSongInstance::Update sends it with force after opening them. Reached from
+ * cMusicSys's slot 3 (cMusicSys::SendMusicEvent).
  *
  * @param musicEvent  the music event (the cMusicSys state code)
  * @param force  nonzero to send even while mHoldEvents is set
@@ -221,10 +221,10 @@ void cSongInstance::SendMusicEvent(int musicEvent, int force)
 extern "C" int PATH_setVolume(unsigned int mask, int val);
 
 //100%
-INCLUDE_ASM("sound/musicsys", cSongInstance_SetVolume);
+INCLUDE_ASM("sound/musicsys", SetVolume__13cSongInstancei);
 #ifdef SKIP_ASM
 /**
- * Sets the volume of the main path stream (0x11000001) with PATH_setVolume. cMusicSys_SetVolume calls it with a
+ * Sets the volume of the main path stream (0x11000001) with PATH_setVolume. cMusicSys::SetVolume calls it with a
  * volume such as 127.
  *
  * @param volume  the volume (0..0x7F)
@@ -251,7 +251,7 @@ void cSongInstance::SetPlayPosition(int position)
 #endif
 
 //100%
-INCLUDE_ASM("sound/musicsys", cSongInstance_SetLowPass);
+INCLUDE_ASM("sound/musicsys", SetLowPass__13cSongInstancei);
 #ifdef SKIP_ASM
 /**
  * Sets the low-pass cutoff of the song's main stream (SNDSTRM_setLowPass), clamped to 0..0xFFFF, when it changed.
@@ -281,24 +281,24 @@ void cSongInstance::SetLowPass(int lowPass)
 #endif
 
 //100%
-INCLUDE_ASM("sound/musicsys", cSongInstance_Update);
+INCLUDE_ASM("sound/musicsys", Update__13cSongInstancei);
 #ifdef SKIP_ASM
-extern "C" bool cMusicSys_IsMPFLoaded(cMusicSys* self, int force);
+extern "C" bool IsMPFLoaded__9cMusicSysi(cMusicSys* self, int force);
 
 
 /**
  * Updates a song: opens its Pathfinder streams once the MPF file is loaded, then keeps the low-pass and volume set.
  *
- * While the streams are closed (mStreamsOpen 0) it waits for the MPF load (cMusicSys_IsMPFLoaded, unless force), sets
+ * While the streams are closed (mStreamsOpen 0) it waits for the MPF load (cMusicSys::IsMPFLoaded, unless force), sets
  * mStreamsOpen, passes cMusicSys::mMPFFile to Pathfinder (func_003D2350) and opens the main path stream
  * "<mPath><mMusData>" (func_003D25F0(0x11000001, .., 500, &mPlayOpts, 2, 150, mpPathfinderStream, 0x37000)) and, with
  * loop banks, the overlay "<mPath><mBankData[0]>" (0x11000002, 10 requests, the 0x6A400-byte mpPathfinderOverlay
- * buffer); a parked event (mPendingEvent) is then sent with force (cSongInstance_SendMusicEvent).
+ * buffer); a parked event (mPendingEvent) is then sent with force (cSongInstance::SendMusicEvent).
  *
- * Once open it applies the song's mLowPass (cSongInstance_SetLowPass) and, unless fading out (mFadingOut) or mVolumeEnabled is 0,
+ * Once open it applies the song's mLowPass (cSongInstance::SetLowPass) and, unless fading out (mFadingOut) or mVolumeEnabled is 0,
  * sets the stream volume (SNDSTRM_setVolume) to base volume (mBaseVolume) x mPathlevel / 100 x the volume control
  * (mpVolumeControl, when set) x gMusicScaling, clamped to 0..127. Called by the constructor with force and by
- * cMusicSys_UpdateSong.
+ * cMusicSys::UpdateSong.
  *
  * @param mon  the cSongInstance
  * @param force  nonzero to open the streams without waiting for the async MPF load
@@ -351,7 +351,7 @@ void cSongInstance::Update(int force)
 #endif
 
 //100%
-INCLUDE_ASM("sound/musicsys", cSongInstance_SetOverlayLevel);
+INCLUDE_ASM("sound/musicsys", SetOverlayLevel__13cSongInstanceSc);
 #ifdef SKIP_ASM
 /**
  * Sets the song overlay's level (PATH_setLevel(0x11000002, v), 0..100) when mVolumeEnabled is set.
@@ -367,12 +367,12 @@ void cSongInstance::SetOverlayLevel(signed char levelPercent)
 #endif
 
 //100%
-INCLUDE_ASM("sound/musicsys", cSongInstance_FadeOut);
+INCLUDE_ASM("sound/musicsys", FadeOut__13cSongInstancef);
 #ifdef SKIP_ASM
 /**
  * Fades the song's main stream out to 0 over t seconds (SNDSTRM_fadeVolume) and marks it fading (mFadingOut = 1).
  *
- * The fade runs inside the critical section, only when the stream has a handle; cSongInstance_Update stops applying the volume
+ * The fade runs inside the critical section, only when the stream has a handle; cSongInstance::Update stops applying the volume
  * once mFadingOut is set.
  *
  * @param fadeSeconds  the fade time in seconds
@@ -390,7 +390,7 @@ void cSongInstance::FadeOut(float fadeSeconds)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/musicsys", cSongInstance_GetStreamHandle);
+INCLUDE_ASM("sound/musicsys", GetStreamHandle__13cSongInstance);
 #ifdef SKIP_ASM
 /**
  * Returns the song's main stream handle: the first word of the Pathfinder slot playing 0x11000001, or -1.
@@ -410,12 +410,12 @@ int cSongInstance::GetStreamHandle()
 #endif
 
 //100%
-INCLUDE_ASM("sound/musicsys", cSongInstance_GetRandomLoopBank);
+INCLUDE_ASM("sound/musicsys", GetRandomLoopBank__13cSongInstance);
 #ifdef SKIP_ASM
 /**
- * Returns a random loop-bank index for the song: cSoundSys_SndRand() modulo its config's mNumBankData.
+ * Returns a random loop-bank index for the song: cSoundSys::SndRand() modulo its config's mNumBankData.
  *
- * cMusicSys_LoadRandomLoopBank uses it to pick the overlay bank.
+ * cMusicSys::LoadRandomLoopBank uses it to pick the overlay bank.
  *
  * @return the bank index
  */
@@ -426,12 +426,12 @@ int cSongInstance::GetRandomLoopBank()
 #endif
 
 //100%
-INCLUDE_ASM("sound/musicsys", cSongInstance_GetRandomPhraseStart);
+INCLUDE_ASM("sound/musicsys", GetRandomPhraseStart__13cSongInstance);
 #ifdef SKIP_ASM
 /**
  * Returns a random phrase start for the song: (SndRand % (mPhrasesPerBank - 1)) x mPhraseAlign.
  *
- * Used as mData1 of the beat-synchronised overlay callback armed by cMusicSys_ArmBeatCallback.
+ * Used as mData1 of the beat-synchronised overlay callback armed by cMusicSys::ArmBeatCallback.
  *
  * @return the phrase start
  */
@@ -444,14 +444,14 @@ int cSongInstance::GetRandomPhraseStart()
 }
 #endif
 //100%
-INCLUDE_ASM("sound/musicsys", cSongInstance_GetPathStatus);
+INCLUDE_ASM("sound/musicsys", GetPathStatus__13cSongInstance);
 #ifdef SKIP_ASM
 extern "C" void PATH_status(int, void*);
 
 /**
  * Returns word 9 of the main path stream's status (PATH_status(0x11000001)).
  *
- * cSSXAudio_PostMusicRequest treats -1 as no playing stream.
+ * cSSXAudio::PostMusicRequest treats -1 as no playing stream.
  *
  * @return the status word
  */
@@ -464,7 +464,7 @@ int cSongInstance::GetPathStatus()
 #endif
 
 //100%
-INCLUDE_ASM("sound/musicsys", cSongInstance_GetStreamStatus);
+INCLUDE_ASM("sound/musicsys", GetStreamStatus__13cSongInstancePv);
 #ifdef SKIP_ASM
 /**
  * Reads the main stream's status (SNDSTRM_status) into out, or returns -1 when the song has no stream handle.
@@ -480,7 +480,7 @@ int cSongInstance::GetStreamStatus(void* out)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/musicsys", cSongInstance_GetRequestStatus);
+INCLUDE_ASM("sound/musicsys", GetRequestStatus__13cSongInstancePv);
 #ifdef SKIP_ASM
 struct sBmInfo {
     int a;
@@ -492,7 +492,7 @@ struct sBmInfo {
 /**
  * Reads the status of the song stream's current request (SNDSTRM_requeststatus) into the given buffer.
  *
- * Gets the stream status first (cSongInstance_GetStreamStatus) and uses its second word as the request handle.
+ * Gets the stream status first (cSongInstance::GetStreamStatus) and uses its second word as the request handle.
  *
  * @param requestStatus  receives the request status (type, position, length, ...)
  */
@@ -505,12 +505,12 @@ void cSongInstance::GetRequestStatus(void* requestStatus)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/musicsys", cSongInstance_GetPlayPosition);
+INCLUDE_ASM("sound/musicsys", GetPlayPosition__13cSongInstance);
 #ifdef SKIP_ASM
 /**
  * Returns the song's play position in ms: the current request's position while it plays (kSNDREQUEST_Playing), else 0.
  *
- * Reads the request status through cSongInstance_GetRequestStatus.
+ * Reads the request status through cSongInstance::GetRequestStatus.
  *
  * @return the position
  */
@@ -526,13 +526,13 @@ float cSongInstance::GetPlayPosition()
 #endif
 
 //100%
-INCLUDE_ASM("sound/musicsys", cSongInstance_GetTimeToEnd);
+INCLUDE_ASM("sound/musicsys", GetTimeToEnd__13cSongInstance);
 #ifdef SKIP_ASM
-extern "C" float cSongInstance_GetBarLength(cSongInstance* self);
+extern "C" float GetBarLength__13cSongInstance(cSongInstance* self);
 
 /**
  * Returns the current request's length while it plays (kSNDREQUEST_Playing), otherwise one bar's length
- * (cSongInstance_GetBarLength).
+ * (cSongInstance::GetBarLength).
  *
  * @return the length in ms
  */
@@ -548,7 +548,7 @@ float cSongInstance::GetTimeToEnd()
 #endif
 
 //100%
-INCLUDE_ASM("sound/musicsys", cSongInstance_GetBeatLength);
+INCLUDE_ASM("sound/musicsys", GetBeatLength__13cSongInstance);
 #ifdef SKIP_ASM
 /**
  * Returns the song's beat length in ms: 60 / mBPM x 1000.
@@ -563,10 +563,10 @@ float cSongInstance::GetBeatLength()
 #endif
 
 //100%
-INCLUDE_ASM("sound/musicsys", cSongInstance_GetBarLength);
+INCLUDE_ASM("sound/musicsys", GetBarLength__13cSongInstance);
 #ifdef SKIP_ASM
 /**
- * Returns the song's bar length in ms: beat length (cSongInstance_GetBeatLength) x mBeatsPerMeasure x mMeasuresPerBar.
+ * Returns the song's bar length in ms: beat length (cSongInstance::GetBeatLength) x mBeatsPerMeasure x mMeasuresPerBar.
  *
  * @return the bar length
  */
@@ -592,7 +592,7 @@ extern "C" void func_002B26F8(cSongInstance* song)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/musicsys", cSongInstance_GetTimeToNextBeat);
+INCLUDE_ASM("sound/musicsys", GetTimeToNextBeat__13cSongInstance);
 #ifdef SKIP_ASM
 /**
  * Returns the time to the song's next beat: beat length minus the position modulo the beat length (fmodf).
@@ -608,10 +608,10 @@ float cSongInstance::GetTimeToNextBeat()
 #endif
 
 //100%
-INCLUDE_ASM("sound/musicsys", cSongInstance_GetCurrentBeat);
+INCLUDE_ASM("sound/musicsys", GetCurrentBeat__13cSongInstance);
 #ifdef SKIP_ASM
 /**
- * Returns the song's current beat number: play position (cSongInstance_GetPlayPosition) / beat length (cSongInstance_GetBeatLength).
+ * Returns the song's current beat number: play position (cSongInstance::GetPlayPosition) / beat length (cSongInstance::GetBeatLength).
  *
  * @return the beat index
  */
@@ -621,7 +621,7 @@ int cSongInstance::GetCurrentBeat()
 }
 #endif
 //100%
-INCLUDE_ASM("sound/musicsys", cSongInstance_IsLoopBankReady);
+INCLUDE_ASM("sound/musicsys", IsLoopBankReady__13cSongInstanceP12cBankManager);
 #ifdef SKIP_ASM
 // Ready: a loop is waiting for its beat, or one plays from the song's bank.
 bool cSongInstance::IsLoopBankReady(cBankManager* bankManager)
@@ -636,7 +636,7 @@ bool cSongInstance::IsLoopBankReady(cBankManager* bankManager)
 #endif
 
 //100%
-INCLUDE_ASM("sound/musicsys", cSongInstance_ApplyDelay);
+INCLUDE_ASM("sound/musicsys", ApplyDelay__13cSongInstanceP9cMusicSys);
 #ifdef SKIP_ASM
 // Gives the sound that is being set up the song's echo. The configuration's level is not used.
 void cSongInstance::ApplyDelay(cMusicSys* music)
@@ -817,7 +817,7 @@ cMusicSys::~cMusicSys()
 #endif
 
 //100%
-INCLUDE_ASM("sound/musicsys", cMusicSys_PlaySong);
+INCLUDE_ASM("sound/musicsys", PlaySong__9cMusicSysPCciPfi);
 #ifdef SKIP_ASM
 void cMusicSys::PlaySong(const char* songName, int bankIndex, float* volumeControl, int syncLoad)
 {
@@ -829,7 +829,7 @@ void cMusicSys::PlaySong(const char* songName, int bankIndex, float* volumeContr
 #endif
 
 //100%
-INCLUDE_ASM("sound/musicsys", cMusicSys_StartSong);
+INCLUDE_ASM("sound/musicsys", StartSong__9cMusicSysPCcii);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // Starts a song by its name in music.inf, or without one the current song, with the options set before it. Likely
@@ -865,10 +865,10 @@ void cMusicSys::StartSong(const char* songName, int bankIndex, int syncLoad)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/musicsys", cMusicSys_PauseSong);
+INCLUDE_ASM("sound/musicsys", PauseSong__9cMusicSys);
 #ifdef SKIP_ASM
 /**
- * Pauses the current song (cSongInstance_Pause) when there is one.
+ * Pauses the current song (cSongInstance::Pause) when there is one.
  */
 void cMusicSys::PauseSong()
 {
@@ -880,10 +880,10 @@ void cMusicSys::PauseSong()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/musicsys", cMusicSys_ResumeSong);
+INCLUDE_ASM("sound/musicsys", ResumeSong__9cMusicSys);
 #ifdef SKIP_ASM
 /**
- * Resumes the current song (cSongInstance_Resume) when there is one.
+ * Resumes the current song (cSongInstance::Resume) when there is one.
  */
 void cMusicSys::ResumeSong()
 {
@@ -895,16 +895,16 @@ void cMusicSys::ResumeSong()
 #endif
 
 //100%
-INCLUDE_ASM("sound/musicsys", cMusicSys_StopSong);
+INCLUDE_ASM("sound/musicsys", StopSong__9cMusicSys);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
 /**
  * Stops the current song: cancels its callbacks, unloads its overlay bank and destroys it.
  *
- * Cancels its monitor callbacks cMusicSys_WaitLoopBankCallback, cMusicSys_OverlayBeatCallback and
- * cMusicSys_CheckLoopBankCallback (cMonitor_MONITOR_DestroyAll1), cancels and unloads bank mBankIndex
- * (cAsyncSys_ASYNCSYS_Cancel, cBankManager_BANK_UnLoad), resumes the song (cMusicSys_ResumeSong), clears mSongPlaying, destroys mCurrent
+ * Cancels its monitor callbacks cMusicSys::WaitLoopBankCallback, cMusicSys::OverlayBeatCallback and
+ * cMusicSys::CheckLoopBankCallback (cMonitor_MONITOR_DestroyAll1), cancels and unloads bank mBankIndex
+ * (cAsyncSys::ASYNCSYS_Cancel, cBankManager::BANK_UnLoad), resumes the song (cMusicSys::ResumeSong), clears mSongPlaying, destroys mCurrent
  * (cSongInstance::~cSongInstance with 3) and clears it.
  */
 void cMusicSys::StopSong()
@@ -924,10 +924,10 @@ void cMusicSys::StopSong()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/musicsys", cMusicSys_SendMusicEvent);
+INCLUDE_ASM("sound/musicsys", SendMusicEvent__9cMusicSysi);
 #ifdef SKIP_ASM
 /**
- * cMusicSys virtual slot 3: sends a music event to the current song (cSongInstance_SendMusicEvent, not forced) while playing.
+ * cMusicSys virtual slot 3: sends a music event to the current song (cSongInstance::SendMusicEvent, not forced) while playing.
  *
  * @param musicEvent  the music event
  */
@@ -943,7 +943,7 @@ void cMusicSys::SendMusicEvent(int musicEvent)
 #endif
 
 //100%
-INCLUDE_ASM("sound/musicsys", cMusicSys_SetMusicState);
+INCLUDE_ASM("sound/musicsys", SetMusicState__9cMusicSysi);
 #ifdef SKIP_ASM
 /**
  * cMusicSys virtual slot 4: changes the music state; calls virtual slot 3 and stores v in mMusicState when it differs.
@@ -966,10 +966,10 @@ int cMusicSys::SetMusicState(int musicState)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/musicsys", cMusicSys_SetVolume);
+INCLUDE_ASM("sound/musicsys", SetVolume__9cMusicSysi);
 #ifdef SKIP_ASM
 /**
- * Calls cSongInstance_SetVolume on the current song while playing.
+ * Calls cSongInstance::SetVolume on the current song while playing.
  *
  * @param volume  the volume (0..127)
  */
@@ -1006,7 +1006,7 @@ void cMusicSys::SetPlayPosition(int position)
 #endif
 
 //100%
-INCLUDE_ASM("sound/musicsys", cMusicSys_SetBaseVolume);
+INCLUDE_ASM("sound/musicsys", SetBaseVolume__9cMusicSysSc);
 #ifdef SKIP_ASM
 /**
  * Sets the current song's base volume (mBaseVolume) while a song is playing.
@@ -1025,10 +1025,10 @@ void cMusicSys::SetBaseVolume(signed char baseVol)
 #endif
 
 //100%
-INCLUDE_ASM("sound/musicsys", cMusicSys_SetVolumeEnabled);
+INCLUDE_ASM("sound/musicsys", SetVolumeEnabled__9cMusicSysi);
 #ifdef SKIP_ASM
 /**
- * Sets the current song's mVolumeEnabled, which cSongInstance_Update and cSongInstance_SetOverlayLevel need set to apply volume and level.
+ * Sets the current song's mVolumeEnabled, which cSongInstance::Update and cSongInstance::SetOverlayLevel need set to apply volume and level.
  *
  * @param enabled  the new value
  */
@@ -1042,10 +1042,10 @@ void cMusicSys::SetVolumeEnabled(int enabled)
 #endif
 
 //100%
-INCLUDE_ASM("sound/musicsys", cMusicSys_SetLowPass);
+INCLUDE_ASM("sound/musicsys", SetLowPass__9cMusicSysi);
 #ifdef SKIP_ASM
 /**
- * Sets the current song's low-pass cutoff (cSongInstance_SetLowPass) while a song is playing.
+ * Sets the current song's low-pass cutoff (cSongInstance::SetLowPass) while a song is playing.
  *
  * @param cutoff  the cutoff
  */
@@ -1061,10 +1061,10 @@ void cMusicSys::SetLowPass(int cutoff)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/musicsys", cMusicSys_SetOverlayLevel);
+INCLUDE_ASM("sound/musicsys", SetOverlayLevel__9cMusicSysSc);
 #ifdef SKIP_ASM
 /**
- * Sets the current song's overlay level (cSongInstance_SetOverlayLevel) while a song is playing.
+ * Sets the current song's overlay level (cSongInstance::SetOverlayLevel) while a song is playing.
  *
  * @param levelPercent  the level in percent
  */
@@ -1080,10 +1080,10 @@ void cMusicSys::SetOverlayLevel(signed char levelPercent)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/musicsys", cMusicSys_FadeOut);
+INCLUDE_ASM("sound/musicsys", FadeOut__9cMusicSysf);
 #ifdef SKIP_ASM
 /**
- * Fades the current song out over fadeTime seconds (cSongInstance_FadeOut) while a song is playing.
+ * Fades the current song out over fadeTime seconds (cSongInstance::FadeOut) while a song is playing.
  *
  * @param fadeTime  the fade time in seconds
  */
@@ -1099,14 +1099,14 @@ void cMusicSys::FadeOut(float fadeTime)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/musicsys", cMusicSys_FadeBaseVolume);
+INCLUDE_ASM("sound/musicsys", FadeBaseVolume__9cMusicSysScf);
 #ifdef SKIP_ASM
 /**
- * Starts a base-volume fade of the current song to target over duration seconds, stepped by cMusicSys_StepBaseVolumeFade.
+ * Starts a base-volume fade of the current song to target over duration seconds, stepped by cMusicSys::StepBaseVolumeFade.
  *
  * When the song's mBaseVolume differs it sets mFadeTarget = target, mFadeVolume = the current value and mFadeStep =
  * ((target - current) / 25) / duration (integer division first, so differences below 25 give no step) and arms
- * cMusicSys_StepBaseVolumeFade every 40 ms.
+ * cMusicSys::StepBaseVolumeFade every 40 ms.
  *
  * @param target  the target base volume
  * @param duration  the fade time in seconds
@@ -1126,13 +1126,13 @@ void cMusicSys::FadeBaseVolume(signed char target, float duration)
 }
 #endif
 //100%
-INCLUDE_ASM("sound/musicsys", cMusicSys_StepBaseVolumeFade);
+INCLUDE_ASM("sound/musicsys", StepBaseVolumeFade__9cMusicSys);
 #ifdef SKIP_ASM
 /**
- * Monitor callback stepping the base-volume fade started by cMusicSys_FadeBaseVolume (adds mFadeStep to mFadeVolume).
+ * Monitor callback stepping the base-volume fade started by cMusicSys::FadeBaseVolume (adds mFadeStep to mFadeVolume).
  *
  * Writes the new value to the current song's mBaseVolume and returns false while short of the target (mFadeTarget);
- * then writes the target and returns true. cMusicSys_FadeBaseVolume arms it.
+ * then writes the target and returns true. cMusicSys::FadeBaseVolume arms it.
  *
  * @return true when the fade is done, else false
  */
@@ -1153,7 +1153,7 @@ bool cMusicSys::StepBaseVolumeFade()
 #endif
 
 //100%
-INCLUDE_ASM("sound/musicsys", cMusicSys_ClearActiveSongs);
+INCLUDE_ASM("sound/musicsys", ClearActiveSongs__9cMusicSys);
 #ifdef SKIP_ASM
 /**
  * Empties the active song set: mActiveMap = 0, mNumActiveSongs = 0 and mCategoryCount cleared.
@@ -1169,7 +1169,7 @@ void cMusicSys::ClearActiveSongs()
 #endif
 
 //100%
-INCLUDE_ASM("sound/musicsys", cMusicSys_AddActiveSongByName);
+INCLUDE_ASM("sound/musicsys", AddActiveSongByName__9cMusicSysPCc);
 #ifdef SKIP_ASM
 int strstr_view(const char* a, const char* b) __asm__("strstr");
 
@@ -1201,7 +1201,7 @@ void cMusicSys::AddActiveSongByName(const char* name)
 #endif
 
 //100%
-INCLUDE_ASM("sound/musicsys", cMusicSys_AddActiveSong);
+INCLUDE_ASM("sound/musicsys", AddActiveSong__9cMusicSysi);
 #ifdef SKIP_ASM
 /**
  * Adds song idx to the active set: sets its mActiveMap bit, counts it and its categories (at most 64).
@@ -1228,7 +1228,7 @@ INCLUDE_ASM("sound/musicsys", func_002B4060__FPv);
 /**
  * Does nothing: an empty cMusicSys step that runs after the active-song list has been rebuilt.
  *
- * cMusicSys_SetActiveSongs calls it after setting songs from a mask, and the play-list selection in ssxAudio after loading a
+ * cMusicSys::SetActiveSongs calls it after setting songs from a mask, and the play-list selection in ssxAudio after loading a
  * list's SONG entries; the body is empty in this build.
  */
 void func_002B4060(void* self)
@@ -1237,7 +1237,7 @@ void func_002B4060(void* self)
 #endif
 
 //100%
-INCLUDE_ASM("sound/musicsys", cMusicSys_getActiveMap);
+INCLUDE_ASM("sound/musicsys", getActiveMap__9cMusicSys);
 #ifdef SKIP_ASM
 /**
  * Returns the music system's active-song mask, mActiveMap (bit n set for each active song n).
@@ -1252,10 +1252,10 @@ tSongMaskS cMusicSys::getActiveMap()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/musicsys", cMusicSys_SetActiveSongs);
+INCLUDE_ASM("sound/musicsys", SetActiveSongs__9cMusicSysUl);
 #ifdef SKIP_ASM
 /**
- * Sets the active songs from a mask over the first mNumFESongs songs (cMusicSys_ClearActiveSongs, then cMusicSys_AddActiveSong).
+ * Sets the active songs from a mask over the first mNumFESongs songs (cMusicSys::ClearActiveSongs, then cMusicSys::AddActiveSong).
  *
  * Ends with the empty func_002B4060.
  *
@@ -1276,7 +1276,7 @@ void cMusicSys::SetActiveSongs(tSongMask mask)
 #endif
 
 //100%
-INCLUDE_ASM("sound/musicsys", cMusicSys_GetSongTitle);
+INCLUDE_ASM("sound/musicsys", GetSongTitle__9cMusicSysi);
 #ifdef SKIP_ASM
 /**
  * Returns song i's title (mTitle[i]); i < 0 means the current song; 0 when there is none.
@@ -1297,7 +1297,7 @@ char* cMusicSys::GetSongTitle(int i)
 #endif
 
 //100%
-INCLUDE_ASM("sound/musicsys", cMusicSys_GetSongArtist);
+INCLUDE_ASM("sound/musicsys", GetSongArtist__9cMusicSysi);
 #ifdef SKIP_ASM
 /**
  * Returns song i's artist (mArtist[i]); i < 0 means the current song; 0 when there is none.
@@ -1318,7 +1318,7 @@ char* cMusicSys::GetSongArtist(int i)
 #endif
 
 //100%
-INCLUDE_ASM("sound/musicsys", cMusicSys_GetSongAlbum);
+INCLUDE_ASM("sound/musicsys", GetSongAlbum__9cMusicSysi);
 #ifdef SKIP_ASM
 /**
  * Returns song i's album (mAlbum[i]); i < 0 means the current song; 0 when there is none.
@@ -1339,7 +1339,7 @@ char* cMusicSys::GetSongAlbum(int i)
 #endif
 
 //100%
-INCLUDE_ASM("sound/musicsys", cMusicSys_SelectActiveSong);
+INCLUDE_ASM("sound/musicsys", SelectActiveSong__9cMusicSysi);
 #ifdef SKIP_ASM
 /**
  * Resets mCurrentSongNum to -1 and advances to the next active song n + 1 times (NextActiveSong, unfiltered).
@@ -1356,7 +1356,7 @@ void cMusicSys::SelectActiveSong(int n)
 }
 #endif
 //100%
-INCLUDE_ASM("sound/musicsys", cMusicSys_PrevActiveSong);
+INCLUDE_ASM("sound/musicsys", PrevActiveSong__9cMusicSysii);
 #ifdef SKIP_ASM
 /**
  * Moves mCurrentSongNum back to the previous active song (wrapping), optionally within category kind.
@@ -1385,12 +1385,12 @@ void cMusicSys::PrevActiveSong(int filter, int kind)
 #endif
 
 //100%
-INCLUDE_ASM("sound/musicsys", cMusicSys_NextActiveSong);
+INCLUDE_ASM("sound/musicsys", NextActiveSong__9cMusicSysii);
 #ifdef SKIP_ASM
 /**
  * Moves mCurrentSongNum on to the next active song (wrapping), optionally within category kind.
  *
- * The category applies only when filter is set and mCategoryCount[kind] is nonzero. cSSXAudio_PickRandomSong uses it to pick a
+ * The category applies only when filter is set and mCategoryCount[kind] is nonzero. cSSXAudio::PickRandomSong uses it to pick a
  * song.
  *
  * @param filter  nonzero to stay within the category
@@ -1415,12 +1415,12 @@ void cMusicSys::NextActiveSong(int filter, int kind)
 #endif
 
 //100%
-INCLUDE_ASM("sound/musicsys", cMusicSys_UpdateSong);
+INCLUDE_ASM("sound/musicsys", UpdateSong__9cMusicSys);
 #ifdef SKIP_ASM
-extern "C" void cMusicSys_StartOverlay(void*);
+extern "C" void StartOverlay__9cMusicSys(void*);
 
 /**
- * Updates the current song (cSongInstance_Update without force) and starts its overlay (cMusicSys_StartOverlay) when mOverlayRequested
+ * Updates the current song (cSongInstance::Update without force) and starts its overlay (cMusicSys::StartOverlay) when mOverlayRequested
  * is set.
  */
 void cMusicSys::UpdateSong()
@@ -1436,13 +1436,13 @@ void cMusicSys::UpdateSong()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/musicsys", cMusicSys_LoadRandomLoopBank);
+INCLUDE_ASM("sound/musicsys", LoadRandomLoopBank__9cMusicSys);
 #ifdef SKIP_ASM
 /**
- * Loads a random loop bank of the current song into its cBankManager bank (cBankManager_BANK_AsyncLoad) and sets
+ * Loads a random loop bank of the current song into its cBankManager bank (cBankManager::BANK_AsyncLoad) and sets
  * mLoopBankState to 1.
  *
- * Only when the song has loop banks; the file is "<mPath><mBankData[n]>" with n from cSongInstance_GetRandomLoopBank.
+ * Only when the song has loop banks; the file is "<mPath><mBankData[n]>" with n from cSongInstance::GetRandomLoopBank.
  */
 void cMusicSys::LoadRandomLoopBank()
 {
@@ -1462,10 +1462,10 @@ void cMusicSys::LoadRandomLoopBank()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/musicsys", cMusicSys_ArmOverlay);
+INCLUDE_ASM("sound/musicsys", ArmOverlay__9cMusicSys);
 #ifdef SKIP_ASM
 /**
- * Arms the callback cMusicSys_WaitLoopBankCallback at once and sets mOverlayArmed, when the current song's
+ * Arms the callback cMusicSys::WaitLoopBankCallback at once and sets mOverlayArmed, when the current song's
  * mOverlayArmed is 0.
  */
 void cMusicSys::ArmOverlay()
@@ -1479,14 +1479,14 @@ void cMusicSys::ArmOverlay()
 }
 #endif
 //100%
-INCLUDE_ASM("sound/musicsys", cMusicSys_CancelOverlay);
+INCLUDE_ASM("sound/musicsys", CancelOverlay__9cMusicSys);
 #ifdef SKIP_ASM
-extern "C" void cMusicSys_ClearOverlayArmed(cMusicSys* self);
+extern "C" void ClearOverlayArmed__9cMusicSys(cMusicSys* self);
 
 /**
- * Cancels the song's callbacks cMusicSys_WaitLoopBankCallback and cMusicSys_OverlayBeatCallback
+ * Cancels the song's callbacks cMusicSys::WaitLoopBankCallback and cMusicSys::OverlayBeatCallback
  * (cMonitor_MONITOR_DestroyAll1) and clears mOverlayArmed
- * (cMusicSys_ClearOverlayArmed).
+ * (cMusicSys::ClearOverlayArmed).
  *
  * Only when there is a current song.
  */
@@ -1500,12 +1500,12 @@ void cMusicSys::CancelOverlay()
 }
 #endif
 //100%
-INCLUDE_ASM("sound/musicsys", cMusicSys_OverlayBeatCallback);
+INCLUDE_ASM("sound/musicsys", OverlayBeatCallback__9cMusicSysP16cMonitorInstance);
 #ifdef SKIP_ASM
 /**
  * Monitor callback: hands the beat cue to PlayLoopBeat (cMusicSys's virtual slot 1).
  *
- * On gSSXAudio that is cSSXAudio_PlayLoopBeat, which plays the next loop-bank phrase.
+ * On gSSXAudio that is cSSXAudio::PlayLoopBeat, which plays the next loop-bank phrase.
  *
  * @param cue  the monitor instance that fired
  */
@@ -1515,13 +1515,13 @@ void cMusicSys::OverlayBeatCallback(cMonitorInstance* cue)
 }
 #endif
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/musicsys", cMusicSys_ArmBeatCallback);
+INCLUDE_ASM("sound/musicsys", ArmBeatCallback__9cMusicSysP13cSongInstance);
 #ifdef SKIP_ASM
 /**
- * Arms the beat-synchronised overlay callback (cMusicSys_OverlayBeatCallback) for the song ent.
+ * Arms the beat-synchronised overlay callback (cMusicSys::OverlayBeatCallback) for the song ent.
  *
- * The delay is the time to the next beat (cSongInstance_GetTimeToNextBeat); mPtr = mCurrent, mData1 = a random phrase start
- * (cSongInstance_GetRandomPhraseStart), mData2 = the next beat (cSongInstance_GetCurrentBeat + 1), mData3 = the beat length (cSongInstance_GetBeatLength). Only when
+ * The delay is the time to the next beat (cSongInstance::GetTimeToNextBeat); mPtr = mCurrent, mData1 = a random phrase start
+ * (cSongInstance::GetRandomPhraseStart), mData2 = the next beat (cSongInstance::GetCurrentBeat + 1), mData3 = the beat length (cSongInstance::GetBeatLength). Only when
  * there is a current song.
  *
  * @param ent  the cSongInstance to time against
@@ -1541,7 +1541,7 @@ void cMusicSys::ArmBeatCallback(cSongInstance* ent)
 #endif
 
 //100%
-INCLUDE_ASM("sound/musicsys", cMusicSys_StartOverlay);
+INCLUDE_ASM("sound/musicsys", StartOverlay__9cMusicSys);
 #ifdef SKIP_ASM
 static inline int cMusicSys_StartOverlay_ready(cBankInstance* e)
 {
@@ -1552,7 +1552,7 @@ static inline int cMusicSys_StartOverlay_ready(cBankInstance* e)
  * Starts the current song's overlay once its loop bank is loaded; returns whether the overlay is running.
  *
  * Sets mOverlayArmed. With mLoopBankState == 1 and the bank record in state 1 it passes the bank handle to the overlay
- * stream (PATH_requestPart(0x11000002, 0, handle)) and sets mLoopBankState = 2. Called by cMusicSys_UpdateSong and the audio
+ * stream (PATH_requestPart(0x11000002, 0, handle)) and sets mLoopBankState = 2. Called by cMusicSys::UpdateSong and the audio
  * update.
  *
  * @return 1 when started or already running, 0 otherwise (also without a song)
@@ -1582,10 +1582,10 @@ int cMusicSys::StartOverlay()
 #endif
 
 //100%
-INCLUDE_ASM("sound/musicsys", cMusicSys_RequestOverlay);
+INCLUDE_ASM("sound/musicsys", RequestOverlay__9cMusicSys);
 #ifdef SKIP_ASM
 /**
- * Sets the current song's mOverlayRequested, so cMusicSys_UpdateSong starts its overlay.
+ * Sets the current song's mOverlayRequested, so cMusicSys::UpdateSong starts its overlay.
  */
 void cMusicSys::RequestOverlay()
 {
@@ -1597,7 +1597,7 @@ void cMusicSys::RequestOverlay()
 #endif
 
 //100%
-INCLUDE_ASM("sound/musicsys", cMusicSys_IsOverlayArmed);
+INCLUDE_ASM("sound/musicsys", IsOverlayArmed__9cMusicSys);
 #ifdef SKIP_ASM
 /**
  * Returns the current song's mOverlayArmed (set while its overlay is armed), or 0 without a song.
@@ -1615,7 +1615,7 @@ int cMusicSys::IsOverlayArmed()
 #endif
 
 //100%
-INCLUDE_ASM("sound/musicsys", cMusicSys_ClearOverlayArmed);
+INCLUDE_ASM("sound/musicsys", ClearOverlayArmed__9cMusicSys);
 #ifdef SKIP_ASM
 /**
  * Clears the current song's mOverlayArmed when there is a song.
@@ -1630,7 +1630,7 @@ void cMusicSys::ClearOverlayArmed()
 #endif
 
 //100%
-INCLUDE_ASM("sound/musicsys", cMusicSys_GetBaseVolume);
+INCLUDE_ASM("sound/musicsys", GetBaseVolume__9cMusicSys);
 #ifdef SKIP_ASM
 /**
  * Returns the current song's base volume (mBaseVolume), or 0 without a song.
@@ -1647,12 +1647,12 @@ int cMusicSys::GetBaseVolume()
 }
 #endif
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/musicsys", cMusicSys_WaitLoopBankCallback);
+INCLUDE_ASM("sound/musicsys", WaitLoopBankCallback__9cMusicSys);
 #ifdef SKIP_ASM
 /**
  * Monitor callback waiting for the song's loop bank: arms the beat callback once it is loaded.
  *
- * By the bank record's mBankStatus: USED arms cMusicSys_ArmBeatCallback and returns true; LOADING returns false (call again); EMPTY
+ * By the bank record's mBankStatus: USED arms cMusicSys::ArmBeatCallback and returns true; LOADING returns false (call again); EMPTY
  * and others return true.
  *
  * @return true when done, false to be called again
@@ -1676,7 +1676,7 @@ bool cMusicSys::WaitLoopBankCallback()
 }
 #endif
 //100%
-INCLUDE_ASM("sound/musicsys", cMusicSys_CheckLoopBankCallback);
+INCLUDE_ASM("sound/musicsys", CheckLoopBankCallback__9cMusicSys);
 #ifdef SKIP_ASM
 // Called until nothing plays from the song's bank any more, which is when the next loop may be armed.
 bool cMusicSys::CheckLoopBankCallback()
@@ -1691,7 +1691,7 @@ bool cMusicSys::CheckLoopBankCallback()
 #endif
 
 //100%
-INCLUDE_ASM("sound/musicsys", cSongInstance_GetDuckToLoops__FPv);
+INCLUDE_ASM("sound/musicsys", GetDuckToLoops__13cSongInstance);
 #ifdef SKIP_ASM
 /**
  * Returns a song's mDuckToLoops (from its cSongConfiguration).
@@ -1705,7 +1705,7 @@ int cSongInstance::GetDuckToLoops()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/musicsys", cMusicSys_GetDuckToLoops);
+INCLUDE_ASM("sound/musicsys", GetDuckToLoops__9cMusicSys);
 #ifdef SKIP_ASM
 /**
  * Returns the current song's mDuckToLoops while a song is playing, otherwise 1.
@@ -1725,7 +1725,7 @@ int cMusicSys::GetDuckToLoops()
 #endif
 
 //100%
-INCLUDE_ASM("sound/musicsys", cSongInstance_GetSedValue);
+INCLUDE_ASM("sound/musicsys", GetSedValue__13cSongInstance);
 #ifdef SKIP_ASM
 /**
  * Returns a song's mSedValue (from its cSongConfiguration).
@@ -1738,7 +1738,7 @@ int cSongInstance::GetSedValue()
 }
 #endif
 //100%
-INCLUDE_ASM("sound/musicsys", cMusicSys_GetSedValue);
+INCLUDE_ASM("sound/musicsys", GetSedValue__9cMusicSys);
 #ifdef SKIP_ASM
 /**
  * Returns the current song's mSedValue while a song is playing, otherwise -1.
@@ -1758,7 +1758,7 @@ int cMusicSys::GetSedValue()
 #endif
 
 //100%
-INCLUDE_ASM("sound/musicsys", cMusicSys_GetCurrentSongSedValue__FPv);
+INCLUDE_ASM("sound/musicsys", GetCurrentSongSedValue__9cMusicSys);
 #ifdef SKIP_ASM
 /**
  * Returns mSedValue of the song configuration at mCurrentSongNum (no playing song needed).
@@ -1773,10 +1773,10 @@ int cMusicSys::GetCurrentSongSedValue()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/musicsys", cMusicSys_GetTimeToNextBeat);
+INCLUDE_ASM("sound/musicsys", GetTimeToNextBeat__9cMusicSys);
 #ifdef SKIP_ASM
 /**
- * Returns the time to the current song's next beat (cSongInstance_GetTimeToNextBeat, in the critical section), or 0 when idle.
+ * Returns the time to the current song's next beat (cSongInstance::GetTimeToNextBeat, in the critical section), or 0 when idle.
  *
  * The script engine's beat timer reads it.
  *
@@ -1795,7 +1795,7 @@ float cMusicSys::GetTimeToNextBeat()
 #endif
 
 //100%
-INCLUDE_ASM("sound/musicsys", cMusicSys_PreviewSong);
+INCLUDE_ASM("sound/musicsys", PreviewSong__9cMusicSysi);
 #ifdef SKIP_ASM
 /**
  * Previews song i: sends its mPreview value as a music event (SendMusicEvent, slot 3) when that is >= 0.
@@ -1816,7 +1816,7 @@ void cMusicSys::PreviewSong(int i)
 #endif
 
 //100%
-INCLUDE_ASM("sound/musicsys", cMusicSys_SetSongTag);
+INCLUDE_ASM("sound/musicsys", SetSongTag__9cMusicSysi);
 #ifdef SKIP_ASM
 /**
  * Sets the current song's tag (mSongTag) while a song is playing.
@@ -1837,7 +1837,7 @@ void cMusicSys::SetSongTag(int songTag)
 #endif
 
 //100%
-INCLUDE_ASM("sound/musicsys", cMusicSys_GetSongTag);
+INCLUDE_ASM("sound/musicsys", GetSongTag__9cMusicSys);
 #ifdef SKIP_ASM
 /**
  * Returns the current song's tag (mSongTag) while a song is playing, otherwise -1.
@@ -1857,10 +1857,10 @@ int cMusicSys::GetSongTag()
 #endif
 
 //100%
-INCLUDE_ASM("sound/musicsys", cMusicSys_SetHoldEvents);
+INCLUDE_ASM("sound/musicsys", SetHoldEvents__9cMusicSysi);
 #ifdef SKIP_ASM
 /**
- * Sets the current song's mHoldEvents, which makes cSongInstance_SendMusicEvent ignore unforced music events.
+ * Sets the current song's mHoldEvents, which makes cSongInstance::SendMusicEvent ignore unforced music events.
  *
  * @param holdEvents  the new value
  */
@@ -1874,7 +1874,7 @@ void cMusicSys::SetHoldEvents(int holdEvents)
 #endif
 
 //100%
-INCLUDE_ASM("sound/musicsys", cMusicSys_LoadMPFFile);
+INCLUDE_ASM("sound/musicsys", LoadMPFFile__9cMusicSysPvi);
 #ifdef SKIP_ASM
 void ASYNCFILE_cancel_view(void* f) __asm__("ASYNCFILE_cancel");
 void ASYNCFILE_release_view(void* f, int a, int b) __asm__("ASYNCFILE_release");
@@ -1904,7 +1904,7 @@ void cMusicSys::LoadMPFFile(void* name, int sync)
 #endif
 
 //100%
-INCLUDE_ASM("sound/musicsys", cMusicSys_IsMPFLoaded);
+INCLUDE_ASM("sound/musicsys", IsMPFLoaded__9cMusicSysi);
 #ifdef SKIP_ASM
 int ASYNCFILE_getstatus_view(void*) __asm__("ASYNCFILE_getstatus");
 
@@ -1929,12 +1929,12 @@ bool cMusicSys::IsMPFLoaded(int force)
 #endif
 
 //100%
-INCLUDE_ASM("sound/musicsys", cMusicSys_GetMPFFile__FPv);
+INCLUDE_ASM("sound/musicsys", GetMPFFile__9cMusicSys);
 #ifdef SKIP_ASM
 /**
  * Returns mMPFFile, the music system's MPF data buffer.
  *
- * Only cSongInstance_Update calls it, on gMusicSys, once the MPF load has finished.
+ * Only cSongInstance::Update calls it, on gMusicSys, once the MPF load has finished.
  *
  * @return mMPFFile
  */
@@ -1945,7 +1945,7 @@ char* cMusicSys::GetMPFFile()
 #endif
 
 //100%
-INCLUDE_ASM("sound/musicsys", cMusicSys_IsCurrentSongActive);
+INCLUDE_ASM("sound/musicsys", IsCurrentSongActive__9cMusicSys);
 #ifdef SKIP_ASM
 /**
  * Returns whether the song at mCurrentSongNum is active (its bit in mActiveMap).

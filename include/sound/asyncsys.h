@@ -8,7 +8,7 @@
 // OnAsyncMainMemSize / OnEndAsyncLoad, which cBankManager overrides (cBankManager is the only cAsyncSys: its primary
 // base at offset 0, sound/bankmanager.h). EA source d:/ssx/code/source/sound/asyncsys.cpp (the July 2003 preview's
 // assert strings "mpBuffer == NULL", "AsyncSysBuffer", "Size < mBufferSize", "mMemType.Peek() == ..."); retail
-// methods: cAsyncSys_cAsyncSys / _$_9cAsyncSys / cAsyncSys_DoCancel (0x289DF0..0x28A1E8, in the splat unit
+// methods: cAsyncSys::cAsyncSys / _$_9cAsyncSys / cAsyncSys::DoCancel (0x289DF0..0x28A1E8, in the splat unit
 // sound/asyncsys), ASYNCSYS_Init .. ASYNCSYS_OnCurAsyncMainMemAlloc (sound/asyncsys) and the out-of-line inlines
 // ASYNCSYS_Busy / GetCurrOperationUserHandle / CancelCurrent / CancelAll (bx/seg_1BA100).
 //
@@ -22,7 +22,7 @@
 //
 // A real C++ class (`#pragma interface`: no unit emits its vtable; the equate after the class binds g++'s name to the
 // retail table). cBankManager (sound/bankmanager.h) is still a flat layout that repeats these fields. Evidence tags:
-//   [R] retail constructor cAsyncSys_cAsyncSys (four operator new[](0x18, "CircFIFOBuff") buffers) and destructor;
+//   [R] retail constructor cAsyncSys::cAsyncSys (four operator new[](0x18, "CircFIFOBuff") buffers) and destructor;
 //   [P] the July 2003 preview's out-of-line inlines (ASYNCSYS_Busy, ASYNCSYS_GetCurrOperationUserHandle), carried to
 //       retail by tools/layout_xlate.py (every observed offset unchanged);
 //   [O] SSX On Tour's DWARF (class cAsyncSys 0x1D8; class cCircBuffer 0x10);
@@ -35,7 +35,7 @@
 // Where a sound bank's data lives (cAsyncSys::mMemType's entries, cBankInstance::mAllocLocation). [O] On Tour's enum
 // eSoundMemLocation, names and values (ASYNCSYS_QueueLoad's memType; the preview asserts "mMemType.Peek() ==
 // keSoundMemLocation_Dynamic"). [U] ASYNCSYS_StartLoad loads 0 and 2 into the shared buffer and asks the owner for
-// main memory for 1; cBankInstance_SyncLoad loads 2 with sound-memory flags 0x100, 1 into the instance's main memory.
+// main memory for 1; cBankInstance::SyncLoad loads 2 with sound-memory flags 0x100, 1 into the instance's main memory.
 enum eSoundMemLocation {
     keSoundMemLocation_Dynamic = 0, keSoundMemLocation_Main = 1, keSoundMemLocation_Sound = 2
 };
@@ -132,7 +132,7 @@ struct cAsyncSys {
     // 0x1D4: g++ 2.95's vptr ([R] cAsyncSys_vtbl in the ctor / dtor; cBankManager_vtbl (0x483AD8) in the
     //        cBankManager); DoCancel / ASYNCSYS_Update call slots 2..5 through it
 
-    cAsyncSys() __asm__("cAsyncSys_cAsyncSys");
+    cAsyncSys();
 
     // The virtuals in cAsyncSys_vtbl's slot order: slot 1 the dtor, slots 2..5 the load hooks (pure here; [R]
     // cBankManager_vtbl's overrides cBankManager_ASYNCSYS_On*; [O] On Tour's names).
@@ -143,20 +143,18 @@ struct cAsyncSys {
     virtual void ASYNCSYS_OnEndAsyncLoad(int userHandle, int soundHandle, eAsyncSysEndState endState, char* pFilename,
                                          void* pBuffer, int dataSize) = 0;               // 5
 
-    // Methods bound to their retail symbols by asm labels.
-    int ASYNCSYS_Busy() __asm__("cAsyncSys_ASYNCSYS_Busy");
-    int ASYNCSYS_GetCurrOperationUserHandle() __asm__("cAsyncSys_ASYNCSYS_GetCurrOperationUserHandle");
-    void ASYNCSYS_CancelCurrent() __asm__("cAsyncSys_ASYNCSYS_CancelCurrent");
-    void ASYNCSYS_CancelAll() __asm__("cAsyncSys_ASYNCSYS_CancelAll");
-    void ASYNCSYS_Init(int x, int flags) __asm__("cAsyncSys_ASYNCSYS_Init__FP9cAsyncSysUi");
-    void ASYNCSYS_DeInit() __asm__("cAsyncSys_ASYNCSYS_DeInit");
-    void ASYNCSYS_StartLoad() __asm__("cAsyncSys_ASYNCSYS_StartLoad");
-    void ASYNCSYS_QueueLoad(int bankId, const char* name, int memType, int memFlags)
-        __asm__("cAsyncSys_ASYNCSYS_QueueLoad");
-    void ASYNCSYS_Cancel(int id) __asm__("cAsyncSys_ASYNCSYS_Cancel");
-    void ASYNCSYS_Update() __asm__("cAsyncSys_ASYNCSYS_Update");
-    void ASYNCSYS_OnCurAsyncMainMemAlloc(int size) __asm__("cAsyncSys_ASYNCSYS_OnCurAsyncMainMemAlloc");
-    void DoCancel(bool flush) __asm__("cAsyncSys_DoCancel");
+    int ASYNCSYS_Busy();
+    int ASYNCSYS_GetCurrOperationUserHandle();
+    void ASYNCSYS_CancelCurrent();
+    void ASYNCSYS_CancelAll();
+    void ASYNCSYS_Init(int x, int flags);
+    void ASYNCSYS_DeInit();
+    void ASYNCSYS_StartLoad();
+    void ASYNCSYS_QueueLoad(int bankId, const char* name, int memType, int memFlags);
+    void ASYNCSYS_Cancel(int id);
+    void ASYNCSYS_Update();
+    void ASYNCSYS_OnCurAsyncMainMemAlloc(int size);
+    void DoCancel(bool flush);
 };
 
 CHECK_OFFSET(cCircBuffer, ArraySize, 0x0);

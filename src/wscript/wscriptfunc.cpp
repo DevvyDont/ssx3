@@ -1678,7 +1678,7 @@ extern "C" luno_cLunoVar AttachAudioFunc(int numArgs, luno_cLunoCArg* params) {
 //100%
 INCLUDE_ASM("wscript/wscriptfunc", DetachAudioFunc);
 #ifdef SKIP_ASM
-extern "C" void cSSXAudio_DetachSound_0260(void*, void*, int, int) __asm__("cSSXAudio_DetachSound");
+extern "C" void cSSXAudio_DetachSound_0260(void*, void*, int, int) __asm__("DetachSound__9cSSXAudioP15tInstanceRecordi");
 // World-script data that detaches a sound from an instance (On Tour tDetachAudioData; same offsets): the block below
 // fills it.
 struct tDetachAudioData {
@@ -4556,7 +4556,7 @@ CHECK_SIZE(tCheckGateData, 0x10);
  *
  * Returns cWScriptMan_checkGate(cWScriptMan_TheWScriptMan, InstId1, InstId2, InstId3) (previous, gate, next: 1 passed,
  * 0 near, -1 missed) as an int in @p ret; on 1 it plays world sound 92 at the gate instance InstId2
- * (cSSXAudio_WorldSound).
+ * (cSSXAudio::WorldSound).
  *
  * @param numArgs  the number of script arguments
  * @param params  the script arguments (each: field index, value, value type)

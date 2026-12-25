@@ -94,7 +94,7 @@ INCLUDE_ASM("fe/festatenetmainmenu", onCreateScreen__22cFEStateOnlineMainMenu);
  * Creates the "230online_main_menu" screen and tidies up any previous online session.
  *
  * Adds and plays the screen, opens the disconnected popup (cFEStateNet::showDisconnectPopup) when LobbyMan's mState is 0, calls
- * cGameComm::destroy when a cGameComm exists, and calls cSSXAudio_SetFrontEndMusicMode(cAudioInterface_bxAudio(), 1).
+ * cGameComm::destroy when a cGameComm exists, and calls cSSXAudio::SetFrontEndMusicMode(cAudioInterface::bxAudio(), 1).
  */
 void cFEStateOnlineMainMenu::onCreateScreen()
 {

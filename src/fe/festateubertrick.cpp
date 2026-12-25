@@ -510,7 +510,7 @@ int cBENewPlayerInterface_getPlayerCharID(void* self, int index) __asm__("getPla
  * (cFERiderManager::setHumanCharacter) and hides that rider (cFERiderManager::setHumanVisible with 0). Points the FE camera (RealFE + 0x10, cSimpleCamera::setupCamWithPosAndTarget) from
  * (0, 660, 80) at (0, 0, 80) and sets its first float to 0.4363 (25 degrees). Looks up the "empty_box", "checkbox" and
  * "yell_dollar_sign" texture elements (mpEngine + 0x58) into +0x58, +0x54 and +0x5C (On Tour mpCheckbox, mpCheckmark,
- * mpDollarSign), sets the sound bank manager's mode 5 (cSSXAudio_SetFrontEndMusicMode on cAudioInterface_bxAudio()) and hides the cost display
+ * mpDollarSign), sets the sound bank manager's mode 5 (cSSXAudio::SetFrontEndMusicMode on cAudioInterface::bxAudio()) and hides the cost display
  * (cFEStateUberTrick::costVisible) and cFEStateUberTrick::previewVisible's objects. onCreateScreen slot (+0x24) of the vtable cFEStateUberTrick_vtbl.
  */
 void cFEStateUberTrick::onCreateScreen()

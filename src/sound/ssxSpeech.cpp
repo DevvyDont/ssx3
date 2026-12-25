@@ -68,7 +68,7 @@ static inline int IsPlayingNISList(int list)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_OpenSpeechLanguage);
+INCLUDE_ASM("sound/ssxSpeech", OpenSpeechLanguage__9cSSXAudioi);
 #ifdef SKIP_ASM
 static inline void OpenSpeechFile(const char* name, int* handle)
 {
@@ -109,7 +109,7 @@ void cSSXAudio::OpenSpeechLanguage(int restart)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_GetSpeechVolumeIdentifier);
+INCLUDE_ASM("sound/ssxSpeech", GetSpeechVolumeIdentifier__9cSSXAudioiPc);
 #ifdef SKIP_ASM
 // The volume control for a recording, by the beginning of its file name.
 int cSSXAudio::GetSpeechVolumeIdentifier(int instanceIndex, char* name)
@@ -136,7 +136,7 @@ int cSSXAudio::GetSpeechVolumeIdentifier(int instanceIndex, char* name)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_UpdateSpeechVolume);
+INCLUDE_ASM("sound/ssxSpeech", UpdateSpeechVolume__9cSSXAudioiii);
 #ifdef SKIP_ASM
 // The volume a line that starts will follow. The DJ also turns the music down.
 float* cSSXAudio::UpdateSpeechVolume(int instanceIndex, int volumeID, int charIndex)
@@ -155,7 +155,7 @@ float* cSSXAudio::UpdateSpeechVolume(int instanceIndex, int volumeID, int charIn
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_GetLastSpeechVolumeID);
+INCLUDE_ASM("sound/ssxSpeech", GetLastSpeechVolumeID__9cSSXAudioi);
 #ifdef SKIP_ASM
 int cSSXAudio::GetLastSpeechVolumeID(int instanceIndex)
 {
@@ -167,7 +167,7 @@ int cSSXAudio::GetLastSpeechVolumeID(int instanceIndex)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_IsCharacterSpeechOn);
+INCLUDE_ASM("sound/ssxSpeech", IsCharacterSpeechOn__9cSSXAudio);
 #ifdef SKIP_ASM
 bool cSSXAudio::IsCharacterSpeechOn()
 {
@@ -179,7 +179,7 @@ bool cSSXAudio::IsCharacterSpeechOn()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_IsDJSpeechOn);
+INCLUDE_ASM("sound/ssxSpeech", IsDJSpeechOn__9cSSXAudio);
 #ifdef SKIP_ASM
 bool cSSXAudio::IsDJSpeechOn()
 {
@@ -194,7 +194,7 @@ bool cSSXAudio::IsDJSpeechOn()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_IsPASpeechOn);
+INCLUDE_ASM("sound/ssxSpeech", IsPASpeechOn__9cSSXAudio);
 #ifdef SKIP_ASM
 bool cSSXAudio::IsPASpeechOn()
 {
@@ -206,7 +206,7 @@ bool cSSXAudio::IsPASpeechOn()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_IsArcadeSpeechOn);
+INCLUDE_ASM("sound/ssxSpeech", IsArcadeSpeechOn__9cSSXAudio);
 #ifdef SKIP_ASM
 bool cSSXAudio::IsArcadeSpeechOn()
 {
@@ -218,7 +218,7 @@ bool cSSXAudio::IsArcadeSpeechOn()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_GetSpeechLanguage);
+INCLUDE_ASM("sound/ssxSpeech", GetSpeechLanguage__9cSSXAudio);
 #ifdef SKIP_ASM
 int cSSXAudio::GetSpeechLanguage()
 {
@@ -241,7 +241,7 @@ int cSSXAudio::GetSpeechLanguage()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_GetCharacterSpeechBit);
+INCLUDE_ASM("sound/ssxSpeech", GetCharacterSpeechBit__9cSSXAudioUii);
 #ifdef SKIP_ASM
 // The filter for a line's speaker. A cheat character has none and says nothing.
 int cSSXAudio::GetCharacterSpeechBit(unsigned int identity, int cheatIdentity)
@@ -265,7 +265,7 @@ int cSSXAudio::GetCharacterSpeechBit(unsigned int identity, int cheatIdentity)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_GetRiderSpeechBit);
+INCLUDE_ASM("sound/ssxSpeech", GetRiderSpeechBit__9cSSXAudioP6cRider);
 #ifdef SKIP_ASM
 int cSSXAudio::GetRiderSpeechBit(cRider* rider)
 {
@@ -275,7 +275,7 @@ int cSSXAudio::GetRiderSpeechBit(cRider* rider)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_GetGruntCharacter);
+INCLUDE_ASM("sound/ssxSpeech", GetGruntCharacter__9cSSXAudioP6cRider);
 #ifdef SKIP_ASM
 // Whose grunts a rider has: most cheat characters borrow Nate's, three of them Elise's.
 int cSSXAudio::GetGruntCharacter(cRider* rider)
@@ -294,7 +294,7 @@ int cSSXAudio::GetGruntCharacter(cRider* rider)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_LoadGruntBanks);
+INCLUDE_ASM("sound/ssxSpeech", LoadGruntBanks__9cSSXAudioi);
 #ifdef SKIP_ASM
 // The player's character has a bank of grunts; all others share one.
 void cSSXAudio::LoadGruntBanks(int)
@@ -342,7 +342,7 @@ void cSSXAudio::LoadGruntBanks(int)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_UnloadGruntBanks);
+INCLUDE_ASM("sound/ssxSpeech", UnloadGruntBanks__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::UnloadGruntBanks()
 {
@@ -352,7 +352,7 @@ void cSSXAudio::UnloadGruntBanks()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_GetGruntBank);
+INCLUDE_ASM("sound/ssxSpeech", GetGruntBank__9cSSXAudioP6cRider);
 #ifdef SKIP_ASM
 int cSSXAudio::GetGruntBank(cRider* rider)
 {
@@ -364,7 +364,7 @@ int cSSXAudio::GetGruntBank(cRider* rider)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_PlayGrunt);
+INCLUDE_ASM("sound/ssxSpeech", PlayGrunt__9cSSXAudioP6cRider16eCharGruntLengthb);
 #ifdef SKIP_ASM
 // One grunt at a time. It cuts off what the character is saying; an AI rider waits instead, unless allowAI.
 // The player's bank has three long and three short ones, the shared bank a short and a long one for each character.
@@ -432,7 +432,7 @@ void cSSXAudio::PlayGrunt(cRider* rider, eCharGruntLength length, bool allowAI)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_SpeakBigAir);
+INCLUDE_ASM("sound/ssxSpeech", SpeakBigAir__9cSSXAudioP6cRider);
 #ifdef SKIP_ASM
 // Said at the take-off, when the jump will last four seconds or more.
 void cSSXAudio::SpeakBigAir(cRider* rider)
@@ -483,7 +483,7 @@ void cSSXAudio::SpeakBigAir(cRider* rider)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_SpeakCheer);
+INCLUDE_ASM("sound/ssxSpeech", SpeakCheer__9cSSXAudioP6cRideri);
 #ifdef SKIP_ASM
 // A rider is pleased, about a trick or a place.
 void cSSXAudio::SpeakCheer(cRider* rider, int isUber)
@@ -539,7 +539,7 @@ void cSSXAudio::SpeakCheer(cRider* rider, int isUber)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_SpeakWipeout);
+INCLUDE_ASM("sound/ssxSpeech", SpeakWipeout__9cSSXAudioP6cRider);
 #ifdef SKIP_ASM
 void cSSXAudio::SpeakWipeout(cRider* rider)
 {
@@ -586,7 +586,7 @@ void cSSXAudio::SpeakWipeout(cRider* rider)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_SpeakOvertake);
+INCLUDE_ASM("sound/ssxSpeech", SpeakOvertake__9cSSXAudioP6cRiderT1);
 #ifdef SKIP_ASM
 // Both riders speak: a taunt and an answer. Not in the first ten seconds, and only at 15 to 40 mph more than the
 // rider who is passed, along that rider's path.
@@ -676,7 +676,7 @@ void cSSXAudio::SpeakOvertake(cRider* passer, cRider* passed)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_SpeakRiderHit);
+INCLUDE_ASM("sound/ssxSpeech", SpeakRiderHit__9cSSXAudioP6cRiderT1ii);
 #ifdef SKIP_ASM
 // One rider hits another, who grunts. After a plain punch both also speak.
 void cSSXAudio::SpeakRiderHit(cRider* attacker, cRider* victim, int isBump, int isHardHit)
@@ -752,7 +752,7 @@ void cSSXAudio::SpeakRiderHit(cRider* attacker, cRider* victim, int isBump, int 
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_SpeakBump);
+INCLUDE_ASM("sound/ssxSpeech", SpeakBump__9cSSXAudioP6cRideri);
 #ifdef SKIP_ASM
 void cSSXAudio::SpeakBump(cRider* rider, int speak)
 {
@@ -790,7 +790,7 @@ void cSSXAudio::SpeakBump(cRider* rider, int speak)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_StopCharacterSpeech);
+INCLUDE_ASM("sound/ssxSpeech", StopCharacterSpeech__9cSSXAudioi);
 #ifdef SKIP_ASM
 // Returns false when somebody else is speaking, or the line has only been queued.
 bool cSSXAudio::StopCharacterSpeech(int speaker)
@@ -812,7 +812,7 @@ bool cSSXAudio::StopCharacterSpeech(int speaker)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_IsCharacterSpeaking);
+INCLUDE_ASM("sound/ssxSpeech", IsCharacterSpeaking__9cSSXAudioi);
 #ifdef SKIP_ASM
 // The speaker is an eBECharacters, or one of kSpeaker_DJ, kSpeaker_PA and kSpeaker_Arcade.
 bool cSSXAudio::IsCharacterSpeaking(int speaker)
@@ -830,7 +830,7 @@ bool cSSXAudio::IsCharacterSpeaking(int speaker)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_SpeakScriptEventType0);
+INCLUDE_ASM("sound/ssxSpeech", SpeakScriptEventType0__9cSSXAudioP6cRiderT1);
 #ifdef SKIP_ASM
 void cSSXAudio::SpeakScriptEventType0(cRider* rider, cRider* subject)
 {
@@ -860,7 +860,7 @@ void cSSXAudio::SpeakScriptEventType0(cRider* rider, cRider* subject)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_SpeakScriptEventType1);
+INCLUDE_ASM("sound/ssxSpeech", SpeakScriptEventType1__9cSSXAudioP6cRiderT1);
 #ifdef SKIP_ASM
 void cSSXAudio::SpeakScriptEventType1(cRider* rider, cRider* subject)
 {
@@ -883,7 +883,7 @@ void cSSXAudio::SpeakScriptEventType1(cRider* rider, cRider* subject)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_SpeakPlaceCallback);
+INCLUDE_ASM("sound/ssxSpeech", SpeakPlaceCallback__9cSSXAudioP16cMonitorInstance);
 #ifdef SKIP_ASM
 int cSSXAudio::SpeakPlaceCallback(cMonitorInstance* event)
 {
@@ -900,7 +900,7 @@ int cSSXAudio::SpeakPlaceCallback(cMonitorInstance* event)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_SpeakPlace);
+INCLUDE_ASM("sound/ssxSpeech", SpeakPlace__9cSSXAudioP6cRider);
 #ifdef SKIP_ASM
 // A rider on their own place in the event: won (1), lost (2) or a medal (4).
 void cSSXAudio::SpeakPlace(cRider* rider)
@@ -937,7 +937,7 @@ void cSSXAudio::SpeakPlace(cRider* rider)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_SpeakOffBalance);
+INCLUDE_ASM("sound/ssxSpeech", SpeakOffBalance__9cSSXAudioP6cRider);
 #ifdef SKIP_ASM
 // A rider nearly falls while pressing.
 void cSSXAudio::SpeakOffBalance(cRider* rider)
@@ -966,7 +966,7 @@ void cSSXAudio::SpeakOffBalance(cRider* rider)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_SpeakCharacterSelect);
+INCLUDE_ASM("sound/ssxSpeech", SpeakCharacterSelect__9cSSXAudioi);
 #ifdef SKIP_ASM
 void cSSXAudio::SpeakCharacterSelect(int identity)
 {
@@ -985,7 +985,7 @@ void cSSXAudio::SpeakCharacterSelect(int identity)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_SpeakCustomize);
+INCLUDE_ASM("sound/ssxSpeech", SpeakCustomize__9cSSXAudioi);
 #ifdef SKIP_ASM
 void cSSXAudio::SpeakCustomize(int identity)
 {
@@ -1001,7 +1001,7 @@ void cSSXAudio::SpeakCustomize(int identity)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_GetRiderRelation);
+INCLUDE_ASM("sound/ssxSpeech", GetRiderRelation__9cSSXAudioP6cRiderT1);
 #ifdef SKIP_ASM
 // How two riders stand to each other, for what they say. Riders who are angry with each other have no relation here.
 int cSSXAudio::GetRiderRelation(cRider* rider, cRider* other)
@@ -1028,7 +1028,7 @@ int cSSXAudio::GetRiderRelation(cRider* rider, cRider* other)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_PlayScriptSpeechEvent);
+INCLUDE_ASM("sound/ssxSpeech", PlayScriptSpeechEvent__9cSSXAudioi);
 #ifdef SKIP_ASM
 // The lines a script can ask for by number. Returns false for a number it does not know.
 bool cSSXAudio::PlayScriptSpeechEvent(int event)
@@ -1067,7 +1067,7 @@ bool cSSXAudio::PlayScriptSpeechEvent(int event)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_HandleRiderSpeechMessage);
+INCLUDE_ASM("sound/ssxSpeech", HandleRiderSpeechMessage__9cSSXAudioiP6cRider);
 #ifdef SKIP_ASM
 bool cSSXAudio::HandleRiderSpeechMessage(int message, cRider* rider)
 {
@@ -1080,7 +1080,7 @@ bool cSSXAudio::HandleRiderSpeechMessage(int message, cRider* rider)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_HandleSubjectSpeechEvent);
+INCLUDE_ASM("sound/ssxSpeech", HandleSubjectSpeechEvent__9cSSXAudioiP6cRiderT2);
 #ifdef SKIP_ASM
 bool cSSXAudio::HandleSubjectSpeechEvent(int type, cRider* rider, cRider* subject)
 {
@@ -1106,7 +1106,7 @@ int func_002A1BD0(void* self)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_GetLocationSpeechBit);
+INCLUDE_ASM("sound/ssxSpeech", GetLocationSpeechBit__9cSSXAudioii);
 #ifdef SKIP_ASM
 // The filter for a location. A station has a slope down to each of its events (part, the music state of the trigger
 // there: 14 the race, 15 slopestyle, 16 big air, 17 the superpipe), and the filter is then that event's course.
@@ -1158,7 +1158,7 @@ int cSSXAudio::GetLocationSpeechBit(int location, int part)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_GetRiderSubjectBit);
+INCLUDE_ASM("sound/ssxSpeech", GetRiderSubjectBit__9cSSXAudioP6cRider);
 #ifdef SKIP_ASM
 int cSSXAudio::GetRiderSubjectBit(cRider* rider)
 {
@@ -1168,7 +1168,7 @@ int cSSXAudio::GetRiderSubjectBit(cRider* rider)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_GetSubjectCharacterBit);
+INCLUDE_ASM("sound/ssxSpeech", GetSubjectCharacterBit__9cSSXAudioUii);
 #ifdef SKIP_ASM
 // The filter for the character a line is about; 0x1000 for one it cannot name. (Viggo and Nate have each other's bit of
 // GetCharacterSpeechBit.)
@@ -1193,7 +1193,7 @@ int cSSXAudio::GetSubjectCharacterBit(unsigned int identity, int cheatIdentity)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_GetLocationPeakBit);
+INCLUDE_ASM("sound/ssxSpeech", GetLocationPeakBit__9cSSXAudioUi);
 #ifdef SKIP_ASM
 int cSSXAudio::GetLocationPeakBit(unsigned int location)
 {
@@ -1229,7 +1229,7 @@ int cSSXAudio::GetLocationPeakBit(unsigned int location)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_GetRiderPlaceBit);
+INCLUDE_ASM("sound/ssxSpeech", GetRiderPlaceBit__9cSSXAudioP6cRider);
 #ifdef SKIP_ASM
 // The filter for a rider's place: a bit for each, with sixth out of order. Outside multiplayer it is always the
 // player's.
@@ -1300,7 +1300,7 @@ int cSSXAudio::GetRiderPlaceBit(cRider* rider)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_GetRiderCharacterGroup);
+INCLUDE_ASM("sound/ssxSpeech", GetRiderCharacterGroup__9cSSXAudioP6cRider);
 #ifdef SKIP_ASM
 // 1 the men, 2 the women, 0 a cheat character.
 int cSSXAudio::GetRiderCharacterGroup(cRider* rider)
@@ -1328,7 +1328,7 @@ int cSSXAudio::GetRiderCharacterGroup(cRider* rider)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_SpeakDJLine8392);
+INCLUDE_ASM("sound/ssxSpeech", SpeakDJLine8392__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::SpeakDJLine8392()
 {
@@ -1343,7 +1343,7 @@ void cSSXAudio::SpeakDJLine8392()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_SpeakDJLine8393);
+INCLUDE_ASM("sound/ssxSpeech", SpeakDJLine8393__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::SpeakDJLine8393()
 {
@@ -1358,7 +1358,7 @@ void cSSXAudio::SpeakDJLine8393()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_SpeakDJLine8394);
+INCLUDE_ASM("sound/ssxSpeech", SpeakDJLine8394__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::SpeakDJLine8394()
 {
@@ -1374,7 +1374,7 @@ void cSSXAudio::SpeakDJLine8394()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_SpeakDJLine8423);
+INCLUDE_ASM("sound/ssxSpeech", SpeakDJLine8423__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::SpeakDJLine8423()
 {
@@ -1389,7 +1389,7 @@ void cSSXAudio::SpeakDJLine8423()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_SpeakDJLine8424);
+INCLUDE_ASM("sound/ssxSpeech", SpeakDJLine8424__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::SpeakDJLine8424()
 {
@@ -1404,7 +1404,7 @@ void cSSXAudio::SpeakDJLine8424()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_SpeakDJLine8425);
+INCLUDE_ASM("sound/ssxSpeech", SpeakDJLine8425__9cSSXAudioi);
 #ifdef SKIP_ASM
 // About the peak of a location, -1 for where the player is.
 void cSSXAudio::SpeakDJLine8425(int location)
@@ -1425,7 +1425,7 @@ void cSSXAudio::SpeakDJLine8425(int location)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_SpeakDJLocation);
+INCLUDE_ASM("sound/ssxSpeech", SpeakDJLocation__9cSSXAudioi);
 #ifdef SKIP_ASM
 void cSSXAudio::SpeakDJLocation(int location)
 {
@@ -1440,7 +1440,7 @@ void cSSXAudio::SpeakDJLocation(int location)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_SpeakDJCurrentLocation);
+INCLUDE_ASM("sound/ssxSpeech", SpeakDJCurrentLocation__9cSSXAudioi);
 #ifdef SKIP_ASM
 void cSSXAudio::SpeakDJCurrentLocation(int part)
 {
@@ -1455,7 +1455,7 @@ void cSSXAudio::SpeakDJCurrentLocation(int part)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_SpeakDJLine8378);
+INCLUDE_ASM("sound/ssxSpeech", SpeakDJLine8378__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::SpeakDJLine8378()
 {
@@ -1470,7 +1470,7 @@ void cSSXAudio::SpeakDJLine8378()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_SpeakDJChoiceLine);
+INCLUDE_ASM("sound/ssxSpeech", SpeakDJChoiceLine__9cSSXAudioii);
 #ifdef SKIP_ASM
 // The DJ's opening line. It has two choices, whose meaning is not known; it cuts off what is being said.
 void cSSXAudio::SpeakDJChoiceLine(int firstChoice, int secondChoice)
@@ -1497,7 +1497,7 @@ void cSSXAudio::SpeakDJChoiceLine(int firstChoice, int secondChoice)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_SpeakDJLine8422);
+INCLUDE_ASM("sound/ssxSpeech", SpeakDJLine8422__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::SpeakDJLine8422()
 {
@@ -1511,7 +1511,7 @@ void cSSXAudio::SpeakDJLine8422()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_SpeakDJSongAnnouncement);
+INCLUDE_ASM("sound/ssxSpeech", SpeakDJSongAnnouncement__9cSSXAudioi);
 #ifdef SKIP_ASM
 // Which song this is, by its SED value: a bit of the first word, or from 100 on of the second.
 void cSSXAudio::SpeakDJSongAnnouncement(int sedValue)
@@ -1536,7 +1536,7 @@ void cSSXAudio::SpeakDJSongAnnouncement(int sedValue)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_SpeakDJWinner);
+INCLUDE_ASM("sound/ssxSpeech", SpeakDJWinner__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::SpeakDJWinner()
 {
@@ -1552,7 +1552,7 @@ void cSSXAudio::SpeakDJWinner()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_SpeakDJRival);
+INCLUDE_ASM("sound/ssxSpeech", SpeakDJRival__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::SpeakDJRival()
 {
@@ -1568,7 +1568,7 @@ void cSSXAudio::SpeakDJRival()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_SpeakDJLine8491);
+INCLUDE_ASM("sound/ssxSpeech", SpeakDJLine8491__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::SpeakDJLine8491()
 {
@@ -1583,7 +1583,7 @@ void cSSXAudio::SpeakDJLine8491()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_SpeakDJLine8492);
+INCLUDE_ASM("sound/ssxSpeech", SpeakDJLine8492__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::SpeakDJLine8492()
 {
@@ -1599,7 +1599,7 @@ void cSSXAudio::SpeakDJLine8492()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_SpeakDJLine8493);
+INCLUDE_ASM("sound/ssxSpeech", SpeakDJLine8493__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::SpeakDJLine8493()
 {
@@ -1614,7 +1614,7 @@ void cSSXAudio::SpeakDJLine8493()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_SpeakDJFragsResult);
+INCLUDE_ASM("sound/ssxSpeech", SpeakDJFragsResult__9cSSXAudioi);
 #ifdef SKIP_ASM
 void cSSXAudio::SpeakDJFragsResult(int location)
 {
@@ -1629,7 +1629,7 @@ void cSSXAudio::SpeakDJFragsResult(int location)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_SpeakDJUberTricksResult);
+INCLUDE_ASM("sound/ssxSpeech", SpeakDJUberTricksResult__9cSSXAudioi);
 #ifdef SKIP_ASM
 void cSSXAudio::SpeakDJUberTricksResult(int location)
 {
@@ -1644,7 +1644,7 @@ void cSSXAudio::SpeakDJUberTricksResult(int location)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_SpeakDJBetweenEvents);
+INCLUDE_ASM("sound/ssxSpeech", SpeakDJBetweenEvents__9cSSXAudioi);
 #ifdef SKIP_ASM
 // getRiderCharID's result as an int: retail extends its sign here.
 int getRiderCharID_int(cBENewPlayerInterface* players, int rider) __asm__("getRiderCharID__C21cBENewPlayerInterfacei");
@@ -1730,7 +1730,7 @@ void cSSXAudio::SpeakDJBetweenEvents(int bonus)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_StartDJIntro);
+INCLUDE_ASM("sound/ssxSpeech", StartDJIntro__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::StartDJIntro()
 {
@@ -1742,7 +1742,7 @@ void cSSXAudio::StartDJIntro()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_SpeakPAEventStart);
+INCLUDE_ASM("sound/ssxSpeech", SpeakPAEventStart__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::SpeakPAEventStart()
 {
@@ -1770,7 +1770,7 @@ void cSSXAudio::SpeakPAEventStart()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_SpeakPALine8385);
+INCLUDE_ASM("sound/ssxSpeech", SpeakPALine8385__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::SpeakPALine8385()
 {
@@ -1785,7 +1785,7 @@ void cSSXAudio::SpeakPALine8385()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_SpeakPALine8386);
+INCLUDE_ASM("sound/ssxSpeech", SpeakPALine8386__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::SpeakPALine8386()
 {
@@ -1800,7 +1800,7 @@ void cSSXAudio::SpeakPALine8386()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_SpeakPALine8387);
+INCLUDE_ASM("sound/ssxSpeech", SpeakPALine8387__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::SpeakPALine8387()
 {
@@ -1820,7 +1820,7 @@ void cSSXAudio::SpeakPALine8387()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_SpeakPAPlace);
+INCLUDE_ASM("sound/ssxSpeech", SpeakPAPlace__9cSSXAudioP6cRiderii);
 #ifdef SKIP_ASM
 // The place a rider took, or without a rider the place the view's rider is in now. Against a rival the rider speaks
 // instead, a second later. Returns false when the PA has to wait (needsSilence).
@@ -1897,7 +1897,7 @@ bool cSSXAudio::SpeakPAPlace(cRider* rider, int needsSilence, int view)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_SpeakPARiderPlace);
+INCLUDE_ASM("sound/ssxSpeech", SpeakPARiderPlace__9cSSXAudioP6cRider);
 #ifdef SKIP_ASM
 void cSSXAudio::SpeakPARiderPlace(cRider* rider)
 {
@@ -1925,7 +1925,7 @@ void cSSXAudio::SpeakPARiderPlace(cRider* rider)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_SpeakPAResult);
+INCLUDE_ASM("sound/ssxSpeech", SpeakPAResult__9cSSXAudio);
 #ifdef SKIP_ASM
 // The final result of the best placed player.
 void cSSXAudio::SpeakPAResult()
@@ -1969,7 +1969,7 @@ void cSSXAudio::SpeakPAResult()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_SpeakPALine8379);
+INCLUDE_ASM("sound/ssxSpeech", SpeakPALine8379__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::SpeakPALine8379()
 {
@@ -1984,7 +1984,7 @@ void cSSXAudio::SpeakPALine8379()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_CheerOnStreamDoneCallback);
+INCLUDE_ASM("sound/ssxSpeech", CheerOnStreamDoneCallback__9cSSXAudioP16cMonitorInstance);
 #ifdef SKIP_ASM
 bool cSSXAudio::CheerOnStreamDoneCallback(cMonitorInstance* event)
 {
@@ -2004,7 +2004,7 @@ bool cSSXAudio::CheerOnStreamDoneCallback(cMonitorInstance* event)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_SpeakArcadeBoost);
+INCLUDE_ASM("sound/ssxSpeech", SpeakArcadeBoost__9cSSXAudioP6cRideri);
 #ifdef SKIP_ASM
 void cSSXAudio::SpeakArcadeBoost(cRider* rider, int boostBit)
 {
@@ -2030,7 +2030,7 @@ void cSSXAudio::SpeakArcadeBoost(cRider* rider, int boostBit)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_SpeakArcadeResult);
+INCLUDE_ASM("sound/ssxSpeech", SpeakArcadeResult__9cSSXAudioP6cRideri);
 #ifdef SKIP_ASM
 // 1 a Big Challenge done, 2 the time is over, 4 the boost bar is full, 8 with uber tricks landed, 0x10 with all of
 // them.
@@ -2060,7 +2060,7 @@ void cSSXAudio::SpeakArcadeResult(cRider* rider, int resultBit)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_SpeakArcadeCheckpoint);
+INCLUDE_ASM("sound/ssxSpeech", SpeakArcadeCheckpoint__9cSSXAudioP6cRideri);
 #ifdef SKIP_ASM
 // The arcade announcer's line at a checkpoint: bit 0x1 for any rider, the others only for the one that is heard.
 void cSSXAudio::SpeakArcadeCheckpoint(cRider* rider, int checkpointBit)
@@ -2092,7 +2092,7 @@ void cSSXAudio::SpeakArcadeCheckpoint(cRider* rider, int checkpointBit)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_SpeakArcadeUberMilestone);
+INCLUDE_ASM("sound/ssxSpeech", SpeakArcadeUberMilestone__9cSSXAudioP6cRideri);
 #ifdef SKIP_ASM
 // 1 the fourth uber trick, 2 the highest uber level, 8 a monster trick.
 void cSSXAudio::SpeakArcadeUberMilestone(cRider* rider, int milestoneBit)
@@ -2121,7 +2121,7 @@ void cSSXAudio::SpeakArcadeUberMilestone(cRider* rider, int milestoneBit)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_SpeakArcadeMultiplier);
+INCLUDE_ASM("sound/ssxSpeech", SpeakArcadeMultiplier__9cSSXAudioP6cRideri);
 #ifdef SKIP_ASM
 void cSSXAudio::SpeakArcadeMultiplier(cRider* rider, int multiplierBit)
 {
@@ -2144,7 +2144,7 @@ void cSSXAudio::SpeakArcadeMultiplier(cRider* rider, int multiplierBit)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_IsAtHub);
+INCLUDE_ASM("sound/ssxSpeech", IsAtHub__9cSSXAudio);
 #ifdef SKIP_ASM
 int cSSXAudio::IsAtHub()
 {
@@ -2153,7 +2153,7 @@ int cSSXAudio::IsAtHub()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_IsHubLocation);
+INCLUDE_ASM("sound/ssxSpeech", IsHubLocation__9cSSXAudioUi);
 #ifdef SKIP_ASM
 bool cSSXAudio::IsHubLocation(unsigned int location)
 {
@@ -2162,7 +2162,7 @@ bool cSSXAudio::IsHubLocation(unsigned int location)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_IsInBackCountry);
+INCLUDE_ASM("sound/ssxSpeech", IsInBackCountry__9cSSXAudio);
 #ifdef SKIP_ASM
 int cSSXAudio::IsInBackCountry()
 {
@@ -2171,7 +2171,7 @@ int cSSXAudio::IsInBackCountry()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_IsBackCountryLocation);
+INCLUDE_ASM("sound/ssxSpeech", IsBackCountryLocation__9cSSXAudioUi);
 #ifdef SKIP_ASM
 bool cSSXAudio::IsBackCountryLocation(unsigned int location)
 {
@@ -2180,7 +2180,7 @@ bool cSSXAudio::IsBackCountryLocation(unsigned int location)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_IsFreeride);
+INCLUDE_ASM("sound/ssxSpeech", IsFreeride__9cSSXAudio);
 #ifdef SKIP_ASM
 bool cSSXAudio::IsFreeride()
 {
@@ -2190,7 +2190,7 @@ bool cSSXAudio::IsFreeride()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_IsRaceEvent);
+INCLUDE_ASM("sound/ssxSpeech", IsRaceEvent__9cSSXAudio);
 #ifdef SKIP_ASM
 bool cSSXAudio::IsRaceEvent()
 {
@@ -2205,7 +2205,7 @@ bool cSSXAudio::IsRaceEvent()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_IsRaceLocation);
+INCLUDE_ASM("sound/ssxSpeech", IsRaceLocation__9cSSXAudioUi);
 #ifdef SKIP_ASM
 bool cSSXAudio::IsRaceLocation(unsigned int location)
 {
@@ -2214,7 +2214,7 @@ bool cSSXAudio::IsRaceLocation(unsigned int location)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_IsSlopestyleEvent);
+INCLUDE_ASM("sound/ssxSpeech", IsSlopestyleEvent__9cSSXAudio);
 #ifdef SKIP_ASM
 int cSSXAudio::IsSlopestyleEvent()
 {
@@ -2233,7 +2233,7 @@ int cSSXAudio::IsSlopestyleEvent()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_IsSlopestyleLocation);
+INCLUDE_ASM("sound/ssxSpeech", IsSlopestyleLocation__9cSSXAudioUi);
 #ifdef SKIP_ASM
 bool cSSXAudio::IsSlopestyleLocation(unsigned int location)
 {
@@ -2242,7 +2242,7 @@ bool cSSXAudio::IsSlopestyleLocation(unsigned int location)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_IsBigAirEvent);
+INCLUDE_ASM("sound/ssxSpeech", IsBigAirEvent__9cSSXAudio);
 #ifdef SKIP_ASM
 bool cSSXAudio::IsBigAirEvent()
 {
@@ -2254,7 +2254,7 @@ bool cSSXAudio::IsBigAirEvent()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_IsBigAirLocation);
+INCLUDE_ASM("sound/ssxSpeech", IsBigAirLocation__9cSSXAudioUi);
 #ifdef SKIP_ASM
 bool cSSXAudio::IsBigAirLocation(unsigned int location)
 {
@@ -2263,7 +2263,7 @@ bool cSSXAudio::IsBigAirLocation(unsigned int location)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_IsHalfpipeEvent);
+INCLUDE_ASM("sound/ssxSpeech", IsHalfpipeEvent__9cSSXAudio);
 #ifdef SKIP_ASM
 bool cSSXAudio::IsHalfpipeEvent()
 {
@@ -2275,7 +2275,7 @@ bool cSSXAudio::IsHalfpipeEvent()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_IsHalfpipeLocation);
+INCLUDE_ASM("sound/ssxSpeech", IsHalfpipeLocation__9cSSXAudioUi);
 #ifdef SKIP_ASM
 bool cSSXAudio::IsHalfpipeLocation(unsigned int location)
 {
@@ -2284,7 +2284,7 @@ bool cSSXAudio::IsHalfpipeLocation(unsigned int location)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_IsRivalEvent);
+INCLUDE_ASM("sound/ssxSpeech", IsRivalEvent__9cSSXAudio);
 #ifdef SKIP_ASM
 bool cSSXAudio::IsRivalEvent()
 {
@@ -2301,7 +2301,7 @@ bool cSSXAudio::IsRivalEvent()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_IsRivalTimeEvent);
+INCLUDE_ASM("sound/ssxSpeech", IsRivalTimeEvent__9cSSXAudio);
 #ifdef SKIP_ASM
 bool cSSXAudio::IsRivalTimeEvent()
 {
@@ -2311,7 +2311,7 @@ bool cSSXAudio::IsRivalTimeEvent()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_IsPeakChallengeEvent);
+INCLUDE_ASM("sound/ssxSpeech", IsPeakChallengeEvent__9cSSXAudio);
 #ifdef SKIP_ASM
 bool cSSXAudio::IsPeakChallengeEvent()
 {
@@ -2326,7 +2326,7 @@ bool cSSXAudio::IsPeakChallengeEvent()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_IsPeakTimeEvent);
+INCLUDE_ASM("sound/ssxSpeech", IsPeakTimeEvent__9cSSXAudio);
 #ifdef SKIP_ASM
 bool cSSXAudio::IsPeakTimeEvent()
 {
@@ -2341,7 +2341,7 @@ bool cSSXAudio::IsPeakTimeEvent()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_IsPeakPointsEvent);
+INCLUDE_ASM("sound/ssxSpeech", IsPeakPointsEvent__9cSSXAudio);
 #ifdef SKIP_ASM
 bool cSSXAudio::IsPeakPointsEvent()
 {
@@ -2356,7 +2356,7 @@ bool cSSXAudio::IsPeakPointsEvent()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_PlayPendingDJLine);
+INCLUDE_ASM("sound/ssxSpeech", PlayPendingDJLine__9cSSXAudio);
 #ifdef SKIP_ASM
 // The speech system calls it when nobody speaks: the first of the lines that wait, the most urgent ahead.
 void cSSXAudio::PlayPendingDJLine()
@@ -2409,7 +2409,7 @@ void cSSXAudio::PlayPendingDJLine()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_ClearPendingLines);
+INCLUDE_ASM("sound/ssxSpeech", ClearPendingLines__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::ClearPendingLines()
 {
@@ -2431,7 +2431,7 @@ void cSSXAudio::ClearPendingLines()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_ResetEventResult);
+INCLUDE_ASM("sound/ssxSpeech", ResetEventResult__9cSSXAudioi);
 #ifdef SKIP_ASM
 void cSSXAudio::ResetEventResult(int forgetLastLine)
 {
@@ -2449,7 +2449,7 @@ void cSSXAudio::ResetEventResult(int forgetLastLine)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_RecordHeatResult);
+INCLUDE_ASM("sound/ssxSpeech", RecordHeatResult__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::RecordHeatResult()
 {
@@ -2469,7 +2469,7 @@ void cSSXAudio::RecordHeatResult()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_AddHeatResult);
+INCLUDE_ASM("sound/ssxSpeech", AddHeatResult__9cSSXAudioiiii);
 #ifdef SKIP_ASM
 // Gathers what happened in an event's heats; after the last the DJ has something to say about it.
 void cSSXAudio::AddHeatResult(int place, int frags, int uberTricks, int finished)
@@ -2489,7 +2489,7 @@ void cSSXAudio::AddHeatResult(int place, int frags, int uberTricks, int finished
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_HasTransportTrackChanged);
+INCLUDE_ASM("sound/ssxSpeech", HasTransportTrackChanged__9cSSXAudio);
 #ifdef SKIP_ASM
 // Whether the transport before this one left from somewhere else.
 bool cSSXAudio::HasTransportTrackChanged()
@@ -2503,7 +2503,7 @@ bool cSSXAudio::HasTransportTrackChanged()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_SpeakDJEventResult);
+INCLUDE_ASM("sound/ssxSpeech", SpeakDJEventResult__9cSSXAudio);
 #ifdef SKIP_ASM
 // The DJ on the player's last event: first place, five riders knocked down, or many uber tricks. If more than one is
 // true, it is not the subject of last time, and otherwise chance. Without a result the line is about where the
@@ -2590,7 +2590,7 @@ bool cSSXAudio::SpeakDJEventResult()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_BeginScriptedDJLine);
+INCLUDE_ASM("sound/ssxSpeech", BeginScriptedDJLine__9cSSXAudio);
 #ifdef SKIP_ASM
 // For 30 seconds a script has the DJ: until then IsScriptedDJLinePlaying protects the line.
 void cSSXAudio::BeginScriptedDJLine()
@@ -2601,7 +2601,7 @@ void cSSXAudio::BeginScriptedDJLine()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_IsScriptedDJLinePlaying);
+INCLUDE_ASM("sound/ssxSpeech", IsScriptedDJLinePlaying__9cSSXAudio);
 #ifdef SKIP_ASM
 bool cSSXAudio::IsScriptedDJLinePlaying()
 {
@@ -2613,7 +2613,7 @@ bool cSSXAudio::IsScriptedDJLinePlaying()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_EndScriptedDJLineCallback);
+INCLUDE_ASM("sound/ssxSpeech", EndScriptedDJLineCallback__9cSSXAudio);
 #ifdef SKIP_ASM
 int cSSXAudio::EndScriptedDJLineCallback()
 {
@@ -2623,7 +2623,7 @@ int cSSXAudio::EndScriptedDJLineCallback()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_ScheduleDJOpening);
+INCLUDE_ASM("sound/ssxSpeech", ScheduleDJOpening__9cSSXAudio);
 #ifdef SKIP_ASM
 // The DJ opens an event of the career, unless the peak's introduction comes first.
 void cSSXAudio::ScheduleDJOpening()
@@ -2642,7 +2642,7 @@ void cSSXAudio::ScheduleDJOpening()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_StopSpeechForPkTrans);
+INCLUDE_ASM("sound/ssxSpeech", StopSpeechForPkTrans__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::StopSpeechForPkTrans()
 {

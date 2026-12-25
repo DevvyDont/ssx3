@@ -100,11 +100,11 @@ extern "C" void SNDSYS_leavecritical(void);
 extern "C" unsigned char PATHI_players[];        // the Pathfinder players (4 x 0x928: src/ealib/seg_2B4578.c)
 extern "C" int PcRaceTick(void);                 // pc/net/race.cpp
 extern "C" unsigned int BXrandom[6];             // bx/bxrandom.cpp: the presentation's generator (read only)
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" cGame* cAudioInterface_getGame();
-extern "C" void* cAudioInterface_getAI();
-extern "C" int cAudioInterface_isInGame(void);
-cRider* cSSXAudio_GetFocusRider_p(void* self, int which) __asm__("cSSXAudio_GetFocusRider");
+extern "C" cSSXAudio* cAudioInterface_bxAudio() __asm__("bxAudio__15cAudioInterface");
+extern "C" cGame* cAudioInterface_getGame() __asm__("getGame__15cAudioInterface");
+extern "C" void* cAudioInterface_getAI() __asm__("getAI__15cAudioInterface");
+extern "C" int cAudioInterface_isInGame(void) __asm__("isInGame__15cAudioInterface");
+cRider* cSSXAudio_GetFocusRider_p(void* self, int which) __asm__("GetFocusRider__9cSSXAudioi");
 
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 

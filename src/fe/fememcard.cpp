@@ -593,10 +593,10 @@ static inline sSndCfg_1D5F40 Cfg_1D5F40()
  *
  * With the save interface (back-end interface 5) it handles the read by the screen's mode (+0x1BC of
  * cFEMemCard_mInstance). kTYPE_GAMEOPTIONS (settings) loads the buffer at +0x1D0 with cBESaveInterface::loadSaveGame
- * (On Tour cBESaveInterface::loadSaveGame) and, when the audio object exists (cAudioInterface_bxAudio), applies the
+ * (On Tour cBESaveInterface::loadSaveGame) and, when the audio object exists (cAudioInterface::bxAudio), applies the
  * loaded sound options from cBEOptionInterface_mOption: the output mode (bits 12-13) through cFEMemCard::setSoundMode,
- * the SFX, speech and music volumes (4-bit fields) through cSSXAudio_ApplyMusicVolume, cSSXAudio_SetSFXVolume and
- * cSSXAudio_ApplySpeechVolume, bit 17 through cSSXAudio_SetDJSpeech and bit 16 through cSSXAudio_SetArcadeSFX.
+ * the SFX, speech and music volumes (4-bit fields) through cSSXAudio::ApplyMusicVolume, cSSXAudio::SetSFXVolume and
+ * cSSXAudio::ApplySpeechVolume, bit 17 through cSSXAudio::SetDJSpeech and bit 16 through cSSXAudio::SetArcadeSFX.
  * kTYPE_PROFILE loads it with cBESaveInterface::loadSaveProfile (On Tour loadSaveProfile) into slot +0x1CC.
  * kTYPE_REPLAY does nothing here. A failed load returns false at once, keeping the buffer.
  *
@@ -648,13 +648,13 @@ INCLUDE_ASM("fe/fememcard", setSoundMode__10cFEMemCardUi);
  *
  * The output setting @p mode maps to an SSXAUDIO mode: kSpeakerSurround -> keSOUNDDEF_MODE_DOLBYSURROUND, kSpeakerMono
  * -> keSOUNDDEF_MODE_MONO, kSpeakerDTS -> 3, anything else -> keSOUNDDEF_MODE_STEREO. The audio object
- * (cAudioInterface_bxAudio) is asked to switch through its cSoundSys base's SetMode (reached from the cMusicSys
+ * (cAudioInterface::bxAudio) is asked to switch through its cSoundSys base's SetMode (reached from the cMusicSys
  * base); only when that returns keSOUNDMANAGER_SETMODE_RESTART does the restart run: it saves the music, SFX and
- * speech volumes (cSSXAudio_GetMusicVolumeSetting, cSSXAudio_GetSFXVolume, cSSXAudio_GetSpeechVolumeSetting), the
- * DJ-speech flag (mDJSpeech), the arcade-SFX flag (mArcadeSFX) and mMusicState, then calls cSSXAudio_FrontEndPurge,
- * SSXAUDIO_DeInit and SSXAUDIO_Init(new mode), puts the volumes and flags back (cSSXAudio_ApplyMusicVolume,
- * cSSXAudio_SetSFXVolume, cSSXAudio_ApplySpeechVolume, cSSXAudio_SetDJSpeech, cSSXAudio_SetArcadeSFX), reloads with
- * cSSXAudio_FrontEndLoad and hands the saved music state back through SetMusicState (cMusicSys virtual slot 4).
+ * speech volumes (cSSXAudio::GetMusicVolumeSetting, cSSXAudio::GetSFXVolume, cSSXAudio::GetSpeechVolumeSetting), the
+ * DJ-speech flag (mDJSpeech), the arcade-SFX flag (mArcadeSFX) and mMusicState, then calls cSSXAudio::FrontEndPurge,
+ * SSXAUDIO_DeInit and SSXAUDIO_Init(new mode), puts the volumes and flags back (cSSXAudio::ApplyMusicVolume,
+ * cSSXAudio::SetSFXVolume, cSSXAudio::ApplySpeechVolume, cSSXAudio::SetDJSpeech, cSSXAudio::SetArcadeSFX), reloads with
+ * cSSXAudio::FrontEndLoad and hands the saved music state back through SetMusicState (cMusicSys virtual slot 4).
  *
  * @param mode  the output setting, kSpeakerStereo .. kSpeakerDTS (bits 12-13 of cBEOptionInterface_mOption)
  */

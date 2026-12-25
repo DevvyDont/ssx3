@@ -2749,7 +2749,7 @@ INCLUDE_ASM("fe/festaterewards", Start__19cFEStateVideoPlayer);
 /**
  * Starts the movie: turns the current song down, then opens and starts the movie player with the source files.
  *
- * Calls cMusicSys_PauseSong() on cAudioInterface_bxAudio() + 0x118 (it sets the current song's level to 0), sets the word at +0x254 of
+ * Calls cMusicSys::PauseSong() on cAudioInterface::bxAudio() + 0x118 (it sets the current song's level to 0), sets the word at +0x254 of
  * the settings block to 1, opens the movie with cMoviePlayer::init() and the settings block (+0x24C), starts it with
  * cMoviePlayer::asyncPlay(), and clears the rendered (+0x278) and updated (+0x274) flags. Called by cFEStateVideoPlayer::onCreateScreen.
  */
@@ -2770,7 +2770,7 @@ INCLUDE_ASM("fe/festaterewards", Stop__19cFEStateVideoPlayer);
 /**
  * Stops the video player: restores the current song and closes the front state.
  *
- * Calls cMusicSys_ResumeSong() on cAudioInterface_bxAudio() + 0x118 (it sets the current song's level back to 0x1000), clears the stop
+ * Calls cMusicSys::ResumeSong() on cAudioInterface::bxAudio() + 0x118 (it sets the current song's level back to 0x1000), clears the stop
  * request (+0x27C), and marks the front state on the engine's state stack (mpEngine + 0x18) pending delete in mode 6
  * with cUIStateStack_pop(stack, 1). Called by cFEStateVideoPlayer::onUpdate.
  */
@@ -2892,7 +2892,7 @@ struct cUIText;
 
 /**
  * Creates the mountain room screen ("125mountainroom"), labels the peak numbers 1-3, and calls
- * cSSXAudio_SetFrontEndMusicMode(.., 7) on the audio system.
+ * cSSXAudio::SetFrontEndMusicMode(.., 7) on the audio system.
  */
 void cFEStateMountainRoom::onCreateScreen()
 {

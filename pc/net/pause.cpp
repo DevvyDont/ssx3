@@ -67,8 +67,8 @@ void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_set
 int cInput_getState(void* input, int state) __asm__("cInput_getState__FPvi");
 extern void* cOVStateManager_mpPDATemplate;
 int GetHashValue32(const char* name) __asm__("GetHashValue32__FPc");
-extern "C" void* cAudioInterface_bxAudio(void);
-extern "C" void cSSXAudio_PlayPauseSound(void* audio);
+extern "C" void* cAudioInterface_bxAudio(void) __asm__("bxAudio__15cAudioInterface");
+extern "C" void cSSXAudio_PlayPauseSound(void* audio) __asm__("PlayPauseSound__9cSSXAudio");
 extern int cPauseState_StackIdx;
 extern int cPauseState_Flags;
 extern int cPauseState_Stack[];

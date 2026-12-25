@@ -153,8 +153,8 @@ INCLUDE_ASM("scripter/scsndmgr", UnlinkBank__23cScriptSoundBankManagerP20tScript
 /**
  * Unloads one script sound bank from the audio system and frees its slot.
  *
- * Unloads the slot's bank number (+0x4) from the audio object's sound system (cAudioInterface_bxAudio() +0x118,
- * cBankManager_BANK_UnAttach), then sets the slot's user ID to -1 and its data to 0.
+ * Unloads the slot's bank number (+0x4) from the audio object's sound system (cAudioInterface::bxAudio() +0x118,
+ * cBankManager::BANK_UnAttach), then sets the slot's user ID to -1 and its data to 0.
  *
  * @param pBankInfo  the bank's slot (On Tour tScriptSoundBankInfo* pBankInfo: userID, bankNum, pData)
  */

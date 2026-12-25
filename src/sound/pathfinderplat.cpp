@@ -22,7 +22,7 @@ INCLUDE_ASM("sound/pathfinderplat", pathxSND_getPlayer__Fi);
 /**
  * Returns the Pathfinder sound back end's player-slot pointer pathxSND_players[slot] (24 slots).
  *
- * cSongInstance_GetStreamHandle reads its mHandle (the stream handle).
+ * cSongInstance::GetStreamHandle reads its mHandle (the stream handle).
  *
  * @param slot  the slot index
  * @return the slot pointer (0 when the slot is unused)
@@ -1286,7 +1286,7 @@ INCLUDE_ASM("sound/pathfinderplat", pathxSND_setVolume);
  * Sets a Pathfinder player slot's volume when no fade is pending; only while the audio system's
  * mPathfinderCanChangeVolume is set.
  *
- * Returns 0 at once when gSSXAudio's mPathfinderCanChangeVolume (cAudioInterface_bxAudio) is 0. Refreshes the status
+ * Returns 0 at once when gSSXAudio's mPathfinderCanChangeVolume (cAudioInterface::bxAudio) is 0. Refreshes the status
  * when the slot is dirty; when the fade target (+0x8) is unset or reached it clears it and, if v differs from the
  * current volume (+0xC) and both are >= 0, applies v with SNDvol (bank player) or SNDSTRM_setVolume (stream) inside the
  * critical section and stores it. A pending fade makes it return -8. Called by pathxSND_play and the Pathfinder

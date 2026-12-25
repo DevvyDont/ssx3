@@ -26,9 +26,9 @@
 
 #ifdef SKIP_ASM
 extern "C" int strcasecmp(const char* a, const char* b);
-extern "C" int FileParser_IsEOF(FileParser* self);
-extern "C" bool FileParser_AssignString(FileParser* self, const char* name, char* out);
-extern "C" bool FileParser_AssignFloat(FileParser* self, const char* name, float* out);
+extern "C" int IsEOF__10FileParser(FileParser* self);
+extern "C" bool AssignString__10FileParserPCcPc(FileParser* self, const char* name, char* out);
+extern "C" bool AssignFloat__10FileParserPCcPf(FileParser* self, const char* name, float* out);
 #endif
 
 //100%
@@ -77,7 +77,7 @@ FileParser::~FileParser()
 #endif
 
 //100%
-INCLUDE_ASM("sound/fileparser", FileParser_GetChar__FPv);
+INCLUDE_ASM("sound/fileparser", GetChar__10FileParser);
 #ifdef SKIP_ASM
 /**
  * Returns the character at mPtr and advances mPtr (On Tour GetChar).
@@ -91,9 +91,9 @@ signed char FileParser::GetChar()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/fileparser", FileParser_SkipSpace);
+INCLUDE_ASM("sound/fileparser", SkipSpace__10FileParser);
 #ifdef SKIP_ASM
-extern "C" bool FileParser_SkipComment(FileParser* self);
+extern "C" bool SkipComment__10FileParser(FileParser* self);
 
 /**
  * Skips whitespace and comments (On Tour SkipSpace).
@@ -119,9 +119,9 @@ int FileParser::SkipSpace()
 #endif
 
 //100%
-INCLUDE_ASM("sound/fileparser", FileParser_SkipComment);
+INCLUDE_ASM("sound/fileparser", SkipComment__10FileParser);
 #ifdef SKIP_ASM
-extern "C" bool FileParser_FindEOL(FileParser* self);
+extern "C" bool FindEOL__10FileParser(FileParser* self);
 
 /**
  * Skips a '#' or ';' comment up to (not past) the end of its line (FindEOL).
@@ -145,9 +145,9 @@ bool FileParser::SkipComment()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/fileparser", FileParser_SkipSectionNames);
+INCLUDE_ASM("sound/fileparser", SkipSectionNames__10FileParser);
 #ifdef SKIP_ASM
-extern "C" char* FileParser_FindNextSection(FileParser*);
+extern "C" char* FindNextSection__10FileParser(FileParser*);
 
 /**
  * Skips any section headers ("[...]") at the parse position along with the whitespace around them, then calls IsEOF.
@@ -166,7 +166,7 @@ void FileParser::SkipSectionNames()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/fileparser", FileParser_FindEOL);
+INCLUDE_ASM("sound/fileparser", FindEOL__10FileParser);
 #ifdef SKIP_ASM
 /**
  * Advances mPtr to the next '\r' or '\n' without consuming it.
@@ -190,9 +190,9 @@ bool FileParser::FindEOL()
 #endif
 
 //100%
-INCLUDE_ASM("sound/fileparser", FileParser_FindNextSection);
+INCLUDE_ASM("sound/fileparser", FindNextSection__10FileParser);
 #ifdef SKIP_ASM
-extern "C" int FileParser_ExpectToken(FileParser* self, const char* s);
+extern "C" int ExpectToken__10FileParserPCc(FileParser* self, const char* s);
 
 /**
  * Advances to the next section header "[name]" and returns its name (On Tour FindNextSection).
@@ -229,7 +229,7 @@ char* FileParser::FindNextSection()
 #endif
 
 //100%
-INCLUDE_ASM("sound/fileparser", FileParser_FindSection);
+INCLUDE_ASM("sound/fileparser", FindSection__10FileParserPCc);
 #ifdef SKIP_ASM
 /**
  * Advances to the section whose name equals @p name, ignoring case (strcasecmp).
@@ -250,7 +250,7 @@ bool FileParser::FindSection(const char* name)
 #endif
 
 //100%
-INCLUDE_ASM("sound/fileparser", FileParser_FindPartialSection);
+INCLUDE_ASM("sound/fileparser", FindPartialSection__10FileParserPCc);
 #ifdef SKIP_ASM
 extern "C" char* strstr(const char* s, const char* sub);
 
@@ -274,7 +274,7 @@ bool FileParser::FindPartialSection(const char* name)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/fileparser", FileParser_GetString);
+INCLUDE_ASM("sound/fileparser", GetString__10FileParser);
 #ifdef SKIP_ASM
 /**
  * Reads a quoted string: skips whitespace, consumes the opening '"', copies characters into mTempStr up to the
@@ -303,7 +303,7 @@ char* FileParser::GetString()
 #endif
 
 //100%
-INCLUDE_ASM("sound/fileparser", FileParser_GetName);
+INCLUDE_ASM("sound/fileparser", GetName__10FileParser);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /**
@@ -330,7 +330,7 @@ char* FileParser::GetName()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/fileparser", FileParser_GetFloat);
+INCLUDE_ASM("sound/fileparser", GetFloat__10FileParser);
 #ifdef SKIP_ASM
 extern "C" int sscanf(const char* s, const char* fmt, ...);
 
@@ -351,7 +351,7 @@ float FileParser::GetFloat()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/fileparser", FileParser_GetInt);
+INCLUDE_ASM("sound/fileparser", GetInt__10FileParser);
 #ifdef SKIP_ASM
 /**
  * Reads a token (GetName) and converts it with sscanf("%d"). The value is left uninitialised when the conversion
@@ -370,7 +370,7 @@ int FileParser::GetInt()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/fileparser", FileParser_ExpectToken);
+INCLUDE_ASM("sound/fileparser", ExpectToken__10FileParserPCc);
 #ifdef SKIP_ASM
 /**
  * Skips whitespace and comments, then consumes characters while they match @p name.
@@ -393,7 +393,7 @@ int FileParser::ExpectToken(const char* name)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/fileparser", FileParser_IsEOF);
+INCLUDE_ASM("sound/fileparser", IsEOF__10FileParser);
 #ifdef SKIP_ASM
 /**
  * Tells whether the current section is finished: true at the end of the file (mPtr - mBasePtr >= mFileSize) or when,
@@ -417,7 +417,7 @@ int FileParser::IsEOF()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/fileparser", FileParser_AssignString);
+INCLUDE_ASM("sound/fileparser", AssignString__10FileParserPCcPc);
 #ifdef SKIP_ASM
 /**
  * Reads "= \"value\"" into @p out when the key last read (mTempStr) equals @p name, ignoring case.
@@ -444,7 +444,7 @@ bool FileParser::AssignString(const char* name, char* out)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/fileparser", FileParser_AssignFloat);
+INCLUDE_ASM("sound/fileparser", AssignFloat__10FileParserPCcPf);
 #ifdef SKIP_ASM
 /**
  * Reads "= value" as a float into @p out when the key last read (mTempStr) equals @p name, ignoring case.
@@ -467,7 +467,7 @@ bool FileParser::AssignFloat(const char* name, float* out)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/fileparser", FileParser_AssignInt);
+INCLUDE_ASM("sound/fileparser", AssignInt__10FileParserPCcPi);
 #ifdef SKIP_ASM
 /**
  * Reads "= value" as an int into @p out when the key last read (mTempStr) equals @p name, ignoring case.

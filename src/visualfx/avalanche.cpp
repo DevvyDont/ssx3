@@ -1115,7 +1115,7 @@ struct sAvFloatDef_7EF8 {
 
 extern sAvFloatDef_7EF8 tActiveAvalanche_update_data;
 extern "C" void* __15cAnimObjectNodei12tObjNodeTypeP15tInstanceRecordPC19tMakeAnimObjectBase(void* self, int a, int type, void* b, void* c);
-void cSSXAudio_AvalancheGroundHit_7EF8(void* snd, const t4Vector& pos) __asm__("cSSXAudio_AvalancheGroundHit__FPv");
+void cSSXAudio_AvalancheGroundHit_7EF8(void* snd, const t4Vector& pos) __asm__("AvalancheGroundHit__9cSSXAudio");
 
 static inline unsigned short soundFrame_7EF8(const tActiveAvalanche* a)
 {
@@ -1190,7 +1190,7 @@ INCLUDE_ASM("visualfx/avalanche", tActiveAvalanche_end);
  *
  * Frees the array at +0x8. If the avalanche is running (+0x0), every node in the list from +0x4 is ended with
  * tActiveAvalancheNode_end(node, 1), the running flag is cleared, the audio interface's avalanche sound is switched off
- * (cSSXAudio_Avalanche with 0) and the counter at +0x708 of the AI's +0xA8 object is decremented if non-zero.
+ * (cSSXAudio::Avalanche with 0) and the counter at +0x708 of the AI's +0xA8 object is decremented if non-zero.
  */
 void tActiveAvalanche::end()
 {
@@ -1907,7 +1907,7 @@ extern tActiveAvalanche D_slots_D97A8[] __asm__("cAvalanche_m_activeAvalanches")
  * Starts the avalanche with the given id in a free active slot.
  *
  * Gives each of its nodes a free active node from the 64-entry pool (position, rotation, scale, and for nodes
- * with an emitter a reset emitter in the snow-flake colour), builds the node array, calls cSSXAudio_Avalanche(sound
+ * with an emitter a reset emitter in the snow-flake colour), builds the node array, calls cSSXAudio::Avalanche(sound
  * manager, 1) and counts the avalanche in the danger manager (mNumActiveAvalanche).
  *
  * @param id  avalanche id

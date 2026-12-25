@@ -3096,7 +3096,7 @@ INCLUDE_ASM("scripter/ssxscriptengine", ClearNISPlayListState__16cSSXScriptEngin
 /**
  * Marks no NIS list as playing, if one was.
  *
- * When mPlayingNISList is not 2 (none): sets it to 2, clears mNumFramesNoSkip, calls cSSXAudio_EndTransportMusic() on the game
+ * When mPlayingNISList is not 2 (none): sets it to 2, clears mNumFramesNoSkip, calls cSSXAudio::EndTransportMusic() on the game
  * audio object and cRenderStateMan_setInNIS(0), which clears a render-state pointer and its enabled flag. Does nothing
  * otherwise.
  */

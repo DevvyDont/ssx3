@@ -15,7 +15,7 @@
 RETAIL_VTABLE_ALIAS("_vt$8cMonitor$9cSoundSys", "cMonitor_cSoundSys_vtbl")
 
 //100%
-INCLUDE_ASM("sound/monitor", cMonitorInstance_cMonitorInstance__FPv);
+INCLUDE_ASM("sound/monitor", __16cMonitorInstance);
 #ifdef SKIP_ASM
 /**
  * Constructs a cMonitorInstance: mEnabled = 0, mCountReset = -1 (free).
@@ -29,7 +29,7 @@ cMonitorInstance::cMonitorInstance()
 }
 
 // The constructor's symbol as a free function: cMonitor_cMonitor (below) calls it under this name on each slot.
-void* cMonitorInstance_cMonitorInstance(void* self) __asm__("cMonitorInstance_cMonitorInstance__FPv");
+void* cMonitorInstance_cMonitorInstance(void* self) __asm__("__16cMonitorInstance");
 #endif
 
 //100%
@@ -48,14 +48,14 @@ cMonitorInstance::~cMonitorInstance()
 //100%
 INCLUDE_ASM("sound/monitor", cMonitorInstance_Create);
 #ifdef SKIP_ASM
-extern "C" void cMonitorInstance_Reset(cMonitorInstance*);
+extern "C" void Reset__16cMonitorInstance(cMonitorInstance*);
 
 
 /**
  * Sets up a monitor instance: a callback to run every @p Freq ms with up to five values.
  *
  * Resets the instance, sets the countdown, stores the callback (an 8-byte member-function pointer) and the
- * values, then enables it (cMonitorInstance_Enable, probably Enable).
+ * values, then enables it (cMonitorInstance::Enable, probably Enable).
  *
  * @param Freq   period of the callback in milliseconds (On Tour Freq)
  * @param CallbackFn  the callback, a member-function pointer (On Tour CallbackFn)
@@ -81,7 +81,7 @@ void cMonitorInstance::Create(int Freq, tMonitorCallback CallbackFn, void* Ptr, 
 #endif
 
 //100%
-INCLUDE_ASM("sound/monitor", cMonitorInstance_IsFree);
+INCLUDE_ASM("sound/monitor", IsFree__16cMonitorInstance);
 #ifdef SKIP_ASM
 /**
  * Tells whether a monitor instance is unused (its reset count is kFree).
@@ -95,10 +95,11 @@ bool cMonitorInstance::IsFree()
 #endif
 
 //100%
-INCLUDE_ASM("sound/monitor", cMonitorInstance_Reset);
+INCLUDE_ASM("sound/monitor", Reset__16cMonitorInstance);
 #ifdef SKIP_ASM
 /**
- * Frees a monitor instance: disables it (cMonitorInstance_Disable, probably Disable) and sets its reset count to kFree.
+ * Frees a monitor instance: disables it (cMonitorInstance::Disable, probably Disable) and sets its reset count to
+ * kFree.
  */
 void cMonitorInstance::Reset()
 {
@@ -108,12 +109,12 @@ void cMonitorInstance::Reset()
 #endif
 
 //100%
-INCLUDE_ASM("sound/monitor", cMonitorInstance_CountReset__FPvi);
+INCLUDE_ASM("sound/monitor", CountReset__16cMonitorInstancei);
 #ifdef SKIP_ASM
 /**
  * Sets a monitor instance's period: mCountReset and mCountdown both become periodMs.
  *
- * cMonitorInstance_Create calls it with its Freq argument, cMonitorInstance_Reset with -1 (which marks the instance
+ * cMonitorInstance_Create calls it with its Freq argument, cMonitorInstance::Reset with -1 (which marks the instance
  * free).
  *
  * @param periodMs  the callback period in ms, or -1 to free the instance
@@ -126,7 +127,7 @@ void cMonitorInstance::CountReset(int periodMs)
 #endif
 
 //100%
-INCLUDE_ASM("sound/monitor", cMonitorInstance_Enable__FPv);
+INCLUDE_ASM("sound/monitor", Enable__16cMonitorInstance);
 #ifdef SKIP_ASM
 /**
  * Enables a monitor instance (mEnabled = 1).
@@ -140,12 +141,12 @@ void cMonitorInstance::Enable()
 #endif
 
 //100%
-INCLUDE_ASM("sound/monitor", cMonitorInstance_Disable__FPv);
+INCLUDE_ASM("sound/monitor", Disable__16cMonitorInstance);
 #ifdef SKIP_ASM
 /**
  * Disables a monitor instance (mEnabled = 0).
  *
- * cMonitorInstance_Reset calls it before marking the instance free.
+ * cMonitorInstance::Reset calls it before marking the instance free.
  */
 void cMonitorInstance::Disable()
 {
@@ -154,19 +155,20 @@ void cMonitorInstance::Disable()
 #endif
 
 //100%
-INCLUDE_ASM("sound/monitor", cMonitor_Tick100Hz);
+INCLUDE_ASM("sound/monitor", Tick100Hz__8cMonitor);
 #ifdef SKIP_ASM
-extern "C" void cMonitor_Tick100Hz();
+extern "C" void Tick100Hz__8cMonitor();
 // The polymorphic view cMonitor_cMonitor below casts through (cMonitor itself is real now).
 class cMonitor_Tick100Hz_cObj {
 public:
     char data[0x8D8];
-    virtual void MONITOR_Update();  // slot 1: cMonitor_vtbl holds cMonitor_MONITOR_Update there
+    virtual void MONITOR_Update();  // slot 1: cMonitor_vtbl holds cMonitor::MONITOR_Update there
 };
 
 
 /**
- * The sound driver's 100 Hz tick for the monitor: calls the current monitor's virtual slot 1 (cMonitor_MONITOR_Update).
+ * The sound driver's 100 Hz tick for the monitor: calls the current monitor's virtual slot 1
+ * (cMonitor::MONITOR_Update).
  *
  * A real virtual call through gMonitor's vptr (+0x8D8). cMonitor_MONITOR_BeginMonitoring registers it with
  * SNDSYS_add100hzclient and _$_8cMonitor removes it.
@@ -193,14 +195,14 @@ INCLUDE_ASM("sound/monitor", _$_8cMonitor);
 void SNDSYS_remove100hzclient_view(void (*client)()) __asm__("SNDSYS_remove100hzclient");
 
 /**
- * Destroys the sound monitor: removes its timer callback (cMonitor_Tick100Hz) and clears gMonitor.
+ * Destroys the sound monitor: removes its timer callback (cMonitor::Tick100Hz) and clears gMonitor.
  *
  * C++ then destroys its 48 instances (last first), its play-options part and, in a complete object, the cSoundSys
  * virtual base.
  */
 cMonitor::~cMonitor()
 {
-    SNDSYS_remove100hzclient_view(cMonitor_Tick100Hz);
+    SNDSYS_remove100hzclient_view(Tick100Hz__8cMonitor);
     gMonitor = 0;
 }
 #endif
@@ -210,19 +212,19 @@ cMonitor::~cMonitor()
 INCLUDE_ASM("sound/monitor", cMonitor_MONITOR_BeginMonitoring__FPv);
 #ifdef SKIP_ASM
 /**
- * Starts the bank monitor's periodic update by registering cMonitor_Tick100Hz as a sound-system client.
+ * Starts the bank monitor's periodic update by registering cMonitor::Tick100Hz as a sound-system client.
  *
- * cMonitor_Tick100Hz forwards to gMonitor's first virtual method; SNDSYS_add100hzclient (On Tour SNDSYS_add100hzclient) adds it to
+ * cMonitor::Tick100Hz forwards to gMonitor's first virtual method; SNDSYS_add100hzclient (On Tour SNDSYS_add100hzclient) adds it to
  * the sound library's 100 Hz client list when the library's enable flag is set. The object pointer is not used.
  */
 void cMonitor::MONITOR_BeginMonitoring()
 {
-    SNDSYS_add100hzclient((void (*)(void))cMonitor_Tick100Hz);
+    SNDSYS_add100hzclient((void (*)(void))Tick100Hz__8cMonitor);
 }
 #endif
 
 //100%
-INCLUDE_ASM("sound/monitor", cMonitor_MONITOR_Update);
+INCLUDE_ASM("sound/monitor", MONITOR_Update__8cMonitor);
 #ifdef SKIP_ASM
 /**
  * Counts one monitor tick (mCounter), unless the monitor is paused.
@@ -236,7 +238,7 @@ void cMonitor::MONITOR_Update()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/monitor", cMonitor_MONITOR_GetFreeInstance);
+INCLUDE_ASM("sound/monitor", MONITOR_GetFreeInstance__8cMonitori);
 #ifdef SKIP_ASM
 /**
  * Finds a free monitor instance, skipping some free ones.
@@ -264,7 +266,7 @@ INCLUDE_ASM("sound/monitor", cMonitor_MONITOR_Create);
 /**
  * Starts a timed monitor callback: claims a free cMonitorInstance and fills it; returns its index or -1.
  *
- * Increments mReEntryCheck around the search, passes the new count to cMonitor_MONITOR_GetFreeInstance and, for a free
+ * Increments mReEntryCheck around the search, passes the new count to cMonitor::MONITOR_GetFreeInstance and, for a free
  * index, calls cMonitorInstance_Create on mMonitorInstance[index] with all the arguments. The callback is a pointer to
  * a cController member (such as &cSSXAudio::PostMusicRequest); the instance calls it every freq ms while it is
  * enabled. The audio code uses it for delayed music changes, fades and checks.
@@ -292,10 +294,10 @@ int cMonitor::MONITOR_Create(int Freq, tMonitorCallback CallbackFn, void* Ptr, i
 #endif
 
 //100%
-INCLUDE_ASM("sound/monitor", cMonitor_MONITOR_Destroy);
+INCLUDE_ASM("sound/monitor", MONITOR_Destroy__8cMonitori);
 #ifdef SKIP_ASM
 /**
- * Resets monitor instance @p idx (mMonitorInstance[idx]) with cMonitorInstance_Reset.
+ * Resets monitor instance @p idx (mMonitorInstance[idx]) with cMonitorInstance::Reset.
  *
  * @param idx  the instance (On Tour int Index)
  */
@@ -306,10 +308,10 @@ void cMonitor::MONITOR_Destroy(int idx)
 #endif
 
 //100%
-INCLUDE_ASM("sound/monitor", cMonitor_MONITOR_DestroyAll);
+INCLUDE_ASM("sound/monitor", MONITOR_DestroyAll__8cMonitor);
 #ifdef SKIP_ASM
 /**
- * Resets all 48 of the monitor's timed callbacks (cMonitorInstance_Reset on each mMonitorInstance).
+ * Resets all 48 of the monitor's timed callbacks (cMonitorInstance::Reset on each mMonitorInstance).
  *
  * The audio system calls it on the cBankMonitor of the shared cBankManager when it purges or shuts down.
  */
@@ -340,8 +342,8 @@ static inline int monitorCallbackMatches(cMonitorInstance* e, tMonitorCallback k
  * Resets every one of the monitor's 48 timed callbacks whose callback is the given pointer to member function.
  *
  * An instance matches when its mCallback has the same index and the same vtable offset (virtual) or function word.
- * Callers use it to cancel pending callbacks such as the music system's overlay callbacks (cMusicSys_StopSong) and the
- * audio system's delayed music events (cSSXAudio_PostMusicRequest ...).
+ * Callers use it to cancel pending callbacks such as the music system's overlay callbacks (cMusicSys::StopSong) and the
+ * audio system's delayed music events (cSSXAudio::PostMusicRequest ...).
  *
  * @param callback  the callback to cancel (8-byte pointer to member function)
  */

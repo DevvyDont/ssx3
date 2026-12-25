@@ -10,7 +10,7 @@
 // cutting it.
 //
 // Here the same steps run in floating point. SSX 3's only IOP-CPU bank is the board's zboard.bnk (BANKS.INF "BOARD",
-// the surfaces above 3: cSSXAudio_GetBoardBank): six 8-bit samples, five of them sustain loops. EA-XA (format 10) has
+// the surfaces above 3: cSSXAudio::GetBoardBank): six 8-bit samples, five of them sustain loops. EA-XA (format 10) has
 // no decoder here (no bank on the disc uses it on the IOP); such a voice is logged and ends at once.
 //
 // The PS2 build never compiles this file (configure.py globs only src/ and asm/).

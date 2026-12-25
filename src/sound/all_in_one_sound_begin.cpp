@@ -82,7 +82,7 @@ static inline int Classify83F8(const t4Vector* v, const nash_CellKey* key)
  *
  * A node whose cell (key, grown by 0.2 cells) contains the position adds its kSNT_AudioVolume items to *partial and
  * recurses into its children down to level 11; otherwise nothing. Quirk: the cell test only returns 1 or 2, so the
- * inside branch (all items to *inside via octreeNode_collectType5Items) is never taken. Called by cAudioOverlapList_update for each
+ * inside branch (all items to *inside via octreeNode_collectType5Items) is never taken. Called by cAudioOverlapList::update for each
  * root.
  *
  * @param partial  the callback (overlap list) for crossing cells (On Tour oncross)

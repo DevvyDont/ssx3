@@ -17,7 +17,7 @@
 #include "sound/audiointerface.h"
 
 //100%
-INCLUDE_ASM("sound/icepick/worldsound", __11cWorldSound);
+INCLUDE_ASM("sound/icepick/worldsound", __11cWorldSoundb);
 #ifdef SKIP_ASM
 /**
  * Constructs a cWorldSound: empties its two viewport overlap lists (count 0, last position zero).
@@ -49,7 +49,7 @@ cWorldSound::~cWorldSound()
 #endif
 
 //100%
-INCLUDE_ASM("sound/icepick/worldsound", cWorldSound_InitWorldAudioFile);
+INCLUDE_ASM("sound/icepick/worldsound", InitWorldAudioFile__11cWorldSoundPc);
 #ifdef SKIP_ASM
 /**
  * Registers a loaded world audio file: passes it to ResolveAudioFile when @p icePickData is set; returns 1.
@@ -69,10 +69,10 @@ int cWorldSound::InitWorldAudioFile(char* icePickData)
 #endif
 
 //100%
-INCLUDE_ASM("sound/icepick/worldsound", cWorldSound_PurgeWorldAudioFile);
+INCLUDE_ASM("sound/icepick/worldsound", PurgeWorldAudioFile__11cWorldSoundPc);
 #ifdef SKIP_ASM
 /**
- * Releases a world audio file before it is purged: calls cWorldSound_DesolveAudioFile when @p icePickData is set.
+ * Releases a world audio file before it is purged: calls cWorldSound::DesolveAudioFile when @p icePickData is set.
  *
  * The world view calls it for type-13 resources (world audio files).
  *
@@ -135,7 +135,7 @@ int cWorldSound::ResolveAudioFile(char* pIcePickData)
 #endif
 
 //100%
-INCLUDE_ASM("sound/icepick/worldsound", cWorldSound_DesolveAudioFile);
+INCLUDE_ASM("sound/icepick/worldsound", DesolveAudioFile__11cWorldSoundPc);
 #ifdef SKIP_ASM
 /**
  * Removes every active audio instance of a world audio file from the audio grid (RemoveInstanceFromGrid).
@@ -159,12 +159,12 @@ bool cWorldSound::DesolveAudioFile(char* pIcePickData)
 #endif
 
 //100%
-INCLUDE_ASM("sound/icepick/worldsound", cWorldSound_CreateAudioGrid);
+INCLUDE_ASM("sound/icepick/worldsound", CreateAudioGrid__11cWorldSoundPcP14tInstanceAudioi);
 #ifdef SKIP_ASM
-extern "C" void cWorldSound_AddInstanceToGrid(cWorldSound* self, tInstanceAudio* e);
+extern "C" void AddInstanceToGrid__11cWorldSoundP14tInstanceAudio(cWorldSound* self, tInstanceAudio* e);
 
 /**
- * Adds every active audio instance in a list to the audio grid (cWorldSound_AddInstanceToGrid); returns 1.
+ * Adds every active audio instance in a list to the audio grid (cWorldSound::AddInstanceToGrid); returns 1.
  *
  * @param icePickData  the world audio file data (not used)
  * @param entries  the 0x18-byte audio instances
@@ -183,7 +183,7 @@ int cWorldSound::CreateAudioGrid(char* icePickData, tInstanceAudio* entries, int
 #endif
 
 //100%
-INCLUDE_ASM("sound/icepick/worldsound", cWorldSound_CalcInstAudioBoundingBox);
+INCLUDE_ASM("sound/icepick/worldsound", CalcInstAudioBoundingBox__11cWorldSoundP14tInstanceAudioR8t3VectorT2);
 #ifdef SKIP_ASM
 /**
  * Computes an audio instance's world bounding box from its audio volumes (CalcAudioVolumeBox) and its object position.
@@ -239,7 +239,7 @@ void cWorldSound::CalcInstAudioBoundingBox(tInstanceAudio* entry, t3Vector& lo, 
 #endif
 
 //100%
-INCLUDE_ASM("sound/icepick/worldsound", cWorldSound_CalcAudioVolumeBox);
+INCLUDE_ASM("sound/icepick/worldsound", CalcAudioVolumeBox__11cWorldSoundP12tAudioVolumeR8t3VectorT2);
 #ifdef SKIP_ASM
 static inline t3Vector operator*(const t3Vector& v, float s)
 {
@@ -341,7 +341,7 @@ void cWorldSound::CalcAudioVolumeBox(tAudioVolume* pAVol, t3Vector& t3min, t3Vec
 #endif
 
 //100%
-INCLUDE_ASM("sound/icepick/worldsound", cWorldSound_AddInstanceToGrid);
+INCLUDE_ASM("sound/icepick/worldsound", AddInstanceToGrid__11cWorldSoundP14tInstanceAudio);
 #ifdef SKIP_ASM
 struct sWtCell_7318 {
     int level;
@@ -369,7 +369,7 @@ static inline void insert_7318(char* w, void* item, const tBoundBox* box)
  * Inserts an audio instance into the world octree (the game's BXNash) by its bounding box, tagging its space node as
  * type 5 (kSNT_AudioVolume).
  *
- * Skips null, inactive or volume-less instances; the box comes from cWorldSound_CalcInstAudioBoundingBox and the cell from nash_Nash_findkey.
+ * Skips null, inactive or volume-less instances; the box comes from cWorldSound::CalcInstAudioBoundingBox and the cell from nash_Nash_findkey.
  *
  * @param entry  the audio instance
  */
@@ -399,7 +399,7 @@ void cWorldSound::AddInstanceToGrid(tInstanceAudio* entry)
 #endif
 
 //100%
-INCLUDE_ASM("sound/icepick/worldsound", cWorldSound_RemoveInstanceFromGrid);
+INCLUDE_ASM("sound/icepick/worldsound", RemoveInstanceFromGrid__11cWorldSoundP14tInstanceAudio);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 
@@ -418,7 +418,7 @@ static inline nash_Octant* Child_2B7410(nash_Octant* octant, int coord, int step
 }
 
 /**
- * Removes an audio instance from the world octree and from both viewport overlap lists (cWorldSound_RemoveInstanceFromOverlapList).
+ * Removes an audio instance from the world octree and from both viewport overlap lists (cWorldSound::RemoveInstanceFromOverlapList).
  *
  * Skips null, inactive or volume-less instances; frees a cell's item list when it becomes empty.
  *

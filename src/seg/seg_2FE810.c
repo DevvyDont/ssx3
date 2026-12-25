@@ -13052,7 +13052,7 @@ extern int matherr_D8D0(struct exception_D8D0 *) __asm__("matherr");
 	 *
 	 * Computes it with __ieee754_fmodf. Unless the library mode is -1 or either argument is NaN (isnanf), y = 0 fills
 	 * a domain record (type 1, result x in SVID mode, else NaN) and sets errno 33 in POSIX mode or when matherr
-	 * returns 0. cSongInstance_GetTimeToNextBeat (bank monitor) uses it for the position within a beat.
+	 * returns 0. cSongInstance::GetTimeToNextBeat (bank monitor) uses it for the position within a beat.
 	 *
 	 * @param x  the dividend
 	 * @param y  the divisor

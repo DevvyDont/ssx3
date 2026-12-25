@@ -26,21 +26,23 @@
 struct cSpeechInstance;  // sound/speechinstance.h
 struct cRider;           // ai/rider.h
 
-// One pending speech request (0x20; our name). [U] cSpeechSys_AddRequest adds one (timer 180 frames; refreshes a match),
-// cSpeechSys_AgeRequests counts timers down, cSpeechSys_ApplyRequest applies a matching request to its speech instance
-// (mPosition / mUserInfo / mRadius / mIsHuman / mViewport), cSpeechSys_RemoveRequest drops it.
+// One pending speech request (0x20; our name). [U] cSpeechSys::AddRequest adds one (timer 180 frames; refreshes a match),
+// cSpeechSys::AgeRequests counts timers down, cSpeechSys::ApplyRequest applies a matching request to its speech
+// instance (mPosition / mUserInfo / mRadius / mIsHuman / mViewport), cSpeechSys::RemoveRequest drops it.
 struct tSpeechRequest { // member names are ours, from use
-    int used;       // 0x00 [U] cSpeechSys_AddRequest 1; cSpeechSys_ClearRequests clears all; cSpeechSys_RemoveRequest 0
-    int timer;      // 0x04 [U] cSpeechSys_AddRequest 180; cSpeechSys_AgeRequests decrements, frees at 0
-    int instance;   // 0x08 [U] speech instance index (0..1) the request is for (cSpeechSys_AddRequest/cSpeechSys_ApplyRequest match on it)
+    int used;       // 0x00 [U] cSpeechSys::AddRequest 1; cSpeechSys::ClearRequests clears all;
+                    //       cSpeechSys::RemoveRequest 0
+    int timer;      // 0x04 [U] cSpeechSys::AddRequest 180; cSpeechSys::AgeRequests decrements, frees at 0
+    int instance;   // 0x08 [U] speech instance index (0..1) the request is for (cSpeechSys::AddRequest/cSpeechSys::ApplyRequest match on it)
     int id;         // 0x0C [U] request key (matched with instance)
     cRider* object; // 0x10 [U] the rider the speech is for (every AddRequest caller passes one); ApplyRequest reads
                     //      its getPosition(), isHuman() and mViewIndex
-    int userInfo;   // 0x14 (name ours) [U] cSpeechSys_AddRequest stores its identity argument; cSpeechSys_ApplyRequest
+    int userInfo;   // 0x14 (name ours) [U] cSpeechSys::AddRequest stores its identity argument;
+                    //       cSpeechSys::ApplyRequest
                     //      -> instance mUserInfo
-    float radius;   // 0x18 (name ours) [U] cSpeechSys_AddRequest stores its request value; cSpeechSys_ApplyRequest
+    float radius;   // 0x18 (name ours) [U] cSpeechSys::AddRequest stores its request value; cSpeechSys::ApplyRequest
                     //      -> instance mRadius
-    void (*callback)(int); // 0x1C [U] cSpeechSys_AddRequest stores it; cSpeechSys_ApplyRequest copies it to mCallback (0 clears mCallback / mCallbackInstance)
+    void (*callback)(int); // 0x1C [U] cSpeechSys::AddRequest stores it; cSpeechSys::ApplyRequest copies it to mCallback (0 clears mCallback / mCallbackInstance)
 };
 
 struct cMonitorInstance;
@@ -48,21 +50,21 @@ struct cMonitorInstance;
 struct cSpeechSys : virtual cStreamSys {
     // 0x000: g++ 2.95's virtual-base pointer to cStreamSys (= this + 0xC98 in a complete object; cSSXAudio + 0x7768);
     //        [U] methods reach cBankManager as **(this) and its cBankMonitor as **(this) + 0x1D8
-    cSpeechInstance** mSpeechInstance;  // 0x004 [R] operator new[](2 x 4, "mSpeechInstance"), both 0; [U] cSpeechSys_CreateInstance
+    cSpeechInstance** mSpeechInstance;  // 0x004 [R] operator new[](2 x 4, "mSpeechInstance"), both 0; [U] cSpeechSys::CreateInstance
                                         //       fills slot i with cMemMan_alloc(0x904, "SpeechInstance") + ctor
                                         //       cSpeechInstance::cSpeechInstance; the dtor frees the array
     void* mpBankMem;                    // 0x008 (our name, after the "bank mem" tag) [U] SPCH_Init: MEM_alloc("bank
-                                        //       mem", n, 0) (the speech bank buffer); cSpeechSys_Shutdown MEM_free()s and
+                                        //       mem", n, 0) (the speech bank buffer); cSpeechSys::Shutdown MEM_free()s and
                                         //       clears it
-    void (*mCallback)(int);             // 0x00C (our name) [R] ctor 0; [U] cSpeechSys_PlayEvent calls it with the started
-                                        //       speech's handle (result unused); cSpeechSys_TriggerSpeech stores it, cSpeechSys_ApplyRequest
+    void (*mCallback)(int);             // 0x00C (our name) [R] ctor 0; [U] cSpeechSys::PlayEvent calls it with the started
+                                        //       speech's handle (result unused); cSpeechSys::TriggerSpeech stores it, cSpeechSys::ApplyRequest
                                         //       as an int
-    int mCallbackInstance;              // 0x010 (our name) [R] ctor -1; [U] the speech instance index mCallback is armed for (cSpeechSys_PlayEvent compares, cSpeechSys_TriggerSpeech sets/clears)
+    int mCallbackInstance;              // 0x010 (our name) [R] ctor -1; [U] the speech instance index mCallback is armed for (cSpeechSys::PlayEvent compares, cSpeechSys::TriggerSpeech sets/clears)
     char unk_014[0x4];                  // 0x014 no access found
-    tSpeechRequest mRequest[10];        // 0x018 [R] ctor clears every used flag (cSpeechSys_ClearRequests); [U] cSpeechSys_AddRequest/cSpeechSys_ApplyRequest/cSpeechSys_RemoveRequest/cSpeechSys_AgeRequests
-    char mBigFileName[5][0x14];         // 0x158 [R] ctor copies "audio/speech.big", "audio/english.big", "audio/french.big", "audio/german.big", "audio/spanish.big"; [U] retail accessor cSpeechSys_getBigFileName returns this + 0x158 + 20 * i
+    tSpeechRequest mRequest[10];        // 0x018 [R] ctor clears every used flag (cSpeechSys::ClearRequests); [U] cSpeechSys::AddRequest/cSpeechSys::ApplyRequest/cSpeechSys::RemoveRequest/cSpeechSys::AgeRequests
+    char mBigFileName[5][0x14];         // 0x158 [R] ctor copies "audio/speech.big", "audio/english.big", "audio/french.big", "audio/german.big", "audio/spanish.big"; [U] retail accessor cSpeechSys::getBigFileName returns this + 0x158 + 20 * i
     // 0x1BC: g++ 2.95's vptr ([R] cSpeechSys_vtbl in the cSpeechSys ctor/dtor, cSSXAudio_cSpeechSys_vtbl in cSSXAudio;
-    //        [U] cSpeechSys_ApplyVolumeCallback calls slot 3 through it)
+    //        [U] cSpeechSys::ApplyVolumeCallback calls slot 3 through it)
 
     // The retail label on the PS2 build only (a class with virtual bases: see cSndPlayOpts in sound/bankmonitor.h).
 #if RETAIL_VTABLES
@@ -74,41 +76,37 @@ struct cSpeechSys : virtual cStreamSys {
     ~cSpeechSys();
 
     // The virtuals in cSpeechSys_vtbl's slot order (slots 1 and 4 are pure here; cSSXAudio_cSpeechSys_vtbl fills them
-    // with cSSXAudio_PlayPositional and cSSXAudio_PlayPendingDJLine).
+    // with cSSXAudio::PlayPositional and cSSXAudio::PlayPendingDJLine).
     virtual int PlayPositional(int streamIndex, const char* fileName, int fileOffset, const t4Vector* position,
                                int holdTime, int userInfo, float radius, int isHuman, int viewport) = 0;  // 1
-    virtual int GetSpeechVolumeIdentifier(int instanceIndex, char* name)
-        __asm__("cSpeechSys_GetSpeechVolumeIdentifier");                                                 // 2
-    virtual float* UpdateSpeechVolume(int instanceIndex, int type, int charIndex)
-        __asm__("cSpeechSys_UpdateSpeechVolume");                                                        // 3
+    virtual int GetSpeechVolumeIdentifier(int instanceIndex, char* name);  // 2
+    virtual float* UpdateSpeechVolume(int instanceIndex, int type, int charIndex);  // 3
     virtual void PlayPendingDJLine() = 0;                                                                // 4
 
     // Methods bound to their retail symbols by asm labels.
-    char* getBigFileName(int i) __asm__("cSpeechSys_getBigFileName");
-    void Update() __asm__("cSpeechSys_Update");
-    void Shutdown() __asm__("cSpeechSys_Shutdown");
-    int CanTakeSpeech(int i) __asm__("cSpeechSys_CanTakeSpeech");
-    void CreateInstance(int i, int streamId, const char* section, float* volControl, int loadLangHead, int reserved)
-        __asm__("cSpeechSys_CreateInstance");
-    void ReloadInstanceConfig(int i, const char* section) __asm__("cSpeechSys_ReloadInstanceConfig");
-    int PlayEvent(int playArgs) __asm__("cSpeechSys_PlayEvent");
-    void SetHoldTime(int i, int holdValue) __asm__("cSpeechSys_SetHoldTime");
-    void TriggerSpeech(int idx, const t4Vector* position, void (*callback)(int), int userInfo, float radius)
-        __asm__("cSpeechSys_TriggerSpeech");
-    void FlushChannel(int idx) __asm__("cSpeechSys_FlushChannel");
-    void PurgeInstance(int i) __asm__("cSpeechSys_PurgeInstance");
-    int IsPlaying(int i) __asm__("cSpeechSys_IsPlaying");
-    int GetStreamId(int i) __asm__("cSpeechSys_GetStreamId");
-    int ReleaseHoldCallback(cMonitorInstance* msg) __asm__("cSpeechSys_ReleaseHoldCallback");
-    int ApplyVolumeCallback(cMonitorInstance* msg) __asm__("cSpeechSys_ApplyVolumeCallback");
-    int PollStreamCallback(cMonitorInstance* msg) __asm__("cSpeechSys_PollStreamCallback");
+    char* getBigFileName(int i);
+    void Update();
+    void Shutdown();
+    int CanTakeSpeech(int i);
+    void CreateInstance(int i, int streamId, const char* section, float* volControl, int loadLangHead, int reserved);
+    void ReloadInstanceConfig(int i, const char* section);
+    int PlayEvent(int playArgs);
+    void SetHoldTime(int i, int holdValue);
+    void TriggerSpeech(int idx, const t4Vector* position, void (*callback)(int), int userInfo, float radius);
+    void FlushChannel(int idx);
+    void PurgeInstance(int i);
+    int IsPlaying(int i);
+    int GetStreamId(int i);
+    int ReleaseHoldCallback(cMonitorInstance* msg);
+    int ApplyVolumeCallback(cMonitorInstance* msg);
+    int PollStreamCallback(cMonitorInstance* msg);
     bool AddRequest(int instIndex, int requestId, cRider* object, int identity, float radius = 0.0f,
-                    void (*callback)(int) = 0, int refresh = 0) __asm__("cSpeechSys_AddRequest");
-    bool ApplyRequest(int id, int key) __asm__("cSpeechSys_ApplyRequest");
-    void ClearRequests() __asm__("cSpeechSys_ClearRequests");
-    void RemoveRequest(int idx, int key) __asm__("cSpeechSys_RemoveRequest");
-    void AgeRequests() __asm__("cSpeechSys_AgeRequests");
-    void StartNextSpeech(int channel) __asm__("cSpeechSys_StartNextSpeech__FPvi");
+                    void (*callback)(int) = 0, int refresh = 0);
+    bool ApplyRequest(int id, int key);
+    void ClearRequests();
+    void RemoveRequest(int idx, int key);
+    void AgeRequests();
+    void StartNextSpeech(int channel);
     void func_002B0FE8(int i, int value) __asm__("func_002B0FE8");
 
     static int flushingFlag __asm__("cSpeechSys_flushingFlag");

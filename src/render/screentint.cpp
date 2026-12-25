@@ -347,7 +347,7 @@ INCLUDE_ASM("render/screentint", PlayThunder);
  * Reports once that the thunder of the last lightning flash is due.
  *
  * When cScreenTint::m_LightningEnable is set and the countdown cScreenTint::m_timeTillThunder has reached 0, sets it to
- * -1 and returns true. Caller: cSSXAudio_Update (audio).
+ * -1 and returns true. Caller: cSSXAudio::Update (audio).
  *
  * @return true on the frame the thunder is due, else false
  */

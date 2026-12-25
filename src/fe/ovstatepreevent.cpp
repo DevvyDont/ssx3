@@ -486,7 +486,7 @@ INCLUDE_ASM("fe/ovstatepreevent", onGainFocus__27cOVState_FREESTYLE_PREEVENTP8cU
  * Runs cUIState_onGainFocus and plays "@TextPulseWhiteOrange" (cOVState::triggerTextFade) on "p0rider" and on
  * "p0dashes" in heat 2 (SSXApp->GameModeMan's iHeatNum, kHeat2) or "p0run1" otherwise; in an online race
  * (cBENewRaceInterface_newRace's cGamePath == kGAMEPATH_MULTIPLAYER) also on "p1rider" and "p1dashes". Then plays menu
- * sound 0xE (cSSXAudio_MenuSound) and calls cSSXAudio_SpeakPAEventStart on the sound system (cAudioInterface_bxAudio()). BE interface
+ * sound 0xE (cSSXAudio::MenuSound) and calls cSSXAudio::SpeakPAEventStart on the sound system (cAudioInterface::bxAudio()). BE interface
  * 0 is fetched and unused.
  */
 void cOVState_FREESTYLE_PREEVENT::onGainFocus(cUIState*)
@@ -717,7 +717,7 @@ INCLUDE_ASM("fe/ovstatepreevent", onGainFocus__23cOVState_MULTI_PREEVENTP8cUISta
  * Gains focus on the two-player pre-event overlay: starts the online overlay timeout and plays its menu sound.
  *
  * Runs cUIState_onGainFocus, sets cGameComm_mGameComm's mOverlayTimeout to 1200 frames when there is a link
- * (cOVState_MULTI_PREEVENT::onUpdate closes the overlay when it runs out) and plays menu sound 0xE (cSSXAudio_MenuSound).
+ * (cOVState_MULTI_PREEVENT::onUpdate closes the overlay when it runs out) and plays menu sound 0xE (cSSXAudio::MenuSound).
  */
 void cOVState_MULTI_PREEVENT::onGainFocus(cUIState*)
 {
@@ -734,10 +734,10 @@ void cOVState_MULTI_PREEVENT::onGainFocus(cUIState*)
 INCLUDE_ASM("fe/ovstatepreevent", onLoseFocus__23cOVState_MULTI_PREEVENTP8cUIState);
 #ifdef SKIP_ASM
 /**
- * Loses focus on the two-player pre-event overlay: stops the online overlay timeout and calls cSSXAudio_StartEventWithNoStartGate.
+ * Loses focus on the two-player pre-event overlay: stops the online overlay timeout and calls cSSXAudio::StartEventWithNoStartGate.
  *
- * Sets cGameComm_mGameComm's mOverlayTimeout to -1 when there is a link, then calls cSSXAudio_StartEventWithNoStartGate on the sound system
- * (cAudioInterface_bxAudio()).
+ * Sets cGameComm_mGameComm's mOverlayTimeout to -1 when there is a link, then calls cSSXAudio::StartEventWithNoStartGate on the sound system
+ * (cAudioInterface::bxAudio()).
  */
 void cOVState_MULTI_PREEVENT::onLoseFocus(cUIState*)
 {
@@ -813,7 +813,7 @@ INCLUDE_ASM("fe/ovstatepreevent", onCreateScreen__27cOVState_CHALLENGE_PREEVENT)
  * Builds the rival-challenge pre-event overlay's screens.
  *
  * Adds the "68rival_pre" screen (kept in mpScreen) and the "OV_darkblue" backdrop, plays frame 0 of each, runs
- * cOVState::onCreateScreen and plays menu sound 0xE (cSSXAudio_MenuSound). The texts are filled in by cOVState_CHALLENGE_PREEVENT::onGainTransition.
+ * cOVState::onCreateScreen and plays menu sound 0xE (cSSXAudio::MenuSound). The texts are filled in by cOVState_CHALLENGE_PREEVENT::onGainTransition.
  */
 void cOVState_CHALLENGE_PREEVENT::onCreateScreen()
 {
@@ -1035,7 +1035,7 @@ INCLUDE_ASM("fe/ovstatepreevent", onWidgetEvent__27cOVState_CHALLENGE_PREEVENTP8
  *
  * On kONNEXT (select) with a widget: sets cOVStateManager_mStatus to 3 (close the overlay), sets mOverlayDone of
  * the current game state (SSXApp->Game->mCurrentState) to 1 as the overlay manager does to let the game state continue,
- * calls cSSXAudio_StartEventWithNoStartGate on the sound system (cAudioInterface_bxAudio()) and pops the top state of
+ * calls cSSXAudio::StartEventWithNoStartGate on the sound system (cAudioInterface::bxAudio()) and pops the top state of
  * the engine's state stack (cUIStateStack_pop(&mpEngine->mStateStack, 1)).
  *
  * @param widget  the widget the event is for; nothing happens when it is null

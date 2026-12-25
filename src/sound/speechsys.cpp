@@ -23,7 +23,7 @@
 #include "libc.h"
 
 #ifdef SKIP_ASM
-extern "C" void* cSoundSys_cSoundSys(cSoundSys* self, int a);
+extern "C" void* __9cSoundSysi(cSoundSys* self, int a);
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern "C" void bxLogPrint(const char* fmt, ...);
 #endif
@@ -31,17 +31,17 @@ extern "C" void bxLogPrint(const char* fmt, ...);
 //100%
 INCLUDE_ASM("sound/speechsys", SPCH_StartSpeechCallback);
 #ifdef SKIP_ASM
-extern "C" int cSpeechSys_PlayEvent(cSpeechSys* self, int a1);
+extern "C" int PlayEvent__10cSpeechSysi(cSpeechSys* self, int a1);
 
 // PORT: real signature is int(int); the unit later declares SPCH_StartSpeechCallback as void() for its callback use.
 /**
- * The speech driver's start callback: plays a speech event through cSpeechSys (cSpeechSys_PlayEvent on cSpeechSys_instance).
+ * The speech driver's start callback: plays a speech event through cSpeechSys (cSpeechSys::PlayEvent on cSpeechSys_instance).
  *
- * Returns -1 without playing while cSpeechSys::flushingFlag is set (cSpeechSys_FlushChannel sets it while it flushes a
+ * Returns -1 without playing while cSpeechSys::flushingFlag is set (cSpeechSys::FlushChannel sets it while it flushes a
  * channel). SPCH_Init registers it with the speech driver (SPCH_initDriver).
  *
- * @param speechEvent  the speech event, passed on to cSpeechSys_PlayEvent
- * @return cSpeechSys_PlayEvent's result (the started speech's handle, or -1)
+ * @param speechEvent  the speech event, passed on to cSpeechSys::PlayEvent
+ * @return cSpeechSys::PlayEvent's result (the started speech's handle, or -1)
  */
 extern "C" int SPCH_StartSpeechCallback(int speechEvent)
 {
@@ -53,7 +53,7 @@ extern "C" int SPCH_StartSpeechCallback(int speechEvent)
 #endif
 
 //100%
-INCLUDE_ASM("sound/speechsys", cSpeechBank_cSpeechBank__FPv);
+INCLUDE_ASM("sound/speechsys", __11cSpeechBank);
 #ifdef SKIP_ASM
 /**
  * Constructs a cSpeechBank: mBankId = -1, mOwnsData = 0, mpData = 0 and an empty mName.
@@ -96,9 +96,9 @@ extern "C" void* FILE_load(const char* name, int a1);
  * Creates a cSpeechBank for "<name>.hdr": loads the header unless given, registers it with the speech driver.
  *
  * Without data it returns 0 when the file is missing (BXFILE_exists), else FILE_load()s it and sets mOwnsData.
- * Allocates the bank (cMemMan_alloc(0x4C, "SpeechBank") + cSpeechBank_cSpeechBank), stores mpData, the driver bank
+ * Allocates the bank (cMemMan_alloc(0x4C, "SpeechBank") + cSpeechBank::cSpeechBank), stores mpData, the driver bank
  * id mBankId = SPCH_addTable(data), copies name into mName and points mShortName after its last '\'. Called by
- * cSpeechInstance_AddBank.
+ * cSpeechInstance::AddBank.
  *
  * @param name  the bank path without extension
  * @param shortName  not used (callers pass the short name)
@@ -132,7 +132,7 @@ void* cSpeechBank_Create(const char* name, const char* shortName, void* data)
 #endif
 
 //100%
-INCLUDE_ASM("sound/speechsys", cSpeechBank_HasBankId);
+INCLUDE_ASM("sound/speechsys", HasBankId__11cSpeechBanki);
 #ifdef SKIP_ASM
 /**
  * Returns whether a cSpeechBank's driver bank id (mBankId) equals bankId.
@@ -147,25 +147,25 @@ bool cSpeechBank::HasBankId(int bankId)
 #endif
 
 //100%
-INCLUDE_ASM("sound/speechsys", __15cSpeechInstanceiiiiii);
+INCLUDE_ASM("sound/speechsys", __15cSpeechInstanceiiPCcPfii);
 #ifdef SKIP_ASM
-extern "C" void cStreamSys_STREAM_Create(void* sys, int id, int a, int b, int c);
-extern "C" void cSpeechInstance_ReadConfig(cSpeechInstance* self, int a, int b, int c);
+extern "C" void STREAM_Create__10cStreamSysiPfii(void* sys, int id, int a, int b, int c);
+extern "C" void ReadConfig__15cSpeechInstanceiPCci(cSpeechInstance* self, int a, int b, int c);
 
 /**
  * Constructs a cSpeechInstance: one speech stream of cSpeechSys, with its event files and speech banks.
  *
  * Stores the index (mIndex), stream id (mStreamId) and @p reserved (unk_008), sets mReadyForSpeech = 1, zeroes the
  * counters and request fields and the four event-file pairs, opens the stream through cStreamSys
- * (cStreamSys_STREAM_Create(stream id, memType, 0, 0x20000)) and reads its speech.inf section (cSpeechInstance_ReadConfig(index,
- * section, loadLangHead)). cSpeechSys_CreateInstance calls it on cMemMan_alloc(0x904, "SpeechInstance").
+ * (cStreamSys::STREAM_Create(stream id, memType, 0, 0x20000)) and reads its speech.inf section (cSpeechInstance::ReadConfig(index,
+ * section, loadLangHead)). cSpeechSys::CreateInstance calls it on cMemMan_alloc(0x904, "SpeechInstance").
  *
  * @param instanceIndex  the instance's index in cSpeechSys::mSpeechInstance
  * @param streamId  the cStreamSys stream id
  * @param section  the speech.inf section to read
  * @param memType  the memory type passed to the stream open
  * @param loadLangHead  nonzero to also load the language headers ("%slanghead.big")
- * @param reserved  stored in unk_008, which nothing reads (name ours; cSpeechSys_CreateInstance's callers pass -1)
+ * @param reserved  stored in unk_008, which nothing reads (name ours; cSpeechSys::CreateInstance's callers pass -1)
  */
 cSpeechInstance::cSpeechInstance(int instanceIndex, int streamId, const char* section, float* volControl,
                                  int loadLangHead, int reserved)
@@ -201,8 +201,8 @@ INCLUDE_ASM("sound/speechsys", _$_15cSpeechInstance);
  *
  * Destroys each speech bank (cSpeechBank::~cSpeechBank with 3) and subtracts their count (mNumBanks) from
  * cSpeechInstance::mNumTotalBanks; for each event file frees both header blocks (mHeaderBigData) and the separately
- * loaded event data; closes the stream (cStreamSys_STREAM_Destroy on cStreamSys). Deletes the object when bit 0 of
- * flags is set. cSpeechSys_Shutdown calls it with 3.
+ * loaded event data; closes the stream (cStreamSys::STREAM_Destroy on cStreamSys). Deletes the object when bit 0 of
+ * flags is set. cSpeechSys::Shutdown calls it with 3.
  */
 cSpeechInstance::~cSpeechInstance()
 {
@@ -228,19 +228,19 @@ cSpeechInstance::~cSpeechInstance()
 #endif
 
 //100%
-INCLUDE_ASM("sound/speechsys", cSpeechInstance_Update);
+INCLUDE_ASM("sound/speechsys", Update__15cSpeechInstancei);
 #ifdef SKIP_ASM
-extern "C" int cSpeechInstance_CanTakeSpeech(cSpeechInstance* p);
+extern "C" int CanTakeSpeech__15cSpeechInstance(cSpeechInstance* p);
 extern "C" void* SPCH_updateChannel(int channel);
 
 /**
  * Per-frame update of one speech instance: lets the speech driver start or advance speech on channel i.
  *
- * When the stream can take speech (cSpeechInstance_CanTakeSpeech): with mReadyForSpeech set it calls
+ * When the stream can take speech (cSpeechInstance::CanTakeSpeech): with mReadyForSpeech set it calls
  * cSpeechSys_instance->PlayPendingDJLine() (virtual slot 4; cSSXAudio's plays the most urgent pending DJ line) and then
  * the driver's SPCH_startNextRequest(i), clearing mReadyForSpeech when that returns nonzero; with
  * mReadyForSpeech clear it calls SPCH_updateChannel(i) and sets mReadyForSpeech. When the stream is busy it sets
- * mReadyForSpeech. Called by cSpeechSys_Update for both instances.
+ * mReadyForSpeech. Called by cSpeechSys::Update for both instances.
  *
  * @param i  the instance's index (the speech driver channel)
  */
@@ -263,13 +263,13 @@ void cSpeechInstance::Update(int i)
 #endif
 
 //100%
-INCLUDE_ASM("sound/speechsys", cSpeechInstance_StartNextSpeech);
+INCLUDE_ASM("sound/speechsys", StartNextSpeech__15cSpeechInstancei);
 #ifdef SKIP_ASM
 /**
  * Starts the next speech on a channel (SPCH_startNextRequest) and clears the instance's mReadyForSpeech when that returns
  * nonzero.
  *
- * cSpeechSys_StartNextSpeech calls it on cSpeechSys's instance for the channel.
+ * cSpeechSys::StartNextSpeech calls it on cSpeechSys's instance for the channel.
  *
  * @param channel  the speech driver channel
  * @return SPCH_startNextRequest's result
@@ -285,7 +285,7 @@ int cSpeechInstance::StartNextSpeech(int channel)
 #endif
 
 //100%
-INCLUDE_ASM("sound/speechsys", cSpeechInstance_LoadEventFile);
+INCLUDE_ASM("sound/speechsys", LoadEventFile__15cSpeechInstanceiPciPCc);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void* FILE_loadz(const char* name, int flags);
@@ -297,12 +297,12 @@ extern "C" void* BIG_locate(void* big, char* name);
  * Loads name (FILE_loadz) into the next event-file pair (mHeaderBigData[mNumEventFiles][0] for headers, [1] for
  * language headers). For the headers .big it locates "<mBasePath>eventdat\events.evt" inside it (an optional "prefix|"
  * in the name sets the prefix), registers it with the speech driver (SPCH_registerBank(.., instIndex)) and returns false
- * when it is missing. Then every other entry of the .big becomes a speech bank (cSpeechInstance_AddBank with the entry's path
+ * when it is missing. Then every other entry of the .big becomes a speech bank (cSpeechInstance::AddBank with the entry's path
  * minus its 4-character extension, its short name and its data).
  *
  * When name cannot be loaded it falls back to the standalone events file (FILE_loadz of
  * "<mBasePath>eventdat\events.evt", marked owned) and registers that. Note: it overwrites the caller's name buffer with
- * the events path. Called by cSpeechInstance_ReadConfig.
+ * the events path. Called by cSpeechInstance::ReadConfig.
  *
  * @param isHeaders  nonzero for "%sheaders.big", 0 for "%slanghead.big"
  * @param name  the file name (overwritten)
@@ -375,17 +375,17 @@ bool cSpeechInstance::LoadEventFile(int isHeaders, char* name, int instIndex, co
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/speechsys", cSpeechInstance_ReadConfig);
+INCLUDE_ASM("sound/speechsys", ReadConfig__15cSpeechInstanceiPCci);
 #ifdef SKIP_ASM
 /**
  * Reads a cSpeechInstance's speech.inf section (cSpeechInstance::configFilePath): its .big file, base paths and extra
  * banks.
  *
- * Parses the section whose name starts with a2 (FileParser_FindPartialSection). BIGFILE sets the stream's .big file
- * (cStreamSys_STREAM_SetBigFile on cStreamSys); each BASEPATH stores mBasePath, loads "<base>headers.big" (cSpeechInstance_LoadEventFile; stops at the
+ * Parses the section whose name starts with a2 (FileParser::FindPartialSection). BIGFILE sets the stream's .big file
+ * (cStreamSys::STREAM_SetBigFile on cStreamSys); each BASEPATH stores mBasePath, loads "<base>headers.big" (cSpeechInstance::LoadEventFile; stops at the
  * first failure), optionally "<base>langhead.big", and counts an event file (mNumEventFiles); BANK adds a speech bank
- * (cSpeechInstance_AddBank). Likely bug: the BANK branch reads the value into one buffer but builds the path from, and passes, an
- * uninitialised one (name). Called by the constructor cSpeechInstance::cSpeechInstance and by cSpeechSys_ReloadInstanceConfig.
+ * (cSpeechInstance::AddBank). Likely bug: the BANK branch reads the value into one buffer but builds the path from, and passes, an
+ * uninitialised one (name). Called by the constructor cSpeechInstance::cSpeechInstance and by cSpeechSys::ReloadInstanceConfig.
  *
  * @param instanceIndex  the instance's index
  * @param section  the section to read
@@ -429,13 +429,13 @@ void cSpeechInstance::ReadConfig(int instanceIndex, const char* section, int loa
 #endif
 
 //100%
-INCLUDE_ASM("sound/speechsys", cSpeechInstance_CanTakeSpeech);
+INCLUDE_ASM("sound/speechsys", CanTakeSpeech__15cSpeechInstance);
 #ifdef SKIP_ASM
 /**
  * Returns whether a speech instance's stream can take a new speech: idle, or playing with under 500 left.
  *
- * Asks cStreamSys about the instance's stream (mStreamId): state 0 (cStreamSys_STREAM_Requests) gives 1; state 1 gives
- * 1 when cStreamSys_STREAM_Playing is nonzero and cStreamSys_STREAM_TimeRemaining is below 500; anything else 0.
+ * Asks cStreamSys about the instance's stream (mStreamId): state 0 (cStreamSys::STREAM_Requests) gives 1; state 1 gives
+ * 1 when cStreamSys::STREAM_Playing is nonzero and cStreamSys::STREAM_TimeRemaining is below 500; anything else 0.
  *
  * @return 1 or 0
  */
@@ -461,12 +461,12 @@ int cSpeechInstance::CanTakeSpeech()
 #endif
 
 //100%
-INCLUDE_ASM("sound/speechsys", cSpeechInstance_Purge);
+INCLUDE_ASM("sound/speechsys", Purge__15cSpeechInstance);
 #ifdef SKIP_ASM
 /**
- * Purges a speech instance's stream (cStreamSys_STREAM_Purge on cStreamSys with mStreamId).
+ * Purges a speech instance's stream (cStreamSys::STREAM_Purge on cStreamSys with mStreamId).
  *
- * cSpeechSys_PurgeInstance calls it.
+ * cSpeechSys::PurgeInstance calls it.
  *
  */
 void cSpeechInstance::Purge()
@@ -476,13 +476,13 @@ void cSpeechInstance::Purge()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/speechsys", cSpeechInstance_AddBank);
+INCLUDE_ASM("sound/speechsys", AddBank__15cSpeechInstancePCcT1Pv);
 #ifdef SKIP_ASM
 /**
  * Creates a speech bank (cSpeechBank_Create) and appends it to the instance's bank list when it loaded.
  *
  * On success increments the bank count (mNumBanks) and the global bank count cSpeechInstance::mNumTotalBanks. Called by
- * cSpeechInstance_LoadEventFile and cSpeechInstance_ReadConfig.
+ * cSpeechInstance::LoadEventFile and cSpeechInstance::ReadConfig.
  *
  * @param bankPath  the bank path without extension
  * @param shortName  the short name
@@ -533,11 +533,11 @@ INCLUDE_ASM("sound/speechsys", cSpeechInstance_PlayEvent);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // A bank list (cSpeechInstance::cSpeechInstance ctor / cSpeechInstance::~cSpeechInstance dtor): its voices and up to 500 loaded streams.
-extern "C" int cSpeechSys_ApplyRequest_c(void* sys, int a, int b) __asm__("cSpeechSys_ApplyRequest");
+extern "C" int cSpeechSys_ApplyRequest_c(void* sys, int a, int b) __asm__("ApplyRequest__10cSpeechSysii");
 
 
 // A speech driver event (names ours, from use): cSpeechInstance_PlayEvent matches bankId against its banks' driver ids, passes
-// fileOffset to cSpeechSys's play slot (cSSXAudio::PlayPositional's fileOffset) and requestKey to cSpeechSys_ApplyRequest.
+// fileOffset to cSpeechSys's play slot (cSSXAudio::PlayPositional's fileOffset) and requestKey to cSpeechSys::ApplyRequest.
 struct sBmArgs_04D8 {
     int bankId;                // 0x0
     int fileOffset;            // 0x4
@@ -556,14 +556,14 @@ extern "C" int cSpeechInstance_PlayEvent_impl(cSpeechInstance* self, sBmArgs_04D
  * Plays a speech event on a cSpeechInstance: finds its bank, builds the stream file name and starts it.
  *
  * Finds the bank whose driver id is the event's bank (first by index, then by search); without one, or when no pending
- * request matches (cSpeechSys_ApplyRequest(instance index, event key)), returns -1. Builds "data/<mBigFileName[language]><bank
+ * request matches (cSpeechSys::ApplyRequest(instance index, event key)), returns -1. Builds "data/<mBigFileName[language]><bank
  * name>.dat" and gets a volume id from the virtual GetSpeechVolumeIdentifier.
  *
  * When the stream is busy, it starts the speech with the virtual PlayPositional (hold -1) and arms a monitor callback:
- * cSpeechSys_ApplyVolumeCallback after the stream's remaining time when cStreamSys_STREAM_Playing is set, else
- * cSpeechSys_PollStreamCallback every 200 ms, with the instance, the handle and the volume id. When it is idle it
- * applies the virtual UpdateSpeechVolume to the stream (cStreamSys_STREAM_SetVolControl) and starts the speech with
- * hold mHoldTime. Called by cSpeechSys_PlayEvent.
+ * cSpeechSys::ApplyVolumeCallback after the stream's remaining time when cStreamSys::STREAM_Playing is set, else
+ * cSpeechSys::PollStreamCallback every 200 ms, with the instance, the handle and the volume id. When it is idle it
+ * applies the virtual UpdateSpeechVolume to the stream (cStreamSys::STREAM_SetVolControl) and starts the speech with
+ * hold mHoldTime. Called by cSpeechSys::PlayEvent.
  *
  * @param speechEvent  the speech driver event (bankId, fileOffset, requestKey)
  * @return the speech handle from PlayPositional, or -1
@@ -627,10 +627,10 @@ extern "C" int cSpeechInstance_PlayEvent_impl(cSpeechInstance* self, sBmArgs_04D
 #endif
 
 //100%
-INCLUDE_ASM("sound/speechsys", cSpeechInstance_IsPlaying);
+INCLUDE_ASM("sound/speechsys", IsPlaying__15cSpeechInstance);
 #ifdef SKIP_ASM
 /**
- * Returns whether the speech instance's stream (mStreamId) is playing (cStreamSys_STREAM_Playing).
+ * Returns whether the speech instance's stream (mStreamId) is playing (cStreamSys::STREAM_Playing).
  *
  * @return true while the stream plays
  */
@@ -655,12 +655,12 @@ extern "C" void func_002B07E8(cSpeechInstance* speechInstance, int value) {
 }
 #endif
 //100%
-INCLUDE_ASM("sound/speechsys", cSpeechInstance_SetHoldTime);
+INCLUDE_ASM("sound/speechsys", SetHoldTime__15cSpeechInstancei);
 #ifdef SKIP_ASM
 /**
  * Sets a speech instance's mHoldTime (the hold cSpeechInstance_PlayEvent passes when it starts speech on an idle stream).
  *
- * Called by cSpeechSys_SetHoldTime.
+ * Called by cSpeechSys::SetHoldTime.
  *
  * @param holdValue  the value
  */
@@ -675,7 +675,7 @@ INCLUDE_ASM("sound/speechsys", cSpeechSys_cSpeechSys);
 #ifdef SKIP_ASM
 extern "C" void* cBankManager_cBankManager(void* self, int embedded, int count, int heap);
 extern "C" void* cStreamSys_cStreamSys(void* self, int inchrg, int banks, int count, int heap);
-extern "C" void cSpeechSys_ClearRequests(cSpeechSys* self);
+extern "C" void ClearRequests__10cSpeechSys(cSpeechSys* self);
 
 /**
  * Constructs the speech system: no speech instance yet, no requests, and the names of the five speech archives
@@ -709,7 +709,7 @@ INCLUDE_ASM("sound/speechsys", _$_10cSpeechSys);
 /**
  * Destroys the speech system.
  *
- * Frees the mSpeechInstance array (the instances themselves are destroyed by cSpeechSys_Shutdown) and clears
+ * Frees the mSpeechInstance array (the instances themselves are destroyed by cSpeechSys::Shutdown) and clears
  * cSpeechSys_instance; g++ 2.95 re-installs the cSpeechSys vtables first and destroys the shared virtual bases
  * (cStreamSys, cBankManager, cSoundSys) of a complete object after.
  */
@@ -723,14 +723,14 @@ cSpeechSys::~cSpeechSys()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/speechsys", cSpeechSys_Update);
+INCLUDE_ASM("sound/speechsys", Update__10cSpeechSys);
 #ifdef SKIP_ASM
-extern "C" void cSpeechSys_AgeRequests(cSpeechSys*);
+extern "C" void AgeRequests__10cSpeechSys(cSpeechSys*);
 
 /**
- * Per-frame speech update: runs cSpeechInstance_Update on both speech instances, then ages the pending requests.
+ * Per-frame speech update: runs cSpeechInstance::Update on both speech instances, then ages the pending requests.
  *
- * The request timers count down in cSpeechSys_AgeRequests. Called by the audio system's update on gSSXAudio + 0x5560.
+ * The request timers count down in cSpeechSys::AgeRequests. Called by the audio system's update on gSSXAudio + 0x5560.
  */
 void cSpeechSys::Update()
 {
@@ -756,7 +756,8 @@ extern char str_bank_mem[];
  * Sets up the speech system's memory and callbacks.
  *
  * Allocates a 0x5622-byte buffer (SPCH_getBufferSize) and prints "SPCH_Init: rNum=%d". It passes SPCH_StartSpeechCallback, a
- * random number (cSoundSys_SndRand on the shared cSoundSys, BankMonitor.mpVSoundSys) and the buffer to SPCH_initDriver.
+ * random number (cSoundSys::SndRand on the shared cSoundSys, BankMonitor.mpVSoundSys) and the buffer to
+ * SPCH_initDriver.
  * It then sizes a "bank mem" block for 500 (SPCH_getTableListSize), allocates it into mpBankMem and hands it to SPCH_initTableList.
  * The callees are unknown.
  */
@@ -776,7 +777,7 @@ extern "C" void SPCH_Init(cSpeechSys* self)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/speechsys", cSpeechSys_Shutdown);
+INCLUDE_ASM("sound/speechsys", Shutdown__10cSpeechSys);
 #ifdef SKIP_ASM
 /**
  * Shuts the speech system down: destroys both speech instances and frees the speech bank buffer.
@@ -798,10 +799,11 @@ void cSpeechSys::Shutdown()
 #endif
 
 //100%
-INCLUDE_ASM("sound/speechsys", cSpeechSys_CanTakeSpeech);
+INCLUDE_ASM("sound/speechsys", CanTakeSpeech__10cSpeechSysi);
 #ifdef SKIP_ASM
 /**
- * Returns whether speech instance i can take a new speech (cSpeechInstance_CanTakeSpeech), or 0 when it does not exist.
+ * Returns whether speech instance i can take a new speech (cSpeechInstance::CanTakeSpeech), or 0 when it does not
+ * exist.
  *
  * The script engine checks it for instance 0 before running the playing NIS list's scripts.
  *
@@ -819,7 +821,7 @@ int cSpeechSys::CanTakeSpeech(int i)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/speechsys", cSpeechSys_CreateInstance);
+INCLUDE_ASM("sound/speechsys", CreateInstance__10cSpeechSysiiPCcPfii);
 #ifdef SKIP_ASM
 /**
  * Creates speech instance i: cMemMan_alloc(0x904, "SpeechInstance") constructed by cSpeechInstance::cSpeechInstance.
@@ -842,10 +844,10 @@ void cSpeechSys::CreateInstance(int i, int streamId, const char* section, float*
 #endif
 
 //100%
-INCLUDE_ASM("sound/speechsys", cSpeechSys_ReloadInstanceConfig);
+INCLUDE_ASM("sound/speechsys", ReloadInstanceConfig__10cSpeechSysiPCc);
 #ifdef SKIP_ASM
 /**
- * Re-reads speech.inf section section for speech instance i (cSpeechInstance_ReadConfig without language headers).
+ * Re-reads speech.inf section section for speech instance i (cSpeechInstance::ReadConfig without language headers).
  *
  * @param i  the instance index
  * @param section  the section to read
@@ -860,7 +862,7 @@ void cSpeechSys::ReloadInstanceConfig(int i, const char* section)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/speechsys", cSpeechSys_PlayEvent);
+INCLUDE_ASM("sound/speechsys", PlayEvent__10cSpeechSysi);
 #ifdef SKIP_ASM
 extern "C" int cSpeechInstance_PlayEvent(void* p, int a1);
 
@@ -910,10 +912,10 @@ void cSpeechSys::func_002B0FE8(int i, int value)
 }
 #endif
 //100%
-INCLUDE_ASM("sound/speechsys", cSpeechSys_SetHoldTime);
+INCLUDE_ASM("sound/speechsys", SetHoldTime__10cSpeechSysii);
 #ifdef SKIP_ASM
 /**
- * Sets speech instance i's mHoldTime (cSpeechInstance_SetHoldTime), the hold used on an idle stream, when it exists.
+ * Sets speech instance i's mHoldTime (cSpeechInstance::SetHoldTime), the hold used on an idle stream, when it exists.
  *
  * @param i  the instance index
  * @param holdValue  the value
@@ -927,14 +929,14 @@ void cSpeechSys::SetHoldTime(int i, int holdValue)
 }
 #endif
 //100%
-INCLUDE_ASM("sound/speechsys", cSpeechSys_TriggerSpeech);
+INCLUDE_ASM("sound/speechsys", TriggerSpeech__10cSpeechSysiPC8t4VectorPFi_vif);
 #ifdef SKIP_ASM
 /**
  * Triggers the speech driver on channel idx with one-shot settings, then clears them.
  *
  * Sets the instance's mPosition = a2, mRadius = v (only when v > 0) and mUserInfo = a4, arms mCallback for idx when
  * callback is nonzero, and calls the driver's SPCH_updateChannel(idx), which can start speech (SPCH_StartSpeechCallback ->
- * cSpeechSys_PlayEvent). Afterwards mCallback / mCallbackInstance and the three fields are cleared.
+ * cSpeechSys::PlayEvent). Afterwards mCallback / mCallbackInstance and the three fields are cleared.
  *
  * @param idx  the instance index (driver channel)
  * @param position  mPosition for this trigger (passed to the play slot)
@@ -965,10 +967,10 @@ void cSpeechSys::TriggerSpeech(int idx, const t4Vector* position, void (*callbac
 }
 #endif
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/speechsys", cSpeechSys_FlushChannel);
+INCLUDE_ASM("sound/speechsys", FlushChannel__10cSpeechSysi);
 #ifdef SKIP_ASM
 /**
- * Flushes speech channel idx: triggers the driver four times (cSpeechSys_TriggerSpeech with zeros) while
+ * Flushes speech channel idx: triggers the driver four times (cSpeechSys::TriggerSpeech with zeros) while
  * cSpeechSys::flushingFlag is set.
  *
  * With cSpeechSys::flushingFlag set the start callback SPCH_StartSpeechCallback refuses to play, so queued events are
@@ -991,10 +993,10 @@ void cSpeechSys::FlushChannel(int idx)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/speechsys", cSpeechSys_PurgeInstance);
+INCLUDE_ASM("sound/speechsys", PurgeInstance__10cSpeechSysi);
 #ifdef SKIP_ASM
 /**
- * Purges speech instance i's stream (cSpeechInstance_Purge) when the instance exists.
+ * Purges speech instance i's stream (cSpeechInstance::Purge) when the instance exists.
  *
  * The audio system calls it with 0 before music changes and when it purges.
  *
@@ -1010,11 +1012,11 @@ void cSpeechSys::PurgeInstance(int i)
 #endif
 
 //100%
-INCLUDE_ASM("sound/speechsys", cSpeechSys_IsPlaying);
+INCLUDE_ASM("sound/speechsys", IsPlaying__10cSpeechSysi);
 #ifdef SKIP_ASM
 /**
- * Returns cStreamSys cStreamSys_STREAM_Playing for speech instance i's stream (through cSpeechInstance_IsPlaying), or 0
- * without an instance.
+ * Returns cStreamSys cStreamSys::STREAM_Playing for speech instance i's stream (through cSpeechInstance::IsPlaying), or
+ * 0 without an instance.
  *
  * @param i  the instance index
  * @return the stream query's result, or 0
@@ -1030,7 +1032,7 @@ int cSpeechSys::IsPlaying(int i)
 #endif
 
 //100%
-INCLUDE_ASM("sound/speechsys", cSpeechSys_GetStreamId);
+INCLUDE_ASM("sound/speechsys", GetStreamId__10cSpeechSysi);
 #ifdef SKIP_ASM
 /**
  * Returns speech instance i's stream id (mStreamId), or -1 when the instance does not exist.
@@ -1049,11 +1051,11 @@ int cSpeechSys::GetStreamId(int i)
 #endif
 
 //100%
-INCLUDE_ASM("sound/speechsys", cSpeechSys_ReleaseHoldCallback);
+INCLUDE_ASM("sound/speechsys", ReleaseHoldCallback__10cSpeechSysP16cMonitorInstance);
 #ifdef SKIP_ASM
 /**
  * Ends a speech monitor callback: cStreamSys::STREAM_ReleaseHoldCallback on the speech system's cStreamSys. Called by
- * cSpeechSys_ApplyVolumeCallback.
+ * cSpeechSys::ApplyVolumeCallback.
  *
  * @param msg  the monitor instance
  * @return STREAM_ReleaseHoldCallback's result
@@ -1064,19 +1066,19 @@ int cSpeechSys::ReleaseHoldCallback(cMonitorInstance* msg)
 }
 #endif
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/speechsys", cSpeechSys_ApplyVolumeCallback);
+INCLUDE_ASM("sound/speechsys", ApplyVolumeCallback__10cSpeechSysP16cMonitorInstance);
 #ifdef SKIP_ASM
 /**
  * Monitor callback after a speech started on a busy stream: applies its volume once the speech is current.
  *
  * msg is the cMonitorInstance (mPtr = the speech instance, mData1 = the speech handle, mData2 = the volume id). When
- * the instance's stream is not playing that handle yet (cStreamSys_STREAM_GetCurrActiveSampleHandle) it re-arms
- * cSpeechSys_PollStreamCallback in 200 ms and returns 1. Otherwise, for a volume id other than -1, it calls the virtual
- * UpdateSpeechVolume and stores a nonzero result in the stream (cStreamSys_STREAM_SetVolControl), then ends through
- * cSpeechSys_ReleaseHoldCallback. Armed by cSpeechInstance_PlayEvent.
+ * the instance's stream is not playing that handle yet (cStreamSys::STREAM_GetCurrActiveSampleHandle) it re-arms
+ * cSpeechSys::PollStreamCallback in 200 ms and returns 1. Otherwise, for a volume id other than -1, it calls the
+ * virtual UpdateSpeechVolume and stores a nonzero result in the stream (cStreamSys::STREAM_SetVolControl), then ends
+ * through cSpeechSys::ReleaseHoldCallback. Armed by cSpeechInstance_PlayEvent.
  *
  * @param msg  the cMonitorInstance
- * @return 1 when re-armed, else cSpeechSys_ReleaseHoldCallback's result
+ * @return 1 when re-armed, else cSpeechSys::ReleaseHoldCallback's result
  */
 int cSpeechSys::ApplyVolumeCallback(cMonitorInstance* msg)
 {
@@ -1098,19 +1100,19 @@ int cSpeechSys::ApplyVolumeCallback(cMonitorInstance* msg)
 }
 #endif
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/speechsys", cSpeechSys_PollStreamCallback);
+INCLUDE_ASM("sound/speechsys", PollStreamCallback__10cSpeechSysP16cMonitorInstance);
 #ifdef SKIP_ASM
 /**
- * Monitor callback polling a busy speech stream until the queued speech can be handled by cSpeechSys_ApplyVolumeCallback.
+ * Monitor callback polling a busy speech stream until the queued speech can be handled by cSpeechSys::ApplyVolumeCallback.
  *
  * msg is the cMonitorInstance (mPtr = the speech instance, mData1 / mData2 = handle and volume id). While the stream
- * state (cStreamSys_STREAM_Requests) is above 1: if cStreamSys_STREAM_Playing is set it arms
- * cSpeechSys_ApplyVolumeCallback after the remaining time (cStreamSys_STREAM_TimeRemaining) and returns 1; if the
+ * state (cStreamSys::STREAM_Requests) is above 1: if cStreamSys::STREAM_Playing is set it arms
+ * cSpeechSys::ApplyVolumeCallback after the remaining time (cStreamSys::STREAM_TimeRemaining) and returns 1; if the
  * stream is not playing the handle yet it returns 0 (poll again); otherwise it hands over to
- * cSpeechSys_ApplyVolumeCallback. Armed by cSpeechInstance_PlayEvent and cSpeechSys_ApplyVolumeCallback.
+ * cSpeechSys::ApplyVolumeCallback. Armed by cSpeechInstance_PlayEvent and cSpeechSys::ApplyVolumeCallback.
  *
  * @param msg  the cMonitorInstance
- * @return 1 when re-armed, 0 to keep polling, else cSpeechSys_ApplyVolumeCallback's result
+ * @return 1 when re-armed, 0 to keep polling, else cSpeechSys::ApplyVolumeCallback's result
  */
 int cSpeechSys::PollStreamCallback(cMonitorInstance* msg)
 {
@@ -1134,7 +1136,7 @@ int cSpeechSys::PollStreamCallback(cMonitorInstance* msg)
 #endif
 
 //100%
-INCLUDE_ASM("sound/speechsys", cSpeechSys_ClearRequests);
+INCLUDE_ASM("sound/speechsys", ClearRequests__10cSpeechSys);
 #ifdef SKIP_ASM
 /**
  * Clears all ten pending speech requests (mRequest[i].used = 0).
@@ -1150,7 +1152,7 @@ void cSpeechSys::ClearRequests()
 #endif
 
 //100%
-INCLUDE_ASM("sound/speechsys", cSpeechSys_AddRequest);
+INCLUDE_ASM("sound/speechsys", AddRequest__10cSpeechSysiiP6cRiderifPFi_vi);
 #ifdef SKIP_ASM
 // AddRequest's free-entry index before it has found one (name ours).
 enum { kNoFreeRequest = -1 };
@@ -1210,7 +1212,7 @@ bool cSpeechSys::AddRequest(int instIndex, int requestId, cRider* object, int id
 #endif
 
 //100%
-INCLUDE_ASM("sound/speechsys", cSpeechSys_ApplyRequest);
+INCLUDE_ASM("sound/speechsys", ApplyRequest__10cSpeechSysii);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 /**
@@ -1254,7 +1256,7 @@ bool cSpeechSys::ApplyRequest(int id, int key)
 #endif
 
 //100%
-INCLUDE_ASM("sound/speechsys", cSpeechSys_RemoveRequest);
+INCLUDE_ASM("sound/speechsys", RemoveRequest__10cSpeechSysii);
 #ifdef SKIP_ASM
 /**
  * Drops the pending speech request (idx, key) and clears mCallback and the instance's per-speech fields.
@@ -1281,12 +1283,12 @@ void cSpeechSys::RemoveRequest(int idx, int key)
 #endif
 
 //100%
-INCLUDE_ASM("sound/speechsys", cSpeechSys_AgeRequests);
+INCLUDE_ASM("sound/speechsys", AgeRequests__10cSpeechSys);
 #ifdef SKIP_ASM
 /**
  * Ages the pending speech requests: decrements each used timer and frees the request when it reaches 0.
  *
- * Called every frame by cSpeechSys_Update.
+ * Called every frame by cSpeechSys::Update.
  */
 void cSpeechSys::AgeRequests()
 {
@@ -1301,15 +1303,15 @@ void cSpeechSys::AgeRequests()
 #endif
 
 //100%
-INCLUDE_ASM("sound/speechsys", cSpeechSys_StartNextSpeech__FPvi);
+INCLUDE_ASM("sound/speechsys", StartNextSpeech__10cSpeechSysi);
 #ifdef SKIP_ASM
 /**
- * Starts the next speech on a channel through its speech instance (cSpeechInstance_StartNextSpeech on mSpeechInstance[channel]).
+ * Starts the next speech on a channel through its speech instance (cSpeechInstance::StartNextSpeech on mSpeechInstance[channel]).
  *
  * The audio system calls it with 0 after a music change.
  *
  * @param channel  the instance index / driver channel
- * @return cSpeechInstance_StartNextSpeech's result
+ * @return cSpeechInstance::StartNextSpeech's result
  */
 void cSpeechSys::StartNextSpeech(int channel)
 {

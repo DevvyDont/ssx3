@@ -9,11 +9,11 @@
 #include "fe/ovstate.h"
 
 #ifdef SKIP_ASM
-extern "C" void* cSoundSys_cSoundSys(cSoundSys* self, int a);
+extern "C" void* __9cSoundSysi(cSoundSys* self, int a);
 #endif
 
 //100%
-INCLUDE_ASM("sound/soundsys", cSoundSys_cSoundSys);
+INCLUDE_ASM("sound/soundsys", __9cSoundSysi);
 #ifdef SKIP_ASM
 /**
  * Constructs the sound system base and makes it the current one (SoundSys).
@@ -49,7 +49,7 @@ cSoundSys::~cSoundSys()
 #endif
 
 //100%
-INCLUDE_ASM("sound/soundsys", cSoundSys_SndAssert);
+INCLUDE_ASM("sound/soundsys", SndAssert__9cSoundSys);
 #ifdef SKIP_ASM
 /**
  * Does nothing (an empty function between cSoundSys__cSoundSys and the random-number helper; no caller found).
@@ -60,12 +60,12 @@ void cSoundSys::SndAssert() {
 #endif
 
 //100%
-INCLUDE_ASM("sound/soundsys", cSoundSys_SndRand);
+INCLUDE_ASM("sound/soundsys", SndRand__9cSoundSys);
 #ifdef SKIP_ASM
 /**
  * Returns a random number from BXrand().
  *
- * Declared without parameters, but callers pass the sound system as this (cSongInstance_GetRandomLoopBank and cSongInstance_GetRandomPhraseStart pass
+ * Declared without parameters, but callers pass the sound system as this (cSongInstance::GetRandomLoopBank and cSongInstance::GetRandomPhraseStart pass
  * SoundSys; others the cSoundSys pointer).
  *
  * @return BXrand()'s result

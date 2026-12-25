@@ -27,7 +27,7 @@
 // for one. Several functions were first matched in peak3project's fork (GitHub).
 
 //100%
-INCLUDE_ASM("sound/ssxMusic", cSSXAudio_SetRadioMode);
+INCLUDE_ASM("sound/ssxMusic", SetRadioMode__9cSSXAudioi);
 #ifdef SKIP_ASM
 // Another kind of radio. The song stops only when it doesn't belong to the new kind.
 void cSSXAudio::SetRadioMode(int mode)
@@ -97,7 +97,7 @@ void cSSXAudio::SetRadioMode(int mode)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxMusic", cSSXAudio_SetRadioPlayList);
+INCLUDE_ASM("sound/ssxMusic", SetRadioPlayList__9cSSXAudiol);
 #ifdef SKIP_ASM
 // Changes the song if the one that plays is not on the playlist.
 static inline void FollowPlayList(cSSXAudio* audio)
@@ -137,7 +137,7 @@ void cSSXAudio::SetRadioPlayList(tSongMaskS songs)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxMusic", cSSXAudio_PlayLoopBeat);
+INCLUDE_ASM("sound/ssxMusic", PlayLoopBeat__9cSSXAudioP16cMonitorInstance);
 #ifdef SKIP_ASM
 // Plays the next beat of the loop laid over the song in a long jump, and comes back when that beat is over. The monitor
 // carries the song, the first patch of a phrase, the beat and its length.
@@ -172,7 +172,7 @@ int cSSXAudio::PlayLoopBeat(cMonitorInstance* cue)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxMusic", cSSXAudio_SetJumpCountdown__FPvi);
+INCLUDE_ASM("sound/ssxMusic", SetJumpCountdown__9cSSXAudioi);
 #ifdef SKIP_ASM
 // UpdateAirTimeVolume counts it down; nothing else reads it.
 void cSSXAudio::SetJumpCountdown(int val)
@@ -182,7 +182,7 @@ void cSSXAudio::SetJumpCountdown(int val)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxMusic", cSSXAudio_UpdateAirTimeVolume);
+INCLUDE_ASM("sound/ssxMusic", UpdateAirTimeVolume__9cSSXAudio);
 #ifdef SKIP_ASM
 // A long jump: the wind rises, and from four seconds on the song gives way to its loop (StartOverlay), until the
 // landing.
@@ -300,7 +300,7 @@ void cSSXAudio::UpdateAirTimeVolume()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxMusic", cSSXAudio_PlayPkTransSong);
+INCLUDE_ASM("sound/ssxMusic", PlayPkTransSong__9cSSXAudio);
 #ifdef SKIP_ASM
 // The transport's music while a track loads.
 void cSSXAudio::PlayPkTransSong()
@@ -313,7 +313,7 @@ void cSSXAudio::PlayPkTransSong()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxMusic", cSSXAudio_PlayCharTune);
+INCLUDE_ASM("sound/ssxMusic", PlayCharTune__9cSSXAudio);
 #ifdef SKIP_ASM
 // The character's own tune for the podium, after the final heat.
 void cSSXAudio::PlayCharTune()
@@ -377,7 +377,7 @@ void cSSXAudio::PlayCharTune()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxMusic", cSSXAudio_StartLocationMusic);
+INCLUDE_ASM("sound/ssxMusic", StartLocationMusic__9cSSXAudioiiii);
 #ifdef SKIP_ASM
 static inline void PlayTaggedSong(cSSXAudio* audio, const char* name, int volumeControl, int tag)
 {
@@ -442,7 +442,7 @@ void cSSXAudio::StartLocationMusic(int musicState, int skipPeakTheme, int peak, 
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxMusic", cSSXAudio_PickRandomSong);
+INCLUDE_ASM("sound/ssxMusic", PickRandomSong__9cSSXAudio);
 #ifdef SKIP_ASM
 // One to eleven steps on from a random song, among those of the event's category, and not the last one again.
 void cSSXAudio::PickRandomSong()
@@ -465,7 +465,7 @@ void cSSXAudio::PickRandomSong()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxMusic", cSSXAudio_RefreshPeakAmbience);
+INCLUDE_ASM("sound/ssxMusic", RefreshPeakAmbience__9cSSXAudioi);
 #ifdef SKIP_ASM
 void cSSXAudio::RefreshPeakAmbience(int location)
 {
@@ -489,7 +489,7 @@ void cSSXAudio::RefreshPeakAmbience(int location)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxMusic", cSSXAudio_StartRiderMusicEvent);
+INCLUDE_ASM("sound/ssxMusic", StartRiderMusicEvent__9cSSXAudioiP6cRider);
 #ifdef SKIP_ASM
 // Places on a course can change the music for the rider who passes them; one rider at a time owns that. An event's
 // number is the music state that starts it, and the next number ends it.
@@ -525,7 +525,7 @@ void cSSXAudio::StartRiderMusicEvent(int event, cRider* rider)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxMusic", cSSXAudio_EndRiderMusicEvent);
+INCLUDE_ASM("sound/ssxMusic", EndRiderMusicEvent__9cSSXAudioiP6cRider);
 #ifdef SKIP_ASM
 void cSSXAudio::EndRiderMusicEvent(int event, cRider* rider)
 {
@@ -547,7 +547,7 @@ void cSSXAudio::EndRiderMusicEvent(int event, cRider* rider)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxMusic", cSSXAudio_ReleaseRiderMusicEvent);
+INCLUDE_ASM("sound/ssxMusic", ReleaseRiderMusicEvent__9cSSXAudioP6cRider);
 #ifdef SKIP_ASM
 // Without a rider it ends the event whoever owns it. Returns whether it did.
 int cSSXAudio::ReleaseRiderMusicEvent(cRider* rider)
@@ -576,7 +576,7 @@ int cSSXAudio::ReleaseRiderMusicEvent(cRider* rider)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxMusic", cSSXAudio_GetRiderMusicEvent__FPv);
+INCLUDE_ASM("sound/ssxMusic", GetRiderMusicEvent__9cSSXAudio);
 #ifdef SKIP_ASM
 int cSSXAudio::GetRiderMusicEvent()
 {
@@ -585,7 +585,7 @@ int cSSXAudio::GetRiderMusicEvent()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxMusic", cSSXAudio_GetSongCategory);
+INCLUDE_ASM("sound/ssxMusic", GetSongCategory__9cSSXAudio);
 #ifdef SKIP_ASM
 // What kind of event the song is for: 0 a race, 1 slopestyle, 2 big air, 3 the superpipe, 4 none of them.
 int cSSXAudio::GetSongCategory()
@@ -613,7 +613,7 @@ int cSSXAudio::GetSongCategory()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxMusic", cSSXAudio_IsMusicRadioMode);
+INCLUDE_ASM("sound/ssxMusic", IsMusicRadioMode__9cSSXAudio);
 #ifdef SKIP_ASM
 bool cSSXAudio::IsMusicRadioMode()
 {
@@ -745,7 +745,7 @@ void cSSXAudio::func_0028D988(cRider* rider, tWPInGameData* trigger)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxMusic", cSSXAudio_SetLastMusicState);
+INCLUDE_ASM("sound/ssxMusic", SetLastMusicState__9cSSXAudioi);
 #ifdef SKIP_ASM
 // Returns whether the state is a new one.
 bool cSSXAudio::SetLastMusicState(int newState)
@@ -757,7 +757,7 @@ bool cSSXAudio::SetLastMusicState(int newState)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxMusic", cSSXAudio_ResetLastMusicState__FPv);
+INCLUDE_ASM("sound/ssxMusic", ResetLastMusicState__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::ResetLastMusicState()
 {
@@ -766,7 +766,7 @@ void cSSXAudio::ResetLastMusicState()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxMusic", cSSXAudio_SwitchToNextSong);
+INCLUDE_ASM("sound/ssxMusic", SwitchToNextSong__9cSSXAudioi);
 #ifdef SKIP_ASM
 // Not while the DJ talks: then it tries again every tenth of a second, unless this is such a try. Returns whether it
 // did.
@@ -791,7 +791,7 @@ int cSSXAudio::SwitchToNextSong(int isRetry)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxMusic", cSSXAudio_RetrySwitchToNextSong);
+INCLUDE_ASM("sound/ssxMusic", RetrySwitchToNextSong__9cSSXAudio);
 #ifdef SKIP_ASM
 bool cSSXAudio::RetrySwitchToNextSong()
 {
@@ -800,7 +800,7 @@ bool cSSXAudio::RetrySwitchToNextSong()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxMusic", cSSXAudio_PostMusicRequest);
+INCLUDE_ASM("sound/ssxMusic", PostMusicRequest__9cSSXAudioP16cMonitorInstance);
 #ifdef SKIP_ASM
 // The monitor calls it until it returns true: HandleMusicRequest gets the request (mData1, an eMusicRequest) once the
 // old song has ended, or at once when mData2 is set.
@@ -821,7 +821,7 @@ bool cSSXAudio::PostMusicRequest(cMonitorInstance* event)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxMusic", cSSXAudio_HandleMusicRequest);
+INCLUDE_ASM("sound/ssxMusic", HandleMusicRequest__9cSSXAudio);
 #ifdef SKIP_ASM
 static inline void PlayPeakTheme(cSSXAudio* audio, int peak)
 {
@@ -881,7 +881,7 @@ void cSSXAudio::HandleMusicRequest()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxMusic", cSSXAudio_SetMusicStateCallback);
+INCLUDE_ASM("sound/ssxMusic", SetMusicStateCallback__9cSSXAudioP16cMonitorInstance);
 #ifdef SKIP_ASM
 int cSSXAudio::SetMusicStateCallback(cMonitorInstance* event)
 {
@@ -891,7 +891,7 @@ int cSSXAudio::SetMusicStateCallback(cMonitorInstance* event)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxMusic", cSSXAudio_HandleMusicChangeEvent);
+INCLUDE_ASM("sound/ssxMusic", HandleMusicChangeEvent__9cSSXAudioP16cMonitorInstance);
 #ifdef SKIP_ASM
 // The DJ's part when the music changes (mData1, an eDJCue): the DJ breaks in with an opening line and then has
 // something to say about the peak, the location or the song (mData2 its SED value).
@@ -965,7 +965,7 @@ int cSSXAudio::HandleMusicChangeEvent(cMonitorInstance* event)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxMusic", cSSXAudio_EndTransportMusic);
+INCLUDE_ASM("sound/ssxMusic", EndTransportMusic__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::EndTransportMusic()
 {
@@ -977,7 +977,7 @@ void cSSXAudio::EndTransportMusic()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxMusic", cSSXAudio_HandleMusicEvent);
+INCLUDE_ASM("sound/ssxMusic", HandleMusicEvent__9cSSXAudioii);
 #ifdef SKIP_ASM
 // A script's music event. Most are music states and go straight to the song. The ride on the transport (a lift, a
 // helicopter) starts and ends with one (isTransport): it has music of its own on the first visit, and the DJ takes
@@ -1109,7 +1109,7 @@ void cSSXAudio::HandleMusicEvent(int event, int isTransport)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxMusic", cSSXAudio_RestartLocationMusic);
+INCLUDE_ASM("sound/ssxMusic", RestartLocationMusic__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::RestartLocationMusic()
 {
@@ -1123,7 +1123,7 @@ void cSSXAudio::RestartLocationMusic()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxMusic", cSSXAudio_UpdateMusicRamp);
+INCLUDE_ASM("sound/ssxMusic", UpdateMusicRamp__9cSSXAudio);
 #ifdef SKIP_ASM
 // A song comes up to its full volume over some 800 frames, longer for a rider with better stats: a wipeout or a reset
 // starts that again (RestartMusicRamp). A peak's theme is always at full volume.
@@ -1180,7 +1180,7 @@ void cSSXAudio::RestartMusicRamp(cRider* rider)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxMusic", cSSXAudio_SetFrontEndMusicMode);
+INCLUDE_ASM("sound/ssxMusic", SetFrontEndMusicMode__9cSSXAudioi);
 #ifdef SKIP_ASM
 // The menus' song has a state for most screens.
 void cSSXAudio::SetFrontEndMusicMode(int mode)
@@ -1230,7 +1230,7 @@ void cSSXAudio::SetFrontEndMusicMode(int mode)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxMusic", cSSXAudio_BeginReplayMusic);
+INCLUDE_ASM("sound/ssxMusic", BeginReplayMusic__9cSSXAudio);
 #ifdef SKIP_ASM
 // A replay keeps the song that plays. Without one, or after the podium's tune, it starts the event's song again.
 void cSSXAudio::BeginReplayMusic()
@@ -1252,7 +1252,7 @@ void cSSXAudio::BeginReplayMusic()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxMusic", cSSXAudio_EndReplayMusic);
+INCLUDE_ASM("sound/ssxMusic", EndReplayMusic__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::EndReplayMusic()
 {
@@ -1267,7 +1267,7 @@ void cSSXAudio::EndReplayMusic()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxMusic", cSSXAudio_SendMusicEvent);
+INCLUDE_ASM("sound/ssxMusic", SendMusicEvent__9cSSXAudioi);
 #ifdef SKIP_ASM
 // States 10, 11 and 18 end a song: the loop over it ends too.
 void cSSXAudio::SendMusicEvent(int event)
@@ -1285,7 +1285,7 @@ void cSSXAudio::SendMusicEvent(int event)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxMusic", cSSXAudio_SetMusicState);
+INCLUDE_ASM("sound/ssxMusic", SetMusicState__9cSSXAudioi);
 #ifdef SKIP_ASM
 // States 10, 11 and 18 end the song, and with it what a long jump had changed in it.
 int cSSXAudio::SetMusicState(int state)
@@ -1304,7 +1304,7 @@ int cSSXAudio::SetMusicState(int state)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxMusic", cSSXAudio_PlaySong);
+INCLUDE_ASM("sound/ssxMusic", PlaySong__9cSSXAudioPCciPfi);
 #ifdef SKIP_ASM
 // Plays a song and lets the race's HUD show its title.
 void cSSXAudio::PlaySong(const char* songName, int bankIndex, float* volumeControl, int syncLoad)
@@ -1329,7 +1329,7 @@ void cSSXAudio::PlaySong(const char* songName, int bankIndex, float* volumeContr
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxMusic", cSSXAudio_StopRadioSong);
+INCLUDE_ASM("sound/ssxMusic", StopRadioSong__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::StopRadioSong()
 {
@@ -1340,7 +1340,7 @@ void cSSXAudio::StopRadioSong()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxMusic", cSSXAudio_SetTransportTrack);
+INCLUDE_ASM("sound/ssxMusic", SetTransportTrack__9cSSXAudio13eBELocationID);
 #ifdef SKIP_ASM
 void cSSXAudio::SetTransportTrack(eBELocationID location)
 {
@@ -1355,7 +1355,7 @@ void cSSXAudio::SetTransportTrack(eBELocationID location)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxMusic", cSSXAudio_EnterMapScreen);
+INCLUDE_ASM("sound/ssxMusic", EnterMapScreen__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::EnterMapScreen()
 {
@@ -1381,7 +1381,7 @@ void cSSXAudio::EnterMapScreen()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxMusic", cSSXAudio_LeaveMapScreen);
+INCLUDE_ASM("sound/ssxMusic", LeaveMapScreen__9cSSXAudioi);
 #ifdef SKIP_ASM
 void cSSXAudio::LeaveMapScreen(int restartMusic)
 {
@@ -1399,7 +1399,7 @@ void cSSXAudio::LeaveMapScreen(int restartMusic)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxMusic", cSSXAudio_LoadLoadingScreenBank);
+INCLUDE_ASM("sound/ssxMusic", LoadLoadingScreenBank__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::LoadLoadingScreenBank()
 {
@@ -1408,7 +1408,7 @@ void cSSXAudio::LoadLoadingScreenBank()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxMusic", cSSXAudio_UnloadLoadingScreenBank);
+INCLUDE_ASM("sound/ssxMusic", UnloadLoadingScreenBank__9cSSXAudio);
 #ifdef SKIP_ASM
 // (Retail unloads the main bank here, not the loading screen's.)
 void cSSXAudio::UnloadLoadingScreenBank()
@@ -1419,7 +1419,7 @@ void cSSXAudio::UnloadLoadingScreenBank()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxMusic", cSSXAudio_StartLoadingLoop);
+INCLUDE_ASM("sound/ssxMusic", StartLoadingLoop__9cSSXAudio);
 #ifdef SKIP_ASM
 // What one hears while the game loads. No object of the world makes a sound meanwhile.
 void cSSXAudio::StartLoadingLoop()
@@ -1432,7 +1432,7 @@ void cSSXAudio::StartLoadingLoop()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxMusic", cSSXAudio_StopLoadingLoop);
+INCLUDE_ASM("sound/ssxMusic", StopLoadingLoop__9cSSXAudiof);
 #ifdef SKIP_ASM
 void cSSXAudio::StopLoadingLoop(float fadeTime)
 {
@@ -1444,7 +1444,7 @@ void cSSXAudio::StopLoadingLoop(float fadeTime)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxMusic", cSSXAudio_RestartMusicAfterMap);
+INCLUDE_ASM("sound/ssxMusic", RestartMusicAfterMap__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::RestartMusicAfterMap()
 {
@@ -1469,7 +1469,7 @@ void cSSXAudio::RestartMusicAfterMap()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxMusic", cSSXAudio_StopSong__FPv);
+INCLUDE_ASM("sound/ssxMusic", StopSong__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::StopSong()
 {
@@ -1478,7 +1478,7 @@ void cSSXAudio::StopSong()
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxMusic", cSSXAudio_PlayCharSelSong);
+INCLUDE_ASM("sound/ssxMusic", PlayCharSelSong__9cSSXAudio);
 #ifdef SKIP_ASM
 void cSSXAudio::PlayCharSelSong()
 {

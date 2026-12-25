@@ -26,11 +26,11 @@
 
 #ifdef SKIP_ASM
 struct cAsyncSys;
-extern "C" void cAsyncSys_DoCancel(cAsyncSys*, bool);
+extern "C" void DoCancel__9cAsyncSysb(cAsyncSys*, bool);
 #endif
 
 //100%
-INCLUDE_ASM("sound/asyncsys", cAsyncSys_DoCancel);
+INCLUDE_ASM("sound/asyncsys", DoCancel__9cAsyncSysb);
 #ifdef SKIP_ASM
 /**
  * Cancels the current asynchronous bank load, optionally the whole queue, then starts the next one.
@@ -38,8 +38,9 @@ INCLUDE_ASM("sound/asyncsys", cAsyncSys_DoCancel);
  * Pops the front entries of the four request queues (user handle, slot, kind, flags). While a load is busy, kinds 0..2
  * cancel and release the async file and report the end through the object's vtable slot 5 (state 1 when the cancel
  * succeeded, else 2, with the slot's file name), clearing the busy flag. With @p flush set the queues are emptied.
- * Finally cAsyncSys_ASYNCSYS_StartLoad. cAsyncSys_ASYNCSYS_Cancel, cAsyncSys_ASYNCSYS_CancelCurrent,
- * cAsyncSys_ASYNCSYS_CancelAll, cAsyncSys_ASYNCSYS_DeInit, cAsyncSys_ASYNCSYS_Update and cSSXAudio_InGamePurge call it.
+ * Finally cAsyncSys::ASYNCSYS_StartLoad. cAsyncSys::ASYNCSYS_Cancel, cAsyncSys::ASYNCSYS_CancelCurrent,
+ * cAsyncSys::ASYNCSYS_CancelAll, cAsyncSys::ASYNCSYS_DeInit, cAsyncSys::ASYNCSYS_Update and cSSXAudio::InGamePurge call
+ * it.
  *
  * @param flush  nonzero to cancel every queued request too
  */
@@ -124,7 +125,7 @@ void cAsyncSys::DoCancel(bool flush)
 #endif
 
 //100%
-INCLUDE_ASM("sound/asyncsys", cAsyncSys_cAsyncSys);
+INCLUDE_ASM("sound/asyncsys", __9cAsyncSys);
 #ifdef SKIP_ASM
 /**
  * Constructs the asynchronous sound-bank loader.
@@ -157,7 +158,7 @@ cAsyncSys::~cAsyncSys()
 #endif
 
 //100%
-INCLUDE_ASM("sound/asyncsys", cAsyncSys_ASYNCSYS_Init__FP9cAsyncSysUi);
+INCLUDE_ASM("sound/asyncsys", ASYNCSYS_Init__9cAsyncSysii);
 #ifdef SKIP_ASM
 // PORT: operator_new really takes (size, tag, flags, d); unit declares 1 arg
 
@@ -180,12 +181,12 @@ void cAsyncSys::ASYNCSYS_Init(int x, int flags)
 #endif
 
 //100%
-INCLUDE_ASM("sound/asyncsys", cAsyncSys_ASYNCSYS_DeInit);
+INCLUDE_ASM("sound/asyncsys", ASYNCSYS_DeInit__9cAsyncSys);
 #ifdef SKIP_ASM
 /**
  * Shuts the async system down: services it until no request is pending, then frees its buffer.
  *
- * Calls cAsyncSys_DoCancel(self, 1) and, while the pending count (+0x4) is nonzero, sleeps (TIMER_waitticks(2)) and calls
+ * Calls cAsyncSys::DoCancel(self, 1) and, while the pending count (+0x4) is nonzero, sleeps (TIMER_waitticks(2)) and calls
  * it again. Frees the "AsyncSysBuffer" (+0x1CC) and clears it and its size (+0x1D0).
  */
 void cAsyncSys::ASYNCSYS_DeInit()
@@ -204,7 +205,7 @@ void cAsyncSys::ASYNCSYS_DeInit()
 #endif
 
 //100%
-INCLUDE_ASM("sound/asyncsys", cAsyncSys_ASYNCSYS_StartLoad);
+INCLUDE_ASM("sound/asyncsys", ASYNCSYS_StartLoad__9cAsyncSys);
 #ifdef SKIP_ASM
 extern "C" int ASYNCFILE_loadat(char* name, void* buf, int size);
 extern "C" int ASYNCFILE_load(char* name, int a1);
@@ -217,17 +218,17 @@ extern "C" int ASYNCFILE_load(char* name, int a1);
  * Starts the next queued sound-bank load when the async system is idle and something is queued.
  *
  * Field names are On Tour's cAsyncSys (same offsets): sets mBusy (+0x4) and tells the owner through virtual slot 2
- * (cBankManager_ASYNCSYS_OnBeginAsyncLoad; vtable at +0x1D4) with the front user handle (queue mUserHandle, +0x18C).
+ * (cBankManager::ASYNCSYS_OnBeginAsyncLoad; vtable at +0x1D4) with the front user handle (queue mUserHandle, +0x18C).
  * Then by the front memory type (queue mMemType, +0x1AC, an eSoundMemLocation): keSoundMemLocation_Dynamic and
  * keSoundMemLocation_Sound load the front file name (mFilename slot from queue mFilenameIndex, +0x19C) into the shared
  * buffer mpBuffer (+0x1CC) of mBufferSize (+0x1D0) bytes with ASYNCFILE_loadat; keSoundMemLocation_Main asks the owner
  * for main memory through slots 3
- * (cBankManager_ASYNCSYS_OnAsyncMainMemAlloc, size -1 and the front flags of queue mMainMemFlags, +0x1BC) and 4
- * (cBankManager_ASYNCSYS_OnAsyncMainMemSize) and loads there with ASYNCFILE_loadat, or with ASYNCFILE_load and those flags
+ * (cBankManager::ASYNCSYS_OnAsyncMainMemAlloc, size -1 and the front flags of queue mMainMemFlags, +0x1BC) and 4
+ * (cBankManager::ASYNCSYS_OnAsyncMainMemSize) and loads there with ASYNCFILE_loadat, or with ASYNCFILE_load and those flags
  * when no memory came back. The file handle goes to mHandle (+0x0). Any other memory type starts nothing but leaves
  * mBusy set.
  *
- * The queues are only peeked here; cAsyncSys_ASYNCSYS_Update pops them when the load has ended.
+ * The queues are only peeked here; cAsyncSys::ASYNCSYS_Update pops them when the load has ended.
  */
 void cAsyncSys::ASYNCSYS_StartLoad()
 {
@@ -265,7 +266,7 @@ void cAsyncSys::ASYNCSYS_StartLoad()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("sound/asyncsys", cAsyncSys_ASYNCSYS_QueueLoad);
+INCLUDE_ASM("sound/asyncsys", ASYNCSYS_QueueLoad__9cAsyncSysiPCcii);
 #ifdef SKIP_ASM
 /**
  * Queues a sound-bank file for asynchronous loading and starts it when the system is idle.
@@ -273,8 +274,8 @@ INCLUDE_ASM("sound/asyncsys", cAsyncSys_ASYNCSYS_QueueLoad);
  * Pushes @p bankId onto the user-handle queue (+0x18C, On Tour mUserHandle), @p memType onto the memory-type queue (+0x1AC,
  * mMemType) and @p memFlags onto the flags queue (+0x1BC, mMainMemFlags); each push is skipped when that queue is full.
  * Copies @p name into the file-name slot +0x8 (mFileIndex) of the six 64-byte names at +0xC, pushes that slot onto the
- * name-index queue (+0x19C), advances the slot (back to 0 after 5) and calls cAsyncSys_ASYNCSYS_StartLoad. The name ring has six slots
- * whatever the queue size, so a seventh pending load overwrites the oldest name. cBankManager_BANK_AsyncLoad (the bank manager's
+ * name-index queue (+0x19C), advances the slot (back to 0 after 5) and calls cAsyncSys::ASYNCSYS_StartLoad. The name ring has six slots
+ * whatever the queue size, so a seventh pending load overwrites the oldest name. cBankManager::BANK_AsyncLoad (the bank manager's
  * async load) calls it.
  *
  * @param bankId  the bank's user handle, given back to the owner's callbacks (On Tour bankID)
@@ -330,7 +331,7 @@ void cAsyncSys::ASYNCSYS_QueueLoad(int bankId, const char* name, int memType, in
 #endif
 
 //100%
-INCLUDE_ASM("sound/asyncsys", cAsyncSys_ASYNCSYS_Cancel);
+INCLUDE_ASM("sound/asyncsys", ASYNCSYS_Cancel__9cAsyncSysi);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -463,9 +464,9 @@ static inline void Push_MainMemFlags(cAsyncSys* s, int v)
 /**
  * Cancels every load queued for one bank, aborting it when it is the one in progress.
  *
- * When busy (+0x4) and the front user handle (+0x18C) is @p id, calls cAsyncSys_DoCancel(this, 0) and returns. Otherwise
+ * When busy (+0x4) and the front user handle (+0x18C) is @p id, calls cAsyncSys::DoCancel(this, 0) and returns. Otherwise
  * pops every queued entry from the four queues (user handle, name index, memory type, flags) and pushes back those
- * whose user handle is not @p id, which keeps their order; then, when not busy, starts the next load (cAsyncSys_ASYNCSYS_StartLoad).
+ * whose user handle is not @p id, which keeps their order; then, when not busy, starts the next load (cAsyncSys::ASYNCSYS_StartLoad).
  * cBankManager_BANK_SyncLoad calls it.
  *
  * @param id  the bank's user handle (On Tour bankID)
@@ -497,7 +498,7 @@ void cAsyncSys::ASYNCSYS_Cancel(int id)
 #endif
 
 //100%
-INCLUDE_ASM("sound/asyncsys", cAsyncSys_ASYNCSYS_Update);
+INCLUDE_ASM("sound/asyncsys", ASYNCSYS_Update__9cAsyncSys);
 #ifdef SKIP_ASM
 extern "C" int SNDbankadd(int* out, void* bank);
 
@@ -510,15 +511,15 @@ extern "C" int SNDbankadd(int* out, void* bank);
  * ASYNCFILE_getstatus on the file handle (+0x0): kASYNCFILE_Pending is still loading; kASYNCFILE_Done is done:
  * ASYNCFILE_release gives the data and size. Shared buffer: SNDbankadd adds the bank and writes its handle to +0x0;
  * unless it returns kSNDBANKADD_Uploaded the bank is removed again (SNDbankremove), the owner provides main memory of
- * the full size (virtual slot 3, cBankManager_ASYNCSYS_OnAsyncMainMemAlloc, with the front user handle and flags), the
+ * the full size (virtual slot 3, cBankManager::ASYNCSYS_OnAsyncMainMemAlloc, with the front user handle and flags), the
  * data is copied there (MEM_copy) and added from there; on kSNDBANKADD_Uploaded only the header is kept:
  * SNDbankheadersize gives its size, the owner provides that much and SNDbankheadercopy copies it. Main memory: the data
- * is added where it is. The owner then gets virtual slot 5 (cBankManager_ASYNCSYS_OnEndAsyncLoad) with the user handle,
- * the bank handle, end state 0 (complete), the file name, the memory and the size; an empty file reports handle -1 and
- * end state 2 (error). Then mBusy is cleared, all four queues are popped and cAsyncSys_ASYNCSYS_StartLoad starts the
- * next load. Any other status (kASYNCFILE_Invalid) cancels through cAsyncSys_DoCancel(this, 0).
+ * is added where it is. The owner then gets virtual slot 5 (cBankManager::ASYNCSYS_OnEndAsyncLoad) with the user
+ * handle, the bank handle, end state 0 (complete), the file name, the memory and the size; an empty file reports handle
+ * -1 and end state 2 (error). Then mBusy is cleared, all four queues are popped and cAsyncSys::ASYNCSYS_StartLoad
+ * starts the next load. Any other status (kASYNCFILE_Invalid) cancels through cAsyncSys::DoCancel(this, 0).
  *
- * cController_Update (the stream system's update) calls it.
+ * cController::Update (the stream system's update) calls it.
  */
 void cAsyncSys::ASYNCSYS_Update()
 {
@@ -645,10 +646,10 @@ void cAsyncSys::ASYNCSYS_Update()
 #endif
 
 //100%
-INCLUDE_ASM("sound/asyncsys", cAsyncSys_ASYNCSYS_OnCurAsyncMainMemAlloc);
+INCLUDE_ASM("sound/asyncsys", ASYNCSYS_OnCurAsyncMainMemAlloc__9cAsyncSysi);
 #ifdef SKIP_ASM
 /**
- * Asks the owner for main memory for the load in progress: virtual slot 3 (cBankManager_ASYNCSYS_OnAsyncMainMemAlloc)
+ * Asks the owner for main memory for the load in progress: virtual slot 3 (cBankManager::ASYNCSYS_OnAsyncMainMemAlloc)
  * with the front user handle (+0x18C), @p size and the front allocation flags (+0x1BC).
  *
  * Declared void, but the owner's result (the memory) stays in the return register. Nothing in the program calls it.

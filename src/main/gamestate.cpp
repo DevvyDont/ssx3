@@ -1111,7 +1111,7 @@ extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 
-extern "C" cSSXAudio* cAudioInterface_bxAudio(void);
+extern "C" cSSXAudio* bxAudio__15cAudioInterface(void);
 
 
 // PORT: cSSXScriptEngine::ReadyNISList returns tNISList::ReadyList's result (ssxscriptengine defines it void).
@@ -1137,8 +1137,8 @@ extern "C" void cSSXScriptEngine_AddToNISListByScriptCategory(void* self, int i,
 
 extern "C" int IsLoadTrackComplete__16cSSXScriptEngine(void* self);
 extern "C" void AddToNISListByVideoCategory__16cSSXScriptEngineiii(void* self, int i, int a, int b);
-extern "C" void cSSXAudio_PlayPkTransSong(void* self);
-extern "C" void cMusicSys_PauseSong(void* self);
+extern "C" void PlayPkTransSong__9cSSXAudio(void* self);
+extern "C" void PauseSong__9cMusicSys(void* self);
 extern "C" int isReadyToPurgeComputerActors__3cAI(void* p);
 extern "C" void cleanupAfterRace__3cAI(void* p);
 extern "C" void cleanupActors__3cAI(void* p);
@@ -1177,7 +1177,7 @@ extern "C" void cGFTrackStartState_preloadUpdate(cGFTrackStartState* self)
             if (locationId == 14) {
                 if (!PC_HOOK_HANDLED(story_movie, locationId)) // PC: no story movie online (pc/net/viewer.cpp)
                     AddToNISListByVideoCategory__16cSSXScriptEngineiii(ScriptEngine, 1, 29, 3);
-                cSSXAudio_PlayPkTransSong(cAudioInterface::bxAudio());
+                PlayPkTransSong__9cSSXAudio(cAudioInterface::bxAudio());
                 cAudioInterface::bxAudio()->PauseSong();
                 cSSXScriptEngine_AddToNISListByScriptCategory(ScriptEngine, 1, 0, 3, 0, -1, -1, -1);
                 cSSXScriptEngine_AddToNISListByScriptCategory(ScriptEngine, 1, 1, 3, 0, -1, -1, -1);
@@ -2282,7 +2282,7 @@ static inline int isMode4_236CD8()
  *
  * Calls cSSXScriptEngine_ResetNISList(ScriptEngine, 0); unless the race's game mode (newRace.cGameMode) is 4, calls
  * the AI's virtual restart with the pre-race state and sets its ComputerRidersActive to 1; then
- * cSSXAudio_ResetAudioVariables on the audio (cAudioInterface_bxAudio).
+ * cSSXAudio::ResetAudioVariables on the audio (cAudioInterface::bxAudio).
  */
 void cGFPreEventState::ResetGameState()
 {
@@ -2419,9 +2419,9 @@ void cGFPostEventState::readFromReplayFrame(cReplayFramePtr* stream)
 INCLUDE_ASM("main/gamestate", gainFocus__14cGFPodiumStatei);
 #ifdef SKIP_ASM
 /**
- * Enters the podium state: calls cSSXAudio_PlayCharTune() on the audio object and turns the AI's computer actors on.
+ * Enters the podium state: calls cSSXAudio::PlayCharTune() on the audio object and turns the AI's computer actors on.
  *
- * cAudioInterface_bxAudio() returns gSSXAudio; the AI's ComputerActorsActive (+0x8C) is set to 1. On Tour's version takes
+ * cAudioInterface::bxAudio() returns gSSXAudio; the AI's ComputerActorsActive (+0x8C) is set to 1. On Tour's version takes
  * this and a startup flag, which the body does not use.
  */
 void cGFPodiumState::gainFocus(int)

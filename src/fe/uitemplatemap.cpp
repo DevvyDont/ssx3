@@ -258,8 +258,8 @@ INCLUDE_ASM("fe/uitemplatemap", onGainFocus__15cUITemplate_MAP);
 /**
  * Restores the map screen's menu focus for the current map state when it gains focus.
  *
- * Calls cUITemplate_MAP::setupMenuFocus() for cUITemplate_MAP::mMapState, then cSSXAudio_EnterMapScreen() on the game
- * audio object returned by cAudioInterface_bxAudio().
+ * Calls cUITemplate_MAP::setupMenuFocus() for cUITemplate_MAP::mMapState, then cSSXAudio::EnterMapScreen() on the game
+ * audio object returned by cAudioInterface::bxAudio().
  */
 void cUITemplate_MAP::onGainFocus()
 {
@@ -277,7 +277,7 @@ INCLUDE_ASM("fe/uitemplatemap", onDestroyScreen__15cUITemplate_MAP);
  *
  * Unloads the FE async file whose index is at +0x2D8 (On Tour mFEAsyncMapFileIndex) through SSXApp->mFEAsyncManager
  * (cFEAsyncManager::UnloadFEAsyncFile), calls cOVStateManager_removePDATemplate for cUITemplate_MAP::mMapStyle 1, 3 or
- * 4, and finally calls cSSXAudio_LeaveMapScreen(cAudioInterface_bxAudio(), 0) on the game audio.
+ * 4, and finally calls cSSXAudio::LeaveMapScreen(cAudioInterface::bxAudio(), 0) on the game audio.
  * cOVState_TRANSPORT::onDestroyScreen and cFEStateEventSelect::onDestroyScreen call it for their embedded template.
  */
 void cUITemplate_MAP::onDestroyScreen()

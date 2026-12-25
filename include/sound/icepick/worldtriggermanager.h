@@ -37,12 +37,12 @@ enum eTriggerToPatchCheck {
 };
 
 // The sound banks TriggerToPatch hands out that mark a trigger's kind (names ours). [U] TriggerToPatch gives every swap
-// trigger bank 3 (cWorldTriggerInstance_Update then plays its swap string, SwapTrigger tests 3); CrowdTrigger tests 5
+// trigger bank 3 (cWorldTriggerInstance::Update then plays its swap string, SwapTrigger tests 3); CrowdTrigger tests 5
 // for a trigger the crowd system plays.
 enum { kSwapTriggerBank = 3, kCrowdTriggerBank = 5 };
 
 // The one advanced trigger retail knows. [O] On Tour's eAudioTrigger member kAUDIO_TRIGGER_PA_Trigger = 77;
-// [U] AdvancedTriggerToPatch sends trigger 77 to the PA's place announcement (cSSXAudio_SpeakPAPlace).
+// [U] AdvancedTriggerToPatch sends trigger 77 to the PA's place announcement (cSSXAudio::SpeakPAPlace).
 enum { kAUDIO_TRIGGER_PA_Trigger = 77 };
 
 // The fixed head of every trigger record in the trigger file (views group D: sTrigObj_6A38). [O] On Tour struct
@@ -93,7 +93,7 @@ CHECK_SIZE(tRandomTrigger, 0x38);
 // cWorldTriggerInstance: one playing world trigger (On Tour class cWorldTriggerInstance, 0x70): which object volume
 // and view port it is for, its trigger number, volume and position, and the sound it plays (bank-monitor handle, or a
 // crowd-system handle for crowd triggers; -9999 = a trigger with no audio). The manager owns 40 of them
-// (m_aWorldTriggerInstances); GetFreeInstance hands one out, Update (cWorldTriggerManager_Update for touched
+// (m_aWorldTriggerInstances); GetFreeInstance hands one out, Update (cWorldTriggerManager::Update for touched
 // instances) starts / refreshes its sound, Stop / Reset release it. No bases, no vtable (the dtor only deletes).
 // Retail methods: sound/icepick/worldtriggermanager (0x2B4B70 ctor, 0x2B4BE0 dtor, 0x2B4C08 SameTriggerInstance,
 // 0x2B4C38 Update, 0x2B5758 Stop, 0x2B5818 TriggerToPatch, 0x2B5838 CrowdTrigger, 0x2B5878 SwapTriggerToString,
@@ -109,7 +109,7 @@ struct cWorldTriggerInstance {
     int m_bInUse;                       // 0x00 [O] (On Tour bool; retail sw); [R] ctor 0, Reset 0; [U] the manager's
                                         //      GetFreeInstance / GetTriggerInstance / Update / TouchAllUsed test it
     int m_iObjectRef;                   // 0x04 [O]; [R] ctor 0; [U] SameTriggerInstance compares it; Update passes it to
-                                        //      cWorldTriggerManager_PlayingTriggerInstance
+                                        //      cWorldTriggerManager::PlayingTriggerInstance
     int m_iVolNum;                      // 0x08 [O]; [R] ctor 0; [U] SameTriggerInstance compares it
     int m_eAudioTrigger;                // 0x0C [O] the trigger number; [R] ctor 0; [U] Update passes it to CrowdTrigger /
                                         //      TriggerToPatch / SwapTriggerToString / SwapTriggerPlaying
@@ -140,15 +140,14 @@ struct cWorldTriggerInstance {
     int m_bLastAnimFrameDecrease;       // 0x6C [O] (On Tour bool at 0x68; retail word); [R] ctor / Reset / Stop 0
 
     // Methods bound to their retail symbols by asm labels.
-    bool SameTriggerInstance(int objectRef, int volNum, int viewPort)
-        __asm__("cWorldTriggerInstance_SameTriggerInstance");
-    void Update() __asm__("cWorldTriggerInstance_Update");
-    void Stop() __asm__("cWorldTriggerInstance_Stop");
+    bool SameTriggerInstance(int objectRef, int volNum, int viewPort);
+    void Update();
+    void Stop();
     int TriggerToPatch(int trigger, int& bank, int& patch, int* noAudio, int viewPort, eTriggerToPatchCheck check)
         __asm__("cWorldTriggerInstance_TriggerToPatch");
-    bool CrowdTrigger(int trigger) __asm__("cWorldTriggerInstance_CrowdTrigger");
-    int SwapTriggerToString(int idx, char* dst) __asm__("cWorldTriggerInstance_SwapTriggerToString");
-    void Reset() __asm__("cWorldTriggerInstance_Reset");
+    bool CrowdTrigger(int trigger);
+    int SwapTriggerToString(int idx, char* dst);
+    void Reset();
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     cWorldTriggerInstance() __asm__("__21cWorldTriggerInstance");
@@ -191,7 +190,7 @@ CHECK_OFFSET(tTriggerTypePointer, m_pTriggerTypeStruct, 0x4);
 CHECK_SIZE(tTriggerTypePointer, 0x8);
 
 // The head of the trigger file data/config/watrig.adl as FILE_loadpack loads it (m_pcTriggerInfoFile; names ours).
-// [U] cWorldTriggerManager_LoadTriggerInfo (its only reader): rejects the file unless the first byte is 0 (lb), takes
+// [U] cWorldTriggerManager::LoadTriggerInfo (its only reader): rejects the file unless the first byte is 0 (lb), takes
 // the trigger count from +0x8 (m_iNumTriggers = count + 2) and walks the variable-length trigger records from +0xC
 // (each starts with its type: 1 = 6 words, 2 = 14, 3 = 12, 4 = 4), pointing m_aTriggerInfo[2..] at them.
 struct tTriggerInfoFileHeader {
@@ -217,7 +216,7 @@ struct cWorldTriggerManager {
                                                      //       destructor destroys and frees them; GetFreeInstance /
                                                      //       GetTriggerInstance / Update / StopAllTriggers /
                                                      //       TouchAllUsed walk the 40
-    int mHitObjects[200];               // 0x004 [O]; [U] cWorldTriggerManager_ObjectHit searches [0, mNumHitObjects),
+    int mHitObjects[200];               // 0x004 [O]; [U] cWorldTriggerManager::ObjectHit searches [0, mNumHitObjects),
                                         //       AddHitObject appends (max 200)
     int mNumHitObjects;                 // 0x324 [O]; [R] 0; [U] ObjectHit / AddHitObject; ResetStates clears it
     int mLastHitObject;                 // 0x328 [O]; [R] -1; [U] HandleCollision compares the colliding object with it
@@ -228,7 +227,7 @@ struct cWorldTriggerManager {
                                         //       cached answer; ResetStates clears it
     int mMonitorTriggers;               // 0x334 [O] (a 1-byte bool at 0x331 in On Tour; retail sw); [R] 1; [U]
                                         //       MonitorTriggers stores its value argument (unless a delayed enable goes
-                                        //       to cSSXAudio_DelayMonitorTriggers); HandleTrigger only plays while it
+                                        //       to cSSXAudio::DelayMonitorTriggers); HandleTrigger only plays while it
                                         //       is set
     char* m_pcTriggerInfoFile;          // 0x338 [O]; [R] 0, then LoadTriggerInfo:
                                         //       FILE_loadpack("data/config/watrig.adl"); [U] UnloadTriggerInfo
@@ -241,40 +240,37 @@ struct cWorldTriggerManager {
                                         //       SwapTriggerToString bound the trigger number by it
 
     // Methods bound to their retail symbols by asm labels.
-    void UnloadTriggerInfo() __asm__("cWorldTriggerManager_UnloadTriggerInfo");
-    cWorldTriggerInstance* GetFreeInstance() __asm__("cWorldTriggerManager_GetFreeInstance");
-    cWorldTriggerInstance* GetTriggerInstance(int objectRef, int volNum, int viewPort)
-        __asm__("cWorldTriggerManager_GetTriggerInstance");
+    void UnloadTriggerInfo();
+    cWorldTriggerInstance* GetFreeInstance();
+    cWorldTriggerInstance* GetTriggerInstance(int objectRef, int volNum, int viewPort);
     void HandleTrigger(int objectRef, int volNum, int viewPort, int audioTrigger, int positional, float volume,
                        const t3Vector& pos)
         __asm__("cWorldTriggerManager_HandleTrigger");
-    void Update() __asm__("cWorldTriggerManager_Update");
-    int SwapTriggerPlaying(int id) __asm__("cWorldTriggerManager_SwapTriggerPlaying");
-    bool PlayingTriggerInstance(int objectRef, int volNum, cWorldTriggerInstance* except)
-        __asm__("cWorldTriggerManager_PlayingTriggerInstance");
-    void TouchAllUsed() __asm__("cWorldTriggerManager_TouchAllUsed");
-    void StopAllTriggers() __asm__("cWorldTriggerManager_StopAllTriggers");
-    void StopTrigger(int id) __asm__("cWorldTriggerManager_StopTrigger");
+    void Update();
+    int SwapTriggerPlaying(int id);
+    bool PlayingTriggerInstance(int objectRef, int volNum, cWorldTriggerInstance* except);
+    void TouchAllUsed();
+    void StopAllTriggers();
+    void StopTrigger(int id);
     int HandleCollision(int inst, int id, cRider* rider, int vol) __asm__("cWorldTriggerManager_HandleCollision");
     int TriggerToPatch(int trigger, int& bank, int& patch, int* noAudio, int viewPort, eTriggerToPatchCheck check)
         __asm__("cWorldTriggerManager_TriggerToPatch");
     int AdvancedTriggerToPatch(int trigger, int& bank, int& patch, int* noAudio, int viewPort)
         __asm__("cWorldTriggerManager_AdvancedTriggerToPatch");
-    int SwapTriggerToString(int idx, char* out) __asm__("cWorldTriggerManager_SwapTriggerToString");
-    bool HasAfterCollisionTrigger(int inst) __asm__("cWorldTriggerManager_HasAfterCollisionTrigger");
-    bool AfterCollisionTrigger(unsigned int i) __asm__("cWorldTriggerManager_AfterCollisionTrigger");
-    int ObjectHit(int id) __asm__("cWorldTriggerManager_ObjectHit");
-    void AddHitObject(int id) __asm__("cWorldTriggerManager_AddHitObject");
-    void Reset() __asm__("cWorldTriggerManager_Reset");
-    void ResetStates() __asm__("cWorldTriggerManager_ResetStates__FPv");
-    bool SwapTrigger(int trigger) __asm__("cWorldTriggerManager_SwapTrigger");
-    void MonitorTriggers(int enable, int delay) __asm__("cWorldTriggerManager_MonitorTriggers");
-    bool SyncToAnimationTrigger(unsigned int i) __asm__("cWorldTriggerManager_SyncToAnimationTrigger");
-    int ObjectRefFirstFrame(int objectRef, cWorldTriggerInstance* state)
-        __asm__("cWorldTriggerManager_ObjectRefFirstFrame");
-    bool DuckAmbientAudioTrigger(unsigned int idx) __asm__("cWorldTriggerManager_DuckAmbientAudioTrigger");
-    int AdvancedTriggerToString() __asm__("cWorldTriggerManager_AdvancedTriggerToString__FPv");
-    bool LoadTriggerInfo() __asm__("cWorldTriggerManager_LoadTriggerInfo");
+    int SwapTriggerToString(int idx, char* out);
+    bool HasAfterCollisionTrigger(int inst);
+    bool AfterCollisionTrigger(unsigned int i);
+    int ObjectHit(int id);
+    void AddHitObject(int id);
+    void Reset();
+    void ResetStates();
+    bool SwapTrigger(int trigger);
+    void MonitorTriggers(int enable, int delay);
+    bool SyncToAnimationTrigger(unsigned int i);
+    int ObjectRefFirstFrame(int objectRef, cWorldTriggerInstance* state);
+    bool DuckAmbientAudioTrigger(unsigned int idx);
+    int AdvancedTriggerToString();
+    bool LoadTriggerInfo();
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     cWorldTriggerManager() __asm__("__20cWorldTriggerManager");

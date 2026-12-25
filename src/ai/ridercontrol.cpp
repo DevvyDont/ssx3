@@ -143,17 +143,17 @@ void cRider::setupBoostWarp(bool isHeld, bool isPressed)
                     mBoostStrength = (kBoostWarpMax + kBoostWarpMin) * 0.5f;
                 else
                     mBoostStrength = kBoostWarpMin;
-                cAudioInterface_bxAudio()->TurboOn(this, isPressed);
+                bxAudio__15cAudioInterface()->TurboOn(this, isPressed);
             }
             if (mPowerUpBoostTimer == 0.0f && mBoostMode != 0 && mUberLevel < eUS_SuperUberMax)
                 BoostPowerBar -= kBoostPowerBarBurn * kUpdateTime;
             return;
         }
         if (isPressed)
-            cAudioInterface_bxAudio()->TurboDeny(this);
+            bxAudio__15cAudioInterface()->TurboDeny(this);
     }
     if (mBoostStrength > 0.0f)
-        cAudioInterface_bxAudio()->TurboOff(this);
+        bxAudio__15cAudioInterface()->TurboOff(this);
     mBoostStrength = 0.0f;
 }
 #endif
@@ -563,11 +563,11 @@ void cRider::checkForReaction()
         switch (ReactionEventType) {
         case kREACT_Pos:
             playReaction(*this, kAID_ReactPositive);
-            cAudioInterface_bxAudio()->SpeakCheer(this, 0);
+            bxAudio__15cAudioInterface()->SpeakCheer(this, 0);
             break;
         case kREACT_UberPos:
             playReaction(*this, kAID_ReactPositive);
-            cAudioInterface_bxAudio()->SpeakCheer(this, 1);
+            bxAudio__15cAudioInterface()->SpeakCheer(this, 1);
             break;
         case kREACT_EarnComboPos:
             playReaction(*this, kAID_ReactPositive);

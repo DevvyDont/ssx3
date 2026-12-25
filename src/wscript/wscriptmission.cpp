@@ -97,10 +97,10 @@ void cWScriptMission::processStart()
 //100%
 INCLUDE_ASM("wscript/wscriptmission", cWScriptMission_processComplete);
 #ifdef SKIP_ASM
-extern "C" void cSSXAudio_BigChallengeComplete_7240(void*) __asm__("cSSXAudio_BigChallengeComplete");
+extern "C" void cSSXAudio_BigChallengeComplete_7240(void*) __asm__("BigChallengeComplete__9cSSXAudio");
 /**
  * Completes a mission that the script manager still lists: runs its virtuals processEnd and missionPass (slots 6 and
- * 18), then calls cSSXAudio_BigChallengeComplete on the sound system.
+ * 18), then calls cSSXAudio::BigChallengeComplete on the sound system.
  */
 void cWScriptMission::processComplete()
 {

@@ -115,7 +115,7 @@ struct tBEOptionDB {
     unsigned int iUseVOIP : 1;          // 0x0 bit 18 [O]; [R] defaultSound 1
     unsigned int iUseMetricUnits : 1;   // 0x0 bit 19 [O]; [R] defaultGame 0
     unsigned int iUseWidescreen : 2;    // 0x0 bits 20-21 [O]; [R] defaultGame from the console config
-    unsigned int iLanguage : 3;         // 0x0 bits 22-24 [O]; [R] defaultGame 0; [U] cSSXAudio_GetSpeechLanguage maps it to the
+    unsigned int iLanguage : 3;         // 0x0 bits 22-24 [O]; [R] defaultGame 0; [U] cSSXAudio::GetSpeechLanguage maps it to the
                                         //     speech language bit
     unsigned int iBrightness : 4;       // 0x0 bits 25-28 [O]; [R] defaultGame 9
     unsigned int iReplayOption : 1;     // 0x0 bit 29 [O]; [R] defaultGame 0
@@ -139,7 +139,7 @@ enum eWidescreenSetting {
 };
 
 // The options' language index (tBEOptionDB::iLanguage, bits 22..24 of cBEOptionInterface_mOption's first word; names
-// ours). [U] cSSXAudio_GetSpeechLanguage maps 0..3 to kSPEECHLANG_English, French, German and Spanish (anything else to English);
+// ours). [U] cSSXAudio::GetSpeechLanguage maps 0..3 to kSPEECHLANG_English, French, German and Spanish (anything else to English);
 // cBENewPlayerInterface::getRiderName names an unnamed player PLAYER, JOUEUR, SPIELER or JUGADOR by it.
 enum eOptionSpeechLanguage {
     kOPTLANG_English = 0, kOPTLANG_French = 1, kOPTLANG_German = 2, kOPTLANG_Spanish = 3

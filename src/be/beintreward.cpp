@@ -630,19 +630,19 @@ int cBERewardInterface::getTotalNumVideos() const
 }
 #endif
 
-extern "C" cSSXAudio* cAudioInterface_bxAudio(void* self);
+extern "C" cSSXAudio* bxAudio__15cAudioInterface(void* self);
 
 //100%
 INCLUDE_ASM("be/beintreward", getTotalNumSongs__18cBERewardInterface);
 #ifdef SKIP_ASM
 /**
- * Returns the number of songs: the word at +0x504 of the audio object (cAudioInterface_bxAudio()).
+ * Returns the number of songs: the word at +0x504 of the audio object (cAudioInterface::bxAudio()).
  *
  * @return the song count
  */
 int cBERewardInterface::getTotalNumSongs()
 {
-    return cAudioInterface_bxAudio(this)->mNumFESongs;
+    return bxAudio__15cAudioInterface(this)->mNumFESongs;
 }
 #endif
 

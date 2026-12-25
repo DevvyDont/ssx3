@@ -131,9 +131,10 @@ extern "C" int PcNetIsServer(void);
 extern "C" int PcNetCareerSend(int slot, int kind, int arg, int seq, int tick);
 extern "C" int PcRollbackRequest(int aiTick);
 extern "C" void PcHook_career_awards(int aiIndex, int on);  // pc/ctm/coop.cpp: a career's award targets (K9)
-extern "C" void* cAudioInterface_bxAudio();
-extern "C" void cSSXAudio_PlayIconSound(void*, int, void*, float);  // (as pc/ctm/coop.cpp's chime)
-extern "C" void cSSXAudio_BigChallengeFailed(void* audio, bool keep);
+extern "C" void* cAudioInterface_bxAudio() __asm__("bxAudio__15cAudioInterface");
+extern "C" void cSSXAudio_PlayIconSound(void*, int, void*, float)
+    __asm__("PlayIconSound__9cSSXAudio9eIconTypeP6cRiderf");  // (as pc/ctm/coop.cpp's chime)
+extern "C" void cSSXAudio_BigChallengeFailed(void* audio, bool keep) __asm__("BigChallengeFailed__9cSSXAudiob");
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 int cInput_getState(void* input, int state) __asm__("cInput_getState__FPvi");     // input/input.h (as pause.cpp)
 

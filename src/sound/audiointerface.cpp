@@ -6,7 +6,7 @@
 #include "main/ssxapp.h"
 
 //100%
-INCLUDE_ASM("sound/audiointerface", cAudioInterface_bxAudio);
+INCLUDE_ASM("sound/audiointerface", bxAudio__15cAudioInterface);
 #ifdef SKIP_ASM
 cSSXAudio* cAudioInterface::bxAudio()
 {
@@ -15,7 +15,7 @@ cSSXAudio* cAudioInterface::bxAudio()
 #endif
 
 //100%
-INCLUDE_ASM("sound/audiointerface", cAudioInterface_isInFE);
+INCLUDE_ASM("sound/audiointerface", isInFE__15cAudioInterface);
 #ifdef SKIP_ASM
 int cAudioInterface::isInFE()
 {
@@ -24,7 +24,7 @@ int cAudioInterface::isInFE()
 #endif
 
 //100%
-INCLUDE_ASM("sound/audiointerface", cAudioInterface_isInGame);
+INCLUDE_ASM("sound/audiointerface", isInGame__15cAudioInterface);
 #ifdef SKIP_ASM
 bool cAudioInterface::isInGame()
 {
@@ -33,7 +33,7 @@ bool cAudioInterface::isInGame()
 #endif
 
 //100%
-INCLUDE_ASM("sound/audiointerface", cAudioInterface_getApp);
+INCLUDE_ASM("sound/audiointerface", getApp__15cAudioInterface);
 #ifdef SKIP_ASM
 cSSXApp* cAudioInterface::getApp()
 {
@@ -42,7 +42,7 @@ cSSXApp* cAudioInterface::getApp()
 #endif
 
 //100%
-INCLUDE_ASM("sound/audiointerface", cAudioInterface_getGame);
+INCLUDE_ASM("sound/audiointerface", getGame__15cAudioInterface);
 #ifdef SKIP_ASM
 cGame* cAudioInterface::getGame()
 {
@@ -51,7 +51,7 @@ cGame* cAudioInterface::getGame()
 #endif
 
 //100%
-INCLUDE_ASM("sound/audiointerface", cAudioInterface_getAI);
+INCLUDE_ASM("sound/audiointerface", getAI__15cAudioInterface);
 #ifdef SKIP_ASM
 cAI* cAudioInterface::getAI()
 {
@@ -60,7 +60,7 @@ cAI* cAudioInterface::getAI()
 #endif
 
 //100%
-INCLUDE_ASM("sound/audiointerface", cAudioInterface_getBE);
+INCLUDE_ASM("sound/audiointerface", getBE__15cAudioInterface);
 #ifdef SKIP_ASM
 cBE* cAudioInterface::getBE()
 {
@@ -69,7 +69,7 @@ cBE* cAudioInterface::getBE()
 #endif
 
 //100%
-INCLUDE_ASM("sound/audiointerface", cAudioInterface_getNumGameView);
+INCLUDE_ASM("sound/audiointerface", getNumGameView__15cAudioInterface);
 #ifdef SKIP_ASM
 unsigned int cAudioInterface::getNumGameView()
 {
@@ -78,7 +78,7 @@ unsigned int cAudioInterface::getNumGameView()
 #endif
 
 //100%
-INCLUDE_ASM("sound/audiointerface", cAudioInterface_getGameView);
+INCLUDE_ASM("sound/audiointerface", getGameView__15cAudioInterfacei);
 #ifdef SKIP_ASM
 cCamera* cAudioInterface::getGameView(int i)
 {
@@ -87,7 +87,7 @@ cCamera* cAudioInterface::getGameView(int i)
 #endif
 
 //100%
-INCLUDE_ASM("sound/audiointerface", cAudioInterface_getWorld);
+INCLUDE_ASM("sound/audiointerface", getWorld__15cAudioInterface);
 #ifdef SKIP_ASM
 cWorld* cAudioInterface::getWorld()
 {
@@ -96,7 +96,7 @@ cWorld* cAudioInterface::getWorld()
 #endif
 
 //100%
-INCLUDE_ASM("sound/audiointerface", cAudioInterface_getTimerHz__FPv);
+INCLUDE_ASM("sound/audiointerface", getTimerHz__15cAudioInterface);
 #ifdef SKIP_ASM
 int cAudioInterface::getTimerHz()
 {

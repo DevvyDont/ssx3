@@ -29,32 +29,31 @@ struct cStreamInstance {
     int mQueuedTimeout;             // 0x080 [O]
 
     // Methods bound to their retail symbols by asm labels.
-    cStreamInstance* cStreamInstance1(cSndPlayOpts* p, char* mem, int size, int n, int maxChunks)
-        __asm__("cStreamInstance_cStreamInstance1");
-    void * cStreamInstance2(int handle) __asm__("cStreamInstance_cStreamInstance2");
-    void SetBigFile(const char* name) __asm__("cStreamInstance_SetBigFile");
-    void Set3DPosition(int azimuth, int elevation) __asm__("cStreamInstance_Set3DPosition");
-    void SetBaseVolume(int val) __asm__("cStreamInstance_SetBaseVolume__FPvi");
-    void SetPitch(int pitch) __asm__("cStreamInstance_SetPitch");
-    void Update() __asm__("cStreamInstance_Update");
-    float GetTime() __asm__("cStreamInstance_GetTime");
-    float GetTimeRemaining() __asm__("cStreamInstance_GetTimeRemaining");
-    bool IsBufferFilled(int minVal) __asm__("cStreamInstance_IsBufferFilled");
-    bool IsCurrRequestedRead() __asm__("cStreamInstance_IsCurrRequestedRead");
-    bool Playing() __asm__("cStreamInstance_Playing");
-    void ReleaseHold() __asm__("cStreamInstance_ReleaseHold");
-    int GetCurrActiveSampleHandle() __asm__("cStreamInstance_GetCurrActiveSampleHandle");
-    void ReleaseHold1(int requestHandle) __asm__("cStreamInstance_ReleaseHold1");
-    float GetRequestLength() __asm__("cStreamInstance_GetRequestLength");
-    void Pause() __asm__("cStreamInstance_Pause");
-    void Resume() __asm__("cStreamInstance_Resume");
-    int Queue(int holdTime, const char* buf, int off) __asm__("cStreamInstance_Queue");
-    int Queue1(int holdTime, int element, int off) __asm__("cStreamInstance_Queue1");
-    void* Purge() __asm__("cStreamInstance_Purge__FPv");
-    int Requests() __asm__("cStreamInstance_Requests");
-    int TimeMult(int multAmount) __asm__("cStreamInstance_TimeMult");
-    int GetStatus(void* out) __asm__("cStreamInstance_GetStatus");
-    int GetRequestStatus(int requestStatus, int* out) __asm__("cStreamInstance_GetRequestStatus");
+    cStreamInstance* cStreamInstance1(cSndPlayOpts* p, char* mem, int size, int n, int maxChunks);
+    void * cStreamInstance2(int handle);
+    void SetBigFile(const char* name);
+    void Set3DPosition(int azimuth, int elevation);
+    void SetBaseVolume(int val);
+    void SetPitch(int pitch);
+    void Update();
+    float GetTime();
+    float GetTimeRemaining();
+    bool IsBufferFilled(int minVal);
+    bool IsCurrRequestedRead();
+    bool Playing();
+    void ReleaseHold();
+    int GetCurrActiveSampleHandle();
+    void ReleaseHold1(int requestHandle);
+    float GetRequestLength();
+    void Pause();
+    void Resume();
+    int Queue(int holdTime, const char* buf, int off);
+    int Queue1(int holdTime, int element, int off);
+    void* Purge();
+    int Requests();
+    int TimeMult(int multAmount);
+    int GetStatus(void* out);
+    int GetRequestStatus(int requestStatus, int* out);
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     cStreamInstance(cSndPlayOpts* p, int heap, int extra) __asm__("__15cStreamInstanceP12cSndPlayOptsii");

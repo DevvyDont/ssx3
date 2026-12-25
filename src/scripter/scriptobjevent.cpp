@@ -71,9 +71,9 @@ INCLUDE_ASM("scripter/scriptobjevent", Update__15cScriptObjEvent);
  *
  * For each of the 4 sound slots (+0xBC; ID, count, target; On Tour mSounds) holding a sound ID (>= 0): a slot whose
  * count word is non-zero is stopped (cBankMonitor_BANKMONITOR_StopHandle on the audio system's bank monitor,
- * cAudioInterface_bxAudio() +0x118 then +0x1D8) and cleared; any other slot is cleared once
+ * cAudioInterface::bxAudio() +0x118 then +0x1D8) and cleared; any other slot is cleared once
  * cBankMonitor_BANKMONITOR_GetHandle no longer finds the sound. If the flag at +0xF4 (On Tour mCheckForStopOnSpeechEnd)
- * is set it is cleared, and when cSpeechSys_CanTakeSpeech(audio + 0x5560, 0) returns non-zero the playing NIS list's scripts are
+ * is set it is cleared, and when cSpeechSys::CanTakeSpeech(audio + 0x5560, 0) returns non-zero the playing NIS list's scripts are
  * skipped (cSSXScriptEngine_SkipNISListScripts).
  */
 void cScriptObjEvent::Update()
@@ -248,14 +248,14 @@ struct sSeCmd_08E8 {
  * cWScriptMan_runFunc(section, event ID); its abort-script hash, unless kNoScriptHashID (no script), is recorded once
  * per (hash, section) in mAbortWorldScripts (count mNumAbortWorldScripts); - event bit 8 clears and bit 4 sets the
  * render-state flag cRenderStateMan::m_indoor; - each music event (kMusicEventID_None skipped) goes to
- * cSSXAudio_HandleMusicEvent on the audio interface; each speech event goes to cSSXAudio_PlayScriptSpeechEvent and sets
- * mHasTriggeredSpeechEvents, except kSpeechEventID_None (skipped) and kSpeechEventID_StopOnSpeechEnd, which sets
+ * cSSXAudio::HandleMusicEvent on the audio interface; each speech event goes to cSSXAudio::PlayScriptSpeechEvent and
+ * sets mHasTriggeredSpeechEvents, except kSpeechEventID_None (skipped) and kSpeechEventID_StopOnSpeechEnd, which sets
  * mCheckForStopOnSpeechEnd; - bit 2: every sound slot holding a handle
  * gets its end flag set, then the slots of the frame's sounds clear it; - bit 1: walks the frame's sound list until a
  * sound whose start frame is before @p when; a sound whose slot (track index) is free, or holds a different sound
  * (stopped first), is started: bank and index from cScriptObjEvent::ScriptSoundIDToGameSoundInfo, a new SFX record on
  * the audio system's bank monitor with default settings, the sound's volume (clamped to 0-127), the volume setting
- * cSSXAudio_GetCurrAppliedVolumePtr(4, 0), then cBankSys_SFX_End, whose handle goes into the slot.
+ * cSSXAudio_GetCurrAppliedVolumePtr(4, 0), then cBankSys::SFX_End, whose handle goes into the slot.
  *
  * Likely bug: the abort list holds 20 entries and its count is never checked.
  *

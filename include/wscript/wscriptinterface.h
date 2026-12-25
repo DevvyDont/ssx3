@@ -64,7 +64,7 @@ enum eScriptIconType { kScriptIcon_Multiplier = 0, kScriptIcon_PowerUp = 1, kScr
 enum eRailCmd { kRailCmd_Off = 0, kRailCmd_On = 1 };
 
 // tSectionData::Cmd (SectionFunc): cSectionMan_load; nothing (1 is handled and ignored); cSectionMan_activate; game
-// state kGFSM_UserSelect with startup flag 2 and a scripted DJ line (cSSXAudio_BeginScriptedDJLine), or with flag 0; a
+// state kGFSM_UserSelect with startup flag 2 and a scripted DJ line (cSSXAudio::BeginScriptedDJLine), or with flag 0; a
 // sky swap.
 enum eSectionCmd {
     kSectionCmd_Load = 0,
@@ -102,12 +102,12 @@ static inline void aiEvent(int eventId, int being, float arg)
 
 static inline void worldSound(tInstanceRecord* inst, int audiopatch)
 {
-    cAudioInterface_bxAudio()->WorldSound(inst, audiopatch);
+    bxAudio__15cAudioInterface()->WorldSound(inst, audiopatch);
 }
 
 static inline void attachSound(tInstanceRecord* inst, int audiopatch, int mesh)
 {
-    cAudioInterface_bxAudio()->AttachSound(inst, audiopatch, mesh);
+    bxAudio__15cAudioInterface()->AttachSound(inst, audiopatch, mesh);
 }
 
 static inline void setRail(tResourceID splineId, int cmd)

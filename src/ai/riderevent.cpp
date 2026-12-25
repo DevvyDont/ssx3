@@ -67,7 +67,7 @@ void cRider::flagEventReaction(eReactionType mode, float forceDelaySec)
 //100%
 INCLUDE_ASM("ai/riderevent", flagEventBoostPowerUp__6cRiderif);
 #ifdef SKIP_ASM
-extern "C" void cSSXAudio_BoostBar(void* mgr, void* rider, float cur, float amt);
+extern "C" void BoostBar__9cSSXAudioP6cRider(void* mgr, void* rider, float cur, float amt);
 
 static inline float clamp_10E098(float v, float lo, float hi)
 {
@@ -81,7 +81,7 @@ static inline float clamp_10E098(float v, float lo, float hi)
  *
  * Does nothing in kBOOST_Off (mBoostMode) or for a zero amount. A gain first calls a BE stat getter
  * (cBEStatInterface::getTrickAttrib, result unused) and is dropped unless @p mask shares a bit with mBoostSourceMask.
- * It notifies the audio system (cSSXAudio_BoostBar), then clamps. A gain that fills the meter with uber enabled
+ * It notifies the audio system (cSSXAudio::BoostBar), then clamps. A gain that fills the meter with uber enabled
  * (mUberFlags) shows HUD message 5 when mUberTimer is 0, raises an mUberLevel of 0 or less by one and, at levels 1-9,
  * makes mUberTimer at least 20; a loss below eUS_SuperUberMax stops mUberTimer.
  *
@@ -101,7 +101,7 @@ void cRider::flagEventBoostPowerUp(int mask, float amt)
         if ((mask & mBoostSourceMask) == 0)
             return;
     }
-    cSSXAudio_BoostBar(cAudioInterface::bxAudio(), this, BoostPowerBar, amt);
+    BoostBar__9cSSXAudioP6cRider(cAudioInterface::bxAudio(), this, BoostPowerBar, amt);
     BoostPowerBar = clamp_10E098(BoostPowerBar + amt, floatZero, 1.0f);
     if (BoostPowerBar == 1.0f && amt > floatZero && mUberFlags != 0)
     {
@@ -127,7 +127,7 @@ INCLUDE_ASM("ai/riderevent", flagEventBump__6cRiderP6cRider);
 /**
  * Reacts to a light bump from another rider: collision sound and a mild aggression event.
  *
- * Plays the rider-collision sound (cSSXAudio_RiderCollision, On Tour cSSXAudio::RiderCollision) and cSSXAudio_SpeakRiderHit(audio, attacker,
+ * Plays the rider-collision sound (cSSXAudio::RiderCollision, On Tour cSSXAudio::RiderCollision) and cSSXAudio::SpeakRiderHit(audio, attacker,
  * self, 1, 0), then reports aggression behaviour 0 (kAGG_MILDCONTACT) from @p attacker against @p self to cBEAggressionInterface::applyAggression (On Tour
  * cBEAggressionInterface::applyAggression). Each rider's id comes from its cBeing vtable (+0x6C0) slot 7 (On Tour
  * cBeing::getAIIndex).
@@ -150,7 +150,7 @@ INCLUDE_ASM("ai/riderevent", flagEventBumpKnockdown__6cRiderP6cRider);
 /**
  * Reacts to a bump from another rider that knocked this one down: collision sound and a moderate aggression event.
  *
- * As cRider::flagEventBump, but cSSXAudio_SpeakRiderHit gets (attacker, self, 1, 1) and the aggression behaviour passed to
+ * As cRider::flagEventBump, but cSSXAudio::SpeakRiderHit gets (attacker, self, 1, 1) and the aggression behaviour passed to
  * cBEAggressionInterface::applyAggression (On Tour cBEAggressionInterface::applyAggression) is 1 (kAGG_MODCONTACT).
  *
  * @param attacker  the rider that did the bumping (On Tour attacker)
@@ -171,7 +171,7 @@ INCLUDE_ASM("ai/riderevent", flagEventPunch__6cRiderP6cRider);
 /**
  * Reacts to a punch from another rider: punch sound and a hard-contact aggression event.
  *
- * Plays cSSXAudio_Punch(audio, attacker, self) and cSSXAudio_SpeakRiderHit(audio, attacker, self, 0, 0), then reports aggression
+ * Plays cSSXAudio::Punch(audio, attacker, self) and cSSXAudio::SpeakRiderHit(audio, attacker, self, 0, 0), then reports aggression
  * behaviour 2 (kAGG_HARDCONTACT) from @p attacker against @p self to cBEAggressionInterface::applyAggression (On Tour
  * cBEAggressionInterface::applyAggression), the ids from each rider's cBeing vtable slot 7.
  *
@@ -194,7 +194,7 @@ INCLUDE_ASM("ai/riderevent", flagEventPunchKnockdown__6cRiderP6cRider);
  * Reacts to a punch that knocked this rider down: sounds, the harshest aggression event and a frag reward for the
  * attacker.
  *
- * Plays cSSXAudio_Punch(attacker, self), cSSXAudio_SpeakRiderHit(audio, attacker, self, 0, 1) and cSSXAudio_KnockdownSFX for the
+ * Plays cSSXAudio::Punch(attacker, self), cSSXAudio::SpeakRiderHit(audio, attacker, self, 0, 1) and cSSXAudio::KnockdownSFX for the
  * attacker, reports aggression behaviour 3 (kAGG_BERTUZZI) to cBEAggressionInterface::applyAggression, then gives the attacker
  * cRider::flagEventBoostPowerUp(attacker, 2, ...) with the boost from its metrix's cRiderMetrix::evFrag (On Tour
  * cRiderMetrix::evFrag). The prototype here declares flagEventBoostPowerUp as (rider, int, float): the float goes in
@@ -302,8 +302,8 @@ INCLUDE_ASM("ai/riderevent", flagEventSpeedBoost__6cRiderf);
 /**
  * Adds time to the rider's speed power-up boost and plays the boost icon sound.
  *
- * mPowerUpBoostTimer (+0x2E8) += @p amount, then cSSXAudio_PlayIconSound(audio, 0, self, 1.0f) (On Tour icon type 0;
- * flagEventTrickBoost uses 1) and cSSXAudio_SpeakArcadeBoost(audio, self, 1), which On Tour's version lacks. Virtual (cRider vtable
+ * mPowerUpBoostTimer (+0x2E8) += @p amount, then cSSXAudio::PlayIconSound(audio, 0, self, 1.0f) (On Tour icon type 0;
+ * flagEventTrickBoost uses 1) and cSSXAudio::SpeakArcadeBoost(audio, self, 1), which On Tour's version lacks. Virtual (cRider vtable
  * entry 13 in the kRiderVt_* numbering, after initForMission); no direct callers.
  *
  * @param amount  seconds of boost to add (On Tour sec)
@@ -322,7 +322,7 @@ INCLUDE_ASM("ai/riderevent", flagEventTrickBoost__6cRiderf);
 /**
  * Adds @p amount to the rider's mPowerUpTrickTimer and plays the icon sound for type 1.
  *
- * Also calls cSSXAudio_SpeakArcadeBoost with 2 on the sound system. A cRider virtual (it is in six rider vtables).
+ * Also calls cSSXAudio::SpeakArcadeBoost with 2 on the sound system. A cRider virtual (it is in six rider vtables).
  *
  * @param amount  the time to add
  */
@@ -341,7 +341,7 @@ INCLUDE_ASM("ai/riderevent", flagEventTrickMultiplier__6cRiderf);
  * Handles a collected multiplier icon: in MS_Air and MS_Railslide hands it to the rider metrix and plays its sound.
  *
  * In those states it calls cRider::flagEventBoostPowerUp with source mask 4 and the boost returned by cRiderMetrix::evCollectMultiplier (the
- * metrix's multiplier handler, which returns 0), then cSSXAudio_PlayIconSound with type 2 (multiplier) and @p value. A
+ * metrix's multiplier handler, which returns 0), then cSSXAudio::PlayIconSound with type 2 (multiplier) and @p value. A
  * cRider virtual (it is in six rider vtables).
  *
  * @param value  the multiplier
@@ -404,7 +404,7 @@ void cRider_flagEventBoostPowerUp_fi(void*, float, int) __asm__("flagEventBoostP
  * combo-link count (+0x134) grew, 2 (UberPos) when an uber trick landed, else 1 (Pos) when cBEStatInterface::shouldCelebrateTrick (On Tour
  * cBEStatInterface::shouldCelebrateTrick) agrees for the points gained (Totals.TotalPoints, +0x198). Then
  * cRider::flagEventBoostPowerUp(boost, 1), a positive boost clears mPowerUpTrickTimer, vtable slot 17 (vibrationBump)
- * rumbles with @p speed / 2, and cSSXAudio_Land (On Tour cSSXAudio::Land) plays the landing.
+ * rumbles with @p speed / 2, and cSSXAudio::Land (On Tour cSSXAudio::Land) plays the landing.
  *
  * @param isPipe  On Tour isPipe: landing in a half-pipe
  * @param rsm  On Tour eRailslideMode rsm: the rail-slide mode landed in
@@ -680,8 +680,8 @@ static inline sXf_EB30 Combine_EB30(const sXf_EB30& a, const sXf_EB30& b)
  *
  * Rumbles (cBeing vtable slot 17, vibrationBump) with the hit strength (+0x30 of @p evt) * 5, takes the boost from
  * cRiderMetrix::evWipeout (On Tour cRiderMetrix::evWipeout(@p isPunch)) and passes it to
- * cRider::flagEventBoostPowerUp(1), plays the hit (cSSXAudio_WipeoutHit), a grunt and the wipeout sound
- * (cSSXAudio_Wipeout), and spawns the impact effect (cRiderHandler::recordSprayBurst) with surface @p surf. CS_Void is set first; a rider
+ * cRider::flagEventBoostPowerUp(1), plays the hit (cSSXAudio::WipeoutHit), a grunt and the wipeout sound
+ * (cSSXAudio::Wipeout), and spawns the impact effect (cRiderHandler::recordSprayBurst) with surface @p surf. CS_Void is set first; a rider
  * sliding sideways on a rail (RailslideMode kRSM_FS or kRSM_BS) is turned +/-90 degrees about its up axis and its anim
  * heading offset follows.
  *

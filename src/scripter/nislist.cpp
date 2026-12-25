@@ -1282,7 +1282,7 @@ INCLUDE_ASM("scripter/nislist", RemoveFromHead__8tNISListi);
  * script request (cBXScriptEngine::ReleaseRequest) or, for a video, sends the video record's music event when the video
  * engine is playing (mpNISEngine->mIsPlaying): the end event (+0x18 of the tNISList::GetVideoDBRecord record) once
  * cVidEngine::IsVideoOnLastFrame reports the video done, else the skip event (+0x14), through virtual slot 4 of the
- * bxAudio sound system (cAudioInterface_bxAudio, +0x118); then resets the video engine (cVidEngine::ResetVideoEngine).
+ * bxAudio sound system (cAudioInterface::bxAudio, +0x118); then resets the video engine (cVidEngine::ResetVideoEngine).
  * Each entry is then popped (cCircularBuffer::RemoveFromHead).
  *
  * @param n  the number of entries to remove

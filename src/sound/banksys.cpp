@@ -69,7 +69,7 @@ cBankSys::~cBankSys()
 #endif
 
 //100%
-INCLUDE_ASM("sound/banksys", cBankSys_Play2DCallback);
+INCLUDE_ASM("sound/banksys", Play2DCallback__8cBankSysP16cMonitorInstance);
 #ifdef SKIP_ASM
 // A timer's callback: the echo of a sound (SFX_End), or a sound that was given a delay (SFX_Play2D). The timer holds
 // what to play.
@@ -83,7 +83,7 @@ int cBankSys::Play2DCallback(cMonitorInstance* timer)
 }
 #endif
 //100%
-INCLUDE_ASM("sound/banksys", cBankSys_Play2DCallbackWithPitchMult);
+INCLUDE_ASM("sound/banksys", Play2DCallbackWithPitchMult__8cBankSysP16cMonitorInstance);
 #ifdef SKIP_ASM
 int cBankSys::Play2DCallbackWithPitchMult(cMonitorInstance* timer)
 {
@@ -97,7 +97,7 @@ int cBankSys::Play2DCallbackWithPitchMult(cMonitorInstance* timer)
 #endif
 
 //100%
-INCLUDE_ASM("sound/banksys", cBankSys_SFX_End);
+INCLUDE_ASM("sound/banksys", SFX_End__8cBankSys);
 #ifdef SKIP_ASM
 extern "C" int SNDBANK_play(int bank, int id, void* ch);
 

@@ -32,7 +32,7 @@ struct tInstanceRecord;
 // 2, 0x18 for 3: On Tour's tAudioVolumeSphere, tAudioVolumeEllipse / tAudioVolumeCone and tAudioVolumeAmbient sizes)
 // and its trigger number at +0x4.
 struct tAudioData {
-    int m_iNumCollisionTriggers;    // 0x0 [O]; [U] cWorldSound_CalcInstAudioBoundingBox / GetAudioVolumeTriggers /
+    int m_iNumCollisionTriggers;    // 0x0 [O]; [U] cWorldSound::CalcInstAudioBoundingBox / GetAudioVolumeTriggers /
                                     //      TriggerGridAudioNode skip this many words after the header
     int m_iNumVolumes;              // 0x4 [O]; [U] the volume records they walk; AddInstanceToGrid /
                                     //      RemoveInstanceFromGrid skip an instance without volumes
@@ -50,7 +50,7 @@ enum eAudioVolumeType {
 };
 
 struct tAudioVolume {
-    int m_eType;                    // 0x0 [O] eAudioVolumeType; [U] cWorldSound_CalcAudioVolumeBox switches on it
+    int m_eType;                    // 0x0 [O] eAudioVolumeType; [U] cWorldSound::CalcAudioVolumeBox switches on it
 };
 
 struct tAudioVolumeSphere : public tAudioVolume {
@@ -133,9 +133,9 @@ CHECK_OFFSET(tInstanceAudio, unk_14, 0x14);
 CHECK_SIZE(tInstanceAudio, 0x18);
 
 // The audio instances near one view port's listener (On Tour class cAudioOverlapList, 0x120; its method
-// cAudioOverlapList_update is in the same retail unit).
+// cAudioOverlapList::update is in the same retail unit).
 struct cAudioOverlapList {
-    int numoverlaps;                // 0x000 [O]; [R] cWorldSound::cWorldSound stores 0; [U] cAudioOverlapList_update
+    int numoverlaps;                // 0x000 [O]; [R] cWorldSound::cWorldSound stores 0; [U] cAudioOverlapList::update
                                     //       clears it before re-querying, the query helper nash_privy_QueryHelper::help1 appends
                                     //       (overlaps[numoverlaps++], no bound check in retail); TriggerWorldAudio /
                                     //       RemoveInstanceFromOverlapList loop over it
@@ -143,12 +143,11 @@ struct cAudioOverlapList {
                                     //       TriggerGridAudioNode; RemoveInstanceFromOverlapList zeroes matches
                                     //       (view sTriggerIdSlot120.ids)
     char unk_104[0xC];              // 0x104 alignment gap before the 16-byte-aligned lastposition (as in On Tour)
-    t4vect lastposition;            // 0x110 [O]; [R] the ctor copies t4vect_Zero (lq/sq); [U] cAudioOverlapList_update
+    t4vect lastposition;            // 0x110 [O]; [R] the ctor copies t4vect_Zero (lq/sq); [U] cAudioOverlapList::update
                                     //       re-queries when its w is 0 or the listener moved more than 10, then stores
                                     //       it
 
-    // Methods bound to their retail symbols by asm labels.
-    void update(const t4Vector& pos) __asm__("cAudioOverlapList_update");
+    void update(const t4Vector& pos);
 };
 
 CHECK_OFFSET(cAudioOverlapList, numoverlaps, 0x000);
@@ -158,7 +157,7 @@ CHECK_OFFSET(cAudioOverlapList, lastposition, 0x110);
 CHECK_SIZE(cAudioOverlapList, 0x120);
 
 // The nash query's callback that collects audio instances into an overlap list (On Tour struct AudioOverlapCallback,
-// 0x4). [U] cAudioOverlapList_update passes one, for both the crossing and the inside cells, to the query helper
+// 0x4). [U] cAudioOverlapList::update passes one, for both the crossing and the inside cells, to the query helper
 // nash_privy_QueryHelper::help1 (On Tour QueryHelper::help(const AudioOverlapCallback& oncross, const AudioOverlapCallback& oninside,
 // const PointProximityTest& test, const Cell* cell, const CellKey& cellkey)), which appends the cells' kSNT_AudioVolume
 // nodes to the list.
@@ -191,27 +190,23 @@ struct cWorldSound {
     char unk_248[0x8];                      // 0x248 tail padding to the 16-byte-aligned size 0x250 (On Tour has it too)
 
     // Methods bound to their retail symbols by asm labels.
-    int InitWorldAudioFile(char* icePickData) __asm__("cWorldSound_InitWorldAudioFile");
+    int InitWorldAudioFile(char* icePickData);
     int ResolveAudioFile(char* pIcePickData) __asm__("func_002B6B50");   // [O] name
-    void PurgeWorldAudioFile(char* icePickData) __asm__("cWorldSound_PurgeWorldAudioFile");
-    int CreateAudioGrid(char* icePickData, tInstanceAudio* entries, int n) __asm__("cWorldSound_CreateAudioGrid");
-    void CalcInstAudioBoundingBox(tInstanceAudio* entry, t3Vector& lo, t3Vector& hi)
-        __asm__("cWorldSound_CalcInstAudioBoundingBox");
-    void AddInstanceToGrid(tInstanceAudio* entry) __asm__("cWorldSound_AddInstanceToGrid");
-    bool DesolveAudioFile(char* pIcePickData) __asm__("cWorldSound_DesolveAudioFile");   // [O] signature
-    void RemoveInstanceFromGrid(tInstanceAudio* instAudio) __asm__("cWorldSound_RemoveInstanceFromGrid");
-    void RemoveInstanceFromOverlapList(tInstanceAudio* pInst) __asm__("cWorldSound_RemoveInstanceFromOverlapList");
-    void TriggerWorldAudio(const t4Vector& pos, int k) __asm__("cWorldSound_TriggerWorldAudio");
-    float CalculateVolume(float curve, float ratio) __asm__("cWorldSound_CalculateVolume");
-    void TriggerGridAudioNode(const t4Vector& listener, int viewPort, tInstanceAudio* instAudio)
-        __asm__("cWorldSound_TriggerGridAudioNode");
-    void CalcAudioVolumeBox(tAudioVolume* pAVol, t3Vector& t3min, t3Vector& t3max)
-        __asm__("cWorldSound_CalcAudioVolumeBox");
-    void GetAudioVolumeTriggers(tInstanceRecord* obj, int& id0, int& id1, int& id2, int& id3)
-        __asm__("cWorldSound_GetAudioVolumeTriggers");
+    void PurgeWorldAudioFile(char* icePickData);
+    int CreateAudioGrid(char* icePickData, tInstanceAudio* entries, int n);
+    void CalcInstAudioBoundingBox(tInstanceAudio* entry, t3Vector& lo, t3Vector& hi);
+    void AddInstanceToGrid(tInstanceAudio* entry);
+    bool DesolveAudioFile(char* pIcePickData);   // [O] signature
+    void RemoveInstanceFromGrid(tInstanceAudio* instAudio);
+    void RemoveInstanceFromOverlapList(tInstanceAudio* pInst);
+    void TriggerWorldAudio(const t4Vector& pos, int k);
+    float CalculateVolume(float curve, float ratio);
+    void TriggerGridAudioNode(const t4Vector& listener, int viewPort, tInstanceAudio* instAudio);
+    void CalcAudioVolumeBox(tAudioVolume* pAVol, t3Vector& t3min, t3Vector& t3max);
+    void GetAudioVolumeTriggers(tInstanceRecord* obj, int& id0, int& id1, int& id2, int& id3);
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
-    cWorldSound(bool bUnused) __asm__("__11cWorldSound");
+    cWorldSound(bool bUnused) __asm__("__11cWorldSoundb");
     ~cWorldSound();
     static void operator delete(void* p) { operator_delete((int*)p); }
 };
