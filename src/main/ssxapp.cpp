@@ -233,7 +233,7 @@ extern "C" void cInputMap_loadMapFile(cInputMap* self, void* data, int size);
 /**
  * Loads an input map file and compiles it into a new cInputMap.
  *
- * Reads the file (cInputPreProcessor_loadFileSize()), creates a 0x18-byte "InputMap" for 205 actions, parses
+ * Reads the file (cInputPreProcessor::loadFileSize()), creates a 0x18-byte "InputMap" for 205 actions, parses
  * the file data and frees it, compiles actions 0-204 by name ("CruiseTurn", "CruiseCrouch" ...
  * "ReplayTimeLine"), then drops the parsed file.
  *
@@ -540,7 +540,7 @@ INCLUDE_ASM("main/ssxapp", cSSXApp_flush__Fv);
 /**
  * Flushes the pad input cache, if one exists.
  *
- * @return the result of cPadCache_flush(), or 0 when there is no PadCache
+ * @return the result of cPadCache::flush(), or 0 when there is no PadCache
  */
 int cSSXApp::flush()
 {
@@ -558,9 +558,9 @@ INCLUDE_ASM("main/ssxapp", cSSXApp_preUpdate);
  * Starts a frame's input: when the pad cache has a new sample, updates the network and keyboard and feeds the
  * pads.
  *
- * Advances the pad cache's read position (cPadCache_nextInput); on success it updates cCommSystem_mCommSystem and
+ * Advances the pad cache's read position (cPadCache::nextInput); on success it updates cCommSystem_mCommSystem and
  * the keyboard object Keyboard when they exist, and passes each of the two sample slots (value count and
- * values) to InputPads[i] through cInputPad_update().
+ * values) to InputPads[i] through cInputPad::update().
  *
  * @return true when a new input sample was taken, false when none was ready
  */

@@ -9,7 +9,7 @@ SNDPLATFORM_downloadcomplete                                        2218f7dd786a
 SNDDRV_callIopRpc                                                   0ea5c28d798c  skip_asm  src/ealib/seg_2B4578.c
 RCMP_createSonyCodec                                                c273f9ab4d70  skip_asm  src/ealib/seg_2AEDC0.cpp
 SSX_VD_create                                                       d56e28e2a765  skip_asm  src/movie/ps2/ps2videodriver.cpp
-cPadDevice_construct                                                a06888fcd307  skip_asm  src/input/ps2pad.cpp
+construct__10cPadDevicePP10cPadDevicei                              7e8893bffc0a  skip_asm  src/input/ps2pad.cpp
 cGraphicsMan_construct                                              c2f37a4c661a  skip_asm  src/render/ps2graphicsman.cpp
 _Z20cBezierMan_constructv                                           1c1e3765b207  skip_asm  src/render/ps2bezierman.cpp
 cChunkResolve_construct                                             d058d1c3cb9f  skip_asm  src/world/chunkresolve.cpp

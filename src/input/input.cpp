@@ -45,7 +45,7 @@ INCLUDE_ASM("input/input", cInput_getValue);
 /**
  * Reads the analogue value of one input state from the input's map and pad.
  *
- * Calls cInputMap_getValue(Map, Pad, state).
+ * Calls cInputMap::getValue(Map, Pad, state).
  *
  * @param state  input state id (On Tour eInputStates), the index of the compiled map statement to evaluate
  * @return the state's value
@@ -58,7 +58,7 @@ float cInput::getValue(int state)
 
 
 //100%
-INCLUDE_ASM("input/input", cInput_getValue1);
+INCLUDE_ASM("input/input", getValue1__6cInputiiffffffff);
 #ifdef SKIP_ASM
 /**
  * Reads an input state's analogue value with a button modifier and eight config values, through the input's map and
@@ -100,7 +100,7 @@ bool cInput::getState(int state)
 
 
 //100%
-INCLUDE_ASM("input/input", cInput_getState1);
+INCLUDE_ASM("input/input", getState1__6cInputiiffffffff);
 #ifdef SKIP_ASM
 /**
  * Tells whether an input state is active with a button modifier and eight config values, through the input's map and

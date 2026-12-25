@@ -8,17 +8,17 @@
 #include "sce/libpad.h"
 
 #ifdef SKIP_ASM
-extern "C" void cPadDevice_clearAllVibrations(cPadDevice* inputPad);
+extern "C" void clearAllVibrations__10cPadDevice(cPadDevice* inputPad);
 #endif
 
 //100%
-INCLUDE_ASM("input/ps2pad", cPadDevice_clearAllVibrations);
+INCLUDE_ASM("input/ps2pad", clearAllVibrations__10cPadDevice);
 #ifdef SKIP_ASM
 /**
  * Stops a pad device's vibration: sets every actuator to 0.
  *
  * Calls the device's setActuator with level 0.0 for each of its numActuators() actuators. Called by
- * cPadCache_clearAllVibrations and updatePadVibration.
+ * cPadCache::clearAllVibrations and updatePadVibration.
  */
 void cPadDevice::clearAllVibrations()
 {
@@ -30,7 +30,7 @@ void cPadDevice::clearAllVibrations()
 #endif
 
 //100%
-INCLUDE_ASM("input/ps2pad", cPadDevice_construct);
+INCLUDE_ASM("input/ps2pad", construct__10cPadDevicePP10cPadDevicei);
 #ifdef SKIP_ASM
 /**
  * Creates the PS2 pad devices: one per controller port, at most two.
@@ -55,7 +55,7 @@ int cPadDevice::construct(cPadDevice** inputPads, int n)
 #endif
 
 //100%
-INCLUDE_ASM("input/ps2pad", cPS2PadDevice_cPS2PadDevice);
+INCLUDE_ASM("input/ps2pad", __13cPS2PadDeviceii);
 #ifdef SKIP_ASM
 /**
  * Constructs a PS2 pad device for a controller port and slot.
@@ -94,7 +94,7 @@ cPS2PadDevice::~cPS2PadDevice()
 #endif
 
 //100%
-INCLUDE_ASM("input/ps2pad", cPS2PadDevice_sampleButtons);
+INCLUDE_ASM("input/ps2pad", sampleButtons__13cPS2PadDevicePfi);
 #ifdef SKIP_ASM
 static inline float Analog_326EB0(int v)
 {
@@ -115,7 +115,7 @@ static inline float Analog_326EB0(int v)
  * up, down), triangle, circle, cross, square, L1, R1, L2 and R2, as pressure / 255 in pressure mode, else 0 or 1; then
  * the four analogue stick axes (+0x58 set; else zeros) split into eight half-axis values 0..1, with a dead zone of
  * about 48 steps either side of the centre. In kPhaseRead it also sends changed motor levels (+0x30, +0x38) with
- * scePadSetActDirect. Slot 2 of cPS2PadDevice_vtbl; cPadCache_cacheInput calls it for every pad.
+ * scePadSetActDirect. Slot 2 of cPS2PadDevice_vtbl; cPadCache::cacheInput calls it for every pad.
  *
  * @param out  receives up to 24 button values
  * @return 24 when the pad was read, otherwise 0
@@ -311,12 +311,12 @@ int cPS2PadDevice::sampleButtons(float* out, int)
 #endif
 
 //100%
-INCLUDE_ASM("input/ps2pad", cPS2PadDevice_numActuators__FPv);
+INCLUDE_ASM("input/ps2pad", numActuators__13cPS2PadDevice);
 #ifdef SKIP_ASM
 /**
  * Returns 2: a PS2 pad has two vibration actuators.
  *
- * Slot 3 of cPS2PadDevice_vtbl, overriding cPadDevice_numActuators (0).
+ * Slot 3 of cPS2PadDevice_vtbl, overriding cPadDevice::numActuators (0).
  *
  * @return 2
  */
@@ -327,7 +327,7 @@ int cPS2PadDevice::numActuators()
 #endif
 
 //100%
-INCLUDE_ASM("input/ps2pad", cPS2PadDevice_setActuator);
+INCLUDE_ASM("input/ps2pad", setActuator__13cPS2PadDeviceif);
 #ifdef SKIP_ASM
 static inline int clamp_327740(int v, int lo, int hi)
 {
@@ -346,7 +346,7 @@ static inline int clamp_327740(int v, int lo, int hi)
  *
  * kActuatorSmall (1) is the on/off motor: +0x30 = (@p level != 0). Any other actuator sets the variable motor:
  * +0x38 = level x
- * 205 + 50 clamped to 50..255, or 0 when @p level is 0. cPS2PadDevice_sampleButtons sends changed values to the pad. Slot 4 of
+ * 205 + 50 clamped to 50..255, or 0 when @p level is 0. cPS2PadDevice::sampleButtons sends changed values to the pad. Slot 4 of
  * cPS2PadDevice_vtbl.
  *
  * @param mode  the actuator index (On Tour act)
@@ -389,7 +389,7 @@ extern "C" void cPadDevice__cPadDevice(cPadDevice* self, int flags)
 #endif
 
 //100%
-INCLUDE_ASM("input/ps2pad", cPadDevice_numActuators__FPv);
+INCLUDE_ASM("input/ps2pad", numActuators__10cPadDevice);
 #ifdef SKIP_ASM
 /**
  * Base-class default: a pad device has no vibration actuators.
@@ -403,7 +403,7 @@ int cPadDevice::numActuators()
 #endif
 
 //100%
-INCLUDE_ASM("input/ps2pad", cPadDevice_setActuator__FPv);
+INCLUDE_ASM("input/ps2pad", setActuator__10cPadDeviceif);
 #ifdef SKIP_ASM
 /**
  * Base-class default for driving a vibration actuator: does nothing.

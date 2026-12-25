@@ -78,7 +78,7 @@ void cPCPadDevice::setActuator(int actuator, float level)
 }
 
 /**
- * cPadDevice_construct (replaced, host/replaced_functions.txt): on the PS2 a cPS2PadDevice per controller port, at
+ * cPadDevice::construct (replaced, host/replaced_functions.txt): on the PS2 a cPS2PadDevice per controller port, at
  * most two (cMemMan_alloc(0x180, "PS2Pad", 0x4000000, 0)); here a cPCPadDevice per player, also at most two, in the
  * host heap with that block as its stand-in in the game's (round N0E: PlatHostObjectAlloc).
  *

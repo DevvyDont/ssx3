@@ -20,14 +20,14 @@
 #include "layout.h"
 #include "bx/memory.h"
 
-struct cInputPad;   // the pad a SyncedPad reads from / writes to (cInputPad_update; 0x2A4 bytes, first word = button count)
+struct cInputPad;   // the pad a SyncedPad reads from / writes to (cInputPad::update; 0x2A4 bytes, first word = button count)
 struct cInput;      // input/input.h
 struct cInputMap;   // input/inputmap.h
 
 // One input sample: a button count and the button values. [O] struct PadSample (size 0x64, same members);
 // [R] createlocalinput / createremoteinput allocate latency * 100 bytes and set NumButtons = 0x18 in each.
 struct cInputSync_PadSample {
-    int NumButtons;                 // 0x000 [O]; [R] 0x18 (24) in each new sample; [U] aiupdate passes it to cInputPad_update
+    int NumButtons;                 // 0x000 [O]; [R] 0x18 (24) in each new sample; [U] aiupdate passes it to cInputPad::update
     float Buttons[24];              // 0x004 [O]; [U] preupdate fills it from the source pad's button values
 };
 CHECK_OFFSET(cInputSync_PadSample, NumButtons, 0x0);
@@ -61,7 +61,7 @@ struct cInputSync_SyncedPad {
     cInputPad* sourcepad;           // 0x00C [O]; [R] the real input's pad (createlocalinput), 0 for a remote pad
                                     //       (createremoteinput); [U] preupdate: local when nonzero
     cInputPad* destinationpad;      // 0x010 [O]; [R] cMemMan_alloc(676, "SyncedPad"), first word zeroed; [U] aiupdate
-                                    //       cInputPad_update's it; the destructor deletes it
+                                    //       cInputPad::update's it; the destructor deletes it
     cInput* input;                  // 0x014 [O]; [R] cMemMan_alloc(8, "SyncedInput") with setPad(destinationpad) and the
                                     //       real input's map; returned to cAI::InitPlayers; [U] the destructor deletes it
 };

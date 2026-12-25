@@ -96,7 +96,7 @@ struct cPlaybackMan {
                                     //       0)
     cInputPad* InputPad;            // 0x68 [O]; [R] the ctor: cMemMan_alloc(0x2A4, "cInputPad"); the dtor deletes it;
                                     //      [U] cPlaybackMan_isPauseAI fills it
-    cInput* Input;                  // 0x6C [O]; [R] the ctor: cMemMan_alloc(8, "cInput") with cInput_setPad(InputPad);
+    cInput* Input;                  // 0x6C [O]; [R] the ctor: cMemMan_alloc(8, "cInput") with cInput::setPad(InputPad);
                                     //      the dtor deletes it
     // State values (names ours). [P] the methods' names: startPreview sets kPreview and stopPreview kIdle,
     // startPerform kPerform, isRecord__C12cPlaybackMan tests kRecord; [U] stop and isPauseAI switch on them.

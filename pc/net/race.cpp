@@ -185,7 +185,7 @@ enum {
     kRing = 256,                    // ticks of input kept per slot (PcRaceSetInput / PcRaceGetInput)
     kPadRing = 64,                  // ticks of rebuilt pad states per slot (a re-simulated tick's previous one)
     kHumans = cAI::kMaxPlayers,     // cAI::Players: the host's 6 (online N2: a human per rider)
-    kAppInputs = 2,                 // cSSXApp::Inputs, InputPads, InputMaps (cPadDevice_construct's 2 ports)
+    kAppInputs = 2,                 // cSSXApp::Inputs, InputPads, InputMaps (cPadDevice::construct's 2 ports)
     kStart = 1,                     // pad value 1: Start (host/plat/input.c StateToValues)
     kOVStatusGotoNext = 1,          // tOVManagerStatus: the overlay manager's "next overlay"
     kSlowTickNs = 8000000,          // round DP: a tick at least this long is logged (the A3 gate's p99 bound, 8 ms)

@@ -4,7 +4,7 @@
 #include "fe/ovstate.h"
 
 //100%
-INCLUDE_ASM("input/padcache", cPadCache_init);
+INCLUDE_ASM("input/padcache", init__9cPadCache);
 #ifdef SKIP_ASM
 /**
  * Initialises the pad cache: creates the pad devices and resets the ring buffer positions.
@@ -21,7 +21,7 @@ void cPadCache::init()
 #endif
 
 //100%
-INCLUDE_ASM("input/padcache", cPadCache_purge);
+INCLUDE_ASM("input/padcache", purge__9cPadCache);
 #ifdef SKIP_ASM
 /**
  * Destroys every pad device of the pad cache.
@@ -39,12 +39,12 @@ void cPadCache::purge()
 #endif
 
 //100%
-INCLUDE_ASM("input/padcache", cPadCache_clearAllVibrations);
+INCLUDE_ASM("input/padcache", clearAllVibrations__9cPadCache);
 #ifdef SKIP_ASM
 /**
  * Stops the vibration of every pad device of the pad cache.
  *
- * Calls cPadDevice_clearAllVibrations on each device. Called by cGame_update and cGame_updateUI.
+ * Calls cPadDevice::clearAllVibrations on each device. Called by cGame_update and cGame_updateUI.
  */
 void cPadCache::clearAllVibrations()
 {
@@ -56,7 +56,7 @@ void cPadCache::clearAllVibrations()
 #endif
 
 //100%
-INCLUDE_ASM("input/padcache", cPadCache_nextInput);
+INCLUDE_ASM("input/padcache", nextInput__9cPadCache);
 #ifdef SKIP_ASM
 /**
  * Advances the pad cache's read position to the next cached input frame, if there is one.
@@ -78,7 +78,7 @@ bool cPadCache::nextInput()
 #endif
 
 //100%
-INCLUDE_ASM("input/padcache", cPadCache_cacheInput);
+INCLUDE_ASM("input/padcache", cacheInput__9cPadCache);
 #ifdef SKIP_ASM
 /**
  * Reads every pad device into the next slot of the 30-entry input ring buffer.
@@ -95,7 +95,7 @@ void cPadCache::cacheInput()
 #endif
 
 //100%
-INCLUDE_ASM("input/padcache", cPadCache_flush);
+INCLUDE_ASM("input/padcache", flush__9cPadCache);
 #ifdef SKIP_ASM
 /**
  * Counts the input frames cached since the last flush and moves the read position to the newest one.
@@ -112,7 +112,7 @@ int cPadCache::flush()
 #endif
 
 //100%
-INCLUDE_ASM("input/padcache", cPadCache_numButtons);
+INCLUDE_ASM("input/padcache", numButtons__C9cPadCachei);
 #ifdef SKIP_ASM
 /**
  * Returns how many button values a pad delivered in the pad cache's current input frame.

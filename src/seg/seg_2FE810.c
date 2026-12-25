@@ -2359,7 +2359,7 @@ extern void EIntr();
 extern int func_0041605C_k() __asm__("func_0041605C");
 /**
  * Reads a port/slot's newest pad data: copies the newest frame with interrupts disabled, then its data (length at
- * +0x60) to @p dataOut. cPS2PadDevice_sampleButtons calls it.
+ * +0x60) to @p dataOut. cPS2PadDevice::sampleButtons calls it.
  *
  * @param port  port
  * @param slot  slot
@@ -2490,7 +2490,7 @@ INCLUDE_ASM("seg/seg_2FE810", scePadInfoAct);
  * Returns actuator information of a port/slot's pad (frame +0x30, four 4-byte entries; count at +0x6A).
  *
  * Needs a valid frame (+0x72 == 1) with byte +0x64 at least 2. @p actIndex -1 returns the count; otherwise @p infoKind 1..4 picks
- * byte 0..3 of entry @p actIndex. cPS2PadDevice_sampleButtons calls it.
+ * byte 0..3 of entry @p actIndex. cPS2PadDevice::sampleButtons calls it.
  *
  * @param port  port
  * @param slot  slot
@@ -2563,7 +2563,7 @@ INCLUDE_ASM("seg/seg_2FE810", scePadInfoMode);
  *
  * @p term 1: the current controller id (frame byte +0x65 >> 4; 0 for 0xF3); 2: the current mode's id from the mode
  * table (+0x50, indexed by +0x69); 3: the current mode index; 4: the mode count (+0x68) for @p offs -1, else mode
- * @p offs's id. Terms 2..4 give 0 when byte +0x64 is 1. cPS2PadDevice_sampleButtons calls it.
+ * @p offs's id. Terms 2..4 give 0 when byte +0x64 is 1. cPS2PadDevice::sampleButtons calls it.
  *
  * @param port  pad port
  * @param slot  pad slot
@@ -12981,7 +12981,7 @@ u_threshold_D758= -1.0397208405e+02;  /* 0xc2cff1b5 */
 	 * (type 4, result 0); errno (__errno) becomes 34 in POSIX mode or when matherr returns 0, a non-zero err
 	 * field overrides it, and the record's result is returned.
 	 *
-	 * Callers include cLoadTimer::update, the input-map expression code (cInputExec_execute),
+	 * Callers include cLoadTimer::update, the input-map expression code (cInputExec::execute),
 	 * cChunkResolve_calcMaxLightDistance and cRenderStateMan_calculateIrradianceBlend.
 	 *
 	 * @param x  the exponent

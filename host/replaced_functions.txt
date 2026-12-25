@@ -9,7 +9,7 @@ SNDPLATFORM_downloadcomplete plat/audio  polls the SNDDRV thread's upload: the h
 SNDDRV_callIopRpc       plat/audio  SIF RPC to SNDDRV.IRX: function 2 (the IOP-CPU voices' effect) is dropped, logged
 RCMP_createSonyCodec          plat/movie  the PS2 MPEG codec over Sony's libmpeg (IPU): libmpeg2's (HostMpegCodec)
 SSX_VD_create                 plat/movie  the PS2 video driver (96 GS texture tiles): one texture, one quad
-cPadDevice_construct          plat/input  cPS2PadDevice per port (libpad): cPCPadDevice per player (SDL3, keys, script)
+construct__10cPadDevicePP10cPadDevicei          plat/input  cPS2PadDevice per port (libpad): cPCPadDevice per player (SDL3, keys, script)
 cGraphicsMan_construct        plat/gfx    cPS2GraphicsMan (GS / GIF / VIF / DMA, VU1, the kick thread): cNullGraphicsMan
 _Z20cBezierMan_constructv     plat/gfx    cPS2BezierMan (VIF caches, scratchpad, the PS2 defer manager): cPCBezierMan
 cChunkResolve_construct       plat/gfx    cPS2ChunkResolve: cPCChunkResolve runs it, then converts for the renderer

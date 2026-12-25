@@ -4120,7 +4120,7 @@ INCLUDE_ASM("seg/seg_316FB8", strrchr);
  * Returns the last occurrence of a character in a string, or null.
  *
  * Searching for 0 finds the terminator. Callers include cBXString::reverseFind and
- * cInputPreProcessor_loadFileSize.
+ * cInputPreProcessor::loadFileSize.
  *
  * @param str     the string
  * @param target  the character

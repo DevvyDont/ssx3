@@ -96,7 +96,7 @@ enum {
     kDownButton = 0x0040,           ///< its DOWN (SSX3_PAUSE_DOWN)
     kTestPressSamples = 4,
     kTestSelectSamples = 8,         ///< round FRC: Cross and Circle (a menu's choice: SSX3_NET_PAUSE's 8)
-    kAppInputs = 2,                 ///< round CF: cSSXApp::Inputs' pads (cPadDevice_construct's 2 ports)
+    kAppInputs = 2,                 ///< round CF: cSSXApp::Inputs' pads (cPadDevice::construct's 2 ports)
     kDialogRestart = 0              ///< round SR1: cOVTemplate_Dialog::kDialogRestart (the pause menu's Restart)
 };
 

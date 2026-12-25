@@ -1,7 +1,7 @@
 // Host platform layer: plat/input, the PS2 pad library (libpad) that the game's cPS2PadDevice calls
 // (docs/port/PLATFORM.md).
 //
-// Not used at run time: cPadDevice_construct is replaced (host/replaced_functions.txt), so the game's pads are
+// Not used at run time: cPadDevice::construct is replaced (host/replaced_functions.txt), so the game's pads are
 // cPCPadDevice (input.h, paddevice.cpp) and no cPS2PadDevice is made. cPS2PadDevice's code is still linked, so libpad
 // stays: port 0 holds a digital pad (id 4, no analog mode, no pressure, no actuators) with no button pressed, and
 // every other port is empty, as before round P5 (the pad state machine goes from open to read without mode changes).

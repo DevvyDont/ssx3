@@ -8,7 +8,7 @@ extern "C" void MEM_fill(void* dst, unsigned int value, int size);
 #endif
 
 //100%
-INCLUDE_ASM("input/inputpad", cInputPad_update);
+INCLUDE_ASM("input/inputpad", update__9cInputPadiPCf);
 #ifdef SKIP_ASM
 /**
  * Updates one controller's button states from this frame's analogue values.

@@ -1017,7 +1017,7 @@ bool cGenericStreamPause::Flush()
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cInput_setPad__FPvi);
+INCLUDE_ASM("main/all_in_one_main", setPad__6cInputP9cInputPad);
 #ifdef SKIP_ASM
 /**
  * Sets an input's pad (+0x0).
@@ -1034,7 +1034,7 @@ void cInput::setPad(cInputPad* inputPad)
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cInput_setMap__FPvi);
+INCLUDE_ASM("main/all_in_one_main", setMap__6cInputP9cInputMap);
 #ifdef SKIP_ASM
 /**
  * Sets an input's input map (+0x4).

@@ -7,7 +7,7 @@
 #include "ealib/mem.h"
 
 //100%
-INCLUDE_ASM("input/inputmap", cInputMap_init);
+INCLUDE_ASM("input/inputmap", init__9cInputMapi);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d), like cMemMan_alloc.
 extern "C" void MEM_fill(void* dst, unsigned int value, int size);
@@ -32,7 +32,7 @@ void cInputMap::init(int count)
 #endif
 
 //100%
-INCLUDE_ASM("input/inputmap", cInputMap_purge);
+INCLUDE_ASM("input/inputmap", purge__9cInputMap);
 #ifdef SKIP_ASM
 /**
  * Frees an input map's statement offset table and op-code buffer.
@@ -53,7 +53,7 @@ void cInputMap::purge()
 }
 #endif
 //100%
-INCLUDE_ASM("input/inputmap", cInputMap_loadMapFile1);
+INCLUDE_ASM("input/inputmap", loadMapFile1__9cInputMapPCc);
 #ifdef SKIP_ASM
 void cInputMap_loadMapFile_vvi(void* self, void* data, int size) __asm__("cInputMap_loadMapFile");
 extern "C" void* FILE_loadsize(const char* path, int* size, int a2);
@@ -84,7 +84,7 @@ INCLUDE_ASM("input/inputmap", cInputMap_loadMapFile);
  * Creates the parser for an input-map script that is already in memory.
  *
  * Allocates a cInputMapParser ("InputParser", 0x109EC bytes) over the text and keeps it at +0x8; the parser's
- * constructor parses the whole file. Statements are compiled later with cInputMap_compileMap().
+ * constructor parses the whole file. Statements are compiled later with cInputMap::compileMap().
  *
  * @param mem  the map file's text
  * @param len  the text's length in bytes
@@ -96,7 +96,7 @@ void cInputMap::loadMapFile(void* mem, void* len)
 #endif
 
 //100%
-INCLUDE_ASM("input/inputmap", cInputMap_compileMap);
+INCLUDE_ASM("input/inputmap", compileMap__9cInputMapiPCc);
 #ifdef SKIP_ASM
 /**
  * Compiles one named statement of the loaded map file into the map's op-code buffer.
@@ -128,7 +128,7 @@ void cInputMap::compileMap(int idx, const char* src)
 #endif
 
 //100%
-INCLUDE_ASM("input/inputmap", cInputMap_purgeMapFile);
+INCLUDE_ASM("input/inputmap", purgeMapFile__9cInputMap);
 #ifdef SKIP_ASM
 // PORT: operator new with tag args bound by asm label
 
@@ -155,12 +155,12 @@ void cInputMap::purgeMapFile()
 #endif
 
 //100%
-INCLUDE_ASM("input/inputmap", cInputMap_getValue);
+INCLUDE_ASM("input/inputmap", getValue__9cInputMapP9cInputPadi);
 #ifdef SKIP_ASM
 /**
  * Evaluates one compiled map statement against a controller pad and returns its value.
  *
- * Builds a local evaluator (cInputExec) and runs cInputExec_execute() on the op-code stream at the statement's offset.
+ * Builds a local evaluator (cInputExec) and runs cInputExec::execute() on the op-code stream at the statement's offset.
  *
  * @param inputPad  the controller pad to read (On Tour cInputPad*)
  * @param id  statement slot (input state id) to evaluate
@@ -174,15 +174,15 @@ float cInputMap::getValue(cInputPad* inputPad, int id)
 #endif
 
 //100%
-INCLUDE_ASM("input/inputmap", cInputMap_getValue1);
+INCLUDE_ASM("input/inputmap", getValue1__9cInputMapP9cInputPadiiffffffff);
 #ifdef SKIP_ASM
 /**
  * Evaluates one compiled map statement against a controller pad with a default button modifier and eight config values.
  *
- * Like cInputMap_getValue, but before running the statement through cInputExec_execute it stores @p modifier as the evaluator's
+ * Like cInputMap::getValue, but before running the statement through cInputExec::execute it stores @p modifier as the evaluator's
  * default button modifier (DefaultButtonModifier) and @p config0..@p config7 as its config values 1..8 (Config[1..8];
  * config 0 always reads 0).
- * Called by cInput_getValue1, the cInput wrapper beside cInput_getValue.
+ * Called by cInput::getValue1, the cInput wrapper beside cInput_getValue.
  *
  * @param inputPad  the controller pad to read (On Tour cInputPad*)
  * @param stateId  statement slot (input state id) to evaluate
@@ -215,12 +215,12 @@ float cInputMap::getValue1(cInputPad* inputPad, int stateId, int modifier, float
 #endif
 
 //100%
-INCLUDE_ASM("input/inputmap", cInputMap_getState);
+INCLUDE_ASM("input/inputmap", getState__9cInputMapP9cInputPadi);
 #ifdef SKIP_ASM
 /**
  * Evaluates one compiled map statement against a controller pad and tells whether it is nonzero.
  *
- * Same evaluation as cInputMap_getValue().
+ * Same evaluation as cInputMap::getValue().
  *
  * @param inputPad  the controller pad to read (On Tour cInputPad*)
  * @param id  statement slot (input state id) to evaluate
@@ -234,15 +234,15 @@ bool cInputMap::getState(cInputPad* inputPad, int id)
 #endif
 
 //100%
-INCLUDE_ASM("input/inputmap", cInputMap_getState1);
+INCLUDE_ASM("input/inputmap", getState1__9cInputMapP9cInputPadiiffffffff);
 #ifdef SKIP_ASM
 /**
  * Tells whether one compiled map statement is nonzero for a controller pad, with a default button modifier and eight
  * config values.
  *
- * Same evaluation as cInputMap_getValue1 (modifier into DefaultButtonModifier, config values into Config[1..8]),
+ * Same evaluation as cInputMap::getValue1 (modifier into DefaultButtonModifier, config values into Config[1..8]),
  * compared with 0.0 like
- * cInputMap_getState. Called by cInput_getState1, the cInput wrapper beside cInput_getState.
+ * cInputMap::getState. Called by cInput::getState1, the cInput wrapper beside cInput_getState.
  *
  * @param inputPad  the controller pad to read (On Tour cInputPad*)
  * @param stateId  statement slot (input state id) to evaluate

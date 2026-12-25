@@ -28,12 +28,12 @@ FORMATTERS = {
     'sprintf1': (1, 2, False), 'sprintf2': (1, 1, False), 'usprintf': (1, 1, False), 'USTR_sprintf': (1, 2, False),
     'cBXString_printf': (1, 1, False), 'bxLogPrint': (0, 1, False), 'kprintf': (0, 1, False),
     'cFont_textf': (3, 1, False), 'cFont_centertextf': (3, 1, False), 'cFont_righttextf': (3, 1, False),
-    'cInputMapParser_error': (1, 1, False), 'DEBUG_trace': (0, 1, False), 'BuddyApi_debugPrintf': (1, 1, False),
+    'error__15cInputMapParserPCce': (1, 1, False), 'DEBUG_trace': (0, 1, False), 'BuddyApi_debugPrintf': (1, 1, False),
     'sscanf': (1, 1, True),
 }
 # the same formatters called as methods (`font->textf(x, y, fmt, ..)`): no object among the arguments
 METHODS = {'textf': 'cFont_textf', 'centertextf': 'cFont_centertextf', 'righttextf': 'cFont_righttextf',
-           'printf': 'cBXString_printf', 'error': 'cInputMapParser_error'}
+           'printf': 'cBXString_printf', 'error': 'error__15cInputMapParserPCce'}
 METHOD_CALL = re.compile(r'(->|\.|(?<![\w.>:~]))\s*(' + '|'.join(METHODS) + r')\s*\(')
 METHOD_HOME = re.compile(r'^\w[^\n;]*\b(cFont\w*|cBXString|cInputMapParser)::~?\w+\s*\([^;{]*\)[^;{]*\{|^\w[^\n;=]*\)\s*\{',
                          re.M)

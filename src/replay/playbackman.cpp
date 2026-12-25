@@ -530,7 +530,7 @@ INCLUDE_ASM("replay/playbackman", cPlaybackMan_isPauseAI);
  * Steps the recorded pad input by one frame and says whether the AI should pause.
  *
  * kPreview (playback): reads one packed frame from CurrentFrame's input buffer (a count byte, then one byte per value,
- * scaled by 1/255) and feeds it to the playback pad (InputPad) with cInputPad_update (On Tour cInputPad::update).
+ * scaled by 1/255) and feeds it to the playback pad (InputPad) with cInputPad::update (On Tour cInputPad::update).
  * kRecord: packs the live pad's button values (RealInputPad) into the buffer the same way and feeds the
  * quantised values to the playback pad. cGame_update pauses the AI while it returns nonzero.
  *

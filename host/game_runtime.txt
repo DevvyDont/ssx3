@@ -7,7 +7,7 @@
 #
 # newlib's libm (fdlibm, float): the game's expf / logf (the input-map VM, lighting, the load timer, camera
 # triggers), tanf (the projection) and fmodf (music beats), with what they call
-expf                seg/seg_2FE810  wrapper (wf_exp.c): the input-map VM (cInputExec_execute), lighting, load timer
+expf                seg/seg_2FE810  wrapper (wf_exp.c): the input-map VM (execute__10cInputExecP9cInputPadP12tInputOpCode), lighting, load timer
 __ieee754_expf      seg/seg_2FE810  e_expf.c
 logf                seg/seg_2FE810  wrapper (wf_log.c): the input-map VM, camera triggers, lighting, prettyFloat
 __ieee754_logf      seg/seg_2FE810  e_logf.c

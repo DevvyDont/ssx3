@@ -1,7 +1,7 @@
 // Host platform layer: plat/input, the controllers (docs/port/PLATFORM.md plat/input, PORT_LAYER.md P5,
 // docs/port/INPUT.md). Never compiled by the PS2 build.
 //
-// EA's seam: cPadDevice_construct (host/replaced_functions.txt) makes the pad devices that cPadCache samples once per
+// EA's seam: cPadDevice::construct (host/replaced_functions.txt) makes the pad devices that cPadCache samples once per
 // vblank tick (cSSXApp::timerCallback -> cPadCache::cacheInput -> sampleButtons). On the PS2 it makes a
 // cPS2PadDevice per port (libpad); here it makes a cPCPadDevice per player (host/plat/paddevice.cpp), which fills the
 // same 24 values from this module. cPadCache, cInputPad and the data-driven input map (DATA/CONFIG/INPUT.MAP) are the
@@ -70,7 +70,7 @@ extern "C" {
 #endif
 
 enum {
-    kPlatInputPlayers = 2,          ///< pad devices made (cPadDevice_construct clamps to 2, as on the PS2)
+    kPlatInputPlayers = 2,          ///< pad devices made (cPadDevice::construct clamps to 2, as on the PS2)
     kPlatInputValues = 24,          ///< values per sample (the PS2 device's count)
     kPlatInputActuators = 2         ///< motors per player: 0 the big (variable speed), 1 the small (on / off)
 };

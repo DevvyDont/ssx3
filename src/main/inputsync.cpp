@@ -304,7 +304,7 @@ INCLUDE_ASM("main/inputsync", cInputSync_aiupdate);
  * Feeds the synced pads their next received input sample, once every player's input for the frame is there.
  *
  * Returns false while cGameComm_mGameComm's state is below 14 or cInputSync_aiinputready says inputs are not ready;
- * otherwise, for each synced pad, passes the current sample (cursor modulo the ring size) to cInputPad_update and
+ * otherwise, for each synced pad, passes the current sample (cursor modulo the ring size) to cInputPad::update and
  * advances it.
  *
  * @return true when the pads were updated
