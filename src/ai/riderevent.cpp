@@ -685,7 +685,8 @@ static inline sXf_EB30 Combine_EB30(const sXf_EB30& a, const sXf_EB30& b)
  * heading offset follows.
  *
  * It then clears RailslideMode, channels 0, 2 and 8 and PressMode, poses the first frame of @p anim
- * (cRiderAnimBase_getAIAnimFrame, cAnimModel::getFrameRoot), moves the rider so that pose's hip bone (mBoneHips) stays where it
+ * (cRiderAnimBase_getAIAnimFrame, cAnimModel::getFrameRoot), moves the rider so that pose's hip bone (mBoneHips)
+ * stays where it
  * is, stores the inverse as the anim orientation offset, plays @p anim and sets CS_Wipeout and MS_Wipeout.
  *
  * @param anim  the wipeout animation (On Tour tAIAnimID wipeoutAnim)

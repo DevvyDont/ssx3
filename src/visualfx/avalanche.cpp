@@ -711,8 +711,16 @@ extern "C" bool hasAnimationChannels(tInstanceRecord* self);
 extern int sStepsPerFrame __asm__("D_004A3AC8");
 extern int sBounceOffObjects __asm__("D_004A3ACC");
 
-static inline tARGB operator-(const tARGB& a, const tARGB& b) { return tARGB(a.A - b.A, a.R - b.R, a.G - b.G, a.B - b.B); }
-static inline tARGB operator+(const tARGB& a, const tARGB& b) { return tARGB(a.A + b.A, a.R + b.R, a.G + b.G, a.B + b.B); }
+static inline tARGB operator-(const tARGB& a, const tARGB& b)
+{
+    return tARGB(a.A - b.A, a.R - b.R, a.G - b.G, a.B - b.B);
+}
+
+static inline tARGB operator+(const tARGB& a, const tARGB& b)
+{
+    return tARGB(a.A + b.A, a.R + b.R, a.G + b.G, a.B + b.B);
+}
+
 static inline tARGB operator*(const tARGB& a, float s) { return tARGB(a.A * s, a.R * s, a.G * s, a.B * s); }
 
 static inline bool isBadVector(t4Vector& v)
@@ -733,9 +741,9 @@ static inline int isValid(const cWorldCache* wc, const tPatchRecord* patch)
  * Works out the path of one avalanche node ahead of time, into m_history: ten bytes for each frame of its life.
  *
  * The node rolls as a ball under gravity. Off the ground it slides along the surface, spinning at the speed it rolls;
- * a kBase_Bounce node jumps now and then instead. The hard hits on the ground and the animated objects it runs into go on
- * the avalanche's two lists, which are sorted by time at the end. On a patch it takes the patch's colour, blended over the
- * frames since the last one.
+ * a kBase_Bounce node jumps now and then instead. The hard hits on the ground and the animated objects it runs into go
+ * on the avalanche's two lists, which are sorted by time at the end. On a patch it takes the patch's colour, blended
+ * over the frames since the last one.
  *
  * @param avalanche  the avalanche it belongs to
  */
@@ -825,11 +833,13 @@ void tAvalancheNode::calculate(tAvalanche* avalanche)
                     t4Vector normal = hit.Inorm * Vec4Dot(hit.Inorm, velocity) * -1.0f;
                     tangent = velocity + normal;
                     tangent += Vec4Normalize(tangent) * (Vec4Length(normal) * cAvalanche::m_NormalToForwardScale);
-                    velocity = normal * cAvalanche::m_NormalVelocityScale + tangent * cAvalanche::m_ForwardVelocityScale;
+                    velocity = normal * cAvalanche::m_NormalVelocityScale
+                               + tangent * cAvalanche::m_ForwardVelocityScale;
                     t4Vector side = Vec4Normalize(Vec3Cross(hit.Inorm, tangent));
                     if (isBadVector(side))
                         side = t4vect_Zero;
-                    velocity += side * frand(-cAvalanche::m_RandomBounceVelocityScaleXY, cAvalanche::m_RandomBounceVelocityScaleXY);
+                    velocity += side * frand(-cAvalanche::m_RandomBounceVelocityScaleXY,
+                                             cAvalanche::m_RandomBounceVelocityScaleXY);
                     velocity += Vec4Normalize(hit.Inorm) * frandTo(cAvalanche::m_RandomBounceVelocityScaleZ);
                     Vec4ScaleInPlaceNoReorder(velocity, cAvalanche::m_RandomBounceVelocityScale);
                 } else {
@@ -878,11 +888,16 @@ void tAvalancheNode::calculate(tAvalanche* avalanche)
             }
         }
         m_history[step].setRotation(rotation.x, rotation.y, rotation.z, rotation.w * 0.47746482f);
-        t4Vector offset; offset.x = (position.x - start.x) * 0.5f; offset.y = (position.y - start.y) * 0.5f; offset.z = (position.z - start.z) * 0.5f; offset.w = 0.0f;
+        t4Vector offset;
+        offset.x = (position.x - start.x) * 0.5f;
+        offset.y = (position.y - start.y) * 0.5f;
+        offset.z = (position.z - start.z) * 0.5f;
+        offset.w = 0.0f;
         if (Vec4Length(offset) > 120.0f)
             offset = Vec4Normalize(offset) * 120.0f;
         m_history[step].setPositionOffset(offset.x, offset.y, offset.z);
-        position = start + t4Vector(m_history[step].m_x * 2.0f, m_history[step].m_y * 2.0f, m_history[step].m_z * 2.0f, 0.0f);
+        position = start + t4Vector(m_history[step].m_x * 2.0f, m_history[step].m_y * 2.0f,
+                                    m_history[step].m_z * 2.0f, 0.0f);
     }
     int i;
     for (i = avalanche->m_numCollisions; i < 32; i++) {

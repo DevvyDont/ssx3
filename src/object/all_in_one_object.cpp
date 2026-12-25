@@ -3766,6 +3766,7 @@ INCLUDE_ASM("object/all_in_one_object", cRollerModifier_collide1__FPv);
  * and runs cRollerModifier_Collision() with the collision info.
  *
  * @param tc  the collision info
+ * @param ti  what was hit
  */
 void cRollerModifier::collide(const tCollideInfo* tc, const tIntersectInfo* ti)
 {

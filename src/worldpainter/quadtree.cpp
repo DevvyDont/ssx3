@@ -226,8 +226,8 @@ void cQuadTree::setData(int leafKey, int leafData, float fx, float fz, float fsi
 INCLUDE_ASM("worldpainter/quadtree", func_002C1A00);
 #ifdef SKIP_ASM
 /**
- * Stores a key and data in the square of the tree that @p x and @p y lead to: splits the leaves on the way down, and on the
- * way back up makes four equal leaves one again.
+ * Stores a key and data in the square of the tree that @p x and @p y lead to: splits the leaves on the way down, and
+ * on the way back up makes four equal leaves one again.
  *
  * @param node  the node to go down from
  * @param x  the position in it: the top bit picks the half, the others lead on down

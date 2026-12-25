@@ -101,14 +101,16 @@ UNIT_CFLAGS = {
     "ai/computer": "-fno-rtti -fforce-addr",
     # cRollerModifier::update, Collision and the constructors are plain C++ only with the flag (2026-12-24).
     "object/rollermodifier": "-fforce-addr",
-    # drawRect is SSX On Tour's code line for line only with the flag; the unit's other seven functions stay (2026-12-24).
+    # drawRect is SSX On Tour's code line for line only with the flag; the unit's other functions stay
+    # (2026-12-24).
     "visualfx/transitionobj": "-fforce-addr",
-    # tAvalancheNode::calculate is plain C++ only with the flag; none of the unit's other functions changes (2026-12-25).
+    # tAvalancheNode::calculate is plain C++ only with the flag; none of the unit's other functions changes
+    # (2026-12-25).
     "visualfx/avalanche": "-fforce-addr",
     # cAnimModel::getFrameRoot is plain C++ only with the flag; none of the unit's other functions changes (2026-12-25).
     "animation/animmodel": "-fforce-addr",
-    # cSurfPropCache::init is plain C++ (every row in the members' order) only with the flag; none of the unit's other 131
-    # functions changes (2026-12-24).
+    # cSurfPropCache::init is plain C++ (every row in the members' order) only with the flag; none of the unit's
+    # other 131 functions changes (2026-12-24).
     "util/bxps2memcard": "-fforce-addr",
     # Library tail C units (split 2026-11-10, as in peak3project's fork): these reach .sdata/.sbss globals with lui/%lo
     # and never via $gp.

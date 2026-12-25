@@ -24,7 +24,8 @@ struct cMeshAnimFrame;
 
 // One crowd member slot (8 bytes).
 struct tCrowdMember3d {
-    tResourceID mInstanceId;        // 0x0 [R] the ctor and tCrowdBlock3d_reset store -1 (free); [U] cCrowdMan3d_removeMember finds the
+    tResourceID mInstanceId;        // 0x0 [R] the ctor and tCrowdBlock3d_reset store -1 (free); [U]
+                                    //     cCrowdMan3d_removeMember finds the
                                     //     member by its instance id and frees the slot (-1)
     int mValue;                     // 0x4 [R] tCrowdBlock3d_reset zeroes it
 };
@@ -42,7 +43,8 @@ struct tCrowdBlock3d {
     enum { kFree = 0xFFFFFFFF };
     int mNumMembers;                // 0x000 [R] tCrowdBlock3d_reset zeroes it; [U] cCrowdMan3d_removeMember decrements it and empties
                                     //       the block at 0
-    tResourceID mModelId;           // 0x004 [R] the ctor and tCrowdBlock3d_reset store -1; [U] tCrowdBlock3d_setModel stores the
+    tResourceID mModelId;           // 0x004 [R] the ctor and tCrowdBlock3d_reset store -1; [U]
+                                    //       tCrowdBlock3d_setModel stores the
                                     //       crowd model's instance id
     unsigned int mKey;              // 0x008 [R] tCrowdBlock3d_reset stores -1; [U] the block is in use while it is not -1
                                     //       (cCrowdMan3d_update, cCrowdMan3d_render); the replay functions write / read it

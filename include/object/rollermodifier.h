@@ -100,11 +100,11 @@ struct cRollerNodeState {
     float ViscousDrag;            // 0x0C [O]; [R] ctor stores 0 (sw $0)
     float ContactElastic;         // 0x10 [O]; [R] ctor 0.1f; [U] collide: rigidImpact's elasticity argument
     float ContactFriction;        // 0x14 [O]; [R] ctor 0.4f; [U] collide: rigidImpact's friction argument
-    float StopContactSpeed;       // 0x18 [O]; [R] ctor 277.78f; [U] collide: below this speed (|V|) the hit is inelastic
+    float StopContactSpeed;       // 0x18 [O]; [R] ctor 277.78f; [U] collide: below this speed (|V|) a hit is inelastic
     float Life;                   // 0x1C [O]; [R] ctor 0 (sw $0); [U] isComplete: Life >= 17.0f (On Tour compares
                                   //       kMaxRollerDeath); collide clamps it to 10 above 5; collide1 resets it (sw $0)
     float Radius;                 // 0x20 [O]; [P] getRadius/setRadius (lwc1/swc1 0x24, preview == retail)
-    float HitFrequency;           // 0x24 [O]; [U] Collision zeroes it (sw $0), collide adds 1/60, update reads/writes it
+    float HitFrequency;           // 0x24 [O]; [U] Collision zeroes it (sw $0), collide adds 1/60, update lowers it
 };
 
 CHECK_OFFSET(cRollerNodeState, HitFrequency, 0x24);

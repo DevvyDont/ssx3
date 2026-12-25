@@ -232,7 +232,7 @@ struct cMCOverlayManager {
     char unk_448[0x300];        // 0x448 no access in retail; On Tour's mFileListCache[32][6] (ushort, 0x180) sits here,
                                 //       retail's region is twice that
     // 0x748: the vptr. [R] _vt$17cMCOverlayManager cMCOverlayManager_vtbl (0x0047CBD8, two slots; preview 0x638):
-    virtual void SetState(int state) __asm__("cMCOverlayManager_SetState"); // 1 cMCOverlayManager_SetState: stores mState, runs the
+    virtual void SetState(int state) __asm__("cMCOverlayManager_SetState"); // 1: stores mState, runs the
                                                             //   state's set-up (callers: every state change)
     virtual ~cMCOverlayManager();                           // 2; g++'s own symbol _$_17cMCOverlayManager (the
                                                             //   retail label renamed)

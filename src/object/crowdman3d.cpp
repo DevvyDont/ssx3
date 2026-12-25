@@ -120,7 +120,8 @@ inline void tCrowdBlock3d::addMember(tResourceID id)
 
 /**
  * Puts one instance into the 3D crowd of its model: the block that already has the model, else the first free block.
- * With no free block or slot it stays as it is. The member gets a random variant of the model's materials, and its record's
+ * With no free block or slot it stays as it is. The member gets a random variant of the model's materials, and its
+ * record's
  * flags become (flags & ~0x2) | 0x4. The world script handler calls it for crowd command 0.
  *
  * @param id  the instance

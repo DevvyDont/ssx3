@@ -59,10 +59,10 @@ INCLUDE_ASM("sound/icepick/worldsound", cWorldSound_InitWorldAudioFile);
  * @param icePickData  the world audio file data, or 0
  * @return 1
  */
-int cWorldSound::InitWorldAudioFile(int icePickData)
+int cWorldSound::InitWorldAudioFile(char* icePickData)
 {
     if (icePickData != 0) {
-        ResolveAudioFile((char*)icePickData);
+        ResolveAudioFile(icePickData);
     }
     return 1;
 }

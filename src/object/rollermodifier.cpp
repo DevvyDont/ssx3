@@ -376,9 +376,9 @@ INCLUDE_ASM("object/rollermodifier", cRollerModifier_update);
 /**
  * Runs the roller for one frame.
  *
- * Once its energy is gone, or after 10 seconds, it lies still (Life 11) and, from 16 on, sinks into the snow. Until then
- * the snow slows it, the more the more often it has touched the ground of late and the longer it rolls; gravity pulls
- * it; and the world stops it (collideWorld).
+ * Once its energy is gone, or after 10 seconds, it lies still (Life 11) and, from 16 on, sinks into the snow. Until
+ * then the snow slows it, the more the more often it has touched the ground of late and the longer it rolls; gravity
+ * pulls it; and the world stops it (collideWorld).
  */
 void cRollerModifier::update()
 {

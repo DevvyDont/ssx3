@@ -191,7 +191,7 @@ struct cWorldSound {
     char unk_248[0x8];                      // 0x248 tail padding to the 16-byte-aligned size 0x250 (On Tour has it too)
 
     // Methods bound to their retail symbols by asm labels.
-    int InitWorldAudioFile(int icePickData) __asm__("cWorldSound_InitWorldAudioFile");
+    int InitWorldAudioFile(char* icePickData) __asm__("cWorldSound_InitWorldAudioFile");
     int ResolveAudioFile(char* pIcePickData) __asm__("func_002B6B50");   // [O] name
     void PurgeWorldAudioFile(char* icePickData) __asm__("cWorldSound_PurgeWorldAudioFile");
     int CreateAudioGrid(char* icePickData, tInstanceAudio* entries, int n) __asm__("cWorldSound_CreateAudioGrid");

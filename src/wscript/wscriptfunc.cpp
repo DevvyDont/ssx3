@@ -90,7 +90,7 @@ enum eNISCmd { kNISCmd_QueueScript = 0, kNISCmd_QueueCategory = 1, kNISCmd_Play 
 // tRemoveModifierData::Type (RemoveModifierFunc): tModifierBlock_fadeEffectModifier or remHaloModifier.
 enum eRemoveModifierType { kRemoveModifier_Effect = 0, kRemoveModifier_Halo = 1 };
 
-// tCrowd3dData::Cmd (Crowd3dFunc): cCrowdMan3d::addMember joins the crowd of the instance's model, removeMember leaves it.
+// tCrowd3dData::Cmd (Crowd3dFunc): cCrowdMan3d::addMember joins the instance's crowd, removeMember leaves it.
 enum eCrowd3dCmd { kCrowd3dCmd_Join = 0, kCrowd3dCmd_Leave = 1 };
 
 // tCrowd2dData::Cmd (Crowd2dFunc): cCrowdMan2d_attachBoneToCrowdPose points a bone at the shared crowd record; 1 is handled and ignored;
