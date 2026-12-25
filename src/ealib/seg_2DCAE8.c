@@ -8300,8 +8300,8 @@ INCLUDE_ASM("ealib/seg_2DCAE8", MUTEX_destroy);
 /**
  * Destroys a mutex by deleting its kernel semaphore (DeleteSema on PS2MUTEX::mutex).
  *
- * Used for the library mutex (THREAD_restore), memory classes (MEMCLASS_remove), the file system, async files, streams,
- * the quadtree loader and cCommSystem's destructor.
+ * Used for the library mutex (THREAD_restore), memory classes (MEMCLASS::remove), the file system, async files,
+ * streams, the quadtree loader and cCommSystem's destructor.
  *
  * @param mutex  the mutex
  */

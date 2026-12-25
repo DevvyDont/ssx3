@@ -166,7 +166,7 @@ extern "C" int MEMCLASS_create(int id, char* name, MEMCLASS* mem, int size, int 
 #endif
 
 //100%
-INCLUDE_ASM("mem/memstd", MEMCLASS_remove);
+INCLUDE_ASM("mem/memstd", remove__8MEMCLASSi);
 #ifdef SKIP_ASM
 /**
  * Removes memory class @p id from the class table: deletes its mutex (MUTEX_destroy) when the class is locked, zeroes
@@ -194,7 +194,7 @@ int MEMCLASS::remove(int id)
 }
 #endif
 //100%
-INCLUDE_ASM("mem/memstd", MEMCLASS_purge);
+INCLUDE_ASM("mem/memstd", purge__8MEMCLASSi);
 #ifdef SKIP_ASM
 /**
  * Frees every block of memory class @p id: walks its block list from the first block and calls MEM_free on the data
@@ -218,7 +218,7 @@ void* MEMCLASS::purge(int id)
 }
 #endif
 //100%
-INCLUDE_ASM("mem/memstd", MEMCLASS_getfree);
+INCLUDE_ASM("mem/memstd", getfree__8MEMCLASS);
 #ifdef SKIP_ASM
 /**
  * Returns the first unused memory class id: the first empty slot of memclass from 2 on (0x40 when all are used).
@@ -434,7 +434,7 @@ extern "C" int MEM_initadr(char* mem, int size)
 #endif
 
 //100%
-INCLUDE_ASM("mem/memstd", MEMCLASS_link);
+INCLUDE_ASM("mem/memstd", link__8MEMCLASSiPci);
 #ifdef SKIP_ASM
 // PORT: debugmenu defines MEM_initblock with a short flags parameter; this caller passes the int unconverted.
 extern char str_pct_s_LINK[];
