@@ -202,9 +202,9 @@ extern int D_00453080[];
 
 /* libpad state */
 typedef struct {
-    int dmaBuf;                 /* 0x100-byte DMA area holding two 0x80-byte frames */
-    int actBuf;                 /* actuator command block (scePadSetActDirect) */
-    int f08;
+    char *dmaBuf;               /* 0x100-byte DMA area holding two 0x80-byte frames */
+    int *actBuf;                /* actuator command block (scePadSetActDirect) */
+    int *f08;                   /* where the IOP reads the actuator commands: two 0x20-byte blocks */
     int f0C;
     int open;                   /* non-zero while the port/slot is open */
     int f14;
@@ -2107,14 +2107,14 @@ int libpad_sendCommandBlock(int port, int slot) {
     int dst;
     int id;
     int n;
-    act = (int *)libpad_slots[port][slot].actBuf;
+    act = libpad_slots[port][slot].actBuf;
     if (libpad_slots[port][slot].f0C != 0 && sceSifDmaStat(libpad_slots[port][slot].f0C) >= 0) {
         if (D_004515CC != 0)
             scePrintf(D_00497888);
         return 0;
     }
     n = act[0] + 1;
-    dst = libpad_slots[port][slot].f08 + ((n & 1) << 5);
+    dst = (int)libpad_slots[port][slot].f08 + ((n & 1) << 5);
     act[0] = n;
     SyncDCache(act, (int *)((char *)act + 0x1F));
     dma[0].addr = dst;
@@ -2229,7 +2229,64 @@ int scePadEnd(void) {
 }
 #endif
 
+//100%
 INCLUDE_ASM("seg/seg_2FE810", func_003FF708);
+#ifdef SKIP_ASM
+extern void *memset(void *, int, unsigned int);
+extern char D_00497920[];
+extern char D_00497950[];
+extern int D_00526340[2][4][8];     /* per port/slot actuator command blocks (0x20 bytes each) */
+/**
+ * Opens a controller port and slot (Sony's scePadPortOpen).
+ *
+ * Refuses a DMA area that is not 64-byte aligned and a slot that is open already (messages when D_004515CC is set).
+ * Resets the area's two frames, asks the IOP to open the slot (RPC 1) and fills the slot's state, with the address the
+ * IOP answers for the actuator commands.
+ *
+ * @param port   the port, 0 or 1
+ * @param slot   the slot, 0 to 3
+ * @param addr   the DMA area, two frames
+ * @return the IOP's answer, 0 on a failure
+ */
+int func_003FF708(int port, int slot, sPadFrame *addr) {
+    int i;
+    sPadFrame *frame;
+
+    if ((int)addr & 0x3F) {
+        if (D_004515CC != 0)
+            scePrintf(D_00497920, addr);
+        return 0;
+    }
+    if (libpad_slots[port][slot].open == 1) {
+        if (D_004515CC != 0)
+            scePrintf(D_00497950, port, slot);
+        return 0;
+    }
+    frame = addr;
+    for (i = 0; i < 2; i++) {
+        frame->frame = 0;
+        frame->state = 5;
+        frame->reqState = 2;
+        frame->f67 = 0;
+        memset(frame, 0xFF, 0x20);
+        frame->len = 0;
+        frame++;
+    }
+    libpad_rpcBuffer[0] = 1;
+    libpad_rpcBuffer[1] = port;
+    libpad_rpcBuffer[2] = slot;
+    libpad_rpcBuffer[4] = (int)addr;
+    if (sceSifCallRpc(libpad_clients, 1, 0, libpad_rpcBuffer, 128, libpad_rpcBuffer, 128, 0, 0) < 0)
+        return 0;
+    libpad_slots[port][slot].open = 1;
+    libpad_slots[port][slot].f08 = ((int **)libpad_rpcBuffer)[5];
+    libpad_slots[port][slot].dmaBuf = (char *)addr;
+    libpad_slots[port][slot].actBuf = D_00526340[port][slot];
+    *libpad_slots[port][slot].actBuf = 0;
+    libpad_slots[port][slot].f0C = 0;
+    return libpad_rpcBuffer[3];
+}
+#endif
 
 //100%
 INCLUDE_ASM("seg/seg_2FE810", scePadPortClose);
@@ -2592,7 +2649,7 @@ int scePadSetActDirect(int port, int slot, unsigned char *src) {
     char *cmdBytes;
     if (libpad_getNewestFrame(port, slot)->ok != 1)
         return 0;
-    cmdWords = (int *)libpad_slots[port][slot].actBuf;
+    cmdWords = libpad_slots[port][slot].actBuf;
     cmdBytes = (char *)cmdWords + 0xC;
     for (i = 0; i < 6; i++)
         cmdBytes[i] = src[i];
