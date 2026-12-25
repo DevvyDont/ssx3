@@ -335,7 +335,7 @@ PATH_LEN = 10000.0      # cm: the synthetic paths' length
 
 
 def one_path(extras, pos, d):
-    """A serialized cPath (cPath_initPath, asm; the layout read on ARA1's file, COMPILER.md): a count of tagged extras
+    """A serialized cPath (cPath::initPath, asm; the layout read on ARA1's file, COMPILER.md): a count of tagged extras
     (code, size, data), the node and event counts, three vectors (as ARA1's: the start, the end, the start again),
     the nodes (a direction and a distance along the path, 16 bytes each), no events."""
     out = struct.pack("<i", len(extras)) + b"".join(struct.pack("<ii", c, len(x)) + x for c, x in extras)

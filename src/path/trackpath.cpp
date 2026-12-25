@@ -11,7 +11,7 @@
 #include "bx/memory.h"
 
 //100%
-INCLUDE_ASM("path/trackpath", cTrackPath_populateDataWithDefaults__FPv);
+INCLUDE_ASM("path/trackpath", populateDataWithDefaults__10cTrackPath);
 #ifdef SKIP_ASM
 /**
  * Gives a track path its default attribute before the path file's data is read.
@@ -26,7 +26,7 @@ void cTrackPath::populateDataWithDefaults()
 
 
 //100%
-INCLUDE_ASM("path/trackpath", cTrackPath_populateData);
+INCLUDE_ASM("path/trackpath", populateData__10cTrackPathPcii);
 #ifdef SKIP_ASM
 /**
  * Reads a track path's attribute from the path file's data.
@@ -46,7 +46,7 @@ void cTrackPath::populateData(char* src, int fieldId, int size)
 #endif
 
 //100%
-INCLUDE_ASM("path/trackpath", cTrackPath_getEventsInRange);
+INCLUDE_ASM("path/trackpath", getEventsInRange__10cTrackPathffP14tPathEventNodei);
 #ifdef SKIP_ASM
 /**
  * Collects the track path's events between two distances from the finish.
@@ -68,7 +68,7 @@ int cTrackPath::getEventsInRange(float ldist, float hdist, tPathEventNode* out, 
 #endif
 
 //100%
-INCLUDE_ASM("path/trackpath", cTrackPath_isForkInPath);
+INCLUDE_ASM("path/trackpath", isForkInPath__10cTrackPathff);
 #ifdef SKIP_ASM
 /**
  * Tells whether the track path forks between two distances from the finish.
@@ -97,7 +97,7 @@ bool cTrackPath::isForkInPath(float ldist, float hdist)
 #endif
 
 //100%
-INCLUDE_ASM("path/trackpath", cTrackPath_getFinishLineParam);
+INCLUDE_ASM("path/trackpath", getFinishLineParam__10cTrackPathP5cPath);
 #ifdef SKIP_ASM
 /**
  * Returns the start position (+0x8) of a track path's first finish-line event (PE_FinishLine), or -1 when it has none.

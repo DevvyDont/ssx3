@@ -47,7 +47,7 @@ void cResetControl::gainFocus(eControlState prev)
 INCLUDE_ASM("ai/control/resetcontrol", update__13cResetControlRC9tResetCmd);
 #ifdef SKIP_ASM
 // cPath::getPathHeading; its declared result is a type of path/basepath.cpp's own.
-extern "C" t4Vector cPath_getPathHeading(cPath* path, float param);
+extern "C" t4Vector getPathHeading__5cPathf(cPath* path, float param);
 
 /** Puts the rider back on the course while the view is white, and lets go at the end of the fade. */
 void cResetControl::update(const tResetCmd& cmd)
@@ -56,7 +56,7 @@ void cResetControl::update(const tResetCmd& cmd)
     FadePercent = rateslide(FadePercent, 1.0f, mTimeScale * (kUpdateTime * kResetFadeRate));
     if (prevFadePercent <= kResetFadePoint && FadePercent > kResetFadePoint) {
         switchToResetPath();
-        const t4Vector& pathDir = cPath_getPathHeading(AIPath, PathParam);
+        const t4Vector& pathDir = getPathHeading__5cPathf(AIPath, PathParam);
         float ResetHeight = kResetInitHeight;
         if (cBE::getBE()->getInterface(kInt_Newrace) &&
             cBENewRaceInterface_newRace.cGameEvent == kGAMEEVENT_SUPERPIPE)

@@ -18,9 +18,9 @@ extern "C" t4Vector cPath_getPathPos(cPath* self, int* inRange, float pathParam)
 #endif
 
 //100%
-INCLUDE_ASM("path/basepath", cPath_initPath);
+INCLUDE_ASM("path/basepath", initPath__5cPathPc);
 #ifdef SKIP_ASM
-extern "C" void cPath_populateNode(cPath* self, char* src, tPathNode* dst);
+extern "C" void populateNode__5cPathPcP9tPathNode(cPath* self, char* src, tPathNode* dst);
 extern "C" void cPath_populateEvent(cPath* self, char* src, int* dst);
 
 
@@ -30,10 +30,10 @@ extern "C" void cPath_populateEvent(cPath* self, char* src, int* dst);
  *
  * Calls the virtual populateDataWithDefaults, then for each of the data's chunks passes (data, id, size) to the virtual
  * populateData and skips the chunk. Then reads the node count (+0x8) and event count (+0x0), the start point (+0xC) and
- * the bounds (+0x1C, +0x28) with pathREAD_t3Vector, and converts the 16-byte nodes (+0x18, cPath_populateNode) and
+ * the bounds (+0x1C, +0x28) with pathREAD_t3Vector, and converts the 16-byte nodes (+0x18, cPath::populateNode) and
  * events (+0x4, cPath_populateEvent) in place in the data.
  *
- * The path-system loaders (cPathSys_loadTrackPaths, cPathSys_loadAIPaths) call it for each path.
+ * The path-system loaders (cPathSys::loadTrackPaths, cPathSys::loadAIPaths) call it for each path.
  *
  * @param src  the serialized path data
  * @return the number of bytes read
@@ -86,12 +86,12 @@ int cPath::initPath(char* src)
 #endif
 
 //100%
-INCLUDE_ASM("path/basepath", cPath_populateNode);
+INCLUDE_ASM("path/basepath", populateNode__5cPathPcP9tPathNode);
 #ifdef SKIP_ASM
 /**
  * Reads one 16-byte path node: its direction (pathREAD_t3Vector) and its length at +0xC (pathREAD_float).
  *
- * cPath_initPath calls it with the same address for @p src and @p dst, converting the node in place.
+ * cPath::initPath calls it with the same address for @p src and @p dst, converting the node in place.
  *
  * @param src  the node in the serialized data
  * @param dst  the node to fill
@@ -110,7 +110,7 @@ INCLUDE_ASM("path/basepath", cPath_populateEvent);
  * Reads one 16-byte path event: its type code, argument and start and end positions.
  *
  * The type code is looked up in the 21 codes of kEventTypeToUID and stored as its index (0 when not found); then the
- * argument (+0x4) and the two floats (+0x8, +0xC, pathREAD_float) follow. cPath_initPath converts the events in place
+ * argument (+0x4) and the two floats (+0x8, +0xC, pathREAD_float) follow. cPath::initPath converts the events in place
  * with it.
  *
  * @param src  the event in the serialized data
@@ -554,7 +554,7 @@ extern "C" float cPath_intersectPath1(cPath* self, const sBXVec4_A638& cursor, s
 #endif
 
 //100%
-INCLUDE_ASM("path/basepath", cPath_getPathHeading);
+INCLUDE_ASM("path/basepath", getPathHeading__5cPathf);
 #ifdef SKIP_ASM
 // A path segment's direction as a vector (x, y, z, 0). Returning one constructs it in the caller's result.
 struct cPath::tPathHeading : tPathNode {
@@ -591,7 +591,7 @@ cPath::tPathHeading cPath::getPathHeading(float pathParam)
 #endif
 
 //100%
-INCLUDE_ASM("path/basepath", cPath_findEvent);
+INCLUDE_ASM("path/basepath", findEvent__5cPathii);
 #ifdef SKIP_ASM
 /**
  * Returns the path's first event whose type (+0x0) is @p firstKey and argument (+0x4) is @p secondKey.
@@ -616,7 +616,7 @@ tPathEventNode* cPath::findEvent(int firstKey, int secondKey)
 }
 #endif
 //100%
-INCLUDE_ASM("path/basepath", cPath_findEvent1);
+INCLUDE_ASM("path/basepath", findEvent1__5cPathi);
 #ifdef SKIP_ASM
 /**
  * Returns the path's first event whose type (+0x0) is @p key.
@@ -685,7 +685,7 @@ float cPath::getProximity(float* point) const
 #endif
 
 //100%
-INCLUDE_ASM("path/basepath", cPath_getEventsInRange);
+INCLUDE_ASM("path/basepath", getEventsInRange__5cPathffP14tPathEventNodei);
 #ifdef SKIP_ASM
 /**
  * Collects the path events whose ranges overlap a stretch of the path.
@@ -823,7 +823,7 @@ t4Vector cPath::getPathPos(float pathParam, int* inRange)
 #endif
 
 //100%
-INCLUDE_ASM("path/basepath", cPath_getLength);
+INCLUDE_ASM("path/basepath", getLength__C5cPath);
 #ifdef SKIP_ASM
 /**
  * Returns the total length of the path.
@@ -845,7 +845,7 @@ float cPath::getLength() const
 #endif
 
 //100%
-INCLUDE_ASM("path/basepath", cPath_isForkInPath);
+INCLUDE_ASM("path/basepath", isForkInPath__5cPathff);
 #ifdef SKIP_ASM
 /**
  * Tells whether a fork event lies within a stretch of the path.

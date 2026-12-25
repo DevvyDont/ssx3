@@ -3,21 +3,21 @@
 #pragma interface
 
 // cAIPath: one AI path of the path file - a cPath (path/basepath.h) plus its attribute bits and whether it is a reset
-// path. cPathSys::AIPaths (path/pathsys.h) is the array cPathSys_loadAIPaths allocates ("AIPaths") and builds with the
-// inlined array ctor (vtable cAIPath_vtbl at +0x34), then cPath_initPath reads each one, which calls the virtual
+// path. cPathSys::AIPaths (path/pathsys.h) is the array cPathSys::loadAIPaths allocates ("AIPaths") and builds with the
+// inlined array ctor (vtable cAIPath_vtbl at +0x34), then cPath::initPath reads each one, which calls the virtual
 // populateDataWithDefaults / populateData (slots 3 / 4) to fill the members below. cRider::AIPath (ai/rider.h) points
 // to one; the preview's cRider::getAIPath returns it.
 // EA's source: d:/ssx/code/source/path/aipath.cpp (preview assert path). Retail code: unit path/aipath
 // (0x00269EC0..0x0026A000) and the out-of-line inline getters in path/all_in_one_path (0x0026C420 / 0x0026C428).
 //
-// Size 0x40: [R] cPathSys_loadAIPaths steps the array 0x40 (vptr 0x34, words 0x38 / 0x3C); [O] On Tour's cAIPath is
+// Size 0x40: [R] cPathSys::loadAIPaths steps the array 0x40 (vptr 0x34, words 0x38 / 0x3C); [O] On Tour's cAIPath is
 // 0x40 (PathAttributes 0x38, IsResetPath 0x3C).
 // Base: cPath (0x00-0x38, path/basepath.h; its vptr at 0x34 is the only one).
-// Vtable cAIPath_vtbl (cAIPath's; preview _vt$7cAIPath; 4 slots: 1 cPath_getEventsInRange, 2 cPath_isForkInPath,
-// 3 cAIPath_populateDataWithDefaults, 4 cAIPath_populateData).
+// Vtable cAIPath_vtbl (cAIPath's; preview _vt$7cAIPath; 4 slots: 1 cPath::getEventsInRange, 2 cPath::isForkInPath,
+// 3 cAIPath::populateDataWithDefaults, 4 cAIPath::populateData).
 //
 // A real C++ class (`#pragma interface`): cAIPath : cPath, its own members at their retail offsets. Evidence tags:
-//   [R] the inlined array ctor in cPathSys_loadAIPaths;
+//   [R] the inlined array ctor in cPathSys::loadAIPaths;
 //   [P] the preview's inline getters getPathAttributes__C7cAIPath (lw 0x38) and getIsResetPath__C7cAIPath (lw 0x3C)
 //       (tools/layout_xlate.py: "seen", preview == retail); cPath's getNumEvents / getAllEvents;
 //   [U] how retail code uses the field;
@@ -45,18 +45,17 @@ public:
     enum tSpeedLimit { SL_None = 0, SL_20 = 1, SL_40 = 2, SL_60 = 3, SL_80 = 4, SL_100 = 5, SL_120 = 6, SL_MaxNum = 7 };
 
     int PathAttributes;             // 0x038 [O]; [P] getPathAttributes (lw 0x38); [U] populateDataWithDefaults = 46,
-                                    //       populateData(id 100) reads a tInt32 into it; cAIPath_getPathAttributes
+                                    //       populateData(id 100) reads a tInt32 into it; cAIPath::getPathAttributes
     int IsResetPath;                // 0x03C [O] (an int in On Tour too); [P] getIsResetPath (lw 0x3C); [U]
-                                    //       populateDataWithDefaults = 1, populateData(id 101); cAIPath_getIsResetPath
+                                    //       populateDataWithDefaults = 1, populateData(id 101); cAIPath::getIsResetPath
 
-    // Methods bound to their retail symbols by asm labels.
-    cAIPath() {}                    // inline ([R] cPathSys_loadAIPaths' array new)
+    cAIPath() {}                    // inline ([R] cPathSys::loadAIPaths' array new)
     // Overrides, slots [R] cAIPath_vtbl (1 / 2 are cPath's):
-    virtual void populateDataWithDefaults() __asm__("cAIPath_populateDataWithDefaults__FPv");   // 3
-    virtual void populateData(char* src, int fieldId, int size) __asm__("cAIPath_populateData");   // 4
-    int getPathAttributes() const __asm__("cAIPath_getPathAttributes");
-    int getIsResetPath() const __asm__("cAIPath_getIsResetPath");
-    static bool isResetPermitted(cPath* table, float x) __asm__("cAIPath_isResetPermitted");
+    virtual void populateDataWithDefaults();   // 3
+    virtual void populateData(char* src, int fieldId, int size);   // 4
+    int getPathAttributes() const;
+    int getIsResetPath() const;
+    static bool isResetPermitted(cPath* table, float x);
 };
 
 // EA's two helpers for PathAttributes ([O]).

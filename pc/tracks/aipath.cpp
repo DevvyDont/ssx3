@@ -62,8 +62,8 @@ extern char gPaths[];                       // the race's cPathSys (path/pathsys
 extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's
 extern "C" float cPath_intersectPath(void* path, void* pos, void* out, void* dist, int flat);
 extern "C" float cPath_intersectPath1(void* path, void* pos, void* out, void* dist, void* hint, int flat);
-extern "C" float cPath_getLength(void* path);
-extern "C" t4Vector cPath_getPathHeading(void* path, float param);
+extern "C" float cPath_getLength(void* path) __asm__("getLength__C5cPath");
+extern "C" t4Vector cPath_getPathHeading(void* path, float param) __asm__("getPathHeading__5cPathf");
 t4Vector PcTracksPathPos(void* path, float param, int* inRange = 0) __asm__("cPath_getPathPos");
 int PcTracksNearResetPaths(void* sys, void* pos, void** out, int maxOut) __asm__("cPathSys_getNearResetPaths__FPv");
 

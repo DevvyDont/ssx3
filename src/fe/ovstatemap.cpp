@@ -720,8 +720,8 @@ static inline void setThingPosition(cUIThing* thing, const t3Vector& pos)
 /**
  * Creates the hidden map icons for every session point on the current location.
  *
- * For each point that exists (cPathSys_isStartpoint/cPathSys_getStartpoint on gPaths), maps its position into the 356 x
- * 266 picture and adds two cUIIcons: a "dot_visited" dot and an "indicator" highlight (18 x 18), keeping the
+ * For each point that exists (cPathSys::isStartpoint/cPathSys_getStartpoint on gPaths), maps its position into the 356
+ * x 266 picture and adds two cUIIcons: a "dot_visited" dot and an "indicator" highlight (18 x 18), keeping the
  * highlight's position too.
  *
  */

@@ -13,13 +13,13 @@
 #include "bx/memory.h"
 
 //100%
-INCLUDE_ASM("path/aipath", cAIPath_populateDataWithDefaults__FPv);
+INCLUDE_ASM("path/aipath", populateDataWithDefaults__7cAIPath);
 #ifdef SKIP_ASM
 /**
  * Gives an AI path its default attributes before the path file's data is read.
  *
  * Path attributes (+0x38) = 0x2E and the reset-path flag (+0x3C) = 1 (On Tour PathAttributes, IsResetPath);
- * cAIPath_populateData overwrites them from the file.
+ * cAIPath::populateData overwrites them from the file.
  */
 void cAIPath::populateDataWithDefaults()
 {
@@ -29,7 +29,7 @@ void cAIPath::populateDataWithDefaults()
 #endif
 
 //100%
-INCLUDE_ASM("path/aipath", cAIPath_populateData);
+INCLUDE_ASM("path/aipath", populateData__7cAIPathPcii);
 #ifdef SKIP_ASM
 /**
  * Reads one attribute of an AI path from the path file's data.
@@ -94,7 +94,7 @@ extern "C" t4Vector cAIPath_getResetPos(cPath* path, float* pathParam)
 #endif
 
 //100%
-INCLUDE_ASM("path/aipath", cAIPath_isResetPermitted);
+INCLUDE_ASM("path/aipath", isResetPermitted__7cAIPathP5cPathf);
 #ifdef SKIP_ASM
 /**
  * Returns whether a reset is allowed at position @p x along an AI path: not inside any PE_DisableReset event.

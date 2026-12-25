@@ -4,7 +4,7 @@
 
 // cPath: one path of the path file: a polyline of nodes from Start (each tPathNode: a direction and a length, 0x10),
 // the events along it (tPathEventNode: type, args, start / end distance; speed limits, forks, ...) and its bounding box.
-// The base of cTrackPath (0x3C, cPathSys::TrackPaths) and cAIPath (0x40, cPathSys::AIPaths): cPathSys_loadTrackPaths /
+// The base of cTrackPath (0x3C, cPathSys::TrackPaths) and cAIPath (0x40, cPathSys::AIPaths): cPathSys::loadTrackPaths /
 // _loadAIPaths allocate the arrays ("TrackPaths" / "AIPaths") and run initPath on each element. EA's source: most likely
 // d:/ssx/code/source/path/basepath.cpp / basepath.h (preview asserts; the path sources are basepath, aipath, trackpath
 // and pathsys, and basepath.h holds the inline event asserts "(speedtype > -1) && (speedtype < 8)"); the methods are
@@ -20,7 +20,7 @@
 // Base classes: none. cPath declares the first virtuals, so its vptr follows its data (g++ 2.95).
 //
 // A real C++ class (`#pragma interface`; cTrackPath and cAIPath derive from it). Evidence tags:
-//   [R] the inlined array ctors in cPathSys_loadTrackPaths / _loadAIPaths;
+//   [R] the inlined array ctors in cPathSys::loadTrackPaths / _loadAIPaths;
 //   [P] the preview's getNumEvents__5cPath (lw 0x0) and getAllEvents__5cPath (lw 0x4); tools/layout_xlate.py: preview
 //       == retail at 0x0 / 0x4;
 //   [U] how retail code uses the field (src/path/basepath.cpp: views sBXStr_26A180 (initPath, the full layout),
@@ -53,9 +53,8 @@ public:
                                     //       isPathInBox read it
     // 0x034: the vptr. [R] cTrackPath_vtbl / cAIPath_vtbl from the inlined array ctors; [U] initPath calls
     // populateDataWithDefaults / populateData through it (lw 0x34). Slots [R] (cPath's table), names [O]:
-    virtual int getEventsInRange(float ldist, float hdist, tPathEventNode* out, int maxOut)
-        __asm__("cPath_getEventsInRange");                                    // 1
-    virtual bool isForkInPath(float ldist, float hdist) __asm__("cPath_isForkInPath");   // 2
+    virtual int getEventsInRange(float ldist, float hdist, tPathEventNode* out, int maxOut);  // 1
+    virtual bool isForkInPath(float ldist, float hdist);   // 2
     // 3 / 4: empty inline defaults (retail's out-of-line copies func_0026C410__FPv / func_0026C418__FPv in
     // path/all_in_one_path
     // stay C functions). populateData gets the chunk data, its id and its size from initPath.
@@ -64,19 +63,19 @@ public:
     cPath() {}                      // inline ([R] the array news inline it)
 
     // Methods bound to their retail symbols by asm labels.
-    int initPath(char* src) __asm__("cPath_initPath");
-    void populateNode(char* src, tPathNode* dst) __asm__("cPath_populateNode");
+    int initPath(char* src);
+    void populateNode(char* src, tPathNode* dst);
     void populateEvent(char* src, int* dst) __asm__("cPath_populateEvent");
-    tPathEventNode* findEvent(int firstKey, int secondKey) __asm__("cPath_findEvent");
-    tPathEventNode* findEvent1(int key) __asm__("cPath_findEvent1");
+    tPathEventNode* findEvent(int firstKey, int secondKey);
+    tPathEventNode* findEvent1(int key);
     float getProximity(float* point) const __asm__("cPath_getProximity");
-    float getLength() const __asm__("cPath_getLength");
+    float getLength() const;
     bool isPathInBox(float* lo, float* hi) const __asm__("cPath_isPathInBox");
-    int getNumEvents() const __asm__("cPath_getNumEvents");
-    tPathEventNode* getAllEvents() __asm__("cPath_getAllEvents");
+    int getNumEvents() const;
+    tPathEventNode* getAllEvents();
     t4Vector getPathPos(float pathParam, int* inRange = 0) __asm__("cPath_getPathPos");
     struct tPathHeading;  // a tPathNode (path/basepath.cpp)
-    tPathHeading getPathHeading(float pathParam) __asm__("cPath_getPathHeading");
+    tPathHeading getPathHeading(float pathParam);
 };
 
 CHECK_OFFSET(cPath, NumEvents, 0x000);
@@ -93,7 +92,7 @@ CHECK_SIZE(cPath, 0x38);
 // tPathEventNode (On Tour 0x10) is defined in ai/rider.h (cRider::PathEventsCur); the forward declaration above stays.
 
 // tPathNode: one segment of the polyline. [O] On Tour struct tPathNode {t3Vector Dir; float Len;} (0x10);
-// [U] cPath_getLength sums Len (+0xC), getPathPos / getPathHeading step along Dir * Len from Start.
+// [U] cPath::getLength sums Len (+0xC), getPathPos / getPathHeading step along Dir * Len from Start.
 struct tPathNode {
     float Dir[3];                   // 0x0 [O] t3Vector; [U] the unit direction of the segment
     float Len;                      // 0xC [O]; [U] getLength

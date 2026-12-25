@@ -51,28 +51,28 @@ struct cPathSys {
     int m_bIsFileLoaded;            // 0x04C [O] bool
 
     // Methods bound to their retail symbols by asm labels.
-    int loadInjectedPaths(char* data) __asm__("cPathSys_loadInjectedPaths");
-    void loadPaths(const char* name) __asm__("cPathSys_loadPaths");
-    int isPathfileLoaded() __asm__("cPathSys_isPathfileLoaded");
-    void resolvePaths() __asm__("cPathSys_resolvePaths");
-    void appendPaths(const char* name) __asm__("cPathSys_appendPaths");
-    void purgePaths() __asm__("cPathSys_purgePaths");
-    cTrackPath* getTrackPath(int pathIndex) __asm__("cPathSys_getTrackPath");
-    cAIPath* getAIPath(int index) __asm__("cPathSys_getAIPath");
+    int loadInjectedPaths(char* data);
+    void loadPaths(const char* name);
+    int isPathfileLoaded();
+    void resolvePaths();
+    void appendPaths(const char* name);
+    void purgePaths();
+    cTrackPath* getTrackPath(int pathIndex);
+    cAIPath* getAIPath(int index);
     int getNearAIPaths(float* pos, cAIPath** pathList, int maxListLen, bool onlyResetPaths)
         __asm__("cPathSys_getNearAIPaths");
     int getNearTrackPaths(float* pos, cTrackPath** out, int max) __asm__("cPathSys_getNearTrackPaths");
-    int loadTrackPaths(char* data) __asm__("cPathSys_loadTrackPaths");
-    int loadAIPaths(char* data) __asm__("cPathSys_loadAIPaths");
-    int getTrackPathIndex(const cTrackPath* entry) const __asm__("cPathSys_getTrackPathIndex");
-    int getAIPathIndex(const cAIPath* entry) const __asm__("cPathSys_getAIPathIndex");
-    bool isStartpoint(tPathStartType type, int startpointId) const __asm__("cPathSys_isStartpoint");
+    int loadTrackPaths(char* data);
+    int loadAIPaths(char* data);
+    int getTrackPathIndex(const cTrackPath* entry) const;
+    int getAIPathIndex(const cAIPath* entry) const;
+    bool isStartpoint(tPathStartType type, int startpointId) const;
     // The first start point when there is none of that type with that id.
     tPathStartpoint* getStartpoint(tPathStartType Type, int Arg) const __asm__("cPathSys_getStartpoint");
-    tPathStartpoint* getStartpointByIndex(int index) __asm__("cPathSys_getStartpointByIndex");
-    int loadCheckpoints(char* cursor) __asm__("cPathSys_loadCheckpoints");
-    int loadStartpoints(char* cursor) __asm__("cPathSys_loadStartpoints");
-    void removeInjectedPathFile() __asm__("cPathSys_removeInjectedPathFile__FPv");
+    tPathStartpoint* getStartpointByIndex(int index);
+    int loadCheckpoints(char* cursor);
+    int loadStartpoints(char* cursor);
+    void removeInjectedPathFile();
     int getNearResetPaths(const t4Vector& position, void** out, int maxOut) __asm__("cPathSys_getNearResetPaths__FPv");
 };
 

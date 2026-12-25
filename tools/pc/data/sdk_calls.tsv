@@ -373,8 +373,8 @@ ea-file	FILESYS_addbigsync	bx/bigfile	open__8cBigFilePCci	bx/bigfile.cpp	boundar
 ea-mem	MEM_copy	bx/bxrandom	AIgetseed__FPv	bx/bxrandom.cpp:112	boundary
 ea-mem	MEM_copy	bx/bxrandom	AIsetseed__FPv	bx/bxrandom.cpp:128	boundary
 ea-mem	MEM_copy	bx/bxrandom	cRandom_init__FPv	bx/bxrandom.cpp:147	boundary
-ea-file	FILE_loadpack	path/pathsys	cPathSys_loadPaths	path/pathsys.cpp	boundary
-ea-file	FILE_loadpack	path/pathsys	cPathSys_appendPaths	path/pathsys.cpp	boundary
+ea-file	FILE_loadpack	path/pathsys	loadPaths__8cPathSysPCc	path/pathsys.cpp	boundary
+ea-file	FILE_loadpack	path/pathsys	appendPaths__8cPathSysPCc	path/pathsys.cpp	boundary
 ea-mem	MEM_copy	bx/dlmalloc	dlrealloc__14cDynamicMemManPvUi	bx/dlmalloc.cpp	boundary
 ea-mem	MEM_fill	bx/dlmalloc	dlcalloc__14cDynamicMemManUiUi	bx/dlmalloc.cpp	boundary
 ea-mem	MEM_fill	bx/dlmalloc	dlcalloc__14cDynamicMemManUiUi	bx/dlmalloc.cpp	boundary

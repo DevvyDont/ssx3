@@ -32,15 +32,15 @@ struct cPath::tPathHeading : tPathNode {
 #endif
 
 //100%
-INCLUDE_ASM("path/pathsys", cPathSys_loadInjectedPaths);
+INCLUDE_ASM("path/pathsys", loadInjectedPaths__8cPathSysPc);
 #ifdef SKIP_ASM
-extern "C" void cPathSys_resolvePaths(cPathSys* self);
+extern "C" void resolvePaths__8cPathSys(cPathSys* self);
 
 /**
  * Installs path data that is already in memory: stores it (+0x48), marks the path file loaded (+0x4C) and parses it
- * (cPathSys_resolvePaths).
+ * (cPathSys::resolvePaths).
  *
- * cAI_swaploadInjectedPathFile calls it on gPaths after cPathSys_purgePaths.
+ * cAI_swaploadInjectedPathFile calls it on gPaths after cPathSys::purgePaths.
  *
  * @param data  the path data
  * @return 1
@@ -55,7 +55,7 @@ int cPathSys::loadInjectedPaths(char* data)
 #endif
 
 //100%
-INCLUDE_ASM("path/pathsys", cPathSys_removeInjectedPathFile__FPv);
+INCLUDE_ASM("path/pathsys", removeInjectedPathFile__8cPathSys);
 #ifdef SKIP_ASM
 /**
  * Does nothing (empty body).
@@ -68,14 +68,14 @@ void cPathSys::removeInjectedPathFile()
 #endif
 
 //100%
-INCLUDE_ASM("path/pathsys", cPathSys_loadPaths);
+INCLUDE_ASM("path/pathsys", loadPaths__8cPathSysPCc);
 #ifdef SKIP_ASM
 extern "C" char* FILE_loadpack(const char* name, int flags);
 
 /**
- * Loads a path file: stores the pack (FILE_loadpack) at +0x48, marks it loaded (+0x4C) and parses it (cPathSys_resolvePaths).
+ * Loads a path file: stores the pack (FILE_loadpack) at +0x48, marks it loaded (+0x4C) and parses it (cPathSys::resolvePaths).
  *
- * cAI::swaploadPathFile calls it on gPaths after cPathSys_purgePaths; cPathSys_appendPaths calls it when no file is loaded yet.
+ * cAI::swaploadPathFile calls it on gPaths after cPathSys::purgePaths; cPathSys::appendPaths calls it when no file is loaded yet.
  *
  * @param name  the path file name
  */
@@ -87,12 +87,12 @@ void cPathSys::loadPaths(const char* name)
 }
 #endif
 //100%
-INCLUDE_ASM("path/pathsys", cPathSys_isPathfileLoaded);
+INCLUDE_ASM("path/pathsys", isPathfileLoaded__8cPathSys);
 #ifdef SKIP_ASM
 /**
  * Returns the path system's loaded flag (+0x4C).
  *
- * cPathSys_loadInjectedPaths and cPathSys_loadPaths set it.
+ * cPathSys::loadInjectedPaths and cPathSys::loadPaths set it.
  *
  * @return non-zero when a path file is loaded
  */
@@ -103,14 +103,14 @@ int cPathSys::isPathfileLoaded()
 #endif
 
 //100%
-INCLUDE_ASM("path/pathsys", cPathSys_resolvePaths);
+INCLUDE_ASM("path/pathsys", resolvePaths__8cPathSys);
 #ifdef SKIP_ASM
 /**
  * Parses the loaded path data (+0x48) into the path system's startpoints, AI paths, track paths and checkpoints.
  *
  * Clears the startpoint, AI path and track path counts (+0x0, +0x8, +0x10), skips a header word, then runs
- * cPathSys_loadAIPaths, cPathSys_loadTrackPaths, cPathSys_loadCheckpoints and cPathSys_loadStartpoints in turn, each starting where the
- * previous one stopped. cPathSys_loadInjectedPaths and cPathSys_loadPaths call it.
+ * cPathSys::loadAIPaths, cPathSys::loadTrackPaths, cPathSys::loadCheckpoints and cPathSys::loadStartpoints in turn, each starting where the
+ * previous one stopped. cPathSys::loadInjectedPaths and cPathSys::loadPaths call it.
  */
 void cPathSys::resolvePaths()
 {
@@ -129,14 +129,14 @@ void cPathSys::resolvePaths()
 #endif
 
 //100%
-INCLUDE_ASM("path/pathsys", cPathSys_appendPaths);
+INCLUDE_ASM("path/pathsys", appendPaths__8cPathSysPCc);
 #ifdef SKIP_ASM
 /**
  * Loads a further path file and parses only its AI and track paths into the path system.
  *
- * Frees the current data (+0x48) when there is one; when there is none it first loads the same file with cPathSys_loadPaths,
+ * Frees the current data (+0x48) when there is one; when there is none it first loads the same file with cPathSys::loadPaths,
  * whose buffer is then dropped without being freed. Then it loads the file again with FILE_loadpack, stores it at
- * +0x48, skips a header word and runs cPathSys_loadAIPaths and cPathSys_loadTrackPaths. Nothing in the C calls it.
+ * +0x48, skips a header word and runs cPathSys::loadAIPaths and cPathSys::loadTrackPaths. Nothing in the C calls it.
  *
  * @param name  the path file name
  */
@@ -160,7 +160,7 @@ void cPathSys::appendPaths(const char* name)
 #endif
 
 //100%
-INCLUDE_ASM("path/pathsys", cPathSys_purgePaths);
+INCLUDE_ASM("path/pathsys", purgePaths__8cPathSys);
 #ifdef SKIP_ASM
 /**
  * Frees the loaded path data of the path system.
@@ -184,7 +184,7 @@ void cPathSys::purgePaths()
 #endif
 
 //100%
-INCLUDE_ASM("path/pathsys", cPathSys_getTrackPath);
+INCLUDE_ASM("path/pathsys", getTrackPath__8cPathSysi);
 #ifdef SKIP_ASM
 /**
  * Returns track path @p pathIndex: entry pathIndex (0x3C bytes each) of TrackPaths (+0x14).
@@ -201,7 +201,7 @@ cTrackPath* cPathSys::getTrackPath(int pathIndex)
 #endif
 
 //100%
-INCLUDE_ASM("path/pathsys", cPathSys_getAIPath);
+INCLUDE_ASM("path/pathsys", getAIPath__8cPathSysi);
 #ifdef SKIP_ASM
 /**
  * Returns AI path @p index: entry index (0x40 bytes each) of AIPaths (+0xC).
@@ -347,7 +347,7 @@ int cPathSys::getNearTrackPaths(float* pos, cTrackPath** out, int max)
 #endif
 
 //100%
-INCLUDE_ASM("path/pathsys", cPathSys_loadTrackPaths);
+INCLUDE_ASM("path/pathsys", loadTrackPaths__8cPathSysPc);
 #ifdef SKIP_ASM
 inline void* operator new[](unsigned int, void* p) { return p; }
 
@@ -376,7 +376,7 @@ int cPathSys::loadTrackPaths(char* data)
 #endif
 
 //100%
-INCLUDE_ASM("path/pathsys", cPathSys_loadAIPaths);
+INCLUDE_ASM("path/pathsys", loadAIPaths__8cPathSysPc);
 #ifdef SKIP_ASM
 /**
  * Loads the AI paths ("AIPaths") from the level's path data.
@@ -401,14 +401,14 @@ int cPathSys::loadAIPaths(char* data)
 #endif
 
 //100%
-INCLUDE_ASM("path/pathsys", cPathSys_getTrackPathIndex);
+INCLUDE_ASM("path/pathsys", getTrackPathIndex__C8cPathSysPC10cTrackPath);
 #ifdef SKIP_ASM
 /**
  * Returns the index of track path @p entry in the path system's track path array (+0x14, 0x3C bytes each), or -1.
  *
  * Searches the first count (+0x10) entries by address; a null @p entry or one not in the array gives -1.
  * cRiderHandler::writeToReplayFrame stores the rider's track path (+0xAB4) this way, and the read side turns the index
- * back into a pointer with cPathSys_getTrackPath.
+ * back into a pointer with cPathSys::getTrackPath.
  *
  * @param entry  the track path to look up
  * @return its index, or -1
@@ -428,14 +428,14 @@ int cPathSys::getTrackPathIndex(const cTrackPath* entry) const
 #endif
 
 //100%
-INCLUDE_ASM("path/pathsys", cPathSys_getAIPathIndex);
+INCLUDE_ASM("path/pathsys", getAIPathIndex__C8cPathSysPC7cAIPath);
 #ifdef SKIP_ASM
 /**
  * Returns the index of AI path @p entry in the path system's AI path array (+0xC, 0x40 bytes each), or -1.
  *
  * Searches the first count (+0x8) entries by address; a null @p entry or one not in the array gives -1.
  * cRiderHandler::writeToReplayFrame stores the rider's AI path (+0xAB8) this way, and the read side turns the index
- * back into a pointer with cPathSys_getAIPath.
+ * back into a pointer with cPathSys::getAIPath.
  *
  * @param entry  the AI path to look up
  * @return its index, or -1
@@ -455,7 +455,7 @@ int cPathSys::getAIPathIndex(const cAIPath* entry) const
 #endif
 
 //100%
-INCLUDE_ASM("path/pathsys", cPathSys_isStartpoint);
+INCLUDE_ASM("path/pathsys", isStartpoint__C8cPathSys14tPathStartTypei);
 #ifdef SKIP_ASM
 /**
  * Reports whether the path data has a startpoint of a given type and id.
@@ -522,7 +522,7 @@ extern "C" sPathEntry* cPathSys_getStartpoint(sPathEntryList* list, int type, in
 #endif
 
 //100%
-INCLUDE_ASM("path/pathsys", cPathSys_getStartpointByIndex);
+INCLUDE_ASM("path/pathsys", getStartpointByIndex__8cPathSysi);
 #ifdef SKIP_ASM
 /**
  * Returns startpoint @p index of the path system (0x28-byte records at +0x4), or 0 when out of range.
@@ -604,15 +604,15 @@ extern "C" int cPathSys_getNearestSessionPoint(sPathNearList* list, t3Vector* po
 #endif
 
 //100%
-INCLUDE_ASM("path/pathsys", cPathSys_loadCheckpoints);
+INCLUDE_ASM("path/pathsys", loadCheckpoints__8cPathSysPc);
 #ifdef SKIP_ASM
 /**
  * Reads the path file's checkpoint table into the path system's checkpoint list (+0x18, 8 bytes each).
  *
  * Reads the count, then per checkpoint a float into the second word (On Tour DistanceLeft) with pathREAD_float and an
- * int into the first (On Tour TimeBonusSec) with pathREAD_tInt32. cPathSys_resolvePaths calls it after the AI and track
- * paths. Likely bug: the count is not limited to the list's 6 slots (On Tour skips entries past 6), so a larger count
- * would write over the data pointer at +0x48 and beyond.
+ * int into the first (On Tour TimeBonusSec) with pathREAD_tInt32. cPathSys::resolvePaths calls it after the AI and
+ * track paths. Likely bug: the count is not limited to the list's 6 slots (On Tour skips entries past 6), so a larger
+ * count would write over the data pointer at +0x48 and beyond.
  *
  * @param cursor  the file data at the checkpoint count
  * @return the number of bytes consumed
@@ -634,7 +634,7 @@ int cPathSys::loadCheckpoints(char* cursor)
 #endif
 
 //100%
-INCLUDE_ASM("path/pathsys", cPathSys_loadStartpoints);
+INCLUDE_ASM("path/pathsys", loadStartpoints__8cPathSysPc);
 #ifdef SKIP_ASM
 /**
  * Reads the path file's startpoints in place: points the startpoint array (+0x4) into the file and fills each record.
@@ -643,7 +643,7 @@ INCLUDE_ASM("path/pathsys", cPathSys_loadStartpoints);
  * direction (+0x14) with pathREAD_t3Vector, and an AI path index and a track path index. The type (+0x4) becomes the
  * position of the code in kPathStartToUID {-1, 0, 1} (else 0), and the indices become pointers into the AI path array
  * (+0xC, 0x40 bytes each; stored at +0x24) and the track path array (+0x14, 0x3C bytes each; stored at +0x20), so it
- * must run after those are loaded. cPathSys_resolvePaths calls it last.
+ * must run after those are loaded. cPathSys::resolvePaths calls it last.
  *
  * @param cursor  the file data at the startpoint count
  * @return the number of bytes consumed
@@ -692,7 +692,7 @@ INCLUDE_ASM("path/pathsys", pathREAD_t3Vector);
 /**
  * Copies a 12-byte vector (three floats) from the path file at @p src to @p dst, unless they are the same address.
  *
- * Used by cPathSys_loadStartpoints for startpoint positions and directions and by the path readers for nodes and bounds.
+ * Used by cPathSys::loadStartpoints for startpoint positions and directions and by the path readers for nodes and bounds.
  *
  * @param dst  the destination vector
  * @param src  the file data
@@ -731,8 +731,8 @@ INCLUDE_ASM("path/pathsys", pathREAD_float);
 /**
  * Copies a 4-byte float from the path file at @p src to @p dst, unless they are the same address.
  *
- * Used for float fields of the path data (cTrackPath_populateData's base distance at +0x38, cPathSys_loadCheckpoints's
- * checkpoint distances).
+ * Used for float fields of the path data (cTrackPath::populateData's base distance at +0x38,
+ * cPathSys::loadCheckpoints's checkpoint distances).
  *
  * @param dst  the destination float
  * @param src  the file data

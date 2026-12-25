@@ -94,7 +94,7 @@ extern "C" t4Vector* cPath_getStart(t4Vector* dst, cPath* src)
 }
 #endif
 //100%
-INCLUDE_ASM("path/all_in_one_path", cPath_getAllEvents);
+INCLUDE_ASM("path/all_in_one_path", getAllEvents__5cPath);
 #ifdef SKIP_ASM
 /**
  * Returns a path's event array (+0x4, On Tour Events).
@@ -107,7 +107,7 @@ tPathEventNode* cPath::getAllEvents()
 }
 #endif
 //100%
-INCLUDE_ASM("path/all_in_one_path", cPath_getNumEvents);
+INCLUDE_ASM("path/all_in_one_path", getNumEvents__C5cPath);
 #ifdef SKIP_ASM
 /**
  * Returns a path's event count (+0x0, On Tour NumEvents).
@@ -144,7 +144,7 @@ void func_0026C418(void* self)
 
 
 //100%
-INCLUDE_ASM("path/all_in_one_path", cAIPath_getPathAttributes);
+INCLUDE_ASM("path/all_in_one_path", getPathAttributes__C7cAIPath);
 #ifdef SKIP_ASM
 /**
  * Returns an AI path's attribute word (+0x38, On Tour PathAttributes).
@@ -157,7 +157,7 @@ int cAIPath::getPathAttributes() const
 }
 #endif
 //100%
-INCLUDE_ASM("path/all_in_one_path", cAIPath_getIsResetPath);
+INCLUDE_ASM("path/all_in_one_path", getIsResetPath__C7cAIPath);
 #ifdef SKIP_ASM
 /**
  * Returns an AI path's reset-path flag (+0x3C, On Tour IsResetPath).
@@ -170,10 +170,11 @@ int cAIPath::getIsResetPath() const
 }
 #endif
 //100%
-INCLUDE_ASM("path/all_in_one_path", cTrackPath_getBaseDistanceLeft);
+INCLUDE_ASM("path/all_in_one_path", getBaseDistanceLeft__C10cTrackPath);
 #ifdef SKIP_ASM
 /**
- * Returns a track path's base distance left (+0x38, On Tour BaseDistanceLeft), the float cTrackPath_populateData reads.
+ * Returns a track path's base distance left (+0x38, On Tour BaseDistanceLeft), the float cTrackPath::populateData
+ * reads.
  *
  * @return the distance
  */

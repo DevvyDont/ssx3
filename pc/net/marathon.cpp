@@ -434,7 +434,8 @@ extern "C" int PcNetMarathonReattaching(void)
     return sCfg.reattaching;
 }
 
-extern "C" bool cPathSys_isStartpoint(void* tbl, int kind, int idx);   // path/pathsys
+extern "C" bool cPathSys_isStartpoint(void* tbl, int kind, int idx)
+    __asm__("isStartpoint__C8cPathSys14tPathStartTypei");   // path/pathsys
 
 extern "C" int PcNetPathsSession(struct cRider* rider, int id)
 {
