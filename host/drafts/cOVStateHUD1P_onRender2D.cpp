@@ -255,10 +255,10 @@ extern "C" void func_00392908(void* font, float x, float y, const char* str) __a
 extern "C" float func_00309BA8(void* mission) __asm__("getHeightCurr__11cWScriptMan");
 extern "C" void func_0020EDA0(void* trophy, void* rider) __asm__("renderTracker__9cHUDRadarP6cRider");
 extern "C" void func_0020FB40(void* trophy, void* rider, int second) __asm__("renderSplitTracker__9cHUDRadarP6cRideri");
-// In the definition's parameter order (fe/all_in_one_fe.cpp: fill, sx, sy first): the EABI passes floats and ints in
-// separate registers, so the PS2 call is the same either way; i386 passes them all on one stack in order.
-extern "C" void func_0021D1A0(float fill, float sx, float sy, void* self, const sHudElem_9AD0* defs, int sel, int idx, tBarConfig* bar, tARGB_9AD0* col, int riderIndex, tRect_9AD0* rect) __asm__("cOVStateHUD1P_renderBoostPart");
-extern "C" void func_0021D9A0(float fill, float alpha, void* self, const sHudElem_9AD0* defs, tBarConfig* bar, int riderIndex, int icon, t2Vector* scale) __asm__("cOVStateHUD1P_renderWipeoutMeter");
+// In the definitions' parameter order (cOVStateHUD1P's members in fe/all_in_one_fe.cpp): the EABI passes floats and ints
+// in separate registers, so the PS2 call is the same either way; i386 passes them all on one stack in order.
+extern "C" void func_0021D1A0(void* self, const sHudElem_9AD0* defs, int sel, int idx, tBarConfig* bar, float fill, tARGB_9AD0* col, int riderIndex, tRect_9AD0* rect, float sx, float sy) __asm__("cOVStateHUD1P_renderBoostPart");
+extern "C" void func_0021D9A0(void* self, const sHudElem_9AD0* defs, tBarConfig* bar, int riderIndex, int icon, t2Vector* scale, float fill, float alpha) __asm__("cOVStateHUD1P_renderWipeoutMeter");
 extern "C" void func_0021E1B0(void* self, const sHudElem_9AD0* defs, sRiderPanel* info, int riderIndex) __asm__("renderRank__13cOVStateHUD1PPcPii");
 extern "C" void func_0021F338(void* self, const sHudElem_9AD0* defs, int n, int riderIndex, t2Vector* pos, t2Vector* scale, float alpha) __asm__("renderTrickLevel__13cOVStateHUD1PPciiP8t2VectorT4f");
 extern "C" void func_0021F660(void* self, const sHudElem_9AD0* defs, sRiderPanel* info, int riderIndex, int flag) __asm__("renderFinishMessage__13cOVStateHUD1PiPiii");
@@ -462,7 +462,7 @@ extern "C" void cOVStateHUD1P_onRender2D(void* vself)
                             } else {
                                 func_001E91A8((void*)&pHUDDef[7], &overrideColour);
                             }
-                            func_0021D1A0(p, cashPointClaimScaleMult, 1.0f, self, pHUDDef, 7, 4, pGaugeConfig, &overrideColour, RiderIndex, 0);
+                            func_0021D1A0(self, pHUDDef, 7, 4, pGaugeConfig, p, &overrideColour, RiderIndex, 0, cashPointClaimScaleMult, 1.0f);
                         }
                         break;
                     case 6:
@@ -493,7 +493,7 @@ extern "C" void cOVStateHUD1P_onRender2D(void* vself)
                             } else {
                                 overrideColour = kBoostBarHighColour;
                             }
-                            func_0021D1A0(p, cashPointClaimScaleMult, 1.0f, self, pHUDDef, 6, 2, pGaugeConfig, &overrideColour, RiderIndex, 0);
+                            func_0021D1A0(self, pHUDDef, 6, 2, pGaugeConfig, p, &overrideColour, RiderIndex, 0, cashPointClaimScaleMult, 1.0f);
                         }
                         break;
                     case 7:
@@ -1203,7 +1203,7 @@ extern "C" void cOVStateHUD1P_onRender2D(void* vself)
                     t2Vector meterScaleMultVect;
                     meterScaleMultVect.x = wipeoutMeterScaleMult;
                     meterScaleMultVect.y = wipeoutMeterScaleMult;
-                    func_0021D9A0(wipeoutMeterFill, alphaMult, self, pHUDDef, pWipeoutMeterConfig, RiderIndex, !wipeoutRecoverEarned && (currRenderFlags & 0x1000000), &meterScaleMultVect);
+                    func_0021D9A0(self, pHUDDef, pWipeoutMeterConfig, RiderIndex, !wipeoutRecoverEarned && (currRenderFlags & 0x1000000), &meterScaleMultVect, wipeoutMeterFill, alphaMult);
                 }
                 if (currRenderFlags & 0x200000) {
                     int drawLayerOffset = pHUDDef[5].blend - 1;
@@ -1245,7 +1245,7 @@ extern "C" void cOVStateHUD1P_onRender2D(void* vself)
                         } else {
                             func_001E91A8((void*)&pHUDDef[4], &clr);
                         }
-                        func_0021D1A0(1.0f, cashPointClaimScaleMult, 1.0f, self, pHUDDef, 4, 0, pGaugeConfig, &clr, RiderIndex, &rect);
+                        func_0021D1A0(self, pHUDDef, 4, 0, pGaugeConfig, 1.0f, &clr, RiderIndex, &rect, cashPointClaimScaleMult, 1.0f);
                         if (pCurrRiderInfo->f64 >= 0.0f) {
                             t2Vector glowPos(rect.x, rect.y);
                             t2Vector glowSize(rect.w, rect.h);
@@ -1260,7 +1260,7 @@ extern "C" void cOVStateHUD1P_onRender2D(void* vself)
                             func_001E91A8((void*)&pHUDDef[5], &clr);
                             barState = 1;
                         }
-                        func_0021D1A0(1.0f, cashPointClaimScaleMult, 1.0f, self, pHUDDef, 5, barState, pGaugeConfig, &clr, RiderIndex, &rect);
+                        func_0021D1A0(self, pHUDDef, 5, barState, pGaugeConfig, 1.0f, &clr, RiderIndex, &rect, cashPointClaimScaleMult, 1.0f);
                         if (pCurrRiderInfo->f64 >= 0.0f) {
                             t2Vector glowPos(rect.x, rect.y);
                             t2Vector glowSize(rect.w, rect.h);

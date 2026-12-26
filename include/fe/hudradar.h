@@ -91,9 +91,8 @@ CHECK_OFFSET(sRadarHeader, mNumMarkers, 0x08);
 CHECK_OFFSET(sRadarHeader, mMarkerOffset, 0x0C);
 CHECK_OFFSET(sRadarHeader, mCourseLength, 0x10);
 
-// One rider's course progress for the trackers (cHUDRadar_riderSlots[6], 0x18 bytes). [P] the preview's linkonce
-// Reset__15tRadarRiderInfo; retail's out-of-line copy tRadarRiderInfo_Reset (fe/all_in_one_fe) stores 1 in the first
-// word and 0 in the other five, and resetRadarRiders inlines it. Member names ours, from [U] retail use.
+// One rider's course progress for the trackers (cHUDRadar_riderSlots[6], 0x18 bytes). Reset is [P] the preview's
+// Reset__15tRadarRiderInfo. Member names ours, from [U] retail use.
 struct tRadarRiderInfo {
     int mReset;                     // 0x00 [U] Reset / setRadarRiderResetFlag set it, updateRadarRiders clears
                                     //      it; while set updateRadarRider takes the real progress (no step limit)
@@ -104,17 +103,18 @@ struct tRadarRiderInfo {
     float mRelLateralPos;           // 0x10 [U] the renders: the lateral position relative to the viewer's, smoothed
     int mRelLateralValid;           // 0x14 [U] the renders set it once mRelLateralPos holds a value (bool, a word)
 
-    // [P] Reset(); [R] tRadarRiderInfo_Reset's body.
-    void Reset()
-    {
-        mReset = 1;
-        mPathNode = 0;
-        mDistance = 0;
-        mLateralPos = 0;
-        mRelLateralPos = 0;
-        mRelLateralValid = 0;
-    }
+    void Reset() __asm__("tRadarRiderInfo_Reset");
 };
+
+inline void tRadarRiderInfo::Reset()
+{
+    mReset = 1;
+    mPathNode = 0;
+    mDistance = 0;
+    mLateralPos = 0;
+    mRelLateralPos = 0;
+    mRelLateralValid = 0;
+}
 
 CHECK_OFFSET(tRadarRiderInfo, mReset, 0x00);
 CHECK_OFFSET(tRadarRiderInfo, mPathNode, 0x04);
@@ -162,8 +162,8 @@ struct cHUDRadar {
     void calcLayout(tRect* screenRect, tRect* area);
     void renderTracker(cRider* rider);
     void renderSplitTracker(cRider* rider, int right);
-    static void ShowRadar(bool newValue);
-    static int IsRadarShown();
+    static void ShowRadar(bool bShow) { showRadarFlag = bShow; }        // [P]
+    static int IsRadarShown() { return showRadarFlag; }                 // [P]
 
     // The course's data and how far each rider is on it.
     static sRadarHeader* mpRadarHeader __asm__("cHUDRadar_mpRadarHeader");          // [P]
@@ -199,6 +199,7 @@ extern tRadarRiderInfo cHUDRadar_riderSlots[6];
 
 extern "C" float getRadarRiderLateralPos(int idx);
 extern "C" void clearRadarCourseData();
+void clearRadarCourseData(void*) __asm__("clearRadarCourseData");    // (ps2chunkresolve hands it the header)
 extern "C" void resetRadarRiders();
 extern "C" void setRadarCourseData(sRadarHeader* data);
 extern "C" void setRadarRiderResetFlag(int riderIndex);

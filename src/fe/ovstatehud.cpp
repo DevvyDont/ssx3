@@ -43,6 +43,7 @@
 #include "wscript/wscriptman.h"
 #include "be/beintscore.h"
 #include "util/string16.h"
+#include "hudquad.inl"
 
 static inline cAI* AI() { return SSXApp->getGame()->getAI(); }
 
@@ -275,15 +276,6 @@ extern "C" void makeTextPictLine(tTextPictLine* pTextPictLine, const unsigned sh
 //100%
 INCLUDE_ASM("fe/ovstatehud", drawTextPictLine);
 #ifdef SKIP_ASM
-// A quad's four corners on the screen.
-static inline void setCorners(tBxVertex* verts, float x0, float y0, float x1, float y1)
-{
-    verts[0].p = t4Vector(x0, y0, 0.0f, 1.0f);
-    verts[1].p = t4Vector(x1, y0, 0.0f, 1.0f);
-    verts[2].p = t4Vector(x0, y1, 0.0f, 1.0f);
-    verts[3].p = t4Vector(x1, y1, 0.0f, 1.0f);
-}
-
 /**
  * Draws a line that splitTextPictLine has laid out. The pivots say where @p pos is in it: 0 the middle, above 0 the
  * right or the bottom edge, below 0 the left or the top one.

@@ -229,7 +229,6 @@ INCLUDE_ASM("world/ps2chunkresolve", unresolve__16cPS2ChunkResolveUiUiPc);
 // PORT: cBEMissionInterface::remStreamData is called with a second (byte) argument here.
 void cBEMissionInterface_remStreamData_2(void* iface, unsigned char id) __asm__("remStreamData__19cBEMissionInterface");
 extern "C" void gCamTriggerMan_unresolve(unsigned int param);
-extern "C" void clearRadarCourseData(void* data);
 extern "C" void UnAttachAudioBank__9cSSXAudioUi(void* p, unsigned int param, void* data);
 extern "C" void PurgeWorldAudioFile__11cWorldSoundPc(void* p, void* data, unsigned int param);
 extern "C" void unload__20cWorldPainterSection(void* entry);

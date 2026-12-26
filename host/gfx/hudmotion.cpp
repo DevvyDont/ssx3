@@ -156,17 +156,18 @@ void cOVStateHUD1P::renderText(cFont* pFont, const tHUDDef* pHUDDef, int hudElem
 }
 
 /**
- * Replaces the game's cOVStateHUD1P::renderTrickLevel (fe/all_in_one_fe, 100% matched there): the same row of @p n
- * trick-level stars. Centred on the last flyout's text (the HUD passes that box's centre as @p pos), the
+ * Replaces the game's cOVStateHUD1P::renderTrickLevel (fe/all_in_one_fe, 100% matched there): the same row of @p level
+ * trick-level stars. Centred on the last flyout's text (the HUD passes that box's centre as @p pCentre), the
  * stars fly with it (its flight's key).
  */
-void cOVStateHUD1P::renderTrickLevel(char* obj, int n, int x, t2Vector* pos, t2Vector* scale, float alpha)
+void cOVStateHUD1P::renderTrickLevel(const tHUDDef* pHUDDef, int level, int reflect, const t2Vector* pCentre,
+                                     const t2Vector* pScale, float alpha)
 {
-    if (n > 0) {
+    if (level > 0) {
         tARGB cols[5] = { kTrickColourLevel1, kTrickColourLevel2, kTrickColourLevel3, kTrickColourLevel4,
                           kTrickColourLevel5 };
         t2Vector elemPos;
-        const tHUDDef& def = ((const tHUDDef*)obj)[16];
+        const tHUDDef& def = pHUDDef[kHUD_TrickLevel];
         t2Vector starPos;
         t2Vector size;
         t2Vector sc;
@@ -175,30 +176,30 @@ void cOVStateHUD1P::renderTrickLevel(char* obj, int n, int x, t2Vector* pos, t2V
         float step;
         int i;
         def.getPos(elemPos);
-        def.getSize(size, mpGenTexElem[3]);
+        def.getSize(size, mpGenTexElem[kGenTex_TrickStar]);
         def.getScale(sc);
-        if (scale) {
-            sc.x *= scale->x;
-            sc.y *= scale->y;
+        if (pScale) {
+            sc.x *= pScale->x;
+            sc.y *= pScale->y;
         }
-        if (pos == 0) {
-            dim.x = size.x * n + (n - 1) * 2.0f;
+        if (pCentre == 0) {
+            dim.x = size.x * level + (level - 1) * 2.0f;
             dim.y = size.y;
-            calcElemPos(starPos, elemPos, dim, sc, def.pivotX, def.pivotY, x);
+            calcElemPos(starPos, elemPos, dim, sc, def.pivotX, def.pivotY, reflect);
         } else {
-            starPos = *pos;
-            starPos.x -= (size.x * n + (n - 1) * 2.0f) * sc.x * 0.5f;
+            starPos = *pCentre;
+            starPos.x -= (size.x * level + (level - 1) * 2.0f) * sc.x * 0.5f;
             starPos.y -= size.y * sc.y * 0.5f;
         }
         GrMan->SetDrawLayer((eGMDrawLayer)def.layer);
         step = (size.x + 2.0f) * sc.x;
-        col = cols[n - 1];
+        col = cols[level - 1];
         col.A *= alpha;
-        int flying = pos && sLast.mValid && Near(pos->x, sLast.mCx) && Near(pos->y, sLast.mCy);    // host
+        int flying = pCentre && sLast.mValid && Near(pCentre->x, sLast.mCx) && Near(pCentre->y, sLast.mCy);    // host
         if (flying)
             GfxUiMotionBegin(sLast.mKey, sLast.mBlend, sLast.mDx, sLast.mDy);
-        for (i = 0; i < n; i++) {
-            renderBitmap(mpGenTexElem[3], starPos, size, sc, col);
+        for (i = 0; i < level; i++) {
+            renderBitmap(mpGenTexElem[kGenTex_TrickStar], starPos, size, sc, col);
             starPos.x += step;
         }
         if (flying)

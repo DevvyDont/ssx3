@@ -260,13 +260,33 @@ struct cOVStateHUD1P : public cUIState {
     virtual int handleEvent(int msg, void* pParam);
 
     // The parts of the picture. pHUDDef is the layout (gHUD1P, gHUD2P) and hudElem an element of it.
-    void renderRank(char* obj, int* rider, int x);
-    void renderTrickLevel(char* obj, int n, int x, t2Vector* pos, t2Vector* scale, float alpha);
-    void renderFinishMessage(int elems, int* rider, int x, int flag);
-    void renderSpeed(const tHUDDef* obj, cRider* rider, int x) __asm__("cOVStateHUD1P_renderSpeed");
-    void renderCollectibles(char* obj, cRider* rider, int x, float animFrame);
-    void func_002204A0(tHUDDef* defs, int slideX) __asm__("func_002204A0");
-    void renderNISSkipMessage(char* obj, float progress) __asm__("cOVStateHUD1P_renderNISSkipMessage");
+    void renderBoostPart(const tHUDDef* pHUDDef, signed char hudElem, int part, const tBarConfig* pConfig,
+                         float fill, const tARGB& colour, int reflect, tRect* pFilled, float scaleX, float scaleY)
+        __asm__("cOVStateHUD1P_renderBoostPart");
+    void renderWipeoutMeter(const tHUDDef* pHUDDef, const tBarConfig* pConfig, int player, int bHelp,
+                            const t2Vector& scale, float fill, float alpha)
+        __asm__("cOVStateHUD1P_renderWipeoutMeter");
+    void renderRank(const tHUDDef* pHUDDef, const tHUDRiderInfo* pRiderInfo, int reflect)
+        __asm__("renderRank__13cOVStateHUD1PPcPii");
+    void renderUberChar(const tHUDDef* pHUDDef, const tHUDRiderInfo* pRiderInfo, int reflect, int letter,
+                        t2Vector& scale, const t2Vector& bkgdScale, int state, int layerOffset)
+        __asm__("cOVStateHUD1P_renderUberChar");
+    void renderTrickLevel(const tHUDDef* pHUDDef, int level, int reflect, const t2Vector* pCentre,
+                          const t2Vector* pScale, float alpha)
+        __asm__("renderTrickLevel__13cOVStateHUD1PPciiP8t2VectorT4f");
+    void renderFinishMessage(const tHUDDef* pHUDDef, const tHUDRiderInfo* pRiderInfo, int reflect, int bTimeUp)
+        __asm__("renderFinishMessage__13cOVStateHUD1PiPiii");
+    void renderCollectibles(const tHUDDef* pHUDDef, cRider* pRider, int reflect, float animFrame)
+        __asm__("renderCollectibles__13cOVStateHUD1PPcP6cRiderif");
+    void renderMissionIndicator(const tHUDDef* pHUDDef) __asm__("cOVStateHUD1P_renderMissionIndicator");
+    void renderSpeed(const tHUDDef* pHUDDef, cRider* pRider, int reflect) __asm__("cOVStateHUD1P_renderSpeed");
+    void renderBigRadio(const tHUDDef* pHUDDef, int bFromLeft) __asm__("func_002204A0");
+    void renderNISSkipMessage(const tHUDDef* pHUDDef, float animFrame)
+        __asm__("cOVStateHUD1P_renderNISSkipMessage");
+    void renderGlow(const tARGB& colour, t2Vector& pos, t2Vector& size, float animFrame, float growX, float growY,
+                    float alphaMin, float alphaMax) __asm__("cOVStateHUD1P_renderGlow");
+    void renderGlowStrip(const tARGB& colour, const t2Vector& pos, float width, float height, float left, float top,
+                         float right, float bottom) __asm__("cOVStateHUD1P_renderGlowStrip");
 
     // What they are drawn with.
     float calcElemPosX(float pos, float size, float scale, int pivotX, int reflect) const;
@@ -298,7 +318,7 @@ struct cOVStateHUD1P : public cUIState {
     void renderMultiText(cFont* pFont, const tHUDDef* pHUDDef, int hudElem, const unsigned short* pText, int reflect,
                          tRect* pRect);
 
-    static char rankHUDDefs[] __asm__("cOVStateHUD1P_rankHUDDefs");
+    static const tHUDDef rankHUDDefs[] __asm__("cOVStateHUD1P_rankHUDDefs");
     static char* uberLetters __asm__("cOVStateHUD1P_uberLetters");
 };
 
@@ -460,12 +480,29 @@ RETAIL_VTABLE_ALIAS("_vt$19cOVStateHiScoreList", "cOVStateHiScoreList_vtbl")
 
 // The elements' layouts, one table for one view and one for two (split screen), and what each game event shows.
 enum eHUDDef {
-    kHUD_BoostBar = 4, kHUD_CountGo = 8, kHUD_PointTarget = 23, kHUD_Time = 26, kHUD_Trick = 29, kHUD_Radar = 52,
-    kHUD_WipeOutRecoverMeter = 54, kHUD_MissionSuccessText = 58, kHUD_RadioBig = 60, kHUD_Num = 80
+    kHUD_BoostBar = 4, kHUD_CountGo = 8, kHUD_TrickLevel = 16, kHUD_PointTarget = 23, kHUD_Rank = 24, kHUD_Speed = 25,
+    kHUD_Time = 26, kHUD_TimeExpired = 27, kHUD_Trick = 29,
+    kHUD_UberBuild0 = 30,           // 30 .. 47: a letter of UBERSUPER, then its background, nine times
+    kHUD_Radar = 52, kHUD_WipeOutRecoverMeter = 54, kHUD_WipeOutRecoverMeterHelp = 55,
+    kHUD_Collectibles = 57,         // (name ours)
+    kHUD_MissionSuccessText = 58, kHUD_RadioBig = 60, kHUD_Finish = 66, kHUD_MissionIndicator = 69,
+    kHUD_NISSkip = 77,              // (name ours)
+    kHUD_Num = 80
 };
 extern const tHUDDef gHUD1P[kHUD_Num];
 extern const tHUDDef gHUD2P[kHUD_Num];
 extern const unsigned int kGameEventHUDElem[];
+// cOVStateHUD1P::rankHUDDefs: the places' digits, then these.
+enum { kRankHUD_Ordinal = 6, kRankHUD_Slash = 7, kRankHUD_Total = 8 };
+
+// The textures of mpGenTexElem that the HUD's parts draw (names ours, after kGenTexElemID's).
+enum {
+    kGenTex_UberCharBkgd = 0, kGenTex_TimeUp = 2, kGenTex_TrickStar = 3, kGenTex_Collectibles = 5, kGenTex_Finish = 8,
+    kGenTex_MissionBkgd = 14, kGenTex_MissionCircle = 15, kGenTex_WipeoutBarCap = 16, kGenTex_WipeoutBarMid = 17,
+    kGenTex_SquareButton = 18, kGenTex_SquareButtonAlt = 19,
+    kGenTex_BigRadioLeft = 20,      // and the middle and the right of the box
+    kGenTex_Num = 26
+};
 extern unsigned int kGenTexElemID[26];          // the names' hashes, filled in at the program's start
 extern unsigned int kAdrenalinElemTexID[5][3];
 

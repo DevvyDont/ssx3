@@ -106,7 +106,7 @@ CFM_SAV_DECLARE(fe)
 extern char cOVState_FINAL_STANDINGS_chatSelectedColour[], D_004C8418[], D_004C8438[];
 extern char D_004C8458[], D_004C8478[], D_004C8498[], kUberPowerGlowColour[], D_004C84B8[], kBoostBarLowColour[], D_004C84D8[], kBoostBarMidColour[], D_004C84F8[];
 extern char kBoostBarHighColour[], D_004C8518[], kLandTrickPointColourPeak[], D_004C8538[], kLandRepeatTrickPointColourPeak[], D_004C8558[], D_004C8578[], D_004C8598[], D_004C85B8[], D_004C85D8[], D_004C85F8[], kTrickMultAnimColour[];
-extern char D_004C8618[], kSSPlayerRankBoxColour[], D_004C8638[], D_004C8658[], D_004C8678[], kTimeExpiryWarningColour[], D_004C8698[], kBigRadioTextHeaderColour[], D_004C86B8[], kBigRadioTextSongColour[], D_004C86D8[], kBigRadioTextGeneralColour[];
+extern char D_004C8618[], kSSPlayerRankBoxColour[], D_004C8638[], D_004C8658[], D_004C8678[], kTimeExpiryWarningColour[], D_004C8698[], D_004C86B8[], D_004C86D8[];
 extern char D_004C86F8[], kPtChallengeSuccessColour[], D_004C8718[], kComboIncreaseAnimColour[], D_004C8738[], kBonusIncreaseAnimColour[], D_004C8758[], kEarnBonusConfirmAnimColour[], D_004C8778[], kMailColourNormal[], D_004C8798[], kMailColourHilite[];
 extern char D_004C87B8[], kMessageBkgdColour[], D_004C87D8[], kRiderStatusValueMsgColour[], D_004C87F8[], D_004C8818[], D_004C8838[], D_004C8858[], D_004C8878[], kOppPointDiffBehindColour[], D_004C8898[], kOppPointDiffJustBehindColour[];
 extern char D_004C88B8[], kOppPointDiffAheadColour[], cOVTemplate_PauseMenu_selectedLockedColour[], cOVTemplate_PauseMenu_selectedColour[], cOVTemplate_PauseMenu_lockedColour[], cOVTemplate_PauseMenu_regularColour[], kMAPCOLOR_HIGHLIGHTED_LOCKED[], kMAPCOLOR_HIGHLIGHTED[], kMAPCOLOR_REGULAR_LOCKED[], kMAPCOLOR_REGULAR[];
@@ -697,11 +697,11 @@ extern "C" void __sti__all_in_one_fe_cpp(int init, int prio)
         new (D_004C8678) sCol_FE(1.0f, 1.0f, 0.0f, 0.0f);
         new (kTimeExpiryWarningColour) tARGB(cfm_sav_FE_HUD_Time_kTimeExpiryWarningColour_fe);
         new (D_004C8698) sCol_FE(1.0f, 1.0f, 0.0f, 0.0f);
-        new (kBigRadioTextHeaderColour) tARGB(cfm_sav_FE_HUD_BigRadio_kBigRadioTextHeaderColour_fe);
+        new (&kBigRadioTextHeaderColour) tARGB(cfm_sav_FE_HUD_BigRadio_kBigRadioTextHeaderColour_fe);
         new (D_004C86B8) sCol_FE(1.0f, 1.0f, 1.0f, 1.0f);
-        new (kBigRadioTextSongColour) tARGB(cfm_sav_FE_HUD_BigRadio_kBigRadioTextSongColour_fe);
+        new (&kBigRadioTextSongColour) tARGB(cfm_sav_FE_HUD_BigRadio_kBigRadioTextSongColour_fe);
         new (D_004C86D8) sCol_FE(1.0f, 1.0f, 1.0f, 1.0f);
-        new (kBigRadioTextGeneralColour) tARGB(cfm_sav_FE_HUD_BigRadio_kBigRadioTextGeneralColour_fe);
+        new (&kBigRadioTextGeneralColour) tARGB(cfm_sav_FE_HUD_BigRadio_kBigRadioTextGeneralColour_fe);
         new (D_004C86F8) sCol_FE(1.0f, 1.0f, 0.0f, 0.0f);
         new (kPtChallengeSuccessColour) tARGB(cfm_sav_FE_HUD_PtChallenge_kPtChallengeSuccessColour_fe);
         new (D_004C8718) sCol_FE(1.0f, 0.5f, 1.0f, 0.5f);

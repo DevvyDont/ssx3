@@ -25,6 +25,6 @@ getScreenFade__15cPS2GraphicsMan                                                
 render2D__13cUIStateStack                                                          84dc8b2cfa32  skip_asm  src/ui/uistatestack.cpp
 render2D__8cUIGroupff                                                              81ab494ed89d  skip_asm  src/ui/uigroup.cpp
 renderText__13cOVStateHUD1PP5cFontPC7tHUDDefiifPCciPC8t2VectorT8PC5tARGBP5tRectii  e65682a16186  skip_asm  src/fe/ovstatehud.cpp
-renderTrickLevel__13cOVStateHUD1PPciiP8t2VectorT4f                                 43a84802749d  skip_asm  src/fe/all_in_one_fe.cpp
+renderTrickLevel__13cOVStateHUD1PPciiP8t2VectorT4f                                 e731eea1a36e  skip_asm  src/fe/all_in_one_fe.cpp
 getPos__C7tHUDDefR8t2Vector                                                        fa39ee13ce4b  skip_asm  src/fe/ovstatehud.cpp
 _Z6AIrandv                                                                         b6843a9c758a  skip_asm  src/bx/bxrandom.cpp
