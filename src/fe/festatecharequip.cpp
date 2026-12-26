@@ -1248,7 +1248,7 @@ void cFEStateCharEquip::redrawRows(int bNewList, int bSelect)
     int row;
     if (numRows == 0) {
         mpBoltNameWidgets[0]->setVisible(1);
-        mpBoltNameWidgets[0]->setColour(*(const tARGB*)kColourEnabled);
+        mpBoltNameWidgets[0]->setColour(kColourEnabled);
         mpBoltNameWidgets[0]->setUnicodeStringByID(GetHashValue32("kT_FEEmpty"));
         mpMenu->mScrollItemNum = 1;
         mpMenu->mScrollItemOffset = 0;
@@ -1412,9 +1412,9 @@ void cFEStateCharEquip::updatePolyEquipPreviewBar(int points)
     else if (fill < 0.0f)
         fill = 0.0f;
     if (polyLimit < mCurrentPolyCount + points) {
-        mpPointsEquipBar->setColour(*(const tARGB*)kInvalidColour);
+        mpPointsEquipBar->setColour(kInvalidColour);
     } else {
-        mpPointsEquipBar->setColour(*(const tARGB*)kOriginalColour);
+        mpPointsEquipBar->setColour(kOriginalColour);
     }
     mpPointsEquipBar->setVisible(1);
     mpPointsEquipBar->setScale(t3Vector(1.0f, -fill, 1.0f));

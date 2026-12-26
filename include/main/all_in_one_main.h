@@ -6,16 +6,16 @@
 #include "bx/math3d.h"
 #include "render/argb.h"
 
-extern float gFadedColour[4];
-extern float gSolidColour[4];
+extern tARGB gFadedColour;
+extern tARGB gSolidColour;
 extern tARGB gtEnabled;
 extern tARGB gtNonSelectedKey;
 extern tARGB gtNotStatic;
 extern tARGB gtSelectedKey;
 extern tARGB gtStaticColor;
-extern float kColourEnabled[4];
-extern float kInvalidColour[4];
-extern float kOriginalColour[4];
+extern tARGB kColourEnabled;
+extern tARGB kInvalidColour;
+extern tARGB kOriginalColour;
 extern int kNullNameField_festates;
 extern int kNullNameField_festates_word1;
 extern t3Vector gBigSize;

@@ -45,7 +45,7 @@ struct cFEPopupVideoCalibration : public cUIState {
     virtual bool onGainTransition(bool) { return true; }
     virtual bool onLoseTransition() { return true; }
 
-    static char* widgetNames __asm__("cFEPopupVideoCalibration_widgetNames");
+    static char* widgetNames[2] __asm__("cFEPopupVideoCalibration_widgetNames");
 };
 
 CHECK_OFFSET(cFEPopupVideoCalibration, mImage, 0x048);

@@ -81,31 +81,25 @@
 #endif
 #include "common.h"
 #include "eevarargs.h"
-#include "bx/appman.h"
+#include "libc.h"
 #include "fe/festatereadmessagepopup.h"
 #include "fe/festatenetmessenger.h"
 #include "vtable.h"
 #include "render/font.h"
-#include "util/menu.h"
 #include "online/privatemessage.h"
-#include "fe/debuglobbymenus.h"
 #include "fe/festatelegal.h"
-#include "fe/festate.h"
 #include "fe/fepopupoptionreset.h"
 #include "fe/fereal.h"
 #include "fe/fepopupconfirm.h"
 #include "fe/debugfe.h"
 #include "fe/screenkeyboard.h"
 #include "fe/festatememcard.h"
-#include "util/locale.h"
 #include "fe/festateriderdetail.h"
 #include "fe/fecustom.h"
 #include "fe/festatecharsetup.h"
 #include "fe/festateoptions.h"
 #include "fe/festateload.h"
 #include "fe/festateprofile.h"
-#include "ui/uithing.h"
-#include "fe/fememcard.h"
 #include "fe/feinput.h"
 #include "fe/festatecredits.h"
 #include "fe/festatetransition.h"
@@ -118,31 +112,12 @@
 #include "fe/fepopupvideocalibration.h"
 #include "fe/festatecharselect.h"
 #include "fe/festateubertrick.h"
-#include "fe/popupinfo.h"
 #include "fe/keyboardpopup.h"
-#include "fe/screenpopup.h"
 #include "fe/uistatebuypopup.h"
-#include "fe/festatenet.h"
-#include "fe/feblankpopup.h"
-#include "placementnew.h"
-#include "util/cfm_sav.h"
-#include "worldpainter/regiontypes.h"
-#include "bx/bxutil.h"
 #include "bx/memnew.h"
-#include "bx/memory.h"
-#include "fe/buypopupinfo.h"
 #include "fe/festatenetchallenge.h"
 #include "main/all_in_one_main.h"
-#include "ui/uigroup.h"
-#include "ui/uiscreen.h"
 #include "fe/festateonlineagreement.h"
-#include "ui/uimenu.h"
-#include "ui/uistate.h"
-#include "be/berewarddb.h"
-#include "be/beintscore.h"
-#include "fe/ovstate.h"
-#include "sound/ssxaudio.h"
-#include "fe/ovstateeventresults.h"
 #include "fe/fesound.h"
 #include "fe/festateselectmp.h"
 #include "fe/festatestats.h"
@@ -152,9 +127,6 @@
 #include "fe/festatevideoplayer.h"
 #include "fe/festatebigradio.h"
 #include "fe/festatecharequip.h"
-#include "ui/uiinput.h"
-#include "ui/uiengine.h"
-#include "ui/uiicon.h"
 #include "fe/festaterewardsroom.h"
 #include "fe/festatepeakroom.h"
 #include "fe/festatempcircuit.h"
@@ -165,7 +137,6 @@
 #include "fe/festatepreviewreward.h"
 #include "fe/festatemountainroom.h"
 #include "fe/festaterewards.h"
-#include "fe/festatelogin.h"
 #include "fe/festaterelogin.h"
 #include "fe/festatenetcreateroompopup.h"
 #include "fe/festateauthdnas.h"
@@ -177,185 +148,63 @@
 #include "fe/festatenetlobby.h"
 #include "fe/festatenetcreate.h"
 #include "fe/festatenetconfig.h"
-#include "fe/messagecenter.h"
 #include "fe/festatechatroom.h"
-#include "render/ps2graphicsman.h"
-#include "be/beintnewrace.h"
-#include "be/beintnetwork.h"
-#include "main/game.h"
-#include "main/ssxapp.h"
-#include "input/ps2pad.h"
-#include "ai/ai.h"
-#include "ai/rider.h"
 #include "fe/festatenetnews.h"
 #include "fe/festateonlinemainmenu.h"
 #include "fe/festatenetssxworld.h"
 #include "be/be.h"
-#include "replay/replay.h"
 #include "be/beintoption.h"
-#include "fe/ovstatehud.h"
-#include "fe/ovstatemap.h"
-#include "fe/ovstatepause.h"
-#include "libc.h"
-#include "util/bxps2memcard.h"
+#include "fe/all_in_one_festate.h"
+#include "fe/fepopup.h"
 
 //100%
 INCLUDE_ASM("fe/all_in_one_festate", func_001DBC98);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-struct sE { unsigned int id:8; int val:24; };
-static inline void sE_init(sE* self, int n) { self->id = n; self->val = n; }
-WPR_DECLARE(festates)
-extern sE D_004A4E78;
-extern int D_004A4E84;
-extern "C" void purge__12cFEFlowState(void*);
-CFM_SAV_DECLARE(festates)
-extern float gSmallSize_view[3] __asm__("gSmallSize");
-extern float gBigSize_view[3] __asm__("gBigSize");
-extern float gStaticColour_view[4] __asm__("gStaticColour");
-extern float gDisableColour_view[4] __asm__("gDisableColour");
-extern float D_004C6718[4];
-extern float D_004C6728[4];
-extern float D_004C6738[4];
-extern float D_004C6748[4];
-extern float D_004C6758[4];
-extern float D_004C6768[4];
-extern float D_004C6778[4];
-extern float gPopupWhite[4];
-extern float gPopupBlack[4];
-extern float gPopupBlue_view[4] __asm__("gPopupBlue");
-extern float D_004C6828[4];
-extern float D_004C6838[4];
-/**
- * Static initializer and destructor for all_in_one_main's globals (the init/priority routine g++ emits per unit).
- *
- * Only acts when @p prio is 0xFFFF. On the construct pass (@p init non-zero) it fills about 80 four-float colour
- * constants (cfm_sav_* .. D_004C6838, including gDisableColour = {1, 0.6, 0.6, 0.6}, gPopupWhite = {1, 1, 1, 1} and
- * gPopupBlack = {1, 0, 0, 0}), two three-float vectors (gSmallSize = {100, 128, 0}, gBigSize = {130, 166, 0}),
- * fifteen packed id/value pairs kWPR_* .. D_004A4E78 (0 to 13, then -1), and zeroes kNullNameField_festates,
- * kNullNameField_festates_word1 and the front-end flow state words gFlowState .. D_004A4E8C. On the destroy pass it
- * calls cFEFlowState::purge on gFlowState. The first colour values are the same as the ones func_003AD290 writes in
- * world/all_in_one_world, so they come from a shared header.
- *
- * @param init  1 to construct, 0 to destroy
- * @param prio  initialization priority; only DEFAULT_INIT_PRIORITY does anything
- */
-void func_001DBC98(int init, int prio)
+// The front end's static constructors, as g++ writes them for one unit: the colours and sizes of its screens, and the
+// destructor of the online states' flow.
+// 0.0f, as the light above got it: the constant itself is stored another way.
+#define kZero cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_festates.B
+void func_001DBC98(int bConstruct, int priority)
 {
-    if (prio == DEFAULT_INIT_PRIORITY) {
-        if (init) {
+    if (priority == DEFAULT_INIT_PRIORITY) {
+        if (bConstruct) {
             CFM_SAV_CONSTRUCT(festates);
             kNullNameField_festates_word1 = 0;
             kNullNameField_festates = 0;
             WPR_CONSTRUCT(festates);
-            sE_init(&D_004A4E78, -1);
-            gSmallSize_view[0] = 100.0f;
-            gSmallSize_view[1] = 128.0f;
-            gSmallSize_view[2] = 0.0f;
-            gBigSize_view[0] = 130.0f;
-            gBigSize_view[1] = 166.0f;
-            gBigSize_view[2] = 0.0f;
-            gStaticColour_view[0] = 0.5f;
-            // LENS0's .B is 0.0f; a plain 0.0f here compiles differently
-            gStaticColour_view[1] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_festates.B;
-            gStaticColour_view[2] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_festates.B;
-            gStaticColour_view[3] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_festates.B;
-            gDisableColour_view[0] = 1.0f;
-            gDisableColour_view[1] = 0.6f;
-            gDisableColour_view[2] = 0.6f;
-            gDisableColour_view[3] = 0.6f;
-            kInvalidColour[0] = 1.0f;
-            kInvalidColour[1] = 0.90196085f;
-            kInvalidColour[2] = 0.11764707f;
-            kInvalidColour[3] = 0.11764707f;
-            kOriginalColour[0] = 1.0f;
-            kOriginalColour[1] = 0.86274517f;
-            kOriginalColour[2] = 87.0f / 255.0f;
-            kOriginalColour[3] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_festates.B;
-            kColourEnabled[0] = 1.0f;
-            kColourEnabled[1] = 1.0f;
-            kColourEnabled[2] = 1.0f;
-            kColourEnabled[3] = 1.0f;
-            D_004C6718[0] = 1.0f;
-            D_004C6718[1] = 0.8f;
-            D_004C6718[2] = 0.2f;
-            D_004C6718[3] = 0.2f;
-            D_004C6728[0] = 1.0f;
-            D_004C6728[1] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_festates.B;
-            D_004C6728[2] = 1.0f;
-            D_004C6728[3] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_festates.B;
-            D_004C6738[0] = 1.0f;
-            D_004C6738[1] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_festates.B;
-            D_004C6738[2] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_festates.B;
-            D_004C6738[3] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_festates.B;
-            D_004C6748[0] = 1.0f;
-            D_004C6748[1] = 1.0f;
-            D_004C6748[2] = 1.0f;
-            D_004C6748[3] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_festates.B;
-            D_004C6758[0] = 1.0f;
-            D_004C6758[1] = 1.0f;
-            D_004C6758[2] = 1.0f;
-            D_004C6758[3] = 1.0f;
-            D_004C6768[0] = 1.0f;
-            D_004C6768[1] = 0.5f;
-            D_004C6768[2] = 1.0f;
-            D_004C6768[3] = 1.0f;
+            int noRegion = -1;  // (the constant itself is stored another way)
+            new (&D_004A4E78) tWorldPainterRegionType(noRegion, noRegion);
+            new (&gSmallSize) t3Vector(100.0f, 128.0f, 0.0f);
+            new (&gBigSize) t3Vector(130.0f, 166.0f, 0.0f);
+            new (&gStaticColour) tARGB(0.5f, kZero, kZero, kZero);
+            new (&gDisableColour) tARGB(1.0f, 0.6f, 0.6f, 0.6f);
+            new (&kInvalidColour) tARGB(1.0f, 0.90196085f, 0.11764707f, 0.11764707f);
+            new (&kOriginalColour) tARGB(1.0f, 0.86274517f, 87.0f / 255.0f, kZero);
+            new (&kColourEnabled) tARGB(1.0f, 1.0f, 1.0f, 1.0f);
+            new (&D_004C6718) tARGB(1.0f, 0.8f, 0.2f, 0.2f);
+            new (&D_004C6728) tARGB(1.0f, kZero, 1.0f, kZero);
+            new (&D_004C6738) tARGB(1.0f, kZero, kZero, kZero);
+            new (&D_004C6748) tARGB(1.0f, 1.0f, 1.0f, kZero);
+            new (&D_004C6758) tARGB(1.0f, 1.0f, 1.0f, 1.0f);
+            new (&D_004C6768) tARGB(1.0f, 0.5f, 1.0f, 1.0f);
             gFlowState.mNumStates = 0;
             D_004A4E84 = 0;
             cFEStateChallengePopup::raceSetup[0] = 0;
             cFEStateChallengePopup::raceSetup[1] = 0;
-            D_004C6778[0] = 1.0f;
-            D_004C6778[1] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_festates.B;
-            D_004C6778[2] = 0.1f;
-            D_004C6778[3] = 0.9f;
-            gPopupWhite[0] = 1.0f;
-            gPopupWhite[1] = 1.0f;
-            gPopupWhite[2] = 1.0f;
-            gPopupWhite[3] = 1.0f;
-            gPopupBlack[0] = 1.0f;
-            gPopupBlack[1] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_festates.B;
-            gPopupBlack[2] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_festates.B;
-            gPopupBlack[3] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_festates.B;
-            gPopupBlue_view[0] = 1.0f;
-            gPopupBlue_view[1] = 0.4f;
-            gPopupBlue_view[2] = 0.72f;
-            gPopupBlue_view[3] = 0.79f;
-            gtStaticColor.A = 0.4f;
-            gtStaticColor.R = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_festates.B;
-            gtStaticColor.G = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_festates.B;
-            gtStaticColor.B = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_festates.B;
-            gtNotStatic.A = 1.0f;
-            gtNotStatic.R = 1.0f;
-            gtNotStatic.G = 1.0f;
-            gtNotStatic.B = 1.0f;
-            gtEnabled[0] = 1.0f;
-            gtEnabled[1] = 1.0f;
-            gtEnabled[2] = 0.5f;
-            gtEnabled[3] = 0.25f;
-            gtSelectedKey.A = 1.0f;
-            gtSelectedKey.R = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_festates.B;
-            gtSelectedKey.G = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_festates.B;
-            gtSelectedKey.B = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_festates.B;
-            gtNonSelectedKey.A = 0.3f;
-            gtNonSelectedKey.R = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_festates.B;
-            gtNonSelectedKey.G = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_festates.B;
-            gtNonSelectedKey.B = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_festates.B;
-            gSolidColour[0] = 1.0f;
-            gSolidColour[1] = 1.0f;
-            gSolidColour[2] = 1.0f;
-            gSolidColour[3] = 1.0f;
-            gFadedColour[0] = 0.6f;
-            gFadedColour[1] = 1.0f;
-            gFadedColour[2] = 1.0f;
-            gFadedColour[3] = 1.0f;
-            D_004C6828[0] = 1.0f;
-            D_004C6828[1] = 1.0f;
-            D_004C6828[2] = 1.0f;
-            D_004C6828[3] = 1.0f;
-            D_004C6838[0] = 1.0f;
-            D_004C6838[1] = 1.0f;
-            D_004C6838[2] = 1.0f;
-            D_004C6838[3] = 1.0f;
+            new (&D_004C6778) tARGB(1.0f, kZero, 0.1f, 0.9f);
+            new (&gPopupWhite) tARGB(1.0f, 1.0f, 1.0f, 1.0f);
+            new (&gPopupBlack) tARGB(1.0f, kZero, kZero, kZero);
+            new (&gPopupBlue) tARGB(1.0f, 0.4f, 0.72f, 0.79f);
+            new (&gtStaticColor) tARGB(0.4f, kZero, kZero, kZero);
+            new (&gtNotStatic) tARGB(1.0f, 1.0f, 1.0f, 1.0f);
+            new (&gtEnabled) tARGB(1.0f, 1.0f, 0.5f, 0.25f);
+            new (&gtSelectedKey) tARGB(1.0f, kZero, kZero, kZero);
+            new (&gtNonSelectedKey) tARGB(0.3f, kZero, kZero, kZero);
+            new (&gSolidColour) tARGB(1.0f, 1.0f, 1.0f, 1.0f);
+            new (&gFadedColour) tARGB(0.6f, 1.0f, 1.0f, 1.0f);
+            new (&D_004C6828) tARGB(1.0f, 1.0f, 1.0f, 1.0f);
+            new (&D_004C6838) tARGB(1.0f, 1.0f, 1.0f, 1.0f);
         } else {
             gFlowState.purge();
         }
@@ -365,124 +214,67 @@ void func_001DBC98(int init, int prio)
 
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", _$_10cAppModule);
 
-/**
- * Does nothing: the root module's default purge (vtable slot 3, +0x1C), which the load screens, the front end and
- * cSSXApp inherit.
- */
 void cAppModule::purge()
 {
 }
 
-/**
- * Does nothing: the root module's default gainFocus (vtable slot 5, +0x2C), which the load screens, the front end and
- * cSSXApp inherit.
- */
 void cAppModule::gainFocus()
 {
 }
 
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", _$_12cDebugScreen);
-
-//100%
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", getFont__8cDebugFE);
-
-//100%
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", getBoxTID__8cDebugFE);
-
-//100%
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", startlobby__8cDebugFE);
 
 //100%
 INCLUDE_ASM("fe/all_in_one_festate", textf__5cFontffPCce);
 #ifdef SKIP_ASM
-/**
- * Prints formatted text with a font at a position: a printf-style wrapper around cFont::vtextf.
- *
- * Builds the variable-argument list and passes the format, the list and the position to cFont::vtextf. The debug menu
- * screen and the 1-player HUD's time display use it.
- *
- * @param x  left edge of the text
- * @param y  top of the text
- * @param fmt  printf-style format string
- */
 void cFont::textf(float x, float y, const char* fmt, ...)
 {
-    va_list ap;
-    va_start(ap, fmt);
-    vtextf(x, y, fmt, ap);
-    va_end(ap);
+    va_list args;
+    va_start(args, fmt);
+    vtextf(x, y, fmt, args);
+    va_end(args);
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/all_in_one_festate", textf1__5cFontffffPCce);
 #ifdef SKIP_ASM
-/**
- * Prints formatted text with a font at a position and a temporary scale.
- *
- * Builds the variable-argument list, sets the font's current scale (+0x38, +0x3C) to its base scale (+0x30, +0x34)
- * times @p sx and @p sy, prints with cFont::vtextf, then copies the base scale back into the current scale. Used by the
- * debug menu screen.
- *
- * The object is the font (cFont).
- *
- * @param posX  left edge of the text
- * @param posY  top of the text
- * @param sx  horizontal scale factor
- * @param sy  vertical scale factor
- * @param fmt  printf-style format string
- */
-void cFont::textf1(float posX, float posY, float sx, float sy, const char* fmt, ...)
+// textf at a scale of its own.
+void cFont::textf1(float x, float y, float scaleX, float scaleY, const char* fmt, ...)
 {
-    va_list ap;
-    va_start(ap, fmt);
-    Scale.x = BaseScale.x * sx;
-    Scale.y = BaseScale.y * sy;
-    vtextf(posX, posY, fmt, ap);
+    va_list args;
+    va_start(args, fmt);
+    setScale(scaleX, scaleY);
+    vtextf(x, y, fmt, args);
     Scale = BaseScale;
-    va_end(ap);
+    va_end(args);
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/all_in_one_festate", centertextf__5cFontffPCce);
 #ifdef SKIP_ASM
-/**
- * Prints horizontally centred formatted text with a font: a printf-style wrapper around cFont_vcentertextf.
- *
- * Builds the variable-argument list and passes the format, the list and the position to cFont::vcentertextf.
- *
- * @param x  horizontal centre of the text
- * @param y  top of the text
- * @param fmt  printf-style format string
- */
 void cFont::centertextf(float x, float y, const char* fmt, ...)
 {
-    va_list ap;
-    va_start(ap, fmt);
-    vcentertextf(x, y, fmt, ap);
-    va_end(ap);
+    va_list args;
+    va_start(args, fmt);
+    vcentertextf(x, y, fmt, args);
+    va_end(args);
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/all_in_one_festate", righttextf__5cFontffPCce);
 #ifdef SKIP_ASM
-/**
- * Prints right-aligned formatted text with a font: a printf-style wrapper around cFont_vrighttextf.
- *
- * Builds the variable-argument list and passes the format, the list and the position to cFont::vrighttextf.
- *
- * @param x  right edge of the text
- * @param y  top of the text
- * @param fmt  printf-style format string
- */
 void cFont::righttextf(float x, float y, const char* fmt, ...)
 {
-    va_list ap;
-    va_start(ap, fmt);
-    vrighttextf(x, y, fmt, ap);
-    va_end(ap);
+    va_list args;
+    va_start(args, fmt);
+    vrighttextf(x, y, fmt, args);
+    va_end(args);
 }
 #endif
 
@@ -504,61 +296,22 @@ HEADER_INCLUDE_ASM("fe/all_in_one_festate", setLanguage__18cUILocaleInterfacec);
 //100%
 INCLUDE_ASM("fe/all_in_one_festate", tAttrLocale_tAttrLocale);
 #ifdef SKIP_ASM
-/**
- * Constructs a locale attribute byte: all five locale flags off.
- *
- * Clears the low five bits of the byte (On Tour's mLocaleTest, mObjPivot, mTextBox, mTextNumChar and
- * mTextRefresh flags), keeping the top three.
- *
- * @param attr  the attribute byte (this)
- * @return @p attr
- */
-extern "C" unsigned char *tAttrLocale_tAttrLocale(unsigned char *attr) {
-    *attr &= 0xE0;
-    return attr;
+tAttrLocale::tAttrLocale()
+{
+    mLocaleTest = 0;
+    mObjPivot = 0;
+    mTextBox = 0;
+    mTextNumChar = 0;
+    mTextRefresh = 0;
 }
 #endif
 
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", getStringByHash__18cUILocaleInterfaceUi);
-
-//100%
-INCLUDE_ASM("fe/all_in_one_festate", cFECustom1__9cFECustom);
-#ifdef SKIP_ASM
-/**
- * Constructs an object with cFECustom's vtable: zeroes the word at +0x0 and stores cFECustom_vtbl at +0x4.
- *
- * No other field is set. No caller in the code; it is an out-of-line copy of an inline constructor.
- *
- * @return @p feCustom
- */
-void * cFECustom::cFECustom1()
-{
-#if RETAIL_VTABLES
-    mpEngine = 0;
-    VPTR_OF(cUICustomInterface, this) = cFECustom_vtbl;
-    return ((void*)this);
-#else
-    return new (this) cFECustom;
-#endif /* RETAIL_VTABLES */
-}
-#endif
-#if !RETAIL_VTABLES
-/**
- * The host's engine-less constructor of cFECustom, the form retail's out-of-line copy cFECustom1 builds: no
- * engine. Nothing calls it.
- */
-cFECustom::cFECustom()
-{
-    mpEngine = 0;
-}
-#endif /* !RETAIL_VTABLES */
-
+HEADER_INCLUDE_ASM("fe/all_in_one_festate", cFECustom1__9cFECustom);
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", _$_9cFECustom);
 
-/**
- * Does nothing: cFECustom's per-frame update (slot 0x14 of cFECustom_vtbl).
- */
-void cFECustom::onUpdate() {
+void cFECustom::onUpdate()
+{
 }
 
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", setProfileLaunchScreen__9cFECustomUi);
@@ -572,13 +325,9 @@ HEADER_INCLUDE_ASM("fe/all_in_one_festate", _$_16cDebugMenuScreen);
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", _$_12ContinueMenu);
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", _$_16AccountLoginMenu);
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", _$_18AccountDetailsMenu);
-
-//100%
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", _$_11AccountMenu);
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", _$_17DeletePersonaMenu);
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", _$_17CreatePersonaMenu);
-
-//100%
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", _$_11PersonaMenu);
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", _$_9LobbyMenu);
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", _$_8RoomMenu);
@@ -595,17 +344,10 @@ HEADER_INCLUDE_ASM("fe/all_in_one_festate", getInput__8cFEInput);
 //100%
 INCLUDE_ASM("fe/all_in_one_festate", tAttrScreen_tAttrScreen);
 #ifdef SKIP_ASM
-/**
- * Constructs a UI screen's attribute word: sets bit 0 and clears bit 1, leaving the other bits.
- *
- * cUIScreen_cUIScreen and the screen-keyboard constructors call it on +0x14 of the screen; On Tour's tAttrScreen has
- * mFocused in bit 0 and mBufferAlloc in bit 1.
- *
- * @param attr  the attribute word (this)
- * @return @p attr
- */
-extern "C" unsigned short *tAttrScreen_tAttrScreen(unsigned short *attr) {
-    *attr = (*attr | 1) & 0xFFFD;
+// tAttrScreen's constructor, which its callers call by this name: focused, no buffer allocated.
+extern "C" unsigned short* tAttrScreen_tAttrScreen(unsigned short* attr)
+{
+    *attr = (*attr | 1) & ~2;
     return attr;
 }
 #endif
@@ -615,28 +357,20 @@ HEADER_INCLUDE_ASM("fe/all_in_one_festate", _$_15cScreenKeyboard);
 //100%
 INCLUDE_ASM("fe/all_in_one_festate", cScreenKeyboard_cScreenKeyboard);
 #ifdef SKIP_ASM
-extern "C" void cList_cList(void *);
-extern "C" int cUIThing_cUIThing(void *, int, int);
+extern "C" void cList_cList(void*);
+extern "C" int cUIThing_cUIThing(void*, int, int);
 
+// Its cUIScreen part with no state; none of the keyboard's own members is set, unlike the constructor with a state.
 #if RETAIL_VTABLES
-/**
- * Constructs an on-screen keyboard's cUIScreen part with no owning state.
- *
- * Links the list node to itself (+0x0, +0x4), zeroes the buffer and header pointers (+0xC, +0x10), stores
- * cUIScreen_vtbl, builds the attribute word (tAttrScreen_tAttrScreen, +0x14) and the thread list (cList_cList, +0x18), zeroes the
- * keyframe, object-block and object-list pointers (+0x34..+0x3C), builds the root group (cUIThing_cUIThing at +0x40,
- * cUIGroup_vtbl at +0x48, its cList at +0xB4), zeroes the state pointer at +0xD0 and finally stores the keyboard vtable
- * cScreenKeyboard_vtbl. Unlike cScreenKeyboard_cScreenKeyboard1 it sets none of the keyboard's own fields.
- *
- * @return @p self
- */
-extern "C" void *cScreenKeyboard_cScreenKeyboard(cScreenKeyboard* self) {
+// cUIScreen's constructor inlined, step by step: the real one stands out of line (ui/uiscreen).
+extern "C" void* cScreenKeyboard_cScreenKeyboard(cScreenKeyboard* self)
+{
     self->mpNext = (cListNode*)self;
     self->mpPrev = (cListNode*)self;
     self->mpBuffer = 0;
     self->mpScreenHeader = 0;
     VPTR_OF(cListNode, self) = (void**)cUIScreen_vtbl;
-    tAttrScreen_tAttrScreen((unsigned short*)(&self->mAttrScreen));
+    tAttrScreen_tAttrScreen((unsigned short*)&self->mAttrScreen);
     cList_cList(&self->mThreads);
     self->mpKeyframeBlock = 0;
     self->mpObjectBlock = 0;
@@ -646,13 +380,9 @@ extern "C" void *cScreenKeyboard_cScreenKeyboard(cScreenKeyboard* self) {
     cList_cList(&self->mRootGroup.mList);
     self->mpState = 0;
     VPTR_OF(cListNode, self) = (void**)cScreenKeyboard_vtbl;
-    return ((char*)self);
+    return self;
 }
 #else
-/**
- * Constructs an on-screen keyboard with no owning state: only its cUIScreen part; unlike the state constructor it sets
- * none of the keyboard's own fields.
- */
 cScreenKeyboard::cScreenKeyboard() : cUIScreen(0)
 {
 }
@@ -674,27 +404,13 @@ HEADER_INCLUDE_ASM("fe/all_in_one_festate", _$_8cFEState);
 //100%
 INCLUDE_ASM("fe/all_in_one_festate", setControllerFilter__8cFEStateSc);
 #ifdef SKIP_ASM
-extern "C" int getPlayerCtrlMask__C9cFECustomc(int, char);
-
-/**
- * Narrows a front-end state's controller filter to the controllers no user claims.
- *
- * Starts from 0xFF and, for each user 0 .. @p n - 1, clears the bits of that user's controller mask, read with
- * cFECustom::getPlayerCtrlMask from the front-end handler (the first word of the UI engine at +0x10); stores the result in mCtrlBits
- * (+0x15).
- *
- * @param n  number of users whose masks to remove
- */
-void cFEState::setControllerFilter(signed char n)
+// The state listens to the pads that none of the first @p numUsers users has.
+void cFEState::setControllerFilter(signed char numUsers)
 {
-    int i = 0;
     int mask = 0xFF;
-    int realFe = *(int*)mpEngine;
-    if (n > 0) {
-        do {
-            mask &= ~getPlayerCtrlMask__C9cFECustomc(realFe, i);
-            i++;
-        } while (i < n);
+    cFECustom* custom = (cFECustom*)getEngine()->mpCustom;
+    for (int user = 0; user < numUsers; user++) {
+        mask &= ~custom->getPlayerCtrlMask(user);
     }
     mCtrlBits = mask;
 }
@@ -703,20 +419,9 @@ void cFEState::setControllerFilter(signed char n)
 //100%
 INCLUDE_ASM("fe/all_in_one_festate", setControllerMask__8cFEStateScSc);
 #ifdef SKIP_ASM
-extern "C" void setPlayerCtrlMask__9cFECustomcUc(int, char, unsigned char);
-
-/**
- * Gives one user one controller: sets the user's controller mask to the single bit for @p controllerNum.
- *
- * Calls cFECustom::setPlayerCtrlMask on the front-end handler (the first word of the UI engine at +0x10) with @p userNum and 1
- * << @p controllerNum.
- *
- * @param userNum  the user
- * @param controllerNum  the controller port
- */
-void cFEState::setControllerMask(signed char userNum, signed char controllerNum)
+void cFEState::setControllerMask(signed char user, signed char padNum)
 {
-    setPlayerCtrlMask__9cFECustomcUc(*((int*)mpEngine), userNum, (1 << controllerNum) & 0xFF);
+    ((cFECustom*)getEngine()->mpCustom)->setPlayerCtrlMask(user, 1 << padNum);
 }
 #endif
 
@@ -728,10 +433,8 @@ HEADER_INCLUDE_ASM("fe/all_in_one_festate", _$_17cFEStateCharSetup);
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", _$_19cFEStateRiderDetail);
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", _$_17cFEStateUberTrick);
 
-/**
- * Does nothing: the uber-trick state's onMenuGainFocus (slot 0x6C of its vtable cFEStateUberTrick_vtbl).
- */
-void cFEStateUberTrick::onMenuGainFocus(cUIGroup*) {
+void cFEStateUberTrick::onMenuGainFocus(cUIGroup*)
+{
 }
 
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", setPopupType__10cPopupInfo10ePopupType);
@@ -810,72 +513,34 @@ HEADER_INCLUDE_ASM("fe/all_in_one_festate", isFormatPressed__10cFEMemCard);
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", callbackIsRetryPressed__10cFEMemCard);
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", isInstance__10cFEMemCard);
 
-/**
- * Does nothing: the memory-card screen base's onCreateScreen (slot +0x24 of its vtable cFEMemCard_vtbl).
- */
-void cFEMemCard::onCreateScreen() {
+void cFEMemCard::onCreateScreen()
+{
 }
 
-/**
- * Does nothing: the memory-card screens' onMenuGainFocus (slot +0x6C).
- *
- * It sits in cFEMemCard_vtbl (the cFEMemCard::cFEMemCard vtable) and is inherited unchanged by cFEStateMemCard,
- * cFEStateProfileLoad, cFEStateOptionsDeviceSelect, cOVState_AUTOSAVE, cOVState_PROFILE and two more vtables
- * (cOVState_SAVEOPTIONS_vtbl, cOVState_SAVEREPLAY_vtbl).
- */
-void cFEMemCard::onMenuGainFocus(cUIGroup*) {
+void cFEMemCard::onMenuGainFocus(cUIGroup*)
+{
 }
 
-/**
- * Does nothing: the memory-card screen base's onWidgetEvent (slot +0x9C of cFEMemCard_vtbl).
- */
-void cFEMemCard::onWidgetEvent(cUIThing*, unsigned int) {
+void cFEMemCard::onWidgetEvent(cUIThing*, unsigned int)
+{
 }
 
-/**
- * Does nothing: the memory-card screen base's slot +0xD4 of cFEMemCard_vtbl, which cOVState_AUTOSAVE fills with
- * cOVState_AUTOSAVE::displayStatus.
- */
 void cFEMemCard::displayStatus()
 {
 }
 
-/**
- * Does nothing: the memory-card screen base's slot +0x10C of cFEMemCard_vtbl, which cFEStateProfileLoad overrides with
- * cFEStateProfileLoad::updateDone and cFEStateOptionsDeviceSelect with cFEStateOptionsDeviceSelect::updateDone.
- */
 void cFEMemCard::updateDone()
 {
 }
 
-/**
- * Does nothing: the memory-card screen base's slot +0x12C of cFEMemCard_vtbl.
- *
- * cFEStateProfileLoad (cFEStateProfileLoad::hideActionButtons), cFEStateOptionsDeviceSelect (cFEStateOptionsDeviceSelect::hideActionButtons), cOVState_PROFILE and
- * cFEStateMemCard override it with functions taking one flag.
- */
 void cFEMemCard::hideActionButtons(bool)
 {
 }
 
-/**
- * Does nothing: the memory-card screen base's slot +0x134 of cFEMemCard_vtbl (kept by cFEStateMemCard and
- * cOVState_AUTOSAVE).
- *
- * cFEStateProfileLoad (cFEStateProfileLoad::hideDeleteButton) and cFEStateOptionsDeviceSelect (cFEStateOptionsDeviceSelect::hideDeleteButton) override it with functions taking
- * one flag.
- */
 void cFEMemCard::hideDeleteButton(bool)
 {
 }
 
-/**
- * Does nothing: the memory-card screen base's slot +0x13C of cFEMemCard_vtbl (kept by cFEStateMemCard and
- * cOVState_AUTOSAVE).
- *
- * cFEStateProfileLoad (cFEStateProfileLoad::hideMainButton) and cFEStateOptionsDeviceSelect (cFEStateOptionsDeviceSelect::hideMainButton) override it with functions taking
- * a load flag and a save flag.
- */
 void cFEMemCard::hideMainButton(bool, bool)
 {
 }
@@ -889,37 +554,29 @@ HEADER_INCLUDE_ASM("fe/all_in_one_festate", _$_15cFEStateOptions);
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", __19cFEStateOptionsGame);
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", _$_19cFEStateOptionsGame);
 
-/**
- * Does nothing: the game options state's onLoseFocus (slot +0x5C of cFEStateOptionsGame_vtbl).
- */
-void cFEStateOptionsGame::onLoseFocus(cUIState*) {
+void cFEStateOptionsGame::onLoseFocus(cUIState*)
+{
 }
 
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", __20cFEStateOptionsSound);
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", _$_20cFEStateOptionsSound);
 
-/**
- * Does nothing: the sound options state's onLoseFocus (slot +0x5C of cFEStateOptionsSound_vtbl).
- */
-void cFEStateOptionsSound::onLoseFocus(cUIState*) {
+void cFEStateOptionsSound::onLoseFocus(cUIState*)
+{
 }
 
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", __18cFEStateOptionsHUD);
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", _$_18cFEStateOptionsHUD);
 
-/**
- * Does nothing: the HUD options state's onLoseFocus (slot +0x5C of cFEStateOptionsHUD_vtbl).
- */
-void cFEStateOptionsHUD::onLoseFocus(cUIState*) {
+void cFEStateOptionsHUD::onLoseFocus(cUIState*)
+{
 }
 
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", __25cFEStateOptionsController);
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", _$_25cFEStateOptionsController);
 
-/**
- * Does nothing: the controller options state's onLoseFocus (slot +0x5C of cFEStateOptionsController_vtbl).
- */
-void cFEStateOptionsController::onLoseFocus(cUIState*) {
+void cFEStateOptionsController::onLoseFocus(cUIState*)
+{
 }
 
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", __23cFEStateOptionsSaveLoad);
@@ -972,10 +629,8 @@ HEADER_INCLUDE_ASM("fe/all_in_one_festate", __15cFEStateCredits);
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", __19cFEStateEventSelect);
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", _$_19cFEStateEventSelect);
 
-/**
- * Does nothing: the event select state's onMenuGainFocus (slot +0x6C of cFEStateEventSelect_vtbl).
- */
-void cFEStateEventSelect::onMenuGainFocus(cUIGroup*) {
+void cFEStateEventSelect::onMenuGainFocus(cUIGroup*)
+{
 }
 
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", __18cFEStateBackground);
@@ -994,20 +649,9 @@ HEADER_INCLUDE_ASM("fe/all_in_one_festate", _$_21cFEStateBonusMaterial);
 //100%
 INCLUDE_ASM("fe/all_in_one_festate", __11cFEStateNet);
 #ifdef SKIP_ASM
-extern char str_sp_E7B0[] __asm__("str_sp");
-
-/**
- * Constructs an online front-end state with no engine and no parent (the default constructor).
- *
- * Runs cUIState's two-argument constructor (cUIState_cUIState1) with null engine and parent, clears mHasFocus,
- * mBlockInput, mpKeyboard, mpKeyboardText, mDisconnectPopupOpen, mLeavingOnline and mpPopupTextBuf, sets mPopupResult
- * to 2, stores the cFEStateNet vtable cFEStateNet_vtbl, builds mszTargetUser from the empty string str_sp
- * (cBXString_cBXString2) and allocates the pending-message list's sentinel node (cMemMan_alloc(0xC, "StlBlock")),
- * linking it to itself.
- */
 cFEStateNet::cFEStateNet()
     : cUIState(0, 0), mHasFocus(0), mBlockInput(0), mpKeyboard(0), mpKeyboardText(0), mDisconnectPopupOpen(0),
-      mLeavingOnline(0), mpPopupTextBuf(0), mPopupResult(2), mszTargetUser(str_sp_E7B0)
+      mLeavingOnline(0), mpPopupTextBuf(0), mPopupResult(2), mszTargetUser(str_sp)
 {
     // An unused 16-byte local is needed to reproduce the 0x40-byte frame.
     int framePad[4];
@@ -1020,11 +664,8 @@ cFEStateNet::cFEStateNet()
 
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", cFEStateNet_onInputBegin);
 
-/**
- * Does nothing: slot +0xCC, the first of cFEStateNet's own virtuals, in the cFEStateNet vtable cFEStateNet_vtbl and most of
- * the online states' vtables.
- */
-extern "C" void func_001DE868(void) {
+extern "C" void func_001DE868(void)
+{
 }
 
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", func_001DE870);
@@ -1038,37 +679,24 @@ HEADER_INCLUDE_ASM("fe/all_in_one_festate", __13cFEBlankPopup);
 //100%
 INCLUDE_ASM("fe/all_in_one_festate", func_001DE908);
 #ifdef SKIP_ASM
-/**
- * Returns 0: slot +0xEC of cFEBlankPopup_vtbl and cFEStateNetAccountMem_vtbl, where the other online states have
- * func_001DE870 (returns 1).
- *
- * @return 0
- */
-extern "C" int func_001DE908(void) {
+extern "C" int func_001DE908()
+{
     return 0;
 }
 #endif
 
-/**
- * Does nothing: slot +0x104 of cFEBlankPopup_vtbl and cFEStateNetAccountMem_vtbl, where the cFEStateNet vtable has
- * cFEStateNet::publishPresence.
- */
-extern "C" void func_001DE910(void) {
+extern "C" void func_001DE910(void)
+{
 }
 
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", _$_13cFEBlankPopup);
 
-/**
- * Does nothing: the memory-card state's onWidgetEvent (slot +0x9C of cFEStateMemCard_vtbl).
- */
-void cFEStateMemCard::onWidgetEvent(cUIThing*, unsigned int) {
+void cFEStateMemCard::onWidgetEvent(cUIThing*, unsigned int)
+{
 }
 
-/**
- * Does nothing: slot +0x12C of cFEStateMemCard_vtbl, the slot cFEMemCard::hideActionButtons fills in the memory-card base vtable
- * cFEMemCard_vtbl.
- */
-void cFEStateMemCard::hideActionButtons(bool) {
+void cFEStateMemCard::hideActionButtons(bool)
+{
 }
 
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", __15cFEStateMemCard);
@@ -1087,29 +715,20 @@ HEADER_INCLUDE_ASM("fe/all_in_one_festate", onLoseTransition__24cFEPopupVideoCal
 //100%
 INCLUDE_ASM("fe/all_in_one_festate", onCreateScreen__24cFEPopupVideoCalibration);
 #ifdef SKIP_ASM
-struct cUIText;
-void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("setUnicodeStringByID__7cUITextUi");
-
-/**
- * Opens the THX video-calibration popup ("156thx") on its brightness page.
- *
- * Shows the "brightps2" image and sets Text0000 to kT_THXBrightness.
- */
+// The first of the two pictures, for the brightness.
 void cFEPopupVideoCalibration::onCreateScreen()
 {
-    cUIEngine* engine = mpEngine;
-    cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("156thx"), 0);
-    mpScreen = screen;
-    if (screen != 0) {
-        screen->playFrame(0, 0);
+    mpScreen = getEngine()->addScreenByHashName(this, GetHashValue32("156thx"), 0);
+    if (mpScreen != 0) {
+        mpScreen->playFrame(0, 0);
     }
-    cUIThing* obj = mpScreen->getObjectByHashName(GetHashValue32(cFEPopupVideoCalibration::widgetNames));
-    if (obj != 0) {
-        obj->setVisible(1);
+    cUIThing* picture = mpScreen->getObjectByHashName(GetHashValue32(widgetNames[0]));
+    if (picture != 0) {
+        picture->setVisible(true);
     }
     cUIText* text = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("Text0000"));
     if (text != 0) {
-        cUIText_setUnicodeStringByID(text, GetHashValue32("kT_THXBrightness"));
+        text->setUnicodeStringByID(GetHashValue32("kT_THXBrightness"));
     }
     mImage = 0;
 }
@@ -1118,54 +737,46 @@ void cFEPopupVideoCalibration::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/all_in_one_festate", onInputBegin__24cFEPopupVideoCalibrationP8cUIInput);
 #ifdef SKIP_ASM
-// From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-// cFEPopupVideoCalibration::widgetNames is an 8-byte string table; this reads its second entry.
-extern char* cFEPopupVideoCalibration_widgetNames_DEC68[2] __asm__("cFEPopupVideoCalibration_widgetNames");
-
-
-/**
- * Steps the video-calibration popup on input slot 5 (probably accept): first to the colour-bars page, then
- * marks it done.
- *
- * The bars page shows "barsps2" in place of "brightps2", sets Text0000 to kT_THXBars and hides Text0001. Each
- * press plays UI sound 6.
- *
- * @param in  the input (On Tour cUIInput* pInput)
- * @return 1 (the popup takes every input)
- */
-bool cFEPopupVideoCalibration::onInputBegin(cUIInput* in)
+static inline void playSound(cUIEngine* engine, int sound)
 {
-    if (in->isNext() != 0) {
+    cUISoundInterface* interface = engine->mpSound;
+    if (interface == 0)
+        interface = &gUISoundNull;
+    if (interface != 0)
+        interface->playSound(sound);
+}
+
+// From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
+// Next: the second picture, the colour bars, then out.
+bool cFEPopupVideoCalibration::onInputBegin(cUIInput* pInput)
+{
+    if (pInput->isNext() != 0) {
         if (mImage == 0) {
-            cUIThing* obj = mpScreen->getObjectByHashName(GetHashValue32(cFEPopupVideoCalibration::widgetNames));
-            if (obj != 0) {
-                obj->setVisible(0);
+            cUIThing* widget = mpScreen->getObjectByHashName(GetHashValue32(widgetNames[0]));
+            if (widget != 0) {
+                widget->setVisible(false);
             }
-            obj = mpScreen->getObjectByHashName(GetHashValue32(cFEPopupVideoCalibration_widgetNames_DEC68[1]));
-            if (obj != 0) {
-                obj->setVisible(1);
+            widget = mpScreen->getObjectByHashName(GetHashValue32(widgetNames[1]));
+            if (widget != 0) {
+                widget->setVisible(true);
             }
             cUIText* text = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("Text0000"));
             if (text != 0) {
-                cUIText_setUnicodeStringByID(text, GetHashValue32("kT_THXBars"));
+                text->setUnicodeStringByID(GetHashValue32("kT_THXBars"));
             }
-            obj = mpScreen->getObjectByHashName(GetHashValue32("Text0001"));
-            if (obj != 0) {
-                obj->setVisible(0);
+            widget = mpScreen->getObjectByHashName(GetHashValue32("Text0001"));
+            if (widget != 0) {
+                widget->setVisible(false);
             }
             mImage = 1;
         } else {
-            mAttrState = ((mAttrState | 0x80) & ~0x3F00) | 0x700;
+            setPendingDelete(true);
+            mAttrBits.mMode = kLOSEFOCUS;
         }
-        cUISoundInterface* uiSound = mpEngine->mpSound;
-        if (uiSound == 0)
-            uiSound = &gUISoundNull;
-        if (uiSound != 0)
-            uiSound->playSound(6);
+        playSound(getEngine(), cUISoundInterface::kMenuSelect);
     }
     return true;
 }
-
 #endif
 
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", _$_17cFEPopupScreenPos);
@@ -1173,44 +784,18 @@ HEADER_INCLUDE_ASM("fe/all_in_one_festate", _$_17cFEPopupScreenPos);
 //100%
 INCLUDE_ASM("fe/all_in_one_festate", onCreateScreen__17cFEPopupScreenPos);
 #ifdef SKIP_ASM
-struct sOptions_EE10 {
-    unsigned int flags;
-    int pad_4 : 8;
-    int b5 : 8;
-    int b6 : 8;
-    int pad_7 : 8;
-    int data[(0x288 - 8) / 4];
-};
-extern sOptions_EE10 cBEOptionInterface_mOption_EE10 __asm__("cBEOptionInterface_mOption");
-
-static inline int optB6_EE10(sOptions_EE10 o)
-{
-    return o.b6;
-}
-
-static inline int optB5_EE10(sOptions_EE10 o)
-{
-    return o.b5;
-}
-
-/**
- * Opens the screen-position popup ("24screen_position") and loads the current screen offset from the options.
- */
 void cFEPopupScreenPos::onCreateScreen()
 {
-    cUIEngine* engine = mpEngine;
-    cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("24screen_position"), 0);
-    mpScreen = screen;
-    if (screen != 0) {
-        screen->playFrame(0, 0);
+    mpScreen = getEngine()->addScreenByHashName(this, GetHashValue32("24screen_position"), 0);
+    if (mpScreen != 0) {
+        mpScreen->playFrame(0, 0);
         mHashName = GetHashValue32("24screen_position");
     }
-    cBE* be = cBE::getBE();
-    be->getInterface(4);
-    int* offsetX = (int*)&mX;
-    *offsetX = optB6_EE10(cBEOptionInterface_mOption_EE10);
-    int* p4C = (int*)&mY;
-    *p4C = optB5_EE10(cBEOptionInterface_mOption_EE10);
+    cBEOptionInterface* option = (cBEOptionInterface*)cBE::getBE()->getInterface(kInt_Option);
+    int& x = mX;
+    x = option->getOptions().iHzDelta;
+    int& y = mY;
+    y = option->getOptions().iVtDelta;
 }
 #endif
 
@@ -1219,88 +804,64 @@ HEADER_INCLUDE_ASM("fe/all_in_one_festate", cFEPopupScreenPos_getData);
 //100%
 INCLUDE_ASM("fe/all_in_one_festate", onUpdate__17cFEPopupScreenPos);
 #ifdef SKIP_ASM
-struct cUIScreen;
-// PORT: the unit declares cUIScreen::getFrameByLabel as returning int; the frame id is an unsigned short.
-
-
-static inline void sound_F050(cFEPopupScreenPos* s, int msg)
+static inline int clamp(int value, int min, int max)
 {
-    cUISoundInterface* p = s->mpEngine->mpSound;
-    if (p == 0)
-        p = &gUISoundNull;
-    if (p != 0)
-        p->playSound(msg);
-}
-
-static inline void playFrame_F050(cFEPopupScreenPos* s, char* name)
-{
-    unsigned short frame = s->mpScreen->getFrameByLabel(GetHashValue32(name));
-    if (frame != cUIScreen::kNoFrame)
-        s->mpScreen->playFrame(frame, 1);
-}
-
-static inline int clamp_F050(int v, int lo, int hi)
-{
-    if (v >= lo) {
-        if (v > hi) {
-            v = hi;
+    if (value >= min) {
+        if (value > max) {
+            value = max;
         }
     } else {
-        v = lo;
+        value = min;
     }
-    return v;
+    return value;
 }
 
-// cUIState::setPendingDelete as an inline (retail's own out-of-line copy is cUIState::setPendingDelete).
-static inline void setPendingDelete_F050(cUIState* state, bool pendingDelete)
+static inline void playFrames(cUIState* state, char* label)
 {
-    state->mAttrBits.mPendingDelete = pendingDelete;
+    unsigned short frame = state->mpScreen->getFrameByLabel(GetHashValue32(label));
+    if (frame != cUIScreen::kNoFrame)
+        state->mpScreen->playFrame(frame, 1);
 }
 
-/**
- * Moves the screen offset with the first pad that has input, or closes the popup on accept (keep) or back
- * (cancel).
- *
- * The offset stays within -20..20 on each axis (UI sound 4 when pushed past it) and is applied at once
- * through
- * the renderer (GrMan slot 12). Accept plays sound 6 and back sound 3.
- */
+// The first pad with a button down moves the picture by one, or closes the popup: next keeps the place, previous does
+// not.
 void cFEPopupScreenPos::onUpdate()
 {
-    cUIInput* in = (cUIInput*)((char*)mpEngine->mpInput);
+    const int kMaxOffset = 20;
+    cUIInput* input = getEngine()->mpInput;
     for (int i = 0; i < 2; i++) {
-        in->setPadNum(i);
-        if (in->keyPressed() == 0) {
+        input->setPadNum(i);
+        if (input->keyPressed() == 0) {
             continue;
         }
-        if (in->isNext()) {
-            sound_F050((this), 6);
+        if (input->isNext()) {
+            playSound(getEngine(), cUISoundInterface::kMenuSelect);
             mAccept = 1;
-            setPendingDelete_F050(this, true);
-            mpEngine->mStateStack.pop(1);
-        } else if (in->isPrevious()) {
-            sound_F050((this), 3);
+            setPendingDelete(true);
+            getEngine()->mStateStack.pop(1);
+        } else if (input->isPrevious()) {
+            playSound(getEngine(), cUISoundInterface::kMenuCancel);
             mAccept = 0;
-            setPendingDelete_F050(this, true);
-            mpEngine->mStateStack.pop(1);
-        } else if (in->isLeft()) {
+            setPendingDelete(true);
+            getEngine()->mStateStack.pop(1);
+        } else if (input->isLeft()) {
             mX--;
-            playFrame_F050((this), "hl left");
-        } else if (in->isRight()) {
+            playFrames(this, "hl left");
+        } else if (input->isRight()) {
             mX++;
-            playFrame_F050((this), "hl right");
-        } else if (in->isUp()) {
+            playFrames(this, "hl right");
+        } else if (input->isUp()) {
             mY++;
-            playFrame_F050((this), "hl up");
-        } else if (in->isDown()) {
+            playFrames(this, "hl up");
+        } else if (input->isDown()) {
             mY--;
-            playFrame_F050((this), "hl down");
+            playFrames(this, "hl down");
         }
-        if (mX < -20 || mX > 20 || mY < -20 || mY > 20) {
-            sound_F050((this), 4);
+        if (mX < -kMaxOffset || mX > kMaxOffset || mY < -kMaxOffset || mY > kMaxOffset) {
+            playSound(getEngine(), cUISoundInterface::kMenuError);
         }
-        mX = clamp_F050(mX, -20, 20);
-        mY = clamp_F050(mY, -20, 20);
+        mX = clamp(mX, -kMaxOffset, kMaxOffset);
+        mY = clamp(mY, -kMaxOffset, kMaxOffset);
         GrMan->SetScreenOffset(mX, mY);
         return;
     }
@@ -1308,8 +869,6 @@ void cFEPopupScreenPos::onUpdate()
 #endif
 
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", onLoseTransition__17cFEPopupScreenPos);
-
-
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", __16cFEStateRiderBio);
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", _$_16cFEStateRiderBio);
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", __18cFEStateRuleSelect);
@@ -1321,12 +880,6 @@ INCLUDE_ASM("fe/all_in_one_festate", __22cFEStateBraggingRights);
 #ifdef SKIP_ASM
 inline void* operator new[](unsigned int, void* p) { return p; }
 
-/**
- * Constructs a bragging-rights state with no engine (the default-constructor copy).
- *
- * The cFEStateNet part gets no engine and no owner; then the two rule-select columns mMenuCtrl are built. The full
- * constructor cFEStateBraggingRights::cFEStateBraggingRights also sets mHashName and clears mpGameEventMapping.
- */
 cFEStateBraggingRights::cFEStateBraggingRights() : cFEStateNet(0, 0)
 {
 }
@@ -1358,21 +911,16 @@ HEADER_INCLUDE_ASM("fe/all_in_one_festate", getPassword__26cFEStateNetCreateRoom
 //100%
 INCLUDE_ASM("fe/all_in_one_festate", __20cFEStateNetHelpPopup);
 #ifdef SKIP_ASM
-// Element type of an inline-constructed array; its empty constructor leaves only the loop counters.
-struct sSlot_F900 {
-    int v;
-    sSlot_F900() {}
+// The option's place that EA's array of vectors began with (On Tour's mtObjectInitialPos): its empty constructors leave
+// a loop, and nothing else of it is left in retail.
+struct tHelpObjectPos {
+    int x;
+    tHelpObjectPos() {}
 };
 
-/**
- * Constructs a network help popup with no engine or parent (the default-constructor copy).
- *
- * Runs the cUIState constructor cUIState_cUIState(0), stores cFEStateNetHelpPopup_vtbl and runs the empty constructor
- * of a 7-element array at +0x20 (only the loop is left). The full constructor is cFEStateNetHelpPopup::cFEStateNetHelpPopup.
- */
 cFEStateNetHelpPopup::cFEStateNetHelpPopup() : cUIState(0)
 {
-    new ((char*)&mpParentState) sSlot_F900[7];
+    new (unk_0F4) tHelpObjectPos[7];
 }
 #endif
 
@@ -1545,31 +1093,12 @@ HEADER_INCLUDE_ASM("fe/all_in_one_festate", onLoseTransition__15cFEStateRelogin)
 INCLUDE_ASM("fe/all_in_one_festate", __20cFEStateNetMessenger);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-
-struct sAlloc_E0F60 {
-    sAlloc_E0F60() {}
-    sAlloc_E0F60(const sAlloc_E0F60&) {}
-};
-
-// The zeroed triple at 0x6E8 looks like an STL vector; its constructor takes an
-// allocator temporary, which is what leaves the unused stack slot.
-static inline void InitVec_E0F60(void* vvself, const sAlloc_E0F60& a = sAlloc_E0F60())
-{
-    cFEStateNetMessenger* vself = (cFEStateNetMessenger*)vvself;
-    cFEStateNetMessenger* self = (cFEStateNetMessenger*)vself;
-    self->mNames.mpStart = 0;
-    self->mNames.mpFinish = 0;
-    self->mNames.mpEndOfStorage = 0;
-}
-
-/**
- * Constructs the messenger state without an engine or owner: cFEStateNet::cFEStateNet(0, 0), then installs its
- * vtable cFEStateNetMessenger_vtbl, sets mszFoundName, mszSearchName and mszShownName to cBXString_EmptyString and
- * clears the three words at +0x6E8 (a vector's begin, end and capacity).
- */
 cFEStateNetMessenger::cFEStateNetMessenger() : cFEStateNet(0, 0)
 {
-    InitVec_E0F60(this);
+    int framePad[4];    // (unused: for the frame's size)
+    mNames.mpStart = 0;
+    mNames.mpFinish = 0;
+    mNames.mpEndOfStorage = 0;
 }
 #endif
 
@@ -1580,30 +1109,12 @@ HEADER_INCLUDE_ASM("fe/all_in_one_festate", onGainTransition__20cFEStateNetMesse
 INCLUDE_ASM("fe/all_in_one_festate", __24cFEStateReadMessagePopup);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-
-struct sAlloc_E0FF0 {
-    sAlloc_E0FF0() {}
-    sAlloc_E0FF0(const sAlloc_E0FF0&) {}
-};
-
-// The zeroed triple at 0x6DC is the STL vector mMessages; its constructor takes an
-// allocator temporary, which is what leaves the unused stack slot.
-static inline void InitVec_E0FF0(cFEStateReadMessagePopup* self, const sAlloc_E0FF0& a = sAlloc_E0FF0())
-{
-    self->mMessages.mpStart = 0;
-    self->mMessages.mpFinish = 0;
-    self->mMessages.mpEndOfStorage = 0;
-}
-
-/**
- * Constructs a read-message popup with no engine (the default-constructor copy).
- *
- * Runs cFEStateNet::cFEStateNet(0, 0), stores cFEStateReadMessagePopup_vtbl, points mszSender at the empty
- * cBXString rep and zeroes the message vector mMessages (mpStart, mpFinish, mpEndOfStorage).
- */
 cFEStateReadMessagePopup::cFEStateReadMessagePopup() : cFEStateNet(0, 0)
 {
-    InitVec_E0FF0(this);
+    int framePad[4];    // (unused: for the frame's size)
+    mMessages.mpStart = 0;
+    mMessages.mpFinish = 0;
+    mMessages.mpEndOfStorage = 0;
 }
 #endif
 
@@ -1664,33 +1175,21 @@ HEADER_INCLUDE_ASM("fe/all_in_one_festate", setPadNum__8cUIInputUc);
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", isActive__8cUIInput);
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", update__8cUIInput);
 
-
 //100%
 INCLUDE_ASM("fe/all_in_one_festate", func_001E12B0__FPv);
 #ifdef SKIP_ASM
-/**
- * Runs all_in_one_main's static constructors: calls func_001DBC98(1, 0xFFFF).
- *
- * Entry +0x20 of the global constructor table __CTOR_LIST__ that __do_global_ctors (__do_global_ctors) walks; func_001E12D0 is
- * its destructor twin. The declared parameter is not used.
- */
-void func_001E12B0(void* self)
+// The unit's entries in the tables of static constructors and destructors.
+void func_001E12B0(void*)
 {
-    func_001DBC98(1, 0xffff);
+    func_001DBC98(1, DEFAULT_INIT_PRIORITY);
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/all_in_one_festate", func_001E12D0__FPv);
 #ifdef SKIP_ASM
-/**
- * Runs all_in_one_main's static destructors: calls func_001DBC98(0, 0xFFFF).
- *
- * Entry +0x8 of the global destructor table D_0043CEE4; func_001E12B0 is its constructor twin. The declared parameter
- * is not used.
- */
-void func_001E12D0(void* self)
+void func_001E12D0(void*)
 {
-    func_001DBC98(0, 0xffff);
+    func_001DBC98(0, DEFAULT_INIT_PRIORITY);
 }
 #endif

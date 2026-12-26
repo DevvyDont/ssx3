@@ -920,7 +920,7 @@ void cFEStateRewardGalleryBase::updateRow(int rowNum)
                 }
                 mpIcons[rowNum][column]->setElement(element);
             }
-            mpIcons[rowNum][column]->setColour(*(const tARGB*)gFadedColour);
+            mpIcons[rowNum][column]->setColour(gFadedColour);
         } else {
             show(mpIcons[rowNum][column], 0);
             mpIconBacks[rowNum][column]->setVisible(0);
@@ -1067,7 +1067,7 @@ void cFEStateRewardGalleryBase::updateHighlither()
             mpSelected->setTexture(iconID);
         }
     }
-    mpSelected->setColour(*(const tARGB*)gSolidColour);
+    mpSelected->setColour(gSolidColour);
 }
 #endif
 

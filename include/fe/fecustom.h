@@ -49,13 +49,9 @@ struct cFECustom : public cUICustomInterface {
 
     // Methods bound to their retail symbols by asm labels.
     cFECustom(cUIEngine* owner) __asm__("__9cFECustomP9cUIEngine");
-#if !RETAIL_VTABLES
-    // Host build: the engine-less constructor; retail has only its out-of-line copy cFECustom::cFECustom1.
-    cFECustom();
-#endif
+    cFECustom() RETAIL_CTOR_NAME("cFECustom1__9cFECustom");
     void setPlayerCtrlMask(char index, unsigned char val);
     unsigned char getPlayerCtrlMask(char index) const;
-    void * cFECustom1();
     void setProfileLaunchScreen(unsigned int launchScreen) { mProfileLaunchScreen = launchScreen; }
     virtual ~cFECustom() {}
     virtual bool onScreenEvent(cUIScreen* screen, unsigned int hash);
@@ -66,6 +62,11 @@ struct cFECustom : public cUICustomInterface {
 
     static int careerStartFlag __asm__("cFECustom_careerStartFlag");
 };
+
+inline cFECustom::cFECustom()
+{
+    mpEngine = 0;
+}
 
 CHECK_OFFSET(cFECustom, mCtrlMask, 0x008);
 CHECK_OFFSET(cFECustom, unk_00A, 0x00A);
