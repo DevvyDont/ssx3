@@ -729,7 +729,7 @@ PC_HOOK_DECL(jam_pickup_box, (struct cMoveNode* node, void* box));
 PC_HOOK_DECL(jam_object_hits, (struct cRider* rider, struct tIntersectInfo* hits, int* n));
 
 /* Round MW (pc/net/viewer.cpp, pc/net/freeride.cpp; docs/online/MODES_ONLINE.md section 18.6): what one machine
- * shows in an online race. story_movie (preloadUpdate__18cGFTrackStartState, a peak's first-time intro, @p location its
+ * shows in an online race. story_movie (cGFTrackStartState::preloadUpdate, a peak's first-time intro, @p location its
  * peak): nonzero, the career's story movie stays out of the intro's NIS list (the in-engine opening plays).
  * world_flash (the world scripts' Lightning, @p being its rider): nonzero, no flash and no thunder on this machine (a
  * rider it does not show). sky_swap (cSectionMan::skySwap, a sky pending and its swap triggered): nonzero, handled (a
