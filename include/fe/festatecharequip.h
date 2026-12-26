@@ -12,7 +12,7 @@
 //
 // Size 0xAF0:
 //   [R] cFECustom_getNextState (fe/fecustom) allocates it three times as cMemMan_alloc(2800, "cFEStateCharEquip") +
-//       cFEStateCharEquip_cFEStateCharEquip(mem, engine, userNum, inStore, canSwitchMode); the last field written is
+//       cFEStateCharEquip::cFEStateCharEquip(mem, engine, userNum, inStore, canSwitchMode); the last field written is
 //       0xAE4 and the two t4Vectors make the class 16-byte aligned, so 0xAE8-0xAF0 is tail padding.
 //   On Tour's DWARF says 0x240: SSX 3 keeps a category stack and an item list (0xD0-0x95C) that On Tour does not have,
 //   and its bools are words; with those, On Tour's members fall on every retail use below, in On Tour's order.
@@ -25,7 +25,7 @@
 // Derives from cFEState (fe/festate.h); its own members at their retail offsets. bools are ints (ee-gcc 2.95's bool is
 // 4 bytes; the C bodies' `*(bool*)` reads compile to lw).
 // Evidence tags:
-//   [R] retail's constructor cFEStateCharEquip_cFEStateCharEquip / destructor cFEStateCharEquip__cFEStateCharEquip;
+//   [R] retail's constructor cFEStateCharEquip::cFEStateCharEquip / destructor cFEStateCharEquip__cFEStateCharEquip;
 //   [P] the July 2003 preview (layout_xlate: slot-4 onCreateScreen 0x3A34/0x3A38/0x3A3C -> 0xAA4/0xAA8/0xAAC);
 //   [U] how retail code uses the field;
 //   [O] SSX On Tour's DWARF (class cFEStateCharEquip, cUIState, cListNode): names, types and order.
@@ -88,16 +88,16 @@ struct cFEStateCharEquip : public cFEState {
     int mEquipMode;                 // 0x0C8 [O]; [R] 1 = store (inStore), 0 = inventory; [U] isInStore tests == 1,
                                     //       switchEquipMode flips it
     int mStoreNum;                  // 0x0CC [O]; [R] the last hub's peak (1/2/3) with a store or mode switch, else -1;
-                                    //       [U] the store lists only items of this store number (cFEStateCharEquip_buildItemList)
+                                    //       [U] the store lists only items of this store number (cFEStateCharEquip::buildItemList)
     int mCategoryStack[20];         // 0x0D0 [U] (no On Tour member) MEM_fill(.., kBolt_None, 80) in the ctor and
                                     //       switchEquipMode; onWidgetEvent pushes the opened category id at
                                     //       [mCurrentStackPos], back pops it
     int mCurrentStackPos;           // 0x120 [O] (On Tour's member after mStoreNum); [R] 0; [U] the depth into
                                     //       mCategoryStack (onWidgetMenu event 7 steps it down)
     tBEBoltDef* mpItems[0x20D];     // 0x124 [U] (no On Tour member) the listed items (the BE library's bolt
-                                    //       definitions, be/bedbprofile.h) built by cFEStateCharEquip_buildItemList (MEM_fill(mpItems,
+                                    //       definitions, be/bedbprofile.h) built by cFEStateCharEquip::buildItemList (MEM_fill(mpItems,
                                     //       0, 2100))
-    int mNumItems;                  // 0x958 [R] 0; [U] the count of mpItems (cFEStateCharEquip_buildItemList clears and appends,
+    int mNumItems;                  // 0x958 [R] 0; [U] the count of mpItems (cFEStateCharEquip::buildItemList clears and appends,
                                     //       cFEStateCharEquip::removeItem removes one); cFEStateCharEquip::redrawRows passes its low byte (lbu) to
                                     //       cUIMenu::setScrollableMenu
     int mLargePreviewDelay;         // 0x95C [O]; [R] -1; [U] startLargePreviewLoad sets 20 or 1, updatePreviewLoad
@@ -136,7 +136,7 @@ struct cFEStateCharEquip : public cFEState {
                                     //       when 0
     char unk_AE8[0x8];              // 0xAE8 tail padding (16-byte class alignment)
 
-    // mEquipMode's values (names ours). [R] cFEStateCharEquip_cFEStateCharEquip stores kEquipModeStore when opened
+    // mEquipMode's values (names ours). [R] cFEStateCharEquip::cFEStateCharEquip stores kEquipModeStore when opened
     // from a store, kEquipModeInventory otherwise; [U] cFEStateCharEquip::switchEquipMode flips it.
     enum { kEquipModeInventory = 0, kEquipModeStore = 1 };
 
@@ -151,7 +151,7 @@ struct cFEStateCharEquip : public cFEState {
     enum { kNoTextureID = -1 };
 
     // mStoreNum outside a store's hub (name ours): [R] the constructor stores -1 when the last hub has no store;
-    // [U] cFEStateCharEquip_buildItemList's store list then takes every store's items.
+    // [U] cFEStateCharEquip::buildItemList's store list then takes every store's items.
     enum { kAnyStore = -1 };
 
     // Methods bound to their retail symbols by asm labels.
@@ -174,9 +174,9 @@ struct cFEStateCharEquip : public cFEState {
     void updateHeading(int id);
     void updatePolyBar();
     void updatePolyEquipPreviewBar(int delta);
-    void update3DPositions() __asm__("cFEStateCharEquip_update3DPositions");
+    void update3DPositions() __asm__("update3DPositions__17cFEStateCharEquip");
 #if !RETAIL_VTABLES
-    // Host build: the constructor; the PS2 build keeps retail's cFEStateCharEquip_cFEStateCharEquip as a C function.
+    // Host build: the constructor; the PS2 build keeps retail's cFEStateCharEquip::cFEStateCharEquip as a C function.
     cFEStateCharEquip(cUIEngine* owner, signed char team, int inStore, int canSwitchMode);
 #endif
     virtual ~cFEStateCharEquip();   // g++'s own symbol _$_17cFEStateCharEquip (the retail label renamed)
@@ -192,8 +192,10 @@ struct cFEStateCharEquip : public cFEState {
     void updateInventoryPreview();
     void updateStorePreview();
     void scrollRows(int n);
-    bool hasInventoryItemInCategory(int library, cBECharProfileDB* db, int itemId);
-    bool isStoreCategoryEmpty(int library, cBECharProfileDB* db, int itemId);
+    bool hasInventoryItemInCategory(int library, cBECharProfileDB* db, int itemId)
+        __asm__("hasInventoryItemInCategory__17cFEStateCharEquipP9cBEBoltDBP16cBECharProfileDBi");
+    bool isStoreCategoryEmpty(int library, cBECharProfileDB* db, int itemId)
+        __asm__("isStoreCategoryEmpty__17cFEStateCharEquipP9cBEBoltDBP16cBECharProfileDBi");
     int drawInventoryRows();
     int drawStoreRows();
     void redrawRows(int reset, int select);
@@ -272,6 +274,6 @@ extern int kBolt_boardGroup;
 extern void* cFEStateCharEquip_vtbl[];
 
 extern "C" const char* getDollarString(int amount);
-extern "C" int cFEStateCharEquip_buildItemList(void* selfv, int cat);
+extern "C" int buildItemList__17cFEStateCharEquipi(void* selfv, int cat);
 
 #endif /* FE_FESTATECHAREQUIP_H */

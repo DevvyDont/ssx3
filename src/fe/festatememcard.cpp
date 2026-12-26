@@ -655,7 +655,7 @@ extern "C" void cFEStateMemCard_onPopupEvent(cFEStateMemCard* self, cUIState* po
 //100%
 INCLUDE_ASM("fe/festatememcard", displayStatus__15cFEStateMemCard);
 #ifdef SKIP_ASM
-extern "C" void GetMessage__17cMCOverlayManagerPv(void*, unsigned short*, int);
+extern "C" void GetMessage__17cMCOverlayManagerPUsi(void*, unsigned short*, int);
 
 
 /**
@@ -681,7 +681,7 @@ void cFEStateMemCard::displayStatus()
         || managerState == kMCOverlay_CheckCardsWait || managerState == kMCOverlay_CheckCards
         || managerState == kMCOverlay_ReadingCard) {
         unsigned short buf[800];
-        GetMessage__17cMCOverlayManagerPv(mp, buf, 800);
+        GetMessage__17cMCOverlayManagerPUsi(mp, buf, 800);
         obj->setUnicodeStringWrap(buf);
         obj->setVisible(1);
     } else {
@@ -694,8 +694,8 @@ void cFEStateMemCard::displayStatus()
 INCLUDE_ASM("fe/festatememcard", startProfileRead__15cFEStateMemCard);
 #ifdef SKIP_ASM
 // PORT: callers pass more args than the unit's declarations of these take.
-extern "C" void cMCOverlayManager_getFileName_r(void* self, int mode, void* buf, int size) __asm__("getFileName__17cMCOverlayManageriPvi");
-extern "C" void playAnimation__8cUIThingPvUcUs(void* obj, void* anim, int a, int b, int c);
+extern "C" void cMCOverlayManager_getFileName_r(void* self, int mode, void* buf, int size) __asm__("getFileName__17cMCOverlayManageriPUsi");
+extern "C" void playAnimation__8cUIThingP12cUIAnimationUcUsb(void* obj, void* anim, int a, int b, int c);
 
 
 /**
@@ -743,7 +743,7 @@ void cFEStateMemCard::startProfileRead()
         cUIAnimationBank* bank = &cFEStateMemCard_mInstance_86F90->mpEngine->mAnimBank;
         void* anim = bank->getAnimationByHashName(GetHashValue32("@loadanim"));
         if (anim)
-            playAnimation__8cUIThingPvUcUs(obj, anim, 9, 0, 0);
+            playAnimation__8cUIThingP12cUIAnimationUcUsb(obj, anim, 9, 0, 0);
     }
 }
 #endif
@@ -781,7 +781,7 @@ void cFEStateMemCard::startSettingsRead()
         cUIAnimationBank* bank = &cFEStateMemCard_mInstance_86F90->mpEngine->mAnimBank;
         void* anim = bank->getAnimationByHashName(GetHashValue32("@loadanim"));
         if (anim)
-            playAnimation__8cUIThingPvUcUs(obj, anim, 9, 0, 0);
+            playAnimation__8cUIThingP12cUIAnimationUcUsb(obj, anim, 9, 0, 0);
     }
     ((cFEMemCard*)cFEStateMemCard_mInstance_2)->SetLoadPressed(true);
     cFEStateMemCard_mInstance_86F90->mIsProcessing = 1;

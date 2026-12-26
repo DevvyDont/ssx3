@@ -132,9 +132,9 @@ ea-mem	MEM_fill	fe/ferider	isDoneLoadingTextures__8cFERider	fe/ferider.cpp	bound
 ea-mem	MEM_fill	fe/festatebigradio	cFEStateRequestLine_cFEStateRequestLine	fe/festatebigradio.cpp	boundary
 ea-mem	MEM_fill	fe/festateruleselect	onWidgetEvent__22cFEStateBraggingRightsP8cUIThingUi	fe/festateruleselect.cpp	boundary
 ea-mem	MEM_fill	fe/festatecareerstats	setupHighlightsList__19cFEStateCareerStats	fe/festatecareerstats.cpp	boundary
-ea-mem	MEM_fill	fe/festatecharequip	cFEStateCharEquip_cFEStateCharEquip	fe/festatecharequip.cpp	boundary
+ea-mem	MEM_fill	fe/festatecharequip	__17cFEStateCharEquipP9cUIEngineScii	fe/festatecharequip.cpp	boundary
 ea-mem	MEM_fill	fe/festatecharequip	switchEquipMode__17cFEStateCharEquip	fe/festatecharequip.cpp	boundary
-ea-mem	MEM_fill	fe/festatecharequip	cFEStateCharEquip_buildItemList	fe/festatecharequip.cpp	boundary
+ea-mem	MEM_fill	fe/festatecharequip	buildItemList__17cFEStateCharEquipi	fe/festatecharequip.cpp	boundary
 ea-mem	MEM_copy	fe/festatecharequip	drawInventoryRow__17cFEStateCharEquipi	fe/festatecharequip.cpp	boundary
 ea-mem	MEM_fill	fe/feboltfilemanager	reset__21cBoltFileIndexManager	fe/feboltfilemanager.cpp	boundary
 ea-mem	MEM_fill	fe/feboltfilemanager	reset__21cBoltFileIndexManager	fe/feboltfilemanager.cpp	boundary

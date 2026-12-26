@@ -351,17 +351,21 @@ struct cMCOverlayManager {
     void OnHighlightPrevDevice();
     void OnHighlightPrevFile();
     void OnHighlightNextFile();
-    void GetDeviceDisplayString(int idx, char* dst);
+    void GetDeviceDisplayString(int idx, char* dst)
+        __asm__("GetDeviceDisplayString__17cMCOverlayManageriPUsi");
     void GetDeviceTotalString(int idx, unsigned short* dst);
     void GetDeviceFreeString(int i, void* out);
     int GetFreeSpace(int device);
     // Not a method on the object: it writes the product code into a caller's buffer (the callers pass a size too).
-    static void getProductCode(char* buffer, int size);
+    static void getProductCode(char* buffer, int size)
+        __asm__("getProductCode__17cMCOverlayManagerPUsi");
     int getMaxDevicesSupported();
     int updateDeviceStateMonitor();
-    void getFileName(int mode, void* buf, int size);
+    void getFileName(int mode, void* buf, int size)
+        __asm__("getFileName__17cMCOverlayManageriPUsi");
     void getDeviceNumberString(void* dst, int n) __asm__("cMCOverlayManager_getDeviceNumberString");
-    void GetMessage(void* out);
+    void GetMessage(void* out)
+        __asm__("GetMessage__17cMCOverlayManagerPUsi");
     void GatherDeviceInfo();
     void InitiateFileCheck();
     void RecheckCard();

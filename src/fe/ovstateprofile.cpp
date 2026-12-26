@@ -170,7 +170,7 @@ void cOVState_PROFILE::displayOff()
 //100%
 INCLUDE_ASM("fe/ovstateprofile", displayOn__16cOVState_PROFILE);
 #ifdef SKIP_ASM
-extern "C" void GetDeviceDisplayString__17cMCOverlayManageriPc(void* mp, int dev, unsigned short* buf, int len);
+extern "C" void GetDeviceDisplayString__17cMCOverlayManageriPUsi(void* mp, int dev, unsigned short* buf, int len);
 
 
 static inline cUIText* getObj_1380(cOVState_PROFILE* self, char* name)
@@ -215,7 +215,7 @@ void cOVState_PROFILE::displayOn()
             self->triggerDisplayState(3);
     }
     if (self->displayFileOK()) {
-        GetDeviceDisplayString__17cMCOverlayManageriPc(mp, mp->mSelectedDevice, buf, 800);
+        GetDeviceDisplayString__17cMCOverlayManageriPUsi(mp, mp->mSelectedDevice, buf, 800);
         int first = 0;
         getObj_1380(self, "Memory card text")->setUnicodeStringWrap(buf);
         self->mLastSelectedDevice = mp->mSelectedDevice;
@@ -442,7 +442,7 @@ static inline unsigned short* GetText_K211BC8(char* key)
  * kONNEXT (select) on an item, when not processing and in display state kDISPLAY_ON (mScreenStatus): the item's misc
  * data becomes both mSlot and the manager's mFileCursor. In card state kCHECKING it opens the name keyboard: on first
  * use builds a cKeyboardPopup ("Keyboard", 1092 bytes) for mpEngine with the state's controller mask, id 55, at most 8
- * and at least 1 character, and a set of keys switched off through cKeyboardPopup_setIncludeKey; then sets its prompt
+ * and at least 1 character, and a set of keys switched off through cKeyboardPopup::setIncludeKey; then sets its prompt
  * to the localised "kT_KEYUserName", its text to the profile's current name (cBENewPlayerInterface::getPlayerName) and
  * pushes it as a popup; mProcessingKeyboard is set and mPopupType cleared.
  *

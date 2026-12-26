@@ -41,7 +41,7 @@
 #ifdef SKIP_ASM
 struct cUIScreen;
 extern char str_pct_dmemory_card_b[];
-extern "C" void GetDeviceDisplayString__17cMCOverlayManageriPc(void* mp, int dev, unsigned short* buf, int len);
+extern "C" void GetDeviceDisplayString__17cMCOverlayManageriPUsi(void* mp, int dev, unsigned short* buf, int len);
 extern "C" void cMCOverlayManager_SetAction_v(void* self, int mode) __asm__("SetAction__17cMCOverlayManager23tMCOverlayManagerAction");
 #endif
 
@@ -186,7 +186,7 @@ void cOVState_SAVEOPTIONS::displayStatus()
     }
     if (displayFileOK()) {
         setMenuHighlight();
-        GetDeviceDisplayString__17cMCOverlayManageriPc(mp, mp->mSelectedDevice, buf, 800);
+        GetDeviceDisplayString__17cMCOverlayManageriPUsi(mp, mp->mSelectedDevice, buf, 800);
         getObj_ECA0(this, "Memory card info")->setUnicodeStringWrap(buf);
         cUIText* widget = getObj_ECA0(this, "1percentage");
         mp->mpMemCard->GetStatus(buf);

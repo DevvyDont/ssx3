@@ -71,7 +71,7 @@ struct tBEBoltDef {
                                     //      to it; func_0014C590 sets it; func_0014B2F8 / func_0014B378 take the
                                     //      definitions where it is 0
     signed char storeNum;           // 0x02 [U] the store that sells it: cFEStateCharEquip's store lists an item only
-                                    //      when this equals its mStoreNum (cFEStateCharEquip::isStoreCategoryEmpty, cFEStateCharEquip_buildItemList)
+                                    //      when this equals its mStoreNum (cFEStateCharEquip::isStoreCategoryEmpty, cFEStateCharEquip::buildItemList)
     signed char modelGroup;         // 0x03 (ours) [U] cBEBoltInterface::buildBoltModelFileName builds no file name
                                     //      for kNoBoltGroup and fills '$' wildcards from the same group's bolts
     short id;                       // 0x04 [U] the item id: the index into cBECharProfileDB::mpBoltsMap (cRider::collectWornParts,

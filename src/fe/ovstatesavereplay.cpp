@@ -163,7 +163,7 @@ void cOVState_SAVEREPLAY::updateDone()
 //100%
 INCLUDE_ASM("fe/ovstatesavereplay", displayStatus__19cOVState_SAVEREPLAY);
 #ifdef SKIP_ASM
-extern "C" void GetDeviceDisplayString__17cMCOverlayManageriPc(void* mp, int dev, unsigned short* buf, int len);
+extern "C" void GetDeviceDisplayString__17cMCOverlayManageriPUsi(void* mp, int dev, unsigned short* buf, int len);
 
 static inline cUIText* getObj_DF40(cUIState* self, char* name)
 {
@@ -203,7 +203,7 @@ void cOVState_SAVEREPLAY::displayStatus()
     if (displayFileOK()) {
         int sel = 0;
         setMenuHighlight();
-        GetDeviceDisplayString__17cMCOverlayManageriPc(mp, mp->mSelectedDevice, buf, 800);
+        GetDeviceDisplayString__17cMCOverlayManageriPUsi(mp, mp->mSelectedDevice, buf, 800);
         getObj_DF40(this, "Memory card info")->setUnicodeStringWrap(buf);
         cUIText* widget = getObj_DF40(this, "1percentage");
         mp->mpMemCard->GetStatus(buf);

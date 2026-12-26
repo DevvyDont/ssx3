@@ -3261,7 +3261,7 @@ void cMCOverlayManager::OnHighlightNextFile()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", GetDeviceDisplayString__17cMCOverlayManageriPc);
+INCLUDE_ASM("main/memcard", GetDeviceDisplayString__17cMCOverlayManageriPUsi);
 #ifdef SKIP_ASM
 // PORT: callers pass more args than the unit's declarations of these take.
 extern "C" void cMCOverlayManager_getDeviceNumberString(cMCOverlayManager* self, void* dst, int n);
@@ -3386,7 +3386,7 @@ struct sPad16 { char x; int pad[3]; };
 extern sPad16 str_BASLUS_20772;
 
 //100%
-INCLUDE_ASM("main/memcard", getProductCode__17cMCOverlayManagerPci);
+INCLUDE_ASM("main/memcard", getProductCode__17cMCOverlayManagerPUsi);
 #ifdef SKIP_ASM
 /**
  * Writes the game's product code "BASLUS-20772" (str_BASLUS_20772), widened to 16 bits (strcpy3), into @p buffer.
@@ -3511,7 +3511,7 @@ int cMCOverlayManager::updateDeviceStateMonitor()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", getFileName__17cMCOverlayManageriPvi);
+INCLUDE_ASM("main/memcard", getFileName__17cMCOverlayManageriPUsi);
 #ifdef SKIP_ASM
 extern char str_REP[];
 
@@ -3571,7 +3571,7 @@ void cMCOverlayManager::getDeviceNumberString(void* dst, int n)
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", GetMessage__17cMCOverlayManagerPv);
+INCLUDE_ASM("main/memcard", GetMessage__17cMCOverlayManagerPUsi);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 

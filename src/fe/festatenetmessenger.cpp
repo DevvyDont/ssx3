@@ -351,7 +351,7 @@ INCLUDE_ASM("fe/festatenetmessenger", onWidgetEvent__20cFEStateNetMessengerP8cUI
  *   connected on demand), makes that name the current user (cFEStateNet::setTargetUser) and opens the user popup (cFEStateNet::openUserPopup).
  * - kONPREV: reports kONSCREENPOPUPPREV to the parent state (its onPopupEvent, vtable entry 17).
  * - kONMISC: opens the keyboard popup (cFEStateNet::openKeyboardWithLabelID: title kT_231FindPlayer, id kKeyboardFindUser, at most 16
- *   characters), sets its words +0x438 and +0x58 to 1 and changes two keys (cKeyboardPopup_setIncludeKey 75 on, 53
+ *   characters), sets its words +0x438 and +0x58 to 1 and changes two keys (cKeyboardPopup::setIncludeKey 75 on, 53
  *   off).
  * - kONKEYBOARDEND: cFEStateNetMessenger::handleKeyboardText (find the typed user, or send to the current one).
  * - anything else: cFEStateNet::onWidgetEvent.

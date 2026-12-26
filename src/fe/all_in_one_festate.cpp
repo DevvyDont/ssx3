@@ -2505,10 +2505,10 @@ int cUIStateBuyPopup::isAccept()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUIStateBuyPopup_initBuySongByCredit);
+INCLUDE_ASM("fe/all_in_one_festate", initBuySongByCredit__16cUIStateBuyPopupPCci);
 #ifdef SKIP_ASM
 /**
- * Sets the buy popup up to buy a song with credits: calls cBuyPopupInfo_initBuySongByCredit on the description at
+ * Sets the buy popup up to buy a song with credits: calls cBuyPopupInfo::initBuySongByCredit on the description at
  * +0x48.
  *
  * @param song  the song name (an ASCII string pointer)
@@ -2521,10 +2521,10 @@ void cUIStateBuyPopup::initBuySongByCredit(int song, int credit)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUIStateBuyPopup_initBuySong);
+INCLUDE_ASM("fe/all_in_one_festate", initBuySong__16cUIStateBuyPopupPCcii);
 #ifdef SKIP_ASM
 /**
- * Sets the buy popup up to buy a song: calls cBuyPopupInfo_initBuySong on the description at +0x48.
+ * Sets the buy popup up to buy a song: calls cBuyPopupInfo::initBuySong on the description at +0x48.
  *
  * @param songName  the song title (an ASCII string pointer)
  * @param cost  the price
@@ -2537,10 +2537,10 @@ void cUIStateBuyPopup::initBuySong(int songName, int cost, int money)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUIStateBuyPopup_initBuyReward);
+INCLUDE_ASM("fe/all_in_one_festate", initBuyReward__16cUIStateBuyPopupiPCcii);
 #ifdef SKIP_ASM
 /**
- * Sets the buy popup up to buy a reward item: calls cBuyPopupInfo_initBuyReward on the description at +0x48, which
+ * Sets the buy popup up to buy a reward item: calls cBuyPopupInfo::initBuyReward on the description at +0x48, which
  * fills it with the item name and the "kT_CMNItemColon" / "kT_OVRCMNBuyItem" texts.
  *
  * @param kind  the reward type (tRewardType)
@@ -2550,7 +2550,7 @@ INCLUDE_ASM("fe/all_in_one_festate", cUIStateBuyPopup_initBuyReward);
  */
 void cUIStateBuyPopup::initBuyReward(int kind, int rewardName, int cost, int money)
 {
-    cBuyPopupInfo_initBuyReward((int*)(&mInfo), kind, rewardName, cost, money);
+    initBuyReward__13cBuyPopupInfoiPCcii((int*)(&mInfo), kind, rewardName, cost, money);
 }
 #endif
 
@@ -3318,10 +3318,10 @@ void cKeyboardPopup::setDisableSpaceForFirst(bool disableForFirst)
 //100%
 INCLUDE_ASM("fe/all_in_one_festate", cKeyboardPopup_setIncludeSpace);
 #ifdef SKIP_ASM
-extern "C" void cKeyboardPopup_setIncludeKey_DE350(int, int, int, int) __asm__("cKeyboardPopup_setIncludeKey");
+extern "C" void cKeyboardPopup_setIncludeKey_DE350(int, int, int, int) __asm__("setIncludeKey__14cKeyboardPopupii13eKeyStateType");
 
 /**
- * Enables or disables the space key (key 75) in both key sets: cKeyboardPopup_setIncludeKey(keyboard, 75, flag, 2).
+ * Enables or disables the space key (key 75) in both key sets: cKeyboardPopup::setIncludeKey(keyboard, 75, flag, 2).
  *
  * @param keyboard  the keyboard popup (cKeyboardPopup)
  * @param includeSpace  non-zero to enable the key
@@ -3334,10 +3334,10 @@ extern "C" void cKeyboardPopup_setIncludeSpace(int keyboard, int includeSpace) {
 //100%
 INCLUDE_ASM("fe/all_in_one_festate", cKeyboardPopup_setIncludeTab);
 #ifdef SKIP_ASM
-extern "C" void cKeyboardPopup_setIncludeKey_DE378(int, int, int, int) __asm__("cKeyboardPopup_setIncludeKey");
+extern "C" void cKeyboardPopup_setIncludeKey_DE378(int, int, int, int) __asm__("setIncludeKey__14cKeyboardPopupii13eKeyStateType");
 
 /**
- * Enables or disables key 28 (the first key of the fourth row) in both key sets: cKeyboardPopup_setIncludeKey(keyboard,
+ * Enables or disables key 28 (the first key of the fourth row) in both key sets: cKeyboardPopup::setIncludeKey(keyboard,
  * 28, flag, 2).
  *
  * @param keyboard  the keyboard popup (cKeyboardPopup)
@@ -3351,10 +3351,10 @@ extern "C" void cKeyboardPopup_setIncludeTab(int keyboard, int includeKey) {
 //100%
 INCLUDE_ASM("fe/all_in_one_festate", cKeyboardPopup_setIncludeUp);
 #ifdef SKIP_ASM
-extern "C" void cKeyboardPopup_setIncludeKey_DE3A0(int, int, int, int) __asm__("cKeyboardPopup_setIncludeKey");
+extern "C" void cKeyboardPopup_setIncludeKey_DE3A0(int, int, int, int) __asm__("setIncludeKey__14cKeyboardPopupii13eKeyStateType");
 
 /**
- * Enables or disables key 69 (the last key of the fifth row) in both key sets: cKeyboardPopup_setIncludeKey(keyboard,
+ * Enables or disables key 69 (the last key of the fifth row) in both key sets: cKeyboardPopup::setIncludeKey(keyboard,
  * 69, flag, 2).
  *
  * @param keyboard  the keyboard popup (cKeyboardPopup)
@@ -3368,10 +3368,10 @@ extern "C" void cKeyboardPopup_setIncludeUp(int keyboard, int includeKey) {
 //100%
 INCLUDE_ASM("fe/all_in_one_festate", cKeyboardPopup_setIncludeDown);
 #ifdef SKIP_ASM
-extern "C" void cKeyboardPopup_setIncludeKey_DE3C8(int, int, int, int) __asm__("cKeyboardPopup_setIncludeKey");
+extern "C" void cKeyboardPopup_setIncludeKey_DE3C8(int, int, int, int) __asm__("setIncludeKey__14cKeyboardPopupii13eKeyStateType");
 
 /**
- * Enables or disables key 79 (in the bottom row) in both key sets: cKeyboardPopup_setIncludeKey(keyboard, 79, flag, 2).
+ * Enables or disables key 79 (in the bottom row) in both key sets: cKeyboardPopup::setIncludeKey(keyboard, 79, flag, 2).
  *
  * @param keyboard  the keyboard popup (cKeyboardPopup)
  * @param includeKey  non-zero to enable the key
@@ -3384,10 +3384,10 @@ extern "C" void cKeyboardPopup_setIncludeDown(int keyboard, int includeKey) {
 //100%
 INCLUDE_ASM("fe/all_in_one_festate", cKeyboardPopup_setIncludeBackslash);
 #ifdef SKIP_ASM
-extern "C" void cKeyboardPopup_setIncludeKey_DE3F0(int, int, int, int) __asm__("cKeyboardPopup_setIncludeKey");
+extern "C" void cKeyboardPopup_setIncludeKey_DE3F0(int, int, int, int) __asm__("setIncludeKey__14cKeyboardPopupii13eKeyStateType");
 
 /**
- * Enables or disables key 41 (the last key of the third row) in both key sets: cKeyboardPopup_setIncludeKey(keyboard,
+ * Enables or disables key 41 (the last key of the third row) in both key sets: cKeyboardPopup::setIncludeKey(keyboard,
  * 41, flag, 2).
  *
  * @param keyboard  the keyboard popup (cKeyboardPopup)
@@ -3401,10 +3401,10 @@ extern "C" void cKeyboardPopup_setIncludeBackslash(int keyboard, int includeKey)
 //100%
 INCLUDE_ASM("fe/all_in_one_festate", cKeyboardPopup_setIncludeQuestionMark);
 #ifdef SKIP_ASM
-extern "C" void cKeyboardPopup_setIncludeKey_DE418(int, int, int, int) __asm__("cKeyboardPopup_setIncludeKey");
+extern "C" void cKeyboardPopup_setIncludeKey_DE418(int, int, int, int) __asm__("setIncludeKey__14cKeyboardPopupii13eKeyStateType");
 
 /**
- * Enables or disables key 66 in both key sets: cKeyboardPopup_setIncludeKey(keyboard, 66, flag, 2).
+ * Enables or disables key 66 in both key sets: cKeyboardPopup::setIncludeKey(keyboard, 66, flag, 2).
  *
  * @param keyboard  the keyboard popup (cKeyboardPopup)
  * @param includeKey  non-zero to enable the key
@@ -4897,7 +4897,7 @@ INCLUDE_ASM("fe/all_in_one_festate", isInStore__17cFEStateCharEquip);
 /**
  * Reports whether the equip-gear state is in store (buying) mode: its mode at +0xC8 is kEquipModeStore.
  *
- * An out-of-line inline accessor with no caller; cFEStateCharEquip_cFEStateCharEquip stores kEquipModeStore there in
+ * An out-of-line inline accessor with no caller; cFEStateCharEquip::cFEStateCharEquip stores kEquipModeStore there in
  * the store.
  *
  * @return true in store mode, else false
@@ -4929,7 +4929,7 @@ INCLUDE_ASM("fe/all_in_one_festate", setCanSwitchEquipMode__17cFEStateCharEquipi
 /**
  * Stores whether the equip-gear state may switch between store and inventory mode (+0xAE4).
  *
- * The constructor cFEStateCharEquip_cFEStateCharEquip stores its canSwitchMode argument there. An out-of-line inline
+ * The constructor cFEStateCharEquip::cFEStateCharEquip stores its canSwitchMode argument there. An out-of-line inline
  * setter with no caller.
  *
  * @param value  nonzero to allow switching

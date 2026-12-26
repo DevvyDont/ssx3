@@ -9,8 +9,8 @@
 // tPopupElements, no virtuals), and cUIStateBuyPopup's next member (mAccept) sits at 0x6C = 0x48 + 0x24. EA's source:
 // all_in_one_fe.cpp in On Tour; retail keeps the methods in fe/fepopup (0x1CA8A0-0x1CAB10).
 // Methods: cBuyPopupInfo::clear clear() (On Tour's first method; the constructor is inlined into cUIStateBuyPopup's),
-// cBuyPopupInfo_initBuySongByCredit (songName, creditsLeft), cBuyPopupInfo_initBuySong (songName, cost, money),
-// cBuyPopupInfo_initBuyReward initBuyReward (rewardType, rewardName, cost, money), cBuyPopupInfo::initBuyBolt (boltName, cost,
+// cBuyPopupInfo::initBuySongByCredit (songName, creditsLeft), cBuyPopupInfo::initBuySong (songName, cost, money),
+// cBuyPopupInfo::initBuyReward initBuyReward (rewardType, rewardName, cost, money), cBuyPopupInfo::initBuyBolt (boltName, cost,
 // money). The setters (setCost, setCash, setItemName ...) are inlined at every call site.
 //
 // A FLAT layout. Member names, order and types are EA's (On Tour), every offset checked against retail. Evidence tags:
@@ -39,9 +39,10 @@ struct cBuyPopupInfo {
 
     // Methods bound to their retail symbols by asm labels.
     void clear();
-    void initBuySongByCredit(int song, int credit) __asm__("cBuyPopupInfo_initBuySongByCredit");
-    void initBuySong(int songName, int cost, int money) __asm__("cBuyPopupInfo_initBuySong");
-    void initBuyBolt(int boltName, int cost, int money);
+    void initBuySongByCredit(int song, int credit) __asm__("initBuySongByCredit__13cBuyPopupInfoPCci");
+    void initBuySong(int songName, int cost, int money) __asm__("initBuySong__13cBuyPopupInfoPCcii");
+    void initBuyBolt(int boltName, int cost, int money)
+        __asm__("initBuyBolt__13cBuyPopupInfoPCcii");
 };
 
 CHECK_OFFSET(cBuyPopupInfo, mCost, 0x00);
@@ -52,6 +53,6 @@ CHECK_OFFSET(cBuyPopupInfo, mItemType, 0x14);
 CHECK_OFFSET(cBuyPopupInfo, mQuestion, 0x1C);
 CHECK_SIZE(cBuyPopupInfo, 0x24);
 
-extern "C" void cBuyPopupInfo_initBuyReward(int* desc, int kind, int rewardName, int cost, int money);
+extern "C" void initBuyReward__13cBuyPopupInfoiPCcii(int* desc, int kind, int rewardName, int cost, int money);
 
 #endif /* FE_BUYPOPUPINFO_H */

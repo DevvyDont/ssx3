@@ -376,7 +376,7 @@ void cFEStateProfileLoad::displayStatus()
 //100%
 INCLUDE_ASM("fe/festateprofile", displayOn__19cFEStateProfileLoad);
 #ifdef SKIP_ASM
-extern "C" void GetDeviceDisplayString__17cMCOverlayManageriPc(void* mp, int dev, unsigned short* buf, int len);
+extern "C" void GetDeviceDisplayString__17cMCOverlayManageriPUsi(void* mp, int dev, unsigned short* buf, int len);
 
 
 static inline cUIText* getText_F2B8(cFEStateProfileLoad* self, char* name)
@@ -411,7 +411,7 @@ void cFEStateProfileLoad::displayOn()
     }
     if (displayFileOK()) {
         int sel = 0;
-        GetDeviceDisplayString__17cMCOverlayManageriPc(mp, mp->mSelectedDevice, buf, 800);
+        GetDeviceDisplayString__17cMCOverlayManageriPUsi(mp, mp->mSelectedDevice, buf, 800);
         getText_F2B8(this, "Memory card text")->setUnicodeStringWrap(buf);
         mLastSelectedDevice = mp->mSelectedDevice;
         setMenuHighlight();
@@ -581,7 +581,7 @@ void cFEStateProfileLoad::onDestroyScreen()
 //100%
 INCLUDE_ASM("fe/festateprofile", startSave__19cFEStateProfileLoad);
 #ifdef SKIP_ASM
-extern "C" void GetMessage__17cMCOverlayManagerPv(void*, unsigned short*, int);
+extern "C" void GetMessage__17cMCOverlayManagerPUsi(void*, unsigned short*, int);
 
 /**
  * Starts saving the profile to the selected card slot when the save button is active.
@@ -603,7 +603,7 @@ void cFEStateProfileLoad::startSave()
         if (mIsStatusPopupOn == 0 && mAutoLoadOn == 0) {
             mPopupType = 22;
             unsigned short* buf = (unsigned short*)operator_new(1600, "Temp String", 0x100, 0);
-            GetMessage__17cMCOverlayManagerPv(SSXApp->getMCManager(), buf, 800);
+            GetMessage__17cMCOverlayManagerPUsi(SSXApp->getMCManager(), buf, 800);
             getPopup(buf, true, true, 0, false, true);
             mIsStatusPopupOn = 1;
             if (buf != 0) {

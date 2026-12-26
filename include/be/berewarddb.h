@@ -16,7 +16,7 @@
 // cBEUserAwards::setAward ([O] On Tour's int rewardType; its mpAwardBits has 10 entries) and the kind the reward
 // interface's per-kind dispatchers take. [U] cBERewardDB::initRewards parses tables 0 trophies, 1 medals, 2 peak
 // passes, 3 posters, 4 trading cards, 5 concept arts, 6 videos, 7 toys, 8 cheat characters; cBERewardDB::getRewardName
-// returns nothing for 9; cBEUserAwards::setAward logs 9 as the bolt item (iCharBoltID); cBuyPopupInfo_initBuyReward
+// returns nothing for 9; cBEUserAwards::setAward logs 9 as the bolt item (iCharBoltID); cBuyPopupInfo::initBuyReward
 // labels 3 ..
 // 8 "kT_OVRCMNPosterColon", "kT_OVRCMNCardColon", "kT_OVRCMNArtColon", "kT_OVRCMNVideoColon", "kT_OVRCMNToyColon" and
 // "kT_OVRCMNCheatCharColon"; cFEStateRewardGalleryBase::showReward plays a kRewardVideo in a cFEStateVideoPlayer.

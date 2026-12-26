@@ -152,8 +152,8 @@ struct cScreenPopup : public cUIState {
     void setTextObjectSize(t3Vector& vp);
     void setPopupMessage(cPopupInfo* pInfo);
     void FillOptions(cPopupInfo* infop);
-    void setPrivateDefaultOption(cUIMenu* menu, int idx, int max) __asm__("cScreenPopup_setPrivateDefaultOption");
-    void scaleBackground(t3Vector* color) __asm__("cScreenPopup_scaleBackground");
+    void setPrivateDefaultOption(cUIMenu* menu, int idx, int max) __asm__("setPrivateDefaultOption__12cScreenPopupP7cUIMenuii");
+    void scaleBackground(t3Vector* color) __asm__("scaleBackground__12cScreenPopupG8t3Vector");
     float centerOffset();
     void centerPopup();
     void FillTextEntryBox();
@@ -162,7 +162,8 @@ struct cScreenPopup : public cUIState {
     void setTextString(cBXString& dst, cUIText* text);
     void getStringSize(cUIText* text, const tPopupElement* info, tRect* out);
     void getStringSize1(cUIText* text, const char* str, tRect* out);
-    void getStringSize2(cUIText* text, const char* str, tRect* out);
+    void getStringSize2(cUIText* text, const char* str, tRect* out)
+        __asm__("getStringSize2__12cScreenPopupP7cUITextPCUsP5tRect");
     void getStringSize3(cUIText* obj, tRect* out);
     void createTitleBar(cPopupInfo* pInfo);
     void adjustMenuPosition();
@@ -199,7 +200,8 @@ struct cScreenPopup : public cUIState {
     virtual int onWidgetMenu(cUIMenu* menu, unsigned int msg, unsigned int);
     virtual void onWidgetEvent(cUIThing* id, unsigned int ev);
     virtual void onPopupEvent(cUIState* child, unsigned int msg);
-    void setupBackgroundType();
+    void setupBackgroundType()
+        __asm__("setupBackgroundType__12cScreenPopupi");
     virtual void onDestroyScreen();
     virtual int handleEvent(int msg, void* pParam);
     virtual void onRender2D();

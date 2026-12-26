@@ -155,7 +155,7 @@ cUIThing::~cUIThing()
 #endif
 
 //100%
-INCLUDE_ASM("ui/uithing", playAnimation__8cUIThingPvUcUs);
+INCLUDE_ASM("ui/uithing", playAnimation__8cUIThingP12cUIAnimationUcUsb);
 #ifdef SKIP_ASM
 extern "C" void deleteAnimation__8cUIThing(cUIThing* self);
 

@@ -129,7 +129,7 @@ INCLUDE_ASM("fe/festatecharequip", compareEquipItems);
  * Compares two item pointers for qsort, ordering them by the signed short at +0xA of the items they point to,
  * ascending.
  *
- * Both arguments (@p self, @p other) point at array elements, each a pointer to an item. cFEStateCharEquip_buildItemList passes it to
+ * Both arguments (@p self, @p other) point at array elements, each a pointer to an item. cFEStateCharEquip::buildItemList passes it to
  * qsort to sort its list of equipment item pointers.
  *
  * @param other  the second element
@@ -144,7 +144,7 @@ extern "C" int compareEquipItems(void* self, void* other)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharequip", cFEStateCharEquip_cFEStateCharEquip);
+INCLUDE_ASM("fe/festatecharequip", __17cFEStateCharEquipP9cUIEngineScii);
 #ifdef SKIP_ASM
 extern "C" void* cUIState_cUIState(void* self);
 extern "C" void* cBE_getBE();
@@ -167,7 +167,7 @@ static inline cTextureElement* Find_8DB8(cUIEngine* mgr, int hash)
  * and checkbox texture elements and sets the user's FE rider to the character (cFERiderManager::setHumanCharacter).
  *
  * With a store or a mode switch, mStoreNum is the last hub's peak (2 for kLOCATION_HUB_C / _D, 3 for
- * kLOCATION_HUB_E, else 1), otherwise -1. Builds the root item list (cFEStateCharEquip_buildItemList) and loads the
+ * kLOCATION_HUB_E, else 1), otherwise -1. Builds the root item list (cFEStateCharEquip::buildItemList) and loads the
  * character's icon file into the FE file cache (slot kept in mIconsFileIndex).
  *
  * @param mem  the state being constructed (this)
@@ -177,7 +177,7 @@ static inline cTextureElement* Find_8DB8(cUIEngine* mgr, int hash)
  * @param canSwitchMode  nonzero when the option button may switch between the two modes (kept in mCanSwitchMode)
  * @return the constructed state
  */
-extern "C" void* cFEStateCharEquip_cFEStateCharEquip(cFEStateCharEquip* mem, cUIEngine* owner, signed char team, int inStore, int canSwitchMode)
+extern "C" void* __17cFEStateCharEquipP9cUIEngineScii(cFEStateCharEquip* mem, cUIEngine* owner, signed char team, int inStore, int canSwitchMode)
 {
     cFEStateCharEquip* self = mem;
     cUIState_cUIState(self);
@@ -282,7 +282,7 @@ extern "C" void* cFEStateCharEquip_cFEStateCharEquip(cFEStateCharEquip* mem, cUI
     } else {
         self->mStoreNum = -1;
     }
-    cFEStateCharEquip_buildItemList(self, kBolt_None);
+    buildItemList__17cFEStateCharEquipi(self, kBolt_None);
     char* name = shop->getBigIconFileName(self->mCharID);
     self->mIconsFileIndex =
         cFEBoltFileManager_requestFile(SSXApp->RealFE->mBoltFileManager, self->mCharID, name, 9, 1, 0);
@@ -298,7 +298,7 @@ extern "C" void* cFEStateCharEquip_cFEStateCharEquip(cFEStateCharEquip* mem, cUI
  * and checkbox texture elements and sets the user's FE rider to the character (cFERiderManager::setHumanCharacter).
  *
  * With a store or a mode switch, mStoreNum is the last hub's peak (2 for kLOCATION_HUB_C / _D, 3 for
- * kLOCATION_HUB_E, else 1), otherwise -1. Builds the root item list (cFEStateCharEquip_buildItemList) and loads the
+ * kLOCATION_HUB_E, else 1), otherwise -1. Builds the root item list (cFEStateCharEquip::buildItemList) and loads the
  * character's icon file into the FE file cache (slot kept in mIconsFileIndex).
  *
  * @param owner  the UI engine (On Tour pEngine)
@@ -396,7 +396,7 @@ cFEStateCharEquip::cFEStateCharEquip(cUIEngine* owner, signed char team, int inS
     } else {
         mStoreNum = -1;
     }
-    cFEStateCharEquip_buildItemList(this, kBolt_None);
+    buildItemList__17cFEStateCharEquipi(this, kBolt_None);
     char* name = shop->getBigIconFileName(mCharID);
     mIconsFileIndex =
         cFEBoltFileManager_requestFile(SSXApp->RealFE->mBoltFileManager, mCharID, name, 9, 1, 0);
@@ -414,7 +414,7 @@ cFEStateCharEquip::cFEStateCharEquip(cUIEngine* owner, signed char team, int inS
  * @param canSwitchMode  nonzero when the option button may switch modes
  * @return the state (@p mem)
  */
-extern "C" void* cFEStateCharEquip_cFEStateCharEquip(cFEStateCharEquip* mem, cUIEngine* owner, signed char team,
+extern "C" void* __17cFEStateCharEquipP9cUIEngineScii(cFEStateCharEquip* mem, cUIEngine* owner, signed char team,
         int inStore, int canSwitchMode)
 {
     return new (mem) cFEStateCharEquip(owner, team, inStore, canSwitchMode);
@@ -461,14 +461,14 @@ cFEStateCharEquip::~cFEStateCharEquip()
 //100%
 INCLUDE_ASM("fe/festatecharequip", onCreateScreen__17cFEStateCharEquip);
 #ifdef SKIP_ASM
-extern "C" void cFEStateCharEquip_update3DPositions(cFEStateCharEquip* self);
+extern "C" void update3DPositions__17cFEStateCharEquip(cFEStateCharEquip* self);
 
 /**
  * Opens the equip-gear screen ("12equ_char") and poses the user's FE rider for it.
  *
  * Puts the rider's draw layer (+0xC2C) at 0x11 and clears its +0xCCC; when its character id is below 10 and
  * its model is ready (+0xCB4, +0xCB8), restarts its animation with animation 0x1B2. Resets the zoom (0xAA4)
- * and turn (0xAAC) to 0 and the pan (0xAA8) to -1, places the camera and models (cFEStateCharEquip_update3DPositions) and switches
+ * and turn (0xAAC) to 0 and the pan (0xAA8) to -1, places the camera and models (cFEStateCharEquip::update3DPositions) and switches
  * the front-end sound-bank mode to 2.
  */
 void cFEStateCharEquip::onCreateScreen()
@@ -758,7 +758,7 @@ extern "C" void updatePreviewLoad__17cFEStateCharEquip(cFEStateCharEquip* self);
  * Runs the base update cUIState::onUpdate(); once the icon file (0xA64) is ready in the FE file cache, marks it
  * (0xA60) and refreshes the selected item's preview (cFEStateCharEquip::updatePreview). "loading text" shows in store mode while
  * a large preview is pending (0xA6C, 0x95C), otherwise until the FE rider's model is shown (+0xCC8). Then
- * cFEStateCharEquip::updatePreviewLoad() advances the preview load and cFEStateCharEquip_update3DPositions() places the camera and models.
+ * cFEStateCharEquip::updatePreviewLoad() advances the preview load and cFEStateCharEquip::update3DPositions() places the camera and models.
  */
 void cFEStateCharEquip::onUpdate()
 {
@@ -888,7 +888,7 @@ void cFEStateCharEquip::onWidgetEvent(cUIThing* w, unsigned int ev)
             mCurrentStackPos++;
             updateHeading(id);
             mCategoryStack[mCurrentStackPos] = id;
-            cFEStateCharEquip_buildItemList(this, id);
+            buildItemList__17cFEStateCharEquipi(this, id);
             this->redrawRows(1, 1);
             if (id == kBolt_boardGroup)
                 mCameraState = kCameraToBoard;
@@ -922,7 +922,7 @@ void cFEStateCharEquip::onWidgetEvent(cUIThing* w, unsigned int ev)
             if (mCategoryStack[mCurrentStackPos] == kBolt_boardGroup)
                 mCameraState = kCameraToRider;
             updateHeading(mCategoryStack[mCurrentStackPos - 1]);
-            cFEStateCharEquip_buildItemList(this, mCategoryStack[mCurrentStackPos - 1]);
+            buildItemList__17cFEStateCharEquipi(this, mCategoryStack[mCurrentStackPos - 1]);
             this->redrawRows(1, 1);
         } else {
             cFERider* feRider = SSXApp->RealFE->mRiderManager.getHuman1(mUserNum);
@@ -1173,7 +1173,7 @@ static inline int isDetailK19A3D0(cFEStateCharEquip* self)
  * Flips +0xC8, sets the screen up for the new mode (cFEStateCharEquip::initInventoryPreview or cFEStateCharEquip::initStorePreview) and labels the button help (+0x50)
  * with the other mode (kT_CMNBuyGear in the inventory, kT_CMNEquipGear in the store). Then empties the category stack
  * (depth +0x120 = 0, the 80 bytes at +0xD0 filled with kBolt_None), updates the heading and rebuilds and redraws the
- * list (cFEStateCharEquip_buildItemList, cFEStateCharEquip::redrawRows with 1, 1).
+ * list (cFEStateCharEquip::buildItemList, cFEStateCharEquip::redrawRows with 1, 1).
  */
 void cFEStateCharEquip::switchEquipMode()
 {
@@ -1193,7 +1193,7 @@ void cFEStateCharEquip::switchEquipMode()
     mCurrentStackPos = 0;
     MEM_fill(&mCategoryStack[0], kBolt_None, 80);
     updateHeading(kBolt_None);
-    cFEStateCharEquip_buildItemList(this, kBolt_None);
+    buildItemList__17cFEStateCharEquipi(this, kBolt_None);
     this->redrawRows(1, 1);
 }
 #endif
@@ -1621,7 +1621,7 @@ void cFEStateCharEquip::scrollRows(int n)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharequip", hasInventoryItemInCategory__17cFEStateCharEquipiP16cBECharProfileDBi);
+INCLUDE_ASM("fe/festatecharequip", hasInventoryItemInCategory__17cFEStateCharEquipP9cBEBoltDBP16cBECharProfileDBi);
 #ifdef SKIP_ASM
 struct sEquipEntry_AFD0 {
     unsigned short f0;
@@ -1644,7 +1644,7 @@ static inline sEquipEntry_AFD0* getEntry_AFD0(cBECharProfileDB* db, int id)
     return 0;
 }
 
-extern "C" bool hasInventoryItemInCategory__17cFEStateCharEquipiP16cBECharProfileDBi(cFEStateCharEquip* self, int library,
+extern "C" bool hasInventoryItemInCategory__17cFEStateCharEquipP9cBEBoltDBP16cBECharProfileDBi(cFEStateCharEquip* self, int library,
                                                              cBECharProfileDB* db, int itemId);
 
 /**
@@ -1678,7 +1678,7 @@ bool cFEStateCharEquip::hasInventoryItemInCategory(int library, cBECharProfileDB
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharequip", isStoreCategoryEmpty__17cFEStateCharEquipiP16cBECharProfileDBi);
+INCLUDE_ASM("fe/festatecharequip", isStoreCategoryEmpty__17cFEStateCharEquipP9cBEBoltDBP16cBECharProfileDBi);
 #ifdef SKIP_ASM
 static inline tBEProfileBolt* getEntry_B098(cBECharProfileDB* db, int id)
 {
@@ -1689,14 +1689,14 @@ static inline tBEProfileBolt* getEntry_B098(cBECharProfileDB* db, int id)
     return 0;
 }
 
-extern "C" bool isStoreCategoryEmpty__17cFEStateCharEquipiP16cBECharProfileDBi(
+extern "C" bool isStoreCategoryEmpty__17cFEStateCharEquipP9cBEBoltDBP16cBECharProfileDBi(
         cFEStateCharEquip* self, int library, cBECharProfileDB* db, int itemId);
 
 /**
  * Reports whether a category has nothing to buy in the current store.
  *
  * Lists the category's items and returns false at the first one with flag 4, not a category, whose character entry
- * lacks flag 2 and whose store number equals +0xCC. Unlike cFEStateCharEquip_buildItemList's item test it does not accept +0xCC == -1.
+ * lacks flag 2 and whose store number equals +0xCC. Unlike cFEStateCharEquip::buildItemList's item test it does not accept +0xCC == -1.
  *
  * @param library  the item library
  * @param db       the character's item entries
@@ -1725,7 +1725,7 @@ bool cFEStateCharEquip::isStoreCategoryEmpty(int library, cBECharProfileDB* db, 
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharequip", cFEStateCharEquip_buildItemList);
+INCLUDE_ASM("fe/festatecharequip", buildItemList__17cFEStateCharEquipi);
 #ifdef SKIP_ASM
 void* cBEBoltInterface_getBoltDB_noarg() __asm__("getBoltDB__16cBEBoltInterface");
 extern "C" void qsort_B180(void* base, int n, int size, int (*cmp)(const void*, const void*)) __asm__("qsort");
@@ -1766,8 +1766,8 @@ struct sCharEquip_B180 {
     int count;                      // 0x958
 };
 
-// PORT: the unit declares cFEStateCharEquip_buildItemList as void; the body returns the item count.
-extern "C" int cFEStateCharEquip_buildItemList_impl(void* selfv, int cat) __asm__("cFEStateCharEquip_buildItemList");
+// PORT: the unit declares cFEStateCharEquip::buildItemList as void; the body returns the item count.
+extern "C" int cFEStateCharEquip_buildItemList_impl(void* selfv, int cat) __asm__("buildItemList__17cFEStateCharEquipi");
 /**
  * Builds the equip screen's item list for a category.
  *
@@ -1805,7 +1805,7 @@ extern "C" int cFEStateCharEquip_buildItemList_impl(void* selfv, int cat)
                     continue;
             }
             tBEProfileBolt* entry = getEntry_B180(db, it->id);
-            if ((it->flags & 0x20) && isStoreCategoryEmpty__17cFEStateCharEquipiP16cBECharProfileDBi((cFEStateCharEquip*)self, lib, (cBECharProfileDB*)db, it->id) == 0) {
+            if ((it->flags & 0x20) && isStoreCategoryEmpty__17cFEStateCharEquipP9cBEBoltDBP16cBECharProfileDBi((cFEStateCharEquip*)self, lib, (cBECharProfileDB*)db, it->id) == 0) {
                 self->items[self->count] = it;
                 self->count++;
             } else if (!(it->flags & 0x20) && !(entry->flags & 2)
@@ -1830,7 +1830,7 @@ extern "C" int cFEStateCharEquip_buildItemList_impl(void* selfv, int cat)
             }
             tBEProfileBolt* entry = getEntry_B180(db, it->id);
             if ((!(it->flags & 0x20) && (entry->flags & 2))
-                || ((it->flags & 0x20) && hasInventoryItemInCategory__17cFEStateCharEquipiP16cBECharProfileDBi((cFEStateCharEquip*)self, lib, db, it->id) != 0)) {
+                || ((it->flags & 0x20) && hasInventoryItemInCategory__17cFEStateCharEquipP9cBEBoltDBP16cBECharProfileDBi((cFEStateCharEquip*)self, lib, db, it->id) != 0)) {
                 self->items[self->count] = it;
                 self->count++;
             }
@@ -2352,7 +2352,7 @@ extern "C" void func_0019BFE0(void) {
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharequip", cFEStateCharEquip_update3DPositions);
+INCLUDE_ASM("fe/festatecharequip", update3DPositions__17cFEStateCharEquip);
 #ifdef SKIP_ASM
 // FAKEMATCH: identical arms `if (self) { state = 2; } else { state = 2; }` in the state-3 arrival test (cross-jumping merges them after
 // reload; before that they lengthen yaw's live range from 166 to 169 insns, so global-alloc ranks the 0.0174533 constant above yaw and
@@ -2451,7 +2451,7 @@ static inline void VecAdd_BFE8(tQuaternion& dst, const tQuaternion& a, const tQu
  *
  * @param vself  the equip state
  */
-extern "C" void cFEStateCharEquip_update3DPositions(cFEStateCharEquip* vself)
+extern "C" void update3DPositions__17cFEStateCharEquip(cFEStateCharEquip* vself)
 {
     cFERider* rider = getHuman1__15cFERiderManageri(&SSXApp->RealFE->mRiderManager, vself->mUserNum);
     int ok = 0;
@@ -2573,7 +2573,7 @@ extern "C" void cFEStateCharEquip_update3DPositions(cFEStateCharEquip* vself)
 //100%
 INCLUDE_ASM("fe/festatecharequip", openBuyPopup__17cFEStateCharEquipP10tBEBoltDef);
 #ifdef SKIP_ASM
-extern "C" void initBuyBolt__13cBuyPopupInfoiii(cBuyPopupInfo* self, const char* boltName, int cost, int money);
+extern "C" void initBuyBolt__13cBuyPopupInfoPCcii(cBuyPopupInfo* self, const char* boltName, int cost, int money);
 
 /**
  * Opens the buy popup for an item.
@@ -2591,7 +2591,7 @@ void cFEStateCharEquip::openBuyPopup(tBEBoltDef* item)
     if (price > 0) {
         price *= 10;
     }
-    initBuyBolt__13cBuyPopupInfoiii(&popup->mInfo, name, price, mMoneyAvailable);
+    initBuyBolt__13cBuyPopupInfoPCcii(&popup->mInfo, name, price, mMoneyAvailable);
     mpEngine->mStateStack.pushPopup(popup);
 }
 #endif

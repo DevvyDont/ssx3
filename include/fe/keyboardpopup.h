@@ -73,7 +73,7 @@ enum eKeyboardType {
 };
 
 // [O] enum eKeyStateType: which key set setIncludeKey changes (mbRegular, mbAlternate or both) and
-// cKeyboardPopup::meSkipState; [U] cKeyboardPopup_setIncludeKey writes mbRegular for Reg / Both and mbAlternate for
+// cKeyboardPopup::meSkipState; [U] cKeyboardPopup::setIncludeKey writes mbRegular for Reg / Both and mbAlternate for
 // Alt / Both.
 enum eKeyStateType {
     eKeyStateType_Reg = 0,
@@ -122,8 +122,8 @@ struct cKeyboardPopup : public cUIState {
     int miCurrentKey;               // 0x140 [P] getCurrentKey (preview 0x134, +0xC as for miCursorPos); [R] ctor 0x1D;
                                     //       [U] the selected key 0..83 in every kbMove* / pressKey
     int meSkipState;                // 0x144 [O] eKeyStateType; [R] ctor 2; [U] set after allowSelection in kbMove*
-    int mbRegular[84];              // 0x148 [O] (On Tour: bool[84]); [U] cKeyboardPopup_setIncludeKey (modes 0/2) and
-                                    //       cKeyboardPopup_allowSelection index it by key
+    int mbRegular[84];              // 0x148 [O] (On Tour: bool[84]); [U] cKeyboardPopup::setIncludeKey (modes 0/2) and
+                                    //       cKeyboardPopup::allowSelection index it by key
     int mbAlternate[84];            // 0x298 [O] (On Tour: bool[84]); [U] setIncludeKey (modes 1/2), allowSelection
     t3Vector mvPosEnter;            // 0x3E8 [O]; [U] position of "EnterValue" (onGainTransition, updateCursor)
     t3Vector mvSizeEnter;           // 0x3F4 [O]; [U] size of "EnterValue" (vt slot 20)
@@ -185,12 +185,12 @@ struct cKeyboardPopup : public cUIState {
     void redrawScreen();
     void SetNameForKey(cUIText* text, int key);
     void fillSelectableKeys();
-    void setIncludeKey(int i, int bIncludeKey, eKeyStateType mode) __asm__("cKeyboardPopup_setIncludeKey");
+    void setIncludeKey(int i, int bIncludeKey, eKeyStateType mode) __asm__("setIncludeKey__14cKeyboardPopupii13eKeyStateType");
     void setDisableShiftNumbers(bool on);
     void setIncludeQuickKeyRow(bool included);
     void setScale(cUIText* obj);
     void checkAndFixConflict();
-    int allowSelection(int idx, int* out) __asm__("cKeyboardPopup_allowSelection");
+    int allowSelection(int idx, int* out) __asm__("allowSelection__14cKeyboardPopupiPi");
     void handleQuickKeyPress(int key);
     cKeyboardPopup();
     int getCurrentKey();

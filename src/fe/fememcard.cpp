@@ -126,7 +126,7 @@ int cFEMemCard::onWidgetMenu(cUIMenu* menu, unsigned int key, unsigned int)
 //100%
 INCLUDE_ASM("fe/fememcard", initFEMemCard__10cFEMemCardi);
 #ifdef SKIP_ASM
-extern "C" void getFileName__17cMCOverlayManageriPvi(void* app, int a, char* buf, int n);
+extern "C" void getFileName__17cMCOverlayManageriPUsi(void* app, int a, char* buf, int n);
 extern "C" void sprintf1(void* dst, char* a, char* b, char* c);
 // PORT: callback function addresses taken through asm-label views (their real prototypes vary).
 extern char cFEMemCard_writeStart_a5488[] __asm__("writeStart__10cFEMemCard");
@@ -300,7 +300,7 @@ void cFEMemCard::initFEMemCard(int mode)
     char saveType[0x200];
     char productCode[0x200];
     char format[0x200];
-    getFileName__17cMCOverlayManageriPvi(app, app->mFileType, saveType, 0x100);
+    getFileName__17cMCOverlayManageriPUsi(app, app->mFileType, saveType, 0x100);
     strcpy3((unsigned short*)format, "%s-%s*");
     cMCOverlayManager::getProductCode(productCode, 0x100);
     sprintf1(&mFileName[0], format, productCode, saveType);
@@ -355,7 +355,7 @@ INCLUDE_ASM("fe/fememcard", writeStart__10cFEMemCard);
 extern "C" int generateSaveProfile__16cBESaveInterfacei(void* iface, int a);
 // PORT: the unit declares strcpy3 as void; it returns dst (bound by asm label so the call is a call_value).
 extern "C" void sprintf1_59A0(char* dst, char* fmt, char* a, char* b, int n) __asm__("sprintf1");
-extern "C" void GetMessage__17cMCOverlayManagerPv(void* app, char* buf, int n);
+extern "C" void GetMessage__17cMCOverlayManagerPUsi(void* app, char* buf, int n);
 
 
 /**
@@ -386,7 +386,7 @@ void cFEMemCard::writeStart()
         int size = cBE::getBE()->getDataSize();
         cFEMemCard_mInstance->createReadBuffer(size);
         cBE::getBE()->writeToData(cFEMemCard_mInstance->mpStartReadBuffer);
-        getFileName__17cMCOverlayManageriPvi(app, 0, name, 65);
+        getFileName__17cMCOverlayManageriPUsi(app, 0, name, 65);
         strcpy3((unsigned short*)fmt1, "%s-%s%04d");
         cMCOverlayManager::getProductCode(slot, 0x100);
         sprintf1_59A0(title, fmt1, slot, name, app->mFileCursor + 1);
@@ -396,7 +396,7 @@ void cFEMemCard::writeStart()
         void* iface = cBE::getBE()->getInterface(5);
         int profileData = generateSaveProfile__16cBESaveInterfacei(iface, cFEMemCard_mInstance->mPlayerIdx);
         int profileSize = cBESaveInterface::getSaveProfileSize();
-        getFileName__17cMCOverlayManageriPvi(app2, 1, name, 65);
+        getFileName__17cMCOverlayManageriPUsi(app2, 1, name, 65);
         strcpy3((unsigned short*)fmt2, "%s-%s%04d");
         cMCOverlayManager::getProductCode(slot, 0x100);
         sprintf1_59A0(title, fmt2, slot, name, app2->mFileCursor + 1);
@@ -406,7 +406,7 @@ void cFEMemCard::writeStart()
     if (fe->mIsStatusPopupOn == 0 && fe->mAutoSaveOn == 0) {
         fe->mPopupType = 22;
         char* buf = (char*)operator_new(1600, "Temp String", 0x100, 0);
-        GetMessage__17cMCOverlayManagerPv(app, buf, 800);
+        GetMessage__17cMCOverlayManagerPUsi(app, buf, 800);
         cFEMemCard_mInstance->getPopup((unsigned short*)buf, true, true, 0, false, true);
         cFEMemCard_mInstance->mIsStatusPopupOn = 1;
         if (buf != 0) {
@@ -1966,7 +1966,7 @@ bool cFEMemCard::onInputBegin(cUIInput* input)
 //100%
 INCLUDE_ASM("fe/fememcard", displayStatusPopup__10cFEMemCard);
 #ifdef SKIP_ASM
-extern "C" void cMCOverlayManager_GetMessage_2(void*, unsigned short*, int) __asm__("GetMessage__17cMCOverlayManagerPv");
+extern "C" void cMCOverlayManager_GetMessage_2(void*, unsigned short*, int) __asm__("GetMessage__17cMCOverlayManagerPUsi");
 
 /**
  * Opens the memory-card status popup (popup 22) with the manager's current message and no buttons.
@@ -2249,7 +2249,7 @@ bool cFEMemCard::onLoseTransition()
 INCLUDE_ASM("fe/fememcard", triggerArrowPulse__10cFEMemCardPCcT1);
 #ifdef SKIP_ASM
 // GetHashValue32 takes a char* but only reads the string (the calls below cast the const away).
-extern "C" void playAnimation__8cUIThingPvUcUs(void* obj, void* anim, int a, int b, int c);
+extern "C" void playAnimation__8cUIThingP12cUIAnimationUcUsb(void* obj, void* anim, int a, int b, int c);
 
 /**
  * Plays an animation on a named widget of the memory-card screen.
@@ -2268,7 +2268,7 @@ void cFEMemCard::triggerArrowPulse(const char* objName, const char* animName)
         cUIAnimationBank* bank = &mpEngine->mAnimBank;
         void* anim = bank->getAnimationByHashName(GetHashValue32(animName));
         if (anim != 0) {
-            playAnimation__8cUIThingPvUcUs(obj, anim, 3, 0, 1);
+            playAnimation__8cUIThingP12cUIAnimationUcUsb(obj, anim, 3, 0, 1);
         }
     }
 }

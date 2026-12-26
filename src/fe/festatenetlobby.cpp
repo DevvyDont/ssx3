@@ -862,7 +862,7 @@ INCLUDE_ASM("fe/festatenetlobby", onRoomPasswordPopupEvent__17cFEStateLobbyMenuP
  *
  * On kONSCREENPOPUPOPTION0 it runs cFEStateNet::onPopupEvent and opens the keyboard (cFEStateNet::openKeyboardWithLabelID) titled
  * "kT_POPUP231EnterPassword", starting empty, keyboard id 8, at most 63 characters, with key 53 excluded from both key
- * sets (cKeyboardPopup_setIncludeKey). cFEStateLobbyMenu::handleKeyboardText picks up the result. Other events only run
+ * sets (cKeyboardPopup::setIncludeKey). cFEStateLobbyMenu::handleKeyboardText picks up the result. Other events only run
  * cFEStateNet::onPopupEvent.
  *
  * @param popup  the popup that sent the event

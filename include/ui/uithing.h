@@ -168,7 +168,8 @@ struct cUIThing : public cListNode {
     // Methods bound to their retail symbols by asm labels.
     // callers pass 3-float positions and sizes (mPosition / mSize copies); only x and y are used
     void applyPivot(t3Vector* pos, const t3Vector& size);
-    void playAnimation(void* anim, unsigned char mode, unsigned short frameNum);
+    void playAnimation(void* anim, unsigned char mode, unsigned short frameNum)
+        __asm__("playAnimation__8cUIThingP12cUIAnimationUcUsb");
     void deleteAnimation();
     void setFrameByPercent(float fraction);
     int isLastAnimFrame();

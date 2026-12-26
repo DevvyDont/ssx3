@@ -460,13 +460,13 @@ void cScreenPopup::onDestroyScreen()
 INCLUDE_ASM("fe/fepopup", onGainFocus__12cScreenPopupP8cUIState);
 #ifdef SKIP_ASM
 extern "C" void SetTextObjectsAlpha__12cScreenPopupf(cScreenPopup* self, float t);
-extern "C" void cScreenPopup_setPrivateDefaultOption(cScreenPopup* self, cUIMenu* menu, int idx, int max);
+extern "C" void setPrivateDefaultOption__12cScreenPopupP7cUIMenuii(cScreenPopup* self, cUIMenu* menu, int idx, int max);
 
 /**
  * Re-activates the popup's menu when the popup gets the focus back.
  *
  * Only when mpMenu exists: sets the text alpha to 1 (cScreenPopup::SetTextObjectsAlpha()), calls the menu's
- * setStatic(0) (slot 8), selects the default option with cScreenPopup_setPrivateDefaultOption(), calls the menu's
+ * setStatic(0) (slot 8), selects the default option with cScreenPopup::setPrivateDefaultOption(), calls the menu's
  * setFocus(1) (slot 7), then recolours the entries through its own onWidgetMenu (slot 20) with message 5.
  */
 void cScreenPopup::onGainFocus(cUIState*)
@@ -494,7 +494,7 @@ INCLUDE_ASM("fe/fepopup", onGainTransition__12cScreenPopupb);
 #ifdef SKIP_ASM
 struct cUIScreen;
 extern "C" void initScreenPopup__12cScreenPopupP10cPopupInfo(cScreenPopup* self, cPopupInfo* p);
-extern "C" void cScreenPopup_scaleBackground(cScreenPopup* self, t3Vector* color);
+extern "C" void scaleBackground__12cScreenPopupG8t3Vector(cScreenPopup* self, t3Vector* color);
 
 /**
  * Runs the popup's opening transition: lays the popup out, then grows the blue background frame by frame.
@@ -756,7 +756,7 @@ void cScreenPopup::FillObjectPointers()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", setupBackgroundType__12cScreenPopup);
+INCLUDE_ASM("fe/fepopup", setupBackgroundType__12cScreenPopupi);
 #ifdef SKIP_ASM
 extern "C" void hideWidgetSafe__12cScreenPopupP8cUIThing(cScreenPopup* self, cUIThing* obj);
 extern "C" void showWidgetSafe__12cScreenPopupP8cUIThing(cScreenPopup* self, cUIThing* obj);
@@ -900,7 +900,7 @@ extern "C" void adjustMenuPosition__12cScreenPopup(cScreenPopup* self);
 extern "C" void adjustButtonPosition__12cScreenPopup(cScreenPopup* self);
 extern "C" void handlePostPending__12cScreenPopupP10cPopupInfo(cScreenPopup* self, cPopupInfo* a1);
 extern "C" void adjustLayer__12cScreenPopupi(cScreenPopup* self, int layerOffset);
-extern "C" void setupBackgroundType__12cScreenPopup(void* self, int v);
+extern "C" void setupBackgroundType__12cScreenPopupi(void* self, int v);
 extern "C" void centerPopup__12cScreenPopup(cScreenPopup* self);
 extern "C" void FillTextEntryBox__12cScreenPopup(cScreenPopup* self);
 extern "C" void checkAndFixTextEntry__12cScreenPopupP7cUITextPCc(cScreenPopup* self, cUIText* text, const char* str);
@@ -951,7 +951,7 @@ void cScreenPopup::initScreenPopup(cPopupInfo* info)
         adjustLayer(layerOffset);
     int bgType = info->meBackgroundType;
     meBackgroundType = bgType;
-    setupBackgroundType__12cScreenPopup(this, bgType);
+    setupBackgroundType__12cScreenPopupi(this, bgType);
     miDefaultOption = info->miDefaultOption;
     miMaxChars = info->miMaxChars;
     centerPopup();
@@ -1208,7 +1208,7 @@ void cScreenPopup::FillOptions(cPopupInfo* infop)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cScreenPopup_setPrivateDefaultOption);
+INCLUDE_ASM("fe/fepopup", setPrivateDefaultOption__12cScreenPopupP7cUIMenuii);
 #ifdef SKIP_ASM
 /**
  * Selects the menu entry one past an option index, clamped to the valid range.
@@ -1278,7 +1278,7 @@ void cScreenPopup::determineAndSetScaling(t3Vector pos)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cScreenPopup_scaleBackground);
+INCLUDE_ASM("fe/fepopup", scaleBackground__12cScreenPopupG8t3Vector);
 #ifdef SKIP_ASM
 /**
  * Applies a scale to the background shapes of the popup's current background type.
@@ -1756,7 +1756,7 @@ void cScreenPopup::getStringSize1(cUIText* text, const char* str, tRect* out)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", getStringSize2__12cScreenPopupP7cUITextPCcP5tRect);
+INCLUDE_ASM("fe/fepopup", getStringSize2__12cScreenPopupP7cUITextPCUsP5tRect);
 #ifdef SKIP_ASM
 /**
  * Measures a unicode string as a text widget would draw it, including the line height.
@@ -3002,7 +3002,7 @@ void cBuyPopupInfo::clear()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cBuyPopupInfo_initBuySongByCredit);
+INCLUDE_ASM("fe/fepopup", initBuySongByCredit__13cBuyPopupInfoPCci);
 #ifdef SKIP_ASM
 /**
  * Fills a buy popup's info for getting a song with a credit.
@@ -3029,13 +3029,13 @@ void cBuyPopupInfo::initBuySongByCredit(int song, int credit)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cBuyPopupInfo_initBuySong);
+INCLUDE_ASM("fe/fepopup", initBuySong__13cBuyPopupInfoPCcii);
 #ifdef SKIP_ASM
 /**
  * Fills a buy popup's info for buying a song with cash.
  *
  * Stores the price, the cash and -1 in the first three words (the third is the credit count that
- * cBuyPopupInfo_initBuySongByCredit() sets), the song title as an ASCII element, and the text ids "kT_OVRSong"
+ * cBuyPopupInfo::initBuySongByCredit() sets), the song title as an ASCII element, and the text ids "kT_OVRSong"
  * and "kT_16BuyMusicTrack" as two ID elements.
  *
  * @param songName  song title (an ASCII string pointer)
@@ -3060,7 +3060,7 @@ void cBuyPopupInfo::initBuySong(int songName, int cost, int money)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cBuyPopupInfo_initBuyReward);
+INCLUDE_ASM("fe/fepopup", initBuyReward__13cBuyPopupInfoiPCcii);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -3078,7 +3078,7 @@ INCLUDE_ASM("fe/fepopup", cBuyPopupInfo_initBuyReward);
  * @param cost    the price
  * @param money    the player's cash
  */
-extern "C" void cBuyPopupInfo_initBuyReward(int* desc, int kind, int rewardName, int cost, int money)
+extern "C" void initBuyReward__13cBuyPopupInfoiPCcii(int* desc, int kind, int rewardName, int cost, int money)
 {
     desc[4] = rewardName;
     desc[3] = ePopupStringType_Ascii;
@@ -3117,12 +3117,12 @@ extern "C" void cBuyPopupInfo_initBuyReward(int* desc, int kind, int rewardName,
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", initBuyBolt__13cBuyPopupInfoiii);
+INCLUDE_ASM("fe/fepopup", initBuyBolt__13cBuyPopupInfoPCcii);
 #ifdef SKIP_ASM
 /**
  * Fills a buy popup's info for buying an equipment item.
  *
- * Same layout as cBuyPopupInfo_initBuySong(): the price, the cash and -1 (no credits), the item's name as an
+ * Same layout as cBuyPopupInfo::initBuySong(): the price, the cash and -1 (no credits), the item's name as an
  * ASCII element, and the text ids "kT_CMNItemColon" and "kT_OVRCMNBuyItem" as two ID elements.
  *
  * @param boltName  item name (an ASCII string pointer; the equipment-detail state passes the item's word at 0x14)
@@ -3305,7 +3305,7 @@ void cUIStateBuyPopup::onWidgetEvent(cUIThing* item, unsigned int event)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", initBuyTrick__16cUIStateBuyPopupiii);
+INCLUDE_ASM("fe/fepopup", initBuyTrick__16cUIStateBuyPopupPCcii);
 #ifdef SKIP_ASM
 /**
  * Fills the buy popup's info for buying an uber trick.
@@ -3334,7 +3334,7 @@ void cUIStateBuyPopup::initBuyTrick(int trick, int cost, int money)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", initBuyAttributes__16cUIStateBuyPopupiii);
+INCLUDE_ASM("fe/fepopup", initBuyAttributes__16cUIStateBuyPopupPCcii);
 #ifdef SKIP_ASM
 /**
  * Sets up the buy popup for buying attribute points.
@@ -3571,7 +3571,7 @@ int cKeyboardPopup::handleEvent(int msg, void* pParam)
 //100%
 INCLUDE_ASM("fe/fepopup", setInputText__14cKeyboardPopupPCc);
 #ifdef SKIP_ASM
-extern "C" void cKeyboardPopup_setIncludeKey(cKeyboardPopup* self, int i, int v, int mode);
+extern "C" void setIncludeKey__14cKeyboardPopupii13eKeyStateType(cKeyboardPopup* self, int i, int v, int mode);
 extern "C" void redrawScreen__14cKeyboardPopup(cKeyboardPopup* self);
 extern "C" void updateEdit__14cKeyboardPopupb(cKeyboardPopup* self, bool a1);
 
@@ -3618,7 +3618,7 @@ INCLUDE_ASM("fe/fepopup", kbMoveLeft__14cKeyboardPopupb);
  * The case (caps XOR shift; keys 15-26 use !shift) decides which key set a refused key falls back to. With @p bControllerInput
  * set it saves miCurrentKey in miLastKey and sets meLastDirection to eMovementDirection_Left; if the previous move was
  * eMovementDirection_Right it simply returns to miLastKey's old value. Otherwise column 0 wraps to 13, '*' (blank) keys
- * of cKeyboardPopup::m_KeyValues are skipped leftwards, and a key cKeyboardPopup_allowSelection refuses is passed over
+ * of cKeyboardPopup::m_KeyValues are skipped leftwards, and a key cKeyboardPopup::allowSelection refuses is passed over
  * by moving again (with @p bControllerInput 0), setting meSkipState to the other case (eKeyStateType_Both when allowed)
  * when the key exists in it.
  *
@@ -4206,13 +4206,13 @@ bool cKeyboardPopup::handleMovementDownToLast(int bUseReg)
 //100%
 INCLUDE_ASM("fe/fepopup", skipRowToTop__14cKeyboardPopup);
 #ifdef SKIP_ASM
-extern "C" int cKeyboardPopup_allowSelection(cKeyboardPopup*, int, int);
+extern "C" int allowSelection__14cKeyboardPopupiPi(cKeyboardPopup*, int, int);
 
 /**
  * Moves the on-screen keyboard cursor four rows up, then down a row at a time to the first selectable key.
  *
  * The keyboard is 6 rows of 14 keys: the search starts at miCurrentKey - 56 and adds 14 until
- * cKeyboardPopup_allowSelection() accepts the key, with no bound check. The move-down handlers call it when
+ * cKeyboardPopup::allowSelection() accepts the key, with no bound check. The move-down handlers call it when
  * moving down from the two bottom rows, so it probably wraps the cursor back to the top.
  */
 void cKeyboardPopup::skipRowToTop()
@@ -4253,7 +4253,7 @@ void cKeyboardPopup::skipRowToBottom(int start)
 INCLUDE_ASM("fe/fepopup", moveUpRows__14cKeyboardPopup);
 #ifdef SKIP_ASM
 /**
- * Moves the cursor up 14 keys at a time until cKeyboardPopup_allowSelection accepts the key.
+ * Moves the cursor up 14 keys at a time until cKeyboardPopup::allowSelection accepts the key.
  */
 void cKeyboardPopup::moveUpRows()
 {
@@ -4271,7 +4271,7 @@ INCLUDE_ASM("fe/fepopup", moveDownRows__14cKeyboardPopup);
 /**
  * Moves the on-screen keyboard cursor down to the next selectable key in the same column.
  *
- * Adds 14 (one row) to miCurrentKey until cKeyboardPopup_allowSelection() accepts the key, with no bound check.
+ * Adds 14 (one row) to miCurrentKey until cKeyboardPopup::allowSelection() accepts the key, with no bound check.
  */
 void cKeyboardPopup::moveDownRows()
 {
@@ -4487,7 +4487,7 @@ INCLUDE_ASM("fe/fepopup", updateToAscii__14cKeyboardPopupi);
  *
  * '`' selects eKeyboard_TILDA. Otherwise the first of the eKeyboard_Count keys whose upper
  * (cKeyboardPopup::m_KeyValues) or lower (cKeyboardPopup::m_AltValues) character matches is taken, skipping '*' keys
- * and keys that are '@' in both tables; it becomes miCurrentKey when cKeyboardPopup_allowSelection allows it.
+ * and keys that are '@' in both tables; it becomes miCurrentKey when cKeyboardPopup::allowSelection allows it.
  *
  * @param value  the character (On Tour char c)
  * @return true when a key was selected, else false
@@ -5096,7 +5096,7 @@ extern char gtNotStatic_view[] __asm__("gtNotStatic");
  *
  * Special keys get their labels from cKeyboardPopup::SetNameForKey(); character keys show the upper or lower
  * character (caps xor shift; keys 15-26 follow shift alone) and are coloured by
- * cKeyboardPopup_allowSelection(). Cursor objects of keys 0-13 are hidden in the compact layout (meType 1).
+ * cKeyboardPopup::allowSelection(). Cursor objects of keys 0-13 are hidden in the compact layout (meType 1).
  * The current key's cursor gets the highlight colour gtSelectedKey. Does nothing without a screen.
  */
 void cKeyboardPopup::redrawScreen()
@@ -5185,7 +5185,7 @@ static inline void SetVisible_1CD9B8(cUIText* text, int on)
 /**
  * Sets the label text and colour of one on-screen keyboard key.
  *
- * Colours the label by whether cKeyboardPopup_allowSelection() accepts the key (caps lock and shift always use
+ * Colours the label by whether cKeyboardPopup::allowSelection() accepts the key (caps lock and shift always use
  * the selectable colour). Special keys get localised names: escape, backspace, tab, caps lock, enter, shift, clear
  * and space; eKeyboard_Q1..Q10 read "Q1" to "Q10". The escape key and the quick keys are hidden on the compact
  * keyboard (eKeyboardType_Compact). Other keys only get the colour; a null @p text does nothing.
@@ -5439,7 +5439,7 @@ extern "C" void setIncludeQuickKeyRow__14cKeyboardPopupb(cKeyboardPopup* self, b
  *
  * Excludes the blank keys ('*' in cKeyboardPopup::m_KeyValues), tab, backslash and the up and down arrows; space is
  * included only when the edit string is not empty and mbDisableForFirst is set; every other key is included
- * (cKeyboardPopup_setIncludeKey(key, on, eKeyStateType_Both)). Ends with cKeyboardPopup::setIncludeQuickKeyRow(self,
+ * (cKeyboardPopup::setIncludeKey(key, on, eKeyStateType_Both)). Ends with cKeyboardPopup::setIncludeQuickKeyRow(self,
  * 0).
  */
 void cKeyboardPopup::fillSelectableKeys()
@@ -5464,7 +5464,7 @@ void cKeyboardPopup::fillSelectableKeys()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cKeyboardPopup_setIncludeKey);
+INCLUDE_ASM("fe/fepopup", setIncludeKey__14cKeyboardPopupii13eKeyStateType);
 #ifdef SKIP_ASM
 /**
  * Sets whether a key can be selected, in the regular set, the alternate set or both.
@@ -5490,7 +5490,7 @@ INCLUDE_ASM("fe/fepopup", setDisableShiftNumbers__14cKeyboardPopupb);
 /**
  * Enables or disables the shifted number keys of the keyboard popup.
  *
- * For keys 15..24 (the number row) calls cKeyboardPopup_setIncludeKey(key, !on, 1), changing only the alternate key set
+ * For keys 15..24 (the number row) calls cKeyboardPopup::setIncludeKey(key, !on, 1), changing only the alternate key set
  * (mbAlternate).
  *
  * @param on  nonzero to disable the keys in the alternate set, 0 to enable them
@@ -5510,7 +5510,7 @@ INCLUDE_ASM("fe/fepopup", setIncludeQuickKeyRow__14cKeyboardPopupb);
 /**
  * Includes or excludes the keyboard popup's quick-key row.
  *
- * For keys 0..13 calls cKeyboardPopup_setIncludeKey(key, @p included, 2), in both key sets.
+ * For keys 0..13 calls cKeyboardPopup::setIncludeKey(key, @p included, 2), in both key sets.
  * cKeyboardPopup::fillSelectableKeys ends with a call that excludes them.
  *
  * @param included  nonzero to make the keys selectable
@@ -5549,7 +5549,7 @@ INCLUDE_ASM("fe/fepopup", checkAndFixConflict__14cKeyboardPopup);
 /**
  * Moves the keyboard cursor off its key when that key cannot be selected in the current caps/shift state.
  *
- * When cKeyboardPopup_allowSelection() rejects miCurrentKey, calls cKeyboardPopup::kbMoveDown(self, 0).
+ * When cKeyboardPopup::allowSelection() rejects miCurrentKey, calls cKeyboardPopup::kbMoveDown(self, 0).
  * cKeyboardPopup::redrawScreen() calls it while redrawing the keys.
  */
 void cKeyboardPopup::checkAndFixConflict()
@@ -5561,7 +5561,7 @@ void cKeyboardPopup::checkAndFixConflict()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cKeyboardPopup_allowSelection);
+INCLUDE_ASM("fe/fepopup", allowSelection__14cKeyboardPopupiPi);
 #ifdef SKIP_ASM
 /**
  * Tells whether a keyboard key can be selected in the current caps lock and shift state.

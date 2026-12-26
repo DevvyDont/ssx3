@@ -2878,7 +2878,7 @@ void cFEStateOptionsDeviceSelect::updateDone()
 //100%
 INCLUDE_ASM("fe/festateoptions", displayStatus__27cFEStateOptionsDeviceSelect);
 #ifdef SKIP_ASM
-extern "C" void GetDeviceDisplayString__17cMCOverlayManageriPc(void* mgr, int dev, unsigned short* buf, int n);
+extern "C" void GetDeviceDisplayString__17cMCOverlayManageriPUsi(void* mgr, int dev, unsigned short* buf, int n);
 
 
 /**
@@ -2917,7 +2917,7 @@ void cFEStateOptionsDeviceSelect::displayStatus()
         cUIText* pText;
         int bIsNewSet;
         setMenuHighlight();
-        GetDeviceDisplayString__17cMCOverlayManageriPc(pMC, pMC->mSelectedDevice, ustrDisplay, 800);
+        GetDeviceDisplayString__17cMCOverlayManageriPUsi(pMC, pMC->mSelectedDevice, ustrDisplay, 800);
         ((cUIText*)mpScreen->getObjectByHashName(
                 GetHashValue32("Memory card text")))->setUnicodeStringWrap(ustrDisplay);
         mLastSelectedDevice = pMC->mSelectedDevice;

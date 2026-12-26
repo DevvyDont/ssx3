@@ -1147,7 +1147,7 @@ void cFEStateRewardGalleryBase::showReward(int rIndex)
 INCLUDE_ASM("fe/festaterewards", showBuyPopup__25cFEStateRewardGalleryBasei);
 #ifdef SKIP_ASM
 void cBuyPopupInfo_initBuyReward_view(void* self, int type, const char* name, int cost,
-                                      int money) __asm__("cBuyPopupInfo_initBuyReward");
+                                      int money) __asm__("initBuyReward__13cBuyPopupInfoiPCcii");
 
 /**
  * Opens the buy popup for a reward: a 0x70-byte cUIStateBuyPopup holding the reward's name and cost and the player's
@@ -1156,7 +1156,7 @@ void cBuyPopupInfo_initBuyReward_view(void* self, int type, const char* name, in
  * Vtable slot 32 of the gallery vtables; cFEStateRewardGalleryBase::onInputBegin calls it with the reward index. The
  * reward comes from getReward (slot 34, the per-gallery reward getter). The popup is built by
  * cUIStateBuyPopup::cUIStateBuyPopup() (the engine, this gallery as parent, mUserNum);
- * cBuyPopupInfo_initBuyReward() fills its mInfo (+0x48) with the reward type (+0x4C), the reward's name (slot 37), its cost (slot 35)
+ * cBuyPopupInfo::initBuyReward() fills its mInfo (+0x48) with the reward type (+0x4C), the reward's name (slot 37), its cost (slot 35)
  * and the cash (+0x54); cUIStateStack::pushPopup() pushes it on the engine's state stack (mpEngine + 0x18).
  *
  * @param rIndex  the reward index
