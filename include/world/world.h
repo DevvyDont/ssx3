@@ -92,6 +92,6 @@ CHECK_OFFSET(cWorld, m_pSphTrees, 0x10);
 CHECK_OFFSET(cWorld, m_pPolyModels, 0x14);
 CHECK_SIZE(cWorld, 0x18);
 
-extern "C" int isValidMap(const char* path, int n, tWorldSectionScan* names);
+extern "C" bool isValidMap(const char* path, int n, tWorldSectionScan* names);
 
 #endif /* WORLD_WORLD_H */

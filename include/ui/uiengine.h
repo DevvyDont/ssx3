@@ -49,6 +49,8 @@ struct cUIEngine {
                                            //      elements, count (0x58..0x68, zeroed by the ctor), mpEngine (0x6C = this,
                                            //      [R]); [U] cUITextureBank::getElementByHashname(&mTextureBank, ...)
 
+    cTextureElement* getElement(unsigned int id) { return mTextureBank.getElementByHashname(id); }      // [O]
+    cUIFontInterface* getFontInterface() const { return mpFontInterface; }                             // [O]
     void setFontInterface(cUIFontInterface* pFontInterface) { mpFontInterface = pFontInterface; }
     void setInput(cUIInput* pInput) { mpInput = pInput; }
     void setLocaleInterface(cUILocaleInterface* pLocale) { mpLocaleInterface = pLocale; }

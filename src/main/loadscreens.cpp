@@ -228,7 +228,7 @@ static inline float Clamp231D60(float v, float lo, float hi)
  *
  * Does nothing and returns false while the timer (+0x4) is 0 or less. Otherwise pushes a copy of the draw state, resets
  * it to sDrawState::s_defaultDrawState, sets the full-screen viewport and the identity matrix and the blend bits, draws
- * a quad from (-1, -1) to (1, 1) with colour {alpha, 0, 0, 0} through c2DRender_drawRect4 (G2D), and pops the draw
+ * a quad from (-1, -1) to (1, 1) with colour {alpha, 0, 0, 0} through c2DRender::drawRect (G2D), and pops the draw
  * state. cGame::render, cRealFE::render, cDebugFE::render and cFELoadScreen::render call it.
  *
  * @return true once the fade is fully opaque (alpha >= 1)
@@ -247,18 +247,7 @@ bool cFadeScreen::drawFade()
     GrMan->m_pCurrentDrawState->m_bitGroups[1] &= ~0x300000;
     GrMan->m_pCurrentDrawState->m_bitGroups[1] &= ~0xFF000;
     float alpha = Clamp231D60(FadeTimer * 5.0f, 0.0f, 1.0f);
-    float minCorner[2];
-    float maxCorner[2];
-    float col[4];
-    minCorner[0] = -1.0f;
-    minCorner[1] = -1.0f;
-    maxCorner[0] = 1.0f;
-    maxCorner[1] = 1.0f;
-    col[0] = alpha;
-    col[1] = 0.0f;
-    col[2] = 0.0f;
-    col[3] = 0.0f;
-    G2D->drawRect4(minCorner, maxCorner, col, 0.0f);
+    G2D->drawRect(t2Vector(-1.0f, -1.0f), t2Vector(1.0f, 1.0f), tARGB(alpha, 0.0f, 0.0f, 0.0f), 0.0f);
     GrMan->m_pCurrentDrawState--;
     return alpha >= 1.0f;
     }

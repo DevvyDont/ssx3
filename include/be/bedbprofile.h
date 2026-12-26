@@ -24,6 +24,7 @@
 
 #include "common.h"
 #include "layout.h"
+#include "bool32.h"
 #include "bx/memory.h"
 
 // [O] struct tBEProfileCollectBits (0xC): one location's collectibles.
@@ -317,7 +318,7 @@ enum eBECharacters {
 
 
 struct cBECharProfileDB {
-    int bFirstTimeWorldCircuit;     // 0x000 [O] (bool; a word) - first data member after On Tour's strProfileName;
+    bool32 bFirstTimeWorldCircuit;  // 0x000 [O] (bool; a word) - first data member after On Tour's strProfileName;
                                     //       [R] init: 1
     tBEProfileCollectBits mCollectibles[23]; // 0x004 [O] mCollectibles[1][23]; [R] init clears 23; [U] beintmission's
                                     //       views (records of 12 bytes) read cTotalCollected per location

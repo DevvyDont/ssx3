@@ -337,4 +337,31 @@ extern tBESectionDB cBELibrary_sectionDB[];     // [O] cBELibrary::sectionDB; [R
 extern unsigned int uiAI[][7];
 extern void* cBENewRaceInterface_vtbl[16];
 
+inline int cBENewRaceInterface::getNumberHumans() {
+    return cBENewRaceInterface_newRace.iNumberHumans;
+}
+inline int cBENewRaceInterface::getAIRiders_Num() {
+    return cBENewRaceInterface_newRace.iNumberAI;
+}
+inline int cBENewRaceInterface::getGameMode() {
+    return cBENewRaceInterface_newRace.cGameMode;
+}
+inline int cBENewRaceInterface::getGameEvent() {
+    return cBENewRaceInterface_newRace.cGameEvent;
+}
+inline int cBENewRaceInterface::getGamePath() {
+    return cBENewRaceInterface_newRace.cGamePath;
+}
+inline void cBENewRaceInterface::setLocationID(int locationIndex)
+{
+    cBENewRaceInterface_newRace.iLocationIdx = locationIndex;
+    cBENewRaceInterface::bIsBamLocation = 1;
+}
+inline int cBENewRaceInterface::isDebugBAMLocation() {
+    return cBENewRaceInterface::bIsBamLocation;
+}
+inline void cBENewRaceInterface::setDebugNonBAMLocation() {
+    cBENewRaceInterface::bIsBamLocation = 0;
+}
+
 #endif /* BE_BEINTNEWRACE_H */

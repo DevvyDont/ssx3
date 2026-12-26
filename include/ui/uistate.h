@@ -1,5 +1,6 @@
 #ifndef UI_UISTATE_H
 #define UI_UISTATE_H
+#pragma interface
 
 // cUIState: one state (page/popup) of the UI state machine. The UI engine owns a cUIStateStack of them; each state
 // owns a cList of cUIScreens (cUIState::addScreen, cUIEngine_addScreenByHashName). The FE and in-game states
@@ -241,6 +242,8 @@ struct cUIState : public cListNode {
     void setUserNum(char userNum);
     signed char getUserNum() const;
 };
+
+inline cUIEngine* cUIState::getEngine() { return mpEngine; }
 
 CHECK_SIZE(tAttrState, 0x2);
 CHECK_SIZE(tAttrStateWord, 0x4);

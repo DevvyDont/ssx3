@@ -91,14 +91,10 @@ cUVScrollModifier::cUVScrollModifier(cBxReplayFrame* stream)
 //100%
 INCLUDE_ASM("object/uvscrollmodifier", update__17cUVScrollModifier);
 #ifdef SKIP_ASM
-// t2Vector arithmetic as update uses it (EA's t2Vector operators; the math header declares none).
+// t2Vector arithmetic as update uses it (the math header has the others).
 static inline t2Vector operator-(const t2Vector& v)
 {
     return t2Vector(-v.x, -v.y);
-}
-static inline t2Vector operator*(const t2Vector& v, float s)
-{
-    return t2Vector(v.x * s, v.y * s);
 }
 
 /**

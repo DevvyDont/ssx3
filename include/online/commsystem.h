@@ -77,6 +77,14 @@ struct cCommSystem {
     void update();
     void closeChannel(int channelIndex);
     bool isChannelOpen(int channelIndex);
+    // The network connection's state (names ours).
+    bool isNetConnIdle() const { return mNetConnState == kNetConn_Idle; }
+    bool isNetConnBusy() const
+    {
+        return mNetConnState == kNetConn_Starting || mNetConnState == kNetConn_WaitingForAddress;
+    }
+    bool isNetConnConnected() const { return mNetConnState == kNetConn_Connected; }
+
     int isChannelConnected(int channelIndex) const;
     float getLatency(int channelIndex) const;
     int readPacket(int channelIndex, void *data, int maxSize);
@@ -121,7 +129,8 @@ CHECK_SIZE(cCommSystem, 0x34);
 extern cCommSystem* cCommSystem_mCommSystem;
 extern int cCommSystem_mNumNetConn;
 
-extern "C" int cCommSystem_netConnQuery(void* commSystem, int listParam);
+extern "C" int cCommSystem_netConnQuery(void* commSystem, const char* listParam);
 extern "C" void cCommSystem_construct();
+extern "C" int cCommSystem_openDSockChannel(void* comm, const char* addr, unsigned short port, int host);
 
 #endif /* ONLINE_COMMSYSTEM_H */

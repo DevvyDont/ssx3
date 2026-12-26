@@ -17,6 +17,7 @@
 
 #include "layout.h"
 #include "bx/math3d.h"
+#include "render/argb.h"
 
 // EA's RGB colour (On Tour struct tRGB {float R, G, B;}, 0xC bytes, 4-aligned; retail copies it with ldl/ldr + lw).
 // PORT/TODO: belongs in a render/bx header once a second class needs it.
@@ -26,6 +27,7 @@ struct tRGB {
     float B;                                    // 0x8 [O]
 
     tRGB() {}
+    tRGB(const tARGB& colour) { R = colour.R; G = colour.G; B = colour.B; }
     tRGB(float red, float green, float blue) { R = red; G = green; B = blue; }
 
     static char kBlack[] __asm__("tRGB_kBlack");

@@ -28,7 +28,9 @@ enum eInputStates {
     kIS_Trick1 = 31, kIS_Trick2 = 32, kIS_Trick3 = 33, kIS_Trick4 = 34, kIS_Trick5 = 35, kIS_Trick6 = 36,
     kIS_Trick7 = 37, kIS_Trick8 = 38, kIS_Trick9 = 39, kIS_Trick10 = 40, kIS_Trick11 = 41, kIS_Trick12 = 42,
     kIS_Trick13 = 43, kIS_Trick14 = 44, kIS_Trick15 = 45, kIS_ResetPath = 46,
-    kIS_MenuButton = 60
+    kIS_MenuButton = 60,
+    kIS_MenuKey = 61,           // [O] its value is a tMenuKeys (util/menusys.h)
+    kIS_FEAdvance = 101         // (ours: On Tour's cInput::getFEAdvanceState)
 };
 
 struct cInput {

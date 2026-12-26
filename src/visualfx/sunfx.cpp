@@ -152,21 +152,6 @@ void cSunHalo::InitLens()
 //100%
 INCLUDE_ASM("visualfx/sunfx", RenderLens__8cSunHalo);
 #ifdef SKIP_ASM
-static inline t2Vector operator-(const t2Vector& a, const t2Vector& b)
-{
-    return t2Vector(a.x - b.x, a.y - b.y);
-}
-
-static inline t2Vector operator+(const t2Vector& a, const t2Vector& b)
-{
-    return t2Vector(a.x + b.x, a.y + b.y);
-}
-
-static inline t2Vector operator*(const t2Vector& a, float s)
-{
-    return t2Vector(a.x * s, a.y * s);
-}
-
 // t4Vector with a by-reference float constructor (ctor only), for the sprite positions.
 struct t4VectorRef : t4Vector {
     t4VectorRef(const float& ax, const float& ay, const float& az, const float& aw)

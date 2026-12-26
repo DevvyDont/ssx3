@@ -172,5 +172,6 @@ extern "C" void resetRadarRiders();
 extern "C" void setRadarCourseData(sRadarHeader* data);
 extern "C" void setRadarRiderResetFlag(int riderIndex);
 extern "C" void updateRadarRider(int i);
+extern "C" void updateRadarRiders();
 
 #endif /* FE_HUDRADAR_H */

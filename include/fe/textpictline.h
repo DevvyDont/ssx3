@@ -68,14 +68,14 @@ CHECK_SIZE(tTextPictLine, 0x14C);
 // element of gTextPictDB[8] that splitTextPictLine searches; [R] retail's splitTextPictLine walks the 0x24-stride table
 // gTextPictDB until a zero ident and compares GetHashValue32(name) with the word at 0x0; [U] split reads the size at
 // 0xC / 0x10 (the segment's width, the line height), drawTextPictLine the texture at 0x8 and the UVs at 0x14 .. 0x20
-// (src/fe/ovstatehud.cpp views sIcon_1E92A8 / sHudImg_E95A0). The t2vect members are float[2], as fontScaleBase above.
+// (src/fe/ovstatehud.cpp views sIcon_1E92A8 / sHudImg_E95A0).
 struct tHUDPictureDB {
     unsigned int ident;              // 0x000 [O]; [U] the name's hash (GetHashValue32); 0 ends the table
     unsigned int texHashID;          // 0x004 [O]
     int texID;                       // 0x008 [O]; [U] drawTextPictLine's texture
-    float size[2];                   // 0x00C [O] t2vect size; [U] split: width (lwc1 0xC), height (lwc1 0x10)
-    float uv0[2];                    // 0x014 [O] t2vect; [U] drawTextPictLine
-    float uv1[2];                    // 0x01C [O] t2vect; [U] drawTextPictLine
+    t2Vector size;                   // 0x00C [O]; [U] split: width (lwc1 0xC), height (lwc1 0x10)
+    t2Vector uv0;                    // 0x014 [O]; [U] drawTextPictLine
+    t2Vector uv1;                    // 0x01C [O]; [U] drawTextPictLine
 };
 
 CHECK_OFFSET(tHUDPictureDB, ident, 0x000);

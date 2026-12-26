@@ -237,4 +237,9 @@ RETAIL_VTABLE_ALIAS("_vt$8cUIThing", "cUIThing_vtbl")
 
 extern char cUIThing_vtbl[];
 
+inline int cUIThing::getHashName() const
+{
+    return (mHashName);
+}
+
 #endif /* UI_UITHING_H */

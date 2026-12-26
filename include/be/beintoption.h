@@ -77,6 +77,7 @@ struct cBEOptionInterface : public cBEInterface {
     static void purgeInterface();
     static int getUseAutoLoad();
     static int getLanguage();
+    static tBEOptionDB getOptions();        // the whole block, copied
     static int getSoundMode();
     static int getAudioMix();
     static int getRadioBigVolume();
@@ -128,6 +129,8 @@ struct tBEOptionDB {
     signed char iHzDelta;               // 0x6 [O]; [R] defaultGame 0; the horizontal-offset setter
     char szQuickMessage[10][64];        // 0x7 [O]; [R] setQuickKeyMessage / resetQuickKey: 64-byte entries from +7
 };
+
+inline tBEOptionDB cBEOptionInterface::getOptions() { return mOption; }
 
 // tBEOptionDB::iUseWidescreen's settings (names ours). [U] the game options screen
 // (cFEStateOptionsGame::onCreateScreen) lists kT_CMNOff, kT_19Widescreen169 and kT_19WidescreenAnimorphic in this order

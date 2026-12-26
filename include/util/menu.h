@@ -58,7 +58,7 @@ struct cMenu {
     // Methods bound to their retail symbols by asm labels.
     cMenuItem* getItem(int itemIndex);
     int getNumItems();
-    void addItem(cMenuItem* item, int index);
+    void addItem(cMenuItem* item, int index = -1);
     void remItem(int index);
     cMenuSys* getMenuSys();
     cFont* getFont();
@@ -880,7 +880,7 @@ struct cExpandMenuItem : cMenuItem {
     virtual int onCommand(cMenuItem* item, int arg);
     virtual void onChange(cMenuItem* item);
 
-    void addItem(cMenuItem* item, int index);
+    void addItem(cMenuItem* item, int index = -1);
     void remItem(int index);
     void remAllItems();
     void setTitle(cMenuItem* item);

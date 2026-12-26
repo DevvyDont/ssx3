@@ -44,7 +44,7 @@ struct cOVState_TRANSPORT : public cOVState {
     // cOVState_TRANSPORT's notes on cUIState's fields:
     //   mpEngine: [U] onCreateScreen adds "Map" to it; onWidgetEvent pops its state stack (+0x18)
     //   mAttrState: [U] onWidgetEvent sets mode 7 + the pending-delete bit (lw/sw the word)
-    //   mpScreen: [U] onCreateScreen keeps the "Map" screen here and hands it to cUITemplate_MAP_onCreateScreen
+    //   mpScreen: [U] onCreateScreen keeps the "Map" screen here and hands it to cUITemplate_MAP::onCreateScreen
     // cOVState (fe/ovstate.h, 0x9C)
     // cOVState_TRANSPORT's notes on cOVState's fields:
     //   mOVID: [O] tOVStateEnum; [R] the ctor's id (33 from cOVStateManager_triggerOverlay)

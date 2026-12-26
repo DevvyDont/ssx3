@@ -7387,3 +7387,25 @@ ps2_addr	name	previous	source	evidence
 0043D2D0	gStrTrickNameHandplant	D_0043D2D0	ontour	the same; [3] as in On Tour
 0043D2E0	gStrTrickNamePress	D_0043D2E0	ontour	the same
 0043D320	gStrTrickNameMonster	D_0043D320	ontour	the same; [25] as in On Tour
+004768B0	gHUD1P	D_004768B0	ontour	gHUD1P: the HUD's tHUDDef table for one view
+004773F0	gHUD2P	D_004773F0	ours	the same table for two views (On Tour has only gHUD1P)
+00478078	kGameEventHUDElem	D_00478078	ontour	a word of render flags for each game event
+004C88D8	kGenTexElemID	D_004C88D8	ontour	the hashes mpGenTexElem is looked up by
+004C8940	kAdrenalinElemTexID	D_004C8940	ontour	the hashes mpAdrenalinElem is looked up by
+004A21D0	kpHelpTextUber	D_004A21D0	ontour	the two uber trick hints
+004A21D8	kpHelpTextRecover	D_004A21D8	ontour	the hint for a fall (Square)
+004A21E4	kpTimeDividerColon	D_004A21E4	ours	:
+004A21EC	kpTimeDividerQuote	D_004A21EC	ours	'
+004A4F50	kHelpTextScaleBase	D_004A4F50	ontour	the hint lines' scale
+004A4F58	kSkipTextScaleBase	D_004A4F58	ontour	the skip line's scale
+004A227C	kpBigRadioTitle	D_004A227C	ours	the heading of the radio title's box
+004713A8	kPeak1Paths	D_004713A8	ours	names of ways down on the mountain's map
+00471420	kPeak2Paths	D_00471420	ours	names of ways down on the mountain's map
+00471488	kPeak3Paths	D_00471488	ours	names of ways down on the mountain's map
+004714A0	kPeak1RacePath	D_004714A0	ours	names of ways down on the mountain's map
+004A26A8	kPeak1FreestylePath	D_004A26A8	ours	names of ways down on the mountain's map
+004A26B0	kPeak2RacePath	D_004A26B0	ours	names of ways down on the mountain's map
+004A26B8	kPeak2FreestylePath	D_004A26B8	ours	names of ways down on the mountain's map
+004A26C0	kPeak3RacePath	D_004A26C0	ours	names of ways down on the mountain's map
+004A26C8	kPeak3FreestylePath	D_004A26C8	ours	names of ways down on the mountain's map
+0045CFB8	kNetworkModeNames	D_0045CFB8	ours	the debug front end's network row

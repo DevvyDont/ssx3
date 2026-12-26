@@ -175,7 +175,7 @@ extern "C" void* FILE_loadz(const char* name, int flags);
  * @param names  the names, each with a found flag
  * @return 1 when at least one name was found, else 0
  */
-extern "C" int isValidMap(const char* path, int n, tWorldSectionScan* names)
+extern "C" bool isValidMap(const char* path, int n, tWorldSectionScan* names)
 {
     tStreamDataHeader* data;
     int ret;

@@ -30,6 +30,8 @@
 // The empty default constructor is EA's ([O] On Tour lists tBxVertex::tBxVertex()): [R] retail code that declares a
 // local array of them keeps the empty construction loop (cGraphicsMan::RenderIndexedTriList verts[3],
 // cCircle_TObj::Draw top[80] / bot[80], cWorldPainterMan::render1 quadVerts[5]).
+struct tARGB;
+
 struct tBxVertex {
     float u;                        // 0x00 [O]; [U] drawRect2/3 and drawRotRect2/3 store the UVs; drawRect4 0/1
     float v;                        // 0x04 [O]
@@ -77,7 +79,6 @@ struct t4Vector;
 struct c2DRender {
     // no members ([O] On Tour size 0x1; [R] cMemMan_alloc(1, "2DRender"))
 
-    // Methods bound to their retail symbols by asm labels.
     void drawRect(tBxVertex* verts, float* rect);
     void drawRotRect(tBxVertex* verts, float* rect);
     void drawRect1(tBxVertex* verts, float* rect, float* mat);
@@ -86,7 +87,7 @@ struct c2DRender {
     void drawRotRect2(tBxVertex* vtx, float* rect, float* uv);
     void drawRect3(tBxVertex* vtx, float* rect, float* uv, float* mat);
     void drawRotRect3(tBxVertex* vtx, float* rect, float* uv, float* mat);
-    void drawRect4(float* topLeft, float* bottomRight, float* col, float z) __asm__("c2DRender_drawRect4");
+    void drawRect(const t2Vector& topLeft, const t2Vector& bottomRight, const tARGB& colour, float z);
     void drawLine(t4Vector* start, t4Vector* end, float* col);
 };
 

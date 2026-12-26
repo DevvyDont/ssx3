@@ -1,3 +1,9 @@
+#ifdef SKIP_ASM
+// The inline functions whose copies the HEADER_INCLUDE_ASM lines ask for.
+#pragma implementation "beintnetwork.h"
+#pragma implementation "beintnewrace.h"
+#pragma implementation "beintscore.h"
+#endif
 #include "common.h"
 #include "be/beinterface.h"
 #include "be/beintecon.h"
@@ -179,29 +185,9 @@ int cBENewRaceInterface::getNumberRiders() {
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", getNumberHumans__19cBENewRaceInterface);
-#ifdef SKIP_ASM
-/**
- * Returns the number of human riders in the race being set up: cBENewRaceInterface_newRace.iNumberHumans.
- *
- * @return iNumberHumans
- */
-int cBENewRaceInterface::getNumberHumans() {
-    return cBENewRaceInterface_newRace.iNumberHumans;
-}
-#endif
+HEADER_INCLUDE_ASM("be/all_in_one_be", getNumberHumans__19cBENewRaceInterface);
 //100%
-INCLUDE_ASM("be/all_in_one_be", getAIRiders_Num__19cBENewRaceInterface);
-#ifdef SKIP_ASM
-/**
- * Returns the number of AI riders in the race being set up: cBENewRaceInterface_newRace.iNumberAI.
- *
- * @return iNumberAI
- */
-int cBENewRaceInterface::getAIRiders_Num() {
-    return cBENewRaceInterface_newRace.iNumberAI;
-}
-#endif
+HEADER_INCLUDE_ASM("be/all_in_one_be", getAIRiders_Num__19cBENewRaceInterface);
 //100%
 INCLUDE_ASM("be/all_in_one_be", getNumberMission__19cBENewRaceInterface);
 #ifdef SKIP_ASM
@@ -240,63 +226,13 @@ int cBENewRaceInterface::getRaceTime() {
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", getGameMode__19cBENewRaceInterface);
-#ifdef SKIP_ASM
-/**
- * Returns the race's game mode: the signed byte cBENewRaceInterface_newRace.cGameMode (set by
- * cBENewRaceInterface_setGameMode).
- *
- * @return cGameMode, sign-extended
- */
-int cBENewRaceInterface::getGameMode() {
-    return cBENewRaceInterface_newRace.cGameMode;
-}
-#endif
+HEADER_INCLUDE_ASM("be/all_in_one_be", getGameMode__19cBENewRaceInterface);
 //100%
-INCLUDE_ASM("be/all_in_one_be", getGameEvent__19cBENewRaceInterface);
-#ifdef SKIP_ASM
-/**
- * Returns the race's game event: the signed byte cBENewRaceInterface_newRace.cGameEvent (set by
- * cBENewRaceInterface_setGameEvent).
- *
- * @return cGameEvent, sign-extended
- */
-int cBENewRaceInterface::getGameEvent() {
-    return cBENewRaceInterface_newRace.cGameEvent;
-}
-#endif
+HEADER_INCLUDE_ASM("be/all_in_one_be", getGameEvent__19cBENewRaceInterface);
 //100%
-INCLUDE_ASM("be/all_in_one_be", getGamePath__19cBENewRaceInterface);
-#ifdef SKIP_ASM
-/**
- * Returns the race's game path: the signed byte cBENewRaceInterface_newRace.cGamePath (0, 1, 2 = online; set by
- * cBENewRaceInterface_setGamePath).
- *
- * @return cGamePath, sign-extended
- */
-int cBENewRaceInterface::getGamePath() {
-    return cBENewRaceInterface_newRace.cGamePath;
-}
-#endif
+HEADER_INCLUDE_ASM("be/all_in_one_be", getGamePath__19cBENewRaceInterface);
 //100%
-INCLUDE_ASM("be/all_in_one_be", setLocationID__19cBENewRaceInterfacei);
-#ifdef SKIP_ASM
-/**
- * Sets the race's location: cBENewRaceInterface_newRace.iLocationIdx = @p locationIndex, and sets the flag
- * cBENewRaceInterface::bIsBamLocation to 1.
- *
- * cBENewRaceInterface::bIsBamLocation is read by cBENewRaceInterface::isDebugBAMLocation and cleared by
- * cBENewRaceInterface::setDebugNonBAMLocation (it sits where On Tour keeps
- * cBENewRaceInterface::bIsBamLocation). @p self is unused.
- *
- * @param locationIndex  the location index
- */
-void cBENewRaceInterface::setLocationID(int locationIndex)
-{
-    cBENewRaceInterface_newRace.iLocationIdx = locationIndex;
-    cBENewRaceInterface::bIsBamLocation = 1;
-}
-#endif
+HEADER_INCLUDE_ASM("be/all_in_one_be", setLocationID__19cBENewRaceInterfacei);
 //100%
 INCLUDE_ASM("be/all_in_one_be", setNextLocationID__19cBENewRaceInterfacei);
 #ifdef SKIP_ASM
@@ -323,29 +259,9 @@ int cBENewRaceInterface::getNextLocationID() {
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", isDebugBAMLocation__19cBENewRaceInterface);
-#ifdef SKIP_ASM
-/**
- * Returns the flag cBENewRaceInterface::bIsBamLocation: set by cBENewRaceInterface::setLocationID when a location is
- * chosen, cleared by cBENewRaceInterface::setDebugNonBAMLocation.
- *
- * @return the flag
- */
-int cBENewRaceInterface::isDebugBAMLocation() {
-    return cBENewRaceInterface::bIsBamLocation;
-}
-#endif
+HEADER_INCLUDE_ASM("be/all_in_one_be", isDebugBAMLocation__19cBENewRaceInterface);
 //100%
-INCLUDE_ASM("be/all_in_one_be", setDebugNonBAMLocation__19cBENewRaceInterface);
-#ifdef SKIP_ASM
-/**
- * Clears the flag cBENewRaceInterface::bIsBamLocation (see cBENewRaceInterface::setLocationID and
- * cBENewRaceInterface::isDebugBAMLocation).
- */
-void cBENewRaceInterface::setDebugNonBAMLocation() {
-    cBENewRaceInterface::bIsBamLocation = 0;
-}
-#endif
+HEADER_INCLUDE_ASM("be/all_in_one_be", setDebugNonBAMLocation__19cBENewRaceInterface);
 //100%
 INCLUDE_ASM("be/all_in_one_be", setCmdLineTrack__19cBENewRaceInterfacePCc);
 #ifdef SKIP_ASM
@@ -992,30 +908,9 @@ void cBENetworkInterface::purgeInterface()
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", setIsNetworkGame__19cBENetworkInterfaceb);
-#ifdef SKIP_ASM
-/**
- * Sets cBENetworkInterface_networkOpt.bIsNetworkGame (whether the race is an online one). @p self is unused.
- *
- * @param isNetworkGame  nonzero for an online game
- */
-void cBENetworkInterface::setIsNetworkGame(bool isNetworkGame)
-{
-    cBENetworkInterface_networkOpt.bIsNetworkGame = isNetworkGame;
-}
-#endif
+HEADER_INCLUDE_ASM("be/all_in_one_be", setIsNetworkGame__19cBENetworkInterfaceb);
 //100%
-INCLUDE_ASM("be/all_in_one_be", getIsNetworkGame__19cBENetworkInterface);
-#ifdef SKIP_ASM
-/**
- * Returns cBENetworkInterface_networkOpt.bIsNetworkGame (nonzero in an online game).
- *
- * @return bIsNetworkGame
- */
-int cBENetworkInterface::getIsNetworkGame() {
-    return cBENetworkInterface_networkOpt.bIsNetworkGame;
-}
-#endif
+HEADER_INCLUDE_ASM("be/all_in_one_be", getIsNetworkGame__19cBENetworkInterface);
 //100%
 INCLUDE_ASM("be/all_in_one_be", setIsRankedGame__19cBENetworkInterfaceb);
 #ifdef SKIP_ASM
@@ -1042,68 +937,15 @@ int cBENetworkInterface::getIsRankedGame() {
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", setIsHost__19cBENetworkInterfaceb);
-#ifdef SKIP_ASM
-/**
- * Sets cBENetworkInterface_networkOpt.bIsHost: whether this console hosts the online game. @p self is
- * unused.
- *
- * @param isHost  nonzero when hosting
- */
-void cBENetworkInterface::setIsHost(bool isHost)
-{
-    cBENetworkInterface_networkOpt.bIsHost = isHost;
-}
-#endif
+HEADER_INCLUDE_ASM("be/all_in_one_be", setIsHost__19cBENetworkInterfaceb);
 //100%
-INCLUDE_ASM("be/all_in_one_be", getIsHost__19cBENetworkInterface);
-#ifdef SKIP_ASM
-/**
- * Returns cBENetworkInterface_networkOpt.bIsHost: nonzero when this console hosts the online game.
- *
- * @return bIsHost
- */
-int cBENetworkInterface::getIsHost() {
-    return cBENetworkInterface_networkOpt.bIsHost;
-}
-#endif
+HEADER_INCLUDE_ASM("be/all_in_one_be", getIsHost__19cBENetworkInterface);
 //100%
-INCLUDE_ASM("be/all_in_one_be", setPort__19cBENetworkInterfacei);
-#ifdef SKIP_ASM
-/**
- * Sets cBENetworkInterface_networkOpt.iPort, the network port. @p self is unused.
- *
- * @param port  the port
- */
-void cBENetworkInterface::setPort(int port)
-{
-    cBENetworkInterface_networkOpt.iPort = port;
-}
-#endif
+HEADER_INCLUDE_ASM("be/all_in_one_be", setPort__19cBENetworkInterfacei);
 //100%
-INCLUDE_ASM("be/all_in_one_be", getPort__19cBENetworkInterface);
-#ifdef SKIP_ASM
-/**
- * Returns cBENetworkInterface_networkOpt.iPort, the network port.
- *
- * @return iPort
- */
-int cBENetworkInterface::getPort() {
-    return cBENetworkInterface_networkOpt.iPort;
-}
-#endif
+HEADER_INCLUDE_ASM("be/all_in_one_be", getPort__19cBENetworkInterface);
 //100%
-INCLUDE_ASM("be/all_in_one_be", setLatency__19cBENetworkInterfacef);
-#ifdef SKIP_ASM
-/**
- * Sets cBENetworkInterface_networkOpt.fLatency, the measured network latency.
- *
- * @param latency  the latency
- */
-void cBENetworkInterface::setLatency(float latency) {
-    cBENetworkInterface_networkOpt.fLatency = latency;
-}
-#endif
+HEADER_INCLUDE_ASM("be/all_in_one_be", setLatency__19cBENetworkInterfacef);
 //100%
 INCLUDE_ASM("be/all_in_one_be", getLatency__19cBENetworkInterface);
 #ifdef SKIP_ASM
@@ -1579,26 +1421,7 @@ int cBEScoreInterface::isNewPersonalHighScore()
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", isNewTrackHighScore__C17cBEScoreInterface);
-#ifdef SKIP_ASM
-/**
- * Returns 1 if either profile set a new track high score: the index words at +0x18 or +0x1C are not negative.
- *
- * cBEScoreInterface::discard resets both to -1.
- *
- * @return 1 or 0
- */
-int cBEScoreInterface::isNewTrackHighScore() const
-{
-    int var_3;
-
-    var_3 = 0;
-    if (((mNewTrackHighScoreIndex[0]) >= 0) || ((mNewTrackHighScoreIndex[1]) >= 0)) {
-        var_3 = 1;
-    }
-    return var_3;
-}
-#endif
+HEADER_INCLUDE_ASM("be/all_in_one_be", isNewTrackHighScore__C17cBEScoreInterface);
 //100%
 INCLUDE_ASM("be/all_in_one_be", GetRiderNewTrackHighScoreIndex__C17cBEScoreInterfacei);
 #ifdef SKIP_ASM

@@ -109,8 +109,8 @@ ea-file	ASYNCFILE_cancel	scripter/ssxscriptengine	CancelAsyncLoadScriptBank__16c
 ea-file	ASYNCFILE_release	scripter/ssxscriptengine	CancelAsyncLoadScriptBank__16cSSXScriptEngineii	scripter/ssxscriptengine.cpp	boundary
 ea-file	ASYNCFILE_release_out	scripter/ssxscriptengine	cSSXScriptEngine_ProcessAsyncLoadScriptBankComplete	scripter/ssxscriptengine.cpp	boundary
 ea-file	ASYNCFILE_release_out	scripter/ssxscriptengine	cSSXScriptEngine_ProcessAsyncLoadTrackTableComplete	scripter/ssxscriptengine.cpp	boundary
-ea-thread	SYNCTASK_run	fe/debugfe	connectDebugDirectLink	fe/debugfe.cpp	boundary
-ea-thread	THREAD_yieldticks	fe/debugfe	connectDebugDirectLink	fe/debugfe.cpp	boundary
+ea-thread	SYNCTASK_run	fe/debugfe	connectDirectLink__16cDebugMenuScreen	fe/debugfe.cpp	boundary
+ea-thread	THREAD_yieldticks	fe/debugfe	connectDirectLink__16cDebugMenuScreen	fe/debugfe.cpp	boundary
 ea-mem	MEM_fill	fe/debugfe	__8cDebugFE	fe/debugfe.cpp	boundary
 ea-file	FILE_loadz	fe/debugfe	load__8cDebugFE	fe/debugfe.cpp	boundary
 ea-file	FILE_load	fe/debugfe	load__8cDebugFE	fe/debugfe.cpp	boundary

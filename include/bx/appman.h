@@ -125,4 +125,9 @@ extern "C" void cAppMan_mainLoop(void* appMan);
 extern "C" void* cAppMan_cAppMan(cAppMan* self);
 void cAppMan__cAppMan(void* vself, int flags);
 
+inline bool cAppMan::isLoading()
+{
+    return LoadingModule != 0;
+}
+
 #endif

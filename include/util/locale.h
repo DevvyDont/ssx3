@@ -35,6 +35,7 @@
 //   [O] SSX On Tour's DWARF (class cFELocale, cUILocaleInterface, struct tAttrLocale): names, types and order.
 
 #include "layout.h"
+#include "bx/hashvalue.h"
 #include "vtable.h"
 #include "bx/memman.h"
 
@@ -108,6 +109,7 @@ public:
     virtual ~cFELocale();             // slot 1; g++'s own symbol _$_9cFELocale (the retail label renamed)
     virtual void setLanguage(char language);                  // slot 3 cFELocale::setLanguage
     virtual unsigned short* getStringByHash(unsigned int StringID);  // slot 4 cFELocale::getStringByHash
+    unsigned short* getString(const char* stringID) { return getStringByHash(GetHashValue32(stringID)); }      // [O]
     virtual unsigned short* getStringByIndex(unsigned int index);    // slot 5 cFELocale::getStringByIndex
 
     // Methods bound to their retail symbols by asm labels.

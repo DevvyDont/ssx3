@@ -135,6 +135,11 @@ struct cBEScoreInterface : public cBEInterface {
     static void* noHighScoreText __asm__("cBEScoreInterface_noHighScoreText");
 };
 
+inline int cBEScoreInterface::isNewTrackHighScore() const
+{
+    return mNewTrackHighScoreIndex[0] >= 0 || mNewTrackHighScoreIndex[1] >= 0;
+}
+
 CHECK_OFFSET(cBEScoreInterface, bNewHighScore, 0x10);
 CHECK_OFFSET(cBEScoreInterface, mNewTrackHighScoreIndex, 0x18);
 CHECK_OFFSET(cBEScoreInterface, LastEventStats, 0x20);

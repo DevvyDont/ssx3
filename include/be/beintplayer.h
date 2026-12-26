@@ -29,6 +29,7 @@
 // The local view cBENewPlayerInterfaceCtor (be/beintplayer.cpp: pad[8], field_0x8, vtable) has the same layout.
 
 #include "layout.h"
+#include "bool32.h"
 #include "vtable.h"
 #include "be/beinterface.h"
 
@@ -47,24 +48,25 @@ struct cBENewPlayerInterface : public cBEInterface {
     // Methods bound to their retail symbols by asm labels.
     cBENewPlayerInterface();
     void defaultCtrl();
-    int isFirstTimeWC(int index) const;
-    void setIsFirstTimeWC(int index, int value);
+    bool32 isFirstTimeWC(int index) const;
+    void setIsFirstTimeWC(int index, bool value);
     bool isFirstTimeOnTrack(int index, int bit) const __asm__("cBENewPlayerInterface_isFirstTimeOnTrack");
     void setFirstTimeOnTrack(bool flag, int index, int bit) const __asm__("cBENewPlayerInterface_setFirstTimeOnTrack");
     int hasVisitedPeakWC(int index, int kind);
     bool hasPlayedEvent(int index, int locationId, int event);
-    int isPeakLocked(int iProfileIndex, int iCharacterID, int peak) const __asm__("cBENewPlayerInterface_isPeakLocked");
-    int isPeakLocked1(int rider, int peak) const __asm__("cBENewPlayerInterface_isPeakLocked1");
+    bool32 isPeakLocked(int iProfileIndex, int iCharacterID, int peak) const
+        __asm__("cBENewPlayerInterface_isPeakLocked");
+    bool32 isPeakLocked1(int rider, int peak) const __asm__("cBENewPlayerInterface_isPeakLocked1");
     void setPeakLocked(int index, int kind, int value);
     int isRivalChallengePlayed(int index, int kind, bool flag) const
         __asm__("cBENewPlayerInterface_isRivalChallengePlayed");
     void setRivalChallengePlayed(int index, int kind, bool flag, bool value)
         __asm__("cBENewPlayerInterface_setRivalChallengePlayed");
-    int isRivalEventLocked(int index, int character, int kind, int flag)
+    bool32 isRivalEventLocked(int index, int character, int kind, int flag)
         __asm__("cBENewPlayerInterface_isRivalEventLocked");
     int isRivalEventLocked1(int index);
     void setRivalEventLocked(int index, int character, int kind, int flag, int value);
-    int isEventLocked(int index, int character, int kind) __asm__("cBENewPlayerInterface_isEventLocked");
+    bool32 isEventLocked(int index, int character, int kind) __asm__("cBENewPlayerInterface_isEventLocked");
     void setEventLocked(int rider, int character, int event, int locked);
     int getLastHub(int index) const;
     void setLastHub(int index, int value) __asm__("cBENewPlayerInterface_setLastHub");

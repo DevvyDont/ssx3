@@ -313,7 +313,7 @@ void c2DRender::drawRotRect3(tBxVertex* vtx, float* rect, float* uv, float* mat)
 #endif
 
 //100%
-INCLUDE_ASM("render/2drender", c2DRender_drawRect4);
+INCLUDE_ASM("render/2drender", drawRect__9c2DRenderRC8t2VectorT1RC5tARGBf);
 #ifdef SKIP_ASM
 struct sLmQuadVtx {
     float s;                // 0x0
@@ -327,33 +327,33 @@ struct sLmQuadVtx {
 /**
  * Draws a solid-colour rectangle from @p topLeft to @p bottomRight at depth @p z.
  *
- * Builds four vertices with colour R, G, B = col[1..3] * 255 and A = col[0] * 128, UVs (0, 0) to (1, 1) and Q = 1, and
+ * Builds four vertices with colour R, G, B = colour * 255 and A = colour * 128, UVs (0, 0) to (1, 1) and Q = 1, and
  * submits them through vtable slot 71 (cPS2GraphicsMan::RenderTriStrip). Callers: cHeartBeat::draw and
  * cFadeScreen::drawFade.
  *
  * @param topLeft  the top-left corner {x, y}
  * @param bottomRight  the bottom-right corner {x, y}
- * @param col  the colour {a, r, g, b} in 0..1
+ * @param colour  the colour in 0..1
  * @param z  the depth
  */
-void c2DRender::drawRect4(float* topLeft, float* bottomRight, float* col, float z)
+void c2DRender::drawRect(const t2Vector& topLeft, const t2Vector& bottomRight, const tARGB& colour, float z)
 {
     sLmQuadVtx verts[4];
     float zero = 0.0f;
     float one = 1.0f;
     verts[0].q = one;
-    verts[0].c[0] = (int)(col[1] * 255.0f);
-    verts[0].c[1] = (int)(col[2] * 255.0f);
-    verts[0].c[2] = (int)(col[3] * 255.0f);
-    verts[0].c[3] = (int)(col[0] * 128.0f);
-    verts[0].pos = t4Vector(topLeft[0], topLeft[1], z, one);
+    verts[0].c[0] = (int)(colour.R * 255.0f);
+    verts[0].c[1] = (int)(colour.G * 255.0f);
+    verts[0].c[2] = (int)(colour.B * 255.0f);
+    verts[0].c[3] = (int)(colour.A * 128.0f);
+    verts[0].pos = t4Vector(topLeft.x, topLeft.y, z, one);
     verts[3] = verts[0];
     verts[2] = verts[0];
     verts[1] = verts[0];
-    verts[3].pos.x = bottomRight[0];
-    verts[1].pos.x = bottomRight[0];
-    verts[3].pos.y = bottomRight[1];
-    verts[2].pos.y = bottomRight[1];
+    verts[3].pos.x = bottomRight.x;
+    verts[1].pos.x = bottomRight.x;
+    verts[3].pos.y = bottomRight.y;
+    verts[2].pos.y = bottomRight.y;
     verts[0].t = zero;
     verts[0].s = zero;
     verts[1].s = one;

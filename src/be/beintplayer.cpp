@@ -145,7 +145,7 @@ extern cBECharProfileDB cBELibrary_profileLib[][10];
  * @param index  the rider (On Tour iRider)
  * @return the flag word
  */
-int cBENewPlayerInterface::isFirstTimeWC(int index) const
+bool32 cBENewPlayerInterface::isFirstTimeWC(int index) const
 {
     int profile = cBELibrary_getProfileIndex(index);
     int id = cBENewPlayerInterface_getPlayerID(index);
@@ -155,7 +155,7 @@ int cBENewPlayerInterface::isFirstTimeWC(int index) const
 #endif
 
 //100%
-INCLUDE_ASM("be/beintplayer", setIsFirstTimeWC__21cBENewPlayerInterfaceii);
+INCLUDE_ASM("be/beintplayer", setIsFirstTimeWC__21cBENewPlayerInterfaceib);
 #ifdef SKIP_ASM
 /**
  * Sets a rider's first-time-in-career flag: bFirstTimeWorldCircuit of its character record in cBELibrary_profileLib.
@@ -165,7 +165,7 @@ INCLUDE_ASM("be/beintplayer", setIsFirstTimeWC__21cBENewPlayerInterfaceii);
  * @param index  the rider (On Tour iRider)
  * @param value  the new flag
  */
-void cBENewPlayerInterface::setIsFirstTimeWC(int index, int value)
+void cBENewPlayerInterface::setIsFirstTimeWC(int index, bool value)
 {
     int profile = cBELibrary_getProfileIndex(index);
     int id = cBENewPlayerInterface_getPlayerID(index);
@@ -282,7 +282,7 @@ INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_isPeakLocked);
  * @return 1 when locked, else 0
  */
 // PORT: the peak flags share a 64-bit unit with locLastHub (ld at +0x278).
-int cBENewPlayerInterface::isPeakLocked(int iProfileIndex, int iCharacterID, int peak) const
+bool32 cBENewPlayerInterface::isPeakLocked(int iProfileIndex, int iCharacterID, int peak) const
 {
     if (peak != kPEAK_1)
     {
@@ -314,7 +314,7 @@ int cBELibrary_getCharacterID(int);
  * @param peak   peak to test
  * @return the result of cBENewPlayerInterface_isPeakLocked()
  */
-int cBENewPlayerInterface::isPeakLocked1(int rider, int peak) const
+bool32 cBENewPlayerInterface::isPeakLocked1(int rider, int peak) const
 {
     int profile = cBELibrary_getProfileIndex(rider);
     return isPeakLocked(profile, cBELibrary_getCharacterID(rider), peak);
@@ -448,7 +448,7 @@ INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_isRivalEventLocked);
  * @return 1 when locked, else 0
  */
 // PORT: the peak flags share a 64-bit unit with locLastHub (ld at +0x278).
-int cBENewPlayerInterface::isRivalEventLocked(int index, int character, int kind, int flag)
+bool32 cBENewPlayerInterface::isRivalEventLocked(int index, int character, int kind, int flag)
 {
     int profile = cBELibrary_getProfileIndex(index);
     if (flag) {
@@ -612,7 +612,7 @@ INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_isEventLocked);
  * @return 1 when locked
  */
 // PORT: the peak flags share a 64-bit unit with locLastHub (ld at +0x278).
-int cBENewPlayerInterface::isEventLocked(int index, int character, int kind)
+bool32 cBENewPlayerInterface::isEventLocked(int index, int character, int kind)
 {
     int profile = cBELibrary_getProfileIndex(index);
     switch (kind) {

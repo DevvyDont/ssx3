@@ -111,6 +111,12 @@ struct t2Vector {
     float& operator[](int i) { return (&x)[i]; }
     t2Vector() {}
     t2Vector(float ix, float iy) { X() = ix; Y() = iy; }
+
+    t2Vector operator+(const t2Vector& b) const { return t2Vector(x + b.x, y + b.y); }
+    t2Vector operator-(const t2Vector& b) const { return t2Vector(x - b.x, y - b.y); }
+    t2Vector operator*(float k) const { return t2Vector(x * k, y * k); }
+    void operator+=(const t2Vector& b) { x += b.x; y += b.y; }
+    void operator*=(float k) { x *= k; y *= k; }
 };
 
 // A rotation: x, y, z are the axis times the sine of half the angle, w is the cosine.

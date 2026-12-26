@@ -23,6 +23,8 @@
 struct SHAPEIMAGE;                      // ealib/shape.h
 
 // [O] tGlyph, 0xC bytes: one character of the glyph table.
+struct tRect;
+
 struct tGlyph {
     unsigned short code;            // 0x0 [O]; [U] cFont_charAdvance / cFont_charAdvance1 (find glyph by code)
     unsigned char width;            // 0x2 [O]
@@ -60,9 +62,19 @@ struct cFont {
     char FontName[32];              // 0x64 [O]; [R] cFont::loadFont sprintf("font:%24s")
 
     void setScale(float sx, float sy) { Scale.x = BaseScale.x * sx; Scale.y = BaseScale.y * sy; }
-    void setScale(const t2Vector& scale) { Scale.x = BaseScale.x * scale.x; Scale.y = BaseScale.y * scale.y; }   // [O]
+    void setScale(const t2Vector& scale)                                                                // [O]
+    {
+        Scale.x = BaseScale.X() * scale.X();
+        Scale.y = BaseScale.Y() * scale.Y();
+    }
+    void setBaseScale(const t2Vector& scale) { BaseScale = scale; }
+    void clearScale() { Scale = BaseScale; }
     void setShadowOffset(const t2Vector& offset) { ShadowOffset = offset; }
     void setColor(const tARGB& color) { Color = color; }
+    void setShadowColour(const tARGB& colour) { ShadowColor = colour; }
+    t2Vector getScale() const { return t2Vector(Scale.x / BaseScale.x, Scale.y / BaseScale.y); }        // [O]
+    float getMaxCharHeight() const { return (float)MaxCharHeight * BaseScale.y; }                       // [O]
+    const tGlyph* findChar(int code) const;                                                             // [O]
 
     // Methods bound to their retail symbols by asm labels.
     void linkFont(void* vdata, int flags) __asm__("cFont_linkFont");
@@ -74,13 +86,24 @@ struct cFont {
     float textExtent(const char* str, void* r_, int mono, float sx, float sy) __asm__("cFont_textExtent");
     float textExtent1(const unsigned short* unicodeText, void* r_, int mono, float sx, float sy);
     char* textSmartLimit(const char* str, char* dst, int max, float sx, float width) __asm__("cFont_textSmartLimit");
-    // In the font's own scale ([O] textExtent).
-    float textExtent(const char* str) { return textExtent(str, 0, 0, Scale.x, Scale.y); }
+    // In the font's own scale ([O] textExtent). A text that something follows ends with its last character's advance.
+    float textExtent(const char* str, tRect* pRect = 0, bool endAdvance = false)
+    {
+        return textExtent(str, pRect, endAdvance, Scale.x, Scale.y);
+    }
+    float textExtent(const unsigned short* str, tRect* pRect = 0, bool endAdvance = false)
+    {
+        return textExtent1(str, pRect, endAdvance, Scale.x, Scale.y);
+    }
     char* textSmartLimit(const char* str, char* dst, int max, float width)
     {
         return textSmartLimit(str, dst, max, Scale.x, width);
     }
     unsigned short* textSmartLimit1(float sx, float width, const unsigned short* str, unsigned short* dst, int max);
+    unsigned short* textSmartLimit(const unsigned short* str, unsigned short* dst, int max, float width)
+    {
+        return textSmartLimit1(Scale.x, width, str, dst, max);
+    }
     void centertext(float x, float y, const char* str);
     void centertext1(const unsigned short* str, float x, float y);
     void vcentertextf(float x, float y, const char* fmt, void* ap) __asm__("cFont_vcentertextf");
@@ -103,6 +126,28 @@ struct cFont {
     ~cFont();
     static void operator delete(void* p) { operator_delete((int*)p); }
 };
+
+// The glyph of a character. They are in the order of their codes, the first ones without a gap.
+inline const tGlyph* cFont::findChar(int code) const
+{
+    if (code < FirstCode)
+        return 0;
+    if (code <= LastLinearCode)
+        return Glyphs + code - FirstCode;
+    int first = LastLinearCode - FirstCode;
+    int last = NumGlyphs;
+    do {
+        int middle = (first + last) >> 1;
+        const tGlyph* pGlyph = &Glyphs[middle];
+        if (code == pGlyph->code)
+            return pGlyph;
+        if (code < pGlyph->code)
+            last = middle;
+        else
+            first = middle + 1;
+    } while (first < last);
+    return MissingGlyph;
+}
 
 // --- layout checks
 CHECK_OFFSET(tGlyph, code, 0x0);

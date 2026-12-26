@@ -172,7 +172,7 @@ INCLUDE_ASM("util/bxps2memcard", strcpy3);
  * @param src  the 8-bit string
  * @return @p dst
  */
-extern "C" unsigned short* strcpy3(unsigned short* dst, char* src)
+extern "C" unsigned short* strcpy3(unsigned short* dst, const char* src)
 {
     unsigned short* ret = dst;
     while (*src != 0) {

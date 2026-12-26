@@ -184,7 +184,7 @@ void cBECharProfileDB::init(int k, int reload)
     bPeak1FCLocked = 1;
     bPeak2FCLocked = 1;
     bPeak3FCLocked = 1;
-    bFirstTimeWorldCircuit = 1;
+    bFirstTimeWorldCircuit = true;
     mDifficulty = 1;
     mFreestyleDifficulty = 1;
     mDifference = 0;

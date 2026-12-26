@@ -89,6 +89,12 @@ UNIT_CFLAGS = {
     "sound/": "-fforce-addr -fno-rtti",
     "sound/icepick/worldtrigger": "",  # loses cAudioOverlapList::update with the flag
     "scripter/scriptobjevent": "-fforce-addr",  # the inlined SFX_Begin, as above
+    # cOVStateHUD1P's default constructor, with cTextureElement's inlined into it, is plain C++ only with the flag; none of
+    # the unit's 150 other functions changes (2026-12-25).
+    "fe/all_in_one_fe": "-fforce-addr",
+    # cDebugMenuScreen::draw (which wanted a FAKEMATCH), cBackgroundMan::renderImage and cDebugLobbyScreen's constructor
+    # are plain C++ only with the flag; none of the unit's 50 other functions needs it off (2026-12-25).
+    "fe/debugfe": "-fforce-addr",
     # The game loop (round h2): retail keeps an address in a register where a function uses it twice (gBucketMan's in seven
     # functions), which plain C++ gives only with the flag; the units' other functions stay the same.
     "main/all_in_one_main": "-fforce-addr",

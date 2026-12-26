@@ -83,4 +83,10 @@ RETAIL_VTABLE_ALIAS("_vt$7cUIIcon", "cUIIcon_vtbl")
 
 extern void* cUIIcon_vtbl[];
 
+inline void cUIIcon::setTexture(int textureId)
+{
+    mTextureID = textureId;
+    mpTextureElem = 0;
+}
+
 #endif /* UI_UIICON_H */

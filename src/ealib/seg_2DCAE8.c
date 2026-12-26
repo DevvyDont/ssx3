@@ -767,7 +767,7 @@ INCLUDE_ASM("ealib/seg_2DCAE8", USTR_sprintf);
  * @param dst  the 16-bit destination
  * @param fmt  the format string
  */
-void USTR_sprintf(char *dst, const char *fmt, ...) {
+void USTR_sprintf(unsigned short *dst, const unsigned short *fmt, ...) {
     va_list ap;
     va_start(ap, fmt);
     USTR_vsprintf(dst, fmt, ap);

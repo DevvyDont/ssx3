@@ -1,3 +1,7 @@
+#ifdef SKIP_ASM
+// The inline functions whose copies the HEADER_INCLUDE_ASM lines ask for.
+#pragma implementation "appman.h"
+#endif
 #include "common.h"
 #include "bx/blockman.h"
 #include "bx/cubicspline.h"
@@ -139,20 +143,7 @@ void cExecutionMan::postpause()
 #endif
 
 //100%
-INCLUDE_ASM("bx/all_in_one_bx", isLoading__7cAppMan);
-#ifdef SKIP_ASM
-/**
- * Returns whether a module is loading: the loading module (+0x4) is not null.
- *
- * Nothing in the C calls it.
- *
- * @return true while a module is loading
- */
-bool cAppMan::isLoading()
-{
-    return ((int)LoadingModule) != 0;
-}
-#endif
+HEADER_INCLUDE_ASM("bx/all_in_one_bx", isLoading__7cAppMan);
 //100%
 INCLUDE_ASM("bx/all_in_one_bx", setGameRate__7cAppManf);
 #ifdef SKIP_ASM

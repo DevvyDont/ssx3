@@ -1,3 +1,9 @@
+#ifdef SKIP_ASM
+// The inline functions whose copies the HEADER_INCLUDE_ASM lines ask for.
+#pragma implementation "uiicon.h"
+#pragma implementation "uithing.h"
+#pragma implementation "uistate.h"
+#endif
 #include "vtable.h"
 #include "common.h"
 #include "ui/uiengine.h"
@@ -713,18 +719,7 @@ void cUIThing::setHashName(unsigned int hashName)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", getHashName__C8cUIThing);
-#ifdef SKIP_ASM
-/**
- * Returns the UI thing's hash name (mHashName).
- *
- * @return mHashName
- */
-int cUIThing::getHashName() const
-{
-    return (mHashName);
-}
-#endif
+HEADER_INCLUDE_ASM("ui/all_in_one_ui", getHashName__C8cUIThing);
 
 //100%
 INCLUDE_ASM("ui/all_in_one_ui", onInput__8cUIThingPC8cUIInput);
@@ -1240,19 +1235,7 @@ int cUIIcon::getTexture() const
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", setTexture__7cUIIconi);
-#ifdef SKIP_ASM
-/**
- * Makes the icon draw texture @p textureId: stores it in mTextureID and clears mpTextureElem.
- *
- * @param textureId  the texture id
- */
-void cUIIcon::setTexture(int textureId)
-{
-    mTextureID = textureId;
-    mpTextureElem = 0;
-}
-#endif
+HEADER_INCLUDE_ASM("ui/all_in_one_ui", setTexture__7cUIIconi);
 //100%
 INCLUDE_ASM("ui/all_in_one_ui", getTileUV__7cUIIcon);
 #ifdef SKIP_ASM
@@ -2194,18 +2177,7 @@ int cUIState::getHashName() const
 }
 #endif
 //100%
-INCLUDE_ASM("ui/all_in_one_ui", getEngine__8cUIState);
-#ifdef SKIP_ASM
-/**
- * Returns the UI engine that owns the state (mpEngine).
- *
- * @return mpEngine
- */
-cUIEngine* cUIState::getEngine()
-{
-    return mpEngine;
-}
-#endif
+HEADER_INCLUDE_ASM("ui/all_in_one_ui", getEngine__8cUIState);
 //100%
 INCLUDE_ASM("ui/all_in_one_ui", setCurrentCtrl__8cUIStatec);
 #ifdef SKIP_ASM

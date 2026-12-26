@@ -54,7 +54,7 @@ struct tBENetworkDB {
                                      //       [U] cGameComm::syncGame / syncWait / gameExit, setSyncData (cBENetworkInterface::setSyncData),
                                      //       preInitBE (cBENetworkInterface::preInitBE) and the results report pick the host side by it
     int iPort;                       // 0x00C [O]; [P] get/setPort; [R] cBENetworkInterface::setPort / cBENetworkInterface::getPort (D_00534B3C);
-                                     //       [U] debugfe (connectDebugDirectLink, cDebugLobbyScreen::startOnlineRace) and tagsunk cGameConnMan::connect read
+                                     //       [U] debugfe (cDebugMenuScreen::connectDirectLink, cDebugLobbyScreen::startOnlineRace) and tagsunk cGameConnMan::connect read
                                      //       it as an unsigned short (lhu) for openDSockChannel
     float fLatency;                  // 0x010 [O]; [P] get/setLatency (float); [R] cBENetworkInterface::setLatency / cBENetworkInterface::getLatency
                                      //       (D_00534B40); [U] cGameComm::syncGame stores cGameComm::mLatency, cGame::load
@@ -187,5 +187,31 @@ extern tBENetworkDB cBENetworkInterface_networkOpt;
 extern void* cBENetworkInterface_vtbl[16];
 
 void* cBENetworkInterface_getThis();
+
+inline void cBENetworkInterface::setIsNetworkGame(bool isNetworkGame)
+{
+    cBENetworkInterface_networkOpt.bIsNetworkGame = isNetworkGame;
+}
+inline void cBENetworkInterface::setIsHost(bool isHost)
+{
+    cBENetworkInterface_networkOpt.bIsHost = isHost;
+}
+inline void cBENetworkInterface::setPort(int port)
+{
+    cBENetworkInterface_networkOpt.iPort = port;
+}
+inline void cBENetworkInterface::setLatency(float latency) {
+    cBENetworkInterface_networkOpt.fLatency = latency;
+}
+
+inline int cBENetworkInterface::getIsNetworkGame() {
+    return cBENetworkInterface_networkOpt.bIsNetworkGame;
+}
+inline int cBENetworkInterface::getIsHost() {
+    return cBENetworkInterface_networkOpt.bIsHost;
+}
+inline int cBENetworkInterface::getPort() {
+    return cBENetworkInterface_networkOpt.iPort;
+}
 
 #endif /* BE_BEINTNETWORK_H */

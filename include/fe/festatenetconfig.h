@@ -145,7 +145,7 @@ struct cFEStateNetConfig : public cFEStateNet {
     static cMemCard* memCard __asm__("cFEStateNetConfig_memCard");
     static char* ethernetDeviceName __asm__("cFEStateNetConfig_ethernetDeviceName");
     static int cardDevice __asm__("cFEStateNetConfig_cardDevice");
-    static int cardDeviceNames[2] __asm__("cFEStateNetConfig_cardDeviceNames");
+    static char* cardDeviceNames[2] __asm__("cFEStateNetConfig_cardDeviceNames");
 };
 
 CHECK_OFFSET(cFEStateNetConfig, miSelectedSetting, 0x6D0);

@@ -416,7 +416,7 @@ extern "C" int strlen1(unsigned short* str);
 extern "C" short convertAsciiCharToShiftJis(unsigned char asciiChar);
 extern "C" unsigned char convertShiftJisCharToAscii(unsigned int code);
 extern "C" unsigned short* strcat1(unsigned short* dst, unsigned short* src);
-extern "C" unsigned short* strcpy3(unsigned short* dst, char* src);
+extern "C" unsigned short* strcpy3(unsigned short* dst, const char* src);
 extern "C" void gameLink_getTick();
 extern "C" void gameLink_yield(int ms);
 extern "C" void lowercaseString(char* str);

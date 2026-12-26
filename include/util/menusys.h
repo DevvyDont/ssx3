@@ -62,6 +62,14 @@ struct cMenuSys {
     int getDisplayHeight() { return 480 - MenuYOffset; }
 #endif
 
+    // [O], inline in retail too.
+    void setFont(cFont* font) { Font = font; }
+    void setInput(cInput* input) { Input = input; }
+    void setBoxTexture(int id) { BoxTexture = id; }
+    int getMenuDepth() { return MenuDepth; }
+    cMenu* getActiveMenu() { return MenuDepth > 0 ? MenuStack[MenuDepth - 1] : 0; }
+    void popAll() { while (MenuDepth) popMenu(); }
+
     // Methods bound to their retail symbols by asm labels.
     int isActive();
     void activate(int val);

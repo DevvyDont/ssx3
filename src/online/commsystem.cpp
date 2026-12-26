@@ -224,17 +224,17 @@ INCLUDE_ASM("online/commsystem", cCommSystem_openDSockChannel);
  * @param isListener     the lobby's host flag (nonzero when this machine hosts)
  * @return the slot index (0), or -1 when the slot is already taken
  */
-extern "C" int cCommSystem_openDSockChannel(void **slots, int addr, int port, int isListener) {
+extern "C" int cCommSystem_openDSockChannel(void* self, const char* addr, unsigned short port, int isListener) {
+    void** slots = (void**)self;
     int i;
-    int n = port & 0xFFFF;
     for (i = 0; i < 1; i++) {
         if (slots[i] == 0) {
             cDSockChannel* obj = (cDSockChannel*)cDSockChannel_cDSockChannel((cDSockChannel*)cMemMan_alloc(0x20,
                     "cDSockChannel", 0x20000000, 0));
             if (isListener != 0) {
-                obj->connect(addr, n);
+                obj->connect((int)addr, port);
             } else {
-                obj->listen(addr, n);
+                obj->listen((int)addr, port);
             }
             slots[i] = obj;
             return i;
@@ -429,7 +429,7 @@ void cCommSystem::freeCommMsgElem(tCommMsgElem* node)
 //100%
 INCLUDE_ASM("online/commsystem", cCommSystem_netConnQuery);
 #ifdef SKIP_ASM
-extern "C" int NetConnQuery_5F20(int, void *, int) __asm__("NetConnQuery");
+extern "C" int NetConnQuery_5F20(const char *, void *, int) __asm__("NetConnQuery");
 
 /**
  * Reads the list of network configurations into cCommSystem::mNetConns.
@@ -441,7 +441,7 @@ extern "C" int NetConnQuery_5F20(int, void *, int) __asm__("NetConnQuery");
  * @param listParam  passed to NetConnQuery first
  * @return 1
  */
-extern "C" int cCommSystem_netConnQuery(void *commSystem, int listParam) {
+extern "C" int cCommSystem_netConnQuery(void *commSystem, const char* listParam) {
     cCommSystem_mNumNetConn = NetConnQuery_5F20(listParam, cCommSystem::mNetConns, 10);
     return 1;
 }
