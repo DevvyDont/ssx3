@@ -1,4 +1,7 @@
 #include "common.h"
+#ifdef SKIP_ASM
+#pragma implementation "avalanche.h"      // the copies its HEADER_INCLUDE_ASM lines ask for
+#endif
 #include "render/particle.h"
 #include "visualfx/attachedemitterfx.h"
 #include "worldpainter/worldpainterquery.h"
@@ -138,7 +141,7 @@ void func_002F6B88(int init, int prio)
             new (cAvalanche_m_activeNodes_view) sWlFx[64];
 #else
             for (int node = 0; node < 64; node++) {
-                new (&cAvalanche_m_activeNodes[node]) tActiveAvalancheNode;
+                new (&cAvalanche::m_activeNodes[node]) tActiveAvalancheNode;
             }
 #endif /* RETAIL_VTABLES */
             kBeamPulseRate = deg2rad(360.0f);
@@ -222,7 +225,7 @@ void func_002F6B88(int init, int prio)
             }
 #else
             for (int node = 64; node-- > 0;) {
-                cAvalanche_m_activeNodes[node].~tActiveAvalancheNode();
+                cAvalanche::m_activeNodes[node].~tActiveAvalancheNode();
             }
 #endif /* RETAIL_VTABLES */
         }
@@ -626,581 +629,43 @@ void cVisualEffect::deferredRender()
 }
 #endif
 
-//100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cAvalanche_cAvalanche);
-#ifdef SKIP_ASM
-/**
- * Constructs an avalanche manager: installs cAvalanche_vtbl and runs init; the out-of-line copy of the inline
- * cAvalanche constructor.
- *
- * Nothing in the retail code references it.
- *
- * @return @p self
- */
-extern "C" void* cAvalanche_cAvalanche(cAvalanche* self)
-{
-    return new (self) cAvalanche;
-}
-#endif
-//100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", Enable__10cAvalanche);
-#ifdef SKIP_ASM
-/**
- * Returns the address of the avalanche setting cAvalanche::m_Enable.
- *
- * The C definition takes no arguments; the accessor's this register is ignored. Nothing in the retail code references
- * it.
- *
- * @return pointer to cAvalanche::m_Enable
- */
-int* cAvalanche::Enable() {
-    return &cAvalanche::m_Enable;
-}
-#endif
-//100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", Recalc__10cAvalanche);
-#ifdef SKIP_ASM
-/**
- * Returns the address of the avalanche setting cAvalanche::m_Recalc.
- *
- * The C definition takes no arguments; the accessor's this register is ignored. Nothing in the retail code references
- * it.
- *
- * @return pointer to cAvalanche::m_Recalc
- */
-int* cAvalanche::Recalc() {
-    return &cAvalanche::m_Recalc;
-}
-#endif
-//100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", Brightness__10cAvalanche);
-#ifdef SKIP_ASM
-extern int cAvalanche_m_Brightness;
+HEADER_INCLUDE_ASM("visualfx/all_in_one_visualfx", __10cAvalanche);
+HEADER_INCLUDE_ASM("visualfx/all_in_one_visualfx", Enable__10cAvalanche);
+HEADER_INCLUDE_ASM("visualfx/all_in_one_visualfx", Recalc__10cAvalanche);
+HEADER_INCLUDE_ASM("visualfx/all_in_one_visualfx", Brightness__10cAvalanche);
+HEADER_INCLUDE_ASM("visualfx/all_in_one_visualfx", UseLightMapColour__10cAvalanche);
+HEADER_INCLUDE_ASM("visualfx/all_in_one_visualfx", UseEndColour__10cAvalanche);
+HEADER_INCLUDE_ASM("visualfx/all_in_one_visualfx", SquareLerp__10cAvalanche);
+HEADER_INCLUDE_ASM("visualfx/all_in_one_visualfx", Save__10cAvalanche);
+HEADER_INCLUDE_ASM("visualfx/all_in_one_visualfx", Load__10cAvalanche);
+HEADER_INCLUDE_ASM("visualfx/all_in_one_visualfx", MinImpactVelocity__10cAvalanche);
+HEADER_INCLUDE_ASM("visualfx/all_in_one_visualfx", RenderEmitters__10cAvalanche);
+HEADER_INCLUDE_ASM("visualfx/all_in_one_visualfx", RenderLines__10cAvalanche);
+HEADER_INCLUDE_ASM("visualfx/all_in_one_visualfx", Trigger__10cAvalanche);
+HEADER_INCLUDE_ASM("visualfx/all_in_one_visualfx", Update__10cAvalanche);
+HEADER_INCLUDE_ASM("visualfx/all_in_one_visualfx", UpdateTimeStep__10cAvalanche);
+HEADER_INCLUDE_ASM("visualfx/all_in_one_visualfx", RotationalVelocityScale__10cAvalanche);
+HEADER_INCLUDE_ASM("visualfx/all_in_one_visualfx", RandomBounceChance__10cAvalanche);
+HEADER_INCLUDE_ASM("visualfx/all_in_one_visualfx", RandomBounceVelocityScaleXY__10cAvalanche);
+HEADER_INCLUDE_ASM("visualfx/all_in_one_visualfx", RandomBounceVelocityScaleZ__10cAvalanche);
+HEADER_INCLUDE_ASM("visualfx/all_in_one_visualfx", RandomBounceVelocityScale__10cAvalanche);
+HEADER_INCLUDE_ASM("visualfx/all_in_one_visualfx", AvalancheId__10cAvalanche);
+HEADER_INCLUDE_ASM("visualfx/all_in_one_visualfx", Gravity__10cAvalanche);
+HEADER_INCLUDE_ASM("visualfx/all_in_one_visualfx", VelocityDamping__10cAvalanche);
+HEADER_INCLUDE_ASM("visualfx/all_in_one_visualfx", NormalVelocityScale__10cAvalanche);
+HEADER_INCLUDE_ASM("visualfx/all_in_one_visualfx", ForwardVelocityScale__10cAvalanche);
+HEADER_INCLUDE_ASM("visualfx/all_in_one_visualfx", NormalToForwardScale__10cAvalanche);
+HEADER_INCLUDE_ASM("visualfx/all_in_one_visualfx", MaxVelocity__10cAvalanche);
+HEADER_INCLUDE_ASM("visualfx/all_in_one_visualfx", Damping__10cAvalanche);
+HEADER_INCLUDE_ASM("visualfx/all_in_one_visualfx", NumParticles__10cAvalanche);
+HEADER_INCLUDE_ASM("visualfx/all_in_one_visualfx", DefaultSize__10cAvalanche);
+HEADER_INCLUDE_ASM("visualfx/all_in_one_visualfx", PatchColourScale__10cAvalanche);
+HEADER_INCLUDE_ASM("visualfx/all_in_one_visualfx", PatchColourScale2__10cAvalanche);
+HEADER_INCLUDE_ASM("visualfx/all_in_one_visualfx", Seed__10cAvalanche);
+HEADER_INCLUDE_ASM("visualfx/all_in_one_visualfx", unresolve__10cAvalanche);
+HEADER_INCLUDE_ASM("visualfx/all_in_one_visualfx", fileDataDeleteable__10cAvalanche);
+HEADER_INCLUDE_ASM("visualfx/all_in_one_visualfx", isBadCookie__10cAvalanche);
 
-/**
- * Returns the address of the avalanche setting cAvalanche_m_Brightness (the word after cAvalanche::m_Recalc).
- *
- * The C definition takes no arguments; the accessor's this register is ignored. Nothing in the retail code references
- * it.
- *
- * @return pointer to cAvalanche_m_Brightness
- */
-int* cAvalanche::Brightness() {
-    return &cAvalanche_m_Brightness;
-}
-#endif
-//100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", UseLightMapColour__10cAvalanche);
-#ifdef SKIP_ASM
-/**
- * Returns the address of the avalanche setting cAvalanche::m_UseLightMapColour.
- *
- * The C definition takes no arguments; the accessor's this register is ignored. Nothing in the retail code references
- * it.
- *
- * @return pointer to cAvalanche::m_UseLightMapColour
- */
-int* cAvalanche::UseLightMapColour() {
-    return &cAvalanche::m_UseLightMapColour;
-}
-#endif
-//100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", UseEndColour__10cAvalanche);
-#ifdef SKIP_ASM
-/**
- * Returns the address of the avalanche setting cAvalanche::m_UseEndColour.
- *
- * The C definition takes no arguments; the accessor's this register is ignored. Nothing in the retail code references
- * it.
- *
- * @return pointer to cAvalanche::m_UseEndColour
- */
-int* cAvalanche::UseEndColour() {
-    return &cAvalanche::m_UseEndColour;
-}
-#endif
-//100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", SquareLerp__10cAvalanche);
-#ifdef SKIP_ASM
-/**
- * Returns the address of the avalanche setting cAvalanche::m_SquareLerp.
- *
- * The C definition takes no arguments; the accessor's this register is ignored. Nothing in the retail code references
- * it.
- *
- * @return pointer to cAvalanche::m_SquareLerp
- */
-int* cAvalanche::SquareLerp() {
-    return &cAvalanche::m_SquareLerp;
-}
-#endif
-//100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", Save__10cAvalanche);
-#ifdef SKIP_ASM
-/**
- * Returns the address of the avalanche setting cAvalanche::m_Save.
- *
- * The C definition takes no arguments; the accessor's this register is ignored. Nothing in the retail code references
- * it.
- *
- * @return pointer to cAvalanche::m_Save
- */
-int* cAvalanche::Save() {
-    return &cAvalanche::m_Save;
-}
-#endif
-//100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", Load__10cAvalanche);
-#ifdef SKIP_ASM
-/**
- * Returns the address of the avalanche setting cAvalanche::m_Load.
- *
- * The C definition takes no arguments; the accessor's this register is ignored. Nothing in the retail code references
- * it.
- *
- * @return pointer to cAvalanche::m_Load
- */
-int* cAvalanche::Load() {
-    return &cAvalanche::m_Load;
-}
-#endif
-//100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", MinImpactVelocity__10cAvalanche);
-#ifdef SKIP_ASM
-extern int cAvalanche_m_MinImpactVelocity;
-
-/**
- * Returns the address of the avalanche setting cAvalanche_m_MinImpactVelocity.
- *
- * The C definition takes no arguments; the accessor's this register is ignored. Nothing in the retail code references
- * it.
- *
- * @return pointer to cAvalanche_m_MinImpactVelocity
- */
-int* cAvalanche::MinImpactVelocity() {
-    return &cAvalanche_m_MinImpactVelocity;
-}
-#endif
-//100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", RenderEmitters__10cAvalanche);
-#ifdef SKIP_ASM
-/**
- * Returns the address of the avalanche setting cAvalanche::m_RenderEmitters.
- *
- * The C definition takes no arguments; the accessor's this register is ignored. Nothing in the retail code references
- * it.
- *
- * @return pointer to cAvalanche::m_RenderEmitters
- */
-int* cAvalanche::RenderEmitters() {
-    return &cAvalanche::m_RenderEmitters;
-}
-#endif
-//100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", RenderLines__10cAvalanche);
-#ifdef SKIP_ASM
-/**
- * Returns the address of the avalanche setting cAvalanche::m_RenderLines (the word before cAvalanche::m_Trigger).
- *
- * The C definition takes no arguments; the accessor's this register is ignored. Nothing in the retail code references
- * it.
- *
- * @return pointer to cAvalanche::m_RenderLines
- */
-int* cAvalanche::RenderLines() {
-    return &cAvalanche::m_RenderLines;
-}
-#endif
-//100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", Trigger__10cAvalanche);
-#ifdef SKIP_ASM
-/**
- * Returns the address of the avalanche setting cAvalanche::m_Trigger.
- *
- * The C definition takes no arguments; the accessor's this register is ignored. Nothing in the retail code references
- * it.
- *
- * @return pointer to cAvalanche::m_Trigger
- */
-int* cAvalanche::Trigger() {
-    return &cAvalanche::m_Trigger;
-}
-#endif
-//100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", Update__10cAvalanche);
-#ifdef SKIP_ASM
-/**
- * Returns the address of the avalanche setting cAvalanche::m_Update.
- *
- * The C definition takes no arguments; the accessor's this register is ignored. Nothing in the retail code references
- * it.
- *
- * @return pointer to cAvalanche::m_Update
- */
-int* cAvalanche::Update() {
-    return &cAvalanche::m_Update;
-}
-#endif
-//100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", UpdateTimeStep__10cAvalanche);
-#ifdef SKIP_ASM
-extern int cAvalanche_m_UpdateTimeStep;
-
-/**
- * Returns the address of the avalanche setting cAvalanche_m_UpdateTimeStep.
- *
- * The C definition takes no arguments; the accessor's this register is ignored. Nothing in the retail code references
- * it.
- *
- * @return pointer to cAvalanche_m_UpdateTimeStep
- */
-int* cAvalanche::UpdateTimeStep() {
-    return &cAvalanche_m_UpdateTimeStep;
-}
-#endif
-//100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", RotationalVelocityScale__10cAvalanche);
-#ifdef SKIP_ASM
-extern int cAvalanche_m_RotationalVelocityScale;
-
-/**
- * Returns the address of the avalanche setting cAvalanche_m_RotationalVelocityScale.
- *
- * The C definition takes no arguments; the accessor's this register is ignored. Nothing in the retail code references
- * it.
- *
- * @return pointer to cAvalanche_m_RotationalVelocityScale
- */
-int* cAvalanche::RotationalVelocityScale() {
-    return &cAvalanche_m_RotationalVelocityScale;
-}
-#endif
-//100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", RandomBounceChance__10cAvalanche);
-#ifdef SKIP_ASM
-extern int cAvalanche_m_RandomBounceChance;
-
-/**
- * Returns the address of the avalanche setting cAvalanche_m_RandomBounceChance.
- *
- * The C definition takes no arguments; the accessor's this register is ignored. Nothing in the retail code references
- * it.
- *
- * @return pointer to cAvalanche_m_RandomBounceChance
- */
-int* cAvalanche::RandomBounceChance() {
-    return &cAvalanche_m_RandomBounceChance;
-}
-#endif
-//100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", RandomBounceVelocityScaleXY__10cAvalanche);
-#ifdef SKIP_ASM
-extern int cAvalanche_m_RandomBounceVelocityScaleXY;
-
-/**
- * Returns the address of the avalanche setting cAvalanche_m_RandomBounceVelocityScaleXY.
- *
- * The C definition takes no arguments; the accessor's this register is ignored. Nothing in the retail code references
- * it.
- *
- * @return pointer to cAvalanche_m_RandomBounceVelocityScaleXY
- */
-int* cAvalanche::RandomBounceVelocityScaleXY() {
-    return &cAvalanche_m_RandomBounceVelocityScaleXY;
-}
-#endif
-//100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", RandomBounceVelocityScaleZ__10cAvalanche);
-#ifdef SKIP_ASM
-extern int cAvalanche_m_RandomBounceVelocityScaleZ;
-
-/**
- * Returns the address of the avalanche setting cAvalanche_m_RandomBounceVelocityScaleZ.
- *
- * The C definition takes no arguments; the accessor's this register is ignored. Nothing in the retail code references
- * it.
- *
- * @return pointer to cAvalanche_m_RandomBounceVelocityScaleZ
- */
-int* cAvalanche::RandomBounceVelocityScaleZ() {
-    return &cAvalanche_m_RandomBounceVelocityScaleZ;
-}
-#endif
-//100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", RandomBounceVelocityScale__10cAvalanche);
-#ifdef SKIP_ASM
-extern int cAvalanche_m_RandomBounceVelocityScale;
-
-/**
- * Returns the address of the avalanche setting cAvalanche_m_RandomBounceVelocityScale.
- *
- * The C definition takes no arguments; the accessor's this register is ignored. Nothing in the retail code references
- * it.
- *
- * @return pointer to cAvalanche_m_RandomBounceVelocityScale
- */
-int* cAvalanche::RandomBounceVelocityScale() {
-    return &cAvalanche_m_RandomBounceVelocityScale;
-}
-#endif
-//100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", AvalancheId__10cAvalanche);
-#ifdef SKIP_ASM
-/**
- * Returns the address of the avalanche setting cAvalanche::m_AvalancheId.
- *
- * The C definition takes no arguments; the accessor's this register is ignored. Nothing in the retail code references
- * it.
- *
- * @return pointer to cAvalanche::m_AvalancheId
- */
-int* cAvalanche::AvalancheId() {
-    return &cAvalanche::m_AvalancheId;
-}
-#endif
-//100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", Gravity__10cAvalanche);
-#ifdef SKIP_ASM
-extern int cAvalanche_m_Gravity;
-
-/**
- * Returns the address of the avalanche setting cAvalanche_m_Gravity.
- *
- * The C definition takes no arguments; the accessor's this register is ignored. Nothing in the retail code references
- * it.
- *
- * @return pointer to cAvalanche_m_Gravity
- */
-int* cAvalanche::Gravity() {
-    return &cAvalanche_m_Gravity;
-}
-#endif
-//100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", VelocityDamping__10cAvalanche);
-#ifdef SKIP_ASM
-extern int cAvalanche_m_VelocityDamping;
-
-/**
- * Returns the address of the avalanche setting cAvalanche_m_VelocityDamping (the word between cAvalanche_m_Gravity and
- * cAvalanche_m_NormalVelocityScale).
- *
- * The C definition takes no arguments; the accessor's this register is ignored. Nothing in the retail code references
- * it.
- *
- * @return pointer to cAvalanche_m_VelocityDamping
- */
-int* cAvalanche::VelocityDamping() {
-    return &cAvalanche_m_VelocityDamping;
-}
-#endif
-//100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", NormalVelocityScale__10cAvalanche);
-#ifdef SKIP_ASM
-extern int cAvalanche_m_NormalVelocityScale;
-
-/**
- * Returns the address of the avalanche setting cAvalanche_m_NormalVelocityScale.
- *
- * The C definition takes no arguments; the accessor's this register is ignored. Nothing in the retail code references
- * it.
- *
- * @return pointer to cAvalanche_m_NormalVelocityScale
- */
-int* cAvalanche::NormalVelocityScale() {
-    return &cAvalanche_m_NormalVelocityScale;
-}
-#endif
-//100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", ForwardVelocityScale__10cAvalanche);
-#ifdef SKIP_ASM
-extern int cAvalanche_m_ForwardVelocityScale;
-
-/**
- * Returns the address of the avalanche setting cAvalanche_m_ForwardVelocityScale (the word after cAvalanche_m_NormalVelocityScale).
- *
- * The C definition takes no arguments; the accessor's this register is ignored. Nothing in the retail code references
- * it.
- *
- * @return pointer to cAvalanche_m_ForwardVelocityScale
- */
-int* cAvalanche::ForwardVelocityScale() {
-    return &cAvalanche_m_ForwardVelocityScale;
-}
-#endif
-//100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", NormalToForwardScale__10cAvalanche);
-#ifdef SKIP_ASM
-extern int cAvalanche_m_NormalToForwardScale;
-
-/**
- * Returns the address of the avalanche setting cAvalanche_m_NormalToForwardScale.
- *
- * The C definition takes no arguments; the accessor's this register is ignored. Nothing in the retail code references
- * it.
- *
- * @return pointer to cAvalanche_m_NormalToForwardScale
- */
-int* cAvalanche::NormalToForwardScale() {
-    return &cAvalanche_m_NormalToForwardScale;
-}
-#endif
-//100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", MaxVelocity__10cAvalanche);
-#ifdef SKIP_ASM
-extern int cAvalanche_m_MaxVelocity;
-
-/**
- * Returns the address of the avalanche setting cAvalanche_m_MaxVelocity.
- *
- * The C definition takes no arguments; the accessor's this register is ignored. Nothing in the retail code references
- * it.
- *
- * @return pointer to cAvalanche_m_MaxVelocity
- */
-int* cAvalanche::MaxVelocity() {
-    return &cAvalanche_m_MaxVelocity;
-}
-#endif
-//100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", Damping__10cAvalanche);
-#ifdef SKIP_ASM
-extern int cAvalanche_m_Damping;
-
-/**
- * Returns the address of the avalanche setting cAvalanche_m_Damping.
- *
- * The C definition takes no arguments; the accessor's this register is ignored. Nothing in the retail code references
- * it.
- *
- * @return pointer to cAvalanche_m_Damping
- */
-int* cAvalanche::Damping() {
-    return &cAvalanche_m_Damping;
-}
-#endif
-//100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", NumParticles__10cAvalanche);
-#ifdef SKIP_ASM
-/**
- * Returns the address of the avalanche setting cAvalanche::m_NumParticles.
- *
- * The C definition takes no arguments; the accessor's this register is ignored. Nothing in the retail code references
- * it.
- *
- * @return pointer to cAvalanche::m_NumParticles
- */
-int* cAvalanche::NumParticles() {
-    return &cAvalanche::m_NumParticles;
-}
-#endif
-//100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", DefaultSize__10cAvalanche);
-#ifdef SKIP_ASM
-extern int cAvalanche_m_DefaultSize;
-
-/**
- * Returns the address of the avalanche setting cAvalanche_m_DefaultSize.
- *
- * The C definition takes no arguments; the accessor's this register is ignored. Nothing in the retail code references
- * it.
- *
- * @return pointer to cAvalanche_m_DefaultSize
- */
-int* cAvalanche::DefaultSize() {
-    return &cAvalanche_m_DefaultSize;
-}
-#endif
-//100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", PatchColourScale__10cAvalanche);
-#ifdef SKIP_ASM
-extern int cAvalanche_m_PatchColourScale;
-
-/**
- * Returns the address of the avalanche setting cAvalanche_m_PatchColourScale.
- *
- * The C definition takes no arguments; the accessor's this register is ignored. Nothing in the retail code references
- * it.
- *
- * @return pointer to cAvalanche_m_PatchColourScale
- */
-int* cAvalanche::PatchColourScale() {
-    return &cAvalanche_m_PatchColourScale;
-}
-#endif
-//100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cAvalanche_PatchColourScale2);
-#ifdef SKIP_ASM
-extern int cAvalanche_m_PatchColourScale2;
-
-/**
- * Returns the address of the avalanche setting cAvalanche_m_PatchColourScale2.
- *
- * The C definition takes no arguments; the accessor's this register is ignored. Nothing in the retail code references
- * it.
- *
- * @return pointer to cAvalanche_m_PatchColourScale2
- */
-extern "C" int *cAvalanche_PatchColourScale2(void) {
-    return &cAvalanche_m_PatchColourScale2;
-}
-#endif
-//100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", Seed__10cAvalanche);
-#ifdef SKIP_ASM
-extern int cAvalanche_m_Seed;
-
-/**
- * Returns the address of the avalanche setting cAvalanche_m_Seed (the word before cAvalanche_m_avalancheList).
- *
- * The C definition takes no arguments; the accessor's this register is ignored. Nothing in the retail code references
- * it.
- *
- * @return pointer to cAvalanche_m_Seed
- */
-int* cAvalanche::Seed() {
-    return &cAvalanche_m_Seed;
-}
-#endif
-//100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", unresolve__10cAvalanche);
-#ifdef SKIP_ASM
-/**
- * Calls cAvalanche::reset, passing its argument registers through untouched.
- *
- * Nothing in the retail code references it.
- */
-void cAvalanche::unresolve() {
-    cAvalanche::reset();
-}
-#endif
-//100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", fileDataDeleteable__10cAvalanche);
-#ifdef SKIP_ASM
-/**
- * Returns cAvalanche::m_fileDataDeleteable.
- *
- * Nothing in the retail code references it.
- *
- * @return the flag
- */
-int cAvalanche::fileDataDeleteable() {
-    return cAvalanche::m_fileDataDeleteable;
-}
-#endif
-//100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", isBadCookie__10cAvalanche);
-#ifdef SKIP_ASM
-/**
- * Returns cAvalanche::m_badCookie.
- *
- * Nothing in the retail code references it.
- *
- * @return the flag
- */
-int cAvalanche::isBadCookie() {
-    return cAvalanche::m_badCookie;
-}
-#endif
 //100%
 INCLUDE_ASM("visualfx/all_in_one_visualfx", writeToReplayFrame__13cSpeedBoostFX);
 #ifdef SKIP_ASM

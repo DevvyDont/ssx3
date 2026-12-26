@@ -24,8 +24,6 @@
 #ifdef SKIP_ASM
 extern "C" void* __17cPositionModifierPC8t4Vector(cPositionModifier* self, const t4Vector* pos);
 extern "C" void* __17cPositionModifierPC8t4Matrix(cPositionModifier* mem, t4Matrix* desc);
-struct sMoveQuad;
-extern sMoveQuad t4mat_Identity[];
 #endif
 
 //100%
@@ -46,7 +44,7 @@ struct sMoveQuad {
 cPositionModifier::cPositionModifier(const t4Vector* pos)
 {
     Offset = *pos;
-    Mat4CopySetReorderVolatile(&Transform, t4mat_Identity);
+    Mat4CopySetReorderVolatile(&Transform, &t4mat_Identity);
     RootTransformDirty = true;
     Transform.row[3] = Offset;
 }
@@ -86,7 +84,7 @@ INCLUDE_ASM("object/positionmodifier", __17cPositionModifierP14cBxReplayFrame);
 cPositionModifier::cPositionModifier(cBxReplayFrame* stream)
 {
     stream->read((char*)&BoundBox, 0x40);
-    Mat4CopySetReorderVolatile(&Transform, t4mat_Identity);
+    Mat4CopySetReorderVolatile(&Transform, &t4mat_Identity);
     RootTransformDirty = true;
 }
 #endif

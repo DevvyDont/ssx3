@@ -216,7 +216,7 @@ void* cPS2ChunkResolve::resolve(int msg, unsigned int RID, char* obj)
         }
         break;
     case kBxStreamData_Avalanche:
-        cAvalanche_resolve(obj);
+        cAvalanche::resolve(obj);
         break;
     }
     return obj;
@@ -237,11 +237,12 @@ extern "C" void unload__20cWorldPainterSection(void* entry);
 /**
  * Undoes the resolve of a stream data chunk that is about to be unloaded.
  *
- * Dispatches on @p msg: spatial types take their nodes out of the world's spatial hash (nash::Nash::findkey, nash::Cell::remnode)
- * and free them; type 13 purges a world audio file (cWorldSound::PurgeWorldAudioFile), 15 unloads a world-painter section (cWorldPainterSection::unload),
- * 18 detaches a script anchor table, 20 unattaches an audio bank, 19 removes mission stream data through BE interface
- * 10, 11 removes an occlusion curtain (cOcclusionMan::removeVisCurtain), 14 drops an AI file (cAI::removeInjectedFile) and 22 resets the avalanche;
- * types 17 and 21 go to gCamTriggerMan_unresolve and clearRadarCourseData. Other types need nothing.
+ * Dispatches on @p msg: spatial types take their nodes out of the world's spatial hash (nash::Nash::findkey,
+ * nash::Cell::remnode) and free them; type 13 purges a world audio file (cWorldSound::PurgeWorldAudioFile), 15 unloads
+ * a world-painter section (cWorldPainterSection::unload), 18 detaches a script anchor table, 20 unattaches an audio
+ * bank, 19 removes mission stream data through BE interface 10, 11 removes an occlusion curtain
+ * (cOcclusionMan::removeVisCurtain), 14 drops an AI file (cAI::removeInjectedFile) and 22 resets the avalanche; types
+ * 17 and 21 go to gCamTriggerMan_unresolve and clearRadarCourseData. Other types need nothing.
  *
  * @param msg  stream data type of the chunk (On Tour eBxStreamDataType type)
  * @param resourceId  resource id of the chunk (On Tour RID)

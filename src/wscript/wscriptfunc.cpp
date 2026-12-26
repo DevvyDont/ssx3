@@ -4024,7 +4024,7 @@ INCLUDE_ASM("wscript/wscriptfunc", MiniAvalancheFunc);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
-// World-script data that adds up to 8 instances to a mini avalanche, one cAvalanche_addAvalancheNode call per slot.
+// World-script data that adds up to 8 instances to a mini avalanche, one cAvalanche::addAvalancheNode call per slot.
 // On Tour's MiniAvalancheFunc is an empty stub, so the type name is ours; the members take the names of
 // addAvalancheNode's On Tour parameters (avalancheId, inst, life, fadein, fadeout, speed, type) that each one feeds.
 struct tMiniAvalancheData {
@@ -4067,7 +4067,7 @@ CHECK_SIZE(tMiniAvalancheData, 0xC8);
  * Script function (gLunoCFunctions[93]): adds up to eight world instances as falling nodes of an avalanche.
  *
  * For each instance id that is not -1, the instance is looked up (a missing one passes 0) and
- * cAvalanche_addAvalancheNode(avalanche id, instance, life, fade-in, fade-out, speed, type) adds it.
+ * cAvalanche::addAvalancheNode(avalanche id, instance, life, fade-in, fade-out, speed, type) adds it.
  *
  * @param numArgs  the number of script arguments
  * @param params  the script arguments (each: field index, value, value type)
@@ -4095,7 +4095,7 @@ extern "C" luno_cLunoVar MiniAvalancheFunc(int numArgs, luno_cLunoCArg* params) 
     float* life = data->Life;
     for (int i = 0; i < 8; i++) {
         if (instId[i] != tResourceID::Invalid())
-            cAvalanche_addAvalancheNode(avalancheId, getInstance(instId[i]), *life, *fadeIn, *fadeOut, *speed, *type);
+            cAvalanche::addAvalancheNode(avalancheId, getInstance(instId[i]), *life, *fadeIn, *fadeOut, *speed, *type);
         type++; speed++; fadeOut++; fadeIn++; life++;
     }
     return luno_gLunoNil;
@@ -4121,7 +4121,7 @@ CHECK_SIZE(tTriggerMiniAvalancheData, 0x8);
 /**
  * Script function (gLunoCFunctions[94]): triggers an avalanche (cAvalanche::triggerAvalanche).
  *
- * Calls cAvalanche::triggerAvalanche with the avalanche id when cAvalanche_m_badCookie is 0.
+ * Calls cAvalanche::triggerAvalanche with the avalanche id when cAvalanche::m_badCookie is 0.
  *
  * @param numArgs  the number of script arguments
  * @param params  the script arguments (each: field index, value, value type)

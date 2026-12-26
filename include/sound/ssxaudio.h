@@ -623,7 +623,7 @@ struct cSSXAudio : cController {
     void RestartMusicRamp(cRider* rider) __asm__("func_0028F108");
     void SwapBankStopped();
     void CountdownStart();
-    void AvalancheGroundHit();
+    void AvalancheGroundHit(const t4Vector& position);
     const t4Vector& GetCameraPos(int view);
     void HandleStreamChunk(void* msg);
     void RiderCreated(cRider* rider);

@@ -2,46 +2,20 @@
 #define VISUALFX_AVALANCHE_H
 #pragma interface
 
-// cAvalanche: the avalanche visual effect - recorded avalanches (a list of tAvalanche, each a list of tAvalancheNode:
-// an instance of the track that falls, with its packed per-frame history from the avalanche data file) played back by
-// up to 16 tActiveAvalanche slots that drive 64 tActiveAvalancheNode (position, rotation, colour and a dust emitter per
-// falling instance). A cVisualEffect: the object holds only the vptr; everything else is static (On Tour class
-// cAvalanche, size 0x4, ~40 static members). EA's source: d:/ssx/code/source/visualfx/avalanche.cpp (preview assert
-// path); retail: splat unit visualfx/avalanche (0x002D5778 .. 0x002DA1C0), the packed-frame setters and
-// ~tActiveAvalancheNode in visualfx/avalanche (0x002D5598 .. 0x002D5750), the static-member getters (Enable() ..
-// Seed(), fileDataDeleteable, isBadCookie) and the 4-byte ctor cAvalanche_cAvalanche in visualfx/all_in_one_visualfx.
+// The avalanches: objects of the track that roll down it along the paths recorded for them.
 //
-// Sizes:
-//   cAvalanche            0x4   [R] cPS2AIVisualEffectsMan::cPS2AIVisualEffectsMan: cMemMan_alloc(4, "Avalanche"), stores
-//                               cAvalanche_vtbl at +0 and calls cAvalanche::init (cAvalanche_cAvalanche does the same);
-//                               [O] 0x4.
-//   tAvalanche            0x210 [R] cAvalanche_addAvalancheNode: cMemMan_alloc(0x210, "Avalanche"); [O] 0x210.
-//   tAvalancheNode        0x120 [R] cAvalanche_addAvalancheNode: cMemMan_alloc(0x120, "AvalancheNode"); [O] 0x120.
-//   tActiveAvalanche      0x1C  [U] cAvalanche_m_activeAvalanches is walked with stride 0x1C, 16 slots
-//                               (write/readFromReplayFrame, triggerAvalanche, end); [O] 0x1C.
-//   tActiveAvalancheNode  0x2F0 [R] _$_10cAvalanche purges the 64 nodes' emitters at cAvalanche_m_activeNodes + 0xD0
-//                               stepping 0x2F0 (0xBC00 bytes); [O] 0x2F0.
-//   tAvalanchePackedFrameData 0xA [U] cAvalanche::resolveDataPointers advances its file cursor by m_life * 10 per node;
-//                               the three setters in visualfx/avalanche write bytes 0..9; [O] 0xA.
-// Base: cAvalanche derives from cVisualEffect (vptr only; its vtable cVisualEffect_vtbl is restored by _$_10cAvalanche);
-// the t* structs have no bases and no vtables.
-// Vtable cAvalanche_vtbl (D_00488648, 5 slots): 1 dtor _$_10cAvalanche, 2 cAvalanche::update, 3 cAvalanche::render,
-// 4 cVisualEffect::deferredRender, 5 cAvalanche::init.
+// The world scripts add the objects (addAvalancheNode) and start an avalanche (triggerAvalanche). The paths come from
+// the course's data file; EA's debug menu worked them out (calculate) and saved them.
+//   tAvalanche, tAvalancheNode               an avalanche and one of its objects, with its recorded history
+//   tActiveAvalanche, tActiveAvalancheNode   the same while it is going
 //
-// Statics (not declared here; the .cpp files declare them with differing types): cAvalanche_m_activeNodes
-// (0x004EE770, tActiveAvalancheNode[64]), cAvalanche_m_activeAvalanches (0x00538938, tActiveAvalanche[16]),
-// cAvalanche_m_nodeList (0x00538450, tAvalancheNode*[256]), cAvalanche_m_avalancheList (tAvalanche*),
-// cAvalanche_m_filedata, m_resolved, m_fileDataDeleteable, m_numNodes, m_badCookie and the m_Enable .. m_Seed tunables.
-//
-// cAvalanche is a real cVisualEffect subclass; its constructor is inline (cPS2AIVisualEffectsMan's builds it in
-// place), so the out-of-line copy cAvalanche_cAvalanche stays a C function. The t* structs are flat layouts.
-// Tags: [R] retail allocations / constructors; [U] how retail code uses the field;
-// [O] SSX On Tour's DWARF (all six types; the same sizes and, here, the same offsets: no bools before the vectors).
-// [P]: the preview keeps only cAvalanche's static getters (isBadCookie, Seed, ...); layout_xlate.py sees only the vptr.
+// The names are EA's, from SSX On Tour's debug data. Where the sizes come from: docs/classes/avalanche.md.
 
 #include "layout.h"
 #include "vtable.h"
 #include "bx/math3d.h"
+#include "bx/mathconst.h"
+#include "bx/matrixvu.h"
 #include "render/particle.h"   /* cDynamicColourEmitter */
 #include "visualfx/visualeffectsman.h"   /* cVisualEffect */
 #include "bx/memory.h"
@@ -52,85 +26,307 @@ struct tActiveAvalancheNode;
 struct tAvalanche;
 struct tAvalancheNode;
 struct tInstanceRecord;
-
+struct tParticleData;
 
 // What the nodes near a position add up to (0x20).
 struct tAvalanchePositionalData {
-    t4Vector m_averagePosition; // 0x00 [O]
-    float m_averageScale;       // 0x10 [O]
-    float m_distance;           // 0x14 [O] the nearest node's
-    int m_numNodes;             // 0x18 [O]
-    int m_isRockAvalanche;      // 0x1C [O] (On Tour bool)
+    t4Vector m_averagePosition;              // 0x000
+    float m_averageScale;                    // 0x010
+    float m_distance;                        // 0x014 the nearest object's
+    int m_numNodes;                          // 0x018
+    bool32 m_isRockAvalanche;                // 0x01C some of them stay for good (kBase_Permanent)
 };
 
 CHECK_SIZE(tAvalanchePositionalData, 0x20);
 
-struct t4Matrix;
-struct tParticleData;
+// One frame of an object's history, as it is in the data file.
+struct tAvalanchePackedFrameData {
+    signed char m_x;                         // 0x000 from the frame before (times kAvalancheResolutionUnits)
+    signed char m_y;                         // 0x001
+    signed char m_z;                         // 0x002
+    unsigned char m_r;                       // 0x003 128 is the colour as it is
+    unsigned char m_g;                       // 0x004
+    unsigned char m_b;                       // 0x005
+    signed char m_rx;                        // 0x006 the axis of its turn in the frame, times 127
+    signed char m_ry;                        // 0x007
+    signed char m_rz;                        // 0x008
+    unsigned char m_rs;                      // 0x009 how far it turns: 255 is 120 degrees (kMaxTurnInFrame)
+
+    void setPositionOffset(float x, float y, float z);
+    void setColour(float r, float g, float b);
+    void setRotation(float x, float y, float z, float speed);
+};
+
+CHECK_OFFSET(tAvalanchePackedFrameData, m_x, 0x000);
+CHECK_OFFSET(tAvalanchePackedFrameData, m_y, 0x001);
+CHECK_OFFSET(tAvalanchePackedFrameData, m_z, 0x002);
+CHECK_OFFSET(tAvalanchePackedFrameData, m_r, 0x003);
+CHECK_OFFSET(tAvalanchePackedFrameData, m_g, 0x004);
+CHECK_OFFSET(tAvalanchePackedFrameData, m_b, 0x005);
+CHECK_OFFSET(tAvalanchePackedFrameData, m_rx, 0x006);
+CHECK_OFFSET(tAvalanchePackedFrameData, m_ry, 0x007);
+CHECK_OFFSET(tAvalanchePackedFrameData, m_rz, 0x008);
+CHECK_OFFSET(tAvalanchePackedFrameData, m_rs, 0x009);
+CHECK_SIZE(tAvalanchePackedFrameData, 0x00A);
+
+// Where an object is, which colour the snow has there and how it is turned.
+struct tAvalancheFrameData {
+    t4Vector m_position;                     // 0x000
+    t4Vector m_colour;                       // 0x010
+    t4MatrixVU m_rotation;                   // 0x020
+};
+
+CHECK_OFFSET(tAvalancheFrameData, m_position, 0x00);
+CHECK_OFFSET(tAvalancheFrameData, m_colour, 0x10);
+CHECK_OFFSET(tAvalancheFrameData, m_rotation, 0x20);
+CHECK_SIZE(tAvalancheFrameData, 0x60);
+
+struct tAvalancheCollision {
+    float m_time;                            // 0x000 seconds
+    tInstanceRecord* m_inst;                 // 0x004
+};
+
+CHECK_OFFSET(tAvalancheCollision, m_time, 0x000);
+CHECK_OFFSET(tAvalancheCollision, m_inst, 0x004);
+CHECK_SIZE(tAvalancheCollision, 0x008);
+
+struct tAvalancheGroundCollision {
+    unsigned short m_time;                   // 0x000 in frames
+    unsigned short m_nodeId;                 // 0x002 its place in the avalanche's list
+};
+
+CHECK_OFFSET(tAvalancheGroundCollision, m_time, 0x000);
+CHECK_OFFSET(tAvalancheGroundCollision, m_nodeId, 0x002);
+CHECK_SIZE(tAvalancheGroundCollision, 0x004);
+
+struct tAvalanche {
+    int m_id;                                // 0x000
+    tAvalancheNode* m_nodeList;              // 0x004
+    tAvalanche* m_next;                      // 0x008
+    unsigned short m_numCollisions;          // 0x00C
+    unsigned short m_numGroundCollisions;    // 0x00E
+    tAvalancheCollision m_collisions[32];    // 0x010 the objects it hits, by time
+    tAvalancheGroundCollision m_groundCollisions[64];// 0x110 where it hits the ground, by time
+
+    void init(int id)
+    {
+        m_id = id;
+        m_next = 0;
+        m_numCollisions = 0;
+        m_numGroundCollisions = 0;
+        m_nodeList = 0;
+    }
+    void calculate();
+    tAvalancheNode* getNode(tInstanceRecord* inst);
+    void addGroundCollision(int time, tAvalancheNode* node);
+};
+
+CHECK_OFFSET(tAvalanche, m_id, 0x000);
+CHECK_OFFSET(tAvalanche, m_nodeList, 0x004);
+CHECK_OFFSET(tAvalanche, m_next, 0x008);
+CHECK_OFFSET(tAvalanche, m_numCollisions, 0x00C);
+CHECK_OFFSET(tAvalanche, m_numGroundCollisions, 0x00E);
+CHECK_OFFSET(tAvalanche, m_collisions, 0x010);
+CHECK_OFFSET(tAvalanche, m_groundCollisions, 0x110);
+CHECK_SIZE(tAvalanche, 0x210);
+
+// One object of an avalanche.
+struct tAvalancheNode {
+    tParticleData m_data;                    // 0x000 the powder
+    char unk_0D8[0x8];                       // 0x0D8 to a multiple of 16
+    t4Vector m_start;                        // 0x0E0
+    // What becomes of the object (names ours). One that stays for good has no powder and does not fade out.
+    enum eBaseType { kBase_Bounce = 0, kBase_NoBounce = 1, kBase_Permanent = 2 };
+    // The type the world scripts give; the others do not bounce either.
+    enum { kScriptType_Bounce = 2, kScriptType_Permanent = 5 };
+    unsigned short m_baseType;               // 0x0F0 eBaseType
+    unsigned char m_hasEmitter;              // 0x0F2
+    unsigned char m_historyDeleteable;       // 0x0F3 m_history is its own, not in the data file
+    tAvalancheNode* m_next;                  // 0x0F4
+    tInstanceRecord* m_instance;             // 0x0F8 the object
+    tAvalanchePackedFrameData* m_history;    // 0x0FC a frame every 1/30 second
+    float m_life;                            // 0x100 in frames, as the fades
+    float m_fadein;                          // 0x104
+    float m_fadeout;                         // 0x108
+    float m_speed;                           // 0x10C
+    float m_radius;                          // 0x110
+    tActiveAvalancheNode* m_activeNode;      // 0x114 while it is going
+    char unk_118[0x8];                       // 0x118 to a multiple of 16
+
+    void calculate(tAvalanche* avalanche);
+    void fixVelocity(t4Vector& velocity);
+};
+
+CHECK_OFFSET(tAvalancheNode, m_data, 0x000);
+CHECK_OFFSET(tAvalancheNode, unk_0D8, 0x0D8);
+CHECK_OFFSET(tAvalancheNode, m_start, 0x0E0);
+CHECK_OFFSET(tAvalancheNode, m_baseType, 0x0F0);
+CHECK_OFFSET(tAvalancheNode, m_hasEmitter, 0x0F2);
+CHECK_OFFSET(tAvalancheNode, m_historyDeleteable, 0x0F3);
+CHECK_OFFSET(tAvalancheNode, m_next, 0x0F4);
+CHECK_OFFSET(tAvalancheNode, m_instance, 0x0F8);
+CHECK_OFFSET(tAvalancheNode, m_history, 0x0FC);
+CHECK_OFFSET(tAvalancheNode, m_life, 0x100);
+CHECK_OFFSET(tAvalancheNode, m_fadein, 0x104);
+CHECK_OFFSET(tAvalancheNode, m_fadeout, 0x108);
+CHECK_OFFSET(tAvalancheNode, m_speed, 0x10C);
+CHECK_OFFSET(tAvalancheNode, m_radius, 0x110);
+CHECK_OFFSET(tAvalancheNode, m_activeNode, 0x114);
+CHECK_OFFSET(tAvalancheNode, unk_118, 0x118);
+CHECK_SIZE(tAvalancheNode, 0x120);
+
+// An avalanche that is going.
+struct tActiveAvalanche {
+    tAvalanche* m_avalanche;                 // 0x000 0: a free slot
+    tActiveAvalancheNode* m_activeNodeList;  // 0x004
+    tActiveAvalancheNode** m_activeNodeArray; // 0x008 by number; 0 for one that has ended
+    int m_frame;                             // 0x00C unused
+    int m_nextCollision;                     // 0x010
+    int m_nextGroundCollision;               // 0x014
+    float m_currTime;                        // 0x018 seconds
+
+    bool isActive() { return m_avalanche != 0; }
+    void buildArray();
+    void render();
+    void update();
+    void end();
+};
+
+CHECK_OFFSET(tActiveAvalanche, m_avalanche, 0x000);
+CHECK_OFFSET(tActiveAvalanche, m_activeNodeList, 0x004);
+CHECK_OFFSET(tActiveAvalanche, m_activeNodeArray, 0x008);
+CHECK_OFFSET(tActiveAvalanche, m_frame, 0x00C);
+CHECK_OFFSET(tActiveAvalanche, m_nextCollision, 0x010);
+CHECK_OFFSET(tActiveAvalanche, m_nextGroundCollision, 0x014);
+CHECK_OFFSET(tActiveAvalanche, m_currTime, 0x018);
+CHECK_SIZE(tActiveAvalanche, 0x01C);
+
+// An object on its way.
+struct tActiveAvalancheNode {
+    int m_lastKeyFrame;                      // 0x000
+    char unk_004[0xC];                       // 0x004 to a multiple of 16
+    t4Vector m_lastKeyFramePosition;         // 0x010
+    t4MatrixVU m_lastKeyFrameRotation;       // 0x020
+    t4Vector m_position;                     // 0x060
+    t4MatrixVU m_rotation;                   // 0x070
+    float m_objectScale;                     // 0x0B0
+    float m_emitterAlphaScale;               // 0x0B4
+    char unk_0B8[0x8];                       // 0x0B8 to a multiple of 16
+    t4Vector m_colour;                       // 0x0C0
+    cDynamicColourEmitter m_emitter;         // 0x0D0
+    tAvalancheNode* m_node;                  // 0x2E0 0: a free slot
+    tActiveAvalancheNode* m_next;            // 0x2E4
+    unsigned int m_endFrame;                 // 0x2E8 unused
+    int m_updateEmitters;                    // 0x2EC the powder goes along to the first frame (a replay's restore)
+
+    void calculateScale(float currTime);
+    void rewind(tAvalancheNode* node)
+    {
+        m_lastKeyFrame = 0;
+        m_lastKeyFramePosition = node->m_start;
+        m_lastKeyFrameRotation = t4mat_Identity;
+    }
+    // Where the node is at a time. Goes there from the last frame it was asked for, frame by frame.
+    tAvalancheFrameData getFrameData(float time);
+    bool update(float currTime);
+    void end(bool forceEnd);
+    void renderLines();
+
+    ~tActiveAvalancheNode();
+    static void operator delete(void* p) { operator_delete((int*)p); }
+};
+
+HOST_OWN_LAYOUT(tActiveAvalancheNode); // runtime-only (the replay saves ids / times); polymorphic m_emitter
+CHECK_OFFSET(tActiveAvalancheNode, m_lastKeyFrame, 0x000);
+CHECK_OFFSET(tActiveAvalancheNode, unk_004, 0x004);
+CHECK_OFFSET(tActiveAvalancheNode, m_lastKeyFramePosition, 0x010);
+CHECK_OFFSET(tActiveAvalancheNode, m_lastKeyFrameRotation, 0x020);
+CHECK_OFFSET(tActiveAvalancheNode, m_position, 0x060);
+CHECK_OFFSET(tActiveAvalancheNode, m_rotation, 0x070);
+CHECK_OFFSET(tActiveAvalancheNode, m_objectScale, 0x0B0);
+CHECK_OFFSET(tActiveAvalancheNode, m_emitterAlphaScale, 0x0B4);
+CHECK_OFFSET(tActiveAvalancheNode, unk_0B8, 0x0B8);
+CHECK_OFFSET(tActiveAvalancheNode, m_colour, 0x0C0);
+CHECK_OFFSET(tActiveAvalancheNode, m_emitter, 0x0D0);
+CHECK_OFFSET(tActiveAvalancheNode, m_node, 0x2E0);
+CHECK_OFFSET(tActiveAvalancheNode, m_next, 0x2E4);
+CHECK_OFFSET(tActiveAvalancheNode, m_endFrame, 0x2E8);
+CHECK_OFFSET(tActiveAvalancheNode, m_updateEmitters, 0x2EC);
+CHECK_SIZE(tActiveAvalancheNode, 0x2F0);
+
+// Everything is static: the object is only there for its virtual functions.
 struct cAvalanche : cVisualEffect {
-    // Constants (names ours). [U] cAvalanche::SaveData writes kFileMagic as the .sav file's first word,
-    // cAvalanche::LoadData and cAvalanche_resolve reject data without it; cAvalanche::triggerAvalanche fills at most
-    // kMaxActiveNodes tActiveAvalancheNodes (cAvalanche_m_activeNodes[64]).
-    enum { kFileMagic = 0x2BEEF00, kMaxActiveNodes = 64 };
+    // Names ours but for the first. kNotTriggered: what triggerAvalanche gives when it did not start one.
+    // kInstance_AvalancheNode is a bit of tInstanceRecord::m_sRenderFlags; the node's number is in the bits from 8.
+    enum {
+        kAvalancheCookie = 0x2BEEF00,       // the data file's first word
+        kNodeCookie = 0xBEEF,               // and the first of each object's
+        kMaxActiveNodes = 64,
+        kMaxActiveAvalanches = 16,
+        kNotTriggered = (int)0x80000000,
+        kInstance_AvalancheNode = 2
+    };
 
-    // cVisualEffect (vptr only): the vptr 0x000 [R] cAvalanche_vtbl (cAvalanche_cAvalanche, the allocation above);
-    //   the destructor stores it, then cVisualEffect's cVisualEffect_vtbl
-
-    // Methods bound to their retail symbols by asm labels; the virtuals in cAvalanche_vtbl's slot order (4 is
-    // cVisualEffect's deferredRender). The constructor calls init directly, as retail does.
     cAvalanche() { cAvalanche::init(); }
-    virtual ~cAvalanche();                                  // 1 (_$_10cAvalanche)
-    virtual void update();     // 2
-    virtual void render();     // 3
-    virtual void init();         // 5
+    virtual ~cAvalanche();
+    virtual void update();
+    virtual void render();
+    virtual void init();
     static void reset();
-    static void readFromReplayFrame(cReplayFramePtr* stream);
-    static tAvalanchePositionalData getAvalancheDataByPosition(t3Vector position)
-        __asm__("cAvalanche_getAvalancheDataByPosition");
+    static void readFromReplayFrame(cReplayFramePtr* frame);
+    static tAvalanchePositionalData getAvalancheDataByPosition(t3Vector position);
+    static t4Vector getColour(tInstanceRecord* inst);
     static void SaveData();
-    static int writeData(int direct, int handle, int offset, char* src, int stride, int rows);
+    static void SaveData(bool littleEndian, const char* extension);
+    static int writeData(bool littleEndian, int handle, int offset, char* data, int size, int count);
     static void LoadData();
-    static void setAvalancheNodeEmitterData(tInstanceRecord* inst, tParticleData* params);
+    static void resolve(void* file);
+    static void addAvalancheNode(int avalancheId, tInstanceRecord* inst, float life, float fadein, float fadeout,
+                                 float speed, int type);
+    static void setAvalancheNodeEmitterData(tInstanceRecord* inst, tParticleData* data);
     static void calculate();
     static int triggerAvalanche(int id);
     static void end();
-    static void getTransform(tInstanceRecord* id, t4Matrix& out);
-    static void writeToReplayFrame(cReplayFramePtr* stream);
+    static void getTransform(tInstanceRecord* inst, t4Matrix& mat);
+    static void writeToReplayFrame(cReplayFramePtr* frame);
     static void resolveDataPointers();
-    static int* Enable();
-    static int* Recalc();
-    static int* Brightness();
-    static int* UseLightMapColour();
-    static int* UseEndColour();
-    static int* SquareLerp();
-    static int* Save();
-    static int* Load();
-    static int* MinImpactVelocity();
-    static int* RenderEmitters();
-    static int* RenderLines();
-    static int* Trigger();
-    static int* Update();
-    static int* UpdateTimeStep();
-    static int* RotationalVelocityScale();
-    static int* RandomBounceChance();
-    static int* RandomBounceVelocityScaleXY();
-    static int* RandomBounceVelocityScaleZ();
-    static int* RandomBounceVelocityScale();
-    static int* AvalancheId();
-    static int* Gravity();
-    static int* VelocityDamping();
-    static int* NormalVelocityScale();
-    static int* ForwardVelocityScale();
-    static int* NormalToForwardScale();
-    static int* MaxVelocity();
-    static int* Damping();
-    static int* NumParticles();
-    static int* DefaultSize();
-    static int* PatchColourScale();
-    static int* Seed();
-    static void unresolve();
-    static int fileDataDeleteable();
-    static int isBadCookie();
+    // For the debug menu.
+    static int& Enable() { return m_Enable; }
+    static int& Recalc() { return m_Recalc; }
+    static float& Brightness() { return m_Brightness; }
+    static int& UseLightMapColour() { return m_UseLightMapColour; }
+    static int& UseEndColour() { return m_UseEndColour; }
+    static int& SquareLerp() { return m_SquareLerp; }
+    static int& Save() { return m_Save; }
+    static int& Load() { return m_Load; }
+    static float& MinImpactVelocity() { return m_MinImpactVelocity; }
+    static int& RenderEmitters() { return m_RenderEmitters; }
+    static int& RenderLines() { return m_RenderLines; }
+    static int& Trigger() { return m_Trigger; }
+    static int& Update() { return m_Update; }
+    static float& UpdateTimeStep() { return m_UpdateTimeStep; }
+    static float& RotationalVelocityScale() { return m_RotationalVelocityScale; }
+    static float& RandomBounceChance() { return m_RandomBounceChance; }
+    static float& RandomBounceVelocityScaleXY() { return m_RandomBounceVelocityScaleXY; }
+    static float& RandomBounceVelocityScaleZ() { return m_RandomBounceVelocityScaleZ; }
+    static float& RandomBounceVelocityScale() { return m_RandomBounceVelocityScale; }
+    static int& AvalancheId() { return m_AvalancheId; }
+    static float& Gravity() { return m_Gravity; }
+    static float& VelocityDamping() { return m_VelocityDamping; }
+    static float& NormalVelocityScale() { return m_NormalVelocityScale; }
+    static float& ForwardVelocityScale() { return m_ForwardVelocityScale; }
+    static float& NormalToForwardScale() { return m_NormalToForwardScale; }
+    static float& MaxVelocity() { return m_MaxVelocity; }
+    static float& Damping() { return m_Damping; }
+    static int& NumParticles() { return m_NumParticles; }
+    static float& DefaultSize() { return m_DefaultSize; }
+    static float& PatchColourScale() { return m_PatchColourScale; }
+    static float& Seed() { return m_Seed; }
+    static float& PatchColourScale2() { return m_PatchColourScale2; }
+
+    static void unresolve() { reset(); }
+    static int fileDataDeleteable() { return m_fileDataDeleteable; }
+    static int isBadCookie() { return m_badCookie; }
 
     static float m_Brightness __asm__("cAvalanche_m_Brightness");
     static float m_Damping __asm__("cAvalanche_m_Damping");
@@ -168,6 +364,9 @@ struct cAvalanche : cVisualEffect {
     static int m_fileDataDeleteable __asm__("cAvalanche_m_fileDataDeleteable");
     static int m_numNodes __asm__("cAvalanche_m_numNodes");
     static int m_resolved __asm__("cAvalanche_m_resolved");
+    static tActiveAvalancheNode m_activeNodes[kMaxActiveNodes] __asm__("cAvalanche_m_activeNodes");
+    static tActiveAvalanche m_activeAvalanches[kMaxActiveAvalanches] __asm__("cAvalanche_m_activeAvalanches");
+    static tAvalancheNode* m_nodeList[256] __asm__("cAvalanche_m_nodeList");
     static tAvalanche* m_avalancheList __asm__("cAvalanche_m_avalancheList");
     static void* m_filedata __asm__("cAvalanche_m_filedata");
 };
@@ -175,227 +374,6 @@ struct cAvalanche : cVisualEffect {
 CHECK_SIZE(cAvalanche, 0x004);
 RETAIL_VTABLE_ALIAS("_vt$10cAvalanche", "cAvalanche_vtbl")
 
-// One frame of a node's recorded history (file data, 10 bytes per frame).
-struct tAvalanchePackedFrameData {
-    signed char m_x;                // 0x000 [O]; [U] setPositionOffset (sb)
-    signed char m_y;                // 0x001 [O]; [U] ditto
-    signed char m_z;                // 0x002 [O]; [U] ditto
-    unsigned char m_r;              // 0x003 [O]; [U] setColour (sb); cAvalanche_getColour (lbu)
-    unsigned char m_g;              // 0x004 [O]; [U] ditto
-    unsigned char m_b;              // 0x005 [O]; [U] ditto
-    signed char m_rx;               // 0x006 [O]; [U] setRotation (sb)
-    signed char m_ry;               // 0x007 [O]; [U] ditto
-    signed char m_rz;               // 0x008 [O]; [U] ditto
-    unsigned char m_rs;             // 0x009 [O]; [U] ditto
-
-    void setPositionOffset(float red, float green, float blue);
-    void setColour(float red, float green, float blue);
-    void setRotation(float x, float y, float z, float speed);
-};
-
-CHECK_OFFSET(tAvalanchePackedFrameData, m_x, 0x000);
-CHECK_OFFSET(tAvalanchePackedFrameData, m_y, 0x001);
-CHECK_OFFSET(tAvalanchePackedFrameData, m_z, 0x002);
-CHECK_OFFSET(tAvalanchePackedFrameData, m_r, 0x003);
-CHECK_OFFSET(tAvalanchePackedFrameData, m_g, 0x004);
-CHECK_OFFSET(tAvalanchePackedFrameData, m_b, 0x005);
-CHECK_OFFSET(tAvalanchePackedFrameData, m_rx, 0x006);
-CHECK_OFFSET(tAvalanchePackedFrameData, m_ry, 0x007);
-CHECK_OFFSET(tAvalanchePackedFrameData, m_rz, 0x008);
-CHECK_OFFSET(tAvalanchePackedFrameData, m_rs, 0x009);
-CHECK_SIZE(tAvalanchePackedFrameData, 0x00A);
-
-// One unpacked avalanche animation frame (On Tour struct tAvalancheFrameData, 0x60; On Tour also gives it an empty
-// ctor). [O] members, types and offsets; [R] the retail frame unpack in visualfx/avalanche (its view tFrameData_5778:
-// position at 0x0, colour at 0x10, rotation matrix at 0x20, the same offsets) expands a tAvalanchePackedFrameData
-// into one.
-struct tAvalancheFrameData {
-    t4Vector m_position;            // 0x00 [O]; [R] the unpacked position
-    t4Vector m_colour;              // 0x10 [O]; [R] the unpacked colour
-    t4Matrix m_rotation;            // 0x20 [O]; [R] the unpacked rotation
-};
-
-CHECK_OFFSET(tAvalancheFrameData, m_position, 0x00);
-CHECK_OFFSET(tAvalancheFrameData, m_colour, 0x10);
-CHECK_OFFSET(tAvalancheFrameData, m_rotation, 0x20);
-CHECK_SIZE(tAvalancheFrameData, 0x60);
-
-struct tAvalancheCollision {
-    float m_time;                   // 0x000 [O]; [U] resolveDataPointers reads it from the file
-    tInstanceRecord* m_inst;        // 0x004 [O]; [U] resolveDataPointers clears it
-};
-
-CHECK_OFFSET(tAvalancheCollision, m_time, 0x000);
-CHECK_OFFSET(tAvalancheCollision, m_inst, 0x004);
-CHECK_SIZE(tAvalancheCollision, 0x008);
-
-struct tAvalancheGroundCollision {
-    unsigned short m_time;          // 0x000 [O]; [U] resolveDataPointers (the file's second half-word: sh 0x0 after
-                                    //       sh 0x2); readFromReplayFrame compares it with the time
-    unsigned short m_nodeId;        // 0x002 [O]; [U] resolveDataPointers (the file's first half-word)
-};
-
-CHECK_OFFSET(tAvalancheGroundCollision, m_time, 0x000);
-CHECK_OFFSET(tAvalancheGroundCollision, m_nodeId, 0x002);
-CHECK_SIZE(tAvalancheGroundCollision, 0x004);
-
-// A recorded avalanche (one per id; cAvalanche_m_avalancheList links them through m_next).
-struct tAvalanche {
-    int m_id;                       // 0x000 [O]; [R] addAvalancheNode (inlined init(id)); [U] the id searches
-    tAvalancheNode* m_nodeList;     // 0x004 [O]; [R] zeroed; [U] addAvalancheNode pushes the new node; calculate / getNode walk it
-    tAvalanche* m_next;             // 0x008 [O]; [R] links the new record at the list head
-    unsigned short m_numCollisions; // 0x00C [O]; [R] zeroed (sh); [U] resolveDataPointers
-    unsigned short m_numGroundCollisions; // 0x00E [O]; [R] zeroed (sh); [U] addGroundCollision (lh/sh), resolveDataPointers
-    tAvalancheCollision m_collisions[32]; // 0x010 [O]; [U] resolveDataPointers
-    tAvalancheGroundCollision m_groundCollisions[64]; // 0x110 [O]; [U] addGroundCollision (+0x110 / +0x112), resolveDataPointers
-
-    void calculate();
-    tAvalancheNode* getNode(tInstanceRecord* id);
-    void addGroundCollision(int time, tAvalancheNode* stop);
-};
-
-CHECK_OFFSET(tAvalanche, m_id, 0x000);
-CHECK_OFFSET(tAvalanche, m_nodeList, 0x004);
-CHECK_OFFSET(tAvalanche, m_next, 0x008);
-CHECK_OFFSET(tAvalanche, m_numCollisions, 0x00C);
-CHECK_OFFSET(tAvalanche, m_numGroundCollisions, 0x00E);
-CHECK_OFFSET(tAvalanche, m_collisions, 0x010);
-CHECK_OFFSET(tAvalanche, m_groundCollisions, 0x110);
-CHECK_SIZE(tAvalanche, 0x210);
-
-// One falling instance of a recorded avalanche (cAvalanche_m_nodeList[id]; the instance's flags at +0x92 keep id << 8).
-struct t4Vector;
-
-struct tAvalancheNode {
-    tParticleData m_data;           // 0x000 [O] tParticleData (render/particle.h, 0xD8); [U] setAvalancheNodeEmitterData
-                                    //       copies the 0xD8-byte record in when the node gets an emitter
-    char unk_0D8[0x8];              // 0x0D8 alignment gap before the 16-aligned m_start (On Tour has it too)
-    t4Vector m_start;               // 0x0E0 [O]; [U] resolveDataPointers stores (x, y, z, 1.0) from the file; calculate (lq)
-    // m_baseType values (names ours). [U] tAvalancheNode::calculate gives only kBase_Bounce nodes the random bounce
-    // after a ground hit (cAvalanche_m_RandomBounceChance); a kBase_Permanent node never fades out (calculateScale) or
-    // ends (tActiveAvalancheNode::update / end), gets no emitter and is what getAvalancheDataByPosition reports.
-    enum eBaseType { kBase_Bounce = 0, kBase_NoBounce = 1, kBase_Permanent = 2 };
-    // cAvalanche_addAvalancheNode's script type (names ours, by the base it gives): 2 bounces, 5 is permanent.
-    enum { kScriptType_Bounce = 2, kScriptType_Permanent = 5 };
-    unsigned short m_baseType;      // 0x0F0 [O] eBaseType; [R] addAvalancheNode: 2 / 0 / 1 from the instance type;
-                                    //       [U] calculate (lhu)
-    unsigned char m_hasEmitter;     // 0x0F2 [O]; [R] zeroed; [U] setAvalancheNodeEmitterData sets it
-    unsigned char m_historyDeleteable; // 0x0F3 [O]; [R] zeroed; [U] resolveDataPointers frees m_history when set; calculate
-    tAvalancheNode* m_next;         // 0x0F4 [O]; [R] pushed on tAvalanche::m_nodeList
-    tInstanceRecord* m_instance;    // 0x0F8 [O]; [R] addAvalancheNode's instance (it reads its bound box at +0x60..+0x74 and
-                                    //       flags at +0x92); [U] setAvalancheNodeEmitterData matches it, calculate
-    tAvalanchePackedFrameData* m_history; // 0x0FC [O]; [R] zeroed; [U] resolveDataPointers points it into the file;
-                                    //       cAvalanche_getColour reads frame colours from it
-    float m_life;                   // 0x100 [O]; [R] life * 30 (frames); [U] resolveDataPointers: frame count
-    float m_fadein;                 // 0x104 [O]; [R] fadeIn * 30
-    float m_fadeout;                // 0x108 [O]; [R] fadeOut * 30; [U] calculate
-    float m_speed;                  // 0x10C [O]; [R] the nodeSpeed argument
-    float m_radius;                 // 0x110 [O]; [R] 0.2 * the smallest bound-box extent; [U] calculate
-    tActiveAvalancheNode* m_activeNode; // 0x114 [O]; [R] zeroed; [U] cAvalanche_getColour reads its m_colour (+0xC0)
-    char unk_118[0x8];              // 0x118 tail padding to the 16-byte-aligned size 0x120
-
-    void calculate(tAvalanche* avalanche);
-    void fixVelocity(t4Vector& velocity);
-};
-
-CHECK_OFFSET(tAvalancheNode, m_data, 0x000);
-CHECK_OFFSET(tAvalancheNode, unk_0D8, 0x0D8);
-CHECK_OFFSET(tAvalancheNode, m_start, 0x0E0);
-CHECK_OFFSET(tAvalancheNode, m_baseType, 0x0F0);
-CHECK_OFFSET(tAvalancheNode, m_hasEmitter, 0x0F2);
-CHECK_OFFSET(tAvalancheNode, m_historyDeleteable, 0x0F3);
-CHECK_OFFSET(tAvalancheNode, m_next, 0x0F4);
-CHECK_OFFSET(tAvalancheNode, m_instance, 0x0F8);
-CHECK_OFFSET(tAvalancheNode, m_history, 0x0FC);
-CHECK_OFFSET(tAvalancheNode, m_life, 0x100);
-CHECK_OFFSET(tAvalancheNode, m_fadein, 0x104);
-CHECK_OFFSET(tAvalancheNode, m_fadeout, 0x108);
-CHECK_OFFSET(tAvalancheNode, m_speed, 0x10C);
-CHECK_OFFSET(tAvalancheNode, m_radius, 0x110);
-CHECK_OFFSET(tAvalancheNode, m_activeNode, 0x114);
-CHECK_OFFSET(tAvalancheNode, unk_118, 0x118);
-CHECK_SIZE(tAvalancheNode, 0x120);
-
-// A playing avalanche (cAvalanche_m_activeAvalanches[16]).
-struct tActiveAvalanche {
-    tAvalanche* m_avalanche;        // 0x000 [O]; [U] update / end / render; writeToReplayFrame saves m_avalanche->m_id
-    tActiveAvalancheNode* m_activeNodeList; // 0x004 [O]; [U] buildArray / update / end walk it (m_next at +0x2E4)
-    tActiveAvalancheNode** m_activeNodeArray; // 0x008 [O]; [U] buildArray allocates and fills it; end frees it
-    int m_frame;                    // 0x00C [O] (no retail access through the struct seen)
-    int m_nextCollision;            // 0x010 [O]; [U] update; triggerAvalanche / readFromReplayFrame zero it
-    int m_nextGroundCollision;      // 0x014 [O]; [U] ditto
-    float m_currTime;               // 0x018 [O]; [U] update / render (lwc1); writeToReplayFrame saves it
-
-    void buildArray();
-    void render();
-    void update();
-    void end();
-};
-
-CHECK_OFFSET(tActiveAvalanche, m_avalanche, 0x000);
-CHECK_OFFSET(tActiveAvalanche, m_activeNodeList, 0x004);
-CHECK_OFFSET(tActiveAvalanche, m_activeNodeArray, 0x008);
-CHECK_OFFSET(tActiveAvalanche, m_frame, 0x00C);
-CHECK_OFFSET(tActiveAvalanche, m_nextCollision, 0x010);
-CHECK_OFFSET(tActiveAvalanche, m_nextGroundCollision, 0x014);
-CHECK_OFFSET(tActiveAvalanche, m_currTime, 0x018);
-CHECK_SIZE(tActiveAvalanche, 0x01C);
-
-// A playing node (cAvalanche_m_activeNodes[64]).
-
-struct tActiveAvalancheNode {
-    int m_lastKeyFrame;             // 0x000 [O]; [U] getFrameData (lw), triggerAvalanche
-    char unk_004[0xC];              // 0x004 alignment gap before the 16-aligned vector
-    t4Vector m_lastKeyFramePosition; // 0x010 [O]; [U] getFrameData, triggerAvalanche (lq)
-    t4Matrix m_lastKeyFrameRotation; // 0x020 [O]; [U] getFrameData (copied word by word), triggerAvalanche (lqc2)
-    t4Vector m_position;            // 0x060 [O]; [U] update (sq), triggerAvalanche
-    t4Matrix m_rotation;            // 0x070 [O]; [U] update (lqc2 x4), cAvalanche::getTransform
-    float m_objectScale;            // 0x0B0 [O]; [U] calculateScale (swc1)
-    float m_emitterAlphaScale;      // 0x0B4 [O]; [U] calculateScale, update, getFrameData
-    char unk_0B8[0x8];              // 0x0B8 alignment gap before the 16-aligned vector
-    t4Vector m_colour;              // 0x0C0 [O]; [U] update (sq); cAvalanche_getColour reads +0xC0..+0xCC
-    cDynamicColourEmitter m_emitter; // 0x0D0 [O]; [R] ~cAvalanche purges it (cDynamicColourEmitter::purge on + 0xD0);
-                                    //       [U] ~tActiveAvalancheNode, update / getFrameData (its +0x12C), triggerAvalanche
-    tAvalancheNode* m_node;         // 0x2E0 [O]; [U] calculateScale / update / end / renderLines / getFrameData
-    tActiveAvalancheNode* m_next;   // 0x2E4 [O]; [U] triggerAvalanche links the slot's nodes
-    unsigned int m_endFrame;        // 0x2E8 [O] (no retail access through the struct seen)
-    int m_updateEmitters;           // 0x2EC [O] bool (a word in retail); [U] getFrameData, triggerAvalanche (lw/sw)
-
-    void calculateScale(float currTime);
-    bool update(float currTime);
-    void end(bool force);
-    void renderLines();
-
-    // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
-    ~tActiveAvalancheNode();
-    static void operator delete(void* p) { operator_delete((int*)p); }
-};
-
-HOST_OWN_LAYOUT(tActiveAvalancheNode); // runtime-only (the replay saves ids / times); polymorphic m_emitter
-CHECK_OFFSET(tActiveAvalancheNode, m_lastKeyFrame, 0x000);
-CHECK_OFFSET(tActiveAvalancheNode, unk_004, 0x004);
-CHECK_OFFSET(tActiveAvalancheNode, m_lastKeyFramePosition, 0x010);
-CHECK_OFFSET(tActiveAvalancheNode, m_lastKeyFrameRotation, 0x020);
-CHECK_OFFSET(tActiveAvalancheNode, m_position, 0x060);
-CHECK_OFFSET(tActiveAvalancheNode, m_rotation, 0x070);
-CHECK_OFFSET(tActiveAvalancheNode, m_objectScale, 0x0B0);
-CHECK_OFFSET(tActiveAvalancheNode, m_emitterAlphaScale, 0x0B4);
-CHECK_OFFSET(tActiveAvalancheNode, unk_0B8, 0x0B8);
-CHECK_OFFSET(tActiveAvalancheNode, m_colour, 0x0C0);
-CHECK_OFFSET(tActiveAvalancheNode, m_emitter, 0x0D0);
-CHECK_OFFSET(tActiveAvalancheNode, m_node, 0x2E0);
-CHECK_OFFSET(tActiveAvalancheNode, m_next, 0x2E4);
-CHECK_OFFSET(tActiveAvalancheNode, m_endFrame, 0x2E8);
-CHECK_OFFSET(tActiveAvalancheNode, m_updateEmitters, 0x2EC);
-CHECK_SIZE(tActiveAvalancheNode, 0x2F0);
-
-extern tActiveAvalancheNode cAvalanche_m_activeNodes[64];
-extern tAvalancheNode* cAvalanche_m_nodeList[];
 extern void* cAvalanche_vtbl[];
-
-extern "C" void cAvalanche_addAvalancheNode(int id, tInstanceRecord* obj, float life, float fadeIn, float fadeOut,
-                                            float nodeSpeed, int type);
-extern "C" void cAvalanche_resolve(void* data);
-extern "C" void cAvalanche_SaveData1(int direct, char* name);
 
 #endif /* VISUALFX_AVALANCHE_H */

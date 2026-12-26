@@ -2719,9 +2719,9 @@ void cSSXAudio::HandleAvalanche(cBankMonitorInstance* sound, float)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", AvalancheGroundHit__9cSSXAudio);
+INCLUDE_ASM("sound/ssxSFX", AvalancheGroundHit__9cSSXAudioRC8t4Vector);
 #ifdef SKIP_ASM
-void cSSXAudio::AvalancheGroundHit()
+void cSSXAudio::AvalancheGroundHit(const t4Vector& position)
 {
 }
 #endif

@@ -847,8 +847,6 @@ void cMoveNode::update()
 //100%
 INCLUDE_ASM("object/movenode", render__9cMoveNode);
 #ifdef SKIP_ASM
-struct sMoveQuad;
-extern sMoveQuad t4mat_Identity[];
 
 
 
@@ -1052,7 +1050,7 @@ void cMoveNode::render()
     const t4Matrix* xf;
     if (hasAnimMats()) {
         tex = getAnimMats();
-        xf = (const t4Matrix*)t4mat_Identity;
+        xf = &t4mat_Identity;
     } else {
         tex = 0;
         xf = getRootTransform();
@@ -1098,7 +1096,7 @@ void cMoveNode::renderModel(const t4Matrix* tex, int flags)
     }
     void* light = HasLight_6298(((sMnMod_6298*)ModifierBlock)) ? LightOf_6298(this) : ((sMnObj_6298*)Instance)->light;
     gfx->RenderModel((const tInstanceRecord*)((sMnObj_6298*)Instance), (const tMaterialBlockRecord*)light,
-            *(const t4Matrix*)t4mat_Identity, Fade, tex, (const t4Matrix*)rot, flags);
+            t4mat_Identity, Fade, tex, (const t4Matrix*)rot, flags);
 }
 #endif
 

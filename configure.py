@@ -119,8 +119,8 @@ UNIT_CFLAGS = {
     # drawRect is SSX On Tour's code line for line only with the flag; the unit's other functions stay
     # (2026-12-24).
     "visualfx/transitionobj": "-fforce-addr",
-    # tAvalancheNode::calculate is plain C++ only with the flag; none of the unit's other functions changes
-    # (2026-12-25).
+    # tAvalancheNode::calculate, getFrameData, both update, addAvalancheNode and readFromReplayFrame are plain C++ only with
+    # the flag; the unit's other functions are the same with and without it (2026-12-25).
     "visualfx/avalanche": "-fforce-addr",
     # cAnimModel::getFrameRoot is plain C++ only with the flag; none of the unit's other functions changes (2026-12-25).
     "animation/animmodel": "-fforce-addr",

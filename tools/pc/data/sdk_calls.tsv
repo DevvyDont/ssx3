@@ -73,10 +73,10 @@ ea-mem	MEM_copy	render/bxps2tex	SetNewTextureData__11cTextureManiPviiiiiT2i	rend
 ea-mem	MEM_fill	render/graphicsman	cGraphicsMan_cGraphicsMan	render/graphicsman.cpp	boundary
 ea-mem	MEM_copy	render/graphicsman	SetTextureRefs__12cGraphicsManiP11tTextureRef	render/graphicsman.cpp	boundary
 ea-mem	MEM_fill	visualfx/angerfx	clearViewState__8cAngerFX	visualfx/angerfx.cpp	boundary
-ea-file	FILESYS_writesync	visualfx/avalanche	writeData__10cAvalancheiiiPcii	visualfx/avalanche.cpp:1008	boundary
-ea-file	FILESYS_writesync	visualfx/avalanche	writeData__10cAvalancheiiiPcii	visualfx/avalanche.cpp:1020	boundary
-ea-file	FILESYS_opensync	visualfx/avalanche	cAvalanche_SaveData1	visualfx/avalanche.cpp:1068	boundary
-ea-file	FILESYS_closesync	visualfx/avalanche	cAvalanche_SaveData1	visualfx/avalanche.cpp:1115	boundary
+ea-file	FILESYS_writesync	visualfx/avalanche	writeData__10cAvalanchebiiPcii	visualfx/avalanche.cpp:1008	boundary
+ea-file	FILESYS_writesync	visualfx/avalanche	writeData__10cAvalanchebiiPcii	visualfx/avalanche.cpp:1020	boundary
+ea-file	FILESYS_opensync	visualfx/avalanche	SaveData__10cAvalanchebPCc	visualfx/avalanche.cpp:1068	boundary
+ea-file	FILESYS_closesync	visualfx/avalanche	SaveData__10cAvalanchebPCc	visualfx/avalanche.cpp:1115	boundary
 ea-file	FILESYS_opensync	visualfx/avalanche	LoadData__10cAvalanche	visualfx/avalanche.cpp:1150	boundary
 ea-file	FILESYS_readsync_i	visualfx/avalanche	LoadData__10cAvalanche	visualfx/avalanche.cpp:1156	boundary
 ea-file	FILESYS_readsync_i	visualfx/avalanche	LoadData__10cAvalanche	visualfx/avalanche.cpp:1171	boundary

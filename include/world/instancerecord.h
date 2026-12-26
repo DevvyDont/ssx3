@@ -94,8 +94,8 @@ struct tInstanceRecord {
     tInstanceAudio* m_pInstanceAudio; // 0x8C [O] (by order: after m_pCollideRecord); [U] cChunkResolve::resolveInstance
                                     //      zeroes it, as resolveParticleInstance zeroes the particle's m_pInstanceAudio
     short m_sLightCacheID;          // 0x90 [O] (by order; no retail access confirmed)
-    unsigned short m_sRenderFlags;  // 0x92 [O] (by order); [U] cAvalanche_addAvalancheNode keeps its low byte and
-                                    //      ORs in (node index << 8) | 2; cAvalanche_getColour reads the index back
+    unsigned short m_sRenderFlags;  // 0x92 [O] (by order); [U] cAvalanche::addAvalancheNode keeps its low byte and
+                                    //      ORs in (node index << 8) | 2; cAvalanche::getColour reads the index back
                                     //      (>> 8) (src/visualfx/avalanche.cpp)
     tMaterialBlockRecord* m_MaterialBlock; // 0x94 [O] (by order: the last member; tMaterialBlockID); [U]
                                     //      resolveInstance copies the model's m_MaterialBlock here; cMoveNode::render,
