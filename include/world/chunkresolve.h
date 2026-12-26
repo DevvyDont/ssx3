@@ -31,7 +31,7 @@
 #include "bx/memman.h"                      // __builtin_delete (the destructors' delete)
 
 struct cWorld;
-struct Nash;                                // the world's nash cell tree / stream (On Tour Nash)
+namespace nash { struct Nash; }
 struct tCollideRecord;      // retail: 0x130 bytes (the ctor MEM_fill's the static dummy record)
 
 struct tAnimRecord;
@@ -69,7 +69,7 @@ struct cChunkResolve {
 
     // The virtuals, in retail slot order (cChunkResolve_vtbl; init / resolve / unresolve are __pure_virtual there).
     virtual ~cChunkResolve() {}
-    virtual void init(Nash* pNash) = 0;
+    virtual void init(nash::Nash* pNash) = 0;
     virtual void* resolve(int msg, unsigned int RID, char* obj) = 0;
     virtual void* unresolve(unsigned int msg, unsigned int resourceId, char* data) = 0;
     virtual int resolveModel(tModelRecord* pModel);

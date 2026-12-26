@@ -19,8 +19,9 @@
 // Evidence tags: [O] On Tour's DWARF; [P] the July 2003 preview's asserts; [R] retail ctor / alloc;
 // [U] how retail code uses the field.
 
+#include "bx/math3d.h"
 #include "layout.h"
-#include "intersect/bxnash.h"   // nash_Node
+#include "intersect/bxnash.h"   // nash::Node
 
 struct cInstanceNode;
 struct tCollideRecord;
@@ -40,6 +41,11 @@ struct tf4Matrix {
     float m[4][4];                  // [O]
 };
 
+// The records' vectors and matrices as the ones the game counts with: the same floats, without an alignment.
+inline const t3Vector& as3Vector(const tf3Vector& v) { return *(const t3Vector*)v.m; }
+inline const t3Vector& as3Vector(const float* v) { return *(const t3Vector*)v; }
+inline const t4Matrix& as4Matrix(const tf4Matrix& m) { return *(const t4Matrix*)m.m; }
+
 CHECK_SIZE(tf4Vector, 0x10);
 CHECK_SIZE(tf3Vector, 0xC);
 CHECK_SIZE(tf4Matrix, 0x40);
@@ -57,10 +63,12 @@ CHECK_OFFSET(tStreamMap, m_iHullID, 0x2);
 CHECK_SIZE(tStreamMap, 0x4);
 
 struct tInstanceRecord {
-    nash_Node m_iIntersect;         // 0x00 [O] int m_iIntersect[2]; [U] the nash space-hash link (next / prev) the
+    nash::Node m_iIntersect;         // 0x00 [O] int m_iIntersect[2]; [U] the nash space-hash link (next / prev) the
                                     //      overlap queries walk (views sNode_3309D8 / sNode_336D40 / sNode_335B90 /
                                     //      sNode_334458)
     int m_iFlags;                   // 0x08 [O]; [U] tested by the queries and the instance nodes
+    // Where the queries find its box (names ours): in m_fvMin and m_fvMax, or m_pActiveNode knows it.
+    enum { kBoxInRecord = 0x20, kBoxFromNode = 0x40 };
     cInstanceNode* m_pActiveNode;   // 0x0C [P] asserts "!pInst->m_pActiveNode", "Instance->m_pActiveNode";
                                     //      [R] cInstanceNode::setActiveNode stores the node here, clearActiveNode clears it
     tf4Matrix m_fmTransform;        // 0x10 [O] (same offset); [U] the instance's world transform

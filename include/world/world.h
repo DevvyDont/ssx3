@@ -65,8 +65,8 @@ struct cWorld {
     int getMissionScripts(unsigned int i) const;
     int getWScriptScript(unsigned int* handle) const __asm__("cWorld_getWScriptScript");
     void update();
-    int getSphereTreeInfo(const tInstanceRecord* instance);
-    int getPolyModelInfo(const tInstanceRecord* instance);
+    tSphTreeList* getSphereTreeInfo(const tInstanceRecord* instance);
+    tPolyModelList* getPolyModelInfo(const tInstanceRecord* instance);
 
     // Constructor (bound to its retail symbol) / destructor (g++ 2.95 names it _$_<n>cX).
     cWorld();

@@ -16,11 +16,11 @@ struct tInstanceRecord;
 struct tPatchRecord;
 struct tParticleInstanceRecord;
 struct tHaloRecord;
-struct nash_Cell;                       // intersect/bxnash.h (On Tour nash::Cell)
+namespace nash { struct Cell; }
 
 // An octree cell in view.
 struct CellClipT {
-    const nash_Cell* pCell;                    // 0x0
+    const nash::Cell* pCell;                    // 0x0
     unsigned int uVisMask;                     // 0x4  the clip planes still to test, 0 for none
 };
 

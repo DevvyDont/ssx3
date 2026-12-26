@@ -8,6 +8,7 @@
 // Size 0x14 (On Tour's; retail's methods reach Time at size - 4). Member names are EA's, from SSX On Tour's PSP DWARF
 // ([O]); every retail access through `this` falls on a member start (tools/gen/self_offsets.py). [U] retail use.
 
+#include "intersect/bxnash.h"
 #include "layout.h"
 #include "bx/memory.h"
 
@@ -19,17 +20,10 @@ struct cCTAction;               // camera/trigger/cameratriggeractions.h
 // object/railspacenode.h's cRailSpaceNode). [R] the trigger ctor inlined in cCameraTriggerList_loadFromBuffer sets
 // type 4 (tCameraTrigger +0x1C); [U] the hash walks (descend / WalkList_4848 in cameratriggerfactory, walk_D320 in
 // cameratriggerman) follow next, keep the nodes whose type is 4 and take their Trigger (+0xC).
-struct cCTNode {
-    cCTNode* next;                  // 0x00 [O] nash Node::next; [U] the walks follow it (lw 0x0)
-    cCTNode* prev;                  // 0x04 [O] nash Node::prev
-    int type;                       // 0x08 [O] cTypedSpaceNode::type (eSpaceNodeType); [R] 4 for a camera trigger;
-                                    //      [U] the walks compare it with 4
-    tCameraTrigger* Trigger;        // 0x0C [O]; [U] the walks read the trigger through it
+struct cCTNode : cTypedSpaceNode {
+    tCameraTrigger* Trigger;        // 0 while it is not filed
 };
 
-CHECK_OFFSET(cCTNode, next, 0x00);
-CHECK_OFFSET(cCTNode, prev, 0x04);
-CHECK_OFFSET(cCTNode, type, 0x08);
 CHECK_OFFSET(cCTNode, Trigger, 0x0C);
 CHECK_SIZE(cCTNode, 0x10);
 

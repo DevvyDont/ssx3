@@ -18,7 +18,7 @@
 // Tags: [R] cChunkResolve_construct, cPS2ChunkResolve::init (its only initialiser) and the destructor; [P]
 // layout_xlate: the preview's paired methods (slots 3 and 4, the destructor) use 0x8, 0xC and 0x10 at the same offsets
 // (no accessors); [U] how retail code uses the field; [O] SSX On Tour's DWARF: class cPspChunkResolve (the PSP
-// counterpart, size 0x14: mp_Nash at 0xC, m_iNumImages at 0x10; init(Nash* pNash)).
+// counterpart, size 0x14: mp_Nash at 0xC, m_iNumImages at 0x10; init(nash::Nash* pNash)).
 
 #include "layout.h"
 #include "vtable.h"
@@ -38,7 +38,8 @@ struct cPS2ChunkResolve : cChunkResolve {
     // [U] resolveModel / resolveInstance read it), m_pDummyCollideRecord ([U] resolveInstance stores it in each
     // instance record, +0x88), the vptr (0x008: [R] cChunkResolve_construct / the destructor store
     // cPS2ChunkResolve_vtbl / cChunkResolve_vtbl; [U] resolve / unresolve / resolveModel call through it)
-    Nash* mp_Nash;                          // 0x00C [O] cPspChunkResolve::mp_Nash; [R] init stores its second argument;
+    nash::Nash* mp_Nash;                          // 0x00C [O] cPspChunkResolve::mp_Nash; [R] init stores its second
+                                                  //       argument;
                                             //       [P] 0xC in the preview's slots 3/4; [U] resolve / unresolve read it
     int m_iNumImages;                       // 0x010 [O] cPspChunkResolve::m_iNumImages; [R] init stores the short at +0x2A of
                                             //       **(void***)pWorld (lh, then sw); [U] resolve / unresolve add it to texture
@@ -49,7 +50,7 @@ struct cPS2ChunkResolve : cChunkResolve {
 
     // The cChunkResolve virtuals it overrides (cPS2ChunkResolve_vtbl slots 1-5 and 13).
     virtual ~cPS2ChunkResolve();
-    virtual void init(Nash* pNash);
+    virtual void init(nash::Nash* pNash);
     virtual void* resolve(int msg, unsigned int RID, char* obj);
     virtual void* unresolve(unsigned int msg, unsigned int resourceId, char* data);
     virtual int resolveModel(tModelRecord* pModel);

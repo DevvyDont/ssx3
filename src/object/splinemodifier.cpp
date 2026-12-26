@@ -684,59 +684,6 @@ INCLUDE_ASM("object/splinemodifier", setupOverlapSystem__20cMultiSplineModifier)
 #include "replay/bxreplayframe.h"
 #include "object/transformmodifier.h"
 
-// An octree hash-cell key: depth level and integer cell coordinates.
-struct sSmCell { int level; int x, y, z; };
-
-extern "C" void nash_Nash_findkey(void* out, const void* box);
-
-
-// An overlap-octree node: 2x2x2 children and three item lists.
-struct sSmNode {
-    sSmNode* child[2][2][2];        // 0x00
-    void* lists[3];                 // 0x20
-    int empty()
-    {
-        if (child[0][0][0] || child[0][0][1] || child[0][1][0] || child[0][1][1] || child[1][0][0] ||
-            child[1][0][1] || child[1][1][0] || child[1][1][1]) {
-            return 0;
-        }
-        for (int i = 0; i < 3; i++) {
-            if (lists[i]) return 0;
-        }
-        return 1;
-    }
-};
-
-// One of the overlap world's eight octant roots: its cell key and node.
-struct sSmRoot {
-    sSmCell cell;                   // 0x00
-    sSmNode* node;                  // 0x10
-};
-
-// The octant root for a cell, chosen by the signs of its coordinates.
-static inline sSmRoot* findRoot(char* w, int x, int y, int z)
-{
-    sSmRoot* r = (sSmRoot*)w;
-    sSmRoot* rx = x >= 0 ? r : r + 4;
-    sSmRoot* ry = y >= 0 ? rx : rx + 2;
-    sSmRoot* rz = z >= 0 ? ry : ry + 1;
-    return rz;
-}
-
-// The same, taking the cell (gives different code from the x, y, z form; both are used).
-static inline sSmRoot* findRoot(char* w, const sSmCell& c)
-{
-    sSmRoot* r = (sSmRoot*)w;
-    sSmRoot* rx = c.x >= 0 ? r : r + 4;
-    sSmRoot* ry = c.y >= 0 ? rx : rx + 2;
-    sSmRoot* rz = c.z >= 0 ? ry : ry + 1;
-    return rz;
-}
-
-
-
-
-
 struct sSmInst_A5F8 {
     char pad_0x00[0x40];
     t4Vector pos;       // 0x40
@@ -755,13 +702,6 @@ static inline t4Vector instPos_A5F8(cMultiSplineModifier* self, int i)
     return ((sSmInst_A5F8*)self->NodeInst[i])->pos;
 }
 
-
-static inline void insert_A5F8(char* w, void* item, const void* box)
-{
-    sSmCell c;
-    nash_Nash_findkey(&c, box);
-    ((nash_Octant*)findRoot(w, c.x, c.y, c.z))->addnode(0, (nash_Node*)item, (nash_CellKey*)&c);
-}
 
 /**
  * Puts every instance copy but the first into the Nash overlap octree, boxed by the model's radius.
@@ -790,9 +730,8 @@ void cMultiSplineModifier::setupOverlapSystem()
             Vec4AddOutCopyNoClobber(corner, instPos_A5F8(self, i), ext);
             self->Nodes[i].BoundBox.MaxPoint = corner;
         }
-        void* item = self->NodeInst[i];
-        char* w = (char*)cObjectInterface_getNash();
-        insert_A5F8(w, item, &self->Nodes[i].BoundBox.MinPoint);
+        nash::Node* node = &self->NodeInst[i]->m_iIntersect;
+        cObjectInterface_getNash()->addnode(nash::instance, node, self->Nodes[i].BoundBox);
     }
 }
 #endif
@@ -800,30 +739,13 @@ void cMultiSplineModifier::setupOverlapSystem()
 //100%
 INCLUDE_ASM("object/splinemodifier", restoreOverlapSystem__20cMultiSplineModifier);
 #ifdef SKIP_ASM
-extern "C" void nash_Nash_findkey_A780(nash_CellKey* out, void* box) __asm__("nash_Nash_findkey");
-
-static inline int octEmpty_A780(nash_Cell* o)
-{
-    if (o->children[0][0][0] != 0 || o->children[0][0][1] != 0 || o->children[0][1][0] != 0
-        || o->children[0][1][1] != 0 || o->children[1][0][0] != 0 || o->children[1][0][1] != 0
-        || o->children[1][1][0] != 0 || o->children[1][1][1] != 0) {
-        return 0;
-    }
-    for (int i = 0; i < 3; i++) {
-        if (o->nodesinside[i].head != 0) {
-            return 0;
-        }
-    }
-    return 1;
-}
-
 /**
  * Removes the modifier's segment copies 1 to NumModels - 1 from the Nash overlap octree.
  *
  * For each copy it takes the node NodeInst[i] and its bound box (+0x30 of the copy's 0x60-byte entry in Nodes), counts
- * the removal in the Nash's word at +0xA0, finds the box's key with nash_Nash_findkey, picks one of the eight root
- * octants by the signs of the key's x, y and z and removes the node from that cell with nash_Cell::remnode. A cell left
- * with no children and empty lists is freed and cleared. Copy 0 is not touched. The destructor
+ * the removal in the Nash's word at +0xA0, finds the box's key with nash::Nash::findkey, picks one of the eight root
+ * octants by the signs of the key's x, y and z and removes the node from that cell with nash::Cell::remnode. A cell
+ * left with no children and empty lists is freed and cleared. Copy 0 is not touched. The destructor
  * cMultiSplineModifier__cMultiSplineModifier calls it first; it undoes cMultiSplineModifier::setupOverlapSystem.
  *
  * @param vself  the multi-spline modifier
@@ -832,23 +754,8 @@ static inline int octEmpty_A780(nash_Cell* o)
 void cMultiSplineModifier::restoreOverlapSystem()
 {
     for (int i = 1; i < NumModels; i++) {
-        void* node = NodeInst[i];
-        cBXNash* nash = (cBXNash*)cObjectInterface_getNash();
-        nash_Octant* cell = &nash->octant[0][0][0];
-        // PORT: the segment array (0x60-byte entries) is indexed with 32-bit integer arithmetic.
-        char* box = (char*)(i * 0x60 + (int)Nodes) + 0x30;
-        nash->deletecount++;
-        nash_CellKey key;
-        nash_Nash_findkey_A780(&key, box);
-        nash_Octant* cellX = key.x < 0 ? cell + 4 : cell;
-        nash_Octant* cellXY = key.y < 0 ? cellX + 2 : cellX;
-        nash_Octant* cellXYZ = key.z < 0 ? cellXY + 1 : cellXY;
-        nash_Octant* octant = cellXYZ;
-        octant->rootcell->remnode(0, (nash_Node*)node, &key, (const nash_CellKey*)octant);
-        if (octEmpty_A780(octant->rootcell)) {
-            operator_delete((int*)octant->rootcell);
-            octant->rootcell = 0;
-        }
+        nash::Node* node = &NodeInst[i]->m_iIntersect;
+        cObjectInterface_getNash()->remnode(nash::instance, node, Nodes[i].BoundBox);
     }
 }
 #endif
@@ -856,8 +763,6 @@ void cMultiSplineModifier::restoreOverlapSystem()
 //100%
 INCLUDE_ASM("object/splinemodifier", updateOverlapSystem__20cMultiSplineModifier);
 #ifdef SKIP_ASM
-extern "C" void nash_Nash_movenode(void* world, int type, void* id, tBoundBox* box, tBoundBox* old);
-
 static inline t4Vector instPos_A918(cMultiSplineModifier* self, int i)
 {
     return *(t4Vector*)&self->NodeInst[i]->m_fmTransform.m[3][0];
@@ -883,7 +788,7 @@ static inline void setMax_A918(tInstanceRecord* in, const t4Vector& v)
  *
  * Refreshes the transforms first when RootTransformDirty (+0x30) is set (virtual updateRootTransform, slot
  * 3). Each copy's box in Nodes (+0x3C, box at +0x30) becomes its position +/- Radius (+0x18);
- * nash_Nash_movenode() moves it from the old box, and the box is also written to the copy's record (+0x60
+ * nash::Nash::movenode() moves it from the old box, and the box is also written to the copy's record (+0x60
  * min, +0x6C max).
  */
 void cMultiSplineModifier::updateOverlapSystem()
@@ -902,7 +807,8 @@ void cMultiSplineModifier::updateOverlapSystem()
         (*(&Nodes[i].BoundBox.MinPoint)) = instPos_A918(this, i) - ext;
         (*(&Nodes[i].BoundBox.MaxPoint)) = instPos_A918(this, i) + ext;
         void* id = ((char*)NodeInst[i]);
-        nash_Nash_movenode(cObjectInterface_getNash(), 0, id, &Nodes[i].BoundBox, &old);
+        cObjectInterface_getNash()->movenode(nash::instance, &((tInstanceRecord*)id)->m_iIntersect,
+                                             Nodes[i].BoundBox, old);
         setMin_A918((tInstanceRecord*)NodeInst[i], (*(&Nodes[i].BoundBox.MinPoint)));
         setMax_A918((tInstanceRecord*)NodeInst[i], (*(&Nodes[i].BoundBox.MaxPoint)));
     }

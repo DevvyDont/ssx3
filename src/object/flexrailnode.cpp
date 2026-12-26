@@ -29,7 +29,6 @@
 #include "object/floatrailnode.h"
 
 #ifdef SKIP_ASM
-extern "C" void nash_Nash_movenode(void* world, int type, void* node, tBoundBox* box, tBoundBox* old);
 void* operator new[](unsigned int size, const char* tag, unsigned int flags, int d) __asm__("operator_new__FUi");
 // t4Vector with the constructors the original's vector class has (the hit position's scale is built in place).
 struct t4VectorCtor : public t4Vector {
@@ -164,7 +163,7 @@ void cFlexRailNode::updateSpaceHash()
     tBoundBox* box = (&self->BoundBox);
     tBoundBox old = self->BoundBox;
     self->updateBoundBox();
-    nash_Nash_movenode(cObjectInterface_getNash(), 2, self->Node, box, &old);
+    cObjectInterface_getNash()->movenode(nash::typed, self->Node, *box, old);
 }
 #endif
 
@@ -235,7 +234,7 @@ void cFlexRailNode::render()
 #endif
 
 //100%
-INCLUDE_ASM("object/flexrailnode", cFlexRailNode_splineIntersect);
+INCLUDE_ASM("object/flexrailnode", splineIntersect__13cFlexRailNodeRC8t4VectorN21UiRbRfP14tIntersectInfo);
 #ifdef SKIP_ASM
 // PORT: PS2-only VU0 inline asm (out = m * v).
 static inline t4VectorCtor fbApply_8290(const t4Matrix* m, const t4Vector& v)
@@ -395,8 +394,8 @@ extern float D_0048E7F0[5];
  * @param dist  best distance so far; updated on a hit
  * @param intInfo  intersect info filled on a hit
  */
-void cFlexRailNode::splineIntersect(const t4Vector* minBpos, const t4Vector* maxBpos, const t4Vector* bpos,
-                                    unsigned int splineFilterMask, int* hit, float* dist, tIntersectInfo* intInfo)
+void cFlexRailNode::splineIntersect(const t4Vector& minBpos, const t4Vector& maxBpos, const t4Vector& bpos,
+                                    unsigned int splineFilterMask, bool& hit, float& dist, tIntersectInfo* intInfo)
 {
     if (((unsigned int)RailFlags & splineFilterMask) == 0) {
         return;
@@ -413,15 +412,15 @@ void cFlexRailNode::splineIntersect(const t4Vector* minBpos, const t4Vector* max
         t4VectorCtor tmp;
         const t4Matrix& mat = Mats[seg];
         lastp = splineEval_8290(mat, x0);
-        float cd = Vec4Length(fbSub_8290(*bpos, lastp));
+        float cd = Vec4Length(fbSub_8290(bpos, lastp));
         int ci = 0;
         for (i = 1; i < 5; i++) {
             nextp = splineEval_8290(mat, i * 0.25f);
             tmp = fbSub_8290(nextp, lastp);
-            float chordParam = Vec4Dot(fbSub_8290(*bpos, lastp), tmp) / Vec4Dot(tmp, tmp);
+            float chordParam = Vec4Dot(fbSub_8290(bpos, lastp), tmp) / Vec4Dot(tmp, tmp);
             chordParam = bracket_8290(0.0f, chordParam, 1.0f);
             tmp = fbAdd_8290(lastp, tmp * chordParam);
-            float chordDist = Vec4Length(fbSub_8290(*bpos, tmp));
+            float chordDist = Vec4Length(fbSub_8290(bpos, tmp));
             if (chordDist < cd) {
                 ci = i;
                 cd = chordDist;
@@ -438,13 +437,13 @@ void cFlexRailNode::splineIntersect(const t4Vector* minBpos, const t4Vector* max
         float x2 = x0 + (x3 - x0) * kTopSplit;
         float lastd, lastt;
         lastp = splineEval_8290(mat, x0);
-        distLo = Vec4Length(fbSub_8290(lastp, *bpos));
+        distLo = Vec4Length(fbSub_8290(lastp, bpos));
         lastp = splineEval_8290(mat, x1);
-        distMidLo = Vec4Length(fbSub_8290(lastp, *bpos));
+        distMidLo = Vec4Length(fbSub_8290(lastp, bpos));
         lastp = splineEval_8290(mat, x2);
-        distMidHi = Vec4Length(fbSub_8290(lastp, *bpos));
+        distMidHi = Vec4Length(fbSub_8290(lastp, bpos));
         lastp = splineEval_8290(mat, x3);
-        distHi = Vec4Length(fbSub_8290(lastp, *bpos));
+        distHi = Vec4Length(fbSub_8290(lastp, bpos));
         lastd = distMidHi;
         lastt = x2;
         for (i = 0; i < 24; i++) {
@@ -456,7 +455,7 @@ void cFlexRailNode::splineIntersect(const t4Vector* minBpos, const t4Vector* max
                 x1 = x2;
                 x2 = kTopSplit * x1 + kBottomSplit * x3;
                 lastp = splineEval_8290(mat, x2);
-                float tmp = Vec4Length(fbSub_8290(lastp, *bpos));
+                float tmp = Vec4Length(fbSub_8290(lastp, bpos));
                 distLo = distMidLo;
                 distMidLo = distMidHi;
                 distMidHi = tmp;
@@ -467,7 +466,7 @@ void cFlexRailNode::splineIntersect(const t4Vector* minBpos, const t4Vector* max
                 x2 = x1;
                 x1 = kTopSplit * x2 + kBottomSplit * x0;
                 lastp = splineEval_8290(mat, x1);
-                float tmp = Vec4Length(fbSub_8290(lastp, *bpos));
+                float tmp = Vec4Length(fbSub_8290(lastp, bpos));
                 distHi = distMidHi;
                 distMidHi = distMidLo;
                 distMidLo = tmp;
@@ -475,9 +474,9 @@ void cFlexRailNode::splineIntersect(const t4Vector* minBpos, const t4Vector* max
                 lastd = tmp;
             }
         }
-        if (*hit == 0 || lastd < *dist) {
-            *hit = 1;
-            *dist = lastd;
+        if (!hit || lastd < dist) {
+            hit = true;
+            dist = lastd;
             Init_8290(intInfo);
             intInfo->Ipos = lastp;
             intInfo->Inorm = Vec4Normalize(splineSlope_8290(mat, lastt));
@@ -522,8 +521,6 @@ void cFlexRailNode::writeToReplayFrame(cBxReplayFrame* stream)
 //100%
 INCLUDE_ASM("object/flexrailnode", addSpaceHash__13cFlexRailNode);
 #ifdef SKIP_ASM
-extern "C" void nash_Nash_findkey(nash_CellKey* out, void* box);
-
 /**
  * Registers a flex rail in the Nash rail-space octree through a new space node.
  *
@@ -536,59 +533,24 @@ void cFlexRailNode::addSpaceHash()
     n->FlexNode = this;
     n->type = 3;
     Node = (cFlexRailSpaceNode*)n;
-    nash_Octant* cell = (nash_Octant*)cObjectInterface_getNash();
-    cFlexRailSpaceNode* node = Node;
-    nash_CellKey key;
-    nash_Nash_findkey(&key, (char*)&BoundBox);
-    nash_Octant* cellX = key.x < 0 ? cell + 4 : cell;
-    nash_Octant* cellXY = key.y < 0 ? cellX + 2 : cellX;
-    nash_Octant* cellXYZ = key.z < 0 ? cellXY + 1 : cellXY;
-    cellXYZ->addnode(2, (nash_Node*)node, &key);
+    cObjectInterface_getNash()->addnode(nash::typed, Node, BoundBox);
 }
 #endif
 
 //100%
 INCLUDE_ASM("object/flexrailnode", remSpaceHash__13cFlexRailNode);
 #ifdef SKIP_ASM
-static inline int octEmpty_8C48(nash_Cell* o)
-{
-    if (o->children[0][0][0] != 0 || o->children[0][0][1] != 0 || o->children[0][1][0] != 0 || o->children[0][1][1] != 0
-        || o->children[1][0][0] != 0 || o->children[1][0][1] != 0 || o->children[1][1][0] != 0 || o->children[1][1][1] != 0) {
-        return 0;
-    }
-    for (int i = 0; i < 3; i++) {
-        if (((void**)&o->nodesinside[0])[i] != 0) {
-            return 0;
-        }
-    }
-    return 1;
-}
-
 /**
  * Removes a flex rail from the world space hash.
  *
  * Takes the space hash (cObjectInterface_getNash), bumps its deletecount, finds the hash key of BoundBox
- * (nash_Nash_findkey), picks the octant from the key's sign bits and removes the rail's hash node (Node) from that
- * cell's list 2 (nash_Cell::remnode). An octant left with no children and no lists is deleted. Finally deletes the hash
- * node and nulls Node.
+ * (nash::Nash::findkey), picks the octant from the key's sign bits and removes the rail's hash node (Node) from that
+ * cell's list 2 (nash::Cell::remnode). An octant left with no children and no lists is deleted. Finally deletes the
+ * hash node and nulls Node.
  */
 void cFlexRailNode::remSpaceHash()
 {
-    cBXNash* nash = (cBXNash*)cObjectInterface_getNash();
-    cFlexRailSpaceNode* node = Node;
-    nash->deletecount++;
-    nash_Octant* cell = nash->octant[0][0];
-    nash_CellKey key;
-    nash_Nash_findkey(&key, (char*)&BoundBox);
-    nash_Octant* cellX = key.x < 0 ? cell + 4 : cell;
-    nash_Octant* cellXY = key.y < 0 ? cellX + 2 : cellX;
-    nash_Octant* cellXYZ = key.z < 0 ? cellXY + 1 : cellXY;
-    nash_Octant* octant = cellXYZ;
-    octant->rootcell->remnode(2, (nash_Node*)node, &key, (const nash_CellKey*)octant);
-    if (octEmpty_8C48(octant->rootcell)) {
-        operator_delete((int*)(octant->rootcell));
-        octant->rootcell = 0;
-    }
+    cObjectInterface_getNash()->remnode(nash::typed, Node, BoundBox);
     operator_delete((int*)Node);
     Node = 0;
 }

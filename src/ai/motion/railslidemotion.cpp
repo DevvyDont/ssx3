@@ -100,7 +100,7 @@ void cRailslideMotion::step()
 
     t4Vector& pos = mAnimModel->bones[mBoneBoardRoot].pos;
     tIntersectInfo ti;
-    if (mOverlapList->splineIntersect(&pos, &ti, 1, 300.0f)) {
+    if (mOverlapList->splineIntersect(pos, &ti, 1, 300.0f)) {
         if (ti.Inst) {
             cInstanceNode* activeNode = ti.Inst->m_pActiveNode;
             if (activeNode && activeNode->isFlexRail())
@@ -349,7 +349,7 @@ void cRailslideMotion::checkTerrainCollisions()
         return;
     tIntersectInfo ti;
     cWorldRider w(mSphereTree, !isHuman());
-    float param = mOverlapList->terrainIntersect1(w, ti, mWallHint);
+    float param = mOverlapList->terrainIntersect(w, ti, mWallHint);
     if (param < 0.0f)
         return;
     float dot = Vec4Dot(mGroundNormal, ti.Inorm);

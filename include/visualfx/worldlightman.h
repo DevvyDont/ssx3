@@ -55,8 +55,7 @@ enum eNEWLightType {
 };
 
 struct tLightRecord {
-    int m_iIntersect[3];            // 0x00 [O] (the Nash space-node header: next, prev, type); [U] IntersectLights
-                                    //      tests [2] == 6 (kSNT_Light)
+    cTypedSpaceNode m_iIntersect;   // 0x00 its link in the octree (intersect/nash.h)
     int m_iFlags;                   // 0x0C [O] m_iFlags (On Tour's m_eLightType / m_iFlags pair is swapped here: the
                                     //      halo records keep their flags at 0xC too, see cLightHalo::Process); [U]
                                     //      cChunkResolve::resolveLight / unresolveLight reject a light with 0x100 set

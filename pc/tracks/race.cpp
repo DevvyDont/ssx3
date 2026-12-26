@@ -1119,7 +1119,7 @@ int ApplyGroup(cGame* game, unsigned int group, int t, int who)
  * cWScriptMan::IntersectInfo as well, as a collide script's does: the instance and the sphere tree of the mesh hit
  * (cRollerModifier's constructor copies the tree, its centre of mass and inertia). The trigger names no mesh, so
  * the intersect is mesh 0's tree of the instance's own collision (a sphere-tree record, method 3: the tree
- * intersect_instanceIntersect would report), as cRollerModifier's replay constructor takes it; with no such record
+ * intersect::instanceIntersect would report), as cRollerModifier's replay constructor takes it; with no such record
  * IntersectInfo stays the caller's (0), and the compiler gives every AddRoller target its own sphere trees.
  */
 void StartGroup(cGame* game, unsigned int group, int t, int who, const cRider* r)
@@ -1155,12 +1155,12 @@ void StartGroup(cGame* game, unsigned int group, int t, int who, const cRider* r
         tIntersectInfo* savedHit = sRaceWScriptMan->IntersectInfo;
         const tCollideRecord* cr = rec->m_pCollideRecord;
         tSphTreeList* trees = cr && cr->Method == CR_SphereTree && game->World ?
-                              (tSphTreeList*)(unsigned long)game->World->getPolyModelInfo(rec) : 0;
+                              game->World->getSphereTreeInfo(rec) : 0;
         if (trees && trees->NumMesh > 0) {
             hit.Ipos = contact.Pos;
             hit.Inorm = contact.Reflect;
             hit.HitType = 1;
-            hit.SphTree = (bxSphereTree*)trees->getMeshTree(0);
+            hit.SphTree = trees->getMeshTree(0);
             hit.Stype = -1;
             hit.Inst = rec;
             sRaceWScriptMan->IntersectInfo = &hit;

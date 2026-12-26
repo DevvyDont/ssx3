@@ -231,7 +231,7 @@ CARRIER_MARGIN = 25.0       # cm added around each carrier box
 
 
 def carrier_model(rid, boxes, mats=None):
-    """[verified: intersect_instanceIntersect, src/intersect/intersect.cpp] A collision carrier (round T6A,
+    """[verified: intersect::instanceIntersect, src/intersect/intersect.cpp] A collision carrier (round T6A,
     COMPILER.md 10): the engine tests collide mesh (or tree) k of an instance's record in the space of the k-th node of
     its model that has a mesh, and only when the query is inside that node mesh's box; parts are named by node index.
     So an imported instance's collision rides on a model of one root node per collide mesh, each with an empty mesh
@@ -247,7 +247,7 @@ def carrier_model(rid, boxes, mats=None):
 
 
 def carrier_mats(irm, nparts):
-    """[verified: Tricky's per-object test 0x25bf48 (TRICKY.md 37.5); intersect_instanceIntersect] The matrix words of
+    """[verified: Tricky's per-object test 0x25bf48 (TRICKY.md 37.5); intersect::instanceIntersect] The matrix words of
     each of a carrier's @p nparts nodes for an instance of IR model @p irm, or None when every one is the identity.
     Tricky tests an object's collision part k in the frame of its model's k-th node with a mesh (LOD 0): the node's
     matrix times its parents' times the instance's; SSX 3 tests collide mesh k in its model's k-th mesh node's frame.
@@ -742,7 +742,7 @@ def record_from_ir(rec, nat, model_rid, per, script_ok, drawn=False, bones=1, un
     meth = I.COLLIDE_METHODS.index(rec["method"])
     if rec.get("trigger"):
         # IR 1.7: SSX 3's box trigger (retail's form, WSCRIPT.md 3): method 2, surfaces (0, 0, flags 2, type -1);
-        # a rider's hit runs the instance's collide script and nothing blocks it. intersect_instanceIntersect reads a
+        # a rider's hit runs the instance's collide script and nothing blocks it. intersect::instanceIntersect reads a
         # box's surface by the node index (not the mesh count), so each node gets one (round T5F6, COMPILER.md 31): a
         # 2-node model (a root and the pane) read past a single surface, took the pane for a ride surface and stopped
         # the rider at Pipedream's cut-out panes
@@ -773,7 +773,7 @@ def record_from_ir(rec, nat, model_rid, per, script_ok, drawn=False, bones=1, un
             word = (1 if p["wall"] else 0) | rep | (p["surface"] & 0xFFFF) << 16
             surfs += [[hw(p["bounce"]), hw(p["grip"]), word]] * n
         if rec["method"] == "box" and len(surfs) == 1:
-            # compiler 39: a box's hit takes the surface of its model node's index (intersect_instanceIntersect, as
+            # compiler 39: a box's hit takes the surface of its model node's index (intersect::instanceIntersect, as
             # the trigger's above), so each node gets the one surface: Snowdream's balloons (2 nodes, the mesh in
             # node 1) read past it and never reported their hits (TRICKY.md 39)
             surfs *= max(1, bones)

@@ -504,7 +504,7 @@ extern "C" void FrustumIntersector_crossinginstance(void* self, void* node, int 
 void FrustumIntersector::AddAllInstancesCrossing(CellClipT* list, int count)
 {
     for (; count > 0; count--, list++) {
-        nash_Node* n = list->pCell->nodesinside[0].head;
+        nash::Node* n = list->pCell->nodesinside[0].head;
         while (n != 0) {
             FrustumIntersector_crossinginstance(this, n, ((int)list->uVisMask));
             n = n->next;
@@ -531,7 +531,7 @@ INCLUDE_ASM("main/frustum", AddAllPatchesCrossing__18FrustumIntersectorP9CellCli
 void FrustumIntersector::AddAllPatchesCrossing(CellClipT* list, int count)
 {
     for (; count > 0; count--, list++) {
-        nash_Node* n = list->pCell->nodesinside[1].head;
+        nash::Node* n = list->pCell->nodesinside[1].head;
         while (n != 0) {
             crossingpatch(n, (list->uVisMask));
             n = n->next;
@@ -932,8 +932,8 @@ static inline void boxResult_A830(int* r)
 extern "C" void FrustumCallback_operatorCall(void* vctx, void* vnode, void* vcfg)
 {
     FrustumCallback* ctx = (FrustumCallback*)vctx;
-    nash_Cell* node = (nash_Cell*)vnode;
-    nash_CellKey* cfg = (nash_CellKey*)vcfg;
+    nash::Cell* node = (nash::Cell*)vnode;
+    nash::CellKey* cfg = (nash::CellKey*)vcfg;
     int vec[4] __attribute__((aligned(16)));
     t4Vector sphere;
     int mask = ((int)ctx->vismask_);
@@ -1010,8 +1010,8 @@ extern "C" void FrustumCallback_operatorCall(void* vctx, void* vnode, void* vcfg
         childCtx.intersector = ctx->intersector;
         childCtx.occlusionman = ctx->occlusionman;
         childCtx.vismask_ = mask;
-        if (cfg->level != nash_CellKey::kLeafLevel) {
-            nash_CellKey n;
+        if (cfg->level != nash::kLeafLevel) {
+            nash::CellKey n;
             n.level = cfg->level - 1;
             n.x = cfg->x * 2;
             n.y = cfg->y * 2;
@@ -1046,8 +1046,8 @@ extern "C" void FrustumCallback_operatorCall(void* vctx, void* vnode, void* vcfg
         childCtx.intersector = ctx->intersector;
         childCtx.occlusionman = ctx->occlusionman;
         childCtx.vismask_ = mask;
-        if (cfg->level != nash_CellKey::kLeafLevel) {
-            nash_CellKey n;
+        if (cfg->level != nash::kLeafLevel) {
+            nash::CellKey n;
             n.level = cfg->level - 1;
             n.x = cfg->x * 2;
             n.y = cfg->y * 2;
@@ -1075,7 +1075,7 @@ extern "C" void FrustumCallback_operatorCall(void* vctx, void* vnode, void* vcfg
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("main/frustum", __18FrustumIntersectorP7cBXNashP13cOcclusionManPC9tBoundBoxP6cWorld);
 #ifdef SKIP_ASM
-static inline void Load_22ADD8(FrustumCallback* callback, nash_Cell* root, nash_Octant* octant)
+static inline void Load_22ADD8(FrustumCallback* callback, nash::Cell* root, nash::Octant* octant)
 {
     if (root) {
         FrustumCallback_operatorCall(callback, root, octant);

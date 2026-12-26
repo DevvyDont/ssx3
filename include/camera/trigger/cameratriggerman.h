@@ -20,7 +20,10 @@
 
 #include "layout.h"
 #include "camera/trigger/cameratriggerlist.h"
+#include "camera/trigger/cameratriggervolumes.h"
+#include "ai/rider.h"
 #include "bx/memory.h"
+#include "intersect/bxnash.h"
 
 struct cActiveTriggerNode;
 
@@ -52,9 +55,10 @@ struct cActiveTriggerList {
                                     //       find / add / remove walk it
 
     void purge();
+    cActiveTriggerNode* begin() { return Head; }
     void clearFlags();
     cActiveTriggerNode* find(tCameraTrigger* key);
-    void* find1(tCameraTrigger* key);
+    tCameraTrigger* find(unsigned int triggerID);
     void add(tCameraTrigger* item);
     cActiveTriggerNode* remove(cActiveTriggerNode* target);
 
@@ -79,8 +83,7 @@ struct cCameraTriggerStack {
     // Methods bound to their retail symbols by asm labels.
     void init();
     void recordEnter(unsigned int triggerId);
-    bool recordExitGetNext(int triggerID, int* playEnter, int* enterToPlay)
-        __asm__("cCameraTriggerStack_recordExitGetNext");
+    bool recordExitGetNext(unsigned int triggerID, bool* playEnter, unsigned int* enterToPlay);
 
     cCameraTriggerStack();
 };
@@ -121,6 +124,7 @@ struct cCameraTriggerMan {
     void setInGameTriggers();
     void setReplayTriggers();
     void checkCollisions(cRider& rider);
+    static void doTriggerAction(cCTAction* action, cRider& rider);
     void resolve(void* rid, char* stream) __asm__("cCameraTriggerMan_resolve");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
@@ -137,19 +141,30 @@ CHECK_SIZE(cCameraTriggerMan, 0x5C);
 
 struct cRider;
 
-// The state cCameraTriggerMan::checkCollisions hands the Nash octree walk (On Tour struct CameraCollisionCallback, 0x8:
-// `cActiveTriggerList& ActiveTriggerList; cRider& rider;`, the callback type of the camera instantiation of
-// nash_privy::QueryHelper::helpX). EA's references are pointers here. [Staged by views group A.]
-// [U] checkCollisions builds it on the stack ({&ActiveTriggerList[view], rider}; view sCtx_D320) and the walk calls
-// cActiveTriggerList::find / _add on the list and the rider's +0x6C0 interface (slot 5, its position) for each
-// type-4 node.
+// checkCollisions' octree query (intersect/nash.h): flags the triggers the rider is in, or adds them to the list.
 struct CameraCollisionCallback {
-    cActiveTriggerList* ActiveTriggerList; // 0x0 [O] (cActiveTriggerList&); [U] the walk's find / add list
-    cRider* rider;                  // 0x4 [O] (cRider&); [U] the walk reads its position through the +0x6C0 vtable
+    cActiveTriggerList& ActiveTriggerList;
+    cRider& rider;
+
+    CameraCollisionCallback(cActiveTriggerList& atl, cRider& r) : ActiveTriggerList(atl), rider(r) {}
+
+    void operator()(const nash::Cell& cell) const
+    {
+        for (nash::Node* node = cell.getinsidehead(nash::typed); node; node = node->getnextnode()) {
+            cTypedSpaceNode* tnode = (cTypedSpaceNode*)node;
+            if (tnode->gettype() != kSNT_CameraTrigger) continue;
+            tCameraTrigger* trig = ((cCTNode*)tnode)->Trigger;
+            if (!trig->Volume->containsPoint(*rider.getPosition())) continue;
+            cActiveTriggerNode* active = ActiveTriggerList.find(trig);
+            if (active) {
+                active->IsActiveFlag = 1;
+            } else {
+                ActiveTriggerList.add(trig);
+            }
+        }
+    }
 };
 
-CHECK_OFFSET(CameraCollisionCallback, ActiveTriggerList, 0x0);
-CHECK_OFFSET(CameraCollisionCallback, rider, 0x4);
 CHECK_SIZE(CameraCollisionCallback, 0x8);
 
 // The one instance (D_004C5830; built by the static initialiser func_00175A20, destroyed by it with flags 2).

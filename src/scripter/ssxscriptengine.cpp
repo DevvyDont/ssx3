@@ -1862,8 +1862,8 @@ extern "C" void cSSXScriptEngine_GetAnchorOrientation_impl(char* self, int id, v
  * 7 (19), 8 (24), 9-11 (31-33) or 12-17 (34-39), category 50, or 43 for 29-30 when the player's script header
  * (GetSSXScriptHeader) starts with a nonzero byte. - 20-22 add a fixed offset from cSSXScriptEngine_GetAnchorOrientation_kPodiumOffsetTable, filled once (guard
  * cSSXScriptEngine_GetAnchorOrientation_initFlag): (-20, 0, 340), (-20, -275, 280), (-20, 275, 280). - 19, 23, 25-28, 31 and 34-36 drop the position onto
- * the ground: z becomes the hit point's z from cBXNash_getGroundHeight on the game's BXNash; 25 first lowers z by 1000.
- * Other ids leave the cleared values.
+ * the ground: z becomes the hit point's z from cBXNash::getGroundHeight on the game's BXNash; 25 first lowers z by
+ * 1000. Other ids leave the cleared values.
  *
  * @param id  the anchor type
  * @param obj  the script player (cScriptPlayerMain)
@@ -1902,7 +1902,7 @@ extern "C" void cSSXScriptEngine_GetAnchorOrientation_impl(char* self, int id, v
         {
             t4Vector n;
             t4Vector groundHit;
-            if (SSXApp->Game->BXNash->getGroundHeight((float*)pos, groundHit, n))
+            if (SSXApp->Game->BXNash->getGroundHeight(*pos, groundHit, n))
                 pos->z = groundHit.z;
         }
         break;
@@ -1911,7 +1911,7 @@ extern "C" void cSSXScriptEngine_GetAnchorOrientation_impl(char* self, int id, v
         {
             t4Vector n;
             t4Vector groundHit;
-            if (SSXApp->Game->BXNash->getGroundHeight((float*)pos, groundHit, n))
+            if (SSXApp->Game->BXNash->getGroundHeight(*pos, groundHit, n))
                 pos->z = groundHit.z;
         }
         break;
@@ -1920,7 +1920,7 @@ extern "C" void cSSXScriptEngine_GetAnchorOrientation_impl(char* self, int id, v
         {
             t4Vector n;
             t4Vector groundHit;
-            if (SSXApp->Game->BXNash->getGroundHeight((float*)pos, groundHit, n))
+            if (SSXApp->Game->BXNash->getGroundHeight(*pos, groundHit, n))
                 pos->z = groundHit.z;
         }
         break;
@@ -1929,7 +1929,7 @@ extern "C" void cSSXScriptEngine_GetAnchorOrientation_impl(char* self, int id, v
         {
             t4Vector n;
             t4Vector groundHit;
-            if (SSXApp->Game->BXNash->getGroundHeight((float*)pos, groundHit, n))
+            if (SSXApp->Game->BXNash->getGroundHeight(*pos, groundHit, n))
                 pos->z = groundHit.z;
         }
         break;
@@ -1954,7 +1954,7 @@ extern "C" void cSSXScriptEngine_GetAnchorOrientation_impl(char* self, int id, v
         {
             t4Vector n;
             t4Vector groundHit;
-            if (SSXApp->Game->BXNash->getGroundHeight((float*)pos, groundHit, n))
+            if (SSXApp->Game->BXNash->getGroundHeight(*pos, groundHit, n))
                 pos->z = groundHit.z;
         }
         break;
@@ -1969,7 +1969,7 @@ extern "C" void cSSXScriptEngine_GetAnchorOrientation_impl(char* self, int id, v
         {
             t4Vector n;
             t4Vector groundHit;
-            if (SSXApp->Game->BXNash->getGroundHeight((float*)pos, groundHit, n))
+            if (SSXApp->Game->BXNash->getGroundHeight(*pos, groundHit, n))
                 pos->z = groundHit.z;
         }
         break;
@@ -1981,7 +1981,7 @@ extern "C" void cSSXScriptEngine_GetAnchorOrientation_impl(char* self, int id, v
         {
             t4Vector n;
             t4Vector groundHit;
-            if (SSXApp->Game->BXNash->getGroundHeight((float*)pos, groundHit, n))
+            if (SSXApp->Game->BXNash->getGroundHeight(*pos, groundHit, n))
                 pos->z = groundHit.z;
         }
         break;
@@ -2008,7 +2008,7 @@ extern "C" void cSSXScriptEngine_GetAnchorOrientation_impl(char* self, int id, v
         {
             t4Vector n;
             t4Vector groundHit;
-            if (SSXApp->Game->BXNash->getGroundHeight((float*)pos, groundHit, n))
+            if (SSXApp->Game->BXNash->getGroundHeight(*pos, groundHit, n))
                 pos->z = groundHit.z;
         }
         break;

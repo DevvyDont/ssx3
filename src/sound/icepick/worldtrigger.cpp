@@ -82,7 +82,7 @@ static inline float Length_75D0(const t4Vector& v)
 /**
  * Refreshes a viewport's overlap list when the position moved more than 10 units (or on first use).
  *
- * Clears the count and queries the eight octree roots (game +0x20) around pos with nash_privy_QueryHelper::help1, then stores pos as
+ * Clears the count and queries the eight octree roots (game +0x20) around pos (Nash::intersect), then stores pos as
  * the last position. Called by cWorldSound::TriggerWorldAudio.
  *
  * @param pos  the listener position
@@ -91,38 +91,7 @@ void cAudioOverlapList::update(const t4Vector& pos)
 {
     if (lastposition.w == 0.0f || Length_75D0(pos - lastposition) > 10.0f) {
         numoverlaps = 0;
-        nash_Octant* root = (nash_Octant*)cAudioInterface::getGame()->BXNash;
-        cAudioOverlapList* selfList[1];
-        selfList[0] = (this);
-        const t4Vector* posPtr = &pos;
-        cAudioOverlapList** pl = selfList;
-        const t4Vector** pp = &posPtr;
-        nash_privy_QueryHelper octantQuery0, octantQuery1, octantQuery2, octantQuery3, octantQuery4, octantQuery5, octantQuery6, octantQuery7;
-        nash_Octant* k;
-        if (((void*)root[0].rootcell)) octantQuery0.help1((AudioOverlapCallback*)pl, (AudioOverlapCallback*)pl,
-                                                          (PointProximityTest*)pp, root[0].rootcell,
-                                                          (nash_CellKey*)&root[0]);
-        k = &root[1];
-        if (((void*)root[1].rootcell)) octantQuery1.help1((AudioOverlapCallback*)pl, (AudioOverlapCallback*)pl,
-                                                          (PointProximityTest*)pp, k->rootcell, (nash_CellKey*)k);
-        k = &root[2];
-        if (((void*)root[2].rootcell)) octantQuery2.help1((AudioOverlapCallback*)pl, (AudioOverlapCallback*)pl,
-                                                          (PointProximityTest*)pp, k->rootcell, (nash_CellKey*)k);
-        k = &root[3];
-        if (((void*)root[3].rootcell)) octantQuery3.help1((AudioOverlapCallback*)pl, (AudioOverlapCallback*)pl,
-                                                          (PointProximityTest*)pp, k->rootcell, (nash_CellKey*)k);
-        k = &root[4];
-        if (((void*)root[4].rootcell)) octantQuery4.help1((AudioOverlapCallback*)pl, (AudioOverlapCallback*)pl,
-                                                          (PointProximityTest*)pp, k->rootcell, (nash_CellKey*)k);
-        k = &root[5];
-        if (((void*)root[5].rootcell)) octantQuery5.help1((AudioOverlapCallback*)pl, (AudioOverlapCallback*)pl,
-                                                          (PointProximityTest*)pp, k->rootcell, (nash_CellKey*)k);
-        k = &root[6];
-        if (((void*)root[6].rootcell)) octantQuery6.help1((AudioOverlapCallback*)pl, (AudioOverlapCallback*)pl,
-                                                          (PointProximityTest*)pp, k->rootcell, (nash_CellKey*)k);
-        k = &root[7];
-        if (((void*)root[7].rootcell)) octantQuery7.help1((AudioOverlapCallback*)pl, (AudioOverlapCallback*)pl,
-                                                          (PointProximityTest*)pp, k->rootcell, (nash_CellKey*)k);
+        cAudioInterface::getGame()->BXNash->intersect(AudioOverlapCallback(*this), PointProximityTest(pos));
         lastposition = pos;
     }
 }

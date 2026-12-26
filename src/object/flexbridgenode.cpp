@@ -94,8 +94,6 @@ cFlexBridgeNode::cFlexBridgeNode(int bucket, cBxReplayFrame* stream) : cInstance
 //100%
 INCLUDE_ASM("object/flexbridgenode", _$_15cFlexBridgeNode);
 #ifdef SKIP_ASM
-extern "C" void nash_Nash_movenode(void* world, int type, void* id, tBoundBox* box, tBoundBox* old);
-
 /**
  * Destroys a flexible bridge node: frees its face, normal and vertex arrays, releases the strip mesh (GridMesh) and
  * puts its instance back into the Nash space hash with the instance's own bounding box; its spring chain (Mesh) and its
@@ -127,14 +125,13 @@ cFlexBridgeNode::~cFlexBridgeNode()
     corner.z = inst->m_fvMax.m[2];
     corner.w = 1.0f;
     *(&BoundBox.MaxPoint) = corner;
-    nash_Nash_movenode(cObjectInterface_getNash(), 0, inst, box, &old);
+    cObjectInterface_getNash()->movenode(nash::instance, &((tInstanceRecord*)inst)->m_iIntersect, *box, old);
 }
 #endif
 
 //100%
 INCLUDE_ASM("object/flexbridgenode", setupGrid__15cFlexBridgeNode);
 #ifdef SKIP_ASM
-extern "C" void nash_Nash_movenode(void* world, int type, void* node, tBoundBox* box, tBoundBox* old);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, unsigned int flags, int d) __asm__("operator_new__FUi");
 
@@ -272,7 +269,7 @@ void cFlexBridgeNode::setupGrid()
     gridVecSub(BoundBox.MinPoint, BoundBox.MinPoint, ext);
     gridVecAdd(BoundBox.MaxPoint, BoundBox.MaxPoint, ext);
     tInstanceRecord* node = Instance;
-    nash_Nash_movenode(cObjectInterface_getNash(), 0, node, &BoundBox, &old);
+    cObjectInterface_getNash()->movenode(nash::instance, &((tInstanceRecord*)node)->m_iIntersect, BoundBox, old);
     int baseVertex = 0;
     int j = 0;
     for (int k = 0; k < ntris - 1; k += 2) {
@@ -401,8 +398,6 @@ INCLUDE_ASM("object/flexbridgenode", intersect__15cFlexBridgeNodeR19cWorldInters
 
 
 
-extern "C" int IsMeshInt__C19cWorldIntersectTypeP14tPolyModelMeshiP14tIntersectInfo(cWorldIntersectType* t, tPolyModelMesh* mesh, int flag, tIntersectInfo* out, int cap);
-
 static inline t4Vector Pos_7268(const t4Matrix* m)
 {
     return m->row[3];
@@ -473,7 +468,7 @@ int cFlexBridgeNode::intersect(cWorldIntersectType& tester, tIntersectInfo* out,
     Mat4CopyVolatile(&inv, matrix);
     TransposeInverse_7268(&inv);
     tester.Transform(inv, 1.0f / Instance->m_fScale);
-    int n = IsMeshInt__C19cWorldIntersectTypeP14tPolyModelMeshiP14tIntersectInfo(&tester, &mesh, 1, out, cap);
+    int n = tester.IsMeshInt(&mesh, true, out, cap);
     tester.UnTransform();
     for (int i = 0; i < n; i++) {
         tIntersectInfo* hit = &out[i];
@@ -515,10 +510,6 @@ void cFlexBridgeNode::update()
 //100%
 INCLUDE_ASM("object/flexbridgenode", updateGrid__15cFlexBridgeNode);
 #ifdef SKIP_ASM
-// PORT: the unit declares nash_Nash_movenode with sBox00348058 (defined later); bound by asm label.
-extern "C" void nash_Nash_movenode_75D8(void* world, int type, void* node, void* box, void* old)
-    __asm__("nash_Nash_movenode");
-
 // t3Vector with an empty constructor and assignment from a t4Vector (x, y, z), as the grid's position array needs.
 struct t3VectorFrom4 : public t3Vector {
     t3VectorFrom4() {}
@@ -603,7 +594,7 @@ void cFlexBridgeNode::updateGrid()
     corner.z = maxZ;
     self->BoundBox.MaxPoint = corner;
     tInstanceRecord* inst = self->Instance;
-    nash_Nash_movenode_75D8(cObjectInterface_getNash(), 0, inst, box, &old);
+    cObjectInterface_getNash()->movenode(nash::instance, &((tInstanceRecord*)inst)->m_iIntersect, *box, old);
     self->GridMesh->Update((t3Vector*)pos);
 }
 #endif

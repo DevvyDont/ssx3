@@ -29,8 +29,8 @@ struct t2Vector;
 struct t3Vector;
 
 // cWorldIntersectType::mPrecision. [O] On Tour's enum tIntPrecision, names and values; [U] the cWorldSphTree ctor
-// stores Low or Med, cBXNash_getGroundHeight builds its line with High; cWorldIntersectType_IsPatchInt walks the coarse
-// cells for Low and refines a High hit's uv (virtual slot 8).
+// stores Low or Med, cBXNash::getGroundHeight builds its line with High; cWorldIntersectType::IsPatchInt walks the
+// coarse cells for Low and refines a High hit's uv (virtual slot 8).
 enum tIntPrecision { kIntPrecision_Low = 0, kIntPrecision_Med = 1, kIntPrecision_High = 2 };
 
 // A ray-cast cache: the patch and triangle the last line / wall test hit (On Tour struct tIntHint, size 0x10, with an
@@ -83,24 +83,33 @@ struct cWorldIntersectType {
                                    float& param) const;                          // 8
     virtual bool IsInBoxTransformed(const t3Vector& bMin, const t3Vector& bMax) const = 0; // 9 ([O] const t3vect&, t3Vector's base there)
 
-    // Methods bound to their retail symbols by asm labels.
-    // The callers pass the room left in @p ti as a fourth argument, which retail never reads; the host reads it (the
-    // hit-array guard below).
-#ifdef HOST
-    int IsMeshInt(tPolyModelMesh* mesh, int is2Sided, tIntersectInfo* ti, int cap) const
-        __asm__("IsMeshInt__C19cWorldIntersectTypeP14tPolyModelMeshiP14tIntersectInfo");
-#else
-    int IsMeshInt(tPolyModelMesh* mesh, int is2Sided, tIntersectInfo* ti) const;
-#endif /* HOST */
+    t4Vector& getBoxMin() { return boxMin; }
+    t4Vector& getBoxMax() { return boxMax; }
+
+    // Whether a box meets the shape's.
+    bool IsInBox(const t3Vector& bMin, const t3Vector& bMax) const
+    {
+        return boxMax.x > bMin.x && boxMin.x < bMax.x && boxMax.y > bMin.y && boxMin.y < bMax.y && boxMax.z > bMin.z
+            && boxMin.z < bMax.z;
+    }
+    bool IsInBox(const t4Vector& bMin, const t4Vector& bMax) const
+    {
+        return boxMax.x > bMin.x && boxMin.x < bMax.x && boxMax.y > bMin.y && boxMin.y < bMax.y && boxMax.z > bMin.z
+            && boxMin.z < bMax.z;
+    }
+
+    // The hits with a mesh, of which there may be num, and with a patch of terrain. A mesh's triangles have one side
+    // unless is2Sided is set.
+    int IsMeshInt(tPolyModelMesh* mesh, bool is2Sided, tIntersectInfo* ti, int num);
     bool IsPatchInt(const tPatchRecord* pPatch, tAIFwdDiff* pFwdDiff, t4Vector& ipos, t4Vector& inorm, float& hitParam,
-                    t2Vector& uv, tIntHint* hint) const __asm__("cWorldIntersectType_IsPatchInt");
+                    t2Vector& uv, tIntHint* hint);
 };
 
 #ifdef HOST
 /**
- * The host's hit-array guard (round C2, docs/port/MODES.md): the hit writers (IsMeshInt, intersect_instanceIntersect,
+ * The host's hit-array guard (round C2, docs/port/MODES.md): the hit writers (IsMeshInt, intersect::instanceIntersect,
  * the terrain patch writers) write one record per hit with no capacity check, on the PS2 too, so a query with more hits
- * than its caller's array holds (the 128 of cBXNash::staticObjectIntersect1, the 64 of intersect_instanceIntersect's
+ * than its caller's array holds (the 128 of cBXNash::staticObjectIntersect1, the 64 of intersect::instanceIntersect's
  * own array) writes over the stack. On the host each writer stops at the capacity instead and calls this, which logs
  * the first time per writer (host/plat/hostlog.c). It never triggers unless the array would overflow.
  *

@@ -213,7 +213,6 @@ extern "C" bool isValidMap(const char* path, int n, tWorldSectionScan* names)
 //100%
 INCLUDE_ASM("world/world", load__6cWorldPCcP7cBXNash);
 #ifdef SKIP_ASM
-extern "C" void init__11cWorldCachePCcP4Nash(void* cache, const char* name, cBXNash* nash);
 
 /**
  * Loads a world: resets and initialises the world cache, then sizes the script cache and the world painter
@@ -228,7 +227,7 @@ void cWorld::load(const char* name, cBXNash* nash)
 {
     cBXString nameStr(name);
     m_pWorldCache->reset();
-    init__11cWorldCachePCcP4Nash(m_pWorldCache, name, nash);
+    m_pWorldCache->init(name, nash);
     m_pWScriptCache->init(m_pWorldCache->m_WorldView.getNumSections());
     m_pWorldPainterMan->init(m_pWorldCache->m_WorldView.getNumSections());
 }
@@ -380,6 +379,25 @@ int cWorld::getMissionScripts(unsigned int i) const
 #endif
 
 //100%
+INCLUDE_ASM("world/world", getPolyModelInfo__6cWorldPC15tInstanceRecord);
+#ifdef SKIP_ASM
+/**
+ * Returns a world instance's poly-model list: m_pPolyModelList of the collide model (CollideModel) that the
+ * instance's m_pCollideRecord links (cWScriptCacheEntry::resolve puts the model there).
+ *
+ * No null checks. The body is identical to cWorld::getSphereTreeInfo's; cRollerModifier::cRollerModifier (railmodifier)
+ * passes its result to tSphTreeList::getMeshTree.
+ *
+ * @param instance  the tInstanceRecord
+ * @return the list pointer
+ */
+tPolyModelList* cWorld::getPolyModelInfo(const tInstanceRecord* instance)
+{
+    return instance->m_pCollideRecord->CollideModel->m_pPolyModelList;
+}
+#endif
+
+//100%
 INCLUDE_ASM("world/world", getSphereTreeInfo__6cWorldPC15tInstanceRecord);
 #ifdef SKIP_ASM
 /**
@@ -391,28 +409,9 @@ INCLUDE_ASM("world/world", getSphereTreeInfo__6cWorldPC15tInstanceRecord);
  * @param instance  the tInstanceRecord
  * @return the list pointer
  */
-int cWorld::getSphereTreeInfo(const tInstanceRecord* instance)
+tSphTreeList* cWorld::getSphereTreeInfo(const tInstanceRecord* instance)
 {
-    return (int)instance->m_pCollideRecord->CollideModel->m_pSphTreeList;
-}
-#endif
-
-//100%
-INCLUDE_ASM("world/world", getPolyModelInfo__6cWorldPC15tInstanceRecord);
-#ifdef SKIP_ASM
-/**
- * Returns a world instance's poly-model list: m_pPolyModelList of the collide model (CollideModel) that the
- * instance's m_pCollideRecord links (cWScriptCacheEntry::resolve puts the model there).
- *
- * No null checks. The body is identical to cWorld::getSphereTreeInfo's; cRollerModifier::cRollerModifier (railmodifier) passes its result to
- * tSphTreeList::getMeshTree.
- *
- * @param instance  the tInstanceRecord
- * @return the list pointer
- */
-int cWorld::getPolyModelInfo(const tInstanceRecord* instance)
-{
-    return (int)instance->m_pCollideRecord->CollideModel->m_pPolyModelList;
+    return instance->m_pCollideRecord->CollideModel->m_pSphTreeList;
 }
 #endif
 
@@ -425,7 +424,7 @@ INCLUDE_ASM("world/world", getMeshTree__12tSphTreeListi);
  * @param meshNum  mesh index (On Tour meshNum)
  * @return the tree at index @p meshNum of the array at +0x0 (0x140 bytes each)
  */
-void* tSphTreeList::getMeshTree(int meshNum)
+bxSphereTree* tSphTreeList::getMeshTree(int meshNum)
 {
     return &MeshTree[meshNum];
 }
@@ -440,9 +439,9 @@ INCLUDE_ASM("world/world", getMeshPolyModel__14tPolyModelListi);
  * @param meshNum  mesh index (On Tour meshNum)
  * @return entry @p meshNum of MeshPolyModel
  */
-int tPolyModelList::getMeshPolyModel(int meshNum)
+tPolyModelMesh* tPolyModelList::getMeshPolyModel(int meshNum)
 {
-    return (int)this->MeshPolyModel[meshNum];
+    return MeshPolyModel[meshNum];
 }
 #endif
 

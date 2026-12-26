@@ -39,10 +39,10 @@
 struct cReplayFramePtr;
 
 //100%
-INCLUDE_ASM("ai/focusbox", addcell__10FocusQueryP9nash_Celli);
+INCLUDE_ASM("ai/focusbox", addcell__10FocusQueryPQ24nash4Celli);
 #ifdef SKIP_ASM
 extern int cWScriptMan_TheWScriptMan;
-extern "C" int isFocusInstance__C11cWScriptManP15tInstanceRecord(int, nash_Node*);
+extern "C" int isFocusInstance__C11cWScriptManP15tInstanceRecord(int, nash::Node*);
 
 /**
  * Adds a world cell's focus instances to a list, and optionally those of every cell below it.
@@ -55,9 +55,9 @@ extern "C" int isFocusInstance__C11cWScriptManP15tInstanceRecord(int, nash_Node*
  * @param node  the cell (eight child pointers, then the instance list)
  * @param recurse  nonzero to take the instances of all cells below too
  */
-void FocusQuery::addcell(nash_Cell* node, int recurse)
+void FocusQuery::addcell(nash::Cell* node, int recurse)
 {
-    nash_Node* item;
+    nash::Node* item;
     for (item = node->nodesinside[0].head; item; item = item->next) {
         if (isFocusInstance__C11cWScriptManP15tInstanceRecord(cWScriptMan_TheWScriptMan, item))
             instances[numinstances++] = (tInstanceRecord*)item; // the link is its m_iIntersect (offset 0)
@@ -105,7 +105,7 @@ struct sNashKey {
 // instance list).
 struct sNashRoot {
     sNashKey key;
-    nash_Cell* cell;
+    nash::Cell* cell;
 };
 
 struct sNashTree {
@@ -166,7 +166,9 @@ extern "C" void upFocusScript__11cWScriptManP15tInstanceRecord(int, tFocusRec*);
 struct FocusCallbackInline;
 // Retail's out-of-line copy of FocusCallback::operator() (matched in ai/control/handplantcontrol); the
 // recursion inside the inline operator goes to it.
-extern "C" void FocusCallback_operatorCall_1B60(const FocusCallbackInline* cb, const nash_Cell* cell, const sNashKey* key) __asm__("operatorCall__13FocusCallbackP9nash_CellP12nash_CellKey");
+extern "C" void FocusCallback_operatorCall_1B60(const FocusCallbackInline* cb, const nash::Cell* cell,
+                                                const sNashKey* key)
+    __asm__("operatorCall__13FocusCallbackPQ24nash4CellPQ24nash7CellKey");
 
 // FocusCallback (ai/focusbox.h) as cFocusMan_update inlines it: collects the instances of every cell that touches
 // one of the focus boxes. A local copy because its inline operator() and members use this unit's views of the
@@ -176,7 +178,7 @@ struct FocusCallbackInline {
     sFocusBox* boxes;
     int count;
 
-    void operator()(const nash_Cell& cell, const sNashKey& key) const
+    void operator()(const nash::Cell& cell, const sNashKey& key) const
     {
         int i = 0;
         for (;;) {
@@ -198,7 +200,7 @@ struct FocusCallbackInline {
         }
     found:
         int leaf = key.level < 14;
-        ((FocusQuery*)list)->addcell((nash_Cell*)&cell, leaf);
+        ((FocusQuery*)list)->addcell((nash::Cell*)&cell, leaf);
         if (leaf) {
             return;
         }
@@ -210,21 +212,21 @@ struct FocusCallbackInline {
         k.x = key.x * 2;
         k.y = key.y * 2;
         k.z = key.z * 2;
-        if (((nash_Cell**)&cell.children[0][0][0])[0]) FocusCallback_operatorCall_1B60(this, ((nash_Cell**)&cell.children[0][0][0])[0], &k);
+        if (cell.getchild(0, 0, 0)) FocusCallback_operatorCall_1B60(this, cell.getchild(0, 0, 0), &k);
         k.x++;
-        if (((nash_Cell**)&cell.children[0][0][0])[4]) FocusCallback_operatorCall_1B60(this, ((nash_Cell**)&cell.children[0][0][0])[4], &k);
+        if (cell.getchild(1, 0, 0)) FocusCallback_operatorCall_1B60(this, cell.getchild(1, 0, 0), &k);
         k.y++;
-        if (((nash_Cell**)&cell.children[0][0][0])[6]) FocusCallback_operatorCall_1B60(this, ((nash_Cell**)&cell.children[0][0][0])[6], &k);
+        if (cell.getchild(1, 1, 0)) FocusCallback_operatorCall_1B60(this, cell.getchild(1, 1, 0), &k);
         k.x--;
-        if (((nash_Cell**)&cell.children[0][0][0])[2]) FocusCallback_operatorCall_1B60(this, ((nash_Cell**)&cell.children[0][0][0])[2], &k);
+        if (cell.getchild(0, 1, 0)) FocusCallback_operatorCall_1B60(this, cell.getchild(0, 1, 0), &k);
         k.z++;
-        if (((nash_Cell**)&cell.children[0][0][0])[3]) FocusCallback_operatorCall_1B60(this, ((nash_Cell**)&cell.children[0][0][0])[3], &k);
+        if (cell.getchild(0, 1, 1)) FocusCallback_operatorCall_1B60(this, cell.getchild(0, 1, 1), &k);
         k.x++;
-        if (((nash_Cell**)&cell.children[0][0][0])[7]) FocusCallback_operatorCall_1B60(this, ((nash_Cell**)&cell.children[0][0][0])[7], &k);
+        if (cell.getchild(1, 1, 1)) FocusCallback_operatorCall_1B60(this, cell.getchild(1, 1, 1), &k);
         k.y--;
-        if (((nash_Cell**)&cell.children[0][0][0])[5]) FocusCallback_operatorCall_1B60(this, ((nash_Cell**)&cell.children[0][0][0])[5], &k);
+        if (cell.getchild(1, 0, 1)) FocusCallback_operatorCall_1B60(this, cell.getchild(1, 0, 1), &k);
         k.x--;
-        if (((nash_Cell**)&cell.children[0][0][0])[1]) FocusCallback_operatorCall_1B60(this, ((nash_Cell**)&cell.children[0][0][0])[1], &k);
+        if (cell.getchild(0, 0, 1)) FocusCallback_operatorCall_1B60(this, cell.getchild(0, 0, 1), &k);
     }
 };
 

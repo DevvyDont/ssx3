@@ -4,7 +4,7 @@
 
 // cWorldLine: a world-intersection query shaped as a line segment (start point + direction), a cWorldIntersectType.
 // The rider, camera and AI code build one on the stack (cGroundMotion / cAirPredictor::simStep / cRider_putAt /
-// cCamera's view-blocking test / the hand-plant and wipeout probes, cBXNash_getGroundHeight) and hand it to the Nash
+// cCamera's view-blocking test / the hand-plant and wipeout probes, cBXNash::getGroundHeight) and hand it to the Nash
 // grid (cBXNash::terrainIntersect1, the overlap lists), which call its virtuals. EA's source:
 // d:/ssx/code/source/intersect/worldline.cpp (preview asserts); retail methods are in the intersect/worldline
 // splat unit (0x32E100..0x32F650, before cWorldRider) plus GetIdealParam in intersect/all_in_one_intersect (0x340A10).
@@ -13,7 +13,7 @@
 // cWorldLine::cWorldLine.
 // Size 0xB0: On Tour's cWorldLine is 0xB0; retail's last member idealParam is at 0xA0 and the class is 16-byte
 // aligned (t4Vector members); every retail caller reserves exactly 0xB0 (176) stack bytes for it (the callers build
-// cWorldLine locals; cBXNash_getGroundHeight placement-news it into a char seg[176] buffer, since a local there
+// cWorldLine locals; cBXNash::getGroundHeight placement-news it into a char seg[176] buffer, since a local there
 // moves its stack frame). Base: cWorldIntersectType (0x00-0x60; EA header intersect/worldinttypes.h, preview asserts).
 //
 // A real C++ class (`#pragma interface`; the equate after it binds g++'s vtable name to the retail table; the

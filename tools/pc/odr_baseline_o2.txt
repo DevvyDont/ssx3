@@ -15,3 +15,14 @@ StartLocationMusic__9cSSXAudioiiii  # the draft test units inline different draf
 # func_0029B818, never linked) since WorldSound took hook track_world_sound; equal at -O0 (the -O0 odr_check).
 WorldSound__9cSSXAudioP15tInstanceRecordi          # the draft test unit inlines another set
 SFX_End__8cBankSys              # the draft test unit inlines another set
+#
+# The octree's walks (intersect/nash.h, round i3): templates over a callback, whose operator() one unit defines and
+# inlines into them (cameratriggerman, overlaplist); in the other units they call it. Equal at -O0 (the -O0 odr_check).
+descend__H1Z23CameraCollisionCallback_CQ24nash4CellRCX01_v  # camera/trigger/cameratriggerman inlines the callback
+helpX__Q34nash5privyt11QueryHelper3Z23CameraCollisionCallbackZ23CameraCollisionCallbackZ9tBoundBoxRC23CameraCollisionCallbackT1RC9tBoundBoxPCQ24nash4CellRCQ24nash7CellKey  # the same
+descend__H1Z24OverlapInstancesCallback_CQ24nash4CellRCX01_v  # intersect/overlaplist inlines the callback
+helpX__Q34nash5privyt11QueryHelper3Z24OverlapInstancesCallbackZ24OverlapInstancesCallbackZ9tBoundBoxRC24OverlapInstancesCallbackT1RC9tBoundBoxPCQ24nash4CellRCQ24nash7CellKey  # the same
+descend__H1Z34OverlapPatchesAndInstancesCallback_CQ24nash4CellRCX01_v  # intersect/overlaplist inlines the callback
+helpX__Q34nash5privyt11QueryHelper3Z34OverlapPatchesAndInstancesCallbackZ34OverlapPatchesAndInstancesCallbackZ9tBoundBoxRC34OverlapPatchesAndInstancesCallbackT1RC9tBoundBoxPCQ24nash4CellRCQ24nash7CellKey  # the same
+descend__H1Z25OverlapEverythingCallback_CQ24nash4CellRCX01_v  # intersect/overlaplist inlines the callback
+helpX__Q34nash5privyt11QueryHelper3Z25OverlapEverythingCallbackZ25OverlapEverythingCallbackZ9tBoundBoxRC25OverlapEverythingCallbackT1RC9tBoundBoxPCQ24nash4CellRCQ24nash7CellKey  # the same

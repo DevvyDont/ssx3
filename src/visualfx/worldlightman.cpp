@@ -157,15 +157,6 @@ INCLUDE_ASM("visualfx/worldlightman", getRealTimeLights__14cWorldLightManP15tIns
 #ifdef SKIP_ASM
 extern char cIrradianceDataBase_TheDataBase[];
 
-// tBoundBox built from its two corners (ctor only).
-struct tBoundBoxCtor : tBoundBox {
-    tBoundBoxCtor(const t4Vector& a, const t4Vector& b)
-    {
-        MinPoint = a;
-        MaxPoint = b;
-    }
-};
-
 extern "C" tLightCacheEntry* evictHashTableEntry__14cWorldLightMani(cWorldLightMan* self, int priority);
 extern "C" tOverlapListNode* evictOverlapNode__14cWorldLightMani(cWorldLightMan* self, int priority);
 extern "C" void cWorldLightMan_IntersectLights1(cWorldLightMan* self, void* a1, void* a2, cIrradiance* a3, int count);
@@ -301,9 +292,9 @@ cIrradiance* cWorldLightMan::getRealTimeLights(tInstanceRecord* obj, int force)
         }
         if (rebuild) {
             float extent = 1000.0f;
-            node->pOverlapNode->box = tBoundBoxCtor(node->pos - t4Vector(extent, extent, extent, 0.0f),
+            node->pOverlapNode->box = tBoundBox(node->pos - t4Vector(extent, extent, extent, 0.0f),
                                                     node->pos + t4Vector(extent, extent, extent, 0.0f));
-            node->pOverlapNode->pOverlapList->gettyped(&node->pOverlapNode->box);
+            node->pOverlapNode->pOverlapList->gettyped(node->pOverlapNode->box);
         }
         if (reload) {
             if (cRenderStateMan::m_hasCustomIrradiance != 0) {
@@ -500,7 +491,7 @@ void cWorldLightMan::IntersectLights(const t4Vector& point, cOverlapList* mgr, t
     for (unsigned int j = 0; j < n; j++) {
         // A typed space node of type kSNT_Light (6) is a tLightRecord, which begins with the node's next, prev, type.
         tLightRecord* lightRec = (tLightRecord*)mgr->typed[j];
-        if (lightRec->m_iIntersect[2] == kSNT_Light) {
+        if (lightRec->m_iIntersect.type == kSNT_Light) {
             float lightScore = GetIntensity(point, *lightRec);
             if (minScore < lightScore) {
                 int k;

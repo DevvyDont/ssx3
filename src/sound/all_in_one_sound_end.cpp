@@ -27,41 +27,10 @@
 #include "placementnew.h"
 #include "ealib/snd.h"
 
-//100%
-INCLUDE_ASM("sound/all_in_one_sound_end", octreeNode_collectType5Items);
 #ifdef SKIP_ASM
-struct Item_ADD0 { Item_ADD0* next; int pad; int type; };
-struct List_ADD0 { int count; Item_ADD0* items[1]; };
-struct Node_ADD0 { Node_ADD0* child[8]; int pad[2]; Item_ADD0* items; };
-
-/**
- * Collects every type-5 item in an octree node and all its descendants into a list.
- *
- * Walks the node's item chain (+0x28; next at +0x0, type at +0x8), appending each item of type 5 to (*@p out)'s array
- * and incrementing its count, then recurses into each of the eight children that is set. nash_privy_QueryHelper::help1 calls it for
- * nodes that lie wholly inside the query box. No bound on the list's capacity.
- *
- * @param node  the octree node
- * @param out  the list to append to (count, then the item pointers)
- */
-extern "C" void octreeNode_collectType5Items(Node_ADD0* node, List_ADD0** out) {
-    Item_ADD0* it;
-    for (it = node->items; it != 0; it = it->next) {
-        if (it->type == 5) {
-            List_ADD0* outList = *out;
-            outList->items[outList->count++] = it;
-        }
-    }
-    if (node->child[0]) octreeNode_collectType5Items(node->child[0], out);
-    if (node->child[1]) octreeNode_collectType5Items(node->child[1], out);
-    if (node->child[2]) octreeNode_collectType5Items(node->child[2], out);
-    if (node->child[3]) octreeNode_collectType5Items(node->child[3], out);
-    if (node->child[4]) octreeNode_collectType5Items(node->child[4], out);
-    if (node->child[5]) octreeNode_collectType5Items(node->child[5], out);
-    if (node->child[6]) octreeNode_collectType5Items(node->child[6], out);
-    if (node->child[7]) octreeNode_collectType5Items(node->child[7], out);
-}
+template void nash::Cell::descend(const AudioOverlapCallback& oncell) const;
 #endif
+HEADER_INCLUDE_ASM("sound/all_in_one_sound_end", descend__H1Z20AudioOverlapCallback_CQ24nash4CellRCX01_v);
 
 //100%
 INCLUDE_ASM("sound/all_in_one_sound_end", func_002BAEE8);

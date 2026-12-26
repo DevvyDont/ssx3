@@ -41,7 +41,7 @@ cPS2ChunkResolve::~cPS2ChunkResolve()
 #endif
 
 //100%
-INCLUDE_ASM("world/ps2chunkresolve", init__16cPS2ChunkResolveP4Nash);
+INCLUDE_ASM("world/ps2chunkresolve", init__16cPS2ChunkResolvePQ24nash4Nash);
 #ifdef SKIP_ASM
 /**
  * Initialises the PS2 chunk resolver for the current world.
@@ -50,9 +50,9 @@ INCLUDE_ASM("world/ps2chunkresolve", init__16cPS2ChunkResolveP4Nash);
  * image count (the short at +0x2A; On Tour m_iNumImages = getNumImages()) at +0x10. Virtual slot 2, called by
  * cWorldCache::init.
  *
- * @param pNash  the texture manager handle cWorldCache::init passes on (On Tour Nash* pNash)
+ * @param pNash  the texture manager handle cWorldCache::init passes on (On Tour nash::Nash* pNash)
  */
-void cPS2ChunkResolve::init(Nash* pNash)
+void cPS2ChunkResolve::init(nash::Nash* pNash)
 {
     cWorld* w = cWorld_m_pTheWorld;
     mp_Nash = pNash;
@@ -77,22 +77,6 @@ INCLUDE_ASM("world/ps2chunkresolve", resolve__16cPS2ChunkResolveiUiPc);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 
-struct sHashKey_AE68 {
-    int level;
-    int x;
-    int y;
-    int z;
-};
-struct sHashCell_AE68 {
-    char data[0x14];
-};
-struct sBox_AE68 {
-    float x0, y0, z0, w0;
-    float x1, y1, z1, w1;
-};
-
-// nash_Nash_findkey is declared again further down with the removal helper's types; bind this one by symbol.
-void nash_Nash_findkey_AE68(sHashKey_AE68* out, sBox_AE68* box) __asm__("nash_Nash_findkey");
 // PORT: the unit declares this later returning void*; bind this char* view by symbol.
 char* cAudioInterface_getGame_AE68() __asm__("getGame__15cAudioInterface");
 extern "C" void InitWorldAudioFile__11cWorldSoundPc(void* self, void* obj, unsigned int arg);
@@ -101,29 +85,6 @@ extern "C" bool cAI_swaploadInjectedPathFile(void* self, int a, unsigned int b, 
 extern "C" void load1__13cWScriptCacheii(void* self, int a, void* obj);
 void cBEMissionInterface_addStreamData_AE68(void* self, int a, void* p, int v) __asm__("addStreamData__19cBEMissionInterface");
 extern "C" void cSSXAudio_AttachAudioBank(void* self, unsigned int arg, void* obj);
-
-// Puts obj into the space hash; the box is the 6 floats at obj+off.
-static inline void insert_AE68(void* self, int type, char* obj, int off)
-{
-    sBox_AE68 b;
-    sHashKey_AE68 k;
-    float one = 1.0f;
-    b.x0 = *(float*)(obj + off + 0);
-    b.y0 = *(float*)(obj + off + 4);
-    b.z0 = *(float*)(obj + off + 8);
-    b.w0 = one;
-    b.x1 = *(float*)(obj + off + 12);
-    b.y1 = *(float*)(obj + off + 16);
-    b.z1 = *(float*)(obj + off + 20);
-    b.w1 = one;
-    sHashCell_AE68* r = *(sHashCell_AE68**)((char*)self + 0xC);
-    nash_Nash_findkey_AE68(&k, &b);
-    sHashCell_AE68* c1 = k.x < 0 ? r + 4 : r;
-    sHashCell_AE68* c2 = k.y < 0 ? c1 + 2 : c1;
-    nash_Octant* c3 = (nash_Octant*)(k.z < 0 ? c2 + 1 : c2);
-    c3->addnode(type, (nash_Node*)obj, (nash_CellKey*)&k);
-}
-
 
 /**
  * Fixes up a chunk of streamed world data after it loads, by data type, and hands it to its owner.
@@ -142,10 +103,13 @@ void* cPS2ChunkResolve::resolve(int msg, unsigned int RID, char* obj)
 {
     // the message type selects the record type obj (the loaded chunk) holds
     switch (msg) {
-    case kBxStreamData_Patch:
-        *(unsigned short*)(obj + 0x1A2) += m_iNumImages;
-        insert_AE68(this, 1, obj, 344);
+    case kBxStreamData_Patch: {
+        tPatchRecord* patch = (tPatchRecord*)obj;
+        patch->m_sTextures[1] += m_iNumImages;
+        mp_Nash->addnode(nash::patch, &patch->m_iIntersect,
+                         tBoundBox(as3Vector(patch->m_fvMin), as3Vector(patch->m_fvMax)));
         break;
+    }
     case kBxStreamData_Image: {
         cPS2GraphicsMan* w = cGraphicsMan_TheGraphicsMan;
         w->AddTexture((const SHAPE*)obj, "strm_tex", 0, 0, RID >> 8);
@@ -156,42 +120,55 @@ void* cPS2ChunkResolve::resolve(int msg, unsigned int RID, char* obj)
         w->AddTexture((const SHAPE*)obj, "strm_lpg", 0, 0, (RID >> 8) + m_iNumImages);
         break;
     }
-    case kBxStreamData_Instance:
-        resolveInstance((tInstanceRecord*)obj);
-        insert_AE68(this, 0, obj, 0x60);
+    case kBxStreamData_Instance: {
+        tInstanceRecord* inst = (tInstanceRecord*)obj;
+        resolveInstance(inst);
+        mp_Nash->addnode(nash::instance, &inst->m_iIntersect,
+                         tBoundBox(as3Vector(inst->m_fvMin), as3Vector(inst->m_fvMax)));
         break;
+    }
     case kBxStreamData_Model:
         resolveModel((tModelRecord*)obj);
         break;
     case kBxStreamData_Material:
         resolveMaterial((tMaterialRecord*)obj);
         break;
-    case kBxStreamData_RealTimeLight:
-        if (resolveLight((tLightRecord*)obj)) {
-            *(int*)(obj + 8) = 6;
-            insert_AE68(this, 2, obj, 68);
-        }
-        break;
-    case kBxStreamData_HaloLight:
-        resolveHalo((tHaloRecord*)obj);
-        *(int*)(obj + 8) = 8;
-        insert_AE68(this, 2, obj, 40);
-        break;
-    case kBxStreamData_Spline: {
-        resolveSpline((tSplineRecord*)obj);
-        tSplineSegmentRecord* child = (tSplineSegmentRecord*)(*(char**)(obj + 0x24));
-        for (int i = 0; i < *(int*)(obj + 0x20); i++) {
-            child->m_iIntersect[2] = 1;
-            insert_AE68(this, 2, ((char*)child), 108);
-            child = (tSplineSegmentRecord*)child->m_NextSeg;
+    case kBxStreamData_RealTimeLight: {
+        tLightRecord* light = (tLightRecord*)obj;
+        if (resolveLight(light)) {
+            light->m_iIntersect.settype(kSNT_Light);
+            mp_Nash->addnode(nash::typed, &light->m_iIntersect,
+                             tBoundBox(as3Vector(light->m_fvMin), as3Vector(light->m_fvMax)));
         }
         break;
     }
-    case kBxStreamData_ParticleInstance:
-        resolveParticleInstance((tParticleInstanceRecord*)obj);
-        *(int*)(obj + 8) = 7;
-        insert_AE68(this, 2, obj, 104);
+    case kBxStreamData_HaloLight: {
+        tHaloRecord* halo = (tHaloRecord*)obj;
+        resolveHalo(halo);
+        halo->m_iIntersect.settype(kSNT_Halo);
+        mp_Nash->addnode(nash::typed, &halo->m_iIntersect,
+                         tBoundBox(as3Vector(halo->m_fvMin), as3Vector(halo->m_fvMax)));
         break;
+    }
+    case kBxStreamData_Spline: {
+        resolveSpline((tSplineRecord*)obj);
+        tSplineSegmentRecord* segment = ((tSplineRecord*)obj)->m_HeaderSeg;
+        for (int i = 0; i < ((tSplineRecord*)obj)->m_iNumSegments; i++) {
+            segment->m_iIntersect.settype(kSNT_SplineSegment);
+            mp_Nash->addnode(nash::typed, &segment->m_iIntersect,
+                             tBoundBox(as3Vector(segment->m_fvMin), as3Vector(segment->m_fvMax)));
+            segment = segment->m_NextSeg;
+        }
+        break;
+    }
+    case kBxStreamData_ParticleInstance: {
+        tParticleInstanceRecord* particles = (tParticleInstanceRecord*)obj;
+        resolveParticleInstance(particles);
+        particles->m_iIntersect.settype(kSNT_FogVol);
+        mp_Nash->addnode(nash::typed, &particles->m_iIntersect,
+                         tBoundBox(as3Vector(particles->m_fvMin), as3Vector(particles->m_fvMax)));
+        break;
+    }
     case kBxStreamData_ParticleModel:
         resolveParticleModel((tParticleModelRecord*)obj);
         break;
@@ -256,72 +233,11 @@ extern "C" void clearRadarCourseData(void* data);
 extern "C" void UnAttachAudioBank__9cSSXAudioUi(void* p, unsigned int param, void* data);
 extern "C" void PurgeWorldAudioFile__11cWorldSoundPc(void* p, void* data, unsigned int param);
 extern "C" void unload__20cWorldPainterSection(void* entry);
-extern "C" void nash_Nash_findkey(void* out, const void* box);
-
-struct sWVBox_B498 {
-    t4Vector min;
-    t4Vector max;
-};
-struct sWVCell_B498 {
-    int level;
-    int x, y, z;
-};
-struct sWVNode_B498 {
-    sWVNode_B498* child[2][2][2];   // 0x00
-    void* lists[3];                 // 0x20
-    int empty()
-    {
-        if (child[0][0][0] || child[0][0][1] || child[0][1][0] || child[0][1][1] || child[1][0][0] ||
-            child[1][0][1] || child[1][1][0] || child[1][1][1]) {
-            return 0;
-        }
-        for (int i = 0; i < 3; i++) {
-            if (lists[i]) return 0;
-        }
-        return 1;
-    }
-};
-struct sWVRoot_B498 {
-    sWVCell_B498 cell;              // 0x00
-    sWVNode_B498* node;             // 0x10
-};
-
-static inline sWVRoot_B498* findRoot_B498(char* w, int x, int y, int z)
-{
-    sWVRoot_B498* r = (sWVRoot_B498*)w;
-    sWVRoot_B498* rx = x >= 0 ? r : r + 4;
-    sWVRoot_B498* ry = y >= 0 ? rx : rx + 2;
-    sWVRoot_B498* rz = z >= 0 ? ry : ry + 1;
-    return rz;
-}
-
-#define WV_MAKEBOX_B498(box, base, off)               \
-    (box).min.x = *(float*)((base) + (off) + 0x0);     \
-    (box).min.y = *(float*)((base) + (off) + 0x4);     \
-    (box).min.z = *(float*)((base) + (off) + 0x8);     \
-    (box).min.w = 1.0f;                                \
-    (box).max.x = *(float*)((base) + (off) + 0xC);     \
-    (box).max.y = *(float*)((base) + (off) + 0x10);    \
-    (box).max.z = *(float*)((base) + (off) + 0x14);    \
-    (box).max.w = 1.0f
-
-static inline void update_B498(char* w, int idx, void* item, const sWVBox_B498* box)
-{
-    (*(int*)(w + 0xA0))++;
-    sWVCell_B498 c;
-    nash_Nash_findkey(&c, box);
-    sWVRoot_B498* r = findRoot_B498(w, c.x, c.y, c.z);
-    ((nash_Cell*)r->node)->remnode(idx, (nash_Node*)item, (const nash_CellKey*)&c, (const nash_CellKey*)&r->cell);
-    if (r->node->empty()) {
-        operator_delete((int*)r->node);
-        r->node = 0;
-    }
-}
 
 /**
  * Undoes the resolve of a stream data chunk that is about to be unloaded.
  *
- * Dispatches on @p msg: spatial types take their nodes out of the world's spatial hash (nash_Nash_findkey, nash_Cell::remnode)
+ * Dispatches on @p msg: spatial types take their nodes out of the world's spatial hash (nash::Nash::findkey, nash::Cell::remnode)
  * and free them; type 13 purges a world audio file (cWorldSound::PurgeWorldAudioFile), 15 unloads a world-painter section (cWorldPainterSection::unload),
  * 18 detaches a script anchor table, 20 unattaches an audio bank, 19 removes mission stream data through BE interface
  * 10, 11 removes an occlusion curtain (cOcclusionMan::removeVisCurtain), 14 drops an AI file (cAI::removeInjectedFile) and 22 resets the avalanche;
@@ -338,9 +254,9 @@ void* cPS2ChunkResolve::unresolve(unsigned int msg, unsigned int resourceId, cha
     case kBxStreamData_Material:
         break;
     case kBxStreamData_Patch: {
-        sWVBox_B498 box;
-        WV_MAKEBOX_B498(box, data, 344);
-        update_B498((char*)mp_Nash, 1, data, &box);
+        tPatchRecord* patch = (tPatchRecord*)data;
+        mp_Nash->remnode(nash::patch, &patch->m_iIntersect,
+                         tBoundBox(as3Vector(patch->m_fvMin), as3Vector(patch->m_fvMax)));
         break;
     }
     case kBxStreamData_Image: {
@@ -354,48 +270,42 @@ void* cPS2ChunkResolve::unresolve(unsigned int msg, unsigned int resourceId, cha
         break;
     }
     case kBxStreamData_Instance: {
-        sWVBox_B498 box;
-        WV_MAKEBOX_B498(box, data, 0x60);
-        update_B498((char*)mp_Nash, 0, data, &box);
+        tInstanceRecord* inst = (tInstanceRecord*)data;
+        mp_Nash->remnode(nash::instance, &inst->m_iIntersect,
+                         tBoundBox(as3Vector(inst->m_fvMin), as3Vector(inst->m_fvMax)));
         break;
     }
     case kBxStreamData_Spline: {
-        int i = 0;
-        char* node = *(char**)(data + 0x24);
-        if (i < *(int*)(data + 0x20)) {
-            int one = 1;
-            do {
-                *(int*)(node + 0x8) = one;
-                sWVBox_B498 box;
-                WV_MAKEBOX_B498(box, node, 108);
-                update_B498((char*)mp_Nash, 2, node, &box);
-                node = *(char**)(node + 0x64);
-                i++;
-            } while (i < *(int*)(data + 0x20));
+        tSplineSegmentRecord* segment = ((tSplineRecord*)data)->m_HeaderSeg;
+        for (int i = 0; i < ((tSplineRecord*)data)->m_iNumSegments; i++) {
+            segment->m_iIntersect.settype(kSNT_SplineSegment);
+            mp_Nash->remnode(nash::typed, &segment->m_iIntersect,
+                             tBoundBox(as3Vector(segment->m_fvMin), as3Vector(segment->m_fvMax)));
+            segment = segment->m_NextSeg;
         }
         break;
     }
     case kBxStreamData_RealTimeLight: {
-        if (unresolveLight((tLightRecord*)data)) {
-            *(int*)(data + 0x8) = 6;
-            sWVBox_B498 box;
-            WV_MAKEBOX_B498(box, data, 68);
-            update_B498((char*)mp_Nash, 2, data, &box);
+        tLightRecord* light = (tLightRecord*)data;
+        if (unresolveLight(light)) {
+            light->m_iIntersect.settype(kSNT_Light);
+            mp_Nash->remnode(nash::typed, &light->m_iIntersect,
+                             tBoundBox(as3Vector(light->m_fvMin), as3Vector(light->m_fvMax)));
         }
         break;
     }
     case kBxStreamData_HaloLight: {
-        *(int*)(data + 0x8) = 8;
-        sWVBox_B498 box;
-        WV_MAKEBOX_B498(box, data, 40);
-        update_B498((char*)mp_Nash, 2, data, &box);
+        tHaloRecord* halo = (tHaloRecord*)data;
+        halo->m_iIntersect.settype(kSNT_Halo);
+        mp_Nash->remnode(nash::typed, &halo->m_iIntersect,
+                         tBoundBox(as3Vector(halo->m_fvMin), as3Vector(halo->m_fvMax)));
         break;
     }
     case kBxStreamData_ParticleInstance: {
-        *(int*)(data + 0x8) = 7;
-        sWVBox_B498 box;
-        WV_MAKEBOX_B498(box, data, 104);
-        update_B498((char*)mp_Nash, 2, data, &box);
+        tParticleInstanceRecord* particles = (tParticleInstanceRecord*)data;
+        particles->m_iIntersect.settype(kSNT_FogVol);
+        mp_Nash->remnode(nash::typed, &particles->m_iIntersect,
+                         tBoundBox(as3Vector(particles->m_fvMin), as3Vector(particles->m_fvMax)));
         break;
     }
     case kBxStreamData_IcePick:

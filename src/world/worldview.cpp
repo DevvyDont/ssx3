@@ -292,15 +292,6 @@ void cWorldView::recursiveIsEmptyPages(tBxBSPNode* node, int* ok)
 //100%
 INCLUDE_ASM("world/worldview", cWorldView_setFocus);
 #ifdef SKIP_ASM
-// A tBoundBox built from its two corners (EA's inline constructor).
-struct tBoundBoxInit : tBoundBox {
-    tBoundBoxInit(const t4Vector& a, const t4Vector& b)
-    {
-        MinPoint = a;
-        MaxPoint = b;
-    }
-};
-
 // cWorldView::setFocus
 /**
  * Points one of the world view's streaming foci at a position.
@@ -316,7 +307,7 @@ void cWorldView::setFocus(int id, const t4Vector& pos, float fRadius)
 {
     m_StreamFocus[id].m_v4LoadPos = pos;
     m_StreamFocus[id].m_fLoadRadius = MaxOf(fRadius, 0.0f);
-    m_StreamFocus[id].m_FocusBox = tBoundBoxInit(pos, pos);
+    m_StreamFocus[id].m_FocusBox = tBoundBox(pos, pos);
     {
         t4Vector ext;
         ext.x = fRadius;

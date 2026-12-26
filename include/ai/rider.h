@@ -21,6 +21,7 @@
 #include "bx/math3d.h"
 #include "animation/animmodel.h"
 #include "render/irradiance.h"
+#include "intersect/intersectinfo.h"
 #include "intersect/worldinttypes.h"   // tIntHint
 #include "path/pathstarttype.h"
 #include "world/worldcache.h"   // tResourceID
@@ -116,32 +117,6 @@ struct tSecondaryAnim {
     int IsEnabled;                          // 0x00 something is worn there that can blow about
     tQuaternion RestRot;                    // 0x10 the inverse of the bone's rotation in the cruise pose
     tQuaternion RestRotFakie;               // 0x20 the same, riding fakie
-};
-
-// What a line or a set of spheres hit.
-struct tIntersectInfo {
-    t4Vector Ipos;                          // 0x00 where
-    t4Vector Inorm;                         // 0x10 the surface's normal there
-    t4Vector Ivel;                          // 0x20 how it moves
-    t4Vector Iangvel;                       // 0x30
-    float Iparam;                           // 0x40
-    int HitType;                            // 0x44
-    bxSphereTree* SphTree;                  // 0x48
-    int Stype;                              // 0x4C eSurfaceType
-    tInstanceRecord* Inst;                  // 0x50 what was hit: an object, a patch or a spline
-    tPatchRecord* Patch;                    // 0x54
-    tSplineRecord* Spline;                  // 0x58
-    int Mesh;                               // 0x5C the triangle
-    int Face;                               // 0x60
-    int Seg;                                // 0x64
-    float T;                                // 0x68
-    float u;                                // 0x6C where in the patch
-    float v;                                // 0x70
-
-    // A patch's m_sSurfaceFlags (On Tour's names).
-    static int isPatchBoostSurface(short flags) { return flags & 0x10; }
-    static int isPatchOrientableSurface(short flags) { return flags & 0x8; }
-    static int isPatchResetSurface(short flags) { return flags & 0x2; }
 };
 
 // How a rider ran into something.

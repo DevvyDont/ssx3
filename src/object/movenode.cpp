@@ -1142,8 +1142,6 @@ INCLUDE_ASM("object/movenode", restoreOverlapSystem__9cMoveNode);
 #include "replay/bxreplayframe.h"
 
 
-extern "C" void nash_Nash_movenode_67E0(void* mgr, int a, void* obj, tBoundBox* box, tBoundBox* old) __asm__("nash_Nash_movenode");
-
 /**
  * Puts the node back in the overlap system with the object's own bound box, moving it from the old box.
  *
@@ -1173,15 +1171,13 @@ void cMoveNode::restoreOverlapSystem()
     box.MaxPoint = corner;
     ModifierBlock->setBoundBox(box);
     void* obj = Instance;
-    nash_Nash_movenode_67E0(cObjectInterface_getNash(), 0, obj, &box, &old);
+    cObjectInterface_getNash()->movenode(nash::instance, &((tInstanceRecord*)obj)->m_iIntersect, box, old);
 }
 #endif
 
 //100%
 INCLUDE_ASM("object/movenode", updateOverlapSystem__9cMoveNode);
 #ifdef SKIP_ASM
-extern "C" void nash_Nash_movenode(void* mgr, int a, void* obj, tBoundBox* box, tBoundBox* old);
-
 // World position: translation row of the node's transform (getRootTransform, virtual slot 24).
 static inline t4Vector pos_68B0(cMoveNode* node)
 {
@@ -1221,7 +1217,7 @@ void cMoveNode::updateOverlapSystem()
     box.MaxPoint = corner;
     ModifierBlock->setBoundBox(box);
     void* obj = Instance;
-    nash_Nash_movenode(cObjectInterface_getNash(), 0, obj, &box, &old);
+    cObjectInterface_getNash()->movenode(nash::instance, &((tInstanceRecord*)obj)->m_iIntersect, box, old);
     updateOverlap_68B0(transformModifier);
 }
 #endif

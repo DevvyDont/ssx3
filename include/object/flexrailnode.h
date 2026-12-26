@@ -104,15 +104,15 @@ struct cFlexRailNode : public cInstanceNode {
                                  //       [U] splineIntersect tests it
     char unk_028[0x8];           // 0x028 alignment gap before BoundBox (On Tour state +0x8..+0x10)
     tBoundBox BoundBox;          // 0x030 [O] cFlexRailNodeState::BoundBox; [U] addSpaceHash / remSpaceHash pass it to
-                                 //       nash_Nash_findkey; updateSpaceHash copies it (lq 0x30 / 0x40) before slot 50
+                                 //       nash::Nash::findkey; updateSpaceHash copies it (lq 0x30 / 0x40) before slot 50
                                  //       (updateBoundBox) recomputes it and moves the hash node; render culls with it
     t4Matrix* Mats;              // 0x050 [O]; [P] preview dtor 0x50; [R] new[NumNodes - 1] 0x40-byte matrices
                                  //       ("FlexNodeMats"); [U] the destructor frees it; splineIntersect evaluates
                                  //       segment [seg]
     cFlexRailSpaceNode* Node;    // 0x054 [O]; [U] addSpaceHash: cMemMan_alloc(0x10, "FlexRailSpaceNode"), type 3 at
                                  //       +0x8, this at +0xC (On Tour cFlexRailSpaceNode::FlexNode), inserted in Nash
-                                 //       list 2; remSpaceHash / updateSpaceHash pass it to nash_Cell::remnode /
-                                 //       nash_Nash_movenode
+                                 //       list 2; remSpaceHash / updateSpaceHash pass it to nash::Cell::remnode /
+                                 //       nash::Nash::movenode
     cSimpleTube* Tube;           // 0x058 [O]; [R] new (0xC, "Tube") cSimpleTube(NumNodes * 8 - 9); [U] the
                                  //       destructor deletes it
     char unk_05C[0x4];           // 0x05C tail padding to the 16-byte-aligned size 0x60 (never accessed)
@@ -133,9 +133,8 @@ struct cFlexRailNode : public cInstanceNode {
     virtual bool isFlexRail() const;
     virtual void applyForce(const tIntersectInfo&, const t4Vector&);
     virtual void updateIntersectInfo(tIntersectInfo&);
-    void splineIntersect(const t4Vector* minBpos, const t4Vector* maxBpos, const t4Vector* bpos,
-                         unsigned int splineFilterMask, int* hit, float* dist, tIntersectInfo* intInfo)
-        __asm__("cFlexRailNode_splineIntersect");
+    void splineIntersect(const t4Vector& minBpos, const t4Vector& maxBpos, const t4Vector& bpos,
+                         unsigned int splineFilterMask, bool& hit, float& dist, tIntersectInfo* intInfo);
 };
 
 CHECK_OFFSET(cFlexRailNode, unk_01C, 0x01C);

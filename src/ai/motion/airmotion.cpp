@@ -288,7 +288,7 @@ float cAirMotion::intersectBoard(tIntersectInfo& ti)
     cWorldLine line(groundPos - groundNorm * kIntersectLineHalfLen,
                     groundPos + groundNorm * kIntersectLineHalfLen,
                     0.575f, kIntPrecision_High);
-    float param = mOverlapList->terrainIntersect1(line, ti, mLineHint);
+    float param = mOverlapList->terrainIntersect(line, ti, mLineHint);
     if (param >= 0.0f && ti.Inst) {
         cInstanceNode* activeNode = ti.Inst->m_pActiveNode;
         if (activeNode)
@@ -354,7 +354,7 @@ bool cAirMotion::checkTerrainCollisions(t4Vector& terrainNorm)
     cWorldRider w(mSphereTree, !isHuman());
     w.rejectNormal = getPosedUp();
     w.useRejectNormal = 1;
-    float param = mOverlapList->terrainIntersect1(w, ti, mWallHint);
+    float param = mOverlapList->terrainIntersect(w, ti, mWallHint);
     if (param < 0.0f)
         return false;
 

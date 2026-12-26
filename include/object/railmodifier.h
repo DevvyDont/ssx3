@@ -57,10 +57,11 @@ struct cRailModifier : public cRailLink {
     //     0x30 bytes from +0x10)
     tBoundBox BoundBox;           // 0x10 [O]; [R] ctor: the spline's box padded by 100 on each side;
                                   //      [U] cRailModifier::updateBoundBox writes it (sq 0x10/0x20), update
-                                  //      (cRailModifier::update) passes old and new box to nash_Nash_movenode
+                                  //      (cRailModifier::update) passes old and new box to nash::Nash::movenode
     unsigned int SplineId;        // 0x30 [O] tResourceID (low 8 bits: resource set, >> 8: index); [R] ctor: -1, then
-                                  //      the descriptor's id (+0x4); [U] splineIntersect (cRailModifier_splineIntersect) and the
-                                  //      ctors/destructor look the spline up through it
+                                  //      the descriptor's id (+0x4); [U] splineIntersect
+                                  //      (cRailModifier::splineIntersect) and the ctors/destructor look the spline up
+                                  //      through it
     int Mesh;                     // 0x34 [O]; [R] ctor: descriptor + 0x8; [U] buildXform: < 0 = the instance's own
                                   //      matrix, else a link (bone) index; getInvMat (cRailModifier::getInvMat) passes it on
     char unk_38[0x8];             // 0x38 padding to the state's 0x30 size
@@ -78,9 +79,8 @@ struct cRailModifier : public cRailLink {
     // Methods bound to their retail symbols by asm labels.
     void buildXform();
     void getInvMat(t4Matrix& mat);
-    void splineIntersect(t4Vector* box, t4Vector* box2, const t4Vector* point, unsigned int mask, int* found,
-                         float* bestDist, tIntersectInfo* out)
-        __asm__("cRailModifier_splineIntersect");
+    void splineIntersect(const t4Vector& minBpos, const t4Vector& maxBpos, const t4Vector& bpos,
+                         unsigned int splineFilterMask, bool& hit, float& dist, tIntersectInfo* intInfo);
     int getSplineId();
     char* cRailModifier1(cBxReplayFrame* src);
 #if !RETAIL_VTABLES

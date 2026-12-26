@@ -37,7 +37,7 @@
 #include "bx/memory.h"
 
 struct cChunkResolve;
-struct Nash;
+namespace nash { struct Nash; }
 struct tInstanceRecord;
 struct tCollideModelRecord;
 struct tMaterialRecord;
@@ -361,7 +361,7 @@ struct cWorldCache {
         __asm__("cWorldCache_addBxStreamDataSubmit");
     void removeBxStreamData(unsigned int cell, int type, tResourceID key) __asm__("cWorldCache_removeBxStreamData");
     void activateSectionPatches(unsigned int idx);
-    int init(const char* name, Nash* pNash);
+    int init(const char* name, nash::Nash* pNash);
 
     // The instance record @p RID names, 0 when its section or the record is not loaded.
     tInstanceRecord* getInstance(tResourceID RID) const

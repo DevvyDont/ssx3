@@ -150,7 +150,7 @@ CHECK_OFFSET(tWScriptEventList, Events, 0x004);
 CHECK_SIZE(tWScriptEventList, 0x184);
 
 struct cBeing;
-struct nash_Node;
+namespace nash { struct Node; }
 
 // World-script "none" values (names ours). [U] The script functions' parameter blocks default their ids and riders
 // to -1; a mission, process or collect-pool id of -1 names nothing (cCollectPool::init's PoolId; doProcessCmd and

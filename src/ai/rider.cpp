@@ -647,7 +647,7 @@ void cRider::loadRider()
         legsAnim->IsEnabled = hasLegsAnim;
 
         updateBoundBox(0);
-        mOverlapList->geteverything(&getBoundBox());
+        mOverlapList->geteverything(getBoundBox());
         updateActiveLights();
 
         // The spheres the rider collides with, around its bones.
@@ -813,7 +813,7 @@ void cRider::putAt(const t4Vector& pos, const t4Vector& desFront, float height, 
         t4Vector p1 = pos + kPutAtLineTop * t4vect_ZAxis;
         tIntersectInfo ti;
         cWorldLine w(p0, p1, kPutAtIdealParam, kIntPrecision_High);
-        if (SSXApp->Game->BXNash->terrainIntersect1(w, ti, 0) >= 0.0f) {
+        if (SSXApp->Game->BXNash->terrainIntersect(w, ti, 0) >= 0.0f) {
             ipos = ti.Ipos;
             inorm = ti.Inorm;
         }
@@ -872,7 +872,7 @@ void cRider::putAt(const t4Vector& pos, const t4Vector& desFront, float height, 
     updateSkeleton();
     mAnimModel->buildSkelMatrices();
     updateBoundBox(0);
-    mOverlapList->geteverything(&getBoundBox());
+    mOverlapList->geteverything(getBoundBox());
     updateActiveLights();
     setRadarRiderResetFlag(mAIIndex);
     vibrationReset();
@@ -1493,7 +1493,7 @@ INCLUDE_ASM("ai/rider", updateOverlapList__6cRider);
 #ifdef SKIP_ASM
 void cRider::updateOverlapList()
 {
-    mOverlapList->geteverything(&getBoundBox());
+    mOverlapList->geteverything(getBoundBox());
     updateActiveLights();
 }
 #endif
@@ -1543,7 +1543,7 @@ void cRider::updateSplit1()
     mShadowRendered = 0;
     if (AITick() % 3 == mAIIndex % 3 || mOverlapList->deletecount != SSXApp->Game->BXNash->deletecount
         || SSXApp->Game->PlaybackMan->isActive()) {
-        mOverlapList->geteverything(&getBoundBox());
+        mOverlapList->geteverything(getBoundBox());
         updateActiveLights();
     }
     if (mIsInNIS) {
@@ -2503,7 +2503,7 @@ t4Vector cRider::GetNISEndPosition()
     t4Vector p1 = pos + kPutAtLineTop * t4vect_ZAxis;
     tIntersectInfo ti;
     cWorldLine w(p0, p1, kPutAtIdealParam, kIntPrecision_High);
-    if (SSXApp->Game->BXNash->terrainIntersect1(w, ti, 0) >= 0.0f)
+    if (SSXApp->Game->BXNash->terrainIntersect(w, ti, 0) >= 0.0f)
         pos = ti.Ipos;
     pos += height * t4vect_ZAxis;
     return pos;
@@ -2544,7 +2544,7 @@ void cRider::SetNISGroundVectors(t4Vector* pRiderPos)
     t4Vector p1 = pos + mGroundNormal * 200.0f;
     tIntersectInfo ti;
     cWorldLine w(p0, p1, 0.5f, kIntPrecision_High);
-    float param = mOverlapList->terrainIntersect1(w, ti, 0);
+    float param = mOverlapList->terrainIntersect(w, ti, 0);
     LastGroundNormal = mGroundNormal;
     if (param > 0.0f && ti.Patch != 0) {
         mGroundPolyId = ti.Patch->m_RID;

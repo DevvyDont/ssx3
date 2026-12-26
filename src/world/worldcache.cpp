@@ -510,7 +510,7 @@ void cWorldCache::reset()
 #endif
 
 //100%
-INCLUDE_ASM("world/worldcache", init__11cWorldCachePCcP4Nash);
+INCLUDE_ASM("world/worldcache", init__11cWorldCachePCcPQ24nash4Nash);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 extern "C" void* FILE_load(const char* name, int flags);
@@ -528,7 +528,7 @@ extern "C" void initPageMap__11cWorldCache(cWorldCache* self);
  * @param pNash  the overlap system the chunk resolver uses (On Tour Nash*)
  * @return nonzero when the stream manager and the world view started, otherwise 0
  */
-int cWorldCache::init(const char* name, Nash* pNash)
+int cWorldCache::init(const char* name, nash::Nash* pNash)
 {
     m_pWorldMemMan = new ("WORLD MEMMAN", 0, 0) cWorldMemoryMan;
     *(void**)this = FILE_load(("|" + cBXString(name) + ".sdb").Str, 0x2000000);

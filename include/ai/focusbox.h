@@ -116,27 +116,27 @@ struct tBoundBox;
 // instances[512]; FocusQuery(), addcell(const Cell*, bool isleaf), getnuminstances, getinstance, getinstances).
 // [U] FocusQuery::addcell appends the cell's focus instances at numinstances (no bound check); cFocusMan_update keeps
 // one on its stack (512 entries, its local view sFocusList).
-struct nash_Cell;
+namespace nash { struct Cell; }
 
 struct FocusQuery {
     int numinstances;                   // 0x000 [O]; [U] FocusQuery::addcell (count, then the pointers)
     tInstanceRecord* instances[512];    // 0x004 [O]; [U] FocusQuery::addcell stores the instances
 
-    void addcell(nash_Cell* node, int recurse);
+    void addcell(nash::Cell* node, int recurse);
 };
 
 CHECK_OFFSET(FocusQuery, numinstances, 0x000);
 CHECK_OFFSET(FocusQuery, instances, 0x004);
 CHECK_SIZE(FocusQuery, 0x804);
 
-struct nash_CellKey;
+namespace nash { struct CellKey; }
 
 struct FocusCallback {
     FocusQuery* query;              // 0x0 [O] FocusQuery&; [U] FocusQuery::addcell's first argument
     const tBoundBox* boxes;         // 0x4 [O]; [U] the boxes the cell is tested against (stride 0x20)
     int numboxes;                   // 0x8 [O]; [U] the loop bound
 
-    void operatorCall(nash_Cell* node, nash_CellKey* key);
+    void operatorCall(nash::Cell* node, nash::CellKey* key);
 };
 
 CHECK_OFFSET(FocusCallback, query, 0x0);

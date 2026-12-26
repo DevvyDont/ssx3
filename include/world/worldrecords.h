@@ -190,8 +190,7 @@ CHECK_SIZE(tAnimRecord, 0x24);
 // steps 0x90). The first three words are the nash link and the space-node type (cTypedSpaceNode, set to 1 =
 // kSNT_SplineSegment when the segment is filed in the nash).
 struct tSplineSegmentRecord {
-    int m_iIntersect[3];            // 0x00 [O]; [U] nash next / prev, +0x8 the type word (cPS2ChunkResolve::resolve /
-                                    //      unresolve set it to 1); the overlap queries switch on it
+    cTypedSpaceNode m_iIntersect;   // 0x00 its link in the octree (intersect/nash.h)
     float m_fLength;                // 0x0C [O] m_fLength; [U] cSpline::calcLength returns the last segment's
                                     //      m_fDistance + m_fLength (the spline's length, stored in cSpline::Length);
                                     //      view sSplinePoint field_0xC. [Renamed from unk_00C by lstruct L2.]
@@ -235,7 +234,7 @@ struct tSplineRecord {
     int m_iNumSegments;             // 0x20 [O]; [U] resolveSpline, cSpline::draw, cPS2ChunkResolve::resolve / unresolve
     tSplineSegmentRecord* m_HeaderSeg; // 0x24 [O] tSplineSegmentID; [U] resolveSpline fixes it up; the same walks
     int m_eSurfaceType;             // 0x28 [O]; [U] cWScriptCacheEntry::resolve stores it (tSplineData::SurfaceType);
-                                    //      intersect_staticSplineSegmentIntersect reads owner +0x28
+                                    //      intersect::staticSplineSegmentIntersect reads owner +0x28
     char unk_02C[0x4];              // 0x2C [O] m_PadBytes
 };
 
@@ -299,7 +298,8 @@ CHECK_SIZE(tParticleMeshHeirarchyRecord, 0x10);
 // A placed particle emitter (On Tour tParticleInstanceRecord : _tPSPParticleInstance, 0x88 + pad). The two members
 // retail uses sit at On Tour's offsets.
 struct tParticleInstanceRecord {
-    char unk_000[0x50];             // 0x00 [O] m_iIntersect[3], m_iFlags, m_fmTransform
+    cTypedSpaceNode m_iIntersect;   // 0x00 its link in the octree (intersect/nash.h)
+    char unk_00C[0x44];             // 0x0C [O] m_iFlags, m_fmTransform
     tf4Vector m_fvBSphere;          // 0x50 [O] (_tPSPParticleInstance 0x50); [U] FrustumIntersector::crossingfogvolume
                                     //      loads it into VU0 with the box (view sVisObj_A270 sphere) [views2 group A]
     char unk_060[0x4];              // 0x60 [O] m_RID
@@ -311,7 +311,8 @@ struct tParticleInstanceRecord {
     tInstanceAudio* m_pInstanceAudio; // 0x84 [O]; [U] resolveParticleInstance zeroes it
 };
 
-CHECK_OFFSET(tParticleInstanceRecord, unk_000, 0x00);
+CHECK_OFFSET(tParticleInstanceRecord, m_iIntersect, 0x00);
+CHECK_OFFSET(tParticleInstanceRecord, unk_00C, 0x0C);
 CHECK_OFFSET(tParticleInstanceRecord, m_fvBSphere, 0x50);
 CHECK_OFFSET(tParticleInstanceRecord, unk_060, 0x60);
 CHECK_OFFSET(tParticleInstanceRecord, m_Model, 0x64);
@@ -328,7 +329,7 @@ struct tSphTreeList {
                                     //      loads each (bxSphereTree_Load)
     int NumMesh;                    // 0x4 [O]; [U] resolveCollideModel stores the mesh count and loops to it
 
-    void* getMeshTree(int meshNum);
+    bxSphereTree* getMeshTree(int meshNum);
 };
 
 CHECK_OFFSET(tSphTreeList, MeshTree, 0x0);
@@ -374,7 +375,7 @@ struct tPolyModelList {
                                     //      tPolyModelList::getMeshPolyModel indexes it
     int NumMesh;                    // 0x4 [O]; [U] resolveCollideModel (method 1) stores the count and loops to it
 
-    int getMeshPolyModel(int meshNum);
+    tPolyModelMesh* getMeshPolyModel(int meshNum);
 };
 
 CHECK_OFFSET(tPolyModelList, MeshPolyModel, 0x0);
@@ -432,7 +433,7 @@ CHECK_OFFSET(tCollideSurface, Stype, 0xA);
 CHECK_SIZE(tCollideSurface, 0xC);
 
 // tCollideRecord::Method. [P] the July 2003 preview's world.cpp asserts "Method == CR_Polygon" and "Method ==
-// CR_SphereTree" (names); [U] intersect_instanceIntersect tests a CR_Polygon mesh with cWorldIntersectType::IsMeshInt,
+// CR_SphereTree" (names); [U] intersect::instanceIntersect tests a CR_Polygon mesh with cWorldIntersectType::IsMeshInt,
 // a CR_SphereTree mesh through the query's IsSphTreeInt and a CR_Box mesh (name ours) only against its bounding box
 // (IsBoxInt); cWScriptCacheEntry::resolve resolves a collide model for 1 and 3 only.
 enum tCollideMethod { CR_Polygon = 1, CR_Box = 2, CR_SphereTree = 3 };
@@ -456,6 +457,8 @@ struct tCollideRecord {
     };
     tCollideSurface Surfaces[0];    // 0x10 (name ours) [U] one per mesh of the instance's model, indexed by
                                     //      tIntersectInfo::Mesh (cRider_doObjectCollision, cFlexBridgeNode::intersect)
+
+    tCollideSurface* meshCollide(int mesh) { return &Surfaces[mesh]; }      // (EA's name)
 };
 
 CHECK_OFFSET(tCollideRecord, Method, 0x0);

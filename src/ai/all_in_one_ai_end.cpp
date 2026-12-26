@@ -33,7 +33,7 @@
 #include "intersect/worldline.h"
 
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_end", operatorCall__13FocusCallbackP9nash_CellP12nash_CellKey);
+INCLUDE_ASM("ai/all_in_one_ai_end", operatorCall__13FocusCallbackPQ24nash4CellPQ24nash7CellKey);
 #ifdef SKIP_ASM
 /**
  * Walks a focus octree node and its children, calling FocusQuery::addcell for every cell that overlaps one of the
@@ -47,7 +47,7 @@ INCLUDE_ASM("ai/all_in_one_ai_end", operatorCall__13FocusCallbackP9nash_CellP12n
  * @param node  the cell node (eight child pointers)
  * @param key  the cell's level and coordinates
  */
-void FocusCallback::operatorCall(nash_Cell* node, nash_CellKey* key)
+void FocusCallback::operatorCall(nash::Cell* node, nash::CellKey* key)
 {
     int n = numboxes;
     int i = 0;
@@ -76,26 +76,26 @@ void FocusCallback::operatorCall(nash_Cell* node, nash_CellKey* key)
     if (key->level == 11) {
         return;
     }
-    nash_CellKey k;
+    nash::CellKey k;
     k.level = key->level - 1;
     k.x = key->x * 2;
     k.y = key->y * 2;
     k.z = key->z * 2;
-    if (((nash_Cell**)&node->children[0][0][0])[0]) operatorCall(((nash_Cell**)&node->children[0][0][0])[0], &k);
+    if (((nash::Cell**)&node->children[0][0][0])[0]) operatorCall(((nash::Cell**)&node->children[0][0][0])[0], &k);
     k.x++;
-    if (((nash_Cell**)&node->children[0][0][0])[4]) operatorCall(((nash_Cell**)&node->children[0][0][0])[4], &k);
+    if (((nash::Cell**)&node->children[0][0][0])[4]) operatorCall(((nash::Cell**)&node->children[0][0][0])[4], &k);
     k.y++;
-    if (((nash_Cell**)&node->children[0][0][0])[6]) operatorCall(((nash_Cell**)&node->children[0][0][0])[6], &k);
+    if (((nash::Cell**)&node->children[0][0][0])[6]) operatorCall(((nash::Cell**)&node->children[0][0][0])[6], &k);
     k.x--;
-    if (((nash_Cell**)&node->children[0][0][0])[2]) operatorCall(((nash_Cell**)&node->children[0][0][0])[2], &k);
+    if (((nash::Cell**)&node->children[0][0][0])[2]) operatorCall(((nash::Cell**)&node->children[0][0][0])[2], &k);
     k.z++;
-    if (((nash_Cell**)&node->children[0][0][0])[3]) operatorCall(((nash_Cell**)&node->children[0][0][0])[3], &k);
+    if (((nash::Cell**)&node->children[0][0][0])[3]) operatorCall(((nash::Cell**)&node->children[0][0][0])[3], &k);
     k.x++;
-    if (((nash_Cell**)&node->children[0][0][0])[7]) operatorCall(((nash_Cell**)&node->children[0][0][0])[7], &k);
+    if (((nash::Cell**)&node->children[0][0][0])[7]) operatorCall(((nash::Cell**)&node->children[0][0][0])[7], &k);
     k.y--;
-    if (((nash_Cell**)&node->children[0][0][0])[5]) operatorCall(((nash_Cell**)&node->children[0][0][0])[5], &k);
+    if (((nash::Cell**)&node->children[0][0][0])[5]) operatorCall(((nash::Cell**)&node->children[0][0][0])[5], &k);
     k.x--;
-    if (((nash_Cell**)&node->children[0][0][0])[1]) operatorCall(((nash_Cell**)&node->children[0][0][0])[1], &k);
+    if (((nash::Cell**)&node->children[0][0][0])[1]) operatorCall(((nash::Cell**)&node->children[0][0][0])[1], &k);
 }
 #endif
 

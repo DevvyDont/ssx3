@@ -40,6 +40,7 @@
 //       src/visualfx/worldlightman.cpp, src/main/game.cpp and the asm);
 //   [O] SSX On Tour's DWARF (cLensFxMan, cHalo, cLightHalo, cSunHalo, tSunLens, tViewInfo): names, types and order.
 
+#include "intersect/bxnash.h"
 #include "layout.h"
 #include "vtable.h"
 #include "bx/math3d.h"
@@ -58,7 +59,7 @@ struct tHaloRecord {
     // Halo types, m_iFlags & 0x70 (names ours, by size). [U] cLensFxMan::getHaloRadius gives them radius 180, 100 and
     // 350; cLightHalo::Render draws them with effect textures 53, 54 and 53 at the same sizes.
     enum eHaloType { kHaloType_Medium = 0x10, kHaloType_Small = 0x20, kHaloType_Large = 0x40 };
-    char unk_000[0xC];              // 0x00 (On Tour: the Nash node header m_iIntersect[3]); no retail access seen
+    cTypedSpaceNode m_iIntersect;   // 0x00 its link in the octree (intersect/nash.h)
     unsigned int m_iFlags;          // 0x0C [O] m_iFlags; [U] resolveHalo / cLightHalo::Render: flags & 0x70 = the
                                     //      halo type (0x10, 0x20, 0x40)
     float m_fvColor[3];             // 0x10 [O] tf3Vector (the first vector, as in On Tour); [U] cLightHalo::Render:
@@ -71,7 +72,7 @@ struct tHaloRecord {
                                     //      both; cLightHalo::Render reads [view] as the alpha (cLensFxMan's 2 views)
 };
 
-CHECK_OFFSET(tHaloRecord, unk_000, 0x00);
+CHECK_OFFSET(tHaloRecord, m_iIntersect, 0x00);
 CHECK_OFFSET(tHaloRecord, m_iFlags, 0x0C);
 CHECK_OFFSET(tHaloRecord, m_fvColor, 0x10);
 CHECK_OFFSET(tHaloRecord, m_fvWorldPos, 0x1C);

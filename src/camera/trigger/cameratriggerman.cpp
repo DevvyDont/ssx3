@@ -126,27 +126,12 @@ cActiveTriggerNode* cActiveTriggerList::find(tCameraTrigger* key)
 #endif
 
 //100%
-INCLUDE_ASM("camera/trigger/cameratriggerman", find1__18cActiveTriggerListP14tCameraTrigger);
+INCLUDE_ASM("camera/trigger/cameratriggerman", find__18cActiveTriggerListUi);
 #ifdef SKIP_ASM
-/**
- * Finds the trigger with a given id in an active camera-trigger list.
- *
- * Walks the list from the head and returns the first node's trigger whose first word (TriggerID) equals @p key.
- *
- * @param key  the trigger id to look for (On Tour triggerID)
- * @return the trigger, or 0 when none is listed with that id
- */
-void* cActiveTriggerList::find1(tCameraTrigger* key)
+tCameraTrigger* cActiveTriggerList::find(unsigned int triggerID)
 {
-    cActiveTriggerNode* node = Head;
-    if (node != 0) {
-        do {
-            void* item = node->Trigger;
-            if (*(void**)item == key) {
-                return item;
-            }
-            node = node->Next;
-        } while (node != 0);
+    for (cActiveTriggerNode* node = Head; node; node = node->Next) {
+        if (node->Trigger->TriggerID == triggerID) return node->Trigger;
     }
     return 0;
 }
@@ -336,58 +321,15 @@ void cCameraTriggerMan::loadTriggersIfNotStreaming(const char*)
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerman", cCameraTriggerMan_reset);
 #ifdef SKIP_ASM
-struct sCtCell_CA18 {
-    int level;
-    int x, y, z;
-};
-struct sCtNode_CA18 {
-    sCtNode_CA18* child[2][2][2];   // 0x00
-    void* lists[3];                 // 0x20
-    int empty()
-    {
-        if (child[0][0][0] || child[0][0][1] || child[0][1][0] || child[0][1][1] || child[1][0][0] ||
-            child[1][0][1] || child[1][1][0] || child[1][1][1]) {
-            return 0;
-        }
-        for (int i = 0; i < 3; i++) {
-            if (lists[i]) return 0;
-        }
-        return 1;
-    }
-};
-struct sCtRoot_CA18 {
-    sCtCell_CA18 cell;              // 0x00
-    sCtNode_CA18* node;             // 0x10
-};
-
-extern "C" void nash_Nash_findkey_CA18(void* out, const void* box) __asm__("nash_Nash_findkey");
-
-static inline void remove_CA18(char* w, void* item, const tBoundBox* box)
-{
-    (*(int*)(w + 0xA0))++;
-    sCtCell_CA18 c;
-    nash_Nash_findkey_CA18(&c, box);
-    sCtRoot_CA18* r = (sCtRoot_CA18*)w;
-    sCtRoot_CA18* rx = c.x < 0 ? r + 4 : r;
-    sCtRoot_CA18* ry = c.y < 0 ? rx + 2 : rx;
-    sCtRoot_CA18* rz = c.z < 0 ? ry + 1 : ry;
-    sCtRoot_CA18* q = rz;
-    ((nash_Cell*)q->node)->remnode(2, (nash_Node*)item, (const nash_CellKey*)&c, (const nash_CellKey*)q);
-    if (q->node->empty()) {
-        operator_delete((int*)q->node);
-        q->node = 0;
-    }
-}
-
 extern "C" void cCameraTriggerMan_reset_impl(void* vself) __asm__("cCameraTriggerMan_reset");
 /**
  * Takes every camera trigger out of the world's space hash and resets the trigger list, both trigger stacks and the
  * chase camera switches.
  *
  * For each trigger in the list (array +0x0, count +0x4) it gets the bounds of the trigger's Volume (+0x8, virtual slot
- * 6), bumps the counter at +0xA0 of SSXApp->Game->BXNash, finds the box's cell key (nash_Nash_findkey), picks the root
- * octant by the signs of its x, y and z, removes the trigger's space node (+0x14) from node list 2 of that root cell
- * (nash_Cell::remnode) and frees the root cell when it is left empty. Then both trigger stacks (+0x1C, +0x3C) are
+ * 6), bumps the counter at +0xA0 of SSXApp->Game->BXNash, finds the box's cell key (nash::Nash::findkey), picks the
+ * root octant by the signs of its x, y and z, removes the trigger's space node (+0x14) from node list 2 of that root
+ * cell (nash::Cell::remnode) and frees the root cell when it is left empty. Then both trigger stacks (+0x1C, +0x3C) are
  * emptied (cCameraTriggerStack::init), the list is reset (cCameraTriggerList::reset; its array is kept) and
  * cCamera::resetChaseControllerSwitches runs.
  *
@@ -401,9 +343,7 @@ extern "C" void cCameraTriggerMan_reset_impl(void* vvself)
     cCameraTriggerMan* vself = (cCameraTriggerMan*)vvself;
     for (int i = 0; i < vself->TriggerList.NumTriggers; i++) {
         tCameraTrigger* trigger = vself->TriggerList.Triggers[i];
-        char* w = (char*)SSXApp->Game->BXNash;
-        tBoundBox box = trigger->Volume->boundBox();
-        remove_CA18(w, &trigger->SpaceNode, &box);
+        SSXApp->Game->getNash()->remnode(nash::typed, &trigger->SpaceNode, trigger->Volume->boundBox());
     }
     vself->CameraTriggerStack[0].init();
     vself->CameraTriggerStack[1].init();
@@ -415,49 +355,6 @@ extern "C" void cCameraTriggerMan_reset_impl(void* vvself)
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerman", purge__17cCameraTriggerMan);
 #ifdef SKIP_ASM
-struct sCtCell_P {
-    int level;
-    int x, y, z;
-};
-struct sCtNode_P {
-    sCtNode_P* child[2][2][2];      // 0x00
-    void* lists[3];                 // 0x20
-    int empty()
-    {
-        if (child[0][0][0] || child[0][0][1] || child[0][1][0] || child[0][1][1] || child[1][0][0] ||
-            child[1][0][1] || child[1][1][0] || child[1][1][1]) {
-            return 0;
-        }
-        for (int i = 0; i < 3; i++) {
-            if (lists[i]) return 0;
-        }
-        return 1;
-    }
-};
-struct sCtRoot_P {
-    sCtCell_P cell;                 // 0x00
-    sCtNode_P* node;                // 0x10
-};
-
-extern "C" void nash_Nash_findkey_P(void* out, const void* box) __asm__("nash_Nash_findkey");
-
-static inline void remove_P(char* w, void* item, const tBoundBox* box)
-{
-    (*(int*)(w + 0xA0))++;
-    sCtCell_P c;
-    nash_Nash_findkey_P(&c, box);
-    sCtRoot_P* r = (sCtRoot_P*)w;
-    sCtRoot_P* rx = c.x < 0 ? r + 4 : r;
-    sCtRoot_P* ry = c.y < 0 ? rx + 2 : rx;
-    sCtRoot_P* rz = c.z < 0 ? ry + 1 : ry;
-    sCtRoot_P* q = rz;
-    ((nash_Cell*)q->node)->remnode(2, (nash_Node*)item, (const nash_CellKey*)&c, (const nash_CellKey*)q);
-    if (q->node->empty()) {
-        operator_delete((int*)q->node);
-        q->node = 0;
-    }
-}
-
 /**
  * Takes every registered camera trigger out of the world's space hash, then frees the trigger list and clears
  * the trigger stacks and active lists.
@@ -476,9 +373,7 @@ void cCameraTriggerMan::purge()
     for (int i = 0; i < self->TriggerList.NumTriggers; i++) {
         tCameraTrigger* trigger = self->TriggerList.Triggers[i];
         if (trigger->SpaceNode.Trigger != 0) {
-            char* w = (char*)SSXApp->Game->BXNash;
-            tBoundBox box = trigger->Volume->boundBox();
-            remove_P(w, &trigger->SpaceNode, &box);
+            SSXApp->Game->getNash()->remnode(nash::typed, &trigger->SpaceNode, trigger->Volume->boundBox());
         }
     }
     cCameraTriggerStack_init((cCameraTriggerStack*)&CameraTriggerStack);
@@ -517,7 +412,7 @@ INCLUDE_ASM("camera/trigger/cameratriggerman", streamIn__17cCameraTriggerManPc);
  * Replaces the camera triggers with the ones in a streamed-in trigger file and activates the in-game set.
  *
  * Clears all trigger state (cCameraTriggerMan::cleanupOnExit), loads the triggers from the buffer
- * (cCameraTriggerList_loadFromBuffer; its result is ignored), clears each trigger's registration word (+0x20)
+ * (cCameraTriggerList::loadFromBuffer; its result is ignored), clears each trigger's registration word (+0x20)
  * and calls cCameraTriggerMan::setInGameTriggers().
  *
  * @param stream  the trigger file's data in memory (On Tour fileBuffer)
@@ -623,61 +518,6 @@ void cCameraTriggerMan::unresolve()
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerman", cCameraTriggerMan_setTriggers);
 #ifdef SKIP_ASM
-struct sCtCell_CF48 {
-    int level;
-    int x, y, z;
-};
-struct sCtNode_CF48 {
-    sCtNode_CF48* child[2][2][2];   // 0x00
-    void* lists[3];                 // 0x20
-    int empty()
-    {
-        if (child[0][0][0] || child[0][0][1] || child[0][1][0] || child[0][1][1] || child[1][0][0] ||
-            child[1][0][1] || child[1][1][0] || child[1][1][1]) {
-            return 0;
-        }
-        for (int i = 0; i < 3; i++) {
-            if (lists[i]) return 0;
-        }
-        return 1;
-    }
-};
-struct sCtRoot_CF48 {
-    sCtCell_CF48 cell;              // 0x00
-    sCtNode_CF48* node;             // 0x10
-};
-
-extern "C" void nash_Nash_findkey(void* out, const void* box);
-
-static inline sCtRoot_CF48* findRoot_CF48(char* w, int x, int y, int z)
-{
-    sCtRoot_CF48* r = (sCtRoot_CF48*)w;
-    sCtRoot_CF48* rx = x >= 0 ? r : r + 4;
-    sCtRoot_CF48* ry = y >= 0 ? rx : rx + 2;
-    sCtRoot_CF48* rz = z >= 0 ? ry : ry + 1;
-    return rz;
-}
-
-static inline void remove_CF48(char* w, void* item, const tBoundBox* box)
-{
-    (*(int*)(w + 0xA0))++;
-    sCtCell_CF48 c;
-    nash_Nash_findkey(&c, box);
-    sCtRoot_CF48* r = findRoot_CF48(w, c.x, c.y, c.z);
-    ((nash_Cell*)r->node)->remnode(2, (nash_Node*)item, (const nash_CellKey*)&c, (const nash_CellKey*)&r->cell);
-    if (r->node->empty()) {
-        operator_delete((int*)r->node);
-        r->node = 0;
-    }
-}
-
-static inline void insert_CF48(char* w, void* item, const tBoundBox* box)
-{
-    sCtCell_CF48 c;
-    nash_Nash_findkey(&c, box);
-    ((nash_Octant*)findRoot_CF48(w, c.x, c.y, c.z))->addnode(2, (nash_Node*)item, (nash_CellKey*)&c);
-}
-
 /**
  * Activates the camera triggers that belong to a game mode and deactivates the rest.
  *
@@ -694,14 +534,10 @@ void cCameraTriggerMan::setTriggers(int mask)
         if (trigger->GameMode & mask) {
             if (trigger->SpaceNode.Trigger == 0) {
                 trigger->SpaceNode.Trigger = trigger;
-                char* w = (char*)SSXApp->Game->BXNash;
-                tBoundBox box = trigger->Volume->boundBox();
-                insert_CF48(w, &trigger->SpaceNode, &box);
+                SSXApp->Game->getNash()->addnode(nash::typed, &trigger->SpaceNode, trigger->Volume->boundBox());
             }
         } else if (trigger->SpaceNode.Trigger != 0) {
-            char* w = (char*)SSXApp->Game->BXNash;
-            tBoundBox box = trigger->Volume->boundBox();
-            remove_CF48(w, &trigger->SpaceNode, &box);
+            SSXApp->Game->getNash()->remnode(nash::typed, &trigger->SpaceNode, trigger->Volume->boundBox());
             trigger->SpaceNode.Trigger = 0;
         }
     }
@@ -800,7 +636,7 @@ void cCameraTriggerStack::recordEnter(unsigned int triggerId)
 #endif
 
 //100%
-INCLUDE_ASM("camera/trigger/cameratriggerman", cCameraTriggerStack_recordExitGetNext);
+INCLUDE_ASM("camera/trigger/cameratriggerman", recordExitGetNext__19cCameraTriggerStackUiPbPUi);
 #ifdef SKIP_ASM
 /**
  * Removes an exited trigger from a camera trigger stack and says which trigger, if any, should now take over.
@@ -818,7 +654,7 @@ INCLUDE_ASM("camera/trigger/cameratriggerman", cCameraTriggerStack_recordExitGet
  * @param enterToPlay  receives that trigger's id (On Tour enterToPlay_outArg)
  * @return true when the stack is now empty, else false
  */
-bool cCameraTriggerStack::recordExitGetNext(int triggerID, int* playEnter, int* enterToPlay)
+bool cCameraTriggerStack::recordExitGetNext(unsigned int triggerID, bool* playEnter, unsigned int* enterToPlay)
 {
     unsigned int i;
     for (i = 0; i < NumTriggers; i++) {
@@ -849,143 +685,46 @@ bool cCameraTriggerStack::recordExitGetNext(int triggerID, int* playEnter, int* 
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerman", checkCollisions__17cCameraTriggerManR6cRider);
 #ifdef SKIP_ASM
-extern "C" void* find1__18cActiveTriggerListP14tCameraTrigger(void* list, int key);
-extern "C" void nash_privy_QueryHelper_helpX(char* hit, void* ctx, void* ctx2, void* box, void* node, void* root);
-// PORT: the unit defines doTriggerAction later with typed params; bind this call by asm label.
-extern "C" void doTriggerAction_D320(void* evt, char* rider) __asm__("doTriggerAction");
-
-static inline void walk_D320(void* vvnode, CameraCollisionCallback* ctx)
-{
-    nash_Cell* node = (nash_Cell*)vvnode;
-    cCTNode* e;
-    for (e = (cCTNode*)node->nodesinside[2].head; e != 0; e = e->next) {
-        if (e->type == kSNT_CameraTrigger) {
-            tCameraTrigger* trig = e->Trigger;
-            cBeing& rider = *ctx->rider;
-            cCTVolume* volume = trig->Volume;
-            if (volume->containsPoint(*rider.getPosition())) {
-                cActiveTriggerNode* f = ctx->ActiveTriggerList->find(trig);
-                if (f) {
-                    f->IsActiveFlag = 1;
-                } else {
-                    ctx->ActiveTriggerList->add(trig);
-                }
-            }
-        }
-    }
-    if (node->children[0][0][0]) descend(node->children[0][0][0], ctx);
-    if (node->children[0][0][1]) descend(node->children[0][0][1], ctx);
-    if (node->children[0][1][0]) descend(node->children[0][1][0], ctx);
-    if (node->children[0][1][1]) descend(node->children[0][1][1], ctx);
-    if (node->children[1][0][0]) descend(node->children[1][0][0], ctx);
-    if (node->children[1][0][1]) descend(node->children[1][0][1], ctx);
-    if (node->children[1][1][0]) descend(node->children[1][1][0], ctx);
-    if (node->children[1][1][1]) descend(node->children[1][1][1], ctx);
-}
-
-static inline void collect_D320(nash_Octant* r, char* hits, int k, CameraCollisionCallback* ctx, tBoundBox* box)
-{
-    void* node = ((void*)r->rootcell);
-    char* hit = hits + k;
-    int c = ((nash_CellKey*)r)->proximitytest(box);
-    if (c == 0) {
-        walk_D320(node, ctx);
-    } else if (c == 2) {
-        nash_privy_QueryHelper_helpX(hit, ctx, ctx, box, node, r);
-    }
-}
-
-static inline int active_D320(char* vrider)
-{
-    cRider* rider = (cRider*)vrider;
-    return rider->mIsHuman != 0 && rider->mIsLocal != 0;
-}
-
-/**
- * Updates which camera triggers a human rider is inside and plays the enter and exit camera actions.
- *
- * Only for riders with mIsHuman (+0x874) and mIsLocal (+0x87C) set. Uses the active trigger list and trigger stack of
- * the rider's view (mViewIndex +0x870: lists at +0x14, stacks at +0x1C, 0x20 bytes each). Clears the list's flags
- * (cActiveTriggerList::clearFlags), then queries the eight root cells of SSXApp->Game->BXNash with a box at the rider's
- * position (rider +0x6C0 slot 5): nash_CellKey::proximitytest decides per root whether the cell lies inside the box (0: walk it all
- * with the collision callback and descend) or crosses it (2: nash_privy_QueryHelper_helpX; because of that test's quirks it
- * practically always answers 2 here); each trigger whose volume contains the position is flagged or added.
- *
- * Then every node not flagged this frame is a trigger the rider left: cCameraTriggerStack_recordExitGetNext updates the stack, and its exit
- * action (+0x10) runs through doTriggerAction when the stack became empty, or the enter action (+0xC) of the new top
- * trigger (found with cActiveTriggerList::find1) when the top changed; the node is removed (cActiveTriggerList::remove). Finally
- * each node still marked new (+0x8) is pushed onto the stack (cCameraTriggerStack::recordEnter) and its enter action runs.
- *
- * Called by cRider_checkObjectCollisions on gCamTriggerMan.
- *
- * @param rider  the rider (On Tour cRider&)
- */
+// Plays the actions of the triggers a human rider has come into or left since the last time. The triggers the rider is
+// in make a stack: when the last one entered is left, the one below it, still around the rider, gets its enter action
+// again.
 void cCameraTriggerMan::checkCollisions(cRider& rider)
 {
-    if (active_D320(((char*)&rider))) {
-        int idx = rider.mViewIndex;
-        ActiveTriggerList[idx].clearFlags();
-        CameraCollisionCallback ctx;
-        nash_Octant* w = (nash_Octant*)SSXApp->Game->BXNash;
-        (*(void**)&ctx.ActiveTriggerList) = (char*)(idx * 4 + (int)this) + 0x14;
-        (*(char**)&ctx.rider) = ((char*)&rider);
-        cBeing& being = rider;
-        t4Vector* riderPosMin = being.getPosition();
-        t4Vector* riderPosMax = being.getPosition();
-        tBoundBox box;
-        box.MinPoint = *riderPosMin;
-        box.MaxPoint = *riderPosMax;
-        // PORT: eight 1-byte hit flags kept in one 8-byte slot (relies on sizeof(long) == 8).
-        int64_t hits;
-        CameraCollisionCallback* pc = &ctx;
-        nash_Octant* root0 = &w[0];
-        if (((void*)w[0].rootcell)) collect_D320(root0, (char*)&hits, 0, pc, &box);
-        nash_Octant* root1 = &w[1];
-        if (((void*)w[1].rootcell)) collect_D320(root1, (char*)&hits, 1, pc, &box);
-        nash_Octant* root2 = &w[2];
-        if (((void*)w[2].rootcell)) collect_D320(root2, (char*)&hits, 2, pc, &box);
-        nash_Octant* root3 = &w[3];
-        if (((void*)w[3].rootcell)) collect_D320(root3, (char*)&hits, 3, pc, &box);
-        nash_Octant* root4 = &w[4];
-        if (((void*)w[4].rootcell)) collect_D320(root4, (char*)&hits, 4, pc, &box);
-        nash_Octant* root5 = &w[5];
-        if (((void*)w[5].rootcell)) collect_D320(root5, (char*)&hits, 5, pc, &box);
-        nash_Octant* root6 = &w[6];
-        if (((void*)w[6].rootcell)) collect_D320(root6, (char*)&hits, 6, pc, &box);
-        nash_Octant* root7 = &w[7];
-        if (((void*)w[7].rootcell)) collect_D320(root7, (char*)&hits, 7, pc, &box);
+    if (!rider.isLocalHuman()) return;
+    int riderViewIndex = rider.mViewIndex;
+    ActiveTriggerList[riderViewIndex].clearFlags();
+    SSXApp->Game->getNash()->intersect(CameraCollisionCallback(ActiveTriggerList[riderViewIndex], rider),
+                                    tBoundBox(*rider.getPosition(), *rider.getPosition()));
 
-        int changed;
-        int top;
-        cActiveTriggerNode* n = (cActiveTriggerNode*)(*(char**)((char*)(idx * 4 + (int)this) + 0x14));
-        while (((char*)n) != 0) {
-            if (n->IsActiveFlag == 0) {
-                char* trigger = *(char**)n;
-                if (CameraTriggerStack[idx].recordExitGetNext(*(int*)trigger, &changed, &top)) {
-                    doTriggerAction_D320(*(void**)(trigger + 0x10), ((char*)&rider));
-                } else if (changed) {
-                    char* topActive = (char*)find1__18cActiveTriggerListP14tCameraTrigger(&ActiveTriggerList[idx], top);
-                    if (topActive) {
-                        doTriggerAction_D320(*(void**)(topActive + 0xC), ((char*)&rider));
-                    }
-                }
-                n = (cActiveTriggerNode*)ActiveTriggerList[idx].remove(n);
-            } else {
-                n = (cActiveTriggerNode*)n->Next;
+    cActiveTriggerNode* node = ActiveTriggerList[riderViewIndex].begin();
+    while (node) {
+        if (!node->IsActiveFlag) {
+            tCameraTrigger* trigger = node->Trigger;
+            bool playEnterTrigger;
+            unsigned int enterTriggerToPlay;
+            if (CameraTriggerStack[riderViewIndex].recordExitGetNext(trigger->TriggerID, &playEnterTrigger,
+                                                                     &enterTriggerToPlay)) {
+                doTriggerAction(trigger->ExitAction, rider);
+            } else if (playEnterTrigger) {
+                tCameraTrigger* oldEnterTrigger = ActiveTriggerList[riderViewIndex].find(enterTriggerToPlay);
+                if (oldEnterTrigger) doTriggerAction(oldEnterTrigger->EnterAction, rider);
             }
+            node = ActiveTriggerList[riderViewIndex].remove(node);
+        } else {
+            node = node->Next;
         }
-        for (char* listNode = *(char**)((char*)(idx * 4 + (int)this) + 0x14); listNode != 0; listNode = *(char**)(listNode + 4)) {
-            if (*(int*)(listNode + 8)) {
-                CameraTriggerStack[idx].recordEnter(**(int**)listNode);
-                doTriggerAction_D320(*(void**)(*(char**)listNode + 0xC), ((char*)&rider));
-            }
+    }
+    for (cActiveTriggerNode* entered = ActiveTriggerList[riderViewIndex].begin(); entered; entered = entered->Next) {
+        if (entered->IsNewFlag) {
+            CameraTriggerStack[riderViewIndex].recordEnter(entered->Trigger->TriggerID);
+            doTriggerAction(entered->Trigger->EnterAction, rider);
         }
     }
 }
 #endif
 
 //100%
-INCLUDE_ASM("camera/trigger/cameratriggerman", doTriggerAction);
+INCLUDE_ASM("camera/trigger/cameratriggerman", doTriggerAction__17cCameraTriggerManP9cCTActionR6cRider);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 /**
@@ -1004,10 +743,10 @@ INCLUDE_ASM("camera/trigger/cameratriggerman", doTriggerAction);
  * @param action  the camera trigger action
  * @param rider  the rider whose camera to switch (On Tour cRider&)
  */
-extern "C" void doTriggerAction(cCTAction* action, cRider* rider)
+void cCameraTriggerMan::doTriggerAction(cCTAction* action, cRider& rider)
 {
     cGameViewMan* cams = SSXApp->Game->ViewMan;
-    cChaseCameraController* cam = cams->PlayerCamera[rider->mViewIndex]->ChaseController;
+    cChaseCameraController* cam = cams->PlayerCamera[rider.mViewIndex]->ChaseController;
     switch (action->Type) {
     case eCTActionSpline: {
         cCTActionSpline* spline = static_cast<cCTActionSpline*>(action);

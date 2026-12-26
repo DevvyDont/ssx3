@@ -1070,7 +1070,7 @@ def emit_objects(ir, course_mats, sky_mats, stats, want):
     def own_collision(t):
         """An animated instance (a script's animation target) keeps its record when its model's mesh nodes pair with
         its collide meshes (or trees) one to one and each node's box holds its part's box: the engine then tests each
-        part in its animated node's space (intersect_instanceIntersect), so the collision moves with the animation."""
+        part in its animated node's space (intersect::instanceIntersect), so the collision moves with the animation."""
         rec = ir.collision["records"][t[19]]
         mesh_nodes = [n for n in models[t[17]]["nodes"] if n["parts"]]
         boxes = OM.carrier_boxes(coll_dec[rec["model"]], ir.collision["models"][rec["model"]])
@@ -1121,7 +1121,7 @@ def emit_objects(ir, course_mats, sky_mats, stats, want):
         mesh node right after it, each with the node's parent, matrix and animation and an empty mesh (no contexts:
         nothing drawn) whose box is collide mesh k's (collide model @p ci) + CARRIER_MARGIN, as a carrier node's. The
         engine pairs the k-th mesh node with collide mesh k and tests it in that node's animated frame
-        (intersect_instanceIntersect, getInstAnimMats), and cAnimNode::makeAnimMats poses each copy as the node, so
+        (intersect::instanceIntersect, getInstAnimMats), and cAnimNode::makeAnimMats poses each copy as the node, so
         every part moves with it. @return (rid, decoded model, vmaps, its anim_poses or None, its mesh node indices)."""
         if (mi, ci) not in split_models:
             irm = models[mi]
@@ -1153,7 +1153,7 @@ def emit_objects(ir, course_mats, sky_mats, stats, want):
     def node_record(ri, mi, split=None):
         """The record of an instance that keeps its own collision (own_collision), its surfaces in its model's node
         order (round T5F12, COMPILER.md 37). The engine pairs collide mesh k with the k-th model node that has a mesh,
-        but reads a part's surface, flags, bounce and grip by the node's own index i (intersect_instanceIntersect's
+        but reads a part's surface, flags, bounce and grip by the node's own index i (intersect::instanceIntersect's
         GetPart(record, i) and the hit's Mesh = i; cRider::doObjectCollision's Surfaces[Mesh]). Records list theirs
         per collide mesh, so a model whose first node is a bare transform (Aloha's kicker and side-to-side barriers)
         read past them: the next record's header as a surface, no ride surface, a stray wall or report. Returns
@@ -1296,7 +1296,7 @@ def emit_objects(ir, course_mats, sky_mats, stats, want):
 
 
 OWN_MARGIN = 5.0        # cm: a collide part's box may pass its node's box by this much (own_collision)
-SPLIT_NODES_MAX = 24    # a split_model's nodes at most: intersect_instanceIntersect poses a model's nodes in a
+SPLIT_NODES_MAX = 24    # a split_model's nodes at most: intersect::instanceIntersect poses a model's nodes in a
                         # 24-matrix stack array (src/intersect/intersect.cpp, mats[24])
 BARE_SURFACE = (0, 0, OM.CONTACT_SURFACE)    # a bare node's entry in node_record (no flags, no ride surface)
 ANIM_CALLS = ("MakeAnimObject", "MakeAnimDelta", "MakeAnimCombo")

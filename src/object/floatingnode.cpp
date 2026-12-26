@@ -165,8 +165,6 @@ void cFloatingNode::purgeInfo()
 //100%
 INCLUDE_ASM("object/floatingnode", updateOverlapSystem__13cFloatingNode);
 #ifdef SKIP_ASM
-extern "C" void nash_Nash_movenode(void* world, int type, void* id, tBoundBox* box, tBoundBox* old);
-
 
 
 
@@ -197,7 +195,7 @@ void cFloatingNode::updateOverlapSystem()
         nb.MaxPoint = nodePos_34EF40(((char*)this)) + ext;
         Info->BoundBox = nb;
         void* id = Instance;
-        nash_Nash_movenode(cObjectInterface_getNash(), 0, id, (tBoundBox*)&nb, (tBoundBox*)&old);
+        cObjectInterface_getNash()->movenode(nash::instance, &((tInstanceRecord*)id)->m_iIntersect, nb, old);
     } else {
         cMoveNode::updateOverlapSystem();
     }
@@ -232,7 +230,7 @@ void cFloatingNode::restoreOverlapSystem()
         nb.MaxPoint = corner;
         *info = nb;
         void* id = Instance;
-        nash_Nash_movenode(cObjectInterface_getNash(), 0, id, &nb, &old);
+        cObjectInterface_getNash()->movenode(nash::instance, &((tInstanceRecord*)id)->m_iIntersect, nb, old);
         purgeInfo();
     } else {
         cMoveNode::restoreOverlapSystem();

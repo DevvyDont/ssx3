@@ -700,50 +700,10 @@ void cCTActionSpline::purge()
 }
 #endif
 
-//100%
-INCLUDE_ASM("camera/trigger/all_in_one_trigger", descend);
 #ifdef SKIP_ASM
-/**
- * Runs the camera-trigger collision callback on an octree cell and, recursively, on all its children.
- *
- * For each entry of type 4 (a camera trigger, cCTNode) in the cell's typed list (nodesinside[2]) whose trigger Volume
- * contains the rider's position (volume slot 7 containsPoint; the rider's cBeing slot 5 getPosition), flags the
- * trigger's node in the active list (IsActiveFlag = 1, found with cActiveTriggerList::find) or adds it with
- * cActiveTriggerList::add. Then recurses into each non-null child. Used for cells that lie wholly inside the query box
- * (nash_privy_QueryHelper_helpX, cCameraTriggerMan::checkCollisions).
- *
- * @param node  the octree cell (On Tour Cell)
- * @param ctx  the callback: the active trigger list and the rider (On Tour CameraCollisionCallback)
- */
-extern "C" void descend(nash_Cell* node, CameraCollisionCallback* ctx)
-{
-    cCTNode* entry;
-    for (entry = (cCTNode*)node->nodesinside[2].head; entry != 0; entry = entry->next) {
-        if (entry->type == kSNT_CameraTrigger) {
-            tCameraTrigger* trig = entry->Trigger;
-            cBeing& rider = *ctx->rider;
-            cCTVolume* volume = trig->Volume;
-            if (volume->containsPoint(*rider.getPosition())) {
-                cActiveTriggerNode* existing = ctx->ActiveTriggerList->find(trig);
-                if (existing) {
-                    existing->IsActiveFlag = 1;
-                } else {
-                    ctx->ActiveTriggerList->add(trig);
-                }
-            }
-        }
-    }
-    if (node->children[0][0][0]) descend(node->children[0][0][0], ctx);
-    if (node->children[0][0][1]) descend(node->children[0][0][1], ctx);
-    if (node->children[0][1][0]) descend(node->children[0][1][0], ctx);
-    if (node->children[0][1][1]) descend(node->children[0][1][1], ctx);
-    if (node->children[1][0][0]) descend(node->children[1][0][0], ctx);
-    if (node->children[1][0][1]) descend(node->children[1][0][1], ctx);
-    if (node->children[1][1][0]) descend(node->children[1][1][0], ctx);
-    if (node->children[1][1][1]) descend(node->children[1][1][1], ctx);
-}
+template void nash::Cell::descend(const CameraCollisionCallback& oncell) const;
 #endif
-
+HEADER_INCLUDE_ASM("camera/trigger/all_in_one_trigger", descend__H1Z23CameraCollisionCallback_CQ24nash4CellRCX01_v);
 
 //99.38%
 INCLUDE_ASM("camera/trigger/all_in_one_trigger", func_00176A28__FPv);

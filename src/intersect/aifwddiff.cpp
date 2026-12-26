@@ -117,7 +117,8 @@ static inline int cAIFwdDiffCache_GetFwdDiff_less(unsigned int a, unsigned int b
  * key). On a hit the node is moved to the tail of the age queue (cAIFwdDiffCache::MoveToAgeQueueTail). On a miss the
  * oldest node (mAgeQueue) is reused: it
  * is taken out of the hash (cAIFwdDiffCache::RemoveFromHash), given the key, hashed again (cAIFwdDiffCache::AddToHash), the age queue head moves on,
- * and the patch is tessellated into it (cAIFwdDiffCache::TesselatePatch). Called by cOverlapList::terrainIntersect and TerrainCallback_intersectpatch.
+ * and the patch is tessellated into it (cAIFwdDiffCache::TesselatePatch). Called by cOverlapList::terrainIntersect and
+ * TerrainCallback::intersectpatch.
  *
  * @param src  the terrain patch record (On Tour const tPatchRecord&)
  * @param out  receives the cache node (On Tour ppFwdDiff)

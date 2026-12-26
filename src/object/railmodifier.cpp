@@ -61,7 +61,6 @@
 
 #ifdef SKIP_ASM
 void* operator new[](unsigned int size, const char* tag, unsigned int flags, int d) __asm__("operator_new__FUi");
-extern "C" void nash_Nash_findkey(void* out, const void* box);
 #endif
 
 //100%
@@ -136,58 +135,6 @@ INCLUDE_ASM("object/railmodifier", cRailModifier_cRailModifier);
 #ifdef SKIP_ASM
 extern "C" void updateBoundBox__13cRailModifier(cRailModifier* self);
 
-struct sSmCell_B708 {
-    int level;
-    int x, y, z;
-};
-struct sSmNode_B708 {
-    sSmNode_B708* child[2][2][2];   // 0x00
-    void* lists[3];                 // 0x20
-    int empty()
-    {
-        if (child[0][0][0] || child[0][0][1] || child[0][1][0] || child[0][1][1] || child[1][0][0] ||
-            child[1][0][1] || child[1][1][0] || child[1][1][1]) {
-            return 0;
-        }
-        for (int i = 0; i < 3; i++) {
-            if (lists[i]) return 0;
-        }
-        return 1;
-    }
-};
-struct sSmRoot_B708 {
-    sSmCell_B708 cell;              // 0x00
-    sSmNode_B708* node;             // 0x10
-};
-static inline sSmRoot_B708* findRoot_B708(char* w, int x, int y, int z)
-{
-    sSmRoot_B708* r = (sSmRoot_B708*)w;
-    sSmRoot_B708* rx = x >= 0 ? r : r + 4;
-    sSmRoot_B708* ry = y >= 0 ? rx : rx + 2;
-    sSmRoot_B708* rz = z >= 0 ? ry : ry + 1;
-    return rz;
-}
-
-static inline void remove_B708(char* w, void* item, const tBoundBox* box)
-{
-    (*(int*)(w + 0xA0))++;
-    sSmCell_B708 c;
-    nash_Nash_findkey(&c, box);
-    sSmRoot_B708* r = findRoot_B708(w, c.x, c.y, c.z);
-    ((nash_Cell*)r->node)->remnode(2, (nash_Node*)item, (const nash_CellKey*)&c, (const nash_CellKey*)&r->cell);
-    if (r->node->empty()) {
-        operator_delete((int*)r->node);
-        r->node = 0;
-    }
-}
-
-static inline void insert_B708(char* w, void* item, const tBoundBox* box)
-{
-    sSmCell_B708 c;
-    nash_Nash_findkey(&c, box);
-    ((nash_Octant*)findRoot_B708(w, c.x, c.y, c.z))->addnode(2, (nash_Node*)item, (nash_CellKey*)&c);
-}
-
 static inline tBoundBox getBox_B708(const tInstanceRecord* m)
 {
     tBoundBox b;
@@ -254,20 +201,12 @@ extern "C" char* cRailModifier_cRailModifier(cRailModifier* self, tAddRailData* 
     }
     self->buildXform();
     self->updateBoundBox();
-    insert_B708((char*)cObjectInterface_getNash(), self->Node, box);
+    cObjectInterface_getNash()->addnode(nash::typed, self->Node, *box);
     tSplineRecord* track = cObjectInterface_getWorld()->getSplineResource(self->SplineId);
     tSplineSegmentRecord* seg = track->m_HeaderSeg;
     for (int i = 0; i < track->m_iNumSegments; i++) {
-        tBoundBox bounds;
-        (bounds.MinPoint).x = seg->m_fvMin.m[0];
-        (bounds.MinPoint).y = seg->m_fvMin.m[1];
-        (bounds.MinPoint).z = seg->m_fvMin.m[2];
-        (bounds.MinPoint).w = 1.0f;
-        (bounds.MaxPoint).x = seg->m_fvMax.m[0];
-        (bounds.MaxPoint).y = seg->m_fvMax.m[1];
-        (bounds.MaxPoint).z = seg->m_fvMax.m[2];
-        (bounds.MaxPoint).w = 1.0f;
-        remove_B708((char*)cObjectInterface_getNash(), seg, &bounds);
+        tBoundBox segBox(as3Vector(seg->m_fvMin), as3Vector(seg->m_fvMax));
+        cObjectInterface_getNash()->remnode(nash::typed, &seg->m_iIntersect, segBox);
         seg = seg->m_NextSeg;
     }
     return ((char*)self);
@@ -305,20 +244,12 @@ cRailModifier::cRailModifier(tAddRailData* desc, tInstanceRecord* model)
     }
     buildXform();
     updateBoundBox();
-    insert_B708((char*)cObjectInterface_getNash(), Node, &BoundBox);
+    cObjectInterface_getNash()->addnode(nash::typed, Node, BoundBox);
     tSplineRecord* track = cObjectInterface_getWorld()->getSplineResource(SplineId);
     tSplineSegmentRecord* seg = track->m_HeaderSeg;
     for (int i = 0; i < track->m_iNumSegments; i++) {
-        tBoundBox bounds;
-        bounds.MinPoint.x = seg->m_fvMin.m[0];
-        bounds.MinPoint.y = seg->m_fvMin.m[1];
-        bounds.MinPoint.z = seg->m_fvMin.m[2];
-        bounds.MinPoint.w = 1.0f;
-        bounds.MaxPoint.x = seg->m_fvMax.m[0];
-        bounds.MaxPoint.y = seg->m_fvMax.m[1];
-        bounds.MaxPoint.z = seg->m_fvMax.m[2];
-        bounds.MaxPoint.w = 1.0f;
-        remove_B708((char*)cObjectInterface_getNash(), seg, &bounds);
+        tBoundBox segBox(as3Vector(seg->m_fvMin), as3Vector(seg->m_fvMax));
+        cObjectInterface_getNash()->remnode(nash::typed, &seg->m_iIntersect, segBox);
         seg = seg->m_NextSeg;
     }
 }
@@ -342,74 +273,6 @@ extern "C" char* cRailModifier_cRailModifier(cRailModifier* self, tAddRailData* 
 //100%
 INCLUDE_ASM("object/railmodifier", cRailModifier1__13cRailModifierP14cBxReplayFrame);
 #ifdef SKIP_ASM
-struct sSmBox_BA88 {
-    t4Vector min;
-    t4Vector max;
-};
-struct sSmCell_BA88 {
-    int level;
-    int x, y, z;
-};
-struct sSmNode_BA88 {
-    sSmNode_BA88* child[2][2][2];   // 0x00
-    void* lists[3];                 // 0x20
-    int empty()
-    {
-        if (child[0][0][0] || child[0][0][1] || child[0][1][0] || child[0][1][1] || child[1][0][0] ||
-            child[1][0][1] || child[1][1][0] || child[1][1][1]) {
-            return 0;
-        }
-        for (int i = 0; i < 3; i++) {
-            if (lists[i]) return 0;
-        }
-        return 1;
-    }
-};
-struct sSmRoot_BA88 {
-    sSmCell_BA88 cell;              // 0x00
-    sSmNode_BA88* node;             // 0x10
-};
-struct sSmSeg_BA88 {
-    char pad0[0x64];
-    sSmSeg_BA88* next;              // 0x64
-    char pad68[4];
-    float minx, miny, minz;         // 0x6C
-    float maxx, maxy, maxz;         // 0x78
-};
-struct sSmTrack_BA88 {
-    char pad0[0x20];
-    int count;                      // 0x20
-    sSmSeg_BA88* first;             // 0x24
-};
-static inline sSmRoot_BA88* findRoot_BA88(char* w, const sSmCell_BA88& c)
-{
-    sSmRoot_BA88* r = (sSmRoot_BA88*)w;
-    sSmRoot_BA88* rx = c.x >= 0 ? r : r + 4;
-    sSmRoot_BA88* ry = c.y >= 0 ? rx : rx + 2;
-    sSmRoot_BA88* rz = c.z >= 0 ? ry : ry + 1;
-    return rz;
-}
-
-static inline void remove_BA88(char* w, void* item, const sSmBox_BA88* box)
-{
-    (*(int*)(w + 0xA0))++;
-    sSmCell_BA88 c;
-    nash_Nash_findkey(&c, box);
-    sSmRoot_BA88* r = findRoot_BA88(w, c);
-    ((nash_Cell*)r->node)->remnode(2, (nash_Node*)item, (const nash_CellKey*)&c, (const nash_CellKey*)&r->cell);
-    if (r->node->empty()) {
-        operator_delete((int*)r->node);
-        r->node = 0;
-    }
-}
-
-static inline void insert_BA88(char* w, void* item, const sSmBox_BA88* box)
-{
-    sSmCell_BA88 c;
-    nash_Nash_findkey(&c, box);
-    ((nash_Octant*)findRoot_BA88(w, c))->addnode(2, (nash_Node*)item, (nash_CellKey*)&c);
-}
-
 /**
  * Rebuilds a rail modifier from a replay frame and puts it back in the Nash rail-space octree in place of its
  * spline's segments.
@@ -431,21 +294,13 @@ char* cRailModifier::cRailModifier1(cBxReplayFrame* src)
     src->read((char*)&BoundBox, 0x30);
     Instance = src->readReplayInstance();
     buildXform();
-    insert_BA88((char*)cObjectInterface_getNash(), Node, (sSmBox_BA88*)(&BoundBox));
-    sSmTrack_BA88* track = (sSmTrack_BA88*)cObjectInterface_getWorld()->getSplineResource(SplineId);
-    sSmSeg_BA88* seg = track->first;
-    for (int i = 0; i < track->count; i++) {
-        sSmBox_BA88 segBox;
-        segBox.min.x = seg->minx;
-        segBox.min.y = seg->miny;
-        segBox.min.z = seg->minz;
-        segBox.min.w = 1.0f;
-        segBox.max.x = seg->maxx;
-        segBox.max.y = seg->maxy;
-        segBox.max.z = seg->maxz;
-        segBox.max.w = 1.0f;
-        remove_BA88((char*)cObjectInterface_getNash(), seg, &segBox);
-        seg = seg->next;
+    cObjectInterface_getNash()->addnode(nash::typed, Node, BoundBox);
+    tSplineRecord* track = cObjectInterface_getWorld()->getSplineResource(SplineId);
+    tSplineSegmentRecord* seg = track->m_HeaderSeg;
+    for (int i = 0; i < track->m_iNumSegments; i++) {
+        tBoundBox segBox(as3Vector(seg->m_fvMin), as3Vector(seg->m_fvMax));
+        cObjectInterface_getNash()->remnode(nash::typed, &seg->m_iIntersect, segBox);
+        seg = seg->m_NextSeg;
     }
     return ((char*)this);
 #else
@@ -470,20 +325,12 @@ cRailModifier::cRailModifier(cBxReplayFrame* src)
     src->read((char*)&BoundBox, 48);
     Instance = src->readReplayInstance();
     buildXform();
-    insert_B708((char*)cObjectInterface_getNash(), Node, &BoundBox);
+    cObjectInterface_getNash()->addnode(nash::typed, Node, BoundBox);
     tSplineRecord* track = cObjectInterface_getWorld()->getSplineResource(SplineId);
     tSplineSegmentRecord* seg = track->m_HeaderSeg;
     for (int i = 0; i < track->m_iNumSegments; i++) {
-        tBoundBox bounds;
-        bounds.MinPoint.x = seg->m_fvMin.m[0];
-        bounds.MinPoint.y = seg->m_fvMin.m[1];
-        bounds.MinPoint.z = seg->m_fvMin.m[2];
-        bounds.MinPoint.w = 1.0f;
-        bounds.MaxPoint.x = seg->m_fvMax.m[0];
-        bounds.MaxPoint.y = seg->m_fvMax.m[1];
-        bounds.MaxPoint.z = seg->m_fvMax.m[2];
-        bounds.MaxPoint.w = 1.0f;
-        remove_B708((char*)cObjectInterface_getNash(), seg, &bounds);
+        tBoundBox segBox(as3Vector(seg->m_fvMin), as3Vector(seg->m_fvMax));
+        cObjectInterface_getNash()->remnode(nash::typed, &seg->m_iIntersect, segBox);
         seg = seg->m_NextSeg;
     }
 }
@@ -492,74 +339,6 @@ cRailModifier::cRailModifier(cBxReplayFrame* src)
 //100%
 INCLUDE_ASM("object/railmodifier", cRailModifier__cRailModifier);
 #ifdef SKIP_ASM
-struct sSmBox_BD70 {
-    t4Vector min;
-    t4Vector max;
-};
-struct sSmCell_BD70 {
-    int level;
-    int x, y, z;
-};
-struct sSmNode_BD70 {
-    sSmNode_BD70* child[2][2][2];   // 0x00
-    void* lists[3];                 // 0x20
-    int empty()
-    {
-        if (child[0][0][0] || child[0][0][1] || child[0][1][0] || child[0][1][1] || child[1][0][0] ||
-            child[1][0][1] || child[1][1][0] || child[1][1][1]) {
-            return 0;
-        }
-        for (int i = 0; i < 3; i++) {
-            if (lists[i]) return 0;
-        }
-        return 1;
-    }
-};
-struct sSmRoot_BD70 {
-    sSmCell_BD70 cell;              // 0x00
-    sSmNode_BD70* node;             // 0x10
-};
-struct sSmSeg_BD70 {
-    char pad0[0x64];
-    sSmSeg_BD70* next;              // 0x64
-    char pad68[4];
-    float minx, miny, minz;         // 0x6C
-    float maxx, maxy, maxz;         // 0x78
-};
-struct sSmTrack_BD70 {
-    char pad0[0x20];
-    int count;                      // 0x20
-    sSmSeg_BD70* first;             // 0x24
-};
-static inline sSmRoot_BD70* findRoot_BD70(char* w, const sSmCell_BD70& c)
-{
-    sSmRoot_BD70* r = (sSmRoot_BD70*)w;
-    sSmRoot_BD70* rx = c.x >= 0 ? r : r + 4;
-    sSmRoot_BD70* ry = c.y >= 0 ? rx : rx + 2;
-    sSmRoot_BD70* rz = c.z >= 0 ? ry : ry + 1;
-    return rz;
-}
-
-static inline void remove_BD70(char* w, void* item, const sSmBox_BD70* box)
-{
-    (*(int*)(w + 0xA0))++;
-    sSmCell_BD70 c;
-    nash_Nash_findkey(&c, box);
-    sSmRoot_BD70* r = findRoot_BD70(w, c);
-    ((nash_Cell*)r->node)->remnode(2, (nash_Node*)item, (const nash_CellKey*)&c, (const nash_CellKey*)&r->cell);
-    if (r->node->empty()) {
-        operator_delete((int*)r->node);
-        r->node = 0;
-    }
-}
-
-static inline void insert_BD70(char* w, void* item, const sSmBox_BD70* box)
-{
-    sSmCell_BD70 c;
-    nash_Nash_findkey(&c, box);
-    ((nash_Octant*)findRoot_BD70(w, c))->addnode(2, (nash_Node*)item, (nash_CellKey*)&c);
-}
-
 #if RETAIL_VTABLES
 // cRailLink::unlink under its C name, for the hand-written destructor below.
 
@@ -577,22 +356,14 @@ static inline void insert_BD70(char* w, void* item, const sSmBox_BD70* box)
 extern "C" void cRailModifier__cRailModifier(cRailModifier* self, int flags)
 {
     VPTR_OF(cRailLink, self) = (void**)cRailModifier_vtbl;
-    remove_BD70((char*)cObjectInterface_getNash(), self->Node, (sSmBox_BD70*)(&self->BoundBox));
+    cObjectInterface_getNash()->remnode(nash::typed, self->Node, self->BoundBox);
     operator_delete((int*)self->Node);
-    sSmTrack_BD70* spline = (sSmTrack_BD70*)cObjectInterface_getWorld()->getSplineResource(self->SplineId);
-    sSmSeg_BD70* seg = spline->first;
-    for (int i = 0; i < spline->count; i++) {
-        sSmBox_BD70 segBox;
-        segBox.min.x = seg->minx;
-        segBox.min.y = seg->miny;
-        segBox.min.z = seg->minz;
-        segBox.min.w = 1.0f;
-        segBox.max.x = seg->maxx;
-        segBox.max.y = seg->maxy;
-        segBox.max.z = seg->maxz;
-        segBox.max.w = 1.0f;
-        insert_BD70((char*)cObjectInterface_getNash(), seg, &segBox);
-        seg = seg->next;
+    tSplineRecord* spline = cObjectInterface_getWorld()->getSplineResource(self->SplineId);
+    tSplineSegmentRecord* seg = spline->m_HeaderSeg;
+    for (int i = 0; i < spline->m_iNumSegments; i++) {
+        tBoundBox segBox(as3Vector(seg->m_fvMin), as3Vector(seg->m_fvMax));
+        cObjectInterface_getNash()->addnode(nash::typed, &seg->m_iIntersect, segBox);
+        seg = seg->m_NextSeg;
     }
     VPTR_OF(cRailLink, self) = (void**)cRailLink_vtbl;
     self->unlink();
@@ -610,21 +381,13 @@ extern "C" void cRailModifier__cRailModifier(cRailModifier* self, int flags)
  */
 cRailModifier::~cRailModifier()
 {
-    remove_B708((char*)cObjectInterface_getNash(), Node, &BoundBox);
+    cObjectInterface_getNash()->remnode(nash::typed, Node, BoundBox);
     operator_delete((int*)Node);
     tSplineRecord* spline = cObjectInterface_getWorld()->getSplineResource(SplineId);
     tSplineSegmentRecord* seg = spline->m_HeaderSeg;
     for (int i = 0; i < spline->m_iNumSegments; i++) {
-        tBoundBox bounds;
-        bounds.MinPoint.x = seg->m_fvMin.m[0];
-        bounds.MinPoint.y = seg->m_fvMin.m[1];
-        bounds.MinPoint.z = seg->m_fvMin.m[2];
-        bounds.MinPoint.w = 1.0f;
-        bounds.MaxPoint.x = seg->m_fvMax.m[0];
-        bounds.MaxPoint.y = seg->m_fvMax.m[1];
-        bounds.MaxPoint.z = seg->m_fvMax.m[2];
-        bounds.MaxPoint.w = 1.0f;
-        insert_B708((char*)cObjectInterface_getNash(), seg, &bounds);
+        tBoundBox segBox(as3Vector(seg->m_fvMin), as3Vector(seg->m_fvMax));
+        cObjectInterface_getNash()->addnode(nash::typed, &seg->m_iIntersect, segBox);
         seg = seg->m_NextSeg;
     }
 }
@@ -794,20 +557,18 @@ void cRailModifier::buildXform()
 //100%
 INCLUDE_ASM("object/railmodifier", update__13cRailModifier);
 #ifdef SKIP_ASM
-extern "C" void nash_Nash_movenode(void* world, int type, void* node, tBoundBox* box, tBoundBox* old);
-
 /**
  * Recomputes the rail's world bound box and moves its rail-space node in the Nash octree from the old box to the
  * new one.
  *
- * Calls cRailModifier::updateBoundBox, then nash_Nash_movenode(Nash, 2 (the rail space), Node, new box, old box).
+ * Calls cRailModifier::updateBoundBox, then nash::Nash::movenode.
  */
 void cRailModifier::update()
 {
     tBoundBox* box = (&BoundBox);
     tBoundBox old = BoundBox;
     updateBoundBox();
-    nash_Nash_movenode(cObjectInterface_getNash(), 2, Node, box, &old);
+    cObjectInterface_getNash()->movenode(nash::typed, Node, *box, old);
 }
 #endif
 
@@ -851,7 +612,7 @@ void cRailModifier::getInvMat(t4Matrix& mat)
 #endif
 
 //100%
-INCLUDE_ASM("object/railmodifier", cRailModifier_splineIntersect);
+INCLUDE_ASM("object/railmodifier", splineIntersect__13cRailModifierRC8t4VectorN21UiRbRfP14tIntersectInfo);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "bx/math3d.h"
@@ -1025,23 +786,6 @@ static inline float clamp_C698(float x, float lo, float hi)
     return x >= lo ? MinOf(x, hi) : lo;
 }
 
-static inline void resetHit_C698(tIntersectInfo* h)
-{
-    h->HitType = 2;
-    h->Patch = 0;
-    h->Inst = 0;
-    h->Spline = 0;
-    h->Mesh = -1;
-    h->Face = -1;
-    h->Seg = -1;
-    h->Stype = -1;
-    h->Ivel = t4vect_Zero;
-    h->Iangvel = t4vect_Zero;
-    h->T = 0;
-    h->u = 0;
-    h->v = 0;
-}
-
 /**
  * Finds the point of the rail's spline nearest to a position and records it as a hit when it beats the best so far.
  *
@@ -1052,20 +796,20 @@ static inline void resetHit_C698(tIntersectInfo* h)
  * @p bestDist, sets @p found and @p bestDist and fills @p out: position, tangent direction (normalised), spline id,
  * Instance, Mesh, t, the spline record and no object. @p box and @p box2 are never read.
  *
- * @param box  the probe's minimum corner (On Tour minBpos); unused
- * @param box2  the probe's maximum corner (On Tour maxBpos); unused
- * @param point  the position to match (On Tour bpos)
- * @param mask  the spline filter mask (On Tour splineFilterMask)
- * @param found  in/out: set to 1 when a hit is recorded (On Tour bool& hit)
- * @param bestDist  in/out: the best distance so far (On Tour float& dist)
- * @param out  receives the hit (On Tour tIntersectInfo* intInfo)
+ * @param minBpos  the probe's minimum corner ; unused
+ * @param maxBpos  the probe's maximum corner ; unused
+ * @param bpos  the position to match
+ * @param splineFilterMask  the spline filter mask
+ * @param hit  in/out: set when a hit is recorded
+ * @param dist  in/out: the best distance so far
+ * @param intInfo  receives the hit
  */
-void cRailModifier::splineIntersect(t4Vector* box, t4Vector* box2, const t4Vector* point, unsigned int mask,
-                                    int* found, float* bestDist, tIntersectInfo* out)
+void cRailModifier::splineIntersect(const t4Vector& minBpos, const t4Vector& maxBpos, const t4Vector& bpos,
+                                    unsigned int splineFilterMask, bool& hit, float& dist, tIntersectInfo* intInfo)
 {
     tSplineRecord* spline = (tSplineRecord*)(*(sRmRef_C698*)&SplineId).get(
             *(sRmWorld_C698**)cObjectInterface_getWorld());
-    if ((((unsigned int)spline->m_iFlags) & mask) == 0) {
+    if ((((unsigned int)spline->m_iFlags& splineFilterMask) == 0)) {
         return;
     }
     sRmMat44 mat;
@@ -1084,15 +828,15 @@ void cRailModifier::splineIntersect(t4Vector* box, t4Vector* box2, const t4Vecto
             vu0CopyMat_C698(&segMat, &product);
         }
         pos = evalSeg_C698(&segMat, tLo);
-        float best = Vec4Length(*point - pos);
+        float best = Vec4Length(bpos - pos);
         int bestIdx = 0;
         int k;
         for (k = 1; k < 5; k++) {
             next = evalSeg_C698(&segMat, k * 0.25f);
             dir = next - pos;
-            float proj = Vec4Dot(*point - pos, dir) / Vec4Dot(dir, dir);
+            float proj = Vec4Dot(bpos - pos, dir) / Vec4Dot(dir, dir);
             dir = pos + clamp_C698(proj, 0.0f, 1.0f) * dir;
-            float pointDist = Vec4Length(*point - dir);
+            float pointDist = Vec4Length(bpos - dir);
             if (pointDist < best) {
                 best = pointDist;
                 bestIdx = k;
@@ -1109,15 +853,15 @@ void cRailModifier::splineIntersect(t4Vector* box, t4Vector* box2, const t4Vecto
         // evaluations; their lengths drop out).
         float fa, fb, fc, fd;
         pos = evalSeg_C698(&segMat, tLo);
-        fa = Vec4Length(pos - *point);
+        fa = Vec4Length(pos - bpos);
         pos = evalSeg_C698(&segMat, tc);
-        fc = Vec4Length(pos - *point);
+        fc = Vec4Length(pos - bpos);
         pos = evalSeg_C698(&segMat, td);
-        fd = Vec4Length(pos - *point);
+        fd = Vec4Length(pos - bpos);
         float hitT = td;
-        float dist = fd;
+        float hitDist = fd;
         pos = evalSeg_C698(&segMat, tHi);
-        fb = Vec4Length(pos - *point);
+        fb = Vec4Length(pos - bpos);
         for (k = 0; k < 24; k++) {
             if (AbsF(tHi - tLo) <= 0.0005f) {
                 break;
@@ -1127,35 +871,35 @@ void cRailModifier::splineIntersect(t4Vector* box, t4Vector* box2, const t4Vecto
                 tc = td;
                 td = tc * 0.618034f + tHi * 0.381966f;
                 pos = evalSeg_C698(&segMat, td);
-                float probeDist = Vec4Length(pos - *point);
+                float probeDist = Vec4Length(pos - bpos);
                 fc = fd;
                 fd = probeDist;
                 hitT = td;
-                dist = fd;
+                hitDist = fd;
             } else {
                 tHi = td;
                 td = tc;
                 tc = td * 0.618034f + tLo * 0.381966f;
                 pos = evalSeg_C698(&segMat, tc);
-                float probeDist = Vec4Length(pos - *point);
+                float probeDist = Vec4Length(pos - bpos);
                 fd = fc;
                 fc = probeDist;
                 hitT = tc;
-                dist = fc;
+                hitDist = fc;
             }
         }
-        if (*found == 0 || dist < *bestDist) {
-            *found = 1;
-            *bestDist = dist;
-            resetHit_C698(out);
-            out->Ipos = pos;
-            out->Inorm = Vec4Normalize(evalTan_C698(&segMat, hitT));
-            out->Stype = spline->m_eSurfaceType;
-            (*(void**)&out->Inst) = (void*)Instance;
-            out->Mesh = Mesh;
-            out->T = hitT;
-            (*(void**)&out->Spline) = spline;
-            out->Patch = 0;
+        if (!hit || hitDist < dist) {
+            hit = true;
+            dist = hitDist;
+            intInfo->Init();
+            intInfo->Ipos = pos;
+            intInfo->Inorm = Vec4Normalize(evalTan_C698(&segMat, hitT));
+            intInfo->Stype = spline->m_eSurfaceType;
+            intInfo->Inst = Instance;
+            intInfo->Mesh = Mesh;
+            intInfo->T = hitT;
+            intInfo->Spline = spline;
+            intInfo->Patch = 0;
         }
     }
 }

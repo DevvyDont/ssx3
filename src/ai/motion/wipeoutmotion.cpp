@@ -231,7 +231,7 @@ void cWipeoutMotion::resolveThrownBoard()
     box.MinPoint = w.boxMin;
     box.MaxPoint = w.boxMax;
     BoardIntersectBox = box;
-    float param = SSXApp->Game->BXNash->terrainIntersect1(w, ti, 0);
+    float param = SSXApp->Game->BXNash->terrainIntersect(w, ti, 0);
     if (param < 0.0f)
         return;
 
@@ -343,7 +343,7 @@ void cWipeoutMotion::resolveAirMotion()
     tIntersectInfo sti;
     cWorldRider w(mSphereTree, !isHuman());
     tIntersectInfo ti;
-    float sparam = mOverlapList->terrainIntersect1(w, sti, mWallHint);
+    float sparam = mOverlapList->terrainIntersect(w, sti, mWallHint);
     if (sparam >= 0.0f) {
         const float kWipeoutSurfaceAirHeight = 10.0f;
         float param = intersectGround(ti, sti.Inorm);
@@ -492,7 +492,7 @@ void cWipeoutMotion::resolveGroundMotion()
     cWorldRider w(mSphereTree, true);
     w.useRejectNormal = 1;
     w.rejectNormal = mGroundNormal;
-    float param = mOverlapList->terrainIntersect1(w, ti, mWallHint);
+    float param = mOverlapList->terrainIntersect(w, ti, mWallHint);
     if (0.0f <= param) {
         float dot = Vec4Dot(mGroundNormal, ti.Inorm);
         if (-0.9999f < dot) {
@@ -542,7 +542,7 @@ float cWipeoutMotion::intersectGround(tIntersectInfo& ti, const t4Vector& ground
     cWorldLine line(groundPos - groundNorm * kIntersectLineHalfLen,
                     groundPos + groundNorm * kIntersectLineHalfLen,
                     0.575f, kIntPrecision_High);
-    float param = mOverlapList->terrainIntersect1(line, ti, mLineHint);
+    float param = mOverlapList->terrainIntersect(line, ti, mLineHint);
     if (param >= 0.0f) {
         if (ti.Patch) {
             mGroundPolyId = ti.Patch->m_RID;

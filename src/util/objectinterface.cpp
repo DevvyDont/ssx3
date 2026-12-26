@@ -257,7 +257,7 @@ INCLUDE_ASM("util/objectinterface", cObjectInterface_getNash);
  *
  * @return the BXNash pointer
  */
-extern "C" void* cObjectInterface_getNash()
+extern "C" cBXNash* cObjectInterface_getNash()
 {
     return SSXApp->Game->BXNash;
 }

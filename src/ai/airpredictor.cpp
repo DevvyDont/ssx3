@@ -107,9 +107,9 @@ void cAirPredictor::simStep()
     cWorldLine w1(p1, p0, 1.0f, kIntPrecision_Med);
     float param;
     if (SimState == kSS_Sim)
-        param = SSXApp->Game->BXNash->terrainIntersect1(w1, ti, 0);
+        param = SSXApp->Game->BXNash->terrainIntersect(w1, ti, 0);
     else
-        param = SSXApp->Game->BXNash->staticObjectIntersect1(w1, ti, false);
+        param = SSXApp->Game->BXNash->staticObjectIntersect(w1, ti, false);
     if (param >= 0.0f && Vec4Dot(ray, ti.Inorm) < 0.0f) {
         GuessLandPosition = ti.Ipos;
         TotalAirTime -= numSubStep * (param * kUpdateTime);

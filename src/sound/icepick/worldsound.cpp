@@ -343,33 +343,12 @@ void cWorldSound::CalcAudioVolumeBox(tAudioVolume* pAVol, t3Vector& t3min, t3Vec
 //100%
 INCLUDE_ASM("sound/icepick/worldsound", AddInstanceToGrid__11cWorldSoundP14tInstanceAudio);
 #ifdef SKIP_ASM
-struct sWtCell_7318 {
-    int level;
-    int x, y, z;
-};
-struct sWtRoot_7318 {
-    sWtCell_7318 cell;
-    void* node;
-};
-
-extern "C" void nash_Nash_findkey(void* out, const void* box);
-
-static inline void insert_7318(char* w, void* item, const tBoundBox* box)
-{
-    sWtCell_7318 c;
-    nash_Nash_findkey(&c, box);
-    sWtRoot_7318* r = (sWtRoot_7318*)w;
-    sWtRoot_7318* rx = c.x < 0 ? r + 4 : r;
-    sWtRoot_7318* ry = c.y < 0 ? rx + 2 : rx;
-    nash_Octant* rz = (nash_Octant*)(c.z < 0 ? ry + 1 : ry);
-    rz->addnode(2, (nash_Node*)item, (nash_CellKey*)&c);
-}
-
 /**
  * Inserts an audio instance into the world octree (the game's BXNash) by its bounding box, tagging its space node as
  * type 5 (kSNT_AudioVolume).
  *
- * Skips null, inactive or volume-less instances; the box comes from cWorldSound::CalcInstAudioBoundingBox and the cell from nash_Nash_findkey.
+ * Skips null, inactive or volume-less instances; the box comes from cWorldSound::CalcInstAudioBoundingBox and the cell
+ * from nash::Nash::findkey.
  *
  * @param entry  the audio instance
  */
@@ -382,19 +361,9 @@ void cWorldSound::AddInstanceToGrid(tInstanceAudio* entry)
     t3Vector min;
     t3Vector max;
     CalcInstAudioBoundingBox(trig, min, max);
-    char* w = (char*)cAudioInterface::getGame()->BXNash;
-    trig->mSpaceNode.type = 5; // kSNT_AudioVolume
-    float one = 1.0f;
-    tBoundBox box;
-    box.MinPoint.x = min.x;
-    box.MinPoint.y = min.y;
-    box.MinPoint.z = min.z;
-    box.MinPoint.w = one;
-    box.MaxPoint.x = max.x;
-    box.MaxPoint.y = max.y;
-    box.MaxPoint.z = max.z;
-    box.MaxPoint.w = one;
-    insert_7318(w, trig, &box);
+    cBXNash* nash = cAudioInterface::getGame()->getNash();
+    trig->mSpaceNode.type = kSNT_AudioVolume;
+    nash->addnode(nash::typed, &trig->mSpaceNode, tBoundBox(min, max));
 }
 #endif
 
@@ -402,20 +371,6 @@ void cWorldSound::AddInstanceToGrid(tInstanceAudio* entry)
 INCLUDE_ASM("sound/icepick/worldsound", RemoveInstanceFromGrid__11cWorldSoundP14tInstanceAudio);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-
-static inline void GetCell_2B7410(nash_CellKey* key, tBoundBox* box)
-{
-    nash_Nash_findkey(key, box);
-}
-static inline void Remove_2B7410(nash_Octant* octant, tInstanceAudio* e, nash_CellKey* key)
-{
-    octant->rootcell->remnode(2, (nash_Node*)e, key, &octant->rootkey);
-}
-// The octant on one axis of the key: the first for a coordinate >= 0, else the one @p step octants on.
-static inline nash_Octant* Child_2B7410(nash_Octant* octant, int coord, int step)
-{
-    return coord > -1 ? octant : octant + step;
-}
 
 /**
  * Removes an audio instance from the world octree and from both viewport overlap lists (cWorldSound::RemoveInstanceFromOverlapList).
@@ -432,26 +387,7 @@ void cWorldSound::RemoveInstanceFromGrid(tInstanceAudio* instAudio)
     t3Vector lo;
     t3Vector hi;
     CalcInstAudioBoundingBox(instAudio, lo, hi);
-    cBXNash* base = cAudioInterface::getGame()->BXNash;
-    tBoundBox box;
-    box.MinPoint.x = lo.x;
-    box.MinPoint.y = lo.y;
-    box.MinPoint.z = lo.z;
-    box.MinPoint.w = 1.0f;
-    box.MaxPoint.x = hi.x;
-    box.MaxPoint.y = hi.y;
-    box.MaxPoint.z = hi.z;
-    box.MaxPoint.w = 1.0f;
-    base->deletecount++;
-    nash_CellKey cell;
-    GetCell_2B7410(&cell, &box);
-    nash_Octant* octant = Child_2B7410(Child_2B7410(Child_2B7410(&base->octant[0][0][0], cell.x, 4), cell.y, 2), cell.z,
-            1);
-    Remove_2B7410(octant, instAudio, &cell);
-    if (octant->rootcell->empty()) {
-        operator_delete((int*)octant->rootcell);
-        octant->rootcell = 0;
-    }
+    cAudioInterface::getGame()->getNash()->remnode(nash::typed, &instAudio->mSpaceNode, tBoundBox(lo, hi));
     RemoveInstanceFromOverlapList(instAudio);
 }
 #endif

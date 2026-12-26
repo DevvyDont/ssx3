@@ -202,7 +202,7 @@ extern "C" bool gIsPointInsideTri(t4Vector* corner1, t4Vector* corner2, t4Vector
 #endif
 
 //100%
-INCLUDE_ASM("intersect/worldinttypes", cWorldIntersectType_IsPatchInt);
+INCLUDE_ASM("intersect/worldinttypes", IsPatchInt__19cWorldIntersectTypePC12tPatchRecordP10tAIFwdDiffR8t4VectorT3RfR8t2VectorP8tIntHint);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct sCell_B6E0 {
@@ -338,7 +338,7 @@ static inline t4Vector& CellNormal_B6E0(sCell_B6E0* cell, int k, const t4Vector&
  *
  * On a hit the uv is the cell centre (refined by IntersectSubPatch at kIntPrecision_High), and the hint remembers
  * patch, cell and triangle. When the hinted cell misses, the hint is cleared and all cells are walked. Called by
- * cOverlapList::terrainIntersect and TerrainCallback_intersectpatch once cAIFwdDiffCache::GetFwdDiff has fetched the
+ * cOverlapList::terrainIntersect and TerrainCallback::intersectpatch once cAIFwdDiffCache::GetFwdDiff has fetched the
  * tessellation.
  *
  * @param pPatch  the terrain patch record
@@ -351,7 +351,7 @@ static inline t4Vector& CellNormal_B6E0(sCell_B6E0* cell, int k, const t4Vector&
  * @return true on a hit, else false
  */
 bool cWorldIntersectType::IsPatchInt(const tPatchRecord* pPatch, tAIFwdDiff* pFwdDiff, t4Vector& ipos, t4Vector& inorm,
-        float& hitParam, t2Vector& uv, tIntHint* hint) const
+        float& hitParam, t2Vector& uv, tIntHint* hint)
 {
     sPatch_B6E0* patch = (sPatch_B6E0*)pFwdDiff;
     // the cached cell's row is scaled by its own step variable: the binary keeps it in a
@@ -492,7 +492,7 @@ bool cWorldIntersectType::IsPatchInt(const tPatchRecord* pPatch, tAIFwdDiff* pFw
 #endif
 
 //100%
-INCLUDE_ASM("intersect/worldinttypes", IsMeshInt__C19cWorldIntersectTypeP14tPolyModelMeshiP14tIntersectInfo);
+INCLUDE_ASM("intersect/worldinttypes", IsMeshInt__19cWorldIntersectTypeP14tPolyModelMeshbP14tIntersectInfoi);
 #ifdef SKIP_ASM
 /**
  * Intersects the query with a polygon mesh and records the hits.
@@ -500,20 +500,16 @@ INCLUDE_ASM("intersect/worldinttypes", IsMeshInt__C19cWorldIntersectTypeP14tPoly
  * For meshes of fewer than 11 triangles tests each triangle with IsTriInt (one-sided) or Is2SidedTriInt
  * (two-sided), skipping triangles whose normal points along rejectNormal (dot > 0.8) when useRejectNormal is set;
  * larger meshes first test each 10-face box (IsInBoxTransformed). Each hit fills a record in @p out (type 2,
- * position, normal). The hit capacity On Tour passes as num is not declared here: retail writes every hit; the host
- * reads it as @p cap and stops there (the hit-array guard, worldinttypes.h HostHitArrayFull).
+ * position, normal). Retail does not look at @p cap and writes every hit; the host stops there (the hit-array guard,
+ * worldinttypes.h HostHitArrayFull).
  *
  * @param mesh  the polygon mesh
  * @param flag  nonzero for two-sided triangles (On Tour is2Sided)
  * @param out   out: the hit records
- * @param cap   (host only) the number of records @p out holds
+ * @param cap   the number of records @p out holds
  * @return the number of hits
  */
-int cWorldIntersectType::IsMeshInt(tPolyModelMesh* mesh, int flag, tIntersectInfo* out
-#ifdef HOST
-                                   , int cap
-#endif /* HOST */
-                                   ) const
+int cWorldIntersectType::IsMeshInt(tPolyModelMesh* mesh, bool flag, tIntersectInfo* out, int cap)
 {
     t4Vector pos;
     t4Vector hn;
@@ -530,7 +526,7 @@ int cWorldIntersectType::IsMeshInt(tPolyModelMesh* mesh, int flag, tIntersectInf
             t4Vector* corner1 = &vertices[mesh->Face[i][1]];
             t4Vector* corner2 = &vertices[mesh->Face[i][2]];
             int isHit;
-            if (flag != 0) {
+            if (flag) {
                 isHit = Is2SidedTriInt(*corner0, *corner1, *corner2, *nrm, pos, hn, hitParam);
             } else {
                 isHit = IsTriInt(*corner0, *corner1, *corner2, *nrm, pos, hn, hitParam);
@@ -583,7 +579,7 @@ int cWorldIntersectType::IsMeshInt(tPolyModelMesh* mesh, int flag, tIntersectInf
                 t4Vector* corner1 = &vertices[mesh->Face[i][1]];
                 t4Vector* corner2 = &vertices[mesh->Face[i][2]];
                 int isHit;
-                if (flag != 0) {
+                if (flag) {
                     isHit = Is2SidedTriInt(*corner0, *corner1, *corner2, *nrm, pos, hn, hitParam);
                 } else {
                     isHit = IsTriInt(*corner0, *corner1, *corner2, *nrm, pos, hn, hitParam);

@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "world/world.h"
 #include "minmax.h"
 #include "vu0.h"
 #include "object/effectmodifier.h"
@@ -153,7 +154,6 @@ void cRollerModifier::Collision(const tCollideInfo* tc, const tIntersectInfo*)
 //100%
 INCLUDE_ASM("object/rollermodifier", __15cRollerModifierP14cBxReplayFrame);
 #ifdef SKIP_ASM
-void* cWorld_getPolyModelInfo(void* a, void* b) __asm__("getPolyModelInfo__6cWorldPC15tInstanceRecord");
 extern "C" void SphereTree_TransformAbs(void* self, void* m, float scale);
 
 /**
@@ -172,9 +172,7 @@ cRollerModifier::cRollerModifier(cBxReplayFrame* stream)
     cRigidBody::readFromReplayFrame(stream);
     stream->read((char*)&mKineticEnergy, 40);
     m_pInstance = stream->readReplayInstance();
-    void* meshTree = ((tSphTreeList*)cWorld_getPolyModelInfo(cObjectInterface_getWorld(),
-            m_pInstance))->getMeshTree(0);
-    SphTree.operatorE((bxSphereTree*)meshTree);
+    SphTree.operatorE(cObjectInterface_getWorld()->getSphereTreeInfo(m_pInstance)->getMeshTree(0));
     tSphTreeInfo* info = SphTree.treeInfo;
     t4Vector off;
     off.x = info->centerOfMass[0];
@@ -479,7 +477,7 @@ void cRollerModifier::collideWorld()
     sHitEDC8 hit;
     cWorldSphTree tree(&SphTree, true);
     float zeroF = 0.0f;
-    float overlap = ((cBXNash*)cObjectInterface_getNash())->terrainIntersect1(tree, *(tIntersectInfo*)&hit,
+    float overlap = cObjectInterface_getNash()->terrainIntersect(tree, *(tIntersectInfo*)&hit,
                                                                               (tIntHint*)&RollerHint);
     overlap -= GetResolution__C10SphereTree((char*)&SphTree);
     if (zeroF < overlap) {

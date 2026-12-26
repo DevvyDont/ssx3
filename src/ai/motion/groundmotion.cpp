@@ -244,19 +244,6 @@ float cGroundMotion::getDigForce(const tSurfData* snow, float dv, float sv, floa
 //100%
 INCLUDE_ASM("ai/motion/groundmotion", cGroundMotion_setupGroundVectors);
 #ifdef SKIP_ASM
-/** Which of two hits at the same height counts: an object's before a patch's, then the lower id. */
-static inline bool orderIntersectInfo(const tIntersectInfo& left, const tIntersectInfo& right)
-{
-    if (left.Inst != 0) {
-        if (right.Inst == 0)
-            return true;
-        return left.Inst->m_RID < right.Inst->m_RID;
-    }
-    if (right.Inst != 0)
-        return false;
-    return left.Patch->m_RID < right.Patch->m_RID;
-}
-
 /**
  * Finds the ground under the board, from 1 m below to 2 m above it, and takes over its frame, surface and speed.
  * Without ground the frame goes back to upright.
@@ -697,7 +684,7 @@ void cGroundMotion::checkWallCollisions()
     cWorldRider w(mSphereTree, !isHuman());
     w.useRejectNormal = 1;
     w.rejectNormal = mGroundNormal;
-    float param = mOverlapList->terrainIntersect1(w, ti, mWallHint);
+    float param = mOverlapList->terrainIntersect(w, ti, mWallHint);
     if (param < 0.0f)
         return;
     if (ti.Inst != 0) {

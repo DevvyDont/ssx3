@@ -66,7 +66,8 @@ extern "C" void cObjectInterface_renderSimpleLightHalo(t4Vector* obj, float* src
 extern "C" void cObjectInterface_runCollideScript(int collideInfo, int intersectInfo, int pBeing);
 extern "C" void* cObjectInterface_getCurrentCameraNum();
 extern "C" void* cObjectInterface_getFlagManager();
-extern "C" void* cObjectInterface_getNash();
+struct cBXNash;
+extern "C" cBXNash* cObjectInterface_getNash();
 extern "C" cWorld* cObjectInterface_getWorld();
 struct cSSXStatsMan;
 extern "C" cSSXStatsMan* cSSXStatsMan_construct();

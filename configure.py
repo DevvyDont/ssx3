@@ -87,7 +87,6 @@ UNIT_CFLAGS = {
     # cBankSys::SFX_Begin (sound/banksys.h) and the destructors are plain C++. Other units lose functions with it
     # (tools/cc/README.md, "The virtual calls"). -fno-rtti: retail's vtables have no type.
     "sound/": "-fforce-addr -fno-rtti",
-    "sound/icepick/worldtrigger": "",  # loses cAudioOverlapList::update with the flag
     "scripter/scriptobjevent": "-fforce-addr",  # the inlined SFX_Begin, as above
     # cOVStateHUD1P's default constructor, with cTextureElement's inlined into it, is plain C++ only with the flag; none of
     # the unit's 150 other functions changes (2026-12-25).
@@ -105,6 +104,13 @@ UNIT_CFLAGS = {
     # units is the same with and without it (2026-12-24).
     "ai/ai": "-fno-rtti -fforce-addr",
     "ai/computer": "-fno-rtti -fforce-addr",
+    # Every address in a register first: the octree of the world (intersect/nash.h) and what files and finds things in it
+    # is SSX On Tour's code, inline functions and all, only with the flag: 28 functions of these eight files. Their 93
+    # others are the same with and without it (2026-12-25).
+    **{unit: "-fforce-addr" for unit in (
+        "intersect/nash", "intersect/overlaplist", "intersect/intersect", "intersect/all_in_one_intersect",
+        "camera/trigger/cameratriggerman", "object/railmannode", "object/railmodifier",
+        "world/ps2chunkresolve")},
     # cRollerModifier::update, Collision and the constructors are plain C++ only with the flag (2026-12-24).
     "object/rollermodifier": "-fforce-addr",
     # drawRect is SSX On Tour's code line for line only with the flag; the unit's other functions stay

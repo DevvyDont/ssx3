@@ -150,60 +150,12 @@ extern "C" void cRailManNode_unloadSection(int kind)
 //100%
 INCLUDE_ASM("object/railmannode", disableRail__12cRailManNodei);
 #ifdef SKIP_ASM
-struct sMpCell_8780 {
-    int level;
-    int x, y, z;
-};
-struct sMpNode_8780 {
-    sMpNode_8780* child[2][2][2];   // 0x00
-    void* lists[3];                 // 0x20
-    int empty()
-    {
-        if (child[0][0][0] || child[0][0][1] || child[0][1][0] || child[0][1][1] || child[1][0][0] ||
-            child[1][0][1] || child[1][1][0] || child[1][1][1]) {
-            return 0;
-        }
-        for (int i = 0; i < 3; i++) {
-            if (lists[i]) return 0;
-        }
-        return 1;
-    }
-};
-struct sMpRoot_8780 {
-    sMpCell_8780 cell;
-    sMpNode_8780* node;
-};
-extern "C" void nash_Nash_findkey(void* out, const void* box);
-
-static inline sMpRoot_8780* findRoot_8780(char* w, int x, int y, int z)
-{
-    sMpRoot_8780* r = (sMpRoot_8780*)w;
-    sMpRoot_8780* rx = x >= 0 ? r : r + 4;
-    sMpRoot_8780* ry = y >= 0 ? rx : rx + 2;
-    sMpRoot_8780* rz = z >= 0 ? ry : ry + 1;
-    return rz;
-}
-
-static inline void remove_8780(char* vw, void* item, const tBoundBox* box)
-{
-    cBXNash* w = (cBXNash*)vw;
-    (*(int*)&w->deletecount)++;
-    sMpCell_8780 c;
-    nash_Nash_findkey(&c, box);
-    sMpRoot_8780* r = findRoot_8780(((char*)w), c.x, c.y, c.z);
-    ((nash_Cell*)r->node)->remnode(2, (nash_Node*)item, (const nash_CellKey*)&c, (const nash_CellKey*)&r->cell);
-    if (r->node->empty()) {
-        operator_delete((int*)r->node);
-        r->node = 0;
-    }
-}
-
 /**
  * Takes a rail out of collision by removing its segments from the world space hash.
  *
  * Looks up the spline of rail slot idx (+0x18) and, for each of its segments (next +0x64), removes the segment from the
- * space hash using its box (+0x6C..+0x80): nash_Nash_findkey, nash_Cell::remnode on list 2, and deletes an octant that
- * becomes empty.
+ * space hash using its box (+0x6C..+0x80): nash::Nash::findkey, nash::Cell::remnode on list 2, and deletes an octant
+ * that becomes empty.
  *
  * @param idx  rail slot index
  */
@@ -214,16 +166,8 @@ void cRailManNode::disableRail(int idx)
     tSplineRecord* spline = cObjectInterface_getWorld()->getSplineResource(ref);
     tSplineSegmentRecord* node = spline->m_HeaderSeg;
     for (int i = 0; i < spline->m_iNumSegments; i++) {
-        tBoundBox box;
-        (*(&box.MinPoint)).x = node->m_fvMin.m[0];
-        (*(&box.MinPoint)).y = node->m_fvMin.m[1];
-        (*(&box.MinPoint)).z = node->m_fvMin.m[2];
-        (*(&box.MinPoint)).w = 1.0f;
-        (*(&box.MaxPoint)).x = node->m_fvMax.m[0];
-        (*(&box.MaxPoint)).y = node->m_fvMax.m[1];
-        (*(&box.MaxPoint)).z = node->m_fvMax.m[2];
-        (*(&box.MaxPoint)).w = 1.0f;
-        remove_8780((char*)cObjectInterface_getNash(), node, &box);
+        tBoundBox box(as3Vector(node->m_fvMin), as3Vector(node->m_fvMax));
+        cObjectInterface_getNash()->remnode(nash::typed, &node->m_iIntersect, box);
         node = (tSplineSegmentRecord*)node->m_NextSeg;
     }
 }
@@ -232,35 +176,10 @@ void cRailManNode::disableRail(int idx)
 //100%
 INCLUDE_ASM("object/railmannode", enableRail__12cRailManNodei);
 #ifdef SKIP_ASM
-struct sMpCell_8998 {
-    int level;
-    int x, y, z;
-};
-struct sMpRoot_8998 {
-    sMpCell_8998 cell;
-    void* node;
-};
-
-static inline sMpRoot_8998* findRoot_8998(char* w, int x, int y, int z)
-{
-    sMpRoot_8998* r = (sMpRoot_8998*)w;
-    sMpRoot_8998* rx = x >= 0 ? r : r + 4;
-    sMpRoot_8998* ry = y >= 0 ? rx : rx + 2;
-    sMpRoot_8998* rz = z >= 0 ? ry : ry + 1;
-    return rz;
-}
-
-static inline void insert_8998(char* w, void* item, const tBoundBox* box)
-{
-    sMpCell_8998 c;
-    nash_Nash_findkey(&c, box);
-    ((nash_Octant*)findRoot_8998(w, c.x, c.y, c.z))->addnode(2, (nash_Node*)item, (nash_CellKey*)&c);
-}
-
 /**
  * Puts a rail back into collision by reinserting its segments into the world space hash, then frees its slot.
  *
- * For each segment of the spline in slot idx it adds the segment to the space hash by its box (nash_Octant::addnode,
+ * For each segment of the spline in slot idx it adds the segment to the space hash by its box (nash::Octant::addnode,
  * list 2), then sets the slot to -1.
  *
  * @param idx  rail slot index
@@ -272,16 +191,8 @@ void cRailManNode::enableRail(int idx)
     tSplineRecord* spline = cObjectInterface_getWorld()->getSplineResource(ref);
     tSplineSegmentRecord* node = spline->m_HeaderSeg;
     for (int i = 0; i < spline->m_iNumSegments; i++) {
-        tBoundBox box;
-        (*(&box.MinPoint)).x = node->m_fvMin.m[0];
-        (*(&box.MinPoint)).y = node->m_fvMin.m[1];
-        (*(&box.MinPoint)).z = node->m_fvMin.m[2];
-        (*(&box.MinPoint)).w = 1.0f;
-        (*(&box.MaxPoint)).x = node->m_fvMax.m[0];
-        (*(&box.MaxPoint)).y = node->m_fvMax.m[1];
-        (*(&box.MaxPoint)).z = node->m_fvMax.m[2];
-        (*(&box.MaxPoint)).w = 1.0f;
-        insert_8998((char*)cObjectInterface_getNash(), node, &box);
+        tBoundBox box(as3Vector(node->m_fvMin), as3Vector(node->m_fvMax));
+        cObjectInterface_getNash()->addnode(nash::typed, &node->m_iIntersect, box);
         node = (tSplineSegmentRecord*)node->m_NextSeg;
     }
     RailInfo[idx].RailRID = tResourceID::Invalid();

@@ -998,7 +998,7 @@ static inline t4Vector Front_6F78(const sAnimModelBone* animModelBone)
 /**
  * Pushes the rider's body off a rail it runs into without landing on it.
  *
- * Not in MS_Railslide. Looks for a rail spline within 300 of the hip bone (cOverlapList_splineIntersect on
+ * Not in MS_Railslide. Looks for a rail spline within 300 of the hip bone (cOverlapList::splineIntersect on
  * mOverlapList); rails behind the motion, more than 50 off the hips' forward line, or that the board can land on
  * (cRider::isRailLandSuccess, isRailLandSuccess) are ignored. For a body hit it notifies the rail's handler
  * (updateIntersectInfo), moves the rider out to 50 from the rail (cRider::moveFromCollision), pushes mVelocity away
@@ -1018,7 +1018,7 @@ bool cRider::checkRailBodyCollisions()
     sAnimModelBone* animModelBone = &mAnimModel->bones[mBoneHips];
     const t4Vector& dir = Front_6F78(animModelBone);
     tIntersectInfo hit;
-    if (!mOverlapList->splineIntersect(&animModelBone->pos, (tIntersectInfo*)&hit.Ipos, 1, 300.0f)) {
+    if (!mOverlapList->splineIntersect(animModelBone->pos, &hit, 1, 300.0f)) {
         return false;
     }
     float speed = Vec4Length(mVelocity);
@@ -1118,8 +1118,8 @@ static inline float Kph_7578(float kph) { return kph / 3.6f; }
  *
  * Sends cheat input 2 (cCheatFX::setCheatInput on the handler's +0xD20). In the air (MS_Air) it gives up when falling
  * faster than 2000 km/h, upside down, or in channel 2 animation categories kANCAT_Grab .. kANCAT_Uber. It probes 300
- * ahead along the velocity (the front axis below 100 km/h) for a spline (cOverlapList_splineIntersect, type 2); the hit
- * must be within 300, steep (|normal.z| <= 0.9) and ahead of the motion. Then CS_Void, cHandplantMotion::init and
+ * ahead along the velocity (the front axis below 100 km/h) for a spline (cOverlapList::splineIntersect, type 2); the
+ * hit must be within 300, steep (|normal.z| <= 0.9) and ahead of the motion. Then CS_Void, cHandplantMotion::init and
  * cHandplantControl::init (cHandplantControl init) with clamp(5000 km/h / max(speed, 1000 km/h), 0.5, 1.5) / 2,
  * CS_Handplant and cRider::setMotionState(MS_Handplant).
  *
@@ -1146,7 +1146,7 @@ bool cRider::checkHandplantCollisions(bool isTransThrough)
     else
         dir = Front_7578(this);
     t4Vector probePos = mPosition + dir * 300.0f;
-    if (!mOverlapList->splineIntersect(&probePos, &hit, 2, 300.0f))
+    if (!mOverlapList->splineIntersect(probePos, &hit, 2, 300.0f))
         return false;
     if (AbsF(hit.Inorm.z) > 0.9f)
         return false;
@@ -1458,7 +1458,7 @@ static inline t4Vector Fwd_86B8(const sAnimModelBone* n)
  * the bone's quaternion, position plus mModelOffset). With the blend mSlewed[9].cur, the reach is lerp(30, 50) and the
  * half length lerp(100, 170) (lerp(50, 170) when PressMode is set), less the reach. It returns true when the board
  * segment's point nearest @p tgt is within reach. Otherwise, unless @p dir is almost parallel to the board (1 - d * d <
- * 0.001), it takes the board point nearest the rail line, finds the spline nearest it (cOverlapList_splineIntersect,
+ * 0.001), it takes the board point nearest the rail line, finds the spline nearest it (cOverlapList::splineIntersect,
  * mOverlapList, range 300) and returns true when that point is within reach.
  *
  * @param tgt  the rail point
@@ -1491,7 +1491,7 @@ bool cRider::isRailBoardIntersect(const t4Vector& tgt, const t4Vector& dir)
     float along = Vec4Dot(relScaled, dir * dd - fwd);
     t4Vector probePos = pos + fwd * Clamp_86B8(along, lo, hi);
     tIntersectInfo hit;
-    if (!mOverlapList->splineIntersect(&probePos, (tIntersectInfo*)&hit.Ipos, 1, 300.0f))
+    if (!mOverlapList->splineIntersect(probePos, &hit, 1, 300.0f))
         return false;
     diff = probePos - hit.Ipos;
     return Vec4Length(diff) <= nearR;
@@ -1504,7 +1504,7 @@ INCLUDE_ASM("ai/ridercollide", isRailLandSuccess__6cRiderR14tIntersectInfo);
 /**
  * Tests whether the rider's board can land on a nearby rail.
  *
- * Only on the ground or in the air (MS_Ground and MS_Air). It probes for a rail (cOverlapList_splineIntersect, type 1,
+ * Only on the ground or in the air (MS_Ground and MS_Air). It probes for a rail (cOverlapList::splineIntersect, type 1,
  * radius 300) from the board root bone (mAnimModel bone mBoneBoardRoot + mModelOffset) and rejects rails behind the
  * motion. In channel 2 animation categories kANCAT_Grab .. kANCAT_Uber the current sequence's flags
  * (tEventFlags::isSet1 on cRiderAnimBase_getCurrentAnimSequence + 0xB0) must allow it. The answer is
@@ -1520,7 +1520,7 @@ int cRider::isRailLandSuccess(tIntersectInfo& hit)
         return 0;
     sAnimModelBone* boardRoot = &mAnimModel->bones[mBoneBoardRoot];
     t4Vector boardCenter = boardRoot->pos + mModelOffset;
-    if (!mOverlapList->splineIntersect(&boardCenter, (tIntersectInfo*)&hit.Ipos, 1, 300.0f))
+    if (!mOverlapList->splineIntersect(boardCenter, &hit, 1, 300.0f))
         return 0;
     float spd = Vec4Length(mVelocity);
     if (0.001f < spd) {

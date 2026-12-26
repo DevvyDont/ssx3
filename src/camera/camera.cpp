@@ -537,7 +537,7 @@ void cCamera::avoidGround()
         dir = -1.0f;
     makeLength(screenLeft, dir * 50.0f);
     cWorldLine line(testHigh + screenLeft, testLow + screenLeft, 0.5f, kIntPrecision_High);
-    float param = nash->terrainIntersect1(line, info, &IntersectionHint);
+    float param = nash->terrainIntersect(line, info, &IntersectionHint);
     if (param > 0.0f) {
         float normZ = info.Inorm.z;
         if (param > 0.5f) {
@@ -579,7 +579,7 @@ void cCamera::avoidGround()
         cWorldLine line(riderPoint, viewPoint, 0.5f, kIntPrecision_High);
         tIntersectInfo info;
         cBXNash* nash = SSXApp->Game->BXNash;
-        if (nash->terrainIntersect1(line, info, 0) > 0.0f) {
+        if (nash->terrainIntersect(line, info, 0) > 0.0f) {
             if (LastSafePositionInvalid)
                 ResultAlgorithm.Position = ResultAlgorithm.CamTargetPos + t4vect_ZAxis * 180.0f + t4vect_XAxis * 180.0f;
             else

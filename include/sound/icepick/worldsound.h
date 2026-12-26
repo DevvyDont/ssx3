@@ -136,7 +136,7 @@ CHECK_SIZE(tInstanceAudio, 0x18);
 // cAudioOverlapList::update is in the same retail unit).
 struct cAudioOverlapList {
     int numoverlaps;                // 0x000 [O]; [R] cWorldSound::cWorldSound stores 0; [U] cAudioOverlapList::update
-                                    //       clears it before re-querying, the query helper nash_privy_QueryHelper::help1 appends
+                                    //       clears it before re-querying, the query (Nash::intersect) appends
                                     //       (overlaps[numoverlaps++], no bound check in retail); TriggerWorldAudio /
                                     //       RemoveInstanceFromOverlapList loop over it
     tInstanceAudio* overlaps[64];   // 0x004 [O]; [U] TriggerWorldAudio passes each non-zero entry to
@@ -147,6 +147,7 @@ struct cAudioOverlapList {
                                     //       re-queries when its w is 0 or the listener moved more than 10, then stores
                                     //       it
 
+    void add(tInstanceAudio* ia) { overlaps[numoverlaps++] = ia; }
     void update(const t4Vector& pos);
 };
 
@@ -156,23 +157,40 @@ CHECK_OFFSET(cAudioOverlapList, unk_104, 0x104);
 CHECK_OFFSET(cAudioOverlapList, lastposition, 0x110);
 CHECK_SIZE(cAudioOverlapList, 0x120);
 
-// The nash query's callback that collects audio instances into an overlap list (On Tour struct AudioOverlapCallback,
-// 0x4). [U] cAudioOverlapList::update passes one, for both the crossing and the inside cells, to the query helper
-// nash_privy_QueryHelper::help1 (On Tour QueryHelper::help(const AudioOverlapCallback& oncross, const AudioOverlapCallback& oninside,
-// const PointProximityTest& test, const Cell* cell, const CellKey& cellkey)), which appends the cells' kSNT_AudioVolume
-// nodes to the list.
+// The octree query of cAudioOverlapList::update (intersect/nash.h): the sounds in the cells around a point.
 struct AudioOverlapCallback {
-    cAudioOverlapList* overlaplist;  // 0x0 [O] (cAudioOverlapList& in On Tour)
+    cAudioOverlapList& overlaplist;
+
+    AudioOverlapCallback(cAudioOverlapList& ao) : overlaplist(ao) {}
+
+    void operator()(const nash::Cell& cell) const
+    {
+        for (nash::Node* node = cell.getinsidehead(nash::typed); node; node = node->getnextnode()) {
+            cTypedSpaceNode* tnode = (cTypedSpaceNode*)node;
+            if (tnode->gettype() == kSNT_AudioVolume) overlaplist.add((tInstanceAudio*)tnode);
+        }
+    }
 };
 
-// The nash query's point test (On Tour struct PointProximityTest, 0x4): the position the cells are tested against.
 struct PointProximityTest {
-    const t4Vector* position;        // 0x0 [O] (const t4Vector& in On Tour); [U] nash_privy_QueryHelper::help1 tests each cell with it
+    const t4Vector& position;
+
+    PointProximityTest(const t4Vector& p) : position(p) {}
+
+    nash::ProximityResult operator()(const nash::CellKey& key) const
+    {
+        float cellsize = ipow2f(key.level);
+        if (position.x < (key.x - 0.2f) * cellsize) return nash::outside;
+        if ((key.x + 1 + 0.2f) * cellsize < position.x) return nash::outside;
+        if (position.y < (key.y - 0.2f) * cellsize) return nash::outside;
+        if ((key.y + 1 + 0.2f) * cellsize < position.y) return nash::outside;
+        if (position.z < (key.z - 0.2f) * cellsize) return nash::outside;
+        if ((key.z + 1 + 0.2f) * cellsize < position.z) return nash::outside;
+        return nash::crossing;
+    }
 };
 
-CHECK_OFFSET(AudioOverlapCallback, overlaplist, 0x0);
 CHECK_SIZE(AudioOverlapCallback, 0x4);
-CHECK_OFFSET(PointProximityTest, position, 0x0);
 CHECK_SIZE(PointProximityTest, 0x4);
 
 struct t3Vector;

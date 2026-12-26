@@ -22,14 +22,14 @@
 #include "world/instancerecord.h" /* tf3Vector */
 
 struct tPatchRecord {
-    nash_Node m_iIntersect;         // 0x000 [O] int m_iIntersect[2] (typed as tInstanceRecord's); [U] the nash link:
+    nash::Node m_iIntersect;         // 0x000 [O] int m_iIntersect[2] (typed as tInstanceRecord's); [U] the nash link:
                                     //       FrustumIntersector::AddAllPatchesInside walks a cell's patch list
                                     //       (nodesinside[1]) through next
     short m_sSurfaceType;           // 0x008 [O]; [U] terrainIntersect (src/intersect/worldsphtree.cpp, view
                                     //       sTriObj_333EF8 id) copies it into the hit's surface type
     unsigned short m_sSurfaceFlags; // 0x00A [O] short; [U] terrainIntersect tests & 0x41 (lhu)
     // The m_sSurfaceFlags bits a patch needs for collision (name ours): [U] terrainIntersect and
-    // TerrainCallback_intersectpatch skip a patch unless both are set; cWorldCache::activateSectionPatches sets 0x40
+    // TerrainCallback::intersectpatch skip a patch unless both are set; cWorldCache::activateSectionPatches sets 0x40
     // on each patch of a section that comes in (no retail write of 0x01 seen).
     enum { kCollideFlags = 0x41 };
     // A texture layer's type, 3 bits per layer in m_iFlags (names ours). [U] cRenderStateMan::calculatePatchColour
