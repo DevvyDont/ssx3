@@ -13,7 +13,7 @@
 // its vptr after the data, at 0x748 (On Tour: after mFileListCache, at 0x4CC of 0x4D0).
 // Statics (not in the object): cMCOverlayManager_mSaveInProgress (gp-relative int), the instance cMCOverlayManager_instance.
 // Evidence tags:
-//   [R] retail's constructor __17cMCOverlayManager (word stores, the default callback stubs,
+//   [R] retail's constructor cMCOverlayManager::cMCOverlayManager (word stores, the default callback stubs,
 //       MEM_fill sizes), init cMCOverlayManager::ManagerGainState, SetAction, the vtable cMCOverlayManager_vtbl and getManager's alloc;
 //   [P] the July 2003 preview's cMCOverlayManager::getMemCard (lw 0x330), carried to retail 0x434 by
 //       tools/layout_xlate.py (10 votes);
@@ -95,7 +95,24 @@ enum tMCOverlayManagerAction {
     kMCOVAction_DeviceSelect = 1
 };
 
+// What is wrong with a card, a bit for each. [O]: a union of the word and its bits; the bits' names are ours.
+union sDeviceState {
+    unsigned int stateReg;
+    struct {
+        unsigned int bInvalid : 1;
+        unsigned int bDamaged : 1;
+        unsigned int bFull : 1;             // no file, and no room for one
+        unsigned int bNoCard : 1;
+        unsigned int bUnformatted : 1;
+        unsigned int iFirstCorruptFile : 4; // its number + 1, 0 for none
+        unsigned int rest : 23;
+    };
+};
+CHECK_SIZE(sDeviceState, 0x4);
+
 struct cMCOverlayManager {
+    // (names ours)
+    enum { kMaxDevices = 1, kMaxReplayFiles = 4, kMaxProfileFiles = 6, kReplayFileSize = 0x80000 };
     // mMaxDevices before the card system was asked (name ours). [R] the ctor stores -1; [U] managerDeviceSelectUpdate
     // fills it from getMaxDevicesSupported while it is -1, and OnHighlightNextDevice / PrevDevice do nothing then.
     enum { kMaxDevicesUnknown = -1 };
@@ -171,11 +188,11 @@ struct cMCOverlayManager {
     int mSaved;                 // 0x0DC [O] (bool); [U] cMCOverlayManager::isManagerSaved returns it (On Tour isManagerSaved);
                                 //       cMCOverlayManager::ManagerStart clears it
     int mGetDir;                // 0x0E0 [O] (bool); [U] OnHighlightNext/PrevDevice clear it
-    int mSavedSize;             // 0x0E4 [O]; [U] WriteData adds to it; UpdateSaveFile /
+    int mSavedSize;             // 0x0E4 [O]; [U] cMCOverlayManager::WriteData adds to it; UpdateSaveFile /
                                 //       UpdateSaveProgress set
                                 //       mProgress = mSavedSize / mSize; the state handler zeroes it when the save starts
-    int mLoadedSize;            // 0x0E8 [O]; [U] ReadData adds to it; UpdateLoadProgress
-                                //       divides it by mSize
+    int mLoadedSize;            // 0x0E8 [O]; [U] cMCOverlayManager::ReadData adds to it; UpdateLoadProgress divides it
+                                //       by mSize
     int mMaxFiles;              // 0x0EC [O]; [U] cMCOverlayManager::readSetFileType / cMCOverlayManager::writeSetFileType store 4 / 6 / 1 by file type
     int mSize;                  // 0x0F0 [O]; [U] the divisor of both progress ratios
     int mCheckSize;             // 0x0F4 [O]; [R] ctor zeroes it
@@ -216,7 +233,8 @@ struct cMCOverlayManager {
                                 //       while set; preview 0x260 (layout_xlate, 2 votes)
     int mCheckDeviceTicks;      // 0x33C [O]; [R] ctor 5; [U] ManagerLoadSaveUpdate counts it down and resets it to 5
     int mCheckAllowed;          // 0x340 [O] (bool); [R] ctor 0; [U] cMCOverlayManager::ManagerStart sets 1; fememcardcallbacks.cpp tests it
-    cMCOverlayManager_sdevice mDevices[1]; // 0x344 [O]; [R] MEM_fill(&mDevices[0], 0, 0xE0); [U] indexed by device in
+    cMCOverlayManager_sdevice mDevices[kMaxDevices]; // 0x344 [O]; [R] MEM_fill(&mDevices[0], 0, 0xE0); [U] indexed by
+                                                     //       device in
                                            //       GatherDeviceInfo1 / GetDevice*String / ManagerLoadSaveUpdate
     int mMaxDevices;            // 0x424 [O]; [R] ctor -1 (kMaxDevicesUnknown); [U] getMaxDevicesSupported returns it
     int mSelectedDevice;        // 0x428 [O]; [U] cMCOverlayManager::selectDevice stores it; the fe passes it to GetDeviceDisplayString;
@@ -226,7 +244,7 @@ struct cMCOverlayManager {
     cMemCard* mpMemCard;        // 0x434 [P] getMemCard; [O]; [R] cMCOverlayManager::ManagerGainState stores cMemCard::CreateInstance(), cMCOverlayManager::ManagerLoseState
                                 //       frees and zeroes it; [U] every card call goes through its vtable
     int mCurrDeleteFile;        // 0x438 [O]; [R] ctor 0; [U] UpdateInitDeleteProgress
-    int mCurrDeviceStateLast;   // 0x43C [O] sDeviceState (bits: 1 / 2 / 4 full / 8 no card / 0x10 unformatted);
+    sDeviceState mCurrDeviceStateLast;   // 0x43C [O] 
                                 //       [U] getDeviceState returns it while mCurrCheckDevice != mSelectedDevice
     int mCurrDeviceStateAck;    // 0x440 [O] (bool); [U] cMCOverlayManager::setSelectedDevice clears it with mCurrDeviceStateLast on a
                                 //       device change; CancelCardOp sets 1
@@ -239,40 +257,45 @@ struct cMCOverlayManager {
     virtual ~cMCOverlayManager();                           // 2; g++'s own symbol _$_17cMCOverlayManager (the
                                                             //   retail label renamed)
 
-#if !RETAIL_VTABLES
-    // Host build: the constructor retail has only as the C function __17cMCOverlayManager
-    // (main/memcard).
     cMCOverlayManager();
-#endif
-    // Methods bound to their retail symbols by asm labels.
-    cMemCard* getMemCard() const;
-    int GetState();
-    int isInSaveOperation();
-    int isInDeleteOperation();
-    void isInLoadOperation();
-    int isCardStatusErrorUnacknowledged();
-    bool hasCardStatusError();
-    int getCardLastState();
-    void forceCardStatusAck();
-    int getFirstCorruptFile();
-    void PollForFullCard(bool pollFullCard);
-    void PollForUnformatted(int pollUnformatted);
-    void PollForNoCard(int pollNoCard);
-    void ShowCardChangeNotify(int showCardChange);
-    void RetryToInit(int retryToInit);
+    cMemCard* getMemCard() const { return mpMemCard; }
+    int GetState() { return mState; }
+    int isInSaveOperation() { return mSave; }
+    int isInDeleteOperation() { return mDelete; }
+    void isInLoadOperation() { (callbackIsLoadPressed)(); }
+    int isCardStatusErrorUnacknowledged()
+    {
+        int var_3;
+
+        var_3 = 0;
+        if (mCurrDeviceStateAck == 0) {
+            var_3 = mCurrDeviceStateLast.stateReg != 0;
+        }
+        return var_3;
+    }
+    bool hasCardStatusError() { return mCurrDeviceStateLast.stateReg != 0; }
+    int getCardLastState() { return mCurrDeviceStateLast.stateReg; }
+    void forceCardStatusAck() { mCurrDeviceStateAck = 1; }
+    int getFirstCorruptFile() { return mCurrDeviceStateLast.iFirstCorruptFile - 1; }
+    void PollForFullCard(bool pollFullCard) { mPollForFullCard = pollFullCard; }
+    void PollForUnformatted(int pollUnformatted) { mPollForUnformatted = pollUnformatted; }
+    void PollForNoCard(int pollNoCard) { mPollForNoCard = pollNoCard; }
+    void ShowCardChangeNotify(int showCardChange) { mShowCardChangeNotify = showCardChange; }
+    void RetryToInit(int retryToInit) { mRetryToInit = retryToInit; }
     bool isManagerDone();
     bool isManagerLoaded();
     int isManagerSaved();
     bool hasCardStatusCriticalError();
     void readSetFileType(tMCFileType mode);
-    void readFile(int file, char* data, int size) __asm__("readFile__17cMCOverlayManageriPci");
+    void readFile(int file, char* data, int size);
     void readClose();
     void writeSetFileType(tMCFileType mode, int profileId);
     void writeClose();
-    void GetTitleString(int n, char* dst) __asm__("GetTitleString__17cMCOverlayManageriPUs");
+    void GetTitleString(int file, unsigned short* title);
     void setTitleString(int n);
-    void setNewFileName(unsigned short* name) __asm__("setNewFileName__17cMCOverlayManagerPCUs");
-    void setNewFileName1(char* name) __asm__("setNewFileName__17cMCOverlayManagerPCc");
+    void setNewFileName(const unsigned short* name);
+    void setNewFileName(const char* name);
+    unsigned short* getNewFileName() { return mNewFileName; }
     bool isState(int state) const { return mState == state; }   // (name ours; inlined)
     void SetAction(tMCOverlayManagerAction mode);
     void ManagerGainState();
@@ -280,7 +303,7 @@ struct cMCOverlayManager {
     void update();
     void managerDeviceSelectUpdate();
     bool isLoadCardStatusErrorUnacknowledged();
-    void ManagerLoadSaveUpdate() __asm__("ManagerLoadSaveUpdate__17cMCOverlayManager");
+    void ManagerLoadSaveUpdate();
     void UpdateInitCardsCheck();
     void UpdateInitFileCheckWait();
     void UpdateInitFileCheckDevice();
@@ -340,14 +363,13 @@ struct cMCOverlayManager {
     void UpdateInitDeleteDone();
     void UpdateCardDamaged();
     void WriteFile1(const char* filename, int data, int size);
-    void WriteFile(unsigned short* filename, const void* data, int size)
-        __asm__("WriteFile__17cMCOverlayManagerPUsPCvi");
+    void WriteFile(unsigned short* filename, const void* data, int size);
     void WriteFile2(int file, int data, int size);
     void cleanUp();
     int GetMaxFiles();
-    void WriteData(const char* data, int size) __asm__("WriteData__17cMCOverlayManagerPCci");
+    void WriteData(const char* data, int size);
     void WriteFailed(bool showWriteFailPopup);
-    void ReadData(char* data, int n) __asm__("ReadData__17cMCOverlayManagerPci");
+    void ReadData(char* data, int n);
     void ReadFailed();
     void SettingsWriteStart();
     void ManagerStart();
@@ -357,22 +379,23 @@ struct cMCOverlayManager {
     void OnHighlightNextFile();
     void GetDeviceDisplayString(int idx, unsigned short* dst, int len);   // len: not used
     void GetDeviceTotalString(int idx, unsigned short* dst);
-    void GetDeviceFreeString(int i, void* out) __asm__("GetDeviceFreeString__17cMCOverlayManageriPUs");
+    void GetDeviceFreeString(int device, unsigned short* text);
     int GetFreeSpace(int device);
     // Not a method on the object: it writes the product code into a caller's buffer (the callers pass a size too).
     static void getProductCode(unsigned short* buffer, int size);
     int getMaxDevicesSupported();
+    sDeviceState getDeviceState();
     int updateDeviceStateMonitor();
     void getFileName(int mode, unsigned short* buf, int size);
-    void getDeviceNumberString(unsigned short* dst, int n) __asm__("getDeviceNumberString__17cMCOverlayManagerPUsi");
+    void getDeviceNumberString(unsigned short* dst, int n);
     void GetMessage(unsigned short* out, int len);                          // len: not used
     void GatherDeviceInfo();
     void InitiateFileCheck();
     void RecheckCard();
-    void CallbackMemcard();
-    int CallbackFalse();
-    int CallbackTrue();
-    int Callbackpdate();
+    static void CallbackMemcard() {}
+    static int CallbackFalse() { return 0; }
+    static int CallbackTrue() { return 0x1; }
+    static int Callbackpdate() { return 0; }
     void writeSetSize(int size);
     void UpdateInitCardsCheckDone();
     void UpdateInitFileCheckDone();
@@ -489,7 +512,6 @@ RETAIL_VTABLE_ALIAS("_vt$17cMCOverlayManager", "cMCOverlayManager_vtbl")
 
 extern void* cMCOverlayManager_vtbl[];
 
-extern "C" void* __17cMCOverlayManager(cMCOverlayManager* self);
 cMCOverlayManager* cMCOverlayManager_getManager();
 
 #endif /* MOVIE_MCOVERLAYMANAGER_H */

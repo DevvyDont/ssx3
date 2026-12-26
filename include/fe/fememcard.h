@@ -117,7 +117,7 @@ struct cFEMemCard : public cOVState {
                                     //       5 updateLoading, 6 updateDone; exitSave / exitDelete set it back to 1
     int mSlot;                      // 0x1C4 [O]; [U] the selected menu row (setMenuHighlight stores it); readStart
                                     //       hands
-                                    //       it to the manager (+0xF8) and to readFile__17cMCOverlayManageriPci
+                                    //       it to the manager (+0xF8) and to cMCOverlayManager::readFile
     int mIsReplayAlloc;             // 0x1C8 [O] (bool); [U] writeStart sets it for a replay save;
                                     //       cOVState_SAVEREPLAY::onDestroyScreen / onPopupEvent test and clear it
     int mPlayerIdx;                 // 0x1CC [O] (unsigned int in On Tour); [U] the profile slot for
