@@ -24,6 +24,13 @@ struct SNDLINKLIST;
 struct SNDLINKNODE;
 struct SNDMIDICHAN;
 struct SNDSTREAMCHANNEL;
+// A product (SNDI_multiply64).
+struct SNDINT64 {
+    unsigned int lo;
+    unsigned int hi;
+};
+
+struct STREAMCHUNKHDR;
 
 #ifndef __cplusplus
 typedef struct SNDPLAYOPTS SNDPLAYOPTS;
@@ -40,6 +47,8 @@ typedef struct SNDSYSSET SNDSYSSET;
 typedef struct SNDSYSVEC SNDSYSVEC;
 typedef struct SNDSYSOPTS SNDSYSOPTS;
 typedef struct MIXCONFIG MIXCONFIG;
+typedef struct SNDFXPAN SNDFXPAN;
+typedef struct SNDFXBUS SNDFXBUS;
 typedef struct SNDMEMREC SNDMEMREC;
 typedef struct SNDMEMSTATE SNDMEMSTATE;
 typedef struct SNDIPACKETCALLBACK SNDIPACKETCALLBACK;
@@ -161,6 +170,33 @@ CHECK_OFFSET(SNDSAMPLEATTR, tsdatasize, 0x30);
 CHECK_OFFSET(SNDSAMPLEATTR, puserdata, 0x48);
 CHECK_OFFSET(SNDSAMPLEATTR, userdatasize, 0x58);
 CHECK_SIZE(SNDSAMPLEATTR, 0x68);
+
+// The tags of a patch ("PT", or "GSTR" for one of any platform). Names ours, by the member of SNDIPATCHHEADER,
+// SNDSAMPLEFORMAT, SNDSAMPLEATTR or SNDSAMPLEDESC that takes the value [U].
+enum eSndTag {
+    // of the timbre
+    kSNDTAG_VELMIN = 0x1, kSNDTAG_VELMAX = 0x2, kSNDTAG_KEYMIN = 0x3, kSNDTAG_KEYMAX = 0x4, kSNDTAG_PRIORITY =
+    0x6, kSNDTAG_BASEKEY = 0x7, kSNDTAG_RELEASEENVELOPE = 0x8, kSNDTAG_NUMENVELOPES = 0x9, kSNDTAG_BENDRANGE =
+    0xa, kSNDTAG_PAN = 0xc, kSNDTAG_RANDPAN = 0xd, kSNDTAG_VOL = 0xe, kSNDTAG_RANDVOL = 0xf, kSNDTAG_DETUNE =
+    0x10, kSNDTAG_RANDDETUNE = 0x11, kSNDTAG_VOLTABLE = 0x12, kSNDTAG_FXLEVEL = 0x13, kSNDTAG_USERDATA = 0x14,
+    kSNDTAG_BENDTABLE = 0x17, kSNDTAG_ENVELOPE = 0x19, kSNDTAG_LOOPOFFSET0 = 0x1a, kSNDTAG_INITIALENVVOL = 0x1c,
+    kSNDTAG_LFOVOL = 0x1d, kSNDTAG_LFOVOLLENGTH = 0x1e, kSNDTAG_LFOVOLRAND = 0x1f, kSNDTAG_LFOPITCH = 0x20,
+    kSNDTAG_LFOPITCHLENGTH = 0x21, kSNDTAG_LFOPITCHDEPTH = 0x22, kSNDTAG_LFOPITCHRAND = 0x23,
+    kSNDTAG_MASTERRANDDETUNE = 0x24, kSNDTAG_PANMULT = 0x25, kSNDTAG_LOOPOFFSET1 = 0x26, kSNDTAG_LOOPOFFSET2 =
+    0x27, kSNDTAG_LOOPOFFSET3 = 0x28, kSNDTAG_LOOPOFFSET4 = 0x29, kSNDTAG_LOOPOFFSET5 = 0x2a,
+    kSNDTAG_NUMCOMMON = 0x2B,
+    // of the samples, for a platform
+    kSNDTAG_PLATFORM = 0x80,
+    kSNDTAG_PLATFORMVER = 0x80, kSNDTAG_CHANNELS = 0x82, kSNDTAG_SAMPLERATE = 0x84, kSNDTAG_TOTALFRAMES = 0x85,
+    kSNDTAG_SUSTAINSTART = 0x86, kSNDTAG_SUSTAINEND = 0x87, kSNDTAG_SAMPLES0 = 0x88, kSNDTAG_SAMPLES1 = 0x89,
+    kSNDTAG_SAMPLEADDRESS = 0x8a, kSNDTAG_RENDERMODE = 0x8c, kSNDTAG_SAMPLES2 = 0x94, kSNDTAG_SAMPLES3 = 0x95,
+    kSNDTAG_TIMESTRETCH0 = 0x98, kSNDTAG_TIMESTRETCH1 = 0x99, kSNDTAG_TIMESTRETCH2 = 0x9a, kSNDTAG_TIMESTRETCH3 =
+    0x9b, kSNDTAG_AZIMUTH0 = 0x9c, kSNDTAG_AZIMUTH1 = 0x9d, kSNDTAG_AZIMUTH2 = 0x9e, kSNDTAG_AZIMUTH3 = 0x9f,
+    kSNDTAG_SAMPLEREP = 0xa0, kSNDTAG_SAMPLES4 = 0xa2, kSNDTAG_SAMPLES5 = 0xa3, kSNDTAG_TIMESTRETCH4 = 0xa4,
+    kSNDTAG_TIMESTRETCH5 = 0xa5, kSNDTAG_AZIMUTH4 = 0xa6, kSNDTAG_AZIMUTH5 = 0xa7,
+    kSNDTAG_ENDPLATFORM = 0xAE,
+    kSNDTAG_NEXTTIMBRE = 0xFE       // or the end, for a patch of one
+};
 
 // SNDTAGINFO (0x14 [O]): the tag reader's cursor. [O] SNDI_gettag(SNDTAGINFO* psti) (sgettag.c); [U] retail SNDI_gettag
 // reads the tag byte at ptag, returns its type / value / data pointer / size in the next members (view S_7388
@@ -309,8 +345,39 @@ CHECK_OFFSET(ENVELOPE, duration, 0x0);
 CHECK_OFFSET(ENVELOPE, targetvol, 0x4);
 CHECK_SIZE(ENVELOPE, 0x8);
 
+// Which part of the machine plays a sound: bits of CHANPUB::rendermode and of a render mode option (names ours; [U]
+// SNDPLATFORM_getvoicerange). Bits 0x20 and 0x40 say what kind of samples it is for.
+enum { kSNDRENDER_MAINCPU = 0x4, kSNDRENDER_SPU = 0x8, kSNDRENDER_IOP = 0x100 };
+
+// An effect bus's type: 1 is an effect of our own, described by the bus's data; the others are the SPU2's reverbs
+// (names ours; [U] SNDDRV_setupSpuReverb gives each one of libsd's SD_REV_MODE_*).
+enum {
+    kSNDFX_NONE = 0, kSNDFX_CUSTOM = 1, kSNDFX_ROOM = 5, kSNDFX_STUDIO_A = 10, kSNDFX_STUDIO_B = 20,
+            kSNDFX_STUDIO_C = 30,
+    kSNDFX_HALL = 40, kSNDFX_SPACE = 50, kSNDFX_PIPE = 100, kSNDFX_DELAY = 110, kSNDFX_ECHO = 120
+};
+
+struct SNDFXPAN {
+    float left;
+    float right;
+};
+
+// An effect bus (names ours).
+struct SNDFXBUS {
+    short type;                    // 0x00 kSNDFX_*
+    signed char level;             // 0x02 0..127
+    char pad;                      // 0x03
+    unsigned char* data;           // 0x04 CUSTOM: the effect's description; a reverb's depth
+    int param;                     // 0x08 a reverb's delay
+    struct SNDFXPAN pan;           // 0x0C
+};
+
+CHECK_OFFSET(SNDFXBUS, data, 0x04);
+CHECK_OFFSET(SNDFXBUS, pan, 0x0C);
+CHECK_SIZE(SNDFXBUS, 0x14);
+
 // CHANPUB, retail version (0x8C [R]; On Tour 0x90): one playing channel (a sound's public state). [O] sndgs.chan is
-// CHANPUB* and SNDpitchbend / SNDautovol / SNDPLATFORM_lowpass keep CHANPUB* locals; [R] func_003B5158 allocates
+// CHANPUB* and SNDpitchbend / SNDautovol / SNDPLATFORM_lowpass keep CHANPUB* locals; [R] SNDSYSI_init allocates
 // voicestotal * 140 bytes for sndgs + 0x1F0 and every user indexes it with a 0x8C stride. Up to drylevel (0x5F) retail
 // matches On Tour's offsets; retail has no pFxVolume (On Tour 0x64), so every member from pitchbend on sits 4 bytes
 // earlier than On Tour's ([U] SNDPKTPLAY_start: pspo->bend -> 0x64, pssa->detune -> 0x84, pssa->bendrange * 100 -> 0x82,
@@ -365,7 +432,7 @@ struct CHANPUB {
     unsigned char pitchlfolength;  // 0x66 [O]
     unsigned char curvollfoentry;  // 0x67 [O]
     unsigned char curpitchlfoentry; // 0x68 [O]
-    signed char status;            // 0x69 [O]; [U] 1 = playing (SNDSYS_service, func_003C0E28, SNDVOICEI_free)
+    signed char status;            // 0x69 [O]; [U] 1 = playing (SNDSYS_service, SNDPLATFORM_outputset, SNDVOICEI_free)
     unsigned short timemult;       // 0x6A [O]; [U] SNDCTRL_timemult stores it
     ENVELOPE* paenvelope;          // 0x6C [O]; [U] SNDBANKI_playtimbre (pph->penvelope)
     signed char* pvoltable;        // 0x70 [O] (SCALINGTABLE* {signed char xlate[128]})
@@ -437,24 +504,25 @@ CHECK_OFFSET(CHANPUB, finalpitch, 0x8A);
 CHECK_SIZE(CHANPUB, 0x8C);
 
 // SNDSYSCAP, retail version (0x20 [R]: SNDSYSOPTS::set follows at 0x20; On Tour 0x1A): what the platform supports.
-// [U] func_003C0C90 (SNDSYS_getopts' first-use defaults) fills it: rates 24000..48000, output channels 1..5, voice
-// maxima 32 / 16 / 48, six render modes; func_003C0E28 clamps the requested SNDSYSSET by it. Retail keeps the
+// [U] SNDPLATFORM_outputcaps (SNDSYS_getopts' first-use defaults) fills it: rates 24000..48000, output channels 1..5,
+// voice
+// maxima 32 / 16 / 48, six render modes; SNDPLATFORM_outputset clamps the requested SNDSYSSET by it. Retail keeps the
 // render-mode count at 0x13 next to its table (On Tour: numrendermodes 0xC, rendermode 0xE).
 struct SNDSYSCAP {
     unsigned short outputratemin;  // 0x00 [O]; [U] 24000
     unsigned short outputratemax;  // 0x02 [O]; [U] 48000
-    unsigned char outputchannelsmin; // 0x04 [O]; [U] 1; func_003C0E28's lower bound for outputchannels
-    unsigned char outputchannelsmax; // 0x05 [O]; [U] 5; the upper bound; func_003C54C0 (>= 2: stereo capable)
+    unsigned char outputchannelsmin; // 0x04 [O]; [U] 1; SNDPLATFORM_outputset's lower bound for outputchannels
+    unsigned char outputchannelsmax; // 0x05 [O]; [U] 5; the upper bound; System_CapOutputMode (>= 2: stereo capable)
     unsigned char voicesmaincpumax; // 0x06 [O]; [U] 32; bounds voicesmaincpu
     unsigned char voicesiopcpumax; // 0x07 [O]; [U] 16; bounds voicesiopcpu
     unsigned char voicesspumax;    // 0x08 [O]; [U] 48; bounds voicesspu
     unsigned char voicesds2dhwmax; // 0x09 [O]
     unsigned char voicesdspmax;    // 0x0A [O]
     unsigned char eax;             // 0x0B [O]
-    unsigned char unk_0C;          // 0x0C [U] func_003C0C90 stores 0 (On Tour has numrendermodes here)
+    unsigned char unk_0C;          // 0x0C [U] SNDPLATFORM_outputcaps stores 0 (On Tour has numrendermodes here)
     char unk_0D[6];                // 0x0D
-    unsigned char numrendermodes;  // 0x13 [O]; [U] func_003C0C90: 6 (the entries it writes below)
-    unsigned short rendermode[6];  // 0x14 [O]; [U] func_003C0C90: 40, 36, 288, 72, 68, 320
+    unsigned char numrendermodes;  // 0x13 [O]; [U] SNDPLATFORM_outputcaps: 6 (the entries it writes below)
+    unsigned short rendermode[6];  // 0x14 [O]; [U] SNDPLATFORM_outputcaps: 40, 36, 288, 72, 68, 320
 };
 
 CHECK_OFFSET(SNDSYSCAP, outputratemin, 0x00);
@@ -481,47 +549,54 @@ CHECK_SIZE(SNDSYSCAP, 0x20);
 // rounded up to 16 with fastramsize 0x48 reduced by 16; virtualspkrcfg3d 0x58 row n holds n + 1 speaker angles).
 struct SNDSYSSET {
     int packetbufsize;             // 0x00 [O]
-    unsigned int randomseed;       // 0x04 [O]; [U] func_003B5158 passes it to SNDI_randomseed; func_003C53D8 sets it
-    unsigned short maxbanks;       // 0x08 [O]; [U] SNDSYS_getopts default 16; func_003B5158 allocates 16 bytes per bank
-                                   //      slot; func_003C52F8 sets it
-    unsigned short outputrate;     // 0x0A [O]; [U] func_003C0E28 rounds it to 24000 / 36000 / 48000; func_003C5788
-    unsigned short outputrateiopcpu; // 0x0C [O]; [U] rounded the same way; func_003C5788
+    unsigned int randomseed;       // 0x04 [O]; [U] SNDSYSI_init passes it to SNDI_randomseed; System_SetRandomSeed
+                                   //      sets it
+    unsigned short maxbanks;       // 0x08 [O]; [U] SNDSYS_getopts default 16; SNDSYSI_init allocates 16 bytes per bank
+                                   //      slot; System_SetMaxBanks sets it
+    unsigned short outputrate;     // 0x0A [O]; [U] SNDPLATFORM_outputset rounds it to 24000 / 36000 / 48000;
+                                   //      System_GetOutputSampleRate
+    unsigned short outputrateiopcpu; // 0x0C [O]; [U] rounded the same way; System_GetOutputSampleRate
     unsigned char voicesmaincpu;   // 0x0E [O]; [U] bounded by voicesmaincpumax; SNDPLATFORM_init: MIXCONFIG::inputchannels
-    unsigned char voicesiopcpu;    // 0x0F [O]; [U] bounded by voicesiopcpumax; func_003C5C30 (IOP render modes)
+    unsigned char voicesiopcpu;    // 0x0F [O]; [U] bounded by voicesiopcpumax; System_Init (IOP render modes)
     unsigned char voicesspu;       // 0x10 [O]; [U] bounded by voicesspumax (the three sum to sndgs' voice total)
     unsigned char voicesds2dhw;    // 0x11 [O]
     unsigned char voicesdsp;       // 0x12 [O]
     char compatibility;            // 0x13 [O]
-    float updateperiod;            // 0x14 [O]; [U] SNDSYS_getopts default -1.0f; func_003C5410 stores 1000 / rate
+    float updateperiod;            // 0x14 [O]; [U] SNDSYS_getopts default -1.0f; System_SetUpdateRate stores 1000 /
+                                   //      rate
     int unk_18;                    // 0x18 [R] the retail-only word (every later member is On Tour's + 4)
-    unsigned char stealequalpriorityvoices; // 0x1C [O]; [U] SNDSYS_getopts default 1; func_003C53A0 sets it
+    unsigned char stealequalpriorityvoices; // 0x1C [O]; [U] SNDSYS_getopts default 1;
+                                            //      System_SetStealEqualPriorityVoices sets it
     unsigned char usesse;          // 0x1D [O]
-    unsigned char useeax;          // 0x1E [O]; [U] func_003C0C90 default 0
+    unsigned char useeax;          // 0x1E [O]; [U] SNDPLATFORM_outputcaps default 0
     unsigned char loadiopmodules;  // 0x1F [O]; [U] SNDPLATFORM_init loads the IOP modules when set; default 1
-    unsigned char resamplequality; // 0x20 [O]; [U] default 25; func_003C0E28 passes it to func_003C8148
+    unsigned char resamplequality; // 0x20 [O]; [U] default 25; SNDPLATFORM_outputset passes it to
+                                   //      MIX_setresamplequality
     unsigned char iopcpuresamplequality; // 0x21 [O]; [U] default 25; copied into the IOP driver's parameters
     unsigned char routemaincpufxtoiopcpu; // 0x22 [O]; [U] default 0
     unsigned char routespufxtoiopcpu; // 0x23 [O]
     unsigned char emulationsubtype; // 0x24 [O]
     unsigned char initaram;        // 0x25 [O]
-    unsigned char maxstreams;      // 0x26 [O]; [U] default 8, bounded by 32; func_003C5368 sets it
-    unsigned char outputchannels;  // 0x27 [O]; [U] default 2; bounded by SNDSYSCAP; func_003C5C30 sets 1 / 2 / 4 / 5
+    unsigned char maxstreams;      // 0x26 [O]; [U] default 8, bounded by 32; System_SetMaxStreams sets it
+    unsigned char outputchannels;  // 0x27 [O]; [U] default 2; bounded by SNDSYSCAP; System_Init sets 1 / 2 / 4 / 5
     unsigned char outputlfe;       // 0x28 [O]; [U] 1 exactly when outputchannels == 5
     unsigned char outputspdifmode; // 0x29 [O]; [U] default 1; bits 1 / 2 pick the output path
-    unsigned char dtsquality;      // 0x2A [O]; [U] bounded by 100; func_003C5B30 stores value * 100
+    unsigned char dtsquality;      // 0x2A [O]; [U] bounded by 100; System_SetDtsQuality stores value * 100
     unsigned char sndheapthreshold; // 0x2B [O]; [U] SNDSYS_getopts default 90
-    unsigned char numrendermodes;  // 0x2C [O]; [U] default 3; SNDPLATFORM_init / func_003C5C30
+    unsigned char numrendermodes;  // 0x2C [O]; [U] default 3; SNDPLATFORM_init / System_Init
     unsigned char useASIOdriver;   // 0x2D [O]
-    unsigned short rendermode[6];  // 0x2E [O]; [U] default 40, 36, 288; func_003C5C30 rebuilds the list
+    unsigned short rendermode[6];  // 0x2E [O]; [U] default 40, 36, 288; System_Init rebuilds the list
     char unk_3A[2];                // 0x3A alignment
     unsigned int arampooladdr;     // 0x3C [O]
     int arampoolsize;              // 0x40 [O]
-    void* fastramaddr;             // 0x44 [O]; [U] SNDPLATFORM_init / func_003C0E28 (rounded up to 16)
-    int fastramsize;               // 0x48 [O]; [U] SNDPLATFORM_init; func_003C0E28 (reduced by 16)
-    char* iopmodulepath;           // 0x4C [O]; [U] func_003C0C90 default SNDDRV_defaultModulePath; SNDPLATFORM_init's module path
+    void* fastramaddr;             // 0x44 [O]; [U] SNDPLATFORM_init / SNDPLATFORM_outputset (rounded up to 16)
+    int fastramsize;               // 0x48 [O]; [U] SNDPLATFORM_init; SNDPLATFORM_outputset (reduced by 16)
+    char* iopmodulepath;           // 0x4C [O]; [U] SNDPLATFORM_outputcaps default SNDDRV_defaultModulePath;
+                                   //      SNDPLATFORM_init's module path
     char* ASIOconfig;              // 0x50 [O]
     void* snd2asio;                // 0x54 [O]
-    unsigned short virtualspkrcfg3d[6][6]; // 0x58 [O]; [U] func_003C0C90's default speaker angles (row 1: 0x4000, 0xC000)
+    unsigned short virtualspkrcfg3d[6][6]; // 0x58 [O]; [U] SNDPLATFORM_outputcaps's default speaker angles (row 1:
+                                           //      0x4000, 0xC000)
 };
 
 CHECK_OFFSET(SNDSYSSET, packetbufsize, 0x00);
@@ -567,15 +642,15 @@ CHECK_OFFSET(SNDSYSSET, snd2asio, 0x54);
 CHECK_OFFSET(SNDSYSSET, virtualspkrcfg3d, 0x58);
 CHECK_SIZE(SNDSYSSET, 0xA0);
 
-// SNDSYSVEC (0x14 [O]): the system's callbacks. [U] func_003B5478 (the REAL glue) installs a do-nothing function as
-// abortmsg (+0x8, D_0050A9B0); System_SetAbortHandler sets abortmsg through the options (opts + 0xC8); func_003C5FD0
-// sets profileenter / profileleave (opts + 0xCC / + 0xD0).
+// SNDSYSVEC (0x14 [O]): the system's callbacks. [U] System_VectorToReal5 (the REAL glue) installs a do-nothing
+// function as abortmsg (+0x8, D_0050A9B0); System_SetAbortHandler sets abortmsg through the options (opts + 0xC8);
+// Profile_SetFunctionProfiler sets profileenter / profileleave (opts + 0xCC / + 0xD0).
 struct SNDSYSVEC {
     void* aramalloc;               // 0x00 [O] (`unsigned int (*)()`)
     void* aramfree;                // 0x04 [O] (`void (*)()`)
     void (*abortmsg)(void);        // 0x08 [O]; [U] see above
-    void* profileenter;            // 0x0C [O] (`void (*)()`); [U] func_003C5FD0
-    void* profileleave;            // 0x10 [O] (`void (*)()`); [U] func_003C5FD0
+    void* profileenter;            // 0x0C [O] (`void (*)()`); [U] Profile_SetFunctionProfiler
+    void* profileleave;            // 0x10 [O] (`void (*)()`); [U] Profile_SetFunctionProfiler
 };
 
 CHECK_OFFSET(SNDSYSVEC, aramalloc, 0x00);
@@ -587,8 +662,10 @@ CHECK_SIZE(SNDSYSVEC, 0x14);
 
 // SNDSYSOPTS, retail version (0xD4 [R]: SNDSYS_getopts copies 0xD4 bytes out of sndgs; On Tour 0xCC). [O]
 // SNDSYS_getopts(SNDSYSOPTS* psso) / SNDSYS_setopts(SNDSYSOPTS* psso) (ssysinit.c); [U] SNDSYS_setopts copies set
-// (0x20, 0xA0 bytes) and vec (0xC0, 0x14 bytes) into sndgs; the option setters in ealib/snd/ssysinit (func_003C52F8 ..
-// func_003C5FD0) and sound/soundsys get the block, change one member and set it again (they size the buffer 0xE0).
+// (0x20, 0xA0 bytes) and vec (0xC0, 0x14 bytes) into sndgs; the option setters in ealib/snd/ssysinit
+// (System_SetMaxBanks ..
+// Profile_SetFunctionProfiler) and sound/soundsys get the block, change one member and set it again (they size the
+// buffer 0xE0).
 struct SNDSYSOPTS {
     struct SNDSYSCAP cap;          // 0x00 [O]
     struct SNDSYSSET set;          // 0x20 [O]
@@ -612,7 +689,7 @@ struct MIXCONFIG {
     unsigned char outputchannels;  // 0x5 [O]; [U] MIX_create: the mix-buffer / FT16STATE count
     unsigned char outputinterleaved; // 0x6 [O]; [U] SNDPLATFORM_init 0
     char unk_7;                    // 0x7 padding
-    void (*chanovercallback)(void); // 0x8 [O]; [U] SNDPLATFORM_init: func_003C0BE8
+    void (*chanovercallback)(int); // 0x8 [O]; [U] SNDPLATFORM_init: SNDDRV_mixvoicefree
 };
 
 CHECK_OFFSET(MIXCONFIG, outputrate, 0x0);
@@ -624,7 +701,7 @@ CHECK_OFFSET(MIXCONFIG, chanovercallback, 0x8);
 CHECK_SIZE(MIXCONFIG, 0xC);
 
 // SNDMEMREC (0x8 [R]; On Tour 0x28 in its debug build, which adds `char id[32]`; the DWARF lists 2 variants): one
-// allocation of the sound heap. [O] smemman.c; [U] retail SNDMEMI_alloc (func_003B5C60, view SNDMEMREC_5C60) and
+// allocation of the sound heap. [O] smemman.c; [U] retail SNDMEMI_alloc (SNDMEMI_alloc, view SNDMEMREC_5C60) and
 // SNDMEMI_free (view E_5E98) keep them sorted by addr, stored downward from the heap's end.
 struct SNDMEMREC {
     unsigned int addr;             // 0x0 [O]; [U]
@@ -745,7 +822,7 @@ enum eSndSpdifMode { kSNDSPDIF_Pcm = 1, kSNDSPDIF_Dts = 2 };
 
 // The tags of an EA stream file's chunks, their first four bytes read as a little-endian word (names ours). [U]
 // SNDSTRMI_parsechunk sends "SCDl" chunks to SNDSTRMI_parsedata and "SCHl" chunks to SNDSTRMI_parseheader.
-enum eSndStreamChunk { kSNDCHUNK_SCDl = 0x6C444353, kSNDCHUNK_SCHl = 0x6C484353 };
+enum eSndStreamChunk { kSNDCHUNK_SCDl = 0x6C444353, kSNDCHUNK_SCHl = 0x6C484353, kSNDCHUNK_SCEl = 0x6C454353 };
 
 // The headers SNDMIDI_play skips before a sequence (names ours): [U] an 8-byte header starting "MD" (its first two
 // bytes read as a little-endian halfword) or a 4-byte "MIDx" tag (a little-endian word).
@@ -817,7 +894,8 @@ CHECK_OFFSET(SNDUSERDATAMSG, handle, 0x10);
 CHECK_OFFSET(SNDUSERDATAMSG, unk_14, 0x14);
 CHECK_SIZE(SNDUSERDATAMSG, 0x20);
 
-// SNDGLOBALSTATE, retail version (0x338 [R]: sndgs 0x0050A8E8 .. the next object D_0050AC20, a separate voice table;
+// SNDGLOBALSTATE, retail version (0x338 [R]: sndgs 0x0050A8E8 .. the next object sndvoicereserved, a separate voice
+// table;
 // On Tour 0x240): the sound system's global state, sndgs [O] (On Tour `SNDGLOBALSTATE sndgs`). [O] member names, order
 // and kinds; retail places them later than On Tour because its SNDSYSOPTS / SNDSYSSET are bigger (0xD4 / 0xA0, see
 // above) and it keeps retail-only blocks (the master volume byte, a variable-rate timer client list, three effect-bus
@@ -857,22 +935,23 @@ struct SNDGLOBALSTATE {
     int unk_1B8[2];                // 0x1B8
     int updatetick;                // 0x1C0 (name ours) [U] counts sound updates: the VBlank handler SNDDRV_vblankHandler, or
                                    //       SNDDRV_thread when there is none; SNDSYSI_variabletimerservice compares it
-    float unk_1C4;                 // 0x1C4 [U] SNDPLATFORM_init stores the update period in ms (16.68 / 20 / 10.67)
+    float updateperiodms;          // 0x1C4 (name ours) [U] SNDPLATFORM_init stores the update period in ms (16.68 / 20
+                                   //      / 10.67)
     void (*userdataclient[4])(void*); // 0x1C8 [O]; [U] SNDSYS_adduserdataclient appends
     void (*restorehook1)(void);    // 0x1D8 (names ours) [U] SNDSYS_restore calls each when set, first of all the
     void (*restorehook2)(void);    // 0x1DC     restore hooks; nothing in retail sets them. On Tour has four hooks
     void (*restorehook3)(void);    // 0x1E0     before bankremove (aemsrestore, aemsstopmodulebanks,
                                    //           aemsstreamrestore, eventrestore) where retail has these three
-    void (*bankremove)(int);       // 0x1E4 [O]; [U] SNDbankadd installs SNDbankremove; SNDSYS_restore calls it with -1
-    void (*midirestore)(void);     // 0x1E8 [O]; [U] SNDmidiinit installs SNDmidirestore, which clears it again
+    int (*bankremove)(int);       // 0x1E4 [O]; [U] SNDbankadd installs SNDbankremove; SNDSYS_restore calls it with -1
+    int (*midirestore)(void);     // 0x1E8 [O]; [U] SNDmidiinit installs SNDmidirestore, which clears it again
                                    //       (D_0050AAD0); SNDSYS_restore calls it
-    void (*streamrestore)(void);   // 0x1EC [O]; [U] SNDSTRMI_create installs SNDSTRMI_destroyall (D_0050AAD4);
+    int (*streamrestore)(void);   // 0x1EC [O]; [U] SNDSTRMI_create installs SNDSTRMI_destroyall (D_0050AAD4);
                                    //       SNDSYS_restore calls it
     struct CHANPUB* chan;          // 0x1F0 [O]; [U] voicestotal entries of 0x8C (D_0050AAD8)
     struct BANKLIST* banklist;     // 0x1F4 [O]; [U] maxbanks entries of 0x10, indexed by the bank handle (D_0050AADC)
-    char unk_1F8[0x14];            // 0x1F8 [U] three 0x14-byte effect-bus records {short; char; int; int; float pan[2]}
-    char unk_20C[0x14];            // 0x20C     for the render kinds 4 / 0x100 / 8 (SNDFX_getBus returns one,
-    char unk_220[0x14];            // 0x220     SNDFX_configureBuses fills it; the unit's view sA8E8Bus); retail-only, no EA name
+    struct SNDFXBUS fxbusmain[1];  // 0x1F8 (names ours) [U] the effect buses, one a render mode: the main CPU's mixer,
+    struct SNDFXBUS fxbusiop[1];   // 0x20C     the IOP's, the SPU2's (SNDFX_getBus); retail-only
+    struct SNDFXBUS fxbusspu[1];   // 0x220
     struct SNDMEMSTATE* mm;        // 0x234 [O]; [U] SNDMEMI_init points it at the heap (D_0050AB1C)
     char unk_238[0xA8];            // 0x238 [U] the speaker layout tables SNDI_setDefaultSpeakerLayouts restores and SNDPLATFORM_setpan pans
                                    //       with (D_0050AB20); retail-only
@@ -902,7 +981,7 @@ CHECK_OFFSET(SNDGLOBALSTATE, serverclient, 0x19C);
 CHECK_OFFSET(SNDGLOBALSTATE, variabletimerclients, 0x1B4);
 CHECK_OFFSET(SNDGLOBALSTATE, unk_1B8, 0x1B8);
 CHECK_OFFSET(SNDGLOBALSTATE, updatetick, 0x1C0);
-CHECK_OFFSET(SNDGLOBALSTATE, unk_1C4, 0x1C4);
+CHECK_OFFSET(SNDGLOBALSTATE, updateperiodms, 0x1C4);
 CHECK_OFFSET(SNDGLOBALSTATE, userdataclient, 0x1C8);
 CHECK_OFFSET(SNDGLOBALSTATE, restorehook1, 0x1D8);
 CHECK_OFFSET(SNDGLOBALSTATE, restorehook2, 0x1DC);
@@ -912,9 +991,9 @@ CHECK_OFFSET(SNDGLOBALSTATE, midirestore, 0x1E8);
 CHECK_OFFSET(SNDGLOBALSTATE, streamrestore, 0x1EC);
 CHECK_OFFSET(SNDGLOBALSTATE, chan, 0x1F0);
 CHECK_OFFSET(SNDGLOBALSTATE, banklist, 0x1F4);
-CHECK_OFFSET(SNDGLOBALSTATE, unk_1F8, 0x1F8);
-CHECK_OFFSET(SNDGLOBALSTATE, unk_20C, 0x20C);
-CHECK_OFFSET(SNDGLOBALSTATE, unk_220, 0x220);
+CHECK_OFFSET(SNDGLOBALSTATE, fxbusmain, 0x1F8);
+CHECK_OFFSET(SNDGLOBALSTATE, fxbusiop, 0x20C);
+CHECK_OFFSET(SNDGLOBALSTATE, fxbusspu, 0x220);
 CHECK_OFFSET(SNDGLOBALSTATE, mm, 0x234);
 CHECK_OFFSET(SNDGLOBALSTATE, unk_238, 0x238);
 CHECK_OFFSET(SNDGLOBALSTATE, srcchancfg3d, 0x2E0);
@@ -925,6 +1004,9 @@ CHECK_OFFSET(SNDGLOBALSTATE, currenttimerhz, 0x334);
 CHECK_OFFSET(SNDGLOBALSTATE, unk_336, 0x336);
 CHECK_SIZE(SNDGLOBALSTATE, 0x338);
 
+extern int outputmode;                 // (eSndOutputMode) what System_Init starts in
+extern void* pheap;
+extern int heapsize;
 extern struct SNDGLOBALSTATE sndgs; // 0x0050A8E8: the sound driver's state [O] (On Tour `SNDGLOBALSTATE sndgs`)
 
 // SNDPACKETENTRY (0x20 [O]): one queued packet of a packet-player channel (SNDPACKETCHAN::pe[]). [R] SNDPKTPLAY_create
@@ -980,9 +1062,11 @@ struct SNDPACKETCHAN {
     volatile unsigned int totalframes; // 0x48 [O]
     volatile unsigned int outstandingframes; // 0x4C [O]
     void* pplatformmem;            // 0x50 [O] (0x54 there); [R] SNDPKTPLAY_create
-    void (*preleasefunc)(int, int); // 0x54 [O] (0x58 there); [R] SNDPKTPLAY_create; [U] flushcallbackdata
-    void (*pframesfunc)(int, int, int); // 0x58 [O] (0x5C there); [R] SNDPKTPLAY_create; [U] flushcallbackdata
-    int pclientdata;               // 0x5C [O] (void* at 0x60 there); [R] SNDPKTPLAY_create; [U] passed to both callbacks
+    void (*preleasefunc)(void* samples, void* pclientdata); // 0x54 [O] (0x58 there); [R] SNDPKTPLAY_create; [U]
+                                                            //      flushcallbackdata
+    void (*pframesfunc)(int, unsigned int numframes, void* pclientdata); // 0x58 [O] (0x5C there); [R]
+                                                                         // SNDPKTPLAY_create; [U] flushcallbackdata
+    void* pclientdata;             // 0x5C [O] (0x60 there); [R] SNDPKTPLAY_create; [U] passed to both callbacks
     struct SNDSAMPLEFORMAT sampleformat; // 0x60 [O]; [U] channels (0x62) bounds the per-channel loops
     void* ptsdata[6];              // 0x64 [O]
     struct SNDPACKETENTRY pe[1];   // 0x7C [O]; maxpackets entries
@@ -1028,8 +1112,9 @@ CHECK_SIZE(SNDPACKETSTATE, 0x384);
 #ifdef __cplusplus
 extern "C" {
 #endif
+extern int SNDVOICEI_alloc_lasthandle;
 extern char* sndaztospkr_buf;
-extern int SNDDRV_lastIopTransfer[];
+extern unsigned char* sndaztospkr[6];      // by speaker: its gain, 0..255, by the azimuth's high byte
 extern int SNDDRV_reverbWorkSizeTable[];
 extern int SNDIrandseed[];
 extern int SNDIrandseedorig[];
@@ -1055,10 +1140,17 @@ int SND_setDryLevel(int soundHandle, int dryLevel);
 int SND_setFxLevel(int soundHandle, int busIndex, int fxLevel);
 int SND_setLowPass(int soundHandle, int lowPassCutoff);
 int SNDautovol(int soundHandle, int n, int targetVol);
+int SNDbankadd(int* out, struct BANKVER5* hdr);
 int SNDbankheadercopy(void* destMem, int n);
 int SNDbankheadersize(int bankHandle);
 int SNDBANKI_alloc(void);
-int SNDBANKI_playpatch(int* self, int* cur, int bankHandle, int patchNum, signed char* pos);
+int SNDBANK_play(int bankHandle, int patchNum, struct SNDPLAYOPTS* playOpts);
+int SNDBANK_readPatchHeader(int bankHandle, int patchNum, struct SNDSAMPLEFORMAT* formatOut,
+                            struct SNDSAMPLEATTR* attrOut,
+                            struct SNDSAMPLEDESC* descOut);
+int SNDBANKI_resolvePatchSamples(int renderMask, struct TAGGEDPATCH* patch, void* sampleData, int* firstOffset);
+int SNDBANKI_playpatch(void* samples, struct TAGGEDPATCH* patch, int bankHandle, int patchNum,
+                       struct SNDPLAYOPTS* playOpts);
 int SNDBANKI_playtimbre(int bhandle, int patnum, void* psampledata, struct SNDPLAYOPTS* pspo,
                         struct SNDIPATCHHEADER* pph, int keynum, int velocity, int masterranddetune);
 int SNDBANKI_valid(int bankHandle);
@@ -1073,11 +1165,13 @@ int SNDDRV_isTransferDone(int key);
 int SNDDRV_queueTransfer(int op, int srcAddr, int dstAddr, int size, int priority);
 int SNDDRV_queueUpload(int playLoc, int srcAddr, int dstAddr, int byteCount, int priority);
 int SNDDRV_updateFxBus(int busIndex, int renderKind);
-int SNDFX_configureBuses(int flags, int busLevel, int b, int c, int d);
+int SNDFX_configureBuses(int flags, int busLevel, int type, int data, int param);
+int SNDFX_setBusPan(int busIndex, int flags, int unused, struct SNDFXPAN* pan);
 int SNDFX_setBusLevel(int busFlags, int busLevel);
 int SNDI_cheapsqrt(int n);
 int SNDI_findmult16(int rate, int delayMs);
 int SNDI_findprime(int rate, int duration);
+int SNDI_getb(const void* data, int bytes);
 int SNDI_gettag(struct SNDTAGINFO* tagInfo);
 int SNDI_midiseqover(int seqIndex);
 int SNDI_midiupdatefade(int id);
@@ -1085,6 +1179,9 @@ int SNDI_parsetimbre(void** pptp, struct SNDIPATCHHEADER* pph);
 int SNDI_validrendermode(int* idx, struct SNDIPATCHHEADER* patchHeader);
 int SNDMEM_gethighwater(void);
 int SNDMEMI_restore(void);
+void* SNDMEMI_alloc(int size);
+void SNDMEMI_free(void* address);
+int SNDSYS_getLargestUnusedMem(int* outAddr);
 int SNDMIDI_azimuth(int seqHandle, int azimuth);
 int SNDMIDI_pitchmult(int seqHandle, int pitchMult);
 int SNDmidiinit(void);
@@ -1092,9 +1189,13 @@ int SNDmidirestore(void);
 int SNDmidistopall(void);
 int SNDpitchbend(int soundHandle, int bend);
 int SNDpitchmult(int soundHandle, int pitchMult);
+int SNDPKTPLAY_create(void (*preleasefunc)(void*, void*), void (*pframesfunc)(int, unsigned int, void*),
+                      void* pclientdata,
+                      char* pmem, unsigned int memsize);
+int SNDPKTPLAY_framesoutstanding(int instanceHandle);
 int SNDPKTPLAY_destroy(int instanceHandle);
 int SNDPKTPLAY_overhead(int maxPackets);
-int SNDPKTPLAY_purge(void);
+int SNDPKTPLAY_purge(int instanceHandle, int first, int last);
 int SNDPKTPLAY_start(int packetinstancehandle, struct SNDSAMPLEFORMAT* pssf, struct SNDSAMPLEATTR* pssa,
                      struct SNDPLAYOPTS* pspo);
 int SNDPKTPLAY_stop(int instanceHandle);
@@ -1102,11 +1203,15 @@ int SNDPKTPLAY_submit(int instanceHandle, struct SNDPACKET* packet);
 int SNDPKTPLAY_submitspace(int instanceHandle);
 int SNDPKTPLAYI_gethighchannel(int voice, int n);
 int SNDPKTPLAYI_voicetopackethandle(int key);
-int SNDPLATFORM_asyncresolvetimbre(struct SNDIPATCHHEADER* patchHeader, int sampleData, int* firstOffset);
+int SNDPLATFORM_asyncresolvetimbre(struct SNDIPATCHHEADER* patchHeader, void* sampleData, int* firstOffset);
+int SNDPLATFORM_download(int renderMode, int source, int dest, int size);
+int SNDPLATFORM_memfree(int renderMode, unsigned int address);
 int SNDPLATFORM_downloadcomplete(int key);
 int SNDPLATFORM_filteradd(int channelIndex, struct SNDFILTERDEF* filterDesc);
 int SNDPLATFORM_filterremove(int channelIndex, int filterOrder);
 int SNDPLATFORM_init(void);
+int SNDPLATFORM_memlargestunused(int* address);
+int SNDPLATFORM_memalloc(int renderMode, int size);
 int SNDPLATFORM_memlimits(int startAddr, int endAddr);
 int SNDPLATFORM_outputcaps(void);
 int SNDPLATFORM_outputlatency(void);
@@ -1114,13 +1219,14 @@ int SNDPLATFORM_outputset(void);
 int SNDPLATFORM_packetoverhead(void);
 int SNDPLATFORM_packetplay(int pktChan, int idx, int timeMult, int filterAmount, int lowpassCutoff,
                            int highpassCutoff, struct SNDSAMPLEFORMAT* sampleFormat, struct SNDSAMPLEATTR* sampleAttr);
-int SNDPLATFORM_packetplaycreate(void);
+int SNDPLATFORM_packetplaycreate(int instanceHandle, void* mem);
 int SNDPLATFORM_packetplaydestroy(void);
 int SNDPLATFORM_playtimbre(struct SNDIPATCHHEADER* patchHeader, int base, int id, int timeMult, int filterAmount,
                            int lowPassCutoff, int highPassCutoff);
 int SNDPLATFORM_restore(void);
 int SNDPLATFORM_setfxlevel(int id, int k);
 int SNDPLATFORM_setpitch(int idx);
+void SNDPLATFORM_setpan(int idx);
 int SNDPLATFORM_stop(int idx);
 int SNDPLATFORM_timemult(int channelIndex, int timeMult);
 int SNDplaysetdef(struct SNDPLAYOPTS* playOpts);
@@ -1140,23 +1246,32 @@ int SNDSTRM_overhead(int maxRequests, int maxChunks);
 int SNDSTRM_overheadtap(int maxRequests, int maxChunks);
 int SNDSTRM_pitchmult(int streamHandle, int pitchMult);
 int SNDSTRM_purge(int streamHandle);
-int SNDSTRM_queuefile(int streamHandle, int holdTime, int fileName, int offset);
+int SNDSTRM_queuefile(int streamHandle, int holdTime, char* fileName, int offset);
 int SNDSTRM_queueFileRequest(int streamHandle, int holdTime, int fileRequest);
-int SNDSTRM_queueMemory(int streamHandle, int holdTime, int buffer, int offset);
-int SNDSTRM_requeststatus(int requestHandle, int* out);
+int SNDSTRM_queueMemory(int streamHandle, int holdTime, char* buffer, int offset);
+int SNDSTRM_requeststatus(int requestHandle, struct SNDREQUESTSTATUS* status);
 int SNDSTRM_set3dPos(int streamHandle, int azimuth, int elevation);
 int SNDSTRM_setDryLevel(int streamHandle, int dryLevel);
 int SNDSTRM_setFxLevel(int streamHandle, int busIndex, int fxLevel);
 int SNDSTRM_setgreedylevel(int streamHandle, int greedyLevel);
 int SNDSTRM_setLowPass(int streamHandle, int lowPassCutoff);
 int SNDSTRM_setVolume(int streamHandle, int volume);
-int SNDSTRM_status(int streamHandle, int* out);
+int SNDSTRM_status(int streamHandle, struct SNDSTREAMSTATUS* status);
 int SNDSTRM_timemult(int streamHandle, int timeMult);
-int SNDSTRMI_calcdatarate(unsigned char* sampleFormat);
+int SNDSTRMI_calcdatarate(struct SNDSAMPLEFORMAT* psf);
 int SNDSTRMI_destroyall(void);
 int SNDSTRMI_numcreated(void);
-int SNDSTRMI_parseheader(int streamSlot, int* chunk);
-int SNDSTRMI_queue(int streamHandle, int holdTime, int source, int offsetOrRequest, int queueType);
+int SNDSTRMI_parseheader(int streamSlot, struct STREAMCHUNKHDR* chunk);
+int SNDSTRMI_queue(int streamHandle, int holdTime, char* source, int offsetOrRequest, int queueType);
+int SNDSTRMI_create(struct SNDPLAYOPTS* playOpts, int maxRequests, int maxChunks, char* mem, int memSize, int tapStream,
+                    int fromTap);
+int SNDSTRM_create(struct SNDPLAYOPTS* playOpts, int maxRequests, int maxChunks, char* mem, int memSize);
+int SNDSTRM_createFromFileStream(int streamHandle, struct SNDPLAYOPTS* playOpts, int maxRequests, int maxChunks,
+                                 char* mem, int memSize);
+struct SNDSTREAMCHANNEL* SNDSTRMI_getstreamptr(int streamHandle);
+struct SNDSTREAMREQUEST* SNDSTRMI_getrequestptr(int requestHandle);
+void SNDSTRMI_framescallback(int packetChan, unsigned int numframes, void* pclientdata);
+void SNDSTRMI_removerequest(int requestHandle);
 int SNDSYS_getopts(struct SNDSYSOPTS* out);
 int SNDSYS_restore(void);
 int SNDSYS_setMemLimits(int startAddr, int endAddr);
@@ -1168,7 +1283,7 @@ int SNDVOICEI_isreserved(int voice, int voicesAllocated);
 int SNDvol(int soundHandle, int volume);
 short SND_getVolume(int soundHandle);
 short SNDVOICEI_alloc(int n, int tag, unsigned int* out, int lo, int hi);
-signed char SNDseqstatus(int seqHandle);
+int SNDseqstatus(int seqHandle);
 signed char SNDSYS_isInstalled(void);
 unsigned char SNDBANKI_findfreekey(void);
 unsigned int iSNDrandom(void);
@@ -1177,7 +1292,7 @@ unsigned int SNDPLATFORM_getcurframe(int n);
 void iSNDcalcpitch(int idx);
 void iSNDserve(void);
 void iSNDserveraddclient(void (*client)(void));
-void iSNDserverremoveclient(int client);
+void iSNDserverremoveclient(void (*client)(void));
 void SND_stopAll(void);
 void SNDBANKI_userdatacallback(struct SNDIPATCHHEADER* source, int eventArg);
 void SNDDRV_appendString(char* dst, char* src);
@@ -1186,7 +1301,6 @@ void SNDDRV_applyFxBus(int renderKind);
 void SNDDRV_applyVolume(int id);
 void SNDDRV_clipFreeGap(int* start, int* length);
 void SNDDRV_completeTransfer(int key);
-void SNDDRV_copyToIop(int srcAddr, int iopAddr, int byteCount, int inInterrupt);
 void SNDDRV_getEndedVoices(void);
 void SNDDRV_kickTransfers(int inInterrupt);
 void SNDDRV_restoreScratchpad(void);
@@ -1208,18 +1322,24 @@ void SNDI_mutexalloc(void);
 void SNDI_mutexfree(void);
 void SNDI_mutexlock(void);
 void SNDI_mutexunlock(void);
-void SNDI_patchtohdr(char* bank, unsigned char* src, struct SNDSAMPLEFORMAT* hdr, struct SNDSAMPLEATTR* out,
+extern int snddefaultenvelope[];
+void SNDI_patchtohdrgen(int unused, struct TAGGEDPATCH* patch, struct SNDSAMPLEFORMAT* hdr, struct SNDSAMPLEATTR* out,
+                        struct SNDSAMPLEDESC* extra);
+void SNDI_patchtohdr(void* bank, struct TAGGEDPATCH* patch, struct SNDSAMPLEFORMAT* hdr, struct SNDSAMPLEATTR* out,
                      struct SNDSAMPLEDESC* extra, char* isGstr);
 void SNDI_randomseed(int seed);
 void SNDI_setDefaultSpeakerLayouts(void);
 void SNDI_updateFxSend(int busIndex, int i);
 void SNDLINKI_init(struct SNDLINKLIST* list);
+struct SNDINT64 SNDI_multiply64(unsigned int lhs, unsigned int rhs);
+unsigned int SNDI_divide64(struct SNDINT64 x, unsigned int divisor);
+void SNDLINKI_push(struct SNDLINKLIST* list, struct SNDLINKNODE* node);
+struct SNDLINKNODE* SNDLINKI_pop(struct SNDLINKLIST* list);
 void SNDLINKI_pushtail(struct SNDLINKLIST* list, struct SNDLINKNODE* node);
 void SNDLINKI_remove(struct SNDLINKLIST* list, struct SNDLINKNODE* node);
 void SNDMEMI_constrain(int* freeAddr, int* freeSpace);
 void SNDMEMI_init(struct SNDMEMSTATE* heap, int heapSize);
 void SNDMIX_setdrygain(int idx, int k, float gain);
-void SNDMIX_setmasterlowpass(void);
 void SNDMIX_setwetgain(int idx, int k, float gain);
 void SNDMIXI_runFx(int n);
 void SNDMIXI_sendFxToIop(int n);
@@ -1229,7 +1349,7 @@ void SNDPLATFORM_getvoicerange(int renderMode, int* minVoice, int* maxVoice);
 void SNDPLATFORM_highpass(int channelIndex, int cutoff);
 void SNDPLATFORM_lowpass(int idx, int cutoff);
 void SNDREAL_exithandler(void);
-void SNDSTRMI_releasecallback(void* samples);
+void SNDSTRMI_releasecallback(void* samples, void* pclientdata);
 void SNDSTRMI_service(void);
 void SNDSTRMI_startstream(struct SNDSTREAMCHANNEL* stream);
 void SNDSYS_add100hzclient(void (*client)(void));
@@ -1238,14 +1358,15 @@ void SNDSYS_removeuserdataclient(void (*client)(void*));
 int SNDmastervol(int masterVol);
 void SNDSYS_entercritical(void);
 void SNDSYS_leavecritical(void);
-void SNDSYS_remove100hzclient(int client);
+void SNDSYS_remove100hzclient(void (*client)(void));
 void SNDSYS_service(void);
 void SNDSYSI_100hzserver(void);
 void SNDSYSI_timerservice(unsigned int timerHertz);
 void SNDSYSI_variabletimerservice(void);
-void SNDVOICEI_free(int i, unsigned char iopCpuVoices);
-void* SNDBANKI_getppatch(struct BANKVER5* bank, int patchNum);
-void* SNDFX_getBus(int busIndex, int renderMode);
+void SNDVOICEI_free(int voice);
+int SNDI_pantoazimuth(int pan);
+struct TAGGEDPATCH* SNDBANKI_getppatch(struct BANKVER5* bank, int patchNum);
+struct SNDFXBUS* SNDFX_getBus(int busIndex, int renderMode);
 #ifdef __cplusplus
 }
 #endif

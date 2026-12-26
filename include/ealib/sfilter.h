@@ -296,7 +296,7 @@ struct UNPACKINITPARAMS {
                                         //      SNDDRV_getsamplechan argument
     int cpu;                            // 0x20 [O]; [R] MIX_playinit stores 1
     int platformver;                    // 0x24 [O]; [R]; [U] the inits copy it (codec version)
-    void* unpackgetframe;               // 0x28 [O] (`int (*unpackgetframe)()`): [R] the init returns its getframe here
+    int (*unpackgetframe)(void* pstate); // 0x28 [O]: [R] the init returns its getframe here
 };
 
 CHECK_OFFSET(UNPACKINITPARAMS, psample, 0x00);
@@ -622,6 +622,19 @@ CHECK_SIZE(SNDFILTERDEF, 0x18);
 // psmv` and the member names; retail's views of it in ealib/snd/smixer: Ent_8468, Ent_85D0, E_8560, E_8598, Ent_8158,
 // E_8B80. Retail has one wet bus, kept inline as floats (On Tour: float* to per-bus arrays), and its 0x50..0x5B differ
 // from On Tour's prss / plps (a clipping-filter node at 0x54, MIX_setClipFilter).
+// A mixer voice's clipping filter (name ours; 0x50 [R] MIX_setClipFilter). Every value stands there eight times, for a
+// vector routine the retail SFILTER_clip is not.
+typedef struct CLIPSTATE {
+    SFILTERNODE sfn;                    // 0x00
+    char unk_1C[0x4];
+    short low[8];                       // 0x20
+    short high[8];                      // 0x30
+    short gain[8];                      // 0x40 1.7
+} CLIPSTATE;
+
+CHECK_OFFSET(CLIPSTATE, low, 0x20);
+CHECK_SIZE(CLIPSTATE, 0x50);
+
 struct SNDMIXVOICE {
     char status;                        // 0x00 [O]; [U] the views' state / active byte
     signed char gainchanged;            // 0x01 [O]; [U] SNDMIX_setdrygain / setwetgain set it, MIX_play clears it
@@ -634,12 +647,13 @@ struct SNDMIXVOICE {
                                         //      level, MIX_stop scales the remaining gains by it
     SFILTERNODE* filterhead;            // 0x40 [O]; [U] the voice's filter list (SFILTER_add / remove take
                                         //      &filterhead); MIX_sethighpass links phps into it
-    void* unpackgetframe;               // 0x44 [O] (`int (*unpackgetframe)()`); [U] MIX_playinit stores what the init
+    int (*unpackgetframe)(void* pstate); // 0x44 [O]; [U] MIX_playinit stores what the init
                                         //      returned
     void* pups;                         // 0x48 [O]; [U] MIX_playinit: the unpacker state
     TIMESTRETCHSTATE* ptss;             // 0x4C [O]; [U] MIX_playinit: the 6184-byte time stretcher
-    int unk_50;                         // 0x50 [R] MIX_playinit 0 (On Tour has RSFSTATE* prss here)
-    void* unk_54;                       // 0x54 [U] MIX_setClipFilter: the voice's 80-byte clipping filter node (priority 0x78)
+    struct RSFSTATE* prss;              // 0x50 [O]; [R] MIX_playinit 0; [U] MIX_setpitch: the resampler
+    CLIPSTATE* pclip;                   // 0x54 (name ours) [U] MIX_setClipFilter: the voice's 80-byte clipping filter
+                                        //      node (priority 0x78)
     LPFRCSTATE* plps;                   // 0x58 [O]; [R] MIX_playinit 0; [U] MIX_setlowpass (MIX_setlowpass): the 40-byte
                                         //      low-pass node
     HPFSTATE* phps;                     // 0x5C [O]; [R] MIX_playinit 0; [U] MIX_sethighpass: the 288-byte high-pass node
@@ -657,14 +671,14 @@ CHECK_OFFSET(SNDMIXVOICE, filterhead, 0x40);
 CHECK_OFFSET(SNDMIXVOICE, unpackgetframe, 0x44);
 CHECK_OFFSET(SNDMIXVOICE, pups, 0x48);
 CHECK_OFFSET(SNDMIXVOICE, ptss, 0x4C);
-CHECK_OFFSET(SNDMIXVOICE, unk_50, 0x50);
-CHECK_OFFSET(SNDMIXVOICE, unk_54, 0x54);
+CHECK_OFFSET(SNDMIXVOICE, prss, 0x50);
+CHECK_OFFSET(SNDMIXVOICE, pclip, 0x54);
 CHECK_OFFSET(SNDMIXVOICE, plps, 0x58);
 CHECK_OFFSET(SNDMIXVOICE, phps, 0x5C);
 CHECK_SIZE(SNDMIXVOICE, 0x60);
 
 // SNDMIXSTATE, retail PS2 version (0x1E4; On Tour 0x200): the software mixer's state, sndmix [O] (On Tour `SNDMIXSTATE
-// sndmix`, smixer.c / sinit16.c / sfxrevc.c; retail D_00515B40, and D_00515D1C = smv). [O] member names and order;
+// sndmix`, smixer.c / sinit16.c / sfxrevc.c; retail sndmix, and D_00515D1C = smv). [O] member names and order;
 // retail has no pinterleavebuf, its unpacker tables are [6][3] instead of [3][7] and stoppedvoiceaccwet is one float in
 // place (On Tour a float*), which is exactly On Tour's 0x200 less 0x1C, so every member from punalignedtempbuf on sits
 // lower than On Tour's. [R] MIX_create (On Tour smixer.c: copies the MIXCONFIG to mc, takes two 0x2058-byte temp buffers
@@ -676,12 +690,12 @@ struct SNDMIXSTATE {
     struct MIXCONFIG mc;                // 0x000 [O]; [R] MIX_create copies its argument (0xC bytes)
     unsigned short outputframeincr;     // 0x00C [O]; [U] the per-slice output frame step (view H_8968::add)
     unsigned char resamplequality;      // 0x00E [O]; [U] sB40::f0E
-    signed char unk_0F[1];              // 0x00F [U] MIX_create clears it; the effect send is on while it is set
+    signed char wetbuson[1];            // 0x00F [U] MIX_create clears it; the effect send is on while it is set
                                         //       (MIX_startSoftwareFx sets it, view G_C630::fF); On Tour has a pad byte here
     void (*fxadd)(int);                 // 0x010 [O]; [U] MIX_startSoftwareFx installs the reverb's output hook
                                         //       (SNDMIXI_runFx); MIX_audioslice calls it when set
     int* wetbusactive;                  // 0x014 [O]; [U] sB40::f14
-    void (*filterunpackinit[6][3])(SNDMIXVOICE*, UNPACKINITPARAMS*); // 0x018 [O] ([3][7] there); [R]
+    void (*filterunpackinit[6][3])(void* pstate, UNPACKINITPARAMS*); // 0x018 [O] ([3][7] there); [R]
                                         //       MIXI_initunpack16 / initunpackxa / initunpackmt fill their rows;
                                         //       [U] MIX_playinit calls one with UNPACKINITPARAMS (view G_8158)
     int filterunpacksize[6][3];         // 0x060 [O] ([3][7] there); [R] the same init functions; [U] the node size
@@ -705,7 +719,7 @@ struct SNDMIXSTATE {
 CHECK_OFFSET(SNDMIXSTATE, mc, 0x000);
 CHECK_OFFSET(SNDMIXSTATE, outputframeincr, 0x00C);
 CHECK_OFFSET(SNDMIXSTATE, resamplequality, 0x00E);
-CHECK_OFFSET(SNDMIXSTATE, unk_0F, 0x00F);
+CHECK_OFFSET(SNDMIXSTATE, wetbuson, 0x00F);
 CHECK_OFFSET(SNDMIXSTATE, fxadd, 0x010);
 CHECK_OFFSET(SNDMIXSTATE, wetbusactive, 0x014);
 CHECK_OFFSET(SNDMIXSTATE, filterunpackinit, 0x018);
@@ -728,36 +742,91 @@ extern struct SNDMIXSTATE sndmix; // 0x00515B40: the software mixer's state [O] 
 #ifdef __cplusplus
 extern "C" {
 #endif
-int SFILTER_ft16(struct FT16STATE* self, int n, float* src, short* dst);
+int SFILTER_timestretch(void* pstate, int frames, void* psrc, void* pdst, int requester);
 int SFILTER_timestretchinit(struct TIMESTRETCHSTATE* node, unsigned char* header, int voice);
-int SFILTER_unpackfgetframe(struct UNPACKFSTATE* node);
-int SFILTER_unpackgetframemtf(struct UNPACKMTFSTATE* node);
-int SFILTER_unpackgetframemtlf(struct UNPACKMTLFSTATE* node);
-int SFILTER_unpackgetframexaf(struct UNPACKXAFSTATE* node);
-int SFILTER_unpackgetframexalf(struct UNPACKXALFSTATE* node);
-int SFILTER_unpacklf(struct UNPACKLFSTATE* self, int n, int srcBuffer, int* dst);
-int SFILTER_unpacklfgetframe(struct UNPACKLFSTATE* node);
-int SFILTER_unpackmtf(struct UNPACKMTFSTATE* node, int count, int srcBuffer, int* buffer);
-int SFILTER_unpackmtlf(struct UNPACKMTLFSTATE* node, int count, int srcBuffer, float* buffer);
-int SFILTER_unpackpf(char* vvnode, int n, int srcBuffer, int* buf);
-int SFILTER_unpackxaf(struct UNPACKXAFSTATE* node, int count, int srcBuffer, int buffer);
-int SFILTER_unpackxalf(struct UNPACKXALFSTATE* node, int n, int srcBuffer, int* buf);
 int stretchframesneeded(struct TIMESTRETCHSTATE* stretchState, int n);
-int transferframes(struct TIMESTRETCHSTATE* stretcher, int* remaining, int* outCursor);
+int transferframes(struct TIMESTRETCHSTATE* stretcher, int* remaining, float** outCursor);
 void calcFIRCoeffs(struct SNDFIRSTATE* firState, int type);
-void SFILTER_add(char** head, struct SFILTERNODE* node);
-void SFILTER_echorestore(struct ECHOSTATE* effect);
+int SFILTER_connect(struct SFILTERNODE* source, struct SFILTERNODE* dest, int outSlot, int inSlot);
+void SFILTER_add(struct SFILTERNODE** head, struct SFILTERNODE* node);
+void SFILTER_remove(struct SFILTERNODE** head, struct SFILTERNODE* node);
+void SFILTER_echorestore(void* pstate);
 void SFILTER_ft16init(struct FT16STATE* node);
-void SFILTER_initClip(void (**node)(void));
+int SFILTER_clip(void* pstate, int frames, void* psrc, void* pdst, int requester);
+void SFILTER_initClip(struct CLIPSTATE* filter);
 void SFILTER_initSOURCE(struct SRCSTATE* effect, float* buffer);
-void SFILTER_mixerrestore(struct MIXERSTATE* node);
-void SFILTER_rsfinit(struct RSFSTATE* self);
+void SFILTER_mixerrestore(void* pstate);
+void SFILTER_splitrestore(void* pstate);
+void SFILTER_rsfinit(struct RSFSTATE* self, int cputypes, int highquality);
 void SFILTER_rsfsetpitch(struct RSFSTATE* node, int value);
 void SFILTER_runResonator(void* sv, int n, float* in, float* out);
-void SFILTER_setClipLevel(struct P* filter, int x);
+void SFILTER_setClipLevel(struct CLIPSTATE* filter, int level);
 void SFILTER_timestretchsetratio(struct TIMESTRETCHSTATE* stretcher, int timeMult);
-void SFILTER_unpackxafrestore(struct UNPACKXAFSTATE* node);
-void SFILTER_unpackxalfrestore(struct UNPACKXALFSTATE* node);
+
+// The filters. modify: rates and frequencies come 24.8.
+int SFILTER_createAMPLF(struct AMPLFSTATE* node);
+int SFILTER_createBPFFIR8(struct BPFSTATE* self);
+int SFILTER_createECHO(struct ECHOSTATE* effect);
+int SFILTER_createHPFFIR8(struct HPFSTATE* self);
+int SFILTER_createLPFFIR8(struct LPFSTATE* self);
+int SFILTER_createLPFRC(struct LPFRCSTATE* node);
+int SFILTER_createMIX(struct MIXERSTATE* node);
+int SFILTER_createRESON(struct RESONSTATE* effect);
+int SFILTER_createSOURCE(struct SRCSTATE* effect);
+int SFILTER_createSPLIT(struct SPLITSTATE* self);
+void SFILTER_modifyAMPLF(struct AMPLFSTATE* node, int* params);
+void SFILTER_modifyBPFFIR8(struct BPFSTATE* self, int* params);
+void SFILTER_modifyECHO(struct ECHOSTATE* effect, int* params);
+void SFILTER_modifyHPFFIR8(struct HPFSTATE* self, int* params);
+void SFILTER_modifyLPFFIR8(struct LPFSTATE* self, int* params);
+void SFILTER_modifyLPFRC(struct LPFRCSTATE* node, int* params);
+void SFILTER_modifyRESON(struct RESONSTATE* effect, int* params);
+
+// The filters' process functions (SFILTERNODE::filterfn).
+int SFILTER_unpackmtf(void* pstate, int frames, void* psrc, void* pdst, int requester);
+int SFILTER_unpackmtlf(void* pstate, int frames, void* psrc, void* pdst, int requester);
+int SFILTER_unpackmtpf(void* pstate, int frames, void* psrc, void* pdst, int requester);
+int SFILTER_unpackf(void* pstate, int frames, void* psrc, void* pdst, int requester);
+int SFILTER_unpacklf(void* pstate, int frames, void* psrc, void* pdst, int requester);
+int SFILTER_unpackxaf(void* pstate, int frames, void* psrc, void* pdst, int requester);
+int SFILTER_unpackxalf(void* pstate, int frames, void* psrc, void* pdst, int requester);
+int SFILTER_unpackxapf(void* pstate, int frames, void* psrc, void* pdst, int requester);
+int SFILTER_unpackpf(void* pstate, int frames, void* psrc, void* pdst, int requester);
+int SFILTER_ft16(void* pstate, int frames, void* psrc, void* pdst, int requester);
+int SFILTER_lpfRC(void* pstate, int frames, void* psrc, void* pdst, int requester);
+int SFILTER_hpfFIR8(void* pstate, int frames, void* psrc, void* pdst, int requester);
+int SFILTER_lpfFIR8(void* pstate, int frames, void* psrc, void* pdst, int requester);
+int SFILTER_bpfFIR8(void* pstate, int frames, void* psrc, void* pdst, int requester);
+int SFILTER_amplf(void* pstate, int frames, void* psrc, void* pdst, int requester);
+int SFILTER_mixer(void* pstate, int frames, void* psrc, void* pdst, int requester);
+int SFILTER_reson(void* pstate, int frames, void* psrc, void* pdst, int requester);
+int SFILTER_splitter(void* pstate, int frames, void* psrc, void* pdst, int requester);
+int SFILTER_src(void* pstate, int frames, void* psrc, void* pdst, int requester);
+int SFILTER_echo(void* pstate, int frames, void* psrc, void* pdst, int requester);
+
+// The unpackers' other functions (SNDMIXSTATE::filterunpackinit, UNPACKINITPARAMS::unpackgetframe,
+// SFILTERNODE::restorefn).
+void SFILTER_unpackmtfinit(void* pstate, struct UNPACKINITPARAMS* source);
+void SFILTER_unpackmtlfinit(void* pstate, struct UNPACKINITPARAMS* source);
+void SFILTER_unpackmtpfinit(void* pstate, struct UNPACKINITPARAMS* source);
+void SFILTER_unpackfinit(void* pstate, struct UNPACKINITPARAMS* source);
+void SFILTER_unpackpfinit(void* pstate, struct UNPACKINITPARAMS* source);
+void SFILTER_unpackxafinit(void* pstate, struct UNPACKINITPARAMS* source);
+void SFILTER_unpackxapfinit(void* pstate, struct UNPACKINITPARAMS* source);
+void SFILTER_unpacklfinit(void* pstate, struct UNPACKINITPARAMS* source);
+void SFILTER_unpackxalfinit(void* pstate, struct UNPACKINITPARAMS* source);
+int SFILTER_unpackgetframemtf(void* pstate);
+int SFILTER_unpackgetframemtlf(void* pstate);
+int SFILTER_unpackfgetframe(void* pstate);
+int SFILTER_unpacklfgetframe(void* pstate);
+int SFILTER_unpackgetframexaf(void* pstate);
+int SFILTER_unpackgetframexalf(void* pstate);
+void SFILTER_unpackmtfrestore(void* pstate);
+void SFILTER_unpackmtlfrestore(void* pstate);
+void SFILTER_unpackmtpfrestore(void* pstate);
+void SFILTER_unpackxafrestore(void* pstate);
+void SFILTER_unpackxalfrestore(void* pstate);
+void SFILTER_unpackxapfrestore(void* pstate);
 #ifdef __cplusplus
 }
 #endif

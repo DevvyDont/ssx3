@@ -7,15 +7,7 @@
 //100%
 INCLUDE_ASM("ealib/snd/smath", SNDI_rootof1plusx);
 #ifdef SKIP_ASM
-/**
- * Returns an 8-term series approximation of sqrt(1 + @p fparg0), good for small arguments.
- *
- * The terms are 1 + x/2 - x^2/8 + x^3/16 - 5x^4/128 ... built by multiplying each by -0.25, -0.5, -0.625, -0.7, -0.75
- * and -0.7857 times x. SFILTER_modifyRESON uses it for sqrt(1 - c^2).
- *
- * @param fparg0  x
- * @return about sqrt(1 + x)
- */
+// Returns an 8-term series approximation of sqrt(1 + fparg0), good for small arguments.
 float SNDI_rootof1plusx(float fparg0) {
     float temp_f0;
     float temp_f1;
@@ -37,13 +29,7 @@ float SNDI_rootof1plusx(float fparg0) {
 //100%
 INCLUDE_ASM("ealib/snd/smath", SNDI_findmult16);
 #ifdef SKIP_ASM
-/**
- * Returns a delay length in samples that is 16 times a prime: SNDI_findprime(rate, delay / 16) * 16.
- *
- * @param rate  the sample rate
- * @param delayMs  the delay in milliseconds
- * @return the length in samples, a multiple of 16
- */
+// Returns a delay length in samples that is 16 times a prime: SNDI_findprime(rate, delay / 16) * 16.
 int SNDI_findmult16(int rate, int delayMs) {
     return SNDI_findprime(rate, delayMs / 16) * 16;
 }
@@ -52,12 +38,7 @@ int SNDI_findmult16(int rate, int delayMs) {
 //100%
 INCLUDE_ASM("ealib/snd/smath", SNDI_cheapsqrt);
 #ifdef SKIP_ASM
-/**
- * Returns the integer square root of @p n (the largest i with i * i <= n), found by counting up from 0.
- *
- * @param n  a non-negative number
- * @return floor(sqrt(n))
- */
+// Returns the integer square root of n (the largest i with i * i <= n), found by counting up from 0.
 int SNDI_cheapsqrt(int n) {
     int i = 0, sq;
     for (;;) {
@@ -74,16 +55,7 @@ int SNDI_cheapsqrt(int n) {
 //100%
 INCLUDE_ASM("ealib/snd/smath", SNDI_findprime);
 #ifdef SKIP_ASM
-/**
- * Returns the smallest prime number of samples at least @p duration ms long at @p rate (at least 3).
- *
- * Converts to samples (duration * rate / 1000) and tests candidates by trial division up to SNDI_cheapsqrt's integer
- * square root + 1, stepping by 1 until one has no divisor.
- *
- * @param rate  the sample rate
- * @param duration  the length in milliseconds
- * @return the prime sample count
- */
+// Returns the smallest prime number of samples at least duration ms long at rate (at least 3).
 int SNDI_findprime(int rate, int duration) {
     int lim;
     int length;

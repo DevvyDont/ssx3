@@ -2,17 +2,12 @@
 #include "ealib/shape.h"
 #include "ealib/snd.h"
 
+// Matched in part in candidtheartist's (github.com/candidtheartist/ssx3) fork.
+
 //100%
 INCLUDE_ASM("ealib/snd/ssysserv", iSNDserveraddclient);
 #ifdef SKIP_ASM
-/**
- * Adds a function to the sound server's client list.
- *
- * Appends it to the table at +0x17C of sndgs (count +0x178), whose entries SNDSYS_service calls while the system
- * runs. No bounds check. SNDSTRMI_create registers the stream service this way.
- *
- * @param client  the client function
- */
+// Adds a function to the sound server's client list.
 void iSNDserveraddclient(void (*client)(void)) {
     sndgs.serverclient[sndgs.numserverclients] = client;
     sndgs.numserverclients = sndgs.numserverclients + 1;
@@ -22,24 +17,15 @@ void iSNDserveraddclient(void (*client)(void)) {
 //100%
 INCLUDE_ASM("ealib/snd/ssysserv", iSNDserverremoveclient);
 #ifdef SKIP_ASM
-typedef struct { char pad[0x178]; signed char n; char pad2[0x23]; int arr[1]; } S_6040;
-
-extern S_6040 sndgs_6040 __asm__("sndgs");
-/**
- * Removes a function from the sound server's client list (+0x17C of sndgs), closing the gap.
- *
- * Does nothing when it is not listed. Called by SNDSTRM_destroy.
- *
- * @param client  the client function
- */
-void iSNDserverremoveclient(int client) {
+// Removes a function from the sound server's client list, closing the gap.
+void iSNDserverremoveclient(void (*client)(void)) {
     int i;
 
-    for (i = 0; i < sndgs_6040.n; i++) {
-        if (sndgs_6040.arr[i] == client) {
-            sndgs_6040.n--;
-            while (i < sndgs_6040.n) {
-                sndgs_6040.arr[i] = sndgs_6040.arr[i + 1];
+    for (i = 0; i < sndgs.numserverclients; i++) {
+        if (sndgs.serverclient[i] == client) {
+            sndgs.numserverclients--;
+            while (i < sndgs.numserverclients) {
+                sndgs.serverclient[i] = sndgs.serverclient[i + 1];
                 i++;
             }
             return;
@@ -51,14 +37,7 @@ void iSNDserverremoveclient(int client) {
 //100%
 INCLUDE_ASM("ealib/snd/ssysserv", SNDSYS_service);
 #ifdef SKIP_ASM
-// From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-// When the flag at 0x174 is set, calls each callback in the list at 0x19C.
-/**
- * Runs the sound server's clients: while the system is started (+0x174 of sndgs), calls each function in the
- * client list (+0x17C, count +0x178).
- *
- * SNDREAL_systemtask calls it every frame and SNDPLATFORM_restore once more at shutdown.
- */
+// Runs the sound server's clients: while the system is started, calls each function in the client list.
 void SNDSYS_service(void) {
     int i;
     if (sndgs.installed) {
@@ -70,28 +49,11 @@ void SNDSYS_service(void) {
 //100%
 INCLUDE_ASM("ealib/snd/ssysserv", SNDI_validrendermode);
 #ifdef SKIP_ASM
-// From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-// Scans the mask table at 0x4E from *idx for an entry whose 0x71C/0xE0 bits
-// match the element's flags at 0x18; returns the matching bits (0 if none).
-struct G_6158 { char p[0x4C]; unsigned char n; char p1; unsigned short tbl[1]; };
-
-extern struct G_6158 sndgs_6158 __asm__("sndgs");
-/**
- * Finds the next render mode, from the list index on, that a sound can be played in.
- *
- * Walks the render-mode list (+0x4C count, +0x4E 16-bit modes of sndgs, built by System_Init). A mode fits when
- * its kind bits (mask 0x71C) overlap the sound's flags at +0x18 of the header (any kind when the sound names none), and
- * likewise its format bits (mask 0xE0); a mode with bit 0x80 only fits a one-channel sound (header byte +0x03). Leaves
- * the index past the mode it returns, or at the end. Called by SNDBANKI_playtimbre and SNDPKTPLAY_start.
- *
- * @param idx  in/out: the list index to start at
- * @param patchHeader  the sound's header (+0x03 channel count, +0x18 flags)
- * @return the fitting mode's matching bits, or 0 when none is left
- */
+// Finds the next render mode, from the list index on, that a sound can be played in.
 int SNDI_validrendermode(int *idx, struct SNDIPATCHHEADER *patchHeader) {
     int matchBits = 0;
-    while (*idx < sndgs_6158.n) {
-        int modeKindBits = sndgs_6158.tbl[*idx] & 0x71C;
+    while (*idx < sndgs.sso.set.numrendermodes) {
+        int modeKindBits = sndgs.sso.set.rendermode[*idx] & 0x71C;
         if (patchHeader->rendermode & 0x71C) {
             matchBits = patchHeader->rendermode & modeKindBits;
             if (matchBits != 0) goto ok;
@@ -101,7 +63,7 @@ int SNDI_validrendermode(int *idx, struct SNDIPATCHHEADER *patchHeader) {
         }
     ok:
         {
-            int modeFormatBits = sndgs_6158.tbl[*idx] & 0xE0;
+            int modeFormatBits = sndgs.sso.set.rendermode[*idx] & 0xE0;
             if (patchHeader->rendermode & 0xE0) {
                 int formatMatch = patchHeader->rendermode & modeFormatBits;
                 matchBits |= formatMatch;
@@ -122,13 +84,7 @@ int SNDI_validrendermode(int *idx, struct SNDIPATCHHEADER *patchHeader) {
 //100%
 INCLUDE_ASM("ealib/snd/ssysserv", SNDMEM_gethighwater);
 #ifdef SKIP_ASM
-/**
- * Returns the sound heap's high-water mark as a percentage: (size - lowest free mark) * 100 / size.
- *
- * Reads the heap state (D_0050AB1C: +0x08 size, +0x10 low mark). Called by SNDMEMI_restore.
- *
- * @return the most of the heap ever used, in percent
- */
+// Returns the sound heap's high-water mark as a percentage: (size - lowest free mark) * 100 / size.
 int SNDMEM_gethighwater(void) {
     int temp_3;
 

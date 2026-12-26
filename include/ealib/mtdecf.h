@@ -96,24 +96,35 @@ CHECK_OFFSET(CMTBLKDecf, mHasPCMData, 0xD60);
 CHECK_OFFSET(CMTBLKDecf, mCodecVersion, 0xD64);
 CHECK_SIZE(CMTBLKDecf, 0xD68);
 
+// A code of the excitation's bit stream.
+typedef struct UTALKCODE {
+    int next;                           // 0x0 the table for the code behind it
+    int bits;                           // 0x4
+    float val;                          // 0x8
+} UTALKCODE;
+
+extern unsigned char index_table[][256];        // [table][the next 8 bits]: the code
+extern UTALKCODE decode_table[];
+
 #ifdef __cplusplus
 extern "C" {
 #endif
-int CMTBLKDecf_Decode(struct CMTBLKDecf* decoder, char** dstBuf, int max);
+int CMTBLKDecf_Decode(struct CMTBLKDecf* decoder, float** dstBuf, int max);
+void* CMTBLKDecf_operator_new(int size);
+void CMTBLKDecf_operator_delete(void* decoder);
+void readsamples(struct UTALKSTATE_CODA* state, int flag, float* out, int stride);
+void reftolpc(float* coeffs, float* out);
+void filter(struct UTALKSTATE_CODA* utkState, int sampleIndex, int blockCount);
 int CMTBLKDecf_Feed(struct CMTBLKDecf* decoder, unsigned char* data, int byteSize, int sampleCount);
 int getbits(struct UTALKSTATE_CODA* bitReader, int n);
 struct MTFSTATE CMTBLKDecf_GetState(struct CMTBLKDecf* self);
-void CMTBLKDecf_initmut(char* decoder, unsigned char* data, char* stateMem, int wholeInit);
+void CMTBLKDecf_initmut(struct CMTBLKDecf* decoder, unsigned char* data, struct UTALKSTATE_CODA* state, int wholeInit);
 void CMTBLKDecf_SetCodecVersion(struct CMTBLKDecf* decoder, int codecVersion);
-void CMTBLKDecf_SetState(struct CMTBLKDecf* decoder, struct MTFSTATE* snapshot);
+void CMTBLKDecf_SetState(struct CMTBLKDecf* decoder, struct MTFSTATE* snapshot, int unused);
 void decodemut(struct UTALKSTATE_CODA* ctx);
 void discardbits(struct UTALKSTATE_CODA* reader, int k);
 void* CMTBLKDecf_CMTBLKDecf(struct CMTBLKDecf* decoder);
 #ifdef __cplusplus
 }
 #endif
-#ifdef __cplusplus
-int CMTBLKDecf_operator_new(int size);
-#endif
-
 #endif /* EALIB_MTDECF_H */

@@ -6,40 +6,24 @@
 #include "ealib/ealib.h"
 #include "ealib/refpack.h"
 
-#ifdef SKIP_ASM
-float SNDI_sin(float x);
-float SNDI_cos(float x);
-extern void Util_MemCpy(void *, void *, int);
-extern void SNDMEMI_free(void *address);
-void reftolpc(char *a_, void *out_);
-void filter(UTALKSTATE_CODA* utkState, int sampleIndex, int blockCount);
-void calcFIRCoeffs(SNDFIRSTATE *firState, int type);
-void SNDI_fir8init(SNDFIRSTATE* firState);
-void SNDI_fir8(SNDFIRSTATE* filter, int n, float *src, float *dst);
-#endif
+#define PI 3.1415927f
+
+// Matched in part in candidtheartist's (github.com/candidtheartist/ssx3) fork.
 
 //100%
 INCLUDE_ASM("ealib/snd/sfeffects", SFILTER_lpfFIR8);
 #ifdef SKIP_ASM
-/**
- * Filter-graph callback of the low-pass FIR node: pulls @p count frames from its input node and low-passes them.
- *
- * The input node (+0x8) is called through its first word as (node, count, dst, src, requester +0x1A), which writes into
- * @p src; when there is no input node, or it returned more than 0, SNDI_fir8 filters @p count frames from
- * @p src to @p dst with the node's FIR state (+0x20). Quirk: unlike SFILTER_bpfFIR8 and SFILTER_hpfFIR8 it filters and
- * returns the full @p count even when the input produced fewer frames (but more than 0). Installed by SFILTER_createLPFFIR8.
- *
- * @param node  the low-pass filter node
- * @param count  the number of frames wanted
- * @param src  the buffer the input fills
- * @param dst  the output buffer
- * @return @p count, or the input's result when it is 0 or less
- */
-int SFILTER_lpfFIR8(LPFSTATE* node, int count, float *src, float *dst) {
+// Filter-graph callback of the low-pass FIR node: pulls count frames from its input node and low-passes them. Quirk:
+// unlike SFILTER_bpfFIR8 and SFILTER_hpfFIR8 it filters and returns the full count even when the input produced fewer
+// frames (but more than 0).
+int SFILTER_lpfFIR8(void *pstate, int count, void *psrc, void *pdst, int requester) {
+    LPFSTATE*node = pstate;
+    float *src = psrc;
+    float *dst = pdst;
     SFILTERNODE *input = node->sfn.pfnnext;
     int result;
     if (input == 0 || (result = input->filterfn(input, count, dst, src, node->sfn.requester), result > 0)) {
-        SNDI_fir8((SNDFIRSTATE*)(&node->fir), count, src, dst);
+        SNDI_fir8(&node->fir, count, src, dst);
         result = count;
     }
     return result;
@@ -49,19 +33,9 @@ int SFILTER_lpfFIR8(LPFSTATE* node, int count, float *src, float *dst) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/snd/sfeffects", SFILTER_createLPFFIR8);
 #ifdef SKIP_ASM
-extern int SFILTER_lpfFIR8_x(void *, int, void *, void *, int) __asm__("SFILTER_lpfFIR8");
-
-/**
- * Initialises a low-pass FIR filter node: installs SFILTER_lpfFIR8 as its filter function and resets it.
- *
- * Clears the restore function, the four links and the clean flag, then resets the FIR state with SNDI_fir8init.
- * SNDMIXI_buildFxGraph calls it for effect type 2, followed by SFILTER_modifyLPFFIR8.
- *
- * @param self  the node
- * @return 0
- */
+// Initialises a low-pass FIR filter node: installs SFILTER_lpfFIR8 as its filter function and resets it.
 int SFILTER_createLPFFIR8(LPFSTATE *self) {
-    self->sfn.filterfn = SFILTER_lpfFIR8_x;
+    self->sfn.filterfn = SFILTER_lpfFIR8;
     self->sfn.pfnnext = 0;
     self->sfn.pfnnext2 = 0;
     self->sfn.pfnprev1 = 0;
@@ -76,16 +50,7 @@ int SFILTER_createLPFFIR8(LPFSTATE *self) {
 //100%
 INCLUDE_ASM("ealib/snd/sfeffects", SFILTER_modifyLPFFIR8);
 #ifdef SKIP_ASM
-// From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-/**
- * Sets a low-pass FIR node's cutoff from fixed-point parameters and recomputes its coefficients.
- *
- * The cutoff (+0x118, the FIR state's high cutoff) becomes 2 * (params[0] >> 8) / (params[1] >> 8), the cutoff
- * frequency over the sample rate (SNDMIXI_buildFxGraph passes freq << 8 and rate << 8); then calcFIRCoeffs recomputes the
- * state at +0x20 as a low-pass (type 2).
- *
- * @param params  [0] cutoff frequency << 8, [1] sample rate << 8
- */
+// Sets a low-pass FIR node's cutoff from fixed-point parameters and recomputes its coefficients.
 void SFILTER_modifyLPFFIR8(LPFSTATE* self, int *params) {
     self->fir.cutHigh = ((float)(params[0] >> 8) * 2.0f) / (float)(params[1] >> 8);
     calcFIRCoeffs(&self->fir, 2);
@@ -97,20 +62,11 @@ INCLUDE_ASM("ealib/snd/sfeffects", SFILTER_bpfFIR8);
 #ifdef SKIP_ASM
 // Identical copy of SFILTER_hpfFIR8.
 
-/**
- * Filter-graph callback of the band-pass FIR node: pulls up to @p count frames from its input node and filters them.
- *
- * The input node (+0x8) is called as (node, count, dst, src, requester +0x1A) and fills @p src; its result (or
- * @p count without an input) is how many frames SNDI_fir8 filters into @p dst. A byte-for-byte copy of
- * SFILTER_hpfFIR8. Installed by SFILTER_createBPFFIR8.
- *
- * @param node  the band-pass filter node
- * @param count  the number of frames wanted
- * @param src  the buffer the input fills
- * @param dst  the output buffer
- * @return the frames produced, or the input's result when it is 0 or less
- */
-int SFILTER_bpfFIR8(BPFSTATE* node, int count, float *src, float *dst) {
+// Filter-graph callback of the band-pass FIR node: pulls up to count frames from its input node and filters them.
+int SFILTER_bpfFIR8(void *pstate, int count, void *psrc, void *pdst, int requester) {
+    BPFSTATE*node = pstate;
+    float *src = psrc;
+    float *dst = pdst;
     SFILTERNODE *input;
     int n;
     input = node->sfn.pfnnext;
@@ -130,19 +86,9 @@ int SFILTER_bpfFIR8(BPFSTATE* node, int count, float *src, float *dst) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/snd/sfeffects", SFILTER_createBPFFIR8);
 #ifdef SKIP_ASM
-extern int SFILTER_bpfFIR8_x(void *, int, void *, void *, int) __asm__("SFILTER_bpfFIR8");
-
-/**
- * Initialises a band-pass FIR filter node: installs SFILTER_bpfFIR8 as its filter function and resets it.
- *
- * Clears the restore function, the links and the clean flag, then resets the FIR state with SNDI_fir8init.
- * SNDMIXI_buildFxGraph calls it for effect type 4, followed by SFILTER_modifyBPFFIR8.
- *
- * @param self  the node
- * @return 0
- */
+// Initialises a band-pass FIR filter node: installs SFILTER_bpfFIR8 as its filter function and resets it.
 int SFILTER_createBPFFIR8(BPFSTATE *self) {
-    self->sfn.filterfn = SFILTER_bpfFIR8_x;
+    self->sfn.filterfn = SFILTER_bpfFIR8;
     self->sfn.pfnnext = 0;
     self->sfn.pfnnext2 = 0;
     self->sfn.pfnprev1 = 0;
@@ -157,16 +103,7 @@ int SFILTER_createBPFFIR8(BPFSTATE *self) {
 //100%
 INCLUDE_ASM("ealib/snd/sfeffects", SFILTER_modifyBPFFIR8);
 #ifdef SKIP_ASM
-// From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-/**
- * Sets a band-pass FIR node's two cutoffs from fixed-point parameters and recomputes its coefficients.
- *
- * Low cutoff (+0x114) = (params[0] >> 7) / (params[2] >> 8) and high cutoff (+0x118) = (params[1] >> 7) / (params[2] >>
- * 8), i.e. twice each frequency over the sample rate; then calcFIRCoeffs recomputes the state at +0x20 as a band-pass
- * (type 4).
- *
- * @param params  [0] low frequency << 8, [1] high frequency << 8, [2] sample rate << 8
- */
+// Sets a band-pass FIR node's two cutoffs from fixed-point parameters and recomputes its coefficients.
 void SFILTER_modifyBPFFIR8(BPFSTATE* self, int *params) {
     float x = (float)(params[0] >> 7), y = (float)(params[1] >> 7), divisor = (float)(params[2] >> 8);
     self->fir.cutLow = x / divisor;
@@ -178,23 +115,14 @@ void SFILTER_modifyBPFFIR8(BPFSTATE* self, int *params) {
 //100%
 INCLUDE_ASM("ealib/snd/sfeffects", SFILTER_amplf);
 #ifdef SKIP_ASM
-int SFILTER_amplf_C(struct AMPLFSTATE *self, int n, float *src, float *dst) __asm__("SFILTER_amplf");
-/**
- * Filter-graph callback of the gain node: pulls @p n frames from its input node and scales them by the node's gain.
- *
- * The input node (+0x8) is called as (node, n, dst, src, requester +0x1A) and fills @p src; a result of 0 or less is
- * returned as is. Then a VU0 loop writes dst[k] = src[k] * gain (+0x1C), 16 floats per pass. Quirk: it scales the full
- * @p n even when the input produced fewer frames, and @p n must be a multiple of 16. Installed by SFILTER_createAMPLF.
- *
- * @param n  the number of frames
- * @param src  the buffer the input fills
- * @param dst  the output buffer
- * @return @p n, or the input's result when it is 0 or less
- */
+// Filter-graph callback of the gain node: pulls n frames from its input node and scales them by the node's gain.
 // PORT: hand-written VU0 loop (trapping add/addi have no gcc 2.95 pattern; the block moves its operands into fixed
 // $4/$6/$7 and the scale through $2 itself): dst[k] = src[k] * self->f1C over n floats, 16 per pass. A port replaces it
 // with the C loop.
-int SFILTER_amplf_C(struct AMPLFSTATE *self, int n, float *src, float *dst) {
+int SFILTER_amplf(void *pstate, int n, void *psrc, void *pdst, int requester) {
+    struct AMPLFSTATE *self = pstate;
+    float *src = psrc;
+    float *dst = pdst;
     if (self->sfn.pfnnext) {
         int inputResult = self->sfn.pfnnext->filterfn(self->sfn.pfnnext, n, dst, src, self->sfn.requester);
         if (inputResult <= 0) return inputResult;
@@ -250,26 +178,16 @@ int SFILTER_amplf_C(struct AMPLFSTATE *self, int n, float *src, float *dst) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/snd/sfeffects", SFILTER_createAMPLF);
 #ifdef SKIP_ASM
-extern void SFILTER_amplf();
-
-/**
- * Initialises a gain filter node: installs SFILTER_amplf as its filter function, clears the links and the gain.
- *
- * Clears the restore function (+0x4), the links (+0x8..+0x14), the clean flag (+0x1B) and the gain (+0x1C).
- * SNDMIXI_buildFxGraph calls it for effect type 6, followed by SFILTER_modifyAMPLF.
- *
- * @param node  the node
- * @return 0
- */
+// Initialises a gain filter node: installs SFILTER_amplf as its filter function, clears the links and the gain.
 int SFILTER_createAMPLF(AMPLFSTATE* node) {
     node->sfn.pfnnext = 0;
-    (*(void (**)())&node->sfn) = SFILTER_amplf;
+    node->sfn.filterfn = SFILTER_amplf;
     node->sfn.pfnnext2 = 0;
     node->sfn.pfnprev1 = 0;
     node->sfn.pfnprev2 = 0;
-    (node->sfn.clean) = 0;
+    node->sfn.clean = 0;
     node->sfn.restorefn = 0;
-    (*(int*)&node->gain) = 0;
+    node->gain = 0;
     return 0;
 }
 #endif
@@ -277,51 +195,31 @@ int SFILTER_createAMPLF(AMPLFSTATE* node) {
 //100%
 INCLUDE_ASM("ealib/snd/sfeffects", SFILTER_modifyAMPLF);
 #ifdef SKIP_ASM
-/**
- * Sets a gain filter node's gain (+0x1C) to params[0] / 256.
- *
- * @param node  the gain node
- * @param params  [0] the gain in 24.8 fixed point
- */
+// Sets a gain filter node's gain to params[0] / 256.
 void SFILTER_modifyAMPLF(AMPLFSTATE* node, int *params) {
-    node->gain = (float) ((float) *params * 0.00390625f);
+    node->gain = (float)*params * (1.0f / 256.0f);
 }
 #endif
 
 //100%
 INCLUDE_ASM("ealib/snd/sfeffects", SFILTER_mixer);
 #ifdef SKIP_ASM
-extern void ff_F178(void *) __asm__("SNDMEMI_free");
-extern void *fa_F178(int) __asm__("SNDMEMI_alloc");
-int SFILTER_mixer_C(struct MIXERSTATE *self, int n, void *srcBuf, float *dstBuf) __asm__("SFILTER_mixer");
-/**
- * Filter-graph callback of the mixer node: sums its two input nodes into @p dstBuf.
- *
- * First grows the scratch buffer (+0x1C, capacity +0x20 frames) to @p n floats (SNDMEMI_free, SNDMEMI_alloc). The first
- * input (+0x8) is called with requester 1 and writes @p n frames into @p dstBuf; the second (+0xC) with requester 2 into
- * the scratch buffer; a result of 0 or less from either is returned at once. A VU0 loop then adds the scratch buffer
- * into @p dstBuf, 16 floats per pass. Installed by SFILTER_createMIX; SFILTER_mixerrestore frees the buffer.
- *
- * @param n  the number of frames
- * @param srcBuf  the source buffer, passed through to both inputs
- * @param dstBuf  the output buffer
- * @return @p n, or an input's result when it is 0 or less
- */
+// Filter-graph callback of the mixer node: sums its two input nodes into dstBuf.
 // PORT: hand-written VU0 loop (trapping add/addi have no gcc 2.95 pattern; the block moves its operands into fixed
 // $4/$5/$6 itself): a3[k] += self->f1C[k] over n floats, 16 per pass. A port replaces it with the C loop.
-int SFILTER_mixer_C(struct MIXERSTATE *self, int n, void *srcBuf, float *dstBuf) {
+int SFILTER_mixer(void *pstate, int n, void *psrc, void *pdst, int requester) {
+    struct MIXERSTATE *self = pstate;
     int inputResult;
     if (self->tempbufframes < n) {
-        if (((void*)self->ptempbuf)) ff_F178(((void*)self->ptempbuf));
+        if (self->ptempbuf) SNDMEMI_free(self->ptempbuf);
         self->tempbufframes = n;
-        (self->ptempbuf) = fa_F178(n << 2);
+        self->ptempbuf = SNDMEMI_alloc(n << 2);
     }
-    inputResult = self->sfn.pfnnext->filterfn(self->sfn.pfnnext, n, srcBuf, dstBuf, 1);
+    inputResult = self->sfn.pfnnext->filterfn(self->sfn.pfnnext, n, psrc, pdst, 1);
     if (inputResult <= 0) return inputResult;
-    inputResult = self->sfn.pfnnext2->filterfn(self->sfn.pfnnext2, n, srcBuf, self->ptempbuf, 2);
+    inputResult = self->sfn.pfnnext2->filterfn(self->sfn.pfnnext2, n, psrc, self->ptempbuf, 2);
     if (inputResult <= 0) return inputResult;
     {
-            // PORT: PS2-only VU0 hand-written loop (add a scratch buffer into the destination, 4x4 floats per step).
 #if EE_INLINE_ASM
             __asm__ volatile(
                 ".set push\n\t"
@@ -353,12 +251,12 @@ int SFILTER_mixer_C(struct MIXERSTATE *self, int n, void *srcBuf, float *dstBuf)
                 "bne $4, $5, 1b\n\t"
                 "addi $6, $6, 0x40\n\t"
                 ".set pop\n"
-                : : "r"(n), "r"(((void*)self->ptempbuf)), "r"(dstBuf)
+                : : "r"(n), "r"(self->ptempbuf), "r"(pdst)
                 : "$4", "$5", "$6", "memory");
 #else
             const float *scratch = self->ptempbuf;
             const float *end = scratch + n;
-            float *out = dstBuf;
+            float *out = pdst;
 
             do {
                 int k;
@@ -376,17 +274,12 @@ int SFILTER_mixer_C(struct MIXERSTATE *self, int n, void *srcBuf, float *dstBuf)
 //100%
 INCLUDE_ASM("ealib/snd/sfeffects", SFILTER_mixerrestore);
 #ifdef SKIP_ASM
-/**
- * Frees a mixer node's scratch buffer (+0x1C) with SNDMEMI_free, if it has one. The node's restore function.
- *
- * Quirk: the pointer and its capacity (+0x20) are not cleared.
- *
- * @param node  the mixer node
- */
-void SFILTER_mixerrestore(MIXERSTATE* node) {
+// Frees a mixer node's scratch buffer with SNDMEMI_free, if it has one.
+void SFILTER_mixerrestore(void *pstate) {
+    MIXERSTATE *node = pstate;
     float *buffer;
 
-    buffer = ((MIXERSTATE *)node)->ptempbuf;
+    buffer = node->ptempbuf;
     if (buffer != 0) {
         SNDMEMI_free(buffer);
     }
@@ -396,20 +289,11 @@ void SFILTER_mixerrestore(MIXERSTATE* node) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/snd/sfeffects", SFILTER_createMIX);
 #ifdef SKIP_ASM
-void SFILTER_mixer_F2C0(void) __asm__("SFILTER_mixer");
-
-/**
- * Initialises a mixer filter node: installs SFILTER_mixer as its filter and SFILTER_mixerrestore as its restore function.
- *
- * Clears the links (+0x8..+0x14), the clean flag (+0x1B), the scratch buffer (+0x1C) and its capacity (+0x20).
- * SNDMIXI_buildFxGraph calls it for effect type 8.
- *
- * @param node  the node
- * @return 0
- */
+// Initialises a mixer filter node: installs SFILTER_mixer as its filter and SFILTER_mixerrestore as its restore
+// function.
 int SFILTER_createMIX(MIXERSTATE* node) {
-    node->sfn.restorefn = (void (*)(void*))SFILTER_mixerrestore;
-    *(void (**)(void))&node->sfn = SFILTER_mixer_F2C0;
+    node->sfn.restorefn = SFILTER_mixerrestore;
+    node->sfn.filterfn = SFILTER_mixer;
     node->sfn.pfnnext = 0;
     node->sfn.pfnnext2 = 0;
     node->sfn.pfnprev1 = 0;
@@ -424,31 +308,21 @@ int SFILTER_createMIX(MIXERSTATE* node) {
 //100%
 INCLUDE_ASM("ealib/snd/sfeffects", SFILTER_runResonator);
 #ifdef SKIP_ASM
-/**
- * Runs a two-pole resonator over @p n float samples, or copies them through when its parameters are out of range.
- *
- * Active when the bandwidth (+0x24) is below 2 * rate / pi and the centre frequency (+0x20) is above 0 and below rate /
- * 2 (rate: +0x1C). Then y = a0 * (x + 1e-20) + 2 * r * cos(theta) * y1 - r * r * y2 with gain a0 (+0x30), pole radius r
- * (+0x28), cos(theta) (+0x2C) and the last two outputs y1 (+0x38) and y2 (+0x3C), which it updates; the 1e-20 keeps
- * denormals away. Called by SFILTER_reson.
- *
- * @param sv  the resonator state
- * @param n  the number of samples
- * @param in  the input floats
- * @param out  the output floats
- */
+// Runs a two-pole resonator over n float samples, or copies them through when its parameters are out of range.
 void SFILTER_runResonator(void *sv, int n, float *in, float *out) {
     struct RESONSTATE *resonState = (struct RESONSTATE *)sv;
     int sampleRate = resonState->samplerate;
     float t, radius, scaledIn, sample;
-    if (resonState->bw < (2.0f * (float)sampleRate) / 3.1415927f && (t = resonState->resonfreq, t > 0.0f) && t < (float)(sampleRate >> 1)) {
+    if (resonState->bw < (2.0f * (float)sampleRate) / PI && (t = resonState->resonfreq, t > 0.0f)
+        && t < (float)(sampleRate >> 1)) {
         if (n > 0) {
             do {
                 radius = resonState->r;
                 n -= 1;
                 scaledIn = resonState->a0 * (*in + 1e-20f);
                 in += 1;
-                *out = (scaledIn + (2.0f * radius * resonState->costheta * resonState->ynminus1)) - (radius * radius * resonState->ynminus2);
+                *out = (scaledIn + (2.0f * radius * resonState->costheta * resonState->ynminus1))
+                       - (radius * radius * resonState->ynminus2);
                 resonState->ynminus2 = resonState->ynminus1;
                 t = *out;
                 out += 1;
@@ -470,24 +344,16 @@ void SFILTER_runResonator(void *sv, int n, float *in, float *out) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/snd/sfeffects", SFILTER_reson);
 #ifdef SKIP_ASM
-/**
- * Filter-graph callback of the resonator node: pulls up to @p count frames from its input node and resonates them.
- *
- * The input node (+0x8) is called as (node, count, arg3, arg2, requester +0x1A) and fills @p srcBuf; its result (or
- * @p count without an input) is how many frames SFILTER_runResonator processes into @p dstBuf. Installed by SFILTER_createRESON.
- *
- * @param node  the resonator node
- * @param count  the number of frames wanted
- * @param srcBuf  the buffer the input fills
- * @param dstBuf  the output buffer
- * @return the frames produced, or the input's result when it is 0 or less
- */
-int SFILTER_reson(RESONSTATE* node, int count, float *srcBuf, float *dstBuf) {
-    int (**obj)(void *, int, float *, float *, int);
+// Filter-graph callback of the resonator node: pulls up to count frames from its input node and resonates them.
+int SFILTER_reson(void *pstate, int count, void *psrc, void *pdst, int requester) {
+    RESONSTATE*node = pstate;
+    float *srcBuf = psrc;
+    float *dstBuf = pdst;
+    SFILTERNODE *input;
     int n;
-    obj = (int (**)(void *, int, float *, float *, int))((RESONSTATE *)node)->sfn.pfnnext;
-    if (obj != 0) {
-        n = (*obj)(obj, count, dstBuf, srcBuf, ((RESONSTATE *)node)->sfn.requester);
+    input = node->sfn.pfnnext;
+    if (input != 0) {
+        n = input->filterfn(input, count, dstBuf, srcBuf, node->sfn.requester);
         if (n <= 0) {
             return n;
         }
@@ -502,20 +368,10 @@ int SFILTER_reson(RESONSTATE* node, int count, float *srcBuf, float *dstBuf) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/snd/sfeffects", SFILTER_createRESON);
 #ifdef SKIP_ASM
-void SFILTER_reson_F498(void) __asm__("SFILTER_reson");
-
-/**
- * Initialises a resonator filter node: installs SFILTER_reson as its filter function and clears its history.
- *
- * Clears the restore function (+0x4), the links (+0x8..+0x14), the clean flag (+0x1B), the input sample (+0x34) and the
- * two previous outputs (+0x38, +0x3C). SNDMIXI_buildFxGraph calls it for effect type 5, followed by SFILTER_modifyRESON.
- *
- * @param effect  the node
- * @return 0
- */
+// Initialises a resonator filter node: installs SFILTER_reson as its filter function and clears its history.
 int SFILTER_createRESON(RESONSTATE* effect) {
     effect->sfn.pfnnext = 0;
-    *(void (**)(void))&effect->sfn = SFILTER_reson_F498;
+    effect->sfn.filterfn = SFILTER_reson;
     effect->sfn.pfnnext2 = 0;
     effect->sfn.pfnprev1 = 0;
     effect->sfn.pfnprev2 = 0;
@@ -531,18 +387,7 @@ int SFILTER_createRESON(RESONSTATE* effect) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/snd/sfeffects", SFILTER_modifyRESON);
 #ifdef SKIP_ASM
-/**
- * Configures a resonator filter node from fixed-point parameters: centre frequency, sample rate, bandwidth and gain.
- *
- * Stores the rate (params[1] >> 8) in samplerate, the centre frequency (params[0] >> 8) in resonfreq and the
- * bandwidth (params[2] >> 8) in bw. The pole radius r = 1 - bw * pi / rate goes to r, the cosine term 2r / (1 + r^2) *
- * cos(2 * pi * freq / rate) (SNDI_cos) to costheta, and the gain (1 - r^2) * (params[3] / 256) *
- * SNDI_rootof1plusx(-c^2) (about sqrt(1 - c^2)) to a0. SNDMIXI_buildFxGraph calls it after SFILTER_createRESON for effect
- * type 5.
- *
- * @param effect  the resonator node
- * @param params  [0] centre frequency << 8, [1] sample rate << 8, [2] bandwidth << 8, [3] gain in 24.8
- */
+// Configures a resonator filter node from fixed-point parameters: centre frequency, sample rate, bandwidth and gain.
 void SFILTER_modifyRESON(RESONSTATE* effect, int *params) {
     float fa, fb, fc, fd, radiusSq, radius, cosCoef;
     int ia = params[0] >> 8;
@@ -554,9 +399,9 @@ void SFILTER_modifyRESON(RESONSTATE* effect, int *params) {
     fb = (float)ib;
     effect->samplerate = ib;
     effect->resonfreq = fa;
-    fd = fd * 0.00390625f;
+    fd = fd * (1.0f / 256.0f);
     effect->bw = fc;
-    radius = 1.0f - (fc * 3.1415927f) / fb;
+    radius = 1.0f - (fc * PI) / fb;
     effect->r = radius;
     radiusSq = radius * radius;
     cosCoef = (2.0f * effect->r) / (radiusSq + 1.0f) * SNDI_cos((fa * 6.2831855f) / fb);
@@ -568,27 +413,12 @@ void SFILTER_modifyRESON(RESONSTATE* effect, int *params) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/snd/sfeffects", SFILTER_splitter);
 #ifdef SKIP_ASM
-extern void *SNDMEMI_alloc_F5D0(int) __asm__("SNDMEMI_alloc");
-extern void SNDMEMI_free_F5D0(void *) __asm__("SNDMEMI_free");
-
-/**
- * Filter-graph callback of the splitter node: feeds one input to two consumers, pulling it once and replaying a copy.
- *
- * If the "must empty" flag (+0x24) is set it is cleared and "is empty" (+0x26) is set. The copy buffer (+0x1C) grows to
- * @p n floats when its capacity (+0x20) is smaller (SNDMEMI_free, SNDMEMI_alloc). When empty, the input node (+0x8) is
- * called as (node, n, dst, workBuf, 1) and fills @p workBuf, which Util_MemCpy copies to @p dst and into the copy
- * buffer, and the flag is cleared; otherwise the copy buffer goes to @p dst and "must empty" is set, so the next call
- * pulls fresh input. Installed by SFILTER_createSPLIT.
- *
- * @param n  the number of frames
- * @param workBuf  the buffer the input fills
- * @param dst  the output buffer
- * @return @p n, or the input's result when it is 0 or less
- */
-int SFILTER_splitter(SPLITSTATE* self, int n, char *workBuf, char *dst) {
+// Filter-graph callback of the splitter node: feeds one input to two consumers, pulling it once and replaying a copy.
+int SFILTER_splitter(void *pstate, int n, void *psrc, void *pdst, int requester) {
+    SPLITSTATE *self = pstate;
     int bytes, result;
     void *oldBuf;
-    int *obj;
+
     if (self->mustempty != 0) {
         self->mustempty = 0;
         self->isempty = 1;
@@ -597,22 +427,22 @@ int SFILTER_splitter(SPLITSTATE* self, int n, char *workBuf, char *dst) {
     if (self->sizebuf < n) {
         oldBuf = self->pdatabuf;
         if (oldBuf != 0) {
-            SNDMEMI_free_F5D0(oldBuf);
+            SNDMEMI_free(oldBuf);
         }
-        self->pdatabuf = SNDMEMI_alloc_F5D0(bytes);
+        self->pdatabuf = SNDMEMI_alloc(bytes);
         self->sizebuf = n;
     }
     if (self->isempty != 0) {
-        int (**vt)(void *, int, char *, char *, int) = (int (**)(void*, int, char*, char*, int))self->sfn.pfnnext;
-        result = (*vt)(vt, n, dst, workBuf, 1);
+        SFILTERNODE *input = self->sfn.pfnnext;
+        result = input->filterfn(input, n, pdst, psrc, 1);
         if (result <= 0) {
             return result;
         }
-        Util_MemCpy(dst, workBuf, bytes);
-        Util_MemCpy((char*)self->pdatabuf, workBuf, bytes);
+        Util_MemCpy(pdst, psrc, bytes);
+        Util_MemCpy(self->pdatabuf, psrc, bytes);
         self->isempty = 0;
     } else {
-        Util_MemCpy(dst, (char*)self->pdatabuf, bytes);
+        Util_MemCpy(pdst, self->pdatabuf, bytes);
         self->mustempty = 1;
     }
     return n;
@@ -622,17 +452,12 @@ int SFILTER_splitter(SPLITSTATE* self, int n, char *workBuf, char *dst) {
 //100%
 INCLUDE_ASM("ealib/snd/sfeffects", SFILTER_splitrestore);
 #ifdef SKIP_ASM
-/**
- * Frees a splitter node's copy buffer (+0x1C) with SNDMEMI_free, if it has one. The node's restore function.
- *
- * Quirk: the pointer and its capacity (+0x20) are not cleared.
- *
- * @param effect  the splitter node
- */
-void SFILTER_splitrestore(SPLITSTATE* effect) {
+// Frees a splitter node's copy buffer with SNDMEMI_free, if it has one.
+void SFILTER_splitrestore(void *pstate) {
+    SPLITSTATE *effect = pstate;
     void *buffer;
 
-    buffer = ((SPLITSTATE *)effect)->pdatabuf;
+    buffer = effect->pdatabuf;
     if (buffer != 0) {
         SNDMEMI_free(buffer);
     }
@@ -642,23 +467,12 @@ void SFILTER_splitrestore(SPLITSTATE* effect) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/snd/sfeffects", SFILTER_createSPLIT);
 #ifdef SKIP_ASM
-extern int SFILTER_splitter_F6F8(void *, int, void *, void *, int) __asm__("SFILTER_splitter");
-extern void SFILTER_splitrestore_F6F8(void *) __asm__("SFILTER_splitrestore");
-
-/**
- * Initialises a splitter filter node: installs SFILTER_splitter as its filter and SFILTER_splitrestore as its restore
- * function.
- *
- * Sets isempty to 1 and clears the links, the clean flag, the copy buffer (pdatabuf), its capacity (sizebuf) and
- * mustempty. SNDMIXI_buildFxGraph calls it for effect type 9.
- *
- * @param self  the node
- * @return 0
- */
+// Initialises a splitter filter node: installs SFILTER_splitter as its filter and SFILTER_splitrestore as its restore
+// function.
 int SFILTER_createSPLIT(SPLITSTATE *self) {
     self->isempty = 1;
-    self->sfn.restorefn = SFILTER_splitrestore_F6F8;
-    self->sfn.filterfn = SFILTER_splitter_F6F8;
+    self->sfn.restorefn = SFILTER_splitrestore;
+    self->sfn.filterfn = SFILTER_splitter;
     self->sfn.pfnnext2 = 0;
     self->sfn.pfnprev1 = 0;
     self->sfn.pfnprev2 = 0;
@@ -674,19 +488,11 @@ int SFILTER_createSPLIT(SPLITSTATE *self) {
 //100%
 INCLUDE_ASM("ealib/snd/sfeffects", SFILTER_src);
 #ifdef SKIP_ASM
-/**
- * Filter-graph callback of the source node: copies @p n floats from its data pointer (+0x1C) to @p dst and advances it.
- *
- * The copy is Util_MemCpy of n * 4 bytes; nothing checks the end of the data. Installed by SFILTER_initSOURCE.
- *
- * @param n  the number of frames
- * @param workBuf  unused
- * @param dst  the output buffer
- * @return @p n
- */
-int SFILTER_src(SRCSTATE* self, int n, int workBuf, void *dst) {
-    Util_MemCpy(dst, ((SRCSTATE *)self)->pdata, n * 4);
-    ((SRCSTATE *)self)->pdata += n;
+// Filter-graph callback of the source node: copies n floats from its data pointer to dst and advances it.
+int SFILTER_src(void *pstate, int n, void *psrc, void *dst, int requester) {
+    SRCSTATE *self = pstate;
+    Util_MemCpy(dst, self->pdata, n * 4);
+    self->pdata += n;
     return n;
 }
 #endif
@@ -694,36 +500,19 @@ int SFILTER_src(SRCSTATE* self, int n, int workBuf, void *dst) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/snd/sfeffects", SFILTER_initSOURCE);
 #ifdef SKIP_ASM
-int SFILTER_src_F798(void *, int, void *, void *, int) __asm__("SFILTER_src");
-
-/**
- * Points a source filter node at its sample data and installs SFILTER_src as its filter function.
- *
- * Stores @p buffer as the node's data (pdata) and clears the restore function. Called by SNDMIXI_runFx.
- *
- * @param effect  the source node
- * @param buffer  the float samples it will hand out
- */
+// Points a source filter node at its sample data and installs SFILTER_src as its filter function.
 void SFILTER_initSOURCE(SRCSTATE* effect, float *buffer) {
     effect->pdata = buffer;
     effect->sfn.restorefn = 0;
-    effect->sfn.filterfn = SFILTER_src_F798;
+    effect->sfn.filterfn = SFILTER_src;
 }
 #endif
 
 //100%
 INCLUDE_ASM("ealib/snd/sfeffects", SFILTER_createSOURCE);
 #ifdef SKIP_ASM
-/**
- * Resets a source filter node: clears its links (sfn.pfnnext .. pfnprev2), the clean flag (sfn.clean) and the data
- * pointer (pdata).
- *
- * Quirk: it installs no filter function; SFILTER_initSOURCE does that when the data is attached. SNDMIXI_buildFxGraph calls it for
- * effect type 0.
- *
- * @param effect  the source node
- * @return 0
- */
+// Resets a source filter node: clears its links (sfn.pfnnext .. pfnprev2), the clean flag (sfn.clean) and the data
+// pointer (pdata).
 int SFILTER_createSOURCE(SRCSTATE* effect) {
     effect->sfn.pfnnext = 0;
     effect->sfn.pfnnext2 = 0;
@@ -738,25 +527,14 @@ int SFILTER_createSOURCE(SRCSTATE* effect) {
 //100%
 INCLUDE_ASM("ealib/snd/sfeffects", SFILTER_echo);
 #ifdef SKIP_ASM
-int SFILTER_echo_C(struct ECHOSTATE *self, int n, float *a2, float *a3) __asm__("SFILTER_echo");
-/**
- * Filter-graph callback of the echo node: pulls frames from its input and runs them through a feedback delay line.
- *
- * The input node (+0x8) is called as (node, n, a3, a2, requester +0x1A) and fills @p srcBuf (a result of 0 or less is
- * returned). Then, in chunks that stop at the end of the circular delay line (+0x1C, length +0x28, position +0x24), a
- * VU0 loop computes per sample d' = d * k.x + in, out = d' * k.y + d with k the quad at +0x30 (feedback, negative
- * feedback from SFILTER_modifyECHO, so an all-pass), writing d' back into the line and out to @p dstBuf. Quirk: it processes the
- * full @p n even when the input produced fewer frames; chunks must be multiples of 16. Installed by SFILTER_createECHO.
- *
- * @param n  the number of frames
- * @param srcBuf  the buffer the input fills
- * @param dstBuf  the output buffer
- * @return @p n, or the input's result when it is 0 or less
- */
+// Filter-graph callback of the echo node: pulls frames from its input and runs them through a feedback delay line.
 // PORT: hand-written VU0 loop (trapping add/addi have no gcc 2.95 pattern; the block moves its operands into fixed
-// $4..$8 itself): per chunk, a delay-line step d' = d * f.x + in, out = d' * f.y + d with f = self->f30, d' written back
-// to the delay line at self->f1C + pos and out to dst, 16 floats per pass. A port replaces it with the C loop.
-int SFILTER_echo_C(struct ECHOSTATE *self, int n, float *srcBuf, float *dstBuf) {
+// $4..$8 itself): per chunk, a delay-line step d' = d * f.x + in, out = d' * f.y + d with f = self->f30, d' written
+// back to the delay line at self->f1C + pos and out to dst, 16 floats per pass. A port replaces it with the C loop.
+int SFILTER_echo(void *pstate, int n, void *psrc, void *pdst, int requester) {
+    struct ECHOSTATE *self = pstate;
+    float *srcBuf = psrc;
+    float *dstBuf = pdst;
     float *src;
     float *dst;
     int rem;
@@ -776,7 +554,8 @@ int SFILTER_echo_C(struct ECHOSTATE *self, int n, float *srcBuf, float *dstBuf) 
             pos = self->sampleindex;
             chunk = self->bufsamples - pos;
             if (rem < chunk) chunk = rem;
-            // PORT: PS2-only VU0 hand-written loop (blend two 4x4 float blocks with a 2-term factor); one inline asm block.
+            // PORT: PS2-only VU0 hand-written loop (blend two 4x4 float blocks with a 2-term factor); one inline asm
+            // block.
 #if EE_INLINE_ASM
             __asm__ volatile(
                 ".set push\n\t"
@@ -828,7 +607,7 @@ int SFILTER_echo_C(struct ECHOSTATE *self, int n, float *srcBuf, float *dstBuf) 
                 "bne $6, $7, 1b\n\t"
                 "addi $5, $5, 0x40\n\t"
                 ".set pop\n"
-                : : "r"(chunk), "r"(((float*)&self->fblevels)), "r"(self->pdelaybuf + pos), "r"(src), "r"(dst)
+                : : "r"(chunk), "r"(&self->fblevels), "r"(self->pdelaybuf + pos), "r"(src), "r"(dst)
                 : "$4", "$5", "$6", "$7", "$8", "memory");
 #else
             {
@@ -861,13 +640,9 @@ int SFILTER_echo_C(struct ECHOSTATE *self, int n, float *srcBuf, float *dstBuf) 
 //100%
 INCLUDE_ASM("ealib/snd/sfeffects", SFILTER_echorestore);
 #ifdef SKIP_ASM
-/**
- * Frees an echo node's delay line: SNDMEMI_free on the allocation (+0x20), then clears it and the aligned pointer
- * (+0x1C). The node's restore function; SFILTER_modifyECHO also calls it before reallocating.
- *
- * @param effect  the echo node
- */
-void SFILTER_echorestore(ECHOSTATE* effect) {
+// Frees an echo node's delay line: SNDMEMI_free on the allocation, then clears it and the aligned pointer.
+void SFILTER_echorestore(void *pstate) {
+    ECHOSTATE *effect = pstate;
     float *buffer;
 
     buffer = effect->punaligneddelaybuf;
@@ -882,20 +657,11 @@ void SFILTER_echorestore(ECHOSTATE* effect) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/snd/sfeffects", SFILTER_createECHO);
 #ifdef SKIP_ASM
-void SFILTER_echo_F998(void) __asm__("SFILTER_echo");
-
-/**
- * Initialises an echo filter node: installs SFILTER_echo as its filter and SFILTER_echorestore as its restore function.
- *
- * Clears the links (+0x8..+0x14), the clean flag (+0x1B) and both delay-line pointers (+0x1C, +0x20). SNDMIXI_buildFxGraph
- * calls it for effect type 7, followed by SFILTER_modifyECHO.
- *
- * @param effect  the node
- * @return 0
- */
+// Initialises an echo filter node: installs SFILTER_echo as its filter and SFILTER_echorestore as its restore
+// function.
 int SFILTER_createECHO(ECHOSTATE* effect) {
-    effect->sfn.restorefn = (void (*)(void*))SFILTER_echorestore;
-    *(void (**)(void))&effect->sfn = SFILTER_echo_F998;
+    effect->sfn.restorefn = SFILTER_echorestore;
+    effect->sfn.filterfn = SFILTER_echo;
     effect->sfn.pfnnext = 0;
     effect->sfn.pfnnext2 = 0;
     effect->sfn.pfnprev1 = 0;
@@ -910,44 +676,32 @@ int SFILTER_createECHO(ECHOSTATE* effect) {
 //100%
 INCLUDE_ASM("ealib/snd/sfeffects", SFILTER_modifyECHO);
 #ifdef SKIP_ASM
-extern char *f_5C60_F9D8(int) __asm__("SNDMEMI_alloc");
-extern void f_6210_F9D8(char *, int, int) __asm__("memset");
-/**
- * Configures an echo node: sets its feedback and allocates a zeroed delay line of a prime multiple of 16 samples.
- *
- * Frees any old line (SFILTER_echorestore). The feedback (params[0] >> 1) / 127 goes to fblevels and its negation to
- * fbneglevels. The length SNDI_findmult16(rate, delay ms) is stored in bufsamples; SNDMEMI_alloc allocates length * 4 +
- * 16 bytes (punaligneddelaybuf), the 16-byte aligned start goes to pdelaybuf and is cleared (memset); the position
- * (sampleindex) restarts at 0.
- *
- * @param effect  the echo node
- * @param params  [0] feedback level (0..254), [1] sample rate << 8, [2] delay in ms << 8
- */
+// Gives the echo its delay and feedback, and a cleared delay line.
 void SFILTER_modifyECHO(ECHOSTATE* effect, int *params) {
-    float temp_f0;
+    float feedback;
     int gain;
-    int temp_16_2;
+    int bytes;
     int rate;
     int delayMs;
-    int temp_2;
-    char *temp_2_2;
-    int temp_3;
+    int samples;
+    char *buffer;
+    float *aligned;
 
     gain = params[0] >> 1;
     rate = params[1] >> 8;
     delayMs = params[2] >> 8;
     SFILTER_echorestore(effect);
-    temp_f0 = (float) gain * (1.0f / 127.0f);
-    effect->fblevels = temp_f0;
-    effect->fbneglevels = -temp_f0;
-    temp_2 = SNDI_findmult16(rate, delayMs);
-    temp_16_2 = temp_2 * 4;
-    effect->bufsamples = temp_2;
-    temp_2_2 = f_5C60_F9D8(temp_16_2 + 0x10);
-    effect->punaligneddelaybuf = (float*)temp_2_2;
-    temp_3 = ((unsigned int) ((int)temp_2_2 + 0xF) >> 4) * 0x10;
-    effect->pdelaybuf = (float*)temp_3;
-    f_6210_F9D8((char*)temp_3, 0, temp_16_2);
+    feedback = (float)gain * (1.0f / 127.0f);
+    effect->fblevels = feedback;
+    effect->fbneglevels = -feedback;
+    samples = SNDI_findmult16(rate, delayMs);
+    bytes = samples * 4;
+    effect->bufsamples = samples;
+    buffer = SNDMEMI_alloc(bytes + 0x10);
+    effect->punaligneddelaybuf = (float *)buffer;
+    aligned = (float *)(((unsigned int)(buffer + 0xF) >> 4) * 0x10);
+    effect->pdelaybuf = aligned;
+    memset(aligned, 0, bytes);
     effect->sampleindex = 0;
 }
 #endif

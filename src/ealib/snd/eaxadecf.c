@@ -5,51 +5,30 @@
 #include "ealib/sst.h"
 #include "ealib/system.h"
 
-#ifdef SKIP_ASM
-extern void CEAXABLKDecf_operator_delete(struct CEAXABLKDecf *);
-#endif
+// Matched in part in peak3project's (github.com/peak3project/ssx3) fork.
 
 //100%
 INCLUDE_ASM("ealib/snd/eaxadecf", CODASetNew);
 #ifdef SKIP_ASM
-extern int CODANew_C918[4] __asm__("CODANew");
-
-/**
- * Sets the allocator the decoder library uses (CODANew). MIX_create installs SNDI_New.
- *
- * @param allocFunc  the allocator
- */
-void CODASetNew(int allocFunc) {
-    CODANew_C918[0] = allocFunc;
+// Sets the allocator the decoder library uses (CODANew).
+void CODASetNew(void *(*allocFunc)(int size)) {
+    CODANew = allocFunc;
 }
 #endif
 
 //100%
 INCLUDE_ASM("ealib/snd/eaxadecf", CODASetDelete);
 #ifdef SKIP_ASM
-extern int CODADelete_C928[4] __asm__("CODADelete");
-
-/**
- * Sets the deallocator the decoder library uses (CODADelete). MIX_create installs SNDI_Delete.
- *
- * @param freeFunc  the deallocator
- */
-void CODASetDelete(int freeFunc) {
-    CODADelete_C928[0] = freeFunc;
+// Sets the deallocator the decoder library uses (CODADelete).
+void CODASetDelete(void (*freeFunc)(void *address)) {
+    CODADelete = freeFunc;
 }
 #endif
 
 //100%
 INCLUDE_ASM("ealib/snd/eaxadecf", process_raw_block);
 #ifdef SKIP_ASM
-/**
- * Decodes an uncompressed EA-XA block, one whose first byte is 0xEE.
- *
- * Reads two big-endian 16-bit history values (sample1, sample2) and 28 big-endian 16-bit samples into the float
- * output, advancing the source (psrc) and destination (pdst). Other blocks are left alone. Called by decodexac_decodeBlocks.
- *
- * @param decoder  the block decoder state
- */
+// Decodes an uncompressed EA-XA block, one whose first byte is 0xEE.
 void process_raw_block(MXAPACKETF *decoder) {
     unsigned char swapped[2];
     unsigned int i;
@@ -78,7 +57,6 @@ void process_raw_block(MXAPACKETF *decoder) {
 //100%
 INCLUDE_ASM("ealib/snd/eaxadecf", decodexac);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
 // PORT: PS2-only hand-written entry stub that falls through into decodexac_decodeBlocks; the whole
 // body is one asm block so the PS2 build stays byte-exact. A port replaces this function.
 #if EE_INLINE_ASM
@@ -100,17 +78,7 @@ __asm__(
     ".size decodexac, . - decodexac\n"
     ".set pop\n");
 #else
-/**
- * Decodes EA-XA ADPCM blocks into floats (the host's version of the PS2 entry stub and its decode loop).
- *
- * While the frame count is above 0 it takes 28 off it and decodes the next block. A 0xEE header marks an uncompressed
- * block (process_raw_block). Otherwise the header's high nibble picks the predictor and its low nibble the shift; the
- * 14 bytes that follow give 28 signed 4-bit samples (high nibble first), each added to the prediction from the two
- * previous outputs. The source advances 15 bytes and the destination 28 floats per block. The last block is always
- * decoded whole, so the count ends at 0 or below.
- *
- * @param packet  the decode job: frame count, history, source and destination, all updated
- */
+// Decodes EA-XA ADPCM blocks into floats (the host's version of the PS2 entry stub and its decode loop).
 void decodexac(MXAPACKETF *packet) {
     /* {weight of the newest output, weight of the one before} per predictor. Valid headers use predictors 0-3; the
        PS2 code reads past its 8-float table for higher ones, the host masks them to 0-3. */
@@ -163,18 +131,7 @@ void decodexac(MXAPACKETF *packet) {
 //100%
 INCLUDE_ASM("ealib/snd/eaxadecf", decodexac_decodeBlocks);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-/**
- * EA-XA decode loop: the body that decodexac falls into, decoding 15-byte blocks of 28 samples each to floats.
- *
- * Works on the decoder state in $4 (sample count +0x00, two history values +0x04 / +0x08, source +0x0C, float
- * destination +0x10) with the coefficient table D_0044E8A0 in $5. While samples remain it takes 28 off the count and
- * reads the block's header byte: 0xEE marks an uncompressed block, handed to process_raw_block. Otherwise the high
- * nibble picks a coefficient pair from the table and the low nibble the shift; the 14 data bytes give 28 signed 4-bit
- * samples, each predicted from the two previous outputs (adda.s / madda.s / madd.s) and stored as a float. Source and
- * destination advance by 15 and 0x70 bytes and the history is written back. When the count runs out it stores the
- * count, history and pointers in the state, restores the $31 decodexac saved and returns.
- */
+// EA-XA decode loop: the body that decodexac falls into, decoding 15-byte blocks of 28 samples each to floats.
 // PORT: PS2-only hand-written FPU routine (mula.s/madda.s accumulator ops, unsaved $f20-$f25); the whole
 // body is one asm block so the PS2 build stays byte-exact. A port replaces this function.
 void decodexac_decodeBlocks(void) {
@@ -493,68 +450,37 @@ void decodexac_decodeBlocks(void) {
 //100%
 INCLUDE_ASM("ealib/snd/eaxadecf", CEAXABLKDecf_operator_new);
 #ifdef SKIP_ASM
-/**
- * Allocates memory for an EA-XA decoder through the decoder library's allocator (CODANew, set by CODASetNew); the
- * size is passed on.
- *
- * The decoder inits call it with 168, then construct the decoder with CEAXABLKDecf_CEAXABLKDecf.
- *
- * @param size  the size in bytes
- * @return the memory
- */
-int CEAXABLKDecf_operator_new(int size) {
-    return CODANew[0](size);
+void *CEAXABLKDecf_operator_new(int size) {
+    return CODANew(size);
 }
 #endif
 
 //100%
 INCLUDE_ASM("ealib/snd/eaxadecf", CEAXABLKDecf_operator_delete);
 #ifdef SKIP_ASM
-void CEAXABLKDecf_operator_delete_CF18(int) __asm__("CEAXABLKDecf_operator_delete");
-/**
- * Frees an EA-XA decoder through the decoder library's deallocator (CODADelete, set by CODASetDelete).
- *
- * Called by the EA-XA release functions.
- *
- * @param decoder  the decoder
- */
-void CEAXABLKDecf_operator_delete_CF18(int decoder) {
-    CODADelete[0](decoder);
+void CEAXABLKDecf_operator_delete(void *decoder) {
+    CODADelete(decoder);
 }
 #endif
 
 //100%
 INCLUDE_ASM("ealib/snd/eaxadecf", CEAXABLKDecf_CEAXABLKDecf);
 #ifdef SKIP_ASM
-/**
- * Constructs an EA-XA decoder: clears the pending (+0x04) and remaining (+0x08) frame counts, the data size (+0x0C) and
- * the history (+0x98, +0x9C).
- *
- * @param decoder  the decoder
- * @return the decoder
- */
+// Constructs an EA-XA decoder: clears the pending and remaining frame counts, the data size and the history.
 void *CEAXABLKDecf_CEAXABLKDecf(CEAXABLKDecf* decoder) {
     decoder->xav.sampledatasize = 0;
     decoder->xav.numsamples = 0;
     decoder->xav.residual = 0;
-    (*(int*)&decoder->xap.sample1) = 0;
-    (*(int*)&decoder->xap.sample2) = 0;
-    return ((void*)decoder);
+    decoder->xap.sample1 = 0;
+    decoder->xap.sample2 = 0;
+    return decoder;
 }
 #endif
 
 //100%
 INCLUDE_ASM("ealib/snd/eaxadecf", CEAXABLKDecf_Feed);
 #ifdef SKIP_ASM
-/**
- * Gives an EA-XA decoder data to decode: the frame count (+0x08), size (+0x0C) and data (xap.psrc).
- *
- * @param decoder  the decoder
- * @param data  the EA-XA data
- * @param byteSize  its size
- * @param sampleCount  the frames it holds
- * @return 0, or -1 for null data or while the decoder still has frames left
- */
+// Gives an EA-XA decoder data to decode: the frame count, size and data (xap.psrc).
 int CEAXABLKDecf_Feed(CEAXABLKDecf* decoder, unsigned char *data, int byteSize, int sampleCount) {
     if (data == 0) {
         return -1;
@@ -572,21 +498,8 @@ int CEAXABLKDecf_Feed(CEAXABLKDecf* decoder, unsigned char *data, int byteSize, 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/snd/eaxadecf", CEAXABLKDecf_Decode);
 #ifdef SKIP_ASM
-struct S_CF90 { int f0; int pending; int remaining; int fC; float *rd; char pad[0x10]; float buf[28]; int n; int pad2[3]; float *out; };
-
-/**
- * Decodes up to n frames of an EA-XA decoder's data into a float buffer.
- *
- * First hands out frames left over from a partly used block, then decodes whole 28-frame blocks straight into the
- * output (decodexac) and finally one more block into the internal buffer (+0x18), keeping its unused frames
- * pending. The caller's pointer itself is not advanced.
- *
- * @param decoder  the decoder
- * @param pout  the output pointer
- * @param n  the frames wanted
- * @return the frames decoded (0 when the data is used up)
- */
-int CEAXABLKDecf_Decode(struct S_CF90 *decoder, float **pout, int n) {
+// Decodes up to n frames of an EA-XA decoder's data into a float buffer.
+int CEAXABLKDecf_Decode(CEAXABLKDecf *decoder, float **pout, int n) {
     int done = 0;
     int toRead;
     int k;
@@ -594,54 +507,54 @@ int CEAXABLKDecf_Decode(struct S_CF90 *decoder, float **pout, int n) {
     int rem;
     float *dst;
 
-    decoder->out = *pout;
-    if (decoder->remaining == 0) {
+    decoder->xap.pdst = *pout;
+    if (decoder->xav.numsamples == 0) {
         return 0;
     }
-    toRead = decoder->remaining;
+    toRead = decoder->xav.numsamples;
     if (n < toRead) {
         toRead = n;
     }
-    if (decoder->pending != 0) {
-        if (toRead < decoder->pending) {
+    if (decoder->xav.residual != 0) {
+        if (toRead < decoder->xav.residual) {
             k = toRead;
         } else {
-            k = decoder->pending;
+            k = decoder->xav.residual;
         }
         for (i = 0; i < k; i++) {
-            *decoder->out = *decoder->rd;
-            decoder->out++;
-            decoder->rd++;
+            *decoder->xap.pdst = *decoder->xav.presidue;
+            decoder->xap.pdst++;
+            decoder->xav.presidue++;
         }
         toRead -= k;
-        decoder->remaining -= k;
-        decoder->pending -= k;
+        decoder->xav.numsamples -= k;
+        decoder->xav.residual -= k;
         done = k;
     }
     i = toRead / 28 * 28;
     rem = toRead - i;
-    decoder->n = i;
+    decoder->xap.numframes = i;
     if (i > 0) {
         done += i;
-        decodexac(&decoder->n);
-        decoder->remaining -= i;
+        decodexac(&decoder->xap);
+        decoder->xav.numsamples -= i;
     }
     if (rem > 0) {
-        dst = decoder->out;
-        decoder->n = rem;
-        decoder->out = decoder->buf;
-        decodexac(&decoder->n);
-        decoder->remaining -= rem;
-        decoder->rd = decoder->out + decoder->n;
-        decoder->pending = -decoder->n;
-        decoder->out -= 28;
+        dst = decoder->xap.pdst;
+        decoder->xap.numframes = rem;
+        decoder->xap.pdst = &decoder->xav.xablock[2];
+        decodexac(&decoder->xap);
+        decoder->xav.numsamples -= rem;
+        decoder->xav.presidue = decoder->xap.pdst + decoder->xap.numframes;
+        decoder->xav.residual = -decoder->xap.numframes;
+        decoder->xap.pdst -= 28;
         for (i = 0; i < rem; i++) {
-            dst[i] = decoder->out[i];
+            dst[i] = decoder->xap.pdst[i];
         }
         done += rem;
     }
-    if (decoder->remaining <= 0) {
-        decoder->pending = 0;
+    if (decoder->xav.numsamples <= 0) {
+        decoder->xav.residual = 0;
     }
     return done;
 }
@@ -650,13 +563,7 @@ int CEAXABLKDecf_Decode(struct S_CF90 *decoder, float **pout, int n) {
 //100%
 INCLUDE_ASM("ealib/snd/eaxadecf", CEAXABLKDecf_GetState);
 #ifdef SKIP_ASM
-/**
- * Returns an EA-XA decoder's predictor history (xap.sample1, xap.sample2). Called by SFILTER_unpackxalf to save it at a
- * loop point.
- *
- * @param decoder  the decoder
- * @return the two history values
- */
+// Returns an EA-XA decoder's predictor history (xap.sample1, xap.sample2).
 XAFSTATE CEAXABLKDecf_GetState(CEAXABLKDecf *decoder) {
     XAFSTATE history;
     XAFSTATE w;
@@ -670,14 +577,7 @@ XAFSTATE CEAXABLKDecf_GetState(CEAXABLKDecf *decoder) {
 //100%
 INCLUDE_ASM("ealib/snd/eaxadecf", CEAXABLKDecf_SetState);
 #ifdef SKIP_ASM
-/**
- * Sets an EA-XA decoder's predictor history (xap.sample1, xap.sample2) from two floats.
- *
- * Called by SFILTER_unpackxalf and SFILTER_unpackxapf.
- *
- * @param decoder  the decoder
- * @param history  the two history values
- */
+// Sets an EA-XA decoder's predictor history (xap.sample1, xap.sample2) from two floats.
 void CEAXABLKDecf_SetState(CEAXABLKDecf *decoder, XAFSTATE *history) {
     decoder->xap.sample1 = history->sample1;
     decoder->xap.sample2 = history->sample2;

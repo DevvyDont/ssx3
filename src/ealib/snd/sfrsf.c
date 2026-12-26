@@ -3,34 +3,21 @@
 #include "ealib/sfilter.h"
 #include "ealib/ealib.h"
 
+// Matched in part in peak3project's (github.com/peak3project/ssx3) fork.
+
 //100%
 INCLUDE_ASM("ealib/snd/sfrsf", SFILTER_clip);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-struct O_B328 {
-    char pad0[8]; int (**f8)(); char padC[0x1A - 0xC]; unsigned char b1A; char pad1B[0x20 - 0x1B];
-    short s20; char pad22[0x30 - 0x22]; short s30; char pad32[0x40 - 0x32]; short s40;
-};
-
-/**
- * Clips samples and scales them back up (a filter node's process function, set up by SFILTER_initClip).
- *
- * Pulls the input from the node feeding it (+0x08), if any, passing on a result of 0 or less. Each 16-bit sample is
- * clamped to the node's range (+0x20 .. +0x30) and multiplied by +0x40 >> 7, four at a time.
- *
- * @param clipper  the filter node
- * @param n  the number of samples (a multiple of 4)
- * @param src  the input samples
- * @param dst  the output samples
- * @return n, or the feeding node's result when it is 0 or less
- */
-int SFILTER_clip(struct O_B328 *clipper, int n, short *src, short *dst) {
+// Clips samples and scales them back up (a filter node's process function, set up by SFILTER_initClip).
+int SFILTER_clip(void *pstate, int n, void *src, void *dst, int requester) {
+    CLIPSTATE *clipper = pstate;
     int i;
     short *sp;
     short *dp;
     int framesIn;
-    if (clipper->f8) {
-        framesIn = (*clipper->f8)(clipper->f8, n, dst, src, clipper->b1A);
+
+    if (clipper->sfn.pfnnext) {
+        framesIn = clipper->sfn.pfnnext->filterfn(clipper->sfn.pfnnext, n, dst, src, clipper->sfn.requester);
         if (framesIn <= 0) {
             return framesIn;
         }
@@ -38,19 +25,28 @@ int SFILTER_clip(struct O_B328 *clipper, int n, short *src, short *dst) {
     sp = src;
     dp = dst;
     for (i = 0; i < n; i += 4) {
-        int sample0, sample1, sample2, sample3; short clipped0, clipped1, clipped2, clipped3;
+        int sample0, sample1, sample2, sample3;
+        short clipped0, clipped1, clipped2, clipped3;
         sample0 = sp[0];
-        if (sample0 > clipper->s30) clipped0 = clipper->s30; else if (sample0 < clipper->s20) clipped0 = clipper->s20; else clipped0 = sample0;
+        if (sample0 > clipper->high[0]) clipped0 = clipper->high[0];
+        else if (sample0 < clipper->low[0]) clipped0 = clipper->low[0];
+        else clipped0 = sample0;
         sample1 = sp[1];
-        if (sample1 > clipper->s30) clipped1 = clipper->s30; else if (sample1 < clipper->s20) clipped1 = clipper->s20; else clipped1 = sample1;
+        if (sample1 > clipper->high[0]) clipped1 = clipper->high[0];
+        else if (sample1 < clipper->low[0]) clipped1 = clipper->low[0];
+        else clipped1 = sample1;
         sample2 = sp[2];
-        if (sample2 > clipper->s30) clipped2 = clipper->s30; else if (sample2 < clipper->s20) clipped2 = clipper->s20; else clipped2 = sample2;
+        if (sample2 > clipper->high[0]) clipped2 = clipper->high[0];
+        else if (sample2 < clipper->low[0]) clipped2 = clipper->low[0];
+        else clipped2 = sample2;
         sample3 = sp[3];
-        if (sample3 > clipper->s30) clipped3 = clipper->s30; else if (sample3 < clipper->s20) clipped3 = clipper->s20; else clipped3 = sample3;
-        dp[0] = (clipped0 * clipper->s40) >> 7;
-        dp[1] = (clipped1 * clipper->s40) >> 7;
-        dp[2] = (clipped2 * clipper->s40) >> 7;
-        dp[3] = (clipped3 * clipper->s40) >> 7;
+        if (sample3 > clipper->high[0]) clipped3 = clipper->high[0];
+        else if (sample3 < clipper->low[0]) clipped3 = clipper->low[0];
+        else clipped3 = sample3;
+        dp[0] = (clipped0 * clipper->gain[0]) >> 7;
+        dp[1] = (clipped1 * clipper->gain[0]) >> 7;
+        dp[2] = (clipped2 * clipper->gain[0]) >> 7;
+        dp[3] = (clipped3 * clipper->gain[0]) >> 7;
         sp += 4;
         dp += 4;
     }
@@ -61,29 +57,18 @@ int SFILTER_clip(struct O_B328 *clipper, int n, short *src, short *dst) {
 //100%
 INCLUDE_ASM("ealib/snd/sfrsf", SFILTER_setClipLevel);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-struct P { char pad[0x20]; short A[8]; short B[8]; short C[8]; };
-/**
- * Sets the clipping filter's range from a level: the bounds become -(32768 - t) and 32767 - t with t = x * 32000 >> 15,
- * and the gain 0x3FDE00 / (32767 - t), so the clipped signal is brought back to full scale.
- *
- * Each value is stored eight times (+0x20, +0x30, +0x40). Called by MIX_setClipFilter.
- *
- * @param filter  the filter node
- * @param x  the level (0 to 0x8000)
- */
-void SFILTER_setClipLevel(struct P* filter, int x)
-{
-    int clipLevel = (x * 32000) >> 15;
+// level: 0 for none, up to 32767 for nearly all of the range.
+void SFILTER_setClipLevel(CLIPSTATE *filter, int level) {
+    int clipLevel = (level * 32000) >> 15;
     int ceiling = 0x7FFF - clipLevel;
     int i;
-    filter->A[0] = clipLevel - 0x8000;
-    filter->B[0] = ceiling;
-    filter->C[0] = 0x3FDE00 / (short)ceiling;
+    filter->low[0] = clipLevel - 0x8000;
+    filter->high[0] = ceiling;
+    filter->gain[0] = 0x3FDE00 / (short)ceiling;
     for (i = 1; i < 8; i++) {
-        filter->A[i] = filter->A[0];
-        filter->B[i] = filter->B[0];
-        filter->C[i] = filter->C[0];
+        filter->low[i] = filter->low[0];
+        filter->high[i] = filter->high[0];
+        filter->gain[i] = filter->gain[0];
     }
 }
 #endif
@@ -91,30 +76,15 @@ void SFILTER_setClipLevel(struct P* filter, int x)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/snd/sfrsf", SFILTER_initClip);
 #ifdef SKIP_ASM
-void SFILTER_clip_B528(void) __asm__("SFILTER_clip");
-
-/**
- * Sets up a mixer voice's clipping filter node: its process function becomes SFILTER_clip.
- *
- * Stores SFILTER_clip in the node's first word, the slot SFILTER nodes call to process samples. MIX_setClipFilter calls it
- * on a newly allocated 80-byte node before linking it with SFILTER_add.
- *
- * @param node  the filter node
- */
-void SFILTER_initClip(void (**node)(void)) {
-    *node = SFILTER_clip_B528;
+void SFILTER_initClip(CLIPSTATE *filter) {
+    filter->sfn.filterfn = SFILTER_clip;
 }
 #endif
 
 //100%
 INCLUDE_ASM("ealib/snd/sfrsf", SFILTER_rsfsetpitch);
 #ifdef SKIP_ASM
-/**
- * Sets a resampling filter's increment (+0x1C), the pitch in 16.16. Called by MIX_setpitch.
- *
- * @param node  the resampling node
- * @param value  the increment
- */
+// Sets a resampling filter's increment, the pitch in 16.16.
 void SFILTER_rsfsetpitch(RSFSTATE* node, int value) {
     node->incr16_16 = value;
 }
@@ -123,23 +93,10 @@ void SFILTER_rsfsetpitch(RSFSTATE* node, int value) {
 //100%
 INCLUDE_ASM("ealib/snd/sfrsf", SFILTER_rsf);
 #ifdef SKIP_ASM
-/**
- * Process function of a resampling node (EA's rsf filter): pulls input from the next node and writes @p frames samples
- * to @p pdst at the node's pitch.
- *
- * history[] holds the 4 input samples the next call starts from; centersample offsets them. At pitch 1.0
- * (incr16_16 == 0x10000) the input goes straight to pdst, after history[centersample..3] (from the second call on).
- * At other pitches it goes to psrc after history[] (or centersample zeros on the first call), and
- * pdst[k] = lerp(input) at the 16.16 position acc16_16 + k * incr16_16, 16 samples per pass; acc16_16 keeps the
- * fraction. When the input node returns 0 or less, that is the result and history[] is cleared.
- *
- * @param pstate  the node (RSFSTATE); SFILTER_rsfinit sets it up
- * @param frames  samples to write, a multiple of 16
- * @param psrc  scratch buffer
- * @param pdst  the output samples
- * @param req  the requester (unused: the node passes its own on)
- * @return frames, or the input node's result when it is 0 or less
- */
+// Process function of a resampling node (EA's rsf filter): pulls input from the next node and writes frames samples
+// to pdst at the node's pitch. history[] holds the 4 input samples the next call starts from; centersample offsets
+// them. At pitch 1.0 (incr16_16 == 0x10000) the input goes straight to pdst, after history[centersample..3] (from the
+// second call on).
 int SFILTER_rsf(void *pstate, int frames, void *psrc, void *pdst, int req) {
     RSFSTATE *state = (RSFSTATE *)pstate;
     float *src = (float *)psrc;
@@ -414,19 +371,13 @@ int SFILTER_rsf(void *pstate, int frames, void *psrc, void *pdst, int req) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/snd/sfrsf", SFILTER_rsfinit);
 #ifdef SKIP_ASM
-extern int f_BB28_vt(void *, int, void *, void *, int) __asm__("SFILTER_rsf");
-
-/**
- * Sets up a resampling filter node: process function SFILTER_rsf, no release, position (acc16_16), firstdone,
- * centersample and history cleared.
- *
- * Called by MIX_setpitch (which passes byte D_0050AA62 and the quality flag; neither is stored here).
- */
-void SFILTER_rsfinit(RSFSTATE *self) {
+// Sets up a resampling filter node: process function SFILTER_rsf, no release, position (acc16_16), firstdone,
+// centersample and history cleared.
+void SFILTER_rsfinit(RSFSTATE *self, int cputypes, int highquality) {
     int i;
     self->sfn.restorefn = 0;
     self->acc16_16 = 0;
-    self->sfn.filterfn = f_BB28_vt;
+    self->sfn.filterfn = SFILTER_rsf;
     self->firstdone = 0;
     self->centersample = 0;
     for (i = 3; i >= 0; i--)

@@ -121,4 +121,15 @@ CHECK_OFFSET(SNDSTREAMCHANNEL, freerequests, 0x128);
 CHECK_OFFSET(SNDSTREAMCHANNEL, parsingrequest, 0x134);
 CHECK_SIZE(SNDSTREAMCHANNEL, 0x138);
 
+// A data chunk ("SCDl"): the offsets of the channels' samples count from behind the last offset. In a generic file the
+// numbers are big-endian.
+typedef struct SNDSTREAMDATA {
+    int handle;                     // 0x0 the chunk's type; then the slot and the request of the stream it plays in
+    int size;                       // 0x4
+    unsigned int numframes;         // 0x8
+    int offsets[1];                 // 0xC by channel
+} SNDSTREAMDATA;
+
+extern SNDSTREAMCHANNEL* sndss[32];
+
 #endif /* EALIB_SST_H */

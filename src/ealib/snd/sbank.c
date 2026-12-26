@@ -3,24 +3,13 @@
 #include "ealib/snd.h"
 #include "dirtysock/tags.h"
 
-#ifdef SKIP_ASM
-void SNDSYS_entercritical(void);
-void SNDSYS_leavecritical(void);
-#endif
+// Matched in part in peak3project's (github.com/peak3project/ssx3) and candidtheartist's
+// (github.com/candidtheartist/ssx3) forks.
 
 //100%
 INCLUDE_ASM("ealib/snd/sbank", SNDBANKI_userdatacallback);
 #ifdef SKIP_ASM
-// From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-/**
- * Hands a parsed patch's pending user-data blocks to the user-data clients.
- *
- * Pops the blocks (count numuserdata, puserdata[] / userdatasize[]) last first and calls every client in
- * sndgs.userdataclient with a SNDUSERDATAMSG {type, block, size}.
- *
- * @param source  the parsed patch header holding the blocks
- * @param eventArg  the message type
- */
+// Hands a parsed patch's pending user-data blocks to the user-data clients.
 void SNDBANKI_userdatacallback(SNDIPATCHHEADER *source, int eventArg) {
     SNDUSERDATAMSG eventRec;
     int i;
@@ -40,37 +29,20 @@ void SNDBANKI_userdatacallback(SNDIPATCHHEADER *source, int eventArg) {
 //100%
 INCLUDE_ASM("ealib/snd/sbank", SNDbankadd);
 #ifdef SKIP_ASM
-extern void SNDbankremove_6098() __asm__("SNDbankremove");
-extern char *f_4B70_6098(int, int) __asm__("SNDPLATFORM_memalloc");
-extern int f_42D8_6098(int, char *, char *, int) __asm__("SNDPLATFORM_download");
-extern int f_6788_6098(int, char *, char *, int *) __asm__("SNDBANKI_resolvePatchSamples");
-
-/**
- * Adds a sound bank: takes a bank slot and uploads its sample data to sound memory.
- *
- * Installs SNDbankremove as the bank-removal hook (sndgs.bankremove), takes a slot with SNDBANKI_alloc and records the
- * header. Each of the two sample sections (iopcpusize for memory kind 0x100 and spusize for kind 8, data hdrsize bytes
- * into the bank) gets memory from SNDPLATFORM_memalloc (plus 0x40 / 0x30 bytes) and is copied in 4 KB pieces with
- * SNDPLATFORM_download, polling SNDPLATFORM_downloadcomplete until each piece is done; then every patch (self-relative
- * offsets in patch[], numpatches of them) is resolved against it with SNDBANKI_resolvePatchSamples.
- *
- * @param out  receives the bank handle
- * @param hdr  the bank in main memory
- * @return 7 when sample data was uploaded, 8 for a bank without any, -6 when memory runs out
- */
+// Adds a sound bank: takes a bank slot and uploads its sample data to sound memory.
 int SNDbankadd(int *out, struct BANKVER5 *hdr) {
     BANKLIST *ent;
     int i, n, xferHandle;
     int firstOffset;
 
-    sndgs.bankremove = SNDbankremove_6098;
+    sndgs.bankremove = SNDbankremove;
     *out = SNDBANKI_alloc();
     ent = &sndgs.banklist[*out];
     ent->locked = 1;
     ent->phdr = hdr;
     ent->iopcpudata = 0;
     if (hdr->iopcpusize != 0) {
-        ent->iopcpudata = f_4B70_6098(0x100, hdr->iopcpusize + 0x40);
+        ent->iopcpudata = (void *)SNDPLATFORM_memalloc(kSNDRENDER_IOP, hdr->iopcpusize + 0x40);
         if (ent->iopcpudata == 0) {
             goto fail;
         }
@@ -78,7 +50,7 @@ int SNDbankadd(int *out, struct BANKVER5 *hdr) {
         // holds self-relative offsets, and the copies go to byte offsets of the sound memory
         for (i = 0; i < hdr->iopcpusize; i += 0x1000) {
             n = hdr->iopcpusize - i;
-            xferHandle = f_42D8_6098(0x100, (char *)hdr + hdr->hdrsize + i, (char *)ent->iopcpudata + i,
+            xferHandle = SNDPLATFORM_download(kSNDRENDER_IOP, (int)hdr + hdr->hdrsize + i, (int)ent->iopcpudata + i,
                                      n < 4097 ? n : 0x1000);
             while (SNDPLATFORM_downloadcomplete(xferHandle) == 0) {
             }
@@ -86,13 +58,14 @@ int SNDbankadd(int *out, struct BANKVER5 *hdr) {
         firstOffset = 0;
         for (i = 0; i < hdr->numpatches; i++) {
             if (hdr->patch[i] != 0) {
-                f_6788_6098(0x100, (char *)&hdr->patch[i] + (int)hdr->patch[i], ent->iopcpudata, &firstOffset);
+                SNDBANKI_resolvePatchSamples(kSNDRENDER_IOP,
+                        (TAGGEDPATCH *)((char *)&hdr->patch[i] + (int)hdr->patch[i]), ent->iopcpudata, &firstOffset);
             }
         }
     }
     ent->spudata = 0;
     if (hdr->spusize != 0) {
-        ent->spudata = f_4B70_6098(8, hdr->spusize + 0x30);
+        ent->spudata = (void *)SNDPLATFORM_memalloc(kSNDRENDER_SPU, hdr->spusize + 0x30);
         if (ent->spudata == 0) {
 fail:
             ent->phdr = 0;
@@ -101,7 +74,8 @@ fail:
         }
         for (i = 0; i < hdr->spusize; i += 0x1000) {
             n = hdr->spusize - i;
-            xferHandle = f_42D8_6098(8, (char *)hdr + hdr->hdrsize + hdr->iopcpusize + i, (char *)ent->spudata + i,
+            xferHandle = SNDPLATFORM_download(kSNDRENDER_SPU, (int)hdr + hdr->hdrsize + hdr->iopcpusize + i,
+                                              (int)ent->spudata + i,
                                      n < 4097 ? n : 0x1000);
             while (SNDPLATFORM_downloadcomplete(xferHandle) == 0) {
             }
@@ -109,37 +83,25 @@ fail:
         firstOffset = 0;
         for (i = 0; i < hdr->numpatches; i++) {
             if (hdr->patch[i] != 0) {
-                f_6788_6098(8, (char *)&hdr->patch[i] + (int)hdr->patch[i], ent->spudata, &firstOffset);
+                SNDBANKI_resolvePatchSamples(kSNDRENDER_SPU,
+                        (TAGGEDPATCH *)((char *)&hdr->patch[i] + (int)hdr->patch[i]), ent->spudata, &firstOffset);
             }
         }
     }
     ent->locked = 0;
     if (hdr->spusize != 0 || hdr->iopcpusize != 0) {
-        return 7;
+        return kSNDBANKADD_Uploaded;
     }
-    return 8;
+    return kSNDBANKADD_Resident;
 }
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/snd/sbank", SNDbankremove);
 #ifdef SKIP_ASM
-extern void SNDSYS_entercritical_6300() __asm__("SNDSYS_entercritical");
-extern void SNDSYS_leavecritical_6300() __asm__("SNDSYS_leavecritical");
-extern void SNDPLATFORM_memfree_6300(int kind, void *mem) __asm__("SNDPLATFORM_memfree");
-
-/**
- * Removes a sound bank (or all banks for -1): stops its voices and frees its sample memory.
- *
- * Fails with -8 when SNDBANKI_valid rejects the handle. In the critical section it stops every channel playing from the
- * bank (SNDstop), sends each patch's user data with type 2 (SNDI_parsetimbre, SNDBANKI_userdatacallback), frees the two sample
- * areas with SNDPLATFORM_memfree (kinds 0x100 and 8) and clears the slot.
- *
- * @param bankHandle  the bank handle, or -1 for every slot
- * @return 0, or -8 for an invalid or busy bank
- */
+// Removes a sound bank (or all banks for -1): stops its voices and frees its sample memory.
 int SNDbankremove(int bankHandle) {
-    char buf[208];
+    SNDIPATCHHEADER timbre;
     char *patchData;
     struct BANKVER5 *obj;
     int i;
@@ -154,7 +116,7 @@ int SNDbankremove(int bankHandle) {
     if (SNDBANKI_valid(bankHandle) != 0) {
         return -8;
     }
-    SNDSYS_entercritical_6300();
+    SNDSYS_entercritical();
     obj = sndgs.banklist[bankHandle].phdr;
     for (i = 0; i < sndgs.voicestotal; i++) {
         struct CHANPUB *channel = &sndgs.chan[i];
@@ -163,24 +125,24 @@ int SNDbankremove(int bankHandle) {
         }
     }
     for (i = 0; i < obj->numpatches; i++) {
-        patchData = SNDBANKI_getppatch(obj, i);
+        patchData = (char *)SNDBANKI_getppatch(obj, i);
         if (patchData != 0) {
             patchData += 4;
             do {
-                moreTags = SNDI_parsetimbre(&patchData, buf);
-                SNDBANKI_userdatacallback(buf, 2);
+                moreTags = SNDI_parsetimbre((void **)&patchData, &timbre);
+                SNDBANKI_userdatacallback(&timbre, 2);
             } while (moreTags != 0);
         }
     }
     if (sndgs.banklist[bankHandle].iopcpudata != 0) {
-        SNDPLATFORM_memfree_6300(0x100, sndgs.banklist[bankHandle].iopcpudata);
+        SNDPLATFORM_memfree(kSNDRENDER_IOP, (unsigned int)sndgs.banklist[bankHandle].iopcpudata);
     }
     if (sndgs.banklist[bankHandle].spudata != 0) {
-        SNDPLATFORM_memfree_6300(8, sndgs.banklist[bankHandle].spudata);
+        SNDPLATFORM_memfree(kSNDRENDER_SPU, (unsigned int)sndgs.banklist[bankHandle].spudata);
     }
     sndgs.banklist[bankHandle].phdr = 0;
     sndgs.banklist[bankHandle].locked = 0;
-    SNDSYS_leavecritical_6300();
+    SNDSYS_leavecritical();
     return 0;
 }
 #endif
@@ -188,19 +150,7 @@ int SNDbankremove(int bankHandle) {
 //100%
 INCLUDE_ASM("ealib/snd/sbank", SNDBANKI_valid);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-
-/* sndgs: the sound driver's state block (layout worked out from every use in this unit; field names are
-   their offsets). Some fields are also reached through their own splat symbols (declared below), which the
-   functions that address them directly must keep using. */
-/**
- * Checks a bank handle: in range, loaded and not busy.
- *
- * Looks at the slot in the sound driver state's bank list (sndgs.banklist, sso.set.maxbanks entries).
- *
- * @param bankHandle  the bank handle
- * @return 0 when usable, -18 when the slot is busy, -8 otherwise
- */
+// Checks a bank handle: in range, loaded and not busy.
 int SNDBANKI_valid(int bankHandle) {
     if (bankHandle < 0 || bankHandle >= sndgs.sso.set.maxbanks) {
         return -8;
@@ -215,14 +165,7 @@ int SNDBANKI_valid(int bankHandle) {
 //100%
 INCLUDE_ASM("ealib/snd/sbank", SNDbankheadersize);
 #ifdef SKIP_ASM
-/**
- * Returns the header size of a loaded bank.
- *
- * Reads +0x08 of the bank header in slot arg0 (no validation). Called by SNDbankheadercopy.
- *
- * @param bankHandle  the bank handle
- * @return the header size in bytes
- */
+// Returns the header size of a loaded bank.
 int SNDbankheadersize(int bankHandle) {
     return sndgs.banklist[bankHandle].phdr->hdrsize;
 }
@@ -231,18 +174,7 @@ int SNDbankheadersize(int bankHandle) {
 //100%
 INCLUDE_ASM("ealib/snd/sbank", SNDbankheadercopy);
 #ifdef SKIP_ASM
-// From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-// Passes a and slot n's old data to func_0041610C, then stores a in the slot.
-/**
- * Copies a bank's header to new memory and makes the bank use the copy.
- *
- * Gets the size with SNDbankheadersize, copies with func_0041610C(dest, old header, size) and stores the destination in the
- * slot.
- *
- * @param destMem  where to copy the header
- * @param n  the bank handle
- * @return 0, or SNDbankheadersize's negative result
- */
+// Copies a bank's header to new memory and makes the bank use the copy.
 int SNDbankheadercopy(void *destMem, int n) {
     int result = 0;
     int x = SNDbankheadersize(n);
@@ -259,16 +191,7 @@ int SNDbankheadercopy(void *destMem, int n) {
 //100%
 INCLUDE_ASM("ealib/snd/sbank", SNDbankinuse);
 #ifdef SKIP_ASM
-extern int SNDover_65D0(int) __asm__("SNDover");
-/**
- * Tells whether any channel is still playing from a bank.
- *
- * Validates with SNDBANKI_valid, then in the critical section looks for a channel of the bank (+0x12) whose voice
- * SNDover reports active (0). Used by the game's bank manager (bankmonitor.cpp) before reusing a slot.
- *
- * @param id  the bank handle
- * @return 1 when in use, 0 when not, -8 for an invalid bank
- */
+// Tells whether any channel is still playing from a bank.
 int SNDbankinuse(int id) {
     int found = 0;
     int i;
@@ -276,7 +199,7 @@ int SNDbankinuse(int id) {
     SNDSYS_entercritical();
     for (i = 0; i < sndgs.voicestotal; i++) {
         struct CHANPUB *channel = &sndgs.chan[i];
-        if (channel->bhandle == id && SNDover_65D0(channel->handle) == 0) {
+        if (channel->bhandle == id && SNDover(channel->handle) == 0) {
             found = 1;
             break;
         }
@@ -289,42 +212,25 @@ int SNDbankinuse(int id) {
 //100%
 INCLUDE_ASM("ealib/snd/sbank", SNDBANK_readPatchHeader);
 #ifdef SKIP_ASM
-extern void SNDMEMI_free();
-extern void SNDI_patchtohdr_6670(struct BANKVER5 *, unsigned char *, SNDSAMPLEFORMAT *, SNDSAMPLEATTR *, int, int)
-    __asm__("SNDI_patchtohdr");
-
-/**
- * Reads a bank patch's sample format, attributes and description without keeping its data.
- *
- * Validates the bank, finds the patch with SNDBANKI_getppatch (-8 when missing), and in the critical section has
- * SNDI_patchtohdr fill the three records; then frees the time-stretch data copies SNDI_patchtohdr made (+0x18 + 4n of the
- * attributes, one per channel) with SNDMEMI_free and clears them and their sizes (+0x30 + 4n). Used by the game's bank
- * monitor.
- *
- * @param bankHandle  the bank handle
- * @param patchNum  the patch number
- * @param formatOut  receives the sample format (+2 is the channel count)
- * @param attrOut  receives the sample attributes
- * @param descOut  receives the sample description
- * @return 0, or -8
- */
-int SNDBANK_readPatchHeader(int bankHandle, int patchNum, SNDSAMPLEFORMAT* formatOut, SNDSAMPLEATTR *attrOut, int descOut) {
-    unsigned char *patch;
+// Reads a bank patch's sample format, attributes and description without keeping its data.
+int SNDBANK_readPatchHeader(int bankHandle, int patchNum, SNDSAMPLEFORMAT* formatOut, SNDSAMPLEATTR *attrOut,
+                            SNDSAMPLEDESC *descOut) {
+    TAGGEDPATCH *patch;
     int i;
-    int *chanBuf;
+    void **chanBuf;
     if (SNDBANKI_valid(bankHandle) < 0) return -8;
     patch = SNDBANKI_getppatch(sndgs.banklist[bankHandle].phdr, patchNum);
     if (patch == 0) return -8;
     i = 0;
     SNDSYS_entercritical();
-    SNDI_patchtohdr_6670(sndgs.banklist[bankHandle].phdr, patch, formatOut, attrOut, descOut, 0);
+    SNDI_patchtohdr(sndgs.banklist[bankHandle].phdr, patch, formatOut, attrOut, descOut, 0);
     if (formatOut->channels != 0) {
-        chanBuf = (int *)attrOut->ptsdata;
+        chanBuf = attrOut->ptsdata;
         do {
             if (*chanBuf != 0) {
                 SNDMEMI_free(*chanBuf);
                 *chanBuf = 0;
-                chanBuf[6] = 0;
+                chanBuf[6] = 0;             // tsdatasize
             }
             i++;
             chanBuf++;
@@ -338,31 +244,17 @@ int SNDBANK_readPatchHeader(int bankHandle, int patchNum, SNDSAMPLEFORMAT* forma
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/snd/sbank", SNDBANKI_resolvePatchSamples);
 #ifdef SKIP_ASM
-extern void SNDPLATFORM_asyncresolvetimbre_6788(void *, int, int) __asm__("SNDPLATFORM_asyncresolvetimbre");
-
-/**
- * Resolves a patch's sample addresses against uploaded sample data and sends its user data.
- *
- * Walks the patch's tags (SNDI_parsetimbre into a SNDIPATCHHEADER); for each whose render bits (rendermode) match the
- * mask it resolves the sample with SNDPLATFORM_asyncresolvetimbre and dispatches its user data with type 0
- * (SNDBANKI_userdatacallback). Called by SNDbankadd.
- *
- * @param renderMask  which render kinds to resolve (0x100 or 8)
- * @param taggedPatch  the patch
- * @param sampleData  where the samples were uploaded
- * @param firstOffset  in/out offset passed to SNDPLATFORM_asyncresolvetimbre
- * @return 0
- */
-int SNDBANKI_resolvePatchSamples(int renderMask, char *taggedPatch, int sampleData, int firstOffset) {
+// Resolves a patch's sample addresses against uploaded sample data and sends its user data.
+int SNDBANKI_resolvePatchSamples(int renderMask, TAGGEDPATCH *patch, void *sampleData, int *firstOffset) {
     SNDIPATCHHEADER timbre;
-    char *cursor;
+    void *cursor;
     int moreTags;
 
-    cursor = taggedPatch + 4;
+    cursor = &patch->hdrsize;       // the tags
     do {
         moreTags = SNDI_parsetimbre(&cursor, &timbre);
         if (timbre.rendermode & renderMask) {
-            SNDPLATFORM_asyncresolvetimbre_6788(&timbre, sampleData, firstOffset);
+            SNDPLATFORM_asyncresolvetimbre(&timbre, sampleData, firstOffset);
             SNDBANKI_userdatacallback(&timbre, 0);
         }
     } while (moreTags != 0);
@@ -373,24 +265,12 @@ int SNDBANKI_resolvePatchSamples(int renderMask, char *taggedPatch, int sampleDa
 //100%
 INCLUDE_ASM("ealib/snd/sbank", SNDBANK_play);
 #ifdef SKIP_ASM
-extern int SNDBANKI_getppatch_6820(void *, int) __asm__("SNDBANKI_getppatch");
-extern int SNDBANKI_playpatch_6820(void *, int, int, int, int) __asm__("SNDBANKI_playpatch");
-/**
- * Plays a patch from a bank.
- *
- * Validates the bank (-8) and the patch number against the bank's count (+0x06), then calls SNDBANKI_playpatch with the
- * bank, the patch (SNDBANKI_getppatch) and the arguments. Used by the game's stream system and bank monitor.
- *
- * @param bankHandle  the bank handle
- * @param patchNum  the patch number
- * @param playOpts  the play options
- * @return the sound handle from SNDBANKI_playpatch, or -8
- */
-int SNDBANK_play(int bankHandle, int patchNum, int playOpts) {
+// Plays a patch from a bank.
+int SNDBANK_play(int bankHandle, int patchNum, SNDPLAYOPTS *playOpts) {
     struct BANKVER5 *ch;
     if (SNDBANKI_valid(bankHandle) < 0) return -8;
     ch = sndgs.banklist[bankHandle].phdr;
     if (patchNum < 0 || patchNum >= ch->numpatches) return -8;
-    return SNDBANKI_playpatch_6820(ch, SNDBANKI_getppatch_6820(ch, patchNum), bankHandle, patchNum, playOpts);
+    return SNDBANKI_playpatch(ch, SNDBANKI_getppatch(ch, patchNum), bankHandle, patchNum, playOpts);
 }
 #endif

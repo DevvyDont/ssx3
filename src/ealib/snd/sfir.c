@@ -6,13 +6,6 @@
 #include "ealib/ealib.h"
 #include "ealib/refpack.h"
 
-#ifdef SKIP_ASM
-float SNDI_sin(float x);
-float SNDI_cos(float x);
-void reftolpc(char *a_, void *out_);
-void filter(UTALKSTATE_CODA* utkState, int sampleIndex, int blockCount);
-#endif
-
 //100%
 INCLUDE_ASM("ealib/snd/sfir", lpcSynthesisFilter);
 #ifdef SKIP_ASM

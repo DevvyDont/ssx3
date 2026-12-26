@@ -2,54 +2,38 @@
 #include "eeasm.h"
 #include "ealib/sst.h"
 #include "ealib/dtsenc.h"
+#include "ealib/eedma.h"
 #include "fakematch.h"
+
+// Matched in part in peak3project's (github.com/peak3project/ssx3) fork.
 
 //100%
 INCLUDE_ASM("ealib/snd/dtsenc", DTSENC_install);
 #ifdef SKIP_ASM
-extern void *SNDDRV_dtsGetBufferSizes[];
-extern void *SNDDRV_dtsInit[];
-extern void *SNDDRV_dtsEncodeFrame[];
-
-/**
- * Installs the output effect hooks: DTSENC_getBufferSizes, DTSENC_init and DTSENC_encodeFrame.
- *
- * They go to SNDDRV_dtsGetBufferSizes (asked for buffer sizes), SNDDRV_dtsInit (set up with the allocated buffer) and SNDDRV_dtsEncodeFrame (run on
- * the output), which the driver uses when option bit 2 of +0x49 is set. cPS2SoundManager::SetMode calls it for mode 3.
- */
+// Installs the output effect hooks: DTSENC_getBufferSizes, DTSENC_init and DTSENC_encodeFrame.
 void DTSENC_install(void) {
-    SNDDRV_dtsGetBufferSizes[0] = DTSENC_getBufferSizes;
-    SNDDRV_dtsInit[0] = DTSENC_init;
-    SNDDRV_dtsEncodeFrame[0] = DTSENC_encodeFrame;
+    SNDDRV_dtsGetBufferSizes = DTSENC_getBufferSizes;
+    SNDDRV_dtsInit = DTSENC_init;
+    SNDDRV_dtsEncodeFrame = DTSENC_encodeFrame;
 }
 #endif
 
 //100%
 INCLUDE_ASM("ealib/snd/dtsenc", DTSENC_dmaToScratchpad);
 #ifdef SKIP_ASM
-/**
- * Copies quadwords from main memory to the scratchpad with DMA channel 9 (to SPR).
- *
- * Waits for the channel to be idle, sets MADR (0x1000D410), SADR (0x1000D480) and QWC (0x1000D420) and starts it (CHCR
- * 0x1000D400 = 0x100); flag 0x10000 waits for the transfer to finish. Used by DTSENC_analyzeChannel.
- *
- * @param memAddr  the source in main memory
- * @param sprAddr  the destination in the scratchpad
- * @param qwordCount  the number of quadwords
- * @param flags  0x10000 to wait for completion
- */
-void DTSENC_dmaToScratchpad(int memAddr, int sprAddr, int qwordCount, int flags) {
-    if (*(volatile int *)0x1000D400 & 0x100) {
+// Copies quadwords from main memory to the scratchpad with DMA channel 9 (to SPR).
+void DTSENC_dmaToScratchpad(void *mem, void *spr, int qwordCount, int flags) {
+    if (*D9_CHCR & CHCR_STR) {
         do {
-        } while (*(volatile int *)0x1000D400 & 0x100);
+        } while (*D9_CHCR & CHCR_STR);
     }
-    *(volatile int *)0x1000D410 = memAddr;
-    *(volatile int *)0x1000D480 = sprAddr;
-    *(volatile int *)0x1000D420 = qwordCount;
-    *(volatile int *)0x1000D400 = 0x100;
-    if ((flags & 0x10000) && (*(volatile int *)0x1000D400 & 0x100)) {
+    *D9_MADR = (int)mem;
+    *D9_SADR = (int)spr;
+    *D9_QWC = qwordCount;
+    *D9_CHCR = CHCR_STR;
+    if ((flags & kSCRATCHDMA_WAIT) && (*D9_CHCR & CHCR_STR)) {
         do {
-        } while (*(volatile int *)0x1000D400 & 0x100);
+        } while (*D9_CHCR & CHCR_STR);
     }
 }
 #endif
@@ -57,29 +41,19 @@ void DTSENC_dmaToScratchpad(int memAddr, int sprAddr, int qwordCount, int flags)
 //100%
 INCLUDE_ASM("ealib/snd/dtsenc", DTSENC_dmaFromScratchpad);
 #ifdef SKIP_ASM
-/**
- * Copies quadwords from the scratchpad to main memory with DMA channel 8 (from SPR).
- *
- * Waits for the channel to be idle, sets MADR (0x1000D010), SADR (0x1000D080) and QWC (0x1000D020) and starts it (CHCR
- * 0x1000D000 = 0x100); flag 0x10000 waits for the transfer to finish. Used by DTSENC_analyzeChannel.
- *
- * @param sprAddr  the source in the scratchpad
- * @param memAddr  the destination in main memory
- * @param qwordCount  the number of quadwords
- * @param flags  0x10000 to wait for completion
- */
-void DTSENC_dmaFromScratchpad(int sprAddr, int memAddr, int qwordCount, int flags) {
-    if (*(volatile int *)0x1000D000 & 0x100) {
+// Copies quadwords from the scratchpad to main memory with DMA channel 8 (from SPR).
+void DTSENC_dmaFromScratchpad(void *spr, void *mem, int qwordCount, int flags) {
+    if (*D8_CHCR & CHCR_STR) {
         do {
-        } while (*(volatile int *)0x1000D000 & 0x100);
+        } while (*D8_CHCR & CHCR_STR);
     }
-    *(volatile int *)0x1000D010 = memAddr;
-    *(volatile int *)0x1000D080 = sprAddr;
-    *(volatile int *)0x1000D020 = qwordCount;
-    *(volatile int *)0x1000D000 = 0x100;
-    if ((flags & 0x10000) && (*(volatile int *)0x1000D000 & 0x100)) {
+    *D8_MADR = (int)mem;
+    *D8_SADR = (int)spr;
+    *D8_QWC = qwordCount;
+    *D8_CHCR = CHCR_STR;
+    if ((flags & kSCRATCHDMA_WAIT) && (*D8_CHCR & CHCR_STR)) {
         do {
-        } while (*(volatile int *)0x1000D000 & 0x100);
+        } while (*D8_CHCR & CHCR_STR);
     }
 }
 #endif
@@ -87,19 +61,7 @@ void DTSENC_dmaFromScratchpad(int sprAddr, int memAddr, int qwordCount, int flag
 //100%
 INCLUDE_ASM("ealib/snd/dtsenc", DTSENC_writeBits);
 #ifdef SKIP_ASM
-typedef struct { char p0[6]; unsigned short pos; unsigned char *buf; } BW_CAE8;
-extern BW_CAE8 *DTSENC_state_CAE8[] __asm__("DTSENC_state");
-
-/**
- * Appends the low @p n bits of a value, most significant first, to the DTS encoder's output frame.
- *
- * Writes at the bit position +0x06 of the encoder state DTSENC_state into its output buffer (+0x08), byte index XOR 1
- * (the frame is stored as byte-swapped 16-bit words, as IEC 61937 carries it); each byte is cleared when first written,
- * and the position advances by @p n. Used by the frame-header writer DTSENC_writeFrameHeader.
- *
- * @param value  the value
- * @param n  the number of bits (1-32)
- */
+// Appends the low n bits of a value, most significant first, to the DTS encoder's output frame.
 void DTSENC_writeBits(int value, int n) {
     unsigned int fieldBits = value << (0x20 - n);
     int byte;
@@ -108,19 +70,19 @@ void DTSENC_writeBits(int value, int n) {
     int rem;
     fieldBits = fieldBits >> (0x20 - n);
     while (n > 0) {
-        byte = DTSENC_state_CAE8[0]->pos >> 3;
+        byte = DTSENC_state->bitpos >> 3;
         if (byte & 1)
             byte = byte - 1;
         else
             byte = byte + 1;
-        room = 8 - (DTSENC_state_CAE8[0]->pos & 7);
+        room = 8 - (DTSENC_state->bitpos & 7);
         if (room == 8)
-            DTSENC_state_CAE8[0]->buf[byte] = 0;
+            DTSENC_state->frame[byte] = 0;
         take = (room >= n) ? n : room;
         rem = n - take;
-        DTSENC_state_CAE8[0]->buf[byte] |= (fieldBits >> rem) << (room - take);
+        DTSENC_state->frame[byte] |= (fieldBits >> rem) << (room - take);
         n = rem;
-        DTSENC_state_CAE8[0]->pos += take;
+        DTSENC_state->bitpos += take;
     }
 }
 #endif
@@ -128,66 +90,46 @@ void DTSENC_writeBits(int value, int n) {
 //100%
 INCLUDE_ASM("ealib/snd/dtsenc", DTSENC_writeFrameHeader);
 #ifdef SKIP_ASM
-typedef struct sBitWriter_CBA0 {
-    unsigned char unk0;
-    unsigned char unk1;
-    unsigned char pad2[4];
-    unsigned short unk6;
-    unsigned char *unk8;
-} sBitWriter;
-
-extern sBitWriter *DTSENC_state_CBA0 __asm__("DTSENC_state");
-
-/**
- * Writes the fixed header of a DTS frame into the encoder's output buffer.
- *
- * Resets the bit position (+0x06 of DTSENC_state) and emits with DTSENC_writeBits: the IEC 61937 burst preamble (F872 4E1F,
- * data type 0x000B, length 0x3EE8 bits), the DTS sync word 7FFE8001, the frame header (normal frame, 16 blocks of 32
- * samples, 2013-byte frame), channel arrangement 8 (2/2, four channels) when mode +0x00 is 1 or 9 (3/2) otherwise, 48
- * kHz at 1536 kbit/s, the LFE / version field with the channel count (+0x01) minus 1, then per channel the fixed side
- * information (subband counts, code books, quantizer selections, zeroed scale fields) and the per-band bit-allocation
- * codes of the mode. Finally pokes the frame's trailing pad bytes (+0xE8, +0x7CA/+0x7CB for mode 1; +0x7D4, +0x7D5,
- * +0x7D7 otherwise). DTSENC_encodeFrame calls it whenever the output buffer changes.
- */
+// Writes the fixed header of a DTS frame into the encoder's output buffer.
 void DTSENC_writeFrameHeader(void) {
     int i;
     int j;
 
-    DTSENC_state_CBA0->unk6 = 0;
+    DTSENC_state->bitpos = 0;
     DTSENC_writeBits(0xF8724E1F, 0x20);
     DTSENC_writeBits(0xB3EE8, 0x20);
     DTSENC_writeBits(0x7FFE8001, 0x20);
     DTSENC_writeBits(0x0FC3C7DC, 0x1C);
-    if (DTSENC_state_CBA0->unk0 == 1) {
+    if (DTSENC_state->mode == kDTS_4_0) {
         DTSENC_writeBits(8, 6);
     } else {
         DTSENC_writeBits(9, 6);
     }
     DTSENC_writeBits(0x6E000, 19);
-    DTSENC_writeBits((DTSENC_state_CBA0->unk1 - 1) | 0x021C0000, 26);
-    for (i = 0; i < DTSENC_state_CBA0->unk1; i++) DTSENC_writeBits(22, 5);
-    for (i = 0; i < DTSENC_state_CBA0->unk1; i++) DTSENC_writeBits(23, 5);
-    for (i = 0; i < DTSENC_state_CBA0->unk1; i++) DTSENC_writeBits(0, 3);
-    for (i = 0; i < DTSENC_state_CBA0->unk1; i++) DTSENC_writeBits(3, 2);
-    for (i = 0; i < DTSENC_state_CBA0->unk1; i++) DTSENC_writeBits(6, 3);
-    for (i = 0; i < DTSENC_state_CBA0->unk1; i++) DTSENC_writeBits(6, 3);
-    for (i = 0; i < DTSENC_state_CBA0->unk1; i++) DTSENC_writeBits(1, 1);
+    DTSENC_writeBits((DTSENC_state->channels - 1) | 0x021C0000, 26);
+    for (i = 0; i < DTSENC_state->channels; i++) DTSENC_writeBits(22, 5);
+    for (i = 0; i < DTSENC_state->channels; i++) DTSENC_writeBits(23, 5);
+    for (i = 0; i < DTSENC_state->channels; i++) DTSENC_writeBits(0, 3);
+    for (i = 0; i < DTSENC_state->channels; i++) DTSENC_writeBits(3, 2);
+    for (i = 0; i < DTSENC_state->channels; i++) DTSENC_writeBits(6, 3);
+    for (i = 0; i < DTSENC_state->channels; i++) DTSENC_writeBits(6, 3);
+    for (i = 0; i < DTSENC_state->channels; i++) DTSENC_writeBits(1, 1);
     for (j = 0; j < 4; j++) {
-        for (i = 0; i < DTSENC_state_CBA0->unk1; i++) DTSENC_writeBits(3, 2);
+        for (i = 0; i < DTSENC_state->channels; i++) DTSENC_writeBits(3, 2);
     }
     for (j = 6; j < 11; j++) {
-        for (i = 0; i < DTSENC_state_CBA0->unk1; i++) DTSENC_writeBits(7, 3);
+        for (i = 0; i < DTSENC_state->channels; i++) DTSENC_writeBits(7, 3);
     }
     DTSENC_writeBits(8, 5);
-    for (i = 0; i < DTSENC_state_CBA0->unk1; i++) DTSENC_writeBits(0, 0x18);
-    for (i = 0; i < DTSENC_state_CBA0->unk1; i++) {
+    for (i = 0; i < DTSENC_state->channels; i++) DTSENC_writeBits(0, 0x18);
+    for (i = 0; i < DTSENC_state->channels; i++) {
         j = 0;
-        switch (DTSENC_state_CBA0->unk0) {
-        case 1:
+        switch (DTSENC_state->mode) {
+        case kDTS_4_0:
             for (; j < 14; j++) DTSENC_writeBits(13, 5);
             for (; j < 24; j++) DTSENC_writeBits(11, 5);
             break;
-        case 2:
+        case kDTS_5_1:
         default:
             for (; j < 5; j++) DTSENC_writeBits(13, 5);
             for (; j < 14; j++) DTSENC_writeBits(11, 5);
@@ -195,18 +137,18 @@ void DTSENC_writeFrameHeader(void) {
             break;
         }
     }
-    for (i = 0; i < DTSENC_state_CBA0->unk1; i++) {
+    for (i = 0; i < DTSENC_state->channels; i++) {
         DTSENC_writeBits(0, 0x18);
         DTSENC_writeBits(0, 0x18);
     }
-    if (DTSENC_state_CBA0->unk0 == 1) {
-        DTSENC_state_CBA0->unk8[0xE8] = 0;
-        DTSENC_state_CBA0->unk8[0x7CB] = 0xFF;
-        DTSENC_state_CBA0->unk8[0x7CA] = 0xFF;
+    if (DTSENC_state->mode == kDTS_4_0) {
+        DTSENC_state->frame[0xE8] = 0;
+        DTSENC_state->frame[0x7CB] = 0xFF;
+        DTSENC_state->frame[0x7CA] = 0xFF;
     } else {
-        DTSENC_state_CBA0->unk8[0x7D5] |= 7;
-        DTSENC_state_CBA0->unk8[0x7D4] = 0xFF;
-        DTSENC_state_CBA0->unk8[0x7D7] = 0xF8;
+        DTSENC_state->frame[0x7D5] |= 7;
+        DTSENC_state->frame[0x7D4] = 0xFF;
+        DTSENC_state->frame[0x7D7] = 0xF8;
     }
 }
 #endif
@@ -214,25 +156,8 @@ void DTSENC_writeFrameHeader(void) {
 //100%
 INCLUDE_ASM("ealib/snd/dtsenc", DTSENC_encodeLfe);
 #ifdef SKIP_ASM
-extern void DTSENC_decimateLfe_D078(int a0, float *buf, void *p, signed char *tbl) __asm__("DTSENC_decimateLfe");
-extern signed char DTSENC_lfeFilter_D078[] __asm__("DTSENC_lfeFilter");
-extern int DTSENC_scaleFactors_D078[] __asm__("DTSENC_scaleFactors");
-extern signed char DTSENC_smallScaleIndex_D078[] __asm__("DTSENC_smallScaleIndex");
-extern void *DTSENC_state;
-
-/**
- * Encodes a frame of the LFE channel: 8 decimated samples as 8-bit codes plus their scale-factor index.
- *
- * DTSENC_decimateLfe filters and decimates the input into 8 floats (filter state at +0x6C of the encoder state DTSENC_state,
- * coefficients DTSENC_lfeFilter). The peak magnitude picks the scale index: through the small table DTSENC_smallScaleIndex below 4,
- * otherwise from a log2 estimate taken from the float's bits, corrected against the scale-factor table DTSENC_scaleFactors. Each
- * sample is then scaled by 28.57 / DTSENC_scaleFactors[index] and truncated to a signed byte. Called by DTSENC_packScaleFactors51.
- *
- * @param lfeInput  the LFE input samples
- * @param out  receives the scale-factor index
- * @param out8  receives the 8 quantized samples
- */
-void DTSENC_encodeLfe(int lfeInput, signed char *out, signed char *out8) {
+// Encodes a frame of the LFE channel: 8 decimated samples as 8-bit codes plus their scale-factor index.
+void DTSENC_encodeLfe(short *lfeInput, signed char *out, signed char *out8) {
     float buf[8];
     float max;
     float min;
@@ -243,7 +168,7 @@ void DTSENC_encodeLfe(int lfeInput, signed char *out, signed char *out8) {
 
     max = 0.0f;
     min = 0.0f;
-    DTSENC_decimateLfe_D078(lfeInput, buf, (char *)DTSENC_state + 0x6C, DTSENC_lfeFilter_D078);
+    DTSENC_decimateLfe(lfeInput, buf, DTSENC_state->lfehistory, DTSENC_lfeFilter);
     for (i = 0; i < 8; i++) {
         if (max < buf[i]) {
             max = buf[i];
@@ -256,16 +181,16 @@ void DTSENC_encodeLfe(int lfeInput, signed char *out, signed char *out8) {
         max = min;
     }
     if (max < 4.0f) {
-        idx = DTSENC_smallScaleIndex_D078[(int)max];
+        idx = DTSENC_smallScaleIndex[(int)max];
     } else {
         n = (int)((float)*(int *)&max * 6.524646e-7f) - 696;
         idx = n + 1;
-        if (max < (float)DTSENC_scaleFactors_D078[n]) {
+        if (max < (float)DTSENC_scaleFactors[n]) {
             idx = n;
         }
     }
     *out = idx;
-    scale = 1.0f / (float)DTSENC_scaleFactors_D078[idx] * 28.571428f;
+    scale = 1.0f / (float)DTSENC_scaleFactors[idx] * 28.571428f;
     for (i = 0; i < 8; i++) {
         out8[i] = (int)(buf[i] * scale);
     }
@@ -275,130 +200,71 @@ void DTSENC_encodeLfe(int lfeInput, signed char *out, signed char *out8) {
 //100%
 INCLUDE_ASM("ealib/snd/dtsenc", DTSENC_analyzeChannel);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-/* DTSENC_state_D220 / DTSENC_work_D220: the ADPCM encoder's state and its work area (DTSENC_encodeFrame sets them up). Layout from
-   every use in this unit; field names are their offsets. */
-struct sAC68Blk {                   /* one per channel */
-    int f00;                        /* input */
-    unsigned char f04[24];          /* scale factor per band */
-};
-struct sAC68 {
-    unsigned char f00;              /* mode */
-    unsigned char f01;              /* number of channels */
-    char pad02[0x4 - 0x2];
-    unsigned short f04;             /* frame size: 0xE0, 0x160 or 0x1E0 */
-    unsigned short f06;             /* output bit position */
-    unsigned char *f08;             /* output */
-    float f0C[24];                  /* band weights */
-    int f6C[6];
-    struct sAC68Blk *f84[6];
-};
-struct sAC6C {
-    float f000[24][16];             /* per band */
-    char f600[0x200];
-    char f800[0x200];
-    unsigned short fA00[16];
-    float *fA20;
-    char *fA24;
-    char *fA28;
-    char *fA2C;
-    char *fA30;
-    char *fA34;
-    char *fA38;
-    unsigned char fA3C;             /* the work area is in scratchpad memory */
-};
-extern struct sAC68 *DTSENC_state_D220 __asm__("DTSENC_state");
-extern struct sAC6C *DTSENC_work_D220 __asm__("DTSENC_work");
-extern void fF3E0_D220(int, int, int) __asm__("DTSENC_copyBlock");
-extern void fF440_D220(int, int, int) __asm__("DTSENC_convertPcmToFloat");
-extern void fF4C0_D220(int, int, void *) __asm__("DTSENC_windowBlock4Tap");
-extern void fF5A0_D220(int, int, void *) __asm__("DTSENC_windowBlock6Tap");
-extern void fF6B0_D220(int, int, void *) __asm__("DTSENC_windowBlock8Tap");
-extern void fF800_D220(void *) __asm__("DTSENC_transformStage1");
-extern void fF8D0_D220(void *, void *) __asm__("DTSENC_transformStage2");
-extern void fF960_D220(void *, void *) __asm__("DTSENC_transformStage3");
-extern void fFAC0_D220(void *, void *) __asm__("DTSENC_transformStage4");
-extern void fFB90_D220(void *, void *) __asm__("DTSENC_transformStage5");
-extern void fFC50_D220(void *, int) __asm__("DTSENC_transformStage6");
-extern void fFD60_D220(void *, int, void *) __asm__("DTSENC_transformStage7");
-extern void fFE80_D220(void *, int, void *) __asm__("DTSENC_transformStage8");
-extern void fFFA0_D220(void *, int, void *) __asm__("DTSENC_transformStage9");
-extern void f01A0_D220(void *, int, int, int) __asm__("DTSENC_transformStage10");
-/**
- * Runs one channel's 512 input samples through the DTS encoder's subband analysis filterbank.
- *
- * When the work area DTSENC_work is in the scratchpad (+0xA3C) and neither @p pcmInput nor @p history is, the filter history (+0x04
- * words of the encoder state DTSENC_state) is DMA'd in with DTSENC_dmaToScratchpad and all 512 16-bit samples are converted to
- * floats behind it at once (DTSENC_convertPcmToFloat); otherwise the history is copied with DTSENC_copyBlock and each 128-sample
- * block is converted on its own and the history shifted afterwards. For each of the 4 blocks the window stage
- * (DTSENC_windowBlock4Tap, DTSENC_windowBlock6Tap or DTSENC_windowBlock8Tap for a filter length of 0xE0, 0x160 or 0x1E0) and the transform chain
- * DTSENC_transformStage1 .. DTSENC_transformStage10 produce 4 samples of every band at @p bandSamples (advanced 0x10 bytes per block). The history
- * goes back with DTSENC_dmaFromScratchpad or DTSENC_copyBlock.
- *
- * @param pcmInput  the channel's 16-bit PCM input (16-byte aligned)
- * @param bandSamples  the per-band sample array the results go to (the work area)
- * @param history  the channel's filter history buffer
- */
-void DTSENC_analyzeChannel(unsigned int pcmInput, int bandSamples, unsigned int history) {
+// Runs one channel's 512 input samples through the DTS encoder's subband analysis filterbank.
+void DTSENC_analyzeChannel(short *pcmInput, DTSVEC *bandSamples, float *history) {
     short useSprDma;
     int i;
-    if (!(DTSENC_work_D220->fA3C == 0)) {
+    if (!(DTSENC_work->onscratchpad == 0)) {
         useSprDma = 0;
-        if ((pcmInput & 0x70000000) != 0x70000000) {
-            useSprDma = (history & 0x70000000) != 0x70000000;
+        if (((unsigned int)pcmInput & 0x70000000) != 0x70000000) {
+            useSprDma = ((unsigned int)history & 0x70000000) != 0x70000000;
         }
     } else {
         useSprDma = 0;
     }
     if (useSprDma) {
-        DTSENC_dmaToScratchpad(history, (int)DTSENC_work_D220->fA20, DTSENC_state_D220->f04 >> 2, 0);
-        fF440_D220(pcmInput, (int)DTSENC_work_D220->fA20 + DTSENC_state_D220->f04 * 4, 0x200);
-        if (*(volatile int *)0x1000D400 & 0x100) {
+        DTSENC_dmaToScratchpad(history, DTSENC_work->input, DTSENC_state->history >> 2, 0);
+        DTSENC_convertPcmToFloat((long *)pcmInput, (DTSVEC *)(DTSENC_work->input + DTSENC_state->history), 0x200);
+        if (*D9_CHCR & CHCR_STR) {
             do {
-            } while (*(volatile int *)0x1000D400 & 0x100);
+            } while (*D9_CHCR & CHCR_STR);
         }
     } else {
-        fF3E0_D220(history, (int)DTSENC_work_D220->fA20, DTSENC_state_D220->f04);
+        DTSENC_copyBlock((DTSVEC *)history, (DTSVEC *)DTSENC_work->input, DTSENC_state->history);
     }
     i = 0;
     do {
         if (useSprDma) {
-            if (DTSENC_state_D220->f04 == 0xE0) {
-                fF4C0_D220((int)DTSENC_work_D220->fA20 + i * 0x200, (int)DTSENC_work_D220->fA24, DTSENC_work_D220->f600);
-            } else if (DTSENC_state_D220->f04 == 352) {
-                fF5A0_D220((int)DTSENC_work_D220->fA20 + i * 0x200, (int)DTSENC_work_D220->fA24, DTSENC_work_D220->f600);
+            if (DTSENC_state->history == 0xE0) {
+                DTSENC_windowBlock4Tap((DTSVEC *)(DTSENC_work->input + i * 0x80), DTSENC_work->window,
+                                       DTSENC_work->block1);
+            } else if (DTSENC_state->history == 352) {
+                DTSENC_windowBlock6Tap((DTSVEC *)(DTSENC_work->input + i * 0x80), DTSENC_work->window,
+                                       DTSENC_work->block1);
             } else {
-                fF6B0_D220((int)DTSENC_work_D220->fA20 + i * 0x200, (int)DTSENC_work_D220->fA24, DTSENC_work_D220->f600);
+                DTSENC_windowBlock8Tap((DTSVEC *)(DTSENC_work->input + i * 0x80), DTSENC_work->window,
+                                       DTSENC_work->block1);
             }
         } else {
-            fF440_D220(pcmInput, (int)DTSENC_work_D220->fA20 + DTSENC_state_D220->f04 * 4, 0x80);
-            if (DTSENC_state_D220->f04 == 0xE0) {
-                fF4C0_D220((int)DTSENC_work_D220->fA20, (int)DTSENC_work_D220->fA24, DTSENC_work_D220->f600);
-            } else if (DTSENC_state_D220->f04 == 352) {
-                fF5A0_D220((int)DTSENC_work_D220->fA20, (int)DTSENC_work_D220->fA24, DTSENC_work_D220->f600);
+            DTSENC_convertPcmToFloat((long *)pcmInput, (DTSVEC *)(DTSENC_work->input + DTSENC_state->history), 0x80);
+            if (DTSENC_state->history == 0xE0) {
+                DTSENC_windowBlock4Tap((DTSVEC *)DTSENC_work->input, DTSENC_work->window, DTSENC_work->block1);
+            } else if (DTSENC_state->history == 352) {
+                DTSENC_windowBlock6Tap((DTSVEC *)DTSENC_work->input, DTSENC_work->window, DTSENC_work->block1);
             } else {
-                fF6B0_D220((int)DTSENC_work_D220->fA20, (int)DTSENC_work_D220->fA24, DTSENC_work_D220->f600);
+                DTSENC_windowBlock8Tap((DTSVEC *)DTSENC_work->input, DTSENC_work->window, DTSENC_work->block1);
             }
-            fF3E0_D220((int)DTSENC_work_D220->fA20 + 0x200, (int)DTSENC_work_D220->fA20, DTSENC_state_D220->f04);
+            DTSENC_copyBlock((DTSVEC *)(DTSENC_work->input + 0x80), (DTSVEC *)DTSENC_work->input,
+                             DTSENC_state->history);
         }
         i++;
-        pcmInput += 0x100;
-        fF800_D220(DTSENC_work_D220->f600);
-        fF8D0_D220(DTSENC_work_D220->f600, DTSENC_work_D220->f800);
-        fF960_D220(DTSENC_work_D220->f800, DTSENC_work_D220->f600);
-        fFAC0_D220(DTSENC_work_D220->f600, DTSENC_work_D220->f800);
-        fFB90_D220(DTSENC_work_D220->f800, DTSENC_work_D220->f600);
-        fFC50_D220(DTSENC_work_D220->f600, (int)DTSENC_work_D220->fA28);
-        fFD60_D220(DTSENC_work_D220->f600, (int)DTSENC_work_D220->fA2C, DTSENC_work_D220->f800);
-        fFE80_D220(DTSENC_work_D220->f800, (int)DTSENC_work_D220->fA30, DTSENC_work_D220->f600);
-        fFFA0_D220(DTSENC_work_D220->f600, (int)DTSENC_work_D220->fA34, DTSENC_work_D220->f800);
-        f01A0_D220(DTSENC_work_D220->f800, (int)DTSENC_work_D220->fA38, bandSamples, 0x40);
-        bandSamples += 0x10;
+        pcmInput += 0x80;
+        DTSENC_transformStage1(DTSENC_work->block1);
+        DTSENC_transformStage2(DTSENC_work->block1, DTSENC_work->block2);
+        DTSENC_transformStage3(DTSENC_work->block2, DTSENC_work->block1);
+        DTSENC_transformStage4(DTSENC_work->block1, DTSENC_work->block2);
+        DTSENC_transformStage5(DTSENC_work->block2, DTSENC_work->block1);
+        DTSENC_transformStage6(DTSENC_work->block1, DTSENC_work->coefs6);
+        DTSENC_transformStage7(DTSENC_work->block1, DTSENC_work->coefs7, DTSENC_work->block2);
+        DTSENC_transformStage8(DTSENC_work->block2, DTSENC_work->coefs8, DTSENC_work->block1);
+        DTSENC_transformStage9(DTSENC_work->block1, DTSENC_work->coefs9, DTSENC_work->block2);
+        DTSENC_transformStage10(DTSENC_work->block2, DTSENC_work->coefs10, bandSamples, 0x40);
+        bandSamples += 1;
     } while (i < 4);
     if (useSprDma) {
-        DTSENC_dmaFromScratchpad((int)DTSENC_work_D220->fA20 + 0x800, history, DTSENC_state_D220->f04 >> 2, 0x10000);
+        DTSENC_dmaFromScratchpad(DTSENC_work->input + 0x200, history, DTSENC_state->history >> 2, kSCRATCHDMA_WAIT);
     } else {
-        fF3E0_D220((int)DTSENC_work_D220->fA20, history, DTSENC_state_D220->f04);
+        DTSENC_copyBlock((DTSVEC *)DTSENC_work->input, (DTSVEC *)history, DTSENC_state->history);
     }
 }
 #endif
@@ -406,43 +272,9 @@ void DTSENC_analyzeChannel(unsigned int pcmInput, int bandSamples, unsigned int 
 //100%
 INCLUDE_ASM("ealib/snd/dtsenc", DTSENC_quantizeChannel40);
 #ifdef SKIP_ASM
-struct Blk_D5B8 {
-    int *data;
-    unsigned char sf[24];
-};
-struct S_D5B8 {
-    unsigned char mode;
-    unsigned char n;
-    char pad2[6];
-    unsigned char *out;
-    float fC[24];
-    int a6C[6];
-    struct Blk_D5B8 *ptrs[5];
-};
-struct C_D5B8 {
-    char pad0[0xA00];
-    unsigned short q[16];
-    char padA20[0xA20 - 0xA20];
-    float *pA20;
-};
-extern struct S_D5B8 *DTSENC_state_D5B8 __asm__("DTSENC_state");
-extern struct C_D5B8 *DTSENC_work_D5B8 __asm__("DTSENC_work");
-extern int DTSENC_scaleFactors_D5B8[] __asm__("DTSENC_scaleFactors");
-extern signed char DTSENC_smallScaleIndex_D5B8[] __asm__("DTSENC_smallScaleIndex");
-
-/**
- * Quantizes and packs one channel's subband samples for a DTS 4.0 frame (mode 1).
- *
- * DTSENC_findBandPeaks finds each band's peak into +0xA20 of the work area DTSENC_work; peak times the band weight (+0x0C of
- * DTSENC_state) gives the band's scale-factor index (DTSENC_smallScaleIndex below 4, else the log2 estimate checked against
- * DTSENC_scaleFactors), stored in the channel block's +0x04 array. Bands 0-13 are quantized to 10-bit codes (DTSENC_quantize10Bit) and
- * bands 14-23 to 8-bit codes (DTSENC_quantize8Bit), each scaled by 1 / DTSENC_scaleFactors[index], and written byte-swapped into the
- * output frame at ch * 220 + 234, the second 8 samples of each band 0x370 bytes further on.
- *
- * @param ch  the channel index
- */
+// Quantizes and packs one channel's subband samples for a DTS 4.0 frame (mode 1).
 void DTSENC_quantizeChannel40(int ch) {
-    struct Blk_D5B8 *blk;
+    DTSENCCHANNEL *blk;
     unsigned char *sf;
     unsigned char *out;
     unsigned short *quantized;
@@ -452,26 +284,26 @@ void DTSENC_quantizeChannel40(int ch) {
     int n;
     int idx;
 
-    blk = DTSENC_state_D5B8->ptrs[ch];
-    DTSENC_findBandPeaks(DTSENC_work_D5B8, DTSENC_work_D5B8->pA20);
-    sf = blk->sf;
+    blk = DTSENC_state->channel[ch];
+    DTSENC_findBandPeaks(DTSENC_work->subbands, DTSENC_work->input);
+    sf = blk->scalefactors;
     for (i = 0; i < 24; i++) {
-        x = DTSENC_work_D5B8->pA20[i] * DTSENC_state_D5B8->fC[i];
+        x = DTSENC_work->input[i] * DTSENC_state->peakscale[i];
         if (x < 4.0f) {
-            idx = DTSENC_smallScaleIndex_D5B8[(int)x];
+            idx = DTSENC_smallScaleIndex[(int)x];
         } else {
             n = (int)((float)*(int *)&x * 6.524646e-7f) - 696;
             idx = n + 1;
-            if (x < (float)DTSENC_scaleFactors_D5B8[n]) {
+            if (x < (float)DTSENC_scaleFactors[n]) {
                 idx = n;
             }
         }
-        blk->sf[i] = idx;
+        blk->scalefactors[i] = idx;
     }
-    out = DTSENC_state_D5B8->out + (ch * 220 + 234);
-    quantized = DTSENC_work_D5B8->q;
+    out = DTSENC_state->frame + (ch * 220 + 234);
+    quantized = DTSENC_work->codes;
     for (i = 0; i < 14; i++) {
-        DTSENC_quantize10Bit((char *)DTSENC_work_D5B8 + i * 0x40, quantized, 1.0f / (float)DTSENC_scaleFactors_D5B8[sf[i]]);
+        DTSENC_quantize10Bit(DTSENC_work->subbands[i], quantized, 1.0f / (float)DTSENC_scaleFactors[sf[i]]);
         out[1] = quantized[0] >> 2;
         out[0] = (quantized[0] << 6) | (quantized[1] >> 4);
         out[3] = (quantized[1] << 4) | (quantized[2] >> 6);
@@ -495,7 +327,7 @@ void DTSENC_quantizeChannel40(int ch) {
         out += 10;
     }
     for (; i < 24; i++) {
-        DTSENC_quantize8Bit((char *)DTSENC_work_D5B8 + i * 0x40, quantized, 1.0f / (float)DTSENC_scaleFactors_D5B8[sf[i]]);
+        DTSENC_quantize8Bit(DTSENC_work->subbands[i], quantized, 1.0f / (float)DTSENC_scaleFactors[sf[i]]);
         codeBytes = (unsigned char *)quantized;
         out[1] = codeBytes[0];
         out[0] = codeBytes[1];
@@ -521,79 +353,59 @@ void DTSENC_quantizeChannel40(int ch) {
 //100%
 INCLUDE_ASM("ealib/snd/dtsenc", DTSENC_packScaleFactors40);
 #ifdef SKIP_ASM
-/**
- * Packs every channel's 24 scale-factor indices (7 bits each) into a DTS 4.0 frame.
- *
- * Starting at +0x8C of the output frame (+0x08 of the encoder state DTSENC_state), two channels per pass (42 bytes, as
- * byte-swapped 16-bit words), for as many channels as +0x01 says, rounded up to an even count. Called by DTSENC_encodeFrame
- * in mode 1.
- */
+// Packs every channel's 24 scale-factor indices (7 bits each) into a DTS 4.0 frame.
 void DTSENC_packScaleFactors40(void) {
-    int temp_3;
-    int var_7;
-    int var_8;
-    void *temp_4;
-    void *temp_4_2;
-    void *temp_5;
-    void *temp_5_2;
-    void *var_6;
+    unsigned char *outCursor;
+    unsigned char *sf;
+    int i;
 
-    var_7 = 0;
-    var_6 = (*(char **)((char*)(DTSENC_state) + 8)) + 141;
-    if ((*(unsigned char *)((char*)(DTSENC_state) + 1)) != 0) {
-        var_8 = 4;
-        do {
-            temp_3 = var_7 * 4;
-            var_7 += 2;
-            temp_4 = (*(void **)((char*)((DTSENC_state + temp_3)) + 0x84));
-            temp_5 = temp_4 + 4;
-            (*(signed char *)((char*)(var_6) + (-1))) = (signed char) (((*(unsigned char *)((char*)(temp_4) + 4)) * 2) | ((unsigned char) (*(unsigned char *)((char*)(temp_5) + 1)) >> 6));
-            (*(signed char *)((char*)(var_6) + 2)) = (signed char) (((*(unsigned char *)((char*)(temp_5) + 1)) * 4) | ((unsigned char) (*(unsigned char *)((char*)(temp_5) + 2)) >> 5));
-            (*(signed char *)((char*)(var_6) + 1)) = (signed char) (((*(unsigned char *)((char*)(temp_5) + 2)) * 8) | ((unsigned char) (*(unsigned char *)((char*)(temp_5) + 3)) >> 4));
-            (*(signed char *)((char*)(var_6) + 4)) = (signed char) (((*(unsigned char *)((char*)(temp_5) + 3)) * 0x10) | ((unsigned char) (*(unsigned char *)((char*)(temp_5) + 4)) >> 3));
-            (*(signed char *)((char*)(var_6) + 3)) = (signed char) (((*(unsigned char *)((char*)(temp_5) + 4)) << 5) | ((unsigned char) (*(unsigned char *)((char*)(temp_5) + 5)) >> 2));
-            (*(signed char *)((char*)(var_6) + 6)) = (signed char) (((*(unsigned char *)((char*)(temp_5) + 5)) << 6) | ((unsigned char) (*(unsigned char *)((char*)(temp_5) + 6)) >> 1));
-            (*(signed char *)((char*)(var_6) + 5)) = (signed char) ((*(unsigned char *)((char*)(temp_5) + 7)) | ((*(unsigned char *)((char*)(temp_5) + 6)) << 7));
-            (*(signed char *)((char*)(var_6) + 8)) = (signed char) (((*(unsigned char *)((char*)(temp_5) + 8)) * 2) | ((unsigned char) (*(unsigned char *)((char*)(temp_5) + 9)) >> 6));
-            (*(signed char *)((char*)(var_6) + 7)) = (signed char) (((*(unsigned char *)((char*)(temp_5) + 9)) * 4) | ((unsigned char) (*(unsigned char *)((char*)(temp_5) + 0xA)) >> 5));
-            (*(signed char *)((char*)(var_6) + 0xA)) = (signed char) (((*(unsigned char *)((char*)(temp_5) + 0xA)) * 8) | ((unsigned char) (*(unsigned char *)((char*)(temp_5) + 0xB)) >> 4));
-            (*(signed char *)((char*)(var_6) + 9)) = (signed char) (((*(unsigned char *)((char*)(temp_5) + 0xB)) * 0x10) | ((unsigned char) (*(unsigned char *)((char*)(temp_5) + 0xC)) >> 3));
-            (*(signed char *)((char*)(var_6) + 0xC)) = (signed char) (((*(unsigned char *)((char*)(temp_5) + 0xC)) << 5) | ((unsigned char) (*(unsigned char *)((char*)(temp_5) + 0xD)) >> 2));
-            (*(signed char *)((char*)(var_6) + 0xB)) = (signed char) (((*(unsigned char *)((char*)(temp_5) + 0xD)) << 6) | ((unsigned char) (*(unsigned char *)((char*)(temp_5) + 0xE)) >> 1));
-            (*(signed char *)((char*)(var_6) + 0xE)) = (signed char) ((*(unsigned char *)((char*)(temp_5) + 0xF)) | ((*(unsigned char *)((char*)(temp_5) + 0xE)) << 7));
-            (*(signed char *)((char*)(var_6) + 0xD)) = (signed char) (((*(unsigned char *)((char*)(temp_5) + 0x10)) * 2) | ((unsigned char) (*(unsigned char *)((char*)(temp_5) + 0x11)) >> 6));
-            (*(signed char *)((char*)(var_6) + 0x10)) = (signed char) (((*(unsigned char *)((char*)(temp_5) + 0x11)) * 4) | ((unsigned char) (*(unsigned char *)((char*)(temp_5) + 0x12)) >> 5));
-            (*(signed char *)((char*)(var_6) + 0xF)) = (signed char) (((*(unsigned char *)((char*)(temp_5) + 0x12)) * 8) | ((unsigned char) (*(unsigned char *)((char*)(temp_5) + 0x13)) >> 4));
-            (*(signed char *)((char*)(var_6) + 0x12)) = (signed char) (((*(unsigned char *)((char*)(temp_5) + 0x13)) * 0x10) | ((unsigned char) (*(unsigned char *)((char*)(temp_5) + 0x14)) >> 3));
-            (*(signed char *)((char*)(var_6) + 0x11)) = (signed char) (((*(unsigned char *)((char*)(temp_5) + 0x14)) << 5) | ((unsigned char) (*(unsigned char *)((char*)(temp_5) + 0x15)) >> 2));
-            (*(signed char *)((char*)(var_6) + 0x14)) = (signed char) (((*(unsigned char *)((char*)(temp_5) + 0x15)) << 6) | ((unsigned char) (*(unsigned char *)((char*)(temp_5) + 0x16)) >> 1));
-            (*(signed char *)((char*)(var_6) + 0x13)) = (signed char) ((*(unsigned char *)((char*)(temp_5) + 0x17)) | ((*(unsigned char *)((char*)(temp_5) + 0x16)) << 7));
-            temp_4_2 = (*(void **)((char*)((DTSENC_state + var_8)) + 0x84));
-            var_8 += 8;
-            temp_5_2 = temp_4_2 + 4;
-            (*(signed char *)((char*)(var_6) + 0x16)) = (signed char) (((*(unsigned char *)((char*)(temp_4_2) + 4)) * 2) | ((unsigned char) (*(unsigned char *)((char*)(temp_5_2) + 1)) >> 6));
-            (*(signed char *)((char*)(var_6) + 0x15)) = (signed char) (((*(unsigned char *)((char*)(temp_5_2) + 1)) * 4) | ((unsigned char) (*(unsigned char *)((char*)(temp_5_2) + 2)) >> 5));
-            (*(signed char *)((char*)(var_6) + 0x18)) = (signed char) (((*(unsigned char *)((char*)(temp_5_2) + 2)) * 8) | ((unsigned char) (*(unsigned char *)((char*)(temp_5_2) + 3)) >> 4));
-            (*(signed char *)((char*)(var_6) + 0x17)) = (signed char) (((*(unsigned char *)((char*)(temp_5_2) + 3)) * 0x10) | ((unsigned char) (*(unsigned char *)((char*)(temp_5_2) + 4)) >> 3));
-            (*(signed char *)((char*)(var_6) + 0x1A)) = (signed char) (((*(unsigned char *)((char*)(temp_5_2) + 4)) << 5) | ((unsigned char) (*(unsigned char *)((char*)(temp_5_2) + 5)) >> 2));
-            (*(signed char *)((char*)(var_6) + 0x19)) = (signed char) (((*(unsigned char *)((char*)(temp_5_2) + 5)) << 6) | ((unsigned char) (*(unsigned char *)((char*)(temp_5_2) + 6)) >> 1));
-            (*(signed char *)((char*)(var_6) + 0x1C)) = (signed char) ((*(unsigned char *)((char*)(temp_5_2) + 7)) | ((*(unsigned char *)((char*)(temp_5_2) + 6)) << 7));
-            (*(signed char *)((char*)(var_6) + 0x1B)) = (signed char) (((*(unsigned char *)((char*)(temp_5_2) + 8)) * 2) | ((unsigned char) (*(unsigned char *)((char*)(temp_5_2) + 9)) >> 6));
-            (*(signed char *)((char*)(var_6) + 0x1E)) = (signed char) (((*(unsigned char *)((char*)(temp_5_2) + 9)) * 4) | ((unsigned char) (*(unsigned char *)((char*)(temp_5_2) + 0xA)) >> 5));
-            (*(signed char *)((char*)(var_6) + 0x1D)) = (signed char) (((*(unsigned char *)((char*)(temp_5_2) + 0xA)) * 8) | ((unsigned char) (*(unsigned char *)((char*)(temp_5_2) + 0xB)) >> 4));
-            (*(signed char *)((char*)(var_6) + 0x20)) = (signed char) (((*(unsigned char *)((char*)(temp_5_2) + 0xB)) * 0x10) | ((unsigned char) (*(unsigned char *)((char*)(temp_5_2) + 0xC)) >> 3));
-            (*(signed char *)((char*)(var_6) + 0x1F)) = (signed char) (((*(unsigned char *)((char*)(temp_5_2) + 0xC)) << 5) | ((unsigned char) (*(unsigned char *)((char*)(temp_5_2) + 0xD)) >> 2));
-            (*(signed char *)((char*)(var_6) + 0x22)) = (signed char) (((*(unsigned char *)((char*)(temp_5_2) + 0xD)) << 6) | ((unsigned char) (*(unsigned char *)((char*)(temp_5_2) + 0xE)) >> 1));
-            (*(signed char *)((char*)(var_6) + 0x21)) = (signed char) ((*(unsigned char *)((char*)(temp_5_2) + 0xF)) | ((*(unsigned char *)((char*)(temp_5_2) + 0xE)) << 7));
-            (*(signed char *)((char*)(var_6) + 0x24)) = (signed char) (((*(unsigned char *)((char*)(temp_5_2) + 0x10)) * 2) | ((unsigned char) (*(unsigned char *)((char*)(temp_5_2) + 0x11)) >> 6));
-            (*(signed char *)((char*)(var_6) + 0x23)) = (signed char) (((*(unsigned char *)((char*)(temp_5_2) + 0x11)) * 4) | ((unsigned char) (*(unsigned char *)((char*)(temp_5_2) + 0x12)) >> 5));
-            (*(signed char *)((char*)(var_6) + 0x26)) = (signed char) (((*(unsigned char *)((char*)(temp_5_2) + 0x12)) * 8) | ((unsigned char) (*(unsigned char *)((char*)(temp_5_2) + 0x13)) >> 4));
-            (*(signed char *)((char*)(var_6) + 0x25)) = (signed char) (((*(unsigned char *)((char*)(temp_5_2) + 0x13)) * 0x10) | ((unsigned char) (*(unsigned char *)((char*)(temp_5_2) + 0x14)) >> 3));
-            (*(signed char *)((char*)(var_6) + 0x28)) = (signed char) (((*(unsigned char *)((char*)(temp_5_2) + 0x14)) << 5) | ((unsigned char) (*(unsigned char *)((char*)(temp_5_2) + 0x15)) >> 2));
-            (*(signed char *)((char*)(var_6) + 0x27)) = (signed char) (((*(unsigned char *)((char*)(temp_5_2) + 0x15)) << 6) | ((unsigned char) (*(unsigned char *)((char*)(temp_5_2) + 0x16)) >> 1));
-            (*(signed char *)((char*)(var_6) + 0x2A)) = (signed char) ((*(unsigned char *)((char*)(temp_5_2) + 0x17)) | ((*(unsigned char *)((char*)(temp_5_2) + 0x16)) << 7));
-            var_6 += 0x2A;
-        } while (var_7 < (int) (*(unsigned char *)((char*)(DTSENC_state) + 1)));
+    outCursor = DTSENC_state->frame + 0x8D;
+    for (i = 0; i < DTSENC_state->channels; i += 2) {
+        sf = DTSENC_state->channel[i]->scalefactors;
+        outCursor[-1] = (sf[0] << 1) | (sf[1] >> 6);
+        outCursor[2] = (sf[1] << 2) | (sf[2] >> 5);
+        outCursor[1] = (sf[2] << 3) | (sf[3] >> 4);
+        outCursor[4] = (sf[3] << 4) | (sf[4] >> 3);
+        outCursor[3] = (sf[4] << 5) | (sf[5] >> 2);
+        outCursor[6] = (sf[5] << 6) | (sf[6] >> 1);
+        outCursor[5] = sf[7] | (sf[6] << 7);
+        outCursor[8] = (sf[8] << 1) | (sf[9] >> 6);
+        outCursor[7] = (sf[9] << 2) | (sf[10] >> 5);
+        outCursor[10] = (sf[10] << 3) | (sf[11] >> 4);
+        outCursor[9] = (sf[11] << 4) | (sf[12] >> 3);
+        outCursor[12] = (sf[12] << 5) | (sf[13] >> 2);
+        outCursor[11] = (sf[13] << 6) | (sf[14] >> 1);
+        outCursor[14] = sf[15] | (sf[14] << 7);
+        outCursor[13] = (sf[16] << 1) | (sf[17] >> 6);
+        outCursor[16] = (sf[17] << 2) | (sf[18] >> 5);
+        outCursor[15] = (sf[18] << 3) | (sf[19] >> 4);
+        outCursor[18] = (sf[19] << 4) | (sf[20] >> 3);
+        outCursor[17] = (sf[20] << 5) | (sf[21] >> 2);
+        outCursor[20] = (sf[21] << 6) | (sf[22] >> 1);
+        outCursor[19] = sf[23] | (sf[22] << 7);
+        sf = DTSENC_state->channel[i + 1]->scalefactors;
+        outCursor[22] = (sf[0] << 1) | (sf[1] >> 6);
+        outCursor[21] = (sf[1] << 2) | (sf[2] >> 5);
+        outCursor[24] = (sf[2] << 3) | (sf[3] >> 4);
+        outCursor[23] = (sf[3] << 4) | (sf[4] >> 3);
+        outCursor[26] = (sf[4] << 5) | (sf[5] >> 2);
+        outCursor[25] = (sf[5] << 6) | (sf[6] >> 1);
+        outCursor[28] = sf[7] | (sf[6] << 7);
+        outCursor[27] = (sf[8] << 1) | (sf[9] >> 6);
+        outCursor[30] = (sf[9] << 2) | (sf[10] >> 5);
+        outCursor[29] = (sf[10] << 3) | (sf[11] >> 4);
+        outCursor[32] = (sf[11] << 4) | (sf[12] >> 3);
+        outCursor[31] = (sf[12] << 5) | (sf[13] >> 2);
+        outCursor[34] = (sf[13] << 6) | (sf[14] >> 1);
+        outCursor[33] = sf[15] | (sf[14] << 7);
+        outCursor[36] = (sf[16] << 1) | (sf[17] >> 6);
+        outCursor[35] = (sf[17] << 2) | (sf[18] >> 5);
+        outCursor[38] = (sf[18] << 3) | (sf[19] >> 4);
+        outCursor[37] = (sf[19] << 4) | (sf[20] >> 3);
+        outCursor[40] = (sf[20] << 5) | (sf[21] >> 2);
+        outCursor[39] = (sf[21] << 6) | (sf[22] >> 1);
+        outCursor[42] = sf[23] | (sf[22] << 7);
+        outCursor += 42;
     }
 }
 #endif
@@ -601,41 +413,9 @@ void DTSENC_packScaleFactors40(void) {
 //100%
 INCLUDE_ASM("ealib/snd/dtsenc", DTSENC_quantizeChannel51);
 #ifdef SKIP_ASM
-struct Blk_DE08 {
-    int *data;
-    unsigned char sf[24];
-};
-struct S_DE08 {
-    unsigned char mode;
-    unsigned char n;
-    char pad2[6];
-    unsigned char *out;
-    float fC[24];
-    int a6C[6];
-    struct Blk_DE08 *ptrs[5];
-};
-struct C_DE08 {
-    char pad0[0xA00];
-    unsigned short q[16];
-    float *pA20;
-};
-extern struct S_DE08 *DTSENC_state_DE08 __asm__("DTSENC_state");
-extern struct C_DE08 *DTSENC_work_DE08 __asm__("DTSENC_work");
-extern int DTSENC_scaleFactors_DE08[] __asm__("DTSENC_scaleFactors");
-extern signed char DTSENC_smallScaleIndex_DE08[] __asm__("DTSENC_smallScaleIndex");
-
-/**
- * Quantizes and packs one channel's subband samples for a DTS 5.1 frame (mode 2).
- *
- * Same scale-factor step as DTSENC_quantizeChannel40 (DTSENC_findBandPeaks peaks times the band weights, index stored in the channel
- * block). Bands 0-4 become 10-bit codes (DTSENC_quantize10Bit), bands 5-13 8-bit codes (DTSENC_quantize8Bit) and bands 14-23 5-bit
- * codes (DTSENC_quantize5Bit, two bands per pass), packed 3 bits out of byte alignment and byte-swapped into the output frame
- * at ch * 172 + 284, the second 8 samples of each band 0x35C bytes further on.
- *
- * @param ch  the channel index
- */
+// Quantizes and packs one channel's subband samples for a DTS 5.1 frame (mode 2).
 void DTSENC_quantizeChannel51(int ch) {
-    struct Blk_DE08 *blk;
+    DTSENCCHANNEL *blk;
     unsigned char *sf;
     unsigned char *out;
     unsigned short *quantized;
@@ -644,26 +424,26 @@ void DTSENC_quantizeChannel51(int ch) {
     int n;
     int idx;
 
-    blk = DTSENC_state_DE08->ptrs[ch];
-    DTSENC_findBandPeaks(DTSENC_work_DE08, DTSENC_work_DE08->pA20);
-    sf = blk->sf;
+    blk = DTSENC_state->channel[ch];
+    DTSENC_findBandPeaks(DTSENC_work->subbands, DTSENC_work->input);
+    sf = blk->scalefactors;
     for (i = 0; i < 24; i++) {
-        x = DTSENC_work_DE08->pA20[i] * DTSENC_state_DE08->fC[i];
+        x = DTSENC_work->input[i] * DTSENC_state->peakscale[i];
         if (x < 4.0f) {
-            idx = DTSENC_smallScaleIndex_DE08[(int)x];
+            idx = DTSENC_smallScaleIndex[(int)x];
         } else {
             n = (int)((float)*(int *)&x * 6.524646e-7f) - 696;
             idx = n + 1;
-            if (x < (float)DTSENC_scaleFactors_DE08[n]) {
+            if (x < (float)DTSENC_scaleFactors[n]) {
                 idx = n;
             }
         }
-        blk->sf[i] = idx;
+        blk->scalefactors[i] = idx;
     }
-    out = DTSENC_state_DE08->out + (ch * 172 + 284);
-    quantized = DTSENC_work_DE08->q;
+    out = DTSENC_state->frame + (ch * 172 + 284);
+    quantized = DTSENC_work->codes;
     for (i = 0; i < 5; i++) {
-        DTSENC_quantize10Bit((char *)DTSENC_work_DE08 + i * 0x40, quantized, 1.0f / (float)DTSENC_scaleFactors_DE08[sf[i]]);
+        DTSENC_quantize10Bit(DTSENC_work->subbands[i], quantized, 1.0f / (float)DTSENC_scaleFactors[sf[i]]);
         out[1] = (out[1] & 0xF8) | (quantized[0] >> 7);
         out[0] = (quantized[0] << 1) | (quantized[1] >> 9);
         out[3] = quantized[1] >> 1;
@@ -689,7 +469,7 @@ void DTSENC_quantizeChannel51(int ch) {
         out += 10;
     }
     for (; i < 14; i++) {
-        DTSENC_quantize8Bit((char *)DTSENC_work_DE08 + i * 0x40, quantized, 1.0f / (float)DTSENC_scaleFactors_DE08[sf[i]]);
+        DTSENC_quantize8Bit(DTSENC_work->subbands[i], quantized, 1.0f / (float)DTSENC_scaleFactors[sf[i]]);
         out[1] = (out[1] & 0xF8) | (((unsigned char *)quantized)[0] >> 5);
         out[0] = (((unsigned char *)quantized)[0] << 3) | (((unsigned char *)quantized)[1] >> 5);
         out[3] = (((unsigned char *)quantized)[1] << 3) | (((unsigned char *)quantized)[2] >> 5);
@@ -711,31 +491,39 @@ void DTSENC_quantizeChannel51(int ch) {
         out += 8;
     }
     for (; i < 24; i += 2) {
-        DTSENC_quantize5Bit((char *)DTSENC_work_DE08 + i * 0x40, quantized, 1.0f / (float)DTSENC_scaleFactors_DE08[sf[i]]);
+        DTSENC_quantize5Bit(DTSENC_work->subbands[i], quantized, 1.0f / (float)DTSENC_scaleFactors[sf[i]]);
         out[1] = (out[1] & 0xF8) | (((unsigned char *)quantized)[0] >> 2);
-        out[0] = (((unsigned char *)quantized)[0] << 6) | (((unsigned char *)quantized)[1] << 1) | (((unsigned char *)quantized)[2] >> 4);
+        out[0] = (((unsigned char *)quantized)[0] << 6) | (((unsigned char *)quantized)[1] << 1)
+                | (((unsigned char *)quantized)[2] >> 4);
         out[3] = (((unsigned char *)quantized)[2] << 4) | (((unsigned char *)quantized)[3] >> 1);
-        out[2] = (((unsigned char *)quantized)[3] << 7) | (((unsigned char *)quantized)[4] << 2) | (((unsigned char *)quantized)[5] >> 3);
+        out[2] = (((unsigned char *)quantized)[3] << 7) | (((unsigned char *)quantized)[4] << 2)
+                | (((unsigned char *)quantized)[5] >> 3);
         out[5] = ((unsigned char *)quantized)[6] | (((unsigned char *)quantized)[5] << 5);
         out[4] = (out[4] & 7) | (((unsigned char *)quantized)[7] << 3);
         out[0x35D] = (out[0x35D] & 0xF8) | (((unsigned char *)quantized)[8] >> 2);
-        out[0x35C] = (((unsigned char *)quantized)[8] << 6) | (((unsigned char *)quantized)[9] << 1) | (((unsigned char *)quantized)[10] >> 4);
+        out[0x35C] = (((unsigned char *)quantized)[8] << 6) | (((unsigned char *)quantized)[9] << 1)
+                | (((unsigned char *)quantized)[10] >> 4);
         out[0x35F] = (((unsigned char *)quantized)[10] << 4) | (((unsigned char *)quantized)[11] >> 1);
-        out[0x35E] = (((unsigned char *)quantized)[11] << 7) | (((unsigned char *)quantized)[12] << 2) | (((unsigned char *)quantized)[13] >> 3);
+        out[0x35E] = (((unsigned char *)quantized)[11] << 7) | (((unsigned char *)quantized)[12] << 2)
+                | (((unsigned char *)quantized)[13] >> 3);
         out[0x361] = ((unsigned char *)quantized)[14] | (((unsigned char *)quantized)[13] << 5);
         out[0x360] = (out[0x360] & 7) | (((unsigned char *)quantized)[15] << 3);
-        DTSENC_quantize5Bit((char *)DTSENC_work_DE08 + (i + 1) * 0x40, quantized,
-                            1.0f / (float)DTSENC_scaleFactors_DE08[sf[i + 1]]);
+        DTSENC_quantize5Bit(DTSENC_work->subbands[i + 1], quantized,
+                            1.0f / (float)DTSENC_scaleFactors[sf[i + 1]]);
         out[4] = (out[4] & 0xF8) | (((unsigned char *)quantized)[0] >> 2);
-        out[7] = (((unsigned char *)quantized)[0] << 6) | (((unsigned char *)quantized)[1] << 1) | (((unsigned char *)quantized)[2] >> 4);
+        out[7] = (((unsigned char *)quantized)[0] << 6) | (((unsigned char *)quantized)[1] << 1)
+                | (((unsigned char *)quantized)[2] >> 4);
         out[6] = (((unsigned char *)quantized)[2] << 4) | (((unsigned char *)quantized)[3] >> 1);
-        out[9] = (((unsigned char *)quantized)[3] << 7) | (((unsigned char *)quantized)[4] << 2) | (((unsigned char *)quantized)[5] >> 3);
+        out[9] = (((unsigned char *)quantized)[3] << 7) | (((unsigned char *)quantized)[4] << 2)
+                | (((unsigned char *)quantized)[5] >> 3);
         out[8] = ((unsigned char *)quantized)[6] | (((unsigned char *)quantized)[5] << 5);
         out[0xB] = (out[0xB] & 7) | (((unsigned char *)quantized)[7] << 3);
         out[0x360] = (out[0x360] & 0xF8) | (((unsigned char *)quantized)[8] >> 2);
-        out[0x363] = (((unsigned char *)quantized)[8] << 6) | (((unsigned char *)quantized)[9] << 1) | (((unsigned char *)quantized)[10] >> 4);
+        out[0x363] = (((unsigned char *)quantized)[8] << 6) | (((unsigned char *)quantized)[9] << 1)
+                | (((unsigned char *)quantized)[10] >> 4);
         out[0x362] = (((unsigned char *)quantized)[10] << 4) | (((unsigned char *)quantized)[11] >> 1);
-        out[0x365] = (((unsigned char *)quantized)[11] << 7) | (((unsigned char *)quantized)[12] << 2) | (((unsigned char *)quantized)[13] >> 3);
+        out[0x365] = (((unsigned char *)quantized)[11] << 7) | (((unsigned char *)quantized)[12] << 2)
+                | (((unsigned char *)quantized)[13] >> 3);
         out[0x364] = ((unsigned char *)quantized)[14] | (((unsigned char *)quantized)[13] << 5);
         out[0x367] = (out[0x367] & 7) | (((unsigned char *)quantized)[15] << 3);
         out += 10;
@@ -746,42 +534,19 @@ void DTSENC_quantizeChannel51(int ch) {
 //100%
 INCLUDE_ASM("ealib/snd/dtsenc", DTSENC_packScaleFactors51);
 #ifdef SKIP_ASM
-/* packs 24 7-bit scale factors per channel (21 bytes, 16-bit byte-swapped) */
-struct Blk_E6E0 {
-    int *data;
-    unsigned char sf[24];
-};
-struct S_E6E0 {
-    unsigned char mode;
-    unsigned char n;
-    char pad2[6];
-    unsigned char *out;
-    char padC[0x84 - 0xC];
-    struct Blk_E6E0 *ptrs[5];
-};
-extern struct S_E6E0 *DTSENC_state_E6E0 __asm__("DTSENC_state");
-
-/**
- * Packs the scale factors and the LFE channel into a DTS 5.1 frame (mode 2).
- *
- * Writes each channel's 24 7-bit scale-factor indices from +0xAA of the output frame (21 bytes per channel, 3 bits out
- * of byte alignment, odd channels shifted one byte), then encodes the LFE input (the sixth input pointer, @p channelInputs +
- * 0x14) with DTSENC_encodeLfe and packs its 8 samples and scale index from +0x112. Called by DTSENC_encodeFrame.
- *
- * @param channelInputs  the encoder's per-channel input pointer array
- */
-void DTSENC_packScaleFactors51(char *channelInputs) {
+// Packs the scale factors and the LFE channel into a DTS 5.1 frame (mode 2).
+void DTSENC_packScaleFactors51(short **pcm) {
     signed char vals[8];
     signed char idx;
     unsigned char *outCursor;
     unsigned char *sf;
-    struct Blk_E6E0 *blk;
+    DTSENCCHANNEL *blk;
     int i;
 
-    outCursor = DTSENC_state_E6E0->out + 0xAA;
-    for (i = 0; i < DTSENC_state_E6E0->n; i++) {
-        blk = DTSENC_state_E6E0->ptrs[i];
-        sf = blk->sf;
+    outCursor = DTSENC_state->frame + 0xAA;
+    for (i = 0; i < DTSENC_state->channels; i++) {
+        blk = DTSENC_state->channel[i];
+        sf = blk->scalefactors;
         if (i & 1) {
             outCursor[-1] = (outCursor[-1] & 0xF8) | (sf[0] >> 4);
             outCursor[2] = (sf[0] << 4) | (sf[1] >> 3);
@@ -831,8 +596,8 @@ void DTSENC_packScaleFactors51(char *channelInputs) {
         }
         outCursor += 21;
     }
-    outCursor = DTSENC_state_E6E0->out + 0x113;
-    DTSENC_encodeLfe(*(int *)(channelInputs + 0x14), &idx, vals);
+    outCursor = DTSENC_state->frame + 0x113;
+    DTSENC_encodeLfe(pcm[5], &idx, vals);
     outCursor[-1] = (outCursor[-1] & 0xF8) | (vals[0] >> 5);
     outCursor[2] = (vals[0] << 5) | (vals[1] >> 5);
     outCursor[1] = (vals[1] << 5) | (vals[2] >> 5);
@@ -849,19 +614,7 @@ void DTSENC_packScaleFactors51(char *channelInputs) {
 //100%
 INCLUDE_ASM("ealib/snd/dtsenc", DTSENC_getBufferSizes);
 #ifdef SKIP_ASM
-/**
- * Returns the two buffer sizes the DTS encoder needs for a mode and quality.
- *
- * Quality below 34 gives a filter length of 0xE0, below 67 0x160 and up to 100 0x1E0; mode 1 (DTS 4.0) has 4 channels
- * and mode 2 (5.1) 5. The state size is (length * 4 + 0x3C) * channels + 168 and the work size (2 * length + 0x200) * 4
- * + 0xC00. DTSENC_install installs it as the size hook SNDDRV_dtsGetBufferSizes, which SNDPLATFORM_init calls before allocating.
- *
- * @param mode  the mode (1 = DTS 4.0, 2 = DTS 5.1)
- * @param quality  the quality (0-100)
- * @param outStateSize  receives the state size
- * @param outWorkSize  receives the work-area size
- * @return 0, -1 for a bad mode or -2 for a quality out of range
- */
+// Returns the two buffer sizes the DTS encoder needs for a mode and quality.
 int DTSENC_getBufferSizes(int mode, int quality, int *outStateSize, int *outWorkSize) {
     int w, channelCount;
     if (quality < 0) return -2;
@@ -869,8 +622,8 @@ int DTSENC_getBufferSizes(int mode, int quality, int *outStateSize, int *outWork
     else if (quality < 67) w = 352;
     else if (quality < 101) w = 0x1E0;
     else return -2;
-    if (mode == 1) channelCount = 4;
-    else if (mode == 2) channelCount = 5;
+    if (mode == kDTS_4_0) channelCount = 4;
+    else if (mode == kDTS_5_1) channelCount = 5;
     else return -1;
     *outStateSize = (w * 4 + 0x3C) * channelCount + 168;
     *outWorkSize = (w + (w + 0x200)) * 4 + 0xC00;
@@ -881,95 +634,75 @@ int DTSENC_getBufferSizes(int mode, int quality, int *outStateSize, int *outWork
 //100%
 INCLUDE_ASM("ealib/snd/dtsenc", DTSENC_init);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-extern struct sAC68 *DTSENC_state_ED30 __asm__("DTSENC_state");
-
-extern float DTSENC_scaledTransformCoefs_ED30[] __asm__("DTSENC_scaledTransformCoefs");
-extern float DTSENC_transformCoefs_ED30[] __asm__("DTSENC_transformCoefs");
-
-/**
- * Sets up the DTS encoder state in a buffer for a mode and quality.
- *
- * Aligns @p buf to 16 and places the state DTSENC_state there (0x98 bytes): filter length +0x04 from the quality (0xE0,
- * 0x160 or 0x1E0, as DTSENC_getBufferSizes), channel count +0x01 (4 for mode 1, 5 for mode 2), no output buffer (+0x08), mode
- * +0x00; then a block per channel (+0x84 array) with a zeroed filter history of +0x04 words, and the LFE state +0x6C
- * cleared. The band weights +0x0C are 1/511 (10-bit bands), 1/127 (8-bit) and 1/15 (5-bit) per the mode's band split,
- * and the coefficient table DTSENC_scaledTransformCoefs is rebuilt from DTSENC_transformCoefs divided by a per-split constant. Installed by
- * DTSENC_install as the setup hook SNDDRV_dtsInit.
- *
- * @param mode  1 for DTS 4.0, 2 for DTS 5.1
- * @param rate  the quality (0-100)
- * @param buf  the state buffer (sized by DTSENC_getBufferSizes)
- * @return 0, -1 for a bad mode or -2 for a quality out of range
- */
+// Sets up the DTS encoder state in a buffer for a mode and quality.
 int DTSENC_init(int mode, int rate, char *buf) {
     int i;
     int j;
 
     buf = (char *)((((int)buf - 1) | 0xF) + 1);
-    DTSENC_state_ED30 = (struct sAC68 *)buf;
+    DTSENC_state = (DTSENCSTATE *)buf;
     buf += 0x98;
     if (rate < 0) {
         return -2;
     }
     if (rate < 34) {
-        DTSENC_state_ED30->f04 = 0xE0;
+        DTSENC_state->history = 0xE0;
     } else if (rate < 67) {
-        DTSENC_state_ED30->f04 = 352;
+        DTSENC_state->history = 352;
     } else if (rate < 101) {
-        DTSENC_state_ED30->f04 = 0x1E0;
+        DTSENC_state->history = 0x1E0;
     } else {
         return -2;
     }
-    if (mode == 1) {
-        DTSENC_state_ED30->f01 = 4;
-    } else if (mode == 2) {
-        DTSENC_state_ED30->f01 = 5;
+    if (mode == kDTS_4_0) {
+        DTSENC_state->channels = 4;
+    } else if (mode == kDTS_5_1) {
+        DTSENC_state->channels = 5;
     } else {
         return -1;
     }
-    DTSENC_state_ED30->f08 = 0;
-    DTSENC_state_ED30->f00 = mode;
-    for (i = 0; i < DTSENC_state_ED30->f01; i++) {
-        struct sAC68Blk *blk;
+    DTSENC_state->frame = 0;
+    DTSENC_state->mode = mode;
+    for (i = 0; i < DTSENC_state->channels; i++) {
+        DTSENCCHANNEL *blk;
         buf = (char *)((((int)buf - 1) | 0xF) + 1);
-        blk = (struct sAC68Blk *)buf;
-        DTSENC_state_ED30->f84[i] = blk;
+        blk = (DTSENCCHANNEL *)buf;
+        DTSENC_state->channel[i] = blk;
         buf = (char *)((((int)buf + 0x1C - 1) | 0xF) + 1);
-        blk->f00 = (int)buf;
-        buf += DTSENC_state_ED30->f04 * 4;
-        for (j = 0; j < DTSENC_state_ED30->f04; j++) {
-            ((int *)DTSENC_state_ED30->f84[i]->f00)[j] = 0;
+        blk->history = (float *)buf;
+        buf += DTSENC_state->history * 4;
+        for (j = 0; j < DTSENC_state->history; j++) {
+            DTSENC_state->channel[i]->history[j] = 0;
         }
     }
     for (i = 0; i < 6; i++) {
-        DTSENC_state_ED30->f6C[i] = 0;
+        DTSENC_state->lfehistory[i] = 0;
     }
     i = 0;
     switch (mode) {
-    case 1:
+    case kDTS_4_0:
         for (; i < 14; i++) {
-            DTSENC_state_ED30->f0C[i] = 1.0f / 511.0f;
-            DTSENC_scaledTransformCoefs_ED30[i] = DTSENC_transformCoefs_ED30[i] / 0.010999918f;
+            DTSENC_state->peakscale[i] = 1.0f / 511.0f;
+            DTSENC_scaledTransformCoefs[i] = DTSENC_transformCoefs[i] / 0.010999918f;
         }
         for (; i < 24; i++) {
-            DTSENC_state_ED30->f0C[i] = 1.0f / 127.0f;
-            DTSENC_scaledTransformCoefs_ED30[i] = DTSENC_transformCoefs_ED30[i] / 0.035000086f;
+            DTSENC_state->peakscale[i] = 1.0f / 127.0f;
+            DTSENC_scaledTransformCoefs[i] = DTSENC_transformCoefs[i] / 0.035000086f;
         }
         break;
-    case 2:
+    case kDTS_5_1:
     default:
         for (; i < 5; i++) {
-            DTSENC_state_ED30->f0C[i] = 1.0f / 511.0f;
-            DTSENC_scaledTransformCoefs_ED30[i] = DTSENC_transformCoefs_ED30[i] / 0.010999918f;
+            DTSENC_state->peakscale[i] = 1.0f / 511.0f;
+            DTSENC_scaledTransformCoefs[i] = DTSENC_transformCoefs[i] / 0.010999918f;
         }
         for (; i < 14; i++) {
-            DTSENC_state_ED30->f0C[i] = 1.0f / 127.0f;
-            DTSENC_scaledTransformCoefs_ED30[i] = DTSENC_transformCoefs_ED30[i] / 0.035000086f;
+            DTSENC_state->peakscale[i] = 1.0f / 127.0f;
+            DTSENC_scaledTransformCoefs[i] = DTSENC_transformCoefs[i] / 0.035000086f;
         }
         for (; i < 24; i++) {
-            DTSENC_state_ED30->f0C[i] = 1.0f / 15.0f;
-            DTSENC_scaledTransformCoefs_ED30[i] = DTSENC_transformCoefs_ED30[i] / 0.19000006f;
+            DTSENC_state->peakscale[i] = 1.0f / 15.0f;
+            DTSENC_scaledTransformCoefs[i] = DTSENC_transformCoefs[i] / 0.19000006f;
         }
         break;
     }
@@ -980,121 +713,72 @@ int DTSENC_init(int mode, int rate, char *buf) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/snd/dtsenc", DTSENC_encodeFrame);
 #ifdef SKIP_ASM
-struct C_F0F0 {
-    char pad0[0xA20];
-    char *pA20;
-    char *pA24;
-    char *pA28;
-    char *pA2C;
-    char *pA30;
-    char *pA34;
-    char *pA38;
-    unsigned char flagA3C;
-};
-struct S_F0F0 {
-    unsigned char mode;
-    unsigned char n;
-    char pad2[2];
-    unsigned short n4;
-    short h6;
-    int key;
-    char padC[0x84 - 0xC];
-    int *ptrs[1];
-};
-extern struct S_F0F0 *DTSENC_state_F0F0 __asm__("DTSENC_state");
-extern struct C_F0F0 *DTSENC_work_F0F0 __asm__("DTSENC_work");
-extern char D_0044C980_F0F0[] __asm__("DTSENC_coefs6");
-extern char D_0044C990_F0F0[] __asm__("D_0044C990");
-extern char D_0044C9B0_F0F0[] __asm__("D_0044C9B0");
-extern char D_0044C9E0_F0F0[] __asm__("D_0044C9E0");
-extern char DTSENC_scaledTransformCoefs_F0F0[] __asm__("DTSENC_scaledTransformCoefs");
-extern char DTSENC_window4Tap_F0F0[] __asm__("DTSENC_window4Tap");
-extern char DTSENC_window6Tap_F0F0[] __asm__("DTSENC_window6Tap");
-extern char DTSENC_window8Tap_F0F0[] __asm__("DTSENC_window8Tap");
-extern void f_C968_F0F0(char *, char *, int, int) __asm__("DTSENC_dmaToScratchpad");
-extern void f_D220_F0F0(int, struct C_F0F0 *, int) __asm__("DTSENC_analyzeChannel");
-
-/**
- * Encodes one DTS frame from the channels' PCM input into an output buffer.
- *
- * Fails with -3 for an odd @p key or an input not 16-byte aligned. Places the work area DTSENC_work in @p buf (aligned
- * to 16): in the scratchpad (+0xA3C set) it DMAs the window table for the filter length (DTSENC_window4Tap, DTSENC_window6Tap or
- * DTSENC_window8Tap) and the transform tables (DTSENC_coefs6) in with DTSENC_dmaToScratchpad, otherwise it points at them in place. When
- * @p key differs from the state's output buffer (+0x08 of DTSENC_state) it stores it, resets the bit position and writes
- * the frame header (DTSENC_writeFrameHeader). Each channel then goes through DTSENC_analyzeChannel and is packed by DTSENC_quantizeChannel40 (mode
- * 1) or DTSENC_quantizeChannel51 (mode 2), and the scale factors by DTSENC_packScaleFactors40 or DTSENC_packScaleFactors51. Installed by DTSENC_install as
- * the encode hook SNDDRV_dtsEncodeFrame.
- *
- * @param data  the per-channel PCM input pointers
- * @param key  the output frame buffer (misnamed: it is a pointer, not a key)
- * @param buf  the work-area buffer (sized by DTSENC_getBufferSizes)
- * @return 0, or -3 for a misaligned input or output
- */
-int DTSENC_encodeFrame(int *data, int key, char *buf) {
+// Encodes one DTS frame from the channels' PCM input into an output buffer.
+int DTSENC_encodeFrame(char **channels, char *out, char *work) {
     int i;
 
-    if (key & 1) {
+    if ((int)out & 1) {
         return -3;
     }
-    buf = (char *)((((int)buf - 1) | 0xF) + 1);
-    DTSENC_work_F0F0 = (struct C_F0F0 *)buf;
-    DTSENC_work_F0F0->flagA3C = ((int)buf & 0x70000000) == 0x70000000;
-    if (DTSENC_work_F0F0->flagA3C) {
-        buf += 0xA40;
-        DTSENC_work_F0F0->pA24 = buf;
-        if (DTSENC_state_F0F0->n4 == 0xE0) {
-            f_C968_F0F0(DTSENC_window4Tap_F0F0, buf, 0x40, 0);
-            buf += 0x400;
-        } else if (DTSENC_state_F0F0->n4 == 352) {
-            f_C968_F0F0(DTSENC_window6Tap_F0F0, buf, 0x60, 0);
-            buf += 0x600;
+    work = (char *)((((int)work - 1) | 0xF) + 1);
+    DTSENC_work = (DTSENCWORK *)work;
+    DTSENC_work->onscratchpad = ((int)work & 0x70000000) == 0x70000000;
+    if (DTSENC_work->onscratchpad) {
+        work += sizeof(DTSENCWORK);
+        DTSENC_work->window = (DTSVEC *)work;
+        if (DTSENC_state->history == 0xE0) {
+            DTSENC_dmaToScratchpad(DTSENC_window4Tap, work, 0x40, 0);
+            work += 0x400;
+        } else if (DTSENC_state->history == 352) {
+            DTSENC_dmaToScratchpad(DTSENC_window6Tap, work, 0x60, 0);
+            work += 0x600;
         } else {
-            f_C968_F0F0(DTSENC_window8Tap_F0F0, buf, 0x80, 0);
-            buf += 0x800;
+            DTSENC_dmaToScratchpad(DTSENC_window8Tap, work, 0x80, 0);
+            work += 0x800;
         }
-        DTSENC_work_F0F0->pA20 = buf;
-        buf += (DTSENC_state_F0F0->n4 + 0x200) * 4;
-        DTSENC_work_F0F0->pA28 = buf;
-        DTSENC_work_F0F0->pA2C = buf + 0x10;
-        DTSENC_work_F0F0->pA30 = buf + 0x30;
-        DTSENC_work_F0F0->pA34 = buf + 0x60;
-        DTSENC_work_F0F0->pA38 = buf + 0xC0;
-        f_C968_F0F0(D_0044C980_F0F0, buf, 18, 0x10000);
+        DTSENC_work->input = (float *)work;
+        work += (DTSENC_state->history + 0x200) * 4;
+        DTSENC_work->coefs6 = (DTSVEC *)work;
+        DTSENC_work->coefs7 = (DTSVEC *)work + 1;
+        DTSENC_work->coefs8 = (DTSVEC *)work + 3;
+        DTSENC_work->coefs9 = (DTSVEC *)work + 6;
+        DTSENC_work->coefs10 = (DTSVEC *)work + 12;
+        DTSENC_dmaToScratchpad(DTSENC_coefs6, work, 18, kSCRATCHDMA_WAIT);
     } else {
-        DTSENC_work_F0F0->pA20 = buf + 0xA40;
-        if (DTSENC_state_F0F0->n4 == 0xE0) {
-            DTSENC_work_F0F0->pA24 = DTSENC_window4Tap_F0F0;
-        } else if (DTSENC_state_F0F0->n4 == 352) {
-            DTSENC_work_F0F0->pA24 = DTSENC_window6Tap_F0F0;
-        } else if (DTSENC_state_F0F0->n4 == 0x1E0) {
-            DTSENC_work_F0F0->pA24 = DTSENC_window8Tap_F0F0;
+        DTSENC_work->input = (float *)(work + sizeof(DTSENCWORK));
+        if (DTSENC_state->history == 0xE0) {
+            DTSENC_work->window = DTSENC_window4Tap;
+        } else if (DTSENC_state->history == 352) {
+            DTSENC_work->window = DTSENC_window6Tap;
+        } else if (DTSENC_state->history == 0x1E0) {
+            DTSENC_work->window = DTSENC_window8Tap;
         }
-        DTSENC_work_F0F0->pA28 = D_0044C980_F0F0;
-        DTSENC_work_F0F0->pA2C = D_0044C990_F0F0;
-        DTSENC_work_F0F0->pA30 = D_0044C9B0_F0F0;
-        DTSENC_work_F0F0->pA34 = D_0044C9E0_F0F0;
-        DTSENC_work_F0F0->pA38 = DTSENC_scaledTransformCoefs_F0F0;
+        DTSENC_work->coefs6 = DTSENC_coefs6;
+        DTSENC_work->coefs7 = D_0044C990;
+        DTSENC_work->coefs8 = D_0044C9B0;
+        DTSENC_work->coefs9 = D_0044C9E0;
+        DTSENC_work->coefs10 = (DTSVEC *)DTSENC_scaledTransformCoefs;
     }
-    if (DTSENC_state_F0F0->key != key) {
-        DTSENC_state_F0F0->key = key;
-        DTSENC_state_F0F0->h6 = 0;
+    if (DTSENC_state->frame != (unsigned char *)out) {
+        DTSENC_state->frame = (unsigned char *)out;
+        DTSENC_state->bitpos = 0;
         DTSENC_writeFrameHeader();
     }
-    for (i = 0; i < DTSENC_state_F0F0->n; i++) {
-        if (data[i] & 0xF) {
+    for (i = 0; i < DTSENC_state->channels; i++) {
+        if ((int)channels[i] & 0xF) {
             return -3;
         }
-        f_D220_F0F0(data[i], DTSENC_work_F0F0, *DTSENC_state_F0F0->ptrs[i]);
-        if (DTSENC_state_F0F0->mode == 1) {
+        DTSENC_analyzeChannel((short *)channels[i], (DTSVEC *)DTSENC_work->subbands, DTSENC_state->channel[i]->history);
+        if (DTSENC_state->mode == kDTS_4_0) {
             DTSENC_quantizeChannel40(i);
         } else {
             DTSENC_quantizeChannel51(i);
         }
     }
-    if (DTSENC_state_F0F0->mode == 1) {
+    if (DTSENC_state->mode == kDTS_4_0) {
         DTSENC_packScaleFactors40();
     } else {
-        DTSENC_packScaleFactors51(data);
+        DTSENC_packScaleFactors51((short **)channels);
     }
     return 0;
 }
@@ -1103,13 +787,10 @@ int DTSENC_encodeFrame(int *data, int key, char *buf) {
 //100%
 INCLUDE_ASM("ealib/snd/dtsenc", DTSENC_copyBlock);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
 #include "fakematch.h"
-typedef struct { int w[4]; } __attribute__((aligned(16))) V4_F3E0;
-
 #if EE_INLINE_ASM
 // PORT: PS2-only VU0 inline asm (load eight consecutive vec4 rows into vf1..vf8).
-static inline void vu0Load8_F3E0(const V4_F3E0 *p) {
+static inline void vu0Load8_F3E0(const DTSVEC *p) {
     __asm__ volatile(
         "lqc2       $vf1, 0x0(%0)\n"
         "lqc2       $vf2, 0x10(%0)\n"
@@ -1123,7 +804,7 @@ static inline void vu0Load8_F3E0(const V4_F3E0 *p) {
 }
 
 // PORT: PS2-only VU0 inline asm (store vf1..vf6 to rows 0..5).
-static inline void vu0Store6_F3E0(V4_F3E0 *d) {
+static inline void vu0Store6_F3E0(DTSVEC *d) {
     __asm__ volatile(
         "sqc2       $vf1, 0x0(%0)\n"
         "sqc2       $vf2, 0x10(%0)\n"
@@ -1135,34 +816,21 @@ static inline void vu0Store6_F3E0(V4_F3E0 *d) {
 }
 
 // PORT: PS2-only VU0 inline asm (store vf7 to row 6).
-static inline void vu0StoreV7_F3E0(V4_F3E0 *d) {
+static inline void vu0StoreV7_F3E0(DTSVEC *d) {
     __asm__ volatile("sqc2       $vf7, 0x60(%0)\n" : : "r"(d) : "memory");
 }
 
 // PORT: PS2-only VU0 inline asm (store vf8 to row 7).
-static inline void vu0StoreV8_F3E0(V4_F3E0 *d) {
+static inline void vu0StoreV8_F3E0(DTSVEC *d) {
     __asm__ volatile("sqc2       $vf8, 0x70(%0)\n" : : "r"(d) : "memory");
 }
 #endif /* EE_INLINE_ASM */
 
 // FAKEMATCH: FM_REG("$2") pin on the block counter i (global.c's set_preference ties `i = n >> 5` to n's a2;
 // retail counts in v0); plain form 99.13%.
-// Byte-identical and behaves like the plain form; replace it when an honest spelling matches.
-/* Copies n words (n >> 5 blocks of 128 bytes) through VU0 registers. The goto loop has no loop notes, so gcc
-   doesn't align its label (a do-while gets an alignment slot: 94.78). */
-/**
- * Copies a block of words through VU0 registers, 128 bytes (eight quadwords) per pass.
- *
- * Runs n >> 5 passes, each loading eight consecutive quadwords from @p src into vf1..vf8 and storing them to @p dst;
- * both must be 16-byte aligned and any remainder below 32 words is not copied. The DTS encoder's analysis filterbank
- * DTSENC_analyzeChannel uses it to copy a channel's filter history in and out of the work area when it cannot use scratchpad
- * DMA.
- *
- * @param src  the source (16-byte aligned)
- * @param dst  the destination (16-byte aligned)
- * @param n  the number of 32-bit words (a multiple of 32)
- */
-void DTSENC_copyBlock(V4_F3E0 *src, V4_F3E0 *dst, unsigned int n) {
+// The goto loop has no loop notes, so gcc does not align its label (a do-while gets an alignment slot: 94.78).
+// Copies a block of words through VU0 registers, 128 bytes (eight quadwords) per pass.
+void DTSENC_copyBlock(DTSVEC *src, DTSVEC *dst, unsigned int n) {
 #if EE_INLINE_ASM
     register int i FM_REG("$2") = n >> 5;
 top:
@@ -1191,10 +859,7 @@ top:
 //100%
 INCLUDE_ASM("ealib/snd/dtsenc", DTSENC_convertPcmToFloat);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
 #include "fakematch.h"
-typedef struct { float lanes[4]; } __attribute__((aligned(16))) V4_F440;
-
 #if EE_INLINE_ASM
 // PORT: hand-written MMI + VU0 asm (pextlh/psraw have no gcc 2.95 pattern; the fixed $7..$10 are registers no
 // allocator picks here: gcc's own choice was v1/a0..a2, 87.74): loads 16 16-bit samples, widens each to a 32-bit
@@ -1226,7 +891,7 @@ static inline void mmiSamplesToFloat_F440(const long *s) {
 }
 
 // PORT: PS2-only VU0 inline asm (store vf1, vf2 to rows 0, 1).
-static inline void vu0Store12_F440(V4_F440 *d) {
+static inline void vu0Store12_F440(DTSVEC *d) {
     __asm__ volatile(
         "sqc2       $vf1, 0x0(%0)\n"
         "sqc2       $vf2, 0x10(%0)\n"
@@ -1234,12 +899,12 @@ static inline void vu0Store12_F440(V4_F440 *d) {
 }
 
 // PORT: PS2-only VU0 inline asm (store vf3 to row 2).
-static inline void vu0StoreV3_F440(V4_F440 *d) {
+static inline void vu0StoreV3_F440(DTSVEC *d) {
     __asm__ volatile("sqc2       $vf3, 0x20(%0)\n" : : "r"(d) : "memory");
 }
 
 // PORT: PS2-only VU0 inline asm (store vf4 to row 3).
-static inline void vu0StoreV4_F440(V4_F440 *d) {
+static inline void vu0StoreV4_F440(DTSVEC *d) {
     __asm__ volatile("sqc2       $vf4, 0x30(%0)\n" : : "r"(d) : "memory");
 }
 #endif /* EE_INLINE_ASM */
@@ -1248,20 +913,8 @@ static inline void vu0StoreV4_F440(V4_F440 *d) {
 // replaces it with a C int16-to-float loop.
 // FAKEMATCH: FM_REG("$2") pin on the block counter i (global.c's set_preference ties `i = n >> 4` to n's a2;
 // retail counts in v0); plain form 99.35%.
-// Byte-identical and behaves like the plain form; replace it when an honest spelling matches.
-/* Converts n 16-bit samples to floats, 16 per pass (n >> 4 passes). */
-/**
- * Converts 16-bit PCM samples to floats scaled by 256, sixteen samples per pass.
- *
- * Runs n >> 4 passes: each loads 32 bytes of samples, widens them to 32-bit lanes as sample << 8 with MMI (pextlh,
- * psraw), moves them to vf1..vf4, converts them to float on VU0 and stores four quadwords to @p dst. Called by the DTS
- * encoder's analysis filterbank DTSENC_analyzeChannel on a channel's PCM input (all 512 samples at once, or 128 per block).
- *
- * @param src  the 16-bit samples (16-byte aligned)
- * @param dst  the float output (16-byte aligned)
- * @param n  the number of samples (a multiple of 16)
- */
-void DTSENC_convertPcmToFloat(long *src, V4_F440 *dst, unsigned int n) {
+// Converts 16-bit PCM samples to floats scaled by 256, sixteen samples per pass.
+void DTSENC_convertPcmToFloat(long *src, DTSVEC *dst, unsigned int n) {
 #if EE_INLINE_ASM
     register int i FM_REG("$2") = n >> 4;
 top:
@@ -1291,28 +944,16 @@ top:
 //100%
 INCLUDE_ASM("ealib/snd/dtsenc", DTSENC_windowBlock4Tap);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
 // NOTE: retail pads this function's object with two nops up to the next 16-byte boundary; that padding is a pad
 // segment in the yaml, not code, so nothing here emits it.
-typedef struct { float lanes[4]; } __attribute__((aligned(16))) V4_F4C0;
-
-/**
- * Windows one block for the DTS analysis filterbank with the 0xE0-length prototype filter (4 taps per output).
- *
- * Each of 16 passes forms four outputs out_j = sum over t < 4 of weights[t] * input[j + 2t] on VU0 and stores them
- * transposed with MMI, 64 outputs in all. DTSENC_analyzeChannel uses it for the lowest quality setting.
- *
- * @param input  the sample history and new block
- * @param weights  the window coefficients
- * @param out  the windowed block
- */
+// Windows one block for the DTS analysis filterbank with the 0xE0-length prototype filter (4 taps per output).
 // PORT: hand-written VU0 + MMI loop: each pass computes out_j = sum_t b[t] * a[j + 2t] (t < 4, j < 4; b rows at
 // stride 0x100, a rows at stride 0x80) in ACC (vmula/vmadda), moves the four sums to $7..$10, transposes them with
 // pextlw/pextuw/pcpyld/pcpyud (no gcc 2.95 pattern) and stores them with sq. The counter and pointer steps are
 // hand-scheduled between the sq stores; a C loop gets there only by carrying $9/$11/$12 across separate asm
 // statements behind gcc's back, so the loop stays one block. A port replaces it with a C multiply-accumulate
 // loop and a 4x4 transpose.
-void DTSENC_windowBlock4Tap(V4_F4C0 *input, V4_F4C0 *weights, V4_F4C0 *out) {
+void DTSENC_windowBlock4Tap(DTSVEC *input, DTSVEC *weights, DTSVEC *out) {
 #if EE_INLINE_ASM
     int i = 16; /* 16 passes, four outputs each */
     __asm__ volatile(
@@ -1397,26 +1038,14 @@ void DTSENC_windowBlock4Tap(V4_F4C0 *input, V4_F4C0 *weights, V4_F4C0 *out) {
 //100%
 INCLUDE_ASM("ealib/snd/dtsenc", DTSENC_windowBlock6Tap);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-typedef struct { float lanes[4]; } __attribute__((aligned(16))) V4_F5A0;
-
-/**
- * Windows one block for the DTS analysis filterbank with the 0x160-length prototype filter (6 taps per output).
- *
- * As DTSENC_windowBlock4Tap with t < 6: 16 passes of four multiply-accumulated, transposed outputs. DTSENC_analyzeChannel uses it for
- * the middle quality setting.
- *
- * @param input  the sample history and new block
- * @param weights  the window coefficients
- * @param out  the windowed block
- */
+// Windows one block for the DTS analysis filterbank with the 0x160-length prototype filter (6 taps per output).
 // PORT: hand-written VU0 + MMI loop: each pass computes out_j = sum_t b[t] * a[j + 2t] (t < 6, j < 4; b rows at
 // stride 0x100, a rows at stride 0x80) in ACC (vmula/vmadda), moves the four sums to $7..$10, transposes them with
 // pextlw/pextuw/pcpyld/pcpyud (no gcc 2.95 pattern) and stores them with sq. The counter and pointer steps are
 // hand-scheduled between the sq stores; a C loop gets there only by carrying $9/$11/$12 across separate asm
 // statements behind gcc's back, so the loop stays one block. A port replaces it with a C multiply-accumulate
 // loop and a 4x4 transpose.
-void DTSENC_windowBlock6Tap(V4_F5A0 *input, V4_F5A0 *weights, V4_F5A0 *out) {
+void DTSENC_windowBlock6Tap(DTSVEC *input, DTSVEC *weights, DTSVEC *out) {
 #if EE_INLINE_ASM
     int i = 16; /* 16 passes, four outputs each */
     __asm__ volatile(
@@ -1512,28 +1141,16 @@ void DTSENC_windowBlock6Tap(V4_F5A0 *input, V4_F5A0 *weights, V4_F5A0 *out) {
 //100%
 INCLUDE_ASM("ealib/snd/dtsenc", DTSENC_windowBlock8Tap);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
 // NOTE: retail pads this function's object with two nops up to the next 16-byte boundary; that padding is a pad
 // segment in the yaml, not code, so nothing here emits it.
-typedef struct { float lanes[4]; } __attribute__((aligned(16))) V4_F6B0;
-
-/**
- * Windows one block for the DTS analysis filterbank with the 0x1E0-length prototype filter (8 taps per output).
- *
- * As DTSENC_windowBlock4Tap with t < 8: 16 passes of four multiply-accumulated, transposed outputs. DTSENC_analyzeChannel uses it for
- * the highest quality setting.
- *
- * @param input  the sample history and new block
- * @param weights  the window coefficients
- * @param out  the windowed block
- */
+// Windows one block for the DTS analysis filterbank with the 0x1E0-length prototype filter (8 taps per output).
 // PORT: hand-written VU0 + MMI loop: each pass computes out_j = sum_t b[t] * a[j + 2t] (t < 8, j < 4; b rows at
 // stride 0x100, a rows at stride 0x80) in ACC (vmula/vmadda), moves the four sums to $7..$10, transposes them with
 // pextlw/pextuw/pcpyld/pcpyud (no gcc 2.95 pattern) and stores them with sq. The counter and pointer steps are
 // hand-scheduled between the sq stores; a C loop gets there only by carrying $9/$11/$12 across separate asm
 // statements behind gcc's back, so the loop stays one block. A port replaces it with a C multiply-accumulate
 // loop and a 4x4 transpose.
-void DTSENC_windowBlock8Tap(V4_F6B0 *input, V4_F6B0 *weights, V4_F6B0 *out) {
+void DTSENC_windowBlock8Tap(DTSVEC *input, DTSVEC *weights, DTSVEC *out) {
 #if EE_INLINE_ASM
     int i = 16; /* 16 passes, four outputs each */
     __asm__ volatile(
@@ -1646,14 +1263,11 @@ void DTSENC_windowBlock8Tap(V4_F6B0 *input, V4_F6B0 *weights, V4_F6B0 *out) {
 //100%
 INCLUDE_ASM("ealib/snd/dtsenc", DTSENC_transformStage1);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
 #include "fakematch.h"
-typedef struct { float lanes[4]; } __attribute__((aligned(16))) V4_F800;
-
 #if EE_INLINE_ASM
 // PORT: PS2-only VU0 inline asm (lo: rows 0..3 to vf1..vf4 and rows 32..35 to vf9..vf12; hi = lo + 31: rows 28..31
 // to vf5..vf8 and rows 60..63 to vf13..vf16).
-static inline void vu0LoadButterfly_F800(const V4_F800 *lo, const V4_F800 *hi) {
+static inline void vu0LoadButterfly_F800(const DTSVEC *lo, const DTSVEC *hi) {
     __asm__ volatile(
         "lqc2       $vf9, 0x200(%0)\n"
         "lqc2       $vf10, 0x210(%0)\n"
@@ -1700,7 +1314,7 @@ static inline void vu0Butterfly_F800(void) {
 }
 
 // PORT: PS2-only VU0 inline asm (store vf1..vf4 to the front rows, vf5 and vf6 to the back rows).
-static inline void vu0StoreFront4Back2_F800(V4_F800 *lo, V4_F800 *hi) {
+static inline void vu0StoreFront4Back2_F800(DTSVEC *lo, DTSVEC *hi) {
     __asm__ volatile(
         "sqc2       $vf1, 0x0(%0)\n"
         "sqc2       $vf2, 0x10(%0)\n"
@@ -1712,34 +1326,24 @@ static inline void vu0StoreFront4Back2_F800(V4_F800 *lo, V4_F800 *hi) {
 }
 
 // PORT: PS2-only VU0 inline asm (store vf7 to back row -1).
-static inline void vu0StoreV7_F800(V4_F800 *hi) {
+static inline void vu0StoreV7_F800(DTSVEC *hi) {
     __asm__ volatile("sqc2       $vf7, -0x10(%0)\n" : : "r"(hi) : "memory");
 }
 
 // PORT: PS2-only VU0 inline asm (store vf8 to back row 0).
-static inline void vu0StoreV8_F800(V4_F800 *hi) {
+static inline void vu0StoreV8_F800(DTSVEC *hi) {
     __asm__ volatile("sqc2       $vf8, 0x0(%0)\n" : : "r"(hi) : "memory");
 }
 #endif /* EE_INLINE_ASM */
 
 // FAKEMATCH: FM_REG("$5") pin on the back pointer q (global-alloc gives it v0, the highest-priority free register,
 // and the counter v1; retail keeps q in a1 and the counter in v0); plain form 98.17%.
-// Byte-identical and behaves like the plain form; replace it when an honest spelling matches.
 /* In-place butterfly over 64 vec4 rows: front rows p[0..15], p[32..47] against mirrored back rows, four per pass. */
-/**
- * Runs the first butterfly stage of the DTS encoder's subband transform in place on 64 vec4 rows.
- *
- * Four passes of four rows each: the front rows front[0..15] and front[32..47] are combined on VU0 with the mirrored
- * back rows front[31..16] and front[63..48] (sums go to the front rows, differences to the back rows). It is the first
- * step of the transform chain DTSENC_transformStage1 .. DTSENC_transformStage10 that the analysis filterbank DTSENC_analyzeChannel runs on each
- * windowed block.
- *
- * @param front  the 64-row block (16-byte aligned quadwords)
- */
-void DTSENC_transformStage1(V4_F800 *front) {
+// Runs the first butterfly stage of the DTS encoder's subband transform in place on 64 vec4 rows.
+void DTSENC_transformStage1(DTSVEC *front) {
 #if EE_INLINE_ASM
     int i = 4;
-    register V4_F800 *back FM_REG("$5") = front + 31;
+    register DTSVEC *back FM_REG("$5") = front + 31;
 top:
     vu0LoadButterfly_F800(front, back);
     vu0Butterfly_F800();
@@ -1770,15 +1374,9 @@ top:
 //100%
 INCLUDE_ASM("ealib/snd/dtsenc", DTSENC_transformStage2);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
 // NOTE: retail pads this function's object with nops up to the next 16-byte boundary; that padding comes from the build
 // (a file-boundary .align 4 after the body, or a pad segment in the yaml), not from code: nothing here emits it.
-/* Types and VU0 helpers shared by the DTSENC_transformStage2 .. DTSENC_transformStage10 family (EA audio engine transform
-   routines). Kept in one unguarded block so that no function's block depends on another's (types and unused
-   static inline helpers emit no code when the functions are built from asm). */
-/* --- used by DTSENC_transformStage2 and later family members --- */
-typedef struct { float lanes[4]; } __attribute__((aligned(16))) V4_F8D0;
-
+// VU0 pieces of the transform's stages 2 to 10.
 #if EE_INLINE_ASM
 // PORT: PS2-only VU0 inline asm (clear running-sum register vf1).
 static inline void vu0ClearSum(void) {
@@ -1786,7 +1384,7 @@ static inline void vu0ClearSum(void) {
 }
 
 // PORT: PS2-only VU0 inline asm (load eight vec4 rows into vf2..vf9).
-static inline void vu0LoadRows2to9(const V4_F8D0 *p) {
+static inline void vu0LoadRows2to9(const DTSVEC *p) {
     __asm__ volatile(
         "lqc2       $vf2, 0x0(%0)\n"
         "lqc2       $vf3, 0x10(%0)\n"
@@ -1813,7 +1411,7 @@ static inline void vu0AddNext1to8(void) {
 }
 
 // PORT: PS2-only VU0 inline asm (store first six sums).
-static inline void vu0StoreSums(V4_F8D0 *d) {
+static inline void vu0StoreSums(DTSVEC *d) {
     __asm__ volatile(
         "sqc2       $vf2, 0x0(%0)\n"
         "sqc2       $vf4, 0x10(%0)\n"
@@ -1825,26 +1423,18 @@ static inline void vu0StoreSums(V4_F8D0 *d) {
 }
 
 // PORT: PS2-only VU0 inline asm (store sum vf5).
-static inline void vu0StoreSum5(V4_F8D0 *d) {
+static inline void vu0StoreSum5(DTSVEC *d) {
     __asm__ volatile("sqc2       $vf5, 0x120(%0)\n" : : "r"(d) : "memory");
 }
 
 // PORT: PS2-only VU0 inline asm (store sum vf7, carry last row vf9 into vf1).
-static inline void vu0StoreSum7Carry(V4_F8D0 *d) {
+static inline void vu0StoreSum7Carry(DTSVEC *d) {
     __asm__ volatile("sqc2       $vf7, 0x130(%0)\n" "vmove.xyzw $vf1, $vf9\n" : : "r"(d) : "memory");
 }
 #endif /* EE_INLINE_ASM */
 
-/**
- * Transform stage of the DTS filterbank: running sums of adjacent rows.
- *
- * Four passes of eight vec4 rows on VU0, each row added to its successor with the last row carried into the next pass.
- * Called by DTSENC_analyzeChannel.
- *
- * @param src  the input rows
- * @param dst  the output rows
- */
-void DTSENC_transformStage2(V4_F8D0 *src, V4_F8D0 *dst) {
+// Transform stage of the DTS filterbank: running sums of adjacent rows.
+void DTSENC_transformStage2(DTSVEC *src, DTSVEC *dst) {
 #if EE_INLINE_ASM
     int i = 4;
     vu0ClearSum();

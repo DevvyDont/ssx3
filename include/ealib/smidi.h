@@ -12,6 +12,17 @@
 #include "layout.h"
 
 // C units (ealib/snd/smidi.c) name these types without the struct keyword.
+// A MIDI event's status, its upper four bits; and what else SNDI_midiprocesstick knows of the standard.
+enum eMidiStatus {
+    kMIDI_NOTEOFF = 0x80, kMIDI_NOTEON = 0x90, kMIDI_CONTROL = 0xB0, kMIDI_PROGRAM = 0xC0, kMIDI_PITCHBEND = 0xE0,
+    kMIDI_SYSTEM = 0xF0
+};
+#define kMIDIMETA_END 47
+enum eMidiControl {
+    kMIDICONTROL_VOLUME = 7, kMIDICONTROL_PAN = 10,
+    kMIDICONTROL_REPEATSTART = 20, kMIDICONTROL_REPEAT = 30         // EA's own; the value: how often
+};
+
 #ifndef __cplusplus
 typedef struct SNDMIDICHAN SNDMIDICHAN;
 typedef struct SNDSEQINSTANCE SNDSEQINSTANCE;
@@ -103,5 +114,6 @@ CHECK_OFFSET(SNDMIDISTATE, lasthandle, 0x7C0);
 CHECK_SIZE(SNDMIDISTATE, 0x7C4);
 
 extern struct SNDMIDISTATE sndms;                  // [O] smidaz.c; [R] 0x0050A120
+extern int sndmidilastpartial;                     // the last of smp handed out
 
 #endif /* EALIB_SMIDI_H */

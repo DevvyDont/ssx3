@@ -3,25 +3,20 @@
 #include "ealib/sfilter.h"
 #include "ealib/snd.h"
 
+// Matched in part in candidtheartist's (github.com/candidtheartist/ssx3) fork.
+
 //100%
 INCLUDE_ASM("ealib/snd/sflpf", SFILTER_ft16);
 #ifdef SKIP_ASM
-/**
- * Converts a mixer output from floats to 16-bit samples (a filter node's process function).
- *
- * If the node has an input (+0x08) it first pulls the frames from it into @p src, passing on a result of 0 or less.
- * Then an MMI / VU0 loop clamps the floats to -32768..32767 and packs them, 16 at a time.
- *
- * @param n  the number of frames
- * @param src  the float samples
- * @param dst  the 16-bit destination
- * @return n, or the input's result when it is 0 or less
- */
+// Converts a mixer output from floats to 16-bit samples (a filter node's process function).
 // PORT: hand-written VU0 + MMI loop (ppach and trapping addi have no gcc 2.95 pattern; bgtzl with the pointer step in
 // its slot; the block keeps its count/source/destination in fixed $4/$5/$6, gcc's own choice is the s-registers:
 // 95.40): clamps n floats to [-32768, 32767], converts them to int and packs them to 16-bit samples, 16 per pass.
 // A port replaces it with a C clamp-and-convert loop.
-int SFILTER_ft16(struct FT16STATE *self, int n, float *src, short *dst) {
+int SFILTER_ft16(void *pstate, int n, void *psrc, void *pdst, int requester) {
+    struct FT16STATE *self = pstate;
+    float *src = psrc;
+    short *dst = pdst;
     if (self->sfn.pfnnext) {
         int framesIn = self->sfn.pfnnext->filterfn(self->sfn.pfnnext, n, dst, src, self->sfn.requester);
         if (framesIn <= 0) return framesIn;
@@ -99,46 +94,31 @@ int SFILTER_ft16(struct FT16STATE *self, int n, float *src, short *dst) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/snd/sflpf", SFILTER_ft16init);
 #ifdef SKIP_ASM
-/**
- * Sets up a float-to-16-bit conversion node: process function SFILTER_ft16, no release.
- *
- * MIX_create gives every mixer output one.
- *
- * @param node  the node
- */
+// Sets up a float-to-16-bit conversion node: process function SFILTER_ft16, no release.
 void SFILTER_ft16init(FT16STATE* node) {
     node->sfn.restorefn = 0;
-    node->sfn.filterfn = (int (*)(void *, int, void *, void *, int))SFILTER_ft16;
+    node->sfn.filterfn = SFILTER_ft16;
 }
 #endif
 
 //100%
 INCLUDE_ASM("ealib/snd/sflpf", SFILTER_lpfRC);
 #ifdef SKIP_ASM
-typedef int (*vfn_A7B8)(void *, int, float *, float *, unsigned char);
-int SFILTER_lpfRC_A7B8(char *, int, float *, float *) __asm__("SFILTER_lpfRC");
-/**
- * Runs a one-pole low-pass filter over frames (a filter node's process function).
- *
- * Pulls the input from the node feeding it (+0x08), if any, stopping on a result of 0 or less; then each output is
- * state = state * +0x20 + +0x24 * input (state at +0x1C).
- *
- * @param n  the number of frames
- * @param in  the input samples (filled by the feeding node)
- * @param out  the output samples
- * @return n, or the feeding node's result when it is 0 or less
- */
-int SFILTER_lpfRC_A7B8(char *vself, int n, float *in, float *out) {
+// Runs a one-pole low-pass filter over frames (a filter node's process function).
+int SFILTER_lpfRC(void *pstate, int n, void *psrc, void *pdst, int requester) {
+    char *vself = pstate;
+    float *in = psrc;
+    float *out = pdst;
     LPFRCSTATE* self = (LPFRCSTATE*)vself;
-    void **upstream = (void**)self->sfn.pfnnext;
+    SFILTERNODE *input = self->sfn.pfnnext;
+    LPFRC *lpf;
     int result;
-    float *st;
     int i;
-    if (upstream == 0 || (result = ((vfn_A7B8)(*(void **)upstream))(upstream, n, out, in, self->sfn.requester)) > 0) {
-        st = (float *)(&self->lpf);
+    if (input == 0 || (result = input->filterfn(input, n, out, in, self->sfn.requester)) > 0) {
+        lpf = &self->lpf;
         for (i = 0; i < n; i++) {
-            st[0] = st[0] * st[1] + st[2] * in[i];
-            out[i] = st[0];
+            lpf->accumulator = lpf->accumulator * lpf->leakage + lpf->inverse * in[i];
+            out[i] = lpf->accumulator;
         }
         result = n;
     }
@@ -149,25 +129,16 @@ int SFILTER_lpfRC_A7B8(char *vself, int n, float *in, float *out) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/snd/sflpf", SFILTER_createLPFRC);
 #ifdef SKIP_ASM
-extern void SFILTER_lpfRC();
-
-/**
- * Sets up a one-pole low-pass node: process function SFILTER_lpfRC, no links, no release, state cleared.
- *
- * Used by SNDMIXI_buildFxGraph for effect node type 1 and by MIX_setlowpass.
- *
- * @param node  the node
- * @return 0
- */
+// Sets up a one-pole low-pass node: process function SFILTER_lpfRC, no links, no release, state cleared.
 int SFILTER_createLPFRC(LPFRCSTATE* node) {
     node->sfn.pfnnext = 0;
-    (*(void (**)())&node->sfn) = SFILTER_lpfRC;
+    node->sfn.filterfn = SFILTER_lpfRC;
     node->sfn.pfnnext2 = 0;
     node->sfn.pfnprev1 = 0;
     node->sfn.pfnprev2 = 0;
-    (node->sfn.clean) = 0;
+    node->sfn.clean = 0;
     node->sfn.restorefn = 0;
-    (*(int*)&node->lpf) = 0;
+    node->lpf.accumulator = 0;
     return 0;
 }
 #endif
@@ -175,14 +146,7 @@ int SFILTER_createLPFRC(LPFRCSTATE* node) {
 //100%
 INCLUDE_ASM("ealib/snd/sflpf", SFILTER_modifyLPFRC);
 #ifdef SKIP_ASM
-/**
- * Sets a one-pole low-pass node's coefficients from its parameters.
- *
- * With k = 2 * cutoff / rate: input gain lpf.inverse = k * gain / 256 and feedback lpf.leakage = (1 - k) * gain / 256.
- *
- * @param node  the node
- * @param params  [0] cutoff, [1] rate (both in the same fixed point), [2] gain (256 = 1.0)
- */
+// Sets a one-pole low-pass node's coefficients from its parameters.
 void SFILTER_modifyLPFRC(LPFRCSTATE* node, int *params) {
     float temp_f1;
     float temp_f2;
@@ -191,27 +155,19 @@ void SFILTER_modifyLPFRC(LPFRCSTATE* node, int *params) {
     temp_f2 = 1.0f - temp_f1;
     node->lpf.inverse = temp_f1;
     node->lpf.leakage = temp_f2;
-    node->lpf.inverse = (float) (temp_f1 * ((float) params[2] * 0.00390625f));
-    node->lpf.leakage = (float) (temp_f2 * ((float) params[2] * 0.00390625f));
+    node->lpf.inverse = (float) (temp_f1 * ((float) params[2] * (1.0f / 256.0f)));
+    node->lpf.leakage = (float) (temp_f2 * ((float) params[2] * (1.0f / 256.0f)));
 }
 #endif
 
 //100%
 INCLUDE_ASM("ealib/snd/sflpf", SFILTER_hpfFIR8);
 #ifdef SKIP_ASM
-/**
- * Runs the high-pass FIR filter over frames (a filter node's process function).
- *
- * Pulls the input from the node feeding it (+0x08), if any, stopping on a result of 0 or less, then filters with the
- * FIR state at +0x20 (SNDI_fir8).
- *
- * @param node  the filter node
- * @param count  the number of frames
- * @param src  the input samples (filled by the feeding node)
- * @param dst  the output samples
- * @return the frames filtered, or the feeding node's result when it is 0 or less
- */
-int SFILTER_hpfFIR8(HPFSTATE* node, int count, float *src, float *dst) {
+// Runs the high-pass FIR filter over frames (a filter node's process function).
+int SFILTER_hpfFIR8(void *pstate, int count, void *psrc, void *pdst, int requester) {
+    HPFSTATE*node = pstate;
+    float *src = psrc;
+    float *dst = pdst;
     SFILTERNODE *input;
     int n;
     input = node->sfn.pfnnext;
@@ -231,19 +187,10 @@ int SFILTER_hpfFIR8(HPFSTATE* node, int count, float *src, float *dst) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/snd/sflpf", SFILTER_createHPFFIR8);
 #ifdef SKIP_ASM
-extern int SFILTER_hpfFIR8_x(void *, int, void *, void *, int) __asm__("SFILTER_hpfFIR8");
-
-/**
- * Sets up a high-pass FIR node: process function SFILTER_hpfFIR8, no links, no release, FIR state initialised by
- * SNDI_fir8init.
- *
- * Used by MIX_sethighpass and by SNDMIXI_buildFxGraph for effect node type 3.
- *
- * @param self  the node
- * @return 0
- */
+// Sets up a high-pass FIR node: process function SFILTER_hpfFIR8, no links, no release, FIR state initialised by
+// SNDI_fir8init.
 int SFILTER_createHPFFIR8(HPFSTATE *self) {
-    self->sfn.filterfn = SFILTER_hpfFIR8_x;
+    self->sfn.filterfn = SFILTER_hpfFIR8;
     self->sfn.pfnnext = 0;
     self->sfn.pfnnext2 = 0;
     self->sfn.pfnprev1 = 0;
@@ -258,14 +205,7 @@ int SFILTER_createHPFFIR8(HPFSTATE *self) {
 //100%
 INCLUDE_ASM("ealib/snd/sflpf", SFILTER_modifyHPFFIR8);
 #ifdef SKIP_ASM
-// From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 // Sets the ratio at 0x114 from two fixed-point values, then calls calcFIRCoeffs with 3.
-/**
- * Sets a high-pass FIR node's cutoff: stores the ratio (params[0] >> 7) / (params[1] >> 8), twice cutoff over rate, at
- * +0x114 and recomputes the coefficients of the FIR state (calcFIRCoeffs, filter type 3).
- *
- * @param params  {cutoff << 8, rate << 8}
- */
 void SFILTER_modifyHPFFIR8(HPFSTATE* self, int *params) {
     self->fir.cutLow = (float)(params[0] >> 7) / (float)(params[1] >> 8);
     calcFIRCoeffs(&self->fir, 3);

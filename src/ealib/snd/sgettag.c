@@ -1,44 +1,17 @@
 #include "common.h"
+#include "ealib/snddrv.h"
 #include "ealib/shape.h"
 #include "ealib/snd.h"
 #include "pc_hook.h"
 #include "ealib/ealib.h"
 #include "ealib/mix.h"
 
-#ifdef SKIP_ASM
-int SNDVOICEI_get(int soundHandle);
-int iSNDpatchkey(int chanIndex, int *pos);
-extern unsigned int SNDIrandseed_C5C8[6] __asm__("SNDIrandseed");
-unsigned int iSNDrandom(void);
-struct P_2440 { int v; int pad; };
-
-struct Q_2440 { int v; int pad[3]; };
-
-struct V_2440 { char pad[0x20]; struct P_2440 a[0x30]; };
-
-struct V2_2440 { char pad[0x1A0]; struct Q_2440 a[0x30]; };
-
-struct H_2440 { char pad[0xCB0]; struct V_2440 *m; };
-
-extern struct H_2440 SNDDRV_state_2440 __asm__("SNDDRV_state");
-extern void f_A550_2440(int) __asm__("SNDVOICEI_free");
-int SNDPLATFORM_stop(int idx);
-#endif
+// Matched in part in candidtheartist's (github.com/candidtheartist/ssx3) fork.
 
 //100%
 INCLUDE_ASM("ealib/snd/sgettag", SNDrelease);
 #ifdef SKIP_ASM
-/**
- * Releases a sound: moves each of its voices into the release part of its volume envelope.
- *
- * Looks the sound up (SNDVOICEI_get) and walks its voices with iSNDpatchkey. A voice whose release
- * segment (releaseenvelope) is negative is stopped (SNDPLATFORM_stop); otherwise, if it has not reached that segment
- * yet (curenvelope), it jumps there: the segment's duration goes to envduration and the slope from the current level
- * (envvol) to the segment's target to envpertick. Called by SNDI_midiparsenoteoff.
- *
- * @param soundHandle  the sound handle
- * @return the voice found, or a negative value when the sound is gone
- */
+// Releases a sound: moves each of its voices into the release part of its volume envelope.
 int SNDrelease(int soundHandle) {
     int setVoice;
     int voice = SNDVOICEI_get(soundHandle);
@@ -67,15 +40,8 @@ int SNDrelease(int soundHandle) {
 //100%
 INCLUDE_ASM("ealib/snd/sgettag", SND_attrsetdef);
 #ifdef SKIP_ASM
-/**
- * Fills sample attributes with their defaults.
- *
- * vol = 0x7F, pan = 0x40, rendermode = 8, the other bytes and detune zero; clears the four puserdata /
- * userdatasize entries and the six azimuth / ptsdata entries. Called by SNDI_patchtohdr and SNDI_patchtohdrgen.
- *
- * @param sampleAttr  the attributes
- * @return 0
- */
+// Fills sample attributes with their defaults. vol = 0x7F, pan = 0x40, rendermode = 8, the other bytes and detune
+// zero; clears the four puserdata / userdatasize entries and the six azimuth / ptsdata entries.
 int SND_attrsetdef(struct SNDSAMPLEATTR *sampleAttr) {
     int i;
     sampleAttr->vol = 0x7F;
@@ -101,15 +67,7 @@ int SND_attrsetdef(struct SNDSAMPLEATTR *sampleAttr) {
 //100%
 INCLUDE_ASM("ealib/snd/sgettag", randrange);
 #ifdef SKIP_ASM
-/**
- * Returns a random value between -range and +range.
- *
- * The range is clamped to 0..0x10000; the result is ((iSNDrandom() & 0x7FFF) - 0x4000) * range >> 14. Called by
- * SNDBANKI_playtimbre and SNDBANKI_playpatch.
- *
- * @param range  the largest magnitude
- * @return the random offset
- */
+// Returns a random value between -range and +range.
 int randrange(int range) {
     if (range > 0x10000) {
         range = 0x10000;
@@ -123,20 +81,9 @@ int randrange(int range) {
 //100%
 INCLUDE_ASM("ealib/snd/sgettag", SNDI_getb);
 #ifdef SKIP_ASM
-// From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-// Reads an n-byte big-endian value from p and sign-extends it for 1, 2 or 3 bytes.
-int SNDI_getb_impl(unsigned char *p, int n) __asm__("SNDI_getb");
-/**
- * Reads a big-endian integer of 1 to 4 bytes; 1-, 2- and 3-byte values are sign-extended.
- *
- * Used by the tag parser SNDI_gettag and the effect and decoder set-up code (SNDDRV_setupIopEffect, SNDMIXI_runFx,
- * SNDMIXI_buildFxGraph, MIX_startSoftwareFx).
- *
- * @param bytes  the first byte
- * @param n  the number of bytes
- * @return the value
- */
-int SNDI_getb_impl(unsigned char *bytes, int n) {
+// Reads a big-endian integer of 1 to 4 bytes; 1-, 2- and 3-byte values are sign-extended.
+int SNDI_getb(const void *data, int n) {
+    const unsigned char *bytes = data;
     int value = 0;
     int i = n;
     while (i--)
@@ -154,19 +101,7 @@ int SNDI_getb_impl(unsigned char *bytes, int n) {
 //100%
 INCLUDE_ASM("ealib/snd/sgettag", SNDI_gettag);
 #ifdef SKIP_ASM
-extern unsigned SNDI_getb_7388(unsigned char *, unsigned) __asm__("SNDI_getb");
-
-/**
- * Reads the next tag of a patch's tag stream and advances past it.
- *
- * Skips 0xFC padding bytes and stores the tag byte (+0x04). 0xFF ends the stream; 0xFD and 0xFE are tags without data.
- * Other tags have a length byte (0xFF: a 4-byte length follows), then the data: +0x0C points to it, +0x10 holds the
- * length and, for data under 5 bytes, +0x08 its value (SNDI_getb). Called by SNDI_parsetimbre, SNDI_patchtohdr and
- * SNDI_patchtohdrgen.
- *
- * @param tagInfo  the tag reader: +0x00 the stream position, then the fields above
- * @return 1 when a tag was read, 0 at the end of the stream
- */
+// Reads the next tag of a patch's tag stream and advances past it.
 int SNDI_gettag(struct SNDTAGINFO *tagInfo) {
     unsigned char *cursor = tagInfo->ptag;
     unsigned char *prevByte, *tagStart;
@@ -194,13 +129,13 @@ int SNDI_gettag(struct SNDTAGINFO *tagInfo) {
     len = tagStart[1];
     tagInfo->tagsize = len;
     if (len == 0xFF) {
-        tagInfo->tagsize = SNDI_getb_7388(tagStart + 2, 4);
+        tagInfo->tagsize = SNDI_getb(tagStart + 2, 4);
         tagInfo->ptag = tagInfo->ptag + 4;
     }
     tagInfo->ptag = tagInfo->ptag + 1;
     (tagInfo->tagptr) = tagInfo->ptag;
     if (tagInfo->tagsize < 5) {
-        tagInfo->tagval = SNDI_getb_7388(tagInfo->ptag, tagInfo->tagsize);
+        tagInfo->tagval = SNDI_getb(tagInfo->ptag, tagInfo->tagsize);
     }
     tagInfo->ptag = tagInfo->ptag + tagInfo->tagsize;
     return 1;
@@ -210,32 +145,26 @@ int SNDI_gettag(struct SNDTAGINFO *tagInfo) {
 //100%
 INCLUDE_ASM("ealib/snd/sgettag", SNDI_setDefaultSpeakerLayouts);
 #ifdef SKIP_ASM
-struct S24_7480 { int w[6]; };
-struct S16_7480 { int w[4]; };
-struct T_7480 { struct S24_7480 a, b, c, d, e; struct S16_7480 f; int pad[2]; struct S16_7480 g; };
-extern struct T_7480 D_0050AB20_7480 __asm__("D_0050AB20");
-extern struct S24_7480 D_0044E1C8_7480 __asm__("D_0044E1C8");
-extern struct S24_7480 D_0044E1E0_7480 __asm__("D_0044E1E0");
-extern struct S24_7480 D_0044E1F8_7480 __asm__("D_0044E1F8");
-extern struct S24_7480 D_0044E210_7480 __asm__("D_0044E210");
-extern struct S24_7480 D_0044E228_7480 __asm__("D_0044E228");
-extern struct S16_7480 D_0044E240_7480 __asm__("D_0044E240");
-extern struct S16_7480 D_0044E250_7480 __asm__("D_0044E250");
+struct LAYOUT24 { int w[6]; };
+struct LAYOUT16 { int w[4]; };
+struct LAYOUTS { struct LAYOUT24 a, b, c, d, e; struct LAYOUT16 f; int unk_88[2]; struct LAYOUT16 g; };
+extern struct LAYOUTS D_0050AB20;       // sndgs.unk_238
+extern struct LAYOUT24 D_0044E1C8;
+extern struct LAYOUT24 D_0044E1E0;
+extern struct LAYOUT24 D_0044E1F8;
+extern struct LAYOUT24 D_0044E210;
+extern struct LAYOUT24 D_0044E228;
+extern struct LAYOUT16 D_0044E240;
+extern struct LAYOUT16 D_0044E250;
 
-/**
- * Restores the default speaker layouts.
- *
- * Copies the seven tables D_0044E1C8 .. D_0044E250 (five of six speakers, two of four; each word a 16-bit angle and a
- * 16-bit gain of 0x7FFF) into D_0050AB20 (+0x238 of sndgs), the layouts SNDPLATFORM_setpan pans with. Called by
- * SNDPLATFORM_init at start-up.
- */
+// Restores the default speaker layouts.
 void SNDI_setDefaultSpeakerLayouts(void) {
-    D_0050AB20_7480.a = D_0044E1C8_7480;
-    D_0050AB20_7480.b = D_0044E1E0_7480;
-    D_0050AB20_7480.c = D_0044E1F8_7480;
-    D_0050AB20_7480.d = D_0044E210_7480;
-    D_0050AB20_7480.e = D_0044E228_7480;
-    D_0050AB20_7480.f = D_0044E240_7480;
-    D_0050AB20_7480.g = D_0044E250_7480;
+    D_0050AB20.a = D_0044E1C8;
+    D_0050AB20.b = D_0044E1E0;
+    D_0050AB20.c = D_0044E1F8;
+    D_0050AB20.d = D_0044E210;
+    D_0050AB20.e = D_0044E228;
+    D_0050AB20.f = D_0044E240;
+    D_0050AB20.g = D_0044E250;
 }
 #endif

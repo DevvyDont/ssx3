@@ -34,3 +34,10 @@ cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_animation = 0x4FE430;
 cfm_sav_FE_HUD_Boost_kUberPowerGlowColour_animation = 0x4FE5A0;
 /* Of EA's saved colours (include/util/cfm_sav.h), what splat doesn't recognise in the asm: a lone %hi / %lo half. */
 cfm_sav_FE_HUD_Boost_kUberGlowColourLevel2_render = 0x501240;
+/* Members of sndgs that ealib/snd's C addresses on their own: ssysinit (sso.set, sso.vec), satospkr (a row before
+   sso.set.virtualspkrcfg3d), sgettag (the speaker layouts). sndgs has its size in config/symbol_addrs.txt, so splat no
+   longer lists them. */
+D_0050A908 = 0x50A908;
+D_0050A9A8 = 0x50A9A8;
+D_0050A954 = 0x50A954;
+D_0050AB20 = 0x50AB20;

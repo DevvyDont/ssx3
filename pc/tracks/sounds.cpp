@@ -87,7 +87,6 @@
 
 extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's
 extern "C" void* malloc(unsigned long size);
-extern "C" int SNDSYS_getLargestUnusedMem(int outAddr);
 extern "C" cSSXAudio* cAudioInterface_bxAudio(void) __asm__("bxAudio__15cAudioInterface");
 extern "C" unsigned int BXrandom[6];    // bx/bxrandom.cpp: the presentation generator (cSoundSys::SndRand draws it)
 
@@ -326,7 +325,7 @@ int AttachAt(cSSXAudio* audio, int slot, unsigned char* work, const unsigned cha
         return 0;               // someone else's bank (a retail world's): leave it
     memcpy(work, orig, size);
     int at = 0;
-    const int largest = SNDSYS_getLargestUnusedMem((int)(long)&at);
+    const int largest = SNDSYS_getLargestUnusedMem(&at);
     bm.BANK_Attach(slot, work, (int)size);
     if (b.mBankStatus != USED || b.mBankHandle < 0) {
         HostLog("tracks", "sounds: %s did not attach (handle %d): no sound memory?", what, b.mBankHandle);

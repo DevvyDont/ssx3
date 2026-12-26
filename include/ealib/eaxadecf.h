@@ -98,12 +98,11 @@ int CEAXABLKDecf_Feed(struct CEAXABLKDecf* decoder, unsigned char* data, int byt
 struct XAFSTATE CEAXABLKDecf_GetState(struct CEAXABLKDecf* decoder);
 void CEAXABLKDecf_SetState(struct CEAXABLKDecf* decoder, struct XAFSTATE* history);
 void decodexac(struct MXAPACKETF* packet);
+int CEAXABLKDecf_Decode(struct CEAXABLKDecf* decoder, float** pout, int n);
+void* CEAXABLKDecf_operator_new(int size);
+void CEAXABLKDecf_operator_delete(void* decoder);
 void* CEAXABLKDecf_CEAXABLKDecf(struct CEAXABLKDecf* decoder);
 #ifdef __cplusplus
 }
 #endif
-#ifdef __cplusplus
-int CEAXABLKDecf_operator_new(int size);
-#endif
-
 #endif /* EALIB_EAXADECF_H */

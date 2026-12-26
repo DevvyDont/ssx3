@@ -34,6 +34,8 @@
 #include "iopcpu.h"
 #include "spu2.h"
 
+#include <stdint.h>
+
 // The game's declarations (sndgs, MIXCONFIG), seen as the game's host units see them (host_compile.py: -DSKIP_ASM
 // -DHOST, warnings off).
 #define SKIP_ASM 1
@@ -42,73 +44,27 @@
 #pragma clang diagnostic ignored "-Weverything"
 #include "ealib/snd.h"
 #include "ealib/sfilter.h"
+#include "ealib/snddrv.h"
 #pragma clang diagnostic pop
 
 #include <math.h>
 #include <stddef.h>
-#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/types.h>
 #include <time.h>
 
-void SNDDRV_buildIopCommandBuffer(void);
 void* SNDMEMI_alloc(int size);
 void SNDMEMI_free(void* block);
 void MIX_create(struct MIXCONFIG* cfg);
 void MIX_destroy(void);
-void SNDDRV_mixvoicefree_view(void) __asm__("SNDDRV_mixvoicefree");     // the mixer's channel-over callback (the real init's choice)
-void SNDDRV_thread(void);
-int SNDDRV_vblankHandler(void);
-void SNDDRV_handleSifCommand(void* command);
-void SNDDRV_setSpuReverbLevels(int busIndex, int flags);
 void SNDDRV_applyFxBus(int renderKind);
 void SNDI_setDefaultSpeakerLayouts(void);
 void SNDSYS_entercritical(void);
 void SNDSYS_leavecritical(void);
-void* sceSifAllocIopHeap(unsigned int size);
-extern char D_0050C800[];           // the SIF DMA descriptor of the command buffer, SNDDRV_thread's per-tick send
 extern unsigned int sndmixfastramleft;     // the mixer's share of the fast RAM (scratchpad), MIX_create
 extern int SNDDRV_reverbWorkSizeTable[10];  // bytes of SPU2 RAM the reverb modes take (both cores' work areas)
-
-// The EE kernel (plat/eekernel.c; Sony's eekernel.h records, the fields used here).
-typedef struct ThreadParam {
-    int status;
-    void (*entry)(void*);
-    void* stack;
-    int stackSize;
-    void* gpReg;
-    int initPriority;
-    int currentPriority;
-    unsigned int attr;
-    unsigned int option;
-    int waitType;
-    int waitId;
-    int wakeupCount;
-} ThreadParam;
-typedef struct SemaParam {
-    int currentCount;
-    int maxCount;
-    int initCount;
-    int numWaitThreads;
-    unsigned int attr;
-    unsigned int option;
-} SemaParam;
-int CreateThread(ThreadParam* p);
-int StartThread(int id, void* arg);
-int TerminateThread(int id);
-int DeleteThread(int id);
-int GetThreadId(void);
-int ChangeThreadPriority(int id, int priority);
-int CreateSema(SemaParam* p);
-int DeleteSema(int id);
-int SetAlarm(unsigned short ticks, void (*handler)(int, unsigned short, void*), void* arg);
-int iSetAlarm(unsigned short ticks, void (*handler)(int, unsigned short, void*), void* arg);
-int AddIntcHandler(int cause, int (*handler)(int), int next);
-int RemoveIntcHandler(int cause, int id);
-int EnableIntc(int cause);
-int DisableIntc(int cause);
 
 /**
  * SPU2 sound RAM: the PS2's is 2 MB; the host's is raised to 4 MB (round R2C2, memory pc-raise-hardware-limits:
@@ -124,86 +80,6 @@ int DisableIntc(int cause);
  * stay below the game arena (plat/mem.c).
  */
 static unsigned char* gSpuRam;
-
-/** One SPU2 voice's entry in the voice block (48 of them): written by the game's voice calls, read by the IOP. */
-struct SpuVoiceCmd {
-    int key;                        // 0x0 0: off; else the sample's SPU2 address | key-on sequence << 23
-    short pitch;                    // 0x4 4.12 step at 48 kHz (SNDPLATFORM_setpitch, capped at 0x3FFF)
-    signed char vol[2];             // 0x6 speaker 1 / speaker 0 gain * 127 (SNDDRV_applyVolume)
-};
-
-/** One IOP-CPU voice's entry (16 of them; render kind 0x100). */
-struct IopVoiceCmd {
-    int key;                        // 0x0 as SpuVoiceCmd.key, with the sample in the IOP heap
-    short pitch;                    // 0x4 4.12 step at outputrateiopcpu (24 kHz)
-    signed char vol[6];             // 0x6 per output channel, dry level folded in (SNDDRV_applyVolume)
-    signed char fxsend[4];          // 0xC per effect bus (SNDPLATFORM_setfxlevel)
-};
-
-/** The command buffer's voice block (tag 3, 672 bytes; SNDDRV_state.voiceBlock). */
-struct VoiceBlock {
-    uint64_t fxMask;                // 0x000 SPU2 voices sent to the reverb (SNDPLATFORM_setfxlevel)
-    uint64_t dryMask;               // 0x008 SPU2 voices heard dry (SNDDRV_applyDryLevel; init: all 48)
-    unsigned char reverbMode;       // 0x010 SPU2 reverb type 0..9 (SNDDRV_setupSpuReverb)
-    unsigned char reverbDepth;      // 0x011
-    unsigned char reverbDelay;      // 0x012
-    unsigned char iopResampleQuality; // 0x013 sndgs.sso.set.iopcpuresamplequality (the real init)
-    short reverbVol[2];             // 0x014 the reverb's output levels (SNDDRV_setSpuReverbLevels)
-    char pad18[8];
-    struct SpuVoiceCmd spu[48];     // 0x020
-    struct IopVoiceCmd iop[16];     // 0x1A0
-};
-
-/** The IOP's reply (576 bytes): SNDDRV_thread copies replyIn to reply at the start of each tick. */
-struct IopReply {
-    int status[15];                 // 0x000 not read on the EE side (found so far)
-    struct { int key; int addr; } spu[48];  // 0x03C key echo; the voice's current SPU2 address, 0 once it ended
-    struct { int key; int pos; } iop[16];   // 0x1BC key echo; the play position in samples, -1 once it ended
-    int tail;                       // 0x23C
-};
-
-/**
- * SNDDRV_state, the fields plat/audio uses (a plain C struct, so the retail layout holds on the host; the offsets are
- * the game units' views of it, src/ealib/snd/snddrv.c).
- */
-struct SndDrvState {
-    char rpcSend[0x800];            // 0x000 the RPC send buffer (SNDDRV_callIopRpc)
-    struct IopReply reply;          // 0x800 this tick's copy of the reply
-    struct IopReply replyIn;        // 0xA40 where the IOP writes its reply (the init RPC passes this address)
-    char rpcClient[0x30];           // 0xC80
-    struct VoiceBlock* voiceBlock;  // 0xCB0 inside the command buffer
-    int* header;                    // 0xCB4 tag 0: word 0 the tick stamp, word 1 the buffer's length
-    int* trailer;                   // 0xCB8 tag 5: word 0 the tick stamp (the IOP's torn-read check)
-    char padCBC[0xE88 - 0xCBC];
-    struct { int iopBlock; int pad04; int f08; int pad0C; } port[1];  // 0xE88 a 4 KB IOP heap block
-    char speakers[0x1A98 - 0xE98];  // 0xE98 96 x 0x20: per-voice speaker gains, sample start
-    unsigned short numSegments;     // 0x1A98 SNDPLATFORM_memalloc's segment table in use
-    unsigned short low;             // 0x1A9A first usable unit (64 bytes; the real init: 321)
-    unsigned short high;            // 0x1A9C end of RAM (0x8000 units, 2 MB)
-    unsigned short reverbStart;     // 0x1A9E start of the reverb work area (SNDDRV_setupSpuReverb)
-    void* segments;                 // 0x1AA0 {start, size} pairs, maxbanks of them
-    int sema;                       // 0x1AA4 SNDDRV_thread waits on it, once per buffer
-    int vblankHandler;              // 0x1AA8 the vblank tick's handler id, or -1 (the thread counts instead)
-    char pad1AAC;
-    unsigned char started;          // 0x1AAD the thread mixes only when set
-    unsigned short scratchSave;     // 0x1AAE bytes of fast RAM (scratchpad) the thread saves around its mix
-    short frameLength;              // 0x1AB0 frames per buffer (0x100 / 0x180 / 0x200 at 24 / 36 / 48 kHz)
-    unsigned short pos;             // 0x1AB2 SNDDRV_buildIopCommandBuffer's fill offset
-    char* buf;                      // 0x1AB4 the command buffer (uncached view)
-    int keySeq;                     // 0x1AB8 the key-on sequence (+= 0x800000 per voice)
-    short* pcm[6];                  // 0x1ABC one PCM block per output channel, inside the command buffer
-    char pad1AD4[0x1AF4 - 0x1AD4];
-    char* dtsBlock;                 // 0x1AF4 tag 4 (DTS output only)
-    char pad1AF8[0x1B38 - 0x1AF8];
-    void* scratchBuf;               // 0x1B38 the fast-RAM save area
-};
-_Static_assert(offsetof(struct SndDrvState, voiceBlock) == 0xCB0, "SNDDRV_state layout");
-_Static_assert(offsetof(struct SndDrvState, numSegments) == 0x1A98, "SNDDRV_state layout");
-_Static_assert(offsetof(struct SndDrvState, pcm) == 0x1ABC, "SNDDRV_state layout");
-_Static_assert(offsetof(struct SndDrvState, dtsBlock) == 0x1AF4, "SNDDRV_state layout");
-_Static_assert(offsetof(struct SndDrvState, scratchBuf) == 0x1B38, "SNDDRV_state layout");
-_Static_assert(sizeof(struct VoiceBlock) == 672 && sizeof(struct IopReply) == 576, "voice block / reply");
-extern struct SndDrvState SNDDRV_state;
 
 /** The SPU2 range, in 64-byte units: the real init's first usable unit and the end of the RAM (u16: 0xFFFF at most). */
 #define SPU_FIRST_UNIT 321
@@ -297,7 +173,7 @@ static void* Cached(void* p)
 }
 
 /**
- * SNDDRV_buildIopCommandBuffer lays the command buffer out in the EE's uncached view (D_00512B80 | 0x20000000), so the
+ * SNDDRV_buildIopCommandBuffer lays the command buffer out in the EE's uncached view (SNDDRV_commandBuffer | 0x20000000), so the
  * IOP's DMA sees the thread's writes without a cache flush. The host is coherent, and on Windows that view of .data /
  * .bss is emulated page by page (plat/mem.c: every access trapped, far too slow for a buffer the mixer writes 94
  * times a second), so the pointers into the buffer move to the cached view. Tag 2 (routemaincpufxtoiopcpu, unused
@@ -329,25 +205,33 @@ static uint64_t NowNs(void)
     return (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec;
 }
 
+static void TickAlarm(int id, int ticks, int arg);
+
+static void RearmTick(int ticks)
+{
+    iSetAlarm(ticks, (int (*)(int, int, int*))TickAlarm, NULL);
+}
+
 /**
  * The alarm chain: the IOP's "next buffer" request (SIF command mode 0) at the output rate. A buffer is due when the
  * host clock passes its time, or, with a device clock (SDL), when the device runs low; a device that has plenty
  * queued postpones the schedule instead. The handler signals through the game's SNDDRV_handleSifCommand and re-arms
  * itself for the next due time.
  */
-static void TickAlarm(int id, unsigned short ticks, void* arg)
+static void TickAlarm(int id, int ticks, int arg)
 {
     uint64_t now = NowNs(), due;
     int queued = HostLockstep() ? -1 : AudioOutQueued(), frames = gOutFrames;   // lockstep: no device clock
-    struct { int pad[3]; int value; int mode; } command;    // the SIF command packet SNDDRV_handleSifCommand reads
+    struct SndIopCmd command;
 
     (void)id;
     (void)ticks;
+    (void)arg;
     if (!gTickOn)
         return;
     if (gHold) {                        // the rollback re-simulates: look again in about 1 ms
         gHeldTicks++;
-        iSetAlarm(16, TickAlarm, arg);
+        RearmTick(16);
         return;
     }
     due = gClock0 + gBuffers * gBufferNs;
@@ -365,14 +249,14 @@ static void TickAlarm(int id, unsigned short ticks, void* arg)
         if (now < due)
             gLow++;
         command.value = (int)gBuffers;
-        command.mode = 0;
+        command.mode = kSNDDRVCMD_TICK;
         SNDDRV_handleSifCommand(&command);
         gRequested = 1;
         gRequestedAt = now;
         due += gBufferNs;
     }
     // a request the thread has not taken yet (it waits on the sound lock): look again in about 1 ms
-    iSetAlarm(due > now + HSYNC_NS ? (unsigned short)((due - now) / HSYNC_NS) : gRequested ? 16 : 1, TickAlarm, arg);
+    RearmTick(due > now + HSYNC_NS ? (unsigned short)((due - now) / HSYNC_NS) : gRequested ? 16 : 1);
 }
 
 int PlatAudioHold(int hold)
@@ -1015,7 +899,7 @@ int PlatAudioMixVoice(int voice, int frames, int offset)
         if (v->drybusgain[i] != 0.0f)
             sndmix.mix(frames, sndmix.ptempbuf[1], sndmix.pmixbuf[i] + offset, v->drybusgain[i] * g);
     }
-    if (sndmix.unk_0F[0] != 0 && v->wetbusgain[0] != 0.0f) {
+    if (sndmix.wetbuson[0] != 0 && v->wetbusgain[0] != 0.0f) {
         sndmix.mix(frames, sndmix.ptempbuf[1], MIX_fxSendBuffer.f0000 + offset, v->wetbusgain[0] * g);
         MIX_fxSendBuffer.f1800 = 0;
     }
@@ -1033,7 +917,7 @@ static void RampAdd(struct SNDMIXVOICE* v, float g)
     float* in = sndmix.ptempbuf[1];
     int i;
 
-    if (sndmix.unk_0F[0] != 0) {
+    if (sndmix.wetbuson[0] != 0) {
         if (v->wetbusgainprev[0] != v->wetbusgain[0])
             MIXI_interpolatemix(in, MIX_fxSendBuffer.f0000, v->wetbusgainprev[0] * g, v->wetbusgain[0] * g);
         else if (v->wetbusgain[0] != 0.0f)
@@ -1056,7 +940,7 @@ int PlatAudioMixRamp(struct SNDMIXVOICE* v)
         return 0;                       // ramped as always
     if (g > 0.0f && sndmix.mix)
         RampAdd(v, g);
-    if (sndmix.unk_0F[0] != 0)
+    if (sndmix.wetbuson[0] != 0)
         v->wetbusgainprev[0] = v->wetbusgain[0];    // the gains where the ramp leaves them
     for (i = 0; i < sndmix.mc.outputchannels; i++)
         v->drybusgainprev[i] = v->drybusgain[i];
@@ -1176,11 +1060,11 @@ static void IopReceive(void)
 
 /**
  * plat/iop's sceSifSetDma hands every transfer here first. The sound driver's per-tick command buffer (SNDDRV_thread's
- * descriptor D_0050C800) is "received" at once by the stand-in IOP (IopReceive): 1. Any other transfer: 0.
+ * descriptor SNDDRV_state.bufDma) is "received" at once by the stand-in IOP (IopReceive): 1. Any other transfer: 0.
  */
 int AudioSifDma(const void* descriptors)
 {
-    if (descriptors != (const void*)D_0050C800)
+    if (descriptors != &SNDDRV_state.bufDma)
         return 0;
     if (!SNDDRV_state.started)
         HostFatal("audio", "the sound driver's SIF DMA before SNDPLATFORM_init");
@@ -1210,8 +1094,8 @@ void SNDDRV_callIopRpc(int rpcFunction, void* sendData, int sendSize)
 int SNDPLATFORM_init(void)
 {
     struct SNDSYSSET* set = &sndgs.sso.set;
-    static SemaParam sema;
-    static ThreadParam thread;
+    static struct SemaParam sema;
+    static struct ThreadParam thread;
     int i, rate = set->outputrate;
 
     if (!gSpuRam)
@@ -1241,9 +1125,8 @@ int SNDPLATFORM_init(void)
     sema.initCount = 0;
     SNDDRV_state.sema = CreateSema(&sema);
     if (!SNDDRV_state.port[0].iopBlock)
-        SNDDRV_state.port[0].iopBlock = (int)(intptr_t)sceSifAllocIopHeap(0x1000);
-    SNDDRV_state.port[0].f08 = 0;
-    thread.entry = (void (*)(void*))SNDDRV_thread;
+        SNDDRV_state.port[0].iopBlock = sceSifAllocIopHeap(0x1000);
+    thread.entry = SNDDRV_thread;
     thread.stackSize = 0x6000;
     thread.initPriority = SNDDRV_PRIORITY;
     gThread = CreateThread(&thread);
@@ -1258,7 +1141,7 @@ int SNDPLATFORM_init(void)
             mc.inputchannels = set->voicesmaincpu;
             mc.outputchannels = set->outputchannels + set->outputlfe;
             mc.outputinterleaved = 0;
-            mc.chanovercallback = SNDDRV_mixvoicefree_view;
+            mc.chanovercallback = SNDDRV_mixvoicefree;
             MIX_create(&mc);
             break;
         }
@@ -1271,12 +1154,12 @@ int SNDPLATFORM_init(void)
         SNDSYS_leavecritical();
     }
     if (set->updateperiod == -1.0f) {
-        sndgs.unk_1C4 = 16.683349609375f;   // NTSC (sceGsGetGParam's mode 2): the host is always NTSC
+        sndgs.updateperiodms = 16.683349609375f;   // NTSC (sceGsGetGParam's mode 2): the host is always NTSC
         DisableIntc(2);
-        SNDDRV_state.vblankHandler = AddIntcHandler(2, (int (*)(int))SNDDRV_vblankHandler, 0);
+        SNDDRV_state.vblankHandler = AddIntcHandler(INTC_VBLANK_S, (int (*)(int))SNDDRV_vblankHandler, 0);
         EnableIntc(2);
     } else {
-        sndgs.unk_1C4 = 10.666666984558105f;
+        sndgs.updateperiodms = 10.666666984558105f;
         SNDDRV_state.vblankHandler = -1;
     }
     SNDDRV_state.started = 1;
@@ -1292,7 +1175,7 @@ int SNDPLATFORM_init(void)
     gBuffers = 0;
     gRequested = 0;
     gTickOn = 1;
-    SetAlarm(1, TickAlarm, NULL);
+    SetAlarm(1, TickAlarm, 0);
     HostLog("audio", "SNDPLATFORM_init: %d Hz (output %d Hz), %d frames per buffer, %d output channels, voices %d EE "
             "mixer / %d IOP-CPU / %d SPU2, fast RAM save %d, update tick %s", rate, SPU2_RATE,
             SNDDRV_state.frameLength, set->outputchannels + set->outputlfe, set->voicesmaincpu, set->voicesiopcpu,
