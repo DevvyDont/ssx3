@@ -23,10 +23,9 @@ compiler drops the store its constructor would do.
 
 ## The compiler's flags
 
-- `-fno-rtti` (not set): `cCTSpline`, `cCTActionSwitchCam` and `cCTActionNone` have no virtual functions of their own. g++
-  2.95 then uses the base's vtable, but only without run-time type information; with it each class gets its own. All 25
-  functions of cameratriggervolumes.cpp match with `-fforce-addr -fno-rtti` and without the view of `cCTSpline` that
-  `get_camspline` needs now.
+- `-fno-rtti`: `cCTSpline`, `cCTActionSwitchCam` and `cCTActionNone` have no virtual functions of their own. g++ 2.95
+  then uses the base's vtable, but only without run-time type information; with it each class gets its own, and
+  `get_camspline` stores the wrong one.
 - `-fforce-addr`: the shapes' functions are On Tour's code only with it. Before, they needed the coordinates written out
   one by one and the constant 1.0f in a variable.
 

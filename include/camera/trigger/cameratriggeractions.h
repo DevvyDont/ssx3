@@ -67,7 +67,6 @@ struct cCTActionSwitchCam : cCTAction {
 CHECK_OFFSET(cCTActionSwitchCam, SwitchType, 0x08);
 CHECK_OFFSET(cCTActionSwitchCam, BlendTime, 0x0C);
 CHECK_SIZE(cCTActionSwitchCam, 0x10);
-RETAIL_VTABLE_ALIAS("_vt$18cCTActionSwitchCam", "cCTAction_vtbl")        // retail has its base's
 
 // A camera that is kept in a shape (cBoundedAlgorithm); with a line, the superpipe's camera.
 struct cCTActionBoundedCam : cCTAction {
@@ -152,6 +151,5 @@ struct cCTActionNone : cCTAction {
 };
 
 CHECK_SIZE(cCTActionNone, 0x8);
-RETAIL_VTABLE_ALIAS("_vt$13cCTActionNone", "cCTAction_vtbl")
 
 #endif /* CAMERA_TRIGGER_CAMERATRIGGERACTIONS_H */

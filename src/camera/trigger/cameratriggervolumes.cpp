@@ -12,8 +12,6 @@ extern "C" int get_uint(char** src, unsigned int& value);
 extern "C" int get_float(char** src, float& value);
 extern "C" int get_t3Vector(char** src, t3Vector& value);
 
-extern void* cCTObject_vtbl[];
-
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggervolumes", limitPoint__18cCTBoundObjEllipseR8t4Vector);
 #ifdef SKIP_ASM
@@ -335,50 +333,10 @@ int get_cCTBoundObjPoint(char** src, cCTBoundObjPoint& point)
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggervolumes", get_camspline__FPPcRP9cCTSpline);
 #ifdef SKIP_ASM
-#if RETAIL_VTABLES
-// cCTSpline as retail makes it: with its base's vtable, which g++ gives a class without virtuals of its own only with
-// -fno-rtti. With that flag this goes (docs/classes/cameratriggervolumes.md).
-struct cCTObjectRetail {
-    t3Vector Pos;
-    float Heading;
-    float Pitch;
-    float Roll;
-    t3Vector Scale;
-    void** vtable;
-
-    cCTObjectRetail()
-    {
-        vtable = cCTObject_vtbl;
-        Pos = t3vect_Zero;
-        Heading = 0.0f;
-        Pitch = 0.0f;
-        Roll = 0.0f;
-        Scale = t3Vector(1.0f, 1.0f, 1.0f);
-        vtable = cCTObject_vtbl;
-    }
-};
-
-struct cCTSplineRetail : cCTObjectRetail {
-    t3Vector Point[4];
-
-    cCTSplineRetail()
-    {
-        Point[0] = t3vect_Zero;
-        Point[1] = t3vect_Zero;
-        Point[2] = t3vect_Zero;
-        Point[3] = t3vect_Zero;
-    }
-};
-
-static inline cCTSpline* newSpline() { return (cCTSpline*)new ("Camera Trigger Spline", 0, 0) cCTSplineRetail; }
-#else
-static inline cCTSpline* newSpline() { return new ("Camera Trigger Spline", 0, 0) cCTSpline; }
-#endif /* RETAIL_VTABLES */
-
 int get_camspline(char** src, cCTSpline*& spline)
 {
     int size;
-    spline = newSpline();
+    spline = new ("Camera Trigger Spline", 0, 0) cCTSpline;
     size = get_t3Vector(src, spline->pos());
     size += get_t3Vector(src, spline->scale());
     size += get_float(src, spline->heading());
