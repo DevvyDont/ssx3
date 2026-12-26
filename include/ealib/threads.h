@@ -52,9 +52,21 @@ CHECK_SIZE(PS2MUTEX, 0x10);
 extern "C" {
 #endif
 extern int SYNCTASK_runTick;
+// A task of SYNCTASK_run: a function that whoever waits calls meanwhile, every so many ticks (name ours).
+typedef struct SYNCTASK {
+    int (*fn)(int mode, int late);  // 0x0 0: free
+    int period;                     // 0x4 ticks
+    int due;                        // 0x8 libticks
+    int running;                    // 0xC
+} SYNCTASK;
+
+extern SYNCTASK systemtasksubs[16];
 extern int systaskadded[];
 extern int THREAD_libraryMutex[];
-extern int THREAD_mainThread[];
+extern struct THREAD THREAD_mainThread;
+
+#define kTHREAD_TAG 0x50533254       // "T2SP", as a word
+#define THREAD_CURRENT ((THREAD *)-1)       // for a thread; 0: the main one
 
 int MUTEX_create(void* mutex);
 int SYNCTASK_run(int mode);
@@ -62,8 +74,11 @@ int THREAD_iscurrent(struct THREAD* thread);
 void MUTEX_destroy(void* mutex);
 void MUTEX_lock(void* mutex);
 void MUTEX_unlock(void* mutex);
-void SYNCTASK_add(int fn, int mode, int delay);
-void SYNCTASK_del(int taskFunc);
+void SYNCTASK_add(int (*fn)(int mode, int late), int period, int delay);
+void SYNCTASK_del(int (*fn)(int mode, int late));
+void THREAD_create(struct THREAD* thread, void (*entry)(void), void* stack, int stackSize, int priority);
+int THREAD_createparam(struct THREAD* thread, void (*entry)(void), void* param, void* stack, int stackSize,
+                       int priority);
 void THREAD_destroy(struct THREAD* thread);
 void THREAD_init(void);
 void THREAD_wakeOnAlarm(int alarmId, int alarmTime, int threadId);

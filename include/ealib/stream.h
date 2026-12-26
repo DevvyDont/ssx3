@@ -39,6 +39,17 @@ struct MUTEX {
     int reserved[4];                    // 0x0 [O]
 };
 
+// [O] the values; the enumerators' prefixes are ours.
+// STOPPED: the buffer is full.
+typedef enum STREAMSTATE { kSTREAM_IDLE = 0, kSTREAM_RUNNING = 1, kSTREAM_STOPPED = 2 } STREAMSTATE;
+typedef enum STREAMREQUESTSTATE {
+    kREQUEST_FREE = 0, kREQUEST_PENDING = 1, kREQUEST_EXECUTING = 2, kREQUEST_COMPLETED = 3, kREQUEST_CANCELED = 4
+} STREAMREQUESTSTATE;
+typedef enum READTYPE { kREAD_FILE = 0, kREAD_MEMORY = 1 } READTYPE;
+
+#define kSTREAMCHUNK_WRAP (-1)          // STREAMCHUNKHDR::type: the data goes on at the buffer's start
+#define kSTREAMCHUNK_RELEASED (-2)
+
 // STREAMCHUNKHDR (0x8 [O]): the header of every chunk in the data (type -1 = wrap marker, -2 = released / no tap).
 struct STREAMCHUNKHDR {
     int type;                           // 0x0 [O]; [U] filterchunk matches it; parsechunks / restartstream mark it
@@ -188,6 +199,10 @@ CHECK_SIZE(STREAMHEADERtag, 0x180);
 #ifdef __cplusplus
 extern "C" {
 #endif
+int validatehandle(int handle, struct STREAMHEADERtag** pstream, struct TAPSTRUCTtag** ptap);
+int inbetween(unsigned int start, unsigned int end, unsigned int addr);
+struct STREAMREQUESTtag* locaterequest1(struct STREAMHEADERtag* stream, int requestId);
+int filterchunk(struct STREAMHEADERtag* stream, struct STREAMCHUNKHDR* chunk);
 int parsechunks(struct STREAMHEADERtag* self);
 int STREAM_isendofstream(int handle);
 int STREAM_overhead(int requests, int filters, int taps);
@@ -196,12 +211,12 @@ int STREAM_queuemem(int handle, char* data, int n, int key);
 int STREAM_state(int handle);
 struct STREAMCHUNKHDR* STREAM_get(int tapHandle);
 struct STREAMREQUESTtag* getfreerequest(struct STREAMHEADERtag* strm);
-void closecallback(int request, int status, struct STREAMHEADERtag* stream);
+void closecallback(int request, int status, void* userdata);
 void decbufferusage(struct STREAMHEADERtag* stream, int size);
 void freerequest(struct STREAMHEADERtag* stream, struct STREAMREQUESTtag* n);
-void opencallback(int request, int status, struct STREAMHEADERtag* stream);
+void opencallback(int request, int status, void* userdata);
 void queuerequest(struct STREAMHEADERtag* strm, struct STREAMREQUESTtag* req);
-void readcallback(int request, int status, struct STREAMHEADERtag* stream);
+void readcallback(int request, int status, void* userdata);
 void restartstream(struct STREAMHEADERtag* strm, int priority);
 void startnextrequest(struct STREAMHEADERtag* self, int priority);
 void STREAM_cancelrequest(int hnd, int id);
@@ -211,8 +226,15 @@ void STREAM_release(int handle, struct STREAMCHUNKHDR* chunk);
 void STREAM_setfilter(int handle, int channel, int typeMask, int typeValue, int tapNum);
 void STREAM_setgreedylevel(int handle, int threshold);
 void STREAM_setgreedystate(int streamHandle, int greedyState);
-void STREAM_setpriority(int handle, int priority, int lowBufPriority);
-void* STREAM_create(int nslots, int nq, int nreq, char* mem, int size);
+void STREAM_setpriority(int handle, int low, int high);
+int STREAM_create(int requests, int filters, int taps, char* mem, int size);
+int STREAM_taphandle(int handle, int tap);
+int STREAM_tapnum(int handle);
+int STREAM_gettable(int handle);
+int STREAM_buffersize(int handle);
+int STREAM_bufferusage(int handle);
+int STREAM_taprequestid(int tapHandle);
+int STREAM_requeststate(int handle, int requestId);
 #ifdef __cplusplus
 }
 #endif

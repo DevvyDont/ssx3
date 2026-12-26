@@ -6,17 +6,18 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-extern int (*CODANew[])(int);
-extern void (*CODADelete[])(int);
+extern void* (*CODANew)(int size);           // the codecs' memory
+extern void (*CODADelete)(void* address);
 extern void (*exitfunctions[])(void);
-extern void (*gMutexLockFn[])(void);
+extern void (*gMutexLockFn)(void);
+extern void (*gMutexUnlockFn)(void);
 
 int System_CapOutputMode(unsigned int kind, int* out);
 int System_IsInited(void);
 int System_Restore(void);
 int System_VectorToReal5(void);
-void CODASetDelete(int freeFunc);
-void CODASetNew(int allocFunc);
+void CODASetDelete(void (*freeFunc)(void* address));
+void CODASetNew(void* (*allocFunc)(int size));
 #ifdef __cplusplus
 }
 #endif

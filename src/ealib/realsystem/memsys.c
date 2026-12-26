@@ -3,28 +3,20 @@
 #include "plat/eesystem.h"
 #include "ealib/filesys.h"
 #include "ealib/ealib.h"
+#include "ealib/file.h"
 #include "ealib/mem.h"
 #include "seg/dirtynet.h"
 #include "libc.h"
 
-#ifdef SKIP_ASM
-extern void MEM_fill(int, int, int);
-#endif
+// Matched in part in peak3project's (github.com/peak3project/ssx3) fork.
 
 //100%
 INCLUDE_ASM("ealib/realsystem/memsys", MEM_move);
 #ifdef SKIP_ASM
-/**
- * Copies memory correctly even when the source and destination overlap.
- *
- * Uses MEM_copy() unless @p dst starts inside the source range above @p src; then it copies byte by byte from
- * the end.
- *
- * @param dst  destination
- * @param src  source
- * @param n    number of bytes
- */
-void MEM_move(unsigned char *dst, unsigned char *src, int n) {
+// Copies memory correctly even when the source and destination overlap.
+void MEM_move(void *dstMem, void *srcMem, int n) {
+    unsigned char *dst = dstMem;
+    unsigned char *src = srcMem;
     unsigned char *srcEnd;
     if (src >= dst || dst >= (srcEnd = src + n)) {
         MEM_copy(dst, src, n);
@@ -45,14 +37,7 @@ void MEM_move(unsigned char *dst, unsigned char *src, int n) {
 //100%
 INCLUDE_ASM("ealib/realsystem/memsys", blockmove);
 #ifdef SKIP_ASM
-/**
- * Copies memory with the source first: MEM_move with the two pointers swapped (bcopy order). Nothing in the build
- * calls it.
- *
- * @param src  the source
- * @param dst  the destination
- * @param n    number of bytes
- */
+// Copies memory with the source first: MEM_move with the two pointers swapped (bcopy order). Nothing calls it.
 void blockmove(unsigned char *src, unsigned char *dst, int n) {
     MEM_move(dst, src, n);
 }
@@ -61,32 +46,16 @@ void blockmove(unsigned char *src, unsigned char *dst, int n) {
 //100%
 INCLUDE_ASM("ealib/realsystem/memsys", MEM_clear);
 #ifdef SKIP_ASM
-/**
- * Zeroes a block of memory.
- *
- * Calls MEM_fill(@p dest, 0, @p count).
- *
- * @param dest  the memory
- * @param count  the number of bytes
- */
-void MEM_clear(int dest, int count) {
-    MEM_fill(dest, 0, count);
+// Zeroes a block of memory.
+void MEM_clear(void *dst, int n) {
+    MEM_fill(dst, 0, n);
 }
 #endif
 
 //100%
 INCLUDE_ASM("ealib/realsystem/memsys", MEMSYS_validaddress);
 #ifdef SKIP_ASM
-/**
- * Tells whether an address lies in a region the EE can use.
- *
- * Valid: main RAM above the kernel (0x00100000-0x07FFFFFF), the register area 0x10000000-0x14000000, the uncached
- * (0x20100000-0x27FFFFFF) and uncached-accelerated (0x30100000-0x37FFFFFF) RAM mirrors, and the scratchpad
- * (0x70000000-0x70003FFF). memstd's checkfree uses it to vet free-list pointers.
- *
- * @param addr  the address
- * @return 1 when valid, 0 otherwise
- */
+// Tells whether an address lies in a region the EE can use.
 int MEMSYS_validaddress(unsigned int addr) {
     int valid = 0;
     if (addr - 0x100000 <= 0x7EFFFFF || addr - 0x10000000 <= 0x4000000 ||
@@ -101,11 +70,7 @@ int MEMSYS_validaddress(unsigned int addr) {
 //100%
 INCLUDE_ASM("ealib/realsystem/memsys", DEBUG_breakIfEnabled);
 #ifdef SKIP_ASM
-/**
- * Breaks into the debugger (break 6) when the debug-break switch DEBUG_breakEnabled is set; does nothing otherwise.
- *
- * Called on error paths of the movie player (RCMP_AV_PLAYER::Init, RCMP_AV_AUDIO_AV_AUDIO).
- */
+// Breaks into the debugger (break 6) when the debug-break switch DEBUG_breakEnabled is set; does nothing otherwise.
 void DEBUG_breakIfEnabled(void) {
     if (DEBUG_breakEnabled[0] != 0) {
 #if EE_INLINE_ASM
@@ -120,18 +85,7 @@ void DEBUG_breakIfEnabled(void) {
 //100%
 INCLUDE_ASM("ealib/realsystem/memsys", MEM_crc16);
 #ifdef SKIP_ASM
-/**
- * Computes a table-driven CRC-16 of a block of bytes.
- *
- * For each byte: crc = crctab[(crc ^ byte) & 0xFF] ^ (crc >> 8), starting from @p seed. Every caller uses seed
- * 64490 (0xFBEA): the save-game and profile checks (cBESaveInterface, cBE_writeToData), the trophy-room memory card
- * read and memstd's block checks.
- *
- * @param data  the data
- * @param byteCount  the number of bytes
- * @param seed  the starting value
- * @return the CRC (16 bits)
- */
+// Computes a table-driven CRC-16 of a block of bytes.
 int MEM_crc16(unsigned char *data, int byteCount, int seed) {
     unsigned char *cursor;
     unsigned int crc;
@@ -153,17 +107,7 @@ int MEM_crc16(unsigned char *data, int byteCount, int seed) {
 //100%
 INCLUDE_ASM("ealib/realsystem/memsys", SORT_shell);
 #ifdef SKIP_ASM
-/**
- * Shell-sorts an array of keys in descending order, moving a second array along with it.
- *
- * Starts at the largest gap in the table inctable (the same as BXSORT_shell's) below @p n and works down to gap 1,
- * inserting each key / value pair among the earlier ones with larger or equal keys. cAI::UpdateRankingPlacement uses it
- * to order the riders.
- *
- * @param n  the number of entries
- * @param keys  the keys, sorted in place (largest first)
- * @param vals  the values moved with their keys
- */
+// Shell-sorts an array of keys in descending order, moving a second array along with it.
 void SORT_shell(int n, int *keys, int *vals) {
     int k = 1;
     int gap;
@@ -198,15 +142,7 @@ void SORT_shell(int n, int *keys, int *vals) {
 //100%
 INCLUDE_ASM("ealib/realsystem/memsys", PRINT_debuggerfunc);
 #ifdef SKIP_ASM
-/**
- * Output routine of the "debugger" print device: passes the text to printf.
- *
- * PRINTdevicelist presets device 2 with the name "debugger" and this routine; PRINT_vstring calls it for every message
- * on an enabled channel while the device is enabled.
- *
- * @param channel  the print channel (unused)
- * @param text  the text
- */
+// Output routine of the "debugger" print device: passes the text to printf.
 void PRINT_debuggerfunc(int channel, int text) {
     printf(text);
 }
@@ -215,36 +151,22 @@ void PRINT_debuggerfunc(int channel, int text) {
 //100%
 INCLUDE_ASM("ealib/realsystem/memsys", MEM_fill);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-void MEM_fill_memset(char *p, int c, int n) __asm__("MEM_fill");
-/**
- * Fills memory with a value, using the widest aligned stores it can (64-bit for blocks of 64 bytes).
- *
- * The value is stored as a 32-bit pattern, not repeated per byte: only values whose bytes are all equal (such
- * as
- * 0) give a uniform byte fill.
- *
- * @param dest  start of the memory (On Tour dest)
- * @param fillValue  the fill value (On Tour unsigned int val)
- * @param n  number of bytes
- */
-void MEM_fill_memset(char *dest, int fillValue, int n) {
-    // ORIGINAL-PTR: a memset-style fill of untyped memory: 1-, 2-, 4- and 8-byte stores through the advancing byte
-    // pointer (On Tour's MEM_fill keeps no typed pointer locals, only `val64` / `val32[2]`).
-    if (n > 0 && ((int)dest & 1)) {
-        *dest = fillValue;
+// Fills memory with a value, using the widest aligned stores it can (64-bit for blocks of 64 bytes).
+void MEM_fill(void *dst, int fillValue, int n) {
+    if (n > 0 && ((int)dst & 1)) {
+        *(char *)dst = fillValue;
         n--;
-        dest++;
+        dst = (char *)dst + 1;
     }
-    if (n >= 2 && ((int)dest & 2)) {
-        *(short *)dest = fillValue;
+    if (n >= 2 && ((int)dst & 2)) {
+        *(short *)dst = fillValue;
         n -= 2;
-        dest += 2;
+        dst = (char *)dst + 2;
     }
-    if (n >= 4 && ((int)dest & 4)) {
-        *(int *)dest = fillValue;
+    if (n >= 4 && ((int)dst & 4)) {
+        *(int *)dst = fillValue;
         n -= 4;
-        dest += 4;
+        dst = (char *)dst + 4;
     }
     if (n >= 64) {
         int64_t fillWide;
@@ -252,40 +174,40 @@ void MEM_fill_memset(char *dest, int fillValue, int n) {
         fillHalves[1] = fillValue;
         fillHalves[0] = fillValue;
         do {
-            ((int64_t *)dest)[0] = fillWide;
+            ((int64_t *)dst)[0] = fillWide;
             n -= 64;
-            ((int64_t *)dest)[1] = fillWide;
-            ((int64_t *)dest)[2] = fillWide;
-            ((int64_t *)dest)[3] = fillWide;
-            ((int64_t *)dest)[4] = fillWide;
-            ((int64_t *)dest)[5] = fillWide;
-            ((int64_t *)dest)[6] = fillWide;
-            ((int64_t *)dest)[7] = fillWide;
-            dest += 64;
+            ((int64_t *)dst)[1] = fillWide;
+            ((int64_t *)dst)[2] = fillWide;
+            ((int64_t *)dst)[3] = fillWide;
+            ((int64_t *)dst)[4] = fillWide;
+            ((int64_t *)dst)[5] = fillWide;
+            ((int64_t *)dst)[6] = fillWide;
+            ((int64_t *)dst)[7] = fillWide;
+            dst = (char *)dst + 64;
         } while (n >= 64);
     }
     if (n >= 16) {
         do {
-            ((int *)dest)[0] = fillValue;
+            ((int *)dst)[0] = fillValue;
             n -= 16;
-            ((int *)dest)[1] = fillValue;
-            ((int *)dest)[2] = fillValue;
-            ((int *)dest)[3] = fillValue;
-            dest += 16;
+            ((int *)dst)[1] = fillValue;
+            ((int *)dst)[2] = fillValue;
+            ((int *)dst)[3] = fillValue;
+            dst = (char *)dst + 16;
         } while (n >= 16);
     }
     while (n >= 4) {
-        *(int *)dest = fillValue;
+        *(int *)dst = fillValue;
         n -= 4;
-        dest += 4;
+        dst = (char *)dst + 4;
     }
     if (n >= 2) {
-        *(short *)dest = fillValue;
+        *(short *)dst = fillValue;
         n -= 2;
-        dest += 2;
+        dst = (char *)dst + 2;
     }
     if (n > 0) {
-        *dest = fillValue;
+        *(char *)dst = fillValue;
     }
 }
 #endif
@@ -293,20 +215,10 @@ void MEM_fill_memset(char *dest, int fillValue, int n) {
 //100%
 INCLUDE_ASM("ealib/realsystem/memsys", MEM_copy);
 #ifdef SKIP_ASM
-/**
- * Copies n bytes from src to dst (hand-written EE memcpy).
- *
- * Copies under 18 bytes, or from a source that is not 16-byte aligned, byte by byte. An unaligned destination is
- * first aligned by MEM_copy_2(); aligned copies move 128-byte quadword blocks, then 8-byte and single-byte
- * tails. Overlapping ranges are not handled, and nothing is returned.
- *
- * @param dst  destination
- * @param src  source
- * @param n    number of bytes to copy
- */
-// From peak3project's fork (github.com/peak3project/ssx3).
-// PORT: PS2-only hand-written memcpy (0x80-byte lq/sq blocks, ld/sd and byte tails, unfilled delay slots; it branches into MEM_copy_2, which jumps back into it); the whole
-// body is one asm block so the PS2 build stays byte-exact. A port replaces this function.
+// Copies n bytes from src to dst (hand-written EE memcpy).
+// PORT: PS2-only hand-written memcpy (0x80-byte lq/sq blocks, ld/sd and byte tails, unfilled delay slots; it branches
+// into MEM_copy_2, which jumps back into it); the whole body is one asm block so the PS2 build stays byte-exact. A
+// port replaces this function.
 #if EE_INLINE_ASM
 __asm__(
     ".set push\n.set noreorder\n.set noat\n"
@@ -380,13 +292,7 @@ __asm__(
     ".size MEM_copy, . - MEM_copy\n"
     ".set pop\n");
 #else
-/**
- * Copies n bytes from src to dst, byte by byte (the host's version; the PS2 routine moves quadword blocks).
- *
- * @param dst  destination
- * @param src  source
- * @param n    number of bytes to copy
- */
+// Copies n bytes from src to dst, byte by byte (the host's version; the PS2 routine moves quadword blocks).
 void MEM_copy(void *dst, const void *src, int n) {
     unsigned char *dstBytes = (unsigned char *)dst;
     const unsigned char *srcBytes = (const unsigned char *)src;
@@ -400,9 +306,8 @@ void MEM_copy(void *dst, const void *src, int n) {
 //100%
 INCLUDE_ASM("ealib/realsystem/memsys", MEM_copy_2);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-// PORT: PS2-only hand-written byte-align head of the memcpy above (jumps back into MEM_copy once the destination is 16-byte aligned); the whole
-// body is one asm block so the PS2 build stays byte-exact. A port replaces this function.
+// PORT: PS2-only hand-written byte-align head of the memcpy above (jumps back into MEM_copy once the destination is
+// 16-byte aligned); the whole body is one asm block so the PS2 build stays byte-exact. A port replaces this function.
 #if EE_INLINE_ASM
 __asm__(
     ".set push\n.set noreorder\n.set noat\n"
@@ -423,14 +328,7 @@ __asm__(
     ".size MEM_copy_2, . - MEM_copy_2\n"
     ".set pop\n");
 #else
-/**
- * Copies n bytes from src to dst. On the PS2 this is MEM_copy's alignment head, which continues the copy inside
- * MEM_copy; the host's version is the whole copy.
- *
- * @param dst  destination
- * @param src  source
- * @param n    number of bytes to copy
- */
+// Copies n bytes from src to dst.
 void MEM_copy_2(void *dst, const void *src, int n) {
     MEM_copy(dst, src, n);
 }

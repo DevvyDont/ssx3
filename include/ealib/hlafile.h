@@ -14,6 +14,7 @@
 // REQUESTQUEUE* queue, REQUESTSTRUCTtag* req)); [U] retail use as noted.
 // C structs. Tags: [O] SSX On Tour's DWARF; [U] retail use.
 
+#include "ealib/asyncfile.h"
 #include "layout.h"
 
 #ifndef __cplusplus
@@ -73,13 +74,27 @@ CHECK_SIZE(REQUESTQUEUE, 0x8);
 extern "C" {
 #endif
 extern char hlafile_mutex[];
-extern int hlafile_requestidcounter[];
+extern int hlafile_requestidcounter;
+extern struct REQUESTSTRUCTtag* hlafile_request;
+extern int numrequests;
+extern struct REQUESTQUEUE freequeue;
 
-void loadfileclosecallback(int opHandle, int opStatus, struct REQUESTSTRUCTtag* request);
-void loadfileopencallback(int opHandle, int opStatus, struct REQUESTSTRUCTtag* request);
-void loadfilesizecallback(int opHandle, int opStatus, struct REQUESTSTRUCTtag* userdata);
+// Files that load while the game runs on. An id stands for a request until ASYNCFILE_release or ASYNCFILE_cancel.
+void ASYNCFILE_init(int numRequests, int memFlags);
+void ASYNCFILE_restore(void);
+int ASYNCFILE_read(int file, int offset, void* buffer, int size);
+void ASYNCFILE_setcallback(int reqId, void (*fn)(int));
+struct REQUESTSTRUCTtag* queuefetch(struct REQUESTQUEUE* queue);
+struct REQUESTSTRUCTtag* locaterequest(int requestId);
+void newrequestid(struct REQUESTSTRUCTtag* req);
+void finishrequest(struct REQUESTSTRUCTtag* req);
+void loadfilereadcallback(int opHandle, int opStatus, void* userdata);
+
+void loadfileclosecallback(int opHandle, int opStatus, void* userdata);
+void loadfileopencallback(int opHandle, int opStatus, void* userdata);
+void loadfilesizecallback(int opHandle, int opStatus, void* userdata);
 void queueadd(struct REQUESTQUEUE* list, struct REQUESTSTRUCTtag* node);
-void readfilereadcallback(int opHandle, int opStatus, struct REQUESTSTRUCTtag* request);
+void readfilereadcallback(int opHandle, int opStatus, void* userdata);
 void releaserequest(struct REQUESTSTRUCTtag* request);
 #ifdef __cplusplus
 }

@@ -16,6 +16,7 @@
 // channel's group flag real = bit 1 in PRINT_setchannelstate). C structs. Tags: [O] On Tour; [R] retail use.
 
 #include "layout.h"
+#include "eevarargs.h"
 
 #ifndef __cplusplus
 typedef struct PRINTCHANNELINFO PRINTCHANNELINFO;
@@ -58,7 +59,9 @@ void PRINT_movechannel(int channel, int enable);
 void PRINT_movedevice(int device, int enable);
 void PRINT_setchannelstate(int channel, int enable);
 void PRINT_setdevicestate(int device, int enable);
-void PRINT_string(char* dst, const char* fmt, ...);
+void PRINT_string(int channel, const char* fmt, ...);
+void PRINT_string1(const char* format, ...);
+void PRINT_vstring(int channel, const char* format, va_list ap);
 #ifdef __cplusplus
 }
 #endif

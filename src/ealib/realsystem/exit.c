@@ -5,15 +5,12 @@
 #include "ealib/real.h"
 #include "ealib/system.h"
 
+// Matched in part in peak3project's (github.com/peak3project/ssx3) fork.
+
 //100%
 INCLUDE_ASM("ealib/realsystem/exit", REAL_restore);
 #ifdef SKIP_ASM
-/**
- * Runs and clears every registered exit handler.
- *
- * Walks the 64-slot handler table (exitfunctions, filled by REAL_addexit) from the last slot to the first,
- * calling each non-null entry and then clearing its slot. REAL_exit() calls it before trapping.
- */
+// Runs and clears every registered exit handler.
 void REAL_restore(void) {
     int i;
     for (i = 0x3F; i >= 0; i--) {
@@ -29,9 +26,7 @@ void REAL_restore(void) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/realsystem/exit", REAL_exit);
 #ifdef SKIP_ASM
-/**
- * Calls REAL_restore() and then stops at a break trap (code 0xFFFF) instead of returning.
- */
+// Calls REAL_restore() and then stops at a break trap (code 0xFFFF) instead of returning.
 void REAL_exit(void) {
     REAL_restore();
 #if EE_INLINE_ASM
@@ -45,26 +40,16 @@ void REAL_exit(void) {
 //100%
 INCLUDE_ASM("ealib/realsystem/exit", REAL_addexit);
 #ifdef SKIP_ASM
-extern int exitfunctions_4A30[] __asm__("exitfunctions");
-
-/**
- * Registers a routine to run at exit, once.
- *
- * Does nothing when @p exitFunc is already in the 64-entry exit table exitfunctions (the routines REAL_restore runs); otherwise
- * stores it in the first empty slot, and drops it silently when the table is full. The timer setup TIMER_init
- * registers its teardown TIMER_restore here; the sound library (System_VectorToReal5) registers one too.
- *
- * @param exitFunc  the routine to call at exit
- */
-void REAL_addexit(int exitFunc) {
+// Registers a routine to run at exit, once.
+void REAL_addexit(void (*exitFunc)(void)) {
     int i;
     for (i = 0; i < 0x40; i++) {
-        if (exitfunctions_4A30[i] == exitFunc) return;
+        if (exitfunctions[i] == exitFunc) return;
     }
     i = 0;
     while (i < 0x40) {
-        if (exitfunctions_4A30[i] == 0) {
-            exitfunctions_4A30[i] = exitFunc;
+        if (exitfunctions[i] == 0) {
+            exitfunctions[i] = exitFunc;
             break;
         }
         i++;
@@ -75,15 +60,7 @@ void REAL_addexit(int exitFunc) {
 //100%
 INCLUDE_ASM("ealib/realsystem/exit", REAL_removeexit);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-/**
- * Removes a routine from the exit table.
- *
- * Clears the first slot of the 64-entry table exitfunctions (the routines REAL_restore runs) that holds @p exitFunc; does nothing
- * when it isn't there. The counterpart of REAL_addexit. Nothing in the build calls it.
- *
- * @param exitFunc  the routine to remove
- */
+// Removes a routine from the exit table. Nothing calls it.
 void REAL_removeexit(void (*exitFunc)(void)) {
     int i;
     for (i = 0; i < 0x40; i++) {

@@ -13,6 +13,7 @@
 // void* buffer, int bytes, int priority, void* userdata)); [U] retail use.
 
 #include "layout.h"
+#include "ealib/stream.h"
 
 // C units (ealib/realfile/filesys.c) name these types without the struct / union keyword.
 #ifndef __cplusplus
@@ -76,6 +77,8 @@ CHECK_SIZE(OP_def, 0x4);
 
 // [O] struct FILEOPERATION_def (0x30); [U] FILESYS_read fills userdata, priority, the type bits of op, error, handle,
 // data, value, amount; the queue links through next.
+typedef void (*FILEOPCALLBACK)(int ophandle, int status, void* userdata);
+
 struct FILEOPERATION_def {
     union OP_def op;                    // 0x00 [O]; [U] the operation's handle (returned to the caller)
     int cancelled;                      // 0x04 [O]
@@ -87,7 +90,8 @@ struct FILEOPERATION_def {
     int amount;                         // 0x1C [O]; [U] FILESYS_read: the byte count
     void* data;                         // 0x20 [O]; [U] FILESYS_read: the buffer
     struct HANDLE_def* handle;          // 0x24 [O]; [U] the open file
-    void (*callback)(int, int, int);    // 0x28 [O] (the dump prints `void (*)() *`); [U] called with three words (sFsCmd::f28)
+    FILEOPCALLBACK callback;            // 0x28 [O] (the dump prints `void (*)() *`); [U] called with three words
+                                        //      (sFsCmd::f28)
     struct FILEOPERATION_def* next;     // 0x2C [O]; [U] the queue link
 };
 
@@ -115,7 +119,7 @@ CHECK_SIZE(FILEOPERATION_def, 0x30);
 // D_00450C14 / D_00450C18).
 struct FILESYSOPTS {
     int size;                           // 0x00 [O]; [U] the record's byte count (getopts / setopts read it first)
-    void* (*malloc)(char*, int, int);   // 0x04 [O]; [U] iFILE_addbigreadcallback: (name, size, memflags)
+    void* (*malloc)(const char*, int, int); // 0x04 [O]; [U] iFILE_addbigreadcallback: (name, size, memflags)
     int (*free)(void*);                 // 0x08 [O]; [U] iFILE_addbigreadcallback frees a header buffer
     int cdMediaMode;                    // 0x0C (name ours) [U] setopts: FILESYS_cdSettings + 0x8, the CD media mode that
                                         //       CDVD_readCurrentSector / CDVD_recoverRead / CDVD_initFileSystem pass to sceCdMmode
@@ -154,8 +158,8 @@ struct FILE_FILEDEVICE {
     int maxopen;                        // 0x04 [O]; [U] the number of open-file records
     int minpriority;                    // 0x08 [O]; [U] FILESYS_initadr writes 0xFF, FILESYS_setminpriority stores it
     int numopsqueued;                   // 0x0C [O]; [U] operations queued
-    int waitlevel;                      // 0x10 [O] (volatile there); [U] the callback depth
-    int mutex[4];                       // 0x14 [O] (MUTEX, ealib/stream.h: 0x10 bytes)
+    volatile int waitlevel;             // 0x10 [O]; [U] the callback depth
+    MUTEX mutex;                        // 0x14 [O]
     FILEOPERATION_def* exec;            // 0x24 [O] (volatile there); [U] the running operation
     FILEOPERATION_def* oplist;          // 0x28 [O]; [U] the operation records (reserveop hands one out)
     HANDLE_def* handlelist;             // 0x2C [O]; [U] the open-file records (reservehandle hands one out)
@@ -178,6 +182,14 @@ CHECK_SIZE(FILE_FILEDEVICE, 0x38);
 
 extern struct FILE_FILEDEVICE gFileDevice; // 0x00519AB0 [O] (On Tour `FILE_FILEDEVICE gFileDevice`)
 
+
+// The disc's part of the options, as they are in use (name ours; FILESYS_setopts).
+struct CDSETTINGS {
+    char* root;                         // 0x0 what file names start with
+    int namelen;                        // 0x4 of an entry of the disc's directory
+    int mediamode;                      // 0x8 for sceCdMmode; 0: no directory is made
+    int usedisc;                        // 0xC
+};
 
 // A mounted BIG archive, retail version (0x18 [U]: the records iFILE_addbigopencallback / iFILE_addbigreadcallback fill;
 // On Tour 0x1C): [O] struct FILEBIG_def {header, data, headersize, memflags, handle, fop, next}, linked from the file
@@ -206,50 +218,65 @@ CHECK_SIZE(FILEBIG_def, 0x18);
 #ifdef __cplusplus
 extern "C" {
 #endif
-extern int FILEDEV_lasthandle[];
+extern struct CDSETTINGS FILESYS_cdSettings;
+extern char* REAL_filedevice;               // the host device's prefix
+// A device: the top byte of a FILEDEV_ handle, and a bit of availablefilesystems (names ours).
+enum { kFILEDEV_DISC = 1, kFILEDEV_HOST = 2 };
+
+extern int currentfilesystem;               // kFILEDEV_*
+extern int availablefilesystems;
+extern char* str_I;                         // the disc's prefix
+extern int FILEDEV_lasthandle;
 extern int FILEDEV_lastReadEnd;
 
-char* BIG_locateentryz(char* base, char* name, int idx, int* out1, int* out2);
-int ASYNCFILE_cancel(int handle);
-int ASYNCFILE_getstatus(int handle);
-int ASYNCFILE_release(int handle, int* address, int* size);
-int BIG_count(unsigned char* header);
-int BIG_debuginfo(char* base, int* num, int* tag);
-int BIG_sizeofheader(unsigned char* bigFile);
-int BIG_stricmp(signed char* lhs, signed char* rhs);
-int BIG_typeofheader(unsigned char* header);
-int FILE_loadpackatz(int name, int dst, int max);
 int FILEDEV_close(int fsHandle);
 int FILEDEV_getsize(int handle);
 int FILEDEV_getstartsector(int handle);
-int FILEDEV_readreq(int fsHandle, int buffer, int fileOffset, int byteCount);
-int FILEDEV_write(int handle, int buffer, int offset, int size);
+int FILEDEV_readreq(int fsHandle, void* buffer, int fileOffset, int byteCount);
+int FILEDEV_open(char* path, unsigned int flags, int* out);
+void FILEDEV_resolvename(char* path, char* out, int* kind);
+int FILEDEV_readexec(int mode, int late);
+int FILEDEV_write(int handle, void* buffer, int offset, int size);
 int FILESYS_addbigsync(const char* name, int memflags, int priority, int* retbighandle);
 int FILESYS_delbigsync(int bighandle, int priority);
-int FILESYS_addbig(char* name, int memFlags, int priority, int userData);
+int FILESYS_addbig(const char* name, int memFlags, int priority, void* userData);
 int FILESYS_close(int filehandle, int priority, void* userdata);
 int FILESYS_closesync(int filehandle, int priority);
 int FILESYS_completeop(int ophandle);
-int FILESYS_delbig(struct HANDLE_def* bigHandle, int priority, void* userData);
+int FILESYS_delbig(int bigHandle, int priority, void* userData);
 int FILESYS_exists(char* fileName, int priority, void* userData);
-int FILESYS_existssync(int name, int priority);
+int FILESYS_existssync(char* name, int priority);
 int FILESYS_init(int maxopenfiles, int maxdirfiles, int maxfileops);
-int FILESYS_initadr(int maxopenfiles, int maxdirfiles, int maxfileops, int mem);
-int FILESYS_open(char* name, int modeflags, int priority, void* userdata);
-int FILESYS_opensync(int name, int mode, int priority, int* outHandle);
+int FILESYS_initadr(int maxopenfiles, int maxdirfiles, int maxfileops, void* mem);
+int FILESYS_read(int filehandle, int offset, void* buffer, int bytes, int priority, void* userdata);
+int FILESYS_write(int filehandle, int offset, void* buffer, int size, int priority, void* userData);
+int FILESYS_bypassqueuefileinfo(char* name, int flags, int* size);
+void FILESYS_callbackop(int ophandle, FILEOPCALLBACK callback);
+void FILESYS_priorityop(int ophandle, int priority);
+void iFILE_perror(struct FILEOPERATION_def* fop);
+void iFILESYS_ExecCommand(struct FILEOPERATION_def* fop);
+struct FILEOPERATION_def* reserveop(void);
+struct HANDLE_def* reservehandle(void);
+void freeop(struct FILEOPERATION_def* fop);
+void freehandle(struct HANDLE_def* handle);
+int FILESYS_getopts(FILESYSOPTS* opts);
+int FILESYS_open(const char* name, int modeflags, int priority, void* userdata);
+int FILESYS_readsync(int filehandle, int offset, void* buffer, int bytes, int priority);
+int FILESYS_writesync(int filehandle, int offset, void* buffer, int bytes, int priority);
+int FILESYS_sizesync(int filehandle, int priority);
+int FILESYS_atomic(int (*func)(int priority, void* args), int fileDevice, int priority, void* args);
+int FILESYS_opensync(const char* name, int mode, int priority, int* outHandle);
 int FILESYS_opstatus(int ophandle);
 int FILESYS_overhead(int maxopenfiles, int maxdirfiles, int maxfileops);
-int FILESYS_setopts(int* opts);
-int FILESYS_size(struct HANDLE_def* file, int priority, void* userData);
+int FILESYS_setopts(FILESYSOPTS* opts);
+int FILESYS_size(int filehandle, int priority, void* userData);
 int FILESYS_waitop(int ophandle);
-void ASYNCFILE_init(int n, int x);
-void ASYNCFILE_setcallback(int reqId, void (*fn)(int));
 void FILEDEV_init(int maxOpenFiles, int discAvail);
 void FILESYS_cancelop(int ophandle);
 void FILESYS_setcurrentpath(char* path);
-void iFILE_addbigopencallback(int opHandle, int opStatus, struct FILEBIG_def* bigRec);
-void iFILE_addbigreadcallback(int opHandle, int opStatus, struct FILEBIG_def* bigNode);
-void iFILE_delbigclosecallback(int request, int status, int userData);
+void iFILE_addbigopencallback(int opHandle, int opStatus, void* userdata);
+void iFILE_addbigreadcallback(int opHandle, int opStatus, void* userdata);
+void iFILE_delbigclosecallback(int request, int status, void* userData);
 void iFILESYS_CommandCompleteCallback(int ok);
 #ifdef __cplusplus
 // (The C units pass names as ints.)

@@ -13,8 +13,9 @@ extern void* MEM_defaultClass;
 
 int MEM_comment(void* allocation);
 int MEM_tailsize(int ignoredName, int id);
+void MEM_clear(void* dst, int n);
 void MEM_copy(void* dst, const void* src, int n);
-void MEM_move(unsigned char* dst, unsigned char* src, int n);
+void MEM_move(void* dst, void* src, int n);
 void MEM_printclassf(void* thing, const char* fmt, void (*cb)(const char*, ...));
 void* MEM_alloc(void* name, int size, int memtype);
 void* MEM_allocalign(void* name, int size, int alignment, int hdrSize, int memType) __asm__("MEM_allocalign__FPv");

@@ -52,4 +52,59 @@ CHECK_OFFSET(FILEREQUEST, abortflag, 0x0C);
 CHECK_OFFSET(FILEREQUEST, flags, 0x10);
 CHECK_SIZE(FILEREQUEST, 0x14);
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+extern int sync_priority;
+
+// Whole files, at once: the caller waits. A name with a z: without the abort that the others ask for if it fails, which
+// nothing in this build does.
+int FILE_exists(char* name);
+int FILE_size(const char* name);
+int FILE_sizez(const char* name);
+void* FILE_load(const char* name, int memFlags);
+void* FILE_loadz(const char* name, int memFlags);
+void* FILE_loadsize(const char* name, int* sizeOut, int memFlags);
+void* FILE_loadsizez(const char* name, int* sizeOut, int memFlags);
+int FILE_loadat(const char* name, void* address, int maxsize);
+int FILE_loadatz(const char* name, void* address, int maxsize);
+int FILE_scatterload(int fileCount, const char** names, void** buffers, int memFlags);
+int FILE_scatterloadz(int fileCount, const char** names, void** buffers, int memFlags);
+void* FILE_loadbigheader(const char* name, int memFlags);
+void* FILE_loadbigheaderz(const char* name, int memFlags);
+unsigned int FILE_save(char* name, char* data, int len);
+unsigned int FILE_savez(char* name, char* data, int len);
+
+// The same for files that RefPack may have packed (realfile/loadpack).
+int FILE_unpacksize(const char* name);
+int FILE_unpacksizez(const char* name);
+void* FILE_loadpack(const char* name, int memFlags);
+void* FILE_loadpackz(const char* name, int memFlags);
+int FILE_loadpackat(const char* name, void* dst, int max);
+int FILE_loadpackatz(const char* name, void* dst, int max);
+
+// BIG archives (realfile/locatbig). header: the start of the archive, up to BIG_sizeofheader.
+enum { kBIGTYPE_NONE = 0, kBIGTYPE_C0FB = 1, kBIGTYPE_BIGF = 2, kBIGTYPE_BIG = 3 };     // BIG_typeofheader; names ours
+int BIG_typeofheader(void* header);
+int BIG_sizeofheader(void* header);
+int BIG_debuginfo(void* header, int* num, int* tag);
+int BIG_version(void* header);
+int BIG_count(void* header);
+int BIG_stricmp(char* lhs, char* rhs);
+char* BIG_locateentry(void* header, char* name, int index, int* offset, int* size);     // by name, or by index for
+                                                                                        //      name 0
+char* BIG_locateentryz(void* header, char* name, int index, int* offset, int* size);
+int BIG_locateoffset(void* header, char* name);
+int BIG_locateoffsetz(void* header, char* name);
+void* BIG_pointer(void* header, int index);
+void* BIG_pointerz(void* header, int index);
+void* BIG_locate(void* header, char* name);
+void* BIG_locatez(void* header, char* name);
+void BIG_locatemany(void* header, char* names, void** out);
+char* BIG_name(void* header, int index, char* dst);
+char* BIG_namez(void* header, int index, char* dst);
+#ifdef __cplusplus
+}
+#endif
+
 #endif /* EALIB_HLSFILE_H */

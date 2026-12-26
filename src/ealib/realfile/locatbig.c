@@ -1,33 +1,32 @@
 #include "common.h"
 #include "ealib/filesys.h"
+#include "ealib/hlsfile.h"
+#include "ealib/ealib.h"
 #include "libc.h"
+
+// Matched in part in peak3project's (github.com/peak3project/ssx3) fork.
 
 //100%
 INCLUDE_ASM("ealib/realfile/locatbig", BIG_stricmp);
 #ifdef SKIP_ASM
-extern unsigned char _ctype__2490[] __asm__("_ctype_");
-static inline int low_2490(unsigned char *t, int c) {
+extern unsigned char _ctype_[];         // newlib's; 1: an upper-case letter
+
+static inline int lower(unsigned char *t, int c) {
     int r = c;
     if (*(unsigned char *)(c + (int)t) & 1) r = c + 0x20;
     return r;
 }
 
-/**
- * Compares two strings ignoring case (upper-case letters per the ctype table (_ctype_ + 1) fold to lower case); returns
- * the difference at the first mismatch, 0 when equal.
- *
- * @param lhs  the first string
- * @param rhs  the second string
- * @return the difference
- */
-int BIG_stricmp(signed char *lhs, signed char *rhs) {
-    unsigned char *ctypeTable = (_ctype__2490 + 1);
-    signed char *lhsPtr = lhs;
-    signed char *rhsPtr = rhs;
+// Compares two strings ignoring case (upper-case letters per the ctype table (_ctype_ + 1) fold to lower case);
+// returns the difference at the first mismatch, 0 when equal.
+int BIG_stricmp(char *lhs, char *rhs) {
+    unsigned char *ctypeTable = (_ctype_ + 1);
+    signed char *lhsPtr = (signed char *)lhs;
+    signed char *rhsPtr = (signed char *)rhs;
     signed char lhsChar = *lhsPtr;
     signed char rhsChar = *rhsPtr;
     int diff;
-    while ((diff = low_2490(ctypeTable, lhsChar) - low_2490(ctypeTable, rhsChar)) == 0 && lhsChar != 0) {
+    while ((diff = lower(ctypeTable, lhsChar) - lower(ctypeTable, rhsChar)) == 0 && lhsChar != 0) {
         rhsPtr++;
         lhsPtr++;
         lhsChar = *lhsPtr;
@@ -40,25 +39,21 @@ int BIG_stricmp(signed char *lhs, signed char *rhs) {
 //100%
 INCLUDE_ASM("ealib/realfile/locatbig", BIG_typeofheader);
 #ifdef SKIP_ASM
-/**
- * Identifies a big-file (archive) header by its magic.
- *
- * @param header  the header
- * @return 1 for the compact 0xC0FB form, 2 for "BIGF", 3 for another "BIG" variant, 0 when not a big file
- */
-int BIG_typeofheader(unsigned char *header) {
+// Identifies a big-file (archive) header by its magic.
+int BIG_typeofheader(void *bigFile) {
+    unsigned char *header = bigFile;
     int type;
     unsigned char byte0 = header[0];
     unsigned char byte1 = header[1];
     unsigned int magic;
-    if (((byte0 << 8) | byte1) == 49403) {
-        type = 1;
+    if (((byte0 << 8) | byte1) == 0xC0FB) {
+        type = kBIGTYPE_C0FB;
     } else {
         magic = (byte0 << 24) | (byte1 << 16) | (header[2] << 8) | header[3];
         if (magic == 'BIGF') {
-            type = 2;
+            type = kBIGTYPE_BIGF;
         } else {
-            type = (((magic & 0xFFFFFF00) ^ 0x42494700) != 0) ? 0 : 3;
+            type = (((magic & 0xFFFFFF00) ^ 0x42494700) != 0) ? kBIGTYPE_NONE : kBIGTYPE_BIG;
         }
     }
     return type;
@@ -68,19 +63,12 @@ int BIG_typeofheader(unsigned char *header) {
 //100%
 INCLUDE_ASM("ealib/realfile/locatbig", BIG_sizeofheader);
 #ifdef SKIP_ASM
-/**
- * Returns the header size of a BIG archive from its first bytes.
- *
- * For a 0xC0FB header (BIG_typeofheader() type 1) the size is the big-endian 16-bit value at byte 2 plus 4. For
- * "BIGF" and other "BIG" headers (types 2 and 3) it is the big-endian 32-bit value at byte 12.
- *
- * @param bigFile  start of the archive
- * @return the header size in bytes, or 0 if @p bigFile is not a BIG archive
- */
-int BIG_sizeofheader(unsigned char *bigFile) {
+// Returns the header size of a BIG archive from its first bytes.
+int BIG_sizeofheader(void *header) {
+    unsigned char *bigFile = header;
     int headerSize = 0;
     int headerType = BIG_typeofheader(bigFile);
-    if (headerType == 1) {
+    if (headerType == kBIGTYPE_C0FB) {
         headerSize = ((bigFile[2] << 8) | bigFile[3]) + 4;
     } else if (headerType > 0) {
         if (headerType < 4) {
@@ -95,15 +83,8 @@ int BIG_sizeofheader(unsigned char *bigFile) {
 //100%
 INCLUDE_ASM("ealib/realfile/locatbig", BIG_debuginfo);
 #ifdef SKIP_ASM
-/**
- * Checks a big-file header for the 8-byte debug trailer: a letter and three digits, then a 4-byte tag.
- *
- * @param base  the big-file header
- * @param num  receives the three-digit number, or 0
- * @param tag  receives the tag, or 0
- * @return 8 (the trailer's size) when present, otherwise 0
- */
-int BIG_debuginfo(char *base, int *num, int *tag) {
+// Checks a big-file header for the 8-byte debug trailer: a letter and three digits, then a 4-byte tag.
+int BIG_debuginfo(void *base, int *num, int *tag) {
     int infoSize = 0;
     // ORIGINAL-PTR: a BIG file header blob: the optional 8-byte debug trailer ends the variable-size header
     // (BIG_sizeofheader); On Tour's BIG_debuginfo keeps a byte pointer into it (`const char* venomptr`).
@@ -116,7 +97,8 @@ int BIG_debuginfo(char *base, int *num, int *tag) {
         && (unsigned)(venomPtr[3] - 0x30) < 10) {
         infoSize = 8;
         if (num != 0) {
-            *num = ((signed char)venomPtr[1] - 0x30) * 100 + ((signed char)venomPtr[2] - 0x30) * 10 + ((signed char)venomPtr[3] - 0x30);
+            *num = ((signed char)venomPtr[1] - 0x30) * 100 + ((signed char)venomPtr[2] - 0x30) * 10
+                   + ((signed char)venomPtr[3] - 0x30);
         }
         if (tag != 0) {
             unsigned char *flagsPtr = headerEnd - 4;
@@ -130,16 +112,10 @@ int BIG_debuginfo(char *base, int *num, int *tag) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/realfile/locatbig", BIG_version);
 #ifdef SKIP_ASM
-void BIG_debuginfo_2740(int, int *, int) __asm__("BIG_debuginfo");
-/**
- * Returns the version number of a BIG archive (the first value BIG_debuginfo reports), or 0.
- *
- * @param bigFile  the archive header
- * @return the version
- */
-int BIG_version(int bigFile) {
+// Returns the version number of a BIG archive (the first value BIG_debuginfo reports), or 0.
+int BIG_version(void *bigFile) {
     int x = 0;
-    BIG_debuginfo_2740(bigFile, &x, 0);
+    BIG_debuginfo(bigFile, &x, 0);
     return x;
 }
 #endif
@@ -147,9 +123,7 @@ int BIG_version(int bigFile) {
 //100%
 INCLUDE_ASM("ealib/realfile/locatbig", BIG_locateentryz);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-
-static inline unsigned rd4_LOC(unsigned char *p, int n) {
+static inline unsigned read4(unsigned char *p, int n) {
     if (n == 1) return p[0];
     if (n == 2) return p[0] << 8 | p[1];
     if (n == 3) return p[0] << 16 | p[1] << 8 | p[2];
@@ -157,27 +131,16 @@ static inline unsigned rd4_LOC(unsigned char *p, int n) {
     return 0;
 }
 
-static inline int64_t rd8_LOC(unsigned char *p, int n) {
-    if (n < 5) return rd4_LOC(p, n);
+static inline int64_t read8(unsigned char *p, int n) {
+    if (n < 5) return read4(p, n);
     {
-        int64_t hi = rd4_LOC(p, n - 4);
-        return (hi << 32) | rd4_LOC(p + n - 4, 4);
+        int64_t hi = read4(p, n - 4);
+        return (hi << 32) | read4(p + n - 4, 4);
     }
 }
 
-/**
- * Finds a big-file directory entry by name (case-insensitive) or, without a name, by index.
- *
- * Offset and size field widths follow the header type (3 bytes each in the compact form).
- *
- * @param base  the big-file header
- * @param name  the entry name, or 0 to look up by @p idx
- * @param idx  the entry index when @p name is 0
- * @param out1  receives the entry's offset, or 0
- * @param out2  receives the entry's size, or 0
- * @return the entry's name in the directory, or 0 when not found
- */
-char *BIG_locateentryz(char *base, char *name, int idx, int *out1, int *out2) {
+// Finds a big-file directory entry by name (case-insensitive) or, without a name, by index.
+char *BIG_locateentryz(void *base, char *name, int index, int *offset, int *size) {
     // ORIGINAL-PTR: a BIG directory: variable-length entries (offset and size fields of 3..5 bytes, then a zero-
     // terminated name) after the 16-byte (compact type: 6-byte) header; On Tour walks it with byte pointers
     // (`const unsigned char* bigentry`, `unsigned char* hend`).
@@ -193,14 +156,14 @@ char *BIG_locateentryz(char *base, char *name, int idx, int *out1, int *out2) {
     end = (unsigned char *)base + BIG_sizeofheader(base) - dbg;
     headerType = BIG_typeofheader(base);
     switch (headerType) {
-    case 2:
+    case kBIGTYPE_BIGF:
         break;
-    case 3:
-        sizeOfOffset = base[3] - 0x30;
+    case kBIGTYPE_BIG:
+        sizeOfOffset = ((char *)base)[3] - 0x30;
         sizeOfLen = sizeOfOffset;
         if (sizeOfOffset > 4) sizeOfLen = 4;
         break;
-    case 1:
+    case kBIGTYPE_C0FB:
         bigEntry = (unsigned char *)base + 6;
         sizeOfOffset = 3;
         sizeOfLen = 3;
@@ -210,9 +173,9 @@ char *BIG_locateentryz(char *base, char *name, int idx, int *out1, int *out2) {
         while (bigEntry < end) {
             unsigned char *key = bigEntry + sizeOfOffset + sizeOfLen;
             if (BIG_stricmp((char *)key, name) == 0) {
-                if (out1 != 0) *out1 = rd8_LOC(bigEntry, sizeOfOffset);
-                if (out2 == 0) return (char *)key;
-                *out2 = rd4_LOC(bigEntry + sizeOfOffset, sizeOfLen);
+                if (offset != 0) *offset = read8(bigEntry, sizeOfOffset);
+                if (size == 0) return (char *)key;
+                *size = read4(bigEntry + sizeOfOffset, sizeOfLen);
                 return (char *)key;
             }
             i = strlen((char *)key);
@@ -221,18 +184,18 @@ char *BIG_locateentryz(char *base, char *name, int idx, int *out1, int *out2) {
     } else {
         while (bigEntry < end) {
             unsigned char *key = bigEntry + sizeOfOffset + sizeOfLen;
-            if (i == idx) {
-                if (out1 != 0) *out1 = rd8_LOC(bigEntry, sizeOfOffset);
-                if (out2 == 0) return (char *)key;
-                *out2 = rd4_LOC(bigEntry + sizeOfOffset, sizeOfLen);
+            if (i == index) {
+                if (offset != 0) *offset = read8(bigEntry, sizeOfOffset);
+                if (size == 0) return (char *)key;
+                *size = read4(bigEntry + sizeOfOffset, sizeOfLen);
                 return (char *)key;
             }
             i++;
             bigEntry = key + strlen((char *)key) + 1;
         }
     }
-    if (out1 != 0) *out1 = 0;
-    if (out2 != 0) *out2 = 0;
+    if (offset != 0) *offset = 0;
+    if (size != 0) *size = 0;
     return 0;
 }
 #endif
@@ -240,41 +203,24 @@ char *BIG_locateentryz(char *base, char *name, int idx, int *out1, int *out2) {
 //100%
 INCLUDE_ASM("ealib/realfile/locatbig", BIG_locateentry);
 #ifdef SKIP_ASM
-/**
- * Looks up a BIG archive entry by name or number: passes its five arguments straight to BIG_locateentryz (retail
- * leaves them in $a0-$t0) and returns its result.
- *
- * @param base  the big-file header
- * @param name  the entry name, or 0 to look up by @p idx
- * @param idx  the entry index when @p name is 0
- * @param out1  receives the entry's offset, or 0
- * @param out2  receives the entry's size, or 0
- * @return the entry's name in the directory, or 0 when not found
- */
-char *BIG_locateentry(char *base, char *name, int idx, int *out1, int *out2) {
-    return BIG_locateentryz(base, name, idx, out1, out2);
+// Looks up a BIG archive entry by name or number: passes its five arguments straight to BIG_locateentryz (retail
+// leaves them in $a0-$t0) and returns its result.
+char *BIG_locateentry(void *base, char *name, int index, int *offset, int *size) {
+    return BIG_locateentryz(base, name, index, offset, size);
 }
 #endif
 
 //100%
 INCLUDE_ASM("ealib/realfile/locatbig", BIG_locateoffset);
 #ifdef SKIP_ASM
-extern void BIG_locateentry_2D00(int, int, int, void *, int) __asm__("BIG_locateentry");
-
-/**
- * Returns the offset of a named entry in a BIG archive (through BIG_locateentry), or 0 for no name or no such entry.
- *
- * @param bigfileptr  the archive header
- * @param name  the entry name
- * @return the offset, or 0
- */
-int BIG_locateoffset(int bigfileptr, int name)
+// Returns the offset of a named entry in a BIG archive (through BIG_locateentry), or 0 for no name or no such entry.
+int BIG_locateoffset(void *header, char *name)
 {
     int offset;
 
     offset = 0;
     if (name != 0) {
-        BIG_locateentry_2D00(bigfileptr, name, 0, &offset, 0);
+        BIG_locateentry(header, name, 0, &offset, 0);
     }
     return offset;
 }
@@ -283,23 +229,15 @@ int BIG_locateoffset(int bigfileptr, int name)
 //100%
 INCLUDE_ASM("ealib/realfile/locatbig", BIG_locateoffsetz);
 #ifdef SKIP_ASM
-extern void BIG_locateentryz_2D30(int, int, int, void *, int) __asm__("BIG_locateentryz");
-
-/**
- * Returns the offset of a named entry in a BIG archive, calling BIG_locateentryz directly; 0 for no name or no such
- * entry.
- *
- * @param bigfileptr  the archive header
- * @param name  the entry name
- * @return the offset, or 0
- */
-int BIG_locateoffsetz(int bigfileptr, int name)
+// Returns the offset of a named entry in a BIG archive, calling BIG_locateentryz directly; 0 for no name or no such
+// entry.
+int BIG_locateoffsetz(void *header, char *name)
 {
     int offset;
 
     offset = 0;
     if (name != 0) {
-        BIG_locateentryz_2D30(bigfileptr, name, 0, &offset, 0);
+        BIG_locateentryz(header, name, 0, &offset, 0);
     }
     return offset;
 }
@@ -308,19 +246,11 @@ int BIG_locateoffsetz(int bigfileptr, int name)
 //100%
 INCLUDE_ASM("ealib/realfile/locatbig", BIG_pointer);
 #ifdef SKIP_ASM
-extern int f_2D60_cb(int, int, int, int *, int) __asm__("BIG_locateentry");
-
-/**
- * Returns a pointer to entry number @p x of a BIG archive (header + offset, through BIG_locateentry), or 0.
- *
- * @param base  the archive (its header first)
- * @param x  the entry number
- * @return the entry data, or 0
- */
-int BIG_pointer(int base, int x) {
+// Returns a pointer to entry number x of a BIG archive (header + offset, through BIG_locateentry), or 0.
+void *BIG_pointer(void *base, int index) {
     int out;
-    if (f_2D60_cb(base, 0, x, &out, 0) != 0)
-        return base + out;
+    if (BIG_locateentry(base, 0, index, &out, 0) != 0)
+        return (char *)base + out;
     return 0;
 }
 #endif
@@ -328,19 +258,11 @@ int BIG_pointer(int base, int x) {
 //100%
 INCLUDE_ASM("ealib/realfile/locatbig", BIG_pointerz);
 #ifdef SKIP_ASM
-extern int f_2DA8_cb(int, int, int, int *, int) __asm__("BIG_locateentryz");
-
-/**
- * Returns a pointer to entry number @p x of a BIG archive (header + offset, through BIG_locateentryz), or 0.
- *
- * @param base  the archive (its header first)
- * @param x  the entry number
- * @return the entry data, or 0
- */
-int BIG_pointerz(int base, int x) {
+// Returns a pointer to entry number x of a BIG archive (header + offset, through BIG_locateentryz), or 0.
+void *BIG_pointerz(void *base, int index) {
     int out;
-    if (f_2DA8_cb(base, 0, x, &out, 0) != 0)
-        return base + out;
+    if (BIG_locateentryz(base, 0, index, &out, 0) != 0)
+        return (char *)base + out;
     return 0;
 }
 #endif
@@ -348,81 +270,56 @@ int BIG_pointerz(int base, int x) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/realfile/locatbig", BIG_locate);
 #ifdef SKIP_ASM
-/**
- * Returns a pointer to a named entry of a BIG archive (header + BIG_locateoffset's offset), or 0.
- *
- * @param bigBase  the archive (its header first)
- * @param name  the entry name
- * @return the entry data, or 0
- */
-int BIG_locate(int bigBase, int name) {
-    int temp_2;
+// Returns a pointer to a named entry of a BIG archive (header + BIG_locateoffset's offset), or 0.
+void *BIG_locate(void *header, char *name) {
+    int offset;
 
-    temp_2 = BIG_locateoffset(bigBase, name);
-    return (temp_2 == 0) ? 0 : (bigBase + temp_2);
+    offset = BIG_locateoffset(header, name);
+    return (offset == 0) ? 0 : (char *)header + offset;
 }
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/realfile/locatbig", BIG_locatez);
 #ifdef SKIP_ASM
-/**
- * Returns a pointer to a named entry of a BIG archive (header + BIG_locateoffsetz's offset), or 0.
- *
- * @param bigBase  the archive (its header first)
- * @param name  the entry name
- * @return the entry data, or 0
- */
-int BIG_locatez(int bigBase, int name) {
-    int temp_2;
+// Returns a pointer to a named entry of a BIG archive (header + BIG_locateoffsetz's offset), or 0.
+void *BIG_locatez(void *header, char *name) {
+    int offset;
 
-    temp_2 = BIG_locateoffsetz(bigBase, name);
-    return (temp_2 == 0) ? 0 : (bigBase + temp_2);
+    offset = BIG_locateoffsetz(header, name);
+    return (offset == 0) ? 0 : (char *)header + offset;
 }
 #endif
 
 //100%
 INCLUDE_ASM("ealib/realfile/locatbig", BIG_locatemany);
 #ifdef SKIP_ASM
-extern int BIG_locate_2E50(int, signed char *) __asm__("BIG_locate");
-
-/**
- * Looks up a comma-separated list of entry names in a BIG archive, storing each entry pointer (BIG_locate, 0 when
- * missing) in turn in @p out. The commas are cut and put back, so @p names must be writable.
- *
- * @param bigBase  the archive (its header first)
- * @param names  the entry names, separated by commas
- * @param out  receives one pointer per name
- */
-void BIG_locatemany(int bigBase, signed char *names, int *out) {
-    signed char *temp_2;
-    signed char *name = names;
+// Looks up a comma-separated list of entry names in a BIG archive, storing each entry pointer (BIG_locate, 0 when
+// missing) in turn in out.
+void BIG_locatemany(void *header, char *names, void **out) {
+    char *comma;
+    char *name = names;
     do {
-        temp_2 = strchr(name, 44);
-        if (temp_2 != 0) *temp_2 = 0;
-        *out = BIG_locate_2E50(bigBase, name);
+        comma = strchr(name, ',');
+        if (comma != 0) *comma = 0;
+        *out = BIG_locate(header, name);
         out++;
-        if (temp_2 == 0) break;
-        *temp_2 = 44;
-        temp_2++; name = temp_2;
-    } while (temp_2 != 0);
+        if (comma == 0) break;
+        *comma = ',';
+        comma++;
+        name = comma;
+    } while (comma != 0);
 }
 #endif
 
 //100%
 INCLUDE_ASM("ealib/realfile/locatbig", BIG_count);
 #ifdef SKIP_ASM
-/**
- * Returns the number of entries in a BIG archive: the big-endian halfword at +0x4 for header type 1, the big-endian
- * word at +0x8 for types 2 and 3 (BIG_typeofheader), else 0.
- *
- * @param header  the archive header
- * @return the entry count
- */
-int BIG_count(unsigned char *header) {
+int BIG_count(void *bigFile) {
+    unsigned char *header = bigFile;
     int fileCount = 0;
     int headerType = BIG_typeofheader(header);
-    if (headerType == 1) {
+    if (headerType == kBIGTYPE_C0FB) {
         fileCount = (header[4] << 8) | header[5];
     } else if (headerType > 0) {
         if (headerType < 4) {
@@ -437,20 +334,10 @@ int BIG_count(unsigned char *header) {
 //100%
 INCLUDE_ASM("ealib/realfile/locatbig", BIG_name);
 #ifdef SKIP_ASM
-char *strcpy(char *, const char *);
-char *BIG_locateentry_2F70(int, int, int, int, int) __asm__("BIG_locateentry");
-
-/**
- * Copies the name of entry number @p index of a BIG archive (BIG_locateentry) into @p dst; returns @p dst, or 0 with an
- * empty @p dst when there is no such entry.
- *
- * @param bigBase  the archive header
- * @param index  the entry number
- * @param dst  receives the name
- * @return @p dst, or 0
- */
-char *BIG_name(int bigBase, int index, char *dst) {
-    char *entryName = BIG_locateentry_2F70(bigBase, 0, index, 0, 0);
+// Copies the name of entry number index of a BIG archive (BIG_locateentry) into dst; returns dst, or 0 with an empty
+// dst when there is no such entry.
+char *BIG_name(void *header, int index, char *dst) {
+    char *entryName = BIG_locateentry(header, 0, index, 0, 0);
     char *result;
     if (!entryName) {
         *dst = 0;
@@ -466,19 +353,10 @@ char *BIG_name(int bigBase, int index, char *dst) {
 //100%
 INCLUDE_ASM("ealib/realfile/locatbig", BIG_namez);
 #ifdef SKIP_ASM
-char *BIG_locateentryz_2FC8(int, int, int, int, int) __asm__("BIG_locateentryz");
-
-/**
- * Copies the name of entry number @p index of a BIG archive (BIG_locateentryz) into @p dst; returns @p dst, or 0 with
- * an empty @p dst when there is no such entry.
- *
- * @param bigBase  the archive header
- * @param index  the entry number
- * @param dst  receives the name
- * @return @p dst, or 0
- */
-char *BIG_namez(int bigBase, int index, char *dst) {
-    char *entryName = BIG_locateentryz_2FC8(bigBase, 0, index, 0, 0);
+// Copies the name of entry number index of a BIG archive (BIG_locateentryz) into dst; returns dst, or 0 with an empty
+// dst when there is no such entry.
+char *BIG_namez(void *header, int index, char *dst) {
+    char *entryName = BIG_locateentryz(header, 0, index, 0, 0);
     char *result;
     if (!entryName) {
         *dst = 0;
