@@ -2772,9 +2772,10 @@ int cSpringRailNode::getMesh(int seg)
 }
 #endif
 
+#ifdef OBJECT_ALL_IN_ONE_OBJECT
 //100%
 INCLUDE_ASM("object/all_in_one_object", updateMat__13cFlexRailNodeR8t4MatrixRC8t4VectorN32);
-#if defined(SKIP_ASM) && defined(OBJECT_ALL_IN_ONE_OBJECT)
+#ifdef SKIP_ASM
 void cFlexRailNode::updateMat(t4Matrix& mat, const t4Vector& p0, const t4Vector& p1, const t4Vector& p2,
                               const t4Vector& p3)
 {
@@ -2787,6 +2788,7 @@ void cFlexRailNode::updateMat(t4Matrix& mat, const t4Vector& p0, const t4Vector&
     mat.row[3] = t4Vector(0.0f, 0.0f, 0.0f, 1.0f);
     Mat4Transpose(&mat);
 }
+#endif
 #endif
 
 //100%

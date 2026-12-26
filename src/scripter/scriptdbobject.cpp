@@ -38,7 +38,8 @@ extern "C" int RemoveObject__21cScriptDatabaseObjecti(cScriptDatabaseObject* sel
 
 //100%
 INCLUDE_ASM("scripter/scriptdbobject", GetSSXScriptHeader__FP17cScriptPlayerMain);
-#ifdef SKIP_ASM/**
+#ifdef SKIP_ASM
+/**
  * Returns the SSX script header of a script player (a cScriptPlayerMain): its mpDataHeader.
  *
  * Callers read the transition frame counts, the bank (+0x1C) and the first byte from it.

@@ -256,12 +256,14 @@ HEADER_INCLUDE_ASM("scripter/all_in_one_scripter", IsMatchingEntity__13cScriptEn
 HEADER_INCLUDE_ASM("scripter/all_in_one_scripter", SetCameraManager__19cScriptEntityCameraP23cScriptObjCameraManager);
 HEADER_INCLUDE_ASM("scripter/all_in_one_scripter", GetSubType__19cScriptEntityCamera);
 
+#ifdef SCRIPTER_ALL_IN_ONE_SCRIPTER
 //100%
 INCLUDE_ASM("scripter/all_in_one_scripter", _$_23cScriptObjCameraManager);
-#if defined(SKIP_ASM) && defined(SCRIPTER_ALL_IN_ONE_SCRIPTER)
+#ifdef SKIP_ASM
 cScriptObjCameraManager::~cScriptObjCameraManager()
 {
 }
+#endif
 #endif
 
 //100%
@@ -273,12 +275,14 @@ int cScriptObjCameraManager::GetViewIndex()
 }
 #endif
 
+#ifdef SCRIPTER_ALL_IN_ONE_SCRIPTER
 //100%
 INCLUDE_ASM("scripter/all_in_one_scripter", _$_12cScriptObjGS);
-#if defined(SKIP_ASM) && defined(SCRIPTER_ALL_IN_ONE_SCRIPTER)
+#ifdef SKIP_ASM
 cScriptObjGS::~cScriptObjGS()
 {
 }
+#endif
 #endif
 
 //100%
@@ -299,12 +303,14 @@ cScriptEntity* cScriptObjGS::GetScriptEntity(int index)
 }
 #endif
 
+#ifdef SCRIPTER_ALL_IN_ONE_SCRIPTER
 //100%
 INCLUDE_ASM("scripter/all_in_one_scripter", _$_15cScriptObjEvent);
-#if defined(SKIP_ASM) && defined(SCRIPTER_ALL_IN_ONE_SCRIPTER)
+#ifdef SKIP_ASM
 cScriptObjEvent::~cScriptObjEvent()
 {
 }
+#endif
 #endif
 
 //100%
@@ -328,9 +334,10 @@ cScriptEntity* cScriptObjEvent::GetScriptEntity(int index)
 HEADER_INCLUDE_ASM("scripter/all_in_one_scripter", IsVideoEngineBusy__10cVidEngine);
 HEADER_INCLUDE_ASM("scripter/all_in_one_scripter", IsVideoEnginePlaying__10cVidEngine);
 
+#ifdef SCRIPTER_ALL_IN_ONE_SCRIPTER
 //100%
 INCLUDE_ASM("scripter/all_in_one_scripter", IsNISActive__16cSSXScriptEngine);
-#if defined(SKIP_ASM) && defined(SCRIPTER_ALL_IN_ONE_SCRIPTER)
+#ifdef SKIP_ASM
 bool cSSXScriptEngine::IsNISActive()
 {
     return mPlayingNISList != keNISList_Num;
@@ -339,7 +346,7 @@ bool cSSXScriptEngine::IsNISActive()
 
 //100%
 INCLUDE_ASM("scripter/all_in_one_scripter", GetActiveNIS__16cSSXScriptEngine);
-#if defined(SKIP_ASM) && defined(SCRIPTER_ALL_IN_ONE_SCRIPTER)
+#ifdef SKIP_ASM
 int cSSXScriptEngine::GetActiveNIS()
 {
     return mPlayingNISList;
@@ -348,11 +355,12 @@ int cSSXScriptEngine::GetActiveNIS()
 
 //100%
 INCLUDE_ASM("scripter/all_in_one_scripter", IsBankAvailable__16cSSXScriptEnginei);
-#if defined(SKIP_ASM) && defined(SCRIPTER_ALL_IN_ONE_SCRIPTER)
+#ifdef SKIP_ASM
 bool cSSXScriptEngine::IsBankAvailable(int bankNum)
 {
     return mScriptDataBanks[bankNum].asyncHandle == 0 && mScriptDataBanks[bankNum].dataBankHandle == 0;
 }
+#endif
 #endif
 
 //100%
