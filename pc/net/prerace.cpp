@@ -25,6 +25,9 @@
 //    screen is the last picture shown): its pre-race runs unseen and fast from its first tick, the online loading
 //    screen's crossfade (pc/hub/hubload.cpp) holds meanwhile and then dissolves into the start, with no black fade-in
 //    under it.
+//  - Round DS1: a career world (desc.intro 0) has an opening on a first visit only: the helicopter, 923 ticks of
+//    riders simulated before race tick 0. It is shown, its skip is this one, and all its ticks run: the game's own
+//    skip cut it at 416 on one PC of the 0.10.1 evening, and that session's start was a desync at tick 30.
 //  - Round RJ (fork issue #17): a late join's pre-race (a rejoin's) runs behind the loading screen's SYNCING with its
 //    catch-up (pc/net PcNetCatchUpCover): skipped at its first tick as a free ride's, so it runs fast.
 #define SKIP_ASM 1
@@ -97,6 +100,7 @@ enum Skip { kNone, kFading, kFast, kDone };
 
 struct State {
     int on;                         ///< a descriptor race with the intro and a local rider (PcPreRaceBegin)
+    int world;                      ///< round DS1: a career world: on once its opening plays (a first visit's)
     Skip skip;
     int autoSkip;                   ///< round FR: the skip was a free ride's own (no press, no fade)
     unsigned long long skipNs;      ///< the skip's press
@@ -335,9 +339,10 @@ void Blend(cGame* game, float k)
 
 /**
  * A descriptor race's load (pc/net/race.cpp, PcRaceLoad / race_fe): the presentation starts over.
- * @param on 1 with the intro (desc.intro) and a local rider
+ * @param on    1 with the intro (desc.intro) and a local rider
+ * @param world a career world with a local rider: on from the first frame of an opening (PcPreRaceLoadFrame)
  */
-extern "C" void PcPreRaceBegin(int on)
+extern "C" void PcPreRaceBegin(int on, int world)
 {
     EndFast("a new load");
     Unswap();
@@ -345,6 +350,7 @@ extern "C" void PcPreRaceBegin(int on)
     sView.takeoverNs = 0;
     memset(&s, 0, sizeof s);
     s.on = on;
+    s.world = world;
     PlatInputNeutralPresses();      // a press before the race's load skips nothing
 }
 
@@ -359,14 +365,20 @@ extern "C" void PcPreRaceBegin(int on)
 extern "C" void PcPreRaceLoadFrame(struct cGame* game, int preTicks)
 {
     unsigned int presses = PlatInputNeutralPresses();
-    if (!s.on || !game)
+    if (!(s.on || s.world) || !game)
         return;
     const bool nis = ScriptEngine && ScriptEngine->mPlayingNISList != keNISList_Num;
+    if (!s.on && nis && preTicks > 0 && game->mCurrentStateID == kGFSM_TrackStart) {
+        s.on = 1;                       // round DS1: a first visit's opening
+        HostLog("race", "a career world's opening plays (pre-race tick %d)", preTicks);
+    }
+    if (!s.on)
+        return;
     const bool opening = (preTicks > 0 && game->mCurrentStateID == kGFSM_EventStart)
                          || (nis && game->mCurrentStateID == kGFSM_TrackStart);
     // Round FR: a free ride's opening is the location's start (kGFSM_TrackStart: the peak's introduction, about 920
     // pre-race ticks), then EventStart's few ticks
-    if (s.skip == kNone && preTicks > 0 && PcNetFreeRideOn()
+    if (s.skip == kNone && preTicks > 0 && PcNetFreeRideOn() && !s.world
         && (game->mCurrentStateID == kGFSM_TrackStart || game->mCurrentStateID == kGFSM_EventStart)) {
         s.skip = kFading;               // round FR: a free ride's opening (the peak's introduction) is not shown
         s.autoSkip = 1;

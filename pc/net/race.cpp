@@ -96,7 +96,7 @@
 #include "../ctm/world.h"
 
 extern "C" int PcFreeCamHold(struct cGame* game);             // pc/freecam.cpp (round FCAM: the freeze)
-extern "C" void PcPreRaceBegin(int on);                         // pc/net/prerace.cpp (round N3G)
+extern "C" void PcPreRaceBegin(int on, int world);              // pc/net/prerace.cpp (round N3G)
 extern "C" void PcPreRaceLoadFrame(struct cGame* game, int preTicks);
 extern "C" unsigned long long PlatNetNowNs(void);   // host/plat/udp.h (round OL3: the intro's first tick, logged)
 extern "C" void PcPreRaceHeldFrame(struct cGame* game);
@@ -409,7 +409,9 @@ unsigned char* Table(unsigned char** t)
  * pre-race to the countdown (cGFGateState), with desc.intro 1. The pre-race (about 420 ticks of AI states 2-3, the
  * event's opening, before the load barrier) runs on each machine alone, before the networked ticks: a local press
  * there (Cross, the PS2's skip) cut it short on that machine, its riders settled less, and the countdown started
- * from their other ground contacts (the user's r2.ground desync at tick 30; RACE.md section 3). Logs each change.
+ * from their other ground contacts (the user's r2.ground desync at tick 30; RACE.md section 3). Round DS1: free rides
+ * and career worlds too (desc.intro 0), from the load to the barrier's release: a new career's first visit opens with
+ * the helicopter, and a Cross there did the same. Logs each change.
  */
 void SetPadHold(int on)
 {
@@ -1729,7 +1731,7 @@ int HeatRestart(struct cGame* game, int heat, int base, int career)
     s.dropIn = PcRaceDropInLaterWanted() ? kDropInLater : kDropInNone;
     PcNetDropInReset();
     SetPadHold(s.desc.intro);
-    PcPreRaceBegin(s.desc.intro && s.local >= 0);
+    PcPreRaceBegin(s.desc.intro && s.local >= 0, 0);
     HostLog("race", "heat %d: the event restarts (%s); its first race tick will be %d", heat,
             career ? "cGame::restart: the career handler's next heat and its line-up"
             : restart ? "cGame::restart: a restart, the load's seeds" : "cGame::restart", base);
@@ -2953,8 +2955,9 @@ void Submit()
             t[i].uiHighScore = timed ? 0x7FFFFFFFu : 0u;
         HostLog("race", "SSX3_RACE_RECORDS_TEST: the race's top-5 table %s", t ? "emptied" : "(none: no table)");
     }
-    SetPadHold(d.intro);
-    PcPreRaceBegin(d.intro && s.local >= 0);                    // round N3G: the intro's presentation online
+    SetPadHold(d.intro || d.fr.on);                             // round DS1: a free ride or career world too
+    PcPreRaceBegin(d.intro && s.local >= 0, d.ctm.on && d.fr.on && s.local >= 0);  // round N3G: the intro's
+                                                                                   // presentation online
     if (const char* test = getenv("SSX3_RACE_STATS_TEST")) {
         // a test fault (round N3F): a career's attributes in this process (every byte of the working table N), and
         // with ",keep" the load keeps them until the barrier sets the riders' rows (the control: the state hash's
@@ -3839,6 +3842,8 @@ extern "C" int PcHook_race_hold(struct cGame* game)
     }
     if (s.phase == kRunning && !s.finished && s.desc.intro)
         SetPadHold(PreRaceFlow(game, s.curTick + 1));           // live from the countdown on (a drop-in's: its end)
+    else if (s.phase == kRunning && !s.finished)
+        SetPadHold(0);          // round DS1: no intro: live from the first shared tick (its inputs go to everyone)
     if (s.phase == kRunning && !s.finished)
         PcNetDropInFrame(game, s.curTick);                      // round HB: the drop-in's beeps (else nothing)
     if (s.phase == kRunning && !s.countdown && game->AI && game->mCurrentStateID >= kGFSM_Gate

@@ -1611,6 +1611,41 @@ def firstride(r):
             c.shot(f"first{k}")
 
 
+def skipopening(r):
+    """A new career's first ride: each player presses Cross in the helicopter's opening, at another moment (round DS1:
+    the game's own skip cut the opening short on that machine alone: a desync at race tick 30, the ride loaded again)."""
+    r.begin()
+    a, b = r.a1, r.b1
+    career_page(r, a)
+    a.send("hub focus:together," + CLICK)
+    time.sleep(2)
+    career_page(r, b)
+    b.send("hub focus:together," + CLICK)
+    s = r.next_segment(None, 90)
+    r.need("the first segment is a co-op world", s and s["kind"] == "world" and s["riders"] == 2, "")
+    for c, wait in ((b, 4.0), (a, 1.5)):
+        r.need(f"{c.name}'s opening plays", r.until(lambda c=c: c.log.find(r"the pre-race's first tick"), 60), "")
+        time.sleep(wait)
+        c.shot("opening")
+        c.send("press cross")
+        time.sleep(1.5)
+        c.shot("skipped")
+    r.need("both ride it", r.ridden(s))
+    for c in (a, b):
+        c.shot("start")
+    time.sleep(4)
+    for c in (a, b):
+        c.shot("riding")
+    rx = r"countdown: after (\d+) ticks of the pre-race"
+    n = [m.group(1) if m else "none" for m in (log.find(rx) for log in (r.server_log(), a.log, b.log))]
+    r.step("the opening has as many ticks on every machine", n[0] != "none" and int(n[0]) > 100 and len(set(n)) == 1,
+           f"server {n[0]}, {a.name} {n[1]}, {b.name} {n[2]}")
+    bad = r.server_log().find(r"DESYNC.*")
+    ticks = r.ticks(s)
+    r.step("no desync at the start", not bad and all(c.alive() for c in (a, b)) and r.segment()["number"] == s["number"],
+           bad.group(0) if bad else f"still in segment {s['number']}, its server's newest line at tick {ticks}")
+
+
 def locked2(r):
     """A new career: Transports to Peaks 2 and 3 refused, the riders ride on."""
     seg, log = r.segment(), r.server_log()
@@ -2274,7 +2309,7 @@ SCENARIOS = {f.__name__: f for f in (start, world, vote, apart, grudge, challeng
                                      killed, loss7, loss10, loss120, eventloss, quits, crash, hubstop, hubkill, finish,
                                      records, release, locked2, peak1race, peak1free, peak2race, peak2free, peak3race,
                                      peak3free, spend, stations, duel, lostrun, conquered, third, lobbycrash, firstride,
-                                     solo23, duelrace, free23, allpeaks, onecareer, riders, offline, wononly, woncoop,
+                                     skipopening, solo23, duelrace, free23, allpeaks, onecareer, riders, offline, wononly, woncoop,
                                      medals, hold)}
 
 
@@ -2282,7 +2317,7 @@ SCENARIOS = {f.__name__: f for f in (start, world, vote, apart, grudge, challeng
 # steps take real seconds while the partner rides on, at N times the distance (at 4 it rode into an event gate).
 REAL_TIME = {"usage", "clock", "killed", "loss7", "loss10", "loss120", "eventloss", "crash", "hubstop", "hubkill",
              "lobbycrash", "vote", "lodge", "spend", "stations", "riders", "onecareer", "wononly", "woncoop",
-             "offline"}
+             "offline", "skipopening"}
 
 
 def iso_path():
