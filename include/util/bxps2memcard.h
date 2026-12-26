@@ -57,6 +57,11 @@ struct tPS2MemCardDevice {
     // reports kMcResUnknown for any code it does not know, FileExistsError tests kMcResFileExists, and Update stores
     // kMcResNotPS2Card for a card whose type is not a PS2 card's (IsInvalid tests it).
     enum { kMcResChangedCard = -1, kMcResUnknown = -10, kMcResFileExists = -11, kMcResNotPS2Card = -10002 };
+    // (Sony's names for its results, and ours for a read that ended early)
+    enum {
+        kMcResSucceed = 0, kMcResNoFormat = -2, kMcResFullDevice = -3, kMcResNoEntry = -4, kMcResDeniedPermit = -5,
+        kMcResNotEmpty = -6, kMcResUpLimitHandle = -7, kMcResFailReplace = -8, kMcResShortRead = -10001
+    };
 
     int mType;                      // 0x00 [U] Update stores sceMcGetInfo's type (cPS2MemCard_mcInfoType)
     int mFreeClusters;              // 0x04 [U] Update stores sceMcGetInfo's free clusters (cPS2MemCard_mcInfoFree);
@@ -151,8 +156,31 @@ CHECK_SIZE(tPS2MemCardFile, 0x78);
 
 struct cPS2MemCard : cMemCard {
     // The two mState values the driver's accessors name (names ours, from them; the other states stay numbers). [U]
-    // IsWriteWaiting tests kStateWriteWaiting and IsReadWaiting kStateReadWaiting.
-    enum { kStateWriteWaiting = 52, kStateReadWaiting = 53 };
+    // IsWriteWaiting tests kState_WriteWaiting and IsReadWaiting kState_ReadWaiting.
+    // What the card is doing (mState; names ours). enterState starts a state's libmc call, Update waits for its end and
+    // goes on. kState_Create* make a save's folder with its icon.sys and three icons, kState_Scan* look through the
+    // folders found by kState_GetDir, kState_ListDir and up serve the shared login.
+    enum eState {
+        kState_Idle = 0, kState_Error = 1, kState_ErrorClose = 2, kState_GetInfo = 3, kState_GetInfoWait = 4,
+        kState_GetDir = 5, kState_GetDirWait = 6, kState_Scan = 7, kState_ScanOpenIconSys = 8,
+        kState_ScanCloseIconSys = 9, kState_ScanReadIconSys = 10, kState_ScanFile = 11, kState_ScanIcon1 = 12,
+        kState_ScanIcon2 = 13, kState_ScanIcon3 = 14, kState_ScanCloseBroken = 15, kState_ScanNext = 16,
+        kState_Format = 17, kState_FormatWait = 18, kState_Delete = 19, kState_Create = 20, kState_Write = 21,
+        kState_WriteOpen = 22, kState_WriteData = 23, kState_WriteClose = 24, kState_WriteDone = 25, kState_Read = 27,
+        kState_ReadOpen = 28, kState_ReadData = 29, kState_ReadClose = 30, kState_ReadDone = 31,
+        kState_GetFileInfo = 34, kState_GetFileInfoWait = 35, kState_CreateDir = 36, kState_CreateOpenIconSys = 37,
+        kState_CreateWriteIconSys = 38, kState_CreateCloseIconSys = 39, kState_CreateLoadIcon1 = 40,
+        kState_CreateOpenIcon1 = 41, kState_CreateWriteIcon1 = 42, kState_CreateCloseIcon1 = 43,
+        kState_CreateLoadIcon2 = 44, kState_CreateOpenIcon2 = 45, kState_CreateWriteIcon2 = 46,
+        kState_CreateCloseIcon2 = 47, kState_CreateLoadIcon3 = 48, kState_CreateOpenIcon3 = 49,
+        kState_CreateWriteIcon3 = 50, kState_CreateCloseIcon3 = 51, kState_WriteWaiting = 52, kState_ReadWaiting = 53,
+        kState_DeleteFile = 54, kState_DeleteIcon1 = 55, kState_DeleteIcon2 = 56, kState_DeleteIcon3 = 57,
+        kState_DeleteIconSys = 58, kState_DeleteDir = 59, kState_ListDir = 60, kState_ListDirWait = 61,
+        kState_OpenFile = 63, kState_OpenFileWait = 64, kState_SeekFile = 65, kState_SeekFileWait = 66,
+        kState_ReadFile = 67, kState_ReadFileWait = 68, kState_WriteFile = 69, kState_WriteFileWait = 70,
+        kState_FlushFile = 71, kState_FlushFileWait = 72, kState_CloseFile = 73, kState_CloseFileWait = 74,
+        kState_MakeDir = 75, kState_MakeDirWait = 76, kState_DeletePath = 77, kState_DeletePathWait = 78
+    };
 
     // 0x0000: cMemCard's vptr ([R] the ctor stores cPS2MemCard_vtbl; the dtor ends by storing cMemCard_vtbl)
     int mState;                     // 0x0004 [P] GetState; [R] Reset 0; [U] SetState stores the new state; slots 31/42
@@ -307,7 +335,7 @@ struct cPS2MemCard : cMemCard {
     virtual bool DidErrorOccur();                       // 73
     virtual bool FileExistsError();                        // 74
     virtual bool IsFileInfoValid();                        // 75
-    virtual void* startReadFileInfo(int fileSlot); // 76 (own)
+    virtual void startReadFileInfo(int fileSlot); // 76 (own)
 
     // Non-virtual methods bound to their retail symbols by asm labels.
     int GetLastError1();
@@ -322,7 +350,7 @@ struct cPS2MemCard : cMemCard {
     void issueFormat();
     void startDeleteSave();
     void startLoadFile(char* src, int readBuffer, int readSize);
-    void* enterState(int state);
+    void enterState(int state);
     int startGetInfo();
     void clearDeviceInfo();
     void clearDirData();
@@ -331,21 +359,21 @@ struct cPS2MemCard : cMemCard {
     void markIconSysUnreadable(int fileSlot);
     void updateDisabledSlots();
     bool isResultInErrorRange(unsigned int status);
-    void* selectDevice(int device);
+    void selectDevice(int device);
     void startListDir(const char* name);
     void issueListDir();
     void getDirEntryName(int i, char* dst);
     void startOpenFile(const char* name, int openMode);
     void issueOpenFile();
-    void* startCloseFile();
+    void startCloseFile();
     void issueCloseFile();
-    void* startSeekFile(int seekOffset, int seekOrigin);
+    void startSeekFile(int seekOffset, int seekOrigin);
     void issueSeekFile();
-    void* startFlushFile();
+    void startFlushFile();
     void issueFlushFile();
-    void* startReadFile(int buffer, int ioSize);
+    void startReadFile(int buffer, int ioSize);
     void issueReadFile();
-    void* startWriteFile(int buffer, int ioSize);
+    void startWriteFile(int buffer, int ioSize);
     void issueWriteFile();
     void startMakeDir(const char* name, int requestValue);
     void issueMakeDir();
