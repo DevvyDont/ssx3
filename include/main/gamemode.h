@@ -66,6 +66,9 @@ struct cGameModeMan {
     static int cmpTimes(const void* a, const void* b);
     static int cmpRanks(const void* a, const void* b);
 
+    // (Inline, name ours: written out, g++ joins several comparisons of the place into one test, which retail has not.)
+    static int getRanking(int iRider) { return iRanking[iRider]; }
+
     static cGameModeMan* instance __asm__("cGameModeMan_instance");
     static cGameModeHandler* aHandler[kHANDLER_NUM] __asm__("cGameModeMan_aHandler");
     // The results, for each rider: the points or ticks, whether they gave up or ran out of time, the place (0 is the

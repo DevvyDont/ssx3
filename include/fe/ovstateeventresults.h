@@ -128,6 +128,9 @@ struct cOVState_RACE_FINISHOV : public cOVState {
     virtual int onWidgetMenu(cUIMenu* widget, unsigned int key, unsigned int)
         __asm__("cOVState_RACE_FINISHOV_onWidgetMenu");
     virtual int handleEvent(int message, void*);
+
+    // handleEvent's messages (names ours): whether the overlay may close.
+    enum { kMSG_HOLD = 0, kMSG_CONTINUE = 1 };
 };
 
 CHECK_OFFSET(cOVState_RACE_FINISHOV, mElapsedTime, 0x09C);
@@ -163,6 +166,9 @@ struct cOVState_BASSSP_QUAL_FINISHOV : public cOVState {
     virtual void onWidgetEvent(cUIThing* popup, unsigned int event);
     virtual int onWidgetMenu(cUIMenu* widget, unsigned int key, unsigned int);
     virtual int handleEvent(int message, void*);
+
+    // handleEvent's messages (names ours): whether the overlay may close.
+    enum { kMSG_HOLD = 0, kMSG_CONTINUE = 1 };
 };
 
 CHECK_OFFSET(cOVState_BASSSP_QUAL_FINISHOV, mElapsedTime, 0x09C);
@@ -192,6 +198,8 @@ struct cOVState_TOURNAMENT_STANDINGS : public cOVState {
 CHECK_SIZE(cOVState_TOURNAMENT_STANDINGS, 0x9C);
 // g++'s name for the retail vtable
 RETAIL_VTABLE_ALIAS("_vt$29cOVState_TOURNAMENT_STANDINGS", "cOVState_TOURNAMENT_STANDINGS_vtbl")
+
+void func_001E8FC0(void* self);     // the tournament standings' empty fill step
 
 extern char cOVState_BASSSP_QUAL_FINISHOV_vtbl[];
 extern char cOVState_FINAL_STANDINGS_vtbl[];

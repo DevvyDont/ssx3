@@ -50,9 +50,9 @@ struct cBECharacterInterface : public cBEInterface {
     void* getHeight(int riderIndex);
     void* getNationality(int riderIndex);
     int getVoiceID(int riderIndex);
-    void* getName(int rider);
-    void* getShortName(int rider);
-    void* getShortNameByCharacter(int player, int index);
+    const char* getName(int rider);
+    const char* getShortName(int rider);
+    const char* getShortNameByCharacter(int player, int index);
     void* getNickName(int rider);
     int getWeight(int riderIndex) const;
     virtual void submit();

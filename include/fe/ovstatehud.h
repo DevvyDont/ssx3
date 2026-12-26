@@ -532,6 +532,5 @@ extern "C" void splitTextPictLine(tTextPictLine* pTextPictLine);
 extern "C" void updateTimedMessages();
 unsigned char getMessageCount(void* self) __asm__("getMessageCount__FPv");
 void func_001E1548(int group) __asm__("func_001E1548__FPv");
-void func_001E8FC0(void* self);
 
 #endif /* FE_OVSTATEHUD_H */

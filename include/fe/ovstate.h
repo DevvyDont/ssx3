@@ -107,6 +107,12 @@ struct cOVState : public cUIState {
     virtual void onRender2D();
     virtual void onWidgetEvent(cUIThing* pWidget, unsigned int Event);
 
+    // What a results screen's buttons do: the button's mMiscData, which cOVStateManager::gotoNextOverlay acts on.
+    // Names after their texts (overlayOptionTextIDs) and what the manager does.
+    enum {
+        kOPTION_CONTINUE = 0, kOPTION_NEXTHEAT = 1, kOPTION_GOTOMAP = 2, kOPTION_NEXTEVENT = 3,
+        kOPTION_TOURNAMENT = 4, kOPTION_RESTART = 5, kOPTION_REPLAY = 6, kOPTION_RECORDS = 7, kOPTION_QUIT = 8
+    };
     static char* overlayOptionTextIDs[] __asm__("cOVState_overlayOptionTextIDs");
     static int platinumMedalFlag __asm__("cOVState_platinumMedalFlag");
 };

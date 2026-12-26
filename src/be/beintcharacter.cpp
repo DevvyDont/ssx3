@@ -48,7 +48,7 @@ INCLUDE_ASM("be/beintcharacter", getName__21cBECharacterInterfacei);
  * @param rider  the rider (cBELibrary_getCharacterID selects the record)
  * @return the name
  */
-void* cBECharacterInterface::getName(int rider)
+const char* cBECharacterInterface::getName(int rider)
 {
     return &cBELibrary::characterDB[cBELibrary_getCharacterID(rider)];
 }
@@ -74,7 +74,7 @@ extern sNetEntry8_0014EE58 D_0043FA38_0014EE58[] __asm__("D_0043FA38");
  * @param rider  the rider whose character is used
  * @return the name
  */
-void* cBECharacterInterface::getShortName(int rider)
+const char* cBECharacterInterface::getShortName(int rider)
 {
     int characterId = cBELibrary_getCharacterID(rider);
     int index = cBELibrary::getCheatCharacterID(rider);
@@ -103,7 +103,7 @@ extern sNetEntry8_0043FA38 D_0043FA38[];
  * @param index  the cheat character id (0 for none)
  * @return the name
  */
-void* cBECharacterInterface::getShortNameByCharacter(int player, int index)
+const char* cBECharacterInterface::getShortNameByCharacter(int player, int index)
 {
     if (index >= 10 && index < 30) {
         return &D_0043FA38[index];
