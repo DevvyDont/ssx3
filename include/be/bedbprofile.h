@@ -111,9 +111,14 @@ struct tBEBoltDef {
     char* pictureName;              // 0x30 [U] the item's picture: cFEStateCharEquip::getIconID looks its icon up by it
                                     //      and startLargePreviewLoad builds the preview file name from it
     // kFlag_Item: something to wear or ride; kFlag_Category: a group of them in the equip screen (these two ours).
-    enum { kFlag_Item = 4, kFlag_Category = 0x20, kFlag_HiddenInNIS = 0x40 };
+    // The next four are won, not bought: an event medal's prizes on each peak, and the rival and the peak
+    // challenges' (ours).
+    enum {
+        kFlag_Item = 4, kFlag_Category = 0x20, kFlag_HiddenInNIS = 0x40,
+        kFlag_Peak1Prize = 0x100, kFlag_Peak2Prize = 0x200, kFlag_Peak3Prize = 0x400, kFlag_ChallengePrize = 0x800
+    };
     int flags;                      // 0x34 [U] kFlag_HiddenInNIS (cRider::OnStartObjectUse / OnEndObjectUse);
-                                    //      0x100 / 0x200 / 0x400 the item kind (beintreward)
+                                    //      the prizes (cBERewardInterface::getRandomUnownedPeakBolt / AwardBolt)
 
     int getModelPart() const { return modelPart; }
 
@@ -441,6 +446,7 @@ struct cBECharProfileDB {
         return 0;
     }
     unsigned short getBoltFlags(int id) { return findBolt(id)->flags; }
+    int isBoltBought(int id) { return findBolt(id)->flags & tBEProfileBolt::kFlag_Bought; }  // (name ours)
     bool setBoltVisible(int id, int on);
     bool applyBoltRules(int id, int on);
     bool reapplyBoltRules(int* changed);

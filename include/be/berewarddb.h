@@ -34,6 +34,14 @@ enum tRewardType {
     kRewardTypeNum = 10
 };
 
+// A reward's price in dollars: the table holds tens of dollars, or a negative number (name ours; inlined).
+static inline int getRewardPrice(int cost)
+{
+    if (cost > 0)
+        cost *= 10;
+    return cost;
+}
+
 // One cheat character's reward record (cBERewardDB::mpCheatChars[mNumCheatChars]). [O] struct tCheatCharInfo (0x10);
 // [U] cFEStateCheatCharSelect::cFEStateCheatCharSelect walks mpCheatChars with a 0x10 stride: mCheatCharID (the byte at
 // 0xF) goes to cBERewardInterface::isCheatCharOwned and mCharIDs, mpIconName is hashed into the texture bank,
@@ -45,6 +53,8 @@ struct tCheatCharInfo {
     short mCost;                    // 0x00C [O]
     char mStoreNum;                 // 0x00E [O]
     signed char mCheatCharID;       // 0x00F [O] (char); [U] read with lb (the view's signed char id)
+
+    int getCost() const { return getRewardPrice(mCost); }   // (name ours; inlined)
 };
 
 CHECK_OFFSET(tCheatCharInfo, mNameStringID, 0x000);
@@ -137,6 +147,8 @@ struct tPosterInfo {
     short mCost;                    // 0xC [O]; [U] the buy / give function charges it (the posters (sRewardDef_157FD0))
     char mStoreNum;                 // 0xE [O]
     char _mPad;                     // 0xF [O]
+
+    int getCost() const { return getRewardPrice(mCost); }   // (name ours; inlined)
 };
 
 CHECK_OFFSET(tPosterInfo, mNameStringID, 0x0);
@@ -154,6 +166,8 @@ struct tTradingCardInfo {
     short mCost;                    // 0xC [O]; [U] the buy / give function charges it (the trading cards (sRewardDef_1580F8))
     char mStoreNum;                 // 0xE [O]
     char _mPad;                     // 0xF [O]
+
+    int getCost() const { return getRewardPrice(mCost); }   // (name ours; inlined)
 };
 
 CHECK_OFFSET(tTradingCardInfo, mNameStringID, 0x0);
@@ -171,6 +185,8 @@ struct tConceptArtInfo {
     short mCost;                    // 0xC [O]; [U] the buy / give function charges it (the concept art (sRewardDef_158220))
     char mStoreNum;                 // 0xE [O]
     char _mPad;                     // 0xF [O]
+
+    int getCost() const { return getRewardPrice(mCost); }   // (name ours; inlined)
 };
 
 CHECK_OFFSET(tConceptArtInfo, mNameStringID, 0x0);
@@ -188,6 +204,8 @@ struct tToyInfo {
     short mCost;                    // 0xC [O]; [U] the buy / give function charges it (the character toys (sRewardDef_158348))
     char mStoreNum;                 // 0xE [O]
     char _mPad;                     // 0xF [O]
+
+    int getCost() const { return getRewardPrice(mCost); }   // (name ours; inlined)
 };
 
 CHECK_OFFSET(tToyInfo, mNameStringID, 0x0);
@@ -222,6 +240,8 @@ struct tVideoInfo {
     short mCost;                    // 0xC [O]; [U] cBERewardInterface::buyVideo charges it (lh 0xC)
     char mStoreNum;                 // 0xE [O]
     char _mPad;                     // 0xF [O]
+
+    int getCost() const { return getRewardPrice(mCost); }   // (name ours; inlined)
 };
 
 CHECK_OFFSET(tVideoInfo, mNameStringID, 0x0);
