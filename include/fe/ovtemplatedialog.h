@@ -70,18 +70,15 @@ struct cOVTemplate_Dialog : public cOVState {
         kDialogRestart = 0, kDialogQuit = 1, kDialogRestartChallenge = 2, kDialogQuitChallenge = 3,
         kDialogQuitCompetition = 4, kDialogGiveUp = 5, kDialogSavePrompt = 6
     };
+    enum { kAnswer_Yes = 0, kAnswer_No = 1 };       // the two rows' misc data (names ours)
 
-    // inline: retail's cOVState_QUIT constructor and cOVStateManager_triggerOverlay inline it; its out-of-line copy
-    // cOVTemplate_Dialog_cOVTemplate_Dialog stays a C function
     cOVTemplate_Dialog(cUIEngine* engine, tOVStateEnum overlayId)
         RETAIL_CTOR_NAME("cOVTemplate_Dialog_cOVTemplate_Dialog");
 
-    // inline and empty: the seven dialogs' destructors inline it; retail's out-of-line copy
-    // cOVTemplate_Dialog::~cOVTemplate_Dialog stays a C function
     virtual ~cOVTemplate_Dialog() {}
-    virtual void onWidgetCreate(cUIThing* item);
-    virtual int onWidgetMenu(cUIMenu* menu, unsigned int key, unsigned int);
-    virtual void onWidgetEvent(cUIThing* w, unsigned int ev);
+    virtual void onWidgetCreate(cUIThing* widget);
+    virtual int onWidgetMenu(cUIMenu* menu, unsigned int event, unsigned int);
+    virtual void onWidgetEvent(cUIThing* widget, unsigned int event);
     virtual void onCreateScreen();
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
     virtual void onUpdate();

@@ -159,9 +159,9 @@ void cGameModeMan::restartHeat()
 INCLUDE_ASM("main/gamemode", restorePreviousHeat__12cGameModeMan);
 #ifdef SKIP_ASM
 /** Takes back what the finish decided: the heat will be ridden again. */
-int cGameModeMan::restorePreviousHeat()
+void cGameModeMan::restorePreviousHeat()
 {
-    return iNextHeat = iRestoreHeat;
+    iNextHeat = iRestoreHeat;
 }
 #endif
 

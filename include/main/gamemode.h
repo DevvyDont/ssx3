@@ -51,7 +51,7 @@ struct cGameModeMan {
     void purgeGM();
     void initGameMode(int iBEGameEvent);
     void restartHeat();
-    int restorePreviousHeat();
+    void restorePreviousHeat();
     void raceFinish(int iRider, const tRiderStats* pRiderStats) __asm__("cGameModeMan_raceFinish");
     bool riderCheckpointHit(int iRider, int iSecsAdded);
     void riderGateHit(int iRider, int iGateID);
