@@ -72,8 +72,8 @@ struct cMenu {
     void sortItems(int (*cmp)(int, int));
     int getFocus();
     cMenuItem* getFocusItem();
-    static void preRender();
-    static void postRender();
+    void preRender();
+    void postRender();
 
     static int (*sortCompareFunc)(int, int) __asm__("cMenu_sortCompareFunc");
 };
@@ -113,9 +113,16 @@ enum tMIGainFocus {
 // from On Tour's DWARF ([O]); [R] retail's constructor cMenuItem::cMenuItem; [U] how retail code uses the field.
 struct tRect;
 
+// A row's rectangle. ([R] retail constructs arrays of them, so EA's had a constructor.)
+struct tMenuRect : tRect {
+    tMenuRect() {}
+    tMenuRect& operator=(const tRect& rect) { *(tRect*)this = rect; return *this; }
+};
+
 struct cMenuItem {
     cMenu* Menu;                     // 0x00 [O]; [U] cMenu::addItem fills it
-    int Flags;                       // 0x04 [O]; [R] ctor = 1 (active)
+    enum { kActive = 1, kLocked = 8 };  // Flags' bits (names ours, after isActive and isLocked)
+    int Flags;                       // 0x04 [O]; [R] ctor = kActive
     int ID;                          // 0x08 [O]; [R] ctor = its argument (-1 from derived items without one)
     void* Arg;                       // 0x0C [O]; [R] ctor = 0
     // vptr 0x10 [R] ctor = cMenuItem_vtbl; derived ctors store their own
@@ -146,8 +153,8 @@ struct cMenuItem {
     float getRight();
     float getUp();
     float getDown();
-    void* getLeftShift();
-    void* getRightShift();
+    bool getLeftShift();
+    bool getRightShift();
     void textRender(const tRect& rect, const char* left, const char* center, const char* right, const tARGB& style,
                     const tARGB& color);
     void textRender1(const tRect& rect, const char* left, const char* center, const char* right);
@@ -706,7 +713,7 @@ struct cColorMenuItem : cMenuItem {
 
     // The cMenuItem virtuals it overrides (cColorMenuItem_vtbl slots, in order).
     virtual int input();
-    virtual tRect preRender() __asm__("preRender__14cColorMenuItem");
+    virtual tRect preRender();
     virtual void render(tRect* rect) __asm__("cColorMenuItem_render");
 };
 
@@ -804,7 +811,7 @@ struct cGraphMenuItem : cMenuItem {
 
     // The cMenuItem virtuals it overrides (cGraphMenuItem_vtbl slots, in order).
     virtual int input();
-    virtual tRect preRender() __asm__("preRender__14cGraphMenuItem");
+    virtual tRect preRender();
     virtual void render(tRect* rect) __asm__("cGraphMenuItem_render");
     virtual void gainFocus(tMIGainFocus from);
 
@@ -862,13 +869,13 @@ struct cExpandMenuItem : cMenuItem {
     cExpandMenuItemMenu ExpandMenu;  // 0x018 [O]; [R] ctors: cMenu::cMenu(this + 0x18), vtable at 0x144, Item at 0x148;
                                      //       destructor ~cMenu (_$_5cMenu(this + 0x18, 2)); [U] addItem/remItem/
                                      //       setFocus on it
-    tRect ItemRect[70];              // 0x14C [O]; [U] preRender stores each row's rect (sq/lq at 0x14C + 16i), render
+    tMenuRect ItemRect[70];          // 0x14C [O]; [U] preRender stores each row's rect (sq/lq at 0x14C + 16i), render
                                      //       draws each row in it
 
-    cExpandMenuItem(int id, cMenuItem* title) __asm__("__15cExpandMenuItemiP9cMenuItem");
+    cExpandMenuItem();
+    cExpandMenuItem(int id, cMenuItem* title);
     // The default constructor, as a method: its embedded menu is built by hand (cMenu::cMenu, then the vptr), as
     // retail does; g++'s implicit member construction keeps &ExpandMenu in a register.
-    void* cExpandMenuItem1() __asm__("__15cExpandMenuItem");
 
     // The cMenuItem virtuals it overrides (cExpandMenuItem_vtbl slots, in order).
     virtual int input();
