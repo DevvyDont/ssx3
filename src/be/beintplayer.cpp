@@ -1078,7 +1078,7 @@ INCLUDE_ASM("be/beintplayer", getPlayerCharID__C21cBENewPlayerInterfacei);
  * @param index  the player slot
  * @return the character id
  */
-signed char cBENewPlayerInterface::getPlayerCharID(int index) const
+int cBENewPlayerInterface::getPlayerCharID(int index) const
 {
     return cBENewPlayerInterface_tempPlayers[index].cCharacterID;
 }

@@ -97,7 +97,7 @@ struct cBENewPlayerInterface : public cBEInterface {
     short getDifficultyLevel(int which);
     short getDifficultyDifference(int flag);
     signed char getRiderCharID(int riderIndex) const;
-    signed char getPlayerCharID(int index) const;
+    int getPlayerCharID(int index) const;
     virtual void submit();
     virtual void discard();
     void setRiderName(int index, const char* name);

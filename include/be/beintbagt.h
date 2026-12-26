@@ -31,6 +31,8 @@
 #include "vtable.h"
 #include "be/beinterface.h"
 
+struct tBEUber;
+
 struct cBEBAGTInterface : public cBEInterface {
     // cBEInterface (0x00-0x0F, be/beinterface.h):
     //   bIsActive: [R] getThis sets 0; [P] setBAGTActive; [U] cBEBAGTInterface::setBAGTActive (static:
@@ -56,7 +58,7 @@ struct cBEBAGTInterface : public cBEInterface {
     int getGrabPointsPerSec(int grabEnum) const __asm__("cBEBAGTInterface_getGrabPointsPerSec__FPvi");
     int setSuperUberVar(int rider, int idx, int value);
     int clearUberForSale(int rider, int idx, int bit);
-    int getUberVariants(int rider, int idx, int* count);
+    const tBEUber* getUberVariants(int rider, int idx, int* count);
     int isUberForSale(int rider, int idx, int bit);
     int isUberOffered(int rider, int idx, int bit);
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.

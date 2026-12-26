@@ -232,14 +232,14 @@ extern sBagInfo_FF90 kGrabDB_FF90[] __asm__("kGrabDB");
  * @param count  receives the number of variants
  * @return the variant table
  */
-int cBEBAGTInterface::getUberVariants(int rider, int idx, int* count)
+const tBEUber* cBEBAGTInterface::getUberVariants(int rider, int idx, int* count)
 {
     int uberTable = kGrabDB_FF90[idx].value;
     unsigned short uberCount;
     uberCount = kGrabDB_FF90[idx].count;
     *count = uberCount;
     ASSERT_FF90(count != 0);
-    return uberTable;
+    return (const tBEUber*)uberTable;
 }
 #endif
 
