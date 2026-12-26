@@ -121,11 +121,7 @@ struct cOVState_RACE_FINISHOV : public cOVState {
                                      //       same store of 1 in its ctor and the same handleEvent
 
     // Methods bound to their retail symbols by asm labels.
-    cOVState_RACE_FINISHOV(cUIEngine* engine, tOVStateEnum overlayId) : cOVState(engine, overlayId)
-    {
-        mCanContinue = 1;
-        mHashName = GetHashValue32("finishov");
-    }
+    cOVState_RACE_FINISHOV(cUIEngine* engine, tOVStateEnum overlayId);   // inline: ovstateeventresults.inl
     virtual ~cOVState_RACE_FINISHOV() {}
     virtual void onCreateScreen();
     virtual void onUpdate();
@@ -163,11 +159,7 @@ struct cOVState_BASSSP_QUAL_FINISHOV : public cOVState {
                                      //       onWidgetMenu (slots 19 / 20) move on only while it is set. Preview: the
                                      //       same store of 1 in its ctor and the same handleEvent
 
-    cOVState_BASSSP_QUAL_FINISHOV(cUIEngine* engine, tOVStateEnum overlayId) : cOVState(engine, overlayId)
-    {
-        mCanContinue = 1;
-        mHashName = GetHashValue32("finishov");
-    }
+    cOVState_BASSSP_QUAL_FINISHOV(cUIEngine* engine, tOVStateEnum overlayId);   // inline: ovstateeventresults.inl
     virtual ~cOVState_BASSSP_QUAL_FINISHOV() {}
     virtual void onCreateScreen();
     virtual void onUpdate();

@@ -704,7 +704,23 @@ HEADER_INCLUDE_ASM("fe/all_in_one_festate", __13cFEStateLegal);
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", _$_13cFEStateLegal);
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", onGainTransition__13cFEStateLegalb);
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", _$_19cFEPopupOptionReset);
-HEADER_INCLUDE_ASM("fe/all_in_one_festate", onCreateScreen__19cFEPopupOptionReset);
+
+//100%
+INCLUDE_ASM("fe/all_in_one_festate", onCreateScreen__19cFEPopupOptionReset);
+#ifdef SKIP_ASM
+/** Adds the screen "111resetopts" and starts it. */
+void cFEPopupOptionReset::onCreateScreen()
+{
+    int hashName = GetHashValue32("111resetopts");
+    mHashName = hashName;
+    cUIScreen* screen = mpEngine->addScreenByHashName(this, hashName, 0);
+    mpScreen = screen;
+    if (screen != 0) {
+        screen->playFrame(0, 0);
+    }
+}
+#endif
+
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", onWidgetMenu__19cFEPopupOptionResetP7cUIMenuUiUi);
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", onWidgetEvent__19cFEPopupOptionResetP8cUIThingUi);
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", cFEPopupOptionReset_getData);
@@ -1008,8 +1024,52 @@ HEADER_INCLUDE_ASM("fe/all_in_one_festate", __19cFEStateRewardsRoom);
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", _$_19cFEStateRewardsRoom);
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", isInStore__19cFEStateRewardsRoom);
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", _$_29cFEPopupSelectMultiplayerMode);
-HEADER_INCLUDE_ASM("fe/all_in_one_festate", onCreateScreen__29cFEPopupSelectMultiplayerMode);
-HEADER_INCLUDE_ASM("fe/all_in_one_festate", onWidgetCreate__29cFEPopupSelectMultiplayerModeP8cUIThing);
+
+//100%
+INCLUDE_ASM("fe/all_in_one_festate", onCreateScreen__29cFEPopupSelectMultiplayerMode);
+#ifdef SKIP_ASM
+/** Adds the screen "86multiplayermode" and starts it. */
+void cFEPopupSelectMultiplayerMode::onCreateScreen()
+{
+    int hash = GetHashValue32("86multiplayermode");
+    mHashName = hash;
+    cUIScreen* screen = mpEngine->addScreenByHashName(this, hash, 0);
+    mpScreen = screen;
+    if (screen != 0) {
+        screen->playFrame(0, 0);
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/all_in_one_festate", onWidgetCreate__29cFEPopupSelectMultiplayerModeP8cUIThing);
+#ifdef SKIP_ASM
+/**
+ * Sets up the menu (vertical, two rows, wrapping) and numbers its two items.
+ *
+ * @param item  the widget that was made
+ */
+void cFEPopupSelectMultiplayerMode::onWidgetCreate(cUIThing* item)
+{
+    int itemHash = item->mHashName;
+    if (itemHash == GetHashValue32("menu0000")) {
+        item->mAttr.mOrientation = cUIThing::kORIENTATION_VERTICAL;
+        ((cUIMenu*)item)->setScrollableMenu(2);
+        item->mAttr.mWrap = true;
+        return;
+    }
+    int itemHash2 = item->mHashName;
+    if (itemHash2 == GetHashValue32("0")) {
+        item->mMiscData = 0;
+        return;
+    }
+    int itemHash3 = item->mHashName;
+    if (itemHash3 == GetHashValue32("1")) {
+        item->mMiscData = 1;
+    }
+}
+#endif
+
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", onWidgetEvent__29cFEPopupSelectMultiplayerModeP8cUIThingUi);
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", onWidgetMenu__29cFEPopupSelectMultiplayerModeP7cUIMenuUiUi);
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", cFEPopupSelectMultiplayerMode_getData__FPv);

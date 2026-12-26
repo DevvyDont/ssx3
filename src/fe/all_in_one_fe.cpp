@@ -70,6 +70,9 @@
 #include "main/gamemode.h"
 #include "ovstatehud.inl"
 #include "hudquad.inl"
+#ifdef SKIP_ASM
+#include "ovstateeventresults.inl"
+#endif
 
 static const float kGlowEnd = 36.0f;    // how much of a glow's column or row is the texture's round end
 

@@ -58,6 +58,9 @@
 #include "fe/ovstateprofile.h"
 #include "fe/ovstatesaveoptions.h"
 #include "fe/ovstatesavereplay.h"
+#ifdef SKIP_ASM
+#include "ovstateeventresults.inl"
+#endif
 
 #ifdef SKIP_ASM
 extern "C" void onDestroyScreen__8cOVState(cOVState* self);

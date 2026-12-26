@@ -36,35 +36,8 @@ struct cFEPopupSelectMultiplayerMode : public cUIState {
     }
 #endif
     virtual ~cFEPopupSelectMultiplayerMode() {}
-    virtual void onCreateScreen()
-    {
-        int hash = GetHashValue32("86multiplayermode");
-        mHashName = hash;
-        cUIScreen* screen = mpEngine->addScreenByHashName(this, hash, 0);
-        mpScreen = screen;
-        if (screen != 0) {
-            screen->playFrame(0, 0);
-        }
-    }
-    virtual void onWidgetCreate(cUIThing* item)
-    {
-        int itemHash = item->mHashName;
-        if (itemHash == GetHashValue32("menu0000")) {
-            item->mAttr.mOrientation = cUIThing::kORIENTATION_VERTICAL;
-            ((cUIMenu*)item)->setScrollableMenu(2);
-            item->mAttr.mWrap = true;
-            return;
-        }
-        int itemHash2 = item->mHashName;
-        if (itemHash2 == GetHashValue32("0")) {
-            item->mMiscData = 0;
-            return;
-        }
-        int itemHash3 = item->mHashName;
-        if (itemHash3 == GetHashValue32("1")) {
-            item->mMiscData = 1;
-        }
-    }
+    virtual void onCreateScreen();
+    virtual void onWidgetCreate(cUIThing* item);
     virtual bool onLoseTransition() { return true; }
     virtual void onWidgetEvent(cUIThing* pWidget, unsigned int Event)
     {

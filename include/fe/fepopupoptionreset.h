@@ -52,16 +52,7 @@ struct cFEPopupOptionReset : public cUIState {
     // Inline: retail has no copy of it.
     cFEPopupOptionReset(cUIEngine* engine, cUIState* parent) : cUIState(engine, parent), mAccept(0) {}
     virtual ~cFEPopupOptionReset() {}
-    virtual void onCreateScreen()
-    {
-        int hashName = GetHashValue32("111resetopts");
-        mHashName = hashName;
-        cUIScreen* screen = mpEngine->addScreenByHashName(this, hashName, 0);
-        mpScreen = screen;
-        if (screen != 0) {
-            screen->playFrame(0, 0);
-        }
-    }
+    virtual void onCreateScreen();
     virtual int onWidgetMenu(cUIMenu* menu, unsigned int key, unsigned int)
     {
         int result = 257;
