@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="840" height="140" viewBox="0 0 840 140" role="img" aria-labelledby="t d">
 <title id="t">SSX 3 readability, pass 2</title>
-<desc id="d">Readability 68.9 of 100 (2026-12-25), 52.4 when the pass began. Functions 62.3, files 70.4, classes 87.1.</desc>
+<desc id="d">Readability 72.0 of 100 (2026-12-25), 52.4 when the pass began. Functions 65.4, files 74.8, classes 89.1.</desc>
 <style>
   .surface { fill: #fcfcfb; } text { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; fill: #0b0b0b; }
   .ink2 { fill: #52514e; } .muted { fill: #898781; } .track { fill: #e1e0d9; } .one { fill: #2a78d6; }
@@ -11,22 +11,22 @@
   }
 </style>
 <rect class="surface" width="840" height="140" rx="8"/>
-<text x="20" y="28" font-size="14" font-weight="600">Readability, pass 2: 69 / 100</text>
+<text x="20" y="28" font-size="14" font-weight="600">Readability, pass 2: 72 / 100</text>
 <text x="820" y="28" font-size="12" text-anchor="end" class="muted">2026-12-25</text>
 <rect class="track" x="20" y="42" width="800" height="20" rx="4"/>
-<rect class="one" x="20" y="42" width="551.2" height="20" rx="4"/>
+<rect class="one" x="20" y="42" width="576.0" height="20" rx="4"/>
 <line class="mark" x1="439.2" y1="38" x2="439.2" y2="66"/>
 <text x="439.2" y="80" font-size="11" text-anchor="middle" class="muted">began at 52</text>
 <text x="20" y="104" font-size="12" class="ink2">Functions <tspan class="muted">(60 %)</tspan></text>
-<text x="270" y="104" font-size="12" text-anchor="end" class="num">62</text>
+<text x="270" y="104" font-size="12" text-anchor="end" class="num">65</text>
 <rect class="track" x="20" y="112" width="250" height="8" rx="4"/>
-<rect class="two" x="20" y="112" width="155.8" height="8" rx="4"/>
+<rect class="two" x="20" y="112" width="163.5" height="8" rx="4"/>
 <text x="290" y="104" font-size="12" class="ink2">Files <tspan class="muted">(20 %)</tspan></text>
-<text x="540" y="104" font-size="12" text-anchor="end" class="num">70</text>
+<text x="540" y="104" font-size="12" text-anchor="end" class="num">75</text>
 <rect class="track" x="290" y="112" width="250" height="8" rx="4"/>
-<rect class="two" x="290" y="112" width="176.0" height="8" rx="4"/>
+<rect class="two" x="290" y="112" width="187.0" height="8" rx="4"/>
 <text x="560" y="104" font-size="12" class="ink2">Classes <tspan class="muted">(20 %)</tspan></text>
-<text x="810" y="104" font-size="12" text-anchor="end" class="num">87</text>
+<text x="810" y="104" font-size="12" text-anchor="end" class="num">89</text>
 <rect class="track" x="560" y="112" width="250" height="8" rx="4"/>
-<rect class="two" x="560" y="112" width="217.8" height="8" rx="4"/>
+<rect class="two" x="560" y="112" width="222.8" height="8" rx="4"/>
 </svg>

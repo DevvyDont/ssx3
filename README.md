@@ -11,7 +11,7 @@ The main goal of this project is to decompile the game code to matching source c
   95.3 % of the code bytes); the last 22 are still assembly ([progress](#progress)).*
 - [x] **2. Readability pass.** Real types and classes instead of `void*` access and pointer arithmetic, meaningful
   function names, an object-oriented structure.
-  *Status: the first pass is done; the second is at 69 of 100, from 52 ([readability](#readability)).*
+  *Status: the first pass is done; the second is at 72 of 100, from 52 ([readability](#readability)).*
 - [x] **3. Native PC port.** A Direct3D 11 renderer, keyboard and controller support, modern graphics settings, the
   whole game playable on Windows.
   *Status: menus, races, the trick events and Conquer the Mountain, with sound, movies, saves and a Graphics Options
