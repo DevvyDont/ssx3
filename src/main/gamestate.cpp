@@ -204,7 +204,7 @@ void cGFFinishlineState::update()
     cBE::getBE()->getInterface(kInt_Newrace);
     if (mShowEventResultsDelay != 0) {
         if (--mShowEventResultsDelay == 0 && !SSXApp->Game->Replay->isPlayback()) {
-            cOVStateManager_triggerFinishOverlay();
+            cOVStateManager::triggerFinishOverlay();
             if (mSubState != kFinishline_Done) {
                 cUIState* finishState = SSXApp->Game->UI->mStateStack.findState(GetHashValue32("finishov"));
                 if (finishState != 0) {
@@ -1258,7 +1258,7 @@ void cGFUserSelectState::update()
         if (nisPlayState == keNISListStatePlay_GoingToNext || nisPlayState == keNISListStatePlay_GoingToStop
             || nisPlayState == keNISListStatePlay_Stopped) {
             if (mMode == keUserSelectMode_Lodge) {
-                cOVStateManager_triggerOverlay(kOVSTATE_ENTERLODGE);
+                cOVStateManager::triggerOverlay(kOVSTATE_ENTERLODGE);
                 cPauseState::push(kPauseState_Menu);
                 mOverlayDone = false;
             } else if (mMode == keUserSelectMode_Transport) {
@@ -1272,7 +1272,7 @@ void cGFUserSelectState::update()
                     cUITemplate_MAP::mMapStyle = cUITemplate_MAP::kMAPSTYLE_TRANSPORT;
                 else
                     cUITemplate_MAP::mMapStyle = cUITemplate_MAP::kMAPSTYLE_EOE_TRANSPORT;
-                cOVStateManager_triggerOverlay(kOVSTATE_TRANSPORT);
+                cOVStateManager::triggerOverlay(kOVSTATE_TRANSPORT);
                 cPauseState::push(kPauseState_Menu);
                 mOverlayDone = false;
             }
@@ -1510,7 +1510,7 @@ void cGFPreEventState::gainFocus(int)
         cBE::setState(0);
         return;
     }
-    cOVStateManager_gotoOverlay(kGFSM_PreEvent);
+    cOVStateManager::gotoOverlay(kGFSM_PreEvent);
     cPauseState::push(kPauseState_EventOverlay);
     SSXApp->Game->CutSceneTransitionMan->ForceToRegularMode();
     cBE::setState(0);
@@ -1588,7 +1588,7 @@ void cGFPostEventState::gainFocus(int)
     }
     ScriptEngine->ResetNISList(keNISList_Main);
     mOverlayDone = false;
-    cOVStateManager_gotoOverlay(kGFSM_PostEvent);
+    cOVStateManager::gotoOverlay(kGFSM_PostEvent);
 }
 #endif
 
@@ -1692,7 +1692,7 @@ void cGFReplayStartState::gainFocus(int)
     cWScriptMan::TheWScriptMan->initMissions();
     cWScriptMan::TheWScriptMan->runGlobalScripts();
     SSXApp->Game->LoadIndicator->Hide(cBXLoadIndicator::keLoadIndicator_Section);
-    cOVStateManager_triggerOverlay(kOVSTATE_REPLAY);
+    cOVStateManager::triggerOverlay(kOVSTATE_REPLAY);
 }
 #endif
 

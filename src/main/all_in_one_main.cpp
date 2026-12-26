@@ -970,14 +970,13 @@ int cUIStateDisplayModePopup::onWidgetMenu(cUIMenu* pMenu, unsigned int Event, u
 #endif
 
 extern "C" int cBENewRaceInterface_getLocationPeak1(void* newRace);
-extern "C" int cBENewRaceInterface_getLocationName1(void* newRace);
 
 // "PEAK-Course", as every loading screen names its place.
 static inline void printLocation(unsigned short* text, const char* fmt, const char* peakId,
     cBENewRaceInterface* newRace)
 {
     unsigned short* peakName = getLocaleText(peakId);
-    sprintf2(text, fmt, peakName, cBENewRaceInterface_getLocationName1(newRace));
+    sprintf2(text, fmt, peakName, newRace->getLocationName());
 }
 
 //100%
