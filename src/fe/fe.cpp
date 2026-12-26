@@ -44,9 +44,7 @@ cFE::~cFE()
 {
     delete mpUI;
     GrMan->PurgeTextures();
-    if (mFXLoader != 0) {
-        cFXLoader__cFXLoader(mFXLoader, 3);
-    }
+    delete mFXLoader;
     _$_18cFEBoltFileManager(mBoltFileManager, 2);
 }
 #endif

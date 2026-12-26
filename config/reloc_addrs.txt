@@ -269,7 +269,7 @@ rom:0x1FBD20 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Trick_kTrickColourLevel2_emit
 rom:0x1FBD28 reloc:MIPS_HI16 symbol:cfm_sav_FE_HUD_Trick_kTrickColourLevel5_emitters10to19
 rom:0x1FBDA8 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Trick_kTrickColourLevel4_emitters10to19
 rom:0x1FBDC0 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Trick_kTrickColourLevel5_emitters10to19
-// worldpainter/worldpainterquery func_002C0B70 (tools/gen/reloc_from_diff.py)
+// worldpainter/worldpainterquery __sti__worldpainterquery_cpp (tools/gen/reloc_from_diff.py)
 rom:0x1C20A8 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Mission_kMissionStatusCompleteColour_worldpainterquery
 rom:0x1C20B8 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Mission_kMissionIDColour_worldpainterquery
 rom:0x1C20DC reloc:MIPS_HI16 symbol:cfm_sav_FE_HUD_PtChallenge_kPtChallengeSuccessColour_worldpainterquery
@@ -469,7 +469,7 @@ rom:0x2AE80C reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Mission_kMissionIDColour_worl
 rom:0x2AE81C reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Mission_kMissionStatusIncompleteColour_world
 rom:0x2AE950 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Time_kTimeExpiryWarningColour_world
 rom:0x2AEACC reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_WipeoutMeter_kWipeoutRecoverFillColour_world
-// visualfx/all_in_one_visualfx func_002F6B88 (tools/gen/reloc_from_diff.py)
+// visualfx/all_in_one_visualfx __sti__all_in_one_visualfx_cpp (tools/gen/reloc_from_diff.py)
 rom:0x1F7C6C reloc:MIPS_LO16 symbol:cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_visualfx
 rom:0x1F7C94 reloc:MIPS_LO16 symbol:cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_visualfx
 rom:0x1F7CDC reloc:MIPS_LO16 symbol:cfm_sav_Render_Halo_SUN_LENS6_kLens6Colour_visualfx
@@ -487,8 +487,8 @@ rom:0x1F8394 reloc:MIPS_HI16 symbol:cfm_sav_FE_HUD_Trick_kTrickColourLevel5_visu
 rom:0x1F83A0 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Trick_kTrickColourLevel5_visualfx
 rom:0x1F83F4 reloc:MIPS_LO16 symbol:cAngerFX_aggression2Colour
 rom:0x1F84B0 reloc:MIPS_LO16 symbol:cAngerFX_aggressionLowColour
-rom:0x1F85C0 reloc:MIPS_HI16 symbol:D_004FAB10
-rom:0x1F85D0 reloc:MIPS_LO16 symbol:D_004FAB10
+rom:0x1F85C0 reloc:MIPS_HI16 symbol:cfm_def_Render_VisualFX_RenderState_kDefaultGroundColour
+rom:0x1F85D0 reloc:MIPS_LO16 symbol:cfm_def_Render_VisualFX_RenderState_kDefaultGroundColour
 // ai/all_in_one_ai_begin __sti__all_in_one_ai_cpp (tools/gen/reloc_from_diff.py)
 rom:0x40EB4 reloc:MIPS_HI16 symbol:cfm_sav_FE_HUD_Boost_kBoostBarLowColour_ai
 rom:0x40EBC reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Boost_kBoostBarLowColour_ai
@@ -646,7 +646,7 @@ rom:0x57040 reloc:MIPS_LO16 symbol:cBELibrary_profileLib addend:0xBC2
 // ealib/snd/snddrv SNDDRV_startNextTransfer: SNDDRV_state+0xCC8 (the transfer queue fCC8; its only use).
 rom:0x2C5454 reloc:MIPS_HI16 symbol:SNDDRV_state addend:0xCC8
 rom:0x2C5458 reloc:MIPS_LO16 symbol:SNDDRV_state addend:0xCC8
-// visualfx/renderstateman cRenderStateMan_update: D_004FA3A8 is cRenderStateMan_m_state+0x38 (slot 0's second vec4).
+// visualfx/renderstateman update__15cRenderStateMan19eRenderStateQueryIdfff: D_004FA3A8 is cRenderStateMan_m_state+0x38 (slot 0's second vec4).
 rom:0x1EEA38 reloc:MIPS_HI16 symbol:cRenderStateMan_m_state addend:0x38
 rom:0x1EEA40 reloc:MIPS_LO16 symbol:cRenderStateMan_m_state addend:0x38
 // ealib/snd/mtdecf readsamples: D_0044EBF0 is decode_table+0x8 (the .val field of the 12-byte table; its only use).
@@ -711,6 +711,6 @@ rom:0x5CA64 reloc:MIPS_LO16 symbol:cBELibrary_profileLib addend:0x1D1F0
 // cBERules::mRules.MyRules.Flags in cOVStateHUD1P::onUpdate: the row's data symbol D_005308D0 is this member.
 rom:0xEC514 reloc:MIPS_HI16 symbol:cBERules_mRules addend:0x18 // onUpdate__13cOVStateHUD1P
 rom:0xEC51C reloc:MIPS_LO16 symbol:cBERules_mRules addend:0x18 // onUpdate__13cOVStateHUD1P
-// visualfx/dynamicsprayfx func_002E02B8: the emitter table's address, whose halves splat left unpaired.
-rom:0x1E12BC reloc:MIPS_HI16 symbol:D_004A3B10
-rom:0x1E1320 reloc:MIPS_LO16 symbol:D_004A3B10
+// visualfx/dynamicsprayfx updateChunkSpray__15cDynamicSprayFX: the emitter table's address, whose halves splat left unpaired.
+rom:0x1E12BC reloc:MIPS_HI16 symbol:kChunkEmitters
+rom:0x1E1320 reloc:MIPS_LO16 symbol:kChunkEmitters

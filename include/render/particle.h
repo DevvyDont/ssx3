@@ -484,20 +484,33 @@ CHECK_OFFSET(cBaseClass_DynamicEmitter, mDrawState, 0x1E4);
 CHECK_SIZE(cBaseClass_DynamicEmitter, 0x200);
 RETAIL_VTABLE_ALIAS("_vt$25cBaseClass_DynamicEmitter", "cBaseClass_DynamicEmitter_vtbl")
 
+// cDynamicEmitter: cBaseClass_DynamicEmitter with its own vtable (cDynamicEmitter_vtbl) and render; no members.
+struct cDynamicEmitter : cBaseClass_DynamicEmitter {
+    // Methods bound to their retail symbols by asm labels.
+    void render(int blend) __asm__("cDynamicEmitter_render");
+};
+
+CHECK_SIZE(cDynamicEmitter, 0x200);
+RETAIL_VTABLE_ALIAS("_vt$15cDynamicEmitter", "cDynamicEmitter_vtbl")
+
 // cAttachedDynamicEmitter: the emitter a cAttachedEmitterFX (visualfx/attachedemitterfx.h) keeps per attach point;
 // a cBaseClass_DynamicEmitter with its own vtable (cAttachedDynamicEmitter_vtbl) and four members. Size 0x210: [R]
 // cAttachedEmitterFX::createEmitter builds it with cMemMan_alloc(528, "cAttachedDynamicEmitter") and
 // cAttachedDynamicEmitter::cAttachedDynamicEmitter. No On Tour class; the member names are ours.
-struct cAttachedDynamicEmitter : cBaseClass_DynamicEmitter {
+struct cAttachedDynamicEmitter : cDynamicEmitter {
     int mBoneIndex;                 // 0x200 (name ours) [R] ctor 0; [U] cAttachedEmitterFX::createEmitter stores the attach point (index
-                                    //       into the owner's mBoneIndices); cAttachedEmitterFX_update follows that bone
+                                    //       into the owner's mBoneIndices); cAttachedEmitterFX::update follows it
     int mStopped;                   // 0x204 (name ours) [R] ctor 0; [U] cAttachedEmitterFX::stopEmitter sets it, cAttachedEmitterFX::resumeEmitter and
-                                    //       cAttachedEmitterFX::createEmitter clear it; cAttachedEmitterFX_update emits only while it is 0
-    float mPhase;                   // 0x208 (name ours) [R] ctor 0; [U] cAttachedEmitterFX_update advances it by rate / 60,
+                                    //       cAttachedEmitterFX::createEmitter clear it; cAttachedEmitterFX::update
+                                    //       emits only while it is 0
+    float mPhase;                   // 0x208 (name ours) [R] ctor 0; [U] cAttachedEmitterFX::update advances it by
+                                    //       rate / 60,
                                     //       wrapping at 4
-    void* mTypeData;                // 0x20C (name ours) [U] cAttachedEmitterFX::createEmitter points it at a 0x110-byte record of
+    const struct tAttachedEmitterTypeData* mTypeData; // 0x20C (name ours) [U] cAttachedEmitterFX::createEmitter points
+                                                      //       it at a 0x110-byte record of
                                     //       cAttachedEmitterFX_mEmitterDataArray and passes it to the emitter's setup
-                                    //       (vtable slot 3); cAttachedEmitterFX_update reads the emission parameters from it
+                                    //       (vtable slot 3); cAttachedEmitterFX::update reads the emission parameters
+                                    //       from it
 
     cAttachedDynamicEmitter();
     virtual ~cAttachedDynamicEmitter();   // slot 4: g++'s own symbol _$_23cAttachedDynamicEmitter (retail label renamed)
@@ -513,8 +526,8 @@ RETAIL_VTABLE_ALIAS("_vt$23cAttachedDynamicEmitter", "cAttachedDynamicEmitter_vt
 // One attached-emitter type: [R] cAttachedEmitterFX::loadEmitterTypes allocates the 20-record table
 // cAttachedEmitterFX_mEmitterDataArray as "AttachedEmitterTypeData" (5440 bytes, 0x110 each) and
 // cAttachedEmitterFX::fillEmitterTypes0To9 / 10To19 fill it; [U] cAttachedEmitterFX::createEmitter passes a record to
-// the emitter's setupEmitter as its tParticleData, and cAttachedEmitterFX_update reads the attach parameters after it
-// (names ours, as that function's view sFxParams_1A08 has them).
+// the emitter's setupEmitter as its tParticleData, and cAttachedEmitterFX::update reads the attach parameters after it
+// (names ours).
 struct tAttachedEmitterTypeData {
     tParticleData particle;         // 0x000 [U] setupEmitter's particle data
     float velScale;                 // 0x0D8 (name ours) [U] update: the rider velocity's factor
@@ -538,15 +551,6 @@ CHECK_OFFSET(tAttachedEmitterTypeData, minSpeed, 0x0FC);
 CHECK_OFFSET(tAttachedEmitterTypeData, pulseRate, 0x10C);
 CHECK_SIZE(tAttachedEmitterTypeData, 0x110);
 
-// cDynamicEmitter: cBaseClass_DynamicEmitter with its own vtable (cDynamicEmitter_vtbl) and render; no members.
-struct cDynamicEmitter : cBaseClass_DynamicEmitter {
-    // Methods bound to their retail symbols by asm labels.
-    void render(int blend) __asm__("cDynamicEmitter_render");
-};
-
-CHECK_SIZE(cDynamicEmitter, 0x200);
-RETAIL_VTABLE_ALIAS("_vt$15cDynamicEmitter", "cDynamicEmitter_vtbl")
-
 // cDynamicColourEmitter: cBaseClass_DynamicEmitter + one packed colour per sub-emitter.
 struct t4Vector;
 
@@ -560,6 +564,7 @@ struct cDynamicColourEmitter : cBaseClass_DynamicEmitter {
     char unk_208[0x8];              // 0x208 padding to the 16-byte size
 
     cDynamicColourEmitter() __asm__("__21cDynamicColourEmitter");
+    static void operator delete[](void* p) { cMemMan_free(p); }
     // The overrides, in retail slot order (cDynamicColourEmitter_vtbl; 3, 6 and 7 are the base's); the destructor is
     // g++'s own symbol _$_21cDynamicColourEmitter (the retail label renamed).
     virtual void purge(bool resetEmitter);   // 1

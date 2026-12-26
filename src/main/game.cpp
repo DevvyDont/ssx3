@@ -467,8 +467,7 @@ void cGame::purge()
     delete Replay;
     delete StreamPause;
     delete SectionMan;
-    if (FXLoader != 0)
-        cFXLoader__cFXLoader(FXLoader, 3);
+    delete FXLoader;
     delete WorldLightMan;
     delete World;
     delete OcclusionMan;

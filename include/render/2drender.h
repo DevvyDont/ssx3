@@ -21,6 +21,7 @@
 
 #include "layout.h"
 #include "bx/math3d.h"
+#include "render/argb.h"
 
 // One renderer vertex (On Tour tBxVertex, 0x30). Colours are 0..255 (alpha 0..128) ints, as the GS takes them.
 // The other users of the type: cPS2GraphicsMan::RenderTriStrip(int, const tBxVertex*, bool) (vtable slot 71; [O] the
@@ -30,8 +31,6 @@
 // The empty default constructor is EA's ([O] On Tour lists tBxVertex::tBxVertex()): [R] retail code that declares a
 // local array of them keeps the empty construction loop (cGraphicsMan::RenderIndexedTriList verts[3],
 // cCircle_TObj::Draw top[80] / bot[80], cWorldPainterMan::render1 quadVerts[5]).
-struct tARGB;
-
 struct tBxVertex {
     float u;                        // 0x00 [O]; [U] drawRect2/3 and drawRotRect2/3 store the UVs; drawRect4 0/1
     float v;                        // 0x04 [O]
@@ -56,6 +55,24 @@ CHECK_OFFSET(tBxVertex, b, 0x18);
 CHECK_OFFSET(tBxVertex, a, 0x1C);
 CHECK_OFFSET(tBxVertex, p, 0x20);
 CHECK_SIZE(tBxVertex, 0x30);
+
+// Fills in a vertex (name ours). The GS takes an alpha of 128 as opaque.
+inline void SetVertex(tBxVertex& vertex, float u, float v, const tARGB& colour, const t4Vector& p)
+{
+    vertex.r = (int)(colour.R * 255.0f);
+    vertex.g = (int)(colour.G * 255.0f);
+    vertex.b = (int)(colour.B * 255.0f);
+    vertex.a = (int)(colour.A * 128.0f);
+    vertex.one = 1.0f;
+    vertex.p = p;
+    vertex.u = u;
+    vertex.v = v;
+}
+// The same for a vertex of an array, by its index.
+inline void SetVertex(tBxVertex* vertices, int i, float u, float v, const tARGB& colour, const t4Vector& p)
+{
+    SetVertex(vertices[i], u, v, colour, p);
+}
 
 // A screen rectangle (On Tour tRect, 0x10).
 struct tRect {

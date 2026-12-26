@@ -86,7 +86,7 @@ void cGfxSoftwareBackend::runPass(const sGfxDrawList& list, const sGfxPass& pass
 }
 
 /**
- * Depth fog (func_0036B158): where the GS depth is below 0xFFFF (its sprite at Z 0xFFFF with ZTST GREATER), the
+ * Depth fog (cPS2GraphicsMan::writeDepthFog): where the GS depth is below 0xFFFF (its sprite at Z 0xFFFF with ZTST GREATER), the
  * table's alpha for Z >> 8 blends the frame toward the fog colour: ((Cd - fog) * A >> 7) + fog. Frame alpha kept.
  */
 void cGfxSoftwareBackend::fogPass(const sGfxPass& pass)
@@ -108,7 +108,7 @@ void cGfxSoftwareBackend::fogPass(const sGfxPass& pass)
 }
 
 /**
- * Screen tint (func_003905E8): the frame redrawn over itself with MODULATE by the tint colour (C * colour >> 7), then
+ * Screen tint (cPS2GraphicsMan::writeScreenTint): the frame redrawn over itself with MODULATE by the tint colour (C * colour >> 7), then
  * with a fill, an additive untextured sprite (Cs * 0x80 >> 7 + Cd).
  */
 void cGfxSoftwareBackend::tintPass(const sGfxPass& pass)

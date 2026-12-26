@@ -15,7 +15,7 @@
 // ambient colour and two cLights - a different platform layout). Evidence: [R] cIrradianceDataBase::Get returns
 // mIrradianceArray + i * 0xA0 ([O] cIrradianceDataBase::Get returns cIrradiance&, mIrradianceArray is cIrradiance*);
 // [O] cWorldLightMan::IntersectLights(const t4Vector&, cOverlapList*, cIrradiance&, int) = retail
-// cWorldLightMan_IntersectLights1(self, &entry->pos, list, &entry->RTlightInfo, 4); [U] the set is copied as 10
+// cWorldLightMan::IntersectLights(self, &entry->pos, list, &entry->RTlightInfo, 4); [U] the set is copied as 10
 // quadwords (getRealTimeLights, cIrradiance_operatorPlus adds two sets vector by vector, cIrradiance::Scale / cIrradiance::tint scale
 // and tint each of the 10 vectors, cIrradiance::Clear zeroes it). The preview's SetIrradiance__15cPS2GraphicsManRC15
 // tIrradianceInfob takes the same 0xA0 block (cPS2GraphicsMan::mIrradianceInfo); whether tIrradianceInfo is a base
@@ -46,11 +46,16 @@ struct cIrradiance {
     static void Scale(t4Vector* vecs, float* weights, float scale);
     void addSunTerm(const t4Vector& sunPos, float scale);
 
+    cIrradiance& operator*(float scale) __asm__("cIrradiance_operatorMul");     // in place
+
     static t4Vector kv4White __asm__("cIrradiance_kv4White");
 };
 
 CHECK_OFFSET(cIrradiance, mVectors, 0x000);
 CHECK_SIZE(cIrradiance, 0xA0);
+
+cIrradiance operator+(const cIrradiance& a, const cIrradiance& b) __asm__("cIrradiance_operatorPlus");
+cIrradiance operator*(const cIrradiance& a, float scale) __asm__("cIrradiance_operatorMul1");
 
 // tIrradianceInfo: the irradiance block the graphics manager is handed. [P] SetIrradiance__15cPS2GraphicsManRC15
 // tIrradianceInfob takes one; [O] class tIrradianceInfo : cIrradiance adds no members; [R] cPS2GraphicsMan::SetIrradiance

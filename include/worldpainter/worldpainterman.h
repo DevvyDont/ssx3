@@ -20,7 +20,7 @@
 //
 // Statics (not declared here: the .cpp files declare these D_ symbols with differing types):
 //   cWorldPainterMan::m_iCurrSection = cWorldPainterMan_m_iCurrSection (unsigned int; [O] static member; [U] read by queryPosition
-//   cWorldPainterQuery::queryPosition and render cWorldPainterMan_render; cRenderStateMan_update reads it too).
+//   cWorldPainterQuery::queryPosition and render cWorldPainterMan_render; cRenderStateMan::update reads it too).
 //
 // A FLAT layout, like main/game.h. Evidence tags:
 //   [R] retail's constructors cWorldPainterMan::cWorldPainterMan and cWorldPainterSection::cWorldPainterSection, init
@@ -59,6 +59,12 @@ struct cWorldPainterSection {
                                     //       load(pData) stores pData, resolve relocates it, queryPosition/render read it
 
     // Methods bound to their retail symbols by asm labels.
+    // Whether it can be asked ([O]).
+    int hasLayerData() const
+    {
+        return m_iState == kWPSection_Resolved && m_pWPHeader != 0 && m_pWPHeader->m_iNumLayers > 0;
+    }
+    cWorldPainterLayer* getWPLayer(int index) { return m_pWPHeader->getWPLayers()[index].m_pLayer; }
     void load1(unsigned int sectionId, tWPHeader* wpData);
     void unload();
     void resolve();

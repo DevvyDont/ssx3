@@ -39,7 +39,6 @@
 #include "replay/frameptr.h"
 #include "replay/playbackman.h"
 #include "replay/replay.h"
-#include "visualfx/cutscenetransitionman.h" // renderBoardTrails
 #include "visualfx/renderstateman.h"
 
 // Five of the riders' inline functions: cRider::setRenderFlag, setSafeRenderTick, setViewIndex and
@@ -344,7 +343,7 @@ void cAI::render()
     }
     for (i = 0; i < nRiders; i++)
         trails[i] = pRiderHandlers[i];
-    renderBoardTrails((char**)trails, nRiders);
+    renderBoardTrails(trails, nRiders);
     for (i = 0; i < nRiders; i++)
         pRiderHandlers[i]->cPlayerIndicatorFX::render();
     for (i = 0; i < nRiders; i++)

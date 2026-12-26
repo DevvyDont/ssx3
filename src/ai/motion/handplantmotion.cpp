@@ -66,7 +66,7 @@ void cHandplantMotion::init(float enterSec, const tIntersectInfo& ti)
     ExitVel = t4vect_Zero;
     SplineDir = ti.Inorm;
     SplinePos = ti.Ipos;
-    const sAnimModelBone* head = mAnimModel->bones + mBoneHead;
+    const sAnimModelBone* head = mAnimModel->SkelPoses + mBoneHead;
     ApproachDir = Vec4Normalize(SplinePos - head->pos);
     EnterSec = enterSec;
     ElapsedSec = 0.0f;

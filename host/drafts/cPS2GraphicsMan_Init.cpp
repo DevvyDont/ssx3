@@ -152,8 +152,8 @@ extern "C" void cPS2GraphicsMan_Init(cPS2GraphicsMan* self)
     self->mpDeferMan = new ("DEFER MAN", 0, 0) cPS2DeferManager;
     self->mpDeferMan->buildPresetStates();
     cTextureMan* texMan = (cTextureMan*)cMemMan_alloc(0x6740, "TEX MAN", 0, 0);
-    *(char**)(texMan->mMainHeap + 0x1FF0) = texMan->mMainHeap;
-    *(char**)(texMan->mTempHeap + 0x1FF0) = texMan->mTempHeap;
+    texMan->mMainHeap.mBlocks = texMan->mMainHeap.mBlockStore;
+    texMan->mTempHeap.mBlocks = texMan->mTempHeap.mBlockStore;
     self->mTexMan = texMan;
     texMan->init();
     tIntcHandlerTable_init(cPS2GraphicsMan_intcHandlerTable);

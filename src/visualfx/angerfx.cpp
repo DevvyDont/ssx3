@@ -1,436 +1,173 @@
 #include "common.h"
-#include "eeasm.h"
+#include "ai/rider.h"
+#include "ai/riderhandler.h"
+#include "be/beintaggression.h"
+#include "bx/bxutil.h"
 #include "bx/math3d.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
 #include "camera/camera.h"
 #include "camera/race/racecontroller.h"
-#include "main/gameviewman.h"
-#include "vtable.h"
-#include "visualfx/avalanche.h"
-#include "ai/riderhandler.h"
-#include "render/ps2graphicsman.h"
+#include "mem/memfill.h"
 #include "main/game.h"
+#include "main/gameviewman.h"
 #include "main/ssxapp.h"
-#include "ai/rider.h"
-#include "be/beintaggression.h"
-#include "bx/memory.h"
-#include "render/graphicsman.h"
+#include "render/2drender.h"
+#include "render/ps2graphicsman.h"
+#include "replay/replay.h"
+#include "visualfx/fxloader.h"
 
 //100%
 INCLUDE_ASM("visualfx/angerfx", cAngerFX_cAngerFX);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-#include "visualfx/angerfx_classes.h"
-
-#if RETAIL_VTABLES
-/**
- * Constructs an anger effect: allocates its two 0x2C-byte parts tagged "cAngerFX" and clears them.
- *
- * cAngerFX::clearViewState() fills the 0x58 bytes of the parts with zeros. In this unit's model the class derives
- * virtually from cRider, so g++ also builds that base when constructing the complete object.
- */
-cAngerFX_ang::cAngerFX_ang()
-{
-    cAngerPart_ang** slot = &parts;
-    *slot = new (str_cAngerFX, 0, 0) cAngerPart_ang[2];
-    cAngerFX_clearViewState_erFX(this);
-}
-
-// PORT: the compiler names this ctor __12cAngerFX_angi; expose it under the address-derived name.
-__asm__(".globl cAngerFX_cAngerFX\n.type cAngerFX_cAngerFX,@function\ncAngerFX_cAngerFX = __12cAngerFX_angi\n.size cAngerFX_cAngerFX,0x180\n");
-
-// PORT: the retail names of the vtables and dtors g++ references here.
-__asm__("__12cRiderVb_agf = __6cRider\n"
-        "_vt$12cAngerFX_ang$13cRiderVbC_agf = cAngerFX_cScriptObject_vtbl\n"
-        "_vt$12cAngerFX_ang$14cRiderVbBC_agf = cRider_cScriptObjRider_vtbl\n"
-        "_vt$12cAngerFX_ang$12cRiderVb_agf = cAngerFX_cRider_vtbl\n");
-#else
-/**
- * Constructs an anger effect: allocates its per-view slots tagged "cAngerFX" and clears them.
- *
- * The cRider virtual base is built first when this is the complete object.
- */
 cAngerFX::cAngerFX()
 {
-    mSlots = new (str_cAngerFX, 0, 0) tAngerSlot[kNumSlots];
+    mSigns = new ("cAngerFX", 0, 0) tAngerSign[kNumSigns];
     clearViewState();
 }
-#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/angerfx", cAngerFX__cAngerFX);
+INCLUDE_ASM("visualfx/angerfx", _$_8cAngerFX);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-#include "visualfx/angerfx_classes.h"
-
-#if RETAIL_VTABLES
-/**
- * Destroys a rider's anger effect: frees its state buffer (+4), then destroys the virtual cRider base when in
- * charge.
- */
-cVbDtor002D4A70::~cVbDtor002D4A70()
-{
-    if (m04 != 0) cMemMan_free(m04);
-}
-
-// PORT: the compiler names this dtor _$_15cVbDtor002D4A70; expose it under the address-derived name.
-__asm__(".globl cAngerFX__cAngerFX\n.type cAngerFX__cAngerFX,@function\ncAngerFX__cAngerFX = _$_15cVbDtor002D4A70\n.size cAngerFX__cAngerFX,0x170\n");
-
-// PORT: the retail names of the vtables and dtors g++ references here.
-__asm__("_vt$15cVbDtor002D4A70$13cRiderVbC_agf = cAngerFX_cScriptObject_vtbl\n"
-        "_vt$15cVbDtor002D4A70$14cRiderVbBC_agf = cRider_cScriptObjRider_vtbl\n"
-        "_vt$15cVbDtor002D4A70$12cRiderVb_agf = cAngerFX_cRider_vtbl\n"
-        "_$_12cRiderVb_agf = _$_6cRider\n");
-#else
-/**
- * Destroys a rider's anger effect: frees its per-view slots. The PS2 build compiles this destructor from the view
- * above (cVbDtor002D4A70).
- */
 cAngerFX::~cAngerFX()
 {
-    if (mSlots != 0) cMemMan_free(mSlots);
+    if (mSigns != 0) cMemMan_free(mSigns);
 }
-#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
 INCLUDE_ASM("visualfx/angerfx", clearViewState__8cAngerFX);
 #ifdef SKIP_ASM
-extern "C" void* MEM_fill(void* dst, int c, int n);
-
-/**
- * Clears an anger effect's per-view state: fills the 0x58 bytes of its two 0x2C-byte parts (+0x4) with zeros.
- *
- * Calls MEM_fill. The cAngerFX constructor, cRiderHandler::resetRiderFX and cRiderHandler::readFromReplayFrame call it
- * on the cAngerFX at cRiderHandler + 0xAF0.
- */
 void cAngerFX::clearViewState()
 {
-    MEM_fill(mSlots, 0, kNumSlots * sizeof(tAngerSlot));
+    MEM_fill(mSigns, 0, kNumSigns * sizeof(tAngerSign));
 }
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/angerfx", cAngerFX_update);
+INCLUDE_ASM("visualfx/angerfx", update__8cAngerFX);
 #ifdef SKIP_ASM
-extern float D_00488EA0[];
-extern float D_00488F48[];
-extern float D_00488FF0[];
-extern float D_00489070[];
-extern float D_004890F0[];
-extern float D_00489150[];
-
-struct sCol_2D4C08 {
-    float r, g, b, a;
-};
-extern sCol_2D4C08 cAngerFX_aggression4Colour;
-extern sCol_2D4C08 cAngerFX_aggression3Colour;
-extern sCol_2D4C08 cAngerFX_aggression2Colour;
-extern sCol_2D4C08 cAngerFX_aggressionLowColour;
-
-struct sAngerSlot_2D4C08 {
-    float level;            // 0x0
-    sCol_2D4C08 col;        // 0x4
-    float glowA;            // 0x14
-    float glowB;            // 0x18
-    int anger;              // 0x1C
-    int t20;                // 0x20
-    int t24;                // 0x24
-    int t28;                // 0x28
-};
-
-struct sAnger_2D4C08 {
-    cRider* rider;                  // 0x0 the PS2 virtual-base pointer to the cRider; read it through RIDER_2D4C08
-    sAngerSlot_2D4C08* slots;       // 0x4
-};
-
-/**
- * The shared cRider of an anger indicator: the virtual base of the cAngerFX that @p self views. The PS2 build reads
- * g++ 2.95's virtual-base pointer as the plain word at 0x0 where it is used, as retail does. Other compilers convert:
- * clang keeps the virtual-base offset in the vtable and has the vptr at 0x0.
- */
-#if RETAIL_VTABLES
-#define RIDER_2D4C08(self) ((self)->rider)
-#else
-#define RIDER_2D4C08(self) (&static_cast<cRider&>(*(cAngerFX*)(self)))
-#endif /* RETAIL_VTABLES */
-
-struct sPlayers_2D4C08 {
-    int f0;
-    char* p[3];             // 0x4
-    unsigned int count;     // 0x10
-};
-
-static inline float approach_2D4C08(float x, float target, float step)
+// Works out for each player how angry this rider is with the rider the player looks at, and the sign that shows it.
+void cAngerFX::update()
 {
-    if (target + step < x) {
-        return x - step;
-    }
-    if (x < target - step) {
-        return x + step;
-    }
-    return target;
-}
-
-static inline sPlayers_2D4C08* players_2D4C08()
-{
-    return (sPlayers_2D4C08*)SSXApp->Game->ViewMan;
-}
-
-/**
- * Updates a computer rider's anger indicator, one 0x2C-byte part per viewing player.
- *
- * Does nothing for a human rider (cRider virtual slot kRiderVt_isHuman). For each view of the game's cGameViewMan
- * (count at +0x10, views at +0x4) it takes the rider that view follows (view +0xA8, +0x20, +0x4) and skips empty ones.
- * When this rider is in an NIS (mIsInNIS) or the replay (cGame Replay, first word) is in a state from 1 to 9, it zeroes
- * the part's level (+0x0) and returns, leaving the remaining views as they are.
- *
- * Otherwise it stores the aggression between the two riders (cBEAggressionInterface::getAggression with both riders'
- * kRiderVt_getAIIndex) at +0x1C and picks the colour (+0x4..+0x13): cAngerFX_aggression4Colour for 4 or more, cAngerFX_aggression3Colour for 3,
- * cAngerFX_aggression2Colour for 2, cAngerFX_aggressionLowColour below. The level moves toward 1.0 by 0.1 a frame at aggression 2 or more, otherwise
- * toward 0 by 1/15, and the colour's first float (drawn as the alpha by cAngerFX_render) becomes level * 0.8.
- *
- * Three pulse counters follow: +0x20 (mod 41, started when the aggression changes), +0x24 (mod 31, started at
- * aggression 4 or more while +0x20 is 0) and +0x28 (mod 24, restarted when the aggression rises, forced to 0 while
- * either other counter runs). The glow scales +0x14 and +0x18 become the level times the products of the tables
- * D_00488EA0/D_00488FF0/D_004890F0 and D_00488F48/D_00489070/D_00489150 indexed by the three counters.
- * cRiderHandler::updateRiderFX and cAI::update call it on cRiderHandler + 0xAF0.
- */
-extern "C" void cAngerFX_update(sAnger_2D4C08* self)
-{
-    if (RIDER_2D4C08(self)->isHuman() != 0) {
+    if (isHuman()) {
         return;
     }
-    for (unsigned int i = 0; i < players_2D4C08()->count; i++) {
+    for (unsigned int i = 0; i < SSXApp->getGame()->getViewMan()->getNumView(); i++) {
         cGame* game = SSXApp->Game;
         cRider* other = game->ViewMan->PlayerCamera[i]->ChaseController->Target->Rider;
         if (other == 0) {
             continue;
         }
-        sAngerSlot_2D4C08* st = &self->slots[i];
-        if (RIDER_2D4C08(self)->mIsInNIS != 0) {
-            st->level = 0;
+        tAngerSign* sign = &mSigns[i];
+        if (mIsInNIS) {
+            sign->level = 0.0f;
             return;
         }
-        int n = *(int*)game->Replay;
-        int ok = n != 0 && n < 10;
-        if (ok) {
-            st->level = 0;
+        if (game->Replay->isPlayback()) {
+            sign->level = 0.0f;
             return;
         }
-        cBEAggressionInterface* aggr = (cBEAggressionInterface*)cBEAggressionInterface_getThis();
-        int riderAIIndex = RIDER_2D4C08(self)->getAIIndex();
-        int lvl = aggr->getAggression(riderAIIndex, other->getAIIndex());
-        int old = st->anger;
-        st->anger = lvl;
-        if (lvl >= 4) {
-            st->col = cAngerFX_aggression4Colour;
-        } else if (lvl >= 3) {
-            st->col = cAngerFX_aggression3Colour;
-        } else if (lvl >= 2) {
-            st->col = cAngerFX_aggression2Colour;
+        int aggression = cBEAggressionInterface_getThis()->getAggression(getAIIndex(), other->getAIIndex());
+        int oldAggression = sign->aggression;
+        sign->aggression = aggression;
+        if (aggression >= 4) {
+            sign->colour = aggression4Colour;
+        } else if (aggression >= 3) {
+            sign->colour = aggression3Colour;
+        } else if (aggression >= 2) {
+            sign->colour = aggression2Colour;
         } else {
-            st->col = cAngerFX_aggressionLowColour;
+            sign->colour = aggressionLowColour;
         }
-        if (lvl >= 2) {
-            st->level = approach_2D4C08(st->level, 1.0f, 0.10000001f);
+        if (aggression >= 2) {
+            sign->level = rateslide(sign->level, 1.0f, 0.10000001f);
         } else {
-            st->level = approach_2D4C08(st->level, 0.0f, 1.0f / 15.0f);
+            sign->level = rateslide(sign->level, 0.0f, 1.0f / 15.0f);
         }
-        st->col.r = st->level * 0.8f;
-        if (st->t20 > 0 || old != lvl) {
-            st->t20++;
-            st->t20 %= 41;
+        sign->colour.A = sign->level * 0.8f;
+
+        if (sign->changePulse > 0 || oldAggression != aggression) {
+            sign->changePulse++;
+            sign->changePulse %= kChangeFrames;
         }
-        if (st->t24 > 0 || (lvl >= 4 && st->t20 == 0)) {
-            st->t24++;
-            st->t24 %= 31;
+        if (sign->furyPulse > 0 || (aggression >= 4 && sign->changePulse == 0)) {
+            sign->furyPulse++;
+            sign->furyPulse %= kFuryFrames;
         }
-        if (st->t28 > 0 || old < lvl) {
-            if (old < lvl) {
-                st->t28 = 0;
+        if (sign->risePulse > 0 || oldAggression < aggression) {
+            if (oldAggression < aggression) {
+                sign->risePulse = 0;
             }
-            st->t28++;
-            st->t28 %= 24;
-            if (st->t20 > 0 || st->t24 > 0) {
-                st->t28 = 0;
+            sign->risePulse++;
+            sign->risePulse %= kRiseFrames;
+            if (sign->changePulse > 0 || sign->furyPulse > 0) {
+                sign->risePulse = 0;
             }
         }
-        float x = st->level;
-        float ga = x * D_00488EA0[st->t20] * D_00488FF0[st->t24] * D_004890F0[st->t28];
-        float gb = x * D_00488F48[st->t20] * D_00489070[st->t24] * D_00489150[st->t28];
-        st->glowA = ga;
-        st->glowB = gb;
+        float level = sign->level;
+        float width = level * kChangeWidth[sign->changePulse] * kFuryWidth[sign->furyPulse] *
+                      kRiseWidth[sign->risePulse];
+        float height = level * kChangeHeight[sign->changePulse] * kFuryHeight[sign->furyPulse] *
+                       kRiseHeight[sign->risePulse];
+        sign->width = width;
+        sign->height = height;
     }
 }
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/angerfx", cAngerFX_render);
+INCLUDE_ASM("visualfx/angerfx", render__8cAngerFX);
 #ifdef SKIP_ASM
-struct sVtx_2D5048 {
-    float u, v, q, pad;     // 0x00
-    int c[4];               // 0x10
-    t4Vector pos;         // 0x20
-    sVtx_2D5048() {}
-    void SetC(int r, int g, int b, int a) { c[0] = r; c[1] = g; c[2] = b; c[3] = a; }
-};
-
-struct sRState_2D5048 {
-    int f0;                 // 0x0
-    int flagsA;             // 0x4
-    int flagsB;             // 0x8
-    int fC;                 // 0xC
-    short tex;              // 0x10
-    short pad;
-};
-
-struct sVE_2D5048 {
-    short delta;
-    short index;
-    void* fn;
-};
-
-// The graphics manager by its retail offsets. The host's cGraphicsMan has its vptr at 0 (g++ 2.95 put it at 0x10D8),
-// which moves every member up 4 bytes: hostVptr stands for it there.
-struct sGfx_2D5048 {
-#if !RETAIL_VTABLES
-    void* hostVptr;
-#endif /* RETAIL_VTABLES */
-    char pad0[0xE84];
-    sRState_2D5048* top;    // 0xE84
-    char pad1[0xFAC - 0xE88];
-    int texFAC;             // 0xFAC
-    char pad2[0x10D8 - 0xFB0];
-    sVE_2D5048* vtable;     // 0x10D8
-};
-#if !RETAIL_VTABLES
-typedef char check_sGfx_2D5048_top[
-    DECOMP_OFFSETOF(sGfx_2D5048, top) == DECOMP_OFFSETOF(cGraphicsMan, m_pCurrentDrawState) ? 1 : -1];
-#endif /* RETAIL_VTABLES */
-
-struct sViews_2D5048 {
-    char pad[0x14];
-    int cur;                // 0x14
-};
-
-extern char* GrMan_angerfx __asm__("GrMan");
-extern sRState_2D5048 sDrawState_s_defaultDrawState_2D5048 __asm__("sDrawState_s_defaultDrawState");
-
-static inline sViews_2D5048* views_2D5048()
+// Draws the sign over the rider's head, facing the camera. It grows with the distance, to stay readable, and fades out
+// from 1500 to 2000 units away.
+void cAngerFX::render()
 {
-    return (sViews_2D5048*)SSXApp->Game->ViewMan;
-}
-
-static inline int rsTexFAC_2D5048(sGfx_2D5048* g)
-{
-    return g->texFAC;
-}
-
-static inline void rsSetA_2D5048(sGfx_2D5048* g, int mask, int shift, int v)
-{
-    g->top->flagsA = (g->top->flagsA & ~mask) | ((v << shift) & mask);
-}
-
-static inline void rsSetB_2D5048(sGfx_2D5048* g, int mask, int shift, int v)
-{
-    g->top->flagsB = (g->top->flagsB & ~mask) | ((v << shift) & mask);
-}
-
-/**
- * Draws a computer rider's anger indicator for the current view: a camera-facing quad above the rider's head.
- *
- * Does nothing for a human rider (kRiderVt_isHuman) or when the current view's part (cGameViewMan +0x14 selects it) has
- * level 0. Takes the head position (row 3 of the mAnimModel matrix for mBoneHead), transforms it by the matrix from
- * GrMan's virtual slot 35 and draws only when the depth z is between 0 and 2000, fading the alpha out linearly from
- * 1500 to 2000. The quad's base sits 35 units up the camera's up axis from the head; its half-width is (glow +0x14 + z
- * * 0.003) * 9 along the camera's right axis and its height (glow +0x18 + z * 0.003) * 18.
- *
- * Pushes a render state (copies the top state, then loads sDrawState_s_defaultDrawState), sets flag A bit 22 and its
- * low two bits to 2, clears flag B bits 10-28 and sets its bits 5-9 to 7, uses texture GrMan +0xFAC, and draws four
- * vertices (UVs 0..1; colour from the part's floats +0x8, +0xC, +0x10 times 255, alpha from +0x4 times 128 and the
- * fade) through GrMan's virtual slot 71 before popping the state. cRiderHandler::renderRiderFX and cAI::render call it
- * on cRiderHandler + 0xAF0.
- */
-extern "C" void cAngerFX_render(sAnger_2D4C08* self)
-{
-    if (RIDER_2D4C08(self)->isHuman() != 0) {
+    if (isHuman()) {
         return;
     }
     float fade = 1.0f;
-    sAngerSlot_2D4C08* st = &self->slots[views_2D5048()->cur];
-    if (st->level == 0.0f) {
+    tAngerSign* sign = &mSigns[SSXApp->Game->ViewMan->m_uiCurrentView];
+    if (sign->level == 0.0f) {
         return;
     }
-    t4Matrix* viewMatrix = (t4Matrix*)GrMan->GetView();
-    t4Matrix* bm = &RIDER_2D4C08(self)->mAnimModel->SkelMatrices[RIDER_2D4C08(self)->mBoneHead];
-    t4Vector headPos = ((t4Vector*)&bm->row[0])[3];
-    t4Vector viewPos = *viewMatrix * headPos;
-    float z = viewPos.z;
-    if (z <= 0.0f || 2000.0f <= z) {
+    const t4Matrix& view = *GrMan->GetView();
+    t4Vector head = mAnimModel->getBonePosition(mBoneHead);
+    t4Vector headInView = view * head;
+    float distance = headInView.z;
+    if (distance <= 0.0f || 2000.0f <= distance) {
         return;
     }
-    float distScale = z * 0.003f;
-    float widthScale = st->glowA + distScale;
-    float heightScale = st->glowB + distScale;
-    if (1500.0f < z) {
-        fade = (2000.0f - z) * 0.002f;
+    float distanceScale = distance * 0.003f;
+    float width = sign->width + distanceScale;
+    float height = sign->height + distanceScale;
+    if (1500.0f < distance) {
+        fade = (2000.0f - distance) * (1.0f / 500.0f);
     }
-    t4Vector right(((t4Vector*)&viewMatrix->row[0])[0].x, ((t4Vector*)&viewMatrix->row[0])[1].x,
-            ((t4Vector*)&viewMatrix->row[0])[2].x, 0.0f);
-    t4Vector up(((t4Vector*)&viewMatrix->row[0])[0].y, ((t4Vector*)&viewMatrix->row[0])[1].y,
-            ((t4Vector*)&viewMatrix->row[0])[2].y, 0.0f);
-    t4Vector baseCentre = headPos + up * 35.0f;
-    t4Vector topCentre = baseCentre + up * (heightScale * 18.0f);
-    t4Vector rr = right * (widthScale * 9.0f);
+    t4Vector right(view.row[0].x, view.row[1].x, view.row[2].x, 0.0f);
+    t4Vector up(view.row[0].y, view.row[1].y, view.row[2].y, 0.0f);
+    t4Vector bottom = head + up * 35.0f;
+    t4Vector top = bottom + up * (height * 18.0f);
+    t4Vector side = right * (width * 9.0f);
 
-    sGfx_2D5048* gx = (sGfx_2D5048*)GrMan_angerfx;
-    gx->top[1] = gx->top[0];
-    gx->top++;
-    *((sGfx_2D5048*)GrMan_angerfx)->top = sDrawState_s_defaultDrawState_2D5048;
-    sGfx_2D5048* gs = (sGfx_2D5048*)GrMan_angerfx;
-    rsSetA_2D5048(gs, 0x400000, 22, 1);
-    rsSetA_2D5048(gs, 0x3, 0, 2);
-    rsSetB_2D5048(gs, 0x1FFFFC00, 10, 0);
-    rsSetB_2D5048(gs, 0x3E0, 5, 7);
-    gs->top->tex = rsTexFAC_2D5048(gs);
+    GrMan->PushDrawState();
+    GrMan->SetDefaultDrawState();
+    GrMan->SetDepthMask(1);
+    GrMan->SetAlphaSort(GM_SORT_TRANSLUCENT, 0);
+    GrMan->SetDrawLayer(GM_DRAWLAYER_FX);
+    GrMan->SetTexture(GrMan->getEffectTexMap(kEffectTex_Exclamation), 0);
 
-    sCol_2D4C08 col = st->col;
-    col.r *= fade;
-    sVtx_2D5048 vtx[4];
-    {
-        t4Vector bottomLeft = baseCentre - rr;
-        vtx[0].SetC((int)(col.g * 255.0f), (int)(col.b * 255.0f), (int)(col.a * 255.0f), (int)(col.r * 128.0f));
-        vtx[0].q = 1.0f;
-        vtx[0].pos = bottomLeft;
-        vtx[0].u = 0.0f;
-        vtx[0].v = 1.0f;
-    }
-    {
-        t4Vector bottomRight = baseCentre + rr;
-        vtx[1].SetC((int)(col.g * 255.0f), (int)(col.b * 255.0f), (int)(col.a * 255.0f), (int)(col.r * 128.0f));
-        vtx[1].q = 1.0f;
-        vtx[1].pos = bottomRight;
-        vtx[1].u = 1.0f;
-        vtx[1].v = 1.0f;
-    }
-    {
-        t4Vector topLeft = topCentre - rr;
-        vtx[2].SetC((int)(col.g * 255.0f), (int)(col.b * 255.0f), (int)(col.a * 255.0f), (int)(col.r * 128.0f));
-        vtx[2].q = 1.0f;
-        vtx[2].pos = topLeft;
-        vtx[2].u = 0.0f;
-        vtx[2].v = 0.0f;
-    }
-    {
-        t4Vector topRight = topCentre + rr;
-        vtx[3].SetC((int)(col.g * 255.0f), (int)(col.b * 255.0f), (int)(col.a * 255.0f), (int)(col.r * 128.0f));
-        vtx[3].q = 1.0f;
-        vtx[3].pos = topRight;
-        vtx[3].u = 1.0f;
-        vtx[3].v = 0.0f;
-    }
-    GrMan->RenderTriStrip(4, (tBxVertex*)vtx, 0);
-    ((sGfx_2D5048*)GrMan_angerfx)->top--;
+    tARGB colour = sign->colour;
+    colour.A *= fade;
+    tBxVertex vertices[4];
+    SetVertex(vertices[0], 0.0f, 1.0f, colour, bottom - side);
+    SetVertex(vertices[1], 1.0f, 1.0f, colour, bottom + side);
+    SetVertex(vertices[2], 0.0f, 0.0f, colour, top - side);
+    SetVertex(vertices[3], 1.0f, 0.0f, colour, top + side);
+    GrMan->RenderTriStrip(4, vertices, 0);
+    GrMan->PopDrawState();
 }
 #endif

@@ -2,19 +2,8 @@
 #define VISUALFX_ATTACHEDEMITTERFX_H
 #pragma interface
 
-// cAttachedEmitterFX: a rider's attached particle emitters (the bolt-on / snow trail sprays that follow the rider's
-// bones). EA's source: d:/ssx/code/source/visualfx/attachedemitterfx.cpp (preview assert path). The class name: the
-// preview's linkonce ShouldDisableSnowTrailSpray__18cAttachedEmitterFX, read/writeToReplayFrame__18cAttachedEmitterFX
-// and _vt$18cAttachedEmitterFX; retail's allocation tag "AttachedEmitterFX". No On Tour class.
-//
-// Size 0xA8: [R] the cRider ctor does cAttachedEmitterFX::cAttachedEmitterFX(cMemMan_alloc(168, "AttachedEmitterFX"), self) and stores the
-// result in cRider::mAttachedEmitterFX; the front-end rider builds one with cAttachedEmitterFX::cAttachedEmitterFX
-// (src/visualfx/attachedemitterfx.cpp).
-// No base class with data; the vptr sits at the end (0xA4): vtable cAttachedEmitterFX_vtbl (slot 1 the dtor
-// _$_18cAttachedEmitterFX). Methods: cAttachedEmitterFX::cAttachedEmitterFX / cAttachedEmitterFX::cAttachedEmitterFX (ctors), cAttachedEmitterFX::init (shared set-up),
-// cAttachedEmitterFX::clearDisableSnowTrailSpray, _$_18cAttachedEmitterFX, cAttachedEmitterFX::ShouldDisableSnowTrailSpray.
-// A real C++ class (`#pragma interface`; the equate after it binds g++'s vtable name to the retail table). The data
-// members' names are ours (from their uses; no On Tour class).
+// cAttachedEmitterFX: particle emitters that go with a rider's bones. docs/classes/attachedemitterfx.md says where the
+// names and offsets come from.
 
 #include "layout.h"
 #include "vtable.h"
@@ -25,40 +14,40 @@ struct cFERider;
 struct cRider;
 struct tAttachedEmitterTypeData;
 
-struct cBaseClass_DynamicEmitter;    // render/particle.h
+struct cAttachedDynamicEmitter;     // render/particle.h
+
+// Where on a rider an emitter can sit: the bones, and the board as a whole, 75 units from its middle to both ends, or
+// anywhere along its length (names ours; lookUpBones has the bones' own).
+enum eEmitterAttachPoint {
+    kAttach_Head = 0, kAttach_Neck = 1, kAttach_UpperSpine = 2, kAttach_MiddleSpine = 3, kAttach_LowerSpine = 4,
+    kAttach_Hips = 5, kAttach_ClavicleLeft = 6, kAttach_BicepLeft = 7, kAttach_BicepTwistLeft = 8,
+    kAttach_ForearmLeft = 9, kAttach_HandLeft = 10, kAttach_ClavicleRight = 11, kAttach_BicepRight = 12,
+    kAttach_BicepTwistRight = 13, kAttach_ForearmRight = 14, kAttach_HandRight = 15, kAttach_ThighLeft = 16,
+    kAttach_ShinLeft = 17, kAttach_FootLeft = 18, kAttach_ThighRight = 19, kAttach_ShinRight = 20,
+    kAttach_FootRight = 21, kAttach_Board = 22, kAttach_BoardNose = 23, kAttach_BoardTail = 24,
+    kAttach_BoardLength = 25, kNumAttachPoints = 26
+};
 
 struct cAttachedEmitterFX {
-    int mBonesLookedUp;             // 0x000 [U] cAttachedEmitterFX::lookUpBones fills mBoneIndices and sets it, cAttachedEmitterFX::setModel
-                                    //       clears it with a new model, cAttachedEmitterFX_update tests it (name ours)
-    int mBoneIndices[26];           // 0x004 [U] bone indices into mModel's matrices, one per attach point
-                                    //       (cAttachedEmitterFX::lookUpBones; cAttachedEmitterFX_update reads them) (name ours)
-    cBaseClass_DynamicEmitter* mEmitters[10]; // 0x06C [R] cAttachedEmitterFX::init clears the 10 emitter slots; the
-                                    //       dtor deletes each through its virtual destructor; [U]
-                                    //       cAttachedEmitterFX::createEmitter fills a free one with a
-                                    //       cAttachedDynamicEmitter (a cBaseClass_DynamicEmitter subclass, 0x210 bytes)
-                                    //       (name ours)
-    cAnimModel* mModel;             // 0x094 [R] both ctors store 0; [U] cAttachedEmitterFX::setModel stores the cAnimModel
-                                    //       the emitters follow (name ours)
-    cRider* mRider;                 // 0x098 [R] cAttachedEmitterFX::cAttachedEmitterFX stores the owning cRider; cAttachedEmitterFX::cAttachedEmitterFX stores
-                                    //       0 (name ours)
-    cFERider* mFERider;             // 0x09C [R] cAttachedEmitterFX::cAttachedEmitterFX stores the front-end rider; cAttachedEmitterFX::cAttachedEmitterFX
-                                    //       stores 0 (name ours)
-    int mDisableSnowTrailSpray;     // 0x0A0 [U] cAttachedEmitterFX::ShouldDisableSnowTrailSpray returns it;
-                                    //       cAttachedEmitterFX::clearDisableSnowTrailSpray clears it; cAttachedEmitterFX_update sets it while an emitter
-                                    //       sits on attach point 25 (name ours)
-    // vptr at 0x0A4: [R] cAttachedEmitterFX_vtbl (both ctors and the dtor store it)
+    enum { kMaxEmitters = 10, kNumEmitterTypes = 20 };      // (names ours)
+    int mBonesLookedUp;             // 0x000 0: a new model, so mBoneIndices is out of date
+    int mBoneIndices[kNumAttachPoints];           // 0x004 by eEmitterAttachPoint
+    cAttachedDynamicEmitter* mEmitters[kMaxEmitters]; // 0x06C
+    cAnimModel* mModel;             // 0x094
+    cRider* mRider;                 // 0x098 or
+    cFERider* mFERider;             // 0x09C
+    int mDisableSnowTrailSpray;     // 0x0A0 an emitter takes its place
 
     cAttachedEmitterFX(cRider* rider);
     cAttachedEmitterFX(cFERider* feRider);
     virtual ~cAttachedEmitterFX();
 
-    // Methods bound to their retail symbols by asm labels.
     int ShouldDisableSnowTrailSpray();
     void init();
     void lookUpBones();
     void setModel(cAnimModel* model);
     void clearDisableSnowTrailSpray();
-    void update() __asm__("cAttachedEmitterFX_update");
+    void update();
     void render();
     int createEmitter(int typeIndex, int boneIndex);
     void deleteEmitter(int idx);
@@ -72,6 +61,8 @@ struct cAttachedEmitterFX {
     static void readFromReplayFrame();
     static void fillEmitterTypes0To9();
     static void fillEmitterTypes10To19();
+    static void freeEmitterTypes0To9();         // both empty (names ours)
+    static void freeEmitterTypes10To19();
 
     static int mInstanceCount __asm__("cAttachedEmitterFX_mInstanceCount");
     static tAttachedEmitterTypeData* mEmitterDataArray __asm__("cAttachedEmitterFX_mEmitterDataArray");

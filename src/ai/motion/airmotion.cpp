@@ -282,7 +282,7 @@ INCLUDE_ASM("ai/motion/airmotion", intersectBoard__10cAirMotionR14tIntersectInfo
  */
 float cAirMotion::intersectBoard(tIntersectInfo& ti)
 {
-    const t4Vector& groundPos = mAnimModel->bones[mBoneBoardRoot].pos;
+    const t4Vector& groundPos = mAnimModel->SkelPoses[mBoneBoardRoot].pos;
     t4Vector groundNorm = getPosedUp();
     const float kIntersectLineHalfLen = 200.0f;
     cWorldLine line(groundPos - groundNorm * kIntersectLineHalfLen,

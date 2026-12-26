@@ -102,10 +102,6 @@ extern "C" void func_00108F88(cComputer* computer)
 //100%
 INCLUDE_ASM("ai/computer", _$_9cComputer);
 #ifdef SKIP_ASM
-// g++'s names for two effects' destructors, which this one calls (visualfx/angerfx.cpp, dynamicsprayfx.cpp).
-__asm__("_$_8cAngerFX = cAngerFX__cAngerFX");
-__asm__("_$_15cDynamicSprayFX = cDynamicSprayFX__cDynamicSprayFX");
-
 cComputer::~cComputer()
 {
 }

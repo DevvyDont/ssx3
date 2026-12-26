@@ -12,7 +12,6 @@ char* fcvt(double, int, int*, int*);
 char* strcpy(char* dst, const char* src);
 char* strcat(char* dst, const char* src);
 char* strchr(const char* s, int c);
-char* strcpy(char* dst, const char* src);
 char* strncat(char* dst, const char* src, unsigned int size);
 char* strncpy(char* dst, const char* src, unsigned int size);
 char* strrchr(const char* s, int c);

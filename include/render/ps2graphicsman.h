@@ -20,6 +20,7 @@
 #include "render/irradiance.h"
 #include "render/ps2packet.h"
 #include "render/vu1programs.h"
+#include "render/argb.h"
 
 struct cTextureMan;
 struct tMpfMatrixBlock;
@@ -27,6 +28,7 @@ struct tMpfMatrixBlock;
 // How a buffer or texture is stored in the GS's memory (the manuals' names). The Z formats are for depth.
 enum eGSPixelStorage {
     kGS_PSMCT32 = 0, kGS_PSMCT24 = 1, kGS_PSMCT16 = 2, kGS_PSMCT16S = 10, kGS_PSMT8 = 19, kGS_PSMT4 = 20,
+    kGS_PSMT8H = 27, kGS_PSMT4HL = 36, kGS_PSMT4HH = 44,        // in the top bytes of 24-bit texels
     kGS_PSMZ32 = 48, kGS_PSMZ24 = 49, kGS_PSMZ16 = 50, kGS_PSMZ16S = 58
 };
 
@@ -132,6 +134,27 @@ struct t4Vector;
 struct BoardTrailInfoT;
 struct tBxVertex;
 struct tRGB;
+
+// How a view's fog is (names after cDepthFog's).
+struct tDepthFogInfo {
+    enum { kFog_Linear = 0, kFog_Exp = 1, kFog_Exp2 = 2 };      // (names ours)
+    float NearPlane;                // 0x00
+    float FarPlane;                 // 0x04
+    int Exponent;                   // 0x08
+    float Density;                  // 0x0C
+    tARGB Colour;                   // 0x10
+};
+
+// And its glow (after cLightGlow's).
+struct tLightGlowInfo {
+    float MinIntensity;             // 0x00
+    float ModIntensity;             // 0x04
+    float CopyIntensity;            // 0x08
+    float FrameSrcScale;            // 0x0C
+    float FrameDstScale;            // 0x10
+    float IntensityTex2;            // 0x14
+    float IntensityTex3;            // 0x18
+};
 
 class cPS2GraphicsMan : public cGraphicsMan {
 public:
@@ -257,9 +280,9 @@ public:
     tIrradianceInfo mIrradianceInfo; // 0x6BB0  the light on what is drawn
     int unk_6C50;                   // 0x6C50
     int unk_6C54[4];                // 0x6C54
-    char mDepthFogEntries[0x40];    // 0x6C64  by view, 0x20 each
+    tDepthFogInfo mDepthFogInfo[2]; // 0x6C64  by view, cDepthFog's tweaks
     float mScreenTint[2][6];        // 0x6CA4  by view: the scale and the offset of red, green and blue
-    float mLightGlow[2][7];         // 0x6CD4  by view, cLightGlow's tweaks
+    tLightGlowInfo mLightGlowInfo[2]; // 0x6CD4  by view, cLightGlow's tweaks
     void (*mPhase2Callback)(void*); // 0x6D0C  called between a frame's two parts: the lens effects
     void* mPhase2CallbackArg;       // 0x6D10
     int mShinyBoarder;              // 0x6D14
@@ -474,27 +497,29 @@ public:
     virtual void SetLensFXCallBack(void* callback, void* callbackArg);
     void copyDepthFog(int idx);
     void queueDepthFogPass(int idx, ulong** draws, ulong** uploads);
-    void writeImageUpload16x16(int x, int y, char** pp);
-    void writeZToFrameCopy(int idx, int texBase, int frameBase, int n, char** pp);
-    void writeFogBlend(int idx, char** pp);
-    void writeDepthFog(int idx, int texBlock, char** pp) __asm__("func_0036B158");      // (name ours)
-    void queueOffsetBlur(int tbp, int tw, int srcU, int srcV, int uw, int vh, int fbp, float intensity, int w,
-                         int height, int off, int passes, ulong** uploads);
-    void queueGreySubtract(int x, int w, int y, int grey, int alpha, ulong** uploads);
-    void queueTextureAdd(int tbp, int tw, int th, int fbp, int x, int y, int w, int height, int grey, int alpha,
-                         ulong** uploads);
+    void buildDepthFogTable(int* table, int idx);
+    void writePaletteUpload(const void* palette, int block, ulong** pp);
+    void writeZToFrameCopy(int idx, int zPage, int framePage, int height, ulong** pp);
+    void writeFogBlend(int idx, ulong** pp);
+    void writeDepthFog(int idx, int paletteBlock, ulong** pp);      // (name ours)
+    void queueOffsetBlur(int tbp, int texWidth, int srcU, int srcV, int srcWidth, int srcHeight, int fbp,
+                         float intensity, int width, int height, int offset, int passes, ulong** uploads);
+    void queueGreySubtract(int fbp, int width, int height, int grey, int scale, ulong** uploads);
+    void queueTextureAdd(int tbp, int texWidth, int texHeight, int fbp, int x, int y, int width, int height, int grey,
+                         int scale, ulong** uploads);
     void copyLightGlow(int idx);
     void queueLightGlowPass(int idx, ulong** draws, ulong** uploads);
     void copyScreenTint(int idx);
     void queueScreenTintPass(int idx, ulong** draws, ulong** uploads);
-    void writeScreenTint(int idx, ulong** mark) __asm__("func_003905E8");      // (name ours)
+    void writeScreenTint(int idx, ulong** pp);      // (name ours)
+    void writeWholeFrame(ulong*& packet);           // (name ours) what the drawing has set, after an effect
 
     static int GS_Revision();
     static int GS_ID();
     static int GetCurrentField();
     static int WaitVSync();
 
-    static char depthFogTableArray[] __asm__("cPS2GraphicsMan_depthFogTableArray");
+    static int depthFogTableArray[2][256] __asm__("cPS2GraphicsMan_depthFogTableArray");
     static char intcHandlerTable[] __asm__("cPS2GraphicsMan_intcHandlerTable");
     static int trailRibbonFirstFlag __asm__("cPS2GraphicsMan_trailRibbonFirstFlag");
     static int triStripFirstFlag __asm__("cPS2GraphicsMan_triStripFirstFlag");
@@ -502,6 +527,25 @@ public:
     static t4Vector vifMaskPath3Quad __asm__("cPS2GraphicsMan_vifMaskPath3Quad");
     static ulong flipPacketBuffer[] __asm__("cPS2GraphicsMan_flipPacketBuffer");
 };
+
+inline void cPS2GraphicsMan::writeWholeFrame(ulong*& packet)
+{
+    packet[0] = DMA_TAG(kDMATag_CNT, 4);
+    packet[1] = 0;
+    packet[2] = GIF_TAG(3, 1, 0, 0, kGIF_PACKED, 1);
+    packet[3] = kGIF_AD;
+    unsigned int framePage = mCurrentFrameBufferPage;
+    unsigned int frameWidth = GetScreenWidth() >> 6;
+    packet[4] = GS_FRAME(framePage, frameWidth, kGS_PSMCT32, 0);
+    packet[5] = kGS_FRAME_1;
+    int offsetX = ((0x1000 - GetScreenWidth()) >> 1) << 4;
+    int offsetY = ((0x1000 - GetScreenHeight()) >> 1) << 4;
+    packet[6] = GS_XYOFFSET(offsetX, offsetY);
+    packet[7] = kGS_XYOFFSET_1;
+    packet[8] = GS_SCISSOR(mScissor);
+    packet[9] = kGS_SCISSOR_1;
+    packet += 10;
+}
 
 // --- layout checks
 
@@ -689,9 +733,9 @@ CHECK_OFFSET(cPS2GraphicsMan, unk_6BA8, 0x6BA8);
 CHECK_OFFSET(cPS2GraphicsMan, mIrradianceInfo, 0x6BB0);
 CHECK_OFFSET(cPS2GraphicsMan, unk_6C50, 0x6C50);
 CHECK_OFFSET(cPS2GraphicsMan, unk_6C54, 0x6C54);
-CHECK_OFFSET(cPS2GraphicsMan, mDepthFogEntries, 0x6C64);
+CHECK_OFFSET(cPS2GraphicsMan, mDepthFogInfo, 0x6C64);
 CHECK_OFFSET(cPS2GraphicsMan, mScreenTint, 0x6CA4);
-CHECK_OFFSET(cPS2GraphicsMan, mLightGlow, 0x6CD4);
+CHECK_OFFSET(cPS2GraphicsMan, mLightGlowInfo, 0x6CD4);
 CHECK_OFFSET(cPS2GraphicsMan, mPhase2Callback, 0x6D0C);
 CHECK_OFFSET(cPS2GraphicsMan, mPhase2CallbackArg, 0x6D10);
 CHECK_OFFSET(cPS2GraphicsMan, mShinyBoarder, 0x6D14);
@@ -824,7 +868,6 @@ extern cPS2GraphicsMan* cGraphicsMan_TheGraphicsMan;
 extern void* cPS2GraphicsMan_vtbl[];
 
 extern "C" int morton_spreadByte(int value);
-extern "C" void func_0036A428(void* self, void* mat, int idx);
 extern "C" void* cPS2GraphicsMan_cPS2GraphicsMan(cPS2GraphicsMan* self);
 void cPS2GraphicsMan__cPS2GraphicsMan(void* vself, int flags) __asm__("cPS2GraphicsMan__cPS2GraphicsMan__FPv");
 

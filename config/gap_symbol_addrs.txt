@@ -2415,7 +2415,7 @@ lbl_002C0650 = 0x002C0650; //type:label
 lbl_002C0678 = 0x002C0678; //type:label
 
 // --- src/worldpainter/worldpainterquery.cpp ---
-func_002C0B70 = 0x002C0B70; //type:func
+__sti__worldpainterquery_cpp = 0x002C0B70; //type:func
 func_002C1688__FPv = 0x002C1688; //type:func
 
 // --- src/util/bxps2memcard.cpp ---
@@ -2522,7 +2522,7 @@ lbl_002CC1C4 = 0x002CC1C4; //type:label
 // --- src/visualfx/boardsparkfx.cpp ---
 
 // --- src/visualfx/dynamicsprayfx.cpp ---
-func_002E02B8 = 0x002E02B8; //type:func
+updateChunkSpray__15cDynamicSprayFX = 0x002E02B8; //type:func
 
 // --- src/visualfx/boardtrailfx.cpp ---
 lbl_002E88F8 = 0x002E88F8; //type:label
@@ -2530,7 +2530,7 @@ lbl_002E8900 = 0x002E8900; //type:label
 lbl_002E8908 = 0x002E8908; //type:label
 lbl_002E8910 = 0x002E8910; //type:label
 lbl_002E8920 = 0x002E8920; //type:label
-func_002EB938 = 0x002EB938; //type:func
+drawRect__FRC5tRectT0RC5tARGBf = 0x002EB938; //type:func
 
 // --- src/visualfx/lensfx.cpp ---
 
@@ -2547,13 +2547,13 @@ lbl_002F5FA0 = 0x002F5FA0; //type:label
 lbl_002F5FA4 = 0x002F5FA4; //type:label
 lbl_002F5FAC = 0x002F5FAC; //type:label
 lbl_002F5FBC = 0x002F5FBC; //type:label
-func_002F6B88 = 0x002F6B88; //type:func
+__sti__all_in_one_visualfx_cpp = 0x002F6B88; //type:func
 func_002F8370__FPv = 0x002F8370; //type:func
 func_002F8390__FPv = 0x002F8390; //type:func
-func_002F8FF8__FPv = 0x002F8FF8; //type:func
+freeEmitterTypes0To9__18cAttachedEmitterFX = 0x002F8FF8; //type:func
 func_002F9040 = 0x002F9040; //type:func
 func_002F9818__FPv = 0x002F9818; //type:func
-func_002FA5F8__FPv = 0x002FA5F8; //type:func
+freeEmitterTypes10To19__18cAttachedEmitterFX = 0x002FA5F8; //type:func
 func_002FA640 = 0x002FA640; //type:func
 func_002FAE18__FPv = 0x002FAE18; //type:func
 
@@ -2620,8 +2620,8 @@ func_0030C8D8 = 0x0030C8D8; //type:func
 func_0030D498__FPv = 0x0030D498; //type:func
 
 // --- src/animation/animmodel.cpp ---
-func_0030ECD8 = 0x0030ECD8; //type:func
-func_0030F2B0 = 0x0030F2B0; //type:func
+getFrameRoot__10cAnimModelRC15tAnimBlendFramei = 0x0030ECD8; //type:func
+blend__10cAnimModeliPC15tAnimBlendFramei = 0x0030F2B0; //type:func
 
 // --- src/animation/dcmpmain.cpp ---
 lbl_00312D4C = 0x00312D4C; //type:label
@@ -2958,8 +2958,8 @@ lbl_00368F34 = 0x00368F34; //type:label
 lbl_00368F40 = 0x00368F40; //type:label
 
 // --- src/render/ps2glow.cpp ---
-func_0036A428 = 0x0036A428; //type:func
-func_0036B158 = 0x0036B158; //type:func
+buildDepthFogTable__15cPS2GraphicsManPii = 0x0036A428; //type:func
+writeDepthFog__15cPS2GraphicsManiiPPUl = 0x0036B158; //type:func
 
 // --- src/render/dmautil.cpp ---
 lbl_00372144 = 0x00372144; //type:label
@@ -3032,7 +3032,7 @@ lbl_0038F3B0 = 0x0038F3B0; //type:label
 lbl_0038F3B8 = 0x0038F3B8; //type:label
 lbl_0038F3C0 = 0x0038F3C0; //type:label
 lbl_0038F3C8 = 0x0038F3C8; //type:label
-func_003905E8 = 0x003905E8; //type:func
+writeScreenTint__15cPS2GraphicsManiPPUl = 0x003905E8; //type:func
 
 // --- src/render/ps2dmabuffer.cpp ---
 lbl_00392EDC = 0x00392EDC; //type:label

@@ -733,11 +733,11 @@ void cRider::flagEventWipeout(int anim, bool isPunch, int surf, const tCollideIn
     tAnimBlendFrame frame = mRiderAnim->getAIAnimFrame(anim, mSlewed[0].target, kAnimIDInvalid_ai.a);
     tPose animPose = mAnimModel->getFrameRoot(frame, 0);
     cAnimModel* trk = mAnimModel;
-    sQuat_EB30* n = (sQuat_EB30*)((mBoneHips << 4) + (int)trk->localPos);
+    sQuat_EB30* n = (sQuat_EB30*)((mBoneHips << 4) + (int)trk->BoneOffset);
     sXf_EB30 node;
     node.pos = sQuat_EB30(n->x * trk->ScaleVect.x, n->y * trk->ScaleVect.y,
                           n->z * trk->ScaleVect.z, n->w * trk->ScaleVect.w);
-    node.rot = *(sQuat_EB30*)((char*)mAnimModel->localRot + (mBoneHips << 4));
+    node.rot = *(sQuat_EB30*)((char*)mAnimModel->BoneQuaternion + (mBoneHips << 4));
     sXf_EB30 y = Combine_EB30(node, Invert_EB30((const sXf_EB30&)animPose));
     *(sXf_EB30*)&mPosition = Combine_EB30(*(sXf_EB30*)&mPosition, y);
     updateOrientationImplicit();

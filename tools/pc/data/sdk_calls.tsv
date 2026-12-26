@@ -66,8 +66,8 @@ kernel	DisableIntc	render/ps2graphicsman	loadexecpurge__15cPS2GraphicsMan	render
 kernel	RemoveIntcHandler	render/ps2graphicsman	loadexecpurge__15cPS2GraphicsMan	render/ps2graphicsman.cpp	boundary
 kernel	DisableDmac	render/ps2graphicsman	loadexecpurge__15cPS2GraphicsMan	render/ps2graphicsman.cpp	boundary
 kernel	RemoveDmacHandler	render/ps2graphicsman	loadexecpurge__15cPS2GraphicsMan	render/ps2graphicsman.cpp	boundary
-ea-mem	MEM_copy	render/bxps2tex	AddTexture__11cTextureManPvT1iiiiiT1iii	render/bxps2tex.cpp	boundary
-ea-mem	MEM_copy	render/bxps2tex	AddTexture__11cTextureManPvT1iiiiiT1iii	render/bxps2tex.cpp	boundary
+ea-mem	MEM_copy	render/bxps2tex	AddTexture__11cTextureManPCvPCciiiiiT1iii	render/bxps2tex.cpp	boundary
+ea-mem	MEM_copy	render/bxps2tex	AddTexture__11cTextureManPCvPCciiiiiT1iii	render/bxps2tex.cpp	boundary
 ea-mem	MEM_copy	render/bxps2tex	SetNewTextureData__11cTextureManiPviiiiiT2i	render/bxps2tex.cpp	boundary
 ea-mem	MEM_copy	render/bxps2tex	SetNewTextureData__11cTextureManiPviiiiiT2i	render/bxps2tex.cpp	boundary
 ea-mem	MEM_fill	render/graphicsman	cGraphicsMan_cGraphicsMan	render/graphicsman.cpp	boundary
@@ -82,8 +82,8 @@ ea-file	FILESYS_readsync_i	visualfx/avalanche	LoadData__10cAvalanche	visualfx/av
 ea-file	FILESYS_readsync_i	visualfx/avalanche	LoadData__10cAvalanche	visualfx/avalanche.cpp:1171	boundary
 ea-file	FILESYS_closesync	visualfx/avalanche	LoadData__10cAvalanche	visualfx/avalanche.cpp:1172	boundary
 ea-mem	MEM_fill	visualfx/boardtrailfx	cBoardTrailFX_initialize	visualfx/boardtrailfx.cpp	boundary
-ea-file	FILE_load	visualfx/crowdrender2d	cCrowdRender2D_init__Fv	visualfx/crowdrender2d.cpp:87	boundary
-ea-mem	MEM_free	visualfx/crowdrender2d	cCrowdRender2D_purge__FPi	visualfx/crowdrender2d.cpp:124	boundary
+ea-file	FILE_load	visualfx/crowdrender2d	init__14cCrowdRender2D	visualfx/crowdrender2d.cpp:87	boundary
+ea-mem	MEM_free	visualfx/crowdrender2d	purge__14cCrowdRender2D	visualfx/crowdrender2d.cpp:124	boundary
 ea-file	BIG_sizeofheader	scripter/datamanager	AttachData__12cDataManagerPCcPvi	scripter/datamanager.cpp	boundary
 ea-file	BIG_locateentryz	scripter/datamanager	cDataManager_AttachDataFromBigfile	scripter/datamanager.cpp	boundary
 ea-file	BIG_sizeofheader	scripter/datamanager	cDataManager_AttachDataFromBigfile	scripter/datamanager.cpp	boundary
@@ -1379,7 +1379,7 @@ ea-thread	SYNCTASK_run_5A10	ealib/realsystem/systask	abortablewait	ealib/realsys
 ea-mem	MEM_copy_6188	ealib/realsystem/memsys	MEM_move	ealib/realsystem/memsys.c	boundary
 ea-mem	MEM_move	ealib/realsystem/memsys	blockmove	ealib/realsystem/memsys.c	boundary
 ea-mem	MEM_fill	ealib/realsystem/memsys	MEM_clear	ealib/realsystem/memsys.c	boundary
-ea-mem	MEM_fill	animation/animmodel	cAnimModel_addModelPartLOD	animation/animmodel.cpp	boundary
+ea-mem	MEM_fill	animation/animmodel	addModelPartLOD__10cAnimModeliP15tMdfModelHeaderi	animation/animmodel.cpp	boundary
 ea-file	FILE_loadpack	animation/adfdatasource	__14cAdfDataSourcePCc	animation/adfdatasource.cpp	boundary
 ea-mem	MEM_fill	animation/animsequencer	readFromReplayFrame__14cAnimSequencerP14cBxReplayFrame	animation/animsequencer.cpp	boundary
 ea-file	FILE_loadpack	animation/mdfarchive	loadArchive__11cMdfArchiveii	animation/mdfarchive.cpp	boundary

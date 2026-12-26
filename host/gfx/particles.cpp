@@ -672,7 +672,7 @@ void cPCGraphicsMan::snowBox(const tSnowBoxData& box, int fluffs)
         memcpy(st.mOffset, &box.mParticleOffset.x, sizeof st.mOffset);
         st.mMin[0] = box.mMinX, st.mMin[1] = box.mMinY, st.mMin[2] = box.mMinZ;
         st.mMax[0] = box.mMaxX, st.mMax[1] = box.mMaxY, st.mMax[2] = box.mMaxZ;
-        memcpy(st.mColour, &box.mColour.A, sizeof st.mColour);  // cSnowBox::render's quadword: R, G, B, A x 128
+        memcpy(st.mColour, &box.mColour.x, sizeof st.mColour);  // cSnowBox::render's quadword: R, G, B, A x 128
         st.mFlakeSize = box.mFlakeSize, st.mBoxScale = box.mBoxScale;
         st.mSeed[0] = box.mRandSeed, st.mSeed[1] = box.mRandSeed2, st.mSeed[2] = box.mRandSeed3;
         st.mNumFlakes = n;

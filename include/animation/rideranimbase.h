@@ -248,8 +248,8 @@ struct cRiderAnimBase : public cRiderAnimState {
                                     //       (6 x 8-byte cAnimSequencer, each cAnimSequencer::init'ed); [P] the preview
                                     //       destructor reads 0x50 too; [U] every method indexes it by slot
     cAnimModel* AnimModel;          // 0x054 [O] AnimModel (follows Sequencer in On Tour); [R] the ctor stores 0;
-                                    //       [U] cRiderAnimBase::setupAnimation passes it to func_0030F2B0 (animation/animmodel.cpp)
-                                    //       with the states gathered from the 6 sequencers
+                                    //       [U] cRiderAnimBase::setupAnimation passes it to cAnimModel::blend
+                                    //       (animation/animmodel.cpp) with the states gathered from the 6 sequencers
     // vptr at 0x058: [R] the ctor and destructor store cRiderAnimBase_vtbl, cRiderAnim's ctor cRiderAnim_vtbl; [P]
     // preview vptr at 0x58; [U] updateAnimation, expireAnimation, play and the getAIAnim* methods call slots 2-4.
     // 0x05C: tail padding (the class is 16-byte aligned by tPose).

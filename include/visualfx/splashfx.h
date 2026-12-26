@@ -2,49 +2,33 @@
 #define VISUALFX_SPLASHFX_H
 #pragma interface
 
-// cSplashManager: the camera snow-splash effect of one view - snow drops (tDrop) and ice crystals (tCrystal) drawn on
-// the screen when the camera moves through falling snow or a rider's impact spray reaches it ("Camera Snow Splash
-// Effects"; tuned by the static cSplashToggles, the "SplashToggles" debug menu). A scene node (cObjNode) in a bucket:
-// cGame::load builds one per view; cGame::getSplashManager(i) returns it. EA's source:
-// d:/ssx/code/source/visualfx/splashfx.cpp (the preview keeps that path next to the "SplashToggles" tag and the
-// _vt$14cSplashManager / _vt$14cSplashToggles vtables); retail: splat unit visualfx/splashfx (tDrop::tDrop 0x002F2588
-// ..
-// cSplashManager::ReportSnowfall 0x002F4330).
-//
-// Size 0x1030: [R] cGame::load: cMemMan_alloc(0x1030, "cSplashManager") + cSplashManager::cSplashManager(p, bucket 2,
-// view); the ctor builds 30 tDrop of 0x3C from +0x1C and 30 tCrystal of 0x4C from +0x724 (= 0x1C + 30 * 0x3C) and
-// zeroes 0x100C..0x1024 (0x724 + 30 * 0x4C = 0x100C). [O] On Tour's is 0x14F0 (16-aligned t4Vector/tARGB in its drops
-// and crystals, a 0xC-byte cObjNode); member order is the same.
-// Base: cObjNode (object/objnode.h, 0x10). Its vptr at 0xC is the only one: cSplashManager_vtbl
-// (D_00488230, 14 slots: 1 dtor, 2 update, 4 render, 14 reset; the rest are cObjNode's).
-//
-// Derives from cObjNode; its own members FLAT, every field at its retail offset. Tags: [R] retail
-// constructors (cSplashManager::cSplashManager, tDrop::tDrop, tCrystal::tCrystal) and the allocation; [U] how retail
-// code uses the field; [O] SSX On Tour's DWARF (cSplashManager, tDrop, tCrystal); [P] layout_xlate.py pairs 4 methods
-// (dtor, update, render, reset): preview == retail at 0xC, 0x10, 0x14, 0x18, 0x100C, 0x1010, 0x1020.
-// On Tour's t2Vector / tARGB members are written as float arrays: retail copies them with ldl/ldr pairs (4-byte
-// aligned) and several units define their own t2Vector.
+// cSplashManager: the snow on a view's lens, as drops and ice crystals. docs/classes/splashfx.md says where the names
+// and offsets come from.
 
 #include "layout.h"
 #include "vtable.h"
 #include "object/objnode.h"
 #include "bx/math3d.h"
+#include "render/argb.h"
 
 struct cObjNode;
 
-// A snow drop on the screen (On Tour struct tDrop, 0x50; retail 0x3C: its tARGB is only 4-aligned).
+// A snow drop on the screen.
 struct tDrop {
-    int mActive;                    // 0x000 [O] bool (a word in retail); [R] tDrop::tDrop zeroes it; [U] init / update
-    float mPosition[2];             // 0x004 [O] t2Vector; [U] init (ldl/ldr copy), update, render
-    float mSize[2];                 // 0x00C [O] t2Vector; [U] init, update, render
-    float mVelocity[2];             // 0x014 [O] t2Vector; [U] init, update
-    float mAge;                     // 0x01C [O]; [U] init zeroes it, update, render
-    float mDeath;                   // 0x020 [O]; [U] init, update, render
-    float mColour[4];               // 0x024 [O] tARGB {A, R, G, B}; [U] init, render (ldl/ldr)
-    float mRotation;                // 0x034 [O]; [U] init, render
-    float mRotationChangeOverLifetime; // 0x038 [O]; [U] init, render
+    int mActive;                    // 0x000
+    t2Vector mPosition;             // 0x004
+    t2Vector mSize;                 // 0x00C of the texels, in bytes
+    t2Vector mVelocity;             // 0x014
+    float mAge;                     // 0x01C
+    float mDeath;                   // 0x020 the age it ends at
+    tARGB mColour;               // 0x024
+    float mRotation;                // 0x034
+    float mRotationChangeOverLifetime; // 0x038
 
     tDrop();
+    void init(t2Vector basePosition, const t2Vector& maxSize);
+    void update(float cameraSpeed);
+    void render(t2Vector& offset);
 };
 
 CHECK_OFFSET(tDrop, mActive, 0x000);
@@ -58,26 +42,26 @@ CHECK_OFFSET(tDrop, mRotation, 0x034);
 CHECK_OFFSET(tDrop, mRotationChangeOverLifetime, 0x038);
 CHECK_SIZE(tDrop, 0x03C);
 
-// An ice crystal on the screen; it sheds drops (On Tour struct tCrystal, 0x60; retail 0x4C).
+// An ice crystal on the screen; it sheds drops.
 struct tCrystal {
-    int mNumSpawned;                // 0x000 [O]; [U] init zeroes it; cSplashManager::update counts the drops it sheds
-    int mActive;                    // 0x004 [O] bool (a word); [R] tCrystal::tCrystal zeroes it; [U] init, update
-    float mPosition[2];             // 0x008 [O] t2Vector; [U] init, update, render
-    float mSize[2];                 // 0x010 [O] t2Vector; [U] init, render
-    float mVelocity[2];             // 0x018 [O] t2Vector; [U] init, update
-    float mAge;                     // 0x020 [O]; [U] init, update, render
-    float mDeath;                   // 0x024 [O]; [U] init, update, render
-    float mColour[4];               // 0x028 [O] tARGB; [U] init, render (ldl/ldr)
-    float mRotation;                // 0x038 [O]; [U] init, render
-    float mRotationChangeOverLifetime; // 0x03C [O]; [U] init, render
-    float mSmallMovementTimeLeft;   // 0x040 [O]; [U] init, update
-    float mSmallMovementX;          // 0x044 [O]; [U] init, update
-    float mSmallMovementY;          // 0x048 [O]; [U] init, update
+    int mNumSpawned;                // 0x000 drops it has shed
+    int mActive;                    // 0x004
+    t2Vector mPosition;             // 0x008
+    t2Vector mSize;                 // 0x010 of the texels, in bytes
+    t2Vector mVelocity;             // 0x018
+    float mAge;                     // 0x020
+    float mDeath;                   // 0x024 the age it ends at
+    tARGB mColour;               // 0x028
+    float mRotation;                // 0x038
+    float mRotationChangeOverLifetime; // 0x03C
+    float mSmallMovementTimeLeft;   // 0x040 until it moves the other way
+    float mSmallMovementX;          // 0x044
+    float mSmallMovementY;          // 0x048
 
-    void render(t2Vector& off);
-
-    // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     tCrystal();
+    void init(t2Vector basePosition, int crystalNum);   // the later ones of a group are smaller
+    void update(float cameraSpeed);
+    void render(t2Vector& offset);
 };
 
 CHECK_OFFSET(tCrystal, mNumSpawned, 0x000);
@@ -95,35 +79,29 @@ CHECK_OFFSET(tCrystal, mSmallMovementX, 0x044);
 CHECK_OFFSET(tCrystal, mSmallMovementY, 0x048);
 CHECK_SIZE(tCrystal, 0x04C);
 
-struct t2Vector;
-struct t4Vector;
-
 struct cCamera;
 struct cSplashManager : public cObjNode {
-    // cObjNode (object/objnode.h, 0x10): the vptr at 0x0C:
-    //   [R] cSplashManager::cSplashManager / __cSplashManager store cSplashManager_vtbl; [P] 0xC; [U]
-    //       cSplashManager::CameraSnapped calls slot 14 (reset)
-    // 14 [O] cSplashManager::reset; [R] cSplashManager_vtbl slot 14 is cSplashManager::reset; [U]
-    // cSplashManager::CameraSnapped
     virtual void reset();
     // --- cSplashManager
-    unsigned int mViewIndex;        // 0x010 [O]; [R] the ctor's viewIndex; [P] 0x10; [U] update / render pick the view
-    int mNumActiveDrops;            // 0x014 [O]; [R] zeroed; [P]; [U] AddDrop, reset, update, render
-    int mNumActiveCrystals;         // 0x018 [O]; [R] zeroed; [P]; [U] AddCrystal, reset, update, render
-    tDrop mDropList[30];            // 0x01C [O]; [R] 30 x tDrop::tDrop, stride 0x3C; [U] update / render walk them
-    tCrystal mCrystalList[30];      // 0x724 [O]; [R] 30 x tCrystal::tCrystal, stride 0x4C; [U] update / render
-    int mLastCameraPositionValid;   // 0x100C [O] bool (a word); [R] zeroed; [P]; [U] reset clears, update sets / tests
-    t4Vector mLastCameraPosition;   // 0x1010 [O]; [R] (0, 0, 0, 1.0); [P]; [U] update (lq/sq, lqc2), ReportImpactLocal (lqc2)
-    float mLastCameraSpeed;         // 0x1020 [O]; [R] zeroed; [P]; [U] update stores it, ReportSnowfall reads it
-    float mNumSplashesToAdd;        // 0x1024 [O]; [R] zeroed; [U] reset, AddSplashes, ReportImpactLocal, ReportSnowfall
-    float mLastSnowfallIntensity;   // 0x1028 [O]; [U] reset zeroes it; ReportSnowfall / ReportImpactLocal
+    unsigned int mViewIndex;        // 0x010
+    int mNumActiveDrops;            // 0x014
+    int mNumActiveCrystals;         // 0x018
+    tDrop mDropList[30];            // 0x01C
+    tCrystal mCrystalList[30];      // 0x724
+    int mLastCameraPositionValid;   // 0x100C 0: the camera has jumped
+    t4Vector mLastCameraPosition;   // 0x1010
+    float mLastCameraSpeed;         // 0x1020
+    float mNumSplashesToAdd;        // 0x1024 with what is left of one
+    float mLastSnowfallIntensity;   // 0x1028
     char unk_102C[0x4];             // 0x102C tail padding to the 16-byte-aligned size 0x1030
 
     cSplashManager(int bucket, unsigned int viewIndex);
-    virtual ~cSplashManager();   // g++'s own symbol _$_14cSplashManager (the retail label renamed)
-    void AddCrystal(const t2Vector& basePos, int n);
+    virtual ~cSplashManager();
+    void AddCrystal(const t2Vector& basePosition, int numCrystalsInGroup);
+    void AddDrop(const t2Vector& basePosition, const t2Vector& maxSize);
     void AddSplashes();
-    void ReportImpactLocal(t4Vector* impactPos, float speed);
+    static void ReportImpact(float intensity, const t4Vector& position);
+    void ReportImpactLocal(float intensity, const t4Vector& position);
     void ReportSnowfall(float intensity);
     virtual void render();
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
@@ -146,8 +124,6 @@ CHECK_SIZE(cSplashManager, 0x1030);
 RETAIL_VTABLE_ALIAS("_vt$14cSplashManager", "cSplashManager_vtbl")
 
 extern t2Vector kSplashScreenCenter;
-extern t2Vector t2vect_Zero[];
-
-extern "C" void cSplashManager_AddDrop(void* vvsplashManager, t2Vector* basePos, void* maxSize);
+extern t2Vector t2vect_Zero[];        // [0]; unsized, as retail does not address it by $gp
 
 #endif /* VISUALFX_SPLASHFX_H */

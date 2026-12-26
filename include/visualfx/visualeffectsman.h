@@ -2,55 +2,24 @@
 #define VISUALFX_VISUALEFFECTSMAN_H
 #pragma interface
 
-// cVisualEffectsMan: the manager of the screen / world visual effects. It holds one small cVisualEffect object per
-// effect system (render toggles, light glow, plants, depth and height fog, detail textures, screen tint, shadow, snow
-// surface, board trail, flags, power-up / snowfall / splash toggles, tube, path arrow); most of their state is static.
-// An abstract base (update and render are pure virtuals, func_00411530) whose ctor clears the 17 slots, sets default
-// effect texture ids on the graphics manager and makes the object the current manager (gVisualEffectsMan, returned by
-// visualEffectsMan()); commonUpdate copies one camera's render-state values into the effect statics and the graphics
-// manager's per-view arrays. cVisualEffectsMan_construct builds the platform class cPS2VisualEffectsMan, whose ctor
-// allocates the 17 objects (4 bytes each) and whose update / render call each one's slots 2 / 3 (then commonUpdate per
-// camera). cGame::load wraps the result in a cVisualEffectsObjNode (main/gameobjnodes.h).
-// EA's source: d:/ssx/code/source/visualfx/visualeffectsman.cpp (July 2003 preview assert strings). Retail methods:
-// unit visualfx/visualeffectsman (0x002EFF90 visualEffectsMan .. 0x002F00A0 commonUpdate, 0x002F0510 construct),
-// visualfx/all_in_one_visualfx (0x002F8310, the base dtor) and, for cPS2VisualEffectsMan, visualfx/ps2visualeffectsman
-// (0x002F0548 ctor ..
-// 0x002F0CD0 render).
-//
-// Sizes: cVisualEffectsMan 0x48 and cPS2VisualEffectsMan 0x48 (it adds no members): [R] cVisualEffectsMan_construct
-// does cMemMan_alloc(72, "PS2VisualEffectsMan") + cPS2VisualEffectsMan::cPS2VisualEffectsMan; both ctors write
-// 0x0-0x44. On Tour: cVisualEffectsMan 0x48 (the same 17 pointers at 0x0-0x40), cPSPVisualEffectsMan 0x48 (no members).
-// No base class; g++ 2.95 puts the vptr after the class's data: 0x44. Vtables (3 slots: 1 dtor, 2 update, 3 render):
-// cVisualEffectsMan_vtbl 0x00487DA0 (slots 2 / 3 pure), cPS2VisualEffectsMan_vtbl 0x00487D28.
-//
-// Real classes (cPS2VisualEffectsMan : cVisualEffectsMan). cVisualEffectsMan's destructor is inline (the PS2 one
-// inlines it); its out-of-line copy cVisualEffectsMan__cVisualEffectsMan stays a C function. Evidence tags:
-//   [R] retail ctors cVisualEffectsMan::cVisualEffectsMan (clears 0x0-0x40) and cPS2VisualEffectsMan::cPS2VisualEffectsMan
-//       (cMemMan_alloc(4, "<name>") per slot: the tags are On Tour's member names without "m_"), the dtors and the
-//       72-byte allocation;
-//   [P] tools/layout_xlate.py pairs three cPS2VisualEffectsMan methods: 0x0-0x40 preview == retail; no inline
-//       accessors;
-//   [U] how retail code uses the field;
-//   [O] SSX On Tour's DWARF (class cVisualEffectsMan 0x48: m_RenderToggles .. m_PathArrow; cPSPVisualEffectsMan).
+// cVisualEffectsMan and the effects it has. An effect's values are static members, which the debug menus change; for
+// each view commonUpdate fills in what the world painter says about the place (cRenderStateMan). The names are EA's
+// (docs/classes/visualeffectsman.md).
 
 #include "layout.h"
 #include "vtable.h"
+#include "visualfx/renderstateman.h" // eRenderStateQueryId
 #include "bx/memman.h"
 #include "bx/math3d.h"
+#include "render/argb.h"
 
 struct t4Matrix;
-struct tARGB;
 
-// The base of the 17 effect objects: [O] On Tour class cVisualEffect (size 0x4, the vptr only; ~cVisualEffect,
-// update, render). [R] every effect's destructor stores cVisualEffect_vtbl before freeing (render/font.cpp) and the
-// effects are 4-byte allocations holding their own vtable (the cPS2VisualEffectsMan ctor); the manager's dtor, update
-// and render call their slots 1, 2 and 3. The destructor is inline (every effect's destructor inlines it); retail's
-// out-of-line copies cVisualEffect__cVisualEffect and cVisualEffect__cVisualEffect_2 stay C functions.
 struct cVisualEffect {
-    virtual ~cVisualEffect() {}   // 1 [O]; [U] the manager's dtor deletes each effect through it
-    virtual void update();      // 2 [O]; [U] cPS2VisualEffectsMan::update
-    virtual void render();      // 3 [O]; [U] cPS2VisualEffectsMan::render
-    virtual void deferredRender();   // 4 [R] cVisualEffect_vtbl
+    virtual ~cVisualEffect() {}   // 1
+    virtual void update();      // 2
+    virtual void render();      // 3
+    virtual void deferredRender();   // 4
     static void update_2();
     static void render_2();
     static void deferredRender_2();
@@ -59,8 +28,6 @@ struct cVisualEffect {
 CHECK_SIZE(cVisualEffect, 0x4);
 RETAIL_VTABLE_ALIAS("_vt$13cVisualEffect", "cVisualEffect_vtbl")
 
-// The effects ([O] On Tour's classes of these names, 0x4 each: their tweak values are statics; [R] their own vtables
-// cRenderToggles_vtbl .. cTube_vtbl, cDetailSystem::cDetailSystem / cPathArrow::cPathArrow; dtors in render/font.cpp).
 struct cRenderToggles : cVisualEffect {
     virtual ~cRenderToggles();
     virtual void update();   // 2
@@ -277,6 +244,7 @@ struct cDepthFog : cVisualEffect { virtual ~cDepthFog();
     static int m_Exponent __asm__("cDepthFog_m_Exponent");
     static int m_OverrideWP __asm__("cDepthFog_m_OverrideWP");
     static tARGB m_Colour __asm__("cDepthFog_m_Colour");
+    static tARGB& Colour() { return m_Colour; }
 };
 RETAIL_VTABLE_ALIAS("_vt$9cDepthFog", "cDepthFog_vtbl")
 struct cHeightFog : cVisualEffect { virtual ~cHeightFog(); 
@@ -450,7 +418,13 @@ struct cSnowSurface : cVisualEffect { virtual ~cSnowSurface();
     static int m_EnablePatchReflect __asm__("cSnowSurface_m_EnablePatchReflect");
 };
 RETAIL_VTABLE_ALIAS("_vt$12cSnowSurface", "cSnowSurface_vtbl")
-struct cBoardTrail : cVisualEffect { virtual ~cBoardTrail(); 
+struct cBoardTrail : cVisualEffect {
+    virtual ~cBoardTrail();
+    static float& BaseU() { return m_BaseU; }
+    static float& InnerU() { return m_InnerU; }
+    static float& InnerPositionJitter() { return m_InnerPositionJitter; }
+    static float& OuterU() { return m_OuterU; }
+    static int& Texture() { return m_Texture; }
 
     static float m_BaseNormalOffset __asm__("cBoardTrail_m_BaseNormalOffset");
     static float m_BaseU __asm__("cBoardTrail_m_BaseU");
@@ -474,6 +448,7 @@ struct cBoardTrail : cVisualEffect { virtual ~cBoardTrail();
     static int m_NumFadeSegments __asm__("cBoardTrail_m_NumFadeSegments");
     static int m_UseSliceCaps __asm__("cBoardTrail_m_UseSliceCaps");
     static int m_DrawFixupLayer __asm__("cBoardTrail_m_DrawFixupLayer"); // (an { int } to render/ps2graphicsman.cpp)
+    static int m_Texture __asm__("cBoardTrail_m_Texture");
 };
 RETAIL_VTABLE_ALIAS("_vt$11cBoardTrail", "cBoardTrail_vtbl")
 struct cFlags : cVisualEffect { virtual ~cFlags(); 
@@ -501,7 +476,20 @@ struct cPowerUpFXToggles : cVisualEffect { virtual ~cPowerUpFXToggles();
     static int m_UberStateTest __asm__("cPowerUpFXToggles_m_UberStateTest");
 };
 RETAIL_VTABLE_ALIAS("_vt$17cPowerUpFXToggles", "cPowerUpFXToggles_vtbl")
-struct cSnowfallToggles : cVisualEffect { virtual ~cSnowfallToggles(); 
+struct cSnowfallToggles : cVisualEffect {
+    virtual ~cSnowfallToggles();
+    static float& SnowFluffItensity() { return m_SnowFluffItensity; }
+    static float& SnowFluffWindIntensity() { return m_SnowFluffWindIntensity; }
+    static float& SnowGravityMultiplier() { return m_SnowGravityMultiplier; }
+    static float& TestFlakeSize() { return m_TestFlakeSize; }
+    static float& TestSnowFlurries() { return m_TestSnowFlurries; }
+    static float& TestSnowIntensity() { return m_TestSnowIntensity; }
+    static float& TestWindIntensity() { return m_TestWindIntensity; }
+    static float& TestWindRotation() { return m_TestWindRotation; }
+    static int& EnableTest() { return m_EnableTest; }
+    static int& TestAdditive() { return m_TestAdditive[0]; }
+    static tARGB& SnowFlakeColour() { return m_SnowFlakeColour; }
+    static tARGB& SnowFluffColour() { return m_SnowFluffColour; }
 
     static float m_SnowFluffItensity __asm__("cSnowfallToggles_m_SnowFluffItensity");
     static float m_SnowFluffWindIntensity __asm__("cSnowfallToggles_m_SnowFluffWindIntensity");
@@ -517,7 +505,64 @@ struct cSnowfallToggles : cVisualEffect { virtual ~cSnowfallToggles();
     static tARGB m_SnowFluffColour __asm__("cSnowfallToggles_m_SnowFluffColour");
 };
 RETAIL_VTABLE_ALIAS("_vt$16cSnowfallToggles", "cSnowfallToggles_vtbl")
-struct cSplashToggles : cVisualEffect { virtual ~cSplashToggles(); 
+struct cSplashToggles : cVisualEffect {
+    virtual ~cSplashToggles();
+    static tARGB& CrystalTintMax() { return m_CrystalTintMax; }
+    static tARGB& CrystalTintMin() { return m_CrystalTintMin; }
+    static tARGB& DropTintMax() { return m_DropTintMax; }
+    static tARGB& DropTintMin() { return m_DropTintMin; }
+    static float& CrystalGroupSpacingX() { return m_CrystalGroupSpacingX; }
+    static float& CrystalGroupSpacingY() { return m_CrystalGroupSpacingY; }
+    static float& CrystalMaxJiggleTime() { return m_CrystalMaxJiggleTime; }
+    static float& CrystalMaxLifeSpan() { return m_CrystalMaxLifeSpan; }
+    static float& CrystalMaxPushOffSpeed() { return m_CrystalMaxPushOffSpeed; }
+    static float& CrystalMaxRotationChange() { return m_CrystalMaxRotationChange; }
+    static float& CrystalMaxSize() { return m_CrystalMaxSize; }
+    static float& CrystalMaxSizeGrowth() { return m_CrystalMaxSizeGrowth; }
+    static float& CrystalMaxVelocity() { return m_CrystalMaxVelocity; }
+    static float& CrystalMaxVelocityJiggleX() { return m_CrystalMaxVelocityJiggleX; }
+    static float& CrystalMaxVelocityJiggleY() { return m_CrystalMaxVelocityJiggleY; }
+    static float& CrystalMaxWidthHeightDifference() { return m_CrystalMaxWidthHeightDifference; }
+    static float& CrystalMinJiggleTime() { return m_CrystalMinJiggleTime; }
+    static float& CrystalMinLifeSpan() { return m_CrystalMinLifeSpan; }
+    static float& CrystalMinPushOffSpeed() { return m_CrystalMinPushOffSpeed; }
+    static float& CrystalMinSize() { return m_CrystalMinSize; }
+    static float& CrystalMinSizeGrowth() { return m_CrystalMinSizeGrowth; }
+    static float& CrystalMinVelocityJiggleX() { return m_CrystalMinVelocityJiggleX; }
+    static float& CrystalMinVelocityJiggleY() { return m_CrystalMinVelocityJiggleY; }
+    static float& DropMaxLifeSpan() { return m_DropMaxLifeSpan; }
+    static float& DropMaxPushOffSpeed() { return m_DropMaxPushOffSpeed; }
+    static float& DropMaxRotationChange() { return m_DropMaxRotationChange; }
+    static float& DropMaxSize() { return m_DropMaxSize; }
+    static float& DropMaxSizeGrowth() { return m_DropMaxSizeGrowth; }
+    static float& DropMaxVelocity() { return m_DropMaxVelocity; }
+    static float& DropMaxVelocityJiggleX() { return m_DropMaxVelocityJiggleX; }
+    static float& DropMaxVelocityJiggleY() { return m_DropMaxVelocityJiggleY; }
+    static float& DropMaxVelocityUsage() { return m_DropMaxVelocityUsage; }
+    static float& DropMaxWidthHeightDifference() { return m_DropMaxWidthHeightDifference; }
+    static float& DropMinLifeSpan() { return m_DropMinLifeSpan; }
+    static float& DropMinPushOffSpeed() { return m_DropMinPushOffSpeed; }
+    static float& DropMinSize() { return m_DropMinSize; }
+    static float& DropMinSizeGrowth() { return m_DropMinSizeGrowth; }
+    static float& DropMinVelocityJiggleX() { return m_DropMinVelocityJiggleX; }
+    static float& DropMinVelocityJiggleY() { return m_DropMinVelocityJiggleY; }
+    static float& DropMinVelocityUsage() { return m_DropMinVelocityUsage; }
+    static float& FarthestImpactDistance() { return m_FarthestImpactDistance; }
+    static float& ImpactMultiplier() { return m_ImpactMultiplier; }
+    static float& LowestImpactItensity() { return m_LowestImpactItensity; }
+    static float& LowestSnowfallAmount() { return m_LowestSnowfallAmount; }
+    static float& MinVelocityForPushoff() { return m_MinVelocityForPushoff; }
+    static float& MinimumSnowfallForImpacts() { return m_MinimumSnowfallForImpacts; }
+    static float& PercentageIceCrystal() { return m_PercentageIceCrystal; }
+    static float& PercentageIceCrystalSpawnChance() { return m_PercentageIceCrystalSpawnChance; }
+    static float& SnowfallMultiplier() { return m_SnowfallMultiplier; }
+    static int& Enable() { return m_Enable; }
+    static int& IceCrystalMaxGrouping() { return m_IceCrystalMaxGrouping; }
+    static int& IceCrystalMinGrouping() { return m_IceCrystalMinGrouping; }
+    static int& MaxSpawnPerCrystal() { return m_MaxSpawnPerCrystal; }
+    static int& NumDrops() { return m_NumDrops; }
+    static int& NumIceCrystals() { return m_NumIceCrystals; }
+    static int& Render() { return m_Render; }
 
     static tARGB m_CrystalTintMax __asm__("cSplashToggles_m_CrystalTintMax");
     static tARGB m_CrystalTintMin __asm__("cSplashToggles_m_CrystalTintMin");
@@ -577,8 +622,6 @@ struct cSplashToggles : cVisualEffect { virtual ~cSplashToggles();
     static int m_Render __asm__("cSplashToggles_m_Render");
 };
 RETAIL_VTABLE_ALIAS("_vt$14cSplashToggles", "cSplashToggles_vtbl")
-// cTube's constructor and destructor are inline ([R] the PS2 manager's ctor and cSimpleTube's ctor / dtor inline
-// them); their out-of-line copies cTube_cTube and _$_5cTube stay C functions.
 struct cTube : cVisualEffect {
     cTube() {}
     virtual ~cTube() {}
@@ -626,31 +669,29 @@ struct cPathArrow : cVisualEffect {
 RETAIL_VTABLE_ALIAS("_vt$10cPathArrow", "cPathArrow_vtbl")
 
 struct cVisualEffectsMan {
-    cRenderToggles* m_RenderToggles;        // 0x00 [O]; [R] ctor 0; PS2 ctor "RenderToggles" (cRenderToggles_vtbl)
-    cVisualEffectsTest* m_VisualEffectsTest; // 0x04 [O]; [R] ctor 0; PS2 ctor "VisualEffectsTest" (cVisualEffectsTest_vtbl)
-    cLightGlow* m_LightGlow;                // 0x08 [O]; [R] ctor 0; PS2 ctor "LightGlow" (cLightGlow_vtbl)
-    cPlants* m_Plants;                      // 0x0C [O]; [R] ctor 0; PS2 ctor "Plants" (cPlants_vtbl)
-    cDepthFog* m_DepthFog;                  // 0x10 [O]; [R] ctor 0; PS2 ctor "DepthFog" (cDepthFog_vtbl)
-    cHeightFog* m_HeightFog;                // 0x14 [O]; [R] ctor 0; PS2 ctor "HeightFog" (cHeightFog_vtbl)
-    cDetailSystem* m_DetailSystem;          // 0x18 [O]; [R] ctor 0; PS2 ctor "DetailSystem" (cDetailSystem::cDetailSystem)
-    cScreenTint* m_ScreenTint;              // 0x1C [O]; [R] ctor 0; PS2 ctor "ScreenTint" (cScreenTint_vtbl)
-    cShadow* m_Shadow;                      // 0x20 [O]; [R] ctor 0; PS2 ctor "Shadow" (cShadow_vtbl)
-    cSnowSurface* m_SnowSurface;            // 0x24 [O]; [R] ctor 0; PS2 ctor "SnowSurface" (cSnowSurface_vtbl)
-    cBoardTrail* m_BoardTrail;              // 0x28 [O]; [R] ctor 0; PS2 ctor "BoardTrail" (cBoardTrail_vtbl)
-    cFlags* m_Flags;                        // 0x2C [O]; [R] ctor 0; PS2 ctor "Flags" (cFlags_vtbl)
-    cPowerUpFXToggles* m_PowerUpFXToggles;  // 0x30 [O]; [R] ctor 0; PS2 ctor "PowerUpFXToggles" (cPowerUpFXToggles_vtbl)
-    cSnowfallToggles* m_SnowfallToggles;    // 0x34 [O]; [R] ctor 0; PS2 ctor "SnowfallToggles" (cSnowfallToggles_vtbl)
-    cSplashToggles* m_SplashToggles;        // 0x38 [O]; [R] ctor 0; PS2 ctor "SplashToggles" (cSplashToggles_vtbl)
-    cTube* m_Tube;                          // 0x3C [O]; [R] ctor 0; PS2 ctor "Tube" (cTube_vtbl)
-    cPathArrow* m_PathArrow;                // 0x40 [O]; [R] ctor 0; PS2 ctor "PathArrow" (cPathArrow::cPathArrow)
-    //   the vptr 0x44 [R] cVisualEffectsMan_vtbl (ctor and dtor); [U] cVisualEffectsObjNode calls slots 1-3
+    cRenderToggles* m_RenderToggles;        // 0x00
+    cVisualEffectsTest* m_VisualEffectsTest; // 0x04
+    cLightGlow* m_LightGlow;                // 0x08
+    cPlants* m_Plants;                      // 0x0C
+    cDepthFog* m_DepthFog;                  // 0x10
+    cHeightFog* m_HeightFog;                // 0x14
+    cDetailSystem* m_DetailSystem;          // 0x18
+    cScreenTint* m_ScreenTint;              // 0x1C
+    cShadow* m_Shadow;                      // 0x20
+    cSnowSurface* m_SnowSurface;            // 0x24
+    cBoardTrail* m_BoardTrail;              // 0x28
+    cFlags* m_Flags;                        // 0x2C
+    cPowerUpFXToggles* m_PowerUpFXToggles;  // 0x30
+    cSnowfallToggles* m_SnowfallToggles;    // 0x34
+    cSplashToggles* m_SplashToggles;        // 0x38
+    cTube* m_Tube;                          // 0x3C
+    cPathArrow* m_PathArrow;                // 0x40
 
-    // Methods bound to their retail symbols by asm labels; the virtuals in cVisualEffectsMan_vtbl's slot order.
     cVisualEffectsMan();
     virtual ~cVisualEffectsMan() {}         // 1
     virtual void update() = 0;              // 2
     virtual void render() = 0;              // 3
-    void commonUpdate(int i) __asm__("cVisualEffectsMan_commonUpdate");
+    void commonUpdate(eRenderStateQueryId i);
 };
 
 CHECK_OFFSET(cVisualEffectsMan, m_RenderToggles, 0x00);
@@ -673,20 +714,15 @@ CHECK_OFFSET(cVisualEffectsMan, m_PathArrow, 0x40);
 CHECK_SIZE(cVisualEffectsMan, 0x48);
 RETAIL_VTABLE_ALIAS("_vt$17cVisualEffectsMan", "cVisualEffectsMan_vtbl")
 
-// cPS2VisualEffectsMan: the PS2 platform class (On Tour's PSP twin is cPSPVisualEffectsMan); adds no members. [U] its
-// dtor deletes all 17 objects through their slot 1, update calls each one's slot 2 then commonUpdate per camera, render
-// each one's slot 3 (all 17 read; preview == retail per tools/layout_xlate.py).
+// cPS2VisualEffectsMan: the PS2 platform class; adds no members.
 struct cPS2VisualEffectsMan : cVisualEffectsMan {
-    // cVisualEffectsMan: the vptr 0x44 [R] cPS2VisualEffectsMan_vtbl (ctor; dtor, which then stores
-    //   cVisualEffectsMan_vtbl); the ctor allocates the 17 effects ([R] the tags are the member names)
 
-    // Methods bound to their retail symbols by asm labels.
     cPS2VisualEffectsMan();
-    virtual ~cPS2VisualEffectsMan();        // 1 (_$_20cPS2VisualEffectsMan)
+    virtual ~cPS2VisualEffectsMan();
     virtual void update();   // 2
     virtual void render();   // 3
 
-    static int viewQueryIds __asm__("cPS2VisualEffectsMan_viewQueryIds");
+    static eRenderStateQueryId viewQueryIds[2] __asm__("cPS2VisualEffectsMan_viewQueryIds");      // by view
 };
 
 CHECK_SIZE(cPS2VisualEffectsMan, 0x48);
@@ -699,5 +735,6 @@ extern void* cVisualEffectsMan_vtbl[];
 extern "C" t4Matrix* cPlants_getDeformationMatrix(float* pos);
 struct cVisualEffectsMan;
 extern "C" cVisualEffectsMan* cVisualEffectsMan_construct();
+extern cVisualEffectsMan* gVisualEffectsMan;      // the one there is
 
 #endif /* VISUALFX_VISUALEFFECTSMAN_H */

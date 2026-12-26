@@ -314,7 +314,7 @@ visualfx/ps2lensfx.cpp
 visualfx/angerfx.cpp
 visualfx/sunfx.cpp
 visualfx/crowdrender2d.cpp
-visualfx/crowdrender2d.h
+visualfx/crowdanim2d.h
 visualfx/playerindicatorfx.cpp
 visualfx/snowfall.cpp
 visualfx/transitionman.cpp

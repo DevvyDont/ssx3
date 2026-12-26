@@ -1,4 +1,5 @@
 #include "common.h"
+#include "animation/animmodel.h"
 #include "animation/rideranimbase.h"
 #include "bx/bxutil.h"
 #include "eefpu.h"
@@ -665,13 +666,12 @@ void cRiderAnimBase::expireAnimation()
 INCLUDE_ASM("animation/rideranimbase", setupAnimation__14cRiderAnimBasei);
 #ifdef SKIP_ASM
 extern "C" int getAnimBlendFrames__14cAnimSequencerP15tAnimBlendFrame(void* seq, tAnimBlendFrame* out, int max);
-extern "C" void func_0030F2B0(void* model, int count, tAnimBlendFrame* states, int a3);
 
 /**
  * Blends the rider's model pose from the frames of all playing sequences.
  *
  * Fills a 64-entry frame array from each of the 6 sequencers (cAnimSequencer::getAnimBlendFrames, getAnimBlendFrames) and hands it to
- * func_0030F2B0 (On Tour cAnimModel::blend) on the model at +0x54.
+ * cAnimModel::blend on the model at +0x54.
  *
  * @param animMinParts  On Tour animMinParts: blend only the minimum parts
  */
@@ -683,7 +683,7 @@ void cRiderAnimBase::setupAnimation(int animMinParts)
     {
         n += getAnimBlendFrames__14cAnimSequencerP15tAnimBlendFrame(&Sequencer[i], &states[n], 0x40 - n);
     }
-    func_0030F2B0(AnimModel, n, states, animMinParts);
+    AnimModel->blend(n, states, animMinParts);
 }
 #endif
 

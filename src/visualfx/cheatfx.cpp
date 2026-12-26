@@ -1,36 +1,19 @@
 #include "common.h"
-#include "vu0.h"
-#include "render/particle.h"
-#include "visualfx/attachedemitterfx.h"
 #include "ai/rider.h"
-#include "worldpainter/worldpainterquery.h"
-#include "visualfx/snowfall.h"
-#include "visualfx/visualeffectsman.h"
-#include "visualfx/transitionobj.h"
-#include "visualfx/aivisualeffectsman.h"
-#include "visualfx/lensfx.h"
-#include "visualfx/avalanche.h"
-#include "visualfx/cutscenetransitionman.h"
-#include "replay/replay.h"
-#include "visualfx/transitionman.h"
-#include "visualfx/fog.h"
 #include "ai/riderhandler.h"
-#include "be/beintnetwork.h"
-#include "main/ssxapp.h"
 #include "be/be.h"
+#include "be/beinterface.h"
+#include "be/beintnetwork.h"
 #include "bx/mathconst.h"
-#include "bx/memory.h"
 #include "libc.h"
-#include "visualfx/splashfx.h"
+#include "main/ssxapp.h"
+#include "replay/replay.h"
 
+// The cheat that keeps a rider at the highest uber level: nine counts of boost presses, each ended by a jump
+// (m_cheatStateEnterCounts). A handplant starts again after a mistake.
 //100%
 INCLUDE_ASM("visualfx/cheatfx", __8cCheatFXi);
 #ifdef SKIP_ASM
-/**
- * Constructs a rider's cheat-code tracker (cRider is its virtual base); the cheat state starts cleared.
- *
- * In a complete object the cRider virtual base (at +0x10) is built first.
- */
 cCheatFX::cCheatFX()
 {
     resetStates();
@@ -40,77 +23,48 @@ cCheatFX::cCheatFX()
 //100%
 INCLUDE_ASM("visualfx/cheatfx", _$_8cCheatFX);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-
-/**
- * Destroys a rider's cheat-code tracker: restores its vtables, then destroys the virtual cRider base when in
- * charge.
- */
 cCheatFX::~cCheatFX()
 {
 }
-
 #endif
 
 //100%
 INCLUDE_ASM("visualfx/cheatfx", reset__8cCheatFX);
 #ifdef SKIP_ASM
-/**
- * Does nothing (an empty reset).
- */
 void cCheatFX::reset()
 {
 }
 #endif
 
-
 //100%
 INCLUDE_ASM("visualfx/cheatfx", resetStates__8cCheatFX);
 #ifdef SKIP_ASM
-/**
- * Clears the cheat state (state, step, count and input bits).
- *
- * @return the cleared state's address (the memset result; On Tour's version returns nothing)
- */
-void* cCheatFX::resetStates()
+void cCheatFX::resetStates()
 {
-    return memset((&m_cheatState.m_state), 0, 4);
+    memset(&m_cheatState, 0, sizeof(m_cheatState));
 }
 #endif
 
 //100%
 INCLUDE_ASM("visualfx/cheatfx", update__8cCheatFX);
 #ifdef SKIP_ASM
-// PORT: called for effect only; bound by asm label so the call has no value
-void cCheatFX_resetStates_v(void* self) __asm__("resetStates__8cCheatFX");
-extern "C" void updateState__8cCheatFX(cCheatFX* self);
-
-
-/**
- * Runs the rider's cheat for a tick: reads the entered inputs and, while the cheat is on, applies its rider
- * overrides.
- *
- * The cheat is forced off in network games (state reset to kCheat_Entering). While kCheat_On, the rider is held at
- * uber level eUS_UltraUber with full boost and its speed is pulled toward a set maximum and steered toward its facing
- * direction. The closing test (x < 0 and x >= 0) can never be true, so the velocity reset after it is dead code.
- */
 void cCheatFX::update()
 {
-    if (isComputer() != 0) {
+    if (isComputer()) {
         return;
     }
-    if (cCheatFX::m_resetStates >= 2) {
-        cCheatFX_resetStates_v(this);
-        cCheatFX::m_resetStates--;
+    if (m_resetStates >= 2) {
+        resetStates();
+        m_resetStates--;
     }
     updateState();
-    SSXApp->BE->getInterface(7);
-    if (cBENetworkInterface_networkOpt.bIsNetworkGame != 0) {
-        m_cheatState.m_state = 0;
+    SSXApp->BE->getInterface(kInt_Network);
+    if (cBENetworkInterface_networkOpt.bIsNetworkGame) {
+        m_cheatState.m_state = tCheatState::kCheat_Entering;
     }
     if (m_cheatState.m_state == tCheatState::kCheat_On) {
         mUberLevel = eUS_UltraUber;
-        mAllowNaturalAir = (m_cheatState.m_misc >> 1) & 1;
+        mAllowNaturalAir = (m_cheatState.m_misc >> 1) & 1;      // kCheatBit_NaturalAir
         BoostPowerBar = 1.0f;
         mUberTimer = 60.0f;
         mPowerUpTrickTimer = 60.0f;
@@ -128,34 +82,32 @@ void cCheatFX::update()
         mPowerUpBoostTimer = 0.0f;
         mBoostMode = 1;
     }
-    cRider* curRider = this;
-    if (curRider->mUberLevel != eUS_UltraUber) {
+    if (mUberLevel != eUS_UltraUber) {
         return;
     }
-    if (!(0.0f < curRider->mBoostStrength)) {
+    if (!(0.0f < mBoostStrength)) {
         return;
     }
-    float len = Vec4Length(curRider->mVelocity);
-    if (len < curRider->mBoostMaxSpeed && len != 0.0f) {
-        curRider->mVelocity = Vec4Normalize(curRider->mVelocity);
-        mVelocity *= mBoostMaxSpeed * mCheatSpeedLerp + len * (1.0f - mCheatSpeedLerp);
-        len = Vec4Length(mVelocity);
+    // Pulls the speed up to the boost's highest, and the way the rider goes round to the way the board points.
+    float speed = Vec4Length(mVelocity);
+    if (speed < mBoostMaxSpeed && speed != 0.0f) {
+        mVelocity = Vec4Normalize(mVelocity);
+        mVelocity *= mBoostMaxSpeed * mCheatSpeedLerp + speed * (1.0f - mCheatSpeedLerp);
+        speed = Vec4Length(mVelocity);
     }
-    curRider = this;
-    if (curRider->mCheatSteerAlign == 0.0f) {
+    if (mCheatSteerAlign == 0.0f) {
         return;
     }
-    if (!(0.001f < Vec4Length(curRider->mGroundForward))) {
+    if (!(0.001f < Vec4Length(mGroundForward))) {
         return;
     }
-    if (!(0.0001f < Vec4Length(curRider->mVelocity))) {
+    if (!(0.0001f < Vec4Length(mVelocity))) {
         return;
     }
-    curRider->mVelocity = Vec4Normalize(curRider->mGroundForward) * (len * mCheatSteerAlign)
-            + Vec4Normalize(mVelocity) * (len * (1.0f - mCheatSteerAlign));
-    curRider = this;
-    if (curRider->mVelocity.x < 0.0f && curRider->mVelocity.x >= 0.0f) {
-        curRider->mVelocity = t4vect_Origin;
+    mVelocity = Vec4Normalize(mGroundForward) * (speed * mCheatSteerAlign)
+        + Vec4Normalize(mVelocity) * (speed * (1.0f - mCheatSteerAlign));
+    if (mVelocity.x < 0.0f && mVelocity.x >= 0.0f) {        // never
+        mVelocity = t4vect_Origin;
     }
 }
 #endif
@@ -163,9 +115,6 @@ void cCheatFX::update()
 //100%
 INCLUDE_ASM("visualfx/cheatfx", render__8cCheatFX);
 #ifdef SKIP_ASM
-/**
- * Does nothing (an empty render).
- */
 void cCheatFX::render()
 {
 }
@@ -174,32 +123,18 @@ void cCheatFX::render()
 //100%
 INCLUDE_ASM("visualfx/cheatfx", updateState__8cCheatFX);
 #ifdef SKIP_ASM
-extern "C" void clearInput__8cCheatFX(cCheatFX* self);
-extern "C" int getInput__8cCheatFX(cCheatFX* self);
-
-/**
- * Advances a cheat effect's code state machine (m_cheatState) by this frame's cheat input, then clears the input.
- *
- * The input is cCheatFX::getInput's bits kCheatBit_Boost, kCheatBit_Jump and kCheatBit_Handplant (0x10, 0x20, 0x40) of
- * m_misc (set by cCheatFX::setCheatInput), cleared by cCheatFX::clearInput. With no input it clears the held bit 0 of
- * m_misc; while bit 0 is set further input is ignored, so each press counts once. kCheat_Failed (-1): a handplant
- * starts the code again (state, index, count and misc 0). kCheat_Entering (0): a boost counts up m_count; a jump
- * compares m_count with cCheatFX::m_cheatStateEnterCounts[m_index] and either advances m_index (after kCheatCodeSteps
- * steps, kCheat_On) or drops to kCheat_Failed. kCheat_On (1): a jump and a handplant together set
- * cCheatFX::m_resetStates to 8; otherwise a handplant toggles bit 1 of m_misc. cCheatFX::update calls it.
- */
 void cCheatFX::updateState()
 {
     int cheatInput = getInput();
     clearInput();
     if (cheatInput == 0) {
-        m_cheatState.m_misc &= ~1;
+        m_cheatState.m_misc &= ~kCheatBit_Held;
         return;
     }
-    if (m_cheatState.m_misc & 1) {
+    if (m_cheatState.m_misc & kCheatBit_Held) {
         return;
     }
-    m_cheatState.m_misc |= 1;
+    m_cheatState.m_misc |= kCheatBit_Held;
     switch (m_cheatState.m_state) {
     case tCheatState::kCheat_Failed:
         if (cheatInput & kCheatBit_Handplant) {
@@ -213,7 +148,7 @@ void cCheatFX::updateState()
         if (cheatInput & kCheatBit_Boost) {
             m_cheatState.m_count++;
         } else if (cheatInput & kCheatBit_Jump) {
-            if (m_cheatState.m_count == cCheatFX::m_cheatStateEnterCounts[(signed char)m_cheatState.m_index]) {
+            if (m_cheatState.m_count == m_cheatStateEnterCounts[(signed char)m_cheatState.m_index]) {
                 m_cheatState.m_count = 0;
                 m_cheatState.m_index++;
                 if (m_cheatState.m_index == tCheatState::kCheatCodeSteps) {
@@ -228,9 +163,9 @@ void cCheatFX::updateState()
         break;
     case tCheatState::kCheat_On:
         if (cheatInput == (kCheatBit_Jump | kCheatBit_Handplant)) {
-            cCheatFX::m_resetStates = 8;
+            m_resetStates = 8;
         } else if (cheatInput & kCheatBit_Handplant) {
-            m_cheatState.m_misc ^= 2;
+            m_cheatState.m_misc ^= kCheatBit_NaturalAir;
         }
         break;
     }
@@ -240,47 +175,27 @@ void cCheatFX::updateState()
 //100%
 INCLUDE_ASM("visualfx/cheatfx", writeToReplayFrame__8cCheatFXP15cReplayFramePtr);
 #ifdef SKIP_ASM
-/**
- * Writes the cheat state (4 bytes) to a replay frame.
- *
- * @param stream  the replay frame (On Tour cReplayFramePtr* data)
- */
 void cCheatFX::writeToReplayFrame(cReplayFramePtr* stream)
 {
-    stream->write((char*)&m_cheatState, 4);
+    stream->write((char*)&m_cheatState, sizeof(m_cheatState));
 }
 #endif
 
 //100%
 INCLUDE_ASM("visualfx/cheatfx", readFromReplayFrame__8cCheatFXP15cReplayFramePtr);
 #ifdef SKIP_ASM
-/**
- * Reads the cheat state (4 bytes) back from a replay frame.
- *
- * @param stream  the replay frame (On Tour cReplayFramePtr* data)
- */
 void cCheatFX::readFromReplayFrame(cReplayFramePtr* stream)
 {
-    stream->read((char*)&m_cheatState, 4);
+    stream->read((char*)&m_cheatState, sizeof(m_cheatState));
 }
 #endif
 
 //100%
 INCLUDE_ASM("visualfx/cheatfx", setCheatInput__8cCheatFXi);
 #ifdef SKIP_ASM
-/**
- * Records one of the three cheat-sequence inputs (bits kCheatBit_Boost, kCheatBit_Jump, kCheatBit_Handplant of
- * m_misc) for the next update.
- *
- * The rider code sends them: kCheatInput_Boost on a boost press, kCheatInput_Jump on a jump press,
- * kCheatInput_Handplant from the handplant check. kCheatCodeSteps (9) counted steps that match
- * cCheatFX::m_cheatStateEnterCounts turn the cheat on.
- *
- * @param type  the input, an eCheatInput (On Tour flag)
- */
-void cCheatFX::setCheatInput(int type)
+void cCheatFX::setCheatInput(int flag)
 {
-    switch (type) {
+    switch (flag) {
     case kCheatInput_Boost:
         m_cheatState.m_misc |= kCheatBit_Boost;
         break;
@@ -297,44 +212,24 @@ void cCheatFX::setCheatInput(int type)
 //100%
 INCLUDE_ASM("visualfx/cheatfx", clearInput__8cCheatFX);
 #ifdef SKIP_ASM
-/**
- * Clears a cheat effect's pending cheat input (bits 0x10, 0x20, 0x40 of m_cheatState.m_misc).
- *
- * cCheatFX::updateState calls it after reading the input.
- */
 void cCheatFX::clearInput()
 {
-    unsigned char* flagByte = &m_cheatState.m_misc;
-    *flagByte &= 0x8f;
+    m_cheatState.m_misc &= ~kCheatBit_Inputs;
 }
 #endif
 
 //100%
 INCLUDE_ASM("visualfx/cheatfx", getInput__8cCheatFX);
 #ifdef SKIP_ASM
-/**
- * Returns a cheat effect's pending cheat input: bits 0x10, 0x20 and 0x40 of m_cheatState.m_misc.
- *
- * cCheatFX::updateState reads it.
- *
- * @return the input bits
- */
 int cCheatFX::getInput()
 {
-    return m_cheatState.m_misc & 0x70;
+    return m_cheatState.m_misc & kCheatBit_Inputs;
 }
 #endif
 
 //100%
 INCLUDE_ASM("visualfx/cheatfx", func_002F6B48);
 #ifdef SKIP_ASM
-/**
- * Returns @p self unchanged.
- *
- * The definition is variadic, so it first spills the argument registers. Nothing in the retail code references it.
- *
- * @return @p self
- */
 extern "C" void* func_002F6B48(void* self, ...)
 {
     return self;

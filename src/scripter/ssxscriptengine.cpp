@@ -1177,13 +1177,13 @@ cTransitionObj* cSSXScriptEngine::MakeTransitionObject(int transitionType, int t
     case keScriptTransition_Fade:
         return new cFade_TObj(colour);
     case keScriptTransition_WipeLeft:
-        return new cWipe_TObj(colour, -1, 0);
+        return new cWipe_TObj(colour, kHTransitionLeft, kVTransitionNone);
     case keScriptTransition_WipeRight:
-        return new cWipe_TObj(colour, 1, 0);
+        return new cWipe_TObj(colour, kHTransitionRight, kVTransitionNone);
     case keScriptTransition_WipeUp:
-        return new cWipe_TObj(colour, 0, -1);
+        return new cWipe_TObj(colour, kHTransitionNone, kVTransitionUp);
     case keScriptTransition_WipeDown:
-        return new cWipe_TObj(colour, 0, 1);
+        return new cWipe_TObj(colour, kHTransitionNone, kVTransitionDown);
     case keScriptTransition_WipeCircle:
         return new cCircle_TObj(colour);
     case keScriptTransition_CrossFade:

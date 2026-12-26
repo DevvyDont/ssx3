@@ -10,12 +10,12 @@
 #include "placementnew.h"
 #include "bx/memory.h"
 #include "ealib/mem.h"
+#include "mem/memfill.h"
 #include "ealib/threads.h"
 #include "fe/ovstate.h"
 #include "input/inputmap.h"
 #include "libc.h"
 
-extern "C" void* MEM_fill(void* dst, int value, int size);
 
 //100%
 INCLUDE_ASM("mem/memstd", MEM_initblock);
@@ -68,7 +68,6 @@ INCLUDE_ASM("mem/memstd", MEMCLASS_create);
 // PORT: debugmenu defines MEM_initblock with a short flags parameter; this caller passes the int unconverted.
 extern "C" void* MEM_initblock_2(void* self, const char* name, int size, int hdr, int flags, void* prev, void* next)
     __asm__("MEM_initblock");
-extern "C" void* MEM_fill(void* dst, int value, int size);
 extern char str_pct_s_LOW[];
 extern char str_pct_s_HIGH[];
 

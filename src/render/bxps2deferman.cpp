@@ -238,7 +238,7 @@ void cPS2DeferManager::buildDmaChains(ulong** draws, ulong** drawsOver, ulong** 
     cPS2GraphicsMan* gfx = cGraphicsMan_TheGraphicsMan;
     cTextureMan* texMan = gfx->mTexMan;
     texMan->resetBoundTextures();
-    vramHeap_moveLinksToScratchpad(texMan->mMainHeap);
+    texMan->mMainHeap.moveBlocksToScratchpad();
 
     if (mNumSortItems != 0) {
         int position = 0;
@@ -342,7 +342,7 @@ void cPS2DeferManager::buildDmaChains(ulong** draws, ulong** drawsOver, ulong** 
 #else
     PlatSyncMemory();
 #endif /* EE_INLINE_ASM */
-    vramHeap_moveLinksFromScratchpad(texMan->mMainHeap);
+    texMan->mMainHeap.moveBlocksFromScratchpad();
     spr->setLayout(oldLayout);
 }
 #endif

@@ -297,7 +297,7 @@ void cWipeoutMotion::updateBoardSphereTree()
 {
     t4Vector sphCen[4];
     tBoardSphereRadii sphRad = kBoardSphereRadii;
-    const sAnimModelBone& boardPose = mAnimModel->bones[mBoneBoardChild];
+    const sAnimModelBone& boardPose = mAnimModel->SkelPoses[mBoneBoardChild];
     const t4Vector& boardCen = boardPose.pos;
     float myScale = mAnimModel->ScaleVect.x;
     t4Vector boardLen = xAxis(boardPose.rot) * myScale;

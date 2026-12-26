@@ -378,7 +378,7 @@ void cRider::parsePartsFromBuf(void* pData)
             if (partName != 0) {
                 char* part = archive.getModelPart(partName);
                 if (part != 0)
-                    mAnimModel->addModelPartLOD(lod, part, 0);
+                    mAnimModel->addModelPartLOD(lod, (tMdfModelHeader*)part, 0);
             }
         }
     }
@@ -1089,10 +1089,10 @@ void cRider::updateSkeleton()
     if (getControlState() != CS_Void && KneeOffset.cur != 0.0f)
         roots[0].translate(t4vect_ZAxis * KneeOffset.cur);
     if (mUseRootPoseOverride) {
-        mAnimModel->localPos[mBoneBoardRoot] = t4vect_Origin;
-        mAnimModel->localRot[mBoneBoardRoot] = tquat_Identity;
-        mAnimModel->localPos[mBoneBoardChild] = t4vect_Origin;
-        mAnimModel->localRot[mBoneBoardChild] = tquat_Identity;
+        mAnimModel->BoneOffset[mBoneBoardRoot] = t4vect_Origin;
+        mAnimModel->BoneQuaternion[mBoneBoardRoot] = tquat_Identity;
+        mAnimModel->BoneOffset[mBoneBoardChild] = t4vect_Origin;
+        mAnimModel->BoneQuaternion[mBoneBoardChild] = tquat_Identity;
         roots[1] = getBoardOrientation();
     }
     mAnimModel->transform(roots);
@@ -1277,7 +1277,7 @@ INCLUDE_ASM("ai/rider", getHipPosition__C6cRider);
 #ifdef SKIP_ASM
 t4Vector cRider::getHipPosition() const
 {
-    return mAnimModel->bones[mBoneHips].pos;
+    return mAnimModel->SkelPoses[mBoneHips].pos;
 }
 #endif
 
@@ -1286,7 +1286,7 @@ INCLUDE_ASM("ai/rider", getHeadPosition__C6cRider);
 #ifdef SKIP_ASM
 t4Vector cRider::getHeadPosition() const
 {
-    return mAnimModel->bones[mBoneHead].pos;
+    return mAnimModel->SkelPoses[mBoneHead].pos;
 }
 #endif
 
@@ -1547,7 +1547,7 @@ void cRider::updateSplit1()
     if (mIsInNIS) {
         t4Vector* riderPos = &mPosition;
         if (mNISShowBoardVisualFX)
-            riderPos = &mAnimModel->bones[mBoneBoardRoot].pos;
+            riderPos = &mAnimModel->SkelPoses[mBoneBoardRoot].pos;
         SetNISGroundVectors(riderPos);
     }
     mModelOffset = t4vect_Zero;
@@ -1668,7 +1668,7 @@ void cRider::updateSplit8()
 {
     mRiderHandler->resolveMotion();
     if (isModelMoved(this, t4vect_Zero))
-        mAnimModel->applyOffset(&mModelOffset);
+        mAnimModel->applyOffset(mModelOffset);
 }
 #endif
 
@@ -1715,7 +1715,7 @@ void cRider::updateSplit11()
     if (mGroundPolyId != tResourceID::Invalid())
         mGroundMaterial = SSXApp->Game->SectionMan->getBESectionIDFromWorldSectionID(
                 mGroundPolyId.m_bfRID.m_uiSectionID);
-    cRenderStateMan_update(getAIIndex(), mGroundContactPoint.x, mGroundContactPoint.y, -99999.0f);
+    cRenderStateMan::update((eRenderStateQueryId)getAIIndex(), mGroundContactPoint.x, mGroundContactPoint.y, -99999.0f);
     cPlayerLights* lights = mRiderHandler;
     lights->Clear();
 }
@@ -2668,7 +2668,7 @@ void cRider::DoInSeqAnimUpdate(tSSXFrameActor* pFrameInfo, float currFrame, floa
     getOrientation().Q = deltaRot * getOrientation().Q;
     updateOrientationImplicit();
 
-    t4Vector* boardPos = &mAnimModel->bones[mBoneBoardRoot].pos;
+    t4Vector* boardPos = &mAnimModel->SkelPoses[mBoneBoardRoot].pos;
     t4Vector prevBoardPos = *boardPos;
     updateAnimation(frameDelta);
     updateSkeleton();

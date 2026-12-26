@@ -1,6 +1,6 @@
 // pc/tracks/sun.cpp: the sun and its lens flares on imported tracks (round SUN; docs/tracks/SUN.md). Host build only.
 //
-// SSX 3 draws one sun per view (cSunHalo, visualfx/lensfx): cSunHalo_Process places it from the world painter's sun
+// SSX 3 draws one sun per view (cSunHalo, visualfx/lensfx): cSunHalo::Process places it from the world painter's sun
 // record of render state 6 (7 for the second view) and draws nothing, samples no depth and lights no flare when the
 // record's SunType is -1; cSunHalo::Render takes its colour, intensity (the sprite's alpha), radius and texture from
 // the record and cSunHalo::RenderLens scales the flares by its LensIntensity. SSX 3's courses paint the record per
@@ -15,7 +15,7 @@
 //    boards and the converter's version stay as they are);
 //  - neither: SSX 3's defaults (the record left alone).
 // It is read when a world is picked (PcTracksSunLoad, from PcTracksSkyLoad: the three load paths) and written into
-// render states 6 and 7's sun record by hook track_sun at the top of cSunHalo_Process, each frame and view, after the
+// render states 6 and 7's sun record by hook track_sun at the top of cSunHalo::Process, each frame and view, after the
 // frame's queries reset the record (cRenderStateMan::update runs the queries in the game's update, the sun in its
 // render). Presentation only: only cSunHalo reads the record; the record is outside the state hash and the replay
 // (cRenderStateMan's replay frames carry the weather query alone); a re-simulated frame draws nothing.
@@ -319,7 +319,7 @@ void Look(int argc, char** argv)
         PlatConsolePrint("sun look: no game camera (a race or a free ride, one view)");
         return;
     }
-    float yaw = 107.0f, pitch = 16.0f;              // cSunHalo_Process's default direction
+    float yaw = 107.0f, pitch = 16.0f;              // cSunHalo::Process's default direction
     if (argc > 3) {
         yaw = Arg(argv[2]), pitch = Arg(argv[3]);
     } else if (const tWPInGameData_Sun* r = Record(kFirstRow)) {
@@ -368,7 +368,7 @@ extern "C" void PcTracksSunLoad(const char* world)
 }
 
 /**
- * Hook track_sun (cSunHalo_Process, at its top; per view and frame): while a track holds location 22 and has a sun
+ * Hook track_sun (cSunHalo::Process, at its top; per view and frame): while a track holds location 22 and has a sun
  * setting, render states 6 and 7's sun record gets it (the frame's queries left SSX 3's defaults there).
  * @param sun   the view's sun (unused)
  * @param view  the view (unused: both rows are written)

@@ -17,7 +17,7 @@
 //    the sprite's alpha scale; additive, no depth test or write (0x1eab90).
 // The port runs this on SSX 3's own lens machinery: the light halos' draw state (cLensFxMan::beginDrawFrame, the
 // sampled halo's bits of cLightHalo::Render), their depth reads (cLensFxMan::sampleZBuffer: the renderer's depth
-// sample, a frame or more late; the last answer is kept meanwhile, as cLensFxMan_SampleLens does) and its sprites
+// sample, a frame or more late; the last answer is kept meanwhile, as cLensFxMan::SampleLens does) and its sprites
 // (DrawSprite / DrawRotatedSprite in the view: re-projected between ticks at an uncapped frame rate). It is drawn from
 // hook track_lens_render (cGame::render, after SSX 3's light halos, per view).
 // Presentation only: host memory, nothing read back by the game, no random numbers.

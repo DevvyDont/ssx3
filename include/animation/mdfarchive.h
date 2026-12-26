@@ -33,7 +33,7 @@ CHECK_SIZE(tMdfArchive, 0xC);
 // One model part's header in an MDF archive (On Tour struct tMdfModelHeader : tMsfModelHeader, 0x50 there; 0x60 here).
 // cMdfArchive::ModelHeaders points at an array of them. [U] cMdfArchive::getModelPartByIndex copies the 0x60-byte
 // header of part i (stride 0x60), tags the copy "MdfModel <mName>" and unpacks mDataSize bytes from Data + mDataOffset
-// behind it (view sMdfPart_00314CB0); cAnimModel_addModelPartLOD takes the bone and hot-spot tables at data +
+// behind it (view sMdfPart_00314CB0); cAnimModel::addModelPartLOD takes the bone and hot-spot tables at data +
 // mOffsetBones / mOffsetHotSpots. Retail agrees with On Tour through 0x1C; its counts sit 8 bytes later than On Tour's
 // (numBones at 0x4A, not 0x42), so the rest is not placed. [Staged by views2 group A.]
 struct tMdfBlendedMatrix;
@@ -48,7 +48,8 @@ struct tMdfModelHeader {
     // The rest, by its use in the renderer (names ours; On Tour's mOffsetMorphTargs .. mFlags are laid out
     // differently). [U] cPS2GraphicsMan::ResolveCharModel turns the offsets into the pointers.
     int mOffsetMeshes;              // 0x20 the tMdfMesh table
-    char unk_024[0xC];              // 0x24
+    char unk_024[0x8];              // 0x24
+    int mOffsetMorphTargs;          // 0x2C [O]; [U] addModelPartLOD: the tMdfMorphTargetInfo table
     int mOffsetMatrixBlocks;        // 0x30
     int mOffsetBlendedMatrices;     // 0x34
     tMdfBlendedMatrix* mBlendedMatrices; // 0x38
@@ -58,9 +59,11 @@ struct tMdfModelHeader {
     short mNumMatrixBlocks;         // 0x46
     short mNumMeshes;               // 0x48
     short mNumBones;                // 0x4A
-    char unk_04C[0x4];              // 0x4C
+    char unk_04C[0x2];              // 0x4C
+    short mNumHotSpots;             // 0x4E
     short mNumMorphTargets;         // 0x50
-    char unk_052[0xE];              // 0x52
+    signed char mPartID;            // 0x52
+    char unk_053[0xD];              // 0x53
 };
 
 CHECK_OFFSET(tMdfModelHeader, mName, 0x00);
@@ -86,7 +89,8 @@ struct tMdfBone {
     short mParentId;                // 0x12 [O]; [U] cAnimModel::transform: the parent bone (lh 0x12)
     // [O] the rest; [U] cAnimModel::getFrameRoot and blend. The mFlip members mirror a pose for a rider who rides the
     // other way round (tAnimBlendFrame::IsFlipped).
-    unsigned short mChanMask;       // 0x14 1: position channels, 2: rotation channels
+    enum { kChan_Offset = 1, kChan_Quaternion = 2 };        // (names ours)
+    unsigned short mChanMask;       // 0x14 what its animations have for it
     short mFlipSourceChanID;        // 0x16 whose channels the flipped bone takes
     unsigned char mFlipQuat[4];     // 0x18 for x, y, z, w: which component to take, 4 more: negated
     char unk_01C[0x4];              // 0x1C padding
@@ -149,11 +153,16 @@ struct tMdfMaterial {
 
 CHECK_SIZE(tMdfMaterial, 0x20);
 
+// A morph target.
+struct tMdfMorphTargetInfo {
+    int mFlipSourceChanID;          // 0x00 [O] whose weight the flipped one takes
+};
+
 // One hot spot of a model part (On Tour struct tMdfHotSpot, 0x10: a point fixed to a bone). [U]
 // cAnimModel::transformHotSpot reads entry index of the part's table (index << 4): the offset x, y, z and the bone
 // (view sAmPoint_0458). [Staged by views2 group A.]
 struct tMdfHotSpot {
-    float mOffset[3];               // 0x00 [O]; [U] transformHotSpot: the point in the bone's space
+    t3Vector mOffset;               // 0x00 [O]; [U] transformHotSpot: the point in the bone's space
     int mBoneId;                    // 0x0C [O]; [U] transformHotSpot: the bone it is fixed to
 };
 

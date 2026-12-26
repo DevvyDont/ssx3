@@ -167,7 +167,7 @@ extern "C" void PcTracksSnowfallRender(struct cGame* game, int tex)
         t4Vector colour;
         colour.x = sSnow.colour[0], colour.y = sSnow.colour[1], colour.z = sSnow.colour[2];
         colour.w = sSnow.alpha * 128.0f;
-        *(t4Vector*)&info.mColour = colour;     // R, G, B, A x 128 (cSnowBox::render's quadword)
+        info.mColour = colour;     // R, G, B, A x 128 (cSnowBox::render's quadword)
         info.mNumFlakes = sSnow.flakes[j];
         info.mRandSeed = sSnow.seed[j][0], info.mRandSeed2 = sSnow.seed[j][1], info.mRandSeed3 = sSnow.seed[j][2];
         info.mMinX = lo, info.mMinY = lo, info.mMinZ = lo;

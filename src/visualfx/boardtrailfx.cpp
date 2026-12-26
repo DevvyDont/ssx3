@@ -1,65 +1,45 @@
 #include "common.h"
-#include "minmax.h"
-#include "eefpu.h"
-#include "vu0.h"
-#include "render/graphicsman.h"
 #include "ai/rider.h"
-#include "animation/rideranimbase.h"
-#include "vtable.h"
-#include "bx/math3d.h"
-#include "bx/appman.h"
-#include "visualfx/transitionobj.h"
-#include "visualfx/cutscenetransitionman.h"
-#include "ai/riderhandler.h"
-#include "render/ps2graphicsman.h"
-#include "pc_hook.h"
-#include "units.h"
 #include "ai/rideranim.h"
-#include "bx/cubicspline.h"
-#include "bx/mathconst.h"
+#include "ai/riderhandler.h"
+#include "animation/rideranimbase.h"
+#include "bx/bxutil.h"
+#include "bx/math3d.h"
+#include "bx/memnew.h"
 #include "bx/memory.h"
-#include "object/flagnode.h"
-#include "visualfx/ps2lensfx.h"
+#include "mem/memfill.h"
+#include "eefpu.h"
+#include "minmax.h"
+#include "pc_hook.h"
+#include "render/2drender.h"
+#include "render/ps2graphicsman.h"
+#include "units.h"
+#include "util/surfprop.h"
+#include "visualfx/fxrand.h"
+#include "visualfx/renderstateman.h"
 #include "visualfx/visualeffectsman.h"
 
 //100%
 INCLUDE_ASM("visualfx/boardtrailfx", cBoardTrailFX_initialize);
 #ifdef SKIP_ASM
-extern "C" void MEM_fill(void* p, int c, int n);
-extern "C" void reset__13cBoardTrailFX(cBoardTrailFX* self);
+// EA's names; units.
+static const float kTrailSampleDist = 110.0f;
+static const float kNISTrailSampleDist = 30.0f;
 
-// PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-
-
-struct sBTTrailVtx {
-    float v[12];
-    sBTTrailVtx() {}
-};
-
-
-/**
- * Constructs a board trail effect (retail label cBoardTrailFX_initialize).
- *
- * In a complete object the cRider virtual base (at +0xF0) is built first. Then it
- * clears 48 ids to -1, allocates the 324 trail vertices ("BoardTrailVertices", 6 strips of 54), zeroes them
- * and resets the trail.
- */
 cBoardTrailFX::cBoardTrailFX()
 {
     CurSliceCap = 0;
-    short neg = -1;
+    short noCap = -1;
     int i;
     for (i = 47; i >= 0; i--) {
-        SliceCaps[i] = neg;
+        SliceCaps[i] = noCap;
     }
-    sBTTrailVtx** strips = ((sBTTrailVtx**)&BufVerts[0]);
-    strips[0] = new ("BoardTrailVertices", 0, 0) sBTTrailVtx[324];
-    for (i = 1; i < 6; i++) {
-        strips[i] = ((sBTTrailVtx*)BufVerts[0]) + i * 54;
+    BufVerts[0] = new ("BoardTrailVertices", 0, 0) tBxVertex[kNumStrips * kTrailNumSeg];
+    for (i = 1; i < kNumStrips; i++) {
+        BufVerts[i] = BufVerts[0] + i * kTrailNumSeg;
     }
     BufId = 0;
-    MEM_fill(((sBTTrailVtx*)BufVerts[0]), 0, 15552);
+    MEM_fill(BufVerts[0], 0, kNumStrips * kTrailNumSeg * sizeof(tBxVertex));
     reset();
 }
 #endif
@@ -68,30 +48,18 @@ cBoardTrailFX::cBoardTrailFX()
 INCLUDE_ASM("visualfx/boardtrailfx", _$_13cBoardTrailFX);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-
-/**
- * Destroys a board trail effect, freeing its trail vertex buffer (BufVerts[0]).
- */
 cBoardTrailFX::~cBoardTrailFX()
 {
     if (BufVerts[0] != 0) cMemMan_free(BufVerts[0]);
 }
-
 #endif
 
 //100%
 INCLUDE_ASM("visualfx/boardtrailfx", reset__13cBoardTrailFX);
 #ifdef SKIP_ASM
-/**
- * Resets a board trail's state and the texture data of its six vertex strips.
- *
- * Clears the trail's counters, sets the first colour vector to t4vect_Origin and the other two to zero, sets both
- * scales to 1, and rewrites the first three floats of all 54 vertices in each strip: probably texture
- * coordinates, with u fixed per strip (0.25, 0.75, 0.0, 1.0, 0.375, 0.625), v alternating 0 and 1, and q = 1.
- */
 void cBoardTrailFX::reset()
 {
-    State = 2;
+    State = eBTSNormal;
     BufLen = 0;
     BufHead = 0;
     CurAlpha = 0.0f;
@@ -104,16 +72,19 @@ void cBoardTrailFX::reset()
     LeftRandWidth = 1.0f;
     RightRandWidth = 1.0f;
     DelaySampling = 0;
-    for (int i = 0; i < 54; i++) {
-        float vCoord = (float)(i & 1);
-        ((float*)BufVerts[2])[i * 12] = cBoardTrail::m_OuterU;
-        ((float*)BufVerts[0])[i * 12] = cBoardTrail::m_InnerU;
-        ((float*)BufVerts[3])[i * 12] = cBoardTrail::m_BaseU;
-        ((float*)BufVerts[4])[i * 12] = 1.0f - cBoardTrail::m_BaseU;
-        ((float*)BufVerts[1])[i * 12] = 1.0f - cBoardTrail::m_InnerU;
-        ((float*)BufVerts[5])[i * 12] = 1.0f - cBoardTrail::m_OuterU;
-        ((float*)BufVerts[2])[i * 12 + 1] = ((float*)BufVerts[0])[i * 12 + 1] = ((float*)BufVerts[3])[i * 12 + 1] = ((float*)BufVerts[4])[i * 12 + 1] = ((float*)BufVerts[1])[i * 12 + 1] = ((float*)BufVerts[5])[i * 12 + 1] = vCoord;
-        ((float*)BufVerts[2])[i * 12 + 2] = ((float*)BufVerts[0])[i * 12 + 2] = ((float*)BufVerts[3])[i * 12 + 2] = ((float*)BufVerts[4])[i * 12 + 2] = ((float*)BufVerts[1])[i * 12 + 2] = ((float*)BufVerts[5])[i * 12 + 2] = 1.0f;
+    // The texture runs across the track, and to and fro along it.
+    for (int i = 0; i < kTrailNumSeg; i++) {
+        float v = (float)(i & 1);
+        BufVerts[kOuterLeft][i].u = cBoardTrail::OuterU();
+        BufVerts[kInnerLeft][i].u = cBoardTrail::InnerU();
+        BufVerts[kBaseLeft][i].u = cBoardTrail::BaseU();
+        BufVerts[kBaseRight][i].u = 1.0f - cBoardTrail::BaseU();
+        BufVerts[kInnerRight][i].u = 1.0f - cBoardTrail::InnerU();
+        BufVerts[kOuterRight][i].u = 1.0f - cBoardTrail::OuterU();
+        BufVerts[kOuterLeft][i].v = BufVerts[kInnerLeft][i].v = BufVerts[kBaseLeft][i].v = BufVerts[kBaseRight][i].v =
+            BufVerts[kInnerRight][i].v = BufVerts[kOuterRight][i].v = v;
+        BufVerts[kOuterLeft][i].one = BufVerts[kInnerLeft][i].one = BufVerts[kBaseLeft][i].one =
+            BufVerts[kBaseRight][i].one = BufVerts[kInnerRight][i].one = BufVerts[kOuterRight][i].one = 1.0f;
     }
 }
 #endif
@@ -121,41 +92,21 @@ void cBoardTrailFX::reset()
 //100%
 INCLUDE_ASM("visualfx/boardtrailfx", shouldSample__13cBoardTrailFXf);
 #ifdef SKIP_ASM
-// Same test as cBoardTrailFX::shouldPlow's boardTrailCanDraw.
-static inline int boardTrailCanDraw_86F0(char* vvr)
-{
-    cRider* vr = (cRider*)vvr;
-    cRider* r = (cRider*)vr;
-    int ok = 0;
-    if (r->mIsInNIS != 0 && r->mHiddenNIS == 0) ok = r->mNISShowBoardVisualFX != 0;
-    return ok;
-}
-
-/**
- * Returns whether the board trail takes a new sample this frame, and if so remembers the rider's ground contact point.
- *
- * While the delay (+0xE0) is positive it counts it down and returns false. Otherwise the trail samples when its state
- * (+0x94) is eBTSLand, when the rider's mGroundContactPoint has moved at least 110 units from the last sample (+0xB0;
- * 30 units when mIsInNIS is set, unk_AD0 is clear and unk_AFC is set), or when @p dirDot is below 0.999. eBTSLand also
- * sets the delay to 2. On a sample it copies mGroundContactPoint to +0xB0. cBoardTrailFX_update calls it with the dot
- * product of the new and previous travel directions.
- *
- * @param dirDot  dot product of this frame's and the last direction (1 = no turn)
- * @return true when a new sample is taken, otherwise false
- */
+// Whether the trail gets a new point here: after some way, after a turn, and at once after a landing. @p dirDot: the
+// dot product of the way the rider goes and the way at the last point.
 bool cBoardTrailFX::shouldSample(float dirDot)
 {
     if (DelaySampling > 0) {
         DelaySampling--;
         return false;
     }
-    t4Vector dist = mGroundContactPoint - (LastCen);
-    float maxLen = 110.0f;
-    float len = Vec4Length(dist);
-    if (boardTrailCanDraw_86F0(((char*)static_cast<cRider*>(this)))) {
-        maxLen = 30.0f;
+    t4Vector step = mGroundContactPoint - LastCen;
+    float maxDist = kTrailSampleDist;
+    float dist = Vec4Length(step);
+    if (DoForceBoardVisualFXForNIS()) {
+        maxDist = kNISTrailSampleDist;
     }
-    if (State == eBTSLand || maxLen <= len || dirDot < 0.999f) {
+    if (State == eBTSLand || maxDist <= dist || dirDot < 0.999f) {
         if (State == eBTSLand) {
             DelaySampling = 2;
         }
@@ -170,39 +121,19 @@ bool cBoardTrailFX::shouldSample(float dirDot)
 INCLUDE_ASM("visualfx/boardtrailfx", shouldPlow__13cBoardTrailFX);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-
-static inline int boardTrailCanDraw(cRider* r)
-{
-    int ok = 0;
-    if (r->mIsInNIS != 0 && r->mHiddenNIS == 0) ok = r->mNISShowBoardVisualFX != 0;
-    return ok;
-}
-/**
- * Returns whether the rider lays a board trail this frame and sets the trail's fade rate (CurDepth) from the surface.
- *
- * In MS_Wipeout (cRider::getMotionState) there is no trail when the handler's WipeoutMotionState is set. In the other
- * non-ground states it needs mIsInNIS set, mHiddenNIS clear and mNISShowBoardVisualFX and mOnGroundNIS set. When layer
- * 2's animation (cRiderAnimBase_getCurrentAnimID on mRiderAnim) is kAID_GetGoing and tEventFlags::isSet1 on its
- * sequence (+0xB0) is true for 0 but false for 1, there is no trail either.
- *
- * Then by mSurfaceType: loose snow sets cBoardTrail::m_LooseDepthScale (0); packed snow, water, slush and sand set
- * cBoardTrail::m_PackedDepthScale (5); powder and eST_Impassable (13) set cBoardTrail::m_PowderDepthScale (-20); deep
- * powder sets cBoardTrail::m_DeepPowderDepthScale (-40). Any other surface gives no trail. cBoardTrailFX_update closes
- * the trail when it returns false.
- *
- * @return true when a trail is laid, otherwise false
- */
+// Whether the rider leaves a trail here, which the snow decides; also sets how deep it is.
 bool cBoardTrailFX::shouldPlow()
 {
-    if ((static_cast<cRider*>(this))->getMotionState() == MS_Wipeout) {
+    if (getMotionState() == MS_Wipeout) {
         if (mRiderHandler->WipeoutMotionState != 0) {
             return false;
         }
-    } else if ((static_cast<cRider*>(this))->getMotionState() != MS_Ground) {
-        if (!boardTrailCanDraw(this)) return false;
-        if (mOnGroundNIS == 0) return false;
+    } else if (getMotionState() != MS_Ground) {
+        if (!DoForceBoardVisualFXForNIS()) return false;
+        if (!IsOnGroundInNIS()) return false;
     }
     if (mRiderAnim->getCurrentAnimID(2) == kAID_GetGoing) {
+        // pushing off with a foot
         if (mRiderAnim->getCurrentAnimSequence(2)->Events.isSet1(0)) {
             if (!mRiderAnim->getCurrentAnimSequence(2)->Events.isSet1(1)) {
                 return false;
@@ -234,393 +165,262 @@ bool cBoardTrailFX::shouldPlow()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/boardtrailfx", cBoardTrailFX_update);
+INCLUDE_ASM("visualfx/boardtrailfx", update__13cBoardTrailFX);
 #ifdef SKIP_ASM
+static inline void addSegment(cBoardTrailFX* trail)
+{
+    if (trail->BufLen < cBoardTrailFX::kTrailNumSeg) trail->BufLen++;
+}
+
+// A corner of the board, moved straight down to the snow. @p fromContact: the corner from the contact point.
+static inline t4Vector dropToGround(cBoardTrailFX* trail, const t4vect& corner, const t4Vector& fromContact)
+{
+    return corner - trail->mGroundNormal * (Vec4Dot(trail->mGroundNormal, fromContact) - cBoardTrailFX::groundOffset);
+}
+
 // From peak3project's fork (github.com/peak3project/ssx3).
-// Segments in the trail ring buffer (the prototype asserts BufHead < kTrailNumSeg).
-enum { kTrailNumSeg = 54 };
-
-
-
-// One trail vertex: texture coordinates, integer colour (0..255) and position.
-struct sBTVtx_8938 {
-    float u, v, q;
-    int f0C;
-    int r, g, b, a;
-    t4Vector pos;
-};
-
-// The trail part of sBoardTrailFXView (the cRider virtual base follows at +0xF0).
-struct sBTrail_8938 {
-    cRider* rider;              // 0x00 the PS2 virtual-base pointer to the cRider; read it through RIDER_8938
-    float w1;                   // 0x04
-    float w2;                   // 0x08
-    int flip;                   // 0x0C
-    sBTVtx_8938* strip[6];      // 0x10
-    int f28;                    // 0x28
-    short ids[48];              // 0x2C
-    int head;                   // 0x8C
-    int count;                  // 0x90
-    int state;                  // 0x94
-    int f98;                    // 0x98
-    float fade;                 // 0x9C
-    float lift;                 // 0xA0
-    int fA4;                    // 0xA4
-    int padA8[2];               // 0xA8
-    t4Vector colB0;           // 0xB0
-    t4Vector lastDir;         // 0xC0
-    t4Vector side;            // 0xD0
-};
-
-/**
- * The shared cRider of a board trail: the virtual base of the cBoardTrailFX that @p self views. The PS2 build reads
- * g++ 2.95's virtual-base pointer as the plain word at 0x00 where it is used, as retail does. Other compilers convert:
- * clang keeps the virtual-base offset in the vtable and has the vptr at 0x00.
- */
-#if RETAIL_VTABLES
-#define RIDER_8938(self) ((self)->rider)
-#else
-#define RIDER_8938(self) (&static_cast<cRider&>(*(cBoardTrailFX*)(self)))
-#endif /* RETAIL_VTABLES */
-
-// Rider colour (a, r, g, b) of the render-state table entry (0xF0 bytes each).
-struct sBTCol_8938 {
-    float a, r, g, b;
-};
-struct sBTRSRow_8938 {
-    sBTCol_8938 col;
-    char pad[0xF0 - 0x10];
-};
-
-
-// cRenderStateMan_m_state: the lens/surface table, 8 rows of 0xF0 bytes (config size 0x780); sBTRSRow_8938 views a row from its +0x28 field
-extern char cRenderStateMan_m_state[];
-extern int D_004A3AFC;
-// Decides whether the trail starts a new segment this frame.
-extern "C" bool cBoardTrailFX_shouldSample_8938(sBTrail_8938* self, float d) __asm__("shouldSample__13cBoardTrailFXf");
-
-static inline float btClamp(float v, float lo, float hi)
+// Draws the last segment on to where the board is now, as wide as the board is across the way it goes, and begins a new
+// one when shouldSample says so. The last point of a trail and the first are clear, so that it fades out and in.
+void cBoardTrailFX::update()
 {
-    float r;
-    if (v >= lo) {
-        r = MinOf(v, hi);
-    } else {
-        r = lo;
-    }
-    return r;
-}
-
-// PORT: the seed is reinterpreted as a float in [1,2) through memory (type pun).
-static inline float btRand()
-{
-    D_004A3AFC = ((D_004A3AFC * 0x18FCD + 0xE9507C) & 0x7FFFFF) | 0x3F800000;
-    return *(float*)&D_004A3AFC - 1.0f;
-}
-
-// A random value in [0, s).
-static inline float btRandScale(const float& s)
-{
-    return s * btRand();
-}
-
-// Bone matrix of the rider's model (SkelMatricesScaled); bone is one of the rider's bone indices.
-static inline t4Matrix* btBone(cRider* r, int bone)
-{
-    return &r->mAnimModel->SkelMatricesScaled[bone];
-}
-
-static inline t4Vector btBoneRow(cRider* r, int bone, int row)
-{
-    return btBone(r, bone)->row[row];
-}
-
-static inline t4Vector btBonePos(cRider* r, int bone)
-{
-    return btBone(r, bone)->row[3];
-}
-
-static inline int btCanDraw(cRider* r)
-{
-    int ok = 0;
-    if (r->mIsInNIS != 0 && r->mHiddenNIS == 0) ok = r->mNISShowBoardVisualFX != 0;
-    return ok;
-}
-
-static inline void btGrow(sBTrail_8938* self)
-{
-    if (self->count < kTrailNumSeg) self->count++;
-}
-
-/**
- * Adds this frame's segment to the board trail ring (6 strips of 54 vertices).
- *
- * When cBoardTrailFX::shouldPlow says no trail, the trail is closed (faded to alpha 0 or rewound). Otherwise it takes the
- * board's outermost edges across the travel direction (board bone, or bone positions off the ground),
- * projects them to the ground contact, builds the six strip points (random flare widths +0x04/+0x08, lift
- * +0xA0) coloured from the rider's surface, and advances the head when cBoardTrailFX::shouldSample (probably shouldSample)
- * agrees. A new trail starts with 3 segments.
- */
-extern "C" void cBoardTrailFX_update(sBTrail_8938* self)
-{
-    int prev = (self->head + kTrailNumSeg - 1) % kTrailNumSeg;
-    if (((cBoardTrailFX*)self)->shouldPlow() == 0) {
-        if (self->state == cBoardTrailFX::eBTSInAir) return;
-        if (self->state == cBoardTrailFX::eBTSLand) {
-            self->head = (self->head + kTrailNumSeg - 3) % kTrailNumSeg;
-            // Unused on this path; retail keeps the divisor load of its (removed) division check.
-            prev = (self->head + kTrailNumSeg - 1) % kTrailNumSeg;
-            int c = self->count - 3;
-            if (c < 0) c = 0;
-            self->count = c;
+    int prev = (BufHead + kTrailNumSeg - 1) % kTrailNumSeg;
+    if (!shouldPlow()) {
+        if (State == eBTSInAir) return;
+        if (State == eBTSLand) {
+            // It has not moved since it began: take it back.
+            BufHead = (BufHead + kTrailNumSeg - 3) % kTrailNumSeg;
+            prev = (BufHead + kTrailNumSeg - 1) % kTrailNumSeg;
+            int length = BufLen - 3;
+            if (length < 0) length = 0;
+            BufLen = length;
         } else {
-            self->strip[2][prev].pos = self->strip[3][prev].pos = self->strip[0][prev].pos;
-            self->strip[5][prev].pos = self->strip[4][prev].pos = self->strip[1][prev].pos;
-            for (int i = 0; i < 6; i++) {
-                self->strip[i][self->head].pos = self->strip[1][prev].pos;
-                self->strip[i][self->head].pos.w = 1.0f;
-                self->strip[i][self->head].a = self->strip[1][prev].a = 0;
-                self->strip[i][self->head].r = self->strip[1][prev].r;
-                self->strip[i][self->head].g = self->strip[1][prev].g;
-                self->strip[i][self->head].b = self->strip[1][prev].b;
+            BufVerts[kOuterLeft][prev].p = BufVerts[kBaseLeft][prev].p = BufVerts[kInnerLeft][prev].p;
+            BufVerts[kOuterRight][prev].p = BufVerts[kBaseRight][prev].p = BufVerts[kInnerRight][prev].p;
+            for (int i = 0; i < kNumStrips; i++) {
+                BufVerts[i][BufHead].p = BufVerts[kInnerRight][prev].p;
+                BufVerts[i][BufHead].p.w = 1.0f;
+                BufVerts[i][BufHead].a = BufVerts[kInnerRight][prev].a = 0;
+                BufVerts[i][BufHead].r = BufVerts[kInnerRight][prev].r;
+                BufVerts[i][BufHead].g = BufVerts[kInnerRight][prev].g;
+                BufVerts[i][BufHead].b = BufVerts[kInnerRight][prev].b;
             }
         }
-        self->state = cBoardTrailFX::eBTSInAir;
+        State = eBTSInAir;
         return;
     }
-    if (self->state == cBoardTrailFX::eBTSInAir) {
-        self->head = (self->head + 3) % kTrailNumSeg;
-        prev = (self->head + kTrailNumSeg - 1) % kTrailNumSeg;
+    if (State == eBTSInAir) {
+        BufHead = (BufHead + 3) % kTrailNumSeg;
+        prev = (BufHead + kTrailNumSeg - 1) % kTrailNumSeg;
     }
-    self->lift = cBoardTrail::m_HeightScale - self->fade * cBoardTrail::m_Depth2HeightScale;
-    t4vect pts[4];
-    const t4Vector& pos = btBoneRow(RIDER_8938(self), RIDER_8938(self)->mBoneBoardChild, 3);
-    const t4Vector& side = btBoneRow(RIDER_8938(self), RIDER_8938(self)->mBoneBoardChild, 2);
-    const t4Vector& fwd = btBoneRow(RIDER_8938(self), RIDER_8938(self)->mBoneBoardChild, 0);
-    t4Vector halfLengthVec = fwd * 87.5f;
-    t4Vector halfWidthVec = side * 17.5f;
-    if (RIDER_8938(self)->getMotionState() == 0
-        || (btCanDraw(RIDER_8938(self)) && RIDER_8938(self)->mOnGroundNIS != 0)) {
-        t4Vector left = pos - halfLengthVec;
-        float sideSign = 0.0f;
-        t4Vector right = pos + halfLengthVec;
-        if (RIDER_8938(self)->PressMode != 0) {
-            int k = RIDER_8938(self)->mRiderAnim->getCurrentAnimID(2);
-            if (k >= 23 && k <= 0x1E) {
-                sideSign = -1.0f;
-                if (RIDER_8938(self)->IsRidingFakie != 0) sideSign = 1.0f;
+    CurHeight = cBoardTrail::m_HeightScale - CurDepth * cBoardTrail::m_Depth2HeightScale;
+
+    // The board's corners. In a press the end that is up reaches further.
+    t4vect corners[4];
+    const t4Vector& board = mAnimModel->getScaledBone(mBoneBoardChild).getOffset();
+    const t4Vector& boardSide = mAnimModel->getScaledBone(mBoneBoardChild).getZAxis();
+    const t4Vector& boardForward = mAnimModel->getScaledBone(mBoneBoardChild).getXAxis();
+    t4Vector halfLength = boardForward * 87.5f;
+    t4Vector halfWidth = boardSide * 17.5f;
+    if (getMotionState() == MS_Ground || (DoForceBoardVisualFXForNIS() && IsOnGroundInNIS())) {
+        t4Vector tail = board - halfLength;
+        float press = 0.0f;
+        t4Vector nose = board + halfLength;
+        if (PressMode != 0) {
+            int anim = mRiderAnim->getCurrentAnimID(2);
+            if (anim >= kAID_NoseChangeFakie && anim <= kAID_NosePivotR) {
+                press = -1.0f;
+                if (IsRidingFakie) press = 1.0f;
             } else {
-                sideSign = 1.0f;
-                if (RIDER_8938(self)->IsRidingFakie != 0) sideSign = -1.0f;
+                press = 1.0f;
+                if (IsRidingFakie) press = -1.0f;
             }
         }
-        if (0.0f < sideSign) {
-            Vec4AddInPlaceSplitNoReorder(left, fwd * MinOf(sideSign * 175.0f, 140.0f));
-        } else if (sideSign < 0.0f) {
-            Vec4AddInPlaceSplitNoReorder(right, fwd * MaxOf(sideSign * 175.0f, -140.0f));
+        if (0.0f < press) {
+            tail += boardForward * MinOf(press * 175.0f, 140.0f);
+        } else if (press < 0.0f) {
+            nose += boardForward * MaxOf(press * 175.0f, -140.0f);
         }
-        pts[0] = right + halfWidthVec;
-        pts[2] = left + halfWidthVec;
-        pts[1] = right - halfWidthVec;
-        pts[3] = left - halfWidthVec;
+        corners[0] = nose + halfWidth;
+        corners[2] = tail + halfWidth;
+        corners[1] = nose - halfWidth;
+        corners[3] = tail - halfWidth;
     } else {
-        cRider* riderObj = RIDER_8938(self);
-        pts[0] = btBonePos(riderObj, riderObj->LHandSkelIndex);
-        pts[1] = btBonePos(riderObj, riderObj->RHandSkelIndex);
-        if (riderObj->mUseRootPoseOverride != 0) {
-            pts[2] = btBonePos(riderObj, riderObj->LeftLeg.FootSkelIndex);
-            pts[3] = btBonePos(riderObj, riderObj->RightLeg.FootSkelIndex);
+        // Off the ground with a trail is a fall: what drags is the hands, and the feet or the board.
+        corners[0] = mAnimModel->getScaledBone(LHandSkelIndex).getOffset();
+        corners[1] = mAnimModel->getScaledBone(RHandSkelIndex).getOffset();
+        if (mUseRootPoseOverride) {
+            corners[2] = mAnimModel->getScaledBone(LeftLeg.FootSkelIndex).getOffset();
+            corners[3] = mAnimModel->getScaledBone(RightLeg.FootSkelIndex).getOffset();
         } else {
-            t4Vector left = pos - halfLengthVec;
-            pts[2] = left + halfWidthVec;
-            pts[3] = left - halfWidthVec;
+            t4Vector tail = board - halfLength;
+            corners[2] = tail + halfWidth;
+            corners[3] = tail - halfWidth;
         }
     }
-    float speed = Vec4Length(RIDER_8938(self)->mVelocity);
+
+    // The way it goes along the ground, and across it, on the same side as last time.
+    float speed = Vec4Length(mVelocity);
     t4Vector dir;
     if (speed < 0.01f) {
-        dir = self->lastDir;
+        dir = LastVel;
     } else {
-        dir = RIDER_8938(self)->mVelocity / speed;
+        dir = mVelocity / speed;
     }
-    dir = Vec4Normalize(dir - RIDER_8938(self)->mGroundNormal * Vec4Dot(dir, RIDER_8938(self)->mGroundNormal));
-    t4Vector across = Vec3Cross(dir, RIDER_8938(self)->mGroundNormal);
-    if (Vec4Dot(across, self->side) < 0.0f) {
-        across = across * -1.0f;
+    dir = Vec4Normalize(dir - mGroundNormal * Vec4Dot(dir, mGroundNormal));
+    t4Vector side = Vec3Cross(dir, mGroundNormal);
+    if (Vec4Dot(side, LastSide) < 0.0f) {
+        side = side * -1.0f;
     }
-    t4Vector contactToPt1 = pts[1] - RIDER_8938(self)->mGroundContactPoint;
-    t4Vector contactToPt0 = pts[0] - RIDER_8938(self)->mGroundContactPoint;
-    t4Vector contactToPt3 = pts[3] - RIDER_8938(self)->mGroundContactPoint;
-    t4Vector contactToPt2 = pts[2] - RIDER_8938(self)->mGroundContactPoint;
-    float sideDist1 = Vec4Dot(contactToPt1, across);
-    float sideDist0 = Vec4Dot(contactToPt0, across);
-    float sideDist3 = Vec4Dot(contactToPt3, across);
-    float sideDist2 = Vec4Dot(contactToPt2, across);
-    t4Vector top;
-    t4Vector bot;
-    if (sideDist0 < sideDist1 && sideDist3 < sideDist1 && sideDist2 < sideDist1) {
-        top = pts[1] - RIDER_8938(self)->mGroundNormal * (Vec4Dot(RIDER_8938(self)->mGroundNormal, contactToPt1)
-                - cBoardTrailFX::groundOffset);
-    } else if (sideDist1 < sideDist0 && sideDist3 < sideDist0 && sideDist2 < sideDist0) {
-        top = pts[0] - RIDER_8938(self)->mGroundNormal * (Vec4Dot(RIDER_8938(self)->mGroundNormal, contactToPt0)
-                - cBoardTrailFX::groundOffset);
-    } else if (sideDist1 < sideDist3 && sideDist0 < sideDist3 && sideDist2 < sideDist3) {
-        top = pts[3] - RIDER_8938(self)->mGroundNormal * (Vec4Dot(RIDER_8938(self)->mGroundNormal, contactToPt3)
-                - cBoardTrailFX::groundOffset);
+
+    // The outermost corners to each side, on the snow.
+    t4Vector offset1 = corners[1] - mGroundContactPoint;
+    t4Vector offset0 = corners[0] - mGroundContactPoint;
+    t4Vector offset3 = corners[3] - mGroundContactPoint;
+    t4Vector offset2 = corners[2] - mGroundContactPoint;
+    float dist1 = Vec4Dot(offset1, side);
+    float dist0 = Vec4Dot(offset0, side);
+    float dist3 = Vec4Dot(offset3, side);
+    float dist2 = Vec4Dot(offset2, side);
+    t4Vector left;
+    t4Vector right;
+    if (dist0 < dist1 && dist3 < dist1 && dist2 < dist1) {
+        left = dropToGround(this, corners[1], offset1);
+    } else if (dist1 < dist0 && dist3 < dist0 && dist2 < dist0) {
+        left = dropToGround(this, corners[0], offset0);
+    } else if (dist1 < dist3 && dist0 < dist3 && dist2 < dist3) {
+        left = dropToGround(this, corners[3], offset3);
     } else {
-        top = pts[2] - RIDER_8938(self)->mGroundNormal * (Vec4Dot(RIDER_8938(self)->mGroundNormal, contactToPt2)
-                - cBoardTrailFX::groundOffset);
+        left = dropToGround(this, corners[2], offset2);
     }
-    if (sideDist1 < sideDist0 && sideDist1 < sideDist3 && sideDist1 < sideDist2) {
-        bot = pts[1] - RIDER_8938(self)->mGroundNormal * (Vec4Dot(RIDER_8938(self)->mGroundNormal, contactToPt1)
-                - cBoardTrailFX::groundOffset);
-    } else if (sideDist0 < sideDist1 && sideDist0 < sideDist3 && sideDist0 < sideDist2) {
-        bot = pts[0] - RIDER_8938(self)->mGroundNormal * (Vec4Dot(RIDER_8938(self)->mGroundNormal, contactToPt0)
-                - cBoardTrailFX::groundOffset);
-    } else if (sideDist3 < sideDist1 && sideDist3 < sideDist0 && sideDist3 < sideDist2) {
-        bot = pts[3] - RIDER_8938(self)->mGroundNormal * (Vec4Dot(RIDER_8938(self)->mGroundNormal, contactToPt3)
-                - cBoardTrailFX::groundOffset);
+    if (dist1 < dist0 && dist1 < dist3 && dist1 < dist2) {
+        right = dropToGround(this, corners[1], offset1);
+    } else if (dist0 < dist1 && dist0 < dist3 && dist0 < dist2) {
+        right = dropToGround(this, corners[0], offset0);
+    } else if (dist3 < dist1 && dist3 < dist0 && dist3 < dist2) {
+        right = dropToGround(this, corners[3], offset3);
     } else {
-        bot = pts[2] - RIDER_8938(self)->mGroundNormal * (Vec4Dot(RIDER_8938(self)->mGroundNormal, contactToPt2)
-                - cBoardTrailFX::groundOffset);
+        right = dropToGround(this, corners[2], offset2);
     }
-    t4Vector et = top - RIDER_8938(self)->mGroundContactPoint;
-    t4Vector eb = bot - RIDER_8938(self)->mGroundContactPoint;
-    float ft = Vec4Dot(et, dir);
-    float fb = Vec4Dot(eb, dir);
-    float st = Vec4Dot(et, across);
-    float sb = Vec4Dot(eb, across);
-    if (RIDER_8938(self)->getMotionState() == MS_Wipeout) {
-        top = RIDER_8938(self)->mGroundContactPoint + across * (st * 0.75f)
-                + RIDER_8938(self)->mGroundNormal * cBoardTrailFX::groundOffset;
-        bot = RIDER_8938(self)->mGroundContactPoint + across * (sb * 0.75f)
-                + RIDER_8938(self)->mGroundNormal * cBoardTrailFX::groundOffset;
+    t4Vector leftOffset = left - mGroundContactPoint;
+    t4Vector rightOffset = right - mGroundContactPoint;
+    float leftAhead = Vec4Dot(leftOffset, dir);
+    float rightAhead = Vec4Dot(rightOffset, dir);
+    float leftDist = Vec4Dot(leftOffset, side);
+    float rightDist = Vec4Dot(rightOffset, side);
+    if (getMotionState() == MS_Wipeout) {
+        left = mGroundContactPoint + side * (leftDist * 0.75f) + mGroundNormal * groundOffset;
+        right = mGroundContactPoint + side * (rightDist * 0.75f) + mGroundNormal * groundOffset;
     }
-    self->strip[2][self->head].pos = top;
-    self->strip[0][self->head].pos = top;
-    self->strip[3][self->head].pos = top;
-    self->strip[4][self->head].pos = bot;
-    self->strip[1][self->head].pos = bot;
-    self->strip[5][self->head].pos = bot;
-    float ang = ATan2F(AbsF(ft), AbsF(st));
-    float k;
-    if (deg2rad(45.0f) < ang) {
-        k = btClamp(2.0f - ang * 1.2732394f, 0.0f, 1.0f);
+    BufVerts[kOuterLeft][BufHead].p = left;
+    BufVerts[kInnerLeft][BufHead].p = left;
+    BufVerts[kBaseLeft][BufHead].p = left;
+    BufVerts[kBaseRight][BufHead].p = right;
+    BufVerts[kInnerRight][BufHead].p = right;
+    BufVerts[kOuterRight][BufHead].p = right;
+
+    // The point before: square across the way it goes. The faster, and the nearer the board is to 45 degrees, the
+    // further back.
+    float angle = ATan2F(AbsF(leftAhead), AbsF(leftDist));
+    float back;
+    if (deg2rad(45.0f) < angle) {
+        back = bracket(0.0f, 2.0f - angle * 1.2732394f, 1.0f);
     } else {
-        k = btClamp(ang * 1.2732394f, 0.0f, 1.0f);
+        back = bracket(0.0f, angle * 1.2732394f, 1.0f);
     }
     if (speed * 0.0036000002f <= 1.0f) {
-        k *= speed * 0.0036000002f;
+        back *= speed * 0.0036000002f;
     }
-    t4Vector ground = RIDER_8938(self)->mGroundContactPoint + RIDER_8938(self)->mGroundNormal
-            * cBoardTrailFX::groundOffset;
-    t4Vector mid;
-    if (ft < fb) {
-        mid = ground + dir * (k * ft);
+    t4Vector contact = mGroundContactPoint + mGroundNormal * groundOffset;
+    t4Vector center;
+    if (leftAhead < rightAhead) {
+        center = contact + dir * (back * leftAhead);
     } else {
-        mid = ground + dir * (k * fb);
+        center = contact + dir * (back * rightAhead);
     }
-    t4Vector topEdge = mid + across * st;
-    t4Vector botEdge = mid + across * sb;
-    t4Vector n = Vec4Normalize(botEdge - topEdge);
-    t4Vector innerWidth = n * cBoardTrail::m_InnerWidthScale;
-    t4Vector outerWidth = n * cBoardTrail::m_OuterWidthScale
-            * (AbsF(MinOf(RIDER_8938(self)->SnowOffset, 0.0f)) + 10.0f);
-    t4Vector w = RIDER_8938(self)->mGroundNormal * self->lift;
-    t4Vector h = RIDER_8938(self)->mGroundNormal * MinOf(RIDER_8938(self)->SnowOffset, 0.0f);
-    self->strip[2][prev].pos = topEdge - outerWidth + h + h;
-    self->strip[0][prev].pos = topEdge - innerWidth * self->w1 + w;
-    self->strip[3][prev].pos = topEdge + h;
-    self->strip[4][prev].pos = botEdge + h;
-    self->strip[1][prev].pos = botEdge + innerWidth * self->w2 + w;
-    self->strip[5][prev].pos = botEdge + outerWidth + h + h;
-    cBeing& being = *RIDER_8938(self);
-    sBTCol_8938 c = ((sBTRSRow_8938*)(cRenderStateMan_m_state + 0x28))[being.getAIIndex()].col;
-    for (int i = 0; i < 6; i++) {
-        self->strip[i][self->head].a = self->strip[i][prev].a = (int)btClamp(c.a * 255.0f, 0.0f, 255.0f);
-        self->strip[i][self->head].r = self->strip[i][prev].r = (int)btClamp(c.r * 255.0f, 0.0f, 255.0f);
-        self->strip[i][self->head].g = self->strip[i][prev].g = (int)btClamp(c.g * 255.0f, 0.0f, 255.0f);
-        self->strip[i][self->head].b = self->strip[i][prev].b = (int)btClamp(c.b * 255.0f, 0.0f, 255.0f);
+    t4Vector leftEdge = center + side * leftDist;
+    t4Vector rightEdge = center + side * rightDist;
+    t4Vector across = Vec4Normalize(rightEdge - leftEdge);
+    t4Vector innerWidth = across * cBoardTrail::m_InnerWidthScale;
+    t4Vector outerWidth = across * cBoardTrail::m_OuterWidthScale * (AbsF(MinOf(SnowOffset, 0.0f)) + 10.0f);
+    t4Vector height = mGroundNormal * CurHeight;
+    t4Vector depth = mGroundNormal * MinOf(SnowOffset, 0.0f);
+    BufVerts[kOuterLeft][prev].p = leftEdge - outerWidth + depth + depth;
+    BufVerts[kInnerLeft][prev].p = leftEdge - innerWidth * LeftRandWidth + height;
+    BufVerts[kBaseLeft][prev].p = leftEdge + depth;
+    BufVerts[kBaseRight][prev].p = rightEdge + depth;
+    BufVerts[kInnerRight][prev].p = rightEdge + innerWidth * RightRandWidth + height;
+    BufVerts[kOuterRight][prev].p = rightEdge + outerWidth + depth + depth;
+    tARGB colour = cRenderStateMan::m_state[getAIIndex()].m_colour;
+    for (int i = 0; i < kNumStrips; i++) {
+        BufVerts[i][BufHead].a = BufVerts[i][prev].a = (int)bracket(0.0f, colour.A * 255.0f, 255.0f);
+        BufVerts[i][BufHead].r = BufVerts[i][prev].r = (int)bracket(0.0f, colour.R * 255.0f, 255.0f);
+        BufVerts[i][BufHead].g = BufVerts[i][prev].g = (int)bracket(0.0f, colour.G * 255.0f, 255.0f);
+        BufVerts[i][BufHead].b = BufVerts[i][prev].b = (int)bracket(0.0f, colour.B * 255.0f, 255.0f);
     }
-    for (int i = 0; i < 6; i++) {
-        self->strip[i][self->head].pos.w = 1.0f;
+    for (int i = 0; i < kNumStrips; i++) {
+        BufVerts[i][BufHead].p.w = 1.0f;
     }
-    t4Vector stripStep0 = self->strip[0][self->head].pos - self->strip[0][prev].pos;
-    t4Vector stripStep1 = self->strip[1][self->head].pos - self->strip[1][prev].pos;
-    int back0 = Vec4Dot(stripStep0, dir) < 0.0f;
-    int back1 = Vec4Dot(stripStep1, dir) < 0.0f;
-    if (back0) {
-        if (back1) {
-            self->strip[0][self->head].pos = self->strip[2][self->head].pos = self->strip[3][self->head].pos =
-                self->strip[0][prev].pos + dir * cBoardTrailFX::minStepLength;
-            self->strip[1][self->head].pos = self->strip[5][self->head].pos = self->strip[4][self->head].pos =
-                self->strip[1][prev].pos + dir * cBoardTrailFX::minStepLength;
+
+    // An edge that would go back stays with the other one.
+    t4Vector leftStep = BufVerts[kInnerLeft][BufHead].p - BufVerts[kInnerLeft][prev].p;
+    t4Vector rightStep = BufVerts[kInnerRight][BufHead].p - BufVerts[kInnerRight][prev].p;
+    int leftGoesBack = Vec4Dot(leftStep, dir) < 0.0f;
+    int rightGoesBack = Vec4Dot(rightStep, dir) < 0.0f;
+    if (leftGoesBack) {
+        if (rightGoesBack) {
+            BufVerts[kInnerLeft][BufHead].p = BufVerts[kOuterLeft][BufHead].p = BufVerts[kBaseLeft][BufHead].p =
+                BufVerts[kInnerLeft][prev].p + dir * minStepLength;
+            BufVerts[kInnerRight][BufHead].p = BufVerts[kOuterRight][BufHead].p = BufVerts[kBaseRight][BufHead].p =
+                BufVerts[kInnerRight][prev].p + dir * minStepLength;
         } else {
-            self->strip[0][self->head].pos = self->strip[2][self->head].pos = self->strip[3][self->head].pos =
-                self->strip[1][self->head].pos;
+            BufVerts[kInnerLeft][BufHead].p = BufVerts[kOuterLeft][BufHead].p = BufVerts[kBaseLeft][BufHead].p =
+                BufVerts[kInnerRight][BufHead].p;
         }
-    } else if (back1) {
-        self->strip[1][self->head].pos = self->strip[5][self->head].pos = self->strip[4][self->head].pos =
-            self->strip[0][self->head].pos;
+    } else if (rightGoesBack) {
+        BufVerts[kInnerRight][BufHead].p = BufVerts[kOuterRight][BufHead].p = BufVerts[kBaseRight][BufHead].p =
+            BufVerts[kInnerLeft][BufHead].p;
     }
-    if (self->state == 0) {
-        int pp = (prev + kTrailNumSeg - 1) % kTrailNumSeg;
-        for (int i = 0; i < 6; i++) {
-            self->strip[i][pp].pos = self->strip[1][prev].pos;
-            self->strip[i][pp].r = self->strip[1][prev].r;
-            self->strip[i][pp].g = self->strip[1][prev].g;
-            self->strip[i][pp].b = self->strip[1][prev].b;
-            self->strip[i][pp].a = self->strip[i][prev].a = 0;
+    if (State == eBTSInAir) {
+        int first = (prev + kTrailNumSeg - 1) % kTrailNumSeg;
+        for (int i = 0; i < kNumStrips; i++) {
+            BufVerts[i][first].p = BufVerts[kInnerRight][prev].p;
+            BufVerts[i][first].r = BufVerts[kInnerRight][prev].r;
+            BufVerts[i][first].g = BufVerts[kInnerRight][prev].g;
+            BufVerts[i][first].b = BufVerts[kInnerRight][prev].b;
+            BufVerts[i][first].a = BufVerts[i][prev].a = 0;
         }
-        self->strip[2][prev].pos = self->strip[3][prev].pos = self->strip[0][prev].pos;
-        self->strip[5][prev].pos = self->strip[4][prev].pos = self->strip[1][prev].pos;
-        btGrow(self);
-        btGrow(self);
-        btGrow(self);
-        self->state = cBoardTrailFX::eBTSLand;
+        BufVerts[kOuterLeft][prev].p = BufVerts[kBaseLeft][prev].p = BufVerts[kInnerLeft][prev].p;
+        BufVerts[kOuterRight][prev].p = BufVerts[kBaseRight][prev].p = BufVerts[kInnerRight][prev].p;
+        addSegment(this);
+        addSegment(this);
+        addSegment(this);
+        State = eBTSLand;
     }
-    if (cBoardTrailFX_shouldSample_8938(self, Vec4Dot(dir, self->lastDir))) {
-        int h = self->head;
-        self->side = across;
-        self->w1 = btRandScale(cBoardTrail::m_InnerPositionJitter) + 1.0f;
-        self->w2 = btRandScale(cBoardTrail::m_InnerPositionJitter) + 1.0f;
-        self->head = (h + 1) % kTrailNumSeg;
-        btGrow(self);
-        for (int i = 0; i < 6; i++) {
-            self->strip[i][self->head].pos = self->strip[i][h].pos;
-            self->strip[i][self->head].a = self->strip[i][h].a;
-            self->strip[i][self->head].r = self->strip[i][h].r;
-            self->strip[i][self->head].g = self->strip[i][h].g;
-            self->strip[i][self->head].b = self->strip[i][h].b;
+    if (shouldSample(Vec4Dot(dir, LastVel))) {
+        int last = BufHead;
+        LastSide = side;
+        LeftRandWidth = cBoardTrail::InnerPositionJitter() * FXRand() + 1.0f;
+        RightRandWidth = cBoardTrail::InnerPositionJitter() * FXRand() + 1.0f;
+        BufHead = (last + 1) % kTrailNumSeg;
+        addSegment(this);
+        for (int i = 0; i < kNumStrips; i++) {
+            BufVerts[i][BufHead].p = BufVerts[i][last].p;
+            BufVerts[i][BufHead].a = BufVerts[i][last].a;
+            BufVerts[i][BufHead].r = BufVerts[i][last].r;
+            BufVerts[i][BufHead].g = BufVerts[i][last].g;
+            BufVerts[i][BufHead].b = BufVerts[i][last].b;
         }
-        self->state = cBoardTrailFX::eBTSNormal;
+        State = eBTSNormal;
     }
-    self->lastDir = dir;
-    self->flip = 1 - self->flip;
+    LastVel = dir;
+    BufId = 1 - BufId;
 }
 #endif
 
 //100%
 INCLUDE_ASM("visualfx/boardtrailfx", render__13cBoardTrailFX);
 #ifdef SKIP_ASM
-// cGraphicsMan's draw-state stack, inline (cGraphicsMan::PushDrawState / PopDrawState are the out-of-line copies):
-// push copies the current draw state into the next entry and makes it current, pop steps back one entry.
-static inline void pushDrawState_A480(cPS2GraphicsMan* graphicsMan)
-{
-    graphicsMan->m_pCurrentDrawState[1] = graphicsMan->m_pCurrentDrawState[0];
-    graphicsMan->m_pCurrentDrawState++;
-}
-
-static inline void popDrawState_A480(cPS2GraphicsMan* graphicsMan)
-{
-    graphicsMan->m_pCurrentDrawState--;
-}
-
-/**
- * Board trail render stub: pushes and pops a draw state but draws nothing.
- *
- * Returns early when cRenderToggles::m_DisableBoardTrail is set, when cRenderToggles::m_DisableAIBoardTrail is set and
- * the rider part's virtual slot 9 is true, or with fewer than 2 segments (BufLen).
- */
+// Draws nothing: renderBoardTrails draws the trails.
 void cBoardTrailFX::render()
 {
     if (cRenderToggles::m_DisableBoardTrail != 0) {
@@ -634,61 +434,45 @@ void cBoardTrailFX::render()
     if (BufLen < 2) {
         return;
     }
-    pushDrawState_A480(GrMan);
-    popDrawState_A480(GrMan);
+    GrMan->PushDrawState();
+    GrMan->PopDrawState();
 }
 #endif
 
 //100%
 INCLUDE_ASM("visualfx/boardtrailfx", renderBoardTrails);
 #ifdef SKIP_ASM
-/**
- * Draws the board trails of several riders in one batch through the graphics manager.
- *
- * Pushes a render state, then for each trail (a cBoardTrailFX, cRiderHandler + 0x520) with at least 2 samples (+0x90)
- * builds a 0x14-byte strip record: the vertex ring (+0x10), the start index in the 54-entry ring derived from the head
- * (+0x8C), the length (samples - 2, at most 48), 0 and 1 / cBoardTrail::m_NumFadeSegments (1/16). At most 16 strips
- * are kept. Passes them to GrMan's virtual slot 89 (strips, count) and pops the state. cAI::render calls it with every
- * rider's trail.
- *
- * @param trails  array of trail pointers
- * @param n  number of entries in @p trails
- */
-extern "C" void renderBoardTrails(char** trails, int n)
+extern "C" void renderBoardTrails(cBoardTrailFX** trails, int numTrails)
 {
-    BoardTrailInfoT strips[16];
-    int count = 0;
-    pushDrawState_A480(GrMan);
-    if (n > 0) {
-    do {
-        cBoardTrailFX* trail = (cBoardTrailFX*)(*trails);
-        int len = trail->BufLen;
-        if (len < 2) continue;
-        int k = len - 57;
-        int start = trail->BufHead - k;
-        int cnt = len - 2;
-        int over = len - 50;
+    enum { kMaxTrails = 16, kMaxLength = 48 };
+    BoardTrailInfoT infos[kMaxTrails];
+    int numInfos = 0;
+    GrMan->PushDrawState();
+    for (; numTrails > 0; trails++, numTrails--) {
+        cBoardTrailFX* trail = *trails;
+        int length = trail->BufLen;
+        if (length < 2) continue;
+        int back = length - (cBoardTrailFX::kTrailNumSeg + 3);
+        int start = trail->BufHead - back;
+        int stripLength = length - 2;
+        int over = length - (kMaxLength + 2);
         if (over > 0) {
-            cnt -= over;
+            stripLength -= over;
             start += over;
         }
-        if (cnt < 2) continue;
-        int st = start % 54;
-        float sc = 1.0f / (float)cBoardTrail::m_NumFadeSegments;
-        if (count < 16) {
-            (*(char**)&strips[count].verts) = (char*)&trail->BufVerts[0];
-            strips[count].startIndex = st;
-            strips[count].stripLength = cnt;
-            (*(int*)&strips[count].alphaMultiplier) = 0;
-            strips[count].alphaDelta = sc;
-            count++;
+        if (stripLength < 2) continue;
+        int startIndex = start % cBoardTrailFX::kTrailNumSeg;
+        float alphaDelta = 1.0f / (float)cBoardTrail::m_NumFadeSegments;
+        if (numInfos < kMaxTrails) {
+            infos[numInfos].verts = trail->BufVerts;
+            infos[numInfos].startIndex = startIndex;
+            infos[numInfos].stripLength = stripLength;
+            infos[numInfos].alphaMultiplier = 0.0f;
+            infos[numInfos].alphaDelta = alphaDelta;
+            numInfos++;
         }
-    } while (trails++, --n > 0);
     }
-    {
-        cPS2GraphicsMan* ctx = GrMan;
-        ctx->RenderMultipleBoardTrails((BoardTrailInfoT*)strips, count);
-    }
-    popDrawState_A480(GrMan);
+    GrMan->RenderMultipleBoardTrails(infos, numInfos);
+    GrMan->PopDrawState();
 }
 #endif

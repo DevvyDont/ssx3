@@ -381,7 +381,7 @@ struct sPartVec4x10 {
 /**
  * Returns the sum of irradiance sets @p lhs and @p rhs, vector by vector (VU0 adds).
  *
- * cRenderStateMan_update calls it.
+ * cRenderStateMan::update calls it.
  *
  * @param lhs  the first set
  * @param rhs  the second set
@@ -403,7 +403,7 @@ INCLUDE_ASM("render/irradiance", cIrradiance_operatorMul1);
 /**
  * Returns irradiance set @p src scaled by @p scale (all four components of each vector, VU0).
  *
- * cRenderStateMan_update calls it.
+ * cRenderStateMan::update calls it.
  *
  * @param src  the set to scale
  * @param scale  the factor
@@ -425,7 +425,7 @@ INCLUDE_ASM("render/irradiance", cIrradiance_operatorMul);
 /**
  * Scales irradiance set @p vecs in place by @p scale (all four components of each vector, VU0) and returns it.
  *
- * cRenderStateMan_update calls it.
+ * cRenderStateMan::update calls it.
  *
  * @param vecs  the set to scale
  * @param scale  the factor
@@ -966,8 +966,8 @@ static inline float clamp_38A6A8(float x, float hi)
  * distance passes 100), a fade from 3750 to 5000 units for lights whose radius is at least 5000, and the beam term (the
  * cosine to the power +0x65 above the outer limit +0x5C, a linear ramp between the limits), then clamped to 0..5.
  * eNEWLight_Point: testPointLightReach, the same without the beam term. The light's colour (+0x20, which the C calls dir)
- * times that factor is added from the light's direction with cIrradiance::addLightFromDirection. cWorldLightMan_IntersectLights1 and
- * cRider::SetRiderLights call it.
+ * times that factor is added from the light's direction with cIrradiance::addLightFromDirection.
+ * cWorldLightMan::IntersectLights and cRider::SetRiderLights call it.
  *
  * @param point  the lit point
  * @param light  the world light

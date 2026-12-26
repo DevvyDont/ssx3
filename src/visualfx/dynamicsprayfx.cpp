@@ -1,53 +1,56 @@
-#include "vtable.h"
 #include "common.h"
 #include "pc_hook.h"
-#include "minmax.h"
-#include "eefpu.h"
-#include "vu0.h"
-#include "camera/camera.h"
-#include "util/surfprop.h"
-#include "render/particle.h"
-#include "visualfx/boardwakefx.h"
-#include "visualfx/snowfall.h"
-#include "visualfx/lensfx.h"
-#include "visualfx/transitionman.h"
-#include "visualfx/transitionobj.h"
-#include "be/beintnewrace.h"
-#include "units.h"
-#include "placementnew.h" // cSnowFall's snow boxes, built in place in cMemMan_alloc blocks
+#include "ai/ai.h"
+#include "ai/rider.h"
+#include "ai/rideranim.h"
 #include "ai/riderhandler.h"
-#include "be/beintnetwork.h"
-#include "scripter/ssxscriptengine.h"
+#include "animation/animmodel.h"
+#include "animation/rideranimbase.h"
+#include "bx/bxutil.h"
+#include "bx/math3d.h"
+#include "bx/mathconst.h"
+#include "bx/matrixvu.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
 #include "main/game.h"
 #include "main/ssxapp.h"
-#include "ai/rider.h"
-#include "ai/ai.h"
-#include "animation/rideranimbase.h"
-#include "visualfx/renderstateman.h"
+#include "render/particle.h"
+#include "units.h"
+#include "util/surfprop.h"
 #include "visualfx/attachedemitterfx.h"
-#include "ai/rideranim.h"
+#include "visualfx/fxloader.h"
+#include "visualfx/fxrand.h"
+#include "visualfx/renderstateman.h"
 #include "visualfx/splashfx.h"
-#include "bx/mathconst.h"
-#include "bx/memory.h"
-#include "object/flagnode.h"
-#include "visualfx/ps2lensfx.h"
-#include "visualfx/sunfx.h"
-#include "visualfx/visualeffectsman.h"
+#include "vu0.h"
+
+// The snow a rider throws up: ten emitters (cDynamicSprayFX::eEmitter), each with its own reason to be on.
 
 #ifdef SKIP_ASM
-void* operator new[](unsigned int size, const char* tag, unsigned int flags, int d) __asm__("operator_new__FUi");
-extern "C" void Clear__11cWakeParams(cWakeParams* self);
+// An emitter's settings.
+struct tSprayData {
+    tParticleData particle;         // 0x00
+    // How the particles start (names ours): the share of the rider's velocity, how fast away from the ground, that and
+    // how fast to the side for each unit of the rider's speed.
+    float mVelocityScale;           // 0xD8
+    float mNormalScale;             // 0xDC
+    float mNormalSpeedScale;        // 0xE0
+    float mSideSpeedScale;          // 0xE4
+};
+CHECK_SIZE(tSprayData, 0xE8);
+
+static const float kTimeStep = 1.0f / 60.0f;
+
+inline t4Vector& cDynamicSprayFX::getRiderVelocity()
+{
+    cBeing& being = *this;
+    return *being.getVelocity();
+}
 #endif
 
 //100%
 INCLUDE_ASM("visualfx/dynamicsprayfx", Clear__11cWakeParams);
 #ifdef SKIP_ASM
-/**
- * Clears a board wake's parameter block: zeroes its three vectors (+0x0, +0x10, +0x20) and the words at +0x30 and
- * +0x34.
- *
- * cBoardWakeFX::reset (the wake reset) calls it on cBoardWakeFX + 0x60.
- */
 void cWakeParams::Clear()
 {
     mAlpha = 0.0f;
@@ -61,731 +64,465 @@ void cWakeParams::Clear()
 //100%
 INCLUDE_ASM("visualfx/dynamicsprayfx", scatterEmitPosition__15cDynamicSprayFXP8t4Vector);
 #ifdef SKIP_ASM
-extern int D_004A3AFC;
-
-
-// PORT: PS2-only inline asm (float absolute value).
-static inline float wakeAbsE398(float x)
+// Somewhere under the board, or at the end of it that is pressed.
+void cDynamicSprayFX::scatterEmitPosition(t4Vector* pos)
 {
-#if EE_INLINE_ASM
-    float r;
-    __asm__("abs.s %0, %1" : "=f"(r) : "f"(x));
-    return r;
-#else
-    return __builtin_fabsf(x);
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: the seed is reinterpreted as a float in [1,2) through memory (type pun).
-static inline float wakeRandE398()
-{
-    D_004A3AFC = ((D_004A3AFC * 0x18FCD + 0xE9507C) & 0x7FFFFF) | 0x3F800000;
-    return *(float*)&D_004A3AFC - 1.0f;
-}
-
-extern "C" void scatterEmitPosition__15cDynamicSprayFXP8t4Vector(cDynamicSprayFX* self, t4Vector* out);
-
-/**
- * Scatters a spray emission position randomly around the board.
- *
- * With bias = the lean side (mLeanSide, -1..1) it adds mBoardForward times (bias * 55 + a random value within +-(1 -
- * |bias|) * 55), then mBoardSide times a random value in -10..10. cDynamicSprayFX::update fills both vectors from the board
- * bone's matrix rows 0 and 2. The random numbers come from the generator in D_004A3AFC. The spray updates
- * cDynamicSprayFX::updateCarveSpray, func_002E02B8, cDynamicSprayFX::updateBoardSpray and cDynamicSprayFX::updatePowderTrail call it.
- *
- * @param out  the position, changed in place
- */
-void cDynamicSprayFX::scatterEmitPosition(t4Vector* out)
-{
-    float bias = mLeanSide;
-    float spread = (1.0f - wakeAbsE398(bias)) * 55.0f;
-    float lo = -spread;
-    t4Vector offset;
-    t4Vector scaled;
-    Vec4ScaleOut(scaled, mBoardForward, bias * 55.0f + (lo + (spread - lo) * wakeRandE398()));
-    offset = scaled;
-    *out += offset;
-    Vec4ScaleOut(scaled, mBoardSide, wakeRandE398() * 20.0f + -10.0f);
-    offset = scaled;
-    *out += offset;
+    float reach = (1.0f - AbsF(mLeanSide)) * 55.0f;
+    *pos += mBoardForward * (mLeanSide * 55.0f + FXRand(-reach, reach));
+    *pos += mBoardSide * FXRand(-10.0f, 10.0f);
 }
 #endif
 
 //100%
 INCLUDE_ASM("visualfx/dynamicsprayfx", cDynamicSprayFX_cDynamicSprayFX);
 #ifdef SKIP_ASM
-struct sSprayParams {
-    int f00;
-    int f04;
-    float f08;
-    float f0C;
-    float f10;
-    float f14;
-    float f18;
-    int f1C;
-    int f20;
-    int f24;
-    int f28;
-    int f2C;
-    float f30;
-    float f34;
-    float f38;
-    int f3C;
-    int f40;
-    int f44;
-    int f48;
-    int f4C;
-    float f50;
-    float f54;
-    int f58;
-    int f5C;
-    float f60;
-    float f64;
-    int f68;
-    int f6C;
-    int f70;
-    float f74;
-    int f78;
-    int f7C;
-    float f80;
-    float f84;
-    float f88;
-    float f8C;
-    float f90;
-    float f94;
-    float f98;
-    float f9C;
-    float fA0;
-    int fA4;
-    int fA8;
-    int fAC;
-    int fB0;
-    int fB4;
-    int fB8;
-    int fBC;
-    int fC0;
-    int fC4;
-    int fC8;
-    float fCC;
-    int fD0;
-    float fD4;
-    float velocityScale;        // 0xD8 name ours: [U] the share of the rider's velocity the particles inherit
-                                //      (cDynamicSprayFX::updateBoardSpray .. updateBodyShed: riderVel * it)
-    float normalScale;          // 0xDC name ours: [U] the push along the ground normal (or the board's up axis)
-    float normalSpeedScale;     // 0xE0 name ours: [U] the push along that axis per unit of speed (* mAbsSpeed)
-    float sideSpeedScale;       // 0xE4 name ours: [U] the push along the board's side axis per unit of speed
-                                //      (* mAbsSpeed; cDynamicSprayFX::updateCarveSpray)
-};
+// Each setting is for one emitter.
+inline void cDynamicSprayFX::setColours(int emitter, float startAlpha, float endAlpha, float shade)
+{
+    mSprayData[emitter].particle.StartColA = startAlpha;
+    mSprayData[emitter].particle.StartColR = shade;
+    mSprayData[emitter].particle.StartColG = shade;
+    mSprayData[emitter].particle.StartColB = shade;
+    mSprayData[emitter].particle.EndColA = endAlpha;
+    mSprayData[emitter].particle.EndColR = shade;
+    mSprayData[emitter].particle.EndColG = shade;
+    mSprayData[emitter].particle.EndColB = shade;
+    mSprayData[emitter].particle.R0A = 0.0f;
+    mSprayData[emitter].particle.R0R = 0.0f;
+    mSprayData[emitter].particle.R0G = 0.0f;
+    mSprayData[emitter].particle.R0B = 0.0f;
+    mSprayData[emitter].particle.R1A = 0.0f;
+    mSprayData[emitter].particle.R1R = 0.0f;
+    mSprayData[emitter].particle.R1G = 0.0f;
+    mSprayData[emitter].particle.R1B = 0.0f;
+    mSprayData[emitter].particle.BlendMode = 1;
+}
 
-extern char str_DynamicSprayEmitter[];
-extern char str_DynamicSprayData[];
-extern char str_BoneIndicies[];
-// PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("operator_new__FUi");
+inline void cDynamicSprayFX::setThrow(int emitter, float velocityScale, float normalScale, float normalSpeedScale,
+                                      float sideSpeedScale)
+{
+    mSprayData[emitter].mVelocityScale = velocityScale;
+    mSprayData[emitter].mNormalScale = normalScale;
+    mSprayData[emitter].mNormalSpeedScale = normalSpeedScale;
+    mSprayData[emitter].mSideSpeedScale = sideSpeedScale;
+}
 
-/**
- * Constructs a rider's snow spray effect: ten particle emitters and their ten spray settings.
- *
- * The cRider virtual base is built first when this is the complete object. Allocates the emitters
- * ("DynamicSprayEmitter") and the spray data ("DynamicSprayData", each setting filled in here with its particle
- * count, life, size, gravity, colour and speeds) and the 30 bone indices ("BoneIndicies"). It then tunes the burst
- * emitters, re-initialises the emitters and resets the effect.
- */
 cDynamicSprayFX::cDynamicSprayFX()
 {
     mPowderLevel = 0.0f;
-    mHeadPuffAccum = 0.0f;
-    mHeadPuffBlink = 0;
-    mHeadPuffTimer = 0.0f;
-    mHeadPuffPeriod = 0.0f;
+    mBreathAccum = 0.0f;
+    mBreathOut = 0;
+    mBreathTimer = 0.0f;
+    mBreathPeriod = 0.0f;
     mBurstStrength = 0.0f;
     mBurstSurface = 0;
     unk_008 = 50.0f;
     unk_00C = 1;
     mbReinitEmitters = 1;
-    mEmitters = new (str_DynamicSprayEmitter, 0, 0) cDynamicColourEmitter[10];
-    mSprayData = new (str_DynamicSprayData, 0, 0) sSprayParams[10];
-    mSprayData[0].f00 = 2;
-    mSprayData[0].f04 = 0;
-    mSprayData[0].f08 = -1.0f;
-    mSprayData[0].f0C = 2.5f;
-    mSprayData[0].f10 = 10.0f;
-    mSprayData[0].f14 = 0.6f;
-    mSprayData[0].f18 = 10.0f;
-    mSprayData[0].f1C = 0;
-    mSprayData[0].f20 = 0;
-    mSprayData[0].f24 = 0;
-    mSprayData[0].f28 = 0;
-    mSprayData[0].f2C = 0;
-    mSprayData[0].f30 = 5.0f;
-    mSprayData[0].f34 = 5.0f;
-    mSprayData[0].f38 = 5.0f;
-    mSprayData[0].f3C = 0;
-    mSprayData[0].f40 = 0;
-    mSprayData[0].f44 = 0;
-    mSprayData[0].f48 = 0;
-    mSprayData[0].f4C = 0;
-    mSprayData[0].f50 = 0.0f;
-    mSprayData[0].f54 = 50.0f;
-    mSprayData[0].f58 = 0;
-    mSprayData[0].f5C = 0;
-    mSprayData[0].f60 = 0.0f;
-    mSprayData[0].f64 = 50.0f;
-    mSprayData[0].f68 = 0;
-    mSprayData[0].f6C = 0;
-    mSprayData[0].f70 = 0;
-    mSprayData[0].f74 = 50.0f;
-    mSprayData[0].f78 = 0;
-    mSprayData[0].f7C = 0;
-    mSprayData[0].f80 = -150.0f;
-    mSprayData[0].f84 = 0.4f;
-    mSprayData[0].f88 = 1.0f;
-    mSprayData[0].f8C = 1.0f;
-    mSprayData[0].f90 = 1.0f;
-    mSprayData[0].f94 = 0.0f;
-    mSprayData[0].f98 = 1.0f;
-    mSprayData[0].f9C = 1.0f;
-    mSprayData[0].fA0 = 1.0f;
-    mSprayData[0].fA4 = 0;
-    mSprayData[0].fA8 = 0;
-    mSprayData[0].fAC = 0;
-    mSprayData[0].fB0 = 0;
-    mSprayData[0].fB4 = 0;
-    mSprayData[0].fB8 = 0;
-    mSprayData[0].fBC = 0;
-    mSprayData[0].fC0 = 0;
-    mSprayData[0].fC8 = 1;
-    mSprayData[0].fCC = 35.0f;
-    mSprayData[0].fC4 = 5;
-    mSprayData[0].fD0 = 1;
-    mSprayData[0].fD4 = 20.0f;
-    mSprayData[0].velocityScale = 0.4f;
-    mSprayData[0].normalScale = 0.0f;
-    mSprayData[0].normalSpeedScale = 0.0f;
-    mSprayData[0].sideSpeedScale = 0.0f;
-    mSprayData[1].f00 = 5;
-    mSprayData[1].f04 = 0;
-    mSprayData[1].f08 = -1.0f;
-    mSprayData[1].f0C = 1.0f;
-    mSprayData[1].f10 = 8.0f;
-    mSprayData[1].f14 = 1.0f;
-    mSprayData[1].f18 = 6.0f;
-    mSprayData[1].f1C = 0;
-    mSprayData[1].f20 = 0;
-    mSprayData[1].f24 = 0;
-    mSprayData[1].f28 = 0;
-    mSprayData[1].f2C = 0;
-    mSprayData[1].f30 = 0.0f;
-    mSprayData[1].f34 = 0.0f;
-    mSprayData[1].f38 = 0.0f;
-    mSprayData[1].f3C = 0;
-    mSprayData[1].f40 = 0;
-    mSprayData[1].f44 = 0;
-    mSprayData[1].f48 = 0;
-    mSprayData[1].f4C = 0;
-    mSprayData[1].f50 = 0.0f;
-    mSprayData[1].f54 = 200.0f;
-    mSprayData[1].f58 = 0;
-    mSprayData[1].f5C = 0;
-    mSprayData[1].f60 = 0.0f;
-    mSprayData[1].f64 = 200.0f;
-    mSprayData[1].f68 = 0;
-    mSprayData[1].f6C = 0;
-    mSprayData[1].f70 = 0;
-    mSprayData[1].f74 = 200.0f;
-    mSprayData[1].f78 = 0;
-    mSprayData[1].f7C = 0;
-    mSprayData[1].f80 = -3000.0f;
-    mSprayData[1].f84 = 1.0f;
-    mSprayData[1].f88 = 1.0f;
-    mSprayData[1].f8C = 1.0f;
-    mSprayData[1].f90 = 1.0f;
-    mSprayData[1].f94 = 1.0f;
-    mSprayData[1].f98 = 1.0f;
-    mSprayData[1].f9C = 1.0f;
-    mSprayData[1].fA0 = 1.0f;
-    mSprayData[1].fA4 = 0;
-    mSprayData[1].fA8 = 0;
-    mSprayData[1].fAC = 0;
-    mSprayData[1].fB0 = 0;
-    mSprayData[1].fB4 = 0;
-    mSprayData[1].fB8 = 0;
-    mSprayData[1].fBC = 0;
-    mSprayData[1].fC0 = 0;
-    mSprayData[1].fC8 = 1;
-    mSprayData[1].fCC = 0.0f;
-    mSprayData[1].fC4 = 14;
-    mSprayData[1].fD0 = 8;
-    mSprayData[1].fD4 = 30.0f;
-    mSprayData[1].velocityScale = 0.4f;
-    mSprayData[1].normalScale = 1000.0f;
-    mSprayData[1].normalSpeedScale = 0.02f;
-    mSprayData[1].sideSpeedScale = 0.15f;
-    mSprayData[2].f00 = 6;
-    mSprayData[2].f04 = 0;
-    mSprayData[2].f08 = -1.0f;
-    mSprayData[2].f0C = 1.0f;
-    mSprayData[2].f10 = 2.5f;
-    mSprayData[2].f14 = 1.0f;
-    mSprayData[2].f18 = 1.2f;
-    mSprayData[2].f1C = 0;
-    mSprayData[2].f20 = 0;
-    mSprayData[2].f24 = 0;
-    mSprayData[2].f28 = 0;
-    mSprayData[2].f2C = 0;
-    mSprayData[2].f30 = 0.0f;
-    mSprayData[2].f34 = 0.0f;
-    mSprayData[2].f38 = 0.0f;
-    mSprayData[2].f3C = 0;
-    mSprayData[2].f40 = 0;
-    mSprayData[2].f44 = 0;
-    mSprayData[2].f48 = 0;
-    mSprayData[2].f4C = 0;
-    mSprayData[2].f50 = 0.0f;
-    mSprayData[2].f54 = 200.0f;
-    mSprayData[2].f58 = 0;
-    mSprayData[2].f5C = 0;
-    mSprayData[2].f60 = 0.0f;
-    mSprayData[2].f64 = 200.0f;
-    mSprayData[2].f68 = 0;
-    mSprayData[2].f6C = 0;
-    mSprayData[2].f70 = 0;
-    mSprayData[2].f74 = 200.0f;
-    mSprayData[2].f78 = 0;
-    mSprayData[2].f7C = 0;
-    mSprayData[2].f80 = -3000.0f;
-    mSprayData[2].f84 = 1.0f;
-    mSprayData[2].f88 = 1.0f;
-    mSprayData[2].f8C = 1.0f;
-    mSprayData[2].f90 = 1.0f;
-    mSprayData[2].f94 = 1.0f;
-    mSprayData[2].f98 = 1.0f;
-    mSprayData[2].f9C = 1.0f;
-    mSprayData[2].fA0 = 1.0f;
-    mSprayData[2].fA4 = 0;
-    mSprayData[2].fA8 = 0;
-    mSprayData[2].fAC = 0;
-    mSprayData[2].fB0 = 0;
-    mSprayData[2].fB4 = 0;
-    mSprayData[2].fB8 = 0;
-    mSprayData[2].fBC = 0;
-    mSprayData[2].fC0 = 0;
-    mSprayData[2].fC8 = 1;
-    mSprayData[2].fCC = 2.5f;
-    mSprayData[2].fC4 = 14;
-    mSprayData[2].fD0 = 8;
-    mSprayData[2].fD4 = 45.0f;
-    mSprayData[2].velocityScale = 0.4f;
-    mSprayData[2].normalScale = 1000.0f;
-    mSprayData[2].normalSpeedScale = 0.02f;
-    mSprayData[2].sideSpeedScale = 0.3f;
-    mSprayData[3].f00 = 3;
-    mSprayData[3].f04 = 0;
-    mSprayData[3].f08 = -1.0f;
-    mSprayData[3].f0C = 1.0f;
-    mSprayData[3].f10 = 3.5f;
-    mSprayData[3].f14 = 1.0f;
-    mSprayData[3].f18 = 1.2f;
-    mSprayData[3].f1C = 0;
-    mSprayData[3].f20 = 0;
-    mSprayData[3].f24 = 0;
-    mSprayData[3].f28 = 0;
-    mSprayData[3].f2C = 0;
-    mSprayData[3].f30 = 0.0f;
-    mSprayData[3].f34 = 0.0f;
-    mSprayData[3].f38 = 0.0f;
-    mSprayData[3].f3C = 0;
-    mSprayData[3].f40 = 0;
-    mSprayData[3].f44 = 0;
-    mSprayData[3].f48 = 0;
-    mSprayData[3].f4C = 0;
-    mSprayData[3].f50 = 0.0f;
-    mSprayData[3].f54 = 100.0f;
-    mSprayData[3].f58 = 0;
-    mSprayData[3].f5C = 0;
-    mSprayData[3].f60 = 0.0f;
-    mSprayData[3].f64 = 100.0f;
-    mSprayData[3].f68 = 0;
-    mSprayData[3].f6C = 0;
-    mSprayData[3].f70 = 0;
-    mSprayData[3].f74 = 100.0f;
-    mSprayData[3].f78 = 0;
-    mSprayData[3].f7C = 0;
-    mSprayData[3].f80 = -2500.0f;
-    mSprayData[3].f84 = 1.0f;
-    mSprayData[3].f88 = 0.2f;
-    mSprayData[3].f8C = 0.2f;
-    mSprayData[3].f90 = 0.2f;
-    mSprayData[3].f94 = 1.0f;
-    mSprayData[3].f98 = 0.2f;
-    mSprayData[3].f9C = 0.2f;
-    mSprayData[3].fA0 = 0.2f;
-    mSprayData[3].fA4 = 0;
-    mSprayData[3].fA8 = 0;
-    mSprayData[3].fAC = 0;
-    mSprayData[3].fB0 = 0;
-    mSprayData[3].fB4 = 0;
-    mSprayData[3].fB8 = 0;
-    mSprayData[3].fBC = 0;
-    mSprayData[3].fC0 = 0;
-    mSprayData[3].fC8 = 1;
-    mSprayData[3].fCC = 0.0f;
-    mSprayData[3].fC4 = 14;
-    mSprayData[3].fD0 = 8;
-    mSprayData[3].fD4 = 45.0f;
-    mSprayData[3].velocityScale = 1.0f;
-    mSprayData[3].normalScale = 900.0f;
-    mSprayData[3].normalSpeedScale = 0.12f;
-    mSprayData[3].sideSpeedScale = 0.25f;
-    mSprayData[4].f00 = 1;
-    mSprayData[4].f04 = 0;
-    mSprayData[4].f08 = -1.0f;
-    mSprayData[4].f0C = 1.1f;
-    mSprayData[4].f10 = 5.0f;
-    mSprayData[4].f14 = 0.45f;
-    mSprayData[4].f18 = 0.0f;
-    mSprayData[4].f1C = 0;
-    mSprayData[4].f20 = 0;
-    mSprayData[4].f24 = 0;
-    mSprayData[4].f28 = 0;
-    mSprayData[4].f2C = 0;
-    mSprayData[4].f30 = 0.0f;
-    mSprayData[4].f34 = 0.0f;
-    mSprayData[4].f38 = 0.0f;
-    mSprayData[4].f3C = 0;
-    mSprayData[4].f40 = 0;
-    mSprayData[4].f44 = 0;
-    mSprayData[4].f48 = 0;
-    mSprayData[4].f4C = 0;
-    mSprayData[4].f50 = 0.0f;
-    mSprayData[4].f54 = 40.0f;
-    mSprayData[4].f58 = 0;
-    mSprayData[4].f5C = 0;
-    mSprayData[4].f60 = 40.0f;
-    mSprayData[4].f64 = 0.0f;
-    mSprayData[4].f68 = 0;
-    mSprayData[4].f6C = 0;
-    mSprayData[4].f70 = 0;
-    mSprayData[4].f74 = 40.0f;
-    mSprayData[4].f78 = 0;
-    mSprayData[4].f7C = 0;
-    mSprayData[4].f80 = 300.0f;
-    mSprayData[4].f84 = 0.08f;
-    mSprayData[4].f88 = 1.0f;
-    mSprayData[4].f8C = 1.0f;
-    mSprayData[4].f90 = 1.0f;
-    mSprayData[4].f94 = 0.0f;
-    mSprayData[4].f98 = 1.0f;
-    mSprayData[4].f9C = 1.0f;
-    mSprayData[4].fA0 = 1.0f;
-    mSprayData[4].fA4 = 0;
-    mSprayData[4].fA8 = 0;
-    mSprayData[4].fAC = 0;
-    mSprayData[4].fB0 = 0;
-    mSprayData[4].fB4 = 0;
-    mSprayData[4].fB8 = 0;
-    mSprayData[4].fBC = 0;
-    mSprayData[4].fC0 = 0;
-    mSprayData[4].fC8 = 1;
-    mSprayData[4].fCC = 32.0f;
-    mSprayData[4].fC4 = 25;
-    mSprayData[4].fD0 = 1;
-    mSprayData[4].fD4 = 20.0f;
-    mSprayData[4].velocityScale = 1.0f;
-    mSprayData[4].normalScale = 0.0f;
-    mSprayData[4].normalSpeedScale = 0.0f;
-    mSprayData[4].sideSpeedScale = 0.0f;
-    mSprayData[5].f00 = 2;
-    mSprayData[5].f04 = 0;
-    mSprayData[5].f08 = -1.0f;
-    mSprayData[5].f0C = 4.0f;
-    mSprayData[5].f10 = 55.0f;
-    mSprayData[5].f14 = 1.0f;
-    mSprayData[5].f18 = 25.0f;
-    mSprayData[5].f1C = 0;
-    mSprayData[5].f20 = 0;
-    mSprayData[5].f24 = 0;
-    mSprayData[5].f28 = 0;
-    mSprayData[5].f2C = 0;
-    mSprayData[5].f30 = 60.0f;
-    mSprayData[5].f34 = 60.0f;
-    mSprayData[5].f38 = 10.0f;
-    mSprayData[5].f3C = 0;
-    mSprayData[5].f40 = 0;
-    mSprayData[5].f44 = 0;
-    mSprayData[5].f48 = 0;
-    mSprayData[5].f4C = 0;
-    mSprayData[5].f50 = 400.0f;
-    mSprayData[5].f54 = 500.0f;
-    mSprayData[5].f58 = 0;
-    mSprayData[5].f5C = 0;
-    mSprayData[5].f60 = 0.0f;
-    mSprayData[5].f64 = 500.0f;
-    mSprayData[5].f68 = 0;
-    mSprayData[5].f6C = 0;
-    mSprayData[5].f70 = 0;
-    mSprayData[5].f74 = 200.0f;
-    mSprayData[5].f78 = 0;
-    mSprayData[5].f7C = 0;
-    mSprayData[5].f80 = -1800.0f;
-    mSprayData[5].f84 = 0.6f;
-    mSprayData[5].f88 = 1.0f;
-    mSprayData[5].f8C = 1.0f;
-    mSprayData[5].f90 = 1.0f;
-    mSprayData[5].f94 = 0.0f;
-    mSprayData[5].f98 = 1.0f;
-    mSprayData[5].f9C = 1.0f;
-    mSprayData[5].fA0 = 1.0f;
-    mSprayData[5].fA4 = 0;
-    mSprayData[5].fA8 = 0;
-    mSprayData[5].fAC = 0;
-    mSprayData[5].fB0 = 0;
-    mSprayData[5].fB4 = 0;
-    mSprayData[5].fB8 = 0;
-    mSprayData[5].fBC = 0;
-    mSprayData[5].fC0 = 0;
-    mSprayData[5].fC8 = 1;
-    mSprayData[5].fCC = 170.0f;
-    mSprayData[5].fC4 = 6;
-    mSprayData[5].fD0 = 1;
-    mSprayData[5].fD4 = 20.0f;
-    mSprayData[5].velocityScale = 0.0f;
-    mSprayData[5].normalScale = 0.0f;
-    mSprayData[5].normalSpeedScale = 0.0f;
-    mSprayData[5].sideSpeedScale = 0.0f;
-    mSprayData[6].f00 = 1;
-    mSprayData[6].f04 = 0;
-    mSprayData[6].f08 = -1.0f;
-    mSprayData[6].f0C = 4.0f;
-    mSprayData[6].f10 = 30.0f;
-    mSprayData[6].f14 = 1.0f;
-    mSprayData[6].f18 = 20.0f;
-    mSprayData[6].f1C = 0;
-    mSprayData[6].f20 = 0;
-    mSprayData[6].f24 = 0;
-    mSprayData[6].f28 = 0;
-    mSprayData[6].f2C = 0;
-    mSprayData[6].f30 = 10.0f;
-    mSprayData[6].f34 = 10.0f;
-    mSprayData[6].f38 = 0.0f;
-    mSprayData[6].f3C = 0;
-    mSprayData[6].f40 = 0;
-    mSprayData[6].f44 = 0;
-    mSprayData[6].f48 = 0;
-    mSprayData[6].f4C = 0;
-    mSprayData[6].f50 = 200.0f;
-    mSprayData[6].f54 = 60.0f;
-    mSprayData[6].f58 = 0;
-    mSprayData[6].f5C = 0;
-    mSprayData[6].f60 = 0.0f;
-    mSprayData[6].f64 = 60.0f;
-    mSprayData[6].f68 = 0;
-    mSprayData[6].f6C = 0;
-    mSprayData[6].f70 = 0;
-    mSprayData[6].f74 = 0.0f;
-    mSprayData[6].f78 = 0;
-    mSprayData[6].f7C = 0;
-    mSprayData[6].f80 = -1250.0f;
-    mSprayData[6].f84 = 0.5f;
-    mSprayData[6].f88 = 1.0f;
-    mSprayData[6].f8C = 1.0f;
-    mSprayData[6].f90 = 1.0f;
-    mSprayData[6].f94 = 0.0f;
-    mSprayData[6].f98 = 1.0f;
-    mSprayData[6].f9C = 1.0f;
-    mSprayData[6].fA0 = 1.0f;
-    mSprayData[6].fA4 = 0;
-    mSprayData[6].fA8 = 0;
-    mSprayData[6].fAC = 0;
-    mSprayData[6].fB0 = 0;
-    mSprayData[6].fB4 = 0;
-    mSprayData[6].fB8 = 0;
-    mSprayData[6].fBC = 0;
-    mSprayData[6].fC0 = 0;
-    mSprayData[6].fC8 = 1;
-    mSprayData[6].fCC = 60.0f;
-    mSprayData[6].fC4 = 6;
-    mSprayData[6].fD0 = 1;
-    mSprayData[6].fD4 = 20.0f;
-    mSprayData[6].velocityScale = 0.0f;
-    mSprayData[6].normalScale = 0.0f;
-    mSprayData[6].normalSpeedScale = 0.0f;
-    mSprayData[6].sideSpeedScale = 0.0f;
-    mSprayData[7].f00 = 2;
-    mSprayData[7].f04 = 0;
-    mSprayData[7].f08 = -1.0f;
-    mSprayData[7].f0C = 1.5f;
-    mSprayData[7].f10 = 30.0f;
-    mSprayData[7].f14 = 0.6f;
-    mSprayData[7].f18 = 15.0f;
-    mSprayData[7].f1C = 0;
-    mSprayData[7].f20 = 0;
-    mSprayData[7].f24 = 0;
-    mSprayData[7].f28 = 0;
-    mSprayData[7].f2C = 0;
-    mSprayData[7].f30 = 0.0f;
-    mSprayData[7].f34 = 0.0f;
-    mSprayData[7].f38 = 0.0f;
-    mSprayData[7].f3C = 0;
-    mSprayData[7].f40 = 0;
-    mSprayData[7].f44 = 0;
-    mSprayData[7].f48 = 0;
-    mSprayData[7].f4C = 0;
-    mSprayData[7].f50 = 0.0f;
-    mSprayData[7].f54 = 40.0f;
-    mSprayData[7].f58 = 0;
-    mSprayData[7].f5C = 0;
-    mSprayData[7].f60 = 0.0f;
-    mSprayData[7].f64 = 40.0f;
-    mSprayData[7].f68 = 0;
-    mSprayData[7].f6C = 0;
-    mSprayData[7].f70 = 0;
-    mSprayData[7].f74 = 40.0f;
-    mSprayData[7].f78 = 0;
-    mSprayData[7].f7C = 0;
-    mSprayData[7].f80 = -20.0f;
-    mSprayData[7].f84 = 0.3f;
-    mSprayData[7].f88 = 1.0f;
-    mSprayData[7].f8C = 1.0f;
-    mSprayData[7].f90 = 1.0f;
-    mSprayData[7].f94 = 0.0f;
-    mSprayData[7].f98 = 1.0f;
-    mSprayData[7].f9C = 1.0f;
-    mSprayData[7].fA0 = 1.0f;
-    mSprayData[7].fA4 = 0;
-    mSprayData[7].fA8 = 0;
-    mSprayData[7].fAC = 0;
-    mSprayData[7].fB0 = 0;
-    mSprayData[7].fB4 = 0;
-    mSprayData[7].fB8 = 0;
-    mSprayData[7].fBC = 0;
-    mSprayData[7].fC0 = 0;
-    mSprayData[7].fC8 = 1;
-    mSprayData[7].fCC = 65.0f;
-    mSprayData[7].fC4 = 5;
-    mSprayData[7].fD0 = 1;
-    mSprayData[7].fD4 = 20.0f;
-    mSprayData[7].velocityScale = 0.65f;
-    mSprayData[7].normalScale = 20.0f;
-    mSprayData[7].normalSpeedScale = 0.0f;
-    mSprayData[7].sideSpeedScale = 0.0f;
-    mSprayData[8].f00 = 1;
-    mSprayData[8].f04 = 0;
-    mSprayData[8].f08 = -1.0f;
-    mSprayData[8].f0C = 1.75001f;
-    mSprayData[8].f10 = 40.0f;
-    mSprayData[8].f14 = 0.8f;
-    mSprayData[8].f18 = 10.0f;
-    mSprayData[8].f1C = 0;
-    mSprayData[8].f20 = 0;
-    mSprayData[8].f24 = 0;
-    mSprayData[8].f28 = 0;
-    mSprayData[8].f2C = 0;
-    mSprayData[8].f30 = 0.0f;
-    mSprayData[8].f34 = 0.0f;
-    mSprayData[8].f38 = 0.0f;
-    mSprayData[8].f3C = 0;
-    mSprayData[8].f40 = 0;
-    mSprayData[8].f44 = 0;
-    mSprayData[8].f48 = 0;
-    mSprayData[8].f4C = 0;
-    mSprayData[8].f50 = 0.0f;
-    mSprayData[8].f54 = 0.0f;
-    mSprayData[8].f58 = 0;
-    mSprayData[8].f5C = 0;
-    mSprayData[8].f60 = 0.0f;
-    mSprayData[8].f64 = 0.0f;
-    mSprayData[8].f68 = 0;
-    mSprayData[8].f6C = 0;
-    mSprayData[8].f70 = 0;
-    mSprayData[8].f74 = 0.0f;
-    mSprayData[8].f78 = 0;
-    mSprayData[8].f7C = 0;
-    mSprayData[8].f80 = 0.0f;
-    mSprayData[8].f84 = 0.35f;
-    mSprayData[8].f88 = 1.0f;
-    mSprayData[8].f8C = 1.0f;
-    mSprayData[8].f90 = 1.0f;
-    mSprayData[8].f94 = 0.0f;
-    mSprayData[8].f98 = 1.0f;
-    mSprayData[8].f9C = 1.0f;
-    mSprayData[8].fA0 = 1.0f;
-    mSprayData[8].fA4 = 0;
-    mSprayData[8].fA8 = 0;
-    mSprayData[8].fAC = 0;
-    mSprayData[8].fB0 = 0;
-    mSprayData[8].fB4 = 0;
-    mSprayData[8].fB8 = 0;
-    mSprayData[8].fBC = 0;
-    mSprayData[8].fC0 = 0;
-    mSprayData[8].fC8 = 1;
-    mSprayData[8].fCC = 65.0f;
-    mSprayData[8].fC4 = 5;
-    mSprayData[8].fD0 = 1;
-    mSprayData[8].fD4 = 20.0f;
-    mSprayData[8].velocityScale = 0.3f;
-    mSprayData[8].normalScale = 0.0f;
-    mSprayData[8].normalSpeedScale = 0.0f;
-    mSprayData[8].sideSpeedScale = 0.0f;
-    mSprayData[9].f00 = 2;
-    mSprayData[9].f04 = 0;
-    mSprayData[9].f08 = -1.0f;
-    mSprayData[9].f0C = 1.5f;
-    mSprayData[9].f10 = 9.999999747378752e-06f;
-    mSprayData[9].f14 = 0.4f;
-    mSprayData[9].f18 = 0.0f;
-    mSprayData[9].f1C = 0;
-    mSprayData[9].f20 = 0;
-    mSprayData[9].f24 = 0;
-    mSprayData[9].f28 = 0;
-    mSprayData[9].f2C = 0;
-    mSprayData[9].f30 = 0.0f;
-    mSprayData[9].f34 = 0.0f;
-    mSprayData[9].f38 = 0.0f;
-    mSprayData[9].f3C = 0;
-    mSprayData[9].f40 = 0;
-    mSprayData[9].f44 = 0;
-    mSprayData[9].f48 = 0;
-    mSprayData[9].f4C = 0;
-    mSprayData[9].f50 = 0.0f;
-    mSprayData[9].f54 = 200.0f;
-    mSprayData[9].f58 = 0;
-    mSprayData[9].f5C = 0;
-    mSprayData[9].f60 = 0.0f;
-    mSprayData[9].f64 = 200.0f;
-    mSprayData[9].f68 = 0;
-    mSprayData[9].f6C = 0;
-    mSprayData[9].f70 = 0;
-    mSprayData[9].f74 = 200.0f;
-    mSprayData[9].f78 = 0;
-    mSprayData[9].f7C = 0;
-    mSprayData[9].f80 = 0.0f;
-    mSprayData[9].f84 = 0.25f;
-    mSprayData[9].f88 = 1.0f;
-    mSprayData[9].f8C = 1.0f;
-    mSprayData[9].f90 = 1.0f;
-    mSprayData[9].f94 = 0.0f;
-    mSprayData[9].f98 = 1.0f;
-    mSprayData[9].f9C = 1.0f;
-    mSprayData[9].fA0 = 1.0f;
-    mSprayData[9].fA4 = 0;
-    mSprayData[9].fA8 = 0;
-    mSprayData[9].fAC = 0;
-    mSprayData[9].fB0 = 0;
-    mSprayData[9].fB4 = 0;
-    mSprayData[9].fB8 = 0;
-    mSprayData[9].fBC = 0;
-    mSprayData[9].fC0 = 0;
-    mSprayData[9].fC8 = 1;
-    mSprayData[9].fCC = 51.22f;
-    mSprayData[9].fC4 = 5;
-    mSprayData[9].fD0 = 1;
-    mSprayData[9].fD4 = 20.0f;
-    mSprayData[9].velocityScale = 0.8f;
-    mSprayData[9].normalScale = 0.0f;
-    mSprayData[9].normalSpeedScale = 0.0f;
-    mSprayData[9].sideSpeedScale = 0.0f;
-    mBoneIndicies = new (str_BoneIndicies, 0, 0) int[30];  // 0x78 bytes
+    mEmitters = new ("DynamicSprayEmitter", 0, 0) cDynamicColourEmitter[kNumEmitters];
+    mSprayData = (tSprayData*)operator new[](sizeof(tSprayData) * kNumEmitters, "DynamicSprayData", 0, 0);
+
+    mSprayData[kEmitter_Board].particle.NumParticles = 2;
+    mSprayData[kEmitter_Board].particle.NumBlur = 0;
+    mSprayData[kEmitter_Board].particle.Duration = -1.0f;
+    mSprayData[kEmitter_Board].particle.Damp = 2.5f;
+    mSprayData[kEmitter_Board].particle.Size = 10.0f;
+    mSprayData[kEmitter_Board].particle.Life = 0.6f;
+    mSprayData[kEmitter_Board].particle.SizeR = 10.0f;
+    mSprayData[kEmitter_Board].particle.LifeR = 0.0f;
+    mSprayData[kEmitter_Board].particle.BlurStep = 0.0f;
+    mSprayData[kEmitter_Board].particle.OffX = 0.0f;
+    mSprayData[kEmitter_Board].particle.OffY = 0.0f;
+    mSprayData[kEmitter_Board].particle.OffZ = 0.0f;
+    mSprayData[kEmitter_Board].particle.R0X = 5.0f;
+    mSprayData[kEmitter_Board].particle.R0Y = 5.0f;
+    mSprayData[kEmitter_Board].particle.R0Z = 5.0f;
+    mSprayData[kEmitter_Board].particle.R1X = 0.0f;
+    mSprayData[kEmitter_Board].particle.R1Y = 0.0f;
+    mSprayData[kEmitter_Board].particle.R1Z = 0.0f;
+    mSprayData[kEmitter_Board].particle.VelX = 0.0f;
+    mSprayData[kEmitter_Board].particle.VelY = 0.0f;
+    mSprayData[kEmitter_Board].particle.VelZ = 0.0f;
+    mSprayData[kEmitter_Board].particle.R0VX = 50.0f;
+    mSprayData[kEmitter_Board].particle.R0VY = 0.0f;
+    mSprayData[kEmitter_Board].particle.R0VZ = 0.0f;
+    mSprayData[kEmitter_Board].particle.R1VX = 0.0f;
+    mSprayData[kEmitter_Board].particle.R1VY = 50.0f;
+    mSprayData[kEmitter_Board].particle.R1VZ = 0.0f;
+    mSprayData[kEmitter_Board].particle.R2VX = 0.0f;
+    mSprayData[kEmitter_Board].particle.R2VY = 0.0f;
+    mSprayData[kEmitter_Board].particle.R2VZ = 50.0f;
+    mSprayData[kEmitter_Board].particle.ForceX = 0.0f;
+    mSprayData[kEmitter_Board].particle.ForceY = 0.0f;
+    mSprayData[kEmitter_Board].particle.ForceZ = -150.0f;
+    setColours(kEmitter_Board, 0.4f, 0.0f, 1.0f);
+    mSprayData[kEmitter_Board].particle.SizeFinal = 35.0f;
+    mSprayData[kEmitter_Board].particle.TextureId = kEffectTex_Spray;
+    mSprayData[kEmitter_Board].particle.NumFlipTextures = 1;
+    mSprayData[kEmitter_Board].particle.FlipTextureRate = 20.0f;
+    setThrow(kEmitter_Board, 0.4f, 0.0f, 0.0f, 0.0f);
+
+    mSprayData[kEmitter_LargeChunks].particle.NumParticles = 5;
+    mSprayData[kEmitter_LargeChunks].particle.NumBlur = 0;
+    mSprayData[kEmitter_LargeChunks].particle.Duration = -1.0f;
+    mSprayData[kEmitter_LargeChunks].particle.Damp = 1.0f;
+    mSprayData[kEmitter_LargeChunks].particle.Size = 8.0f;
+    mSprayData[kEmitter_LargeChunks].particle.Life = 1.0f;
+    mSprayData[kEmitter_LargeChunks].particle.SizeR = 6.0f;
+    mSprayData[kEmitter_LargeChunks].particle.LifeR = 0.0f;
+    mSprayData[kEmitter_LargeChunks].particle.BlurStep = 0.0f;
+    mSprayData[kEmitter_LargeChunks].particle.OffX = 0.0f;
+    mSprayData[kEmitter_LargeChunks].particle.OffY = 0.0f;
+    mSprayData[kEmitter_LargeChunks].particle.OffZ = 0.0f;
+    mSprayData[kEmitter_LargeChunks].particle.R0X = 0.0f;
+    mSprayData[kEmitter_LargeChunks].particle.R0Y = 0.0f;
+    mSprayData[kEmitter_LargeChunks].particle.R0Z = 0.0f;
+    mSprayData[kEmitter_LargeChunks].particle.R1X = 0.0f;
+    mSprayData[kEmitter_LargeChunks].particle.R1Y = 0.0f;
+    mSprayData[kEmitter_LargeChunks].particle.R1Z = 0.0f;
+    mSprayData[kEmitter_LargeChunks].particle.VelX = 0.0f;
+    mSprayData[kEmitter_LargeChunks].particle.VelY = 0.0f;
+    mSprayData[kEmitter_LargeChunks].particle.VelZ = 0.0f;
+    mSprayData[kEmitter_LargeChunks].particle.R0VX = 200.0f;
+    mSprayData[kEmitter_LargeChunks].particle.R0VY = 0.0f;
+    mSprayData[kEmitter_LargeChunks].particle.R0VZ = 0.0f;
+    mSprayData[kEmitter_LargeChunks].particle.R1VX = 0.0f;
+    mSprayData[kEmitter_LargeChunks].particle.R1VY = 200.0f;
+    mSprayData[kEmitter_LargeChunks].particle.R1VZ = 0.0f;
+    mSprayData[kEmitter_LargeChunks].particle.R2VX = 0.0f;
+    mSprayData[kEmitter_LargeChunks].particle.R2VY = 0.0f;
+    mSprayData[kEmitter_LargeChunks].particle.R2VZ = 200.0f;
+    mSprayData[kEmitter_LargeChunks].particle.ForceX = 0.0f;
+    mSprayData[kEmitter_LargeChunks].particle.ForceY = 0.0f;
+    mSprayData[kEmitter_LargeChunks].particle.ForceZ = -3000.0f;
+    setColours(kEmitter_LargeChunks, 1.0f, 1.0f, 1.0f);
+    mSprayData[kEmitter_LargeChunks].particle.SizeFinal = 0.0f;
+    mSprayData[kEmitter_LargeChunks].particle.TextureId = kEffectTex_Tumble;
+    mSprayData[kEmitter_LargeChunks].particle.NumFlipTextures = 8;
+    mSprayData[kEmitter_LargeChunks].particle.FlipTextureRate = 30.0f;
+    setThrow(kEmitter_LargeChunks, 0.4f, 1000.0f, 0.02f, 0.15f);
+
+    mSprayData[kEmitter_SmallChunks].particle.NumParticles = 6;
+    mSprayData[kEmitter_SmallChunks].particle.NumBlur = 0;
+    mSprayData[kEmitter_SmallChunks].particle.Duration = -1.0f;
+    mSprayData[kEmitter_SmallChunks].particle.Damp = 1.0f;
+    mSprayData[kEmitter_SmallChunks].particle.Size = 2.5f;
+    mSprayData[kEmitter_SmallChunks].particle.Life = 1.0f;
+    mSprayData[kEmitter_SmallChunks].particle.SizeR = 1.2f;
+    mSprayData[kEmitter_SmallChunks].particle.LifeR = 0.0f;
+    mSprayData[kEmitter_SmallChunks].particle.BlurStep = 0.0f;
+    mSprayData[kEmitter_SmallChunks].particle.OffX = 0.0f;
+    mSprayData[kEmitter_SmallChunks].particle.OffY = 0.0f;
+    mSprayData[kEmitter_SmallChunks].particle.OffZ = 0.0f;
+    mSprayData[kEmitter_SmallChunks].particle.R0X = 0.0f;
+    mSprayData[kEmitter_SmallChunks].particle.R0Y = 0.0f;
+    mSprayData[kEmitter_SmallChunks].particle.R0Z = 0.0f;
+    mSprayData[kEmitter_SmallChunks].particle.R1X = 0.0f;
+    mSprayData[kEmitter_SmallChunks].particle.R1Y = 0.0f;
+    mSprayData[kEmitter_SmallChunks].particle.R1Z = 0.0f;
+    mSprayData[kEmitter_SmallChunks].particle.VelX = 0.0f;
+    mSprayData[kEmitter_SmallChunks].particle.VelY = 0.0f;
+    mSprayData[kEmitter_SmallChunks].particle.VelZ = 0.0f;
+    mSprayData[kEmitter_SmallChunks].particle.R0VX = 200.0f;
+    mSprayData[kEmitter_SmallChunks].particle.R0VY = 0.0f;
+    mSprayData[kEmitter_SmallChunks].particle.R0VZ = 0.0f;
+    mSprayData[kEmitter_SmallChunks].particle.R1VX = 0.0f;
+    mSprayData[kEmitter_SmallChunks].particle.R1VY = 200.0f;
+    mSprayData[kEmitter_SmallChunks].particle.R1VZ = 0.0f;
+    mSprayData[kEmitter_SmallChunks].particle.R2VX = 0.0f;
+    mSprayData[kEmitter_SmallChunks].particle.R2VY = 0.0f;
+    mSprayData[kEmitter_SmallChunks].particle.R2VZ = 200.0f;
+    mSprayData[kEmitter_SmallChunks].particle.ForceX = 0.0f;
+    mSprayData[kEmitter_SmallChunks].particle.ForceY = 0.0f;
+    mSprayData[kEmitter_SmallChunks].particle.ForceZ = -3000.0f;
+    setColours(kEmitter_SmallChunks, 1.0f, 1.0f, 1.0f);
+    mSprayData[kEmitter_SmallChunks].particle.SizeFinal = 2.5f;
+    mSprayData[kEmitter_SmallChunks].particle.TextureId = kEffectTex_Tumble;
+    mSprayData[kEmitter_SmallChunks].particle.NumFlipTextures = 8;
+    mSprayData[kEmitter_SmallChunks].particle.FlipTextureRate = 45.0f;
+    setThrow(kEmitter_SmallChunks, 0.4f, 1000.0f, 0.02f, 0.3f);
+
+    mSprayData[kEmitter_Carve].particle.NumParticles = 3;
+    mSprayData[kEmitter_Carve].particle.NumBlur = 0;
+    mSprayData[kEmitter_Carve].particle.Duration = -1.0f;
+    mSprayData[kEmitter_Carve].particle.Damp = 1.0f;
+    mSprayData[kEmitter_Carve].particle.Size = 3.5f;
+    mSprayData[kEmitter_Carve].particle.Life = 1.0f;
+    mSprayData[kEmitter_Carve].particle.SizeR = 1.2f;
+    mSprayData[kEmitter_Carve].particle.LifeR = 0.0f;
+    mSprayData[kEmitter_Carve].particle.BlurStep = 0.0f;
+    mSprayData[kEmitter_Carve].particle.OffX = 0.0f;
+    mSprayData[kEmitter_Carve].particle.OffY = 0.0f;
+    mSprayData[kEmitter_Carve].particle.OffZ = 0.0f;
+    mSprayData[kEmitter_Carve].particle.R0X = 0.0f;
+    mSprayData[kEmitter_Carve].particle.R0Y = 0.0f;
+    mSprayData[kEmitter_Carve].particle.R0Z = 0.0f;
+    mSprayData[kEmitter_Carve].particle.R1X = 0.0f;
+    mSprayData[kEmitter_Carve].particle.R1Y = 0.0f;
+    mSprayData[kEmitter_Carve].particle.R1Z = 0.0f;
+    mSprayData[kEmitter_Carve].particle.VelX = 0.0f;
+    mSprayData[kEmitter_Carve].particle.VelY = 0.0f;
+    mSprayData[kEmitter_Carve].particle.VelZ = 0.0f;
+    mSprayData[kEmitter_Carve].particle.R0VX = 100.0f;
+    mSprayData[kEmitter_Carve].particle.R0VY = 0.0f;
+    mSprayData[kEmitter_Carve].particle.R0VZ = 0.0f;
+    mSprayData[kEmitter_Carve].particle.R1VX = 0.0f;
+    mSprayData[kEmitter_Carve].particle.R1VY = 100.0f;
+    mSprayData[kEmitter_Carve].particle.R1VZ = 0.0f;
+    mSprayData[kEmitter_Carve].particle.R2VX = 0.0f;
+    mSprayData[kEmitter_Carve].particle.R2VY = 0.0f;
+    mSprayData[kEmitter_Carve].particle.R2VZ = 100.0f;
+    mSprayData[kEmitter_Carve].particle.ForceX = 0.0f;
+    mSprayData[kEmitter_Carve].particle.ForceY = 0.0f;
+    mSprayData[kEmitter_Carve].particle.ForceZ = -2500.0f;
+    setColours(kEmitter_Carve, 1.0f, 1.0f, 0.2f);
+    mSprayData[kEmitter_Carve].particle.SizeFinal = 0.0f;
+    mSprayData[kEmitter_Carve].particle.TextureId = kEffectTex_Tumble;
+    mSprayData[kEmitter_Carve].particle.NumFlipTextures = 8;
+    mSprayData[kEmitter_Carve].particle.FlipTextureRate = 45.0f;
+    setThrow(kEmitter_Carve, 1.0f, 900.0f, 0.12f, 0.25f);
+
+    mSprayData[kEmitter_Breath].particle.NumParticles = 1;
+    mSprayData[kEmitter_Breath].particle.NumBlur = 0;
+    mSprayData[kEmitter_Breath].particle.Duration = -1.0f;
+    mSprayData[kEmitter_Breath].particle.Damp = 1.1f;
+    mSprayData[kEmitter_Breath].particle.Size = 5.0f;
+    mSprayData[kEmitter_Breath].particle.Life = 0.45f;
+    mSprayData[kEmitter_Breath].particle.SizeR = 0.0f;
+    mSprayData[kEmitter_Breath].particle.LifeR = 0.0f;
+    mSprayData[kEmitter_Breath].particle.BlurStep = 0.0f;
+    mSprayData[kEmitter_Breath].particle.OffX = 0.0f;
+    mSprayData[kEmitter_Breath].particle.OffY = 0.0f;
+    mSprayData[kEmitter_Breath].particle.OffZ = 0.0f;
+    mSprayData[kEmitter_Breath].particle.R0X = 0.0f;
+    mSprayData[kEmitter_Breath].particle.R0Y = 0.0f;
+    mSprayData[kEmitter_Breath].particle.R0Z = 0.0f;
+    mSprayData[kEmitter_Breath].particle.R1X = 0.0f;
+    mSprayData[kEmitter_Breath].particle.R1Y = 0.0f;
+    mSprayData[kEmitter_Breath].particle.R1Z = 0.0f;
+    mSprayData[kEmitter_Breath].particle.VelX = 0.0f;
+    mSprayData[kEmitter_Breath].particle.VelY = 0.0f;
+    mSprayData[kEmitter_Breath].particle.VelZ = 0.0f;
+    mSprayData[kEmitter_Breath].particle.R0VX = 40.0f;
+    mSprayData[kEmitter_Breath].particle.R0VY = 0.0f;
+    mSprayData[kEmitter_Breath].particle.R0VZ = 0.0f;
+    mSprayData[kEmitter_Breath].particle.R1VX = 40.0f;
+    mSprayData[kEmitter_Breath].particle.R1VY = 0.0f;
+    mSprayData[kEmitter_Breath].particle.R1VZ = 0.0f;
+    mSprayData[kEmitter_Breath].particle.R2VX = 0.0f;
+    mSprayData[kEmitter_Breath].particle.R2VY = 0.0f;
+    mSprayData[kEmitter_Breath].particle.R2VZ = 40.0f;
+    mSprayData[kEmitter_Breath].particle.ForceX = 0.0f;
+    mSprayData[kEmitter_Breath].particle.ForceY = 0.0f;
+    mSprayData[kEmitter_Breath].particle.ForceZ = 300.0f;
+    setColours(kEmitter_Breath, 0.08f, 0.0f, 1.0f);
+    mSprayData[kEmitter_Breath].particle.SizeFinal = 32.0f;
+    mSprayData[kEmitter_Breath].particle.TextureId = kEffectTex_Breath;
+    mSprayData[kEmitter_Breath].particle.NumFlipTextures = 1;
+    mSprayData[kEmitter_Breath].particle.FlipTextureRate = 20.0f;
+    setThrow(kEmitter_Breath, 1.0f, 0.0f, 0.0f, 0.0f);
+
+    mSprayData[kEmitter_BigBurst].particle.NumParticles = 2;
+    mSprayData[kEmitter_BigBurst].particle.NumBlur = 0;
+    mSprayData[kEmitter_BigBurst].particle.Duration = -1.0f;
+    mSprayData[kEmitter_BigBurst].particle.Damp = 4.0f;
+    mSprayData[kEmitter_BigBurst].particle.Size = 55.0f;
+    mSprayData[kEmitter_BigBurst].particle.Life = 1.0f;
+    mSprayData[kEmitter_BigBurst].particle.SizeR = 25.0f;
+    mSprayData[kEmitter_BigBurst].particle.LifeR = 0.0f;
+    mSprayData[kEmitter_BigBurst].particle.BlurStep = 0.0f;
+    mSprayData[kEmitter_BigBurst].particle.OffX = 0.0f;
+    mSprayData[kEmitter_BigBurst].particle.OffY = 0.0f;
+    mSprayData[kEmitter_BigBurst].particle.OffZ = 0.0f;
+    mSprayData[kEmitter_BigBurst].particle.R0X = 60.0f;
+    mSprayData[kEmitter_BigBurst].particle.R0Y = 60.0f;
+    mSprayData[kEmitter_BigBurst].particle.R0Z = 10.0f;
+    mSprayData[kEmitter_BigBurst].particle.R1X = 0.0f;
+    mSprayData[kEmitter_BigBurst].particle.R1Y = 0.0f;
+    mSprayData[kEmitter_BigBurst].particle.R1Z = 0.0f;
+    mSprayData[kEmitter_BigBurst].particle.VelX = 0.0f;
+    mSprayData[kEmitter_BigBurst].particle.VelY = 0.0f;
+    mSprayData[kEmitter_BigBurst].particle.VelZ = 400.0f;
+    mSprayData[kEmitter_BigBurst].particle.R0VX = 500.0f;
+    mSprayData[kEmitter_BigBurst].particle.R0VY = 0.0f;
+    mSprayData[kEmitter_BigBurst].particle.R0VZ = 0.0f;
+    mSprayData[kEmitter_BigBurst].particle.R1VX = 0.0f;
+    mSprayData[kEmitter_BigBurst].particle.R1VY = 500.0f;
+    mSprayData[kEmitter_BigBurst].particle.R1VZ = 0.0f;
+    mSprayData[kEmitter_BigBurst].particle.R2VX = 0.0f;
+    mSprayData[kEmitter_BigBurst].particle.R2VY = 0.0f;
+    mSprayData[kEmitter_BigBurst].particle.R2VZ = 200.0f;
+    mSprayData[kEmitter_BigBurst].particle.ForceX = 0.0f;
+    mSprayData[kEmitter_BigBurst].particle.ForceY = 0.0f;
+    mSprayData[kEmitter_BigBurst].particle.ForceZ = -1800.0f;
+    setColours(kEmitter_BigBurst, 0.6f, 0.0f, 1.0f);
+    mSprayData[kEmitter_BigBurst].particle.SizeFinal = 170.0f;
+    mSprayData[kEmitter_BigBurst].particle.TextureId = kEffectTex_Impact;
+    mSprayData[kEmitter_BigBurst].particle.NumFlipTextures = 1;
+    mSprayData[kEmitter_BigBurst].particle.FlipTextureRate = 20.0f;
+    setThrow(kEmitter_BigBurst, 0.0f, 0.0f, 0.0f, 0.0f);
+
+    mSprayData[kEmitter_SmallBurst].particle.NumParticles = 1;
+    mSprayData[kEmitter_SmallBurst].particle.NumBlur = 0;
+    mSprayData[kEmitter_SmallBurst].particle.Duration = -1.0f;
+    mSprayData[kEmitter_SmallBurst].particle.Damp = 4.0f;
+    mSprayData[kEmitter_SmallBurst].particle.Size = 30.0f;
+    mSprayData[kEmitter_SmallBurst].particle.Life = 1.0f;
+    mSprayData[kEmitter_SmallBurst].particle.SizeR = 20.0f;
+    mSprayData[kEmitter_SmallBurst].particle.LifeR = 0.0f;
+    mSprayData[kEmitter_SmallBurst].particle.BlurStep = 0.0f;
+    mSprayData[kEmitter_SmallBurst].particle.OffX = 0.0f;
+    mSprayData[kEmitter_SmallBurst].particle.OffY = 0.0f;
+    mSprayData[kEmitter_SmallBurst].particle.OffZ = 0.0f;
+    mSprayData[kEmitter_SmallBurst].particle.R0X = 10.0f;
+    mSprayData[kEmitter_SmallBurst].particle.R0Y = 10.0f;
+    mSprayData[kEmitter_SmallBurst].particle.R0Z = 0.0f;
+    mSprayData[kEmitter_SmallBurst].particle.R1X = 0.0f;
+    mSprayData[kEmitter_SmallBurst].particle.R1Y = 0.0f;
+    mSprayData[kEmitter_SmallBurst].particle.R1Z = 0.0f;
+    mSprayData[kEmitter_SmallBurst].particle.VelX = 0.0f;
+    mSprayData[kEmitter_SmallBurst].particle.VelY = 0.0f;
+    mSprayData[kEmitter_SmallBurst].particle.VelZ = 200.0f;
+    mSprayData[kEmitter_SmallBurst].particle.R0VX = 60.0f;
+    mSprayData[kEmitter_SmallBurst].particle.R0VY = 0.0f;
+    mSprayData[kEmitter_SmallBurst].particle.R0VZ = 0.0f;
+    mSprayData[kEmitter_SmallBurst].particle.R1VX = 0.0f;
+    mSprayData[kEmitter_SmallBurst].particle.R1VY = 60.0f;
+    mSprayData[kEmitter_SmallBurst].particle.R1VZ = 0.0f;
+    mSprayData[kEmitter_SmallBurst].particle.R2VX = 0.0f;
+    mSprayData[kEmitter_SmallBurst].particle.R2VY = 0.0f;
+    mSprayData[kEmitter_SmallBurst].particle.R2VZ = 0.0f;
+    mSprayData[kEmitter_SmallBurst].particle.ForceX = 0.0f;
+    mSprayData[kEmitter_SmallBurst].particle.ForceY = 0.0f;
+    mSprayData[kEmitter_SmallBurst].particle.ForceZ = -1250.0f;
+    setColours(kEmitter_SmallBurst, 0.5f, 0.0f, 1.0f);
+    mSprayData[kEmitter_SmallBurst].particle.SizeFinal = 60.0f;
+    mSprayData[kEmitter_SmallBurst].particle.TextureId = kEffectTex_Impact;
+    mSprayData[kEmitter_SmallBurst].particle.NumFlipTextures = 1;
+    mSprayData[kEmitter_SmallBurst].particle.FlipTextureRate = 20.0f;
+    setThrow(kEmitter_SmallBurst, 0.0f, 0.0f, 0.0f, 0.0f);
+
+    mSprayData[kEmitter_Cloud].particle.NumParticles = 2;
+    mSprayData[kEmitter_Cloud].particle.NumBlur = 0;
+    mSprayData[kEmitter_Cloud].particle.Duration = -1.0f;
+    mSprayData[kEmitter_Cloud].particle.Damp = 1.5f;
+    mSprayData[kEmitter_Cloud].particle.Size = 30.0f;
+    mSprayData[kEmitter_Cloud].particle.Life = 0.6f;
+    mSprayData[kEmitter_Cloud].particle.SizeR = 15.0f;
+    mSprayData[kEmitter_Cloud].particle.LifeR = 0.0f;
+    mSprayData[kEmitter_Cloud].particle.BlurStep = 0.0f;
+    mSprayData[kEmitter_Cloud].particle.OffX = 0.0f;
+    mSprayData[kEmitter_Cloud].particle.OffY = 0.0f;
+    mSprayData[kEmitter_Cloud].particle.OffZ = 0.0f;
+    mSprayData[kEmitter_Cloud].particle.R0X = 0.0f;
+    mSprayData[kEmitter_Cloud].particle.R0Y = 0.0f;
+    mSprayData[kEmitter_Cloud].particle.R0Z = 0.0f;
+    mSprayData[kEmitter_Cloud].particle.R1X = 0.0f;
+    mSprayData[kEmitter_Cloud].particle.R1Y = 0.0f;
+    mSprayData[kEmitter_Cloud].particle.R1Z = 0.0f;
+    mSprayData[kEmitter_Cloud].particle.VelX = 0.0f;
+    mSprayData[kEmitter_Cloud].particle.VelY = 0.0f;
+    mSprayData[kEmitter_Cloud].particle.VelZ = 0.0f;
+    mSprayData[kEmitter_Cloud].particle.R0VX = 40.0f;
+    mSprayData[kEmitter_Cloud].particle.R0VY = 0.0f;
+    mSprayData[kEmitter_Cloud].particle.R0VZ = 0.0f;
+    mSprayData[kEmitter_Cloud].particle.R1VX = 0.0f;
+    mSprayData[kEmitter_Cloud].particle.R1VY = 40.0f;
+    mSprayData[kEmitter_Cloud].particle.R1VZ = 0.0f;
+    mSprayData[kEmitter_Cloud].particle.R2VX = 0.0f;
+    mSprayData[kEmitter_Cloud].particle.R2VY = 0.0f;
+    mSprayData[kEmitter_Cloud].particle.R2VZ = 40.0f;
+    mSprayData[kEmitter_Cloud].particle.ForceX = 0.0f;
+    mSprayData[kEmitter_Cloud].particle.ForceY = 0.0f;
+    mSprayData[kEmitter_Cloud].particle.ForceZ = -20.0f;
+    setColours(kEmitter_Cloud, 0.3f, 0.0f, 1.0f);
+    mSprayData[kEmitter_Cloud].particle.SizeFinal = 65.0f;
+    mSprayData[kEmitter_Cloud].particle.TextureId = kEffectTex_Spray;
+    mSprayData[kEmitter_Cloud].particle.NumFlipTextures = 1;
+    mSprayData[kEmitter_Cloud].particle.FlipTextureRate = 20.0f;
+    setThrow(kEmitter_Cloud, 0.65f, 20.0f, 0.0f, 0.0f);
+
+    mSprayData[kEmitter_PowderTrail].particle.NumParticles = 1;
+    mSprayData[kEmitter_PowderTrail].particle.NumBlur = 0;
+    mSprayData[kEmitter_PowderTrail].particle.Duration = -1.0f;
+    mSprayData[kEmitter_PowderTrail].particle.Damp = 1.75001f;
+    mSprayData[kEmitter_PowderTrail].particle.Size = 40.0f;
+    mSprayData[kEmitter_PowderTrail].particle.Life = 0.8f;
+    mSprayData[kEmitter_PowderTrail].particle.SizeR = 10.0f;
+    mSprayData[kEmitter_PowderTrail].particle.LifeR = 0.0f;
+    mSprayData[kEmitter_PowderTrail].particle.BlurStep = 0.0f;
+    mSprayData[kEmitter_PowderTrail].particle.OffX = 0.0f;
+    mSprayData[kEmitter_PowderTrail].particle.OffY = 0.0f;
+    mSprayData[kEmitter_PowderTrail].particle.OffZ = 0.0f;
+    mSprayData[kEmitter_PowderTrail].particle.R0X = 0.0f;
+    mSprayData[kEmitter_PowderTrail].particle.R0Y = 0.0f;
+    mSprayData[kEmitter_PowderTrail].particle.R0Z = 0.0f;
+    mSprayData[kEmitter_PowderTrail].particle.R1X = 0.0f;
+    mSprayData[kEmitter_PowderTrail].particle.R1Y = 0.0f;
+    mSprayData[kEmitter_PowderTrail].particle.R1Z = 0.0f;
+    mSprayData[kEmitter_PowderTrail].particle.VelX = 0.0f;
+    mSprayData[kEmitter_PowderTrail].particle.VelY = 0.0f;
+    mSprayData[kEmitter_PowderTrail].particle.VelZ = 0.0f;
+    mSprayData[kEmitter_PowderTrail].particle.R0VX = 0.0f;
+    mSprayData[kEmitter_PowderTrail].particle.R0VY = 0.0f;
+    mSprayData[kEmitter_PowderTrail].particle.R0VZ = 0.0f;
+    mSprayData[kEmitter_PowderTrail].particle.R1VX = 0.0f;
+    mSprayData[kEmitter_PowderTrail].particle.R1VY = 0.0f;
+    mSprayData[kEmitter_PowderTrail].particle.R1VZ = 0.0f;
+    mSprayData[kEmitter_PowderTrail].particle.R2VX = 0.0f;
+    mSprayData[kEmitter_PowderTrail].particle.R2VY = 0.0f;
+    mSprayData[kEmitter_PowderTrail].particle.R2VZ = 0.0f;
+    mSprayData[kEmitter_PowderTrail].particle.ForceX = 0.0f;
+    mSprayData[kEmitter_PowderTrail].particle.ForceY = 0.0f;
+    mSprayData[kEmitter_PowderTrail].particle.ForceZ = 0.0f;
+    setColours(kEmitter_PowderTrail, 0.35f, 0.0f, 1.0f);
+    mSprayData[kEmitter_PowderTrail].particle.SizeFinal = 65.0f;
+    mSprayData[kEmitter_PowderTrail].particle.TextureId = kEffectTex_Spray;
+    mSprayData[kEmitter_PowderTrail].particle.NumFlipTextures = 1;
+    mSprayData[kEmitter_PowderTrail].particle.FlipTextureRate = 20.0f;
+    setThrow(kEmitter_PowderTrail, 0.3f, 0.0f, 0.0f, 0.0f);
+
+    mSprayData[kEmitter_BodyShed].particle.NumParticles = 2;
+    mSprayData[kEmitter_BodyShed].particle.NumBlur = 0;
+    mSprayData[kEmitter_BodyShed].particle.Duration = -1.0f;
+    mSprayData[kEmitter_BodyShed].particle.Damp = 1.5f;
+    mSprayData[kEmitter_BodyShed].particle.Size = 0.00001f;
+    mSprayData[kEmitter_BodyShed].particle.Life = 0.4f;
+    mSprayData[kEmitter_BodyShed].particle.SizeR = 0.0f;
+    mSprayData[kEmitter_BodyShed].particle.LifeR = 0.0f;
+    mSprayData[kEmitter_BodyShed].particle.BlurStep = 0.0f;
+    mSprayData[kEmitter_BodyShed].particle.OffX = 0.0f;
+    mSprayData[kEmitter_BodyShed].particle.OffY = 0.0f;
+    mSprayData[kEmitter_BodyShed].particle.OffZ = 0.0f;
+    mSprayData[kEmitter_BodyShed].particle.R0X = 0.0f;
+    mSprayData[kEmitter_BodyShed].particle.R0Y = 0.0f;
+    mSprayData[kEmitter_BodyShed].particle.R0Z = 0.0f;
+    mSprayData[kEmitter_BodyShed].particle.R1X = 0.0f;
+    mSprayData[kEmitter_BodyShed].particle.R1Y = 0.0f;
+    mSprayData[kEmitter_BodyShed].particle.R1Z = 0.0f;
+    mSprayData[kEmitter_BodyShed].particle.VelX = 0.0f;
+    mSprayData[kEmitter_BodyShed].particle.VelY = 0.0f;
+    mSprayData[kEmitter_BodyShed].particle.VelZ = 0.0f;
+    mSprayData[kEmitter_BodyShed].particle.R0VX = 200.0f;
+    mSprayData[kEmitter_BodyShed].particle.R0VY = 0.0f;
+    mSprayData[kEmitter_BodyShed].particle.R0VZ = 0.0f;
+    mSprayData[kEmitter_BodyShed].particle.R1VX = 0.0f;
+    mSprayData[kEmitter_BodyShed].particle.R1VY = 200.0f;
+    mSprayData[kEmitter_BodyShed].particle.R1VZ = 0.0f;
+    mSprayData[kEmitter_BodyShed].particle.R2VX = 0.0f;
+    mSprayData[kEmitter_BodyShed].particle.R2VY = 0.0f;
+    mSprayData[kEmitter_BodyShed].particle.R2VZ = 200.0f;
+    mSprayData[kEmitter_BodyShed].particle.ForceX = 0.0f;
+    mSprayData[kEmitter_BodyShed].particle.ForceY = 0.0f;
+    mSprayData[kEmitter_BodyShed].particle.ForceZ = 0.0f;
+    setColours(kEmitter_BodyShed, 0.25f, 0.0f, 1.0f);
+    mSprayData[kEmitter_BodyShed].particle.SizeFinal = 51.22f;
+    mSprayData[kEmitter_BodyShed].particle.TextureId = kEffectTex_Spray;
+    mSprayData[kEmitter_BodyShed].particle.NumFlipTextures = 1;
+    mSprayData[kEmitter_BodyShed].particle.FlipTextureRate = 20.0f;
+    setThrow(kEmitter_BodyShed, 0.8f, 0.0f, 0.0f, 0.0f);
+
+    mBoneIndicies = new ("BoneIndicies", 0, 0) int[kNumBones];
     tuneBurstEmitters();
     reinitEmitters();
     reset();
@@ -793,73 +530,28 @@ cDynamicSprayFX::cDynamicSprayFX()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/dynamicsprayfx", cDynamicSprayFX__cDynamicSprayFX);
+INCLUDE_ASM("visualfx/dynamicsprayfx", _$_15cDynamicSprayFX);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-#include "visualfx/boardwakefx_classes.h"
-
-#if RETAIL_VTABLES
-/**
- * Destroys a snow spray effect's arrays: the emitters (mEmitters), the spray data (mSprayData) and the bone indices
- * (mBoneIndicies).
- */
-cVbDtor002DF1C8::~cVbDtor002DF1C8()
-{
-    delete[] mEmitters;
-    if (mSprayData != 0) cMemMan_free(mSprayData);
-    if (mBoneIndicies != 0) cMemMan_free(mBoneIndicies);
-}
-
-// PORT: the compiler names this dtor _$_15cVbDtor002DF1C8; expose it under the address-derived name.
-__asm__(".globl cDynamicSprayFX__cDynamicSprayFX\n.type cDynamicSprayFX__cDynamicSprayFX,@function\ncDynamicSprayFX__cDynamicSprayFX = _$_15cVbDtor002DF1C8\n.size cDynamicSprayFX__cDynamicSprayFX,0x1E8\n");
-
-// PORT: the retail names of the vtables and dtors g++ references here.
-__asm__("_vt$15cVbDtor002DF1C8$13cRiderVbC_bwf = cDynamicSprayFX_cScriptObject_vtbl\n"
-        "_vt$15cVbDtor002DF1C8$14cRiderVbBC_bwf = cRider_cScriptObjRider_vtbl\n"
-        "_vt$15cVbDtor002DF1C8$12cRiderVb_bwf = cDynamicSprayFX_cRider_vtbl\n"
-        "_$_12cRiderVb_bwf = _$_6cRider\n");
-#else
-/**
- * Destroys a snow spray effect's arrays: the emitters (mEmitters), the spray data (mSprayData) and the bone indices
- * (mBoneIndicies). The PS2 build compiles this destructor from the view above (cVbDtor002DF1C8).
- */
 cDynamicSprayFX::~cDynamicSprayFX()
 {
     delete[] mEmitters;
     if (mSprayData != 0) cMemMan_free(mSprayData);
     if (mBoneIndicies != 0) cMemMan_free(mBoneIndicies);
 }
-#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
 INCLUDE_ASM("visualfx/dynamicsprayfx", reset__15cDynamicSprayFX);
 #ifdef SKIP_ASM
-extern "C" void selectEmittersForLOD__15cDynamicSprayFX(cDynamicSprayFX* self);
-
-/**
- * Resets a rider's snow spray effect.
- *
- * Sets mBurstAlpha to 0.5 and mColour to white, and zeroes mShedAmount, mPowderLevel, mHeadPuffGlow, mLastSpeed,
- * mShedBone, mBoneIndiciesValid (so the bone table is looked up again), mBurstStrength and the lean side mLeanSide.
- * When the stored player flag (mIsPlayer) no longer matches
- * whether the rider has a view (mViewIndex >= 0) it re-tunes the emitters with cDynamicSprayFX::tuneBurstEmitters; then it picks the
- * emitters for the rider's detail level (cDynamicSprayFX::selectEmittersForLOD). The cDynamicSprayFX constructor and cRiderHandler::resetRiderFX
- * (on cRiderHandler + 0xB40) call it.
- */
 void cDynamicSprayFX::reset()
 {
-    t4Vector white;
-    white.x = 1.0f;
-    white.y = 1.0f;
-    white.z = 1.0f;
-    white.w = 1.0f;
+    mColour = t4Vector(1.0f, 1.0f, 1.0f, 1.0f);
     mBurstAlpha = 0.5f;
     mPowderLevel = 0.0f;
-    mColour = white;
     mLastSpeed = 0.0f;
     mShedAmount = 0.0f;
-    mHeadPuffGlow = 0.0f;
+    mExhaustion = 0.0f;
     mBoneIndiciesValid = 0;
     mShedBone = 0;
     mBurstStrength = 0.0f;
@@ -874,18 +566,10 @@ void cDynamicSprayFX::reset()
 //100%
 INCLUDE_ASM("visualfx/dynamicsprayfx", reinitEmitters__15cDynamicSprayFX);
 #ifdef SKIP_ASM
-/**
- * Re-initialises the ten spray emitters from their spray settings and clears the re-init flag (mbReinitEmitters).
- *
- * Emitter i of mEmitters gets setupEmitter (virtual slot 3) with spray setting i of mSprayData and the emitter's
- * m_emitter.SeedX0 (a setting starts with its tParticleData). The cDynamicSprayFX constructor calls it, and update
- * does while mbReinitEmitters is set.
- */
 void cDynamicSprayFX::reinitEmitters()
 {
-    int i;
-    for (i = 0; i < 10; i++) {
-        mEmitters[i].setupEmitter((tParticleData*)&mSprayData[i], mEmitters[i].m_emitter.SeedX0);
+    for (int i = 0; i < kNumEmitters; i++) {
+        mEmitters[i].setupEmitter(&mSprayData[i].particle, mEmitters[i].m_emitter.SeedX0);
     }
     mbReinitEmitters = 0;
 }
@@ -894,14 +578,7 @@ void cDynamicSprayFX::reinitEmitters()
 //100%
 INCLUDE_ASM("visualfx/dynamicsprayfx", lookUpBones__15cDynamicSprayFX);
 #ifdef SKIP_ASM
-/**
- * Looks up the 30 rider bones the spray effect uses and marks the table as filled (mBoneIndiciesValid = 1).
- *
- * Stores cAnimModel::getBoneSkelIndex results for the rider's mAnimModel into the 0x78-byte table mBoneIndicies: shins,
- * feet, thighs, hips, spine, neck, clavicles, biceps, forearms and hands by name ("shinleft_b", "footleft_b", ...).
- * Entries 0-14 and 15-29 repeat the leg, hip and spine bones; entry 12 is "handright_b" between left-arm bones,
- * possibly a slip. cDynamicSprayFX::update calls it while mBoneIndiciesValid is 0.
- */
+// The bones that shed snow, some of them twice.
 void cDynamicSprayFX::lookUpBones()
 {
     mBoneIndicies[0] = mAnimModel->getBoneSkelIndex(0, "shinleft");
@@ -934,8 +611,7 @@ void cDynamicSprayFX::lookUpBones()
     mBoneIndicies[27] = mAnimModel->getBoneSkelIndex(0, "bicepright");
     mBoneIndicies[28] = mAnimModel->getBoneSkelIndex(0, "biceptwistright");
     mBoneIndicies[29] = mAnimModel->getBoneSkelIndex(0, "forearmright");
-    int i;
-    for (i = 0; i < 30; i++) {
+    for (int i = 0; i < kNumBones; i++) {       // what is left of a check
     }
     mBoneIndiciesValid = 1;
 }
@@ -944,44 +620,19 @@ void cDynamicSprayFX::lookUpBones()
 //100%
 INCLUDE_ASM("visualfx/dynamicsprayfx", update__15cDynamicSprayFX);
 #ifdef SKIP_ASM
-static inline t4Vector wakeRowF920(cRider* o, int k)
-{
-    // through a pointer to the bone's matrix: retail adds base first (SkelMatrices[b].row[k] puts the index first)
-    t4Matrix* bone = &o->mAnimModel->SkelMatrices[o->mBoneBoardChild];
-    return bone->row[k];
-}
-
-/**
- * Updates a rider's snow spray effect for this frame: samples the rider's state, then runs each enabled emitter's
- * update.
- *
- * Re-initialises the emitters when +0x60 is set (cDynamicSprayFX::reinitEmitters) and looks up the bones while +0x80 is 0
- * (cDynamicSprayFX::lookUpBones). Sets the lean side +0x12C to +-1 from PressMode, the layer-2 animation (23..28, 37, 38) and
- * IsRidingFakie, or 0; +0xB4 = -mSlewed[0].cur * (1 - |mSlewed[3].cur|), negated when riding fakie; +0xB8 the speed
- * (length of kRiderVt_getVelocity's vector), +0xBC its absolute value and +0xC0 the normalised mVelocity.
- *
- * The spray flag +0xB0 is cleared in motion states 1, 2 and 4 (cRider::getMotionState), in control state 9, or when
- * mIsInNIS is set without (mHiddenNIS clear, mNISShowBoardVisualFX and mOnGroundNIS set). +0x30/+0x40/+0x50/+0xA0 get
- * rows 1, 2, 0 and 3 of
- * the mBoneBoardChild matrix; +0xD0 the SurfPropCache record for mSurfaceType. A sharp slow-down (speed drop * 60 above
- * 555.6 at a speed above 555.6, or at least 27.8 in the NIS case) reports a burst through cDynamicSprayFX::recordBurst. The emitters
- * are re-chosen (cDynamicSprayFX::selectEmittersForLOD) when mLOD changed, the colour (+0x90) becomes the doubled table colour for the rider
- * (as in cBoardWakeFX::createSeg) with alpha 1, and every emitter whose m_enabled is set runs its update: 0
- * cDynamicSprayFX::updateBoardSpray, 1 func_002E02B8, 3 cDynamicSprayFX::updateCarveSpray, 4 cDynamicSprayFX::updateHeadPuff, 5 cDynamicSprayFX::updateBurst, 7 cDynamicSprayFX::updateSkidSpray, 8 cDynamicSprayFX::updatePowderTrail,
- * 9 cDynamicSprayFX::updateBodyShed. cRiderHandler::updateRiderFX and cAI::update call it on cRiderHandler + 0xB40.
- */
 void cDynamicSprayFX::update()
 {
-    if (mbReinitEmitters != 0) {
+    if (mbReinitEmitters) {
         reinitEmitters();
     }
-    if (mBoneIndiciesValid == 0) {
+    if (!mBoneIndiciesValid) {
         lookUpBones();
     }
+
+    // Pressing the board's nose or tail, the spray comes from that end.
     mLeanSide = 0.0f;
-    cRider* obj = this;
-    if (obj->PressMode != 0) {
-        int animId = obj->mRiderAnim->getCurrentAnimID(2);
+    if (PressMode != 0) {
+        int animId = mRiderAnim->getCurrentAnimID(2);
         if ((animId >= kAID_NoseChangeFakie && animId <= kAID_NoseBalance) || animId == kAID_TailPivotL ||
             animId == kAID_TailPivotR) {
             mLeanSide = IsRidingFakie ? -1.0f : 1.0f;
@@ -989,249 +640,193 @@ void cDynamicSprayFX::update()
             mLeanSide = IsRidingFakie ? 1.0f : -1.0f;
         }
     }
-    obj = this;
-    mEdgeLean = -obj->mSlewed[0].cur * (1.0f - wakeAbsE398(obj->mSlewed[3].cur));
-    if (obj->IsRidingFakie != 0) {
+    mEdgeLean = -mSlewed[0].cur * (1.0f - AbsF(mSlewed[3].cur));
+    if (IsRidingFakie) {
         mEdgeLean = -mEdgeLean;
     }
-    cBeing& being = *this;
-    float sp = Vec4Length(*being.getVelocity());
-    mSpeed = sp;
-    mAbsSpeed = wakeAbsE398(sp);
+    float speed = Vec4Length(getRiderVelocity());
+    mSpeed = speed;
+    mAbsSpeed = AbsF(speed);
     mVelocityDir = mVelocity;
-    if (0.0f < sp) {
+    if (0.0f < speed) {
         mVelocityDir /= Vec4Length(mVelocityDir);
     }
+
     mbSprayOn = 1;
-    int st = getMotionState();
-    mMotionState = st;
-    if (st == MS_Air || st == MS_Wipeout || st == MS_Railslide || getControlState() == CS_Reset) {
+    mMotionState = getMotionState();
+    if (mMotionState == MS_Air || mMotionState == MS_Wipeout || mMotionState == MS_Railslide ||
+        getControlState() == CS_Reset) {
         mbSprayOn = 0;
-    } else {
-        cRider* riderObj = this;
-        if (riderObj->mIsInNIS != 0) {
-            int nisSpray = riderObj->mHiddenNIS == 0 && riderObj->mNISShowBoardVisualFX != 0;
-            if (!nisSpray || riderObj->mOnGroundNIS == 0) {
-                mbSprayOn = 0;
-            }
+    } else if (mIsInNIS != 0) {
+        int isShown = mHiddenNIS == 0 && mNISShowBoardVisualFX != 0;
+        if (!isShown || mOnGroundNIS == 0) {
+            mbSprayOn = 0;
         }
     }
     if (PC_HOOK_HANDLED(board_fx_off, static_cast<cRider*>(this))) // PC: Tricky's moving ground (pc/tracks)
         mbSprayOn = 0;
-    cRider* riderObj = this;
-    mBoardForward = wakeRowF920(riderObj, 0);
-    float acc = (mLastSpeed - mSpeed) * 59.999996f;
-    mBoardUp = wakeRowF920(riderObj, 1);
-    mBoardSide = wakeRowF920(riderObj, 2);
-    mBoardPos = wakeRowF920(riderObj, 3);
-    mpSurfData = &SSXApp->Game->SurfPropCache->SurfData[riderObj->mSurfaceType];
-    int x = 0;
-    if (kph2cps(20.0f) < acc && kph2cps(20.0f) < mSpeed) {
-        x = riderObj->getControlState() != CS_Reset;
+
+    mBoardForward = mAnimModel->getBone(mBoneBoardChild).getXAxis();
+    float slowdown = (mLastSpeed - mSpeed) * (1.0f / kTimeStep);
+    mBoardUp = mAnimModel->getBone(mBoneBoardChild).getYAxis();
+    mBoardSide = mAnimModel->getBone(mBoneBoardChild).getZAxis();
+    mBoardPos = mAnimModel->getBone(mBoneBoardChild).getOffset();
+    mpSurfData = &SSXApp->Game->SurfPropCache->SurfData[mSurfaceType];
+
+    // Braking hard throws snow forwards.
+    int isBraking = 0;
+    if (kph2cps(20.0f) < slowdown && kph2cps(20.0f) < mSpeed) {
+        isBraking = getControlState() != CS_Reset;
     }
-    float burstStrength = acc * 0.5f;
-    cRider* nisRider = this;
-    int y = 0;
-    if (nisRider->mIsInNIS != 0 && nisRider->mHiddenNIS == 0) {
-        y = nisRider->mNISShowBoardVisualFX != 0;
+    float burstStrength = slowdown * 0.5f;
+    if (DoForceBoardVisualFXForNIS()) {
+        isBraking = kph2cps(1.0f) <= slowdown;
+        burstStrength = slowdown;
     }
-    if (y) {
-        x = kph2cps(1.0f) <= acc;
-        burstStrength = acc;
-    }
-    if (mbSprayOn != 0 && x) {
+    if (mbSprayOn && isBraking) {
         t4Vector burstPos = mBoardPos + mGroundNormal * 10.0f;
         recordBurst(&burstPos, &mGroundNormal, mSurfaceType, 1, burstStrength);
     }
     mLastSpeed = mSpeed;
+
     if (mLOD != cRider::mLOD) {
         selectEmittersForLOD();
     }
-    int idx = getAIIndex();
-    const tARGB* colourRow = &cRenderStateMan::m_state[idx].m_colour;
-    t4Vector groundColour;
-    groundColour.x = colourRow->R;
-    groundColour.y = colourRow->G;
-    groundColour.z = colourRow->B;
-    groundColour.w = colourRow->A;
-    mColour = groundColour;
-    Vec4ScaleOut(mColour, mColour, 2.0f);
+    const tARGB& groundColour = cRenderStateMan::m_state[getAIIndex()].m_colour;
+    mColour = t4Vector(groundColour.R, groundColour.G, groundColour.B, groundColour.A);
+    mColour *= 2.0f;
     mColour.w = 1.0f;
-    if (mEmitters[1].m_enabled) updateChunkSpray();
-    if (mEmitters[3].m_enabled) updateCarveSpray();
-    if (mEmitters[0].m_enabled) updateBoardSpray();
-    if (mEmitters[4].m_enabled) updateHeadPuff();
-    if (mEmitters[5].m_enabled) updateBurst();
-    if (mEmitters[7].m_enabled) updateSkidSpray();
-    if (mEmitters[9].m_enabled) updateBodyShed();
-    if (mEmitters[8].m_enabled) updatePowderTrail();
+
+    if (mEmitters[kEmitter_LargeChunks].m_enabled) updateChunkSpray();
+    if (mEmitters[kEmitter_Carve].m_enabled) updateCarveSpray();
+    if (mEmitters[kEmitter_Board].m_enabled) updateBoardSpray();
+    if (mEmitters[kEmitter_Breath].m_enabled) updateBreath();
+    if (mEmitters[kEmitter_BigBurst].m_enabled) updateBurst();
+    if (mEmitters[kEmitter_Cloud].m_enabled) updateCloud();
+    if (mEmitters[kEmitter_BodyShed].m_enabled) updateBodyShed();
+    if (mEmitters[kEmitter_PowderTrail].m_enabled) updatePowderTrail();
 }
 #endif
 
 //100%
 INCLUDE_ASM("visualfx/dynamicsprayfx", updateCarveSpray__15cDynamicSprayFX);
 #ifdef SKIP_ASM
-// PORT: g++ minimum operator (<?).
-static inline float wakeClampFE88(float v, float lo, float hi)
+static inline float Cap(const float& v, const float& max)
 {
-    float r;
-    if (v >= lo) {
-#if EE_INLINE_ASM
-        r = v <? hi;
-#else
-        r = MinOf(v, hi);
-#endif /* EE_INLINE_ASM */
-    } else {
-        r = lo;
-    }
-    return r;
+    if (v < max) return v;
+    return max;
 }
 
-static inline float Cap(const float& v, const float& hi)
-{
-    if (v < hi) return v;
-    return hi;
-}
-
-/**
- * Updates spray emitter 3: a side spray thrown off the board edge while carving.
- *
- * Runs only while spraying (mbSprayOn) and when a random number is below the surface's RockSprayChance. The emission
- * point is 15 units along mBoardUp from mBoardPos, scattered by scatterEmitPosition. The emit chance combines the
- * rider's lean (|mSlewed[3].cur|), the carve value mEdgeLean and how far the board faces across its motion (mGroundSide
- * against mVelocityDir), scaled down below a speed of about 555. The velocity mixes the rider's velocity, mGroundNormal
- * and the board's side direction with spray settings 3, the last two scaled by mAbsSpeed. Otherwise the emitter is
- * updated with nothing to emit.
- */
+// Bits of rock, off the edge the board is on.
 void cDynamicSprayFX::updateCarveSpray()
 {
-    cDynamicColourEmitter* em = &mEmitters[3];
-    if (mbSprayOn != 0) {
-        if (wakeRandE398() < mpSurfData->RockSprayChance) {
+    cDynamicColourEmitter* emitter = &mEmitters[kEmitter_Carve];
+    if (mbSprayOn) {
+        if (FXRand() < mpSurfData->RockSprayChance) {
             t4Vector pos = mBoardPos + mBoardUp * 15.0f;
             scatterEmitPosition(&pos);
-            float across = wakeAbsE398(Vec4Dot(mGroundSide, mVelocityDir)) * 1.5f;
-            float faceFactor = Cap(across, 1.0f);
-            float leanFactor = (wakeAbsE398(mSlewed[3].cur) - 0.2f) * 3.0f;
-            float carveFactor = (wakeAbsE398(mEdgeLean) - -0.2f) * 0.8f + faceFactor;
-            float leanChance = wakeClampFE88(leanFactor, 0.0f, 1.0f) * 0.3f;
-            float chance = leanChance < wakeClampFE88(carveFactor, 0.0f, 1.0f) ? wakeClampFE88(carveFactor, 0.0f, 1.0f)
-                                                                              : leanChance;
-            chance *= wakeClampFE88((mSpeed * 0.036f - 20.0f) * (1.0f / 60.0f), 0.0f, 1.0f);
-            bool alive = wakeRandE398() < chance;
+            float across = AbsF(Vec4Dot(mGroundSide, mVelocityDir)) * 1.5f;
+            float turn = Cap(across, 1.0f);
+            float leanFactor = (AbsF(mSlewed[3].cur) - 0.2f) * 3.0f;
+            float carveFactor = (AbsF(mEdgeLean) - -0.2f) * 0.8f + turn;
+            float leanChance = bracket(0.0f, leanFactor, 1.0f) * 0.3f;
+            float chance = MAX(bracket(0.0f, carveFactor, 1.0f), leanChance);
+            chance *= bracket(0.0f, (cps2kph(mSpeed) - 20.0f) * (1.0f / 60.0f), 1.0f);
+            bool emit = FXRand() < chance;
             t4Vector side = Vec3Cross(mBoardForward, mGroundNormal);
             if (mEdgeLean < 0.0f) {
-                t4Vector n = side * -1.0f;
-                side = n;
+                side = side * -1.0f;
             }
-            cBeing& being = *this;
-            t4Vector* riderVel = being.getVelocity();
-            t4Vector vel = *riderVel * mSprayData[3].velocityScale + mGroundNormal * mSprayData[3].normalScale
-                + mGroundNormal * mSprayData[3].normalSpeedScale * mAbsSpeed
-                + side * mSprayData[3].sideSpeedScale * mAbsSpeed;
-            em->update(&pos, &vel, &mColour, alive, 1.0f / 60.0f);
+            t4Vector vel = getRiderVelocity() * mSprayData[kEmitter_Carve].mVelocityScale
+                + mGroundNormal * mSprayData[kEmitter_Carve].mNormalScale
+                + mGroundNormal * mSprayData[kEmitter_Carve].mNormalSpeedScale * mAbsSpeed
+                + side * mSprayData[kEmitter_Carve].mSideSpeedScale * mAbsSpeed;
+            emitter->update(&pos, &vel, &mColour, emit, kTimeStep);
             return;
         }
     }
-    em->update(&mBoardPos, 0, 0, 0, 1.0f / 60.0f);
+    emitter->update(&mBoardPos, 0, 0, 0, kTimeStep);
 }
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/dynamicsprayfx", func_002E02B8);
+INCLUDE_ASM("visualfx/dynamicsprayfx", updateChunkSpray__15cDynamicSprayFX);
 #ifdef SKIP_ASM
-// The two chunk emitters, the small chunks' first: { 2, 1 }.
+// The two chunk emitters, the small chunks' first.
 struct tChunkEmitters {
     int index[2];
 };
-extern const tChunkEmitters kChunkEmitters[] __asm__("D_004A3B10");
+extern const tChunkEmitters kChunkEmitters[];
 
-// The spray's random numbers. The bodies differ as retail's code does: the span first or the random number first.
-static inline float RandomBetween(float lo, float hi) { return lo + (hi - lo) * wakeRandE398(); }
-
-static inline float RandomInSpan(float lo, float hi)
+static inline float FXRandSpan(float min, float max)
 {
-    float span = hi - lo;
-    return lo + span * wakeRandE398();
+    float span = max - min;
+    return min + span * FXRand();
 }
 
-static inline float Scaled(float value, float scale) { return value * scale; }
-static inline float RandomUpTo(const float& hi) { return Scaled(wakeRandE398(), hi); }
-
-/** How far @p v is above @p lo, in units of @p range. */
-static inline float Ramp(float lo, float range, float v) { return (v - lo) / range; }
-static inline float Fraction(float range, float v) { return v / range; }
-
-/** @p t, at most 1; @p one is 1. */
 static inline float AtMostOne(const float& t, const float& one)
 {
     if (t <= one) return t;
     return 1.0f;
 }
 
-/** A random velocity: x and y between @p lo and @p hi, z up to 500. */
+static inline float Ramp(float lo, float range, float v) { return (v - lo) / range; }
+static inline float Fraction(float range, float v) { return v / range; }
+
+static inline float Scaled(float value, float scale) { return value * scale; }
+static inline float RandomUpTo(const float& hi) { return Scaled(FXRand(), hi); }
+
 struct tRandomBurst : t4Vector {
     tRandomBurst(float lo, float hi, float iw)
     {
-        x = RandomBetween(lo, hi);
-        y = RandomBetween(lo, hi);
+        x = FXRand(lo, hi);
+        y = FXRand(lo, hi);
         z = RandomUpTo(500.0f);
         w = iw;
     }
 };
 
-/**
- * Updates spray emitters 2 and 1: the small and the large chunks of snow the board throws up.
- *
- * After a hard landing (mBurstStrength above 2 km/h, not a slow-down burst) both emit at the burst's point, scattered
- * after a wipeout, along the burst's direction with a random push, scaled by the speed and the burst's strength.
- *
- * Otherwise, on a surface that has chunks, they emit by chance while the board sprays: the surface's share for the size
- * times the stronger of the carve (the edge's lean and how far the board faces across its motion) and the lean, each
- * growing with the speed. A carve throws the chunks with the wake where the surface says so and there is one, else by
- * the emitter's settings; a lean throws them up at random. With no spray both emitters are updated with nothing to
- * emit.
- */
+// Lumps of snow: thrown forwards by an impact, or off the edge in a turn, or up from a slide.
 void cDynamicSprayFX::updateChunkSpray()
 {
-    tChunkEmitters ids = kChunkEmitters[0];
+    tChunkEmitters emitters = kChunkEmitters[0];
     float chances[2] = { mpSurfData->SmallChunkySprayChanceScale, mpSurfData->LargeChunkySprayChanceScale };
     float minBurst = kph2cps(2.0f);
-    if (minBurst < mBurstStrength && mbBurstIsSlowdown == 0) {
+    if (minBurst < mBurstStrength && !mbBurstIsSlowdown) {
         for (int i = 0; i < 2; i++) {
-            int id = ids.index[i];
+            int id = emitters.index[i];
             t4Vector pos = mBurstPos;
             if (mMotionState == MS_Wipeout) {
-                pos += t4Vector(RandomInSpan(-55.0f, 55.0f), RandomInSpan(-55.0f, 55.0f), 0.0f, 0.0f);
+                pos += t4Vector(FXRandSpan(-55.0f, 55.0f), FXRandSpan(-55.0f, 55.0f), 0.0f, 0.0f);
             }
             float strength = AtMostOne(Fraction(2.52f, mSpeed), 1.0f);
             strength = strength * strength;
-            if (mpSurfData->ImpactLarge == 0) {
+            if (!mpSurfData->ImpactLarge) {
                 strength *= 0.4f;
             }
             strength *= AtMostOne(Fraction(kph2cps(30.0f), mBurstStrength), 1.0f);
             t4Vector vel = mBurstDir * 1200.0f + tRandomBurst(-500.0f, 500.0f, 1.0f);
             vel *= strength;
             vel += mVelocity * 0.75f;
-            mEmitters[id].update(&pos, &vel, &mColour, 1, 1.0f / 60.0f);
+            mEmitters[id].update(&pos, &vel, &mColour, 1, kTimeStep);
         }
     } else {
         int hasChunks = 0;
         if (0.01f < mpSurfData->SmallChunkySprayChanceScale || 0.01f < mpSurfData->LargeChunkySprayChanceScale) {
             hasChunks = 1;
         }
-        if (mbSprayOn != 0 && hasChunks) {
-            float across = wakeAbsE398(Vec4Dot(mGroundSide, mVelocityDir)) * 1.5f;
-            float faceFactor = across < 1.0f ? across : 1.0f;
-            float carve = wakeClampFE88((wakeAbsE398(mEdgeLean) - -0.2f) * 0.8f + faceFactor, 0.0f, 1.0f);
-            float leanA = (wakeAbsE398(mSlewed[3].cur) - 0.2f) * 3.0f;
-            float leanB = wakeAbsE398(mSlewed[11].cur) - 0.4f;
-            float lean = leanA <= leanB ? leanB : leanA;
+        if (mbSprayOn && hasChunks) {
+            float across = AbsF(Vec4Dot(mGroundSide, mVelocityDir)) * 1.5f;
+            float turn = across < 1.0f ? across : 1.0f;
+            float carve = bracket(0.0f, (AbsF(mEdgeLean) - -0.2f) * 0.8f + turn, 1.0f);
+            float slideA = (AbsF(mSlewed[3].cur) - 0.2f) * 3.0f;
+            float slideB = AbsF(mSlewed[11].cur) - 0.4f;
+            float slide = slideA <= slideB ? slideB : slideA;
             float chance;
-            if (lean < carve) {
-                chance = carve * wakeClampFE88(Ramp(kph2cps(20.0f), kph2cps(70.0f), mSpeed), 0.0f, 1.2f);
+            if (slide < carve) {
+                chance = carve * bracket(0.0f, Ramp(kph2cps(20.0f), kph2cps(70.0f), mSpeed), 1.2f);
             } else {
-                chance = lean * wakeClampFE88(Ramp(kph2cps(15.0f), kph2cps(30.0f), mSpeed), 0.0f, 1.2f);
+                chance = slide * bracket(0.0f, Ramp(kph2cps(15.0f), kph2cps(30.0f), mSpeed), 1.2f);
             }
             t4Vector vel = t4vect_Zero;
             t4Vector side = Vec3Cross(mBoardForward, mGroundNormal);
@@ -1241,47 +836,43 @@ void cDynamicSprayFX::updateChunkSpray()
             for (int i = 0; i < 2; i++) {
                 float one = 1.0f;
                 t4Vector pos = mBoardPos;
-                int alive = 0;
+                int emit = 0;
                 scatterEmitPosition(&pos);
-                int id = ids.index[i];
-                if (wakeRandE398() < chance * chances[i]) {
-                    alive = 1;
+                int id = emitters.index[i];
+                if (FXRand() < chance * chances[i]) {
+                    emit = 1;
                 }
-                if (lean < carve) {
-                    if (mpSurfData->ChunksUseWakeVelocity != 0 && mRiderHandler->mNumWakeLines > 0) {
+                if (slide < carve) {
+                    if (mpSurfData->ChunksUseWakeVelocity && mRiderHandler->mNumWakeLines > 0) {
                         cBoardWakeFX& wake = *mRiderHandler;
-                        t4Vector tip = wake.mWakeLines[wake.mCurrentWakeLine].mVel[wake.mWakeLineSegs - 1];
-                        float speed = Vec4Length(tip);
-                        float scale =
-                            RandomBetween(mpSurfData->MinChunkWakeVelocityMult, mpSurfData->MaxChunkWakeVelocityMult);
-                        float spread = RandomBetween(-0.3f, 0.5f);
-                        vel = tip * scale + side * speed * scale * spread;
-                        vel += mBoardForward * (RandomBetween(0.05f, -0.05f) * speed)
-                            + mGroundNormal * (Vec4Length(tip) * 0.84f);
+                        t4Vector wakeVel = wake.mWakeLines[wake.mCurrentWakeLine].mVel[wake.mWakeLineSegs - 1];
+                        float speed = Vec4Length(wakeVel);
+                        float scale = FXRand(mpSurfData->MinChunkWakeVelocityMult,
+                                             mpSurfData->MaxChunkWakeVelocityMult);
+                        float spread = FXRand(-0.3f, 0.5f);
+                        vel = wakeVel * scale + side * speed * scale * spread;
+                        vel += mBoardForward * (FXRand(0.05f, -0.05f) * speed)
+                            + mGroundNormal * (Vec4Length(wakeVel) * 0.84f);
                     } else {
-                        cBeing& being = *this;
-                        t4Vector* riderVel = being.getVelocity();
-                        vel = *riderVel * mSprayData[ids.index[i]].velocityScale
-                            + mGroundNormal * mSprayData[ids.index[i]].normalScale
-                            + mGroundNormal * mSprayData[ids.index[i]].normalSpeedScale * mAbsSpeed
-                            + side * wakeAbsE398(mEdgeLean) * mSprayData[ids.index[i]].sideSpeedScale * mAbsSpeed;
+                        vel = getRiderVelocity() * mSprayData[emitters.index[i]].mVelocityScale
+                            + mGroundNormal * mSprayData[emitters.index[i]].mNormalScale
+                            + mGroundNormal * mSprayData[emitters.index[i]].mNormalSpeedScale * mAbsSpeed
+                            + side * AbsF(mEdgeLean) * mSprayData[emitters.index[i]].mSideSpeedScale * mAbsSpeed;
                     }
                 } else {
-                    t4Vector push;
-                    push.w = 1.0f;
-                    push.x = RandomBetween(-200.0f, 200.0f);
-                    push.y = RandomBetween(-200.0f, 200.0f);
-                    push.z = wakeRandE398() * 200.0f;
+                    t4Vector scatter;
+                    scatter.w = 1.0f;
+                    scatter.x = FXRand(-200.0f, 200.0f);
+                    scatter.y = FXRand(-200.0f, 200.0f);
+                    scatter.z = FXRand() * 200.0f;
                     float strength = AtMostOne(Fraction(kph2cps(45.0f), mSpeed), one);
-                    cBeing& being = *this;
-                    t4Vector* riderVel = being.getVelocity();
-                    vel = *riderVel * 0.8f + mGroundNormal * 1100.0f * strength + push * strength;
+                    vel = getRiderVelocity() * 0.8f + mGroundNormal * 1100.0f * strength + scatter * strength;
                 }
-                mEmitters[id].update(&pos, &vel, &mColour, alive, 1.0f / 60.0f);
+                mEmitters[id].update(&pos, &vel, &mColour, emit, kTimeStep);
             }
         } else {
             for (int i = 0; i < 2; i++) {
-                mEmitters[ids.index[i]].update(&mBoardPos, &t4vect_Zero, 0, 0, 1.0f / 60.0f);
+                mEmitters[emitters.index[i]].update(&mBoardPos, &t4vect_Zero, 0, 0, kTimeStep);
             }
         }
     }
@@ -1291,494 +882,218 @@ void cDynamicSprayFX::updateChunkSpray()
 //100%
 INCLUDE_ASM("visualfx/dynamicsprayfx", updateBoardSpray__15cDynamicSprayFX);
 #ifdef SKIP_ASM
-static inline float wakeLimit0EE8()
-{
-    return kph2cps(8.0f);
-}
+static inline float minBoardSpraySpeed() { return kph2cps(8.0f); }
 
-/**
- * Updates spray emitter 0 (+0x28): a spray from the board while moving fast on a spraying surface.
- *
- * Emits when spraying (+0xB0), the speed (+0xBC) is above 222.2, the surface record (+0xD0) flag +0x58 is set and the
- * word at the rider's +0x88C object + 0xA0 is clear. The emission point is 15 units ahead of the board (+0xA0 plus
- * +0x30 * 15), scattered by cDynamicSprayFX::scatterEmitPosition; the velocity mixes the rider velocity and mGroundNormal with settings set 0
- * (+0x2C, +0xD8..+0xE0), the last scaled by the speed. Otherwise the emitter is updated with nothing to emit.
- */
+// The trail of snow behind the board on most surfaces.
 void cDynamicSprayFX::updateBoardSpray()
 {
-    int flag = mAttachedEmitterFX->mDisableSnowTrailSpray;
-    cDynamicColourEmitter* em = mEmitters;
-    if (mbSprayOn != 0 && wakeLimit0EE8() < mAbsSpeed && mpSurfData->ParticleSnowTrailActive != 0 &&
-        flag == 0) {
+    int disabled = mAttachedEmitterFX->mDisableSnowTrailSpray;
+    cDynamicColourEmitter* emitter = &mEmitters[kEmitter_Board];
+    if (mbSprayOn && minBoardSpraySpeed() < mAbsSpeed && mpSurfData->ParticleSnowTrailActive && !disabled) {
         t4Vector pos = mBoardPos + mBoardUp * 15.0f;
         scatterEmitPosition(&pos);
-        cBeing& being = *this;
-        t4Vector* riderVel = being.getVelocity();
-        t4Vector vel = *riderVel * mSprayData[0].velocityScale + mGroundNormal * mSprayData[0].normalScale
-                + mGroundNormal * mSprayData[0].normalSpeedScale * mAbsSpeed;
-        em->update(&pos, &vel, &mColour, 1, 1.0f / 60.0f);
+        t4Vector vel = getRiderVelocity() * mSprayData[kEmitter_Board].mVelocityScale
+            + mGroundNormal * mSprayData[kEmitter_Board].mNormalScale
+            + mGroundNormal * mSprayData[kEmitter_Board].mNormalSpeedScale * mAbsSpeed;
+        emitter->update(&pos, &vel, &mColour, 1, kTimeStep);
     } else {
-        em->update(&mBoardPos, 0, 0, 0, 1.0f / 60.0f);
+        emitter->update(&mBoardPos, 0, 0, 0, kTimeStep);
     }
 }
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/dynamicsprayfx", initHeadPuff__15cDynamicSprayFX);
+INCLUDE_ASM("visualfx/dynamicsprayfx", initBreath__15cDynamicSprayFX);
 #ifdef SKIP_ASM
-// PORT: the seed is reinterpreted as a float in [1,2) through memory (type pun).
-static inline float wakeRand10B8()
+void cDynamicSprayFX::initBreath()
 {
-    D_004A3AFC = ((D_004A3AFC * 0x18FCD + 0xE9507C) & 0x7FFFFF) | 0x3F800000;
-    return *(float*)&D_004A3AFC - 1.0f;
-}
-
-/**
- * Initialises the head-puff timing: blink on (+0x18 = 1), timer (+0x20) 0 and the period (+0x24) 0.4 to 0.5 s at
- * random.
- *
- * Nothing in the retail code references it; cDynamicSprayFX::updateHeadPuff runs the puffs from these fields.
- */
-void cDynamicSprayFX::initHeadPuff()
-{
-    mHeadPuffBlink = 1;
-    mHeadPuffTimer = 0.0f;
-    mHeadPuffPeriod = wakeRand10B8() * 0.099999994f + 0.4f;
+    mBreathOut = 1;
+    mBreathTimer = 0.0f;
+    mBreathPeriod = FXRand(0.4f, 0.5f);
 }
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/dynamicsprayfx", updateHeadPuff__15cDynamicSprayFX);
+INCLUDE_ASM("visualfx/dynamicsprayfx", updateBreath__15cDynamicSprayFX);
 #ifdef SKIP_ASM
-struct sVec1120 {
-    float x, y, z, w;
-    sVec1120() {}
-    sVec1120(float ax, float ay, float az, float aw) : x(ax), y(ay), z(az), w(aw) {}
-    sVec1120(const t4Vector& v) : x(v.x), y(v.y), z(v.z), w(v.w) {}
-} __attribute__((aligned(16)));
-
-
-struct sMat1120 {
-    t4vect v[4];
-    sMat1120(const sMat1120& o)
-    {
-        Mat4CopyVolatile(this, &o);
-    }
-} __attribute__((aligned(16)));
-
-
-
-struct sWakeVtV1120 {
-    short delta;
-    short index;
-    sVec1120* (*fn)(void*);
-};
-
-// PORT: PS2-only VU0 inline asm (4x4 matrix * vector).
-static inline sVec1120 wakeMulMat1120(const sMat1120* m, const sVec1120& v)
+// A slow rider's breath in the cold: 0.4 seconds out, then in for a second, or less after a wipeout. The colder, the
+// thicker.
+void cDynamicSprayFX::updateBreath()
 {
-#if EE_INLINE_ASM
-    sVec1120 r;
-    __asm__(
-        "lqc2      $vf8, %2\n"
-        "lqc2      $vf4, 0x0(%1)\n"
-        "lqc2      $vf5, 0x10(%1)\n"
-        "lqc2      $vf6, 0x20(%1)\n"
-        "lqc2      $vf7, 0x30(%1)\n"
-        "vmulax.xyzw ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw $vf12, $vf7, $vf8w\n"
-        "sqc2      $vf12, %0\n"
-        : "=m"(r)
-        : "r"(m), "m"(v)
-        : "memory");
-    return r;
-#else
-    sVec1120 r;
-    r.x = m->v[0].x * v.x + m->v[1].x * v.y + m->v[2].x * v.z + m->v[3].x * v.w;
-    r.y = m->v[0].y * v.x + m->v[1].y * v.y + m->v[2].y * v.z + m->v[3].y * v.w;
-    r.z = m->v[0].z * v.x + m->v[1].z * v.y + m->v[2].z * v.z + m->v[3].z * v.w;
-    r.w = m->v[0].w * v.x + m->v[1].w * v.y + m->v[2].w * v.z + m->v[3].w * v.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (vector * scalar).
-static inline sVec1120 wakeScale1120(const sVec1120& v, float s)
-{
-#if EE_INLINE_ASM
-    sVec1120 r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-#else
-    sVec1120 r;
-    r.x = v.x * s;
-    r.y = v.y * s;
-    r.z = v.z * s;
-    r.w = v.w * s;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (a + b).
-static inline sVec1120 wakeAdd1120(const sVec1120& a, const sVec1120& b)
-{
-#if EE_INLINE_ASM
-    sVec1120 r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    sVec1120 r;
-    r.x = a.x + b.x;
-    r.y = a.y + b.y;
-    r.z = a.z + b.z;
-    r.w = a.w + b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (a += b).
-static inline void wakeAddEq1120(sVec1120& a, const sVec1120& b)
-{
-#if EE_INLINE_ASM
-    __asm__(
-        ".set push\n"
-        ".set noreorder\n"
-        "lqc2      $vf3, %0\n"
-        "lqc2      $vf4, %1\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        ".set pop\n"
-        : "+m"(a)
-        : "m"(b)
-        : "memory");
-#else
-    a.x += b.x;
-    a.y += b.y;
-    a.z += b.z;
-    a.w += b.w;
-#endif /* EE_INLINE_ASM */
-}
-
-static inline float wakeClamp1120(float v, float lo, float hi)
-{
-    float r;
-    if (v >= lo) {
-        r = MinOf(v, hi);
-    } else {
-        r = lo;
-    }
-    return r;
-}
-
-/**
- * Updates spray emitter 4 (+0x28 + 0x840): blinking puffs in front of the rider's head.
- *
- * The emission point is (-3, 0, 4) in the head bone's frame (mBoneHead). Above a speed (+0xBC) of 1111.1 it emits
- * nothing and clears the rate (+0x14). Otherwise the glow (+0x1C) jumps to 1 in animation category 30 (layer 2,
- * cRiderAnimBase_getCurrentAnimCategory) and decays by 0.1 a second otherwise; the blink flag (+0x18) toggles every
- * period (+0x24: 0.4 s on, 0.4 to 1.0 s off by the glow). The alpha is (glow + 0.5) * (1 - (value + 5) * 0.04), clamped
- * to 0..2, where value is cRenderStateMan::Temperature for the rider (kRiderVt_getAIIndex), so the puffs fade out as that value rises
- * to 20. While blinking on with alpha above 0.02 the rate grows by 18 to 24 a second and each whole unit emits one
- * white puff with settings set 4 (+0x2C, +0x478..+0x480) plus 150 units along the head's z axis.
- */
-void cDynamicSprayFX::updateHeadPuff()
-{
-    cDynamicColourEmitter* em = &mEmitters[4];
-    cRider* obj = this;
-    int k = obj->mBoneHead;
-    sMat1120* mats = (sMat1120*)obj->mAnimModel->SkelMatrices;
-    sMat1120 mat = mats[k];
-    float back = -3.0f;
-    float up = 4.0f;
-    float one = 1.0f;
-    sVec1120 pos = wakeMulMat1120(&mat, sVec1120(back, 0.0f, up, one));
+    cDynamicColourEmitter* emitter = &mEmitters[kEmitter_Breath];
+    const t4MatrixVU* bones = (const t4MatrixVU*)mAnimModel->SkelMatrices;
+    t4MatrixVU head = bones[mBoneHead];
+    t4Vector pos = head * t4Vector(-3.0f, 0.0f, 4.0f, 1.0f);
     if (kph2cps(40.0f) < mAbsSpeed) {
-        mHeadPuffAccum = 0.0f;
-        em->update((t4Vector*)&pos, 0, 0, 0, 1.0f / 60.0f);
+        mBreathAccum = 0.0f;
+        emitter->update(&pos, 0, 0, 0, kTimeStep);
         return;
+    }
+    float exhaustion = 0.0f;
+    if (mRiderAnim->getCurrentAnimCategory(2) == kANCAT_WRecover) {
+        exhaustion = 1.0f;
+    }
+    if (mExhaustion <= exhaustion) {
+        mExhaustion = exhaustion;
     } else {
-        float target = 0.0f;
-        if (mRiderAnim->getCurrentAnimCategory(2) == kANCAT_WRecover) {
-            target = 1.0f;
-        }
-        if (mHeadPuffGlow <= target) {
-            mHeadPuffGlow = target;
+        mExhaustion -= kTimeStep * 0.1f;
+    }
+    mBreathTimer += kTimeStep;
+    if (mBreathPeriod <= mBreathTimer) {
+        mBreathTimer = 0.0f;
+        mBreathOut ^= 1;
+        if (mBreathOut) {
+            mBreathPeriod = 0.4f;
         } else {
-            mHeadPuffGlow -= 0.0016666668f;
-        }
-        mHeadPuffTimer += 1.0f / 60.0f;
-        if (mHeadPuffPeriod <= mHeadPuffTimer) {
-            mHeadPuffTimer = 0.0f;
-            mHeadPuffBlink ^= 1;
-            if (mHeadPuffBlink != 0) {
-                mHeadPuffPeriod = 0.4f;
-            } else {
-                mHeadPuffPeriod = (1.0f - mHeadPuffGlow) * 0.6f + 0.4f;
-            }
-        }
-        cBeing& being = *this;
-        float stateValue = cRenderStateMan::Temperature(being.getAIIndex());
-        float zero = 0.0f;
-        float one2 = 1.0f;
-        float puffAlpha =
-            wakeClamp1120((mHeadPuffGlow + 0.5f) * (one2 - (stateValue + 5.0f) * 0.04f), zero, 2.0f);
-        sVec1120 col(one2, one2, one2, puffAlpha);
-        sVec1120* pcol = &col;
-        if (mHeadPuffBlink == 0 || !(0.02f < puffAlpha)) {
-            goto off;
-        }
-        {
-            float dt = 1.0f / 60.0f;
-            mHeadPuffAccum += ((wakeRandE398()) * 6.0f + 18.0f) * dt;
-            if (1.0f < mHeadPuffAccum) {
-                mHeadPuffAccum -= 1.0f;
-                mat.v[3] = t4vect_Origin;
-#if RETAIL_VTABLES
-                char* sub2 = (char*)&VPTR_AT(static_cast<cRider*>(this), sizeof(cRiderState));
-                sWakeVtV1120* vv = *(sWakeVtV1120**)sub2;
-                sVec1120* riderVel = vv[2].fn(sub2 + vv[2].delta);
-#else
-                sVec1120 riderVelocity(*being.getVelocity());
-                sVec1120* riderVel = &riderVelocity;
-#endif /* RETAIL_VTABLES */
-                sVec1120 vel = wakeAdd1120(
-                    wakeAdd1120(wakeScale1120(*riderVel, mSprayData[4].velocityScale),
-                                wakeScale1120(*(sVec1120*)&mGroundNormal, mSprayData[4].normalScale)),
-                    wakeScale1120(wakeScale1120(*(sVec1120*)&mGroundNormal, mSprayData[4].normalSpeedScale),
-                                  mAbsSpeed));
-                wakeAddEq1120(vel, wakeMulMat1120(&mat, sVec1120(zero, zero, 150.0f, one2)));
-                em->update((t4Vector*)&pos, (t4Vector*)&vel, (t4Vector*)pcol, 1, dt);
-                return;
-            }
+            mBreathPeriod = (1.0f - mExhaustion) * 0.6f + 0.4f;
         }
     }
-    em->update((t4Vector*)&pos, 0, 0, 0, 1.0f / 60.0f);
-    return;
-off:
-    mHeadPuffAccum = 0.0f;
-    em->update((t4Vector*)&pos, 0, 0, 0, 1.0f / 60.0f);
+    cBeing& being = *this;
+    float temperature = cRenderStateMan::Temperature(being.getAIIndex());
+    float alpha = bracket(0.0f, (mExhaustion + 0.5f) * (1.0f - (temperature + 5.0f) * 0.04f), 2.0f);
+    t4Vector colour(1.0f, 1.0f, 1.0f, alpha);
+    if (mBreathOut && 0.02f < alpha) {
+        mBreathAccum += FXRand(18.0f, 24.0f) * kTimeStep;
+        if (1.0f < mBreathAccum) {
+            mBreathAccum -= 1.0f;
+            head.row[3] = t4vect_Origin;
+            t4Vector vel = getRiderVelocity() * mSprayData[kEmitter_Breath].mVelocityScale
+                + mGroundNormal * mSprayData[kEmitter_Breath].mNormalScale
+                + mGroundNormal * mSprayData[kEmitter_Breath].mNormalSpeedScale * mAbsSpeed;
+            vel += head * t4Vector(0.0f, 0.0f, 150.0f, 1.0f);
+            emitter->update(&pos, &vel, &colour, 1, kTimeStep);
+            return;
+        }
+        emitter->update(&pos, 0, 0, 0, kTimeStep);
+    } else {
+        mBreathAccum = 0.0f;
+        emitter->update(&pos, 0, 0, 0, kTimeStep);
+    }
 }
 #endif
 
 //100%
 INCLUDE_ASM("visualfx/dynamicsprayfx", updateBurst__15cDynamicSprayFX);
 #ifdef SKIP_ASM
-static inline float wakeClamp1598(float v, float lo, float hi)
-{
-    float r;
-    if (v >= lo) {
-        r = MinOf(v, hi);
-    } else {
-        r = lo;
-    }
-    return r;
-}
+static inline float AtMost(float v, float max) { return v <= max ? v : max; }
 
-static inline float wakeMin1598(float a, float b)
-{
-    return a <= b ? a : b;
-}
-
-static inline t4Vector* wakeVel1598(cDynamicSprayFX* spray)
-{
-    cBeing& being = *spray;
-    return being.getVelocity();
-}
-
-/**
- * Updates spray emitters 5 and 6 (+0x28 + 0xA50, + 0xC60): the burst thrown up by a sharp slow-down.
- *
- * Runs while the burst strength (+0xE0) is above 27.8 and the surface record (+0xD0) flag +0x60 is set; otherwise both
- * emitters stop and the strength is cleared. Emitter 6 is used, or emitter 5 when the surface flag +0x64 is set and the
- * strength is above 277.8; with emitter 5 and no NIS (mIsInNIS) the burst point +0xF0 is updated by ReportImpact. The
- * point is moved along the burst direction (+0x100) by 20 (emitter 6) or 45 and scattered by up to 25 (60 for a player
- * on a +0x64 surface) in x and y. The level +0x4 grows with strength / 3333 (to 2 in motion state 2, 1.5 with +0x114
- * clear, else 1), the alpha +0x120 eases toward 1 (0.5 with +0x114 set), and the velocity is the rider velocity minus
- * 0.75 of its mGroundNormal part, times 0.4 (0.3 with +0x114 set). Below 83.3 the strength drops to 0, otherwise it is
- * multiplied by the surface's +0x68 (times 0.4 for a non-player).
- */
+// The cloud of an impact, or of braking hard, as it dies down. Some of it stays on the rider, for updateBodyShed.
 void cDynamicSprayFX::updateBurst()
 {
-    tSurfData* cfg = mpSurfData;
-    if (kph2cps(1.0f) < mBurstStrength && cfg->ImpactActive != 0) {
-        int emitterIdx = cDynamicSprayFX::kEmitter_SmallBurst;
-        int otherIdx = cDynamicSprayFX::kEmitter_BigBurst;
-        if (cfg->ImpactLarge != 0 && kph2cps(10.0f) < mBurstStrength) {
-            emitterIdx = cDynamicSprayFX::kEmitter_BigBurst;
-            otherIdx = cDynamicSprayFX::kEmitter_SmallBurst;
+    tSurfData* surfData = mpSurfData;
+    if (kph2cps(1.0f) < mBurstStrength && surfData->ImpactActive) {
+        int burst = kEmitter_SmallBurst;
+        int otherBurst = kEmitter_BigBurst;
+        if (surfData->ImpactLarge && kph2cps(10.0f) < mBurstStrength) {
+            burst = kEmitter_BigBurst;
+            otherBurst = kEmitter_SmallBurst;
         }
-        if (emitterIdx == cDynamicSprayFX::kEmitter_BigBurst && mIsInNIS == 0) {
-            ReportImpact(&mBurstPos, mBurstStrength);
+        if (burst == kEmitter_BigBurst && mIsInNIS == 0) {
+            cSplashManager::ReportImpact(mBurstStrength, mBurstPos);
         }
         t4Vector pos = mBurstPos;
-        float k = 1.0f;
-        if (emitterIdx == cDynamicSprayFX::kEmitter_SmallBurst) {
-            k = 0.5f;
+        float share = 1.0f;
+        if (burst == kEmitter_SmallBurst) {
+            share = 0.5f;
             pos += 20.0f * mBurstDir;
         } else {
             pos += 45.0f * mBurstDir;
         }
-        float lim = kph2cps(120.0f);
-        float strengthFrac = wakeClamp1598(mBurstStrength / lim, 0.0f, 1.0f);
-        float level = mShedAmount;
-        if (level < 1.0f || emitterIdx == cDynamicSprayFX::kEmitter_BigBurst) {
+        float fullStrength = kph2cps(120.0f);
+        float strength = bracket(0.0f, mBurstStrength / fullStrength, 1.0f);
+        float shed = mShedAmount;
+        if (shed < 1.0f || burst == kEmitter_BigBurst) {
             if (mMotionState == MS_Wipeout) {
-                if (level < 2.0f) {
-                    float n = level + (strengthFrac + strengthFrac) * k;
-                    mShedAmount = wakeMin1598(n, 2.0f);
+                if (shed < 2.0f) {
+                    mShedAmount = AtMost(shed + (strength + strength) * share, 2.0f);
                 }
-            } else if (mbBurstIsSlowdown == 0) {
-                if (level < 1.5f) {
-                    mShedAmount = MinOf(level + strengthFrac * (k * 1.5f), 2.0f);
+            } else if (!mbBurstIsSlowdown) {
+                if (shed < 1.5f) {
+                    mShedAmount = MinOf(shed + strength * (share * 1.5f), 2.0f);
                 }
             } else {
-                if (level < 1.0f) {
-                    mShedAmount = MinOf(level + strengthFrac * k, 2.0f);
+                if (shed < 1.0f) {
+                    mShedAmount = MinOf(shed + strength * share, 2.0f);
                 }
             }
         }
-        float j = 25.0f;
-        if (cfg->ImpactLarge != 0 && mIsPlayer != 0) {
-            j = 60.0f;
+        float scatter = 25.0f;
+        if (surfData->ImpactLarge && mIsPlayer) {
+            scatter = 60.0f;
         }
-        float lo = -j;
-        {
-            t4Vector jitter;
-            jitter.z = 0.0f;
-            jitter.w = 0.0f;
-            jitter.x = lo + (j - lo) * wakeRandE398();
-            jitter.y = lo + (j - lo) * wakeRandE398();
-            pos += jitter;
-        }
-        t4Vector* va = wakeVel1598(this);
-        t4Vector* vb = wakeVel1598(this);
-        t4Vector* up = &mGroundNormal;
-        t4Vector flatVel = *va - Vec4Dot(*vb, *up) * 0.75f * *up;
+        pos += t4Vector(FXRand(-scatter, scatter), FXRand(-scatter, scatter), 0.0f, 0.0f);
+
+        t4Vector flatVel =
+            getRiderVelocity() - Vec4Dot(getRiderVelocity(), mGroundNormal) * 0.75f * mGroundNormal;
         float velScale = 0.3f;
-        if (mbBurstIsSlowdown == 0) velScale = 0.4f;
+        if (!mbBurstIsSlowdown) velScale = 0.4f;
         t4Vector vel = velScale * flatVel;
-        float al = 0.5f;
-        if (mbBurstIsSlowdown == 0) al = 1.0f;
-        if (mBurstAlpha < al) {
-            mBurstAlpha = al;
+        float alpha = 0.5f;
+        if (!mbBurstIsSlowdown) alpha = 1.0f;
+        if (mBurstAlpha < alpha) {
+            mBurstAlpha = alpha;
         } else {
-            mBurstAlpha = mBurstAlpha * 0.8f + al * 0.19999999f;
+            mBurstAlpha = mBurstAlpha * 0.8f + alpha * (1.0f - 0.8f);
         }
-        t4Vector col = mColour;
-        col.w = mBurstAlpha;
-        mEmitters[emitterIdx].update(&pos, &vel, &col, 1, 1.0f / 60.0f);
-        mEmitters[otherIdx].update(&mBurstPos, 0, 0, 0, 1.0f / 60.0f);
+        t4Vector colour = mColour;
+        colour.w = mBurstAlpha;
+        mEmitters[burst].update(&pos, &vel, &colour, 1, kTimeStep);
+        mEmitters[otherBurst].update(&mBurstPos, 0, 0, 0, kTimeStep);
         if (mBurstStrength < kph2cps(3.0f)) {
             mBurstStrength = 0.0f;
         } else {
-            float decay = cfg->ImpactMultiplier;
-            if (mIsPlayer == 0) {
+            float decay = surfData->ImpactMultiplier;
+            if (!mIsPlayer) {
                 decay *= 0.4f;
             }
-            mBurstStrength = mBurstStrength * decay;
+            mBurstStrength *= decay;
         }
     } else {
-        mEmitters[6].update(&mBoardPos, 0, 0, 0, 1.0f / 60.0f);
-        mEmitters[5].update(&mBoardPos, 0, 0, 0, 1.0f / 60.0f);
+        mEmitters[kEmitter_SmallBurst].update(&mBoardPos, 0, 0, 0, kTimeStep);
+        mEmitters[kEmitter_BigBurst].update(&mBoardPos, 0, 0, 0, kTimeStep);
         mBurstStrength = 0.0f;
     }
 }
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/dynamicsprayfx", updateSkidSpray__15cDynamicSprayFX);
+INCLUDE_ASM("visualfx/dynamicsprayfx", updateCloud__15cDynamicSprayFX);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-#include "bx/math3d.h"
-
-// ---- Shared declarations: one type per real thing, used by the functions below ----
-
-
-
-// PORT: the seed is reinterpreted as a float in [1,2) through memory (type pun).
-static inline float wakeRand()
+// The cloud that hangs behind a board going sideways.
+void cDynamicSprayFX::updateCloud()
 {
-    D_004A3AFC = ((D_004A3AFC * 0x18FCD + 0xE9507C) & 0x7FFFFF) | 0x3F800000;
-    return *(float*)&D_004A3AFC - 1.0f;
-}
-
-
-static inline float wakeRamp1A80(float lo, float range, float v)
-{
-    return (v - lo) / range;
-}
-
-static inline t4Vector* wakeVel1A80(cDynamicSprayFX* spray)
-{
-    cBeing& being = *spray;
-    return being.getVelocity();
-}
-
-/**
- * Updates spray emitter 7 (+0x28 + 0xE70): snow kicked up when the board faces across its motion at speed.
- *
- * The threshold is (|mSlewed[0].cur| + the facing factor - 0.1) * ramp(speed 416.7..1250) squared, where the facing
- * factor is twice |rider +0x3B0 . +0xC0| capped at 1. Emits when spraying (+0xB0), a random value in 0..0.4 is below
- * it, the surface record flag +0x50 is set and the lean side (+0x12C) is near 0. The point is lifted along
- * mGroundNormal by the surface's +0x54 times a random 0.5..1.5 and pulled back along mVelocity; the velocity mixes the
- * rider velocity and mGroundNormal with settings set 7 (+0x2C, +0x730..+0x738) plus 0.3 of (the board's forward axis
- * times -speed + mVelocity).
- */
-void cDynamicSprayFX::updateSkidSpray()
-{
-    float facing = AbsF(Vec4Dot(mGroundSide, mVelocityDir));
-    facing = facing + facing;
-    cDynamicColourEmitter* em = &mEmitters[7];
-    float k = 1.0f;
-    if (facing <= 1.0f)
-        k = facing;
-    float ak = AbsF(k);
-    float speedRamp = wakeRamp1A80(kph2cps(15.0f), 1250.0f, mSpeed);
-    float leanSum = AbsF(mSlewed[0].cur) + ak - 0.1f;
-    float rampSq = 1.0f;
-    if (speedRamp < 1.0f)
-        rampSq = speedRamp;
-    rampSq *= rampSq;
-    float thr = leanSum * rampSq;
-    float roll = wakeRand() * 0.4f;
-    if (mbSprayOn != 0 && roll <= thr && mpSurfData->CloudySprayActive != 0 &&
-        AbsF(mLeanSide) < 0.2f) {
+    float across = AbsF(Vec4Dot(mGroundSide, mVelocityDir));
+    across = across + across;
+    cDynamicColourEmitter* emitter = &mEmitters[kEmitter_Cloud];
+    float turn = 1.0f;
+    if (across <= 1.0f) turn = across;
+    float absTurn = AbsF(turn);
+    float speedRamp = Ramp(kph2cps(15.0f), kph2cps(45.0f), mSpeed);
+    float lean = AbsF(mSlewed[0].cur) + absTurn - 0.1f;
+    float fast = 1.0f;
+    if (speedRamp < 1.0f) fast = speedRamp;
+    fast *= fast;
+    float chance = lean * fast;
+    float roll = FXRandTo(0.4f);
+    if (mbSprayOn && roll <= chance && mpSurfData->CloudySprayActive && AbsF(mLeanSide) < 0.2f) {
         t4Vector pos = mBoardPos;
-        float spd = mpSurfData->CloudySprayMaxHeight;
-        float lift = wakeRand() + 0.5f;
-        pos += mGroundNormal * (lift * spd) - mVelocity * 3.0f * (1.0f / 60.0f) * lift;
+        float maxHeight = mpSurfData->CloudySprayMaxHeight;
+        float lift = FXRand() + 0.5f;
+        pos += mGroundNormal * (lift * maxHeight) - mVelocity * 3.0f * kTimeStep * lift;
         t4Vector side = Vec3Cross(mBoardForward, mGroundNormal);
         if (mEdgeLean < 0.0f)
             side = side * -1.0f;
-        t4Vector n = IsRidingFakie != 0 ? mBoardForward * -1.0f : mBoardForward;
-        t4Vector boardBack = n * -1.0f * mSpeed;
-        t4Vector negVel = mVelocity * -1.0f;
-        t4Vector w = (boardBack - negVel) * 0.3f;
-        t4Vector* riderVel = wakeVel1A80(this);
-        t4Vector vel = *riderVel * mSprayData[7].velocityScale + side * mSpeed * 0.0f
-                + mGroundNormal * mSprayData[7].normalScale + mGroundNormal * mSprayData[7].normalSpeedScale
-                * mAbsSpeed + w;
-        em->update(&pos, &vel, &mColour, 1, 1.0f / 60.0f);
+        t4Vector boardDir = IsRidingFakie ? mBoardForward * -1.0f : mBoardForward;
+        t4Vector back = boardDir * -1.0f * mSpeed;
+        t4Vector against = mVelocity * -1.0f;
+        t4Vector drift = (back - against) * 0.3f;
+        t4Vector vel = getRiderVelocity() * mSprayData[kEmitter_Cloud].mVelocityScale + side * mSpeed * 0.0f
+            + mGroundNormal * mSprayData[kEmitter_Cloud].mNormalScale
+            + mGroundNormal * mSprayData[kEmitter_Cloud].mNormalSpeedScale * mAbsSpeed + drift;
+        emitter->update(&pos, &vel, &mColour, 1, kTimeStep);
     } else {
-        em->update(&mBoardPos, 0, 0, 0, 1.0f / 60.0f);
+        emitter->update(&mBoardPos, 0, 0, 0, kTimeStep);
     }
 }
 #endif
@@ -1786,65 +1101,37 @@ void cDynamicSprayFX::updateSkidSpray()
 //100%
 INCLUDE_ASM("visualfx/dynamicsprayfx", updatePowderTrail__15cDynamicSprayFX);
 #ifdef SKIP_ASM
-static inline float wakeClamp1F70(float v, float lo, float hi)
-{
-    float r;
-    if (v >= lo) {
-        r = MinOf(v, hi);
-    } else {
-        r = lo;
-    }
-    return r;
-}
+static inline float minPowderSpeed() { return kph2cps(10.0f); }
 
-static inline float wakeLimit1F70()
-{
-    return kph2cps(10.0f);
-}
-
-static inline t4Vector* wakeVel1F70(cDynamicSprayFX* spray)
-{
-    cBeing& being = *spray;
-    return being.getVelocity();
-}
-
-/**
- * Updates spray emitter 8 (+0x28 + 0x1080): a steady powder trail whose level follows the surface.
- *
- * While spraying (+0xB0) with a surface record level (+0xD0, +0x5C) of at least 0.01 the level +0x10 rises by 0.01 a
- * frame up to that value and nothing is emitted that frame; otherwise it falls by 1/60. It drops to 0 when the speed
- * (+0xBC) is below 277.8 or, not spraying, the velocity's z is below -3333.3. With a positive level it emits at the
- * board (+0xA0, scattered by cDynamicSprayFX::scatterEmitPosition) with alpha level * 1.25 (faded as the rider falls), velocity from the rider
- * velocity and +0x30 with settings set 8 (+0x2C, +0x818..+0x820).
- */
+// Deep snow collects on the board, and comes off it in the air: less of it the faster the rider falls.
 void cDynamicSprayFX::updatePowderTrail()
 {
-    int done = 0;
-    cDynamicColourEmitter* em = &mEmitters[8];
-    if (mbSprayOn == 0 || mpSurfData->SnowBuildupAmount < 0.01f) {
-        mPowderLevel = MaxOf(mPowderLevel - (1.0f / 60.0f), 0.0f);
+    int isCollecting = 0;
+    cDynamicColourEmitter* emitter = &mEmitters[kEmitter_PowderTrail];
+    if (!mbSprayOn || mpSurfData->SnowBuildupAmount < 0.01f) {
+        mPowderLevel = MaxOf(mPowderLevel - kTimeStep, 0.0f);
     } else {
-        done = 1;
-        mPowderLevel = MinOf(mPowderLevel + 0.010000001f, mpSurfData->SnowBuildupAmount);
+        isCollecting = 1;
+        mPowderLevel = MinOf(mPowderLevel + kTimeStep * 0.6f, mpSurfData->SnowBuildupAmount);
     }
-    if ((mbSprayOn == 0 && wakeVel1F70(this)->z < -kph2cps(120.0f)) || mAbsSpeed < wakeLimit1F70()) {
+    if ((!mbSprayOn && getRiderVelocity().z < -kph2cps(120.0f)) || mAbsSpeed < minPowderSpeed()) {
         mPowderLevel = 0.0f;
     }
     t4Vector pos = mBoardPos;
-    if (!done && 0.0f < mPowderLevel) {
-        float alpha = wakeClamp1F70(mPowderLevel * 1.25f, 0.0f, 1.0f);
-        if (wakeVel1F70(this)->z < 0.0f) {
-            alpha *= wakeClamp1F70((wakeVel1F70(this)->z + kph2cps(120.0f)) / kph2cps(120.0f), 0.0f, 1.0f);
+    if (!isCollecting && 0.0f < mPowderLevel) {
+        float alpha = bracket(0.0f, mPowderLevel * 1.25f, 1.0f);
+        if (getRiderVelocity().z < 0.0f) {
+            alpha *= bracket(0.0f, (getRiderVelocity().z + kph2cps(120.0f)) / kph2cps(120.0f), 1.0f);
         }
-        t4Vector col = mColour;
-        col.w = alpha;
-        t4Vector* riderVel = wakeVel1F70(this);
-        t4Vector vel = *riderVel * mSprayData[8].velocityScale + mBoardUp * mSprayData[8].normalScale
-                + mBoardUp * mSprayData[8].normalSpeedScale * mAbsSpeed;
+        t4Vector colour = mColour;
+        colour.w = alpha;
+        t4Vector vel = getRiderVelocity() * mSprayData[kEmitter_PowderTrail].mVelocityScale
+            + mBoardUp * mSprayData[kEmitter_PowderTrail].mNormalScale
+            + mBoardUp * mSprayData[kEmitter_PowderTrail].mNormalSpeedScale * mAbsSpeed;
         scatterEmitPosition(&pos);
-        em->update(&pos, &vel, &col, 1, 1.0f / 60.0f);
+        emitter->update(&pos, &vel, &colour, 1, kTimeStep);
     } else {
-        em->update(&mBoardPos, 0, 0, 0, 1.0f / 60.0f);
+        emitter->update(&mBoardPos, 0, 0, 0, kTimeStep);
     }
 }
 #endif
@@ -1852,65 +1139,29 @@ void cDynamicSprayFX::updatePowderTrail()
 //100%
 INCLUDE_ASM("visualfx/dynamicsprayfx", updateBodyShed__15cDynamicSprayFX);
 #ifdef SKIP_ASM
-static inline float wakeClamp2260(float v, float lo, float hi)
-{
-    if (v >= lo) {
-        return MinOf(v, hi);
-    }
-    return lo;
-}
+static inline float minShedSpeed() { return kph2cps(3.0f); }
 
-static inline float wakeLimit2260()
-{
-    return kph2cps(3.0f);
-}
-
-/**
- * Updates spray emitter 9 (+0x28 + 0x1290): snow shed from the rider's body bones after a fall.
- *
- * While the level (+0x4) is positive and the speed (+0xB8) above 83.3 it emits one particle a frame at the next of the
- * 30 bones in the table (+0x7C, cursor +0x78), with alpha level * 1.5 and velocity mVelocity times settings set 9's
- * +0x900 (+0x2C), and lowers the level by 1/60 unless in motion state 2 (+0xD4). Otherwise the emitter is updated at
- * the hips bone (mBoneHips) with nothing to emit.
- */
+// What a burst left on the rider comes off, a bone a frame.
 void cDynamicSprayFX::updateBodyShed()
 {
-    float zero = 0.0f;
-    cDynamicColourEmitter* em = &mEmitters[9];
-    if (zero < mShedAmount && wakeLimit2260() < mSpeed) {
-        float dt;
-        float alpha;
-        t4Vector col;
-        t4Vector pos;
-        t4Vector vel;
-        t4Vector scaledVel;
-        cRider* obj;
-        t4Matrix* boneMats;
-        int k;
-        alpha = wakeClamp2260(mShedAmount * 1.5f, zero, 1.0f);
-        col = mColour;
-        col.w = alpha;
-        dt = 1.0f / 60.0f;
-        obj = this;
-        k = mBoneIndicies[mShedBone];
-        boneMats = obj->mAnimModel->SkelMatrices;
-        pos = ((t4Vector*)&((t4Matrix*)((char*)boneMats + (k << 6)))->row[0])[3];
-        Vec4ScaleOut(scaledVel, obj->mVelocity, mSprayData[9].velocityScale);
-        vel = scaledVel;
-        em->update(&pos, &vel, &col, 1, dt);
+    cDynamicColourEmitter* emitter = &mEmitters[kEmitter_BodyShed];
+    if (0.0f < mShedAmount && minShedSpeed() < mSpeed) {
+        float alpha = bracket(0.0f, mShedAmount * 1.5f, 1.0f);
+        t4Vector colour = mColour;
+        colour.w = alpha;
+        t4Vector pos = mAnimModel->getBonePosition(mBoneIndicies[mShedBone]);
+        t4Vector vel = mVelocity * mSprayData[kEmitter_BodyShed].mVelocityScale;
+        emitter->update(&pos, &vel, &colour, 1, kTimeStep);
         mShedBone++;
-        if (mShedBone >= 30) {
+        if (mShedBone >= kNumBones) {
             mShedBone = 0;
         }
         if (mMotionState != MS_Wipeout) {
-            mShedAmount = MaxOf(mShedAmount - dt, zero);
+            mShedAmount = MaxOf(mShedAmount - kTimeStep, 0.0f);
         }
     } else {
-        cRider* obj = this;
-        int k = obj->mBoneHips;
-        t4Matrix* boneMats = obj->mAnimModel->SkelMatrices;
-        t4Vector pos = ((t4Vector*)&((t4Matrix*)((char*)boneMats + (k << 6)))->row[0])[3];
-        em->update(&pos, 0, 0, 0, 1.0f / 60.0f);
+        t4Vector pos = mAnimModel->getBonePosition(mBoneHips);
+        emitter->update(&pos, 0, 0, 0, kTimeStep);
     }
 }
 #endif
@@ -1918,37 +1169,16 @@ void cDynamicSprayFX::updateBodyShed()
 //100%
 INCLUDE_ASM("visualfx/dynamicsprayfx", recordBurst__15cDynamicSprayFXP8t4VectorT1iif);
 #ifdef SKIP_ASM
-static inline int Carving_23E0(cRider* r)
-{
-    return r->mIsInNIS != 0 && r->mHiddenNIS == 0 && r->mNISShowBoardVisualFX != 0;
-}
-
-/**
- * Records a spray burst when it is stronger than the current one and far enough from it.
- *
- * Takes it when |@p speed| exceeds the stored strength (+0xE0) and the point is more than 180 units (100 for a player,
- * +0x124) from the stored point (+0xF0), or the rider is in the NIS state that allows a trail (mIsInNIS set,
- * mHiddenNIS clear, mNISShowBoardVisualFX and mOnGroundNIS set). It then stores the strength (doubled when
- * @p isSlowdown is 0), @p pos (+0xF0), @p dir
- * (+0x100), @p surfaceType (+0x110) and @p isSlowdown (+0x114). cDynamicSprayFX::update reports slow-downs with @p isSlowdown = 1; cRiderHandler::recordSprayBurst (wipeout
- * impacts) passes 0. cDynamicSprayFX::updateBurst plays the burst.
- *
- * @param pos  the burst position
- * @param dir  the burst direction (the surface normal)
- * @param surfaceType  the surface type
- * @param isSlowdown  1 for a slow-down spray, 0 for an impact
- * @param speed  the burst strength
- */
+// For updateBurst. One too near the last does not count.
 void cDynamicSprayFX::recordBurst(t4Vector* pos, t4Vector* dir, int surfaceType, int isSlowdown, float speed)
 {
     float absSpeed = AbsF(speed);
     float distance = AbsF(Vec4Length(mBurstPos - *pos));
-    float maxd = 180.0f;
-    if (mIsPlayer != 0)
-        maxd = 100.0f;
+    float minDistance = 180.0f;
+    if (mIsPlayer) minDistance = 100.0f;
     if (mBurstStrength < absSpeed) {
-        if (maxd < distance || (Carving_23E0(this) && mOnGroundNIS != 0)) {
-            if (isSlowdown == 0)
+        if (minDistance < distance || (DoForceBoardVisualFXForNIS() && IsOnGroundInNIS())) {
+            if (!isSlowdown)
                 mBurstStrength = absSpeed + absSpeed;
             else
                 mBurstStrength = absSpeed;
@@ -1964,21 +1194,13 @@ void cDynamicSprayFX::recordBurst(t4Vector* pos, t4Vector* dir, int surfaceType,
 //100%
 INCLUDE_ASM("visualfx/dynamicsprayfx", render__15cDynamicSprayFX);
 #ifdef SKIP_ASM
-/**
- * Draws a rider's snow spray: renders each enabled emitter that has live particles, when the rider is on screen.
- *
- * Does nothing unless the rider's mIsOnScreen is set. Of the ten mEmitters it renders those whose m_enabled is
- * set and whose m_enabledCount is positive, with cDynamicColourEmitter_render mode 7.
- * cRiderHandler::renderRiderFX and cAI::render call it on cRiderHandler + 0xB40.
- */
 void cDynamicSprayFX::render()
 {
-    if (mIsOnScreen != 0) {
-        int i;
-        for (i = 0; i < 10; i++) {
-            cDynamicColourEmitter* w = &mEmitters[i];
-            if (w->m_enabled != 0 && w->m_enabledCount > 0) {
-                w->render(7);
+    if (mIsOnScreen) {
+        for (int i = 0; i < kNumEmitters; i++) {
+            cDynamicColourEmitter* emitter = &mEmitters[i];
+            if (emitter->m_enabled && emitter->m_enabledCount > 0) {
+                emitter->render(GM_DRAWLAYER_FX);
             }
         }
     }
@@ -1988,59 +1210,49 @@ void cDynamicSprayFX::render()
 //100%
 INCLUDE_ASM("visualfx/dynamicsprayfx", selectEmittersForLOD__15cDynamicSprayFX);
 #ifdef SKIP_ASM
-/**
- * Chooses which spray emitters run for the rider's detail level (mLOD), which it also stores in its own mLOD.
- *
- * Sets m_enabled of each of the ten mEmitters. Level 0: emitters 0, 5 and 6 on, 4 on for a player (mIsPlayer) or in
- * an NIS (mIsInNIS), 1, 2, 3, 7, 8 and 9 on for a player. Level 1: 0, 5 and 6 on, 1, 2, 3, 7 and 8 for a player, 4 and
- * 9 off. Other levels: 5 on, 6 for a player, the rest off. cDynamicSprayFX::reset and cDynamicSprayFX::update (when
- * mLOD changes) call it.
- */
 void cDynamicSprayFX::selectEmittersForLOD()
 {
-    int mode = this->cRider::mLOD;
-    mLOD = mode;
-    switch (mode) {
+    mLOD = cRider::mLOD;
+    switch (mLOD) {
     case cRider::kLOD_Near:
-        mEmitters[5].m_enabled = 1;
-        mEmitters[6].m_enabled = 1;
-        mEmitters[0].m_enabled = 1;
+        mEmitters[kEmitter_BigBurst].m_enabled = 1;
+        mEmitters[kEmitter_SmallBurst].m_enabled = 1;
+        mEmitters[kEmitter_Board].m_enabled = 1;
         {
-            int enabled = 0;
-            if (mIsPlayer != 0 || mIsInNIS != 0)
-                enabled = 1;
-            mEmitters[4].m_enabled = enabled;
+            int hasBreath = 0;
+            if (mIsPlayer || mIsInNIS) hasBreath = 1;
+            mEmitters[kEmitter_Breath].m_enabled = hasBreath;
         }
-        mEmitters[1].m_enabled = mIsPlayer;
-        mEmitters[2].m_enabled = mIsPlayer;
-        mEmitters[3].m_enabled = mIsPlayer;
-        mEmitters[7].m_enabled = mIsPlayer;
-        mEmitters[8].m_enabled = mIsPlayer;
-        mEmitters[9].m_enabled = mIsPlayer;
+        mEmitters[kEmitter_LargeChunks].m_enabled = mIsPlayer;
+        mEmitters[kEmitter_SmallChunks].m_enabled = mIsPlayer;
+        mEmitters[kEmitter_Carve].m_enabled = mIsPlayer;
+        mEmitters[kEmitter_Cloud].m_enabled = mIsPlayer;
+        mEmitters[kEmitter_PowderTrail].m_enabled = mIsPlayer;
+        mEmitters[kEmitter_BodyShed].m_enabled = mIsPlayer;
         break;
     case cRider::kLOD_Mid:
-        mEmitters[5].m_enabled = 1;
-        mEmitters[6].m_enabled = 1;
-        mEmitters[0].m_enabled = 1;
-        mEmitters[1].m_enabled = mIsPlayer;
-        mEmitters[2].m_enabled = mIsPlayer;
-        mEmitters[3].m_enabled = mIsPlayer;
-        mEmitters[7].m_enabled = mIsPlayer;
-        mEmitters[8].m_enabled = mIsPlayer;
-        mEmitters[4].m_enabled = 0;
-        mEmitters[9].m_enabled = 0;
+        mEmitters[kEmitter_BigBurst].m_enabled = 1;
+        mEmitters[kEmitter_SmallBurst].m_enabled = 1;
+        mEmitters[kEmitter_Board].m_enabled = 1;
+        mEmitters[kEmitter_LargeChunks].m_enabled = mIsPlayer;
+        mEmitters[kEmitter_SmallChunks].m_enabled = mIsPlayer;
+        mEmitters[kEmitter_Carve].m_enabled = mIsPlayer;
+        mEmitters[kEmitter_Cloud].m_enabled = mIsPlayer;
+        mEmitters[kEmitter_PowderTrail].m_enabled = mIsPlayer;
+        mEmitters[kEmitter_Breath].m_enabled = 0;
+        mEmitters[kEmitter_BodyShed].m_enabled = 0;
         break;
     default:
-        mEmitters[5].m_enabled = 1;
-        mEmitters[6].m_enabled = mIsPlayer;
-        mEmitters[1].m_enabled = 0;
-        mEmitters[0].m_enabled = 0;
-        mEmitters[2].m_enabled = 0;
-        mEmitters[3].m_enabled = 0;
-        mEmitters[7].m_enabled = 0;
-        mEmitters[4].m_enabled = 0;
-        mEmitters[8].m_enabled = 0;
-        mEmitters[9].m_enabled = 0;
+        mEmitters[kEmitter_BigBurst].m_enabled = 1;
+        mEmitters[kEmitter_SmallBurst].m_enabled = mIsPlayer;
+        mEmitters[kEmitter_LargeChunks].m_enabled = 0;
+        mEmitters[kEmitter_Board].m_enabled = 0;
+        mEmitters[kEmitter_SmallChunks].m_enabled = 0;
+        mEmitters[kEmitter_Carve].m_enabled = 0;
+        mEmitters[kEmitter_Cloud].m_enabled = 0;
+        mEmitters[kEmitter_Breath].m_enabled = 0;
+        mEmitters[kEmitter_PowderTrail].m_enabled = 0;
+        mEmitters[kEmitter_BodyShed].m_enabled = 0;
         break;
     }
 }
@@ -2049,50 +1261,28 @@ void cDynamicSprayFX::selectEmittersForLOD()
 //100%
 INCLUDE_ASM("visualfx/dynamicsprayfx", tuneBurstEmitters__15cDynamicSprayFX);
 #ifdef SKIP_ASM
-// A spray setting record starts with its emitter's tParticleData (0xD8 bytes; the 4 velocity scales follow).
-static inline tParticleData* sprayParticleData(sSprayParams* params)
-{
-    return (tParticleData*)params;
-}
-
-/**
- * Tunes the burst emitters 5 and 6 for a player or a computer rider and re-initialises them.
- *
- * Stores whether the rider has a view (mViewIndex >= 0) in mIsPlayer. Sets the particle sizes (tParticleData Size,
- * SizeR, SizeFinal) of spray settings 5 and 6 (mSprayData) to 55, 25, 170 and 30, 20, 60 for a player, or 24.75, 5,
- * 76.5 and 19.5, 8, 39 otherwise, then re-initialises emitters 5
- * and 6 (setupEmitter) with their settings and their m_emitter.SeedX0. The cDynamicSprayFX constructor and
- * cDynamicSprayFX::reset call it.
- *
- */
+// The computer's riders make smaller ones.
 void cDynamicSprayFX::tuneBurstEmitters()
 {
-    int on = mViewIndex >= 0;
-    mIsPlayer = on;
-    if (on) {
-        sprayParticleData(&mSprayData[kEmitter_BigBurst])->Size = 55.0f;
-        sprayParticleData(&mSprayData[kEmitter_BigBurst])->SizeR = 25.0f;
-        sprayParticleData(&mSprayData[kEmitter_BigBurst])->SizeFinal = 170.0f;
-        sprayParticleData(&mSprayData[kEmitter_SmallBurst])->Size = 30.0f;
-        sprayParticleData(&mSprayData[kEmitter_SmallBurst])->SizeR = 20.0f;
-        sprayParticleData(&mSprayData[kEmitter_SmallBurst])->SizeFinal = 60.0f;
+    mIsPlayer = mViewIndex >= 0;
+    if (mIsPlayer) {
+        mSprayData[kEmitter_BigBurst].particle.Size = 55.0f;
+        mSprayData[kEmitter_BigBurst].particle.SizeR = 25.0f;
+        mSprayData[kEmitter_BigBurst].particle.SizeFinal = 170.0f;
+        mSprayData[kEmitter_SmallBurst].particle.Size = 30.0f;
+        mSprayData[kEmitter_SmallBurst].particle.SizeR = 20.0f;
+        mSprayData[kEmitter_SmallBurst].particle.SizeFinal = 60.0f;
     } else {
-        sprayParticleData(&mSprayData[kEmitter_BigBurst])->Size = 24.75f;
-        sprayParticleData(&mSprayData[kEmitter_BigBurst])->SizeR = 5.0f;
-        sprayParticleData(&mSprayData[kEmitter_BigBurst])->SizeFinal = 76.5f;
-        sprayParticleData(&mSprayData[kEmitter_SmallBurst])->Size = 19.5f;
-        sprayParticleData(&mSprayData[kEmitter_SmallBurst])->SizeR = 8.0f;
-        sprayParticleData(&mSprayData[kEmitter_SmallBurst])->SizeFinal = 39.0f;
+        mSprayData[kEmitter_BigBurst].particle.Size = 24.75f;
+        mSprayData[kEmitter_BigBurst].particle.SizeR = 5.0f;
+        mSprayData[kEmitter_BigBurst].particle.SizeFinal = 76.5f;
+        mSprayData[kEmitter_SmallBurst].particle.Size = 19.5f;
+        mSprayData[kEmitter_SmallBurst].particle.SizeR = 8.0f;
+        mSprayData[kEmitter_SmallBurst].particle.SizeFinal = 39.0f;
     }
-    {
-        cDynamicColourEmitter* emitters = mEmitters;
-        emitters[kEmitter_BigBurst].setupEmitter(sprayParticleData(&mSprayData[kEmitter_BigBurst]),
-                                              emitters[kEmitter_BigBurst].m_emitter.SeedX0);
-    }
-    {
-        cDynamicColourEmitter* emitters = mEmitters;
-        emitters[kEmitter_SmallBurst].setupEmitter(sprayParticleData(&mSprayData[kEmitter_SmallBurst]),
-                                                emitters[kEmitter_SmallBurst].m_emitter.SeedX0);
-    }
+    mEmitters[kEmitter_BigBurst].setupEmitter(&mSprayData[kEmitter_BigBurst].particle,
+                                              mEmitters[kEmitter_BigBurst].m_emitter.SeedX0);
+    mEmitters[kEmitter_SmallBurst].setupEmitter(&mSprayData[kEmitter_SmallBurst].particle,
+                                                mEmitters[kEmitter_SmallBurst].m_emitter.SeedX0);
 }
 #endif

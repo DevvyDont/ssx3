@@ -5,7 +5,7 @@ cPS2GraphicsMan_RenderModel	render/ps2graphicsman	8520
 __sti__all_in_one_render_cpp	render/all_in_one_render	3932
 PATHI_executeEvent	ealib/path/pathplay	3816
 cUITemplate_MAP_onWidgetEvent	fe/uitemplatemap	3724
-cAnimModel_compile	animation/animmodel	3600
+compile__10cAnimModelb	animation/animmodel	3600
 func_002D2988	util/all_in_one_util	3580
 cPS2GraphicsMan_Init	render/ps2graphicsman	2084
 SNDPLATFORM_setpan	ealib/snd/snddrv	1476

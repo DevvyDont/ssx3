@@ -98,7 +98,7 @@ void cRailslideMotion::step()
     ForceNaturalAir = 1; // until the board is found on the rail
     RidingFlexRail = false;
 
-    t4Vector& pos = mAnimModel->bones[mBoneBoardRoot].pos;
+    t4Vector& pos = mAnimModel->SkelPoses[mBoneBoardRoot].pos;
     tIntersectInfo ti;
     if (mOverlapList->splineIntersect(pos, &ti, 1, 300.0f)) {
         if (ti.Inst) {

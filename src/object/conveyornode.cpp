@@ -6,6 +6,7 @@
 #include "world/worldcache.h"
 #include "world/worldrecords.h"
 #include "bx/math3d.h"
+#include "bx/matrixvu.h"
 #include "ai/rider.h"
 #include "bx/appman.h"
 #include "object/conveyornode.h"
@@ -75,21 +76,6 @@ INCLUDE_ASM("object/conveyornode", updateIntersectInfo__13cConveyorNodeR14tInter
 // PORT: 128-bit TImode quadword (the PC port needs a 16-byte struct).
 typedef int cQuad3130 __attribute__((mode(TI)));
 
-
-// t4Matrix with the copies retail inlines here: a VU0 quadword copy (lqc2/sqc2) for the copy constructor and the
-// assignment. Adds no members.
-struct t4MatrixVU : t4Matrix {
-    t4MatrixVU() {}
-    t4MatrixVU(const t4MatrixVU& o)
-    {
-        Mat4CopyVolatile(this, &o);
-    }
-    t4MatrixVU& operator=(const t4MatrixVU& o)
-    {
-        Mat4CopyVolatile(this, &o);
-        return *this;
-    }
-} __attribute__((aligned(16)));
 
 // PORT: PS2-only VU0 inline asm (4x4 matrix * matrix).
 static inline t4MatrixVU mulMat3130(const t4MatrixVU& a, const t4MatrixVU& b)

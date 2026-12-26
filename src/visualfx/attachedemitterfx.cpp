@@ -1,65 +1,20 @@
 #include "common.h"
-#include "vu0.h"
-#include "animation/rideranimbase.h"
 #include "ai/rider.h"
 #include "animation/animmodel.h"
-#include "vtable.h"
-#include "ui/uithing.h"
 #include "bx/math3d.h"
-#include "visualfx/visualeffectsman.h"
-#include "visualfx/lensfx.h"
-#include "visualfx/splashfx.h"
-#include "ai/riderhandler.h"
-#include "main/game.h"
-#include "main/ssxapp.h"
-#include "visualfx/attachedemitterfx.h"
-#include "render/particle.h"
-#include "camera/camera.h"
-#include "fe/ferider.h"
-#include "worldpainter/worldpainterquery.h"
-#include "ai/rideranim.h"
-#include "bx/mathconst.h"
+#include "bx/matrixvu.h"
 #include "bx/memnew.h"
 #include "bx/memory.h"
+#include "fe/ferider.h"
+#include "render/particle.h"
+#include "units.h"
 #include "util/objectinterface.h"
-
-#ifdef SKIP_ASM
-#include "visualfx/powerupfx_shared.h"
-#endif
-
-#ifdef SKIP_ASM
-extern int D_004A3AFC;
-// A bone matrix as cAttachedEmitterFX_update (below) reads it; cPunchFX::update uses t4Matrix.
-struct sMat_1150 {
-    t4vect r[4];
-};
-
-// The same copy on cAttachedEmitterFX_update's matrix view.
-static inline void CopyMat_1150(sMat_1150* dst, sMat_1150* src) { CopyMat_1150((t4Matrix*)dst, (t4Matrix*)src); }
-
-// PORT: float bit-pattern random number in [0,1) (seed reused as float storage).
-static inline float randf_1150()
-{
-    D_004A3AFC = ((D_004A3AFC * 0x18FCD + 0xE9507C) & 0x7FFFFF) | 0x3F800000;
-    return *(float*)&D_004A3AFC - 1.0f;
-}
-
-static inline float randRange_1150(float lo, float hi)
-{
-    return lo + (hi - lo) * randf_1150();
-}
-#endif
+#include "visualfx/attachedemitterfx.h"
+#include "visualfx/fxrand.h"
 
 //100%
 INCLUDE_ASM("visualfx/attachedemitterfx", __23cAttachedDynamicEmitter);
 #ifdef SKIP_ASM
-/**
- * Constructs an attached dynamic emitter (0x210 bytes, "cAttachedDynamicEmitter").
- *
- * Runs the cBaseClass_DynamicEmitter constructor, then installs the subclass vtable cAttachedDynamicEmitter_vtbl
- * and zeroes the attach-bone index (mBoneIndex), the stopped flag (mStopped) and the pulse phase (mPhase).
- * cAttachedEmitterFX::createEmitter is its only caller.
- */
 cAttachedDynamicEmitter::cAttachedDynamicEmitter() : mBoneIndex(0), mStopped(0), mPhase(0.0f)
 {
 }
@@ -68,11 +23,6 @@ cAttachedDynamicEmitter::cAttachedDynamicEmitter() : mBoneIndex(0), mStopped(0),
 //100%
 INCLUDE_ASM("visualfx/attachedemitterfx", _$_23cAttachedDynamicEmitter);
 #ifdef SKIP_ASM
-/**
- * Destroys an attached dynamic emitter: restores its vtable cAttachedDynamicEmitter_vtbl, then runs the base
- * destructor, which gets the g++ destructor flags and frees the object when bit 0 is set (slot 4 of
- * cAttachedDynamicEmitter_vtbl).
- */
 cAttachedDynamicEmitter::~cAttachedDynamicEmitter()
 {
 }
@@ -81,57 +31,32 @@ cAttachedDynamicEmitter::~cAttachedDynamicEmitter()
 //100%
 INCLUDE_ASM("visualfx/attachedemitterfx", loadEmitterTypes__18cAttachedEmitterFX);
 #ifdef SKIP_ASM
-/**
- * Allocates and fills the shared attached-emitter type table cAttachedEmitterFX::mEmitterDataArray.
- *
- * Takes 5440 bytes (20 records of 0x110) through operator new[] tagged "AttachedEmitterTypeData", then fills types 0 to
- * 9 (cAttachedEmitterFX::fillEmitterTypes0To9) and 10 to 19 (cAttachedEmitterFX::fillEmitterTypes10To19). cAttachedEmitterFX::init calls it when the first attached-emitter FX object is
- * set up.
- */
-void cAttachedEmitterFX::loadEmitterTypes() {
-    cAttachedEmitterFX::mEmitterDataArray = (tAttachedEmitterTypeData*)(char*)operator_new(5440,
-            "AttachedEmitterTypeData", 0, 0);
-    cAttachedEmitterFX::fillEmitterTypes0To9();
-    cAttachedEmitterFX::fillEmitterTypes10To19();
+void cAttachedEmitterFX::loadEmitterTypes()
+{
+    mEmitterDataArray = (tAttachedEmitterTypeData*)operator_new(kNumEmitterTypes * sizeof(tAttachedEmitterTypeData),
+                                                                "AttachedEmitterTypeData", 0, 0);
+    fillEmitterTypes0To9();
+    fillEmitterTypes10To19();
 }
 #endif
 
 //100%
 INCLUDE_ASM("visualfx/attachedemitterfx", freeEmitterTypes__18cAttachedEmitterFX);
 #ifdef SKIP_ASM
-extern "C" void func_002F8FF8__FPv();
-extern "C" void func_002FA5F8__FPv();
-
-/**
- * Frees the shared attached-emitter type table cAttachedEmitterFX::mEmitterDataArray and clears the pointer.
- *
- * Calls the two empty hooks func_002F8FF8__FPv and func_002FA5F8__FPv first and frees only a non-null table.
- * _$_18cAttachedEmitterFX calls it when the last attached-emitter FX object is destroyed.
- */
-void cAttachedEmitterFX::freeEmitterTypes() {
-    func_002F8FF8__FPv();
-    func_002FA5F8__FPv();
-    if (cAttachedEmitterFX::mEmitterDataArray != 0) {
-        cMemMan_free(cAttachedEmitterFX::mEmitterDataArray);
+void cAttachedEmitterFX::freeEmitterTypes()
+{
+    freeEmitterTypes0To9();
+    freeEmitterTypes10To19();
+    if (mEmitterDataArray != 0) {
+        cMemMan_free(mEmitterDataArray);
     }
-    cAttachedEmitterFX::mEmitterDataArray = 0;
+    mEmitterDataArray = 0;
 }
 #endif
 
 //100%
 INCLUDE_ASM("visualfx/attachedemitterfx", __18cAttachedEmitterFXP6cRider);
 #ifdef SKIP_ASM
-/**
- * Constructs an attached-emitter FX object for an in-game rider.
- *
- * The attached-emitter FX object (0xA8 bytes, "AttachedEmitterFX", visualfx/attachedemitterfx.h): the bone lookup,
- * 10 emitter slots, model, cRider or front-end rider, the spread flag and the vtable cAttachedEmitterFX_vtbl.
- *
- * g++ stores the vtable; the body clears mModel and mFERider, stores @p rider as mRider, then sets the object up with
- * init. The cRider constructor builds one into mAttachedEmitterFX.
- *
- * @param rider  the owning cRider
- */
 cAttachedEmitterFX::cAttachedEmitterFX(cRider* rider)
 {
     mModel = 0;
@@ -144,14 +69,7 @@ cAttachedEmitterFX::cAttachedEmitterFX(cRider* rider)
 //100%
 INCLUDE_ASM("visualfx/attachedemitterfx", __18cAttachedEmitterFXP8cFERider);
 #ifdef SKIP_ASM
-/**
- * Constructs an attached-emitter FX object for a front-end rider.
- *
- * Like the cRider constructor, but mRider stays 0 and @p feRider goes to mFERider; after the set-up (init) it also
- * clears the spread flag (clearDisableSnowTrailSpray). The front-end rider builds one at its +0xC70.
- *
- * @param feRider  the owning front-end rider
- */
+// For a rider of the front end.
 cAttachedEmitterFX::cAttachedEmitterFX(cFERider* feRider)
 {
     mModel = 0;
@@ -165,43 +83,28 @@ cAttachedEmitterFX::cAttachedEmitterFX(cFERider* feRider)
 //100%
 INCLUDE_ASM("visualfx/attachedemitterfx", init__18cAttachedEmitterFX);
 #ifdef SKIP_ASM
-/**
- * Sets up an attached-emitter FX object: counts it in and empties its 10 emitter slots (mEmitters).
- *
- * The first instance (the count cAttachedEmitterFX::mInstanceCount still 0) loads the shared type table with
- * cAttachedEmitterFX::loadEmitterTypes; the count then goes up by one.
- *
- */
 void cAttachedEmitterFX::init()
 {
-    if (cAttachedEmitterFX::mInstanceCount == 0) {
-        cAttachedEmitterFX::loadEmitterTypes();
+    if (mInstanceCount == 0) {
+        loadEmitterTypes();
     }
-    cAttachedEmitterFX::mInstanceCount += 1;
-    for (int i = 9; i >= 0; i--)
+    mInstanceCount++;
+    for (int i = kMaxEmitters - 1; i >= 0; i--) {
         mEmitters[i] = 0;
+    }
 }
 #endif
 
 //100%
 INCLUDE_ASM("visualfx/attachedemitterfx", _$_18cAttachedEmitterFX);
 #ifdef SKIP_ASM
-/**
- * Destroys an attached-emitter FX object: deletes its emitters and, with the last instance, the type table.
- *
- * Slot 1 of the vtable cAttachedEmitterFX_vtbl (g++ restores the vptr first). Drops the instance count
- * cAttachedEmitterFX::mInstanceCount and calls cAttachedEmitterFX::freeEmitterTypes when it reaches 0, then deletes
- * every emitter in mEmitters through its virtual destructor and clears the slot (g++ frees the object when bit 0 of
- * its flags is set).
- */
 cAttachedEmitterFX::~cAttachedEmitterFX()
 {
-    int remaining = cAttachedEmitterFX::mInstanceCount - 1;
-    cAttachedEmitterFX::mInstanceCount = remaining;
-    if (remaining == 0) {
-        cAttachedEmitterFX::freeEmitterTypes();
+    mInstanceCount--;
+    if (mInstanceCount == 0) {
+        freeEmitterTypes();
     }
-    for (int i = 0; i < 10; i++) {
+    for (int i = 0; i < kMaxEmitters; i++) {
         delete mEmitters[i];
         mEmitters[i] = 0;
     }
@@ -211,14 +114,6 @@ cAttachedEmitterFX::~cAttachedEmitterFX()
 //100%
 INCLUDE_ASM("visualfx/attachedemitterfx", setModel__18cAttachedEmitterFXP10cAnimModel);
 #ifdef SKIP_ASM
-/**
- * Gives an attached-emitter FX object its model (mModel) and clears mBonesLookedUp.
- *
- * The next update (cAttachedEmitterFX_update) then finds the bones again in the new model (cAttachedEmitterFX::lookUpBones). The front-end rider
- * calls it with its new cAnimModel.
- *
- * @param model  the cAnimModel the emitters follow
- */
 void cAttachedEmitterFX::setModel(cAnimModel* model)
 {
     mModel = model;
@@ -229,13 +124,6 @@ void cAttachedEmitterFX::setModel(cAnimModel* model)
 //100%
 INCLUDE_ASM("visualfx/attachedemitterfx", clearDisableSnowTrailSpray__18cAttachedEmitterFX);
 #ifdef SKIP_ASM
-/**
- * Clears an attached-emitter FX object's spread flag (mDisableSnowTrailSpray).
- *
- * cAttachedEmitterFX_update clears the flag at the start of every update and sets it while an emitter sits on attach point 25.
- * cRider's reset paths and cAttachedEmitterFX::cAttachedEmitterFX call this.
- *
- */
 void cAttachedEmitterFX::clearDisableSnowTrailSpray()
 {
     mDisableSnowTrailSpray = 0;
@@ -243,321 +131,104 @@ void cAttachedEmitterFX::clearDisableSnowTrailSpray()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/attachedemitterfx", cAttachedEmitterFX_update);
+INCLUDE_ASM("visualfx/attachedemitterfx", update__18cAttachedEmitterFX);
 #ifdef SKIP_ASM
-// FAKEMATCH: one local `side` carries 75.0f into both bone-23/24 arms (assigned in each, so loop.c never treats it as a
-// movable and each arm loads the constant inline, as retail does); plain form (`ox + 75.0f` / `ox - 75.0f`) 95.54
-// UNPOSITIONED. Byte-identical and behaves like the plain form; landed marked under the 2026-11-14 ruling (portable,
-// behaviour-preserving steering only); replace it when an honest spelling matches.
-struct sObj_22C8;
-extern "C" void lookUpBones__18cAttachedEmitterFX(sObj_22C8* self);
-extern "C" float perlinNoise(int n, float x);
-extern "C" void cBaseClass_DynamicEmitter_updateBASE(void* fx, t4Vector* pos, t4Vector* vel, int withVel, float dt);
-
-// Emitter parameters (an emitter's +0x20C).
-struct sFxParams_1A08 {
-    char pad0[0xD8];
-    float velScale;         // 0xD8: rider velocity factor
-    float nrmScale;         // 0xDC: ground normal factor
-    float nrmSpeedScale;    // 0xE0: ground normal factor, times speed
-    float offX;             // 0xE4: offset from the bone
-    float offY;             // 0xE8
-    float offZ;             // 0xEC
-    float dirX;             // 0xF0: extra velocity in bone space
-    float dirY;             // 0xF4
-    float dirZ;             // 0xF8
-    float minSpeed;         // 0xFC: km/h (x 27.78 = units/s)
-    float maxSpeed;         // 0x100
-    float chance;           // 0x104
-    float pulse;            // 0x108
-    float pulseRate;        // 0x10C
-};
-
-struct sFxEmit_1A08 {
-    char pad0[0x200];
-    int bone;               // 0x200: index into the owner's bone handles
-    int off;                // 0x204
-    float phase;            // 0x208
-    sFxParams_1A08* params; // 0x20C
-};
-
-struct sFxVE_1A08 {
-    short delta;
-    short index;
-    t4Vector* (*fn)(void*);
-};
-
-// Same object as sObj_22C8 (cAttachedEmitterFX::lookUpBones fills ready/h).
-// cAttachedEmitterFX (visualfx/attachedemitterfx.h) under its member names.
-struct sFxMgr_1A08 {
-    int mBonesLookedUp;             // 0x00
-    int mBoneIndices[26];           // 0x04: bone handles
-    sFxEmit_1A08* mEmitters[10];    // 0x6C
-    char* mModel;                   // 0x94 (cAnimModel*)
-#if RETAIL_VTABLES
-    char* mRider;                   // 0x98 (cRider*)
-#else
-    cRider* mRider;                 // 0x98
-#endif /* RETAIL_VTABLES */
-    int mFERider;                   // 0x9C
-    int mDisableSnowTrailSpray;     // 0xA0
-};
-
-static inline t4Vector groundNormal_1A08(char* rider)
+// FAKEMATCH: halfBoard is set in both arms, so that the compiler loads the constant in each, as retail does; with
+// `+ 75.0f` and `- 75.0f` it loads it once, before the loop.
+// Moves the emitters along with their bones. Whether one emits goes by the rider's speed, by chance, and by a pulse
+// that comes and goes.
+void cAttachedEmitterFX::update()
 {
-    return *(t4Vector*)(rider + 0x370);
-}
-
-static inline t4Vector bonePos_1A08(char* model, int i)
-{
-    return *(t4Vector*)(*(char**)(model + 0x30) + (i << 6) + 0x30);
-}
-
-/**
- * Updates an attached-emitter FX object's emitters: moves each to its bone and decides whether it emits.
- *
- * Looks the bones up first if needed (cAttachedEmitterFX::lookUpBones). The rider's velocity (cRider virtual getVelocity) and
- * mGroundNormal give the motion (zero velocity and +Z without a rider); speed is the velocity's length. For each used
- * slot of the 10, the emitter (type record at its +0x20C) emits only when it is not stopped (+0x204) and the speed lies
- * between the record's minimum and maximum (km/h times 27.78); a chance below 0.99 can veto it at random, and a pulse
- * below 0.99 advances the emitter's phase (+0x208, by rate / 60, wrapping at 4) and vetoes it while (perlinNoise(3,
- * phase) + 1) / 2 exceeds the pulse.
- *
- * The position is the bone's translation (model +0x30 matrices) plus the record's offset scaled by the model's scale
- * (+0x140..+0x148) and turned by the bone matrix; attach points 23 and 24 add +75 and -75 to x, and point 25 adds a
- * random -85..85 to x and -14..14 to z and sets the spread flag (mDisableSnowTrailSpray). An emitting update passes
- * velocity * velocity factor + normal * normal factor + normal * speed factor * speed, plus the record's direction
- * turned by the bone; cBaseClass_DynamicEmitter_updateBASE runs with dt 1/60 either way (no velocity and enable 0 when
- * not emitting).
- */
-#if RETAIL_VTABLES
-extern "C" void cAttachedEmitterFX_update(sFxMgr_1A08* self)
-{
-    if (self->mBonesLookedUp == 0)
-        lookUpBones__18cAttachedEmitterFX((sObj_22C8*)self);
-    t4Vector vel = t4vect_Zero;
-    self->mDisableSnowTrailSpray = 0;
-    t4Vector nrm;
-    nrm.x = 0.0f;
-    nrm.y = 0.0f;
-    nrm.z = 1.0f;
-    nrm.w = 1.0f;
-    if (self->mRider != 0) {
-#else
-/**
- * The host form of the update above: it reads the effect through cAttachedEmitterFX's members, where the PS2 side
- * reads it through its retail layout view sFxMgr_1A08.
- */
-extern "C" void cAttachedEmitterFX_update(cAttachedEmitterFX* self)
-{
-    if (self->mBonesLookedUp == 0)
-        self->lookUpBones();
-    t4Vector vel = t4vect_Zero;
-    self->mDisableSnowTrailSpray = 0;
-    t4Vector nrm;
-    nrm.x = 0.0f;
-    nrm.y = 0.0f;
-    nrm.z = 1.0f;
-    nrm.w = 1.0f;
-    if (self->mRider != 0) {
-#endif /* RETAIL_VTABLES */
-#if RETAIL_VTABLES
-        char* sub = self->mRider + 0x6C0;
-        sFxVE_1A08* vt = *(sFxVE_1A08**)sub;
-        vel = *vt[2].fn(vthis(sub, vt[2]));
-        nrm = groundNormal_1A08(self->mRider);
-#else
-        vel = *self->mRider->getVelocity();
-        nrm = self->mRider->mGroundNormal;
-#endif /* RETAIL_VTABLES */
+    if (!mBonesLookedUp) {
+        lookUpBones();
     }
-#if RETAIL_VTABLES
-    float speed = Vec4Length(vel);
-    for (int i = 0; i < 10; i++) {
+    t4Vector velocity = t4vect_Zero;
+    mDisableSnowTrailSpray = 0;
+    t4Vector normal(0.0f, 0.0f, 1.0f, 1.0f);
+    if (mRider != 0) {
+        velocity = *mRider->getVelocity();
+        normal = t4Vector(mRider->mGroundNormal);
+    }
+    float speed = Vec4Length(velocity);
+    for (int i = 0; i < kMaxEmitters; i++) {
         int emit = 0;
-        if (self->mEmitters[i] == 0)
-            continue;
-        sFxParams_1A08* typeData = self->mEmitters[i]->params;
-        if (self->mEmitters[i]->off == 0 && typeData->minSpeed * 27.77777862548828f <= speed
-            && speed <= typeData->maxSpeed * 27.77777862548828f)
+        if (mEmitters[i] == 0) continue;
+        const tAttachedEmitterTypeData* type = mEmitters[i]->mTypeData;
+        if (!mEmitters[i]->mStopped && kph2cps(type->minSpeed) <= speed && speed <= kph2cps(type->maxSpeed)) {
             emit = 1;
-        if (typeData->chance < 0.99f && typeData->chance < randf_1150())
-            emit = 0;
-        if (typeData->pulse < 0.99f) {
-            self->mEmitters[i]->phase += typeData->pulseRate * 0.01666666753590107f;
-            if (self->mEmitters[i]->phase >= 4.0f)
-                self->mEmitters[i]->phase -= 4.0f;
-            if (typeData->pulse < (perlinNoise(3, self->mEmitters[i]->phase) + 1.0f) * 0.5f)
-                emit = 0;
         }
-        t4Vector pos = bonePos_1A08(self->mModel, self->mBoneIndices[self->mEmitters[i]->bone]);
-        {
-            float ox = typeData->offX;
-            float oy = typeData->offY;
-            float oz = typeData->offZ;
-            t4Vector off;
-            off.x = ox;
-            off.y = oy;
-            off.z = oz;
-            off.w = 1.0f;
-            int which = self->mEmitters[i]->bone;
-            float side;
-            if (which == 25) {
-                self->mDisableSnowTrailSpray = 1;
-                float rx = randRange_1150(-85.0f, 85.0f);
-                float rz = randRange_1150(-14.0f, 14.0f);
-                off.x = ox + rx;
-                off.z = oz + rz;
-            } else if (which == 23) {
-                side = 75.0f;
-                off.x = ox + side;
-            } else if (which == 24) {
-                side = 75.0f;
-                off.x = ox - side;
+        if (type->chance < 0.99f && type->chance < FXRand()) {
+            emit = 0;
+        }
+        if (type->pulse < 0.99f) {
+            mEmitters[i]->mPhase += type->pulseRate * (1.0f / 60.0f);
+            if (mEmitters[i]->mPhase >= 4.0f) {
+                mEmitters[i]->mPhase -= 4.0f;
             }
-            off.x *= *(float*)(self->mModel + 0x140);
-            off.y *= *(float*)(self->mModel + 0x144);
-            off.z *= *(float*)(self->mModel + 0x148);
-            if (off.x != 0.0f || off.y != 0.0f || off.z != 0.0f) {
-                sMat_1150 boneMatrix;
-                CopyMat_1150(&boneMatrix,
-                             &(*(sMat_1150**)(self->mModel + 0x30))[self->mBoneIndices[self->mEmitters[i]->bone]]);
-                boneMatrix.r[3] = t4vect_Zero;
-                off = (*(const t4Matrix*)&boneMatrix) * off;
-                pos += off;
+            if (type->pulse < (perlinNoise(3, mEmitters[i]->mPhase) + 1.0f) * 0.5f) {
+                emit = 0;
+            }
+        }
+
+        t4Vector position = mModel->getBonePosition(mBoneIndices[mEmitters[i]->mBoneIndex]);
+        {
+            // from the bone, in its own axes
+            t4Vector offset(type->offX, type->offY, type->offZ, 1.0f);
+            int attachPoint = mEmitters[i]->mBoneIndex;
+            float halfBoard;
+            if (attachPoint == kAttach_BoardLength) {
+                mDisableSnowTrailSpray = 1;
+                offset.x += FXRand(-85.0f, 85.0f);
+                offset.z += FXRand(-14.0f, 14.0f);
+            } else if (attachPoint == kAttach_BoardNose) {
+                halfBoard = 75.0f;
+                offset.x += halfBoard;
+            } else if (attachPoint == kAttach_BoardTail) {
+                halfBoard = 75.0f;
+                offset.x -= halfBoard;
+            }
+            offset.x *= mModel->ScaleVect.x;
+            offset.y *= mModel->ScaleVect.y;
+            offset.z *= mModel->ScaleVect.z;
+            if (offset.x != 0.0f || offset.y != 0.0f || offset.z != 0.0f) {
+                t4MatrixVU bone = mModel->getSkelMatrices()[mBoneIndices[mEmitters[i]->mBoneIndex]];
+                bone.row[3] = t4vect_Zero;
+                offset = bone * offset;
+                position += offset;
             }
         }
         if (emit) {
-            t4Vector emitVel = vel * typeData->velScale + nrm * typeData->nrmScale
-                    + nrm * typeData->nrmSpeedScale * speed;
-            if (typeData->dirX != 0.0f || typeData->dirY != 0.0f || typeData->dirZ != 0.0f) {
-                sMat_1150 boneMatrix;
-                CopyMat_1150(&boneMatrix,
-                             &(*(sMat_1150**)(self->mModel + 0x30))[self->mBoneIndices[self->mEmitters[i]->bone]]);
-                boneMatrix.r[3] = t4vect_Zero;
-                float dx = typeData->dirX;
-                float dy = typeData->dirY;
-                float dz = typeData->dirZ;
-                t4Vector dir;
-                dir.x = dx;
-                dir.y = dy;
-                dir.z = dz;
-                dir.w = 1.0f;
-                dir = (*(const t4Matrix*)&boneMatrix) * dir;
-                emitVel += dir;
+            t4Vector emitVelocity = velocity * type->velScale + normal * type->nrmScale
+                                    + normal * type->nrmSpeedScale * speed;
+            if (type->dirX != 0.0f || type->dirY != 0.0f || type->dirZ != 0.0f) {
+                t4MatrixVU bone = mModel->getSkelMatrices()[mBoneIndices[mEmitters[i]->mBoneIndex]];
+                bone.row[3] = t4vect_Zero;
+                t4Vector direction(type->dirX, type->dirY, type->dirZ, 1.0f);
+                direction = bone * direction;
+                emitVelocity += direction;
             }
-            cBaseClass_DynamicEmitter_updateBASE(self->mEmitters[i], &pos, &emitVel, 1, 0.01666666753590107f);
+            mEmitters[i]->updateBASE(&position, &emitVelocity, 1, 1.0f / 60.0f);
         } else {
-            cBaseClass_DynamicEmitter_updateBASE(self->mEmitters[i], &pos, 0, 0, 0.01666666753590107f);
+            mEmitters[i]->updateBASE(&position, 0, 0, 1.0f / 60.0f);
         }
     }
 }
-#else
-    float speed = Vec4Length(vel);
-    for (int i = 0; i < 10; i++) {
-        int emit = 0;
-        if (self->mEmitters[i] == 0)
-            continue;
-        // createEmitter builds every slot as a cAttachedDynamicEmitter.
-        cAttachedDynamicEmitter* emitter = static_cast<cAttachedDynamicEmitter*>(self->mEmitters[i]);
-        tAttachedEmitterTypeData* typeData = static_cast<tAttachedEmitterTypeData*>(emitter->mTypeData);
-        if (emitter->mStopped == 0 && typeData->minSpeed * 27.77777862548828f <= speed
-            && speed <= typeData->maxSpeed * 27.77777862548828f)
-            emit = 1;
-        if (typeData->chance < 0.99f && typeData->chance < randf_1150())
-            emit = 0;
-        if (typeData->pulse < 0.99f) {
-            emitter->mPhase += typeData->pulseRate * 0.01666666753590107f;
-            if (emitter->mPhase >= 4.0f)
-                emitter->mPhase -= 4.0f;
-            if (typeData->pulse < (perlinNoise(3, emitter->mPhase) + 1.0f) * 0.5f)
-                emit = 0;
-        }
-        const t4Matrix* bone = &self->mModel->SkelMatrices[self->mBoneIndices[emitter->mBoneIndex]];
-        t4Vector pos = bone->row[3];
-        {
-            float ox = typeData->offX;
-            float oy = typeData->offY;
-            float oz = typeData->offZ;
-            t4Vector off;
-            off.x = ox;
-            off.y = oy;
-            off.z = oz;
-            off.w = 1.0f;
-            int which = emitter->mBoneIndex;
-            float side;
-            if (which == 25) {
-                self->mDisableSnowTrailSpray = 1;
-                float rx = randRange_1150(-85.0f, 85.0f);
-                float rz = randRange_1150(-14.0f, 14.0f);
-                off.x = ox + rx;
-                off.z = oz + rz;
-            } else if (which == 23) {
-                side = 75.0f;
-                off.x = ox + side;
-            } else if (which == 24) {
-                side = 75.0f;
-                off.x = ox - side;
-            }
-            off.x *= self->mModel->ScaleVect.x;
-            off.y *= self->mModel->ScaleVect.y;
-            off.z *= self->mModel->ScaleVect.z;
-            if (off.x != 0.0f || off.y != 0.0f || off.z != 0.0f) {
-                t4Matrix boneMatrix;
-                CopyMat_1150(&boneMatrix, bone);
-                boneMatrix.row[3] = t4vect_Zero;
-                off = boneMatrix * off;
-                pos += off;
-            }
-        }
-        if (emit) {
-            t4Vector emitVel = vel * typeData->velScale + nrm * typeData->nrmScale
-                    + nrm * typeData->nrmSpeedScale * speed;
-            if (typeData->dirX != 0.0f || typeData->dirY != 0.0f || typeData->dirZ != 0.0f) {
-                t4Matrix boneMatrix;
-                CopyMat_1150(&boneMatrix, bone);
-                boneMatrix.row[3] = t4vect_Zero;
-                float dx = typeData->dirX;
-                float dy = typeData->dirY;
-                float dz = typeData->dirZ;
-                t4Vector dir;
-                dir.x = dx;
-                dir.y = dy;
-                dir.z = dz;
-                dir.w = 1.0f;
-                dir = boneMatrix * dir;
-                emitVel += dir;
-            }
-            cBaseClass_DynamicEmitter_updateBASE(emitter, &pos, &emitVel, 1, 0.01666666753590107f);
-        } else {
-            cBaseClass_DynamicEmitter_updateBASE(emitter, &pos, 0, 0, 0.01666666753590107f);
-        }
-    }
-}
-#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
 INCLUDE_ASM("visualfx/attachedemitterfx", render__18cAttachedEmitterFX);
 #ifdef SKIP_ASM
-/**
- * Renders an attached-emitter FX object's emitters with cDynamicEmitter_render.
- *
- * Each used slot of the 10 (mEmitters) is drawn only when mRider is on screen (mIsOnScreen) or mFERider is shown
- * (mVisible). The draw layer is 7, or for a front-end rider its mDrawLayer + 1, or 22 when that layer is negative.
- * cRider's cRider::renderAttachedEmitterFX and cFERider::render call it.
- */
 void cAttachedEmitterFX::render()
 {
-    int i;
-    for (i = 0; i < 10; i++) {
+    for (int i = 0; i < kMaxEmitters; i++) {
         if (mEmitters[i] != 0) {
-            int level = 7;
-            if (mFERider != 0)
-                level = (mFERider->mDrawLayer < 0) ? 22 : mFERider->mDrawLayer + 1;
-            cFERider* feRider = mFERider;
-            if ((mRider != 0 && mRider->mIsOnScreen != 0) || (feRider != 0 && feRider->mVisible != 0))
-                ((cDynamicEmitter*)mEmitters[i])->render(level);
+            int layer = GM_DRAWLAYER_FX;
+            if (mFERider != 0) {
+                layer = (mFERider->mDrawLayer < 0) ? GM_DRAWLAYER_OVERLAY0 + 13 : mFERider->mDrawLayer + 1;
+            }
+            if ((mRider != 0 && mRider->mIsOnScreen) || (mFERider != 0 && mFERider->mVisible)) {
+                mEmitters[i]->render(layer);
+            }
         }
     }
 }
@@ -566,34 +237,17 @@ void cAttachedEmitterFX::render()
 //100%
 INCLUDE_ASM("visualfx/attachedemitterfx", createEmitter__18cAttachedEmitterFXii);
 #ifdef SKIP_ASM
-/**
- * Creates an attached dynamic emitter of a type on a bone in the first free emitter slot.
- *
- * Builds it with cMemMan_alloc(528, "cAttachedDynamicEmitter") and cAttachedDynamicEmitter::cAttachedDynamicEmitter, stores @p boneIndex as its bone (+0x200),
- * clears its stopped flag (+0x204) and points it (+0x20C) at type record @p typeIndex of
- * cAttachedEmitterFX::mEmitterDataArray (0x110 bytes each), then
- * calls its virtual setupEmitter (slot 3) with that record and the emitter's current seed (m_emitter.SeedX0) and its
- * virtual reset (slot 2). The bolt-on FX code (cBoltOnFXInterface::createEntry) calls it.
- *
- * @param typeIndex  the emitter type (record index in cAttachedEmitterFX::mEmitterDataArray)
- * @param boneIndex  the attach point (index into the 26 bone indices)
- * @return the slot index (0-9), or -1 when all 10 slots are used
- */
+// Puts an emitter of a type at an attach point (eEmitterAttachPoint). Returns its number, -1 if there is no more room.
 int cAttachedEmitterFX::createEmitter(int typeIndex, int boneIndex)
 {
-    cBaseClass_DynamicEmitter** slot = mEmitters;
-    int i;
-    for (i = 0; i < 10; i++, slot++) {
-        if (*slot == 0) {
-            cAttachedDynamicEmitter* n = new ("cAttachedDynamicEmitter", 0, 0) cAttachedDynamicEmitter;
-            char* typeData = (char*)cAttachedEmitterFX::mEmitterDataArray + typeIndex * 272;
-            *slot = n;
-            ((cAttachedDynamicEmitter*)*slot)->mBoneIndex = boneIndex;
-            ((cAttachedDynamicEmitter*)*slot)->mStopped = 0;
-            ((cAttachedDynamicEmitter*)*slot)->mTypeData = typeData;
-            cAttachedDynamicEmitter* emitter = (cAttachedDynamicEmitter*)*slot;
-            emitter->setupEmitter((tParticleData*)emitter->mTypeData, emitter->m_emitter.SeedX0);
-            (*slot)->reset();
+    for (int i = 0; i < kMaxEmitters; i++) {
+        if (mEmitters[i] == 0) {
+            mEmitters[i] = new ("cAttachedDynamicEmitter", 0, 0) cAttachedDynamicEmitter;
+            mEmitters[i]->mBoneIndex = boneIndex;
+            mEmitters[i]->mStopped = 0;
+            mEmitters[i]->mTypeData = &mEmitterDataArray[typeIndex];
+            mEmitters[i]->setupEmitter(&mEmitters[i]->mTypeData->particle, mEmitters[i]->m_emitter.SeedX0);
+            mEmitters[i]->reset();
             return i;
         }
     }
@@ -604,14 +258,6 @@ int cAttachedEmitterFX::createEmitter(int typeIndex, int boneIndex)
 //100%
 INCLUDE_ASM("visualfx/attachedemitterfx", deleteEmitter__18cAttachedEmitterFXi);
 #ifdef SKIP_ASM
-/**
- * Deletes the emitter in one slot of an attached-emitter FX object and clears the slot.
- *
- * A used slot's emitter is destroyed through its virtual destructor (slot 4) with flags 3 (destroy and free). The
- * bolt-on FX code calls it to release its entries.
- *
- * @param idx  the slot index (0-9)
- */
 void cAttachedEmitterFX::deleteEmitter(int idx)
 {
     delete mEmitters[idx];
@@ -622,47 +268,24 @@ void cAttachedEmitterFX::deleteEmitter(int idx)
 //100%
 INCLUDE_ASM("visualfx/attachedemitterfx", stopEmitter__18cAttachedEmitterFXi);
 #ifdef SKIP_ASM
-/**
- * Stops the emitter in one slot from emitting: sets its stopped flag (mStopped) to 1.
- *
- * cAttachedEmitterFX_update then updates it with emission off. No retail code calls it.
- *
- * @param emitterIndex  the slot index (0-9); the slot must be used
- */
 void cAttachedEmitterFX::stopEmitter(int emitterIndex)
 {
-    // the slots hold cAttachedDynamicEmitters (cAttachedEmitterFX::createEmitter)
-    ((cAttachedDynamicEmitter*)mEmitters[emitterIndex])->mStopped = 1;
+    mEmitters[emitterIndex]->mStopped = 1;
 }
 #endif
 
 //100%
 INCLUDE_ASM("visualfx/attachedemitterfx", resumeEmitter__18cAttachedEmitterFXi);
 #ifdef SKIP_ASM
-/**
- * Lets the emitter in one slot emit again: clears its stopped flag (mStopped).
- *
- * The counterpart of cAttachedEmitterFX::stopEmitter. No retail code calls it.
- *
- * @param emitterIndex  the slot index (0-9); the slot must be used
- */
 void cAttachedEmitterFX::resumeEmitter(int emitterIndex)
 {
-    // the slots hold cAttachedDynamicEmitters (cAttachedEmitterFX::createEmitter)
-    ((cAttachedDynamicEmitter*)mEmitters[emitterIndex])->mStopped = 0;
+    mEmitters[emitterIndex]->mStopped = 0;
 }
 #endif
 
 //100%
 INCLUDE_ASM("visualfx/attachedemitterfx", disableEmitter__18cAttachedEmitterFXi);
 #ifdef SKIP_ASM
-/**
- * Disables the emitter in one slot: clears its m_enabled.
- *
- * No retail code calls it.
- *
- * @param emitterIndex  the slot index (0-9); the slot must be used
- */
 void cAttachedEmitterFX::disableEmitter(int emitterIndex)
 {
     mEmitters[emitterIndex]->m_enabled = 0;
@@ -672,13 +295,6 @@ void cAttachedEmitterFX::disableEmitter(int emitterIndex)
 //100%
 INCLUDE_ASM("visualfx/attachedemitterfx", enableEmitter__18cAttachedEmitterFXi);
 #ifdef SKIP_ASM
-/**
- * Enables the emitter in one slot: sets its m_enabled to 1.
- *
- * The counterpart of cAttachedEmitterFX::disableEmitter. No retail code calls it.
- *
- * @param emitterIndex  the slot index (0-9); the slot must be used
- */
 void cAttachedEmitterFX::enableEmitter(int emitterIndex)
 {
     mEmitters[emitterIndex]->m_enabled = 1;
@@ -688,44 +304,36 @@ void cAttachedEmitterFX::enableEmitter(int emitterIndex)
 //100%
 INCLUDE_ASM("visualfx/attachedemitterfx", lookUpBones__18cAttachedEmitterFX);
 #ifdef SKIP_ASM
-/**
- * Looks up the 26 attach-point bone indices of an attached-emitter FX object's model and marks them found.
- *
- * Indices 0-21 come from model part 0 with cAnimModel::getBoneSkelIndex: head, neck, upper/middle/lower spine, hips,
- * then the left arm (clavicle, bicep, bicep twist, forearm, hand), the right arm, the left leg (thigh, shin, foot) and
- * the right leg. Indices 22-25 are all "board_childg" in part 1 (the board); the update offsets 23 and 24 along x and
- * spreads 25 at random. Sets mBonesLookedUp; cAttachedEmitterFX_update calls it on demand.
- */
 void cAttachedEmitterFX::lookUpBones()
 {
-    mBoneIndices[0] = mModel->getBoneSkelIndex(0, "head");
-    mBoneIndices[1] = mModel->getBoneSkelIndex(0, "neck");
-    mBoneIndices[2] = mModel->getBoneSkelIndex(0, "upperspine");
-    mBoneIndices[3] = mModel->getBoneSkelIndex(0, "middlespine");
-    mBoneIndices[4] = mModel->getBoneSkelIndex(0, "lowerspine");
-    mBoneIndices[5] = mModel->getBoneSkelIndex(0, "hips");
-    mBoneIndices[6] = mModel->getBoneSkelIndex(0, "clavicleleft");
-    mBoneIndices[7] = mModel->getBoneSkelIndex(0, "bicepleft");
-    mBoneIndices[8] = mModel->getBoneSkelIndex(0, "biceptwistleft");
-    mBoneIndices[9] = mModel->getBoneSkelIndex(0, "forearmleft");
-    mBoneIndices[10] = mModel->getBoneSkelIndex(0, "handleft");
-    mBoneIndices[11] = mModel->getBoneSkelIndex(0, "clavicleright");
-    mBoneIndices[12] = mModel->getBoneSkelIndex(0, "bicepright");
-    mBoneIndices[13] = mModel->getBoneSkelIndex(0, "biceptwistright");
-    mBoneIndices[14] = mModel->getBoneSkelIndex(0, "forearmright");
-    mBoneIndices[15] = mModel->getBoneSkelIndex(0, "handright");
-    mBoneIndices[16] = mModel->getBoneSkelIndex(0, "thighleft");
-    mBoneIndices[17] = mModel->getBoneSkelIndex(0, "shinleft");
-    mBoneIndices[18] = mModel->getBoneSkelIndex(0, "footleft");
-    mBoneIndices[19] = mModel->getBoneSkelIndex(0, "thighright");
-    mBoneIndices[20] = mModel->getBoneSkelIndex(0, "shinright");
-    mBoneIndices[21] = mModel->getBoneSkelIndex(0, "footright");
-    mBoneIndices[22] = mModel->getBoneSkelIndex(1, "board_childg");
-    mBoneIndices[23] = mModel->getBoneSkelIndex(1, "board_childg");
-    mBoneIndices[24] = mModel->getBoneSkelIndex(1, "board_childg");
-    mBoneIndices[25] = mModel->getBoneSkelIndex(1, "board_childg");
-    for (int i = 0; i < 26; i++) {
-        // NOTE: empty in retail (likely a compiled-out per-handle assert)
+    mBoneIndices[kAttach_Head] = mModel->getBoneSkelIndex(0, "head");
+    mBoneIndices[kAttach_Neck] = mModel->getBoneSkelIndex(0, "neck");
+    mBoneIndices[kAttach_UpperSpine] = mModel->getBoneSkelIndex(0, "upperspine");
+    mBoneIndices[kAttach_MiddleSpine] = mModel->getBoneSkelIndex(0, "middlespine");
+    mBoneIndices[kAttach_LowerSpine] = mModel->getBoneSkelIndex(0, "lowerspine");
+    mBoneIndices[kAttach_Hips] = mModel->getBoneSkelIndex(0, "hips");
+    mBoneIndices[kAttach_ClavicleLeft] = mModel->getBoneSkelIndex(0, "clavicleleft");
+    mBoneIndices[kAttach_BicepLeft] = mModel->getBoneSkelIndex(0, "bicepleft");
+    mBoneIndices[kAttach_BicepTwistLeft] = mModel->getBoneSkelIndex(0, "biceptwistleft");
+    mBoneIndices[kAttach_ForearmLeft] = mModel->getBoneSkelIndex(0, "forearmleft");
+    mBoneIndices[kAttach_HandLeft] = mModel->getBoneSkelIndex(0, "handleft");
+    mBoneIndices[kAttach_ClavicleRight] = mModel->getBoneSkelIndex(0, "clavicleright");
+    mBoneIndices[kAttach_BicepRight] = mModel->getBoneSkelIndex(0, "bicepright");
+    mBoneIndices[kAttach_BicepTwistRight] = mModel->getBoneSkelIndex(0, "biceptwistright");
+    mBoneIndices[kAttach_ForearmRight] = mModel->getBoneSkelIndex(0, "forearmright");
+    mBoneIndices[kAttach_HandRight] = mModel->getBoneSkelIndex(0, "handright");
+    mBoneIndices[kAttach_ThighLeft] = mModel->getBoneSkelIndex(0, "thighleft");
+    mBoneIndices[kAttach_ShinLeft] = mModel->getBoneSkelIndex(0, "shinleft");
+    mBoneIndices[kAttach_FootLeft] = mModel->getBoneSkelIndex(0, "footleft");
+    mBoneIndices[kAttach_ThighRight] = mModel->getBoneSkelIndex(0, "thighright");
+    mBoneIndices[kAttach_ShinRight] = mModel->getBoneSkelIndex(0, "shinright");
+    mBoneIndices[kAttach_FootRight] = mModel->getBoneSkelIndex(0, "footright");
+    mBoneIndices[kAttach_Board] = mModel->getBoneSkelIndex(1, "board_childg");
+    mBoneIndices[kAttach_BoardNose] = mModel->getBoneSkelIndex(1, "board_childg");
+    mBoneIndices[kAttach_BoardTail] = mModel->getBoneSkelIndex(1, "board_childg");
+    mBoneIndices[kAttach_BoardLength] = mModel->getBoneSkelIndex(1, "board_childg");
+    for (int i = 0; i < kNumAttachPoints; i++) {
+        // empty in retail; EA's debug build may have checked each bone here
     }
     mBonesLookedUp = 1;
 }

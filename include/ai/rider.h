@@ -1072,6 +1072,13 @@ RIDER_GETTER int cRider::getViewIndex() const { return mViewIndex; }
 RIDER_GETTER int cRider::isLocal() { return mIsLocal; }
 RIDER_GETTER int cRider::isLocalHuman() const { return mIsHuman && mIsLocal; }
 RIDER_GETTER int cRider::isPastFinishLine() { return mFinishTime >= 0.0f; }
+RIDER_GETTER int cRider::IsOnGroundInNIS() { return mOnGroundNIS; }
+RIDER_GETTER int cRider::DoForceBoardVisualFXForNIS()
+{
+    int force = 0;
+    if (mIsInNIS != 0 && mHiddenNIS == 0) force = mNISShowBoardVisualFX != 0;
+    return force;
+}
 #undef RIDER_GETTER
 #endif
 

@@ -128,10 +128,6 @@ cPlayer::cPlayer()
 //100%
 INCLUDE_ASM("ai/player", _$_7cPlayer);
 #ifdef SKIP_ASM
-// g++'s names for two effects' destructors, which this one calls (visualfx/angerfx.cpp, dynamicsprayfx.cpp).
-__asm__("_$_8cAngerFX = cAngerFX__cAngerFX");
-__asm__("_$_15cDynamicSprayFX = cDynamicSprayFX__cDynamicSprayFX");
-
 cPlayer::~cPlayer()
 {
     PC_HOOK(replay_cache_remove, this); // PC: an online human's own cache (pc/net/race.cpp)

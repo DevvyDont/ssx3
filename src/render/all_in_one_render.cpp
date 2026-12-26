@@ -6,6 +6,7 @@
 #include "common.h"
 #include "minmax.h"
 #include "vu0.h"
+#include "render/ps2registers.h"
 #include "render/bezierman.h"
 #include "visualfx/visualeffectsman.h"
 #include "render/garbageman.h"
@@ -501,7 +502,7 @@ INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_setScreenTintScaleR);
 /**
  * Stores the red tint scale for one view: m_ScreenTintScaleR[@p idx] = @p value.
  *
- * One of the per-view render-state set/get pairs (the eight-entry arrays cVisualEffectsMan_commonUpdate fills each
+ * One of the per-view render-state set/get pairs (the eight-entry arrays cVisualEffectsMan::commonUpdate fills each
  * frame). No range check on @p idx. No caller in C; the out-of-line copy of an inline accessor.
  *
  * @param idx  the view / render-state query index (0-7)
@@ -534,7 +535,7 @@ INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_setScreenTintScaleG);
 /**
  * Stores the green tint scale for one view: m_ScreenTintScaleG[@p idx] = @p value.
  *
- * One of the per-view render-state set/get pairs (the eight-entry arrays cVisualEffectsMan_commonUpdate fills each
+ * One of the per-view render-state set/get pairs (the eight-entry arrays cVisualEffectsMan::commonUpdate fills each
  * frame). No range check on @p idx. No caller in C; the out-of-line copy of an inline accessor.
  *
  * @param idx  the view / render-state query index (0-7)
@@ -567,7 +568,7 @@ INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_setScreenTintScaleB);
 /**
  * Stores the blue tint scale for one view: m_ScreenTintScaleB[@p idx] = @p value.
  *
- * One of the per-view render-state set/get pairs (the eight-entry arrays cVisualEffectsMan_commonUpdate fills each
+ * One of the per-view render-state set/get pairs (the eight-entry arrays cVisualEffectsMan::commonUpdate fills each
  * frame). No range check on @p idx. No caller in C; the out-of-line copy of an inline accessor.
  *
  * @param idx  the view / render-state query index (0-7)
@@ -600,7 +601,7 @@ INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_setScreenTintOffsetR);
 /**
  * Stores the red tint offset for one view: m_ScreenTintOffsetR[@p idx] = @p value.
  *
- * One of the per-view render-state set/get pairs (the eight-entry arrays cVisualEffectsMan_commonUpdate fills each
+ * One of the per-view render-state set/get pairs (the eight-entry arrays cVisualEffectsMan::commonUpdate fills each
  * frame). No range check on @p idx. No caller in C; the out-of-line copy of an inline accessor.
  *
  * @param idx  the view / render-state query index (0-7)
@@ -633,7 +634,7 @@ INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_setScreenTintOffsetG);
 /**
  * Stores the green tint offset for one view: m_ScreenTintOffsetG[@p idx] = @p value.
  *
- * One of the per-view render-state set/get pairs (the eight-entry arrays cVisualEffectsMan_commonUpdate fills each
+ * One of the per-view render-state set/get pairs (the eight-entry arrays cVisualEffectsMan::commonUpdate fills each
  * frame). No range check on @p idx. No caller in C; the out-of-line copy of an inline accessor.
  *
  * @param idx  the view / render-state query index (0-7)
@@ -666,7 +667,7 @@ INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_setScreenTintOffsetB);
 /**
  * Stores the blue tint offset for one view: m_ScreenTintOffsetB[@p idx] = @p value.
  *
- * One of the per-view render-state set/get pairs (the eight-entry arrays cVisualEffectsMan_commonUpdate fills each
+ * One of the per-view render-state set/get pairs (the eight-entry arrays cVisualEffectsMan::commonUpdate fills each
  * frame). No range check on @p idx. No caller in C; the out-of-line copy of an inline accessor.
  *
  * @param idx  the view / render-state query index (0-7)
@@ -780,19 +781,7 @@ void cGraphicsMan::SetActiveTexture(int, unsigned int)
 #endif
 
 HEADER_INCLUDE_ASM("render/all_in_one_render", SetDefaultDrawState__12cGraphicsMan);
-//100%
-INCLUDE_ASM("render/all_in_one_render", SetDrawState__12cGraphicsManRC10sDrawState);
-#ifdef SKIP_ASM
-/**
- * Copies @p src into the current draw state (*m_pCurrentDrawState).
- *
- * @param src  the draw state to apply
- */
-void cGraphicsMan::SetDrawState(const sDrawState& src)
-{
-    *(m_pCurrentDrawState) = src;
-}
-#endif
+HEADER_INCLUDE_ASM("render/all_in_one_render", SetDrawState__12cGraphicsManRC10sDrawState);
 //100%
 INCLUDE_ASM("render/all_in_one_render", CurrentDrawState__12cGraphicsMan);
 #ifdef SKIP_ASM
@@ -1169,7 +1158,7 @@ INCLUDE_ASM("render/all_in_one_render", InitCharModelPart__12cGraphicsManP15tMdf
 /**
  * Base-class default for preparing one part of a character model: does nothing.
  *
- * cAnimModel_compile() calls slot 110; cPS2GraphicsMan's override cPS2GraphicsMan::InitCharModelPart is empty too.
+ * cAnimModel::compile() calls slot 110; cPS2GraphicsMan's override cPS2GraphicsMan::InitCharModelPart is empty too.
  */
 void cGraphicsMan::InitCharModelPart(tMdfModelHeader*, int, tMdfBlendedMatrix*, const t4Matrix*)
 {
@@ -2555,7 +2544,7 @@ INCLUDE_ASM("render/all_in_one_render", InitCharModelPart__15cPS2GraphicsManP15t
 /**
  * Prepares one part of a character model: empty in the PS2 renderer.
  *
- * cAnimModel_compile() calls slot 110.
+ * cAnimModel::compile() calls slot 110.
  */
 void cPS2GraphicsMan::InitCharModelPart(tMdfModelHeader*, int, tMdfBlendedMatrix*, const t4Matrix*)
 {
@@ -3248,13 +3237,12 @@ INCLUDE_ASM("render/all_in_one_render", GetCurrentField__15cPS2GraphicsMan);
 // PORT: GS CSR hardware register.
 int cPS2GraphicsMan::GetCurrentField()
 {
-    return (int)((*(volatile ulong*)0x12001000 >> 13) & 1);
+    return (int)((GS_CSR >> 13) & 1);
 }
 #endif
 //100%
 INCLUDE_ASM("render/all_in_one_render", WaitVSync__15cPS2GraphicsMan);
 #ifdef SKIP_ASM
-#define GS_CSR (*(volatile ulong*)0x12001000)
 /**
  * Waits for the next vertical sync and returns the current field.
  *
@@ -3264,10 +3252,10 @@ INCLUDE_ASM("render/all_in_one_render", WaitVSync__15cPS2GraphicsMan);
  */
 int cPS2GraphicsMan::WaitVSync()
 {
-    GS_CSR = 8;
-    if (!(GS_CSR & 8)) {
+    GS_CSR = kCSR_VSINT;
+    if (!(GS_CSR & kCSR_VSINT)) {
         do {
-        } while (!(GS_CSR & 8));
+        } while (!(GS_CSR & kCSR_VSINT));
     }
     return (int)((GS_CSR >> 13) & 1);
 }

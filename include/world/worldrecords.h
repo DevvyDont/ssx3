@@ -253,7 +253,8 @@ CHECK_SIZE(tSplineRecord, 0x30);
 struct tParticleModelRecord {
     unsigned int unk_000;           // 0x0 [O] tResourceID m_RID (by the tModelRecord shift)
     int m_iNumParticleMeshes;       // 0x4 [O] (0x8 there); [U] cChunkResolve::resolveParticleModel's count
-    void* m_ParticleMeshHeirarchy;  // 0x8 [O] tParticleMeshHeirarchyID (0xC there); [U] resolveParticleModel fixes
+    struct tParticleMeshHeirarchyRecord* m_ParticleMeshHeirarchy;  // 0x8 [O] tParticleMeshHeirarchyID (0xC there); [U]
+                                                                   //       resolveParticleModel fixes
                                     //      it up and walks it
 };
 
@@ -262,12 +263,23 @@ CHECK_OFFSET(tParticleModelRecord, m_iNumParticleMeshes, 0x4);
 CHECK_OFFSET(tParticleModelRecord, m_ParticleMeshHeirarchy, 0x8);
 CHECK_SIZE(tParticleModelRecord, 0xC);
 
+// One puff of a fog volume (On Tour tParticleVolumeRecord_PSP, 0x1C; the same layout).
+struct tParticleVolumeRecord {
+    tf3Vector m_fvPos;              // 0x00 [O]; [U] cPS2FogParticleMan::addFogInstance
+    tf3Vector m_fvRGB;              // 0x0C [O]; [U] ditto
+    float m_fRadius;                // 0x18 [O]; [U] ditto
+};
+
+CHECK_SIZE(tParticleVolumeRecord, 0x1C);
+
 // A particle mesh (On Tour tParticleMeshRecord_PSP, 0x28 there: m_iLength, m_fvMin, m_fvMax, m_iFlags,
 // m_iNumParticleVolumes, m_ParticleVolumes). Same one-word shift as tModelRecord / tParticleModelRecord (retail has
 // no m_iLength), so 0x24 bytes. Laid out through the member retail reads.
 struct tParticleMeshRecord {
-    char unk_000[0x20];             // 0x00 [O] m_fvMin, m_fvMax, m_iFlags, m_iNumParticleVolumes (by the shift)
-    void* m_ParticleVolumes;        // 0x20 [O] tParticleVolumeID (0x24 there; On Tour's resolveParticleMesh relocates
+    char unk_000[0x1C];             // 0x00 [O] m_fvMin, m_fvMax, m_iFlags (by the shift)
+    int m_iNumParticleVolumes;      // 0x1C [O]; [U] cPS2FogParticleMan::addFogInstance
+    tParticleVolumeRecord* m_ParticleVolumes; // 0x20 [O] tParticleVolumeID (0x24 there; On Tour's resolveParticleMesh
+                                              //       relocates
                                     //      it); [U] cChunkResolve::resolveParticleMesh relocates +0x20 (+= the record)
 };
 
@@ -299,7 +311,8 @@ CHECK_SIZE(tParticleMeshHeirarchyRecord, 0x10);
 // retail uses sit at On Tour's offsets.
 struct tParticleInstanceRecord {
     cTypedSpaceNode m_iIntersect;   // 0x00 its link in the octree (intersect/nash.h)
-    char unk_00C[0x44];             // 0x0C [O] m_iFlags, m_fmTransform
+    int m_iFlags;                   // 0x0C [O]
+    tf4Matrix m_fmTransform;        // 0x10 [O]; [U] cPS2FogParticleMan::addFogInstance
     tf4Vector m_fvBSphere;          // 0x50 [O] (_tPSPParticleInstance 0x50); [U] FrustumIntersector::crossingfogvolume
                                     //      loads it into VU0 with the box (view sVisObj_A270 sphere) [views2 group A]
     char unk_060[0x4];              // 0x60 [O] m_RID
@@ -312,7 +325,8 @@ struct tParticleInstanceRecord {
 };
 
 CHECK_OFFSET(tParticleInstanceRecord, m_iIntersect, 0x00);
-CHECK_OFFSET(tParticleInstanceRecord, unk_00C, 0x0C);
+CHECK_OFFSET(tParticleInstanceRecord, m_iFlags, 0x0C);
+CHECK_OFFSET(tParticleInstanceRecord, m_fmTransform, 0x10);
 CHECK_OFFSET(tParticleInstanceRecord, m_fvBSphere, 0x50);
 CHECK_OFFSET(tParticleInstanceRecord, unk_060, 0x60);
 CHECK_OFFSET(tParticleInstanceRecord, m_Model, 0x64);

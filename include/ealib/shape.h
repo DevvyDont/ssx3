@@ -219,10 +219,4 @@ void undxtpack(void* packed, char* out, int w, int height, int dxttype);
 }
 #endif
 
-#ifdef __cplusplus
-// The shape of that name in a loaded shape file: SHAPE_locatez gives 0 if there is none.
-extern "C" SHAPE* SHAPE_locatez(const void* file, const char* name);
-extern "C" SHAPE* SHAPE_locate(const void* file, const char* name);
-#endif
-
 #endif /* EALIB_SHAPE_H */

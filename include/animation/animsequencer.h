@@ -190,7 +190,7 @@ CHECK_SIZE(tAnimSourceFrame, 0x8);
 // One weighted animation frame for the model blend (On Tour struct tAnimBlendFrame, 0x50; [O] getAnimBlendFrames(
 // tAnimBlendFrame* frames, int max), cRiderAnimBase::getAIAnimFrame returns one). cAnimSequencer::getAnimBlendFrames
 // writes one per active sub-animation of each playing sequence; cRiderAnimBase::setupAnimation gathers up to 64 from
-// the six sequencers on the stack and passes them to the model blend (func_0030F2B0, On Tour cAnimModel::blend).
+// the six sequencers on the stack and passes them to the model blend (cAnimModel::blend, On Tour cAnimModel::blend).
 // Size 0x50 [U]: the 0x50 stride of those arrays (views sAnimState_00312598 / sAnimState_00312660 / sSeqState_314418);
 // 16-byte aligned (tPose; getAIAnimFrame returns it by value with lq/sq). [Staged by views group A.]
 struct tAnimBlendFrame {

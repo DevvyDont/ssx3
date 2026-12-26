@@ -184,7 +184,7 @@ INCLUDE_ASM("ai/ridermetrix", checkForPrewind__6cRiderbT1);
 bool cRider::checkForPrewind(bool isJumpHeld, bool isJumpPressed)
 {
     if (isJumpPressed)
-        mRiderHandler->setCheatInput(1);
+        mRiderHandler->setCheatInput(cCheatFX::kCheatInput_Jump);
     if ((JumpHeldSec == 0.0f && isJumpHeld) || isJumpPressed) {
         if (getControlState() == CS_BoardPress)
             mRiderHandler->forceExit();

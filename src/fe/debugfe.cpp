@@ -9,6 +9,7 @@
 #include "be/be.h"
 #include "bx/memnew.h"
 #include "ealib/mem.h"
+#include "mem/memfill.h"
 #include "libc.h"
 #include "world/world.h"
 #include "pc_hook.h"

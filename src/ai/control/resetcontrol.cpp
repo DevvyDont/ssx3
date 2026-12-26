@@ -36,7 +36,7 @@ void cResetControl::gainFocus(eControlState prev)
         cTransitionMan* pTransitionMan = SSXApp->Game->getTransitionMan(mViewIndex);
         if (pTransitionMan->mbPlayingTransition)
             pTransitionMan->EndTransition();
-        pTransitionMan->StartTransition(1, new cFade_TObj(tARGB(1.0f, 1.0f, 1.0f, 1.0f)),
+        pTransitionMan->StartTransition(eTransitionInitiator_Rider, new cFade_TObj(tARGB(1.0f, 1.0f, 1.0f, 1.0f)),
                                         new cFade_TObj(tARGB(1.0f, 1.0f, 1.0f, 1.0f)), 0.5f, 0.0f, 0.5f, false,
                                         pFadePercent);
     }

@@ -526,7 +526,7 @@ int ParseCharacter(const char* s)
 /** The effect kind of bolt definition @p d (+0x11: cBoltOnFXInterface::rebuild's; -1: none). */
 int BoltFxKind(const tBEBoltDef& d)
 {
-    return (signed char)d.unk_11[0];
+    return d.effect;
 }
 
 /**

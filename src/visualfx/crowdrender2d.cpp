@@ -1,322 +1,207 @@
-#include "ealib/shape.h"
-#include "vtable.h"
+#include "common.h"
 #include "bx/appman.h"
-#include "visualfx/crowdanim2d.h"
-#include "render/ps2graphicsman.h"
-#include "visualfx/crowdrender2d.h"
-#include <stdint.h>
 #include "bx/memnew.h"
+#include "bx/memory.h"
+#include "ealib/file.h"
+#include "ealib/mem.h"
+#include "ealib/shape.h"
+#include "render/ps2graphicsman.h"
+#include "visualfx/crowdanim2d.h"
 
 //100%
-//https://decomp.me/scratch/pOTwa
-
-INCLUDE_ASM("visualfx/crowdrender2d", cCrowdRender2D_cCrowdRender2D__Fi);
+INCLUDE_ASM("visualfx/crowdrender2d", __14cCrowdRender2D);
 #ifdef SKIP_ASM
-/**
- * Constructs the 2D crowd renderer by calling cCrowdRender2D_init() on it.
- *
- * @param block  the allocated block being constructed
- * @return @p block
- */
-int* cCrowdRender2D_cCrowdRender2D(int* block) {
-	cCrowdRender2D_init(block);
-	return block;
-}
-#endif
-
-//100%
-//https://decomp.me/scratch/zsTkS
-INCLUDE_ASM("visualfx/crowdrender2d", cCrowdRender2D__cCrowdRender2D__FPii);
-#ifdef SKIP_ASM
-/**
- * Destroys the 2D crowd renderer: purges it, then frees the object when asked to.
- *
- * @param param_1  the object being destroyed
- * @param param_2  g++ destructor flags; bit 0 set frees the object's memory
- */
-void cCrowdRender2D__cCrowdRender2D(int* param_1, int param_2)
+cCrowdRender2D::cCrowdRender2D()
 {
-	cCrowdRender2D_purge(param_1);
-
-	if ((param_2 & 1) != 0) {
-		operator_delete(param_1);
-	}
-
-	return;
+    init();
 }
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/crowdrender2d", cCrowdRender2D_init__Fv);
+INCLUDE_ASM("visualfx/crowdrender2d", _$_14cCrowdRender2D);
+#ifdef SKIP_ASM
+cCrowdRender2D::~cCrowdRender2D()
+{
+    purge();
+}
+#endif
+
+//100%
+INCLUDE_ASM("visualfx/crowdrender2d", init__14cCrowdRender2D);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-struct sCrowdAnimDef_B6D0 {
-    int f0;
-    int count;              // 0x04
-    char names[16][5];      // 0x08
-    SHAPE* shapes[16];      // 0x58
-    int handles[16];        // 0x98
-};
-
-extern sCrowdAnimDef_B6D0 cCrowdRender2D_mAnimTable_B6D0[] __asm__("cCrowdRender2D_mAnimTable");
-extern "C" int FILE_load(const char* name, int flags);
-extern "C" int MEM_free(int file);
-
-/**
- * Loads the 2D crowd textures ("data/textures/crwd.ssh") and registers every frame of the crowd animations.
- *
- * Each frame's shape is looked up and registered with the graphics manager's AddTexture (slot 46). The first shape's
- * size and format byte are stored at +0x4..+0xC.
- *
- * @param self  the crowd renderer
- */
-void cCrowdRender2D_init(int* self)
+void cCrowdRender2D::init()
 {
-    int i;
-    self[0] = FILE_load("data/textures/crwd.ssh", 0x5000000);
-    for (i = 0; i < 1; i++) {
-        int j;
-        for (j = 0; j < cCrowdRender2D_mAnimTable_B6D0[i].count; j++) {
-            SHAPE* shape = SHAPE_locate((SHAPEFILE*)self[0], cCrowdRender2D_mAnimTable_B6D0[i].names[j]);
-            cCrowdRender2D_mAnimTable_B6D0[i].shapes[j] = shape;
-            cCrowdRender2D_mAnimTable_B6D0[i].handles[j] =
-                cGraphicsMan_TheGraphicsMan->AddTexture(shape, cCrowdRender2D_mAnimTable_B6D0[i].names[j], 0, 0, -1);
+    m_pShpFile = (char*)FILE_load("data/textures/crwd.ssh", 0x5000000);
+    for (int i = 0; i < kCAnim_Num; i++) {
+        for (int j = 0; j < mAnimTable[i].iNumFrame; j++) {
+            SHAPE* shape = SHAPE_locate((SHAPEFILE*)m_pShpFile, mAnimTable[i].sFrames[j]);
+            mAnimTable[i].pShpFrames[j] = shape;
+            mAnimTable[i].iTexID[j] =
+                cGraphicsMan_TheGraphicsMan->AddTexture(shape, mAnimTable[i].sFrames[j], GM_TEXTYPE_DYNAMIC, 0, -1);
         }
     }
-    SHAPE* first = cCrowdRender2D_mAnimTable_B6D0[0].shapes[0];
-    self[1] = first->width;
-    self[2] = first->height;
-    self[3] = *(unsigned char*)first;
+    SHAPE* first = mAnimTable[kCA_Cheer].pShpFrames[0];
+    m_iWidth = first->width;
+    m_iHeight = first->height;
+    m_uiType = first->type;
 }
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/crowdrender2d", cCrowdRender2D_purge__FPi);
+INCLUDE_ASM("visualfx/crowdrender2d", purge__14cCrowdRender2D);
 #ifdef SKIP_ASM
-/**
- * Releases the 2D crowd textures: unregisters every animation frame (graphics slot 50) and frees the loaded
- * file.
- *
- * @param param_1  the crowd renderer; its first word is the loaded texture file
- * @return what MEM_free() returns
- */
-int cCrowdRender2D_purge(int* param_1)
+void cCrowdRender2D::purge()
 {
-    int i;
-    for (i = 0; i < 1; i++) {
-        int j;
-        for (j = 0; j < cCrowdRender2D_mAnimTable_B6D0[i].count; j++) {
-            cPS2GraphicsMan* obj = cGraphicsMan_TheGraphicsMan;
-            obj->RemoveTexture(cCrowdRender2D_mAnimTable_B6D0[i].handles[j]);
+    for (int i = 0; i < kCAnim_Num; i++) {
+        for (int j = 0; j < mAnimTable[i].iNumFrame; j++) {
+            cGraphicsMan_TheGraphicsMan->RemoveTexture(mAnimTable[i].iTexID[j]);
         }
     }
-    return MEM_free(*param_1);
+    MEM_free(m_pShpFile);
 }
 #endif
 
 //100%
-//https://decomp.me/scratch/Rbiv4
-INCLUDE_ASM("visualfx/crowdrender2d", cCrowdRender2D_constructCrowdAnim2D__FPv);
+INCLUDE_ASM("visualfx/crowdrender2d", constructCrowdAnim2D__14cCrowdRender2D);
 #ifdef SKIP_ASM
-/**
- * Allocates and constructs a 2D crowd animation.
- *
- * Allocates 0x20 bytes named "cCrowdAnim2D" (type 0x20000000) and runs cCrowdAnim2D_cCrowdAnim2D() on them,
- * which starts the animation at the first frame of the default crowd animation in play mode 4.
- *
- * @param self  stored in the animation (offset 0x1C); the app passes its crowd renderer
- * @return the new animation
- */
-void* cCrowdRender2D_constructCrowdAnim2D(void* self) {
-	void* memory = cMemMan_alloc(0x20, "cCrowdAnim2D", 0x20000000, 0);
-	return cCrowdAnim2D_cCrowdAnim2D(memory, self);
-}
-#endif
-
-//100%
-INCLUDE_ASM("visualfx/crowdrender2d", cCrowdAnim2D_cCrowdAnim2D__FPvT0);
-#ifdef SKIP_ASM
-// cCrowdRender2D_mAnimTable is one 0xD8-byte crowd anim def (sCrowdAnimDef_BAC0 below); its frames[] start at +0x98.
-struct sCrowdAnimDefFrames_ctor { char pad_0x0[0x98]; int frames[16]; };
-extern sCrowdAnimDefFrames_ctor cCrowdRender2D_mAnimTable_ctor __asm__("cCrowdRender2D_mAnimTable");
-
-/**
- * Constructs a 2D crowd animation: target state and animation 0 at frame 0, looping play (kAT_CycLoop), advancing
- * every 3 ticks from now.
- *
- * @param memory    the memory for the animation (0x20 bytes)
- * @param renderer  its crowd renderer (m_pCR2D)
- * @return @p memory
- */
-void* cCrowdAnim2D_cCrowdAnim2D(void* memory, void* renderer)
+cCrowdAnim2D* cCrowdRender2D::constructCrowdAnim2D()
 {
-    cCrowdAnim2D* anim = (cCrowdAnim2D*)memory;
-    anim->m_pCR2D = (cCrowdRender2D*)renderer;
-    anim->m_CurrentPlayType = kAT_CycLoop;
-    anim->m_CurrentAnimation = 0;
-    anim->m_iCurrentFrame = 0;
-    anim->m_iCurrentFrameTexID = cCrowdRender2D_mAnimTable_ctor.frames[0];
-    anim->m_TargetState = 0;
-    anim->m_iLastTick = cAppMan_TheAppMan->Tick;
-    anim->m_iUpdateTick = 3;
-    return anim;
+    return new ("cCrowdAnim2D", 0x20000000, 0) cCrowdAnim2D(this);
 }
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/crowdrender2d", advanceFrame__12cCrowdAnim2DiiPi);
+INCLUDE_ASM("visualfx/crowdrender2d", __12cCrowdAnim2DP14cCrowdRender2D);
 #ifdef SKIP_ASM
-/**
- * Steps a crowd animation frame according to its play mode and returns the new frame.
- *
- * kAT_Fwd plays forward and holds the last frame, kAT_Bck plays backward and holds frame 0, kAT_CycF and kAT_CycB
- * ping-pong forward and backward (the mode flips at each end), and kAT_CycLoop plays forward and loops to frame 0. The
- * cycling modes leave a one-frame animation alone. @p self is not used.
- *
- * @param frame  current frame
- * @param n      number of frames
- * @param mode   play mode (eAnimPlayType); switched between kAT_CycF and kAT_CycB in place when a ping-pong reverses
- * @return the new frame
- */
+cCrowdAnim2D::cCrowdAnim2D(cCrowdRender2D* pCR2D)
+{
+    m_pCR2D = pCR2D;
+    m_CurrentPlayType = kAT_CycLoop;
+    m_CurrentAnimation = kCA_Cheer;
+    m_iCurrentFrame = 0;
+    m_iCurrentFrameTexID = pCR2D->getAnimFramTexID(kCA_Cheer, 0);
+    m_TargetState = kCState_Default;
+    m_iLastTick = cAppMan_TheAppMan->Tick;
+    m_iUpdateTick = 3;
+}
+#endif
+
+//100%
+INCLUDE_ASM("visualfx/crowdrender2d", advanceFrame__12cCrowdAnim2DiiR13eAnimPlayType);
+#ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-// Steps a crowd animation frame for the current play mode and returns the new frame.
-int cCrowdAnim2D::advanceFrame(int frame, int n, int* mode)
+int cCrowdAnim2D::advanceFrame(int iCurrFrame, int iNumFrame, eAnimPlayType& PlayType)
 {
-    switch (*mode) {
+    switch (PlayType) {
     case kAT_Fwd:
-        frame++;
-        if (frame >= n) {
-            frame = n - 1;
+        iCurrFrame++;
+        if (iCurrFrame >= iNumFrame) {
+            iCurrFrame = iNumFrame - 1;
         }
         break;
     case kAT_Bck:
-        frame--;
-        if (frame < 0) {
-            frame = 0;
+        iCurrFrame--;
+        if (iCurrFrame < 0) {
+            iCurrFrame = 0;
         }
         break;
     case kAT_CycF:
-        if (n == 1) {
+        if (iNumFrame == 1) {
             break;
         }
-        frame++;
-        if (frame >= n) {
-            *mode = kAT_CycB;
-            frame = n - 2;
+        iCurrFrame++;
+        if (iCurrFrame >= iNumFrame) {
+            PlayType = kAT_CycB;
+            iCurrFrame = iNumFrame - 2;
         }
         break;
     case kAT_CycB:
-        if (n == 1) {
+        if (iNumFrame == 1) {
             break;
         }
-        frame--;
-        if (frame < 0) {
-            *mode = kAT_CycF;
-            frame = 1;
+        iCurrFrame--;
+        if (iCurrFrame < 0) {
+            PlayType = kAT_CycF;
+            iCurrFrame = 1;
         }
         break;
     case kAT_CycLoop:
-        if (n == 1) {
+        if (iNumFrame == 1) {
             break;
         }
-        frame++;
-        if (frame >= n) {
-            frame = 0;
+        iCurrFrame++;
+        if (iCurrFrame >= iNumFrame) {
+            iCurrFrame = 0;
         }
         break;
     }
-    return frame;
+    return iCurrFrame;
 }
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("visualfx/crowdrender2d", update__12cCrowdAnim2D);
 #ifdef SKIP_ASM
-struct sCrowdAnimDef_BAC0 {
-    int f0;
-    int count;              // 0x4
-    char pad_0x8[0x90];
-    int frames[16];         // 0x98
-};
-
-struct sCrowdTrans_BAC0 {
-    int anim;
-    int mode;
-    int kind;
-};
-
-extern sCrowdAnimDef_BAC0 cCrowdRender2D_mAnimTable[];
-extern sCrowdTrans_BAC0 cCrowdRender2D_mAnimStateMap[];
-
-/**
- * Advances a 2D crowd animation once its delay has passed, moving to the next animation through the
- * transition table.
- *
- * The table (cCrowdRender2D_mAnimStateMap, by type and current animation) gives the next animation and its
- * eAnimExitType: kAE_First switches when back at frame 0, kAE_Last at the last frame, kAE_Any at once; then the frame's
- * texture is stored.
- */
 void cCrowdAnim2D::update()
 {
-    int now = cAppMan_TheAppMan->Tick;
-    if (now - m_iLastTick < m_iUpdateTick) {
+    int iTick = cAppMan_TheAppMan->Tick;
+    if (iTick - m_iLastTick < m_iUpdateTick) {
         return;
     }
-    m_iLastTick = now;
-    sCrowdTrans_BAC0* base = &cCrowdRender2D_mAnimStateMap[cCrowdRender2D_mTargetAnimCrowdState[m_TargetState]];
-    // PORT: int arithmetic on the table address (matches the original operand order).
-    sCrowdTrans_BAC0* tr = (sCrowdTrans_BAC0*)(m_CurrentAnimation * (int)sizeof(sCrowdTrans_BAC0) + (int)base);
-    if (tr->anim == m_CurrentAnimation) {
-        m_iCurrentFrame = advanceFrame(m_iCurrentFrame, cCrowdRender2D_mAnimTable[tr->anim].count, &m_CurrentPlayType);
+    m_iLastTick = iTick;
+    tAnimState& state =
+        cCrowdRender2D::mAnimStateMap[m_CurrentAnimation][cCrowdRender2D::mTargetAnimCrowdState[m_TargetState]];
+    if (state.Anim == m_CurrentAnimation) {
+        m_iCurrentFrame = advanceFrame(m_iCurrentFrame, m_pCR2D->getNumAnimFrame(state.Anim), m_CurrentPlayType);
     } else {
-        switch (tr->kind) {
+        switch (state.EType) {
         case kAE_First: {
-            int* dir = &m_CurrentPlayType;
-            if (*dir == kAT_Fwd) {
-                *dir = kAT_Bck;
+            eAnimPlayType& PlayType = m_CurrentPlayType;
+            if (PlayType == kAT_Fwd) {
+                PlayType = kAT_Bck;
             }
             if (m_iCurrentFrame == 0) {
-                m_CurrentAnimation = tr->anim;
-                m_CurrentPlayType = tr->mode;
+                m_CurrentAnimation = state.Anim;
+                m_CurrentPlayType = state.AType;
                 if (m_CurrentPlayType == kAT_Bck) {
-                    m_iCurrentFrame = cCrowdRender2D_mAnimTable[m_CurrentAnimation].count - 1;
+                    m_iCurrentFrame = m_pCR2D->getNumAnimFrame(m_CurrentAnimation) - 1;
                 } else {
                     m_iCurrentFrame = 0;
                 }
             } else {
-                m_iCurrentFrame = advanceFrame(m_iCurrentFrame, cCrowdRender2D_mAnimTable[m_CurrentAnimation].count,
-                        dir);
+                m_iCurrentFrame =
+                    advanceFrame(m_iCurrentFrame, m_pCR2D->getNumAnimFrame(m_CurrentAnimation), PlayType);
             }
             break;
         }
         case kAE_Last: {
-            int* dir = &m_CurrentPlayType;
-            if (*dir == kAT_Bck) {
-                *dir = kAT_Fwd;
+            eAnimPlayType& PlayType = m_CurrentPlayType;
+            if (PlayType == kAT_Bck) {
+                PlayType = kAT_Fwd;
             }
-            int cnt = cCrowdRender2D_mAnimTable[m_CurrentAnimation].count;
-            if (m_iCurrentFrame == cnt - 1) {
-                m_CurrentAnimation = tr->anim;
-                m_CurrentPlayType = tr->mode;
+            int iNumFrame = m_pCR2D->getNumAnimFrame(m_CurrentAnimation);
+            if (m_iCurrentFrame == iNumFrame - 1) {
+                m_CurrentAnimation = state.Anim;
+                m_CurrentPlayType = state.AType;
                 if (m_CurrentPlayType == kAT_Bck) {
-                    m_iCurrentFrame = cCrowdRender2D_mAnimTable[m_CurrentAnimation].count - 1;
+                    m_iCurrentFrame = m_pCR2D->getNumAnimFrame(m_CurrentAnimation) - 1;
                 } else {
                     m_iCurrentFrame = 0;
                 }
             } else {
-                m_iCurrentFrame = advanceFrame(m_iCurrentFrame, cnt, dir);
+                m_iCurrentFrame = advanceFrame(m_iCurrentFrame, iNumFrame, PlayType);
             }
             break;
         }
         case kAE_Any:
-            m_CurrentAnimation = tr->anim;
-            m_CurrentPlayType = tr->mode;
-            m_iCurrentFrame = advanceFrame(m_iCurrentFrame, cCrowdRender2D_mAnimTable[m_CurrentAnimation].count,
-                    &m_CurrentPlayType);
+            m_CurrentAnimation = state.Anim;
+            m_CurrentPlayType = state.AType;
+            m_iCurrentFrame =
+                advanceFrame(m_iCurrentFrame, m_pCR2D->getNumAnimFrame(m_CurrentAnimation), m_CurrentPlayType);
             break;
         }
     }
-    m_iCurrentFrameTexID = cCrowdRender2D_mAnimTable[m_CurrentAnimation].frames[m_iCurrentFrame];
+    m_iCurrentFrameTexID = m_pCR2D->getAnimFramTexID(m_CurrentAnimation, m_iCurrentFrame);
 }
 #endif
-

@@ -437,7 +437,6 @@ void cFERider::cancelAllFiles()
 //100%
 INCLUDE_ASM("fe/ferider", compileModel__8cFERider);
 #ifdef SKIP_ASM
-extern "C" void cAnimModel_compile(void* self, int a1);
 
 // tPose with the original's empty constructor (the pose pair below is an array of it; retail still runs the empty
 // array-constructor loop) and an assignment from a plain tPose.
@@ -455,7 +454,7 @@ struct tPoseCtor : public tPose {
  * Compiles the front-end rider's model and starts its animation.
  *
  * Sets mCompiledModel, prepares the graphics manager's bone setup (cGraphicsMan::InitTextureFiles,
- * cGraphicsMan::SetTextureRefs with the model's bones), compiles the anim model (cAnimModel_compile with 1), creates
+ * cGraphicsMan::SetTextureRefs with the model's bones), compiles the anim model (cAnimModel::compile with 1), creates
  * its animation (a cRiderAnim, tag "RiderAnim"), binds it
  * to the rider (cRiderAnim::linkToFERider), plays animation 434, applies the identity pose (cAnimModel::transform with
  * tPose::Identity) and builds the bone map (cFERider::initBoneMap).
@@ -465,7 +464,7 @@ void cFERider::compileModel()
     mCompiledModel = 1;
     GrMan->InitTextureFiles(0, 0);
     GrMan->SetTextureRefs(mNumTextureRefs, &mTextureRefs[0]);
-    cAnimModel_compile(mpAnimModel, 1);
+    mpAnimModel->compile(true);
     cRiderAnim* anim = new ("RiderAnim", 0, 0) cRiderAnim;
     mpRiderAnim = anim;
     anim->linkToFERider((this));
@@ -617,7 +616,6 @@ INCLUDE_ASM("fe/ferider", update__8cFERider);
 extern "C" int isDoneLoadingTextures__8cFERider(cFERider* self);
 extern "C" void updateAnimModelParts__8cFERider(cFERider* self);
 extern "C" void updateModelPose__8cFERider(cFERider* self);
-extern "C" void cAttachedEmitterFX_update(void* p);
 
 
 
@@ -668,7 +666,7 @@ void cFERider::update()
             self->mpRiderAnim->expireAnimation();
         }
         self->updateModelPose();
-        cAttachedEmitterFX_update(self->mpAttachedEmitterFX);
+        self->mpAttachedEmitterFX->update();
         self->mpBoltOnFX->updateIfDirty();
     }
 }
@@ -704,10 +702,10 @@ void cFERider::updateModelPose()
     } else {
         poses.rider = mPose;
         poses.board = mBoardPose;
-        mpAnimModel->localPos[mBoneMap[12]] = t4vect_Origin;
-        mpAnimModel->localRot[mBoneMap[12]] = tquat_Identity;
-        mpAnimModel->localPos[mBoneMap[13]] = t4vect_Origin;
-        mpAnimModel->localRot[mBoneMap[13]] = tquat_Identity;
+        mpAnimModel->BoneOffset[mBoneMap[12]] = t4vect_Origin;
+        mpAnimModel->BoneQuaternion[mBoneMap[12]] = tquat_Identity;
+        mpAnimModel->BoneOffset[mBoneMap[13]] = t4vect_Origin;
+        mpAnimModel->BoneQuaternion[mBoneMap[13]] = tquat_Identity;
         mpAnimModel->transform(&poses.rider);
         mpAnimModel->buildSkelMatrices();
     }
@@ -825,7 +823,7 @@ INCLUDE_ASM("fe/ferider", getBonePosition__8cFERideri);
  */
 int cFERider::getBonePosition(int index)
 {
-    return ((int)mpAnimModel->bones) + (mBoneMap[index] << 5);
+    return ((int)mpAnimModel->SkelPoses) + (mBoneMap[index] << 5);
 }
 #endif
 //100%
@@ -842,7 +840,7 @@ void cFERider::setBonePosition(int boneID, const t4Vector& position)
 {
     cAnimModel* model = mpAnimModel;
     int bone = mBoneMap[boneID];
-    sAnimModelBone* bones = model->bones;
+    sAnimModelBone* bones = model->SkelPoses;
     bones[bone].pos = position;
 }
 #endif
@@ -857,7 +855,7 @@ INCLUDE_ASM("fe/ferider", getBoneQuaternion__8cFERideri);
  */
 int cFERider::getBoneQuaternion(int index)
 {
-    return ((int)mpAnimModel->bones) + (mBoneMap[index] << 5) + 0x10;
+    return ((int)mpAnimModel->SkelPoses) + (mBoneMap[index] << 5) + 0x10;
 }
 #endif
 //100%
@@ -873,7 +871,7 @@ void cFERider::setBoneQuaternion(int boneID, const t4Vector& rotation)
 {
     cAnimModel* model = mpAnimModel;
     int bone = mBoneMap[boneID];
-    sAnimModelBone* bones = model->bones;
+    sAnimModelBone* bones = model->SkelPoses;
     bones[bone].rot = rotation;
 }
 #endif
@@ -1270,7 +1268,6 @@ extern "C" void* getFileDataValue__18cFEBoltFileManagerii(void* mgr, int bank, i
 // PORT: cMdfArchive::attachConstArchive forwards its second argument (the archive data); bind the 2-arg form.
 void* cMdfArchive_attachConstArchive_data(void* self, void* data) __asm__("attachConstArchive__11cMdfArchivePc");
 extern "C" void* getModelPart__C11cMdfArchivePCc(void* self, const char* name);
-extern "C" void cAnimModel_addModelPartLOD(void* model, int lod, void* part, int a3);
 extern void* cBoltFileIndexManager_instance;
 
 struct sBoneEnt_A0100 {
@@ -1302,8 +1299,8 @@ static inline sBoneEnt_A0100* getEnt_A0100(sBoneDb_A0100* db, int id, int g)
  *
  * Returns 1 at once when +0xCBC is set. Otherwise checks every queued part file (cFEBoltFileManager::isFileLoaded); when
  * all are ready, opens each loaded archive once (a local cMdfArchive, cMdfArchive::attachConstArchive), adds the model
- * part named by each item sharing it as LOD (cMdfArchive::getModelPart, cAnimModel_addModelPartLOD), releases the files
- * and closes the archive.
+ * part named by each item sharing it as LOD (cMdfArchive::getModelPart, cAnimModel::addModelPartLOD), releases the
+ * files and closes the archive.
  *
  * @return 1 when every part is loaded, else 0
  */
@@ -1356,7 +1353,8 @@ extern "C" int cFERider_isDoneLoadingModels(int* self)
                             if (partEntry->file) {
                                 void* part = getModelPart__C11cMdfArchivePCc(&arc, partEntry->file);
                                 if (part) {
-                                    cAnimModel_addModelPartLOD(*(void**)((char*)self + 0x8), 0, part, partEntry->lod);
+                                    (*(cAnimModel**)((char*)self + 0x8))->addModelPartLOD(
+                                        0, (tMdfModelHeader*)part, partEntry->lod);
                                 }
                             }
                         }

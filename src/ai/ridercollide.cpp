@@ -694,7 +694,7 @@ INCLUDE_ASM("ai/ridercollide", checkHandplantCollisions__6cRiderb);
 /** Starts a handplant on an edge in front of the rider. */
 bool cRider::checkHandplantCollisions(bool isTransThrough)
 {
-    mRiderHandler->setCheatInput(2);
+    mRiderHandler->setCheatInput(cCheatFX::kCheatInput_Handplant);
     if (getMotionState() == MS_Air) {
         float maxFall = kph2cps(-20.0f);
         if (mVelocity.z < maxFall)

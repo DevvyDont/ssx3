@@ -113,7 +113,7 @@ void GfxSetZSampleHook(tGfxZSampleHook hook, void* ctx);
 /**
  * cNullLensFxMan: the lens flare manager. The halos, their processing and drawing are the generic cLensFxMan's; only
  * the depth-buffer test is the platform's: the PC renderer's hook (GfxSetZSampleHook), else every halo unoccluded.
- * The test runs from the frame callback (cLensFxMan_SampleLens), which the PS2's DMA thread calls before the second
+ * The test runs from the frame callback (cLensFxMan::SampleLens), which the PS2's DMA thread calls before the second
  * DMA phase and the PC renderer calls in DrawFrame (round S7).
  */
 class cNullLensFxMan : public cLensFxMan {

@@ -298,7 +298,7 @@ INCLUDE_ASM("render/particle", setVelocity1__16tParticleEmitterRC8t4VectorN31);
  * Sets the emitter's base velocity and its three random velocity terms.
  *
  * Each input is divided by Damp: Vr0..Vr2 = @p randVel0..2 / Damp, V0 = @p baseVel / Damp - 1.5 * (Vr0 + Vr1 + Vr2)
- * (centring the random terms). Called by cBoardSparkFX_update.
+ * (centring the random terms). Called by cBoardSparkFX::update.
  *
  * @param baseVel  the base velocity (On Tour v0)
  * @param randVel0  random term 0 (vr0)
@@ -413,7 +413,7 @@ INCLUDE_ASM("render/particle", stepContinous__16tParticleEmitterf);
  *
  * Calls tParticleEmitter::step; while NumParticles * TimeStep < EndTime it takes TimeStep off EndTime, adds Xi to X0
  * and advances the seeds SeedX0, SeedX1, SeedV0, SeedV1, SeedV2, SeedC0, SeedC1, SeedSize and SeedLife with
- * vu0_advanceRandom (skipping Damp). Callers: cStaticEmitter::update and cBoardSparkFX_update.
+ * vu0_advanceRandom (skipping Damp). Callers: cStaticEmitter::update and cBoardSparkFX::update.
  *
  * @param dt  the frame time
  */
@@ -1086,7 +1086,7 @@ static inline float randUnit10D0()
  * m_subEmitterId then steps down, wrapping to m_numSubEmitters - 1, and mCurrentFlipTexture advances by
  * mFlipTextureRate * @p dt, back to 0 at mNumFlipTextures.
  *
- * Callers: cDynamicColourEmitter_update, cDynamicParticleModifier::update and cAttachedEmitterFX_update.
+ * Callers: cDynamicColourEmitter_update, cDynamicParticleModifier::update and cAttachedEmitterFX::update.
  *
  * @param pos  the new position, or null to reuse m_currPosition
  * @param vel  the new velocity, or null to reuse m_currVelocity

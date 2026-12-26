@@ -30,7 +30,7 @@
 #include "visualfx/visualeffectsman.h"
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterman", operatorNotEqual__12tWPNameFieldP12tWPNameField);
+INCLUDE_ASM("worldpainter/worldpainterman", __ne__C12tWPNameFieldRC12tWPNameField);
 #ifdef SKIP_ASM
 /**
  * Returns whether two world-painter name fields differ: 1 when either of the two words of m_nameId differs.
@@ -38,15 +38,9 @@ INCLUDE_ASM("worldpainter/worldpainterman", operatorNotEqual__12tWPNameFieldP12t
  * @param rhs  the name field to compare with
  * @return 1 when they differ, else 0
  */
-int tWPNameField::operatorNotEqual(tWPNameField* rhs)
+int tWPNameField::operator!=(const tWPNameField& rhs) const
 {
-    int var_6;
-
-    var_6 = 0;
-    if (((m_nameId[0]) != (rhs->m_nameId[0])) || ((m_nameId[1]) != (rhs->m_nameId[1]))) {
-        var_6 = 1;
-    }
-    return var_6;
+    return m_nameId[0] != rhs.m_nameId[0] || m_nameId[1] != rhs.m_nameId[1];
 }
 #endif
 

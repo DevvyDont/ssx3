@@ -129,12 +129,9 @@ UNIT_CFLAGS = {
     "object/flexrailnode": "-fforce-addr",
     # cRollerModifier::update, Collision and the constructors are plain C++ only with the flag (2026-12-24).
     "object/rollermodifier": "-fforce-addr",
-    # drawRect is SSX On Tour's code line for line only with the flag; the unit's other functions stay
-    # (2026-12-24).
-    "visualfx/transitionobj": "-fforce-addr",
-    # tAvalancheNode::calculate, getFrameData, both update, addAvalancheNode and readFromReplayFrame are plain C++ only with
-    # the flag; the unit's other functions are the same with and without it (2026-12-25).
-    "visualfx/avalanche": "-fforce-addr",
+    # EA compiled this folder as one unit, and with the flag: its renderers, drawRect, the avalanches' and others' functions
+    # are plain C++ only with it, and none needs it off (2026-12-26).
+    "visualfx/": "-fforce-addr",
     # cAnimModel::getFrameRoot is plain C++ only with the flag; none of the unit's other functions changes (2026-12-25).
     "animation/animmodel": "-fforce-addr",
     # cSurfPropCache::init is plain C++ (every row in the members' order) only with the flag; none of the unit's
@@ -143,9 +140,6 @@ UNIT_CFLAGS = {
     # Every address in a register first: the unit's static initializer (nearly 700 instructions of colours stored
     # through their addresses) matches only with it. The unit's 128 other functions are the same with and without (2026-12-24).
     "be/all_in_one_be": "-fforce-addr",
-    # The same for cRenderStateMan_update, which keeps the address of a member across a branch; the unit's 74 other
-    # functions do not tell (2026-12-24).
-    "visualfx/renderstateman": "-fforce-addr",
     # cOVStateHUD1P::onUpdate is plain C++ only with the flag; the unit's 26 other functions match with and without it
     # (2026-12-25).
     "fe/ovstatehud": "-fforce-addr",
@@ -160,9 +154,6 @@ UNIT_CFLAGS = {
     # cPS2GraphicsMan::DrawCharModel, RenderLineStrip and clipLineSegment are plain C++ (the header's inline functions,
     # a helper for the four colours) only with the flag; the unit's 129 other functions are the same without (2026-12-25).
     "render/ps2graphicsman": "-fforce-addr",
-    # cDynamicSprayFX::updateChunkSpray is plain C++ only with the flag, and the class's constructor lost its
-    # hand-written PS2 form (a FAKEMATCH) with it; the unit's other functions stay (2026-12-25).
-    "visualfx/dynamicsprayfx": "-fforce-addr",
     # Library tail C units (split 2026-11-10, as in peak3project's fork): these reach .sdata/.sbss globals with lui/%lo
     # and never via $gp.
     "seg/seg_2F0F40": "-G0",

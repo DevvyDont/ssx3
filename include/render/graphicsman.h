@@ -249,8 +249,9 @@ public:
     int m_PatchSpecularTextureId[8]; // 0x02C [O]; [U] cVisualEffectsMan ctor stores [6]
     int m_SnowSparkleTextureId[8];  // 0x04C [O]; [U] ditto
     int m_RimTextureId[8];          // 0x06C [O]; [U] ditto
-    int m_isInNIS[8];               // 0x08C [O]; [U] cVisualEffectsMan_commonUpdate stores [i]
-    float m_SnowSparkleDensity[8];  // 0x0AC [O]; [U] cVisualEffectsMan_commonUpdate stores [i]; cPS2BezierMan::addSnowSparklePass reads [6]
+    int m_isInNIS[8];               // 0x08C [O]; [U] cVisualEffectsMan::commonUpdate stores [i]
+    float m_SnowSparkleDensity[8];  // 0x0AC [O]; [U] cVisualEffectsMan::commonUpdate stores [i];
+                                    //       cPS2BezierMan::addSnowSparklePass reads [6]
                                     //       (+0xC4) as the patch subdivision scale
     float m_DrawDistance[8];        // 0x0CC [O]; [U] ditto
     float m_FogDensity[8];          // 0x0EC [O]; [U] ditto
@@ -594,6 +595,7 @@ inline void cGraphicsMan::PushDrawState()
 }
 inline void cGraphicsMan::PopDrawState() { m_pCurrentDrawState--; }
 inline void cGraphicsMan::SetDefaultDrawState() { *m_pCurrentDrawState = sDrawState::s_defaultDrawState; }
+inline void cGraphicsMan::SetDrawState(const sDrawState& src) { *m_pCurrentDrawState = src; }
 inline void cGraphicsMan::SetDrawLayer(eGMDrawLayer layer) { m_pCurrentDrawState->drawLayer(layer); }
 inline void cGraphicsMan::SetAlphaSort(eGMAlphaSort alphaSort, unsigned int sortKey)
 {

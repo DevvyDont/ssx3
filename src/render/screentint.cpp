@@ -1,56 +1,34 @@
 #include "common.h"
-#include "render/bxps2tex.h"
-#include "render/ps2scratchpad.h"
+#include "bx/bxutil.h"
 #include "bx/math3d.h"
 #include "render/2drender.h"
-#include "render/ps2lightman.h"
-#include "render/font.h"
-#include "render/ps2graphicsman.h"
-#include "visualfx/visualeffectsman.h"
-#include "bx/bxutil.h"
-#include "bx/memory.h"
+#include "render/bxps2tex.h"
 #include "render/lightman.h"
+#include "render/ps2graphicsman.h"
+#include "render/ps2packet.h"
+#include "render/ps2scratchpad.h"
+#include "visualfx/visualeffectsman.h"
+
+// The tint over a view's picture (each colour multiplied, then something added), and the lightning.
 
 //100%
 INCLUDE_ASM("render/screentint", copyScreenTint__15cPS2GraphicsMani);
 #ifdef SKIP_ASM
-/**
- * Copies the screen-tint colour and fill tweak values into the graphics manager's tint entry for view @p idx.
- *
- * Writes cScreenTint::m_ColourR/G/B and cScreenTint::m_FillR/G/B to the 0x18-byte entry at +0x6CA4 + @p idx * 0x18.
- * Callers: cPS2GraphicsMan::queueScreenTintPass (when cScreenTint::m_OverrideWP is set) and
- * cPS2GraphicsMan::UpdateFullScreenEffects.
- *
- * @param idx  the view index
- */
 void cPS2GraphicsMan::copyScreenTint(int idx)
 {
-    float* entry = mScreenTint[idx];
-    entry[0] = cScreenTint::m_ColourR;
-    entry[1] = cScreenTint::m_ColourG;
-    entry[2] = cScreenTint::m_ColourB;
-    entry[3] = cScreenTint::m_FillR;
-    entry[4] = cScreenTint::m_FillG;
-    entry[5] = cScreenTint::m_FillB;
+    float* tint = mScreenTint[idx];
+    tint[0] = cScreenTint::m_ColourR;
+    tint[1] = cScreenTint::m_ColourG;
+    tint[2] = cScreenTint::m_ColourB;
+    tint[3] = cScreenTint::m_FillR;
+    tint[4] = cScreenTint::m_FillG;
+    tint[5] = cScreenTint::m_FillB;
 }
 #endif
 
 //100%
 INCLUDE_ASM("render/screentint", queueScreenTintPass__15cPS2GraphicsManiPPUlT2);
 #ifdef SKIP_ASM
-/**
- * Queues the screen-tint full-screen pass for view @p idx on the scratchpad DMA ring.
- *
- * Returns at once unless cScreenTint::m_Enable; refreshes the entry first (cPS2GraphicsMan::copyScreenTint) when
- * cScreenTint::m_OverrideWP is set, and skips the neutral setting colour (1, 1, 1) with fill (0, 0, 0). Otherwise it
- * claims a buffer (cPS2ScratchPad::claimBuffer), lets writeScreenTint write the pass, flushes it
- * (cPS2ScratchPad::flushBufferTo, result into *@p uploads) and calls
- * cTextureMan::appendFixedPacketRef(mTexMan, @p draws). Caller: cPS2DeferManager::buildDmaChains.
- *
- * @param idx  the view index
- * @param draws  passed to cTextureMan::appendFixedPacketRef
- * @param uploads  in/out: the DMA ring's current main-memory address
- */
 void cPS2GraphicsMan::queueScreenTintPass(int idx, ulong** draws, ulong** uploads)
 {
     if (cScreenTint::m_Enable == 0) {
@@ -60,7 +38,8 @@ void cPS2GraphicsMan::queueScreenTintPass(int idx, ulong** draws, ulong** upload
         copyScreenTint(idx);
     }
     float* tint = mScreenTint[idx];
-    if (tint[0] == 1.0f && tint[1] == 1.0f && tint[2] == 1.0f && tint[3] == 0.0f && tint[4] == 0.0f && tint[5] == 0.0f) {
+    if (tint[0] == 1.0f && tint[1] == 1.0f && tint[2] == 1.0f && tint[3] == 0.0f && tint[4] == 0.0f &&
+        tint[5] == 0.0f) {
         return;
     }
     cPS2ScratchPad* spr = SPRMan;
@@ -72,142 +51,104 @@ void cPS2GraphicsMan::queueScreenTintPass(int idx, ulong** draws, ulong** upload
 #endif
 
 //100%
-INCLUDE_ASM("render/screentint", func_003905E8);
+INCLUDE_ASM("render/screentint", writeScreenTint__15cPS2GraphicsManiPPUl);
 #ifdef SKIP_ASM
-/**
- * Writes view @p idx's screen tint: the frame drawn over itself times the tint's colour, then plus its fill.
- *
- * Sets FRAME_1, ZBUF without writes, TEST 0x30000 (depth test ALWAYS), XYOFFSET and SCISSOR from the saved view
- * rectangle mViewScissor[@p idx], and TEX0 to the frame itself (mCurrentFrameBufferPage << 5, MODULATE). Textured
- * sprites 32 pixels wide (PRIM 0x116, UV coordinates half a pixel in) then redraw the view with the colour
- * mScreenTint[@p idx][0..2] times 127.5 (0x80 is 1). With a fill, mScreenTint[@p idx][3..5], untextured sprites with
- * ALPHA_1 0x48 (Cs * As + Cd) add it. A width remainder below 32 is not drawn. The end restores FRAME, XYOFFSET and
- * SCISSOR from mScissor. Caller: queueScreenTintPass.
- *
- * @param idx  the view index
- * @param mark  in/out: the packet write pointer
- */
-void cPS2GraphicsMan::writeScreenTint(int idx, ulong** mark)
+// Draws the picture over itself, multiplied, in strips of 32 pixels; then adds the colour, in the same way.
+void cPS2GraphicsMan::writeScreenTint(int idx, ulong** pp)
 {
     float* tint = mScreenTint[idx];
     int x = mViewScissor[idx].x;
     int y = mViewScissor[idx].y;
-    int sx, u;                  // a strip's left edge on the screen, and in the texture
-    int w = mViewScissor[idx].w;
+    int stripX, u;
+    int width = mViewScissor[idx].w;
     int height = mViewScissor[idx].h;
-    int fbp = mCurrentFrameBufferPage;
-    int zbp = mCurrentZBufferPage;
+    int framePage = mCurrentFrameBufferPage;
+    int zBufferPage = mCurrentZBufferPage;
     int fillR = (int)(tint[3] * 127.5f);
     int fillG = (int)(tint[4] * 127.5f);
-    int offX = ((0x1000 - w) / 2 + x) << 4;
-    int offY = ((0x1000 - height) / 2 + y) << 4;
+    int offsetX = ((0x1000 - width) / 2 + x) << 4;
+    int offsetY = ((0x1000 - height) / 2 + y) << 4;
     int fillB = (int)(tint[5] * 127.5f);
-    int cols = w / 32;
+    int numStrips = width / 32;
     u = x;
-    sx = x;
+    stripX = x;
     int hasFill = 0;
     if (fillR > 0 || fillG > 0 || fillB > 0) {
         hasFill = 1;
     }
-    ulong* packet = *mark;
+    ulong* packet = *pp;
     packet += 2;
-    // The register writes of each pass (A+D).
-    int tintWrites = cols * 4 + 10;
-    int fillWrites = cols * 2 + 3;
-    packet[0] = (ulong)(tintWrites + fillWrites * hasFill) | ((ulong)0x8000 << 45);
-    packet[1] = 0xE;
-    packet[2] = (ulong)(unsigned int)fbp | ((ulong)(GetScreenWidth() >> 6) << 16);
-    packet[3] = 76;
-    packet[4] = (ulong)(unsigned int)(zbp | 0x1000000) | ((ulong)0x8000 << 17);
-    packet[5] = 78;
-    packet[6] = 0x30000;
-    packet[7] = 71;
-    packet[8] = offX | ((ulong)offY << 32);
-    packet[9] = 0x18;
-    packet[10] = x | ((ulong)(x + w - 1) << 16) | ((ulong)y << 32) | ((ulong)(y + height - 1) << 48);
-    packet[11] = 0x40;
-    packet[12] = 5;
-    packet[13] = 8;
+    int tintWrites = numStrips * 4 + 10;
+    int fillWrites = numStrips * 2 + 3;
+    packet[0] = GIF_TAG(tintWrites + fillWrites * hasFill, 0, 0, 0, kGIF_PACKED, 1);
+    packet[1] = kGIF_AD;
+    packet[2] = GS_FRAME((unsigned int)framePage, GetScreenWidth() >> 6, kGS_PSMCT32, 0);
+    packet[3] = kGS_FRAME_1;
+    packet[4] = GS_ZBUF((unsigned int)zBufferPage, kGS_PSMCT24, 1);
+    packet[5] = kGS_ZBUF_1;
+    packet[6] = GS_TEST_DEPTH(kGS_ZTST_ALWAYS);
+    packet[7] = kGS_TEST_1;
+    packet[8] = GS_XYOFFSET(offsetX, offsetY);
+    packet[9] = kGS_XYOFFSET_1;
+    packet[10] = GS_SCISSOR_RECT(x, y, width, height);
+    packet[11] = kGS_SCISSOR_1;
+    packet[12] = GS_CLAMP_BOTH;
+    packet[13] = kGS_CLAMP_1;
     packet[14] = 0;
-    packet[15] = 0x14;
-    packet[16] = (ulong)(unsigned int)(fbp << 5) | ((ulong)(GetScreenWidth() >> 6) << 14) | ((ulong)0xD500 << 19);
-    packet[17] = 6;
-    packet[18] = 0x116;
-    packet[19] = 0;
-    packet[20] = (ulong)(int)(tint[0] * 127.5f) | ((ulong)(int)(tint[1] * 127.5f) << 8)
-                 | ((ulong)(int)(tint[2] * 127.5f) << 16) | 0x3F80000080000000;
-    packet[21] = 1;
+    packet[15] = kGS_TEX1_1;
+    packet[16] = GS_TEX0((unsigned int)(framePage << 5), GetScreenWidth() >> 6, kGS_PSMCT32, 10, 10, kGS_MODULATE);
+    packet[17] = kGS_TEX0_1;
+    packet[18] = kGSPrim_Sprite | kGSPrim_Textured | kGSPrim_TexelCoords;
+    packet[19] = kGS_PRIM;
+    packet[20] = GS_RGBAQ((int)(tint[0] * 127.5f), (int)(tint[1] * 127.5f), (int)(tint[2] * 127.5f), 0x80, GS_Q_ONE);
+    packet[21] = kGS_RGBAQ;
     packet += 22;
-    for (int i = 0; i < cols; i++) {
-        packet[0] = (u * 16 + 8) | ((ulong)(y * 16 + 8) << 16);
-        packet[1] = 3;
-        packet[2] = (offX + sx * 16) | ((ulong)(offY + y * 16) << 16) | ((ulong)0xFFFF << 32);
-        packet[3] = 5;
-        packet[4] = (u * 16 + 0x208) | ((ulong)((y + height) * 16 + 8) << 16);
-        packet[5] = 3;
-        packet[6] = (offX + sx * 16 + 0x200) | ((ulong)(offY + (y + height) * 16) << 16) | ((ulong)0xFFFF << 32);
-        packet[7] = 5;
+    for (int i = 0; i < numStrips; i++) {
+        packet[0] = GS_UV(u * 16 + 8, y * 16 + 8);
+        packet[1] = kGS_UV;
+        packet[2] = GS_XYZ(offsetX + stripX * 16, offsetY + y * 16, 0xFFFF);
+        packet[3] = kGS_XYZ2;
+        packet[4] = GS_UV(u * 16 + 32 * 16 + 8, (y + height) * 16 + 8);
+        packet[5] = kGS_UV;
+        packet[6] = GS_XYZ(offsetX + stripX * 16 + 32 * 16, offsetY + (y + height) * 16, 0xFFFF);
+        packet[7] = kGS_XYZ2;
         packet += 8;
         u += 32;
-        sx += 32;
+        stripX += 32;
     }
     if (hasFill) {
-        packet[0] = 0x48;
-        packet[1] = 0x42;
-        packet[2] = 0x46;
-        packet[3] = 0;
-        packet[4] = fillR | ((ulong)fillG << 8) | ((ulong)fillB << 16) | 0x3F80000080000000;
-        packet[5] = 1;
+        packet[0] = GS_ALPHA(kGSBlend_Source, kGSBlend_Zero, kGSBlend_SourceAlpha, kGSBlend_Dest);
+        packet[1] = kGS_ALPHA_1;
+        packet[2] = kGSPrim_Sprite | kGSPrim_Blended;
+        packet[3] = kGS_PRIM;
+        packet[4] = GS_RGBAQ(fillR, fillG, fillB, 0x80, GS_Q_ONE);
+        packet[5] = kGS_RGBAQ;
         packet += 6;
         u = x;
-        for (int i = 0; i < cols; i++) {
-            packet[0] = (offX + u * 16) | ((ulong)(offY + y * 16) << 16) | ((ulong)0xFFFF << 32);
-            packet[1] = 5;
-            packet[2] = (offX + u * 16 + 0x200) | ((ulong)(offY + (y + height) * 16) << 16) | ((ulong)0xFFFF << 32);
-            packet[3] = 5;
+        for (int i = 0; i < numStrips; i++) {
+            packet[0] = GS_XYZ(offsetX + u * 16, offsetY + y * 16, 0xFFFF);
+            packet[1] = kGS_XYZ2;
+            packet[2] = GS_XYZ(offsetX + u * 16 + 32 * 16, offsetY + (y + height) * 16, 0xFFFF);
+            packet[3] = kGS_XYZ2;
             packet += 4;
             u += 32;
         }
     }
-    **mark = ((packet - *mark) / 2 - 1) | 0x10000000;
-    (*mark)[1] = 0;
-    packet[0] = 0x10000004;
-    packet[1] = 0;
-    packet[2] = ((ulong)0x10000000 << 32) | 0x8003;
-    packet[3] = 0xE;
-    unsigned int fbp2 = mCurrentFrameBufferPage;
-    unsigned int fbw2 = GetScreenWidth() >> 6;
-    packet[4] = (ulong)fbp2 | ((ulong)fbw2 << 16);
-    packet[5] = 76;
-    int offX2 = ((0x1000 - GetScreenWidth()) >> 1) << 4;
-    int offY2 = ((0x1000 - GetScreenHeight()) >> 1) << 4;
-    packet[6] = offX2 | ((ulong)offY2 << 32);
-    packet[7] = 0x18;
-    packet[8] = (ulong)mScissor.x
-                | ((ulong)(mScissor.x + (mScissor.w - 1)) << 16) | ((ulong)mScissor.y << 32)
-                | ((ulong)(mScissor.y + (mScissor.h - 1)) << 48);
-    packet[9] = 0x40;
-    packet += 10;
-    *mark = packet;
+    (*pp)[0] = DMA_TAG(kDMATag_CNT, (packet - *pp) / 2 - 1);
+    (*pp)[1] = 0;
+    writeWholeFrame(packet);
+    *pp = packet;
 }
 #endif
 
 //100%
 INCLUDE_ASM("render/screentint", update__14cRenderToggles);
 #ifdef SKIP_ASM
-/**
- * Passes cRenderToggles::m_AIUpdatesPerRender (menu "AI Frames per Render Frame") to vtable slot 16
- * (cGraphicsMan::SetAIUpdatesPerRender) and clears cRenderToggles::m_ResetStats (menu
- * "Reset Stats") when it is set.
- *
- * Slot 2 of vtable cRenderToggles_vtbl (the object allocated as "RenderToggles").
- */
 void cRenderToggles::update()
 {
-    cPS2GraphicsMan* mgr = cGraphicsMan_TheGraphicsMan;
-    mgr->SetAIUpdatesPerRender(cRenderToggles::m_AIUpdatesPerRender);
-    if (cRenderToggles::m_ResetStats != 0) {
-        cRenderToggles::m_ResetStats = 0;
+    cGraphicsMan_TheGraphicsMan->SetAIUpdatesPerRender(m_AIUpdatesPerRender);
+    if (m_ResetStats != 0) {
+        m_ResetStats = 0;
     }
 }
 #endif
@@ -215,99 +156,63 @@ void cRenderToggles::update()
 //100%
 INCLUDE_ASM("render/screentint", update__11cScreenTint);
 #ifdef SKIP_ASM
-static inline float RandF_0C60()
-{
-    union {
-        int i;
-        float f;
-    } u;
-    u.i = ((int)BXrand() & 0x7FFFFF) | 0x3F800000;
-    return u.f - 1.0f;
-}
-
-static inline float RandRange_0C60(float lo, float hi)
-{
-    return RandF_0C60() * (hi - lo) + lo;
-}
-
-/**
- * Runs the lightning flash: counts down to thunder, may start a new flash, and sets the flash brightness and colour for
- * the current frame.
- *
- * Does nothing unless cScreenTint::m_LightningEnable. cScreenTint::m_timeTillThunder (frames until thunder) counts
- * down to 0. While no flash runs (cScreenTint::m_lightningFrame < 0) a random draw below
- * cScreenTint::m_LightningChance squared starts one through DoLightningFlash with
- * a random distance of 2000 to 200000. Otherwise the frame advances (or holds at cScreenTint::m_FrameId when that is a
- * valid frame) and picks the phase: fade in over cScreenTint::m_LightningFadeIn frames to brightness
- * cScreenTint::m_LightningScale (colour cScreenTint::m_LightningColourR..3C), hold for
- * cScreenTint::m_LightningFadeOut, an inverse phase of cScreenTint::m_LightningFadeIn2 at
- * cScreenTint::m_LightningScale2 (colour cScreenTint::m_LightningColour2R..48), and fade out over
- * cScreenTint::m_LightningFadeIn3 from cScreenTint::m_LightningScale3 (colour cScreenTint::m_LightningColour3R..54);
- * after that the frame returns to -1 with the tint colour cScreenTint::m_ColourR/G/B
- * and brightness 0. Each step sets blend mode cScreenTint::m_blendMode = 5.
- *
- * Slot 2 of vtable cScreenTint_vtbl (the object allocated as "ScreenTint").
- */
+// Once started a flash goes through its parts by m_lightningFrame: it comes, stays, changes and goes. The menu can hold
+// it at a frame of its own (m_FrameId).
 void cScreenTint::update()
 {
-    if (cScreenTint::m_LightningEnable == 0) {
+    if (m_LightningEnable == 0) {
         return;
     }
-    if (cScreenTint::m_timeTillThunder > 0) {
-        cScreenTint::m_timeTillThunder--;
+    if (m_timeTillThunder > 0) {
+        m_timeTillThunder--;
     }
-    int lightFrame = cScreenTint::m_lightningFrame;
-    int trig = cScreenTint::m_FrameId;
-    if (lightFrame < 0) {
-        if (RandF_0C60() < cScreenTint::m_LightningChance * cScreenTint::m_LightningChance) {
-            DoLightningFlash(RandRange_0C60(0.02f, 2.0f) * 100000.0f);
+    int frame = m_lightningFrame;
+    int heldFrame = m_FrameId;
+    if (frame < 0) {
+        if (frand() < m_LightningChance * m_LightningChance) {
+            DoLightningFlash(frand(0.02f, 2.0f) * 100000.0f);
         }
         return;
     }
-    if (trig < 0 || cScreenTint::m_LightningFadeIn + cScreenTint::m_LightningFadeOut
-            + cScreenTint::m_LightningFadeIn2 + cScreenTint::m_LightningFadeIn3 < trig) {
-        cScreenTint::m_lightningFrame = lightFrame + 1;
+    if (heldFrame < 0 || m_LightningFadeIn + m_LightningFadeOut + m_LightningFadeIn2 + m_LightningFadeIn3 < heldFrame) {
+        m_lightningFrame = frame + 1;
     } else {
-        cScreenTint::m_lightningFrame = trig;
+        m_lightningFrame = heldFrame;
     }
-    int cur = cScreenTint::m_lightningFrame;
-    int fadeInFrames = cScreenTint::m_LightningFadeIn;
+    int cur = m_lightningFrame;
+    int fadeInFrames = m_LightningFadeIn;
     if (cur <= fadeInFrames) {
-        cScreenTint::m_lightningBrightness = ((float)cur / (float)fadeInFrames) * cScreenTint::m_LightningScale;
-        cScreenTint::m_redColour = cScreenTint::m_LightningColourR;
-        cScreenTint::m_greenColour = cScreenTint::m_LightningColourG;
-        cScreenTint::m_blueColour = cScreenTint::m_LightningColourB;
-        cScreenTint::m_blendMode = 5;
-    } else if (cur <= fadeInFrames + cScreenTint::m_LightningFadeOut) {
-        cScreenTint::m_lightningBrightness = cScreenTint::m_LightningScale;
-        cScreenTint::m_redColour = cScreenTint::m_LightningColourR;
-        cScreenTint::m_greenColour = cScreenTint::m_LightningColourG;
-        cScreenTint::m_blueColour = cScreenTint::m_LightningColourB;
-        cScreenTint::m_blendMode = 5;
-    } else if (cur <= fadeInFrames + cScreenTint::m_LightningFadeOut + cScreenTint::m_LightningFadeIn2) {
-        cScreenTint::m_lightningBrightness = cScreenTint::m_LightningScale2;
-        cScreenTint::m_redColour = cScreenTint::m_LightningColour2R;
-        cScreenTint::m_greenColour = cScreenTint::m_LightningColour2G;
-        cScreenTint::m_blueColour = cScreenTint::m_LightningColour2B;
-        cScreenTint::m_blendMode = 5;
-    } else if (cur <= fadeInFrames + cScreenTint::m_LightningFadeOut + cScreenTint::m_LightningFadeIn2
-            + cScreenTint::m_LightningFadeIn3) {
-        cScreenTint::m_lightningBrightness = (1.0f - ((float)cur - (float)fadeInFrames
-                                                     - (float)cScreenTint::m_LightningFadeOut
-                                                     - (float)cScreenTint::m_LightningFadeIn2)
-                                                    / (float)cScreenTint::m_LightningFadeIn3)
-                                            * cScreenTint::m_LightningScale3;
-        cScreenTint::m_redColour = cScreenTint::m_LightningColour3R;
-        cScreenTint::m_greenColour = cScreenTint::m_LightningColour3G;
-        cScreenTint::m_blueColour = cScreenTint::m_LightningColour3B;
-        cScreenTint::m_blendMode = 5;
+        m_lightningBrightness = ((float)cur / (float)fadeInFrames) * m_LightningScale;
+        m_redColour = m_LightningColourR;
+        m_greenColour = m_LightningColourG;
+        m_blueColour = m_LightningColourB;
+        m_blendMode = GM_SRCxSRC_ALPHA__DSTxONE_MINUS_SRC_ALPHA;
+    } else if (cur <= fadeInFrames + m_LightningFadeOut) {
+        m_lightningBrightness = m_LightningScale;
+        m_redColour = m_LightningColourR;
+        m_greenColour = m_LightningColourG;
+        m_blueColour = m_LightningColourB;
+        m_blendMode = GM_SRCxSRC_ALPHA__DSTxONE_MINUS_SRC_ALPHA;
+    } else if (cur <= fadeInFrames + m_LightningFadeOut + m_LightningFadeIn2) {
+        m_lightningBrightness = m_LightningScale2;
+        m_redColour = m_LightningColour2R;
+        m_greenColour = m_LightningColour2G;
+        m_blueColour = m_LightningColour2B;
+        m_blendMode = GM_SRCxSRC_ALPHA__DSTxONE_MINUS_SRC_ALPHA;
+    } else if (cur <= fadeInFrames + m_LightningFadeOut + m_LightningFadeIn2 + m_LightningFadeIn3) {
+        m_lightningBrightness = (1.0f - ((float)cur - (float)fadeInFrames - (float)m_LightningFadeOut
+                                         - (float)m_LightningFadeIn2) / (float)m_LightningFadeIn3) * m_LightningScale3;
+        m_redColour = m_LightningColour3R;
+        m_greenColour = m_LightningColour3G;
+        m_blueColour = m_LightningColour3B;
+        m_blendMode = GM_SRCxSRC_ALPHA__DSTxONE_MINUS_SRC_ALPHA;
     } else {
-        cScreenTint::m_lightningFrame = -1;
-        cScreenTint::m_redColour = cScreenTint::m_ColourR;
-        cScreenTint::m_greenColour = cScreenTint::m_ColourG;
-        cScreenTint::m_blueColour = cScreenTint::m_ColourB;
-        cScreenTint::m_blendMode = 5;
-        cScreenTint::m_lightningBrightness = 0.0f;
+        m_lightningFrame = -1;
+        m_redColour = m_ColourR;
+        m_greenColour = m_ColourG;
+        m_blueColour = m_ColourB;
+        m_blendMode = GM_SRCxSRC_ALPHA__DSTxONE_MINUS_SRC_ALPHA;
+        m_lightningBrightness = 0.0f;
     }
 }
 #endif
@@ -315,23 +220,13 @@ void cScreenTint::update()
 //100%
 INCLUDE_ASM("render/screentint", DoLightningFlash);
 #ifdef SKIP_ASM
-/**
- * Starts a lightning flash at distance @p flashDistance when lightning is enabled.
- *
- * Sets the flash frame cScreenTint::m_lightningFrame and brightness cScreenTint::m_lightningBrightness to 0, stores @p
- * flashDistance in cScreenTint::m_flashDistance and sets the thunder
- * countdown cScreenTint::m_timeTillThunder to (int)(@p flashDistance * 0.0018072289). Callers: cScreenTint::update and
- * LightningFunc.
- *
- * @param flashDistance  the flash distance; larger values delay the thunder
- */
 extern "C" void DoLightningFlash(float flashDistance)
 {
     if (cScreenTint::m_LightningEnable != 0) {
         cScreenTint::m_lightningFrame = 0;
         cScreenTint::m_lightningBrightness = 0.0f;
         cScreenTint::m_flashDistance = flashDistance;
-        cScreenTint::m_timeTillThunder = (int)(flashDistance * 0.0018072289f);
+        cScreenTint::m_timeTillThunder = (int)(flashDistance * (60.0f / 33200.0f));   // sound does 332 m a second
     }
 }
 #endif
@@ -339,14 +234,6 @@ extern "C" void DoLightningFlash(float flashDistance)
 //100%
 INCLUDE_ASM("render/screentint", PlayThunder);
 #ifdef SKIP_ASM
-/**
- * Reports once that the thunder of the last lightning flash is due.
- *
- * When cScreenTint::m_LightningEnable is set and the countdown cScreenTint::m_timeTillThunder has reached 0, sets it to
- * -1 and returns true. Caller: cSSXAudio::Update (audio).
- *
- * @return true on the frame the thunder is due, else false
- */
 extern "C" bool PlayThunder()
 {
     if (cScreenTint::m_LightningEnable != 0 && cScreenTint::m_timeTillThunder == 0) {
@@ -361,124 +248,76 @@ extern "C" bool PlayThunder()
 INCLUDE_ASM("render/screentint", render__11cScreenTint);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-struct sGs_0F20 {
-    unsigned int w0;
-    unsigned int f4_0 : 2;
-    unsigned int f4_2 : 5;
-    unsigned int f4_7 : 5;
-    unsigned int f4_12 : 8;
-    unsigned int f4_20 : 2;
-    unsigned int f4_22 : 1;
-    unsigned int f4_23 : 2;
-    unsigned int f4_25 : 7;
-    unsigned int f8_0 : 5;
-    unsigned int f8_5 : 5;
-    unsigned int f8_10 : 19;
-    unsigned int f8_29 : 3;
-    unsigned int wC;
-    unsigned int f10 : 16;
-    unsigned int f10hi : 16;
-    void SetF22(int v) { f4_22 = v; }
-    void SetF2(int v) { int* w = (int*)((char*)this + 4); *w = (*w & ~0x7C) | ((v << 2) & 0x7C); }
-};
-
-
-
-extern sGs_0F20 sDrawState_s_defaultDrawState_0F20 __asm__("sDrawState_s_defaultDrawState");
-
-// A graphics manager's current draw state by bit field, and a push of a copy of it (its draw-state stack).
-static inline sGs_0F20* drawState_0F20(cPS2GraphicsMan* graphicsMan)
-{
-    return (sGs_0F20*)graphicsMan->m_pCurrentDrawState;
-}
-static inline void pushDrawState_0F20(cPS2GraphicsMan* graphicsMan)
-{
-    graphicsMan->m_pCurrentDrawState[1] = graphicsMan->m_pCurrentDrawState[0];
-    graphicsMan->m_pCurrentDrawState++;
-}
-
-/**
- * Draws the lightning flash as a full-screen quad when lightning is enabled and the flash brightness is non-zero.
- *
- * Pushes a draw state copied from sDrawState_s_defaultDrawState with blend mode cScreenTint::m_blendMode and no
- * texture, then PushViewport, PushView and IdentityView, and an orthographic viewport through slot 26
- * (cPS2GraphicsMan::SetViewportOrthographic). The quad is 640 x 480, or the left or right 320-pixel half when mNumViews
- * is not 1 (mViewIndex picks the half). Its colour is brightness * cScreenTint::m_redColour/A4/A8 * 255 with alpha
- * brightness * 255, drawn with slot 71 (cPS2GraphicsMan::RenderTriStrip); then PopView, PopViewport and the draw state
- * is popped. Slot 3 of vtable cScreenTint_vtbl (the object allocated as "ScreenTint").
- */
 void cScreenTint::render()
 {
-    int flag = 0;
-    if (cScreenTint::m_LightningEnable != 0) {
-        if (cScreenTint::m_lightningBrightness != 0.0f) {
-            flag = 1;
+    int isFlashing = 0;
+    if (m_LightningEnable != 0) {
+        if (m_lightningBrightness != 0.0f) {
+            isFlashing = 1;
         }
     }
-    if (flag) {
-        cPS2GraphicsMan* ps2GraphicsMan = cGraphicsMan_TheGraphicsMan;
-        pushDrawState_0F20(ps2GraphicsMan);
-        ps2GraphicsMan->PushViewport();
-        ps2GraphicsMan->PushView();
-        ps2GraphicsMan->IdentityView();
-        float quadWidth;
-        float quadLeft;
-        if (ps2GraphicsMan->cGraphicsMan::mNumViews == 1) {
-            quadWidth = 640.0f;
-            quadLeft = 0.0f;
+    if (isFlashing) {
+        cPS2GraphicsMan* GrMan = cGraphicsMan_TheGraphicsMan;
+        GrMan->PushDrawState();
+        GrMan->PushViewport();
+        GrMan->PushView();
+        GrMan->IdentityView();
+        float width;
+        float left;
+        if (GrMan->cGraphicsMan::mNumViews == 1) {
+            width = 640.0f;
+            left = 0.0f;
         } else {
-            quadWidth = 320.0f;
-            quadLeft = 0.0f;
-            if (ps2GraphicsMan->mViewIndex != 0) {
-                quadLeft = quadWidth;
+            width = 320.0f;
+            left = 0.0f;
+            if (GrMan->mViewIndex != 0) {
+                left = width;
             }
         }
-        ps2GraphicsMan->SetViewportOrthographic(quadLeft, 0.0f, quadWidth, 480.0f, 0.0f, 1.0f, 0, 0);
-        *drawState_0F20(ps2GraphicsMan) = sDrawState_s_defaultDrawState_0F20;
-        drawState_0F20(ps2GraphicsMan)->f8_5 = 5;
-        drawState_0F20(ps2GraphicsMan)->SetF22(1);
-        drawState_0F20(ps2GraphicsMan)->f4_23 = 2;
-        drawState_0F20(ps2GraphicsMan)->f4_20 = 0;
-        drawState_0F20(ps2GraphicsMan)->f4_12 = 20;
-        drawState_0F20(ps2GraphicsMan)->SetF2(cScreenTint::m_blendMode);
-        *ps2GraphicsMan->m_pCurrentDrawState->m_textureState.m_texid = -1;
+        GrMan->SetViewportOrthographic(left, 0.0f, width, 480.0f, 0.0f, 1.0f, 0, 0);
+        GrMan->SetDefaultDrawState();
+        GrMan->SetDrawLayer(GM_DRAWLAYER_VISIBILITY);
+        GrMan->SetDepthMask(1);
+        GrMan->SetPixelTest(GM_DEPTH_ALWAYS, GM_ATEST_NONE, 20);
+        GrMan->SetBlendMode((eGMBlendMode)m_blendMode, 0);
+        GrMan->SetTexture(sTextureState::kNoTexture, 0);
         tBxVertex verts[4];
         t4Vector corner;
-        corner.x = quadLeft;
-        corner.z = 0.0f;
-        corner.y = 0.0f;
         corner.w = 1.0f;
-        (*(&verts[0].p)) = corner;
-        corner.x = quadLeft + quadWidth;
-        corner.z = 0.0f;
+        corner.x = left;
         corner.y = 0.0f;
-        (*(&verts[1].p)) = corner;
-        corner.x = quadLeft;
         corner.z = 0.0f;
-        corner.y = 480.0f;
-        (*(&verts[2].p)) = corner;
-        corner.x = quadLeft + quadWidth;
+        verts[0].p = corner;
+        corner.x = left + width;
+        corner.y = 0.0f;
         corner.z = 0.0f;
+        verts[1].p = corner;
+        corner.x = left;
         corner.y = 480.0f;
-        (*(&verts[3].p)) = corner;
-        if (flag) {
-            float al = cScreenTint::m_lightningBrightness;
-            int red = (int)(al * cScreenTint::m_redColour * 255.0f);
-            int gg = (int)(al * cScreenTint::m_greenColour * 255.0f);
-            int bb = (int)(al * cScreenTint::m_blueColour * 255.0f);
-            int aa = (int)(al * 255.0f);
+        corner.z = 0.0f;
+        verts[2].p = corner;
+        corner.x = left + width;
+        corner.y = 480.0f;
+        corner.z = 0.0f;
+        verts[3].p = corner;
+        if (isFlashing) {
+            float alpha = m_lightningBrightness;
+            int r = (int)(alpha * m_redColour * 255.0f);
+            int g = (int)(alpha * m_greenColour * 255.0f);
+            int b = (int)(alpha * m_blueColour * 255.0f);
+            int a = (int)(alpha * 255.0f);
             for (int i = 0; i < 4; i++) {
-                verts[i].r = red;
-                verts[i].g = gg;
-                verts[i].b = bb;
-                verts[i].a = aa;
+                verts[i].r = r;
+                verts[i].g = g;
+                verts[i].b = b;
+                verts[i].a = a;
                 verts[i].one = 1.0f;
             }
-            ps2GraphicsMan->RenderTriStrip(4, verts, 0);
+            GrMan->RenderTriStrip(4, verts, 0);
         }
-        ps2GraphicsMan->PopView();
-        ps2GraphicsMan->PopViewport();
-        ps2GraphicsMan->m_pCurrentDrawState--;
+        GrMan->PopView();
+        GrMan->PopViewport();
+        GrMan->PopDrawState();
     }
 }
 #endif

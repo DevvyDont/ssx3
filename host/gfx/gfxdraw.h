@@ -321,17 +321,17 @@ struct sGfxFx {
  * GS units (0x80 = 1.0), integer steps floored as the GS's.
  */
 enum eGfxPassKind {
-    kGfxPassDepthFog = 1,       ///< func_0036B158: C = ((C - fog) * table[Z >> 8] >> 7) + fog where GS Z < 0xFFFF
-    kGfxPassZSamples = 2,       ///< the frame's sGfxZSample requests read the depth here (cLensFxMan_SampleLens)
+    kGfxPassDepthFog = 1,       ///< cPS2GraphicsMan::writeDepthFog: C = ((C - fog) * table[Z >> 8] >> 7) + fog where GS Z < 0xFFFF
+    kGfxPassZSamples = 2,       ///< the frame's sGfxZSample requests read the depth here (cLensFxMan::SampleLens)
     kGfxPassLightGlow = 3,      ///< queueLightGlowPass: downsample, grey subtract, blur and add at four levels
-    kGfxPassScreenTint = 4      ///< func_003905E8: C = C * colour >> 7, then + fill
+    kGfxPassScreenTint = 4      ///< cPS2GraphicsMan::writeScreenTint: C = C * colour >> 7, then + fill
 };
 
 /** One full-screen pass (see eGfxPassKind). */
 struct sGfxPass {
     int mKind;                  ///< eGfxPassKind
     int mRect[4];               ///< the view's scissor: x, y, w, h (GS pixels; the PS2 draws w / 32 strips of 32)
-    // depth fog (func_0036A428's table)
+    // depth fog (cPS2GraphicsMan::buildDepthFogTable's table)
     int mFogColour[3];          ///< R, G, B (0..255)
     unsigned char mFogAlpha[256];   ///< per GS Z >> 8: 0 = all fog .. 0x80 = none
     // screen tint
@@ -511,7 +511,7 @@ void GfxWorldMarkBegin(const void* key, const float anchor[3], const float toLay
 void GfxWorldMarkEnd();
 
 /**
- * Round F2 (particles.cpp; hook sun_place, cSunHalo_Process): the sun of halo @p key was placed at world point
+ * Round F2 (particles.cpp; hook sun_place, cSunHalo::Process): the sun of halo @p key was placed at world point
  * @p world this frame, through the current 3D view (GetScreenCoord). Kept for its flare (GfxSunFlareBegin).
  */
 void GfxSunPlace(const void* key, const float world[4]);

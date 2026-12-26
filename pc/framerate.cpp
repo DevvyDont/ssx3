@@ -82,7 +82,7 @@ extern "C" void PcHook_game_lock30fps(int* lock, unsigned int views)
 }
 
 /**
- * cSunHalo_Process placed the sun at @p world this frame (on screen): kept for its flare (GfxSunPlace; with `fps`
+ * cSunHalo::Process placed the sun at @p world this frame (on screen): kept for its flare (GfxSunPlace; with `fps`
  * native nothing).
  *
  * @param sun  the view's sun

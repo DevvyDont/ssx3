@@ -653,7 +653,7 @@ void tNISList::OnScriptPlay(int requestHandle, cScriptPlayerMain* pPlayer)
     if (!IsPlayingScriptOwner(pPlayer)) return;
     tSSXScriptHeader* header = GetSSXScriptHeader(pPlayer);
     const char* irradianceName = "TRANSP";
-    if (header->isTransport) cRenderStateMan_setCustomIrradiance(irradianceName);
+    if (header->isTransport) cRenderStateMan::setCustomIrradiance(irradianceName);
 }
 #endif
 
@@ -687,7 +687,7 @@ INCLUDE_ASM("scripter/nislist", OnScriptStop__8tNISListiP17cScriptPlayerMain);
 void tNISList::OnScriptStop(int requestHandle, cScriptPlayerMain* pPlayer)
 {
     if (!IsPlayingScriptOwner(pPlayer)) return;
-    if (GetSSXScriptHeader(pPlayer)->isTransport) cRenderStateMan_setCustomIrradiance(0);
+    if (GetSSXScriptHeader(pPlayer)->isTransport) cRenderStateMan::setCustomIrradiance(0);
 }
 #endif
 

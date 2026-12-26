@@ -348,7 +348,7 @@ INCLUDE_ASM("render/graphicsman", ResetBlendedMatrixHistory__12cGraphicsMan);
  * Empties the blended-matrix history: frees m_blendedMatrixHistory (if any) and zeroes it and
  * m_blendedMatrixHistorySize.
  *
- * cAnimModel_compile calls it; cGraphicsMan::AddBlendedMatrix fills the history again.
+ * cAnimModel::compile calls it; cGraphicsMan::AddBlendedMatrix fills the history again.
  */
 void cGraphicsMan::ResetBlendedMatrixHistory()
 {

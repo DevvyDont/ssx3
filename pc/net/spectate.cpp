@@ -466,7 +466,7 @@ cOVStateHUD1P* Hud(cGame* game)
  * position, kFigureUp above it. The scene's animation poses the figure (cRider::DoInSeqAnimUpdate builds the skeleton
  * from it: on Snow Jam the head stands about 145 units from the rider's place and 125 up) while the rider's
  * mPosition, mMatrix and RiderRoot stay at its start place, so the tag reads the skeleton the model is skinned from:
- * cAnimModel::SkelMatrices[cRider::mBoneHead], row 3 (as cAngerFX_render places its glow over a head). Read only.
+ * cAnimModel::SkelMatrices[cRider::mBoneHead], row 3 (as cAngerFX::render places its glow over a head). Read only.
  * @param p receives the anchor (world)
  * @return false for a figure the scene hides (mHiddenNIS: not drawn) or one without a skeleton
  */
@@ -474,7 +474,7 @@ bool FigureAnchor(const cRider* r, float p[3])
 {
     const cAnimModel* model = r->mAnimModel;
     const int bone = r->mBoneHead;
-    if (r->mHiddenNIS || !model || !model->SkelMatrices || bone < 0 || bone >= model->numBones)
+    if (r->mHiddenNIS || !model || !model->SkelMatrices || bone < 0 || bone >= model->TotalBones)
         return false;
     const t4vect* head = &model->SkelMatrices[bone].row[3];
     p[0] = head->x;

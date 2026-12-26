@@ -133,7 +133,7 @@ void cRider::setupBoostWarp(bool isHeld, bool isPressed)
     const float kBoostWarpMin = 0.25f;
 
     if (isPressed)
-        mRiderHandler->setCheatInput(0);
+        mRiderHandler->setCheatInput(cCheatFX::kCheatInput_Boost);
     if (isHeld) {
         if (BoostPowerBar > 0.0f) {
             if (mBoostStrength == 0.0f) {

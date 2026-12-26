@@ -1,77 +1,43 @@
 #include "common.h"
-#include "bx/math3d.h"
-#include "luno/lunovar.h"
-#include "luno/lunotable.h"
-#include "sound/ssxaudio.h"
-#include "wscript/wscriptmission.h"
+#include "animation/animdatabase.h"
 #include "animation/animmodel.h"
-#include "replay/frameptr.h"
-#include "wscript/wscriptman.h"
-#include "render/ps2graphicsman.h"
-#include "be/beintnewrace.h"
-#include "main/game.h"
-#include "main/ssxapp.h"
-#include "ai/ai.h"
-#include "ai/rider.h"
-#include "object/instancenode.h"
-#include "be/beintmission.h"
-#include "replay/playbackman.h"
+#include "animation/animsequencer.h"
+#include "animation/mdfarchive.h"
+#include "bx/math3d.h"
+#include "bx/mathconst.h"
+#include "bx/matrixvu.h"
 #include "bx/memnew.h"
 #include "bx/memory.h"
-#include "vu0.h"
-#include "eefpu.h"
-#include "animation/mdfarchive.h"
-#include "animation/animdatabase.h"
-#include "replay/bxreplayframe.h"
-#include "render/graphicsman.h"
-#include "animation/animsequencer.h"
-#include "bx/mathconst.h"
 #include "ealib/mem.h"
+#include "mem/memfill.h"
+#include "eefpu.h"
 #include "libc.h"
-
-#ifdef SKIP_ASM
-extern "C" void MEM_fill(void* dst, int value, int size);
-#endif
+#include "render/graphicsman.h"
+#include "render/ps2graphicsman.h"
+#include "replay/bxreplayframe.h"
+#include "vu0.h"
 
 //100%
 INCLUDE_ASM("animation/animmodel", __10cAnimModel);
 #ifdef SKIP_ASM
-struct sWSSlot8 {
-    int a;
-    int b;
-};
-
-/**
- * Constructs an empty animated model (cAnimModel): no parts, bones or matrices yet, and a scale of (1, 1, 1, 1).
- *
- * Nulls the bone matrices unk_030, unk_034 and unk_038, bones, parts, partIndex, boneChannelIndex, localPos and
- * localRot, zeroes numParts, unk_03C, the words at +0x12C and +0x130 and the second word of each lodInfo entry, and
- * sets unk_140 to (1, 1, 1, 1). feridermanager allocates 352 bytes tagged "AnimModel" for it, then calls
- * cAnimModel::init with (100, 15).
- */
 cAnimModel::cAnimModel()
 {
-    t4Vector ones;
     InvDefaultMatrices = 0;
     SkelMatrices = 0;
     SkelMatricesScaled = 0;
-    ones.x = 1.0f;
-    ones.y = 1.0f;
-    ones.z = 1.0f;
-    ones.w = 1.0f;
-    ScaleVect = ones;
-    bones = 0;
-    parts = 0;
-    partIndex = 0;
+    ScaleVect = t4Vector(1.0f, 1.0f, 1.0f, 1.0f);
+    SkelPoses = 0;
+    ModelRefs = 0;
+    PartModelOffset = 0;
     MorphChannels = 0;
-    numParts = 0;
+    NumModelParts = 0;
     NumTextureRefs = 0;
     TextureRefs = 0;
-    localPos = 0;
-    localRot = 0;
-    boneChannelIndex = 0;
-    for (int i = 3; i >= 0; i--) {
-        ((sWSSlot8*)(&lodInfo[0].Table))[i].a = 0;
+    BoneOffset = 0;
+    BoneQuaternion = 0;
+    BoneChannelOffset = 0;
+    for (int lod = tModelPartRef::kNumLODs - 1; lod >= 0; lod--) {
+        MatrixTable[lod].Table = 0;
     }
 }
 #endif
@@ -80,55 +46,39 @@ cAnimModel::cAnimModel()
 INCLUDE_ASM("animation/animmodel", _$_10cAnimModel);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-
-// render context singleton (cGraphicsMan_TheGraphicsMan) accessor
-static inline cPS2GraphicsMan* GetGfx_D540()
-{
-    return cGraphicsMan_TheGraphicsMan;
-}
-
-/**
- * Destroys an animated model: frees every per-slot and per-group array and releases its graphics resources.
- *
- * Each part's LOD variants hand their model to the graphics manager's PurgeCharModel (virtual slot 112) and each
- * valid TextureRefs id goes to its RemoveTexture (slot 50) before the arrays are freed.
- */
 cAnimModel::~cAnimModel()
 {
-    cPS2GraphicsMan* gfx = GetGfx_D540();
+    cPS2GraphicsMan* GrMan = cGraphicsMan_TheGraphicsMan;
     int i;
-    int j;
-    int variant;
-    int textureId;
     if (InvDefaultMatrices != 0) {
         cMemMan_free(InvDefaultMatrices);
     }
-    if (parts != 0) {
-        for (int k = 0; k < 4; k++) {
-            if (lodInfo[k].Table != 0) {
-                cMemMan_free((void*)lodInfo[k].Table);
+    if (ModelRefs != 0) {
+        for (int lod = 0; lod < tModelPartRef::kNumLODs; lod++) {
+            if (MatrixTable[lod].Table != 0) {
+                cMemMan_free(MatrixTable[lod].Table);
             }
-            for (j = 0; j < numParts; j++) {
-                for (variant = 0; variant < numLodRefs; variant++) {
-                    if (parts[j].lods[k].refs[variant].BlendTable.Table != 0) {
-                        cMemMan_free((void*)parts[j].lods[k].refs[variant].BlendTable.Table);
+            for (i = 0; i < NumModelParts; i++) {
+                for (int variant = 0; variant < MaxModelVariants; variant++) {
+                    if (ModelRefs[i].ModelLOD[lod].Variants[variant].BlendTable.Table != 0) {
+                        cMemMan_free(ModelRefs[i].ModelLOD[lod].Variants[variant].BlendTable.Table);
                     }
-                    gfx->PurgeCharModel((tMdfModelHeader*)parts[j].lods[k].refs[variant].part);
-                    if (parts[j].lods[k].refs[variant].part != 0) {
-                        cMemMan_free(parts[j].lods[k].refs[variant].part);
+                    GrMan->PurgeCharModel(ModelRefs[i].ModelLOD[lod].Variants[variant].Header);
+                    if (ModelRefs[i].ModelLOD[lod].Variants[variant].Header != 0) {
+                        cMemMan_free(ModelRefs[i].ModelLOD[lod].Variants[variant].Header);
                     }
                 }
-                if (parts[j].lods[k].refs != 0) {
-                    cMemMan_free(parts[j].lods[k].refs);
+                if (ModelRefs[i].ModelLOD[lod].Variants != 0) {
+                    cMemMan_free(ModelRefs[i].ModelLOD[lod].Variants);
                 }
             }
         }
     }
     if (TextureRefs != 0) {
-        for (i = 0; i < NumTextureRefs; i++) {
-            textureId = TextureRefs[i].TextureID;
+        for (int i = 0; i < NumTextureRefs; i++) {
+            int textureId = TextureRefs[i].TextureID;
             if (textureId >= 0) {
-                gfx->RemoveTexture(textureId);
+                GrMan->RemoveTexture(textureId);
             }
         }
     }
@@ -138,14 +88,14 @@ cAnimModel::~cAnimModel()
     if (SkelMatricesScaled != 0) {
         cMemMan_free(SkelMatricesScaled);
     }
-    if (bones != 0) {
-        cMemMan_free(bones);
+    if (SkelPoses != 0) {
+        cMemMan_free(SkelPoses);
     }
-    if (parts != 0) {
-        cMemMan_free(parts);
+    if (ModelRefs != 0) {
+        cMemMan_free(ModelRefs);
     }
-    if (partIndex != 0) {
-        cMemMan_free(partIndex);
+    if (PartModelOffset != 0) {
+        cMemMan_free(PartModelOffset);
     }
     if (MorphChannels != 0) {
         cMemMan_free(MorphChannels);
@@ -153,14 +103,14 @@ cAnimModel::~cAnimModel()
     if (TextureRefs != 0) {
         cMemMan_free(TextureRefs);
     }
-    if (localPos != 0) {
-        cMemMan_free(localPos);
+    if (BoneOffset != 0) {
+        cMemMan_free(BoneOffset);
     }
-    if (localRot != 0) {
-        cMemMan_free(localRot);
+    if (BoneQuaternion != 0) {
+        cMemMan_free(BoneQuaternion);
     }
-    if (boneChannelIndex != 0) {
-        cMemMan_free(boneChannelIndex);
+    if (BoneChannelOffset != 0) {
+        cMemMan_free(BoneChannelOffset);
     }
 }
 #endif
@@ -168,92 +118,54 @@ cAnimModel::~cAnimModel()
 //100%
 INCLUDE_ASM("animation/animmodel", init__10cAnimModelii);
 #ifdef SKIP_ASM
-// PORT: operator_new__FUi really takes (size, tag, flags, d), like cMemMan_alloc.
-
-
-/**
- * Sets up an animated model's part storage: allocates @p count zeroed 0x58-byte sAnimModelPart records.
- *
- * Stores @p count as the part capacity (+0x0) and @p maxVariants as numLodRefs (+0x4), allocates parts (+0xC) with
- * operator new tagged "ModelRefs", clears them with MEM_fill, and zeroes numParts (+0x8) and the word at +0x60.
- * feridermanager calls it with (100, 15) right after cAnimModel::cAnimModel.
- *
- * @param count  how many parts the model can hold
- * @param maxVariants  refs per LOD slot (numLodRefs), how many cAnimModel_addModelPartLOD allocates
- */
-void cAnimModel::init(int count, int maxVariants)
+void cAnimModel::init(int maxModels, int maxModelVariants)
 {
-    numLodRefs = maxVariants;
-    MaxModelParts = count;
-    parts = (sAnimModelPart*)operator_new(count * 88, "ModelRefs", 0, 0);
-    MEM_fill(parts, 0, MaxModelParts * 88);
-    numParts = 0;
+    MaxModelVariants = maxModelVariants;
+    MaxModelParts = maxModels;
+    ModelRefs = (tModelPartRef*)operator_new(maxModels * sizeof(tModelPartRef), "ModelRefs", 0, 0);
+    MEM_fill(ModelRefs, 0, MaxModelParts * sizeof(tModelPartRef));
+    NumModelParts = 0;
     NumTextureFiles = 0;
 }
 #endif
 
 //100%
-INCLUDE_ASM("animation/animmodel", cAnimModel_addModelPartLOD);
+INCLUDE_ASM("animation/animmodel", addModelPartLOD__10cAnimModeliP15tMdfModelHeaderi);
 #ifdef SKIP_ASM
-// PORT: operator_new__FUi is the game's tagged allocator (size, tag, flags, d); bound by asm label
-// as operator new[] so the new-expressions below compute their destination before the call.
-void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern "C" void MEM_fill(void* dst, int c, int n);
-
-/**
- * Adds a model part (an MDF part header plus its data) to the model at one LOD and variant slot.
- *
- * Parts are matched by the header's signed byte at +0x52 (the part id). An existing part gets that LOD marked
- * used and refs[index] set to the header and its data (+0x60). A new part first gets four zeroed
- * "ModelVariant" ref arrays of numLodRefs entries, then its bone names, two more data tables, bone count, two
- * shorts from the header and refIndex = @p index; numParts is not bounds-checked.
- *
- * @param lod  LOD slot, 0-3
- * @param part  the part header (On Tour: tMdfModelHeader*), its data following at +0x60
- * @param index  variant slot in the LOD's ref array (On Tour: variant)
- */
-void cAnimModel::addModelPartLOD(int lod, char* part, int index)
+// Another level of detail or variant of a part, or a new part.
+void cAnimModel::addModelPartLOD(int lod, tMdfModelHeader* modelPart, int variant)
 {
-    char* data = part + 0x60;
-    for (int i = 0; i < numParts; i++) {
-        if (parts[i].id == *(signed char*)(part + 0x52)) {
-            parts[i].lods[lod].used = true;
-            parts[i].lods[lod].refs[index].part = part;
-            parts[i].lods[lod].refs[index].data = data;
+    char* data = (char*)(modelPart + 1);
+    for (int i = 0; i < NumModelParts; i++) {
+        if (ModelRefs[i].PartID == modelPart->mPartID) {
+            ModelRefs[i].ModelLOD[lod].used = true;
+            ModelRefs[i].ModelLOD[lod].Variants[variant].Header = modelPart;
+            ModelRefs[i].ModelLOD[lod].Variants[variant].Data = data;
             return;
         }
     }
-    for (int k = 0; k < 4; k++) {
-        parts[numParts].lods[k].refs = new ("ModelVariant", 0, 0) sAnimModelLodRef[numLodRefs];
-        MEM_fill(parts[numParts].lods[k].refs, 0, numLodRefs << 4);
+    for (int i = 0; i < tModelPartRef::kNumLODs; i++) {
+        ModelRefs[NumModelParts].ModelLOD[i].Variants = new ("ModelVariant", 0, 0) tModelPartVariant[MaxModelVariants];
+        MEM_fill(ModelRefs[NumModelParts].ModelLOD[i].Variants, 0, MaxModelVariants * sizeof(tModelPartVariant));
     }
-    parts[numParts].id = *(signed char*)(part + 0x52);
-    parts[numParts].lods[lod].used = true;
-    parts[numParts].lods[lod].refs[index].part = part;
-    parts[numParts].lods[lod].refs[index].data = data;
-    parts[numParts].boneNames = data + *(int*)(part + 0x18);
-    parts[numParts].MorphTargInfo = data + *(int*)(part + 0x2C);
-    parts[numParts].HotSpots = data + *(int*)(part + 0x1C);
-    parts[numParts].numBones = *(short*)(part + 0x4A);
-    parts[numParts].NumHotSpots = *(short*)(part + 0x4E);
-    parts[numParts].NumMorphTargs = *(short*)(part + 0x50);
-    parts[numParts].refIndex = index;
-    numParts++;
+    ModelRefs[NumModelParts].PartID = modelPart->mPartID;
+    ModelRefs[NumModelParts].ModelLOD[lod].used = true;
+    ModelRefs[NumModelParts].ModelLOD[lod].Variants[variant].Header = modelPart;
+    ModelRefs[NumModelParts].ModelLOD[lod].Variants[variant].Data = data;
+    ModelRefs[NumModelParts].Bones = (tMdfBone*)(data + modelPart->mOffsetBones);
+    ModelRefs[NumModelParts].MorphTargInfo = (tMdfMorphTargetInfo*)(data + modelPart->mOffsetMorphTargs);
+    ModelRefs[NumModelParts].HotSpots = (tMdfHotSpot*)(data + modelPart->mOffsetHotSpots);
+    ModelRefs[NumModelParts].NumBones = modelPart->mNumBones;
+    ModelRefs[NumModelParts].NumHotSpots = modelPart->mNumHotSpots;
+    ModelRefs[NumModelParts].NumMorphTargs = modelPart->mNumMorphTargets;
+    ModelRefs[NumModelParts].ActiveVariant = variant;
+    NumModelParts++;
 }
 #endif
 
 //100%
-INCLUDE_ASM("animation/animmodel", cAnimModel_addTextureFile__FPvi);
+INCLUDE_ASM("animation/animmodel", addTextureFile__10cAnimModelPCv);
 #ifdef SKIP_ASM
-/**
- * Appends a texture file to the model's list: TextureFiles[NumTextureFiles++] = @p item (On Tour's count and 50-entry
- * array, here at +0x60 and +0x64, just before NumTextureRefs; no bounds check).
- *
- * cRider::loadRider calls it on the rider's mAnimModel for each 0x108-byte entry of its load list (mLoadList), passing
- * the entry's word at +0x104, then calls cAnimModel_compile.
- *
- * @param data  the texture file to add
- */
 void cAnimModel::addTextureFile(const void* data)
 {
     TextureFiles[NumTextureFiles++] = (const char*)data;
@@ -263,84 +175,48 @@ void cAnimModel::addTextureFile(const void* data)
 //100%
 INCLUDE_ASM("animation/animmodel", compareAnimModelPartIds);
 #ifdef SKIP_ASM
-/**
- * Compares two records by their first int: returns *self - *other (qsort-style comparator).
- *
- * cAnimModel_compile passes it to qsort to sort the model's 0x58-byte parts by sAnimModelPart::id.
- *
- * @param other  the second record
- * @return negative, zero or positive as the first int of @p self is below, equal to or above that of @p other
- */
-extern "C" int compareAnimModelPartIds(void* self, void* other)
+// For qsort: tModelPartRef.
+extern "C" int compareAnimModelPartIds(const void* a, const void* b)
 {
-    return *(int*)self - *(int*)other;
+    return ((const tModelPartRef*)a)->PartID - ((const tModelPartRef*)b)->PartID;
 }
 #endif
 
 //100%
 INCLUDE_ASM("animation/animmodel", setScale__10cAnimModelff);
 #ifdef SKIP_ASM
-/**
- * Sets the model's scale vector unk_140 to (length, width, width, 1).
- *
- * cAnimModel::transform() scales the local bone positions by it, the skeleton build scales the second matrix
- * set by it and cAnimModel::render() passes its y to the draw call.
- *
- * @param lengthScale  scale along x
- * @param widthScale  scale along y and z
- */
 void cAnimModel::setScale(float lengthScale, float widthScale)
 {
-    t4Vector scale;
-    scale.x = lengthScale;
-    scale.y = widthScale;
-    scale.z = widthScale;
-    scale.w = 1.0f;
-    ScaleVect = scale;
+    ScaleVect = t4Vector(lengthScale, widthScale, widthScale, 1.0f);
 }
 #endif
 
-INCLUDE_ASM("animation/animmodel", cAnimModel_compile);
+INCLUDE_ASM("animation/animmodel", compile__10cAnimModelb);
 
 //100%
 INCLUDE_ASM("animation/animmodel", enablePart__10cAnimModelii);
 #ifdef SKIP_ASM
-/**
- * Enables model part number @p i: ORs the part's mask into the model's mask and marks LOD slot @p channel used.
- *
- * Does nothing when @p i > maxPartIndex, partIndex is null or partIndex[i] is negative (no such part). A negative
- * @p channel marks all four lods[] slots used. cAnimModel::disablePart is the reverse; ai/rider uses both to show and hide parts.
- *
- * @param i  the part number (index into partIndex)
- * @param channel  the LOD slot 0-3 to enable, or negative for all four
- */
-void cAnimModel::enablePart(int i, int channel)
+// At one level of detail, or at all of them with a negative one.
+void cAnimModel::enablePart(int partID, int lod)
 {
-    if (i > maxPartIndex)
-    {
+    if (partID > MaxPartID) {
         return;
     }
-    if (partIndex == 0)
-    {
+    if (PartModelOffset == 0) {
         return;
     }
-    int idx = partIndex[i];
-    if (idx < 0)
-    {
+    int idx = PartModelOffset[partID];
+    if (idx < 0) {
         return;
     }
-    sAnimModelPart* animModelPart = &parts[idx];
-    mask |= animModelPart->mask;
-    if (channel < 0)
-    {
-        for (int k = 0; k < 4; k++)
-        {
-            animModelPart->lods[k].used = true;
+    tModelPartRef* part = &ModelRefs[idx];
+    AllEnabledPartsMask |= part->PartMask;
+    if (lod < 0) {
+        for (int i = 0; i < tModelPartRef::kNumLODs; i++) {
+            part->ModelLOD[i].used = true;
         }
-    }
-    else
-    {
-        animModelPart->lods[channel].used = true;
+    } else {
+        part->ModelLOD[lod].used = true;
     }
 }
 #endif
@@ -348,48 +224,29 @@ void cAnimModel::enablePart(int i, int channel)
 //100%
 INCLUDE_ASM("animation/animmodel", disablePart__10cAnimModelii);
 #ifdef SKIP_ASM
-/**
- * Disables model part number @p i: clears the part's mask bits from the model's mask and its LOD slot @p channel.
- *
- * Does nothing when @p i > maxPartIndex, partIndex is null or partIndex[i] is negative. A negative @p channel clears
- * used on all four lods[] slots; a single slot is cleared alone, and if any other slot of the part is still used the
- * part's mask is OR'd back into the model's mask. Reverse of cAnimModel::enablePart.
- *
- * @param i  the part number (index into partIndex)
- * @param channel  the LOD slot 0-3 to disable, or negative for all four
- */
-void cAnimModel::disablePart(int i, int channel)
+void cAnimModel::disablePart(int partID, int lod)
 {
-    if (i > maxPartIndex)
-    {
+    if (partID > MaxPartID) {
         return;
     }
-    if (partIndex == 0)
-    {
+    if (PartModelOffset == 0) {
         return;
     }
-    int idx = partIndex[i];
-    if (idx < 0)
-    {
+    int idx = PartModelOffset[partID];
+    if (idx < 0) {
         return;
     }
-    sAnimModelPart* animModelPart = &parts[idx];
-    mask &= ~animModelPart->mask;
-    if (channel < 0)
-    {
-        for (int k = 0; k < 4; k++)
-        {
-            animModelPart->lods[k].used = false;
+    tModelPartRef* part = &ModelRefs[idx];
+    AllEnabledPartsMask &= ~part->PartMask;
+    if (lod < 0) {
+        for (int i = 0; i < tModelPartRef::kNumLODs; i++) {
+            part->ModelLOD[i].used = false;
         }
-    }
-    else
-    {
-        animModelPart->lods[channel].used = false;
-        for (int k = 0; k < 4; k++)
-        {
-            if (animModelPart->lods[k].used)
-            {
-                mask |= animModelPart->mask;
+    } else {
+        part->ModelLOD[lod].used = false;
+        for (int i = 0; i < tModelPartRef::kNumLODs; i++) {
+            if (part->ModelLOD[i].used) {
+                AllEnabledPartsMask |= part->PartMask;
                 break;
             }
         }
@@ -400,77 +257,50 @@ void cAnimModel::disablePart(int i, int channel)
 //100%
 INCLUDE_ASM("animation/animmodel", disableAllParts__10cAnimModel);
 #ifdef SKIP_ASM
-/**
- * Disables every part of the model: clears used on all four lods[] slots of each of the numParts parts and zeroes mask.
- */
 void cAnimModel::disableAllParts()
 {
-    for (int j = 0; j < numParts; j++)
-    {
-        for (int k = 0; k < 4; k++)
-        {
-            parts[j].lods[k].used = false;
+    for (int i = 0; i < NumModelParts; i++) {
+        for (int lod = 0; lod < tModelPartRef::kNumLODs; lod++) {
+            ModelRefs[i].ModelLOD[lod].used = false;
         }
     }
-    mask = 0;
+    AllEnabledPartsMask = 0;
 }
 #endif
 
 //100%
 INCLUDE_ASM("animation/animmodel", isPartEnabled__C10cAnimModelii);
 #ifdef SKIP_ASM
-/**
- * Tells whether a model part is drawn at a given level of detail.
- *
- * @param i  the part id, looked up through partIndex (On Tour partID)
- * @param channel  the level of detail, 0-3 (On Tour lod)
- * @return the part's lods[channel].used flag, or 0 when the id is above maxPartIndex, there is no partIndex table or
- *         the id maps to no part
- */
 bool cAnimModel::isPartEnabled(int partID, int lod) const
 {
     int idx;
-    if (partID > maxPartIndex || partIndex == 0 || (idx = partIndex[partID]) < 0)
-    {
+    if (partID > MaxPartID || PartModelOffset == 0 || (idx = PartModelOffset[partID]) < 0) {
         return false;
     }
-    return parts[idx].lods[lod].used;
+    return ModelRefs[idx].ModelLOD[lod].used;
 }
 #endif
 
 //100%
 INCLUDE_ASM("animation/animmodel", setModelPartVariant__10cAnimModelii);
 #ifdef SKIP_ASM
-/**
- * Picks which variant a model part shows and enables it at every level of detail.
- *
- * Ignores ids above maxPartIndex, a missing partIndex table or an unmapped id. Otherwise stores the variant in the
- * part's refIndex, ORs the part's mask into the model's mask and sets used on all four lods.
- *
- * @param i  the part id, looked up through partIndex (On Tour partID)
- * @param variant  the variant index (On Tour variant)
- */
-void cAnimModel::setModelPartVariant(int i, int variant)
+void cAnimModel::setModelPartVariant(int partID, int variant)
 {
-    if (i > maxPartIndex)
-    {
+    if (partID > MaxPartID) {
         return;
     }
-    if (partIndex == 0)
-    {
+    if (PartModelOffset == 0) {
         return;
     }
-    int idx = partIndex[i];
-    if (idx < 0)
-    {
+    int idx = PartModelOffset[partID];
+    if (idx < 0) {
         return;
     }
-    sAnimModelPart* animModelPart = &parts[idx];
-    animModelPart->refIndex = variant;
-    mask |= animModelPart->mask;
-    for (int k = 0; k < 4; k++)
-    {
-        animModelPart->lods[k].used = true;
+    tModelPartRef* part = &ModelRefs[idx];
+    part->ActiveVariant = variant;
+    AllEnabledPartsMask |= part->PartMask;
+    for (int i = 0; i < tModelPartRef::kNumLODs; i++) {
+        part->ModelLOD[i].used = true;
     }
 }
 #endif
@@ -478,23 +308,15 @@ void cAnimModel::setModelPartVariant(int i, int variant)
 //100%
 INCLUDE_ASM("animation/animmodel", addAnimMinPart__10cAnimModeli);
 #ifdef SKIP_ASM
-/**
- * Adds a part's bone mask to the model's second part mask (unk_158).
- *
- * The part number goes through partIndex without a range check. On Tour calls this addAnimMinPart, and its
- * blend() takes an animMinParts flag, so this is probably the set of parts blended in that mode.
- *
- * @param i  part number (On Tour: partID), mapped through partIndex
- */
-void cAnimModel::addAnimMinPart(int i)
+void cAnimModel::addAnimMinPart(int partID)
 {
-    sAnimModelPart* animModelPart = &parts[partIndex[i]];
-    AnimMinPartsMask |= animModelPart->mask;
+    tModelPartRef* part = &ModelRefs[PartModelOffset[partID]];
+    AnimMinPartsMask |= part->PartMask;
 }
 #endif
 
 //100%
-INCLUDE_ASM("animation/animmodel", func_0030ECD8);
+INCLUDE_ASM("animation/animmodel", getFrameRoot__10cAnimModelRC15tAnimBlendFramei);
 #ifdef SKIP_ASM
 // PORT: PS2-only VU0/MMI asm. Per component of a (x, y, z): s = an approximation of sin, c = the matching
 // cos (sqrt(1 - s*s) with the sign fixed up).
@@ -612,6 +434,9 @@ static inline void DecodeQuat(tQuaternion* q, const float* a)
     q->w = qw;
 }
 
+// Part k of a bone's rotation in the mirrored pose: one of the four, negated for 4 to 7.
+#define FLIPPED(q, bone, k) ((bone)->mFlipQuat[k] < 4 ? (q)[(bone)->mFlipQuat[k]] : -(q)[(bone)->mFlipQuat[k] - 4])
+
 // v given in the pose's own space: a point (w is 1) is turned and moved, a direction (w is 0) only turned.
 static inline t4Vector xformPose(const tPose& pose, const t4Vector& v)
 {
@@ -620,6 +445,7 @@ static inline t4Vector xformPose(const tPose& pose, const t4Vector& v)
     return QuatXformDoubled(pose.Q, v - t4vect_Origin) + pose.P;
 }
 
+// Where a part's first bone is in one frame of an animation.
 tPose cAnimModel::getFrameRoot(const tAnimBlendFrame& frame, int partID)
 {
     int numFrameParts = cAnimDataBase_TheAnimDataBase->getNumFrameParts(frame.SourceFrame.AnimID);
@@ -627,12 +453,12 @@ tPose cAnimModel::getFrameRoot(const tAnimBlendFrame& frame, int partID)
         int framePart = cAnimDataBase_TheAnimDataBase->getFramePartID(frame.SourceFrame.AnimID, i);
         if (framePart == partID) {
             tPose root;
-            const sAnimModelPart* part = &parts[partIndex[framePart]];
-            int boneOffset = part->firstBone;
-            const tMdfBone* bone = (const tMdfBone*)part->boneNames;
-            int chan = frame.IsFlipped ? boneChannelIndex[bone->mFlipSourceChanID + boneOffset]
-                                       : boneChannelIndex[boneOffset];
-            chan -= boneChannelIndex[boneOffset];
+            const tModelPartRef* part = &ModelRefs[PartModelOffset[framePart]];
+            int boneOffset = part->PartBoneOffset;
+            const tMdfBone* bone = part->Bones;
+            int chan = frame.IsFlipped ? BoneChannelOffset[bone->mFlipSourceChanID + boneOffset]
+                                       : BoneChannelOffset[boneOffset];
+            chan -= BoneChannelOffset[boneOffset];
             float pos[3];
             cAnimDataBase_TheAnimDataBase->getFramePartData(pos, &frame.SourceFrame, i, chan, 3);
             root.P = t4Vector(pos[0], pos[1], pos[2], 1.0f);
@@ -645,9 +471,8 @@ tPose cAnimModel::getFrameRoot(const tAnimBlendFrame& frame, int partID)
             cAnimDataBase_TheAnimDataBase->getFramePartData(euler, &frame.SourceFrame, i, chan, 3);
             DecodeQuat(&root.Q, euler);
             if (frame.IsFlipped) {
-#define FLIPPED(k) (bone->mFlipQuat[k] < 4 ? root.Q[bone->mFlipQuat[k]] : -root.Q[bone->mFlipQuat[k] - 4])
-                root.Q = tQuaternion(FLIPPED(3), FLIPPED(0), FLIPPED(1), FLIPPED(2));
-#undef FLIPPED
+                root.Q = tQuaternion(FLIPPED(root.Q, bone, 3), FLIPPED(root.Q, bone, 0), FLIPPED(root.Q, bone, 1),
+                                     FLIPPED(root.Q, bone, 2));
             }
             if (bone->mParentPartId == -1)
                 root.Q = frame.OrientationOffset.Q * root.Q;
@@ -659,104 +484,10 @@ tPose cAnimModel::getFrameRoot(const tAnimBlendFrame& frame, int partID)
 #endif
 
 //100%
-INCLUDE_ASM("animation/animmodel", func_0030F2B0);
+INCLUDE_ASM("animation/animmodel", blend__10cAnimModeliPC15tAnimBlendFramei);
 #ifdef SKIP_ASM
-// Quaternion constructed w first.
-struct sAmQuatW_F2B0 : t4Vector
-{
-    sAmQuatW_F2B0(float aw, float ax, float ay, float az) { w = aw; x = ax; y = ay; z = az; }
-};
-
-struct sAmXform_F2B0
-{
-    t4Vector pos;
-    t4Vector rot;
-};
-
-// One animation layer (0x50 bytes): the clip key, its blend priority and weight, and the root transform.
-struct sAnimLayer_F2B0
-{
-    unsigned int id;            // 0x00 low byte = bank (cAnimDataBase_TheAnimDataBase index), >> 8 = clip
-    float time;                 // 0x04
-    int priority;               // 0x08 a lower value starts a new blend pass
-    float weight;               // 0x0C
-    ulong mask;         // 0x10 bone/channel bits this layer may drive
-    char pad18[0x8];
-    sAmXform_F2B0 xf;           // 0x20 applied to root bones
-    int unk_40;                 // 0x40 nonzero: per-bone remap, scale and swizzle from the bone info
-    char pad44[0xC];
-};
-
-// One 0x14-byte clip header and one 8-byte channel entry (see cAdfDataSource_getFramePartData).
-struct sAnimClip_F2B0
-{
-    int unk_00;
-    int firstEntry;             // 0x04
-    unsigned short numChannels; // 0x08
-    unsigned short stride;      // 0x0A
-    int unk_0C;
-    int unk_10;
-};
-
-struct sAnimEntry_F2B0
-{
-    int offset;
-    unsigned char part;         // 0x4 the channel's model part
-    unsigned char slot;
-    unsigned short size;
-};
-
-struct sAnimBank_F2B0
-{
-    char* unk_00;
-    char* data;                 // 0x04
-    sAnimClip_F2B0* clips;      // 0x08
-    sAnimEntry_F2B0* entries;   // 0x0C
-};
-
-// One boneNames entry (0x50 bytes) as this function reads it.
-struct sAmBoneInfo_F2B0
-{
-    char name[0x10];
-    short unk_10;               // 0x10 -1: apply the layer's transform
-    short unk_12;
-    unsigned short flags;       // 0x14 1 = has position channels, 2 = has rotation channels
-    short unk_16;               // 0x16 channel index used with layer->unk_40
-    unsigned char swizzle[4];   // 0x18 source component per x, y, z, w; >= 4 = negated
-    char pad1C[0x4];
-    t4Vector pos;           // 0x20 rest position
-    t4Vector rot;           // 0x30 rest rotation
-    t4Vector scale;         // 0x40
-};
-
-// One blend group: the bones it covers, each layer's weight in it, and its accumulated weight.
-struct sAmGroup_F2B0
-{
-    ulong mask;         // 0x000
-    float w[64];                // 0x008 per layer
-    float acc;                  // 0x108
-    float sum;                  // 0x10C
-};
-
-
-#ifdef HOST
-// The definition's count is an int64_t: one 8-byte stack slot on i386.
-extern "C" void cAdfDataSource_getFramePartData(void* bank, float* out, void* layer, int channel, int first,
-                                                int64_t count);
-#else
-extern "C" void cAdfDataSource_getFramePartData(void* bank, float* out, void* layer, int channel, int first, int count);
-#endif /* HOST */
-
-// v transformed by xf: a direction (w == 0) is only rotated, a point is rotated about t4vect_Origin and moved.
-static inline t4Vector amTransform_F2B0(const sAmXform_F2B0& xf, const t4Vector& v)
-{
-    if (v.w == 0.0f)
-        return QuatRotateDoubled(xf.rot, v);
-    return QuatRotateDoubled(xf.rot, v - (t4vect_Origin)) + xf.pos;
-}
-
 // PORT: PS2-only VU0 inline asm: d = d * (1 - t) + v * t.
-static inline void amLerp_F2B0(t4Vector* d, const t4Vector* v, float t)
+static inline void lerpTo(t4vect* d, const t4vect* v, float t)
 {
 #if EE_INLINE_ASM
     int tmp;
@@ -773,7 +504,6 @@ static inline void amLerp_F2B0(t4Vector* d, const t4Vector* v, float t)
         : "r"(d), "r"(v), "f"(t)
         : "memory");
 #else
-    int tmp;
     // PORT: d = d * 1 - d * t + v * t on all four lanes, each step rounded as the VU's ACC chain rounds it.
     float* dp = &d->x;
     const float* vp = &v->x;
@@ -785,7 +515,7 @@ static inline void amLerp_F2B0(t4Vector* d, const t4Vector* v, float t)
 }
 
 // PORT: PS2-only VU0/MMI inline asm: d = normalize(d * (1 - t) + v' * t), v' = v negated when dot(d, v) < 0.
-static inline void amNlerp_F2B0(t4Vector* d, const t4Vector* v, float t)
+static inline void nlerpTo(t4vect* d, const t4vect* v, float t)
 {
 #if EE_INLINE_ASM
     int tmp, sign;
@@ -823,7 +553,6 @@ static inline void amNlerp_F2B0(t4Vector* d, const t4Vector* v, float t)
         : "r"(d), "r"(v), "f"(t)
         : "memory");
 #else
-    int tmp, sign;
     // PORT: dot(d, v) over four lanes in the VU's order; when its sign bit is set (-0.0 too), all four of v's sign bits
     // are flipped (the MMI mask). Then d = (d - d * t + v * t) * (1 / sqrt(that sum's four-lane length squared)).
     float* dp = &d->x;
@@ -849,296 +578,210 @@ static inline void amNlerp_F2B0(t4Vector* d, const t4Vector* v, float t)
 #endif /* EE_INLINE_ASM */
 }
 
-struct sAmFloat4_F2B0
-{
-    float f[4];
+// Bones whose share of each frame is the same.
+struct tBlendGroup {
+    ulong Mask;                     // 0x000
+    float Weights[64];              // 0x008 by frame
+    float Settled;                  // 0x108 what the frames of higher priorities have taken
+    float Sum;                      // 0x10C the weights of this priority's
 };
 
-// Component k of q (k = 0..3), or -component (k - 4) for k >= 4.
-static inline float amSwizzle_F2B0(const sAmFloat4_F2B0* q, const unsigned char& k)
+static inline void mixMorphs(float* blended, const float* morphs, int numMorphs, float weight)
 {
-    if (k < 4)
-        return q->f[k];
-    return -q->f[k - 4];
+    float rest = 1.0f - weight;
+    for (int i = 0; i < numMorphs; i++) blended[i] = rest * blended[i] + weight * morphs[i];
 }
 
-// The bank of a layer's clip: banks (cAnimDataBase_TheAnimDataBase) is indexed by the id's low byte.
-#define BANK_F2B0(banks, id) ((sAnimBank_F2B0*)(banks)->DataSources[(id) & 0xFF])
-
-// Reads channel k of a layer's clip.
-static inline void GetPart_F2B0(cAnimDataBase* banks, float* out, sAnimLayer_F2B0* r, int k, int cnt)
+// Mixes frames of animations into the model's pose, the higher priorities first: those of one share what the ones above
+// have left by their weights. A frame moves some of the bones only, so the bones are split into groups as the frames
+// are gone through. What nothing moves is as the model was made.
+void cAnimModel::blend(int numFrames, const tAnimBlendFrame* frames, int animMinParts)
 {
-    cAdfDataSource_getFramePartData(BANK_F2B0(banks, (unsigned char)r->id), out, r, k, 0, cnt);
-}
+    t4Vector blendedOffset;
+    tQuaternion blendedQuaternion;
+    float morphs[128];
+    float unflippedMorphs[128];
+    float channels[128];
+    int isQuaternionSet[64];
+    int isOffsetSet[64];
+    int isMorphSet[8];
+    tBlendGroup groups[64];
+    cAnimDataBase* animDataBase = cAnimDataBase_TheAnimDataBase;
+    int numGroups;
 
-/**
- * Blends animation layers into the model's local pose (localPos, localRot) and its morph channels.
- *
- * Layers are taken in order; a layer with a lower priority than the one before closes the current pass. Bones the
- * layers share are split into groups, so that each group's weights add up separately; weights under 0.03 count as 0 and
- * those from 0.97 as 1. Bones and channels no layer drove fall back to the rest pose and to 0.
- *
- * On Tour: cAnimModel::blend(int numFrames, const tAnimBlendFrame* frames, bool animMinParts).
- *
- * @param self  the model
- * @param nLayers  the number of layers
- * @param layers  the layers (tAnimBlendFrame), highest priority first
- * @param useMask2  nonzero: only the parts in AnimMinPartsMask
- */
-extern "C" void func_0030F2B0(cAnimModel* self, int nLayers, sAnimLayer_F2B0* layers, int useMask2)
-{
-    t4Vector tmpPos;
-    t4Vector tmpRot;
-    float chan[0x80];
-    float remap[0x80];
-    float data[0x80];
-    int rotDone[0x40];
-    int posDone[0x40];
-    int chanDone[8];
-    sAmGroup_F2B0 groups[0x40];
-    cAnimDataBase* banks = cAnimDataBase_TheAnimDataBase;
-    int nGroups;
+    MEM_fill(isQuaternionSet, 0, sizeof(isQuaternionSet));
+    numGroups = 1;
+    MEM_fill(isOffsetSet, 0, sizeof(isOffsetSet));
+    MEM_fill(isMorphSet, 0, sizeof(isMorphSet));
+    groups[0].Mask = (ulong)-1;
+    groups[0].Settled = 0.0f;
+    groups[0].Sum = 0.0f;
+    int priority = frames->Priority;
 
-    MEM_fill(rotDone, 0, sizeof(rotDone));
-    nGroups = 1;
-    MEM_fill(posDone, 0, sizeof(posDone));
-    MEM_fill(chanDone, 0, sizeof(chanDone));
-    groups[0].mask = (ulong)-1;
-    groups[0].acc = 0.0f;
-    groups[0].sum = 0.0f;
-    int pri = layers->priority;
-
-    for (int i = 0; i < nLayers; i++)
-    {
-        sAnimLayer_F2B0* r = &layers[i];
-        if (r->weight < 0.03f)
-        {
-            for (int g = 0; g < nGroups; g++)
-                groups[g].w[i] = 0.0f;
+    for (int i = 0; i < numFrames; i++) {
+        const tAnimBlendFrame* frame = &frames[i];
+        if (frame->Weight < 0.03f) {
+            for (int g = 0; g < numGroups; g++) groups[g].Weights[i] = 0.0f;
             continue;
         }
-        if (r->priority < pri)
-        {
-            for (int g = 0; g < nGroups; g++)
-            {
-                groups[g].acc += (1.0f - groups[g].acc) * groups[g].sum;
-                if (groups[g].acc > 1.0f)
-                    groups[g].acc = 1.0f;
-                groups[g].sum = 0.0f;
+        if (frame->Priority < priority) {
+            for (int g = 0; g < numGroups; g++) {
+                groups[g].Settled += (1.0f - groups[g].Settled) * groups[g].Sum;
+                if (groups[g].Settled > 1.0f) groups[g].Settled = 1.0f;
+                groups[g].Sum = 0.0f;
             }
-            pri = r->priority;
+            priority = frame->Priority;
         }
 
-        ulong m = 0;
-        sAnimBank_F2B0* bank = BANK_F2B0(banks, r->id);
-        int n = bank->clips[r->id >> 8].numChannels;
-        for (int k = 0; k < n; k++)
-        {
-            int part = bank->entries[bank->clips[r->id >> 8].firstEntry + k * bank->clips[r->id >> 8].stride].part;
-            if (part <= self->maxPartIndex)
-            {
-                int idx = self->partIndex[part];
-                if (idx >= 0)
-                {
-                    sAnimModelPart* pt = &self->parts[idx];
-                    m |= pt->mask;
+        ulong mask = 0;
+        int numFrameParts = animDataBase->getNumFrameParts(frame->SourceFrame.AnimID);
+        for (int k = 0; k < numFrameParts; k++) {
+            int partID = animDataBase->getFramePartID(frame->SourceFrame.AnimID, k);
+            if (partID <= MaxPartID) {
+                int idx = PartModelOffset[partID];
+                if (idx >= 0) {
+                    tModelPartRef* part = &ModelRefs[idx];
+                    mask |= part->PartMask;
                 }
             }
         }
-        m &= self->mask;
-        m &= r->mask;
-        if (useMask2)
-            m &= self->AnimMinPartsMask;
+        mask &= AllEnabledPartsMask;
+        mask &= frame->Mask;
+        if (animMinParts) mask &= AnimMinPartsMask;
 
-        int ng = nGroups;
-        for (int g = 0; g < ng; g++)
-        {
-            ulong gm = groups[g].mask;
-            ulong in = gm & m;
-            ulong out = gm & ~m;
-            if (in == 0)
-            {
-                groups[g].mask = out;
-                groups[g].w[i] = 0.0f;
-            }
-            else
-            {
-                if (out != 0)
-                {
-                    groups[nGroups].mask = out;
-                    groups[nGroups].acc = groups[g].acc;
-                    groups[nGroups].sum = groups[g].sum;
-                    groups[nGroups].w[i] = 0.0f;
-                    if (i != 0)
-                        MEM_copy(groups[nGroups].w, groups[g].w, i * 4);
-                    nGroups++;
+        int numOldGroups = numGroups;
+        for (int g = 0; g < numOldGroups; g++) {
+            ulong groupMask = groups[g].Mask;
+            ulong in = groupMask & mask;
+            ulong out = groupMask & ~mask;
+            if (in == 0) {
+                groups[g].Mask = out;
+                groups[g].Weights[i] = 0.0f;
+            } else {
+                if (out != 0) {
+                    groups[numGroups].Mask = out;
+                    groups[numGroups].Settled = groups[g].Settled;
+                    groups[numGroups].Sum = groups[g].Sum;
+                    groups[numGroups].Weights[i] = 0.0f;
+                    if (i != 0) MEM_copy(groups[numGroups].Weights, groups[g].Weights, i * sizeof(float));
+                    numGroups++;
                 }
-                groups[g].mask = in;
-                groups[g].sum += r->weight;
-                float f = (1.0f - groups[g].acc) * r->weight / groups[g].sum;
-                if (f < 0.03f)
-                    f = 0.0f;
-                else if (f >= 0.97f)
-                    f = 1.0f;
-                groups[g].w[i] = f;
+                groups[g].Mask = in;
+                groups[g].Sum += frame->Weight;
+                float weight = (1.0f - groups[g].Settled) * frame->Weight / groups[g].Sum;
+                if (weight < 0.03f)
+                    weight = 0.0f;
+                else if (weight >= 0.97f)
+                    weight = 1.0f;
+                groups[g].Weights[i] = weight;
             }
         }
     }
 
-    for (int g = 0; g < nGroups; g++)
-    {
-        for (int i = 0; i < nLayers; i++)
-        {
-            float w = groups[g].w[i];
-            if (w == 0.0f)
-                continue;
-            sAnimLayer_F2B0* r = &layers[i];
-            int n = BANK_F2B0(banks, r->id)->clips[r->id >> 8].numChannels;
-            for (int k = 0; k < n; k++)
-            {
-                sAnimBank_F2B0* bank = BANK_F2B0(banks, r->id);
-                sAnimClip_F2B0* clip = &bank->clips[r->id >> 8];
-                int part = bank->entries[clip->firstEntry + k * clip->stride].part;
-                if (part > self->maxPartIndex)
-                    continue;
-                int idx = self->partIndex[part];
-                if (idx < 0)
-                    continue;
-                sAnimModelPart* pt = &self->parts[idx];
-                ulong gm = groups[g].mask;
-                if ((pt->mask & gm) == 0)
-                    continue;
+    for (int g = 0; g < numGroups; g++) {
+        for (int i = 0; i < numFrames; i++) {
+            float weight = groups[g].Weights[i];
+            if (weight == 0.0f) continue;
+            const tAnimBlendFrame* frame = &frames[i];
+            int numFrameParts = animDataBase->getNumFrameParts(frame->SourceFrame.AnimID);
+            for (int k = 0; k < numFrameParts; k++) {
+                int partID = animDataBase->getFramePartID(frame->SourceFrame.AnimID, k);
+                if (partID > MaxPartID) continue;
+                int idx = PartModelOffset[partID];
+                if (idx < 0) continue;
+                tModelPartRef* part = &ModelRefs[idx];
+                ulong groupMask = groups[g].Mask;
+                if ((part->PartMask & groupMask) == 0) continue;
 
-                int cnt = pt->NumMorphTargs;
-                int ch = pt->PartMorphIndex;
-                if (cnt != 0 && (int)((gm >> (self->numBones + ch)) & 1))
-                {
-                    float* dst;
-                    int off = pt->PartMorphOffset;
-                    // MorphChannels: the model's channel values; PartMorphOffset is this part's first one
-                    if (w == 1.0f)
-                        dst = &self->MorphChannels[off];
+                int numMorphs = part->NumMorphTargs;
+                int morphIndex = part->PartMorphIndex;
+                if (numMorphs != 0 && (int)((groupMask >> (TotalBones + morphIndex)) & 1)) {
+                    float* dest;
+                    int morphOffset = part->PartMorphOffset;
+                    if (weight == 1.0f)
+                        dest = &MorphChannels[morphOffset];
                     else
-                        dst = &chan[off];
-                    if (r->unk_40 != 0)
-                    {
-                        GetPart_F2B0(banks, remap, r, k, cnt);
-                        for (int j = 0; j < cnt; j++)
-                            dst[j] = remap[((int*)pt->MorphTargInfo)[j]];
+                        dest = &morphs[morphOffset];
+                    if (frame->IsFlipped) {
+                        animDataBase->getFramePartData(unflippedMorphs, &frame->SourceFrame, k, 0, numMorphs);
+                        for (int j = 0; j < numMorphs; j++)
+                            dest[j] = unflippedMorphs[part->MorphTargInfo[j].mFlipSourceChanID];
+                    } else {
+                        animDataBase->getFramePartData(dest, &frame->SourceFrame, k, 0, numMorphs);
                     }
-                    else
-                    {
-                        GetPart_F2B0(banks, dst, r, k, cnt);
-                    }
-                    if (w == 1.0f)
-                    {
-                        chanDone[ch] = 1;
-                    }
-                    else
-                    {
-                        // PORT: int arithmetic gives the target's offset-first addu.
-                        float* d = (float*)((off << 2) + (int)self->MorphChannels);
-                        float iw = 1.0f - w;
-                        for (int j = 0; j < cnt; j++)
-                            d[j] = iw * d[j] + w * dst[j];
+                    if (weight == 1.0f) {
+                        isMorphSet[morphIndex] = 1;
+                    } else {
+                        mixMorphs(&MorphChannels[morphOffset], dest, numMorphs, weight);
                     }
                 }
 
-                if (pt->numBones > 0)
-                    GetPart_F2B0(banks, data, r, k, 0x80);
+                if (part->NumBones > 0)
+                    animDataBase->getFramePartData(channels, &frame->SourceFrame, k, 0, 128);
 
-                int first = pt->firstBone;
-                sAmBoneInfo_F2B0* info = (sAmBoneInfo_F2B0*)pt->boneNames;
-                for (int b = first; b < first + pt->numBones; b++, info++)
-                {
-                    if (((groups[g].mask >> b) & 1) == 0)
-                        continue;
-                    int c;
-                    if (r->unk_40 != 0)
-                        c = self->boneChannelIndex[info->unk_16 + first];
+                int first = part->PartBoneOffset;
+                tMdfBone* bone = part->Bones;
+                for (int b = first; b < first + part->NumBones; b++, bone++) {
+                    if (((groups[g].Mask >> b) & 1) == 0) continue;
+                    int channel;
+                    if (frame->IsFlipped)
+                        channel = BoneChannelOffset[bone->mFlipSourceChanID + first];
                     else
-                        c = self->boneChannelIndex[b];
-                    c -= self->boneChannelIndex[first];
+                        channel = BoneChannelOffset[b];
+                    channel -= BoneChannelOffset[first];
 
-                    if (info->flags & 1)
-                    {
-                        t4Vector* pos;
-                        if (w == 1.0f)
-                            pos = (t4Vector*)&self->localPos[b];
+                    if (bone->mChanMask & tMdfBone::kChan_Offset) {
+                        t4Vector* offset;
+                        if (weight == 1.0f)
+                            offset = &BoneOffset[b];
                         else
-                            pos = &tmpPos;
-                        pos->x = data[c];
-                        pos->y = data[c + 1];
-                        pos->z = data[c + 2];
-                        pos->w = 1.0f;
-                        c += 3;
-                        if (r->unk_40 != 0)
-                            *pos = t4Vector(pos->x * info->scale.x, pos->y * info->scale.y,
-                                                pos->z * info->scale.z, info->scale.w);
-                        if (info->unk_10 == -1)
-                            *pos = amTransform_F2B0(r->xf, *pos);
-                        if (w == 1.0f)
-                            posDone[b] = 1;
+                            offset = &blendedOffset;
+                        offset->x = channels[channel];
+                        offset->y = channels[channel + 1];
+                        offset->z = channels[channel + 2];
+                        offset->w = 1.0f;
+                        channel += 3;
+                        if (frame->IsFlipped) *offset = offset->scale(bone->mFlipOffsetScale);
+                        if (bone->mParentPartId == -1) *offset = xformPose(frame->OrientationOffset, *offset);
+                        if (weight == 1.0f)
+                            isOffsetSet[b] = 1;
                         else
-                            amLerp_F2B0((t4Vector*)&self->localPos[b], pos, w);
+                            lerpTo(&BoneOffset[b], offset, weight);
                     }
 
-                    if (info->flags & 2)
-                    {
-                        t4Vector* rot;
-                        if (w == 1.0f)
-                            rot = (t4Vector*)&self->localRot[b];
+                    if (bone->mChanMask & tMdfBone::kChan_Quaternion) {
+                        tQuaternion* quaternion;
+                        if (weight == 1.0f)
+                            quaternion = &BoneQuaternion[b];
                         else
-                            rot = &tmpRot;
-                        {
-                            float* v = &data[c];
-                            t4Vector a(v[0], v[1], v[2], 0.0f);
-                            t4Vector s, cs;
-                            SinCosHalfPi(a, s, cs);
-                            float qw = s.x * s.y * s.z;
-                            float qy = s.x * s.y * cs.z;
-                            float qz = s.x * cs.y;
-                            float qx = cs.x;
-                            rot->x = qx;
-                            rot->y = qy;
-                            rot->z = qz;
-                            rot->w = qw;
+                            quaternion = &blendedQuaternion;
+                        const float* angles = &channels[channel];
+                        DecodeQuat(quaternion, angles);
+                        if (frame->IsFlipped) {
+                            *quaternion = tQuaternion(FLIPPED(*quaternion, bone, 3), FLIPPED(*quaternion, bone, 0),
+                                                      FLIPPED(*quaternion, bone, 1), FLIPPED(*quaternion, bone, 2));
                         }
-                        if (r->unk_40 != 0)
-                        {
-                            // The four components are read from *rot itself.
-#define SWIZZLED(k) amSwizzle_F2B0((const sAmFloat4_F2B0*)rot, info->swizzle[k])
-                            *rot = sAmQuatW_F2B0(SWIZZLED(3), SWIZZLED(0), SWIZZLED(1), SWIZZLED(2));
-#undef SWIZZLED
-                        }
-                        if (info->unk_10 == -1)
-                            *rot = QuatMul(r->xf.rot, *rot);
-                        if (w == 1.0f)
-                            rotDone[b] = 1;
+                        if (bone->mParentPartId == -1) *quaternion = frame->OrientationOffset.Q * *quaternion;
+                        if (weight == 1.0f)
+                            isQuaternionSet[b] = 1;
                         else
-                            amNlerp_F2B0((t4Vector*)&self->localRot[b], rot, w);
+                            nlerpTo(&BoneQuaternion[b], quaternion, weight);
                     }
                 }
             }
         }
     }
 
-    for (int g = 0; g < self->numParts; g++)
-    {
-        // PORT: pointer arithmetic through int (offset-first addu).
-        sAmBoneInfo_F2B0* info =
-            (sAmBoneInfo_F2B0*)((sAnimModelPart*)(g * (int)sizeof(sAnimModelPart) + (int)self->parts))->boneNames;
-        for (int j = 0; j < ((sAnimModelPart*)(g * (int)sizeof(sAnimModelPart) + (int)self->parts))->numBones; j++)
-        {
-            int b = j + ((sAnimModelPart*)(g * (int)sizeof(sAnimModelPart) + (int)self->parts))->firstBone;
-            if (posDone[b] == 0)
-                *(t4Vector*)((b << 4) + (int)self->localPos) = info[j].pos;
-            if (rotDone[b] == 0)
-                *(t4Vector*)((b << 4) + (int)self->localRot) = info[j].rot;
+    for (int i = 0; i < NumModelParts; i++) {
+        tMdfBone* bones = ModelRefs[i].Bones;
+        for (int j = 0; j < ModelRefs[i].NumBones; j++) {
+            int b = j + ModelRefs[i].PartBoneOffset;
+            if (!isOffsetSet[b]) BoneOffset[b] = bones[j].mOffset;
+            if (!isQuaternionSet[b]) BoneQuaternion[b] = bones[j].mQuaternion;
         }
-        sAnimModelPart* pt = (sAnimModelPart*)(g * (int)sizeof(sAnimModelPart) + (int)self->parts);
-        if (pt->PartMorphIndex >= 0 && chanDone[pt->PartMorphIndex] == 0)
-            MEM_fill(&self->MorphChannels[pt->PartMorphOffset], 0, pt->NumMorphTargs * 4);
+        tModelPartRef* part = &ModelRefs[i];
+        if (part->PartMorphIndex >= 0 && !isMorphSet[part->PartMorphIndex])
+            MEM_fill(&MorphChannels[part->PartMorphOffset], 0, part->NumMorphTargs * sizeof(float));
     }
 }
 #endif
@@ -1146,166 +789,50 @@ extern "C" void func_0030F2B0(cAnimModel* self, int nLayers, sAnimLayer_F2B0* la
 //100%
 INCLUDE_ASM("animation/animmodel", setSkelMatrix__10cAnimModeliP14sAnimModelBone);
 #ifdef SKIP_ASM
-/**
- * Builds one bone's skeleton matrices from its pose with VU0 macro code.
- *
- * Converts the pose's rotation quaternion (+0x00) into rows 0-2 and its position (+0x10) into row 3 of unk_030[@p i],
- * then writes unk_034[@p i] as that matrix with each row scaled by the matching component of the model's +0x140 scale
- * vector.
- *
- * @param i  the bone index (On Tour boneidx)
- * @param animModelBone  the bone's pose: rotation quaternion then position (On Tour const tPose& pose)
- */
-// PORT: PS2-only VU0 macro-mode asm. Builds bone matrix unk_030[i] from the bone's quaternion
-// (rot, rows 0-2) and position (pos, row 3), then unk_034[i] = unk_030[i] with each row scaled
-// by the matching component of unk_140.
-// PORT: index-first (int) address arithmetic (pointer in int).
-void cAnimModel::setSkelMatrix(int i, sAnimModelBone* animModelBone)
+static inline void scaleAxes(const t4Matrix* bone, t4Matrix* scaled, const t4vect& scale)
 {
-#if EE_INLINE_ASM
-    __asm__ __volatile__(
-        ".set push\n"
-        ".set noreorder\n"
-        "lqc2       $vf4, 0x10(%0)\n"
-        "lqc2       $vf3, 0x0(%0)\n"
-        "vaddw.xyz  $vf1, $vf0, $vf0w\n"
-        "vadd.xyz   $vf5, $vf4, $vf4\n"
-        "vsub.w     $vf10, $vf10, $vf10\n"
-        "vsub.w     $vf11, $vf11, $vf11\n"
-        "vsub.w     $vf12, $vf12, $vf12\n"
-        "vmul.xyz   $vf6, $vf5, $vf4\n"
-        "vmulw.xyz  $vf7, $vf5, $vf4w\n"
-        "vopmula.xyz ACC, $vf5, $vf4\n"
-        "vmadd.xyz  $vf8, $vf0, $vf0\n"
-        "vsubay.x   ACC, $vf1, $vf6y\n"
-        "vmsubz.x   $vf10, $vf1, $vf6z\n"
-        "vsubaz.y   ACC, $vf1, $vf6z\n"
-        "vmsubx.y   $vf11, $vf1, $vf6x\n"
-        "vsubax.z   ACC, $vf1, $vf6x\n"
-        "vmsuby.z   $vf12, $vf1, $vf6y\n"
-        "vaddaz.y   ACC, $vf0, $vf8z\n"
-        "vmaddz.y   $vf10, $vf1, $vf7z\n"
-        "vaddax.z   ACC, $vf0, $vf8x\n"
-        "vmaddx.z   $vf11, $vf1, $vf7x\n"
-        "vaddax.y   ACC, $vf0, $vf8x\n"
-        "vmsubx.y   $vf12, $vf1, $vf7x\n"
-        "vadday.z   ACC, $vf0, $vf8y\n"
-        "vmsuby.z   $vf10, $vf1, $vf7y\n"
-        "vaddaz.x   ACC, $vf0, $vf8z\n"
-        "vmsubz.x   $vf11, $vf1, $vf7z\n"
-        "vadday.x   ACC, $vf0, $vf8y\n"
-        "vmaddy.x   $vf12, $vf1, $vf7y\n"
-        "sqc2       $vf3, 0x30(%1)\n"
-        "sqc2       $vf10, 0x0(%1)\n"
-        "sqc2       $vf11, 0x10(%1)\n"
-        "sqc2       $vf12, 0x20(%1)\n"
-        ".set pop\n"
-        :
-        : "r"(animModelBone), "r"((t4Matrix*)((i << 6) + (int)SkelMatrices))
-        : "memory");
-#else
-    QuatPosToMat4Volatile(&SkelMatrices[i], animModelBone->rot, animModelBone->pos);
-#endif /* EE_INLINE_ASM */
-#if EE_INLINE_ASM
-    __asm__ __volatile__(
-        ".set push\n"
-        ".set noreorder\n"
-        "lqc2       $vf1, 0x140(%2)\n"
-        "lqc2       $vf4, 0x0(%0)\n"
-        "lqc2       $vf5, 0x10(%0)\n"
-        "lqc2       $vf6, 0x20(%0)\n"
-        "lqc2       $vf7, 0x30(%0)\n"
-        "vmulx.xyzw $vf8, $vf4, $vf1x\n"
-        "vmuly.xyzw $vf9, $vf5, $vf1y\n"
-        "vmulz.xyzw $vf10, $vf6, $vf1z\n"
-        "vmulw.xyzw $vf11, $vf7, $vf1w\n"
-        "sqc2       $vf8, 0x0(%1)\n"
-        "sqc2       $vf9, 0x10(%1)\n"
-        "sqc2       $vf10, 0x20(%1)\n"
-        "sqc2       $vf11, 0x30(%1)\n"
-        ".set pop\n"
-        :
-        : "r"((t4Matrix*)((i << 6) + (int)SkelMatrices)), "r"((t4Matrix*)((i << 6) + (int)SkelMatricesScaled)),
-                "r"(this)
-        : "memory");
-#else
-    const t4Matrix& bone = SkelMatrices[i];
-    t4Matrix& scaled = SkelMatricesScaled[i];
-    scaled.row[0] = bone.row[0] * ScaleVect.x;
-    scaled.row[1] = bone.row[1] * ScaleVect.y;
-    scaled.row[2] = bone.row[2] * ScaleVect.z;
-    scaled.row[3] = bone.row[3] * ScaleVect.w;
-#endif /* EE_INLINE_ASM */
+    Mat4ScaleRowsSetReorderVolatile(scaled, bone, scale);
+}
+
+void cAnimModel::setSkelMatrix(int boneidx, sAnimModelBone* pose)
+{
+    QuatPosToMat4Volatile(&SkelMatrices[boneidx], pose->rot, pose->pos);
+    scaleAxes(&SkelMatrices[boneidx], &SkelMatricesScaled[boneidx], ScaleVect);
 }
 #endif
 
 //100%
 INCLUDE_ASM("animation/animmodel", transform__10cAnimModelPC5tPose);
 #ifdef SKIP_ASM
-// Child transform = parent transform a composed with local transform b.
-static inline sAnimModelBone amCombine_0200(const sAnimModelBone& a, const sAnimModelBone& b)
+// The bones' poses in the world, from their parents down. @p roots: where the bones without one go, in their order.
+void cAnimModel::transform(const tPose* roots)
 {
-    sAnimModelBone r;
-    r.rot = QuatMul(a.rot, b.rot);
-    r.pos = QuatRotate(a.rot, b.pos - (t4vect_Origin)) + a.pos;
-    return r;
-}
-
-
-/**
- * Rebuilds every bone's world transform from the model's local pose.
- *
- * For each part's bones in order: the parent is bones[parent index], or the next entry of @p roots for a root
- * bone; the local position is localPos[k] scaled componentwise by unk_140 and the local rotation is
- * localRot[k]; bones[k] = parent combined with local (rotate, then translate).
- *
- * @param roots  root transforms (position, rotation), one per root bone in part order (On Tour also passes
- *               their count)
- */
-// Rebuilds the world bones from the local pose: bone k = parent (or the next root transform) * local k.
-void cAnimModel::transform(const tPose* poses)
-{
-    sAnimModelBone* roots = (sAnimModelBone*)poses;
-    for (int i = 0; i < numParts; i++)
-    {
-        // PORT: pointer arithmetic through int (offset-first addu).
-        tMdfBone* info = (tMdfBone*)((sAnimModelPart*)(i * (int)sizeof(sAnimModelPart) + (int)parts))->boneNames;
-        for (int j = 0; j < ((sAnimModelPart*)(i * (int)sizeof(sAnimModelPart) + (int)parts))->numBones; j++)
-        {
-            int k = j + ((sAnimModelPart*)(i * (int)sizeof(sAnimModelPart) + (int)parts))->firstBone;
-            sAnimModelBone* parent;
-            tMdfBone* boneInfo = &info[j];
-            short parentIndex = boneInfo->mParentId;
-            if (parentIndex < 0)
+    for (int i = 0; i < NumModelParts; i++) {
+        tMdfBone* bones = ModelRefs[i].Bones;
+        for (int j = 0; j < ModelRefs[i].NumBones; j++) {
+            int k = j + ModelRefs[i].PartBoneOffset;
+            const tPose* parent;
+            short parentId = bones[j].mParentId;
+            if (parentId < 0)
                 parent = roots++;
             else
-                parent = &bones[parentIndex];
-            t4Vector* lp = (t4Vector*)((k << 4) + (int)localPos);
-            sAnimModelBone local;
-            local.pos = t4Vector(lp->x * ScaleVect.x, lp->y * ScaleVect.y, lp->z * ScaleVect.z,
-                    lp->w * ScaleVect.w);
-            local.rot = *(t4Vector*)((k << 4) + (int)localRot);
-            *(sAnimModelBone*)((k << 5) + (int)bones) = amCombine_0200(*parent, local);
+                parent = &getSkelPose(parentId);
+            tPose local;
+            local.P = getBoneOffset(k);
+            local.Q = BoneQuaternion[k];
+            ((tPose*)SkelPoses)[k] = *parent * local;
         }
     }
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("animation/animmodel", buildSkelMatrices__10cAnimModel);
 #ifdef SKIP_ASM
-/**
- * Builds the skeleton matrices of every bone from its world transform.
- *
- * cAnimModel::setSkelMatrix writes unk_030[i] from the bone's rotation and position, and unk_034[i] as that matrix with
- * its rows scaled by unk_140 (probably On Tour's getSkelMatrices and getSkelMatricesScaled).
- */
 void cAnimModel::buildSkelMatrices()
 {
-    int i;
-    for (i = 0; i < numBones; i++)
-    {
-        this->setSkelMatrix(i, &bones[i]);
+    for (int i = 0; i < TotalBones; i++) {
+        setSkelMatrix(i, &SkelPoses[i]);
     }
 }
 #endif
@@ -1313,34 +840,13 @@ void cAnimModel::buildSkelMatrices()
 //100%
 INCLUDE_ASM("animation/animmodel", transformHotSpot__10cAnimModelii);
 #ifdef SKIP_ASM
-/**
- * Returns point @p index of the part whose id is @p id, transformed by its bone matrix, or t4vect_Origin if none.
- *
- * The part's point table (unk_3C) holds 16-byte entries: x, y, z and a bone number relative to the part's firstBone.
- * The point (x, y, z, 1) is multiplied on VU0 by the matrix of bone firstBone + bone in unk_034.
- *
- * @param id  the sAnimModelPart::id to look for
- * @param index  the point's index in the part's table
- * @return the transformed point, or t4vect_Origin when no part has @p id
- */
-// Returns point `index` of the part with this id, transformed by its bone matrix (unk_034),
-// or t4vect_Origin when no part has the id.
-t4Vector cAnimModel::transformHotSpot(int id, int index)
+// Where one of a part's marked points is in the world.
+t4Vector cAnimModel::transformHotSpot(int partID, int index)
 {
-    for (int i = 0; i < numParts; i++)
-    {
-        // PORT: pointer arithmetic through int (offset-first addu).
-        sAnimModelPart* part = (sAnimModelPart*)(i * (int)sizeof(sAnimModelPart) + (int)parts);
-        if (part->id == id)
-        {
-            tMdfHotSpot* pt = (tMdfHotSpot*)((index << 4) + (int)part->HotSpots);
-            t4Matrix* boneMatrix = (t4Matrix*)(((pt->mBoneId + part->firstBone) << 6) + (int)SkelMatricesScaled);
-            t4Vector localPoint;
-            localPoint.x = pt->mOffset[0];
-            localPoint.y = pt->mOffset[1];
-            localPoint.z = pt->mOffset[2];
-            localPoint.w = 1.0f;
-            return *boneMatrix * localPoint;
+    for (int i = 0; i < NumModelParts; i++) {
+        if (ModelRefs[i].PartID == partID) {
+            return SkelMatricesScaled[ModelRefs[i].HotSpots[index].mBoneId + ModelRefs[i].PartBoneOffset]
+                * t4Vector(ModelRefs[i].HotSpots[index].mOffset, 1.0f);
         }
     }
     return t4vect_Origin;
@@ -1348,55 +854,21 @@ t4Vector cAnimModel::transformHotSpot(int id, int index)
 #endif
 
 //100%
-INCLUDE_ASM("animation/animmodel", cAnimModel_applyOffset);
+INCLUDE_ASM("animation/animmodel", applyOffset__10cAnimModelRC8t4Vector);
 #ifdef SKIP_ASM
-// PORT: PS2-only VU0 inline asm (vector add).
-static inline t4Vector amVecAdd(const t4Vector& src, t4Vector* b)
+void cAnimModel::applyOffset(const t4Vector& offset)
 {
-#if EE_INLINE_ASM
-    t4Vector a = src;
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(*b)
-        : "memory");
-    return r;
-#else
-    t4Vector a = src;
-    t4Vector r;
-    r.x = a.x + b->x;
-    r.y = a.y + b->y;
-    r.z = a.z + b->z;
-    r.w = a.w + b->w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-/**
- * Moves the whole posed model by an offset.
- *
- * Adds @p offset to every part bone's position and to row 3 (the translation) of its unk_030 and unk_034
- * matrices.
- *
- * @param offset  translation to add
- */
-void cAnimModel::applyOffset(t4Vector* offset)
-{
-    for (int i = 0; i < numParts; i++) {
-        for (int j = 0; j < parts[i].numBones; j++) {
-            int k = j + parts[i].firstBone;
-            bones[k].pos += *offset;
+    for (int i = 0; i < NumModelParts; i++) {
+        for (int j = 0; j < ModelRefs[i].NumBones; j++) {
+            int k = j + ModelRefs[i].PartBoneOffset;
+            SkelPoses[k].pos += offset;
             {
-                t4Vector shiftedPos = amVecAdd(SkelMatrices[k].getOffset(), offset);
-                SkelMatrices[k].row[3] = shiftedPos;
+                t4Vector position = static_cast<const t4MatrixVU&>(SkelMatrices[k]).getOffset() + offset;
+                SkelMatrices[k].row[3] = position;
             }
             {
-                t4Vector shiftedPos = amVecAdd(SkelMatricesScaled[k].getOffset(), offset);
-                SkelMatricesScaled[k].row[3] = shiftedPos;
+                t4Vector position = static_cast<const t4MatrixVU&>(SkelMatricesScaled[k]).getOffset() + offset;
+                SkelMatricesScaled[k].row[3] = position;
             }
         }
     }
@@ -1406,140 +878,51 @@ void cAnimModel::applyOffset(t4Vector* offset)
 //100%
 INCLUDE_ASM("animation/animmodel", render__10cAnimModelibi);
 #ifdef SKIP_ASM
-struct sAmMat_0640;
-
-struct sAmMat_0640 {
-    float m[16];
-    sAmMat_0640() {}
-    sAmMat_0640(const sAmMat_0640& s) { Mat4CopyVolatile(this, &s); }
-    sAmMat_0640& operator=(const sAmMat_0640& s)
-    {
-        Mat4CopyVolatile(this, &s);
-        return *this;
-    }
-    // placement array new for the one-time construction of the matrix palette.
-    void* operator new[](unsigned int, void* p) { return p; }
-} __attribute__((aligned(16)));
-
-
-// PORT: PS2-only VU0 inline asm (4x4 matrix multiply, d = b * a).
-static inline void vu0MulMat_0640(sAmMat_0640* d, const sAmMat_0640* a, const sAmMat_0640* b)
-{
-#if EE_INLINE_ASM
-    __asm__ __volatile__(
-        "lqc2      $vf4, 0x0(%1)\n"
-        "lqc2      $vf5, 0x10(%1)\n"
-        "lqc2      $vf6, 0x20(%1)\n"
-        "lqc2      $vf7, 0x30(%1)\n"
-        "lqc2      $vf8, 0x0(%2)\n"
-        "lqc2      $vf9, 0x10(%2)\n"
-        "lqc2      $vf10, 0x20(%2)\n"
-        "lqc2      $vf11, 0x30(%2)\n"
-        "vmulax.xyzw ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw $vf12, $vf7, $vf8w\n"
-        "vmulax.xyzw ACC, $vf4, $vf9x\n"
-        "vmadday.xyzw ACC, $vf5, $vf9y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf9z\n"
-        "vmaddw.xyzw $vf13, $vf7, $vf9w\n"
-        "vmulax.xyzw ACC, $vf4, $vf10x\n"
-        "vmadday.xyzw ACC, $vf5, $vf10y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf10z\n"
-        "vmaddw.xyzw $vf14, $vf7, $vf10w\n"
-        "vmulax.xyzw ACC, $vf4, $vf11x\n"
-        "vmadday.xyzw ACC, $vf5, $vf11y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf11z\n"
-        "vmaddw.xyzw $vf15, $vf7, $vf11w\n"
-        "sqc2      $vf12, 0x0(%0)\n"
-        "sqc2      $vf13, 0x10(%0)\n"
-        "sqc2      $vf14, 0x20(%0)\n"
-        "sqc2      $vf15, 0x30(%0)\n"
-        :
-        : "r"(d), "r"(a), "r"(b)
-        : "memory");
-#else
-    sAmMat_0640 result;
-    result.m[0] = a->m[0] * b->m[0] + a->m[4] * b->m[1] + a->m[8] * b->m[2] + a->m[12] * b->m[3];
-    result.m[1] = a->m[1] * b->m[0] + a->m[5] * b->m[1] + a->m[9] * b->m[2] + a->m[13] * b->m[3];
-    result.m[2] = a->m[2] * b->m[0] + a->m[6] * b->m[1] + a->m[10] * b->m[2] + a->m[14] * b->m[3];
-    result.m[3] = a->m[3] * b->m[0] + a->m[7] * b->m[1] + a->m[11] * b->m[2] + a->m[15] * b->m[3];
-    result.m[4] = a->m[0] * b->m[4] + a->m[4] * b->m[5] + a->m[8] * b->m[6] + a->m[12] * b->m[7];
-    result.m[5] = a->m[1] * b->m[4] + a->m[5] * b->m[5] + a->m[9] * b->m[6] + a->m[13] * b->m[7];
-    result.m[6] = a->m[2] * b->m[4] + a->m[6] * b->m[5] + a->m[10] * b->m[6] + a->m[14] * b->m[7];
-    result.m[7] = a->m[3] * b->m[4] + a->m[7] * b->m[5] + a->m[11] * b->m[6] + a->m[15] * b->m[7];
-    result.m[8] = a->m[0] * b->m[8] + a->m[4] * b->m[9] + a->m[8] * b->m[10] + a->m[12] * b->m[11];
-    result.m[9] = a->m[1] * b->m[8] + a->m[5] * b->m[9] + a->m[9] * b->m[10] + a->m[13] * b->m[11];
-    result.m[10] = a->m[2] * b->m[8] + a->m[6] * b->m[9] + a->m[10] * b->m[10] + a->m[14] * b->m[11];
-    result.m[11] = a->m[3] * b->m[8] + a->m[7] * b->m[9] + a->m[11] * b->m[10] + a->m[15] * b->m[11];
-    result.m[12] = a->m[0] * b->m[12] + a->m[4] * b->m[13] + a->m[8] * b->m[14] + a->m[12] * b->m[15];
-    result.m[13] = a->m[1] * b->m[12] + a->m[5] * b->m[13] + a->m[9] * b->m[14] + a->m[13] * b->m[15];
-    result.m[14] = a->m[2] * b->m[12] + a->m[6] * b->m[13] + a->m[10] * b->m[14] + a->m[14] * b->m[15];
-    result.m[15] = a->m[3] * b->m[12] + a->m[7] * b->m[13] + a->m[11] * b->m[14] + a->m[15] * b->m[15];
-    *d = result;
-#endif /* EE_INLINE_ASM */
-}
-
-static inline sAmMat_0640 mulMat_0640(const sAmMat_0640& a, const sAmMat_0640& b)
-{
-    sAmMat_0640 t;
-    vu0MulMat_0640(&t, &a, &b);
-    return t;
-}
-
+// static in both of the functions that draw.
 extern int cAnimModel_render_initFlag;
-extern sAmMat_0640 cAnimModel_render_skinMatrices[];
+extern t4MatrixVU cAnimModel_render_skinMatrices[64];
+extern int cAnimModel_rendershadow_initFlag;
+extern t4MatrixVU cAnimModel_rendershadow_skinMatrices[64];
 
-/**
- * Draws the model at one LOD with its skinning palette.
- *
- * Builds the static 64-matrix palette cAnimModel_render_skinMatrices (constructed once) as unk_034[i] times unk_038[i]; the bone
- * count is not checked against 64. With per-part refs (AllowVariance set), each used part's current variant ref
- * gets a set-matrices call (graphics virtual slot 111) and a draw (slot 99); otherwise one slot-111 call uses
- * lodInfo[lod] and each used part's first ref is drawn. Each draw also gets unk_140.y.
- *
- * @param lod  LOD slot, 0-3
- * @param x  draw flag for the board part (id sAnimModelPart::kPartBoard; On Tour: additiveBoard)
- * @param y  draw flag for every other part (On Tour: additivePlayer)
- */
-void cAnimModel::render(int lod, bool x, int y)
+inline void* operator new[](__SIZE_TYPE__, void* p) { return p; }
+
+static inline t4MatrixVU multiply(const t4Matrix& a, const t4Matrix& b)
 {
-    cPS2GraphicsMan* ctx = cGraphicsMan_TheGraphicsMan;
+    t4MatrixVU product(a, b);
+    return product;
+}
+
+void cAnimModel::render(int lod, bool additiveBoard, int additivePlayer)
+{
+    cPS2GraphicsMan* GrMan = cGraphicsMan_TheGraphicsMan;
     if (cAnimModel_render_initFlag == 0) {
-        new ((void*)cAnimModel_render_skinMatrices) sAmMat_0640[64];
+        new (cAnimModel_render_skinMatrices) t4MatrixVU[64];
         cAnimModel_render_initFlag = 1;
     }
-    for (int i = 0; i < numBones; i++) {
-        cAnimModel_render_skinMatrices[i] = mulMat_0640(((sAmMat_0640*)SkelMatricesScaled)[i], ((sAmMat_0640*)InvDefaultMatrices)[i]);
+    for (int i = 0; i < TotalBones; i++) {
+        cAnimModel_render_skinMatrices[i] = multiply(SkelMatricesScaled[i], InvDefaultMatrices[i]);
     }
-    if (AllowVariance != 0) {
-        for (int j = 0; j < numParts; j++) {
-            // PORT: pointer arithmetic through int (offset-first addu).
-            sAnimModelPart* animModelPart = (sAnimModelPart*)(j * (int)sizeof(sAnimModelPart) + (int)parts);
-            if (animModelPart->lods[lod].used != 0) {
-                sAnimModelLodRef* animModelLodRef = &animModelPart->lods[lod].refs[animModelPart->refIndex];
-                if (animModelLodRef->part != 0) {
-                    ctx->GenerateBlendedMatrices((const t4Matrix*)cAnimModel_render_skinMatrices, 0,
-                            (const tMdfBlendedMatrix*)animModelLodRef->BlendTable.Table,
-                            animModelLodRef->BlendTable.NumEntries, 0);
-                    int additive = parts[j].id == sAnimModelPart::kPartBoard ? x : y;
-                    ctx->DrawCharModel((const tMdfModelHeader*)animModelLodRef->part, animModelLodRef->data,
-                            ScaleVect.y, additive, 0);
+    if (AllowVariance) {
+        for (int i = 0; i < NumModelParts; i++) {
+            if (ModelRefs[i].ModelLOD[lod].used) {
+                tModelPartVariant* variant = &ModelRefs[i].ModelLOD[lod].Variants[ModelRefs[i].ActiveVariant];
+                if (variant->Header != 0) {
+                    GrMan->GenerateBlendedMatrices(cAnimModel_render_skinMatrices, 0, variant->BlendTable.Table,
+                                                   variant->BlendTable.NumEntries, 0);
+                    int additive = ModelRefs[i].PartID == tModelPartRef::kPartBoard ? additiveBoard : additivePlayer;
+                    GrMan->DrawCharModel(variant->Header, variant->Data, ScaleVect.y, additive, 0);
                 }
             }
         }
     } else {
-        ctx->GenerateBlendedMatrices((const t4Matrix*)cAnimModel_render_skinMatrices, 0,
-                (const tMdfBlendedMatrix*)lodInfo[lod].Table, lodInfo[lod].NumEntries, 0);
-        for (int j = 0; j < numParts; j++) {
-            // PORT: pointer arithmetic through int (offset-first addu).
-            sAnimModelPart* animModelPart = (sAnimModelPart*)(j * (int)sizeof(sAnimModelPart) + (int)parts);
-            if (animModelPart->lods[lod].used != 0) {
-                sAnimModelLodRef* animModelLodRef = animModelPart->lods[lod].refs;
-                if (animModelLodRef->part != 0) {
-                    int additive = animModelPart->id == sAnimModelPart::kPartBoard ? x : y;
-                    ctx->DrawCharModel((const tMdfModelHeader*)animModelLodRef->part, animModelLodRef->data,
-                            ScaleVect.y, additive, 0);
+        GrMan->GenerateBlendedMatrices(cAnimModel_render_skinMatrices, 0, MatrixTable[lod].Table,
+                                       MatrixTable[lod].NumEntries, 0);
+        for (int i = 0; i < NumModelParts; i++) {
+            if (ModelRefs[i].ModelLOD[lod].used) {
+                tModelPartVariant* variant = ModelRefs[i].ModelLOD[lod].Variants;
+                if (variant->Header != 0) {
+                    int additive = ModelRefs[i].PartID == tModelPartRef::kPartBoard ? additiveBoard : additivePlayer;
+                    GrMan->DrawCharModel(variant->Header, variant->Data, ScaleVect.y, additive, 0);
                 }
             }
         }
@@ -1550,143 +933,40 @@ void cAnimModel::render(int lod, bool x, int y)
 //100%
 INCLUDE_ASM("animation/animmodel", rendershadow__10cAnimModeliRC5tARGBT2);
 #ifdef SKIP_ASM
-struct sAmMat_0948;
+static inline bool isBoard(int partID) { return (unsigned int)(partID - tModelPartRef::kPartBoots) < 2; }
 
-struct sAmMat_0948 {
-    float m[16];
-    sAmMat_0948() {}
-    sAmMat_0948(const sAmMat_0948& s) { Mat4CopyVolatile(this, &s); }
-    sAmMat_0948& operator=(const sAmMat_0948& s)
-    {
-        Mat4CopyVolatile(this, &s);
-        return *this;
-    }
-    // placement array new for the one-time construction of the matrix palette.
-    void* operator new[](unsigned int, void* p) { return p; }
-} __attribute__((aligned(16)));
-
-
-// PORT: PS2-only VU0 inline asm (4x4 matrix multiply, d = b * a).
-static inline void vu0MulMat_0948(sAmMat_0948* d, const sAmMat_0948* a, const sAmMat_0948* b)
-{
-#if EE_INLINE_ASM
-    __asm__ __volatile__(
-        "lqc2      $vf4, 0x0(%1)\n"
-        "lqc2      $vf5, 0x10(%1)\n"
-        "lqc2      $vf6, 0x20(%1)\n"
-        "lqc2      $vf7, 0x30(%1)\n"
-        "lqc2      $vf8, 0x0(%2)\n"
-        "lqc2      $vf9, 0x10(%2)\n"
-        "lqc2      $vf10, 0x20(%2)\n"
-        "lqc2      $vf11, 0x30(%2)\n"
-        "vmulax.xyzw ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw $vf12, $vf7, $vf8w\n"
-        "vmulax.xyzw ACC, $vf4, $vf9x\n"
-        "vmadday.xyzw ACC, $vf5, $vf9y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf9z\n"
-        "vmaddw.xyzw $vf13, $vf7, $vf9w\n"
-        "vmulax.xyzw ACC, $vf4, $vf10x\n"
-        "vmadday.xyzw ACC, $vf5, $vf10y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf10z\n"
-        "vmaddw.xyzw $vf14, $vf7, $vf10w\n"
-        "vmulax.xyzw ACC, $vf4, $vf11x\n"
-        "vmadday.xyzw ACC, $vf5, $vf11y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf11z\n"
-        "vmaddw.xyzw $vf15, $vf7, $vf11w\n"
-        "sqc2      $vf12, 0x0(%0)\n"
-        "sqc2      $vf13, 0x10(%0)\n"
-        "sqc2      $vf14, 0x20(%0)\n"
-        "sqc2      $vf15, 0x30(%0)\n"
-        :
-        : "r"(d), "r"(a), "r"(b)
-        : "memory");
-#else
-    sAmMat_0948 result;
-    result.m[0] = a->m[0] * b->m[0] + a->m[4] * b->m[1] + a->m[8] * b->m[2] + a->m[12] * b->m[3];
-    result.m[1] = a->m[1] * b->m[0] + a->m[5] * b->m[1] + a->m[9] * b->m[2] + a->m[13] * b->m[3];
-    result.m[2] = a->m[2] * b->m[0] + a->m[6] * b->m[1] + a->m[10] * b->m[2] + a->m[14] * b->m[3];
-    result.m[3] = a->m[3] * b->m[0] + a->m[7] * b->m[1] + a->m[11] * b->m[2] + a->m[15] * b->m[3];
-    result.m[4] = a->m[0] * b->m[4] + a->m[4] * b->m[5] + a->m[8] * b->m[6] + a->m[12] * b->m[7];
-    result.m[5] = a->m[1] * b->m[4] + a->m[5] * b->m[5] + a->m[9] * b->m[6] + a->m[13] * b->m[7];
-    result.m[6] = a->m[2] * b->m[4] + a->m[6] * b->m[5] + a->m[10] * b->m[6] + a->m[14] * b->m[7];
-    result.m[7] = a->m[3] * b->m[4] + a->m[7] * b->m[5] + a->m[11] * b->m[6] + a->m[15] * b->m[7];
-    result.m[8] = a->m[0] * b->m[8] + a->m[4] * b->m[9] + a->m[8] * b->m[10] + a->m[12] * b->m[11];
-    result.m[9] = a->m[1] * b->m[8] + a->m[5] * b->m[9] + a->m[9] * b->m[10] + a->m[13] * b->m[11];
-    result.m[10] = a->m[2] * b->m[8] + a->m[6] * b->m[9] + a->m[10] * b->m[10] + a->m[14] * b->m[11];
-    result.m[11] = a->m[3] * b->m[8] + a->m[7] * b->m[9] + a->m[11] * b->m[10] + a->m[15] * b->m[11];
-    result.m[12] = a->m[0] * b->m[12] + a->m[4] * b->m[13] + a->m[8] * b->m[14] + a->m[12] * b->m[15];
-    result.m[13] = a->m[1] * b->m[12] + a->m[5] * b->m[13] + a->m[9] * b->m[14] + a->m[13] * b->m[15];
-    result.m[14] = a->m[2] * b->m[12] + a->m[6] * b->m[13] + a->m[10] * b->m[14] + a->m[14] * b->m[15];
-    result.m[15] = a->m[3] * b->m[12] + a->m[7] * b->m[13] + a->m[11] * b->m[14] + a->m[15] * b->m[15];
-    *d = result;
-#endif /* EE_INLINE_ASM */
-}
-
-static inline sAmMat_0948 mulMat_0948(const sAmMat_0948& a, const sAmMat_0948& b)
-{
-    sAmMat_0948 t;
-    vu0MulMat_0948(&t, &a, &b);
-    return t;
-}
-
-extern int cAnimModel_rendershadow_initFlag;
-extern sAmMat_0948 cAnimModel_rendershadow_skinMatrices[];
-
-/**
- * Draws the model's shadow pass with one colour for board parts and another for the rest.
- *
- * First builds cAnimModel_rendershadow_skinMatrices (64 matrices, constructed once) as unk_030[i] * unk_038[i] for
- * each bone. With AllowVariance set, each part used at @p lod uploads the matrices for its selected variant (graphics
- * manager slot 111) and draws it
- * (slot 100); otherwise the lod's matrices from lodInfo are uploaded once and every used part's first variant is
- * drawn. Parts with id 1 or 2 are drawn with @p boardcol, the others with @p shdwcol.
- *
- * @param lod  the level of detail to draw
- * @param boardcol  the colour of parts with id 1 or 2
- * @param shdwcol  the colour of the others
- */
+// The boots are drawn with the board.
 void cAnimModel::rendershadow(int lod, const tARGB& boardcol, const tARGB& shdwcol)
 {
     if (cAnimModel_rendershadow_initFlag == 0) {
-        new ((void*)cAnimModel_rendershadow_skinMatrices) sAmMat_0948[64];
+        new (cAnimModel_rendershadow_skinMatrices) t4MatrixVU[64];
         cAnimModel_rendershadow_initFlag = 1;
     }
-    cPS2GraphicsMan* ctx = cGraphicsMan_TheGraphicsMan;
-    for (int i = 0; i < numBones; i++) {
-        cAnimModel_rendershadow_skinMatrices[i] = mulMat_0948(((sAmMat_0948*)SkelMatrices)[i], ((sAmMat_0948*)InvDefaultMatrices)[i]);
+    cPS2GraphicsMan* GrMan = cGraphicsMan_TheGraphicsMan;
+    for (int i = 0; i < TotalBones; i++) {
+        cAnimModel_rendershadow_skinMatrices[i] = multiply(SkelMatrices[i], InvDefaultMatrices[i]);
     }
-    if (AllowVariance != 0) {
-        for (int j = 0; j < numParts; j++) {
-            // PORT: pointer arithmetic through int (offset-first addu).
-            sAnimModelPart* animModelPart = (sAnimModelPart*)(j * (int)sizeof(sAnimModelPart) + (int)parts);
-            if (animModelPart->lods[lod].used != 0) {
-                sAnimModelLodRef* animModelLodRef = &animModelPart->lods[lod].refs[animModelPart->refIndex];
-                if (animModelLodRef->part != 0) {
-                    ctx->GenerateBlendedMatrices((const t4Matrix*)cAnimModel_rendershadow_skinMatrices, 0,
-                            (const tMdfBlendedMatrix*)animModelLodRef->BlendTable.Table,
-                            animModelLodRef->BlendTable.NumEntries, 0);
-                    int ok = (unsigned)(parts[j].id - 1) < 2;
-                    const tARGB& colour = ok ? boardcol : shdwcol;
-                    ctx->DrawCharShadowModel((const tMdfModelHeader*)animModelLodRef->part, animModelLodRef->data,
-                            colour);
+    if (AllowVariance) {
+        for (int i = 0; i < NumModelParts; i++) {
+            if (ModelRefs[i].ModelLOD[lod].used) {
+                tModelPartVariant* variant = &ModelRefs[i].ModelLOD[lod].Variants[ModelRefs[i].ActiveVariant];
+                if (variant->Header != 0) {
+                    GrMan->GenerateBlendedMatrices(cAnimModel_rendershadow_skinMatrices, 0, variant->BlendTable.Table,
+                                                   variant->BlendTable.NumEntries, 0);
+                    const tARGB& colour = isBoard(ModelRefs[i].PartID) ? boardcol : shdwcol;
+                    GrMan->DrawCharShadowModel(variant->Header, variant->Data, colour);
                 }
             }
         }
     } else {
-        ctx->GenerateBlendedMatrices((const t4Matrix*)cAnimModel_rendershadow_skinMatrices, 0,
-                (const tMdfBlendedMatrix*)lodInfo[lod].Table, lodInfo[lod].NumEntries, 0);
-        for (int j = 0; j < numParts; j++) {
-            // PORT: pointer arithmetic through int (offset-first addu).
-            sAnimModelPart* animModelPart = (sAnimModelPart*)(j * (int)sizeof(sAnimModelPart) + (int)parts);
-            if (animModelPart->lods[lod].used != 0) {
-                sAnimModelLodRef* animModelLodRef = animModelPart->lods[lod].refs;
-                if (animModelLodRef->part != 0) {
-                    int ok = (unsigned)(animModelPart->id - 1) < 2;
-                    const tARGB& colour = ok ? boardcol : shdwcol;
-                    ctx->DrawCharShadowModel((const tMdfModelHeader*)animModelLodRef->part, animModelLodRef->data,
-                            colour);
+        GrMan->GenerateBlendedMatrices(cAnimModel_rendershadow_skinMatrices, 0, MatrixTable[lod].Table,
+                                       MatrixTable[lod].NumEntries, 0);
+        for (int i = 0; i < NumModelParts; i++) {
+            if (ModelRefs[i].ModelLOD[lod].used) {
+                tModelPartVariant* variant = ModelRefs[i].ModelLOD[lod].Variants;
+                if (variant->Header != 0) {
+                    const tARGB& colour = isBoard(ModelRefs[i].PartID) ? boardcol : shdwcol;
+                    GrMan->DrawCharShadowModel(variant->Header, variant->Data, colour);
                 }
             }
         }
@@ -1697,78 +977,47 @@ void cAnimModel::rendershadow(int lod, const tARGB& boardcol, const tARGB& shdwc
 //100%
 INCLUDE_ASM("animation/animmodel", getBoneSkelIndex__10cAnimModeliPCc);
 #ifdef SKIP_ASM
-struct sAmItem50 {
-    char name[0x50];
-};
-
-/**
- * Finds a bone by name in one part and returns its skeleton index.
- *
- * Compares the part's 0x50-byte bone names with strcmp (strcmp); the part number is not range-checked.
- *
- * @param idx  part number (On Tour: partID), mapped through partIndex
- * @param name  bone name
- * @return the part's firstBone plus the bone's position in the part, or -1 when no bone has that name
- */
-int cAnimModel::getBoneSkelIndex(int idx, const char* name)
+int cAnimModel::getBoneSkelIndex(int partID, const char* name)
 {
-    sAnimModelPart* animModelPart = &parts[partIndex[idx]];
-    sAmItem50* items = (sAmItem50*)animModelPart->boneNames;
-    for (int i = 0; i < animModelPart->numBones; i++)
-    {
-        if (strcmp((const char*)(&items[i]), name) == 0)
-            return animModelPart->firstBone + i;
+    tModelPartRef* part = &ModelRefs[PartModelOffset[partID]];
+    tMdfBone* bones = part->Bones;
+    for (int i = 0; i < part->NumBones; i++) {
+        if (strcmp(bones[i].mName, name) == 0) return part->PartBoneOffset + i;
     }
     return -1;
 }
 #endif
 
 //100%
-INCLUDE_ASM("animation/animmodel", cAnimModel_getGraftMask);
+INCLUDE_ASM("animation/animmodel", getGraftMask__10cAnimModeliPCc);
 #ifdef SKIP_ASM
-/**
- * Builds the 64-bit bone mask for a comma-separated list of bone names in one part.
- *
- * Each name sets bit firstBone + j of the part's bone with exactly that name. When the part has a channel bit
- * (PartMorphIndex >= 0), "morph" sets bit numBones + PartMorphIndex instead; that test compares only the name's own
- * length, so a prefix of "morph" matches too.
- *
- * @param idx  part number (On Tour: partID); an out-of-range or unmapped part gives 0
- * @param names  comma-separated bone names
- * @return the mask; unknown names add nothing
- */
-ulong cAnimModel::getGraftMask(int idx, const char* names)
+// The bits of a part's bones, for a frame's Mask: @p names has them with commas between. "morph" is its morphing.
+ulong cAnimModel::getGraftMask(int partID, const char* names)
 {
-    if (maxPartIndex < idx)
-        return 0;
-    int* tbl = partIndex;
-    if (tbl == 0 || tbl[idx] < 0)
-        return 0;
-    const char* token = names;
+    if (MaxPartID < partID) return 0;
+    int* partOffsets = PartModelOffset;
+    if (partOffsets == 0 || partOffsets[partID] < 0) return 0;
+    const char* name = names;
     ulong mask = 0;
-    sAnimModelPart* part = &parts[tbl[idx]];
-    while (*token) {
-        const char* tokenEnd = token;
-        if (*tokenEnd != 0 && *tokenEnd != ',') {
-            do
-                tokenEnd++;
-            while (*tokenEnd != 0 && *tokenEnd != ',');
+    tModelPartRef* part = &ModelRefs[partOffsets[partID]];
+    while (*name) {
+        const char* nameEnd = name;
+        while (*nameEnd != 0 && *nameEnd != ',') {
+            nameEnd++;
         }
-        int len = tokenEnd - token;
-        if (part->PartMorphIndex >= 0 && strncmp(token, "morph", len) == 0) {
-            mask |= (ulong)1 << (part->PartMorphIndex + numBones);
+        int length = nameEnd - name;
+        if (part->PartMorphIndex >= 0 && strncmp(name, "morph", length) == 0) {
+            mask |= (ulong)1 << (part->PartMorphIndex + TotalBones);
         } else {
-            char* list = part->boneNames;
-            int j = 0;
-            ulong one = 1;
-            for (; j < part->numBones; j++) {
-                if (strncmp(list + j * 80, token, len) == 0 && *(list + len + j * 80) == 0) {
-                    mask |= one << (part->firstBone + j);
+            tMdfBone* bones = part->Bones;
+            for (int i = 0; i < part->NumBones; i++) {
+                if (strncmp(bones[i].mName, name, length) == 0 && bones[i].mName[length] == 0) {
+                    mask |= (ulong)1 << (part->PartBoneOffset + i);
                     break;
                 }
             }
         }
-        token = tokenEnd + (*tokenEnd == ',');
+        name = nameEnd + (*nameEnd == ',');
     }
     return mask;
 }
@@ -1777,33 +1026,17 @@ ulong cAnimModel::getGraftMask(int idx, const char* names)
 //100%
 INCLUDE_ASM("animation/animmodel", writeToReplayFrame__10cAnimModelP14cBxReplayFrame);
 #ifdef SKIP_ASM
-/**
- * Writes the model's bone transforms (numBones x 0x20 bytes) to a replay frame.
- *
- * Calls the stream's first virtual, which is the replay stream's write (as in cReplay::saveFrame()); the local
- * cAmStream class has the two names swapped and calls it read.
- *
- * @param data  the replay frame stream (On Tour: cBxReplayFrame*)
- */
 void cAnimModel::writeToReplayFrame(cBxReplayFrame* data)
 {
-    data->write((const char*)bones, numBones << 5);
+    data->write((const char*)SkelPoses, TotalBones * sizeof(sAnimModelBone));
 }
 #endif
 
 //100%
 INCLUDE_ASM("animation/animmodel", readFromReplayFrame__10cAnimModelP14cBxReplayFrame);
 #ifdef SKIP_ASM
-/**
- * Reads the model's bone transforms (numBones x 0x20 bytes) back from a replay frame.
- *
- * Calls the stream's second virtual, which is the replay stream's read (as in cReplay::restoreFrame()); the
- * local cAmStream class has the two names swapped and calls it write.
- *
- * @param data  the replay frame stream (On Tour: cBxReplayFrame*)
- */
 void cAnimModel::readFromReplayFrame(cBxReplayFrame* data)
 {
-    data->read((char*)bones, numBones << 5);
+    data->read((char*)SkelPoses, TotalBones * sizeof(sAnimModelBone));
 }
 #endif

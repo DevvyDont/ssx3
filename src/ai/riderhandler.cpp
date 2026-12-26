@@ -34,10 +34,6 @@
 #include "visualfx/visualeffectsman.h"
 
 #ifdef SKIP_ASM
-// g++'s names for ~cAngerFX and ~cDynamicSprayFX, which this destructor calls: retail's dtors are still views
-// (visualfx/angerfx.cpp: no member for the +4 buffer yet; visualfx/boardwakefx.cpp: delete[] via cMemMan_free).
-__asm__("_$_8cAngerFX = cAngerFX__cAngerFX");
-__asm__("_$_15cDynamicSprayFX = cDynamicSprayFX__cDynamicSprayFX");
 extern "C" void readFromReplayFrame__13cRiderHandlerP15cReplayFramePtr(void* self, void* src);
 #endif
 

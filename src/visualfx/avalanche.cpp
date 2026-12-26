@@ -29,7 +29,6 @@
 #include "replay/frameptr.h"
 #include "sound/audiointerface.h"
 #include "sound/ssxaudio.h"
-#include "visualfx/angerfx_classes.h"
 #include "visualfx/avalanche.h"
 #include "visualfx/renderstateman.h"
 #include "world/instancerecord.h"
@@ -44,8 +43,6 @@ const float kMaxTurnInFrame = 2.0943951f;       // what 255 in a frame's turn st
 // For the menu's lines: a node's path, and from the objects an avalanche hits to the player.
 extern tBxVertex vertlist[2048];
 extern tBxVertex collisionvertlist[64];
-
-#define MIN(a, b) ((a) < (b) ? (a) : (b))
 
 static inline float min(float a, float b) { return a < b ? a : b; }
 
@@ -332,20 +329,8 @@ INCLUDE_ASM("visualfx/avalanche", calculate__14tAvalancheNodeP10tAvalanche);
 static inline float frandTo(float hi) { return hi * frand(); }
 extern "C" bool hasAnimationChannels(tInstanceRecord* self);
 // How often a node moves in one frame of its path (1), and whether it bounces off objects.
-extern int sStepsPerFrame __asm__("D_004A3AC8");
-extern int sBounceOffObjects __asm__("D_004A3ACC");
-
-static inline tARGB operator-(const tARGB& a, const tARGB& b)
-{
-    return tARGB(a.A - b.A, a.R - b.R, a.G - b.G, a.B - b.B);
-}
-
-static inline tARGB operator+(const tARGB& a, const tARGB& b)
-{
-    return tARGB(a.A + b.A, a.R + b.R, a.G + b.G, a.B + b.B);
-}
-
-static inline tARGB operator*(const tARGB& a, float s) { return tARGB(a.A * s, a.R * s, a.G * s, a.B * s); }
+extern int sStepsPerFrame;
+extern int sBounceOffObjects;
 
 // Whether the patch is loaded.
 static inline int isValid(const cWorldCache* wc, const tPatchRecord* patch)

@@ -72,25 +72,21 @@ struct cRiderSphereTree;
 struct sXf;
 
 struct cDynamicColourEmitter; // render/particle.h
-struct tParticleData;         // render/particle.h (On Tour 0xD8; retail copies 0xD8)
+struct tParticleData;         // render/particle.h
 struct tParticleEmitter;      // render/particle.h
 struct tBxVertex;             // render/2drender.h (cBoardTrailFX's strips)
 struct cReplayFramePtr;
 
 // On Tour struct tCheatState (4 chars). Retail reads m_misc with lbu only (it also holds the cheat input bits).
 struct tCheatState {
-    // m_state values (names ours). [U] cCheatFX::updateState: the reset state 0 counts the code's inputs, a wrong count
-    // drops to -1 (a handplant input starts over), kCheatCodeSteps right counts reach 1; cCheatFX::update turns on
-    // eUS_UltraUber with full boost while it is 1.
+    // m_state values (names ours).
     enum eCheatState { kCheat_Failed = -1, kCheat_Entering = 0, kCheat_On = 1 };
-    // The code's length (name ours). [O] On Tour's cCheatFX::m_cheatStateEnterCounts[9]; [U] updateState turns the
-    // cheat on when m_index reaches it.
+    // The code's length (name ours).
     enum { kCheatCodeSteps = 9 };
-    char m_state;           // 0x0 [O] eCheatState; [U] lb/sb (cCheatFX::update, cCheatFX::updateState)
-    unsigned char m_index;  // 0x1 [O] char; [U] lbu/sb, compared unsigned with kCheatCodeSteps (cCheatFX::updateState)
-    char m_count;           // 0x2 [O]; [U] lb/lbu/sb
-    unsigned char m_misc;   // 0x3 [O] char; [U] lbu/sb only (cCheatFX::setCheatInput, cCheatFX::clearInput,
-                            //      cCheatFX::getInput, cCheatFX::update's srl)
+    char m_state;           // 0x0 eCheatState
+    unsigned char m_index;  // 0x1 the step of the code
+    char m_count;           // 0x2 boosts in this step
+    unsigned char m_misc;   // 0x3 the inputs, and what is allowed (kCheatBit_...)
 };
 
 CHECK_OFFSET(tCheatState, m_state, 0x0);
@@ -99,21 +95,19 @@ CHECK_OFFSET(tCheatState, m_count, 0x2);
 CHECK_OFFSET(tCheatState, m_misc, 0x3);
 CHECK_SIZE(tCheatState, 0x4);
 
-// One board-wake ribbon vertex (On Tour struct tBoardWakeVertex, 0x20: a, r, g, b bytes, u, v, p). Retail's is 0x30 and
-// laid out like tBxVertex (render/2drender.h): [U] cPS2GraphicsMan::sendWakeRibbon (under cPS2GraphicsMan::RenderBoardWake) copies each
-// one into the VIF packet as a tBxVertex; [R] cBoardWakeFX_cBoardWakeFX allocates one block of 160 (5 rows x 32).
+// One board-wake ribbon vertex.
 struct tBoardWakeVertex {
-    float u;                             // 0x00 [O]; [U] createSeg: the wake length * 0.5 wrapped into -32..32; reset 0
-    float v;                             // 0x04 [O]; [U] reset: the row's height factor
-                                         //      (0.99 - row * 0.98 / (rows - 1))
-    float one;                           // 0x08 (name as tBxVertex::one) [U] reset 1.0 (the Q coordinate)
-    int w;                               // 0x0C (name ours; tBxVertex::pad) [U] reset 0 (the texture qword's 4th word)
-    int r;                               // 0x10 [O]; [U] createSeg: the ground colour's R * 128
-    int g;                               // 0x14 [O]; [U] createSeg: G * 128
-    int b;                               // 0x18 [O]; [U] createSeg: B * 128
-    int a;                               // 0x1C [O]; [U] fillCurrentSeg: the wake parameters' alpha * 128
-    t4Vector p;                          // 0x20 [O]; [U] fillCurrentSeg sets the head entry's position;
-                                         //      update drifts it
+    float u;                             // 0x00
+    float v;                             // 0x04
+    float one;                           // 0x08 (name as tBxVertex::one)
+    int w;                               // 0x0C
+    int r;                               // 0x10
+    int g;                               // 0x14
+    int b;                               // 0x18
+    int a;                               // 0x1C
+    t4Vector p;                          // 0x20
+
+    tBoardWakeVertex() {}
 };
 
 CHECK_OFFSET(tBoardWakeVertex, u, 0x00);
@@ -129,28 +123,14 @@ CHECK_SIZE(tBoardWakeVertex, 0x30);
 
 // cBoardWakeFX (cRiderHandler + 0x3B0, 0xC0 bytes): FX part; ctor cBoardWakeFX_cBoardWakeFX (in charge: cRider at this
 // + 0xC0); vtable cBoardWakeFX$6cRider cBoardWakeFX_cRider_vtbl.
-// Members: [O] On Tour's cBoardWakeFX (same order; retail has 5 vertex rows where On Tour has 4, so mWakeVerts and
-// mPreCalculatedGravityMultiplier have 5 entries and the members after them sit 8 bytes higher until mLastWakePos;
-// retail has no mWorldOffset). [P] the preview's IsWakeActive / GetChunkySprayVelocity and its asserts
-// "mWakeLineSegs %d kMaxWakeLineSegs %d" / "mWakeMaxNumLines %d kMaxWakeNumLines %d" (d:/ssx/code/source/visualfx/
-// boardwakefx.cpp). [U] cBoardWakeFX::reset, cBoardWakeFX::update, cBoardWakeFX::fillCurrentSeg,
-// cBoardWakeFX::createSeg.
-// One wake line of cBoardWakeFX (On Tour struct tWakeLine, 0x60 with mVel[4]; retail 0x70 with five rows, like
-// mWakeVerts[5]). [R] cBoardWakeFX_cBoardWakeFX: operator new[](32 x 0x70, "WakeLines_cBoardWakeFX"); [P] the preview's
-// GetChunkySprayVelocity__12cBoardWakeFX steps mWakeLines by 0x70 and returns mVel[mWakeLineSegs - 1] (retail
-// cBoardWakeFX_GetChunkySprayVelocity); [U] cBoardWakeFX::fillCurrentSeg fills one, cBoardWakeFX::update ages and drifts them.
 struct tWakeLine {
-    t4vect mVel[5];                      // 0x00 [O] mVel[4] (retail 5 rows); [P] GetChunkySprayVelocity returns row
-                                         //      mWakeLineSegs - 1; [U] fillCurrentSeg: row i = (side * t * t * 0.75 + up
-                                         //      * t) * the wake speed
-    t4Vector mAngleCorrection;           // 0x50 [O] (On Tour 0x40, after mVel); [U] fillCurrentSeg: 0.85 * (mVelocity
-                                         //      - forward * |mVelocity|); update drifts the line by it, fading with age
-    float mExtraInitalVelocityFactor;    // 0x60 [O] (EA's spelling; On Tour 0x50); [U] fillCurrentSeg stores its last
-                                         //      argument ([O] fillCurrentSeg(..., float extraInitialVelocity)); update
-                                         //      scales a young line's growth by it
-    float mAge;                          // 0x64 [O] (On Tour 0x54); [U] fillCurrentSeg zeroes it; update adds 1/60 a
-                                         //      frame and drops the line once it passes mWakeLife
+    t4Vector mVel[5];                    // 0x00
+    t4Vector mAngleCorrection;           // 0x50
+    float mExtraInitalVelocityFactor;    // 0x60
+    float mAge;                          // 0x64
     char unk_068[0x8];                   // 0x68 padding to the 16-aligned size
+
+    tWakeLine() {}                       // [O]
 };
 
 CHECK_OFFSET(tWakeLine, mVel, 0x00);
@@ -162,38 +142,23 @@ CHECK_SIZE(tWakeLine, 0x70);
 
 class cBoardWakeFX : virtual public cRider {
 public:
-    // 0x00: the virtual-base pointer to the shared cRider (g++ 2.95's _vb$6cRider);
-    //      [R] cBoardWakeFX_cBoardWakeFX
-    int mNumWakeLines;                        // 0x04 [O]; [P] IsWakeActive (preview lw 0x4, > 0); [U] reset 0, createSeg
-                                              //      counts it up to mWakeMaxNumLines, update cuts it at the first dead line
-    int mCurrentWakeLine;                     // 0x08 [O]; [P] GetChunkySprayVelocity (preview lw 0x8, x 0x70); [U] reset 0,
-                                              //      createSeg moves it back one place in the ring, update walks from it
-    tWakeLine* mWakeLines;                    // 0x0C [O]; [P] GetChunkySprayVelocity (preview lw 0xC); [R] ctor operator
-                                              //      new[](32 x 0x70, "WakeLines_cBoardWakeFX"); dtor frees it
-    tBoardWakeVertex* mWakeVerts[5];          // 0x10 [O] (On Tour [4]); [R] ctor: one "WakeVerts_cBoardWakeFX" block of
-                                              //      160 x 0x30, row i = row 0 + i * 32; dtor frees row 0; [U] reset, update
-    float mPreCalculatedGravityMultiplier[5]; // 0x24 [O] (On Tour [4] at 0x20); [U] reset: row i = i / (mWakeLineSegs - 1)
-                                              //      * -25; update adds row j's to its points' z each frame
-    float mWakeRandomnessSeed;                // 0x38 [O] (On Tour 0x30); [U] reset 0; createSeg advances it by 1/30 (wraps
-                                              //      at 4); fillCurrentSeg feeds it to perlinNoise
-    int mWasSpraying;                         // 0x3C [O] bool (On Tour 0x34; a word in retail); [U] reset 0; update sets 1
-                                              //      when a wake starts, 0 when it ends
-    int mWakeLength;                          // 0x40 [O] (On Tour 0x38); [U] reset / update (wake start) 0; createSeg
-                                              //      gives the new segment u = mWakeLength * 0.5, then increments it
+    int mNumWakeLines;                        // 0x04
+    int mCurrentWakeLine;                     // 0x08
+    enum { kMaxWakeNumLines = 32, kMaxWakeLineSegs = 5 };
+    tWakeLine* mWakeLines;                    // 0x0C
+    tBoardWakeVertex* mWakeVerts[5];          // 0x10
+    float mPreCalculatedGravityMultiplier[5]; // 0x24
+    float mWakeRandomnessSeed;                // 0x38
+    int mWasSpraying;                         // 0x3C
+    int mWakeLength;                          // 0x40
     char pad_44[0xC];                         // 0x44 (mLastWakePos is 16-aligned)
-    t4Vector mLastWakePos;                    // 0x50 [O] (On Tour 0x40; retail drops On Tour's mWorldOffset); [U] update:
-                                              //      the wake start / last createSeg position (a new segment every 50 units)
-    cWakeParams mWakeParams;                  // 0x60 [O]; [U] reset cWakeParams::Clear (this + 0x60); update blends it;
-                                              //      fillCurrentSeg builds the ribbon from it (visualfx/boardwakefx.h)
-    tARGB mGroundColour;                      // 0xA0 [O]; [U] reset white; createSeg the surface colour doubled, clamped
-    int mLeanPositive;                        // 0xB0 [O] bool (a word in retail); [U] update: = (0 < lean) when the wake
-                                              //      starts; the wake stops when the lean changes side
-    int mWakeLineSegs;                        // 0xB4 [O]; [P] assert "mWakeLineSegs %d kMaxWakeLineSegs %d" and
-                                              //      GetChunkySprayVelocity (lw 0xB4); [R] ctor -1; [U] reset 5 (a rider
-                                              //      with a view) / 4: the rows used
-    int mWakeMaxNumLines;                     // 0xB8 [O]; [P] assert "mWakeMaxNumLines %d kMaxWakeNumLines %d"; [U] reset
-                                              //      32 / 22; update / createSeg: the ring size
-    float mWakeLife;                          // 0xBC [O]; [U] reset 1.25f / 0.8f; update drops lines older than it
+    t4Vector mLastWakePos;                    // 0x50
+    cWakeParams mWakeParams;                  // 0x60
+    tARGB mGroundColour;                      // 0xA0
+    int mLeanPositive;                        // 0xB0
+    int mWakeLineSegs;                        // 0xB4
+    int mWakeMaxNumLines;                     // 0xB8
+    float mWakeLife;                          // 0xBC
 
     // Methods bound to their retail symbols by asm labels.
     void reset();
@@ -201,8 +166,9 @@ public:
     void update();
     void render();
     void fillCurrentSeg(const t4Vector& pos, const t4Vector& forward, float width);
-    void createSeg();
+    void createSeg(const tSurfData* surface, const t4Vector& pos);
     bool IsWakeActive();
+    t4Vector GetChunkySprayVelocity();
 
     // The retail label on the PS2 build only (a class with a virtual base: see cSndPlayOpts in sound/bankmonitor.h).
 #if RETAIL_VTABLES
@@ -237,42 +203,25 @@ RETAIL_VTABLE_ALIAS("_vt$12cBoardWakeFX$15cScriptObjRider", "cRider_cScriptObjRi
 
 // cBoardSparkFX (cRiderHandler + 0x470, 0xB0 bytes): FX part; ctor cBoardSparkFX_cBoardSparkFX (in charge: cRider at
 // this + 0xB0); vtable cBoardSparkFX$6cRider cBoardSparkFX_cRider_vtbl.
-// Members: [O] On Tour's cBoardSparkFX (same order and, up to mSparkEmitter, the same offsets; retail keeps the three
-// flash sprites as 3 positions + 3 sizes instead of On Tour's tSpriteBasic mFlashSprites[3], its bools are words and
-// its sDrawState is 0x14 bytes). [R] the ctor's allocation tags ("mEmitter", "mEmitterData" are the member names).
-// [U] the unit's views (cBoardSparkFX::reset, cBoardSparkFX_update, cBoardSparkFX::render).
 class cBoardSparkFX : virtual public cRider {
 public:
-    // 0x00: the virtual-base pointer to the shared cRider (g++ 2.95's _vb$6cRider);
-    //      [R] cBoardSparkFX_cBoardSparkFX
     char pad_04[0xC];                   // 0x04 (mFlashBasePosition is 16-aligned)
-    t4Vector mFlashBasePosition;        // 0x10 [O]; [U] reset t4vect_Origin; update = board position + velocity * 0.01,
-                                        //      the flash sprites are scattered +-4 around it
-    cDynamicColourEmitter* mEmitter;    // 0x20 [O]; [R] ctor
-                                        //      cDynamicColourEmitter::cDynamicColourEmitter(cMemMan_alloc( 0x210,
-                                        //      "mEmitter")); [U] update (cDynamicColourEmitter_update), render
-    tParticleData* mEmitterData;        // 0x24 [O]; [R] cMemMan_alloc(0xD8, "mEmitterData"), filled by the ctor; [U]
-                                        //      update hands it to mEmitter's setupEmitter (vtable slot 3)
-    tParticleEmitter* mSparkEmitter;    // 0x28 [O]; [R] tParticleEmitter::tParticleEmitter(cMemMan_alloc(0x150, "Board
-                                        //      Spark Emitter")); [U] update steps / colours it; render draws it (graphics
-                                        //      vtable slot 82)
-    t4Vector mFlashPos[3];              // 0x30 (name ours) [U] the flash sprites' positions (update / render)
-    float mFlashSize[3];                // 0x60 (name ours) [U] and their sizes; no EA name: On Tour's tSpriteBasic
-                                        //      mFlashSprites[3] (pos, size, color) is laid out differently
-    int mSetupEmitters;                 // 0x6C [O] bool (a word in retail); [R] ctor 1; [U] update: when set, re-runs
-                                        //      mEmitter's setupEmitter with mEmitterData
-    int mRenderSparks;                  // 0x70 [O] bool (word); [U] reset 0; update sets it on a glowing surface above
-                                        //      ~278 speed; render draws mSparkEmitter with mSparkDrawState
-    int mRenderSparkFlash;              // 0x74 [O] bool (word); [U] reset 0; update sets it while rail sliding; render
-                                        //      draws the 3 flash sprites with mSparkFlashDrawState
-    int mRenderChunks;                  // 0x78 [O] bool (word); [U] reset 0; update: throw grit through mEmitter
-    sDrawState mSparkDrawState;         // 0x7C [O]; [U] reset: sDrawState_s_defaultDrawState + additive bits, effect
-                                        //      texture 22; render pushes it
-    sDrawState mSparkFlashDrawState;    // 0x90 [O]; [U] reset (the second state, word 0 |= 0xC); render pushes it
+    t4Vector mFlashBasePosition;        // 0x10
+    cDynamicColourEmitter* mEmitter;    // 0x20 the cAttachedEmitterFX's number for it
+    tParticleData* mEmitterData;        // 0x24
+    tParticleEmitter* mSparkEmitter;    // 0x28
+    t4Vector mFlashPos[3];              // 0x30
+    float mFlashSize[3];                // 0x60
+    int mSetupEmitters;                 // 0x6C
+    int mRenderSparks;                  // 0x70
+    int mRenderSparkFlash;              // 0x74
+    int mRenderChunks;                  // 0x78
+    sDrawState mSparkDrawState;         // 0x7C
+    sDrawState mSparkFlashDrawState;    // 0x90
     char pad_A4[0xC];                   // 0xA4 (the part is 16-byte aligned)
 
     // Methods bound to their retail symbols by asm labels.
-    void update() __asm__("cBoardSparkFX_update");
+    void update();
     void reset();
     void readFromReplayFrame();
     void render();
@@ -307,46 +256,40 @@ RETAIL_VTABLE_ALIAS("_vt$13cBoardSparkFX$13cScriptObject", "cBoardSparkFX_cScrip
 RETAIL_VTABLE_ALIAS("_vt$13cBoardSparkFX$15cScriptObjRider", "cRider_cScriptObjRider_vtbl")
 
 // cBoardTrailFX (cRiderHandler + 0x520, 0xF0 bytes): FX part; ctor cBoardTrailFX_initialize (in charge: cRider at this
-// + 0xF0); vtable cBoardTrailFX$6cRider cBoardTrailFX_cRider_vtbl.
-// Members: On Tour class cBoardTrailFX (0x110) in the same order. Retail has the virtual-base pointer first (so the
-// first four members sit 4 bytes later) and lacks On Tour's m_L2WOffset and the three index-buffer pointer pairs
-// (0x24 bytes), so from CurSliceCap on every member sits 0x20 bytes before On Tour's. Placed by [U]
-// cBoardTrailFX::reset (State = 2 eBTSNormal, BufLen / BufHead / CurAlpha / CurDepth / CurHeight / LightSide = 0,
-// LastCen = t4vect_Origin, LastVel / LastSide = t4vect_Zero, Left/RightRandWidth = 1.0, DelaySampling = 0),
-// cBoardTrailFX_initialize (CurSliceCap = 0, SliceCaps[] = -1, BufVerts[0..5] = new [324] "BoardTrailVertices"),
-// cBoardTrailFX_update and cBoardTrailFX::shouldSample (the views sBoardTrailFXView, sBTrail_8938, sBTrail_86F0).
+// + 0xF0); vtable cBoardTrailFX$6cRider cBoardTrailFX_cRider_vtbl. Members: On Tour class cBoardTrailFX (0x110) in the
+// same order. Retail has the virtual-base pointer first (so the first four members sit 4 bytes later) and lacks On
+// Tour's m_L2WOffset and the three index-buffer pointer pairs (0x24 bytes), so from CurSliceCap on every member sits
+// 0x20 bytes before On Tour's.
 class cBoardTrailFX : virtual public cRider {
 public:
-    // 0x00: the virtual-base pointer to the shared cRider (g++ 2.95's _vb$6cRider);
-    //      [R] cBoardTrailFX_initialize
-    float LeftRandWidth;            // 0x04 [O] (0x00); [U] reset 1.0; update: 1 + random spread, scales the inner edge
-    float RightRandWidth;           // 0x08 [O] (0x04); [U] reset 1.0; update: the same for the outer edge
-    int BufId;                      // 0x0C [O] (0x08); [U] update flips it (1 - BufId)
-    tBxVertex* BufVerts[6];         // 0x10 [O] (0x0C; On Tour tColourUVVertex*, the PSP vertex); [R] initialize:
-                                    //      new tBxVertex[324] each ("BoardTrailVertices", 0x30 bytes with the
-                                    //      empty construction loop); [U] reset rewrites u / v / one of 54 per strip
-    int CurSliceCap;                // 0x28 [O] (0x48); [R] initialize 0
-    short SliceCaps[48];            // 0x2C [O] (0x4C); [R] initialize fills -1 (from the last)
-    int BufHead;                    // 0x8C [O] (0xAC); [U] reset 0; update: the ring-buffer head
-    int BufLen;                     // 0x90 [O] (0xB0); [U] reset 0; update counts up to the segment count
-    // State values. [O] On Tour's enum eBoardTrailState, names and values; [U] update closes the trail into eBTSInAir,
-    // restarts it in eBTSLand (shouldSample then samples at once) and runs it in eBTSNormal.
+    float LeftRandWidth;            // 0x04
+    float RightRandWidth;           // 0x08
+    int BufId;                      // 0x0C
+    enum {
+        kInnerLeft = 0, kInnerRight = 1, kOuterLeft = 2, kBaseLeft = 3, kBaseRight = 4, kOuterRight = 5, kNumStrips = 6
+    };
+    enum { kTrailNumSeg = 54 };
+    tBxVertex* BufVerts[6];         // 0x10
+    int CurSliceCap;                // 0x28
+    short SliceCaps[48];            // 0x2C
+    int BufHead;                    // 0x8C
+    int BufLen;                     // 0x90
+    // State values.
     enum eBoardTrailState { eBTSInAir = 0, eBTSLand = 1, eBTSNormal = 2 };
-    int State;                      // 0x94 [O] eBoardTrailState (0xB4): 0 eBTSInAir, 1 eBTSLand, 2 eBTSNormal;
-                                    //      [U] reset 2; update / shouldSample test 0 and 1
-    float CurAlpha;                 // 0x98 [O] (0xB8); [U] reset 0
-    float CurDepth;                 // 0x9C [O] (0xBC); [U] reset 0; update: CurHeight = a - CurDepth * b
-    float CurHeight;                // 0xA0 [O] (0xC0); [U] reset 0; update scales the rider's up vector by it
-    float LightSide;                // 0xA4 [O] (0xC4); [U] reset 0
-    char unk_0A8[0x8];              // 0xA8 padding to the 16-byte aligned LastCen (On Tour 0xC8 likewise)
-    t4Vector LastCen;               // 0xB0 [O] (0xD0); [U] reset t4vect_Origin; shouldSample: distance from it
-    t4Vector LastVel;               // 0xC0 [O] (0xE0); [U] reset t4vect_Zero; update: the last direction
-    t4Vector LastSide;              // 0xD0 [O] (0xF0); [U] reset t4vect_Zero; update: the last side vector
-    int DelaySampling;              // 0xE0 [O] (0x100); [U] reset 0; shouldSample counts it down, sets 2 on landing
-    char unk_0E4[0xC];              // 0xE4 tail padding to 0xF0 (On Tour 0x104 likewise)
+    int State;                      // 0x94
+    float CurAlpha;                 // 0x98
+    float CurDepth;                 // 0x9C
+    float CurHeight;                // 0xA0
+    float LightSide;                // 0xA4
+    char unk_0A8[0x8];              // 0xA8 padding to the 16-byte aligned LastCen
+    t4Vector LastCen;               // 0xB0
+    t4Vector LastVel;               // 0xC0
+    t4Vector LastSide;              // 0xD0
+    int DelaySampling;              // 0xE0
+    char unk_0E4[0xC];              // 0xE4 tail padding to 0xF0
 
     // Methods bound to their retail symbols by asm labels.
-    void update() __asm__("cBoardTrailFX_update");
+    void update();
     void reset();
     void readFromReplayFrame();
     bool shouldSample(float dirDot);
@@ -365,6 +308,9 @@ public:
     static float groundOffset __asm__("cBoardTrailFX_groundOffset");
     static float minStepLength __asm__("cBoardTrailFX_minStepLength");
 };
+
+// Draws the trails of all riders in one go (out of line, by its retail name).
+extern "C" void renderBoardTrails(cBoardTrailFX** trails, int numTrails);
 
 CHECK_OFFSET(cBoardTrailFX, LeftRandWidth, 0x04);
 CHECK_OFFSET(cBoardTrailFX, RightRandWidth, 0x08);
@@ -392,13 +338,11 @@ RETAIL_VTABLE_ALIAS("_vt$13cBoardTrailFX$15cScriptObjRider", "cRider_cScriptObjR
 
 // cSpeedBoostFX (cRiderHandler + 0x610, 0x3B0 bytes): FX part; ctor cSpeedBoostFX_cSpeedBoostFX (in charge: cRider at
 // this + 0x3B0); vtable cSpeedBoostFX$6cRider cSpeedBoostFX_cRider_vtbl.
-// On Tour's tSpeedBoostTrailSeg (0x30 there: t4Vector ends); retail 0x1C: [U] cSpeedBoostFX::UpdateSpeedBoostTrail
-// stores the two ends as 3-float values (t3Vector) at +0x4 / +0x10, the ctor's 30-entry loop strides 0x1C.
 struct tSpeedBoostTrailSeg {
     float mLength;   // 0x00 [O]; [U] UpdateSpeedBoostTrail: the distance from the previous sample (summed into
                      //      mSpeedBoostTrailCurrentLength)
-    t3Vector mLeft;  // 0x04 [O] (On Tour t4Vector at 0x10); [U] UpdateSpeedBoostTrail: the first ground-projected corner
-    t3Vector mRight; // 0x10 [O] (On Tour t4Vector at 0x20); [U] the second corner
+    t3Vector mLeft;  // 0x04 [O]; [U] UpdateSpeedBoostTrail: the first ground-projected corner
+    t3Vector mRight; // 0x10 [O]; [U] the second corner
 };
 
 CHECK_OFFSET(tSpeedBoostTrailSeg, mLength, 0x00);
@@ -410,48 +354,37 @@ CHECK_SIZE(tSpeedBoostTrailSeg, 0x1C);
 struct tSpeedBoostStreamerSeg {
     t4Vector l; // 0x00 [O]; [U] cSpeedBoostFX::update, cSpeedBoostFX::render
     t4Vector r; // 0x10 [O]; [U] cSpeedBoostFX::update, cSpeedBoostFX::render
+
+    tSpeedBoostStreamerSeg() {}     // [O]
 };
 
 CHECK_OFFSET(tSpeedBoostStreamerSeg, l, 0x00);
 CHECK_OFFSET(tSpeedBoostStreamerSeg, r, 0x10);
 CHECK_SIZE(tSpeedBoostStreamerSeg, 0x20);
 
-// Members: [O] On Tour's cSpeedBoostFX (same order; On Tour has no vbptr, so the members up to
-// mSpeedBoostTrailCurrentLength sit 4 bytes higher in retail; tSpeedBoostTrailSeg is 0x1C here). [U]
-// cSpeedBoostFX::reset, cSpeedBoostFX::update, cSpeedBoostFX::UpdateSpeedBoostTrail, cSpeedBoostFX::render.
 class cSpeedBoostFX : virtual public cRider {
 public:
-    // 0x000: the virtual-base pointer to the shared cRider (g++ 2.95's _vb$6cRider);
-    //      [R] cSpeedBoostFX_cSpeedBoostFX
-    float mTrailLength;                      // 0x004 [O] (On Tour 0x0); [U] update: (boost * 400 + 400) * speed / 3333,
-                                             //       else * 0.95; UpdateSpeedBoostTrail trims the trail to it
-    float mAlpha;                            // 0x008 [O]; [U] reset 0; update 1.0 while boosting, else * 0.95; render
-    float mWidth;                            // 0x00C [O]; [U] reset 0; update boost * 9 + 6 (50 at uber level 11), else
-                                             //       * 0.95; render
-    float mVOffset;                          // 0x010 [O]; [U] reset 0; update scrolls it with the speed (wraps 0..1);
-                                             //       render: the texture v
-    // mSpeedBoostTrail's length (name ours). [R] the ctor's 30-entry placement loop; [U] UpdateSpeedBoostTrail wraps
-    // mSpeedBoostTrailCurrentSeg at it and stops adding segments there.
+    float mTrailLength;                      // 0x004
+    float mAlpha;                            // 0x008
+    float mWidth;                            // 0x00C
+    float mVOffset;                          // 0x010
+    // mSpeedBoostTrail's length (name ours).
     enum { kMaxTrailSegs = 30 };
-    int mSpeedBoostTrailNumSegs;             // 0x014 [O]; [U] reset 0; UpdateSpeedBoostTrail counts up to 30; update
-                                             //       clears it on landing
-    float mSpeedBoostTrailCurrentLength;     // 0x018 [O]; [U] reset 0; UpdateSpeedBoostTrail: the summed mLength
+    enum { kNumStreamerSegs = 20 }; // mStreamBuf's (name ours)
+    int mSpeedBoostTrailNumSegs;             // 0x014
+    float mSpeedBoostTrailCurrentLength;     // 0x018
     char pad_01C[0x4];                       // 0x01C (t4Vector alignment)
-    t4Vector mSpeedBoostTrailLastPos;        // 0x020 [O]; [U] UpdateSpeedBoostTrail: the previous sample's position
-    int mSpeedBoostTrailCurrentSeg;          // 0x030 [O]; [U] reset 0; UpdateSpeedBoostTrail: the ring head (mod 30)
+    t4Vector mSpeedBoostTrailLastPos;        // 0x020
+    int mSpeedBoostTrailCurrentSeg;          // 0x030
     char pad_034[0xC];                       // 0x034 (t4Vector alignment)
-    t4Vector mLastSide;                      // 0x040 [O]; [U] reset (1, 0, 0, 1); UpdateSpeedBoostTrail keeps the side
-                                             //       axis facing it and stores it back
-    tSpeedBoostTrailSeg mSpeedBoostTrail[30]; // 0x050 [O]; [R] ctor's 30-entry placement loop; [U] UpdateSpeedBoostTrail
-    int mCurrentTexture;                     // 0x398 [O]; [U] reset 57; update 57..61 by the uber level / boost
-    int mStreamBufHead;                      // 0x39C [O]; [U] reset 0; update: the streamer ring head (mod 20)
-    int mStreamBufLen;                       // 0x3A0 [O]; [U] reset 0; update counts up to mMaxStreamerSegments while
-                                             //       boosting, clears it on landing
-    int mMaxStreamerSegments;                // 0x3A4 [O]; [U] reset 20 for a rider with a view, else 18
-    int mWasInAir;                           // 0x3A8 [O] bool (a word in retail); [U] reset 0; update stores
-                                             //       (motion state == MS_Air)
-    tSpeedBoostStreamerSeg* mStreamBuf;      // 0x3AC [O]; [R] ctor operator new[](20 x 0x20, "cSpeedBoostStreamerFX");
-                                             //       dtor frees it; [U] update, render
+    t4Vector mLastSide;                      // 0x040
+    tSpeedBoostTrailSeg mSpeedBoostTrail[30]; // 0x050
+    int mCurrentTexture;                     // 0x398
+    int mStreamBufHead;                      // 0x39C
+    int mStreamBufLen;                       // 0x3A0
+    int mMaxStreamerSegments;                // 0x3A4
+    int mWasInAir;                           // 0x3A8
+    tSpeedBoostStreamerSeg* mStreamBuf;      // 0x3AC
 
     // Methods bound to their retail symbols by asm labels.
     void reset();
@@ -493,25 +426,19 @@ RETAIL_VTABLE_ALIAS("_vt$13cSpeedBoostFX$6cRider", "cSpeedBoostFX_cRider_vtbl")
 RETAIL_VTABLE_ALIAS("_vt$13cSpeedBoostFX$13cScriptObject", "cSpeedBoostFX_cScriptObject_vtbl")
 RETAIL_VTABLE_ALIAS("_vt$13cSpeedBoostFX$15cScriptObjRider", "cRider_cScriptObjRider_vtbl")
 
-// cTrickBoostFX (cRiderHandler + 0x9C0, 0x110 bytes): FX part; ctor cTrickBoostFX_cTrickBoostFX (in charge: cRider at this + 0x110);
-// vtable cTrickBoostFX$6cRider cTrickBoostFX_cRider_vtbl.
-// Members: [O] On Tour's cTrickBoostFX (same order; no vbptr there, so retail's members sit 4 bytes higher, and 0x10
-// higher from the 16-aligned mPositionBuffer on). [U] cTrickBoostFX::reset and the views of cTrickBoostFX::update /
-// cTrickBoostFX::render (sTrail_2EADD0).
+// cTrickBoostFX (cRiderHandler + 0x9C0, 0x110 bytes): FX part; ctor cTrickBoostFX_cTrickBoostFX (in charge: cRider at
+// this + 0x110); vtable cTrickBoostFX$6cRider cTrickBoostFX_cRider_vtbl.
 class cTrickBoostFX : virtual public cRider {
 public:
-    // 0x000: the virtual-base pointer to the shared cRider (g++ 2.95's _vb$6cRider);
-    //      [R] cTrickBoostFX_cTrickBoostFX
     char unk_004[0x8];              // 0x004 On Tour's mAttachedLeftSparkleID / mAttachedRightSparkleID would sit here;
                                     //       no retail access
-    int mNumActiveBlurBuffers;      // 0x00C [O] (On Tour 0x8); [U] reset 0; update: in the air min(n + 1, 3), else 0;
-                                    //       render needs 2 or more
-    int mCurrentBlurBuffer;         // 0x010 [O] (On Tour 0xC); [U] reset 0; update (n + 2) % 3; render walks from it
+    int mNumActiveBlurBuffers;      // 0x00C
+    int mCurrentBlurBuffer;         // 0x010
     char pad_014[0xC];              // 0x014 (t4Vector alignment)
-    t4vect mPositionBuffer[3][4];   // 0x020 [O] (On Tour declares t4Vector [4][3] at 0x10); [U] update stores the four
-                                    //       board-quad corners in buffer mCurrentBlurBuffer; render draws strips through them
-    t4Vector mConnectVertLeft;      // 0x0E0 [O] (On Tour 0xD0); [U] update: board position - side * 12; render
-    t4Vector mConnectVertRight;     // 0x0F0 [O] (On Tour 0xE0); [U] update: board position + side * 12; render
+    enum { kNumBlurBuffers = 3 };   // (name ours)
+    t4Vector mPositionBuffer[kNumBlurBuffers][4]; // 0x020
+    t4Vector mConnectVertLeft;      // 0x0E0
+    t4Vector mConnectVertRight;     // 0x0F0
     char unk_100[0x10];             // 0x100 On Tour's mVOffset (0xF0) by order; no retail access seen
 
     // Methods bound to their retail symbols by asm labels.
@@ -558,19 +485,14 @@ CHECK_OFFSET(tAirStreamerSeg, l, 0x00);
 CHECK_OFFSET(tAirStreamerSeg, r, 0x10);
 CHECK_SIZE(tAirStreamerSeg, 0x20);
 
-// Members: [O] On Tour's cAirStreamerFX (0x14 there, no vbptr: every member sits 4 bytes higher in retail). [U]
-// cAirStreamerFX::reset and the views of cAirStreamerFX::update / cAirStreamerFX::render (sTrail_EF6D0 / sTrail_EF950).
 class cAirStreamerFX : virtual public cRider {
 public:
-    // 0x00: the virtual-base pointer to the shared cRider (g++ 2.95's _vb$6cRider);
-    //      [R] cAirStreamerFX_cAirStreamerFX
-    tAirStreamerSeg* StreamBuf; // 0x04 [O] (On Tour 0x0); [R] ctor operator new[](25 x 0x20, "cAirStreamerFX"); dtor
-                               //      frees it; [U] update writes StreamBuf[StreamBufHead]
-    int StreamBufHead;         // 0x08 [O]; [U] reset 0; update (head + 1) % 25 on even AI ticks
-    int StreamBufLen;          // 0x0C [O]; [U] reset 0; update counts up to mMaxStreamerSegments in the air, down by 2
-                               //      otherwise
-    float mVOffset;            // 0x10 [O]; [U] reset 0 (sw $0); update scrolls it by speed / 6000 (wraps 0..1)
-    int mMaxStreamerSegments;  // 0x14 [O]; [U] reset 25 for a rider with a view, else 18
+    enum { kNumStreamerSegs = 25 }; // the ring's size (name ours)
+    tAirStreamerSeg* StreamBuf; // 0x04
+    int StreamBufHead;         // 0x08
+    int StreamBufLen;          // 0x0C
+    float mVOffset;            // 0x10
+    int mMaxStreamerSegments;  // 0x14
     char pad_18[0x8];          // 0x18 (the part is 16-byte aligned)
 
     // Methods bound to their retail symbols by asm labels.
@@ -602,33 +524,33 @@ RETAIL_VTABLE_ALIAS("_vt$14cAirStreamerFX$6cRider", "cAirStreamerFX_cRider_vtbl"
 RETAIL_VTABLE_ALIAS("_vt$14cAirStreamerFX$13cScriptObject", "cAirStreamerFX_cScriptObject_vtbl")
 RETAIL_VTABLE_ALIAS("_vt$14cAirStreamerFX$15cScriptObjRider", "cRider_cScriptObjRider_vtbl")
 
-// One viewing player's anger indicator in a cAngerFX (0x2C bytes; [R] cAngerFX_update, cAngerFX_render; the unit's
-// view is sAngerSlot_2D4C08).
-struct tAngerSlot {
-    float level;       // 0x00 the indicator level, moved toward 1 (aggression 2 or more) or 0 each frame
-    float colour[4];   // 0x04 the aggression colour; the first float (drawn as the alpha) becomes level * 0.8
-    float glowA;       // 0x14 glow scales: the level times the pulse tables
-    float glowB;       // 0x18
-    int aggression;    // 0x1C the aggression between the two riders (cBEAggressionInterface::getAggression)
-    int pulse[3];      // 0x20 the three pulse counters (mod 41, 31 and 24)
+struct tAngerSign {
+    float level;        // 0x00 0 hidden to 1 shown
+    tARGB colour;       // 0x04
+    float width;        // 0x14 1 is the sign's own size
+    float height;       // 0x18
+    int aggression;     // 0x1C how angry the rider is with this player (cBEAggressionInterface::getAggression)
+    // The frame of each pulse (indices of the tables in cAngerFX); 0 when it is not running.
+    int changePulse;    // 0x20
+    int furyPulse;      // 0x24
+    int risePulse;      // 0x28
+
+    tAngerSign() {}
 };
 
-CHECK_SIZE(tAngerSlot, 0x2C);
+CHECK_SIZE(tAngerSign, 0x2C);
 
 // cAngerFX (cRiderHandler + 0xAF0, 0x10 bytes): FX part; ctor cAngerFX_cAngerFX (in charge: cRider at this + 0x10);
 // vtable cAngerFX$6cRider cAngerFX_cRider_vtbl.
 class cAngerFX : virtual public cRider {
 public:
-    // 0x00: the virtual-base pointer to the shared cRider (g++ 2.95's _vb$6cRider);
-    //      [R] cAngerFX_cAngerFX
-    enum { kNumSlots = 2 }; // one slot per viewing player
-    tAngerSlot* mSlots;     // 0x04 [R] the ctor allocates kNumSlots (tagged "cAngerFX"), clearViewState zeroes them,
-                            //      the dtor frees them
-    char unk_008[0x8];      // 0x08 not laid out yet (see the unit's local view)
+    enum { kNumSigns = 2 }; // one for each player who may be looking
+    tAngerSign* mSigns;     // 0x04
+    char unk_008[0x8];      // 0x08 (the part is 16-byte aligned)
 
     // Methods bound to their retail symbols by asm labels.
-    void update() __asm__("cAngerFX_update");
-    void render() __asm__("cAngerFX_render");
+    void update();
+    void render();
     void clearViewState();
     void readFromReplayFrame();
 
@@ -641,13 +563,23 @@ public:
     ~cAngerFX();
     static void writeToReplayFrame();
 
-    static float aggression2Colour[4] __asm__("cAngerFX_aggression2Colour");
-    static float aggression3Colour[4] __asm__("cAngerFX_aggression3Colour");
-    static float aggression4Colour[4] __asm__("cAngerFX_aggression4Colour");
-    static float aggressionLowColour[4] __asm__("cAngerFX_aggressionLowColour");
+    static tARGB aggression2Colour __asm__("cAngerFX_aggression2Colour");
+    static tARGB aggression3Colour __asm__("cAngerFX_aggression3Colour");
+    static tARGB aggression4Colour __asm__("cAngerFX_aggression4Colour");
+    static tARGB aggressionLowColour __asm__("cAngerFX_aggressionLowColour");
+
+    // The sign's pulses, its size frame by frame (names ours): when the aggression changes, while it is at its highest,
+    // and when it rises.
+    enum { kChangeFrames = 41, kFuryFrames = 31, kRiseFrames = 24 };
+    static const float kChangeWidth[] __asm__("cAngerFX_kChangeWidth");
+    static const float kChangeHeight[] __asm__("cAngerFX_kChangeHeight");
+    static const float kFuryWidth[] __asm__("cAngerFX_kFuryWidth");
+    static const float kFuryHeight[] __asm__("cAngerFX_kFuryHeight");
+    static const float kRiseWidth[] __asm__("cAngerFX_kRiseWidth");
+    static const float kRiseHeight[] __asm__("cAngerFX_kRiseHeight");
 };
 
-CHECK_OFFSET(cAngerFX, mSlots, 0x04);
+CHECK_OFFSET(cAngerFX, mSigns, 0x04);
 CHECK_OFFSET(cAngerFX, unk_008, 0x08);
 CHECK_SIZE(cAngerFX, 0x10 + sizeof(cRider));
 RETAIL_VTABLE_ALIAS("_vt$8cAngerFX$6cRider", "cAngerFX_cRider_vtbl")
@@ -657,16 +589,13 @@ RETAIL_VTABLE_ALIAS("_vt$8cAngerFX$15cScriptObjRider", "cRider_cScriptObjRider_v
 // cPlayerIndicatorFX (cRiderHandler + 0xB00, 0x40 bytes): FX part; ctor cPlayerIndicatorFX_cPlayerIndicatorFX (in charge: cRider at this +
 // 0x40); vtable cPlayerIndicatorFX$6cRider cPlayerIndicatorFX_cRider_vtbl.
 // Members from On Tour's DWARF (class cPlayerIndicatorFX : virtual cRider: PulseAng, MinColor, MaxColor, CurColor);
-// retail's tARGB is only 4-aligned, so the colours sit at 0x08 / 0x18 / 0x28 (On Tour 0x10 / 0x20 / 0x30).
+// retail's tARGB is only 4-aligned, so the colours sit at 0x08 / 0x18 / 0x28.
 class cPlayerIndicatorFX : virtual public cRider {
 public:
-    // 0x00: the virtual-base pointer to the shared cRider (g++ 2.95's _vb$6cRider);
-    //      [R] cPlayerIndicatorFX_cPlayerIndicatorFX
-    float PulseAng;     // 0x04 [O]; [U] cPlayerIndicatorFX::reset zeroes it; cPlayerIndicatorFX::update advances it and
-                        //      blends CurColor between MinColor and MaxColor by it
-    tARGB MinColor;     // 0x08 [O]; [U] reset: (0.5, 1, 0, 0)
-    tARGB MaxColor;     // 0x18 [O]; [U] reset: (0.7, 1, 0.7, 0.7)
-    tARGB CurColor;     // 0x28 [O]; [U] reset copies MinColor; update stores the blend
+    float PulseAng;     // 0x04
+    tARGB MinColor;     // 0x08
+    tARGB MaxColor;     // 0x18
+    tARGB CurColor;     // 0x28
     char unk_038[0x8];  // 0x38 no retail access seen (the cRider virtual base starts at 0x40)
 
     // Methods bound to their retail symbols by asm labels.
@@ -685,6 +614,8 @@ public:
     static void writeToReplayFrame();
 };
 
+extern float kBeamPulseRate;     // the pulse of cPlayerIndicatorFX, radians a second
+
 CHECK_OFFSET(cPlayerIndicatorFX, PulseAng, 0x04);
 CHECK_OFFSET(cPlayerIndicatorFX, MinColor, 0x08);
 CHECK_OFFSET(cPlayerIndicatorFX, MaxColor, 0x18);
@@ -699,103 +630,59 @@ RETAIL_VTABLE_ALIAS("_vt$18cPlayerIndicatorFX$15cScriptObjRider", "cRider_cScrip
 // 0x130); vtable cDynamicSprayFX$6cRider cDynamicSprayFX_cRider_vtbl.
 // Members: partly laid out (names ours); the gaps are still covered by the unit's local views (src/visualfx/
 // boardwakefx.cpp: sSprayFxE4A8, ...).
-struct sSprayParams;  // ours: one spray setting record (visualfx/boardwakefx.cpp)
+struct tSprayData;      // an emitter's settings (visualfx/dynamicsprayfx.cpp)
 
 class cDynamicSprayFX : virtual public cRider {
 public:
-    // 0x000: the virtual-base pointer to the shared cRider (g++ 2.95's _vb$6cRider);
-    //      [R] cDynamicSprayFX_cDynamicSprayFX
-    float mShedAmount;                  // 0x004 (name ours) [U] cDynamicSprayFX::reset clears it; cDynamicSprayFX::updateBurst raises it on an
-                                        //       impact (at most 2); cDynamicSprayFX::updateBodyShed sheds snow from the body bones while
-                                        //       it is positive (alpha = it * 1.5) and lowers it
-    float unk_008;                      // 0x008 [R] the ctor stores 50.0 (no reader known)
-    int unk_00C;                        // 0x00C [R] the ctor stores 1 (no reader known)
-    float mPowderLevel;                 // 0x010 (name ours) [U] cDynamicSprayFX::reset clears it; cDynamicSprayFX::updatePowderTrail moves it towards
-                                        //       the surface's SnowBuildupAmount and fades the powder trail with it
-    float mHeadPuffAccum;               // 0x014 (name ours) [U] cDynamicSprayFX::updateHeadPuff: grows by 18 to 24 a second while the
-                                        //       puffs blink on, each whole unit emits one puff; cleared above speed
-                                        //       1111.1
-    int mHeadPuffBlink;                 // 0x018 (name ours) [U] cDynamicSprayFX::initHeadPuff sets it; cDynamicSprayFX::updateHeadPuff toggles it every
-                                        //       mHeadPuffPeriod (puffs only while it is set)
-    float mHeadPuffGlow;                // 0x01C (name ours) [U] cDynamicSprayFX::reset clears it; cDynamicSprayFX::updateHeadPuff steps it towards
-                                        //       the anim's target and derives the head puffs' period and alpha from it
-    float mHeadPuffTimer;               // 0x020 (name ours) [U] cDynamicSprayFX::initHeadPuff clears it; cDynamicSprayFX::updateHeadPuff counts it up to
-                                        //       mHeadPuffPeriod
-    float mHeadPuffPeriod;              // 0x024 (name ours) [U] cDynamicSprayFX::initHeadPuff: 0.4 to 0.5 at random; cDynamicSprayFX::updateHeadPuff:
-                                        //       0.4 on, 0.4 to 1.0 off (by the glow)
-    // Emitter indices (names ours). [U] cDynamicSprayFX::updateBurst throws the slow-down burst from kEmitter_BigBurst on a surface
-    // with ImpactLarge above strength 277.8 (it also reports the impact), else from kEmitter_SmallBurst (half the
-    // level, a shorter throw).
-    enum { kEmitter_BigBurst = 5, kEmitter_SmallBurst = 6 };
-    cDynamicColourEmitter* mEmitters;   // 0x028 (name ours) [R] ctor new cDynamicColourEmitter[10]
-                                        //       ("DynamicSprayEmitter"), dtor delete[]; [U] cDynamicSprayFX::selectEmittersForLOD sets their
-                                        //       m_enabled, cDynamicSprayFX::tuneBurstEmitters re-runs emitters 5 and 6's setupEmitter
-    sSprayParams* mSprayData;           // 0x02C (name ours) the 10 spray settings (0xE8 bytes each: a
-                                        //       tParticleData and 4 velocity scales; ctor "DynamicSprayData"; local
-                                        //       view sSprayParams)
-    t4Vector mBoardUp;                  // 0x030 (name ours) [U] cDynamicSprayFX::update: row 1 of the board bone's matrix
-                                        //       (across mBoardForward and mBoardSide); cDynamicSprayFX::updateCarveSpray / cDynamicSprayFX::updatePowderTrail
-                                        //       spray along it
-    t4Vector mBoardSide;                // 0x040 (name ours) [U] cDynamicSprayFX::update: row 2 of the board bone's
-                                        //       (mBoneBoardChild) SkelMatrices (cBoardTrailFX_update steps across
-                                        //       the board along it); cDynamicSprayFX::scatterEmitPosition scatters the emission point +-10
-                                        //       along it
-    t4Vector mBoardForward;             // 0x050 (name ours) [U] cDynamicSprayFX::update: row 0 of that matrix (the board's
-                                        //       length); cDynamicSprayFX::scatterEmitPosition scatters the emission point along it by the lean
-                                        //       side
-    int mbReinitEmitters;               // 0x060 (name ours) [U] the ctor sets it; cDynamicSprayFX::update re-initialises the
-                                        //       emitters (cDynamicSprayFX::reinitEmitters) while it is set; cDynamicSprayFX::reinitEmitters clears it
+    float mShedAmount;                  // 0x004 the snow on the rider's body
+    float unk_008;                      // 0x008
+    int unk_00C;                        // 0x00C
+    float mPowderLevel;                 // 0x010 the snow on the board
+    float mBreathAccum;               // 0x014 a puff each time it reaches 1
+    int mBreathOut;                 // 0x018 breathing out
+    float mExhaustion;                // 0x01C 1 after a wipeout, going down
+    float mBreathTimer;               // 0x020 since the last breath began
+    float mBreathPeriod;              // 0x024 how long it is
+    // The emitters (names ours).
+    enum eEmitter {
+        kEmitter_Board = 0, kEmitter_LargeChunks = 1, kEmitter_SmallChunks = 2, kEmitter_Carve = 3, kEmitter_Breath = 4,
+        kEmitter_BigBurst = 5, kEmitter_SmallBurst = 6, kEmitter_Cloud = 7, kEmitter_PowderTrail = 8,
+        kEmitter_BodyShed = 9, kNumEmitters = 10
+    };
+    enum { kNumBones = 30 };
+    cDynamicColourEmitter* mEmitters;   // 0x028
+    tSprayData* mSprayData;             // 0x02C the emitters' settings
+    t4Vector mBoardUp;                  // 0x030
+    t4Vector mBoardSide;                // 0x040
+    t4Vector mBoardForward;             // 0x050
+    int mbReinitEmitters;               // 0x060 the settings have changed
     char unk_064[0x10];                 // 0x064
-    float mLastSpeed;                   // 0x074 (name ours) [U] cDynamicSprayFX::update: last frame's speed (the slow-down test);
-                                        //       cDynamicSprayFX::reset clears it
-    int mShedBone;                      // 0x078 (name ours) [U] cDynamicSprayFX::updateBodyShed walks mBoneIndicies with it (wraps at
-                                        //       30); cDynamicSprayFX::reset clears it
-    int* mBoneIndicies;                 // 0x07C (name ours, the allocation tag's spelling) [R] ctor: a 0x78-byte
-                                        //       "BoneIndicies" block (30 ints), dtor frees it; [U] cDynamicSprayFX::lookUpBones fills
-                                        //       it with cAnimModel::getBoneSkelIndex results
-    int mBoneIndiciesValid;             // 0x080 (name ours) [U] cDynamicSprayFX::lookUpBones sets 1 after filling mBoneIndicies;
-                                        //       cDynamicSprayFX::reset clears it; cDynamicSprayFX::update refills the table while 0
+    float mLastSpeed;                   // 0x074
+    int mShedBone;                      // 0x078 the next that sheds
+    int* mBoneIndicies;                 // 0x07C
+    int mBoneIndiciesValid;             // 0x080 0: mBoneIndicies is out of date
     char unk_084[0xC];                  // 0x084
-    t4Vector mColour;                   // 0x090 (name ours) [U] cDynamicSprayFX::reset: white; cDynamicSprayFX::update: the rider's render
-                                        //       state colour doubled, alpha 1 (the emitters' colour)
-    t4Vector mBoardPos;                 // 0x0A0 (name ours) [U] cDynamicSprayFX::update: row 3 of the board bone's matrix (the
-                                        //       emitters' source point)
-    int mbSprayOn;                      // 0x0B0 (name ours) [U] cDynamicSprayFX::update: 1, cleared in the air, wiping out, on a
-                                        //       rail, in control state CS_Reset or in a NIS without board FX; the
-                                        //       emitters spray only while it is set
-    float mEdgeLean;                    // 0x0B4 (name ours) [U] cDynamicSprayFX::update: -mSlewed[0].cur *
-                                        //       (1 - |mSlewed[3].cur|), negated riding fakie; cDynamicSprayFX::updateCarveSpray picks the
-                                        //       spray side by its sign
-    float mSpeed;                       // 0x0B8 (name ours) [U] cDynamicSprayFX::update: the length of the rider's velocity
-    float mAbsSpeed;                    // 0x0BC (name ours) [U] cDynamicSprayFX::update: |mSpeed|; the emitters scale with it
-    t4Vector mVelocityDir;              // 0x0C0 (name ours) [U] cDynamicSprayFX::update: the rider's mVelocity normalised
-    tSurfData* mpSurfData;              // 0x0D0 (name ours) [U] cDynamicSprayFX::update: the SurfPropCache record of the rider's
-                                        //       mSurfaceType; the emitters test its Particle* / Impact* switches
-    int mMotionState;                   // 0x0D4 (name ours) [U] cDynamicSprayFX::update: cRider::getMotionState; cDynamicSprayFX::updateBurst /
-                                        //       cDynamicSprayFX::updateBodyShed test MS_Wipeout
+    t4Vector mColour;                   // 0x090
+    t4Vector mBoardPos;                 // 0x0A0
+    int mbSprayOn;                      // 0x0B0 the board is in the snow
+    float mEdgeLean;                    // 0x0B4 how far the board is on an edge, and which
+    float mSpeed;                       // 0x0B8
+    float mAbsSpeed;                    // 0x0BC
+    t4Vector mVelocityDir;              // 0x0C0
+    tSurfData* mpSurfData;              // 0x0D0
+    int mMotionState;                   // 0x0D4
     char unk_0D8[0x8];                  // 0x0D8
-    float mBurstStrength;               // 0x0E0 (name ours) [U] cDynamicSprayFX::recordBurst keeps the strongest burst's strength;
-                                        //       cDynamicSprayFX::updateBurst plays it and decays it; cDynamicSprayFX::reset clears it
+    float mBurstStrength;               // 0x0E0 the impact's, dying down
     char unk_0E4[0xC];                  // 0x0E4
-    t4Vector mBurstPos;                 // 0x0F0 (name ours) [U] cDynamicSprayFX::recordBurst stores the burst's point; cDynamicSprayFX::updateBurst
-                                        //       sprays from it and reports the impact there
-    t4Vector mBurstDir;                 // 0x100 (name ours) [U] cDynamicSprayFX::recordBurst: the burst's direction (surface normal)
-    int mBurstSurface;                  // 0x110 (name ours) [U] cDynamicSprayFX::recordBurst: the burst's surface type
-    int mbBurstIsSlowdown;              // 0x114 (name ours) [U] cDynamicSprayFX::recordBurst: 1 for a slow-down spray, 0 for an
-                                        //       impact; cDynamicSprayFX::updateBurst throws an impact's spray harder
+    t4Vector mBurstPos;                 // 0x0F0
+    t4Vector mBurstDir;                 // 0x100
+    int mBurstSurface;                  // 0x110
+    int mbBurstIsSlowdown;              // 0x114 it was the board braking
     char unk_118[0x8];                  // 0x118
-    float mBurstAlpha;                  // 0x120 (name ours) [U] cDynamicSprayFX::reset 0.5; cDynamicSprayFX::updateBurst blends the burst
-                                        //       colour's alpha with it
-    int mIsPlayer;                      // 0x124 (name ours) [U] cDynamicSprayFX::tuneBurstEmitters: = (rider's
-                                        //      mViewIndex >= 0);
-                                        //       cDynamicSprayFX::reset re-tunes when it changes; cDynamicSprayFX::selectEmittersForLOD enables the
-                                        //       player emitters with it
-    int mLOD;                           // 0x128 (name ours) [U] cDynamicSprayFX::selectEmittersForLOD stores the
-                                        //      rider's mLOD; cDynamicSprayFX::update
-                                        //       re-chooses the emitters when it differs
-    float mLeanSide;                    // 0x12C (name ours) [U] cDynamicSprayFX::update: +-1 from PressMode, the anim and
-                                        //       IsRidingFakie, else 0; cDynamicSprayFX::reset clears it; cDynamicSprayFX::scatterEmitPosition biases
-                                        //       the emission point with it
+    float mBurstAlpha;                  // 0x120
+    int mIsPlayer;                      // 0x124 someone watches this rider
+    int mLOD;                           // 0x128
+    float mLeanSide;                    // 0x12C which end of the board is pressed: 1 or -1, 0 for neither
 
     // Methods bound to their retail symbols by asm labels.
     void update();
@@ -806,15 +693,18 @@ public:
     void selectEmittersForLOD();
     void tuneBurstEmitters();
     void reinitEmitters();
-    void initHeadPuff();
+    void initBreath();
     void updateBoardSpray();
-    void updateChunkSpray() __asm__("func_002E02B8");       // (name ours)
+    void updateChunkSpray();        // (name ours)
     void updateCarveSpray();
-    void updateHeadPuff();
+    void updateBreath();
     void updateBodyShed();
     void updatePowderTrail();
-    void updateSkidSpray();
+    void updateCloud();
     void updateBurst();
+    t4Vector& getRiderVelocity();
+    void setColours(int emitter, float startAlpha, float endAlpha, float shade);
+    void setThrow(int emitter, float velocityScale, float normalScale, float normalSpeedScale, float sideSpeedScale);
     void recordBurst(t4Vector* pos, t4Vector* dir, int surfaceType, int isSlowdown, float speed);
 
     // The retail label on the PS2 build only (a class with a virtual base: see cSndPlayOpts in sound/bankmonitor.h).
@@ -832,11 +722,11 @@ CHECK_OFFSET(cDynamicSprayFX, mShedAmount, 0x004);
 CHECK_OFFSET(cDynamicSprayFX, unk_008, 0x008);
 CHECK_OFFSET(cDynamicSprayFX, unk_00C, 0x00C);
 CHECK_OFFSET(cDynamicSprayFX, mPowderLevel, 0x010);
-CHECK_OFFSET(cDynamicSprayFX, mHeadPuffAccum, 0x014);
-CHECK_OFFSET(cDynamicSprayFX, mHeadPuffBlink, 0x018);
-CHECK_OFFSET(cDynamicSprayFX, mHeadPuffGlow, 0x01C);
-CHECK_OFFSET(cDynamicSprayFX, mHeadPuffTimer, 0x020);
-CHECK_OFFSET(cDynamicSprayFX, mHeadPuffPeriod, 0x024);
+CHECK_OFFSET(cDynamicSprayFX, mBreathAccum, 0x014);
+CHECK_OFFSET(cDynamicSprayFX, mBreathOut, 0x018);
+CHECK_OFFSET(cDynamicSprayFX, mExhaustion, 0x01C);
+CHECK_OFFSET(cDynamicSprayFX, mBreathTimer, 0x020);
+CHECK_OFFSET(cDynamicSprayFX, mBreathPeriod, 0x024);
 CHECK_OFFSET(cDynamicSprayFX, mEmitters, 0x028);
 CHECK_OFFSET(cDynamicSprayFX, mSprayData, 0x02C);
 CHECK_OFFSET(cDynamicSprayFX, mBoardUp, 0x030);
@@ -874,16 +764,11 @@ RETAIL_VTABLE_ALIAS("_vt$15cDynamicSprayFX$15cScriptObjRider", "cRider_cScriptOb
 // _vt$8cPunchFX$6cRider cPunchFX_cRider_vtbl.
 class cPunchFX : virtual public cRider {
 public:
-    // 0x00: the virtual-base pointer to the shared cRider (g++ 2.95's _vb$6cRider);
-    //      [R] cPunchFX_cPunchFX
     char pad_04[0xC];   // 0x04 (mSpritePos is 16-aligned)
-    t4Vector mSpritePos[4]; // 0x10 (name ours) [U] cPunchFX::update scatters them around the punching hand;
-                            //      cPunchFX::render draws a sprite at each. On Tour keeps the four sprites as
-                            //      tSpriteBasic mSprites[4] (pos, size, color); retail has three arrays.
-    tARGB mSpriteColour[4]; // 0x50 (name ours) [U] update: opaque greys (A = 1); render passes them to DrawSprite
-    float mSpriteSize[4];   // 0x90 (name ours) [U] update: 15 .. 15 + 15 x PunchStrength; render: the square size
-    int mActive;        // 0xA0 [O] cPunchFX::mActive (bool, after mSprites[4]); [R] cPunchFX::reset clears it, as On Tour's
-                        //      reset does (sb zero,0xD0); [U] cPunchFX::update sets it to rider PunchStrength > 0
+    t4Vector mSpritePos[4]; // 0x10
+    tARGB mSpriteColour[4]; // 0x50
+    float mSpriteSize[4];   // 0x90
+    int mActive;        // 0xA0
     char unk_0A4[0xC];  // 0xA4
 
     // Methods bound to their retail symbols by asm labels.
@@ -911,26 +796,24 @@ RETAIL_VTABLE_ALIAS("_vt$8cPunchFX$6cRider", "cPunchFX_cRider_vtbl")
 RETAIL_VTABLE_ALIAS("_vt$8cPunchFX$13cScriptObject", "cPunchFX_cScriptObject_vtbl")
 RETAIL_VTABLE_ALIAS("_vt$8cPunchFX$15cScriptObjRider", "cRider_cScriptObjRider_vtbl")
 
-// cCheatFX (cRiderHandler + 0xD20, 0x10 bytes): FX part, new in retail (no preview vtable); [O] On Tour's last
-// cRiderHandler base. ctor cCheatFX::cCheatFX (in charge: cRider at this + 0x10), vtables cCheatFX_cScriptObject_vtbl/cCheatFX_cRider_vtbl.
 class cCheatFX : virtual public cRider {
 public:
-    // 0x00: the virtual-base pointer to the shared cRider (g++ 2.95's _vb$6cRider);
-    //      [R] cCheatFX::cCheatFX
-    tCheatState m_cheatState; // 0x04 [O]; [R] ctor -> resetStates (cCheatFX::resetStates: memset(this + 4, 0, 4)); [U]
-                              //      update/updateState byte fields
+    tCheatState m_cheatState; // 0x04
     char pad_08[0x8];         // 0x08 On Tour's m_input (0x8) is not in retail: setCheatInput/getInput use
                               //      m_cheatState.m_misc
 
     // Methods bound to their retail symbols by asm labels.
-    void* resetStates();
+    void resetStates();
     void update();
     void updateState();
-    // setCheatInput's inputs and the m_misc bits they set (names ours). [U] the callers: cRider::setupBoostWarp sends
-    // 0 on a boost press, cRider::checkForPrewind 1 on a jump press, cRider::checkHandplantCollisions 2.
+    // setCheatInput's inputs and the m_misc bits they set (names ours).
     enum eCheatInput { kCheatInput_Boost = 0, kCheatInput_Jump = 1, kCheatInput_Handplant = 2 };
-    enum { kCheatBit_Boost = 0x10, kCheatBit_Jump = 0x20, kCheatBit_Handplant = 0x40 };
-    void setCheatInput(int type);
+    // m_misc's bits (names ours): the inputs seen since the last update, one was down in it, natural air is allowed.
+    enum {
+        kCheatBit_Held = 1, kCheatBit_NaturalAir = 2, kCheatBit_Boost = 0x10, kCheatBit_Jump = 0x20,
+        kCheatBit_Handplant = 0x40, kCheatBit_Inputs = 0x70
+    };
+    void setCheatInput(int flag);
     void clearInput();
     int getInput();
     void reset();
@@ -1044,6 +927,5 @@ RETAIL_VTABLE_ALIAS("_vt$13cRiderHandler$13cScriptObject", "cRiderHandler_cScrip
 RETAIL_VTABLE_ALIAS("_vt$13cRiderHandler$15cScriptObjRider", "cRider_cScriptObjRider_vtbl")
 
 extern const char* ControlStateNames[];
-
 
 #endif /* AI_RIDERHANDLER_H */

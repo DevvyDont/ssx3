@@ -98,6 +98,8 @@ struct tWPHeader {
     int m_iVersion;                 // 0x0 [O]; [R] cWorldPainterSection::resolve drops the data unless it is 0x10
     int m_iNumLayers;               // 0x4 [O]; [P] getNumWPLayers() ("getNumWPLayers() == kWPLT_NumLayers");
                                     //       [R] resolve's loop count; [U] queryPosition and render bound the layer index
+
+    tWPLayerPtr* getWPLayers() { return (tWPLayerPtr*)(this + 1); }      // [O]
 };
 
 CHECK_OFFSET(tWPHeader, m_iVersion, 0x0);

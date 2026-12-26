@@ -92,7 +92,11 @@ struct tBEBoltDef {
                                     //      screen shows and charges it x 10 when positive)
     signed char modelPart;          // 0x10 [U] the rider model part it replaces: cRider::OnStartObjectUse hides it at
                                     //      LODs 0-3 and cRider::OnEndObjectUse shows it (< 0: none)
-    char unk_11[0x3];               // 0x11
+    // The particles it gives off (0x11..0x13, ours) [U] cBoltOnFXInterface::rebuild: an effect of cAttachedEmitterFX's
+    // (from kDoubleEffect on two of them, that many lower and the one after it), at one or two of its attach points.
+    enum { kNoEffect = -1, kDoubleEffect = 50 };
+    signed char effect;
+    signed char effectPlaces[2];
     char* name;                     // 0x14 [U] the item's name: the equip screen's rows (an ASCII string, or for a
                                     //      category the hashed string id), the buy popup's boltName ([O] On Tour
                                     //      cBuyPopupInfo::initBuyBolt(const char* boltName, ...)); the bolts file

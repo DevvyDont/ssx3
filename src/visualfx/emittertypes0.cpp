@@ -1,38 +1,12 @@
 #include "common.h"
 #include "render/particle.h"
-#include "visualfx/attachedemitterfx.h"
-#include "ai/rider.h"
-#include "worldpainter/worldpainterquery.h"
-#include "visualfx/worldlightman.h"
-#include "bx/appman.h"
-#include "ui/uithing.h"
-#include "visualfx/snowfall.h"
-#include "visualfx/visualeffectsman.h"
-#include "visualfx/transitionobj.h"
-#include "visualfx/aivisualeffectsman.h"
-#include "visualfx/lensfx.h"
-#include "visualfx/avalanche.h"
-#include "visualfx/cutscenetransitionman.h"
-#include "replay/replay.h"
-#include "visualfx/transitionman.h"
-#include "visualfx/fog.h"
-#include "ai/riderhandler.h"
-#include "be/beintnetwork.h"
-#include "main/ssxapp.h"
 #include "util/cfm_sav.h"
-#include "bx/memory.h"
-#include "visualfx/splashfx.h"
+#include "visualfx/attachedemitterfx.h"
 
 //100%
 INCLUDE_ASM("visualfx/emittertypes0", fillEmitterTypes0To9__18cAttachedEmitterFX);
 #ifdef SKIP_ASM
-/**
- * Fills attached-emitter types 0 to 9 of the table cAttachedEmitterFX::mEmitterDataArray (tAttachedEmitterTypeData
- * records).
- *
- * cAttachedEmitterFX::loadEmitterTypes allocates the 20-record table (5440 bytes, "AttachedEmitterTypeData") and then calls this and
- * cAttachedEmitterFX::fillEmitterTypes10To19 (types 10 to 19). cAttachedEmitterFX::createEmitter creates attached emitters from it by kind.
- */
+// The bolt-ons' effects, types 0 to 9.
 void cAttachedEmitterFX::fillEmitterTypes0To9()
 {
     tAttachedEmitterTypeData* emitterTypes = cAttachedEmitterFX::mEmitterDataArray;
@@ -720,15 +694,9 @@ void cAttachedEmitterFX::fillEmitterTypes0To9()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/emittertypes0", func_002F8FF8__FPv);
+INCLUDE_ASM("visualfx/emittertypes0", freeEmitterTypes0To9__18cAttachedEmitterFX);
 #ifdef SKIP_ASM
-/**
- * Does nothing.
- *
- * cAttachedEmitterFX::freeEmitterTypes calls it, with func_002FA5F8__FPv, before freeing the attached-emitter type
- * table cAttachedEmitterFX::mEmitterDataArray.
- */
-void func_002F8FF8(void* self)
+void cAttachedEmitterFX::freeEmitterTypes0To9()
 {
 }
 #endif
@@ -736,13 +704,7 @@ void func_002F8FF8(void* self)
 //100%
 INCLUDE_ASM("visualfx/emittertypes0", func_002F9000);
 #ifdef SKIP_ASM
-/**
- * Returns @p self unchanged.
- *
- * The definition is variadic, so it first spills the argument registers. Nothing in the retail code references it.
- *
- * @return @p self
- */
+// Nothing calls it.
 extern "C" void* func_002F9000(void* self, ...)
 {
     return self;
@@ -754,16 +716,7 @@ INCLUDE_ASM("visualfx/emittertypes0", func_002F9040);
 #ifdef SKIP_ASM
 CFM_SAV_DECLARE(emitters0to9)
 
-
-/**
- * Runs the static constructors of a second copy of the visual-effects colour presets (cfm_sav_*).
- *
- * Acts only for @p priority DEFAULT_INIT_PRIORITY with @p initialize set: builds the 56 (a, r, g, b) colours, the same
- * presets func_002F6B88 writes to cfm_sav_* onward. func_002F9818__FPv calls it.
- *
- * @param initialize  nonzero to construct; 0 does nothing
- * @param priority  the init priority; only DEFAULT_INIT_PRIORITY does anything
- */
+// Constructs this file's copies of the tuning colours (util/cfm_sav.h).
 extern "C" void func_002F9040(int initialize, int priority)
 {
     if (priority == DEFAULT_INIT_PRIORITY && initialize != 0) {
@@ -772,13 +725,10 @@ extern "C" void func_002F9040(int initialize, int priority)
 }
 #endif
 
-
 //99.38%
 INCLUDE_ASM("visualfx/emittertypes0", func_002F9818__FPv);
 #ifdef SKIP_ASM
-/**
- * Runs func_002F9040(1, 0xFFFF): a global constructor listed in the constructor table.
- */
+// The file's entry in the program's list of static constructors.
 void func_002F9818(void* self)
 {
     func_002F9040(1, 0xffff);

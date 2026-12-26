@@ -1,54 +1,89 @@
 #ifndef RENDER_BXPS2TEX_H
 #define RENDER_BXPS2TEX_H
 
-// cTextureMan: the PS2 renderer's texture manager (cPS2GraphicsMan::mTexMan, one instance). It owns the texture
-// id table (ids 0..1499 are "bound" ids the caller picks, 1500..1999 "non-bound" ids taken from a free list), one
-// tTexInfo record per id, the GS register state of the two drawing contexts, and two GS-memory block heaps the
-// textures are uploaded into on demand. No vtable, no base class.
-// EA source: d:/ssx/code/source/render/bxps2tex.cpp (July 2003 preview: its assert strings "m_pNonBindFreeTexInfo",
-// "sizeof(cLinkTexInfo)==4", "(texid>=kMaxVirtualBindTextures)&& (texid<kMaxTextures)", "m_iNumBindTextures==0",
-// "!m_pTexInfo[texid].pTexInfo", "Tex.mTexAddr != -1", "Tex.mTexBlock >= 0", ... sit with that file name, after the
-// VRAM-heap asserts "mFree.mNext >= 0", "0 <= BlockIdx && BlockIdx < kMaxVRAMBlocks", "Block->mBlockAddr & VRB_USED").
-// The preview's render/bxps2tex.cpp names the owner's member mTexMan ("mTexMan->GetTextureWidth(iTexId) ==
-// pShp->width"); its accessor is cPS2GraphicsMan::GetTextureMan (preview mangled GetTextureMan__15cPS2GraphicsMan).
-// CLASS NAME: EA's identifier is not attested. "cTextureMan" follows the accessor (GetTextureMan) and the allocation tag
-// ("TEX MAN"), and is the name render/ps2graphicsman.h already forward-declares for mTexMan. (SSX Tricky's
-// symbol list, refs/ssxdvd, has a cPS2TexMan of a different layout; Tricky also allocates "TEX MAN".)
-//
-// Size 0x6740 [R]: cPS2GraphicsMan_Init does cMemMan_alloc(0x6740, "TEX MAN"), stores this + 0x1F60 at +0x3F50 and
-// this + 0x4350 at +0x6340 (each heap's block-table pointer, i.e. the heaps' inlined constructors), calls cTextureMan::init
-// (the init: TexMemType 0, cTextureMan::InitTexInfo, bound ids -1, both heaps set up by vramHeap_init) and stores the object in
-// cPS2GraphicsMan::mTexMan (+0x18F4). cPS2GraphicsMan_Shutdown purges it (cTextureMan::purgeAll) and deletes it.
-// Retail methods: render/bxps2tex 0x367150..0x369230 (the six cPSPGraphicsMan_* functions there are this class's
-// NewNonBindTexID .. PurgeBindTexIDs, named after On Tour, where the PSP port folded them into cPSPGraphicsMan), the
-// tail of render/bxps2tex 0x366E90..0x367138 (init / purge / reset), and cTextureMan::resetBoundTextures
-// (render/all_in_one_render).
-//
-// A FLAT layout, like main/game.h. Evidence tags:
-//   [R] cPS2GraphicsMan_Init (allocation, heap pointers), the init cTextureMan::init / cTextureMan::InitTexInfo, the record allocations
-//       cMemMan_alloc(0x58, "NBTexInfo" / "BTexInfo");
-//   [P] the July 2003 preview's assert strings in bxps2tex.cpp (member names only; no out-of-line accessor of this class
-//       exists in the preview, so no offsets);
-//   [O] SSX On Tour's DWARF: cPSPGraphicsMan carries the same id members in the same order (TexMemType 0x16B8,
-//       m_iNumBindTextures 0x16BC, m_iNumNonBindTextures 0x16C0, tLinkTexInfo m_pTexInfo[2048] 0x16C4,
-//       m_pNonBindFreeTexInfo 0x36C4); offsets differ;
-//   [U] how retail code uses the field;
-//   [X] refs/ssx3-rust docs/investigation/structs/render.md "TexMan" (names are guesses).
-// The two block heaps (EA's VRAM heap class, name unknown; preview members mBlocks / mFree / mTexStats, kMaxVRAMBlocks
-// 292 blocks of 0x1C bytes: address + flags VRB_USED 2 / VRB_LOCKED 0x20, size, owner id, address and size-list links)
-// are left as raw bytes here; their methods are vramHeap_init..vramHeap_freeTextureBlocks (render/bxps2tex).
+// cTextureMan: the renderer's textures (cPS2GraphicsMan::mTexMan, the only one). Each has an id, below 1500 one that
+// the caller picks, and a record. The GS's memory has no room for them all, so they are uploaded when something is
+// drawn with them: a cVRAMHeap hands the room out, and throws out what is cheapest to upload again.
+// docs/classes/bxps2tex.md says where the names and sizes come from.
 
 #include "common.h"
 #include "layout.h"
+#include "render/graphicsman.h" // eGMTexelFormat
 
 struct tARGB;
-struct sRailModE40;
-struct sRailNodeMan;
+union cLinkTexInfo;
+
+// A piece of the GS's memory: free, or a texture's or a palette's.
+struct tVRAMBlock {
+    // mBlockAddr's low bits (VRB_USED is EA's, the others' names ours).
+    enum {
+        VRB_USED = 1,
+        VRB_LOCKED = 2,             // not to be thrown out
+        VRB_CLUT = 4,               // a palette
+        VRB_PERMANENT = 0x20,       // the frame and depth buffers', the shadows' texture
+        VRB_FLAGS = 0x3F
+    };
+    // A link is a block's number, or kLinkEnd. Back links can also be to a list's head: its kind and size class.
+    enum {
+        kLinkEnd = -1, kHeadKind = 0x70000000, kHeadUsed = 0x10000000, kHeadFree = 0x20000000, kHeadIndex = 0x0FFFFFFF,
+        kIsHead = 0x80000000
+    };
+    enum { kNoOwner = 0x7FFFFFFF };
+
+    int mBlockAddr;                 // 0x00 in bytes, and the bits above
+    int mBlockSize;                 // 0x04
+    int mOwner;                     // 0x08 the texture's id
+    int mPrev;                      // 0x0C all blocks by address (mNext also links the unused records)
+    int mNext;                      // 0x10
+    int mSPrev;                     // 0x14 the used or the free ones of a size class (mBlockSize's power of two)
+    int mSNext;                     // 0x18
+};
+CHECK_SIZE(tVRAMBlock, 0x1C);
+
+// Room in the GS's memory (the class's name ours).
+struct cVRAMHeap {
+    enum { kMaxVRAMBlocks = 292, kNumSizeClasses = 17, kMinSizeLog = 6 };
+
+    tVRAMBlock mBlockStore[kMaxVRAMBlocks]; // 0x0000
+    tVRAMBlock* mBlocks;            // 0x1FF0 mBlockStore, or its copy in the scratchpad (moveBlocksToScratchpad)
+    int mHeapSize;                  // 0x1FF4
+    tVRAMBlock mUsed[kNumSizeClasses]; // 0x1FF8 the lists' heads
+    tVRAMBlock mUnused[kNumSizeClasses]; // 0x21D4
+    tVRAMBlock mAddress;            // 0x23B0
+    tVRAMBlock mFree;               // 0x23CC the unused records
+    cLinkTexInfo* mTextures;        // 0x23E8 by id
+    char pad_23EC[0x4];
+
+    void init(int startAddr, int heapSize, cLinkTexInfo* textures);
+    void moveBlocksToScratchpad();
+    void moveBlocksFromScratchpad();
+    // The number of a block that holds @p size bytes, thrown out by others if it has to be, but not by @p owner's or
+    // @p otherOwner's. @p drawPosition: where the frame's drawing is, for what a texture is still needed for.
+    int allocBlock(int size, int owner, int otherOwner, int drawPosition, int wholePages);
+    void freeBlock(int idx);
+    void freeUnlockedBlocks();
+    void freeAllBlocks();
+    void freeTextureBlocks(int texture);
+    int findLargestFreeBlock();
+    int findOwnerBlock(int owner);
+
+    // The steps of those.
+    int popSpareBlock();
+    void removeFromAddressList(int idx);
+    void fileBlock(int idx);
+    void unfileBlock(int idx);
+    void allocFromBlock(int idx, int size);
+    int findFreeBlock(int size);
+    bool evictCheapestBlock(int size, int owner, int otherOwner, int drawPosition);
+    void evictCheapestRun(int size, int owner, int otherOwner, int drawPosition);
+};
+CHECK_OFFSET(cVRAMHeap, mBlocks, 0x1FF0);
+CHECK_OFFSET(cVRAMHeap, mUnused, 0x21D4);
+CHECK_OFFSET(cVRAMHeap, mFree, 0x23CC);
+CHECK_SIZE(cVRAMHeap, 0x23F0);
 
 // sGsTex0Reg / sGsTex1Reg: the GS TEX0 / TEX1 register layouts (64-bit; field names from the GS register manual, the
-// struct names ours). tTexInfo keeps its TEX0 / TEX1 words in unions with them: [U] cTextureMan::setTextureFunction
-// sets TEX0's TFX, cTextureMan::setTextureFilter TEX1's MMIN / MMAG / L / K, cTextureMan::LockFrameToTexture and
-// ShadowClearLockTexture read TEX0's TW / TH / PSM.
+// struct names ours).
 struct sGsTex0Reg {
     ulong TBP0 : 14;
     ulong TBW : 6;
@@ -78,106 +113,60 @@ struct sGsTex1Reg {
     ulong pad3 : 20;
 };
 
-// One texture's record (0x58 [R]: cMemMan_alloc(0x58, "NBTexInfo") in cTextureMan::NewNonBindTexID, "BTexInfo" in
-// cTextureMan::NewBindTexID). Type name: On Tour's tTexInfo (the record tLinkTexInfo points to; a different 0x14 PSP
-// layout there) - the retail type name is not attested (the preview's asserts call a record variable "Tex").
-// Filled by cTextureMan::AddTexture (create), cTextureMan::ensureContextTextures (VRAM allocation on bind); 64-bit fields are GS register values.
 struct tTexInfo {
-    int mMemAlloc;          // 0x00 [P] "Tex.mMemAlloc==bCopyMem"; [U] cTextureMan::AddTexture stores its ownsData argument;
-                            //      cTextureMan::RemoveTexture frees mpTexels / mCLUTData only when set
-    char mName[8];          // 0x04 (our name) [U] cTextureMan::AddTexture strncpy(mName, name, 8)
-    int mFormat;            // 0x0C (our name) texel format, eGMTexelFormat (render/graphicsman.h);
-                            //      [U] cTextureMan::AddTexture stores it; cTextureMan::unlockTexture / cTextureMan::dropVramCopy / cTextureMan::RemoveTexture /
-                            //      cTextureMan::ensureContextTextures pick the second heap for 9; cTextureMan::rearrangeMipLevels stores 10
-    int mSize;              // 0x10 [P] "Size <= Tex.mSize"; [U] cTextureMan::AddTexture sums the data size of all levels;
-                            //      cTextureMan::SetNewTextureData copies that many bytes; cTextureMan::rearrangeMipLevels sizes its temp buffer by it
-    int mVRAMSize;          // 0x14 (our name) [U] cTextureMan::AddTexture (page-rounded VRAM bytes); cTextureMan::ensureContextTextures allocates it;
-                            //      cTextureMan::AddTexture compares it with the second heap's free size (+0x6344)
-    int mBPP;               // 0x18 (our name; the preview's Tex.BPP()) [U] cTextureMan::AddTexture stores the GS format's bits
-                            //      per pixel; cTextureMan::buildPixelUpload / cTextureMan::rearrangeMipLevels / cTextureMan::SetNewTextureData read it
-    void* mpTexels;         // 0x1C (our name) [U] pixel data (all levels): cTextureMan::AddTexture copies or keeps it,
-                            //      cTextureMan::SetNewTextureData overwrites it, cTextureMan::buildPixelUpload DMA-refs it, cTextureMan::RemoveTexture frees it
-    void* mCLUTData;        // 0x20 [P] "Tex.mCLUTData"; [U] cTextureMan::AddTexture, cTextureMan::SetNewTextureData, cTextureMan::buildClutUpload (DMA ref),
-                            //      cTextureMan::RemoveTexture frees it
-    int mNumMips;           // 0x24 (our name) [U] extra mip levels: cTextureMan::AddTexture stores it; cTextureMan::buildPixelUpload /
-                            //      cTextureMan::selectContextTexture / cTextureMan::rearrangeMipLevels loop 0..mNumMips
-    enum { kNoVRAM = -1 };  // mTexAddr / mCLUTAddr / mTexBlock / mCLUTBlock while not in VRAM (name ours; [P] below;
-                            //      [R] cTextureMan::AddTexture stores it in all four)
-    int mTexAddr;           // 0x28 [P] "Tex.mTexAddr != -1", "!(Tex.mTexAddr & 0x1f)"; [U] -1 = not in VRAM
-                            //      (cTextureMan::AddTexture sets -1; cTextureMan::unlockTexture / cTextureMan::dropVramCopy / cTextureMan::ensureContextTextures test it;
-                            //      cTextureMan::ensureContextTextures stores the block address; cTextureMan::LockFrameToTexture builds FRAME_1 from it)
-    int mCLUTAddr;          // 0x2C (our name) [U] CLUT VRAM address: cTextureMan::AddTexture -1; cTextureMan::ensureContextTextures stores;
-                            //      cTextureMan::buildClutUpload uploads to it; cTextureMan::selectContextTexture writes it into TEX0.CBP
-    int mTexBlock;          // 0x30 [P] "Tex.mTexBlock >= 0"; [U] the texture's block index in its heap's block table
-                            //      (cTextureMan::unlockTexture / cTextureMan::RemoveTexture / cTextureMan::ensureContextTextures)
-    int mCLUTBlock;         // 0x34 [P] "Tex.mCLUTBlock >= 0"; [U] the CLUT's block index (cTextureMan::RemoveTexture / cTextureMan::ensureContextTextures)
+    int mMemAlloc;          // 0x00 the texels and palette are its own copies
+    char mName[8];          // 0x04
+    int mFormat;            // 0x0C eGMTexelFormat
+    int mSize;              // 0x10 of the texels, in bytes
+    int mVRAMSize;          // 0x14 the room they take in the GS's memory
+    int mBPP;               // 0x18 bits per texel
+    void* mpTexels;         // 0x1C every level, the full one first
+    void* mCLUTData;        // 0x20 the palette
+    int mNumMips;           // 0x24 levels besides the full one
+    enum { kNoVRAM = -1 };
+    int mTexAddr;           // 0x28 in the GS's memory, in blocks of 256 bytes
+    int mCLUTAddr;          // 0x2C the same for the palette
+    int mTexBlock;          // 0x30 which cVRAMHeap block that is
+    int mCLUTBlock;         // 0x34
     union {
-        ulong mTEX0;            // 0x38 (our name; GS TEX0, 64-bit) [P] Tex.Width() / Tex.Height() decode its TW / TH;
-                                //      [U] cTextureMan::AddTexture builds it, cTextureMan::selectContextTexture writes
-                                //      it (reg 0x06 / 0x07), cTextureMan::rearrangeMipLevels decodes it
-        sGsTex0Reg mTEX0Bits;   // 0x38 the same word by field: setTextureFunction sets TFX, LockFrameToTexture /
-                                //      ShadowClearLockTexture read TW / TH / PSM
+        ulong mTEX0;            // 0x38 the GS's registers for it
+        sGsTex0Reg mTEX0Bits;   // 0x38 the same by field
     };
     union {
-        ulong mTEX1;            // 0x40 (our name; GS TEX1) [U] cTextureMan::AddTexture,
-                                //      cTextureMan::selectContextTexture (reg 0x14 / 0x15)
-        sGsTex1Reg mTEX1Bits;   // 0x40 the same word by field: setTextureFilter sets MMIN / MMAG / L / K
+        ulong mTEX1;            // 0x40
+        sGsTex1Reg mTEX1Bits;   // 0x40 the same by field
     };
-    ulong mMIPTBP1; // 0x48 (our name; GS MIPTBP1 level widths) [U] cTextureMan::AddTexture,
-                    //     cTextureMan::selectContextTexture (0x34 / 0x35)
-    ulong mMIPTBP2; // 0x50 (our name; GS MIPTBP2) [U] cTextureMan::AddTexture, cTextureMan::selectContextTexture (0x36
-                    //     / 0x37, 4+ levels)
+    ulong mMIPTBP1; // 0x48 the levels' widths
+    ulong mMIPTBP2; // 0x50
+
+    int Width() const { return 1 << (int)((mTEX0 >> 26) & 0xF); }
+    int Height() const { return 1 << (int)((mTEX0 >> 30) & 0xF); }
+    int BPP() const { return mBPP; }
 };
 
-// An id slot (4 bytes [P] "sizeof(cLinkTexInfo)==4"; On Tour tLinkTexInfo, an anonymous union): a used id holds its
-// record, a free non-bound id holds the next free slot.
+#define IS_INDEX4(format) ((unsigned int)(format) - GM_TEXEL_INDEX4 < 2)      // or INDEX4S
+
 union cLinkTexInfo {
-    tTexInfo* pTexInfo;         // [P] "m_pTexInfo[texid].pTexInfo"; [U] cTextureMan::NewNonBindTexID / NewBindTexID
-                                //      store the new record, Delete* free it
-    cLinkTexInfo* pNextFree;    // (our name) [U] cTextureMan::InitTexInfo chains slots 1500..1999; cTextureMan::NewNonBindTexID
-                                //      pops, cTextureMan::DeleteNonBindTexID pushes
+    tTexInfo* pTexInfo;             // the texture, if the id is used
+    cLinkTexInfo* pNextFree;        // the next free id
 };
 
 struct cTextureMan {
-    int m_iNumBindTextures;              // 0x0000 [O]; [P] "m_iNumBindTextures==0"; [R] cTextureMan::InitTexInfo 0;
-                                         //        [U] cTextureMan::NewBindTexID ++, cTextureMan::DeleteBindTexID --
-    int m_iNumNonBindTextures;           // 0x0004 [O]; [R] cTextureMan::InitTexInfo 0; [U] cTextureMan::NewNonBindTexID ++,
-                                         //        cTextureMan::DeleteNonBindTexID --
-    cLinkTexInfo m_pTexInfo[2000];       // 0x0008 [O][P] (kMaxTextures 2000; ids < 1500 = kMaxVirtualBindTextures are
-                                         //        bound); [R] cTextureMan::InitTexInfo MEM_fill()s 8000 bytes; [U] every method
-                                         //        indexes it by texture id (self + 8 + id * 4)
-    cLinkTexInfo* m_pNonBindFreeTexInfo; // 0x1F48 [O][P]; [R] cTextureMan::InitTexInfo: &m_pTexInfo[1500]; [U]
-                                         //        cTextureMan::NewNonBindTexID pops, DeleteNonBindTexID pushes
-    // No texture (names ours): [U] mBoundTex / mCLUTTex are reset to kNoTexID, cTextureMan::setTextureFunction ignores it as an id and
-    // cTextureMan::AddTexture returns it for a format it cannot store.
-    enum { kNoTexID = -1 };
-    // [U] tex_rearrange4BitTexture / tex_rearrange8BitTexture accept a texture whose sides are one of the kNumTexSides powers of two
-    // 1024 >> 0 .. 1024 >> 10 (name ours).
-    enum { kNumTexSides = 11 };
-    int mBoundTex[2];                    // 0x1F4C (our name; [X] boundTex) texture id selected in GS context 1 / 2;
-                                         //        [R] cTextureMan::init -1; [U] cTextureMan::selectContextTexture compares / stores;
-                                         //        cTextureMan::ensureContextTextures, cTextureMan::purgeAll, cTextureMan::freeAllHeapBlocks, cTextureMan::RemoveTexture,
-                                         //        cTextureMan::dropVramCopy, cTextureMan::resetBoundTextures reset both to -1
-    int mCLUTTex;                        // 0x1F54 (our name) texture whose CLUT is loaded in the GS; [R] cTextureMan::init -1;
-                                         //        [U] cTextureMan::selectContextTexture stores / compares; reset -1 by the same functions
-    int TexMemType;                      // 0x1F58 [O] (On Tour: the member before m_iNumBindTextures; placed by [U]);
-                                         //        [R] cTextureMan::init 0; [U] cTextureMan::SetTextureMemType stores the memory type
-                                         //        cPS2GraphicsMan::InitTextures passes; cTextureMan::AddTexture / cTextureMan::rearrangeMipLevels
-                                         //        allocate texture copies with it
-    char unk_1F5C[0x4];                  // 0x1F5C no access found (padding before the heaps?)
-    char mMainHeap[0x23F0];              // 0x1F60 (our name) GS-memory block heap over the 4 MB of VRAM: [R]
-                                         //        cTextureMan::init vramHeap_init(this + 0x1F60, 0, 0x400000, m_pTexInfo);
-                                         //        cPS2GraphicsMan_Init stores this + 0x1F60 at its block-table pointer
-                                         //        (+0x1FF0 = 0x3F50); [U] cTextureMan::allocLockedPages / cTextureMan::ensureContextTextures / cTextureMan::AddTexture
-                                         //        read 0x3F50; cTextureMan::purgeAll / cTextureMan::freeAllHeapBlocks / cTextureMan::unlockTexture /
-                                         //        cTextureMan::RemoveTexture / cTextureMan::dropVramCopy pass it to the heap functions
-    char mTempHeap[0x23F0];              // 0x4350 (our name; [X] tempVram) the second heap (8-bit format-9 textures, over
-                                         //        the display buffers): [R] cTextureMan::init vramHeap_init(this + 0x4350, 0,
-                                         //        0x1000, m_pTexInfo); cPS2GraphicsMan_Init stores this + 0x4350 at +0x6340;
-                                         //        [U] cTextureMan::initTempHeap re-initialises it; cTextureMan::AddTexture reads its size
-                                         //        (+0x1FF4 = 0x6344)
+    enum { kMaxTextures = 2000, kMaxVirtualBindTextures = 1500 };   // the ids from there on are not the caller's
 
-    // Methods bound to their retail symbols by asm labels.
+    int m_iNumBindTextures;              // 0x0000
+    int m_iNumNonBindTextures;           // 0x0004
+    cLinkTexInfo m_pTexInfo[kMaxTextures];      // 0x0008
+    cLinkTexInfo* m_pNonBindFreeTexInfo; // 0x1F48 the first free id that is not the caller's
+    enum { kNoTexID = -1 };
+    enum { kNumTexSides = 11 };             // the sides a texture can have: 1024 to 1
+    int mBoundTex[2];                    // 0x1F4C what the GS's two contexts draw with
+    int mCLUTTex;                        // 0x1F54 whose palette the GS has loaded
+    int TexMemType;                      // 0x1F58 where the copies are allocated
+    char unk_1F5C[0x4];                  // 0x1F5C no access found (padding before the heaps?)
+    cVRAMHeap mMainHeap;                 // 0x1F60 the 4 MB
+    cVRAMHeap mTempHeap;                 // 0x4350 the frame and depth buffers' unused top bytes, for 8-bit textures
+
     void SetTextureMemType(int val);
     void func_003673D0() __asm__("func_003673D0__FPv");
     void InitTexInfo();
@@ -185,8 +174,8 @@ struct cTextureMan {
     void DeleteNonBindTexID(int id);
     void NewBindTexID(int id);
     void DeleteBindTexID(int idx);
-    int AddTexture(void* pixelData, void* texName, int texWidth, int texHeight, int mipCount, int texelFormat,
-                   int clutFormat, void* clutData, int vramMode, int ownsData, int bindId);
+    int AddTexture(const void* pixelData, const char* texName, int texWidth, int texHeight, int mipCount,
+                   int texelFormat, int clutFormat, const void* clutData, int vramMode, int ownsData, int bindId);
     void RemoveTexture(int id);
     int AddLockedFrameTexture(int width, int height, int format);
     void SetNewTextureData(int idx, void* data, int width, int height, int mipCount, int texelFormat, int clutFormat,
@@ -209,8 +198,11 @@ struct cTextureMan {
     void buildClutUpload(int idx, ulong** dma, ulong** gif);
     void setTextureFilter(int idx, int mmin, int mmag, int lodL, int k);
     void setTextureFunction(int idx, int tfx);
-    static void PurgeNonBindTexIDs();
-    static void PurgeBindTexIDs();
+    void PurgeNonBindTexIDs();
+    void PurgeBindTexIDs();
+    void forgetBoundTextures();
+    // Where a texture's texels go.
+    cVRAMHeap& heapOf(const tTexInfo* tex) { return tex->mFormat != GM_TEXEL_INDEX8 ? mMainHeap : mTempHeap; }
 
     static char fixedPacket[] __asm__("cTextureMan_fixedPacket");
 };
@@ -248,18 +240,6 @@ CHECK_OFFSET(cTextureMan, mMainHeap, 0x1F60);
 CHECK_OFFSET(cTextureMan, mTempHeap, 0x4350);
 CHECK_SIZE(cTextureMan, 0x6740);
 
-extern "C" bool vramHeap_evictCheapestBlock(sRailNodeMan* self, int size, int skipA, int skipB, int age);
-extern "C" int vramHeap_popSpareLink(sRailModE40* self);
 extern "C" void resetTextureUseTable();
-extern "C" void vramHeap_allocFromBlock(sRailNodeMan* self, int idx, int size);
-extern "C" void vramHeap_evictCheapestRun(sRailNodeMan* self, int size, int skipA, int skipB, int level);
-extern "C" void vramHeap_fileBlock(void* selfp, int idx);
-extern "C" void vramHeap_freeAllBlocks(void* self);
-extern "C" void vramHeap_freeBlock(void* selfp, int idx);
-extern "C" void vramHeap_freeTextureBlocks(void* self, int i);
-extern "C" void vramHeap_freeUnlockedBlocks(void* self);
-extern "C" void vramHeap_init(void* list, int startAddr, int heapSize, void* pool);
-extern "C" void vramHeap_moveLinksFromScratchpad(void* self);
-extern "C" void vramHeap_moveLinksToScratchpad(void* self);
 
 #endif /* RENDER_BXPS2TEX_H */

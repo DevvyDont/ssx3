@@ -454,7 +454,7 @@ void cCamera::updateCamMat()
             Far = weightFactor * algoNode->Algorithm->Far + (1.0f - weightFactor) * Far;
         }
     }
-    cRenderStateMan_update(ViewIndex + 6, Pose.P.x, Pose.P.y, -99999.0f);
+    cRenderStateMan::update((eRenderStateQueryId)(ViewIndex + eRSCamera0), Pose.P.x, Pose.P.y, -99999.0f);
     Far = bracket(MinNear, Far, cRenderStateMan::DrawDistance(ViewIndex + 6));
     cRenderStateMan::m_farPlane = Far;
     View = bracket(0.0f, View, MaxView);

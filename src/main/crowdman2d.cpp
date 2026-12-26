@@ -41,7 +41,7 @@
 #include "fe/fepopupconfirm.h"
 #include "render/bezierman.h"
 #include "ui/uivector.h"
-#include "visualfx/crowdrender2d.h"
+#include "visualfx/crowdanim2d.h"
 
 #ifdef SKIP_ASM
 extern "C" void MEM_fill(void* dst, int c, int n);
@@ -51,7 +51,6 @@ extern "C" void MEM_fill(void* dst, int c, int n);
 INCLUDE_ASM("main/crowdman2d", __11cCrowdMan2d);
 #ifdef SKIP_ASM
 extern "C" void resetSlots__11cCrowdMan2d(cCrowdMan2d* self);
-// The ctor's retail name mangles an int parameter; it receives the allocated block.
 extern int TheCrowdMan2d_view __asm__("TheCrowdMan2d");
 
 inline void* operator new[](unsigned int, void* p) { return p; }
@@ -82,20 +81,16 @@ struct sCrowdRest_229180 {
     sCrowdRest_229180() {}
 };
 
-static inline int AnimCount_229180(char* anim)
-{
-    return *(int*)(anim + 0x10);
-}
-
 
 /**
  * Constructs the 2D crowd manager: empty quad slots, its crowd renderer and animation, and the shared crowd record.
  *
  * Builds 128 resource ids (+0x8) set to 0xFFFFFFFF, 128 0x40-byte quad slots (+0x210) and the 40 0x20-byte marker ring
  * entries (+0x2220); makes itself the singleton TheCrowdMan2d. Creates a cCrowdRender2D (0x10 bytes, tag "cCrowdRender2D")
- * at +0x0 and its animation (cCrowdRender2D_constructCrowdAnim2D) at +0x4. Fills the shared record cCrowdMan2d_sharedPose: the
- * first short takes the animation's current frame texture id (+0x10), +0xC 0x20000, the shorts at +0x2, +0x4 and +0x6
- * -1, +0x8 and +0x10 0. Then resets the slots (cCrowdMan2d::resetSlots). cGame::load builds it as CrowdMan2d (10016 bytes).
+ * at +0x0 and its animation (cCrowdRender2D_constructCrowdAnim2D) at +0x4. Fills the shared record
+ * cCrowdMan2d_sharedPose: the first short takes the animation's current frame texture id (+0x10), +0xC 0x20000, the
+ * shorts at +0x2, +0x4 and +0x6 -1, +0x8 and +0x10 0. Then resets the slots (cCrowdMan2d::resetSlots). cGame::load
+ * builds it as CrowdMan2d (10016 bytes).
  */
 cCrowdMan2d::cCrowdMan2d()
 {
@@ -104,11 +99,10 @@ cCrowdMan2d::cCrowdMan2d()
     new ((char*)&mMarker[0]) sCrowdRest_229180[40];
     // PORT: the singleton pointer is held in an int global
     TheCrowdMan2d_view = (int)this;
-    mpRender = (cCrowdRender2D*)cCrowdRender2D_cCrowdRender2D(
-            (int*)cMemMan_alloc(0x10, "cCrowdRender2D", 0x20000000, 0));
-    char* anim = (char*)cCrowdRender2D_constructCrowdAnim2D(mpRender);
-    mpAnim = (cCrowdAnim2D*)anim;
-    cCrowdMan2d_sharedPose_229180[0].f0 = AnimCount_229180(anim);
+    mpRender = new ("cCrowdRender2D", 0x20000000, 0) cCrowdRender2D;
+    mpAnim = mpRender->constructCrowdAnim2D();
+    int texId = mpAnim->m_iCurrentFrameTexID;
+    cCrowdMan2d_sharedPose_229180[0].f0 = texId;
     cCrowdMan2d_sharedPose_229180[0].fC = 0x20000;
     cCrowdMan2d_sharedPose_229180[0].f10 = 0;
     cCrowdMan2d_sharedPose_229180[0].f2 = -1;
@@ -128,18 +122,15 @@ extern "C" void releaseAllQuads__11cCrowdMan2d(cCrowdMan2d* self);
  * Destroys the 2D crowd manager: releases every slot, clears the singleton TheCrowdMan2d, frees the animation (+0x4),
  * destroys the renderer (+0x0) and frees the object when bit 0 of g++'s delete flag is set.
  *
- * Uses cCrowdMan2d::releaseAllQuads, operator_delete and cCrowdRender2D__cCrowdRender2D(renderer, 3). cGame::purge calls it.
+ * Uses cCrowdMan2d::releaseAllQuads, operator_delete and cCrowdRender2D__cCrowdRender2D(renderer, 3).
+ * cGame::purge calls it.
  */
 cCrowdMan2d::~cCrowdMan2d()
 {
     releaseAllQuads();
-    int* crowdAnim = (int*)mpAnim;
     TheCrowdMan2d_view = 0;
-    operator_delete(crowdAnim);
-    int* renderer = *(int**)this;
-    if (renderer != 0) {
-        cCrowdRender2D__cCrowdRender2D(renderer, 3);
-    }
+    delete mpAnim;
+    delete mpRender;
 }
 #endif
 
@@ -287,7 +278,7 @@ void cCrowdMan2d::spawnMarkers()
     if (n != mCheerLevel) {
         int animCount = n > 0 ? n : 1;
         mCheerLevel = n;
-        mpAnim->m_TargetState = animCount;
+        mpAnim->m_TargetState = (eCrowdState)animCount;
     }
     int dec = mCheerLevel * 10 + 4;
     for (int i = 0; i < 128; i++) {

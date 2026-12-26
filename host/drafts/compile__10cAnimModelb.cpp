@@ -116,80 +116,82 @@ static inline void Swap_comp(float* a, float* b)
 }
 
 // Builds the bone, mask and draw-list tables after all LOD parts were added.
-extern "C" void cAnimModel_compile(cAnimModel* self, int perPart)
+void cAnimModel::compile(bool allowVariance)
 {
+    cAnimModel* self = this;
+    int perPart = allowVariance;
     char item[16];
     char buf[0x3000];
     int cnt;
     self->AllowVariance = perPart;
-    if (self->numParts < self->MaxModelParts) {
-        sAnimModelPart* old = self->parts;
-        self->parts = (sAnimModelPart*)new (str_ModelRefs, 0, 0) char[self->numParts * sizeof(sAnimModelPart)];
-        for (int i = 0; i < self->numParts; i++) {
-            self->parts[i] = old[i];
+    if (self->NumModelParts < self->MaxModelParts) {
+        tModelPartRef* old = self->ModelRefs;
+        self->ModelRefs = (tModelPartRef*)new (str_ModelRefs, 0, 0) char[self->NumModelParts * sizeof(tModelPartRef)];
+        for (int i = 0; i < self->NumModelParts; i++) {
+            self->ModelRefs[i] = old[i];
         }
-        self->MaxModelParts = self->numParts;
+        self->MaxModelParts = self->NumModelParts;
         if (old) {
             cMemMan_free(old);
         }
     }
     int nb = 0;
     cnt = 0;
-    func_00418EF8(self->parts, self->numParts, sizeof(sAnimModelPart), (int (*)(void*, void*))func_0030DB90);
+    func_00418EF8(self->ModelRefs, self->NumModelParts, sizeof(tModelPartRef), (int (*)(void*, void*))func_0030DB90);
     int total = 0;
     t4Matrix*& mats = self->SkelMatrices;
     t4Matrix*& mats2 = self->SkelMatricesScaled;
-    sAnimModelBone*& bones = self->bones;
-    t4Vector*& lpos = self->localPos;
-    tQuaternion*& lrot = self->localRot;
+    sAnimModelBone*& bones = self->SkelPoses;
+    t4Vector*& lpos = self->BoneOffset;
+    tQuaternion*& lrot = self->BoneQuaternion;
     t4Matrix*& world = self->InvDefaultMatrices;
-    self->maxPartIndex = self->parts[self->numParts - 1].id;
-    int* first = new (D_00489C90, 0x100, 0) int[self->maxPartIndex + 1];
-    MEM_fill_u(first, 0xFFFFFFFF, (self->maxPartIndex + 1) << 2);
-    self->partIndex = new (D_00489CA0, 0, 0) int[self->maxPartIndex + 1];
-    MEM_fill_u(self->partIndex, 0xFFFFFFFF, (self->maxPartIndex + 1) << 2);
+    self->MaxPartID = self->ModelRefs[self->NumModelParts - 1].PartID;
+    int* first = new (D_00489C90, 0x100, 0) int[self->MaxPartID + 1];
+    MEM_fill_u(first, 0xFFFFFFFF, (self->MaxPartID + 1) << 2);
+    self->PartModelOffset = new (D_00489CA0, 0, 0) int[self->MaxPartID + 1];
+    MEM_fill_u(self->PartModelOffset, 0xFFFFFFFF, (self->MaxPartID + 1) << 2);
     int ch = 0;
-    for (int i = 0; i < self->numParts; i++) {
-        int n = self->parts[i].numBones;
-        self->parts[i].mask = (((ulong)-1 << (64 - n - nb)) >> (64 - n)) << nb;
-        self->parts[i].firstBone = nb;
-        self->parts[i].PartMorphOffset = total;
-        first[self->parts[i].id] = nb;
+    for (int i = 0; i < self->NumModelParts; i++) {
+        int n = self->ModelRefs[i].NumBones;
+        self->ModelRefs[i].PartMask = (((ulong)-1 << (64 - n - nb)) >> (64 - n)) << nb;
+        self->ModelRefs[i].PartBoneOffset = nb;
+        self->ModelRefs[i].PartMorphOffset = total;
+        first[self->ModelRefs[i].PartID] = nb;
         nb += n;
-        self->partIndex[self->parts[i].id] = i;
-        total += self->parts[i].NumMorphTargs;
-        if (self->parts[i].NumMorphTargs > 0) {
-            self->parts[i].PartMorphIndex = ch++;
+        self->PartModelOffset[self->ModelRefs[i].PartID] = i;
+        total += self->ModelRefs[i].NumMorphTargs;
+        if (self->ModelRefs[i].NumMorphTargs > 0) {
+            self->ModelRefs[i].PartMorphIndex = ch++;
         } else {
-            self->parts[i].PartMorphIndex = -1;
+            self->ModelRefs[i].PartMorphIndex = -1;
         }
     }
-    self->mask = 0;
-    for (int i = 0; i < self->numParts; i++) {
-        if (self->parts[i].NumMorphTargs) {
-            self->parts[i].mask |= (ulong)1 << (nb + self->parts[i].PartMorphIndex);
+    self->AllEnabledPartsMask = 0;
+    for (int i = 0; i < self->NumModelParts; i++) {
+        if (self->ModelRefs[i].NumMorphTargs) {
+            self->ModelRefs[i].PartMask |= (ulong)1 << (nb + self->ModelRefs[i].PartMorphIndex);
         }
-        self->mask |= self->parts[i].mask;
+        self->AllEnabledPartsMask |= self->ModelRefs[i].PartMask;
     }
     self->AnimMinPartsMask = 0;
-    self->numBones = nb;
+    self->TotalBones = nb;
     mats = (t4Matrix*)new (D_00489CB0, 0, 0) sMtx_comp[nb];
     mats2 = (t4Matrix*)new (D_00489CB0, 0, 0) sMtx_comp[nb];
     bones = (sAnimModelBone*)new (D_00489CC0, 0, 0) sBone_comp[nb];
     for (int i = 0; i < nb; i++) {
         CopyMat_comp(&self->SkelMatrices[i], &t4mat_Identity);
         CopyMat_comp(&self->SkelMatricesScaled[i], &t4mat_Identity);
-        self->bones[i] = tPose_Identity;
+        self->SkelPoses[i] = tPose_Identity;
     }
     lpos = (t4Vector*)new (D_00489CD0, 0, 0) sVec_comp[nb];
     lrot = (tQuaternion*)new (D_00489CE0, 0, 0) sVec_comp[nb];
-    self->boneChannelIndex = new (D_00489CF0, 0, 0) int[nb];
+    self->BoneChannelOffset = new (D_00489CF0, 0, 0) int[nb];
     int chIdx = 0;
-    for (int i = 0; i < self->numParts; i++) {
-        int n = self->parts[i].numBones;
-        sBoneRec_comp* rec = (sBoneRec_comp*)self->parts[i].boneNames;
+    for (int i = 0; i < self->NumModelParts; i++) {
+        int n = self->ModelRefs[i].NumBones;
+        sBoneRec_comp* rec = (sBoneRec_comp*)self->ModelRefs[i].Bones;
         for (int j = 0; j < n; j++) {
-            self->boneChannelIndex[self->parts[i].firstBone + j] = chIdx;
+            self->BoneChannelOffset[self->ModelRefs[i].PartBoneOffset + j] = chIdx;
             unsigned short fl = rec[j].flags;
             if (fl & 1) {
                 chIdx += 3;
@@ -225,35 +227,35 @@ extern "C" void cAnimModel_compile(cAnimModel* self, int perPart)
     do {
         int i = 0;
         func_003698A0(gfx);
-        for (; i < self->numParts; i++) {
+        for (; i < self->NumModelParts; i++) {
             if (self->AllowVariance) {
-                for (int r = 0; r < self->numLodRefs; r++) {
-                    sAnimModelLodRef* ref = &self->parts[i].lods[lod].refs[r];
-                    char* part = ref->part;
-                    char* data = ref->data;
+                for (int r = 0; r < self->MaxModelVariants; r++) {
+                    tModelPartVariant* ref = &self->ModelRefs[i].ModelLOD[lod].Variants[r];
+                    char* part = (char*)ref->Header;
+                    char* data = ref->Data;
                     if (part) {
                         int* extra = 0;
-                        if (self->parts[i].PartMorphIndex >= 0) {
-                            extra = (int*)self->MorphChannels + self->parts[i].PartMorphOffset;
+                        if (self->ModelRefs[i].PartMorphIndex >= 0) {
+                            extra = (int*)self->MorphChannels + self->ModelRefs[i].PartMorphOffset;
                         }
                         gfxMan->ResolveCharModel((tMdfModelHeader*)part, data, first, cnt, (tMdfBlendedMatrix*)buf,
                                 (float*)extra);
                         ref->BlendTable.NumEntries = cnt;
                         if (cnt) {
-                            ref->BlendTable.Table = (int)new (D_00489D18, 0x20000000, 0) char[cnt * 12];
+                            ref->BlendTable.Table = (tMdfBlendedMatrix*)new (D_00489D18, 0x20000000, 0) char[cnt * 12];
                             MEM_copy_view((void*)ref->BlendTable.Table, buf, cnt * 12);
                             cnt = 0;
                         }
                     }
                 }
             } else {
-                sAnimModelLodRef* ref = self->parts[i].lods[lod].refs;
-                char* part = ref->part;
-                char* data = ref->data;
+                tModelPartVariant* ref = self->ModelRefs[i].ModelLOD[lod].Variants;
+                char* part = (char*)ref->Header;
+                char* data = ref->Data;
                 if (part) {
                     int* extra = 0;
-                    if (self->parts[i].PartMorphIndex >= 0) {
-                        extra = (int*)self->MorphChannels + self->parts[i].PartMorphOffset;
+                    if (self->ModelRefs[i].PartMorphIndex >= 0) {
+                        extra = (int*)self->MorphChannels + self->ModelRefs[i].PartMorphOffset;
                     }
                     gfxMan->ResolveCharModel((tMdfModelHeader*)part, data, first, cnt, (tMdfBlendedMatrix*)buf,
                             (float*)extra);
@@ -261,10 +263,10 @@ extern "C" void cAnimModel_compile(cAnimModel* self, int perPart)
             }
         }
         if (self->AllowVariance == 0) {
-            self->lodInfo[lod].NumEntries = cnt;
+            self->MatrixTable[lod].NumEntries = cnt;
             if (cnt) {
-                self->lodInfo[lod].Table = (int)new (D_00489D18, 0x20000000, 0) char[cnt * 12];
-                MEM_copy_view((void*)self->lodInfo[lod].Table, buf, cnt * 12);
+                self->MatrixTable[lod].Table = (tMdfBlendedMatrix*)new (D_00489D18, 0x20000000, 0) char[cnt * 12];
+                MEM_copy_view((void*)self->MatrixTable[lod].Table, buf, cnt * 12);
                 cnt = 0;
             }
         }
@@ -275,18 +277,18 @@ extern "C" void cAnimModel_compile(cAnimModel* self, int perPart)
         cMemMan_free(first);
     }
     world = (t4Matrix*)new (D_00489D30, 0, 0) sMtx_comp[nb];
-    for (int i = 0; i < self->numParts; i++) {
-        sBoneRec_comp* rec = (sBoneRec_comp*)self->parts[i].boneNames;
-        for (int j = 0; j < self->parts[i].numBones; j++) {
+    for (int i = 0; i < self->NumModelParts; i++) {
+        sBoneRec_comp* rec = (sBoneRec_comp*)self->ModelRefs[i].Bones;
+        for (int j = 0; j < self->ModelRefs[i].NumBones; j++) {
             sVec_comp p = rec[j].pos;
             sVec_comp q = rec[j].rot;
             sMtx_comp m;
             QuatPos_comp(&m, &q, &p);
             int parent = rec[j].parent;
             if (parent >= 0) {
-                ((sMtx_comp*)self->InvDefaultMatrices)[self->parts[i].firstBone + j] = m * ((sMtx_comp*)self->InvDefaultMatrices)[parent];
+                ((sMtx_comp*)self->InvDefaultMatrices)[self->ModelRefs[i].PartBoneOffset + j] = m * ((sMtx_comp*)self->InvDefaultMatrices)[parent];
             } else {
-                ((sMtx_comp*)self->InvDefaultMatrices)[self->parts[i].firstBone + j] = m;
+                ((sMtx_comp*)self->InvDefaultMatrices)[self->ModelRefs[i].PartBoneOffset + j] = m;
             }
         }
     }
@@ -302,20 +304,20 @@ extern "C" void cAnimModel_compile(cAnimModel* self, int perPart)
         *(sVec_comp*)&m->row[3] = t;
     }
     for (int k = 0; k < 4; k++) {
-        for (int i = 0; i < self->numParts; i++) {
+        for (int i = 0; i < self->NumModelParts; i++) {
             if (self->AllowVariance) {
-                for (int r = 0; r < self->numLodRefs; r++) {
-                    sAnimModelLodRef* ref = &self->parts[i].lods[k].refs[r];
-                    if (ref->part) {
-                        gfxMan->InitCharModelPart((tMdfModelHeader*)ref->part, ref->BlendTable.NumEntries,
+                for (int r = 0; r < self->MaxModelVariants; r++) {
+                    tModelPartVariant* ref = &self->ModelRefs[i].ModelLOD[k].Variants[r];
+                    if (ref->Header) {
+                        gfxMan->InitCharModelPart((tMdfModelHeader*)ref->Header, ref->BlendTable.NumEntries,
                                 (tMdfBlendedMatrix*)ref->BlendTable.Table, 0);
                     }
                 }
             } else {
-                sAnimModelLodRef* ref = self->parts[i].lods[k].refs;
-                if (ref->part) {
-                    gfxMan->InitCharModelPart((tMdfModelHeader*)ref->part, self->lodInfo[k].NumEntries,
-                            (tMdfBlendedMatrix*)self->lodInfo[k].Table, 0);
+                tModelPartVariant* ref = self->ModelRefs[i].ModelLOD[k].Variants;
+                if (ref->Header) {
+                    gfxMan->InitCharModelPart((tMdfModelHeader*)ref->Header, self->MatrixTable[k].NumEntries,
+                            (tMdfBlendedMatrix*)self->MatrixTable[k].Table, 0);
                 }
             }
         }

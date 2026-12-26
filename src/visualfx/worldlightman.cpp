@@ -1,100 +1,51 @@
 #include "common.h"
-#include "eefpu.h"
-#include "vu0.h"
-#include "world/instancerecord.h"
-#include "animation/rideranimbase.h"
-#include "ai/rider.h"
+#include "bx/appman.h"
+#include "bx/bxutil.h"
 #include "bx/math3d.h"
-#include "visualfx/visualeffectsman.h"
-#include "visualfx/worldlightman.h"
-#include "visualfx/lensfx.h"
-#include "visualfx/splashfx.h"
-#include "ai/riderhandler.h"
-#include "main/game.h"
-#include "main/ssxapp.h"
-#include "visualfx/attachedemitterfx.h"
-#include "render/particle.h"
-#include "camera/camera.h"
-#include "world/world.h"
-#include "worldpainter/worldpainterquery.h"
-#include "ai/rideranim.h"
-#include "visualfx/renderstateman.h"
-#include "bx/mathconst.h"
+#include "bx/matrixvu.h"
 #include "bx/memnew.h"
 #include "bx/memory.h"
-#include "render/irradiance.h"
-#include "world/worldcache.h"
-#include "bx/appman.h"
-#include "visualfx/snowfall.h"
-#include "visualfx/transitionobj.h"
-#include "visualfx/aivisualeffectsman.h"
-#include "visualfx/avalanche.h"
-#include "placementnew.h"
-#include "visualfx/cutscenetransitionman.h"
-#include "replay/replay.h"
-#include "visualfx/transitionman.h"
-#include "visualfx/fog.h"
-#include "be/beintnetwork.h"
+#include "eefpu.h"
 #include "intersect/overlaplist.h"
+#include "main/game.h"
+#include "main/ssxapp.h"
+#include "render/irradiance.h"
+#include "visualfx/renderstateman.h"
+#include "visualfx/worldlightman.h"
+#include "world/instancerecord.h"
+#include "world/world.h"
+#include "worldpainter/regiontypes.h"
+#include "worldpainter/worldpainterman.h"
+#include "worldpainter/worldpainterquery.h"
 
 //100%
 INCLUDE_ASM("visualfx/worldlightman", getRealTimeLights);
 #ifdef SKIP_ASM
-/**
- * Fetches the real-time lights for a lit object from the game's world light manager.
- *
- * Calls cWorldLightMan::getRealTimeLights(SSXApp->Game->WorldLightMan, @p litObject, bit 12 of the object's +0x8 as the
- * force flag). cPS2GraphicsMan_RenderModel calls it.
- *
- * @param litObject  the object being lit
- * @return the lights (cWorldLightMan::getRealTimeLights)
- */
-extern "C" cIrradiance* getRealTimeLights(tInstanceRecord* litObject) {
-    return SSXApp->Game->WorldLightMan->getRealTimeLights(litObject, ((int) (litObject->m_iFlags) >> 0xC) & 1);
+WPR_DECLARE(visualfx)
+
+extern "C" cIrradiance* getRealTimeLights(tInstanceRecord* litObject)
+{
+    return SSXApp->Game->WorldLightMan->getRealTimeLights(litObject, (litObject->m_iFlags >> 12) & 1);
 }
 #endif
 
 //100%
 INCLUDE_ASM("visualfx/worldlightman", __14cWorldLightManP7cBXNash);
 #ifdef SKIP_ASM
-struct cWorldPainterManArg;
-void *cWorldPainterMan_getQuery(void *, cWorldPainterManArg *)
-    __asm__("getQuery__16cWorldPainterManRC23tWorldPainterRegionType");
-extern char kWPR_Lighting_visualfx;
-
-/**
- * Constructs the world light manager: empty light tables, the light cache and a lighting query.
- *
- * The 8 overlap nodes (OverlapNodeList) and the 32 light cache entries (LightCacheArray) are built unused (their
- * constructors). Then it keeps @p pNash in m_pNash, builds the light cache (initLightCache) and stores in m_pWPQuery
- * the world painter manager's query for kWPR_Lighting.
- *
- * @param pNash  the world's NASH data
- */
 cWorldLightMan::cWorldLightMan(cBXNash* pNash)
 {
     m_pNash = pNash;
     initLightCache();
-    cWorld* world = SSXApp->Game->World;
-    m_pWPQuery = (tWorldPainterQuery*)cWorldPainterMan_getQuery(world->m_pWorldPainterMan,
-                                                                (cWorldPainterManArg *)&kWPR_Lighting_visualfx);
+    m_pWPQuery = SSXApp->Game->World->m_pWorldPainterMan->getQuery(kWPR_Lighting_visualfx);
 }
 #endif
 
 //100%
 INCLUDE_ASM("visualfx/worldlightman", _$_14cWorldLightMan);
 #ifdef SKIP_ASM
-/**
- * Destroys the world light manager: its world-painter query, its light cache, then itself.
- *
- * Deletes the world-painter query (m_pWPQuery) through its virtual destructor if set, calls
- * cWorldLightMan::purgeLightCache (purgeLightCache) and frees the manager when bit 0 of g++'s delete flag is set.
- */
 cWorldLightMan::~cWorldLightMan()
 {
-    if (m_pWPQuery != 0) {
-        delete m_pWPQuery;
-    }
+    delete m_pWPQuery;
     purgeLightCache();
 }
 #endif
@@ -102,34 +53,24 @@ cWorldLightMan::~cWorldLightMan()
 //100%
 INCLUDE_ASM("visualfx/worldlightman", initLightCache__14cWorldLightMan);
 #ifdef SKIP_ASM
-/**
- * Sets up the world light cache: eight empty light slots with their "RTLOverlapList" buffers and 32 free
- * light nodes.
- */
 void cWorldLightMan::initLightCache()
 {
     unsigned int i;
-    for (i = 0; i < 8; i++) {
+    for (i = 0; i < kNumOverlapNodes; i++) {
         OverlapNodeList[i].RID = tResourceID::Invalid();
         OverlapNodeList[i].iTick = 0;
-        cOverlapList* list = (cOverlapList*)operator new(sizeof(cOverlapList), "RTLOverlapList", 0x20000000, 0);
-        list->nash = m_pNash;
-        list->deletecount = 0;
-        list->numinstances = 0xFFFFFFFF;
-        list->numpatches = 0xFFFFFFFF;
-        list->numtyped = 0xFFFFFFFF;
-        OverlapNodeList[i].pOverlapList = list;
+        OverlapNodeList[i].pOverlapList = new ("RTLOverlapList", 0x20000000, 0) cOverlapList(m_pNash);
     }
-    for (i = 0; i < 32; i++) {
+    for (i = 0; i < kNumLightCacheEntries; i++) {
         LightCacheArray[i].iTick = 0;
-        LightCacheArray[i].RID = 0xFFFFFFFF;
+        LightCacheArray[i].RID = tResourceID::Invalid();
         LightCacheArray[i].pos = t4vect_Zero;
         LightCacheArray[i].pOverlapNode = 0;
         LightCacheArray[i].pNext = 0;
         LightCacheArray[i].pPrev = 0;
     }
     m_uiNumLightCacheEntry = 0;
-    for (i = 0; i < 32; i++) {
+    for (i = 0; i < kLightCacheHashSize; i++) {
         LightCacheHashTable[i] = 0;
     }
 }
@@ -138,16 +79,10 @@ void cWorldLightMan::initLightCache()
 //100%
 INCLUDE_ASM("visualfx/worldlightman", purgeLightCache__14cWorldLightMan);
 #ifdef SKIP_ASM
-/**
- * Frees the world light manager's light cache.
- *
- * Deletes the overlap list of each of the eight overlap nodes (allocated by initLightCache).
- */
 void cWorldLightMan::purgeLightCache()
 {
-    unsigned int i;
-    for (i = 0; i < 8; i++) {
-        operator_delete((int*)OverlapNodeList[i].pOverlapList);
+    for (unsigned int i = 0; i < kNumOverlapNodes; i++) {
+        delete OverlapNodeList[i].pOverlapList;
     }
 }
 #endif
@@ -155,197 +90,138 @@ void cWorldLightMan::purgeLightCache()
 //100%
 INCLUDE_ASM("visualfx/worldlightman", getRealTimeLights__14cWorldLightManP15tInstanceRecordi);
 #ifdef SKIP_ASM
-extern char cIrradianceDataBase_TheDataBase[];
+extern "C" void cInstanceNode_buildMeshMat(tInstanceRecord* instance, int mesh, t4Matrix* out);
 
-extern "C" tLightCacheEntry* evictHashTableEntry__14cWorldLightMani(cWorldLightMan* self, int priority);
-extern "C" tOverlapListNode* evictOverlapNode__14cWorldLightMani(cWorldLightMan* self, int priority);
-extern "C" void cWorldLightMan_IntersectLights1(cWorldLightMan* self, void* a1, void* a2, cIrradiance* a3, int count);
-extern "C" void cInstanceNode_buildMeshMat(void* obj, int a1, t4Matrix* out);
-extern "C" cIrradiance* getCustomIrradiance__15cRenderStateMan(void);
-
-// The translation row of a matrix. Same-layout cast: t4Vector only adds constructors to t4Vector.
-static inline t4Vector Trans_5400(const t4Matrix& m)
+static inline void getInstancePosition(tInstanceRecord* instance, t4Vector& pos)
 {
-    return *(const t4Vector*)&m.row[3];
-}
-
-// The translation row of the instance's world transform (a float[4][4]; same-layout cast to the vector).
-static inline t4Vector ObjPos_5400(tInstanceRecord* obj)
-{
-    return *(t4Vector*)&obj->m_fmTransform.m[3][0];
-}
-
-// A painted irradiance name is resolved on first use: m_nameId[0] becomes the irradiance id and m_nameId[1] the tag
-// tWPNameField::kResolved (the field is the world painter's, written in place).
-static inline cIrradiance* Resolve_5400(tWPNameField* ref)
-{
-    if (ref->m_nameId[1] != tWPNameField::kResolved) {
-        ref->m_nameId[0] = ((cIrradianceDataBase*)cIrradianceDataBase_TheDataBase)->GetIDByName((const char*)ref);
-        ref->m_nameId[1] = tWPNameField::kResolved;
+    if (instance->m_pActiveNode != 0) {
+        t4MatrixVU matrix;
+        cInstanceNode_buildMeshMat(instance, 0, &matrix);
+        pos = matrix.getOffset();
+    } else {
+        pos = static_cast<const t4MatrixVU&>(as4Matrix(instance->m_fmTransform)).getOffset();
     }
-    return ((cIrradianceDataBase*)cIrradianceDataBase_TheDataBase)->Get(ref->m_nameId[0]);
 }
 
-// Pushes node onto the front of hash chain heads[slot].
-static inline void Link_5400(tLightCacheEntry** heads, int slot, tLightCacheEntry* node)
+// The painter's irradiance name, which becomes the set's number the first time.
+static inline const cIrradiance& resolve(const tWPNameField& name)
 {
-    tLightCacheEntry** p = heads + slot;
-    tLightCacheEntry* old = *p;
-    node->pPrev = 0;
-    node->pNext = old;
-    if (old != 0) {
-        old->pPrev = node;
+    tWPNameField& field = const_cast<tWPNameField&>(name);
+    if (field.m_nameId[1] != tWPNameField::kResolved) {
+        field.m_nameId[0] = cIrradianceDataBase::TheDataBase.GetIDByName(field.m_name);
+        field.m_nameId[1] = tWPNameField::kResolved;
     }
-    *p = node;
+    return *cIrradianceDataBase::TheDataBase.Get(field.m_nameId[0]);
 }
 
-/**
- * Returns an instance's cached real-time lighting, finding or creating its light-cache entry and relighting it when the
- * instance is new or has moved.
- *
- * The entry is looked up by the instance id (m_RID) in the 32-chain hash LightCacheHashTable (chain (id >> 8) & 0x1F);
- * a new one comes from the 32 entries of LightCacheArray (count m_uiNumLightCacheEntry) or, when they are used up,
- * from cWorldLightMan::evictHashTableEntry, the least recently used. Its tick (iTick) becomes
- * cAppMan_TheAppMan->TimerTick. The position is the translation of cInstanceNode_buildMeshMat when the instance has a
- * mesh node (m_pActiveNode), else that of its m_fmTransform; with @p force it is re-read for a known entry, which
- * relights after a move of more than 10 and reloads its irradiance after more than 500.
- *
- * On a relight the entry's overlap node (pOverlapNode, taken from cWorldLightMan::evictOverlapNode unless it still
- * belongs to this entry) gets a 2000-unit box around the position, rebuilt with cOverlapList::gettyped when new or
- * left. A reload sets the target irradiance (ObjIrradiance) to cRenderStateMan::getCustomIrradiance's custom one while
- * cRenderStateMan::m_hasCustomIrradiance is set; otherwise it queries the world painter (m_pWPQuery) at the position
- * and uses the object irradiance name (accessor 40), else the light irradiance name (37), else the default
- * cIrradianceDataBase::mDefaultId. The current set (RTlightInfo) is then the target plus the 4 strongest lights of the
- * overlap list (cWorldLightMan_IntersectLights1). getRealTimeLights calls it with bit 12 of the instance's +0x8 as
- * @p force.
- *
- * @param obj  the instance record
- * @param force  nonzero for a moving instance: re-check its position
- * @return the entry's current light set (RTlightInfo)
- */
-cIrradiance* cWorldLightMan::getRealTimeLights(tInstanceRecord* obj, int force)
+static inline void link(tLightCacheEntry** table, int slot, tLightCacheEntry* entry)
 {
-    unsigned int key = obj->m_RID;
-    int slot = (key >> 8) & 0x1F;
+    tLightCacheEntry** head = table + slot;
+    tLightCacheEntry* first = *head;
+    entry->pPrev = 0;
+    entry->pNext = first;
+    if (first != 0) {
+        first->pPrev = entry;
+    }
+    *head = entry;
+}
+
+// The light on an object: what the world painter says for the place, and the strongest four of the lights around it. It
+// is kept, and worked out again only for an object that @p moving says may have moved: the lights after 10 units, the
+// painter's part after 500. The lists of what is around a place are kept too, for a box of 1000 units each way.
+cIrradiance* cWorldLightMan::getRealTimeLights(tInstanceRecord* obj, int moving)
+{
+    int slot = (obj->m_RID >> 8) & (kLightCacheHashSize - 1);
     int found = 0;
-    tLightCacheEntry* node;
-    for (node = LightCacheHashTable[slot]; node != 0; node = node->pNext) {
-        if (node->RID == obj->m_RID) {
+    tLightCacheEntry* entry;
+    for (entry = LightCacheHashTable[slot]; entry != 0; entry = entry->pNext) {
+        if (entry->RID.m_uiRID == obj->m_RID) {
             found = 1;
             break;
         }
     }
-    int prio = cAppMan_TheAppMan->TimerTick;
+    int tick = cAppMan_TheAppMan->TimerTick;
     if (!found) {
-        if (m_uiNumLightCacheEntry < 32) {
-            node = &LightCacheArray[m_uiNumLightCacheEntry++];
+        if (m_uiNumLightCacheEntry < kNumLightCacheEntries) {
+            entry = &LightCacheArray[m_uiNumLightCacheEntry++];
         } else {
-            node = evictHashTableEntry(prio);
+            entry = evictHashTableEntry(tick);
         }
-        node->RID = obj->m_RID;
-        Link_5400(LightCacheHashTable, slot, node);
+        entry->RID.m_uiRID = obj->m_RID;
+        link(LightCacheHashTable, slot, entry);
     }
-    node->iTick = prio;
-    int reload = 0;
+    entry->iTick = tick;
+    int newPlace = 0;
     int moved = 0;
     t4Vector pos;
     if (!found) {
-        reload = 1;
+        newPlace = 1;
         moved = 1;
-        if (obj->m_pActiveNode != 0) {
-            t4Matrix meshMat;
-            cInstanceNode_buildMeshMat(obj, 0, &meshMat);
-            pos = Trans_5400(meshMat);
-        } else {
-            pos = ObjPos_5400(obj);
-        }
-    } else if (force) {
-        if (obj->m_pActiveNode != 0) {
-            t4Matrix meshMat;
-            cInstanceNode_buildMeshMat(obj, 0, &meshMat);
-            pos = Trans_5400(meshMat);
-        } else {
-            pos = ObjPos_5400(obj);
-        }
-        float moveDist = Vec4Length(pos - node->pos);
-        if (10.0f < moveDist) moved = 1;
-        if (500.0f < moveDist) reload = 1;
+        getInstancePosition(obj, pos);
+    } else if (moving) {
+        getInstancePosition(obj, pos);
+        float distance = Vec4Length(pos - entry->pos);
+        if (10.0f < distance) moved = 1;
+        if (500.0f < distance) newPlace = 1;
     }
     if (moved) {
-        node->pos = pos;
+        entry->pos = pos;
         int rebuild = 0;
-        if (node->pOverlapNode == 0 || node->pOverlapNode->RID.m_uiRID != node->RID) {
-            node->pOverlapNode = evictOverlapNode(node->iTick);
-            node->pOverlapNode->RID.m_uiRID = node->RID;
+        if (entry->pOverlapNode == 0 || entry->pOverlapNode->RID != entry->RID) {
+            entry->pOverlapNode = evictOverlapNode(entry->iTick);
+            entry->pOverlapNode->RID = entry->RID;
             rebuild = 1;
         }
-        node->pOverlapNode->iTick = node->iTick;
+        entry->pOverlapNode->iTick = entry->iTick;
         if (!rebuild) {
-            tOverlapListNode* overlapBox = node->pOverlapNode;
+            const tBoundBox& box = entry->pOverlapNode->box;
             int inside = 0;
-            if (overlapBox->box.MinPoint.x < node->pos.x && node->pos.x < overlapBox->box.MaxPoint.x &&
-                overlapBox->box.MinPoint.y < node->pos.y && node->pos.y < overlapBox->box.MaxPoint.y &&
-                overlapBox->box.MinPoint.z < node->pos.z && node->pos.z < overlapBox->box.MaxPoint.z) {
+            if (box.MinPoint.x < entry->pos.x && entry->pos.x < box.MaxPoint.x && box.MinPoint.y < entry->pos.y &&
+                entry->pos.y < box.MaxPoint.y && box.MinPoint.z < entry->pos.z && entry->pos.z < box.MaxPoint.z) {
                 inside = 1;
             }
             if (!inside) rebuild = 1;
         }
         if (rebuild) {
             float extent = 1000.0f;
-            node->pOverlapNode->box = tBoundBox(node->pos - t4Vector(extent, extent, extent, 0.0f),
-                                                    node->pos + t4Vector(extent, extent, extent, 0.0f));
-            node->pOverlapNode->pOverlapList->gettyped(node->pOverlapNode->box);
+            entry->pOverlapNode->box = tBoundBox(entry->pos - t4Vector(extent, extent, extent, 0.0f),
+                                                 entry->pos + t4Vector(extent, extent, extent, 0.0f));
+            entry->pOverlapNode->pOverlapList->gettyped(entry->pOverlapNode->box);
         }
-        if (reload) {
+        if (newPlace) {
             if (cRenderStateMan::m_hasCustomIrradiance != 0) {
-                node->ObjIrradiance = *getCustomIrradiance__15cRenderStateMan();
+                entry->ObjIrradiance = cRenderStateMan::getCustomIrradiance();
             } else {
-                tWorldPainterQuery* world = m_pWPQuery;
-                world->queryPosition(node->pos.x, node->pos.y, -99999.0f);
-                // The getters return the painted field itself, which Resolve_5400 rewrites in place.
-                tWPNameField* ref = const_cast<tWPNameField*>(&m_pWPQuery->m_data->ObjectIrradianceName());
-                if (*(signed char*)ref != 0) {
-                    node->ObjIrradiance = *Resolve_5400(ref);
+                m_pWPQuery->queryPosition(entry->pos.x, entry->pos.y, -99999.0f);
+                const tWPNameField* name = &m_pWPQuery->m_data->ObjectIrradianceName();
+                if (name->m_name[0] != 0) {
+                    entry->ObjIrradiance = resolve(*name);
                 } else {
-                    ref = const_cast<tWPNameField*>(&m_pWPQuery->m_data->LightIrradianceName());
-                    if (*(signed char*)ref != 0) {
-                        node->ObjIrradiance = *Resolve_5400(ref);
+                    name = &m_pWPQuery->m_data->LightIrradianceName();
+                    if (name->m_name[0] != 0) {
+                        entry->ObjIrradiance = resolve(*name);
                     } else {
-                        node->ObjIrradiance = *((cIrradianceDataBase*)cIrradianceDataBase_TheDataBase)->Get(
-                                cIrradianceDataBase::mDefaultId);
+                        entry->ObjIrradiance =
+                            *cIrradianceDataBase::TheDataBase.Get(cIrradianceDataBase::mDefaultId);
                     }
                 }
             }
         }
-        node->RTlightInfo = node->ObjIrradiance;
-        IntersectLights1(&node->pos, node->pOverlapNode->pOverlapList, &node->RTlightInfo, 4);
+        entry->RTlightInfo = entry->ObjIrradiance;
+        IntersectLights(entry->pos, entry->pOverlapNode->pOverlapList, &entry->RTlightInfo, 4);
     }
-    return &node->RTlightInfo;
+    return &entry->RTlightInfo;
 }
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/worldlightman", cWorldLightMan_flushOverlapCache);
+INCLUDE_ASM("visualfx/worldlightman", flushOverlapCache__14cWorldLightMan);
 #ifdef SKIP_ASM
-struct sWorldLight {
-    char pad00[0x10];
-    unsigned int id;
-    char pad14[0x2C];
-};
-
-/**
- * Invalidates the world light manager's 8 overlap nodes (id -1), so the next relight rebuilds their light lists.
- *
- * The parameter is the manager itself: the 0x40-byte records start with the id at +0x10, the overlap nodes at +0x10.
- * flushWorldLightCache (world script cache) calls it on the game's WorldLightMan.
- *
- * @param lights  the world light manager (this), walked as 0x40-byte overlap nodes
- */
-extern "C" void cWorldLightMan_flushOverlapCache(sWorldLight* lights)
+// The lists hold what is in the octree, so they go when that changes.
+void cWorldLightMan::flushOverlapCache()
 {
-    unsigned int i;
-    for (i = 0; i < 8; i++) {
-        lights[i].id = 0xFFFFFFFF;
+    for (unsigned int i = 0; i < kNumOverlapNodes; i++) {
+        OverlapNodeList[i].RID = tResourceID::Invalid();
     }
 }
 #endif
@@ -353,68 +229,45 @@ extern "C" void cWorldLightMan_flushOverlapCache(sWorldLight* lights)
 //100%
 INCLUDE_ASM("visualfx/worldlightman", evictHashTableEntry__14cWorldLightMani);
 #ifdef SKIP_ASM
-/**
- * Takes the least recently used light-cache entry for reuse: the one of the 32 with the lowest tick, unlinked from its
- * hash chain.
- *
- * Entries with a tick (iTick) of @p priority or more are never picked. The chain (LightCacheHashTable) is
- * (RID >> 8) & 0x1F; the entry is unlinked through its pNext and pPrev links. cWorldLightMan::getRealTimeLights calls
- * it when all 32 entries are in use.
- *
- * @param priority  the current tick (cAppMan_TheAppMan->TimerTick)
- * @return the entry, or null when every tick is at least @p priority
- */
-tLightCacheEntry* cWorldLightMan::evictHashTableEntry(int priority)
+// Takes the entry not used for longest out of the table, for another object.
+tLightCacheEntry* cWorldLightMan::evictHashTableEntry(int iCurrentTick)
 {
-    tLightCacheEntry* best = 0;
-    int min = priority + 1;
-    unsigned int i;
-    for (i = 0; i < 32; i++) {
-        int nodePriority = LightCacheArray[i].iTick;
-        if (nodePriority < min) {
-            min = nodePriority;
-            best = &LightCacheArray[i];
+    tLightCacheEntry* pEntry = 0;
+    int iOldest = iCurrentTick + 1;
+    for (unsigned int i = 0; i < kNumLightCacheEntries; i++) {
+        int iTick = LightCacheArray[i].iTick;
+        if (iTick < iOldest) {
+            iOldest = iTick;
+            pEntry = &LightCacheArray[i];
         }
     }
-    // Retail loads RID together with iTick as one doubleword and hashes bits 8-12 of it.
-    int64_t ridAndTick = *(int64_t*)&best->RID;
-    int slot = (int)(ridAndTick >> 8) & 0x1F;
-    if (best->pPrev == 0) {
-        LightCacheHashTable[slot] = best->pNext;
-        if (best->pNext != 0) {
-            best->pNext->pPrev = 0;
+    int slot = pEntry->RID.m_bfRID.m_uiUID & (kLightCacheHashSize - 1);
+    if (pEntry->pPrev == 0) {
+        LightCacheHashTable[slot] = pEntry->pNext;
+        if (pEntry->pNext != 0) {
+            pEntry->pNext->pPrev = 0;
         }
     } else {
-        if (best->pNext == 0) {
-            best->pPrev->pNext = 0;
+        if (pEntry->pNext == 0) {
+            pEntry->pPrev->pNext = 0;
         } else {
-            best->pPrev->pNext = best->pNext;
-            best->pNext->pPrev = best->pPrev;
+            pEntry->pPrev->pNext = pEntry->pNext;
+            pEntry->pNext->pPrev = pEntry->pPrev;
         }
     }
-    return best;
+    return pEntry;
 }
 #endif
 
 //100%
 INCLUDE_ASM("visualfx/worldlightman", evictOverlapNode__14cWorldLightMani);
 #ifdef SKIP_ASM
-// getRealTimeLights declares this function under its C name; define it under a second name bound to the symbol.
-/**
- * Takes an overlap node for reuse: the first free one (id -1) of the 8, else the one with the oldest tick.
- *
- * Nodes with a tick of @p iCurrentTick or more are never picked. cWorldLightMan::getRealTimeLights calls it when an entry needs an overlap
- * node.
- *
- * @param iCurrentTick  the current tick (cAppMan_TheAppMan +0x18)
- * @return the node, or null when none qualifies
- */
+// A free list, or the one not used for longest.
 tOverlapListNode* cWorldLightMan::evictOverlapNode(int iCurrentTick)
 {
     tOverlapListNode* pNode = 0;
     int iOldest = iCurrentTick + 1;
-    unsigned int i;
-    for (i = 0; i < 8; i++) {
+    for (unsigned int i = 0; i < kNumOverlapNodes; i++) {
         if (OverlapNodeList[i].RID == tResourceID::Invalid()) {
             pNode = &OverlapNodeList[i];
             break;
@@ -429,84 +282,51 @@ tOverlapListNode* cWorldLightMan::evictOverlapNode(int iCurrentTick)
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/worldlightman", cWorldLightMan_IntersectLights1);
+INCLUDE_ASM("visualfx/worldlightman", IntersectLights__14cWorldLightManRC8t4VectorP12cOverlapListP11cIrradiancei);
 #ifdef SKIP_ASM
-extern "C" void cWorldLightMan_IntersectLights(cWorldLightMan* self, void* a1, void* a2, void** out, int count);
-
-/**
- * Adds the strongest lights of an overlap list at a point to a light set.
- *
- * cWorldLightMan_IntersectLights picks up to @p count lights (at most 32) by intensity at @p pos; each found one is
- * added to @p irradiance with cIrradiance::addWorldLight. cWorldLightMan::getRealTimeLights calls it with 4 lights and the cache
- * entry's light set.
- *
- * @param pos  the point to light
- * @param overlapList  the overlap list to search
- * @param irradiance  the light set (On Tour cIrradiance&) to add the lights to
- * @param count  the maximum number of lights
- */
-void cWorldLightMan::IntersectLights1(void* pos, void* overlapList, cIrradiance* irradiance, int count)
+void cWorldLightMan::IntersectLights(const t4Vector& point, cOverlapList* overlapList, cIrradiance* irradiance, int max)
 {
-    tLightRecord* buf[32];
-    int i;
-    IntersectLights(*(const t4Vector*)pos, (cOverlapList*)overlapList, buf, count);
-    for (i = 0; i < count; i++) {
-        if (buf[i] != 0) {
-            irradiance->addWorldLight(*(const t4Vector*)pos, buf[i]);
+    tLightRecord* lights[32];
+    IntersectLights(point, overlapList, lights, max);
+    for (int i = 0; i < max; i++) {
+        if (lights[i] != 0) {
+            irradiance->addWorldLight(point, lights[i]);
         }
     }
 }
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/worldlightman", cWorldLightMan_IntersectLights);
+INCLUDE_ASM("visualfx/worldlightman", IntersectLights__14cWorldLightManRC8t4VectorP12cOverlapListPP12tLightRecordi);
 #ifdef SKIP_ASM
-extern "C" float GetIntensity__14cWorldLightManRC8t4VectorRC12tLightRecord(cWorldLightMan* a, t4Vector* b, tLightRecord* light);
-
-
-/**
- * Picks the up to @p max strongest lights of an overlap list at a point, best first.
- *
- * Walks the list's typed space nodes (numtyped, typed[]) of type 6 (lights; m_iIntersect[2]), scores each with
- * cWorldLightMan::GetIntensity and keeps the best @p max in @p outp in descending order (cleared to null first); a light must beat the
- * weakest kept score, and scores of 0 or less never count. Called by cWorldLightMan_IntersectLights1 and cRider::updateActiveLights (8
- * lights at the rider's hips).
- *
- * @param point  the point to light
- * @param mgrp  the overlap list
- * @param outp  receives the lights; @p max entries
- * @param max  how many lights to keep, at most 32
- */
-void cWorldLightMan::IntersectLights(const t4Vector& point, cOverlapList* mgr, tLightRecord** out, int max)
+void cWorldLightMan::IntersectLights(const t4Vector& point, cOverlapList* overlapList, tLightRecord** lights, int max)
 {
-    float score[32];
+    float intensities[32];
     int count = 0;
-    int i;
-    for (i = 0; i < max; i++) {
-        out[i] = 0;
-        score[i] = 0.0f;
+    for (int i = 0; i < max; i++) {
+        lights[i] = 0;
+        intensities[i] = 0.0f;
     }
-    float minScore = 0.0f;
-    unsigned int n = mgr->numtyped;
-    for (unsigned int j = 0; j < n; j++) {
-        // A typed space node of type kSNT_Light (6) is a tLightRecord, which begins with the node's next, prev, type.
-        tLightRecord* lightRec = (tLightRecord*)mgr->typed[j];
-        if (lightRec->m_iIntersect.type == kSNT_Light) {
-            float lightScore = GetIntensity(point, *lightRec);
-            if (minScore < lightScore) {
-                int k;
-                for (k = 0; k < count && lightScore < score[k]; k++) {
+    float weakest = 0.0f;
+    unsigned int numTyped = overlapList->numtyped;
+    for (unsigned int j = 0; j < numTyped; j++) {
+        tLightRecord* light = (tLightRecord*)overlapList->typed[j];     // if its node says so
+        if (light->m_iIntersect.type == kSNT_Light) {
+            float intensity = GetIntensity(point, *light);
+            if (weakest < intensity) {
+                int place;
+                for (place = 0; place < count && intensity < intensities[place]; place++) {
                 }
-                if (k < max) {
+                if (place < max) {
                     count += count < max;
-                    for (int shiftIndex = count - 1; k < shiftIndex; shiftIndex--) {
-                        out[shiftIndex] = out[shiftIndex - 1];
-                        score[shiftIndex] = score[shiftIndex - 1];
+                    for (int i = count - 1; place < i; i--) {
+                        lights[i] = lights[i - 1];
+                        intensities[i] = intensities[i - 1];
                     }
-                    out[k] = lightRec;
-                    score[k] = lightScore;
+                    lights[place] = light;
+                    intensities[place] = intensity;
                 }
-                minScore = score[max - 1];
+                weakest = intensities[max - 1];
             }
         }
     }
@@ -516,35 +336,33 @@ void cWorldLightMan::IntersectLights(const t4Vector& point, cOverlapList* mgr, t
 //100%
 INCLUDE_ASM("visualfx/worldlightman", GetIntensity__14cWorldLightManRC8t4VectorRC12tLightRecord);
 #ifdef SKIP_ASM
-// From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-
-
-static inline float Atten_5D30(tLightRecord* l, float dist)
+// cGraphicsMan's on On Tour. A light that reaches far fades out over its last 1250 units.
+static inline float adjustDistanceIntensity(float distance, float maxDistance)
 {
-    if (l->m_fMaxDistance < 5000.0f || dist <= 3750.0f) {
+    if (maxDistance < 5000.0f || distance <= 3750.0f) {
         return 1.0f;
     }
-    return 1.0f - (dist - 3750.0f) * 0.0008f;
+    return 1.0f - (distance - 3750.0f) * (1.0f / 1250.0f);
 }
 
-static inline float Fall_5D30(tLightRecord* l, float inv)
+// How much of a light is left, by the distance's inverse: all of it for the first 100 units.
+static inline float getIntensityInv(float invDistance, int decayRate)
 {
-    int p = l->m_cDecayRate;
-    float s = inv * 100.0f;
-    if (s < 1.0f) {
-        switch (p) {
+    float inv = invDistance * 100.0f;
+    if (inv < 1.0f) {
+        switch (decayRate) {
         case 1:
-            return s;
+            return inv;
         case 2:
-            return s * s;
+            return inv * inv;
         case 3:
-            return s * s * s;
+            return inv * inv * inv;
         }
     }
     return 1.0f;
 }
 
-static inline float PowN_5D30(float x, int n)
+static inline float powi(float x, int n)
 {
     if (x == 0.0f) {
         return 0.0f;
@@ -553,18 +371,16 @@ static inline float PowN_5D30(float x, int n)
         x = 1.0f / x;
         n = -n;
     }
-    float r = 1.0f;
+    float result = 1.0f;
     while (n) {
-        if (n & 1) {
-            r *= x;
-        }
+        if (n & 1) result *= x;
         n >>= 1;
         x *= x;
     }
-    return r;
+    return result;
 }
 
-static inline float Pow_5D30(float x, int n)
+static inline float calcLightPowf(float x, int n)
 {
     switch (n) {
     case 0:
@@ -578,56 +394,42 @@ static inline float Pow_5D30(float x, int n)
     case 4:
         return x * x * x * x;
     default:
-        return PowN_5D30(x, n);
+        return powi(x, n);
     }
 }
 
-/**
- * Returns a light's intensity at a point, by light type (eNEWLightType): directional, spot, point or ambient.
- *
- * A directional light (+0x10) returns the scale (+0x18). Spot and point lights need the point within the radius (+0x1C,
- * cWorldLightMan::CalcLightDist); the result is scale * intensity (+0x14) * the falloff (with s = 100 / distance below
- * 1: s, s^2 or s^3 for falloff 1, 2 or 3 at +0x64, else 1) * the distance fade (1, or 1 - (distance - 3750) * 0.0008
- * for a radius of 5000 or more past 3750). A spot also needs the cosine to the light direction at least the outer value
- * (+0x60) and multiplies by cosine^n (n = +0x65) inside the inner value (+0x5C), else by inner^n scaled linearly
- * between outer and inner. An ambient light or any other type gives 0. Likely bug: for a radius above 5000 the fade
- * turns negative past a distance of 5000.
- *
- * @param point  the point to light
- * @param lp  the light record
- * @return the intensity
- */
-float cWorldLightMan::GetIntensity(const t4Vector& point, const tLightRecord& lp)
+// From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
+// How strong the light is at a point.
+float cWorldLightMan::GetIntensity(const t4Vector& point, const tLightRecord& light)
 {
-    tLightRecord* light = (tLightRecord*)&lp;
-    float dist;
-    float inv;
-    float dot;
-    float att;
+    float distance;
+    float invDistance;
+    float cosine;
+    float fade;
     float amount;
-    switch (light->m_eLightType) {
+    switch (light.m_eLightType) {
     case eNEWLight_Directional:
-        return light->m_fRGBIntensity;
+        return light.m_fRGBIntensity;
     case eNEWLight_Spot:
-        if (CalcLightDist(&point, light, &dist, &inv, &dot)) {
-            if (dot >= light->mSpotOuterCos) {
-                att = Atten_5D30(light, dist);
-                amount = Fall_5D30(light, inv) * light->m_fIntensity * att;
-                if (light->mSpotInnerCos <= dot) {
-                    amount *= Pow_5D30(dot, light->m_cDropOff);
+        if (CalcLightDist(&point, &light, &distance, &invDistance, &cosine)) {
+            if (cosine >= light.mSpotOuterCos) {
+                fade = adjustDistanceIntensity(distance, light.m_fMaxDistance);
+                amount = getIntensityInv(invDistance, light.m_cDecayRate) * light.m_fIntensity * fade;
+                if (light.mSpotInnerCos <= cosine) {
+                    amount *= calcLightPowf(cosine, light.m_cDropOff);
                 } else {
-                    amount *= Pow_5D30(light->mSpotInnerCos, light->m_cDropOff);
-                    amount *= (dot - light->mSpotOuterCos) / (light->mSpotInnerCos - light->mSpotOuterCos);
+                    amount *= calcLightPowf(light.mSpotInnerCos, light.m_cDropOff);
+                    amount *= (cosine - light.mSpotOuterCos) / (light.mSpotInnerCos - light.mSpotOuterCos);
                 }
-                return light->m_fRGBIntensity * amount;
+                return light.m_fRGBIntensity * amount;
             }
         }
         break;
     case eNEWLight_Point:
-        if (CalcLightDist(&point, light, &dist, &inv, 0)) {
-            att = Atten_5D30(light, dist);
-            amount = Fall_5D30(light, inv) * light->m_fIntensity * att;
-            return light->m_fRGBIntensity * amount;
+        if (CalcLightDist(&point, &light, &distance, &invDistance, 0)) {
+            fade = adjustDistanceIntensity(distance, light.m_fMaxDistance);
+            amount = getIntensityInv(invDistance, light.m_cDecayRate) * light.m_fIntensity * fade;
+            return light.m_fRGBIntensity * amount;
         }
         break;
     case eNEWLight_Ambient:
@@ -640,20 +442,7 @@ float cWorldLightMan::GetIntensity(const t4Vector& point, const tLightRecord& lp
 //100%
 INCLUDE_ASM("visualfx/worldlightman", CalcLightDist__14cWorldLightManPC8t4VectorPC12tLightRecordPfN23);
 #ifdef SKIP_ASM
-/**
- * Measures a point against a light: fails outside the light's radius, else returns the distance, its inverse and the
- * cosine to the light's direction.
- *
- * Uses the light's position (+0x38), radius (+0x1C) and direction (+0x2C); the cosine is -(offset . direction) /
- * distance, written only when @p outDot is not null. A zero distance gives distance and inverse 1.
- *
- * @param point  the point
- * @param light  the light record
- * @param outDist  receives the distance
- * @param outInvDist  receives 1 / distance
- * @param outDot  receives the cosine, or null
- * @return true when the point is within the radius, else false
- */
+// False if the point is out of the light's reach. @p outDot: the cosine of the angle to the light's direction.
 bool cWorldLightMan::CalcLightDist(const t4Vector* point, const tLightRecord* light, float* outDist, float* outInvDist,
                                    float* outDot)
 {

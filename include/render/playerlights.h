@@ -41,6 +41,14 @@ struct tRGB {
     static char kYellow[] __asm__("tRGB_kYellow");
 };
 
+inline tARGB::tARGB(const tRGB& c)
+{
+    A = 1.0f;
+    R = c.R;
+    G = c.G;
+    B = c.B;
+}
+
 CHECK_OFFSET(tRGB, R, 0x0);
 CHECK_OFFSET(tRGB, G, 0x4);
 CHECK_OFFSET(tRGB, B, 0x8);

@@ -46,7 +46,7 @@ extern "C" float cRenderStateMan_FlakeSize(int i);
 
 namespace {
 
-/** The PS2's exp: its Taylor polynomial to x^7 (func_0036A428's constants). */
+/** The PS2's exp: its Taylor polynomial to x^7 (cPS2GraphicsMan::buildDepthFogTable's constants). */
 float ExpTaylor(float x)
 {
     float t = (((x * 0.0001984127302421257f + 0.0013888890389353037f) * x + 0.008333333767950535f) * x
@@ -55,7 +55,7 @@ float ExpTaylor(float x)
     return (t * x + 1.0f) * x + 1.0f;
 }
 
-/** The GS depth >> 8 of view distance @p d through screen matrix @p m (func_0036A428), clamped to 0..255. */
+/** The GS depth >> 8 of view distance @p d through screen matrix @p m (cPS2GraphicsMan::buildDepthFogTable), clamped to 0..255. */
 int FogIndex(const t4Matrix& m, float d)
 {
     float z = d * m.row[2].z + m.row[3].z;
@@ -147,7 +147,7 @@ void cPCGraphicsMan::RenderFullScreenEffects(int view)
 }
 
 /**
- * queueDepthFogPass's decisions and func_0036A428's table for view @p view: the GS depths >> 8 of the fog's near and
+ * queueDepthFogPass's decisions and cPS2GraphicsMan::buildDepthFogTable's table for view @p view: the GS depths >> 8 of the fog's near and
  * far distances (zn, zf), then per index i < zn the alpha (0x80 = no fog): linear ((max(i, zf) - zf) << 7) /
  * (zn - zf + 1), exp / exp2 of density * 0.1 * (zn - max(i, zf) + 1) / (zn - zf + 1); 0x80 from zn up.
  * @return 1 when the pass runs
@@ -223,7 +223,7 @@ int cPCGraphicsMan::glowPass(int view, sGfxPass* pass)
     return 1;
 }
 
-/** queueScreenTintPass / func_003905E8's settings for view @p view. @return 1 unless neutral (or off) */
+/** queueScreenTintPass / cPS2GraphicsMan::writeScreenTint's settings for view @p view. @return 1 unless neutral (or off) */
 int cPCGraphicsMan::tintPass(int view, sGfxPass* pass)
 {
     if (!cScreenTint_m_Enable || !GfxFxEnabled(kGfxFxTint))
