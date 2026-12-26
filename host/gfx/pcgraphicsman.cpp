@@ -82,7 +82,7 @@ extern "C" void* cGraphicsMan_construct(void)
 // ---- the GS state of a draw -------------------------------------------------------------------------------------
 
 /**
- * The ALPHA register value of blend mode @p mode (gsPacket_addAlpha's table: A bits 0-1, B 2-3, C 4-5, D 6-7, FIX in
+ * The ALPHA register value of blend mode @p mode (sGifPacket::addAlpha's table: A bits 0-1, B 2-3, C 4-5, D 6-7, FIX in
  * the high word), or -1 for the modes whose data word retail leaves as it was (15, 18-20).
  */
 static long long AlphaRegister(int mode, int fix)
@@ -127,7 +127,7 @@ static long long AlphaRegister(int mode, int fix)
 }
 
 /**
- * The GS state cPS2DeferManager_writeStateChange derives from draw-state words @p w (context 1), with the texture's
+ * The GS state cPS2DeferManager::writeStateChange derives from draw-state words @p w (context 1), with the texture's
  * function @p texFunc. Word 0: clamp bits 2-3, VU program 6-9, FIX 12-19. Word 1: alpha-sort 0-1, blend mode 2-6,
  * AREF 12-19, alpha test 20-21, Z mask 22, Z test 23-24. Word 2: scissor index 0-4, layer 5-9. Word 4: textures.
  */
@@ -153,7 +153,7 @@ static void StateFromDrawState(const unsigned int* w, const unsigned char* texFu
     st->mBlendC = (unsigned char)((alpha >> 4) & 3);
     st->mBlendD = (unsigned char)((alpha >> 6) & 3);
     st->mBlendFix = (unsigned char)(alpha >> 32);
-    // gsPacket_addTest: ATE on; ATST ALWAYS for 0 / 1, LESS for 2, GREATER for 3; AFAIL FB_ONLY; ZTE on, ZTST
+    // sGifPacket::addTest: ATE on; ATST ALWAYS for 0 / 1, LESS for 2, GREATER for 3; AFAIL FB_ONLY; ZTE on, ZTST
     // GEQUAL for 1, GREATER for 0, ALWAYS otherwise
     int atest = (w[1] >> 20) & 3;
     st->mAlphaTest = 1;
@@ -164,7 +164,7 @@ static void StateFromDrawState(const unsigned int* w, const unsigned char* texFu
     st->mZTest = 1;
     st->mZFunc = ztest == 1 ? kGfxZGEqual : (ztest == 0 ? kGfxZGreater : kGfxZAlways);
     st->mZWrite = ((w[1] >> 22) & 1) == 0;
-    // gsPacket_addClamp: 3 both, 1 T only, 2 S only, 0 repeat
+    // sGifPacket::addClamp: 3 both, 1 T only, 2 S only, 0 repeat
     int clamp = (w[0] >> 2) & 3;
     st->mClampU = clamp == 3 || clamp == 2;
     st->mClampV = clamp == 3 || clamp == 1;
@@ -584,7 +584,7 @@ t4Matrix cPCGraphicsMan::screenWorld() const
     return r;
 }
 
-/** The frame's view-state index (cPS2DeferManager_findOrAddViewState): equal transforms share one. */
+/** The frame's view-state index (cPS2DeferManager::findOrAddViewState): equal transforms share one. */
 int cPCGraphicsMan::viewIndex(const t4Matrix& m)
 {
     for (int i = 0; i < mNumFrameViews; i++)
@@ -596,7 +596,7 @@ int cPCGraphicsMan::viewIndex(const t4Matrix& m)
     return mNumFrameViews++;
 }
 
-/** The frame's scissor index (cPS2DeferManager_findOrAddScissor). */
+/** The frame's scissor index (cPS2DeferManager::findOrAddScissor). */
 int cPCGraphicsMan::scissorIndex()
 {
     const int* sc = mViewport.mScissor;
@@ -785,7 +785,7 @@ void cPCGraphicsMan::RenderIndexedTriList(int numTris, int numVerts, const unsig
 }
 
 /**
- * DrawSprite (cPS2GraphicsMan_DrawSprite): a screen-aligned GS SPRITE centred on @p pos (through the view and the
+ * DrawSprite (cPS2GraphicsMan::DrawSprite): a screen-aligned GS SPRITE centred on @p pos (through the view and the
  * screen matrix, divided by w), half size scaled by the screen matrix's x / y scale and 1 / w; colour * 128.
  */
 void cPCGraphicsMan::DrawSprite(const t4Vector& pos, const t2Vector& halfSize, const t2Vector& uv0,
@@ -808,7 +808,7 @@ void cPCGraphicsMan::DrawSprite(const t4Vector& pos, const t2Vector& halfSize, c
 
 /**
  * DrawRotatedSprite: the sprite's corners turned by @p rotationRads about its centre on the screen.
- * TODO(plat/gfx): check against cPS2GraphicsMan_DrawRotatedSprite (no C yet: @p numPass, the corner order).
+ * TODO(plat/gfx): check against cPS2GraphicsMan::DrawRotatedSprite (no C yet: @p numPass, the corner order).
  */
 void cPCGraphicsMan::DrawRotatedSprite(const t4Vector& pos, const t2Vector& halfSize, const t2Vector& uv0,
                                        const t2Vector& uv1, const tARGB& colour, float rotationRads, int numPass)
@@ -1202,7 +1202,7 @@ int cPCGraphicsMan::addMeshRecord(const unsigned int* words, const sGfxModelMesh
     if (sTrackAFailKeep)
         st.mAlphaFail = kGfxAFailKeep;
     if (pass2) {
-        // GS context 2 (cPS2DeferManager_writeStateChange; as addCharRecord's environment pass): TEX0_2 = texture 1
+        // GS context 2 (cPS2DeferManager::writeStateChange; as addCharRecord's environment pass): TEX0_2 = texture 1
         // with its function, ALPHA_2 = word 1 bits 7-11 with FIX_2 = word 0 bits 20-27, CLAMP_2 = word 0 bits 4-5;
         // no frame alpha writes (FRAME_2)
         int tex2 = (short)(w[4] >> 16);

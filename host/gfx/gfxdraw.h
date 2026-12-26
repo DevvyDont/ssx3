@@ -95,7 +95,7 @@ struct sGfxDraw {
     int mTarget;                ///< -1: the frame; else the render target (texture id) it draws into (S7: shadows)
     // the front end's bookkeeping (back ends ignore it): what cPS2DeferManager buckets and sorts the draw by
     unsigned int mSortState[5]; ///< the game's sDrawState words (scissor index in word 2's low 5 bits; textures)
-    int mSortView;              ///< the view-state index (cPS2DeferManager_findOrAddViewState's)
+    int mSortView;              ///< the view-state index (cPS2DeferManager::findOrAddViewState's)
     unsigned char mOverlay;     ///< round S8: eGfxOverlay (the 2D layers, 9 and up: HUD, text, movies)
     int mUiTag;                 ///< round S10: the game UI piece drawing it (GfxUiTag), -1: none (uigroups.cpp)
     unsigned char mOverlayTo;   ///< round Q1: a HUD flyout's eGfxOverlay at the end of its flight (mOverlay: at its
@@ -315,7 +315,7 @@ struct sGfxFx {
 };
 
 /**
- * The full-screen passes cPS2DeferManager_buildDmaChains runs between the sorted buckets (round S7; RENDERER3D.md "S7
+ * The full-screen passes cPS2DeferManager::buildDmaChains runs between the sorted buckets (round S7; RENDERER3D.md "S7
  * results"): depth fog after draw layers 0-5; then the depth samples the lens flares read (the PS2's phase-2
  * callback), the light glow and the screen tint after layers 6-8. Each works on one view's rectangle of the frame in
  * GS units (0x80 = 1.0), integer steps floored as the GS's.
@@ -744,12 +744,12 @@ int GfxRecordWireframe(const sGfxDrawList& list, const sGfxRecord& rec, sGfxVert
 
 /**
  * Puts the draws in the order the PS2 sends them (cPS2DeferManager::bucketRecords / sortItems): draws with the same
- * draw state, textures and view share a bucket at the place of its first draw; buckets go in sDrawState_makeSortKey
+ * draw state, textures and view share a bucket at the place of its first draw; buckets go in sDrawState::makeSortKey
  * order (layer, alpha-sort mode and key, VU program, texture ids), ties in the order the buckets were made.
  */
 void GfxDrawListSortLikePs2(sGfxDrawList* list);
 
-/** sDrawState_makeSortKey (render/bxps2deferman.cpp): the PS2 sends buckets in decreasing key order. */
+/** sDrawState::makeSortKey (render/bxps2deferman.cpp): the PS2 sends buckets in decreasing key order. */
 unsigned int GfxPs2SortKey(const unsigned int* drawState);
 
 /** A renderer back end: the software rasterizer (swbackend.h) or D3D11 in the game window (d3d11backend.h). */

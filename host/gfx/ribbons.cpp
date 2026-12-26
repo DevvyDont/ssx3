@@ -4,7 +4,7 @@
 // Both slots send ribbons to chain 3's program 0x3A00 / 0x3A08 on the PS2. That program interleaves two rings of
 // tBxVertex (ring A's vertex k, then ring B's), scales each vertex's alpha by clamp(fa + k * fb, 0, 1) (ITOF0, MUL,
 // FTOI0) and branches into the tri-strip kernel 0x12B8, the one RenderTriStrip uses. So a ribbon here is a strip
-// through cPCGraphicsMan::addStrip with the same batching as cPS2GraphicsMan_sendTrailRibbon / sendWakeRibbon.
+// through cPCGraphicsMan::addStrip with the same batching as cPS2GraphicsMan::sendTrailRibbon / sendWakeRibbon.
 #include <string.h>
 
 #include "framepace.h"
@@ -23,7 +23,7 @@ extern int cBoardTrail_m_DrawFixupLayer;    // { int fba; }: the debug menu's "D
 namespace {
 
 enum {
-    kTrailRing = 54,            ///< vertices per trail ring (cPS2GraphicsMan_sendTrailRibbon's modulus)
+    kTrailRing = 54,            ///< vertices per trail ring (cPS2GraphicsMan::sendTrailRibbon's modulus)
     kRibbonBatch = 36           ///< vertices per ring and VU1 batch
 };
 
@@ -49,7 +49,7 @@ void Interleave(tBxVertex* out, const tBxVertex* a, const tBxVertex* b, const in
 }  // namespace
 
 /**
- * cPS2GraphicsMan_sendTrailRibbon's batches: @p count vertices of rings @p ia / @p ib from @p start (mod 54), 36 per
+ * cPS2GraphicsMan::sendTrailRibbon's batches: @p count vertices of rings @p ia / @p ib from @p start (mod 54), 36 per
  * batch with one vertex of overlap, the alpha multiplier @p fa growing by @p fb per vertex (and by fb * 36 per batch,
  * so the overlap vertex steps). Each batch becomes a strip with @p st's GS state; @p farZ puts every vertex at the far
  * plane (pass 3's guard band with z scale and offset 0). @return the triangles queued

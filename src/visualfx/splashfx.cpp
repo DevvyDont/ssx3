@@ -393,7 +393,7 @@ extern "C" void tDrop_render_impl(tDrop* obj, sVec2_2C30* off) __asm__("tDrop_re
  * Draws a screen-splash drop as a rotated sprite offset by @p off.
  *
  * The alpha (first tint component) fades by 1 - (age / life)^2 and the angle is rotation + rotation change * age / life
- * degrees. Puts _EffectTexMap[66] into the current draw state's texture and calls cPS2GraphicsMan_DrawRotatedSprite
+ * degrees. Puts _EffectTexMap[66] into the current draw state's texture and calls cPS2GraphicsMan::DrawRotatedSprite
  * (virtual slot 79) with the drop's size, UVs (0,0)-(1,1) kept in function statics, and count 1. cSplashManager::render
  * calls it.
  *
@@ -765,7 +765,7 @@ extern int tCrystal_render_uv1InitFlag;
  * Draws a screen-splash ice crystal as a rotated sprite offset by @p off.
  *
  * The alpha (first tint component) fades by 1 - (age / life)^2 and the angle is rotation + rotation change * age / life
- * degrees. Puts _EffectTexMap[67] into the current draw state's texture and calls cPS2GraphicsMan_DrawRotatedSprite
+ * degrees. Puts _EffectTexMap[67] into the current draw state's texture and calls cPS2GraphicsMan::DrawRotatedSprite
  * (virtual slot 79) with the crystal's size, UVs (0,0)-(1,1) kept in function statics, and count 1.
  * cSplashManager::render calls it.
  *

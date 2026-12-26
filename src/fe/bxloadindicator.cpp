@@ -217,7 +217,7 @@ struct sFont_001F31E0 {
  * and cPS2GraphicsMan::SetViewportOrthographic (0, 0, 640, 480, ...).
  * mpLoadText is drawn with mpFont at 0.7 scale in colour (1, 1, 1, 0) (tARGB: opaque yellow) with a black shadow offset
  * by (3, 3), right-aligned at x 620 and vertically centred on y 445, with layer 31 in the draw state. Then an icon
- * sprite (GrMan's effect texture 70) is drawn with cPS2GraphicsMan_DrawSprite 17 px left of the text at y 445, 18
+ * sprite (GrMan's effect texture 70) is drawn with cPS2GraphicsMan::DrawSprite 17 px left of the text at y 445, 18
  * high and |mAnimFrame - 1| * 18 wide, so it flips as mAnimFrame runs from 0 to 2, and everything is popped again. The
  * font keeps the 0.7 Scale and a (2, 2) shadow offset afterwards. cGame::render and cGame::renderVideo call it.
  */

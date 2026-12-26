@@ -2,123 +2,68 @@
 #define RENDER_PS2GRAPHICSMAN_H
 #pragma interface
 
-// cPS2GraphicsMan: the PS2 renderer (one instance). It owns the matrix/viewport stacks, the projective textures,
-// the deferred draw list (cPS2DeferManager), the texture manager, the VIF/GIF double buffers and the DMA kick thread
-// that flips the frame. Size 0x75E0: cMemMan_alloc(0x75E0, "PS2GraphicsMan") + cPS2GraphicsMan ctor cPS2GraphicsMan_cPS2GraphicsMan in
-// its create function cGraphicsMan_construct. Base class cGraphicsMan (ctor cGraphicsMan_cGraphicsMan, dtor cGraphicsMan__cGraphicsMan, vtable
-// cGraphicsMan_vtbl): its data is 0x0-0x10D8 and it declares the virtuals, so the vptr is at +0x10D8 (cPS2GraphicsMan's
-// vtable cPS2GraphicsMan_vtbl, 124 slots, stored by cPS2GraphicsMan_cPS2GraphicsMan). EA paths (preview asserts): source/render/graphicsman.cpp,
-// source/render/graphicsman.h, source/render/ps2graphicsman.cpp/.h.
-// Instance: cGraphicsMan::TheGraphicsMan = cGraphicsMan_TheGraphicsMan (gp+0x2A90), stored by the cGraphicsMan ctor (cGraphicsMan_cGraphicsMan)
-// and cleared by its dtor (cGraphicsMan__cGraphicsMan); every holder points at this cPS2GraphicsMan.
+// cPS2GraphicsMan, the PS2 renderer. Every draw writes a packet for the GS or for a program of the vector unit VU1 into
+// a large buffer and submits it to the defer manager with the state it is to be drawn in. DrawFrame sorts the list and
+// links the packets; a thread of its own sends them while the game builds the next frame.
 //
-// A FLAT layout, like main/game.h: every field at its retail offset, no C++ inheritance yet. Evidence tags:
-//   [R] retail's constructors (cGraphicsMan_cGraphicsMan, cPS2GraphicsMan_cPS2GraphicsMan), Init (vtable slot 2, cPS2GraphicsMan_Init) and the allocation;
-//   [P] the July 2003 preview's out-of-line accessors (GetView, GetDeferMan, GetTextureMan, GetNumProjTextures,
-//       GetGuardBandMatrix, GetNetMatrix, GetTVDisplayFormat, GetIrradiance, Get/SetSpecID, SkipNextPageFlip,
-//       ActiveDrawState, CurrentDrawState, GetCurrentFBFormat ...), matched to retail's own accessors in
-//       render/all_in_one_render
-//       (0x394020-0x3946D8, 0x395318-0x3956E0) by body shape and order; the preview->retail shift is +0xB54 for the
-//       cGraphicsMan block, +0xBD0 up to 0x5930, +0xC2C/+0xC30 for the frame-buffer block, +0xC40 from 0x6B90;
-//   [U] how retail code uses the field;
-//   [O] SSX On Tour's DWARF: cGraphicsMan (same member order as retail's base, minus m_senseOfSpeed; retail's
-//       tARGBs are 4-aligned, its sDrawState carries 2 texture ids) and cPSPGraphicsMan (a different platform class:
-//       only DisplayModes/NumDisplayModes/CurrentDisplayMode carry over);
-//   [X] refs/ssx3-rust docs/investigation/structs/render.md (names are guesses; used where retail code agrees).
+// Where the names come from, member by member: docs/classes/graphicsman.md.
 
 #include "common.h"
 #include "layout.h"
+#include "bool32.h"
+#include "minmax.h"
+#include "animation/mdfarchive.h"
 #include "bx/math3d.h"
+#include "vu0.h"
+#include "render/bxps2deferman.h"
 #include "render/graphicsman.h"
 #include "render/irradiance.h"
+#include "render/ps2packet.h"
+#include "render/vu1programs.h"
 
-struct cPS2DeferManager;
 struct cTextureMan;
-struct sPartGsCtx;
-struct sPartGsPos;
-struct sPartGsVtx;
+struct tMpfMatrixBlock;
 
-
-// A GS pixel storage format: the PSM field of the GS FRAME / ZBUF / TEX0 / BITBLTBUF registers (names ours, after the
-// PSM names the GS documentation and the existing notes use). [U] the display modes' formats
-// (tDisplayMode::mDisplayPSM, mFramePSM, mZBufferPSM; mCurrentFBFormat / mCurrentZBFormat): cPS2GraphicsMan::applyDisplayMode counts 32-row
-// pages for kGS_PSMCT32, PSMCT24, PSMZ32 and PSMZ24 and 64-row pages for kGS_PSMCT16, PSMCT16S, PSMZ16 and PSMZ16S, and
-// gs_isZFormatCompatible pairs the colour formats with the z formats 48, 49 and 58 or 50.
+// How a buffer or texture is stored in the GS's memory (the manuals' names). The Z formats are for depth.
 enum eGSPixelStorage {
     kGS_PSMCT32 = 0, kGS_PSMCT24 = 1, kGS_PSMCT16 = 2, kGS_PSMCT16S = 10, kGS_PSMT8 = 19, kGS_PSMT4 = 20,
     kGS_PSMZ32 = 48, kGS_PSMZ24 = 49, kGS_PSMZ16 = 50, kGS_PSMZ16S = 58
 };
 
-// EE interrupt sources the renderer installs handlers for (names after Sony's eekernel.h INTC_VBLANK_S and DMAC_VIF1).
-// [U] cPS2GraphicsMan_Init installs intc_handleVblankStart for INTC cause 2 and dmac_handleVif1End for DMA channel 1 (VIF1), and each
-// handler traps on any other cause.
+// The interrupts and the DMA channel the renderer has handlers for (the names of Sony's eekernel.h).
 enum { kINTC_VBLANK_S = 2 };
-
-// The data format of a VIF UNPACK code (the low 4 bits of the 0x60..0x6F command: vn << 2 | vl; names after the EE
-// User's Manual's S-32 ... V4-5). [U] vifPacket_closeUnpack (render/ps2dmabuffer) divides a block's byte count by each
-// format's element
-// size from that manual: 12 for V3-32, 6 for V3-16, 3 for V3-8, 16 for V4-32, 8 for V2-32 / V4-16, 4 for S-32 /
-// V2-16 / V4-8 and 2 for S-16 / V2-8 / V4-5.
-enum eVIFUnpackFormat {
-    kVIF_UNPACK_S_32 = 0, kVIF_UNPACK_S_16 = 1, kVIF_UNPACK_S_8 = 2, kVIF_UNPACK_V2_32 = 4, kVIF_UNPACK_V2_16 = 5,
-    kVIF_UNPACK_V2_8 = 6, kVIF_UNPACK_V3_32 = 8, kVIF_UNPACK_V3_16 = 9, kVIF_UNPACK_V3_8 = 10, kVIF_UNPACK_V4_32 = 12,
-    kVIF_UNPACK_V4_16 = 13, kVIF_UNPACK_V4_8 = 14, kVIF_UNPACK_V4_5 = 15
-};
 enum { kDMAC_VIF1 = 1 };
 
-// The FIFO field of the GS CSR register (bits 14-15; names ours). [U] the kick thread and cPS2GraphicsMan::flipDisplayBuffers wait until it
-// reads "empty" (01) before starting DMA or writing the display registers.
+// Of the GS's CSR register: whether data is still waiting to be drawn.
 enum { kGS_CSR_FIFO_MASK = 0xC000, kGS_CSR_FIFO_EMPTY = 0x4000 };
 
-// The GS's alpha scale: 0x80 is fully opaque (1.0) (name ours). [U] cPS2GraphicsMan::flipDisplayBuffers draws the filter pass with alpha
-// blending only when the filter alpha (cPS2GraphicsMan::mScreenAlpha) is not 0x80.
+// The GS's alpha for 1.
 enum { kGSAlphaOne = 0x80 };
 
-// SMODE2's FFMD bit, the field / frame read mode (names after Sony's libgraph SCE_GS_FIELD / SCE_GS_FRAME). [U]
-// cPS2GraphicsMan::applyDisplayMode keeps it in cPS2GraphicsMan::mFieldMode for sceGsResetGraph; cPS2GraphicsMan::flipDisplayBuffers doubles the display height
-// for an interlaced frame-mode display.
+// With an interlaced signal: every line of the picture in turn, or the whole picture in each field.
 enum { kGS_FFMD_FIELD = 0, kGS_FFMD_FRAME = 1 };
 
-// A GS drawing context, as an index (names ours). [U] cPS2GraphicsMan::writeFrameRegPacket writes FRAME_1 (register 76) for 0 and FRAME_2
-// (77) for 1.
-enum eGSContext { kGS_Context1 = 0, kGS_Context2 = 1 };
-
-// A DMA tag's ID field (bits 28-30 of a source-chain tag; names ours, after the tag names the EE DMA documentation
-// uses). [U] dma_rebaseChainRefs, dma_flattenChain and dma_packChainCntBlocks walk a chain: cnt and ret tags carry QWC quadwords of
-// data after the tag, a ref tag points elsewhere, and the ret tag ends the walk.
-enum eDMATagID {
-    kDMATag_REFE = 0, kDMATag_CNT = 1, kDMATag_NEXT = 2, kDMATag_REF = 3, kDMATag_REFS = 4, kDMATag_CALL = 5,
-    kDMATag_RET = 6, kDMATag_END = 7
+// The sides of the view a point is off (cPS2GraphicsMan::projOutCode; names ours).
+enum {
+    kClip_Right = 1, kClip_Left = 2, kClip_Bottom = 4, kClip_Top = 8, kClip_Far = 0x10, kClip_Near = 0x20,
+    kClip_Behind = 0x2F             // a point behind the camera is off the others: all but far, turned round
 };
 
-// One display mode of cPS2GraphicsMan::DisplayModes (EA's name: [O] tDisplayMode, the type of cPSPGraphicsMan's
-// DisplayModes; On Tour's PSP record is 0x54 and only its leading name lines up). Size 0xA4: [P] GetScreenWidth /
-// GetScreenHeight index DisplayModes[CurrentDisplayMode] by 0xA4; [U] cPS2GraphicsMan::GetDisplayModeName returns
-// DisplayModes + mode * 0xA4, cPS2GraphicsMan::GetDisplayMode walks NumDisplayModes records of 0xA4.
+// The GS has two sets of its drawing registers; a primitive says which it uses.
+enum eGSContext { kGS_Context1 = 0, kGS_Context2 = 1 };
+
 struct tDisplayMode {
-    char m_name[64];                // 0x00 [O] char m_name[64]; [U] GetDisplayModeName returns the record's start ([O]
-                                    //      const char* GetDisplayModeName(int mode))
-    char unk_040[0x40];             // 0x40 no retail access seen
-    int mDisplayWidth;              // 0x80 (name ours) [U] SetDisplayMode1 passes it to cPS2GraphicsMan::applyDisplayMode, which stores it
-                                    //        as the display width (+0x5A54) and picks MAGH from it (256 / 320 / 384 /
-                                    //        512 / 640)
-    int mDisplayHeight;             // 0x84 (name ours) [U] SetDisplayMode1 -> cPS2GraphicsMan::applyDisplayMode: the display height
-                                    //        (+0x5A58)
-    int mFrameWidth;                // 0x88 (name ours) [P] GetScreenWidth; [U] GetDisplayMode matches the width;
-                                    //        cPS2GraphicsMan::applyDisplayMode stores it in mFBWidth
-    int mFrameHeight;               // 0x8C (name ours) [P] GetScreenHeight; [U] GetDisplayMode matches the height;
-                                    //        cPS2GraphicsMan::applyDisplayMode stores it in mFBHeight
-    int mDisplayPSM;                // 0x90 (name ours) [U] the display pixel format (GetDisplayMode: 32 -> 0, 24 -> 1,
-                                    //        16 -> 2); cPS2GraphicsMan::applyDisplayMode stores it at +0x5A38
-    int mFramePSM;                  // 0x94 (name ours) [U] the frame-buffer pixel format (GetDisplayMode);
-                                    //        cPS2GraphicsMan::applyDisplayMode stores it in mCurrentFBFormat
-    int mZBufferPSM;                // 0x98 (name ours) [U] the z-buffer format (GetDisplayMode: 49 = PSMZ24);
-                                    //        cPS2GraphicsMan::applyDisplayMode stores it in mCurrentZBFormat
-    int mInterlace;                 // 0x9C (name ours) [U] SetDisplayMode1 passes it and its inverse to cPS2GraphicsMan::applyDisplayMode
-                                    //        (+0x5A44 / +0x5A46; [X] interlace / ffmd)
-    int mDTV;                       // 0xA0 (name ours) [U] the mode id GetDisplayMode matches; SetDisplayMode1's last
-                                    //        argument, which cPS2GraphicsMan::applyDisplayMode stores at +0x5A4C (the accessor
-                                    //        cPS2GraphicsMan_GetDTV returns it)
+    char m_name[64];                // 0x00
+    char unk_040[0x40];             // 0x40
+    int mDisplayWidth;              // 0x80  of the picture sent to the TV
+    int mDisplayHeight;             // 0x84
+    int mFrameWidth;                // 0x88  of the buffer that is drawn to
+    int mFrameHeight;               // 0x8C
+    int mDisplayPSM;                // 0x90  eGSPixelStorage
+    int mFramePSM;                  // 0x94
+    int mZBufferPSM;                // 0x98
+    bool32 mInterlace;              // 0x9C
+    int mDTV;                       // 0xA0  1: a progressive mode
 };
 
 CHECK_OFFSET(tDisplayMode, m_name, 0x00);
@@ -134,69 +79,52 @@ CHECK_OFFSET(tDisplayMode, mInterlace, 0x9C);
 CHECK_OFFSET(tDisplayMode, mDTV, 0xA0);
 CHECK_SIZE(tDisplayMode, 0xA4);
 
-// The TV display format (tTVDisplayFormat::mDisplayFormat). [O] On Tour's enum GMDisplayFormat, names and values; [U]
-// cPS2GraphicsMan::SetTVDisplayFormat letterboxes GM_WIDESCREEN (offset 0.125, scales 0.75) and narrows only the x
-// aspect for GM_ANIMORPHIC.
 enum GMDisplayFormat { GM_FULLSCREEN = 0, GM_WIDESCREEN = 1, GM_ANIMORPHIC = 2 };
 
-// [O] tTVDisplayFormat (0x14 in On Tour too). [P] GetTVDisplayFormat returns &self->mTVDisplayFormat.
+// How the picture is fitted to the TV.
 struct tTVDisplayFormat {
-    int mDisplayFormat;             // 0x00 [O] GMDisplayFormat
-    float mfTVYOffset;              // 0x04 [O]
-    float mfTVYScale;               // 0x08 [O]
-    float mfXAspectAdjust;          // 0x0C [O]
-    float mfYAspectAdjust;          // 0x10 [O]
+    int mDisplayFormat;             // 0x00  GMDisplayFormat
+    float mfTVYOffset;              // 0x04  where the picture starts, and how high it is, of the screen's height
+    float mfTVYScale;               // 0x08
+    float mfXAspectAdjust;          // 0x0C
+    float mfYAspectAdjust;          // 0x10
 };
 
-// One projective texture (0xA0). [P] GetProjTexInfo(i) = self + 0x13F0 + i * 0xA0; the members follow
-// cGraphicsMan::AddProjectiveTexture(const t4Vector&, const t4Matrix&, const t4Matrix&, float, int), which
-// cPS2GraphicsMan::AddProjectiveTexture (cPS2GraphicsMan's override) copies in order. EA's type name is not known.
+// A texture that is projected onto the world: a rider's shadow.
 struct tProjTexInfo {
-    t4Vector mShdwProjPos;                // 0x00 [U] cPS2GraphicsMan::AddProjectiveTexture (first argument)
-    t4Matrix mShdwClipMat;                // 0x10 [U] cPS2GraphicsMan::AddProjectiveTexture (second argument); passed to slot 93 by cPS2GraphicsMan::CheckProjectiveTexturesHits
-    t4Matrix mShdwProjMat;                // 0x50 [U] cPS2GraphicsMan::AddProjectiveTexture (third argument)
-    float mShdwIntensity;                 // 0x90 (name ours, On Tour's argument name) [U]
-                                          //        cPS2GraphicsMan::AddProjectiveTexture (On Tour
-                                          //        AddProjectiveTexture(pos, clipMat, projMat, intensity, texid)): the
-                                          //        intensity
-    int mShdwTexID;                     // 0x94 [U] cPS2GraphicsMan::AddProjectiveTexture (int argument)
-    char unk_98[0x8];               // 0x98 padding to 16
+    t4Vector mShdwProjPos;          // 0x00
+    t4Matrix mShdwClipMat;          // 0x10
+    t4Matrix mShdwProjMat;          // 0x50
+    float mShdwIntensity;           // 0x90
+    int mShdwTexID;                 // 0x94
+    char unk_98[0x8];               // 0x98
 };
 
-// [P] cPS2GraphicsMan::sViewportStack (the preview's __as__Q215cPS2GraphicsMan14sViewportStack = cPS2GraphicsMan_sViewportStack_operatorE):
-// one pushed viewport/projection state, 0x230 bytes. PushViewport (cPS2GraphicsMan::PushViewport) saves the live members listed
-// below into it, PopViewport (cPS2GraphicsMan::PopViewport) restores them.
+// A viewport with its projection, as PushViewport keeps it.
 struct sViewportStack {
-    float mWindow[4];               // 0x000 (name ours) [U] cPS2GraphicsMan::SetViewportWindow stores,
-                                    //        cPS2GraphicsMan_GetViewportWindow reads, the projections read the viewport
-                                    //        x, y, w, h
-    float mProjParams[3];           // 0x010 (name ours) [U] cPS2GraphicsMan::SetViewportPerspective stores zNear, zFar,
-                                    //        fov, cPS2GraphicsMan::SetViewportOrthographic zNear and zFar;
-                                    //        cPS2GraphicsMan::GetViewportPerspective reads them
-    float mZBias;                   // 0x01C (name ours) [U] cPS2GraphicsMan::SetViewportZBias stores the depth offset,
-                                    //        cPS2GraphicsMan::SetViewportPerspective adds it to the screen z offset;
-                                    //        [R] Init zeroes entry 0
-    int mProjectionType;            // 0x020 (name ours) [U] cPS2GraphicsMan::SetViewportPerspective stores 0,
-                                    //        cPS2GraphicsMan::SetViewportOrthographic 1; [X] projection type
-    float mPerspFar;                // 0x024 (name ours) [U] PushViewport's copy of cPS2GraphicsMan::mPerspFar
-    float mPerspFov;                // 0x028 (name ours) [U] PushViewport's copy of cPS2GraphicsMan::mPerspFov
-    float mSortZFar;                // 0x02C (name ours) [U] PushViewport's copy of cPS2GraphicsMan::mSortZFar
-    t4Vector mClipMin;              // 0x030 (name ours) [U] PushViewport's copy of cPS2GraphicsMan::mClipMin
-    t4Vector mClipMax;              // 0x040 (name ours) [U] PushViewport's copy of cPS2GraphicsMan::mClipMax
-    t4Vector mSortZScale;           // 0x050 (name ours) [U] PushViewport's copy of cPS2GraphicsMan::mSortZScale
-    t4Matrix mScreenMatrix;         // 0x060 [U] copy of mScreenMatrix
-    t4Matrix mWorld;                // 0x0A0 [U] copy of mWorld
-    t4Matrix mView;                 // 0x0E0 [U] copy of mView
-    t4Matrix mGuardBandMatrix;      // 0x120 [U] copy of mGuardBandMatrix
-    t4Vector mGuardScale;           // 0x160 [U] copy of mGuardScale
-    t4Vector mGuardOffset;          // 0x170 [U] copy of mGuardOffset
-    t4Matrix mViewProj;             // 0x180 [U] copy of mViewProj
-    t4Matrix mNetMatrix;            // 0x1C0 [U] copy of mNetMatrix
-    t4Vector mScreenScale;          // 0x200 [U] copy of mScreenScale
-    t4Vector mScreenOffset;         // 0x210 [U] copy of mScreenOffset
-    unsigned short mScissor[4];     // 0x220 [U] copy of mScissor
-    int mDeferScissorIndex;         // 0x228 [U] the DeferMan's scissor index (+0x69CC4); -1 = re-register
-    char unk_22C[0x4];              // 0x22C padding to 16
+    float mWindow[4];               // 0x000  x, y, width, height
+    float mProjParams[3];           // 0x010  near, far, the field of view
+    float mZBias;                   // 0x01C
+    int mProjectionType;            // 0x020  0: perspective, 1: orthographic
+    float mPerspFar;                // 0x024  from here on copies of the renderer's own
+    float mPerspFov;                // 0x028
+    float mSortZFar;                // 0x02C
+    t4Vector mClipMin;              // 0x030
+    t4Vector mClipMax;              // 0x040
+    t4Vector mSortZScale;           // 0x050
+    t4Matrix mScreenMatrix;         // 0x060
+    t4Matrix mWorld;                // 0x0A0
+    t4Matrix mView;                 // 0x0E0
+    t4Matrix mGuardBandMatrix;      // 0x120
+    t4Vector mGuardScale;           // 0x160
+    t4Vector mGuardOffset;          // 0x170
+    t4Matrix mViewProj;             // 0x180
+    t4Matrix mNetMatrix;            // 0x1C0
+    t4Vector mScreenScale;          // 0x200
+    t4Vector mScreenOffset;         // 0x210
+    tDeferViewPort mScissor;        // 0x220
+    int mDeferScissorIndex;         // 0x228  the defer manager's mActivePortIndex
+    char unk_22C[0x4];              // 0x22C
 };
 
 struct t4Vector;
@@ -213,382 +141,354 @@ public:
     cPS2GraphicsMan();
 #endif
     // 0x0000-0x10DB: cGraphicsMan (render/graphicsman.h), the vptr at 0x10D8
-    int mViewportDepth;             // 0x10DC [U] index into mViewportStack (cPS2GraphicsMan::PushViewport/cPS2GraphicsMan::PopViewport); [X] viewDepth
-    t4Matrix mViewStack[12];        // 0x10E0 [R] ctor's first array loop (12); [U] PushView/PopView step 0x40
-    int mViewStackIdx;                 // 0x13E0 [P] asserts "mViewStackIdx < kViewMatrixStackSize", "mViewStackIdx > 0"; [U] PushView (cPS2GraphicsMan::PushView) +1, PopView -1; [X] matrixDepth
-    t4Matrix* mCurrentView;         // 0x13E4 [P] GetView; [R] Init points it at mViewStack
-    void* mpScratchpad;             // 0x13E8 [R] Init stores 0x70000000; [X] spad
-    int mNumShdw;           // 0x13EC [P] assert "Index < mNumShdw"; GetNumProjTextures / ClearProjTextures
-    tProjTexInfo mProjTextures[8];  // 0x13F0 [P] GetProjTexInfo; [R] ctor's second array loop (8)
-    cPS2DeferManager* mpDeferMan;   // 0x18F0 [P] GetDeferMan (cPS2GraphicsMan::GetDeferMan); [X] "DEFER MAN" (0x6B100)
-    cTextureMan* mTexMan;      // 0x18F4 [P] asserts "mTexMan->GetTextureWidth(iTexId) == ..."; GetTextureMan (cPS2GraphicsMan::GetTextureMan); [X] "TEX MAN" (0x6740)
-    int mTextureUploaded[2000];     // 0x18F8 (name ours) [U] per texture id, the table in use:
-                                    //        cPS2GraphicsMan::PlatformUploadTextures copies mTextureAdded into it,
-                                    //        cPS2GraphicsMan::PlatformPurgeTextures removes each non-zero one,
-                                    //        cPS2GraphicsMan::RemoveTexture clears it
-    int mTextureAdded[2000];        // 0x3838 (name ours) [U] per texture id, the staged table:
-                                    //        cPS2GraphicsMan::AddTexture1 sets 1 after creating it,
-                                    //        cPS2GraphicsMan::InitTextures clears it
-    char unk_5778[0x8];             // 0x5778 padding to 16
-    t4Matrix mWorld;                // 0x5780 [X] world (copy of *mCurrentView); [U] cPS2GraphicsMan::PopViewport restores it
-    t4Matrix mView;                 // 0x57C0 [X] view; [U] cPS2GraphicsMan::SetViewportPerspective / cPS2GraphicsMan::SetViewportOrthographic build it
-    t4Matrix mGuardBandMatrix;      // 0x5800 [P] GetGuardBandMatrix returns its address (cPS2GraphicsMan_GetGuardBandMatrix)
-    t4Vector mGuardScale;           // 0x5840 [X] guardScale (uploaded to VU1)
-    t4Vector mGuardOffset;          // 0x5850 [X] guardOffset
-    t4Matrix mViewProj;             // 0x5860 [X] viewProj
-    t4Matrix mNetMatrix;            // 0x58A0 [P] GetNetMatrix copies it after updateNetMat (cPS2GraphicsMan_GetNetMatrix)
-    t4Vector mScreenScale;          // 0x58E0 [X] screenScale
-    t4Vector mScreenOffset;         // 0x58F0 [X] screenOffset
-    unsigned short mScissor[4];     // 0x5900 [X] scissor x, y, w, h; [U] cPS2GraphicsMan::setClippedScissor, func_0036B158
-    float mPerspFov;                // 0x5908 (name ours) [U] cPS2GraphicsMan::SetViewportPerspective stores its fov;
-                                    //        saved by cPS2GraphicsMan::PushViewport; [X] fovOrAspect?
-    float mPerspFar;                // 0x590C (name ours) [U] cPS2GraphicsMan::SetViewportPerspective stores its zFar;
-                                    //        saved by cPS2GraphicsMan::PushViewport
-    float mSortZFar;                // 0x5910 (name ours) [U] both projections set 40000, the depth range of the sort
-                                    //        keys (mSortZScale.w = 1023 / it); saved by cPS2GraphicsMan::PushViewport;
-                                    //        [X] far
-    char unk_5914[0xC];             // 0x5914 padding to 16
-    t4Vector mSortZScale;           // 0x5920 (name ours) [U] both projections set (1023, 0, 0, 1023 / 40000);
-                                    //        cPS2GraphicsMan_CalcSortZ scales w by .w and clamps it to 0...x; saved by
-                                    //        cPS2GraphicsMan::PushViewport
-    t4Matrix mViewScreenMatrix[2];  // 0x5930 (name ours) [R] ctor's third array loop (2); [U] per view:
-                                    //        cPS2GraphicsMan::RenderFullScreenEffects copies mScreenMatrix into [view],
-                                    //        func_0036A428 reads it; [X] viewMatrices
-    unsigned short mViewScissor[2][4]; // 0x59B0 (name ours) [R] ctor's fourth array loop (2); [U] per view:
-                                       //        cPS2GraphicsMan::RenderFullScreenEffects copies mScissor into [view];
-                                       //        func_0036B158 / cPS2GraphicsMan::queueLightGlowPass draw over it
-    int mNumViews;                  // 0x59C0 (name ours) [U] cPS2GraphicsMan::RenderFullScreenEffects sets view + 1;
-                                    //        accessor cPS2GraphicsMan::getNumViews; cPS2DeferManager_buildDmaChains and cRailModifier's split-screen
-                                    //        loops run over it; [X] numViews (split screen)
-    int NumDisplayModes;            // 0x59C4 [O] cPSPGraphicsMan; [P] GetNumDisplayModes (cPS2GraphicsMan::GetNumDisplayModes)
-    int CurrentDisplayMode;         // 0x59C8 [O]; [P] GetDisplayMode (cPS2GraphicsMan::GetDisplayMode1); [R] Init stores -1
-    tDisplayMode* DisplayModes;     // 0x59CC [O]; [P] GetScreenWidth/Height read [CurrentDisplayMode] (0xA4 each)
-    int mDither;                    // 0x59D0 (name ours) [R] Init; [U] cPS2GraphicsMan::applyDisplayMode sets 1 for a 16-bit display
-                                    //        format, cPS2GraphicsMan::flipDisplayBuffers sends it as DTHE; [X] dither
+    int mViewportDepth;             // 0x10DC  the current entry of mViewportStack
+    t4Matrix mViewStack[12];        // 0x10E0  cameras
+    int mViewStackIdx;              // 0x13E0
+    t4Matrix* mCurrentView;         // 0x13E4  the top of mViewStack
+    void* mpScratchpad;             // 0x13E8
+    int mNumShdw;                   // 0x13EC  how many of mProjTextures there are this frame
+    tProjTexInfo mProjTextures[8];  // 0x13F0  the riders' shadows
+    cPS2DeferManager* mpDeferMan;   // 0x18F0  the frame's draw list
+    cTextureMan* mTexMan;           // 0x18F4
+    int mTextureUploaded[2000];     // 0x18F8  by texture id: it is there
+    int mTextureAdded[2000];        // 0x3838  and it was added since InitTextures
+    char unk_5778[0x8];             // 0x5778
+    t4Matrix mWorld;                // 0x5780  the camera, as of computeMatrices
+    t4Matrix mView;                 // 0x57C0  the projection to the guard band, all of the GS's 4096 pixels
+    t4Matrix mGuardBandMatrix;      // 0x5800  mWorld and mView
+    t4Vector mGuardScale;           // 0x5840  from its -1 to 1 to the GS's coordinates
+    t4Vector mGuardOffset;          // 0x5850
+    t4Matrix mViewProj;             // 0x5860  the projection to the viewport
+    t4Matrix mNetMatrix;            // 0x58A0  mWorld and mViewProj
+    t4Vector mScreenScale;          // 0x58E0  from its -1 to 1 to the GS's coordinates
+    t4Vector mScreenOffset;         // 0x58F0
+    tDeferViewPort mScissor;        // 0x5900
+    float mPerspFov;                // 0x5908
+    float mPerspFar;                // 0x590C
+    float mSortZFar;                // 0x5910  the distance that sort keys go to
+    char unk_5914[0xC];             // 0x5914
+    t4Vector mSortZScale;           // 0x5920  x: the highest key, w: keys a unit of distance
+    t4Matrix mViewScreenMatrix[2];  // 0x5930  by view, for the full-screen effects
+    tDeferViewPort mViewScissor[2]; // 0x59B0
+    int mNumViews;                  // 0x59C0  2 with the screen split
+    int NumDisplayModes;            // 0x59C4
+    int CurrentDisplayMode;         // 0x59C8  -1 before the first is set
+    tDisplayMode* DisplayModes;     // 0x59CC
+    int mDither;                    // 0x59D0  1: the display has 16 bits a pixel
     char unk_59D4[0xC];             // 0x59D4
-    ulong mDitherMatrix;            // 0x59E0 (name ours; 64-bit: EE long) [U] cPS2GraphicsMan::setDitherMatrix packs
-                                    //        the 4 x 4 dither matrix into it (ld/sd),
-                                    //        cPS2GraphicsMan::flipDisplayBuffers sends it as DIMX; [X] dimx
-    int mFilterEnabled;             // 0x59E8 [P] EnableFilter/DisableFilter (cPS2GraphicsMan::EnableFilter/cPS2GraphicsMan::DisableFilter); [X] blitToDisplay
-    int mBrightnessColour[3];       // 0x59EC (name ours) [U] cPS2GraphicsMan::setBrightnessColour sets r, g, b (0..128), cPS2GraphicsMan_getBrightnessColour
-                                    //        returns them, cPS2GraphicsMan::flipDisplayBuffers colours the filter pass with them; [X]
-                                    //        brightness r, g, b
-    int mScreenAlpha;               // 0x59F8 (name ours) [U] cPS2GraphicsMan::setScreenFade sets (1 - fade) * 128, cPS2GraphicsMan::getScreenFade
-                                    //        returns the fade, cPS2GraphicsMan::flipDisplayBuffers blends the filter pass with it; [X] alpha
-    float mScreenBrightness;        // 0x59FC [P] Get/SetScreenBrightness (cPS2GraphicsMan::GetScreenBrightness/cPS2GraphicsMan::SetScreenBrightness)
-    unsigned int mVifCursor;        // 0x5A00 [X] vifCursor; [U] draw slots append packets here
-    unsigned int mVifHalfStart;     // 0x5A04 [X]; [R] Init
-    void* mpVifBuffRaw;             // 0x5A08 [X]; [R] Init: operator new(0x199940, "VifBuff")
-    unsigned int mVifBuffBase;      // 0x5A0C [X]; [R] Init: raw rounded up to 128
-    int mBuildIndex;                // 0x5A10 [X]; [U] cPS2GraphicsMan::claimBuildBuffer
-    unsigned int mGifCursor;        // 0x5A14 [X]
-    unsigned int mGifHalfStart;     // 0x5A18 [X]
-    void* mpGifBuffRaw;             // 0x5A1C [X]; [R] Init: operator new(0x4CC40, "GifBuff")
-    unsigned int mGifBuffBase;      // 0x5A20 [X]
-    int mGifBuildIndex;             // 0x5A24 [X]
-    unsigned int mStripPacketStart; // 0x5A28 (name ours) [U] cPS2GraphicsMan::beginTriStripPacket keeps the strip packet's start (mVifCursor)
-                                    //        here, cPS2GraphicsMan::endTriStripPacket queues the packet from it and clears it
-    ulong* mStripCursor;            // 0x5A2C (name ours) [U] the strip packet's write cursor:
-                                    //        cPS2GraphicsMan::beginTriStripPacket writes the headers through it,
-                                    //        cPS2GraphicsMan::endTriStripPacket ends the packet there and clears it
-    int mFBWidth;                   // 0x5A30 [X] fbWidth; [U] cPS2GraphicsMan::applyDisplayMode (SetDisplayMode)
-    int mFBHeight;                  // 0x5A34 [X] fbHeight
-    int mDisplayFormat;             // 0x5A38 (name ours) [U] cPS2GraphicsMan::applyDisplayMode stores the display buffer's pixel format,
-                                    //        cPS2GraphicsMan::flipDisplayBuffers sends it in DISPFB1; [X] displayPsm
-    int mCurrentFBFormat;           // 0x5A3C [P] GetCurrentFBFormat / GetPSMFormat (cPS2GraphicsMan::GetCurrentFBFormat, cPS2GraphicsMan::GetPSMFormat)
-    int mCurrentZBFormat;           // 0x5A40 [P] GetCurrentZBFormat (cPS2GraphicsMan::GetCurrentZBFormat; layout_xlate "seen")
-    short mInterlace;               // 0x5A44 (name ours) [U] cPS2GraphicsMan::applyDisplayMode / cPS2GraphicsMan::flipDisplayBuffers: SMODE2.INT; [X] interlace
-    short mFieldMode;               // 0x5A46 (name ours) [U] cPS2GraphicsMan::applyDisplayMode / cPS2GraphicsMan::flipDisplayBuffers: SMODE2.FFMD; [X] ffmd
-    short mOutputMode;              // 0x5A48 (name ours) [U] cPS2GraphicsMan::applyDisplayMode stores 2, the sceGsResetGraph mode; [X]
-                                    //        omode
-    char unk_5A4A[0x2];             // 0x5A4A padding
-    int mDTV;                       // 0x5A4C (name ours) [U] accessor cPS2GraphicsMan_GetDTV ([O] GetDTV);
-                                    //        cPS2GraphicsMan::applyDisplayMode stores tDisplayMode::mDTV; [X] progressive
-    int mFrameBufferWidth;          // 0x5A50 [P] GetFrameBufferWidth (cPS2GraphicsMan::GetFrameBufferWidth, by position; shift +0xC30); [X] fbw
-    int mDisplayWidth;              // 0x5A54 (name ours) [U] cPS2GraphicsMan::applyDisplayMode: the display width; [X] dispWidth
-    int mDisplayHeight;             // 0x5A58 (name ours) [U] cPS2GraphicsMan::applyDisplayMode: the display height; [X] dispHeight
-    int mDisplayBufferWidth;        // 0x5A5C (name ours) [U] accessor cPS2GraphicsMan::getDisplayBufferWidth; cPS2GraphicsMan::applyDisplayMode: the display width
-                                    //        in 64-pixel units (DISPFB1.FBW); [X] dispFbw
-    int mMagV;                      // 0x5A60 (name ours) [U] DISPLAY1.MAGV (cPS2GraphicsMan::applyDisplayMode clears it); [X] magv
-    int mMagH;                      // 0x5A64 (name ours) [U] DISPLAY1.MAGH, from the display width; [X] magh
-    int mDisplayPages;              // 0x5A68 (name ours) [U] cPS2GraphicsMan::applyDisplayMode: the display buffer's VRAM pages; [X]
-                                    //        displayPages
-    int mDrawPages;                 // 0x5A6C (name ours) [U] cPS2GraphicsMan::applyDisplayMode: the draw buffer's VRAM pages; [X] drawPages
-    int mZBufferPages;              // 0x5A70 (name ours) [U] cPS2GraphicsMan::applyDisplayMode: the z buffer's VRAM pages; [X] zPages
-    int mCurrentFrameCount;         // 0x5A74 [P] getCurrentFrameCount (cPS2GraphicsMan::getCurrentFrameCount); [X] vsyncFlipCount
-    int mDrawBufferPage;            // 0x5A78 (name ours) [U] cPS2GraphicsMan::applyDisplayMode allocates it with mDrawPages; cPS2GraphicsMan::flipDisplayBuffers
-                                    //        draws into it (and shows mDisplayBufferPage) with the filter on, else
-                                    //        swaps the two every frame; [X] fbp0
-    int mDisplayBufferPage;         // 0x5A7C (name ours) [U] cPS2GraphicsMan::applyDisplayMode allocates it with mDisplayPages; [X] fbp1
-    int mCurrentZBufferPage;        // 0x5A80 [P] GetCurrentZBufferPage (cPS2GraphicsMan::GetCurrentZBufferPage)
-    int mCurrentFrameBufferPage;    // 0x5A84 [P] GetCurrentFrameBufferPage (cPS2GraphicsMan::GetCurrentFrameBufferPage)
-    int mDisplayBufferAddress;      // 0x5A88 [P] GetDisplayBufferAddress (cPS2GraphicsMan::GetDisplayBufferAddress)
-    volatile int mKickState;        // 0x5A8C [X] kickState; [U] the DMA kick thread and IRQ handlers
-    volatile int mBufState[2];      // 0x5A90 [X] bufState
+    ulong mDitherMatrix;            // 0x59E0  the GS's DIMX register
+    int mFilterEnabled;             // 0x59E8  the picture is copied to the display (flipDisplayBuffers), not just shown
+    unsigned int mBrightnessColour[3]; // 0x59EC  that copy's, 128 for 1
+    unsigned int mScreenAlpha;      // 0x59F8  and how much of it is to be seen, 128 for all
+    float mScreenBrightness;        // 0x59FC
+    ulong* mVifCursor;              // 0x5A00  where the next packet goes
+    ulong* mVifHalfStart;           // 0x5A04
+    void* mpVifBuffRaw;             // 0x5A08  the packets' memory, two halves: one is built while the other is sent
+    unsigned int mVifBuffBase;      // 0x5A0C
+    int mBuildIndex;                // 0x5A10  the half being built
+    ulong* mGifCursor;              // 0x5A14  the same for the textures' packets
+    ulong* mGifHalfStart;           // 0x5A18
+    void* mpGifBuffRaw;             // 0x5A1C
+    unsigned int mGifBuffBase;      // 0x5A20
+    int mGifBuildIndex;             // 0x5A24
+    ulong* mStripPacketStart;       // 0x5A28  between beginTriStripPacket and endTriStripPacket
+    ulong* mStripCursor;            // 0x5A2C
+    unsigned int mFBWidth;          // 0x5A30  the buffer that is drawn to
+    unsigned int mFBHeight;         // 0x5A34
+    unsigned int mDisplayFormat;    // 0x5A38  eGSPixelStorage
+    unsigned int mCurrentFBFormat;  // 0x5A3C
+    unsigned int mCurrentZBFormat;  // 0x5A40
+    short mInterlace;               // 0x5A44  for sceGsResetGraph
+    short mFieldMode;               // 0x5A46
+    short mOutputMode;              // 0x5A48
+    char unk_5A4A[0x2];             // 0x5A4A
+    int mDTV;                       // 0x5A4C
+    unsigned int mFrameBufferWidth; // 0x5A50  in units of 64 pixels
+    unsigned int mDisplayWidth;     // 0x5A54  the buffer that is shown
+    unsigned int mDisplayHeight;    // 0x5A58
+    unsigned int mDisplayBufferWidth; // 0x5A5C  in units of 64 pixels
+    unsigned int mMagV;             // 0x5A60  how much the TV signal widens a pixel
+    unsigned int mMagH;             // 0x5A64
+    unsigned int mDisplayPages;     // 0x5A68  the buffers' sizes and places in the GS's memory, in pages of 8 KB
+    unsigned int mDrawPages;        // 0x5A6C
+    unsigned int mZBufferPages;     // 0x5A70
+    int mCurrentFrameCount;         // 0x5A74
+    unsigned int mDrawBufferPage;   // 0x5A78
+    unsigned int mDisplayBufferPage; // 0x5A7C
+    unsigned int mCurrentZBufferPage; // 0x5A80
+    unsigned int mCurrentFrameBufferPage; // 0x5A84  this frame's: the two change places
+    unsigned int mDisplayBufferAddress; // 0x5A88
+    volatile int mKickState;        // 0x5A8C  eKickState
+    volatile int mBufState[2];      // 0x5A90  eBufState, by half
 
-    // mKickState: where the frame being sent is (names ours). [U] the DMA kick thread cPS2GraphicsMan::runDmaKickThread starts phase 1
-    // from idle (1) and phase 2 once phase 1 is done (2 -> 3); the VIF1 DMA handler's cPS2GraphicsMan::handleVif1DmaEnd moves 1 -> 2 and
-    // 3 -> 4; the VBlank handler's cPS2GraphicsMan::handleVblank moves 4 -> 5 after mMinFlipWait blanks; the thread then flips and goes
-    // back to 0 (cPS2GraphicsMan::isKickIdle tests for it).
+    // Where the frame being sent is.
     enum eKickState {
         kKick_Idle = 0, kKick_Phase1Sent = 1, kKick_Phase1Done = 2, kKick_Phase2Sent = 3, kKick_Phase2Done = 4,
         kKick_FlipDue = 5
     };
-    // mBufState[i]: one packet buffer's state (names ours). [U] cPS2GraphicsMan::claimBuildBuffer marks a free buffer as being built,
-    // EndFrame queues the built one (2), the kick thread sends a queued one (3) and frees it after the flip (0).
+    enum { kVifHalfBytes = 0xCCC80, kGifHalfBytes = 0x26600 };     // half a packet buffer
     enum eBufState { kBuf_Free = 0, kBuf_Building = 1, kBuf_Queued = 2, kBuf_Sending = 3 };
-    volatile int mInFlightIndex;    // 0x5A98 [X]
-    int mInFlightVif2;              // 0x5A9C [X]
-    int mInFlightGif2;              // 0x5AA0 [X]
-    volatile int mQueuedIndex;      // 0x5AA4 [X]
-    int mQueuedVif1;                // 0x5AA8 [X]
-    int mQueuedVif2;                // 0x5AAC [X]
-    int mQueuedGif1;                // 0x5AB0 [X]
-    int mQueuedGif2;                // 0x5AB4 [X]
-    int mMinFlipWait;               // 0x5AB8 [P] SetMinFlipWait (cPS2GraphicsMan::SetMinFlipWait; layout_xlate "seen"); [X] vblanksPerFlip
-    int mVblankCounter;             // 0x5ABC [X]; [U] cPS2GraphicsMan::handleVblank
-    int mIntcHandlerId;             // 0x5AC0 [X]; [U] cPS2GraphicsMan::Purge (vtable slot 3) removes it
-    int mDmacHandlerId;             // 0x5AC4 [X]; [U] ditto
-    int mKickSema;                  // 0x5AC8 [X]; [U] ditto
-    int mQueueMutex;                // 0x5ACC [X]; [U] ditto
-    int mKickThreadId;              // 0x5AD0 [X]; [U] ditto
-    char unk_5AD4[0xC];             // 0x5AD4 padding to 16
-    char mKickThreadStack[0x1000];  // 0x5AE0 [X]; [R] Init passes self + 0x5AE0
-    unsigned int mClearColour;      // 0x6AE0 [U] cPS2GraphicsMan::SetScreenClearColour (slot 15, [X] SetClearColor) stores it
-    char unk_6AE4[0xC];             // 0x6AE4 padding to 16
-    t4Matrix mScreenMatrix;         // 0x6AF0 [X] screenMatrix (clip -> GS coordinates)
-    t4Matrix mScreenWorld;          // 0x6B30 [X] screenWorld; [U] the draw slots load it
-    t4Vector mClipMin;              // 0x6B70 (name ours) [U] the screen clip bounds' minimum (x, y, z at the near
-                                    //        plane, 1 / zNear), set by both projections; cPS2GraphicsMan::GetOutCode /
-                                    //        projOutCode test against it; saved by cPS2GraphicsMan::PushViewport; [X]
-                                    //        screenOffset4
-    t4Vector mClipMax;              // 0x6B80 (name ours) [U] the screen clip bounds' maximum (x + w, y + h, z at the
-                                    //        far plane, 1 / zFar), set by both projections; cPS2GraphicsMan::GetOutCode
-                                    //        tests against it; saved by cPS2GraphicsMan::PushViewport
-    int mMatricesValid;             // 0x6B90 [P] updateNetMat recomputes when 0; [U] PopView clears it; [X] matricesValid
-    tTVDisplayFormat mTVDisplayFormat; // 0x6B94 [P] GetTVDisplayFormat returns its address (cPS2GraphicsMan::GetTVDisplayFormat)
-    char unk_6BA8[0x8];             // 0x6BA8 padding to 16
-    tIrradianceInfo mIrradianceInfo; // 0x6BB0 [P] Get/SetIrradiance (tIrradianceInfo, copied as 10 qwords)
-    int unk_6C50;                   // 0x6C50 [R] Init zeroes it
-    int unk_6C54[4];                // 0x6C54 [R] Init zeroes them
-    char mDepthFogEntries[0x40];    // 0x6C64 (name ours) [U] per-view depth-fog entries, 0x20 each
-                                    //        (cPS2GraphicsMan::copyDepthFog, func_0036A428, writeFogBlend)
-    float mScreenTint[2][6];        // 0x6CA4 name ours: [U] per-view screen-tint entries (colour r, g, b, fill
-                                    //        r, g, b): cPS2GraphicsMan::copyScreenTint writes cScreenTint_m_ColourR
-                                    //        .. m_FillB at +0x6CA4 + view * 0x18; cPS2GraphicsMan::queueScreenTintPass
-                                    //        reads the six floats (skips the neutral 1, 1, 1 / 0, 0, 0)
-    float mLightGlow[2][7];         // 0x6CD4 name ours: [U] per-view light-glow (bloom) parameters:
-                                    //        cPS2GraphicsMan::copyLightGlow writes the seven cLightGlow_m_PS2* tweaks
-                                    //        at +0x6CD4 + view * 28; cPS2GraphicsMan::queueLightGlowPass reads them
-    void (*mPhase2Callback)(void*); // 0x6D0C [X] phase2Callback; [U] cPS2GraphicsMan::SetLensFXCallBack sets, cPS2GraphicsMan::runDmaKickThread calls
-    void* mPhase2CallbackArg;       // 0x6D10 [X]
-    int mShinyBoarder;              // 0x6D14 [P] SetShinyBoarder (cPS2GraphicsMan::SetShinyBoarder) bool
-    char unk_6D18[0x8];             // 0x6D18 padding to 16
-    sViewportStack mViewportStack[4]; // 0x6D20 [P] sViewportStack; [R] ctor's fifth array loop (4); [U] mViewportDepth
-    // [R] cPS2GraphicsMan_vtbl's slots past cGraphicsMan_vtbl's 121
-    // slot 122: [U] SetDTV passes six arguments, which it forwards unchanged to GetDisplayMode ([O] bool return)
+    volatile int mInFlightIndex;    // 0x5A98  the half being sent, and its second part's packets
+    ulong* mInFlightVif2;           // 0x5A9C
+    ulong* mInFlightGif2;           // 0x5AA0
+    volatile int mQueuedIndex;      // 0x5AA4  the half to be sent next, and its two parts' packets
+    ulong* mQueuedVif1;             // 0x5AA8
+    ulong* mQueuedVif2;             // 0x5AAC
+    ulong* mQueuedGif1;             // 0x5AB0
+    ulong* mQueuedGif2;             // 0x5AB4
+    int mMinFlipWait;               // 0x5AB8  how many vertical blanks a frame is shown at the least
+    int mVblankCounter;             // 0x5ABC  since the last flip
+    int mIntcHandlerId;             // 0x5AC0
+    int mDmacHandlerId;             // 0x5AC4
+    int mKickSema;                  // 0x5AC8  wakes the thread that sends the frames
+    int mQueueMutex;                // 0x5ACC
+    int mKickThreadId;              // 0x5AD0
+    char unk_5AD4[0xC];             // 0x5AD4
+    char mKickThreadStack[0x1000];  // 0x5AE0
+    unsigned int mClearColour;      // 0x6AE0  0x00BBGGRR
+    char unk_6AE4[0xC];             // 0x6AE4
+    t4Matrix mScreenMatrix;         // 0x6AF0  the projection straight to the GS's coordinates, in sixteenths of a pixel
+    t4Matrix mScreenWorld;          // 0x6B30  the camera and mScreenMatrix
+    t4Vector mClipMin;              // 0x6B70  the viewport's sides in those: x, y, nearest z, 1 / nearest distance
+    t4Vector mClipMax;              // 0x6B80  x, y, the farthest z, 1 / the farthest distance
+    int mMatricesValid;             // 0x6B90  0: computeMatrices is due
+    tTVDisplayFormat mTVDisplayFormat; // 0x6B94
+    char unk_6BA8[0x8];             // 0x6BA8
+    tIrradianceInfo mIrradianceInfo; // 0x6BB0  the light on what is drawn
+    int unk_6C50;                   // 0x6C50
+    int unk_6C54[4];                // 0x6C54
+    char mDepthFogEntries[0x40];    // 0x6C64  by view, 0x20 each
+    float mScreenTint[2][6];        // 0x6CA4  by view: the scale and the offset of red, green and blue
+    float mLightGlow[2][7];         // 0x6CD4  by view, cLightGlow's tweaks
+    void (*mPhase2Callback)(void*); // 0x6D0C  called between a frame's two parts: the lens effects
+    void* mPhase2CallbackArg;       // 0x6D10
+    int mShinyBoarder;              // 0x6D14
+    char unk_6D18[0x8];             // 0x6D18
+    sViewportStack mViewportStack[4]; // 0x6D20
+    // The virtual functions it adds to cGraphicsMan's.
     virtual bool SetDisplayMode(int width, int height, unsigned int bpp, unsigned int clutBpp, int fmt, int id);
-    // slot 123: [R] cPS2GraphicsMan::GetDisplayMode
     virtual int GetDisplayMode(int width, int height, unsigned int bpp, unsigned int clutBpp, int fmt, int id);
-    // slot 124: [R] cPS2GraphicsMan::InitCharMatrices; [U] its one caller (DrawCharModel) passes 1.0f in $f12
     virtual void InitCharMatrices(float scale);
 
-    // Methods bound to their retail symbols by asm labels.
-    tARGB getConstantColour(tARGB v, int idx); // v unused
-    int GetNumProjTextures() const;
-    char* GetProjTexInfo(unsigned int idx) const;
-    void SetVifCodeState(int value) __asm__("cPS2GraphicsMan_SetVifCodeState");
-    void SetVUCodeInitType(int value) __asm__("cPS2GraphicsMan_SetVUCodeInitType");
-    void SetFixAlpha(int alpha, unsigned int context);
-    int GetCurrentFrameBufferPage() const;
-    int GetCurrentZBufferPage() const;
-    int GetCurrentFBFormat() const;
-    int GetCurrentZBFormat() const;
-    cTextureMan* GetTextureMan();
-    void SetMinFlipWait(int minWait);
-    int GetDisplayBufferAddress();
-    int GetFrameBufferWidth();
-    int GetPSMFormat();
-    void EnableFilter();
-    void DisableFilter();
-    void SetScreenBrightness(float x);
-    float GetScreenBrightness();
-    void AddDMAToWorld(unsigned int buf, unsigned int next, int flag) __asm__("cPS2GraphicsMan_AddDMAToWorld");
-    cPS2DeferManager* GetDeferMan() const;
-    void updateNetMat();
-    int CalcSortZ(void* vec) __asm__("cPS2GraphicsMan_CalcSortZ");
-    int projOutCode(const t4Vector& vec);
-    void PageFlip(bool arg1);
-    virtual void ClearProjTextures();
-    virtual void SetViewportZBias(float worldBias, const t4Vector& wpos);
+    // The frame.
+    virtual void Init() __asm__("cPS2GraphicsMan_Init");
     virtual void Purge();
-    virtual bool SetDisplayMode1(int idx);
-    virtual const char* GetDisplayModeName(int mode);
-    virtual void SetDTV(bool enable);
-    virtual void PushViewport();
-    virtual void PopViewport();
-    virtual float GetViewportFOV();
-    virtual void SetViewportPerspective(float fov, float zNear, float zFar);
-    virtual void SetTVDisplayFormat(int mode);
-    virtual void InitTextures(int memtype);
-    virtual void PlatformPurgeTextures();
-    virtual void SetTextureMemType(int memType);
-    virtual void RemoveTexture(int idx);
-    virtual bool IsValidTexture(int idx);
-    virtual bool RestoreFrameLock();
-    virtual int GetTextureWidth(int idx);
-    virtual int GetTextureHeight(int idx);
-    virtual void DrawSphere(t4Vector* pos, float* col, float radius, int segs);
-    virtual void UpdateFullScreenEffects(int view);
-    virtual void RenderFullScreenEffects(int i);
-    virtual void update();
-    virtual void RenderMultipleBoardTrails(BoardTrailInfoT* strips, int n);
     virtual void loadexecpurge();
-    virtual int GetNumDisplayModes();
-    virtual int GetDisplayMode1();
-    virtual unsigned int GetScreenWidth();
-    virtual unsigned int GetScreenHeight();
-    virtual const tTVDisplayFormat* GetTVDisplayFormat();
-    virtual void* GetIrradiance();
+    virtual void update();
+    virtual void DrawFrame();
+    void PageFlip(bool arg1);
+    virtual bool IsRenderReady();
+    virtual bool IsRenderIdle();
     virtual int getCurrentFrameCount();
-    virtual void SetShinyBoarder(bool state);
-    virtual void PushView();
-    virtual void PopView();
-    virtual void IdentityView();
-    virtual void SetViewportWindow(float x, float y, float w, float rectHeight, int);
-    virtual void SetViewportOrthographic(float cx, float cy, float fx, float fy, float zNear, float zFar, int, int);
-    virtual void RenderTriStrip(int numVerts, tBxVertex* src, int);
-    virtual void PlatformUploadTextures();
-    virtual void SetNewTextureData(int textureId, const SHAPE* objp, int copyMem);
-    virtual bool LockFrameToTexture(int idx, int);
-    virtual void RenderDynamicParticleEmitter(const cDynamicEmitter* obj);
-    virtual void InitCharModelPart(tMdfModelHeader*, int, tMdfBlendedMatrix*, const t4Matrix*);
-    virtual void SetLightMats(void*) __asm__("cPS2GraphicsMan_SetLightMats__FPv");
-    virtual void SetIrradiance(const tIrradianceInfo& src, bool);
-    virtual void SetTVDisplayFormat1(const tTVDisplayFormat& src);
-    virtual int AddTexture(const SHAPE* pShp, const char* textureName, int lockType, int copyMem, int bindId);
-    virtual void CreateScreenGrabTexture(tScreenGrabHandle& out, unsigned int width, unsigned int height);
-    virtual void RemoveScreenGrabTexture(tScreenGrabHandle& item);
-    virtual int GetOutCode(const t4Vector& point);
-    virtual void RenderSnowBoxFlakes(const tSnowBoxData& obj);
-    virtual void RenderSnowBoxFluffs(const tSnowBoxData& obj);
-    virtual void GenerateBlendedMatrices(const t4Matrix* matlist, int* partBoneOffsets,
-                                         const tMdfBlendedMatrix* blendedMatrixTranslationTable, int n,
-                                         t4Matrix* blendedmatlist);
-    void writeImageUpload16x16(int x, int y, char** pp);
-    void copyDepthFog(int idx);
-    void queueDepthFogPass(int idx, void* pkt2, int* handle);
-    void writeZToFrameCopy(int idx, int texBase, int frameBase, int n, char** pp);
-    void writeFogBlend(int idx, char** pp);
-    void writeDepthFog(int idx, int texBlock, char** pp) __asm__("func_0036B158");      // (name ours)
-    void queueOffsetBlur(int tbp, int tw, int srcU, int srcV, int uw, int vh, int fbp, float intensity, int w,
-                         int height, int off, int passes, int* handle);
-    void queueGreySubtract(int x, int w, int y, int grey, int alpha, int* handle);
-    void queueTextureAdd(int tbp, int tw, int th, int fbp, int x, int y, int w, int height, int grey, int alpha,
-                         int* handle);
-    void copyLightGlow(int idx);
-    void queueLightGlowPass(int idx, void* pkt2, int* handle);
-    void copyScreenTint(int idx);
-    void queueScreenTintPass(int idx, void* pkt, int* addr);
-    void writeScreenTint(int idx, int* mark) __asm__("func_003905E8");      // (name ours)
-    void setClippedScissor(float x, float y, float w, float rectHeight);
-    ulong* beginTriStripPacket(int n);
-    void endTriStripPacket();
-    bool applyDisplayMode(unsigned int displayWidth, unsigned int displayHeight, unsigned int w,
-                          unsigned int bufferHeight, unsigned int psm, unsigned int psm2, unsigned int zpsm,
-                          short resetMode, short interlaceMode, short fieldMode, int flag);
-    void setDitherMatrix(int* src);
-    void setBrightnessColour(tRGB* colour);
-    void setScreenFade(float alpha);
-    float getScreenFade();
-    void setTextureFunction(int idx, int tfx);
-    void setTextureFilter(int idx, int mmin, int mmag, int lodL, int k);
-    void computeMatrices();
+    void SetMinFlipWait(int minWait);
+    void AddDMAToWorld(ulong* start, ulong* end, bool more);
+    cPS2DeferManager* GetDeferMan() const;
+
+    // The thread that sends it.
     void handleVblank();
     void handleVif1DmaEnd();
     bool claimBuildBuffer();
     bool isKickIdle();
     void* runDmaKickThread();
     void flipDisplayBuffers(int en1, int waitVsync);
-    int uploadImageToDrawBuffer(int destX, int destY, int width, int height, int src);
-    bool clipLineSegment(tBxVertex* verts, t4Vector* points, int* codes);
-    void drawTrailRibbons(BoardTrailInfoT* strips, int n, int firstRing, int secondRing, int textured,
-                          float alphaScale, float alphaStep);
-    void drawTrailRibbonsOwnAlpha(BoardTrailInfoT* strips, int n, int firstRing, int secondRing, int textured);
-    unsigned int CheckProjectiveTexturesHits(const t4Vector& boxMin, const t4Vector& boxMax);
-    void sendWakeRibbon(tBxVertex** strips, int start, int ring, int count, int firstRow, int secondRow,
-                        float alphaStart, float dt);
-    virtual void SetViewportWindow1(const tRect& rect, int applyScreenOffset)
-        __asm__("cPS2GraphicsMan_SetViewportWindow1");
+
+    // The display.
+    virtual bool SetDisplayMode1(int idx);
+    virtual int GetDisplayMode1();
+    virtual int GetNumDisplayModes();
+    virtual const char* GetDisplayModeName(int mode);
+    virtual void SetDTV(bool enable);
+    virtual bool GetDTV() const __asm__("cPS2GraphicsMan_GetDTV__FPv");
+    virtual unsigned int GetScreenWidth();
+    virtual unsigned int GetScreenHeight();
+    virtual void SetTVDisplayFormat(int mode);
+    virtual void SetTVDisplayFormat1(const tTVDisplayFormat& src);
+    virtual const tTVDisplayFormat* GetTVDisplayFormat();
+    bool applyDisplayMode(unsigned int displayWidth, unsigned int displayHeight, unsigned int w,
+                          unsigned int bufferHeight, unsigned int psm, unsigned int psm2, unsigned int zpsm,
+                          short resetMode, short interlaceMode, short fieldMode, int flag);
+    int calcBufferBlocks(int w, int height, int fbPsm, int texPsm, int zPsm);
+    bool isZFormatCompatible(int psmA, int psmB);
+    void setDitherMatrix(int* src);
+    void EnableFilter();
+    void DisableFilter();
+    void SetScreenBrightness(float x);
+    float GetScreenBrightness();
+    void setBrightnessColour(tRGB* colour);
+    void setScreenFade(float alpha);
+    float getScreenFade();
+    virtual void SetScreenClearColour(const tRGB& col);
+    int GetCurrentFrameBufferPage() const;
+    int GetCurrentZBufferPage() const;
+    int GetCurrentFBFormat() const;
+    int GetCurrentZBFormat() const;
+    int GetPSMFormat();
+    int GetFrameBufferWidth();
+    int GetDisplayBufferAddress();
     int getDisplayBufferWidth();
-    int getNumViews();
+    void uploadImage(int src, int dbp, int w, int height, int dbw, int psm, int dsax, int dsay);
+    int uploadImageToDrawBuffer(int destX, int destY, int width, int height, int src);
+    void writeFrameRegPacket(ulong** pp, int frameMask, int mode);
+
+    // The camera and the viewport.
+    virtual void PushView();
+    virtual void PopView();
+    virtual void IdentityView();
     virtual void SetView(float rx, float ry, float rz, const t4Vector& pos);
     virtual void SetView1(const t4Matrix& viewMat);
     virtual const t4Matrix* GetView();
     virtual void AppendView(const t4Matrix& mat);
     virtual void TranslateView(const t4Vector& pos);
     virtual void RotateView(float angle, const t4Vector& axis);
-    virtual bool IsRenderReady();
-    virtual bool IsRenderIdle();
-    virtual void DrawCharModel(const tMdfModelHeader* mdfheader, const char* base, float, int shadow, int);
-    void writeFrameRegPacket(ulong** pp, int frameMask, int mode);
-    virtual void GetMeshQuad(const tInstanceRecord* obj, int idx, t3Vector* pos, t2Vector* uv, tARGB* col);
-    virtual void RenderSpline(const t4Matrix& BezMat, const tARGB& col, int n);
-    virtual void SetLensFXCallBack(void* callback, void* callbackArg);
-    virtual void ResolveCharModel(tMdfModelHeader* baseInModel, char* base, int* tbl, int& count,
-                                  tMdfBlendedMatrix* slots, float* morphWeights);
-    virtual void RenderBoardWake(tBoardWakeVertex** verts, int numSegmentsWide, int startIndex, int numIndices,
-                                 int stripLength, float alphaMultiplier, float alphaDelta);
-    virtual void SetScreenClearColour(const tRGB& col);
+    virtual void PushViewport();
+    virtual void PopViewport();
+    virtual void SetViewportWindow(float x, float y, float w, float rectHeight, int);
+    virtual void SetViewportWindow1(const tRect& rect, int applyScreenOffset)
+        __asm__("cPS2GraphicsMan_SetViewportWindow1");
+    virtual tRect GetViewportWindow();
+    virtual void SetViewportPerspective(float fov, float zNear, float zFar);
     virtual void GetViewportPerspective(float& fov, float& minz, float& maxz);
+    virtual float GetViewportFOV();
+    virtual void SetViewportOrthographic(float cx, float cy, float fx, float fy, float zNear, float zFar, int, int);
+    virtual void SetViewportZBias(float worldBias, const t4Vector& wpos);
+    void setClippedScissor(float x, float y, float w, float rectHeight);
+    void updateNetMat();
+    void computeMatrices();
+    virtual t4Matrix GetNetMatrix() __asm__("cPS2GraphicsMan_GetNetMatrix");
+    int getNumViews();
+
+    // Where things are on the screen.
+    virtual t4Vector GetScreenCoord(const t4Vector& point);
+    virtual int GetOutCode(const t4Vector& point);
+    int projOutCode(const t4Vector& point);
+    virtual int ClipBoundBox(const t4vect& minp, const t4vect& maxp, const t4Matrix& mat);
+    t4Vector projectToScreen(const t4Vector& point);
+    t4Vector transformByNetMatrix(const t4Vector& point);
+    int CalcSortZ(const t4Vector& point);
+    bool clipLineSegment(tBxVertex* verts, t4Vector* points, int* codes);
+
+    // Textures.
+    cTextureMan* GetTextureMan();
+    virtual void InitTextures(int memtype);
+    virtual void PlatformUploadTextures();
+    virtual void PlatformPurgeTextures();
+    virtual void SetTextureMemType(int memType);
+    virtual int AddTexture(const SHAPE* pShp, const char* textureName, int lockType, int copyMem, int bindId);
+    virtual int AddTexture1(const char* pixels, const char* name, unsigned int width, unsigned int height,
+                            unsigned int mipmapCount, int texelFormat, int clutFormat, const char* clutData,
+                            int lockType, int copyMem, int bindId);
+    virtual void SetNewTextureData(int textureId, const SHAPE* objp, int copyMem);
+    virtual void SetNewTextureData1(int texId, const char* pixels, unsigned int width, unsigned int height,
+                                    unsigned int mipCount, int texelFormat, int clutFormat, const char* clutData,
+                                    int copyData);
+    virtual void RemoveTexture(int idx);
+    virtual bool IsValidTexture(int idx);
+    virtual int GetTextureWidth(int idx);
+    virtual int GetTextureHeight(int idx);
+    virtual tARGB GetTexel(unsigned int textureId, float u, float v, int filter);
+    void setTextureFunction(int idx, int tfx);
+    void setTextureFilter(int idx, int mmin, int mmag, int lodL, int k);
+    virtual void CreateScreenGrabTexture(tScreenGrabHandle& out, unsigned int width, unsigned int height);
+    virtual void RemoveScreenGrabTexture(tScreenGrabHandle& item);
+    virtual void TakeScreenGrab(const tScreenGrabHandle& screenGrabHandle);
+    virtual int AddLockedFrameTexture(int, int, int);
+    virtual bool LockFrameToTexture(int idx, int);
+    virtual bool RestoreFrameLock();
+    virtual void ShadowClearLockTexture(int idx, const tARGB& color);
+    virtual void AddProjectiveTexture(const t4Vector& pos, const t4Matrix& clipMat, const t4Matrix& projMat,
+                                      float intensity, int i);
+    virtual void ClearProjTextures();
+    int GetNumProjTextures() const;
+    char* GetProjTexInfo(unsigned int idx) const;
+    unsigned int CheckProjectiveTexturesHits(const t4Vector& boxMin, const t4Vector& boxMax);
+
+    // The draw state.
+    void SetVifCodeState(VifCodeState value);
+    void SetVUCodeInitType(int value) __asm__("cPS2GraphicsMan_SetVUCodeInitType");
+    void SetFixAlpha(int alpha, unsigned int context);
+    tARGB getConstantColour(tARGB v, int idx); // v unused
+    virtual void SetIrradiance(const tIrradianceInfo& src, bool);
+    virtual void* GetIrradiance();
+    virtual void SetLightMats(void*) __asm__("cPS2GraphicsMan_SetLightMats__FPv");
+    virtual void SetShinyBoarder(bool state);
+
+    // Drawing.
+    virtual void DrawSprite(const t4Vector& pos, const t2Vector& halfSize, const t2Vector& uv0, const t2Vector& uv1,
+                            const tARGB& colour);
+    virtual void DrawRotatedSprite(const t4Vector& pos, const t2Vector& halfSize, const t2Vector& uv0,
+                                   const t2Vector& uv1, const tARGB& colour, float rotationRads, int numPass);
     virtual void DrawString3D(cFont& font, float x, float y, const char* text, float sx, float sy, float su, float sv,
                               const tARGB& color, float z);
     virtual void DrawString3D1(cFont& font, float x, float y, const unsigned short* wideText, float sx, float sy,
                                float su, float sv, const tARGB& color, float z);
-    virtual cGridMesh* CreateGridMesh(int width, int height, int flags);
-    virtual void DrawCharShadowModel(const tMdfModelHeader* baseModel, const char* base, const tARGB& col);
-    virtual int AddTexture1(const char* pixels, const char* name, unsigned int width, unsigned int height,
-                            unsigned int mipmapCount, int texelFormat, int clutFormat, const char* clutData,
-                            int lockType, int copyMem, int bindId);
-    virtual void SetNewTextureData1(int texId, const char* pixels, unsigned int width, unsigned int height,
-                                    unsigned int mipCount, int texelFormat, int clutFormat, const char* clutData,
-                                    int copyData);
-    virtual void ShadowClearLockTexture(int idx, const tARGB& color);
-    virtual void SetShadowCharMatrices(const t4Matrix& mat, const t4Vector& sscale, const t4Vector& strans);
-    virtual int AddLockedFrameTexture(int, int, int);
-    virtual void AddProjectiveTexture(const t4Vector& pos, const t4Matrix& clipMat, const t4Matrix& projMat,
-                                      float intensity, int i);
-    virtual int ClipBoundBox(const t4vect& minp, const t4vect& maxp, const t4Matrix& mat);
-    t4Vector projectToScreen(t4Vector* point);
-    t4Vector transformByNetMatrix(t4Vector* point);
-    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
-    virtual void DrawFrame();
-    virtual void DrawRotatedSprite(const t4Vector& pos, const t2Vector& halfSize, const t2Vector& uv0,
-                                   const t2Vector& uv1, const tARGB& colour, float rotationRads, int numPass)
-        __asm__("cPS2GraphicsMan_DrawRotatedSprite");
-    virtual void DrawSprite(const t4Vector& pos, const t2Vector& halfSize, const t2Vector& uv0, const t2Vector& uv1,
-                            const tARGB& colour)
-        __asm__("cPS2GraphicsMan_DrawSprite");
-    virtual bool GetDTV() const __asm__("cPS2GraphicsMan_GetDTV__FPv");
-    virtual t4Matrix GetNetMatrix() __asm__("cPS2GraphicsMan_GetNetMatrix");
-    virtual t4Vector GetScreenCoord(const t4Vector& point) __asm__("cPS2GraphicsMan_GetScreenCoord");
-    virtual tARGB GetTexel(unsigned int textureId, float u, float v, int filter) __asm__("cPS2GraphicsMan_GetTexel");
-    virtual tRect GetViewportWindow() __asm__("cPS2GraphicsMan_GetViewportWindow");
-    virtual void Init() __asm__("cPS2GraphicsMan_Init");
-    virtual void RenderDynamicParticleEmitter1(const cDynamicColourEmitter* emitter);
+    virtual void RenderTriStrip(int numVerts, tBxVertex* src, int);
+    ulong* beginTriStripPacket(int n);
+    void endTriStripPacket();
     virtual void RenderIndexedTriList(int NumTris, int NumVerts, const unsigned char* Indices, const t3Vector* P,
                                       const t2Vector* UV, const tARGB* Color, const t3Vector& Offset);
     virtual void RenderLineStrip(int numverts, const tBxVertex* verts, int isstatic);
+    virtual void RenderSpline(const t4Matrix& BezMat, const tARGB& col, int n);
+    virtual void DrawSphere(t4Vector* pos, float* col, float radius, int segs);
+    virtual void RenderParticleEmitter(const tParticleEmitter& emitter);
+    virtual void RenderDynamicParticleEmitter(const cDynamicEmitter* obj);
+    virtual void RenderDynamicParticleEmitter1(const cDynamicColourEmitter* emitter);
+    virtual void RenderSnowBoxFlakes(const tSnowBoxData& obj);
+    virtual void RenderSnowBoxFluffs(const tSnowBoxData& obj);
+    virtual cGridMesh* CreateGridMesh(int width, int height, int flags);
+    virtual void GetMeshQuad(const tInstanceRecord* obj, int idx, t3Vector* pos, t2Vector* uv, tARGB* col);
     virtual void RenderModel(const tInstanceRecord* pInstance, const tMaterialBlockRecord* material,
                              const t4Matrix& BMat, float opacity, const t4Matrix* animmats, const t4Matrix* TexMat,
                              int flags)
         __asm__("cPS2GraphicsMan_RenderModel");
-    // cGraphicsMan's other RenderModel, unchanged: declared again because the override above hides it (g++ 2.95 has
-    // no member using-declarations).
+    // (Declared again: the one above hides it.)
     virtual void RenderModel(const tInstanceRecord* obj, const t4Matrix* animMats, const t4Matrix* texMat,
                              int renderFlags) __asm__("cGraphicsMan_RenderModel");
-    virtual void RenderParticleEmitter(const tParticleEmitter& emitter);
-    virtual void TakeScreenGrab(const tScreenGrabHandle& screenGrabHandle);
+
+    // Characters.
+    virtual void ResolveCharModel(tMdfModelHeader* baseInModel, char* base, int* tbl, int& count,
+                                  tMdfBlendedMatrix* slots, float* morphWeights);
+    virtual void InitCharModelPart(tMdfModelHeader*, int, tMdfBlendedMatrix*, const t4Matrix*);
+    virtual void GenerateBlendedMatrices(const t4Matrix* matlist, int* partBoneOffsets,
+                                         const tMdfBlendedMatrix* blendedMatrixTranslationTable, int n,
+                                         t4Matrix* blendedmatlist);
+    void SetBlendMatrices(const tMpfMatrixBlock* block, const t4Matrix* mats, ulong*& packet);
+    virtual void DrawCharModel(const tMdfModelHeader* mdfheader, const char* base, float, int shadow, int);
+    virtual void DrawCharShadowModel(const tMdfModelHeader* baseModel, const char* base, const tARGB& col);
+    virtual void SetShadowCharMatrices(const t4Matrix& mat, const t4Vector& sscale, const t4Vector& strans);
+
+    // Board trails and wakes.
+    virtual void RenderMultipleBoardTrails(BoardTrailInfoT* strips, int n);
+    void drawTrailRibbons(BoardTrailInfoT* strips, int n, int firstRing, int secondRing, int textured,
+                          float alphaScale, float alphaStep);
+    void drawTrailRibbonsOwnAlpha(BoardTrailInfoT* strips, int n, int firstRing, int secondRing, int textured);
+    void sendTrailRibbon(tBxVertex** rings, int start, int count, int firstRing, int secondRing, int textured,
+                         float alpha, float alphaStep);
+    virtual void RenderBoardWake(tBoardWakeVertex** verts, int numSegmentsWide, int startIndex, int numIndices,
+                                 int stripLength, float alphaMultiplier, float alphaDelta);
+    void sendWakeRibbon(tBxVertex** strips, int start, int ring, int count, int firstRow, int secondRow,
+                        float alphaStart, float dt);
+
+    // The full-screen effects (ps2glow.cpp, screentint.cpp).
+    virtual void UpdateFullScreenEffects(int view);
+    virtual void RenderFullScreenEffects(int i);
+    virtual void SetLensFXCallBack(void* callback, void* callbackArg);
+    void copyDepthFog(int idx);
+    void queueDepthFogPass(int idx, ulong** draws, ulong** uploads);
+    void writeImageUpload16x16(int x, int y, char** pp);
+    void writeZToFrameCopy(int idx, int texBase, int frameBase, int n, char** pp);
+    void writeFogBlend(int idx, char** pp);
+    void writeDepthFog(int idx, int texBlock, char** pp) __asm__("func_0036B158");      // (name ours)
+    void queueOffsetBlur(int tbp, int tw, int srcU, int srcV, int uw, int vh, int fbp, float intensity, int w,
+                         int height, int off, int passes, ulong** uploads);
+    void queueGreySubtract(int x, int w, int y, int grey, int alpha, ulong** uploads);
+    void queueTextureAdd(int tbp, int tw, int th, int fbp, int x, int y, int w, int height, int grey, int alpha,
+                         ulong** uploads);
+    void copyLightGlow(int idx);
+    void queueLightGlowPass(int idx, ulong** draws, ulong** uploads);
+    void copyScreenTint(int idx);
+    void queueScreenTintPass(int idx, ulong** draws, ulong** uploads);
+    void writeScreenTint(int idx, ulong** mark) __asm__("func_003905E8");      // (name ours)
+
     static int GS_Revision();
     static int GS_ID();
     static int GetCurrentField();
@@ -799,23 +699,133 @@ CHECK_OFFSET(cPS2GraphicsMan, unk_6D18, 0x6D18);
 CHECK_OFFSET(cPS2GraphicsMan, mViewportStack, 0x6D20);
 CHECK_SIZE(cPS2GraphicsMan, 0x75E0);
 
-// The graphics manager: GrMan holds what cSSXApp::init got from cGraphicsMan::construct() (On Tour: GrMan), and
-// the cGraphicsMan constructor stores itself in the class static (cGraphicsMan::TheGraphicsMan). Both point to the
-// one cPS2GraphicsMan.
+// The inline accessors (their out-of-line copies: render/all_in_one_render.cpp).
+inline void cPS2GraphicsMan::SetVifCodeState(VifCodeState value) { m_pCurrentDrawState->vifCodeState(value); }
+inline void cPS2GraphicsMan::SetFixAlpha(int alpha, unsigned int context)
+{
+    m_pCurrentDrawState->fixAlpha(alpha, context);
+}
+
+inline void cPS2GraphicsMan::updateNetMat()
+{
+    if (mMatricesValid == 0) {
+        computeMatrices();
+    }
+}
+
+// How far away a point is, 0 to 1023: the sort key of what must be drawn back to front.
+inline int cPS2GraphicsMan::CalcSortZ(const t4Vector& point)
+{
+    int64_t sortZ;
+    updateNetMat();
+#if EE_INLINE_ASM
+    __asm__ __volatile__(
+        "lqc2      $vf5, %1\n"
+        "lqc2      $vf10, %2\n"
+        "lqc2      $vf1, 0x0(%3)\n"
+        "lqc2      $vf2, 0x10(%3)\n"
+        "lqc2      $vf3, 0x20(%3)\n"
+        "lqc2      $vf4, 0x30(%3)\n"
+        "vmulax.xyzw ACC, $vf1, $vf10x\n"
+        "vmadday.xyzw ACC, $vf2, $vf10y\n"
+        "vmaddaz.xyzw ACC, $vf3, $vf10z\n"
+        "vmaddw.xyzw $vf11, $vf4, $vf10w\n"
+        "vmulw.w    $vf11, $vf11, $vf5w\n"
+        "vmaxx.w    $vf11, $vf11, $vf0x\n"
+        "vminix.w   $vf11, $vf11, $vf5x\n"
+        "vftoi0.xyzw $vf11, $vf11\n"
+        "vmtir      $vi1, $vf11w\n"
+        "cfc2.ni    %0, $vi1\n"
+        : "=&r"(sortZ)
+        : "m"(mSortZScale), "m"(point), "r"(&mNetMatrix)
+        : "memory");
+#else
+    t4Vector clipPoint = mNetMatrix * point;
+    float depth = MinOf(MaxOf(clipPoint.w * mSortZScale.w, 0.0f), mSortZScale.x);
+    sortZ = (int)depth & 0xFFFF;    // vmtir keeps the low 16 bits: VU0 integer registers are 16-bit
+#endif /* EE_INLINE_ASM */
+    return (int)sortZ;
+}
+
+// Sends a batch's matrices to the characters' program and lets it prepare them.
+inline void cPS2GraphicsMan::SetBlendMatrices(const tMpfMatrixBlock* block, const t4Matrix* mats, ulong*& packet)
+{
+    int count = block->mNumMatrices;
+    const int* ids = block->mMatrixIds;
+    ulong* out = packet;
+    out[0] = DMA_TAG(kDMATag_CNT, count * 4 + 2);
+    out[1] = 0;
+    out[2] = VIF_PAIR(0, VIF_CODE(kVIF_FLUSHE, 0, 0));
+    out[3] = VIF_PAIR(VIF_PACK_EVENLY, VIF_UNPACK_QUADS(count * 4, 0x11));
+    out += 4;
+    for (int i = 0; i < count; i++) {
+        Mat4CopyVolatile((t4Matrix*)out, &mats[ids[i]]);
+        out += 8;
+    }
+    out[0] = VIF_PAIR(VIF_CODE(kVIF_UNPACK | kVIF_UNPACK_S_32, 1, 0x3FF), count);
+    out[1] = VIF_PAIR(VIF_MSCAL(D_80), VIF_MSCAL(D_70));
+    out += 2;
+    packet = out;
+}
+
+// Which sides of the view a point on the screen is off, a bit for each; 0: it is in view. (z and w are larger nearer.)
+inline int cPS2GraphicsMan::projOutCode(const t4Vector& point)
+{
+    int code = 0;
+    if (point.x < mClipMin.x) {
+        code |= kClip_Left;
+    }
+    if (mClipMax.x < point.x) {
+        code |= kClip_Right;
+    }
+    if (point.y < mClipMin.y) {
+        code |= kClip_Top;
+    }
+    if (mClipMax.y < point.y) {
+        code |= kClip_Bottom;
+    }
+    if (point.w < 0.0f) {
+        code ^= kClip_Behind;
+    } else {
+        if (point.z > mClipMin.z) {
+            code |= kClip_Near;
+        }
+        if (point.z < mClipMax.z) {
+            code |= kClip_Far;
+        }
+    }
+    return code;
+}
+
+// Submits a packet, to be drawn with the current draw state, view and scissor. @p more: right after the packet before
+// it, whatever the sorting does. A full list drops it.
+inline void cPS2GraphicsMan::AddDMAToWorld(ulong* start, ulong* end, bool more)
+{
+    sDrawState* state = m_pCurrentDrawState;
+    cPS2DeferManager* deferMan = mpDeferMan;
+    if (deferMan->mNumSubmitDMA < cPS2DeferManager::kMaxSubmitDMA) {
+        state->viewPort(deferMan->mActivePortIndex);
+        int viewIndex = deferMan->mActiveViewIndex;
+        // Its place, seen past the cache. (An integer sum: indexing the array swaps the operands.)
+        int offset = deferMan->mNumSubmitDMA++ * sizeof(tDeferSubmit);
+        tDeferSubmit* submit = (tDeferSubmit*)(offset + (int)UNCACHED(deferMan->mSubmits));
+        submit->mDrawState = *state;
+        submit->mPacket = start;
+        submit->mTail = end;
+        submit->mViewIndex = viewIndex;
+        submit->mContinuation = more;
+    }
+}
+
+// The one renderer, twice: as the game keeps it, and as cGraphicsMan's constructor does.
 extern cPS2GraphicsMan* GrMan;
 extern cPS2GraphicsMan* cGraphicsMan_TheGraphicsMan;
 
 extern void* cPS2GraphicsMan_vtbl[];
-extern void* SPRMan;
 
 extern "C" int morton_spreadByte(int value);
 extern "C" void func_0036A428(void* self, void* mat, int idx);
-extern "C" void gs_uploadImage(void* self, int src, int dbp, int w, int height, int dbw, int psm, int dsax, int dsay);
-extern "C" void lineStripPacket_addVertex(sPartGsCtx* ctx, sPartGsVtx* vtx, sPartGsPos* pos);
-extern "C" void lineStripPacket_beginStrip(sPartGsCtx* ctx, sPartGsVtx* stripVertex, sPartGsPos* pos);
-extern "C" void lineStripPacket_closeStrip(void* self);
 extern "C" void* cPS2GraphicsMan_cPS2GraphicsMan(cPS2GraphicsMan* self);
-extern "C" void* lineStripPacket_open(void* self, unsigned int* src);
 void cPS2GraphicsMan__cPS2GraphicsMan(void* vself, int flags) __asm__("cPS2GraphicsMan__cPS2GraphicsMan__FPv");
 
 #endif /* RENDER_PS2GRAPHICSMAN_H */

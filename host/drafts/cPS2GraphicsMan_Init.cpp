@@ -101,10 +101,12 @@ extern "C" void cPS2GraphicsMan_Init(cPS2GraphicsMan* self)
 
     self->mpVifBuffRaw = new ("VifBuff", 0, 0) char[0x199940];
     self->mBuildIndex = 0;
-    self->mVifCursor = self->mVifHalfStart = self->mVifBuffBase = ((unsigned int)self->mpVifBuffRaw + 0x7F) & ~0x7F;
+    self->mVifBuffBase = ((unsigned int)self->mpVifBuffRaw + 0x7F) & ~0x7F;
+    self->mVifCursor = self->mVifHalfStart = (ulong*)self->mVifBuffBase;
     self->mpGifBuffRaw = new ("GifBuff", 0, 0) char[0x4CC40];
     self->mGifBuildIndex = 0;
-    self->mGifCursor = self->mGifHalfStart = self->mGifBuffBase = ((unsigned int)self->mpGifBuffRaw + 0x7F) & ~0x7F;
+    self->mGifBuffBase = ((unsigned int)self->mpGifBuffRaw + 0x7F) & ~0x7F;
+    self->mGifCursor = self->mGifHalfStart = (ulong*)self->mGifBuffBase;
     self->SetLensFXCallBack(0, 0);
 
     *(volatile unsigned int*)0x1000E010 = 0xA006;

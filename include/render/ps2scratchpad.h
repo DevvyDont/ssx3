@@ -20,11 +20,12 @@
 // the global object; [U] how retail code uses the member. Members without an EA name are marked "name ours" or keep
 // unk_ names.
 
+#include "common.h"
 #include "layout.h"
 
 struct cPS2ScratchPad {
     // The block layouts cPS2ScratchPad::setLayout sets up (names ours, after what it does: block count x block size in quadwords).
-    // [U] cPS2ScratchPad::setLayout; cPS2DeferManager_buildDmaChains (render/bxps2deferman) switches to kLayout_2x256
+    // [U] cPS2ScratchPad::setLayout; cPS2DeferManager::buildDmaChains (render/bxps2deferman) switches to kLayout_2x256
     // and back.
     enum eLayout {
         kLayout_1x1024 = 1, kLayout_2x512 = 2, kLayout_2x448 = 3, kLayout_2x384 = 4, kLayout_2x256 = 5,
@@ -42,20 +43,23 @@ struct cPS2ScratchPad {
                                     //      (0x400 .. 0x100); cPS2ScratchPad::claimBuffer's default size
     char* mBlockAddr[3];            // 0x14 [P] "mBlockAddr[mDMABlock] != NULL"; [U] cPS2ScratchPad::setLayout: 0x70000000 +
                                     //      i * mBlockSize * 16; cPS2ScratchPad::claimBuffer returns one
-    unsigned int mBlockMainAddr[3]; // 0x20 (name ours) [U] cPS2ScratchPad::claimBuffer: the main-memory address of each open
+    char* mBlockMainAddr[3];        // 0x20 (name ours) [U] claimBuffer: the main-memory address of each open
                                     //      block; cPS2ScratchPad::flushBuffer DMAs the block there
     int mBlockQwc[3];               // 0x2C (name ours) [U] cPS2ScratchPad::claimBuffer: each open block's size in
                                     //      quadwords; cPS2ScratchPad::flushCurrentBuffer flushes with it
 
-    // Methods bound to their retail symbols by asm labels.
     void setLayout(int mode);
-    int claimBuffer(unsigned int addr, int size, int flags);
-    int claimAndLoadBuffer(unsigned int addr, int size, int flags);
-    unsigned int flushCurrentBuffer(int flags);
-    unsigned int flushBuffer(int size, int flags);
-    unsigned int flushBufferTo(char* end, int flags);
+    int GetMaxBlockSize() const { return mBlockSize << 4; }     // [P] a block in bytes
+    // Opens the next block, to be written and then sent to @p addr. @p size in bytes, -1 the whole block. The flags are
+    // the DMA's: 4 waits for the channel before, 2 for the transfer after.
+    ulong* claimBuffer(const void* addr, int size, int flags);
+    void* claimAndLoadBuffer(const void* addr, int size, int flags);    // and fetches @p addr's data into it
+    // Sends the block being filled to its place in memory, and returns where its data ends there.
+    ulong* flushCurrentBuffer(int flags);
+    ulong* flushBuffer(int size, int flags);
+    ulong* flushBufferTo(const void* end, int flags);
     void advanceBuffer();
-    unsigned int mapToMainAddress(char* end);
+    ulong* mapToMainAddress(const void* end);
 
     static char* freeSpace __asm__("cPS2ScratchPad_freeSpace");
 };
@@ -69,5 +73,13 @@ CHECK_OFFSET(cPS2ScratchPad, mBlockAddr, 0x14);
 CHECK_OFFSET(cPS2ScratchPad, mBlockMainAddr, 0x20);
 CHECK_OFFSET(cPS2ScratchPad, mBlockQwc, 0x2C);
 CHECK_SIZE(cPS2ScratchPad, 0x38);
+
+extern cPS2ScratchPad* SPRMan;
+
+// The scratchpad behind the blocks (cPS2ScratchPad::freeSpace), loaded from memory or stored to it.
+extern "C" void dma_copyFromScratchpad(const void* sadr, void* madr, int qwc, int flags);
+extern "C" void dma_copyToScratchpad(const void* madr, void* sadr, int qwc, int flags);
+extern "C" void* scratchpad_loadSpareArea(const void* from, int size, int flags);
+extern "C" void scratchpad_storeSpareArea(void* to, int size, int flags);
 
 #endif /* RENDER_PS2SCRATCHPAD_H */

@@ -15,9 +15,6 @@
 INCLUDE_ASM("render/ps2scratchpad", setLayout__14cPS2ScratchPadi);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-// PORT: the unit declares cPS2ScratchPad_freeSpace as int further down; bind a pointer view by asm label
-extern char* cPS2ScratchPad_freeSpace_F300 __asm__("cPS2ScratchPad_freeSpace");
-
 
 /**
  * Splits the scratchpad into the buffers of the DMA ring for @p mode.
@@ -29,7 +26,7 @@ extern char* cPS2ScratchPad_freeSpace_F300 __asm__("cPS2ScratchPad_freeSpace");
  * +4, next buffer +8, current buffer +0xC, default size in qwords +0x10, scratchpad buffers +0x14[3], main-memory
  * addresses +0x20[3], sizes +0x2C[3].
  *
- * Callers: __sti__all_in_one_render_cpp and cPS2DeferManager_buildDmaChains.
+ * Callers: __sti__all_in_one_render_cpp and cPS2DeferManager::buildDmaChains.
  *
  * @param mode  the layout, cPS2ScratchPad::eLayout
  */
@@ -68,14 +65,14 @@ void cPS2ScratchPad::setLayout(int mode)
     }
     for (i = 0; i < mNumBlocks; i++) {
         mBlockAddr[i] = (char*)0x70000000 + mBlockSize * i * 16;
-        ((int*)&mBlockMainAddr[0])[i] = 0;
+        mBlockMainAddr[i] = 0;
         mBlockQwc[i] = 0;
     }
     int total = mBlockSize * mNumBlocks;
     if (total < 0x400) {
-        cPS2ScratchPad_freeSpace_F300 = (char*)0x70000000 + total * 16;
+        freeSpace = (char*)0x70000000 + total * 16;
     } else {
-        cPS2ScratchPad_freeSpace_F300 = 0;
+        freeSpace = 0;
     }
     dma_waitFromScratchpadIdle();
     dma_waitToScratchpadIdle();
@@ -83,20 +80,8 @@ void cPS2ScratchPad::setLayout(int mode)
 #endif
 
 //100%
-INCLUDE_ASM("render/ps2scratchpad", claimBuffer__14cPS2ScratchPadUiii);
+INCLUDE_ASM("render/ps2scratchpad", claimBuffer__14cPS2ScratchPadPCvii);
 #ifdef SKIP_ASM
-struct sLightRing {
-    int field_0x0;
-    int count;        // 0x4
-    int next;         // 0x8
-    int field_0xC;
-    int defSize;      // 0x10
-    int result[3];    // 0x14
-    unsigned int addr[3]; // 0x20
-    int size[3];      // 0x2C
-};
-
-
 /**
  * Claims the ring's next scratchpad buffer for data that will go to main-memory address @p addr.
  *
@@ -108,27 +93,26 @@ struct sLightRing {
  * @param flags  4: wait for the fromSPR channel first
  * @return the scratchpad address of the claimed buffer
  */
-int cPS2ScratchPad::claimBuffer(unsigned int addr, int size, int flags)
+ulong* cPS2ScratchPad::claimBuffer(const void* addr, int size, int flags)
 {
-    sLightRing* ring = (sLightRing*)this;
     if (flags & 4) {
         dma_waitFromScratchpadIdle();
     }
     if (size < 0) {
-        size = ring->defSize;
+        size = mBlockSize;
     } else {
         size >>= 4;
     }
-    int i = ring->next++;
-    ring->next %= ring->count;
-    ring->addr[i] = addr;
-    ring->size[i] = size;
-    return ring->result[i];
+    int block = mClaimBlock++;
+    mClaimBlock %= mNumBlocks;
+    mBlockMainAddr[block] = (char*)addr;
+    mBlockQwc[block] = size;
+    return (ulong*)mBlockAddr[block];
 }
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("render/ps2scratchpad", claimAndLoadBuffer__14cPS2ScratchPadUiii);
+INCLUDE_ASM("render/ps2scratchpad", claimAndLoadBuffer__14cPS2ScratchPadPCvii);
 #ifdef SKIP_ASM
 /**
  * Claims the ring's next scratchpad buffer (cPS2ScratchPad::claimBuffer) and fills it from @p addr by toSPR DMA.
@@ -140,9 +124,9 @@ INCLUDE_ASM("render/ps2scratchpad", claimAndLoadBuffer__14cPS2ScratchPadUiii);
  * @param flags  dma_copyToScratchpad's wait flags
  * @return the scratchpad address of the claimed buffer
  */
-int cPS2ScratchPad::claimAndLoadBuffer(unsigned int addr, int size, int flags)
+void* cPS2ScratchPad::claimAndLoadBuffer(const void* addr, int size, int flags)
 {
-    int slot = claimBuffer(addr, size, 0);
+    void* slot = claimBuffer(addr, size, 0);
     dma_copyToScratchpad(addr, slot, size >> 4, flags);
     return slot;
 }
@@ -157,7 +141,7 @@ INCLUDE_ASM("render/ps2scratchpad", flushCurrentBuffer__14cPS2ScratchPadi);
  * @param flags  cPS2ScratchPad::flushBuffer's wait flags
  * @return cPS2ScratchPad::flushBuffer's result: the main-memory address after the copied data
  */
-unsigned int cPS2ScratchPad::flushCurrentBuffer(int flags)
+ulong* cPS2ScratchPad::flushCurrentBuffer(int flags)
 {
     return flushBuffer(mBlockQwc[mDMABlock] << 4, flags);
 }
@@ -180,15 +164,15 @@ extern "C" void advanceBuffer__14cPS2ScratchPad(cPS2ScratchPad* self);
  * @param flags  dma_copyFromScratchpad's wait flags
  * @return the main-memory address just past the copied data
  */
-unsigned int cPS2ScratchPad::flushBuffer(int size, int flags)
+ulong* cPS2ScratchPad::flushBuffer(int size, int flags)
 {
     if (size == 0) {
         if (flags & 6) {
             dma_waitFromScratchpadIdle();
         }
-        unsigned int retAddr = mBlockMainAddr[mDMABlock];
+        ulong* end = (ulong*)mBlockMainAddr[mDMABlock];
         advanceBuffer();
-        return retAddr;
+        return end;
     }
     size >>= 4;
     // PORT: EE sync (memory barrier before kicking the DMA)
@@ -197,16 +181,16 @@ unsigned int cPS2ScratchPad::flushBuffer(int size, int flags)
 #else
     PlatSyncMemory();
 #endif /* EE_INLINE_ASM */
-    dma_copyFromScratchpad((int)mBlockAddr[mDMABlock], mBlockMainAddr[mDMABlock], size, flags);
+    dma_copyFromScratchpad(mBlockAddr[mDMABlock], mBlockMainAddr[mDMABlock], size, flags);
     int cur = mDMABlock;
-    unsigned int retAddr = mBlockMainAddr[cur] + (size << 4);
+    ulong* end = (ulong*)(mBlockMainAddr[cur] + (size << 4));
     mDMABlock = (cur + 1) % mNumBlocks;
-    return retAddr;
+    return end;
 }
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("render/ps2scratchpad", flushBufferTo__14cPS2ScratchPadPci);
+INCLUDE_ASM("render/ps2scratchpad", flushBufferTo__14cPS2ScratchPadPCvi);
 #ifdef SKIP_ASM
 /**
  * Flushes the ring's current buffer up to @p end, rounded up to 16 bytes, through flushBuffer.
@@ -218,10 +202,10 @@ INCLUDE_ASM("render/ps2scratchpad", flushBufferTo__14cPS2ScratchPadPci);
  * @param flags  flushBuffer's wait flags
  * @return the main-memory address after the flushed data
  */
-unsigned int cPS2ScratchPad::flushBufferTo(char* end, int flags)
+ulong* cPS2ScratchPad::flushBufferTo(const void* end, int flags)
 {
     char* base = mBlockAddr[mDMABlock];
-    int size = end - base;
+    int size = (char*)end - base;
     return flushBuffer(size + (-size & 0xF), flags);
 }
 #endif
@@ -239,7 +223,7 @@ void cPS2ScratchPad::advanceBuffer()
 #endif
 
 //100%
-INCLUDE_ASM("render/ps2scratchpad", mapToMainAddress__14cPS2ScratchPadPc);
+INCLUDE_ASM("render/ps2scratchpad", mapToMainAddress__14cPS2ScratchPadPCv);
 #ifdef SKIP_ASM
 /**
  * Maps a scratchpad write pointer in the current buffer to the main-memory address it will be copied to.
@@ -247,19 +231,17 @@ INCLUDE_ASM("render/ps2scratchpad", mapToMainAddress__14cPS2ScratchPadPc);
  * @param end  a scratchpad address inside the current buffer
  * @return the buffer's main-memory address plus the offset of @p end rounded up to 16 bytes
  */
-unsigned int cPS2ScratchPad::mapToMainAddress(char* end)
+ulong* cPS2ScratchPad::mapToMainAddress(const void* end)
 {
     int cur = mDMABlock;
-    int size = end - mBlockAddr[cur];
-    return mBlockMainAddr[cur] + (((size + (-size & 0xF)) >> 4) << 4);
+    int size = (char*)end - mBlockAddr[cur];
+    return (ulong*)(mBlockMainAddr[cur] + (((size + (-size & 0xF)) >> 4) << 4));
 }
 #endif
 
 //100%
 INCLUDE_ASM("render/ps2scratchpad", scratchpad_loadSpareArea);
 #ifdef SKIP_ASM
-extern int cPS2ScratchPad_freeSpace;
-
 /**
  * Copies @p size bytes from main memory into the spare scratchpad area cPS2ScratchPad_freeSpace by toSPR DMA.
  *
@@ -270,10 +252,10 @@ extern int cPS2ScratchPad_freeSpace;
  * @param flags  dma_copyToScratchpad's wait flags
  * @return cPS2ScratchPad_freeSpace
  */
-extern "C" int scratchpad_loadSpareArea(unsigned int madr, int size, int flags)
+extern "C" void* scratchpad_loadSpareArea(const void* madr, int size, int flags)
 {
-    dma_copyToScratchpad(madr, cPS2ScratchPad_freeSpace, size >> 4, flags);
-    return cPS2ScratchPad_freeSpace;
+    dma_copyToScratchpad(madr, cPS2ScratchPad::freeSpace, size >> 4, flags);
+    return cPS2ScratchPad::freeSpace;
 }
 #endif
 
@@ -289,9 +271,9 @@ INCLUDE_ASM("render/ps2scratchpad", scratchpad_storeSpareArea);
  * @param size  the byte count
  * @param flags  dma_copyFromScratchpad's wait flags
  */
-extern "C" void scratchpad_storeSpareArea(unsigned int madr, int size, int flags)
+extern "C" void scratchpad_storeSpareArea(void* madr, int size, int flags)
 {
-    dma_copyFromScratchpad(cPS2ScratchPad_freeSpace, madr, size >> 4, flags);
+    dma_copyFromScratchpad(cPS2ScratchPad::freeSpace, madr, size >> 4, flags);
 }
 #endif
 

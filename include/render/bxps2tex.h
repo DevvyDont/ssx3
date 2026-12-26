@@ -41,6 +41,7 @@
 #include "common.h"
 #include "layout.h"
 
+struct tARGB;
 struct sRailModE40;
 struct sRailNodeMan;
 
@@ -199,12 +200,12 @@ struct cTextureMan {
     void unlockTexture(int i);
     void appendFixedPacketRef(ulong** pkt);
     void buildPixelUpload(int idx, ulong** dma, ulong** gif);
-    void ensureContextTextures(int context1Tex, int context2Tex, int evictLevel, ulong** pp, void** gifOut);
+    void ensureContextTextures(int context1Tex, int context2Tex, int evictLevel, ulong** pp, ulong** gifOut);
     void selectContextTexture(int idx, int slot, ulong** dma);
     void dropVramCopy(int idx);
     void resetBoundTextures();
     void LockFrameToTexture(int idx, ulong** pp);
-    void ShadowClearLockTexture(int idx, float* color, ulong** pp);
+    void ShadowClearLockTexture(int idx, const tARGB& color, ulong** pp);
     void buildClutUpload(int idx, ulong** dma, ulong** gif);
     void setTextureFilter(int idx, int mmin, int mmag, int lodL, int k);
     void setTextureFunction(int idx, int tfx);

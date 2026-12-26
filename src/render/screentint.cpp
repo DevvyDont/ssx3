@@ -36,26 +36,22 @@ void cPS2GraphicsMan::copyScreenTint(int idx)
 #endif
 
 //100%
-INCLUDE_ASM("render/screentint", queueScreenTintPass__15cPS2GraphicsManiPvPi);
+INCLUDE_ASM("render/screentint", queueScreenTintPass__15cPS2GraphicsManiPPUlT2);
 #ifdef SKIP_ASM
-// PORT: cPS2ScratchPad::flushBufferTo is declared void in this unit, but it returns its tail call's
-// value and this caller uses it; bind an int-returning view to the same symbol.
-extern "C" int cPS2ScratchPad_flushBufferTo_r(void* self, int end, int arg) __asm__("flushBufferTo__14cPS2ScratchPadPci");
-
 /**
  * Queues the screen-tint full-screen pass for view @p idx on the scratchpad DMA ring.
  *
  * Returns at once unless cScreenTint::m_Enable; refreshes the entry first (cPS2GraphicsMan::copyScreenTint) when
  * cScreenTint::m_OverrideWP is set, and skips the neutral setting colour (1, 1, 1) with fill (0, 0, 0). Otherwise it
  * claims a buffer (cPS2ScratchPad::claimBuffer), lets writeScreenTint write the pass, flushes it
- * (cPS2ScratchPad::flushBufferTo, result into *@p addr) and calls
- * cTextureMan::appendFixedPacketRef(mTexMan, @p pkt). Caller: cPS2DeferManager_buildDmaChains.
+ * (cPS2ScratchPad::flushBufferTo, result into *@p uploads) and calls
+ * cTextureMan::appendFixedPacketRef(mTexMan, @p draws). Caller: cPS2DeferManager::buildDmaChains.
  *
  * @param idx  the view index
- * @param pkt  passed to cTextureMan::appendFixedPacketRef
- * @param addr  in/out: the DMA ring's current main-memory address
+ * @param draws  passed to cTextureMan::appendFixedPacketRef
+ * @param uploads  in/out: the DMA ring's current main-memory address
  */
-void cPS2GraphicsMan::queueScreenTintPass(int idx, void* pkt, int* addr)
+void cPS2GraphicsMan::queueScreenTintPass(int idx, ulong** draws, ulong** uploads)
 {
     if (cScreenTint::m_Enable == 0) {
         return;
@@ -67,11 +63,11 @@ void cPS2GraphicsMan::queueScreenTintPass(int idx, void* pkt, int* addr)
     if (tint[0] == 1.0f && tint[1] == 1.0f && tint[2] == 1.0f && tint[3] == 0.0f && tint[4] == 0.0f && tint[5] == 0.0f) {
         return;
     }
-    cPS2ScratchPad* ring = (cPS2ScratchPad*)SPRMan;
-    int mark = ring->claimBuffer(*addr, -1, 0);
-    writeScreenTint(idx, &mark);
-    *addr = cPS2ScratchPad_flushBufferTo_r(ring, mark, 4);
-    mTexMan->appendFixedPacketRef((ulong**)pkt);
+    cPS2ScratchPad* spr = SPRMan;
+    ulong* packet = spr->claimBuffer(*uploads, -1, 0);
+    writeScreenTint(idx, &packet);
+    *uploads = spr->flushBufferTo(packet, 4);
+    mTexMan->appendFixedPacketRef(draws);
 }
 #endif
 
@@ -91,14 +87,14 @@ INCLUDE_ASM("render/screentint", func_003905E8);
  * @param idx  the view index
  * @param mark  in/out: the packet write pointer
  */
-void cPS2GraphicsMan::writeScreenTint(int idx, int* mark)
+void cPS2GraphicsMan::writeScreenTint(int idx, ulong** mark)
 {
     float* tint = mScreenTint[idx];
-    int x = mViewScissor[idx][0];
-    int y = mViewScissor[idx][1];
+    int x = mViewScissor[idx].x;
+    int y = mViewScissor[idx].y;
     int sx, u;                  // a strip's left edge on the screen, and in the texture
-    int w = mViewScissor[idx][2];
-    int height = mViewScissor[idx][3];
+    int w = mViewScissor[idx].w;
+    int height = mViewScissor[idx].h;
     int fbp = mCurrentFrameBufferPage;
     int zbp = mCurrentZBufferPage;
     int fillR = (int)(tint[3] * 127.5f);
@@ -113,7 +109,7 @@ void cPS2GraphicsMan::writeScreenTint(int idx, int* mark)
     if (fillR > 0 || fillG > 0 || fillB > 0) {
         hasFill = 1;
     }
-    ulong* packet = (ulong*)*mark;
+    ulong* packet = *mark;
     packet += 2;
     // The register writes of each pass (A+D).
     int tintWrites = cols * 4 + 10;
@@ -173,8 +169,8 @@ void cPS2GraphicsMan::writeScreenTint(int idx, int* mark)
             u += 32;
         }
     }
-    *(ulong*)*mark = ((packet - (ulong*)*mark) / 2 - 1) | 0x10000000;
-    ((ulong*)*mark)[1] = 0;
+    **mark = ((packet - *mark) / 2 - 1) | 0x10000000;
+    (*mark)[1] = 0;
     packet[0] = 0x10000004;
     packet[1] = 0;
     packet[2] = ((ulong)0x10000000 << 32) | 0x8003;
@@ -187,12 +183,12 @@ void cPS2GraphicsMan::writeScreenTint(int idx, int* mark)
     int offY2 = ((0x1000 - GetScreenHeight()) >> 1) << 4;
     packet[6] = offX2 | ((ulong)offY2 << 32);
     packet[7] = 0x18;
-    packet[8] = (ulong)mScissor[0]
-                | ((ulong)(mScissor[0] + (mScissor[2] - 1)) << 16) | ((ulong)mScissor[1] << 32)
-                | ((ulong)(mScissor[1] + (mScissor[3] - 1)) << 48);
+    packet[8] = (ulong)mScissor.x
+                | ((ulong)(mScissor.x + (mScissor.w - 1)) << 16) | ((ulong)mScissor.y << 32)
+                | ((ulong)(mScissor.y + (mScissor.h - 1)) << 48);
     packet[9] = 0x40;
     packet += 10;
-    *mark = (int)packet;
+    *mark = packet;
 }
 #endif
 

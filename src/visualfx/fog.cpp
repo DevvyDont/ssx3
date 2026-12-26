@@ -6,6 +6,7 @@
 #include "visualfx/fog.h"
 #include "render/ps2graphicsman.h"
 #include "render/ps2scratchpad.h"
+#include "bx/floatbits.h"
 #include "bx/memory.h"
 #include "libc.h"
 
@@ -273,13 +274,7 @@ struct sObj_C190 {
 };
 
 
-struct sKey_C190 {
-    int idx;
-    int depth;
-};
-
 extern sCtx_C190* D_C190 __asm__("cGraphicsMan_TheGraphicsMan");
-extern sKey_C190 cFogParticleMan_mSortKey_C190[] __asm__("cFogParticleMan_mSortKey");
 extern "C" void computeMatrices__15cPS2GraphicsMan(void* self);
 
 static inline t3Vector operator*(const t3Vector& a, float s)
@@ -446,8 +441,8 @@ void cPS2FogParticleMan::addFogInstance(tParticleInstanceRecord* const* instance
                         if (alpha != 0.0f) {
                             viewPos.w = 1.0f / viewPos.w;
                             unsigned short id = miNumSphere;
-                            cFogParticleMan_mSortKey_C190[id].idx = id;
-                            cFogParticleMan_mSortKey_C190[id].depth = depth;
+                            mSortKey[id].mIdx = id;
+                            mSortKey[id].miZ = depth;
                             viewPos.x *= viewPos.w;
                             viewPos.y *= viewPos.w;
                             float spriteSize = vertex->size * viewPos.w;
@@ -476,129 +471,63 @@ void cPS2FogParticleMan::addFogInstance(tParticleInstanceRecord* const* instance
 INCLUDE_ASM("visualfx/fog", platformrender__18cPS2FogParticleMan);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-struct sDma_C7B0 {
-    char pad[0x10];
-    int size : 28;
-};
-struct sEnt_C7B0 {
-    sDrawState rs;
-    unsigned int buf;
-    unsigned int next;
-    short key;
-    short flag;
-    char pad_0x20[0x60];
-};
-struct sRing_C7B0 {
-    int count;
-    char pad_0x4[0x7C];
-    sEnt_C7B0 ents[1];
-};
-struct sGfx_C7B0 {
-    char pad_0x0[0xE84];
-    sDrawState* top;
-    char pad_0xE88[0x18F0 - 0xE88];
-    sRing_C7B0* ring;
-    char pad_0x18F4[0x5A00 - 0x18F4];
-    unsigned int bufAddr;
-};
-struct sSort_C7B0 { int idx; int key; };
-
-// PORT: asm-label aliases; these globals and calls are declared with other types elsewhere.
-// GS packet words are 64-bit `unsigned long`, and uncached (0x30000000) pointers are held in int.
-extern sDma_C7B0* SPRMan_C7B0 __asm__("SPRMan");
-extern sGfx_C7B0* cGraphicsMan_TheGraphicsMan_C7B0 __asm__("cGraphicsMan_TheGraphicsMan");
-extern "C" ulong* cPS2ScratchPad_claimBuffer_C7B0(sDma_C7B0* dma, unsigned int buf, int a2, int a3)
-    __asm__("claimBuffer__14cPS2ScratchPadUiii");
-
-static inline int FBits_C7B0(float f) { return *(int*)&f; }
-
-/**
- * Draws the queued fog sprites as GS sprite primitives, far to near, in DMA chunks.
- *
- * Called through slot 3 of the cPS2FogParticleMan vtable (cPS2FogParticleMan_vtbl) by cFogParticleMan::render after it has sorted the
- * sort keys in cFogParticleMan::mSortKey. Each chunk holds at most (SPRMan buffer size - 4) * 2 / 5 - 1 sprites. For a
- * chunk it opens a packet at the graphics manager's current buffer address (+0x5A00) with cPS2ScratchPad::claimBuffer,
- * writes a DMA cnt tag, a VIF DIRECT code, a GIF tag that sets PRIM to 0x56 (textured, alpha-blended sprite) and a
- * REGLIST GIF tag of 5 registers (ST, RGBAQ, XYZ2, ST, XYZ2) looped once per sprite, then five words per sprite taken
- * in mSortKey order from mSprites: ST (0,0) and (1,1) scaled by the sprite's mTopLeft.w (its 1/w, also the Q of
- * RGBAQ), the colour from mColour (alpha in mColour[0]), and the two corners from mTopLeft and mBottomRight with z
- * scaled by 1/w. An odd sprite count gets one zero filler word.
- *
- * cPS2ScratchPad::flushBufferTo closes the packet; when the graphics manager's render ring (+0x18F0) holds fewer than 2600 entries a
- * new 128-byte entry is appended (written through the uncached 0x30000000 alias) with a copy of the top render state
- * (+0xE84, its low 5 bits of word 2 replaced from ring +0x69CC4), the packet start and end and the sort key at ring
- * +0x69CC0. The buffer address then moves to the end + 0x10. Does nothing when miNumSphere is 0 or less.
- *
- */
+// Draws the sprites render() has sorted, far to near, in packets of what a scratchpad block holds.
 void cPS2FogParticleMan::platformrender()
 {
     int left = miNumSphere;
     int start = 0;
-    int max = (SPRMan_C7B0->size - 4) * 2 / 5 - 1;
-    sGfx_C7B0* graphicsMan = cGraphicsMan_TheGraphicsMan_C7B0;
+    int max = ((SPRMan->GetMaxBlockSize() >> 4) - 4) * 2 / 5 - 1;      // five doublewords a sprite
+    cPS2GraphicsMan* gfx = cGraphicsMan_TheGraphicsMan;
     if (left <= 0) return;
     float one = 1.0f;
     do {
         int n = max;
-        unsigned int buf = graphicsMan->bufAddr;
+        ulong* packetStart = gfx->mVifCursor;
         if (left < n) n = left;
-        ulong* packet = cPS2ScratchPad_claimBuffer_C7B0(SPRMan_C7B0, buf, -1, 0);
-        int oddCount;
-        int qwc;
-        float st0[2];
-        float st1[2];
-        st0[0] = 0.0f;
-        st0[1] = 0.0f;
-        st1[0] = one;
-        st1[1] = one;
+        ulong* packet = SPRMan->claimBuffer(packetStart, -1, 0);
+        int odd;
+        int quads;
+        t2Vector uv0;
+        t2Vector uv1;
+        uv0.x = 0.0f;
+        uv0.y = 0.0f;
+        uv1.x = one;
+        uv1.y = one;
         if ((n & 1) == 0) {
-            oddCount = 0;
-            qwc = (n * 5 >> 1) + 3;
+            odd = 0;
+            quads = (n * 5 >> 1) + 3;
         } else {
-            oddCount = 1;
-            qwc = (n * 5 >> 1) + 4;
+            odd = 1;
+            quads = (n * 5 >> 1) + 4;
         }
-        packet[0] = (qwc + 1) | 0x10000000;
+        packet[0] = DMA_TAG(kDMATag_CNT, quads + 1);
         packet[1] = 0;
         packet[2] = 0;
-        packet[3] = (ulong)(qwc | 0x50000000) << 32;
-        packet[4] = ((ulong)0x14000000 << 32) | 0x8001;
-        packet[5] = 0;
-        packet[6] = 86;
+        packet[3] = VIF_PAIR(0, VIF_DIRECT(quads));
+        packet[4] = GIF_TAG(1, 1, 0, 0, kGIF_REGLIST, 1);
+        packet[5] = kGIF_PRIM;
+        packet[6] = 0x56;       // sprites, textured and blended
         packet[7] = 0;
-        packet[8] = (n | 0x8000) | ((ulong)43008 << 47);
-        packet[9] = 0x52512;
+        packet[8] = GIF_TAG(n, 1, 0, 0, kGIF_REGLIST, 5);
+        packet[9] = 0x52512;    // ST RGBAQ XYZ2, ST XYZ2
         int rest = left - n;
         packet += 10;
         for (int i = start; i < start + n; i++) {
-            tFogSprite* fogSprite = &((&mSprites[0]))[((sSort_C7B0*)cFogParticleMan::mSortKey)[i].idx];
-            float invW = fogSprite->mTopLeft.w;
-            packet[0] = FBits_C7B0(st0[0] * invW) | ((ulong)FBits_C7B0(st0[1] * invW) << 32);
-            packet[1] = (int)fogSprite->mColour[1] | ((ulong)(int)fogSprite->mColour[2] << 8) |
-                        ((ulong)(int)fogSprite->mColour[3] << 16) | ((ulong)(int)fogSprite->mColour[0] << 24) |
-                        ((ulong)FBits_C7B0(invW) << 32);
-            packet[2] = (int)fogSprite->mTopLeft.x | ((ulong)(int)fogSprite->mTopLeft.y << 16) |
-                        ((ulong)(int)(fogSprite->mTopLeft.z * invW) << 32);
-            packet[3] = FBits_C7B0(st1[0] * invW) | ((ulong)FBits_C7B0(st1[1] * invW) << 32);
-            packet[4] = (int)fogSprite->mBottomRight.x | ((ulong)(int)fogSprite->mBottomRight.y << 16) |
-                        ((ulong)(int)(fogSprite->mBottomRight.z * invW) << 32);
+            tFogSprite* sprite = &mSprites[mSortKey[i].mIdx];
+            float invW = sprite->mTopLeft.w;
+            packet[0] = GS_ST(floatBits(uv0.x * invW), floatBits(uv0.y * invW));
+            packet[1] = GS_RGBAQ((int)sprite->mColour[1], (int)sprite->mColour[2], (int)sprite->mColour[3],
+                                 (int)sprite->mColour[0], floatBits(invW));
+            packet[2] = GS_XYZ((int)sprite->mTopLeft.x, (int)sprite->mTopLeft.y, (int)(sprite->mTopLeft.z * invW));
+            packet[3] = GS_ST(floatBits(uv1.x * invW), floatBits(uv1.y * invW));
+            packet[4] = GS_XYZ((int)sprite->mBottomRight.x, (int)sprite->mBottomRight.y,
+                               (int)(sprite->mBottomRight.z * invW));
             packet += 5;
         }
-        if (oddCount) *packet++ = 0;
-        unsigned int next = ((cPS2ScratchPad*)SPRMan_C7B0)->flushBufferTo((char*)packet, 4);
-        sRing_C7B0* ring = graphicsMan->ring;
-        sDrawState* rs = graphicsMan->top;
-        if (ring->count < 2600) {
-            rs->m_bitGroups[2] = ((int)rs->m_bitGroups[2] & ~0x1F) | (*(int*)((char*)ring + 0x69CC4) & 0x1F);
-            int key = *(int*)((char*)ring + 0x69CC0);
-            sEnt_C7B0* ringEntry = (sEnt_C7B0*)((ring->count++ << 7) + ((unsigned int)ring->ents | 0x30000000));
-            ringEntry->rs = *rs;
-            ringEntry->buf = buf;
-            ringEntry->next = next;
-            ringEntry->key = key;
-            ringEntry->flag = 0;
-        }
-        graphicsMan->bufAddr = next + 0x10;
+        if (odd) *packet++ = 0;
+        ulong* packetEnd = SPRMan->flushBufferTo(packet, 4);
+        gfx->AddDMAToWorld(packetStart, packetEnd, false);
+        gfx->mVifCursor = packetEnd + 2;
         left = rest;
         start += n;
     } while (left > 0);

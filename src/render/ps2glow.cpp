@@ -150,10 +150,10 @@ extern "C" void func_0036A428(void* vself, void* table, int idx)
     sFogNearZ_A428[idx] = nearZ;
     sFogFarZ_A428[idx] = farZ;
     sFogColour_A428[idx] = colour;
-    cPS2ScratchPad* spr = (cPS2ScratchPad*)SPRMan;
+    cPS2ScratchPad* spr = SPRMan;
     sFogExponent_A428[idx] = fog->exponent;
     sFogDensity_A428[idx] = fog->density;
-    int* clut = (int*)spr->claimBuffer((unsigned int)table, 0x400, 0);
+    int* clut = (int*)spr->claimBuffer(table, 0x400, 0);
     int alpha;
     switch (fog->exponent) {
     case kFogLinear:
@@ -282,9 +282,8 @@ void cPS2GraphicsMan::copyDepthFog(int idx)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("render/ps2glow", queueDepthFogPass__15cPS2GraphicsManiPvPi);
+INCLUDE_ASM("render/ps2glow", queueDepthFogPass__15cPS2GraphicsManiPPUlT2);
 #ifdef SKIP_ASM
-extern "C" char* claimBuffer__14cPS2ScratchPadUiii(void* self, unsigned int addr, int size, int flags);
 extern "C" int vramHeap_allocBlock(void* self, int size, int owner, int skipB, int level, int align);
 extern "C" void writeZToFrameCopy__15cPS2GraphicsManiiiiPPc(cPS2GraphicsMan* self, int idx, int a, int b, int n, char** pp);
 
@@ -310,17 +309,17 @@ struct sGmOwner_AC00 {
  * vramHeap_allocBlock on mTexMan + 0x1F60 reserves 0x400 bytes of GS
  * memory, whose address is the record word at *(mTexMan + 0x3F50) + slot * 0x1C, shifted right 8.
  *
- * Three packets then go out through SPRMan (each opened with cPS2ScratchPad::claimBuffer and closed with cPS2ScratchPad::flushBufferTo, which
- * updates *@p handle): cPS2GraphicsMan::writeImageUpload16x16 uploads the table, cPS2GraphicsMan::writeZToFrameCopy runs over mCurrentZBufferPage and
- * mCurrentFrameBufferPage with twice the slot 11 GetScreenHeight value, and writeDepthFog finishes with the uploaded
- * table. Finally vramHeap_freeBlock releases the GS slot and cTextureMan::appendFixedPacketRef(mTexMan, @p pkt2) runs. Caller:
- * cPS2DeferManager_buildDmaChains.
+ * Three packets then go out through SPRMan (each opened with cPS2ScratchPad::claimBuffer and closed with
+ * cPS2ScratchPad::flushBufferTo, which updates *@p uploads): cPS2GraphicsMan::writeImageUpload16x16 uploads the table,
+ * cPS2GraphicsMan::writeZToFrameCopy runs over mCurrentZBufferPage and mCurrentFrameBufferPage with twice the slot 11
+ * GetScreenHeight value, and writeDepthFog finishes with the uploaded table. Finally vramHeap_freeBlock releases the GS slot and cTextureMan::appendFixedPacketRef(mTexMan, @p draws)
+ * runs. Caller: cPS2DeferManager::buildDmaChains.
  *
  * @param idx  the view index
- * @param pkt2  passed to cTextureMan::appendFixedPacketRef
- * @param handle  in/out: the DMA ring's current main-memory address
+ * @param draws  passed to cTextureMan::appendFixedPacketRef
+ * @param uploads  in/out: the DMA ring's current main-memory address
  */
-void cPS2GraphicsMan::queueDepthFogPass(int idx, void* pkt2, int* handle)
+void cPS2GraphicsMan::queueDepthFogPass(int idx, ulong** draws, ulong** uploads)
 {
     if (cDepthFog::m_Enable == 0) {
         return;
@@ -334,24 +333,24 @@ void cPS2GraphicsMan::queueDepthFogPass(int idx, void* pkt2, int* handle)
     }
     char* mat = cPS2GraphicsMan::depthFogTableArray + (idx << 10);
     func_0036A428(((char*)this), mat, idx);
-    cPS2ScratchPad* dma = (cPS2ScratchPad*)SPRMan;
-    char* pkt = claimBuffer__14cPS2ScratchPadUiii(dma, *handle, -1, 0);
+    cPS2ScratchPad* dma = SPRMan;
+    char* pkt = (char*)dma->claimBuffer(*uploads, -1, 0);
     int slot = vramHeap_allocBlock(mTexMan->mMainHeap, 0x400, 0x7FFFFFFF, 0, 0, 1);
     int* rec = (int*)(*(char**)((char*)mTexMan + 0x3F50) + slot * 0x1C);
     // PORT: the packet builder takes the matrix block's address as an int.
     writeImageUpload16x16((int)mat, *rec >> 8, &pkt);
-    *handle = dma->flushBufferTo(pkt, 4);
-    pkt = claimBuffer__14cPS2ScratchPadUiii(dma, *handle, -1, 0);
+    *uploads = dma->flushBufferTo(pkt, 4);
+    pkt = (char*)dma->claimBuffer(*uploads, -1, 0);
     int zBufPage = mCurrentZBufferPage;
     int frameBufPage = mCurrentFrameBufferPage;
     int n = GetScreenHeight();
     writeZToFrameCopy(idx, zBufPage, frameBufPage, n * 2, &pkt);
-    *handle = dma->flushBufferTo(pkt, 4);
-    pkt = claimBuffer__14cPS2ScratchPadUiii(dma, *handle, -1, 0);
+    *uploads = dma->flushBufferTo(pkt, 4);
+    pkt = (char*)dma->claimBuffer(*uploads, -1, 0);
     writeDepthFog(idx, *rec >> 8, &pkt);
-    *handle = dma->flushBufferTo(pkt, 4);
+    *uploads = dma->flushBufferTo(pkt, 4);
     vramHeap_freeBlock(mTexMan->mMainHeap, slot);
-    mTexMan->appendFixedPacketRef((ulong**)pkt2);
+    mTexMan->appendFixedPacketRef(draws);
 }
 #endif
 
@@ -456,10 +455,10 @@ INCLUDE_ASM("render/ps2glow", func_0036B158);
  */
 void cPS2GraphicsMan::writeDepthFog(int idx, int texBlock, char** pp)
 {
-    int x = mViewScissor[idx][0];
-    int y = mViewScissor[idx][1];
-    int w = mViewScissor[idx][2];
-    int height = mViewScissor[idx][3];
+    int x = mViewScissor[idx].x;
+    int y = mViewScissor[idx].y;
+    int w = mViewScissor[idx].w;
+    int height = mViewScissor[idx].h;
     int offX = (((0x1000 - GetScreenWidth()) >> 1) + x) << 4;
     int offY = (((0x1000 - GetScreenHeight()) >> 1) + y) << 4;
     int sx = x;                 // a strip's left edge on the screen, and in the texture
@@ -523,8 +522,8 @@ void cPS2GraphicsMan::writeDepthFog(int idx, int texBlock, char** pp)
     int offY2 = ((0x1000 - GetScreenHeight()) >> 1) << 4;
     packet[6] = offX2 | ((ulong)offY2 << 32);
     packet[7] = 0x18;
-    packet[8] = (ulong)mScissor[0] | ((ulong)(mScissor[0] + (mScissor[2] - 1)) << 16)
-        | ((ulong)mScissor[1] << 32) | ((ulong)(mScissor[1] + (mScissor[3] - 1)) << 48);
+    packet[8] = (ulong)mScissor.x | ((ulong)(mScissor.x + (mScissor.w - 1)) << 16)
+        | ((ulong)mScissor.y << 32) | ((ulong)(mScissor.y + (mScissor.h - 1)) << 48);
     packet[9] = 0x40;
     packet += 10;
     *pp = (char*)packet;
@@ -557,10 +556,10 @@ struct sGmFill_B5E8 {
 void cPS2GraphicsMan::writeFogBlend(int idx, char** pp)
 {
     sGmFill_B5E8* fill = (sGmFill_B5E8*)&mDepthFogEntries[idx * 0x20];
-    int x = mViewScissor[idx][0];
-    int y = mViewScissor[idx][1];
-    int w = mViewScissor[idx][2];
-    int height = mViewScissor[idx][3];
+    int x = mViewScissor[idx].x;
+    int y = mViewScissor[idx].y;
+    int w = mViewScissor[idx].w;
+    int height = mViewScissor[idx].h;
     int offX = (((0x1000 - GetScreenWidth()) >> 1) + x) << 4;
     int offY = (((0x1000 - GetScreenHeight()) >> 1) + y) << 4;
     int cols = w / 32;
@@ -611,8 +610,8 @@ void cPS2GraphicsMan::writeFogBlend(int idx, char** pp)
     int offY2 = ((0x1000 - GetScreenHeight()) >> 1) << 4;
     packet[6] = offX2 | ((ulong)offY2 << 32);
     packet[7] = 0x18;
-    packet[8] = (ulong)mScissor[0] | ((ulong)(mScissor[0] + (mScissor[2] - 1)) << 16)
-         | ((ulong)mScissor[1] << 32) | ((ulong)(mScissor[1] + (mScissor[3] - 1)) << 48);
+    packet[8] = (ulong)mScissor.x | ((ulong)(mScissor.x + (mScissor.w - 1)) << 16)
+         | ((ulong)mScissor.y << 32) | ((ulong)(mScissor.y + (mScissor.h - 1)) << 48);
     packet[9] = 0x40;
     packet += 10;
     *pp = (char*)packet;
@@ -620,7 +619,7 @@ void cPS2GraphicsMan::writeFogBlend(int idx, char** pp)
 #endif
 
 //100%
-INCLUDE_ASM("render/ps2glow", queueOffsetBlur__15cPS2GraphicsManiiiiiiifiiiiPi);
+INCLUDE_ASM("render/ps2glow", queueOffsetBlur__15cPS2GraphicsManiiiiiiifiiiiPPUl);
 #ifdef SKIP_ASM
 /**
  * Queues a multi-pass offset blur: draws a texture region into a frame-buffer area once per pass, each pass shifted by
@@ -648,25 +647,25 @@ INCLUDE_ASM("render/ps2glow", queueOffsetBlur__15cPS2GraphicsManiiiiiiifiiiiPi);
  * @param height  the destination height
  * @param off  the per-pass offset in 1/16 pixels
  * @param passes  the number of passes, 1 to 4
- * @param handle  in/out: the DMA ring's current main-memory address
+ * @param uploads  in/out: the DMA ring's current main-memory address
  */
 // PORT: ulong is 64-bit here (GIF/DMA packet words).
 // Multi-pass offset blur: draws the source region `passes` times as column sprites, each pass
 // shifted diagonally by +-off texels, with the vertex colour scaled by intensity / passes.
 void cPS2GraphicsMan::queueOffsetBlur(int tbp, int tw, int srcU, int srcV, int uw, int vh, int fbp, float intensity,
-                                      int w, int height, int off, int passes, int* handle)
+                                      int w, int height, int off, int passes, ulong** uploads)
 {
     int uStart = (srcU << 4) + 8 + off;
     int du = ((srcU + uw) << 4) + 8 - off - uStart;
     int vStart = (srcV << 4) + 8 + off;
     int vEnd = ((srcV + vh) << 4) + 8 - off;
     int cols = w / 32;
-    cPS2ScratchPad* dma = (cPS2ScratchPad*)SPRMan;
+    cPS2ScratchPad* dma = SPRMan;
     int zbp = mCurrentZBufferPage;
     int w16 = w << 4;
     int x0;
     int x1;
-    ulong* gsPacket = (ulong*)claimBuffer__14cPS2ScratchPadUiii(dma, *handle, -1, 0);
+    ulong* gsPacket = dma->claimBuffer(*uploads, -1, 0);
     int grey = (int)(intensity / (float)passes);
     int fbw = w / 64;
     if (fbw <= 0) fbw = 1;
@@ -703,9 +702,9 @@ void cPS2GraphicsMan::queueOffsetBlur(int tbp, int tw, int srcU, int srcV, int u
     gsPacket[2] = grey | ((ulong)grey << 8) | ((ulong)grey << 16) | 0x3F80000080000000;
     gsPacket[3] = 1;
     gsPacket += 4;
-    *handle = dma->flushBufferTo((char*)gsPacket, 4);
+    *uploads = dma->flushBufferTo(gsPacket, 4);
 
-    gsPacket = (ulong*)claimBuffer__14cPS2ScratchPadUiii(dma, *handle, -1, 0);
+    gsPacket = dma->claimBuffer(*uploads, -1, 0);
     x1 = 0x200;
     x0 = 0;
     for (int i = 0; i < cols; i++) {
@@ -726,12 +725,12 @@ void cPS2GraphicsMan::queueOffsetBlur(int tbp, int tw, int srcU, int srcV, int u
     gsPacket[0] = 342;
     gsPacket[1] = 0;
     gsPacket += 2;
-    *handle = dma->flushBufferTo((char*)gsPacket, 4);
+    *uploads = dma->flushBufferTo(gsPacket, 4);
     if (passes < 2) {
         return;
     }
 
-    gsPacket = (ulong*)claimBuffer__14cPS2ScratchPadUiii(dma, *handle, -1, 0);
+    gsPacket = dma->claimBuffer(*uploads, -1, 0);
     x1 = 0x200;
     x0 = 0;
     for (int i = 0; i < cols; i++) {
@@ -749,12 +748,12 @@ void cPS2GraphicsMan::queueOffsetBlur(int tbp, int tw, int srcU, int srcV, int u
         x1 = (x1 + 0x200 < w16) ? x1 + 0x200 : w16;
         gsPacket += 8;
     }
-    *handle = dma->flushBufferTo((char*)gsPacket, 4);
+    *uploads = dma->flushBufferTo(gsPacket, 4);
     if (passes < 3) {
         return;
     }
 
-    gsPacket = (ulong*)claimBuffer__14cPS2ScratchPadUiii(dma, *handle, -1, 0);
+    gsPacket = dma->claimBuffer(*uploads, -1, 0);
     x1 = 0x200;
     x0 = 0;
     for (int i = 0; i < cols; i++) {
@@ -772,12 +771,12 @@ void cPS2GraphicsMan::queueOffsetBlur(int tbp, int tw, int srcU, int srcV, int u
         x1 = (x1 + 0x200 < w16) ? x1 + 0x200 : w16;
         gsPacket += 8;
     }
-    *handle = dma->flushBufferTo((char*)gsPacket, 4);
+    *uploads = dma->flushBufferTo(gsPacket, 4);
     if (passes < 4) {
         return;
     }
 
-    gsPacket = (ulong*)claimBuffer__14cPS2ScratchPadUiii(dma, *handle, -1, 0);
+    gsPacket = dma->claimBuffer(*uploads, -1, 0);
     x0 = 0;
     x1 = 0x200;
     for (int i = 0; i < cols; i++) {
@@ -795,12 +794,12 @@ void cPS2GraphicsMan::queueOffsetBlur(int tbp, int tw, int srcU, int srcV, int u
         x1 = (x1 + 0x200 < w16) ? x1 + 0x200 : w16;
         gsPacket += 8;
     }
-    *handle = dma->flushBufferTo((char*)gsPacket, 4);
+    *uploads = dma->flushBufferTo(gsPacket, 4);
 }
 #endif
 
 //100%
-INCLUDE_ASM("render/ps2glow", queueGreySubtract__15cPS2GraphicsManiiiiiPi);
+INCLUDE_ASM("render/ps2glow", queueGreySubtract__15cPS2GraphicsManiiiiiPPUl);
 #ifdef SKIP_ASM
 /**
  * Queues a GS pass that subtracts a grey level from a frame-buffer area and scales the rest: (Cd - grey) * @p alpha /
@@ -817,16 +816,16 @@ INCLUDE_ASM("render/ps2glow", queueGreySubtract__15cPS2GraphicsManiiiiiPi);
  * @param y  the area height
  * @param grey  the grey level subtracted (0 to 255)
  * @param alpha  the scale, 128 = 1.0
- * @param handle  in/out: the DMA ring's current main-memory address
+ * @param uploads  in/out: the DMA ring's current main-memory address
  */
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 // PORT: ulong is 64-bit here (GIF/DMA packet words).
-void cPS2GraphicsMan::queueGreySubtract(int x, int w, int y, int grey, int alpha, int* handle)
+void cPS2GraphicsMan::queueGreySubtract(int x, int w, int y, int grey, int alpha, ulong** uploads)
 {
     int cols = w / 32;
     int step = (w / cols) << 4;
-    cPS2ScratchPad* dma = (cPS2ScratchPad*)SPRMan;
-    ulong* gsPacket = (ulong*)claimBuffer__14cPS2ScratchPadUiii(dma, *handle, -1, 0);
+    cPS2ScratchPad* dma = SPRMan;
+    ulong* gsPacket = dma->claimBuffer(*uploads, -1, 0);
     int fbw = w / 64;
     if (fbw <= 0) fbw = 1;
     gsPacket[0] = (cols * 2 + 7) | 0x10000000;
@@ -859,12 +858,12 @@ void cPS2GraphicsMan::queueGreySubtract(int x, int w, int y, int grey, int alpha
         x1 += step;
         gsPacket += 4;
     }
-    *handle = dma->flushBufferTo((char*)gsPacket, 4);
+    *uploads = dma->flushBufferTo(gsPacket, 4);
 }
 #endif
 
 //100%
-INCLUDE_ASM("render/ps2glow", queueTextureAdd__15cPS2GraphicsManiiiiiiiiiiPi);
+INCLUDE_ASM("render/ps2glow", queueTextureAdd__15cPS2GraphicsManiiiiiiiiiiPPUl);
 #ifdef SKIP_ASM
 /**
  * Queues a GS pass that adds a texture, scaled by @p alpha / 128, onto the view rectangle @p x, @p y, @p w, @p height.
@@ -885,18 +884,18 @@ INCLUDE_ASM("render/ps2glow", queueTextureAdd__15cPS2GraphicsManiiiiiiiiiiPi);
  * @param height  the rectangle height
  * @param grey  the vertex colour (texture modulation)
  * @param alpha  the destination scale, 128 = 1.0
- * @param handle  in/out: the DMA ring's current main-memory address
+ * @param uploads  in/out: the DMA ring's current main-memory address
  */
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 // PORT: ulong is 64-bit here (GIF/DMA packet words).
 void cPS2GraphicsMan::queueTextureAdd(int tbp, int tw, int th, int fbp, int x, int y, int w, int height, int grey,
-                                      int alpha, int* handle)
+                                      int alpha, ulong** uploads)
 {
     int cols = w / 32;
     int step = (tw / cols) << 4;
-    cPS2ScratchPad* dma = (cPS2ScratchPad*)SPRMan;
+    cPS2ScratchPad* dma = SPRMan;
     int zbp = mCurrentZBufferPage;
-    ulong* gsPacket = (ulong*)claimBuffer__14cPS2ScratchPadUiii(dma, *handle, -1, 0);
+    ulong* gsPacket = dma->claimBuffer(*uploads, -1, 0);
     gsPacket[0] = (cols * 4 + 13) | 0x10000000;
     gsPacket[1] = 0;
     gsPacket += 2;
@@ -953,7 +952,7 @@ void cPS2GraphicsMan::queueTextureAdd(int tbp, int tw, int th, int fbp, int x, i
         texU1 += step;
         gsPacket += 8;
     }
-    *handle = dma->flushBufferTo((char*)gsPacket, 4);
+    *uploads = dma->flushBufferTo(gsPacket, 4);
 }
 #endif
 
@@ -988,7 +987,7 @@ void cPS2GraphicsMan::copyLightGlow(int idx)
 #endif
 
 //100%
-INCLUDE_ASM("render/ps2glow", queueLightGlowPass__15cPS2GraphicsManiPvPi);
+INCLUDE_ASM("render/ps2glow", queueLightGlowPass__15cPS2GraphicsManiPPUlT2);
 #ifdef SKIP_ASM
 // Per-view bloom parameters (7 floats at gm+0x6CD4, see cPS2GraphicsMan::copyLightGlow).
 struct sGmBloom_C790 {
@@ -1025,15 +1024,16 @@ struct sGmViews_C790 {
  * that level's strength is set (FrameDstScale as the scale), then blurs it into the other buffer at half size with
  * four passes of cPS2GraphicsMan::queueOffsetBlur (CopyIntensity, offset cLightGlow::m_PS2JitterTex "PS2 Texture
  * Jitter" * 16). The fourth strength composites the last level. It then
- * restores FRAME and XYOFFSET for the screen and calls cTextureMan::appendFixedPacketRef(mTexMan, @p pkt2). Caller: cPS2DeferManager_buildDmaChains.
+ * restores FRAME and XYOFFSET for the screen and calls cTextureMan::appendFixedPacketRef(mTexMan, @p draws). Caller:
+ * cPS2DeferManager::buildDmaChains.
  *
  * @param vself  the graphics manager (cPS2GraphicsMan)
  * @param idx  the view index
- * @param pkt2  passed to cTextureMan::appendFixedPacketRef
- * @param handle  in/out: the DMA ring's current main-memory address
+ * @param draws  passed to cTextureMan::appendFixedPacketRef
+ * @param uploads  in/out: the DMA ring's current main-memory address
  */
 // PORT: ulong is 64-bit here (GIF packet words); the packet is written through the uncached mirror.
-void cPS2GraphicsMan::queueLightGlowPass(int idx, void* pkt2, int* handle)
+void cPS2GraphicsMan::queueLightGlowPass(int idx, ulong** draws, ulong** uploads)
 {
     if (cLightGlow::m_Enable == 0) {
         return;
@@ -1066,13 +1066,13 @@ void cPS2GraphicsMan::queueLightGlowPass(int idx, void* pkt2, int* handle)
     int viewHeight = ((sGmViews_C790*)this)->views[idx].h;
     int width = GetScreenWidth();
     int fbp32 = drawFbp << 5;
-    queueOffsetBlur(fbp32, width, x0, y0, w, viewHeight, src, glowParams->v[3] * 127.5f, tw, th, 0, 1, handle);
+    queueOffsetBlur(fbp32, width, x0, y0, w, viewHeight, src, glowParams->v[3] * 127.5f, tw, th, 0, 1, uploads);
     queueGreySubtract(
-            src, tw, th, (int)(glowParams->v[0] * 127.5f), (int)(cLightGlow::m_PS2ModIntensity * 127.5f), handle);
+            src, tw, th, (int)(glowParams->v[0] * 127.5f), (int)(cLightGlow::m_PS2ModIntensity * 127.5f), uploads);
     for (int i = 0; i < 3; i++) {
         if (alpha[i] != 0) {
             queueTextureAdd(src, tw, th, fbp32, x0, y0, w, viewHeight, alpha[i], (int)(glowParams->v[4] * 127.5f),
-                            handle);
+                            uploads);
         }
         int psrc = src;
         int pw = tw;
@@ -1080,12 +1080,12 @@ void cPS2GraphicsMan::queueLightGlowPass(int idx, void* pkt2, int* handle)
         src = bufs[(i + 1) & 1];
         tw >>= 1;
         th >>= 1;
-        queueOffsetBlur(psrc, pw, 0, 0, pw, ph, src, glowParams->v[2] * 127.5f, tw, th, offset, 4, handle);
+        queueOffsetBlur(psrc, pw, 0, 0, pw, ph, src, glowParams->v[2] * 127.5f, tw, th, offset, 4, uploads);
     }
     if (alpha[3] != 0) {
-        queueTextureAdd(src, tw, th, fbp32, x0, y0, w, viewHeight, alpha[3], (int)(glowParams->v[4] * 127.5f), handle);
+        queueTextureAdd(src, tw, th, fbp32, x0, y0, w, viewHeight, alpha[3], (int)(glowParams->v[4] * 127.5f), uploads);
     }
-    ulong* gsPacket = (ulong*)(*handle | 0x30000000);
+    ulong* gsPacket = UNCACHED(*uploads);
     unsigned int full = 0x1000;
     int offX = ((full - GetScreenWidth()) >> 1) << 4;
     int offY = ((full - GetScreenHeight()) >> 1) << 4;
@@ -1098,7 +1098,7 @@ void cPS2GraphicsMan::queueLightGlowPass(int idx, void* pkt2, int* handle)
     gsPacket[6] = offX | ((ulong)offY << 32);
     gsPacket[7] = 0x18;
     gsPacket += 8;
-    *handle = (int)gsPacket & 0x0FFFFFFF;
-    mTexMan->appendFixedPacketRef((ulong**)pkt2);
+    *uploads = PHYSICAL(gsPacket);
+    mTexMan->appendFixedPacketRef(draws);
 }
 #endif

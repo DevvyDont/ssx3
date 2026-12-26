@@ -7,6 +7,7 @@
 #include "render/particle.h"
 #include "render/ps2bezierman.h"
 #include "render/ps2graphicsman.h"
+#include "render/ps2scratchpad.h"
 #include "animation/animdatabase.h"
 #include "bx/memnew.h"
 #include "bx/memory.h"
@@ -191,14 +192,14 @@ INCLUDE_ASM("render/dmautil", dma_copyToScratchpad);
  * @param qwc  the quadword count
  * @param flags  4: wait before; 2: wait after
  */
-extern "C" void dma_copyToScratchpad(unsigned int madr, int sadr, int qwc, int flags)
+extern "C" void dma_copyToScratchpad(const void* madr, void* sadr, int qwc, int flags)
 {
     if (flags & 4) {
         while (*(volatile int*)0x1000D400 & 0x100) {
         }
     }
-    *(volatile int*)0x1000D410 = madr;
-    *(volatile int*)0x1000D480 = sadr & 0x3FFF;
+    *(volatile int*)0x1000D410 = (int)madr;
+    *(volatile int*)0x1000D480 = (int)sadr & 0x3FFF;
     *(volatile int*)0x1000D420 = qwc;
     *(volatile int*)0x1000D400 = 0x100;
     if (flags & 2) {
@@ -222,14 +223,14 @@ INCLUDE_ASM("render/dmautil", dma_copyFromScratchpad);
  * @param qwc  the quadword count
  * @param flags  4: wait before; 2: wait after
  */
-extern "C" void dma_copyFromScratchpad(int sadr, unsigned int madr, int qwc, int flags)
+extern "C" void dma_copyFromScratchpad(const void* sadr, void* madr, int qwc, int flags)
 {
     if (flags & 4) {
         while (*(volatile int*)0x1000D000 & 0x100) {
         }
     }
-    *(volatile int*)0x1000D010 = madr;
-    *(volatile int*)0x1000D080 = sadr & 0x3FFF;
+    *(volatile int*)0x1000D010 = (int)madr;
+    *(volatile int*)0x1000D080 = (int)sadr & 0x3FFF;
     *(volatile int*)0x1000D020 = qwc;
     *(volatile int*)0x1000D000 = 0x100;
     if (flags & 2) {
@@ -285,7 +286,7 @@ INCLUDE_ASM("render/dmautil", dma_sendGifChain);
  * An address above 0x6FFFFFFF (the scratchpad) is turned into (address & 0x3FF0) | 0x80000000, the DMA's scratchpad
  * form. CHCR is 0x144 (chain, tag transfer) when @p flags & 1 is set, else 0x104; unlike dma_sendVif1Chain it leaves QWC
  * alone. @p flags & 4 waits for the channel to be idle first and @p flags & 2 waits for the transfer to finish. Caller:
- * gs_uploadImage.
+ * cPS2GraphicsMan::uploadImage.
  *
  * @param tadr  the first DMA tag
  * @param flags  1: transfer tags; 4: wait before; 2: wait after

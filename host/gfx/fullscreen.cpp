@@ -3,7 +3,7 @@
  * The full-screen passes (round S7; docs/port/RENDERER3D.md §5 and "S7 results"): depth fog, light glow, screen tint
  * and the lens flares' depth test, queued at the PS2's layer splits.
  *
- * cPS2DeferManager_buildDmaChains cuts the sorted buckets at draw layers 6 and 9. After layers 0-5 it runs
+ * cPS2DeferManager::buildDmaChains cuts the sorted buckets at draw layers 6 and 9. After layers 0-5 it runs
  * queueDepthFogPass per view; after layers 6-8 the DMA thread calls the lens manager's frame callback (its depth
  * reads), then queueLightGlowPass and queueScreenTintPass run per view; layers 9 and up (movies, 2D) follow. The
  * settings come from the game's tweak globals (cDepthFog_m_*, cScreenTint_m_*, cLightGlow_m_*), copied per view by
@@ -245,7 +245,7 @@ int cPCGraphicsMan::tintPass(int view, sGfxPass* pass)
 }
 
 /**
- * Puts the frame's full-screen passes into the sorted draw list where cPS2DeferManager_buildDmaChains runs them:
+ * Puts the frame's full-screen passes into the sorted draw list where cPS2DeferManager::buildDmaChains runs them:
  * depth fog per view before the first draw of layer 6 or up; the lens depth reads, then glow and tint per view,
  * before the first of layer 9 or up (the end of the list when there is none). A frame without draws gets none.
  * Called by DrawFrame after GfxDrawListSortLikePs2. The PS2 runs the lens callback here too (SampleLens).

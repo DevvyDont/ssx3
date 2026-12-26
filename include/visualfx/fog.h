@@ -71,7 +71,7 @@ struct cFogParticleMan {
     // Methods bound to their retail symbols by asm labels.
     void render();
 
-    static char mSortKey[] __asm__("cFogParticleMan_mSortKey");
+    static tFogSortKey mSortKey[] __asm__("cFogParticleMan_mSortKey");
 };
 
 CHECK_OFFSET(cFogParticleMan, miNumSphere, 0x00);

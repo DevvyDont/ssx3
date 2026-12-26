@@ -7,7 +7,7 @@
 //   - textures are decoded to RGBA8 when the game adds them (texdecode.h) and handed to the back end;
 //   - every draw slot transforms its vertices as the PS2 path does (the view times the viewport's screen matrix,
 //     cPS2GraphicsMan::computeMatrices), packs colours like its GS packets, and records the render state that
-//     cPS2DeferManager_writeStateChange would give the GS (gsPacket_addAlpha / addTest / addClamp / addZBuf);
+//     cPS2DeferManager::writeStateChange would give the GS (sGifPacket::addAlpha / addTest / addClamp / addZBuf);
 //   - DrawFrame sorts the frame into the PS2's order (GfxDrawListSortLikePs2) and has the back end draw it.
 // The back end: D3D11 in the game window on Windows (d3d11backend.h), the software rasterizer elsewhere or with
 // SSX3_GFX=software (swbackend.h).
@@ -38,7 +38,7 @@ struct cFogParticleMan;
 class cPCGraphicsMan : public cNullGraphicsMan {
 public:
     enum {
-        kMaxFrameViews = 64,        ///< view states interned per frame (cPS2DeferManager_findOrAddViewState)
+        kMaxFrameViews = 64,        ///< view states interned per frame (cPS2DeferManager::findOrAddViewState)
         kMaxFrameScissors = 32      ///< scissor rectangles per frame (5 bits of draw-state word 2)
     };
 

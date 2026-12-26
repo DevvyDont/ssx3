@@ -126,6 +126,12 @@ UNIT_CFLAGS = {
     # with and without; 70 other units have functions that match only without -ffast-math. The user approved
     # -ffast-math for this unit alone (2026-12-25).
     "render/playershadow": "-fforce-addr -ffast-math",
+    # The whole unit is plain C++ with the flag: cPS2DeferManager::writeStateChange and findOrAddViewState only with it,
+    # and the FAKEMATCH in the first is gone (2026-12-25).
+    "render/bxps2deferman": "-fforce-addr",
+    # cPS2GraphicsMan::DrawCharModel, RenderLineStrip and clipLineSegment are plain C++ (the header's inline functions,
+    # a helper for the four colours) only with the flag; the unit's 129 other functions are the same without (2026-12-25).
+    "render/ps2graphicsman": "-fforce-addr",
     # cDynamicSprayFX::updateChunkSpray is plain C++ only with the flag, and the class's constructor lost its
     # hand-written PS2 form (a FAKEMATCH) with it; the unit's other functions stay (2026-12-25).
     "visualfx/dynamicsprayfx": "-fforce-addr",

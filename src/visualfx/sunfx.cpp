@@ -185,7 +185,7 @@ struct t4VectorRef : t4Vector {
  * the lens table (mSunLens: kind, distance, size, colour) sits at centre + (sun - centre) * distance, where the sun is
  * mScreenPosition; its alpha is scaled by mfOcclude *
  * cRenderStateMan_LensIntensity(6), its UVs pick a quarter of the texture by kind (0-3; others the left half) and it is
- * drawn as a size * 300 square with cPS2GraphicsMan_DrawSprite (virtual slot 78). cSunHalo_Render calls it.
+ * drawn as a size * 300 square with cPS2GraphicsMan::DrawSprite (virtual slot 78). cSunHalo_Render calls it.
  */
 void cSunHalo::RenderLens()
 {
@@ -345,7 +345,7 @@ static inline float clamp_4DB8(float v, float lo, float hi)
  * a default of 107 and 16 degrees when both are 0. The sun is put that direction at the view's far clip (+0x58) - 500
  * from the camera position (from the view matrix); if cPS2GraphicsMan::GetOutCode (slot 91) culls it, both flags and
  * mfOcclude (+0x204) are cleared. Else both flags are set, mScreenPosition (+0x1F0) becomes
- * cPS2GraphicsMan_GetScreenCoord's result (slot 92), the 16x16 rectangle around it is mZRect (+0x0), a copy clamped to
+ * cPS2GraphicsMan::GetScreenCoord's result (slot 92), the 16x16 rectangle around it is mZRect (+0x0), a copy clamped to
  * the view is mZSRect (+0x10) and the depth is mZDist (+0x24). Likely bug: the y clamp uses the viewport's x plus its
  * height as the upper bound.
  *

@@ -70,7 +70,6 @@ extern "C" void* getRealTimeLights_RM(const tInstanceRecord* obj) __asm__("getRe
 extern "C" void vif_appendObjectConstants_RM(cPS2GraphicsMan* self, sMat_RM* mat, sMat_RM* hdr, t4Vector* scale,
                                              const t4Matrix* extraMat, void* src, int flags, char** pp)
     __asm__("vif_appendObjectConstants");
-extern "C" unsigned int sDrawState_makeSortKey_RM(cDrawStateList* state, int key) __asm__("sDrawState_makeSortKey");
 
 // PORT: PS2-only VU0 inline asm (4x4 matrix multiply, d = b * a).
 static inline void MulMat_RM(sMat_RM* d, const sMat_RM* a, const sMat_RM* b)
@@ -200,23 +199,6 @@ static inline void SetDepthState_RM(cPS2GraphicsMan* self, const sMat_RM* m)
     SetW1_RM(self, 0xFE7FFFFF, 0x800000);
     SetW1_RM(self, 0xFFCFFFFF, 0x300000);
     SetW1_RM(self, 0xFFF00FFF, 0x14000);
-}
-
-// Queues the packet [start, end) as a deferred draw of the current draw state (as RenderTriStrip's record).
-static inline void QueueRecord_RM(cPS2GraphicsMan* self, unsigned int start, unsigned int end, int flag)
-{
-    cPS2DeferManager* ring = self->mpDeferMan;
-    sDrawState* rs = self->m_pCurrentDrawState;
-    if (ring->mNumSubmitDMA < 0xA28) {
-        rs->m_bitGroups[2] = ((int)rs->m_bitGroups[2] & ~0x1F) | (ring->mActivePortIndex & 0x1F);
-        int key = ring->mActiveViewIndex;
-        tDeferSubmit* e = (tDeferSubmit*)((ring->mNumSubmitDMA++ << 7) + ((unsigned int)ring->mSubmits | 0x30000000));
-        e->mDrawState = *rs;
-        e->mPacket = start;
-        e->mViewIndex = key;
-        e->mContinuation = flag;
-        e->mTail = end;
-    }
 }
 
 static inline int Hash8_RM(int k)
@@ -530,13 +512,13 @@ extern "C" void cPS2GraphicsMan_RenderModel(cPS2GraphicsMan* self, const tInstan
                 }
             }
 
-            unsigned int start = self->mVifCursor;
-            char* pkt = (char*)(start | 0x30000000);
+            ulong* start = self->mVifCursor;
+            char* pkt = (char*)UNCACHED(start);
             vif_appendObjectConstants_RM(self, spadMat, litMat, scaleVec, ctxTexMat, lights, ctxFlags, &pkt);
             *(ulong*)pkt = ((ulong)(ctx->dmaOffset + dmaBase) << 32) | 0x50000000;
             *(ulong*)(pkt + 8) = 0;
             pkt += 0x10;
-            unsigned int end = (unsigned int)pkt & 0x0FFFFFFF;
+            ulong* end = PHYSICAL(pkt);
             if (opacity == 1.0f) {
                 if (state != 0) {
                     uTexKey_RM key;
@@ -554,11 +536,11 @@ extern "C" void cPS2GraphicsMan_RenderModel(cPS2GraphicsMan* self, const tInstan
                         bucket = &dm->mBuckets[dm->mUsedStates++];
                         bucket->mViewIndex = viewIndex;
                         bucket->mpState = state;
-                        bucket->mTexKey = k;
+                        bucket->mTexKey.key = k;
                         bucket->mPacket = 0;
                         bucket->mLinked = 0;
                         bucket->mpLink = 0;
-                        unsigned int sortKey = sDrawState_makeSortKey_RM(state, k);
+                        unsigned int sortKey = state->mDrawState.makeSortKey(k);
                         bucket->mpNext = dm->mBucketHash[h];
                         dm->mBucketHash[h] = bucket;
                         dm->mSortItems[dm->mNumSortItems].mKey = sortKey;
@@ -566,9 +548,9 @@ extern "C" void cPS2GraphicsMan_RenderModel(cPS2GraphicsMan* self, const tInstan
                     }
                     bucket->appendPacket(start, end);
                 } else {
-                    QueueRecord_RM(self, start, end, 0);
+                    self->AddDMAToWorld(start, end, false);
                 }
-                self->mVifCursor = end + 0x10;
+                self->mVifCursor = end + 2;
             } else {
                 // Translucent: a depth pass in a pushed state, then the blended pass with the opacity as alpha.
                 PushDrawState_RM(self);
@@ -576,8 +558,8 @@ extern "C" void cPS2GraphicsMan_RenderModel(cPS2GraphicsMan* self, const tInstan
                 self->m_pCurrentDrawState->m_bitGroups[1] = ((int)self->m_pCurrentDrawState->m_bitGroups[1] & ~0x7C) | 0xC;
                 self->m_pCurrentDrawState->m_bitGroups[1] =
                     ((int)self->m_pCurrentDrawState->m_bitGroups[1] & ~0xF80) | 0x180;
-                QueueRecord_RM(self, start, end, 0);
-                self->mVifCursor = end + 0x10;
+                self->AddDMAToWorld(start, end, false);
+                self->mVifCursor = end + 2;
                 self->m_pCurrentDrawState--;
                 PushDrawState_RM(self);
                 self->m_pCurrentDrawState->m_bitGroups[1] =
@@ -588,8 +570,8 @@ extern "C" void cPS2GraphicsMan_RenderModel(cPS2GraphicsMan* self, const tInstan
                 self->m_pCurrentDrawState->m_bitGroups[0] = (self->m_pCurrentDrawState->m_bitGroups[0] & 0xFFF00FFF)
                     | ((((int)(opacity * 128.0f)) & 0xFF) << 12 & 0xFF000);
                 self->m_pCurrentDrawState->m_bitGroups[1] = ((int)self->m_pCurrentDrawState->m_bitGroups[1] & ~0x7C) | 0x2C;
-                QueueRecord_RM(self, start, end, 1);
-                self->mVifCursor = end + 0x10;
+                self->AddDMAToWorld(start, end, true);
+                self->mVifCursor = end + 2;
                 self->m_pCurrentDrawState--;
             }
         }

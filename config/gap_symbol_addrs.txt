@@ -2997,7 +2997,6 @@ lbl_00383880 = 0x00383880; //type:label
 lbl_00383888 = 0x00383888; //type:label
 lbl_00383890 = 0x00383890; //type:label
 lbl_00383894 = 0x00383894; //type:label
-func_00386128 = 0x00386128; //type:func
 func_00389308 = 0x00389308; //type:func
 func_00389840 = 0x00389840; //type:func
 lbl_0038A834 = 0x0038A834; //type:label

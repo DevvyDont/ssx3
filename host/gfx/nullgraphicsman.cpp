@@ -1177,7 +1177,7 @@ int cNullGraphicsMan::GetTextureHeight(int texId)
 }
 
 /**
- * GetTexel (slot 58; cPS2GraphicsMan_GetTexel, draft results_host/cPS2GraphicsMan_GetTexel.cpp, TEXTURES.md §6): the
+ * GetTexel (slot 58; cPS2GraphicsMan::GetTexel, draft results_host/cPS2GraphicsMan_GetTexel.cpp, TEXTURES.md §6): the
  * retail CPU read of a texture's stored texels, which the lens-FX patch sampler uses for the riders' render-state
  * colours (the board trails' colour, the rider tint). The fractional @p u, @p v times the power-of-two size; the 2 x 2
  * footprint at +-0.5, clamped; ARGB8888 read directly, INDEX8S / INDEX4S through the GS-swizzled address arithmetic

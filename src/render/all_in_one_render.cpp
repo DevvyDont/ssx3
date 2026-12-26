@@ -1,5 +1,7 @@
 #ifdef SKIP_ASM
-#pragma implementation "graphicsman.h" // the copies its HEADER_INCLUDE_ASM lines ask for
+// The copies the HEADER_INCLUDE_ASM lines ask for.
+#pragma implementation "graphicsman.h"
+#pragma implementation "ps2graphicsman.h"
 #endif
 #include "common.h"
 #include "minmax.h"
@@ -699,7 +701,7 @@ INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_GetTexel);
  * Base-class default for reading one texel: returns magenta (A 1, R 1, G 0, B 1) without looking at any texture.
  *
  * The arguments (On Tour: textureId, u, v, filter) are ignored, and the tARGB comes back through the hidden result
- * pointer. cPS2GraphicsMan overrides the slot with cPS2GraphicsMan_GetTexel.
+ * pointer. cPS2GraphicsMan overrides the slot with cPS2GraphicsMan::GetTexel.
  *
  * @return magenta
  */
@@ -858,46 +860,9 @@ tARGB cPS2GraphicsMan::getConstantColour(tARGB v, int idx)
 }
 #endif
 HEADER_INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetBlendMode);
-//100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetAlphaSort);
-#ifdef SKIP_ASM
-/**
- * Sets the alpha-sort mode and sort key of the current draw state (*m_pCurrentDrawState).
- *
- * The mode goes in bits 0-1 of word 1, the key in bits 10-28 of word 2 (19 bits); cGraphicsMan::GetAlphaSort and cGraphicsMan::GetAlphaSortKey read
- * them back.
- *
- * @param alphaSort  the alpha sort mode (On Tour eGMAlphaSort; 2 bits)
- * @param sortKey  the sort key (19 bits)
- */
-void cGraphicsMan::SetAlphaSort(eGMAlphaSort alphaSort, unsigned int sortKey)
-{
-    sDrawState* temp_3;
-    sDrawState* temp_8;
-
-    temp_8 = (sDrawState*)((void*)m_pCurrentDrawState);
-    temp_8->m_bitGroups[1] = ((int)temp_8->m_bitGroups[1] & ~3) | (alphaSort & 3);
-    temp_3 = (sDrawState*)((void*)m_pCurrentDrawState);
-    temp_3->m_bitGroups[2] = ((int)temp_3->m_bitGroups[2] & 0xE00003FF) | ((sortKey << 0xA) & 0x1FFFFC00);
-}
-#endif
+HEADER_INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetAlphaSort);
 HEADER_INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetTextureClamp);
-//100%
-INCLUDE_ASM("render/all_in_one_render", SetDmaDataPtr__12cGraphicsMani);
-#ifdef SKIP_ASM
-/**
- * Stores the low 30 bits of @p value in word 3 of the current draw state (*m_pCurrentDrawState), keeping its top two
- * bits.
- *
- * @param value  the DMA data pointer / offset to record (30 bits)
- */
-void cGraphicsMan::SetDmaDataPtr(int value)
-{
-    int *drawState = (int*)m_pCurrentDrawState;
-    int masked = value & 0x3FFFFFFF;
-    drawState[3] = (drawState[3] & 0xC0000000) | masked;
-}
-#endif
+HEADER_INCLUDE_ASM("render/all_in_one_render", SetDmaDataPtr__12cGraphicsMani);
 //100%
 INCLUDE_ASM("render/all_in_one_render", GetDrawLayer__C12cGraphicsMan);
 #ifdef SKIP_ASM
@@ -2131,62 +2096,9 @@ void cPS2LightMan::ClearChannel(int)
 //100%
 INCLUDE_ASM("render/all_in_one_render", __16cPS2DeferManager);
 #ifdef SKIP_ASM
-struct sFontTexKey {
-    char block[0x10];       // 0x0
-    short ids[2];           // 0x10
-    sFontTexKey()
-    {
-        for (unsigned int i = 0; i < 2; i++) {
-            ids[i] = -1;
-        }
-        memset(block, 0, 0x10);
-    }
-};
-
-struct sFontGlyph80 {
-    sFontTexKey key;        // 0x0
-    char pad_0x14[0x6C];
-};
-
-struct sFontGlyph18 {
-    sFontTexKey key;        // 0x0
-    int field_0x14;
-};
-
-struct sFontEmpty24 {
-    int a;
-    sFontEmpty24() {}
-};
-
-struct sFontEmptyC {
-    int a;
-    sFontEmptyC() {}
-};
-
-struct sFontCache {
-    char pad_0x0[0x80];
-    sFontGlyph80 glyphs[0xA28];     // 0x80
-    int field_0x51480;
-    sFontGlyph18 small[0x400];      // 0x51484
-    sFontEmpty24 e1[0x800];         // 0x57484
-    char pad_0x59484[0x69CA8 - 0x59484];
-    sFontTexKey key;                // 0x69CA8
-    sFontEmptyC e2[0xC];            // 0x69CBC
-    sFontCache() {}
-};
-
-/**
- * Constructs the deferred-draw manager in place and returns it.
- *
- * Runs the element constructors of its tables: 2600 (0xA28) 0x80-byte draw records from +0x80 and 1024 0x18-byte state
- * entries from +0x51484, each with a zeroed 16-byte state and both texture ids -1; the state at +0x69CA8 likewise; 2048
- * words from +0x57484 and twelve from +0x69CBC with empty constructors. Neither count (+0x0 for the draw records,
- * +0x51480 for the state entries) is set here. Called from cPS2GraphicsMan_Init. The C's struct names (sFontCache,
- * sFontGlyph80, ...) are placeholders: the object is the one mpDeferMan points to.
- */
+// (The members' constructors do it all: every draw state empty, without textures.)
 cPS2DeferManager::cPS2DeferManager()
 {
-    new (((void*)this)) sFontCache;
 }
 #endif
 
@@ -2263,7 +2175,7 @@ tDeferBucket* cPS2DeferManager::Find1(cDrawStateList* stateEntry, int texKey, un
         tDeferBucket* node;
         int hit = 0;
         if ((*pp)->mLinked == 0) {
-            int keysMatch = (*pp)->mTexKey == texKey && (*pp)->mViewIndex == matrixIndex
+            int keysMatch = (*pp)->mTexKey.key == texKey && (*pp)->mViewIndex == matrixIndex
                 && (*pp)->mpState == stateEntry;
             if (keysMatch) hit = 1;
         }
@@ -2516,20 +2428,15 @@ const tTVDisplayFormat* cPS2GraphicsMan::GetTVDisplayFormat()
 //100%
 INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_GetNetMatrix);
 #ifdef SKIP_ASM
-extern "C" void updateNetMat__15cPS2GraphicsMan(cPS2GraphicsMan* self);
-
-/**
- * Copies the graphics manager's combined matrix (mNetMatrix) into @p out, recomputing it first if stale.
- *
- * Calls cPS2GraphicsMan::updateNetMat (recompute when mMatricesValid is 0), then copies the 64-byte matrix with VU0. Returns through
- * the hidden result pointer, hence @p out comes first. cPS2GraphicsMan vtable slot 43.
- *
- * @param out  receives the matrix
- * @return @p out
- */
 extern "C" void* cPS2GraphicsMan_GetNetMatrix(void* out, cPS2GraphicsMan* self)
 {
+#if RETAIL_VTABLES
+    // Called, not inlined: EA's inline function came later in the header.
+    extern void updateNetMat(cPS2GraphicsMan*) __asm__("updateNetMat__15cPS2GraphicsMan");
+    updateNetMat(self);
+#else
     self->updateNetMat();
+#endif /* RETAIL_VTABLES */
     Mat4CopySetReorderVolatile(out, &self->mNetMatrix);
     return out;
 }
@@ -2592,22 +2499,7 @@ char* cPS2GraphicsMan::GetProjTexInfo(unsigned int idx) const
     return (char*)&mProjTextures[idx];
 }
 #endif
-//100%
-INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_SetVifCodeState);
-#ifdef SKIP_ASM
-/**
- * Sets bits 6-9 of word 0 of the current draw state (*m_pCurrentDrawState) (the VIF code state).
- *
- * @param value  the VIF code state (preview VifCodeState; 4 bits)
- */
-void cPS2GraphicsMan::SetVifCodeState(int value)
-{
-    int *temp_6;
-
-    temp_6 = ((int*)m_pCurrentDrawState);
-    *temp_6 = (*temp_6 & ~0x3C0) | ((value << 6) & 0x3C0);
-}
-#endif
+HEADER_INCLUDE_ASM("render/all_in_one_render", SetVifCodeState__15cPS2GraphicsMan12VifCodeState);
 //100%
 INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_SetVUCodeInitType);
 #ifdef SKIP_ASM
@@ -2624,28 +2516,7 @@ void cPS2GraphicsMan::SetVUCodeInitType(int value)
     *temp_6 = (*temp_6 & ~0xC00) | ((value << 0xA) & 0xC00);
 }
 #endif
-//100%
-INCLUDE_ASM("render/all_in_one_render", SetFixAlpha__15cPS2GraphicsManiUi);
-#ifdef SKIP_ASM
-/**
- * Sets the fixed alpha of one GS context in the current draw state (*m_pCurrentDrawState): 8 bits of word 0 at bit 12 +
- * 8 * @p context.
- *
- * @param alpha  the fixed alpha (0-255)
- * @param context  the GS context (0 or 1)
- */
-void cPS2GraphicsMan::SetFixAlpha(int alpha, unsigned int context)
-{
-    int *temp_7;
-    int temp_3;
-    int temp_6;
-
-    temp_7 = ((int*)m_pCurrentDrawState);
-    temp_6 = (context * 8) + 0xC;
-    temp_3 = 0xFF << temp_6;
-    *temp_7 = (*temp_7 & ~temp_3) | (((alpha & 0xFF) << temp_6) & temp_3);
-}
-#endif
+HEADER_INCLUDE_ASM("render/all_in_one_render", SetFixAlpha__15cPS2GraphicsManiUi);
 
 //100%
 INCLUDE_ASM("render/all_in_one_render", SetIrradiance__15cPS2GraphicsManRC15tIrradianceInfob);
@@ -2897,39 +2768,7 @@ float cPS2GraphicsMan::GetScreenBrightness()
     return (mScreenBrightness);
 }
 #endif
-//100%
-INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_AddDMAToWorld);
-#ifdef SKIP_ASM
-/**
- * Queues a DMA chain as a deferred draw record carrying the current draw state.
- *
- * Does nothing once the defer manager (mpDeferMan) holds 2600 records. Otherwise it copies the low 5 bits of the defer
- * manager's word at +0x69CC4 into the low 5 bits of word 2 of the current draw state, then appends a 0x80-byte record
- * through the uncached alias (| 0x30000000): the draw state, @p buf, @p next, the defer manager's word at +0x69CC0 as a
- * 16-bit key, and @p flag.
- *
- * @param buf  the start of the DMA chain
- * @param next  the chain's end / next pointer
- * @param flag  a flag stored with the record (preview: bool)
- */
-void cPS2GraphicsMan::AddDMAToWorld(unsigned int buf, unsigned int next, int flag)
-{
-    sDrawState* rs = m_pCurrentDrawState;
-    cPS2DeferManager* ring = mpDeferMan;
-    if (ring->mNumSubmitDMA < 2600) {
-        rs->m_bitGroups[2] = (((int)rs->m_bitGroups[2]) & ~0x1F) | (ring->mActivePortIndex & 0x1F);
-        int key = ring->mActiveViewIndex;
-        // ORIGINAL-PTR: the record is written through the EE's uncached-accelerated alias of mSubmits (address |
-        // 0x30000000, a hardware address segment), so the index is added to the aliased address
-        tDeferSubmit* record = (tDeferSubmit*)((ring->mNumSubmitDMA++ << 7) + ((unsigned int)((tDeferSubmit*)&ring->mSubmits[0]) | 0x30000000));
-        record->mDrawState = *rs;
-        record->mPacket = buf;
-        record->mTail = next;
-        record->mViewIndex = key;
-        record->mContinuation = flag;
-    }
-}
-#endif
+HEADER_INCLUDE_ASM("render/all_in_one_render", AddDMAToWorld__15cPS2GraphicsManPUlT1b);
 //100%
 INCLUDE_ASM("render/all_in_one_render", GetDeferMan__C15cPS2GraphicsMan);
 #ifdef SKIP_ASM
@@ -2972,21 +2811,7 @@ int cPS2GraphicsMan::GS_ID()
 }
 #endif
 
-//100%
-INCLUDE_ASM("render/all_in_one_render", updateNetMat__15cPS2GraphicsMan);
-#ifdef SKIP_ASM
-/**
- * Recomputes the combined matrices with cPS2GraphicsMan::computeMatrices when mMatricesValid is 0.
- *
- * Called by cPS2GraphicsMan_GetNetMatrix before it copies mNetMatrix.
- */
-void cPS2GraphicsMan::updateNetMat()
-{
-    if (mMatricesValid == 0) {
-        computeMatrices();
-    }
-}
-#endif
+HEADER_INCLUDE_ASM("render/all_in_one_render", updateNetMat__15cPS2GraphicsMan);
 
 //100%
 INCLUDE_ASM("render/all_in_one_render", getNumViews__15cPS2GraphicsMan);
@@ -2994,7 +2819,7 @@ INCLUDE_ASM("render/all_in_one_render", getNumViews__15cPS2GraphicsMan);
 /**
  * Returns the graphics manager's view count mNumViews (+0x59C0).
  *
- * cPS2DeferManager_buildDmaChains uses the field as a loop count. A retail-only accessor (the preview's run has no counterpart).
+ * cPS2DeferManager::buildDmaChains uses the field as a loop count. A retail-only accessor (the preview's run has no counterpart).
  *
  * @return mNumViews
  */
@@ -3365,58 +3190,7 @@ void cPS2GraphicsMan::RotateView(float angle, const t4Vector& axis)
 }
 #endif
 
-//100%
-INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_CalcSortZ);
-#ifdef SKIP_ASM
-/**
- * Returns the integer depth-sort key of a point.
- *
- * Recomputes the matrices first when mMatricesValid is 0 (cPS2GraphicsMan::computeMatrices). With VU0 it transforms @p vec by mNetMatrix,
- * multiplies the result's w by mSortZScale.w, clamps it to 0..mSortZScale.x and converts it to an integer.
- *
- * @param vec  the point (t4Vector)
- * @return the clamped, scaled w as an integer
- */
-// PORT: PS2-only VU0 inline asm (matrix * vector, clamp, clip flags read back from vi1).
-int cPS2GraphicsMan::CalcSortZ(void* vec)
-{
-    int64_t sortZ;
-    if (mMatricesValid == 0) {
-        computeMatrices();
-    }
-#if EE_INLINE_ASM
-    __asm__ __volatile__(
-        "lqc2      $vf5, 0x5920(%1)\n"
-        "lqc2      $vf10, 0x0(%2)\n"
-        "lqc2      $vf1, 0x0(%3)\n"
-        "lqc2      $vf2, 0x10(%3)\n"
-        "lqc2      $vf3, 0x20(%3)\n"
-        "lqc2      $vf4, 0x30(%3)\n"
-        "vmulax.xyzw ACC, $vf1, $vf10x\n"
-        "vmadday.xyzw ACC, $vf2, $vf10y\n"
-        "vmaddaz.xyzw ACC, $vf3, $vf10z\n"
-        "vmaddw.xyzw $vf11, $vf4, $vf10w\n"
-        "vmulw.w    $vf11, $vf11, $vf5w\n"
-        "vmaxx.w    $vf11, $vf11, $vf0x\n"
-        "vminix.w   $vf11, $vf11, $vf5x\n"
-        "vftoi0.xyzw $vf11, $vf11\n"
-        "vmtir      $vi1, $vf11w\n"
-        "cfc2.ni    %0, $vi1\n"
-        : "=&r"(sortZ)
-        : "r"(((void*)this)), "r"(vec), "r"((char*)&mNetMatrix)
-        : "memory");
-#else
-    t4Vector point;
-    __builtin_memcpy(&point, vec, sizeof(point));
-    t4Vector viewPoint = mNetMatrix * point;
-    float depth = viewPoint.w * mSortZScale.w;
-    float maxDepth = mSortZScale.x;
-    depth = MinOf(MaxOf(depth, 0.0f), maxDepth);
-    sortZ = (int)depth & 0xFFFF; // vmtir keeps the low 16 bits: VU0 integer registers are 16-bit
-#endif /* EE_INLINE_ASM */
-    return (int)sortZ;
-}
-#endif
+HEADER_INCLUDE_ASM("render/all_in_one_render", CalcSortZ__15cPS2GraphicsManRC8t4Vector);
 
 //100%
 INCLUDE_ASM("render/all_in_one_render", IsRenderReady__15cPS2GraphicsMan);
@@ -3462,47 +3236,7 @@ void cPS2GraphicsMan::SetLightMats(void*)
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", projOutCode__15cPS2GraphicsManRC8t4Vector);
-#ifdef SKIP_ASM
-/**
- * Returns the clip out-code of a projected point against the bounds mClipMin (min) and mClipMax (max).
- *
- * Bits: 2 x below min.x, 1 x above max.x, 8 y below min.y, 4 y above max.y. If w is negative it returns those bits XOR
- * 0x2F at once; otherwise it adds 0x20 when z is above mClipMin.z and 0x10 when z is below mClipMax.z.
- *
- * @param vec  the point (x, y, z, w)
- * @return the out-code bits
- */
-int cPS2GraphicsMan::projOutCode(const t4Vector& vec)
-{
-    float x = vec.x;
-    int flags = 0;
-    if (x < mClipMin.x) {
-        flags = 2;
-    }
-    if (mClipMax.x < x) {
-        flags |= 1;
-    }
-    float y = vec.y;
-    if (y < mClipMin.y) {
-        flags |= 8;
-    }
-    if (mClipMax.y < y) {
-        flags |= 4;
-    }
-    if (vec.w < 0.0f) {
-        return flags ^ 0x2F;
-    }
-    float z = vec.z;
-    if (mClipMin.z < z) {
-        flags |= 0x20;
-    }
-    if (z < mClipMax.z) {
-        flags |= 0x10;
-    }
-    return flags;
-}
-#endif
+HEADER_INCLUDE_ASM("render/all_in_one_render", projOutCode__15cPS2GraphicsManRC8t4Vector);
 //100%
 INCLUDE_ASM("render/all_in_one_render", GetCurrentField__15cPS2GraphicsMan);
 #ifdef SKIP_ASM
@@ -3591,7 +3325,7 @@ INCLUDE_ASM("render/all_in_one_render", resetBoundTextures__11cTextureMan);
 /**
  * Resets three cached ids of the texture manager to -1: the words at +0x1F4C, +0x1F50 and +0x1F54.
  *
- * The first two in a two-pass loop. cPS2DeferManager_buildDmaChains calls it on mTexMan before building the frame's chains.
+ * The first two in a two-pass loop. cPS2DeferManager::buildDmaChains calls it on mTexMan before building the frame's chains.
  */
 void cTextureMan::resetBoundTextures()
 {
@@ -5588,92 +5322,33 @@ INCLUDE_ASM("render/all_in_one_render", InitCharMatrices__15cPS2GraphicsManf);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // PORT: PS2-only GS packet build; uncached (0x30000000) pointers held in int and 128-bit qword copies.
-typedef int cQuad128_6B40 __attribute__((mode(TI)));
 extern char D_1150[];
 
-
-/**
- * Starts a character-model batch: sends the lighting setup to VU1.
- *
- * Sets the top render state's mode bits to 6 (0x180) and points it at the current packet address (+0x5A00), then writes
- * a 12-qword DMA packet: a GIF/VIF header, the 10 qwords of mIrradianceInfo (+0x6BB0) and a VIF call of the
- * microprogram at D_1150. cPS2GraphicsMan::DrawCharModel calls it with a scale of 1.0, which this code
- * ignores.
- *
- * @param scale  unused (the one caller passes 1.0)
- */
-void cPS2GraphicsMan::InitCharMatrices(float scale)
+// Sends the characters' program what the whole batch needs: the lighting. The draw state calls the packet, so it is
+// sent again whenever another program came between.
+void cPS2GraphicsMan::InitCharMatrices(float)
 {
-    sDrawState* rs = m_pCurrentDrawState;
-    unsigned int addrMask = 0x3FFFFFFF;
-    rs->m_bitGroups[0] = (((int)rs->m_bitGroups[0]) & ~0x3C0) | 0x180;
-    sDrawState* rs2 = m_pCurrentDrawState;
-    rs2->m_bitGroups[3] = (((int)rs2->m_bitGroups[3]) & 0xC0000000) | (mVifCursor & addrMask);
-    ulong* packet = (ulong*)(mVifCursor | 0x30000000);
-    packet[0] = 0x6000000C;
-    packet[2] = (ulong)0x8000 << 45;
-    packet[3] = 0x6C0A000701000101;
+    SetVifCodeState(kVifCode_Characters);
+    SetDmaDataPtr((unsigned int)mVifCursor);
+
+    ulong* packet = UNCACHED(mVifCursor);
+    packet[0] = DMA_TAG(kDMATag_RET, 12);
+    packet[2] = VIF_PAIR(0, VIF_CODE(kVIF_FLUSHE, 0, 0));
+    packet[3] = VIF_PAIR(VIF_PACK_EVENLY, VIF_UNPACK_QUADS(10, 7));
     packet[1] = 0;
     packet += 4;
-    cQuad128_6B40* src = (cQuad128_6B40*)(&(this)->mIrradianceInfo);
+    const quadword* irradiance = (const quadword*)&mIrradianceInfo;
     for (int i = 0; i < 10; i++) {
-        ((cQuad128_6B40*)packet)[i] = src[i];
+        ((quadword*)packet)[i] = irradiance[i];
     }
     packet[20] = 0;
-    packet[21] = (ulong)(((unsigned int)D_1150 >> 3) | 0x14000000) << 32;
+    packet[21] = VIF_PAIR(0, VIF_MSCAL(D_1150));
     packet += 22;
-    mVifCursor = (unsigned int)packet & 0x0FFFFFFF;
+    mVifCursor = PHYSICAL(packet);
 }
 #endif
 
-//100%
-INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_SetBlendMatrices);
-#ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-extern char D_80[];
-extern char D_70[];
-
-
-struct sMtxList_6C30 {
-    int count;
-    int* index;
-};
-
-/**
- * Appends a VIF packet that uploads selected 4x4 matrices to the packet at *@p cur, and advances *@p cur.
- *
- * Header (4 doublewords): DMA cnt tag 0x10000002 | count << 2 (4 * count + 2 qwords), then the VIF codes NOP, FLUSHE,
- * STCYCL 0x01000101 and UNPACK V4-32 0x6C000011 | count << 18 (4 * count qwords to VU address 0x11). Then matrix @p
- * mats[@p list->index[i]] for each i, copied with VU0 (lqc2/sqc2). Tail: UNPACK S-32 0x600103FF with the count as its
- * data (to VU address 0x3FF), then two MSCAL codes (0x14000000 | addr >> 3) for the microprogram addresses D_80 and
- * D_70. @p self is unused. No caller (particle.cpp carries an inline copy).
- *
- * @param list  the matrix count and the index array
- * @param mats  the matrix array
- * @param cur  the packet write pointer, advanced past the packet
- */
-extern "C" void cPS2GraphicsMan_SetBlendMatrices(cPS2GraphicsMan* self, sMtxList_6C30* list, t4Matrix* mats,
-                                                 ulong** cur)
-{
-    int n = list->count;
-    int* idx = list->index;
-    ulong* packet = *cur;
-    packet[0] = (n << 2) | 0x10000002;
-    packet[2] = (ulong)0x8000 << 45;
-    packet[3] = ((ulong)(unsigned int)((n << 18) | 0x6C000011) << 32) | 0x1000101;
-    packet[1] = 0;
-    packet += 4;
-    for (int i = 0; i < n; i++) {
-        Mat4CopyVolatile(packet, &mats[idx[i]]);
-        packet += 8;
-    }
-    packet[0] = ((ulong)n << 32) | 0x600103FF;
-    packet[1] = (ulong)(((unsigned int)D_80 >> 3) | 0x14000000) |
-                ((ulong)(((unsigned int)D_70 >> 3) | 0x14000000) << 32);
-    packet += 2;
-    *cur = packet;
-}
-#endif
+HEADER_INCLUDE_ASM("render/all_in_one_render", SetBlendMatrices__15cPS2GraphicsManPC15tMpfMatrixBlockPC8t4MatrixRPUl);
 
 //100%
 INCLUDE_ASM("render/all_in_one_render", _$_11cScreenTint);

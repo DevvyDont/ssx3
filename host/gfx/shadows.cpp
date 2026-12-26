@@ -384,7 +384,7 @@ void cPCGraphicsMan::queueShadows()
 }
 
 /**
- * Round V1: the shine pass of patch record @p rec (drawn by @p draw), cPS2BezierMan_addShinePass's: a mesh record of
+ * Round V1: the shine pass of patch record @p rec (drawn by @p draw), cPS2BezierMan::addShinePass's: a mesh record of
  * its grid in the same view and sort words, coloured 0x80 as chains 1 / 2 colour every vertex, with uv = (n, 1) x the
  * shine matrix AddPatch kept (n the patch's normal at the grid point), texture 1 = the patch's m_sTextures[2] or
  * mSpecTexID when that is negative, with its function, clamped (word 0 |= 0x30), and ALPHA_2 mode 17 (Cs x Ad + Cd)
@@ -422,7 +422,7 @@ int cPCGraphicsMan::shinePass(const sGfxDraw& draw, const sGfxRecord& rec)
         }
     }
     sGfxRenderState st = draw.mState;          // the patch's scissor
-    const unsigned int w1 = draw.mSortState[1];  // round V2: gsPacket_addTest / gsPacket_addZBuf of the patch's word 1
+    const unsigned int w1 = draw.mSortState[1];  // round V2: sGifPacket::addTest / sGifPacket::addZBuf of the patch's word 1
     const unsigned int atest = (w1 >> 20) & 3, ztest = (w1 >> 23) & 3;
     st.mAlphaTest = 1;
     st.mAlphaFunc = atest == 2 ? kGfxAlphaLess : (atest == 3 ? kGfxAlphaGreater : kGfxAlphaAlways);

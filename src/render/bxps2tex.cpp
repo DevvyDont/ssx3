@@ -45,6 +45,7 @@
 #include "libc.h"
 #include "render/graphicsman.h"
 #include "render/lightman.h"
+#include "mem/memfill.h"
 #include "sce/eekernel.h"
 #include "eeasm.h"
 #include "fe/ovstate.h"
@@ -55,14 +56,6 @@
 typedef int cQuad128 __attribute__((mode(TI)));
 
 #ifdef SKIP_ASM
-struct sRailPair {
-    int a;
-    int b;
-};
-
-extern "C" void InvalidDCache(void* begin, void* end);
-extern "C" void scratchpad_storeSpareArea(void* base, int size, int mode);
-extern "C" void MEM_fill(void* dst, int c, int n);
 #endif
 
 //100%
@@ -157,7 +150,6 @@ extern "C" void vramHeap_init(void* list, int startAddr, int heapSize, void* poo
 //100%
 INCLUDE_ASM("render/bxps2tex", vramHeap_moveLinksToScratchpad);
 #ifdef SKIP_ASM
-extern "C" int scratchpad_loadSpareArea(void* base, int size, int mode);
 
 /**
  * Moves a block allocator's link array into the scratchpad ring for fast access.
@@ -168,7 +160,7 @@ extern "C" int scratchpad_loadSpareArea(void* base, int size, int mode);
 extern "C" void vramHeap_moveLinksToScratchpad(void* self)
 {
     SyncDCache(self, (char*)self + 0x1FEF);
-    *(int*)((char*)self + 0x1FF0) = scratchpad_loadSpareArea(self, 0x1FF0, 2);
+    *(void**)((char*)self + 0x1FF0) = scratchpad_loadSpareArea(self, 0x1FF0, 2);
 }
 #endif
 
@@ -559,11 +551,6 @@ extern "C" void vramHeap_freeAllBlocks(void* self)
 //100%
 INCLUDE_ASM("render/bxps2tex", resetTextureUseTable);
 #ifdef SKIP_ASM
-struct sRailPair66F8 {
-    int a;
-    int b;
-};
-
 // PORT: 128-bit fill pattern built through a union of two 64-bit halves.
 static inline cQuad128 makeFill66F8(ulong lo, ulong hi)
 {
@@ -593,7 +580,7 @@ extern "C" void resetTextureUseTable()
 {
     cQuad128 fill = makeFill66F8(0xFFFFFFFF, 0xFFFFFFFF);
     InvalidDCache(cPS2DeferManager::textureUseTable,
-                  cPS2DeferManager::textureUseTable + sizeof(cPS2DeferManager::textureUseTable) - 1);
+                  (char*)cPS2DeferManager::textureUseTable + sizeof(cPS2DeferManager::textureUseTable) - 1);
     cQuad128* spadCursor = (cQuad128*)cPS2ScratchPad::freeSpace;
     unsigned int n = spadFree66F8() >> 4;
     for (; n != 0; n--) {
@@ -605,7 +592,7 @@ extern "C" void resetTextureUseTable()
         if (left < chunk) {
             chunk = left;
         }
-        scratchpad_storeSpareArea(&((sRailPair66F8*)cPS2DeferManager::textureUseTable)[i], chunk * 8, 2);
+        scratchpad_storeSpareArea(&cPS2DeferManager::textureUseTable[i], chunk * 8, 2);
     }
 }
 #endif
@@ -737,8 +724,8 @@ extern "C" bool vramHeap_evictCheapestBlock(sRailNodeMan* self, int size, int sk
         if (owner == skipA || owner == skipB) {
             continue;
         }
-        sRailPair66F8* pr = &((sRailPair66F8*)cPS2DeferManager::textureUseTable)[owner];
-        int cost = age < pr->a ? sz * pr->b : 0;
+        tTextureUse* pr = &cPS2DeferManager::textureUseTable[owner];
+        int cost = age < pr->mLastUse ? sz * pr->mCount : 0;
         if (cost < best) {
             best = cost;
             bestIdx = i;
@@ -807,10 +794,10 @@ extern "C" void vramHeap_evictCheapestRun(sRailNodeMan* self, int size, int skip
                 best = cost;
                 bestIdx = Start;
             }
-            sRailPair* pr = &((sRailPair*)cPS2DeferManager::textureUseTable)[StartPtr->mOwner];
+            tTextureUse* pr = &cPS2DeferManager::textureUseTable[StartPtr->mOwner];
             sum -= StartPtr->mBlockSize;
-            if ((StartPtr->mBlockAddr & 1) && level < pr->a) {
-                cost -= StartPtr->mBlockSize * pr->b;
+            if ((StartPtr->mBlockAddr & 1) && level < pr->mLastUse) {
+                cost -= StartPtr->mBlockSize * pr->mCount;
             }
             Start = StartPtr->mNext;
             StartPtr = &self->nodes[Start];
@@ -833,10 +820,10 @@ extern "C" void vramHeap_evictCheapestRun(sRailNodeMan* self, int size, int skip
                 sum = 0;
                 cost = 0;
             } else {
-                sRailPair* pr = &((sRailPair*)cPS2DeferManager::textureUseTable)[EndPtr->mOwner];
+                tTextureUse* pr = &cPS2DeferManager::textureUseTable[EndPtr->mOwner];
                 sum += EndPtr->mBlockSize;
-                if ((EndPtr->mBlockAddr & 1) && level < pr->a) {
-                    cost += EndPtr->mBlockSize * pr->b;
+                if ((EndPtr->mBlockAddr & 1) && level < pr->mLastUse) {
+                    cost += EndPtr->mBlockSize * pr->mCount;
                 }
                 End = EndPtr->mNext;
                 EndPtr = &self->nodes[End];
@@ -1770,7 +1757,7 @@ void cTextureMan::LockFrameToTexture(int idx, ulong** pp)
 #endif
 
 //100%
-INCLUDE_ASM("render/bxps2tex", ShadowClearLockTexture__11cTextureManiPfPPUl);
+INCLUDE_ASM("render/bxps2tex", ShadowClearLockTexture__11cTextureManiRC5tARGBPPUl);
 #ifdef SKIP_ASM
 union sFloatBits7F18 {
     float f;
@@ -1789,7 +1776,7 @@ union sFloatBits7F18 {
  * @param color  the fill colour {a, r, g, b} in 0..1
  * @param pp  the packet cursor, advanced past the 14 words written
  */
-void cTextureMan::ShadowClearLockTexture(int idx, float* color, ulong** pp)
+void cTextureMan::ShadowClearLockTexture(int idx, const tARGB& color, ulong** pp)
 {
     tTexInfo* renderTex = m_pTexInfo[idx].pTexInfo;
     ulong* packet = *pp;
@@ -1802,8 +1789,8 @@ void cTextureMan::ShadowClearLockTexture(int idx, float* color, ulong** pp)
     packet[4] = ((ulong)0x44000000 << 32) | 1;
     packet[5] = 21776;
     packet[6] = 270;
-    packet[7] = (ulong)(int)(color[1] * 128.0f) | ((ulong)(int)(color[2] * 128.0f) << 8) |
-           ((ulong)(int)(color[3] * 128.0f) << 16) | ((ulong)(int)(color[0] * 128.0f) << 24) |
+    packet[7] = (ulong)(int)(color.R * 128.0f) | ((ulong)(int)(color.G * 128.0f) << 8) |
+           ((ulong)(int)(color.B * 128.0f) << 16) | ((ulong)(int)(color.A * 128.0f) << 24) |
            ((ulong)qValue.i << 32);
     packet[8] = (ulong)((0x800 - ((1 << renderTex->mTEX0Bits.TW) >> 1)) << 4) |
            ((ulong)((0x800 - ((1 << renderTex->mTEX0Bits.TH) >> 1)) << 4) << 16) | ((ulong)1 << 32);
@@ -2059,11 +2046,9 @@ void cTextureMan::buildClutUpload(int idx, ulong** dma, ulong** gif)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("render/bxps2tex", ensureContextTextures__11cTextureManiiiPPUlPPv);
+INCLUDE_ASM("render/bxps2tex", ensureContextTextures__11cTextureManiiiPPUlT4);
 #ifdef SKIP_ASM
 extern "C" void selectContextTexture__11cTextureManiiPPUl(cTextureMan* self, int idx, int slot, ulong** dma);
-extern "C" ulong* claimBuffer__14cPS2ScratchPadUiii(void* ring, unsigned int addr, int size, int flags);
-extern "C" void* flushBufferTo__14cPS2ScratchPadPci(void* ring, ulong* p, int a2);
 
 struct sUpNode_8660 {
     int flags;
@@ -2091,7 +2076,7 @@ struct sUpMgr_8660 {
  * (cTextureMan::buildPixelUpload) in an upload chain opened at *@p gifOut; a CLUT not in VRAM gets a 0x100- or 0x400-byte block (flag
  * 4) and cTextureMan::buildClutUpload. The upload chain is closed into *@p gifOut; when nothing was sent a 1-quadword no-op goes to
  * *@p pp instead. Finally cTextureMan::selectContextTexture emits the register settings for each given texture. The rail/particle batch
- * renderer cPS2DeferManager_buildDmaChains calls it per draw node.
+ * renderer cPS2DeferManager::buildDmaChains calls it per draw node.
  *
  * @param context1Tex  texture id for context 1 (negative for none)
  * @param context2Tex  texture id for context 2 (negative for none)
@@ -2100,7 +2085,7 @@ struct sUpMgr_8660 {
  * @param gifOut  the upload buffer cursor, updated when an upload chain was built
  */
 // PORT: 64-bit `ulong` GIF/DMA packet words.
-void cTextureMan::ensureContextTextures(int context1Tex, int context2Tex, int evictLevel, ulong** pp, void** gifOut)
+void cTextureMan::ensureContextTextures(int context1Tex, int context2Tex, int evictLevel, ulong** pp, ulong** gifOut)
 {
     ulong* cur = *pp;
     tTexInfo* objs[2];
@@ -2137,7 +2122,7 @@ void cTextureMan::ensureContextTextures(int context1Tex, int context2Tex, int ev
             texRecord->mTexBlock = n;
             texRecord->mTexAddr = (fl >> 8) << shift;
             if (gif == 0)
-                gif = claimBuffer__14cPS2ScratchPadUiii(SPRMan, *(unsigned int*)gifOut, -1, 0);
+                gif = SPRMan->claimBuffer(*gifOut, -1, 0);
             buildPixelUpload(idx, &cur, &gif);
             sent = 1;
         }
@@ -2152,13 +2137,13 @@ void cTextureMan::ensureContextTextures(int context1Tex, int context2Tex, int ev
             texRecord->mCLUTBlock = n;
             texRecord->mCLUTAddr = fl >> 8;
             if (gif == 0)
-                gif = claimBuffer__14cPS2ScratchPadUiii(SPRMan, *(unsigned int*)gifOut, -1, 0);
+                gif = SPRMan->claimBuffer(*gifOut, -1, 0);
             buildClutUpload(idx, &cur, &gif);
             sent = 1;
         }
     }
     if (gif != 0)
-        *gifOut = flushBufferTo__14cPS2ScratchPadPci(SPRMan, gif, 4);
+        *gifOut = SPRMan->flushBufferTo(gif, 4);
     if (!sent) {
         cur[0] = 0x10000001;
         cur[1] = 0;
