@@ -29,12 +29,8 @@ struct t4MatrixVU : t4Matrix {
 
     t4Vector operator*(const t4vect& v) const { return t4Matrix::operator*(v); }
     // b, then this.
-    t4MatrixVU operator*(const t4MatrixVU& b) const
-    {
-        t4MatrixVU result;
-        Mat4MulVolatile(&result, this, &b);
-        return result;
-    }
+    t4MatrixVU(const t4Matrix& a, const t4Matrix& b) { Mat4MulVolatile(this, &a, &b); }
+    t4MatrixVU operator*(const t4MatrixVU& b) const { return t4MatrixVU(*this, b); }
 
     // What it did, after a scaling along each axis.
     t4MatrixVU scale(const t4vect& s) const

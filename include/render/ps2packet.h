@@ -75,18 +75,23 @@ enum eGIFFormat { kGIF_PACKED = 0, kGIF_REGLIST = 1, kGIF_IMAGE = 2 };
 enum eGSRegister {
     kGS_PRIM = 0x00, kGS_RGBAQ = 0x01, kGS_ST = 0x02, kGS_UV = 0x03, kGS_XYZF2 = 0x04, kGS_XYZ2 = 0x05,
     kGS_TEX0_1 = 0x06, kGS_TEX0_2 = 0x07, kGS_CLAMP_1 = 0x08, kGS_CLAMP_2 = 0x09, kGS_TEX1_1 = 0x14, kGS_TEX1_2 = 0x15,
-    kGS_XYOFFSET_1 = 0x18, kGS_XYOFFSET_2 = 0x19, kGS_PRMODECONT = 0x1A, kGS_SCANMSK = 0x22, kGS_TEXA = 0x3B,
+    kGS_XYOFFSET_1 = 0x18, kGS_XYOFFSET_2 = 0x19, kGS_PRMODECONT = 0x1A, kGS_TEX2_1 = 0x16, kGS_TEX2_2 = 0x17,
+    kGS_MIPTBP1_1 = 0x34, kGS_MIPTBP1_2 = 0x35, kGS_MIPTBP2_1 = 0x36, kGS_MIPTBP2_2 = 0x37,
+    kGS_SCANMSK = 0x22, kGS_TEXA = 0x3B,
     kGS_FOGCOL = 0x3D, kGS_TEXFLUSH = 0x3F, kGS_SCISSOR_1 = 0x40, kGS_SCISSOR_2 = 0x41,
     kGS_ALPHA_1 = 0x42, kGS_ALPHA_2 = 0x43, kGS_DIMX = 0x44, kGS_DTHE = 0x45, kGS_COLCLAMP = 0x46, kGS_TEST_1 = 0x47,
     kGS_TEST_2 = 0x48, kGS_PABE = 0x49, kGS_FBA_1 = 0x4A, kGS_FBA_2 = 0x4B, kGS_FRAME_1 = 0x4C, kGS_FRAME_2 = 0x4D,
     kGS_ZBUF_1 = 0x4E, kGS_ZBUF_2 = 0x4F,
-    kGS_BITBLTBUF = 0x50, kGS_TRXPOS = 0x51, kGS_TRXREG = 0x52, kGS_TRXDIR = 0x53
+    kGS_BITBLTBUF = 0x50, kGS_TRXPOS = 0x51, kGS_TRXREG = 0x52, kGS_TRXDIR = 0x53,
+    kGS_FINISH = 0x61
 };
 
 // The registers' values.
 #define GS_RGBAQ(r, g, b, a, q) \
     ((ulong)(r) | ((ulong)(g) << 8) | ((ulong)(b) << 16) | ((ulong)(a) << 24) | ((ulong)(q) << 32))
 #define GS_ST(s, t) ((ulong)(s) | ((ulong)(t) << 32))
+#define GS_UV(u, v) ((ulong)(u) | ((ulong)(v) << 16))                               // in sixteenths of a texel
+#define GS_XYOFFSET(x, y) ((ulong)(x) | ((ulong)(y) << 32))                         // the same
 #define GS_XYZ(x, y, z) ((ulong)(x) | ((ulong)(y) << 16) | ((ulong)(z) << 32))     // x and y in sixteenths of a pixel
 #define GS_FRAME(page, width64, format, keepMask) \
     ((ulong)(page) | ((ulong)(width64) << 16) | ((ulong)(format) << 24) | ((ulong)(keepMask) << 32))
@@ -97,7 +102,43 @@ enum eGSDepthTest { kGS_ZTST_NEVER = 0, kGS_ZTST_ALWAYS = 1, kGS_ZTST_GEQUAL = 2
 #define GS_TEST_MARKED(depthTest) (GS_TEST_DEPTH(depthTest) | (1 << 14) | (1 << 15))
 #define GS_TEST_UNMARKED(depthTest) (GS_TEST_DEPTH(depthTest) | (1 << 14))
 
-// The drawing's bounds, of a tDeferViewPort: first and last pixel.
+// What is drawn: triangles in pairs that make a rectangle, with a texture, blended, the texture's place in texels (UV).
+enum eGSPrim {
+    kGSPrim_Sprite = 6, kGSPrim_Textured = 1 << 4, kGSPrim_Blended = 1 << 6, kGSPrim_TexelCoords = 1 << 8
+};
+enum eGSTextureFunction { kGS_MODULATE = 0, kGS_DECAL = 1 };     // times the vertex's colour, or as it is
+// A texture without a palette: 1 << widthLog by 1 << heightLog texels, with its own alpha.
+#define GS_TEX0(block, width64, format, widthLog, heightLog, function)                                     \
+    ((ulong)(block) | ((ulong)(width64) << 14) |                                                           \
+     (((ulong)(format) << 20) | ((ulong)(widthLog) << 26) | ((ulong)(heightLog) << 30) | ((ulong)1 << 34) | \
+      ((ulong)(function) << 35)))
+// and a palette of 32-bit colours, loaded when this is set
+#define GS_TEX0_PALETTE(block) ((ulong)(block) << 37)
+#define GS_TEX0_LOAD_PALETTE ((ulong)1 << 61)
+// Every field, by the manual's names.
+#define GS_SET_TEX0(tbp, tbw, psm, tw, th, tcc, tfx, cbp, cpsm, csm, csa, cld)                             \
+    ((ulong)(tbp) | ((ulong)(tbw) << 14) | ((ulong)(psm) << 20) | ((ulong)(tw) << 26) |                    \
+     ((ulong)(th) << 30) | ((ulong)(tcc) << 34) | ((ulong)(tfx) << 35) | ((ulong)(cbp) << 37) |            \
+     ((ulong)(cpsm) << 51) | ((ulong)(csm) << 55) | ((ulong)(csa) << 56) | ((ulong)(cld) << 61))
+#define GS_SET_TEX1(lcm, mxl, mmag, mmin, l, k)                                                            \
+    ((ulong)(lcm) | ((ulong)(mxl) << 2) | ((ulong)(mmag) << 5) | ((ulong)(mmin) << 6) |                    \
+     ((ulong)(l) << 19) | ((ulong)(k) << 32))
+#define GS_TEX1_SMOOTH ((1 << 5) | (1 << 6))
+#define GS_CLAMP_BOTH 5
+#define GS_CLAMP_REGION(left, right, top, bottom)                                                          \
+    ((ulong)((2 << 0) | (2 << 2)) | ((ulong)(left) << 4) | ((ulong)(right) << 14) | ((ulong)(top) << 24) | \
+     ((ulong)(bottom) << 34))
+#define GS_TEXA(alpha) ((ulong)(alpha) << 32)
+// Blending: (a - b) * c + d, with 128 as 1 for c.
+enum eGSBlendColour { kGSBlend_Source = 0, kGSBlend_Dest = 1, kGSBlend_Zero = 2 };
+enum eGSBlendAlpha { kGSBlend_SourceAlpha = 0, kGSBlend_DestAlpha = 1, kGSBlend_Fix = 2 };
+#define GS_ALPHA(a, b, c, d) ((a) | ((b) << 2) | ((c) << 4) | ((d) << 6))
+#define GS_ALPHA_FIX(a, b, d, fix) (GS_ALPHA(a, b, kGSBlend_Fix, d) | ((ulong)(fix) << 32))
+#define GS_Q_ONE 0x3F800000     // 1.0f
+
+// The drawing's bounds: first and last pixel. Of a rectangle, and of a tDeferViewPort.
+#define GS_SCISSOR_RECT(x, y, w, h)                                                                        \
+    ((ulong)(x) | ((ulong)((x) + (w) - 1) << 16) | ((ulong)(y) << 32) | ((ulong)((y) + (h) - 1) << 48))
 #define GS_SCISSOR(port)                                                                                   \
     ((ulong)(port).x | ((ulong)((port).x + ((port).w - 1)) << 16) | ((ulong)(port).y << 32) |              \
      ((ulong)((port).y + ((port).h - 1)) << 48))

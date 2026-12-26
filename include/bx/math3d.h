@@ -99,15 +99,6 @@ inline t3Vector t3vect::operator!() const
     return *this;
 }
 
-// w is 1 in a position and 0 in a direction.
-struct t4Vector : t4vect {
-    t4Vector() {}
-    t4Vector(float ix, float iy, float iz, float iw) { x = ix; y = iy; z = iz; w = iw; }
-    t4Vector(const t3Vector& v, const float& iw) { x = v.x; y = v.y; z = v.z; w = iw; }
-    explicit t4Vector(const t3vect& v) { x = v.x; y = v.y; z = v.z; w = 0.0f; }     // a direction
-    t4Vector(const t4vect& v) : t4vect(v) {}
-};
-
 struct t2Vector {
     float x, y;
 
@@ -120,12 +111,35 @@ struct t2Vector {
     t2Vector(float ix, float iy) { X() = ix; Y() = iy; }
     explicit t2Vector(const t4vect& v) { x = v.x; y = v.y; }
 
+    float operator~() const { return SqrtF(x * x + y * y); }        // the length, as t3vect's
+    t2Vector operator/(float s) const
+    {
+        float k = 1.0f / s;
+        return t2Vector(x * k, y * k);
+    }
+    t2Vector operator!() const
+    {
+        float length = ~*this;
+        if (length != 0.0f) return *this / length;
+        return t2Vector(x, y);
+    }
     t2Vector operator+(const t2Vector& b) const { return t2Vector(x + b.x, y + b.y); }
     t2Vector operator-(const t2Vector& b) const { return t2Vector(x - b.x, y - b.y); }
     t2Vector operator*(float k) const { return t2Vector(x * k, y * k); }
     void operator+=(const t2Vector& b) { x += b.x; y += b.y; }
     void operator*=(float k) { x *= k; y *= k; }
-    float operator~() const { return SqrtF(x * x + y * y); }        // the length, as t3vect's
+};
+
+// w is 1 in a position and 0 in a direction.
+struct t4Vector : t4vect {
+    t4Vector() {}
+    t4Vector(float ix, float iy, float iz, float iw) { x = ix; y = iy; z = iz; w = iw; }
+    t4Vector(const t3Vector& v, const float& iw) { x = v.x; y = v.y; z = v.z; w = iw; }
+    t4Vector(const t2Vector& v, const float& iz, const float& iw) { x = v.x; y = v.y; z = iz; w = iw; }
+    explicit t4Vector(const t3vect& v) { x = v.x; y = v.y; z = v.z; w = 0.0f; }     // a direction
+    t4Vector(const t4vect& v) : t4vect(v) {}
+
+    void setXYZ(const t3vect& v) { x = v.x; y = v.y; z = v.z; }     // (name ours)
 };
 
 // A rotation: x, y, z are the axis times the sine of half the angle, w is the cosine.

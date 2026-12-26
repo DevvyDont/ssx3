@@ -23,6 +23,14 @@ void AIsetseed(void* self);
 void BXsrand(uint seed);
 void cRandom_init(void* self);
 
+// The macros, which work an argument out twice; MinOf and MaxOf (minmax.h) do not. The game has both.
+#ifndef MIN
+#define MIN(a, b) ((a) < (b) ? (a) : (b))
+#endif
+#ifndef MAX
+#define MAX(a, b) ((a) > (b) ? (a) : (b))
+#endif
+
 #ifdef __cplusplus
 // EA's small float helpers (On Tour's names; its asserts put them in bxutil.h).
 
@@ -47,6 +55,12 @@ inline float frand(float lo, float hi)
 inline float bracket(float lo, float v, float hi)
 {
     return lo <= v ? MinOf(v, hi) : lo;
+}
+
+/** From a to b as t goes from 0 to 1 (name ours; the cameras have a lerp that rounds otherwise). */
+inline float interpolate(const float& a, const float& b, float t)
+{
+    return a + (b - a) * t;
 }
 
 /** val moved toward des by at most step. */
