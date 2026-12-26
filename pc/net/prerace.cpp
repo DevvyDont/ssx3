@@ -154,8 +154,7 @@ void DrawFill(float alpha, int layer, float r, float g, float b)
     gm->m_pCurrentDrawState->m_bitGroups[1] = (gm->m_pCurrentDrawState->m_bitGroups[1] & ~0x1800000) | 0x1000000;
     gm->m_pCurrentDrawState->m_bitGroups[1] &= ~0x300000;
     gm->m_pCurrentDrawState->m_bitGroups[1] &= ~0xFF000;
-    float lo[2] = {-1.0f, -1.0f}, hi[2] = {1.0f, 1.0f}, col[4] = {Clamp01(alpha), r, g, b};  // (a, r, g, b)
-    sPreG2D->drawRect4(lo, hi, col, 0.0f);
+    sPreG2D->drawRect(t2Vector(-1.0f, -1.0f), t2Vector(1.0f, 1.0f), tARGB(Clamp01(alpha), r, g, b), 0.0f);
     gm->m_pCurrentDrawState--;
 }
 

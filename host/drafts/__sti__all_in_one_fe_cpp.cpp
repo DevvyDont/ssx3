@@ -103,13 +103,13 @@ struct sNames15_FE {
 };
 
 CFM_SAV_DECLARE(fe)
-extern char cOVState_FINAL_STANDINGS_chatSelectedColour[], D_004C8418[], kUberGlowColourLevel1[], D_004C8438[];
-extern char kUberGlowColourLevel2[], D_004C8458[], kUberGlowColourLevel3[], D_004C8478[], kUberGlowColourLevel4[], D_004C8498[], kUberPowerGlowColour[], D_004C84B8[], kBoostBarLowColour[], D_004C84D8[], kBoostBarMidColour[], D_004C84F8[];
+extern char cOVState_FINAL_STANDINGS_chatSelectedColour[], D_004C8418[], D_004C8438[];
+extern char D_004C8458[], D_004C8478[], D_004C8498[], kUberPowerGlowColour[], D_004C84B8[], kBoostBarLowColour[], D_004C84D8[], kBoostBarMidColour[], D_004C84F8[];
 extern char kBoostBarHighColour[], D_004C8518[], kLandTrickPointColourPeak[], D_004C8538[], kLandRepeatTrickPointColourPeak[], D_004C8558[], D_004C8578[], D_004C8598[], D_004C85B8[], D_004C85D8[], D_004C85F8[], kTrickMultAnimColour[];
 extern char D_004C8618[], kSSPlayerRankBoxColour[], D_004C8638[], D_004C8658[], D_004C8678[], kTimeExpiryWarningColour[], D_004C8698[], kBigRadioTextHeaderColour[], D_004C86B8[], kBigRadioTextSongColour[], D_004C86D8[], kBigRadioTextGeneralColour[];
 extern char D_004C86F8[], kPtChallengeSuccessColour[], D_004C8718[], kComboIncreaseAnimColour[], D_004C8738[], kBonusIncreaseAnimColour[], D_004C8758[], kEarnBonusConfirmAnimColour[], D_004C8778[], kMailColourNormal[], D_004C8798[], kMailColourHilite[];
 extern char D_004C87B8[], kMessageBkgdColour[], D_004C87D8[], kRiderStatusValueMsgColour[], D_004C87F8[], D_004C8818[], D_004C8838[], D_004C8858[], D_004C8878[], kOppPointDiffBehindColour[], D_004C8898[], kOppPointDiffJustBehindColour[];
-extern char D_004C88B8[], kOppPointDiffAheadColour[], D_004C88D8[], D_004C8940[], cOVTemplate_PauseMenu_selectedLockedColour[], cOVTemplate_PauseMenu_selectedColour[], cOVTemplate_PauseMenu_lockedColour[], cOVTemplate_PauseMenu_regularColour[], kMAPCOLOR_HIGHLIGHTED_LOCKED[], kMAPCOLOR_HIGHLIGHTED[], kMAPCOLOR_REGULAR_LOCKED[], kMAPCOLOR_REGULAR[];
+extern char D_004C88B8[], kOppPointDiffAheadColour[], cOVTemplate_PauseMenu_selectedLockedColour[], cOVTemplate_PauseMenu_selectedColour[], cOVTemplate_PauseMenu_lockedColour[], cOVTemplate_PauseMenu_regularColour[], kMAPCOLOR_HIGHLIGHTED_LOCKED[], kMAPCOLOR_HIGHLIGHTED[], kMAPCOLOR_REGULAR_LOCKED[], kMAPCOLOR_REGULAR[];
 extern char D_004C8B68[], D_004C8B78[], D_004C8B88[], D_004C8B98[], D_004C8BA8[], D_004C8BB8[], cOVState_PRIVATEMESSAGE_chatSelectedColour[];
 extern char cHUDRadar_riderSlots_raw[] __asm__("cHUDRadar_riderSlots");
 // The unit declares these later as colour structs; bind by asm label.
@@ -131,7 +131,6 @@ WPR_DECLARE(fe)
 extern sSlot_FE kAnimIDInvalid_fe;
 extern int kNullNameField_fe;
 extern int kNullNameField_fe_word1;
-extern float D_004A4F50, D_004A4F54, D_004A4F58, D_004A4F5C;
 
 extern "C" void __sti__all_in_one_fe_cpp(int init, int prio)
 {
@@ -658,13 +657,13 @@ extern "C" void __sti__all_in_one_fe_cpp(int init, int prio)
         WPR_CONSTRUCT(fe);
         new (cOVState_FINAL_STANDINGS_chatSelectedColour) sCol_FE(1.0f, 1.0f, 1.0f, 1.0f);
         new (D_004C8418) sCol_FE(1.0f, 1.0f, 1.0f, 1.0f);
-        new (kUberGlowColourLevel1) tARGB(cfm_sav_FE_HUD_Boost_kUberGlowColourLevel1_fe);
+        new (&kUberGlowColourLevel1) tARGB(cfm_sav_FE_HUD_Boost_kUberGlowColourLevel1_fe);
         new (D_004C8438) sCol_FE(1.0f, 0.0f, 1.0f, 1.0f);
-        new (kUberGlowColourLevel2) tARGB(cfm_sav_FE_HUD_Boost_kUberGlowColourLevel2_fe);
+        new (&kUberGlowColourLevel2) tARGB(cfm_sav_FE_HUD_Boost_kUberGlowColourLevel2_fe);
         new (D_004C8458) sCol_FE(1.0f, 1.0f, 0.0f, 0.0f);
-        new (kUberGlowColourLevel3) tARGB(cfm_sav_FE_HUD_Boost_kUberGlowColourLevel3_fe);
+        new (&kUberGlowColourLevel3) tARGB(cfm_sav_FE_HUD_Boost_kUberGlowColourLevel3_fe);
         new (D_004C8478) sCol_FE(1.0f, 0.800000011920929f, 0.44999998807907104f, 1.0f);
-        new (kUberGlowColourLevel4) tARGB(cfm_sav_FE_HUD_Boost_kUberGlowColourLevel4_fe);
+        new (&kUberGlowColourLevel4) tARGB(cfm_sav_FE_HUD_Boost_kUberGlowColourLevel4_fe);
         new (D_004C8498) sCol_FE(1.0f, 1.0f, 1.0f, 1.0f);
         new (kUberPowerGlowColour) tARGB(cfm_sav_FE_HUD_Boost_kUberPowerGlowColour_fe);
         new (D_004C84B8) sCol_FE(1.0f, 0.0f, 1.0f, 0.0f);
@@ -733,8 +732,8 @@ extern "C" void __sti__all_in_one_fe_cpp(int init, int prio)
         new (kOppPointDiffJustBehindColour) tARGB(cfm_sav_FE_HUD_OppPointDiff_kOppPointDiffJustBehindColour_fe);
         new (D_004C88B8) sCol_FE(1.0f, 1.0f, 0.0f, 0.0f);
         new (kOppPointDiffAheadColour) tARGB(cfm_sav_FE_HUD_OppPointDiff_kOppPointDiffAheadColour_fe);
-        new (D_004C88D8) sNames26_FE;
-        new (D_004C8940) sNames15_FE;
+        new (&kGenTexElemID) sNames26_FE;
+        new (&kAdrenalinElemTexID) sNames15_FE;
         {
             sButton_FE t;
             func_00416210(&t, 0, sizeof(sButton_FE));
@@ -810,10 +809,10 @@ extern "C" void __sti__all_in_one_fe_cpp(int init, int prio)
         new (cOVTemplate_PauseMenu_selectedColour) sCol_FE(1.0f, 1.0f, 1.0f, 1.0f);
         new (cOVTemplate_PauseMenu_lockedColour) sCol_FE(1.0f, 0.30000001192092896f, 0.30000001192092896f, 0.30000001192092896f);
         new (cOVTemplate_PauseMenu_regularColour) sCol_FE(1.0f, 0.0f, 0.0f, 0.0f);
-        D_004A4F50 = 0.699999988079071f;
-        D_004A4F54 = 0.699999988079071f;
-        D_004A4F58 = 0.699999988079071f;
-        D_004A4F5C = 0.699999988079071f;
+        kHelpTextScaleBase.x = 0.699999988079071f;
+        kHelpTextScaleBase.y = 0.699999988079071f;
+        kSkipTextScaleBase.x = 0.699999988079071f;
+        kSkipTextScaleBase.y = 0.699999988079071f;
         new (kMAPCOLOR_HIGHLIGHTED_LOCKED) sCol_FE(1.0f, 1.0f, 1.0f, 1.0f);
         new (kMAPCOLOR_HIGHLIGHTED) sCol_FE(1.0f, 1.0f, 1.0f, 1.0f);
         new (kMAPCOLOR_REGULAR_LOCKED) sCol_FE(1.0f, 0.0f, 0.0f, 0.0f);

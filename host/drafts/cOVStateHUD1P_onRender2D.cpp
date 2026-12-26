@@ -12,6 +12,116 @@ extern "C" float func_00391FB0(void* self, const char* str, void* out, int n, fl
 void func_001E91A8(void* self, void* a1) __asm__("getColour__C7tHUDDefR5tARGB");
 void func_001E91D0(void* self, void* a1) __asm__("getColour__C7tHUDDefR8t4Vector");
 
+// The types this draft was scored with (from the unit, which reads the classes now).
+// HUD element layout record (0x24 bytes, const tables in .rodata).
+struct sHudElem_9AD0 {
+    short x, y;         // 0x00
+    short w, h;         // 0x04
+    float sx, sy;       // 0x08
+    float col[4];       // 0x10
+    char alignX;        // 0x20
+    char alignY;        // 0x21
+    char blend;         // 0x22
+};
+void getElemPos_9AD0(const sHudElem_9AD0* e, t2Vector* out) __asm__("getPos__C7tHUDDefR8t2Vector");
+void getElemSize_9AD0(const sHudElem_9AD0* e, t2Vector* out, void* def) __asm__("getSize__C7tHUDDefR8t2VectorP15cTextureElement");
+void getElemScale_9AD0(const sHudElem_9AD0* e, t2Vector* out) __asm__("getScale__C7tHUDDefR8t2Vector");
+
+struct tARGB_9AD0 {
+    float r, g, b, a;
+    tARGB_9AD0() {}
+    tARGB_9AD0(float r_, float g_, float b_, float a_) : r(r_), g(g_), b(b_), a(a_) {}
+};
+
+struct tRect_9AD0 {
+    float x, y, w, h;
+};
+
+struct sRiderPanel {
+    int aiIndex;        // 0x00
+    int rider;          // 0x04
+    char trophy[0x3C];  // 0x08
+    int f44;            // 0x44
+    float f48;          // 0x48
+    float f4C;          // 0x4C
+    int f50;            // 0x50
+    tARGB_9AD0 col;     // 0x54
+    float f64;          // 0x64
+    float f68;          // 0x68
+    int f6C;            // 0x6C
+    float f70;          // 0x70
+    int f74;            // 0x74
+    float f78;          // 0x78
+    int f7C;            // 0x7C
+    int f80;            // 0x80
+    int f84;            // 0x84
+    int f88;            // 0x88
+};
+
+struct sSlot_9AD0 {
+    int pad0[3];
+    int id;
+    int pad10[2];
+};
+
+
+struct sGameOpts_9AD0 {
+    unsigned int flags;         // 0x000: bits 22-24 = language
+    char pad[0x284];
+};
+extern sGameOpts_9AD0 cBEOptionInterface_mOption;
+
+struct sScreenDim_9AD0 {
+    float pixels;
+};
+// The HUD by its retail offsets; the unit's C reads cOVStateHUD1P's members.
+struct sHUD1P {
+    char pad0[0xC];
+    int hash;                   // 0x00C
+    char* engine;               // 0x010
+    char pad14[0x48 - 0x14];
+    sRiderPanel panels[2];      // 0x048
+    int f160, f164, f168;       // 0x160
+    float w16C, w170, w174, w178; // 0x16C
+    int f17C, f180, f184, f188; // 0x17C
+    unsigned f18C;              // 0x18C
+    float f190;                 // 0x190
+    int f194, f198;             // 0x194
+    char pad19C[0x3A4 - 0x19C];
+    int f3A4, f3A8;             // 0x3A4
+    char pad3AC[0x3B4 - 0x3AC];
+    unsigned f3B4;              // 0x3B4
+    char pad3B8[0x3C0 - 0x3B8];
+    float f3C0;                 // 0x3C0
+    int f3C4, f3C8, f3CC;       // 0x3C4
+    float f3D0;                 // 0x3D0
+    char pad3D4[0x3E0 - 0x3D4];
+    sSlot_9AD0 slots[3];        // 0x3E0
+    int bank428;                // 0x428
+    void* font;                 // 0x42C
+    char* fontName;             // 0x430
+    void* w434, *w438, *w43C, *w440; // 0x434
+    void* w444[11];             // 0x444
+    void* w470;                 // 0x470
+    int mode;                   // 0x474
+    sScreenDim_9AD0 scrW, scrH; // 0x478
+    char pad480[0x490 - 0x480];
+    unsigned f490;              // 0x490
+    void* icons[26];            // 0x494
+    void* boost[5][3];          // 0x4FC
+    void* w538;                 // 0x538
+    tBarConfig bars[4];         // 0x53C
+    int rnd;                    // 0x55C
+    char box560[0x14C];         // 0x560
+    char box6AC[0x14C];         // 0x6AC
+    char box7F8[0x14C];         // 0x7F8
+    char pad944[0xA44 - 0x944];
+    int fA44;                   // 0xA44
+    char padA48[0xB48 - 0xA48];
+    char boxB48[0x14C];         // 0xB48
+    float fC94;                 // 0xC94
+};
+
 // HUD font (cFont): line height, shadow offset, base/current scale, colour and shadow colour.
 struct sFont_C3F8 {
     char pad0[0x14];
@@ -95,8 +205,6 @@ extern int cRenderToggles_m_DisableHUD;
 extern char* cWScriptMan_TheWScriptMan;
 extern char* cGameComm_mGameComm;
 extern float cSinCosTable_gSinCosTable[];
-extern const sHudElem_9AD0 D_004768B0[];
-extern const sHudElem_9AD0 D_004773F0[];
 // The scored draft referenced D_004A2138 ("%d"), which is now str_pct_d_j (a later rename pass mapped it to str_pct_d_e).
 extern char str_pct_d_j[];
 extern char D_004A2280[];
@@ -145,8 +253,6 @@ extern "C" void func_00391CB0(void* self, float x, float y, const char* str) __a
 extern "C" char* func_00392430(void* f, const char* str, char* dst, int max, float sx, float width) __asm__("cFont_textSmartLimit");
 extern "C" void func_00392908(void* font, float x, float y, const char* str) __asm__("centertext__5cFontffPCc");
 extern "C" float func_00309BA8(void* mission) __asm__("getHeightCurr__11cWScriptMan");
-extern "C" float func_0021E750(void* self, int align, int flags, float pos, float size, float scale) __asm__("cOVStateHUD1P_calcElemPosX");
-extern "C" float func_0021E7A8(void* self, int align, float pos, float size, float scale) __asm__("calcElemPosY__13cOVStateHUD1Piifff");
 extern "C" void func_0020EDA0(void* trophy, void* rider) __asm__("renderTracker__9cHUDRadarP6cRider");
 extern "C" void func_0020FB40(void* trophy, void* rider, int second) __asm__("renderSplitTracker__9cHUDRadarP6cRideri");
 // In the definition's parameter order (fe/all_in_one_fe.cpp: fill, sx, sy first): the EABI passes floats and ints in
@@ -165,20 +271,18 @@ extern "C" void func_00220AD0(void* self, const sHudElem_9AD0* defs, float t) __
 // copy (g++ 2.95's by-value class arguments), so the calls below pass a copy's address where the caller reuses it.
 void drawGlow_C3F8(void* self, const tARGB_9AD0* col, t2Vector* pos, t2Vector* size, float t, float sx, float sy, float amin, float amax) __asm__("cOVStateHUD1P_renderGlow");
 void drawUberChar_C3F8(void* self, const sHudElem_9AD0* defs, sRiderPanel* info, int riderIndex, int uberIndex, t2Vector* scale, const t2Vector& scaleRef, int mode, int flash) __asm__("cOVStateHUD1P_renderUberChar");
-void drawHudLine_C3F8(void* line, t2Vector* pos, const t2Vector* scale, const tARGB_9AD0* col, int alignX, int alignY) __asm__("drawTextPictLine");
 // Render helpers defined later in this unit.
-void calcPos_C3F8(void* self, t2Vector* out, const t2Vector& pos, const t2Vector& size, const t2Vector& scale, int alignX, int alignY, int flags) __asm__("cOVStateHUD1P_calcElemPos");
-void renderBitmap_C3F8(void* self, void* e, const t2Vector* pos, const t2Vector* size, const t2Vector* scale, const tARGB_9AD0* col) __asm__("cOVStateHUD1P_renderBitmap");
-void renderQuad_C3F8(void* self, const t2Vector* pos, const t2Vector* size, const t2Vector* scale, const tARGB_9AD0* col) __asm__("cOVStateHUD1P_renderQuad");
-void renderExplodeText_C3F8(void* self, const char* str, void* font, float amp, float x, float y) __asm__("cOVStateHUD1P_renderExplodeText");
-void renderTimeElem_C3F8(void* self, int a1, int a2, int a3, int a4, int a5, const sHudElem_9AD0* defs, int idx, int a8, const t2Vector* scaleMul, const t2Vector* posOff, const tARGB_9AD0* col) __asm__("cOVStateHUD1P_renderTime1");
-void renderTime_C3F8(void* self, int hour, int min, int sec, int a4, int a5, t2Vector* pos, t2Vector* scale, const tARGB_9AD0* col, int align, int flags, int a11) __asm__("cOVStateHUD1P_renderTime");
-void renderText_C3F8(void* self, void* font, const sHudElem_9AD0* defs, int idx, const char* str, char a5, const t2Vector* scaleMul, const t2Vector* posOff, const tARGB_9AD0* col, tRect_9AD0* rect, int align, int flags) __asm__("cOVStateHUD1P_renderText");
-// In the definition's parameter order (cOVStateHUD1P::renderText1: the blend float first).
-void renderTextLerp_C3F8(void* self, float t, void* font, const sHudElem_9AD0* defs, int idx1, int idx2, const char* str, int a5, const t2Vector* scaleMul, const t2Vector* posOff, const tARGB_9AD0* col, tRect_9AD0* rect, int align, int flags) __asm__("renderText1__13cOVStateHUD1PfP5cFontP7tHUDDefiiPCciPfT8P5tARGBT8ii");
-void renderTextW_C3F8(void* self, void* font, const sHudElem_9AD0* defs, int idx, const unsigned short* str, int a5, const t2Vector* scaleMul, const t2Vector* posOff, const tARGB_9AD0* col, tRect_9AD0* rect, int align, int flags) __asm__("cOVStateHUD1P_renderText2");
-void renderMultiText_C3F8(void* self, void* font, const sHudElem_9AD0* defs, int idx, const char* str, int a5, tRect_9AD0* rect) __asm__("cOVStateHUD1P_renderMultiText");
-void renderMultiTextW_C3F8(void* self, void* font, const sHudElem_9AD0* defs, int idx, const unsigned short* str, int a5, tRect_9AD0* rect) __asm__("cOVStateHUD1P_renderMultiText1");
+void calcPos_C3F8(void* self, t2Vector* out, const t2Vector& pos, const t2Vector& size, const t2Vector& scale, int alignX, int alignY, int flags) __asm__("calcElemPos__13cOVStateHUD1PR8t2VectorRC8t2VectorN22iii");
+void renderBitmap_C3F8(void* self, void* e, const t2Vector* pos, const t2Vector* size, const t2Vector* scale, const tARGB_9AD0* col) __asm__("renderBitmap__13cOVStateHUD1PP15cTextureElementRC8t2VectorN22RC5tARGB");
+void renderQuad_C3F8(void* self, const t2Vector* pos, const t2Vector* size, const t2Vector* scale, const tARGB_9AD0* col) __asm__("renderQuad__13cOVStateHUD1PRC8t2VectorN21RC5tARGB");
+void renderExplodeText_C3F8(void* self, const char* str, float amp, void* font, float x, float y) __asm__("renderExplodeText__13cOVStateHUD1PPCcfP5cFontff");
+void renderTimeElem_C3F8(void* self, int a1, int a2, int a3, int a4, int a5, const sHudElem_9AD0* defs, int idx, int a8, const t2Vector* scaleMul, const t2Vector* posOff, const tARGB_9AD0* col) __asm__("renderTime__13cOVStateHUD1PiiiiiPC7tHUDDefiiPC8t2VectorT9PC5tARGB");
+void renderTime_C3F8(void* self, int hour, int min, int sec, int a4, int a5, t2Vector* pos, t2Vector* scale, const tARGB_9AD0* col, int align, int flags, int a11) __asm__("renderTime__13cOVStateHUD1PiiiiiRC8t2VectorT6RC5tARGBiii");
+void renderText_C3F8(void* self, void* font, const sHudElem_9AD0* defs, int idx, const char* str, char a5, const t2Vector* scaleMul, const t2Vector* posOff, const tARGB_9AD0* col, tRect_9AD0* rect, int align, int flags) __asm__("renderText__13cOVStateHUD1PP5cFontPC7tHUDDefiPCciPC8t2VectorT6PC5tARGBP5tRectii");
+void renderTextLerp_C3F8(void* self, void* font, const sHudElem_9AD0* defs, int idx1, int idx2, float t, const char* str, int a5, const t2Vector* scaleMul, const t2Vector* posOff, const tARGB_9AD0* col, tRect_9AD0* rect, int align, int flags) __asm__("renderText__13cOVStateHUD1PP5cFontPC7tHUDDefiifPCciPC8t2VectorT8PC5tARGBP5tRectii");
+void renderTextW_C3F8(void* self, void* font, const sHudElem_9AD0* defs, int idx, const unsigned short* str, int a5, const t2Vector* scaleMul, const t2Vector* posOff, const tARGB_9AD0* col, tRect_9AD0* rect, int align, int flags) __asm__("renderText__13cOVStateHUD1PP5cFontPC7tHUDDefiPCUsiPC8t2VectorT6PC5tARGBP5tRectii");
+void renderMultiText_C3F8(void* self, void* font, const sHudElem_9AD0* defs, int idx, const char* str, int a5, tRect_9AD0* rect) __asm__("renderMultiText__13cOVStateHUD1PP5cFontPC7tHUDDefiPCciP5tRect");
+void renderMultiTextW_C3F8(void* self, void* font, const sHudElem_9AD0* defs, int idx, const unsigned short* str, int a5, tRect_9AD0* rect) __asm__("renderMultiText__13cOVStateHUD1PP5cFontPC7tHUDDefiPCUsiP5tRect");
 
 struct sV4_C3F8 {
     float x, y, z, w;
@@ -209,9 +313,6 @@ static inline sV4_C3F8 vu0Scale_C3F8(const sV4_C3F8& v, float s)
     return r;
 }
 
-static inline t2Vector operator+(const t2Vector& a, const t2Vector& b) { return t2Vector(a.x + b.x, a.y + b.y); }
-static inline t2Vector operator-(const t2Vector& a, const t2Vector& b) { return t2Vector(a.x - b.x, a.y - b.y); }
-static inline t2Vector operator*(const t2Vector& a, float s) { return t2Vector(a.x * s, a.y * s); }
 
 // Table sine (512 entries per turn).
 static inline float fastSin_C3F8(float x) { return cSinCosTable_gSinCosTable[(int)(x * 81.4873275756836f) & 0x1FF]; }
@@ -268,11 +369,11 @@ extern "C" void cOVStateHUD1P_onRender2D(void* vself)
     tBarConfig* pWipeoutMeterConfig;
     if (numViews == 1) {
         pGaugeConfig = &self->bars[0];
-        pHUDDef = D_004768B0;
+        pHUDDef = (const sHudElem_9AD0*)gHUD1P;
         pWipeoutMeterConfig = &self->bars[2];
     } else {
         pGaugeConfig = &self->bars[1];
-        pHUDDef = D_004773F0;
+        pHUDDef = (const sHudElem_9AD0*)gHUD2P;
         pWipeoutMeterConfig = &self->bars[3];
     }
     if (self->f3CC & 0x20000) {
@@ -700,7 +801,7 @@ extern "C" void cOVStateHUD1P_onRender2D(void* vself)
                             float sizeMult = 1.0f;
                             tRect_9AD0 drawDim;
                             if (p >= 0.20715196430683136f) {
-                                renderTextLerp_C3F8(self, p, self->font, pHUDDef, startHUDElement, 0x11, s, RiderIndex, 0, 0, 0, &drawDim, 0x7F, 0x7F);
+                                renderTextLerp_C3F8(self, self->font, pHUDDef, startHUDElement, 0x11, p, s, RiderIndex, 0, 0, 0, &drawDim, 0x7F, 0x7F);
                             } else {
                                 float currSizeFrame = p * 4.82737398147583f;
                                 tARGB_9AD0 overrideColour = kLandTrickPointColourPeak;
@@ -709,7 +810,7 @@ extern "C" void cOVStateHUD1P_onRender2D(void* vself)
                                     overrideColour = kLandRepeatTrickPointColourPeak;
                                 }
                                 t2Vector scale(sizeMult, sizeMult);
-                                renderTextLerp_C3F8(self, p, self->font, pHUDDef, startHUDElement, 0x11, s, RiderIndex, &scale, 0, &overrideColour, &drawDim, 0x7F, 0x7F);
+                                renderTextLerp_C3F8(self, self->font, pHUDDef, startHUDElement, 0x11, p, s, RiderIndex, &scale, 0, &overrideColour, &drawDim, 0x7F, 0x7F);
                             }
                             t2Vector scale(sizeMult, sizeMult);
                             float trickLevelBoxAlpha;
@@ -742,7 +843,7 @@ extern "C" void cOVStateHUD1P_onRender2D(void* vself)
                             char buffer[25];
                             sprintf(buffer, D_004A22A0, s);
                             tRect_9AD0 drawDim;
-                            renderTextLerp_C3F8(self, p, self->font, pHUDDef, 2, 0x11, buffer, RiderIndex, &scaleMultVect, 0, &appliedColour, &drawDim, 0x7F, 0x7F);
+                            renderTextLerp_C3F8(self, self->font, pHUDDef, 2, 0x11, p, buffer, RiderIndex, &scaleMultVect, 0, &appliedColour, &drawDim, 0x7F, 0x7F);
                             if (p < 0.6f) {
                                 if (p > 0.3f) {
                                     appliedColour.r *= 1.0f - (p - 0.3f) * 3.3333332538604736f;
@@ -772,7 +873,7 @@ extern "C" void cOVStateHUD1P_onRender2D(void* vself)
                             scaleMultVect.y = scaleMult;
                             char buffer[25];
                             tRect_9AD0 drawDim;
-                            renderTextLerp_C3F8(self, p, self->font, pHUDDef, 2, 0x11, getDollarString(hfx->displayInt), RiderIndex, &scaleMultVect, 0, &appliedColour, &drawDim, 0x7F, 0x7F);
+                            renderTextLerp_C3F8(self, self->font, pHUDDef, 2, 0x11, p, getDollarString(hfx->displayInt), RiderIndex, &scaleMultVect, 0, &appliedColour, &drawDim, 0x7F, 0x7F);
                             if (p < 0.6f) {
                                 if (p > 0.3f) {
                                     appliedColour.r *= 1.0f - (p - 0.3f) * 3.3333332538604736f;
@@ -969,7 +1070,7 @@ extern "C" void cOVStateHUD1P_onRender2D(void* vself)
                             t2Vector scale = (scale2 - scale1_) * p + scale1_;
                             ((sFont_C3F8*)self->font)->setScale(scale);
                             setDrawLayer_C3F8(pHUDDef[elemStart].blend);
-                            renderExplodeText_C3F8(self, s, self->font, p, pos.x, pos.y);
+                            renderExplodeText_C3F8(self, s, p, self->font, pos.x, pos.y);
                             ((sFont_C3F8*)self->font)->shadow = t2Vector(2.0f, 2.0f);
                         }
                         break;
@@ -1068,7 +1169,7 @@ extern "C" void cOVStateHUD1P_onRender2D(void* vself)
                         if (currRenderFlags & 0x200) {
                             setShadow_C3F8(self->font, 0.0f, 0.0f);
                             if (p >= 0.20715196430683136f) {
-                                renderTextLerp_C3F8(self, p, self->font, pHUDDef, 0x12, 0x38, getDollarString(hfx->displayInt), RiderIndex, 0, 0, 0, 0, 0x7F, 0x7F);
+                                renderTextLerp_C3F8(self, self->font, pHUDDef, 0x12, 0x38, p, getDollarString(hfx->displayInt), RiderIndex, 0, 0, 0, 0, 0x7F, 0x7F);
                             } else {
                                 float currSizeFrame = p * 4.82737398147583f;
                                 tARGB_9AD0 overrideColour = kLandTrickPointColourPeak;
@@ -1076,7 +1177,7 @@ extern "C" void cOVStateHUD1P_onRender2D(void* vself)
                                 t2Vector scale;
                                 scale.x = sizeMult;
                                 scale.y = sizeMult;
-                                renderTextLerp_C3F8(self, p, self->font, pHUDDef, 0x12, 0x38, getDollarString(hfx->displayInt), RiderIndex, &scale, 0, &overrideColour, 0, 0x7F, 0x7F);
+                                renderTextLerp_C3F8(self, self->font, pHUDDef, 0x12, 0x38, p, getDollarString(hfx->displayInt), RiderIndex, &scale, 0, &overrideColour, 0, 0x7F, 0x7F);
                             }
                             ((sFont_C3F8*)self->font)->shadow = t2Vector(2.0f, 2.0f);
                         }
@@ -1182,7 +1283,7 @@ extern "C" void cOVStateHUD1P_onRender2D(void* vself)
                         getElemPos_9AD0(&pHUDDef[0x49], &pos);
                         getElemScale_9AD0(&pHUDDef[0x49], &scale);
                         func_001E91A8((void*)&pHUDDef[0x49], &colour);
-                        drawHudLine_C3F8(self->box560, &pos, &scale, &colour, pHUDDef[0x49].alignX, pHUDDef[0x49].alignY);
+                        drawTextPictLine((tTextPictLine*)self->box560, pos, scale, *(tARGB*)&colour, pHUDDef[0x49].alignX, pHUDDef[0x49].alignY);
                     }
                 }
                 if ((currRenderFlags & 1) && pCurrRiderInfo->f44 >= 0) {
@@ -1274,10 +1375,10 @@ extern "C" void cOVStateHUD1P_onRender2D(void* vself)
                         ((sFont_C3F8*)self->font)->color = clr;
                         setDrawLayer_C3F8(pHUDDef[0x33].blend);
                         float maxCharHeight = (float)((sFont_C3F8*)self->font)->count * ((sFont_C3F8*)self->font)->baseScale.y * scale.y;
-                        float currPosY = func_0021E7A8(self, pHUDDef[0x33].alignY, pos.y, maxCharHeight * (float)numLines, 1.0f);
+                        float currPosY = ((cOVStateHUD1P*)self)->calcElemPosY(pos.y, maxCharHeight * (float)numLines, 1.0f, pHUDDef[0x33].alignY);
                         for (char LineIndex = 0; LineIndex < numLines; LineIndex++) {
                             float w = strWidth_C3F8(self->font, pLines[LineIndex]);
-                            float currPosX = func_0021E750(self, pHUDDef[0x33].alignX, 0, pos.x, w, 1.0f);
+                            float currPosX = ((cOVStateHUD1P*)self)->calcElemPosX(pos.x, w, 1.0f, pHUDDef[0x33].alignX, 0);
                             func_00391CB0(self->font, currPosX, currPosY, pLines[LineIndex]);
                             currPosY += maxCharHeight;
                         }
@@ -1392,7 +1493,7 @@ extern "C" void cOVStateHUD1P_onRender2D(void* vself)
             scaleMult.y = scaleMultVal;
             char timerText[4];
             sprintf(timerText, str_pct_d_j, countNum);
-            unsigned short* ustrResuming = getLocString_9AD0("kT_OVRCMNResumingGame");
+            unsigned short* ustrResuming = SSXApp->FELocale->getStringByHash(GetHashValue32("kT_OVRCMNResumingGame"));
             renderTextW_C3F8(self, (void*)self->bank428, pHUDDef, 0x43, ustrResuming, 0, 0, 0, 0, 0, 0x7F, 0x7F);
             renderText_C3F8(self, (void*)self->bank428, pHUDDef, 0x44, timerText, 0, &scaleMult, 0, &colour, 0, 0x7F, 0x7F);
         }
@@ -1401,11 +1502,11 @@ extern "C" void cOVStateHUD1P_onRender2D(void* vself)
             int sec = (int)((float)time * 0.01666666753590107f);
             int MIN = sec / 60;
             sec = sec % 60;
-            unsigned short* ustrTimeLeft = getLocString_9AD0("kT_OVRCMNTimeLeft");
+            unsigned short* ustrTimeLeft = SSXApp->FELocale->getStringByHash(GetHashValue32("kT_OVRCMNTimeLeft"));
             for (int i = 0; i < 2; i++) {
                 cRider* pRider = SSXApp->Game->AI->Riders[i];
                 if (isPastFinishLine_C3F8(pRider) && pRider->mIsLocal != 0) {
-                    ustrTimeLeft = getLocString_9AD0("kT_OVRCMNWaitPlayer");
+                    ustrTimeLeft = SSXApp->FELocale->getStringByHash(GetHashValue32("kT_OVRCMNWaitPlayer"));
                     break;
                 }
             }

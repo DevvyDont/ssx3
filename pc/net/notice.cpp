@@ -30,8 +30,6 @@ extern "C" int PcNetReconnectNotice(float* age);                 // pc/net/netga
 extern cGraphicsMan* sNetGrMan __asm__("GrMan");
 extern sDrawState sNetDefaultDrawState __asm__("sDrawState_s_defaultDrawState");
 extern t4Matrix sNetIdentity __asm__("t4mat_Identity");
-extern tHUDDef D_004768B0[];    // the HUD's element tables: one view, split screen (cOVStateHUD1P::onRender2D)
-extern tHUDDef D_004773F0[];
 
 namespace {
 
@@ -62,7 +60,7 @@ void BigText(cOVStateHUD1P* h, const unsigned short* text, tARGB colour, float s
     cGame* game = SSXApp ? SSXApp->Game : 0;
     if (!game || !game->ViewMan || !sNetGrMan || !h->mpHUDFont)
         return;
-    tHUDDef* defs = game->ViewMan->m_uiNumView == 1 ? D_004768B0 : D_004773F0;
+    const tHUDDef* defs = game->ViewMan->m_uiNumView == 1 ? gHUD1P : gHUD2P;
     cGraphicsMan* gm = sNetGrMan;
     sDrawState*& top = gm->m_pCurrentDrawState;
     top[1] = top[0];
@@ -79,13 +77,13 @@ void BigText(cOVStateHUD1P* h, const unsigned short* text, tARGB colour, float s
     gm->SetViewportWindow(0.0f, 0.0f, (float)gm->GetScreenWidth(), (float)gm->GetScreenHeight(), 1);
     gm->SetViewportOrthographic(0.0f, 0.0f, 640.0f, 480.0f, 0.0f, 1.0f, 1, 0);
     if (dim > 0.0f) {
-        float pos[2] = {-320.0f, -240.0f}, size[2] = {1280.0f, 960.0f}, one[2] = {1.0f, 1.0f};
-        float argb[4] = {dim, 0.0f, 0.0f, 0.0f};                    // A, R, G, B: the picture dimmed
+        const t2Vector pos(-320.0f, -240.0f), size(1280.0f, 960.0f), one(1.0f, 1.0f);
+        const tARGB argb(dim, 0.0f, 0.0f, 0.0f);                    // the picture dimmed
         h->renderQuad(pos, size, one, argb);
     }
-    float scales[2] = {scale, scale};
-    h->renderText2(h->mpHUDFont, defs, kElem, text, 0, scales, 0, &colour, 0, cOVStateHUD1P::kPivotFromDef,
-                   cOVStateHUD1P::kPivotFromDef);
+    const t2Vector scales(scale, scale);
+    h->renderText(h->mpHUDFont, defs, kElem, text, 0, &scales, 0, &colour, 0, cOVStateHUD1P::kPivotFromDef,
+                  cOVStateHUD1P::kPivotFromDef);
     top--;
     gm->PopViewport();
     gm->PopView();
@@ -108,7 +106,7 @@ extern "C" void PcNetDrawBigText(cOVStateHUD1P* h, const char* id, const char* f
     cGame* game = SSXApp ? SSXApp->Game : 0;
     if (!game || !game->ViewMan)
         return;
-    (game->ViewMan->m_uiNumView == 1 ? D_004768B0 : D_004773F0)[kElem].getColour(colour);
+    (game->ViewMan->m_uiNumView == 1 ? gHUD1P : gHUD2P)[kElem].getColour(colour);
     colour.R = r;
     colour.G = g;
     colour.B = b;
@@ -134,21 +132,21 @@ extern "C" void PcNetDrawCountdown(cOVStateHUD1P* h, int ticksLeft)
     cTextureElement* elem = num >= 1 && num <= 3 ? h->mpCountdownElements[num] : 0;
     if (!elem)
         return;
-    tHUDDef* defs = game->ViewMan->m_uiNumView == 1 ? D_004768B0 : D_004773F0;
-    tHUDDef& def = defs[8 + num];
+    const tHUDDef* defs = game->ViewMan->m_uiNumView == 1 ? gHUD1P : gHUD2P;
+    const tHUDDef& def = defs[8 + num];
     const float pct = (float)tick * (1.0f / 60.0f);
     float alpha = 1.0f;
     if (pct < 0.1f)
         alpha = pct * 10.0f;
     else if (pct > 0.6f)
         alpha = 1.0f - (pct - 0.6f) * 1.6666666f;
-    float start[2], size[2], scale[2], pos[2];
+    t2Vector start, size, scale, pos;
     def.getPos(start);
     def.getSize(size, elem);
     def.getScale(scale);
     const float grow = pct * 0.6f + 0.4f;
-    size[0] *= grow;
-    size[1] *= grow;
+    size.x *= grow;
+    size.y *= grow;
     cGraphicsMan* gm = sNetGrMan;
     sDrawState*& top = gm->m_pCurrentDrawState;
     top[1] = top[0];
@@ -166,7 +164,7 @@ extern "C" void PcNetDrawCountdown(cOVStateHUD1P* h, int ticksLeft)
     tARGB colour;
     def.getColour(colour);
     colour.A = alpha;
-    h->renderBitmap(elem, pos, size, scale, (float*)&colour);
+    h->renderBitmap(elem, pos, size, scale, colour);
     top--;
     gm->PopViewport();
     gm->PopView();
@@ -224,8 +222,9 @@ extern "C" void PcNetCardEnd(void)
 extern "C" void PcNetCardQuad(cOVStateHUD1P* h, float x, float y, float w, float ht, const float argb[4])
 {
     sDrawState* top = sNetGrMan->m_pCurrentDrawState;
-    top->m_bitGroups[2] = (top->m_bitGroups[2] & ~0x3E0u) | (((unsigned int)D_004768B0[kElem].layer << 5) & 0x3E0u);
-    float pos[2] = {x, y}, size[2] = {w, ht}, one[2] = {1.0f, 1.0f}, c[4] = {argb[0], argb[1], argb[2], argb[3]};
+    top->m_bitGroups[2] = (top->m_bitGroups[2] & ~0x3E0u) | (((unsigned int)gHUD1P[kElem].layer << 5) & 0x3E0u);
+    const t2Vector pos(x, y), size(w, ht), one(1.0f, 1.0f);
+    const tARGB c(argb[0], argb[1], argb[2], argb[3]);
     h->renderQuad(pos, size, one, c);
 }
 
@@ -238,8 +237,8 @@ extern "C" void PcNetCardUnderFill(cOVStateHUD1P* h, const float argb[4])
 {
     sDrawState* top = sNetGrMan->m_pCurrentDrawState;
     top->m_bitGroups[2] = (top->m_bitGroups[2] & ~0x3E0u) | (8u << 5);
-    float pos[2] = {0.0f, -16.0f}, size[2] = {640.0f, 512.0f}, one[2] = {1.0f, 1.0f};
-    float c[4] = {argb[0], argb[1], argb[2], argb[3]};
+    const t2Vector pos(0.0f, -16.0f), size(640.0f, 512.0f), one(1.0f, 1.0f);
+    const tARGB c(argb[0], argb[1], argb[2], argb[3]);
     h->renderQuad(pos, size, one, c);
 }
 
@@ -255,7 +254,7 @@ extern "C" void PcNetCardText(cOVStateHUD1P* h, int fe, const char* text, float 
 {
     if (!text || !text[0])
         return;
-    tHUDDef def = D_004768B0[fe ? kSkipElem : kElem];
+    tHUDDef def = gHUD1P[fe ? kSkipElem : kElem];
     def.px = (short)x;
     def.py = (short)y;
     def.pivotX = (char)(align < 0 ? -1 : align > 0 ? 1 : 0);
@@ -272,15 +271,15 @@ extern "C" void PcNetCardText(cOVStateHUD1P* h, int fe, const char* text, float 
     colour.G = argb[2];
     colour.B = argb[3];
     cFont* font = fe ? h->mpFEFont : h->mpHUDFont;
-    float size[2], time[2];
+    t2Vector size, time;
     def.getScale(size);
-    D_004768B0[kTimeElem].getScale(time);
+    gHUD1P[kTimeElem].getScale(time);
     const t2Vector was = font->ShadowOffset;
-    font->ShadowOffset.x = fe ? 2.0f * scale : was.x * (time[0] > 0.0f ? size[0] * scale / time[0] : scale);
-    font->ShadowOffset.y = fe ? 2.0f * scale : was.y * (time[1] > 0.0f ? size[1] * scale / time[1] : scale);
-    float sc[2] = {scale, scale};
-    h->renderText2(font, &def, 0, w, 0, sc, 0, &colour, 0, cOVStateHUD1P::kPivotFromDef,
-                   cOVStateHUD1P::kPivotFromDef);
+    font->ShadowOffset.x = fe ? 2.0f * scale : was.x * (time.x > 0.0f ? size.x * scale / time.x : scale);
+    font->ShadowOffset.y = fe ? 2.0f * scale : was.y * (time.y > 0.0f ? size.y * scale / time.y : scale);
+    const t2Vector sc(scale, scale);
+    h->renderText(font, &def, 0, w, 0, &sc, 0, &colour, 0, cOVStateHUD1P::kPivotFromDef,
+                  cOVStateHUD1P::kPivotFromDef);
     font->ShadowOffset = was;
 }
 
@@ -304,7 +303,7 @@ extern "C" void PcNetHudRender(struct cUIState* state)
     cOVStateHUD1P* h = (cOVStateHUD1P*)state;
     if (!h->mpHUDFont)
         return;
-    tHUDDef* defs = game->ViewMan->m_uiNumView == 1 ? D_004768B0 : D_004773F0;
+    const tHUDDef* defs = game->ViewMan->m_uiNumView == 1 ? gHUD1P : gHUD2P;
     unsigned short buf[32];
     tARGB colour;
     defs[kElem].getColour(colour);

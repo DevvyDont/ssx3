@@ -2,38 +2,9 @@
 #define FE_OVSTATEHUD_H
 #pragma interface
 
-// cOVStateHUD1P: the in-game HUD overlay state (both players' HUDs in one state): place, time, trick/boost meter,
-// wipeout meter, "Now Playing" big-radio popup, slope-style places, countdown, message and skip lines.
-// EA's source is fe/ovstatehud.cpp (the July 2003 preview's strings; On Tour's asserts name ovstatehud.cpp too).
-// Retail code: fe/ovstatehud (ctor 0x001E9A30 ... cOVStateHUD1P_renderMultiText1 0x001F2DB0) and the out-of-line
-// helpers in fe/all_in_one_fe (cOVStateHUD1P::cOVStateHUD1P, the destructor, cOVStateHUD1P_renderWipeoutMeter 0x0021D9A0 ...
-// cOVStateHUD1P_renderNISSkipMessage 0x00220AD0).
-//
-// Size 0xC98:
-//   [R] operator new(3224, "cOVStateHUD1P") + cOVStateHUD1P::cOVStateHUD1P(mem, engine, 0) in main/gameload; the last field the code
-//       touches is the float at 0xC94 (onCreateScreen, onUpdate, onRender2D).
-//   [O] On Tour's class is 0xCC0: its tail from mTextUberIndexLast to mNISSkipMessageFrame sits 0x20 higher
-//       (0x57C ... 0xCB4) and its rider infos are 0x60 instead of retail's 0x8C (no course-progress tracker).
-// Base: cUIState (ui/uistate.h, 0x48) : cListNode (vptr at 0x8) - no cFEState / cOVState: the ctors run
-// cUIState_cUIState and the destructor goes straight from cOVStateHUD1P_vtbl to cUIState__cUIState. Vtable
-// cOVStateHUD1P_vtbl (0x00474160, 24 slots: 1 dtor, 4 onCreateScreen, 12 onUpdate, 15 onRender2D, 24 handleEvent; the
-// rest cListNode_* / cUIState_*).
-//
-// Derives from cUIState (ui/uistate.h); its own members at their retail offsets. bools are ints (ee-gcc 2.95's bool is
-// 4 bytes). On Tour's member order maps onto retail with these differences: the 0x3C
-// tracker inside each rider info, the three flash-icon words at 0x160, no mEventStateAdditionalData (retail's
-// mRenderFlags is the word after mEventStateData: handleEvent's flag bits 0x10000 / 0x20000 / 0x40000 and the reset
-// mask 0xFFBDC3FF are On Tour's), 0x18-byte slope-style infos (no isTime), a second font (mpFEFont) and a divider
-// string (mpTimeDivider), the "switch" texture (0x470), 26 gen textures, 5x3 boost textures, the "Sphere" texture
-// and two extra bar configs.
-// Evidence tags:
-//   [R] retail's constructors (cOVStateHUD1P::cOVStateHUD1P, cOVStateHUD1P::cOVStateHUD1P), destructor and allocation size;
-//   [U] how retail code uses the field (C bodies in src/fe/ovstatehud.cpp and src/fe/all_in_one_fe.cpp; the asm of
-//       onUpdate / onRender2D / func_002204A0);
-//   [O] SSX On Tour's DWARF (class cOVStateHUD1P, tHUDRiderInfo, tBigRadioText, tSSPlaceInfo, tBarConfig,
-//       cTextureElement) and its debug build's onCreateScreen / handleEvent (tools/ontour_asm.py), which do the same
-//       stores in the same order as retail.
-// (No preview evidence: layout_xlate has no paired cOVStateHUD1P accessors.)
+// cOVStateHUD1P: the HUD in a ride, for one player and for two in split screen: place, time, trick score, boost meter,
+// wipeout meter, countdown, messages, the radio's title. Its elements stand in the tables gHUD1P and gHUD2P.
+// docs/classes/ovstatehud.md has the evidence for the layout and the names.
 
 #include "layout.h"
 #include "vtable.h"
@@ -63,6 +34,11 @@ struct cTextureElement {
     float mRight;                   // 0x14 [O]; [R] 1.0
     float mBottom;                  // 0x18 [O]; [R] 1.0
     unsigned int mHashID;           // 0x1C [O]
+
+    cTextureElement()
+        : mSourceShape(-1), mWidth(1.0f), mHeight(1.0f), mTop(0.0f), mLeft(0.0f), mRight(1.0f), mBottom(1.0f)
+    {
+    }
 
     void render(tRect rect, tARGB colour, int flags);
     void render2(tRect rect, tARGB colour, int flags, float fillFraction);
@@ -97,7 +73,7 @@ struct tHUDRiderInfo {
     int renderCenterAreaDisplay;    // 0x88 [O] eRenderCenterAreaDisplay; [U] 0
 };
 
-// One line of the "Now Playing" popup (On Tour tBigRadioText, 0x68 - same in retail).
+// One line of the radio's title box (On Tour tBigRadioText, 0x68 - same in retail).
 struct tBigRadioText {
     char text[96];                  // 0x00 [O]; [U] onUpdate measures it (cFont_textExtent at 0x19C + i * 0x68)
     float width;                    // 0x60 [O]; [U] onUpdate stores the extent (0x1FC + i * 0x68)
@@ -120,18 +96,18 @@ struct tBarConfig {
 // One HUD element's layout (On Tour struct tHUDDef, 0x24): the const tables in .rodata the HUD renderers take a
 // pointer into (D_00477000 ...; renderTime1 / renderText index them by 0x24). [O] tHUDDef (same members and offsets);
 // [P] the preview mangles the type (renderTrickLevel__13cOVStateHUD1PPC7tHUDDef ...); [R] retail's out-of-line
-// accessors tHUDDef_getPos / tHUDDef_getSize / tHUDDef_getScale / tHUDDef::getColour. Replaces ovstatehud.cpp's
+// accessors tHUDDef::getPos / tHUDDef::getSize / tHUDDef::getScale / tHUDDef::getColour. Replaces ovstatehud.cpp's
 // sHudElem_9AD0 / sHudElemDef_001F16C0 and cOVStateHUDElem views (same layout).
 struct tARGB;
 struct t4Vector;
 
 struct tHUDDef {
-    short px;                       // 0x00 [O]; [U] tHUDDef_getPos: the x position (short -> float)
-    short py;                       // 0x02 [O]; [U] tHUDDef_getPos: the y position
-    short sx;                       // 0x04 [O]; [U] tHUDDef_getSize: the width (negative = not set)
-    short sy;                       // 0x06 [O]; [U] tHUDDef_getSize: the height
-    float xx;                       // 0x08 [O]; [U] tHUDDef_getScale: the x scale
-    float xy;                       // 0x0C [O]; [U] tHUDDef_getScale: the y scale
+    short px;                       // 0x00 [O]; [U] tHUDDef::getPos: the x position (short -> float)
+    short py;                       // 0x02 [O]; [U] tHUDDef::getPos: the y position
+    short sx;                       // 0x04 [O]; [U] tHUDDef::getSize: the width (negative = not set)
+    short sy;                       // 0x06 [O]; [U] tHUDDef::getSize: the height
+    float xx;                       // 0x08 [O]; [U] tHUDDef::getScale: the x scale
+    float xy;                       // 0x0C [O]; [U] tHUDDef::getScale: the y scale
     float a;                        // 0x10 [O]; [U] tHUDDef::getColour copies a, r, g, b into a tARGB
     float r;                        // 0x14 [O]
     float g;                        // 0x18 [O]
@@ -141,12 +117,11 @@ struct tHUDDef {
     char layer;                     // 0x22 [O]; [U] the element's draw layer (renderMultiText passes +0x22 on)
     char unk_23[0x1];               // 0x23 tail padding
 
-    // Methods bound to their retail symbols by asm labels.
-    void getPos(void* outPos) __asm__("tHUDDef_getPos");
-    void getSize(void* outVec, void* fallback) __asm__("tHUDDef_getSize");
-    void getColour(tARGB& clr) const;        // [O]
-    void getColour(t4Vector& clr) const;    // [O]
-    void getScale(void* outRange) __asm__("tHUDDef_getScale__FPvT0");
+    void getPos(t2Vector& pos) const;
+    void getSize(t2Vector& size, cTextureElement* pTexture) const;
+    void getScale(t2Vector& scale) const;
+    void getColour(tARGB& clr) const;
+    void getColour(t4Vector& clr) const;
 };
 
 struct cRider;
@@ -158,6 +133,8 @@ struct cOVStateHUD1P : public cUIState {
     // The "no override" pivot (names ours): [U] renderText, renderText1, renderText2 and renderText3 take the HUD
     // element's own pivotX / pivotY when their align / flags argument is this value.
     enum { kPivotFromDef = 0x7F };
+    enum { kTimeRenderFlag_Fraction = 1, kTimeRenderFlag_Minus = 2, kTimeRenderFlag_Plus = 4 };     // (names ours)
+    enum { kMaxLines = 5, kMaxLineLength = 50 };    // renderMultiText's ([O] kMaxLines)
     // An UBERSUPER letter's state (cOVStateHUD1P_renderUberChar's state argument). [O] On Tour's enum
     // cOVStateHUD1P::eUberCharState (the same argument of its renderUberChar), names and values; [U] renderUberChar
     // draws the letter alone for 0, adds the background for 1 and 2, and uses the element colours and the glow for 2.
@@ -172,9 +149,17 @@ struct cOVStateHUD1P : public cUIState {
         kRenderFlag_ScoreTargets = 0x10,        // [O] kHUD_RENDERFLAG_PTCHALQUAL: the three scores to beat
         kRenderFlag_PointTarget = 0x20, kRenderFlag_MissionPoints = 0x400, kRenderFlag_MissionCount = 0x800,
         kRenderFlag_MissionHeight = 0x1000, kRenderFlag_BigRadio = 0x10000, kRenderFlag_Message = 0x20000,
+        kRenderFlag_NetStatus = 0x40000,
         kRenderFlag_FlashIcon = 0x80000, kRenderFlag_CenterArea = 0x100000, kRenderFlag_MissionIndicator = 0x400000
     };
-    enum { kEventState_None = 80 };             // mEventStateHFX without an effect (name ours)
+    // handleEvent's messages. [O] On Tour's names; 8 and 9 are its SHOWLOAD and HIDELOAD, retail's flash an icon.
+    enum {
+        HUD_HIDESCRIPT = 0, HUD_SHOWSCRIPT = 1, HUD_ZEROREFCOUNT = 2, HUD_HIDEOV = 3, HUD_SHOWOV = 4,
+        HUD_SHOWSONGSTATS = 5, HUD_COUNTDOWNGO = 6, HUD_RESET = 7, HUD_SHOWFLASHICON = 8, HUD_HIDEFLASHICON = 9,
+        HUD_SHOWMESSAGE = 12, HUD_HIDEMESSAGE = 13, HUD_SHOWNETSTATUS = 14, HUD_HIDENETSTATUS = 15
+    };
+    enum { kNoSong = 0xF0000000, kNoMission = 0xFFFFFFFF };
+             // mEventStateHFX without an effect (name ours)
     enum eShowClockState { kClock_None = 0, kClock_Event = 1, kClock_Mission = 2 }; // [O] the type; the names ours
 
     // cUIState (ui/uistate.h, 0x48): the vptr at 0x008:
@@ -212,7 +197,7 @@ struct cOVStateHUD1P : public cUIState {
     tBigRadioText mBigRadioText[5]; // 0x19C [O] (On Tour 0x140); [U] onUpdate, func_002204A0
     int mBigRadioTextLinesNum;      // 0x3A4 [O]; [U] onUpdate's line loop; handleEvent 5 zeroes it
     int mBigRadioTextLineSongIndexMax; // 0x3A8 [O]; [U] handleEvent 5 zeroes it; func_002204A0
-    float mBigRadioBkgdSize[2];     // 0x3AC [O] t2Vector; [U] onUpdate stores x, y; func_002204A0 copies it whole (ldl/ldr)
+    t2Vector mBigRadioBkgdSize;     // 0x3AC [O]; [U] onUpdate stores x, y; func_002204A0 copies it whole (ldl/ldr)
     unsigned int mLastSongNameHashId; // 0x3B4 [O]; [U] 0xF0000000 (onCreateScreen); handleEvent 5 compares and stores
                                     //       the song name's hash
     int unk_3B8;                    // 0x3B8 no retail access (On Tour: mShowLoadMessage here)
@@ -241,23 +226,22 @@ struct cOVStateHUD1P : public cUIState {
     cTextureElement* mpNumWhite[6]; // 0x444 [O]; [U] "nm1w" ... "nm6w"; renderRank indexes it
     cTextureElement* mpNumOrdinal[4]; // 0x45C [O]; [U] "st_w", "nd_w", "rd_w", "th_w"
     cTextureElement* mpNumSlash;    // 0x46C [O]; [U] "slash"; renderRank
-    cTextureElement* unk_470;       // 0x470 [U] onCreateScreen: the "switch" texture; onRender2D. Retail only
+    cTextureElement* mpSwitchElem;  // 0x470 [U] onCreateScreen: the "switch" texture; onRender2D. Retail only
     cTextureElement mGlow;          // 0x474 [O]; [R] the ctors' inlined cTextureElement() (-1, 1, 1, 0, 0, 1, 1);
                                     //       [U] onCreateScreen: GrMan's effect texture, its size and hash 0xDEEDDEED (On
                                     //       Tour does the same into mGlow); cOVStateHUD1P_renderGlow / renderUberChar draw it
     cTextureElement* mpGenTexElem[26]; // 0x494 [O] (On Tour [13]); [U] onCreateScreen fills it from the hash table
-                                    //       D_004C88D8 (On Tour: kGenTexElemID); the render helpers index it
-    cTextureElement* mpAdrenalinElem[5][3]; // 0x4FC [O] (On Tour [4][3]); [U] filled from D_004C8940[5][3] (On Tour:
-                                    //       kAdrenalinElemTexID)
-    cTextureElement* unk_538;       // 0x538 [U] onCreateScreen: the "Sphere" texture; onRender2D. Retail only
-    tBarConfig unk_53C[2];          // 0x53C [U] onCreateScreen: vertical bar configs from the 1P / 2P HUD tables'
+                                    //       kGenTexElemID (On Tour: kGenTexElemID); the render helpers index it
+    cTextureElement* mpAdrenalinElem[5][3]; // 0x4FC [O] (On Tour [4][3]); [U] filled from kAdrenalinElemTexID[5][3]
+    cTextureElement* mpSphereElem;  // 0x538 [U] onCreateScreen: the "Sphere" texture; onRender2D. Retail only
+    tBarConfig mBoostBarConfig[2];  // 0x53C [U] onCreateScreen: vertical bar configs from the 1P / 2P HUD tables'
                                     //       first element (D_00476940, D_00477480); onRender2D. Retail only
     tBarConfig mWipeoutMeterConfig1P; // 0x54C [O]; [U] horizontal bar config from D_00477048 (count 1 / scale 1, or 0
                                     //       and width / 18, as On Tour's code)
     tBarConfig mWipeoutMeterConfig2P; // 0x554 [O]; [U] ditto from D_00477B88
     int mTextUberIndexLast;         // 0x55C [O]; [U] BXrand() & 1: which Uber hint mTextUberHelp shows; onUpdate
     tTextPictLine mTextUberHelp;      // 0x560 [O] tTextPictLine (0x14C, as On Tour); [U] makeTextPictLineAscii builds it
-    tTextPictLine mTextRecoverHelp;   // 0x6AC [O] tTextPictLine; [U] built from D_004A21D8 (RECOVER);
+    tTextPictLine mTextRecoverHelp;   // 0x6AC [O] tTextPictLine; [U] built from kpHelpTextRecover (RECOVER);
                                     //       renderWipeoutMeter draws it
     tTextPictLine mTextRecoverHelpAlt; // 0x7F8 [O] tTextPictLine; [U] ditto
     unsigned short mMessage[128];   // 0x944 [O]; [U] handleEvent 12 copies the text in, 13 / 7 clear it
@@ -267,52 +251,52 @@ struct cOVStateHUD1P : public cUIState {
                                     //       renderNISSkipMessage draws it (reads its font pointer at +0x8)
     float mNISSkipMessageFrame;     // 0xC94 [O]; [U] -1.0 (onCreateScreen); onUpdate / onRender2D
 
-    // Methods bound to their retail symbols by asm labels.
     cOVStateHUD1P();
     cOVStateHUD1P(cUIEngine* engine, int unused);
+    virtual ~cOVStateHUD1P();
+    virtual void onCreateScreen();
+    virtual void onUpdate();
+    virtual void onRender2D() __asm__("cOVStateHUD1P_onRender2D");
+    virtual int handleEvent(int msg, void* pParam);
+
+    // The parts of the picture. pHUDDef is the layout (gHUD1P, gHUD2P) and hudElem an element of it.
     void renderRank(char* obj, int* rider, int x);
     void renderTrickLevel(char* obj, int n, int x, t2Vector* pos, t2Vector* scale, float alpha);
     void renderFinishMessage(int elems, int* rider, int x, int flag);
     void renderSpeed(const tHUDDef* obj, cRider* rider, int x) __asm__("cOVStateHUD1P_renderSpeed");
+    void renderCollectibles(char* obj, cRider* rider, int x, float animFrame);
     void func_002204A0(tHUDDef* defs, int slideX) __asm__("func_002204A0");
     void renderNISSkipMessage(char* obj, float progress) __asm__("cOVStateHUD1P_renderNISSkipMessage");
-    void calcElemPos(float* out, float* pos, float* size, float* scale, int alignX, int alignY, int flags)
-        __asm__("cOVStateHUD1P_calcElemPos");
-    void renderBitmap(cTextureElement* elem, float* pos, float* size, float* scale, float* color)
-        __asm__("cOVStateHUD1P_renderBitmap");
-    void renderQuad(float* pos, float* size, float* scale, float* color) __asm__("cOVStateHUD1P_renderQuad");
-    void renderExplodeText(const char* str, cFont* font, float amp, float x, float y)
-        __asm__("cOVStateHUD1P_renderExplodeText");
-    void renderTime1(int hour, int minute, int sec, int secFrac, int timeRenderFlags, tHUDDef* defs, int idx,
-                     int reflect, float* scaleMul, float* posOff, tARGB* color)
-                         __asm__("cOVStateHUD1P_renderTime1");
-    void renderTime(int hour, int minute, int sec, int secFrac, int timeRenderFlags, float* pos, float* scale,
-                    tARGB* color, int align, int flags, int reflect)
-        __asm__("cOVStateHUD1P_renderTime");
-    void renderText(cFont* font, tHUDDef* defs, int idx, const char* str, int reflect, float* scaleMul, float* posOff,
-                    tARGB* color, float* rect, int align, int flags)
-        __asm__("cOVStateHUD1P_renderText");
-    void renderText1(float blend, cFont* font, tHUDDef* defs, int idx1, int idx2, const char* str, int reflect,
-                     float* scaleMul, float* posOff, tARGB* color, float* rect, int align, int flags);
-    void renderText2(cFont* font, tHUDDef* defs, int idx, const unsigned short* str, int reflect, float* scaleMul,
-                     float* posOff, tARGB* color, float* rect, int align, int flags)
-                         __asm__("cOVStateHUD1P_renderText2");
-    void renderText3(float blend, cFont* font, tHUDDef* defs, int idx1, int idx2, const unsigned short* str,
-                     int reflect, float* scaleMul, float* posOff, tARGB* color, float* rect, int align, int flags);
-    void renderMultiText(cFont* font, tHUDDef* defs, int idx, const char* str, int flags, float* rect)
-        __asm__("cOVStateHUD1P_renderMultiText");
-    void renderMultiText1(cFont* font, tHUDDef* defs, int idx, const unsigned short* str, int flags, float* rect)
-        __asm__("cOVStateHUD1P_renderMultiText1");
-    virtual ~cOVStateHUD1P();   // g++'s own symbol _$_13cOVStateHUD1P (the retail label renamed)
-    virtual void onCreateScreen();
-    void renderCollectibles(char* obj, cRider* rider, int x, float animFrame);
-    virtual int handleEvent(int msg, void* pParam);
-    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
-    virtual void onRender2D() __asm__("cOVStateHUD1P_onRender2D");
-    virtual void onUpdate();
-    static float calcElemPosX(int hudState, int align, int flags, float x, float y, float z)
-        __asm__("cOVStateHUD1P_calcElemPosX");
-    static float calcElemPosY(int hudState, int mode, float pos, float width, float scale);
+
+    // What they are drawn with.
+    float calcElemPosX(float pos, float size, float scale, int pivotX, int reflect) const;
+    float calcElemPosY(float pos, float size, float scale, int pivotY) const;
+    void calcElemPos(t2Vector& outPos, const t2Vector& pos, const t2Vector& size, const t2Vector& scale, int pivotX,
+                     int pivotY, int reflect);
+    void renderBitmap(cTextureElement* pElem, const t2Vector& pos, const t2Vector& size, const t2Vector& scale,
+                      const tARGB& colour);
+    void renderQuad(const t2Vector& pos, const t2Vector& size, const t2Vector& scale, const tARGB& colour);
+    void renderExplodeText(const char* pText, float animFrame, cFont* pFont, float x, float y);
+    void renderTime(int hour, int minute, int sec, int secFrac, int timeRenderFlags, const tHUDDef* pHUDDef,
+                    int hudElem, int reflect, const t2Vector* pScale, const t2Vector* pOffset, const tARGB* pColour);
+    void renderTime(int hour, int minute, int sec, int secFrac, int timeRenderFlags, const t2Vector& pos,
+                    const t2Vector& scale, const tARGB& colour, int pivotX, int pivotY, int reflect);
+    void renderText(cFont* pFont, const tHUDDef* pHUDDef, int hudElem, const char* pText, int reflect,
+                    const t2Vector* pScale, const t2Vector* pOffset, const tARGB* pColour, tRect* pRect, int pivotX,
+                    int pivotY);
+    void renderText(cFont* pFont, const tHUDDef* pHUDDef, int hudElem, const unsigned short* pText, int reflect,
+                    const t2Vector* pScale, const t2Vector* pOffset, const tARGB* pColour, tRect* pRect, int pivotX,
+                    int pivotY);
+    void renderText(cFont* pFont, const tHUDDef* pHUDDef, int hudElem0, int hudElem1, float animFrame,
+                    const char* pText, int reflect, const t2Vector* pScale, const t2Vector* pOffset,
+                    const tARGB* pColour, tRect* pRect, int pivotX, int pivotY);
+    void renderText(cFont* pFont, const tHUDDef* pHUDDef, int hudElem0, int hudElem1, float animFrame,
+                    const unsigned short* pText, int reflect, const t2Vector* pScale, const t2Vector* pOffset,
+                    const tARGB* pColour, tRect* pRect, int pivotX, int pivotY);
+    void renderMultiText(cFont* pFont, const tHUDDef* pHUDDef, int hudElem, const char* pText, int reflect,
+                         tRect* pRect);
+    void renderMultiText(cFont* pFont, const tHUDDef* pHUDDef, int hudElem, const unsigned short* pText, int reflect,
+                         tRect* pRect);
 
     static char rankHUDDefs[] __asm__("cOVStateHUD1P_rankHUDDefs");
     static char* uberLetters __asm__("cOVStateHUD1P_uberLetters");
@@ -416,12 +400,12 @@ CHECK_OFFSET(cOVStateHUD1P, mpCountdownElements, 0x434);
 CHECK_OFFSET(cOVStateHUD1P, mpNumWhite, 0x444);
 CHECK_OFFSET(cOVStateHUD1P, mpNumOrdinal, 0x45C);
 CHECK_OFFSET(cOVStateHUD1P, mpNumSlash, 0x46C);
-CHECK_OFFSET(cOVStateHUD1P, unk_470, 0x470);
+CHECK_OFFSET(cOVStateHUD1P, mpSwitchElem, 0x470);
 CHECK_OFFSET(cOVStateHUD1P, mGlow, 0x474);
 CHECK_OFFSET(cOVStateHUD1P, mpGenTexElem, 0x494);
 CHECK_OFFSET(cOVStateHUD1P, mpAdrenalinElem, 0x4FC);
-CHECK_OFFSET(cOVStateHUD1P, unk_538, 0x538);
-CHECK_OFFSET(cOVStateHUD1P, unk_53C, 0x53C);
+CHECK_OFFSET(cOVStateHUD1P, mpSphereElem, 0x538);
+CHECK_OFFSET(cOVStateHUD1P, mBoostBarConfig, 0x53C);
 CHECK_OFFSET(cOVStateHUD1P, mWipeoutMeterConfig1P, 0x54C);
 CHECK_OFFSET(cOVStateHUD1P, mWipeoutMeterConfig2P, 0x554);
 CHECK_OFFSET(cOVStateHUD1P, mTextUberIndexLast, 0x55C);
@@ -474,6 +458,31 @@ struct cOVStateHiScoreList : public cOVState {
 CHECK_SIZE(cOVStateHiScoreList, 0x9C);
 RETAIL_VTABLE_ALIAS("_vt$19cOVStateHiScoreList", "cOVStateHiScoreList_vtbl")
 
+// The elements' layouts, one table for one view and one for two (split screen), and what each game event shows.
+enum eHUDDef {
+    kHUD_BoostBar = 4, kHUD_CountGo = 8, kHUD_PointTarget = 23, kHUD_Time = 26, kHUD_Trick = 29, kHUD_Radar = 52,
+    kHUD_WipeOutRecoverMeter = 54, kHUD_MissionSuccessText = 58, kHUD_RadioBig = 60, kHUD_Num = 80
+};
+extern const tHUDDef gHUD1P[kHUD_Num];
+extern const tHUDDef gHUD2P[kHUD_Num];
+extern const unsigned int kGameEventHUDElem[];
+extern unsigned int kGenTexElemID[26];          // the names' hashes, filled in at the program's start
+extern unsigned int kAdrenalinElemTexID[5][3];
+
+// The uber meter's glow: the first letters, UBER, SUPER, all of them.
+extern tARGB kUberGlowColourLevel1;
+extern tARGB kUberGlowColourLevel2;
+extern tARGB kUberGlowColourLevel3;
+extern tARGB kUberGlowColourLevel4;
+
+extern char* kpHelpTextUber[2];                 // the two uber trick hints: L1 or R1 and Square
+extern char* kpHelpTextRecover;                 // Square, to recover from a fall
+extern char* kpTimeDividerColon;
+extern char* kpTimeDividerQuote;
+extern char* kpBigRadioTitle;                   // the heading of the radio's title box
+extern t2Vector kHelpTextScaleBase;
+extern t2Vector kSkipTextScaleBase;
+
 extern int messageCenter_groupsInitFlag;
 extern int messageCenter_timedMessageTick;
 extern tHUDPictureDB gTextPictDB[];
@@ -496,8 +505,12 @@ extern "C" unsigned char getMessageRow(int id);
 extern "C" unsigned char pickMessageVariant(int i);
 extern "C" void flagForeshadowGroups(int which);
 extern "C" void initMessageGroups();
-extern "C" void makeTextPictLine(tTextPictLine* self, unsigned short* str, cFont* font, const t2Vector& scale);
-extern "C" void makeTextPictLineAscii(tTextPictLine* self, char* str, cFont* font, const t2Vector& scale);
+extern "C" void makeTextPictLine(tTextPictLine* pTextPictLine, const unsigned short* pText, cFont* pFont,
+                                 const t2Vector& scaleBase);
+extern "C" void makeTextPictLineAscii(tTextPictLine* pTextPictLine, const char* pText, cFont* pFont,
+                                      const t2Vector& scaleBase);
+extern "C" void drawTextPictLine(tTextPictLine* pTextPictLine, t2Vector pos, const t2Vector& scale, const tARGB& colour,
+                                 int pivotX, int pivotY);
 extern "C" void queueAggressionMessage(int charID, int level);
 extern "C" void queueEarningsMessages(int rider, int amt);
 extern "C" void queueForeshadowMessage(int which);
@@ -515,7 +528,7 @@ extern "C" void removeMessageAt(int idx);
 extern "C" void runTimedMessageHooks(int type);
 extern "C" void sendPendingChallengeMessages();
 extern "C" void setMessageFlag(int flagIndex, int enabled);
-extern "C" void splitTextPictLine(tTextPictLine* textLine);
+extern "C" void splitTextPictLine(tTextPictLine* pTextPictLine);
 extern "C" void updateTimedMessages();
 unsigned char getMessageCount(void* self) __asm__("getMessageCount__FPv");
 void func_001E1548(int group) __asm__("func_001E1548__FPv");

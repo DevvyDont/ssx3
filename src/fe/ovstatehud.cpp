@@ -41,47 +41,38 @@
 #include "pc_hook.h"
 #include "scripter/ssxscriptengine.h"
 #include "wscript/wscriptman.h"
+#include "be/beintscore.h"
+#include "util/string16.h"
+
+static inline cAI* AI() { return SSXApp->getGame()->getAI(); }
 
 //100%
 INCLUDE_ASM("fe/ovstatehud", onCreateScreen__19cOVStateHiScoreList);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-
-static inline int HasScores1E8FF0(char* hs)
-{
-    return *(int*)(hs + 0x18) >= 0 || *(int*)(hs + 0x1C) >= 0;
-}
-
-/**
- * Builds the high-score list ("hiscorelist") and shows its help texts for the current event.
- *
- * For cGameMode 0 / 5 it shows "helptext02", otherwise it hides "helptext01"; without a new record for either
- * player (score interface +0x18 / +0x1C both negative) "helptxt01" and "helptxt02" are hidden. Plays UI event
- * 0xE.
- */
-// Builds the hi-score list screen and shows/hides its panels for the current game mode.
+/** Opens the high scores after an event. The help lines that belong to a new record go when there is none. */
 void cOVStateHiScoreList::onCreateScreen()
 {
-    cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("hiscorelist"), 0);
-    mpScreen = screen;
-    if (screen != 0) {
-        screen->playFrame(0, 0);
-    }
+    mpScreen = (cUIScreen*)getEngine()->addScreenByHashName(this, GetHashValue32("hiscorelist"), 0);
+    if (mpScreen != 0)
+        mpScreen->playFrame(0, 0);
     cOVState::onCreateScreen();
-    cBE::getBE()->getInterface(0);
+    cBE::getBE()->getInterface(kInt_Newrace);
     switch (cBENewRaceInterface_newRace.cGameMode) {
-    case kGAMEMODE_RACE: case kGAMEMODE_TIMECHALLENGE:
+    case kGAMEMODE_RACE:
+    case kGAMEMODE_TIMECHALLENGE:
         showObjSafe("helptext02");
         break;
-    case kGAMEMODE_SLOPESTYLE: case kGAMEMODE_BIGAIR: case kGAMEMODE_HALFPIPE: case kGAMEMODE_FREERIDE:
+    case kGAMEMODE_SLOPESTYLE:
+    case kGAMEMODE_BIGAIR:
+    case kGAMEMODE_HALFPIPE:
+    case kGAMEMODE_FREERIDE:
     case kGAMEMODE_PNTSCHALLENGE:
     default:
         hideObjSafe("helptext01");
         break;
     }
-    char* hs = (char*)cBE::getBE()->getInterface(8);
-    if (!HasScores1E8FF0(hs)) {
+    cBEScoreInterface* pScoreInt = (cBEScoreInterface*)cBE::getBE()->getInterface(kInt_Score);
+    if (!pScoreInt->isNewTrackHighScore()) {
         hideObjSafe("helptxt01");
         hideObjSafe("helptxt02");
     }
@@ -92,23 +83,15 @@ void cOVStateHiScoreList::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/ovstatehud", onWidgetEvent__19cOVStateHiScoreListP8cUIThingUi);
 #ifdef SKIP_ASM
-/**
- * On Cross, pushes the front end's next state for the item with choice 1.
- *
- * Other items push a null state, which cUIStateStack::push() does not check.
- *
- * @param item  the chosen item; ignored when null
- * @param Event  the widget event; only kONNEXT (Cross) acts
- */
+/** Cross on the item with choice 1 goes on to the state the engine's custom interface names. */
 void cOVStateHiScoreList::onWidgetEvent(cUIThing* item, unsigned int Event)
 {
-    if (((void*)item) != 0 && Event == cUIState::kONNEXT) {
-        void* nextState = 0;
-        if (item->mMiscData == 1) {
-            cUICustomInterface* factory = mpEngine->mpCustom;
-            nextState = factory->getNextState(this, 1);
-        }
-        mpEngine->mStateStack.push((cUIState*)nextState);
+    if (item != 0 && Event == kONNEXT) {
+        cUIState* pNextState = 0;
+        if (item->mMiscData == 1)
+            pNextState = mpEngine->mpCustom->getNextState(this, 1);
+        // (Retail pushes for the other items too: no state at all, which the stack does not check.)
+        mpEngine->mStateStack.push(pNextState);
     }
 }
 #endif
@@ -116,15 +99,6 @@ void cOVStateHiScoreList::onWidgetEvent(cUIThing* item, unsigned int Event)
 //100%
 INCLUDE_ASM("fe/ovstatehud", getColour__C7tHUDDefR5tARGB);
 #ifdef SKIP_ASM
-/**
- * Copies a HUD element definition's colour into @p clr in alpha, red, green, blue order.
- *
- * The four floats at +0x10..+0x1C (x, y, z, w in this unit's cOVStateHUDElem view; On Tour tHUDDef::a, r, g, b) are
- * copied unchanged. The text renderers (cOVStateHUD1P_renderTime1, cOVStateHUD1P_renderText, cOVStateHUD1P_renderMultiText, ...) use it for an element's
- * default colour.
- *
- * @param clr  receives the colour as four floats (a tARGB: alpha, red, green, blue)
- */
 void tHUDDef::getColour(tARGB& clr) const
 {
     clr.A = a;
@@ -137,14 +111,6 @@ void tHUDDef::getColour(tARGB& clr) const
 //100%
 INCLUDE_ASM("fe/ovstatehud", getColour__C7tHUDDefR8t4Vector);
 #ifdef SKIP_ASM
-/**
- * Copies a HUD element definition's colour into @p clr as an (r, g, b, a) vector.
- *
- * The alpha at +0x10 goes to the fourth float and red, green, blue (+0x14..+0x1C) to the first three. The blending text
- * renderers cOVStateHUD1P::renderText1 and cOVStateHUD1P::renderText3 use it to interpolate two elements' colours with VU0 vector maths.
- *
- * @param clr  receives the colour as an (r, g, b, a) 4-vector
- */
 void tHUDDef::getColour(t4Vector& clr) const
 {
     clr.w = a;
@@ -155,380 +121,243 @@ void tHUDDef::getColour(t4Vector& clr) const
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatehud", tHUDDef_getPos);
+INCLUDE_ASM("fe/ovstatehud", getPos__C7tHUDDefR8t2Vector);
 #ifdef SKIP_ASM
-/**
- * Writes a HUD element definition's screen position into @p outPos.
- *
- * The position is the two shorts at +0x0 and +0x2 (On Tour tHUDDef::px, py), converted to float.
- *
- * @param outPos  receives (x, y)
- */
-void tHUDDef::getPos(void* outPos)
+void tHUDDef::getPos(t2Vector& pos) const
 {
-    short* in = (short*)this;
-    float* out = (float*)outPos;
-    out[0] = in[0];
-    out[1] = in[1];
+    pos.x = px;
+    pos.y = py;
 }
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatehud", tHUDDef_getSize);
+INCLUDE_ASM("fe/ovstatehud", getSize__C7tHUDDefR8t2VectorP15cTextureElement);
 #ifdef SKIP_ASM
-/**
- * Writes a HUD element definition's size into @p outVec, taking unset dimensions from a texture element.
- *
- * Each dimension comes from the shorts at +0x4/+0x6 (On Tour tHUDDef::sx, sy). A negative value means "not set": the
- * dimension becomes 0, or the texture element's width or height (+0x4/+0x8, On Tour cTextureElement::mWidth/mHeight)
- * when @p fallback is given. cOVStateHUD1P_renderMultiText and cOVStateHUD1P_renderMultiText1 pass no texture and use the width as their wrap width.
- *
- * @param outVec  receives (width, height)
- * @param fallback  a texture element whose mWidth/mHeight replace unset dimensions, or 0
- */
-void tHUDDef::getSize(void* outVec, void* fallback)
+/** The element's width and height; what the layout leaves out (-1) is the texture's, or 0 without one. */
+void tHUDDef::getSize(t2Vector& size, cTextureElement* pTexture) const
 {
-    short* in = (short*)this;
-    float* out = (float*)outVec;
-    float* def = (float*)fallback;
-    float x = in[2];
-    if (x >= 0.0f) {
-        out[0] = x;
+    float width = sx;
+    if (width >= 0.0f) {
+        size.x = width;
     } else {
-        out[0] = 0.0f;
-        if (def != 0) {
-            out[0] = def[1];
-        }
+        size.x = 0.0f;
+        if (pTexture != 0)
+            size.x = pTexture->mWidth;
     }
-    float y = in[3];
-    if (y >= 0.0f) {
-        out[1] = y;
+    float height = sy;
+    if (height >= 0.0f) {
+        size.y = height;
     } else {
-        out[1] = 0.0f;
-        if (def != 0) {
-            out[1] = def[2];
-        }
+        size.y = 0.0f;
+        if (pTexture != 0)
+            size.y = pTexture->mHeight;
     }
 }
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatehud", tHUDDef_getScale__FPvT0);
+INCLUDE_ASM("fe/ovstatehud", getScale__C7tHUDDefR8t2Vector);
 #ifdef SKIP_ASM
-/**
- * Writes a HUD element definition's x and y scale into @p outRange.
- *
- * Copies the definition's xx and xy (On Tour tHUDDef::xx, xy). Every renderer multiplies the element's size and font
- * scale by them.
- *
- * @param outRange  receives (scale x, scale y)
- */
-void tHUDDef::getScale(void* outRange)
+void tHUDDef::getScale(t2Vector& scale) const
 {
-    const tHUDDef* def = (const tHUDDef*)this;
-    float* out = (float*)outRange;
-    float scaleX = def->xx;
-    out[0] = scaleX;
-    out[1] = def->xy;
+    scale.x = xx;
+    scale.y = xy;
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/ovstatehud", splitTextPictLine);
 #ifdef SKIP_ASM
-// From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-
 /**
- * Lays out a HUD text line with inline pictures: splits its 16-bit text into text and picture segments and measures
- * them.
+ * Lays out a line of text with pictures in it: "@name" stands for a button's picture, up to the next space.
  *
- * The line object (filled by makeTextPictLineAscii / makeTextPictLine) holds the total width (+0x0), height (+0x4), font (+0x8),
- * text y offset (+0xC), scale (+0x10, +0x14), segment count (+0x18), six (width, pointer) segments (+0x1C) and the text
- * (+0x4C). First the font's Scale is set to BaseScale times the line scale. Each '@' ends the current text segment (it
- * is overwritten with 0) and starts a picture name that runs to the next space or the end; the name's GetHashValue32 is
- * looked up in the picture table gTextPictDB (0x24-byte records: hash, texture, width +0xC, height +0x10, uvs; On Tour
- * tHUDPictureDB) and the record becomes the next segment, so even segments are text and odd ones pictures. Text
- * segments are measured with cFont::textExtent1, with the end advance before a picture and without it for the last one. It
- * stores the total width, the height max(font MaxCharHeight * BaseScale.y * scale y, tallest picture) and the y offset
- * that centres the text in that height.
- *
- * Likely bugs: a name missing from the table leaves a null record that is read anyway, and nothing limits the segments
- * to the six slots (a third picture writes past them into the text). The picture name is copied from 16-bit characters
- * into an 8-bit buffer, keeping the low byte of each.
- *
- * @param textLine  the text line to lay out
+ * The line's elements take turns, text then picture; a text may be empty. Nothing stops a line with more than six
+ * elements or a name that gTextPictDB does not have.
  */
-extern "C" void splitTextPictLine(tTextPictLine* textLine)
+extern "C" void splitTextPictLine(tTextPictLine* pTextPictLine)
 {
-    tTextPictLine* self = textLine;
-    unsigned short* cursor;
-    int n = 0;
-    cFont* font = (self->pFont);
-    tTextPictElemSpec* segs = ((&self->elems[0]));
-    char buf[16];
-    char name[32];
-    font->Scale.x = font->BaseScale.x * self->fontScaleBase.x;
-    font->Scale.y = font->BaseScale.y * self->fontScaleBase.y;
-    ((&self->elems[0]))[0].width = 0;
-    float maxh = ((&self->elems[0]))[0].width;
-    self->numElems = 0;
-    ((&self->elems[0]))[0].pText = ((unsigned short*)&self->text[0]);
-    cursor = ((&self->elems[0]))[0].pText;
-    float total = maxh;
-    while (*cursor != 0) {
-        if (*cursor == '@') {
-            *cursor = 0;
-            cursor++;
-            if (*segs[n].pText != 0) {
-                float w = font->textExtent1(segs[n].pText, buf, 1, font->Scale.x, font->Scale.y);
-                total += w;
-                segs[n].width = w;
+    int numElemSpec = 0;
+    cFont* pFont = pTextPictLine->pFont;
+    tTextPictElemSpec* pElemSpecs = pTextPictLine->elems;
+    tRect extent;
+    char graphicElemName[32];
+    pFont->setScale(pTextPictLine->fontScaleBase);
+    pTextPictLine->elems[0].width = 0;
+    float maxHeight = pTextPictLine->elems[0].width;
+    pTextPictLine->numElems = 0;
+    pTextPictLine->elems[0].pText = pTextPictLine->text;
+    unsigned short* pCurrChar = pTextPictLine->elems[0].pText;
+    float width = maxHeight;
+    while (*pCurrChar != 0) {
+        if (*pCurrChar == '@') {
+            *pCurrChar = 0;
+            pCurrChar++;
+            if (*pElemSpecs[numElemSpec].pText != 0) {
+                float textWidth = pFont->textExtent(pElemSpecs[numElemSpec].pText, &extent, true);
+                width += textWidth;
+                pElemSpecs[numElemSpec].width = textWidth;
             }
-            n++;
-            char* namePos = name;
+            numElemSpec++;
+            char* pNameChar = graphicElemName;
             do {
-                if (*cursor == ' ' || *cursor == 0) break;
-                *namePos = *cursor;
-                cursor++;
-                namePos++;
-            } while (1);
-            *namePos = 0;
-            int hash = GetHashValue32(name);
-            tHUDPictureDB* picture = 0;
-            for (tHUDPictureDB* candidate = gTextPictDB; ((int)candidate->ident) != 0; candidate++) {
-                if (((int)candidate->ident) == hash) { picture = candidate; break; }
+                if (*pCurrChar == ' ' || *pCurrChar == 0)
+                    break;
+                *pNameChar = *pCurrChar;
+                pCurrChar++;
+                pNameChar++;
+            } while (true);
+            *pNameChar = 0;
+            int ident = GetHashValue32(graphicElemName);
+            tHUDPictureDB* pPictureElem = 0;
+            for (tHUDPictureDB* pCurrPict = gTextPictDB; (int)pCurrPict->ident != 0; pCurrPict++) {
+                if ((int)pCurrPict->ident == ident) {
+                    pPictureElem = pCurrPict;
+                    break;
+                }
             }
-            segs[n].pPicture = picture;
-            float ew = picture->size[0];
-            segs[n].width = ew;
-            total += ew;
-            n++;
-            if (maxh < picture->size[1]) maxh = picture->size[1];
-            segs[n].pText = cursor;
-            segs[n].width = 0;
-            if (*cursor != 0) cursor++;
+            pElemSpecs[numElemSpec].pPicture = pPictureElem;
+            float pictureWidth = pPictureElem->size.x;
+            pElemSpecs[numElemSpec].width = pictureWidth;
+            width += pictureWidth;
+            numElemSpec++;
+            if (maxHeight < pPictureElem->size.y)
+                maxHeight = pPictureElem->size.y;
+            pElemSpecs[numElemSpec].pText = pCurrChar;
+            pElemSpecs[numElemSpec].width = 0;
+            if (*pCurrChar != 0)
+                pCurrChar++;
         } else {
-            cursor++;
+            pCurrChar++;
         }
     }
-    if (*segs[n].pText != 0) {
-        float w = font->textExtent1(segs[n].pText, buf, 0, font->Scale.x, font->Scale.y);
-        total += w;
-        segs[n].width = w;
-        n++;
+    if (*pElemSpecs[numElemSpec].pText != 0) {
+        float textWidth = pFont->textExtent(pElemSpecs[numElemSpec].pText, &extent, false);
+        width += textWidth;
+        pElemSpecs[numElemSpec].width = textWidth;
+        numElemSpec++;
     }
-    self->numElems = n;
-    float textHeight = (float)font->MaxCharHeight * font->BaseScale.y * self->fontScaleBase.y;
-    self->width = total;
-    float lineHeight = MaxOf(textHeight, maxh);
-    self->height = lineHeight;
-    self->fontOffsetY = (lineHeight - textHeight) * 0.5f;
+    pTextPictLine->numElems = numElemSpec;
+    float textHeight = pFont->getMaxCharHeight() * pTextPictLine->fontScaleBase.y;
+    pTextPictLine->width = width;
+    float height = MaxOf(textHeight, maxHeight);
+    pTextPictLine->height = height;
+    pTextPictLine->fontOffsetY = (height - textHeight) * 0.5f;
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("fe/ovstatehud", makeTextPictLineAscii);
 #ifdef SKIP_ASM
-struct sVec2f { float x, y; };
-
-/**
- * Sets a HUD text line from an 8-bit string and lays it out.
- *
- * Widens @p str into the line's 16-bit text (+0x4C) with strcpy3, stores @p font (+0x8) and @p scale (+0x10),
- * then runs splitTextPictLine. cOVStateHUD1P::onCreateScreen fills three of its message lines this way with the HUD's
- * mpFEFont font.
- *
- * @param str  the text; "@name" embeds a picture from gTextPictDB
- * @param font  the font (a cFont*) to measure and draw with
- * @param scale  the line's x and y scale
- */
-extern "C" void makeTextPictLineAscii(tTextPictLine* self, char* str, cFont* font, const t2Vector& scale)
+/** Makes a line of @p pText, whose "@name"s are pictures. */
+extern "C" void makeTextPictLineAscii(tTextPictLine* pTextPictLine, const char* pText, cFont* pFont,
+                                      const t2Vector& scaleBase)
 {
-    strcpy3((unsigned short*)(&self->text[0]), str);
-    self->pFont = font;
-    self->fontScaleBase = scale;
-    splitTextPictLine(self);
+    strcpy3(pTextPictLine->text, pText);
+    pTextPictLine->pFont = pFont;
+    pTextPictLine->fontScaleBase = scaleBase;
+    splitTextPictLine(pTextPictLine);
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("fe/ovstatehud", makeTextPictLine);
 #ifdef SKIP_ASM
-extern "C" unsigned short* strcpy1(unsigned short* dst, unsigned short* src);
-/**
- * Sets a HUD text line from a 16-bit string and lays it out.
- *
- * Copies @p str into the line's text (+0x4C) with strcpy1, stores @p font (+0x8) and @p scale (+0x10), then runs
- * splitTextPictLine. cOVStateHUD1P::onCreateScreen uses it for a line built with USTR_sprintf.
- *
- * @param str  the 16-bit text; "@name" embeds a picture from gTextPictDB
- * @param font  the font (a cFont*) to measure and draw with
- * @param scale  the line's x and y scale
- */
-extern "C" void makeTextPictLine(tTextPictLine* self, unsigned short* str, cFont* font, const t2Vector& scale)
+extern "C" void makeTextPictLine(tTextPictLine* pTextPictLine, const unsigned short* pText, cFont* pFont,
+                                 const t2Vector& scaleBase)
 {
-    strcpy1((unsigned short*)(&self->text[0]), str);
-    self->pFont = font;
-    self->fontScaleBase = scale;
-    splitTextPictLine(self);
+    strcpy1(pTextPictLine->text, pText);
+    pTextPictLine->pFont = pFont;
+    pTextPictLine->fontScaleBase = scaleBase;
+    splitTextPictLine(pTextPictLine);
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/ovstatehud", drawTextPictLine);
 #ifdef SKIP_ASM
-static inline int texOf_E95A0(tHUDPictureDB* i) { return i->texID; }
-
-static inline void setScale_E95A0(cFont* f, const t2Vector& s)
+// A quad's four corners on the screen.
+static inline void setCorners(tBxVertex* verts, float x0, float y0, float x1, float y1)
 {
-    f->Scale.x = f->BaseScale.x * s.x;
-    f->Scale.y = f->BaseScale.y * s.y;
+    verts[0].p = t4Vector(x0, y0, 0.0f, 1.0f);
+    verts[1].p = t4Vector(x1, y0, 0.0f, 1.0f);
+    verts[2].p = t4Vector(x0, y1, 0.0f, 1.0f);
+    verts[3].p = t4Vector(x1, y1, 0.0f, 1.0f);
 }
 
 /**
- * Draws a laid-out HUD text line, pictures included, at a screen position.
- *
- * Does nothing for a line without segments. Sets the line font's Scale to BaseScale * line scale * @p scale, its Color
- * to @p color and its ShadowColor to the saved shadow colour with the alpha multiplied by @p color's alpha. @p alignX
- * / @p alignY place the line around @p pos: 0 centres it, a positive value puts its right (bottom) edge there, a
- * negative one its left (top) edge. It then walks the segments left to right, advancing pos[0] (the caller's array is
- * modified): text segments are drawn with cFont::text1 at y plus the line's text offset; picture segments are drawn as
- * a quad (the record's texture id into the current draw state's texture slot, its uvs, its size times @p scale, centred
- * vertically on the line, colour channels times 128) through GrMan's virtual slot 71 (cPS2GraphicsMan::RenderTriStrip).
- * Finally the shadow colour is restored and the font Scale reset to BaseScale.
- *
- * @param pos  screen position (x, y); updated in place, x ends after the last segment
- * @param scale  extra x and y scale
- * @param color  the colour (tARGB: alpha, red, green, blue)
- * @param alignX  horizontal pivot: 0 centre, > 0 right edge at pos, < 0 left edge
- * @param alignY  vertical pivot: 0 centre, > 0 bottom edge at pos, < 0 top edge
+ * Draws a line that splitTextPictLine has laid out. The pivots say where @p pos is in it: 0 the middle, above 0 the
+ * right or the bottom edge, below 0 the left or the top one.
  */
-extern "C" void drawTextPictLine(tTextPictLine* self, float* pos, float* scale, tARGB* color, int alignX, int alignY)
+extern "C" void drawTextPictLine(tTextPictLine* pTextPictLine, t2Vector pos, const t2Vector& scale, const tARGB& colour,
+                                 int pivotX, int pivotY)
 {
-    if (self->numElems == 0) {
+    if (pTextPictLine->numElems == 0)
         return;
-    }
-    float alpha = color->A;
-    tARGB saved = (self->pFont)->ShadowColor;
-    tARGB shadow = saved;
-    t2Vector sz;
-    float sx0 = scale[0];
-    sz.x = self->fontScaleBase.x * sx0;
-    sz.y = self->fontScaleBase.y * scale[1];
-    shadow.A *= alpha;
-    setScale_E95A0((self->pFont), sz);
-    (self->pFont)->Color = *color;
-    (self->pFont)->ShadowColor = shadow;
-    if (alignX == 0) {
-        float axisScale = scale[0];
-        pos[0] -= self->width * axisScale * 0.5f;
-    } else if (alignX > 0) {
-        float axisScale = scale[0];
-        pos[0] -= self->width * axisScale;
-    }
-    if (alignY == 0) {
-        float axisScale = scale[1];
-        pos[1] -= self->height * axisScale * 0.5f;
-    } else if (alignY > 0) {
-        float axisScale = scale[1];
-        pos[1] -= self->height * axisScale;
-    }
-    float lineOff = self->fontOffsetY * scale[1];
-    float yc = pos[1] + self->height * scale[1] * 0.5f;
+    float alpha = colour.A;
+    tARGB oldShadowColour = pTextPictLine->pFont->ShadowColor;
+    tARGB shadowColour = oldShadowColour;
+    t2Vector fontScale(pTextPictLine->fontScaleBase.x * scale.X(), pTextPictLine->fontScaleBase.y * scale.Y());
+    shadowColour.A *= alpha;
+    pTextPictLine->pFont->setScale(fontScale);
+    pTextPictLine->pFont->setColor(colour);
+    pTextPictLine->pFont->setShadowColour(shadowColour);
+    if (pivotX == 0)
+        pos.x -= pTextPictLine->width * scale.X() * 0.5f;
+    else if (pivotX > 0)
+        pos.x -= pTextPictLine->width * scale.X();
+    if (pivotY == 0)
+        pos.y -= pTextPictLine->height * scale.Y() * 0.5f;
+    else if (pivotY > 0)
+        pos.y -= pTextPictLine->height * scale.Y();
+    float fontOffsetY = pTextPictLine->fontOffsetY * scale.y;
+    float centreY = pos.y + pTextPictLine->height * scale.Y() * 0.5f;
     tBxVertex verts[4];
     for (int i = 0; i < 4; i++) {
-        verts[i].a = (int)(color->A * 128.0f);
-        verts[i].r = (int)(color->R * 128.0f);
-        verts[i].g = (int)(color->G * 128.0f);
-        verts[i].b = (int)(color->B * 128.0f);
+        verts[i].a = (int)(colour.A * 128.0f);
+        verts[i].r = (int)(colour.R * 128.0f);
+        verts[i].g = (int)(colour.G * 128.0f);
+        verts[i].b = (int)(colour.B * 128.0f);
         verts[i].one = 1.0f;
     }
-    tTextPictElemSpec* entry = ((&self->elems[0]));
-    for (int i = 0; i < self->numElems; i++, entry++) {
+    tTextPictElemSpec* pCurrElem = pTextPictLine->elems;
+    for (int i = 0; i < pTextPictLine->numElems; i++, pCurrElem++) {
         if (!(i & 1)) {
-            unsigned short* str = entry->pText;
-            if (*str != 0) {
-                self->pFont->text1(pos[0], pos[1] + lineOff, str);
-                float sx = scale[0];
-                pos[0] += entry->width * sx;
+            unsigned short* pText = pCurrElem->pText;
+            if (*pText != 0) {
+                pTextPictLine->pFont->text1(pos.x, pos.y + fontOffsetY, pText);
+                pos.x += pCurrElem->width * scale.X();
             }
         } else {
-            tHUDPictureDB* img = entry->pPicture;
-            t2Vector wh;
-            float w = img->size[0] * scale[0];
-            float scaledHeight = img->size[1] * scale[1];
-            wh.x = w;
-            wh.y = scaledHeight;
-            float x0 = pos[0];
-            float x1 = x0 + wh.x;
-            float y0 = yc - wh.y * 0.5f;
-            float y1 = y0 + wh.y;
-            verts[0].u = img->uv0[0];
-            verts[0].v = img->uv0[1];
-            verts[1].u = img->uv1[0];
-            verts[1].v = img->uv0[1];
-            verts[2].u = img->uv0[0];
-            verts[2].v = img->uv1[1];
-            verts[3].u = img->uv1[0];
-            verts[3].v = img->uv1[1];
-            t4Vector corner;
-            corner.x = x0;
-            corner.y = y0;
-            corner.z = 0.0f;
-            corner.w = 1.0f;
-            verts[0].p = corner;
-            corner.x = x1;
-            corner.y = y0;
-            corner.z = 0.0f;
-            corner.w = 1.0f;
-            verts[1].p = corner;
-            corner.x = x0;
-            corner.y = y1;
-            corner.z = 0.0f;
-            corner.w = 1.0f;
-            verts[2].p = corner;
-            corner.x = x1;
-            corner.y = y1;
-            corner.z = 0.0f;
-            corner.w = 1.0f;
-            verts[3].p = corner;
-            *GrMan->m_pCurrentDrawState->m_textureState.m_texid = texOf_E95A0(img);
+            tHUDPictureDB* pCurrPict = pCurrElem->pPicture;
+            t2Vector size(pCurrPict->size.x * scale.x, pCurrPict->size.y * scale.y);
+            float x0 = pos.x;
+            float x1 = x0 + size.x;
+            float y0 = centreY - size.y * 0.5f;
+            float y1 = y0 + size.y;
+            verts[0].u = pCurrPict->uv0.x;
+            verts[0].v = pCurrPict->uv0.y;
+            verts[1].u = pCurrPict->uv1.x;
+            verts[1].v = pCurrPict->uv0.y;
+            verts[2].u = pCurrPict->uv0.x;
+            verts[2].v = pCurrPict->uv1.y;
+            verts[3].u = pCurrPict->uv1.x;
+            verts[3].v = pCurrPict->uv1.y;
+            setCorners(verts, x0, y0, x1, y1);
+            GrMan->SetTexture(pCurrPict->texID, 0);
             GrMan->RenderTriStrip(4, verts, 0);
-            pos[0] += wh.x;
+            pos.x += size.x;
         }
     }
-    (self->pFont)->ShadowColor = saved;
-    t2Vector one;
-    one.x = 1.0f;
-    one.y = 1.0f;
-    setScale_E95A0((self->pFont), one);
+    pTextPictLine->pFont->setShadowColour(oldShadowColour);
+    pTextPictLine->pFont->setScale(t2Vector(1.0f, 1.0f));
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/ovstatehud", __13cOVStateHUD1PP9cUIEnginei);
 #ifdef SKIP_ASM
-/**
- * Constructs the one-player HUD overlay state.
- *
- * Runs the cUIState constructor with @p engine; the two rider infos mRiderInfo are built as members (each one's
- * radar by its cHUDRadar constructor). Then sets mGlow.mSourceShape to -1, clears mbHideHUD, mHideHUDOV, mGlow.mTop
- * and mGlow.mLeft and sets mGlow's mWidth, mHeight, mRight and mBottom to 1.0. The caller (gameload) allocates 3224
- * bytes and passes a third argument, 0, which is not used.
- *
- * @param engine  the UI engine
- */
-cOVStateHUD1P::cOVStateHUD1P(cUIEngine* engine, int) : cUIState(engine)
+cOVStateHUD1P::cOVStateHUD1P(cUIEngine* engine, int) : cUIState(engine), mbHideHUD(0), mHideHUDOV(0)
 {
-    mGlow.mSourceShape = -1;
-    mbHideHUD = 0;
-    mHideHUDOV = 0;
-    mGlow.mWidth = 1.0f;
-    mGlow.mHeight = 1.0f;
-    mGlow.mTop = 0.0f;
-    mGlow.mLeft = 0.0f;
-    mGlow.mRight = 1.0f;
-    mGlow.mBottom = 1.0f;
 }
 #endif
 
@@ -537,249 +366,44 @@ INCLUDE_ASM("fe/ovstatehud", onCreateScreen__13cOVStateHUD1P);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
-
-
-
-
-
-// (prototype from their definition at line 316)
-extern "C" void makeTextPictLineAscii_reen(tTextPictLine* line, char* str, cFont* font, sVec2f* scale)
-    __asm__("makeTextPictLineAscii");
-
-// (prototype from their definition at line 328)
-extern "C" void makeTextPictLine_reen(tTextPictLine* line, unsigned short* str, cFont* font, sVec2f* scale)
-    __asm__("makeTextPictLine");
-
-extern "C" void USTR_sprintf(unsigned short* dst, const unsigned short* fmt, ...);
-extern char str_pct_s_at_skip_pct_s[];
-extern int D_004C88D8[26];
-extern int D_004C8940[5][3];
-extern char* D_004A21E4;
-extern char* D_004A21EC;
-extern char* D_004A21D0[2];
-extern char* D_004A21D8;
-extern sVec2f D_004A4F50;
-extern sVec2f D_004A4F58;
-
-// t2Vector (with the accessor form onRender2D's codegen needs) is in bx/math3d.h.
-
-// HUD element layout record (0x24 bytes, const tables in .rodata).
-struct sHudElem_9AD0 {
-    short x, y;         // 0x00
-    short w, h;         // 0x04
-    float sx, sy;       // 0x08
-    float col[4];       // 0x10
-    char alignX;        // 0x20
-    char alignY;        // 0x21
-    char blend;         // 0x22
-};
-extern const sHudElem_9AD0 D_00477000;
-extern const sHudElem_9AD0 D_00477B40;
-extern const sHudElem_9AD0 D_00476940;
-extern const sHudElem_9AD0 D_00477480;
-extern const sHudElem_9AD0 D_00477048;
-extern const sHudElem_9AD0 D_00477B88;
-void getElemPos_9AD0(const sHudElem_9AD0* e, t2Vector* out) __asm__("tHUDDef_getPos");
-void getElemSize_9AD0(const sHudElem_9AD0* e, t2Vector* out, void* def) __asm__("tHUDDef_getSize");
-void getElemScale_9AD0(const sHudElem_9AD0* e, t2Vector* out) __asm__("tHUDDef_getScale__FPvT0");
-
-struct tARGB_9AD0 {
-    float r, g, b, a;
-    tARGB_9AD0() {}
-    tARGB_9AD0(float r_, float g_, float b_, float a_) : r(r_), g(g_), b(b_), a(a_) {}
-};
-
-struct tRect_9AD0 {
-    float x, y, w, h;
-};
-
-struct sTok_9AD0 {
-    int hash;       // 0x00
-    int name;       // 0x04
-    int tex;        // 0x08
-    float width;    // 0x0C
-    float height;   // 0x10
-    t2Vector uv0;   // 0x14
-    t2Vector uv1;   // 0x1C
-};
-extern sTok_9AD0 gTextPictDB_9AD0[] __asm__("gTextPictDB");
-
-class cBeing_9AD0 {
-public:
-    virtual ~cBeing_9AD0();
-    virtual const void* getVelocity() const;
-    virtual int isIntersecting(void* rec) const;
-    virtual void applyBoost(const void* impulse);
-    virtual const void* getPosition() const;
-    virtual const void* getTransform() const;
-    virtual int getAIIndex() const;
-};
-
-struct sRiderPanel {
-    int aiIndex;        // 0x00
-    int rider;          // 0x04
-    char trophy[0x3C];  // 0x08
-    int f44;            // 0x44
-    float f48;          // 0x48
-    float f4C;          // 0x4C
-    int f50;            // 0x50
-    tARGB_9AD0 col;     // 0x54
-    float f64;          // 0x64
-    float f68;          // 0x68
-    int f6C;            // 0x6C
-    float f70;          // 0x70
-    int f74;            // 0x74
-    float f78;          // 0x78
-    int f7C;            // 0x7C
-    int f80;            // 0x80
-    int f84;            // 0x84
-    int f88;            // 0x88
-};
-
-struct sSlot_9AD0 {
-    int pad0[3];
-    int id;
-    int pad10[2];
-};
-
-
-struct sGameOpts_9AD0 {
-    unsigned int flags;         // 0x000: bits 22-24 = language
-    char pad[0x284];
-};
-extern sGameOpts_9AD0 cBEOptionInterface_mOption;
-
-// One texture dimension in pixels, set from the unsigned value the renderer reports: mGlow's width and height on
-// onCreateScreen's PS2 side, sHUD1P's scrW / scrH. The stores are struct-member stores (MEM_IN_STRUCT) through an
-// inline call on the member's own address, so g++ 2.95 schedules the next GrMan reload above them, as retail does; a
-// plain member store or a float& helper does not.
-struct sScreenDim_9AD0 {
-    float pixels;
-    void set(unsigned int v) { pixels = v; }
-};
-// The HUD by its retail offsets. The unit's C reads cOVStateHUD1P's members; this view is left for the host drafts of
-// functions below that are still asm (onRender2D's reads its state through it).
-struct sHUD1P {
-    char pad0[0xC];
-    int hash;                   // 0x00C
-    char* engine;               // 0x010
-    char pad14[0x48 - 0x14];
-    sRiderPanel panels[2];      // 0x048
-    int f160, f164, f168;       // 0x160
-    float w16C, w170, w174, w178; // 0x16C
-    int f17C, f180, f184, f188; // 0x17C
-    unsigned f18C;              // 0x18C
-    float f190;                 // 0x190
-    int f194, f198;             // 0x194
-    char pad19C[0x3A4 - 0x19C];
-    int f3A4, f3A8;             // 0x3A4
-    char pad3AC[0x3B4 - 0x3AC];
-    unsigned f3B4;              // 0x3B4
-    char pad3B8[0x3C0 - 0x3B8];
-    float f3C0;                 // 0x3C0
-    int f3C4, f3C8, f3CC;       // 0x3C4
-    float f3D0;                 // 0x3D0
-    char pad3D4[0x3E0 - 0x3D4];
-    sSlot_9AD0 slots[3];        // 0x3E0
-    int bank428;                // 0x428
-    void* font;                 // 0x42C
-    char* fontName;             // 0x430
-    void* w434, *w438, *w43C, *w440; // 0x434
-    void* w444[11];             // 0x444
-    void* w470;                 // 0x470
-    int mode;                   // 0x474
-    sScreenDim_9AD0 scrW, scrH; // 0x478
-    char pad480[0x490 - 0x480];
-    unsigned f490;              // 0x490
-    void* icons[26];            // 0x494
-    void* boost[5][3];          // 0x4FC
-    void* w538;                 // 0x538
-    tBarConfig bars[4];         // 0x53C
-    int rnd;                    // 0x55C
-    char box560[0x14C];         // 0x560
-    char box6AC[0x14C];         // 0x6AC
-    char box7F8[0x14C];         // 0x7F8
-    char pad944[0xA44 - 0x944];
-    int fA44;                   // 0xA44
-    char padA48[0xB48 - 0xA48];
-    char boxB48[0x14C];         // 0xB48
-    float fC94;                 // 0xC94
-};
-
-static inline cTextureElement* findElem_9AD0(cUIEngine* engine, char* name)
+// Fits a bar of texture pieces, 23 pixels each on a base of 54, to a height.
+static inline void setupBar(tBarConfig* pBar, const float& height)
 {
-    int hash = GetHashValue32(name);
-    return engine->mTextureBank.getElementByHashname(hash);
-}
-static inline cFont* findFont_9AD0(cUIFontInterface* fonts, char* name)
-{
-    return fonts->getFontByHashName(GetHashValue32(name));
-}
-
-#if RETAIL_VTABLES
-struct sRace_9AD0 {
-    char pad0[0x40];
-    char* riders[15];       // 0x40
-    int numRiders;          // 0x7C
-};
-static inline sRace_9AD0* getRace_9AD0() { return (sRace_9AD0*)SSXApp->Game->AI; }
-#else
-// The host reads the race's players through cAI's members (onCreateScreen).
-#endif /* RETAIL_VTABLES */
-
-// Segment count of a vertical bar: one 23-pixel segment per 23 pixels of height d above the base (rounded).
-static inline void calcBarSegments_9AD0(int& n, float d)
-{
-    if (d > 23.0f) {
-        n = (int)(d * (1.0f / 23.0f));
-        if (((float)n + 0.5f) * 23.0f < d) {
-            n++;
-        }
+    float middle = height - 54.0f;
+    if (middle > 23.0f) {
+        pBar->numMidSegments = (int)(middle * (1.0f / 23.0f));
+        if ((pBar->numMidSegments + 0.5f) * 23.0f < middle)
+            pBar->numMidSegments++;
     } else {
-        n = 1;
+        pBar->numMidSegments = 1;
+    }
+    pBar->partScale = height / (pBar->numMidSegments * 23.0f + 54.0f);
+}
+
+// The same for the wipeout meter, on its side: two ends of 9 with a middle that stretches, or without one.
+static inline void setupWipeoutMeter(tBarConfig& bar, t2Vector& size)
+{
+    bar.numMidSegments = 1;
+    bar.partScale = 1.0f;
+    size.x -= 23.0f;
+    if (size.x - 18.0f < 0.0f) {
+        bar.numMidSegments = 0;
+        bar.partScale = size.x * (1.0f / 18.0f);
     }
 }
 
-// A vertical bar of 23-pixel segments over a 54-pixel base: segment count and scale for an element height h.
-static inline void setupVertBar_9AD0(tBarConfig* b, const float& h)
-{
-    calcBarSegments_9AD0(b->numMidSegments, h - 54.0f);
-    b->partScale = h / ((float)b->numMidSegments * 23.0f + 54.0f);
-}
-
-// Localised string by name from the game's text table (SSXApp + 0x8C; vptr at 0x4, slot 4 = lookup by hash).
-static inline unsigned short* getLocString_9AD0(char* id)
-{
-    return SSXApp->FELocale->getStringByHash(GetHashValue32(id));
-}
-
-/**
- * Sets up the single-player HUD: resolves its textures, fonts and elements, resets its timers, and gives each
- * local rider a panel.
- *
- * Names the state "hud" and fills the token table gTextPictDB with texture handles and UVs. Each local rider
- * (cRider::mIsLocal) gets the next of two panels with its rider and AI index; the panels' display objects are
- * placed from layout D_00477000 (one rider) or D_00477B40 (two, the second mirrored).
- * Looks up "fefont" / "hudfont", the countdown (nm3w, nm2w, nm1w, go) and "switch" elements, the place digits
- * nm1w-nm6w with st_w / nd_w / rd_w / th_w and "slash", "Sphere", 26 icons and 5x3 boost textures; sizes the
- * bars; picks ":" or "'" as the time separator by the language bits 22-24 of cBEOptionInterface_mOption and measures "00",
- * "-" and "11". Builds the hint boxes: a random Uber trick (L1 or R1 + Square, BXrand() & 1 kept in
- * mTextUberIndexLast), RECOVER and "%s @skip %s" (kT_OVRCMNPress, kT_OVRCMNToSkip).
- *
- */
+/** Looks up the textures and the fonts, clears the state, gives each player here a panel and makes the help lines. */
 void cOVStateHUD1P::onCreateScreen()
 {
     mHashName = GetHashValue32("hud");
-    sTok_9AD0* entry = gTextPictDB_9AD0;
-    while (entry->hash != 0) {
-        cTextureElement* it = mpEngine->mTextureBank.getElementByHashname(entry->name);
-        entry->tex = it->mSourceShape;
-        entry->uv0 = t2Vector(it->mLeft, it->mTop);
-        entry->uv1 = t2Vector(it->mRight, it->mBottom);
-        entry++;
+    for (tHUDPictureDB* pCurrPict = gTextPictDB; pCurrPict->ident != 0; pCurrPict++) {
+        cTextureElement* pCurrTexElem = getEngine()->getElement(pCurrPict->texHashID);
+        pCurrPict->texID = pCurrTexElem->mSourceShape;
+        pCurrPict->uv0 = t2Vector(pCurrTexElem->mLeft, pCurrTexElem->mTop);
+        pCurrPict->uv1 = t2Vector(pCurrTexElem->mRight, pCurrTexElem->mBottom);
     }
-    mEventStateHFX = 80;
-    mLastSongNameHashId = 0xF0000000;
+    mEventStateHFX = kHUD_Num;
+    mLastSongNameHashId = kNoSong;
     mTimeAlertAnimFrame = -1.0f;
     mEventStateFrame = -1.0f;
     mEventStateData = 0;
@@ -797,12 +421,7 @@ void cOVStateHUD1P::onCreateScreen()
         mRiderInfo[i].playerID = -1;
         mRiderInfo[i].rankAnimFrame = 1.0f;
         mRiderInfo[i].rankGlowFrame = -1.0f;
-        tARGB white;
-        white.A = 1.0f;
-        white.R = 1.0f;
-        white.G = 1.0f;
-        white.B = 1.0f;
-        mRiderInfo[i].uberGlowColour = white;
+        mRiderInfo[i].uberGlowColour = tARGB(1.0f, 1.0f, 1.0f, 1.0f);
         mRiderInfo[i].uberGlowFrame = -1.0f;
         mRiderInfo[i].uberSpinFrame = 0.5f;
         mRiderInfo[i].lastPotentialTrickLevel = -1;
@@ -817,160 +436,120 @@ void cOVStateHUD1P::onCreateScreen()
     mbFlashIcon = 0;
     mFlashIconPhase = 0.0f;
     mFlashIconTime = 0.0f;
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < 3; i++)
         mSlopeStylePlaceInfo[i].aiIndex = -1;
-    }
-    signed char n = 0;
-#if RETAIL_VTABLES
-    for (int i = 0; i < getRace_9AD0()->numRiders; i++) {
-        char* r = getRace_9AD0()->riders[i];
-        if (*(int*)(*(char**)(r + 0x18) + 0x87C) != 0) {
-            mRiderInfo[n].playerID = i;
-            mRiderInfo[n].rider = ((cBeing_9AD0*)(*(char**)(r + 0x18) + 0x6C0))->getAIIndex();
-            n++;
+
+    signed char numPanels = 0;
+    for (int i = 0; i < AI()->getNumPlayers(); i++) {
+        cPlayer* pPlayer = AI()->getPlayer(i);
+        if (pPlayer->isLocal()) {
+            mRiderInfo[numPanels].playerID = i;
+            mRiderInfo[numPanels].rider = pPlayer->getAIIndex();
+            numPanels++;
         }
     }
-#else
-    for (int i = 0; i < SSXApp->Game->AI->NumberOfPlayersAllocated; i++) {
-        cPlayer* player = SSXApp->Game->AI->Players[i];
-        if (player->mIsLocal != 0) {
-            mRiderInfo[n].playerID = i;
-            mRiderInfo[n].rider = player->getAIIndex();
-            n++;
-        }
-    }
-#endif /* RETAIL_VTABLES */
-    tRect scr;
-    scr.X = 0.0f;
-    scr.Y = 0.0f;
-    scr.W = 640.0f;
-    scr.H = 480.0f;
-    if (n == 1) {
-        t2Vector a;
+    tRect screen;
+    screen.X = 0.0f;
+    screen.Y = 0.0f;
+    screen.W = 640.0f;
+    screen.H = 480.0f;
+    if (numPanels == 1) {
+        t2Vector pos;
         t2Vector size;
-        t2Vector sc;
-        getElemPos_9AD0(&D_00477000, &a);
-        getElemSize_9AD0(&D_00477000, &size, 0);
-        getElemScale_9AD0(&D_00477000, &sc);
-        size.x *= sc.x;
-        size.y *= sc.y;
-        t2Vector outPos;
-        outPos.x = 1.0f;
-        outPos.y = 1.0f;
-        sc = outPos;
-        calcElemPos(&outPos.x, &a.x, &size.x, &sc.x, D_00477000.alignX, D_00477000.alignY, 0);
-        tRect r;
-        r.X = outPos.x;
-        r.Y = outPos.y;
-        r.W = size.x;
-        r.H = size.y;
-        mRiderInfo[0].radar.init(&scr, &r);
-        mRiderInfo[1].radar.init(&scr, &r);
+        t2Vector scale;
+        gHUD1P[kHUD_Radar].getPos(pos);
+        gHUD1P[kHUD_Radar].getSize(size, 0);
+        gHUD1P[kHUD_Radar].getScale(scale);
+        size.x *= scale.x;
+        size.y *= scale.y;
+        t2Vector outPos(1.0f, 1.0f);
+        scale = outPos;
+        calcElemPos(outPos, pos, size, scale, gHUD1P[kHUD_Radar].pivotX, gHUD1P[kHUD_Radar].pivotY, 0);
+        tRect area;
+        area.X = outPos.x;
+        area.Y = outPos.y;
+        area.W = size.x;
+        area.H = size.y;
+        mRiderInfo[0].radar.init(&screen, &area);
+        mRiderInfo[1].radar.init(&screen, &area);
     } else {
-        t2Vector a;
+        t2Vector pos;
         t2Vector size;
-        t2Vector sc;
-        getElemPos_9AD0(&D_00477B40, &a);
-        getElemSize_9AD0(&D_00477B40, &size, 0);
-        getElemScale_9AD0(&D_00477B40, &sc);
-        size.x *= sc.x;
-        size.y *= sc.y;
-        t2Vector outPos;
-        outPos.x = 1.0f;
-        outPos.y = 1.0f;
-        sc = outPos;
-        calcElemPos(&outPos.x, &a.x, &size.x, &sc.x, D_00477B40.alignX, D_00477B40.alignY, 0);
-        tRect radarRect0;
-        radarRect0.X = outPos.x;
-        radarRect0.Y = outPos.y;
-        radarRect0.W = size.x;
-        radarRect0.H = size.y;
-        mRiderInfo[0].radar.init(&scr, &radarRect0);
-        calcElemPos(&outPos.x, &a.x, &size.x, &sc.x, D_00477B40.alignX, D_00477B40.alignY, 1);
-        tRect radarRect1;
-        radarRect1.X = outPos.x;
-        radarRect1.Y = outPos.y;
-        radarRect1.W = size.x;
-        radarRect1.H = size.y;
-        mRiderInfo[1].radar.init(&scr, &radarRect1);
+        t2Vector scale;
+        gHUD2P[kHUD_Radar].getPos(pos);
+        gHUD2P[kHUD_Radar].getSize(size, 0);
+        gHUD2P[kHUD_Radar].getScale(scale);
+        size.x *= scale.x;
+        size.y *= scale.y;
+        t2Vector outPos(1.0f, 1.0f);
+        scale = outPos;
+        calcElemPos(outPos, pos, size, scale, gHUD2P[kHUD_Radar].pivotX, gHUD2P[kHUD_Radar].pivotY, 0);
+        tRect area;
+        area.X = outPos.x;
+        area.Y = outPos.y;
+        area.W = size.x;
+        area.H = size.y;
+        mRiderInfo[0].radar.init(&screen, &area);
+        calcElemPos(outPos, pos, size, scale, gHUD2P[kHUD_Radar].pivotX, gHUD2P[kHUD_Radar].pivotY, 1);
+        tRect mirrored;
+        mirrored.X = outPos.x;
+        mirrored.Y = outPos.y;
+        mirrored.W = size.x;
+        mirrored.H = size.y;
+        mRiderInfo[1].radar.init(&screen, &mirrored);
     }
-    cBE::getBE()->getInterface(4);
-    mpFEFont = findFont_9AD0(mpEngine->mpFontInterface, "fefont");
-    mpHUDFont = findFont_9AD0(mpEngine->mpFontInterface, "hudfont");
-    mpCountdownElements[3] = findElem_9AD0(mpEngine, "nm3w");
-    mpCountdownElements[2] = findElem_9AD0(mpEngine, "nm2w");
-    mpCountdownElements[1] = findElem_9AD0(mpEngine, "nm1w");
-    mpCountdownElements[0] = findElem_9AD0(mpEngine, "go");
-    unk_470 = findElem_9AD0(mpEngine, "switch");
-    for (int i = 0; i < 26; i++) {
-        mpGenTexElem[i] = mpEngine->mTextureBank.getElementByHashname(D_004C88D8[i]);
-    }
-    cPS2GraphicsMan* gfx = GrMan;
-    mGlow.mSourceShape = gfx->_EffectTexMap[0];
+    cBE::getBE()->getInterface(kInt_Option);
+
+    mpFEFont = getEngine()->getFontInterface()->getFontByHashName(GetHashValue32("fefont"));
+    mpHUDFont = getEngine()->getFontInterface()->getFontByHashName(GetHashValue32("hudfont"));
+    mpCountdownElements[3] = getEngine()->getElement(GetHashValue32("nm3w"));
+    mpCountdownElements[2] = getEngine()->getElement(GetHashValue32("nm2w"));
+    mpCountdownElements[1] = getEngine()->getElement(GetHashValue32("nm1w"));
+    mpCountdownElements[0] = getEngine()->getElement(GetHashValue32("go"));
+    mpSwitchElem = getEngine()->getElement(GetHashValue32("switch"));
+    for (int i = 0; i < 26; i++)
+        mpGenTexElem[i] = getEngine()->getElement(kGenTexElemID[i]);
+    mGlow.mSourceShape = GrMan->getEffectTexMap(0);
     mGlow.mHashID = 0xDEEDDEED;
-#if RETAIL_VTABLES
+    mGlow.mWidth = (unsigned int)GrMan->GetTextureWidth(mGlow.mSourceShape);
+    mGlow.mHeight = (unsigned int)GrMan->GetTextureHeight(mGlow.mSourceShape);
+    mpNumWhite[0] = getEngine()->getElement(GetHashValue32("nm1w"));
+    mpNumWhite[1] = getEngine()->getElement(GetHashValue32("nm2w"));
+    mpNumWhite[2] = getEngine()->getElement(GetHashValue32("nm3w"));
+    mpNumWhite[3] = getEngine()->getElement(GetHashValue32("nm4w"));
+    mpNumWhite[4] = getEngine()->getElement(GetHashValue32("nm5w"));
+    mpNumWhite[5] = getEngine()->getElement(GetHashValue32("nm6w"));
+    mpNumOrdinal[0] = getEngine()->getElement(GetHashValue32("st_w"));
+    mpNumOrdinal[1] = getEngine()->getElement(GetHashValue32("nd_w"));
+    mpNumOrdinal[2] = getEngine()->getElement(GetHashValue32("rd_w"));
+    mpNumOrdinal[3] = getEngine()->getElement(GetHashValue32("th_w"));
+    mpNumSlash = getEngine()->getElement(GetHashValue32("slash"));
+    for (int currPart = 0; currPart < 5; currPart++) {
+        for (int currSection = 0; currSection < 3; currSection++)
+            mpAdrenalinElem[currPart][currSection] =
+                getEngine()->getElement(kAdrenalinElemTexID[currPart][currSection]);
+    }
+    mpSphereElem = getEngine()->getElement(GetHashValue32("Sphere"));
     {
-        ((sScreenDim_9AD0*)&mGlow.mWidth)->set(GrMan->GetTextureWidth(mGlow.mSourceShape));
+        t2Vector size;
+        gHUD1P[kHUD_BoostBar].getSize(size, 0);
+        setupBar(&mBoostBarConfig[0], size.y);
+        gHUD2P[kHUD_BoostBar].getSize(size, 0);
+        setupBar(&mBoostBarConfig[1], size.y);
+        gHUD1P[kHUD_WipeOutRecoverMeter].getSize(size, 0);
+        setupWipeoutMeter(mWipeoutMeterConfig1P, size);
+        gHUD2P[kHUD_WipeOutRecoverMeter].getSize(size, 0);
+        setupWipeoutMeter(mWipeoutMeterConfig2P, size);
     }
-    {
-        ((sScreenDim_9AD0*)&mGlow.mHeight)->set(GrMan->GetTextureHeight(mGlow.mSourceShape));
-    }
-#else
-    mGlow.mWidth = GrMan->GetTextureWidth(mGlow.mSourceShape);
-    mGlow.mHeight = GrMan->GetTextureHeight(mGlow.mSourceShape);
-#endif /* RETAIL_VTABLES */
-    mpNumWhite[0] = findElem_9AD0(mpEngine, "nm1w");
-    mpNumWhite[1] = findElem_9AD0(mpEngine, "nm2w");
-    mpNumWhite[2] = findElem_9AD0(mpEngine, "nm3w");
-    mpNumWhite[3] = findElem_9AD0(mpEngine, "nm4w");
-    mpNumWhite[4] = findElem_9AD0(mpEngine, "nm5w");
-    mpNumWhite[5] = findElem_9AD0(mpEngine, "nm6w");
-    mpNumOrdinal[0] = findElem_9AD0(mpEngine, "st_w");
-    mpNumOrdinal[1] = findElem_9AD0(mpEngine, "nd_w");
-    mpNumOrdinal[2] = findElem_9AD0(mpEngine, "rd_w");
-    mpNumOrdinal[3] = findElem_9AD0(mpEngine, "th_w");
-    mpNumSlash = findElem_9AD0(mpEngine, "slash");
-    for (int i = 0; i < 5; i++) {
-        for (int j = 0; j < 3; j++) {
-            mpAdrenalinElem[i][j] = mpEngine->mTextureBank.getElementByHashname(D_004C8940[i][j]);
-        }
-    }
-    unk_538 = findElem_9AD0(mpEngine, "Sphere");
-    {
-    t2Vector a;
-    getElemSize_9AD0(&D_00476940, &a, 0);
-    setupVertBar_9AD0(&unk_53C[0], a.y);
-    getElemSize_9AD0(&D_00477480, &a, 0);
-    setupVertBar_9AD0(&unk_53C[1], a.y);
-    getElemSize_9AD0(&D_00477048, &a, 0);
-    mWipeoutMeterConfig1P.numMidSegments = 1;
-    mWipeoutMeterConfig1P.partScale = 1.0f;
-    a.x -= 23.0f;
-    if (a.x - 18.0f < 0.0f) {
-        mWipeoutMeterConfig1P.numMidSegments = 0;
-        mWipeoutMeterConfig1P.partScale = a.x * (1.0f / 18.0f);
-    }
-    getElemSize_9AD0(&D_00477B88, &a, 0);
-    mWipeoutMeterConfig2P.numMidSegments = 1;
-    mWipeoutMeterConfig2P.partScale = 1.0f;
-    a.x -= 23.0f;
-    if (a.x - 18.0f < 0.0f) {
-        mWipeoutMeterConfig2P.numMidSegments = 0;
-        mWipeoutMeterConfig2P.partScale = a.x * (1.0f / 18.0f);
-    }
-    }
-    {
-    sGameOpts_9AD0 opts = cBEOptionInterface_mOption;
-    switch ((opts.flags >> 22) & 7) {
-    case 0:
-    case 2:
-        mpTimeDivider = D_004A21E4;
+    switch (cBEOptionInterface::getOptions().iLanguage) {
+    case kOPTLANG_English:
+    case kOPTLANG_German:
+        mpTimeDivider = kpTimeDividerColon;
         break;
-    case 1:
-    case 3:
-        mpTimeDivider = D_004A21EC;
+    case kOPTLANG_French:
+    case kOPTLANG_Spanish:
+        mpTimeDivider = kpTimeDividerQuote;
         break;
-    }
     }
     mTimeSeparatorWidth = mpHUDFont->textExtent(mpTimeDivider, 0, 0, 1.0f, 1.0f);
     mTimeValueWidth = mpHUDFont->textExtent("00", 0, 0, 1.0f, 1.0f);
@@ -980,36 +559,25 @@ void cOVStateHUD1P::onCreateScreen()
     mTimeMin = 0;
     mTimeSec = 0;
     mTimeSecFrac = 0;
-    mLastMissionID = 0xFFFFFFFF;
+    mLastMissionID = kNoMission;
+
     mTextUberIndexLast = BXrand() & 1;
-    makeTextPictLineAscii_reen(&mTextUberHelp, D_004A21D0[mTextUberIndexLast], mpFEFont, &D_004A4F50);
-    makeTextPictLineAscii_reen(&mTextRecoverHelp, D_004A21D8, mpFEFont, &D_004A4F50);
-    makeTextPictLineAscii_reen(&mTextRecoverHelpAlt, D_004A21D8, mpFEFont, &D_004A4F50);
-    unsigned short fmt[32];
-    USTR_strcpyA((short*)fmt, str_pct_s_at_skip_pct_s);
-    unsigned short* name = getLocString_9AD0("kT_OVRCMNPress");
-    unsigned short* skip = getLocString_9AD0("kT_OVRCMNToSkip");
-    unsigned short buf[32];
-    USTR_sprintf(buf, fmt, name, skip);
-    makeTextPictLine_reen(&mSkipMessage, buf, mpFEFont, &D_004A4F58);
+    makeTextPictLineAscii(&mTextUberHelp, kpHelpTextUber[mTextUberIndexLast], mpFEFont, kHelpTextScaleBase);
+    makeTextPictLineAscii(&mTextRecoverHelp, kpHelpTextRecover, mpFEFont, kHelpTextScaleBase);
+    makeTextPictLineAscii(&mTextRecoverHelpAlt, kpHelpTextRecover, mpFEFont, kHelpTextScaleBase);
+    unsigned short formatText[32];
+    USTR_strcpyA((short*)formatText, "%s @skip %s");
+    unsigned short* pPress = SSXApp->FELocale->getStringByHash(GetHashValue32("kT_OVRCMNPress"));
+    unsigned short* pToSkip = SSXApp->FELocale->getStringByHash(GetHashValue32("kT_OVRCMNToSkip"));
+    unsigned short skipText[32];
+    USTR_sprintf(skipText, formatText, pPress, pToSkip);
+    makeTextPictLine(&mSkipMessage, skipText, mpFEFont, kSkipTextScaleBase);
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/ovstatehud", onUpdate__13cOVStateHUD1P);
 #ifdef SKIP_ASM
-extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern "C" void updateRadarRiders(void);
-extern int D_00478078[];                    // the HUD elements of each game event (On Tour kGameEventHUDElem)
-extern const sHudElem_9AD0 D_00477120;      // the "Now Playing" text's element
-extern const sHudElem_9AD0 D_00476BEC;      // the score targets' text
-extern char* D_004A227C;                    // the "Now Playing" heading
-extern char str_pct_d_j[];
-extern tARGB kUberGlowColourLevel1;
-extern tARGB kUberGlowColourLevel2;
-extern tARGB kUberGlowColourLevel3;
-extern tARGB kUberGlowColourLevel4;
-
 /**
  * Moves an animation's phase on and stops it at the end.
  *
@@ -1041,8 +609,6 @@ static inline void updateAnimPlayCycle(float& animPercent, float step, float end
 /** cSSXScriptEngine::IsNISActive, inline: a cut-scene list is playing. */
 static inline bool isNISActive(cSSXScriptEngine* engine) { return engine->mPlayingNISList != keNISList_Num; }
 
-static inline cAI* AI() { return SSXApp->getGame()->getAI(); }
-
 // Seconds of an update, and the phase steps of the animations: the seconds over each one's length (names ours, after
 // On Tour's kNISSkipTextAnimCycleLength, kMessageDuration, kRankGlowCycle ...).
 const float kUpdateTime = 1.0f / 60.0f;
@@ -1055,7 +621,7 @@ const float kUberGlowCycleMin = 0.02997256f;    // seconds of a cycle as the ube
 const float kUberGlowCycleRange = 0.9104144f;   // ... and how much longer it is at the start
 const float kUberSpinStep = 0.087916344f;
 const float kTrickLevelStep = 1.0f / 48.0f;
-// The "Now Playing" box (names ours).
+// The box with the radio's title (names ours).
 const float kTextScale = 0.75001717f;       // the song's lines against the heading
 const float kHeadingHeight = 20.99884f;
 const float kTitleGap = 2.999871f;          // under the title's last line
@@ -1081,7 +647,7 @@ void cOVStateHUD1P::onUpdate()
     int gameMode = cBENewRaceInterface_newRace.cGameMode;
     PC_HOOK(freeride_hud, &gameEvent, &gameMode); // PC: a standalone free ride's HUD (pc/tracks/freeride.cpp)
 #endif /* HOST */
-    mRenderFlags = D_00478078[gameEvent] | (mRenderFlags & 0x70000);
+    mRenderFlags = kGameEventHUDElem[gameEvent] | (mRenderFlags & 0x70000);
     PC_HOOK(freestyle_hud, (int*)&mRenderFlags); // PC: a solo Freestyle: no standings panel (pc/tracks/freestyle.cpp)
     cGameModeMan* pGameMode = SSXApp->getGameManager();
 #ifndef HOST
@@ -1146,14 +712,14 @@ void cOVStateHUD1P::onUpdate()
             float height;
             float maxWidth = height = 0.0f;
             t2Vector scale;
-            getElemScale_9AD0(&D_00477120, &scale);
+            gHUD1P[kHUD_RadioBig].getScale(scale);
             mpHUDFont->setScale(scale);
             mpFEFont->setScale(t2Vector(scale.x * kTextScale, scale.y * kTextScale));
             mpHUDFont->setShadowOffset(shadow);
             mpFEFont->setShadowOffset(shadow);
-            lineHeight = mpFEFont->MaxCharHeight * mpFEFont->BaseScale.y * scale.y * kTextScale;
+            lineHeight = mpFEFont->getMaxCharHeight() * scale.y * kTextScale;
             cSSXAudio* audio = cAudioInterface::bxAudio();
-            strcpy(mBigRadioText[mBigRadioTextLinesNum].text, D_004A227C);
+            strcpy(mBigRadioText[mBigRadioTextLinesNum].text, kpBigRadioTitle);
             mBigRadioText[mBigRadioTextLinesNum].width =
                 mpHUDFont->textExtent(mBigRadioText[mBigRadioTextLinesNum].text);
             if (maxWidth < mBigRadioText[mBigRadioTextLinesNum].width)
@@ -1190,8 +756,8 @@ void cOVStateHUD1P::onUpdate()
             mBigRadioText[mBigRadioTextLinesNum].height = lineHeight;
             height += mBigRadioText[mBigRadioTextLinesNum].height;
             mBigRadioTextLinesNum++;
-            mBigRadioBkgdSize[0] = maxWidth + kBoxMarginX;
-            mBigRadioBkgdSize[1] = height + kBoxMarginY;
+            mBigRadioBkgdSize.x = maxWidth + kBoxMarginX;
+            mBigRadioBkgdSize.y = height + kBoxMarginY;
             t2Vector defShadow(2.0f, 2.0f);
             mpHUDFont->setScale(t2Vector(1.0f, 1.0f));
             mpFEFont->setScale(t2Vector(1.0f, 1.0f));
@@ -1215,7 +781,7 @@ void cOVStateHUD1P::onUpdate()
                 mBigRadioTextAnimFrame = 0.0f;
                 mBigRadioBkgdAnimFrame = 1.0f - (mBigRadioAnimFrame - 7.6f) * 2.5f;
             } else {
-                mLastSongNameHashId = 0xF0000000;
+                mLastSongNameHashId = kNoSong;
                 mRenderFlags &= ~kRenderFlag_BigRadio;
                 mBigRadioAnimFrame = -1.0f;
                 mBigRadioBkgdAnimFrame = 0.0f;
@@ -1232,7 +798,7 @@ void cOVStateHUD1P::onUpdate()
         if (doHeatPointAcc)
             pointTotal += pGameMode->getHeatScore(pCurrPlayer->getAIIndex(), 0);
         t2Vector placeTextScale;
-        getElemScale_9AD0(&D_00476BEC, &placeTextScale);
+        gHUD1P[kHUD_PointTarget].getScale(placeTextScale);
         mpHUDFont->setScale(placeTextScale);
         mMaxScoreTextWidth = 0.0f;
         int currRankIndex = 0;
@@ -1243,7 +809,7 @@ void cOVStateHUD1P::onUpdate()
                 place.aiIndex = liveId[placeInfoIndex] < -1 ? -1 : liveId[placeInfoIndex];
                 place.scoreText[0] = 0;
                 if (liveId[placeInfoIndex] >= -1)
-                    sprintf(place.scoreText, str_pct_d_j, liveScore[placeInfoIndex]);
+                    sprintf(place.scoreText, "%d", liveScore[placeInfoIndex]);
                 place.scoreOffsetX = mpHUDFont->textExtent(place.scoreText);
                 if (place.scoreOffsetX > mMaxScoreTextWidth)
                     mMaxScoreTextWidth = place.scoreOffsetX;
@@ -1254,11 +820,11 @@ void cOVStateHUD1P::onUpdate()
             int currRankScore = cGameModeMan::uiFinalScores[riderIndex];
             if (pointTotal >= currRankScore) {
                 mSlopeStylePlaceInfo[placeInfoIndex].aiIndex = pCurrPlayer->getAIIndex();
-                sprintf(mSlopeStylePlaceInfo[placeInfoIndex].scoreText, str_pct_d_j, pointTotal);
+                sprintf(mSlopeStylePlaceInfo[placeInfoIndex].scoreText, "%d", pointTotal);
                 pointTotal = -1;
             } else {
                 mSlopeStylePlaceInfo[placeInfoIndex].aiIndex = -1;
-                sprintf(mSlopeStylePlaceInfo[placeInfoIndex].scoreText, str_pct_d_j, currRankScore);
+                sprintf(mSlopeStylePlaceInfo[placeInfoIndex].scoreText, "%d", currRankScore);
                 currRankIndex++;
             }
             float scoreWidth = mpHUDFont->textExtent(mSlopeStylePlaceInfo[placeInfoIndex].scoreText);
@@ -1274,7 +840,7 @@ void cOVStateHUD1P::onUpdate()
     PC_HOOK(career_hud_bank, 1); // PC: a co-op career: the shown rider's Big Challenge (pc/ctm/coopmission.cpp)
     cWScriptMan* pWScriptMan = cWScriptMan::TheWScriptMan;
     unsigned int currMissionID = pWScriptMan->LocalMissionId;
-    if (currMissionID != 0xFFFFFFFF && pWScriptMan->isLocalMissionActive()) {
+    if (currMissionID != kNoMission && pWScriptMan->isLocalMissionActive()) {
         mLastMissionID = currMissionID;
         mRenderFlags |= kRenderFlag_MissionIndicator;
         mRenderFlags &= ~0x80;
@@ -1293,9 +859,9 @@ void cOVStateHUD1P::onUpdate()
     }
     PC_HOOK(career_hud_bank, 0);
 
-    if (mEventStateHFX != kEventState_None) {
+    if (mEventStateHFX != kHUD_Num) {
         if (!updateAnimPlayOnce(mEventStateFrame, kUpdateTime, 1.0f)) {
-            mEventStateHFX = kEventState_None;
+            mEventStateHFX = kHUD_Num;
             mEventStateFrame = 0.0f;
         }
     }
@@ -1486,7 +1052,7 @@ void cOVStateHUD1P::onUpdate()
             if (hfx->getAnimPercent() == 1.0f) {
                 pCurrRiderInfo->uberGlowFrame = -1.0f;
                 mTextUberIndexLast = (mTextUberIndexLast + 1) % 2;
-                makeTextPictLineAscii_reen(&mTextUberHelp, D_004A21D0[mTextUberIndexLast], mpFEFont, &D_004A4F50);
+                makeTextPictLineAscii(&mTextUberHelp, kpHelpTextUber[mTextUberIndexLast], mpFEFont, kHelpTextScaleBase);
             } else {
                 if (pCurrRiderInfo->uberGlowFrame < 0.0f)
                     pCurrRiderInfo->uberGlowFrame = 1.0f;
@@ -1550,7 +1116,7 @@ void cOVStateHUD1P::onUpdate()
             if (!hfx->isExpired() && hfx->getAnimPercent() == 0.0f) {
                 newEventState = true;
                 mEventStateFrame = 0.0f;
-                mEventStateHFX = 8;
+                mEventStateHFX = kHUD_CountGo;
                 mEventStateData = 0;
             }
         }
@@ -1561,7 +1127,7 @@ void cOVStateHUD1P::onUpdate()
                 if (hfx->getAnimPercent() == 0.0f) {
                     newEventState = true;
                     mEventStateFrame = 0.0f;
-                    mEventStateHFX = 0x3A;
+                    mEventStateHFX = kHUD_MissionSuccessText;
                     mEventStateData = hfx->getDisplayInt();
                 }
             }
@@ -1569,7 +1135,7 @@ void cOVStateHUD1P::onUpdate()
         if (isMinHUD)
             pCurrRiderInfo->renderAddMask &= 0xF8EF7FBF;
     }
-    if (mEventStateHFX != kEventState_None)
+    if (mEventStateHFX != kHUD_Num)
         mRenderFlags &= ~kRenderFlag_CenterArea;
     cHUDRadar::showRadarFlag = ((int)mRenderFlags >> 6) & 1;
     updateRadarRiders();
@@ -1583,68 +1149,58 @@ INCLUDE_ASM("fe/ovstatehud", handleEvent__13cOVStateHUD1PiPv);
 // From peak3project's fork (github.com/peak3project/ssx3).
 
 /**
- * Handles a notification sent to the HUD (virtual slot 24): sets its flags, counters and message texts.
- *
- * 0 / 1 set and clear +0x3D4 (sent by the script data manager); 2 / 3 / 4 reset, raise and lower the
- * open-overlay count +0x3D8 (cOVState::onCreateScreen / onDestroyScreen send 3 / 4); 5 rechecks the current
- * song and restarts the Now Playing popup on a new title; 6 start gate opened; 7 restart reset; 8 / 9 start
- * and stop the flashing icon (mbFlashIcon; gen texture 4, likely the new-mail icon); 12 / 13 and 14 / 15 set
- * and clear the message texts at +0x944 and +0xA48 (flags 0x20000 / 0x40000).
- *
- * @param msg  the notification code
- * @param pParam  the text for codes 12 and 14 (On Tour pParam)
- * @return always 0
+ * What the game tells the HUD: a script or an overlay wants it out of the way, a song starts, the race starts or
+ * restarts, a message to show.
  */
-// HUD overlay message handler: flags, counters, the two message strings and the track-name hash.
 int cOVStateHUD1P::handleEvent(int msg, void* pParam)
 {
-    unsigned short* str = (unsigned short*)pParam;
+    const unsigned short* pText = (const unsigned short*)pParam;
     switch (msg) {
-    case 0:
+    case HUD_HIDESCRIPT:
         mbHideHUD = 1;
         break;
-    case 1:
+    case HUD_SHOWSCRIPT:
         mbHideHUD = 0;
         break;
-    case 2:
+    case HUD_ZEROREFCOUNT:
         mHideHUDOV = 0;
         break;
-    case 3:
-        mHideHUDOV += 1;
+    case HUD_HIDEOV:
+        mHideHUDOV++;
         break;
-    case 4:
-        if (mHideHUDOV > 0) {
-            mHideHUDOV -= 1;
-        }
+    case HUD_SHOWOV:
+        if (mHideHUDOV > 0)
+            mHideHUDOV--;
         break;
-    case 12:
-        mRenderFlags |= 0x20000;
+    case HUD_SHOWMESSAGE:
+        mRenderFlags |= kRenderFlag_Message;
         mMessageFrame = 0.0f;
-        strcpy1((unsigned short*)(&mMessage[0]), str);
+        strcpy1(mMessage, pText);
         break;
-    case 13:
+    case HUD_HIDEMESSAGE:
         mMessage[0] = 0;
         mMessageFrame = 0.0f;
-        mRenderFlags &= ~0x20000;
+        mRenderFlags &= ~kRenderFlag_Message;
         break;
-    case 14:
-        mRenderFlags |= 0x40000;
-        strcpy1((unsigned short*)(&mNetStatusMessage[0]), str);
+    case HUD_SHOWNETSTATUS:
+        mRenderFlags |= kRenderFlag_NetStatus;
+        strcpy1(mNetStatusMessage, pText);
         break;
-    case 15:
+    case HUD_HIDENETSTATUS:
         mNetStatusMessage[0] = 0;
-        mRenderFlags &= ~0x40000;
+        mRenderFlags &= ~kRenderFlag_NetStatus;
         break;
-    case 5: {
-        mRenderFlags &= ~0x10000;
-        char* name = (char*)cAudioInterface::bxAudio()->GetSongTitle(-1);
-        unsigned int hash = 0xF0000000;
-        if (name != 0 && *name != 0) {
-            mRenderFlags |= 0x10000;
-            hash = GetHashValue32(name);
+    case HUD_SHOWSONGSTATS: {
+        mRenderFlags &= ~kRenderFlag_BigRadio;
+        const char* pSongTitle = cAudioInterface::bxAudio()->GetSongTitle(-1);
+        unsigned int songNameHashId = kNoSong;
+        if (pSongTitle != 0 && *pSongTitle != 0) {
+            mRenderFlags |= kRenderFlag_BigRadio;
+            songNameHashId = GetHashValue32(pSongTitle);
         }
-        if (!(mRenderFlags & 0x10000) || hash != mLastSongNameHashId) {
-            mLastSongNameHashId = (unsigned int)hash;
+        // The box starts again for another song only.
+        if (!(mRenderFlags & kRenderFlag_BigRadio) || songNameHashId != mLastSongNameHashId) {
+            mLastSongNameHashId = songNameHashId;
             mBigRadioAnimFrame = -1.0f;
             mBigRadioTextAnimFrame = 0.0f;
             mBigRadioTextLinesNum = 0;
@@ -1653,24 +1209,24 @@ int cOVStateHUD1P::handleEvent(int msg, void* pParam)
         }
         break;
     }
-    case 6:
+    case HUD_COUNTDOWNGO:
         mEventStateData = 0;
         mEventStateFrame = 0.0f;
-        mEventStateHFX = 8;
+        mEventStateHFX = kHUD_CountGo;
         break;
-    case 7:
-        mRenderFlags &= 0xFFBDC3FF;
-        mEventStateHFX = 80;
+    case HUD_RESET:
+        mRenderFlags &= ~(0x3C00 | kRenderFlag_Message | kRenderFlag_MissionIndicator);
+        mEventStateHFX = kHUD_Num;
         mEventStateFrame = 0.0f;
         mMessageFrame = 0.0f;
         mMessage[0] = 0;
-        mLastMissionID = 0xFFFFFFFF;
+        mLastMissionID = kNoMission;
         break;
-    case 8:
+    case HUD_SHOWFLASHICON:
         mFlashIconTime = 0.0f;
         mbFlashIcon = 1;
         break;
-    case 9:
+    case HUD_HIDEFLASHICON:
         mbFlashIcon = 0;
         mFlashIconTime = 0.0f;
         mFlashIconPhase = 0.0f;
@@ -1683,130 +1239,37 @@ int cOVStateHUD1P::handleEvent(int msg, void* pParam)
 INCLUDE_ASM("fe/ovstatehud", cOVStateHUD1P_onRender2D);
 
 //100%
-INCLUDE_ASM("fe/ovstatehud", cOVStateHUD1P_calcElemPos);
+INCLUDE_ASM("fe/ovstatehud", calcElemPos__13cOVStateHUD1PR8t2VectorRC8t2VectorN22iii);
 #ifdef SKIP_ASM
-extern "C" float cOVStateHUD1P_calcElemPosX(void* self, int align, int flags, float pos, float size, float scale);
-extern "C" float calcElemPosY__13cOVStateHUD1Piifff(void* self, int align, float pos, float size, float scale);
-
 /**
- * Computes the screen position of a HUD element's top-left corner from its anchor, size, scale and pivots.
- *
- * out.x = cOVStateHUD1P_calcElemPosX: with bit 0 of @p flags it mirrors x about 640 and, unless bit 1 is also set, flips the
- * horizontal pivot; pivot 0 then subtracts half the scaled width, a positive pivot the whole scaled width. out.y =
- * cOVStateHUD1P::calcElemPosY: the same for the vertical pivot, without mirroring.
- *
- * @param out  receives the corner (x, y)
- * @param pos  the element's anchor position
- * @param size  its unscaled size
- * @param scale  its scale
- * @param alignX  horizontal pivot (On Tour pivotX): 0 centre, > 0 right edge at the anchor, < 0 left edge
- * @param alignY  vertical pivot (On Tour pivotY), the same way
- * @param flags  reflect bits: 1 mirrors x about 640, 2 then keeps the horizontal pivot unflipped
+ * The top left corner of an element: @p pos is where its pivot is. @p reflect: bit 0 mirrors it to the screen's other
+ * side (player 2's half), its pivot too unless bit 1 is set.
  */
-void cOVStateHUD1P::calcElemPos(float* out, float* pos, float* size, float* scale, int alignX, int alignY, int flags)
+void cOVStateHUD1P::calcElemPos(t2Vector& outPos, const t2Vector& pos, const t2Vector& size, const t2Vector& scale,
+                                int pivotX, int pivotY, int reflect)
 {
-    out[0] = cOVStateHUD1P_calcElemPosX(this, alignX, flags, pos[0], size[0], scale[0]);
-    out[1] = calcElemPosY__13cOVStateHUD1Piifff(this, alignY, pos[1], size[1], scale[1]);
+    outPos.x = calcElemPosX(pos.x, size.x, scale.x, pivotX, reflect);
+    outPos.y = calcElemPosY(pos.y, size.y, scale.y, pivotY);
 }
 #endif
 
-//100%
-INCLUDE_ASM("fe/ovstatehud", cOVStateHUD1P_renderBitmap);
-#ifdef SKIP_ASM
-static inline int texOf_001F1190(cTextureElement* e) { return e->mSourceShape; }
-
-/**
- * Draws a texture element as a coloured quad.
- *
- * Does nothing when @p elem is 0. Puts the element's texture (word +0x0) into the current draw state's texture slot,
- * colours four vertices with @p color times 128 (alpha, red, green, blue), takes the uvs from the element's left, top,
- * right and bottom (+0x10, +0xC, +0x14, +0x18: On Tour cTextureElement::mLeft, mTop, mRight, mBottom; this unit's
- * cOVStateHUDElem view calls them x, rangeMax, y, z), spans @p pos to @p pos + @p size * @p scale and draws the strip
- * through GrMan's virtual slot 71 (cPS2GraphicsMan::RenderTriStrip).
- *
- * @param elem  the texture element (typed cOVStateHUDElem* here), or 0
- * @param pos  the top-left corner
- * @param size  the unscaled size
- * @param scale  the scale
- * @param color  the colour (tARGB, 1.0 = full)
- */
-void cOVStateHUD1P::renderBitmap(cTextureElement* elem, float* pos, float* size, float* scale, float* color)
-{
-    if (elem != 0) {
-        GrMan->m_pCurrentDrawState->m_textureState.m_texid[0] = texOf_001F1190(elem);
-        tBxVertex verts[4];
-        int alpha = (int)(color[0] * 128.0f);
-        int red = (int)(color[1] * 128.0f);
-        int green = (int)(color[2] * 128.0f);
-        int blue = (int)(color[3] * 128.0f);
-        for (int i = 0; i < 4; i++) {
-            verts[i].a = alpha;
-            verts[i].r = red;
-            verts[i].g = green;
-            verts[i].b = blue;
-            verts[i].one = 1.0f;
-        }
-        float x0 = pos[0];
-        float y0 = pos[1];
-        float x1 = x0 + size[0] * scale[0];
-        float y1 = y0 + size[1] * scale[1];
-        verts[0].u = elem->mLeft;
-        verts[0].v = elem->mTop;
-        verts[1].u = elem->mRight;
-        verts[1].v = elem->mTop;
-        verts[2].u = elem->mLeft;
-        verts[2].v = elem->mBottom;
-        verts[3].u = elem->mRight;
-        verts[3].v = elem->mBottom;
-        t4Vector corner;
-        corner.x = x0;
-        corner.y = y0;
-        corner.z = 0.0f;
-        corner.w = 1.0f;
-        verts[0].p = corner;
-        corner.x = x1;
-        corner.y = y0;
-        corner.z = 0.0f;
-        corner.w = 1.0f;
-        verts[1].p = corner;
-        corner.x = x0;
-        corner.y = y1;
-        corner.z = 0.0f;
-        corner.w = 1.0f;
-        verts[2].p = corner;
-        corner.x = x1;
-        corner.y = y1;
-        corner.z = 0.0f;
-        corner.w = 1.0f;
-        verts[3].p = corner;
-        GrMan->RenderTriStrip(4, verts, 0);
-    }
-}
-#endif
+// EA had these two here, after their first caller: calls above, inlined below.
+#include "ovstatehud.inl"
 
 //100%
-INCLUDE_ASM("fe/ovstatehud", cOVStateHUD1P_renderQuad);
+INCLUDE_ASM("fe/ovstatehud", renderBitmap__13cOVStateHUD1PP15cTextureElementRC8t2VectorN22RC5tARGB);
 #ifdef SKIP_ASM
-/**
- * Draws an untextured coloured quad.
- *
- * Spans @p pos to @p pos + @p size * @p scale with texture -1 and draws it through GrMan's virtual slot 71
- * (cPS2GraphicsMan::RenderTriStrip). The alpha is scaled by 128 but red, green and blue by 255, unlike cOVStateHUD1P_renderBitmap
- * (all by 128); on the PS2's 0x80 = 1.0 colour scale that doubles the colour (likely a bug, or a deliberate
- * brightening).
- *
- * @param pos  the top-left corner
- * @param size  the unscaled size
- * @param scale  the scale
- * @param color  the colour (tARGB)
- */
-void cOVStateHUD1P::renderQuad(float* pos, float* size, float* scale, float* color)
+void cOVStateHUD1P::renderBitmap(cTextureElement* pElem, const t2Vector& pos, const t2Vector& size,
+                                 const t2Vector& scale, const tARGB& colour)
 {
+    if (pElem == 0)
+        return;
+    GrMan->SetTexture(pElem->mSourceShape, 0);
     tBxVertex verts[4];
-    int alpha = (int)(color[0] * 128.0f);
-    int red = (int)(color[1] * 255.0f);
-    int green = (int)(color[2] * 255.0f);
-    int blue = (int)(color[3] * 255.0f);
+    int alpha = (int)(colour.A * 128.0f);
+    int red = (int)(colour.R * 128.0f);
+    int green = (int)(colour.G * 128.0f);
+    int blue = (int)(colour.B * 128.0f);
     for (int i = 0; i < 4; i++) {
         verts[i].a = alpha;
         verts[i].r = red;
@@ -1814,863 +1277,540 @@ void cOVStateHUD1P::renderQuad(float* pos, float* size, float* scale, float* col
         verts[i].b = blue;
         verts[i].one = 1.0f;
     }
-    float x0 = pos[0];
-    float y0 = pos[1];
-    float x1 = x0 + size[0] * scale[0];
-    float y1 = y0 + size[1] * scale[1];
-    t4Vector corner;
-    corner.x = x0;
-    corner.y = y0;
-    corner.z = 0.0f;
-    corner.w = 1.0f;
-    verts[0].p = corner;
-    corner.x = x1;
-    corner.y = y0;
-    corner.z = 0.0f;
-    corner.w = 1.0f;
-    verts[1].p = corner;
-    corner.x = x0;
-    corner.y = y1;
-    corner.z = 0.0f;
-    corner.w = 1.0f;
-    verts[2].p = corner;
-    corner.x = x1;
-    corner.y = y1;
-    corner.z = 0.0f;
-    corner.w = 1.0f;
-    verts[3].p = corner;
-    *GrMan->m_pCurrentDrawState->m_textureState.m_texid = -1;
+    float x0 = pos.x;
+    float y0 = pos.y;
+    float x1 = x0 + size.x * scale.x;
+    float y1 = y0 + size.y * scale.y;
+    verts[0].u = pElem->mLeft;
+    verts[0].v = pElem->mTop;
+    verts[1].u = pElem->mRight;
+    verts[1].v = pElem->mTop;
+    verts[2].u = pElem->mLeft;
+    verts[2].v = pElem->mBottom;
+    verts[3].u = pElem->mRight;
+    verts[3].v = pElem->mBottom;
+    setCorners(verts, x0, y0, x1, y1);
     GrMan->RenderTriStrip(4, verts, 0);
 }
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatehud", cOVStateHUD1P_renderExplodeText);
+INCLUDE_ASM("fe/ovstatehud", renderQuad__13cOVStateHUD1PRC8t2VectorN21RC5tARGB);
 #ifdef SKIP_ASM
-static inline tGlyph* findGlyph_1F14B0(cFont* t, int c)
+/** Draws a plain coloured quad. Its colour comes out twice as bright as renderBitmap's: 1.0 is 255 here, 128 there. */
+void cOVStateHUD1P::renderQuad(const t2Vector& pos, const t2Vector& size, const t2Vector& scale, const tARGB& colour)
 {
-    if (c < t->FirstCode)
-        return 0;
-    if (c <= t->LastLinearCode)
-        return (t->Glyphs) + c - t->FirstCode;
-    int lo = t->LastLinearCode - t->FirstCode;
-    int hi = t->NumGlyphs;
-    do {
-        int mid = (lo + hi) >> 1;
-        tGlyph* g = &(t->Glyphs)[mid];
-        if (c == g->code)
-            return g;
-        if (c < g->code)
-            hi = mid;
-        else
-            lo = mid + 1;
-    } while (lo < hi);
-    return (t->MissingGlyph);
+    tBxVertex verts[4];
+    int alpha = (int)(colour.A * 128.0f);
+    int red = (int)(colour.R * 255.0f);
+    int green = (int)(colour.G * 255.0f);
+    int blue = (int)(colour.B * 255.0f);
+    for (int i = 0; i < 4; i++) {
+        verts[i].a = alpha;
+        verts[i].r = red;
+        verts[i].g = green;
+        verts[i].b = blue;
+        verts[i].one = 1.0f;
+    }
+    float x0 = pos.x;
+    float y0 = pos.y;
+    float x1 = x0 + size.x * scale.x;
+    float y1 = y0 + size.y * scale.y;
+    setCorners(verts, x0, y0, x1, y1);
+    GrMan->SetTexture(sTextureState::kNoTexture, 0);
+    GrMan->RenderTriStrip(4, verts, 0);
 }
+#endif
 
-
+//100%
+INCLUDE_ASM("fe/ovstatehud", renderExplodeText__13cOVStateHUD1PPCcfP5cFontff);
+#ifdef SKIP_ASM
 /**
- * Draws a string one character at a time, each flung away from its place by an amount ("exploding" text).
- *
- * Character i is drawn with cFont::text at (@p x, @p y) plus @p amp times a per-character offset: up by (2 * d * ((c &
- * 0x7F) >> 1) * 5) & 0x7F and sideways by (d * (c & 0xF) * 4) & 0x7F, where c is the character code and d its distance
- * from the middle character (the middle counts as 1); characters left of the middle move left. x then advances by the
- * glyph's width plus x offset (tGlyph width and xoffset) times the font's Scale / BaseScale. cOVStateHUD1P_onRender2D
- * is the only caller.
- *
- * @param str  the text
- * @param font  the font (a cFont)
- * @param amp  how far the characters fly out (0 draws the plain text)
- * @param x  the left edge
- * @param y  the top
+ * Draws a text whose letters fly apart as @p animFrame goes from 0 to 1. A letter's code and its distance from the
+ * middle say how far it goes: upwards, and to the side of the text it is on.
  */
-void cOVStateHUD1P::renderExplodeText(const char* str, cFont* font, float amp, float x, float y)
+void cOVStateHUD1P::renderExplodeText(const char* pText, float animFrame, cFont* pFont, float x, float y)
 {
-    t2Vector sc;
-    sc.x = font->Scale.x / font->BaseScale.x;
-    sc.y = font->Scale.y / font->BaseScale.y;
-    int len = strlen(str);
-    char buf[2];
-    buf[1] = 0;
+    t2Vector scale = pFont->getScale();
+    int len = strlen(pText);
+    char letter[2];
+    letter[1] = 0;
     for (int i = 0; i < len; i++) {
-        buf[0] = str[i];
-        int centreDistance = i - (len >> 1);
-        int neg = 0;
-        if (centreDistance == 0) {
-            centreDistance = 1;
-        } else if (centreDistance < 0) {
-            neg = 1;
-            centreDistance = -centreDistance;
+        letter[0] = pText[i];
+        int dist = i - (len >> 1);
+        int left = 0;
+        if (dist == 0) {
+            dist = 1;
+        } else if (dist < 0) {
+            left = 1;
+            dist = -dist;
         }
-        unsigned char ch = buf[0];
-        int doubledDistance = centreDistance * 2;
-        int half = (ch & 0x7F) >> 1;
-        int riseOffset = (doubledDistance * half * 5) & 0x7F;
-        int sideOffset = (centreDistance * (ch & 0xF) * 4) & 0x7F;
-        float oy = (float)riseOffset;
-        float ox = (float)sideOffset;
-        oy = -oy;
-        if (neg) {
-            ox = -ox;
-        }
-        font->text(x + amp * ox, y + amp * oy, buf);
-        tGlyph* glyph = findGlyph_1F14B0(font, buf[0]);
-        x += (float)(glyph->xoffset + glyph->width) * sc.x;
+        unsigned char code = letter[0];
+        int dist2 = dist * 2;
+        int halfCode = (code & 0x7F) >> 1;
+        int offsetY = (dist2 * halfCode * 5) & 0x7F;
+        int offsetX = (dist * (code & 0xF) * 4) & 0x7F;
+        float dy = (float)offsetY;
+        float dx = (float)offsetX;
+        dy = -dy;
+        if (left)
+            dx = -dx;
+        pFont->text(x + animFrame * dx, y + animFrame * dy, letter);
+        const tGlyph* pGlyph = pFont->findChar(letter[0]);
+        x += (pGlyph->xoffset + pGlyph->width) * scale.x;
     }
 }
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatehud", cOVStateHUD1P_renderTime1);
+INCLUDE_ASM("fe/ovstatehud", renderTime__13cOVStateHUD1PiiiiiPC7tHUDDefiiPC8t2VectorT9PC5tARGB);
 #ifdef SKIP_ASM
-extern "C" void cOVStateHUD1P_renderTime(cOVStateHUD1P* self, int a1, int a2, int a3, int a4, int a5, float* pos, float* scale, tARGB* color, int align, int flags, int a11);
-
-/**
- * Draws a clock time placed, scaled and coloured by a HUD element definition.
- *
- * Takes element @p idx of @p defs: its position (tHUDDef_getPos) plus @p posOff when given, its scale (tHUDDef_getScale)
- * times @p scaleMul when given, and its colour (tHUDDef::getColour) unless @p color overrides it, then passes these,
- * the element's pivots (+0x20, +0x21) and @p reflect to cOVStateHUD1P_renderTime.
- *
- * @param hour  the first field (hours)
- * @param minute  the second field (minutes)
- * @param sec  the third field (seconds)
- * @param secFrac  hundredths, drawn with flag bit 0
- * @param timeRenderFlags  bit 0 hundredths, bit 1 a "-" sign, bit 2 a "+" sign
- * @param defs  the HUD definition table (0x24-byte records)
- * @param idx  the element index
- * @param reflect  reflect bits for cOVStateHUD1P_calcElemPos (bit 0 mirrors x about 640)
- * @param scaleMul  extra scale, or 0
- * @param posOff  offset added to the position, or 0
- * @param color  colour override (tARGB), or 0 for the element's
- */
-void cOVStateHUD1P::renderTime1(int hour, int minute, int sec, int secFrac, int timeRenderFlags, tHUDDef* defs,
-                                int idx, int reflect, float* scaleMul, float* posOff, tARGB* color)
+/** Draws a time at an element of the layout; the scale, the offset and the colour are optional. */
+void cOVStateHUD1P::renderTime(int hour, int minute, int sec, int secFrac, int timeRenderFlags, const tHUDDef* pHUDDef,
+                               int hudElem, int reflect, const t2Vector* pScale, const t2Vector* pOffset,
+                               const tARGB* pColour)
 {
-    float pos[4];
-    float scale[4];
-    tARGB col;
-    tHUDDef* elemDef = &defs[idx];
-    elemDef->getPos(pos);
-    elemDef->getScale(scale);
-    if (scaleMul != 0) {
-        scale[0] *= scaleMul[0];
-        scale[1] *= scaleMul[1];
+    t2Vector pos;
+    t2Vector scale;
+    tARGB colour;
+    pHUDDef[hudElem].getPos(pos);
+    pHUDDef[hudElem].getScale(scale);
+    if (pScale != 0) {
+        scale.x *= pScale->x;
+        scale.y *= pScale->y;
     }
-    if (posOff != 0) {
-        pos[0] += posOff[0];
-        pos[1] += posOff[1];
+    if (pOffset != 0) {
+        pos.x += pOffset->x;
+        pos.y += pOffset->y;
     }
-    if (color == 0) {
-        elemDef->getColour(col);
-    } else {
-        col = *color;
-    }
-    renderTime(hour, minute, sec, secFrac, timeRenderFlags, pos, scale, &col, (defs[idx].pivotX),
-            (defs[idx].pivotY), reflect);
+    if (pColour == 0)
+        pHUDDef[hudElem].getColour(colour);
+    else
+        colour = *pColour;
+    renderTime(hour, minute, sec, secFrac, timeRenderFlags, pos, scale, colour, pHUDDef[hudElem].pivotX,
+               pHUDDef[hudElem].pivotY, reflect);
 }
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatehud", cOVStateHUD1P_renderTime);
+INCLUDE_ASM("fe/ovstatehud", renderTime__13cOVStateHUD1PiiiiiRC8t2VectorT6RC5tARGBiii);
 #ifdef SKIP_ASM
-static inline float oneAdj_001F1840(const char* s, float w)
+// How far a pair of digits moves right for its 1s, which are narrower than the rest.
+static inline float getDigitOneOffset(const char* pDigits, float digitOneOffsetX)
 {
-    float adj = 0.0f;
-    if (s[0] == '1') adj = w;
-    if (s[1] == '1') adj += w;
-    return adj;
+    float offset = 0.0f;
+    if (pDigits[0] == '1')
+        offset = digitOneOffsetX;
+    if (pDigits[1] == '1')
+        offset += digitOneOffsetX;
+    return offset;
 }
 
-/**
- * Draws a clock as two-digit fields joined by the time separator, placed by the element's alignment.
- *
- * The box is three fields wide (four with hundredths); cOVStateHUD1P_calcElemPos places it from @p pos, @p scale, the two
- * alignments and @p reflect. Flag bit 0 appends ".hh" from @p secFrac, bits 1 / 2 prefix "-" / "+". Each '1' digit is
- * nudged right by +0x178 (probably to centre the narrow glyph). The struct field called digitW (+0x16C) holds
- * the separator's width and f170 the width of "00", so the locals sepW / digW are swapped; the sign's advance
- * (f174) is not scaled.
- *
- * @param hour  the first field, hours (On Tour hour)
- * @param minute  the second field, minutes
- * @param sec  the third field, seconds
- * @param secFrac  hundredths, drawn only with flag bit 0 (On Tour secFrac)
- * @param timeRenderFlags  the time flags: bit 0 hundredths, bit 1 a "-" sign, bit 2 a "+" sign
- * @param pos  the element position (x, y)
- * @param scale  the x / y scale, also applied to the font
- * @param color  the text colour
- * @param align  the horizontal alignment (the element's alignX; On Tour pivotX)
- * @param flags  the vertical alignment, despite the name (alignY; On Tour pivotY)
- * @param reflect  the reflect flags for cOVStateHUD1P_calcElemPos: bit 0 mirrors x about 640, bit 1 then keeps the horizontal
- *             alignment unflipped
- */
-void cOVStateHUD1P::renderTime(int hour, int minute, int sec, int secFrac, int timeRenderFlags, float* pos,
-                               float* scale, tARGB* color, int align, int flags, int reflect)
+/** Draws a time as "hh:mm:ss", every field as wide as "00" so that it stands still while it counts. */
+void cOVStateHUD1P::renderTime(int hour, int minute, int sec, int secFrac, int timeRenderFlags, const t2Vector& pos,
+                               const t2Vector& scale, const tARGB& colour, int pivotX, int pivotY, int reflect)
 {
-    cOVStateHUD1P* self = this;
-    float size[2];
-    float out[2];
-    char bufs[3][4];
-    float n = 3.0f;
-    if (timeRenderFlags & 1) n = 4.0f;
-    size[1] = (float)(self->mpHUDFont)->MaxCharHeight * (self->mpHUDFont)->BaseScale.y;
-    size[0] = self->mTimeValueWidth * n + (self->mTimeSeparatorWidth + 2.0f + 2.0f) * (n - 1.0f);
-    self->calcElemPos(out, pos, size, scale, align, flags, reflect);
-    cFont* font = (self->mpHUDFont);
-    font->Scale.x = font->BaseScale.x * scale[0];
-    font->Scale.y = font->BaseScale.y * scale[1];
-    (self->mpHUDFont)->Color = *color;
-    float sepW = (self->mTimeValueWidth + 2.0f) * scale[0];
-    float digW = (self->mTimeSeparatorWidth + 2.0f) * scale[0];
-    float oneW = self->mDigitOneOffsetX * scale[0];
-    if (timeRenderFlags & 6) {
-        if (timeRenderFlags & 2)
-            self->mpHUDFont->text(out[0], out[1], "-");
+    t2Vector size;
+    t2Vector outPos;
+    char fields[3][4];
+    float numFields = 3.0f;
+    if (timeRenderFlags & kTimeRenderFlag_Fraction)
+        numFields = 4.0f;
+    size.y = mpHUDFont->getMaxCharHeight();
+    size.x = mTimeValueWidth * numFields + (mTimeSeparatorWidth + 2.0f + 2.0f) * (numFields - 1.0f);
+    calcElemPos(outPos, pos, size, scale, pivotX, pivotY, reflect);
+    mpHUDFont->setScale(scale);
+    mpHUDFont->setColor(colour);
+    float valueWidth = (mTimeValueWidth + 2.0f) * scale.x;
+    float separatorWidth = (mTimeSeparatorWidth + 2.0f) * scale.x;
+    float digitOneOffsetX = mDigitOneOffsetX * scale.x;
+    if (timeRenderFlags & (kTimeRenderFlag_Minus | kTimeRenderFlag_Plus)) {
+        if (timeRenderFlags & kTimeRenderFlag_Minus)
+            mpHUDFont->text(outPos.x, outPos.y, "-");
         else
-            self->mpHUDFont->text(out[0], out[1], "+");
-        out[0] += self->mTimePrefixWidth;
+            mpHUDFont->text(outPos.x, outPos.y, "+");
+        outPos.x += mTimePrefixWidth;
     }
-    sprintf(bufs[0], "%02d", hour);
-    sprintf(bufs[1], "%02d", minute);
-    sprintf(bufs[2], "%02d", sec);
-    self->mpHUDFont->text(out[0] + oneAdj_001F1840(bufs[0], oneW), out[1], bufs[0]);
-    out[0] += sepW;
+    sprintf(fields[0], "%02d", hour);
+    sprintf(fields[1], "%02d", minute);
+    sprintf(fields[2], "%02d", sec);
+    mpHUDFont->text(outPos.x + getDigitOneOffset(fields[0], digitOneOffsetX), outPos.y, fields[0]);
+    outPos.x += valueWidth;
     for (int i = 1; i < 3; i++) {
-        self->mpHUDFont->text(out[0], out[1], self->mpTimeDivider);
-        out[0] += digW;
-        char* fieldText = bufs[i];
-        self->mpHUDFont->text(out[0] + oneAdj_001F1840(fieldText, oneW), out[1], fieldText);
-        out[0] += sepW;
+        mpHUDFont->text(outPos.x, outPos.y, mpTimeDivider);
+        outPos.x += separatorWidth;
+        char* pField = fields[i];
+        mpHUDFont->text(outPos.x + getDigitOneOffset(pField, digitOneOffsetX), outPos.y, pField);
+        outPos.x += valueWidth;
     }
-    if (timeRenderFlags & 1)
-        self->mpHUDFont->textf(out[0], out[1], ".%02d", secFrac);
+    if (timeRenderFlags & kTimeRenderFlag_Fraction)
+        mpHUDFont->textf(outPos.x, outPos.y, ".%02d", secFrac);
 }
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatehud", cOVStateHUD1P_renderText);
+INCLUDE_ASM("fe/ovstatehud", renderText__13cOVStateHUD1PP5cFontPC7tHUDDefiPCciPC8t2VectorT6PC5tARGBP5tRectii);
 #ifdef SKIP_ASM
-// A tARGB with EA's constructors (ours has none): the renderers build colour temporaries. (cFont keeps its tARGBs,
-// Color and ShadowColor, as float[4]: the same four floats.)
-struct tARGBInit : tARGB {
-    tARGBInit() {}
-    tARGBInit(float a, float r, float g, float b) { A = a; R = r; G = g; B = b; }
-};
-
-
-
 /**
- * Draws an 8-bit string placed, scaled and coloured by a HUD element definition.
- *
- * From element @p idx of @p defs it takes the position (tHUDDef_getPos) and the scale (tHUDDef_getScale, times @p scaleMul
- * when given). The font's Scale becomes BaseScale times that scale and the text is measured with cFont_textExtent. The
- * pivots are the element's (+0x20, +0x21) unless @p align / @p flags give one (kPivotFromDef means "use the
- * element's"); cOVStateHUD1P_calcElemPos places the measured box with reflect bits @p reflect, @p posOff is added and
- * @p rect receives the box. The colour is the element's (tHUDDef::getColour) or @p color. The element's layer byte
- *         (+0x22, On Tour tHUDDef::layer) goes
- * into bits 5-9 of the current draw state's word 2, the font's Color is set and its ShadowColor becomes (colour alpha,
- * 0, 0, 0); cFont::text draws the text. Afterwards ShadowColor is reset to (1, 0, 0, 0) and Scale to BaseScale.
- *
- * @param font  the font
- * @param defs  the HUD definition table (0x24-byte records)
- * @param idx  the element index
- * @param str  the text
- * @param reflect  reflect bits for cOVStateHUD1P_calcElemPos (bit 0 mirrors x about 640)
- * @param scaleMul  extra scale, or 0
- * @param posOff  offset added after placing, or 0
- * @param color  colour override (tARGB), or 0 for the element's
- * @param rect  receives the drawn box (x, y, width, height), or 0
- * @param align  horizontal pivot override, kPivotFromDef for the element's
- * @param flags  vertical pivot override, kPivotFromDef for the element's
+ * Draws a text at an element of the layout, its shadow as transparent as itself. Optional: the scale, the offset, the
+ * colour, @p pRect, which gets the text's place, and the pivots (kPivotFromDef: the element's own).
  */
-void cOVStateHUD1P::renderText(cFont* font, tHUDDef* defs, int idx, const char* str, int reflect, float* scaleMul,
-                               float* posOff, tARGB* color, float* rect, int align, int flags)
+void cOVStateHUD1P::renderText(cFont* pFont, const tHUDDef* pHUDDef, int hudElem, const char* pText,
+                               int reflect, const t2Vector* pScale, const t2Vector* pOffset, const tARGB* pColour,
+                               tRect* pRect, int pivotX, int pivotY)
 {
-    float scale[2];
-    float pos[4];
-    float escale[2];
-    float extent[4];
-    float out[2];
-    float size[2];
-    tARGB col;
-    scale[0] = 1.0f;
-    scale[1] = 1.0f;
-    tHUDDef* hudDef = &defs[idx];
-    hudDef->getPos(pos);
-    hudDef->getScale(escale);
-    if (scaleMul != 0) {
-        escale[0] *= scaleMul[0];
-        escale[1] *= scaleMul[1];
+    t2Vector one(1.0f, 1.0f);
+    t2Vector pos;
+    t2Vector scale;
+    tRect extent;
+    t2Vector outPos;
+    t2Vector size;
+    tARGB colour;
+    pHUDDef[hudElem].getPos(pos);
+    pHUDDef[hudElem].getScale(scale);
+    if (pScale != 0) {
+        scale.x *= pScale->x;
+        scale.y *= pScale->y;
     }
-    font->Scale.x = font->BaseScale.x * escale[0];
-    font->Scale.y = font->BaseScale.y * escale[1];
-    font->textExtent(str, extent, 0, font->Scale.x, font->Scale.y);
-    int ax = (align == kPivotFromDef) ? (hudDef->pivotX) : align;
-    int ay = (flags == kPivotFromDef) ? (defs[idx].pivotY) : flags;
-    size[0] = extent[2];
-    size[1] = extent[3];
-    calcElemPos(out, pos, size, scale, ax, ay, reflect);
-    if (posOff != 0) {
-        out[0] += posOff[0];
-        out[1] += posOff[1];
+    pFont->setScale(scale);
+    pFont->textExtent(pText, &extent, false);
+    int elemPivotX = pivotX == kPivotFromDef ? pHUDDef[hudElem].pivotX : pivotX;
+    int elemPivotY = pivotY == kPivotFromDef ? pHUDDef[hudElem].pivotY : pivotY;
+    size.x = extent.W;
+    size.y = extent.H;
+    calcElemPos(outPos, pos, size, one, elemPivotX, elemPivotY, reflect);
+    if (pOffset != 0) {
+        outPos.x += pOffset->x;
+        outPos.y += pOffset->y;
     }
-    if (rect != 0) {
-        rect[0] = out[0];
-        rect[1] = out[1];
-        rect[2] = extent[2];
-        rect[3] = extent[3];
+    if (pRect != 0) {
+        pRect->X = outPos.x;
+        pRect->Y = outPos.y;
+        pRect->W = extent.W;
+        pRect->H = extent.H;
     }
-    if (color == 0) {
-        defs[idx].getColour(col);
+    if (pColour == 0)
+        pHUDDef[hudElem].getColour(colour);
+    else
+        colour = *pColour;
+    tARGB shadowColour(colour.A, 0.0f, 0.0f, 0.0f);
+    GrMan->SetDrawLayer((eGMDrawLayer)pHUDDef[hudElem].layer);
+    pFont->setColor(colour);
+    pFont->setShadowColour(shadowColour);
+    pFont->text(outPos.x, outPos.y, pText);
+    pFont->setShadowColour(tARGB(1.0f, 0.0f, 0.0f, 0.0f));
+    pFont->setScale(one);
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/ovstatehud", renderText__13cOVStateHUD1PP5cFontPC7tHUDDefiifPCciPC8t2VectorT8PC5tARGBP5tRectii);
+#ifdef SKIP_ASM
+/**
+ * Draws a text on its way from one element of the layout to another, fading out as it goes: @p animFrame is 0 at
+ * @p hudElem0 and 1 at @p hudElem1.
+ *
+ * (Whatever the elements, the layer is element 26's.)
+ */
+void cOVStateHUD1P::renderText(cFont* pFont, const tHUDDef* pHUDDef, int hudElem0, int hudElem1, float animFrame,
+                               const char* pText, int reflect, const t2Vector* pScale, const t2Vector* pOffset,
+                               const tARGB* pColour, tRect* pRect, int pivotX, int pivotY)
+{
+    t2Vector one(1.0f, 1.0f);
+    tRect extent;
+    t2Vector pos0;
+    t2Vector scale0;
+    t2Vector pos1;
+    t2Vector scale1;
+    t2Vector outPos0;
+    t2Vector outPos1;
+    t2Vector size0;
+    t2Vector size1;
+    pFont->setScale(one);
+    pFont->textExtent(pText, &extent, false);
+    pHUDDef[hudElem0].getPos(pos0);
+    pHUDDef[hudElem0].getScale(scale0);
+    if (pScale != 0) {
+        scale0.x *= pScale->x;
+        scale0.y *= pScale->y;
+    }
+    pHUDDef[hudElem1].getPos(pos1);
+    pHUDDef[hudElem1].getScale(scale1);
+    if (pScale != 0) {
+        scale1.x *= pScale->x;
+        scale1.y *= pScale->y;
+    }
+    size0.x = extent.W * scale0.x;
+    size0.y = extent.H * scale0.y;
+    size1.x = extent.W * scale1.x;
+    size1.y = extent.H * scale1.y;
+    char pivotX0 = pivotX == kPivotFromDef ? pHUDDef[hudElem0].pivotX : pivotX;
+    char pivotY0 = pivotY == kPivotFromDef ? pHUDDef[hudElem0].pivotY : pivotY;
+    char pivotX1 = pivotX == kPivotFromDef ? pHUDDef[hudElem1].pivotX : pivotX;
+    char pivotY1 = pivotY == kPivotFromDef ? pHUDDef[hudElem1].pivotY : pivotY;
+    calcElemPos(outPos0, pos0, size0, one, pivotX0, pivotY0, reflect);
+    calcElemPos(outPos1, pos1, size1, one, pivotX1, pivotY1, reflect);
+    t2Vector scale = (scale1 - scale0) * animFrame + scale0;
+    t2Vector pos = (outPos1 - outPos0) * animFrame + outPos0;
+    if (pOffset != 0) {
+        pos.x += pOffset->x;
+        pos.y += pOffset->y;
+    }
+    if (pRect != 0) {
+        pRect->X = pos.x;
+        pRect->Y = pos.y;
+        pRect->W = extent.W * scale.x;
+        pRect->H = extent.H * scale.y;
+    }
+    tARGB colour;
+    if (pColour == 0) {
+        t4Vector colour0;
+        t4Vector colour1;
+        pHUDDef[hudElem0].getColour(colour0);
+        pHUDDef[hudElem1].getColour(colour1);
+        colour1.w = 0.0f;
+        t4Vector blend = (colour1 - colour0) * animFrame + colour0;
+        colour = tARGB(blend.w, blend.x, blend.y, blend.z);
     } else {
-        col = *color;
+        colour = *pColour;
+        colour.A *= 1.0f - animFrame;
     }
-    tARGBInit shadowColour(col.A, 0.0f, 0.0f, 0.0f);
-    sDrawState* rs = GrMan->m_pCurrentDrawState;
-    rs->m_bitGroups[2] = (((int)rs->m_bitGroups[2]) & ~0x3E0) | ((defs[idx].layer << 5) & 0x3E0);
-    font->Color = col;
-    font->ShadowColor = shadowColour;
-    font->text(out[0], out[1], str);
-    font->ShadowColor = tARGBInit(1.0f, 0.0f, 0.0f, 0.0f);
-    font->Scale.x = font->BaseScale.x * scale[0];
-    font->Scale.y = font->BaseScale.y * scale[1];
+    GrMan->SetDrawLayer((eGMDrawLayer)pHUDDef[kHUD_Time].layer);
+    pFont->setColor(colour);
+    pFont->setScale(scale);
+    pFont->text(pos.x, pos.y, pText);
+    pFont->setScale(one);
 }
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatehud", renderText1__13cOVStateHUD1PfP5cFontP7tHUDDefiiPCciPfT8P5tARGBT8ii);
+INCLUDE_ASM("fe/ovstatehud", renderText__13cOVStateHUD1PP5cFontPC7tHUDDefiPCUsiPC8t2VectorT6PC5tARGBP5tRectii);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-// NOTE w1 2026-10-21: cOVStateHUD1P::renderText1 best 99.94 (not committed). Only residual: 4 insns at the start of the
-// last block before the jal cFont::text: $f0..$f3 numbering of the font->f38/f3C = f30/f34 * resEsc[] loads
-// is swapped (local alloc; sx regs reports nothing). Tried operand order / statement order / locals (99.78-99.94).
-// Sibling cOVStateHUD1P::renderText3 is identical except: cFont::textExtent1 instead of cFont_textExtent (str is const unsigned
-// short*),
-// cFont::text1 instead of cFont::text. Needs sColor_001F16C0, sHudElemDef_001F16C0 from cOVStateHUD1P_renderTime1's
-// block.
-// Lessons: dead stores of dOutT/dOut land in the frame because arrays are written; col shares the slot of dOutT when
-// dOutT/dOut live in an inner block; nested by-value VU0 helper calls in ONE expression share one temp slot;
-// a 4-float ctor temp + struct copy gives the 'swc1 x4; ldl/ldr/sdl/sdr' colour build.
-
-
-
-
-
-/**
- * Draws an 8-bit string blended between two HUD element definitions, interpolating position, scale and colour by @p blend.
- *
- * Measures the text at the font's BaseScale (cFont_textExtent), reads the position and scale of elements @p idx1
- * and @p idx2 (both times @p scaleMul when given), places each scaled box with cOVStateHUD1P_calcElemPos (pivots as in
- * cOVStateHUD1P_renderText, kPivotFromDef = the element's; reflect bits @p reflect) and interpolates position and scale
- * linearly by @p blend; then @p posOff is added and @p rect filled. Without @p color the two element colours
- * (tHUDDef::getColour, as r, g, b, a vectors) are interpolated with VU0 vector maths, the end colour's alpha forced to
- * 0 so the text fades out toward @p blend = 1; with @p color its alpha is multiplied by 1 - @p blend. The draw state's
- * layer bits (5-9 of word 2) come from element 26's layer byte whatever the indices. Draws with cFont::text at the
- * blended scale and resets Scale to BaseScale; unlike cOVStateHUD1P_renderText it leaves ShadowColor alone.
- *
- * @param ctx  the HUD state, passed on to cOVStateHUD1P_calcElemPos
- * @param blend  the blend: 0 = element @p idx1, 1 = element @p idx2
- * @param font  the font
- * @param defs  the HUD definition table (0x24-byte records)
- * @param idx1  the element at @p blend = 0
- * @param idx2  the element at @p blend = 1
- * @param str  the text
- * @param reflect  reflect bits for cOVStateHUD1P_calcElemPos (bit 0 mirrors x about 640)
- * @param scaleMul  extra scale, or 0
- * @param posOff  offset added after placing, or 0
- * @param color  colour override (tARGB), or 0 to blend the elements' colours
- * @param rect  receives the drawn box (x, y, width, height), or 0
- * @param align  horizontal pivot override, kPivotFromDef for the elements'
- * @param flags  vertical pivot override, kPivotFromDef for the elements'
- */
-// Draws text blended between two HUD element layouts (t = 0 is element idx1, t = 1 is element idx2).
-void cOVStateHUD1P::renderText1(float blend, cFont* font, tHUDDef* defs, int idx1, int idx2, const char* str,
-                                int reflect, float* scaleMul, float* posOff, tARGB* color, float* rect, int align,
-                                int flags)
+void cOVStateHUD1P::renderText(cFont* pFont, const tHUDDef* pHUDDef, int hudElem, const unsigned short* pText,
+                               int reflect, const t2Vector* pScale, const t2Vector* pOffset, const tARGB* pColour,
+                               tRect* pRect, int pivotX, int pivotY)
 {
-    float scale[2];
-    float extent[4];
-    float pos1[4];
-    float esc1[2];
-    float pos2[4];
-    float esc2[2];
-    float out1[2];
-    float out2[2];
-    float size1[2];
-    float size2[2];
-    float resEsc[2];
-    float resPos[2];
-    float dEsc[2];
-    scale[0] = 1.0f;
-    scale[1] = 1.0f;
-    font->Scale.x = font->BaseScale.x;
-    font->Scale.y = font->BaseScale.y;
-    font->textExtent(str, extent, 0, font->Scale.x, font->Scale.y);
-    tHUDDef* startDef = &defs[idx1];
-    startDef->getPos(pos1);
-    startDef->getScale(esc1);
-    if (scaleMul != 0) {
-        esc1[0] *= scaleMul[0];
-        esc1[1] *= scaleMul[1];
+    t2Vector one(1.0f, 1.0f);
+    t2Vector pos;
+    t2Vector scale;
+    tRect extent;
+    t2Vector outPos;
+    t2Vector size;
+    tARGB colour;
+    pHUDDef[hudElem].getPos(pos);
+    pHUDDef[hudElem].getScale(scale);
+    if (pScale != 0) {
+        scale.x *= pScale->x;
+        scale.y *= pScale->y;
     }
-    tHUDDef* endDef = &defs[idx2];
-    endDef->getPos(pos2);
-    endDef->getScale(esc2);
-    if (scaleMul != 0) {
-        esc2[0] *= scaleMul[0];
-        esc2[1] *= scaleMul[1];
+    pFont->setScale(scale);
+    pFont->textExtent(pText, &extent, false);
+    int elemPivotX = pivotX == kPivotFromDef ? pHUDDef[hudElem].pivotX : pivotX;
+    int elemPivotY = pivotY == kPivotFromDef ? pHUDDef[hudElem].pivotY : pivotY;
+    size.x = extent.W;
+    size.y = extent.H;
+    calcElemPos(outPos, pos, size, one, elemPivotX, elemPivotY, reflect);
+    if (pOffset != 0) {
+        outPos.x += pOffset->x;
+        outPos.y += pOffset->y;
     }
-    size1[0] = extent[2] * esc1[0];
-    size1[1] = extent[3] * esc1[1];
-    size2[0] = extent[2] * esc2[0];
-    size2[1] = extent[3] * esc2[1];
-    int ax1 = (align == kPivotFromDef) ? (startDef->pivotX) : (signed char)align;
-    int ay1 = (flags == kPivotFromDef) ? (defs[idx1].pivotY) : (signed char)flags;
-    int ax2 = (align == kPivotFromDef) ? (defs[idx2].pivotX) : (signed char)align;
-    int ay2 = (flags == kPivotFromDef) ? (defs[idx2].pivotY) : (signed char)flags;
-    calcElemPos(out1, pos1, size1, scale, ax1, ay1, reflect);
-    calcElemPos(out2, pos2, size2, scale, ax2, ay2, reflect);
-    dEsc[0] = esc2[0] - esc1[0];
-    dEsc[1] = esc2[1] - esc1[1];
-    {
-        float dOutT[2];
-        float dOut[2];
-        dOut[0] = out2[0] - out1[0];
-        dOut[1] = out2[1] - out1[1];
-        dOutT[0] = dOut[0] * blend;
-        dOutT[1] = dOut[1] * blend;
-        resPos[0] = dOutT[0] + out1[0];
-        resPos[1] = dOutT[1] + out1[1];
-        resEsc[0] = dEsc[0] * blend + esc1[0];
-        resEsc[1] = dEsc[1] * blend + esc1[1];
+    if (pRect != 0) {
+        pRect->X = outPos.x;
+        pRect->Y = outPos.y;
+        pRect->W = extent.W;
+        pRect->H = extent.H;
     }
-    if (posOff != 0) {
-        resPos[0] = resPos[0] + posOff[0];
-        resPos[1] = resPos[1] + posOff[1];
+    if (pColour == 0)
+        pHUDDef[hudElem].getColour(colour);
+    else
+        colour = *pColour;
+    tARGB shadowColour(colour.A, 0.0f, 0.0f, 0.0f);
+    GrMan->SetDrawLayer((eGMDrawLayer)pHUDDef[hudElem].layer);
+    pFont->setColor(colour);
+    pFont->setShadowColour(shadowColour);
+    pFont->text1(outPos.x, outPos.y, pText);
+    pFont->setShadowColour(tARGB(1.0f, 0.0f, 0.0f, 0.0f));
+    pFont->setScale(one);
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/ovstatehud", renderText__13cOVStateHUD1PP5cFontPC7tHUDDefiifPCUsiPC8t2VectorT8PC5tARGBP5tRectii);
+#ifdef SKIP_ASM
+// (Nothing calls this one.)
+void cOVStateHUD1P::renderText(cFont* pFont, const tHUDDef* pHUDDef, int hudElem0, int hudElem1, float animFrame,
+                               const unsigned short* pText, int reflect, const t2Vector* pScale,
+                               const t2Vector* pOffset, const tARGB* pColour, tRect* pRect, int pivotX, int pivotY)
+{
+    t2Vector one(1.0f, 1.0f);
+    tRect extent;
+    t2Vector pos0;
+    t2Vector scale0;
+    t2Vector pos1;
+    t2Vector scale1;
+    t2Vector outPos0;
+    t2Vector outPos1;
+    t2Vector size0;
+    t2Vector size1;
+    pFont->setScale(one);
+    pFont->textExtent(pText, &extent, false);
+    pHUDDef[hudElem0].getPos(pos0);
+    pHUDDef[hudElem0].getScale(scale0);
+    if (pScale != 0) {
+        scale0.x *= pScale->x;
+        scale0.y *= pScale->y;
     }
-    if (rect != 0) {
-        rect[0] = resPos[0];
-        rect[1] = resPos[1];
-        rect[2] = extent[2] * resEsc[0];
-        rect[3] = extent[3] * resEsc[1];
+    pHUDDef[hudElem1].getPos(pos1);
+    pHUDDef[hudElem1].getScale(scale1);
+    if (pScale != 0) {
+        scale1.x *= pScale->x;
+        scale1.y *= pScale->y;
     }
-    tARGB col;
-    if (color == 0) {
-        t4Vector startColour;
-        t4Vector endColour;
-        defs[idx1].getColour(startColour);
-        defs[idx2].getColour(endColour);
-        endColour.w = 0.0f;
-        t4Vector blendedColour = (endColour - startColour) * blend + startColour;
-        col = tARGBInit(blendedColour.w, blendedColour.x, blendedColour.y, blendedColour.z);
+    size0.x = extent.W * scale0.x;
+    size0.y = extent.H * scale0.y;
+    size1.x = extent.W * scale1.x;
+    size1.y = extent.H * scale1.y;
+    char pivotX0 = pivotX == kPivotFromDef ? pHUDDef[hudElem0].pivotX : pivotX;
+    char pivotY0 = pivotY == kPivotFromDef ? pHUDDef[hudElem0].pivotY : pivotY;
+    char pivotX1 = pivotX == kPivotFromDef ? pHUDDef[hudElem1].pivotX : pivotX;
+    char pivotY1 = pivotY == kPivotFromDef ? pHUDDef[hudElem1].pivotY : pivotY;
+    calcElemPos(outPos0, pos0, size0, one, pivotX0, pivotY0, reflect);
+    calcElemPos(outPos1, pos1, size1, one, pivotX1, pivotY1, reflect);
+    t2Vector scale = (scale1 - scale0) * animFrame + scale0;
+    t2Vector pos = (outPos1 - outPos0) * animFrame + outPos0;
+    if (pOffset != 0) {
+        pos.x += pOffset->x;
+        pos.y += pOffset->y;
+    }
+    if (pRect != 0) {
+        pRect->X = pos.x;
+        pRect->Y = pos.y;
+        pRect->W = extent.W * scale.x;
+        pRect->H = extent.H * scale.y;
+    }
+    tARGB colour;
+    if (pColour == 0) {
+        t4Vector colour0;
+        t4Vector colour1;
+        pHUDDef[hudElem0].getColour(colour0);
+        pHUDDef[hudElem1].getColour(colour1);
+        colour1.w = 0.0f;
+        t4Vector blend = (colour1 - colour0) * animFrame + colour0;
+        colour = tARGB(blend.w, blend.x, blend.y, blend.z);
     } else {
-        col = *color;
-        col.A = col.A * (1.0f - blend);
+        colour = *pColour;
+        colour.A *= 1.0f - animFrame;
     }
-    sDrawState* rs = GrMan->m_pCurrentDrawState;
-    rs->m_bitGroups[2] = (((int)rs->m_bitGroups[2]) & ~0x3E0) | ((defs[26].layer << 5) & 0x3E0);
-    font->Color = col;
-    float baseScaleX = font->BaseScale.x;
-    float blendScaleX = resEsc[0];
-    float blendScaleY = resEsc[1];
-    float baseScaleY = font->BaseScale.y;
-    font->Scale.y = baseScaleY * blendScaleY;
-    font->Scale.x = baseScaleX * blendScaleX;
-    font->text(resPos[0], resPos[1], str);
-    font->Scale.x = font->BaseScale.x * scale[0];
-    font->Scale.y = font->BaseScale.y * scale[1];
+    GrMan->SetDrawLayer((eGMDrawLayer)pHUDDef[kHUD_Time].layer);
+    pFont->setColor(colour);
+    pFont->setScale(scale);
+    pFont->text1(pos.x, pos.y, pText);
+    pFont->setScale(one);
 }
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatehud", cOVStateHUD1P_renderText2);
+INCLUDE_ASM("fe/ovstatehud", renderMultiText__13cOVStateHUD1PP5cFontPC7tHUDDefiPCciP5tRect);
 #ifdef SKIP_ASM
 /**
- * Draws a 16-bit string placed, scaled and coloured by a HUD element definition.
+ * Draws a text in lines no wider than its element. @p pRect gets its place.
  *
- * The same as cOVStateHUD1P_renderText except that the text is measured with cFont::textExtent1 and drawn with cFont::text1: element
- * position and scale (times @p scaleMul), pivots from the element unless overridden (not kPivotFromDef), placement by
- * cOVStateHUD1P_calcElemPos with reflect bits @p reflect, @p posOff, the box into @p rect, the element's or @p color's
- * colour, the layer byte into bits 5-9 of the draw state's word 2, ShadowColor (colour alpha, 0, 0, 0) while drawing,
- * then ShadowColor (1, 0, 0, 0) and Scale = BaseScale again.
- *
- * @param font  the font
- * @param defs  the HUD definition table (0x24-byte records)
- * @param idx  the element index
- * @param str  the 16-bit text
- * @param reflect  reflect bits for cOVStateHUD1P_calcElemPos (bit 0 mirrors x about 640)
- * @param scaleMul  extra scale, or 0
- * @param posOff  offset added after placing, or 0
- * @param color  colour override (tARGB), or 0 for the element's
- * @param rect  receives the drawn box (x, y, width, height), or 0
- * @param align  horizontal pivot override, kPivotFromDef for the element's
- * @param flags  vertical pivot override, kPivotFromDef for the element's
+ * (The buffer has five lines and nothing stops a sixth. The lines are cut in mpFEFont, whatever @p pFont is.)
  */
-void cOVStateHUD1P::renderText2(cFont* font, tHUDDef* defs, int idx, const unsigned short* str, int reflect,
-                                float* scaleMul, float* posOff, tARGB* color, float* rect, int align, int flags)
+void cOVStateHUD1P::renderMultiText(cFont* pFont, const tHUDDef* pHUDDef, int hudElem, const char* pText,
+                                    int reflect, tRect* pRect)
 {
-    float scale[2];
-    float pos[4];
-    float escale[2];
-    float extent[4];
-    float out[2];
-    float size[2];
-    tARGB col;
-    scale[0] = 1.0f;
-    scale[1] = 1.0f;
-    tHUDDef* hudDef = &defs[idx];
-    hudDef->getPos(pos);
-    hudDef->getScale(escale);
-    if (scaleMul != 0) {
-        escale[0] *= scaleMul[0];
-        escale[1] *= scaleMul[1];
+    t2Vector size;
+    t2Vector pos;
+    t2Vector scale;
+    char lines[kMaxLines][kMaxLineLength];
+    tARGB colour;
+    int numLines = 0;
+    pHUDDef[hudElem].getSize(size, 0);
+    pHUDDef[hudElem].getPos(pos);
+    pHUDDef[hudElem].getScale(scale);
+    mpFEFont->setScale(scale);
+    const char* pRemaining = pText;
+    while (pRemaining != 0) {
+        pRemaining = mpFEFont->textSmartLimit(pRemaining, lines[numLines], kMaxLineLength, size.x);
+        numLines++;
     }
-    font->Scale.x = font->BaseScale.x * escale[0];
-    font->Scale.y = font->BaseScale.y * escale[1];
-    font->textExtent1(str, extent, 0, font->Scale.x, font->Scale.y);
-    int ax = (align == kPivotFromDef) ? (hudDef->pivotX) : align;
-    int ay = (flags == kPivotFromDef) ? (defs[idx].pivotY) : flags;
-    size[0] = extent[2];
-    size[1] = extent[3];
-    calcElemPos(out, pos, size, scale, ax, ay, reflect);
-    if (posOff != 0) {
-        out[0] += posOff[0];
-        out[1] += posOff[1];
+    pHUDDef[hudElem].getColour(colour);
+    pFont->setColor(colour);
+    float numLinesFloat = (float)numLines;
+    GrMan->SetDrawLayer((eGMDrawLayer)pHUDDef[hudElem].layer);
+    float lineHeight = pFont->getMaxCharHeight() * scale.y;
+    float height = lineHeight * numLinesFloat;
+    float y = calcElemPosY(pos.y, height, 1.0f, pHUDDef[hudElem].pivotY);
+    if (pRect != 0) {
+        pRect->X = 65536.0f;
+        pRect->Y = y;
+        pRect->W = 0.0f;
+        pRect->H = height;
     }
-    if (rect != 0) {
-        rect[0] = out[0];
-        rect[1] = out[1];
-        rect[2] = extent[2];
-        rect[3] = extent[3];
+    for (int i = 0; i < numLines; i++) {
+        float width = pFont->textExtent(lines[i]);
+        float x = calcElemPosX(pos.x, width, 1.0f, pHUDDef[hudElem].pivotX, reflect);
+        pFont->text(x, y, lines[i]);
+        if (pRect != 0) {
+            if (x < pRect->X)
+                pRect->X = x;
+            if (pRect->W < width)
+                pRect->W = width;
+        }
+        y += lineHeight;
     }
-    if (color == 0) {
-        defs[idx].getColour(col);
-    } else {
-        col = *color;
-    }
-    tARGBInit shadowColour(col.A, 0.0f, 0.0f, 0.0f);
-    sDrawState* rs = GrMan->m_pCurrentDrawState;
-    rs->m_bitGroups[2] = (((int)rs->m_bitGroups[2]) & ~0x3E0) | ((defs[idx].layer << 5) & 0x3E0);
-    font->Color = col;
-    font->ShadowColor = shadowColour;
-    font->text1(out[0], out[1], str);
-    font->ShadowColor = tARGBInit(1.0f, 0.0f, 0.0f, 0.0f);
-    font->Scale.x = font->BaseScale.x * scale[0];
-    font->Scale.y = font->BaseScale.y * scale[1];
+    pFont->setScale(t2Vector(1.0f, 1.0f));
 }
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatehud", renderText3__13cOVStateHUD1PfP5cFontP7tHUDDefiiPCUsiPfT8P5tARGBT8ii);
+INCLUDE_ASM("fe/ovstatehud", renderMultiText__13cOVStateHUD1PP5cFontPC7tHUDDefiPCUsiP5tRect);
 #ifdef SKIP_ASM
-/**
- * Draws a 16-bit string blended between two HUD element definitions, interpolating position, scale and colour by @p blend.
- *
- * The same as cOVStateHUD1P::renderText1 except that the text is measured with cFont::textExtent1 and drawn with cFont::text1: both
- * elements' positions and scales (times @p scaleMul), boxes placed by cOVStateHUD1P_calcElemPos with reflect bits @p reflect, linear
- * interpolation by @p blend, @p posOff and @p rect, colours blended with VU0 maths toward an end alpha of 0 (or @p color
- * with its alpha times 1 - @p blend), and the layer bits taken from element 26 whatever the indices. Nothing in retail
- * calls it.
- *
- * @param ctx  the HUD state, passed on to cOVStateHUD1P_calcElemPos
- * @param blend  the blend: 0 = element @p idx1, 1 = element @p idx2
- * @param font  the font
- * @param defs  the HUD definition table (0x24-byte records)
- * @param idx1  the element at @p blend = 0
- * @param idx2  the element at @p blend = 1
- * @param str  the 16-bit text
- * @param reflect  reflect bits for cOVStateHUD1P_calcElemPos (bit 0 mirrors x about 640)
- * @param scaleMul  extra scale, or 0
- * @param posOff  offset added after placing, or 0
- * @param color  colour override (tARGB), or 0 to blend the elements' colours
- * @param rect  receives the drawn box (x, y, width, height), or 0
- * @param align  horizontal pivot override, kPivotFromDef for the elements'
- * @param flags  vertical pivot override, kPivotFromDef for the elements'
- */
-// Draws text blended between two HUD element layouts (t = 0 is element idx1, t = 1 is element idx2).
-void cOVStateHUD1P::renderText3(float blend, cFont* font, tHUDDef* defs, int idx1, int idx2, const unsigned short* str,
-                                int reflect, float* scaleMul, float* posOff, tARGB* color, float* rect, int align,
-                                int flags)
+/** (The lines are as wide as element 29's, not as @p hudElem's: retail's mistake.) */
+void cOVStateHUD1P::renderMultiText(cFont* pFont, const tHUDDef* pHUDDef, int hudElem, const unsigned short* pText,
+                                    int reflect, tRect* pRect)
 {
-    float scale[2];
-    float extent[4];
-    float pos1[4];
-    float esc1[2];
-    float pos2[4];
-    float esc2[2];
-    float out1[2];
-    float out2[2];
-    float size1[2];
-    float size2[2];
-    float resEsc[2];
-    float resPos[2];
-    float dEsc[2];
-    scale[0] = 1.0f;
-    scale[1] = 1.0f;
-    font->Scale.x = font->BaseScale.x;
-    font->Scale.y = font->BaseScale.y;
-    font->textExtent1(str, extent, 0, font->Scale.x, font->Scale.y);
-    tHUDDef* startDef = &defs[idx1];
-    startDef->getPos(pos1);
-    startDef->getScale(esc1);
-    if (scaleMul != 0) {
-        esc1[0] *= scaleMul[0];
-        esc1[1] *= scaleMul[1];
+    t2Vector size;
+    t2Vector pos;
+    t2Vector scale;
+    unsigned short lines[kMaxLines][kMaxLineLength];
+    tARGB colour;
+    int numLines = 0;
+    pHUDDef[kHUD_Trick].getSize(size, 0);
+    pHUDDef[hudElem].getPos(pos);
+    pHUDDef[hudElem].getScale(scale);
+    mpFEFont->setScale(scale);
+    const unsigned short* pRemaining = pText;
+    while (pRemaining != 0) {
+        pRemaining = mpFEFont->textSmartLimit(pRemaining, lines[numLines], kMaxLineLength, size.x);
+        numLines++;
     }
-    tHUDDef* endDef = &defs[idx2];
-    endDef->getPos(pos2);
-    endDef->getScale(esc2);
-    if (scaleMul != 0) {
-        esc2[0] *= scaleMul[0];
-        esc2[1] *= scaleMul[1];
+    pHUDDef[hudElem].getColour(colour);
+    pFont->setColor(colour);
+    float numLinesFloat = (float)numLines;
+    GrMan->SetDrawLayer((eGMDrawLayer)pHUDDef[hudElem].layer);
+    float lineHeight = pFont->getMaxCharHeight() * scale.y;
+    float height = lineHeight * numLinesFloat;
+    float y = calcElemPosY(pos.y, height, 1.0f, pHUDDef[hudElem].pivotY);
+    if (pRect != 0) {
+        pRect->X = 65536.0f;
+        pRect->Y = y;
+        pRect->W = 0.0f;
+        pRect->H = height;
     }
-    size1[0] = extent[2] * esc1[0];
-    size1[1] = extent[3] * esc1[1];
-    size2[0] = extent[2] * esc2[0];
-    size2[1] = extent[3] * esc2[1];
-    int ax1 = (align == kPivotFromDef) ? (startDef->pivotX) : (signed char)align;
-    int ay1 = (flags == kPivotFromDef) ? (defs[idx1].pivotY) : (signed char)flags;
-    int ax2 = (align == kPivotFromDef) ? (defs[idx2].pivotX) : (signed char)align;
-    int ay2 = (flags == kPivotFromDef) ? (defs[idx2].pivotY) : (signed char)flags;
-    calcElemPos(out1, pos1, size1, scale, ax1, ay1, reflect);
-    calcElemPos(out2, pos2, size2, scale, ax2, ay2, reflect);
-    dEsc[0] = esc2[0] - esc1[0];
-    dEsc[1] = esc2[1] - esc1[1];
-    {
-        float dOutT[2];
-        float dOut[2];
-        dOut[0] = out2[0] - out1[0];
-        dOut[1] = out2[1] - out1[1];
-        dOutT[0] = dOut[0] * blend;
-        dOutT[1] = dOut[1] * blend;
-        resPos[0] = dOutT[0] + out1[0];
-        resPos[1] = dOutT[1] + out1[1];
-        resEsc[0] = dEsc[0] * blend + esc1[0];
-        resEsc[1] = dEsc[1] * blend + esc1[1];
-    }
-    if (posOff != 0) {
-        resPos[0] = resPos[0] + posOff[0];
-        resPos[1] = resPos[1] + posOff[1];
-    }
-    if (rect != 0) {
-        rect[0] = resPos[0];
-        rect[1] = resPos[1];
-        rect[2] = extent[2] * resEsc[0];
-        rect[3] = extent[3] * resEsc[1];
-    }
-    tARGB col;
-    if (color == 0) {
-        t4Vector startColour;
-        t4Vector endColour;
-        defs[idx1].getColour(startColour);
-        defs[idx2].getColour(endColour);
-        endColour.w = 0.0f;
-        t4Vector blendedColour = (endColour - startColour) * blend + startColour;
-        col = tARGBInit(blendedColour.w, blendedColour.x, blendedColour.y, blendedColour.z);
-    } else {
-        col = *color;
-        col.A = col.A * (1.0f - blend);
-    }
-    sDrawState* rs = GrMan->m_pCurrentDrawState;
-    rs->m_bitGroups[2] = (((int)rs->m_bitGroups[2]) & ~0x3E0) | ((defs[26].layer << 5) & 0x3E0);
-    font->Color = col;
-    float baseScaleX = font->BaseScale.x;
-    float blendScaleX = resEsc[0];
-    float blendScaleY = resEsc[1];
-    float baseScaleY = font->BaseScale.y;
-    font->Scale.y = baseScaleY * blendScaleY;
-    font->Scale.x = baseScaleX * blendScaleX;
-    font->text1(resPos[0], resPos[1], str);
-    font->Scale.x = font->BaseScale.x * scale[0];
-    font->Scale.y = font->BaseScale.y * scale[1];
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/ovstatehud", cOVStateHUD1P_renderMultiText);
-#ifdef SKIP_ASM
-static inline float alignPos_001F2AA0(float v, int a, float size)
-{
-    if (a == 0)
-        v -= size * 0.5f;
-    else if (a > 0)
-        v -= size;
-    return v;
-}
-
-/**
- * Draws an 8-bit string word-wrapped to a HUD element's width, as lines stacked from the element's position.
- *
- * The wrapping uses the HUD state's font mpFEFont (cOVStateHUD1P's "fefont"; every caller also passes it as @p font),
- * scaled to the element's scale: cFont_textSmartLimit cuts lines of at most 50 characters to fit the element's width
- * (tHUDDef_getSize). The colour is the element's (no override) and its layer byte goes into the draw state as in
- * cOVStateHUD1P_renderText. The block's top is the element's y moved up by half (pivot 0) or all (pivot > 0) of the total height,
- * lines * MaxCharHeight * BaseScale.y * scale y. Each line is measured with cFont_textExtent at @p font's current
- * Scale, placed by the horizontal pivot (bit 0 of @p flags mirrors x about 640 and, without bit 1, flips the pivot) and
- * drawn with cFont::text. @p rect, when given, receives the leftmost x, the top, the widest line and the total height.
- * Finally @p font's Scale is reset to BaseScale.
- *
- * Likely bug: nothing stops the wrap loop at five lines, so a longer text overruns the 5 x 50 line buffer on the stack.
- *
- * @param font  the font to draw with
- * @param defs  the HUD definition table (0x24-byte records)
- * @param idx  the element index
- * @param str  the text
- * @param flags  reflect bits: 1 mirrors x about 640, 2 then keeps the pivot unflipped
- * @param rect  receives the drawn area (x, y, width, height), or 0
- */
-void cOVStateHUD1P::renderMultiText(cFont* font, tHUDDef* defs, int idx, const char* str, int flags, float* rect)
-{
-    float wrap[2];
-    float pos[2];
-    float escale[2];
-    char lines[5][50];
-    tARGB col;
-    float scale[2];
-    int n = 0;
-    tHUDDef* hudDef = &defs[idx];
-    hudDef->getSize(wrap, 0);
-    hudDef->getPos(pos);
-    hudDef->getScale(escale);
-    cFont* sf = mpFEFont;
-    sf->Scale.x = sf->BaseScale.x * escale[0];
-    sf->Scale.y = sf->BaseScale.y * escale[1];
-    const char* remaining = str;
-    while (remaining != 0) {
-        remaining = mpFEFont->textSmartLimit(remaining, lines[n], 50, mpFEFont->Scale.x, wrap[0]);
-        n++;
-    }
-    defs[idx].getColour(col);
-    font->Color = col;
-    float fn = (float)n;
-    sDrawState* rs = GrMan->m_pCurrentDrawState;
-    rs->m_bitGroups[2] = (((int)rs->m_bitGroups[2]) & ~0x3E0) | ((defs[idx].layer << 5) & 0x3E0);
-    float lineH = (float)font->MaxCharHeight * font->BaseScale.y * escale[1];
-    float totalH = lineH * fn;
-    float y = alignPos_001F2AA0(pos[1], (defs[idx].pivotY), totalH);
-    if (rect != 0) {
-        rect[0] = 65536.0f;
-        rect[1] = y;
-        rect[2] = 0.0f;
-        rect[3] = totalH;
-    }
-    int i = 0;
-    if (n > 0) do {
-        char* line = lines[i];
-        float w = font->textExtent(line, 0, 0, font->Scale.x, font->Scale.y);
-        float x = pos[0];
-        int al = (defs[idx].pivotX);
-        if (flags & 1) {
-            x = 640.0f - x;
-            if (!(flags & 2)) al = -al;
+    for (int i = 0; i < numLines; i++) {
+        float width = pFont->textExtent(lines[i]);
+        float x = calcElemPosX(pos.x, width, 1.0f, pHUDDef[hudElem].pivotX, reflect);
+        pFont->text1(x, y, lines[i]);
+        if (pRect != 0) {
+            if (x < pRect->X)
+                pRect->X = x;
+            if (pRect->W < width)
+                pRect->W = width;
         }
-        if (al == 0)
-            x -= w * 0.5f;
-        else if (al > 0)
-            x -= w;
-        font->text(x, y, line);
-        if (rect != 0) {
-            if (x < rect[0]) rect[0] = x;
-            if (rect[2] < w) rect[2] = w;
-        }
-        y += lineH;
-    } while (++i < n);
-    scale[0] = 1.0f;
-    scale[1] = 1.0f;
-    font->Scale.x = font->BaseScale.x * scale[0];
-    font->Scale.y = font->BaseScale.y * scale[1];
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/ovstatehud", cOVStateHUD1P_renderMultiText1);
-#ifdef SKIP_ASM
-static inline float alignPos_001F2DB0(float v, int a, float size)
-{
-    if (a == 0)
-        v -= size * 0.5f;
-    else if (a > 0)
-        v -= size;
-    return v;
-}
-
-/**
- * Draws a 16-bit string word-wrapped to a HUD element's width, as lines stacked from the element's position.
- *
- * The same as cOVStateHUD1P_renderMultiText with 16-bit text: cFont::textSmartLimit1 wraps it (HUD state font
- * mpFEFont, scaled to the element), cFont::textExtent1 measures and cFont::text1 draws each line, with the element's
- * colour, layer, pivots, @p flags reflect bits and the @p rect out. Up to five lines of 50 characters fit the stack
- * buffer and nothing enforces it.
- *
- * Likely bug: the wrap width always comes from element 29 (tHUDDef_getSize on defs[29]), not from element @p idx.
- *
- * @param font  the font to draw with
- * @param defs  the HUD definition table (0x24-byte records)
- * @param idx  the element index
- * @param str  the 16-bit text
- * @param flags  reflect bits: 1 mirrors x about 640, 2 then keeps the pivot unflipped
- * @param rect  receives the drawn area (x, y, width, height), or 0
- */
-void cOVStateHUD1P::renderMultiText1(cFont* font, tHUDDef* defs, int idx, const unsigned short* str, int flags,
-                                     float* rect)
-{
-    float wrap[2];
-    float pos[2];
-    float escale[2];
-    unsigned short lines[5][50];
-    tARGB col;
-    float scale[2];
-    int n = 0;
-    defs[29].getSize(wrap, 0);
-    tHUDDef* hudDef = &defs[idx];
-    hudDef->getPos(pos);
-    hudDef->getScale(escale);
-    cFont* sf = mpFEFont;
-    sf->Scale.x = sf->BaseScale.x * escale[0];
-    sf->Scale.y = sf->BaseScale.y * escale[1];
-    const unsigned short* remaining = str;
-    while (remaining != 0) {
-        remaining = mpFEFont->textSmartLimit1(mpFEFont->Scale.x, wrap[0], remaining, lines[n], 50);
-        n++;
+        y += lineHeight;
     }
-    defs[idx].getColour(col);
-    font->Color = col;
-    float fn = (float)n;
-    sDrawState* rs = GrMan->m_pCurrentDrawState;
-    rs->m_bitGroups[2] = (((int)rs->m_bitGroups[2]) & ~0x3E0) | ((defs[idx].layer << 5) & 0x3E0);
-    float lineH = (float)font->MaxCharHeight * font->BaseScale.y * escale[1];
-    float totalH = lineH * fn;
-    float y = alignPos_001F2DB0(pos[1], (defs[idx].pivotY), totalH);
-    if (rect != 0) {
-        rect[0] = 65536.0f;
-        rect[1] = y;
-        rect[2] = 0.0f;
-        rect[3] = totalH;
-    }
-    int i = 0;
-    if (n > 0) do {
-        unsigned short* line = lines[i];
-        float w = font->textExtent1(line, 0, 0, font->Scale.x, font->Scale.y);
-        float x = pos[0];
-        int al = (defs[idx].pivotX);
-        if (flags & 1) {
-            x = 640.0f - x;
-            if (!(flags & 2)) al = -al;
-        }
-        if (al == 0)
-            x -= w * 0.5f;
-        else if (al > 0)
-            x -= w;
-        font->text1(x, y, line);
-        if (rect != 0) {
-            if (x < rect[0]) rect[0] = x;
-            if (rect[2] < w) rect[2] = w;
-        }
-        y += lineH;
-    } while (++i < n);
-    scale[0] = 1.0f;
-    scale[1] = 1.0f;
-    font->Scale.x = font->BaseScale.x * scale[0];
-    font->Scale.y = font->BaseScale.y * scale[1];
+    pFont->setScale(t2Vector(1.0f, 1.0f));
 }
 #endif

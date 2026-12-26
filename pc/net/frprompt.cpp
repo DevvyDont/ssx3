@@ -40,14 +40,9 @@
 #include "race.h"
 
 int GetHashValue32(const char* name) __asm__("GetHashValue32__FPc");
-extern "C" void makeTextPictLineAscii(tTextPictLine* self, char* str, cFont* font, const t2Vector& scale);
-extern "C" void drawTextPictLine(tTextPictLine* self, float* pos, float* scale, tARGB* color, int alignX, int alignY);
 extern "C" int PcNetCardBegin(cOVStateHUD1P* h);    // pc/net/notice.cpp: the HUD's 2D pass (its 640 x 480 view)
 extern "C" void PcNetCardEnd(void);
 extern "C" int cRenderToggles_m_DisableHUD;          // the debug menu's HUD toggle (thumbnail shots, the free camera)
-extern tHUDPictureDB gTextPictDB[];                  // the line pictures (cOVStateHUD1P::onCreateScreen fills them)
-extern tHUDDef D_004768B0[];                         // the HUD's element table, one view (cOVStateHUD1P::onRender2D)
-extern t2Vector sFrSkipScale __asm__("D_004A4F58");  // the skip prompt's line scale (cOVStateHUD1P::onCreateScreen)
 extern cGraphicsMan* sFrGrMan __asm__("GrMan");
 
 namespace {
@@ -80,18 +75,18 @@ tHUDPictureDB* SelectPicture(cOVStateHUD1P* h)
     pict = *src;
     const cTextureElement* e = h->mpEngine ? h->mpEngine->mTextureBank.getElementByHashname(GetHashValue32("btsl")) : 0;
     if (e && e->mSourceShape == src->texID) {
-        pict.uv0[0] = e->mLeft, pict.uv0[1] = e->mTop;
-        pict.uv1[0] = e->mRight, pict.uv1[1] = e->mBottom;
+        pict.uv0.x = e->mLeft, pict.uv0.y = e->mTop;
+        pict.uv1.x = e->mRight, pict.uv1.y = e->mBottom;
     } else {
-        pict.uv0[0] = kSelectRect[0] / 256.0f, pict.uv0[1] = kSelectRect[1] / 256.0f;
-        pict.uv1[0] = kSelectRect[2] / 256.0f, pict.uv1[1] = kSelectRect[3] / 256.0f;
+        pict.uv0.x = kSelectRect[0] / 256.0f, pict.uv0.y = kSelectRect[1] / 256.0f;
+        pict.uv1.x = kSelectRect[2] / 256.0f, pict.uv1.y = kSelectRect[3] / 256.0f;
     }
     if (!logged) {
         logged = 1;
         HostLog("freeroam", "the finish zone's prompt: Select from %s (%.4f, %.4f)-(%.4f, %.4f); l1's (%.4f, %.4f)-"
                 "(%.4f, %.4f), %.0f x %.0f", e && e->mSourceShape == src->texID ? "the HUD's btsl" : "the page's rect",
-                pict.uv0[0], pict.uv0[1], pict.uv1[0], pict.uv1[1], src->uv0[0], src->uv0[1], src->uv1[0],
-                src->uv1[1], src->size[0], src->size[1]);
+                pict.uv0.x, pict.uv0.y, pict.uv1.x, pict.uv1.y, src->uv0.x, src->uv0.y, src->uv1.x,
+                src->uv1.y, src->size.x, src->size.y);
     }
     return &pict;
 }
@@ -121,11 +116,11 @@ extern "C" void PcNetFreeRidePromptRender(struct cUIState* state)
     cFont* font = h->mpFEFont;
     tTextPictLine line;
     char text[] = "Press @l1 to reset";
-    makeTextPictLineAscii(&line, text, font, sFrSkipScale);
+    makeTextPictLineAscii(&line, text, font, kSkipTextScaleBase);
     if (line.numElems >= 2)
         line.elems[1].pPicture = select;            // (the same size as l1's: the layout stands)
-    tHUDDef* e = &D_004768B0[kSkipElem];
-    float scale[2], pos[2] = {kPromptX, kPromptY};
+    const tHUDDef* e = &gHUD1P[kSkipElem];
+    t2Vector scale;
     e->getScale(scale);
     tARGB colour;
     e->getColour(colour);
@@ -134,7 +129,7 @@ extern "C" void PcNetFreeRidePromptRender(struct cUIState* state)
     font->ShadowOffset.y = 2.0f;
     sDrawState* ds = sFrGrMan->m_pCurrentDrawState;
     ds->m_bitGroups[2] = (ds->m_bitGroups[2] & ~0x3E0u) | (((unsigned)e->layer << 5) & 0x3E0u);
-    drawTextPictLine(&line, pos, scale, &colour, 0, 0);
+    drawTextPictLine(&line, t2Vector(kPromptX, kPromptY), scale, colour, 0, 0);
     font->ShadowOffset = was;
     PcNetCardEnd();
 }

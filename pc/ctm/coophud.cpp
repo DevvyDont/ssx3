@@ -78,14 +78,9 @@ extern "C" int PcNetConfirmedTick(void);                // an online client's co
 extern "C" int PcNetCardBegin(cOVStateHUD1P* h);        // pc/net/notice.cpp: the HUD's 2D pass (its 640 x 480 view)
 extern "C" void PcNetCardEnd(void);
 extern "C" int cRenderToggles_m_DisableHUD;             // the debug menu's HUD toggle
-extern "C" void makeTextPictLineAscii(tTextPictLine* self, char* str, cFont* font, const t2Vector& scale);
-extern "C" void drawTextPictLine(tTextPictLine* self, float* pos, float* scale, tARGB* color, int alignX, int alignY);
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern tHUDPictureDB gTextPictDB[];                     // the line pictures (cOVStateHUD1P::onCreateScreen fills them)
-extern tHUDDef D_004768B0[];                            // the HUD's element tables: one view, split screen
-extern tHUDDef D_004773F0[];
 extern tARGB sCtmBoxColour __asm__("kMessageBkgdColour");       // the message box's backdrop (cOVStateHUD1P::onRender2D)
-extern t2Vector sCtmSkipScale __asm__("D_004A4F58");    // the skip prompt's line scale (cOVStateHUD1P::onCreateScreen)
 extern cGraphicsMan* sCtmGrMan __asm__("GrMan");
 extern tBEOptionDB cBEOptionInterface_mOption;          // the game's options (iUseMetricUnits: the HUD's speed)
 
@@ -167,10 +162,10 @@ int View()
 }
 
 /** The HUD's element table for this screen (one view, or the split screen's). */
-tHUDDef* Defs()
+const tHUDDef* Defs()
 {
     cGame* game = SSXApp ? SSXApp->Game : 0;
-    return game && game->ViewMan && game->ViewMan->m_uiNumView != 1 ? D_004773F0 : D_004768B0;
+    return game && game->ViewMan && game->ViewMan->m_uiNumView != 1 ? gHUD2P : gHUD1P;
 }
 
 /** The 2D draws' layer from here on (the draw state's bits 5-9, as the HUD's elements set it). */
@@ -187,13 +182,14 @@ void SetLayer(int layer)
 float TextWidth(cOVStateHUD1P* h, const char* text, float mul)
 {
     cFont* font = h->mpFEFont;
-    float scale[2], extent[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    t2Vector scale;
+    float extent[4] = {0.0f, 0.0f, 0.0f, 0.0f};
     Defs()[kMsgElem].getScale(scale);
     const t2Vector was = font->ShadowOffset, wasScale = font->Scale;
     font->ShadowOffset.x = 0.0f;
     font->ShadowOffset.y = 0.0f;
-    font->Scale.x = font->BaseScale.x * scale[0] * mul;
-    font->Scale.y = font->BaseScale.y * scale[1] * mul;
+    font->Scale.x = font->BaseScale.x * scale.x * mul;
+    font->Scale.y = font->BaseScale.y * scale.y * mul;
     font->textExtent(text, extent, 0, font->Scale.x, font->Scale.y);
     font->ShadowOffset = was;
     font->Scale = wasScale;
@@ -259,26 +255,27 @@ float BoxText(cOVStateHUD1P* h, const char* text, float x, float top, int align,
     tARGB colour;
     def.getColour(colour);
     colour.A *= alpha;
-    float rect[4] = {0.0f, 0.0f, 0.0f, 0.0f}, scale[2] = {mul, mul};
+    tRect rect;
+    rect.X = rect.Y = rect.W = rect.H = 0.0f;
+    const t2Vector scale(mul, mul);
     cFont* font = h->mpFEFont;
     const t2Vector was = font->ShadowOffset;
     font->ShadowOffset.x = 0.0f;                // (the message box's text has no stroke: it sits on its backdrop)
     font->ShadowOffset.y = 0.0f;
-    h->renderText2(font, &def, 0, w, 0, scale, 0, &colour, rect, cOVStateHUD1P::kPivotFromDef,
-                   cOVStateHUD1P::kPivotFromDef);
+    h->renderText(font, &def, 0, w, 0, &scale, 0, &colour, &rect, cOVStateHUD1P::kPivotFromDef,
+                  cOVStateHUD1P::kPivotFromDef);
     font->ShadowOffset = was;
     if (height)
-        *height = rect[3] > 0.0f ? rect[3] : 16.0f;
-    return rect[2];
+        *height = rect.H > 0.0f ? rect.H : 16.0f;
+    return rect.W;
 }
 
 /** The box's backdrop around (@p x, @p y, @p w, @p ht) of text, in the layer under the box's text. */
 void BoxBack(cOVStateHUD1P* h, float x, float y, float w, float ht, float alpha)
 {
     SetLayer(Defs()[kMsgElem].layer - 1);
-    float pos[2] = {x - kBoxPad, y - kBoxPad}, size[2] = {w + 2.0f * kBoxPad, ht + 2.0f * kBoxPad};
-    float one[2] = {1.0f, 1.0f};
-    float c[4] = {sCtmBoxColour.A * alpha, sCtmBoxColour.R, sCtmBoxColour.G, sCtmBoxColour.B};
+    const t2Vector pos(x - kBoxPad, y - kBoxPad), size(w + 2.0f * kBoxPad, ht + 2.0f * kBoxPad), one(1.0f, 1.0f);
+    const tARGB c(sCtmBoxColour.A * alpha, sCtmBoxColour.R, sCtmBoxColour.G, sCtmBoxColour.B);
     h->renderQuad(pos, size, one, c);
 }
 
@@ -297,11 +294,11 @@ tHUDPictureDB* ButtonPicture(int triangle)
     const float* r = triangle ? kTriangleRect : kCrossRect;
     tHUDPictureDB& out = pict[triangle ? 1 : 0];
     out = *src;
-    out.uv0[0] = r[0] / 256.0f, out.uv0[1] = r[1] / 256.0f;
-    out.uv1[0] = r[2] / 256.0f, out.uv1[1] = r[3] / 256.0f;
+    out.uv0.x = r[0] / 256.0f, out.uv0.y = r[1] / 256.0f;
+    out.uv1.x = r[2] / 256.0f, out.uv1.y = r[3] / 256.0f;
     if (!logged++)
-        HostLog("ctm", "co-op cards: Cross and Triangle in the square's tile (%.0f x %.0f, texture %d)", src->size[0],
-                src->size[1], src->texID);
+        HostLog("ctm", "co-op cards: Cross and Triangle in the square's tile (%.0f x %.0f, texture %d)", src->size.x,
+                src->size.y, src->texID);
     return &out;
 }
 
@@ -329,17 +326,17 @@ float ButtonLine(cOVStateHUD1P* h, const char* text, float x, float top, int ali
     laid[k] = 0;
     cFont* font = h->mpFEFont;
     tTextPictLine line;
-    makeTextPictLineAscii(&line, laid, font, sCtmSkipScale);
+    makeTextPictLineAscii(&line, laid, font, kSkipTextScaleBase);
     for (int i = 0, seg = 1; i < n && seg < line.numElems; i++, seg += 2) {
         tHUDPictureDB* pict = ButtonPicture(pics[i]);
         if (pict)
             line.elems[seg].pPicture = pict;        // (the square's size: the layout stands)
     }
-    tHUDDef* e = &Defs()[kSkipElem];
-    float scale[2], pos[2] = {x, top};
+    const tHUDDef* e = &Defs()[kSkipElem];
+    t2Vector scale;
     e->getScale(scale);
-    scale[0] *= mul;
-    scale[1] *= mul;
+    scale.x *= mul;
+    scale.y *= mul;
     tARGB colour;
     e->getColour(colour);
     colour.A *= alpha;
@@ -347,11 +344,11 @@ float ButtonLine(cOVStateHUD1P* h, const char* text, float x, float top, int ali
     font->ShadowOffset.x = 0.0f;
     font->ShadowOffset.y = 0.0f;
     SetLayer(Defs()[kMsgElem].layer);
-    drawTextPictLine(&line, pos, scale, &colour, align, -1);
+    drawTextPictLine(&line, t2Vector(x, top), scale, colour, align, -1);
     font->ShadowOffset = was;
     if (height)
-        *height = line.height * scale[1];
-    return line.width * scale[0];
+        *height = line.height * scale.y;
+    return line.width * scale.x;
 }
 
 /**

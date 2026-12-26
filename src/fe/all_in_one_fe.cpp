@@ -1,3 +1,7 @@
+#ifdef SKIP_ASM
+// The inline functions whose copies the HEADER_INCLUDE_ASM lines ask for.
+#pragma implementation "ovstatehud.h"
+#endif
 #include "vtable.h"
 #include "common.h"
 #include "fe/ovstate.h"
@@ -63,6 +67,7 @@
 #include "fe/all_in_one_fe.h"
 #include "fe/hudradar.h"
 #include "object/flagnode.h"
+#include "ovstatehud.inl"
 
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", func_00212680);
@@ -654,13 +659,6 @@ INCLUDE_ASM("fe/all_in_one_fe", __13cOVStateHUD1P);
  */
 cOVStateHUD1P::cOVStateHUD1P() : cUIState(0)
 {
-    mGlow.mSourceShape = -1;
-    mGlow.mWidth = 1.0f;
-    mGlow.mHeight = 1.0f;
-    mGlow.mTop = 0.0f;
-    mGlow.mLeft = 0.0f;
-    mGlow.mRight = 1.0f;
-    mGlow.mBottom = 1.0f;
 }
 #endif
 
@@ -1030,13 +1028,13 @@ static inline void drawQuad(sHudVertex* v)
     ctx->RenderTriStrip(4, (tBxVertex*)v, 0);
 }
 
-extern "C" void tHUDDef_getPos(void*, void*);
+extern "C" void getPos__C7tHUDDefR8t2Vector(void*, void*);
 
-extern "C" void tHUDDef_getSize(void*, void*, int);
+extern "C" void getSize__C7tHUDDefR8t2VectorP15cTextureElement(void*, void*, int);
 
-void tHUDDef_getScale(void*, void*) __asm__("tHUDDef_getScale__FPvT0");
+void tHUDDef_getScale(void*, void*) __asm__("getScale__C7tHUDDefR8t2Vector");
 
-extern "C" void cOVStateHUD1P_calcElemPos(void*, void*, void*, void*, void*, int, int, int);
+extern "C" void calcElemPos__13cOVStateHUD1PR8t2VectorRC8t2VectorN22iii(void*, void*, void*, void*, void*, int, int, int);
 
 /**
  * Draws a vertical gauge from one of the HUD's boost texture sets: a Bottom piece, Mid Stacker pieces and a Top piece,
@@ -1045,7 +1043,7 @@ extern "C" void cOVStateHUD1P_calcElemPos(void*, void*, void*, void*, void*, int
  * The textures are boost[@p idx] of the HUD state (+0x4FC + idx * 0xC), three that cOVStateHUD1P::onCreateScreen looks
  * up as "<set> Top", "<set> Mid Stacker" and "<set> Bottom" for the sets Empty Coil, Empty Stem BG, White Coil, White
  * Stem BG and White Stem Fill. Element @p sel of @p elems gives position, size and scale; the scale is multiplied by
- * (@p sx, @p sy), the size by that scale, and cOVStateHUD1P_calcElemPos places the element with its alignment and the reflect
+ * (@p sx, @p sy), the size by that scale, and cOVStateHUD1P::calcElemPos places the element with its alignment and the reflect
  * flags @p x. The element's layer byte (+0x22) goes to bits 5-9 of the current draw state's word +0x8. All four
  * vertices get @p col times 128 and q = 1; @p col is A, R, G, B (the tHUDDef colour order) and the vertex words are
  * R, G, B, A (the GS RGBAQ order), so col[0] goes to the last word.
@@ -1067,7 +1065,7 @@ extern "C" void cOVStateHUD1P_calcElemPos(void*, void*, void*, void*, void*, int
  * @param idx  which boost texture set (0-4) to draw
  * @param bar  the piece config (tBarConfig: scale of the piece heights, number of Mid Stacker pieces)
  * @param col  vertex colour, A, R, G, B (0..1)
- * @param x  reflect flags for cOVStateHUD1P_calcElemPos (bit 0 mirrors x about 640)
+ * @param x  reflect flags for cOVStateHUD1P::calcElemPos (bit 0 mirrors x about 640)
  * @param rect  optional output: x, y, width and height of the drawn (filled) area
  */
 extern "C" void cOVStateHUD1P_renderBoostPart(float fill, float sx, float sy, char* self, char* elems, signed char sel, int idx,
@@ -1080,9 +1078,9 @@ extern "C" void cOVStateHUD1P_renderBoostPart(float fill, float sx, float sy, ch
     t2Vector one;
     sHudSprite** sprites = (sHudSprite**)(self + (idx * 0xC + 0x4FC));
     char* hudDef = elems + sel * 36;
-    ((tHUDDef*)hudDef)->getPos(&a);
-    ((tHUDDef*)hudDef)->getSize(&size, 0);
-    ((tHUDDef*)hudDef)->getScale(&sc);
+    ((const tHUDDef*)hudDef)->getPos(a);
+    ((const tHUDDef*)hudDef)->getSize(size, 0);
+    ((const tHUDDef*)hudDef)->getScale(sc);
     sc.x *= sx;
     sc.y *= sy;
     size.x *= sc.x;
@@ -1090,8 +1088,7 @@ extern "C" void cOVStateHUD1P_renderBoostPart(float fill, float sx, float sy, ch
     sc.y *= bar->scale;
     one.x = 1.0f;
     one.y = 1.0f;
-    ((cOVStateHUD1P*)self)->calcElemPos(
-            (float*)&drawPos, (float*)&a, (float*)&size, (float*)&one, hudDef[0x20], hudDef[33], x);
+    ((cOVStateHUD1P*)self)->calcElemPos(drawPos, a, size, one, hudDef[0x20], hudDef[33], x);
     int* w = (int*)&GrMan->m_pCurrentDrawState->m_bitGroups[2];
     *w = (*w & ~0x3E0) | ((hudDef[34] << 5) & 0x3E0);
     sHudVertex vtx[4];
@@ -1247,7 +1244,7 @@ INCLUDE_ASM("fe/all_in_one_fe", cOVStateHUD1P_renderWipeoutMeter);
 
 
 
-// An ARGB colour as the element colour getter tHUDDef::getColour writes it and cOVStateHUD1P_renderBitmap takes it
+// An ARGB colour as the element colour getter tHUDDef::getColour writes it and cOVStateHUD1P::renderBitmap takes it
 // (the alpha comes first; the fades scale it).
 struct sColour {
     float a, r, g, b;
@@ -1296,8 +1293,6 @@ cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface_
 
 void tHUDDef_getColour(void*, void*) __asm__("getColour__C7tHUDDefR5tARGB");
 
-extern "C" void drawTextPictLine(void*, void*, void*, void*, int, int);
-
 struct sPlayerHud_D9A0 {
     char pad[0x48];
     int rider;              // 0x48
@@ -1321,12 +1316,12 @@ extern sColour kWipeoutRecoverFillColour;
  * gives position, scale and colour for drawTextPictLine, which draws the text-and-picture line at +0x6AC (mapping 0) or
  * the one at +0x7F8 (otherwise); cOVStateHUD1P::onCreateScreen builds both from "RECOVER = @square".
  *
- * The meter is element 54 (+0x798): its size times its scale times @p scale, placed by cOVStateHUD1P_calcElemPos with the element's
+ * The meter is element 54 (+0x798): its size times its scale times @p scale, placed by cOVStateHUD1P::calcElemPos with the element's
  * alignment and @p idx as the reflect flags, on the element's layer (bits 5-9 of the draw state word +0x8). The
  * vertices are white with alpha @p alpha * 128. From left to right: the button icon icons[18] (mapping 0) or icons[19]
  * (both "square NML"), 20 by 20 scaled and centred vertically; a gap of 3 (scaled); the "Wipeout Bar Cap" icons[16], 9
  * * bar->scale wide (scaled); when bar->count > 0 the "Wipeout Bar Mid" icons[17] stretched over the rest of the width
- * less two caps; and the cap again with its u mirrored. When @p fill > 0 an untextured quad (cOVStateHUD1P_renderQuad) in
+ * less two caps; and the cap again with its u mirrored. When @p fill > 0 an untextured quad (cOVStateHUD1P::renderQuad) in
  * kWipeoutRecoverFillColour, its alpha times @p alpha, one layer above the bar, fills (bar width - 2 * inset) * @p fill, the inset
  * being 3 (scaled; the function-static t2Vector cOVStateHUD1P_renderWipeoutMeter_fillInset, set once under the guard
  * cOVStateHUD1P_renderWipeoutMeter_initFlag).
@@ -1335,7 +1330,7 @@ extern sColour kWipeoutRecoverFillColour;
  * @param alpha  opacity multiplier for the whole meter
  * @param elems  the HUD element table (0x24-byte tHUDDef records)
  * @param bar  the bar config (tBarConfig: cap scale, middle-piece count)
- * @param idx  reflect flags for cOVStateHUD1P_calcElemPos, and also the panel (0 or 1) whose rider's controller mapping is read
+ * @param idx  reflect flags for cOVStateHUD1P::calcElemPos, and also the panel (0 or 1) whose rider's controller mapping is read
  * @param icon  nonzero to draw the RECOVER help line
  * @param scale  x / y scale multiplier for the meter element
  */
@@ -1346,35 +1341,33 @@ extern "C" void cOVStateHUD1P_renderWipeoutMeter(float fill, float alpha, cOVSta
             1))->getControllerMapping(self->mRiderInfo[idx].rider);
     t2Vector elemPos;
     t2Vector sc;
-    sVtxPos colourOrSize;     // icon colour first, then reused for the bar size
-    t2Vector pos;
-    t2Vector drawPos;
-    t2Vector scratchVec;
     if (icon != 0) {
+        tARGB colour;
         char* ie = elems + 0x7BC;
-        ((tHUDDef*)ie)->getPos(&elemPos);
-        ((tHUDDef*)ie)->getScale(&sc);
-        tHUDDef_getColour(ie, &colourOrSize);
+        ((const tHUDDef*)ie)->getPos(elemPos);
+        ((const tHUDDef*)ie)->getScale(sc);
+        ((const tHUDDef*)ie)->getColour(colour);
         if (alt == 0) {
-            pos = elemPos;
-            drawTextPictLine(&self->mTextRecoverHelp, &pos, &sc, &colourOrSize, elems[2012], elems[2013]);
+            drawTextPictLine(&self->mTextRecoverHelp, elemPos, sc, colour, elems[2012], elems[2013]);
         } else {
-            pos = elemPos;
-            drawTextPictLine(&self->mTextRecoverHelpAlt, &pos, &sc, &colourOrSize, elems[2012], elems[2013]);
+            drawTextPictLine(&self->mTextRecoverHelpAlt, elemPos, sc, colour, elems[2012],
+                             elems[2013]);
         }
     }
+    t2Vector size;
+    t2Vector drawPos;
+    t2Vector scratchVec;
     char* meterDef = elems + 0x798;
-    ((tHUDDef*)meterDef)->getPos(&elemPos);
-    ((tHUDDef*)meterDef)->getSize(&colourOrSize, 0);
-    ((tHUDDef*)meterDef)->getScale(&sc);
+    ((const tHUDDef*)meterDef)->getPos(elemPos);
+    ((const tHUDDef*)meterDef)->getSize(size, 0);
+    ((const tHUDDef*)meterDef)->getScale(sc);
     sc.x *= scale[0];
     sc.y *= scale[1];
-    colourOrSize.x *= sc.x;
-    colourOrSize.y *= sc.y;
+    size.x *= sc.x;
+    size.y *= sc.y;
     scratchVec.x = 1.0f;
     scratchVec.y = 1.0f;
-    self->calcElemPos((float*)&drawPos, (float*)&elemPos, (float*)&colourOrSize, (float*)&scratchVec, elems[1976],
-                      elems[1977], idx);
+    self->calcElemPos(drawPos, elemPos, size, scratchVec, elems[1976], elems[1977], idx);
     int* w = (int*)&GrMan->m_pCurrentDrawState->m_bitGroups[2];
     *w = (*w & ~0x3E0) | ((elems[1978] << 5) & 0x3E0);
     sHudVertex vtx[4];
@@ -1393,7 +1386,7 @@ extern "C" void cOVStateHUD1P_renderWipeoutMeter(float fill, float alpha, cOVSta
         scratchVec.y = sc.y * 20.0f;
         t2Vector iconPos;
         iconPos.x = drawPos.x;
-        iconPos.y = drawPos.y + (colourOrSize.y - scratchVec.y) * 0.5f;
+        iconPos.y = drawPos.y + (size.y - scratchVec.y) * 0.5f;
         setTex_D9A0(pieceSprite);
         setUV(vtx, pieceSprite);
         vtx[0].pos = sVtxPos(iconPos.x, iconPos.y, 0.0f, 1.0f);
@@ -1404,7 +1397,7 @@ extern "C" void cOVStateHUD1P_renderWipeoutMeter(float fill, float alpha, cOVSta
     }
     float iconSpan = scratchVec.x + sc.x * 3.0f;
     drawPos.x += iconSpan;
-    colourOrSize.x -= iconSpan;
+    size.x -= iconSpan;
     scratchVec = drawPos;
     float segW = sc.x * (bar->scale * 9.0f);
     {
@@ -1413,20 +1406,20 @@ extern "C" void cOVStateHUD1P_renderWipeoutMeter(float fill, float alpha, cOVSta
         setUV(vtx, pieceSprite);
         vtx[0].pos = sVtxPos(drawPos.x, drawPos.y, 0.0f, 1.0f);
         vtx[1].pos = sVtxPos(drawPos.x + segW, drawPos.y, 0.0f, 1.0f);
-        vtx[2].pos = sVtxPos(drawPos.x, drawPos.y + colourOrSize.y, 0.0f, 1.0f);
-        vtx[3].pos = sVtxPos(drawPos.x + segW, drawPos.y + colourOrSize.y, 0.0f, 1.0f);
+        vtx[2].pos = sVtxPos(drawPos.x, drawPos.y + size.y, 0.0f, 1.0f);
+        vtx[3].pos = sVtxPos(drawPos.x + segW, drawPos.y + size.y, 0.0f, 1.0f);
         drawQuad_D9A0(verts);
         drawPos.x += segW;
     }
     if (bar->count > 0) {
         sHudSprite* pieceSprite = ((sHudRoot_D9A0*)self)->sprites[17];
         setTex_D9A0(pieceSprite);
-        float midW = colourOrSize.x - (segW + segW);
+        float midW = size.x - (segW + segW);
         setUV(vtx, pieceSprite);
         vtx[0].pos = sVtxPos(drawPos.x, drawPos.y, 0.0f, 1.0f);
         vtx[1].pos = sVtxPos(drawPos.x + midW, drawPos.y, 0.0f, 1.0f);
-        vtx[2].pos = sVtxPos(drawPos.x, drawPos.y + colourOrSize.y, 0.0f, 1.0f);
-        vtx[3].pos = sVtxPos(drawPos.x + midW, drawPos.y + colourOrSize.y, 0.0f, 1.0f);
+        vtx[2].pos = sVtxPos(drawPos.x, drawPos.y + size.y, 0.0f, 1.0f);
+        vtx[3].pos = sVtxPos(drawPos.x + midW, drawPos.y + size.y, 0.0f, 1.0f);
         drawQuad_D9A0(verts);
         drawPos.x += midW;
     }
@@ -1436,8 +1429,8 @@ extern "C" void cOVStateHUD1P_renderWipeoutMeter(float fill, float alpha, cOVSta
         setUVFlip(vtx, pieceSprite);
         vtx[0].pos = sVtxPos(drawPos.x, drawPos.y, 0.0f, 1.0f);
         vtx[1].pos = sVtxPos(drawPos.x + segW, drawPos.y, 0.0f, 1.0f);
-        vtx[2].pos = sVtxPos(drawPos.x, drawPos.y + colourOrSize.y, 0.0f, 1.0f);
-        vtx[3].pos = sVtxPos(drawPos.x + segW, drawPos.y + colourOrSize.y, 0.0f, 1.0f);
+        vtx[2].pos = sVtxPos(drawPos.x, drawPos.y + size.y, 0.0f, 1.0f);
+        vtx[3].pos = sVtxPos(drawPos.x + segW, drawPos.y + size.y, 0.0f, 1.0f);
         drawQuad_D9A0(verts);
         drawPos.x += segW;
     }
@@ -1453,8 +1446,8 @@ extern "C" void cOVStateHUD1P_renderWipeoutMeter(float fill, float alpha, cOVSta
         fillInset.x = cOVStateHUD1P_renderWipeoutMeter_fillInset.x * sc.x;
         fillInset.y = cOVStateHUD1P_renderWipeoutMeter_fillInset.y * sc.y;
         t2Vector fs;
-        fs.x = (colourOrSize.x - (fillInset.x + fillInset.x)) * fill;
-        fs.y = colourOrSize.y - (fillInset.y + fillInset.y);
+        fs.x = (size.x - (fillInset.x + fillInset.x)) * fill;
+        fs.y = size.y - (fillInset.y + fillInset.y);
         sColour col = kWipeoutRecoverFillColour;
         col.a *= alpha;
         scratchVec.x += fillInset.x;
@@ -1464,7 +1457,7 @@ extern "C" void cOVStateHUD1P_renderWipeoutMeter(float fill, float alpha, cOVSta
         t2Vector one;
         one.x = 1.0f;
         one.y = 1.0f;
-        self->renderQuad((float*)&scratchVec, (float*)&fs, (float*)&one, (float*)&col);
+        self->renderQuad(scratchVec, fs, one, *(tARGB*)&col);
     }
 }
 #endif
@@ -1479,11 +1472,6 @@ INCLUDE_ASM("fe/all_in_one_fe", renderRank__13cOVStateHUD1PPcPii);
 // 71
 // draws a vertex list).
 
-// Four floats, 4-byte aligned (not a t4Vector, which is 16-aligned): the 4-float slots some callers give the element
-// position / scale getters.
-struct sFloat4 {
-    float x, y, z, w;
-};
 
 
 
@@ -1494,7 +1482,7 @@ struct sFloat4 {
 
 
 
-extern "C" void cOVStateHUD1P_renderBitmap(void*, int, void*, void*, void*, void*);
+extern "C" void renderBitmap__13cOVStateHUD1PP15cTextureElementRC8t2VectorN22RC5tARGB(void*, int, void*, void*, void*, void*);
 
 extern "C" void cOVStateHUD1P_renderGlow_E1B0(char* self, sColour* colp, t2Vector* pos, t2Vector* size,
                                    float t, float sx, float sy, float amin, float amax) __asm__("cOVStateHUD1P_renderGlow");
@@ -1506,7 +1494,7 @@ extern "C" void cOVStateHUD1P_renderGlow_E1B0(char* self, sColour* colp, t2Vecto
  * The rider is AI->Riders[aiIndex] (SSXApp->Game->AI; aiIndex from @p rider) and its place is cRider::RaceRanking (0-based;
  * the ranking pass writes it). Element 24 of @p obj (+0x360) gives position and scale and cOVStateHUD1P::rankHUDDefs,
  * a 9-entry tHUDDef table, the rest: entry [place] the digit (size fallback: the digit texture w444[place],
- * "nm1w".."nm6w"), entry 6 the suffix, entry 7 the slash, entry 8 the total. cOVStateHUD1P_calcElemPos places the
+ * "nm1w".."nm6w"), entry 6 the suffix, entry 7 the slash, entry 8 the total. cOVStateHUD1P::calcElemPos places the
  * digit-plus-suffix box with element 24's alignment and @p x, on element 24's layer. Under the suffix it draws the
  * slash (w444[10], "slash") in entry 7's colour and then w444[n - 1], n being
  * cBENewRaceInterface_newRace.iNumberRiders, in entry 8's colour. Then it draws
@@ -1521,14 +1509,14 @@ extern "C" void cOVStateHUD1P_renderGlow_E1B0(char* self, sColour* colp, t2Vecto
  * @param obj  the HUD element table (0x24-byte tHUDDef records)
  * @param rider  the HUD panel (sRiderPanel in ovstatehud; On Tour tHUDRiderInfo): aiIndex at +0, animation frames at
  *               +0x48 / +0x4C
- * @param x  reflect flags for cOVStateHUD1P_calcElemPos
+ * @param x  reflect flags for cOVStateHUD1P::calcElemPos
  */
 void cOVStateHUD1P::renderRank(char* obj, int* rider, int x)
 {
     t2Vector scale;
     sColour col;
     t2Vector sc;
-    sFloat4 elemPos;
+    t2Vector elemPos;
     t2Vector size1;
     t2Vector size2;
     t2Vector dim;
@@ -1554,32 +1542,32 @@ void cOVStateHUD1P::renderRank(char* obj, int* rider, int x)
     }
     tHUDDef_getScale(obj + 0x360, &sc);
     int* tex = (int*)(&mpNumWhite[0]);
-    tHUDDef_getPos(obj + 0x360, &elemPos);
-    tHUDDef_getSize(cOVStateHUD1P::rankHUDDefs + 0xD8, &size1, 0);
+    getPos__C7tHUDDefR8t2Vector(obj + 0x360, &elemPos);
+    getSize__C7tHUDDefR8t2VectorP15cTextureElement(cOVStateHUD1P::rankHUDDefs + 0xD8, &size1, 0);
     size1.x *= sc.x;
     size1.y *= sc.y;
     int off = panelRider->RaceRanking << 2;
-    tHUDDef_getSize(cOVStateHUD1P::rankHUDDefs + panelRider->RaceRanking * 36, &size2, *(int*)((char*)tex + off));
+    getSize__C7tHUDDefR8t2VectorP15cTextureElement(cOVStateHUD1P::rankHUDDefs + panelRider->RaceRanking * 36, &size2, *(int*)((char*)tex + off));
     size2.x *= sc.x;
     size2.y *= sc.y;
     dim.x = size2.x + size1.x;
     dim.y = size2.y;
-    calcElemPos((float*)&drawPos, (float*)&elemPos, (float*)&dim, (float*)&scale, obj[0x380], obj[897], x);
+    calcElemPos(drawPos, elemPos, dim, scale, obj[0x380], obj[897], x);
     drawPos.x += size2.x;
     drawPos.y += size1.y;
     int* w = (int*)(&GrMan->m_pCurrentDrawState->m_bitGroups[2]);
     *w = (*w & ~0x3E0) | ((obj[898] << 5) & 0x3E0);
     tHUDDef_getColour(cOVStateHUD1P::rankHUDDefs + 0xFC, &totalColour);
-    tHUDDef_getSize(cOVStateHUD1P::rankHUDDefs + 0xFC, &size3, 0);
+    getSize__C7tHUDDefR8t2VectorP15cTextureElement(cOVStateHUD1P::rankHUDDefs + 0xFC, &size3, 0);
     size3.x *= sc.x;
     size3.y *= sc.y;
-    cOVStateHUD1P_renderBitmap(((char*)this), (int)mpNumSlash, &drawPos, &size3, &scale, &totalColour);
+    renderBitmap__13cOVStateHUD1PP15cTextureElementRC8t2VectorN22RC5tARGB(((char*)this), (int)mpNumSlash, &drawPos, &size3, &scale, &totalColour);
     drawPos.x += size3.x;
     tHUDDef_getColour(cOVStateHUD1P::rankHUDDefs + 0x120, &totalColour);
-    tHUDDef_getSize(cOVStateHUD1P::rankHUDDefs + 0x120, &size3, 0);
+    getSize__C7tHUDDefR8t2VectorP15cTextureElement(cOVStateHUD1P::rankHUDDefs + 0x120, &size3, 0);
     cBE::getBE()->getInterface(0);
     int off3 = (cBENewRaceInterface_newRace.iNumberRiders - 1) << 2;
-    cOVStateHUD1P_renderBitmap(((char*)this), *(int*)((char*)tex + off3), &drawPos, &size3, &sc, &totalColour);
+    renderBitmap__13cOVStateHUD1PP15cTextureElementRC8t2VectorN22RC5tARGB(((char*)this), *(int*)((char*)tex + off3), &drawPos, &size3, &sc, &totalColour);
     if (k != 1.0f) {
         size2.x *= k;
         size2.y *= k;
@@ -1588,16 +1576,16 @@ void cOVStateHUD1P::renderRank(char* obj, int* rider, int x)
         dim.x *= k;
         dim.y *= k;
     }
-    calcElemPos((float*)&drawPos, (float*)&elemPos, (float*)&dim, (float*)&scale, obj[0x380], obj[897], x);
+    calcElemPos(drawPos, elemPos, dim, scale, obj[0x380], obj[897], x);
     w = (int*)(&GrMan->m_pCurrentDrawState->m_bitGroups[2]);
     *w = (*w & ~0x3E0) | ((obj[898] << 5) & 0x3E0);
     int off4 = panelRider->RaceRanking << 2;
-    cOVStateHUD1P_renderBitmap(((char*)this), *(int*)((char*)tex + off4), &drawPos, &size2, &scale, &col);
+    renderBitmap__13cOVStateHUD1PP15cTextureElementRC8t2VectorN22RC5tARGB(((char*)this), *(int*)((char*)tex + off4), &drawPos, &size2, &scale, &col);
     signed char n = panelRider->RaceRanking < 4 ? panelRider->RaceRanking : 3;
     suffixPos = drawPos;
     int tx = (int)mpNumOrdinal[n];
     suffixPos.x += size2.x;
-    cOVStateHUD1P_renderBitmap(((char*)this), tx, &suffixPos, &size1, &scale, &col);
+    renderBitmap__13cOVStateHUD1PP15cTextureElementRC8t2VectorN22RC5tARGB(((char*)this), tx, &suffixPos, &size1, &scale, &col);
     if (((float*)rider)[19] >= 0.0f) {
         w = (int*)(&GrMan->m_pCurrentDrawState->m_bitGroups[2]);
         *w = (*w & ~0x3E0) | (((obj[898] - 1) << 5) & 0x3E0);
@@ -1614,65 +1602,10 @@ void cOVStateHUD1P::renderRank(char* obj, int* rider, int x)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_fe", cOVStateHUD1P_calcElemPosX);
-#ifdef SKIP_ASM
-/**
- * Returns an element's left edge from its x position, width and scale, its horizontal alignment and the reflect flags.
- *
- * With reflect bit 0 the position is mirrored about x = 640 and the alignment negated, unless bit 1 is also set (then
- * the alignment is kept). Alignment 0 centres the element (@p x - @p y * @p z / 2), a positive one right-aligns it
- * (@p x - @p y * @p z), a negative one leaves @p x as the left edge. cOVStateHUD1P_calcElemPos uses it for x, and
- * cOVStateHUD1P_onRender2D calls it directly.
- *
- * @param hudState  the HUD state (this); not read
- * @param align  horizontal alignment (the element's alignX; On Tour pivotX)
- * @param flags  reflect flags: bit 0 mirrors, bit 1 keeps the alignment when mirroring
- * @param x  the element's x position
- * @param y  the element's width
- * @param z  the element's x scale
- * @return the left edge
- */
-float cOVStateHUD1P::calcElemPosX(int hudState, int align, int flags, float x, float y, float z) {
-    int effAlign = align;
-    if (flags & 1) {
-        x = 640.0f - x;
-        effAlign = (flags & 2) ? align : -effAlign;
-    }
-    if (effAlign == 0) {
-        x -= z * y * 0.5f;
-    } else if (effAlign > 0) {
-        x -= z * y;
-    }
-    return x;
-}
-#endif
+HEADER_INCLUDE_ASM("fe/all_in_one_fe", calcElemPosX__C13cOVStateHUD1Pfffii);
 
 //100%
-INCLUDE_ASM("fe/all_in_one_fe", calcElemPosY__13cOVStateHUD1Piifff);
-#ifdef SKIP_ASM
-/**
- * Returns an element's top edge from its y position, height and scale and its vertical alignment.
- *
- * Alignment 0 centres the element (@p pos - @p width * @p scale / 2), a positive one bottom-aligns it (@p pos
- * - @p width * @p scale), a negative one leaves @p pos as the top edge. Unlike cOVStateHUD1P_calcElemPosX there is no reflection.
- * cOVStateHUD1P_calcElemPos uses it for y, and cOVStateHUD1P_onRender2D calls it directly.
- *
- * @param hudState  the HUD state (this); not read
- * @param mode  vertical alignment (the element's alignY; On Tour pivotY)
- * @param pos  the element's y position
- * @param width  the element's height, despite the name
- * @param scale  the element's y scale
- * @return the top edge
- */
-float cOVStateHUD1P::calcElemPosY(int hudState, int mode, float pos, float width, float scale) {
-    if (mode == 0) {
-        pos -= scale * width * 0.5f;
-    } else if (mode > 0) {
-        pos -= scale * width;
-    }
-    return pos;
-}
-#endif
+HEADER_INCLUDE_ASM("fe/all_in_one_fe", calcElemPosY__C13cOVStateHUD1Pfffi);
 
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVStateHUD1P_renderGlow);
@@ -1842,7 +1775,6 @@ extern "C" void cOVStateHUD1P_renderGlowStrip(cOVStateHUD1P* self, sColour* col,
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVStateHUD1P_renderUberChar);
 #ifdef SKIP_ASM
-struct V2_ED48 { float x, y; };
 struct Ent_ED48 { signed char a, b, c, d; };
 struct Tab_ED48 { Ent_ED48 e[9]; } __attribute__((aligned(4)));
 struct Str_ED48 { char c[2]; };
@@ -1851,13 +1783,13 @@ extern Str_ED48 str_star_c[];
 
 // Inline copy of cOVStateHUD1P_renderGlow's body (the original helper was inlined here): colour/position/size by pointer, copied
 // locally.
-static inline void draw_ED48(char* vvself, const Col_E7E0* colp, const V2_ED48* posp, const V2_ED48* sizep,
+static inline void draw_ED48(char* vvself, const Col_E7E0* colp, const t2Vector* posp, const t2Vector* sizep,
                              float t, float sx, float sy, float amin, float amax) {
     cOVStateHUD1P* vself = (cOVStateHUD1P*)vvself;
     cOVStateHUD1P* self = (cOVStateHUD1P*)vself;
     Col_E7E0 col = *colp;
-    V2_ED48 pos = *posp;
-    V2_ED48 size = *sizep;
+    t2Vector pos = *posp;
+    t2Vector size = *sizep;
     float dw, dh;
     float range = amax - amin;
     col.r = col.r * (amin + (t > 1.0f ? range * (2.0f - t) : range * t));
@@ -1889,7 +1821,7 @@ static inline void draw_ED48(char* vvself, const Col_E7E0* colp, const V2_ED48* 
  * The letter is character @p idx of "UBERSUPER" (cOVStateHUD1P::uberLetters) as a one-character string. Its element in
  * @p elems is 30 + 2 * @p idx, or with nonzero @p mode entry @p idx of D_0046ED40 (36, 34, 32, 30, 46, 44, 42, 40, 38:
  * each word's slots reversed, so the mirrored layout still reads left to right); the background is the next element.
- * cOVStateHUD1P_calcElemPos places the letter with @p scale, the element's alignment and @p mode as the reflect flags.
+ * cOVStateHUD1P::calcElemPos places the letter with @p scale, the element's alignment and @p mode as the reflect flags.
  * Then @p scale becomes scale * element size / 18 and sets the HUD font's (+0x42C) Scale for cFont::text; the Scale is
  * restored to BaseScale afterwards. The letter colour is (0.4, 1, 1, 1) (alpha 0.4), or the element's colour when @p
  * kind is 2; the layer is the element's layer byte plus @p layer.
@@ -1902,7 +1834,7 @@ static inline void draw_ED48(char* vvself, const Col_E7E0* colp, const V2_ED48* 
  *
  * @param elems  the HUD element table (0x24-byte tHUDDef records), passed as an int
  * @param rider  the HUD panel (sRiderPanel in ovstatehud; On Tour tHUDRiderInfo) whose glow fields are used
- * @param mode  reflect flags for cOVStateHUD1P_calcElemPos; nonzero also selects the mirrored element order
+ * @param mode  reflect flags for cOVStateHUD1P::calcElemPos; nonzero also selects the mirrored element order
  * @param idx  which letter of UBERSUPER, 0-8
  * @param scale  the letter's x / y scale; overwritten in place with the font scale
  * @param sc2  x / y scale for the background
@@ -1911,13 +1843,14 @@ static inline void draw_ED48(char* vvself, const Col_E7E0* colp, const V2_ED48* 
  * @param layer  added to the elements' layer bytes
  */
 // PORT: elems is a pointer passed as int
-extern "C" void cOVStateHUD1P_renderUberChar(cOVStateHUD1P* self, int elems, tHUDRiderInfo* rider, int mode, int idx, float* scale, V2_ED48* sc2, int kind, int layer) {
-    V2_ED48 one;
+extern "C" void cOVStateHUD1P_renderUberChar(cOVStateHUD1P* self, int elems, tHUDRiderInfo* rider, int mode, int idx,
+                                             float* scale, t2Vector* sc2, int kind, int layer) {
+    t2Vector one;
     Tab_ED48 tab;
     Str_ED48 str;
-    V2_ED48 elemPos;
-    V2_ED48 size;
-    V2_ED48 drawPos;
+    t2Vector elemPos;
+    t2Vector size;
+    t2Vector drawPos;
     Col_E7E0 col;
     signed char defIndex;
     one.x = 1.0f;
@@ -1939,9 +1872,9 @@ extern "C" void cOVStateHUD1P_renderUberChar(cOVStateHUD1P* self, int elems, tHU
     }
     str.c[0] = cOVStateHUD1P::uberLetters[idx];
     char* letterDef = (char*)(defIndex * 0x24 + elems);
-    ((tHUDDef*)letterDef)->getPos(&elemPos);
-    ((tHUDDef*)letterDef)->getSize(&size, 0);
-    self->calcElemPos((float*)&drawPos, (float*)&elemPos, (float*)&size, scale, letterDef[0x20], letterDef[33], mode);
+    ((const tHUDDef*)letterDef)->getPos(elemPos);
+    ((const tHUDDef*)letterDef)->getSize(size, 0);
+    self->calcElemPos(drawPos, elemPos, size, *(t2Vector*)scale, letterDef[0x20], letterDef[33], mode);
     scale[0] = scale[0] * (1.0f / 18.0f) * size.x;
     scale[1] = scale[1] * (1.0f / 18.0f) * size.y;
     int* w = (int*)(&GrMan->m_pCurrentDrawState->m_bitGroups[2]);
@@ -1956,17 +1889,17 @@ extern "C" void cOVStateHUD1P_renderUberChar(cOVStateHUD1P* self, int elems, tHU
     hudFont2->Scale.y = hudFont2->BaseScale.y * one.y;
     if (kind != cOVStateHUD1P::keUberCharState_Unlit) {
         char* bkgdDef = (char*)(elems + (defIndex + 1) * 0x24);
-        ((tHUDDef*)bkgdDef)->getPos(&elemPos);
-        ((tHUDDef*)bkgdDef)->getSize(&size, 0);
+        ((const tHUDDef*)bkgdDef)->getPos(elemPos);
+        ((const tHUDDef*)bkgdDef)->getSize(size, 0);
         size.x *= sc2->x;
         size.y *= sc2->y;
-        self->calcElemPos((float*)&drawPos, (float*)&elemPos, (float*)&size, (float*)&one, letterDef[0x20],
+        self->calcElemPos(drawPos, elemPos, size, one, letterDef[0x20],
                           letterDef[33], mode);
         ((tHUDDef*)bkgdDef)->getColour(*(tARGB*)cp);
         *(Col_E7E0*)&self->mpHUDFont->Color[0] = col;
         w = (int*)(&GrMan->m_pCurrentDrawState->m_bitGroups[2]);
         *w = (*w & ~0x3E0) | (((bkgdDef[34] + layer) << 5) & 0x3E0);
-        cOVStateHUD1P_renderBitmap(((char*)self), (int)self->mpGenTexElem[0], &drawPos, &size, &one, cp);
+        renderBitmap__13cOVStateHUD1PP15cTextureElementRC8t2VectorN22RC5tARGB(((char*)self), (int)self->mpGenTexElem[0], &drawPos, &size, &one, cp);
         if (kind == cOVStateHUD1P::keUberCharState_UberLocked && rider->uberGlowFrame >= 0.0f) {
             int under = layer - 1;
             w = (int*)(&GrMan->m_pCurrentDrawState->m_bitGroups[2]);
@@ -1986,14 +1919,14 @@ INCLUDE_ASM("fe/all_in_one_fe", renderTrickLevel__13cOVStateHUD1PPciiP8t2VectorT
  *
  * Nothing is drawn for @p n <= 0. Element 16 of @p obj (+0x240) gives position, scale and the star size (fallback: the
  * "ptstar" texture icons[3], +0x4A0); @p scale, when not null, multiplies the scale. Without @p pos the row (n stars
- * with gaps of 2) is placed by cOVStateHUD1P_calcElemPos with the element's alignment and @p x; with @p pos the row is centred on
+ * with gaps of 2) is placed by cOVStateHUD1P::calcElemPos with the element's alignment and @p x; with @p pos the row is centred on
  * *pos and @p x is not used. The stars use the element's layer and colour cols[n - 1] of local copies of kTrickColourLevel1,
  * kTrickColourLevel2, kTrickColourLevel3, kTrickColourLevel4 and kTrickColourLevel5, its alpha times @p alpha. There is no clamp: @p n above 5 would
  * read past the five colours.
  *
  * @param obj  the HUD element table (0x24-byte tHUDDef records)
  * @param n  the trick level: number of stars, 1-5
- * @param x  reflect flags for cOVStateHUD1P_calcElemPos
+ * @param x  reflect flags for cOVStateHUD1P::calcElemPos
  * @param pos  optional centre of the row; null uses the element's placement
  * @param scale  optional x / y scale multiplier
  * @param alpha  opacity multiplier
@@ -2002,7 +1935,7 @@ void cOVStateHUD1P::renderTrickLevel(char* obj, int n, int x, t2Vector* pos, t2V
 {
     if (n > 0) {
         tARGB cols[5] = { kTrickColourLevel1, kTrickColourLevel2, kTrickColourLevel3, kTrickColourLevel4, kTrickColourLevel5 };
-        tARGB elemPos;
+        t2Vector elemPos;
         t2Vector starPos;
         t2Vector size;
         t2Vector sc;
@@ -2010,8 +1943,8 @@ void cOVStateHUD1P::renderTrickLevel(char* obj, int n, int x, t2Vector* pos, t2V
         tARGB col;
         float step;
         int i;
-        tHUDDef_getPos(obj + 0x240, &elemPos);
-        tHUDDef_getSize(obj + 0x240, &size, (int)mpGenTexElem[3]);
+        getPos__C7tHUDDefR8t2Vector(obj + 0x240, &elemPos);
+        getSize__C7tHUDDefR8t2VectorP15cTextureElement(obj + 0x240, &size, (int)mpGenTexElem[3]);
         tHUDDef_getScale(obj + 0x240, &sc);
         if (scale) {
             sc.x *= scale->x;
@@ -2020,7 +1953,7 @@ void cOVStateHUD1P::renderTrickLevel(char* obj, int n, int x, t2Vector* pos, t2V
         if (pos == 0) {
             dim.x = size.x * n + (n - 1) * 2.0f;
             dim.y = size.y;
-            calcElemPos((float*)&starPos, (float*)&elemPos, (float*)&dim, (float*)&sc, obj[608], obj[609], x);
+            calcElemPos(starPos, elemPos, dim, sc, obj[608], obj[609], x);
         } else {
             starPos = *pos;
             starPos.x -= (size.x * n + (n - 1) * 2.0f) * sc.x * 0.5f;
@@ -2032,7 +1965,7 @@ void cOVStateHUD1P::renderTrickLevel(char* obj, int n, int x, t2Vector* pos, t2V
         col = cols[n - 1];
         col.A *= alpha;
         for (i = 0; i < n; i++) {
-            cOVStateHUD1P_renderBitmap(((char*)this), (int)mpGenTexElem[3], &starPos, &size, &sc, &col);
+            renderBitmap__13cOVStateHUD1PP15cTextureElementRC8t2VectorN22RC5tARGB(((char*)this), (int)mpGenTexElem[3], &starPos, &size, &sc, &col);
             starPos.x += step;
         }
     }
@@ -2050,7 +1983,7 @@ extern int cGameModeMan_uiFinalScores[];
  *
  * The rider is AI->Riders[aiIndex] (SSXApp->Game->AI; aiIndex from @p rider). The banner is element 66 of @p elems with
  * the "fini" texture icons[8] (+0x4B4), or with @p flag element 27 with the "timeup" texture icons[2] (+0x49C): its
- * size (fallback: the texture's) times its scale, placed by cOVStateHUD1P_calcElemPos with the element's alignment and @p x, drawn
+ * size (fallback: the texture's) times its scale, placed by cOVStateHUD1P::calcElemPos with the element's alignment and @p x, drawn
  * in the element's colour on its layer. Only under "fini": the value is cGameModeMan_uiFinalScores[i] (the cGameModeMan score / time
  * table), i being the rider's AI index from its cBeing interface (+0x6C0, virtual getAIIndex). In game modes 0 and 5
  * (cBENewRaceInterface_newRace.cGameMode) it is a time in 1/60 s ticks, printed as "%02d:%02d:%02d" hours, minutes and
@@ -2060,14 +1993,14 @@ extern int cGameModeMan_uiFinalScores[];
  *
  * @param elems  the HUD element table (0x24-byte tHUDDef records), passed as an int
  * @param rider  the HUD panel (sRiderPanel in ovstatehud; On Tour tHUDRiderInfo): aiIndex at +0, f7C at +0x7C
- * @param x  reflect flags for cOVStateHUD1P_calcElemPos
+ * @param x  reflect flags for cOVStateHUD1P::calcElemPos
  * @param flag  nonzero: out of time, draw "timeup" and no value
  */
 void cOVStateHUD1P::renderFinishMessage(int elems, int* rider, int x, int flag)
 {
     t2Vector scale;
     t2Vector drawPos;
-    tARGB elemPos;
+    t2Vector elemPos;
     t2Vector size;
     t2Vector sc;
     tARGB spriteColour;
@@ -2083,16 +2016,16 @@ void cOVStateHUD1P::renderFinishMessage(int elems, int* rider, int x, int flag)
     char* msgDef = (char*)(idx * 0x24 + elems); // PORT: pointer passed as int
     scale.x = 1.0f;
     scale.y = 1.0f;
-    ((tHUDDef*)msgDef)->getPos(&elemPos);
-    tHUDDef_getSize(msgDef, &size, sz);
-    ((tHUDDef*)msgDef)->getScale(&sc);
+    ((const tHUDDef*)msgDef)->getPos(elemPos);
+    getSize__C7tHUDDefR8t2VectorP15cTextureElement(msgDef, &size, sz);
+    ((const tHUDDef*)msgDef)->getScale(sc);
     size.x *= sc.x;
     size.y *= sc.y;
-    calcElemPos((float*)&drawPos, (float*)&elemPos, (float*)&size, (float*)&scale, msgDef[0x20], msgDef[33], x);
+    calcElemPos(drawPos, elemPos, size, scale, msgDef[0x20], msgDef[33], x);
     ((tHUDDef*)msgDef)->getColour(spriteColour);
     int* w = (int*)(&GrMan->m_pCurrentDrawState->m_bitGroups[2]);
     *w = (*w & ~0x3E0) | ((msgDef[34] << 5) & 0x3E0);
-    cOVStateHUD1P_renderBitmap(((char*)this), sz, &drawPos, &size, &scale, &spriteColour);
+    renderBitmap__13cOVStateHUD1PP15cTextureElementRC8t2VectorN22RC5tARGB(((char*)this), sz, &drawPos, &size, &scale, &spriteColour);
     if (flag == 0) {
         cBE::getBE()->getInterface(0);
         signed char gameMode = cBENewRaceInterface_newRace.cGameMode;
@@ -2127,9 +2060,7 @@ void cOVStateHUD1P::renderFinishMessage(int elems, int* rider, int x, int flag)
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", renderCollectibles__13cOVStateHUD1PPcP6cRiderif);
 #ifdef SKIP_ASM
-struct V2_F9B0 { float x, y; };
-struct V4_F9B0 { float x, y, z, w; };
-extern V4_F9B0 kGetCollectibleCountChangeColour;
+extern tARGB kGetCollectibleCountChangeColour;
 
 /**
  * Draws the collectibles counter: the "collectibles_icon" texture and "collected/total" for the current location,
@@ -2138,7 +2069,7 @@ extern V4_F9B0 kGetCollectibleCountChangeColour;
  * Draws only while cSectionMan::isActive says the SectionMan's location (mBELocationID, +0x1BC) is loaded and active.
  * With @p animFrame < 0.44 the icon and the text scale by 1 + 0.2 * sin(4 pi k) * (1 - k^2), k being @p animFrame / 0.44 (sine table
  * cSinCosTable_gSinCosTable). Element 57 of @p obj (+0x804) gives position, size (fallback: the texture icons[5], +0x4A8) and scale;
- * cOVStateHUD1P_calcElemPos places the icon with the element's alignment and @p x, and it is drawn white at the element's size
+ * cOVStateHUD1P::calcElemPos places the icon with the element's alignment and @p x, and it is drawn white at the element's size
  * (times the pulse) on the element's layer; the element's scale applies to the text only. The text goes right of the
  * icon, centred on it vertically, in the HUD font (+0x42C), coloured kGetCollectibleCountChangeColour while @p
  * animFrame <= 0.44 and in the element's colour after. It prints "%d/%d" with
@@ -2148,17 +2079,17 @@ extern V4_F9B0 kGetCollectibleCountChangeColour;
  *
  * @param obj  the HUD element table (0x24-byte tHUDDef records)
  * @param rider  the rider (cRider; its cBeing interface at +0x6C0 gives the AI index)
- * @param x  reflect flags for cOVStateHUD1P_calcElemPos
+ * @param x  reflect flags for cOVStateHUD1P::calcElemPos
  * @param animFrame  the counter's animation time; below 0.44 it pulses
  */
 void cOVStateHUD1P::renderCollectibles(char* obj, cRider* rider, int x, float animFrame)
 {
-    V2_F9B0 scale;
-    V2_F9B0 drawPos;
-    V4_F9B0 elemPos;
-    V2_F9B0 size;
-    V2_F9B0 sc;
-    V4_F9B0 col;
+    t2Vector scale;
+    t2Vector drawPos;
+    t2Vector elemPos;
+    t2Vector size;
+    t2Vector sc;
+    tARGB col;
     char buf[64];
     char* sectionMan = (char*)SSXApp->Game->SectionMan;
     int id = *(int*)(sectionMan + 0x1BC);
@@ -2172,21 +2103,21 @@ void cOVStateHUD1P::renderCollectibles(char* obj, cRider* rider, int x, float an
             float pulsePhase = animFrame * 2.2729635f;
             pulseScale = cSinCosTable_gSinCosTable[(int)(pulsePhase * 12.566370964050293f * 81.4873275756836f) & 0x1FF] * 0.19996199011802673f * (1.0f - pulsePhase * pulsePhase) + 1.0f;
         }
-        tHUDDef_getPos(obj + 0x804, &elemPos);
-        tHUDDef_getSize(obj + 0x804, &size, (int)mpGenTexElem[5]);
+        getPos__C7tHUDDefR8t2Vector(obj + 0x804, &elemPos);
+        getSize__C7tHUDDefR8t2VectorP15cTextureElement(obj + 0x804, &size, (int)mpGenTexElem[5]);
         tHUDDef_getScale(obj + 0x804, &sc);
         size.x *= pulseScale;
         size.y *= pulseScale;
         sc.x *= pulseScale;
         sc.y *= pulseScale;
-        calcElemPos((float*)&drawPos, (float*)&elemPos, (float*)&size, (float*)&scale, obj[2084], obj[2085], x);
+        calcElemPos(drawPos, elemPos, size, scale, obj[2084], obj[2085], x);
         int* w = (int*)(&GrMan->m_pCurrentDrawState->m_bitGroups[2]);
         *w = (*w & ~0x3E0) | ((obj[2086] << 5) & 0x3E0);
-        col.x = 1.0f;
-        col.y = 1.0f;
-        col.z = 1.0f;
-        col.w = 1.0f;
-        cOVStateHUD1P_renderBitmap(((char*)this), (int)mpGenTexElem[5], &drawPos, &size, &scale, &col);
+        col.A = 1.0f;
+        col.R = 1.0f;
+        col.G = 1.0f;
+        col.B = 1.0f;
+        renderBitmap__13cOVStateHUD1PP15cTextureElementRC8t2VectorN22RC5tARGB(((char*)this), (int)mpGenTexElem[5], &drawPos, &size, &scale, &col);
         cFont* tx = mpHUDFont;
         drawPos.x += size.x;
         drawPos.y += (size.y - (float)tx->MaxCharHeight * tx->BaseScale.y * sc.y) * 0.5f;
@@ -2198,7 +2129,7 @@ void cOVStateHUD1P::renderCollectibles(char* obj, cRider* rider, int x, float an
         cFont* tx2 = mpHUDFont;
         tx2->Scale.x = tx2->BaseScale.x * sc.x;
         tx2->Scale.y = tx2->BaseScale.y * sc.y;
-        *(V4_F9B0*)&mpHUDFont->Color[0] = col;
+        mpHUDFont->Color = col;
         sprintf(buf, "%d/%d", iface->getCurrentCollectForSection(rider->getAIIndex(), id),
                 iface->getTotalCollectForSection(id));
         mpHUDFont->text(drawPos.x, drawPos.y, buf);
@@ -2253,7 +2184,7 @@ static inline float* scaleP() { return &cOVStateHUD1P_renderMissionIndicator_sca
  *
  * The mission is the HUD state's f18C (+0x18C in ovstatehud's sHUD1P; On Tour has mLastMissionID in that place, after
  * the time fields). Element 69 of @p obj (+0x9B4) gives position, size (fallback: "bigc", icons[14], +0x4CC) and
- * colour; cOVStateHUD1P_calcElemPos places it with its alignment and no reflection at scale (1, 1) (the function-static cOVStateHUD1P_renderMissionIndicator_scale
+ * colour; cOVStateHUD1P::calcElemPos places it with its alignment and no reflection at scale (1, 1) (the function-static cOVStateHUD1P_renderMissionIndicator_scale
  * / D_004A5B3C), on the element's layer. The circle "bigcCIRC" (icons[15], +0x4D0) is 34 by 34 (D_004A5B40 /
  * D_004A5B44) at offset (6, 6) (cOVStateHUD1P_renderMissionIndicator_circleOffset / D_004A5B34), one layer up, in kMissionStatusCompleteColour when
  * cBEMissionInterface::isMissionCompleted (back-end interface 10) says so, else in kMissionStatusIncompleteColour. The number is
@@ -2271,7 +2202,7 @@ extern "C" void cOVStateHUD1P_renderMissionIndicator(cOVStateHUD1P* self, char* 
     t2Vector circleCentre;
     t2Vector half;
     sColour col;
-    sFloat4 elemPos;
+    t2Vector elemPos;
     t2Vector size;
     t2Vector circlePos;
     if (cOVStateHUD1P_renderMissionIndicator_scaleInitFlag == 0) {
@@ -2290,13 +2221,13 @@ extern "C" void cOVStateHUD1P_renderMissionIndicator(cOVStateHUD1P* self, char* 
     circleCentre.x = cOVStateHUD1P_renderMissionIndicator_circleOffset + half.x;
     circleCentre.y = D_004A5B34 + half.y;
     int drawLayer = obj[0x9D6];
-    tHUDDef_getPos(obj + 0x9B4, &elemPos);
-    tHUDDef_getSize(obj + 0x9B4, &size, (int)self->mpGenTexElem[14]);
-    cOVStateHUD1P_calcElemPos(((char*)self), &half, &elemPos, &size, scaleP(), obj[0x9D4], obj[0x9D5], 0);
+    getPos__C7tHUDDefR8t2Vector(obj + 0x9B4, &elemPos);
+    getSize__C7tHUDDefR8t2VectorP15cTextureElement(obj + 0x9B4, &size, (int)self->mpGenTexElem[14]);
+    calcElemPos__13cOVStateHUD1PR8t2VectorRC8t2VectorN22iii(((char*)self), &half, &elemPos, &size, scaleP(), obj[0x9D4], obj[0x9D5], 0);
     tHUDDef_getColour(obj + 0x9B4, &col);
     int* w = (int*)(&GrMan->m_pCurrentDrawState->m_bitGroups[2]);
     *w = (*w & ~0x3E0) | ((drawLayer << 5) & 0x3E0);
-    cOVStateHUD1P_renderBitmap(((char*)self), (int)self->mpGenTexElem[14], &half, &size, scaleP(), &col);
+    renderBitmap__13cOVStateHUD1PP15cTextureElementRC8t2VectorN22RC5tARGB(((char*)self), (int)self->mpGenTexElem[14], &half, &size, scaleP(), &col);
     void* be = cBE_getInterface_Fv(cBE_getBE(), 10);
     if (isMissionCompleted__C19cBEMissionInterfaceUi(be, (int)self->mLastMissionID) == 0) {
         col = kMissionStatusIncompleteColour;
@@ -2307,7 +2238,7 @@ extern "C" void cOVStateHUD1P_renderMissionIndicator(cOVStateHUD1P* self, char* 
     circlePos.y = half.x + D_004A5B34;
     w = (int*)(&GrMan->m_pCurrentDrawState->m_bitGroups[2]);
     *w = (*w & ~0x3E0) | (((++drawLayer) << 5) & 0x3E0);
-    cOVStateHUD1P_renderBitmap(((char*)self), (int)self->mpGenTexElem[15], &circlePos, &D_004A5B40, scaleP(), &col);
+    renderBitmap__13cOVStateHUD1PP15cTextureElementRC8t2VectorN22RC5tARGB(((char*)self), (int)self->mpGenTexElem[15], &circlePos, &D_004A5B40, scaleP(), &col);
     float halfTextHeight = (float)self->mpHUDFont->MaxCharHeight * self->mpHUDFont->BaseScale[1] * 0.38805678486824036f;
     int n = getMissionIdx__C19cBEMissionInterfaceUi(be, (int)self->mLastMissionID);
     col = kMissionIDColour;
@@ -2340,7 +2271,7 @@ struct t4Matrix;
 
 struct tInstanceRecord;
 
-extern "C" void tHUDDef_getPos(void*, void*);
+extern "C" void getPos__C7tHUDDefR8t2Vector(void*, void*);
 
 void tHUDDef_getScale(void*, void*);
 
@@ -2367,7 +2298,7 @@ extern "C" float cFont_textExtent(void* self, const char* str, float* rect, int 
 extern "C" void text__5cFontffPCc(void*, float, float, char*);
 extern "C" void centertext__5cFontffPCc(void*, float, float, char*);
 extern "C" unsigned int strlen(const char*);
-void cOVStateHUD1P_calcElemPos_00C0(void*, t2Vector*, void*, t2Vector*, const t2Vector&, int, int, int) __asm__("cOVStateHUD1P_calcElemPos");
+void cOVStateHUD1P_calcElemPos_00C0(void*, t2Vector*, void*, t2Vector*, const t2Vector&, int, int, int) __asm__("calcElemPos__13cOVStateHUD1PR8t2VectorRC8t2VectorN22iii");
 
 static inline void ScaleV2_00C0(t2Vector& v, float s)
 {
@@ -2411,14 +2342,14 @@ static inline void TextSize_00C0(sFont_00C0* f, const char* str, float* rect, t2
  * all four components) times 0.036, in km/h; when the metric bit (bit 19) of cBEOptionInterface_mOption is clear it is
  * multiplied by 0.621 and the label is "MPH". Element 25 of @p obj (+0x384) gives position, scale and colour: the HUD
  * font (+0x42C) takes the colour and BaseScale times the scale, the label's extent (cFont_textExtent) is the size that
- * cOVStateHUD1P_calcElemPos places with the element's alignment and @p x, and the label is drawn there. The number ("%d" of speed +
+ * cOVStateHUD1P::calcElemPos places with the element's alignment and @p x, and the label is drawn there. The number ("%d" of speed +
  * 0.5) is drawn centred (cFont::centertext) over the label's middle, raised by half its line height plus 14, at 1.12 times
  * the element's scale for three or more digits and 1.36 times otherwise; the font Scale is then restored to BaseScale.
  * The result of the back-end interface 4 lookup is discarded.
  *
  * @param obj  the HUD element table (0x24-byte tHUDDef records)
  * @param rider  the rider (cRider; its cBeing interface at +0x6C0 gives the velocity)
- * @param x  reflect flags for cOVStateHUD1P_calcElemPos
+ * @param x  reflect flags for cOVStateHUD1P::calcElemPos
  */
 extern "C" void cOVStateHUD1P_renderSpeed(cOVStateHUD1P* self, char* obj, cRider* rider, int x)
 {
@@ -2442,7 +2373,7 @@ extern "C" void cOVStateHUD1P_renderSpeed(cOVStateHUD1P* self, char* obj, cRider
         units = mph;
     }
     char* speedDef = obj + 0x384;
-    tHUDDef_getPos(speedDef, &elemPos);
+    getPos__C7tHUDDefR8t2Vector(speedDef, &elemPos);
     tHUDDef_getScale(speedDef, &sc);
     tHUDDef_getColour(speedDef, &col);
     font_00C0(((char*)self))->colour = col;
@@ -2504,14 +2435,14 @@ void cOVStateHUD1P::func_002204A0(tHUDDef* defs, int slideX)
     float yScale = 1.0f / GrMan->GetTVDisplayFormat()->mfTVYScale;
     one.x = 1.0f;
     one.y = 1.0f;
-    defs[60].getPos(&elemPos);
-    defs[60].getScale(&scale);
+    defs[60].getPos(elemPos);
+    defs[60].getScale(scale);
     scale.y *= yScale;
     signed char align = defs[60].pivotX;
     signed char layer = defs[60].layer;
-    size = *(t2Vector*)mBigRadioBkgdSize;
+    size = mBigRadioBkgdSize;
     size.y *= yScale;
-    calcElemPos((float*)&pos, (float*)&elemPos, (float*)&size, (float*)&one, align, (signed char)defs[60].pivotY, 0);
+    calcElemPos(pos, elemPos, size, one, align, (signed char)defs[60].pivotY, 0);
     float frame = mBigRadioBkgdAnimFrame;
     if (frame < 1.0f) {
         float slide = 1.0f - frame;
@@ -2626,8 +2557,6 @@ void cOVStateHUD1P::func_002204A0(tHUDDef* defs, int slideX)
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVStateHUD1P_renderNISSkipMessage);
 #ifdef SKIP_ASM
-struct V2_0AD0 { float x, y; };
-struct V4_0AD0 { float x, y, z, w; };
 struct Big_0AD0 { unsigned int pad0 : 20; unsigned int mode : 2; unsigned int pad1 : 10; int rest[0xA1]; };
 extern Big_0AD0 cBEOptionInterface_mOption;
 
@@ -2646,34 +2575,30 @@ extern Big_0AD0 cBEOptionInterface_mOption;
  */
 void cOVStateHUD1P::renderNISSkipMessage(char* obj, float progress)
 {
-    V2_0AD0 pos;
-    V4_0AD0 scale;
+    t2Vector pos;
+    t2Vector scale;
     Big_0AD0 big;
-    V4_0AD0 colour;
-    t2Vector spriteScale;
-    V2_0AD0 drawPos;
-    void* elem = obj + 0xAD4;
-    ((tHUDDef*)elem)->getPos(&pos);
-    ((tHUDDef*)elem)->getScale(&scale);
+    tARGB colour;
+    const char* elem = obj + 0xAD4;
+    ((const tHUDDef*)elem)->getPos(pos);
+    ((const tHUDDef*)elem)->getScale(scale);
     cBE::getBE()->getInterface(4);
     big = cBEOptionInterface_mOption;
     if (ScriptEngine->mIsPlaying != 0 && big.mode != 2) {
         scale.y *= 0.75f;
         pos.y -= 60.0f;
     }
-    tHUDDef_getColour(obj + 0xAD4, &colour);
+    ((const tHUDDef*)(obj + 0xAD4))->getColour(colour);
     if (progress <= 0.5f) {
-        colour.x *= progress * 2.0f;
+        colour.A *= progress * 2.0f;
     } else {
-        colour.x *= (1.0f - progress) * 2.0f;
+        colour.A *= (1.0f - progress) * 2.0f;
     }
-    spriteScale.x = 2.0f;
-    spriteScale.y = 2.0f;
-    mSkipMessage.pFont->ShadowOffset = spriteScale;
+    t2Vector shadowOffset(2.0f, 2.0f);
+    mSkipMessage.pFont->setShadowOffset(shadowOffset);
     int* w = (int*)(&GrMan->m_pCurrentDrawState->m_bitGroups[2]);
     *w = (*w & ~0x3E0) | ((obj[2806] << 5) & 0x3E0);
-    drawPos = pos;
-    drawTextPictLine(&mSkipMessage, &drawPos, &scale, &colour, obj[2804], obj[2805]);
+    drawTextPictLine(&mSkipMessage, pos, scale, colour, obj[2804], obj[2805]);
 }
 #endif
 

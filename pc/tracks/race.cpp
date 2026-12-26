@@ -134,8 +134,6 @@ extern "C" void cRider_flagEventPathCheckpoint(cRider* self, int* checkpoint);  
 // path/basepath: the distance along @p path nearest @p pos (as aipath.cpp declares it)
 extern "C" float cPath_intersectPath1(void* path, void* pos, void* out, void* dist, void* hint, int flat);
 extern cWScriptMan* sRaceWScriptMan __asm__("cWScriptMan_TheWScriptMan");   // the class static TheWScriptMan
-extern tHUDDef D_004768B0[];    // the HUD's element tables: one view, split screen (cOVStateHUD1P::onRender2D)
-extern tHUDDef D_004773F0[];
 
 namespace {
 
@@ -2768,7 +2766,7 @@ extern "C" void PcTracksHudRender(struct cUIState* state)
     }
     if (!any)
         return;
-    tHUDDef* defs = game->ViewMan->m_uiNumView == 1 ? D_004768B0 : D_004773F0;
+    const tHUDDef* defs = game->ViewMan->m_uiNumView == 1 ? gHUD1P : gHUD2P;
     cGraphicsMan* gm = sTrkGrMan;
     sDrawState*& top = gm->m_pCurrentDrawState;
     top[1] = top[0];
@@ -2796,12 +2794,12 @@ extern "C" void PcTracksHudRender(struct cUIState* state)
             continue;
         }
         const float u = (float)age / (float)kLapTextTicks;
-        float scale[2] = {u * 0.6f + 0.4f, u * 0.6f + 0.4f};
+        const t2Vector scale(u * 0.6f + 0.4f, u * 0.6f + 0.4f);
         tARGB colour;
         defs[0x3A].getColour(colour);
         if (u > 0.6f)
             colour.A *= 1.0f - (u - 0.6f) * 1.6666666269302368f;
-        h->renderText(h->mpHUDFont, defs, 0x3A, t.text, k, scale, 0, &colour, 0, cOVStateHUD1P::kPivotFromDef,
+        h->renderText(h->mpHUDFont, defs, 0x3A, t.text, k, &scale, 0, &colour, 0, cOVStateHUD1P::kPivotFromDef,
                       cOVStateHUD1P::kPivotFromDef);
     }
     top--;

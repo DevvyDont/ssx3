@@ -31,41 +31,20 @@
 #include "fe/ovstatehud.h"
 #pragma clang diagnostic pop
 
-extern "C" float cFont_textExtent(void* self, const char* str, void* out, int n, float sx, float sy);
-extern "C" void cFont_text(void* self, float x, float y, const char* str) __asm__("text__5cFontffPCc");
 extern tARGB kTrickColourLevel1;
 extern tARGB kTrickColourLevel2;
 extern tARGB kTrickColourLevel3;
 extern tARGB kTrickColourLevel4;
 extern tARGB kTrickColourLevel5;
-extern "C" void tHUDDef_getPos(void*, void*);
-extern "C" void tHUDDef_getSize(void*, void*, int);
-void tHUDDef_getScale(void*, void*) __asm__("tHUDDef_getScale__FPvT0");
-extern "C" void cOVStateHUD1P_calcElemPos(void*, void*, void*, void*, void*, int, int, int);
-extern "C" void cOVStateHUD1P_renderBitmap(void*, int, void*, void*, void*, void*);
-extern const tHUDDef D_004768B0[];  // the 1P HUD's layout (onRender2D's pHUDDef with one view)
-extern const tHUDDef D_004773F0[];  // the 2P split screen's (player 2's elements mirrored: x -> 640 - x)
 
 namespace {
 
-/** The last flyout renderText1 drew: its key, flight and box centre (renderTrickLevel's stars join it). */
+/** The last flyout renderText drew: its key, flight and box centre (renderTrickLevel's stars join it). */
 struct sLastFlight {
     int mValid, mKey;
     float mBlend, mDx, mDy, mCx, mCy;
 };
 sLastFlight sLast;
-
-/** A tARGB from its four channels (ovstatehud.cpp's tARGBInit). */
-tARGB Argb(float a, float r, float g, float b)
-{
-    tARGB c;
-    c.A = a, c.R = r, c.G = g, c.B = b;
-    return c;
-}
-
-enum {
-    kHudDefs = 80               ///< entries in each layout table (0xB40 bytes apart)
-};
 
 /** |@p a - @p b| below a hundredth of a pixel. */
 int Near(float a, float b)
@@ -77,133 +56,108 @@ int Near(float a, float b)
 
 /**
  * Replaces the game's tHUDDef::getPos (fe/ovstatehud, 100% matched there): writes the element's layout position
- * (px, py as floats) into @p outPos, and notes the element as the one the HUD's next draws are placed from.
+ * (px, py as floats) into @p pos, and notes the element as the one the HUD's next draws are placed from.
  */
-void tHUDDef::getPos(void* outPos)
+void tHUDDef::getPos(t2Vector& pos) const
 {
-    short* in = (short*)this;
-    float* out = (float*)outPos;
-    out[0] = in[0];
-    out[1] = in[1];
+    pos.x = px;
+    pos.y = py;
     sGfxUiElement e;                    // host
-    e.mDef = this, e.mX = in[0], e.mIndex = -1, e.mSplit = 0;
-    if (this >= D_004768B0 && this < D_004768B0 + kHudDefs)
-        e.mIndex = (int)(this - D_004768B0);
-    else if (this >= D_004773F0 && this < D_004773F0 + kHudDefs)
-        e.mIndex = (int)(this - D_004773F0), e.mSplit = 1;
+    e.mDef = this, e.mX = px, e.mIndex = -1, e.mSplit = 0;
+    if (this >= gHUD1P && this < gHUD1P + kHUD_Num)
+        e.mIndex = (int)(this - gHUD1P);
+    else if (this >= gHUD2P && this < gHUD2P + kHUD_Num)
+        e.mIndex = (int)(this - gHUD2P), e.mSplit = 1;
     GfxUiHudElementSet(e);
 }
 
 /**
- * Replaces the game's cOVStateHUD1P::renderText1 (fe/ovstatehud, 100% matched there): the same drawing (text blended
- * between HUD elements @p idx1 and @p idx2 by @p blend: position, scale, colour), with its draws noted as a flyout's
- * (GfxUiMotionBegin: @p blend, the way from the start box to the end box).
+ * Replaces the game's cOVStateHUD1P::renderText between two elements (fe/ovstatehud, 100% matched there): the same
+ * drawing, with its draws noted as a flyout's (GfxUiMotionBegin: @p animFrame, the way from the start box to the end
+ * box).
  */
-void cOVStateHUD1P::renderText1(float blend, cFont* font, tHUDDef* defs, int idx1, int idx2, const char* str,
-                                int reflect, float* scaleMul, float* posOff, tARGB* color, float* rect, int align,
-                                int flags)
+void cOVStateHUD1P::renderText(cFont* pFont, const tHUDDef* pHUDDef, int hudElem0, int hudElem1, float animFrame,
+                               const char* pText, int reflect, const t2Vector* pScale, const t2Vector* pOffset,
+                               const tARGB* pColour, tRect* pRect, int pivotX, int pivotY)
 {
-    float scale[2];
-    float extent[4];
-    float pos1[4];
-    float esc1[2];
-    float pos2[4];
-    float esc2[2];
     sGfxUiElement caller = GfxUiHudElementGet();    // host: the element reads below are the flight's, not the caller's
-    float out1[2];
-    float out2[2];
-    float size1[2];
-    float size2[2];
-    float resEsc[2];
-    float resPos[2];
-    float dEsc[2];
-    scale[0] = 1.0f;
-    scale[1] = 1.0f;
-    font->Scale.x = font->BaseScale.x;
-    font->Scale.y = font->BaseScale.y;
-    cFont_textExtent(font, str, extent, 0, font->Scale.x, font->Scale.y);
-    tHUDDef* startDef = &defs[idx1];
-    startDef->getPos(pos1);
-    startDef->getScale(esc1);
-    if (scaleMul != 0) {
-        esc1[0] *= scaleMul[0];
-        esc1[1] *= scaleMul[1];
+    t2Vector one(1.0f, 1.0f);
+    tRect extent;
+    t2Vector pos0;
+    t2Vector scale0;
+    t2Vector pos1;
+    t2Vector scale1;
+    t2Vector outPos0;
+    t2Vector outPos1;
+    t2Vector size0;
+    t2Vector size1;
+    pFont->setScale(one);
+    pFont->textExtent(pText, &extent, false);
+    pHUDDef[hudElem0].getPos(pos0);
+    pHUDDef[hudElem0].getScale(scale0);
+    if (pScale != 0) {
+        scale0.x *= pScale->x;
+        scale0.y *= pScale->y;
     }
-    tHUDDef* endDef = &defs[idx2];
-    endDef->getPos(pos2);
-    endDef->getScale(esc2);
-    if (scaleMul != 0) {
-        esc2[0] *= scaleMul[0];
-        esc2[1] *= scaleMul[1];
+    pHUDDef[hudElem1].getPos(pos1);
+    pHUDDef[hudElem1].getScale(scale1);
+    if (pScale != 0) {
+        scale1.x *= pScale->x;
+        scale1.y *= pScale->y;
     }
-    size1[0] = extent[2] * esc1[0];
-    size1[1] = extent[3] * esc1[1];
-    size2[0] = extent[2] * esc2[0];
-    size2[1] = extent[3] * esc2[1];
-    int ax1 = (align == kPivotFromDef) ? (startDef->pivotX) : (signed char)align;
-    int ay1 = (flags == kPivotFromDef) ? (defs[idx1].pivotY) : (signed char)flags;
-    int ax2 = (align == kPivotFromDef) ? (defs[idx2].pivotX) : (signed char)align;
-    int ay2 = (flags == kPivotFromDef) ? (defs[idx2].pivotY) : (signed char)flags;
-    calcElemPos(out1, pos1, size1, scale, ax1, ay1, reflect);
-    calcElemPos(out2, pos2, size2, scale, ax2, ay2, reflect);
-    dEsc[0] = esc2[0] - esc1[0];
-    dEsc[1] = esc2[1] - esc1[1];
-    {
-        float dOut[2];
-        dOut[0] = out2[0] - out1[0];
-        dOut[1] = out2[1] - out1[1];
-        resPos[0] = dOut[0] * blend + out1[0];
-        resPos[1] = dOut[1] * blend + out1[1];
-        resEsc[0] = dEsc[0] * blend + esc1[0];
-        resEsc[1] = dEsc[1] * blend + esc1[1];
+    size0.x = extent.W * scale0.x;
+    size0.y = extent.H * scale0.y;
+    size1.x = extent.W * scale1.x;
+    size1.y = extent.H * scale1.y;
+    char pivotX0 = pivotX == kPivotFromDef ? pHUDDef[hudElem0].pivotX : pivotX;
+    char pivotY0 = pivotY == kPivotFromDef ? pHUDDef[hudElem0].pivotY : pivotY;
+    char pivotX1 = pivotX == kPivotFromDef ? pHUDDef[hudElem1].pivotX : pivotX;
+    char pivotY1 = pivotY == kPivotFromDef ? pHUDDef[hudElem1].pivotY : pivotY;
+    calcElemPos(outPos0, pos0, size0, one, pivotX0, pivotY0, reflect);
+    calcElemPos(outPos1, pos1, size1, one, pivotX1, pivotY1, reflect);
+    t2Vector scale = (scale1 - scale0) * animFrame + scale0;
+    t2Vector pos = (outPos1 - outPos0) * animFrame + outPos0;
+    if (pOffset != 0) {
+        pos.x += pOffset->x;
+        pos.y += pOffset->y;
     }
-    if (posOff != 0) {
-        resPos[0] = resPos[0] + posOff[0];
-        resPos[1] = resPos[1] + posOff[1];
+    if (pRect != 0) {
+        pRect->X = pos.x;
+        pRect->Y = pos.y;
+        pRect->W = extent.W * scale.x;
+        pRect->H = extent.H * scale.y;
     }
-    if (rect != 0) {
-        rect[0] = resPos[0];
-        rect[1] = resPos[1];
-        rect[2] = extent[2] * resEsc[0];
-        rect[3] = extent[3] * resEsc[1];
-    }
-    tARGB col;
-    if (color == 0) {
-        t4Vector startColour;
-        t4Vector endColour;
-        defs[idx1].getColour(startColour);
-        defs[idx2].getColour(endColour);
-        endColour.w = 0.0f;
-        t4Vector blendedColour = Vec4Add(Vec4Scale(Vec4Sub(endColour, startColour), blend), startColour);
-        col = Argb(blendedColour.w, blendedColour.x, blendedColour.y, blendedColour.z);
+    tARGB colour;
+    if (pColour == 0) {
+        t4Vector colour0;
+        t4Vector colour1;
+        pHUDDef[hudElem0].getColour(colour0);
+        pHUDDef[hudElem1].getColour(colour1);
+        colour1.w = 0.0f;
+        t4Vector blend = (colour1 - colour0) * animFrame + colour0;
+        colour = tARGB(blend.w, blend.x, blend.y, blend.z);
     } else {
-        col = *color;
-        col.A = col.A * (1.0f - blend);
+        colour = *pColour;
+        colour.A *= 1.0f - animFrame;
     }
-    sDrawState* rs = GrMan->m_pCurrentDrawState;
-    rs->m_bitGroups[2] = (((int)rs->m_bitGroups[2]) & ~0x3E0) | ((defs[26].layer << 5) & 0x3E0);
-    font->Color = col;
-    float baseScaleX = font->BaseScale.x;
-    float blendScaleX = resEsc[0];
-    float blendScaleY = resEsc[1];
-    float baseScaleY = font->BaseScale.y;
-    font->Scale.y = baseScaleY * blendScaleY;
-    font->Scale.x = baseScaleX * blendScaleX;
+    GrMan->SetDrawLayer((eGMDrawLayer)pHUDDef[kHUD_Time].layer);
+    pFont->setColor(colour);
+    pFont->setScale(scale);
     // the flight: the game's progress and the way from the start box to the end box (host)
-    sLast.mKey = GfxUiMotionBegin(-1, blend, out2[0] - out1[0], out2[1] - out1[1]);
-    sLast.mValid = 1, sLast.mBlend = blend, sLast.mDx = out2[0] - out1[0], sLast.mDy = out2[1] - out1[1];
-    float w = extent[2] * resEsc[0], h = extent[3] * resEsc[1];
-    sLast.mCx = resPos[0] + w * 0.5f, sLast.mCy = resPos[1] + h * 0.5f;
-    cFont_text(font, resPos[0], resPos[1], str);
+    const t2Vector way = outPos1 - outPos0;
+    sLast.mKey = GfxUiMotionBegin(-1, animFrame, way.x, way.y);
+    sLast.mValid = 1, sLast.mBlend = animFrame, sLast.mDx = way.x, sLast.mDy = way.y;
+    float w = extent.W * scale.x, h = extent.H * scale.y;
+    sLast.mCx = pos.x + w * 0.5f, sLast.mCy = pos.y + h * 0.5f;
+    pFont->text(pos.x, pos.y, pText);
     GfxUiMotionEnd();
     GfxUiHudElementSet(caller);
-    font->Scale.x = font->BaseScale.x * scale[0];
-    font->Scale.y = font->BaseScale.y * scale[1];
+    pFont->setScale(one);
 }
 
 /**
  * Replaces the game's cOVStateHUD1P::renderTrickLevel (fe/all_in_one_fe, 100% matched there): the same row of @p n
- * trick-level stars. Centred on the last renderText1 flyout's text (the HUD passes that box's centre as @p pos), the
+ * trick-level stars. Centred on the last flyout's text (the HUD passes that box's centre as @p pos), the
  * stars fly with it (its flight's key).
  */
 void cOVStateHUD1P::renderTrickLevel(char* obj, int n, int x, t2Vector* pos, t2Vector* scale, float alpha)
@@ -211,7 +165,8 @@ void cOVStateHUD1P::renderTrickLevel(char* obj, int n, int x, t2Vector* pos, t2V
     if (n > 0) {
         tARGB cols[5] = { kTrickColourLevel1, kTrickColourLevel2, kTrickColourLevel3, kTrickColourLevel4,
                           kTrickColourLevel5 };
-        tARGB elemPos;
+        t2Vector elemPos;
+        const tHUDDef& def = ((const tHUDDef*)obj)[16];
         t2Vector starPos;
         t2Vector size;
         t2Vector sc;
@@ -219,9 +174,9 @@ void cOVStateHUD1P::renderTrickLevel(char* obj, int n, int x, t2Vector* pos, t2V
         tARGB col;
         float step;
         int i;
-        tHUDDef_getPos(obj + 0x240, &elemPos);
-        tHUDDef_getSize(obj + 0x240, &size, (int)mpGenTexElem[3]);
-        tHUDDef_getScale(obj + 0x240, &sc);
+        def.getPos(elemPos);
+        def.getSize(size, mpGenTexElem[3]);
+        def.getScale(sc);
         if (scale) {
             sc.x *= scale->x;
             sc.y *= scale->y;
@@ -229,14 +184,13 @@ void cOVStateHUD1P::renderTrickLevel(char* obj, int n, int x, t2Vector* pos, t2V
         if (pos == 0) {
             dim.x = size.x * n + (n - 1) * 2.0f;
             dim.y = size.y;
-            cOVStateHUD1P_calcElemPos(((char*)this), &starPos, &elemPos, &dim, &sc, obj[608], obj[609], x);
+            calcElemPos(starPos, elemPos, dim, sc, def.pivotX, def.pivotY, x);
         } else {
             starPos = *pos;
             starPos.x -= (size.x * n + (n - 1) * 2.0f) * sc.x * 0.5f;
             starPos.y -= size.y * sc.y * 0.5f;
         }
-        int* w = (int*)(&GrMan->m_pCurrentDrawState->m_bitGroups[2]);
-        *w = (*w & ~0x3E0) | ((obj[610] << 5) & 0x3E0);
+        GrMan->SetDrawLayer((eGMDrawLayer)def.layer);
         step = (size.x + 2.0f) * sc.x;
         col = cols[n - 1];
         col.A *= alpha;
@@ -244,7 +198,7 @@ void cOVStateHUD1P::renderTrickLevel(char* obj, int n, int x, t2Vector* pos, t2V
         if (flying)
             GfxUiMotionBegin(sLast.mKey, sLast.mBlend, sLast.mDx, sLast.mDy);
         for (i = 0; i < n; i++) {
-            cOVStateHUD1P_renderBitmap(((char*)this), (int)mpGenTexElem[3], &starPos, &size, &sc, &col);
+            renderBitmap(mpGenTexElem[3], starPos, size, sc, col);
             starPos.x += step;
         }
         if (flying)

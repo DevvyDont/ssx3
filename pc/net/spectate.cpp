@@ -147,8 +147,6 @@ extern "C" void PcNetDrawBlackUnderHud(float alpha);     // pc/net/prerace.cpp (
 extern "C" void PcNetDrawFillUnderHud(float alpha, float r, float g, float b);  // pc/net/prerace.cpp (round RM1)
 extern "C" int cGameViewMan_isStreamReady(void* viewMan) __asm__("isStreamReady__12cGameViewMan");
 extern "C" unsigned long long HostMonotonicNs(void);     // host/plat/eekernel.c
-extern "C" void makeTextPictLineAscii(tTextPictLine* self, char* str, cFont* font, const t2Vector& scale);
-extern "C" void drawTextPictLine(tTextPictLine* self, float* pos, float* scale, tARGB* color, int alignX, int alignY);
 void GfxWorldMarkBegin(const void* key, const float anchor[3], const float toLayout[4][4]);   // host/gfx/gfxdraw.h
 void GfxWorldMarkEnd();
 extern "C" void PcViewTraceInit(void);                  // pc/net/viewtrace.cpp (round SR, tests)
@@ -159,8 +157,6 @@ extern "C" int cRenderToggles_m_DisableHUD;             // the debug menu's HUD 
 extern cGraphicsMan* sSpecGrMan __asm__("GrMan");
 extern sDrawState sSpecDefaultDrawState __asm__("sDrawState_s_defaultDrawState");
 extern t4Matrix sSpecIdentity __asm__("t4mat_Identity");
-extern tHUDDef D_004768B0[];    // the HUD's element table, one view (cOVStateHUD1P::onRender2D)
-extern t2Vector sSpecSkipScale __asm__("D_004A4F58");  // the skip prompt's line scale (cOVStateHUD1P::onCreateScreen)
 
 namespace {
 
@@ -724,7 +720,7 @@ void Text(cOVStateHUD1P* h, const char* a, float x, float y, float scale, const 
           int layer)
 {
     tHUDDef def[1];
-    def[0] = D_004768B0[kElem];
+    def[0] = gHUD1P[kElem];
     def[0].px = (short)x;                      // the element's own place: its edge in the native 2D layout
     def[0].py = (short)y;
     if (layer >= 0)
@@ -737,15 +733,15 @@ void Text(cOVStateHUD1P* h, const char* a, float x, float y, float scale, const 
     colour.G = rgb[1] / 255.0f;
     colour.B = rgb[2] / 255.0f;
     colour.A *= alpha;
-    float sc[2] = {scale, scale}, at[2] = {x - (float)def[0].px, y - (float)def[0].py};
-    float size[2], time[2];
+    const t2Vector sc(scale, scale), at(x - (float)def[0].px, y - (float)def[0].py);
+    t2Vector size, time;
     def[0].getScale(size);
-    D_004768B0[kTimeElem].getScale(time);
+    gHUD1P[kTimeElem].getScale(time);
     cFont* font = h->mpHUDFont;
     const t2Vector was = font->ShadowOffset;
-    font->ShadowOffset.x = was.x * (time[0] > 0.0f ? size[0] * scale / time[0] : scale);
-    font->ShadowOffset.y = was.y * (time[1] > 0.0f ? size[1] * scale / time[1] : scale);
-    h->renderText2(font, def, 0, w, 0, sc, at, &colour, 0, 0, 1);
+    font->ShadowOffset.x = was.x * (time.x > 0.0f ? size.x * scale / time.x : scale);
+    font->ShadowOffset.y = was.y * (time.y > 0.0f ? size.y * scale / time.y : scale);
+    h->renderText(font, def, 0, w, 0, &sc, &at, &colour, 0, 0, 1);
     font->ShadowOffset = was;
 }
 
@@ -765,9 +761,9 @@ void Buttons(cOVStateHUD1P* h, float x, float y)
         return;
     tTextPictLine line;
     char text[] = "@l2 / @r1";
-    makeTextPictLineAscii(&line, text, font, sSpecSkipScale);
-    tHUDDef* e = &D_004768B0[kSkipElem];
-    float scale[2], pos[2] = {x, y};
+    makeTextPictLineAscii(&line, text, font, kSkipTextScaleBase);
+    const tHUDDef* e = &gHUD1P[kSkipElem];
+    t2Vector scale;
     e->getScale(scale);
     tARGB colour;
     e->getColour(colour);
@@ -776,7 +772,7 @@ void Buttons(cOVStateHUD1P* h, float x, float y)
     font->ShadowOffset.y = 2.0f;
     sDrawState* ds = sSpecGrMan->m_pCurrentDrawState;
     ds->m_bitGroups[2] = (ds->m_bitGroups[2] & ~0x3E0u) | (((unsigned)e->layer << 5) & 0x3E0u);
-    drawTextPictLine(&line, pos, scale, &colour, 0, 0);
+    drawTextPictLine(&line, t2Vector(x, y), scale, colour, 0, 0);
     font->ShadowOffset = was;
 }
 
