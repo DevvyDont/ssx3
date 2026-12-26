@@ -25,6 +25,7 @@
 #include "fe/screenpopup.h"
 #include "ui/uiinput.h"
 #include "ui/uistate.h"
+#include "online/onlineevent.h"
 #include "online/lobbyman.h"
 #include "fe/festatenet.h"
 #include "online/setupman.h"
@@ -35,15 +36,6 @@
 //100%
 INCLUDE_ASM("fe/festateruleselect", __18cFEStateRuleSelectP9cUIEngine);
 #ifdef SKIP_ASM
-/**
- * Constructs the custom race rules state (allocated as "cFEStateRuleSelect", 156 bytes).
- *
- * Runs cUIState's constructor (cUIState_cUIState) with @p engine, stores cFEStateRuleSelect_vtbl, clears +0x48 (On Tour
- * mpGameEventMapping), sets mUserNum to 0 and mCtrlBits to user 0's controller bits (cFECustom::getPlayerCtrlMask on
- * the engine's front end) and mHashName to 20. It lives in the rider-bio unit.
- *
- * @param engine  the UI engine
- */
 cFEStateRuleSelect::cFEStateRuleSelect(cUIEngine* engine) : cFEState(engine)
 {
     mpGameEventMapping = 0;
@@ -56,233 +48,201 @@ cFEStateRuleSelect::cFEStateRuleSelect(cUIEngine* engine) : cFEState(engine)
 //100%
 INCLUDE_ASM("fe/festateruleselect", setupMenu__18cFEStateRuleSelectSc);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-struct cUIScreen;
-struct cUIText;
-extern "C" unsigned char addEntryByStringID__10cUIListBoxUiPv(void* box, int id, int idx);
-// The entry data is unsigned here: the negative time steps are passed as 0xFFFFFFFD etc.
-extern "C" unsigned char cUIListBox_addEntryByAsciiString(void* box, const char* str, unsigned int data);
-extern "C" int getBEData__18cFEStateRuleSelecti(cFEStateRuleSelect* self, int rule);
-extern "C" void updateMenuColor__18cFEStateRuleSelect(cFEStateRuleSelect* self);
-extern char str_0b[];
-extern char str_0t[];
+// Found by peak3project (github.com/peak3project/ssx3).
+extern "C" void MEM_fill(void* dst, int c, int n);
 
-struct sStr3_1388 { char c[3]; };
-
-
-static inline cUIThing* find_1388(cFEStateRuleSelect* self, char* name)
+static inline cUIThing* findWidget(cUIState* state, char* name)
 {
-    return self->mpScreen->getObjectByHashName(GetHashValue32(name));
+    return state->mpScreen->getObjectByHashName(GetHashValue32(name));
 }
 
-/**
- * Fills the 11 visible rule rows (name text and option list box) from the rule list, starting at a scroll
- * offset.
- *
- * Each rule's kind picks its options: off/on, no/yes, off or 90-60%, +10s to -10s, 0-5, or skill levels 1-3;
- * the
- * list box selects the rule's current setting (cFEStateRuleSelect::getBEData) and rule 0 has none. Plays the "normal"
- * or "greyedout" frame for the selected row, then updates the row colours.
- *
- * @param self_  the rule select state
- * @param first  first rule shown (On Tour MenuOffset)
- */
-// Fills the 11 rule rows (name text plus the option list box) starting at the given scroll row.
+// Fills the rows (list box "0b" to "ab", text "0t" to "at") with the rules from `first` on. The time and count rows
+// pass 0 or a number as the data of each choice, updateBE's value.
 void cFEStateRuleSelect::setupMenu(signed char first)
 {
-    cFEStateRuleSelect* self = this;
     signed char i = 0;
-    sStr3_1388 name;
-    sStr3_1388 label;
-    char* lp = label.c;
-    name = *(sStr3_1388*)str_0b;
-    label = *(sStr3_1388*)str_0t;
-    for (; i < 11; i++) {
-        cUIThing* lb = find_1388(self, name.c);
-        cUIText* txt = (cUIText*)find_1388(self, lp);
-        if (lb != 0 && txt != 0) {
+    char boxName[] = "0b";
+    char textName[] = "0t";
+    char* text0 = textName;             // (through a pointer: retail keeps its address in a register)
+    for (; i < kNumRows; i++) {
+        cUIListBox* box = (cUIListBox*)findWidget(this, boxName);
+        cUIText* text = (cUIText*)findWidget(this, text0);
+        if (box != 0 && text != 0) {
             signed char row = i + first;
-            if (row >= self->mcArraySize)
-                break;
-            int rule = ((signed char*)self->mpGameEventMapping)[row];
-            int kind = cFEStateRuleSelect::ruleKindTable[rule];
-            txt->setUnicodeStringByID(GetHashValue32(cFEStateRuleSelect::ruleTextIDs[rule]));
-            ((cUIListBox*)lb)->deleteAllEntries();
-            lb->mMiscData = rule;
-            switch (kind) {
-            case 0:
-                break;
-            case 1:
-                ((cUIListBox*)lb)->addEntryByStringID(GetHashValue32("kT_CMNOff"), 0);
-                addEntryByStringID__10cUIListBoxUiPv(lb, GetHashValue32("kT_CMNOn"), 1);
-                break;
-            case 2:
-                ((cUIListBox*)lb)->addEntryByStringID(GetHashValue32("kT_CMNONo"), 0);
-                addEntryByStringID__10cUIListBoxUiPv(lb, GetHashValue32("kT_CMNYes"), 1);
-                break;
-            case 3:
-                ((cUIListBox*)lb)->addEntryByStringID(GetHashValue32("kT_CMNOff"), 0);
-                ((cUIListBox*)lb)->addEntryByAsciiString("90%", 90);
-                ((cUIListBox*)lb)->addEntryByAsciiString("80%", 80);
-                ((cUIListBox*)lb)->addEntryByAsciiString("70%", 70);
-                ((cUIListBox*)lb)->addEntryByAsciiString("60%", 60);
-                break;
-            case 4:
-                ((cUIListBox*)lb)->addEntryByAsciiString("10s", 10);
-                ((cUIListBox*)lb)->addEntryByAsciiString("5s", 5);
-                ((cUIListBox*)lb)->addEntryByAsciiString("3s", 3);
-                ((cUIListBox*)lb)->addEntryByStringID(GetHashValue32("kT_CMNOff"), 0);
-                cUIListBox_addEntryByAsciiString(lb, "-3s", -3);
-                cUIListBox_addEntryByAsciiString(lb, "-5s", -5);
-                cUIListBox_addEntryByAsciiString(lb, "-10s", -10);
-                break;
-            case 5:
-                ((cUIListBox*)lb)->addEntryByAsciiString("0", 0);
-                ((cUIListBox*)lb)->addEntryByAsciiString("1", 0);
-                ((cUIListBox*)lb)->addEntryByAsciiString("2", 0);
-                ((cUIListBox*)lb)->addEntryByAsciiString("3", 0);
-                ((cUIListBox*)lb)->addEntryByAsciiString("4", 0);
-                ((cUIListBox*)lb)->addEntryByAsciiString("5", 0);
-                break;
-            case 6:
-                ((cUIListBox*)lb)->addEntryByStringID(GetHashValue32("kT_CMNSkillLevel1"), 0);
-                ((cUIListBox*)lb)->addEntryByStringID(GetHashValue32("kT_CMNSkillLevel2"), 0);
-                ((cUIListBox*)lb)->addEntryByStringID(GetHashValue32("kT_CMNSkillLevel3"), 0);
+            if (row >= mcArraySize) {
                 break;
             }
-            if (rule != 0) {
-                unsigned char out;
-                ((cUIListBox*)lb)->getEntryByData(self->getBEData(rule), &out);
-                ((cUIListBox*)lb)->setCurrentEntryByIndex(out);
+            int rule = mpGameEventMapping[row];
+            int kind = ruleKindTable[rule];
+            text->setUnicodeStringByID(GetHashValue32(ruleTextIDs[rule]));
+            box->deleteAllEntries();
+            box->mMiscData = rule;
+            switch (kind) {
+            case kKind_None:
+                break;
+            case kKind_OffOn:
+                box->addEntryByStringID(GetHashValue32("kT_CMNOff"), 0);
+                box->addEntryByStringID(GetHashValue32("kT_CMNOn"), (void*)1);
+                break;
+            case kKind_NoYes:
+                box->addEntryByStringID(GetHashValue32("kT_CMNONo"), 0);
+                box->addEntryByStringID(GetHashValue32("kT_CMNYes"), (void*)1);
+                break;
+            case kKind_Percent:
+                box->addEntryByStringID(GetHashValue32("kT_CMNOff"), 0);
+                box->addEntryByAsciiString("90%", 90);
+                box->addEntryByAsciiString("80%", 80);
+                box->addEntryByAsciiString("70%", 70);
+                box->addEntryByAsciiString("60%", 60);
+                break;
+            case kKind_Seconds:
+                box->addEntryByAsciiString("10s", 10);
+                box->addEntryByAsciiString("5s", 5);
+                box->addEntryByAsciiString("3s", 3);
+                box->addEntryByStringID(GetHashValue32("kT_CMNOff"), 0);
+                box->addEntryByAsciiString("-3s", -3);
+                box->addEntryByAsciiString("-5s", -5);
+                box->addEntryByAsciiString("-10s", -10);
+                break;
+            case kKind_Count:
+                box->addEntryByAsciiString("0", 0);
+                box->addEntryByAsciiString("1", 0);
+                box->addEntryByAsciiString("2", 0);
+                box->addEntryByAsciiString("3", 0);
+                box->addEntryByAsciiString("4", 0);
+                box->addEntryByAsciiString("5", 0);
+                break;
+            case kKind_SkillLevel:
+                box->addEntryByStringID(GetHashValue32("kT_CMNSkillLevel1"), 0);
+                box->addEntryByStringID(GetHashValue32("kT_CMNSkillLevel2"), 0);
+                box->addEntryByStringID(GetHashValue32("kT_CMNSkillLevel3"), 0);
+                break;
+            }
+            if (rule != kRule_None) {
+                unsigned char index;
+                box->getEntryByData(getBEData(rule), &index);
+                box->setCurrentEntryByIndex(index);
             } else {
-                lb->setVisible(0);
+                box->setVisible(0);
             }
         }
         if (i < 9) {
-            name.c[0]++;
-            label.c[0]++;
+            boxName[0]++;
+            textName[0]++;
         } else {
-            label.c[0] = name.c[0] = i + 88;
+            textName[0] = boxName[0] = i + 'a' - 9;
         }
     }
-    unsigned int sel = 0xFF;
-    char* menu = (char*)find_1388(self, "Menu");
-    if (menu != 0)
-        sel = *(unsigned char*)(menu + 0x95);
-    char frame[32];
-    if (((signed char*)self->mpGameEventMapping)[sel] == 0) {
-        cUIThing* arrowLeft = find_1388(self, "arrw_left");
-        cUIThing* arrowRight = find_1388(self, "arrw_right");
-        if (arrowLeft) arrowLeft->setVisible(0);
-        if (arrowRight) arrowRight->setVisible(0);
-        __builtin_memcpy(frame, "normal", 7);
-    } else {
-        __builtin_memcpy(frame, "greyedout", 10);
+    unsigned int current = cUIMenu::kNoItem;
+    cUIMenu* menu = (cUIMenu*)findWidget(this, "Menu");
+    if (menu != 0) {
+        current = menu->mScrollItemCurrent;
     }
-    int frameIndex = self->mpScreen->getFrameByLabel(GetHashValue32(frame));
-    if (frameIndex != cUIScreen::kNoFrame)
-        self->mpScreen->playFrame(frameIndex, 1);
-    self->updateMenuColor();
+    char label[32];
+    if (mpGameEventMapping[current] == kRule_None) {
+        cUIThing* arrowLeft = findWidget(this, "arrw_left");
+        cUIThing* arrowRight = findWidget(this, "arrw_right");
+        if (arrowLeft) {
+            arrowLeft->setVisible(0);
+        }
+        if (arrowRight) {
+            arrowRight->setVisible(0);
+        }
+        __builtin_memcpy(label, "normal", 7);
+    } else {
+        __builtin_memcpy(label, "greyedout", 10);
+    }
+    int frame = mpScreen->getFrameByLabel(GetHashValue32(label));
+    if (frame != cUIScreen::kNoFrame) {
+        mpScreen->playFrame(frame, 1);
+    }
+    updateMenuColor();
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/festateruleselect", onCreateScreen__18cFEStateRuleSelect);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-struct cUIText;
-extern "C" void setScrollableMenu__7cUIMenuUc(void* menu, int count);
-extern "C" void MEM_fill(void* dst, int c, int n);
-struct sStr3_19188 { char c[3]; };
-struct sStr2_19188 { char c[2]; };
-// PORT: the local name templates "0b" and "0" are splat-named sdata literals; copied from the symbols.
-extern char str_0[];
+// Found by peak3project (github.com/peak3project/ssx3).
+extern char str_0[];                    // "0"
+extern char str_0b[];                   // "0b"
+extern char str_0t[];                   // "0t"
 
-static inline void* find_19188(cFEStateRuleSelect* state, char* name)
-{
-    return state->mpScreen->getObjectByHashName(GetHashValue32(name));
-}
-
-/**
- * Builds the custom rules screen ("11my_rules"): picks the rule list for the game event and fills the rows.
- *
- * The list and its length (8-11 rules) depend on the new-race game event (newRace.cGameEvent). Clears the
- * per-rule disable counters and the rule settings (cBERules_mRules), makes the menu scrollable, shows rule 0's
- * help
- * and hides the rows past the list.
- */
-// Builds the rule select screen: picks the rule list for the current mode and fills the 11 rule rows.
+// The names are copied from retail's strings: from literals g++ copies them by halfwords, or too early.
 void cFEStateRuleSelect::onCreateScreen()
 {
     cUIEngine* engine = mpEngine;
     cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("11my_rules"), 0);
     mpScreen = screen;
-    if (screen != 0)
+    if (screen != 0) {
         screen->playFrame(0, 0);
+    }
     mpGameEventMapping = 0;
     int count = 0;
-    cBE::getBE()->getInterface(0);
+    cBE::getBE()->getInterface(kInt_Newrace);
     switch (cBENewRaceInterface_newRace.cGameEvent) {
     case kGAMEEVENT_RACE:
-        mpGameEventMapping = cFEStateRuleSelect::raceRuleList;
+        mpGameEventMapping = raceRuleList;
         count = 11;
         break;
     case kGAMEEVENT_SLOPESTYLE:
-        mpGameEventMapping = cFEStateRuleSelect::slopestyleRuleList;
+        mpGameEventMapping = slopestyleRuleList;
         count = 10;
         break;
     case kGAMEEVENT_BIGAIR:
-        mpGameEventMapping = cFEStateRuleSelect::bigAirRuleList;
+        mpGameEventMapping = bigAirRuleList;
         count = 8;
         break;
     case kGAMEEVENT_SUPERPIPE:
-        mpGameEventMapping = cFEStateRuleSelect::superpipeRuleList;
+        mpGameEventMapping = superpipeRuleList;
         count = 8;
         break;
     case kGAMEEVENT_RIVALTIME:
-        mpGameEventMapping = cFEStateRuleSelect::rivalTimeRuleList;
+        mpGameEventMapping = rivalTimeRuleList;
         count = 11;
         break;
     case kGAMEEVENT_RIVALPOINTS:
-        mpGameEventMapping = cFEStateRuleSelect::rivalPointsRuleList;
+        mpGameEventMapping = rivalPointsRuleList;
         count = 8;
         break;
     }
-    sStr3_19188 name;
-    sStr2_19188 label;
-    char* lp = label.c;
-    int n = 14;
-    char* disableCounter = &mcRuleConflictRefTable[14];
-    for (; n >= 0; n--)
-        *disableCounter-- = 0;
+    char boxName[3];
+    char rowName[2];
+    char* row0 = rowName;
+    int j = kNum_Rules - 1;
+    char* conflicts = &mcRuleConflictRefTable[kNum_Rules - 1];
+    for (; j >= 0; j--) {
+        *conflicts-- = 0;
+    }
     mcArraySize = count;
     MEM_fill(&cBERules_mRules, 0, sizeof(cBERules_mRules));
     setupMenu(0);
-    cUIThing* menu = (cUIThing*)find_19188(this, "Menu");
+    cUIMenu* menu = (cUIMenu*)findWidget(this, "Menu");
     if (menu != 0) {
         menu->mAttr.mWrap = true;
-        setScrollableMenu__7cUIMenuUc(menu, count);
-        ((cUIMenu*)menu)->setSelectedByIndex(0);
-        cUIText* help = (cUIText*)find_19188(this, "rule help");
+        menu->setScrollableMenu(count);
+        menu->setSelectedByIndex(0);
+        cUIText* help = (cUIText*)findWidget(this, "rule help");
         int rule = mpGameEventMapping[0];
-        if (help != 0)
-            help->setUnicodeStringByID(GetHashValue32(cFEStateRuleSelect::ruleHelpTextIDs[rule]));
+        if (help != 0) {
+            help->setUnicodeStringByID(GetHashValue32(ruleHelpTextIDs[rule]));
+        }
     }
-    name = *(sStr3_19188*)str_0b;
-    label = *(sStr2_19188*)str_0;
-    for (signed char i = 0; i < 11; i++) {
-        cUIThing* rowListBox = (cUIThing*)find_19188(this, name.c);
-        rowListBox->mAttr.mOrientation = cUIThing::kORIENTATION_HORIZONTAL;
-        cUIThing* rowItem = (cUIThing*)find_19188(this, lp);
+    __builtin_memcpy(boxName, str_0b, 3);
+    __builtin_memcpy(rowName, str_0, 2);
+    for (signed char i = 0; i < kNumRows; i++) {
+        cUIThing* box = findWidget(this, boxName);
+        box->mAttr.mOrientation = cUIThing::kORIENTATION_HORIZONTAL;
+        cUIThing* row = findWidget(this, row0);
         if (i >= count) {
-            rowItem->setVisible(0);
-            rowItem->setStatic(1);
+            row->setVisible(0);
+            row->setStatic(1);
         }
         if (i < 9) {
-            label.c[0]++;
-            name.c[0]++;
+            rowName[0]++;
+            boxName[0]++;
         } else {
-            name.c[0] = label.c[0] = i + 88;
+            boxName[0] = rowName[0] = i + 'a' - 9;
         }
     }
 }
@@ -291,11 +251,6 @@ void cFEStateRuleSelect::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/festateruleselect", onGainFocus__18cFEStateRuleSelectP8cUIState);
 #ifdef SKIP_ASM
-/**
- * Gives the rule-select state focus using the base cUIState::onGainFocus().
- *
- * @param pPrevState  the state that had focus before, passed on
- */
 void cFEStateRuleSelect::onGainFocus(cUIState* pPrevState)
 {
     cUIState::onGainFocus(pPrevState);
@@ -305,39 +260,24 @@ void cFEStateRuleSelect::onGainFocus(cUIState* pPrevState)
 //100%
 INCLUDE_ASM("fe/festateruleselect", onWidgetEvent__18cFEStateRuleSelectP8cUIThingUi);
 #ifdef SKIP_ASM
-extern "C" void updateBE__18cFEStateRuleSelectii(cFEStateRuleSelect* self, int idx, int a2);
-extern "C" void checkConflictForMenu__18cFEStateRuleSelectP10cUIListBox(cFEStateRuleSelect* self, cUIListBox* item);
-
-
-/**
- * Handles the rule screen's widget events: open states through the factory, apply an option change, open
- * options.
- *
- * kONNEXT (select, when the pair's widget has mMiscData 0) and kONPREV push the engine factory's state for the
- * entry (slot 4 or 5); kONPREV also resets the rule settings. kONCHANGE stores the list box's new value for the rule
- * and updates the rules it disables; kONOPTION pushes a "FEOptions" state.
- *
- * @param msg  the widget (its rule in mMiscData; a cUIPair for kONNEXT, a cUIListBox for kONCHANGE), or 0
- * @param type  widget event number (On Tour Event)
- */
-void cFEStateRuleSelect::onWidgetEvent(cUIThing* msg, unsigned int type)
+void cFEStateRuleSelect::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
 {
-    if (msg == 0) {
+    if (pWidget == 0) {
         return;
     }
-    switch (type) {
-    case cUIState::kONNEXT:
-        if (((cUIPair*)msg)->mpWidget->mMiscData == 0) {
+    switch (msg) {
+    case kONNEXT:
+        if (((cUIPair*)pWidget)->mpWidget->mMiscData == kRule_None) {
             cUICustomInterface* custom = mpEngine->mpCustom;
-            void* st = custom->getNextState((cUIState*)this, msg->mMiscData);
+            void* st = custom->getNextState(this, pWidget->mMiscData);
             if (st) {
                 mpEngine->mStateStack.push((cUIState*)st);
             }
         }
         break;
-    case cUIState::kONPREV: {
+    case kONPREV: {
         cUICustomInterface* custom = mpEngine->mpCustom;
-        void* st = custom->getPrevState((cUIState*)this, msg->mMiscData);
+        void* st = custom->getPrevState(this, pWidget->mMiscData);
         PC_HOOK(track_packs_back, this, &st);   // PC: back to the Track Packs browser (pc/fe/trackpacks.cpp)
         if (st) {
             mpEngine->mStateStack.push((cUIState*)st);
@@ -345,16 +285,16 @@ void cFEStateRuleSelect::onWidgetEvent(cUIThing* msg, unsigned int type)
         MEM_fill(&cBERules_mRules, 0, sizeof(cBERules_mRules));
         break;
     }
-    case cUIState::kONCHANGE: {
-        int id = msg->mMiscData;
-        updateBE(id, ((cUIListBox*)msg)->getCurrentEntryData());
-        checkConflictForMenu((cUIListBox*)msg);
+    case kONCHANGE: {
+        int rule = pWidget->mMiscData;
+        updateBE(rule, ((cUIListBox*)pWidget)->getCurrentEntryData());
+        checkConflictForMenu((cUIListBox*)pWidget);
         break;
     }
-    case cUIState::kONOPTION: {
-        cUIState* st = new ("FEOptions", 0x100, 0) cFEStateOptions(mpEngine, 1);
-        st->mAttrState = (st->mAttrState & ~0x3F00) | 0x100;
-        mpEngine->mStateStack.pushSpecial(st, false, false);
+    case kONOPTION: {
+        cUIState* options = new ("FEOptions", 0x100, 0) cFEStateOptions(mpEngine, 1);
+        options->mAttrState = (options->mAttrState & ~0x3F00) | (kPENDINGNEXT << 8);
+        mpEngine->mStateStack.pushSpecial(options, false, false);
         break;
     }
     }
@@ -364,142 +304,118 @@ void cFEStateRuleSelect::onWidgetEvent(cUIThing* msg, unsigned int type)
 //100%
 INCLUDE_ASM("fe/festateruleselect", onWidgetPair__18cFEStateRuleSelectP7cUIPairUi);
 #ifdef SKIP_ASM
-/**
- * Decides a widget pair event on the rule screen by the pair's name.
- *
- * @param msg  the pair (On Tour cUIPair* pPair)
- * @return 0x101 for the pair named "0", otherwise 0x100
- */
-int cFEStateRuleSelect::onWidgetPair(cUIPair* msg, unsigned int)
+int cFEStateRuleSelect::onWidgetPair(cUIPair* pPair, unsigned int)
 {
-    int id = msg->mHashName;
-    return (id == GetHashValue32("0")) ? 257 : 0x100;
+    int id = pPair->mHashName;
+    return (id == GetHashValue32("0")) ? cUIMenu::kREPLY_DEFAULT : cUIMenu::kREPLY_PLAYEVENT;
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("fe/festateruleselect", onWidgetMenu__18cFEStateRuleSelectP7cUIMenuUiUi);
 #ifdef SKIP_ASM
-struct cUIScreen;
-struct cUIText;
-
-/**
- * Handles the rule menu's events: highlight shows the rule's help and arrows, scrolling refills the rows.
- *
- * A rule whose disable counter (+0x51 + rule) is above 0 cannot be highlighted. kONMISC is swallowed.
- *
- * @param pMenu  the menu
- * @param type  menu event number (On Tour Event)
- * @param idx  the item index for kISHIGHLIGHTABLE, the new scroll offset for kSCROLLUPDATE
- * @return for kISHIGHLIGHTABLE, 1 when the rule is enabled and 0 when it is disabled; 0x100 for kONMISC; otherwise
- *         0x101
- */
-int cFEStateRuleSelect::onWidgetMenu(cUIMenu* pMenu, unsigned int type, unsigned int idx)
+int cFEStateRuleSelect::onWidgetMenu(cUIMenu* pMenu, unsigned int key, unsigned int row)
 {
-    switch (type) {
+    switch (key) {
     case cUIMenu::kONMISC:
-        return 0x100;
+        return cUIMenu::kREPLY_PLAYEVENT;
     case cUIMenu::kISHIGHLIGHTABLE: {
-        int sel = ((signed char*)mpGameEventMapping)[idx];
+        int rule = mpGameEventMapping[row];
         int play = 0;
         cUIThing* arrowLeft = mpScreen->getObjectByHashName(GetHashValue32("arrw_left"));
         cUIThing* arrowRight = mpScreen->getObjectByHashName(GetHashValue32("arrw_right"));
-        int locked = mcRuleConflictRefTable[sel] < 1;
-        cUIText* textHelp = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("rule help"));
-        if (locked && textHelp) {
-            textHelp->setUnicodeStringByID(GetHashValue32(cFEStateRuleSelect::ruleHelpTextIDs[sel]));
+        int isAllowed = mcRuleConflictRefTable[rule] < 1;
+        cUIText* help = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("rule help"));
+        if (isAllowed && help) {
+            help->setUnicodeStringByID(GetHashValue32(ruleHelpTextIDs[rule]));
         }
         char label[32];
-        if (sel) {
-            if (locked) {
-                if (arrowLeft) arrowLeft->setVisible(1);
-                if (arrowRight) arrowRight->setVisible(1);
+        if (rule) {
+            if (isAllowed) {
+                if (arrowLeft) {
+                    arrowLeft->setVisible(1);
+                }
+                if (arrowRight) {
+                    arrowRight->setVisible(1);
+                }
                 play = 1;
                 __builtin_memcpy(label, "greyedout", 10);
             }
         } else {
-            if (arrowLeft) arrowLeft->setVisible(0);
-            if (arrowRight) arrowRight->setVisible(0);
+            if (arrowLeft) {
+                arrowLeft->setVisible(0);
+            }
+            if (arrowRight) {
+                arrowRight->setVisible(0);
+            }
             play = 1;
             __builtin_memcpy(label, "normal", 7);
         }
         if (play) {
-            int frameIndex = mpScreen->getFrameByLabel(GetHashValue32(label));
-            if (frameIndex != cUIScreen::kNoFrame) {
-                mpScreen->playFrame(frameIndex, 1);
+            int frame = mpScreen->getFrameByLabel(GetHashValue32(label));
+            if (frame != cUIScreen::kNoFrame) {
+                mpScreen->playFrame(frame, 1);
             }
         }
-        return locked;
+        return isAllowed;
     }
     case cUIMenu::kSCROLLUPDATE:
-        setupMenu(idx);
-        return 257;
+        setupMenu(row);
+        return cUIMenu::kREPLY_DEFAULT;
     }
-    return 257;
+    return cUIMenu::kREPLY_DEFAULT;
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/festateruleselect", updateBE__18cFEStateRuleSelectii);
 #ifdef SKIP_ASM
-// From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern int cBERules_mRules_2088[] __asm__("cBERules_mRules");
-
-/**
- * Stores a custom race rule's new setting in the rule settings cBERules_mRules.
- *
- * Rule 2 stores @p ruleValue whole in cBERules_mRules.MyRules.AIHeadStartSecs. The others store bit 0 of @p ruleValue
- * as one flag: rules 3, 7 and 14 in word 0 of cBERules_mRules (bits 3, 4 and 5); rules 4, 8, 1, 5, 6 and 9-13 in word 6
- * (MyRules.Flags; bits 0, 1, 2, 3, 4 and 5-9). Unknown rules change nothing and @p self is not used.
- * cFEStateRuleSelect::getBEData reads the same bits back.
- *
- * @param idx  the rule id (1-14)
- * @param ruleValue  the new value: the list box's entry data
- */
-void cFEStateRuleSelect::updateBE(int idx, int ruleValue)
+// Found by candidtheartist (github.com/candidtheartist/ssx3).
+// The per-player rules go to the first player's record: a single player has no opponent to give them to.
+void cFEStateRuleSelect::updateBE(int rule, int value)
 {
-    switch (idx) {
-    case 4:
-        cBERules_mRules_2088[6] = (cBERules_mRules_2088[6] & -2) | ((ruleValue & 1) << 0);
+    switch (rule) {
+    case kRule_UnlimitedBoost:
+        cBERules_mRules.MyRules.UnlimitedBoost = value;
         break;
-    case 3:
-        cBERules_mRules_2088[0] = (cBERules_mRules_2088[0] & -9) | ((ruleValue & 1) << 3);
+    case kRule_StartFullBoost:
+        cBERules_mRules.Bragging[0].StartFullBoost = value;
         break;
-    case 5:
-        cBERules_mRules_2088[6] = (cBERules_mRules_2088[6] & -9) | ((ruleValue & 1) << 3);
+    case kRule_NoBoost:
+        cBERules_mRules.MyRules.NoBoost = value;
         break;
-    case 14:
-        cBERules_mRules_2088[0] = (cBERules_mRules_2088[0] & -33) | ((ruleValue & 1) << 5);
+    case kRule_LooseAdrenalin:
+        cBERules_mRules.Bragging[0].LooseAdrenalin = value;
         break;
-    case 7:
-        cBERules_mRules_2088[0] = (cBERules_mRules_2088[0] & -17) | ((ruleValue & 1) << 4);
+    case kRule_NoUberTricks:
+        cBERules_mRules.Bragging[0].NoUberTricks = value;
         break;
-    case 8:
-        cBERules_mRules_2088[6] = (cBERules_mRules_2088[6] & -3) | ((ruleValue & 1) << 1);
+    case kRule_NoUberRails:
+        cBERules_mRules.MyRules.NoUberRails = value;
         break;
-    case 1:
-        cBERules_mRules_2088[6] = (cBERules_mRules_2088[6] & -5) | ((ruleValue & 1) << 2);
+    case kRule_SuperAI:
+        cBERules_mRules.MyRules.SuperAI = value;
         break;
-    case 2:
-        cBERules_mRules.MyRules.AIHeadStartSecs = ruleValue;
+    case kRule_AIHeadStart:
+        cBERules_mRules.MyRules.AIHeadStartSecs = value;
         break;
-    case 6:
-        cBERules_mRules_2088[6] = (cBERules_mRules_2088[6] & -17) | ((ruleValue & 1) << 4);
+    case kRule_KOBoostOnly:
+        cBERules_mRules.MyRules.KOBoostOnly = value;
         break;
-    case 9:
-        cBERules_mRules_2088[6] = (cBERules_mRules_2088[6] & -33) | ((ruleValue & 1) << 5);
+    case kRule_NoKnockDowns:
+        cBERules_mRules.MyRules.NoKnockDowns = value;
         break;
-    case 10:
-        cBERules_mRules_2088[6] = (cBERules_mRules_2088[6] & -65) | ((ruleValue & 1) << 6);
+    case kRule_NoIconMultiplier:
+        cBERules_mRules.MyRules.NoIconMultiplier = value;
         break;
-    case 11:
-        cBERules_mRules_2088[6] = (cBERules_mRules_2088[6] & -129) | ((ruleValue & 1) << 7);
+    case kRule_NoIconPoints:
+        cBERules_mRules.MyRules.NoIconPoints = value;
         break;
-    case 12:
-        cBERules_mRules_2088[6] = (cBERules_mRules_2088[6] & -257) | ((ruleValue & 1) << 8);
+    case kRule_NoIconPowerUp:
+        cBERules_mRules.MyRules.NoIconPowerUp = value;
         break;
-    case 13:
-        cBERules_mRules_2088[6] = (cBERules_mRules_2088[6] & -513) | ((ruleValue & 1) << 9);
+    case kRule_NoCheckPoints:
+        cBERules_mRules.MyRules.NoCheckPoints = value;
         break;
     }
 }
@@ -508,52 +424,41 @@ void cFEStateRuleSelect::updateBE(int idx, int ruleValue)
 //100%
 INCLUDE_ASM("fe/festateruleselect", getBEData__18cFEStateRuleSelecti);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-extern unsigned int cBERules_mRules_192240[] __asm__("cBERules_mRules");
-
-/**
- * Returns the current setting of a custom race rule from the rule settings cBERules_mRules.
- *
- * Rule 2 returns cBERules_mRules.MyRules.AIHeadStartSecs whole. Rules 3, 7 and 14 return bits 3, 4 and 5 of
- * cBERules_mRules's word 0; rules 4, 8, 1, 5, 6 and 9-13 return bits 0, 1, 2, 3, 4 and 5-9 of MyRules.Flags (word 6):
- * the bits cFEStateRuleSelect::updateBE writes. @p self is not used.
- *
- * @param rule  the rule id (1-14)
- * @return the rule's flag (0 or 1) or rule 2's value, or -1 for an unknown rule
- */
+// Found by peak3project (github.com/peak3project/ssx3).
+// (The bits read out of the whole word: retail shifts MyRules' as a signed one.)
 int cFEStateRuleSelect::getBEData(int rule)
 {
     switch (rule) {
-    case 4:
+    case kRule_UnlimitedBoost:
         return cBERules_mRules.MyRules.Flags & 1;
-    case 3:
-        return (cBERules_mRules_192240[0] >> 3) & 1;
-    case 5:
-        return (cBERules_mRules.MyRules.Flags >> 3) & 1;
-    case 14:
-        return (cBERules_mRules_192240[0] >> 5) & 1;
-    case 7:
-        return (cBERules_mRules_192240[0] >> 4) & 1;
-    case 8:
-        return (cBERules_mRules.MyRules.Flags >> 1) & 1;
-    case 1:
-        return (cBERules_mRules.MyRules.Flags >> 2) & 1;
-    case 2:
+    case kRule_StartFullBoost:
+        return cBERules_mRules.Bragging[0].Flags >> 3 & 1;
+    case kRule_NoBoost:
+        return cBERules_mRules.MyRules.Flags >> 3 & 1;
+    case kRule_LooseAdrenalin:
+        return cBERules_mRules.Bragging[0].Flags >> 5 & 1;
+    case kRule_NoUberTricks:
+        return cBERules_mRules.Bragging[0].Flags >> 4 & 1;
+    case kRule_NoUberRails:
+        return cBERules_mRules.MyRules.Flags >> 1 & 1;
+    case kRule_SuperAI:
+        return cBERules_mRules.MyRules.Flags >> 2 & 1;
+    case kRule_AIHeadStart:
         return cBERules_mRules.MyRules.AIHeadStartSecs;
-    case 6:
-        return (cBERules_mRules.MyRules.Flags >> 4) & 1;
-    case 9:
-        return (cBERules_mRules.MyRules.Flags >> 5) & 1;
-    case 10:
-        return (cBERules_mRules.MyRules.Flags >> 6) & 1;
-    case 11: {
+    case kRule_KOBoostOnly:
+        return cBERules_mRules.MyRules.Flags >> 4 & 1;
+    case kRule_NoKnockDowns:
+        return cBERules_mRules.MyRules.Flags >> 5 & 1;
+    case kRule_NoIconMultiplier:
+        return cBERules_mRules.MyRules.Flags >> 6 & 1;
+    case kRule_NoIconPoints: {
         int shiftedRules = cBERules_mRules.MyRules.Flags >> 7;
         return shiftedRules & 1;
     }
-    case 12:
-        return (cBERules_mRules.MyRules.Flags >> 8) & 1;
-    case 13:
-        return (cBERules_mRules.MyRules.Flags >> 9) & 1;
+    case kRule_NoIconPowerUp:
+        return cBERules_mRules.MyRules.Flags >> 8 & 1;
+    case kRule_NoCheckPoints:
+        return cBERules_mRules.MyRules.Flags >> 9 & 1;
     }
     return -1;
 }
@@ -562,24 +467,15 @@ int cFEStateRuleSelect::getBEData(int rule)
 //100%
 INCLUDE_ASM("fe/festateruleselect", checkConflictForMenu__18cFEStateRuleSelectP10cUIListBox);
 #ifdef SKIP_ASM
-/**
- * Updates the rule conflict counters after a rule's list box changed, and turns conflicting rules off.
- *
- * The rule is the list box's mMiscData; cFEStateRuleSelect::ruleCompatMasks[rule] << 1 has a bit for each rule (1-14)
- * that may stay on with it, so every rule whose bit is clear conflicts. When the list box's current entry data
- * (cUIListBox::getCurrentEntryData) is 0 each conflicting rule's counter in mcRuleConflictRefTable is decremented, not
- * below 0; otherwise each is incremented and that rule's setting is cleared (cFEStateRuleSelect::updateBE with 0).
- * Then the menu is recoloured (cFEStateRuleSelect::updateMenuColor).
- *
- * @param item  the rule's list box that changed
- */
+// Counts the changed rule in or out of every rule it can't go with (a clear bit in its ruleCompatMasks entry), which
+// also turns those off.
 void cFEStateRuleSelect::checkConflictForMenu(cUIListBox* item)
 {
-    int mask = cFEStateRuleSelect::ruleCompatMasks[item->mMiscData] << 1;
+    int compatible = ruleCompatMasks[item->mMiscData] << 1;
     if (item->getCurrentEntryData() == 0) {
-        for (int i = 1; i < 15; i++) {
+        for (int i = 1; i < kNum_Rules; i++) {
             int bit = 1 << i;
-            if ((bit & mask) == 0) {
+            if ((bit & compatible) == 0) {
                 int newCount = (unsigned char)mcRuleConflictRefTable[i] - 1;
                 mcRuleConflictRefTable[i] = newCount;
                 if ((signed char)newCount <= 0) {
@@ -588,9 +484,9 @@ void cFEStateRuleSelect::checkConflictForMenu(cUIListBox* item)
             }
         }
     } else {
-        for (int i = 1; i < 15; i++) {
+        for (int i = 1; i < kNum_Rules; i++) {
             int bit = 1 << i;
-            if ((bit & mask) == 0) {
+            if ((bit & compatible) == 0) {
                 mcRuleConflictRefTable[i] += 1;
                 updateBE(i, 0);
             }
@@ -603,44 +499,38 @@ void cFEStateRuleSelect::checkConflictForMenu(cUIListBox* item)
 //100%
 INCLUDE_ASM("fe/festateruleselect", updateMenuColor__18cFEStateRuleSelect);
 #ifdef SKIP_ASM
-// PORT: the names are built with the builtin block move (the original likely used
-// strcpy on string literals); the two strings live at these symbols.
-
-/**
- * Greys out the visible rule rows whose rule is disabled by another rule's setting and restores the others.
- *
- */
+// Greys the rows that a rule already on rules out.
 void cFEStateRuleSelect::updateMenuColor()
 {
-    char name0[16];
-    char name1[16];
-    __builtin_memcpy(name0, str_0b, 3);
-    __builtin_memcpy(name1, str_0t, 3);
-    signed char n = mcArraySize < 12 ? mcArraySize : 11;
-    for (signed char i = 0; i < n; i++) {
-        cUIText* listBox = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32(name0));
-        cUIText* textBox = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32(name1));
-        if (listBox && textBox) {
-            int rule = listBox->mMiscData;
+    char boxName[16];
+    char textName[16];
+    __builtin_memcpy(boxName, str_0b, 3);
+    __builtin_memcpy(textName, str_0t, 3);
+    signed char numRows = mcArraySize < kNumRows + 1 ? mcArraySize : kNumRows;
+    for (signed char i = 0; i < numRows; i++) {
+        cUIText* box = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32(boxName));
+        cUIText* text = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32(textName));
+        if (box && text) {
+            int rule = box->mMiscData;
             if (mcRuleConflictRefTable[rule] > 0) {
-                textBox->setUseStaticColour(1);
-                textBox->mStaticColour = gStaticColour;
-                textBox->setStatic(1);
-                listBox->setUnicode(true);
-                listBox->mStaticColour = gStaticColour;
-                listBox->setStatic(1);
+                text->setUseStaticColour(1);
+                text->mStaticColour = gStaticColour;
+                text->setStatic(1);
+                box->setUnicode(true);
+                box->mStaticColour = gStaticColour;
+                box->setStatic(1);
             } else {
-                textBox->setUseStaticColour(0);
-                textBox->setStatic(0);
-                listBox->setUnicode(false);
-                listBox->setStatic(0);
+                text->setUseStaticColour(0);
+                text->setStatic(0);
+                box->setUnicode(false);
+                box->setStatic(0);
             }
         }
         if (i < 9) {
-            name0[0]++;
-            name1[0]++;
+            boxName[0]++;
+            textName[0]++;
         } else {
-            name1[0] = name0[0] = i + 88;
+            textName[0] = boxName[0] = i + 'a' - 9;
         }
     }
 }
@@ -649,16 +539,10 @@ void cFEStateRuleSelect::updateMenuColor()
 //100%
 INCLUDE_ASM("fe/festateruleselect", __19cBraggingRightsMenu);
 #ifdef SKIP_ASM
-/**
- * Constructs one bragging-rights choice panel (0x34 bytes; the bragging-rights state holds two at +0x6D0).
- *
- * Clears the eight list-box pointers (mpListBox), the menu (mpPlayerMenu), the group (mpGroup), the confirmed flag
- * (mbConfirmed) and the row enable mask (mcItemEnableFlag).
- */
 cBraggingRightsMenu::cBraggingRightsMenu()
 {
     int i;
-    for (i = 7; i >= 0; i--) {
+    for (i = kNumItems - 1; i >= 0; i--) {
         mpListBox[i] = 0;
     }
     mpPlayerMenu = 0;
@@ -671,21 +555,12 @@ cBraggingRightsMenu::cBraggingRightsMenu()
 //100%
 INCLUDE_ASM("fe/festateruleselect", setConfirmed__19cBraggingRightsMenui);
 #ifdef SKIP_ASM
-/**
- * Sets a bragging-rights panel's confirmed flag (+0x28) and locks or unlocks its list boxes with it.
- *
- * Each of the eight list boxes (+0x8) that exists gets setStatic(@p enabled) (vtable slot 8).
- * cFEStateBraggingRights::onWidgetEvent passes 1 when a row is accepted; cFEStateBraggingRights::onCreateScreen and
- * cFEStateBraggingRights::onNetEvent pass 0.
- *
- * @param enabled  the new flag: 1 confirms (locks), 0 unlocks
- */
 void cBraggingRightsMenu::setConfirmed(int enabled)
 {
     int i;
     mbConfirmed = enabled;
-    for (i = 0; i < 8; i++) {
-        cUIThing* item = ((cUIThing*)mpListBox[i]);
+    for (i = 0; i < kNumItems; i++) {
+        cUIThing* item = mpListBox[i];
         if (item != 0) {
             item->setStatic(enabled);
         }
@@ -696,36 +571,33 @@ void cBraggingRightsMenu::setConfirmed(int enabled)
 //100%
 INCLUDE_ASM("fe/festateruleselect", setMenuItemColor__19cBraggingRightsMenu);
 #ifdef SKIP_ASM
-extern "C" bool isItemEnable__19cBraggingRightsMenui(cBraggingRightsMenu* self, int idx);
-
 // A tARGB built from its four components (A, R, G, B), as setColour takes it.
 struct tARGBInit : tARGB {
-    tARGBInit(float a, float r, float g, float b) { A = a; R = r; G = g; B = b; }
+    tARGBInit(float a, float r, float g, float b)
+    {
+        A = a;
+        R = r;
+        G = g;
+        B = b;
+    }
 };
 
-/**
- * Colours a bragging-rights panel's rows: the selected row white, the others by their current value.
- *
- * Does nothing without a menu (mpPlayerMenu). Skips missing list boxes and rows not enabled
- * (cBraggingRightsMenu::isItemEnable). The row equal to the menu's mScrollItemCurrent gets (A, R, G, B) = (1, 1, 1, 1);
- * a row whose current entry data (cUIListBox::getCurrentEntryData) is non-zero gets (1, 0.592, 0.043, 0) and the rest
- * (1, 0.145, 0.027, 0.020), through setColour (vtable slot 11).
- */
+// White for the row the player is on, orange for a rule that is on, dark brown for the others.
 void cBraggingRightsMenu::setMenuItemColor()
 {
     cUIMenu* menu = mpPlayerMenu;
     if (menu == 0) {
         return;
     }
-    int sel = (signed char)menu->mScrollItemCurrent;
-    for (int i = 0; i < 8; i++) {
+    int current = (signed char)menu->mScrollItemCurrent;
+    for (int i = 0; i < kNumItems; i++) {
         if (mpListBox[i] == 0) {
             continue;
         }
         if (isItemEnable(i) == 0) {
             continue;
         }
-        if (i == sel) {
+        if (i == current) {
             cUIThing* item = mpListBox[i];
             item->setColour(tARGBInit(1.0f, 1.0f, 1.0f, 1.0f));
         } else if (mpListBox[i]->getCurrentEntryData()) {
@@ -733,7 +605,8 @@ void cBraggingRightsMenu::setMenuItemColor()
             item->setColour(tARGBInit(1.0f, 151.0f / 255.0f, 11.0f / 255.0f, 0.0f));
         } else {
             cUIThing* item = mpListBox[i];
-            item->setColour(tARGBInit(1.0f, 0.14509805f, 0.027450982f, 0.019607844f));
+            // (green is 7 / 255 as EA's compiler rounded it; the PC's gives a last bit less)
+            item->setColour(tARGBInit(1.0f, 37.0f / 255.0f, 0.027450982f, 5.0f / 255.0f));
         }
     }
 }
@@ -742,36 +615,21 @@ void cBraggingRightsMenu::setMenuItemColor()
 //100%
 INCLUDE_ASM("fe/festateruleselect", findListBoxP__19cBraggingRightsMenuP10cUIListBox);
 #ifdef SKIP_ASM
-/**
- * Returns the row index (0-7) of a list box in a bragging-rights panel's eight list boxes (mpListBox), or -1.
- *
- * @param val  the list box to look for
- * @return its index, or -1 when the panel does not hold it
- */
-int cBraggingRightsMenu::findListBoxP(cUIListBox* val)
+int cBraggingRightsMenu::findListBoxP(cUIListBox* listBox)
 {
     int i;
-    for (i = 0; i < 8; i++) {
-        if (mpListBox[i] == val) {
+    for (i = 0; i < kNumItems; i++) {
+        if (mpListBox[i] == listBox) {
             return i;
         }
     }
-    return -1;
+    return kNotFound;
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/festateruleselect", isItemEnable__19cBraggingRightsMenui);
 #ifdef SKIP_ASM
-/**
- * Tells whether a bragging-rights panel's row is enabled in its enable mask (+0x2C).
- *
- * Quirk: the mask is built as (0x1000000 << @p itemIndex) >> 24, a sign-extended byte, so for row 7 the test also
- * covers bits 8-31.
- *
- * @param itemIndex  the row (0-7)
- * @return true when the row's bit is set
- */
 bool cBraggingRightsMenu::isItemEnable(int itemIndex)
 {
     int mask = (int)(0x1000000 << itemIndex) >> 24;
@@ -782,104 +640,64 @@ bool cBraggingRightsMenu::isItemEnable(int itemIndex)
 //100%
 INCLUDE_ASM("fe/festateruleselect", setEnableFlag__19cBraggingRightsMenui);
 #ifdef SKIP_ASM
-/**
- * Stores a bragging-rights panel's row enable mask (+0x2C).
- *
- * cFEStateBraggingRights::onCreateScreen passes a bit for each rule row of the current event.
- *
- * @param val  the mask, bit i for row i
- */
-void cBraggingRightsMenu::setEnableFlag(int val)
+void cBraggingRightsMenu::setEnableFlag(int flags)
 {
-    mcItemEnableFlag = val;
+    mcItemEnableFlag = flags;
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/festateruleselect", setEnableItem__19cBraggingRightsMenuP9cUIScreen);
 #ifdef SKIP_ASM
-struct sName11_00192970 { char c[11]; };
-struct sName12_00192970 { char c[12]; };
-struct sName13_00192970 { char c[13]; };
-struct sName4_00192970 { char c[4]; };
-struct sName2_00192970 { char c[2]; };
-struct sName5_00192970 { char c[5]; };
-
-extern char str_0arrw_left[];
-extern char str_0arrw_right[];
-extern char str_0arrw_left1[];
-extern char str_0arrw_right1[];
-extern char str_w11[];
-extern char str_w21[];
-extern char str_1_c[];
-extern char str_box1[];
-
-static inline void Hide_00192970(void* screen, char* name)
+static inline void hideWidget(cUIScreen* screen, char* name)
 {
-    cUIThing* t = (cUIThing*)((cUIScreen*)screen)->getObjectByHashName(GetHashValue32(name));
-    if (t != 0) {
-        t->setVisible(0);
+    cUIThing* widget = screen->getObjectByHashName(GetHashValue32(name));
+    if (widget != 0) {
+        widget->setVisible(0);
     }
 }
 
-/**
- * Locks and hides the rows that a bragging-rights panel's enable mask leaves out, with their arrows and labels.
- *
- * For each row i (0-7) whose bit in mcItemEnableFlag is clear and whose list box exists, the list box gets setStatic(1)
- * and setVisible(0) (vtable slots 8 and 9), and the objects named "<i>arrw_left", "<i>arrw_right", "<i>arrw_left1",
- * "<i>arrw_right1", the row label "<i+1>", "box<i+1>", "w1<i+1>" and "w2<i+1>" are hidden on @p screen (setVisible(0)).
- * The names are stack copies of the strings with the digit patched in.
- *
- * @param screen  the screen holding the panel's widgets
- */
+// Hides the rows that this event has no rule for: the list box, its arrows, its label and its boxes.
 void cBraggingRightsMenu::setEnableItem(cUIScreen* screen)
 {
-    sName11_00192970 leftArrowName = *(sName11_00192970*)str_0arrw_left;
-    sName12_00192970 rightArrowName = *(sName12_00192970*)str_0arrw_right;
-    sName12_00192970 leftArrow1Name = *(sName12_00192970*)str_0arrw_left1;
-    sName13_00192970 rightArrow1Name = *(sName13_00192970*)str_0arrw_right1;
-    sName4_00192970 w1Name = *(sName4_00192970*)str_w11;
-    sName4_00192970 w2Name = *(sName4_00192970*)str_w21;
-    sName2_00192970 rowLabelName = *(sName2_00192970*)str_1_c;
-    sName5_00192970 boxName = *(sName5_00192970*)str_box1;
-    for (int i = 0; i < 8; i++) {
+    char leftArrowName[] = "0arrw_left";
+    char rightArrowName[] = "0arrw_right";
+    char leftArrow1Name[] = "0arrw_left1";
+    char rightArrow1Name[] = "0arrw_right1";
+    char w1Name[] = "w11";
+    char w2Name[] = "w21";
+    char labelName[] = "1";
+    char boxName[] = "box1";
+    for (int i = 0; i < kNumItems; i++) {
         if (((mcItemEnableFlag >> i) & 1) == 0) {
             if (mpListBox[i] != 0) {
                 mpListBox[i]->setStatic(1);
                 mpListBox[i]->setVisible(0);
-                leftArrowName.c[0] = i + '0';
-                rightArrowName.c[0] = i + '0';
-                leftArrow1Name.c[0] = i + '0';
-                rightArrow1Name.c[0] = i + '0';
-                rowLabelName.c[0] = i + '1';
-                boxName.c[3] = i + '1';
-                w1Name.c[2] = i + '1';
-                w2Name.c[2] = i + '1';
-                Hide_00192970(screen, leftArrowName.c);
-                Hide_00192970(screen, rightArrowName.c);
-                Hide_00192970(screen, leftArrow1Name.c);
-                Hide_00192970(screen, rightArrow1Name.c);
-                Hide_00192970(screen, rowLabelName.c);
-                Hide_00192970(screen, boxName.c);
-                Hide_00192970(screen, w1Name.c);
-                Hide_00192970(screen, w2Name.c);
+                leftArrowName[0] = i + '0';
+                rightArrowName[0] = i + '0';
+                leftArrow1Name[0] = i + '0';
+                rightArrow1Name[0] = i + '0';
+                labelName[0] = i + '1';
+                boxName[3] = i + '1';
+                w1Name[2] = i + '1';
+                w2Name[2] = i + '1';
+                hideWidget(screen, leftArrowName);
+                hideWidget(screen, rightArrowName);
+                hideWidget(screen, leftArrow1Name);
+                hideWidget(screen, rightArrow1Name);
+                hideWidget(screen, labelName);
+                hideWidget(screen, boxName);
+                hideWidget(screen, w1Name);
+                hideWidget(screen, w2Name);
             }
         }
     }
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("fe/festateruleselect", __22cFEStateBraggingRightsP9cUIEngine);
 #ifdef SKIP_ASM
-/**
- * Constructs the bragging-rights state (allocated as "cFEStateBraggingRights", 1852 bytes).
- *
- * The cFEStateNet part gets @p engine and no owner; then the two choice panels mMenuCtrl are built, mHashName is
- * set to 20 and mpGameEventMapping is cleared.
- *
- * @param engine  the UI engine
- */
 cFEStateBraggingRights::cFEStateBraggingRights(cUIEngine* engine) : cFEStateNet(engine, 0)
 {
     mHashName = 20;
@@ -890,152 +708,132 @@ cFEStateBraggingRights::cFEStateBraggingRights(cUIEngine* engine) : cFEStateNet(
 //100%
 INCLUDE_ASM("fe/festateruleselect", onCreateScreen__22cFEStateBraggingRights);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-struct cUIText;
-// PORT: several callees are declared with other parameter types elsewhere; bind local views by asm label
-extern "C" int getBEData__22cFEStateBraggingRightsii(cFEStateBraggingRights* self, int player, int which);
-extern "C" unsigned char cUIListBox_addEntryByStringID_2DB0(void* box, int id, int idx) __asm__("addEntryByStringID__10cUIListBoxUiPv");
-extern char str_1_c[];
-
-struct sStr2_2DB0 { char c[2]; };
-
-
-static inline cUIThing* find_2DB0(cFEStateBraggingRights* self, char* name)
-{
-    return self->mpScreen->getObjectByHashName(GetHashValue32(name));
-}
-
-static inline bool isNet_2DB0()
+// Found by peak3project (github.com/peak3project/ssx3).
+static inline bool isOnlinePath()
 {
     return cFEStateNet::fePath == cFEStateNet::kFEPathOnline;
 }
 
-/**
- * Builds the bragging-rights screen: the rule rows of the current event and both players' choice lists.
- *
- * Creates "65bragrights", unlocks both panels when bit 4 of +0x1C is set, and picks the rule table and row
- * count (5-7) from the game event. Each row's label gets the rule's text id (cFEStateBraggingRights::ruleTextIdTable),
- * and each panel's list gets No/Yes for kBRAGRIGHTS_GIVEFULLBOOST .. kBRAGRIGHTS_TAKEHALFPOINTS, Off/5s-20s for
- * kBRAGRIGHTS_GIVEHEADSTART and Off/3000-15000 for kBRAGRIGHTS_STARTINHOLE, with the current value
- * (cFEStateBraggingRights::getBEData) selected. Online (cFEStateNet::fePath == cFEStateNet::kFEPathOnline) shows
- * "ongroup" and hides the second player's widgets.
- */
-// Bragging rights screen: builds the rule rows of both player panels for the current mode.
+// Online each player sees one panel (its own) and the opponent's choices; offline both players choose at once.
 void cFEStateBraggingRights::onCreateScreen()
 {
     cUIEngine* engine = mpEngine;
     cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("65bragrights"), 0);
     mpScreen = screen;
-    if (screen != 0)
+    if (screen != 0) {
         screen->playFrame(0, 0);
+    }
     cBraggingRightsMenu* firstPanel = &mMenuCtrl[0];
     cBraggingRightsMenu* secondPanel = &mMenuCtrl[1];
-    if ((mAttrState >> 4) & 1) {
+    if (mAttrState >> 4 & 1) {              // tAttrState::mFirstTime
         firstPanel->setConfirmed(0);
         secondPanel->setConfirmed(0);
     }
-    int n = 0;
-    cBE::getBE()->getInterface(0);
-    unsigned int mask = 0;
+    int numRules = 0;
+    cBE::getBE()->getInterface(kInt_Newrace);
+    unsigned int enabled = 0;
     switch (cBENewRaceInterface_newRace.cGameEvent) {
     case kGAMEEVENT_RACE:
-        (*(signed char**)&mpGameEventMapping) = cFEStateBraggingRights::raceRuleList;
-        n = 6;
+        mpGameEventMapping = raceRuleList;
+        numRules = 6;
         break;
     case kGAMEEVENT_SLOPESTYLE:
-        (*(signed char**)&mpGameEventMapping) = cFEStateBraggingRights::slopestyleRuleList;
-        n = 7;
+        mpGameEventMapping = slopestyleRuleList;
+        numRules = 7;
         break;
     case kGAMEEVENT_BIGAIR:
-        (*(signed char**)&mpGameEventMapping) = cFEStateBraggingRights::bigAirRuleList;
-        n = 7;
+        mpGameEventMapping = bigAirRuleList;
+        numRules = 7;
         break;
     case kGAMEEVENT_SUPERPIPE:
-        (*(signed char**)&mpGameEventMapping) = cFEStateBraggingRights::superpipeRuleList;
-        n = 7;
+        mpGameEventMapping = superpipeRuleList;
+        numRules = 7;
         break;
     case kGAMEEVENT_RIVALTIME:
-        (*(signed char**)&mpGameEventMapping) = cFEStateBraggingRights::rivalTimeRuleList;
-        n = 5;
+        mpGameEventMapping = rivalTimeRuleList;
+        numRules = 5;
         break;
     case kGAMEEVENT_RIVALPOINTS:
-        (*(signed char**)&mpGameEventMapping) = cFEStateBraggingRights::rivalPointsRuleList;
-        n = 7;
+        mpGameEventMapping = rivalPointsRuleList;
+        numRules = 7;
         break;
     }
-    for (int i = 0; i < n; i++)
-        mask |= 1 << i;
-    firstPanel->setEnableFlag(mask);
-    secondPanel->setEnableFlag(mask);
+    for (int i = 0; i < numRules; i++) {
+        enabled |= 1 << i;
+    }
+    firstPanel->setEnableFlag(enabled);
+    secondPanel->setEnableFlag(enabled);
     firstPanel->setEnableItem(mpScreen);
     secondPanel->setEnableItem(mpScreen);
-    sStr2_2DB0 name = *(sStr2_2DB0*)str_1_c;
-    for (int row = 0; row < n; row++) {
-        name.c[0] = row + '1';
-        cUIText* txt = (cUIText*)find_2DB0(this, name.c);
-        if (txt != 0)
-            txt->setUnicodeStringByID(
-                    GetHashValue32(cFEStateBraggingRights::ruleTextIdTable[((signed char*)mpGameEventMapping)[row]]));
-        for (int playerIndex = 0; playerIndex < 2; playerIndex++) {
-            unsigned char out = 0;
-            cUIListBox* lb = (&((cBraggingRightsMenu*)(&mMenuCtrl[0]))[playerIndex].mpListBox[0])[row];
-            switch (((signed char*)mpGameEventMapping)[row]) {
+    char name[] = "1";
+    for (int row = 0; row < numRules; row++) {
+        name[0] = row + '1';
+        cUIText* label = (cUIText*)findWidget(this, name);
+        if (label != 0) {
+            label->setUnicodeStringByID(GetHashValue32(ruleTextIdTable[mpGameEventMapping[row]]));
+        }
+        for (int player = 0; player < 2; player++) {
+            unsigned char index = 0;
+            cUIListBox** boxes = mMenuCtrl[player].mpListBox;
+            cUIListBox* box = boxes[row];
+            switch (mpGameEventMapping[row]) {
             case kBRAGRIGHTS_GIVEFULLBOOST:
             case kBRAGRIGHTS_GIVEFASTRECOVERY:
             case kBRAGRIGHTS_TAKENOUBER:
             case kBRAGRIGHTS_TAKELEAKYAD:
             case kBRAGRIGHTS_TAKELV1CHAR:
             case kBRAGRIGHTS_TAKEHALFPOINTS:
-                lb->addEntryByStringID(GetHashValue32("kT_CMNNo"), 0);
-                cUIListBox_addEntryByStringID_2DB0(lb, GetHashValue32("kT_CMNYes"), 1);
-                lb->getEntryByData(this->getBEData(playerIndex,
-                        ((signed char*)mpGameEventMapping)[row]), &out);
-                lb->setCurrentEntryByIndex(out);
+                box->addEntryByStringID(GetHashValue32("kT_CMNNo"), 0);
+                box->addEntryByStringID(GetHashValue32("kT_CMNYes"), (void*)1);
+                box->getEntryByData(getBEData(player, mpGameEventMapping[row]), &index);
+                box->setCurrentEntryByIndex(index);
                 break;
             case kBRAGRIGHTS_GIVEHEADSTART:
-                lb->addEntryByStringID(GetHashValue32("kT_CMNOff"), 0);
-                lb->addEntryByAsciiString("5s", 5);
-                lb->addEntryByAsciiString("10s", 10);
-                lb->addEntryByAsciiString("15s", 15);
-                lb->addEntryByAsciiString("20s", 20);
-                lb->getEntryByData(this->getBEData(playerIndex,
-                        ((signed char*)mpGameEventMapping)[row]), &out);
-                lb->setCurrentEntryByIndex(out);
+                box->addEntryByStringID(GetHashValue32("kT_CMNOff"), 0);
+                box->addEntryByAsciiString("5s", 5);
+                box->addEntryByAsciiString("10s", 10);
+                box->addEntryByAsciiString("15s", 15);
+                box->addEntryByAsciiString("20s", 20);
+                box->getEntryByData(getBEData(player, mpGameEventMapping[row]), &index);
+                box->setCurrentEntryByIndex(index);
                 break;
             case kBRAGRIGHTS_STARTINHOLE:
-                lb->addEntryByStringID(GetHashValue32("kT_CMNOff"), 0);
-                lb->addEntryByAsciiString("3000", 3000);
-                lb->addEntryByAsciiString("5000", 5000);
-                lb->addEntryByAsciiString("10000", 10000);
-                lb->addEntryByAsciiString("15000", 15000);
-                lb->getEntryByData(this->getBEData(playerIndex,
-                        ((signed char*)mpGameEventMapping)[row]), &out);
-                lb->setCurrentEntryByIndex(out);
+                box->addEntryByStringID(GetHashValue32("kT_CMNOff"), 0);
+                box->addEntryByAsciiString("3000", 3000);
+                box->addEntryByAsciiString("5000", 5000);
+                box->addEntryByAsciiString("10000", 10000);
+                box->addEntryByAsciiString("15000", 15000);
+                box->getEntryByData(getBEData(player, mpGameEventMapping[row]), &index);
+                box->setCurrentEntryByIndex(index);
                 break;
             }
         }
     }
-    cUIThing* onGroupWidget = find_2DB0(this, "ongroup");
-    if (onGroupWidget != 0) {
-        if (isNet_2DB0()) {
-            onGroupWidget->setVisible(1);
-            cUIThing* hiddenWidget = find_2DB0(this, "x_continue2");
-            if (hiddenWidget != 0)
-                hiddenWidget->setVisible(0);
-            cUIThing* player2Widget = find_2DB0(this, "nml_player2");
-            if (player2Widget != 0)
-                player2Widget->setVisible(0);
+    cUIThing* onlineGroup = findWidget(this, "ongroup");
+    if (onlineGroup != 0) {
+        if (isOnlinePath()) {
+            onlineGroup->setVisible(1);
+            cUIThing* continue2 = findWidget(this, "x_continue2");
+            if (continue2 != 0) {
+                continue2->setVisible(0);
+            }
+            cUIThing* player2 = findWidget(this, "nml_player2");
+            if (player2 != 0) {
+                player2->setVisible(0);
+            }
         } else {
-            onGroupWidget->setVisible(0);
+            onlineGroup->setVisible(0);
         }
     }
-    if (isNet_2DB0()) {
-        cUIThing* hiddenWidget = find_2DB0(this, "fegroup");
-        if (hiddenWidget != 0)
-            hiddenWidget->setVisible(0);
-        cUIThing* player2Widget = find_2DB0(this, "x nml_player2");
-        if (player2Widget != 0)
-            player2Widget->setVisible(0);
+    if (isOnlinePath()) {
+        cUIThing* offlineGroup = findWidget(this, "fegroup");
+        if (offlineGroup != 0) {
+            offlineGroup->setVisible(0);
+        }
+        cUIThing* player2 = findWidget(this, "x nml_player2");
+        if (player2 != 0) {
+            player2->setVisible(0);
+        }
     }
 }
 #endif
@@ -1043,26 +841,15 @@ void cFEStateBraggingRights::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/festateruleselect", onGainTransition__22cFEStateBraggingRightsb);
 #ifdef SKIP_ASM
-/**
- * Does no gain-transition work for the bragging-rights state.
- *
- * Returns 0, as the base cUIState::onGainTransition() does.
- *
- * @return always 0
- */
 bool cFEStateBraggingRights::onGainTransition(bool)
 {
     return false;
 }
 #endif
 
-
 //100%
 INCLUDE_ASM("fe/festateruleselect", onRender2D__22cFEStateBraggingRights);
 #ifdef SKIP_ASM
-/**
- * Renders the bragging-rights state's 2D layer with the shared UI-state render routine cUIState::onRender2D().
- */
 void cFEStateBraggingRights::onRender2D()
 {
     cUIState::onRender2D();
@@ -1072,91 +859,56 @@ void cFEStateBraggingRights::onRender2D()
 //100%
 INCLUDE_ASM("fe/festateruleselect", onUpdate__22cFEStateBraggingRights);
 #ifdef SKIP_ASM
-struct cUIScreen;
-// From peak3project's fork (github.com/peak3project/ssx3).
-#include "vtable.h"
-
-
-
-
-
-
-// PORT: several callees are declared with other parameter types elsewhere; bind local views by asm label
-
-
-extern char str_11[];
-
-struct sStr3_3338 { char c[3]; };
-
-// A panel's mMenuCtrl[i].mbConfirmed and mpPlayerMenu. The PS2 build reads them as the words at 0x6F8 / 0x6D0 from
-// this + i * 0x34: written as the member paths, g++ keeps this + 0x6F8 in a register of its own (one more saved
-// register than retail).
+// Found by peak3project (github.com/peak3project/ssx3). Two members of mMenuCtrl[i]. Written as member paths g++
+// keeps the array's address in a register, which retail doesn't.
 #if RETAIL_VTABLES
-static inline int get6F8_3338(void* p) { return *(int*)((char*)p + 0x6F8); }
-#else
-// The host reads mMenuCtrl[i] through the class (below).
-#endif /* RETAIL_VTABLES */
-
-static inline int isConfirmed_3338(cFEStateBraggingRights* self, int i)
+static inline int wordAt6F8(char* p) { return *(int*)(p + 0x6F8); }
+static inline int isConfirmed(cFEStateBraggingRights* state, int i) { return wordAt6F8((char*)state + i * 0x34); }
+static inline cUIMenu* panelMenu(cFEStateBraggingRights* state, int i)
 {
-#if RETAIL_VTABLES
-    return get6F8_3338((char*)self + i * 0x34);
-#else
-    return self->mMenuCtrl[i].mbConfirmed;
-#endif /* RETAIL_VTABLES */
+    return *(cUIMenu**)((char*)state + i * 0x34 + 0x6D0);
 }
-
-static inline void* playerMenu_3338(cFEStateBraggingRights* self, int i)
-{
-#if RETAIL_VTABLES
-    return *(void**)((char*)self + i * 0x34 + 0x6D0);
 #else
-    return self->mMenuCtrl[i].mpPlayerMenu;
+static inline int isConfirmed(cFEStateBraggingRights* state, int i) { return state->mMenuCtrl[i].mbConfirmed; }
+static inline cUIMenu* panelMenu(cFEStateBraggingRights* state, int i) { return state->mMenuCtrl[i].mpPlayerMenu; }
 #endif /* RETAIL_VTABLES */
-}
 
-/**
- * Feeds each player's controller to their bragging-rights panel and handles unlocking a locked panel.
- *
- * One panel online, else two. The UI input is pointed at the player's controller (cUIInput::setPadNum); when a key
- * is pressed (keyPressed) and the panel is unlocked, the input goes to the panel's menu (cUIMenu::onInput). Back
- * (isPrevious) on a locked panel unlocks it, rebuilds it, selects its first row and plays the label "11" or "21";
- * online that is also sent to the peer (cSetupMan::unlockBragging).
- */
+// Each player's pad drives its own panel; the previous button takes a confirmed panel back.
 void cFEStateBraggingRights::onUpdate()
 {
-    int n = isNet_2DB0() ? 1 : 2;
+    int numPanels = isOnlinePath() ? 1 : 2;
     int i;
-    cUIInput* obj = (cUIInput*)(mpEngine->mpInput);
-    cBENewPlayerInterface* iface = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
-    for (i = 0; i < n; i++) {
-        int panelIdx;
-        char id;
-        if (isNet_2DB0()) {
-            id = iface->getPlayerCtrlID(0);
-            panelIdx = 0;
+    cUIInput* input = (cUIInput*)mpEngine->mpInput;
+    cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(kInt_Newplayer);
+    for (i = 0; i < numPanels; i++) {
+        int panel;
+        char pad;
+        if (isOnlinePath()) {
+            pad = player->getPlayerCtrlID(0);
+            panel = 0;
         } else {
-            id = iface->getPlayerCtrlID(i);
-            panelIdx = i;
+            pad = player->getPlayerCtrlID(i);
+            panel = i;
         }
-        obj->setPadNum((unsigned char)id);
-        if (obj->keyPressed() != 0 && isConfirmed_3338(this, panelIdx) == 0) {
-            mMenuCtrl[panelIdx].mpPlayerMenu->onInput(obj);
+        input->setPadNum((unsigned char)pad);
+        if (input->keyPressed() != 0 && isConfirmed(this, panel) == 0) {
+            mMenuCtrl[panel].mpPlayerMenu->onInput(input);
         } else {
-            if (obj->isPrevious() != 0 && isConfirmed_3338(this, panelIdx) != 0) {
-                char label[5];  // "11", "21" for the second panel
-                *(struct sStr3_3338*)label = *(struct sStr3_3338*)str_11;
-                memset(label + 3, 0, 2);
-                ((&mMenuCtrl[0]))[panelIdx].setConfirmed(0);
-                ((&mMenuCtrl[0]))[panelIdx].setEnableItem(mpScreen);
-                if (panelIdx != 0)
+            if (input->isPrevious() != 0 && isConfirmed(this, panel) != 0) {
+                char label[5] = "11";           // "21" for the second panel
+                mMenuCtrl[panel].setConfirmed(0);
+                mMenuCtrl[panel].setEnableItem(mpScreen);
+                if (panel != 0) {
                     label[0] = '2';
-                ((cUIMenu*)playerMenu_3338(this, panelIdx))->setSelectedByIndex(0);
+                }
+                panelMenu(this, panel)->setSelectedByIndex(0);
                 int frame = mpScreen->getFrameByLabel(GetHashValue32(label));
-                if (frame != cUIScreen::kNoFrame)
+                if (frame != cUIScreen::kNoFrame) {
                     mpScreen->playFrame(frame, 1);
-                if (isNet_2DB0())
-                    ((cSetupMan*)cSetupMan::mSetupMan)->unlockBragging();
+                }
+                if (isOnlinePath()) {
+                    cSetupMan::mSetupMan->unlockBragging();
+                }
             }
         }
     }
@@ -1166,44 +918,25 @@ void cFEStateBraggingRights::onUpdate()
 //100%
 INCLUDE_ASM("fe/festateruleselect", onGainFocus__22cFEStateBraggingRightsP8cUIState);
 #ifdef SKIP_ASM
-struct cUIScreen;
-// cUIState::onGainFocus returns nothing (ends in a void vcall).
-void cUIState_onGainFocus_v(void* self) __asm__("onGainFocus__8cUIStateP8cUIState");
-
-static inline int isOn00193568()
+// mbConfirmed of the first panel, read again: the plain member lets g++ reuse the first test's load.
+static inline int isFirstConfirmed(cFEStateBraggingRights* state)
 {
-    return cFEStateNet::fePath == cFEStateNet::kFEPathOnline;
+    return state->mMenuCtrl[0].mbConfirmed;
 }
 
-// mMenuCtrl[0].mbConfirmed read again: the PS2 build reads the word at 0x6F8 (the member read lets g++ reuse the
-// first test's load, which retail does not).
-static inline int isFirstConfirmed_3568(cFEStateBraggingRights* self)
-{
-    return self->mMenuCtrl[0].mbConfirmed;
-}
-
-/**
- * Gives the bragging-rights screen the focus: plays a "wait" label and recolours the panels.
- *
- * Online it runs the online states' handler (cFEStateNet::onGainFocus) instead. Otherwise cUIState's handler runs,
- * "wait 1" or "wait 2" plays when exactly one panel is locked (+0x6F8, +0x72C), and both panels are recoloured
- * (cBraggingRightsMenu::setMenuItemColor).
- *
- * @param pPrevState  the state that had focus before (passed on online only)
- */
 void cFEStateBraggingRights::onGainFocus(cUIState* pPrevState)
 {
-    if (isOn00193568()) {
+    if (isOnlinePath()) {
         cFEStateNet::onGainFocus(pPrevState);
         return;
     }
-    cUIState_onGainFocus_v(this);
+    cUIState::onGainFocus(pPrevState);
     if (mMenuCtrl[0].mbConfirmed != 0 && mMenuCtrl[1].mbConfirmed == 0) {
         int frame = mpScreen->getFrameByLabel(GetHashValue32("wait 1"));
         if (frame != cUIScreen::kNoFrame) {
             mpScreen->playFrame(frame, 1);
         }
-    } else if (isFirstConfirmed_3568(this) == 0 && mMenuCtrl[1].mbConfirmed != 0) {
+    } else if (isFirstConfirmed(this) == 0 && mMenuCtrl[1].mbConfirmed != 0) {
         int frame = mpScreen->getFrameByLabel(GetHashValue32("wait 2"));
         if (frame != cUIScreen::kNoFrame) {
             mpScreen->playFrame(frame, 1);
@@ -1217,55 +950,48 @@ void cFEStateBraggingRights::onGainFocus(cUIState* pPrevState)
 //100%
 INCLUDE_ASM("fe/festateruleselect", onWidgetCreate__22cFEStateBraggingRightsP8cUIThing);
 #ifdef SKIP_ASM
-struct cUIText;
+static inline int isNamed(int id, char* name)
+{
+    return id == GetHashValue32(name);
+}
 
-static inline int Is_193650(int id, char* s) { return id == GetHashValue32(s); }
-
-/**
- * Binds the bragging-rights widgets as they are created: the two menus, the rider names and the rule rows.
- *
- * "1Menu" and "2Menu" become the panels' menus; "Player1/2 title" and "Player1/2 name" show the human riders'
- * short character names; "player1 info" and "player2 info" go to the panels' +0x4. Widgets named "ij" (panel
- * i 1-2, row j 1-8) become row j of panel i and are tagged with the panel index.
- *
- * @param pWidget  the widget being created
- */
+// The list boxes are named by panel and row: "11" to "18", "21" to "28".
 void cFEStateBraggingRights::onWidgetCreate(cUIThing* pWidget)
 {
-    if (Is_193650(pWidget->mHashName, "1Menu")) {
+    if (isNamed(pWidget->mHashName, "1Menu")) {
         mMenuCtrl[0].mpPlayerMenu = 0;
         pWidget->setFocus(1);
         mMenuCtrl[0].mpPlayerMenu = static_cast<cUIMenu*>(pWidget);
         pWidget->mAttr.mOrientation = cUIThing::kORIENTATION_VERTICAL;
-        *(int*)&static_cast<cUIMenu*>(pWidget)->mAttrMenu |= 1;
-    } else if (Is_193650(pWidget->mHashName, "2Menu")) {
+        static_cast<cUIMenu*>(pWidget)->mAttrMenu.mCreateThread = 1;
+    } else if (isNamed(pWidget->mHashName, "2Menu")) {
         mMenuCtrl[1].mpPlayerMenu = 0;
         pWidget->setFocus(1);
         mMenuCtrl[1].mpPlayerMenu = static_cast<cUIMenu*>(pWidget);
         pWidget->mAttr.mOrientation = cUIThing::kORIENTATION_VERTICAL;
-        *(int*)&static_cast<cUIMenu*>(pWidget)->mAttrMenu |= 1;
-    } else if (Is_193650(pWidget->mHashName, "Player1 title") || Is_193650(pWidget->mHashName, "Player1 name")) {
-        cBENewPlayerInterface* newPlayer = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
-        cBECharacterInterface* character = (cBECharacterInterface*)cBE::getBE()->getInterface(2);
-        ((cUIText*)pWidget)->setAsciiString((const char*)character->getShortName(newPlayer->getHumanRider(false)));
-    } else if (Is_193650(pWidget->mHashName, "Player2 title") || Is_193650(pWidget->mHashName, "Player2 name")) {
-        cBENewPlayerInterface* newPlayer = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
-        cBECharacterInterface* character = (cBECharacterInterface*)cBE::getBE()->getInterface(2);
-        ((cUIText*)pWidget)->setAsciiString((const char*)character->getShortName(newPlayer->getHumanRider(true)));
-    } else if (Is_193650(pWidget->mHashName, "player1 info")) {
+        static_cast<cUIMenu*>(pWidget)->mAttrMenu.mCreateThread = 1;
+    } else if (isNamed(pWidget->mHashName, "Player1 title") || isNamed(pWidget->mHashName, "Player1 name")) {
+        cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(kInt_Newplayer);
+        cBECharacterInterface* character = (cBECharacterInterface*)cBE::getBE()->getInterface(kInt_Character);
+        ((cUIText*)pWidget)->setAsciiString(character->getShortName(player->getHumanRider(false)));
+    } else if (isNamed(pWidget->mHashName, "Player2 title") || isNamed(pWidget->mHashName, "Player2 name")) {
+        cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(kInt_Newplayer);
+        cBECharacterInterface* character = (cBECharacterInterface*)cBE::getBE()->getInterface(kInt_Character);
+        ((cUIText*)pWidget)->setAsciiString(character->getShortName(player->getHumanRider(true)));
+    } else if (isNamed(pWidget->mHashName, "player1 info")) {
         mMenuCtrl[0].mpGroup = (cUIGroup*)pWidget;
-    } else if (Is_193650(pWidget->mHashName, "player2 info")) {
+    } else if (isNamed(pWidget->mHashName, "player2 info")) {
         mMenuCtrl[1].mpGroup = (cUIGroup*)pWidget;
     } else {
         char name[3];
         name[2] = 0;
         for (int i = 0; i < 2; i++) {
-            void** slots = (void**)&mMenuCtrl[i].mpListBox[0];
-            for (int j = 0; j < 8; j++) {
+            cUIListBox** boxes = mMenuCtrl[i].mpListBox;
+            for (int j = 0; j < cBraggingRightsMenu::kNumItems; j++) {
                 name[0] = '1' + i;
                 name[1] = '1' + j;
                 if (pWidget->mHashName == GetHashValue32(name)) {
-                    slots[j] = pWidget;
+                    boxes[j] = (cUIListBox*)pWidget;
                     pWidget->mMiscData = i;
                     pWidget->mAttr.mOrientation = cUIThing::kORIENTATION_HORIZONTAL;
                     ((cUIListBox*)pWidget)->setUseStaticColour(true);
@@ -1279,96 +1005,81 @@ void cFEStateBraggingRights::onWidgetCreate(cUIThing* pWidget)
 //100%
 INCLUDE_ASM("fe/festateruleselect", onWidgetEvent__22cFEStateBraggingRightsP8cUIThingUi);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void updateConfirmedState__22cFEStateBraggingRights(cFEStateBraggingRights* self);
-extern "C" void updateBE__22cFEStateBraggingRightsiii(cFEStateBraggingRights* self, int player, int which, int value);
-extern "C" void MEM_fill(void* dst, int c, int n);
-
-static inline int isOn_38F8()
-{
-    return cFEStateNet::fePath == cFEStateNet::kFEPathOnline;
-}
-
-/**
- * Handles the bragging-rights widgets: locking a panel, leaving, highlighting and changing a rule's value.
- *
- * kONNEXT on a row locks its panel (cBraggingRightsMenu::setConfirmed) and plays the wait labels; offline, once both
- * panels are locked, the custom interface's next state is pushed. kONPREV online asks "kT_POPUPCMNCancelChallenge"
- * (popup id kCancelChallengePopup), offline pushes the previous state and clears the rule records cBERules_mRules.
- * kONGAINFOCUS and kONLOSEFOCUS recolour the panel; kONCHANGE stores the new value with
- * cFEStateBraggingRights::updateBE (online it is sent to the peer instead).
- *
- * @param w  the widget
- * @param event  the widget event
- */
-// Widget event handler of the big radio-button screen (two radio panels at +0x6D0).
-void cFEStateBraggingRights::onWidgetEvent(cUIThing* w, unsigned int event)
+// Found by peak3project (github.com/peak3project/ssx3).
+void cFEStateBraggingRights::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
 {
     int panel;
-    switch (event) {
-    case cUIState::kONNEXT: {
+    switch (msg) {
+    case kONNEXT: {
         int i = 0;
         do {
-            if (mMenuCtrl[i].findListBoxP((cUIListBox*)w) != cBraggingRightsMenu::kNotFound) {
-                if (isOn_38F8() && i == 0)
-                    ((cSetupMan*)cSetupMan::mSetupMan)->lockBragging();
+            if (mMenuCtrl[i].findListBoxP((cUIListBox*)pWidget) != cBraggingRightsMenu::kNotFound) {
+                if (isOnlinePath() && i == 0) {
+                    cSetupMan::mSetupMan->lockBragging();
+                }
                 mMenuCtrl[i].setConfirmed(1);
                 updateConfirmedState();
                 break;
             }
             i++;
         } while (i < 2);
-        if (isOn_38F8())
+        if (isOnlinePath()) {
             break;
-        if (mMenuCtrl[0].mbConfirmed == 0)
+        }
+        if (mMenuCtrl[0].mbConfirmed == 0) {
             break;
-        if (mMenuCtrl[1].mbConfirmed == 0)
+        }
+        if (mMenuCtrl[1].mbConfirmed == 0) {
             break;
-        cUIState* nextState = mpEngine->mpCustom->getNextState(this, w->mMiscData);
-        if (nextState != 0)
+        }
+        cUIState* nextState = mpEngine->mpCustom->getNextState(this, pWidget->mMiscData);
+        if (nextState != 0) {
             mpEngine->mStateStack.push(nextState);
+        }
         break;
     }
-    case cUIState::kONPREV:
-        if (isOn_38F8()) {
-            cScreenPopup* popup = (cScreenPopup*)((char*)createPopup());
-            cPopupInfo* sub = &popup->info;
-            popup->info.meType = 2;
-            popup->info.mtMessage.ui = GetHashValue32("kT_POPUPCMNCancelChallenge");
-            popup->info.mtMessage.eType = 3;
-            sub->setPopupOptionNames2(0, GetHashValue32("kT_CMNYes"));
-            sub->setPopupOptionNames2(1, GetHashValue32("kT_CMNNo"));
-            popup->info.miMiscData = cFEStateBraggingRights::kCancelChallengePopup;
+    case kONPREV:
+        if (isOnlinePath()) {
+            cScreenPopup* popup = createPopup();
+            cPopupInfo* info = &popup->info;
+            popup->info.meType = ePopupType_2Option;
+            popup->info.mtMessage.setID(GetHashValue32("kT_POPUPCMNCancelChallenge"));
+            info->setPopupOptionNames2(0, GetHashValue32("kT_CMNYes"));
+            info->setPopupOptionNames2(1, GetHashValue32("kT_CMNNo"));
+            popup->info.miMiscData = kCancelChallengePopup;
             popup->info.miDefaultOption = 1;
             showPopup(popup);
         } else {
-            cUIState* nextState = mpEngine->mpCustom->getPrevState(this, w->mMiscData);
+            cUIState* nextState = mpEngine->mpCustom->getPrevState(this, pWidget->mMiscData);
             PC_HOOK(track_packs_back, this, (void**)&nextState);    // PC: back to Track Packs (pc/fe/trackpacks.cpp)
-            if (nextState != 0)
+            if (nextState != 0) {
                 mpEngine->mStateStack.push(nextState);
-            MEM_fill(&cBERules_mRules, 0, 0x20);
+            }
+            MEM_fill(&cBERules_mRules, 0, sizeof(cBERules_mRules));
         }
         break;
-    case cUIState::kONGAINFOCUS:
-    case cUIState::kONLOSEFOCUS:
-        panel = w->mMiscData;
+    case kONGAINFOCUS:
+    case kONLOSEFOCUS:
+        panel = pWidget->mMiscData;
         mMenuCtrl[panel].setMenuItemColor();
         break;
-    case cUIState::kONOPTION:
-        if (isOn_38F8())
-            cFEStateNet::onWidgetEvent(w, event);
+    case kONOPTION:
+        if (isOnlinePath()) {
+            cFEStateNet::onWidgetEvent(pWidget, msg);
+        }
         break;
-    case cUIState::kONCHANGE:
-        if (isOn_38F8()) {
-            cSetupMan* snd = (cSetupMan*)cSetupMan::mSetupMan;
-            int slot = mMenuCtrl[0].findListBoxP((cUIListBox*)w);
-            snd->sendBraggingRule(slot, ((cUIListBox*)w)->getCurrentEntryData());
+    case kONCHANGE:
+        if (isOnlinePath()) {
+            cSetupMan* setupMan = cSetupMan::mSetupMan;
+            int slot = mMenuCtrl[0].findListBoxP((cUIListBox*)pWidget);
+            setupMan->sendBraggingRule(slot, ((cUIListBox*)pWidget)->getCurrentEntryData());
         } else {
-            panel = w->mMiscData;
-            int slot = mMenuCtrl[panel].findListBoxP((cUIListBox*)w);
-            int which = ((signed char*)mpGameEventMapping)[slot];
-            if (which != cFEStateBraggingRights::kNoRule)
-                updateBE(panel, which, ((cUIListBox*)w)->getCurrentEntryData());
+            panel = pWidget->mMiscData;
+            int slot = mMenuCtrl[panel].findListBoxP((cUIListBox*)pWidget);
+            int rule = mpGameEventMapping[slot];
+            if (rule != kNoRule) {
+                updateBE(panel, rule, ((cUIListBox*)pWidget)->getCurrentEntryData());
+            }
         }
         break;
     }
@@ -1378,113 +1089,99 @@ void cFEStateBraggingRights::onWidgetEvent(cUIThing* w, unsigned int event)
 //100%
 INCLUDE_ASM("fe/festateruleselect", fillHelpPopup__22cFEStateBraggingRightsP20cFEStateNetHelpPopup);
 #ifdef SKIP_ASM
-/**
- * Fills the bragging-rights help popup (vtable word 51, the cFEStateNet help-popup entry).
- *
- * Sets four options, the title kT_HELP65BraggingRights (+0x54), the two description lines
- * kT_HELP65BraggingRightsMessage and Message2, and the options kT_HELPCmnToggleHighlight (button 4),
- * kT_HELPCmnChangeHighlight (3), kT_HELP65Confirm (0) and kT_HELP65Cancel (1).
- *
- * @param popup  the help popup (cFEStateNetHelpPopup)
- */
 void cFEStateBraggingRights::fillHelpPopup(cFEStateNetHelpPopup* popup)
 {
     popup->setNumHelpOptions(4);
     popup->muiScreenName = GetHashValue32("kT_HELP65BraggingRights");
     popup->setDescription(0, GetHashValue32("kT_HELP65BraggingRightsMessage"));
     popup->setDescription(1, GetHashValue32("kT_HELP65BraggingRightsMessage2"));
-    popup->setOption(0, GetHashValue32("kT_HELPCmnToggleHighlight"), 4);
-    popup->setOption(1, GetHashValue32("kT_HELPCmnChangeHighlight"), 3);
-    popup->setOption(2, GetHashValue32("kT_HELP65Confirm"), 0);
-    popup->setOption(3, GetHashValue32("kT_HELP65Cancel"), 1);
+    popup->setOption(0, GetHashValue32("kT_HELPCmnToggleHighlight"), kHelpObject_LeftRight);
+    popup->setOption(1, GetHashValue32("kT_HELPCmnChangeHighlight"), kHelpObject_UpDown);
+    popup->setOption(2, GetHashValue32("kT_HELP65Confirm"), kHelpObject_Cross);
+    popup->setOption(3, GetHashValue32("kT_HELP65Cancel"), kHelpObject_Triangle);
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/festateruleselect", onWidgetMenu__22cFEStateBraggingRightsP7cUIMenuUiUi);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-static inline int isOn00193CF8()
+// Found by peak3project (github.com/peak3project/ssx3).
+int cFEStateBraggingRights::onWidgetMenu(cUIMenu* pMenu, unsigned int key, unsigned int)
 {
-    return cFEStateNet::fePath == cFEStateNet::kFEPathOnline;
-}
-/**
- * Handles menu events of the two bragging-rights menus: recolouring and which events pass on.
- *
- * kONOPTION and kONMISC return 0x100. kSCROLLCHANGE recolours the menu's panel (online, panel 0's selection is also
- * sent to the peer). kONNEXT returns 1 while either panel is unlocked. kONPREVIOUS returns 0 online.
- *
- * @param ctrl  the menu (On Tour: cUIMenu *pMenu)
- * @param msg  the menu event
- * @return 0x100, 1 or 0 as above, else 0x101
- */
-// Handles a menu event for one of the two radio list controls.
-int cFEStateBraggingRights::onWidgetMenu(cUIMenu* ctrl, unsigned int msg, unsigned int)
-{
-    int found = 0;
-    cBraggingRightsMenu* item;
+    int isFirst = 0;
+    cBraggingRightsMenu* panel;
     cBraggingRightsMenu* first = &mMenuCtrl[0];
-    if (first->mpPlayerMenu == ctrl) {
-        item = first;
-        found = 1;
+    if (first->mpPlayerMenu == pMenu) {
+        panel = first;
+        isFirst = 1;
     } else {
-        item = &mMenuCtrl[1];
-        if (item->mpPlayerMenu != ctrl) item = 0;
-    }
-    switch (msg) {
-    case cUIMenu::kONOPTION: case cUIMenu::kONMISC:
-        return 0x100;
-    case cUIMenu::kSCROLLCHANGE:
-        if (isOn00193CF8() && found) {
-            ((cSetupMan*)cSetupMan::mSetupMan)->sendBraggingSelection(ctrl->mScrollItemCurrent);
+        panel = &mMenuCtrl[1];
+        if (panel->mpPlayerMenu != pMenu) {
+            panel = 0;
         }
-        item->setMenuItemColor();
-        return 257;
+    }
+    switch (key) {
+    case cUIMenu::kONOPTION:
+    case cUIMenu::kONMISC:
+        return cUIMenu::kREPLY_PLAYEVENT;
+    case cUIMenu::kSCROLLCHANGE:
+        if (isOnlinePath() && isFirst) {
+            cSetupMan::mSetupMan->sendBraggingSelection(pMenu->mScrollItemCurrent);
+        }
+        panel->setMenuItemColor();
+        return cUIMenu::kREPLY_DEFAULT;
     case cUIMenu::kONNEXT:
-        if (mMenuCtrl[0].mbConfirmed == 0 || mMenuCtrl[1].mbConfirmed == 0) return 1;
-        return 257;
+        if (mMenuCtrl[0].mbConfirmed == 0 || mMenuCtrl[1].mbConfirmed == 0) {
+            return 1;
+        }
+        return cUIMenu::kREPLY_DEFAULT;
     case cUIMenu::kONPREVIOUS:
-        if (isOn00193CF8()) return 0;
+        if (isOnlinePath()) {
+            return 0;
+        }
         break;
     }
-    return 257;
+    return cUIMenu::kREPLY_DEFAULT;
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/festateruleselect", updateBE__22cFEStateBraggingRightsiii);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-static inline int other_193DE0(int p)
+// Found by peak3project (github.com/peak3project/ssx3).
+static inline int otherPlayer(int player)
 {
-    return p == 0;
+    return player == 0;
 }
 
-/**
- * Stores the value of one bragging-rights rule for a player in the rule records cBERules_mRules.Bragging.
- *
- * kBRAGRIGHTS_GIVEHEADSTART (HeadStartSecs), kBRAGRIGHTS_GIVEFULLBOOST (StartFullBoost), kBRAGRIGHTS_GIVEFASTRECOVERY
- * (FastRecovery) and kBRAGRIGHTS_STARTINHOLE (StartingPoints) go into the other player's record;
- * kBRAGRIGHTS_TAKENOUBER (NoUberTricks), kBRAGRIGHTS_TAKELEAKYAD (LooseAdrenalin), kBRAGRIGHTS_TAKELV1CHAR
- * (Level1Character) and kBRAGRIGHTS_TAKEHALFPOINTS (HalfPoints) into the player's own. Other rules are ignored.
- * The bragging-rights widget handler calls it when a choice changes, and cFEStateBraggingRights::onNetEvent when the
- * online peer reports one.
- *
- * @param player  the player whose panel set the rule (0 or 1)
- * @param which   the rule (eBRAGRIGHTs)
- * @param value   the chosen value
- */
-void cFEStateBraggingRights::updateBE(int player, int which, int value)
+// What a player gives goes into the opponent's record, what they take on into their own.
+void cFEStateBraggingRights::updateBE(int player, int rule, int value)
 {
-    switch (which) {
-    case kBRAGRIGHTS_GIVEHEADSTART: cBERules_mRules.Bragging[other_193DE0(player)].HeadStartSecs = value; break;
-    case kBRAGRIGHTS_GIVEFULLBOOST: cBERules_mRules.Bragging[other_193DE0(player)].StartFullBoost = value; break;
-    case kBRAGRIGHTS_GIVEFASTRECOVERY: cBERules_mRules.Bragging[other_193DE0(player)].FastRecovery = value; break;
-    case kBRAGRIGHTS_TAKENOUBER: cBERules_mRules.Bragging[player].NoUberTricks = value; break;
-    case kBRAGRIGHTS_TAKELEAKYAD: cBERules_mRules.Bragging[player].LooseAdrenalin = value; break;
-    case kBRAGRIGHTS_TAKELV1CHAR: cBERules_mRules.Bragging[player].Level1Character = value; break;
-    case kBRAGRIGHTS_TAKEHALFPOINTS: cBERules_mRules.Bragging[player].HalfPoints = value; break;
-    case kBRAGRIGHTS_STARTINHOLE: cBERules_mRules.Bragging[other_193DE0(player)].StartingPoints = value; break;
+    switch (rule) {
+    case kBRAGRIGHTS_GIVEHEADSTART:
+        cBERules_mRules.Bragging[otherPlayer(player)].HeadStartSecs = value;
+        break;
+    case kBRAGRIGHTS_GIVEFULLBOOST:
+        cBERules_mRules.Bragging[otherPlayer(player)].StartFullBoost = value;
+        break;
+    case kBRAGRIGHTS_GIVEFASTRECOVERY:
+        cBERules_mRules.Bragging[otherPlayer(player)].FastRecovery = value;
+        break;
+    case kBRAGRIGHTS_TAKENOUBER:
+        cBERules_mRules.Bragging[player].NoUberTricks = value;
+        break;
+    case kBRAGRIGHTS_TAKELEAKYAD:
+        cBERules_mRules.Bragging[player].LooseAdrenalin = value;
+        break;
+    case kBRAGRIGHTS_TAKELV1CHAR:
+        cBERules_mRules.Bragging[player].Level1Character = value;
+        break;
+    case kBRAGRIGHTS_TAKEHALFPOINTS:
+        cBERules_mRules.Bragging[player].HalfPoints = value;
+        break;
+    case kBRAGRIGHTS_STARTINHOLE:
+        cBERules_mRules.Bragging[otherPlayer(player)].StartingPoints = value;
+        break;
     }
 }
 #endif
@@ -1492,37 +1189,25 @@ void cFEStateBraggingRights::updateBE(int player, int which, int value)
 //100%
 INCLUDE_ASM("fe/festateruleselect", getBEData__22cFEStateBraggingRightsii);
 #ifdef SKIP_ASM
-static inline int other_3F38(int c) { return c == 0; }
-
-/**
- * Returns the value of one bragging-rights rule for a player from the rule records cBERules_mRules.Bragging.
- *
- * Reads the same fields cFEStateBraggingRights::updateBE writes: the GIVE rules and kBRAGRIGHTS_STARTINHOLE from the
- * other player's record, the TAKE rules from the player's own.
- *
- * @param chan  the player (0 or 1)
- * @param kind  the rule (eBRAGRIGHTs)
- * @return the rule's value, or -1 for other rules
- */
-int cFEStateBraggingRights::getBEData(int chan, int kind)
+int cFEStateBraggingRights::getBEData(int player, int rule)
 {
-    switch (kind) {
+    switch (rule) {
     case kBRAGRIGHTS_GIVEHEADSTART:
-        return cBERules_mRules.Bragging[other_3F38(chan)].HeadStartSecs;
+        return cBERules_mRules.Bragging[otherPlayer(player)].HeadStartSecs;
     case kBRAGRIGHTS_GIVEFULLBOOST:
-        return cBERules_mRules.Bragging[other_3F38(chan)].StartFullBoost;
+        return cBERules_mRules.Bragging[otherPlayer(player)].StartFullBoost;
     case kBRAGRIGHTS_GIVEFASTRECOVERY:
-        return cBERules_mRules.Bragging[other_3F38(chan)].FastRecovery;
+        return cBERules_mRules.Bragging[otherPlayer(player)].FastRecovery;
     case kBRAGRIGHTS_TAKENOUBER:
-        return cBERules_mRules.Bragging[chan].NoUberTricks;
+        return cBERules_mRules.Bragging[player].NoUberTricks;
     case kBRAGRIGHTS_TAKELEAKYAD:
-        return cBERules_mRules.Bragging[chan].LooseAdrenalin;
+        return cBERules_mRules.Bragging[player].LooseAdrenalin;
     case kBRAGRIGHTS_TAKELV1CHAR:
-        return cBERules_mRules.Bragging[chan].Level1Character;
+        return cBERules_mRules.Bragging[player].Level1Character;
     case kBRAGRIGHTS_TAKEHALFPOINTS:
-        return cBERules_mRules.Bragging[chan].HalfPoints;
+        return cBERules_mRules.Bragging[player].HalfPoints;
     case kBRAGRIGHTS_STARTINHOLE:
-        return cBERules_mRules.Bragging[other_3F38(chan)].StartingPoints;
+        return cBERules_mRules.Bragging[otherPlayer(player)].StartingPoints;
     default:
         return -1;
     }
@@ -1532,16 +1217,6 @@ int cFEStateBraggingRights::getBEData(int chan, int kind)
 //100%
 INCLUDE_ASM("fe/festateruleselect", updateConfirmedState__22cFEStateBraggingRights);
 #ifdef SKIP_ASM
-struct cUIScreen;
-
-// The first panel's lock flag (an inline read; the direct member read schedules differently).
-static inline int firstPanelConfirmed(cFEStateBraggingRights* state) { return state->mMenuCtrl[0].mbConfirmed; }
-/**
- * Plays the bragging-rights screen's "wait 1" or "wait 2" label when exactly one of the two panels is locked.
- *
- * "wait 1" when the first panel's mbConfirmed is set and the second's clear, "wait 2" the other way round;
- * nothing when both or neither are locked.
- */
 void cFEStateBraggingRights::updateConfirmedState()
 {
     if (mMenuCtrl[0].mbConfirmed != 0 && mMenuCtrl[1].mbConfirmed == 0) {
@@ -1549,7 +1224,7 @@ void cFEStateBraggingRights::updateConfirmedState()
         if (frame != cUIScreen::kNoFrame) {
             mpScreen->playFrame(frame, 1);
         }
-    } else if (firstPanelConfirmed(this) == 0 && mMenuCtrl[1].mbConfirmed != 0) {
+    } else if (isFirstConfirmed(this) == 0 && mMenuCtrl[1].mbConfirmed != 0) {
         int frame = mpScreen->getFrameByLabel(GetHashValue32("wait 2"));
         if (frame != cUIScreen::kNoFrame) {
             mpScreen->playFrame(frame, 1);
@@ -1561,25 +1236,10 @@ void cFEStateBraggingRights::updateConfirmedState()
 //100%
 INCLUDE_ASM("fe/festateruleselect", handleEvent__22cFEStateBraggingRightsiPv);
 #ifdef SKIP_ASM
-static inline int isOn00194138()
+int cFEStateBraggingRights::handleEvent(int eventType, void* eventData)
 {
-    return cFEStateNet::fePath == cFEStateNet::kFEPathOnline;
-}
-
-/**
- * Passes an event on to the online states' shared handler while the game is online.
- *
- * When cFEStateNet::fePath is 1 it returns cFEStateNet::handleEvent(this, @p msgId, @p data), the slot-24 handler that
- * every cFEStateNet-derived state uses; otherwise it ignores the event and returns 0.
- *
- * @param msgId  the event id (On Tour: int msg)
- * @param data   the event data (On Tour: void *pParam)
- * @return the handler's result, or 0
- */
-int cFEStateBraggingRights::handleEvent(int msgId, void* data)
-{
-    if (isOn00194138()) {
-        return cFEStateNet::handleEvent(msgId, data);
+    if (isOnlinePath()) {
+        return cFEStateNet::handleEvent(eventType, eventData);
     }
     return 0;
 }
@@ -1588,25 +1248,10 @@ int cFEStateBraggingRights::handleEvent(int msgId, void* data)
 //100%
 INCLUDE_ASM("fe/festateruleselect", onPopupEvent__22cFEStateBraggingRightsP8cUIStateUi);
 #ifdef SKIP_ASM
-extern "C" void onCancelChallengePopupEvent__22cFEStateBraggingRightsP8cUIStatei(cFEStateBraggingRights* self, cUIState* a1, int a2);
-
-static inline int isOn00194168()
-{
-    return cFEStateNet::fePath == cFEStateNet::kFEPathOnline;
-}
-
-/**
- * Handles popup events online: the cancel-challenge popup (id 0x838) separately, others with cFEStateNet::onPopupEvent.
- *
- * Does nothing offline.
- *
- * @param pPopup  the popup that sent the event
- * @param Event  the popup event
- */
 void cFEStateBraggingRights::onPopupEvent(cUIState* pPopup, unsigned int Event)
 {
-    if (isOn00194168()) {
-        if (pPopup->miMiscData == cFEStateBraggingRights::kCancelChallengePopup) {
+    if (isOnlinePath()) {
+        if (pPopup->miMiscData == kCancelChallengePopup) {
             onCancelChallengePopupEvent(pPopup, Event);
         } else {
             cFEStateNet::onPopupEvent(pPopup, Event);
@@ -1618,76 +1263,58 @@ void cFEStateBraggingRights::onPopupEvent(cUIState* pPopup, unsigned int Event)
 //100%
 INCLUDE_ASM("fe/festateruleselect", onNetEvent__22cFEStateBraggingRightsiPv);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-// PORT: several callees are declared with other parameter types elsewhere; bind local views by asm label
-extern "C" int cUIListBox_getEntryByData_41B0(void* item, int key, unsigned char* out) __asm__("cUIListBox_getEntryByData");
-extern "C" int LobbyMan_getRoomName_41B0(void* self) __asm__("getRoomName__8LobbyMan");
-
-struct sRadioMsg_41B0 {
-    char pad0[8];
-    int panel;           // 0x8
-    int idx;             // 0xC
-    int key;             // 0x10
-};
-
-/**
- * Handles the online messages of the bragging-rights screen (vtable word 63, cFEStateNet entry 31).
- *
- * 251 selects the data's row idx in the given panel's menu. 252 finds the list entry whose data is the message's key in
- * the given panel's list idx, selects it and stores the value for the row's rule (+0x738 table; cFEStateBraggingRights::updateBE) unless
- * the rule is kNoRule. 253 locks the panel (cBraggingRightsMenu::setConfirmed with 1) and refreshes the wait labels
- * (cFEStateBraggingRights::updateConfirmedState). 254 unlocks it, recolours it (cBraggingRightsMenu::setEnableItem),
- * selects its row 0 and plays label "11" (panel 0) or "21". 238, 241, 248, 250, 274 and 275 call cFEStateNet::showChallengeLostPopup. 268
- * hands cFEStateNet::pushState a new chat room (cFEStateChatRoom, 1852 bytes) when LobbyMan::getRoomName(LobbyMan_mLobbyMan) is true,
- * else a new online main menu (1744 bytes). Others go to cFEStateNet::onNetEvent.
- *
- * @param msg   the message
- * @param baseData  the message data (+0x8 panel, +0xC row or list index, +0x10 key)
- * @return 0, or cFEStateNet::onNetEvent's result for other messages
- */
-int cFEStateBraggingRights::onNetEvent(int msg, void* baseData)
+// Found by peak3project (github.com/peak3project/ssx3).
+// The setup events say what the opponent, or this player, did on a panel (cSetupMan); the opponent's have no other
+// way to the screen.
+int cFEStateBraggingRights::onNetEvent(int eventType, void* eventData)
 {
-    sRadioMsg_41B0* data = (sRadioMsg_41B0*)baseData;
-    switch (msg) {
-    case 251:
-        (((&mMenuCtrl[0])))[data->panel].mpPlayerMenu->setSelectedByIndex(*(unsigned char*)&data->idx);
+    online::SetupRuleEvent* event = (online::SetupRuleEvent*)eventData;     // the others begin like it
+    switch (eventType) {
+    case kNetEvent_SetupRow:
+        mMenuCtrl[event->mFlag].mpPlayerMenu->setSelectedByIndex(((online::SetupRowEvent*)eventData)->mRow);
         break;
-    case 252: {
-        unsigned char out;
-        void* item = (&(((&mMenuCtrl[0])))[data->panel].mpListBox[0])[data->idx];
-        if (!cUIListBox_getEntryByData_41B0(item, data->key, &out)) {
+    case kNetEvent_SetupRule: {
+        unsigned char index;
+        cUIListBox** boxes = mMenuCtrl[event->mFlag].mpListBox;
+        cUIListBox* box = boxes[event->mRuleSlot];
+        if (!box->getEntryByData(event->mRuleValue, &index)) {
             break;
         }
-        ((cUIListBox*)item)->setCurrentEntryByIndex(out);
-        int slot = (((&mMenuCtrl[0])))[data->panel].findListBoxP((cUIListBox*)item);
-        int which = ((signed char*)mpGameEventMapping)[slot];
-        if (which == cFEStateBraggingRights::kNoRule) {
+        box->setCurrentEntryByIndex(index);
+        int slot = mMenuCtrl[event->mFlag].findListBoxP(box);
+        int rule = mpGameEventMapping[slot];
+        if (rule == kNoRule) {
             break;
         }
-        int panel = data->panel;
-        updateBE(panel, which, ((cUIListBox*)item)->getCurrentEntryData());
+        int panel = event->mFlag;
+        updateBE(panel, rule, box->getCurrentEntryData());
         break;
     }
-    case 253:
-        (((&mMenuCtrl[0])))[data->panel].setConfirmed(1);
+    case kNetEvent_SetupLock:
+        mMenuCtrl[event->mFlag].setConfirmed(1);
         updateConfirmedState();
         break;
-    case 238: case 241: case 248: case 250: case 274: case 275:
-        showChallengeLostPopup(msg);
+    case kNetEvent_ChallengeAborted:
+    case 241:
+    case kNetEvent_OpponentCancelledSetup:
+    case 250:
+    case kNetEvent_ChallengeTimeout:
+    case kNetEvent_ConnectionLost:
+        showChallengeLostPopup(eventType);
         break;
-    case 268:
-        if (LobbyMan_getRoomName_41B0(LobbyMan_mLobbyMan)) {
+    case kNetEvent_ChallengeCancelled:
+        if (LobbyMan_mLobbyMan->getRoomName()) {
             pushState(new ("cFEStateChatRoom", 0, 0) cFEStateChatRoom(mpEngine));
         } else {
             pushState(new ("cFEStateOnlineMainMenu", 0, 0) cFEStateOnlineMainMenu(mpEngine));
         }
         break;
-    case 254: {
-        (((&mMenuCtrl[0])))[data->panel].setConfirmed(0);
-        (((&mMenuCtrl[0])))[data->panel].setEnableItem(mpScreen);
-        (((&mMenuCtrl[0])))[data->panel].mpPlayerMenu->setSelectedByIndex(0);
-        int frame = data->panel == 0 ? mpScreen->getFrameByLabel(GetHashValue32("11"))
-                                     : mpScreen->getFrameByLabel(GetHashValue32("21"));
+    case kNetEvent_SetupUnlock: {
+        mMenuCtrl[event->mFlag].setConfirmed(0);
+        mMenuCtrl[event->mFlag].setEnableItem(mpScreen);
+        mMenuCtrl[event->mFlag].mpPlayerMenu->setSelectedByIndex(0);
+        int frame = event->mFlag == 0 ? mpScreen->getFrameByLabel(GetHashValue32("11"))
+                                      : mpScreen->getFrameByLabel(GetHashValue32("21"));
         if (frame == cUIScreen::kNoFrame) {
             break;
         }
@@ -1695,7 +1322,7 @@ int cFEStateBraggingRights::onNetEvent(int msg, void* baseData)
         break;
     }
     default:
-        return cFEStateNet::onNetEvent(msg, data);
+        return cFEStateNet::onNetEvent(eventType, eventData);
     }
     return 0;
 }
@@ -1704,25 +1331,15 @@ int cFEStateBraggingRights::onNetEvent(int msg, void* baseData)
 //100%
 INCLUDE_ASM("fe/festateruleselect", onCancelChallengePopupEvent__22cFEStateBraggingRightsP8cUIStatei);
 #ifdef SKIP_ASM
-/**
- * Handles an event of the bragging-rights screen's cancel-challenge popup (id kCancelChallengePopup).
- *
- * kONSCREENPOPUPOPTION0 (confirmed) cancels the online race setup (cSetupMan::cancelSetup(cSetupMan::mSetupMan, 249)
- * when cSetupMan::mSetupMan is set) and calls the empty func_001A94D8; other events go to cFEStateNet::onPopupEvent.
- * cFEStateBraggingRights::onPopupEvent calls it online for that popup.
- *
- * @param popup  the popup
- * @param popupEvent  the popup event
- */
-void cFEStateBraggingRights::onCancelChallengePopupEvent(cUIState* popup, int popupEvent)
+void cFEStateBraggingRights::onCancelChallengePopupEvent(cUIState* popup, int event)
 {
-    if (popupEvent == cUIState::kONSCREENPOPUPOPTION0) {
+    if (event == kONSCREENPOPUPOPTION0) {
         if (cSetupMan::mSetupMan != 0) {
-            ((cSetupMan*)cSetupMan::mSetupMan)->cancelSetup(249);
+            cSetupMan::mSetupMan->cancelSetup(kNetEvent_CancelledSetup);
         }
-        func_001A94D8(this);
+        func_001A94D8(this);                // does nothing
     } else {
-        cFEStateNet::onPopupEvent(popup, popupEvent);
+        cFEStateNet::onPopupEvent(popup, event);
     }
 }
 #endif
@@ -1730,21 +1347,14 @@ void cFEStateBraggingRights::onCancelChallengePopupEvent(cUIState* popup, int po
 //100%
 INCLUDE_ASM("fe/festateruleselect", DisableTextWidget);
 #ifdef SKIP_ASM
-/**
- * Greys out a text widget.
- *
- * Calls the widget's virtual slot 8 with 1, then caps the first component of its colour (+0x1C) at 0.5 and
- * applies it with virtual slot 11 when it was brighter.
- *
- * @param self  the widget (not a method: a free function)
- */
-extern "C" void DisableTextWidget(cUIThing* self)
+// Greys a widget: static, and at most half opaque.
+extern "C" void DisableTextWidget(cUIThing* widget)
 {
-    self->setStatic(1);
-    tARGB colour = self->mColour;
+    widget->setStatic(1);
+    tARGB colour = widget->mColour;
     if (colour.A > 0.5f) {
         colour.A = 0.5f;
-        self->setColour(colour);
+        widget->setColour(colour);
     }
 }
 #endif

@@ -66,52 +66,39 @@
 #include "seg/libgcc.h"
 #include "ui/uistatestack.h"
 #include "util/bxps2memcard.h"
+#include "util/string16.h"
 #include "fe/festatemainmenu.h"
 #include "fe/festateruleselect.h"
 
 #ifdef SKIP_ASM
-extern "C" int BuddyMan_isLoggedIn(void* self);
-extern "C" void* cBXString_operatorE1(void* self, const char* str);
-extern "C" void* cBXString_operatorE(void* self, void* other);
-extern "C" void sprintf1(void* str, const unsigned short* fmt, char* buf);
-struct cUIScreen;
-extern int cFEStateChallengePopup_raceSetup;
-extern "C" int addEntryByStringID__10cUIListBoxUiPv(void* box, int id, int a2);
-extern "C" void setCurrentEntryByIndex__10cUIListBoxi(void* self, int a1);
-struct cBXString;
 extern "C" void showQualityMeter(void* screen, int slot, int ping);
-extern "C" void* __30cFEStateChallengeReceivedPopupP9cUIEngineP11cFEStateNetPCc(cFEStateChallengeReceivedPopup* self,
-        cUIEngine* a1, cFEStateNet* a2, const char* name);
 extern "C" void MEM_fill(void* dst, int c, int n);
 #endif
+
+// The rows of the two popups (their mMiscData).
+enum {
+    kItemSelectEvent = 7,
+    kItemSubmit = 9,
+    kItemCancel = 10,
+    kItemAccept = 11,
+    kItemDecline = 12
+};
 
 //100%
 INCLUDE_ASM("fe/festatenetchallenge", __22cFEStateChallengePopupP9cUIEngineP8cUIState);
 #ifdef SKIP_ASM
-/**
- * Constructs the "send a challenge" popup state and resets the new-race interface for it.
- *
- * Runs the cFEStateNet constructor (cFEStateNet::cFEStateNet) with @p engine and @p owner, stores cFEStateChallengePopup_vtbl,
- * points mpEventOptions at cFEStateChallengePopup::defaultEventOptions, sets mHashName 0x3F, clears mbChallengeSent,
- * mpLBRankedGame and cFEStateChallengePopup_raceSetup. On the new-race interface (cBE interface 0) it sets
- * cBENewRaceInterface::bIsBamLocation to 1, clears cBENewRaceInterface_newRace.iLocationIdx, sets game mode 0 and event
- * 0 and resets it; finally sets mbFirstCreate.
- *
- * @param engine  the UI engine (On Tour cUIState's pEngine)
- * @param owner  the parent state (On Tour pParentState)
- */
 cFEStateChallengePopup::cFEStateChallengePopup(cUIEngine* engine, cUIState* owner) : cFEStateNet(engine, owner)
 {
-    mpEventOptions = (int*)cFEStateChallengePopup::defaultEventOptions;
-    mHashName = 0x3F;
+    mpEventOptions = &defaultEventOptions;
+    mHashName = kFESTATE_CHALLENGE;
     mbChallengeSent = 0;
     mpLBRankedGame = 0;
-    cFEStateChallengePopup_raceSetup = 0;
-    cBENewRaceInterface* race = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
+    raceSetup[0] = 0;
+    cBENewRaceInterface* race = (cBENewRaceInterface*)cBE::getBE()->getInterface(kInt_Newrace);
     cBENewRaceInterface::bIsBamLocation = 1;
     cBENewRaceInterface_newRace.iLocationIdx = 0;
-    race->setGameMode(0);
-    race->setGameEvent(0);
+    race->setGameMode(kGAMEMODE_RACE);
+    race->setGameEvent(kGAMEEVENT_RACE);
     race->submit();
     mbFirstCreate = 1;
 }
@@ -120,22 +107,6 @@ cFEStateChallengePopup::cFEStateChallengePopup(cUIEngine* engine, cUIState* owne
 //100%
 INCLUDE_ASM("fe/festatenetchallenge", onCreateScreen__22cFEStateChallengePopup);
 #ifdef SKIP_ASM
-extern "C" void fillRaceTexts__22cFEStateChallengePopupP19cBENewRaceInterfaceP9cUIScreen(cFEStateChallengePopup* self, cBENewRaceInterface* iface, cUIScreen* screen);
-extern "C" void clearChallengeSent__22cFEStateChallengePopup(cFEStateChallengePopup* self);
-// cFEStateChallengePopup_raceSetup is 8 bytes (config/symbol_addrs.txt); its second word was the separate symbol D_004A4E8C.
-extern int cFEStateChallengePopup_raceSetup_w[2] __asm__("cFEStateChallengePopup_raceSetup");
-
-
-
-/**
- * Creates the "240challenge_popup" screen and fills it from the current race setup.
- *
- * Calls its slot 32 (cFEStateChallengePopup::publishPresence) first. When the screen is created: plays it, sets the new-race interface's AI
- * count to cFEStateChallengePopup_raceSetup's second word and calls that interface's slot 1, fills the race texts (cFEStateChallengePopup::fillRaceTexts), resets
- * the challenge state (cFEStateChallengePopup::clearChallengeSent), asks LobbyMan about mOpponent (LobbyMan::findPlayer) and runs clearOpponentStats on the
- * screen. Re-selects "MenuChallenge" row 6 except on the first creation (mbFirstCreate, then cleared). Opens the
- * disconnected popup (cFEStateNet::showDisconnectPopup) when LobbyMan's mState is 0.
- */
 void cFEStateChallengePopup::onCreateScreen()
 {
     publishPresence();
@@ -144,12 +115,12 @@ void cFEStateChallengePopup::onCreateScreen()
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);
-        cBENewRaceInterface* iface = (cBENewRaceInterface*)((char*)cBE::getBE()->getInterface(0));
-        iface->setNumberAI(cFEStateChallengePopup_raceSetup_w[1]);
-        iface->submit();
-        this->fillRaceTexts(iface, mpScreen);
-        this->clearChallengeSent();
-        LobbyMan_mLobbyMan->findPlayer((LobbyMan_mLobbyMan->mOpponent.Str));
+        cBENewRaceInterface* race = (cBENewRaceInterface*)cBE::getBE()->getInterface(kInt_Newrace);
+        race->setNumberAI(raceSetup[1]);
+        race->submit();
+        fillRaceTexts(race, mpScreen);
+        clearChallengeSent();
+        LobbyMan_mLobbyMan->findPlayer(LobbyMan_mLobbyMan->mOpponent.Str);
         clearOpponentStats(mpScreen);
         if (mbFirstCreate == 0) {
             ((cUIMenu*)mpScreen->getObjectByHashName(GetHashValue32("MenuChallenge")))->setSelectedByIndex(6);
@@ -158,7 +129,7 @@ void cFEStateChallengePopup::onCreateScreen()
         }
     }
     if (LobbyMan_mLobbyMan->mState == 0) {
-        this->showDisconnectPopup();
+        showDisconnectPopup();
     }
 }
 #endif
@@ -166,11 +137,6 @@ void cFEStateChallengePopup::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/festatenetchallenge", onGainTransition__22cFEStateChallengePopupb);
 #ifdef SKIP_ASM
-/**
- * Prepares the challenge popup as it opens: calls its slot 32 (cFEStateChallengePopup::publishPresence).
- *
- * @return 1 (the transition is done)
- */
 bool cFEStateChallengePopup::onGainTransition(bool)
 {
     publishPresence();
@@ -181,49 +147,33 @@ bool cFEStateChallengePopup::onGainTransition(bool)
 //100%
 INCLUDE_ASM("fe/festatenetchallenge", onGainFocus__22cFEStateChallengePopupP8cUIState);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void setOptionListBoxes__22cFEStateChallengePopupi(cFEStateChallengePopup* self, int a1);
-extern "C" void setOptionsLocked__22cFEStateChallengePopupi(cFEStateChallengePopup* self, int a1);
+// Found by peak3project (github.com/peak3project/ssx3).
 
-/**
- * Refreshes the challenge options when the popup regains focus.
- *
- * Runs the cFEStateNet onGainFocus (cFEStateNet::onGainFocus), shows the network interface's bIsRankedGame in
- * "ListBoxRankedGame" (row ranked ^ 1), picks the event's allowed-options table for mpEventOptions by the event kind
- * newRace.cGameEvent (1 cFEStateChallengePopup::slopestyleEventOptions, 2
- * cFEStateChallengePopup::superpipeEventOptions, 3 cFEStateChallengePopup::bigAirEventOptions, 4
- * cFEStateChallengePopup::rivalTimeEventOptions, 5 cFEStateChallengePopup::rivalPointsEventOptions, else
- * cFEStateChallengePopup::defaultEventOptions), then updates the option widgets for ranked play
- * (cFEStateChallengePopup::setOptionListBoxes) and locks them while mbChallengeSent
- * (cFEStateChallengePopup::setOptionsLocked). The comment above it ("picks the mode title") does not match the code.
- *
- * @param pPrevState  the state that had focus before (On Tour pPrevState)
- */
 void cFEStateChallengePopup::onGainFocus(cUIState* pPrevState)
 {
     cFEStateNet::onGainFocus(pPrevState);
-    SSXApp->BE->getInterface(7);
+    SSXApp->BE->getInterface(kInt_Network);
     mpLBRankedGame->setCurrentEntryByIndex(cBENetworkInterface_networkOpt.bIsRankedGame ^ 1);
-    cBE::getBE()->getInterface(0);
+    cBE::getBE()->getInterface(kInt_Newrace);
     switch (cBENewRaceInterface_newRace.cGameEvent) {
     case kGAMEEVENT_BIGAIR:
-        mpEventOptions = (int*)cFEStateChallengePopup::bigAirEventOptions;
+        mpEventOptions = &bigAirEventOptions;
         break;
     case kGAMEEVENT_SLOPESTYLE:
-        mpEventOptions = (int*)cFEStateChallengePopup::slopestyleEventOptions;
+        mpEventOptions = &slopestyleEventOptions;
         break;
     case kGAMEEVENT_SUPERPIPE:
-        mpEventOptions = (int*)cFEStateChallengePopup::superpipeEventOptions;
+        mpEventOptions = &superpipeEventOptions;
         break;
     case kGAMEEVENT_RIVALPOINTS:
-        mpEventOptions = (int*)cFEStateChallengePopup::rivalPointsEventOptions;
+        mpEventOptions = &rivalPointsEventOptions;
         break;
     case kGAMEEVENT_RIVALTIME:
-        mpEventOptions = (int*)cFEStateChallengePopup::rivalTimeEventOptions;
+        mpEventOptions = &rivalTimeEventOptions;
         break;
     case kGAMEEVENT_RACE:
     default:
-        mpEventOptions = (int*)cFEStateChallengePopup::defaultEventOptions;
+        mpEventOptions = &defaultEventOptions;
         break;
     }
     setOptionListBoxes(cBENetworkInterface_networkOpt.bIsRankedGame);
@@ -234,9 +184,6 @@ void cFEStateChallengePopup::onGainFocus(cUIState* pPrevState)
 //100%
 INCLUDE_ASM("fe/festatenetchallenge", onUpdate__22cFEStateChallengePopup);
 #ifdef SKIP_ASM
-/**
- * Updates the challenge popup: just the cFEStateNet update (cFEStateNet::onUpdate).
- */
 void cFEStateChallengePopup::onUpdate()
 {
     cFEStateNet::onUpdate();
@@ -246,117 +193,98 @@ void cFEStateChallengePopup::onUpdate()
 //100%
 INCLUDE_ASM("fe/festatenetchallenge", onWidgetMenu__22cFEStateChallengePopupP7cUIMenuUiUi);
 #ifdef SKIP_ASM
-/**
- * Menu events on the challenge popup: reports kONOPTION and kONMISC as handled (0x100), every other as not (0x101).
- *
- * @param pMenu  the menu (On Tour pMenu); unused
- * @param key  the menu event (On Tour Event)
- * @return 0x100 for kONOPTION and kONMISC, else 0x101
- */
 int cFEStateChallengePopup::onWidgetMenu(cUIMenu* pMenu, unsigned int key, unsigned int)
 {
-    int result = 257;
-    if (key < 10) {
-        if (key < 8) {
-            result = 257;
+    int reply = cUIMenu::kREPLY_DEFAULT;
+    if (key <= cUIMenu::kONMISC) {
+        if (key < cUIMenu::kONOPTION) {
+            reply = cUIMenu::kREPLY_DEFAULT;    // (a plain test for the two keys compiles differently)
         } else {
-            return 0x100;
+            return cUIMenu::kREPLY_PLAYEVENT;
         }
     }
-    return result;
+    return reply;
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/festatenetchallenge", onWidgetCreate__22cFEStateChallengePopupP8cUIThing);
 #ifdef SKIP_ASM
-struct cUIText;
-extern "C" unsigned char cUIListBox_addEntryByAsciiString(void* self, const char* text, int data);
-extern unsigned char cFEStateChallengePopup_raceSetup_E128[8] __asm__("cFEStateChallengePopup_raceSetup");
+static inline int isNamed(int id, char* name)
+{
+    return id == GetHashValue32(name);
+}
 
-static inline int IsHash1AE128(int id, char* name) { return id == GetHashValue32(name); }
-
-/**
- * Sets up the challenge popup's widgets as the screen creates them.
- *
- * "TextTitle", "TextSelectPeakEvent" and "TextRankedGame" are made visible (slot 9, setVisible); "TextPlayerName"
- * shows LobbyMan's mOpponent; "Textselectevent" gets id 7 (setUseStaticColour(1)); the peak, course and event labels
- * get their "kT_OVRCMN..." texts. "TextSubmit" ("kT_CMNSubmit") gets id 9 and "TextCancel" ("kT_BTNCancel") id 10.
- * The list boxes are filled and kept: "ListBoxRankedGame" (yes 1 / no 0) mpLBRankedGame, "ListBoxCPURiders" (none,
- * 1-4, set to cFEStateChallengePopup_raceSetup's fifth byte) mpLBCPURiders, "ListBoxPowerUps", "ListBoxMultipliers" and "ListBoxPointicons"
- * (yes 0 / no 1) in their members. "MenuChallenge" gets attribute bit 7.
- *
- * @param pWidget  the widget being created (On Tour pWidget)
- */
 void cFEStateChallengePopup::onWidgetCreate(cUIThing* pWidget)
 {
     cUIText* item = (cUIText*)pWidget;
-    if (IsHash1AE128(item->mHashName, "TextTitle")) {
+    cUIListBox* box = (cUIListBox*)pWidget;
+    if (isNamed(item->mHashName, "TextTitle")) {
         item->setVisible(1);
-    } else if (IsHash1AE128(item->mHashName, "TextPlayerName")) {
-        item->setAsciiString((LobbyMan_mLobbyMan->mOpponent.Str));
+    } else if (isNamed(item->mHashName, "TextPlayerName")) {
+        item->setAsciiString(LobbyMan_mLobbyMan->mOpponent.Str);
         item->setVisible(1);
-    } else if (IsHash1AE128(item->mHashName, "TextSelectPeakEvent")) {
+    } else if (isNamed(item->mHashName, "TextSelectPeakEvent")) {
         item->setVisible(1);
-    } else if (IsHash1AE128(item->mHashName, "Textselectevent")) {
-        item->mMiscData = 7;
+    } else if (isNamed(item->mHashName, "Textselectevent")) {
+        item->mMiscData = kItemSelectEvent;
         item->setUseStaticColour(1);
-    } else if (IsHash1AE128(item->mHashName, "PeakLabel")) {
+    } else if (isNamed(item->mHashName, "PeakLabel")) {
         item->setUnicodeStringByID(GetHashValue32("kT_OVRCMNPeakColon"));
         item->setVisible(1);
-    } else if (IsHash1AE128(item->mHashName, "CourseLabel")) {
+    } else if (isNamed(item->mHashName, "CourseLabel")) {
         item->setUnicodeStringByID(GetHashValue32("kT_OVRCMNCourseColon"));
         item->setVisible(1);
-    } else if (IsHash1AE128(item->mHashName, "EventLabel")) {
+    } else if (isNamed(item->mHashName, "EventLabel")) {
         item->setUnicodeStringByID(GetHashValue32("kT_OVRCMNEventColon"));
         item->setVisible(1);
-    } else if (IsHash1AE128(item->mHashName, "TextRankedGame")) {
+    } else if (isNamed(item->mHashName, "TextRankedGame")) {
         item->setVisible(1);
-    } else if (IsHash1AE128(item->mHashName, "TextSubmit")) {
+    } else if (isNamed(item->mHashName, "TextSubmit")) {
         item->setUnicodeStringByID(GetHashValue32("kT_CMNSubmit"));
-        item->mMiscData = 9;
+        item->mMiscData = kItemSubmit;
         item->setUseStaticColour(1);
         item->setVisible(1);
         item->setUseStaticColour(1);
-    } else if (IsHash1AE128(item->mHashName, "TextCancel")) {
+    } else if (isNamed(item->mHashName, "TextCancel")) {
         item->setUnicodeStringByID(GetHashValue32("kT_BTNCancel"));
-        item->mMiscData = 10;
+        item->mMiscData = kItemCancel;
         item->setVisible(1);
-    } else if (IsHash1AE128(item->mHashName, "ListBoxRankedGame")) {
-        addEntryByStringID__10cUIListBoxUiPv(item, GetHashValue32("kT_CMNYes"), 1);
-        addEntryByStringID__10cUIListBoxUiPv(item, GetHashValue32("kT_CMNNo"), 0);
+    } else if (isNamed(item->mHashName, "ListBoxRankedGame")) {
+        box->addEntryByStringID(GetHashValue32("kT_CMNYes"), (void*)1);
+        box->addEntryByStringID(GetHashValue32("kT_CMNNo"), (void*)0);
         item->setVisible(1);
-        static_cast<cUIListBox*>(pWidget)->setUseStaticColour(true);
-        mpLBRankedGame = static_cast<cUIListBox*>(pWidget);
-    } else if (IsHash1AE128(item->mHashName, "ListBoxCPURiders")) {
-        addEntryByStringID__10cUIListBoxUiPv(item, GetHashValue32("kT_CMNHUDNone"), 0);
-        cUIListBox_addEntryByAsciiString(item, "1", 1);
-        cUIListBox_addEntryByAsciiString(item, "2", 2);
-        cUIListBox_addEntryByAsciiString(item, "3", 3);
-        cUIListBox_addEntryByAsciiString(item, "4", 4);
+        box->setUseStaticColour(true);
+        mpLBRankedGame = box;
+    } else if (isNamed(item->mHashName, "ListBoxCPURiders")) {
+        box->addEntryByStringID(GetHashValue32("kT_CMNHUDNone"), (void*)0);
+        box->addEntryByAsciiString("1", 1);
+        box->addEntryByAsciiString("2", 2);
+        box->addEntryByAsciiString("3", 3);
+        box->addEntryByAsciiString("4", 4);
         item->setVisible(1);
-        static_cast<cUIListBox*>(pWidget)->setUseStaticColour(true);
-        mpLBCPURiders = static_cast<cUIListBox*>(pWidget);
-        setCurrentEntryByIndex__10cUIListBoxi(item, cFEStateChallengePopup_raceSetup_E128[4]);
-    } else if (IsHash1AE128(item->mHashName, "ListBoxPowerUps")) {
-        addEntryByStringID__10cUIListBoxUiPv(item, GetHashValue32("kT_CMNYes"), 0);
-        addEntryByStringID__10cUIListBoxUiPv(item, GetHashValue32("kT_CMNNo"), 1);
+        box->setUseStaticColour(true);
+        mpLBCPURiders = box;
+        box->setCurrentEntryByIndex((unsigned char)raceSetup[1]);
+    } else if (isNamed(item->mHashName, "ListBoxPowerUps")) {
+        box->addEntryByStringID(GetHashValue32("kT_CMNYes"), (void*)0);
+        box->addEntryByStringID(GetHashValue32("kT_CMNNo"), (void*)1);
         item->setVisible(1);
-        static_cast<cUIListBox*>(pWidget)->setUseStaticColour(true);
-        mpLBPowerUps = static_cast<cUIListBox*>(pWidget);
-    } else if (IsHash1AE128(item->mHashName, "ListBoxMultipliers")) {
-        addEntryByStringID__10cUIListBoxUiPv(item, GetHashValue32("kT_CMNYes"), 0);
-        addEntryByStringID__10cUIListBoxUiPv(item, GetHashValue32("kT_CMNNo"), 1);
+        box->setUseStaticColour(true);
+        mpLBPowerUps = box;
+    } else if (isNamed(item->mHashName, "ListBoxMultipliers")) {
+        box->addEntryByStringID(GetHashValue32("kT_CMNYes"), (void*)0);
+        box->addEntryByStringID(GetHashValue32("kT_CMNNo"), (void*)1);
         item->setVisible(1);
-        static_cast<cUIListBox*>(pWidget)->setUseStaticColour(true);
-        mpLBMultipliers = static_cast<cUIListBox*>(pWidget);
-    } else if (IsHash1AE128(item->mHashName, "ListBoxPointicons")) {
-        addEntryByStringID__10cUIListBoxUiPv(item, GetHashValue32("kT_CMNYes"), 0);
-        addEntryByStringID__10cUIListBoxUiPv(item, GetHashValue32("kT_CMNNo"), 1);
+        box->setUseStaticColour(true);
+        mpLBMultipliers = box;
+    } else if (isNamed(item->mHashName, "ListBoxPointicons")) {
+        box->addEntryByStringID(GetHashValue32("kT_CMNYes"), (void*)0);
+        box->addEntryByStringID(GetHashValue32("kT_CMNNo"), (void*)1);
         item->setVisible(1);
-        static_cast<cUIListBox*>(pWidget)->setUseStaticColour(true);
-        mpLBPointIcons = static_cast<cUIListBox*>(pWidget);
-    } else if (IsHash1AE128(item->mHashName, "MenuChallenge")) {
+        box->setUseStaticColour(true);
+        mpLBPointIcons = box;
+    } else if (isNamed(item->mHashName, "MenuChallenge")) {
         item->mAttr.mWrap = true;
     }
 }
@@ -368,19 +296,10 @@ INCLUDE_ASM("fe/festatenetchallenge", applyRaceOptions__22cFEStateChallengePopup
 // The race-option word 6 of cBERules_mRules: bits 6-8 are the challenge's "no icon" rules (the popup's yes/no lists
 // store 0 for yes). Names ours, after On Tour's cBERules accessors [O] getNoIconMultiplier / getNoIconPoints /
 // getNoIconPowerUp.
-/**
- * Copies the challenge popup's option list boxes into the race setup.
- *
- * Only with a screen. mpLBRankedGame's value (non-zero) goes to the network interface's ranked flag (cBENetworkInterface_networkOpt.bIsRankedGame,
- * bIsRankedGame), followed by that interface's vtable entry 1. mpLBMultipliers, mpLBPointIcons and mpLBPowerUps go to
- * bits 6, 7 and 8 of the race-option word at cBERules_mRules + 0x18; mpLBCPURiders becomes the new-race interface's AI count
- * (cBENewRaceInterface::setNumberAI), followed by its vtable entry 1. Called from
- * cFEStateChallengePopup::onWidgetEvent.
- */
 void cFEStateChallengePopup::applyRaceOptions()
 {
     if (mpScreen != 0) {
-        cBEInterface* iface = SSXApp->BE->getInterface(7);
+        cBEInterface* iface = SSXApp->BE->getInterface(kInt_Network);
         cBENetworkInterface_networkOpt.bIsRankedGame = mpLBRankedGame->getCurrentEntryData() != 0;
         iface->submit();
         int multipliers = mpLBMultipliers->getCurrentEntryData();
@@ -388,7 +307,7 @@ void cFEStateChallengePopup::applyRaceOptions()
         rules->MyRules.NoIconMultiplier = multipliers;
         rules->MyRules.NoIconPowerUp = mpLBPowerUps->getCurrentEntryData();
         rules->MyRules.NoIconPoints = mpLBPointIcons->getCurrentEntryData();
-        cBENewRaceInterface* nr = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
+        cBENewRaceInterface* nr = (cBENewRaceInterface*)cBE::getBE()->getInterface(kInt_Newrace);
         nr->setNumberAI(mpLBCPURiders->getCurrentEntryData());
         nr->submit();
     }
@@ -398,45 +317,28 @@ void cFEStateChallengePopup::applyRaceOptions()
 //100%
 INCLUDE_ASM("fe/festatenetchallenge", onWidgetEvent__22cFEStateChallengePopupP8cUIThingUi);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void* cFEStateEventSelect_cFEStateEventSelect1_E7A0(void* mem, cUIEngine* a1,
-        int a2) __asm__("__19cFEStateEventSelectP9cUIEngine");
+extern "C" void* cFEStateEventSelect_construct(void* mem, cUIEngine* engine, int)
+    __asm__("__19cFEStateEventSelectP9cUIEngine");
 
+// Found by peak3project (github.com/peak3project/ssx3).
 
-
-
-/**
- * Handles the challenge popup's widgets: event selection, sending or cancelling the challenge and the option boxes.
- *
- * A null widget is ignored. kONNEXT by id: 7 saves the options (cFEStateChallengePopup::applyRaceOptions), sets
- * cUITemplate_MAP::mPeak, clears cUITemplate_MAP::mMapStyle / cUITemplate_MAP::mMapFEStart and pushes a
- * cFEStateEventSelect (mode 1); 9 (submit), unless mbChallengeSent, saves the
- * options, marks the challenge sent (cFEStateChallengePopup::setChallengeSent), stores the ranked flag in the network options, sets the race
- * options (all on with no AI riders when ranked, else from the multiplier, power-up, point-icon and CPU-rider boxes)
- * and sends the challenge to mOpponent (LobbyMan::challengePlayer); 10 cancels a sent challenge (LobbyMan::cancelChallenge(0, 1)) and pops
- * the popup (cUIStateStack::popToFloor). kONPREV cancels (LobbyMan::cancelChallenge(0, mbChallengeSent)) and pops. kONCHANGE (a list
- * box changed) applies that box's value at once; kONGAINFOCUS and kONLOSEFOCUS call cFEStateChallengePopup::showListBoxArrows with 1 / 0; kONOPTION
- * is ignored; the rest go to the cFEStateNet handler.
- *
- * @param pWidget  the widget (On Tour pWidget); null is ignored
- * @param msg  the widget event (On Tour Event)
- */
 void cFEStateChallengePopup::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
 {
-    if (((void*)pWidget) == 0) {
+    if (pWidget == 0) {
         return;
     }
     switch (msg) {
     case cUIState::kONNEXT:
         switch (pWidget->mMiscData) {
-        case 7: {
+        case kItemSelectEvent: {
             applyRaceOptions();
             cUITemplate_MAP::mPeak = 1;
             cUITemplate_MAP::mMapStyle = 0;
             cUITemplate_MAP::mMapFEStart = 0;
 #if RETAIL_VTABLES
-            cFEStateEventSelect* popup = (cFEStateEventSelect*)cFEStateEventSelect_cFEStateEventSelect1_E7A0(
-                    cMemMan_alloc(828, "cFEStateEventSelect", 0x100, 0), mpEngine, 1);
+            // Retail passes a second argument, which the constructor doesn't take.
+            cFEStateEventSelect* popup = (cFEStateEventSelect*)cFEStateEventSelect_construct(
+                    cMemMan_alloc(sizeof(cFEStateEventSelect), "cFEStateEventSelect", 0x100, 0), mpEngine, 1);
 #else
             cFEStateEventSelect* popup = new ("cFEStateEventSelect", 0x100, 0) cFEStateEventSelect(mpEngine);
 #endif /* RETAIL_VTABLES */
@@ -444,34 +346,34 @@ void cFEStateChallengePopup::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
             mpEngine->mStateStack.pushSpecial(popup, false, false);
             break;
         }
-        case 9: {
+        case kItemSubmit: {
             if (mbChallengeSent) {
                 break;
             }
             applyRaceOptions();
             setChallengeSent();
-            cBEInterface* opts = SSXApp->BE->getInterface(7);
+            cBEInterface* network = SSXApp->BE->getInterface(kInt_Network);
             cBENetworkInterface_networkOpt.bIsRankedGame = mpLBRankedGame->getCurrentEntryData() != 0;
-            opts->submit();
+            network->submit();
             if (mpLBRankedGame->getCurrentEntryData()) {
                 cBERules_mRules.MyRules.NoIconMultiplier = 1;
                 cBERules_mRules.MyRules.NoIconPoints = 1;
                 cBERules_mRules.MyRules.NoIconPowerUp = 1;
-                cBENewRaceInterface* race = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
+                cBENewRaceInterface* race = (cBENewRaceInterface*)cBE::getBE()->getInterface(kInt_Newrace);
                 race->setNumberAI(0);
                 race->submit();
             } else {
                 cBERules_mRules.MyRules.NoIconMultiplier = mpLBMultipliers->getCurrentEntryData();
                 cBERules_mRules.MyRules.NoIconPowerUp = mpLBPowerUps->getCurrentEntryData();
                 cBERules_mRules.MyRules.NoIconPoints = mpLBPointIcons->getCurrentEntryData();
-                cBENewRaceInterface* race = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
+                cBENewRaceInterface* race = (cBENewRaceInterface*)cBE::getBE()->getInterface(kInt_Newrace);
                 race->setNumberAI(mpLBCPURiders->getCurrentEntryData());
                 race->submit();
             }
-            LobbyMan_mLobbyMan->challengePlayer((LobbyMan_mLobbyMan->mOpponent.Str), mCurrentCtrl);
+            LobbyMan_mLobbyMan->challengePlayer(LobbyMan_mLobbyMan->mOpponent.Str, mCurrentCtrl);
             break;
         }
-        case 10:
+        case kItemCancel:
             if (mbChallengeSent) {
                 LobbyMan_mLobbyMan->cancelChallenge(0, 1);
             }
@@ -484,22 +386,22 @@ void cFEStateChallengePopup::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
         mpEngine->mStateStack.popToFloor();
         break;
     case cUIState::kONCHANGE:
-        if (((void*)pWidget) == (void*)mpLBRankedGame) {
-            cBEInterface* opts = SSXApp->BE->getInterface(7);
+        if (pWidget == mpLBRankedGame) {
+            cBEInterface* network = SSXApp->BE->getInterface(kInt_Network);
             cBENetworkInterface_networkOpt.bIsRankedGame = mpLBRankedGame->getCurrentEntryData() != 0;
-            opts->submit();
+            network->submit();
             setOptionListBoxes(mpLBRankedGame->getCurrentEntryData() != 0);
             setOptionsLocked(mbChallengeSent);
-        } else if (((void*)pWidget) == (void*)mpLBMultipliers) {
+        } else if (pWidget == mpLBMultipliers) {
             cBERules_mRules.MyRules.NoIconMultiplier = ((cUIListBox*)pWidget)->getCurrentEntryData();
-        } else if (((void*)pWidget) == (void*)mpLBPowerUps) {
+        } else if (pWidget == mpLBPowerUps) {
             cBERules_mRules.MyRules.NoIconPowerUp = ((cUIListBox*)pWidget)->getCurrentEntryData();
-        } else if (((void*)pWidget) == (void*)mpLBPointIcons) {
+        } else if (pWidget == mpLBPointIcons) {
             cBERules_mRules.MyRules.NoIconPoints = ((cUIListBox*)pWidget)->getCurrentEntryData();
-        } else if (((void*)pWidget) == (void*)mpLBCPURiders) {
-            cBENewRaceInterface* race = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
+        } else if (pWidget == mpLBCPURiders) {
+            cBENewRaceInterface* race = (cBENewRaceInterface*)cBE::getBE()->getInterface(kInt_Newrace);
             race->setNumberAI(mpLBCPURiders->getCurrentEntryData());
-            cFEStateChallengePopup_raceSetup_w[1] = mpLBCPURiders->getCurrentEntryData();
+            raceSetup[1] = mpLBCPURiders->getCurrentEntryData();
             race->submit();
         }
         break;
@@ -521,166 +423,109 @@ void cFEStateChallengePopup::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
 //100%
 INCLUDE_ASM("fe/festatenetchallenge", publishPresence__22cFEStateChallengePopup);
 #ifdef SKIP_ASM
-/**
- * Sets the player's EA Messenger presence to "Challenging" LobbyMan's mOpponent.
- *
- * cFEStateChallengePopup's vtable entry 32 (cFEStateNet's presence refresh). Gets BuddyMan (created or reconnected on
- * demand) and calls BuddyMan::setPresence(BuddyMan, 1, 7, mOpponent, 0, 0).
- */
 void cFEStateChallengePopup::publishPresence()
 {
-    if (BuddyMan_mBuddyMan == 0) {
-        BuddyMan::createInstance();
-    }
-    if (BuddyMan_isLoggedIn(BuddyMan_mBuddyMan) == 0) {
-        BuddyMan_mBuddyMan->reconnect();
-    }
-    if (BuddyMan_mBuddyMan == 0) {
-        LobbyMan_mLobbyMan->disconnect();
-    }
-    BuddyMan_mBuddyMan->setPresence(1, 7, LobbyMan_mLobbyMan->mOpponent.Str, 0, 0);
+    BuddyMan::getBuddyMan()->setPresence(1, kPresence_Challenging, LobbyMan_mLobbyMan->mOpponent.Str, 0, 0);
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/festatenetchallenge", setOptionsLocked__22cFEStateChallengePopupi);
 #ifdef SKIP_ASM
-struct cUIText;
-
-
-
-/**
- * Locks or unlocks the challenge option widgets (vtable entry 8, setStatic) while a challenge is pending.
- *
- * Only with a screen. Sets the static flag to @p on for "PairRankedGame", mpLBRankedGame, "Textselectevent" and each
- * option's pair and list box ("PairNumCPURiders"/mpLBCPURiders, "PairPowerUps"/mpLBPowerUps,
- * "PairMultipliers"/mpLBMultipliers, "PairPointIcons"/mpLBPointIcons). When unlocking, an option the event does not
- * allow (mpEventOptions [0] CPU riders, [1] power-ups, [3] multipliers, [2] point icons is 0), or any of them in a
- * ranked game (cBENetworkInterface_networkOpt.bIsRankedGame), is set static again right away.
- *
- * @param on  1 to lock (challenge sent), 0 to unlock
- */
-void cFEStateChallengePopup::setOptionsLocked(int on)
+void cFEStateChallengePopup::setOptionsLocked(int locked)
 {
     if (mpScreen == 0) {
         return;
     }
-    SSXApp->BE->getInterface(7);
-    int locked = cBENetworkInterface_networkOpt.bIsRankedGame;
-    cUIThing* widget = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("PairRankedGame"));
+    SSXApp->BE->getInterface(kInt_Network);
+    int ranked = cBENetworkInterface_networkOpt.bIsRankedGame;
+    cUIThing* widget = mpScreen->getObjectByHashName(GetHashValue32("PairRankedGame"));
     if (widget != 0) {
-        widget->setStatic(on);
+        widget->setStatic(locked);
     }
     widget = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("PairNumCPURiders"));
     if (widget != 0) {
-        mpLBCPURiders->setStatic(on);
-        widget->setStatic(on);
-        if (on == 0) {
-            {
-            widget->setStatic(mpEventOptions[0] == 0 || locked != 0);
-        }
-            {
-            mpLBCPURiders->setStatic(mpEventOptions[0] == 0 || locked != 0);
-        }
+        mpLBCPURiders->setStatic(locked);
+        widget->setStatic(locked);
+        if (locked == 0) {
+            widget->setStatic(mpEventOptions->mCPURiders == 0 || ranked != 0);
+            mpLBCPURiders->setStatic(mpEventOptions->mCPURiders == 0 || ranked != 0);
         }
     }
     widget = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("PairPowerUps"));
     if (widget != 0) {
-        widget->setStatic(on);
-        mpLBPowerUps->setStatic(on);
-        if (on == 0) {
-            {
-            mpLBPowerUps->setStatic(mpEventOptions[1] == 0 || locked != 0);
-        }
-            {
-            widget->setStatic(mpEventOptions[1] == 0 || locked != 0);
-        }
+        widget->setStatic(locked);
+        mpLBPowerUps->setStatic(locked);
+        if (locked == 0) {
+            mpLBPowerUps->setStatic(mpEventOptions->mPowerUps == 0 || ranked != 0);
+            widget->setStatic(mpEventOptions->mPowerUps == 0 || ranked != 0);
         }
     }
     widget = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("PairMultipliers"));
     if (widget != 0) {
-        widget->setStatic(on);
-        mpLBMultipliers->setStatic(on);
-        if (on == 0) {
-            {
-            mpLBMultipliers->setStatic(mpEventOptions[3] == 0 || locked != 0);
-        }
-            {
-            widget->setStatic(mpEventOptions[3] == 0 || locked != 0);
-        }
+        widget->setStatic(locked);
+        mpLBMultipliers->setStatic(locked);
+        if (locked == 0) {
+            mpLBMultipliers->setStatic(mpEventOptions->mMultipliers == 0 || ranked != 0);
+            widget->setStatic(mpEventOptions->mMultipliers == 0 || ranked != 0);
         }
     }
     widget = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("PairPointIcons"));
     if (widget != 0) {
-        widget->setStatic(on);
-        mpLBPointIcons->setStatic(on);
-        if (on == 0) {
-            {
-            mpLBPointIcons->setStatic(mpEventOptions[2] == 0 || locked != 0);
-        }
-            {
-            widget->setStatic(mpEventOptions[2] == 0 || locked != 0);
-        }
+        widget->setStatic(locked);
+        mpLBPointIcons->setStatic(locked);
+        if (locked == 0) {
+            mpLBPointIcons->setStatic(mpEventOptions->mPointIcons == 0 || ranked != 0);
+            widget->setStatic(mpEventOptions->mPointIcons == 0 || ranked != 0);
         }
     }
     widget = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("Textselectevent"));
     if (widget != 0) {
-        widget->setStatic(on);
+        widget->setStatic(locked);
     }
-    mpLBRankedGame->setStatic(on);
+    mpLBRankedGame->setStatic(locked);
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/festatenetchallenge", setOptionListBoxes__22cFEStateChallengePopupi);
 #ifdef SKIP_ASM
-// From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-// cFEStateChallengePopup_raceSetup is 8 bytes; the byte read is its second word's low byte (+4).
-extern unsigned char cFEStateChallengePopup_raceSetup_AF098[8] __asm__("cFEStateChallengePopup_raceSetup");
+// Found by candidtheartist (github.com/candidtheartist/ssx3).
 
-/**
- * Sets the challenge option list boxes from the current race options, or to their defaults.
- *
- * With @p all: power-ups, multipliers and point icons to entry 1 and CPU riders to entry 0. Otherwise each of
- * power-ups, multipliers and point icons shows its bit (8, 6, 7) of the race-option word D_005308D0 when mpEventOptions
- * allows it ([1], [3], [2]), else entry 1. CPU riders: when an event is set (newRace.cGameEvent) the new-race AI
- * count is set to 0 (then the interface's vtable entry 1) and the list shows 0; otherwise it shows the count saved in
- * cFEStateChallengePopup_raceSetup's second word (its low byte).
- *
- * @param all  non-zero to reset to the defaults
- */
-void cFEStateChallengePopup::setOptionListBoxes(int all)
+// The yes / no lists show the rule bits of cBERules_mRules (No is row 1); an option this event hasn't, or a ranked
+// game, shows No.
+void cFEStateChallengePopup::setOptionListBoxes(int ranked)
 {
-    cBENewRaceInterface* iface = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
-    if (all) {
+    cBENewRaceInterface* race = (cBENewRaceInterface*)cBE::getBE()->getInterface(kInt_Newrace);
+    if (ranked) {
         mpLBPowerUps->setCurrentEntryByIndex(1);
         mpLBMultipliers->setCurrentEntryByIndex(1);
         mpLBPointIcons->setCurrentEntryByIndex(1);
         mpLBCPURiders->setCurrentEntryByIndex(0);
         return;
     }
-    if (mpEventOptions[1] != 0) {
+    if (mpEventOptions->mPowerUps != 0) {
         mpLBPowerUps->setCurrentEntryByIndex((cBERules_mRules.MyRules.Flags >> 8) & 1);
     } else {
         mpLBPowerUps->setCurrentEntryByIndex(1);
     }
-    if (mpEventOptions[3] != 0) {
+    if (mpEventOptions->mMultipliers != 0) {
         mpLBMultipliers->setCurrentEntryByIndex((cBERules_mRules.MyRules.Flags >> 6) & 1);
     } else {
         mpLBMultipliers->setCurrentEntryByIndex(1);
     }
-    if (mpEventOptions[2] != 0) {
+    if (mpEventOptions->mPointIcons != 0) {
         int pointIconsBits = cBERules_mRules.MyRules.Flags >> 7;
         mpLBPointIcons->setCurrentEntryByIndex(pointIconsBits & 1);
     } else {
         mpLBPointIcons->setCurrentEntryByIndex(1);
     }
-    if (cBENewRaceInterface_newRace.cGameEvent != 0) {
-        iface->setNumberAI(0);
-        iface->submit();
+    if (cBENewRaceInterface_newRace.cGameEvent != kGAMEEVENT_RACE) {
+        race->setNumberAI(0);
+        race->submit();
         mpLBCPURiders->setCurrentEntryByIndex(0);
     } else {
-        mpLBCPURiders->setCurrentEntryByIndex(cFEStateChallengePopup_raceSetup_AF098[4]);
+        mpLBCPURiders->setCurrentEntryByIndex((unsigned char)raceSetup[1]);
     }
 }
 #endif
@@ -688,52 +533,34 @@ void cFEStateChallengePopup::setOptionListBoxes(int all)
 //100%
 INCLUDE_ASM("fe/festatenetchallenge", showListBoxArrows__22cFEStateChallengePopupP7cUITexti);
 #ifdef SKIP_ASM
-struct cUIText;
-
-static inline int IsHash1AF208(int id, char* name) { return id == GetHashValue32(name); }
-
-static inline cUIThing* Get1AF208(cUIState* self, char* name)
-{
-    return (cUIThing*)self->mpScreen->getObjectByHashName(GetHashValue32(name));
-}
-
-/**
- * Shows or hides the left/right arrows ("InformLeftN" / "InformRightN") beside a challenge option list box.
- *
- * Picks N from the list box's hash name: ListBoxRankedGame 1, ListBoxCPURiders 2, ListBoxPowerUps 3, ListBoxMultipliers
- * 4, ListBoxPointicons 5; other widgets do nothing. Uses vtable entry 9 (setVisible) on each arrow found.
- *
- * @param item  the list box (null is ignored)
- * @param on  1 to show, 0 to hide
- */
-void cFEStateChallengePopup::showListBoxArrows(cUIText* item, int on)
+void cFEStateChallengePopup::showListBoxArrows(cUIText* item, int visible)
 {
     if (item == 0) {
         return;
     }
     cUIThing* rightArrow = 0;
     cUIThing* leftArrow = 0;
-    if (IsHash1AF208(item->mHashName, "ListBoxRankedGame")) {
-        rightArrow = Get1AF208(this, "InformRight1");
-        leftArrow = Get1AF208(this, "InformLeft1");
-    } else if (IsHash1AF208(item->mHashName, "ListBoxCPURiders")) {
-        rightArrow = Get1AF208(this, "InformRight2");
-        leftArrow = Get1AF208(this, "InformLeft2");
-    } else if (IsHash1AF208(item->mHashName, "ListBoxPowerUps")) {
-        rightArrow = Get1AF208(this, "InformRight3");
-        leftArrow = Get1AF208(this, "InformLeft3");
-    } else if (IsHash1AF208(item->mHashName, "ListBoxMultipliers")) {
-        rightArrow = Get1AF208(this, "InformRight4");
-        leftArrow = Get1AF208(this, "InformLeft4");
-    } else if (IsHash1AF208(item->mHashName, "ListBoxPointicons")) {
-        rightArrow = Get1AF208(this, "InformRight5");
-        leftArrow = Get1AF208(this, "InformLeft5");
+    if (isNamed(item->mHashName, "ListBoxRankedGame")) {
+        rightArrow = mpScreen->getObjectByHashName(GetHashValue32("InformRight1"));
+        leftArrow = mpScreen->getObjectByHashName(GetHashValue32("InformLeft1"));
+    } else if (isNamed(item->mHashName, "ListBoxCPURiders")) {
+        rightArrow = mpScreen->getObjectByHashName(GetHashValue32("InformRight2"));
+        leftArrow = mpScreen->getObjectByHashName(GetHashValue32("InformLeft2"));
+    } else if (isNamed(item->mHashName, "ListBoxPowerUps")) {
+        rightArrow = mpScreen->getObjectByHashName(GetHashValue32("InformRight3"));
+        leftArrow = mpScreen->getObjectByHashName(GetHashValue32("InformLeft3"));
+    } else if (isNamed(item->mHashName, "ListBoxMultipliers")) {
+        rightArrow = mpScreen->getObjectByHashName(GetHashValue32("InformRight4"));
+        leftArrow = mpScreen->getObjectByHashName(GetHashValue32("InformLeft4"));
+    } else if (isNamed(item->mHashName, "ListBoxPointicons")) {
+        rightArrow = mpScreen->getObjectByHashName(GetHashValue32("InformRight5"));
+        leftArrow = mpScreen->getObjectByHashName(GetHashValue32("InformLeft5"));
     }
     if (rightArrow != 0) {
-        rightArrow->setVisible(on);
+        rightArrow->setVisible(visible);
     }
     if (leftArrow != 0) {
-        leftArrow->setVisible(on);
+        leftArrow->setVisible(visible);
     }
 }
 #endif
@@ -741,41 +568,22 @@ void cFEStateChallengePopup::showListBoxArrows(cUIText* item, int on)
 //100%
 INCLUDE_ASM("fe/festatenetchallenge", onErrorPopupEvent__22cFEStateChallengePopupP8cUIStatei);
 #ifdef SKIP_ASM
-/**
- * Handles the challenge popup's error popup (id 2101): OK or back closes every popup on the state stack.
- *
- * cFEStateChallengePopup's own virtual, slot 33 (cFEStateChallengePopup::onPopupEvent sends it popup 2101,
- * cFEStateNet::showChallengeErrorPopup's error popup). On kONSCREENPOPUPOPTION0 or kONSCREENPOPUPPREV it calls
- * cUIStateStack_popToState on the engine's state stack, which marks the stack's popups for removal (this state
- * included); other events go to cFEStateNet::onPopupEvent.
- *
- * @param popup  the popup state
- * @param event  popup event (kONSCREENPOPUPOPTION0 + chosen option, kONSCREENPOPUPPREV back, kONPOPUPDESTROY gone)
- */
-void cFEStateChallengePopup::onErrorPopupEvent(void* popup, int event)
+void cFEStateChallengePopup::onErrorPopupEvent(cUIState* popup, int event)
 {
     if (event == cUIState::kONSCREENPOPUPOPTION0 || event == cUIState::kONSCREENPOPUPPREV) {
         cUIStateStack_popToState(&mpEngine->mStateStack);
         return;
     }
-    cFEStateNet::onPopupEvent((cUIState*)popup, event);
+    cFEStateNet::onPopupEvent(popup, event);
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/festatenetchallenge", onPopupEvent__22cFEStateChallengePopupP8cUIStateUi);
 #ifdef SKIP_ASM
-/**
- * Hands a popup's event on the challenge popup to its slot 33 (cFEStateChallengePopup::onErrorPopupEvent) for popup id 0x835.
- *
- * Any other popup goes to the cFEStateNet handler (cFEStateNet::onPopupEvent).
- *
- * @param pPopup  the popup state that sent the event (On Tour pPopup)
- * @param Event  the popup event (On Tour Event)
- */
 void cFEStateChallengePopup::onPopupEvent(cUIState*pPopup, unsigned int Event)
 {
-    if (pPopup->miMiscData == 2101) {
+    if (pPopup->miMiscData == kNetPopup_ChallengeError) {
         onErrorPopupEvent(pPopup, Event);
     } else {
         cFEStateNet::onPopupEvent(pPopup, Event);
@@ -786,42 +594,37 @@ void cFEStateChallengePopup::onPopupEvent(cUIState*pPopup, unsigned int Event)
 //100%
 INCLUDE_ASM("fe/festatenetchallenge", onNetEvent__22cFEStateChallengePopupiPv);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
+// Found by peak3project (github.com/peak3project/ssx3).
 
-/**
- * Handles online events on the challenge popup (cFEStateChallengePopup's vtable entry 31).
- *
- * 243 (challenge accepted) pushes a new cFEStateOnlineCharacterSelect. 237, 238, 240, 241, 242, 268, 274 and 275 unlock
- * the options (cFEStateChallengePopup::clearChallengeSent) and show the error popup cFEStateNet::showChallengeErrorPopup. 272 shows the wait-for-player popup
- * (cFEStateNet::showWaitPlayerPopup). 227 fills the opponent's stats (showOpponentStats) and kNetEvent_Ping the connection meter
- * (showOpponentConnection). 239 is ignored; anything else goes to cFEStateNet::onNetEvent.
- *
- * @param msgId  event type
- * @param data  the event
- * @return 0, or cFEStateNet::onNetEvent's result
- */
-int cFEStateChallengePopup::onNetEvent(int msgId, void* data)
+int cFEStateChallengePopup::onNetEvent(int eventType, void* data)
 {
-    switch (msgId) {
-    case 243:
+    switch (eventType) {
+    case kNetEvent_OpponentCharacter:
         pushState(new ("cFEStateOnlineCharacterSelect", 0x100, 0) cFEStateOnlineCharacterSelect(mpEngine));
         break;
-    case 237: case 238: case 0xF0: case 241: case 242: case 268: case 274: case 275:
+    case kNetEvent_ChallengeDeclined:
+    case kNetEvent_ChallengeAborted:
+    case kNetEvent_ChallengeIgnored:
+    case 241:
+    case kNetEvent_ChallengeBadVersion:
+    case kNetEvent_ChallengeCancelled:
+    case kNetEvent_ChallengeTimeout:
+    case kNetEvent_ConnectionLost:
         clearChallengeSent();
-        this->showChallengeErrorPopup(msgId);
+        showChallengeErrorPopup(eventType);
         break;
-    case 272:
-        this->showWaitPlayerPopup();
+    case kNetEvent_ChallengeLocked:
+        showWaitPlayerPopup();
         break;
-    case 227:
+    case kNetEvent_PlayerFound:
         showOpponentStats(mpScreen, (online_FindPlayerEvent*)data);
         break;
     case kNetEvent_Ping:
-        showOpponentConnection(mpScreen, (online_PingEvent*)((void*)data));
+        showOpponentConnection(mpScreen, (online_PingEvent*)data);
         break;
     default:
-        return cFEStateNet::onNetEvent(msgId, data);
-    case 239:
+        return cFEStateNet::onNetEvent(eventType, data);
+    case kNetEvent_GameStarting:
         break;
     }
     return 0;
@@ -831,29 +634,18 @@ int cFEStateChallengePopup::onNetEvent(int msgId, void* data)
 //100%
 INCLUDE_ASM("fe/festatenetchallenge", setChallengeSent__22cFEStateChallengePopup);
 #ifdef SKIP_ASM
-struct cUIText;
-
-
-
-/**
- * Marks the challenge as sent: sets mbChallengeSent, shows "waiting for <opponent>" and locks the options.
- *
- * When "staticTextSetchallenge" exists: formats "kT_240WaitingChallenge" (looked up through SSXApp->FELocale's vtable
- * entry 4) with LobbyMan_mLobbyMan->mOpponent into it, sets "TextSubmit" static (not null-checked), selects row 7 of
- * "MenuChallenge" and locks the options (setOptionsLocked(1)).
- */
 void cFEStateChallengePopup::setChallengeSent()
 {
-    char buf[0x400];
+    unsigned short message[512];
     mbChallengeSent = 1;
     cUIText* text = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("staticTextSetchallenge"));
     if (text != 0) {
         char* name = LobbyMan_mLobbyMan->mOpponent.Str;
         cFELocale* locale = SSXApp->FELocale;
-        sprintf1(buf, locale->getStringByHash(GetHashValue32("kT_240WaitingChallenge")), name);
-        text->setUnicodeString((const unsigned short*)buf);
-        cUIText* submitText = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("TextSubmit"));
-        submitText->setStatic(1);
+        sprintf1(message, locale->getStringByHash(GetHashValue32("kT_240WaitingChallenge")), name);
+        text->setUnicodeString(message);
+        cUIThing* submit = mpScreen->getObjectByHashName(GetHashValue32("TextSubmit"));
+        submit->setStatic(1);
         ((cUIMenu*)mpScreen->getObjectByHashName(GetHashValue32("MenuChallenge")))->setSelectedByIndex(7);
         setOptionsLocked(1);
     }
@@ -863,14 +655,6 @@ void cFEStateChallengePopup::setChallengeSent()
 //100%
 INCLUDE_ASM("fe/festatenetchallenge", clearChallengeSent__22cFEStateChallengePopup);
 #ifdef SKIP_ASM
-struct cUIText;
-
-/**
- * Resets the challenge to not sent: clears mbChallengeSent, restores the prompt and unlocks the options.
- *
- * When "staticTextSetchallenge" exists: shows "kT_241SetChallengeOptions" in it, clears "TextSubmit"'s static flag (not
- * null-checked) and unlocks the options (cFEStateChallengePopup::setOptionsLocked(self, 0)).
- */
 void cFEStateChallengePopup::clearChallengeSent()
 {
     mbChallengeSent = 0;
@@ -886,32 +670,16 @@ void cFEStateChallengePopup::clearChallengeSent()
 //100%
 INCLUDE_ASM("fe/festatenetchallenge", fillRaceTexts__22cFEStateChallengePopupP19cBENewRaceInterfaceP9cUIScreen);
 #ifdef SKIP_ASM
-struct cUIText;
-extern "C" int cBENewRaceInterface_getLocationPeak1(void* track);
-extern "C" const char* cBENewRaceInterface_getLocationName1(void* track);
-
-/**
- * Fills the challenge popup's race texts: peak number, event name and course name.
- *
- * Each is " " when @p iface is null. "TextPeak" shows "1".."3" from cBENewRaceInterface_getLocationPeak1 (the course's location record);
- * "TextEvent" shows cBENewRaceInterface::getEventName (the cGameEvent record), and when an event is set it first forces the AI count to 0
- * (setNumberAI, vtable entry 1), selects entry 0 of mpLBCPURiders and makes it static; "TextCourse" shows
- * cBENewRaceInterface_getLocationName1. The three callees ignore their argument and read the new-race interface's globals. The widgets are not
- * null-checked.
- *
- * @param iface  the new-race interface (only tested for null)
- * @param screen  the screen to fill (null: nothing)
- */
-void cFEStateChallengePopup::fillRaceTexts(cBENewRaceInterface* iface, cUIScreen* screen)
+void cFEStateChallengePopup::fillRaceTexts(cBENewRaceInterface* race, cUIScreen* screen)
 {
-    if (((void*)screen) == 0) {
+    if (screen == 0) {
         return;
     }
     cUIText* uiText = (cUIText*)screen->getObjectByHashName(GetHashValue32("TextPeak"));
-    if (((void*)iface) == 0) {
+    if (race == 0) {
         uiText->setAsciiString(" ");
     } else {
-        switch (cBENewRaceInterface_getLocationPeak1(iface)) {
+        switch (race->getLocationPeak()) {
         case kPEAK_1:
             uiText->setAsciiString("1");
             break;
@@ -924,23 +692,23 @@ void cFEStateChallengePopup::fillRaceTexts(cBENewRaceInterface* iface, cUIScreen
         }
     }
     uiText = (cUIText*)screen->getObjectByHashName(GetHashValue32("TextEvent"));
-    if (((void*)iface) == 0) {
+    if (race == 0) {
         uiText->setAsciiString(" ");
     } else {
-        if (cBENewRaceInterface_newRace.cGameEvent != 0) {
-            cBENewRaceInterface* iface = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
-            iface->setNumberAI(0);
-            iface->submit();
+        if (cBENewRaceInterface_newRace.cGameEvent != kGAMEEVENT_RACE) {
+            cBENewRaceInterface* newRace = (cBENewRaceInterface*)cBE::getBE()->getInterface(kInt_Newrace);
+            newRace->setNumberAI(0);
+            newRace->submit();
             mpLBCPURiders->setCurrentEntryByIndex(0);
-            ((cUIThing*)mpLBCPURiders)->setStatic(1);
+            mpLBCPURiders->setStatic(1);
         }
-        uiText->setAsciiString((const char*)iface->getEventName());
+        uiText->setAsciiString((const char*)race->getEventName());
     }
     uiText = (cUIText*)screen->getObjectByHashName(GetHashValue32("TextCourse"));
-    if (((void*)iface) == 0) {
+    if (race == 0) {
         uiText->setAsciiString(" ");
     } else {
-        uiText->setAsciiString(cBENewRaceInterface_getLocationName1(iface));
+        uiText->setAsciiString(race->getLocationName());
     }
 }
 #endif
@@ -948,33 +716,23 @@ void cFEStateChallengePopup::fillRaceTexts(cBENewRaceInterface* iface, cUIScreen
 //100%
 INCLUDE_ASM("fe/festatenetchallenge", clearOpponentStats);
 #ifdef SKIP_ASM
-struct cUIText;
-
-static inline void Clear1AF930(void* screen, char* name)
+static inline void clearText(cUIScreen* screen, char* name)
 {
-    cUIText* uiText = (cUIText*)((cUIScreen*)screen)->getObjectByHashName(GetHashValue32(name));
+    cUIText* uiText = (cUIText*)screen->getObjectByHashName(GetHashValue32(name));
     if (uiText != 0) {
         uiText->setAsciiString(" ");
     }
 }
 
-/**
- * Blanks the opponent stats texts on a challenge screen.
- *
- * Sets "TextPlayerName", "TextPlayerRank", "TextNumGames", "TextPlayerWinsRatio", "TextPlayerDisconnects" and
- * "TextPlayerConQuality" to " " (those that exist).
- *
- * @param screen  the screen (null: nothing)
- */
 extern "C" void clearOpponentStats(cUIScreen* screen)
 {
-    if (((void*)screen) != 0) {
-        Clear1AF930(screen, "TextPlayerName");
-        Clear1AF930(screen, "TextPlayerRank");
-        Clear1AF930(screen, "TextNumGames");
-        Clear1AF930(screen, "TextPlayerWinsRatio");
-        Clear1AF930(screen, "TextPlayerDisconnects");
-        Clear1AF930(screen, "TextPlayerConQuality");
+    if (screen != 0) {
+        clearText(screen, "TextPlayerName");
+        clearText(screen, "TextPlayerRank");
+        clearText(screen, "TextNumGames");
+        clearText(screen, "TextPlayerWinsRatio");
+        clearText(screen, "TextPlayerDisconnects");
+        clearText(screen, "TextPlayerConQuality");
     }
 }
 #endif
@@ -982,96 +740,67 @@ extern "C" void clearOpponentStats(cUIScreen* screen)
 //100%
 INCLUDE_ASM("fe/festatenetchallenge", showOpponentStats);
 #ifdef SKIP_ASM
-struct cUIText;
-// PORT: usprintf is a varargs formatter (buf, fmt, ...); the unit declares a 3-arg view
-extern "C" void usprintf_1AFA60(char* buf, const char* fmt, ...) __asm__("usprintf");
-// PORT: SN soft-float float->double helper called by name
-
-static inline unsigned short* Loc1AFA60(char* name)
+static inline unsigned short* getText(char* name)
 {
-    cFELocale* obj = SSXApp->FELocale;
-    return obj->getStringByHash(GetHashValue32(name));
+    cFELocale* locale = SSXApp->FELocale;
+    return locale->getStringByHash(GetHashValue32(name));
 }
 
-
-
-/**
- * Shows the opponent's stats from a find-player event (type 227) and pings the opponent.
- *
- * Copies the event's 20-byte stats record (+0x18) into LobbyMan_mLobbyMan->mOpponentStats and calls LobbyMan::pingPlayer with
- * LobbyMan's mOpponent and the event's address (+0x14). Then fills "TextPlayerName" (mOpponent, not the event's name),
- * "TextPlayerRank" ("kT_OVRCMNRanking" + rank, +0x18), "TextNumGames" ("kT_CMNGamesPlayed" + games, +0x20),
- * "TextPlayerWinsRatio" ("kT_CMNWinRatio" "%d / %d %02.2f%%": wins (+0x1C), games and wins / games * 100, 100 when wins
- * are not below games and non-zero) and "TextPlayerDisconnects" ("kT_CMNDisconnects" + the count, +0x24).
- *
- * @param screen  the screen to fill
- * @param msg  the find-player event
- */
-extern "C" void showOpponentStats(cUIScreen* screen, online_FindPlayerEvent* msg)
+extern "C" void showOpponentStats(cUIScreen* screen, online_FindPlayerEvent* event)
 {
-    cBXString nameStr(LobbyMan_mLobbyMan->mOpponent);
-    char buf[0x100];
-    tLobbyStats* st = (tLobbyStats*)(&msg->mStats);
-    (*(&LobbyMan_mLobbyMan->mOpponentStats)) = msg->mStats;
-    LobbyMan_mLobbyMan->pingPlayer(nameStr.Str, msg->mAddr);
+    cBXString opponent(LobbyMan_mLobbyMan->mOpponent);
+    unsigned short text[128];
+    tLobbyStats* stats = &event->mStats;
+    LobbyMan_mLobbyMan->mOpponentStats = event->mStats;
+    LobbyMan_mLobbyMan->pingPlayer(opponent.Str, event->mAddr);
     cUIText* uiText = (cUIText*)screen->getObjectByHashName(GetHashValue32("TextPlayerName"));
     if (uiText != 0) {
-        uiText->setAsciiString(nameStr.Str);
+        uiText->setAsciiString(opponent.Str);
     }
     uiText = (cUIText*)screen->getObjectByHashName(GetHashValue32("TextPlayerRank"));
     if (uiText != 0) {
-        unsigned short* name = Loc1AFA60("kT_OVRCMNRanking");
-        usprintf_1AFA60(buf, "%s %d", name, msg->mStats.mRank);
-        uiText->setUnicodeString((const unsigned short*)buf);
+        unsigned short* label = getText("kT_OVRCMNRanking");
+        usprintf(text, "%s %d", label, event->mStats.mRank);
+        uiText->setUnicodeString(text);
     }
     uiText = (cUIText*)screen->getObjectByHashName(GetHashValue32("TextNumGames"));
     if (uiText != 0) {
-        unsigned short* name = Loc1AFA60("kT_CMNGamesPlayed");
-        usprintf_1AFA60(buf, "%s %d", name, msg->mStats.mGamesPlayed);
-        uiText->setUnicodeString((const unsigned short*)buf);
+        unsigned short* label = getText("kT_CMNGamesPlayed");
+        usprintf(text, "%s %d", label, event->mStats.mGamesPlayed);
+        uiText->setUnicodeString(text);
     }
     uiText = (cUIText*)screen->getObjectByHashName(GetHashValue32("TextPlayerWinsRatio"));
     if (uiText != 0) {
-        int gamesPlayed = msg->mStats.mGamesPlayed;
-        int wins = msg->mStats.mWins;
+        int gamesPlayed = event->mStats.mGamesPlayed;
+        int wins = event->mStats.mWins;
         float pct = 0.0f;
         if (wins < gamesPlayed) {
             pct = (float)wins / (float)gamesPlayed * 100.0f;
         } else if (wins != 0) {
             pct = 100.0f;
         }
-        unsigned short* name = Loc1AFA60("kT_CMNWinRatio");
-        usprintf_1AFA60(buf, "%s %d / %d     %02.2f%%", name, st->mWins, st->mGamesPlayed, fptodp(pct));
-        uiText->setUnicodeString((const unsigned short*)buf);
+        unsigned short* label = getText("kT_CMNWinRatio");
+        usprintf(text, "%s %d / %d     %02.2f%%", label, stats->mWins, stats->mGamesPlayed, fptodp(pct));
+        uiText->setUnicodeString(text);
     }
     uiText = (cUIText*)screen->getObjectByHashName(GetHashValue32("TextPlayerDisconnects"));
     if (uiText != 0) {
-        unsigned short* name = Loc1AFA60("kT_CMNDisconnects");
-        usprintf_1AFA60(buf, "%s %d", name, st->mDisconnects);
-        uiText->setUnicodeString((const unsigned short*)buf);
+        unsigned short* label = getText("kT_CMNDisconnects");
+        usprintf(text, "%s %d", label, stats->mDisconnects);
+        uiText->setUnicodeString(text);
     }
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("fe/festatenetchallenge", showOpponentConnection);
 #ifdef SKIP_ASM
-struct cUIText;
-
-/**
- * Shows the opponent's connection quality from a ping event (type 229).
- *
- * Its first parameter, self, is the screen. When "TextPlayerConQuality" exists: sets it to "kT_CMNConnection" and draws
- * meter 0 from the event's ping (+0xC) with showQualityMeter.
- *
- * @param msg  the ping event
- */
-extern "C" void showOpponentConnection(cUIScreen* self, online_PingEvent* msg)
+extern "C" void showOpponentConnection(cUIScreen* screen, online_PingEvent* event)
 {
-    cUIText* text = (cUIText*)self->getObjectByHashName(GetHashValue32("TextPlayerConQuality"));
+    cUIText* text = (cUIText*)screen->getObjectByHashName(GetHashValue32("TextPlayerConQuality"));
     if (text != 0) {
         text->setUnicodeStringByID(GetHashValue32("kT_CMNConnection"));
-        showQualityMeter(self, 0, msg->mPing);
+        showQualityMeter(screen, 0, event->mPing);
     }
 }
 #endif
@@ -1079,91 +808,61 @@ extern "C" void showOpponentConnection(cUIScreen* self, online_PingEvent* msg)
 //100%
 INCLUDE_ASM("fe/festatenetchallenge", __30cFEStateChallengeReceivedPopupP9cUIEngineP11cFEStateNetPCc);
 #ifdef SKIP_ASM
-// PORT: cFEStateNet::cFEStateNet takes (self, a1, a2); the unit declares it with one arg
-
-/**
- * Constructs the "challenge received" popup state for one challenger.
- *
- * Runs the cFEStateNet constructor (cFEStateNet::cFEStateNet) with the engine and parent, stores
- * cFEStateChallengeReceivedPopup_vtbl, builds mszChallenger from @p name, clears mbAccepted, sets mHashName 0x40 and
- * clears cFEStateChallengePopup_raceSetup.
- *
- * @param pEngine  the UI engine (On Tour cUIState's pEngine)
- * @param pParentState  the parent state (On Tour pParentState)
- * @param name  the challenger's name
- */
 cFEStateChallengeReceivedPopup::cFEStateChallengeReceivedPopup(cUIEngine* pEngine, cFEStateNet* pParentState,
     const char* name)
     : cFEStateNet(pEngine, pParentState), mszChallenger(name)
 {
     mbAccepted = 0;
-    mHashName = 0x40;
-    cFEStateChallengePopup_raceSetup = 0;
+    mHashName = kFESTATE_CHALLENGERECEIVED;
+    cFEStateChallengePopup::raceSetup[0] = 0;
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/festatenetchallenge", onCreateScreen__30cFEStateChallengeReceivedPopup);
 #ifdef SKIP_ASM
-extern "C" void fillRaceTexts__30cFEStateChallengeReceivedPopupP19cBENewRaceInterfaceP9cUIScreen(cFEStateChallengeReceivedPopup* self, void* iface, cUIScreen* screen);
-
-
-// The new-race interface's submit (slot 1) called through an int-returning slot type: as the real void virtual call
-// g++ swaps the two registers it loads the slot into ($2 / $3), so this one call stays written out.
-static inline void submit_FE68(cBEInterface* iface)
+// The race submit called through an inline function: called on `race` itself, g++ swaps the two registers it loads
+// the slot into.
+static inline void submitRace(cBEInterface* race)
 {
-    iface->submit();
+    race->submit();
 }
 
-/**
- * Creates the "241challenge_received_popup" screen and loads the received challenge's race settings.
- *
- * Calls publishPresence() (its slot 32), adds and plays the screen (returns if none), makes sure BuddyMan exists and is
- * connected and looks the challenge up by mszChallenger (BuddyMan::getChallengeFrom). Copies the name to LobbyMan
- * (+0x98) and the record's stats to LobbyMan's mOpponentStats before checking the record for null, so a missing
- * challenge is read through a null pointer. Then copies the record's name to LobbyMan (+0x8C), rebuilds the race-option
- * bits (cBERules_mRules, cleared first), the race flag cBENewRaceInterface_newRace.iLocationIdx, game mode, event and
- * AI count on the new-race interface and the ranked flag on the network interface (committing both), and fills the
- * screen (cFEStateChallengeReceivedPopup::fillRaceTexts, LobbyMan::findPlayer, clearOpponentStats). The comment above
- * it ("race-setup screen") is loose.
- */
+// Sets the race up as the challenger described it.
 void cFEStateChallengeReceivedPopup::onCreateScreen()
 {
     publishPresence();
     cUIEngine* engine = mpEngine;
     cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("241challenge_received_popup"), 0);
     mpScreen = screen;
-    if (screen == 0)
+    if (screen == 0) {
         return;
+    }
     screen->playFrame(0, 0);
-    if (BuddyMan_mBuddyMan == 0)
-        BuddyMan::createInstance();
-    if (BuddyMan_isLoggedIn(BuddyMan_mBuddyMan) == 0)
-        BuddyMan_mBuddyMan->reconnect();
-    if (BuddyMan_mBuddyMan == 0)
-        LobbyMan_mLobbyMan->disconnect();
+    BuddyMan* buddyMan = BuddyMan::getBuddyMan();
     cBXString* name = &mszChallenger;
-    cChallenger* challenge = (cChallenger*)BuddyMan_mBuddyMan->getChallengeFrom(mszChallenger.Str);
-    cBXString_operatorE(&LobbyMan_mLobbyMan->mOpponent, name);
+    cChallenger* challenge = buddyMan->getChallengeFrom(mszChallenger.Str);
+    LobbyMan_mLobbyMan->mOpponent = *name;
     LobbyMan_mLobbyMan->mOpponentStats = challenge->mStats;
-    if (challenge == 0)
+    if (challenge == 0) {
         return;
-    cBXString_operatorE1(&LobbyMan_mLobbyMan->mMatch.mChallengeMessage, challenge->mMessage.Str);
-    MEM_fill(&cBERules_mRules, 0, 0x20);
-    cBERules_mRules.MyRules.NoIconMultiplier = challenge->mbMultipliers;
-    cBERules_mRules.MyRules.NoIconPoints = challenge->mbPointIcons;
-    cBERules_mRules.MyRules.NoIconPowerUp = challenge->mbPowerUps;
-    cBENewRaceInterface* be = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
+    }
+    LobbyMan_mLobbyMan->mMatch.mChallengeMessage = challenge->mMessage.Str;
+    MEM_fill(&cBERules_mRules, 0, sizeof(cBERules_mRules));
+    cBERules_mRules.MyRules.NoIconMultiplier = challenge->mbNoMultipliers;
+    cBERules_mRules.MyRules.NoIconPoints = challenge->mbNoPointIcons;
+    cBERules_mRules.MyRules.NoIconPowerUp = challenge->mbNoPowerUps;
+    cBENewRaceInterface* race = (cBENewRaceInterface*)cBE::getBE()->getInterface(kInt_Newrace);
     cBENewRaceInterface_newRace.iLocationIdx = challenge->miLocation;
     cBENewRaceInterface::bIsBamLocation = 1;
-    be->setGameMode(challenge->miGameMode);
-    be->setGameEvent(challenge->miGameEvent);
-    be->setNumberAI(challenge->miNumberAI);
-    submit_FE68(be);
-    cBEInterface* net = SSXApp->BE->getInterface(7);
+    race->setGameMode(challenge->miGameMode);
+    race->setGameEvent(challenge->miGameEvent);
+    race->setNumberAI(challenge->miNumberAI);
+    submitRace(race);
+    cBEInterface* network = SSXApp->BE->getInterface(kInt_Network);
     cBENetworkInterface_networkOpt.bIsRankedGame = challenge->mbRanked;
-    net->submit();
-    this->fillRaceTexts(be, mpScreen);
+    network->submit();
+    fillRaceTexts(race, mpScreen);
     LobbyMan_mLobbyMan->findPlayer(LobbyMan_mLobbyMan->mOpponent.Str);
     clearOpponentStats(mpScreen);
 }
@@ -1172,33 +871,15 @@ void cFEStateChallengeReceivedPopup::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/festatenetchallenge", publishPresence__30cFEStateChallengeReceivedPopup);
 #ifdef SKIP_ASM
-/**
- * Sets the player's EA Messenger presence to "Being challenged" by mszChallenger.
- *
- * cFEStateChallengeReceivedPopup's vtable entry 32 (cFEStateNet's presence refresh). Gets BuddyMan (created or
- * reconnected on demand) and calls BuddyMan::setPresence(BuddyMan, 1, 8, mszChallenger, 0, 0).
- */
 void cFEStateChallengeReceivedPopup::publishPresence()
 {
-    if (BuddyMan_mBuddyMan == 0) {
-        BuddyMan::createInstance();
-    }
-    if (BuddyMan_isLoggedIn(BuddyMan_mBuddyMan) == 0) {
-        BuddyMan_mBuddyMan->reconnect();
-    }
-    if (BuddyMan_mBuddyMan == 0) {
-        LobbyMan_mLobbyMan->disconnect();
-    }
-    BuddyMan_mBuddyMan->setPresence(1, 8, mszChallenger.Str, 0, 0);
+    BuddyMan::getBuddyMan()->setPresence(1, kPresence_BeingChallenged, mszChallenger.Str, 0, 0);
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/festatenetchallenge", onUpdate__30cFEStateChallengeReceivedPopup);
 #ifdef SKIP_ASM
-/**
- * Updates the challenge-received popup: just the cFEStateNet update (cFEStateNet::onUpdate).
- */
 void cFEStateChallengeReceivedPopup::onUpdate()
 {
     cFEStateNet::onUpdate();
@@ -1208,95 +889,78 @@ void cFEStateChallengeReceivedPopup::onUpdate()
 //100%
 INCLUDE_ASM("fe/festatenetchallenge", onWidgetCreate__30cFEStateChallengeReceivedPopupP8cUIThing);
 #ifdef SKIP_ASM
-struct cUIText;
-
-static inline int IsHash_001B0150(int id, char* name) { return id == GetHashValue32(name); }
-
-/**
- * Sets up the challenge-received widgets as the screen creates them.
- *
- * "TextAccept" ("kT_BTNAccept") gets id 0xB, "TextDecline" id 0xC, "TextSelectPeakEvent" id 7; "TextPlayerName" shows
- * mOpponent; the peak, course and event labels get their texts. The result texts: "TextRankedGameResult" always shows
- * "True"; "TextCPURidersResult" the AI count (newRace.iNumberAI, "%d" or "kT_CMNHUDNone"); "TextMultipliers Result" and
- * "TextPointiconsResult" No / Yes from bits 6 / 7 of D_005308D0. "TextPowerUpsResult" gets No / Yes from bit 8 and is
- * then overwritten with "True". The last branches for "TextRankedGameResult" and "TextCPURidersResult" can never run
- * (they are matched earlier). "MenuChallenge" gets attribute bit 7.
- *
- * @param obj  the widget being created (On Tour pWidget)
- */
-void cFEStateChallengeReceivedPopup::onWidgetCreate(cUIThing* obj)
+void cFEStateChallengeReceivedPopup::onWidgetCreate(cUIThing* pWidget)
 {
-    char buf[16];
-    cUIThing* widget = (cUIThing*)obj;
-    cUIText* uiText = (cUIText*)obj;
-    if (IsHash_001B0150(widget->mHashName, "TextTitle")) {
-        obj->setVisible(1);
-    } else if (IsHash_001B0150(widget->mHashName, "TextAccept")) {
-        uiText->setUnicodeStringByID(GetHashValue32("kT_BTNAccept"));
-        widget->mMiscData = 11;
-        obj->setVisible(1);
-    } else if (IsHash_001B0150(widget->mHashName, "TextDecline")) {
-        widget->mMiscData = 0xC;
-        obj->setVisible(1);
-    } else if (IsHash_001B0150(widget->mHashName, "TextPlayerName")) {
-        uiText->setAsciiString((LobbyMan_mLobbyMan->mOpponent.Str));
-        obj->setVisible(1);
-    } else if (IsHash_001B0150(widget->mHashName, "TextSelectPeakEvent")) {
-        widget->mMiscData = 7;
-        obj->setVisible(1);
-    } else if (IsHash_001B0150(widget->mHashName, "PeakLabel")) {
-        uiText->setUnicodeStringByID(GetHashValue32("kT_OVRCMNPeakColon"));
-        obj->setVisible(1);
-    } else if (IsHash_001B0150(widget->mHashName, "CourseLabel")) {
-        uiText->setUnicodeStringByID(GetHashValue32("kT_OVRCMNCourseColon"));
-        obj->setVisible(1);
-    } else if (IsHash_001B0150(widget->mHashName, "EventLabel")) {
-        uiText->setUnicodeStringByID(GetHashValue32("kT_OVRCMNEventColon"));
-        obj->setVisible(1);
-    } else if (IsHash_001B0150(widget->mHashName, "TextRankedGame")) {
-        obj->setVisible(1);
-    } else if (IsHash_001B0150(widget->mHashName, "TextRankedGameResult")) {
-        uiText->setAsciiString("True");
-        obj->setVisible(1);
-    } else if (IsHash_001B0150(widget->mHashName, "TextCPURidersResult")) {
-        cBE::getBE()->getInterface(0);
-        int n = cBENewRaceInterface_newRace.iNumberAI;
-        if (n == 0) {
-            uiText->setUnicodeStringByID(GetHashValue32("kT_CMNHUDNone"));
+    char number[16];
+    cUIText* text = (cUIText*)pWidget;
+    if (isNamed(pWidget->mHashName, "TextTitle")) {
+        pWidget->setVisible(1);
+    } else if (isNamed(pWidget->mHashName, "TextAccept")) {
+        text->setUnicodeStringByID(GetHashValue32("kT_BTNAccept"));
+        pWidget->mMiscData = kItemAccept;
+        pWidget->setVisible(1);
+    } else if (isNamed(pWidget->mHashName, "TextDecline")) {
+        pWidget->mMiscData = kItemDecline;
+        pWidget->setVisible(1);
+    } else if (isNamed(pWidget->mHashName, "TextPlayerName")) {
+        text->setAsciiString(LobbyMan_mLobbyMan->mOpponent.Str);
+        pWidget->setVisible(1);
+    } else if (isNamed(pWidget->mHashName, "TextSelectPeakEvent")) {
+        pWidget->mMiscData = kItemSelectEvent;
+        pWidget->setVisible(1);
+    } else if (isNamed(pWidget->mHashName, "PeakLabel")) {
+        text->setUnicodeStringByID(GetHashValue32("kT_OVRCMNPeakColon"));
+        pWidget->setVisible(1);
+    } else if (isNamed(pWidget->mHashName, "CourseLabel")) {
+        text->setUnicodeStringByID(GetHashValue32("kT_OVRCMNCourseColon"));
+        pWidget->setVisible(1);
+    } else if (isNamed(pWidget->mHashName, "EventLabel")) {
+        text->setUnicodeStringByID(GetHashValue32("kT_OVRCMNEventColon"));
+        pWidget->setVisible(1);
+    } else if (isNamed(pWidget->mHashName, "TextRankedGame")) {
+        pWidget->setVisible(1);
+    } else if (isNamed(pWidget->mHashName, "TextRankedGameResult")) {
+        text->setAsciiString("True");
+        pWidget->setVisible(1);
+    } else if (isNamed(pWidget->mHashName, "TextCPURidersResult")) {
+        cBE::getBE()->getInterface(kInt_Newrace);
+        int numRiders = cBENewRaceInterface_newRace.iNumberAI;
+        if (numRiders == 0) {
+            text->setUnicodeStringByID(GetHashValue32("kT_CMNHUDNone"));
         } else {
-            sprintf(buf, "%d", n);
-            uiText->setAsciiString(buf);
+            sprintf(number, "%d", numRiders);
+            text->setAsciiString(number);
         }
-    } else if (IsHash_001B0150(widget->mHashName, "TextPowerUpsResult")) {
+    } else if (isNamed(pWidget->mHashName, "TextPowerUpsResult")) {
         if ((cBERules_mRules.MyRules.Flags >> 8) & 1) {
-            uiText->setUnicodeStringByID(GetHashValue32("kT_CMNNo"));
+            text->setUnicodeStringByID(GetHashValue32("kT_CMNNo"));
         } else {
-            uiText->setUnicodeStringByID(GetHashValue32("kT_CMNYes"));
+            text->setUnicodeStringByID(GetHashValue32("kT_CMNYes"));
         }
-        uiText->setAsciiString("True");
-    } else if (IsHash_001B0150(widget->mHashName, "TextMultipliersResult")) {
+        text->setAsciiString("True");
+    } else if (isNamed(pWidget->mHashName, "TextMultipliersResult")) {
         if ((cBERules_mRules.MyRules.Flags >> 6) & 1) {
-            uiText->setUnicodeStringByID(GetHashValue32("kT_CMNNo"));
+            text->setUnicodeStringByID(GetHashValue32("kT_CMNNo"));
         } else {
-            uiText->setUnicodeStringByID(GetHashValue32("kT_CMNYes"));
+            text->setUnicodeStringByID(GetHashValue32("kT_CMNYes"));
         }
-    } else if (IsHash_001B0150(widget->mHashName, "TextPointiconsResult")) {
+    } else if (isNamed(pWidget->mHashName, "TextPointiconsResult")) {
         int pointIconsBit = cBERules_mRules.MyRules.Flags >> 7;
         if (pointIconsBit & 1) {
-            uiText->setUnicodeStringByID(GetHashValue32("kT_CMNNo"));
+            text->setUnicodeStringByID(GetHashValue32("kT_CMNNo"));
         } else {
-            uiText->setUnicodeStringByID(GetHashValue32("kT_CMNYes"));
+            text->setUnicodeStringByID(GetHashValue32("kT_CMNYes"));
         }
-    } else if (IsHash_001B0150(widget->mHashName, "TextEventResult")) {
-        obj->setVisible(1);
-    } else if (IsHash_001B0150(widget->mHashName, "TextCourseResult")) {
-        obj->setVisible(1);
-    } else if (IsHash_001B0150(widget->mHashName, "TextRankedGameResult")) {
-        obj->setVisible(1);
-    } else if (IsHash_001B0150(widget->mHashName, "TextCPURidersResult")) {
-        obj->setVisible(1);
-    } else if (IsHash_001B0150(widget->mHashName, "MenuChallenge")) {
-        widget->mAttr.mWrap = true;
+    } else if (isNamed(pWidget->mHashName, "TextEventResult")) {
+        pWidget->setVisible(1);
+    } else if (isNamed(pWidget->mHashName, "TextCourseResult")) {
+        pWidget->setVisible(1);
+    } else if (isNamed(pWidget->mHashName, "TextRankedGameResult")) {
+        pWidget->setVisible(1);
+    } else if (isNamed(pWidget->mHashName, "TextCPURidersResult")) {
+        pWidget->setVisible(1);
+    } else if (isNamed(pWidget->mHashName, "MenuChallenge")) {
+        pWidget->mAttr.mWrap = true;
     }
 }
 #endif
@@ -1304,42 +968,29 @@ void cFEStateChallengeReceivedPopup::onWidgetCreate(cUIThing* obj)
 //100%
 INCLUDE_ASM("fe/festatenetchallenge", onWidgetEvent__30cFEStateChallengeReceivedPopupP8cUIThingUi);
 #ifdef SKIP_ASM
-extern "C" void setAccepted__30cFEStateChallengeReceivedPopup(cFEStateChallengeReceivedPopup* self);
-extern "C" void declineChallenge__30cFEStateChallengeReceivedPopup(cFEStateChallengeReceivedPopup* self);
-
-/**
- * Handles the challenge-received widgets: accept or decline the challenge.
- *
- * A null widget is ignored. kONNEXT on id 0xB, while mbAccepted is 0, accepts (cFEStateChallengeReceivedPopup::setAccepted) and tells LobbyMan
- * (LobbyMan::lockChallenge with mOpponent and mCurrentCtrl); on id 0xC declines (cFEStateChallengeReceivedPopup::declineChallenge). kONOPTION is ignored; the rest
- * go to the cFEStateNet handler.
- *
- * @param obj  the widget (On Tour pWidget); null is ignored
- * @param msg  the widget event (On Tour Event)
- */
-void cFEStateChallengeReceivedPopup::onWidgetEvent(cUIThing* obj, unsigned int msg)
+void cFEStateChallengeReceivedPopup::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
 {
-    if (((void*)obj) == 0) {
+    if (pWidget == 0) {
         return;
     }
     switch (msg) {
     case cUIState::kONNEXT:
-        switch (obj->mMiscData) {
-        case 11:
+        switch (pWidget->mMiscData) {
+        case kItemAccept:
             if (mbAccepted == 0) {
-                this->setAccepted();
-                LobbyMan_mLobbyMan->lockChallenge((LobbyMan_mLobbyMan->mOpponent.Str), mCurrentCtrl);
+                setAccepted();
+                LobbyMan_mLobbyMan->lockChallenge(LobbyMan_mLobbyMan->mOpponent.Str, mCurrentCtrl);
             }
             break;
-        case 0xC:
-            this->declineChallenge();
+        case kItemDecline:
+            declineChallenge();
             break;
         }
         break;
     case cUIState::kONOPTION:
         break;
     default:
-        cFEStateNet::onWidgetEvent(obj, msg);
+        cFEStateNet::onWidgetEvent(pWidget, msg);
         break;
     }
 }
@@ -1348,17 +999,9 @@ void cFEStateChallengeReceivedPopup::onWidgetEvent(cUIThing* obj, unsigned int m
 //100%
 INCLUDE_ASM("fe/festatenetchallenge", onPopupEvent__30cFEStateChallengeReceivedPopupP8cUIStateUi);
 #ifdef SKIP_ASM
-/**
- * Hands a popup's event on the challenge-received popup to its slot 33 for popup id 0x835.
- *
- * Any other popup goes to the cFEStateNet handler (cFEStateNet::onPopupEvent).
- *
- * @param pPopup  the popup state that sent the event (On Tour pPopup)
- * @param Event  the popup event (On Tour Event)
- */
 void cFEStateChallengeReceivedPopup::onPopupEvent(cUIState* pPopup, unsigned int Event)
 {
-    if (pPopup->miMiscData == 2101) {
+    if (pPopup->miMiscData == kNetPopup_ChallengeError) {
         onErrorPopupEvent(pPopup, Event);
     } else {
         cFEStateNet::onPopupEvent(pPopup, Event);
@@ -1369,42 +1012,24 @@ void cFEStateChallengeReceivedPopup::onPopupEvent(cUIState* pPopup, unsigned int
 //100%
 INCLUDE_ASM("fe/festatenetchallenge", onErrorPopupEvent__30cFEStateChallengeReceivedPopupP8cUIStatei);
 #ifdef SKIP_ASM
-/**
- * Handles the received-challenge popup's error popup (id 2101): OK or back closes every popup on the stack.
- *
- * cFEStateChallengeReceivedPopup's own virtual, slot 33, the same body as cFEStateChallengePopup::onErrorPopupEvent:
- * on kONSCREENPOPUPOPTION0 or kONSCREENPOPUPPREV it calls cUIStateStack_popToState on the engine's state stack,
- * otherwise cFEStateNet::onPopupEvent.
- *
- * @param popup  the popup state
- * @param event  popup event (kONSCREENPOPUPOPTION0 + chosen option, kONSCREENPOPUPPREV back, kONPOPUPDESTROY gone)
- */
-void cFEStateChallengeReceivedPopup::onErrorPopupEvent(void* popup, int event)
+void cFEStateChallengeReceivedPopup::onErrorPopupEvent(cUIState* popup, int event)
 {
     if (event == cUIState::kONSCREENPOPUPOPTION0 || event == cUIState::kONSCREENPOPUPPREV) {
         cUIStateStack_popToState(&mpEngine->mStateStack);
         return;
     }
-    cFEStateNet::onPopupEvent((cUIState*)popup, event);
+    cFEStateNet::onPopupEvent(popup, event);
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/festatenetchallenge", onGainTransition__30cFEStateChallengeReceivedPopupb);
 #ifdef SKIP_ASM
-/**
- * Prepares the challenge-received popup as it opens: calls its slot 32 and, the first time, fills the screen.
- *
- * The fill is cFEStateChallengeReceivedPopup::fillRaceTexts with the new-race interface and mpScreen.
- *
- * @param bFirstTime  nonzero the first time the state opens (On Tour bFirstTime)
- * @return 1 (the transition is done)
- */
 bool cFEStateChallengeReceivedPopup::onGainTransition(bool bFirstTime)
 {
     publishPresence();
-    if (bFirstTime != 0) {
-        this->fillRaceTexts(cBE::getBE()->getInterface(0), mpScreen);
+    if (bFirstTime) {
+        fillRaceTexts((cBENewRaceInterface*)cBE::getBE()->getInterface(kInt_Newrace), mpScreen);
     }
     return true;
 }
@@ -1413,79 +1038,55 @@ bool cFEStateChallengeReceivedPopup::onGainTransition(bool bFirstTime)
 //100%
 INCLUDE_ASM("fe/festatenetchallenge", onWidgetMenu__30cFEStateChallengeReceivedPopupP7cUIMenuUiUi);
 #ifdef SKIP_ASM
-/**
- * Menu events on the challenge-received popup: reports kONOPTION and kONMISC as handled (0x100), every other as not
- * (0x101).
- *
- * @param pMenu  the menu (On Tour pMenu); unused
- * @param key  the menu event (On Tour Event)
- * @return 0x100 for kONOPTION and kONMISC, else 0x101
- */
 int cFEStateChallengeReceivedPopup::onWidgetMenu(cUIMenu* pMenu, unsigned int key, unsigned int)
 {
-    int result = 257;
-    if (key < 10) {
-        if (key < 8) {
-            result = 257;
+    int reply = cUIMenu::kREPLY_DEFAULT;
+    if (key <= cUIMenu::kONMISC) {
+        if (key < cUIMenu::kONOPTION) {
+            reply = cUIMenu::kREPLY_DEFAULT;    // (a plain test for the two keys compiles differently)
         } else {
-            return 0x100;
+            return cUIMenu::kREPLY_PLAYEVENT;
         }
     }
-    return result;
+    return reply;
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/festatenetchallenge", onNetEvent__30cFEStateChallengeReceivedPopupiPv);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
+// Found by peak3project (github.com/peak3project/ssx3).
 
-/**
- * Handles online events on the received-challenge popup (cFEStateChallengeReceivedPopup's vtable entry 31).
- *
- * 239 removes mszChallenger's challenge from BuddyMan (BuddyMan::declineChallenge). 272 shows the wait-for-player popup
- * (cFEStateNet::showWaitPlayerPopup). 243 pushes a new cFEStateOnlineCharacterSelect. 227 / kNetEvent_Ping fill the challenger's stats
- * (showOpponentStats) and connection meter (showOpponentConnection). 237, 238, 240, 241, 268, 274 and 275 call cFEStateChallengeReceivedPopup::setAccepted, which
- * puts the screen in the accepted / waiting state (where the challenge popup's handler resets with cFEStateChallengePopup::clearChallengeSent), and
- * show the error popup cFEStateNet::showChallengeErrorPopup. Anything else goes to cFEStateNet::onNetEvent.
- *
- * @param msgId  event type
- * @param data  the event
- * @return 0, or cFEStateNet::onNetEvent's result
- */
-int cFEStateChallengeReceivedPopup::onNetEvent(int msgId, void* data)
+int cFEStateChallengeReceivedPopup::onNetEvent(int eventType, void* data)
 {
-    switch (msgId) {
-    case 239:
-        if (BuddyMan_mBuddyMan == 0) {
-            BuddyMan::createInstance();
-        }
-        if (BuddyMan_isLoggedIn(BuddyMan_mBuddyMan) == 0) {
-            BuddyMan_mBuddyMan->reconnect();
-        }
-        if (BuddyMan_mBuddyMan == 0) {
-            LobbyMan_mLobbyMan->disconnect();
-        }
-        BuddyMan_mBuddyMan->declineChallenge(mszChallenger.Str);
+    switch (eventType) {
+    case kNetEvent_GameStarting:
+        BuddyMan::getBuddyMan()->declineChallenge(mszChallenger.Str);
         break;
-    case 272:
-        this->showWaitPlayerPopup();
+    case kNetEvent_ChallengeLocked:
+        showWaitPlayerPopup();
         break;
-    case 237: case 238: case 0xF0: case 241: case 268: case 274: case 275:
+    case kNetEvent_ChallengeDeclined:
+    case kNetEvent_ChallengeAborted:
+    case kNetEvent_ChallengeIgnored:
+    case 241:
+    case kNetEvent_ChallengeCancelled:
+    case kNetEvent_ChallengeTimeout:
+    case kNetEvent_ConnectionLost:
         setAccepted();
-        this->showChallengeErrorPopup(msgId);
+        showChallengeErrorPopup(eventType);
         break;
-    case 243:
+    case kNetEvent_OpponentCharacter:
         pushState(new ("cFEStateOnlineCharacterSelect", 0x100, 0) cFEStateOnlineCharacterSelect(mpEngine));
         break;
-    case 227:
+    case kNetEvent_PlayerFound:
         showOpponentStats(mpScreen, (online_FindPlayerEvent*)data);
         break;
     case kNetEvent_Ping:
-        showOpponentConnection(mpScreen, (online_PingEvent*)((void*)data));
+        showOpponentConnection(mpScreen, (online_PingEvent*)data);
         break;
     default:
-        return cFEStateNet::onNetEvent(msgId, data);
+        return cFEStateNet::onNetEvent(eventType, data);
     }
     return 0;
 }
@@ -1494,47 +1095,34 @@ int cFEStateChallengeReceivedPopup::onNetEvent(int msgId, void* data)
 //100%
 INCLUDE_ASM("fe/festatenetchallenge", fillRaceTexts__30cFEStateChallengeReceivedPopupP19cBENewRaceInterfaceP9cUIScreen);
 #ifdef SKIP_ASM
-struct cUIText;
-
-/**
- * Fills the received-challenge screen's option texts from the race setup.
- *
- * Each is " " when @p iface is null. "TextEventResult" cBENewRaceInterface::getEventName, "TextCourseResult" cBENewRaceInterface_getLocationName1,
- * "TextRankedGameResult" Yes/No from cBENetworkInterface_networkOpt.bIsRankedGame; "TextPowerupsResult", "TextMultipliersResult" and
- * "TextPointiconsResult" show "kT_CMNNo" when bit 8, 6 or 7 of D_005308D0 is set, else "kT_CMNYes";
- * "TextCPURidersResult" shows the AI count (newRace.iNumberAI) or "kT_CMNHUDNone" when it is 0 or less.
- *
- * @param iface  the new-race interface (only tested for null)
- * @param screen  the screen (null: nothing)
- */
-void cFEStateChallengeReceivedPopup::fillRaceTexts(void* iface, cUIScreen* screen)
+void cFEStateChallengeReceivedPopup::fillRaceTexts(cBENewRaceInterface* race, cUIScreen* screen)
 {
-    char buf[16];
-    if (((void*)screen) == 0) {
+    char number[16];
+    if (screen == 0) {
         return;
     }
     cUIText* uiText = (cUIText*)screen->getObjectByHashName(GetHashValue32("TextEventResult"));
     if (uiText != 0) {
-        if (iface == 0) {
+        if (race == 0) {
             uiText->setAsciiString(" ");
         } else {
-            uiText->setAsciiString((const char*)((cBENewRaceInterface*)iface)->getEventName());
+            uiText->setAsciiString((const char*)race->getEventName());
         }
     }
     uiText = (cUIText*)screen->getObjectByHashName(GetHashValue32("TextCourseResult"));
     if (uiText != 0) {
-        if (iface == 0) {
+        if (race == 0) {
             uiText->setAsciiString(" ");
         } else {
-            uiText->setAsciiString(cBENewRaceInterface_getLocationName1(iface));
+            uiText->setAsciiString(race->getLocationName());
         }
     }
     uiText = (cUIText*)screen->getObjectByHashName(GetHashValue32("TextRankedGameResult"));
     if (uiText != 0) {
-        if (iface == 0) {
+        if (race == 0) {
             uiText->setAsciiString(" ");
         } else {
-            SSXApp->BE->getInterface(7);
+            SSXApp->BE->getInterface(kInt_Network);
             if (cBENetworkInterface_networkOpt.bIsRankedGame != 0) {
                 uiText->setUnicodeStringByID(GetHashValue32("kT_CMNYes"));
             } else {
@@ -1544,7 +1132,7 @@ void cFEStateChallengeReceivedPopup::fillRaceTexts(void* iface, cUIScreen* scree
     }
     uiText = (cUIText*)screen->getObjectByHashName(GetHashValue32("TextPowerupsResult"));
     if (uiText != 0) {
-        if (iface == 0) {
+        if (race == 0) {
             uiText->setAsciiString(" ");
         } else {
             if ((cBERules_mRules.MyRules.Flags >> 8) & 1) {
@@ -1556,7 +1144,7 @@ void cFEStateChallengeReceivedPopup::fillRaceTexts(void* iface, cUIScreen* scree
     }
     uiText = (cUIText*)screen->getObjectByHashName(GetHashValue32("TextMultipliersResult"));
     if (uiText != 0) {
-        if (iface == 0) {
+        if (race == 0) {
             uiText->setAsciiString(" ");
         } else {
             if ((cBERules_mRules.MyRules.Flags >> 6) & 1) {
@@ -1568,7 +1156,7 @@ void cFEStateChallengeReceivedPopup::fillRaceTexts(void* iface, cUIScreen* scree
     }
     uiText = (cUIText*)screen->getObjectByHashName(GetHashValue32("TextPointiconsResult"));
     if (uiText != 0) {
-        if (iface == 0) {
+        if (race == 0) {
             uiText->setAsciiString(" ");
         } else {
             int pointIconsBits = cBERules_mRules.MyRules.Flags >> 7;
@@ -1581,16 +1169,16 @@ void cFEStateChallengeReceivedPopup::fillRaceTexts(void* iface, cUIScreen* scree
     }
     uiText = (cUIText*)screen->getObjectByHashName(GetHashValue32("TextCPURidersResult"));
     if (uiText != 0) {
-        if (iface == 0) {
+        if (race == 0) {
             uiText->setAsciiString(" ");
         } else {
-            cBE::getBE()->getInterface(0);
-            int n = cBENewRaceInterface_newRace.iNumberAI;
-            if (n <= 0) {
+            cBE::getBE()->getInterface(kInt_Newrace);
+            int numRiders = cBENewRaceInterface_newRace.iNumberAI;
+            if (numRiders <= 0) {
                 uiText->setUnicodeStringByID(GetHashValue32("kT_CMNHUDNone"));
             } else {
-                sprintf(buf, "%d", n);
-                uiText->setAsciiString(buf);
+                sprintf(number, "%d", numRiders);
+                uiText->setAsciiString(number);
             }
         }
     }
@@ -1600,14 +1188,6 @@ void cFEStateChallengeReceivedPopup::fillRaceTexts(void* iface, cUIScreen* scree
 //100%
 INCLUDE_ASM("fe/festatenetchallenge", setAccepted__30cFEStateChallengeReceivedPopup);
 #ifdef SKIP_ASM
-struct cUIText;
-
-/**
- * Puts the received-challenge screen in the accepted state: sets mbAccepted and shows "kT_OVRCMNWaitPlayer".
- *
- * With a screen: focuses "TextDecline" (vtable entry 7), selects row 1 of "MenuChallenge", makes
- * "staticTextSetchallenge" visible with "kT_OVRCMNWaitPlayer" and sets "TextAccept" static.
- */
 void cFEStateChallengeReceivedPopup::setAccepted()
 {
     mbAccepted = 1;
@@ -1636,12 +1216,6 @@ void cFEStateChallengeReceivedPopup::setAccepted()
 //100%
 INCLUDE_ASM("fe/festatenetchallenge", clearAccepted__30cFEStateChallengeReceivedPopup);
 #ifdef SKIP_ASM
-/**
- * Puts the received-challenge screen back in the undecided state: clears mbAccepted.
- *
- * With a screen: clears "TextAccept"'s static flag, hides "staticTextSetchallenge" and sets "TextDecline" to
- * "kT_BTNDecline". Nothing in retail calls it (no call or pointer to it).
- */
 void cFEStateChallengeReceivedPopup::clearAccepted()
 {
     mbAccepted = 0;
@@ -1665,42 +1239,16 @@ void cFEStateChallengeReceivedPopup::clearAccepted()
 //100%
 INCLUDE_ASM("fe/festatenetchallenge", declineChallenge__30cFEStateChallengeReceivedPopup);
 #ifdef SKIP_ASM
-extern "C" void* lobbyman_getGameConnMan();
-
-static inline void* GetSession_001B0E10()
-{
-    if (BuddyMan_mBuddyMan == 0) {
-        BuddyMan::createInstance();
-    }
-    if (BuddyMan_isLoggedIn(BuddyMan_mBuddyMan) == 0) {
-        BuddyMan_mBuddyMan->reconnect();
-    }
-    if (BuddyMan_mBuddyMan == 0) {
-        LobbyMan_mLobbyMan->disconnect();
-    }
-    return BuddyMan_mBuddyMan;
-}
-
-
-/**
- * Declines (or withdraws from) the received challenge and tells the parent state the popup is done (event 20).
- *
- * Calls cFEStateChallengeReceivedPopup::setAccepted first, which sets mbAccepted, so the test that follows is always true (likely bug; the else
- * branch is dead): it cancels the accepted game (LobbyMan::leaveGame(LobbyMan, 0)), removes LobbyMan's mOpponent's challenge
- * from BuddyMan (BuddyMan::declineChallenge) and calls cGameConnMan::shutdown(lobbyman_getGameConnMan(), 2). Then calls mpParentState's onPopupEvent
- * (vtable entry 17) with this state and 20.
- */
 void cFEStateChallengeReceivedPopup::declineChallenge()
 {
     setAccepted();
     if (mbAccepted != 0) {
         LobbyMan_mLobbyMan->leaveGame(0);
-        ((BuddyMan*)GetSession_001B0E10())->declineChallenge(LobbyMan_mLobbyMan->mOpponent.Str);
-        ((cGameConnMan*)lobbyman_getGameConnMan())->shutdown(2);
+        BuddyMan::getBuddyMan()->declineChallenge(LobbyMan_mLobbyMan->mOpponent.Str);
+        lobbyman_getGameConnMan()->shutdown(2);
     } else {
-        ((BuddyMan*)GetSession_001B0E10())->declineChallenge(LobbyMan_mLobbyMan->mOpponent.Str);
+        BuddyMan::getBuddyMan()->declineChallenge(LobbyMan_mLobbyMan->mOpponent.Str);
     }
-    cUIState* obj = mpParentState;
-    obj->onPopupEvent((cUIState*)this, 20);
+    mpParentState->onPopupEvent(this, kONSCREENPOPUPPREV);
 }
 #endif

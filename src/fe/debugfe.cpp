@@ -83,7 +83,6 @@ extern char str_press_start_to_play[];
 //100%
 INCLUDE_ASM("fe/debugfe", testWCBAMStartLocation__13cTrackFileMan13eBELocationID);
 #ifdef SKIP_ASM
-/** Whether a World Circuit race down the mountain can start here: the hubs and the three backcountry courses. */
 bool cTrackFileMan::testWCBAMStartLocation(eBELocationID loc)
 {
     cBENewRaceInterface* pNewRaceInt = (cBENewRaceInterface*)cBE::getBE()->getInterface(kInt_Newrace);
@@ -98,7 +97,6 @@ bool cTrackFileMan::testWCBAMStartLocation(eBELocationID loc)
 //100%
 INCLUDE_ASM("fe/debugfe", getNextWCBAMStartLocation__13cTrackFileMani);
 #ifdef SKIP_ASM
-/** The next World Circuit start after @p i, round the list; -1 without any. */
 int cTrackFileMan::getNextWCBAMStartLocation(int i)
 {
     if (NumWCBAMStartLocations == 0)
@@ -127,8 +125,7 @@ int cTrackFileMan::getPrevWCBAMStartLocation(int i)
 //100%
 INCLUDE_ASM("fe/debugfe", legalTrackMode__13cTrackFileMani11eBEGameMode);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-/** Whether location @p i has a course for the mode: each mode has its own run of locations, a free ride has all. */
+// Found by peak3project (github.com/peak3project/ssx3).
 bool cTrackFileMan::legalTrackMode(int i, eBEGameMode mode)
 {
     if (i >= 0 && i < NumLocations) {
@@ -168,7 +165,6 @@ bool cTrackFileMan::legalTrackMode(int i, eBEGameMode mode)
 //100%
 INCLUDE_ASM("fe/debugfe", getNextLocation__13cTrackFileMani11eBEGameMode);
 #ifdef SKIP_ASM
-/** The next location after @p i with a course for the mode, round the list; -1 without any. */
 int cTrackFileMan::getNextLocation(int i, eBEGameMode mode)
 {
     int next = (i + 1) % NumLocations;
@@ -199,7 +195,7 @@ int cTrackFileMan::getPrevLocation(int i, eBEGameMode mode)
 //100%
 INCLUDE_ASM("fe/debugfe", scanTrackIndex__13cTrackFileManPCc);
 #ifdef SKIP_ASM
-// From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
+// Found by candidtheartist (github.com/candidtheartist/ssx3).
 static inline bool isBlank(char c) { return c == ' ' || c == '\t' || c == '\n' || c == '\r'; }
 
 static inline bool isPathChar(char c)
@@ -208,10 +204,6 @@ static inline bool isPathChar(char c)
            || c == '-' || c == '/';
 }
 
-/**
- * Adds the tracks that a text file lists, one name after the other, in quotes or not. Of a DOS path only the file's
- * name counts, up to its first dot. Nothing calls it.
- */
 void cTrackFileMan::scanTrackIndex(const char* indexname)
 {
     int size;
@@ -271,7 +263,6 @@ void cTrackFileMan::scanTrackIndex(const char* indexname)
 //100%
 INCLUDE_ASM("fe/debugfe", scanLocations__13cTrackFileMan);
 #ifdef SKIP_ASM
-/** Lists the game's locations that are in the mountain's big file, BAM.big. */
 void cTrackFileMan::scanLocations()
 {
     tWorldSectionScan sections[24];
@@ -304,7 +295,6 @@ void cTrackFileMan::scanLocations()
 //100%
 INCLUDE_ASM("fe/debugfe", checkLocation__13cTrackFileManPCcT1);
 #ifdef SKIP_ASM
-/** Whether a track can be added: it is not in the list yet, and its big file has it. */
 bool cTrackFileMan::checkLocation(const char* sLocationFile, const char* sBigFile)
 {
     for (int i = 0; i < NumLocations; i++) {
@@ -324,10 +314,6 @@ bool cTrackFileMan::checkLocation(const char* sLocationFile, const char* sBigFil
 //100%
 INCLUDE_ASM("fe/debugfe", checkLocation__13cTrackFileManiP17tWorldSectionScanPCc);
 #ifdef SKIP_ASM
-/**
- * The same for several tracks of one big file: @p pSectionScan's bFound says which. False when there is nothing to add
- * (but not when all it found is in the list already).
- */
 bool cTrackFileMan::checkLocation(int iNumSectionScan, tWorldSectionScan* pSectionScan, const char* sBigFile)
 {
     bool bNew = false;
@@ -398,7 +384,6 @@ cBackgroundMan::~cBackgroundMan()
 //100%
 INCLUDE_ASM("fe/debugfe", setActiveImage__14cBackgroundMani);
 #ifdef SKIP_ASM
-/** An image that is not there means none. */
 bool cBackgroundMan::setActiveImage(int i)
 {
     if (i >= 0 && i < miNumImage)
@@ -412,7 +397,6 @@ bool cBackgroundMan::setActiveImage(int i)
 //100%
 INCLUDE_ASM("fe/debugfe", loadImages__14cBackgroundMan);
 #ifdef SKIP_ASM
-/** Loads the pictures of the screen calibration row as textures. */
 bool cBackgroundMan::loadImages()
 {
     SHAPEFILE* pShapeFile = (SHAPEFILE*)FILE_loadz("data/textures/backs.ssh", 0x100);
@@ -436,7 +420,6 @@ bool cBackgroundMan::loadImages()
 //100%
 INCLUDE_ASM("fe/debugfe", renderImage__14cBackgroundMan);
 #ifdef SKIP_ASM
-/** Draws the active picture over the whole screen. */
 void cBackgroundMan::renderImage()
 {
     if (miActiveImage < 0 || miActiveImage >= miNumImage)
@@ -484,8 +467,7 @@ void cBackgroundMan::renderImage()
 //100%
 INCLUDE_ASM("fe/debugfe", __16cDebugMenuScreen);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-/** Lists the tracks and sets up a free ride down the mountain, or a single event when there is no mountain. */
+// Found by peak3project (github.com/peak3project/ssx3).
 cDebugMenuScreen::cDebugMenuScreen()
 {
     TrackFileMan.scanLocations();
@@ -549,13 +531,12 @@ cDebugMenuScreen::cDebugMenuScreen()
 //100%
 INCLUDE_ASM("fe/debugfe", update__16cDebugMenuScreen);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
+// Found by peak3project (github.com/peak3project/ssx3).
 static inline int stepRow(int row, int step)
 {
     return (row + cDebugMenuScreen::kNumItems + step) % cDebugMenuScreen::kNumItems;
 }
 
-/** Moves the cursor, or changes what the row under it says. Start begins the game (or the real front end). */
 void cDebugMenuScreen::update()
 {
     // PC: a race descriptor starts the game as Start does (pc/net/race.cpp)
@@ -917,7 +898,6 @@ extern const tNetworkModeNames kNetworkModeNames;
 //100%
 INCLUDE_ASM("fe/debugfe", draw__16cDebugMenuScreen);
 #ifdef SKIP_ASM
-/** Draws the rows, the one under the cursor in red, or the picture of the screen calibration row. */
 void cDebugMenuScreen::draw()
 {
     if (BackgroundMan.getActiveImage() >= 0) {
@@ -1023,7 +1003,6 @@ void cDebugMenuScreen::draw()
 //100%
 INCLUDE_ASM("fe/debugfe", setGamePath__16cDebugMenuScreeni);
 #ifdef SKIP_ASM
-/** Sets the game path, with the mode it had last. */
 void cDebugMenuScreen::setGamePath(int path)
 {
     cBENewRaceInterface* pNewRaceInt = (cBENewRaceInterface*)SSXApp->getBE()->getInterface(kInt_Newrace);
@@ -1037,10 +1016,6 @@ void cDebugMenuScreen::setGamePath(int path)
 //100%
 INCLUDE_ASM("fe/debugfe", connectDirectLink__16cDebugMenuScreen);
 #ifdef SKIP_ASM
-/**
- * For the Network row's Host and Join: connects two consoles with fixed addresses (each the other's partner) and waits
- * for the other one, for ever if need be. The voice chat gets this console's own address, not the partner's.
- */
 void cDebugMenuScreen::connectDirectLink()
 {
     cBENetworkInterface* pNetworkInt = (cBENetworkInterface*)SSXApp->getBE()->getInterface(kInt_Network);
@@ -1072,8 +1047,7 @@ void cDebugMenuScreen::connectDirectLink()
 //100%
 INCLUDE_ASM("fe/debugfe", getMaxAIRiders__16cDebugMenuScreeniii);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-/** How many computer riders the race can have. */
+// Found by peak3project (github.com/peak3project/ssx3).
 int cDebugMenuScreen::getMaxAIRiders(int path, int mode, int event)
 {
     int maxAIRiders = path == kGAMEPATH_MULTIPLAYER ? 4 : 5;
@@ -1106,7 +1080,6 @@ ContinueMenu::ContinueMenu() : mContinueItem("Continue")
 //100%
 INCLUDE_ASM("fe/debugfe", dispatchLobbyEvent);
 #ifdef SKIP_ASM
-/** LobbyMan::update's way out for its events: the debug lobby screen if there is one, then the real front end. */
 extern "C" void dispatchLobbyEvent(LobbyMan* self, online::Event* ev)
 {
     if (cDebugLobbyScreen::instance != 0)
@@ -1118,7 +1091,6 @@ extern "C" void dispatchLobbyEvent(LobbyMan* self, online::Event* ev)
 //100%
 INCLUDE_ASM("fe/debugfe", __17cDebugLobbyScreen);
 #ifdef SKIP_ASM
-/** Each menu gets this screen, which it calls back when something is chosen. */
 cDebugLobbyScreen::cDebugLobbyScreen()
     : mState(initialize_network), mLoginMenu(this, this), mPersonaMenu(this, this, this), mRoomMenu(this),
       mOccupantsMenu(this, this), mChatMenu(this), mChallengedMenu(this, this), mAbortMenu(this)
@@ -1143,7 +1115,6 @@ cDebugLobbyScreen::~cDebugLobbyScreen()
 //100%
 INCLUDE_ASM("fe/debugfe", update__17cDebugLobbyScreen);
 #ifdef SKIP_ASM
-/** The lobby manager's update brings the events (dispatchLobbyEvent), the menus' input the answers. */
 void cDebugLobbyScreen::update()
 {
     cCommSystem_mCommSystem->update();
@@ -1165,10 +1136,6 @@ struct tChallengeEvent : online::Event {
     tChallengeEvent();
 };
 
-/**
- * Goes on with the next step when the lobby server has answered. With SSXApp->AutoLobby there are no menus: the login
- * is the app's own, the persona the first one and the room the one called "A.West".
- */
 void cDebugLobbyScreen::handleLobbyEvent(online::Event* ev)
 {
     switch (ev->mType) {
@@ -1239,18 +1206,18 @@ void cDebugLobbyScreen::handleLobbyEvent(online::Event* ev)
             mState = select_room;
         }
         break;
-    case 237:       // the challenge was declined,
-    case 240:       // ignored
+    case kNetEvent_ChallengeDeclined:
+    case kNetEvent_ChallengeIgnored:
     case 241:
         mState = challenge_declined;
         mMenuSys.popAll();
         mMenuSys.pushMenu(&mContinueMenu);
         break;
-    case 239:       // both have agreed
+    case kNetEvent_GameStarting:
         startOnlineRace();
         mState = play_game;
         break;
-    case 236:       // a challenge: only in the room's menu, elsewhere the answer is no
+    case kNetEvent_ChallengeReceived:       // only in the room's menu, elsewhere the answer is no
         if (mState == present_room) {
             mMenuSys.popAll();
             mState = challenge_response;
@@ -1268,8 +1235,7 @@ void cDebugLobbyScreen::handleLobbyEvent(online::Event* ev)
 //100%
 INCLUDE_ASM("fe/debugfe", showLobbyError__17cDebugLobbyScreeni);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-/** The error screen of the step that failed. With AutoLobby a login is tried again at once, for ever. */
+// Found by peak3project (github.com/peak3project/ssx3).
 void cDebugLobbyScreen::showLobbyError(int errorCode)
 {
     mErrorCode = errorCode;
@@ -1311,12 +1277,6 @@ void cDebugLobbyScreen::showLobbyError(int errorCode)
 //100%
 INCLUDE_ASM("fe/debugfe", runStateMachine__17cDebugLobbyScreen);
 #ifdef SKIP_ASM
-/**
- * Runs the state's step, and the next one's when it changes the state. Most states only wait for an event; the others
- * put a menu back that was closed without a choice, or go on when "Continue" was pressed.
- *
- * (The first step asks for the network and the second takes "asked for" as "there", so the lobby is called too early.)
- */
 void cDebugLobbyScreen::runStateMachine()
 {
     unsigned int state;
@@ -1429,7 +1389,6 @@ void cDebugLobbyScreen::runStateMachine()
 //100%
 INCLUDE_ASM("fe/debugfe", startOnlineRace__17cDebugLobbyScreen);
 #ifdef SKIP_ASM
-/** Sets up a free ride for two and opens the channel to the other console. */
 void cDebugLobbyScreen::startOnlineRace()
 {
     cBENewRaceInterface* pNewRaceInt = (cBENewRaceInterface*)cBE::getBE()->getInterface(kInt_Newrace);
@@ -1466,7 +1425,6 @@ void cDebugLobbyScreen::startOnlineRace()
 //100%
 INCLUDE_ASM("fe/debugfe", createAccount__17cDebugLobbyScreenPCcT1);
 #ifdef SKIP_ASM
-/** The menus' answers from here on. A new account gets the same made-up person. */
 void cDebugLobbyScreen::createAccount(const char* userName, const char* password)
 {
     mMenuSys.popAll();
@@ -1550,7 +1508,6 @@ void cDebugLobbyScreen::joinRoom(int room)
 //100%
 INCLUDE_ASM("fe/debugfe", selectOccupant__17cDebugLobbyScreen);
 #ifdef SKIP_ASM
-/** Waits for the answer to a challenge, but sends none (the menu tells whom, to no use). */
 void cDebugLobbyScreen::selectOccupant()
 {
     mMenuSys.popAll();
@@ -1619,67 +1576,53 @@ void cDebugLobbyScreen::abortChallenge()
 //100%
 INCLUDE_ASM("fe/debugfe", draw__17cDebugLobbyScreen);
 #ifdef SKIP_ASM
+static inline void drawTitle(cFont* pFont, float y, const char* text)
+{
+    pFont->setScale(1.5f, 1.5f);
+    pFont->setColor(tARGB(1.0f, 0.9f, 0.2f, 0.2f));
+    pFont->centertext(320.0f, y, text);
+}
+
 static inline void drawRole(cFont* pFont, float y, int isHost)
 {
     pFont->righttext(isHost ? "Host" : "Client", 530.0f, y);
 }
 
-// From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-/** Draws what it waits for or what went wrong, the game's details once there is one, the open menu and our address. */
+// Found by candidtheartist (github.com/candidtheartist/ssx3).
 void cDebugLobbyScreen::draw()
 {
     cFont* pFont = SSXApp->getDebugFE()->getFont();
     switch (mState) {
     case initialize_network:
     case wait_network:
-        pFont->setScale(1.5f, 1.5f);
-        pFont->setColor(tARGB(1.0f, 0.9f, 0.2f, 0.2f));
-        pFont->centertext(320.0f, 200.0f, str_Connecting_to_network);
+        drawTitle(pFont, 200.0f, str_Connecting_to_network);
         break;
     case wait_lobby_connect:
-        pFont->setScale(1.5f, 1.5f);
-        pFont->setColor(tARGB(1.0f, 0.9f, 0.2f, 0.2f));
-        pFont->centertext(320.0f, 200.0f, str_Connecting_to_lobby);
+        drawTitle(pFont, 200.0f, str_Connecting_to_lobby);
         break;
     case wait_create_account:
-        pFont->setScale(1.5f, 1.5f);
-        pFont->setColor(tARGB(1.0f, 0.9f, 0.2f, 0.2f));
-        pFont->centertext(320.0f, 200.0f, str_Creating_account);
+        drawTitle(pFont, 200.0f, str_Creating_account);
         break;
     case wait_login_account:
-        pFont->setScale(1.5f, 1.5f);
-        pFont->setColor(tARGB(1.0f, 0.9f, 0.2f, 0.2f));
-        pFont->centertext(320.0f, 200.0f, str_Authenticating_account);
+        drawTitle(pFont, 200.0f, str_Authenticating_account);
         break;
     case wait_create_persona:
-        pFont->setScale(1.5f, 1.5f);
-        pFont->setColor(tARGB(1.0f, 0.9f, 0.2f, 0.2f));
-        pFont->centertext(320.0f, 200.0f, str_Creating_Persona);
+        drawTitle(pFont, 200.0f, str_Creating_Persona);
         break;
     case wait_delete_persona:
-        pFont->setScale(1.5f, 1.5f);
-        pFont->setColor(tARGB(1.0f, 0.9f, 0.2f, 0.2f));
-        pFont->centertext(320.0f, 200.0f, str_Deleting_Persona);
+        drawTitle(pFont, 200.0f, str_Deleting_Persona);
         break;
     case wait_select_persona:
-        pFont->setScale(1.5f, 1.5f);
-        pFont->setColor(tARGB(1.0f, 0.9f, 0.2f, 0.2f));
-        pFont->centertext(320.0f, 200.0f, str_Selecting_Persona);
+        drawTitle(pFont, 200.0f, str_Selecting_Persona);
         break;
     case wait_room_select:
-        pFont->setScale(1.5f, 1.5f);
-        pFont->setColor(tARGB(1.0f, 0.9f, 0.2f, 0.2f));
-        pFont->centertext(320.0f, 200.0f, str_Selecting_Room);
+        drawTitle(pFont, 200.0f, str_Selecting_Room);
         break;
     case wait_challenge_response:
-        pFont->setScale(1.5f, 1.5f);
-        pFont->setColor(tARGB(1.0f, 0.9f, 0.2f, 0.2f));
-        pFont->centertext(320.0f, 100.0f, str_Waiting_for_reponse);
+        drawTitle(pFont, 100.0f, str_Waiting_for_reponse);
         break;
     case challenge_declined:
-        pFont->setScale(1.5f, 1.5f);
-        pFont->setColor(tARGB(1.0f, 0.9f, 0.2f, 0.2f));
-        pFont->centertext(320.0f, 100.0f, str_Challenge_Declined);
+        drawTitle(pFont, 100.0f, str_Challenge_Declined);
         break;
     case connection_error:
         pFont->setScale(1.5f, 1.5f);
@@ -1738,9 +1681,7 @@ void cDebugLobbyScreen::draw()
         pFont->centertext(320.0f, 150.0f, LobbyMan_mLobbyMan->getErrorText(mErrorCode).Str);
         break;
     case play_game: {
-        pFont->setScale(1.5f, 1.5f);
-        pFont->setColor(tARGB(1.0f, 0.9f, 0.2f, 0.2f));
-        pFont->centertext(320.0f, 100.0f, str_Play_Game);
+        drawTitle(pFont, 100.0f, str_Play_Game);
         pFont->setScale(0.7f, 0.7f);
         pFont->setColor(tARGB(1.0f, 0.9f, 0.9f, 0.6f));
         float y = 200.0f;
@@ -1785,7 +1726,6 @@ void cDebugLobbyScreen::draw()
 //100%
 INCLUDE_ASM("fe/debugfe", update__10cHeartBeat);
 #ifdef SKIP_ASM
-/** Two steps a frame. The point swings on two sines, each at a speed that swings itself. */
 void cHeartBeat::update()
 {
     for (int i = 0; i < 2; i++) {
@@ -1808,7 +1748,6 @@ void cHeartBeat::update()
 //100%
 INCLUDE_ASM("fe/debugfe", draw__10cHeartBeati);
 #ifdef SKIP_ASM
-/** Draws the trail, brighter the newer it is, and the point. */
 void cHeartBeat::draw(int tid)
 {
     GrMan->SetPixelTest(GM_DEPTH_ALWAYS, GM_ATEST_GREATER, 13);
@@ -1850,7 +1789,6 @@ cDebugFE::~cDebugFE()
 //100%
 INCLUDE_ASM("fe/debugfe", load__8cDebugFE);
 #ifdef SKIP_ASM
-/** Loads the font and the two textures and makes the two screens. AutoLobby starts in the lobby. */
 void cDebugFE::load()
 {
     GrMan->InitTextures(0);
@@ -1883,7 +1821,7 @@ void cDebugFE::load()
 //100%
 INCLUDE_ASM("fe/debugfe", gainFocus__8cDebugFE);
 #ifdef SKIP_ASM
-// From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
+// Found by candidtheartist (github.com/candidtheartist/ssx3).
 void cDebugFE::gainFocus()
 {
     GrMan->UploadTextures();
