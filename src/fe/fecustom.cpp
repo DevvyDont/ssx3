@@ -306,9 +306,7 @@ cUIState* cFECustom::getNextState(cUIState* pCurrentState, int pData)
             return new ("cFEStateRiderBio", 0, 0) cFEStateRiderBio(mpEngine, pCurrentState->mUserNum);
         }
     case 16:
-        return (cUIState*)(cFEStateRequestLine_cFEStateRequestLine(
-            (cFEStateRequestLine*)(cMemMan_alloc(sizeof(cFEStateRequestLine), "cFEStateRequestLine", 0, 0)), mpEngine,
-            pCurrentState->mUserNum, gInLodge));
+        return new ("cFEStateRequestLine", 0, 0) cFEStateRequestLine(mpEngine, pCurrentState->mUserNum, gInLodge);
     case 19:
         cBE::getBE()->getInterface(0);
         switch (cBENewRaceInterface_newRace.cGamePath) {

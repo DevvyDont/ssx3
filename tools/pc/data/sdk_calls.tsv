@@ -129,7 +129,7 @@ ea-mem	MEM_fill	fe/fereal	gainFocus__7cRealFE	fe/fereal.cpp	boundary
 ea-file	FILESYS_addbigsync	fe/fereal	loadCharAnimations__7cRealFE	fe/fereal.cpp	boundary
 ea-file	FILESYS_delbigsync	fe/fereal	loadCharAnimations__7cRealFE	fe/fereal.cpp	boundary
 ea-mem	MEM_fill	fe/ferider	isDoneLoadingTextures__8cFERider	fe/ferider.cpp	boundary
-ea-mem	MEM_fill	fe/festatebigradio	cFEStateRequestLine_cFEStateRequestLine	fe/festatebigradio.cpp	boundary
+ea-mem	MEM_fill	fe/festatebigradio	__19cFEStateRequestLineP9cUIEngineSci	fe/festatebigradio.cpp	boundary
 ea-mem	MEM_fill	fe/festateruleselect	onWidgetEvent__22cFEStateBraggingRightsP8cUIThingUi	fe/festateruleselect.cpp	boundary
 ea-mem	MEM_fill	fe/festatecareerstats	setupHighlightsList__19cFEStateCareerStats	fe/festatecareerstats.cpp	boundary
 ea-mem	MEM_fill	fe/festatecharequip	__17cFEStateCharEquipP9cUIEngineScii	fe/festatecharequip.cpp	boundary

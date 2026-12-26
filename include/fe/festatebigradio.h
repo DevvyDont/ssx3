@@ -99,11 +99,7 @@ struct cFEStateRequestLine : public cFEState {
 
     // Methods bound to their retail symbols by asm labels.
     cFEStateRequestLine() : cFEState(0) {}
-#if !RETAIL_VTABLES
-    // Host build: the constructor; the PS2 build keeps retail's cFEStateRequestLine_cFEStateRequestLine as a C
-    // function.
     cFEStateRequestLine(cUIEngine* engine, signed char userNum, int inStore);
-#endif
     int isInStore() { return (mInStore); }
     int countBits(tSongMask bits)
     {
@@ -228,8 +224,5 @@ RETAIL_VTABLE_ALIAS("_vt$19cFEStateRequestLine", "cFEStateRequestLine_vtbl")
 extern const char* gLocaleFilenames[];
 extern int gTitleScreenDelay;
 extern void* cFEStateRequestLine_vtbl[];
-
-extern "C" void* cFEStateRequestLine_cFEStateRequestLine(cFEStateRequestLine* requestLine, cUIEngine* uiEngine,
-                                                         signed char idx, int inStore);
 
 #endif /* FE_FESTATEBIGRADIO_H */

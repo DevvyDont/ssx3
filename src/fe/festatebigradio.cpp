@@ -31,98 +31,15 @@
 #include "libc.h"
 
 //100%
-INCLUDE_ASM("fe/festatebigradio", cFEStateRequestLine_cFEStateRequestLine);
+INCLUDE_ASM("fe/festatebigradio", __19cFEStateRequestLineP9cUIEngineSci);
 #ifdef SKIP_ASM
-extern "C" void* cUIState_cUIState(void* self);
 extern "C" void MEM_fill(void* p, int c, int n);
-extern "C" int getElementByHashname__14cUITextureBankUi(void* list, int hash);
 
-static inline cTextureElement* Find_196B90(cUIEngine* mgr, int hash)
+static inline cTextureElement* Find_196B90(cUIEngine* mgr, const char* name)
 {
-    return (cTextureElement*)getElementByHashname__14cUITextureBankUi(&mgr->mTextureBank, hash);
+    return mgr->getElement(GetHashValue32(name));
 }
 
-#if RETAIL_VTABLES
-/**
- * Constructs a request-line (playlist) state for a user.
- *
- * Runs the cUIState constructor cUIState_cUIState (the engine reaches it in the second argument register), sets the state
- * id (mHashName) to 17, stores cFEStateRequestLine_vtbl and the user (mUserNum), and copies the user's control mask
- * from the custom interface (cFECustom::getPlayerCtrlMask) into mCtrlBits when there is one. Zeroes mSongOrder and the
- * widget pointers, keeps @p inStore in mInStore, finds the "checkbox", "empty_box" and "yell_dollar_sign" texture
- * elements (mpCheckBox, mpEmptyBox, mpDollarSign), reads the user's character (mCharID,
- * cBENewPlayerInterface::getPlayerCharID), money (mMoney, cBEEconInterface_getMoney) and the two 64-bit song masks of
- * BE interface 13 (cBERewardInterface::getOwnedSongList into mOwnedSong, cBERewardInterface::getPlayList into
- * mPlaylist), copies the audio object's mNumFESongs into mNumSongs and runs cFEStateRequestLine::generatePlayList.
- *
- * @param requestLine    the state's memory (528 bytes)
- * @param uiEngine   the UI engine (not read here; see above)
- * @param idx  the user
- * @param inStore   nonzero when opened from the store (cFECustom_getNextState passes gInLodge)
- * @return @p requestLine
- */
-extern "C" void* cFEStateRequestLine_cFEStateRequestLine(cFEStateRequestLine* requestLine, cUIEngine* uiEngine,
-        signed char idx, int inStore)
-{
-    cFEStateRequestLine* self = requestLine;
-    cUIState_cUIState(self);
-    self->mHashName = 17;
-    VPTR_OF(cListNode, self) = cFEStateRequestLine_vtbl;
-    self->mUserNum = idx;
-    if (self->mpEngine->mpCustom != 0)
-        self->mCtrlBits = ((cFECustom*)self->mpEngine->mpCustom)->getPlayerCtrlMask(idx);
-    MEM_fill(self->mSongOrder, 0, 0x100);
-    self->mNumSongs = 0;
-    self->mFirstVisibleSong = 0;
-    self->mpRadioMenu = 0;
-    for (int i = 0; i < 8; i++)
-    {
-        self->mpSongTitles[i] = 0;
-        self->mpCheckMarks[i] = 0;
-    }
-    self->mpCurSongTitle = 0;
-    self->mpCurSongArtist = 0;
-    for (int i = 5; i >= 0; i--)
-        self->mpFreeSongMarker[i] = 0;
-    self->mInStore = inStore;
-    self->mpArtist = 0;
-    self->mpCostText = 0;
-    self->mpCost = 0;
-    self->mpCash = 0;
-    self->mpNumSongs = 0;
-    self->mpHelpText = 0;
-    self->mpArrowUp = 0;
-    self->mpArrowDown = 0;
-    self->mpSelectButtonText = 0;
-    self->mpSelectButtonIcon = 0;
-    self->mpPreviewButtonText = 0;
-    self->mpPreviewButtonIcon = 0;
-    self->mPlaylist = 0;
-    {
-        cUIEngine* mgr = self->mpEngine;
-        self->mpCheckBox = Find_196B90(mgr, GetHashValue32("checkbox"));
-    }
-    {
-        cUIEngine* mgr = self->mpEngine;
-        self->mpEmptyBox = Find_196B90(mgr, GetHashValue32("empty box"));
-    }
-    {
-        cUIEngine* mgr = self->mpEngine;
-        self->mpDollarSign = Find_196B90(mgr, GetHashValue32("yell_dollar sign"));
-    }
-    self->mCharID = ((cBENewPlayerInterface*)cBE::getBE()->getInterface(1))->getPlayerCharID(self->mUserNum);
-    self->mMoney = ((cBEEconInterface*)cBE::getBE()->getInterface(11))->getMoney(self->mUserNum, self->mCharID);
-    cBERewardInterface* ifc = (cBERewardInterface*)cBE::getBE()->getInterface(13);
-    self->mOwnedSong = ifc->getOwnedSongList(self->mUserNum, self->mCharID);
-    PC_HOOK(music_owned_songs, &self->mOwnedSong); // PC: the packs' songs owned, in the store too (pc/packmusic.cpp)
-    self->mPlaylist = ifc->getPlayList(self->mUserNum, self->mCharID);
-    PC_HOOK(music_playlist_load, &self->mPlaylist); // PC: the song packs' ticked songs (pc/packmusic.cpp)
-    self->mNumSongs = cAudioInterface::bxAudio()->mNumFESongs;
-    self->generatePlayList();
-    PC_HOOK(music_list_order, self->mSongOrder, self->mNumSongs); // PC: packs' songs after SSX 3's (pc/packmusic.cpp)
-    return self;
-}
-#else
 /**
  * Constructs a request-line (playlist) state for a user.
  *
@@ -139,10 +56,10 @@ extern "C" void* cFEStateRequestLine_cFEStateRequestLine(cFEStateRequestLine* re
  */
 cFEStateRequestLine::cFEStateRequestLine(cUIEngine* engine, signed char userNum, int inStore) : cFEState(engine)
 {
-    mHashName = 17;
-    mUserNum = userNum;
+    setHashName(17);
+    setUserNum(userNum);
     if (mpEngine->mpCustom != 0)
-        mCtrlBits = ((cFECustom*)mpEngine->mpCustom)->getPlayerCtrlMask(userNum);
+        setAllCtrlBits(((cFECustom*)mpEngine->mpCustom)->getPlayerCtrlMask(userNum));
     MEM_fill(mSongOrder, 0, sizeof(mSongOrder));
     mNumSongs = 0;
     mFirstVisibleSong = 0;
@@ -170,9 +87,9 @@ cFEStateRequestLine::cFEStateRequestLine(cUIEngine* engine, signed char userNum,
     mpPreviewButtonText = 0;
     mpPreviewButtonIcon = 0;
     mPlaylist = 0;
-    mpCheckBox = Find_196B90(mpEngine, GetHashValue32("checkbox"));
-    mpEmptyBox = Find_196B90(mpEngine, GetHashValue32("empty box"));
-    mpDollarSign = Find_196B90(mpEngine, GetHashValue32("yell_dollar sign"));
+    mpCheckBox = Find_196B90(mpEngine, "checkbox");
+    mpEmptyBox = Find_196B90(mpEngine, "empty box");
+    mpDollarSign = Find_196B90(mpEngine, "yell_dollar sign");
     mCharID = ((cBENewPlayerInterface*)cBE::getBE()->getInterface(1))->getPlayerCharID(mUserNum);
     mMoney = ((cBEEconInterface*)cBE::getBE()->getInterface(11))->getMoney(mUserNum, mCharID);
     cBERewardInterface* ifc = (cBERewardInterface*)cBE::getBE()->getInterface(13);
@@ -184,25 +101,7 @@ cFEStateRequestLine::cFEStateRequestLine(cUIEngine* engine, signed char userNum,
     generatePlayList();
     PC_HOOK(music_list_order, mSongOrder, mNumSongs); // PC: the packs' songs after SSX 3's (pc/packmusic.cpp)
 }
-#endif /* RETAIL_VTABLES */
 #endif
-#if !RETAIL_VTABLES
-/**
- * Host build: retail's constructor under its C name, for the C callers (the audio options' and the front end's
- * request-line popups).
- *
- * @param requestLine  the state's memory
- * @param uiEngine     the UI engine
- * @param idx          the user
- * @param inStore      nonzero when opened from the store
- * @return the state (@p requestLine)
- */
-extern "C" void* cFEStateRequestLine_cFEStateRequestLine(cFEStateRequestLine* requestLine, cUIEngine* uiEngine,
-        signed char idx, int inStore)
-{
-    return new (requestLine) cFEStateRequestLine(uiEngine, idx, inStore);
-}
-#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("fe/festatebigradio", onCreateScreen__19cFEStateRequestLine);

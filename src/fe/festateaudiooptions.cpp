@@ -336,9 +336,8 @@ void cFEStateAudioOptions::onWidgetEvent(cUIThing* w, unsigned int event)
             return;
         if (mInStore == 0 && mCreatedRequestList == 0)
             return;
-        cFEStateRequestLine* popup = (cFEStateRequestLine*)cFEStateRequestLine_cFEStateRequestLine(
-                (cFEStateRequestLine*)cMemMan_alloc(sizeof(cFEStateRequestLine), "cFEStateRequestLine", 0, 0),
-                mpEngine, mUserNum, mInStore);
+        cFEStateRequestLine* popup =
+            new ("cFEStateRequestLine", 0, 0) cFEStateRequestLine(mpEngine, mUserNum, mInStore);
         if (online_AOWE()) {
             popup->mAttrState = (popup->mAttrState & ~0x3F00) | 0x100;
             mpEngine->mStateStack.pushSpecial(popup, false, false);
