@@ -927,7 +927,7 @@ int ChallengeResponseMenu::onCommand(cMenuItem* item, int)
 //100%
 INCLUDE_ASM("fe/debuglobbymenus", onCommand__8ChatMenuP9cMenuItemi);
 #ifdef SKIP_ASM
-extern "C" void sendChatLine__17cDebugLobbyScreeni(cDebugLobbyScreen* screen, const char* messageText);
+extern "C" void sendChatLine__17cDebugLobbyScreenPCc(cDebugLobbyScreen* screen, const char* messageText);
 
 /**
  * Handles the debug "Chat Menu" command: sends the chosen line as a lobby chat message.
@@ -941,7 +941,7 @@ extern "C" void sendChatLine__17cDebugLobbyScreeni(cDebugLobbyScreen* screen, co
  */
 int ChatMenu::onCommand(cMenuItem* item, int)
 {
-    sendChatLine__17cDebugLobbyScreeni(mScreen, ((cCommandMenuItem*)item)->Caption);
+    sendChatLine__17cDebugLobbyScreenPCc(mScreen, ((cCommandMenuItem*)item)->Caption);
     return 0;
 }
 #endif
@@ -1021,7 +1021,7 @@ int PersonaMenu::onCommand(cMenuItem* item, int)
 //100%
 INCLUDE_ASM("fe/debuglobbymenus", onCommand__17CreatePersonaMenuP9cMenuItemi);
 #ifdef SKIP_ASM
-extern "C" void cDebugLobbyScreen_createPersona_BBE8(cDebugLobbyScreen* screen, void *name) __asm__("createPersona__17cDebugLobbyScreeni");
+extern "C" void cDebugLobbyScreen_createPersona_BBE8(cDebugLobbyScreen* screen, void *name) __asm__("createPersona__17cDebugLobbyScreenPCc");
 
 /**
  * Handles the debug "Create Persona" menu's command: creates a persona with the typed name.

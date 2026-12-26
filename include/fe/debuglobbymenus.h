@@ -124,7 +124,7 @@ RETAIL_VTABLE_ALIAS("_vt$16AccountLoginMenu", "AccountDetailsMenu1_vtbl")
 
 // AccountMenu<cDebugLobbyScreen::OnCreate, cDebugLobbyScreen::OnLogin> (0x594): "Login Method" with two sub-menu rows
 // that open the two account menus. Preview vtable pairs with retail AccountMenu_vtbl; ctor AccountMenu::AccountMenu, dtor
-// AccountMenu__AccountMenu (it inlines both AccountDetailsMenu destructors). cDebugLobbyScreen +0x070 (mLoginMenu).
+// AccountMenu::~AccountMenu (it inlines both AccountDetailsMenu destructors). cDebugLobbyScreen +0x070 (mLoginMenu).
 
 struct AccountMenu : cMenu {
     // inherited from cMenu (util/menu.h, 0x000-0x12F): NumItems, FocusItem, TopItem, Items (cMenu::addItem
@@ -222,7 +222,7 @@ RETAIL_VTABLE_ALIAS("_vt$17DeletePersonaMenu", "DeletePersonaMenu_vtbl")
 
 // PersonaMenu<cDebugLobbyScreen::OnSelectPersona, ::OnCreatePersona, ::OnDeletePersona> (0x5E0): "Select Persona",
 // four persona rows and sub-menu rows for the create / delete menus. Preview vtable pairs with retail PersonaMenu_vtbl; ctor
-// PersonaMenu::PersonaMenu, onCommand PersonaMenu::onCommand, dtor PersonaMenu__PersonaMenu, row fill PersonaMenu::setpersonas. cDebugLobbyScreen +0x74C.
+// PersonaMenu::PersonaMenu, onCommand PersonaMenu::onCommand, dtor PersonaMenu::~PersonaMenu, row fill PersonaMenu::setpersonas. cDebugLobbyScreen +0x74C.
 
 struct cMenuItem;
 
@@ -254,10 +254,6 @@ struct PersonaMenu : cMenu {
 
     PersonaMenu(cDebugLobbyScreen* const& selectScreen, cDebugLobbyScreen* const& createScreen,
                 cDebugLobbyScreen* const& deleteScreen);
-#if !RETAIL_VTABLES
-    // Host build: the destructor retail has out of line as PersonaMenu__PersonaMenu (fe/all_in_one_festate).
-    ~PersonaMenu();
-#endif
     virtual int onCommand(cMenuItem* item, int arg);   // cMenu slot 3
     void setpersonas(LobbyMan* src);
 };
@@ -457,8 +453,5 @@ RETAIL_VTABLE_ALIAS("_vt$9AbortMenu", "AbortMenu_vtbl")
 extern char ChallengeResponseMenu_vtbl[];
 extern void* AccountDetailsMenu_vtbl[];
 extern void* AccountMenu_vtbl[];
-
-extern "C" void AccountMenu__AccountMenu(AccountMenu* self, int flags);
-extern "C" void PersonaMenu__PersonaMenu(void* self, int flags);
 
 #endif /* FE_DEBUGLOBBYMENUS_H */

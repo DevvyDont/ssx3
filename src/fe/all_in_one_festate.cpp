@@ -1,5 +1,7 @@
 #ifdef SKIP_ASM
 // The inline functions whose copies the HEADER_INCLUDE_ASM lines ask for.
+#pragma implementation "debugfe.h"
+#pragma implementation "debuglobbymenus.h"
 #pragma implementation "feinput.h"
 #endif
 #include "common.h"
@@ -339,45 +341,13 @@ extern "C" void cDebugScreen__cDebugScreen(cDebugScreen* self, int flags) {
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", getFont__8cDebugFE);
-#ifdef SKIP_ASM
-/**
- * Returns the debug front end's font (Font, +0x18), the one cDebugMenuScreen_draw reads from SSXApp's DebugFE.
- *
- * @return the font
- */
-cFont* cDebugFE::getFont()
-{
-    return Font;
-}
-#endif
+HEADER_INCLUDE_ASM("fe/all_in_one_festate", getFont__8cDebugFE);
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", getBoxTID__8cDebugFE);
-#ifdef SKIP_ASM
-/**
- * Returns the word at +0x20 of the debug front end, 8 bytes after its font word (cDebugFE::getFont).
- *
- * @return the word at +0x20
- */
-int cDebugFE::getBoxTID()
-{
-    return (BoxTID);
-}
-#endif
+HEADER_INCLUDE_ASM("fe/all_in_one_festate", getBoxTID__8cDebugFE);
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", startlobby__8cDebugFE);
-#ifdef SKIP_ASM
-/**
- * Makes the lobby screen (Screens[1], +0x10) the debug front end's active screen (ActiveScreen, +0x14).
- *
- */
-void cDebugFE::startlobby()
-{
-    ActiveScreen = Screens[1];
-}
-#endif
+HEADER_INCLUDE_ASM("fe/all_in_one_festate", startlobby__8cDebugFE);
 
 //100%
 INCLUDE_ASM("fe/all_in_one_festate", textf__5cFontffPCce);
@@ -979,41 +949,7 @@ extern "C" void AccountDetailsMenu__AccountDetailsMenu(void* object, int flags) 
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", AccountMenu__AccountMenu);
-#ifdef SKIP_ASM
-// The rows of an embedded account menu (the same teardown as AccountDetailsMenu__AccountDetailsMenu, flags 2).
-static inline void destroyAccountDetailsMenu(AccountDetailsMenu* m)
-{
-    cMenuItem__cMenuItem(&m->mCancelItem, 2);
-    cMenuItem__cMenuItem(&m->mActionItem, 2);
-    cMenuItem__cMenuItem(&m->mPasswordItem, 2);
-    cMenuItem__cMenuItem(&m->mLoginNameItem, 2);
-    cMenuItem__cMenuItem(&m->mSpaceItem, 2);
-    cMenuItem__cMenuItem(&m->mTitleItem, 2);
-    cMenu__cMenu(m, 2);
-}
-
-/**
- * Destroys the debug lobby's "Login Method" menu (vtable AccountMenu_vtbl, built by AccountMenu::AccountMenu) with its two submenus.
- *
- * Tears down, innermost first, the menu's four items (+0x578, +0x55C, +0x544, +0x528), the embedded Login menu at
- * +0x32C (its items and cMenu base) and the Create Account menu at +0x130 (its items and cMenu base), all with flags 2,
- * then runs cMenu__cMenu on itself with the caller's flags. The debug front end's destructor (cDebugLobbyScreen__cDebugLobbyScreen) calls it
- * for its member at +0x70. The preview calls this class AccountMenu<OnCreate, OnLogin>.
- *
- * @param flags  g++ destructor flags passed on to the last cMenu__cMenu; bit 0 set frees the menu
- */
-extern "C" void AccountMenu__AccountMenu(AccountMenu* self, int flags)
-{
-    cMenuItem__cMenuItem(&self->mLoginItem, 2);
-    cMenuItem__cMenuItem(&self->mCreateAccountItem, 2);
-    cMenuItem__cMenuItem(&self->mSpaceItem, 2);
-    cMenuItem__cMenuItem(&self->mTitleItem, 2);
-    destroyAccountDetailsMenu(&self->mLoginMenu);
-    destroyAccountDetailsMenu(&self->mCreateAccountMenu);
-    cMenu__cMenu(self, flags);
-}
-#endif
+HEADER_INCLUDE_ASM("fe/all_in_one_festate", _$_11AccountMenu);
 
 //100%
 INCLUDE_ASM("fe/all_in_one_festate", DeletePersonaMenu__DeletePersonaMenu);
@@ -1073,86 +1009,7 @@ extern "C" void CreatePersonaMenu__CreatePersonaMenu(void* object, int flags) {
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", PersonaMenu__PersonaMenu);
-#ifdef SKIP_ASM
-#if RETAIL_VTABLES
-// From peak3project's fork (github.com/peak3project/ssx3).
-// PersonaMenu<cDebugLobbyScreen::OnSelectPersona, OnCreatePersona, OnDeletePersona>::~PersonaMenu (prototype name);
-// the compiler-generated member cleanup of a real class layout. Member classes are stand-ins named by their dtors.
-struct cMenuPart_DD0C8 {                    // dtor cMenuItem__cMenuItem
-    char pad[0x18];
-    ~cMenuPart_DD0C8();
-};
-struct cMenuBase_DD0C8 {                    // dtor cMenu__cMenu
-    char pad[0x130];
-    ~cMenuBase_DD0C8();
-};
-struct cItemBase_DD0C8 {
-    char pad[0x10];
-    virtual ~cItemBase_DD0C8();
-};
-struct cItem_DD0C8 : cItemBase_DD0C8 {
-    char pad2[0x10];
-};
-struct cSubMenu_DD0C8 : cMenuBase_DD0C8 {
-    char pad134[0x4];
-    cMenuPart_DD0C8 part134;                // 0x134
-    char pad14C[0x4];
-    cMenuPart_DD0C8 part150;                // 0x150
-    cItem_DD0C8 items[4];                   // 0x168
-};
-struct cPartMenu_DD0C8 : cMenuBase_DD0C8 {
-    char pad130[0x4];
-    cMenuPart_DD0C8 part134;                // 0x134
-    char pad14C[0x4];
-    cMenuPart_DD0C8 part150;                // 0x150
-    cMenuPart_DD0C8 part168;                // 0x168
-    char pad180[0x14];
-    cMenuPart_DD0C8 part194;                // 0x194
-    char pad1AC[0xC];
-};
-struct cPersonaMenu_DD0C8 : cMenuBase_DD0C8 {
-    cPartMenu_DD0C8 menu130;                // 0x130
-    cSubMenu_DD0C8 sub2E8;                  // 0x2E8
-    char pad4E0[0x4];
-    cMenuPart_DD0C8 part4E4;                // 0x4E4
-    char pad4FC[0x4];
-    cMenuPart_DD0C8 part500;                // 0x500
-    cItem_DD0C8 items518[4];                // 0x518
-    cMenuPart_DD0C8 part5A8;                // 0x5A8
-    char pad5C0[0x4];
-    cMenuPart_DD0C8 part5C4;                // 0x5C4
-    ~cPersonaMenu_DD0C8();
-};
-
-/**
- * Destroys the debug lobby's "Select Persona" menu (vtable PersonaMenu_vtbl, built by PersonaMenu::PersonaMenu) with its two submenus.
- *
- * A compiler-generated destructor: it destroys the menu's own items (the Create/Delete Persona submenu items at +0x5C4
- * and +0x5A8, the four persona items at +0x518 through their virtual destructors, the spacer and the title), then the
- * embedded Delete Persona menu at +0x2E8 and the Create Persona menu at +0x130, and finally the cMenu base, freeing the
- * object when the g++ delete flag is set. The preview calls this class PersonaMenu<cDebugLobbyScreen::OnSelectPersona,
- * OnCreatePersona, OnDeletePersona>.
- */
-cPersonaMenu_DD0C8::~cPersonaMenu_DD0C8()
-{
-}
-// PORT: the compiler names these dtors _$_<len><Class>; map them to the address-derived names.
-__asm__(".globl PersonaMenu__PersonaMenu\n.type PersonaMenu__PersonaMenu,@function\nPersonaMenu__PersonaMenu = _$_18cPersonaMenu_DD0C8\n.size PersonaMenu__PersonaMenu,0x18C\n");
-__asm__("_$_15cMenuPart_DD0C8 = _$_9cMenuItem\n_$_15cMenuBase_DD0C8 = _$_5cMenu\n");
-#else
-/**
- * Destroys the debug lobby's "Select Persona" menu with its two submenus.
- *
- * A compiler-generated destructor: it destroys the menu's own items (the Create/Delete Persona submenu items, the four
- * persona items, the spacer and the title), then the embedded Delete Persona and Create Persona menus, and finally the
- * cMenu base. The PS2 build compiles it from the view above (cPersonaMenu_DD0C8).
- */
-PersonaMenu::~PersonaMenu()
-{
-}
-#endif /* RETAIL_VTABLES */
-#endif
+HEADER_INCLUDE_ASM("fe/all_in_one_festate", _$_11PersonaMenu);
 
 //100%
 INCLUDE_ASM("fe/all_in_one_festate", LobbyMenu__LobbyMenu);

@@ -22,7 +22,9 @@ struct cBackgroundMan {
 
     int miActiveImage;              // 0x008 [O]; kNoImage or an index below miNumImage
 
-    int setActiveImage(int i);
+    int getNumImage() const { return miNumImage; }
+    int getActiveImage() const { return miActiveImage; }          // [O]
+    bool setActiveImage(int i);
     bool loadImages();
     void renderImage();
 

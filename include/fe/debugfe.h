@@ -2,30 +2,12 @@
 #define FE_DEBUGFE_H
 #pragma interface
 
-// cDebugFE: the debug front end, the app module SSXApp runs instead of the real front end on debug boots: a debug menu
-// screen and a debug lobby screen (one active), the debug font, two textures and a heartbeat doodle. SSXApp keeps it
-// as cSSXApp::DebugFE (main/ssxapp.h, +0x80). EA's source: d:/ssx/code/source/fe/debugfe.cpp (preview assert
-// strings); retail code: cDebugFE::cDebugFE ... cDebugFE::render in fe/debugfe (0x0017F7B8 ... 0x0017FBF0) and the
-// out-of-line inlines getFont / getBoxTID / startlobby in fe/all_in_one_festate (0x001DC970 ... 0x001DC980).
-//
-// Size 0x238: [R] cSSXApp::startFELoad: cMemMan_alloc(0x238, "FEModule") + cDebugFE::cDebugFE; the ctor's last store is
-// the heartbeat's HistoryIdx at 0x234. [O] On Tour's class is 0x234: one Screens slot (retail two), so every member
-// after Screens sits 4 bytes later in retail.
-// Base: cFadeScreen (main/fadescreen.h, 0xC: vptr, FadeTimer, IsEnding) : cAppModule (vptr only). The ctor runs
-// cFadeScreen::cFadeScreen and stores cDebugFE_vtbl (0x0046D900, 7 slots: 1 dtor, 2 load, 3 purge, 4 loseFocus,
-// 5 gainFocus, 6 update, 7 render); the dtor stores cAppModule's vtable cAppModule_vtbl.
-//
-// Real C++ classes (`#pragma interface`: no unit emits their vtables; the equates bind g++'s names to the retail
-// tables): cDebugFE : cFadeScreen with cAppModule's virtuals, and the screens cDebugMenuScreen / cDebugLobbyScreen :
-// cDebugScreen (virtual update / draw). Every field at its retail offset.
-// Evidence tags:
-//   [R] retail's constructor / destructor and the allocation size;
-//   [P] the July 2003 preview's inline accessors getFont / getBoxTID (lw 0x24 / 0x2C there; tools/layout_xlate.py
-//       measures preview -> retail -0xC for 0x18 ... 0x2C from the paired load/update/render/startlobby);
-//   [U] how retail code uses the field (the C bodies in src/fe/debugfe.cpp and src/main/all_in_one_main.cpp, the asm);
-//   [O] SSX On Tour's DWARF (class cDebugFE, cFadeScreen, cHeartBeat): names, types and order.
+// cDebugFE: the front end of the developers' builds, which SSXApp runs in place of the real one: a screen with a cursor
+// over characters, courses and settings, and one for the online lobby. docs/classes/debugfe.md has the evidence for the
+// layout and the names.
 
 #include "layout.h"
+#include "bool32.h"
 #include "vtable.h"
 #include "bx/bxstring.h"
 #include "main/fadescreen.h"
@@ -34,6 +16,7 @@
 #include "fe/backgroundman.h" // cBackgroundMan (cDebugMenuScreen)
 #include "fe/debuglobbymenus.h" // the debug lobby menus (cDebugLobbyScreen)
 #include "be/begamemode.h"
+#include "be/belocationid.h"
 
 struct LobbyMan;
 struct cFont;
@@ -129,7 +112,7 @@ struct tLocationInfo {
                                     //       checkLocation1 strcasecmp against it; scanTrackIndex copies the index entry
     char BigFile[64];               // 0x040 [O]; [U] scanLocations stores "BAM" (one word), scanTrackIndex the entry name;
                                     //       checkLocation / checkLocation1 compare the bigfile tag with it
-    int locationID;                 // 0x080 [O] eBELocationID; [U] scanLocations: the back-end location index j;
+    eBELocationID locationID;       // 0x080 [O]; [U] scanLocations: the back-end location index j;
                                     //       scanTrackIndex: 22; legalTrackMode classifies it by game mode;
                                     //       testWCBAMStartLocation gets it
     int bIsBAM;                     // 0x084 [O] (bool; a word: sw); [U] scanLocations: 1, scanTrackIndex: 0
@@ -150,7 +133,7 @@ CHECK_SIZE(tLocationInfo, 0x8C);
 // the 22 built-in location files.
 struct tWorldSectionScan {
     const char* sectionName;        // 0x0 [O]; [U] checkLocation1 strcasecmp's it against tLocationInfo::File
-    int bFound;                     // 0x4 [O] bool (a word in retail); [U] set by the section scan, cleared again for
+    bool32 bFound;                  // 0x4 [O] bool; [U] set by the section scan, cleared again for
                                     //      names already listed
 };
 
@@ -167,17 +150,22 @@ struct cTrackFileMan {
     int NumWCBAMStartLocations;     // 0x8C08 [O]; [R] scanLocations: 0, then +1 per world-circuit start; [U]
                                     //        getNext/PrevWCBAMStartLocation return -1 while it is 0; the debug menu reads it
 
-    // Methods bound to their retail symbols by asm labels.
-    bool testWCBAMStartLocation(int id) __asm__("cTrackFileMan_testWCBAMStartLocation");
+    int getNumLocations() { return NumLocations; }
+    const char* getLocationFile(int i) { return LocationInfo[i].File; }
+    eBELocationID getLocationID(int i) { return LocationInfo[i].locationID; }
+    bool isBAMLocation(int i) { return LocationInfo[i].bIsBAM; }
+    int getNumWCBAMStartLocation() { return NumWCBAMStartLocations; }
+    bool isWCBAMStartLocation(int i) { return LocationInfo[i].bIsWCBAMStart; }
+    bool testWCBAMStartLocation(eBELocationID loc);
     int getNextWCBAMStartLocation(int i);
     int getPrevWCBAMStartLocation(int i);
-    void scanTrackIndex(const char* file);
+    void scanTrackIndex(const char* indexname);
     void scanLocations();
-    int checkLocation(const char* name, const char* tag);
-    int checkLocation1(int n, void* namesp, char* tag);
-    int getNextLocation(int start, void* key) __asm__("cTrackFileMan_getNextLocation");
-    int getPrevLocation(int start, void* key) __asm__("cTrackFileMan_getPrevLocation");
-    bool legalTrackMode(int idx, eBEGameMode kind);
+    bool checkLocation(const char* sLocationFile, const char* sBigFile);
+    bool checkLocation(int iNumSectionScan, tWorldSectionScan* pSectionScan, const char* sBigFile);
+    int getNextLocation(int i, eBEGameMode mode);
+    int getPrevLocation(int i, eBEGameMode mode);
+    bool legalTrackMode(int i, eBEGameMode mode);
 };
 CHECK_OFFSET(cTrackFileMan, NumLocations, 0x0);
 CHECK_OFFSET(cTrackFileMan, LocationInfo, 0x4);
@@ -231,6 +219,7 @@ struct cDebugMenuScreen : public cDebugScreen {
         kCtrlMapItem = 6, kBoardItem = 7, kNumAIRidersItem = 8, kBackgroundItem = 9, kDTVItem = 10, kPlaylistItem = 11,
         kNetworkItem = 12, kLobbyItem = 13, kRealFEItem = 14, kNumItems = 15
     };
+    enum { kNumBoards = 1, kNumChars = 10 };        // (names ours)
     int SelectedItem;               // 0x8C1C [O] tItems (an enum, a word); [R] ctor 4; [U] the cursor row: update moves
                                     //       it over the 15 rows (12 network is skipped without a comm system, 13 Lobby,
                                     //       14 Real Front End), draw highlights it (lw 0x8C1C through this + 0x8000)
@@ -252,25 +241,25 @@ struct cDebugMenuScreen : public cDebugScreen {
                                     //       * it); update cycles it and plays it; draw prints the entry's name
     int LastGamePathGameMode[3];    // 0x8C38 [O]; [R] ctor 4, 4, 4; [U] setGamePath saves the current game mode under
                                     //       the current path and restores the new path's
-    // The network row's modes (names ours, from their labels): [R] draw prints D_0045CFB8's names "Disabled", "Host",
-    // "Join", "NetGui" and "DNAS" for 0..4; [U] update makes Host and Join network games (Host the host) and skips
-    // them without a net connection, and kMenuKeySelect runs netConfig_launchGui in NetGui and dnasDebug_runAuth in DNAS.
+    // What the network row can say (names ours, from kNetworkModeNames). Host and Join make a network game and need a
+    // connection; choosing NetGui or DNAS runs Sony's own dialogs.
     enum tNetworkMode {
         kNetwork_Disabled = 0, kNetwork_Host = 1, kNetwork_Join = 2, kNetwork_NetGui = 3, kNetwork_DNAS = 4
     };
     int NetworkMode;                // 0x8C44 [U] the network row (name from its use; no On Tour member): ctor 0; update
                                     //       cycles 0 ... 4 (1 / 2 only with a net connection) and sets
                                     //       networkOpt.bIsNetworkGame / bIsHost (1 = host) from it; draw prints
-                                    //       D_0045CFB8's name for it
+                                    //       kNetworkModeNames' name for it
 
     // Methods bound to their retail symbols by asm labels; the virtuals in cDebugMenuScreen_vtbl's slot order (slot 1
     // is the destructor, the C function cDebugMenuScreen__cDebugMenuScreen in fe/all_in_one_festate: it does not store
     // its own vtable).
     cDebugMenuScreen();
     virtual void update();      // 2
-    virtual void draw() __asm__("cDebugMenuScreen_draw");          // 3
-    void setGamePath(int idx);
-    int getMaxAIRiders(int path, int mode);
+    virtual void draw();          // 3
+    void connectDirectLink();     // (name ours)
+    void setGamePath(int path);
+    int getMaxAIRiders(int path, int mode, int event);
 };
 
 CHECK_OFFSET(cDebugMenuScreen, TrackFileMan, 0x0004);
@@ -317,13 +306,14 @@ struct cDebugLobbyScreen : public cDebugScreen {
     // mState's values. [P] the preview's debugfe.cpp asserts "state == ..." (and "state != initialize_network && ...
     // state != disconnected_error"), names and values; [U] retail's draw prints the matching line for each (e.g.
     // "Connecting to network" for 0 and 1, "Error Connecting!" for 18, "Disconnected from server!" for 19). 16, 17
-    // and 20 .. 24 (play game, challenge declined, the other errors) have no preview name and stay numbers.
+    // and 20 .. 24 have no preview name: ours, from the lines draw prints.
     enum {
         initialize_network = 0, wait_network = 1, wait_lobby_connect = 2, login_method = 3, wait_create_account = 4,
         wait_login_account = 5, select_persona = 6, wait_select_persona = 7, wait_create_persona = 8,
         wait_delete_persona = 9, select_room = 10, wait_room_select = 11, present_room = 12,
-        wait_challenge_response = 13, compose_chat = 14, challenge_response = 15, connection_error = 18,
-        disconnected_error = 19
+        wait_challenge_response = 13, compose_chat = 14, challenge_response = 15, play_game = 16,
+        challenge_declined = 17, connection_error = 18, disconnected_error = 19, create_account_error = 20,
+        login_account_error = 21, persona_error = 22, room_error = 23, challenge_error = 24
     };
 
     //   the vptr 0x0000 (cDebugScreen's) [R] cDebugLobbyScreen_vtbl (ctor, dtor), then cDebugScreen_vtbl (dtor)
@@ -341,13 +331,13 @@ struct cDebugLobbyScreen : public cDebugScreen {
                                     //       cDebugLobbyScreen::openChatMenu pop while MenuDepth != 0) / isActive /
                                     //       input / render
     AccountMenu mLoginMenu;         // 0x0070 [R] the "Login Method" menu (Create Account, Login): AccountMenu::AccountMenu(this +
-                                    //       0x70, ...), AccountMenu__AccountMenu(.., 2) (dtor); [U] pushed on the login step
+                                    //       0x70, ...), AccountMenu::~AccountMenu; [U] pushed on the login step
                                     //       (state 3)
     ContinueMenu mContinueMenu;     // 0x0604 [R] ContinueMenu::ContinueMenu(this + 0x604) (fe/debugfe: a cMenu + one
                                     //       cPopMenuItem at +0x130); [U] pushed under every error and "declined"
                                     //       message
     PersonaMenu mPersonaMenu;       // 0x074C [R] "Select Persona" (Create / Delete Persona): PersonaMenu::PersonaMenu /
-                                    //       PersonaMenu__PersonaMenu; [U] PersonaMenu::setpersonas fills it from the lobby manager
+                                    //       PersonaMenu::~PersonaMenu; [U] PersonaMenu::setpersonas fills it from the lobby manager
     LobbyMenu mRoomMenu;            // 0x0D2C [R] "Select Room" (12 items): LobbyMenu::LobbyMenu; dtor loop over 12 * 0x24 from
                                     //       +0x168
     RoomMenu mOccupantsMenu;        // 0x1044 [R] "Room Occupants" (24 items, Chat): RoomMenu::RoomMenu; [U] RoomMenu::updateusers
@@ -400,30 +390,32 @@ struct cDebugLobbyScreen : public cDebugScreen {
 
     // Methods bound to their retail symbols by asm labels.
     cDebugLobbyScreen();
-#if !RETAIL_VTABLES
-    // Host build: the destructor (retail's cDebugLobbyScreen__cDebugLobbyScreen stays a C function on the PS2).
-    virtual ~cDebugLobbyScreen();                                  // 1
-#endif /* !RETAIL_VTABLES */
+    virtual ~cDebugLobbyScreen();
     virtual void update();     // 2
     virtual void draw();         // 3
-    void handleLobbyEvent(online_Event* ev);
+    void handleLobbyEvent(online::Event* ev);
     void showLobbyError(int errorCode);
+    void showError(int state)       // (ours)
+    {
+        mState = state;
+        mMenuSys.pushMenu(&mContinueMenu);
+    }
     void runStateMachine();
     void startOnlineRace();
     void createAccount(const char* userName, const char* password);
     void login(const char* userName, const char* password);
-    void createPersona(int persona);
+    void createPersona(const char* persona);
     void deletePersona(int persona);
     void selectPersona(int persona);
     void joinRoom(int room);
     void selectOccupant();
     void openChatMenu();
-    void sendChatLine(int messageText);
+    void sendChatLine(const char* message);
     void acceptChallenge();
     void declineChallenge();
     void abortChallenge();
 
-    static void* instance __asm__("cDebugLobbyScreen_instance");
+    static cDebugLobbyScreen* instance __asm__("cDebugLobbyScreen_instance");
 };
 
 CHECK_OFFSET(cDebugLobbyScreen, mState, 0x0004);
@@ -452,6 +444,21 @@ typedef char check_cDebugLobbyScreen_OnAbortChallenge_size[(sizeof(cDebugLobbySc
 extern void* cDebugLobbyScreen_vtbl[];
 extern void* cDebugScreen_vtbl[];
 
-extern "C" void dispatchLobbyEvent(LobbyMan* self, void* ev);
+extern "C" void dispatchLobbyEvent(LobbyMan* self, online::Event* ev);
+
+extern char* cDebugMenuScreen_boardNameTable[2];     // "Board", none
+
+inline cFont* cDebugFE::getFont()
+{
+    return Font;
+}
+inline int cDebugFE::getBoxTID()
+{
+    return (BoxTID);
+}
+inline void cDebugFE::startlobby()
+{
+    ActiveScreen = Screens[1];
+}
 
 #endif /* FE_DEBUGFE_H */
