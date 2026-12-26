@@ -312,8 +312,8 @@ struct sGmOwner_AC00 {
  * Three packets then go out through SPRMan (each opened with cPS2ScratchPad::claimBuffer and closed with
  * cPS2ScratchPad::flushBufferTo, which updates *@p uploads): cPS2GraphicsMan::writeImageUpload16x16 uploads the table,
  * cPS2GraphicsMan::writeZToFrameCopy runs over mCurrentZBufferPage and mCurrentFrameBufferPage with twice the slot 11
- * GetScreenHeight value, and writeDepthFog finishes with the uploaded table. Finally vramHeap_freeBlock releases the GS slot and cTextureMan::appendFixedPacketRef(mTexMan, @p draws)
- * runs. Caller: cPS2DeferManager::buildDmaChains.
+ * GetScreenHeight value, and writeDepthFog finishes with the uploaded table. Finally vramHeap_freeBlock releases the GS
+ * slot and cTextureMan::appendFixedPacketRef(mTexMan, @p draws) runs. Caller: cPS2DeferManager::buildDmaChains.
  *
  * @param idx  the view index
  * @param draws  passed to cTextureMan::appendFixedPacketRef
