@@ -14,6 +14,7 @@
 //100%
 INCLUDE_ASM("main/visualeffectsmenu", __18cRenderTogglesMenu);
 #ifdef SKIP_ASM
+// What the renderer draws, part by part, and which statistics it shows.
 cRenderTogglesMenu::cRenderTogglesMenu()
     : TitleItem(str_Render_Toggles_Menu), SpaceItem(40),
       AIUpdatesPerRenderItem(0, &cRenderToggles::m_AIUpdatesPerRender, 0, 60, str_AI_Frames_per_Render_Frame),
@@ -123,6 +124,7 @@ cRenderTogglesMenu::cRenderTogglesMenu()
 //100%
 INCLUDE_ASM("main/visualeffectsmenu", __22cVisualEffectsTestMenu);
 #ifdef SKIP_ASM
+// Moves, scales and tints one HUD element or world painter layer, to try values by eye.
 cVisualEffectsTestMenu::cVisualEffectsTestMenu()
     : TitleItem(str_Visual_Effects_Test_Menu), SpaceItem(40),
       HUDEnableItem(0, &cVisualEffectsTest::m_HUDEnable, 0, 1, str_Show_All_HUD_Graphics),
@@ -202,6 +204,7 @@ cPlantsMenu::cPlantsMenu()
 //100%
 INCLUDE_ASM("main/visualeffectsmenu", __14cLightGlowMenu);
 #ifdef SKIP_ASM
+// The glow around bright parts of the picture.
 cLightGlowMenu::cLightGlowMenu()
     : TitleItem(str_Light_Glow_Menu), SpaceItem(40), EnableItem(0, &cLightGlow::m_Enable, 0, 1, str_Enable),
       OverrideWPItem(1, &cLightGlow::m_OverrideWP, 0, 1, str_Override_World_Painter),
@@ -270,6 +273,7 @@ cLightGlowMenu::cLightGlowMenu()
 //100%
 INCLUDE_ASM("main/visualeffectsmenu", __13cDepthFogMenu);
 #ifdef SKIP_ASM
+// Fog by distance.
 cDepthFogMenu::cDepthFogMenu()
     : TitleItem(str_Depth_Fog_Menu), SpaceItem(40), EnableItem(0, &cDepthFog::m_Enable, 0, 1, str_Enable),
       OverrideWPItem(1, &cDepthFog::m_OverrideWP, 0, 1, str_Override_World_Painter),
@@ -296,6 +300,7 @@ cDepthFogMenu::cDepthFogMenu()
 //100%
 INCLUDE_ASM("main/visualeffectsmenu", __14cHeightFogMenu);
 #ifdef SKIP_ASM
+// Fog by height.
 cHeightFogMenu::cHeightFogMenu()
     : TitleItem(str_Height_Fog_Menu), SpaceItem(40), EnableItem(0, &cHeightFog::m_Enable, 0, 1, str_Enable),
       StartHeightItem(1, &cHeightFog::m_StartHeight, -100000.0f, 100000.0f, str_Start_Height),
@@ -312,6 +317,7 @@ cHeightFogMenu::cHeightFogMenu()
 //100%
 INCLUDE_ASM("main/visualeffectsmenu", __17cDetailSystemMenu);
 #ifdef SKIP_ASM
+// The sparkles: how many, how large, how fast they spin. (Nothing here reads the XBox rows.)
 cDetailSystemMenu::cDetailSystemMenu()
     : TitleItem(str_Detail_System_Menu), SpaceItem(40), EnableItem(0, &cDetailSystem::m_Enable, 0, 1, str_Enable),
       SpinScaleItem(1, &cDetailSystem::m_SpinScale, -1.0f, 1.0f, str_Sparkle_Spin_Scale),
@@ -342,6 +348,7 @@ cDetailSystemMenu::cDetailSystemMenu()
 //100%
 INCLUDE_ASM("main/visualeffectsmenu", __18cShellRendererMenu);
 #ifdef SKIP_ASM
+// The shell renderer: how many shells, how far away, with which textures.
 cShellRendererMenu::cShellRendererMenu()
     : TitleItem(str_Shell_Renderer_Menu), SpaceItem(40), EnableItem(0, &shellRenderer_enableFlag, 0, 1, str_Enable),
       ModelTextureIdItem(1, &shellRenderer_modelTextureId, 0, 200, str_Model_Texture_Id),
@@ -370,6 +377,7 @@ cShellRendererMenu::cShellRendererMenu()
 //100%
 INCLUDE_ASM("main/visualeffectsmenu", __15cScreenTintMenu);
 #ifdef SKIP_ASM
+// The whole picture's tint.
 cScreenTintMenu::cScreenTintMenu()
     : TitleItem(str_Screen_Tint_Menu), SpaceItem(40), EnableItem(0, &cScreenTint::m_Enable, 0, 1, str_Enable),
       OverrideWPItem(1, &cScreenTint::m_OverrideWP, 0, 1, str_Override_World_Painter),
@@ -512,8 +520,8 @@ cSnowSurfaceMenu::cSnowSurfaceMenu()
 //100%
 INCLUDE_ASM("main/visualeffectsmenu", __15cBoardTrailMenu);
 #ifdef SKIP_ASM
-extern int cBoardTrail_m_DrawFixupLayer;
 
+// The track a board leaves in the snow.
 cBoardTrailMenu::cBoardTrailMenu()
     : TitleItem(str_Board_Trail_Menu), SpaceItem(40), EnableItem(0, &cBoardTrail::m_Enable, 0, 1, str_Enable),
       InnerWidthScaleItem(1, &cBoardTrail::m_InnerWidthScale, -100.0f, 100.0f, str_Inner_Width_Scale),
@@ -535,7 +543,7 @@ cBoardTrailMenu::cBoardTrailMenu()
       InnerNormalOffsetItem(17, &cBoardTrail::m_InnerNormalOffset, -10.0f, 10.0f, str_Inner_Normal_Offset),
       BaseNormalOffsetItem(18, &cBoardTrail::m_BaseNormalOffset, -10.0f, 10.0f, str_Base_Normal_Offset),
       NumFadeSegmentsItem(19, &cBoardTrail::m_NumFadeSegments, 0, 64, str_Num_Fade_Segments),
-      DrawFixupLayerItem(20, &cBoardTrail_m_DrawFixupLayer, 0, 1, str_Draw_Fixup_Layer),
+      DrawFixupLayerItem(20, &cBoardTrail::m_DrawFixupLayer, 0, 1, str_Draw_Fixup_Layer),
       UseSliceCapsItem(21, &cBoardTrail::m_UseSliceCaps, 0, 1, str_Use_Slice_Caps)
 {
     addItem(&TitleItem);
@@ -582,6 +590,7 @@ cFlagsMenu::cFlagsMenu()
 //100%
 INCLUDE_ASM("main/visualeffectsmenu", __21cPowerUpFXTogglesMenu);
 #ifdef SKIP_ASM
+// What a speed boost looks like: streamers and the blur.
 cPowerUpFXTogglesMenu::cPowerUpFXTogglesMenu()
     : TitleItem(str_PowerUpFXToggles_Menu), SpaceItem(40),
       EnableSpeedBoostStreamersItem(0, &cPowerUpFXToggles::m_EnableSpeedBoostStreamers, 0, 1,
@@ -668,6 +677,7 @@ cSnowfallTogglesMenu::cSnowfallTogglesMenu()
 //100%
 INCLUDE_ASM("main/visualeffectsmenu", __18cSplashTogglesMenu);
 #ifdef SKIP_ASM
+// Drops and ice crystals on the camera.
 cSplashTogglesMenu::cSplashTogglesMenu()
     : TitleItem(str_Camera_Splash_Menu), SpaceItem(40), EnableItem(0, &cSplashToggles::m_Enable, 0, 1, str_Enable),
       RenderItem(1, &cSplashToggles::m_Render, 0, 1, str_Render),
@@ -712,8 +722,8 @@ cSplashTogglesMenu::cSplashTogglesMenu()
       DropMaxVelocityUsageItem(31, &cSplashToggles::m_DropMaxVelocityUsage, 0.0f, 10.0f, str_Drop_Max_Velocity_Usage),
       DropMaxRotationChangeItem(32, &cSplashToggles::m_DropMaxRotationChange, 0.0f, 720.0f,
           str_Crystal_Max_Rotation_Overall_Change),
-      DropTintMinItem(33, str_Drop_Tint_Min, (tARGB*)cSplashToggles::m_DropTintMin),
-      DropTintMaxItem(34, str_Drop_Tint_Max, (tARGB*)cSplashToggles::m_DropTintMax),
+      DropTintMinItem(33, str_Drop_Tint_Min, &cSplashToggles::m_DropTintMin),
+      DropTintMaxItem(34, str_Drop_Tint_Max, &cSplashToggles::m_DropTintMax),
       CrystalGroupSpacingXItem(35, &cSplashToggles::m_CrystalGroupSpacingX, 0.0f, 100.0f, str_Crystal_Group_Spacing_X),
       CrystalGroupSpacingYItem(36, &cSplashToggles::m_CrystalGroupSpacingY, 0.0f, 100.0f, str_Crystal_Group_Spacing_Y),
       CrystalMinLifeSpanItem(37, &cSplashToggles::m_CrystalMinLifeSpan, 0.0f, 100.0f, str_Crystal_Min_Life_Span),
@@ -744,8 +754,8 @@ cSplashTogglesMenu::cSplashTogglesMenu()
       CrystalMaxVelocityItem(52, &cSplashToggles::m_CrystalMaxVelocity, 0.0f, 100.0f, str_Crystal_Maximum_Velocity),
       CrystalMaxRotationChangeItem(53, &cSplashToggles::m_CrystalMaxRotationChange, 0.0f, 720.0f,
           str_Crystal_Max_Rotation_Overall_Change),
-      CrystalTintMinItem(54, str_Crystal_Tint_Min, (tARGB*)cSplashToggles::m_CrystalTintMin),
-      CrystalTintMaxItem(55, str_Crystal_Tint_Max, (tARGB*)cSplashToggles::m_CrystalTintMax)
+      CrystalTintMinItem(54, str_Crystal_Tint_Min, &cSplashToggles::m_CrystalTintMin),
+      CrystalTintMaxItem(55, str_Crystal_Tint_Max, &cSplashToggles::m_CrystalTintMax)
 {
     addItem(&TitleItem);
     addItem(&SpaceItem);
@@ -872,6 +882,7 @@ cPathArrowMenu::cPathArrowMenu()
 //100%
 INCLUDE_ASM("main/visualeffectsmenu", __22cVisualEffectsMainMenu);
 #ifdef SKIP_ASM
+// Links to all of the above.
 cVisualEffectsMainMenu::cVisualEffectsMainMenu()
     : TitleItem(str_Visual_Effects_Main_Menu), SpaceItem(40),
       RenderTogglesItem(&__RenderTogglesMenu, str_Render_Toggles),
