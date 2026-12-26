@@ -10,19 +10,14 @@
 #include "online/onlineevent.h"
 #include "ui/uistate.h"
 #include "be/beintoption.h"
-#include "online/privatemessage.h"
-#include "sound/ssxaudio.h"
 #include "ui/uiengine.h"
 #include "ui/uiscreen.h"
-#include "ui/uiprogress.h"
-#include "ui/uiscrollbar.h"
 #include "util/menu.h"
 #include "ui/uithing.h"
 #include "fe/festatenethelppopup.h"
 #include "ui/uimenu.h"
 #include "fe/screenpopup.h"
 #include "fe/keyboardpopup.h"
-#include "be/beintnewrace.h"
 #include "ui/uitext.h"
 #include "fe/festatelogin.h"
 #include "fe/festatenetcreateroompopup.h"
@@ -43,8 +38,6 @@
 #include "fe/festatenetconfig.h"
 #include "fe/festatenetmessenger.h"
 #include "fe/festatenet.h"
-#include "online/buddyman.h"
-#include "be/beintnetwork.h"
 #include "online/gamecomm.h"
 #include "main/ssxapp.h"
 #include "ai/rider.h"
@@ -52,10 +45,6 @@
 #include "fe/festateonlinemainmenu.h"
 #include "fe/festatenetssxworld.h"
 #include "be/be.h"
-#include "be/beintmission.h"
-#include "be/beintstat.h"
-#include "online/connman.h"
-#include "bx/bxutil.h"
 #include "bx/mathconst.h"
 #include "bx/memnew.h"
 #include "bx/memory.h"
@@ -83,8 +72,6 @@
 #include "fe/festatecharequip.h"
 #include "placementnew.h"
 #include "mem/memfill.h"
-
-extern "C" void USTR_copy(unsigned short* dst, const unsigned short* src);
 
 //100%
 INCLUDE_ASM("fe/fepopup", __10cPopupInfo);
@@ -301,7 +288,7 @@ INCLUDE_ASM("fe/fepopup", onCreateScreen__12cScreenPopup);
 #ifdef SKIP_ASM
 void cScreenPopup::onCreateScreen()
 {
-    cUIScreen* screen = getEngine()->addScreenByHashName(this, GetHashValue32("popup"), 0);
+    cUIScreen* screen = getEngine()->addScreen(this, "popup");
     mpScreen = screen;
     if (screen != 0) {
         mbShowing = 1;
@@ -328,9 +315,9 @@ void cScreenPopup::onGainFocus(cUIState*)
 {
     if (mpMenu != 0) {
         SetTextObjectsAlpha(1.0f);
-        mpMenu->setStatic(0);
+        mpMenu->setStatic(false);
         setPrivateDefaultOption(mpMenu, miDefaultOption, meType);
-        mpMenu->setFocus(1);
+        mpMenu->setFocus(true);
         onWidgetMenu(mpMenu, cUIMenu::kSCROLLCHANGE, 0);
     }
 }
@@ -677,8 +664,8 @@ bool cScreenPopup::handleEntryBox(cPopupInfo* pInfo)
             getStringSize(mpStaticBox, &pInfo->mtEntryBoxTitle, &labelSize);
             labelWidth = labelSize.W;
             mpStaticBox->getPosition(pos);
-            mpStaticBox->setStatic(0);
-            mpStaticBox->setVisible(1);
+            mpStaticBox->setStatic(false);
+            mpStaticBox->setVisible(true);
         }
         if (mpEnterBox != 0) {
             setTextString1(mszInputText, &pInfo->mtEntryBoxInitial);
@@ -686,33 +673,33 @@ bool cScreenPopup::handleEntryBox(cPopupInfo* pInfo)
             boxPos.x = boxPos.x + labelWidth + 10.0f;
             mpEnterBox->setPosition(boxPos);
             increaseBoxSize(mvCurSize, size);
-            mpEnterBox->setStatic(0);
-            mpEnterBox->setVisible(1);
+            mpEnterBox->setStatic(false);
+            mpEnterBox->setVisible(true);
         }
         if (mpTextBoxPair != 0) {
-            mpTextBoxPair->setStatic(0);
-            mpTextBoxPair->setVisible(1);
+            mpTextBoxPair->setStatic(false);
+            mpTextBoxPair->setVisible(true);
         }
         if (mpEnterBoxBackground != 0) {
-            mpEnterBoxBackground->setVisible(1);
+            mpEnterBoxBackground->setVisible(true);
         }
         pInfo->meType = ePopupType_1Option;
         return true;
     }
     if (mpTextBoxPair != 0) {
-        mpTextBoxPair->setStatic(1);
-        mpTextBoxPair->setVisible(0);
+        mpTextBoxPair->setStatic(true);
+        mpTextBoxPair->setVisible(false);
     }
     if (mpStaticBox != 0) {
-        mpStaticBox->setStatic(1);
-        mpStaticBox->setVisible(0);
+        mpStaticBox->setStatic(true);
+        mpStaticBox->setVisible(false);
     }
     if (mpEnterBox != 0) {
-        mpEnterBox->setStatic(1);
-        mpEnterBox->setVisible(0);
+        mpEnterBox->setStatic(true);
+        mpEnterBox->setVisible(false);
     }
     if (mpEnterBoxBackground != 0) {
-        mpEnterBoxBackground->setVisible(0);
+        mpEnterBoxBackground->setVisible(false);
     }
     getStringSize3(mpEnterBox, &size);
     increaseBoxSize(mvCurSize, size);
@@ -816,13 +803,13 @@ void cScreenPopup::FillOptions(cPopupInfo* pInfo)
     mvLargestOption.x = 0.0f;
     bool hasEntryBox = handleEntryBox(pInfo);
     if (pInfo->meType == ePopupType_NoButton)
-        mpButtonGroup->setVisible(0);
+        mpButtonGroup->setVisible(false);
     else
-        mpButtonGroup->setVisible(1);
+        mpButtonGroup->setVisible(true);
     for (int i = pInfo->meType; i < cPopupInfo::kMaxOptions; i++) {
         if (mpOptions[i] != 0) {
-            mpOptions[i]->setStatic(1);
-            mpOptions[i]->setVisible(0);
+            mpOptions[i]->setStatic(true);
+            mpOptions[i]->setVisible(false);
         }
     }
     for (int j = 0; j < pInfo->meType; j++) {
@@ -837,8 +824,8 @@ void cScreenPopup::FillOptions(cPopupInfo* pInfo)
             if (mvLargestOption.x < textSize.W)
                 mvLargestOption.x = textSize.W;
             increaseBoxSize(mvCurSize, size);
-            option->setStatic(0);
-            option->setVisible(1);
+            option->setStatic(false);
+            option->setVisible(true);
         }
     }
     mvCurSize.y += 10.0f;
@@ -1256,7 +1243,7 @@ void cScreenPopup::createTitleBar(cPopupInfo* pInfo)
         if (title->eType != ePopupStringType_Invalid) {
             tRect size;
             setTextString2(mpTitleText, title);
-            mpTitleText->setVisible(1);
+            mpTitleText->setVisible(true);
             getStringSize(mpTitleText, title, &size);
             increaseBoxSize(mvCurSize, size);
             mvCurSize.y += 5.0f;
@@ -1264,7 +1251,7 @@ void cScreenPopup::createTitleBar(cPopupInfo* pInfo)
                 changePivot(mpTitleText, kPivotTopCenter, 0.0f);
             }
         } else {
-            mpTitleText->setVisible(0);
+            mpTitleText->setVisible(false);
         }
     }
 }
@@ -1857,7 +1844,7 @@ void cScreenPopup::setStatic(int option, int bStatic)
     cUIText* text = mpOptions[option];
     if (text != 0) {
         text->setStatic(bStatic);
-        text->setUseStaticColour(1);
+        text->setUseStaticColour(true);
     }
 }
 #endif
@@ -1978,7 +1965,7 @@ INCLUDE_ASM("fe/fepopup", hideWidgetSafe__12cScreenPopupP8cUIThing);
 void cScreenPopup::hideWidgetSafe(cUIThing* widget)
 {
     if (widget != 0) {
-        widget->setVisible(0);
+        widget->setVisible(false);
     }
 }
 #endif
@@ -1989,7 +1976,7 @@ INCLUDE_ASM("fe/fepopup", showWidgetSafe__12cScreenPopupP8cUIThing);
 void cScreenPopup::showWidgetSafe(cUIThing* widget)
 {
     if (widget != 0) {
-        widget->setVisible(1);
+        widget->setVisible(true);
     }
 }
 #endif
@@ -2213,7 +2200,7 @@ INCLUDE_ASM("fe/fepopup", onCreateScreen__16cUIStateBuyPopup);
 #ifdef SKIP_ASM
 void cUIStateBuyPopup::onCreateScreen()
 {
-    cUIScreen* screen = getEngine()->addScreenByHashName(this, GetHashValue32("139buy_popup"), 0);
+    cUIScreen* screen = getEngine()->addScreen(this, "139buy_popup");
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);
@@ -2267,10 +2254,10 @@ void cUIStateBuyPopup::onWidgetCreate(cUIThing* widget)
         }
     } else if (name == GetHashValue32("group credit")) {
         if (mInfo.mCreditsLeft <= 0)
-            widget->setVisible(0);
+            widget->setVisible(false);
     } else if (name == GetHashValue32("group cash")) {
         if (mInfo.mCreditsLeft > 0)
-            widget->setVisible(0);
+            widget->setVisible(false);
     }
 }
 #endif
@@ -2300,7 +2287,7 @@ void cUIStateBuyPopup::onWidgetEvent(cUIThing* widget, unsigned int event)
 {
     if (widget != 0) {
         if (event == cUIState::kONNEXT) {
-            if (widget->getHashName() == GetHashValue32("yes")) {
+            if (widget->isNamed("yes")) {
                 mbAccept = 1;
             } else {
                 mbAccept = 0;
@@ -2395,7 +2382,7 @@ INCLUDE_ASM("fe/fepopup", onCreateScreen__14cKeyboardPopup);
 #ifdef SKIP_ASM
 void cKeyboardPopup::onCreateScreen()
 {
-    cUIScreen* screen = getEngine()->addScreenByHashName(this, GetHashValue32("Fullkeyboard"), 0);
+    cUIScreen* screen = getEngine()->addScreen(this, "Fullkeyboard");
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);
@@ -2446,20 +2433,20 @@ static inline bool isInNetMenus()
 
 void cKeyboardPopup::onWidgetCreate(cUIThing* widget)
 {
-    if (widget->getHashName() == GetHashValue32("HelpGroup")) {
+    if (widget->isNamed("HelpGroup")) {
         // the help key works in the online menus only (onInputBegin)
-        widget->setVisible(0);
+        widget->setVisible(false);
         if (isInNetMenus()) {
-            widget->setVisible(1);
+            widget->setVisible(true);
         }
         if (SSXApp->Game != 0) {
-            widget->setVisible(0);
+            widget->setVisible(false);
         }
-    } else if (widget->getHashName() == GetHashValue32("back_com")) {
+    } else if (widget->isNamed("back_com")) {
         mpBackCompact = (cUIVector*)widget;
-    } else if (widget->getHashName() == GetHashValue32("back_exp")) {
+    } else if (widget->isNamed("back_exp")) {
         mpBackExpand = (cUIVector*)widget;
-    } else if (widget->getHashName() == GetHashValue32("back_reg")) {
+    } else if (widget->isNamed("back_reg")) {
         mpBackRegular = (cUIVector*)widget;
     }
 }
@@ -3326,7 +3313,7 @@ void cKeyboardPopup::updateViewable(bool bDropFromRight)
     if ((int)strlen(mszEditString) != 0) {
         pCursor->setVisible(miViewableEndIndex < (unsigned int)strlen(mszEditString));
     } else {
-        pCursor->setVisible(0);
+        pCursor->setVisible(false);
     }
 }
 #endif
@@ -3613,11 +3600,11 @@ bool cKeyboardPopup::onGainTransition(bool first)
         }
         cUIThing* extendCursorLeft = mpScreen->getObjectByHashName(GetHashValue32("ExtendCursorLeft"));
         if (extendCursorLeft != 0) {
-            extendCursorLeft->setVisible(0);
+            extendCursorLeft->setVisible(false);
         }
         cUIThing* extendCursorRight = mpScreen->getObjectByHashName(GetHashValue32("ExtendCursorRight"));
         if (extendCursorRight != 0) {
-            extendCursorRight->setVisible(0);
+            extendCursorRight->setVisible(false);
         }
         if (mbSetInputText != 0) {
             setInputText(mszEditString);
@@ -3702,13 +3689,13 @@ void cKeyboardPopup::redrawScreen()
             if (meType == eKeyboardType_Compact) {
                 // without the row of ESC and the quick messages
                 if (i >= eKeyboard_ESC && i <= eKeyboard_Q10) {
-                    background->setVisible(0);
+                    background->setVisible(false);
                 } else {
-                    background->setVisible(1);
+                    background->setVisible(true);
                 }
             } else {
                 background->setColour(gtNonSelectedKey);
-                background->setVisible(1);
+                background->setVisible(true);
             }
         }
     }
@@ -3762,18 +3749,18 @@ void cKeyboardPopup::SetNameForKey(cUIText* text, int key)
         break;
     case eKeyboard_ESC:
         if (meType == eKeyboardType_Compact) {
-            text->setVisible(0);
+            text->setVisible(false);
         } else {
-            text->setVisible(1);
+            text->setVisible(true);
         }
         text->setUnicodeStringByID(GetHashValue32("kT_POPUPKeyboardESC"));
         break;
     case eKeyboard_Q1: case eKeyboard_Q2: case eKeyboard_Q3: case eKeyboard_Q4: case eKeyboard_Q5:
     case eKeyboard_Q6: case eKeyboard_Q7: case eKeyboard_Q8: case eKeyboard_Q9: case eKeyboard_Q10:
         if (meType == eKeyboardType_Compact) {
-            text->setVisible(0);
+            text->setVisible(false);
         } else {
-            text->setVisible(1);
+            text->setVisible(true);
         }
         sprintf(quickKey, "Q%d", key - eKeyboard_Q1 + 1);
         text->setAsciiString(quickKey);
