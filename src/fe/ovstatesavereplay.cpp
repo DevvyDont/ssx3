@@ -52,7 +52,7 @@ INCLUDE_ASM("fe/ovstatesavereplay", __19cOVState_SAVEREPLAYP9cUIEngine12tOVState
  *
  * Runs the 4-argument cFEMemCard constructor cFEMemCard::cFEMemCard with iType 1 (replay), installs this class's vtable
  * cOVState_SAVEREPLAY_vtbl and clears +0x22C (mIsHidden in On Tour, the hideActionButtons state). The overlay factory
- * (cOVStateManager_triggerOverlay, cOVStateManager_triggerPopup) builds it in 628 bytes for overlay type 18.
+ * (cOVStateManager::triggerOverlay, cOVStateManager::triggerPopup) builds it in 628 bytes for overlay type 18.
  *
  * @param engine  the UI engine (On Tour pEngine)
  * @param ovStateId  the overlay id, 18 (On Tour tOVStateEnum eOVState)
@@ -86,7 +86,7 @@ static inline cUIThing* getObj_DC30(cUIState* self, char* name)
 void cOVState_SAVEREPLAY::onCreateScreen()
 {
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("119Save Replay"), 0);
+    cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("119Save Replay"), 0);
     mpScreen = screen;
     if (screen != 0) {
         cUIThing* widget;
@@ -109,7 +109,7 @@ void cOVState_SAVEREPLAY::onCreateScreen()
         }
     }
     engine = mpEngine;
-    screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("OV_darkblue"), 0);
+    screen = engine->addScreenByHashName(this, GetHashValue32("OV_darkblue"), 0);
     if (screen != 0) {
         screen->playFrame(0, 0);
     }

@@ -80,7 +80,7 @@ INCLUDE_ASM("fe/festateselectmp", onCreateScreen__29cFEStateSelectMultiplayerMod
 void cFEStateSelectMultiplayerMode::onCreateScreen()
 {
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("86sel_multi"), 0);
+    cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("86sel_multi"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);

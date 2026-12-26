@@ -61,7 +61,7 @@ void cOVState_REPLAY::onCreateScreen()
 {
     mHashName = GetHashValue32("64replay");
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("64replay"), 0);
+    cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("64replay"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);
@@ -238,7 +238,7 @@ bool cOVState_REPLAY::onInputBegin(cUIInput* basePInput)
         switch (obj->mpSelected->mMiscData) {
         case 0:
             ((cReplay*)replay_20DF38())->stopReplay();
-            cOVStateManager_triggerOverlay(18);
+            cOVStateManager::triggerOverlay(kOVSTATE_SAVEREPLAY);
             cPauseState_Flags = cPauseState_FlagsTable[cPauseState_Stack[--cPauseState_StackIdx]];
             break;
         case 1: {

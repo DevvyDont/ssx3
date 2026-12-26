@@ -245,7 +245,7 @@ INCLUDE_ASM("fe/festatecharequip", onCreateScreen__17cFEStateCharEquip);
 #ifdef SKIP_ASM
 void cFEStateCharEquip::onCreateScreen()
 {
-    cUIScreen* screen = (cUIScreen*)getEngine()->addScreenByHashName(this, GetHashValue32("12equ_char"), 0);
+    cUIScreen* screen = getEngine()->addScreenByHashName(this, GetHashValue32("12equ_char"), 0);
     if (screen != 0) {
         screen->playFrame(0, 0);
     }

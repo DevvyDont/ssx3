@@ -174,7 +174,7 @@ INCLUDE_ASM("be/beintnewrace", cBENewRaceInterface_getLocationName1);
  *
  * @return the name
  */
-extern "C" void* cBENewRaceInterface_getLocationName1()
+const char* cBENewRaceInterface::getLocationName() const
 {
     return cBELibrary::locationDB[cBENewRaceInterface_newRace.iLocationIdx].locationName;
 }
@@ -237,7 +237,7 @@ INCLUDE_ASM("be/beintnewrace", getLocationName__C19cBENewRaceInterfacei);
  * @param iLocation  the location index
  * @return the name
  */
-void* cBENewRaceInterface::getLocationName(int iLocation) const
+const char* cBENewRaceInterface::getLocationName(int iLocation) const
 {
     return cBELibrary::locationDB[iLocation].locationName;
 }

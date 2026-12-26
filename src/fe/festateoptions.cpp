@@ -236,7 +236,7 @@ INCLUDE_ASM("fe/festateoptions", onCreateScreen__15cFEStateOptions);
 #ifdef SKIP_ASM
 void cFEStateOptions::onCreateScreen()
 {
-    cUIScreen* screen = (cUIScreen*)getEngine()->addScreenByHashName(this, GetHashValue32("18options"), 0);
+    cUIScreen* screen = getEngine()->addScreenByHashName(this, GetHashValue32("18options"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);
@@ -444,7 +444,7 @@ INCLUDE_ASM("fe/festateoptions", onCreateScreen__19cFEStateOptionsGame);
 // -1), so row 1 is hidden and the menu starts at row 2.
 void cFEStateOptionsGame::onCreateScreen()
 {
-    cUIScreen* screen = (cUIScreen*)getEngine()->addScreenByHashName(this, GetHashValue32("19game_opt"), 0);
+    cUIScreen* screen = getEngine()->addScreenByHashName(this, GetHashValue32("19game_opt"), 0);
     mpScreen = screen;
     if (screen != 0)
         screen->playFrame(0, 0);
@@ -670,7 +670,7 @@ INCLUDE_ASM("fe/festateoptions", onCreateScreen__20cFEStateOptionsSound);
 // The online path has its own background and one more row, 7: voice chat.
 void cFEStateOptionsSound::onCreateScreen()
 {
-    cUIScreen* screen = (cUIScreen*)getEngine()->addScreenByHashName(this, GetHashValue32("141advsettings"), 0);
+    cUIScreen* screen = getEngine()->addScreenByHashName(this, GetHashValue32("141advsettings"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);
@@ -949,7 +949,7 @@ INCLUDE_ASM("fe/festateoptions", onCreateScreen__18cFEStateOptionsHUD);
 #ifdef SKIP_ASM
 void cFEStateOptionsHUD::onCreateScreen()
 {
-    cUIScreen* screen = (cUIScreen*)getEngine()->addScreenByHashName(this, GetHashValue32("21hud_opt"), 0);
+    cUIScreen* screen = getEngine()->addScreenByHashName(this, GetHashValue32("21hud_opt"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);
@@ -1087,7 +1087,7 @@ INCLUDE_ASM("fe/festateoptions", onCreateScreen__25cFEStateOptionsController);
 // Rows 1 and 2: vibration of pad 1 and 2; rows 3 and 4: their button layouts.
 void cFEStateOptionsController::onCreateScreen()
 {
-    cUIScreen* screen = (cUIScreen*)getEngine()->addScreenByHashName(this, GetHashValue32("22control"), 0);
+    cUIScreen* screen = getEngine()->addScreenByHashName(this, GetHashValue32("22control"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);
@@ -1372,7 +1372,7 @@ INCLUDE_ASM("fe/festateoptions", onCreateScreen__23cFEStateOptionsSaveLoad);
 #ifdef SKIP_ASM
 void cFEStateOptionsSaveLoad::onCreateScreen()
 {
-    cUIScreen* screen = (cUIScreen*)getEngine()->addScreenByHashName(this, GetHashValue32("25saveload"), 0);
+    cUIScreen* screen = getEngine()->addScreenByHashName(this, GetHashValue32("25saveload"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);
@@ -1553,7 +1553,7 @@ INCLUDE_ASM("fe/festateoptions", onCreateScreen__27cFEStateOptionsDeviceSelect);
 // One screen for three uses: load a replay (four files on the card), save the options, load them (one file).
 void cFEStateOptionsDeviceSelect::onCreateScreen()
 {
-    cUIScreen* screen = (cUIScreen*)getEngine()->addScreenByHashName(this, GetHashValue32("120MCselect"), 0);
+    cUIScreen* screen = getEngine()->addScreenByHashName(this, GetHashValue32("120MCselect"), 0);
     mpScreen = screen;
     if (screen == 0) {
         return;

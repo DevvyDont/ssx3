@@ -87,7 +87,7 @@ static inline void showIdx_182928(cFEStateCharSetup* self, char* name, int idx)
 void cFEStateCharSetup::onCreateScreen()
 {
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName((this), GetHashValue32("09set_char"), 0);
+    cUIScreen* screen = engine->addScreenByHashName((this), GetHashValue32("09set_char"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);

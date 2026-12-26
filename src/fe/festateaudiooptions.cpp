@@ -91,7 +91,7 @@ void cFEStateAudioOptions::onCreateScreen()
         cAudioInterface::bxAudio()->SetFrontEndMusicMode(4);
     }
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32(name), 0);
+    cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32(name), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);

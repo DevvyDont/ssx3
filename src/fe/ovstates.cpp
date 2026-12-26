@@ -101,7 +101,7 @@ INCLUDE_ASM("fe/ovstates", onDestroyScreen__8cOVState);
  * Common overlay tear-down: restores cut-scene TV mode, tells the HUD, removes the PDA template.
  *
  * Undoes cOVState::onCreateScreen (cCutSceneTransitionMan::ForceToCutSceneMode when mRestoreCutSceneMode is set; "hud" slot 24 with (4, 0)),
- * calls cOVStateManager_removePDATemplate when mRemovePDA is set, then cUIState::onDestroyScreen.
+ * calls cOVStateManager::removePDATemplate when mRemovePDA is set, then cUIState::onDestroyScreen.
  */
 void cOVState::onDestroyScreen()
 {
@@ -117,7 +117,7 @@ void cOVState::onDestroyScreen()
         obj->handleEvent(4, 0);
     }
     if (mRemovePDA != 0) {
-        cOVStateManager_removePDATemplate();
+        cOVStateManager::removePDATemplate();
     }
     // retail calls cUIState::onDestroyScreen directly (not virtually)
     cUIState::onDestroyScreen();
@@ -253,13 +253,13 @@ void cPDATemplate::onCreateScreen()
 {
     mHashName = 41;
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("PDATemplate"), 0);
+    cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("PDATemplate"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);
     }
     engine = mpEngine;
-    screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("bganim1"), 0);
+    screen = engine->addScreenByHashName(this, GetHashValue32("bganim1"), 0);
     if (screen != 0) {
         screen->playFrame(0, 1);
     }
@@ -289,7 +289,7 @@ INCLUDE_ASM("fe/ovstates", cOVStateManager_getResultsOverlay);
  * @param currentHeat  the current heat
  * @return the overlay id (On Tour tOVStateEnum)
  */
-extern "C" int cOVStateManager_getResultsOverlay(int currentGameEvent, int currentHeat)
+tOVStateEnum cOVStateManager::getResultsOverlay(int currentGameEvent, int currentHeat)
 {
     if (PC_HOOK_HANDLED(marathon_results, currentGameEvent)) // PC: an online Marathon run: every rider (pc/net)
         return kOVSTATE_FINAL_STANDINGS;
@@ -318,18 +318,18 @@ static inline bool isKind_A8F8(int k, int v)
  * Does nothing while a replay (other than state 10+) is playing. For kGFSM_PreEvent picks the replay
  * (kOVSTATE_REPLAY), race intro (kOVSTATE_HEAT_PREEVENT), multiplayer (kOVSTATE_MULTI_PREEVENT), challenge
  * (kOVSTATE_CHALLENGE_PREEVENT) or freestyle (kOVSTATE_FREESTYLE_PREEVENT) overlay; for kGFSM_PostEvent picks a
- * network, results (cOVStateManager_getResultsOverlay), reward (kOVSTATE_REWARDS) or kOVSTATE_TOPTIMES overlay, starts
+ * network, results (cOVStateManager::getResultsOverlay), reward (kOVSTATE_REWARDS) or kOVSTATE_TOPTIMES overlay, starts
  * the auto replay for non-rival events and, online, sets cGameComm_mGameComm's overlay timeout to 0x8CA0. With no
- * overlay chosen, sets cOVStateManager_mStatus to kOVSTATUS_EXIT instead of calling cOVStateManager_triggerOverlay.
+ * overlay chosen, sets cOVStateManager::mStatus to kOVSTATUS_EXIT instead of calling cOVStateManager::triggerOverlay.
  *
  * @param mode  the game-flow state (On Tour eGFState)
  */
-extern "C" void cOVStateManager_gotoOverlay(int mode)
+void cOVStateManager::gotoOverlay(eGFState mode)
 {
     int replayMode = *(int*)SSXApp->Game->Replay;
     int busy = replayMode != 0 && replayMode < 10;
     if (busy) return;
-    int state = 0;
+    tOVStateEnum state = kOVSTATE_NULL;
     cBE::getBE()->getInterface(0);
     int type = *(int*)SSXApp->GameModeMan;
     int sub = cBENewRaceInterface_newRace.cGameMode;
@@ -337,13 +337,13 @@ extern "C" void cOVStateManager_gotoOverlay(int mode)
     int kind = cBENewRaceInterface_newRace.cGameEvent;
     switch (mode) {
     case kGFSM_PreEvent:
-        cOVStateManager_mShowPeakPassOverlay = 0;
+        cOVStateManager::mShowPeakPassOverlay = 0;
         if (cBESaveInterface::bDoReplay != 0) {
             state = kOVSTATE_REPLAY;
         } else if (sub == kGAMEMODE_FREERIDE) {
-            cOVStateManager_mStatus = mode;
+            cOVStateManager::mStatus = kOVSTATUS_EXIT;
         } else {
-            cOVStateManager_mStatus = kOVSTATUS_IDLE;
+            cOVStateManager::mStatus = kOVSTATUS_IDLE;
             if (kind == kGAMEEVENT_RACE) {
                 state = kOVSTATE_HEAT_PREEVENT;
             } else if (team == mode) {
@@ -360,10 +360,10 @@ extern "C" void cOVStateManager_gotoOverlay(int mode)
         PC_HOOK(freeride_overlay, &sub, &kind); // PC: a standalone free ride's results (pc/tracks/freeride.cpp)
         SSXApp->BE->getInterface(7);
         if (sub == kGAMEMODE_FREERIDE) {
-            cOVStateManager_mStatus = sub;
+            cOVStateManager::mStatus = kOVSTATUS_GOTOMAP;
             return;
         }
-        cOVStateManager_mStatus = 0;
+        cOVStateManager::mStatus = kOVSTATUS_IDLE;
         cBEScoreInterface* scoreIface = (cBEScoreInterface*)cBE::getBE()->getInterface(8);
         cBERewardInterface* rewardIface = (cBERewardInterface*)cBE::getBE()->getInterface(13);
         int any = 0;
@@ -371,19 +371,19 @@ extern "C" void cOVStateManager_gotoOverlay(int mode)
         if (any) {
             // PC: an online race has no records screen, as the 2003 network game had none (pc/net/race.cpp)
             if (cBENetworkInterface_networkOpt.bIsNetworkGame != 0 || PC_HOOK_HANDLED(net_results_records, kind)) {
-                state = cOVStateManager_getResultsOverlay(kind, type);
+                state = cOVStateManager::getResultsOverlay(kind, type);
             } else {
-                cOVStateManager_mMiscData = 0;
+                cOVStateManager::mMiscData = 0;
                 state = kOVSTATE_TOPTIMES;
             }
         } else {
             if (rewardIface->getTotalNumUserAwards() > 0 || rewardIface->mLastEventCashReward != 0) {
                 state = kOVSTATE_REWARDS;
             } else {
-                state = cOVStateManager_getResultsOverlay(kind, type);
+                state = cOVStateManager::getResultsOverlay(kind, type);
             }
         }
-        PC_HOOK(career_rewards, kind, type, &state); // PC: an online career's event: this rider's awards (pc/ctm)
+        PC_HOOK(career_rewards, kind, type, (int*)&state); // PC: an online career's event: this rider's awards (pc/ctm)
         int z = !isKind_A8F8(kind, 6) && !isKind_A8F8(kind, 7) && !isKind_A8F8(kind, 8) && !isKind_A8F8(kind, 9) &&
                 !isKind_A8F8(kind, 10) && !isKind_A8F8(kind, 11);
         if (z) SSXApp->Game->Replay->startAutoReplay();
@@ -391,9 +391,9 @@ extern "C" void cOVStateManager_gotoOverlay(int mode)
         break;
     }
     if (state == kOVSTATE_NULL) {
-        cOVStateManager_mStatus = kOVSTATUS_EXIT;
+        cOVStateManager::mStatus = kOVSTATUS_EXIT;
     } else {
-        cOVStateManager_triggerOverlay(state);
+        cOVStateManager::triggerOverlay(state);
     }
 }
 #endif
@@ -427,7 +427,7 @@ extern unsigned short str_sp_b[];
  *
  * @param type  the overlay (On Tour tOVStateEnum overlay)
  */
-extern "C" void cOVStateManager_triggerOverlay(int type)
+void cOVStateManager::triggerOverlay(tOVStateEnum type)
 {
     cUIState* result = 0;
     cUIEngine* mgr = SSXApp->Game->UI;
@@ -963,21 +963,21 @@ struct sDlgSlot_BAB8 {
 /**
  * Creates the in-game overlay state of the given type and pushes it as a popup over the current UI state.
  *
- * Builds the same overlays as cOVStateManager_triggerOverlay, case by case for types 1-40: each is allocated as
+ * Builds the same overlays as cOVStateManager::triggerOverlay, case by case for types 1-40: each is allocated as
  * "cOVStateOverlay" with its own size, gets the cUIState base constructor (cUIState_cUIState), its vtable, mOVID = @p type
  * and the overlay defaults. Types 18, 19, 34, 36 and 37 use their own constructors (cOVState_SAVEREPLAY::cOVState_SAVEREPLAY, cOVState_SAVEOPTIONS::cOVState_SAVEOPTIONS,
  * cOVState_MESSAGECENTER::cOVState_MESSAGECENTER, cOVState_PROFILE::cOVState_PROFILE with 42,
  * cOVState_AUTOSAVE::cOVState_AUTOSAVE), 29 and 30 load their challenge data (cOVState_BIGCHALLENGE_START::getChallengeData, cOVState_BIGCHALLENGE_FAIL::getChallengeData) and 33
- * initialises its map template at +0x9C (cUITemplate_MAP::init). Unlike cOVStateManager_triggerOverlay it records the state
+ * initialises its map template at +0x9C (cUITemplate_MAP::init). Unlike cOVStateManager::triggerOverlay it records the state
  * that was current (cUIStateStack::getCurrentState) as the new state's mpParentState and pushes it with
  * cUIStateStack::pushPopup on the engine's state stack.
  *
  * There is no default case: any other type leaves the result null and the mpParentState write dereferences it (likely
- * bug, shared with cOVStateManager_triggerOverlay). Nothing in the program calls it.
+ * bug, shared with cOVStateManager::triggerOverlay). Nothing in the program calls it.
  *
  * @param type  the overlay (On Tour tOVStateEnum overlay)
  */
-extern "C" void cOVStateManager_triggerPopup(int type)
+void cOVStateManager::triggerPopup(tOVStateEnum type)
 {
     cUIState* result = 0;
     cUIEngine* mgr = SSXApp->Game->UI;
@@ -1520,13 +1520,13 @@ static inline bool notMode4_0020CA10(signed char* g)
  * (cWScriptMan::isLocalMissionActive), else kOVSTATE_PAUSE_COMPETE on kGAMEPATH_WORLDCIRCUIT outside
  * kGAMEMODE_FREERIDE, kOVSTATE_PAUSE_SPOKE in game state kGFSM_SectionLoad (mCurrentStateID), kOVSTATE_PAUSE_FREERIDE
  * in kGAMEMODE_FREERIDE and kOVSTATE_PAUSE_QUICKPLAY otherwise
- * (cGameMode and cGamePath of cBENewRaceInterface_newRace; the overlays through cOVStateManager_triggerOverlay).
+ * (cGameMode and cGamePath of cBENewRaceInterface_newRace; the overlays through cOVStateManager::triggerOverlay).
  * Finally clears cOVTemplate_PauseMenu::mSelectedMenuIndex, the pause menu's remembered selection. The results of the
  * two cBE_getInterface__Fv calls (interfaces 0 and 7) are not used.
  *
- * cGame::update and cGame::updateUI call it after cOVStateManager_allowPauseMenu allows the pause menu.
+ * cGame::update and cGame::updateUI call it after cOVStateManager::allowPauseMenu allows the pause menu.
  */
-extern "C" void cOVStateManager_triggerPauseMenu(void)
+void cOVStateManager::triggerPauseMenu(void)
 {
     cBE::getBE()->getInterface(0);
     SSXApp->BE->getInterface(7);
@@ -1542,20 +1542,20 @@ extern "C" void cOVStateManager_triggerPauseMenu(void)
             n->mPauseTimeout = 3600;
             n->mOverlayTimeout = 1800;
         }
-        cOVStateManager_triggerOverlay(kOVSTATE_PAUSE_ONLINE);
+        cOVStateManager::triggerOverlay(kOVSTATE_PAUSE_ONLINE);
     } else if (((cWScriptMan*)cWScriptMan_TheWScriptMan)->isLocalMissionActive() != 0) {
-        cOVStateManager_triggerOverlay(kOVSTATE_PAUSE_BIGCHAL);
+        cOVStateManager::triggerOverlay(kOVSTATE_PAUSE_BIGCHAL);
     } else {
         signed char* raceDb = (signed char*)&cBENewRaceInterface_newRace;
         if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_WORLDCIRCUIT && notMode4_0020CA10(raceDb)) {
-            cOVStateManager_triggerOverlay(kOVSTATE_PAUSE_COMPETE);
+            cOVStateManager::triggerOverlay(kOVSTATE_PAUSE_COMPETE);
         } else if (SSXApp->Game->mCurrentStateID == kGFSM_SectionLoad) {
-            cOVStateManager_triggerOverlay(kOVSTATE_PAUSE_SPOKE);
+            cOVStateManager::triggerOverlay(kOVSTATE_PAUSE_SPOKE);
         } else {
             if (cBENewRaceInterface_newRace.cGameMode == kGAMEMODE_FREERIDE) {
-                cOVStateManager_triggerOverlay(kOVSTATE_PAUSE_FREERIDE);
+                cOVStateManager::triggerOverlay(kOVSTATE_PAUSE_FREERIDE);
             } else {
-                cOVStateManager_triggerOverlay(kOVSTATE_PAUSE_QUICKPLAY);
+                cOVStateManager::triggerOverlay(kOVSTATE_PAUSE_QUICKPLAY);
             }
         }
     }
@@ -1573,7 +1573,7 @@ extern "C" int findState__13cUIStateStackUi(void* stack, int hash);
  *
  * @return 1 when cUIStateStack::findState finds the hash of "64replay" on SSXApp->Game->UI's stack, else 0
  */
-extern "C" bool cOVStateManager_replayOverlayActive(void)
+bool cOVStateManager::replayOverlayActive(void)
 {
     char* stack = (char*)&SSXApp->Game->UI->mStateStack;
     return findState__13cUIStateStackUi(stack, GetHashValue32("64replay")) != 0;
@@ -1586,12 +1586,12 @@ INCLUDE_ASM("fe/ovstates", cOVStateManager_pauseOverlayActive);
 /**
  * Tells whether the pause menu is open: whether a "cOVTemplate_PauseMenu" state is on the game UI's state stack.
  *
- * cGame::update checks it before updating the playback manager, and cOVStateManager_allowPauseMenu refuses the pause menu while it is
+ * cGame::update checks it before updating the playback manager, and cOVStateManager::allowPauseMenu refuses the pause menu while it is
  * open.
  *
  * @return 1 when cUIStateStack::findState finds the hash of "cOVTemplate_PauseMenu", else 0
  */
-extern "C" bool cOVStateManager_pauseOverlayActive(void)
+bool cOVStateManager::pauseOverlayActive(void)
 {
     char* stack = (char*)&SSXApp->Game->UI->mStateStack;
     return findState__13cUIStateStackUi(stack, GetHashValue32("cOVTemplate_PauseMenu")) != 0;
@@ -1604,16 +1604,16 @@ INCLUDE_ASM("fe/ovstates", cOVStateManager_allowPauseMenu);
 /**
  * Tells whether the pause menu may be opened now.
  *
- * No while the pause menu is already open (cOVStateManager_pauseOverlayActive). Otherwise asks the game UI's current state
+ * No while the pause menu is already open (cOVStateManager::pauseOverlayActive). Otherwise asks the game UI's current state
  * (cUIStateStack::getCurrentState): with no state the answer is yes; a popup state (mAttrState bit 0, On Tour mIsPopup)
  * says no; any other state answers through its virtual slot 25 (cOVState::allowPauseMenu in the overlay vtables).
  *
  * @return nonzero when the pause menu may open
  */
-extern "C" int cOVStateManager_allowPauseMenu(void)
+int cOVStateManager::allowPauseMenu(void)
 {
     cUIEngine* mgr = SSXApp->Game->UI;
-    if (cOVStateManager_pauseOverlayActive() == 0) {
+    if (cOVStateManager::pauseOverlayActive() == 0) {
         cOVState* topState = (cOVState*)mgr->mStateStack.getCurrentState();
         if (topState != 0) {
             if (topState->mAttrState & 1) {
@@ -1635,25 +1635,25 @@ INCLUDE_ASM("fe/ovstates", cOVStateManager_triggerFinishOverlay);
  *
  * By cBENewRaceInterface_newRace's cGameMode and cGamePath: kGAMEMODE_RACE or kGAMEPATH_MULTIPLAYER trigger
  * kOVSTATE_RACE_FINISHOV; kGAMEMODE_SLOPESTYLE .. kGAMEMODE_HALFPIPE and kGAMEMODE_PNTSCHALLENGE
- * kOVSTATE_BASSSP_QUAL_FINISHOV (cOVStateManager_triggerOverlay; both are the "finishov" overlays); kGAMEMODE_FREERIDE
- * sets cOVStateManager_mStatus to kOVSTATUS_EXIT so the next cOVStateManager_update resumes play; any other mode
+ * kOVSTATE_BASSSP_QUAL_FINISHOV (cOVStateManager::triggerOverlay; both are the "finishov" overlays); kGAMEMODE_FREERIDE
+ * sets cOVStateManager::mStatus to kOVSTATUS_EXIT so the next cOVStateManager::update resumes play; any other mode
  * kOVSTATE_RACE_FINISHOV. The result
  * of cBE_getInterface__Fv (interface 0) is not used. cGFFinishlineState::update (load screen) calls it.
  */
-extern "C" void cOVStateManager_triggerFinishOverlay(void)
+void cOVStateManager::triggerFinishOverlay(void)
 {
     cBE::getBE()->getInterface(0);
     int mode = cBENewRaceInterface_newRace.cGameMode;
     int players = cBENewRaceInterface_newRace.cGamePath;
     PC_HOOK(freeride_overlay, &mode, (int*)0); // PC: a standalone free ride's finish (pc/tracks/freeride.cpp)
     if (mode == kGAMEMODE_RACE || players == kGAMEPATH_MULTIPLAYER) {
-        cOVStateManager_triggerOverlay(kOVSTATE_RACE_FINISHOV);
+        cOVStateManager::triggerOverlay(kOVSTATE_RACE_FINISHOV);
     } else if ((mode >= kGAMEMODE_SLOPESTYLE && mode <= kGAMEMODE_HALFPIPE) || mode == kGAMEMODE_PNTSCHALLENGE) {
-        cOVStateManager_triggerOverlay(kOVSTATE_BASSSP_QUAL_FINISHOV);
+        cOVStateManager::triggerOverlay(kOVSTATE_BASSSP_QUAL_FINISHOV);
     } else if (mode == kGAMEMODE_FREERIDE) {
-        cOVStateManager_mStatus = kOVSTATUS_EXIT;
+        cOVStateManager::mStatus = kOVSTATUS_EXIT;
     } else {
-        cOVStateManager_triggerOverlay(kOVSTATE_RACE_FINISHOV);
+        cOVStateManager::triggerOverlay(kOVSTATE_RACE_FINISHOV);
     }
 }
 #endif
@@ -1668,18 +1668,18 @@ INCLUDE_ASM("fe/ovstates", cOVStateManager_gotoNextOverlay);
 /**
  * Moves on from the overlay that just closed to the next one (or back to the game).
  *
- * Clears cOVStateManager_mStatus and switches on the current UI state's overlay id (+0x98): after results
- * (kOVSTATE_HEAT_STANDINGS, kOVSTATE_FINAL_STANDINGS, kOVSTATE_PEAKCHAL_RESULTS) acts on cOVStateManager_mMiscData
+ * Clears cOVStateManager::mStatus and switches on the current UI state's overlay id (+0x98): after results
+ * (kOVSTATE_HEAT_STANDINGS, kOVSTATE_FINAL_STANDINGS, kOVSTATE_PEAKCHAL_RESULTS) acts on cOVStateManager::mMiscData
  * (open the map with style 1, restart via cGame_setState, show a replay, leave an online game with
  * cGameComm::localDisconnected and cGame_exit...); after kOVSTATE_TOPTIMES and kOVSTATE_REWARDS shows rewards or the
- * results overlay (cOVStateManager_getResultsOverlay); after the pre-event overlays (kOVSTATE_HEAT_PREEVENT,
+ * results overlay (cOVStateManager::getResultsOverlay); after the pre-event overlays (kOVSTATE_HEAT_PREEVENT,
  * kOVSTATE_FREESTYLE_PREEVENT, kOVSTATE_CHALLENGE_PREEVENT, kOVSTATE_MULTI_PREEVENT) sets mStatus to kOVSTATUS_EXIT so
  * the next update resumes play.
  */
 // Continues after a result dialog closes, depending on the current overlay state and the pending dialog.
-extern "C" void cOVStateManager_gotoNextOverlay(void)
+void cOVStateManager::gotoNextOverlay(void)
 {
-    cOVStateManager_mStatus = kOVSTATUS_IDLE;
+    cOVStateManager::mStatus = kOVSTATUS_IDLE;
     cOVState* st = (cOVState*)((SSXApp)->Game)->UI->mStateStack.getCurrentState();
     cBE::getBE()->getInterface(0);
     int kind = cBENewRaceInterface_newRace.cGameEvent;
@@ -1687,11 +1687,11 @@ extern "C" void cOVStateManager_gotoNextOverlay(void)
     switch (st->mOVID) {
     case kOVSTATE_HEAT_STANDINGS:
     case kOVSTATE_FINAL_STANDINGS:
-        switch (cOVStateManager_mMiscData) {
+        switch (cOVStateManager::mMiscData) {
         case 3:
             SSXApp->Game->Replay->stopAutoReplay();
             cUITemplate_MAP::mMapStyle = 1;
-            cOVStateManager_triggerOverlay(kOVSTATE_TRANSPORT);
+            cOVStateManager::triggerOverlay(kOVSTATE_TRANSPORT);
             break;
         case 1:
             SSXApp->Game->Replay->stopAutoReplay();
@@ -1699,26 +1699,26 @@ extern "C" void cOVStateManager_gotoNextOverlay(void)
             break;
         case 2:
             SSXApp->Game->Replay->stopAutoReplay();
-            cOVStateManager_mStatus = kOVSTATUS_GOTOMAP;
+            cOVStateManager::mStatus = kOVSTATUS_GOTOMAP;
             break;
         case 4:
-            cOVStateManager_triggerOverlay(kOVSTATE_TOURNAMENT_STANDINGS);
+            cOVStateManager::triggerOverlay(kOVSTATE_TOURNAMENT_STANDINGS);
             break;
         case 5:
-            cOVStateManager_mIsPauseDialog = 0;
-            cOVStateManager_triggerOverlay(kOVSTATE_RESTART);
+            cOVStateManager::mIsPauseDialog = 0;
+            cOVStateManager::triggerOverlay(kOVSTATE_RESTART);
             break;
         case 6:
             SSXApp->Game->Replay->stopAutoReplay();
-            cOVStateManager_triggerOverlay(kOVSTATE_REPLAY);
+            cOVStateManager::triggerOverlay(kOVSTATE_REPLAY);
             SSXApp->Game->Replay->startReplay(0, false, false);
             break;
         case 7:
-            cOVStateManager_mMiscData = 1;
-            cOVStateManager_triggerOverlay(kOVSTATE_TOPTIMES);
+            cOVStateManager::mMiscData = 1;
+            cOVStateManager::triggerOverlay(kOVSTATE_TOPTIMES);
             break;
         case 8:
-            if (PC_HOOK_HANDLED(net_results_leave, cOVStateManager_mMiscData)) // PC: online, to the menus (pc/net)
+            if (PC_HOOK_HANDLED(net_results_leave, cOVStateManager::mMiscData)) // PC: online, to the menus (pc/net)
                 break;
             SSXApp->BE->getInterface(7);
             if (cBENetworkInterface_networkOpt.bIsNetworkGame != 0) {
@@ -1727,44 +1727,44 @@ extern "C" void cOVStateManager_gotoNextOverlay(void)
                 }
                 SSXApp->Game->exit(0);
             } else {
-                cOVStateManager_triggerOverlay(kOVSTATE_QUIT);
+                cOVStateManager::triggerOverlay(kOVSTATE_QUIT);
             }
             break;
         }
         break;
     case kOVSTATE_TOPTIMES:
-        if (cOVStateManager_mMiscData == kOVSTATE_SAVEOPTIONS) {
-            cOVStateManager_triggerOverlay(kOVSTATE_SAVEOPTIONS);
+        if (cOVStateManager::mMiscData == kOVSTATE_SAVEOPTIONS) {
+            cOVStateManager::triggerOverlay(kOVSTATE_SAVEOPTIONS);
         } else {
             cBERewardInterface* rewardIface = (cBERewardInterface*)cBE::getBE()->getInterface(13);
             if (rewardIface->getTotalNumUserAwards() > 0 || rewardIface->mLastEventCashReward != 0) {
-                cOVStateManager_triggerOverlay(kOVSTATE_REWARDS);
+                cOVStateManager::triggerOverlay(kOVSTATE_REWARDS);
             } else {
-                cOVStateManager_triggerOverlay(cOVStateManager_getResultsOverlay(kind, type));
+                cOVStateManager::triggerOverlay(cOVStateManager::getResultsOverlay(kind, type));
             }
         }
         break;
     case kOVSTATE_REWARDS:
-        cOVStateManager_triggerOverlay(cOVStateManager_getResultsOverlay(kind, type));
+        cOVStateManager::triggerOverlay(cOVStateManager::getResultsOverlay(kind, type));
         break;
     case kOVSTATE_HEAT_PREEVENT:
     case kOVSTATE_FREESTYLE_PREEVENT:
     case kOVSTATE_CHALLENGE_PREEVENT:
     case kOVSTATE_MULTI_PREEVENT:
-        cOVStateManager_mStatus = kOVSTATUS_EXIT;
+        cOVStateManager::mStatus = kOVSTATUS_EXIT;
         break;
     case kOVSTATE_PEAKCHAL_RESULTS:
-        switch (cOVStateManager_mMiscData) {
+        switch (cOVStateManager::mMiscData) {
         case 2:
             SSXApp->Game->Replay->stopAutoReplay();
-            cOVStateManager_mStatus = kOVSTATUS_GOTOMAP;
+            cOVStateManager::mStatus = kOVSTATUS_GOTOMAP;
             break;
         case 5:
-            cOVStateManager_mIsPauseDialog = 0;
-            cOVStateManager_triggerOverlay(kOVSTATE_RESTART);
+            cOVStateManager::mIsPauseDialog = 0;
+            cOVStateManager::triggerOverlay(kOVSTATE_RESTART);
             break;
         case 8:
-            cOVStateManager_triggerOverlay(kOVSTATE_QUIT);
+            cOVStateManager::triggerOverlay(kOVSTATE_QUIT);
             break;
         }
         break;
@@ -1778,28 +1778,28 @@ extern "C" void cOVStateManager_gotoNextOverlay(void)
 INCLUDE_ASM("fe/ovstates", cOVStateManager_update);
 #ifdef SKIP_ASM
 /**
- * Per-frame overlay manager step: carries out the pending overlay action in cOVStateManager_mStatus.
+ * Per-frame overlay manager step: carries out the pending overlay action in cOVStateManager::mStatus.
  *
- * kOVSTATUS_GOTONEXT goes to the next overlay (cOVStateManager_gotoNextOverlay); kOVSTATUS_EXIT stops the auto
+ * kOVSTATUS_GOTONEXT goes to the next overlay (cOVStateManager::gotoNextOverlay); kOVSTATUS_EXIT stops the auto
  * replay, flags the current game state to continue and, in an online race's pre-event state (kOVSTATE_HEAT_PREEVENT),
  * purges the UI states (cUIStateStack::purgeNormalStates); kOVSTATUS_PURGENORMAL removes the PDA template and purges
  * the UI states; kOVSTATUS_GOTOMAP sets game state kGFSM_UserSelect via cGame_setState. Each case clears mStatus first.
  */
-extern "C" void cOVStateManager_update(void)
+void cOVStateManager::update(void)
 {
     cUIEngine* mgr = ((SSXApp)->Game)->UI;
     cOVState* st = 0;
     if ((char*)&mgr->mStateStack) {
         st = (cOVState*)((char *)mgr->mStateStack.getCurrentState());
     }
-    switch (cOVStateManager_mStatus) {
+    switch (cOVStateManager::mStatus) {
     case kOVSTATUS_IDLE:
         break;
     case kOVSTATUS_GOTONEXT:
-        cOVStateManager_gotoNextOverlay();
+        cOVStateManager::gotoNextOverlay();
         break;
     case kOVSTATUS_EXIT:
-        cOVStateManager_mStatus = kOVSTATUS_IDLE;
+        cOVStateManager::mStatus = kOVSTATUS_IDLE;
         SSXApp->Game->Replay->stopAutoReplay();
         (((SSXApp)->Game)->mCurrentState)->mOverlayDone = 1;
         if (((char*)st) != 0 && ((SSXApp)->Game)->mCurrentStateID == kGFSM_PreEvent) {
@@ -1812,12 +1812,12 @@ extern "C" void cOVStateManager_update(void)
         }
         break;
     case kOVSTATUS_PURGENORMAL:
-        cOVStateManager_mStatus = kOVSTATUS_IDLE;
-        cOVStateManager_removePDATemplate();
+        cOVStateManager::mStatus = kOVSTATUS_IDLE;
+        cOVStateManager::removePDATemplate();
         ((SSXApp)->Game)->UI->mStateStack.purgeNormalStates();
         break;
     case kOVSTATUS_GOTOMAP:
-        cOVStateManager_mStatus = kOVSTATUS_IDLE;
+        cOVStateManager::mStatus = kOVSTATUS_IDLE;
         (SSXApp)->Game->setState(kGFSM_UserSelect, 2, 0);
         break;
     }
@@ -1829,11 +1829,11 @@ INCLUDE_ASM("fe/ovstates", cOVStateManager_addPDATemplate);
 #ifdef SKIP_ASM
 /**
  * Pushes the PDA template state ("PDATemplate") onto the game UI's stack, once; the instance is kept in
- * cOVStateManager_mpPDATemplate.
+ * cOVStateManager::mpPDATemplate.
  */
-extern "C" void cOVStateManager_addPDATemplate(void)
+void cOVStateManager::addPDATemplate(void)
 {
-    if (cOVStateManager_mpPDATemplate == 0) {
+    if (cOVStateManager::mpPDATemplate == 0) {
         cUIEngine* mgr = SSXApp->Game->UI;
 #if RETAIL_VTABLES
         cPDATemplate* pdaTemplate = (cPDATemplate*)cMemMan_alloc(72, "PDATemplate", 0x100, 0);
@@ -1842,7 +1842,7 @@ extern "C" void cOVStateManager_addPDATemplate(void)
 #else
         cPDATemplate* pdaTemplate = new ("PDATemplate", 0x100, 0) cPDATemplate(mgr);
 #endif /* RETAIL_VTABLES */
-        cOVStateManager_mpPDATemplate = pdaTemplate;
+        cOVStateManager::mpPDATemplate = pdaTemplate;
         mgr->mStateStack.pushExplicit(pdaTemplate);
     }
 }
@@ -1854,15 +1854,15 @@ INCLUDE_ASM("fe/ovstates", cOVStateManager_removePDATemplate);
 /**
  * Removes and deletes the overlay manager's PDA template, if there is one.
  *
- * Unlinks cOVStateManager_mpPDATemplate from its list and deletes it through its virtual destructor; the pointer
+ * Unlinks cOVStateManager::mpPDATemplate from its list and deletes it through its virtual destructor; the pointer
  * is cleared either way.
  */
-extern "C" void cOVStateManager_removePDATemplate(void)
+void cOVStateManager::removePDATemplate(void)
 {
-    if (cOVStateManager_mpPDATemplate != 0) {
-        ((cListNode*)cOVStateManager_mpPDATemplate)->removeFromList();
-        delete (cPDATemplate*)cOVStateManager_mpPDATemplate;
+    if (cOVStateManager::mpPDATemplate != 0) {
+        ((cListNode*)cOVStateManager::mpPDATemplate)->removeFromList();
+        delete (cPDATemplate*)cOVStateManager::mpPDATemplate;
     }
-    cOVStateManager_mpPDATemplate = 0;
+    cOVStateManager::mpPDATemplate = 0;
 }
 #endif

@@ -74,7 +74,7 @@ INCLUDE_ASM("fe/festatelodge", onCreateScreen__13cFEStateLodge);
 void cFEStateLodge::onCreateScreen()
 {
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("28lodge"), 0);
+    cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("28lodge"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);

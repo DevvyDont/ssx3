@@ -70,7 +70,7 @@ INCLUDE_ASM("fe/festateprofile", onCreateScreen__21cFEStateProfileSelect);
 void cFEStateProfileSelect::onCreateScreen()
 {
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("05sel_prof"), 0);
+    cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("05sel_prof"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);
@@ -194,7 +194,7 @@ extern "C" void initSaveScreen__19cFEStateProfileLoad(cFEStateProfileLoad* self)
 void cFEStateProfileLoad::onCreateScreen()
 {
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("93profile_load"), 0);
+    cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("93profile_load"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);

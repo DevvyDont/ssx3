@@ -215,7 +215,7 @@ static inline void* find_19188(cFEStateRuleSelect* state, char* name)
 void cFEStateRuleSelect::onCreateScreen()
 {
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("11my_rules"), 0);
+    cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("11my_rules"), 0);
     mpScreen = screen;
     if (screen != 0)
         screen->playFrame(0, 0);
@@ -924,7 +924,7 @@ static inline bool isNet_2DB0()
 void cFEStateBraggingRights::onCreateScreen()
 {
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("65bragrights"), 0);
+    cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("65bragrights"), 0);
     mpScreen = screen;
     if (screen != 0)
         screen->playFrame(0, 0);

@@ -67,7 +67,7 @@ extern "C" void setupLayout__19cFEStateCareerStats(cFEStateCareerStats* self);
 void cFEStateCareerStats::onCreateScreen()
 {
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("35car_stat"), 0);
+    cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("35car_stat"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);
@@ -554,12 +554,12 @@ void cFEStateCareerStats::setupRacePlatinumMedalsList()
             int raceTime;
             if (idx % 3 == 0) {
                 sprintf(text, str_pct_s_Race,
-                        (char*)race->getLocationName(cFEStateCareerStats::raceLocationTable[idx]));
+                        race->getLocationName(cFEStateCareerStats::raceLocationTable[idx]));
                 raceTime = race->getPlatinumGoal(cFEStateCareerStats::raceLocationTable[idx], 4);
                 textWidget->setAsciiString(text);
             } else {
                 raceTime = race->getPlatinumGoal(cFEStateCareerStats::raceLocationTable[idx], 0);
-                textWidget->setAsciiString((char*)race->getLocationName(cFEStateCareerStats::raceLocationTable[idx]));
+                textWidget->setAsciiString(race->getLocationName(cFEStateCareerStats::raceLocationTable[idx]));
             }
             sprintf(text, "time%d", i);
             textWidget = (cUIText*)self->mpScreen->getObjectByHashName(GetHashValue32(text));
@@ -642,12 +642,12 @@ void cFEStateCareerStats::setupFSPlatinumMedalsList()
             int eventPoints;
             if (idx % 4 == 0) {
                 sprintf(text, str_pct_s_Jam,
-                        (char*)race->getLocationName(cFEStateCareerStats::freestyleLocationTable[idx]));
+                        race->getLocationName(cFEStateCareerStats::freestyleLocationTable[idx]));
                 textWidget->setAsciiString(text);
                 eventPoints = race->getPlatinumGoal(cFEStateCareerStats::freestyleLocationTable[idx], 5);
             } else {
                 textWidget->setAsciiString(
-                        (char*)race->getLocationName(cFEStateCareerStats::freestyleLocationTable[idx]));
+                        race->getLocationName(cFEStateCareerStats::freestyleLocationTable[idx]));
                 eventPoints = race->getPlatinumGoal(cFEStateCareerStats::freestyleLocationTable[idx],
                                                     race->getLocationDefaultGameEvent(
                         cFEStateCareerStats::freestyleLocationTable[idx]));
@@ -741,7 +741,7 @@ void cFEStateCareerStats::setupRidersBest()
         if (value > 0) {
             sprintf(buf, "%d", value);
             self->setTextSafe("ko", buf);
-            sprintf(buf, "[%s]", (char*)race->getLocationName(track));
+            sprintf(buf, "[%s]", race->getLocationName(track));
             self->setTextSafe("ko_event", buf);
         } else {
             self->setTextSafe("ko", "-");
@@ -754,7 +754,7 @@ void cFEStateCareerStats::setupRidersBest()
         if (value > 0) {
             sprintf(buf, str_pct_d_sec, value);
             self->setTextSafe("handplants", buf);
-            sprintf(buf, "[%s]", (char*)race->getLocationName(track));
+            sprintf(buf, "[%s]", race->getLocationName(track));
             self->setTextSafe("handplants_event", buf);
         } else {
             self->setTextSafe("handplants", "-");
@@ -767,7 +767,7 @@ void cFEStateCareerStats::setupRidersBest()
         if (value > 0) {
             sprintf(buf, "%d", value);
             self->setTextSafe("ubers", buf);
-            sprintf(buf, "[%s]", (char*)race->getLocationName(track));
+            sprintf(buf, "[%s]", race->getLocationName(track));
             self->setTextSafe("ubers_event", buf);
         } else {
             self->setTextSafe("ubers", "-");
@@ -780,7 +780,7 @@ void cFEStateCareerStats::setupRidersBest()
         if (value > 0) {
             sprintf(buf, "%d", value);
             self->setTextSafe("superubers", buf);
-            sprintf(buf, "[%s]", (char*)race->getLocationName(track));
+            sprintf(buf, "[%s]", race->getLocationName(track));
             self->setTextSafe("superubers_event", buf);
         } else {
             self->setTextSafe("superubers", "-");
@@ -793,7 +793,7 @@ void cFEStateCareerStats::setupRidersBest()
         if (value > 0) {
             sprintf(buf, "%d", value);
             self->setTextSafe("ubergrinds", buf);
-            sprintf(buf, "[%s]", (char*)race->getLocationName(track));
+            sprintf(buf, "[%s]", race->getLocationName(track));
             self->setTextSafe("ubergrinds_event", buf);
         } else {
             self->setTextSafe("ubergrinds", "-");
@@ -806,7 +806,7 @@ void cFEStateCareerStats::setupRidersBest()
         if (value > 0) {
             sprintf(buf, "%0.1f m.", fptodp((float)value * 0.01f));
             self->setTextSafe("longrail", buf);
-            sprintf(buf, "[%s]", (char*)race->getLocationName(track));
+            sprintf(buf, "[%s]", race->getLocationName(track));
             self->setTextSafe("longrail_event", buf);
         } else {
             self->setTextSafe("longrail", "-");
@@ -819,7 +819,7 @@ void cFEStateCareerStats::setupRidersBest()
         if (value > 0) {
             sprintf(buf, str_pct_d_sec, value);
             self->setTextSafe("airtime", buf);
-            sprintf(buf, "[%s]", (char*)race->getLocationName(track));
+            sprintf(buf, "[%s]", race->getLocationName(track));
             self->setTextSafe("airtime_event", buf);
         } else {
             self->setTextSafe("airtime", "-");

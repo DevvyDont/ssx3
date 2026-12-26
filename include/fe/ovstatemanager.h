@@ -1,6 +1,9 @@
 #ifndef FE_OVSTATEMANAGER_H
 #define FE_OVSTATEMANAGER_H
 
+#include "fe/ovstate.h"
+#include "main/gamestate.h"
+
 // cOVStateManager: the in-game overlay manager - opens the pre-event / results / reward / pause overlays
 // (triggerOverlay / triggerPopup build each cOVState with operator new(size, "cOVStateOverlay")), steps the game
 // flow after an overlay closes (mStatus, read by update once a frame) and keeps the PDA template state.
@@ -36,18 +39,37 @@ enum tOVManagerStatus {
     kOVSTATUS_GOTOMAP = 4           // update: cGame_setState(game, 0xE, 2, 0)
 };
 
-extern int cOVStateManager_mStatus;          // tOVManagerStatus (declared int everywhere)
-extern int cOVStateManager_mMiscData;
-extern void* cOVStateManager_mpPDATemplate;  // cPDATemplate*
+struct cPDATemplate;
 
-// Static methods ([O] On Tour names; all `static` in the class). Retail addresses:
-//   0x0020A8B0 getResultsOverlay(int currentGameEvent, int currentHeat) -> tOVStateEnum
-//   0x0020A8F8 gotoOverlay(eGFState)       0x0020AB50 triggerOverlay(tOVStateEnum)   0x0020BAB8 triggerPopup(tOVStateEnum)
-//   0x0020CA10 cOVStateManager_triggerPauseMenu = [O] triggerPauseMenu() (picks the pause overlay 1..5; called by cGame::update / updateUI)
-//   0x0020CB58 cOVStateManager_replayOverlayActive = [O] replayOverlayActive() ("64replay" state on the stack)
-//   0x0020CBA0 pauseOverlayActive()        0x0020CBE8 allowPauseMenu()               0x0020CC60 triggerFinishOverlay()
-//   0x0020CCF8 gotoNextOverlay()           0x0020CFD0 update()                       0x0020D110 addPDATemplate()
-//   0x0020D190 removePDATemplate()
+// Retail's symbols are C names, so each member has its label.
+class cOVStateManager {
+public:
+    static tOVStateEnum getResultsOverlay(int currentGameEvent, int currentHeat)
+        __asm__("cOVStateManager_getResultsOverlay");
+    static void gotoOverlay(eGFState state) __asm__("cOVStateManager_gotoOverlay");
+    static void triggerOverlay(tOVStateEnum id) __asm__("cOVStateManager_triggerOverlay");
+    static void triggerPopup(tOVStateEnum id) __asm__("cOVStateManager_triggerPopup");
+    static void triggerPauseMenu() __asm__("cOVStateManager_triggerPauseMenu");
+    static bool replayOverlayActive() __asm__("cOVStateManager_replayOverlayActive");
+    static bool pauseOverlayActive() __asm__("cOVStateManager_pauseOverlayActive");
+    static int allowPauseMenu() __asm__("cOVStateManager_allowPauseMenu");
+    static void triggerFinishOverlay() __asm__("cOVStateManager_triggerFinishOverlay");
+    static void gotoNextOverlay() __asm__("cOVStateManager_gotoNextOverlay");
+    static void update() __asm__("cOVStateManager_update");
+    static void addPDATemplate() __asm__("cOVStateManager_addPDATemplate");
+    static void removePDATemplate() __asm__("cOVStateManager_removePDATemplate");
+
+    static tOVManagerStatus mStatus __asm__("cOVStateManager_mStatus");
+    static int mMiscData __asm__("cOVStateManager_mMiscData");      // the option a results or pause menu chose
+    static int mShowPeakPassOverlay __asm__("cOVStateManager_mShowPeakPassOverlay");
+    static int mIsPauseDialog __asm__("cOVStateManager_mIsPauseDialog");
+    static cPDATemplate* mpPDATemplate __asm__("cOVStateManager_mpPDATemplate");
+};
+
+// The same by their symbols, for main/ and pc/.
+extern int cOVStateManager_mStatus;
+extern int cOVStateManager_mMiscData;
+extern void* cOVStateManager_mpPDATemplate;
 extern "C" int cOVStateManager_getResultsOverlay(int currentGameEvent, int currentHeat);
 extern "C" void cOVStateManager_gotoOverlay(int mode);
 extern "C" void cOVStateManager_triggerOverlay(int state);

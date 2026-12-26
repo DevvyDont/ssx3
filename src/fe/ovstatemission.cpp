@@ -36,12 +36,12 @@ INCLUDE_ASM("fe/ovstatemission", onCreateScreen__19cOVState_ENTERLODGE);
 void cOVState_ENTERLODGE::onCreateScreen()
 {
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("98enterlodge"), 0);
+    cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("98enterlodge"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);
     }
-    cOVStateManager_addPDATemplate();
+    cOVStateManager::addPDATemplate();
     cOVState::onCreateScreen();
 }
 #endif
@@ -162,7 +162,7 @@ INCLUDE_ASM("fe/ovstatemission", onCreateScreen__27cOVState_BIGCHALLENGE_START);
 void cOVState_BIGCHALLENGE_START::onCreateScreen()
 {
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("63bc_start"), 0);
+    cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("63bc_start"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);
@@ -272,7 +272,7 @@ INCLUDE_ASM("fe/ovstatemission", onWidgetEvent__27cOVState_BIGCHALLENGE_STARTP8c
  * already runs (cWScriptMan::isLocalMissionActive), else stores the offer's mission id (+0x9C) in cWScriptMan_TheWScriptMan +0x2A0 and queues
  * operation 1 (start, cWScriptMan::startLocalMission); it also sets the audio's mBigChallengeStarting (cSSXAudio::SetBigChallengeStarting). No
  * falls through to Triangle: store the id, queue operation 3 (decline, cWScriptMan::cancelLocalMission).
- * Both set the pending overlay action cOVStateManager_mStatus to 3 (close) and pop the pause-mode stack cPauseState_Stack,
+ * Both set the pending overlay action cOVStateManager::mStatus to 3 (close) and pop the pause-mode stack cPauseState_Stack,
  * restoring the pause mask cPauseState_Flags.
  *
  * @param item  the selected item; ignored when null
@@ -294,7 +294,7 @@ void cOVState_BIGCHALLENGE_START::onWidgetEvent(cUIThing* item, unsigned int msg
                 ((cWScriptMan*)cWScriptMan_TheWScriptMan)->LocalMissionId = mMissionId;
                 ((cWScriptMan*)cWScriptMan_TheWScriptMan)->startLocalMission();
             }
-            cOVStateManager_mStatus = 3;
+            cOVStateManager::mStatus = kOVSTATUS_PURGENORMAL;
             cPauseState_Flags = cPauseState_FlagsTable[cPauseState_Stack[--cPauseState_StackIdx]];
             cAudioInterface::bxAudio()->SetBigChallengeStarting();
             break;
@@ -302,7 +302,7 @@ void cOVState_BIGCHALLENGE_START::onWidgetEvent(cUIThing* item, unsigned int msg
     case cUIState::kONPREV:
         ((cWScriptMan*)cWScriptMan_TheWScriptMan)->LocalMissionId = mMissionId;
         ((cWScriptMan*)cWScriptMan_TheWScriptMan)->cancelLocalMission();
-        cOVStateManager_mStatus = 3;
+        cOVStateManager::mStatus = kOVSTATUS_PURGENORMAL;
         cPauseState_Flags = cPauseState_FlagsTable[cPauseState_Stack[--cPauseState_StackIdx]];
         break;
     }
@@ -325,7 +325,7 @@ void cOVState_BIGCHALLENGE_FAIL::onCreateScreen()
     cUIScreen* screen;
     mHashName = GetHashValue32("90bc_fail");
     engine = mpEngine;
-    screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("90bc_fail"), 0);
+    screen = engine->addScreenByHashName(this, GetHashValue32("90bc_fail"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);
@@ -409,7 +409,7 @@ struct cUIScreen;
  * Ignored for a null @p item. kONNEXT (select) on "yes_b" (misc data 0) puts the mission id (+0x9C) into
  * cWScriptMan_TheWScriptMan + 0x2A0, restarts it (cWScriptMan::restartLocalMission), pops this state from mpEngine's
  * state stack (cUIStateStack::pop), pops the pause-mode stack (cPauseState_Stack / cPauseState_StackIdx) into cPauseState_Flags and calls
- * cSSXAudio::SetBigChallengeStarting on the audio object. On "info" (misc data 2) it opens overlay 29 (cOVStateManager_triggerOverlay) and
+ * cSSXAudio::SetBigChallengeStarting on the audio object. On "info" (misc data 2) it opens overlay 29 (cOVStateManager::triggerOverlay) and
  * stays. kONPREV (back) first plays mpScreen's "TransitionOut_b" frame when it has one. kONPREV, and kONNEXT on any
  * other widget, then cancel the challenge (cWScriptMan::cancelLocalMission), pop the state and restore
  * cPauseState_Flags the same way. Other events do nothing.
@@ -436,7 +436,7 @@ void cOVState_BIGCHALLENGE_FAIL::onWidgetEvent(cUIThing* item, unsigned int msg)
             return;
         }
         if (choice == 2) {
-            cOVStateManager_triggerOverlay(29);
+            cOVStateManager::triggerOverlay(kOVSTATE_BIGCHALLENGE_START);
             return;
         }
         break;

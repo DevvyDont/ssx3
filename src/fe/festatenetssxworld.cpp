@@ -91,7 +91,7 @@ INCLUDE_ASM("fe/festatenetssxworld", onCreateScreen__19cFEStateNetSSXWorld);
 void cFEStateNetSSXWorld::onCreateScreen()
 {
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("234SSXWorld"), 0);
+    cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("234SSXWorld"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);

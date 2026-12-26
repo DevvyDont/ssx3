@@ -88,12 +88,12 @@ void cOVTemplate_PauseMenu::onCreateScreen()
     char name[2];
     self->mHashName = GetHashValue32("cOVTemplate_PauseMenu");
     cUIEngine* engine = self->mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(self, GetHashValue32("31paus_freeride"), 0);
+    cUIScreen* screen = engine->addScreenByHashName(self, GetHashValue32("31paus_freeride"), 0);
     self->mpPauseScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);
     }
-    cOVStateManager_addPDATemplate();
+    cOVStateManager::addPDATemplate();
     self->cOVState::onCreateScreen();
     // PC: an imported track's pause menu has no Transport or Map (pc/tracks)
     PC_HOOK(track_pause_menu, self->mPauseMenuOptions, &self->mPauseMenuNumOptions);
@@ -300,7 +300,7 @@ void cOVTemplate_PauseMenu::onUpdate()
     int frame = mpPauseScreen->getFrameByLabel(GetHashValue32("trans_out"));
     mpPauseScreen->playFrame(frame, 1);
     mScreenExiting = 1;
-    cOVStateManager_removePDATemplate();
+    cOVStateManager::removePDATemplate();
     mpEngine->mStateStack.pop(1);
     cPauseState_Flags = cPauseState_FlagsTable[cPauseState_Stack[--cPauseState_StackIdx]];
 }
@@ -400,17 +400,17 @@ void cOVTemplate_PauseMenu::onWidgetEvent(cUIThing* pWidget, unsigned int event)
         switch (pWidget->mMiscData) {
         case 1:
             stopReplay_PMWE();
-            cOVStateManager_removePDATemplate();
+            cOVStateManager::removePDATemplate();
             mpEngine->mStateStack.pop(1);
             cPauseState_Flags = cPauseState_FlagsTable[cPauseState_Stack[--cPauseState_StackIdx]];
             cAudioInterface::bxAudio()->ResumeAudio();
             break;
         case 2:
-            cOVStateManager_mIsPauseDialog = 1;
-            cOVStateManager_triggerOverlay(23);
+            cOVStateManager::mIsPauseDialog = 1;
+            cOVStateManager::triggerOverlay(kOVSTATE_RESTART);
             break;
         case 3:
-            cOVStateManager_triggerOverlay(7);
+            cOVStateManager::triggerOverlay(kOVSTATE_PAUSE_OPTIONS);
             break;
         case 4: {
             cUIEngine* owner = SSXApp->Game->UI;
@@ -423,36 +423,36 @@ void cOVTemplate_PauseMenu::onWidgetEvent(cUIThing* pWidget, unsigned int event)
         case 13:
             if (PC_HOOK_HANDLED(pause_quit, pWidget->mMiscData)) // PC: online, leave as a drop (pc/net/pause.cpp)
                 break;
-            cOVStateManager_triggerOverlay(0x18);
+            cOVStateManager::triggerOverlay(kOVSTATE_QUIT);
             break;
         case 6:
-            cOVStateManager_triggerOverlay(0x1C);
+            cOVStateManager::triggerOverlay(kOVSTATE_GIVEUP);
             break;
         case 7:
-            cOVStateManager_triggerOverlay(25);
+            cOVStateManager::triggerOverlay(kOVSTATE_RESTARTCHALLENGE);
             break;
         case 8:
-            cOVStateManager_triggerOverlay(26);
+            cOVStateManager::triggerOverlay(kOVSTATE_QUITCHALLENGE);
             break;
         case 9:
-            cOVStateManager_triggerOverlay(27);
+            cOVStateManager::triggerOverlay(kOVSTATE_QUITCOMPETITION);
             break;
         case 10:
-            cOVStateManager_triggerOverlay(0x20);
+            cOVStateManager::triggerOverlay(kOVSTATE_MAP);
             break;
         case 11:
             cUITemplate_MAP::mMapStyle = 2;
-            cOVStateManager_triggerOverlay(33);
+            cOVStateManager::triggerOverlay(kOVSTATE_TRANSPORT);
             break;
         case 12:
-            cOVStateManager_triggerOverlay(34);
+            cOVStateManager::triggerOverlay(kOVSTATE_MESSAGECENTER);
             break;
         }
         break;
     }
     case cUIState::kONPREV:
         stopReplay_PMWE();
-        cOVStateManager_removePDATemplate();
+        cOVStateManager::removePDATemplate();
         cPauseState_Flags = cPauseState_FlagsTable[cPauseState_Stack[--cPauseState_StackIdx]];
         mpEngine->mStateStack.pop(1);
         cAudioInterface::bxAudio()->ResumeAudio();
@@ -550,7 +550,7 @@ INCLUDE_ASM("fe/ovstatepause", onCreateScreen__22cOVState_PAUSE_COMPETE);
  * Sets +0xBC (On Tour mPauseMenuNumOptions) to 6, copies that many option ids from gPauseCompeteMenu into the array at +0x9C
  * (On Tour mPauseMenuOptions), sets the menu type +0x110 (On Tour mPauseMenuType) to 1 and calls
  * cOVTemplate_PauseMenu::onCreateScreen. It is the onCreateScreen slot (+0x24) of cOVState_PAUSE_COMPETE_vtbl, the vtable
- * cOVStateManager_triggerOverlay gives overlay 1 (the career (game path 0) event pause that cOVStateManager_triggerPauseMenu opens).
+ * cOVStateManager::triggerOverlay gives overlay 1 (the career (game path 0) event pause that cOVStateManager::triggerPauseMenu opens).
  */
 void cOVState_PAUSE_COMPETE::onCreateScreen()
 {
@@ -574,7 +574,7 @@ INCLUDE_ASM("fe/ovstatepause", onCreateScreen__22cOVState_PAUSE_BIGCHAL);
  * Sets +0xBC (On Tour mPauseMenuNumOptions) to 6, copies that many option ids from gPauseBigChallengeMenu into the array at +0x9C
  * (On Tour mPauseMenuOptions), sets the menu type +0x110 (On Tour mPauseMenuType) to 2 and calls
  * cOVTemplate_PauseMenu::onCreateScreen. It is the onCreateScreen slot (+0x24) of cOVState_PAUSE_BIGCHAL_vtbl, the vtable
- * cOVStateManager_triggerOverlay gives overlay 2 (the local-mission pause that cOVStateManager_triggerPauseMenu opens).
+ * cOVStateManager::triggerOverlay gives overlay 2 (the local-mission pause that cOVStateManager::triggerPauseMenu opens).
  */
 void cOVState_PAUSE_BIGCHAL::onCreateScreen()
 {
@@ -598,7 +598,7 @@ INCLUDE_ASM("fe/ovstatepause", onCreateScreen__23cOVState_PAUSE_FREERIDE);
  * Sets +0xBC (On Tour mPauseMenuNumOptions) to 7, copies that many option ids from gPauseFreerideMenu into the array at +0x9C
  * (On Tour mPauseMenuOptions), sets the menu type +0x110 (On Tour mPauseMenuType) to 3 and calls
  * cOVTemplate_PauseMenu::onCreateScreen. It is the onCreateScreen slot (+0x24) of cOVState_PAUSE_FREERIDE_vtbl, the vtable
- * cOVStateManager_triggerOverlay gives overlay 3 (the freeride (cGameMode 4) pause that cOVStateManager_triggerPauseMenu opens).
+ * cOVStateManager::triggerOverlay gives overlay 3 (the freeride (cGameMode 4) pause that cOVStateManager::triggerPauseMenu opens).
  */
 void cOVState_PAUSE_FREERIDE::onCreateScreen()
 {
@@ -622,7 +622,7 @@ INCLUDE_ASM("fe/ovstatepause", onCreateScreen__20cOVState_PAUSE_SPOKE);
  * Sets +0xBC (On Tour mPauseMenuNumOptions) to 5, copies that many option ids from gPauseSpokeMenu into the array at +0x9C
  * (On Tour mPauseMenuOptions), sets the menu type +0x110 (On Tour mPauseMenuType) to 4 and calls
  * cOVTemplate_PauseMenu::onCreateScreen. It is the onCreateScreen slot (+0x24) of cOVState_PAUSE_SPOKE_vtbl, the vtable
- * cOVStateManager_triggerOverlay gives overlay 4 (the game-state-11 pause that cOVStateManager_triggerPauseMenu opens).
+ * cOVStateManager::triggerOverlay gives overlay 4 (the game-state-11 pause that cOVStateManager::triggerPauseMenu opens).
  */
 void cOVState_PAUSE_SPOKE::onCreateScreen()
 {
@@ -646,7 +646,7 @@ INCLUDE_ASM("fe/ovstatepause", onCreateScreen__24cOVState_PAUSE_QUICKPLAY);
  * Sets +0xBC (On Tour mPauseMenuNumOptions) to 5, copies that many option ids from gQuickPlayMenu into the array at +0x9C
  * (On Tour mPauseMenuOptions), sets the menu type +0x110 (On Tour mPauseMenuType) to 5 and calls
  * cOVTemplate_PauseMenu::onCreateScreen. It is the onCreateScreen slot (+0x24) of cOVState_PAUSE_QUICKPLAY_vtbl, the vtable
- * cOVStateManager_triggerOverlay gives overlay 5 (the fallback pause that cOVStateManager_triggerPauseMenu opens).
+ * cOVStateManager::triggerOverlay gives overlay 5 (the fallback pause that cOVStateManager::triggerPauseMenu opens).
  */
 void cOVState_PAUSE_QUICKPLAY::onCreateScreen()
 {
@@ -783,7 +783,7 @@ void cOVState_PAUSE_OPTIONS::onCreateScreen()
 {
     unsigned char sel;
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("37beoptions"), 0);
+    cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("37beoptions"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);
@@ -1195,7 +1195,7 @@ extern "C" void setContinueOptionVisible__27cOVState_PAUSE_ONLINE_ERRORi(cOVStat
 void cOVState_PAUSE_ONLINE_ERROR::onCreateScreen()
 {
     cUIEngine* eng = mpEngine;
-    cUIScreen* scr = (cUIScreen*)eng->addScreenByHashName(this, GetHashValue32("265InGameError"), 0);
+    cUIScreen* scr = eng->addScreenByHashName(this, GetHashValue32("265InGameError"), 0);
     mpScreen = scr;
     if (scr != 0) {
         scr->playFrame(0, 0);

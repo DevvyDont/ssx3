@@ -51,10 +51,8 @@ extern "C" void* playFrame__9cUIScreenUsi(void* self, unsigned short frame, int 
 
 inline void* operator new[](unsigned int, void* p) { return p; }
 
-extern "C" void cOVStateManager_triggerOverlay(int type);
 extern void* cWScriptMan_TheWScriptMan;
 extern "C" void cGame_exit(void* game, int a);
-extern "C" void cOVStateManager_addPDATemplate(void);
 #endif
 
 //100%
@@ -119,8 +117,8 @@ int cOVTemplate_Simple::onWidgetMenu(cUIMenu* menu, unsigned int event, unsigned
 INCLUDE_ASM("fe/ovtemplatedialog", cOVTemplate_Simple_onWidgetEvent);
 #ifdef SKIP_ASM
 /**
- * Simple overlay's widget handler: selecting a widget (kONNEXT) sets cOVStateManager_mStatus to kOVSTATUS_GOTONEXT, so
- * the next cOVStateManager_update moves on to the next overlay.
+ * Simple overlay's widget handler: selecting a widget (kONNEXT) sets cOVStateManager::mStatus to kOVSTATUS_GOTONEXT, so
+ * the next cOVStateManager::update moves on to the next overlay.
  *
  * It fills the onWidgetEvent slot (+0x9C) of cOVTemplate_Simple_vtbl and of the overlay vtables built on it (cOVState_MULTI_PREEVENT_vtbl, cOVState_FREESTYLE_PREEVENT_vtbl,
  * cOVState_HEAT_PREEVENT_vtbl).
@@ -131,7 +129,7 @@ INCLUDE_ASM("fe/ovtemplatedialog", cOVTemplate_Simple_onWidgetEvent);
 void cOVTemplate_Simple::onWidgetEvent(cUIThing* widget, unsigned int key)
 {
     if (widget != 0 && key == cUIState::kONNEXT) {
-        cOVStateManager_mStatus = kOVSTATUS_GOTONEXT;
+        cOVStateManager::mStatus = kOVSTATUS_GOTONEXT;
     }
 }
 #endif
@@ -151,7 +149,7 @@ INCLUDE_ASM("fe/ovtemplatedialog", onCreateScreen__18cOVTemplate_Dialog);
 void cOVTemplate_Dialog::onCreateScreen()
 {
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("87yndialog"), 0);
+    cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("87yndialog"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);
@@ -202,7 +200,7 @@ INCLUDE_ASM("fe/ovtemplatedialog", onWidgetCreate__18cOVTemplate_DialogP8cUIThin
 /**
  * Preselects the dialog's "Menu0000" menu when it is created: entry 0 for dialog type 6, entry 1 for every other type.
  *
- * The dialog type is the word at +0x9C, the value cOVStateManager_triggerOverlay stores per dialog overlay (0-6; On
+ * The dialog type is the word at +0x9C, the value cOVStateManager::triggerOverlay stores per dialog overlay (0-6; On
  * Tour mDialogType). It fills the onWidgetCreate slot (+0x94) of the dialog vtables (cOVState_SAVEPROMPT_vtbl ... cOVTemplate_Dialog_vtbl) whose
  * onCreateScreen and onWidgetEvent are cOVTemplate_Dialog::onCreateScreen and cOVTemplate_Dialog::onWidgetEvent.
  *
@@ -268,7 +266,7 @@ static inline void Play_20D5A8(char* self)
 
 static inline void Pop_20D5A8()
 {
-    cOVStateManager_mStatus = 3;
+    cOVStateManager::mStatus = kOVSTATUS_PURGENORMAL;
     cPauseState_Flags = cPauseState_FlagsTable[cPauseState_Stack[--cPauseState_StackIdx]];
 }
 
@@ -305,11 +303,11 @@ void cOVTemplate_Dialog::onWidgetEvent(cUIThing* w, unsigned int ev)
             case 0: {
                 int kind = cBENewRaceInterface_newRace.cGameEvent;
                 if (kind >= kGAMEEVENT_TIME_PEAK1 && kind <= kGAMEEVENT_POINTS_PEAK3) {
-                    if (cOVStateManager_mIsPauseDialog) {
+                    if (cOVStateManager::mIsPauseDialog) {
                         Pop_20D5A8();
                     } else {
                         SSXApp->Game->Replay->stopAutoReplay();
-                        cOVStateManager_mStatus = 3;
+                        cOVStateManager::mStatus = kOVSTATUS_PURGENORMAL;
                     }
                     int location = kLOCATION_ABC1;
                     if (kind == kGAMEEVENT_TIME_PEAK2 || kind == kGAMEEVENT_POINTS_PEAK2) {
@@ -328,14 +326,14 @@ void cOVTemplate_Dialog::onWidgetEvent(cUIThing* w, unsigned int ev)
                     iface->submit();
                     gm->initGameMode(cBENewRaceInterface_newRace.cGameEvent);
                     cGame_exit(SSXApp->Game, 1);
-                } else if (cOVStateManager_mIsPauseDialog) {
+                } else if (cOVStateManager::mIsPauseDialog) {
                     Pop_20D5A8();
                     ((cGame*)Game_D5A8())->restart();
                 } else {
                     SSXApp->Game->Replay->stopAutoReplay();
                     cGameModeMan_restorePreviousHeat(SSXApp->GameModeMan);
                     SSXApp->Game->setState(13, 0, 1);
-                    cOVStateManager_mStatus = 3;
+                    cOVStateManager::mStatus = kOVSTATUS_PURGENORMAL;
                 }
                 break;
             }
@@ -360,8 +358,8 @@ void cOVTemplate_Dialog::onWidgetEvent(cUIThing* w, unsigned int ev)
                     st->mAttrState = (st->mAttrState & ~0x3F00) | 0x100;
                     ui->mStateStack.pushSpecial(st, false, false);
                 } else {
-                    cOVStateManager_triggerOverlay(38);
-                    cOVStateManager_addPDATemplate();
+                    cOVStateManager::triggerOverlay(kOVSTATE_SAVEPROMPT);
+                    cOVStateManager::addPDATemplate();
                 }
                 // The dead `goto chk` (folded only at combine) keeps `any = 0` from
                 // being propagated by gcse, so the zero flag and its test survive
@@ -370,7 +368,7 @@ void cOVTemplate_Dialog::onWidgetEvent(cUIThing* w, unsigned int ev)
                 break;
             }
             case 2:
-                cOVStateManager_triggerOverlay(29);
+                cOVStateManager::triggerOverlay(kOVSTATE_BIGCHALLENGE_START);
                 break;
             case 3:
                 Pop_20D5A8();
@@ -378,7 +376,7 @@ void cOVTemplate_Dialog::onWidgetEvent(cUIThing* w, unsigned int ev)
                 break;
             case 4: {
                 SSXApp->Game->Replay->stopAutoReplay();
-                cOVStateManager_mStatus = 3;
+                cOVStateManager::mStatus = kOVSTATUS_PURGENORMAL;
                 cBENewRaceInterface* iface = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
                 cBEMissionInterface* missionIface = (cBEMissionInterface*)cBE::getBE()->getInterface(10);
                 cBE::setState(0);
@@ -440,7 +438,7 @@ struct cUIScreen;
  * After cOVState::onUpdate, when cGameComm_mGameComm exists and its mPauseTimeout or mOverlayTimeout is 0: plays the
  * "TransitionOut" label of mpScreen (cUIScreen::getFrameByLabel, cUIScreen::playFrame) when it exists, and pops one
  * state from mpEngine's state stack (cUIStateStack::pop, On Tour cUIStateStack::pop). It is the onUpdate slot (+0x64)
- * of cOVState_QUIT_vtbl, the dialog type 1 overlay (cOVStateManager_triggerOverlay type 0x18).
+ * of cOVState_QUIT_vtbl, the dialog type 1 overlay (cOVStateManager::triggerOverlay type 0x18).
  */
 void cOVState_QUIT::onUpdate()
 {

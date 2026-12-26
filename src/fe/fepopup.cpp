@@ -301,7 +301,7 @@ INCLUDE_ASM("fe/fepopup", onCreateScreen__12cScreenPopup);
 #ifdef SKIP_ASM
 void cScreenPopup::onCreateScreen()
 {
-    cUIScreen* screen = (cUIScreen*)getEngine()->addScreenByHashName(this, GetHashValue32("popup"), 0);
+    cUIScreen* screen = getEngine()->addScreenByHashName(this, GetHashValue32("popup"), 0);
     mpScreen = screen;
     if (screen != 0) {
         mbShowing = 1;
@@ -2213,7 +2213,7 @@ INCLUDE_ASM("fe/fepopup", onCreateScreen__16cUIStateBuyPopup);
 #ifdef SKIP_ASM
 void cUIStateBuyPopup::onCreateScreen()
 {
-    cUIScreen* screen = (cUIScreen*)getEngine()->addScreenByHashName(this, GetHashValue32("139buy_popup"), 0);
+    cUIScreen* screen = getEngine()->addScreenByHashName(this, GetHashValue32("139buy_popup"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);
@@ -2395,7 +2395,7 @@ INCLUDE_ASM("fe/fepopup", onCreateScreen__14cKeyboardPopup);
 #ifdef SKIP_ASM
 void cKeyboardPopup::onCreateScreen()
 {
-    cUIScreen* screen = (cUIScreen*)getEngine()->addScreenByHashName(this, GetHashValue32("Fullkeyboard"), 0);
+    cUIScreen* screen = getEngine()->addScreenByHashName(this, GetHashValue32("Fullkeyboard"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);

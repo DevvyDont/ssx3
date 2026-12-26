@@ -132,7 +132,8 @@ struct cBENewRaceInterface : public cBEInterface {
     void* getLocationShortName();
     void* getLocationBigFile(int i);
     void* getLocationFile(int iLocation) const;
-    void* getLocationName(int iLocation) const;
+    const char* getLocationName() const __asm__("cBENewRaceInterface_getLocationName1");
+    const char* getLocationName(int iLocation) const;
     int getLocationPeak(int location) const;
     int getLocationPeak() const __asm__("cBENewRaceInterface_getLocationPeak1");    // the current one's
     int getLocationType(int iLocation) const;

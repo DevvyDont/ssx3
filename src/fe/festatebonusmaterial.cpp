@@ -48,7 +48,7 @@ INCLUDE_ASM("fe/festatebonusmaterial", onCreateScreen__21cFEStateBonusMaterial);
 void cFEStateBonusMaterial::onCreateScreen()
 {
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("146Bonusmat"), 0);
+    cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("146Bonusmat"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);

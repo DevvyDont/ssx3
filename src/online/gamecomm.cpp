@@ -740,7 +740,7 @@ void cGameComm::updateDisplayError()
             int n = mDisplayError - 1;
             mDisplayError = n;
             if (n <= 0) {
-                cOVStateManager_triggerOverlay(39);
+                cOVStateManager::triggerOverlay(kOVSTATE_PAUSE_ONLINE_ERROR);
                 int idx = cPauseState_StackIdx + 1;
                 cPauseState_Stack[idx] = 13;
                 cPauseState_Flags = cPauseState_FlagsTable[13];
@@ -1626,7 +1626,7 @@ INCLUDE_ASM("online/gamecomm", sendUnplugCmd__9cGameComm);
  * Sends command 2 to the peer and counts it locally (+0x54).
  *
  * Only without an error and while connected. The peer counts these in +0x58 (cGameComm::updateCmdQueue); cGameComm::checkErrors treats 3 or
- * more on either side as cheating (mCheating 3). cOVStateManager_triggerPauseMenu calls it.
+ * more on either side as cheating (mCheating 3). cOVStateManager::triggerPauseMenu calls it.
  *
  */
 void cGameComm::sendUnplugCmd()

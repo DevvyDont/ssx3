@@ -117,13 +117,13 @@ void cOVState_HEAT_STANDINGS::onCreateScreen()
     unsigned short title[0x38];
     unsigned short line[104];
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("42freestyle_standings"), 0);
+    cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("42freestyle_standings"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);
     }
     engine = mpEngine;
-    screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("OV_darkblue"), 0);
+    screen = engine->addScreenByHashName(this, GetHashValue32("OV_darkblue"), 0);
     if (screen != 0) {
         screen->playFrame(0, 0);
     }
@@ -382,8 +382,8 @@ INCLUDE_ASM("fe/ovstateeventresults", onWidgetEvent__23cOVState_HEAT_STANDINGSP8
 /**
  * Passes the chosen option of the freestyle standings overlay to the overlay manager (vtable entry 19, onWidgetEvent).
  *
- * On kONNEXT sets cOVStateManager_mStatus to 1 and cOVStateManager_mMiscData to the widget's option id (mMiscData),
- * which cOVStateManager_gotoNextOverlay then acts on.
+ * On kONNEXT sets cOVStateManager::mStatus to 1 and cOVStateManager::mMiscData to the widget's option id (mMiscData),
+ * which cOVStateManager::gotoNextOverlay then acts on.
  *
  * @param popup  the widget
  * @param event  the widget event
@@ -392,8 +392,8 @@ void cOVState_HEAT_STANDINGS::onWidgetEvent(cUIThing* popup, unsigned int event)
 {
     if (popup != 0 && event == cUIState::kONNEXT) {
         int popupId = popup->mMiscData;
-        cOVStateManager_mStatus = 1;
-        cOVStateManager_mMiscData = popupId;
+        cOVStateManager::mStatus = kOVSTATUS_GOTONEXT;
+        cOVStateManager::mMiscData = popupId;
     }
 }
 #endif
@@ -410,13 +410,13 @@ INCLUDE_ASM("fe/ovstateeventresults", onCreateScreen__24cOVState_FINAL_STANDINGS
 void cOVState_FINAL_STANDINGS::onCreateScreen()
 {
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("43final_standings"), 0);
+    cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("43final_standings"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);
     }
     engine = mpEngine;
-    screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("OV_darkblue"), 0);
+    screen = engine->addScreenByHashName(this, GetHashValue32("OV_darkblue"), 0);
     if (screen != 0) {
         screen->playFrame(0, 0);
     }
@@ -881,7 +881,7 @@ INCLUDE_ASM("fe/ovstateeventresults", onUpdate__24cOVState_FINAL_STANDINGS);
  *
  * Runs cOVState::onUpdate. With a game connection: when incoming chat arrives (cOVState::onUpdate_HandleIncomingChat)
  * hides "helptext" and "helptexts"; every 30 frames while disconnected hides "ChatGroup" and resets "chatText"; when
- * cGameComm's mOverlayTimeout reaches 0 sets it to -1 and chooses option 8 (cOVStateManager_mMiscData 8, mStatus 1).
+ * cGameComm's mOverlayTimeout reaches 0 sets it to -1 and chooses option 8 (cOVStateManager::mMiscData 8, mStatus 1).
  */
 void cOVState_FINAL_STANDINGS::onUpdate()
 {
@@ -911,8 +911,8 @@ void cOVState_FINAL_STANDINGS::onUpdate()
         }
         if (cGameComm_mGameComm->mOverlayTimeout == 0) {
             cGameComm_mGameComm->mOverlayTimeout = -1;
-            cOVStateManager_mMiscData = 8;
-            cOVStateManager_mStatus = 1;
+            cOVStateManager::mMiscData = 8;
+            cOVStateManager::mStatus = kOVSTATUS_GOTONEXT;
         }
     }
 }
@@ -941,7 +941,7 @@ bool cOVState_FINAL_STANDINGS::onInputBegin(cUIInput* input)
     SSXApp->BE->getInterface(7);
     if (cBENetworkInterface_networkOpt.bIsNetworkGame != 0 && cGameComm_mGameComm != 0 && cGameComm_mGameComm->mConnected != 0) {
         if (input->isLShift1() != 0) {
-            cOVStateManager_triggerOverlay(40);
+            cOVStateManager::triggerOverlay(kOVSTATE_PRIVATEMESSAGE);
         }
     }
     return false;
@@ -970,7 +970,7 @@ INCLUDE_ASM("fe/ovstateeventresults", onWidgetEvent__24cOVState_FINAL_STANDINGSP
 /**
  * Passes the chosen option of the final standings overlay to the overlay manager (vtable entry 19, onWidgetEvent).
  *
- * On kONNEXT sets cOVStateManager_mStatus to 1 and cOVStateManager_mMiscData to the widget's option id (mMiscData).
+ * On kONNEXT sets cOVStateManager::mStatus to 1 and cOVStateManager::mMiscData to the widget's option id (mMiscData).
  *
  * @param popup  the widget
  * @param event  the widget event
@@ -979,8 +979,8 @@ void cOVState_FINAL_STANDINGS::onWidgetEvent(cUIThing* popup, unsigned int event
 {
     if (popup != 0 && event == cUIState::kONNEXT) {
         int popupId = popup->mMiscData;
-        cOVStateManager_mStatus = 1;
-        cOVStateManager_mMiscData = popupId;
+        cOVStateManager::mStatus = kOVSTATUS_GOTONEXT;
+        cOVStateManager::mMiscData = popupId;
     }
 }
 #endif
@@ -1005,7 +1005,7 @@ void cOVState_RACE_FINISHOV::onCreateScreen()
 {
     char buf[32];
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("finishov"), 0);
+    cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("finishov"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);
@@ -1213,7 +1213,7 @@ void cOVState_BASSSP_QUAL_FINISHOV::onCreateScreen()
     unsigned short fmt[104];
     unsigned short text[104];
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("finishov"), 0);
+    cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("finishov"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);
@@ -1440,13 +1440,13 @@ struct cUIText;
 void cOVState_PEAKCHAL_RESULTS::onCreateScreen()
 {
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("70peakchal_results"), 0);
+    cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("70peakchal_results"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);
     }
     engine = mpEngine;
-    screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("OV_darkblue"), 0);
+    screen = engine->addScreenByHashName(this, GetHashValue32("OV_darkblue"), 0);
     if (screen != 0) {
         screen->playFrame(0, 0);
     }
@@ -1582,7 +1582,7 @@ INCLUDE_ASM("fe/ovstateeventresults", onWidgetEvent__25cOVState_PEAKCHAL_RESULTS
 /**
  * Passes the chosen option of the peak challenge results overlay to the overlay manager (vtable entry 19).
  *
- * On kONNEXT sets cOVStateManager_mStatus to 1 and cOVStateManager_mMiscData to the widget's option id (mMiscData).
+ * On kONNEXT sets cOVStateManager::mStatus to 1 and cOVStateManager::mMiscData to the widget's option id (mMiscData).
  *
  * @param popup  the widget
  * @param event  the widget event
@@ -1591,8 +1591,8 @@ void cOVState_PEAKCHAL_RESULTS::onWidgetEvent(cUIThing* popup, unsigned int even
 {
     if (popup != 0 && event == cUIState::kONNEXT) {
         int popupId = popup->mMiscData;
-        cOVStateManager_mStatus = 1;
-        cOVStateManager_mMiscData = popupId;
+        cOVStateManager::mStatus = kOVSTATUS_GOTONEXT;
+        cOVStateManager::mMiscData = popupId;
     }
 }
 #endif
@@ -1625,13 +1625,13 @@ INCLUDE_ASM("fe/ovstateeventresults", onCreateScreen__29cOVState_TOURNAMENT_STAN
 void cOVState_TOURNAMENT_STANDINGS::onCreateScreen()
 {
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("109MultiplayerStandings"), 0);
+    cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("109MultiplayerStandings"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);
     }
     engine = mpEngine;
-    screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("OV_darkblue"), 0);
+    screen = engine->addScreenByHashName(this, GetHashValue32("OV_darkblue"), 0);
     if (screen != 0) {
         screen->playFrame(0, 0);
     }
@@ -1658,7 +1658,7 @@ INCLUDE_ASM("fe/ovstateeventresults", onWidgetEvent__29cOVState_TOURNAMENT_STAND
 /**
  * Passes the chosen option of the multiplayer standings overlay to the overlay manager (vtable entry 19).
  *
- * On kONNEXT sets cOVStateManager_mStatus to 1 and cOVStateManager_mMiscData to the widget's option id (mMiscData).
+ * On kONNEXT sets cOVStateManager::mStatus to 1 and cOVStateManager::mMiscData to the widget's option id (mMiscData).
  *
  * @param popup  the widget
  * @param event  the widget event
@@ -1667,8 +1667,8 @@ void cOVState_TOURNAMENT_STANDINGS::onWidgetEvent(cUIThing* popup, unsigned int 
 {
     if (popup != 0 && event == cUIState::kONNEXT) {
         int popupId = popup->mMiscData;
-        cOVStateManager_mStatus = 1;
-        cOVStateManager_mMiscData = popupId;
+        cOVStateManager::mStatus = kOVSTATUS_GOTONEXT;
+        cOVStateManager::mMiscData = popupId;
     }
 }
 #endif

@@ -16,7 +16,7 @@ INCLUDE_ASM("fe/festatetransition", onCreateScreen__18cFEStateBackground);
 void cFEStateBackground::onCreateScreen()
 {
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("snowanim"), 0);
+    cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("snowanim"), 0);
     if (screen != 0) {
         screen->playFrame(0, 0);
     }
@@ -33,9 +33,9 @@ void cFEStateTransition::onCreateScreen()
 {
     cUIEngine* engine = mpEngine;
     cUIEngine* engine2;
-    mpSnow = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("transition"), 0);
+    mpSnow = engine->addScreenByHashName(this, GetHashValue32("transition"), 0);
     engine2 = mpEngine;
-    mpWhite = (cUIScreen*)engine2->addScreenByHashName(this, GetHashValue32("whitefade"), 0);
+    mpWhite = engine2->addScreenByHashName(this, GetHashValue32("whitefade"), 0);
 }
 #endif
 

@@ -86,12 +86,12 @@ void cOVState_HEAT_PREEVENT::onCreateScreen()
     unsigned short line[104];
     char riderName[0xD0];
     cUIEngine* eng = mpEngine;
-    cUIScreen* scr = (cUIScreen*)eng->addScreenByHashName(this, GetHashValue32("40race_pre"), 0);
+    cUIScreen* scr = eng->addScreenByHashName(this, GetHashValue32("40race_pre"), 0);
     mpScreen = scr;
     if (scr != 0)
         scr->playFrame(0, 0);
     eng = mpEngine;
-    scr = (cUIScreen*)eng->addScreenByHashName(this, GetHashValue32("OV_darkblue"), 0);
+    scr = eng->addScreenByHashName(this, GetHashValue32("OV_darkblue"), 0);
     if (scr != 0)
         scr->playFrame(0, 0);
     onCreateScreen__18cOVTemplate_Simple(this);
@@ -226,7 +226,7 @@ INCLUDE_ASM("fe/ovstatepreevent", onUpdate__22cOVState_HEAT_PREEVENT);
  * Updates the race pre-event overlay and closes it when the online overlay timeout runs out.
  *
  * Runs cOVState::onUpdate; when cGameComm_mGameComm exists and its mOverlayTimeout has counted down to 0, sets it to -1
- * and cOVStateManager_mStatus to 1 (go to the next overlay).
+ * and cOVStateManager::mStatus to 1 (go to the next overlay).
  */
 void cOVState_HEAT_PREEVENT::onUpdate()
 {
@@ -234,7 +234,7 @@ void cOVState_HEAT_PREEVENT::onUpdate()
     cGameComm* gameComm = cGameComm_mGameComm;
     if (gameComm != 0 && gameComm->mOverlayTimeout == 0) {
         gameComm->mOverlayTimeout = -1;
-        cOVStateManager_mStatus = 1;
+        cOVStateManager::mStatus = kOVSTATUS_GOTONEXT;
     }
 }
 #endif
@@ -303,12 +303,12 @@ void cOVState_FREESTYLE_PREEVENT::onCreateScreen()
     unsigned short line[104];
     cOVState* overlay = (cOVState*)this;
     cUIEngine* eng = overlay->mpEngine;
-    cUIScreen* scr = (cUIScreen*)eng->addScreenByHashName(this, GetHashValue32("41freestyle_pre"), 0);
+    cUIScreen* scr = eng->addScreenByHashName(this, GetHashValue32("41freestyle_pre"), 0);
     overlay->mpScreen = scr;
     if (scr != 0)
         scr->playFrame(0, 0);
     eng = overlay->mpEngine;
-    scr = (cUIScreen*)eng->addScreenByHashName(this, GetHashValue32("OV_darkblue"), 0);
+    scr = eng->addScreenByHashName(this, GetHashValue32("OV_darkblue"), 0);
     if (scr != 0)
         scr->playFrame(0, 0);
     onCreateScreen__18cOVTemplate_Simple(this);
@@ -564,12 +564,12 @@ void cOVState_MULTI_PREEVENT::onCreateScreen()
     char num[0x20];
     cOVState* overlay = (cOVState*)this;
     cUIEngine* eng = overlay->mpEngine;
-    cUIScreen* scr = (cUIScreen*)eng->addScreenByHashName(this, GetHashValue32("50multifs_pre"), 0);
+    cUIScreen* scr = eng->addScreenByHashName(this, GetHashValue32("50multifs_pre"), 0);
     overlay->mpScreen = scr;
     if (scr != 0)
         scr->playFrame(0, 0);
     eng = overlay->mpEngine;
-    scr = (cUIScreen*)eng->addScreenByHashName(this, GetHashValue32("OV_darkblue"), 0);
+    scr = eng->addScreenByHashName(this, GetHashValue32("OV_darkblue"), 0);
     if (scr != 0)
         scr->playFrame(0, 0);
     cOVState::onCreateScreen();
@@ -758,7 +758,7 @@ INCLUDE_ASM("fe/ovstatepreevent", onUpdate__23cOVState_MULTI_PREEVENT);
  * Updates the two-player pre-event overlay and closes it when the online overlay timeout runs out.
  *
  * Runs cOVState::onUpdate; when cGameComm_mGameComm exists and its mOverlayTimeout has counted down to 0, sets it to -1
- * and cOVStateManager_mStatus to 1 (go to the next overlay).
+ * and cOVStateManager::mStatus to 1 (go to the next overlay).
  */
 void cOVState_MULTI_PREEVENT::onUpdate()
 {
@@ -766,7 +766,7 @@ void cOVState_MULTI_PREEVENT::onUpdate()
     cGameComm* gameComm = cGameComm_mGameComm;
     if (gameComm != 0 && gameComm->mOverlayTimeout == 0) {
         gameComm->mOverlayTimeout = -1;
-        cOVStateManager_mStatus = 1;
+        cOVStateManager::mStatus = kOVSTATUS_GOTONEXT;
     }
 }
 #endif
@@ -819,13 +819,13 @@ INCLUDE_ASM("fe/ovstatepreevent", onCreateScreen__27cOVState_CHALLENGE_PREEVENT)
 void cOVState_CHALLENGE_PREEVENT::onCreateScreen()
 {
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("68rival_pre"), 0);
+    cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("68rival_pre"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);
     }
     engine = mpEngine;
-    screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("OV_darkblue"), 0);
+    screen = engine->addScreenByHashName(this, GetHashValue32("OV_darkblue"), 0);
     if (screen != 0) {
         screen->playFrame(0, 0);
     }
@@ -1034,7 +1034,7 @@ INCLUDE_ASM("fe/ovstatepreevent", onWidgetEvent__27cOVState_CHALLENGE_PREEVENTP8
 /**
  * Starts the rival challenge when the pre-event overlay's button is selected.
  *
- * On kONNEXT (select) with a widget: sets cOVStateManager_mStatus to 3 (close the overlay), sets mOverlayDone of
+ * On kONNEXT (select) with a widget: sets cOVStateManager::mStatus to 3 (close the overlay), sets mOverlayDone of
  * the current game state (SSXApp->Game->mCurrentState) to 1 as the overlay manager does to let the game state continue,
  * calls cSSXAudio::StartEventWithNoStartGate on the sound system (cAudioInterface::bxAudio()) and pops the top state of
  * the engine's state stack (cUIStateStack::pop(&mpEngine->mStateStack, 1)).
@@ -1045,7 +1045,7 @@ INCLUDE_ASM("fe/ovstatepreevent", onWidgetEvent__27cOVState_CHALLENGE_PREEVENTP8
 void cOVState_CHALLENGE_PREEVENT::onWidgetEvent(cUIThing* widget, unsigned int event)
 {
     if (widget != 0 && event == cUIState::kONNEXT) {
-        cOVStateManager_mStatus = 3;
+        cOVStateManager::mStatus = kOVSTATUS_PURGENORMAL;
         (((SSXApp)->Game)->mCurrentState)->mOverlayDone = 1;
         cAudioInterface::bxAudio()->StartEventWithNoStartGate();
         mpEngine->mStateStack.pop(1);

@@ -117,7 +117,7 @@ INCLUDE_ASM("fe/festatenetquickplaypopup", onCreateScreen__25cFEStateNetQuickPla
 void cFEStateNetQuickPlayPopup::onCreateScreen()
 {
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("233QuickPlayPopup"), 0);
+    cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("233QuickPlayPopup"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);

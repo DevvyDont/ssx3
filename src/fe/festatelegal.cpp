@@ -41,7 +41,7 @@ INCLUDE_ASM("fe/festatelegal", onCreateScreen__13cFEStateLegal);
 void cFEStateLegal::onCreateScreen()
 {
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("122bAutosave"), 0);
+    cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("122bAutosave"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);

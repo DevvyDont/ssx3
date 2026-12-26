@@ -143,7 +143,7 @@ extern "C" void setChallengeName(cUIText* text, int peakNum, int trophyType, int
     } else if (event == kGAMEEVENT_POINTS_PEAK3) {
         text->setUnicodeStringByID(GetHashValue32("kT_EventAllPeakJam"));
     } else {
-        text->setAsciiString((const char*)race->getLocationName(location));
+        text->setAsciiString(race->getLocationName(location));
     }
 }
 #endif
@@ -310,7 +310,7 @@ INCLUDE_ASM("fe/festaterewards", onCreateScreen__25cFEStateRewardGalleryBase);
 #ifdef SKIP_ASM
 void cFEStateRewardGalleryBase::onCreateScreen()
 {
-    cUIScreen* screen = (cUIScreen*)getEngine()->addScreenByHashName(this, GetHashValue32("129 rewardgallery"), 0);
+    cUIScreen* screen = getEngine()->addScreenByHashName(this, GetHashValue32("129 rewardgallery"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);
@@ -1485,7 +1485,7 @@ INCLUDE_ASM("fe/festaterewards", onCreateScreen__21cFEStatePreviewReward);
 #ifdef SKIP_ASM
 void cFEStatePreviewReward::onCreateScreen()
 {
-    cUIScreen* screen = (cUIScreen*)getEngine()->addScreenByHashName(this, GetHashValue32("130rewardposter"), 0);
+    cUIScreen* screen = getEngine()->addScreenByHashName(this, GetHashValue32("130rewardposter"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);
@@ -1908,7 +1908,7 @@ INCLUDE_ASM("fe/festaterewards", onCreateScreen__20cFEStateMountainRoom);
 #ifdef SKIP_ASM
 void cFEStateMountainRoom::onCreateScreen()
 {
-    cUIScreen* screen = (cUIScreen*)getEngine()->addScreenByHashName(this, GetHashValue32("125mountainroom"), 0);
+    cUIScreen* screen = getEngine()->addScreenByHashName(this, GetHashValue32("125mountainroom"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);
@@ -2323,7 +2323,7 @@ INCLUDE_ASM("fe/festaterewards", onCreateScreen__16cFEStatePeakRoom);
 #ifdef SKIP_ASM
 void cFEStatePeakRoom::onCreateScreen()
 {
-    cUIScreen* screen = (cUIScreen*)getEngine()->addScreenByHashName(this, GetHashValue32("126peakroom"), 0);
+    cUIScreen* screen = getEngine()->addScreenByHashName(this, GetHashValue32("126peakroom"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);
@@ -2584,7 +2584,7 @@ INCLUDE_ASM("fe/festaterewards", onCreateScreen__18cFEStateTrophyRoom);
 #ifdef SKIP_ASM
 void cFEStateTrophyRoom::onCreateScreen()
 {
-    cUIScreen* screen = (cUIScreen*)getEngine()->addScreenByHashName(this, GetHashValue32("127trophyroom"), 0);
+    cUIScreen* screen = getEngine()->addScreenByHashName(this, GetHashValue32("127trophyroom"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);
@@ -2842,7 +2842,7 @@ INCLUDE_ASM("fe/festaterewards", onCreateScreen__19cFEStateRewardsRoom);
 #ifdef SKIP_ASM
 void cFEStateRewardsRoom::onCreateScreen()
 {
-    cUIScreen* screen = (cUIScreen*)getEngine()->addScreenByHashName(this, GetHashValue32("128rewardsroom"), 0);
+    cUIScreen* screen = getEngine()->addScreenByHashName(this, GetHashValue32("128rewardsroom"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);

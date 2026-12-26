@@ -63,7 +63,7 @@ INCLUDE_ASM("fe/festatelodgeriderdetail", onCreateScreen__24cFEStateLodgeRiderDe
 void cFEStateLodgeRiderDetail::onCreateScreen()
 {
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("155rider_details_conquer"), 0);
+    cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("155rider_details_conquer"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);

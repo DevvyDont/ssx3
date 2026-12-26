@@ -158,7 +158,7 @@ extern char str_slideroutline1[];
 void cFEStateChatRoom::onCreateScreen()
 {
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32(str_235chat_room), 0);
+    cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32(str_235chat_room), 0);
     mpScreen = screen;
     if (screen == 0) {
         return;

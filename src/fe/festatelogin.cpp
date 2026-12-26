@@ -119,7 +119,7 @@ INCLUDE_ASM("fe/festatelogin", onCreateScreen__13cFEStateLogin);
 void cFEStateLogin::onCreateScreen()
 {
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("201login_type"), 0);
+    cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("201login_type"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);

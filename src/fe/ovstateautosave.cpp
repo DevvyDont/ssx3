@@ -56,7 +56,7 @@ INCLUDE_ASM("fe/ovstateautosave", onCreateScreen__17cOVState_AUTOSAVE);
 void cOVState_AUTOSAVE::onCreateScreen()
 {
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("122Autosave"), 0);
+    cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("122Autosave"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);

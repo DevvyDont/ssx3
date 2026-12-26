@@ -1991,7 +1991,7 @@ extern "C" void updateScrollArrows__22cOVState_MESSAGECENTER(cOVState_MESSAGECEN
 void cOVState_MESSAGECENTER::onCreateScreen()
 {
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("112messagecenter"), 0);
+    cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("112messagecenter"), 0);
     mpMessageScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);
@@ -2003,7 +2003,7 @@ void cOVState_MESSAGECENTER::onCreateScreen()
     }
     if (mode == 1) {
     add:
-        cOVStateManager_addPDATemplate();
+        cOVStateManager::addPDATemplate();
     }
     mScrollOffset = 0;
     int n = getMessageCount_noarg();
@@ -2032,11 +2032,11 @@ void cOVState_MESSAGECENTER::onDestroyScreen()
     int openMode = miMiscData;
     if (openMode == 1) {
         setMessageFlag(7, 0);
-        cOVStateManager_removePDATemplate();
+        cOVStateManager::removePDATemplate();
         cPauseState_Flags = cPauseState_FlagsTable[cPauseState_Stack[--cPauseState_StackIdx]];
     } else if (openMode == 0) {
         setMessageFlag(7, 1);
-        cOVStateManager_removePDATemplate();
+        cOVStateManager::removePDATemplate();
         cPauseState_Flags = cPauseState_FlagsTable[cPauseState_Stack[--cPauseState_StackIdx]];
     }
     cOVState::onDestroyScreen();
@@ -2814,7 +2814,7 @@ INCLUDE_ASM("fe/messagecenter", onCreateScreen__18cOVState_ViewPopup);
 void cOVState_ViewPopup::onCreateScreen()
 {
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("113ViewMessage"), 0);
+    cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("113ViewMessage"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);

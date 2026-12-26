@@ -98,7 +98,7 @@ INCLUDE_ASM("fe/festatenetcreateroompopup", onCreateScreen__26cFEStateNetCreateR
 void cFEStateNetCreateRoomPopup::onCreateScreen()
 {
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("232CreateRoomPopup"), 0);
+    cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("232CreateRoomPopup"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen = (cUIScreen*)screen->playFrame(0, 0);

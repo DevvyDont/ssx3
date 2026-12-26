@@ -15,7 +15,7 @@ INCLUDE_ASM("fe/ovstaterewardslist", onCreateScreen__19cOVStateRewardsList);
 void cOVStateRewardsList::onCreateScreen()
 {
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("rewardslist"), 0);
+    cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("rewardslist"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);

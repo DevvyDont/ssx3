@@ -45,7 +45,7 @@ INCLUDE_ASM("fe/ovstateprivatemessage", onCreateScreen__23cOVState_PRIVATEMESSAG
 void cOVState_PRIVATEMESSAGE::onCreateScreen()
 {
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("282ReadPrivateMessage"), 0);
+    cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("282ReadPrivateMessage"), 0);
     mpScreen = screen;
     if (screen == 0)
         return;

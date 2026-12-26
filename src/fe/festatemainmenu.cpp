@@ -74,7 +74,7 @@ extern "C" void MEM_fill(void* p, int v, int n);
 void cFEStateMainMenu::onCreateScreen()
 {
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("07main_men"), 0);
+    cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("07main_men"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);

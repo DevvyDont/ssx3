@@ -4002,7 +4002,7 @@ void cFEPopupOptionReset::onCreateScreen()
 {
     int hashName = GetHashValue32("111resetopts");
     mHashName = hashName;
-    cUIScreen* screen = (cUIScreen*)mpEngine->addScreenByHashName(this, hashName, 0);
+    cUIScreen* screen = mpEngine->addScreenByHashName(this, hashName, 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);
@@ -4141,7 +4141,7 @@ void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("setUnicodeStri
 void cFEPopupVideoCalibration::onCreateScreen()
 {
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("156thx"), 0);
+    cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("156thx"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);
@@ -4252,7 +4252,7 @@ static inline int optB5_EE10(sOptions_EE10 o)
 void cFEPopupScreenPos::onCreateScreen()
 {
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("24screen_position"), 0);
+    cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("24screen_position"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);
@@ -6057,7 +6057,7 @@ void cFEPopupSelectMultiplayerMode::onCreateScreen()
 {
     int hash = GetHashValue32("86multiplayermode");
     mHashName = hash;
-    cUIScreen* screen = (cUIScreen*)mpEngine->addScreenByHashName(this, hash, 0);
+    cUIScreen* screen = mpEngine->addScreenByHashName(this, hash, 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);

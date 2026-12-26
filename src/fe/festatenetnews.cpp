@@ -110,7 +110,7 @@ INCLUDE_ASM("fe/festatenetnews", onCreateScreen__15cFEStateNetNews);
 void cFEStateNetNews::onCreateScreen()
 {
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("252News"), 0);
+    cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("252News"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);

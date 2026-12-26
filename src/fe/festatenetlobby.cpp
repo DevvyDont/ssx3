@@ -120,7 +120,7 @@ INCLUDE_ASM("fe/festatenetlobby", onCreateScreen__17cFEStateLobbyMenu);
 void cFEStateLobbyMenu::onCreateScreen()
 {
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("231lobby_menu"), 0);
+    cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("231lobby_menu"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);

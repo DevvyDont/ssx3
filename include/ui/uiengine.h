@@ -61,7 +61,7 @@ struct cUIEngine {
     // Methods bound to their retail symbols by asm labels.
 
     int loadFile(const char* pszFilename);   // [O] pszFilename (bool in On Tour)
-    void* addScreenByHashName(cUIState* owner, unsigned int hash, void* screen)
+    cUIScreen* addScreenByHashName(cUIState* pState, unsigned int hashname, cUIScreen* pScreen)
         __asm__("cUIEngine_addScreenByHashName");
     void render2D();
     void render3D();

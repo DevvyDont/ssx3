@@ -55,7 +55,7 @@ static inline unsigned short* Loc1F7958(char* name)
  *
  * "track_xxx" names the event as the rewards overlay does. Race modes (cGameMode 0 / 5) show time, top5record
  * and helptext01, other modes points, top5scores and helptext02; ngca, xba and ps2x are shown, and both help
- * texts hidden while cOVStateManager_mMiscData is set. Rows 1-5 get name0N / with0N / time0N from the score interface (8),
+ * texts hidden while cOVStateManager::mMiscData is set. Rows 1-5 get name0N / with0N / time0N from the score interface (8),
  * the time formatted by formatMinutesSeconds or the points as "%d". Plays UI event 0xE.
  * getPeakChallengeEventName gets the event kind (retail's call finds it already in $a0).
  */
@@ -68,13 +68,13 @@ void cOVState_TOPTIMES::onCreateScreen()
     int full;
     mIsNextScreenPending = 0;
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("61toptimes"), 0);
+    cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("61toptimes"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);
     }
     engine = mpEngine;
-    screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("OV_darkblue"), 0);
+    screen = engine->addScreenByHashName(this, GetHashValue32("OV_darkblue"), 0);
     if (screen != 0) {
         screen->playFrame(0, 0);
     }
@@ -135,7 +135,7 @@ void cOVState_TOPTIMES::onCreateScreen()
     showObjSafe("ngca");
     showObjSafe("xba");
     showObjSafe("ps2x");
-    if (cOVStateManager_mMiscData != 0) {
+    if (cOVStateManager::mMiscData != 0) {
         hideObjSafe("helptext01");
         hideObjSafe("helptext02");
     }
@@ -172,7 +172,7 @@ static inline int isHashTOPTIMES(int id, char* s)
 /**
  * Sets up the top-times buttons: Continue (choice 0) or Return, and Save Records (choice 1).
  *
- * "continue" reads kT_CMNContinue, or kT_OVRCMNReturn while cOVStateManager_mMiscData is set; "saverecords" gets miscData 1.
+ * "continue" reads kT_CMNContinue, or kT_OVRCMNReturn while cOVStateManager::mMiscData is set; "saverecords" gets miscData 1.
  *
  * @param pWidget  the widget being created
  */
@@ -181,7 +181,7 @@ void cOVState_TOPTIMES::onWidgetCreate(cUIThing* pWidget)
     cUIText* w = (cUIText*)pWidget;
     int id = w->mHashName;
     if (isHashTOPTIMES(id, "continue")) {
-        if (cOVStateManager_mMiscData == 0) {
+        if (cOVStateManager::mMiscData == 0) {
             w->setUnicodeStringByID(GetHashValue32("kT_CMNContinue"));
         } else {
             w->setUnicodeStringByID(GetHashValue32("kT_OVRCMNReturn"));
@@ -283,8 +283,8 @@ INCLUDE_ASM("fe/ovstatetoptimes", handleNext__17cOVState_TOPTIMESP8cUIThing);
 /**
  * Acts on the button chosen on the top-times panel: continue, or save the records.
  *
- * Only acts once (+0xA0 still 0). The chosen item's index (@p pWidget +0x18) 0 sets +0xA0 and cOVStateManager_mStatus
- * to kOVSTATUS_GOTONEXT (continue); 1 sets +0xA0 and opens kOVSTATE_SAVEOPTIONS with cOVStateManager_triggerOverlay()
+ * Only acts once (+0xA0 still 0). The chosen item's index (@p pWidget +0x18) 0 sets +0xA0 and cOVStateManager::mStatus
+ * to kOVSTATUS_GOTONEXT (continue); 1 sets +0xA0 and opens kOVSTATE_SAVEOPTIONS with cOVStateManager::triggerOverlay()
  * (save). It is virtual slot 26, called by cOVState_TOPTIMES::onWidgetEvent() on Cross.
  *
  * @param pWidget  the chosen item (On Tour: cUIThing *pWidget)
@@ -296,11 +296,11 @@ void cOVState_TOPTIMES::handleNext(cUIThing* pWidget)
         switch (choice) {
         case 0:
             mIsNextScreenPending = 1;
-            cOVStateManager_mStatus = kOVSTATUS_GOTONEXT;
+            cOVStateManager::mStatus = kOVSTATUS_GOTONEXT;
             break;
         case 1:
             mIsNextScreenPending = choice;
-            cOVStateManager_triggerOverlay(kOVSTATE_SAVEOPTIONS);
+            cOVStateManager::triggerOverlay(kOVSTATE_SAVEOPTIONS);
             break;
         }
     }

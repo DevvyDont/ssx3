@@ -66,7 +66,7 @@ extern "C" void setupCharPics__16cFEStateRiderBio(cFEStateRiderBio* self);
 void cFEStateRiderBio::onCreateScreen()
 {
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("14rid_prof"), 0);
+    cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("14rid_prof"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);

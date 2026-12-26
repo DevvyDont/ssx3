@@ -83,7 +83,7 @@ INCLUDE_ASM("fe/festatecharselect", onCreateScreen__18cFEStateCharSelect);
 void cFEStateCharSelect::onCreateScreen()
 {
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("08sel_char"), 0);
+    cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("08sel_char"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);
@@ -685,7 +685,7 @@ INCLUDE_ASM("fe/festatecharselect", onCreateScreen__23cFEStateCheatCharSelect);
 void cFEStateCheatCharSelect::onCreateScreen()
 {
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("131cheat_char"), 0);
+    cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("131cheat_char"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);

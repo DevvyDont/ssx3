@@ -116,7 +116,7 @@ INCLUDE_ASM("fe/festatenetaccount", onCreateScreen__21cFEUseExistingAccount);
 void cFEUseExistingAccount::onCreateScreen()
 {
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("204use_existing_account"), 0);
+    cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("204use_existing_account"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);
@@ -780,7 +780,7 @@ INCLUDE_ASM("fe/festatenetaccount", onCreateScreen__21cFEStateSelectPersona);
 void cFEStateSelectPersona::onCreateScreen()
 {
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("220select_persona"), 0);
+    cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("220select_persona"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);

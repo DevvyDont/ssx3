@@ -131,7 +131,7 @@ extern "C" void fillResultRows__13cFEStateStats(cFEStateStats* self);
 void cFEStateStats::onCreateScreen()
 {
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("249Stats"), 0);
+    cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("249Stats"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);
@@ -926,7 +926,7 @@ void cFEStateStats::fillCourseList()
     for (i = 0; i < 29; i++) {
         sStatsCourseEntry courseEntry = cFEStateStats_courseTable[i];
         if (courseEntry.miEvent == key && courseEntry.miMode == miMode) {
-            cUIListBox_addEntryByAsciiString(box, (const char*)iface->getLocationName(courseEntry.miLocation),
+            cUIListBox_addEntryByAsciiString(box, iface->getLocationName(courseEntry.miLocation),
                                              courseEntry.miRankSlot);
             if (!found) {
                 first = courseEntry;

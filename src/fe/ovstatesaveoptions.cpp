@@ -51,8 +51,8 @@ INCLUDE_ASM("fe/ovstatesaveoptions", __20cOVState_SAVEOPTIONSP9cUIEngine12tOVSta
  * Constructs the save-records memory-card overlay.
  *
  * Runs the 4-argument cFEMemCard constructor cFEMemCard::cFEMemCard with iType 2 (settings), installs this class's vtable
- * cOVState_SAVEOPTIONS_vtbl and clears +0x22C (mIsHidden in On Tour). The overlay factory (cOVStateManager_triggerOverlay,
- * cOVStateManager_triggerPopup) builds it in 628 bytes for overlay type 19.
+ * cOVState_SAVEOPTIONS_vtbl and clears +0x22C (mIsHidden in On Tour). The overlay factory (cOVStateManager::triggerOverlay,
+ * cOVStateManager::triggerPopup) builds it in 628 bytes for overlay type 19.
  *
  * @param engine  the UI engine (On Tour pEngine)
  * @param ovStateId  the overlay id, 19 (On Tour tOVStateEnum eOVState)

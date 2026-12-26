@@ -86,7 +86,7 @@ extern "C" void updateBank__17cFEStateBuyAttrib(cFEStateBuyAttrib* self);
 void cFEStateBuyAttrib::onCreateScreen()
 {
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("33buyattribs"), 0);
+    cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("33buyattribs"), 0);
     mpAttribScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);

@@ -143,29 +143,29 @@ struct sUIScrTbl { unsigned int count; sUIScrEnt ents[1]; };
 /**
  * Creates a screen from the loaded UI file's screen with the given name hash and adds it to a state.
  *
- * A new cUIScreen is allocated unless @p screen supplies one; the state gets the screen and then its widgets
+ * A new cUIScreen is allocated unless @p pScreen supplies one; the state gets the screen and then its widgets
  * are
  * created. A hash missing from the file is not checked for.
  *
- * @param owner  the state that owns the screen (On Tour cUIState* pState)
- * @param hash  the screen's name hash (On Tour hashname)
- * @param screen  an existing screen object to fill, or 0 to allocate one
+ * @param pState  the state that owns the screen
+ * @param hashname  the screen's name hash
+ * @param pScreen  an existing screen object to fill, or 0 to allocate one
  * @return the screen
  */
-void* cUIEngine::addScreenByHashName(cUIState* owner, unsigned int hash, void* screen)
+cUIScreen* cUIEngine::addScreenByHashName(cUIState* pState, unsigned int hashname, cUIScreen* pScreen)
 {
     char* bank = mpData;
     sUIScrTbl* tbl = (sUIScrTbl*)(bank + *(int*)(bank + 0xC));
     sUIScrEnt* found = 0;
     sUIScrEnt* screenOffset = tbl->ents;
     for (unsigned int i = 0; i < tbl->count; i++, screenOffset++) {
-        if (screenOffset->hash == hash) {
+        if (screenOffset->hash == hashname) {
             found = screenOffset;
             break;
         }
     }
     char* data = (char*)tbl + found->offset;
-    if (screen == 0) {
+    if (pScreen == 0) {
 #if RETAIL_VTABLES
         sUIScreenD4* newScreen = new ("UIScreen", 0x100, 0) sUIScreenD4;
         newScreen->prev = newScreen;
@@ -181,16 +181,16 @@ void* cUIEngine::addScreenByHashName(cUIState* owner, unsigned int hash, void* s
         cUIThing_cUIThing_3(newScreen->mRootGroup, 0, 0);
         newScreen->rootGroupVtbl = cUIGroup_vtbl_view;
         cList_cList(newScreen->rootGroupList);
-        newScreen->mpState = ((void*)owner);
-        screen = newScreen;
+        newScreen->mpState = pState;
+        pScreen = (cUIScreen*)newScreen;
 #else
-        screen = new ("UIScreen", 0x100, 0) cUIScreen(owner);
+        pScreen = new ("UIScreen", 0x100, 0) cUIScreen(pState);
 #endif /* RETAIL_VTABLES */
     }
-    ((cUIScreen*)screen)->setData((tUIScreenHeader*)data);
-    owner->addScreen((cUIScreen*)screen);
-    ((cUIScreen*)screen)->createAllObjects();
-    return screen;
+    pScreen->setData((tUIScreenHeader*)data);
+    pState->addScreen(pScreen);
+    pScreen->createAllObjects();
+    return pScreen;
 }
 #endif
 

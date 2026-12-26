@@ -131,7 +131,7 @@ void cFEStateCreateStep1::onCreateScreen()
         mpAccount = (tLobbyAccount*)(&LobbyMan_mLobbyMan->mAccount);
     }
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("210create_step1"), 0);
+    cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("210create_step1"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);
@@ -1195,7 +1195,7 @@ void cFEStateCreateStep2::onCreateScreen()
     mbScreenReady = 0;
     mpAccount = (tLobbyAccount*)(&LobbyMan_mLobbyMan->mNewAccount);
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName((this), GetHashValue32("211create_step2"), 0);
+    cUIScreen* screen = engine->addScreenByHashName((this), GetHashValue32("211create_step2"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);
@@ -2207,7 +2207,7 @@ void cFEStateCreateDuplicate::onCreateScreen()
 {
     mpAccount = (tLobbyAccount*)(&LobbyMan_mLobbyMan->mNewAccount);
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("212create_duplicate"), 0);
+    cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("212create_duplicate"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);

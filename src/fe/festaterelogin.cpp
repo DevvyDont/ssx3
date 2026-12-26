@@ -56,7 +56,7 @@ INCLUDE_ASM("fe/festaterelogin", onCreateScreen__15cFEStateRelogin);
 void cFEStateRelogin::onCreateScreen()
 {
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("248lobby_reconnect"), 0);
+    cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("248lobby_reconnect"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);

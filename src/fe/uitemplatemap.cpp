@@ -78,7 +78,7 @@ void cUITemplate_MAP::onCreateScreen(cUIScreen* screen, cUIState* pState)
     if (mMapStyle == kMAPSTYLE_BE_SELECTPEAKEVENT
         || mMapStyle == kMAPSTYLE_TRANSPORT
         || mMapStyle == kMAPSTYLE_EOE_TRANSPORT)
-        cOVStateManager_addPDATemplate();
+        cOVStateManager::addPDATemplate();
     if (mMapStyle != kMAPSTYLE_FE_SELECTPEAKEVENT
         || mMapFEStart == kMAPFESTARTPOINT_PEAK)
         mMapState = kMAPSTATE_SELECTPEAK;
@@ -184,7 +184,7 @@ void cUITemplate_MAP::onDestroyScreen()
     if (mMapStyle == kMAPSTYLE_BE_SELECTPEAKEVENT
         || mMapStyle == kMAPSTYLE_TRANSPORT
         || mMapStyle == kMAPSTYLE_EOE_TRANSPORT) {
-        cOVStateManager_removePDATemplate();
+        cOVStateManager::removePDATemplate();
     }
     cAudioInterface::bxAudio()->LeaveMapScreen(0);
 }
@@ -341,14 +341,14 @@ void cUITemplate_MAP::setupMenus()
                     setWidgetUnHiliteColor(pText, mbLocationUnlocked[peak][event][loc]);
                 if (hasEvent(mapLocation.location)) {
                     if (mapLocation.useLocationAsLabel == true) {
-                        pText->setAsciiString((const char*)pNewRaceInt->getLocationName(mapLocation.location));
+                        pText->setAsciiString(pNewRaceInt->getLocationName(mapLocation.location));
                     } else if (strcmp(mapLocation.labelName, "")) {
                         pText->setAsciiString(mapLocation.labelName);
                     } else if (mapLocation.gameEvent == kGAMEEVENT_RIVALTIME) {
                         unsigned short text[200];
                         unsigned short format[24];
                         strcpy3(format, "%S");
-                        sprintf1(text, format, (const char*)pNewRaceInt->getLocationName(mapLocation.location));
+                        sprintf1(text, format, pNewRaceInt->getLocationName(mapLocation.location));
                         pText->setUnicodeString(text);
                     } else {
                         pText->setUnicodeString(getPeakChallengeEventName(mapLocation.gameEvent));
@@ -1268,13 +1268,13 @@ void cUITemplate_MAP::setupPeakGoals()
             unsigned short medalText[50];
             tMapLocation mapLocation = kPeakRaceLocations[mPeak][k];
             if (mapLocation.useLocationAsLabel) {
-                sprintf2(eventName, (const char*)pNewRaceInt->getLocationName(mapLocation.location));
+                sprintf2(eventName, pNewRaceInt->getLocationName(mapLocation.location));
             } else if (strcmp(mapLocation.labelName, "")) {
                 strcpy3(eventName, mapLocation.labelName);
             } else if (mapLocation.gameEvent == kGAMEEVENT_RIVALTIME) {
                 unsigned short format[20];
                 strcpy3(format, "%S %s");
-                sprintf1(eventName, format, (const char*)pNewRaceInt->getLocationName(mapLocation.location),
+                sprintf1(eventName, format, pNewRaceInt->getLocationName(mapLocation.location),
                          SSXApp->FELocale->getStringByHash(GetHashValue32("kT_cmnRaceCaps")));
             } else {
                 strcpy1(eventName, getPeakChallengeEventName(mapLocation.gameEvent));
@@ -1321,13 +1321,13 @@ void cUITemplate_MAP::setupPeakGoals()
             unsigned short medalText[50];
             tMapLocation mapLocation = kPeakFreestyleLocations[mPeak][k];
             if (mapLocation.useLocationAsLabel) {
-                sprintf2(eventName, (const char*)pNewRaceInt->getLocationName(mapLocation.location));
+                sprintf2(eventName, pNewRaceInt->getLocationName(mapLocation.location));
             } else if (strcmp(mapLocation.labelName, "")) {
                 strcpy3(eventName, mapLocation.labelName);
             } else if (mapLocation.gameEvent == kGAMEEVENT_RIVALPOINTS) {
                 unsigned short format[20];
                 strcpy3(format, str_pct_S_Jam_b);
-                sprintf1(eventName, format, (const char*)pNewRaceInt->getLocationName(mapLocation.location));
+                sprintf1(eventName, format, pNewRaceInt->getLocationName(mapLocation.location));
             } else {
                 strcpy1(eventName, getPeakChallengeEventName(mapLocation.gameEvent));
             }
@@ -1816,7 +1816,7 @@ void cUITemplate_MAP::setupLocationInfo()
     }
     }
     cUIText* pText = getText("SE_Run");
-    pText->setAsciiString((const char*)pNewRaceInt->getLocationName(mapLocation.location));
+    pText->setAsciiString(pNewRaceInt->getLocationName(mapLocation.location));
     pText = getText("SE_Event");
     int event = mapLocation.gameEvent;
     if (mapLocation.location >= kLOCATION_HUB_A && mapLocation.location <= kLOCATION_HUB_E) {
@@ -1846,7 +1846,7 @@ void cUITemplate_MAP::setupLocationInfo()
                 unsigned short pre[304];
                 unsigned short line[304];
                 strcpy3(fmt, "%S");
-                sprintf1(part, fmt, (const char*)pNewRaceInt->getLocationName(mapLocation.location));
+                sprintf1(part, fmt, pNewRaceInt->getLocationName(mapLocation.location));
                 strcpy1(pre, SSXApp->getFELocale()->getString("kT_HELPLockCompEvent"));
                 sprintf1(line, pre, part);
                 pHelpText->setUnicodeStringWrap(line);
@@ -1861,7 +1861,7 @@ void cUITemplate_MAP::setupLocationInfo()
                 unsigned short pre[312];
                 unsigned short line[304];
                 strcpy3(fmt, str_pct_S_Jam_b);
-                sprintf1(part, fmt, (const char*)pNewRaceInt->getLocationName(mapLocation.location));
+                sprintf1(part, fmt, pNewRaceInt->getLocationName(mapLocation.location));
                 strcpy1(pre, SSXApp->getFELocale()->getString("kT_HELPLockCompEvent"));
                 sprintf1(line, pre, part);
                 pHelpText->setUnicodeStringWrap(line);

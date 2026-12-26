@@ -83,7 +83,7 @@ void cFEStateTitle::onCreateScreen()
     cUIScreen* screen;
     mNumTicksIdle = 0;
     engine = mpEngine;
-    screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("06title"), 0);
+    screen = engine->addScreenByHashName(this, GetHashValue32("06title"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);

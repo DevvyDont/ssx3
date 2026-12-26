@@ -178,7 +178,7 @@ extern "C" void rescanConfigs__17cFEStateNetConfigi(cFEStateNetConfig* self, int
 void cFEStateNetConfig::onCreateScreen()
 {
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("200net_config"), 0);
+    cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("200net_config"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);
@@ -1527,7 +1527,7 @@ static inline tBEOptionDB GetOptions() { return cBEOptionInterface::mOption; }
 void cFEStateAuthDNAS::onCreateScreen()
 {
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("205AuthenticatingDNAS"), 0);
+    cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("205AuthenticatingDNAS"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);
@@ -1814,7 +1814,7 @@ INCLUDE_ASM("fe/festatenetconfig", onCreateScreen__21cFEStateAuthDNASError);
 void cFEStateAuthDNASError::onCreateScreen()
 {
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("207DNASerror"), 0);
+    cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("207DNASerror"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen = (cUIScreen*)screen->playFrame(0, 0);

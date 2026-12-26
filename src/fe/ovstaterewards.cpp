@@ -70,13 +70,13 @@ extern char str_down[];
 void cOVState_REWARDS::onCreateScreen()
 {
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("62reward_list"), 0);
+    cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("62reward_list"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);
     }
     cUIEngine* engine2 = mpEngine;
-    cUIScreen* bg = (cUIScreen*)engine2->addScreenByHashName(this, GetHashValue32("OV_darkblue"), 0);
+    cUIScreen* bg = engine2->addScreenByHashName(this, GetHashValue32("OV_darkblue"), 0);
     if (bg != 0) {
         bg->playFrame(0, 0);
     }
@@ -123,7 +123,7 @@ extern "C" void clearUserAwards__C18cBERewardInterface(void* iface);
 /**
  * On Cross, clears the player's new-award list and lets the overlay manager move on.
  *
- * Sets the pending overlay action cOVStateManager_mStatus to 1 (cOVStateManager_update then calls cOVStateManager_gotoNextOverlay, which probably
+ * Sets the pending overlay action cOVStateManager::mStatus to 1 (cOVStateManager::update then calls cOVStateManager::gotoNextOverlay, which probably
  * triggers the next end-of-event overlay) and calls cBERewardInterface::clearUserAwards() on the reward
  * interface (0xD).
  *
@@ -134,7 +134,7 @@ void cOVState_REWARDS::onWidgetEvent(cUIThing* pWidget, unsigned int key)
 {
     if (pWidget != 0) {
         if (key == cUIState::kONNEXT) {
-            cOVStateManager_mStatus = 1;
+            cOVStateManager::mStatus = kOVSTATUS_GOTONEXT;
             clearUserAwards__C18cBERewardInterface(((cBE*)cBE_getBE())->getInterface(13));
         }
     }

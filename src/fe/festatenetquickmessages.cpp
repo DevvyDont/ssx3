@@ -99,7 +99,7 @@ INCLUDE_ASM("fe/festatenetquickmessages", onCreateScreen__24cFEStateNetQuickMess
 void cFEStateNetQuickMessages::onCreateScreen()
 {
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("206QuickMessages"), 0);
+    cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("206QuickMessages"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);

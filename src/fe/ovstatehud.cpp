@@ -52,7 +52,7 @@ INCLUDE_ASM("fe/ovstatehud", onCreateScreen__19cOVStateHiScoreList);
 /** Opens the high scores after an event. The help lines that belong to a new record go when there is none. */
 void cOVStateHiScoreList::onCreateScreen()
 {
-    mpScreen = (cUIScreen*)getEngine()->addScreenByHashName(this, GetHashValue32("hiscorelist"), 0);
+    mpScreen = getEngine()->addScreenByHashName(this, GetHashValue32("hiscorelist"), 0);
     if (mpScreen != 0)
         mpScreen->playFrame(0, 0);
     cOVState::onCreateScreen();

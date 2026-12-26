@@ -52,7 +52,7 @@ INCLUDE_ASM("fe/ovstatemap", onCreateScreen__12cOVState_MAP);
 void cOVState_MAP::onCreateScreen()
 {
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("38session"), 0);
+    cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("38session"), 0);
     mpMapScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);
@@ -270,7 +270,7 @@ struct tMapColour : tARGB {
  * Handles the session map's widget events: pick a session, confirm or cancel, and button highlights.
  *
  * kONNEXT with the popup closed opens it for the picked session (misc data into mSelectedSessionPoint). With it open,
- * "No" closes it; "Yes" stores the session in the mission interface's nextSessionID, sets cOVStateManager_mStatus = 3,
+ * "No" closes it; "Yes" stores the session in the mission interface's nextSessionID, sets cOVStateManager::mStatus = kOVSTATUS_PURGENORMAL,
  * pops the pause-mode stack (cPauseState_Stack/cPauseState_StackIdx into cPauseState_Flags), calls cGame_setState(game,
  * 0xF, 0, 0) and closes the overlay (cOVState_MAP::cleanupIndicators, cOVState_MAP::setupScreenExit).
  *
@@ -298,7 +298,7 @@ void cOVState_MAP::onWidgetEvent(cUIThing* pWidget, unsigned int Event)
             iface->nextSessionID = mSelectedSessionPoint;
             cAudioInterface::bxAudio()->RestartMusicAfterMap();
             cGame* game = SSXApp->Game;
-            cOVStateManager_mStatus = 3;
+            cOVStateManager::mStatus = kOVSTATUS_PURGENORMAL;
             cPauseState_Flags = cPauseState_FlagsTable[cPauseState_Stack[--cPauseState_StackIdx]];
             if (!PC_HOOK_HANDLED(ctm_session, mSelectedSessionPoint)) // PC: online career: a command (pc/ctm/world.cpp)
                 game->setState(0xF, 0, 0);

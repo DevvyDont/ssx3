@@ -106,7 +106,7 @@ extern "C" void updateWidget__17cFEStateCharSetup(void* self);
 void cFEStateRiderDetail::onCreateScreen()
 {
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("154rider_details"), 0);
+    cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("154rider_details"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);

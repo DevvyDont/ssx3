@@ -52,13 +52,13 @@ INCLUDE_ASM("fe/festateload", onCreateScreen__19cFEStateEventSelect);
 void cFEStateEventSelect::onCreateScreen()
 {
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("Map"), 0);
+    cUIScreen* screen = engine->addScreenByHashName(this, GetHashValue32("Map"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);
     }
     engine = mpEngine;
-    screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("femap_template"), 0);
+    screen = engine->addScreenByHashName(this, GetHashValue32("femap_template"), 0);
     if (screen != 0) {
         screen->playFrame(0, 0);
     }
