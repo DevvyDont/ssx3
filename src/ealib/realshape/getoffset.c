@@ -1,27 +1,14 @@
 #include "common.h"
 #include "ealib/shape.h"
-#include "ealib/ealib.h"
+
+// Where a pixel of a shape is.
+// Matched in part in candidtheartist's (github.com/candidtheartist/ssx3) fork.
 
 //100%
 INCLUDE_ASM("ealib/realshape/getoffset", SHAPE_getpixeloffset);
 #ifdef SKIP_ASM
-extern int SHAPE_depth_3E40(SHAPEIMAGE *) __asm__("SHAPE_depth");
-
-/**
- * Returns the bit offset of a pixel in a shape's image data at a mip level.
- *
- * Adds up the earlier levels (DXT type 0x60 counts 4x4 blocks of 64 bits), then: palette types 0x20/0x21 with the
- * swizzle flag (0x2000) swap entries 8..23 of each 32 for the PS2 CLUT order and return without the level offset; other
- * swizzled shapes use GetSwizzledPixelOffset; linear ones use y * (row bits rounded to 16) + x * bpp. Quirk: earlier levels are
- * aligned to 16 bits here but to 16 bytes in SHAPE_size1. Nothing in the code or data calls it.
- *
- * @param shp  the shape
- * @param x  pixel column
- * @param y  pixel row
- * @param level  mip level
- * @return the offset in bits from the start of the image data
- */
-int SHAPE_getpixeloffset(SHAPEIMAGE *shp, int x, int y, int level) {
+// A palette's entries 8..15 and 16..23 are swapped when it is swizzled. Only DXT1 is counted by its 4x4 blocks.
+int SHAPE_getpixeloffset(SHAPEIMAGE *shp, int x, int y, int mipmap) {
     int w, height, bpp, off, i, bitOffset, px, py;
 
     px = x;
@@ -29,7 +16,7 @@ int SHAPE_getpixeloffset(SHAPEIMAGE *shp, int x, int y, int level) {
     off = 0;
     w = shp->width;
     height = shp->height;
-    bpp = SHAPE_depth_3E40(shp);
+    bpp = SHAPE_depth((SHAPE *)shp);
     if (bpp == 15) {
         bpp = 16;
     }
@@ -40,7 +27,7 @@ int SHAPE_getpixeloffset(SHAPEIMAGE *shp, int x, int y, int level) {
         w = (w + 3) >> 2;
         height = (height + 3) >> 2;
     }
-    for (i = 0; i < level; i++) {
+    for (i = 0; i < mipmap; i++) {
         off = (off + 15) & ~15;
         off += w * height * bpp;
         if (w >= 2) {
@@ -54,18 +41,18 @@ int SHAPE_getpixeloffset(SHAPEIMAGE *shp, int x, int y, int level) {
         px = x / 4;
         py = y / 4;
     }
-    if ((shp->type == kSHAPE_CLUT16 || shp->type == kSHAPE_CLUT32) && (shp->flags & 0x2000)) {
+    if ((shp->type == kSHAPE_CLUT16 || shp->type == kSHAPE_CLUT32) && (shp->flags & kSHAPE_SWIZZLED)) {
         bitOffset = px;
         if ((unsigned int)((px & 0x1F) - 8) <= 15) {
             bitOffset = px ^ 0x18;
         }
-        if (shp->type == 33) {
+        if (shp->type == kSHAPE_CLUT32) {
             bitOffset <<= 5;
-        } else if (shp->type == 0x20) {
+        } else if (shp->type == kSHAPE_CLUT16) {
             bitOffset <<= 4;
         }
         return bitOffset;
-    } else if (shp->flags & 0x2000) {
+    } else if (shp->flags & kSHAPE_SWIZZLED) {
         bitOffset = GetSwizzledPixelOffset(px, py, w, height, bpp);
     } else {
         bitOffset = py * ((w * bpp + 15) & ~15) + px * bpp;
@@ -77,21 +64,8 @@ int SHAPE_getpixeloffset(SHAPEIMAGE *shp, int x, int y, int level) {
 //100%
 INCLUDE_ASM("ealib/realshape/getoffset", SHAPE_getpixeladr);
 #ifdef SKIP_ASM
-extern int SHAPE_depth_4010(SHAPEIMAGE *img) __asm__("SHAPE_depth");
-
-/**
- * Returns the address of a pixel in a shape's image data at a mip level.
- *
- * The image data starts after the 16-byte header, or at the header's offset word (+0x10) when flag 0x1000 is set. The
- * bit offset is worked out as in SHAPE_getpixeloffset (same quirks) and divided by 8. Called by SHAPE_unpack.
- *
- * @param img  the shape
- * @param x  pixel column
- * @param y  pixel row
- * @param mip  mip level
- * @return the address of the byte holding the pixel
- */
-char *SHAPE_getpixeladr(SHAPEIMAGE *img, int x, int y, int mip) {
+// The same as SHAPE_getpixeloffset, which retail did not call.
+char *SHAPE_getpixeladr(SHAPEIMAGE *img, int x, int y, int mipmap) {
     char *data;
     int w;
     int height;
@@ -103,9 +77,7 @@ char *SHAPE_getpixeladr(SHAPEIMAGE *img, int x, int y, int mip) {
     int pos;
     int ofs;
 
-    // ORIGINAL-PTR: a shape's pixel data sits dataoffset bytes from a referenced header, else right after the
-    // 16-byte header (a shape file blob)
-    if (img->flags & 0x1000) {
+    if (img->flags & kSHAPE_REFERENCED) {
         data = (char *)img + img->dataoffset;
     } else {
         data = (char *)img + 0x10;
@@ -114,7 +86,7 @@ char *SHAPE_getpixeladr(SHAPEIMAGE *img, int x, int y, int mip) {
     height = img->height;
     px = x;
     py = y;
-    bpp = SHAPE_depth_4010(img);
+    bpp = SHAPE_depth((SHAPE *)img);
     if (bpp == 15) {
         bpp = 16;
     }
@@ -126,7 +98,7 @@ char *SHAPE_getpixeladr(SHAPEIMAGE *img, int x, int y, int mip) {
         w = (w + 3) >> 2;
         height = (height + 3) >> 2;
     }
-    for (i = 0; i < mip; i++) {
+    for (i = 0; i < mipmap; i++) {
         off = (off + 15) & ~15;
         off += w * height * bpp;
         if (w >= 2) {
@@ -140,7 +112,7 @@ char *SHAPE_getpixeladr(SHAPEIMAGE *img, int x, int y, int mip) {
         px = x / 4;
         py = y / 4;
     }
-    if ((img->type == kSHAPE_CLUT16 || img->type == kSHAPE_CLUT32) && (img->flags & 0x2000)) {
+    if ((img->type == kSHAPE_CLUT16 || img->type == kSHAPE_CLUT32) && (img->flags & kSHAPE_SWIZZLED)) {
         pos = px;
         if ((unsigned int)((pos & 0x1F) - 8) < 16) {
             pos ^= 0x18;
@@ -152,7 +124,7 @@ char *SHAPE_getpixeladr(SHAPEIMAGE *img, int x, int y, int mip) {
         }
         ofs = pos;
     } else {
-        if (img->flags & 0x2000) {
+        if (img->flags & kSHAPE_SWIZZLED) {
             pos = GetSwizzledPixelOffset(px, py, w, height, bpp);
         } else {
             pos = py * ((w * bpp + 15) & ~15) + px * bpp;
@@ -166,22 +138,9 @@ char *SHAPE_getpixeladr(SHAPEIMAGE *img, int x, int y, int mip) {
 //100%
 INCLUDE_ASM("ealib/realshape/getoffset", GetSwizzledPixelOffset);
 #ifdef SKIP_ASM
-/**
- * Returns the bit offset of a texel in PS2-swizzled image data, by bits per pixel.
- *
- * 4 bpp uses Pixel4Offset, 8 bpp Pixel8Offset, 15/16 bpp Pixel16Offset, 32 bpp Pixel32Offset; other depths give 0.
- * The height is unused. Called by SHAPE_getpixeloffset and SHAPE_getpixeladr.
- *
- * @param texelX  texel column
- * @param texelY  texel row
- * @param width  image width
- * @param height  image height (unused)
- * @param kind  bits per pixel
- * @return the offset in bits
- */
-int GetSwizzledPixelOffset(int texelX, int texelY, int width, int height, int kind) {
+int GetSwizzledPixelOffset(int texelX, int texelY, int width, int height, int bpp) {
     int result = 0;
-    switch (kind) {
+    switch (bpp) {
     case 4:
         result = Pixel4Offset(texelX, texelY, width);
         break;
@@ -205,18 +164,6 @@ int GetSwizzledPixelOffset(int texelX, int texelY, int width, int height, int ki
 //100%
 INCLUDE_ASM("ealib/realshape/getoffset", Pixel4Offset);
 #ifdef SKIP_ASM
-/**
- * Returns the bit offset of a 4-bit texel in PS2-swizzled image data.
- *
- * Rearranges x and y into the swizzled column, row and in-block position (rows of 128 x 128 texel blocks) and returns
- * ((row * width / 2 + column) << 5) plus the low position bits. Called by GetSwizzledPixelOffset.
- *
- * @param x  texel column
- * @param y  texel row
- * @param w  image width
- * @return the offset in bits
- */
-// From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 int Pixel4Offset(int x, int y, int w) {
     int blockRow = (y & 0x70) >> 1;
     int pairSwap = (y & 2) << 1;
@@ -233,19 +180,10 @@ int Pixel4Offset(int x, int y, int w) {
 INCLUDE_ASM("ealib/realshape/getoffset", Pixel8Offset);
 #ifdef SKIP_ASM
 #include "fakematch.h"
-/**
- * Returns the bit offset of an 8-bit texel in PS2-swizzled image data.
- *
- * Same scheme as Pixel4Offset with 8-bit blocks (128 x 64 texels). Called by GetSwizzledPixelOffset.
- *
- * @param x  texel column
- * @param y  texel row
- * @param w  image width
- * @return the offset in bits
- */
-// FAKEMATCH: register pin `register int hx FM_REG("$5") = x >> 7; hx <<= 6;` (fakematch.h) for the swizzle's column term
-// (retail shifts x >> 7 in place in a1 and keeps the quotient's sign bit in a3; unpinned, the allocator also swaps y and y & 2
-// between a3 and a4); plain form 82.27% (honest best, the one-expression `x = (x >> 7) << 6` form, 91.06%).
+// FAKEMATCH: register pin `register int hx FM_REG("$5") = x >> 7; hx <<= 6;` (fakematch.h) for the swizzle's column
+// term (retail shifts x >> 7 in place in a1 and keeps the quotient's sign bit in a3; unpinned, the allocator also
+// swaps y and y & 2 between a3 and a4); plain form 82.27% (honest best, the one-expression `x = (x >> 7) << 6` form,
+// 91.06%).
 // Byte-identical and behaves like the plain form; replace it when an honest spelling matches.
 int Pixel8Offset(int x, int y, int w) {
     int lo = ((x & 0x70) >> 1) + ((x & 7) ^ ((y & 2) << 1) ^ (y & 4));
@@ -264,17 +202,6 @@ int Pixel8Offset(int x, int y, int w) {
 //100%
 INCLUDE_ASM("ealib/realshape/getoffset", Pixel16Offset);
 #ifdef SKIP_ASM
-/**
- * Returns the bit offset of a 16-bit texel in PS2-swizzled image data (Pixel16Offset beside its siblings).
- *
- * Same scheme as Pixel4Offset with 16-bit blocks (64 x 64 texels). The columns past w / 128 blocks are the lower half
- * of the rows (0x20 further down). Called by GetSwizzledPixelOffset.
- *
- * @param x  texel column
- * @param y  texel row
- * @param w  image width
- * @return the offset in bits
- */
 int Pixel16Offset(int x, int y, int w) {
     int lx = (x & 8) << 1;
     int lo = (y & 0x38) + (x & 7);
@@ -300,16 +227,7 @@ int Pixel16Offset(int x, int y, int w) {
 //100%
 INCLUDE_ASM("ealib/realshape/getoffset", Pixel32Offset);
 #ifdef SKIP_ASM
-/**
- * Returns the bit offset of a 32-bit texel: (y * width + x) * 32.
- *
- * 32-bit data is not reordered. Called by GetSwizzledPixelOffset.
- *
- * @param texelX  texel column
- * @param texelY  texel row
- * @param width  image width
- * @return the offset in bits
- */
+// 32-bit data is not reordered.
 int Pixel32Offset(int texelX, int texelY, int width) {
     return ((texelY * width) + texelX) << 5;
 }
@@ -318,21 +236,10 @@ int Pixel32Offset(int texelX, int texelY, int width) {
 //100%
 INCLUDE_ASM("ealib/realshape/getoffset", SHAPE_setmemcallbacks);
 #ifdef SKIP_ASM
-extern int SHAPE_memfree_view[] __asm__("SHAPE_memfree");
-
-/**
- * Sets the SHAPE library's memory callbacks: allocate, aligned allocate and free.
- *
- * Stores them in SHAPE_memalloc, SHAPE_memallocalign and SHAPE_memfree; SHAPE_destroy-like SHAPE_destroy frees through the
- * last. Nothing in the code or data calls it.
- *
- * @param memAlloc  the allocate function
- * @param memAllocAlign  the aligned allocate function
- * @param memFree  the free function
- */
-void SHAPE_setmemcallbacks(int memAlloc, int memAllocAlign, int memFree) {
-    SHAPE_memalloc[0] = memAlloc;
-    SHAPE_memallocalign[0] = memAllocAlign;
-    SHAPE_memfree_view[0] = memFree;
+void SHAPE_setmemcallbacks(void *(*memAlloc)(const char *, int, int),
+                           void *(*memAllocAlign)(const char *, int, int, int, int), void (*memFree)(void *)) {
+    SHAPE_memalloc = memAlloc;
+    SHAPE_memallocalign = memAllocAlign;
+    SHAPE_memfree = memFree;
 }
 #endif

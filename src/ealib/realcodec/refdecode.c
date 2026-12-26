@@ -1,21 +1,13 @@
 #include "common.h"
 #include "ealib/refpack.h"
 
+// Matched in part in peak3project's (github.com/peak3project/ssx3) and candidtheartist's
+// (github.com/candidtheartist/ssx3) forks.
+
 //100%
 INCLUDE_ASM("ealib/realcodec/refdecode", REF_decode);
 #ifdef SKIP_ASM
-/**
- * Decodes RefPack-compressed data (EA's LZ77 variant).
- *
- * Reads the two-byte header (0x8000: 32-bit sizes, 0x100: a compressed-size field to skip), the unpacked length,
- * then executes the literal and back-reference commands until the end code, writing to @p dst.
- *
- * @param dst   where to write the unpacked bytes
- * @param src   the compressed data
- * @param used  when not null, receives the number of compressed bytes read
- * @return the unpacked length, or 0 for a null @p src
- */
-// From peak3project's fork (github.com/peak3project/ssx3).
+// Decodes RefPack-compressed data (EA's LZ77 variant).
 int REF_decode(unsigned char *dst, unsigned char *src, int *used) {
     unsigned char *srcPos = src;
     unsigned char *ref;
@@ -99,18 +91,7 @@ int REF_decode(unsigned char *dst, unsigned char *src, int *used) {
 //100%
 INCLUDE_ASM("ealib/realcodec/refdecode", sizerefpack);
 #ifdef SKIP_ASM
-/**
- * Reads a RefPack stream's unpacked size and, optionally, measures its packed length.
- *
- * The 24-bit big-endian unpacked size follows the 2-byte header (or 5 bytes when bit 0 of the first byte says a packed
- * size is stored). With outlen it walks the commands (2-, 3- and 4-byte copies with their 0..3 literals, literal runs
- * of 4..112 bytes) up to the end command 0xFC..0xFF. Called by SHAPE_size.
- *
- * @param packed  the compressed data, or 0
- * @param outlen  receives the packed length in bytes, or 0 to skip
- * @return the unpacked size, or 0 without data
- */
-// From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
+// Reads a RefPack stream's unpacked size and, optionally, measures its packed length.
 int sizerefpack(unsigned char *packed, int *outlen) {
     unsigned char *cursor;
     int n = 0;

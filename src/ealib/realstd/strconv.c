@@ -3,15 +3,12 @@
 #include "ealib/ustr.h"
 #include "libc.h"
 
+// Matched in part in candidtheartist's (github.com/candidtheartist/ssx3) fork.
+
 //100%
 INCLUDE_ASM("ealib/realstd/strconv", USTR_strcpyA);
 #ifdef SKIP_ASM
-/**
- * Copies a C string to a UCS-2 string, decoding "\xHHHH" escapes (4 lowercase hex digits) into one character each.
- *
- * @param dst  the UCS-2 output
- * @param src  the C string
- */
+// Copies a C string to a UCS-2 string, decoding "\xHHHH" escapes (4 lowercase hex digits) into one character each.
 void USTR_strcpyA(short *dst, char *src) {
     while (*src != 0) {
         int ok = 0;
@@ -48,15 +45,8 @@ out:
 //100%
 INCLUDE_ASM("ealib/realstd/strconv", USTR_strcpyW);
 #ifdef SKIP_ASM
-// From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-
-/**
- * Copies a wide-character string to a narrow one, writing characters above 0xFF (and a literal "\x") as
- * "\x%04x" escapes.
- *
- * @param dst  the narrow output buffer; up to six bytes per input character
- * @param src  the wide-character string
- */
+// Copies a wide-character string to a narrow one, writing characters above 0xFF (and a literal "\x") as "\x%04x"
+// escapes.
 void USTR_strcpyW(char *dst, unsigned short *src) {
     int wideChar;
     while ((wideChar = *src) != 0) {

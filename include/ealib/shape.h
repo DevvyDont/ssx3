@@ -131,8 +131,6 @@ struct SHAPEFILE {
 };
 
 #ifdef __cplusplus
-extern "C" void SHAPE_name(void* file, int i, void* name);    // the name of shape i
-
 // [O] The file's shape @p i.
 inline SHAPE* INLINESHAPE_pointer(void* file, int i)
 {
@@ -150,36 +148,75 @@ CHECK_OFFSET(SHAPEFILE, creator, 0x0C);
 CHECK_OFFSET(SHAPEFILE, tbl, 0x10);
 CHECK_SIZE(SHAPEFILE, 0x18);
 
+// The next block of a shape's chain (its palette, comment, ...); 0: none.
+static __inline__ SHAPE* SHAPE_next(SHAPE* shp)
+{
+    int off = shp->next;
+    return off ? (SHAPE*)((char*)shp + off) : 0;
+}
+
+#define kSHAPE_PACKED 0x80          // SHAPE::type: what follows the header is RefPack's
+#define kSHAPE_REFERENCED 0x1000    // SHAPEIMAGE::flags
+#define kSHAPE_SWIZZLED 0x2000
+#define kSHAPEMETALBIN_USED 0x10    // a metal bin block's height: its data counts
+
 #ifdef __cplusplus
 extern "C" {
 #endif
-extern int SHAPE_memalloc[];
-extern int SHAPE_memallocalign[];
-extern unsigned char shapetypetobpp[128];
-extern void (*SHAPE_memfree[])(char*);
+// The library's memory (SHAPE_setmemcallbacks).
+extern void* (*SHAPE_memalloc)(const char* name, int size, int flags);
+extern void* (*SHAPE_memallocalign)(const char* name, int size, int unused, int align, int flags);
+extern void (*SHAPE_memfree)(void* block);
+void SHAPE_setmemcallbacks(void* (*memAlloc)(const char*, int, int),
+                           void* (*memAllocAlign)(const char*, int, int, int, int),
+                           void (*memFree)(void*));
 
+// A shape file.
+int SHAPE_count(const SHAPEFILE* file);
+SHAPE* SHAPE_pointer(SHAPEFILE* file, unsigned int index);
+char* SHAPE_name(const SHAPEFILE* file, unsigned int index, char* out); // the 4 characters, no end
+SHAPE* SHAPE_locate(SHAPEFILE* file, const char* name);                 // 0: not there
+SHAPE* SHAPE_locatez(SHAPEFILE* file, const char* name);
+
+// A shape. bpc: bits a pixel, or 555, 1555, 8888.
+SHAPE* SHAPE_create(unsigned int w, int height, int bpp, int clutbpp, int mipmaplevels, int memtype, int commentsize,
+                    int metalbinsize);
+void SHAPE_createat(SHAPE* shp, int w, int height, int bpp, int clutbpp, int mipmaplevels, int commentsize,
+                    int metalbinsize);
+int SHAPE_createsize(int w, int height, int bpc, int clutbpp, int mipmaplevels, int commentsize, int metalbinsize);
+int SHAPE_imagesize(int w, int height, int bpc, int mipmaplevels);
+void SHAPE_destroy(SHAPE* shp);
+SHAPE* SHAPE_clone(SHAPE* shp);
+SHAPE* SHAPE_unpack(SHAPE* shp);            // a copy, whether it was packed or not
+int SHAPE_clonesize(SHAPE* shp);
+void SHAPE_cloneat(void* dst, SHAPE* src);
+int SHAPE_size(SHAPE* shp);                 // of this block alone
+int SHAPE_size1(int type, int width, int height, unsigned int mipmaps, int swizzled);
+int SHAPE_depth(const SHAPE* shp);          // bits a pixel
+int SHAPE_depth1(int type);
+char* SHAPE_longname(SHAPE* shp);
+void* SHAPE_getMetalBinData(SHAPE* shp);
+int SHAPE_getpixeloffset(SHAPEIMAGE* shp, int x, int y, int mipmap); // in bits
+char* SHAPE_getpixeladr(SHAPEIMAGE* shp, int x, int y, int mipmap);
+
+extern unsigned char shapetypetobpp[128];
+int SHAPE_type(int bpc);
+int SHAPE_cluttype(int bpp);
+int SHAPE_isclut(int type);
+int SHAPE_bpctobpp(int bpc);
 int GetNumberOfColours(int bpp);
-int GetSwizzledPixelOffset(int texelX, int texelY, int width, int height, int kind);
-int Pixel32Offset(int texelX, int texelY, int width);
+
+// Where a texel is in a PS2 texture, in bits.
+int GetSwizzledPixelOffset(int texelX, int texelY, int width, int height, int bpp);
 int Pixel4Offset(int x, int y, int w);
 int Pixel8Offset(int x, int y, int w);
-int SHAPE_clonesize(unsigned char* shp);
-int SHAPE_createsize(int w, int height, int fmt, int clut, int maxLevel, int extra1, int extra2);
-int SHAPE_imagesize(int w, int height, int fmt, int maxLevel);
-int SHAPE_isclut(int shptype);
-unsigned char SHAPE_depth(unsigned char* shp);
-unsigned char* SHAPE_longname(unsigned char* shp);
-void decodeRGB(char* src, int pitch, char* dst);
-void SHAPE_cloneat(char* dst, char* src);
-void SHAPE_createat(void* tex, int w, int height, int fmt, int clut, int levels, int extra1, int extra2);
-void SHAPE_destroy(struct SHAPE* shp);
-void* SHAPE_create(unsigned int w, int height, int fmt, int clut, int maxLevel, int heap, int extra1, int extra2);
-void* SHAPE_getMetalBinData(int* shape);
+int Pixel16Offset(int x, int y, int w);
+int Pixel32Offset(int texelX, int texelY, int width);
+
+// DXT.
+void undxtpack(void* packed, char* out, int w, int height, int dxttype);
 #ifdef __cplusplus
 }
-#endif
-#ifdef __cplusplus
-extern "C" bool hasAlpha(void* buf, int size, int type);
 #endif
 
 #endif /* EALIB_SHAPE_H */

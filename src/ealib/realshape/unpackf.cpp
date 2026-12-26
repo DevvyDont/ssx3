@@ -1,53 +1,37 @@
 #include "common.h"
 #include "ealib/shape.h"
-#include "ai/player.h"
-#include "ealib/rcmpbase.h"
-#include "ealib/ps2sonycodec.h"
-#include "ealib/filesys.h"
+#include "ealib/refpack.h"
 #include "ealib/mem.h"
+
+// Unpacking a shape: RefPack, DXT.
 
 //100%
 INCLUDE_ASM("ealib/realshape/unpackf", decodeAlpha);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-// Decodes one 4x4 alpha block into the alpha bytes of dst: mode 3 is DXT3 (explicit 4-bit alpha),
-// anything else is DXT5 (two endpoints + 3-bit indices).
-// NOTE: the DXT3 path steps through dst as `unsigned long` (64-bit on the EE), not as 32-bit pixels.
-// PORT: callers declare decodeAlpha with char* parameters; defined under an asm label.
-extern "C" void decodeAlpha_impl(ulong* dst, int stride, unsigned char* src, int mode) __asm__("decodeAlpha");
-/**
- * Decodes the alpha of one DXT block into the alpha bytes of its 4x4 texels.
- *
- * Mode 3 (DXT3) has explicit 4-bit alpha; otherwise (DXT5) two endpoints with 6 interpolated levels, or 4
- * plus 0
- * and 255.
- *
- * @param dst  the block's first output texel (On Tour d)
- * @param stride  bytes per output row (On Tour rowbytes)
- * @param src  the compressed alpha block (On Tour blockbuf)
- * @param mode  the DXT type (On Tour dxttype)
- */
-extern "C" void decodeAlpha_impl(ulong* dst, int stride, unsigned char* src, int mode)
+// The alpha of a block of 4x4 texels: DXT3 has 4 bits a texel, DXT5 two ends and 3 bits a texel. (The DXT3 half steps
+// by
+// 64-bit texels, as the colours do; the DXT5 half by 32-bit ones. The game has no such shapes.)
+extern "C" void decodeAlpha(ulong* out, int rowbytes, unsigned char* block, int dxttype)
 {
-    if (mode == 3) {
+    if (dxttype == 3) {
         for (unsigned int y = 0; y < 4; y++) {
             for (unsigned int x = 0; x < 2; x++) {
-                unsigned char alphas = *src++;
+                unsigned char alphas = *block++;
                 unsigned int lo = alphas & 0xF;
-                *dst = (*dst & 0xFFFFFF) | (int)((lo | (lo << 4)) << 24);
-                dst++;
+                *out = (*out & 0xFFFFFF) | (int)((lo | (lo << 4)) << 24);
+                out++;
                 unsigned int hi = alphas & 0xF0;
-                *dst = (*dst & 0xFFFFFF) | (int)((hi | (hi >> 4)) << 24);
-                dst++;
+                *out = (*out & 0xFFFFFF) | (int)((hi | (hi >> 4)) << 24);
+                out++;
             }
-            // ORIGINAL-PTR: the output is a bitmap whose rows lie stride bytes apart
-            dst = (ulong*)((char*)dst + stride - 0x20);
+            out = (ulong*)((char*)out + rowbytes - 0x20);
         }
         return;
     }
-    unsigned char* curPtr = src;
+    unsigned char* curPtr = block;
     // DXT5 writes the alpha byte of each 32-bit RGBA texel
-    unsigned char* dstAlpha = &((SHAPERGBA*)dst)->a;
+    unsigned char* dstAlpha = &((SHAPERGBA*)out)->a;
     unsigned char alpha0 = *curPtr++;
     unsigned char alpha1 = *curPtr++;
     unsigned char alpha2, alpha3, alpha4, alpha5, alpha6, alpha7;
@@ -85,7 +69,7 @@ extern "C" void decodeAlpha_impl(ulong* dst, int stride, unsigned char* src, int
                 }
                 dstAlpha += 4;
             }
-            dstAlpha += stride - 0x10;
+            dstAlpha += rowbytes - 0x10;
         }
     }
 }
@@ -94,8 +78,7 @@ extern "C" void decodeAlpha_impl(ulong* dst, int stride, unsigned char* src, int
 //100%
 INCLUDE_ASM("ealib/realshape/unpackf", decodeRGB);
 #ifdef SKIP_ASM
-// PORT: 64-bit `ulong` palette entries (`long` is 8 bytes on this compiler).
-static inline unsigned short dxtTo1555_2E78(unsigned short c)
+static inline unsigned short dxtTo1555(unsigned short c)
 {
     if (c != 0) {
         // the alpha bit is a sign-extended short constant (forces the final 16-bit mask)
@@ -118,11 +101,11 @@ static inline unsigned short dxtTo1555_2E78(unsigned short c)
  * @param pitch  bytes per output row (On Tour rowbytes)
  * @param dst  the compressed colour block (On Tour blockbuf)
  */
-// Decode one DXT1 block into 4 rows of 4 64-bit texels.
-extern "C" void decodeRGB(char* src, int pitch, char* dst)
+// The colours of a block of 4x4 texels: two ends, 2 bits a texel. The texels are 16-bit ones, 8 bytes apart.
+extern "C" void decodeRGB(char* out, int rowbytes, char* block)
 {
     ulong pal[4];
-    ulong endpoints = *(ulong*)dst;
+    ulong endpoints = *(ulong*)block;
     ulong color0 = ((endpoints & 0x1F) << 3) | ((endpoints & 0x7E0) << 5) | ((endpoints & 0xF800) << 8);
     ulong color1 = ((endpoints >> 13) & 0xF8) | ((endpoints >> 11) & 0xFC00) | ((endpoints & 0xF8000000) >> 8);
     pal[0] = color0 | 0x40204;
@@ -134,8 +117,10 @@ extern "C" void decodeRGB(char* src, int pitch, char* dst)
         int green1 = color1 & 0xFF00;
         int red0 = color0 & 0xFF;
         int red1 = color1 & 0xFF;
-        pal[2] = ((((blue0 * 5 + blue1 * 3) >> 3) & 0xFF0000) | (((green0 * 5 + green1 * 3) >> 3) & 0xFF00)) | (((red0 * 5 + red1 * 3) >> 3) & 0xFF);
-        pal[3] = (((((blue0 * 3 + blue1 * 5) >> 3) & 0xFF0000) | (((green0 * 3 + green1 * 5) >> 3) & 0xFF00)) | (((red0 * 3 + red1 * 5) >> 3) & 0xFF)) | 0xFF000000UL;
+        pal[2] = ((((blue0 * 5 + blue1 * 3) >> 3) & 0xFF0000) | (((green0 * 5 + green1 * 3) >> 3) & 0xFF00))
+                | (((red0 * 5 + red1 * 3) >> 3) & 0xFF);
+        pal[3] = (((((blue0 * 3 + blue1 * 5) >> 3) & 0xFF0000) | (((green0 * 3 + green1 * 5) >> 3) & 0xFF00))
+                  | (((red0 * 3 + red1 * 5) >> 3) & 0xFF)) | 0xFF000000UL;
     } else {
         int blue0 = color0 & 0xFF0000;
         int blue1 = color1 & 0xFF0000;
@@ -149,35 +134,35 @@ extern "C" void decodeRGB(char* src, int pitch, char* dst)
     pal[0] |= 0xFF000000;
     pal[1] |= 0xFF000000;
     pal[2] |= 0xFF000000;
-    pal[0] = dxtTo1555_2E78(pal[0]);
-    pal[1] = dxtTo1555_2E78(pal[1]);
-    pal[2] = dxtTo1555_2E78(pal[2]);
-    pal[3] = dxtTo1555_2E78(pal[3]);
-    unsigned char* block = (unsigned char*)dst;  // the compressed block: endpoints, then one index byte per row
+    pal[0] = dxtTo1555(pal[0]);
+    pal[1] = dxtTo1555(pal[1]);
+    pal[2] = dxtTo1555(pal[2]);
+    pal[3] = dxtTo1555(pal[3]);
+    unsigned char* bytes = (unsigned char*)block; // the ends, then a byte a row
     unsigned int rowIndices;
-    ulong* texel = (ulong*)src;                  // the current output row's texels
-    rowIndices = block[4];
+    ulong* texel = (ulong*)out;                  // the current output row's texels
+    rowIndices = bytes[4];
     texel[0] = pal[rowIndices & 3];
     texel[1] = pal[(rowIndices >> 2) & 3];
     texel[2] = pal[(rowIndices >> 4) & 3];
     texel[3] = pal[rowIndices >> 6];
-    src += pitch;
-    texel = (ulong*)src;
-    rowIndices = block[5];
+    out += rowbytes;
+    texel = (ulong*)out;
+    rowIndices = bytes[5];
     texel[0] = pal[rowIndices & 3];
     texel[1] = pal[(rowIndices >> 2) & 3];
     texel[2] = pal[(rowIndices >> 4) & 3];
     texel[3] = pal[rowIndices >> 6];
-    src += pitch;
-    texel = (ulong*)src;
-    rowIndices = block[6];
+    out += rowbytes;
+    texel = (ulong*)out;
+    rowIndices = bytes[6];
     texel[0] = pal[rowIndices & 3];
     texel[1] = pal[(rowIndices >> 2) & 3];
     texel[2] = pal[(rowIndices >> 4) & 3];
     texel[3] = pal[rowIndices >> 6];
-    src += pitch;
-    texel = (ulong*)src;
-    rowIndices = block[7];
+    out += rowbytes;
+    texel = (ulong*)out;
+    rowIndices = bytes[7];
     texel[0] = pal[rowIndices & 3];
     texel[1] = pal[(rowIndices >> 2) & 3];
     texel[2] = pal[(rowIndices >> 4) & 3];
@@ -188,20 +173,10 @@ extern "C" void decodeRGB(char* src, int pitch, char* dst)
 //100%
 INCLUDE_ASM("ealib/realshape/unpackf", hasAlpha);
 #ifdef SKIP_ASM
-/**
- * Tells whether DXT-compressed data has any alpha that is not fully opaque.
- *
- * Checks @p size / 16 blocks. Type 3 steps 16 bytes and needs both 64-bit words of each block to equal
- * 0xFFFFFFFF; any other type steps 32 bytes and needs the first 16-bit word to be 0xFFFF.
- *
- * @param buf   the compressed data
- * @param size  number of pixels (blocks are counted as size / 16)
- * @param type  DXT type (On Tour: dxttype)
- * @return true at the first block that fails the test, false when all pass
- */
-extern "C" bool hasAlpha(void* buf, int size, int type)
+// Whether a texel is not opaque; size in texels.
+extern "C" bool hasAlpha(void* buf, int size, int dxttype)
 {
-    if (type == 3) {
+    if (dxttype == 3) {
         ulong* pixel32 = (ulong*)buf;
         int n = size / 16;
         int i;
@@ -233,8 +208,6 @@ extern "C" bool hasAlpha(void* buf, int size, int type)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/realshape/unpackf", undxtpack);
 #ifdef SKIP_ASM
-extern "C" void decodeAlpha(char* src, int pitch, char* dst, int fmt);
-
 /**
  * Decompresses a DXT-compressed image into pixels, one 4x4 block at a time.
  *
@@ -247,41 +220,40 @@ extern "C" void decodeAlpha(char* src, int pitch, char* dst, int fmt);
  * @param height    height in pixels
  * @param fmt  DXT type (On Tour: dxttype)
  */
-// Compress a w x h image into 4x4 blocks.
-extern "C" void undxtpack(void* out, char* src, int w, int height, int fmt)
+extern "C" void undxtpack(void* packed, char* out, int w, int height, int dxttype)
 {
-    char* dst = (char*)out;
+    char* block = (char*)packed;
     int x, y;
     int n = w * height;
-    if (fmt == 3 || fmt == 5) {
-        if (hasAlpha(dst, n, fmt)) {
+    if (dxttype == 3 || dxttype == 5) {
+        if (hasAlpha(block, n, dxttype)) {
             for (y = 0; y < height; y += 4) {
                 for (x = 0; x < w; x += 4) {
-                    decodeRGB(src, w * 8, dst + 8);
-                    decodeAlpha(src, w * 8, dst, fmt);
-                    src += 0x20;
-                    dst += 0x10;
+                    decodeRGB(out, w * 8, block + 8);
+                    decodeAlpha((ulong*)out, w * 8, (unsigned char*)block, dxttype);
+                    out += 0x20;
+                    block += 0x10;
                 }
-                src += w * 0x18;
+                out += w * 0x18;
             }
         } else {
             for (y = 0; y < height; y += 4) {
                 for (x = 0; x < w; x += 4) {
-                    decodeRGB(src, w * 8, dst + 8);
-                    src += 0x20;
-                    dst += 0x10;
+                    decodeRGB(out, w * 8, block + 8);
+                    out += 0x20;
+                    block += 0x10;
                 }
-                src += w * 0x18;
+                out += w * 0x18;
             }
         }
     } else {
         for (y = 0; y < height; y += 4) {
             for (x = 0; x < w; x += 4) {
-                decodeRGB(src, w * 4, dst);
-                src += 0x20;
-                dst += 8;
+                decodeRGB(out, w * 4, block);
+                out += 0x20;
+                block += 8;
             }
-            src += w * 0x18;
+            out += w * 0x18;
         }
     }
 }
@@ -290,51 +262,26 @@ extern "C" void undxtpack(void* out, char* src, int w, int height, int fmt)
 //100%
 INCLUDE_ASM("ealib/realshape/unpackf", SHAPE_unpack);
 #ifdef SKIP_ASM
-typedef struct SHAPE_3578 {
-    int w0;
-    short w;
-    short h;
-    int x8;
-    unsigned int wC;
-} SHAPE_3578;
-#define TYPE_3578(s) (*(unsigned char *)(s))
-#define NEXT_3578(s) (((s)->w0 >> 8) ? (SHAPE_3578 *)((char *)(s) + ((s)->w0 >> 8)) : 0)
-extern "C" void *(*SHAPE_memalloc_3578)(char *, int, int) __asm__("SHAPE_memalloc");
-extern "C" int f_3BB0_3578(SHAPE_3578 *) __asm__("SHAPE_size");
-// unpack returns unpackz's decoded length (int).
-extern "C" int f_47F8_3578(void *, void *) __asm__("unpack");
-extern "C" SHAPE_3578 *f_4690_3578(SHAPE_3578 *) __asm__("SHAPE_clone");
-extern "C" char *f_4010_3578(SHAPE_3578 *, int, int, int) __asm__("SHAPE_getpixeladr");
+// SHAPE_next; retail reads the word at each use here, not the bit field once.
+#define NEXT_BLOCK(shp) ((*(int*)(shp) >> 8) ? (SHAPE*)((char*)(shp) + (*(int*)(shp) >> 8)) : 0)
 
-extern "C" int SHAPE_clonesize_3578(SHAPE_3578 *) __asm__("SHAPE_clonesize");
-extern "C" void SHAPE_cloneat_3578(char *, SHAPE_3578 *) __asm__("SHAPE_cloneat");
-
-/**
- * Returns a usable copy of a SHAPE image: decompressed when packed, decoded to 32 bpp when DXT, otherwise a
- * plain clone.
- *
- * Packed shapes (type bit 0x80) unpack into an "unShp" allocation; DXT1/3/5 (types 0x60-0x62) decode every
- * mipmap into an "undxt" allocation with the size rounded up to a multiple of 4. Attached blocks (palette,
- * name...)
- * are copied after the image. The original is left alone.
- *
- * @param shape  the shape, or 0
- * @return the new shape, or 0 for a null input
- */
-extern "C" SHAPE_3578 *SHAPE_unpack(SHAPE_3578 *shape) {
-    SHAPE_3578 hdr;
-    SHAPE_3578 *old;
+// A copy of a shape and its chain, unpacked: RefPack's as it was packed, DXT as 32-bit texels in a size rounded up to
+// 4.
+extern "C" SHAPE* SHAPE_unpack(SHAPE* shape)
+{
+    SHAPE hdr;
+    SHAPE* old;
     int clonelen;
     int size;
-    int fmt;
+    int dxttype;
     int w;
     int alignedHeight;
-    int w2;
+    int mipWidth;
     int mipHeight;
-    short rw;
-    short rh;
+    short overWidth;
+    short overHeight;
     int i;
-    char *srcPixels;
+    char* packed;
 
     old = shape;
     clonelen = 0;
@@ -342,52 +289,52 @@ extern "C" SHAPE_3578 *SHAPE_unpack(SHAPE_3578 *shape) {
     if (shape == 0) {
         return 0;
     }
-    if (NEXT_3578(shape)) {
-        clonelen = SHAPE_clonesize_3578(NEXT_3578(shape));
+    if (NEXT_BLOCK(shape)) {
+        clonelen = SHAPE_clonesize(NEXT_BLOCK(shape));
     }
-    if (TYPE_3578(shape) & 0x80) {
+    if (shape->type & kSHAPE_PACKED) {
         hdr = *old;
-        TYPE_3578(&hdr) &= 0x7F;
-        size = f_3BB0_3578(&hdr);
-        shape = (SHAPE_3578 *)SHAPE_memalloc_3578("unShp", size + clonelen, 0);
-        MEM_copy(shape, old, 16);
-        f_47F8_3578(old + 1, shape + 1);
-        TYPE_3578(shape) &= 0x7F;
+        hdr.type &= 0x7F;
+        size = SHAPE_size(&hdr);
+        shape = (SHAPE*)SHAPE_memalloc("unShp", size + clonelen, 0);
+        MEM_copy(shape, old, sizeof(SHAPE));
+        unpack(old + 1, shape + 1);
+        shape->type &= 0x7F;
     } else {
-        fmt = 0;
-        if (TYPE_3578(shape) == kSHAPE_DXT1) {
-            fmt = 1;
-        } else if (TYPE_3578(shape) == kSHAPE_DXT3) {
-            fmt = 3;
-        } else if (TYPE_3578(shape) == kSHAPE_DXT5) {
-            fmt = 5;
+        dxttype = 0;
+        if (shape->type == kSHAPE_DXT1) {
+            dxttype = 1;
+        } else if (shape->type == kSHAPE_DXT3) {
+            dxttype = 3;
+        } else if (shape->type == kSHAPE_DXT5) {
+            dxttype = 5;
         }
-        if (fmt) {
+        if (dxttype) {
             hdr = *old;
-            rw = hdr.w % 4;
-            rh = hdr.h % 4;
-            w = hdr.w;
-            alignedHeight = hdr.h;
-            if (rw) {
-                w += 4 - rw;
+            overWidth = hdr.width % 4;
+            overHeight = hdr.height % 4;
+            w = hdr.width;
+            alignedHeight = hdr.height;
+            if (overWidth) {
+                w += 4 - overWidth;
             }
-            if (rh) {
-                alignedHeight += 4 - rh;
+            if (overHeight) {
+                alignedHeight += 4 - overHeight;
             }
-            hdr.w = w;
-            hdr.h = alignedHeight;
-            TYPE_3578(&hdr) = kSHAPE_RGB32;
-            size = f_3BB0_3578(&hdr);
-            shape = (SHAPE_3578 *)SHAPE_memalloc_3578("undxt", size + clonelen, 0);
-            MEM_copy(shape, old, 16);
-            TYPE_3578(shape) = kSHAPE_RGB32;
-            shape->w = w;
-            shape->h = alignedHeight;
-            for (i = 0, w2 = w, mipHeight = alignedHeight; i < (int)(shape->wC >> 28) + 1; i++) {
-                srcPixels = f_4010_3578(old, 0, 0, i);
-                undxtpack(srcPixels, f_4010_3578(shape, 0, 0, i), w2, mipHeight, fmt);
-                if (w2 >= 2) {
-                    w2 >>= 1;
+            hdr.width = w;
+            hdr.height = alignedHeight;
+            hdr.type = kSHAPE_RGB32;
+            size = SHAPE_size(&hdr);
+            shape = (SHAPE*)SHAPE_memalloc("undxt", size + clonelen, 0);
+            MEM_copy(shape, old, sizeof(SHAPE));
+            shape->type = kSHAPE_RGB32;
+            shape->width = w;
+            shape->height = alignedHeight;
+            for (i = 0, mipWidth = w, mipHeight = alignedHeight; i < (int)shape->mipmaps + 1; i++) {
+                packed = SHAPE_getpixeladr((SHAPEIMAGE*)old, 0, 0, i);
+                undxtpack(packed, SHAPE_getpixeladr((SHAPEIMAGE*)shape, 0, 0, i), mipWidth, mipHeight, dxttype);
+                if (mipWidth >= 2) {
+                    mipWidth >>= 1;
                 }
                 if (mipHeight >= 2) {
                     mipHeight >>= 1;
@@ -395,12 +342,12 @@ extern "C" SHAPE_3578 *SHAPE_unpack(SHAPE_3578 *shape) {
             }
         } else {
             clonelen = 0;
-            shape = f_4690_3578(shape);
+            shape = SHAPE_clone(shape);
         }
     }
     if (clonelen) {
-        shape->w0 = TYPE_3578(shape) | (size << 8);
-        SHAPE_cloneat_3578((char *)shape + size, NEXT_3578(old));
+        shape->next = size;
+        SHAPE_cloneat((char*)shape + size, NEXT_BLOCK(old));
     }
     return shape;
 }
