@@ -18,7 +18,7 @@
 //       0x0 / 0x4 / 0x8 / the vptr 0xC, then their own fields from 0x10).
 //   [O] On Tour's class is 0x10: eGFState mNextState, int mStartupFlag, bool mOverlayDone (a word in retail: the
 //       derived states lw / sw 0x8), then the vptr.
-// Vtable cGameState_vtbl (0x0047D6E8, 9 slots): 1 dtor cGameState__cGameState, 2 preloadInit, 3 preloadUpdate, 4
+// Vtable cGameState_vtbl (0x0047D6E8, 9 slots): 1 dtor _$_10cGameState, 2 preloadInit, 3 preloadUpdate, 4
 // preloadCancel, 5 gainFocus, 6 update, 7 loseFocus, 8 isPreloadComplete, 9 onWidgetEvent (all cGameState_*__FPv,
 // empty or returning a constant); the destructor stores it at 0xC again.
 //
@@ -77,7 +77,7 @@ struct cGameState {
     // 0x0C: the vptr ([R] cGameState_vtbl, stored by the inline constructor and the destructor; [P] the preview's
     // 0x8). Slots [R] cGameState_vtbl, names and types [O] (On Tour class cGameState):
     virtual ~cGameState() {}        // 1 inline ([R] the states' destructors store cGameState_vtbl and delete; retail's
-                                    //   out-of-line copy cGameState__cGameState stays a C function)
+                                    //   out-of-line copy _$_10cGameState stays a C function)
     virtual void preloadInit();                                     // 2
     virtual void preloadUpdate();                                 // 3
     virtual void preloadCancel();                                 // 4
@@ -122,7 +122,8 @@ struct cGFTrackStartState : public cGameState {
                                     //      isPreloadComplete and preloadUpdate test it; written to / read from the
                                     //       replay
                                     //      frame (writeToReplayFrame / readFromReplayFrame pass its address)
-    // mPreLoadState's steps (names ours). [U] cGFTrackStartState_preloadUpdate waits for the track scripts and queues
+    // mPreLoadState's steps (names ours). [U] preloadUpdate__18cGFTrackStartState waits for the track scripts and
+    // queues
     // the intro NIS (0), waits for the NIS lists (1), rebuilds the AI riders (2), loads them (3) and holds an intro
     // for 180 frames (4); 5 is done: the ctor and preloadCancel store it, isPreloadComplete tests it.
     enum ePreLoadState {
@@ -139,7 +140,7 @@ struct cGFTrackStartState : public cGameState {
     virtual ~cGFTrackStartState();   // g++'s own symbol _$_18cGFTrackStartState (the retail label renamed)
     cGFTrackStartState();
     virtual void preloadInit();
-    virtual void preloadUpdate() __asm__("cGFTrackStartState_preloadUpdate");
+    virtual void preloadUpdate() __asm__("preloadUpdate__18cGFTrackStartState");
     virtual void preloadCancel();
     virtual bool isPreloadComplete();
     virtual void gainFocus(int startupFlag);

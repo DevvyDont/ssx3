@@ -45,9 +45,11 @@ struct cInput {
     // Methods bound to their retail symbols by asm labels.
     float getValue(int state) __asm__("cInput_getValue");   // [O] float getValue(eInputStates)
     float getValue1(int state, int modifier, float config0, float config1, float config2, float config3, float config4,
-                    float config5, float config6, float config7);
+                    float config5, float config6, float config7)
+                        __asm__("getValue1__6cInputi16eButtonModifiersffffffff");
     bool getState1(int state, int modifier, float config0, float config1, float config2, float config3, float config4,
-                   float config5, float config6, float config7);
+                   float config5, float config6, float config7)
+                       __asm__("getState1__6cInputi16eButtonModifiersffffffff");
     void setPad(cInputPad* inputPad);   // [O] void setPad(cInputPad * pad)
     void setMap(cInputMap* map);   // [O] void setMap(cInputMap * map)
     bool isActive() { return Pad && Pad->NumButtons; }

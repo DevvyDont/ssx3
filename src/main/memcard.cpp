@@ -30,7 +30,7 @@ cMCOverlayManager* cMCOverlayManager_getManager()
 {
     if (cMCOverlayManager::instance == 0) {
         void* mem = cMemMan_alloc(1868, "MCManager", 0, 0);
-        cMCOverlayManager::instance = (cMCOverlayManager*)cMCOverlayManager_cMCOverlayManager((cMCOverlayManager*)mem);
+        cMCOverlayManager::instance = (cMCOverlayManager*)__17cMCOverlayManager((cMCOverlayManager*)mem);
     }
     return cMCOverlayManager::instance;
 }
@@ -190,7 +190,7 @@ void cMCOverlayManager::readSetFileType(tMCFileType mode)
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_readFile);
+INCLUDE_ASM("main/memcard", readFile__17cMCOverlayManageriPci);
 #ifdef SKIP_ASM
 /**
  * Starts reading a save file from the memory card.
@@ -323,7 +323,7 @@ void cMCOverlayManager::writeSetSize(int size)
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_GetTitleString);
+INCLUDE_ASM("main/memcard", GetTitleString__17cMCOverlayManageriPUs);
 #ifdef SKIP_ASM
 // PORT: callers pass more args than the unit's declarations of these take.
 extern "C" void* strcpy1(void* dst, void* src);
@@ -724,13 +724,13 @@ void cMCOverlayManager::ManagerLoseState()
 //100%
 INCLUDE_ASM("main/memcard", update__17cMCOverlayManager);
 #ifdef SKIP_ASM
-extern "C" void cMCOverlayManager_ManagerLoadSaveUpdate(cMCOverlayManager* self);
+extern "C" void ManagerLoadSaveUpdate__17cMCOverlayManager(cMCOverlayManager* self);
 extern "C" void managerDeviceSelectUpdate__17cMCOverlayManager(cMCOverlayManager* self);
 
 /**
  * Runs one update of the memory-card manager for its current action.
  *
- * kMCOVAction_LoadSave calls cMCOverlayManager_ManagerLoadSaveUpdate(); kMCOVAction_DeviceSelect calls
+ * kMCOVAction_LoadSave calls ManagerLoadSaveUpdate__17cMCOverlayManager(); kMCOVAction_DeviceSelect calls
  * cMCOverlayManager::managerDeviceSelectUpdate(), which drives the initial card and file checks (UpdateInitCardsCheck,
  * UpdateInitFileCheck, UpdateInitFileCheckDevice) and can switch back to kMCOVAction_LoadSave. Other actions do
  * nothing.
@@ -851,7 +851,7 @@ void cMCOverlayManager_UpdateInitFileCheckDone(void* self) __asm__("UpdateInitFi
 void cMCOverlayManager_UpdateInitCardsCheckDone(void* self) __asm__("UpdateInitCardsCheckDone__17cMCOverlayManager");
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_ManagerLoadSaveUpdate);
+INCLUDE_ASM("main/memcard", ManagerLoadSaveUpdate__17cMCOverlayManager);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // FAKEMATCH: an empty ASSERT macro (`do { } while (0)`) in the isState inline, perhaps EA's compiled-out assert but unconfirmed; plain form 99.28%. Byte-identical and behaves like the plain form; landed marked under the 2026-11-14
@@ -960,7 +960,7 @@ static inline void canSkip_7D8(cMCOverlayManager* s, int& out)
  * picks
  * the next device to check. The state numbers dispatched here match On Tour's tMCOverlayManagerState names.
  */
-extern "C" void cMCOverlayManager_ManagerLoadSaveUpdate(cMCOverlayManager* self)
+extern "C" void ManagerLoadSaveUpdate__17cMCOverlayManager(cMCOverlayManager* self)
 {
     if (self->mState == 1)
         return;
@@ -2902,7 +2902,7 @@ void cMCOverlayManager::WriteFile1(const char* filename, int data, int size)
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_WriteFile);
+INCLUDE_ASM("main/memcard", WriteFile__17cMCOverlayManagerPUsPCvi);
 #ifdef SKIP_ASM
 /**
  * Starts writing a file to the card under a 16-bit name: sets cMCOverlayManager::mSaveInProgress, calls mpMemCard's
@@ -2976,7 +2976,7 @@ int cMCOverlayManager::GetMaxFiles()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_WriteData);
+INCLUDE_ASM("main/memcard", WriteData__17cMCOverlayManagerPCci);
 #ifdef SKIP_ASM
 /**
  * Writes the next block of save data: adds @p size to mSavedSize, sets cMCOverlayManager::mSaveInProgress and passes
@@ -3026,7 +3026,7 @@ void cMCOverlayManager::WriteFailed(bool showWriteFailPopup)
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_ReadData);
+INCLUDE_ASM("main/memcard", ReadData__17cMCOverlayManagerPci);
 #ifdef SKIP_ASM
 /**
  * Reads the next chunk of the file being loaded.
@@ -3067,7 +3067,8 @@ INCLUDE_ASM("main/memcard", SettingsWriteStart__17cMCOverlayManager);
 
 /**
  * Saves the game settings: sets cMCOverlayManager::mSaveInProgress, generates the save data
- * (cBESaveInterface::generateSaveGame) and its size, and starts writing it (cMCOverlayManager_WriteFile) under the title "<product
+ * (cBESaveInterface::generateSaveGame) and its size, and starts writing it (WriteFile__17cMCOverlayManagerPUsPCvi)
+ * under the title "<product
  * code>-<type name><file cursor + 1>" (str_pct_s_pct_spct_04d_b; type name of file type 2).
  */
 void cMCOverlayManager::SettingsWriteStart()
@@ -3263,7 +3264,7 @@ void cMCOverlayManager::OnHighlightNextFile()
 INCLUDE_ASM("main/memcard", GetDeviceDisplayString__17cMCOverlayManageriPUsi);
 #ifdef SKIP_ASM
 // PORT: callers pass more args than the unit's declarations of these take.
-extern "C" void cMCOverlayManager_getDeviceNumberString(cMCOverlayManager* self, void* dst, int n);
+extern "C" void getDeviceNumberString__17cMCOverlayManagerPUsi(cMCOverlayManager* self, void* dst, int n);
 
 static inline unsigned short* Loc_241710(char* key)
 {
@@ -3317,7 +3318,7 @@ void cMCOverlayManager::GetDeviceDisplayString(int idx, unsigned short* dst, int
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", GetDeviceFreeString__17cMCOverlayManageriPv);
+INCLUDE_ASM("main/memcard", GetDeviceFreeString__17cMCOverlayManageriPUs);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 
@@ -3424,7 +3425,7 @@ int cMCOverlayManager::getMaxDevicesSupported()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_getDeviceState);
+INCLUDE_ASM("main/memcard", getDeviceState__17cMCOverlayManager);
 #ifdef SKIP_ASM
 struct sMovieFlags_1B20
 {
@@ -3437,8 +3438,10 @@ struct sMovieFlags_1B20
     unsigned int rest : 23;
 };
 
-// PORT: the unit declares cMCOverlayManager_getDeviceState as returning int; it really returns this 4-byte flags struct in $v0.
-extern "C" sMovieFlags_1B20 cMCOverlayManager_getDeviceState_s(void* self) __asm__("cMCOverlayManager_getDeviceState");
+// PORT: the unit declares getDeviceState__17cMCOverlayManager as returning int; it really returns this 4-byte flags
+// struct in $v0.
+extern "C" sMovieFlags_1B20 cMCOverlayManager_getDeviceState_s(void* self)
+    __asm__("getDeviceState__17cMCOverlayManager");
 
 /**
  * Returns the status flags of the selected memory-card device.
@@ -3473,12 +3476,12 @@ extern "C" sMovieFlags_1B20 cMCOverlayManager_getDeviceState_s(void* vself)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("main/memcard", updateDeviceStateMonitor__17cMCOverlayManager);
 #ifdef SKIP_ASM
-extern "C" int cMCOverlayManager_getDeviceState(void* self);
+extern "C" int getDeviceState__17cMCOverlayManager(void* self);
 
 /**
  * Polls the selected device's state and tells whether an unacknowledged state change is waiting.
  *
- * Stores the state from cMCOverlayManager_getDeviceState() in mCurrDeviceStateLast. On a change, the front
+ * Stores the state from getDeviceState__17cMCOverlayManager() in mCurrDeviceStateLast. On a change, the front
  * end's callbackAcknowledgeCardStatusChange() decides whether it is acknowledged (mCurrDeviceStateAck).
  *
  * @return 1 when the current state is not acknowledged, otherwise 0
@@ -3495,7 +3498,7 @@ int cMCOverlayManager::updateDeviceStateMonitor()
     got.flags = cMCOverlayManager_getDeviceState_s(this);
     int newState = got.word;
 #else
-    int newState = cMCOverlayManager_getDeviceState(this);
+    int newState = getDeviceState__17cMCOverlayManager(this);
 #endif /* HOST */
     int changed = mCurrDeviceStateLast != newState;
     if (mCurrDeviceStateAck == 0 || changed) {
@@ -3551,7 +3554,7 @@ extern "C" int func_00241DC0(void) {
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_getDeviceNumberString);
+INCLUDE_ASM("main/memcard", getDeviceNumberString__17cMCOverlayManagerPUsi);
 #ifdef SKIP_ASM
 extern "C" void sprintf1(void* dst, void* src, int n);
 
@@ -3589,7 +3592,8 @@ static inline void SetText_00241E18(void* out, char* key, void* arg)
 /**
  * Fills a wide-string buffer with the status message for the memory card manager's current state.
  *
- * Starts from an empty string, gets the device number text (cMCOverlayManager_getDeviceNumberString) and, by state (+0x130), formats
+ * Starts from an empty string, gets the device number text (getDeviceNumberString__17cMCOverlayManagerPUsi) and, by
+ * state (+0x130), formats
  * kT_MEMFECheckingCardPS2, kT_MEMOVNotDetectedPS2, kT_MEMFormattingPS2, kT_MEMOVSaveSavingPS2NGC or
  * kT_MEMOVLoadingPS2NGC with it, or copies kT_MEMDeletingPS2; kMCOverlay_FileExists and others leave it empty.
  *
@@ -3734,7 +3738,7 @@ void cMCOverlayManager::GatherDeviceInfo1(int i)
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_cMCOverlayManager);
+INCLUDE_ASM("main/memcard", __17cMCOverlayManager);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 void cMCOverlayManager_CallbackMemcard(void*) __asm__("CallbackMemcard__17cMCOverlayManager");
@@ -3751,7 +3755,7 @@ void cMCOverlayManager_Callbackpdate(void*) __asm__("Callbackpdate__17cMCOverlay
  *
  * @return @p self
  */
-extern "C" void* cMCOverlayManager_cMCOverlayManager(cMCOverlayManager* self)
+extern "C" void* __17cMCOverlayManager(cMCOverlayManager* self)
 {
     int* w = (int*)self;
     void** callbacks = (void**)self;
@@ -3972,7 +3976,7 @@ cMCOverlayManager::cMCOverlayManager() : mFileType(2), mSave(0), mDelete(0), mFo
  * @param self  memory for the manager
  * @return the manager (@p self)
  */
-extern "C" void* cMCOverlayManager_cMCOverlayManager(cMCOverlayManager* self)
+extern "C" void* __17cMCOverlayManager(cMCOverlayManager* self)
 {
     return new (self) cMCOverlayManager;
 }

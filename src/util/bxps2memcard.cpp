@@ -921,7 +921,7 @@ extern "C" void istr_initFuncs(tIstrFuncs* self) {
 #endif
 
 //100%
-INCLUDE_ASM("util/bxps2memcard", func_002C2F18);
+INCLUDE_ASM("util/bxps2memcard", init__14cSurfPropCache);
 #ifdef SKIP_ASM
 // The slip friction curves (four points each), in the order init copies them.
 extern t2Vector* D_004A38A4;

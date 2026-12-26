@@ -20,7 +20,7 @@ struct cSurfPropCache {
     const tSurfData* getSurfData(int type) const { return &SurfData[type]; }    // [O]
 
     // Methods bound to their retail symbols by asm labels.
-    void init() __asm__("func_002C2F18");
+    void init() __asm__("init__14cSurfPropCache");
     void purge();
 };
 

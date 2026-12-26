@@ -441,7 +441,7 @@ rom:0x6896C reloc:MIPS_HI16 symbol:cfm_sav_FE_HUD_OppPointDiff_kOppPointDiffJust
 rom:0x689C0 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_OppPointDiff_kOppPointDiffJustBehindColour_camera
 rom:0x68A74 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_SlopeStyle_kSSPlayerRankBoxColour_camera
 rom:0x68B20 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Trick_kLandRepeatTrickPointColourPeak_camera
-// main/all_in_one_main func_00242EB8 (tools/gen/reloc_from_diff.py)
+// main/all_in_one_main __sti__all_in_one_main_cpp (tools/gen/reloc_from_diff.py)
 rom:0x1440B4 reloc:MIPS_HI16 symbol:cfm_sav_Render_VisualFX_RenderState_kDefaultGroundColour_main
 rom:0x1440FC reloc:MIPS_LO16 symbol:cfm_sav_Render_VisualFX_RenderState_kDefaultGroundColour_main
 rom:0x14412C reloc:MIPS_HI16 symbol:cfm_sav_FE_HUD_PtChallenge_kPtChallengeSuccessColour_main

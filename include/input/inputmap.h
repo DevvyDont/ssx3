@@ -27,15 +27,17 @@ struct cInputMap {
     void init(int count);
     void purge();
     void loadMapFile1(const char* path);
-    void loadMapFile(void* mem, void* len) __asm__("cInputMap_loadMapFile");
+    void loadMapFile(void* mem, void* len) __asm__("loadMapFile__9cInputMapPCci");
     void compileMap(int idx, const char* src);
     void purgeMapFile();
     float getValue(cInputPad* inputPad, int id);
     float getValue1(cInputPad* inputPad, int stateId, int modifier, float config0, float config1, float config2,
-                    float config3, float config4, float config5, float config6, float config7);
+                    float config3, float config4, float config5, float config6, float config7)
+                        __asm__("getValue1__9cInputMapP9cInputPadi16eButtonModifiersffffffff");
     bool getState(cInputPad* inputPad, int id);
     bool getState1(cInputPad* inputPad, int stateId, int modifier, float config0, float config1, float config2,
-                   float config3, float config4, float config5, float config6, float config7);
+                   float config3, float config4, float config5, float config6, float config7)
+                       __asm__("getState1__9cInputMapP9cInputPadi16eButtonModifiersffffffff");
 };
 
 CHECK_OFFSET(cInputMap, MaxMaps, 0x000);

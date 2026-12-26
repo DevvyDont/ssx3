@@ -14,11 +14,11 @@
 #include "fe/ovstate.h"
 
 #ifdef SKIP_ASM
-extern "C" void* __15cInputMapParserPvT1(cInputMapParser* self, void* a1, void* a2);
+extern "C" void* __15cInputMapParserPCci(cInputMapParser* self, void* a1, void* a2);
 #endif
 
 //100%
-INCLUDE_ASM("input/inputparse", __15cInputMapParserPvT1);
+INCLUDE_ASM("input/inputparse", __15cInputMapParserPCci);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -165,7 +165,7 @@ void cInputMapParser::freeParseNode(tParseNode* node)
 #endif
 
 //100%
-INCLUDE_ASM("input/inputparse", cInputMapParser_lookupButtonName);
+INCLUDE_ASM("input/inputparse", lookupButtonName__15cInputMapParserPCc);
 #ifdef SKIP_ASM
 /**
  * Parses a button name of the form "buttonN" and returns its number.
@@ -240,7 +240,7 @@ int cInputMapParser::lookupModifierName(const char* name)
 #endif
 
 //100%
-INCLUDE_ASM("input/inputparse", cInputMapParser_lookupConfigName);
+INCLUDE_ASM("input/inputparse", lookupConfigName__15cInputMapParserPCc);
 #ifdef SKIP_ASM
 /**
  * Maps a config variable name ("padtype", "argN" or "configN") to its config index.
@@ -349,7 +349,8 @@ INCLUDE_ASM("input/inputparse", buttonToRegister__15cInputMapParserii);
 /**
  * Converts a button and button modifier into an input register number: 0x60 + button x 6 + modifier.
  *
- * cInputExec::getRegister decodes these registers back into (button, modifier) for cInputExec_getButton; the 6 is On Tour's
+ * cInputExec::getRegister decodes these registers back into (button, modifier) for
+ * getButton__10cInputExeci16eButtonModifiers; the 6 is On Tour's
  * kButtonModifier_Num.
  *
  * @param inputIndex  the button index (On Tour button)
@@ -1243,8 +1244,8 @@ void* cInputMapParser::parseProduct()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("input/inputparse", parseTerm__15cInputMapParser);
 #ifdef SKIP_ASM
-extern "C" void* parseBinaryFunc__15cInputMapParseri(cInputMapParser* self, int op);
-extern "C" void* parseUnaryFunc__15cInputMapParseri(cInputMapParser* self, int op);
+extern "C" void* parseBinaryFunc__15cInputMapParser9eNodeType(cInputMapParser* self, int op);
+extern "C" void* parseUnaryFunc__15cInputMapParser9eNodeType(cInputMapParser* self, int op);
 extern char str_Expected_modifier_after_button[];
 extern char str_Illegal_modifier_on_button_pct_s[];
 extern char str_Recursive_identifier_definition[];
@@ -1452,7 +1453,7 @@ again:
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("input/inputparse", parseBinaryFunc__15cInputMapParseri);
+INCLUDE_ASM("input/inputparse", parseBinaryFunc__15cInputMapParser9eNodeType);
 #ifdef SKIP_ASM
 extern char str_Expected_in_expression_b[];
 extern char str_Expected_in_expression_c[];
@@ -1547,7 +1548,7 @@ void* cInputMapParser::parseBinaryFunc(int op)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("input/inputparse", parseUnaryFunc__15cInputMapParseri);
+INCLUDE_ASM("input/inputparse", parseUnaryFunc__15cInputMapParser9eNodeType);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -1641,9 +1642,10 @@ void* cInputMapParser::parseUnaryFunc(int op)
 #endif
 
 //100%
-INCLUDE_ASM("input/inputparse", cInputMapParser_compileStatement);
+INCLUDE_ASM("input/inputparse", compileStatement__15cInputMapParserPCcP12tInputOpCodei16eButtonModifiers);
 #ifdef SKIP_ASM
-extern "C" int compileParseNode__15cInputMapParserP10tParseNodePiPvii(cInputMapParser* self, tParseNode* node, int* src, void* code, int cap, int a5);
+extern "C" int compileParseNode__15cInputMapParserP10tParseNodeRiP12tInputOpCodei16eButtonModifiers(
+    cInputMapParser* self, tParseNode* node, int* src, void* code, int cap, int a5);
 extern char str_unknown_identifier_pct_s[];
 extern char str_opcode_buffer_overflow[];
 
@@ -1680,7 +1682,7 @@ int cInputMapParser::compileStatement(const char* name, int* out, int max, int d
 #endif
 
 //100%
-INCLUDE_ASM("input/inputparse", compileParseNode__15cInputMapParserP10tParseNodePiPvii);
+INCLUDE_ASM("input/inputparse", compileParseNode__15cInputMapParserP10tParseNodeRiP12tInputOpCodei16eButtonModifiers);
 #ifdef SKIP_ASM
 extern char str_failed_to_allocate_temporary_register[];
 extern char str_branch_offset_overflow[];
@@ -1869,7 +1871,7 @@ int cInputMapParser::compileParseNode(tParseNode* node, int* dst, void* vcode, i
 #endif
 
 //100%
-INCLUDE_ASM("input/inputparse", compileBinaryNode__15cInputMapParserP10tParseNodePiP12tInputOpCodeiii);
+INCLUDE_ASM("input/inputparse", compileBinaryNode__15cInputMapParserP10tParseNodeRiP12tInputOpCodei13eInputOpCodes16eButtonModifiers);
 #ifdef SKIP_ASM
 /**
  * Compiles both operands of a binary operator, frees their temporary registers and emits the operation.
@@ -1927,7 +1929,7 @@ int cInputMapParser::compileBinaryNode(tParseNode* node, int* dst, tInputOpCode*
 #endif
 
 //100%
-INCLUDE_ASM("input/inputparse", compileUnaryNode__15cInputMapParserP10tParseNodePiP12tInputOpCodeiii);
+INCLUDE_ASM("input/inputparse", compileUnaryNode__15cInputMapParserP10tParseNodeRiP12tInputOpCodei13eInputOpCodes16eButtonModifiers);
 #ifdef SKIP_ASM
 /**
  * Compiles the operand of a unary operator, frees its temporary register and emits the operation.
@@ -1991,16 +1993,17 @@ cInputExec::cInputExec()
 #endif
 
 //100%
-INCLUDE_ASM("input/inputparse", getRegister__10cInputExecUi);
+INCLUDE_ASM("input/inputparse", getRegister__10cInputExeci);
 #ifdef SKIP_ASM
-extern "C" float cInputExec_getButton(void* self, int idx, int sel);
+extern "C" float getButton__10cInputExeci16eButtonModifiers(void* self, int idx, int sel);
 extern "C" float getConfig__10cInputExeci(cInputExec* self, int a1);
 
 /**
  * Reads an input register: a temporary, a config value or a button.
  *
  * Registers 0..0x3F are the temporaries (+0x8), 0x40..0x5F the config values (cInputExec::getConfig) and 0x60.. buttons: id -
- * 0x60 is split into button = n / 6 and modifier = n % 6 for cInputExec_getButton. Numbers from 0x60 + 924 up read as 0.
+ * 0x60 is split into button = n / 6 and modifier = n % 6 for getButton__10cInputExeci16eButtonModifiers. Numbers from
+ * 0x60 + 924 up read as 0.
  *
  * @param id  the register number
  * @return the register's value
@@ -2039,7 +2042,7 @@ void* cInputExec::getTempReg(int i)
 #endif
 
 //100%
-INCLUDE_ASM("input/inputparse", cInputExec_getButton);
+INCLUDE_ASM("input/inputparse", getButton__10cInputExeci16eButtonModifiers);
 #ifdef SKIP_ASM
 static inline unsigned int GetA3252F8(cInputPad* l, int idx)
 {
@@ -2073,7 +2076,8 @@ static inline unsigned int GetD3252F8(cInputPad* l, int idx)
     return 0;
 }
 
-// PORT: the unit declares cInputExec_getButton as (void*, int, int); the definition takes an unsigned kind.
+// PORT: the unit declares getButton__10cInputExeci16eButtonModifiers as (void*, int, int); the definition takes an
+// unsigned kind.
 
 /**
  * Reads one button of the pad being evaluated, as its analogue value or as one of its state flags.
@@ -2362,8 +2366,9 @@ void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __a
 extern "C" void* func_0041605C(void* dst, const void* src, int n);
 extern "C" char* strrchr(const char* s, int c);
 extern "C" char* strncpy(char* dst, const char* src, unsigned int n);
-// PORT: cInputPreProcessor_readFile is declared (void*, int, int) later in the unit; this caller passes two strings.
-void cInputPreProcessor_readFile_s(void* self, char* dir, char* file) __asm__("cInputPreProcessor_readFile");
+// PORT: readFile__18cInputPreProcessorPCcT1 is declared (void*, int, int) later in the unit; this caller passes two
+// strings.
+void cInputPreProcessor_readFile_s(void* self, char* dir, char* file) __asm__("readFile__18cInputPreProcessorPCcT1");
 
 
 /**
@@ -2407,11 +2412,12 @@ void* cInputPreProcessor::loadFileSize(const char* path, int* outSize)
 #endif
 
 //100%
-INCLUDE_ASM("input/inputparse", cInputPreProcessor_readFile);
+INCLUDE_ASM("input/inputparse", readFile__18cInputPreProcessorPCcT1);
 #ifdef SKIP_ASM
-extern "C" void readChar__18cInputPreProcessorP12tInputSource(cInputPreProcessor* self, tInputSource* s);
+extern "C" void readChar__18cInputPreProcessorR12tInputSource(cInputPreProcessor* self, tInputSource* s);
 extern "C" void writeTagLine__18cInputPreProcessoriPCc(cInputPreProcessor* self, int a1, int a2);
-extern "C" bool copyLine__18cInputPreProcessorP12tInputSourceii(cInputPreProcessor* self, tInputSource* s, int a2, int a3);
+extern "C" bool copyLine__18cInputPreProcessorR12tInputSourcePCcT2(cInputPreProcessor* self, tInputSource* s, int a2,
+    int a3);
 extern "C" unsigned char* FILE_loadsize(const char* name, int* size, int flags);
 
 
@@ -2441,12 +2447,15 @@ void cInputPreProcessor::readFile(int path, int fn)
 #endif
 
 //100%
-INCLUDE_ASM("input/inputparse", copyLine__18cInputPreProcessorP12tInputSourceii);
+INCLUDE_ASM("input/inputparse", copyLine__18cInputPreProcessorR12tInputSourcePCcT2);
 #ifdef SKIP_ASM
 extern "C" void writeChar__18cInputPreProcessorc(cInputPreProcessor* self, char c);
-extern "C" void readCmdLine__18cInputPreProcessorP12tInputSourceii(cInputPreProcessor* self, tInputSource* s, int a2, int a3);
-extern "C" void skipCComment__18cInputPreProcessorP12tInputSourceii(cInputPreProcessor* self, tInputSource* s, int a2, int a3);
-extern "C" void skipCppComment__18cInputPreProcessorP12tInputSourceii(cInputPreProcessor* self, tInputSource* s, int a2, int a3);
+extern "C" void readCmdLine__18cInputPreProcessorR12tInputSourcePCcT2(cInputPreProcessor* self, tInputSource* s,
+    int a2, int a3);
+extern "C" void skipCComment__18cInputPreProcessorR12tInputSourcePCcT2(cInputPreProcessor* self, tInputSource* s,
+    int a2, int a3);
+extern "C" void skipCppComment__18cInputPreProcessorR12tInputSourcePCcT2(cInputPreProcessor* self, tInputSource* s,
+    int a2, int a3);
 
 static inline int isWS_326150(int c)
 {
@@ -2570,7 +2579,7 @@ void cInputPreProcessor::writeTagLine(int line, const char* name)
 #endif
 
 //100%
-INCLUDE_ASM("input/inputparse", readChar__18cInputPreProcessorP12tInputSource);
+INCLUDE_ASM("input/inputparse", readChar__18cInputPreProcessorR12tInputSource);
 #ifdef SKIP_ASM
 /**
  * Reads the source's next byte into the preprocessor's current character, or -1 at the end.
@@ -2588,10 +2597,11 @@ void cInputPreProcessor::readChar(tInputSource* isrc)
 #endif
 
 //100%
-INCLUDE_ASM("input/inputparse", skipCComment__18cInputPreProcessorP12tInputSourceii);
+INCLUDE_ASM("input/inputparse", skipCComment__18cInputPreProcessorR12tInputSourcePCcT2);
 #ifdef SKIP_ASM
 // PORT: cInputPreProcessor::error is called with (self, s, a2, a3, msg) here; bind the 5-arg form to that symbol.
-void cInputPreProcessor_error_5(void* self, tInputSource* s, int a2, int a3, const char* msg) __asm__("error__18cInputPreProcessor");
+void cInputPreProcessor_error_5(void* self, tInputSource* s, int a2, int a3, const char* msg)
+    __asm__("error__18cInputPreProcessorR12tInputSourcePCcN22");
 extern char str_unexpected_EOF_in_comment[];
 
 /**
@@ -2637,7 +2647,7 @@ error:
 #endif
 
 //100%
-INCLUDE_ASM("input/inputparse", skipCppComment__18cInputPreProcessorP12tInputSourceii);
+INCLUDE_ASM("input/inputparse", skipCppComment__18cInputPreProcessorR12tInputSourcePCcT2);
 #ifdef SKIP_ASM
 /**
  * Skips a line comment up to the end of the line.
@@ -2670,7 +2680,7 @@ error:
 #endif
 
 //100%
-INCLUDE_ASM("input/inputparse", skipToEOL__18cInputPreProcessorP12tInputSource);
+INCLUDE_ASM("input/inputparse", skipToEOL__18cInputPreProcessorR12tInputSource);
 #ifdef SKIP_ASM
 /**
  * Skips the rest of the current line, including its newline, and counts the line.
@@ -2691,7 +2701,7 @@ void cInputPreProcessor::skipToEOL(tInputSource* isrc)
 #endif
 
 //100%
-INCLUDE_ASM("input/inputparse", readCmdLine__18cInputPreProcessorP12tInputSourceii);
+INCLUDE_ASM("input/inputparse", readCmdLine__18cInputPreProcessorR12tInputSourcePCcT2);
 #ifdef SKIP_ASM
 static inline int isWS_3266E8(int c)
 {
@@ -2767,7 +2777,7 @@ void cInputPreProcessor::readCmdLine(tInputSource* isrc, int path, int fn)
         }
         if (ch == '\n')
             isrc->LineNumber += 1;
-        // PORT: the unit declares cInputPreProcessor_readFile's third parameter as int; it receives a char*.
+        // PORT: the unit declares readFile__18cInputPreProcessorPCcT1's third parameter as int; it receives a char*.
         readFile(path, (int)name);
         sprintf(buf, "%s%s", path, fn);
         writeTagLine(isrc->LineNumber, buf);
@@ -2780,7 +2790,7 @@ void cInputPreProcessor::readCmdLine(tInputSource* isrc, int path, int fn)
 #endif
 
 //100%
-INCLUDE_ASM("input/inputparse", error__18cInputPreProcessor);
+INCLUDE_ASM("input/inputparse", error__18cInputPreProcessorR12tInputSourcePCcN22);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the input preprocessor's error report, compiled out of this build.

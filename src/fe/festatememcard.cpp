@@ -177,7 +177,8 @@ extern cFEStateMemCard* cFEStateMemCard_mInstance_K186C98 __asm__("cFEStateMemCa
  * Shows the memory-card state's "card not formatted" popup, with no buttons.
  *
  * Callback that the cFEStateMemCard constructor cFEStateMemCard::cFEStateMemCard plugs into the memory-card manager's
- * callbackConfirmFormat slot (0x48). It writes the selected device's number (cMCOverlayManager_getDeviceNumberString
+ * callbackConfirmFormat slot (0x48). It writes the selected device's number
+ * (getDeviceNumberString__17cMCOverlayManagerPUsi
  * with mSelectedDevice) into the localized kT_MEMOVNotFormattedPS2 text (FELocale slot 4, then sprintf1 into an
  * 800-char buffer), sets the popup id (+0x19C) of the memory-card state cFEStateMemCard_mInstance to 4 and opens it through the
  * state's getPopup (vtable slot 36, cFEMemCard::getPopup) with yes-only and no-buttons set. Popup 4 makes cFEStateMemCard_onPopupEvent leave

@@ -61,7 +61,7 @@ struct cAppMan {
 
     // The virtuals in retail's slot order ([R] cAppMan_vtbl: 1 dtor, 2 cAppMan::loadexecpurge, 3-7 pure; cSSXApp_vtbl
     // fills them with cSSXApp::init, cSSXApp::purge, cSSXApp::flush, cSSXApp::preUpdate, cSSXApp::timerCallback).
-    virtual ~cAppMan();                                                     // 1 (retail cAppMan__cAppMan__FPvi, C)
+    virtual ~cAppMan();                                                     // 1 (retail _$_7cAppMan, C)
 #if !RETAIL_VTABLES
     // Host build: the constructor retail has only as the C function cAppMan_cAppMan (bx/appman).
     cAppMan();
@@ -123,7 +123,7 @@ extern void* cAppModule_vtbl[];
 
 extern "C" void cAppMan_mainLoop(void* appMan);
 extern "C" void* cAppMan_cAppMan(cAppMan* self);
-void cAppMan__cAppMan(void* vself, int flags);
+void cAppMan__cAppMan(void* vself, int flags) __asm__("_$_7cAppMan");
 
 inline bool cAppMan::isLoading()
 {

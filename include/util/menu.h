@@ -706,7 +706,7 @@ struct cColorMenuItem : cMenuItem {
 
     // The cMenuItem virtuals it overrides (cColorMenuItem_vtbl slots, in order).
     virtual int input();
-    virtual tRect preRender() __asm__("cColorMenuItem_preRender");
+    virtual tRect preRender() __asm__("preRender__14cColorMenuItem");
     virtual void render(tRect* rect) __asm__("cColorMenuItem_render");
 };
 
@@ -804,7 +804,7 @@ struct cGraphMenuItem : cMenuItem {
 
     // The cMenuItem virtuals it overrides (cGraphMenuItem_vtbl slots, in order).
     virtual int input();
-    virtual tRect preRender() __asm__("cGraphMenuItem_preRender");
+    virtual tRect preRender() __asm__("preRender__14cGraphMenuItem");
     virtual void render(tRect* rect) __asm__("cGraphMenuItem_render");
     virtual void gainFocus(tMIGainFocus from);
 
@@ -865,10 +865,10 @@ struct cExpandMenuItem : cMenuItem {
     tRect ItemRect[70];              // 0x14C [O]; [U] preRender stores each row's rect (sq/lq at 0x14C + 16i), render
                                      //       draws each row in it
 
-    cExpandMenuItem(int id, cMenuItem* title) __asm__("cExpandMenuItem_cExpandMenuItem");
+    cExpandMenuItem(int id, cMenuItem* title) __asm__("__15cExpandMenuItemiP9cMenuItem");
     // The default constructor, as a method: its embedded menu is built by hand (cMenu::cMenu, then the vptr), as
     // retail does; g++'s implicit member construction keeps &ExpandMenu in a register.
-    void* cExpandMenuItem1();
+    void* cExpandMenuItem1() __asm__("__15cExpandMenuItem");
 
     // The cMenuItem virtuals it overrides (cExpandMenuItem_vtbl slots, in order).
     virtual int input();

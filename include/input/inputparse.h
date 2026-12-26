@@ -1,9 +1,10 @@
 #ifndef INPUT_INPUTPARSE_H
 #define INPUT_INPUTPARSE_H
 
-// cInputMapParser: compiles the controller input-map script (cInputMap_loadMapFile hands it the file text) into
+// cInputMapParser: compiles the controller input-map script (loadMapFile__9cInputMapPCci hands it the file text) into
 // cInputMap's op-code stream. One instance per loaded map: `cMemMan_alloc(0x109EC, "InputParser", 0x100, 0)` in
-// cInputMap_loadMapFile, freed by cInputMap::purgeMapFile (plain operator delete: no destructor body). EA's header was
+// loadMapFile__9cInputMapPCci, freed by cInputMap::purgeMapFile (plain operator delete: no destructor body). EA's
+// header was
 // ../source/input/inputparse.h (the July 2003 preview's assert path; its inline-function asserts name CurrentToken,
 // FreeRegisters, NumFreeRegisters, kTokenIdent, kTokenConstant, kButtonModifier_Default, kNumConfigRegisters).
 //
@@ -165,9 +166,9 @@ struct cInputMapParser {
     void skipPastSemicolon();
     void* newParseNode();
     void freeParseNode(tParseNode* node);
-    int lookupButtonName(char* name) __asm__("cInputMapParser_lookupButtonName");
+    int lookupButtonName(char* name) __asm__("lookupButtonName__15cInputMapParserPCc");
     int lookupModifierName(const char* name);
-    int lookupConfigName(char* name) __asm__("cInputMapParser_lookupConfigName");
+    int lookupConfigName(char* name) __asm__("lookupConfigName__15cInputMapParserPCc");
     tIdentifier* lookupIdentifierName(const char* name);
     int configToRegister(int varIndex);
     int buttonToRegister(int inputIndex, int modifier);
@@ -181,17 +182,20 @@ struct cInputMapParser {
     void* parseSum();
     void* parseProduct();
     void* parseTerm();
-    void* parseBinaryFunc(int op);
-    void* parseUnaryFunc(int op);
+    void* parseBinaryFunc(int op) __asm__("parseBinaryFunc__15cInputMapParser9eNodeType");
+    void* parseUnaryFunc(int op) __asm__("parseUnaryFunc__15cInputMapParser9eNodeType");
     int compileStatement(const char* name, int* out, int max, int defaultModifier)
-        __asm__("cInputMapParser_compileStatement");
+        __asm__("compileStatement__15cInputMapParserPCcP12tInputOpCodei16eButtonModifiers");
     void error(const char* fmt, ...);
-    int compileParseNode(tParseNode* node, int* dst, void* vcode, int cap, int defaultModifier);
-    int compileBinaryNode(tParseNode* node, int* dst, tInputOpCode* code, int cap, int op, int defaultModifier);
-    int compileUnaryNode(tParseNode* node, int* dst, tInputOpCode* code, int cap, int op, int defaultModifier);
+    int compileParseNode(tParseNode* node, int* dst, void* vcode, int cap, int defaultModifier)
+        __asm__("compileParseNode__15cInputMapParserP10tParseNodeRiP12tInputOpCodei16eButtonModifiers");
+    int compileBinaryNode(tParseNode* node, int* dst, tInputOpCode* code, int cap, int op, int defaultModifier)
+        __asm__("compileBinaryNode__15cInputMapParserP10tParseNodeRiP12tInputOpCodei13eInputOpCodes16eButtonModifiers");
+    int compileUnaryNode(tParseNode* node, int* dst, tInputOpCode* code, int cap, int op, int defaultModifier)
+        __asm__("compileUnaryNode__15cInputMapParserP10tParseNodeRiP12tInputOpCodei13eInputOpCodes16eButtonModifiers");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
-    cInputMapParser(void* file, void* length);
+    cInputMapParser(void* file, void* length) __asm__("__15cInputMapParserPCci");
 };
 
 CHECK_OFFSET(cInputMapParser, File, 0x00000);
@@ -256,17 +260,20 @@ struct cInputPreProcessor {
 
     // Methods bound to their retail symbols by asm labels.
     void* loadFileSize(const char* path, int* outSize);
-    void readFile(int path, int fn) __asm__("cInputPreProcessor_readFile");
-    bool copyLine(tInputSource* isrc, int path, int fn);
+    void readFile(int path, int fn) __asm__("readFile__18cInputPreProcessorPCcT1");
+    bool copyLine(tInputSource* isrc, int path, int fn) __asm__("copyLine__18cInputPreProcessorR12tInputSourcePCcT2");
     void writeString(const char* str);
     void writeChar(char ch);
     void writeTagLine(int line, const char* name);
-    void readChar(tInputSource* isrc);
-    void skipCComment(tInputSource* isrc, int path, int fileName);
-    void skipCppComment(tInputSource* isrc, int path, int fileName);
-    void skipToEOL(tInputSource* isrc);
-    void readCmdLine(tInputSource* isrc, int path, int fn);
-    void error();
+    void readChar(tInputSource* isrc) __asm__("readChar__18cInputPreProcessorR12tInputSource");
+    void skipCComment(tInputSource* isrc, int path, int fileName)
+        __asm__("skipCComment__18cInputPreProcessorR12tInputSourcePCcT2");
+    void skipCppComment(tInputSource* isrc, int path, int fileName)
+        __asm__("skipCppComment__18cInputPreProcessorR12tInputSourcePCcT2");
+    void skipToEOL(tInputSource* isrc) __asm__("skipToEOL__18cInputPreProcessorR12tInputSource");
+    void readCmdLine(tInputSource* isrc, int path, int fn)
+        __asm__("readCmdLine__18cInputPreProcessorR12tInputSourcePCcT2");
+    void error() __asm__("error__18cInputPreProcessorR12tInputSourcePCcN22");
 };
 
 CHECK_OFFSET(cInputPreProcessor, OutputTop, 0x0);
@@ -308,11 +315,11 @@ struct cInputExec {
                                     //       cInputMap::getValue1 / getState1 store configs 1..8 (0x10C..0x128)
 
     // Methods bound to their retail symbols by asm labels.
-    float getRegister(unsigned int id);
+    float getRegister(unsigned int id) __asm__("getRegister__10cInputExeci");
     void* getTempReg(int i);
     float getConfig(int varIndex);
     float execute(cInputPad* list, tInputOpCode* code);
-    float getButton(int idx, unsigned int kind) __asm__("cInputExec_getButton");
+    float getButton(int idx, unsigned int kind) __asm__("getButton__10cInputExeci16eButtonModifiers");
 
     cInputExec();
 };

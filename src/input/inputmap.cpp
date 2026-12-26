@@ -55,13 +55,14 @@ void cInputMap::purge()
 //100%
 INCLUDE_ASM("input/inputmap", loadMapFile1__9cInputMapPCc);
 #ifdef SKIP_ASM
-void cInputMap_loadMapFile_vvi(void* self, void* data, int size) __asm__("cInputMap_loadMapFile");
+void cInputMap_loadMapFile_vvi(void* self, void* data, int size) __asm__("loadMapFile__9cInputMapPCci");
 extern "C" void* FILE_loadsize(const char* path, int* size, int a2);
 
 /**
  * Loads an input map script from a file and compiles it into the map.
  *
- * Reads the whole file with FILE_loadsize (flag 0x100), passes the text and its size to cInputMap_loadMapFile and then
+ * Reads the whole file with FILE_loadsize (flag 0x100), passes the text and its size to loadMapFile__9cInputMapPCci
+ * and then
  * frees the buffer. Nothing calls it.
  *
  * @param path  the map file's path (On Tour fn)
@@ -78,7 +79,7 @@ void cInputMap::loadMapFile1(const char* path)
 #endif
 
 //100%
-INCLUDE_ASM("input/inputmap", cInputMap_loadMapFile);
+INCLUDE_ASM("input/inputmap", loadMapFile__9cInputMapPCci);
 #ifdef SKIP_ASM
 /**
  * Creates the parser for an input-map script that is already in memory.
@@ -103,7 +104,7 @@ INCLUDE_ASM("input/inputmap", compileMap__9cInputMapiPCc);
  *
  * First makes sure at least 256 words are free, growing the buffer by 1024 words ("TempOpCodes") and copying
  * the old code across. Then records where the statement's code starts in the offset table and appends what
- * cInputMapParser_compileStatement() emits.
+ * compileStatement__15cInputMapParserPCcP12tInputOpCodei16eButtonModifiers() emits.
  *
  * @param idx  statement slot (input state id) that receives the code
  * @param src  name of the statement in the map file
@@ -174,7 +175,7 @@ float cInputMap::getValue(cInputPad* inputPad, int id)
 #endif
 
 //100%
-INCLUDE_ASM("input/inputmap", getValue1__9cInputMapP9cInputPadiiffffffff);
+INCLUDE_ASM("input/inputmap", getValue1__9cInputMapP9cInputPadi16eButtonModifiersffffffff);
 #ifdef SKIP_ASM
 /**
  * Evaluates one compiled map statement against a controller pad with a default button modifier and eight config values.
@@ -234,7 +235,7 @@ bool cInputMap::getState(cInputPad* inputPad, int id)
 #endif
 
 //100%
-INCLUDE_ASM("input/inputmap", getState1__9cInputMapP9cInputPadiiffffffff);
+INCLUDE_ASM("input/inputmap", getState1__9cInputMapP9cInputPadi16eButtonModifiersffffffff);
 #ifdef SKIP_ASM
 /**
  * Tells whether one compiled map statement is nonzero for a controller pad, with a default button modifier and eight

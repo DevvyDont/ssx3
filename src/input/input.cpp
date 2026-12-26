@@ -58,7 +58,7 @@ float cInput::getValue(int state)
 
 
 //100%
-INCLUDE_ASM("input/input", getValue1__6cInputiiffffffff);
+INCLUDE_ASM("input/input", getValue1__6cInputi16eButtonModifiersffffffff);
 #ifdef SKIP_ASM
 /**
  * Reads an input state's analogue value with a button modifier and eight config values, through the input's map and
@@ -100,7 +100,7 @@ bool cInput::getState(int state)
 
 
 //100%
-INCLUDE_ASM("input/input", getState1__6cInputiiffffffff);
+INCLUDE_ASM("input/input", getState1__6cInputi16eButtonModifiersffffffff);
 #ifdef SKIP_ASM
 /**
  * Tells whether an input state is active with a button modifier and eight config values, through the input's map and

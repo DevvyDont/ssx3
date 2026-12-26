@@ -3512,7 +3512,7 @@ int cColorMenuItem::input()
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cColorMenuItem_preRender);
+INCLUDE_ASM("util/menu", preRender__14cColorMenuItem);
 #ifdef SKIP_ASM
 struct sRect_2CEEE8 { float x, y, w, h; };
 
@@ -3541,7 +3541,7 @@ static inline float textWidth_2CEEE8(cColorMenuItem* item, const char* str)
  * @param item  the colour-channel menu item (this)
  * @return @p ret
  */
-extern "C" sRect_2CEEE8* cColorMenuItem_preRender(sRect_2CEEE8* ret, cColorMenuItem* item)
+extern "C" sRect_2CEEE8* preRender__14cColorMenuItem(sRect_2CEEE8* ret, cColorMenuItem* item)
 {
     sRect_2CEEE8 rect;
     char buf[64];
@@ -3738,7 +3738,7 @@ void cExpandMenuItemMenu::onChange(cMenuItem* item)
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cExpandMenuItem1__15cExpandMenuItem);
+INCLUDE_ASM("util/menu", __15cExpandMenuItem);
 #ifdef SKIP_ASM
 void* cMenu_cMenu(void* self) __asm__("__5cMenu");
 cMenuItem* cMenuItem_cMenuItem_id(cMenuItem* self, int id) __asm__("__9cMenuItemi");
@@ -3748,7 +3748,7 @@ struct sMenuSlot_F7E8 {
     void* item;
     sMenuSlot_F7E8() {}
     // NOTE: class-scope placement new[] only so this candidate can be tested before the unit's global
-    // inline operator new[] (defined later, in cExpandMenuItem_cExpandMenuItem's block) is moved above this function.
+    // inline operator new[] (defined later, in __15cExpandMenuItemiP9cMenuItem's block) is moved above this function.
     static void* operator new[](unsigned int, void* p) { return p; }
 };
 
@@ -3780,7 +3780,7 @@ void* cExpandMenuItem::cExpandMenuItem1()
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cExpandMenuItem_cExpandMenuItem);
+INCLUDE_ASM("util/menu", __15cExpandMenuItemiP9cMenuItem);
 #ifdef SKIP_ASM
 inline void* operator new[](unsigned int, void* p) { return p; }
 
@@ -3796,7 +3796,7 @@ inline void* operator new[](unsigned int, void* p) { return p; }
  * @return @p self
  */
 #if RETAIL_VTABLES
-extern "C" void* cExpandMenuItem_cExpandMenuItem(cExpandMenuItem* self, int id, cMenuItem* title)
+extern "C" void* __15cExpandMenuItemiP9cMenuItem(cExpandMenuItem* self, int id, cMenuItem* title)
 {
     cMenuItem_cMenuItem_id(self, id);
     self->Title = title;
@@ -4591,7 +4591,7 @@ int cGraphMenuItem::input()
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cGraphMenuItem_preRender);
+INCLUDE_ASM("util/menu", preRender__14cGraphMenuItem);
 #ifdef SKIP_ASM
 static inline cFont* font_2D0D48(cGraphMenuItem* item)
 {
@@ -4609,7 +4609,7 @@ static inline cFont* font_2D0D48(cGraphMenuItem* item)
  * @param item  the graph item
  * @return @p ret
  */
-extern "C" tRect* cGraphMenuItem_preRender(tRect* ret, cGraphMenuItem* item)
+extern "C" tRect* preRender__14cGraphMenuItem(tRect* ret, cGraphMenuItem* item)
 {
     int margin = 100;
     int focused = 0;

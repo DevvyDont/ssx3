@@ -12,7 +12,7 @@
 //   cStreamPause_vtbl:        slot 1 ~cStreamPause, slots 2 / 3 __pure_virtual.
 //   cGenericStreamPause_vtbl: slot 1 ~cGenericStreamPause, 2 StreamFocusRender, 3 Flush.
 // ~cStreamPause is inline: [R] ~cGenericStreamPause stores cStreamPause_vtbl itself; retail's out-of-line copy
-// cStreamPause__cStreamPause (main/all_in_one_main.cpp) stays a C function.
+// _$_12cStreamPause (main/all_in_one_main.cpp) stays a C function.
 
 #include "bx/memman.h"
 #include "vtable.h"
@@ -41,6 +41,6 @@ extern int kNullNameField_main;
 extern int kNullNameField_main_word1;
 extern void* cStreamPause_vtbl[];
 
-extern "C" void func_00242EB8(int init, int prio);
+extern "C" void __sti__all_in_one_main_cpp(int init, int prio);
 
 #endif /* MAIN_STREAMPAUSE_H */

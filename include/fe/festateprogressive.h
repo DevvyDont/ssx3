@@ -27,7 +27,7 @@ struct cFEStateProgressive : public cUIState {
     // The PS2 builds it inline (cStartScreen::load); the host's start screen uses this.
     cFEStateProgressive(cUIEngine* engine) : cUIState(engine) {}
     // The cUIState virtuals it overrides (cFEStateProgressive_vtbl slots 1, 4, 19 and 20).
-    virtual ~cFEStateProgressive();  // 1 cFEStateProgressive__cFEStateProgressive__FPv (a C function on the PS2)
+    virtual ~cFEStateProgressive();  // 1 _$_19cFEStateProgressive (a C function on the PS2)
     virtual void onCreateScreen();
     virtual void onWidgetEvent(cUIThing* pWidget, unsigned int Event);
     virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int index);
@@ -48,7 +48,7 @@ struct cUIStateDisplayModePopup : public cUIState {
     // onCreateScreen.
     cUIStateDisplayModePopup(cUIEngine* engine, signed char interlaced) : cUIState(engine), mInterlaced(interlaced) {}
     // The cUIState virtuals it overrides (cUIStateDisplayModePopup_vtbl slots 1, 4, 12, 19 and 20).
-    virtual ~cUIStateDisplayModePopup();    // 1 cUIStateDisplayModePopup__cUIStateDisplayModePopup__FPv (C, PS2)
+    virtual ~cUIStateDisplayModePopup();    // 1 _$_24cUIStateDisplayModePopup (C, PS2)
     virtual void onCreateScreen();
     virtual void onUpdate();
     virtual void onWidgetEvent(cUIThing* pWidget, unsigned int Event) __asm__("cUIStateDisplayModePopup_onWidgetEvent");

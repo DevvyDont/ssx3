@@ -32,7 +32,7 @@ struct cInitLoadScreen : public cAppModule {
     int progressive;                // 0x04 [O] (On Tour bool); [U] activateProgressiveMode sets it
     int ending;                     // 0x08 [O] (On Tour bool, +0x5 there); [U] loseFocus sets it, update reads it
 
-    // Inline (cPreStartScreen::update inlines it; copy: cInitLoadScreen_cInitLoadScreen).
+    // Inline (cPreStartScreen::update inlines it; copy: __15cInitLoadScreen).
     cInitLoadScreen() { progressive = 0; ending = 0; }
     virtual ~cInitLoadScreen();   // 1 g++'s own symbol _$_15cInitLoadScreen (the retail label renamed)
     virtual void load();                // 2
@@ -50,12 +50,12 @@ struct cLoadScreen : public cFadeScreen {
     //   the vptr 0x00, FadeTimer 0x04, IsEnding 0x08: cFadeScreen's; [R] ctor = its vtable (cLoadScreen_vtbl)
     cUIEngine* mpUI;                // 0x0C [O]; [R] ctor
 
-    // Inline (cStartScreen::cStartScreen and the load screens inline it; copy: cLoadScreen_cLoadScreen). The host
+    // Inline (cStartScreen::cStartScreen and the load screens inline it; copy: __11cLoadScreen). The host
     // defines it once, as that copy's member (main/all_in_one_main.cpp): the class is abstract.
 #if RETAIL_VTABLES
     cLoadScreen() { mpUI = 0; }
 #else
-    cLoadScreen() __asm__("cLoadScreen_cLoadScreen");
+    cLoadScreen() __asm__("__11cLoadScreen");
 #endif /* RETAIL_VTABLES */
     virtual bool loseFocus();          // 4
     virtual void update();           // 6
@@ -145,7 +145,7 @@ struct cGameLoadScreen : public cLoadScreen {
     //   the vptr 0x00 .. mpUI 0x0C: cLoadScreen's; [R] ctor = cGameLoadScreen_vtbl; [U] load, purge, render use mpUI
     int mTexID[2];                  // 0x10 [O]; [R] ctor
 
-    // Inline (cPreGameLoadScreen::update inlines it; copy: cGameLoadScreen_cGameLoadScreen).
+    // Inline (cPreGameLoadScreen::update inlines it; copy: __15cGameLoadScreen).
     cGameLoadScreen() { mTexID[0] = 0; mTexID[1] = 0; }
     virtual ~cGameLoadScreen();   // 1 g++'s own symbol _$_15cGameLoadScreen (the retail label renamed)
     virtual void load();                // 2
@@ -175,7 +175,7 @@ RETAIL_VTABLE_ALIAS("_vt$15cGameLoadScreen", "cGameLoadScreen_vtbl")
 //
 // Size 0x1C:
 //   [R] cPreFELoadScreen::update: cMemMan_alloc(0x1C, "FELoad") + the inlined ctor (cFadeScreen::cFadeScreen, vtable,
-//       0xC / 0x10 / 0x14 = 0); the same stores in cFELoadScreen_cFELoadScreen;
+//       0xC / 0x10 / 0x14 = 0); the same stores in __13cFELoadScreen;
 //   [O] On Tour's class is 0x1C: cLoadScreen (0x10) + int mTexID[2] + int SplashTexID.
 // Base: cLoadScreen (above, 0x10: mpUI at 0xC) : cFadeScreen (main/fadescreen.h, 0xC) : cAppModule (the vptr). Vtable
 // cFELoadScreen_vtbl (0x0047D740, 7 slots: 1 dtor, 2 load, 3 purge, 4 cLoadScreen::loseFocus, 5 gainFocus, 6 update,
@@ -203,7 +203,7 @@ struct cFELoadScreen : public cLoadScreen {
                                     //       states read them through mpParentModule
     int SplashTexID;                // 0x018 [O]; [U] load sets -1; purge frees it when >= 0
 
-    // Inline (cPreFELoadScreen::update inlines it; copy: cFELoadScreen_cFELoadScreen).
+    // Inline (cPreFELoadScreen::update inlines it; copy: __13cFELoadScreen).
     cFELoadScreen() { mTexID[0] = 0; mTexID[1] = 0; }
     virtual ~cFELoadScreen();   // 1 g++'s own symbol _$_13cFELoadScreen (the retail label renamed)
     // Methods bound to their retail symbols by asm labels. loseFocus (slot 4) is cLoadScreen's.

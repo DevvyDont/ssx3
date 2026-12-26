@@ -1995,7 +1995,7 @@ lbl_00241F54 = 0x00241F54; //type:label
 lbl_00241F90 = 0x00241F90; //type:label
 
 // --- src/main/all_in_one_main.cpp ---
-func_00242EB8 = 0x00242EB8; //type:func
+__sti__all_in_one_main_cpp = 0x00242EB8; //type:func
 
 // --- src/main/all_in_one_main.cpp ---
 
@@ -2419,7 +2419,7 @@ func_002C0B70 = 0x002C0B70; //type:func
 func_002C1688__FPv = 0x002C1688; //type:func
 
 // --- src/util/bxps2memcard.cpp ---
-func_002C2F18 = 0x002C2F18; //type:func
+init__14cSurfPropCache = 0x002C2F18; //type:func
 lbl_002C490C = 0x002C490C; //type:label
 lbl_002C4980 = 0x002C4980; //type:label
 lbl_002C4990 = 0x002C4990; //type:label

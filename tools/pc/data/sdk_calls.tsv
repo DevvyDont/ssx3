@@ -1,10 +1,10 @@
 category	callee	unit	caller	site	boundary
-ea-mem	MEM_fill	main/memcard	cMCOverlayManager_ManagerLoadSaveUpdate	main/memcard.cpp	boundary
-ea-mem	MEM_fill	main/memcard	cMCOverlayManager_ManagerLoadSaveUpdate	main/memcard.cpp	boundary
+ea-mem	MEM_fill	main/memcard	ManagerLoadSaveUpdate__17cMCOverlayManager	main/memcard.cpp	boundary
+ea-mem	MEM_fill	main/memcard	ManagerLoadSaveUpdate__17cMCOverlayManager	main/memcard.cpp	boundary
 ea-mem	MEM_fill	main/memcard	GatherDeviceInfo1__17cMCOverlayManageri	main/memcard.cpp	boundary
-ea-mem	MEM_fill	main/memcard	cMCOverlayManager_cMCOverlayManager	main/memcard.cpp	boundary
-ea-mem	MEM_fill	main/memcard	cMCOverlayManager_cMCOverlayManager	main/memcard.cpp	boundary
-ea-mem	MEM_fill	main/memcard	cMCOverlayManager_cMCOverlayManager	main/memcard.cpp	boundary
+ea-mem	MEM_fill	main/memcard	__17cMCOverlayManager	main/memcard.cpp	boundary
+ea-mem	MEM_fill	main/memcard	__17cMCOverlayManager	main/memcard.cpp	boundary
+ea-mem	MEM_fill	main/memcard	__17cMCOverlayManager	main/memcard.cpp	boundary
 sdk-scf	sceScfGetSpdif	util/consoleconfig	__17cPS2ConsoleConfig	util/consoleconfig.cpp	boundary
 sdk-scf	sceScfGetLanguage	util/consoleconfig	__17cPS2ConsoleConfig	util/consoleconfig.cpp	boundary
 sdk-scf	sceScfGetDateFormat	util/consoleconfig	__17cPS2ConsoleConfig	util/consoleconfig.cpp	boundary
@@ -197,7 +197,7 @@ ea-file	FILE_loadsize	input/inputmap	loadMapFile1__9cInputMapPCc	input/inputmap.
 ea-mem	MEM_copy	input/inputmap	compileMap__9cInputMapiPCc	input/inputmap.cpp	boundary
 ea-mem	MEM_copy	input/inputmap	purgeMapFile__9cInputMap	input/inputmap.cpp	boundary
 ea-mem	MEM_fill	input/inputpad	update__9cInputPadiPCf	input/inputpad.cpp	boundary
-ea-file	FILE_loadsize	input/inputparse	cInputPreProcessor_readFile	input/inputparse.cpp	boundary
+ea-file	FILE_loadsize	input/inputparse	readFile__18cInputPreProcessorPCcT1	input/inputparse.cpp	boundary
 sdk-pad	scePadPortClose	input/ps2pad	__13cPS2PadDeviceii	input/ps2pad.cpp	boundary
 sdk-pad	scePadGetState	input/ps2pad	sampleButtons__13cPS2PadDevicePfi	input/ps2pad.cpp	boundary
 sdk-pad	scePadInfoMode	input/ps2pad	sampleButtons__13cPS2PadDevicePfi	input/ps2pad.cpp	boundary

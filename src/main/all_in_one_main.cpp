@@ -84,7 +84,7 @@
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", func_00242EB8);
+INCLUDE_ASM("main/all_in_one_main", __sti__all_in_one_main_cpp);
 #ifdef SKIP_ASM
 struct sSlot_2EB8 {
     unsigned a : 8;
@@ -124,7 +124,7 @@ extern sSlot_2EB8 kAnimIDInvalid_main;
  * @param init  1 to construct, 0 to destroy
  * @param prio  the init priority; only DEFAULT_INIT_PRIORITY is handled
  */
-extern "C" void func_00242EB8(int init, int prio)
+extern "C" void __sti__all_in_one_main_cpp(int init, int prio)
 {
     if (prio == DEFAULT_INIT_PRIORITY) {
         if (init != 0) {
@@ -143,7 +143,7 @@ extern "C" void func_00242EB8(int init, int prio)
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cGame__cGame);
+INCLUDE_ASM("main/all_in_one_main", _$_5cGame);
 #ifdef SKIP_ASM
 extern void* cGameState_vtbl_view[] __asm__("cGameState_vtbl");
 
@@ -153,7 +153,7 @@ extern void* cGameState_vtbl_view[] __asm__("cGameState_vtbl");
  *
  * @param flags  g++ destructor flags; bit 0 set frees the object's memory
  */
-extern "C" void cGame__cGame(cGame* self, int flags)
+extern "C" void _$_5cGame(cGame* self, int flags)
 {
 #if RETAIL_VTABLES
     void** gameStateVtbl = cGameState_vtbl_view;
@@ -234,7 +234,7 @@ extern "C" void func_002438E8(void) {
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cSSXApp__cSSXApp);
+INCLUDE_ASM("main/all_in_one_main", _$_7cSSXApp);
 #ifdef SKIP_ASM
 /**
  * Destroys the SSX application: destroys its three cBXString members, then runs the cAppMan destructor.
@@ -243,7 +243,7 @@ INCLUDE_ASM("main/all_in_one_main", cSSXApp__cSSXApp);
  *
  * @param flags  g++ destructor flags, passed to cAppMan__cAppMan(); bit 0 set frees the object's memory
  */
-extern "C" void cSSXApp__cSSXApp(cSSXApp* self, int flags)
+extern "C" void _$_7cSSXApp(cSSXApp* self, int flags)
 {
     self->CommandLineTrack.~cBXString();
     self->Password.~cBXString();
@@ -262,7 +262,7 @@ HEADER_INCLUDE_ASM("main/all_in_one_main", getInput__7cSSXAppi);
 HEADER_INCLUDE_ASM("main/all_in_one_main", getInputMap__7cSSXAppi);
 HEADER_INCLUDE_ASM("main/all_in_one_main", getGameManager__7cSSXApp);
 //100%
-INCLUDE_ASM("main/all_in_one_main", cSSXApp_getUserName);
+INCLUDE_ASM("main/all_in_one_main", getUserName__7cSSXApp);
 #ifdef SKIP_ASM
 /**
  * Returns the address of the application's UserName string.
@@ -270,12 +270,12 @@ INCLUDE_ASM("main/all_in_one_main", cSSXApp_getUserName);
  * @param ssxApp  the application object (taken as an int)
  * @return @p ssxApp + 0xC4, the UserName cBXString
  */
-extern "C" int cSSXApp_getUserName(int ssxApp) {
+extern "C" int getUserName__7cSSXApp(int ssxApp) {
     return ssxApp + 196;
 }
 #endif
 //100%
-INCLUDE_ASM("main/all_in_one_main", cSSXApp_getPassword);
+INCLUDE_ASM("main/all_in_one_main", getPassword__7cSSXApp);
 #ifdef SKIP_ASM
 /**
  * Returns the address of the application's Password string.
@@ -283,7 +283,7 @@ INCLUDE_ASM("main/all_in_one_main", cSSXApp_getPassword);
  * @param ssxApp  the application object (taken as an int)
  * @return @p ssxApp + 0xC8, the Password cBXString
  */
-extern "C" int cSSXApp_getPassword(int ssxApp) {
+extern "C" int getPassword__7cSSXApp(int ssxApp) {
     return ssxApp + 200;
 }
 #endif
@@ -300,7 +300,7 @@ HEADER_INCLUDE_ASM("main/all_in_one_main", InFE__7cSSXApp);
 HEADER_INCLUDE_ASM("main/all_in_one_main", GetFEAsyncManager__7cSSXApp);
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cFadeScreen__cFadeScreen);
+INCLUDE_ASM("main/all_in_one_main", _$_11cFadeScreen);
 #ifdef SKIP_ASM
 /**
  * Destroys a screen fade: resets the vtable to the root module vtable cAppModule_vtbl and frees the object when asked.
@@ -312,7 +312,7 @@ INCLUDE_ASM("main/all_in_one_main", cFadeScreen__cFadeScreen);
  *
  * @param flags  destructor flags; bit 0 frees the memory with operator_delete()
  */
-extern "C" void cFadeScreen__cFadeScreen(cFadeScreen* self, int flags)
+extern "C" void _$_11cFadeScreen(cFadeScreen* self, int flags)
 {
     self->cFadeScreen::~cFadeScreen();
     if (flags & 1) {
@@ -360,7 +360,7 @@ void cPreStartScreen::load()
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cInitLoadScreen_cInitLoadScreen);
+INCLUDE_ASM("main/all_in_one_main", __15cInitLoadScreen);
 #ifdef SKIP_ASM
 /**
  * Constructs the initial load screen: installs cInitLoadScreen_vtbl and clears its two flags (+0x4 and +0x8).
@@ -369,7 +369,7 @@ INCLUDE_ASM("main/all_in_one_main", cInitLoadScreen_cInitLoadScreen);
  *
  * @return @p self
  */
-extern "C" void *cInitLoadScreen_cInitLoadScreen(cInitLoadScreen* self) {
+extern "C" void *__15cInitLoadScreen(cInitLoadScreen* self) {
     return new (self) cInitLoadScreen;
 }
 #endif
@@ -377,7 +377,7 @@ extern "C" void *cInitLoadScreen_cInitLoadScreen(cInitLoadScreen* self) {
 INCLUDE_ASM("main/all_in_one_main", activateProgressiveMode__15cInitLoadScreen);
 #ifdef SKIP_ASM
 /**
- * Sets the initial load screen's flag at +0x4 to 1 (the field after the vtable, cleared by cInitLoadScreen_cInitLoadScreen).
+ * Sets the initial load screen's flag at +0x4 to 1 (the field after the vtable, cleared by __15cInitLoadScreen).
  *
  * cInitLoadScreen::loseFocus uses the other flag (+0x8) as the ending flag.
  *
@@ -389,19 +389,19 @@ void cInitLoadScreen::activateProgressiveMode()
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cLoadScreen__cLoadScreen);
+INCLUDE_ASM("main/all_in_one_main", _$_11cLoadScreen);
 #ifdef SKIP_ASM
 /**
  * Destroys a plain load screen: resets the vtable to the root module vtable cAppModule_vtbl and frees the object when asked.
  *
- * It is the destructor slot (+0xC) of cLoadScreen_vtbl, the vtable cLoadScreen_cLoadScreen installs (loseFocus is
+ * It is the destructor slot (+0xC) of cLoadScreen_vtbl, the vtable __11cLoadScreen installs (loseFocus is
  * cLoadScreen::loseFocus).
  *
  * The out-of-line copy of cLoadScreen's implicit inline destructor (main/loadscreens.h), so a C function.
  *
  * @param flags  destructor flags; bit 0 frees the memory with operator_delete()
  */
-extern "C" void cLoadScreen__cLoadScreen(cLoadScreen* self, int flags)
+extern "C" void _$_11cLoadScreen(cLoadScreen* self, int flags)
 {
     self->cLoadScreen::~cLoadScreen();
     if (flags & 1) {
@@ -411,7 +411,7 @@ extern "C" void cLoadScreen__cLoadScreen(cLoadScreen* self, int flags)
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cLoadScreen_cLoadScreen);
+INCLUDE_ASM("main/all_in_one_main", __11cLoadScreen);
 #ifdef SKIP_ASM
 extern "C" void __11cFadeScreen(void *);
 
@@ -426,7 +426,7 @@ extern "C" void __11cFadeScreen(void *);
  * @return @p self
  */
 #if RETAIL_VTABLES
-extern "C" void *cLoadScreen_cLoadScreen(cLoadScreen* self) {
+extern "C" void *__11cLoadScreen(cLoadScreen* self) {
     __11cFadeScreen(self);
     self->mpUI = 0;
     VPTR_OF(cAppModule, self) = (void**)cLoadScreen_vtbl;
@@ -469,7 +469,7 @@ INCLUDE_ASM("main/all_in_one_main", _$_15cGameLoadScreen);
  * frees the object when asked.
  *
  * It is the destructor slot (+0xC) of cGameLoadScreen_vtbl, whose load slot is cGameLoadScreen::load (loads the
- * "data/ui/gl" game load screen); cGameLoadScreen_cGameLoadScreen installs that vtable.
+ * "data/ui/gl" game load screen); __15cGameLoadScreen installs that vtable.
  */
 cGameLoadScreen::~cGameLoadScreen()
 {
@@ -477,7 +477,7 @@ cGameLoadScreen::~cGameLoadScreen()
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cGameLoadScreen_cGameLoadScreen);
+INCLUDE_ASM("main/all_in_one_main", __15cGameLoadScreen);
 #ifdef SKIP_ASM
 /**
  * Constructs the game load screen: runs the fade constructor cFadeScreen::cFadeScreen, clears the UI engine pointer
@@ -487,7 +487,7 @@ INCLUDE_ASM("main/all_in_one_main", cGameLoadScreen_cGameLoadScreen);
  *
  * @return @p self
  */
-extern "C" void *cGameLoadScreen_cGameLoadScreen(cGameLoadScreen* self) {
+extern "C" void *__15cGameLoadScreen(cGameLoadScreen* self) {
     return new (self) cGameLoadScreen;
 }
 #endif
@@ -520,7 +520,7 @@ cFELoadScreen::~cFELoadScreen()
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cFELoadScreen_cFELoadScreen);
+INCLUDE_ASM("main/all_in_one_main", __13cFELoadScreen);
 #ifdef SKIP_ASM
 /**
  * Constructs a front-end load screen: runs the fade constructor cFadeScreen::cFadeScreen, clears the UI engine pointer
@@ -530,7 +530,7 @@ INCLUDE_ASM("main/all_in_one_main", cFELoadScreen_cFELoadScreen);
  *
  * @return @p self
  */
-extern "C" void *cFELoadScreen_cFELoadScreen(cFELoadScreen* self) {
+extern "C" void *__13cFELoadScreen(cFELoadScreen* self) {
     return new (self) cFELoadScreen;
 }
 #endif
@@ -550,7 +550,7 @@ int cFELoadScreen::getTexttureID(int index)
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cGameState__cGameState);
+INCLUDE_ASM("main/all_in_one_main", _$_10cGameState);
 #ifdef SKIP_ASM
 /**
  * Destroys a game-flow state: resets the vtable pointer (+0xC) to the base game-state vtable cGameState_vtbl and frees the
@@ -561,7 +561,7 @@ INCLUDE_ASM("main/all_in_one_main", cGameState__cGameState);
  *
  * @param flags  destructor flags; bit 0 frees the memory with operator_delete()
  */
-extern "C" void cGameState__cGameState(cGameState* self, int flags)
+extern "C" void _$_10cGameState(cGameState* self, int flags)
 {
     self->cGameState::~cGameState();
     if (flags & 1) {
@@ -1091,25 +1091,25 @@ void cVisualEffectsObjNode::render()
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cGameModeHandler_cGameModeHandler);
+INCLUDE_ASM("main/all_in_one_main", __16cGameModeHandler);
 #ifdef SKIP_ASM
 /**
  * Constructs a game mode handler: installs the base handler vtable cGameModeHandler_vtbl.
  *
  * cGameModeHandler_vtbl's slots are the base cGameModeHandler methods (cGameModeHandler::purge, cleanRiderRanksPoints,
- * cleanRiderRanksTime and the stubs after cGameModeHandler_setManager).
+ * cleanRiderRanksTime and the stubs after setManager__16cGameModeHandlerP12cGameModeMan).
  *
  * @param handler  the handler
  * @return @p handler
  */
-extern "C" int **cGameModeHandler_cGameModeHandler(int **handler) {
+extern "C" int **__16cGameModeHandler(int **handler) {
     new (handler) cGameModeHandler;
     return handler;
 }
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cGameModeHandler__cGameModeHandler);
+INCLUDE_ASM("main/all_in_one_main", _$_16cGameModeHandler);
 #ifdef SKIP_ASM
 /**
  * Destroys a game mode handler: resets the vtable to the base handler vtable cGameModeHandler_vtbl and frees the object when
@@ -1119,7 +1119,7 @@ INCLUDE_ASM("main/all_in_one_main", cGameModeHandler__cGameModeHandler);
  *
  * @param flags  destructor flags; bit 0 frees the memory with operator_delete()
  */
-extern "C" void cGameModeHandler__cGameModeHandler(cGameModeHandler* self, int flags)
+extern "C" void _$_16cGameModeHandler(cGameModeHandler* self, int flags)
 {
     self->cGameModeHandler::~cGameModeHandler();
     if (flags & 1) {
@@ -1129,14 +1129,14 @@ extern "C" void cGameModeHandler__cGameModeHandler(cGameModeHandler* self, int f
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cGameModeHandler_setManager);
+INCLUDE_ASM("main/all_in_one_main", setManager__16cGameModeHandlerP12cGameModeMan);
 #ifdef SKIP_ASM
 /**
  * Sets the game mode manager that every game mode handler uses (the static cGameModeHandler_pManager).
  *
  * @param gameModeMan  the cGameModeMan (passed as an int)
  */
-extern "C" void cGameModeHandler_setManager(int gameModeMan) {
+extern "C" void setManager__16cGameModeHandlerP12cGameModeMan(int gameModeMan) {
     cGameModeHandler_pManager = (cGameModeMan*)(gameModeMan);
 }
 #endif
@@ -1370,7 +1370,7 @@ cGMPointHandler::~cGMPointHandler()
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cGMDebugHandler__cGMDebugHandler);
+INCLUDE_ASM("main/all_in_one_main", _$_15cGMDebugHandler);
 #ifdef SKIP_ASM
 /**
  * Destroys the single-heat random line-up handler: resets the vtable to the base handler vtable cGameModeHandler_vtbl and frees
@@ -1381,7 +1381,7 @@ INCLUDE_ASM("main/all_in_one_main", cGMDebugHandler__cGMDebugHandler);
  *
  * @param flags  destructor flags; bit 0 frees the memory with operator_delete()
  */
-extern "C" void cGMDebugHandler__cGMDebugHandler(int* self, int flags)
+extern "C" void _$_15cGMDebugHandler(int* self, int flags)
 {
     ((cGameModeHandler*)self)->cGameModeHandler::~cGameModeHandler();
     if (flags & 1) {
@@ -1527,7 +1527,7 @@ int cMCOverlayManager::getFirstCorruptFile()
 }
 #endif
 //100%
-INCLUDE_ASM("main/all_in_one_main", cMCOverlayManager_setNewFileName);
+INCLUDE_ASM("main/all_in_one_main", setNewFileName__17cMCOverlayManagerPCUs);
 #ifdef SKIP_ASM
 extern "C" unsigned short* strcpy1(unsigned short* dst, unsigned short* src);
 
@@ -1542,7 +1542,7 @@ void cMCOverlayManager::setNewFileName(unsigned short* name)
 }
 #endif
 //100%
-INCLUDE_ASM("main/all_in_one_main", cMCOverlayManager_setNewFileName1);
+INCLUDE_ASM("main/all_in_one_main", setNewFileName__17cMCOverlayManagerPCc);
 #ifdef SKIP_ASM
 /**
  * Converts an 8-bit string into the new file name (mNewFileName, +0x276) with strcpy3.
@@ -1555,7 +1555,7 @@ void cMCOverlayManager::setNewFileName1(char* name)
 }
 #endif
 //100%
-INCLUDE_ASM("main/all_in_one_main", cMCOverlayManager_getNewFileName);
+INCLUDE_ASM("main/all_in_one_main", getNewFileName__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Returns the overlay manager's new file name (mNewFileName, a 16-bit string).
@@ -1563,7 +1563,7 @@ INCLUDE_ASM("main/all_in_one_main", cMCOverlayManager_getNewFileName);
  * @param overlayManager  the cMCOverlayManager (taken as an int)
  * @return @p overlayManager + 0x276
  */
-extern "C" int cMCOverlayManager_getNewFileName(int overlayManager) {
+extern "C" int getNewFileName__17cMCOverlayManager(int overlayManager) {
     return overlayManager + 630;
 }
 #endif
@@ -1639,7 +1639,7 @@ INCLUDE_ASM("main/all_in_one_main", CallbackMemcard__17cMCOverlayManager);
 /**
  * Does nothing: the default for the overlay manager's void callbacks.
  *
- * cMCOverlayManager_cMCOverlayManager stores it in every void callback slot until the front end plugs in its own.
+ * __17cMCOverlayManager stores it in every void callback slot until the front end plugs in its own.
  */
 void cMCOverlayManager::CallbackMemcard()
 {
@@ -1652,7 +1652,7 @@ INCLUDE_ASM("main/all_in_one_main", CallbackFalse__17cMCOverlayManager);
 /**
  * Returns 0: a default for the overlay manager's bool callbacks.
  *
- * cMCOverlayManager_cMCOverlayManager stores it in callback slots such as callbackReadEnd.
+ * __17cMCOverlayManager stores it in callback slots such as callbackReadEnd.
  *
  * @return 0
  */
@@ -1668,7 +1668,7 @@ INCLUDE_ASM("main/all_in_one_main", CallbackTrue__17cMCOverlayManager);
 /**
  * Returns 1: a default for the overlay manager's bool callbacks.
  *
- * cMCOverlayManager_cMCOverlayManager stores it in callback slots such as callbackDeleteDone and callbackDeleteFailed.
+ * __17cMCOverlayManager stores it in callback slots such as callbackDeleteDone and callbackDeleteFailed.
  *
  * @return 1
  */
@@ -1811,8 +1811,9 @@ HEADER_INCLUDE_ASM("main/all_in_one_main", postUpdateOnline__5cGame);
 HEADER_INCLUDE_ASM("main/all_in_one_main", updateScreenFade__5cGame);
 HEADER_INCLUDE_ASM("main/all_in_one_main", updateVibration__5cGame);
 
+void* cFEStateProgressive__cFEStateProgressive(void* self) __asm__("_$_19cFEStateProgressive");
 //100%
-INCLUDE_ASM("main/all_in_one_main", cFEStateProgressive__cFEStateProgressive__FPv);
+INCLUDE_ASM("main/all_in_one_main", _$_19cFEStateProgressive);
 #ifdef SKIP_ASM
 /**
  * Destroys the progressive-scan popup state (vtable cFEStateProgressive_vtbl) through the UI-state base destructor cUIState__cUIState.
@@ -2475,7 +2476,7 @@ int cGameModeMan::cmpRanks(const void* a, const void* b)
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cStreamPause__cStreamPause);
+INCLUDE_ASM("main/all_in_one_main", _$_12cStreamPause);
 #ifdef SKIP_ASM
 /**
  * Destroys a stream-pause object of the base class: stores the base vtable cStreamPause_vtbl back and frees the object
@@ -2484,7 +2485,7 @@ INCLUDE_ASM("main/all_in_one_main", cStreamPause__cStreamPause);
  *
  * @param flags  g++ destructor flags (bit 0: free with operator_delete)
  */
-extern "C" void cStreamPause__cStreamPause(cStreamPause* self, int flags)
+extern "C" void _$_12cStreamPause(cStreamPause* self, int flags)
 {
     self->cStreamPause::~cStreamPause();
     if (flags & 1) {
@@ -2493,8 +2494,9 @@ extern "C" void cStreamPause__cStreamPause(cStreamPause* self, int flags)
 }
 #endif
 
+void* cUIStateDisplayModePopup__cUIStateDisplayModePopup(void* self) __asm__("_$_24cUIStateDisplayModePopup");
 //100%
-INCLUDE_ASM("main/all_in_one_main", cUIStateDisplayModePopup__cUIStateDisplayModePopup__FPv);
+INCLUDE_ASM("main/all_in_one_main", _$_24cUIStateDisplayModePopup);
 #ifdef SKIP_ASM
 /**
  * Destroys the display-mode popup state (vtable cUIStateDisplayModePopup_vtbl) by running the cUIState destructor cUIState__cUIState().
@@ -3336,14 +3338,15 @@ void cFELoadState::widgetCreateQP(cUIThing* widget)
 INCLUDE_ASM("main/all_in_one_main", func_00247E20__FPv);
 #ifdef SKIP_ASM
 /**
- * Runs a static-constructor pass: calls func_00242EB8(1, 0xFFFF), the static initialiser of the SSXApp globals.
+ * Runs a static-constructor pass: calls __sti__all_in_one_main_cpp(1, 0xFFFF), the static initialiser of the SSXApp
+ * globals.
  *
  * It is entry +0x2C of the global constructor table __CTOR_LIST__; func_00247E40 is its destructor twin. The declared
  * parameter is not used.
  */
 void func_00247E20(void* self)
 {
-    func_00242EB8(1, 0xffff);
+    __sti__all_in_one_main_cpp(1, 0xffff);
 }
 #endif
 
@@ -3351,12 +3354,13 @@ void func_00247E20(void* self)
 INCLUDE_ASM("main/all_in_one_main", func_00247E40__FPv);
 #ifdef SKIP_ASM
 /**
- * Runs a static-destructor pass: calls func_00242EB8(0, 0xFFFF), destroying what func_00247E20 constructed.
+ * Runs a static-destructor pass: calls __sti__all_in_one_main_cpp(0, 0xFFFF), destroying what func_00247E20
+ * constructed.
  *
  * It is entry +0x10 of the global destructor table D_0043CEE4. The declared parameter is not used.
  */
 void func_00247E40(void* self)
 {
-    func_00242EB8(0, 0xffff);
+    __sti__all_in_one_main_cpp(0, 0xffff);
 }
 #endif

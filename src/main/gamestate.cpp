@@ -1023,13 +1023,13 @@ void cGFTrackStartState::preloadInit()
 }
 #endif
 
-extern "C" void cGFTrackStartState_preloadUpdate(cGFTrackStartState* self);
+extern "C" void preloadUpdate__18cGFTrackStartState(cGFTrackStartState* self);
 
 // Declared again in the block below; this first declaration gives the host the retail name.
 void cAI_resolveRace(void* p) __asm__("resolveRace__3cAI");
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFTrackStartState_preloadUpdate);
+INCLUDE_ASM("main/gamestate", preloadUpdate__18cGFTrackStartState);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // FAKEMATCH: the range bounds 6 / 11 as locals `first` / `last` (li + slt instead of slti); plain literals 98.25%.
@@ -1159,7 +1159,7 @@ static inline int isOne_235080(int v)
  * 180
  * frames.
  */
-extern "C" void cGFTrackStartState_preloadUpdate(cGFTrackStartState* self)
+extern "C" void preloadUpdate__18cGFTrackStartState(cGFTrackStartState* self)
 {
     self->mPreLoadTicks += 1;
     switch (self->mPreLoadState) {
