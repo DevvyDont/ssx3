@@ -2,147 +2,72 @@
 #define MAIN_DEBUGMENU_H
 #pragma interface
 
-// The visual-effects debug menus: 21 cMenu subclasses (util/menu.h) of the retail unit main/debugmenu, one per effect
-// system (render toggles, light glow, fogs, screen tint, snow, board trail, splash, path arrow, avalanche, ...) plus
-// the two top-level menus that link to them with cSubMenuItem rows. Each menu is a cMenu whose own members are its
-// rows, embedded by value from 0x130 on; nothing else. EA's source: main/visualeffectsmenu.cpp (19 classes) and
-// main/aivisualeffectsmenu.cpp (cAvalancheMenu, cAIVisualEffectsMainMenu): the retail static initialisers are
-// __sti__visualeffectsmenu_cpp / __sti__aivisualeffectsmenu_cpp, and On Tour's DWARF compile units are
-// z:/main/game/source/main/{visualeffectsmenu,aivisualeffectsmenu}.cpp. This header is named after the retail unit.
+// The visual effects' debug menus: a cMenu (util/menu.h) for each effect, whose members are its rows, and two menus
+// that link to them. EA's sources are main/visualeffectsmenu.cpp and, for the last two, main/aivisualeffectsmenu.cpp.
 //
-// Every class has the same shape:
-//   - base cMenu (0x000-0x12F, a C++ base; its vptr at 0x12C, as in util/menu.h);
-//   - the constructor <Class>::<Class>() (asm label <Class>_<Class>) builds every row as a mem-initializer (a
-//     cNullMenuItem title at 0x130, a cSpaceMenuItem of 40 at 0x14C, then the editing rows bound to the effect's
-//     tuning globals) and addItem()s them in order;
-//   - the destructor <Class>__<Class>(this, flags) (vtable entry 1) runs ~cMenuItem (_$_9cMenuItem(row, 2)) on every
-//     row in reverse (the cARGBMenuItem rows are torn down inline: their 4 channel rows and title row, ~cMenu on
-//     their ExpandMenu at +0x18, then the row), then ~cMenu (_$_5cMenu(this, flags));
-//   - the vtable (9 entries) is cMenu's with entries 1 (destructor), 6 (onGainFocus) and 7 (onLoseFocus) overridden;
-//     <Class>::onGainFocus / onLoseFocus (retail labels <Class>_onGainFocus__FPv / _onLoseFocus__FPv) only call
-//     cMenu::onGainFocus / cMenu::onLoseFocus.
-// The rows' types are util/menu.h's (cNullMenuItem 0x1C, cSpaceMenuItem 0x18, cIntMenuItem 0x30, cFloatMenuItem 0x34,
-// cSubMenuItem 0x1C, cARGBMenuItem 0x65C); consecutive rows follow those sizes exactly, with no padding.
-//
-// Sizes: the end of the last row the constructor builds (= the start of the next static object: the 18 static
-// instances below are laid out back to back, each rounded up to 8). On Tour's DWARF (class sizes and members with
-// names, all starting at 0x130) agrees for 18 classes; for cDepthFogMenu, cDetailSystemMenu and cBoardTrailMenu
-// On Tour has extra (PSP / ski) rows, and retail's rows are named by On Tour's order and the retail row captions.
-//
-// Real C++ classes (`#pragma interface`; the vtable equates after each class bind g++'s vtable names to the
-// <Class>_vtbl tables): every field at its retail offset. Evidence tags:
-//   [R] retail constructor / destructor (the C bodies in src/main/debugmenu.cpp, all 100%, and their asm), the static
-//       instances' addresses (__sti__visualeffectsmenu_cpp / __sti__aivisualeffectsmenu_cpp);
-//   [U] how retail code uses the field;
-//   [O] SSX On Tour's DWARF (class <Class>: member names, types and order; offsets match retail unless noted).
-// A row's "[R] ctor (...)" gives the constructor's arguments, e.g. (id, "caption", &bound variable, min..max) for the
-// int/float rows; every row is also destroyed by the class's destructor (entry 1) and, unless noted, added to the menu.
+// Every class has the same shape: the constructor names its rows (a title, a space of 40, then a row for each of the
+// effect's settings, which are the effect's own globals) and adds them in order; the destructor is the compiler's own;
+// onGainFocus and onLoseFocus only call cMenu's. The names are On Tour's (docs/classes/debugmenu.md).
 
 #include "layout.h"
 #include "vtable.h"
 #include "util/menu.h"
 
-
-// cRenderTogglesMenu (0xA48): the "Render Toggles Menu" debug menu: a title, a spacer and 47 editing rows.
-// Size: [R] the constructor's last row, cIntMenuItem ShowSurfaceTypesItem, is at 0xA18 and ends at 0xA48; the static
-// instance __RenderTogglesMenu (built by __sti__visualeffectsmenu_cpp) ends at the next object, __VisualEffectsTestMenu (+0xA48); [O] size
-// 0xA48.
-// Base cMenu. Vtable cRenderTogglesMenu_vtbl (0x0047FCE0); destructor cRenderTogglesMenu__cRenderTogglesMenu. EA
-// source: main/visualeffectsmenu.cpp.
 struct cRenderTogglesMenu : cMenu {
-    // inherited from cMenu (0x000-0x12F): NumItems, FocusItem, TopItem, Items (the constructor adds the rows),
-    //   MenuSys (onGainFocus / onLoseFocus forward to cMenu's, which set / clear it), DrawLayer; the vptr 0x12C [R]
-    //   the constructor stores cRenderTogglesMenu_vtbl (0x0047FCE0)
-    // cRenderTogglesMenu's rows (0x130-0xA47)
-    cNullMenuItem TitleItem;                         // 0x130 [O]; [R] ctor ("Render Toggles Menu")
-    cSpaceMenuItem SpaceItem;                        // 0x14C [O]; [R] ctor (space 40)
-    cIntMenuItem AIUpdatesPerRenderItem;             // 0x164 [O]; [R] ctor (0, "AI Frames per Render Frame",
-                                                     //       &cRenderToggles_m_AIUpdatesPerRender, 0..60)
-    cIntMenuItem DisplayRenderStatsItem;             // 0x194 [O]; [R] ctor (1, "Display Render Stats", &cRenderToggles_m_DisplayRenderStats,
-                                                     //       0..1)
-    cIntMenuItem ResetStatsItem;                     // 0x1C4 [O]; [R] ctor (2, "Reset Stats", &cRenderToggles_m_ResetStats, 0..1)
-    cIntMenuItem UseSmallTexture0Item;               // 0x1F4 [O]; [R] ctor (3, "Use Small Texture 0", &cRenderToggles_m_UseSmallTexture0,
-                                                     //       0..1)
-    cIntMenuItem UseSmallTexture1Item;               // 0x224 [O]; [R] ctor (4, "Use Small Texture 1", &cRenderToggles_m_UseSmallTexture1,
-                                                     //       0..1)
-    cIntMenuItem DisablePatchesItem;                 // 0x254 [O]; [R] ctor (5, "Disable Patches", &cRenderToggles_m_DisablePatches, 0..1)
-    cIntMenuItem DisablePatchReflectionItem;         // 0x284 [O]; [R] ctor (6, "Disable Patch Reflection", &cRenderToggles_m_DisablePatchReflection,
-                                                     //       0..1)
-    cIntMenuItem DisablePatchShadowItem;             // 0x2B4 [O]; [R] ctor (7, "Disable Patch Shadows", &cRenderToggles_m_DisablePatchShadow,
-                                                     //       0..1)
-    cIntMenuItem DisableSparklesItem;                // 0x2E4 [O]; [R] ctor (8, "Disable Sparkles", &cRenderToggles_m_DisableSparkles, 0..1)
-    cIntMenuItem DisableLineStripsItem;              // 0x314 [O]; [R] ctor (9, "Disable Line Strips", &cRenderToggles_m_DisableLineStrips,
-                                                     //       0..1)
-    cIntMenuItem DisableTriStripsItem;               // 0x344 [O]; [R] ctor (10, "Disable Tri Strips", &cRenderToggles_m_DisableTriStrips,
-                                                     //       0..3)
-    cIntMenuItem DisableTransformStripsItem;         // 0x374 [O]; [R] ctor (11, "Disable Transform Strips",
-                                                     //       &cRenderToggles_m_DisableTransformStrips, 0..1)
-    cIntMenuItem DisableMeshesItem;                  // 0x3A4 [O]; [R] ctor (12, "Disable Meshes", &cRenderToggles_m_DisableMeshes, 0..1)
-    cIntMenuItem DisableMeshReflectionItem;          // 0x3D4 [O]; [R] ctor (13, "Disable Mesh Reflection", &cRenderToggles_m_DisableMeshReflection,
-                                                     //       0..1)
-    cIntMenuItem DisableStaticEmittersItem;          // 0x404 [O]; [R] ctor (14, "Disable Static Emitters", &cRenderToggles_m_DisableStaticEmitters,
-                                                     //       0..1)
-    cIntMenuItem DisableDynamicEmittersItem;         // 0x434 [O]; [R] ctor (15, "Disable Dynamic Emitters",
-                                                     //       &cRenderToggles_m_DisableDynamicEmitters, 0..1)
-    cIntMenuItem DisableDynamicColourEmittersItem;   // 0x464 [O]; [R] ctor (16, "Disable Dynamic Colour Emitters",
-                                                     //       &cRenderToggles_m_DisableDynamicColourEmitters, 0..1)
-    cIntMenuItem DisableSpritesItem;                 // 0x494 [O]; [R] ctor (17, "Disable Sprites", &cRenderToggles_m_DisableSprites, 0..1)
-    cIntMenuItem Disable3DSpritesItem;               // 0x4C4 [O]; [R] ctor (18, "Disable 3D Sprites", &cRenderToggles_m_Disable3DSprites,
-                                                     //       0..1)
-    cIntMenuItem DisableTextureRectsItem;            // 0x4F4 [O]; [R] ctor (19, "Disable Texture Rects", &cRenderToggles_m_DisableTextureRects,
-                                                     //       0..1)
-    cIntMenuItem DisablePlayerStripsItem;            // 0x524 [O]; [R] ctor (20, "Disable Player Strips", &cRenderToggles_m_DisablePlayerStrips,
-                                                     //       0..1)
-    cIntMenuItem DisableShadowsItem;                 // 0x554 [O]; [R] ctor (21, "Disable Shadows", &cRenderToggles_m_DisableShadows, 0..1)
-    cIntMenuItem DisableBoardTrailItem;              // 0x584 [O]; [R] ctor (22, "Disable Board Trail", &cRenderToggles_m_DisableBoardTrail,
-                                                     //       0..1)
-    cIntMenuItem DisableAIBoardTrailItem;            // 0x5B4 [O]; [R] ctor (23, "Disable AI Board Trail", &cRenderToggles_m_DisableAIBoardTrail,
-                                                     //       0..1)
-    cIntMenuItem DisableVisibilityRectsItem;         // 0x5E4 [O]; [R] ctor (24, "Disable Visibility Rects",
-                                                     //       &cRenderToggles_m_DisableVisibilityRects, 0..1)
-    cIntMenuItem DisableSnowFallItem;                // 0x614 [O]; [R] ctor (25, "Disable Snowfall",
-                                                     //       &cRenderToggles_m_DisableSnowFall, 0..1)
-    cIntMenuItem DisableBoardWakeItem;               // 0x644 [O]; [R] ctor (26, "Disable Board Wake",
-                                                     //       &cRenderToggles_m_DisableBoardWake, 0..1)
-    cIntMenuItem DisableSkyBoxItem;                  // 0x674 [O]; [R] ctor (27, "Disable Sky Box",
-                                                     //       &cRenderToggles_m_DisableSkyBox, 0..1)
-    cIntMenuItem DisableCharacterSpecularItem;       // 0x6A4 [O]; [R] ctor (28, "Disable Character Specular",
-                                                     //       &cRenderToggles_m_DisableCharacterSpecular, 0..1)
-    cIntMenuItem DisableAIVisualFXItem;              // 0x6D4 [O]; [R] ctor (29, "Disable AI Visual FX",
-                                                     //       &cRenderToggles_m_DisableAIVisualFX, 0..1)
-    cIntMenuItem DisableBoundingBoxesItem;           // 0x704 [O]; [R] ctor (30, "Disable Bounding Boxes",
-                                                     //       &cRenderToggles_m_DisableBoundingBoxes, 0..1)
-    cIntMenuItem UseReflectionVectorItem;            // 0x734 [O]; [R] ctor (31, "Use Reflection Vector for Sphere Map",
-                                                     //       &cRenderToggles_m_UseReflectionVector, 0..1)
-    cIntMenuItem DisableHUDItem;                     // 0x764 [O]; [R] ctor (32, "Disable HUD elements",
-                                                     //       &cRenderToggles_m_DisableHUD, 0..1)
-    cIntMenuItem TestTunnelItem;                     // 0x794 [O]; [R] ctor (33, "Test Tunnel", &cRenderToggles_m_TestTunnel, 0..1)
-    cFloatMenuItem ParticleSizeScaleItem;            // 0x7C4 [O]; [R] ctor (34, "Particle Size Scale", &cRenderToggles_m_ParticleSizeScale,
-                                                     //       1..2000)
-    cIntMenuItem TestSurfaceTypesItem;               // 0x7F8 [O]; [R] ctor (35, "Test Surface Types", &cRenderToggles_m_TestSurfaceTypes,
-                                                     //       0..1)
-    cIntMenuItem SoftwareDynamicParticleSystemsItem; // 0x828 [O]; [R] ctor (36, "Software Based Dynamic Systems",
-                                                     //       &cRenderToggles_m_SoftwareDynamicParticleSystems, 0..1)
-    cIntMenuItem TempIntItem;                        // 0x858 [O]; [R] ctor (37, "Temp Int", &cRenderToggles_m_TempInt, 0..20)
-    cFloatMenuItem Prog2xItem;                       // 0x888 [O]; [R] ctor (38, "PROG2 x", &cRenderToggles_m_Prog2x, -10..10)
-    cFloatMenuItem Prog2yItem;                       // 0x8BC [O]; [R] ctor (39, "PROG2 y", &cRenderToggles_m_Prog2y, -10..10)
-    cFloatMenuItem Prog2zItem;                       // 0x8F0 [O]; [R] ctor (40, "PROG2 z", &cRenderToggles_m_Prog2z, -10..10)
-    cFloatMenuItem Prog2wItem;                       // 0x924 [O]; [R] ctor (41, "PROG2 w", &cRenderToggles_m_Prog2w, -10..10)
-    cIntMenuItem DebugInfoItem;                      // 0x958 [O]; [R] ctor (42, "Enable Build Info", &cRenderToggles_m_DebugInfo, 0..1)
-    cIntMenuItem DebugNISMemInfoItem;                // 0x988 [O]; [R] ctor (43, "Enable NIS Mem Usage Info",
-                                                     //       &cRenderToggles_m_DebugNISMemInfo, 0..1)
-    cIntMenuItem DebugGameModeInfoItem;              // 0x9B8 [O]; [R] ctor (44, "Enable Gameflow Info", &cRenderToggles_m_DebugGameModeInfo,
-                                                     //       0..1)
-    cIntMenuItem ProfileIndividualFXItem;            // 0x9E8 [O]; [R] ctor (45, "Profile Individual Effects",
-                                                     //       &cRenderToggles_m_ProfileIndividualFX, 0..1)
-    cIntMenuItem ShowSurfaceTypesItem;               // 0xA18 [O]; [R] ctor (46, "Show Surface Types", &cRenderToggles_m_ShowSurfaceTypes,
-                                                     //       0..1)
+    cNullMenuItem TitleItem;                         // 0x130
+    cSpaceMenuItem SpaceItem;                        // 0x14C
+    cIntMenuItem AIUpdatesPerRenderItem;             // 0x164
+    cIntMenuItem DisplayRenderStatsItem;             // 0x194
+    cIntMenuItem ResetStatsItem;                     // 0x1C4
+    cIntMenuItem UseSmallTexture0Item;               // 0x1F4
+    cIntMenuItem UseSmallTexture1Item;               // 0x224
+    cIntMenuItem DisablePatchesItem;                 // 0x254
+    cIntMenuItem DisablePatchReflectionItem;         // 0x284
+    cIntMenuItem DisablePatchShadowItem;             // 0x2B4
+    cIntMenuItem DisableSparklesItem;                // 0x2E4
+    cIntMenuItem DisableLineStripsItem;              // 0x314
+    cIntMenuItem DisableTriStripsItem;               // 0x344
+    cIntMenuItem DisableTransformStripsItem;         // 0x374
+    cIntMenuItem DisableMeshesItem;                  // 0x3A4
+    cIntMenuItem DisableMeshReflectionItem;          // 0x3D4
+    cIntMenuItem DisableStaticEmittersItem;          // 0x404
+    cIntMenuItem DisableDynamicEmittersItem;         // 0x434
+    cIntMenuItem DisableDynamicColourEmittersItem;   // 0x464
+    cIntMenuItem DisableSpritesItem;                 // 0x494
+    cIntMenuItem Disable3DSpritesItem;               // 0x4C4
+    cIntMenuItem DisableTextureRectsItem;            // 0x4F4
+    cIntMenuItem DisablePlayerStripsItem;            // 0x524
+    cIntMenuItem DisableShadowsItem;                 // 0x554
+    cIntMenuItem DisableBoardTrailItem;              // 0x584
+    cIntMenuItem DisableAIBoardTrailItem;            // 0x5B4
+    cIntMenuItem DisableVisibilityRectsItem;         // 0x5E4
+    cIntMenuItem DisableSnowFallItem;                // 0x614
+    cIntMenuItem DisableBoardWakeItem;               // 0x644
+    cIntMenuItem DisableSkyBoxItem;                  // 0x674
+    cIntMenuItem DisableCharacterSpecularItem;       // 0x6A4
+    cIntMenuItem DisableAIVisualFXItem;              // 0x6D4
+    cIntMenuItem DisableBoundingBoxesItem;           // 0x704
+    cIntMenuItem UseReflectionVectorItem;            // 0x734
+    cIntMenuItem DisableHUDItem;                     // 0x764
+    cIntMenuItem TestTunnelItem;                     // 0x794
+    cFloatMenuItem ParticleSizeScaleItem;            // 0x7C4
+    cIntMenuItem TestSurfaceTypesItem;               // 0x7F8
+    cIntMenuItem SoftwareDynamicParticleSystemsItem; // 0x828
+    cIntMenuItem TempIntItem;                        // 0x858
+    cFloatMenuItem Prog2xItem;                       // 0x888
+    cFloatMenuItem Prog2yItem;                       // 0x8BC
+    cFloatMenuItem Prog2zItem;                       // 0x8F0
+    cFloatMenuItem Prog2wItem;                       // 0x924
+    cIntMenuItem DebugInfoItem;                      // 0x958
+    cIntMenuItem DebugNISMemInfoItem;                // 0x988
+    cIntMenuItem DebugGameModeInfoItem;              // 0x9B8
+    cIntMenuItem ProfileIndividualFXItem;            // 0x9E8
+    cIntMenuItem ShowSurfaceTypesItem;               // 0xA18
 
-    // Methods bound to their retail symbols by asm labels.
-    cRenderTogglesMenu() __asm__("__18cRenderTogglesMenu");
+    cRenderTogglesMenu();
     // The cMenu virtuals it overrides (cRenderTogglesMenu_vtbl slots 6 and 7).
-    virtual void onGainFocus(cMenuSys* menuSys);
-    virtual void onLoseFocus();
+    virtual void onGainFocus(cMenuSys* menuSys) { cMenu::onGainFocus(menuSys); }
+    virtual void onLoseFocus() { cMenu::onLoseFocus(); }
 };
 
 CHECK_OFFSET(cRenderTogglesMenu, TitleItem, 0x130);
@@ -197,43 +122,32 @@ CHECK_OFFSET(cRenderTogglesMenu, ShowSurfaceTypesItem, 0xA18);
 CHECK_SIZE(cRenderTogglesMenu, 0xA48);
 RETAIL_VTABLE_ALIAS("_vt$18cRenderTogglesMenu", "cRenderTogglesMenu_vtbl")
 
-// cVisualEffectsTestMenu (0x494): the "Visual Effects Test Menu" debug menu: a title, a spacer and 17 editing rows.
-// Size: [R] the constructor's last row, cIntMenuItem LayerIdItem, is at 0x464 and ends at 0x494; the static instance
-// __VisualEffectsTestMenu (built by __sti__visualeffectsmenu_cpp) ends at the next object, __LightGlowMenu (+0x498); [O] size 0x494.
-// Base cMenu. Vtable cVisualEffectsTestMenu_vtbl (0x0047FC88); destructor
-// cVisualEffectsTestMenu__cVisualEffectsTestMenu. EA source: main/visualeffectsmenu.cpp.
+// The HUD elements' test values and the world painter's layer display (0x494).
 struct cVisualEffectsTestMenu : cMenu {
-    // inherited from cMenu (0x000-0x12F): NumItems, FocusItem, TopItem, Items (the constructor adds the rows),
-    //   MenuSys (onGainFocus / onLoseFocus forward to cMenu's, which set / clear it), DrawLayer; the vptr 0x12C [R]
-    //   the constructor stores cVisualEffectsTestMenu_vtbl (0x0047FC88)
-    // cVisualEffectsTestMenu's rows (0x130-0x493)
-    cNullMenuItem TitleItem;             // 0x130 [O]; [R] ctor ("Visual Effects Test Menu")
-    cSpaceMenuItem SpaceItem;            // 0x14C [O]; [R] ctor (space 40)
-    cIntMenuItem HUDEnableItem;          // 0x164 [O]; [R] ctor (0, "Show All HUD Graphics", &cVisualEffectsTest_m_HUDEnable, 0..1)
-    cIntMenuItem ShowCurrentElementItem; // 0x194 [O]; [R] ctor (1, "Show Current Element", &cVisualEffectsTest_m_ShowCurrentElement, 0..1)
-    cIntMenuItem HUDPrintItem;           // 0x1C4 [O]; [R] ctor (2, "Output HUD Data", &cVisualEffectsTest_m_HUDPrint, 0..1)
-    cIntMenuItem CurrElementItem;        // 0x1F4 [O]; [R] ctor (3, "Current Element Id", &cVisualEffectsTest_m_CurrElement, 0..1000)
-    cIntMenuItem PositionXItem;          // 0x224 [O]; [R] ctor (4, "Position X", &cVisualEffectsTest_m_PositionX, -640..640)
-    cIntMenuItem PositionYItem;          // 0x254 [O]; [R] ctor (5, "Position Y", &cVisualEffectsTest_m_PositionY, -480..480)
-    cIntMenuItem SizeXItem;              // 0x284 [O]; [R] ctor (6, "Size X", &cVisualEffectsTest_m_SizeX, -640..640)
-    cIntMenuItem SizeYItem;              // 0x2B4 [O]; [R] ctor (7, "Size Y", &cVisualEffectsTest_m_SizeY, -640..640)
-    cIntMenuItem ScaleXItem;             // 0x2E4 [O]; [R] ctor (8, "Scale X", &cVisualEffectsTest_m_ScaleX, -1..1000)
-    cIntMenuItem ScaleYItem;             // 0x314 [O]; [R] ctor (9, "Scale Y", &cVisualEffectsTest_m_ScaleY, -1..1000)
-    cIntMenuItem AlphaItem;              // 0x344 [O]; [R] ctor (10, "Alpha", &cVisualEffectsTest_m_Alpha, -255..255)
-    cIntMenuItem RedItem;                // 0x374 [O]; [R] ctor (11, "Red", &cVisualEffectsTest_m_Red, -255..255)
-    cIntMenuItem GreenItem;              // 0x3A4 [O]; [R] ctor (12, "Green", &cVisualEffectsTest_m_Green, -255..255)
-    cIntMenuItem BlueItem;               // 0x3D4 [O]; [R] ctor (13, "Blue", &cVisualEffectsTest_m_Blue, -255..255)
-    cIntMenuItem LayerOffsetItem;        // 0x404 [O]; [R] ctor (14, "Layer Offset", &cVisualEffectsTest_m_LayerOffset, -16..16)
-    cIntMenuItem EnableItem;             // 0x434 [O]; [R] ctor (15, "World Painter Display Enable",
-                                         //       &cVisualEffectsTest_m_Enable, 0..1)
-    cIntMenuItem LayerIdItem;            // 0x464 [O]; [R] ctor (16, "World Painter LayerId",
-                                         //       &cVisualEffectsTest_m_LayerId, 0..100)
+    cNullMenuItem TitleItem;             // 0x130
+    cSpaceMenuItem SpaceItem;            // 0x14C
+    cIntMenuItem HUDEnableItem;          // 0x164
+    cIntMenuItem ShowCurrentElementItem; // 0x194
+    cIntMenuItem HUDPrintItem;           // 0x1C4
+    cIntMenuItem CurrElementItem;        // 0x1F4
+    cIntMenuItem PositionXItem;          // 0x224
+    cIntMenuItem PositionYItem;          // 0x254
+    cIntMenuItem SizeXItem;              // 0x284
+    cIntMenuItem SizeYItem;              // 0x2B4
+    cIntMenuItem ScaleXItem;             // 0x2E4
+    cIntMenuItem ScaleYItem;             // 0x314
+    cIntMenuItem AlphaItem;              // 0x344
+    cIntMenuItem RedItem;                // 0x374
+    cIntMenuItem GreenItem;              // 0x3A4
+    cIntMenuItem BlueItem;               // 0x3D4
+    cIntMenuItem LayerOffsetItem;        // 0x404
+    cIntMenuItem EnableItem;             // 0x434
+    cIntMenuItem LayerIdItem;            // 0x464
 
-    // Methods bound to their retail symbols by asm labels.
-    cVisualEffectsTestMenu() __asm__("__22cVisualEffectsTestMenu");
+    cVisualEffectsTestMenu();
     // The cMenu virtuals it overrides (cVisualEffectsTestMenu_vtbl slots 6 and 7).
-    virtual void onGainFocus(cMenuSys* menuSys);
-    virtual void onLoseFocus();
+    virtual void onGainFocus(cMenuSys* menuSys) { cMenu::onGainFocus(menuSys); }
+    virtual void onLoseFocus() { cMenu::onLoseFocus(); }
 };
 
 CHECK_OFFSET(cVisualEffectsTestMenu, TitleItem, 0x130);
@@ -258,38 +172,26 @@ CHECK_OFFSET(cVisualEffectsTestMenu, LayerIdItem, 0x464);
 CHECK_SIZE(cVisualEffectsTestMenu, 0x494);
 RETAIL_VTABLE_ALIAS("_vt$22cVisualEffectsTestMenu", "cVisualEffectsTestMenu_vtbl")
 
-// cPlantsMenu (0x3CC): the "Plants Menu" debug menu: a title, a spacer and 12 editing rows.
-// Size: [R] the constructor's last row, cFloatMenuItem BranchDirectionItem, is at 0x398 and ends at 0x3CC; the static
-// instance __PlantsMenu (built by __sti__visualeffectsmenu_cpp) ends at the next object, __DepthFogMenu (+0x3D0); [O] size
-// 0x3CC.
-// Base cMenu. Vtable cPlantsMenu_vtbl (0x0047FC30); destructor cPlantsMenu__cPlantsMenu (the static instance's
-// destruction in __sti__visualeffectsmenu_cpp inlines it). EA source: main/visualeffectsmenu.cpp.
 struct cPlantsMenu : cMenu {
-    // inherited from cMenu (0x000-0x12F): NumItems, FocusItem, TopItem, Items (the constructor adds the rows),
-    //   MenuSys (onGainFocus / onLoseFocus forward to cMenu's, which set / clear it), DrawLayer; the vptr 0x12C [R]
-    //   the constructor stores cPlantsMenu_vtbl (0x0047FC30)
-    // cPlantsMenu's rows (0x130-0x3CB)
-    cNullMenuItem TitleItem;              // 0x130 [O]; [R] ctor ("Plants Menu")
-    cSpaceMenuItem SpaceItem;             // 0x14C [O]; [R] ctor (space 40)
-    cIntMenuItem EnableItem;              // 0x164 [O]; [R] ctor (0, "Enable", &cPlants_m_Enable, 0..2)
-    cFloatMenuItem SwayAmplitudeItem;     // 0x194 [O]; [R] ctor (1, "Sway Amplitude", &cPlants_m_SwayAmplitude, 0..2)
-    cFloatMenuItem SwayOffsetItem;        // 0x1C8 [O]; [R] ctor (2, "Sway Offset", &cPlants_m_SwayOffset, -5..5)
-    cFloatMenuItem BranchAmplitudeItem;   // 0x1FC [O]; [R] ctor (3, "Branch Amplitude", &cPlants_m_BranchAmplitude, 0..2)
-    cFloatMenuItem RotationAmplitudeItem; // 0x230 [O]; [R] ctor (4, "Rotation Amplitude", &cPlants_m_RotationAmplitude, 0..2)
-    cFloatMenuItem PositionScaleItem;     // 0x264 [O]; [R] ctor (5, "Position Scale", &cPlants_m_PositionScale, 0..1000)
-    cIntMenuItem SwayFrequencyItem;       // 0x298 [O]; [R] ctor (6, "Sway Frequency (x/600)Hz", &cPlants_m_SwayFrequency, 0..6000)
-    cFloatMenuItem RotationFrequencyItem; // 0x2C8 [O]; [R] ctor (7, "Rotation Frequency", &cPlants_m_RotationFrequency, 0..6000)
-    cFloatMenuItem BranchFrequencyItem;   // 0x2FC [O]; [R] ctor (8, "Branch Frequency (x/600)Hz", &cPlants_m_BranchFrequency, 0..6000)
-    cFloatMenuItem BranchFrequency2Item;  // 0x330 [O]; [R] ctor (9, "Branch Frequency 2 (x/600)Hz", &cPlants_m_BranchFrequency2,
-                                          //       0..6000)
-    cFloatMenuItem SwayDirectionItem;     // 0x364 [O]; [R] ctor (10, "Sway Direction", &cPlants_m_SwayDirection, 0..360)
-    cFloatMenuItem BranchDirectionItem;   // 0x398 [O]; [R] ctor (11, "Branch Direction", &cPlants_m_BranchDirection, 0..360)
+    cNullMenuItem TitleItem;              // 0x130
+    cSpaceMenuItem SpaceItem;             // 0x14C
+    cIntMenuItem EnableItem;              // 0x164
+    cFloatMenuItem SwayAmplitudeItem;     // 0x194
+    cFloatMenuItem SwayOffsetItem;        // 0x1C8
+    cFloatMenuItem BranchAmplitudeItem;   // 0x1FC
+    cFloatMenuItem RotationAmplitudeItem; // 0x230
+    cFloatMenuItem PositionScaleItem;     // 0x264
+    cIntMenuItem SwayFrequencyItem;       // 0x298
+    cFloatMenuItem RotationFrequencyItem; // 0x2C8
+    cFloatMenuItem BranchFrequencyItem;   // 0x2FC
+    cFloatMenuItem BranchFrequency2Item;  // 0x330
+    cFloatMenuItem SwayDirectionItem;     // 0x364
+    cFloatMenuItem BranchDirectionItem;   // 0x398
 
-    // Methods bound to their retail symbols by asm labels.
-    cPlantsMenu() __asm__("__11cPlantsMenu");
+    cPlantsMenu();
     // The cMenu virtuals it overrides (cPlantsMenu_vtbl slots 6 and 7).
-    virtual void onGainFocus(cMenuSys* menuSys);
-    virtual void onLoseFocus();
+    virtual void onGainFocus(cMenuSys* menuSys) { cMenu::onGainFocus(menuSys); }
+    virtual void onLoseFocus() { cMenu::onLoseFocus(); }
 };
 
 CHECK_OFFSET(cPlantsMenu, TitleItem, 0x130);
@@ -309,62 +211,43 @@ CHECK_OFFSET(cPlantsMenu, BranchDirectionItem, 0x398);
 CHECK_SIZE(cPlantsMenu, 0x3CC);
 RETAIL_VTABLE_ALIAS("_vt$11cPlantsMenu", "cPlantsMenu_vtbl")
 
-// cLightGlowMenu (0x734): the "Light Glow Menu" debug menu: a title, a spacer and 29 editing rows.
-// Size: [R] the constructor's last row, cFloatMenuItem IntensityScaleItem, is at 0x700 and ends at 0x734; the static
-// instance __LightGlowMenu (built by __sti__visualeffectsmenu_cpp) ends at the next object, __PlantsMenu (+0x738); [O] size
-// 0x734.
-// Base cMenu. Vtable cLightGlowMenu_vtbl (0x0047FBD8); destructor cLightGlowMenu__cLightGlowMenu. EA source:
-// main/visualeffectsmenu.cpp.
 struct cLightGlowMenu : cMenu {
-    // inherited from cMenu (0x000-0x12F): NumItems, FocusItem, TopItem, Items (the constructor adds the rows),
-    //   MenuSys (onGainFocus / onLoseFocus forward to cMenu's, which set / clear it), DrawLayer; the vptr 0x12C [R]
-    //   the constructor stores cLightGlowMenu_vtbl (0x0047FBD8)
-    // cLightGlowMenu's rows (0x130-0x733)
-    cNullMenuItem TitleItem;             // 0x130 [O]; [R] ctor ("Light Glow Menu")
-    cSpaceMenuItem SpaceItem;            // 0x14C [O]; [R] ctor (space 40)
-    cIntMenuItem EnableItem;             // 0x164 [O]; [R] ctor (0, "Enable", &cLightGlow_m_Enable, 0..1)
-    cIntMenuItem OverrideWPItem;         // 0x194 [O]; [R] ctor (1, "Override World Painter", &cLightGlow_m_OverrideWP,
-                                         //       0..1)
-    cIntMenuItem PS2CaptureSizeItem;     // 0x1C4 [O]; [R] ctor (2, "PS2 Capture Size (2^x)", &cLightGlow_m_PS2CaptureSize, 4..8)
-    cFloatMenuItem PS2MinIntensityItem;  // 0x1F4 [O]; [R] ctor (3, "PS2 Minimum Intensity Cutoff",
-                                         //       &cLightGlow_m_PS2MinIntensity, 0..2)
-    cFloatMenuItem PS2ModIntensityItem;  // 0x228 [O]; [R] ctor (4, "PS2 Post-Cutoff Scale",
-                                         //       &cLightGlow_m_PS2ModIntensity, 0..2)
-    cFloatMenuItem PS2CopyIntensityItem; // 0x25C [O]; [R] ctor (5, "PS2 Copy Intensity",
-                                         //       &cLightGlow_m_PS2CopyIntensity, 0..8)
-    cFloatMenuItem PS2FrameSrcScaleItem; // 0x290 [O]; [R] ctor (6, "PS2 Frame Source Intensity",
-                                         //       &cLightGlow_m_PS2FrameSrcScale, 0..2)
-    cFloatMenuItem PS2FrameDstScaleItem; // 0x2C4 [O]; [R] ctor (7, "PS2 Frame Blend Intensity",
-                                         //       &cLightGlow_m_PS2FrameDstScale, 0..2)
-    cFloatMenuItem PS2IntensityTex0Item; // 0x2F8 [O]; [R] ctor (8, "PS2 Blend Texture 0", &cLightGlow_m_PS2IntensityTex0, 0..2)
-    cFloatMenuItem PS2IntensityTex1Item; // 0x32C [O]; [R] ctor (9, "PS2 Blend Texture 1", &cLightGlow_m_PS2IntensityTex1, 0..2)
-    cFloatMenuItem PS2IntensityTex2Item; // 0x360 [O]; [R] ctor (10, "PS2 Blend Texture 2",
-                                         //       &cLightGlow_m_PS2IntensityTex2, 0..2)
-    cFloatMenuItem PS2IntensityTex3Item; // 0x394 [O]; [R] ctor (11, "PS2 Blend Texture 3",
-                                         //       &cLightGlow_m_PS2IntensityTex3, 0..2)
-    cFloatMenuItem PS2JitterTexItem;     // 0x3C8 [O]; [R] ctor (12, "PS2 Texture Jitter", &cLightGlow_m_PS2JitterTex, 0..8)
-    cIntMenuItem PS2ShowTexturesItem;    // 0x3FC [O]; [R] ctor (13, "PS2 Show Textures", &cLightGlow_m_PS2ShowTextures, 0..1)
-    cFloatMenuItem SizeItem;             // 0x42C [O]; [R] ctor (14, "Size", &cLightGlow_m_Size, 0..64)
-    cFloatMenuItem CutoffItem;           // 0x460 [O]; [R] ctor (15, "Cutoff", &cLightGlow_m_Cutoff, 0..1)
-    cFloatMenuItem ColourPowerItem;      // 0x494 [O]; [R] ctor (16, "Colour Power", &cLightGlow_m_ColourPower, 0..4)
-    cFloatMenuItem ColourScaleItem;      // 0x4C8 [O]; [R] ctor (17, "Colour Scale", &cLightGlow_m_ColourScale, 0..64)
-    cFloatMenuItem ColourAmbientItem;    // 0x4FC [O]; [R] ctor (18, "Colour Ambient", &cLightGlow_m_ColourAmbient, 0..16)
-    cFloatMenuItem SizePowerItem;        // 0x530 [O]; [R] ctor (19, "Size Power", &cLightGlow_m_SizePower, 0..4)
-    cFloatMenuItem SizeScaleItem;        // 0x564 [O]; [R] ctor (20, "Size Scale", &cLightGlow_m_SizeScale, 0..64)
-    cFloatMenuItem SizeAmbientItem;      // 0x598 [O]; [R] ctor (21, "Size Ambient", &cLightGlow_m_SizeAmbient, 0..64)
-    cFloatMenuItem FadeRateItem;         // 0x5CC [O]; [R] ctor (22, "Fade Rate", &cLightGlow_m_FadeRate, 0..1)
-    cIntMenuItem ClearAlphaItem;         // 0x600 [O]; [R] ctor (23, "Background Alpha", &cLightGlow_m_ClearAlpha, 0..255)
-    cFloatMenuItem IntensityRItem;       // 0x630 [O]; [R] ctor (24, "Intensity Red", &cLightGlow_m_IntensityR, 0..1)
-    cFloatMenuItem IntensityGItem;       // 0x664 [O]; [R] ctor (25, "Intensity Green", &cLightGlow_m_IntensityG, 0..1)
-    cFloatMenuItem IntensityBItem;       // 0x698 [O]; [R] ctor (26, "Intensity Blue", &cLightGlow_m_IntensityB, 0..1)
-    cFloatMenuItem IntensityAItem;       // 0x6CC [O]; [R] ctor (27, "Intensity Alpha", &cLightGlow_m_IntensityA, 0..1)
-    cFloatMenuItem IntensityScaleItem;   // 0x700 [O]; [R] ctor (28, "Intensity Scale", &cLightGlow_m_IntensityScale, 0..1)
+    cNullMenuItem TitleItem;             // 0x130
+    cSpaceMenuItem SpaceItem;            // 0x14C
+    cIntMenuItem EnableItem;             // 0x164
+    cIntMenuItem OverrideWPItem;         // 0x194
+    cIntMenuItem PS2CaptureSizeItem;     // 0x1C4
+    cFloatMenuItem PS2MinIntensityItem;  // 0x1F4
+    cFloatMenuItem PS2ModIntensityItem;  // 0x228
+    cFloatMenuItem PS2CopyIntensityItem; // 0x25C
+    cFloatMenuItem PS2FrameSrcScaleItem; // 0x290
+    cFloatMenuItem PS2FrameDstScaleItem; // 0x2C4
+    cFloatMenuItem PS2IntensityTex0Item; // 0x2F8
+    cFloatMenuItem PS2IntensityTex1Item; // 0x32C
+    cFloatMenuItem PS2IntensityTex2Item; // 0x360
+    cFloatMenuItem PS2IntensityTex3Item; // 0x394
+    cFloatMenuItem PS2JitterTexItem;     // 0x3C8
+    cIntMenuItem PS2ShowTexturesItem;    // 0x3FC
+    cFloatMenuItem SizeItem;             // 0x42C
+    cFloatMenuItem CutoffItem;           // 0x460
+    cFloatMenuItem ColourPowerItem;      // 0x494
+    cFloatMenuItem ColourScaleItem;      // 0x4C8
+    cFloatMenuItem ColourAmbientItem;    // 0x4FC
+    cFloatMenuItem SizePowerItem;        // 0x530
+    cFloatMenuItem SizeScaleItem;        // 0x564
+    cFloatMenuItem SizeAmbientItem;      // 0x598
+    cFloatMenuItem FadeRateItem;         // 0x5CC
+    cIntMenuItem ClearAlphaItem;         // 0x600
+    cFloatMenuItem IntensityRItem;       // 0x630
+    cFloatMenuItem IntensityGItem;       // 0x664
+    cFloatMenuItem IntensityBItem;       // 0x698
+    cFloatMenuItem IntensityAItem;       // 0x6CC
+    cFloatMenuItem IntensityScaleItem;   // 0x700
 
-    // Methods bound to their retail symbols by asm labels.
-    cLightGlowMenu() __asm__("__14cLightGlowMenu");
+    cLightGlowMenu();
     // The cMenu virtuals it overrides (cLightGlowMenu_vtbl slots 6 and 7).
-    virtual void onGainFocus(cMenuSys* menuSys);
-    virtual void onLoseFocus();
+    virtual void onGainFocus(cMenuSys* menuSys) { cMenu::onGainFocus(menuSys); }
+    virtual void onLoseFocus() { cMenu::onLoseFocus(); }
 };
 
 CHECK_OFFSET(cLightGlowMenu, TitleItem, 0x130);
@@ -401,36 +284,22 @@ CHECK_OFFSET(cLightGlowMenu, IntensityScaleItem, 0x700);
 CHECK_SIZE(cLightGlowMenu, 0x734);
 RETAIL_VTABLE_ALIAS("_vt$14cLightGlowMenu", "cLightGlowMenu_vtbl")
 
-// cDepthFogMenu (0x920): the "Depth Fog Menu" debug menu: a title, a spacer and 8 editing rows.
-// Size: [R] the constructor's last row, cARGBMenuItem ColourItem, is at 0x2C4 and ends at 0x920; the static instance
-// __DepthFogMenu (built by __sti__visualeffectsmenu_cpp) ends at the next object, __HeightFogMenu (+0x920); [O] On Tour's class
-// is 0x954, with PSPDensityScaleItem that retail does not have.
-// Base cMenu. Vtable cDepthFogMenu_vtbl (0x0047FB80); destructor cDepthFogMenu__cDepthFogMenu. EA source:
-// main/visualeffectsmenu.cpp.
 struct cDepthFogMenu : cMenu {
-    // inherited from cMenu (0x000-0x12F): NumItems, FocusItem, TopItem, Items (the constructor adds the rows),
-    //   MenuSys (onGainFocus / onLoseFocus forward to cMenu's, which set / clear it), DrawLayer; the vptr 0x12C [R]
-    //   the constructor stores cDepthFogMenu_vtbl (0x0047FB80)
-    // cDepthFogMenu's rows (0x130-0x91F)
-    cNullMenuItem TitleItem;             // 0x130 [O]; [R] ctor ("Depth Fog Menu")
-    cSpaceMenuItem SpaceItem;            // 0x14C [O]; [R] ctor (space 40)
-    cIntMenuItem EnableItem;             // 0x164 [O]; [R] ctor (0, "Enable", &cDepthFog_m_Enable, 0..1)
-    cIntMenuItem OverrideWPItem;         // 0x194 [O]; [R] ctor (1, "Override World Painter", &cDepthFog_m_OverrideWP,
-                                         //       0..1)
-    cFloatMenuItem NearPlaneItem;        // 0x1C4 [O]; [R] ctor (2, "Near Plane", &cDepthFog_m_NearPlane, 1..100000)
-    cFloatMenuItem FarPlaneItem;         // 0x1F8 [O]; [R] ctor (3, "Far Plane", &cDepthFog_m_FarPlane, 1..100000)
-    cIntMenuItem ExponentItem;           // 0x22C [O]; [R] ctor (4, "Exponent", &cDepthFog_m_Exponent, 0..2)
-    cFloatMenuItem DensityItem;          // 0x25C [O]; [R] ctor (5, "Density", &cDepthFog_m_Density, 0..100)
-    cFloatMenuItem XBoxDensityScaleItem; // 0x290 [O]; [R] ctor (6, "XBox Skybox Density Scale",
-                                         //       &cDepthFog_m_XBoxDensityScale, 0..1)
-    cARGBMenuItem ColourItem;            // 0x2C4 [O] (On Tour 0x2F8; placed by the caption and On Tour's order); [R]
-                                         //       ctor (7, "Colour", &cDepthFog_m_Colour); the dtor tears it down inline
+    cNullMenuItem TitleItem;             // 0x130
+    cSpaceMenuItem SpaceItem;            // 0x14C
+    cIntMenuItem EnableItem;             // 0x164
+    cIntMenuItem OverrideWPItem;         // 0x194
+    cFloatMenuItem NearPlaneItem;        // 0x1C4
+    cFloatMenuItem FarPlaneItem;         // 0x1F8
+    cIntMenuItem ExponentItem;           // 0x22C
+    cFloatMenuItem DensityItem;          // 0x25C
+    cFloatMenuItem XBoxDensityScaleItem; // 0x290
+    cARGBMenuItem ColourItem;            // 0x2C4
 
-    // Methods bound to their retail symbols by asm labels.
-    cDepthFogMenu() __asm__("__13cDepthFogMenu");
+    cDepthFogMenu();
     // The cMenu virtuals it overrides (cDepthFogMenu_vtbl slots 6 and 7).
-    virtual void onGainFocus(cMenuSys* menuSys);
-    virtual void onLoseFocus();
+    virtual void onGainFocus(cMenuSys* menuSys) { cMenu::onGainFocus(menuSys); }
+    virtual void onLoseFocus() { cMenu::onLoseFocus(); }
 };
 
 CHECK_OFFSET(cDepthFogMenu, TitleItem, 0x130);
@@ -446,28 +315,17 @@ CHECK_OFFSET(cDepthFogMenu, ColourItem, 0x2C4);
 CHECK_SIZE(cDepthFogMenu, 0x920);
 RETAIL_VTABLE_ALIAS("_vt$13cDepthFogMenu", "cDepthFogMenu_vtbl")
 
-// cHeightFogMenu (0x1FC): the "Height Fog Menu" debug menu: a title, a spacer and 3 editing rows.
-// Size: [R] the constructor's last row, cFloatMenuItem ThicknessItem, is at 0x1C8 and ends at 0x1FC; the static
-// instance __HeightFogMenu (built by __sti__visualeffectsmenu_cpp) ends at the next object, __DetailSystemMenu (+0x200); [O] size
-// 0x1FC.
-// Base cMenu. Vtable cHeightFogMenu_vtbl (0x0047FB28); destructor cHeightFogMenu__cHeightFogMenu (the static instance's
-// destruction in __sti__visualeffectsmenu_cpp inlines it). EA source: main/visualeffectsmenu.cpp.
 struct cHeightFogMenu : cMenu {
-    // inherited from cMenu (0x000-0x12F): NumItems, FocusItem, TopItem, Items (the constructor adds the rows),
-    //   MenuSys (onGainFocus / onLoseFocus forward to cMenu's, which set / clear it), DrawLayer; the vptr 0x12C [R]
-    //   the constructor stores cHeightFogMenu_vtbl (0x0047FB28)
-    // cHeightFogMenu's rows (0x130-0x1FB)
-    cNullMenuItem TitleItem;         // 0x130 [O]; [R] ctor ("Height Fog Menu")
-    cSpaceMenuItem SpaceItem;        // 0x14C [O]; [R] ctor (space 40)
-    cIntMenuItem EnableItem;         // 0x164 [O]; [R] ctor (0, "Enable", &cHeightFog_m_Enable, 0..1)
-    cFloatMenuItem StartHeightItem;  // 0x194 [O]; [R] ctor (1, "Start Height", &cHeightFog_m_StartHeight, -100000..100000)
-    cFloatMenuItem ThicknessItem;    // 0x1C8 [O]; [R] ctor (2, "Thickness", &cHeightFog_m_Thickness, 0.0001..10000)
+    cNullMenuItem TitleItem;         // 0x130
+    cSpaceMenuItem SpaceItem;        // 0x14C
+    cIntMenuItem EnableItem;         // 0x164
+    cFloatMenuItem StartHeightItem;  // 0x194
+    cFloatMenuItem ThicknessItem;    // 0x1C8
 
-    // Methods bound to their retail symbols by asm labels.
-    cHeightFogMenu() __asm__("__14cHeightFogMenu");
+    cHeightFogMenu();
     // The cMenu virtuals it overrides (cHeightFogMenu_vtbl slots 6 and 7).
-    virtual void onGainFocus(cMenuSys* menuSys);
-    virtual void onLoseFocus();
+    virtual void onGainFocus(cMenuSys* menuSys) { cMenu::onGainFocus(menuSys); }
+    virtual void onLoseFocus() { cMenu::onLoseFocus(); }
 };
 
 CHECK_OFFSET(cHeightFogMenu, TitleItem, 0x130);
@@ -478,36 +336,24 @@ CHECK_OFFSET(cHeightFogMenu, ThicknessItem, 0x1C8);
 CHECK_SIZE(cHeightFogMenu, 0x1FC);
 RETAIL_VTABLE_ALIAS("_vt$14cHeightFogMenu", "cHeightFogMenu_vtbl")
 
-// cDetailSystemMenu (0x368): the "Detail System Menu" debug menu: a title, a spacer and 10 editing rows.
-// Size: [R] the constructor's last row, cFloatMenuItem XBoxMaxSizeItem, is at 0x334 and ends at 0x368; the static
-// instance __DetailSystemMenu (built by __sti__visualeffectsmenu_cpp) ends at the next object, __ScreenTintMenu (+0x368); [O] On
-// Tour's class is 0x438, with PSPNumSparklesItem, PSPSizeItem, PSPMinSizeItem, PSPMaxSizeItem that retail does not
-// have.
-// Base cMenu. Vtable cDetailSystemMenu_vtbl (0x0047FAD0); destructor cDetailSystemMenu__cDetailSystemMenu (the static
-// instance's destruction in __sti__visualeffectsmenu_cpp inlines it). EA source: main/visualeffectsmenu.cpp.
 struct cDetailSystemMenu : cMenu {
-    // inherited from cMenu (0x000-0x12F): NumItems, FocusItem, TopItem, Items (the constructor adds the rows),
-    //   MenuSys (onGainFocus / onLoseFocus forward to cMenu's, which set / clear it), DrawLayer; the vptr 0x12C [R]
-    //   the constructor stores cDetailSystemMenu_vtbl (0x0047FAD0)
-    // cDetailSystemMenu's rows (0x130-0x367)
-    cNullMenuItem TitleItem;              // 0x130 [O]; [R] ctor ("Detail System Menu")
-    cSpaceMenuItem SpaceItem;             // 0x14C [O]; [R] ctor (space 40)
-    cIntMenuItem EnableItem;              // 0x164 [O]; [R] ctor (0, "Enable", &cDetailSystem_m_Enable, 0..1)
-    cFloatMenuItem SpinScaleItem;         // 0x194 [O]; [R] ctor (1, "Sparkle Spin Scale", &cDetailSystem_m_SpinScale, -1..1)
-    cFloatMenuItem PS2SparkleCountItem;   // 0x1C8 [O]; [R] ctor (2, "PS2 Sparkle Count", &cDetailSystem_m_PS2SparkleCount, 0..20)
-    cFloatMenuItem PS2SparkleSizeItem;    // 0x1FC [O]; [R] ctor (3, "PS2 Sparkle World Size", &cDetailSystem_m_PS2SparkleSize, 0..500)
-    cFloatMenuItem PS2MinSparkleSizeItem; // 0x230 [O]; [R] ctor (4, "PS2 Min Sparkle Screen Size", &cDetailSystem_m_PS2MinSparkleSize, 0..100)
-    cFloatMenuItem PS2MaxSparkleSizeItem; // 0x264 [O]; [R] ctor (5, "PS2 Max Sparkle Screen Size", &cDetailSystem_m_PS2MaxSparkleSize, 0..100)
-    cFloatMenuItem XBoxNumSparklesItem;   // 0x298 [O]; [R] ctor (6, "XBox Sparkle Count", &cDetailSystem_m_XBoxNumSparkles, 1..300)
-    cFloatMenuItem XBoxSizeItem;          // 0x2CC [O]; [R] ctor (7, "XBox - World Size", &cDetailSystem_m_XBoxSize, 0..500)
-    cFloatMenuItem XBoxMinSizeItem;       // 0x300 [O]; [R] ctor (8, "XBox - Min Screen Size", &cDetailSystem_m_XBoxMinSize, 0..100)
-    cFloatMenuItem XBoxMaxSizeItem;       // 0x334 [O]; [R] ctor (9, "XBox - Max Screen Size", &cDetailSystem_m_XBoxMaxSize, 0..100)
+    cNullMenuItem TitleItem;              // 0x130
+    cSpaceMenuItem SpaceItem;             // 0x14C
+    cIntMenuItem EnableItem;              // 0x164
+    cFloatMenuItem SpinScaleItem;         // 0x194
+    cFloatMenuItem PS2SparkleCountItem;   // 0x1C8
+    cFloatMenuItem PS2SparkleSizeItem;    // 0x1FC
+    cFloatMenuItem PS2MinSparkleSizeItem; // 0x230
+    cFloatMenuItem PS2MaxSparkleSizeItem; // 0x264
+    cFloatMenuItem XBoxNumSparklesItem;   // 0x298
+    cFloatMenuItem XBoxSizeItem;          // 0x2CC
+    cFloatMenuItem XBoxMinSizeItem;       // 0x300
+    cFloatMenuItem XBoxMaxSizeItem;       // 0x334
 
-    // Methods bound to their retail symbols by asm labels.
-    cDetailSystemMenu() __asm__("__17cDetailSystemMenu");
+    cDetailSystemMenu();
     // The cMenu virtuals it overrides (cDetailSystemMenu_vtbl slots 6 and 7).
-    virtual void onGainFocus(cMenuSys* menuSys);
-    virtual void onLoseFocus();
+    virtual void onGainFocus(cMenuSys* menuSys) { cMenu::onGainFocus(menuSys); }
+    virtual void onLoseFocus() { cMenu::onLoseFocus(); }
 };
 
 CHECK_OFFSET(cDetailSystemMenu, TitleItem, 0x130);
@@ -525,32 +371,23 @@ CHECK_OFFSET(cDetailSystemMenu, XBoxMaxSizeItem, 0x334);
 CHECK_SIZE(cDetailSystemMenu, 0x368);
 RETAIL_VTABLE_ALIAS("_vt$17cDetailSystemMenu", "cDetailSystemMenu_vtbl")
 
-// cShellRendererMenu (0x31C): the "Shell Renderer Menu" debug menu: a title, a spacer and 9 editing rows.
-// Size: [R] the constructor's last row, cIntMenuItem MaxShellsItem, is at 0x2EC and ends at 0x31C; no static instance
-// (no retail caller of the constructor); [O] size 0x31C.
-// Base cMenu. Vtable cShellRendererMenu_vtbl (0x0047FA78); destructor cShellRendererMenu__cShellRendererMenu. EA
-// source: main/visualeffectsmenu.cpp.
 struct cShellRendererMenu : cMenu {
-    // inherited from cMenu (0x000-0x12F): NumItems, FocusItem, TopItem, Items (the constructor adds the rows),
-    //   MenuSys (onGainFocus / onLoseFocus forward to cMenu's, which set / clear it), DrawLayer; the vptr 0x12C [R]
-    //   the constructor stores cShellRendererMenu_vtbl (0x0047FA78)
-    // cShellRendererMenu's rows (0x130-0x31B)
-    cNullMenuItem TitleItem;            // 0x130 [O]; [R] ctor ("Shell Renderer Menu")
-    cSpaceMenuItem SpaceItem;           // 0x14C [O]; [R] ctor (space 40)
-    cIntMenuItem EnableItem;            // 0x164 [O]; [R] ctor (0, "Enable", &shellRenderer_enableFlag, 0..1)
-    cIntMenuItem ModelTextureIdItem;    // 0x194 [O]; [R] ctor (1, "Model Texture Id", &shellRenderer_modelTextureId, 0..200)
-    cIntMenuItem ShellTextureIdItem;    // 0x1C4 [O]; [R] ctor (2, "Shell Texture Id", &shellRenderer_shellTextureId, 0..200)
-    cIntMenuItem NearPlaneItem;         // 0x1F4 [O]; [R] ctor (3, "Near Plane", &shellRenderer_nearPlane, 1..10000)
-    cIntMenuItem FarPlaneItem;          // 0x224 [O]; [R] ctor (4, "Far Plane", &shellRenderer_farPlane, 1..10000)
-    cIntMenuItem DistScaleItem;         // 0x254 [O]; [R] ctor (5, "DistScale", &shellRenderer_distScale, 1..100000)
-    cFloatMenuItem DepthScaleItem;      // 0x284 [O]; [R] ctor (6, "Depth Scale", &shellRenderer_depthScale, 1e-05..2)
-    cFloatMenuItem DepthBrightnessItem; // 0x2B8 [O]; [R] ctor (7, "Depth Brightness", &shellRenderer_depthBrightness, 0..1)
-    cIntMenuItem MaxShellsItem;         // 0x2EC [O]; [R] ctor (8, "Max Shells", &shellRenderer_maxShells, 1..64)
+    cNullMenuItem TitleItem;            // 0x130
+    cSpaceMenuItem SpaceItem;           // 0x14C
+    cIntMenuItem EnableItem;            // 0x164
+    cIntMenuItem ModelTextureIdItem;    // 0x194
+    cIntMenuItem ShellTextureIdItem;    // 0x1C4
+    cIntMenuItem NearPlaneItem;         // 0x1F4
+    cIntMenuItem FarPlaneItem;          // 0x224
+    cIntMenuItem DistScaleItem;         // 0x254
+    cFloatMenuItem DepthScaleItem;      // 0x284
+    cFloatMenuItem DepthBrightnessItem; // 0x2B8
+    cIntMenuItem MaxShellsItem;         // 0x2EC
 
     cShellRendererMenu();
     // The cMenu virtuals it overrides (cShellRendererMenu_vtbl slots 6 and 7).
-    virtual void onGainFocus(cMenuSys* menuSys);
-    virtual void onLoseFocus();
+    virtual void onGainFocus(cMenuSys* menuSys) { cMenu::onGainFocus(menuSys); }
+    virtual void onLoseFocus() { cMenu::onLoseFocus(); }
 };
 
 CHECK_OFFSET(cShellRendererMenu, TitleItem, 0x130);
@@ -567,69 +404,54 @@ CHECK_OFFSET(cShellRendererMenu, MaxShellsItem, 0x2EC);
 CHECK_SIZE(cShellRendererMenu, 0x31C);
 RETAIL_VTABLE_ALIAS("_vt$18cShellRendererMenu", "cShellRendererMenu_vtbl")
 
-// cScreenTintMenu (0x95C): the "Screen Tint Menu" debug menu: a title, a spacer and 40 editing rows.
-// Size: [R] the constructor's last row, cFloatMenuItem GammaFillBItem, is at 0x928 and ends at 0x95C; the static
-// instance __ScreenTintMenu (built by __sti__visualeffectsmenu_cpp) ends at the next object, __ShadowMenu (+0x960); [O] size
-// 0x95C.
-// Base cMenu. Vtable cScreenTintMenu_vtbl (0x0047FA20); destructor cScreenTintMenu__cScreenTintMenu. EA source:
-// main/visualeffectsmenu.cpp.
 struct cScreenTintMenu : cMenu {
-    // inherited from cMenu (0x000-0x12F): NumItems, FocusItem, TopItem, Items (the constructor adds the rows),
-    //   MenuSys (onGainFocus / onLoseFocus forward to cMenu's, which set / clear it), DrawLayer; the vptr 0x12C [R]
-    //   the constructor stores cScreenTintMenu_vtbl (0x0047FA20)
-    // cScreenTintMenu's rows (0x130-0x95B)
-    cNullMenuItem TitleItem;              // 0x130 [O]; [R] ctor ("Screen Tint Menu")
-    cSpaceMenuItem SpaceItem;             // 0x14C [O]; [R] ctor (space 40)
-    cIntMenuItem EnableItem;              // 0x164 [O]; [R] ctor (0, "Enable", &cScreenTint_m_Enable, 0..1)
-    cIntMenuItem OverrideWPItem;          // 0x194 [O]; [R] ctor (1, "Override World Painter",
-                                          //       &cScreenTint_m_OverrideWP, 0..1)
-    cIntMenuItem DisplayValuesItem;       // 0x1C4 [O]; [R] ctor (2, "Display Values", &cScreenTint_m_DisplayValues,
-                                          //       0..1)
-    cFloatMenuItem ColourRItem;           // 0x1F4 [O]; [R] ctor (3, "Tint Red", &cScreenTint_m_ColourR, 0..2)
-    cFloatMenuItem ColourGItem;           // 0x228 [O]; [R] ctor (4, "Tint Green", &cScreenTint_m_ColourG, 0..2)
-    cFloatMenuItem ColourBItem;           // 0x25C [O]; [R] ctor (5, "Tint Blue", &cScreenTint_m_ColourB, 0..2)
-    cFloatMenuItem FillRItem;             // 0x290 [O]; [R] ctor (6, "Fill Red", &cScreenTint_m_FillR, 0..1)
-    cFloatMenuItem FillGItem;             // 0x2C4 [O]; [R] ctor (7, "Fill Green", &cScreenTint_m_FillG, 0..1)
-    cFloatMenuItem FillBItem;             // 0x2F8 [O]; [R] ctor (8, "Fill Blue", &cScreenTint_m_FillB, 0..1)
-    cFloatMenuItem XNColourRItem;         // 0x32C [O]; [R] ctor (9, "XN Tint Red", &cScreenTint_m_XNColourR, 0..2)
-    cFloatMenuItem XNColourGItem;         // 0x360 [O]; [R] ctor (10, "XN Tint Green", &cScreenTint_m_XNColourG, 0..2)
-    cFloatMenuItem XNColourBItem;         // 0x394 [O]; [R] ctor (11, "XN Tint Blue", &cScreenTint_m_XNColourB, 0..2)
-    cFloatMenuItem XNLerpItem;            // 0x3C8 [O]; [R] ctor (12, "XN Lerp", &cScreenTint_m_XNLerp, 0..2)
-    cIntMenuItem LightningEnableItem;     // 0x3FC [O]; [R] ctor (13, "Enable Lightning",
-                                          //       &cScreenTint_m_LightningEnable, 0..1)
-    cIntMenuItem FrameIdItem;             // 0x42C [O]; [R] ctor (14, "Frame Id", &cScreenTint_m_FrameId, -1..1000)
-    cFloatMenuItem LightningChanceItem;   // 0x45C [O]; [R] ctor (15, "Lightning Chance",
-                                          //       &cScreenTint_m_LightningChance, 0..1)
-    cIntMenuItem LightningFadeInItem;     // 0x490 [O]; [R] ctor (16, "Flash Fade In", &cScreenTint_m_LightningFadeIn, 0..600)
-    cIntMenuItem LightningFadeOutItem;    // 0x4C0 [O]; [R] ctor (17, "Flash Sustain", &cScreenTint_m_LightningFadeOut, 0..600)
-    cIntMenuItem LightningFadeIn2Item;    // 0x4F0 [O]; [R] ctor (18, "Inverse Duration", &cScreenTint_m_LightningFadeIn2, 0..600)
-    cIntMenuItem LightningFadeIn3Item;    // 0x520 [O]; [R] ctor (19, "Recover Fade In", &cScreenTint_m_LightningFadeIn3, 0..600)
-    cFloatMenuItem LightningScaleItem;    // 0x550 [O]; [R] ctor (20, "Flash Scale", &cScreenTint_m_LightningScale, 0..2)
-    cFloatMenuItem LightningScale2Item;   // 0x584 [O]; [R] ctor (21, "Inverse Scale", &cScreenTint_m_LightningScale2, 0..2)
-    cFloatMenuItem LightningScale3Item;   // 0x5B8 [O]; [R] ctor (22, "Recover Scale", &cScreenTint_m_LightningScale3, 0..2)
-    cFloatMenuItem LightningColourRItem;  // 0x5EC [O]; [R] ctor (23, "Flash Tint Red", &cScreenTint_m_LightningColourR, 0..2)
-    cFloatMenuItem LightningColourGItem;  // 0x620 [O]; [R] ctor (24, "Flash Tint Green", &cScreenTint_m_LightningColourG, 0..2)
-    cFloatMenuItem LightningColourBItem;  // 0x654 [O]; [R] ctor (25, "Flash Tint Blue", &cScreenTint_m_LightningColourB, 0..2)
-    cFloatMenuItem LightningColour2RItem; // 0x688 [O]; [R] ctor (26, "Inverse Tint Red", &cScreenTint_m_LightningColour2R, 0..2)
-    cFloatMenuItem LightningColour2GItem; // 0x6BC [O]; [R] ctor (27, "Inverse Tint Green", &cScreenTint_m_LightningColour2G, 0..2)
-    cFloatMenuItem LightningColour2BItem; // 0x6F0 [O]; [R] ctor (28, "Inverse Tint Blue", &cScreenTint_m_LightningColour2B, 0..2)
-    cFloatMenuItem LightningColour3RItem; // 0x724 [O]; [R] ctor (29, "Recover Tint Red", &cScreenTint_m_LightningColour3R, 0..2)
-    cFloatMenuItem LightningColour3GItem; // 0x758 [O]; [R] ctor (30, "Recover Tint Green", &cScreenTint_m_LightningColour3G, 0..2)
-    cFloatMenuItem LightningColour3BItem; // 0x78C [O]; [R] ctor (31, "Recover Tint Blue", &cScreenTint_m_LightningColour3B, 0..2)
-    cIntMenuItem GammaEnableItem;         // 0x7C0 [O]; [R] ctor (32, "Gamma Enable", &cScreenTint_m_GammaEnable, 0..1)
-    cFloatMenuItem GammaPowerItem;        // 0x7F0 [O]; [R] ctor (33, "Gamma Power", &cScreenTint_m_GammaPower, 0..2)
-    cFloatMenuItem GammaColourRItem;      // 0x824 [O]; [R] ctor (34, "Gamma Tint Red", &cScreenTint_m_GammaColourR, 0..2)
-    cFloatMenuItem GammaColourGItem;      // 0x858 [O]; [R] ctor (35, "Gamma Tint Green", &cScreenTint_m_GammaColourG, 0..2)
-    cFloatMenuItem GammaColourBItem;      // 0x88C [O]; [R] ctor (36, "Gamma Tint Blue", &cScreenTint_m_GammaColourB, 0..2)
-    cFloatMenuItem GammaFillRItem;        // 0x8C0 [O]; [R] ctor (37, "Gamma Fill Red", &cScreenTint_m_GammaFillR, 0..1)
-    cFloatMenuItem GammaFillGItem;        // 0x8F4 [O]; [R] ctor (38, "Gamma Fill Green", &cScreenTint_m_GammaFillG, 0..1)
-    cFloatMenuItem GammaFillBItem;        // 0x928 [O]; [R] ctor (39, "Gamma Fill Blue", &cScreenTint_m_GammaFillB, 0..1)
+    cNullMenuItem TitleItem;              // 0x130
+    cSpaceMenuItem SpaceItem;             // 0x14C
+    cIntMenuItem EnableItem;              // 0x164
+    cIntMenuItem OverrideWPItem;          // 0x194
+    cIntMenuItem DisplayValuesItem;       // 0x1C4
+    cFloatMenuItem ColourRItem;           // 0x1F4
+    cFloatMenuItem ColourGItem;           // 0x228
+    cFloatMenuItem ColourBItem;           // 0x25C
+    cFloatMenuItem FillRItem;             // 0x290
+    cFloatMenuItem FillGItem;             // 0x2C4
+    cFloatMenuItem FillBItem;             // 0x2F8
+    cFloatMenuItem XNColourRItem;         // 0x32C
+    cFloatMenuItem XNColourGItem;         // 0x360
+    cFloatMenuItem XNColourBItem;         // 0x394
+    cFloatMenuItem XNLerpItem;            // 0x3C8
+    cIntMenuItem LightningEnableItem;     // 0x3FC
+    cIntMenuItem FrameIdItem;             // 0x42C
+    cFloatMenuItem LightningChanceItem;   // 0x45C
+    cIntMenuItem LightningFadeInItem;     // 0x490
+    cIntMenuItem LightningFadeOutItem;    // 0x4C0
+    cIntMenuItem LightningFadeIn2Item;    // 0x4F0
+    cIntMenuItem LightningFadeIn3Item;    // 0x520
+    cFloatMenuItem LightningScaleItem;    // 0x550
+    cFloatMenuItem LightningScale2Item;   // 0x584
+    cFloatMenuItem LightningScale3Item;   // 0x5B8
+    cFloatMenuItem LightningColourRItem;  // 0x5EC
+    cFloatMenuItem LightningColourGItem;  // 0x620
+    cFloatMenuItem LightningColourBItem;  // 0x654
+    cFloatMenuItem LightningColour2RItem; // 0x688
+    cFloatMenuItem LightningColour2GItem; // 0x6BC
+    cFloatMenuItem LightningColour2BItem; // 0x6F0
+    cFloatMenuItem LightningColour3RItem; // 0x724
+    cFloatMenuItem LightningColour3GItem; // 0x758
+    cFloatMenuItem LightningColour3BItem; // 0x78C
+    cIntMenuItem GammaEnableItem;         // 0x7C0
+    cFloatMenuItem GammaPowerItem;        // 0x7F0
+    cFloatMenuItem GammaColourRItem;      // 0x824
+    cFloatMenuItem GammaColourGItem;      // 0x858
+    cFloatMenuItem GammaColourBItem;      // 0x88C
+    cFloatMenuItem GammaFillRItem;        // 0x8C0
+    cFloatMenuItem GammaFillGItem;        // 0x8F4
+    cFloatMenuItem GammaFillBItem;        // 0x928
 
-    // Methods bound to their retail symbols by asm labels.
-    cScreenTintMenu() __asm__("__15cScreenTintMenu");
+    cScreenTintMenu();
     // The cMenu virtuals it overrides (cScreenTintMenu_vtbl slots 6 and 7).
-    virtual void onGainFocus(cMenuSys* menuSys);
-    virtual void onLoseFocus();
+    virtual void onGainFocus(cMenuSys* menuSys) { cMenu::onGainFocus(menuSys); }
+    virtual void onLoseFocus() { cMenu::onLoseFocus(); }
 };
 
 CHECK_OFFSET(cScreenTintMenu, TitleItem, 0x130);
@@ -677,33 +499,23 @@ CHECK_OFFSET(cScreenTintMenu, GammaFillBItem, 0x928);
 CHECK_SIZE(cScreenTintMenu, 0x95C);
 RETAIL_VTABLE_ALIAS("_vt$15cScreenTintMenu", "cScreenTintMenu_vtbl")
 
-// cShadowMenu (0x330): the "Shadow Menu" debug menu: a title, a spacer and 9 editing rows.
-// Size: [R] the constructor's last row, cFloatMenuItem EndUVItem, is at 0x2FC and ends at 0x330; the static instance
-// __ShadowMenu (built by __sti__visualeffectsmenu_cpp) ends at the next object, __SnowSurfaceMenu (+0x330); [O] size 0x330.
-// Base cMenu. Vtable cShadowMenu_vtbl (0x0047F9C8); destructor cShadowMenu__cShadowMenu (the static instance's
-// destruction in __sti__visualeffectsmenu_cpp inlines it). EA source: main/visualeffectsmenu.cpp.
 struct cShadowMenu : cMenu {
-    // inherited from cMenu (0x000-0x12F): NumItems, FocusItem, TopItem, Items (the constructor adds the rows),
-    //   MenuSys (onGainFocus / onLoseFocus forward to cMenu's, which set / clear it), DrawLayer; the vptr 0x12C [R]
-    //   the constructor stores cShadowMenu_vtbl (0x0047F9C8)
-    // cShadowMenu's rows (0x130-0x32F)
-    cNullMenuItem TitleItem;          // 0x130 [O]; [R] ctor ("Shadow Menu")
-    cSpaceMenuItem SpaceItem;         // 0x14C [O]; [R] ctor (space 40)
-    cIntMenuItem EnableItem;          // 0x164 [O]; [R] ctor (0, "Enable", &cShadow_m_Enable, 0..1)
-    cIntMenuItem ShowShadowPolysItem; // 0x194 [O]; [R] ctor (1, "Show Shadow Polys", &cShadow_m_ShowShadowPolys, 0..1)
-    cFloatMenuItem ShadowDirXItem;    // 0x1C4 [O]; [R] ctor (2, "Shadow Dir X", &cShadow_m_ShadowDirX, -1..1)
-    cFloatMenuItem ShadowDirYItem;    // 0x1F8 [O]; [R] ctor (3, "Shadow Dir Y", &cShadow_m_ShadowDirY, -1..1)
-    cFloatMenuItem ShadowDirZItem;    // 0x22C [O]; [R] ctor (4, "Shadow Dir Z", &cShadow_m_ShadowDirZ, -1..1)
-    cFloatMenuItem LengthItem;        // 0x260 [O]; [R] ctor (5, "Length", &cShadow_m_Length, 0.1..100000)
-    cFloatMenuItem IntensityItem;     // 0x294 [O]; [R] ctor (6, "Intensity", &cShadow_m_Intensity, 0..1)
-    cFloatMenuItem StartUVItem;       // 0x2C8 [O]; [R] ctor (7, "Start UV", &cShadow_m_StartUV, -64..64)
-    cFloatMenuItem EndUVItem;         // 0x2FC [O]; [R] ctor (8, "End UV", &cShadow_m_EndUV, -64..64)
+    cNullMenuItem TitleItem;          // 0x130
+    cSpaceMenuItem SpaceItem;         // 0x14C
+    cIntMenuItem EnableItem;          // 0x164
+    cIntMenuItem ShowShadowPolysItem; // 0x194
+    cFloatMenuItem ShadowDirXItem;    // 0x1C4
+    cFloatMenuItem ShadowDirYItem;    // 0x1F8
+    cFloatMenuItem ShadowDirZItem;    // 0x22C
+    cFloatMenuItem LengthItem;        // 0x260
+    cFloatMenuItem IntensityItem;     // 0x294
+    cFloatMenuItem StartUVItem;       // 0x2C8
+    cFloatMenuItem EndUVItem;         // 0x2FC
 
-    // Methods bound to their retail symbols by asm labels.
-    cShadowMenu() __asm__("__11cShadowMenu");
+    cShadowMenu();
     // The cMenu virtuals it overrides (cShadowMenu_vtbl slots 6 and 7).
-    virtual void onGainFocus(cMenuSys* menuSys);
-    virtual void onLoseFocus();
+    virtual void onGainFocus(cMenuSys* menuSys) { cMenu::onGainFocus(menuSys); }
+    virtual void onLoseFocus() { cMenu::onLoseFocus(); }
 };
 
 CHECK_OFFSET(cShadowMenu, TitleItem, 0x130);
@@ -720,32 +532,21 @@ CHECK_OFFSET(cShadowMenu, EndUVItem, 0x2FC);
 CHECK_SIZE(cShadowMenu, 0x330);
 RETAIL_VTABLE_ALIAS("_vt$11cShadowMenu", "cShadowMenu_vtbl")
 
-// cSnowSurfaceMenu (0x2C8): the "Snow Surface Menu" debug menu: a title, a spacer and 7 editing rows.
-// Size: [R] the constructor's last row, cFloatMenuItem MaxColourScaleItem, is at 0x294 and ends at 0x2C8; the static
-// instance __SnowSurfaceMenu (built by __sti__visualeffectsmenu_cpp) ends at the next object, __BoardTrailMenu (+0x2C8); [O] size
-// 0x2C8.
-// Base cMenu. Vtable cSnowSurfaceMenu_vtbl (0x0047F970); destructor cSnowSurfaceMenu__cSnowSurfaceMenu (the static
-// instance's destruction in __sti__visualeffectsmenu_cpp inlines it). EA source: main/visualeffectsmenu.cpp.
 struct cSnowSurfaceMenu : cMenu {
-    // inherited from cMenu (0x000-0x12F): NumItems, FocusItem, TopItem, Items (the constructor adds the rows),
-    //   MenuSys (onGainFocus / onLoseFocus forward to cMenu's, which set / clear it), DrawLayer; the vptr 0x12C [R]
-    //   the constructor stores cSnowSurfaceMenu_vtbl (0x0047F970)
-    // cSnowSurfaceMenu's rows (0x130-0x2C7)
-    cNullMenuItem TitleItem;             // 0x130 [O]; [R] ctor ("Snow Surface Menu")
-    cSpaceMenuItem SpaceItem;            // 0x14C [O]; [R] ctor (space 40)
-    cIntMenuItem EnableItem;             // 0x164 [O]; [R] ctor (0, "Enable", &cSnowSurface_m_Enable, 0..1)
-    cIntMenuItem EnablePatchReflectItem; // 0x194 [O]; [R] ctor (1, "Enable Patch Reflect", &cSnowSurface_m_EnablePatchReflect, 0..1)
-    cFloatMenuItem BaseItem;             // 0x1C4 [O]; [R] ctor (2, "Base", &cSnowSurface_m_Base, 0..32)
-    cFloatMenuItem BumpItem;             // 0x1F8 [O]; [R] ctor (3, "Bump", &cSnowSurface_m_Bump, 0..32)
-    cFloatMenuItem NoiseItem;            // 0x22C [O]; [R] ctor (4, "Noise", &cSnowSurface_m_Noise, 0..32)
-    cFloatMenuItem MinColourScaleItem;   // 0x260 [O]; [R] ctor (5, "Min Colour Add", &cSnowSurface_m_MinColourScale, 0..3)
-    cFloatMenuItem MaxColourScaleItem;   // 0x294 [O]; [R] ctor (6, "Max Colour Scale", &cSnowSurface_m_MaxColourScale, 0..3)
+    cNullMenuItem TitleItem;             // 0x130
+    cSpaceMenuItem SpaceItem;            // 0x14C
+    cIntMenuItem EnableItem;             // 0x164
+    cIntMenuItem EnablePatchReflectItem; // 0x194
+    cFloatMenuItem BaseItem;             // 0x1C4
+    cFloatMenuItem BumpItem;             // 0x1F8
+    cFloatMenuItem NoiseItem;            // 0x22C
+    cFloatMenuItem MinColourScaleItem;   // 0x260
+    cFloatMenuItem MaxColourScaleItem;   // 0x294
 
-    // Methods bound to their retail symbols by asm labels.
-    cSnowSurfaceMenu() __asm__("__16cSnowSurfaceMenu");
+    cSnowSurfaceMenu();
     // The cMenu virtuals it overrides (cSnowSurfaceMenu_vtbl slots 6 and 7).
-    virtual void onGainFocus(cMenuSys* menuSys);
-    virtual void onLoseFocus();
+    virtual void onGainFocus(cMenuSys* menuSys) { cMenu::onGainFocus(menuSys); }
+    virtual void onLoseFocus() { cMenu::onLoseFocus(); }
 };
 
 CHECK_OFFSET(cSnowSurfaceMenu, TitleItem, 0x130);
@@ -760,65 +561,36 @@ CHECK_OFFSET(cSnowSurfaceMenu, MaxColourScaleItem, 0x294);
 CHECK_SIZE(cSnowSurfaceMenu, 0x2C8);
 RETAIL_VTABLE_ALIAS("_vt$16cSnowSurfaceMenu", "cSnowSurfaceMenu_vtbl")
 
-// cBoardTrailMenu (0x5CC): the "Board Trail Menu" debug menu: a title, a spacer and 22 editing rows.
-// Size: [R] the constructor's last row, cIntMenuItem UseSliceCapsItem, is at 0x59C and ends at 0x5CC; the static
-// instance __BoardTrailMenu (built by __sti__visualeffectsmenu_cpp) ends at the next object, __FlagsMenu (+0x5D0); [O] On
-// Tour's class is 0x704, with SkiInnerWidthScaleItem, SkiOuterWidthScaleItem, SkiHeightScaleItem,
-// SkiDepth2HeightScaleItem, SkiWidthScaleItem, SkiMinWidthItem that retail does not have.
-// Base cMenu. Vtable cBoardTrailMenu_vtbl (0x0047F918); destructor cBoardTrailMenu__cBoardTrailMenu. EA source:
-// main/visualeffectsmenu.cpp.
 struct cBoardTrailMenu : cMenu {
-    // inherited from cMenu (0x000-0x12F): NumItems, FocusItem, TopItem, Items (the constructor adds the rows),
-    //   MenuSys (onGainFocus / onLoseFocus forward to cMenu's, which set / clear it), DrawLayer; the vptr 0x12C [R]
-    //   the constructor stores cBoardTrailMenu_vtbl (0x0047F918)
-    // cBoardTrailMenu's rows (0x130-0x5CB)
-    cNullMenuItem TitleItem;                 // 0x130 [O]; [R] ctor ("Board Trail Menu")
-    cSpaceMenuItem SpaceItem;                // 0x14C [O]; [R] ctor (space 40)
-    cIntMenuItem EnableItem;                 // 0x164 [O]; [R] ctor (0, "Enable", &cBoardTrail_m_Enable, 0..1)
-    cFloatMenuItem InnerWidthScaleItem;      // 0x194 [O]; [R] ctor (1, "Inner Width Scale", &cBoardTrail_m_InnerWidthScale, -100..100)
-    cFloatMenuItem OuterWidthScaleItem;      // 0x1C8 [O]; [R] ctor (2, "Outer Width Scale", &cBoardTrail_m_OuterWidthScale, -1000..1000)
-    cFloatMenuItem HeightScaleItem;          // 0x1FC [O]; [R] ctor (3, "Height Scale", &cBoardTrail_m_HeightScale, -20..20)
-    cFloatMenuItem Depth2HeightScaleItem;    // 0x230 [O]; [R] ctor (4, "Depth to Height Scale", &cBoardTrail_m_Depth2HeightScale, 0..1)
-    cFloatMenuItem PackedDepthScaleItem;     // 0x264 [O] (On Tour 0x39C; placed by the caption and On Tour's order);
-                                             //       [R] ctor (5, "Packed Depth Scale", &cBoardTrail_m_PackedDepthScale, -100..100)
-    cFloatMenuItem LooseDepthScaleItem;      // 0x298 [O] (On Tour 0x3D0; placed by the caption and On Tour's order);
-                                             //       [R] ctor (6, "Loose Depth Scale", &cBoardTrail_m_LooseDepthScale, -100..100)
-    cFloatMenuItem PowderDepthScaleItem;     // 0x2CC [O] (On Tour 0x404; placed by the caption and On Tour's order);
-                                             //       [R] ctor (7, "Powder Depth Scale", &cBoardTrail_m_PowderDepthScale, -1000..1000)
-    cFloatMenuItem DeepPowderDepthScaleItem; // 0x300 [O] (On Tour 0x438; placed by the caption and On Tour's order);
-                                             //       [R] ctor (8, "Deep Powder Depth Scale", &cBoardTrail_m_DeepPowderDepthScale, -1000..1000)
-    cFloatMenuItem TopBiasFrontItem;         // 0x334 [O] (On Tour 0x46C; placed by the caption and On Tour's order);
-                                             //       [R] ctor (9, "Top Bias Front", &cBoardTrail_m_TopBiasFront, -1000..1000)
-    cFloatMenuItem TopBiasBehindItem;        // 0x368 [O] (On Tour 0x4A0; placed by the caption and On Tour's order);
-                                             //       [R] ctor (10, "Top Bias Behind", &cBoardTrail_m_TopBiasBehind, -1000..1000)
-    cFloatMenuItem TopBiasClearItem;         // 0x39C [O] (On Tour 0x4D4; placed by the caption and On Tour's order);
-                                             //       [R] ctor (11, "Top Bias Clear", &cBoardTrail_m_TopBiasClear, -16777215..16777215)
-    cFloatMenuItem InnerPositionJitterItem;  // 0x3D0 [O] (On Tour 0x508; placed by the caption and On Tour's order);
-                                             //       [R] ctor (12, "Inner Position Jitter", &cBoardTrail_m_InnerPositionJitter, -10..10)
-    cFloatMenuItem BaseUItem;                // 0x404 [O] (On Tour 0x53C; placed by the caption and On Tour's order);
-                                             //       [R] ctor (13, "Base U", &cBoardTrail_m_BaseU, 0..1)
-    cFloatMenuItem InnerUItem;               // 0x438 [O] (On Tour 0x570; placed by the caption and On Tour's order);
-                                             //       [R] ctor (14, "Inner U", &cBoardTrail_m_InnerU, 0..1)
-    cFloatMenuItem OuterUItem;               // 0x46C [O] (On Tour 0x5A4; placed by the caption and On Tour's order);
-                                             //       [R] ctor (15, "Outer U", &cBoardTrail_m_OuterU, 0..1)
-    cFloatMenuItem OuterNormalOffsetItem;    // 0x4A0 [O] (On Tour 0x5D8; placed by the caption and On Tour's order);
-                                             //       [R] ctor (16, "Outer Normal Offset", &cBoardTrail_m_OuterNormalOffset, -10..10)
-    cFloatMenuItem InnerNormalOffsetItem;    // 0x4D4 [O] (On Tour 0x60C; placed by the caption and On Tour's order);
-                                             //       [R] ctor (17, "Inner Normal Offset", &cBoardTrail_m_InnerNormalOffset, -10..10)
-    cFloatMenuItem BaseNormalOffsetItem;     // 0x508 [O] (On Tour 0x640; placed by the caption and On Tour's order);
-                                             //       [R] ctor (18, "Base Normal Offset", &cBoardTrail_m_BaseNormalOffset, -10..10)
-    cIntMenuItem NumFadeSegmentsItem;        // 0x53C [O] (On Tour 0x674; placed by the caption and On Tour's order);
-                                             //       [R] ctor (19, "Num Fade Segments", &cBoardTrail_m_NumFadeSegments, 0..64)
-    cIntMenuItem DrawFixupLayerItem;         // 0x56C [O] (On Tour 0x6A4; placed by the caption and On Tour's order);
-                                             //       [R] ctor (20, "Draw Fixup Layer", &cBoardTrail_m_DrawFixupLayer, 0..1)
-    cIntMenuItem UseSliceCapsItem;           // 0x59C [O] (On Tour 0x6D4; placed by the caption and On Tour's order);
-                                             //       [R] ctor (21, "Use Slice Caps", &cBoardTrail_m_UseSliceCaps, 0..1)
+    cNullMenuItem TitleItem;                 // 0x130
+    cSpaceMenuItem SpaceItem;                // 0x14C
+    cIntMenuItem EnableItem;                 // 0x164
+    cFloatMenuItem InnerWidthScaleItem;      // 0x194
+    cFloatMenuItem OuterWidthScaleItem;      // 0x1C8
+    cFloatMenuItem HeightScaleItem;          // 0x1FC
+    cFloatMenuItem Depth2HeightScaleItem;    // 0x230
+    cFloatMenuItem PackedDepthScaleItem;     // 0x264
+    cFloatMenuItem LooseDepthScaleItem;      // 0x298
+    cFloatMenuItem PowderDepthScaleItem;     // 0x2CC
+    cFloatMenuItem DeepPowderDepthScaleItem; // 0x300
+    cFloatMenuItem TopBiasFrontItem;         // 0x334
+    cFloatMenuItem TopBiasBehindItem;        // 0x368
+    cFloatMenuItem TopBiasClearItem;         // 0x39C
+    cFloatMenuItem InnerPositionJitterItem;  // 0x3D0
+    cFloatMenuItem BaseUItem;                // 0x404
+    cFloatMenuItem InnerUItem;               // 0x438
+    cFloatMenuItem OuterUItem;               // 0x46C
+    cFloatMenuItem OuterNormalOffsetItem;    // 0x4A0
+    cFloatMenuItem InnerNormalOffsetItem;    // 0x4D4
+    cFloatMenuItem BaseNormalOffsetItem;     // 0x508
+    cIntMenuItem NumFadeSegmentsItem;        // 0x53C
+    cIntMenuItem DrawFixupLayerItem;         // 0x56C
+    cIntMenuItem UseSliceCapsItem;           // 0x59C
 
-    // Methods bound to their retail symbols by asm labels.
-    cBoardTrailMenu() __asm__("__15cBoardTrailMenu");
+    cBoardTrailMenu();
     // The cMenu virtuals it overrides (cBoardTrailMenu_vtbl slots 6 and 7).
-    virtual void onGainFocus(cMenuSys* menuSys);
-    virtual void onLoseFocus();
+    virtual void onGainFocus(cMenuSys* menuSys) { cMenu::onGainFocus(menuSys); }
+    virtual void onLoseFocus() { cMenu::onLoseFocus(); }
 };
 
 CHECK_OFFSET(cBoardTrailMenu, TitleItem, 0x130);
@@ -848,27 +620,16 @@ CHECK_OFFSET(cBoardTrailMenu, UseSliceCapsItem, 0x59C);
 CHECK_SIZE(cBoardTrailMenu, 0x5CC);
 RETAIL_VTABLE_ALIAS("_vt$15cBoardTrailMenu", "cBoardTrailMenu_vtbl")
 
-// cFlagsMenu (0x1C4): the "Flags Menu" debug menu: a title, a spacer and 2 editing rows.
-// Size: [R] the constructor's last row, cIntMenuItem EnableRenderItem, is at 0x194 and ends at 0x1C4; the static
-// instance __FlagsMenu (built by __sti__visualeffectsmenu_cpp) ends at the next object, __PowerUpFXTogglesMenu (+0x1C8); [O] size
-// 0x1C4.
-// Base cMenu. Vtable cFlagsMenu_vtbl (0x0047F8C0); destructor cFlagsMenu__cFlagsMenu (the static instance's destruction
-// in __sti__visualeffectsmenu_cpp inlines it). EA source: main/visualeffectsmenu.cpp.
 struct cFlagsMenu : cMenu {
-    // inherited from cMenu (0x000-0x12F): NumItems, FocusItem, TopItem, Items (the constructor adds the rows),
-    //   MenuSys (onGainFocus / onLoseFocus forward to cMenu's, which set / clear it), DrawLayer; the vptr 0x12C [R]
-    //   the constructor stores cFlagsMenu_vtbl (0x0047F8C0)
-    // cFlagsMenu's rows (0x130-0x1C3)
-    cNullMenuItem TitleItem;         // 0x130 [O]; [R] ctor ("Flags Menu")
-    cSpaceMenuItem SpaceItem;        // 0x14C [O]; [R] ctor (space 40)
-    cIntMenuItem EnableUpdateItem;   // 0x164 [O]; [R] ctor (0, "EnableUpdate", &cFlags_m_EnableUpdate, 0..1)
-    cIntMenuItem EnableRenderItem;   // 0x194 [O]; [R] ctor (1, "EnableRender", &cFlags_m_EnableRender, 0..1)
+    cNullMenuItem TitleItem;         // 0x130
+    cSpaceMenuItem SpaceItem;        // 0x14C
+    cIntMenuItem EnableUpdateItem;   // 0x164
+    cIntMenuItem EnableRenderItem;   // 0x194
 
-    // Methods bound to their retail symbols by asm labels.
-    cFlagsMenu() __asm__("__10cFlagsMenu");
+    cFlagsMenu();
     // The cMenu virtuals it overrides (cFlagsMenu_vtbl slots 6 and 7).
-    virtual void onGainFocus(cMenuSys* menuSys);
-    virtual void onLoseFocus();
+    virtual void onGainFocus(cMenuSys* menuSys) { cMenu::onGainFocus(menuSys); }
+    virtual void onLoseFocus() { cMenu::onLoseFocus(); }
 };
 
 CHECK_OFFSET(cFlagsMenu, TitleItem, 0x130);
@@ -878,60 +639,29 @@ CHECK_OFFSET(cFlagsMenu, EnableRenderItem, 0x194);
 CHECK_SIZE(cFlagsMenu, 0x1C4);
 RETAIL_VTABLE_ALIAS("_vt$10cFlagsMenu", "cFlagsMenu_vtbl")
 
-// cPowerUpFXTogglesMenu (0x448): the "PowerUpFXToggles Menu" debug menu: a title, a spacer and 15 editing rows.
-// Size: [R] the constructor's last row, cIntMenuItem TestOrangeRibbonItem, is at 0x418 and ends at 0x448; the static
-// instance __PowerUpFXTogglesMenu (built by __sti__visualeffectsmenu_cpp) ends at the next object, __SnowfallTogglesMenu (+0x448); [O] size
-// 0x448.
-// Base cMenu. Vtable cPowerUpFXTogglesMenu_vtbl (0x0047F868); destructor cPowerUpFXTogglesMenu__cPowerUpFXTogglesMenu.
-// EA source: main/visualeffectsmenu.cpp.
 struct cPowerUpFXTogglesMenu : cMenu {
-    // inherited from cMenu (0x000-0x12F): NumItems, FocusItem, TopItem, Items (the constructor adds the rows),
-    //   MenuSys (onGainFocus / onLoseFocus forward to cMenu's, which set / clear it), DrawLayer; the vptr 0x12C [R]
-    //   the constructor stores cPowerUpFXTogglesMenu_vtbl (0x0047F868)
-    // cPowerUpFXTogglesMenu's rows (0x130-0x447)
-    cNullMenuItem TitleItem;                             // 0x130 [O]; [R] ctor ("PowerUpFXToggles Menu")
-    cSpaceMenuItem SpaceItem;                            // 0x14C [O]; [R] ctor (space 40)
-    cIntMenuItem EnableSpeedBoostStreamersItem;          // 0x164 [O]; [R] ctor (0, "Enable Speed Boost Streamers",
-                                                         //       &cPowerUpFXToggles_m_EnableSpeedBoostStreamers, 0..1)
-    cIntMenuItem EnableSpeedBoostScreenBlurItem;         // 0x194 [O]; [R] ctor (1, "Enable Speed Boost Screen Blur",
-                                                         //       &cPowerUpFXToggles_m_EnableSpeedBoostScreenBlur, 0..1)
-    cFloatMenuItem SpeedBoostScreenBlurMaxPercentItem;   // 0x1C4 [O]; [R] ctor (2, "Max Screen Blur Percent",
-                                                         //       &cPowerUpFXToggles_m_SpeedBoostScreenBlurMaxPercent,
-                                                         //       0..1)
-    cFloatMenuItem SpeedBoostScreenBlurIncreaseRateItem; // 0x1F8 [O]; [R] ctor (3, "Screen Blur Transition On Rate",
-                                                         //       &cPowerUpFXToggles_m_SpeedBoostScreenBlurIncreaseRate,
-                                                         //       0..60)
-    cFloatMenuItem SpeedBoostScreenBlurDecreaseRateItem; // 0x22C [O]; [R] ctor (4, "Screen Blur Transition Off Rate",
-                                                         //       &cPowerUpFXToggles_m_SpeedBoostScreenBlurDecreaseRate,
-                                                         //       0..60)
-    cFloatMenuItem SpeedBoostMinSpeedItem;               // 0x260 [O]; [R] ctor (5, "Screen Blur is not active at this
-                                                         //       speed", &cPowerUpFXToggles_m_SpeedBoostMinSpeed,
-                                                         //       0..120)
-    cFloatMenuItem SpeedBoostMaxSpeedItem;               // 0x294 [O]; [R] ctor (6, "Screen Blur is full at this speed",
-                                                         //       &cPowerUpFXToggles_m_SpeedBoostMaxSpeed, 0..120)
-    cIntMenuItem MinSpeedBoostTimeBeforeBlurItem;        // 0x2C8 [O]; [R] ctor (7, "Speed Boost Time before Blur",
-                                                         //       &cPowerUpFXToggles_m_MinSpeedBoostTimeBeforeBlur,
-                                                         //       0..100)
-    cIntMenuItem TestTrickBoostItem;                     // 0x2F8 [O]; [R] ctor (8, "Test Trick Boost",
-                                                         //       &cPowerUpFXToggles_m_TestTrickBoost, 0..1)
-    cIntMenuItem EnableSpeedBoostFXItem;                 // 0x328 [O]; [R] ctor (9, "Enable SpeedBoostFX",
-                                                         //       &cPowerUpFXToggles_m_EnableSpeedBoostFX, 0..1)
-    cIntMenuItem UberStateTestItem;                      // 0x358 [O]; [R] ctor (10, "Uber State Test",
-                                                         //       &cPowerUpFXToggles_m_UberStateTest, 0..1)
-    cIntMenuItem SuperUberStateTestItem;                 // 0x388 [O]; [R] ctor (11, "Super Uber State Test",
-                                                         //       &cPowerUpFXToggles_m_SuperUberStateTest, 0..1)
-    cIntMenuItem TestSpeedBoostRibbonItem;               // 0x3B8 [O]; [R] ctor (12, "Test Speed Boost Ribbon",
-                                                         //       &cPowerUpFXToggles_m_TestSpeedBoostRibbon, 0..1)
-    cIntMenuItem TestRedRibbonItem;                      // 0x3E8 [O]; [R] ctor (13, "Test Red Ribbon",
-                                                         //       &cPowerUpFXToggles_m_TestRedRibbon, 0..1)
-    cIntMenuItem TestOrangeRibbonItem;                   // 0x418 [O]; [R] ctor (14, "Test Orange Ribbon",
-                                                         //       &cPowerUpFXToggles_m_TestOrangeRibbon, 0..1)
+    cNullMenuItem TitleItem;                             // 0x130
+    cSpaceMenuItem SpaceItem;                            // 0x14C
+    cIntMenuItem EnableSpeedBoostStreamersItem;          // 0x164
+    cIntMenuItem EnableSpeedBoostScreenBlurItem;         // 0x194
+    cFloatMenuItem SpeedBoostScreenBlurMaxPercentItem;   // 0x1C4
+    cFloatMenuItem SpeedBoostScreenBlurIncreaseRateItem; // 0x1F8
+    cFloatMenuItem SpeedBoostScreenBlurDecreaseRateItem; // 0x22C
+    cFloatMenuItem SpeedBoostMinSpeedItem;               // 0x260
+    cFloatMenuItem SpeedBoostMaxSpeedItem;               // 0x294
+    cIntMenuItem MinSpeedBoostTimeBeforeBlurItem;        // 0x2C8
+    cIntMenuItem TestTrickBoostItem;                     // 0x2F8
+    cIntMenuItem EnableSpeedBoostFXItem;                 // 0x328
+    cIntMenuItem UberStateTestItem;                      // 0x358
+    cIntMenuItem SuperUberStateTestItem;                 // 0x388
+    cIntMenuItem TestSpeedBoostRibbonItem;               // 0x3B8
+    cIntMenuItem TestRedRibbonItem;                      // 0x3E8
+    cIntMenuItem TestOrangeRibbonItem;                   // 0x418
 
-    // Methods bound to their retail symbols by asm labels.
-    cPowerUpFXTogglesMenu() __asm__("__21cPowerUpFXTogglesMenu");
+    cPowerUpFXTogglesMenu();
     // The cMenu virtuals it overrides (cPowerUpFXTogglesMenu_vtbl slots 6 and 7).
-    virtual void onGainFocus(cMenuSys* menuSys);
-    virtual void onLoseFocus();
+    virtual void onGainFocus(cMenuSys* menuSys) { cMenu::onGainFocus(menuSys); }
+    virtual void onLoseFocus() { cMenu::onLoseFocus(); }
 };
 
 CHECK_OFFSET(cPowerUpFXTogglesMenu, TitleItem, 0x130);
@@ -954,51 +684,26 @@ CHECK_OFFSET(cPowerUpFXTogglesMenu, TestOrangeRibbonItem, 0x418);
 CHECK_SIZE(cPowerUpFXTogglesMenu, 0x448);
 RETAIL_VTABLE_ALIAS("_vt$21cPowerUpFXTogglesMenu", "cPowerUpFXTogglesMenu_vtbl")
 
-// cSnowfallTogglesMenu (0x101C): the "Snowfall Toggles" debug menu: a title, a spacer and 12 editing rows.
-// Size: [R] the constructor's last row, cIntMenuItem TestAdditiveItem, is at 0xFEC and ends at 0x101C; the static
-// instance __SnowfallTogglesMenu (built by __sti__visualeffectsmenu_cpp) ends at the next object, __SplashTogglesMenu (+0x1020); [O] size
-// 0x101C.
-// Base cMenu. Vtable cSnowfallTogglesMenu_vtbl (0x0047F810); destructor cSnowfallTogglesMenu__cSnowfallTogglesMenu. EA
-// source: main/visualeffectsmenu.cpp.
 struct cSnowfallTogglesMenu : cMenu {
-    // inherited from cMenu (0x000-0x12F): NumItems, FocusItem, TopItem, Items (the constructor adds the rows),
-    //   MenuSys (onGainFocus / onLoseFocus forward to cMenu's, which set / clear it), DrawLayer; the vptr 0x12C [R]
-    //   the constructor stores cSnowfallTogglesMenu_vtbl (0x0047F810)
-    // cSnowfallTogglesMenu's rows (0x130-0x101B)
-    cNullMenuItem TitleItem;                   // 0x130 [O]; [R] ctor ("Snowfall Toggles")
-    cSpaceMenuItem SpaceItem;                  // 0x14C [O]; [R] ctor (space 40)
-    cIntMenuItem EnableTestItem;               // 0x164 [O]; [R] ctor (0, "Enable Test Values",
-                                               //       &cSnowfallToggles_m_EnableTest, 0..1)
-    cFloatMenuItem TestSnowIntensityItem;      // 0x194 [O]; [R] ctor (1, "Test Snowfall Intensity",
-                                               //       &cSnowfallToggles_m_TestSnowIntensity, 0..4)
-    cFloatMenuItem TestWindIntensityItem;      // 0x1C8 [O]; [R] ctor (2, "Test Snowfall Wind",
-                                               //       &cSnowfallToggles_m_TestWindIntensity, 0..100)
-    cFloatMenuItem TestFlakeSizeItem;          // 0x1FC [O]; [R] ctor (3, "Test Snowflake Size",
-                                               //       &cSnowfallToggles_m_TestFlakeSize, 0.1..10)
-    cFloatMenuItem TestWindRotationItem;       // 0x230 [O]; [R] ctor (4, "Test Wind Rotation",
-                                               //       &cSnowfallToggles_m_TestWindRotation, 0..360)
-    cFloatMenuItem TestSnowFlurriesItem;       // 0x264 [O]; [R] ctor (5, "Test Snow Flurries",
-                                               //       &cSnowfallToggles_m_TestSnowFlurries, 0..1)
-    cFloatMenuItem SnowGravityMultiplierItem;  // 0x298 [O]; [R] ctor (6, "Snow Gravity Multiplier",
-                                               //       &cSnowfallToggles_m_SnowGravityMultiplier, -2..5)
-    cFloatMenuItem SnowFluffItensityItem;      // 0x2CC [O]; [R] ctor (7, "Snow Fluff Intensity",
-                                               //       &cSnowfallToggles_m_SnowFluffItensity, 0..1)
-    cFloatMenuItem SnowFluffWindIntensityItem; // 0x300 [O]; [R] ctor (8, "Snow Fluff Wind Intensity",
-                                               //       &cSnowfallToggles_m_SnowFluffWindIntensity, 0..100)
-    cARGBMenuItem SnowFlakeColourItem;         // 0x334 [O]; [R] ctor (9, "Snow Flake Colour",
-                                               //       &cSnowfallToggles_m_SnowFlakeColour); the dtor tears it down
-                                               //       inline
-    cARGBMenuItem SnowFluffColourItem;         // 0x990 [O]; [R] ctor (10, "Snow Fluff Colour",
-                                               //       &cSnowfallToggles_m_SnowFluffColour); the dtor tears it down
-                                               //       inline
-    cIntMenuItem TestAdditiveItem;             // 0xFEC [O]; [R] ctor (11, "Test Additive Snowfall",
-                                               //       &cSnowfallToggles_m_TestAdditive, 0..1)
+    cNullMenuItem TitleItem;                   // 0x130
+    cSpaceMenuItem SpaceItem;                  // 0x14C
+    cIntMenuItem EnableTestItem;               // 0x164
+    cFloatMenuItem TestSnowIntensityItem;      // 0x194
+    cFloatMenuItem TestWindIntensityItem;      // 0x1C8
+    cFloatMenuItem TestFlakeSizeItem;          // 0x1FC
+    cFloatMenuItem TestWindRotationItem;       // 0x230
+    cFloatMenuItem TestSnowFlurriesItem;       // 0x264
+    cFloatMenuItem SnowGravityMultiplierItem;  // 0x298
+    cFloatMenuItem SnowFluffItensityItem;      // 0x2CC
+    cFloatMenuItem SnowFluffWindIntensityItem; // 0x300
+    cARGBMenuItem SnowFlakeColourItem;         // 0x334
+    cARGBMenuItem SnowFluffColourItem;         // 0x990
+    cIntMenuItem TestAdditiveItem;             // 0xFEC
 
-    // Methods bound to their retail symbols by asm labels.
-    cSnowfallTogglesMenu() __asm__("__20cSnowfallTogglesMenu");
+    cSnowfallTogglesMenu();
     // The cMenu virtuals it overrides (cSnowfallTogglesMenu_vtbl slots 6 and 7).
-    virtual void onGainFocus(cMenuSys* menuSys);
-    virtual void onLoseFocus();
+    virtual void onGainFocus(cMenuSys* menuSys) { cMenu::onGainFocus(menuSys); }
+    virtual void onLoseFocus() { cMenu::onLoseFocus(); }
 };
 
 CHECK_OFFSET(cSnowfallTogglesMenu, TitleItem, 0x130);
@@ -1018,131 +723,70 @@ CHECK_OFFSET(cSnowfallTogglesMenu, TestAdditiveItem, 0xFEC);
 CHECK_SIZE(cSnowfallTogglesMenu, 0x101C);
 RETAIL_VTABLE_ALIAS("_vt$20cSnowfallTogglesMenu", "cSnowfallTogglesMenu_vtbl")
 
-// cSplashTogglesMenu (0x2548): the "Camera Splash Menu" debug menu: a title, a spacer and 56 editing rows.
-// Size: [R] the constructor's last row, cARGBMenuItem CrystalTintMaxItem, is at 0x1EEC and ends at 0x2548; the static
-// instance __SplashTogglesMenu (built by __sti__visualeffectsmenu_cpp) ends at the next object, __TubeMenu (+0x2548); [O] size
-// 0x2548.
-// Base cMenu. Vtable cSplashTogglesMenu_vtbl (0x0047F7B8); destructor cSplashTogglesMenu__cSplashTogglesMenu. EA
-// source: main/visualeffectsmenu.cpp.
 struct cSplashTogglesMenu : cMenu {
-    // inherited from cMenu (0x000-0x12F): NumItems, FocusItem, TopItem, Items (the constructor adds the rows),
-    //   MenuSys (onGainFocus / onLoseFocus forward to cMenu's, which set / clear it), DrawLayer; the vptr 0x12C [R]
-    //   the constructor stores cSplashTogglesMenu_vtbl (0x0047F7B8)
-    // cSplashTogglesMenu's rows (0x130-0x2547)
-    cNullMenuItem TitleItem;                            // 0x130 [O]; [R] ctor ("Camera Splash Menu")
-    cSpaceMenuItem SpaceItem;                           // 0x14C [O]; [R] ctor (space 40)
-    cIntMenuItem EnableItem;                            // 0x164 [O]; [R] ctor (0, "Enable", &cSplashToggles_m_Enable, 0..1)
-    cIntMenuItem RenderItem;                            // 0x194 [O]; [R] ctor (1, "Render", &cSplashToggles_m_Render, 0..1)
-    cIntMenuItem NumDropsItem;                          // 0x1C4 [O]; [R] ctor (2, "Max Drops", &cSplashToggles_m_NumDrops, 1..30)
-    cIntMenuItem NumIceCrystalsItem;                    // 0x1F4 [O]; [R] ctor (3, "Max Crystals", &cSplashToggles_m_NumIceCrystals, 1..30)
-    cFloatMenuItem PercentageIceCrystalItem;            // 0x224 [O]; [R] ctor (4, "Percentage Ice Crystals",
-                                                        //       &cSplashToggles_m_PercentageIceCrystal, 0..1)
-    cFloatMenuItem PercentageIceCrystalSpawnChanceItem; // 0x258 [O]; [R] ctor (5, "Percentage Ice Crystal Spawn",
-                                                        //       &cSplashToggles_m_PercentageIceCrystalSpawnChance, 0..1)
-    cIntMenuItem IceCrystalMinGroupingItem;             // 0x28C [O]; [R] ctor (6, "Ice Crystal Minimum in Group",
-                                                        //       &cSplashToggles_m_IceCrystalMinGrouping, 1..10)
-    cIntMenuItem IceCrystalMaxGroupingItem;             // 0x2BC [O]; [R] ctor (7, "Ice Crystal Maximum in Group",
-                                                        //       &cSplashToggles_m_IceCrystalMaxGrouping, 1..10)
-    cIntMenuItem MaxSpawnPerCrystalItem;                // 0x2EC [O]; [R] ctor (8, "Max Spawn Per Crystal", &cSplashToggles_m_MaxSpawnPerCrystal,
-                                                        //       1..10)
-    cFloatMenuItem FarthestImpactDistanceItem;          // 0x31C [O]; [R] ctor (9, "Farthest Impact Distance",
-                                                        //       &cSplashToggles_m_FarthestImpactDistance, 0..2000)
-    cFloatMenuItem LowestImpactItensityItem;            // 0x350 [O]; [R] ctor (10, "Lowest Impact Intensity",
-                                                        //       &cSplashToggles_m_LowestImpactItensity, 0..120)
-    cFloatMenuItem MinimumSnowfallForImpactsItem;       // 0x384 [O]; [R] ctor (11, "Lowest Snowfall For Impacts",
-                                                        //       &cSplashToggles_m_MinimumSnowfallForImpacts, 0..10)
-    cFloatMenuItem ImpactMultiplierItem;                // 0x3B8 [O]; [R] ctor (12, "Impact Multiplier", &cSplashToggles_m_ImpactMultiplier,
-                                                        //       0..10)
-    cFloatMenuItem LowestSnowfallAmountItem;            // 0x3EC [O]; [R] ctor (13, "Lowest Snowfall Amount",
-                                                        //       &cSplashToggles_m_LowestSnowfallAmount, 0..10)
-    cFloatMenuItem SnowfallMultiplierItem;              // 0x420 [O]; [R] ctor (14, "Snowfall Multiplier", &cSplashToggles_m_SnowfallMultiplier,
-                                                        //       0..10)
-    cFloatMenuItem MinVelocityForPushoffItem;           // 0x454 [O]; [R] ctor (15, "Min Velocity For Pushoff",
-                                                        //       &cSplashToggles_m_MinVelocityForPushoff, 0..10)
-    cFloatMenuItem DropMinLifeSpanItem;                 // 0x488 [O]; [R] ctor (16, "Drop Min Life Span", &cSplashToggles_m_DropMinLifeSpan,
-                                                        //       0..100)
-    cFloatMenuItem DropMaxLifeSpanItem;                 // 0x4BC [O]; [R] ctor (17, "Drop Max Life Span", &cSplashToggles_m_DropMaxLifeSpan,
-                                                        //       0..100)
-    cFloatMenuItem DropMinSizeItem;                     // 0x4F0 [O]; [R] ctor (18, "Drop Min Size", &cSplashToggles_m_DropMinSize, 0..40)
-    cFloatMenuItem DropMaxSizeItem;                     // 0x524 [O]; [R] ctor (19, "Drop Max Size", &cSplashToggles_m_DropMaxSize, 0..40)
-    cFloatMenuItem DropMaxWidthHeightDifferenceItem;    // 0x558 [O]; [R] ctor (20, "Drop Max Width Height Difference",
-                                                        //       &cSplashToggles_m_DropMaxWidthHeightDifference, 0..10)
-    cFloatMenuItem DropMinVelocityJiggleXItem;          // 0x58C [O]; [R] ctor (21, "Drop Min Velocity Jiggle X",
-                                                        //       &cSplashToggles_m_DropMinVelocityJiggleX, -10..10)
-    cFloatMenuItem DropMaxVelocityJiggleXItem;          // 0x5C0 [O]; [R] ctor (22, "Drop Max Velocity Jiggle X",
-                                                        //       &cSplashToggles_m_DropMaxVelocityJiggleX, -10..10)
-    cFloatMenuItem DropMinVelocityJiggleYItem;          // 0x5F4 [O]; [R] ctor (23, "Drop Min Velocity Jiggle Y",
-                                                        //       &cSplashToggles_m_DropMinVelocityJiggleY, -10..10)
-    cFloatMenuItem DropMaxVelocityJiggleYItem;          // 0x628 [O]; [R] ctor (24, "Drop Max Velocity Jiggle Y",
-                                                        //       &cSplashToggles_m_DropMaxVelocityJiggleY, -10..10)
-    cFloatMenuItem DropMinSizeGrowthItem;               // 0x65C [O]; [R] ctor (25, "Drop Min Size Growth", &cSplashToggles_m_DropMinSizeGrowth,
-                                                        //       -10..10)
-    cFloatMenuItem DropMaxSizeGrowthItem;               // 0x690 [O]; [R] ctor (26, "Drop Max Size Growth", &cSplashToggles_m_DropMaxSizeGrowth,
-                                                        //       -10..10)
-    cFloatMenuItem DropMinPushOffSpeedItem;             // 0x6C4 [O]; [R] ctor (27, "Drop Min Push Off Speed",
-                                                        //       &cSplashToggles_m_DropMinPushOffSpeed, 0..10)
-    cFloatMenuItem DropMaxPushOffSpeedItem;             // 0x6F8 [O]; [R] ctor (28, "Drop Max Push Off Speed",
-                                                        //       &cSplashToggles_m_DropMaxPushOffSpeed, 0..10)
-    cFloatMenuItem DropMaxVelocityItem;                 // 0x72C [O]; [R] ctor (29, "Drop Maximum Velocity",
-                                                        //       &cSplashToggles_m_DropMaxVelocity, 0..100)
-    cFloatMenuItem DropMinVelocityUsageItem;            // 0x760 [O]; [R] ctor (30, "Drop Min Velocity Usage",
-                                                        //       &cSplashToggles_m_DropMinVelocityUsage, 0..10)
-    cFloatMenuItem DropMaxVelocityUsageItem;            // 0x794 [O]; [R] ctor (31, "Drop Max Velocity Usage",
-                                                        //       &cSplashToggles_m_DropMaxVelocityUsage, 0..10)
-    cFloatMenuItem DropMaxRotationChangeItem;           // 0x7C8 [O]; [R] ctor (32, "Crystal Max Rotation Overall
-                                                        //       Change", &cSplashToggles_m_DropMaxRotationChange, 0..720)
-    cARGBMenuItem DropTintMinItem;                      // 0x7FC [O]; [R] ctor (33, "Drop Tint Min", &cSplashToggles_m_DropTintMin); the
-                                                        //       dtor tears it down inline
-    cARGBMenuItem DropTintMaxItem;                      // 0xE58 [O]; [R] ctor (34, "Drop Tint Max", &cSplashToggles_m_DropTintMax); the
-                                                        //       dtor tears it down inline
-    cFloatMenuItem CrystalGroupSpacingXItem;            // 0x14B4 [O]; [R] ctor (35, "Crystal Group Spacing X",
-                                                        //       &cSplashToggles_m_CrystalGroupSpacingX, 0..100)
-    cFloatMenuItem CrystalGroupSpacingYItem;            // 0x14E8 [O]; [R] ctor (36, "Crystal Group Spacing Y",
-                                                        //       &cSplashToggles_m_CrystalGroupSpacingY, 0..100)
-    cFloatMenuItem CrystalMinLifeSpanItem;              // 0x151C [O]; [R] ctor (37, "Crystal Min Life Span",
-                                                        //       &cSplashToggles_m_CrystalMinLifeSpan, 0..100)
-    cFloatMenuItem CrystalMaxLifeSpanItem;              // 0x1550 [O]; [R] ctor (38, "Crystal Max Life Span",
-                                                        //       &cSplashToggles_m_CrystalMaxLifeSpan, 0..100)
-    cFloatMenuItem CrystalMinSizeItem;                  // 0x1584 [O]; [R] ctor (39, "Crystal Min Size", &cSplashToggles_m_CrystalMinSize,
-                                                        //       0..40)
-    cFloatMenuItem CrystalMaxSizeItem;                  // 0x15B8 [O]; [R] ctor (40, "Crystal Max Size", &cSplashToggles_m_CrystalMaxSize,
-                                                        //       0..40)
-    cFloatMenuItem CrystalMaxWidthHeightDifferenceItem; // 0x15EC [O]; [R] ctor (41, "Crystal Max Width Height
-                                                        //       Difference", &cSplashToggles_m_CrystalMaxWidthHeightDifference, 0..10)
-    cFloatMenuItem CrystalMinVelocityJiggleXItem;       // 0x1620 [O]; [R] ctor (42, "Crystal Min Velocity Jiggle X",
-                                                        //       &cSplashToggles_m_CrystalMinVelocityJiggleX, -10..10)
-    cFloatMenuItem CrystalMaxVelocityJiggleXItem;       // 0x1654 [O]; [R] ctor (43, "Crystal Max Velocity Jiggle X",
-                                                        //       &cSplashToggles_m_CrystalMaxVelocityJiggleX, -10..10)
-    cFloatMenuItem CrystalMinVelocityJiggleYItem;       // 0x1688 [O]; [R] ctor (44, "Crystal Min Velocity Jiggle Y",
-                                                        //       &cSplashToggles_m_CrystalMinVelocityJiggleY, -10..10)
-    cFloatMenuItem CrystalMaxVelocityJiggleYItem;       // 0x16BC [O]; [R] ctor (45, "Crystal Max Velocity Jiggle Y",
-                                                        //       &cSplashToggles_m_CrystalMaxVelocityJiggleY, -10..10)
-    cFloatMenuItem CrystalMinJiggleTimeItem;            // 0x16F0 [O]; [R] ctor (46, "Crsytal Min Time In One Jiggle
-                                                        //       Direction", &cSplashToggles_m_CrystalMinJiggleTime, 0..10)
-    cFloatMenuItem CrystalMaxJiggleTimeItem;            // 0x1724 [O]; [R] ctor (47, "Crsytal Max Time In One Jiggle
-                                                        //       Direction", &cSplashToggles_m_CrystalMaxJiggleTime, 0..10)
-    cFloatMenuItem CrystalMinSizeGrowthItem;            // 0x1758 [O]; [R] ctor (48, "Crystal Min Size Growth",
-                                                        //       &cSplashToggles_m_CrystalMinSizeGrowth, -10..10)
-    cFloatMenuItem CrystalMaxSizeGrowthItem;            // 0x178C [O]; [R] ctor (49, "Crystal Max Size Growth",
-                                                        //       &cSplashToggles_m_CrystalMaxSizeGrowth, -10..10)
-    cFloatMenuItem CrystalMinPushOffSpeedItem;          // 0x17C0 [O]; [R] ctor (50, "Crystal Min Push Off Speed",
-                                                        //       &cSplashToggles_m_CrystalMinPushOffSpeed, 0..10)
-    cFloatMenuItem CrystalMaxPushOffSpeedItem;          // 0x17F4 [O]; [R] ctor (51, "Crystal Max Push Off Speed",
-                                                        //       &cSplashToggles_m_CrystalMaxPushOffSpeed, 0..10)
-    cFloatMenuItem CrystalMaxVelocityItem;              // 0x1828 [O]; [R] ctor (52, "Crystal Maximum Velocity",
-                                                        //       &cSplashToggles_m_CrystalMaxVelocity, 0..100)
-    cFloatMenuItem CrystalMaxRotationChangeItem;        // 0x185C [O]; [R] ctor (53, "Crystal Max Rotation Overall
-                                                        //       Change", &cSplashToggles_m_CrystalMaxRotationChange, 0..720)
-    cARGBMenuItem CrystalTintMinItem;                   // 0x1890 [O]; [R] ctor (54, "Crystal Tint Min", &cSplashToggles_m_CrystalTintMin);
-                                                        //       the dtor tears it down inline
-    cARGBMenuItem CrystalTintMaxItem;                   // 0x1EEC [O]; [R] ctor (55, "Crystal Tint Max", &cSplashToggles_m_CrystalTintMax);
-                                                        //       the dtor tears it down inline
+    cNullMenuItem TitleItem;                            // 0x130
+    cSpaceMenuItem SpaceItem;                           // 0x14C
+    cIntMenuItem EnableItem;                            // 0x164
+    cIntMenuItem RenderItem;                            // 0x194
+    cIntMenuItem NumDropsItem;                          // 0x1C4
+    cIntMenuItem NumIceCrystalsItem;                    // 0x1F4
+    cFloatMenuItem PercentageIceCrystalItem;            // 0x224
+    cFloatMenuItem PercentageIceCrystalSpawnChanceItem; // 0x258
+    cIntMenuItem IceCrystalMinGroupingItem;             // 0x28C
+    cIntMenuItem IceCrystalMaxGroupingItem;             // 0x2BC
+    cIntMenuItem MaxSpawnPerCrystalItem;                // 0x2EC
+    cFloatMenuItem FarthestImpactDistanceItem;          // 0x31C
+    cFloatMenuItem LowestImpactItensityItem;            // 0x350
+    cFloatMenuItem MinimumSnowfallForImpactsItem;       // 0x384
+    cFloatMenuItem ImpactMultiplierItem;                // 0x3B8
+    cFloatMenuItem LowestSnowfallAmountItem;            // 0x3EC
+    cFloatMenuItem SnowfallMultiplierItem;              // 0x420
+    cFloatMenuItem MinVelocityForPushoffItem;           // 0x454
+    cFloatMenuItem DropMinLifeSpanItem;                 // 0x488
+    cFloatMenuItem DropMaxLifeSpanItem;                 // 0x4BC
+    cFloatMenuItem DropMinSizeItem;                     // 0x4F0
+    cFloatMenuItem DropMaxSizeItem;                     // 0x524
+    cFloatMenuItem DropMaxWidthHeightDifferenceItem;    // 0x558
+    cFloatMenuItem DropMinVelocityJiggleXItem;          // 0x58C
+    cFloatMenuItem DropMaxVelocityJiggleXItem;          // 0x5C0
+    cFloatMenuItem DropMinVelocityJiggleYItem;          // 0x5F4
+    cFloatMenuItem DropMaxVelocityJiggleYItem;          // 0x628
+    cFloatMenuItem DropMinSizeGrowthItem;               // 0x65C
+    cFloatMenuItem DropMaxSizeGrowthItem;               // 0x690
+    cFloatMenuItem DropMinPushOffSpeedItem;             // 0x6C4
+    cFloatMenuItem DropMaxPushOffSpeedItem;             // 0x6F8
+    cFloatMenuItem DropMaxVelocityItem;                 // 0x72C
+    cFloatMenuItem DropMinVelocityUsageItem;            // 0x760
+    cFloatMenuItem DropMaxVelocityUsageItem;            // 0x794
+    cFloatMenuItem DropMaxRotationChangeItem;           // 0x7C8
+    cARGBMenuItem DropTintMinItem;                      // 0x7FC
+    cARGBMenuItem DropTintMaxItem;                      // 0xE58
+    cFloatMenuItem CrystalGroupSpacingXItem;            // 0x14B4
+    cFloatMenuItem CrystalGroupSpacingYItem;            // 0x14E8
+    cFloatMenuItem CrystalMinLifeSpanItem;              // 0x151C
+    cFloatMenuItem CrystalMaxLifeSpanItem;              // 0x1550
+    cFloatMenuItem CrystalMinSizeItem;                  // 0x1584
+    cFloatMenuItem CrystalMaxSizeItem;                  // 0x15B8
+    cFloatMenuItem CrystalMaxWidthHeightDifferenceItem; // 0x15EC
+    cFloatMenuItem CrystalMinVelocityJiggleXItem;       // 0x1620
+    cFloatMenuItem CrystalMaxVelocityJiggleXItem;       // 0x1654
+    cFloatMenuItem CrystalMinVelocityJiggleYItem;       // 0x1688
+    cFloatMenuItem CrystalMaxVelocityJiggleYItem;       // 0x16BC
+    cFloatMenuItem CrystalMinJiggleTimeItem;            // 0x16F0
+    cFloatMenuItem CrystalMaxJiggleTimeItem;            // 0x1724
+    cFloatMenuItem CrystalMinSizeGrowthItem;            // 0x1758
+    cFloatMenuItem CrystalMaxSizeGrowthItem;            // 0x178C
+    cFloatMenuItem CrystalMinPushOffSpeedItem;          // 0x17C0
+    cFloatMenuItem CrystalMaxPushOffSpeedItem;          // 0x17F4
+    cFloatMenuItem CrystalMaxVelocityItem;              // 0x1828
+    cFloatMenuItem CrystalMaxRotationChangeItem;        // 0x185C
+    cARGBMenuItem CrystalTintMinItem;                   // 0x1890
+    cARGBMenuItem CrystalTintMaxItem;                   // 0x1EEC
 
-    // Methods bound to their retail symbols by asm labels.
-    cSplashTogglesMenu() __asm__("__18cSplashTogglesMenu");
+    cSplashTogglesMenu();
     // The cMenu virtuals it overrides (cSplashTogglesMenu_vtbl slots 6 and 7).
-    virtual void onGainFocus(cMenuSys* menuSys);
-    virtual void onLoseFocus();
+    virtual void onGainFocus(cMenuSys* menuSys) { cMenu::onGainFocus(menuSys); }
+    virtual void onLoseFocus() { cMenu::onLoseFocus(); }
 };
 
 CHECK_OFFSET(cSplashTogglesMenu, TitleItem, 0x130);
@@ -1206,30 +850,20 @@ CHECK_OFFSET(cSplashTogglesMenu, CrystalTintMaxItem, 0x1EEC);
 CHECK_SIZE(cSplashTogglesMenu, 0x2548);
 RETAIL_VTABLE_ALIAS("_vt$18cSplashTogglesMenu", "cSplashTogglesMenu_vtbl")
 
-// cTubeMenu (0x28C): the "Tube Menu" debug menu: a title, a spacer and 6 editing rows.
-// Size: [R] the constructor's last row, cIntMenuItem BItem, is at 0x25C and ends at 0x28C; the static instance
-// __TubeMenu (built by __sti__visualeffectsmenu_cpp) ends at the next object, __PathArrowMenu (+0x290); [O] size 0x28C.
-// Base cMenu. Vtable cTubeMenu_vtbl (0x0047F760); destructor cTubeMenu__cTubeMenu (the static instance's destruction in
-// __sti__visualeffectsmenu_cpp inlines it). EA source: main/visualeffectsmenu.cpp.
 struct cTubeMenu : cMenu {
-    // inherited from cMenu (0x000-0x12F): NumItems, FocusItem, TopItem, Items (the constructor adds the rows),
-    //   MenuSys (onGainFocus / onLoseFocus forward to cMenu's, which set / clear it), DrawLayer; the vptr 0x12C [R]
-    //   the constructor stores cTubeMenu_vtbl (0x0047F760)
-    // cTubeMenu's rows (0x130-0x28B)
-    cNullMenuItem TitleItem;         // 0x130 [O]; [R] ctor ("Tube Menu")
-    cSpaceMenuItem SpaceItem;        // 0x14C [O]; [R] ctor (space 40)
-    cIntMenuItem EnableItem;         // 0x164 [O]; [R] ctor (0, "Enable", &cTube_m_Enable, 0..1)
-    cFloatMenuItem ScaleWidthItem;   // 0x194 [O]; [R] ctor (1, "Scale Width", &cTube_m_ScaleWidth, 0..1000)
-    cFloatMenuItem ScaleHeightItem;  // 0x1C8 [O]; [R] ctor (2, "Scale Height", &cTube_m_ScaleHeight, 0..1000)
-    cIntMenuItem RItem;              // 0x1FC [O]; [R] ctor (3, "R", &cTube_m_R, 0..255)
-    cIntMenuItem GItem;              // 0x22C [O]; [R] ctor (4, "G", &cTube_m_G, 0..255)
-    cIntMenuItem BItem;              // 0x25C [O]; [R] ctor (5, "B", &cTube_m_B, 0..255)
+    cNullMenuItem TitleItem;         // 0x130
+    cSpaceMenuItem SpaceItem;        // 0x14C
+    cIntMenuItem EnableItem;         // 0x164
+    cFloatMenuItem ScaleWidthItem;   // 0x194
+    cFloatMenuItem ScaleHeightItem;  // 0x1C8
+    cIntMenuItem RItem;              // 0x1FC
+    cIntMenuItem GItem;              // 0x22C
+    cIntMenuItem BItem;              // 0x25C
 
-    // Methods bound to their retail symbols by asm labels.
-    cTubeMenu() __asm__("__9cTubeMenu");
+    cTubeMenu();
     // The cMenu virtuals it overrides (cTubeMenu_vtbl slots 6 and 7).
-    virtual void onGainFocus(cMenuSys* menuSys);
-    virtual void onLoseFocus();
+    virtual void onGainFocus(cMenuSys* menuSys) { cMenu::onGainFocus(menuSys); }
+    virtual void onLoseFocus() { cMenu::onLoseFocus(); }
 };
 
 CHECK_OFFSET(cTubeMenu, TitleItem, 0x130);
@@ -1243,40 +877,30 @@ CHECK_OFFSET(cTubeMenu, BItem, 0x25C);
 CHECK_SIZE(cTubeMenu, 0x28C);
 RETAIL_VTABLE_ALIAS("_vt$9cTubeMenu", "cTubeMenu_vtbl")
 
-// cPathArrowMenu (0x488): the "PathArrow Menu" debug menu: a title, a spacer and 16 editing rows.
-// Size: [R] the constructor's last row, cIntMenuItem MaxTickItem, is at 0x458 and ends at 0x488; the static instance
-// __PathArrowMenu (built by __sti__visualeffectsmenu_cpp) ends at the next object, __AvalancheMenu (+0x808); [O] size 0x488.
-// Base cMenu. Vtable cPathArrowMenu_vtbl (0x0047F708); destructor cPathArrowMenu__cPathArrowMenu. EA source:
-// main/visualeffectsmenu.cpp.
 struct cPathArrowMenu : cMenu {
-    // inherited from cMenu (0x000-0x12F): NumItems, FocusItem, TopItem, Items (the constructor adds the rows),
-    //   MenuSys (onGainFocus / onLoseFocus forward to cMenu's, which set / clear it), DrawLayer; the vptr 0x12C [R]
-    //   the constructor stores cPathArrowMenu_vtbl (0x0047F708)
-    // cPathArrowMenu's rows (0x130-0x487)
-    cNullMenuItem TitleItem;              // 0x130 [O]; [R] ctor ("PathArrow Menu")
-    cSpaceMenuItem SpaceItem;             // 0x14C [O]; [R] ctor (space 40)
-    cIntMenuItem EnableItem;              // 0x164 [O]; [R] ctor (0, "Enable", &cPathArrow_m_Enable, 0..1)
-    cFloatMenuItem ScaleForwardWidthItem; // 0x194 [O]; [R] ctor (1, "Forward Width", &cPathArrow_m_ScaleForwardWidth, 0..1000)
-    cFloatMenuItem ScaleMiddleWidthItem;  // 0x1C8 [O]; [R] ctor (2, "Middle Width", &cPathArrow_m_ScaleMiddleWidth, 0..1000)
-    cFloatMenuItem ScaleRearWidthItem;    // 0x1FC [O]; [R] ctor (3, "Rear Width", &cPathArrow_m_ScaleRearWidth, 0..1000)
-    cFloatMenuItem ScaleFowardLengthItem; // 0x230 [O]; [R] ctor (4, "Forward Length", &cPathArrow_m_ScaleFowardLength, 0..1000)
-    cFloatMenuItem ScaleRearLengthItem;   // 0x264 [O]; [R] ctor (5, "Rear Length", &cPathArrow_m_ScaleRearLength, 0..1000)
-    cFloatMenuItem ScaleHeightItem;       // 0x298 [O]; [R] ctor (6, "Height", &cPathArrow_m_ScaleHeight, 0..1000)
-    cIntMenuItem RItem;                   // 0x2CC [O]; [R] ctor (7, "R", &cPathArrow_m_R, 0..255)
-    cIntMenuItem GItem;                   // 0x2FC [O]; [R] ctor (8, "G", &cPathArrow_m_G, 0..255)
-    cIntMenuItem BItem;                   // 0x32C [O]; [R] ctor (9, "B", &cPathArrow_m_B, 0..255)
-    cIntMenuItem AItem;                   // 0x35C [O]; [R] ctor (10, "A", &cPathArrow_m_A, 0..255)
-    cFloatMenuItem MoveSpeedItem;         // 0x38C [O]; [R] ctor (11, "Move Speed", &cPathArrow_m_MoveSpeed, 0..1000)
-    cFloatMenuItem DrawSpeedItem;         // 0x3C0 [O]; [R] ctor (12, "Draw Speed", &cPathArrow_m_DrawSpeed, 0..1000)
-    cFloatMenuItem DistanceItem;          // 0x3F4 [O]; [R] ctor (13, "Distance", &cPathArrow_m_Distance, 50..1000)
-    cIntMenuItem PathIdItem;              // 0x428 [O]; [R] ctor (14, "Path Id", &cPathArrow_m_PathId, 0..1000)
-    cIntMenuItem MaxTickItem;             // 0x458 [O]; [R] ctor (15, "Max Tick", &cPathArrow_m_MaxTick, 1..18000)
+    cNullMenuItem TitleItem;              // 0x130
+    cSpaceMenuItem SpaceItem;             // 0x14C
+    cIntMenuItem EnableItem;              // 0x164
+    cFloatMenuItem ScaleForwardWidthItem; // 0x194
+    cFloatMenuItem ScaleMiddleWidthItem;  // 0x1C8
+    cFloatMenuItem ScaleRearWidthItem;    // 0x1FC
+    cFloatMenuItem ScaleFowardLengthItem; // 0x230
+    cFloatMenuItem ScaleRearLengthItem;   // 0x264
+    cFloatMenuItem ScaleHeightItem;       // 0x298
+    cIntMenuItem RItem;                   // 0x2CC
+    cIntMenuItem GItem;                   // 0x2FC
+    cIntMenuItem BItem;                   // 0x32C
+    cIntMenuItem AItem;                   // 0x35C
+    cFloatMenuItem MoveSpeedItem;         // 0x38C
+    cFloatMenuItem DrawSpeedItem;         // 0x3C0
+    cFloatMenuItem DistanceItem;          // 0x3F4
+    cIntMenuItem PathIdItem;              // 0x428
+    cIntMenuItem MaxTickItem;             // 0x458
 
-    // Methods bound to their retail symbols by asm labels.
-    cPathArrowMenu() __asm__("__14cPathArrowMenu");
+    cPathArrowMenu();
     // The cMenu virtuals it overrides (cPathArrowMenu_vtbl slots 6 and 7).
-    virtual void onGainFocus(cMenuSys* menuSys);
-    virtual void onLoseFocus();
+    virtual void onGainFocus(cMenuSys* menuSys) { cMenu::onGainFocus(menuSys); }
+    virtual void onLoseFocus() { cMenu::onLoseFocus(); }
 };
 
 CHECK_OFFSET(cPathArrowMenu, TitleItem, 0x130);
@@ -1300,54 +924,32 @@ CHECK_OFFSET(cPathArrowMenu, MaxTickItem, 0x458);
 CHECK_SIZE(cPathArrowMenu, 0x488);
 RETAIL_VTABLE_ALIAS("_vt$14cPathArrowMenu", "cPathArrowMenu_vtbl")
 
-// cVisualEffectsMainMenu (0x340): the "Visual Effects Main Menu" debug menu: a title, a spacer and one cSubMenuItem per
-// effect menu (17, each opening one of the static menus below).
-// Size: [R] the constructor's last row, cSubMenuItem PathArrowItem, is at 0x324 and ends at 0x340; no static instance
-// (no retail caller of the constructor); [O] size 0x340.
-// Base cMenu. Vtable cVisualEffectsMainMenu_vtbl (0x0047F6B0); destructor
-// cVisualEffectsMainMenu__cVisualEffectsMainMenu. EA source: main/visualeffectsmenu.cpp.
+// The menu of the menus above (0x340).
 struct cVisualEffectsMainMenu : cMenu {
-    // inherited from cMenu (0x000-0x12F): NumItems, FocusItem, TopItem, Items (the constructor adds the rows),
-    //   MenuSys (onGainFocus / onLoseFocus forward to cMenu's, which set / clear it), DrawLayer; the vptr 0x12C [R]
-    //   the constructor stores cVisualEffectsMainMenu_vtbl (0x0047F6B0)
-    // cVisualEffectsMainMenu's rows (0x130-0x33F)
-    cNullMenuItem TitleItem;            // 0x130 [O]; [R] ctor ("Visual Effects Main Menu"); not added to the menu
-    cSpaceMenuItem SpaceItem;           // 0x14C [O]; [R] ctor (space 40); not added to the menu
-    cSubMenuItem RenderTogglesItem;     // 0x164 [O]; [R] ctor ("Render Toggles", Sub = &__RenderTogglesMenu, the static
-                                        //       cRenderTogglesMenu)
-    cSubMenuItem VisualEffectsTestItem; // 0x180 [O]; [R] ctor ("Visual Effects Test", Sub = &__VisualEffectsTestMenu, the static
-                                        //       cVisualEffectsTestMenu)
-    cSubMenuItem LightGlowItem;         // 0x19C [O]; [R] ctor ("Light Glow", Sub = &__LightGlowMenu, the static
-                                        //       cLightGlowMenu)
-    cSubMenuItem PlantsItem;            // 0x1B8 [O]; [R] ctor ("Plants", Sub = &__PlantsMenu, the static cPlantsMenu)
-    cSubMenuItem DepthFogItem;          // 0x1D4 [O]; [R] ctor ("Depth Fog", Sub = &__DepthFogMenu, the static
-                                        //       cDepthFogMenu)
-    cSubMenuItem HeightFogItem;         // 0x1F0 [O]; [R] ctor ("Height Fog", Sub = &__HeightFogMenu, the static
-                                        //       cHeightFogMenu)
-    cSubMenuItem DetailSystemItem;      // 0x20C [O]; [R] ctor ("Detail System", Sub = &__DetailSystemMenu, the static
-                                        //       cDetailSystemMenu)
-    cSubMenuItem ScreenTintItem;        // 0x228 [O]; [R] ctor ("Screen Tint", Sub = &__ScreenTintMenu, the static
-                                        //       cScreenTintMenu)
-    cSubMenuItem ShadowItem;            // 0x244 [O]; [R] ctor ("Shadow", Sub = &__ShadowMenu, the static cShadowMenu)
-    cSubMenuItem SnowSurfaceItem;       // 0x260 [O]; [R] ctor ("Snow Surface", Sub = &__SnowSurfaceMenu, the static
-                                        //       cSnowSurfaceMenu)
-    cSubMenuItem BoardTrailItem;        // 0x27C [O]; [R] ctor ("Board Trail", Sub = &__BoardTrailMenu, the static
-                                        //       cBoardTrailMenu)
-    cSubMenuItem FlagsItem;             // 0x298 [O]; [R] ctor ("Flags", Sub = &__FlagsMenu, the static cFlagsMenu)
-    cSubMenuItem PowerUpFXTogglesItem;  // 0x2B4 [O]; [R] ctor ("Power Up Effects Toggles", Sub = &__PowerUpFXTogglesMenu, the
-                                        //       static cPowerUpFXTogglesMenu)
-    cSubMenuItem SnowfallTogglesItem;   // 0x2D0 [O]; [R] ctor ("Snowfall Test Effects", Sub = &__SnowfallTogglesMenu, the static
-                                        //       cSnowfallTogglesMenu)
-    cSubMenuItem SplashTogglesItem;     // 0x2EC [O]; [R] ctor ("Camera Snow Splash Effects", Sub = &__SplashTogglesMenu, the
-                                        //       static cSplashTogglesMenu)
-    cSubMenuItem TubeItem;              // 0x308 [O]; [R] ctor ("Tube Effects", Sub = &__TubeMenu, the static cTubeMenu)
-    cSubMenuItem PathArrowItem;         // 0x324 [O]; [R] ctor ("Path Arrow Effects", Sub = &__PathArrowMenu, the static
-                                        //       cPathArrowMenu)
+    cNullMenuItem TitleItem;            // 0x130
+    cSpaceMenuItem SpaceItem;           // 0x14C
+    cSubMenuItem RenderTogglesItem;     // 0x164
+    cSubMenuItem VisualEffectsTestItem; // 0x180
+    cSubMenuItem LightGlowItem;         // 0x19C
+    cSubMenuItem PlantsItem;            // 0x1B8
+    cSubMenuItem DepthFogItem;          // 0x1D4
+    cSubMenuItem HeightFogItem;         // 0x1F0
+    cSubMenuItem DetailSystemItem;      // 0x20C
+    cSubMenuItem ScreenTintItem;        // 0x228
+    cSubMenuItem ShadowItem;            // 0x244
+    cSubMenuItem SnowSurfaceItem;       // 0x260
+    cSubMenuItem BoardTrailItem;        // 0x27C
+    cSubMenuItem FlagsItem;             // 0x298
+    cSubMenuItem PowerUpFXTogglesItem;  // 0x2B4
+    cSubMenuItem SnowfallTogglesItem;   // 0x2D0
+    cSubMenuItem SplashTogglesItem;     // 0x2EC
+    cSubMenuItem TubeItem;              // 0x308
+    cSubMenuItem PathArrowItem;         // 0x324
 
     cVisualEffectsMainMenu();
     // The cMenu virtuals it overrides (cVisualEffectsMainMenu_vtbl slots 6 and 7).
-    virtual void onGainFocus(cMenuSys* menuSys);
-    virtual void onLoseFocus();
+    virtual void onGainFocus(cMenuSys* menuSys) { cMenu::onGainFocus(menuSys); }
+    virtual void onLoseFocus() { cMenu::onLoseFocus(); }
 };
 
 CHECK_OFFSET(cVisualEffectsMainMenu, TitleItem, 0x130);
@@ -1372,72 +974,46 @@ CHECK_OFFSET(cVisualEffectsMainMenu, PathArrowItem, 0x324);
 CHECK_SIZE(cVisualEffectsMainMenu, 0x340);
 RETAIL_VTABLE_ALIAS("_vt$22cVisualEffectsMainMenu", "cVisualEffectsMainMenu_vtbl")
 
-// cAvalancheMenu (0x7B0): the "Avalanche Menu" debug menu: a title, a spacer and 32 editing rows.
-// Size: [R] the constructor's last row, cFloatMenuItem SeedItem, is at 0x77C and ends at 0x7B0; the static instance
-// __AvalancheMenu (built by __sti__aivisualeffectsmenu_cpp) ends at the next object, memclass (+0x7B0); [O] size 0x7B0.
-// Base cMenu. Vtable cAvalancheMenu_vtbl (0x00480040); destructor cAvalancheMenu__cAvalancheMenu. EA source:
-// main/aivisualeffectsmenu.cpp.
 struct cAvalancheMenu : cMenu {
-    // inherited from cMenu (0x000-0x12F): NumItems, FocusItem, TopItem, Items (the constructor adds the rows),
-    //   MenuSys (onGainFocus / onLoseFocus forward to cMenu's, which set / clear it), DrawLayer; the vptr 0x12C [R]
-    //   the constructor stores cAvalancheMenu_vtbl (0x00480040)
-    // cAvalancheMenu's rows (0x130-0x7AF)
-    cNullMenuItem TitleItem;                        // 0x130 [O]; [R] ctor ("Avalanche Menu")
-    cSpaceMenuItem SpaceItem;                       // 0x14C [O]; [R] ctor (space 40)
-    cIntMenuItem EnableItem;                        // 0x164 [O]; [R] ctor (0, "Enable", &cAvalanche_m_Enable, 0..1)
-    cIntMenuItem RecalcItem;                        // 0x194 [O]; [R] ctor (1, "Recalc", &cAvalanche_m_Recalc, -1..1)
-    cFloatMenuItem BrightnessItem;                  // 0x1C4 [O]; [R] ctor (2, "Brightness", &cAvalanche_m_Brightness, 0..4)
-    cIntMenuItem UseLightMapColourItem;             // 0x1F8 [O]; [R] ctor (3, "Use Light Map Colour", &cAvalanche_m_UseLightMapColour,
-                                                    //       0..1)
-    cIntMenuItem UseEndColourItem;                  // 0x228 [O]; [R] ctor (4, "Use End Colour", &cAvalanche_m_UseEndColour, 0..1)
-    cIntMenuItem SquareLerpItem;                    // 0x258 [O]; [R] ctor (5, "Square Lerp Value", &cAvalanche_m_SquareLerp, 0..1)
-    cIntMenuItem SaveItem;                          // 0x288 [O]; [R] ctor (6, "Save", &cAvalanche_m_Save, 0..1)
-    cIntMenuItem LoadItem;                          // 0x2B8 [O]; [R] ctor (7, "Load", &cAvalanche_m_Load, 0..1)
-    cFloatMenuItem MinImpactVelocityItem;           // 0x2E8 [O]; [R] ctor (8, "Min Impact Velocity", &cAvalanche_m_MinImpactVelocity,
-                                                    //       0..120)
-    cIntMenuItem RenderEmittersItem;                // 0x31C [O]; [R] ctor (9, "Render Emitters", &cAvalanche_m_RenderEmitters, 0..1)
-    cIntMenuItem RenderLinesItem;                   // 0x34C [O]; [R] ctor (10, "Render N Lines", &cAvalanche_m_RenderLines, 0..63)
-    cIntMenuItem TriggerItem;                       // 0x37C [O]; [R] ctor (11, "Trigger Avalanche",
-                                                    //       &cAvalanche_m_Trigger, -1..1)
-    cIntMenuItem UpdateItem;                        // 0x3AC [O]; [R] ctor (12, "Update", &cAvalanche_m_Update, -1..1)
-    cFloatMenuItem UpdateTimeStepItem;              // 0x3DC [O]; [R] ctor (13, "Update Time Step",
-                                                    //       &cAvalanche_m_UpdateTimeStep, 0..1)
-    cFloatMenuItem RotationalVelocityScaleItem;     // 0x410 [O]; [R] ctor (14, "Rotational Velocity Scale",
-                                                    //       &cAvalanche_m_RotationalVelocityScale, 0..1000)
-    cFloatMenuItem RandomBounceChanceItem;          // 0x444 [O]; [R] ctor (15, "Random Bounce Chance",
-                                                    //       &cAvalanche_m_RandomBounceChance, 0..1)
-    cFloatMenuItem RandomBounceVelocityScaleXYItem; // 0x478 [O]; [R] ctor (16, "Random Bounce Velocity Scale XY",
-                                                    //       &cAvalanche_m_RandomBounceVelocityScaleXY, 0..1000)
-    cFloatMenuItem RandomBounceVelocityScaleZItem;  // 0x4AC [O]; [R] ctor (17, "Random Bounce Velocity Scale Z",
-                                                    //       &cAvalanche_m_RandomBounceVelocityScaleZ, 0..1000)
-    cFloatMenuItem RandomBounceVelocityScaleItem;   // 0x4E0 [O]; [R] ctor (18, "Random Bounce Velocity Scale",
-                                                    //       &cAvalanche_m_RandomBounceVelocityScale, 1..1000)
-    cIntMenuItem AvalancheIdItem;                   // 0x514 [O]; [R] ctor (19, "Avalanche Id",
-                                                    //       &cAvalanche_m_AvalancheId, 0..1000)
-    cFloatMenuItem GravityItem;                     // 0x544 [O]; [R] ctor (20, "Gravity", &cAvalanche_m_Gravity,
-                                                    //       0..127)
-    cFloatMenuItem VelocityDampingItem;             // 0x578 [O]; [R] ctor (21, "Velocity Damping", &cAvalanche_m_VelocityDamping, 0..1)
-    cFloatMenuItem NormalVelocityScaleItem;         // 0x5AC [O]; [R] ctor (22, "Normal Velocity Scale",
-                                                    //       &cAvalanche_m_NormalVelocityScale, 0..1)
-    cFloatMenuItem ForwardVelocityScaleItem;        // 0x5E0 [O]; [R] ctor (23, "Forward Velocity Scale", &cAvalanche_m_ForwardVelocityScale,
-                                                    //       0..1)
-    cFloatMenuItem NormalToForwardScaleItem;        // 0x614 [O]; [R] ctor (24, "Normal To Forward Scale", &cAvalanche_m_NormalToForwardScale,
-                                                    //       0..1)
-    cFloatMenuItem MaxVelocityItem;                 // 0x648 [O]; [R] ctor (25, "Max Velocity", &cAvalanche_m_MaxVelocity, 1..119)
-    cFloatMenuItem DampingItem;                     // 0x67C [O]; [R] ctor (26, "Damping", &cAvalanche_m_Damping, 0..1)
-    cIntMenuItem NumParticlesItem;                  // 0x6B0 [O]; [R] ctor (27, "Num Particles", &cAvalanche_m_NumParticles, 1..1024)
-    cFloatMenuItem DefaultSizeItem;                 // 0x6E0 [O]; [R] ctor (28, "Default Size", &cAvalanche_m_DefaultSize, 1..1000)
-    cFloatMenuItem PatchColourScaleItem;            // 0x714 [O]; [R] ctor (29, "Patch Colour Scale", &cAvalanche_m_PatchColourScale,
-                                                    //       0..10)
-    cFloatMenuItem PatchColourScale2Item;           // 0x748 [O]; [R] ctor (30, "Patch Colour Scale 2", &cAvalanche_m_PatchColourScale2,
-                                                    //       0..10)
-    cFloatMenuItem SeedItem;                        // 0x77C [O]; [R] ctor (31, "Seed", &cAvalanche_m_Seed, -1..1000)
+    cNullMenuItem TitleItem;                        // 0x130
+    cSpaceMenuItem SpaceItem;                       // 0x14C
+    cIntMenuItem EnableItem;                        // 0x164
+    cIntMenuItem RecalcItem;                        // 0x194
+    cFloatMenuItem BrightnessItem;                  // 0x1C4
+    cIntMenuItem UseLightMapColourItem;             // 0x1F8
+    cIntMenuItem UseEndColourItem;                  // 0x228
+    cIntMenuItem SquareLerpItem;                    // 0x258
+    cIntMenuItem SaveItem;                          // 0x288
+    cIntMenuItem LoadItem;                          // 0x2B8
+    cFloatMenuItem MinImpactVelocityItem;           // 0x2E8
+    cIntMenuItem RenderEmittersItem;                // 0x31C
+    cIntMenuItem RenderLinesItem;                   // 0x34C
+    cIntMenuItem TriggerItem;                       // 0x37C
+    cIntMenuItem UpdateItem;                        // 0x3AC
+    cFloatMenuItem UpdateTimeStepItem;              // 0x3DC
+    cFloatMenuItem RotationalVelocityScaleItem;     // 0x410
+    cFloatMenuItem RandomBounceChanceItem;          // 0x444
+    cFloatMenuItem RandomBounceVelocityScaleXYItem; // 0x478
+    cFloatMenuItem RandomBounceVelocityScaleZItem;  // 0x4AC
+    cFloatMenuItem RandomBounceVelocityScaleItem;   // 0x4E0
+    cIntMenuItem AvalancheIdItem;                   // 0x514
+    cFloatMenuItem GravityItem;                     // 0x544
+    cFloatMenuItem VelocityDampingItem;             // 0x578
+    cFloatMenuItem NormalVelocityScaleItem;         // 0x5AC
+    cFloatMenuItem ForwardVelocityScaleItem;        // 0x5E0
+    cFloatMenuItem NormalToForwardScaleItem;        // 0x614
+    cFloatMenuItem MaxVelocityItem;                 // 0x648
+    cFloatMenuItem DampingItem;                     // 0x67C
+    cIntMenuItem NumParticlesItem;                  // 0x6B0
+    cFloatMenuItem DefaultSizeItem;                 // 0x6E0
+    cFloatMenuItem PatchColourScaleItem;            // 0x714
+    cFloatMenuItem PatchColourScale2Item;           // 0x748
+    cFloatMenuItem SeedItem;                        // 0x77C
 
-    // Methods bound to their retail symbols by asm labels.
-    cAvalancheMenu() __asm__("__14cAvalancheMenu");
+    cAvalancheMenu();
     // The cMenu virtuals it overrides (cAvalancheMenu_vtbl slots 6 and 7).
-    virtual void onGainFocus(cMenuSys* menuSys);
-    virtual void onLoseFocus();
+    virtual void onGainFocus(cMenuSys* menuSys) { cMenu::onGainFocus(menuSys); }
+    virtual void onLoseFocus() { cMenu::onLoseFocus(); }
 };
 
 CHECK_OFFSET(cAvalancheMenu, TitleItem, 0x130);
@@ -1477,26 +1053,16 @@ CHECK_OFFSET(cAvalancheMenu, SeedItem, 0x77C);
 CHECK_SIZE(cAvalancheMenu, 0x7B0);
 RETAIL_VTABLE_ALIAS("_vt$14cAvalancheMenu", "cAvalancheMenu_vtbl")
 
-// cAIVisualEffectsMainMenu (0x180): the "AIVisual Effects Main Menu" debug menu: a title, a spacer and one cSubMenuItem
-// that opens the static cAvalancheMenu.
-// Size: [R] the constructor's last row, cSubMenuItem AvalancheItem, is at 0x164 and ends at 0x180; no static instance
-// (no retail caller of the constructor); [O] size 0x180.
-// Base cMenu. Vtable cAIVisualEffectsMainMenu_vtbl (0x0047FFE8); destructor
-// cAIVisualEffectsMainMenu__cAIVisualEffectsMainMenu. EA source: main/aivisualeffectsmenu.cpp.
+// The AI menus' own menu: the avalanche (0x180).
 struct cAIVisualEffectsMainMenu : cMenu {
-    // inherited from cMenu (0x000-0x12F): NumItems, FocusItem, TopItem, Items (the constructor adds the rows),
-    //   MenuSys (onGainFocus / onLoseFocus forward to cMenu's, which set / clear it), DrawLayer; the vptr 0x12C [R]
-    //   the constructor stores cAIVisualEffectsMainMenu_vtbl (0x0047FFE8)
-    // cAIVisualEffectsMainMenu's rows (0x130-0x17F)
-    cNullMenuItem TitleItem;         // 0x130 [O]; [R] ctor ("AIVisual Effects Main Menu"); not added to the menu
-    cSpaceMenuItem SpaceItem;        // 0x14C [O]; [R] ctor (space 40); not added to the menu
-    cSubMenuItem AvalancheItem;      // 0x164 [O]; [R] ctor ("Avalanche Effects", Sub = &__AvalancheMenu, the static
-                                     //       cAvalancheMenu)
+    cNullMenuItem TitleItem;         // 0x130
+    cSpaceMenuItem SpaceItem;        // 0x14C
+    cSubMenuItem AvalancheItem;      // 0x164
 
     cAIVisualEffectsMainMenu();
     // The cMenu virtuals it overrides (cAIVisualEffectsMainMenu_vtbl slots 6 and 7).
-    virtual void onGainFocus(cMenuSys* menuSys);
-    virtual void onLoseFocus();
+    virtual void onGainFocus(cMenuSys* menuSys) { cMenu::onGainFocus(menuSys); }
+    virtual void onLoseFocus() { cMenu::onLoseFocus(); }
 };
 
 CHECK_OFFSET(cAIVisualEffectsMainMenu, TitleItem, 0x130);
@@ -1505,24 +1071,24 @@ CHECK_OFFSET(cAIVisualEffectsMainMenu, AvalancheItem, 0x164);
 CHECK_SIZE(cAIVisualEffectsMainMenu, 0x180);
 RETAIL_VTABLE_ALIAS("_vt$24cAIVisualEffectsMainMenu", "cAIVisualEffectsMainMenu_vtbl")
 
-extern char __AvalancheMenu[];
-extern char __BoardTrailMenu[];
-extern char __DepthFogMenu[];
-extern char __DetailSystemMenu[];
-extern char __FlagsMenu[];
-extern char __HeightFogMenu[];
-extern char __LightGlowMenu[];
-extern char __PathArrowMenu[];
-extern char __PlantsMenu[];
-extern char __PowerUpFXTogglesMenu[];
-extern char __RenderTogglesMenu[];
-extern char __ScreenTintMenu[];
-extern char __ShadowMenu[];
-extern char __SnowfallTogglesMenu[];
-extern char __SnowSurfaceMenu[];
-extern char __SplashTogglesMenu[];
-extern char __TubeMenu[];
-extern char __VisualEffectsTestMenu[];
+extern cAvalancheMenu __AvalancheMenu;
+extern cBoardTrailMenu __BoardTrailMenu;
+extern cDepthFogMenu __DepthFogMenu;
+extern cDetailSystemMenu __DetailSystemMenu;
+extern cFlagsMenu __FlagsMenu;
+extern cHeightFogMenu __HeightFogMenu;
+extern cLightGlowMenu __LightGlowMenu;
+extern cPathArrowMenu __PathArrowMenu;
+extern cPlantsMenu __PlantsMenu;
+extern cPowerUpFXTogglesMenu __PowerUpFXTogglesMenu;
+extern cRenderTogglesMenu __RenderTogglesMenu;
+extern cScreenTintMenu __ScreenTintMenu;
+extern cShadowMenu __ShadowMenu;
+extern cSnowfallTogglesMenu __SnowfallTogglesMenu;
+extern cSnowSurfaceMenu __SnowSurfaceMenu;
+extern cSplashTogglesMenu __SplashTogglesMenu;
+extern cTubeMenu __TubeMenu;
+extern cVisualEffectsTestMenu __VisualEffectsTestMenu;
 extern float shellRenderer_depthBrightness;
 extern float shellRenderer_depthScale;
 extern int kNullNameField_aivisualeffectsmenu;
@@ -1536,17 +1102,5 @@ extern int shellRenderer_maxShells;
 extern int shellRenderer_modelTextureId;
 extern int shellRenderer_nearPlane;
 extern int shellRenderer_shellTextureId;
-
-extern "C" void cAvalancheMenu__cAvalancheMenu(cAvalancheMenu* self, int flags);
-extern "C" void cBoardTrailMenu__cBoardTrailMenu(cBoardTrailMenu* self, int flags);
-extern "C" void cDepthFogMenu__cDepthFogMenu(cDepthFogMenu* self, int flags);
-extern "C" void cLightGlowMenu__cLightGlowMenu(cLightGlowMenu* self, int flags);
-extern "C" void cPathArrowMenu__cPathArrowMenu(cPathArrowMenu* self, int flags);
-extern "C" void cPowerUpFXTogglesMenu__cPowerUpFXTogglesMenu(cPowerUpFXTogglesMenu* self, int flags);
-extern "C" void cRenderTogglesMenu__cRenderTogglesMenu(cRenderTogglesMenu* self, int flags);
-extern "C" void cScreenTintMenu__cScreenTintMenu(cScreenTintMenu* self, int flags);
-extern "C" void cSnowfallTogglesMenu__cSnowfallTogglesMenu(cSnowfallTogglesMenu* self, int flags);
-extern "C" void cSplashTogglesMenu__cSplashTogglesMenu(cSplashTogglesMenu* self, int flags);
-extern "C" void cVisualEffectsTestMenu__cVisualEffectsTestMenu(cVisualEffectsTestMenu* self, int flags);
 
 #endif /* MAIN_DEBUGMENU_H */
