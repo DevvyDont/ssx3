@@ -1,102 +1,24 @@
 #include "common.h"
-#include "vu0.h"
 #include "plat/eesystem.h"
-#include "object/effectmodifier.h"
-#include "object/boostnode.h"
-#include "object/deadfadenode.h"
-#include "intersect/worldsphtree.h"
-#include "render/ps2bezierman.h"
-#include "ai/rider.h"
-#include "ui/uithing.h"
-#include "bx/appman.h"
 #include "render/bxps2deferman.h"
+#include "render/vu1programs.h"
 #include "render/bxps2tex.h"
-#include "object/objectnode.h"
-#include "object/restorenode.h"
-#include "object/particlenode.h"
-#include "object/hidenode.h"
-#include "object/flexbridgenode.h"
-#include "object/debouncenode.h"
-#include "object/deadnode.h"
-#include "object/counternode.h"
-#include "object/conveyornode.h"
-#include "object/animdeltanode.h"
-#include "object/animframe.h"
-#include "object/flagset.h"
-#include "object/animteeternode.h"
-#include "object/springrailnode.h"
-#include "object/floatrailnode.h"
-#include "object/animcombonode.h"
-#include "object/transformmodifier.h"
-#include "object/splinemodifier.h"
-#include "object/railmodifier.h"
-#include "object/positionmodifier.h"
-#include "object/physicsmodifier.h"
-#include "object/parentmodifier.h"
-#include "object/multisplinemodifier.h"
-#include "object/magnetmodifier.h"
-#include "object/floatingnode.h"
-#include "object/boostmodifier.h"
-#include "object/avasplinemodifier.h"
-#include "object/rollermodifier.h"
-#include "render/ps2graphicsman.h"
-#include "placementnew.h"
-#include "render/ps2scratchpad.h"
-#include "bx/memnew.h"
-#include "bx/memory.h"
-#include "libc.h"
-#include "render/bxps2ds.h"
-#include "render/graphicsman.h"
 #include "render/lightman.h"
+#include "render/ps2bezierman.h"
+#include "render/ps2graphicsman.h"
+#include "render/ps2scratchpad.h"
+#include "render/rendermatrix.h"
+#include "mem/memfill.h"
 #include "sce/eekernel.h"
-#include "bx/math3d.h"
-
-// R5900 128-bit GPR quadword, for functions that copy a 16-byte block via a
-// single lq/sq pair instead of word-by-word.
-typedef int cQuad128 __attribute__((mode(TI)));
-
-#ifdef SKIP_ASM
-struct sGifPacket {
-    int qwc;        // 0x0
-    ulong* cur;     // 0x4
-};
-
-extern "C" void gsPacket_addScissor(sGifPacket* pkt, int x, int w, int y, int height);
-extern "C" void gsPacket_addClamp(sGifPacket* pkt, int mode, int ctx);
-extern "C" void gsPacket_addZBuf(sGifPacket* pkt, unsigned int zbp, unsigned int psm, int zmsk, int ctx);
-struct sRmGsPacket {
-    int count;      // 0x0
-    ulong* ptr;     // 0x4
-};
-
-extern "C" void gsPacket_addTest(sRmGsPacket* pkt, int ztest, int atest, unsigned int aref, int ctx);
-struct sRmPkt27A8 {
-    int count;      // 0x0
-    ulong* cur;     // 0x4
-    ulong* base;    // 0x8
-};
-
-extern "C" void gsPacket_writeHeader(sRmPkt27A8* self, ulong** pp, int mode);
-#endif
 
 //100%
-INCLUDE_ASM("render/bxps2deferman", appendPacket__12tDeferBucketii);
+INCLUDE_ASM("render/bxps2deferman", appendPacket__12tDeferBucketPUlT1);
 #ifdef SKIP_ASM
-/**
- * Appends a DMA packet to a draw bucket's chain.
- *
- * The first packet becomes the head (+0xC); later ones are linked by turning the previous tail's tag (through the
- * uncached-accelerated mirror, | 0x30000000) into a NEXT tag to the new packet. The tail (+0x10) becomes tail.
- *
- * @param packet  start of the packet
- * @param tail  address of its closing tag
- */
-// PORT: 64-bit DMA tag writes (ulong) and addresses held in int.
-void tDeferBucket::appendPacket(int packet, int tail)
+void tDeferBucket::appendPacket(ulong* packet, ulong* tail)
 {
     if (mPacket != 0) {
-        ulong* tag = (ulong*)(mTail | 0x30000000);
-        tag[0] = ((ulong)packet << 32) | 0x20000000;
+        ulong* tag = UNCACHED(mTail);
+        tag[0] = DMA_NEXT(packet);
         tag[1] = 0;
         mTail = tail;
     } else {
@@ -109,71 +31,37 @@ void tDeferBucket::appendPacket(int packet, int tail)
 //100%
 INCLUDE_ASM("render/bxps2deferman", buildPresetStates__16cPS2DeferManager);
 #ifdef SKIP_ASM
-extern "C" void resetFrame__16cPS2DeferManager(cPS2DeferManager* self);
-
-
-
-
-
-extern sDrawState sDrawState_s_defaultDrawState_29B8 __asm__("sDrawState_s_defaultDrawState");
-
-static inline void set0_29B8(cPS2GraphicsMan* ctx, unsigned int mask, int shift, unsigned int v)
+// Keeps the renderer's current draw state as one that lasts.
+static inline cDrawStateList* saveCurrentState(cPS2DeferManager* deferMan, cPS2GraphicsMan* gfx)
 {
-    ctx->m_pCurrentDrawState->m_bitGroups[0] = (ctx->m_pCurrentDrawState->m_bitGroups[0] & ~mask) | ((v << shift) & mask);
+    const sDrawState& state = *gfx->m_pCurrentDrawState;
+    cDrawStateList* saved = &deferMan->mDrawStates[deferMan->mUsedDrawStates++];
+    saved->mDrawState = state;
+    return saved;
 }
 
-static inline void set1_29B8(cPS2GraphicsMan* ctx, unsigned int mask, int shift, unsigned int v)
-{
-    ctx->m_pCurrentDrawState->m_bitGroups[1] = (ctx->m_pCurrentDrawState->m_bitGroups[1] & ~mask) | ((v << shift) & mask);
-}
-
-static inline void set2_29B8(cPS2GraphicsMan* ctx, unsigned int mask, int shift, unsigned int v)
-{
-    ctx->m_pCurrentDrawState->m_bitGroups[2] = (ctx->m_pCurrentDrawState->m_bitGroups[2] & ~mask) | ((v << shift) & mask);
-}
-
-static inline cDrawStateList* save_29B8(cPS2DeferManager* self, cPS2GraphicsMan* ctx)
-{
-    sDrawState* src = ctx->m_pCurrentDrawState;
-    cDrawStateList* d = &((&self->mDrawStates[0]))[self->mUsedDrawStates++];
-    d->mDrawState = *src;
-    return d;
-}
-
-/**
- * Builds the defer manager's three preset draw states.
- *
- * Clears the static base (+0x57484) and resets the manager (cPS2DeferManager::resetFrame). Starting from sDrawState_s_defaultDrawState
- * in the current draw-state slot of cGraphicsMan_TheGraphicsMan, it edits the state bit fields three times and saves
- * each copy into the draw-state array (+0x51484, count +0x51480): the presets at +0x57488, +0x5748C and +0x57490
- * (mpPresetStates). The base is then set to the count so later resets keep them.
- */
+// The three states the world's models are drawn with (cPS2GraphicsMan::RenderModel picks one).
 void cPS2DeferManager::buildPresetStates()
 {
     mNumStaticStates = 0;
     resetFrame();
-    cPS2GraphicsMan* ctx = cGraphicsMan_TheGraphicsMan;
-    *ctx->m_pCurrentDrawState = sDrawState_s_defaultDrawState_29B8;
-    set1_29B8(ctx, 0x3, 0, 0);
-    set2_29B8(ctx, 0x1FFFFC00, 10, 0);
-    set1_29B8(ctx, 0x1800000, 23, 1);
-    set1_29B8(ctx, 0x300000, 20, 0);
-    set1_29B8(ctx, 0xFF000, 12, 20);
-    set0_29B8(ctx, 0x30, 4, 3);
-    set0_29B8(ctx, 0x3C0, 6, 3);
-    set1_29B8(ctx, 0x7C, 2, 1);
-    set1_29B8(ctx, 0xF80, 7, 17);
-    mpPresetStates[0] = (cDrawStateList*)save_29B8((this), ctx);
-    set1_29B8(ctx, 0xF80, 7, 2);
-    mpPresetStates[1] = (cDrawStateList*)save_29B8((this), ctx);
-    set1_29B8(ctx, 0x7C, 2, 5);
-    set1_29B8(ctx, 0xF80, 7, 3);
-    set1_29B8(ctx, 0x3, 0, 1);
-    set2_29B8(ctx, 0x1FFFFC00, 10, 0);
-    set1_29B8(ctx, 0x1800000, 23, 1);
-    set1_29B8(ctx, 0x300000, 20, 3);
-    set1_29B8(ctx, 0xFF000, 12, 92);
-    mpPresetStates[2] = (cDrawStateList*)save_29B8((this), ctx);
+
+    cPS2GraphicsMan* gfx = cGraphicsMan_TheGraphicsMan;
+    gfx->SetDefaultDrawState();
+    gfx->SetAlphaSort(GM_SORT_OPAQUE, 0);
+    gfx->SetPixelTest(GM_DEPTH_GREATER_EQUAL, GM_ATEST_NONE, 20);
+    gfx->SetTextureClamp(GM_CLAMP_CLAMPU_CLAMPV, 1);
+    gfx->SetVifCodeState(kVifCode_Models);
+    gfx->SetBlendMode(GM_SRCxONE__DSTxZERO, 0);
+    gfx->SetBlendMode(GM_SRCxDST_ALPHA__DSTxONE, 1);
+    mpPresetStates[0] = saveCurrentState(this, gfx);
+    gfx->SetBlendMode(GM_SRCxONE__DSTxONE, 1);
+    mpPresetStates[1] = saveCurrentState(this, gfx);
+    gfx->SetBlendMode(GM_SRCxSRC_ALPHA__DSTxONE_MINUS_SRC_ALPHA, 0);
+    gfx->SetBlendMode(GM_SRCxZERO__DSTxONE, 1);
+    gfx->SetAlphaSort(GM_SORT_TRANSPARENT, 0);
+    gfx->SetPixelTest(GM_DEPTH_GREATER_EQUAL, GM_ATEST_GREATER, 92);
+    mpPresetStates[2] = saveCurrentState(this, gfx);
     mNumStaticStates = mUsedDrawStates;
 }
 #endif
@@ -181,853 +69,548 @@ void cPS2DeferManager::buildPresetStates()
 //100%
 INCLUDE_ASM("render/bxps2deferman", resetFrame__16cPS2DeferManager);
 #ifdef SKIP_ASM
-extern "C" void InvalidDCache(void* begin, void* end);
-extern "C" void scratchpad_storeSpareArea(void* base, int size, int mode);
-extern "C" void MEM_fill(void* dst, int c, int n);
-
-struct sRail20_2CC8 {
-    int v[5];
-};
-
-extern sRail20_2CC8 sDrawState_s_defaultDrawState;
-
-/**
- * Resets the defer manager for a new frame.
- *
- * Zeroes the record count (+0x0) and the bucket count (+0x57494), drops the draw states saved after the presets
- * (+0x51480 = +0x57484), clears the two 0x400-byte hash tables at +0x674A0 and +0x678A0 by DMA from the zero-filled
- * scratchpad (cPS2ScratchPad::freeSpace), zeroes the sort-item count (+0x67CA4) and the scissor count (+0x6AED0), sets
- * the current draw state (+0x69CA8) to sDrawState_s_defaultDrawState, and the current matrix (+0x69CC0) and scissor
- * (+0x69CC4) to
- * -1 with no cached matrices (+0x69CC8).
- */
 void cPS2DeferManager::resetFrame()
 {
     mNumSubmitDMA = 0;
     mUsedStates = 0;
     mUsedDrawStates = mNumStaticStates;
-    char* stateHashTable = (char*)&mStateHash[0];
-    InvalidDCache(stateHashTable, ((char*)this) + 0x6789F);
-    char* nodeHashTable = (char*)&mBucketHash[0];
-    InvalidDCache(nodeHashTable, ((char*)this) + 0x67C9F);
-    MEM_fill(cPS2ScratchPad::freeSpace, 0, 0x400);
-    scratchpad_storeSpareArea(stateHashTable, 0x400, 2);
-    scratchpad_storeSpareArea(nodeHashTable, 0x400, 2);
+
+    InvalidDCache(mStateHash, (char*)mStateHash + sizeof(mStateHash) - 1);
+    InvalidDCache(mBucketHash, (char*)mBucketHash + sizeof(mBucketHash) - 1);
+    MEM_fill(cPS2ScratchPad::freeSpace, 0, sizeof(mStateHash));
+    scratchpad_storeSpareArea(mStateHash, sizeof(mStateHash), 2);
+    scratchpad_storeSpareArea(mBucketHash, sizeof(mBucketHash), 2);
+
     mNumSortItems = 0;
-    sRail20_2CC8* currentState = (sRail20_2CC8*)(&mCurrentState);
-    *currentState = sDrawState_s_defaultDrawState;
+    mCurrentState.reset();
     mIndexPort = 0;
     mActiveViewIndex = -1;
     mIndexView = 0;
-    mActivePortIndex = -1;
+    mActivePortIndex = kNoActivePort;
 }
 #endif
 
 //100%
 INCLUDE_ASM("render/bxps2deferman", bucketRecords__16cPS2DeferManager);
 #ifdef SKIP_ASM
-extern "C" void* claimAndLoadBuffer__14cPS2ScratchPadUiii(void* ring, void* src, int size, int flags);
-
-
-// A bucket: one (state, textures, matrix) combination with its DMA chain (0x20; REF structs/render.md "Bucket").
-struct sRmNode_2DE8 {
-    unsigned int* state;    // 0x0
-    int key;                // 0x4  textures (short[2])
-    int mtxIndex;           // 0x8
-    int packet;             // 0xC  first packet start (CALL target)
-    int tail;               // 0x10 last packet end
-    int linked;             // 0x14 chained flag
-    sRmNode_2DE8* link;     // 0x18 next in chain
-    sRmNode_2DE8* next;     // 0x1C hash next
-};
-
-struct sRmSortItem_2DE8 {
-    unsigned int key;
-    sRmNode_2DE8* node;
-};
-
-struct sRmBatch_2DE8 {
-    int count;                          // 0x0
-    char pad_0x4[0x7C];
-    tDeferSubmit entries[0xA29];       // 0x80
-    char pad_0x51500[0x57494 - 0x51500];
-    int nNodes;                         // 0x57494
-    sRmNode_2DE8 nodes[0x800];          // 0x57498
-    sRmNode_2DE8* stateHash[0x100];     // 0x67498 (unused here)
-    char pad_0x67898[0x678A0 - 0x67898];
-    sRmNode_2DE8* nodeHash[0x100];      // 0x678A0
-    sRmNode_2DE8* last;                 // 0x67CA0
-    int nItems;                         // 0x67CA4
-    sRmSortItem_2DE8 items[1];          // 0x67CA8
-};
-
-// REF n2-render-layer.md: InternState, FindBucket, AppendPacket (0x362978).
-extern "C" unsigned int* Find__16cPS2DeferManagerRC10sDrawStateUc(sRmBatch_2DE8* self, tDeferSubmit* e, int hash);
-extern "C" sRmNode_2DE8* Find1__16cPS2DeferManagerP14cDrawStateListiUci(sRmBatch_2DE8* self, unsigned int* state, int key, int hash, int mtxIndex);
-
-union sRmTexKey_2DE8 {
-    int i;
-    struct { short u; short v; } s;
-    void set(short u_, short v_) { s.u = u_; s.v = v_; }
-};
-
-static inline int hashPart_2DE8(int x, int s)
+// Puts one packet into the bucket of its state, textures and view. A continuation always gets a bucket of its own,
+// linked to the one before: sorting moves the run as a whole.
+static inline void fileSubmit(cPS2DeferManager* self, tDeferSubmit* submit)
 {
-    return (((x >> s) << 5) + x) >> s;
-}
+    const sDrawState& drawState = submit->mDrawState;
+    cDrawStateList* state = self->Find(drawState, cPS2DeferManager::hashKey(drawState.m_bitGroups[0]
+        ^ drawState.m_bitGroups[1] ^ drawState.m_bitGroups[2] ^ drawState.m_bitGroups[3]));
+    cTexKey textures;
+    textures.set(drawState.m_textureState.m_texid[0], drawState.m_textureState.m_texid[1]);
+    int texKey = textures.key;
 
-static inline int hash8_2DE8(int x)
-{
-    return (hashPart_2DE8(x, 0) ^ hashPart_2DE8(x, 8) ^ hashPart_2DE8(x, 16) ^ hashPart_2DE8(x, 24)) & 0xFF;
-}
-
-static inline int nodeHash_2DE8(unsigned int* state, int key)
-{
-    int lo = (short)key;
-    int hi = key >> 16;
-    return hash8_2DE8((int)state ^ (lo | ((hi + 2) << 16)));
-}
-
-static inline sRmNode_2DE8* newNode_2DE8(sRmBatch_2DE8* self, unsigned int* state, int key, int mtxIndex)
-{
-    sRmNode_2DE8* n = &self->nodes[self->nNodes++];
-    n->state = state;
-    n->key = key;
-    n->mtxIndex = mtxIndex;
-    n->packet = 0;
-    n->linked = 0;
-    n->link = 0;
-    return n;
-}
-
-static inline unsigned int* findState_2DE8(sRmBatch_2DE8* self, tDeferSubmit* e)
-{
-    int x = e->mDrawState.m_bitGroups[0] ^ e->mDrawState.m_bitGroups[1] ^ e->mDrawState.m_bitGroups[2] ^ e->mDrawState.m_bitGroups[3];
-    return Find__16cPS2DeferManagerRC10sDrawStateUc(self, e, hash8_2DE8(x));
-}
-
-static inline void addEntry_2DE8(sRmBatch_2DE8* self, tDeferSubmit* e, unsigned int* state, int key)
-{
-    sRmNode_2DE8* node;
-    if (e->mContinuation != 0)
-        node = 0;
-    else
-        node = Find1__16cPS2DeferManagerP14cDrawStateListiUci(self, state, key, nodeHash_2DE8(state, key), e->mViewIndex);
-    if (node == 0) {
-        sRmNode_2DE8* n = newNode_2DE8(self, state, key, e->mViewIndex);
-        node = n;
-        if (e->mContinuation != 0 && self->last != 0) {
-            node->linked = 1;
+    tDeferBucket* bucket;
+    if (submit->mContinuation) {
+        bucket = 0;
+    } else {
+        bucket = self->Find1(state, texKey, cPS2DeferManager::hashBucket(state, texKey), submit->mViewIndex);
+    }
+    if (bucket == 0) {
+        bucket = self->newBucket(state, texKey, submit->mViewIndex);
+        if (submit->mContinuation && self->mpLastBucket) {
+            bucket->mLinked = 1;
         } else {
-            unsigned int sortKey = sDrawState_makeSortKey(state, key);
-            int h = nodeHash_2DE8(state, key);
-            n->next = self->nodeHash[h];
-            self->nodeHash[h] = n;
-            self->items[self->nItems].key = sortKey;
-            self->items[self->nItems++].node = n;
+            unsigned int sortKey = state->mDrawState.makeSortKey(texKey);
+            int hash = cPS2DeferManager::hashBucket(state, texKey);
+            bucket->mpNext = self->mBucketHash[hash];
+            self->mBucketHash[hash] = bucket;
+            self->mSortItems[self->mNumSortItems].mKey = sortKey;
+            self->mSortItems[self->mNumSortItems++].mpBucket = bucket;
         }
     }
-    ((tDeferBucket*)node)->appendPacket(e->mPacket, e->mTail);
-    if (e->mContinuation != 0) {
-        sRmNode_2DE8* prev = self->last;
-        if (prev != 0) {
-            prev->link = node;
-            prev->linked = 1;
+    bucket->appendPacket(submit->mPacket, submit->mTail);
+    if (submit->mContinuation) {
+        tDeferBucket* last = self->mpLastBucket;
+        if (last) {
+            last->mpLink = bucket;
+            last->mLinked = 1;
         }
     }
-    self->last = node;
+    self->mpLastBucket = bucket;
 }
 
-/**
- * Files the frame's deferred draw records into buckets by draw state, textures and matrix.
- *
- * Streams the 0x80-byte records (+0x80, count +0x0) through the scratchpad ring SPRMan in chunks. For each it finds
- * the shared state (cPS2DeferManager::Find) and, unless it continues the previous record, the bucket with the same state,
- * texture pair and matrix index (cPS2DeferManager::Find1). A new bucket is added to the hash and gets a sort item with the key
- * from sDrawState_makeSortKey; continuation records are chained to the previous bucket. The record's packet is appended to the
- * bucket with tDeferBucket::appendPacket.
- *
- * @param vself  the defer manager
- */
-// PORT: (int) of a pointer for hashing.
+// Files the frame's packets into buckets. The submits are read through the scratchpad, one block ahead.
 void cPS2DeferManager::bucketRecords()
 {
-    sRmBatch_2DE8* self = (sRmBatch_2DE8*)this;
-    self->last = 0;
-    SyncDCache(self->entries, (char*)&self->entries[self->count] - 1);
-    cPS2ScratchPad* ring = (cPS2ScratchPad*)SPRMan;
-    int bytes = *(int*)((char*)ring + 0x10) << 4;
-    int chunk = bytes / sizeof(tDeferSubmit);
-    int nChunks = self->count / chunk;
-    int chunkBytes = chunk * sizeof(tDeferSubmit);
-    tDeferSubmit* buf = (tDeferSubmit*)claimAndLoadBuffer__14cPS2ScratchPadUiii(ring, self->entries, chunkBytes, 4);
-    for (int i = 0; i < nChunks; i++) {
-        tDeferSubmit* next = (tDeferSubmit*)claimAndLoadBuffer__14cPS2ScratchPadUiii(ring, &self->entries[(i + 1) * chunk], chunkBytes, 4);
-        for (int j = 0; j < chunk; j++) {
-            tDeferSubmit* drawRecord = &buf[j];
-            unsigned int* state = findState_2DE8(self, drawRecord);
-            sRmTexKey_2DE8 key;
-            key.set(drawRecord->mDrawState.m_textureState.m_texid[0], drawRecord->mDrawState.m_textureState.m_texid[1]);
-            addEntry_2DE8(self, drawRecord, state, key.i);
+    mpLastBucket = 0;
+    SyncDCache(mSubmits, (char*)&mSubmits[mNumSubmitDMA] - 1);
+    cPS2ScratchPad* spr = SPRMan;
+    int perBlock = spr->GetMaxBlockSize() / sizeof(tDeferSubmit);
+    int numBlocks = mNumSubmitDMA / perBlock;
+    int blockBytes = perBlock * sizeof(tDeferSubmit);
+    tDeferSubmit* block = (tDeferSubmit*)spr->claimAndLoadBuffer(mSubmits, blockBytes, 4);
+    for (int i = 0; i < numBlocks; i++) {
+        tDeferSubmit* next = (tDeferSubmit*)spr->claimAndLoadBuffer(&mSubmits[(i + 1) * perBlock], blockBytes, 4);
+        for (int j = 0; j < perBlock; j++) {
+            fileSubmit(this, &block[j]);
         }
-        buf = next;
-        ring->advanceBuffer();
+        block = next;
+        spr->advanceBuffer();
         dma_waitToScratchpadIdle();
     }
     dma_waitToScratchpadIdle();
-    for (int j = 0; j < self->count - chunk * nChunks; j++) {
-        tDeferSubmit* drawRecord = &buf[j];
-        unsigned int* state = findState_2DE8(self, drawRecord);
-        sRmTexKey_2DE8 key;
-        key.set(drawRecord->mDrawState.m_textureState.m_texid[0], drawRecord->mDrawState.m_textureState.m_texid[1]);
-        addEntry_2DE8(self, drawRecord, state, key.i);
+    for (int j = 0; j < mNumSubmitDMA - perBlock * numBlocks; j++) {
+        fileSubmit(this, &block[j]);
     }
-    ring->advanceBuffer();
+    spr->advanceBuffer();
 }
 #endif
 
 //100%
-INCLUDE_ASM("render/bxps2deferman", cPS2DeferManager_buildDmaChains);
+INCLUDE_ASM("render/bxps2deferman", buildDmaChains__16cPS2DeferManagerPPUlN31);
 #ifdef SKIP_ASM
-extern char* cGraphicsMan_TheGraphicsMan_railmodifier __asm__("cGraphicsMan_TheGraphicsMan");
-extern "C" void writeDefaultState__16cPS2DeferManagerPPUl(cPS2DeferManager* self, ulong** pp);
-extern "C" void sortItems__16cPS2DeferManager(cPS2DeferManager* self);
-extern "C" void cPS2DeferManager_writeStateChange(void* self, unsigned int* state, int layer, ulong** pp);
-
-
-struct sRmSortItem_3490 {
-    unsigned int key;
-    tDeferBucket* node;
+struct tPassSplit {
+    int layer[2];
 };
 
-struct sRmBatch_3490 {
-    char pad_0x0[0x67CA4];
-    int nItems;                         // 0x67CA4
-    sRmSortItem_3490 items[0x400];      // 0x67CA8
-    sRail20_2CC8 state;                 // 0x69CA8
-    char pad_0x69CBC[0x69CC4 - 0x69CBC];
-    int lastTex;                        // 0x69CC4
-};
+// The frame is drawn in three passes, cut where these layers begin: POSTGAME, then OVERLAY0.
+extern const tPassSplit cPS2DeferManager_passSplitTypes[];
 
-struct sRmTexUse_3490 {
-    int first;
-    int count;
-};
-
-struct sRmPassTypes_3490 {
-    int v[2];
-};
-
-extern sRmTexUse_3490 cPS2DeferManager_textureUseTable_3490[] __asm__("cPS2DeferManager_textureUseTable");
-
-static inline void resetState_3490(sRail20_2CC8* d)
+// Forgets what the GS has set up: the full-screen effects have changed it.
+static inline void restartState(cPS2DeferManager* self, cTextureMan* texMan, ulong** pp)
 {
-    *d = sDrawState_s_defaultDrawState;
+    self->mCurrentState.reset();
+    self->writeDefaultState(pp);
+    for (int i = 0; i < 2; i++) {
+        texMan->mBoundTex[i] = cTextureMan::kNoTexID;
+    }
+    texMan->mCLUTTex = cTextureMan::kNoTexID;
+}
+
+static inline void addUse(short texture, int position)
+{
+    if (texture >= 0) {
+        cPS2DeferManager::textureUseTable[texture].mLastUse = position;
+        cPS2DeferManager::textureUseTable[texture].mCount++;
+    }
+}
+
+// Ends the chain of uploads. (Memory seen through the uncached mirror's other name, without its write buffer.)
+static inline void endUploads(ulong** uploads)
+{
+    ulong* tag = (ulong*)((unsigned int)*uploads | 0x20000000);
+    tag[0] = DMA_TAG(kDMATag_END, 0);
+    tag[1] = 0;
+    *uploads += 2;
+}
+
+static inline void endChain(ulong*& packet)
+{
+    packet[0] = DMA_TAG(kDMATag_END, 0);
+    packet[1] = 0;
+    packet += 2;
 }
 
 /**
- * Builds the frame's DMA chains from the deferred draw records.
+ * Writes the frame's two DMA chains: the draws, through VIF1, and the textures' uploads, straight to the GIF. Each is
+ * cut where the 2D pages begin, so that both can be waited for there.
  *
- * Buckets the records (cPS2DeferManager::bucketRecords), writes the default state (cPS2DeferManager::writeDefaultState), sorts the buckets (cPS2DeferManager::sortItems),
- * resets the texture use table (resetTextureUseTable) and prepares the texture manager (cGraphicsMan_TheGraphicsMan +0x18F4:
- * cTextureMan::resetBoundTextures and vramHeap_moveLinksToScratchpad on +0x1F60). It records each texture's last use
- * and use count in cPS2DeferManager::textureUseTable, then splits the sorted list into three passes at the pass types
- * in cPS2DeferManager::passSplitTypes (state word 2 bits 5-9). For every bucket it
- * writes the state change (cPS2DeferManager_writeStateChange) when the state differs, the texture setup (cTextureMan::ensureContextTextures) and a CALL to the
- * bucket's chain, whose tail becomes a RET. After a type-6 pass it runs cPS2GraphicsMan::queueDepthFogPass per entry and resets the state;
- * after a type-9 pass it ends both chains with END tags, reports their positions in out1/out2 and runs
- * cPS2GraphicsMan::queueLightGlowPass/cPS2GraphicsMan::queueScreenTintPass per entry. Finally it ends both chains, stores the main chain's end in *pktAddr and
- * closes the texture manager (vramHeap_moveLinksFromScratchpad).
+ * Retail bug: the third pass looks up a layer past the end of the two.
  *
- * Likely bug: the copy of cPS2DeferManager::passSplitTypes holds two pass types, so the third pass switches on an
- * unwritten stack word.
- *
- * @param pktAddr  main chain cursor (in: start, out: end)
- * @param out1  receives the main chain position after the type-9 pass
- * @param path  second chain cursor
- * @param out2  receives the second chain position after the type-9 pass
+ * @param draws        the draws' cursor
+ * @param drawsOver    where their second part starts
+ * @param uploads      the uploads' cursor
+ * @param uploadsOver  where their second part starts
  */
-// PORT: DMA tags written as 64-bit words through uncached (| 0x30000000 / | 0x20000000) addresses held in int.
-extern "C" void cPS2DeferManager_buildDmaChains(sRmBatch_3490* self, int* pktAddr, int* out1, int* path, int* out2)
+void cPS2DeferManager::buildDmaChains(ulong** draws, ulong** drawsOver, ulong** uploads, ulong** uploadsOver)
 {
-    sRmPassTypes_3490 split;
-    int bounds[3];
-    ulong* pkt;
-    ((cPS2DeferManager*)self)->bucketRecords();
-    *out1 = 0;
-    *out2 = 0;
-    pkt = (ulong*)(*pktAddr | 0x30000000);
-    resetState_3490(&self->state);
-    ((cPS2DeferManager*)self)->writeDefaultState(&pkt);
-    ((cPS2DeferManager*)self)->sortItems();
+    tPassSplit split;
+    int passEnd[3];
+    ulong* packet;
+
+    bucketRecords();
+    *drawsOver = 0;
+    *uploadsOver = 0;
+    packet = UNCACHED(*draws);
+    mCurrentState.reset();
+    writeDefaultState(&packet);
+    sortItems();
     resetTextureUseTable();
-    cPS2ScratchPad* ring = (cPS2ScratchPad*)SPRMan;
-    int saved = *(int*)ring;
-    ring->setLayout(5);
-    cPS2GraphicsMan* gs = (cPS2GraphicsMan*)cGraphicsMan_TheGraphicsMan_railmodifier;
-    cTextureMan* obj = gs->mTexMan;
-    obj->resetBoundTextures();
-    vramHeap_moveLinksToScratchpad(obj->mMainHeap);
-    if (self->nItems != 0) {
-        int idx = 0;
+
+    cPS2ScratchPad* spr = SPRMan;
+    int oldLayout = spr->mLayout;
+    spr->setLayout(cPS2ScratchPad::kLayout_2x256);
+    cPS2GraphicsMan* gfx = cGraphicsMan_TheGraphicsMan;
+    cTextureMan* texMan = gfx->mTexMan;
+    texMan->resetBoundTextures();
+    vramHeap_moveLinksToScratchpad(texMan->mMainHeap);
+
+    if (mNumSortItems != 0) {
+        int position = 0;
         int pass;
-        for (int i = 0; i < self->nItems; i++) {
-            for (tDeferBucket* n = self->items[i].node; n != 0; n = n->mpLink) {
-                short primaryTex = ((short*)&n->mTexKey)[0];
-                if (primaryTex >= 0) {
-                    cPS2DeferManager_textureUseTable_3490[primaryTex].first = idx;
-                    cPS2DeferManager_textureUseTable_3490[primaryTex].count++;
-                }
-                short secondaryTex = ((short*)&n->mTexKey)[1];
-                if (secondaryTex >= 0) {
-                    cPS2DeferManager_textureUseTable_3490[secondaryTex].first = idx;
-                    cPS2DeferManager_textureUseTable_3490[secondaryTex].count++;
-                }
-                idx++;
+        for (int i = 0; i < mNumSortItems; i++) {
+            for (tDeferBucket* bucket = mSortItems[i].mpBucket; bucket != 0; bucket = bucket->mpLink) {
+                addUse(bucket->mTexKey.texid[0], position);
+                addUse(bucket->mTexKey.texid[1], position);
+                position++;
             }
         }
-        split = *(const sRmPassTypes_3490*)cPS2DeferManager::passSplitTypes;
+
+        split = cPS2DeferManager_passSplitTypes[0];
         for (int j = 0; j < 2; j++) {
-            int lo = (j == 0) ? 0 : bounds[j - 1];
-            int hi = self->nItems;
-            bounds[j] = 0;
+            int lo = (j == 0) ? 0 : passEnd[j - 1];
+            int hi = mNumSortItems;
+            passEnd[j] = 0;
             while (hi - lo >= 2) {
                 int mid = (lo + hi) >> 1;
-                bounds[j] = mid;
-                if ((int)((self->items[mid].node->mpState->mDrawState.m_bitGroups[2] & 0x3E0) >> 5) >= split.v[j])
+                passEnd[j] = mid;
+                if ((int)mSortItems[mid].mpBucket->mpState->mDrawState.drawLayer() >= split.layer[j]) {
                     hi = mid;
-                else
+                } else {
                     lo = mid;
-            }
-            bounds[j] = hi;
-        }
-        bounds[2] = self->nItems;
-        self->lastTex = -1;
-        unsigned int* prev = 0;
-        idx = 0;
-        for (pass = 0; pass < 3; pass++) {
-            int start = (pass == 0) ? 0 : bounds[pass - 1];
-            int end = bounds[pass];
-            for (int i = start; i < end; i++) {
-                tDeferBucket* n = self->items[i].node;
-                if (n != 0) {
-                    do {
-                        unsigned int* st = ((unsigned int*)n->mpState);
-                        if (st != prev) {
-                            cPS2DeferManager_writeStateChange(self, st, n->mViewIndex, &pkt);
-                            prev = st;
-                        }
-                        int key = n->mTexKey;
-                        obj->ensureContextTextures(((short*)&key)[0], ((short*)&key)[1], idx++, &pkt, (void**)path);
-                        if (n->mPacket != 0) {
-                            pkt[0] = ((ulong)(unsigned int)n->mPacket << 32) | 0x50000000;
-                            pkt[1] = 0;
-                            pkt += 2;
-                            ulong* tailTag = (ulong*)(n->mTail | 0x30000000);
-                            tailTag[0] = 0x60000000;
-                            tailTag[1] = 0;
-                        }
-                        n = n->mpLink;
-                    } while (n != 0);
                 }
             }
-            switch (split.v[pass]) {
-            case 6: {
-                for (int k = 0; k < gs->mNumViews; k++)
-                    gs->queueDepthFogPass(k, &pkt, path);
-                self->lastTex = -1;
-                prev = 0;
-                resetState_3490(&self->state);
-                ((cPS2DeferManager*)self)->writeDefaultState(&pkt);
-                int* tc = (int*)(&obj->mBoundTex[0]);
-                for (int k = 0; k < 2; k++)
-                    tc[k] = -1;
-                obj->mCLUTTex = -1;
+            passEnd[j] = hi;
+        }
+        passEnd[2] = mNumSortItems;
+
+        mActivePortIndex = kNoActivePort;
+        cDrawStateList* current = 0;
+        position = 0;
+        for (pass = 0; pass < 3; pass++) {
+            int first = (pass == 0) ? 0 : passEnd[pass - 1];
+            int end = passEnd[pass];
+            for (int i = first; i < end; i++) {
+                for (tDeferBucket* bucket = mSortItems[i].mpBucket; bucket != 0; bucket = bucket->mpLink) {
+                    cDrawStateList* state = bucket->mpState;
+                    if (state != current) {
+                        writeStateChange(&state->mDrawState, bucket->mViewIndex, &packet);
+                        current = state;
+                    }
+                    cTexKey textures = bucket->mTexKey;
+                    texMan->ensureContextTextures(textures.getTexture(0), textures.getTexture(1), position++, &packet,
+                                                  uploads);
+                    if (bucket->mPacket != 0) {
+                        packet[0] = DMA_CALL(bucket->mPacket);
+                        packet[1] = 0;
+                        packet += 2;
+                        ulong* tail = UNCACHED(bucket->mTail);
+                        tail[0] = DMA_TAG(kDMATag_RET, 0);
+                        tail[1] = 0;
+                    }
+                }
+            }
+
+            switch (split.layer[pass]) {
+            case GM_DRAWLAYER_POSTGAME: {
+                for (int view = 0; view < gfx->mNumViews; view++) {
+                    gfx->queueDepthFogPass(view, &packet, uploads);
+                }
+                mActivePortIndex = kNoActivePort;
+                current = 0;
+                restartState(this, texMan, &packet);
                 break;
             }
-            case 9: {
-                pkt[0] = 0x70000000;
-                pkt[1] = 0;
-                pkt += 2;
-                ulong* pathTag = (ulong*)(*path | 0x20000000);
-                pathTag[0] = 0x70000000;
-                pathTag[1] = 0;
-                *path += 0x10;
-                *out1 = (int)pkt & 0x0FFFFFFF;
-                *out2 = *path;
-                for (int k = 0; k < gs->mNumViews; k++)
-                    gs->queueLightGlowPass(k, &pkt, path);
-                for (int k = 0; k < gs->mNumViews; k++)
-                    gs->queueScreenTintPass(k, &pkt, path);
-                self->lastTex = -1;
-                prev = 0;
-                resetState_3490(&self->state);
-                ((cPS2DeferManager*)self)->writeDefaultState(&pkt);
-                int* tc = (int*)(&obj->mBoundTex[0]);
-                for (int k = 0; k < 2; k++)
-                    tc[k] = -1;
-                obj->mCLUTTex = -1;
+            case GM_DRAWLAYER_OVERLAY0: {
+                endChain(packet);
+                endUploads(uploads);
+                *drawsOver = PHYSICAL(packet);
+                *uploadsOver = *uploads;
+                for (int view = 0; view < gfx->mNumViews; view++) {
+                    gfx->queueLightGlowPass(view, &packet, uploads);
+                }
+                for (int view = 0; view < gfx->mNumViews; view++) {
+                    gfx->queueScreenTintPass(view, &packet, uploads);
+                }
+                mActivePortIndex = kNoActivePort;
+                current = 0;
+                restartState(this, texMan, &packet);
                 break;
             }
             }
         }
     }
-    if (*out1 == 0) {
-        pkt[0] = 0x70000000;
-        pkt[1] = 0;
-        pkt += 2;
-        *out1 = (int)pkt & 0x0FFFFFFF;
+
+    if (*drawsOver == 0) {
+        endChain(packet);
+        *drawsOver = PHYSICAL(packet);
     }
-    if (*out2 == 0) {
-        ulong* pathTag = (ulong*)(*path | 0x20000000);
-        pathTag[0] = 0x70000000;
-        pathTag[1] = 0;
-        *path += 0x10;
-        *out2 = *path;
+    if (*uploadsOver == 0) {
+        endUploads(uploads);
+        *uploadsOver = *uploads;
     }
-    ulong* pathTag = (ulong*)(*path | 0x20000000);
-    pathTag[0] = 0x70000000;
-    pathTag[1] = 0;
-    *path += 0x10;
-    pkt[0] = 0x70000000;
-    pkt[1] = 0;
-    pkt += 2;
-    *pktAddr = (int)pkt & 0x0FFFFFFF;
-    // PORT: EE `sync` (orders the uncached DMA-tag writes); no C equivalent.
+    endUploads(uploads);
+    endChain(packet);
+    *draws = PHYSICAL(packet);
 #if EE_INLINE_ASM
     __asm__ __volatile__("sync");
 #else
     PlatSyncMemory();
 #endif /* EE_INLINE_ASM */
-    vramHeap_moveLinksFromScratchpad(obj->mMainHeap);
-    ring->setLayout(saved);
+    vramHeap_moveLinksFromScratchpad(texMan->mMainHeap);
+    spr->setLayout(oldLayout);
 }
 #endif
 
 //100%
-INCLUDE_ASM("render/bxps2deferman", cPS2DeferManager_writeStateChange);
+INCLUDE_ASM("render/bxps2deferman", writeStateChange__16cPS2DeferManagerPC10sDrawStateiPPUl);
 #ifdef SKIP_ASM
-// FAKEMATCH: `self` is taken as an integer (`__SIZE_TYPE__ selfi`, cast to sRmRend3C20* in the body), so its pseudo is not
-// pointer-flagged and sched1's find_base_term cannot tell `self+0x68000` from the stack: the scissor load then stays after
-// the packet-header stores, as in retail (integer-typed base steering); plain form 96.29%. Byte-identical and behaves like the plain form; landed marked under
-// the 2026-11-14 ruling (portable, behaviour-preserving steering only); replace it when an honest spelling matches.
-extern "C" void gsPacket_addAlpha(sGifPacket* pkt, int a, int b, int ctx);
-extern "C" void writeVu1ProgramSetup__16cPS2DeferManageriiUiPPUl(cPS2DeferManager* self, int a, int b, unsigned int c, ulong** pp);
-extern char* cGraphicsMan_TheGraphicsMan_railmodifier __asm__("cGraphicsMan_TheGraphicsMan");
-
-
-struct sRmKey3C20 {
-    unsigned short a, b, c, d;
-};
-
-struct sRmRend3C20 {
-    char pad_0x0[0x69CA8];
-    sDrawState state;            // 0x69CA8
-    unsigned int frame;         // 0x69CBC
-    int buf;                    // 0x69CC0
-    int scissor;                // 0x69CC4
-    char pad_0x69CC8[0x6AED4 - 0x69CC8];
-    sRmKey3C20 keys[1];         // 0x6AED4
-};
-
-static inline sDrawState* State3C20(sRmRend3C20* self)
+// Lets VU1 finish what it was started on.
+static inline void writeFlush(ulong** pp)
 {
-    return &self->state;
-}
-
-static inline unsigned int Mask3C20(unsigned int m, unsigned int w)
-{
-    return w & m;
-}
-
-static inline unsigned int Bits3C20(unsigned int w, unsigned int m)
-{
-    return w & m;
-}
-
-// PORT: 64-bit DMA/GIF tag writes (ulong); self arrives as a pointer-sized integer (__SIZE_TYPE__).
-extern "C" void cPS2DeferManager_writeStateChange_impl(__SIZE_TYPE__ selfi, sDrawState* st, int a2, ulong** pp) __asm__("cPS2DeferManager_writeStateChange");
-/**
- * Writes the GS register changes needed to go from the defer manager's current draw state (+0x69CA8) to st.
- *
- * Starts with a one-quadword CNT tag. When st's VU1 program type (word 0 bits 6-9) is nonzero it emits the program
- * setup (cPS2DeferManager::writeVu1ProgramSetup): mode 0 when the type changes, mode 1 when only the matrix/layer index changes, mode 2 when the
- * frame word (word 3 bits 0-29) changes. It then collects A+D writes only for fields that differ: SCISSOR from the
- * rectangle table (+0x6AED4) indexed by word 2 bits 0-4, ZBUF for both contexts on the Z-mask bit, TEST for both
- * contexts, CLAMP_1/2 (word 0 bits 2-3 / 4-5) and ALPHA_1/2 (word 1 bits 2-6 / 7-11 with FIX from word 0). It copies st
- * into the current state and closes the block with gsPacket_writeHeader mode 1.
- *
- * @param selfi  the defer manager (passed as an integer)
- * @param st  draw state to switch to
- * @param nodeLayer  the bucket's matrix/layer index
- * @param pp  DMA chain cursor
- */
-extern "C" void cPS2DeferManager_writeStateChange_impl(__SIZE_TYPE__ selfi, sDrawState* st, int nodeLayer, ulong** pp)
-{
-    sRmRend3C20* self = (sRmRend3C20*)selfi;
-    sRmPkt27A8 pkt;
-    (*pp)[0] = 0x10000001;
+    (*pp)[0] = DMA_TAG(kDMATag_CNT, 1);
     (*pp)[1] = 0;
     (*pp)[2] = 0;
-    (*pp)[3] = (ulong)1 << 60;
+    (*pp)[3] = VIF_PAIR(0, VIF_CODE(kVIF_FLUSHE, 0, 0));
     *pp += 4;
-    int ctx = (st->m_bitGroups[0] & 0x3C0) >> 6;
-    if (ctx != 0) {
-        unsigned int frameWord = Mask3C20(0x3FFFFFFF, st->m_bitGroups[3]);
-        if (((State3C20(self)->m_bitGroups[0] & 0x3C0) >> 6) != ctx) {
-            self->buf = nodeLayer;
-            self->frame = frameWord;
-            writeVu1ProgramSetup__16cPS2DeferManageriiUiPPUl((cPS2DeferManager*)self, (st->m_bitGroups[0] & 0x3C0) >> 6, 0, frameWord, pp);
-        } else if (nodeLayer != self->buf) {
-            self->buf = nodeLayer;
-            self->frame = frameWord;
-            writeVu1ProgramSetup__16cPS2DeferManageriiUiPPUl((cPS2DeferManager*)self, (st->m_bitGroups[0] & 0x3C0) >> 6, 1, frameWord, pp);
+}
+
+// Writes what must change between the state set up so far and @p st: the VU1 program or its matrices, and the GS
+// registers whose fields differ.
+void cPS2DeferManager::writeStateChange(const sDrawState* st, int viewIndex, ulong** pp)
+{
+    writeFlush(pp);
+
+    int program = st->vifCodeState();
+    if (program != kVifCode_None) {
+        unsigned int dmaData = st->dmaDataPtr();
+        if (mCurrentState.vifCodeState() != program) {
+            mActiveViewIndex = viewIndex;
+            mCurrentDmaData = dmaData;
+            writeVu1ProgramSetup(st->vifCodeState(), cPS2DeferManager::kSetup_Program, dmaData, pp);
+        } else if (viewIndex != mActiveViewIndex) {
+            mActiveViewIndex = viewIndex;
+            mCurrentDmaData = dmaData;
+            writeVu1ProgramSetup(st->vifCodeState(), cPS2DeferManager::kSetup_View, dmaData, pp);
         }
-        if (self->frame != frameWord) {
-            self->buf = nodeLayer;
-            self->frame = frameWord;
-            writeVu1ProgramSetup__16cPS2DeferManageriiUiPPUl((cPS2DeferManager*)self, (st->m_bitGroups[0] & 0x3C0) >> 6, 2, frameWord, pp);
-        }
-    }
-    pkt.count = 0;
-    pkt.base = *pp;
-    pkt.cur = *pp + 6;
-    int k = st->m_bitGroups[2] & 0x1F;
-    if (k != self->scissor) {
-        self->scissor = k;
-        if (k >= 0) {
-            gsPacket_addScissor((sGifPacket*)&pkt, self->keys[k].a, self->keys[k].c, self->keys[k].b, self->keys[k].d);
+        if (mCurrentDmaData != dmaData) {
+            mActiveViewIndex = viewIndex;
+            mCurrentDmaData = dmaData;
+            writeVu1ProgramSetup(st->vifCodeState(), cPS2DeferManager::kSetup_Data, dmaData, pp);
         }
     }
-    if (((State3C20(self)->m_bitGroups[1] & 0x400000) >> 22) != ((st->m_bitGroups[1] & 0x400000) >> 22)) {
-        cPS2GraphicsMan* gs = (cPS2GraphicsMan*)cGraphicsMan_TheGraphicsMan_railmodifier;
-        gsPacket_addZBuf((sGifPacket*)&pkt, (unsigned int)gs->mCurrentZBufferPage, (unsigned int)gs->mCurrentZBFormat,
-                      (st->m_bitGroups[1] & 0x400000) >> 22, 0);
-        gsPacket_addZBuf((sGifPacket*)&pkt, (unsigned int)gs->mCurrentZBufferPage, (unsigned int)gs->mCurrentZBFormat,
-                      (st->m_bitGroups[1] & 0x400000) >> 22, 1);
+
+    sGifPacket gif;
+    gif.count = 0;
+    gif.base = *pp;
+    gif.cur = *pp + 6;
+    int port = st->viewPort();
+    if (port != mActivePortIndex) {
+        mActivePortIndex = port;
+        if (port >= 0) {
+            gif.addScissor(mViewPorts[port].x, mViewPorts[port].w, mViewPorts[port].y,
+                                mViewPorts[port].h);
+        }
     }
-    if (Bits3C20(State3C20(self)->m_bitGroups[1], 0x1800000) != Bits3C20(st->m_bitGroups[1], 0x1800000) ||
-        Bits3C20(State3C20(self)->m_bitGroups[1], 0x300000) != Bits3C20(st->m_bitGroups[1], 0x300000) ||
-        Bits3C20(State3C20(self)->m_bitGroups[1], 0xFF000) != Bits3C20(st->m_bitGroups[1], 0xFF000)) {
-        gsPacket_addTest((sRmGsPacket*)&pkt, (st->m_bitGroups[1] & 0x1800000) >> 23, (st->m_bitGroups[1] & 0x300000) >> 20,
-                      (st->m_bitGroups[1] & 0xFF000) >> 12, 0);
-        gsPacket_addTest((sRmGsPacket*)&pkt, (st->m_bitGroups[1] & 0x1800000) >> 23, (st->m_bitGroups[1] & 0x300000) >> 20,
-                      (st->m_bitGroups[1] & 0xFF000) >> 12, 1);
+    if (mCurrentState.depthMask() != st->depthMask()) {
+        cPS2GraphicsMan* gfx = cGraphicsMan_TheGraphicsMan;
+        gif.addZBuf(gfx->mCurrentZBufferPage, gfx->mCurrentZBFormat, st->depthMask(), 0);
+        gif.addZBuf(gfx->mCurrentZBufferPage, gfx->mCurrentZBFormat, st->depthMask(), 1);
     }
-    if ((State3C20(self)->m_bitGroups[0] & 0xC) != (st->m_bitGroups[0] & 0xC)) {
-        gsPacket_addClamp((sGifPacket*)&pkt, (st->m_bitGroups[0] & 0xC) >> 2, 0);
+    if (mCurrentState.depthTestMode() != st->depthTestMode() || mCurrentState.alphaTestMode() != st->alphaTestMode()
+        || mCurrentState.alphaTestRef() != st->alphaTestRef()) {
+        gif.addTest(st->depthTestMode(), st->alphaTestMode(), st->alphaTestRef(), 0);
+        gif.addTest(st->depthTestMode(), st->alphaTestMode(), st->alphaTestRef(), 1);
     }
-    if (((State3C20(self)->m_bitGroups[1] & 0x7C) >> 2) != ((st->m_bitGroups[1] & 0x7C) >> 2) || ((State3C20(self)->m_bitGroups[0] >> 12) & 0xFF) != ((st->m_bitGroups[0] >> 12) & 0xFF)) {
-        gsPacket_addAlpha((sGifPacket*)&pkt, (st->m_bitGroups[1] & 0x7C) >> 2, (st->m_bitGroups[0] >> 12) & 0xFF, 0);
+    if (mCurrentState.clampMode(0) != st->clampMode(0)) {
+        gif.addClamp(st->clampMode(0), 0);
     }
-    if ((State3C20(self)->m_bitGroups[0] & 0x30) != (st->m_bitGroups[0] & 0x30)) {
-        gsPacket_addClamp((sGifPacket*)&pkt, (st->m_bitGroups[0] & 0x30) >> 4, 1);
+    if (mCurrentState.blendMode(0) != st->blendMode(0) || mCurrentState.fixAlpha(0) != st->fixAlpha(0)) {
+        gif.addAlpha(st->blendMode(0), st->fixAlpha(0), 0);
     }
-    if (((State3C20(self)->m_bitGroups[1] & 0xF80) >> 7) != ((st->m_bitGroups[1] & 0xF80) >> 7) || ((State3C20(self)->m_bitGroups[0] >> 20) & 0xFF) != ((st->m_bitGroups[0] >> 20) & 0xFF)) {
-        gsPacket_addAlpha((sGifPacket*)&pkt, (st->m_bitGroups[1] & 0xF80) >> 7, (st->m_bitGroups[0] >> 20) & 0xFF, 1);
+    if (mCurrentState.clampMode(1) != st->clampMode(1)) {
+        gif.addClamp(st->clampMode(1), 1);
     }
-    self->state = *st;
-    gsPacket_writeHeader(&pkt, pp, 1);
+    if (mCurrentState.blendMode(1) != st->blendMode(1) || mCurrentState.fixAlpha(1) != st->fixAlpha(1)) {
+        gif.addAlpha(st->blendMode(1), st->fixAlpha(1), 1);
+    }
+    mCurrentState = *st;
+    gif.writeHeader(pp, 1);
 }
 #endif
 
 //100%
 INCLUDE_ASM("render/bxps2deferman", sortItems__16cPS2DeferManager);
 #ifdef SKIP_ASM
-extern "C" void* claimBuffer__14cPS2ScratchPadUiii(void* ring, unsigned int addr, int size, int flags);
-
-/**
- * Sorts the defer manager's sort items (+0x67CA8, count +0x67CA4) by key with a four-pass 8-bit radix sort.
- *
- * The 4 x 257 histogram lives in the scratchpad ring (cPS2ScratchPad::claimBuffer) and cPS2DeferManager::sortSwapBuffer
- * is the swap buffer; after the fourth pass the sorted items are back in place.
- */
+// A radix sort by the key, a byte at a time; after four passes the items are back where they were. The counts are
+// shifted by one while they are taken, so that their running sums are each digit's first place.
 void cPS2DeferManager::sortItems()
 {
-    cPS2ScratchPad* ring = (cPS2ScratchPad*)SPRMan;
-    tDeferSortItem* dst = cPS2DeferManager::sortSwapBuffer;
-    int n = mNumSortItems;
-    tDeferSortItem* src = ((&mSortItems[0]));
-    int (*hist)[257] = (int (*)[257])claimBuffer__14cPS2ScratchPadUiii(ring, 0, -1, 0);
-    MEM_fill(hist, 0, 4112);
-    for (int i = 0; i < n; i++) {
-        unsigned int key = src[i].mKey;
-        hist[0][(key & 0xFF) + 1]++;
-        hist[1][((key >> 8) & 0xFF) + 1]++;
-        hist[2][((key >> 16) & 0xFF) + 1]++;
-        hist[3][(key >> 24) + 1]++;
+    cPS2ScratchPad* spr = SPRMan;
+    tDeferSortItem* to = sortSwapBuffer;
+    int numItems = mNumSortItems;
+    tDeferSortItem* from = mSortItems;
+    int (*counts)[257] = (int (*)[257])spr->claimBuffer(0, -1, 0);
+    MEM_fill(counts, 0, 4 * sizeof(*counts));
+    for (int i = 0; i < numItems; i++) {
+        unsigned int key = from[i].mKey;
+        counts[0][(key & 0xFF) + 1]++;
+        counts[1][((key >> 8) & 0xFF) + 1]++;
+        counts[2][((key >> 16) & 0xFF) + 1]++;
+        counts[3][(key >> 24) + 1]++;
     }
     for (int i = 1; i < 256; i++) {
-        hist[0][i] += hist[0][i - 1];
-        hist[1][i] += hist[1][i - 1];
-        hist[2][i] += hist[2][i - 1];
-        hist[3][i] += hist[3][i - 1];
+        counts[0][i] += counts[0][i - 1];
+        counts[1][i] += counts[1][i - 1];
+        counts[2][i] += counts[2][i - 1];
+        counts[3][i] += counts[3][i - 1];
     }
-    int shift;
-    for (shift = 0; shift < 32; shift += 8) {
-        int* digitCounts = (int*)hist + ((shift << 5) + (shift >> 3));
-        for (int i = 0; i < n; i++) {
-            int idx = digitCounts[(src[i].mKey >> shift) & 0xFF]++;
-            dst[idx] = src[i];
+    for (int shift = 0; shift < 32; shift += 8) {
+        int* places = *counts + ((shift << 5) + (shift >> 3));   // counts[shift / 8]
+        for (int i = 0; i < numItems; i++) {
+            int place = places[(from[i].mKey >> shift) & 0xFF]++;
+            to[place] = from[i];
         }
-        tDeferSortItem* sortedBuf = dst;
-        dst = src;
-        src = sortedBuf;
+        tDeferSortItem* sorted = to;
+        to = from;
+        from = sorted;
     }
-    ring->advanceBuffer();
+    spr->advanceBuffer();
 }
 #endif
 
 //100%
-INCLUDE_ASM("render/bxps2deferman", sDrawState_makeSortKey);
+INCLUDE_ASM("render/bxps2deferman", makeSortKey__C10sDrawStatei);
 #ifdef SKIP_ASM
 /**
- * Builds the sort key for a draw state and texture pair.
+ * The key a bucket is sorted by. What must be drawn first comes first: the layer, opaque before transparent,
+ * translucent draws by their depth; within those, what costs most to change is kept together: the VU1 program, then the
+ * textures.
  *
- * Packs 31 minus the pass type (word 2 bits 5-9) into bits 26-31, a field chosen by word 1 bits 0-1 (0x3FF, 0x3FE or
- * word 2 bits 10-28) into bits 16-25, a rank of the VU1 program type (word 0 bits 6-9) into bits 13-15 and the texture
- * ids into bits 3-12, then returns the complement so the radix sort orders them high to low.
- *
- * Quirk: the word-2 field is up to 19 bits wide and is not masked, so a value above 0x3FF spills into the pass bits.
- *
- * @param key  texture pair (low and high 16 bits; negative halves are skipped)
- * @return the sort key
+ * alphaSortKey has 19 bits and only 10 have room: a larger one would run into the layer.
  */
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" unsigned int sDrawState_makeSortKey(unsigned int* self, int key)
+unsigned int sDrawState::makeSortKey(int texKey) const
 {
-    int layerRank = 31 - ((self[2] & 0x3E0) >> 5);
-    int modeRank;
-    int sel = self[1] & 3;
-    switch (sel) {
-    case 0:
-        modeRank = 0x3FF;
-        break;
-    case 1:
-        modeRank = 0x3FE;
-        break;
-    case 2:
-        modeRank = (self[2] & 0x1FFFFC00) >> 10;
-        break;
-    default:
-        modeRank = 0;
-        break;
+    int layerRank = 31 - drawLayer();
+    int sortRank;
+    int sort = alphaSort();
+    switch (sort) {
+    case GM_SORT_OPAQUE: sortRank = 0x3FF; break;
+    case GM_SORT_TRANSPARENT: sortRank = 0x3FE; break;
+    case GM_SORT_TRANSLUCENT: sortRank = alphaSortKey(); break;
+    default: sortRank = 0; break;
     }
     int programRank;
-    switch ((self[0] & 0x3C0) >> 6) {
-    case 5: programRank = 6; break;
-    case 2: programRank = 5; break;
-    case 1: programRank = 4; break;
-    case 3: programRank = 3; break;
-    case 6:
-    case 7: programRank = 2; break;
-    case 4:
+    switch (vifCodeState()) {
+    case kVifCode_Snow: programRank = 6; break;
+    case kVifCode_MixedPatches: programRank = 5; break;
+    case kVifCode_Patches: programRank = 4; break;
+    case kVifCode_Models: programRank = 3; break;
+    case kVifCode_Characters:
+    case kVifCode_CharacterShadows: programRank = 2; break;
+    case kVifCode_Particles:
     case 8: programRank = 1; break;
-    case 0:
+    case kVifCode_None:
     default: programRank = 0; break;
     }
-    int lo = (short)key;
-    int hi = key >> 16;
-    int texBits = 0;
-    if (lo >= 0) {
-        texBits = lo;
+    int primary = (short)texKey;
+    int secondary = texKey >> 16;
+    int textures = 0;
+    if (primary >= 0) {
+        textures = primary;
     }
-    if (hi >= 0) {
-        texBits |= (hi & 0xF) << 6;
+    if (secondary >= 0) {
+        textures |= (secondary & 0xF) << 6;
     }
-    texBits &= 0x3FF;
-    return ~((layerRank << 26) | (modeRank << 16) | (programRank << 13) | (texBits << 3));
+    textures &= 0x3FF;
+    return ~((layerRank << 26) | (sortRank << 16) | (programRank << 13) | (textures << 3));
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("render/bxps2deferman", writeDefaultState__16cPS2DeferManagerPPUl);
 #ifdef SKIP_ASM
-// PORT: bound by asm label so this caller's packet type doesn't conflict with the definition.
-extern char* cGraphicsMan_TheGraphicsMan_railmodifier __asm__("cGraphicsMan_TheGraphicsMan");
-
-// A copy of sDrawState (its member names).
-struct sRmGsState4360 {
-    unsigned int m_bitGroups[4];
-    short m_texid[2];
-    sRmGsState4360()
-    {
-        unsigned int i;
-        for (i = 0; i < 2; i++) {
-            m_texid[i] = -1;
-        }
-        memset(this, 0, 0x10);
-    }
-};
-
-struct sRmPkt4360 {
-    int count;      // 0x0
-    ulong* cur;     // 0x4
-    ulong* base;    // 0x8
-};
-
-/**
- * Writes the complete default draw state (sDrawState_s_defaultDrawState) to the DMA chain.
- *
- * After a one-quadword CNT tag it emits the VU1 program setup (cPS2DeferManager::writeVu1ProgramSetup mode 0) and CLAMP, ALPHA, ZBUF and TEST
- * for context 1 and then context 2, closing the block with gsPacket_writeHeader mode 1.
- *
- * Likely bug: the context-2 ZBUF and TEST writes take their fields from word 1 one or two bits higher than the
- * context-1 writes and cPS2DeferManager_writeStateChange do.
- *
- * @param pp  DMA chain cursor
- */
-// PORT: 64-bit DMA/GIF tag writes (ulong).
+// Writes all of the default draw state, for a chain that starts with nothing known.
+//
+// Retail bug: the second context's ZBUF and TEST take their fields one and two bits too high.
 void cPS2DeferManager::writeDefaultState(ulong** pp)
 {
-    cPS2GraphicsMan* gs = (cPS2GraphicsMan*)cGraphicsMan_TheGraphicsMan_railmodifier;
-    sRmGsState4360 st;
-    sRmPkt4360 pkt;
-    st = *(sRmGsState4360*)&sDrawState_s_defaultDrawState;
-    (*pp)[0] = 0x10000001;
-    (*pp)[1] = 0;
-    (*pp)[2] = 0;
-    (*pp)[3] = (ulong)1 << 60;
-    *pp += 4;
-    writeVu1ProgramSetup((st.m_bitGroups[0] & 0x3C0) >> 6, 0, st.m_bitGroups[3] & 0x3FFFFFFF, pp);
-    pkt.count = 0;
-    pkt.base = *pp;
-    pkt.cur = *pp + 6;
-    gsPacket_addClamp((sGifPacket*)&pkt, (st.m_bitGroups[0] & 0xC) >> 2, 0);
-    gsPacket_addAlpha((sGifPacket*)&pkt, (st.m_bitGroups[1] & 0x7C) >> 2, (st.m_bitGroups[0] >> 12) & 0xFF, 0);
-    gsPacket_addZBuf((sGifPacket*)&pkt, (unsigned int)gs->mCurrentZBufferPage, (unsigned int)gs->mCurrentZBFormat,
-            (st.m_bitGroups[1] >> 22) & 1, 0);
-    gsPacket_addTest((sRmGsPacket*)&pkt, (st.m_bitGroups[1] >> 23) & 3, (st.m_bitGroups[1] >> 20) & 3,
-            (st.m_bitGroups[1] & 0xFF000) >> 12, 0);
-    gsPacket_addClamp((sGifPacket*)&pkt, (st.m_bitGroups[0] & 0x30) >> 4, 1);
-    gsPacket_addAlpha((sGifPacket*)&pkt, (st.m_bitGroups[1] & 0xF80) >> 7, (st.m_bitGroups[0] >> 20) & 0xFF, 1);
-    gsPacket_addZBuf((sGifPacket*)&pkt, (unsigned int)gs->mCurrentZBufferPage, (unsigned int)gs->mCurrentZBFormat,
-            (st.m_bitGroups[1] >> 23) & 1, 1);
-    gsPacket_addTest((sRmGsPacket*)&pkt, (st.m_bitGroups[1] >> 25) & 3, (st.m_bitGroups[1] >> 22) & 3,
-            (st.m_bitGroups[1] & 0xFF000) >> 12, 1);
-    gsPacket_writeHeader((sRmPkt27A8*)(&pkt), pp, 1);
+    cPS2GraphicsMan* gfx = cGraphicsMan_TheGraphicsMan;
+    sDrawState st;
+    sGifPacket gif;
+    st = sDrawState::s_defaultDrawState;
+    writeFlush(pp);
+    writeVu1ProgramSetup(st.vifCodeState(), kSetup_Program, st.dmaDataPtr(), pp);
+
+    gif.count = 0;
+    gif.base = *pp;
+    gif.cur = *pp + 6;
+    gif.addClamp(st.clampMode(0), 0);
+    gif.addAlpha(st.blendMode(0), st.fixAlpha(0), 0);
+    gif.addZBuf(gfx->mCurrentZBufferPage, gfx->mCurrentZBFormat, (st.m_bitGroups[1] >> 22) & 1, 0);
+    gif.addTest((st.m_bitGroups[1] >> 23) & 3, (st.m_bitGroups[1] >> 20) & 3, st.alphaTestRef(), 0);
+    gif.addClamp(st.clampMode(1), 1);
+    gif.addAlpha(st.blendMode(1), st.fixAlpha(1), 1);
+    gif.addZBuf(gfx->mCurrentZBufferPage, gfx->mCurrentZBFormat, (st.m_bitGroups[1] >> 23) & 1, 1);
+    gif.addTest((st.m_bitGroups[1] >> 25) & 3, (st.m_bitGroups[1] >> 22) & 3, st.alphaTestRef(), 1);
+    gif.writeHeader(pp, 1);
 }
 #endif
 
 //100%
-INCLUDE_ASM("render/bxps2deferman", cPS2DeferManager_findOrAddViewState);
+INCLUDE_ASM("render/bxps2deferman", findOrAddViewState__16cPS2DeferManagerPC15tDeferViewState);
 #ifdef SKIP_ASM
-struct sM44_45B8 {
-    float m[16];
-    sM44_45B8& operator=(const sM44_45B8& o) { Mat4CopyVolatile(this, &o); return *this; }
-} __attribute__((aligned(16)));
+static inline int sameVector(const t4vect& a, const t4vect& b)
+{
+    return a.x == b.x && a.y == b.y && a.z == b.z && a.w == b.w;
+}
 
-struct sV4_45B8 {
-    float v[4];
-} __attribute__((aligned(16)));
+static inline int sameMatrix(const t4Matrix& a, const t4Matrix& b)
+{
+    return a.row[0].x == b.row[0].x && a.row[0].y == b.row[0].y && a.row[0].z == b.row[0].z && a.row[0].w == b.row[0].w
+        && a.row[1].x == b.row[1].x && a.row[1].y == b.row[1].y && a.row[1].z == b.row[1].z && a.row[1].w == b.row[1].w
+        && a.row[2].x == b.row[2].x && a.row[2].y == b.row[2].y && a.row[2].z == b.row[2].z && a.row[2].w == b.row[2].w
+        && a.row[3].x == b.row[3].x && a.row[3].y == b.row[3].y && a.row[3].z == b.row[3].z && a.row[3].w == b.row[3].w;
+}
 
-#define MTX_EQ_45B8(a, b) \
-    ((a).m[0] == (b).m[0] && (a).m[1] == (b).m[1] && (a).m[2] == (b).m[2] && (a).m[3] == (b).m[3] && \
-     (a).m[4] == (b).m[4] && (a).m[5] == (b).m[5] && (a).m[6] == (b).m[6] && (a).m[7] == (b).m[7] && \
-     (a).m[8] == (b).m[8] && (a).m[9] == (b).m[9] && (a).m[10] == (b).m[10] && (a).m[11] == (b).m[11] && \
-     (a).m[12] == (b).m[12] && (a).m[13] == (b).m[13] && (a).m[14] == (b).m[14] && (a).m[15] == (b).m[15])
-#define VEC_EQ_45B8(a, b) \
-    ((a).v[0] == (b).v[0] && (a).v[1] == (b).v[1] && (a).v[2] == (b).v[2] && (a).v[3] == (b).v[3])
-
-// One cached transform set (0x180 bytes; tDeferViewState's member names).
-struct sRailXf_45B8 {
-    sM44_45B8 mWorld;           // 0x000
-    sM44_45B8 mView;            // 0x040
-    sM44_45B8 mWorldView;       // 0x080
-    sV4_45B8 mGuardScale;       // 0x0C0
-    sV4_45B8 mGuardOffset;      // 0x0D0
-    sM44_45B8 mViewProj;        // 0x0E0 (key)
-    sM44_45B8 mWorldClip;       // 0x120 (key)
-    sV4_45B8 mScreenScale;      // 0x160 (key)
-    sV4_45B8 mScreenOffset;     // 0x170 (key)
-
-    // Each compares one key of a cached entry against this probe; entry first.
-    int ViewProjEq(const sM44_45B8& e) const { return MTX_EQ_45B8(e, mViewProj); }
-    int WorldClipEq(const sM44_45B8& e) const { return MTX_EQ_45B8(e, mWorldClip); }
-    int ScreenScaleEq(const sV4_45B8& e) const { return VEC_EQ_45B8(e, mScreenScale); }
-    int ScreenOffsetEq(const sV4_45B8& e) const { return VEC_EQ_45B8(e, mScreenOffset); }
-};
-
-
-/**
- * Finds or adds a 0x180-byte matrix record in the defer manager's matrix cache.
- *
- * Compares in's four keys (the matrices at +0xE0/+0x120 and vectors at +0x160/+0x170) with each cached record
- * (+0x69CD0, count +0x69CC8); on no match appends a copy. The index ends up in the current matrix (+0x69CC0). There is
- * no capacity check.
- *
- * @param in  matrix record to look up
- */
-extern "C" void cPS2DeferManager_findOrAddViewState(cPS2DeferManager* self, sRailXf_45B8* in)
+// Makes a view's matrices the active ones, and keeps them if they are new. (No check that there is room.)
+void cPS2DeferManager::findOrAddViewState(const tDeferViewState* view)
 {
     int i;
-    self->mActiveViewIndex = -1;
-    for (i = 0; i < self->mIndexView; i++) {
-        if (in->ViewProjEq(((sRailXf_45B8*)&self->mViewStates[0])[i].mViewProj) &&
-            in->WorldClipEq(((sRailXf_45B8*)&self->mViewStates[0])[i].mWorldClip) &&
-            in->ScreenScaleEq(((sRailXf_45B8*)&self->mViewStates[0])[i].mScreenScale) &&
-            in->ScreenOffsetEq(((sRailXf_45B8*)&self->mViewStates[0])[i].mScreenOffset)) {
-            self->mActiveViewIndex = i;
+    mActiveViewIndex = -1;
+    for (i = 0; i < mIndexView; i++) {
+        if (sameMatrix(mViewStates[i].mViewProj, view->mViewProj)
+            && sameMatrix(mViewStates[i].mWorldClip, view->mWorldClip)
+            && sameVector(mViewStates[i].mScreenScale, view->mScreenScale)
+            && sameVector(mViewStates[i].mScreenOffset, view->mScreenOffset)) {
+            mActiveViewIndex = i;
             break;
         }
     }
-    if (self->mActiveViewIndex < 0) {
-        ((sRailXf_45B8*)&self->mViewStates[0])[self->mIndexView].mWorld = in->mWorld;
-        ((sRailXf_45B8*)&self->mViewStates[0])[self->mIndexView].mView = in->mView;
-        ((sRailXf_45B8*)&self->mViewStates[0])[self->mIndexView].mWorldView = in->mWorldView;
-        ((sRailXf_45B8*)&self->mViewStates[0])[self->mIndexView].mGuardScale = in->mGuardScale;
-        ((sRailXf_45B8*)&self->mViewStates[0])[self->mIndexView].mGuardOffset = in->mGuardOffset;
-        ((sRailXf_45B8*)&self->mViewStates[0])[self->mIndexView].mViewProj = in->mViewProj;
-        ((sRailXf_45B8*)&self->mViewStates[0])[self->mIndexView].mWorldClip = in->mWorldClip;
-        ((sRailXf_45B8*)&self->mViewStates[0])[self->mIndexView].mScreenScale = in->mScreenScale;
-        ((sRailXf_45B8*)&self->mViewStates[0])[self->mIndexView].mScreenOffset = in->mScreenOffset;
-        self->mActiveViewIndex = self->mIndexView;
-        self->mIndexView++;
+    if (mActiveViewIndex < 0) {
+        Mat4CopyVolatile(mViewStates[mIndexView].mWorld, view->mWorld);
+        Mat4CopyVolatile(mViewStates[mIndexView].mView, view->mView);
+        Mat4CopyVolatile(mViewStates[mIndexView].mWorldView, view->mWorldView);
+        mViewStates[mIndexView].mGuardScale = view->mGuardScale;
+        mViewStates[mIndexView].mGuardOffset = view->mGuardOffset;
+        Mat4CopyVolatile(mViewStates[mIndexView].mViewProj, view->mViewProj);
+        Mat4CopyVolatile(mViewStates[mIndexView].mWorldClip, view->mWorldClip);
+        mViewStates[mIndexView].mScreenScale = view->mScreenScale;
+        mViewStates[mIndexView].mScreenOffset = view->mScreenOffset;
+        mActiveViewIndex = mIndexView;
+        mIndexView++;
     }
 }
 #endif
 
 //100%
-INCLUDE_ASM("render/bxps2deferman", cPS2DeferManager_findOrAddScissor);
+INCLUDE_ASM("render/bxps2deferman", findOrAddScissor__16cPS2DeferManagerPC14tDeferViewPort);
 #ifdef SKIP_ASM
-struct sRailKey4 {
-    unsigned short a, b, c, d;
-};
-
-struct sRailKeyTable {
-    char pad_0x00[0x69CC4];
-    int found;                  // 0x69CC4
-    char pad_0x69CC8[0x6AED0 - 0x69CC8];
-    int count;                  // 0x6AED0
-    sRailKey4 keys[1];          // 0x6AED4
-};
-
-/**
- * Finds or adds a scissor rectangle (four u16 values) in the defer manager's table and makes it current.
- *
- * Searches the table at +0x6AED4 (count +0x6AED0); on no match appends k. The index is stored at +0x69CC4. There is no
- * capacity check.
- *
- * @param k  rectangle to look up
- */
-extern "C" void cPS2DeferManager_findOrAddScissor(sRailKeyTable* self, sRailKey4* k)
+// Likewise for a scissor rectangle.
+void cPS2DeferManager::findOrAddScissor(const tDeferViewPort* port)
 {
     int i;
-    self->found = -1;
-    for (i = 0; i < self->count; i++) {
-        if (self->keys[i].a == k->a && self->keys[i].b == k->b &&
-            self->keys[i].c == k->c && self->keys[i].d == k->d) {
-            self->found = i;
+    mActivePortIndex = kNoActivePort;
+    for (i = 0; i < mIndexPort; i++) {
+        if (mViewPorts[i].x == port->x && mViewPorts[i].y == port->y && mViewPorts[i].w == port->w
+            && mViewPorts[i].h == port->h) {
+            mActivePortIndex = i;
             break;
         }
     }
-    if (self->found < 0) {
-        self->keys[self->count].a = k->a;
-        self->keys[self->count].b = k->b;
-        self->keys[self->count].c = k->c;
-        self->keys[self->count].d = k->d;
-        self->found = self->count;
-        self->count++;
+    if (mActivePortIndex < 0) {
+        mViewPorts[mIndexPort].x = port->x;
+        mViewPorts[mIndexPort].y = port->y;
+        mViewPorts[mIndexPort].w = port->w;
+        mViewPorts[mIndexPort].h = port->h;
+        mActivePortIndex = mIndexPort;
+        mIndexPort++;
     }
 }
 #endif
@@ -1035,11 +618,6 @@ extern "C" void cPS2DeferManager_findOrAddScissor(sRailKeyTable* self, sRailKey4
 //100%
 INCLUDE_ASM("render/bxps2deferman", setCurrentState__16cPS2DeferManagerPC10sDrawState);
 #ifdef SKIP_ASM
-/**
- * Sets the defer manager's current draw state (+0x69CA8) to a copy of the 20-byte state src.
- *
- * @param src  draw state to copy
- */
 void cPS2DeferManager::setCurrentState(const sDrawState* src)
 {
     mCurrentState = *src;
@@ -1049,445 +627,339 @@ void cPS2DeferManager::setCurrentState(const sDrawState* src)
 //100%
 INCLUDE_ASM("render/bxps2deferman", writeVu1ProgramSetup__16cPS2DeferManageriiUiPPUl);
 #ifdef SKIP_ASM
-// VU1 microprogram chains (static .vutext DMA chains) and their constant blocks.
-extern char vu1_deferProgramChain1[];
-extern char vu1_deferProgramChain2[];
-extern char vu1_deferProgramChain6[];
-extern char vu1_deferProgramChain3[];
-extern char vu1_deferProgramChain4[];
-extern char vu1_deferProgramChain5[];
+// The VU1 programs: chains that end in a RET, to be called.
+// From a texture's -1..1 to its 0..1, v downwards. (A static of the function below; the flag is the compiler's.)
+extern t4Matrix cPS2DeferManager_writeVu1ProgramSetup_texBiasMatrix;
 extern int cPS2DeferManager_writeVu1ProgramSetup_initFlag;
 
-// 4x4 matrix whose copies go through VU0.
-struct sMtx_4CD0 {
-    float m[16];
-    sMtx_4CD0() {}
-    sMtx_4CD0(const sMtx_4CD0& o) { Mat4CopyVolatile(this, &o); }
-    sMtx_4CD0& operator=(const sMtx_4CD0& o) { Mat4CopyVolatile(this, &o); return *this; }
-    void set(float a0, float a1, float a2, float a3, float b0, float b1, float b2, float b3,
-             float c0, float c1, float c2, float c3, float d0, float d1, float d2, float d3)
-    {
-        m[0] = a0; m[4] = a1; m[8] = a2; m[12] = a3;
-        m[1] = b0; m[5] = b1; m[9] = b2; m[13] = b3;
-        m[2] = c0; m[6] = c1; m[10] = c2; m[14] = c3;
-        m[3] = d0; m[7] = d1; m[11] = d2; m[15] = d3;
-    }
-} __attribute__((aligned(16)));
-
-static inline sMtx_4CD0 operator*(const sMtx_4CD0& a, const sMtx_4CD0& b)
+static inline void setMatrix(t4Matrix& m, float ax, float bx, float cx, float dx, float ay, float by, float cy,
+                             float dy, float az, float bz, float cz, float dz, float aw, float bw, float cw, float dw)
 {
-    sMtx_4CD0 r;
-    Mat4MulVolatile(&r, &a, &b);
-    return r;
+    m.row[0].x = ax; m.row[1].x = bx; m.row[2].x = cx; m.row[3].x = dx;
+    m.row[0].y = ay; m.row[1].y = by; m.row[2].y = cy; m.row[3].y = dy;
+    m.row[0].z = az; m.row[1].z = bz; m.row[2].z = cz; m.row[3].z = dz;
+    m.row[0].w = aw; m.row[1].w = bw; m.row[2].w = cw; m.row[3].w = dw;
 }
 
-
-// One DMA quadword.
-struct sQw_4CD0 {
-    int w[4];
-} __attribute__((aligned(16)));
-
-// One matrix record of the defer manager (0x180 bytes; REF structs/render.md "MatrixRecord").
-struct sMtxRec_4CD0 {
-    sMtx_4CD0 world;        // 0x000
-    float view[16];         // 0x040
-    sQw_4CD0 worldView[4];  // 0x080
-    t4Vector guardScale;   // 0x0C0
-    t4Vector guardOffset;  // 0x0D0
-    float viewProj[16];     // 0x0E0
-    sQw_4CD0 worldClip[4];  // 0x120
-    t4Vector screenScale;  // 0x160
-    t4Vector screenOffset; // 0x170
-};
-
-
-// Bias matrix for the context-2 texture projection (a guarded function-local static in the original).
-extern sMtx_4CD0 D_004FFB80_4CD0 __asm__("cPS2DeferManager_writeVu1ProgramSetup_texBiasMatrix");
-
-// The packet cursor being written.
-struct sPkt_4CD0 {
-    ulong* p;
-    sPkt_4CD0(ulong* q) : p(q) {}
-};
-
-// Copies n quadwords to the packet and advances it.
-static inline void putQw_4CD0(ulong*& p, const void* src, int n)
+static inline void writeCall(ulong*& packet, unsigned int chain)
 {
-    cQuad128* d = (cQuad128*)p;
-    cQuad128* e = d + n;
-    const cQuad128* s = (const cQuad128*)src;
-    while (d != e)
-        *d++ = *s++;
-    p = (ulong*)d;
+    packet[0] = DMA_CALL(chain);
+    packet[1] = 0;
+    packet += 2;
 }
 
-// DMA CALL tag to a static chain.
-#define DMA_CALL_4CD0(addr) (((ulong)(unsigned int)(addr) << 32) | 0x50000000)
+// Six quadwords for VU1: the view's matrix and the guard band's scale and offset.
+static inline void copyView(ulong*& packet, int quad, const tDeferViewState* view)
+{
+    ((quadword*)packet)[quad + 0] = *(const quadword*)&view->mWorldView.row[0];
+    ((quadword*)packet)[quad + 1] = *(const quadword*)&view->mWorldView.row[1];
+    ((quadword*)packet)[quad + 2] = *(const quadword*)&view->mWorldView.row[2];
+    ((quadword*)packet)[quad + 3] = *(const quadword*)&view->mWorldView.row[3];
+    ((quadword*)packet)[quad + 4] = *(const quadword*)&view->mGuardScale;
+    ((quadword*)packet)[quad + 5] = *(const quadword*)&view->mGuardOffset;
+}
+
+static inline void writeView(ulong*& packet, const tDeferViewState* view)
+{
+    packet[0] = DMA_TAG(kDMATag_CNT, 7);
+    packet[1] = 0;
+    packet[2] = 0;
+    packet[3] = VIF_PAIR(0, VIF_UNPACK_QUADS(6, 0));
+    copyView(packet, 2, view);
+    packet += 16;
+}
 
 /**
- * Writes the VU1 microprogram setup for a draw-state program type to the DMA chain.
+ * Prepares VU1 for a draw state's program: uploads the program and its constants, the view's matrices, or both.
  *
- * Uses the current matrix record (+0x69CC0 into the 0x180-byte records at +0x69CD0). Mode 0 writes the program's CALL
- * and its constants, mode 1 only the per-matrix constants, mode 2 only the per-draw CALL to w3 (types 6, 7). Types 1,
- * 2, 3 and 6 unpack record quadwords 8-13; type 1 CALLs vu1_deferProgramChain1, type 2 vu1_deferProgramChain2 (with fixed GS data, two
- * cBezierMan_TheBezierMan buffers and 1/3, 1/5, 1/7 constants), type 3 vu1_deferProgramChain3; type 4 CALLs vu1_deferProgramChain4 with the
- * world-view set (mode 0) or the world-clip set (mode 1); type 5 CALLs vu1_deferProgramChain5 with the screen set; type 6 CALLs
- * vu1_deferProgramChain6 and adds the world matrix times a texture bias matrix built once into cPS2DeferManager_writeVu1ProgramSetup_texBiasMatrix (flag cPS2DeferManager_writeVu1ProgramSetup_initFlag); types
- * 6 and 7 add a CALL to w3 when it is nonzero. Types 0 and 8 write nothing.
- *
- * @param vself  the defer manager
- * @param type  VU1 program type (state word 0 bits 6-9)
- * @param mode  0, 1 or 2 as above
- * @param w3  per-draw chain address (state word 3 bits 0-29)
- * @param pp  DMA chain cursor
+ * @param type  the program, a VifCodeState
+ * @param mode  kSetup_Program, kSetup_View or kSetup_Data
+ * @param w3    a chain with the draw's own data, for the characters
  */
-// PORT: 64-bit DMA/VIF/GIF words (ulong), 128-bit copies (cQuad128), addresses held in int.
 void cPS2DeferManager::writeVu1ProgramSetup(int type, int mode, unsigned int w3, ulong** pp)
 {
-    cPS2DeferManager* self = this;
-    sPkt_4CD0 pk(*pp);
-    sMtxRec_4CD0* mtxRec = &((sMtxRec_4CD0*)&self->mViewStates[0])[self->mActiveViewIndex];
+    ulong* packet = *pp;
+    tDeferViewState* view = &mViewStates[mActiveViewIndex];
     switch (type) {
-    case 0:
+    case kVifCode_None:
         break;
-    case 1:
+    case kVifCode_Patches:
         switch (mode) {
-        case 0:
-            pk.p[0] = DMA_CALL_4CD0(vu1_deferProgramChain1);
-            pk.p[1] = 0;
-            pk.p[2] = ((ulong)(int)vu1_deferProgram1Constants << 32) | 0x3000000C;
-            pk.p[3] = 0;
-            pk.p += 4;
-        case 1:
-            pk.p[0] = 0x10000007;
-            pk.p[1] = 0;
-            pk.p[2] = 0;
-            pk.p[3] = 0x6C06000000000000;
-            ((cQuad128*)pk.p)[2] = ((cQuad128*)mtxRec)[8];
-            ((cQuad128*)pk.p)[3] = ((cQuad128*)mtxRec)[9];
-            ((cQuad128*)pk.p)[4] = ((cQuad128*)mtxRec)[10];
-            ((cQuad128*)pk.p)[5] = ((cQuad128*)mtxRec)[11];
-            ((cQuad128*)pk.p)[6] = ((cQuad128*)mtxRec)[12];
-            ((cQuad128*)pk.p)[7] = ((cQuad128*)mtxRec)[13];
-            pk.p += 16;
+        case kSetup_Program:
+            packet[0] = DMA_CALL(vu1_deferProgramChain1);
+            packet[1] = 0;
+            packet[2] = DMA_REF(12, vu1_deferProgram1Constants);
+            packet[3] = 0;
+            packet += 4;
+            // and the view
+        case kSetup_View:
+            writeView(packet, view);
             break;
-        case 2:
+        case kSetup_Data:
             break;
         }
         break;
-    case 2:
+    case kVifCode_MixedPatches:
         switch (mode) {
-        case 0: {
-            float k[4];
-            int* ki = (int*)k;
-            pk.p[0] = DMA_CALL_4CD0(vu1_deferProgramChain2);
-            pk.p[1] = 0;
-            pk.p[2] = 0x1000000D;
-            pk.p[3] = 0;
-            pk.p[4] = 0;
-            pk.p[5] = 0x6C0B000000000000;
-            ((cQuad128*)pk.p)[3] = ((cQuad128*)mtxRec)[8];
-            ((cQuad128*)pk.p)[4] = ((cQuad128*)mtxRec)[9];
-            ((cQuad128*)pk.p)[5] = ((cQuad128*)mtxRec)[10];
-            ((cQuad128*)pk.p)[6] = ((cQuad128*)mtxRec)[11];
-            ((cQuad128*)pk.p)[7] = ((cQuad128*)mtxRec)[12];
-            ((cQuad128*)pk.p)[8] = ((cQuad128*)mtxRec)[13];
-            pk.p[18] = 0x0000008000000080;
-            pk.p[19] = 0x0000008000000080;
-            pk.p[20] = 0x302E400000008000;
-            pk.p[21] = 1042;
-            pk.p[22] = 0x312E400000008000;
-            pk.p[23] = 1042;
-            pk.p[0x18] = 0x302EC00000008000;
-            pk.p[25] = 1042;
-            pk.p[26] = 0x312EC00000008000;
-            pk.p[27] = 1042;
-            pk.p[0x1C] = 0;
-            pk.p[29] = 0x6C2A020000000000;
+        case kSetup_Program: {
+            float steps[4];
+            packet[0] = DMA_CALL(vu1_deferProgramChain2);
+            packet[1] = 0;
+            packet[2] = DMA_TAG(kDMATag_CNT, 13);
+            packet[3] = 0;
+            packet[4] = 0;
+            packet[5] = VIF_PAIR(0, VIF_UNPACK_QUADS(11, 0));
+            copyView(packet, 3, view);
+            packet[18] = 0x0000008000000080;    // grey, for the GS's RGBAQ
+            packet[19] = 0x0000008000000080;
+            packet[20] = GIF_TAG(0, 1, 1, 0x5C, kGIF_PACKED, 3);    // textured strips
+            packet[21] = 0x412;
+            packet[22] = GIF_TAG(0, 1, 1, 0x25C, kGIF_PACKED, 3);   // the same in the GS's second context
+            packet[23] = 0x412;
+            packet[24] = GIF_TAG(0, 1, 1, 0x5D, kGIF_PACKED, 3);    // textured fans
+            packet[25] = 0x412;
+            packet[26] = GIF_TAG(0, 1, 1, 0x25D, kGIF_PACKED, 3);
+            packet[27] = 0x412;
+            packet[28] = 0;
+            packet[29] = VIF_PAIR(0, VIF_UNPACK_QUADS(42, 0x200));
             cPS2BezierMan* bezierMan = (cPS2BezierMan*)cBezierMan_TheBezierMan;
-            pk.p[0x1E] = ((ulong)(int)bezierMan->mPatchCache.mBasis[0] << 32) | 0x30000012;
-            pk.p[0x1F] = 0;
-            ulong ref2 = ((ulong)(int)bezierMan->mPatchCache.mDBasis[0] << 32) | 0x30000012;
-            pk.p += 0x20;
-            pk.p[0] = ref2;
-            pk.p[1] = 0;
-            pk.p += 2;
-            pk.p[0] = 0x10000006;
-            pk.p[1] = 0;
-            k[0] = 1.0f / 3.0f;
-            k[1] = 0.2f;
-            k[2] = 1.0f / 7.0f;
-            k[3] = 0;
-            pk.p[2] = 0x0000021200000200;
-            pk.p[3] = 0;
-            pk.p[4] = (ulong)ki[0] | ((ulong)ki[0] << 32);
-            pk.p[5] = (ulong)ki[0] | ((ulong)ki[0] << 32);
-            pk.p[6] = 0x0000021600000204;
-            pk.p[7] = 0;
-            pk.p[8] = (ulong)ki[1] | ((ulong)ki[1] << 32);
-            pk.p[9] = (ulong)ki[1] | ((ulong)ki[1] << 32);
-            pk.p[10] = 0x0000021C0000020A;
-            pk.p[11] = 0;
-            pk.p[12] = (ulong)ki[2] | ((ulong)ki[2] << 32);
-            pk.p[13] = (ulong)ki[2] | ((ulong)ki[2] << 32);
-            pk.p += 14;
+            packet[30] = DMA_REF(18, bezierMan->mPatchCache.mBasis[0]);
+            packet[31] = 0;
+            packet += 32;
+            packet[0] = DMA_REF(18, bezierMan->mPatchCache.mDBasis[0]);
+            packet[1] = 0;
+            packet += 2;
+            packet[0] = DMA_TAG(kDMATag_CNT, 6);
+            packet[1] = 0;
+            // The parameter's step along a grid's side: 4, 6 and 8 points, each four times over.
+            steps[0] = 1.0f / 3.0f;
+            steps[1] = 1.0f / 5.0f;
+            steps[2] = 1.0f / 7.0f;
+            steps[3] = 0.0f;
+            const int* stepBits = (const int*)steps;
+            packet[2] = 0x0000021200000200;
+            packet[3] = 0;
+            packet[4] = (ulong)stepBits[0] | ((ulong)stepBits[0] << 32);
+            packet[5] = (ulong)stepBits[0] | ((ulong)stepBits[0] << 32);
+            packet[6] = 0x0000021600000204;
+            packet[7] = 0;
+            packet[8] = (ulong)stepBits[1] | ((ulong)stepBits[1] << 32);
+            packet[9] = (ulong)stepBits[1] | ((ulong)stepBits[1] << 32);
+            packet[10] = 0x0000021C0000020A;
+            packet[11] = 0;
+            packet[12] = (ulong)stepBits[2] | ((ulong)stepBits[2] << 32);
+            packet[13] = (ulong)stepBits[2] | ((ulong)stepBits[2] << 32);
+            packet += 14;
             break;
         }
-        case 1:
-            pk.p[0] = 0x10000007;
-            pk.p[1] = 0;
-            pk.p[2] = 0;
-            pk.p[3] = 0x6C06000000000000;
-            ((cQuad128*)pk.p)[2] = ((cQuad128*)mtxRec)[8];
-            ((cQuad128*)pk.p)[3] = ((cQuad128*)mtxRec)[9];
-            ((cQuad128*)pk.p)[4] = ((cQuad128*)mtxRec)[10];
-            ((cQuad128*)pk.p)[5] = ((cQuad128*)mtxRec)[11];
-            ((cQuad128*)pk.p)[6] = ((cQuad128*)mtxRec)[12];
-            ((cQuad128*)pk.p)[7] = ((cQuad128*)mtxRec)[13];
-            pk.p += 16;
+        case kSetup_View:
+            writeView(packet, view);
             break;
-        case 2:
+        case kSetup_Data:
             break;
         }
         break;
-    case 3:
+    case kVifCode_Models:
         switch (mode) {
-        case 0:
-            pk.p[0] = DMA_CALL_4CD0(vu1_deferProgramChain3);
-            pk.p[1] = 0;
-            pk.p[2] = 0x10000008;
-            pk.p[3] = 0;
-            pk.p[4] = 0;
-            pk.p[5] = 0x6C07000000000000;
-            ((cQuad128*)pk.p)[3] = ((cQuad128*)mtxRec)[8];
-            ((cQuad128*)pk.p)[4] = ((cQuad128*)mtxRec)[9];
-            ((cQuad128*)pk.p)[5] = ((cQuad128*)mtxRec)[10];
-            ((cQuad128*)pk.p)[6] = ((cQuad128*)mtxRec)[11];
-            ((cQuad128*)pk.p)[7] = ((cQuad128*)mtxRec)[12];
-            ((cQuad128*)pk.p)[8] = ((cQuad128*)mtxRec)[13];
-            pk.p[18] = 0x000002C20000010C;
-            pk.p[19] = 0;
-            pk.p += 0x14;
-            pk.p[0] = ((ulong)(int)vu1_deferProgram3Constants << 32) | 0x30000007;
-            pk.p[1] = 0;
-            pk.p += 2;
+        case kSetup_Program:
+            packet[0] = DMA_CALL(vu1_deferProgramChain3);
+            packet[1] = 0;
+            packet[2] = DMA_TAG(kDMATag_CNT, 8);
+            packet[3] = 0;
+            packet[4] = 0;
+            packet[5] = VIF_PAIR(0, VIF_UNPACK_QUADS(7, 0));
+            copyView(packet, 3, view);
+            packet[18] = 0x000002C20000010C;
+            packet[19] = 0;
+            packet += 20;
+            packet[0] = DMA_REF(7, vu1_deferProgram3Constants);
+            packet[1] = 0;
+            packet += 2;
             break;
-        case 1:
-            pk.p[0] = 0x10000007;
-            pk.p[1] = 0;
-            pk.p[2] = 0;
-            pk.p[3] = 0x6C06000000000000;
-            ((cQuad128*)pk.p)[2] = ((cQuad128*)mtxRec)[8];
-            ((cQuad128*)pk.p)[3] = ((cQuad128*)mtxRec)[9];
-            ((cQuad128*)pk.p)[4] = ((cQuad128*)mtxRec)[10];
-            ((cQuad128*)pk.p)[5] = ((cQuad128*)mtxRec)[11];
-            ((cQuad128*)pk.p)[6] = ((cQuad128*)mtxRec)[12];
-            ((cQuad128*)pk.p)[7] = ((cQuad128*)mtxRec)[13];
-            pk.p += 16;
+        case kSetup_View:
+            writeView(packet, view);
             break;
-        case 2:
+        case kSetup_Data:
             break;
         }
         break;
-    case 4:
+    case kVifCode_Particles:
+        // Retail oddity: the program starts with the guard band's matrices, a new view gives it the screen's.
         switch (mode) {
-        case 0: {
-            pk.p[0] = DMA_CALL_4CD0(vu1_deferProgramChain4);
-            pk.p[1] = 0;
-            pk.p[2] = 0x10000008;
-            pk.p[3] = 0;
-            pk.p[4] = 0;
-            pk.p[5] = 0x6C07000000000000;
-            pk.p += 6;
-            putQw_4CD0(pk.p, mtxRec->worldView, 4);
-            t4Vector scaleVec = mtxRec->guardScale;
-            scaleVec.z *= 0.0625f;
-            putQw_4CD0(pk.p, &scaleVec, 1);
-            t4Vector offsetVec = mtxRec->guardOffset;
-            offsetVec.z *= 0.0625f;
-            putQw_4CD0(pk.p, &offsetVec, 1);
-            t4Vector projScale;
-            projScale.x = mtxRec->view[0];
-            projScale.y = mtxRec->view[5];
-            projScale.z = 0;
-            projScale.w = 0;
-            putQw_4CD0(pk.p, &projScale, 1);
+        case kSetup_Program: {
+            packet[0] = DMA_CALL(vu1_deferProgramChain4);
+            packet[1] = 0;
+            packet[2] = DMA_TAG(kDMATag_CNT, 8);
+            packet[3] = 0;
+            packet[4] = 0;
+            packet[5] = VIF_PAIR(0, VIF_UNPACK_QUADS(7, 0));
+            packet += 6;
+            copyQuads(packet, &view->mWorldView, 4);
+            t4Vector scale = view->mGuardScale;
+            scale.z *= 1.0f / 16.0f;
+            copyQuads(packet, &scale, 1);
+            t4Vector offset = view->mGuardOffset;
+            offset.z *= 1.0f / 16.0f;
+            copyQuads(packet, &offset, 1);
+            t4Vector spriteScale;
+            spriteScale.x = view->mView.row[0].x;
+            spriteScale.y = view->mView.row[1].y;
+            spriteScale.z = 0.0f;
+            spriteScale.w = 0.0f;
+            copyQuads(packet, &spriteScale, 1);
             break;
         }
-        case 1: {
-            pk.p[0] = 0x10000008;
-            pk.p[1] = 0;
-            pk.p[2] = 0;
-            pk.p[3] = 0x6C07000000000000;
-            pk.p += 4;
-            putQw_4CD0(pk.p, mtxRec->worldClip, 4);
-            t4Vector scaleVec = mtxRec->screenScale;
-            scaleVec.z *= 0.0625f;
-            putQw_4CD0(pk.p, &scaleVec, 1);
-            t4Vector offsetVec = mtxRec->screenOffset;
-            offsetVec.z *= 0.0625f;
-            putQw_4CD0(pk.p, &offsetVec, 1);
-            t4Vector projScale;
-            projScale.x = mtxRec->viewProj[0];
-            projScale.y = mtxRec->viewProj[5];
-            projScale.z = 0;
-            projScale.w = 0;
-            putQw_4CD0(pk.p, &projScale, 1);
+        case kSetup_View: {
+            packet[0] = DMA_TAG(kDMATag_CNT, 8);
+            packet[1] = 0;
+            packet[2] = 0;
+            packet[3] = VIF_PAIR(0, VIF_UNPACK_QUADS(7, 0));
+            packet += 4;
+            copyQuads(packet, &view->mWorldClip, 4);
+            t4Vector scale = view->mScreenScale;
+            scale.z *= 1.0f / 16.0f;
+            copyQuads(packet, &scale, 1);
+            t4Vector offset = view->mScreenOffset;
+            offset.z *= 1.0f / 16.0f;
+            copyQuads(packet, &offset, 1);
+            t4Vector spriteScale;
+            spriteScale.x = view->mViewProj.row[0].x;
+            spriteScale.y = view->mViewProj.row[1].y;
+            spriteScale.z = 0.0f;
+            spriteScale.w = 0.0f;
+            copyQuads(packet, &spriteScale, 1);
             break;
         }
-        case 2:
+        case kSetup_Data:
             break;
         }
         break;
-    case 5:
+    case kVifCode_Snow:
         switch (mode) {
-        case 0: {
-            pk.p[0] = DMA_CALL_4CD0(vu1_deferProgramChain5);
-            pk.p[1] = 0;
-            pk.p[2] = 0x10000004;
-            pk.p[3] = 0;
-            pk.p[4] = 0;
-            pk.p[5] = 0x6C03000000000000;
-            pk.p += 6;
-            t4Vector scaleVec = mtxRec->screenScale;
-            scaleVec.z *= 0.0625f;
-            putQw_4CD0(pk.p, &scaleVec, 1);
-            t4Vector offsetVec = mtxRec->screenOffset;
-            offsetVec.z *= 0.0625f;
-            putQw_4CD0(pk.p, &offsetVec, 1);
-            t4Vector projScale;
-            projScale.x = mtxRec->viewProj[0];
-            projScale.y = mtxRec->viewProj[5];
-            projScale.z = 0;
-            projScale.w = 0;
-            putQw_4CD0(pk.p, &projScale, 1);
+        case kSetup_Program: {
+            packet[0] = DMA_CALL(vu1_deferProgramChain5);
+            packet[1] = 0;
+            packet[2] = DMA_TAG(kDMATag_CNT, 4);
+            packet[3] = 0;
+            packet[4] = 0;
+            packet[5] = VIF_PAIR(0, VIF_UNPACK_QUADS(3, 0));
+            packet += 6;
+            t4Vector scale = view->mScreenScale;
+            scale.z *= 1.0f / 16.0f;
+            copyQuads(packet, &scale, 1);
+            t4Vector offset = view->mScreenOffset;
+            offset.z *= 1.0f / 16.0f;
+            copyQuads(packet, &offset, 1);
+            t4Vector spriteScale;
+            spriteScale.x = view->mViewProj.row[0].x;
+            spriteScale.y = view->mViewProj.row[1].y;
+            spriteScale.z = 0.0f;
+            spriteScale.w = 0.0f;
+            copyQuads(packet, &spriteScale, 1);
             break;
         }
-        case 1: {
-            pk.p[0] = 0x10000004;
-            pk.p[1] = 0;
-            pk.p[2] = 0;
-            pk.p[3] = 0x6C03000000000000;
-            pk.p += 4;
-            t4Vector scaleVec = mtxRec->screenScale;
-            scaleVec.z *= 0.0625f;
-            putQw_4CD0(pk.p, &scaleVec, 1);
-            t4Vector offsetVec = mtxRec->screenOffset;
-            offsetVec.z *= 0.0625f;
-            putQw_4CD0(pk.p, &offsetVec, 1);
-            t4Vector projScale;
-            projScale.x = mtxRec->viewProj[0];
-            projScale.y = mtxRec->viewProj[5];
-            projScale.z = 0;
-            projScale.w = 0;
-            putQw_4CD0(pk.p, &projScale, 1);
+        case kSetup_View: {
+            packet[0] = DMA_TAG(kDMATag_CNT, 4);
+            packet[1] = 0;
+            packet[2] = 0;
+            packet[3] = VIF_PAIR(0, VIF_UNPACK_QUADS(3, 0));
+            packet += 4;
+            t4Vector scale = view->mScreenScale;
+            scale.z *= 1.0f / 16.0f;
+            copyQuads(packet, &scale, 1);
+            t4Vector offset = view->mScreenOffset;
+            offset.z *= 1.0f / 16.0f;
+            copyQuads(packet, &offset, 1);
+            t4Vector spriteScale;
+            spriteScale.x = view->mViewProj.row[0].x;
+            spriteScale.y = view->mViewProj.row[1].y;
+            spriteScale.z = 0.0f;
+            spriteScale.w = 0.0f;
+            copyQuads(packet, &spriteScale, 1);
             break;
         }
-        case 2:
+        case kSetup_Data:
             break;
         }
         break;
-    case 6:
+    case kVifCode_Characters:
         if (cPS2DeferManager_writeVu1ProgramSetup_initFlag == 0) {
-            D_004FFB80_4CD0.set(0.5f, 0, 0, 0.5f, 0, -0.5f, 0, 0.5f, 0, 0, 0, 1.0f, 0, 0, 0, 1.0f);
+            setMatrix(cPS2DeferManager_writeVu1ProgramSetup_texBiasMatrix, 0.5f, 0.0f, 0.0f, 0.5f, 0.0f, -0.5f, 0.0f,
+                      0.5f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f);
             cPS2DeferManager_writeVu1ProgramSetup_initFlag = 1;
         }
         switch (mode) {
-        case 0: {
-            pk.p[0] = DMA_CALL_4CD0(vu1_deferProgramChain6);
-            pk.p[1] = 0;
-            pk.p[2] = 0x10000007;
-            pk.p[3] = 0;
-            pk.p[4] = 0;
-            pk.p[5] = 0x6C06000000000000;
-            ((cQuad128*)pk.p)[3] = ((cQuad128*)mtxRec)[8];
-            ((cQuad128*)pk.p)[4] = ((cQuad128*)mtxRec)[9];
-            ((cQuad128*)pk.p)[5] = ((cQuad128*)mtxRec)[10];
-            ((cQuad128*)pk.p)[6] = ((cQuad128*)mtxRec)[11];
-            ((cQuad128*)pk.p)[7] = ((cQuad128*)mtxRec)[12];
-            ((cQuad128*)pk.p)[8] = ((cQuad128*)mtxRec)[13];
-            pk.p[18] = 0x10000005;
-            pk.p[19] = 0;
-            pk.p[20] = 0;
-            pk.p[21] = 0x6C04039200000000;
-            pk.p[22] = 0x312E400000008000;
-            pk.p[23] = 1042;
-            sMtx_4CD0 biasedWorld = mtxRec->world;
-            biasedWorld = D_004FFB80_4CD0 * biasedWorld;
-            ((cQuad128*)pk.p)[0xC] = *(cQuad128*)&biasedWorld.m[0];
-            ((cQuad128*)pk.p)[13] = *(cQuad128*)&biasedWorld.m[4];
-            ((cQuad128*)pk.p)[0xE] = *(cQuad128*)&biasedWorld.m[8];
-            pk.p += 0x1E;
+        case kSetup_Program: {
+            packet[0] = DMA_CALL(vu1_deferProgramChain6);
+            packet[1] = 0;
+            packet[2] = DMA_TAG(kDMATag_CNT, 7);
+            packet[3] = 0;
+            packet[4] = 0;
+            packet[5] = VIF_PAIR(0, VIF_UNPACK_QUADS(6, 0));
+            copyView(packet, 3, view);
+            packet[18] = DMA_TAG(kDMATag_CNT, 5);
+            packet[19] = 0;
+            packet[20] = 0;
+            packet[21] = VIF_PAIR(0, VIF_UNPACK_QUADS(4, 0x392));
+            packet[22] = GIF_TAG(0, 1, 1, 0x25C, kGIF_PACKED, 3);
+            packet[23] = 0x412;
+            tRenderMatrix textureMatrix = view->mWorld;
+            textureMatrix = cPS2DeferManager_writeVu1ProgramSetup_texBiasMatrix * textureMatrix;
+            ((quadword*)packet)[12] = *(const quadword*)&textureMatrix.row[0];
+            ((quadword*)packet)[13] = *(const quadword*)&textureMatrix.row[1];
+            ((quadword*)packet)[14] = *(const quadword*)&textureMatrix.row[2];
+            packet += 30;
             if (w3 != 0) {
-                pk.p[0] = DMA_CALL_4CD0(w3);
-                pk.p[1] = 0;
-                pk.p += 2;
+                writeCall(packet, w3);
             }
             break;
         }
-        case 1: {
-            pk.p[0] = 0x10000007;
-            pk.p[1] = 0;
-            pk.p[2] = 0;
-            pk.p[3] = 0x6C06000000000000;
-            ((cQuad128*)pk.p)[2] = ((cQuad128*)mtxRec)[8];
-            ((cQuad128*)pk.p)[3] = ((cQuad128*)mtxRec)[9];
-            ((cQuad128*)pk.p)[4] = ((cQuad128*)mtxRec)[10];
-            ((cQuad128*)pk.p)[5] = ((cQuad128*)mtxRec)[11];
-            ((cQuad128*)pk.p)[6] = ((cQuad128*)mtxRec)[12];
-            ((cQuad128*)pk.p)[7] = ((cQuad128*)mtxRec)[13];
-            pk.p[0x10] = 0x10000005;
-            pk.p[17] = 0;
-            pk.p[18] = 0;
-            pk.p[19] = 0x6C04039200000000;
-            pk.p[20] = 0x312E400000008000;
-            pk.p[21] = 1042;
-            sMtx_4CD0 biasedWorld = mtxRec->world;
-            biasedWorld = D_004FFB80_4CD0 * biasedWorld;
-            ((cQuad128*)pk.p)[11] = *(cQuad128*)&biasedWorld.m[0];
-            ((cQuad128*)pk.p)[0xC] = *(cQuad128*)&biasedWorld.m[4];
-            ((cQuad128*)pk.p)[13] = *(cQuad128*)&biasedWorld.m[8];
-            pk.p += 0x1C;
+        case kSetup_View: {
+            packet[0] = DMA_TAG(kDMATag_CNT, 7);
+            packet[1] = 0;
+            packet[2] = 0;
+            packet[3] = VIF_PAIR(0, VIF_UNPACK_QUADS(6, 0));
+            copyView(packet, 2, view);
+            packet[16] = DMA_TAG(kDMATag_CNT, 5);
+            packet[17] = 0;
+            packet[18] = 0;
+            packet[19] = VIF_PAIR(0, VIF_UNPACK_QUADS(4, 0x392));
+            packet[20] = GIF_TAG(0, 1, 1, 0x25C, kGIF_PACKED, 3);
+            packet[21] = 0x412;
+            tRenderMatrix textureMatrix = view->mWorld;
+            textureMatrix = cPS2DeferManager_writeVu1ProgramSetup_texBiasMatrix * textureMatrix;
+            ((quadword*)packet)[11] = *(const quadword*)&textureMatrix.row[0];
+            ((quadword*)packet)[12] = *(const quadword*)&textureMatrix.row[1];
+            ((quadword*)packet)[13] = *(const quadword*)&textureMatrix.row[2];
+            packet += 28;
             if (w3 != 0) {
-                pk.p[0] = DMA_CALL_4CD0(w3);
-                pk.p[1] = 0;
-                pk.p += 2;
+                writeCall(packet, w3);
             }
             break;
         }
-        case 2:
+        case kSetup_Data:
             if (w3 != 0) {
-                pk.p[0] = DMA_CALL_4CD0(w3);
-                pk.p[1] = 0;
-                pk.p += 2;
+                writeCall(packet, w3);
             }
             break;
         }
         break;
-    case 7:
+    case kVifCode_CharacterShadows:
         switch (mode) {
-        case 0:
-            pk.p[0] = DMA_CALL_4CD0(vu1_deferProgramChain6);
-            pk.p[1] = 0;
-            pk.p += 2;
+        case kSetup_Program:
+            writeCall(packet, (unsigned int)vu1_deferProgramChain6);
             if (w3 != 0) {
-                pk.p[0] = DMA_CALL_4CD0(w3);
-                pk.p[1] = 0;
-                pk.p += 2;
+                writeCall(packet, w3);
             }
             break;
-        case 1:
+        case kSetup_View:
             if (w3 != 0) {
-                pk.p[0] = DMA_CALL_4CD0(w3);
-                pk.p[1] = 0;
-                pk.p += 2;
+                writeCall(packet, w3);
             }
             break;
-        case 2:
+        case kSetup_Data:
             if (w3 != 0) {
-                pk.p[0] = DMA_CALL_4CD0(w3);
-                pk.p[1] = 0;
-                pk.p += 2;
+                writeCall(packet, w3);
             }
             break;
         }
@@ -1495,6 +967,6 @@ void cPS2DeferManager::writeVu1ProgramSetup(int type, int mode, unsigned int w3,
     case 8:
         break;
     }
-    *pp = pk.p;
+    *pp = packet;
 }
 #endif

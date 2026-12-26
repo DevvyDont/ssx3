@@ -29,32 +29,6 @@ struct sBsVec4 {
 };
 
 
-struct sBsIds {
-    short id[2];
-    sBsIds()
-    {
-        for (unsigned int i = 0; i < 2; i++) {
-            id[i] = -1;
-        }
-    }
-};
-
-struct sBsSlot {
-    char data[0x10];
-    sBsIds ids;
-    sBsSlot() { memset(data, 0, 0x10); }
-    void* operator new(unsigned int, void* p) { return p; }
-};
-
-struct sBsElem {
-    float v[4];
-    sBsElem() {}
-    void* operator new[](unsigned int, void* p) { return p; }
-};
-
-
-
-
 /**
  * Constructs a rider's board spark effect: a particle emitter for grit, a glow and three spark points.
  *
@@ -65,11 +39,8 @@ struct sBsElem {
  * settings to the emitter, then resets the render states (cBoardSparkFX::reset).
  */
 cBoardSparkFX::cBoardSparkFX()
+    : mSetupEmitters(1)
 {
-    new ((char*)this + 0x2C) sBsElem[3];
-    mSetupEmitters = 1;
-    new (&(*(sBsSlot*)&mSparkDrawState)) sBsSlot;
-    new (&(*(sBsSlot*)&mSparkFlashDrawState)) sBsSlot;
     float zeroF = 0.0f;
     mEmitter = new ("mEmitter", 0, 0) cDynamicColourEmitter;
     mEmitterData = (tParticleData*)cMemMan_alloc(216, "mEmitterData", 0, 0);
@@ -621,9 +592,9 @@ void cBoardSparkFX::render()
         t2Vector* uv0 = &cBoardSparkFX_render_uv0;
         t2Vector* uv1 = &cBoardSparkFX_render_uv1;
         for (int i = 0; i < 3; i++) {
-            t2Vector size(((float*)(((char*)this) + 0x60))[i], ((float*)(((char*)this) + 0x60))[i]);
+            t2Vector size(mFlashSize[i], mFlashSize[i]);
             cPS2GraphicsMan* ctx = cGraphicsMan_TheGraphicsMan;
-            ctx->DrawSprite(*(const t4Vector*)(((char*)this) + 0x30 + i * 0x10), size, *uv0, *uv1,
+            ctx->DrawSprite(mFlashPos[i], size, *uv0, *uv1,
                     *(const tARGB*)&D_004D57A0);
         }
         pop_B478(GrMan);

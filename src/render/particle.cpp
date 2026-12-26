@@ -857,18 +857,12 @@ INCLUDE_ASM("render/particle", __25cBaseClass_DynamicEmitter);
 /**
  * Constructs the dynamic particle emitter base: no flip textures, cBaseClass_DynamicEmitter_vtbl, the embedded
  * tParticleEmitter at +0x20 (its constructor), m_initialized 0, m_enabled 1, m_numSubEmitters -1, m_subEmitterId 0,
- * no position or velocity buffers, m_enabledCount 0, and a draw state whose two texture ids (m_textureState, +0x10)
- * are -1 and whose 16 flag bytes are zeroed (memset): retail's inlined sTextureState and sDrawState constructors.
+ * no position or velocity buffers, m_enabledCount 0.
  */
 cBaseClass_DynamicEmitter::cBaseClass_DynamicEmitter()
     : mNumFlipTextures(0), mCurrentFlipTexture(0.0f), mFlipTextureRate(0.0f), m_initialized(0), m_enabled(1),
       m_numSubEmitters(-1), m_subEmitterId(0), m_positions(0), m_velocities(0), m_enabledCount(0)
 {
-    unsigned int* stateBits = mDrawState.m_bitGroups;
-    for (unsigned int i = 0; i < 2; i++) {
-        mDrawState.m_textureState.m_texid[i] = sTextureState::kNoTexture;
-    }
-    memset(stateBits, 0, sizeof(mDrawState.m_bitGroups));
 }
 #endif
 

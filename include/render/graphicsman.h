@@ -19,6 +19,9 @@
 #include "vtable.h"
 #include "bx/memman.h"
 
+// (Not all of libc.h: its strchr contradicts the host's own headers.)
+extern "C" void* memset(void* dst, int value, unsigned int size);
+
 // One weighted matrix of a blended (skinning) matrix (On Tour struct tMdfBlendedMatrixComponent, 0x4).
 // [U] cPS2GraphicsMan::ResolveCharModel rebases m_iMatrixId by the part's bone offset (w[j*4+2] += tbl[w[j*4+3]]);
 // cPS2GraphicsMan::GenerateBlendedMatrices reads the weight (lh +0) and the matrix id (lbu +2) (its view sBlendLink_6BD0);
@@ -46,7 +49,14 @@ struct tMdfBlendedMatrix {
 struct sTextureState {
     // No texture (name ours): [R] the ctor fills m_texid with it; [U] InitVertex scales colours for an untextured draw.
     enum { kNoTexture = -1 };
-    short m_texid[2];               // 0x0 [O]; [R] ctor fills -1; [X] texture ids for context 1/2
+    short m_texid[2];               // 0x0 [O]; one a GS context
+
+    sTextureState()
+    {
+        for (unsigned int i = 0; i < 2; i++) {
+            m_texid[i] = kNoTexture;
+        }
+    }
 };
 
 // The draw state's fields, set through cGraphicsMan's accessors below. [O] On Tour's enums eGMDrawLayer, eGMBlendMode,
@@ -81,6 +91,19 @@ enum eGMClampMode {
     GM_CLAMP_WRAPU_WRAPV = 0, GM_CLAMP_WRAPU_CLAMPV = 1, GM_CLAMP_CLAMPU_WRAPV = 2, GM_CLAMP_CLAMPU_CLAMPV = 3
 };
 
+// The VU1 program that draws, so the layout of the packets it reads (the type is EA's, the values' names ours, after
+// what draws with them). A draw without one sends its triangles to the GS itself.
+enum VifCodeState {
+    kVifCode_None = 0,
+    kVifCode_Patches = 1,               // terrain
+    kVifCode_MixedPatches = 2,          // terrain between two levels of detail
+    kVifCode_Models = 3,                // and strips, splines, trails
+    kVifCode_Particles = 4,
+    kVifCode_Snow = 5,
+    kVifCode_Characters = 6,
+    kVifCode_CharacterShadows = 7
+};
+
 // [O][P] sDrawState, 0x14 bytes (the preview's SetDrawState copies 16 + 4 bytes). The first 16 bytes are On Tour's
 // anonymous union of packed GS/VU1 state bits (decoded in [X] "RenderState"); the cGraphicsMan_Set* accessors
 // mask them in place.
@@ -93,6 +116,8 @@ struct sDrawState {
                                     //      [Renamed from unk_00 by lstruct group L2.]
     sTextureState m_textureState;   // 0x10 [O]
 
+    sDrawState() { memset(m_bitGroups, 0, sizeof(m_bitGroups)); }
+    void reset() { *this = s_defaultDrawState; }
 
     short& texId(unsigned int contextid) { return m_textureState.m_texid[contextid]; }
     // Puts a value into a field of word @p id: @p mask is the field's, before the shift.
@@ -111,6 +136,32 @@ struct sDrawState {
     void depthMask(int arg) { setField(1, 22, 1, arg); }
     void drawLayer(eGMDrawLayer arg) { setField(2, 5, 0x1F, arg); }
     void alphaSortKey(int arg) { setField(2, 10, 0x7FFFF, arg); }
+    void viewPort(int arg) { setField(2, 0, 0x1F, arg); }
+    void vifCodeState(VifCodeState arg) { setField(0, 6, 0xF, arg); }
+    void fixAlpha(int arg, unsigned int contextid) { setField(0, contextid * 8 + 12, 0xFF, arg & 0xFF); }
+    void dmaDataPtr(unsigned int arg) { setField(3, 0, 0x3FFFFFFF, arg); }
+
+    // The fields' values.
+    unsigned int getField(int id, int shift, unsigned int mask) const
+    {
+        return (m_bitGroups[id] & (mask << shift)) >> shift;
+    }
+
+    unsigned int clampMode(unsigned int contextid) const { return getField(0, contextid * 2 + 2, 3); }
+    unsigned int blendMode(unsigned int contextid) const { return getField(1, contextid * 5 + 2, 0x1F); }
+    unsigned int fixAlpha(unsigned int contextid) const { return (m_bitGroups[0] >> (contextid * 8 + 12)) & 0xFF; }
+    unsigned int alphaTestRef() const { return getField(1, 12, 0xFF); }
+    unsigned int alphaTestMode() const { return getField(1, 20, 3); }
+    unsigned int depthTestMode() const { return getField(1, 23, 3); }
+    unsigned int depthMask() const { return getField(1, 22, 1); }
+    unsigned int alphaSort() const { return m_bitGroups[1] & 3; }
+    unsigned int drawLayer() const { return getField(2, 5, 0x1F); }
+    unsigned int alphaSortKey() const { return getField(2, 10, 0x7FFFF); }
+    unsigned int viewPort() const { return m_bitGroups[2] & 0x1F; }
+    unsigned int vifCodeState() const { return getField(0, 6, 0xF); }
+    unsigned int dmaDataPtr() const { return getField(3, 0, 0x3FFFFFFF); }
+
+    unsigned int makeSortKey(int texKey) const;
 
     static sDrawState s_defaultDrawState __asm__("sDrawState_s_defaultDrawState");
 };
@@ -285,7 +336,7 @@ public:
     virtual void SetViewportPerspective(float fov, float minz, float maxz) = 0;                          // slot 25: [R] cPS2GraphicsMan::SetViewportPerspective
     virtual void SetViewportOrthographic(float x, float y, float w, float h, float minz, float maxz, int adjustforsafezone, int scaleForFE) = 0; // slot 26: [R] cPS2GraphicsMan::SetViewportOrthographic (reads the six floats only); every retail caller passes six floats and two ints ((0, 0, 640, 480, 0, 1) for the full screen); [O] On Tour's signature (the two bools)
     virtual void SetViewportZBias(float worldBias, const t4Vector& wpos) = 0;                            // slot 27: [O] reference parameters as On Tour; [R] cPS2GraphicsMan::SetViewportZBias
-    virtual tRect GetViewportWindow() = 0;                                                               // slot 28: [R] cPS2GraphicsMan_GetViewportWindow; returns tRect by value (retail passes a result pointer first)
+    virtual tRect GetViewportWindow() = 0;                                                               // slot 28: [R] cPS2GraphicsMan::GetViewportWindow; returns tRect by value (retail passes a result pointer first)
     virtual float GetViewportFOV() = 0;                                                                  // slot 29: [R] cPS2GraphicsMan::GetViewportFOV
     virtual void GetViewportPerspective(float& fov, float& minz, float& maxz) = 0;                       // slot 30: [O] reference parameters as On Tour; [R] cPS2GraphicsMan::GetViewportPerspective
     virtual void PushView() = 0;                                                                         // slot 31: [R] cPS2GraphicsMan::PushView
@@ -315,7 +366,7 @@ public:
     virtual void ShadowClearLockTexture(int texid, const tARGB& clearCol) = 0;                           // slot 55: [O] reference parameters as On Tour; [R] cPS2GraphicsMan::ShadowClearLockTexture
     virtual int GetTextureWidth(int texid) = 0;                                                          // slot 56: [R] cPS2GraphicsMan::GetTextureWidth
     virtual int GetTextureHeight(int texid) = 0;                                                         // slot 57: [R] cPS2GraphicsMan::GetTextureHeight
-    // slot 58: [R] cPS2GraphicsMan_GetTexel; [O] tARGB GetTexel(unsigned int, float, float, eGMFilterMode)
+    // slot 58: [R] cPS2GraphicsMan::GetTexel; [O] tARGB GetTexel(unsigned int, float, float, eGMFilterMode)
     virtual tARGB GetTexel(unsigned int textureId, float u, float v, int filter) __asm__("cGraphicsMan_GetTexel");
     // slot 59: [O] reference parameters as On Tour; [R] cPS2GraphicsMan::CreateScreenGrabTexture
     virtual void CreateScreenGrabTexture(tScreenGrabHandle& screenGrabHandle, unsigned int width, unsigned int height);
@@ -354,8 +405,8 @@ public:
     virtual void RenderSpline(const t4Matrix& BezMat, const tARGB& col, int NumPoints);
     virtual cGridMesh* CreateGridMesh(int width, int height, int memtype) = 0;                           // slot 76: [R] cPS2GraphicsMan::CreateGridMesh
     virtual void DeleteGridMesh(cGridMesh* pData);  // slot 77: [R] cGraphicsMan::DeleteGridMesh; parameters [O]
-    virtual void DrawSprite(const t4Vector& pos, const t2Vector& halfSize, const t2Vector& uv0, const t2Vector& uv1, const tARGB& colour) = 0; // slot 78: [O] reference parameters as On Tour; [R] cPS2GraphicsMan_DrawSprite
-    virtual void DrawRotatedSprite(const t4Vector& pos, const t2Vector& halfSize, const t2Vector& uv0, const t2Vector& uv1, const tARGB& colour, float rotationRads, int numPass) = 0; // slot 79: [O] reference parameters as On Tour; [R] cPS2GraphicsMan_DrawRotatedSprite
+    virtual void DrawSprite(const t4Vector& pos, const t2Vector& halfSize, const t2Vector& uv0, const t2Vector& uv1, const tARGB& colour) = 0; // slot 78: [O] reference parameters as On Tour; [R] cPS2GraphicsMan::DrawSprite
+    virtual void DrawRotatedSprite(const t4Vector& pos, const t2Vector& halfSize, const t2Vector& uv0, const t2Vector& uv1, const tARGB& colour, float rotationRads, int numPass) = 0; // slot 79: [O] reference parameters as On Tour; [R] cPS2GraphicsMan::DrawRotatedSprite
     virtual void DrawString3D(cFont& font, float x, float y, const char* str, float xscale, float yscale, float iwidth, float iheight, const tARGB& colour, float depth) = 0; // slot 80: [O] reference parameters as On Tour; [R] cPS2GraphicsMan::DrawString3D
     virtual void DrawString3D1(cFont& font, float x, float y, const unsigned short* str, float xscale, float yscale, float iwidth, float iheight, const tARGB& colour, float depth) = 0; // slot 81: [O] reference parameters as On Tour; [R] cPS2GraphicsMan::DrawString3D1
     virtual void RenderParticleEmitter(const tParticleEmitter& emitter) = 0;                             // slot 82: [O] reference parameters as On Tour; [R] cPS2GraphicsMan::RenderParticleEmitter
@@ -374,7 +425,7 @@ public:
     virtual void RenderBoardWake(tBoardWakeVertex** verts, int numSegmentsWide, int startIndex, int numIndices,
             int stripLength, float alphaMultiplier, float alphaDelta); // slot 90: [R] cPS2GraphicsMan::RenderBoardWake
     virtual int GetOutCode(const t4Vector& point) = 0;                                                   // slot 91: [O] reference parameters as On Tour; [R] cPS2GraphicsMan::GetOutCode
-    virtual t4Vector GetScreenCoord(const t4Vector& point) = 0;                                          // slot 92: [O] reference parameters as On Tour; [R] cPS2GraphicsMan_GetScreenCoord; returns t4Vector by value
+    virtual t4Vector GetScreenCoord(const t4Vector& point) = 0;                                          // slot 92: [O] reference parameters as On Tour; [R] cPS2GraphicsMan::GetScreenCoord; returns t4Vector by value
     // slot 93: [O] reference parameters as On Tour; [R] cPS2GraphicsMan::ClipBoundBox
     virtual int ClipBoundBox(const t4vect& iMinp, const t4vect& iMaxp, const t4Matrix& iMat) = 0;
     // slot 94: [O] reference parameters as On Tour; [R] cGraphicsMan::DeformMeshMatrix
@@ -544,6 +595,12 @@ inline void cGraphicsMan::PushDrawState()
 inline void cGraphicsMan::PopDrawState() { m_pCurrentDrawState--; }
 inline void cGraphicsMan::SetDefaultDrawState() { *m_pCurrentDrawState = sDrawState::s_defaultDrawState; }
 inline void cGraphicsMan::SetDrawLayer(eGMDrawLayer layer) { m_pCurrentDrawState->drawLayer(layer); }
+inline void cGraphicsMan::SetAlphaSort(eGMAlphaSort alphaSort, unsigned int sortKey)
+{
+    m_pCurrentDrawState->alphaSort(alphaSort);
+    m_pCurrentDrawState->alphaSortKey(sortKey);
+}
+inline void cGraphicsMan::SetDmaDataPtr(int value) { m_pCurrentDrawState->dmaDataPtr(value); }
 inline void cGraphicsMan::SetDepthMask(int enable) { m_pCurrentDrawState->depthMask(enable); }
 inline void cGraphicsMan::SetBlendMode(eGMBlendMode mode, unsigned int context)
 {
@@ -590,7 +647,6 @@ CHECK_SIZE(BoardTrailInfoT, 0x14);
 extern void* cGraphicsMan_vtbl[];
 
 extern "C" bool areBlendedMatricesEqual(void* ap, void* bp, int tol0, int tol1, int tol2);
-extern "C" unsigned int sDrawState_makeSortKey(unsigned int* self, int key);
 extern "C" void* cGraphicsMan_cGraphicsMan(cGraphicsMan* self);
 extern "C" void* cGraphicsMan_construct();
 

@@ -1,45 +1,39 @@
 #ifndef RENDER_BXPS2DEFERMAN_H
 #define RENDER_BXPS2DEFERMAN_H
 
-// cPS2DeferManager: the PS2 renderer's deferred draw list. Model / particle / font code submits DMA packets tagged
-// with a draw state (sDrawState), a texture key and a view (matrix record); at the end of the frame the manager
-// interns the states, groups the packets into buckets per (state, texture, view), radix-sorts the buckets by a
-// state-derived key and chains their packets into one DMA list. One instance: cPS2GraphicsMan::mpDeferMan
-// (render/ps2graphicsman.h, 0x18F0; [P] GetDeferMan__C15cPS2GraphicsMan). EA's source: d:/ssx/code/source/render/
-// bxps2deferman.h / .cpp ([P] preview assert strings and the out-of-line inlines __16cPS2DeferManager,
-// Find__16cPS2DeferManagerRC10sDrawStateUc, Find__16cPS2DeferManagerPC14cDrawStateListG7cTexKeyUci).
-//
-// Size 0x6B100: [R] cPS2GraphicsMan_Init allocates it with cMemMan_alloc(0x6B100, "DEFER MAN") and calls
-// cPS2DeferManager::cPS2DeferManager. No base class, no vtable (the ctor stores none; no vtable in vtables.tsv).
-// The ctor (render/font.cpp, view sFontCache) fills the sDrawState texture ids of the 0xA28 submit records, the 0x400
-// draw-state list entries and the current state with -1 (sTextureState ctor) and runs the (empty) constructors of the
-// 0x800 buckets and the 12 view states.
-//
-// A FLAT layout: every field at its retail offset. Evidence tags: [R] retail constructor / allocation; [P] the July
-// 2003 preview's assert strings in bxps2deferman.cpp/.h, which name the counters (the preview's offsets are smaller:
-// kMaxDrawStates etc. differ, so each was mapped by the counter's role); [U] retail use (render/all_in_one_render.cpp
-// cPS2DeferManager::Find / Find1; render/bxps2deferman.cpp cPS2DeferManager::buildPresetStates ..
-// cPS2DeferManager::writeVu1ProgramSetup; render/ps2bezierman.cpp;
-// render/ps2graphicsman.cpp cPS2GraphicsMan_RenderModel and the sPtRing* views); [X] refs/ssx3-rust's render notes
-// (docs/investigation/phase3-render.md: "Record", "Bucket", "MatrixRecord"; names are guesses).
-// The element struct names other than cDrawStateList ([P]) are ours (tDefer*).
+// cPS2DeferManager: the frame's draws, held back so that they can be sorted. Whoever draws builds a packet and submits
+// it with the draw state it needs (cPS2GraphicsMan::AddDMAToWorld). At the end of the frame packets with the same
+// state, textures and view go into one bucket, the buckets are sorted by what their state asks for, and one DMA chain
+// calls their packets in that order, with the GS registers that change in between. The renderer owns the one instance
+// (cPS2GraphicsMan::mpDeferMan). Where the names and sizes come from: docs/classes/defermanager.md.
 
 #include "layout.h"
-#include "bx/math3d.h"
-#include "render/ps2graphicsman.h"
 #include "common.h"
+#include "bx/math3d.h"
+#include "render/graphicsman.h"
+#include "render/ps2packet.h"
 
-struct sRmPkt27A8;
+// The two textures of a draw state in one word.
+union cTexKey {
+    int key;
+    short texid[2];         // by context; < 0: none
 
-// One submitted draw (0x80): [U] cPS2DeferManager::bucketRecords (view sRmEntry_2DE8) walks the mNumSubmitDMA of them;
-// cPS2GraphicsMan_RenderModel / the particle and font code fill them. [X] "Record".
+    void set(short first, short second)
+    {
+        texid[0] = first;
+        texid[1] = second;
+    }
+    short getTexture(int contextid) const { return texid[contextid]; }
+};
+
+// One submitted packet.
 struct tDeferSubmit {
-    sDrawState mDrawState;          // 0x00 [R] the ctor fills the texture ids with -1; [U] interned by Find (w[4], tex[2])
-    int mPacket;                    // 0x14 [U] DMA packet start (sRmEntry_2DE8::packet)
-    int mTail;                      // 0x18 [U] DMA packet end (sRmEntry_2DE8::tail)
-    short mViewIndex;               // 0x1C [U] index into mViewStates (sRmEntry_2DE8::mtxIndex; passed to Find1)
-    short mContinuation;            // 0x1E [U] nonzero: continue the previous bucket (sRmEntry_2DE8::continuation)
-    char unk_20[0x60];              // 0x20 not accessed by the defer manager's methods (the submitters' own data)
+    sDrawState mDrawState;          // 0x00
+    ulong* mPacket;                 // 0x14
+    ulong* mTail;                   // 0x18  its end, where the tag that links to the next one goes
+    short mViewIndex;               // 0x1C  index into mViewStates
+    short mContinuation;            // 0x1E  nonzero: must follow the packet submitted before it
+    char unk_20[0x60];              // 0x20
 };
 
 CHECK_OFFSET(tDeferSubmit, mDrawState, 0x00);
@@ -50,31 +44,29 @@ CHECK_OFFSET(tDeferSubmit, mContinuation, 0x1E);
 CHECK_OFFSET(tDeferSubmit, unk_20, 0x20);
 CHECK_SIZE(tDeferSubmit, 0x80);
 
-// One interned draw state (0x18; [P] EA's cDrawStateList: Find(const sDrawState&, unsigned char hash) returns one,
-// Find(const cDrawStateList*, cTexKey, unsigned char, int) takes one).
+// A draw state kept once, however many packets use it.
 struct cDrawStateList {
-    sDrawState mDrawState;          // 0x00 [R] ctor fills the texture ids with -1; [U] Find compares the 4 words + texture
-    cDrawStateList* mpNext;         // 0x14 [U] the hash chain (mStateHash) cPS2DeferManager::Find walks
+    sDrawState mDrawState;          // 0x00
+    cDrawStateList* mpNext;         // 0x14  in the chain of its hash
 };
 
 CHECK_OFFSET(cDrawStateList, mDrawState, 0x00);
 CHECK_OFFSET(cDrawStateList, mpNext, 0x14);
 CHECK_SIZE(cDrawStateList, 0x18);
 
-// One bucket (0x20): a (state, texture, view) combination and its DMA chain. [U] cPS2DeferManager::bucketRecords / cPS2DeferManager_buildDmaChains
-// (views sRmNode_2DE8 / sRmNode_3490), cPS2DeferManager::Find1, tDeferBucket::appendPacket (appends a packet: self = a bucket).
-// [X] "Bucket".
+// The packets of one state, texture pair and view, chained.
 struct tDeferBucket {
-    cDrawStateList* mpState;        // 0x00 [P] Find(const cDrawStateList*, ...); [U] Find1 compares it
-    int mTexKey;                    // 0x04 [P] cTexKey (passed by value; two shorts); [U] Find1 compares it
-    int mViewIndex;                 // 0x08 [P] Find's int argument; [U] Find1 compares it (sRmNode::layer/mtxIndex)
-    int mPacket;                    // 0x0C [U] tDeferBucket::appendPacket: first packet (0 = empty)
-    int mTail;                      // 0x10 [U] tDeferBucket::appendPacket: last packet's end (the next packet is chained there)
-    int mLinked;                    // 0x14 [U] cPS2DeferManager::bucketRecords: set for a continuation bucket (not hashed)
-    tDeferBucket* mpLink;           // 0x18 [U] cPS2DeferManager::bucketRecords / cPS2DeferManager_buildDmaChains: the continuation chain
-    tDeferBucket* mpNext;           // 0x1C [U] the hash chain (mBucketHash) Find1 walks
+    cDrawStateList* mpState;        // 0x00
+    cTexKey mTexKey;                // 0x04
+    int mViewIndex;                 // 0x08
+    ulong* mPacket;                 // 0x0C  the first packet (0: none yet)
+    ulong* mTail;                   // 0x10  the last packet's end
+    int mLinked;                    // 0x14  nonzero: part of a run of continuations, takes no other packets
+    tDeferBucket* mpLink;           // 0x18  the next bucket of the run
+    tDeferBucket* mpNext;           // 0x1C  in the chain of its hash
 
-    void appendPacket(int packet, int tail);
+    tDeferBucket() {}
+    void appendPacket(ulong* packet, ulong* tail);
 };
 
 CHECK_OFFSET(tDeferBucket, mpState, 0x00);
@@ -87,29 +79,26 @@ CHECK_OFFSET(tDeferBucket, mpLink, 0x18);
 CHECK_OFFSET(tDeferBucket, mpNext, 0x1C);
 CHECK_SIZE(tDeferBucket, 0x20);
 
-// One sort element (8): [U] cPS2DeferManager::sortItems radix-sorts them by key (4 passes of 8 bits); [P] "length <=
-// kMaxSortElements" (1024) in the preview's sort.
 struct tDeferSortItem {
-    unsigned int mKey;              // 0x0 [U] sDrawState_makeSortKey(state, texKey) (sRmSortItem::key)
-    tDeferBucket* mpBucket;         // 0x4 [U] (sRmSortItem::node)
+    unsigned int mKey;              // 0x0  sDrawState::makeSortKey's
+    tDeferBucket* mpBucket;         // 0x4
 };
 
 CHECK_OFFSET(tDeferSortItem, mKey, 0x0);
 CHECK_OFFSET(tDeferSortItem, mpBucket, 0x4);
 CHECK_SIZE(tDeferSortItem, 0x8);
 
-// One view state (0x180): the matrices and viewport constants a bucket's packets are drawn with. [U] cPS2DeferManager_findOrAddViewState
-// (view sRailXf_45B8) interns them, comparing 0xE0..0x17F; [X] "MatrixRecord" (the member names, m-prefixed).
+// The matrices a packet is drawn with: the renderer's own block from mWorld to mScreenOffset, kept once for each view.
 struct tDeferViewState {
-    t4Matrix mWorld;                // 0x000 [U] copied (m0); [X] world
-    t4Matrix mView;                 // 0x040 [U] copied (m1); [X] view
-    t4Matrix mWorldView;            // 0x080 [U] copied (m2); [X] worldView
-    t4vect mGuardScale;             // 0x0C0 [U] copied (v0); [X] guardScale
-    t4vect mGuardOffset;            // 0x0D0 [U] copied (v1); [X] guardOffset
-    t4Matrix mViewProj;             // 0x0E0 [U] compared + copied (key0); [X] viewProj
-    t4Matrix mWorldClip;            // 0x120 [U] compared + copied (key1); [X] worldClip
-    t4vect mScreenScale;            // 0x160 [U] compared + copied (key2); [X] screenScale
-    t4vect mScreenOffset;           // 0x170 [U] compared + copied (key3); [X] screenOffset
+    t4Matrix mWorld;                // 0x000
+    t4Matrix mView;                 // 0x040
+    t4Matrix mWorldView;            // 0x080
+    t4Vector mGuardScale;             // 0x0C0
+    t4Vector mGuardOffset;            // 0x0D0
+    t4Matrix mViewProj;             // 0x0E0
+    t4Matrix mWorldClip;            // 0x120
+    t4Vector mScreenScale;            // 0x160
+    t4Vector mScreenOffset;           // 0x170
 };
 
 CHECK_OFFSET(tDeferViewState, mWorld, 0x000);
@@ -123,87 +112,86 @@ CHECK_OFFSET(tDeferViewState, mScreenScale, 0x160);
 CHECK_OFFSET(tDeferViewState, mScreenOffset, 0x170);
 CHECK_SIZE(tDeferViewState, 0x180);
 
-// One view port / scissor rectangle (8): [U] cPS2DeferManager_findOrAddScissor (view sRailKey4) interns them; cPS2DeferManager_writeStateChange (view
-// sRmKey3C20) reads the active one.
+// A scissor rectangle in pixels.
 struct tDeferViewPort {
-    unsigned short unk_0;           // 0x0 [U] compared (a)
-    unsigned short unk_2;           // 0x2 [U] compared (b)
-    unsigned short unk_4;           // 0x4 [U] compared (c)
-    unsigned short unk_6;           // 0x6 [U] compared (d)
+    unsigned short x;               // 0x0
+    unsigned short y;               // 0x2
+    unsigned short w;               // 0x4
+    unsigned short h;               // 0x6
 };
 
-CHECK_OFFSET(tDeferViewPort, unk_0, 0x0);
-CHECK_OFFSET(tDeferViewPort, unk_2, 0x2);
-CHECK_OFFSET(tDeferViewPort, unk_4, 0x4);
-CHECK_OFFSET(tDeferViewPort, unk_6, 0x6);
+CHECK_OFFSET(tDeferViewPort, x, 0x0);
+CHECK_OFFSET(tDeferViewPort, y, 0x2);
+CHECK_OFFSET(tDeferViewPort, w, 0x4);
+CHECK_OFFSET(tDeferViewPort, h, 0x6);
 CHECK_SIZE(tDeferViewPort, 0x8);
 
-struct sDrawState;
+// Where a texture is needed in the frame's list, so that the texture manager can tell what to throw out.
+struct tTextureUse {
+    int mLastUse;                   // 0x0
+    int mCount;                     // 0x4  less one
+};
 
 struct cPS2DeferManager {
-    int mNumSubmitDMA;              // 0x00000 [P] "mNumSubmitDMA < kMaxSubmitDMA" reads the manager's first word;
-                                    //         [U] cPS2DeferManager::resetFrame 0; cPS2DeferManager::bucketRecords loops over it (sRmBatch_2DE8::count)
-    char unk_00004[0x7C];           // 0x00004 not accessed
-    tDeferSubmit mSubmits[0xA28];   // 0x00080 [R] ctor (2600 records, stride 0x80); [U] cPS2DeferManager::bucketRecords (entries)
-    int mUsedDrawStates;            // 0x51480 [P] "mUsedDrawStates < kMaxDrawStates" in Find, "mUsedDrawStates ==
-                                    //         kMaxStaticStates" after the presets; [U] Find appends at it; cPS2DeferManager::resetFrame
-                                    //         resets it to mNumStaticStates
-    cDrawStateList mDrawStates[0x400]; // 0x51484 [R] ctor (1024); [P] kMaxDrawStates 1024; [U] Find
-    int mNumStaticStates;           // 0x57484 [U] cPS2DeferManager::buildPresetStates 0, then the count after the 3 presets
-                                    //         (sRmBatch_29B8::base); cPS2DeferManager::resetFrame copies it to mUsedDrawStates
-    cDrawStateList* mpPresetStates[3]; // 0x57488 (name ours) [U] cPS2DeferManager::buildPresetStates saves the three presets (blend modes
-                                    //         1/17, 1/2, then 5/3 with alpha sort 1); cPS2GraphicsMan_RenderModel
-                                    //         picks [0], [2] or [1] by its flags (& 0x660000: 0 or 0x600000, 0x20000,
-                                    //         0x200000)
-    int mUsedStates;                // 0x57494 [P] "mUsedStates < kMaxStates" (preview kMaxStates 2048) after a failed
-                                    //         bucket Find; [U] cPS2DeferManager::resetFrame 0; cPS2DeferManager::bucketRecords appends at it (nNodes)
-    tDeferBucket mBuckets[0x800];   // 0x57498 [R] ctor (2048 empty ctors); [U] cPS2DeferManager::bucketRecords (nodes)
-    char unk_67498[0x8];            // 0x67498 not accessed (sRmBatch_2DE8 places an unused stateHash here)
-    cDrawStateList* mStateHash[0x100]; // 0x674A0 [U] Find walks bucket [hash]; cPS2DeferManager::resetFrame invalidates/clears it
-    tDeferBucket* mBucketHash[0x100];  // 0x678A0 [U] Find1 walks bucket [hash]; cPS2DeferManager::bucketRecords pushes; cPS2DeferManager::resetFrame clears
-    tDeferBucket* mpLastBucket;     // 0x67CA0 [U] cPS2DeferManager::bucketRecords: the previous bucket (continuations chain to it)
-    int mNumSortItems;              // 0x67CA4 [P] "length <= kMaxSortElements"; [U] cPS2DeferManager::resetFrame 0; cPS2DeferManager::bucketRecords
-                                    //         appends; cPS2DeferManager::sortItems sorts that many; cPS2DeferManager_buildDmaChains walks them
-    tDeferSortItem mSortItems[0x400]; // 0x67CA8 [P] kMaxSortElements 1024; [U] cPS2DeferManager::sortItems (src), cPS2DeferManager_buildDmaChains
-    sDrawState mCurrentState;       // 0x69CA8 [R] ctor (texture ids -1); [U] cPS2DeferManager::resetFrame = sDrawState::s_defaultDrawState;
-                                    //         cPS2DeferManager::setCurrentState copies one in; cPS2DeferManager_writeStateChange reads it
-    unsigned int unk_69CBC;         // 0x69CBC [U] cPS2DeferManager_writeStateChange (sRmRend3C20::frame)
-    int mActiveViewIndex;           // 0x69CC0 (name ours) [U] the active view state: cPS2DeferManager::resetFrame -1; cPS2DeferManager_findOrAddViewState
-                                    //         sets the index it found or added (sRailXfTable_45B8::found); the
-                                    //         submitters store it as tDeferSubmit::mViewIndex
-    int mActivePortIndex;           // 0x69CC4 [P] "mActivePortIndex >= 0" (the word after the view index); [U]
-                                    //         cPS2DeferManager::resetFrame -1; cPS2DeferManager_findOrAddScissor sets it (sRailKeyTable::found)
-    // mActivePortIndex when no scissor port is active (name ours): [U] cPS2DeferManager::resetFrame resets it to -1,
-    // and cPS2GraphicsMan::PopViewport re-registers the saved scissor (cPS2DeferManager_findOrAddScissor) when the
-    // saved index is -1.
+    enum {
+        kMaxSubmitDMA = 2600, kMaxDrawStates = 1024, kMaxStates = 2048, kMaxSortElements = 1024, kMaxNumViewState = 12,
+        kMaxNumViewPort = 64, kMaxTextures = 2000
+    };
     enum { kNoActivePort = -1 };
-    int mIndexView;                 // 0x69CC8 [P] "mIndexView < kMaxNumViewState"; [U] cPS2DeferManager::resetFrame 0;
-                                    //         cPS2DeferManager_findOrAddViewState appends at it (sRailXfTable_45B8::count)
-    int unk_69CCC;                  // 0x69CCC not accessed (alignment of mViewStates)
-    tDeferViewState mViewStates[12];// 0x69CD0 [R] ctor (12 empty ctors); [U] cPS2DeferManager_findOrAddViewState (entries)
-    int mIndexPort;                 // 0x6AED0 [P] "mIndexPort < kMaxNumViewPort"; [U] cPS2DeferManager::resetFrame 0; cPS2DeferManager_findOrAddScissor
-                                    //         appends at it (sRailKeyTable::count)
-    tDeferViewPort mViewPorts[64];  // 0x6AED4 [P] kMaxNumViewPort 64; [U] cPS2DeferManager_findOrAddScissor (keys), cPS2DeferManager_writeStateChange
-    char unk_6B0D4[0x2C];           // 0x6B0D4 not accessed by any matched or asm method (size from the allocation)
+    // What writeVu1ProgramSetup has to send again.
+    enum { kSetup_Program = 0, kSetup_View = 1, kSetup_Data = 2 };
 
-    // Methods bound to their retail symbols by asm labels.
-    cDrawStateList* Find(const sDrawState& key, unsigned char hash);
-    tDeferBucket* Find1(cDrawStateList* stateEntry, int texKey, unsigned char hash, int matrixIndex);
+    int mNumSubmitDMA;                                  // 0x00000
+    char unk_00004[0x7C];                               // 0x00004
+    tDeferSubmit mSubmits[kMaxSubmitDMA];               // 0x00080
+    int mUsedDrawStates;                                // 0x51480
+    cDrawStateList mDrawStates[kMaxDrawStates];         // 0x51484  the presets first, then the frame's
+    int mNumStaticStates;                               // 0x57484  the presets, which stay from frame to frame
+    cDrawStateList* mpPresetStates[3];                  // 0x57488  the world models': opaque, additive, transparent
+    int mUsedStates;                                    // 0x57494
+    tDeferBucket mBuckets[kMaxStates];                  // 0x57498
+    char unk_67498[0x8];                                // 0x67498
+    cDrawStateList* mStateHash[0x100];                  // 0x674A0
+    tDeferBucket* mBucketHash[0x100];                   // 0x678A0
+    tDeferBucket* mpLastBucket;                         // 0x67CA0  the packet's before, for continuations
+    int mNumSortItems;                                  // 0x67CA4
+    tDeferSortItem mSortItems[kMaxSortElements];        // 0x67CA8
+    sDrawState mCurrentState;                           // 0x69CA8  what the chain written so far has set up
+    unsigned int mCurrentDmaData;                       // 0x69CBC  likewise the state's dmaDataPtr
+    int mActiveViewIndex;                               // 0x69CC0  submits take it; later what the chain has set up
+    int mActivePortIndex;                               // 0x69CC4  likewise
+    int mIndexView;                                     // 0x69CC8  the view states in use
+    int unk_69CCC;                                      // 0x69CCC
+    tDeferViewState mViewStates[kMaxNumViewState];      // 0x69CD0
+    int mIndexPort;                                     // 0x6AED0  the view ports in use
+    tDeferViewPort mViewPorts[kMaxNumViewPort];         // 0x6AED4
+    char unk_6B0D4[0x2C];                               // 0x6B0D4
 
-    // Methods bound to their retail symbols by asm labels.
+    cPS2DeferManager();
+
     void buildPresetStates();
     void resetFrame();
+    void setCurrentState(const sDrawState* src);
+
+    cDrawStateList* Find(const sDrawState& key, unsigned char hash);
+    tDeferBucket* Find1(cDrawStateList* stateEntry, int texKey, unsigned char hash, int matrixIndex);
+    tDeferBucket* newBucket(cDrawStateList* state, int texKey, int viewIndex);
+    tDeferBucket* getBucket(cDrawStateList* state, int texKey, int viewIndex);
+
+    void findOrAddViewState(const tDeferViewState* view);
+    void findOrAddScissor(const tDeferViewPort* port);
+
+    void buildDmaChains(ulong** draws, ulong** drawsOver, ulong** uploads, ulong** uploadsOver);
     void bucketRecords();
     void sortItems();
     void writeDefaultState(ulong** pp);
-    void setCurrentState(const sDrawState* src);
+    void writeStateChange(const sDrawState* st, int viewIndex, ulong** pp);
     void writeVu1ProgramSetup(int type, int mode, unsigned int w3, ulong** pp);
 
-    // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
-    cPS2DeferManager();
+    static unsigned char hashKey(int key);
+    static unsigned char hashBucket(const cDrawStateList* state, int texKey);
 
-    static char textureUseTable[16000] __asm__("cPS2DeferManager_textureUseTable");
-    static const int passSplitTypes[] __asm__("cPS2DeferManager_passSplitTypes");
+    static tTextureUse textureUseTable[kMaxTextures] __asm__("cPS2DeferManager_textureUseTable");
     static tDeferSortItem sortSwapBuffer[] __asm__("cPS2DeferManager_sortSwapBuffer");
 };
 
@@ -223,7 +211,7 @@ CHECK_OFFSET(cPS2DeferManager, mpLastBucket, 0x67CA0);
 CHECK_OFFSET(cPS2DeferManager, mNumSortItems, 0x67CA4);
 CHECK_OFFSET(cPS2DeferManager, mSortItems, 0x67CA8);
 CHECK_OFFSET(cPS2DeferManager, mCurrentState, 0x69CA8);
-CHECK_OFFSET(cPS2DeferManager, unk_69CBC, 0x69CBC);
+CHECK_OFFSET(cPS2DeferManager, mCurrentDmaData, 0x69CBC);
 CHECK_OFFSET(cPS2DeferManager, mActiveViewIndex, 0x69CC0);
 CHECK_OFFSET(cPS2DeferManager, mActivePortIndex, 0x69CC4);
 CHECK_OFFSET(cPS2DeferManager, mIndexView, 0x69CC8);
@@ -234,10 +222,48 @@ CHECK_OFFSET(cPS2DeferManager, mViewPorts, 0x6AED4);
 CHECK_OFFSET(cPS2DeferManager, unk_6B0D4, 0x6B0D4);
 CHECK_SIZE(cPS2DeferManager, 0x6B100);
 
-extern char vu1_deferProgram1Constants[];
-extern char vu1_deferProgram3Constants[];
-extern ulong gsPacket_headerBuffer[];
+// The hash of a word, eight bits of it: each byte's share is worth 33 of itself.
+inline unsigned char cPS2DeferManager::hashKey(int key)
+{
+    return ((key << 5) + key) ^ ((((key >> 8) << 5) + key) >> 8) ^ ((((key >> 16) << 5) + key) >> 16)
+        ^ ((((key >> 24) << 5) + key) >> 24);
+}
 
-extern "C" void gsPacket_writeHeader(sRmPkt27A8* self, ulong** pp, int mode);
+inline unsigned char cPS2DeferManager::hashBucket(const cDrawStateList* state, int texKey)
+{
+    int primary = (short)texKey;
+    int secondary = texKey >> 16;
+    return hashKey((int)state ^ (primary | ((secondary + 2) << 16)));
+}
+
+inline tDeferBucket* cPS2DeferManager::newBucket(cDrawStateList* state, int texKey, int viewIndex)
+{
+    tDeferBucket* bucket = &mBuckets[mUsedStates++];
+    bucket->mpState = state;
+    bucket->mTexKey.key = texKey;
+    bucket->mViewIndex = viewIndex;
+    bucket->mPacket = 0;
+    bucket->mLinked = 0;
+    bucket->mpLink = 0;
+    return bucket;
+}
+
+// The bucket of a state, textures and view, a new one if there is none yet: for who files packets without submitting
+// them.
+inline tDeferBucket* cPS2DeferManager::getBucket(cDrawStateList* state, int texKey, int viewIndex)
+{
+    int hash = hashBucket(state, texKey);
+    tDeferBucket* bucket = Find1(state, texKey, hash, viewIndex);
+    if (bucket != 0) {
+        return bucket;
+    }
+    bucket = newBucket(state, texKey, viewIndex);
+    int sortKey = state->mDrawState.makeSortKey(texKey);
+    bucket->mpNext = mBucketHash[hash];
+    mBucketHash[hash] = bucket;
+    mSortItems[mNumSortItems].mKey = sortKey;
+    mSortItems[mNumSortItems++].mpBucket = bucket;
+    return bucket;
+}
 
 #endif /* RENDER_BXPS2DEFERMAN_H */

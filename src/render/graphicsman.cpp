@@ -146,21 +146,6 @@ extern "C" void* cGraphicsMan_cGraphicsMan(cGraphicsMan* self)
 extern sDrawState sDrawState_defaultState __asm__("sDrawState_s_defaultDrawState");
 extern sTextureState cGraphicsMan_noTextureState __asm__("cGraphicsMan_noTexturePair");
 
-// sTextureState's constructor (inline in retail): no texture in either GS context.
-static inline void initTextureState(sTextureState& state)
-{
-    for (unsigned int i = 0; i < 2; i++) {
-        state.m_texid[i] = sTextureState::kNoTexture;
-    }
-}
-
-// sDrawState's constructor (inline in retail): its texture state's constructor, then the bit groups cleared.
-static inline void initDrawState(sDrawState& state)
-{
-    initTextureState(state.m_textureState);
-    memset(state.m_bitGroups, 0, sizeof(state.m_bitGroups));
-}
-
 // Sets the field (mask << shift) of a draw state's bit group to value.
 static inline void setDrawStateBits(sDrawState& state, int group, int value, int mask, int shift)
 {
@@ -177,17 +162,9 @@ static inline void setDrawStateBits(sDrawState& state, int group, int value, int
  */
 cGraphicsMan::cGraphicsMan()
 {
-    for (int i = 0; i < 4; i++) {
-        initDrawState(m_drawStateStack[i]);
-    }
-    initDrawState(m_activeDrawState);
-    for (int i = 0; i < 4; i++) {
-        initTextureState(m_textureStateStack[i]);
-    }
-    initTextureState(m_activeTextureState);
     mSkipNextPageFlip = 0;
     cGraphicsMan_TheGraphicsMan = (cPS2GraphicsMan*)this;
-    initTextureState(cGraphicsMan_noTextureState);
+    cGraphicsMan_noTextureState = sTextureState();
     memset(sDrawState_defaultState.m_bitGroups, 0, sizeof(sDrawState_defaultState.m_bitGroups));
     setDrawStateBits(sDrawState_defaultState, 1, 1, 3, 23);
     setDrawStateBits(sDrawState_defaultState, 1, 0, 1, 22);

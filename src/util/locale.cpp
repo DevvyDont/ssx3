@@ -21,7 +21,8 @@
 //100%
 INCLUDE_ASM("util/locale", __9cFELocale);
 #ifdef SKIP_ASM
-extern "C" void memset(void* dst, int value, int size);
+// memset as an ordinary function: under its own name gcc takes it for its built-in, and retail's code did not.
+extern "C" void fill(void* dst, int value, int size) __asm__("memset");
 
 /**
  * Constructs the front-end locale with no string files loaded.
@@ -33,7 +34,7 @@ extern "C" void memset(void* dst, int value, int size);
 cFELocale::cFELocale() : mModule(kModuleNone)
 {
     mNumLanguages = 4;
-    memset(mpLocaleFile, 0, sizeof(mpLocaleFile));
+    fill(mpLocaleFile, 0, sizeof(mpLocaleFile));
 }
 #endif
 

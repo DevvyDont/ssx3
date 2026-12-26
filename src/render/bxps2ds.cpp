@@ -40,13 +40,8 @@
 #include "render/lightman.h"
 
 //100%
-INCLUDE_ASM("render/bxps2ds", gsPacket_addScissor);
+INCLUDE_ASM("render/bxps2ds", addScissor__10sGifPacketiiii);
 #ifdef SKIP_ASM
-struct sGifPacket {
-    int qwc;        // 0x0
-    ulong* cur;     // 0x4
-};
-
 /**
  * Appends SCISSOR_1 and SCISSOR_2 GS register writes (A+D pairs) for the same rectangle to a packet.
  *
@@ -59,41 +54,35 @@ struct sGifPacket {
  * @param height  height
  */
 // PORT: 64-bit GS register writes (ulong).
-extern "C" void gsPacket_addScissor(sGifPacket* pkt, int x, int w, int y, int height)
+void sGifPacket::addScissor(int x, int w, int y, int height)
 {
     ulong scissor = (ulong)x | ((ulong)(x + (w - 1)) << 16) | ((ulong)y << 32) | ((ulong)(y + (height - 1)) << 48);
-    pkt->cur[0] = scissor;
-    pkt->cur[1] = 0x40;
-    pkt->cur[2] = scissor;
-    pkt->cur[3] = 65;
-    pkt->cur += 4;
-    pkt->qwc += 2;
+    cur[0] = scissor;
+    cur[1] = kGS_SCISSOR_1;
+    cur[2] = scissor;
+    cur[3] = kGS_SCISSOR_2;
+    cur += 4;
+    count += 2;
 }
 #endif
 
 //100%
-INCLUDE_ASM("render/bxps2ds", gsPacket_addTexFlush);
+INCLUDE_ASM("render/bxps2ds", addTexFlush__10sGifPacket);
 #ifdef SKIP_ASM
-struct sPair64 {
-    int64_t a;
-    int64_t b;
-};
-
 /**
  * Appends a TEXFLUSH GS register write (A+D pair, register 0x3F, data 0) to a packet and counts it.
  */
-extern "C" void gsPacket_addTexFlush(void* self)
+void sGifPacket::addTexFlush()
 {
-    sPair64*& cur = *(sPair64**)((char*)self + 0x4);
-    cur->a = 0;
-    cur->b = 0x3F;
-    cur = cur + 1;
-    *(int*)((char*)self + 0x0) += 1;
+    cur[0] = 0;
+    cur[1] = kGS_TEXFLUSH;
+    cur += 2;
+    count++;
 }
 #endif
 
 //100%
-INCLUDE_ASM("render/bxps2ds", gsPacket_addAlpha);
+INCLUDE_ASM("render/bxps2ds", addAlpha__10sGifPacketiii);
 #ifdef SKIP_ASM
 /**
  * Appends an ALPHA blend register write (A+D pair) for a blend mode to a packet.
@@ -112,51 +101,51 @@ INCLUDE_ASM("render/bxps2ds", gsPacket_addAlpha);
 // From peak3project's fork (github.com/peak3project/ssx3).
 // PORT: 64-bit GS register writes (ulong).
 // Emits one GS ALPHA register write (0x42 for context 1, 0x43 for context 2) for the given blend mode.
-extern "C" void gsPacket_addAlpha(sGifPacket* pkt, int mode, int fix, int ctx)
+void sGifPacket::addAlpha(int mode, int fix, int ctx)
 {
     switch (ctx) {
     case 0:
-        pkt->cur[1] = 66;
+        cur[1] = kGS_ALPHA_1;
         break;
     case 1:
-        pkt->cur[1] = 67;
+        cur[1] = kGS_ALPHA_2;
         break;
     default:
-        pkt->cur[1] = 66;
+        cur[1] = kGS_ALPHA_1;
         break;
     }
     switch (mode) {
-    case 0: pkt->cur[0] = 170; break;
-    case 1: pkt->cur[0] = 42; break;
-    case 5: pkt->cur[0] = 68; break;
-    case 6: pkt->cur[0] = 70; break;
-    case 7: pkt->cur[0] = 72; break;
-    case 8: pkt->cur[0] = 129; break;
-    case 9: pkt->cur[0] = 66; break;
-    case 4: pkt->cur[0] = 137; break;
-    case 3: pkt->cur[0] = 106; break;
-    case 11: pkt->cur[0] = ((ulong)fix << 32) | 0x64; break;
-    case 12: pkt->cur[0] = ((ulong)fix << 32) | 0x68; break;
-    case 13:
-    case 14: pkt->cur[0] = ((ulong)fix << 32) | 0x88; break;
-    case 2: pkt->cur[0] = ((ulong)0x80 << 32) | 0x68; break;
-    case 16: pkt->cur[0] = 152; break;
-    case 17: pkt->cur[0] = 88; break;
-    case 10:
-    case 21: pkt->cur[0] = 73; break;
-    case 15:
-    case 18:
-    case 19:
-    case 20:
+    case GM_SRCxZERO__DSTxZERO: cur[0] = 170; break;
+    case GM_SRCxONE__DSTxZERO: cur[0] = 42; break;
+    case GM_SRCxSRC_ALPHA__DSTxONE_MINUS_SRC_ALPHA: cur[0] = 68; break;
+    case GM_SRCxZERO__DSTxONE_MINUS_SRC_ALPHA: cur[0] = 70; break;
+    case GM_SRCxSRC_ALPHA__DSTxONE: cur[0] = 72; break;
+    case GM_SRCxMINUS_SRC_ALPHA__DSTxSRC_ALPHA: cur[0] = 129; break;
+    case GM_SRCxMINUS_SRC_ALPHA__DSTxONE: cur[0] = 66; break;
+    case GM_SRCxZERO__DSTxSRC_ALPHA: cur[0] = 137; break;
+    case GM_SRCxZERO__DSTxONE: cur[0] = 106; break;
+    case GM_SRCxFIX__DSTxONE_MINUS_FIX: cur[0] = ((ulong)fix << 32) | 0x64; break;
+    case GM_SRCxFIX__DSTxONE: cur[0] = ((ulong)fix << 32) | 0x68; break;
+    case GM_SRCxFIX__DSTxZERO:
+    case GM_SRCxONE__FIX: cur[0] = ((ulong)fix << 32) | 0x88; break;
+    case GM_SRCxONE__DSTxONE: cur[0] = ((ulong)0x80 << 32) | 0x68; break;
+    case GM_SRCxDST_ALPHA__DSTxZERO: cur[0] = 152; break;
+    case GM_SRCxDST_ALPHA__DSTxONE: cur[0] = 88; break;
+    case GM_SRCxZERO__DSTxONE_PLUS_SRC_ALPHA:
+    case GM_DSTxSRC_ALPHA__DSTxONE: cur[0] = 73; break;
+    case GM_SRCxSRC_ALPHA__DST_ZERO:
+    case GM_SRCxDST_ALPHA__DSTxINVDST_ALPHA:
+    case GM_SRCxZERO__DSTxDST_ALPHA:
+    case GM_SRCxZERO__DSTxINVDST_ALPHA:
         break;
     }
-    pkt->cur += 2;
-    pkt->qwc++;
+    cur += 2;
+    count++;
 }
 #endif
 
 //100%
-INCLUDE_ASM("render/bxps2ds", gsPacket_addClamp);
+INCLUDE_ASM("render/bxps2ds", addClamp__10sGifPacketii);
 #ifdef SKIP_ASM
 /**
  * Appends a CLAMP register write (A+D pair) for a texture wrap mode to a packet.
@@ -169,42 +158,42 @@ INCLUDE_ASM("render/bxps2ds", gsPacket_addClamp);
  * @param ctx  GS context (0 or 1)
  */
 // PORT: 64-bit GS register writes (ulong).
-extern "C" void gsPacket_addClamp(sGifPacket* pkt, int mode, int ctx)
+void sGifPacket::addClamp(int mode, int ctx)
 {
     ulong reg;
     switch (ctx) {
     case 0:
-        reg = 8;
+        reg = kGS_CLAMP_1;
         break;
     case 1:
-        reg = 9;
+        reg = kGS_CLAMP_2;
         break;
     default:
-        reg = 8;
+        reg = kGS_CLAMP_1;
         break;
     }
     switch (mode) {
     case 3:
-        pkt->cur[0] = 5;
+        cur[0] = 5;
         break;
     case 1:
-        pkt->cur[0] = 4;
+        cur[0] = 4;
         break;
     case 2:
-        pkt->cur[0] = 1;
+        cur[0] = 1;
         break;
     default:
-        pkt->cur[0] = 0;
+        cur[0] = 0;
         break;
     }
-    pkt->cur[1] = reg;
-    pkt->cur += 2;
-    pkt->qwc++;
+    cur[1] = reg;
+    cur += 2;
+    count++;
 }
 #endif
 
 //100%
-INCLUDE_ASM("render/bxps2ds", gsPacket_addZBuf);
+INCLUDE_ASM("render/bxps2ds", addZBuf__10sGifPacketUiUiii);
 #ifdef SKIP_ASM
 /**
  * Appends a ZBUF register write (A+D pair) to a packet.
@@ -219,35 +208,30 @@ INCLUDE_ASM("render/bxps2ds", gsPacket_addZBuf);
  * @param ctx  GS context (0 or 1)
  */
 // PORT: 64-bit GS register writes (ulong).
-extern "C" void gsPacket_addZBuf(sGifPacket* pkt, unsigned int zbp, unsigned int psm, int zmsk, int ctx)
+void sGifPacket::addZBuf(unsigned int zbp, unsigned int psm, int zmsk, int ctx)
 {
     ulong reg;
     switch (ctx) {
     case 0:
-        reg = 78;
+        reg = kGS_ZBUF_1;
         break;
     case 1:
-        reg = 79;
+        reg = kGS_ZBUF_2;
         break;
     default:
-        reg = 78;
+        reg = kGS_ZBUF_1;
         break;
     }
-    pkt->cur[0] = (ulong)zbp | ((ulong)(psm - 0x30) << 24) | ((zmsk == 1) ? ((ulong)1 << 32) : 0);
-    pkt->cur[1] = reg;
-    pkt->cur += 2;
-    pkt->qwc++;
+    cur[0] = (ulong)zbp | ((ulong)(psm - 0x30) << 24) | ((zmsk == 1) ? ((ulong)1 << 32) : 0);
+    cur[1] = reg;
+    cur += 2;
+    count++;
 }
 #endif
 
 //100%
-INCLUDE_ASM("render/bxps2ds", gsPacket_addTest);
+INCLUDE_ASM("render/bxps2ds", addTest__10sGifPacketiiUii);
 #ifdef SKIP_ASM
-struct sRmGsPacket {
-    int count;      // 0x0
-    ulong* ptr;     // 0x4
-};
-
 /**
  * Appends a TEST register write (A+D pair) for an alpha and depth test to a packet.
  *
@@ -261,7 +245,7 @@ struct sRmGsPacket {
  * @param aref  alpha reference
  * @param ctx  GS context (0 or 1)
  */
-extern "C" void gsPacket_addTest(sRmGsPacket* pkt, int ztest, int atest, unsigned int aref, int ctx)
+void sGifPacket::addTest(int ztest, int atest, unsigned int aref, int ctx)
 {
     ulong reg;
     int atst;
@@ -269,13 +253,13 @@ extern "C" void gsPacket_addTest(sRmGsPacket* pkt, int ztest, int atest, unsigne
 
     switch (ctx) {
     case 0:
-        reg = 71;
+        reg = kGS_TEST_1;
         break;
     case 1:
-        reg = 72;
+        reg = kGS_TEST_2;
         break;
     default:
-        reg = 71;
+        reg = kGS_TEST_1;
         break;
     }
 
@@ -307,23 +291,17 @@ extern "C" void gsPacket_addTest(sRmGsPacket* pkt, int ztest, int atest, unsigne
         break;
     }
 
-    pkt->ptr[0] = (ulong)1 | ((ulong)atst << 1) | ((ulong)aref << 4) | ((ulong)1 << 12)
+    cur[0] = (ulong)1 | ((ulong)atst << 1) | ((ulong)aref << 4) | ((ulong)1 << 12)
                 | ((ulong)0 << 14) | ((ulong)0 << 15) | ((ulong)1 << 16) | ((ulong)ztst << 17);
-    pkt->ptr[1] = reg;
-    pkt->ptr += 2;
-    pkt->count++;
+    cur[1] = reg;
+    cur += 2;
+    count++;
 }
 #endif
 
 //100%
-INCLUDE_ASM("render/bxps2ds", gsPacket_writeHeader);
+INCLUDE_ASM("render/bxps2ds", writeHeader__10sGifPacketPPUli);
 #ifdef SKIP_ASM
-struct sRmPkt27A8 {
-    int count;      // 0x0
-    ulong* cur;     // 0x4
-    ulong* base;    // 0x8
-};
-
 /**
  * Writes the DMA/VIF/GIF header in front of a block of count A+D register writes; does nothing when count is 0.
  *
@@ -336,46 +314,46 @@ struct sRmPkt27A8 {
  * @param mode  0, 1 or 2 as above
  */
 // PORT: 64-bit DMA/VIF/GIF tag writes (ulong) and addresses held in int.
-extern "C" void gsPacket_writeHeader(sRmPkt27A8* self, ulong** pp, int mode)
+void sGifPacket::writeHeader(ulong** pp, int mode)
 {
-    if (self->count == 0) {
+    if (count == 0) {
         return;
     }
     switch (mode) {
     case 0:
-        self->cur = gsPacket_headerBuffer;
-        self->cur[0] = (self->count + 2) | 0x60000000;
-        self->cur[1] = 0;
-        self->cur[2] = 0;
-        self->cur[3] = (ulong)(unsigned int)((self->count + 1) | 0x50000000) << 32;
-        self->cur[4] = (ulong)(self->count | 0x8000) | ((ulong)1 << 60);
-        self->cur[5] = 0xE;
-        self->cur += 6;
+        cur = gsPacket_headerBuffer;
+        cur[0] = (count + 2) | 0x60000000;
+        cur[1] = 0;
+        cur[2] = 0;
+        cur[3] = (ulong)(unsigned int)((count + 1) | 0x50000000) << 32;
+        cur[4] = (ulong)(count | 0x8000) | ((ulong)1 << 60);
+        cur[5] = 0xE;
+        cur += 6;
         (*pp)[0] = ((ulong)(unsigned int)gsPacket_headerBuffer << 32) | 0x50000000;
         (*pp)[1] = 0;
         *pp += 2;
         break;
     case 1:
-        *pp = self->cur;
-        self->cur = self->base;
-        self->cur[0] = (self->count + 2) | 0x10000000;
-        self->cur[1] = 0;
-        self->cur[2] = 0;
-        self->cur[3] = (ulong)(unsigned int)((self->count + 1) | 0x50000000) << 32;
-        self->cur[4] = (ulong)(self->count | 0x8000) | ((ulong)1 << 60);
-        self->cur[5] = 0xE;
-        self->cur += 6;
+        *pp = cur;
+        cur = base;
+        cur[0] = (count + 2) | 0x10000000;
+        cur[1] = 0;
+        cur[2] = 0;
+        cur[3] = (ulong)(unsigned int)((count + 1) | 0x50000000) << 32;
+        cur[4] = (ulong)(count | 0x8000) | ((ulong)1 << 60);
+        cur[5] = 0xE;
+        cur += 6;
         break;
     case 2:
-        *pp = self->cur;
-        self->cur = self->base;
-        self->cur[0] = (self->count + 2) | 0x10000000;
-        self->cur[1] = 0;
-        self->cur[2] = 0;
-        self->cur[3] = (ulong)(unsigned int)(((self->count + 1) << 16) | 0x6C0003F2) << 32;
-        self->cur[4] = (ulong)(self->count | 0x8000) | ((ulong)1 << 60);
-        self->cur[5] = 0xE;
-        self->cur += 6;
+        *pp = cur;
+        cur = base;
+        cur[0] = (count + 2) | 0x10000000;
+        cur[1] = 0;
+        cur[2] = 0;
+        cur[3] = (ulong)(unsigned int)(((count + 1) << 16) | 0x6C0003F2) << 32;
+        cur[4] = (ulong)(count | 0x8000) | ((ulong)1 << 60);
+        cur[5] = 0xE;
+        cur += 6;
         break;
     }
 }
