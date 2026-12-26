@@ -639,7 +639,7 @@ segments:
       # Library tail of .text (0x3EDF50-0x42E590), split as in peak3project's fork: Phase A (2026-11-10) the units
       # built with SN 2.95.3, Phase B (2026-11-14) the Sony SDK / libgcc / libstdc++ area (ee-gcc 2.9-ee-991111),
       # newlib (assembled with SN's Ps2EeAs) and the syscall stubs.
-      - [0x2eef50, c, seg/seg_2EEF50]   # 0x3EDF50: $gp small-data users (default flags)
+      - [0x2ef028, c, seg/seg_2EEF50]   # 0x3EE028: $gp small-data users (default flags)
       - [0x2f0f40, c, seg/seg_2F0F40]   # 0x3EFF40: absolute small-data users (-G0)
       - [0x2f41f8, c, seg/seg_2F41F8]   # 0x3F31F8: dense $gp module (default flags)
       - [0x2fddc8, c, seg/seg_2FDDC8]   # 0x3FCDC8: SN 2.95.3 (sq register saves)

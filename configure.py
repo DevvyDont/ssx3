@@ -61,6 +61,7 @@ UNIT_CFLAGS = {
     "ai/rider": "-fno-rtti -fforce-addr",
     "ealib/": "-G0",
     "ealib/spch/": "",
+    "dirtysock/buddyapi": "-G0",
     "dirtysock/lobbyapi": "-G0",
     "dirtysock/netgamelink": "-G0",
     "dirtysock/netgameutil": "-G0",

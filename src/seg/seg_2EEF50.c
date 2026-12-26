@@ -75,49 +75,6 @@ typedef struct Utf8RangeT {
 } Utf8RangeT;
 
 //100%
-INCLUDE_ASM("seg/seg_2EEF50", LobbyUtil_compareTagText);
-#ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-extern unsigned char cDirtysock_tag_upperTable[];
-/**
- * Compares two tag strings without regard to case; either may be quoted.
- *
- * A string that starts with " or ' ends at the matching quote, an unquoted one at the first control character (below
- * 0x20). Characters are compared through the upper-case table cDirtysock_tag_upperTable. No retail code calls it.
- *
- * @param leftText  the first string
- * @param rightText  the second string (not checked for null)
- * @return -1 when @p leftText is null or empty, else the difference of the first differing characters (0 when equal)
- */
-int LobbyUtil_compareTagText(char *leftText, char *rightText) {
-    unsigned qa, qb;
-    unsigned ca, cb;
-    if (leftText == 0 || *leftText == 0) return -1;
-    if (*leftText == '"' || *leftText == '\'') {
-        qa = *(unsigned char *)leftText;
-        leftText++;
-    } else {
-        qa = 0;
-    }
-    if (*rightText == '"' || *rightText == '\'') {
-        qb = *(unsigned char *)rightText;
-        rightText++;
-    } else {
-        qb = 0;
-    }
-    do {
-        ca = cDirtysock_tag_upperTable[(int)*leftText];
-        leftText++;
-        if (ca == qa || (ca < 0x20 && qa == 0)) ca = 0;
-        cb = cDirtysock_tag_upperTable[(int)*rightText];
-        rightText++;
-        if (cb == qb || (cb < 0x20 && qb == 0)) cb = 0;
-    } while (ca == cb && ca != 0);
-    return ca - cb;
-}
-#endif
-
-//100%
 INCLUDE_ASM("seg/seg_2EEF50", SortList_grow);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
