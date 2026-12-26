@@ -61,7 +61,6 @@ UNIT_CFLAGS = {
     "ai/rider": "-fno-rtti -fforce-addr",
     "ealib/": "-G0",
     "ealib/spch/": "",
-    "ealib/seg_2D7498": "",
     "dirtysock/lobbyapi": "-G0",
     "dirtysock/netgamelink": "-G0",
     "dirtysock/netgameutil": "-G0",
@@ -181,7 +180,6 @@ UNIT_CFLAGS = {
 # missing the unit falls back to the default compiler (and those functions just don't match).
 UNIT_CC = {
     "ealib/spch/": f"{TOOLS_DIR}/cc/eegcc-2.95.3-114",
-    "ealib/seg_2D7498": f"{TOOLS_DIR}/cc/eegcc-2.95.3-114",
 }
 
 
