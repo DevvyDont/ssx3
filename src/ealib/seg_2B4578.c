@@ -9,7 +9,6 @@
 #include "ealib/sfilter.h"
 #include "ealib/snd.h"
 #include "pc_hook.h"
-#define EALIB_SMIDI_NO_GLOBAL
 #include "ealib/smidi.h"
 #include "dirtysock/tags.h"
 #include "ealib/dtsenc.h"
@@ -4663,9 +4662,8 @@ struct sA120 {
     struct sA120Voice f700[24];
     int f7C0;                       /* sequence counter */
 };
-extern struct sA120 sndms;
+extern struct sA120 sndms_8F78 __asm__("sndms");
 extern struct sA120Voice D_0050A820[];  /* sndms.f700 */
-extern SNDMIDISTATE sndms_8DE8 __asm__("sndms");
 extern int f_85F0_8DE8(int, int) __asm__("SNDvol");
 
 /**
@@ -4682,7 +4680,7 @@ extern int f_85F0_8DE8(int, int) __asm__("SNDvol");
  * @return 1 when the fade stopped the sequence, else 0
  */
 int SNDI_midiupdatefade(int id) {
-    SNDSEQINSTANCE *seqInst = &sndms_8DE8.ssi[id];
+    SNDSEQINSTANCE *seqInst = &sndms.ssi[id];
     SNDMIDIPARTIAL *voiceSlot;
     int i;
     seqInst->progvol = seqInst->progvol + seqInst->fadepertick;
@@ -4702,7 +4700,7 @@ int SNDI_midiupdatefade(int id) {
         return 1;
     }
     i = 23;
-    voiceSlot = sndms_8DE8.smp;
+    voiceSlot = sndms.smp;
     do {
         if (voiceSlot->seqindex == id && voiceSlot->shandle >= 0) {
             f_85F0_8DE8(voiceSlot->shandle,
@@ -4773,7 +4771,7 @@ extern int SNDBANK_play_8F78(int, int, struct SNDPLAYOPTS *) __asm__("SNDBANK_pl
  */
 void SNDI_midiparsenoteon(struct sSongHandle_8F78 seqSlot, struct sA120Chan *midiChan, int ch, int key) {
     struct SNDPLAYOPTS parm;
-    struct sA120Song *seqInst = &sndms.f000[seqSlot.id];
+    struct sA120Song *seqInst = &sndms_8F78.f000[seqSlot.id];
     struct sA120Voice *voiceSlot = 0;
     int found = 0;
     int i, end;
@@ -4829,7 +4827,6 @@ void SNDI_midiparsenoteon(struct sSongHandle_8F78 seqSlot, struct sA120Chan *mid
 INCLUDE_ASM("ealib/seg_2B4578", SNDI_midiparsenoteoff);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern SNDMIDISTATE sndms_9140 __asm__("sndms");
 
 /**
  * Plays a MIDI note-off: releases the matching note voice.
@@ -4843,11 +4840,11 @@ extern SNDMIDISTATE sndms_9140 __asm__("sndms");
  */
 void SNDI_midiparsenoteoff(int ch, int midiChannel, int keyNum) {
     SNDMIDIPARTIAL *voiceSlot;
-    SNDSEQINSTANCE *seqInst = sndms_9140.ssi;
+    SNDSEQINSTANCE *seqInst = sndms.ssi;
     int i;
 
     seqInst[ch].psongpos++;
-    voiceSlot = sndms_9140.smp;
+    voiceSlot = sndms.smp;
     for (i = 0; i < 0x18; i++, voiceSlot++) {
         if (voiceSlot->seqindex == ch && voiceSlot->channel == midiChannel && voiceSlot->key == keyNum
             && voiceSlot->velocity >= 0) {
@@ -4960,7 +4957,6 @@ void SNDI_midiparsecontrol(int seqIndex, struct Bits_91E0 *bits, int x, int cmd)
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDI_midiparsepitchbend);
 #ifdef SKIP_ASM
-extern SNDMIDISTATE D_a120_93C8 __asm__("sndms");
 
 /**
  * Handles a MIDI pitch bend for a sequence channel.
@@ -4974,9 +4970,9 @@ extern SNDMIDISTATE D_a120_93C8 __asm__("sndms");
  * @param data  the low data byte
  */
 void SNDI_midiparsepitchbend(int seqIndex, SNDMIDICHAN *midiChan, int channel, int data) {
-    SNDSEQINSTANCE *seqInst = &D_a120_93C8.ssi[seqIndex];
+    SNDSEQINSTANCE *seqInst = &sndms.ssi[seqIndex];
     int value, i;
-    SNDMIDIPARTIAL *partial = &D_a120_93C8.smp[0];
+    SNDMIDIPARTIAL *partial = &sndms.smp[0];
     i = 23;
     value = (*seqInst->psongpos++ << 7) + data;
     midiChan->bend = value / 128;
@@ -4996,7 +4992,6 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDI_midiprocesstick);
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern void f8F78_94B0(int, SNDMIDICHAN *, int, int) __asm__("SNDI_midiparsenoteon");
 extern void f91E0_94B0(int, SNDMIDICHAN *, int, int) __asm__("SNDI_midiparsecontrol");
-extern SNDMIDISTATE sndms_94B0 __asm__("sndms");
 
 /**
  * Runs one tick of a sequence: waits out the delay, then parses events until the next delay.
@@ -5009,7 +5004,7 @@ extern SNDMIDISTATE sndms_94B0 __asm__("sndms");
  * @param seqIndex  the sequence slot
  */
 void SNDI_midiprocesstick(int seqIndex) {
-    SNDSEQINSTANCE *seqInst = &sndms_94B0.ssi[seqIndex];
+    SNDSEQINSTANCE *seqInst = &sndms.ssi[seqIndex];
     unsigned char ev, statusByte, dataByte;
     unsigned char *readPos;
     int hi, lo;
@@ -5073,7 +5068,6 @@ void SNDI_midiprocesstick(int seqIndex) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SNDI_midiserver);
 #ifdef SKIP_ASM
-extern SNDMIDISTATE sndms_96B8 __asm__("sndms");
 
 /**
  * Runs the sequencer at 100 Hz: fades and ticks every playing sequence.
@@ -5088,7 +5082,7 @@ void SNDI_midiserver(void) {
     unsigned int lim;
     int tickCount;
     for (i = 0; i < 16; i++) {
-        seqInst = &sndms_96B8.ssi[i];
+        seqInst = &sndms.ssi[i];
         st = seqInst->status;
         if (st == kSNDSEQ_Playing && (seqInst->fadepertick == 0 || SNDI_midiupdatefade(i) == 0)) {
             tickCount = seqInst->servertick;
@@ -5110,7 +5104,6 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDmidiinit);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern SNDMIDIPARTIAL D_0050A820_97D8[] __asm__("D_0050A820");
-extern SNDMIDISTATE sndms_97D8 __asm__("sndms");
 /**
  * Starts the MIDI sequencer: clears all sequences and note voices and adds its 100 Hz client.
  *
@@ -5130,7 +5123,7 @@ int SNDmidiinit(void) {
         D_0050A820_97D8[i].shandle = -1;
     }
     for (i = 0; i < 16; i++) {
-        SNDSEQINSTANCE *seqInst = &sndms_97D8.ssi[i];
+        SNDSEQINSTANCE *seqInst = &sndms.ssi[i];
         seqInst->seqhandle = -1;
         seqInst->status = 0;
     }
@@ -5166,7 +5159,6 @@ int SNDmidirestore(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDmidistopall);
 #ifdef SKIP_ASM
-extern SNDMIDISTATE sndms_A120_98C0 __asm__("sndms");
 
 /**
  * Stops all 16 sequences (SNDseqstop on each slot's handle) inside the critical section.
@@ -5178,7 +5170,7 @@ int SNDmidistopall(void) {
 
     SNDSYS_entercritical();
     for (i = 0; i < 16; i++) {
-        SNDseqstop(sndms_A120_98C0.ssi[i].seqhandle);
+        SNDseqstop(sndms.ssi[i].seqhandle);
     }
     SNDSYS_leavecritical();
     return 0;
@@ -5189,7 +5181,6 @@ int SNDmidistopall(void) {
 INCLUDE_ASM("ealib/seg_2B4578", SNDseqstop);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern SNDMIDISTATE sndms_9920 __asm__("sndms");
 
 /**
  * Stops a sequence and its notes.
@@ -5207,9 +5198,9 @@ int SNDseqstop(int seqHandle) {
     int i;
 
     if (ch < 0) return ch;
-    seqInst = &sndms_9920.ssi[ch];
+    seqInst = &sndms.ssi[ch];
     if (seqInst->status != 0) {
-        voiceSlot = sndms_9920.smp;
+        voiceSlot = sndms.smp;
         for (i = 0; i < 24; i++, voiceSlot++) {
             if (voiceSlot->seqindex == ch) {
                 if (voiceSlot->shandle >= 0) SNDstop(voiceSlot->shandle);
@@ -5232,7 +5223,6 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDMIDI_play);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* sndms: the MIDI sequence player (smidi.h). */
-extern SNDMIDISTATE sndms_9A00 __asm__("sndms");
 
 /**
  * Starts playing a MIDI sequence in a free sequence slot.
@@ -5260,15 +5250,15 @@ int SNDMIDI_play(SNDPLAYOPTS *hdr, unsigned char *data, int bankHandle, int drum
     } else if (*(int *)data == kSNDMIDI_TagMIDx) {
         data += 4;
     }
-    sndms_9A00.lasthandle += 0x20;
-    if (sndms_9A00.lasthandle < 0) sndms_9A00.lasthandle = 0;
+    sndms.lasthandle += 0x20;
+    if (sndms.lasthandle < 0) sndms.lasthandle = 0;
     for (i = 0; i < 16; i++) {
-        seqInst = &sndms_9A00.ssi[i];
+        seqInst = &sndms.ssi[i];
         if (seqInst->seqhandle < 0) {
             seqInst->miditick = 0;
             seqInst->servertick = 0;
             seqInst->tempo = (hdr->tempomult * 100) >> 12;
-            seqInst->seqhandle = sndms_9A00.lasthandle | i;
+            seqInst->seqhandle = sndms.lasthandle | i;
             seqInst->psongpos = data;
             seqInst->bhandle = bankHandle;
             seqInst->drumbhandle = drumBankHandle;
@@ -5299,7 +5289,6 @@ int SNDMIDI_play(SNDPLAYOPTS *hdr, unsigned char *data, int bankHandle, int drum
 INCLUDE_ASM("ealib/seg_2B4578", SNDMIDI_pitchmult);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern SNDMIDISTATE sndms_9B68 __asm__("sndms");
 
 /**
  * Sets a playing sequence's pitch multiplier.
@@ -5319,11 +5308,11 @@ int SNDMIDI_pitchmult(int seqHandle, int pitchMult) {
     int i;
 
     if (ch < 0) return ch;
-    seqInst = &sndms_9B68.ssi[ch];
+    seqInst = &sndms.ssi[ch];
     if (pitchMult != seqInst->pitchmult) {
         if (seqInst->status != kSNDSEQ_Playing) goto out;
         seqInst->pitchmult = pitchMult;
-        voiceSlot = sndms_9B68.smp;
+        voiceSlot = sndms.smp;
         for (i = 23; i >= 0; i--, voiceSlot++) {
             if (voiceSlot->seqindex == ch && voiceSlot->shandle >= 0) SNDpitchmult(voiceSlot->shandle, pitchMult);
         }
@@ -5338,7 +5327,6 @@ out:
 INCLUDE_ASM("ealib/seg_2B4578", SNDMIDI_azimuth);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern SNDMIDISTATE sndms_9C20 __asm__("sndms");
 extern void SND3dpos_9C20(int, unsigned short, int) __asm__("SND3dpos");
 
 
@@ -5360,11 +5348,11 @@ int SNDMIDI_azimuth(int seqHandle, int azimuth) {
     int i;
 
     if (ch < 0) return ch;
-    seqInst = &sndms_9C20.ssi[ch];
+    seqInst = &sndms.ssi[ch];
     if (azimuth != seqInst->azimuth) {
         if (seqInst->status != kSNDSEQ_Playing) goto out;
         seqInst->azimuth = azimuth;
-        voiceSlot = sndms_9C20.smp;
+        voiceSlot = sndms.smp;
         for (i = 23; i >= 0; i--, voiceSlot++) {
             if (voiceSlot->seqindex == ch && voiceSlot->shandle >= 0) {
                 azimuth = seqInst->azimuth + (seqInst->smc[voiceSlot->channel].azimuth10 << 6);
@@ -5382,7 +5370,6 @@ out:
 INCLUDE_ASM("ealib/seg_2B4578", SNDseqpause);
 #ifdef SKIP_ASM
 extern signed char SNDseqstatus();
-extern SNDMIDISTATE sndms_9D00 __asm__("sndms");
 
 /**
  * Pauses a sequence: stops its notes and sets state 5.
@@ -5404,9 +5391,9 @@ int SNDseqpause(int seqHandle) {
         SNDSYS_leavecritical();
         return seqIndex;
     }
-    seqInst = &sndms_9D00.ssi[seqIndex];
+    seqInst = &sndms.ssi[seqIndex];
     if (seqInst->status == kSNDSEQ_Playing) {
-        voiceSlot = sndms_9D00.smp;
+        voiceSlot = sndms.smp;
         seqInst->status = kSNDSEQ_Paused;
         i = 23;
         do {
@@ -5428,7 +5415,6 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDseqresume);
 #ifdef SKIP_ASM
 extern int SNDI_midigetseqindex(int);
 extern int SNDseqstatus_9DC8(int) __asm__("SNDseqstatus");
-extern SNDMIDISTATE sndms_9DC8 __asm__("sndms");
 
 /**
  * Resumes a paused sequence (state 5 back to 3).
@@ -5449,7 +5435,7 @@ int SNDseqresume(int seqHandle) {
         SNDSYS_leavecritical();
         return seqindex;
     }
-    pssi = &sndms_9DC8.ssi[seqindex];
+    pssi = &sndms.ssi[seqindex];
     if (pssi->status == kSNDSEQ_Paused) {
         pssi->status = kSNDSEQ_Playing;
     }
@@ -5462,7 +5448,6 @@ int SNDseqresume(int seqHandle) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDseqvol);
 #ifdef SKIP_ASM
-extern SNDMIDISTATE sndms_9E48 __asm__("sndms");
 extern int SNDI_midigetseqindex_9E48(int seqHandle) __asm__("SNDI_midigetseqindex");
 
 /**
@@ -5484,14 +5469,14 @@ int SNDseqvol(int seqHandle, int vol) {
     }
     {
         int key = vol << 16;
-        SNDSEQINSTANCE *seqInst = &sndms_9E48.ssi[idx];
+        SNDSEQINSTANCE *seqInst = &sndms.ssi[idx];
         seqInst->fadepertick = 0;
         if (seqInst->progvol != key) {
             if (seqInst->status == kSNDSEQ_Playing) {
                 SNDMIDIPARTIAL *voiceSlot;
                 int i;
                 seqInst->progvol = key;
-                voiceSlot = sndms_9E48.smp;
+                voiceSlot = sndms.smp;
                 i = 23;
                 do {
                     if (voiceSlot->seqindex == idx) {
@@ -5515,7 +5500,6 @@ int SNDseqvol(int seqHandle, int vol) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDseqautovol);
 #ifdef SKIP_ASM
-extern SNDMIDISTATE sndms_9F38 __asm__("sndms");
 
 /**
  * Fades a playing sequence's volume to a target over a number of 100 Hz ticks.
@@ -5534,7 +5518,7 @@ int SNDseqautovol(int seqHandle, int fadeTicks, int targetVol) {
     int targetFixed;
     seqIndex = SNDI_midigetseqindex(seqHandle);
     if (seqIndex < 0) return seqIndex;
-    seqInst = &sndms_9F38.ssi[seqIndex];
+    seqInst = &sndms.ssi[seqIndex];
     if (seqInst->status == kSNDSEQ_Playing) {
         if (fadeTicks <= 0) fadeTicks = 1;
         targetFixed = targetVol << 16;
@@ -5549,7 +5533,6 @@ int SNDseqautovol(int seqHandle, int fadeTicks, int targetVol) {
 INCLUDE_ASM("ealib/seg_2B4578", SNDseqstatus);
 #ifdef SKIP_ASM
 signed char SNDI_midigetseqindex_9FC8(int seqHandle) __asm__("SNDI_midigetseqindex");
-extern SNDMIDISTATE sndms_A120 __asm__("sndms");
 
 /**
  * Returns a sequence's status.
@@ -5566,7 +5549,7 @@ signed char SNDseqstatus(int seqHandle) {
 
     var_5 = SNDI_midigetseqindex_9FC8(seqHandle);
     if (var_5 >= 0) {
-        temp_2 = &sndms_A120.ssi[var_5];
+        temp_2 = &sndms.ssi[var_5];
         var_5 = temp_2->status;
         if (var_5 == kSNDSEQ_Playing) {
             var_5 = (temp_2->fadepertick != 0) ? kSNDSEQ_Fading : var_5;
