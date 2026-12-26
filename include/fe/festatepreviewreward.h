@@ -22,11 +22,13 @@ struct cUIState;
 struct cUIThing;
 
 struct cFEStatePreviewReward : public cFEState {
+    enum { kSquare = 0, kHorizontal = 1, kVertical = 2, kNumOrientations = 3 };     // mOrientation (names ours)
+
     // cFEState (fe/festate.h, no data of its own; [R] the destructor stores cFEState_vtbl), on top of
     // cUIState (ui/uistate.h, 0x48)
     // --- cFEStatePreviewReward
-    cUIIcon* mpIcon[3];             // 0x048 [O]
-    cUIThing* mpGroup[3];           // 0x054 [O]
+    cUIIcon* mpIcon[kNumOrientations];             // 0x048 [O]
+    cUIThing* mpGroup[kNumOrientations];           // 0x054 [O]
     void* mpReward;                 // 0x060 [O]
     int mCharID;                    // 0x064 [O]
     int mRewardType;                // 0x068 [O]
@@ -35,18 +37,18 @@ struct cFEStatePreviewReward : public cFEState {
     int mOrientation;               // 0x074 [O]
 
     // Methods bound to their retail symbols by asm labels.
-    cFEStatePreviewReward(cUIEngine* engine, cUIState* owner, signed char player)
+    cFEStatePreviewReward(cUIEngine* pEngine, cUIState* pParentState, signed char userNum)
         __asm__("__21cFEStatePreviewRewardP9cUIEngineP8cUIStateSc");
     cFEStatePreviewReward();
-    void setReward(int kind, void* data);
+    void setReward(int rewardType, void* pReward);
     void loadTexture(const char* fileName);
     void updateTextureLoad();
     virtual ~cFEStatePreviewReward();   // g++'s own symbol _$_21cFEStatePreviewReward (the retail label renamed)
     virtual void onCreateScreen();
     virtual void onUpdate();
-    virtual bool onInputBegin(cUIInput* obj);
+    virtual bool onInputBegin(cUIInput* pInput);
     virtual void onWidgetCreate(cUIThing* pWidget);
-    virtual int onWidgetMenu(cUIMenu* menu, unsigned int event, unsigned int);
+    virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int);
     static int isRewardHorizontal();
     static int isRewardVertical();
     static int isRewardSquare();

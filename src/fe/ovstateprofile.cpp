@@ -151,7 +151,7 @@ INCLUDE_ASM("fe/ovstateprofile", displayOff__16cOVState_PROFILE);
 void cOVState_PROFILE::displayOff()
 {
     if (displayFileOK() != 0) {
-        if (((cMCOverlayManager*)SSXApp->getMCManager())->mpMemCard->IsAvailable1() != 0) {
+        if (SSXApp->getMCManager()->mpMemCard->IsAvailable1() != 0) {
             triggerDisplayState(3);
             displayOn();
             return;
@@ -170,7 +170,6 @@ void cOVState_PROFILE::displayOff()
 //100%
 INCLUDE_ASM("fe/ovstateprofile", displayOn__16cOVState_PROFILE);
 #ifdef SKIP_ASM
-extern "C" void GetDeviceDisplayString__17cMCOverlayManageriPUsi(void* mp, int dev, unsigned short* buf, int len);
 
 
 static inline cUIText* getObj_1380(cOVState_PROFILE* self, char* name)
@@ -204,7 +203,7 @@ void cOVState_PROFILE::displayOn()
     cOVState_PROFILE* self = this;
     unsigned short buf[800];
     char name[0x40];
-    cMCOverlayManager* mp = (cMCOverlayManager*)SSXApp->getMCManager();
+    cMCOverlayManager* mp = SSXApp->getMCManager();
     if (self->displayFileOK()) {
         if (!mp->mpMemCard->IsAvailable1()) {
             cFEMemCard::callbackDisplayNoCards();
@@ -215,7 +214,7 @@ void cOVState_PROFILE::displayOn()
             self->triggerDisplayState(3);
     }
     if (self->displayFileOK()) {
-        GetDeviceDisplayString__17cMCOverlayManageriPUsi(mp, mp->mSelectedDevice, buf, 800);
+        mp->GetDeviceDisplayString(mp->mSelectedDevice, buf, 800);
         int first = 0;
         getObj_1380(self, "Memory card text")->setUnicodeStringWrap(buf);
         self->mLastSelectedDevice = mp->mSelectedDevice;
@@ -403,7 +402,7 @@ INCLUDE_ASM("fe/ovstateprofile", onWidgetMenu__16cOVState_PROFILEP7cUIMenuUiUi);
  */
 int cOVState_PROFILE::onWidgetMenu(cUIMenu* menu, unsigned int key, unsigned int)
 {
-    cMCOverlayManager* mgr = (cMCOverlayManager*)SSXApp->getMCManager();
+    cMCOverlayManager* mgr = SSXApp->getMCManager();
     switch (key) {
     case cUIMenu::kONNEXT:
     case cUIMenu::kONOPTION:
@@ -465,7 +464,7 @@ void cOVState_PROFILE::onWidgetEvent(cUIThing* item, unsigned int event)
         char buf[0x70];
         char fmt[0x70];
         char* name = self->mpKeyboard->mszEditString;
-        strcpy3(((cMCOverlayManager*)SSXApp->getMCManager())->mNewFileName, name);
+        strcpy3(SSXApp->getMCManager()->mNewFileName, name);
         cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
         if ((int)strlen(name) != 0) {
             player->setPlayerName(self->mPlayerIdx, name);
@@ -475,7 +474,7 @@ void cOVState_PROFILE::onWidgetEvent(cUIThing* item, unsigned int event)
             player->setPlayerName(self->mPlayerIdx, buf);
         }
         player->submit();
-        ((cMCOverlayManager*)SSXApp->getMCManager())->writeSetFileType(kMCFileType_Profile, self->mPlayerIdx);
+        SSXApp->getMCManager()->writeSetFileType(kMCFileType_Profile, self->mPlayerIdx);
         self->mIsProcessing = 1;
         self->mIsSavePressed = 1;
         self->mState = cFEMemCard::kSAVING;
@@ -484,7 +483,7 @@ void cOVState_PROFILE::onWidgetEvent(cUIThing* item, unsigned int event)
     case cUIState::kONNEXT: {
         if (((char*)item) == 0) break;
         if (self->mIsProcessing != 0) break;
-        cMCOverlayManager* mp = (cMCOverlayManager*)SSXApp->getMCManager();
+        cMCOverlayManager* mp = SSXApp->getMCManager();
         if (self->mScreenStatus != cFEMemCard::kDISPLAY_ON) break;
         mp->mFileCursor = self->mSlot = item->mMiscData;
         if (self->mState == cFEMemCard::kCHECKING) {
@@ -520,7 +519,7 @@ void cOVState_PROFILE::onWidgetEvent(cUIThing* item, unsigned int event)
         break;
     }
     case cUIState::kONPREV: {
-        cMCOverlayManager* mp = (cMCOverlayManager*)SSXApp->getMCManager();
+        cMCOverlayManager* mp = SSXApp->getMCManager();
         if (self->mIsProcessing != true) {
             int st = self->mState;
             if (st != cFEMemCard::kDONE) {
@@ -535,7 +534,7 @@ void cOVState_PROFILE::onWidgetEvent(cUIThing* item, unsigned int event)
     }
     case cUIState::kONOPTION:
         if (self->mIsProcessing != true && self->mState != cFEMemCard::kDONE) {
-            cMCOverlayManager* mp = (cMCOverlayManager*)SSXApp->getMCManager();
+            cMCOverlayManager* mp = SSXApp->getMCManager();
             if (mp->mpMemCard->IsActionable(mp->mSelectedDevice) != 0) {
                 mp->mFileCursor = self->mSlot = item->mMiscData;
                 if (self->mState == cFEMemCard::kCHECKING) {

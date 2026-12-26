@@ -8,11 +8,11 @@
 
 extern float gFadedColour[4];
 extern float gSolidColour[4];
-extern float gtEnabled[4];
-extern float gtNonSelectedKey[4];
-extern float gtNotStatic[4];
-extern float gtSelectedKey[4];
-extern float gtStaticColor[4];
+extern tARGB gtEnabled;
+extern tARGB gtNonSelectedKey;
+extern tARGB gtNotStatic;
+extern tARGB gtSelectedKey;
+extern tARGB gtStaticColor;
 extern float kColourEnabled[4];
 extern float kInvalidColour[4];
 extern float kOriginalColour[4];

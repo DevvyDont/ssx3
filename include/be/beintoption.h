@@ -33,70 +33,6 @@
 #include "vtable.h"
 #include "be/beinterface.h"
 
-struct tBEOptionDB;
-
-struct cBEOptionInterface : public cBEInterface {
-    // cBEInterface (0x00-0x0F, be/beinterface.h):
-    //   bIsActive: [R] getThis sets 0; [U] cBEOptionInterface::setOptionActive (static: instance->bIsActive = arg);
-    //       cBEPreRaceState::onEnter/onExit, cBEPostRaceState::onEnter/onExit, cBERaceState::onEnter/onExit set 0/1
-    //   the vptr (0x0C): [R] getThis and cBEOptionInterface::cBEOptionInterface store cBEOptionInterface_vtbl; [P]
-    //       __18cBEOptionInterface; [U] defaultSound/defaultGame/defaultHUD/defaultCtrl and cFEStateNetQuickMessages::onResetMessagesPopupEvent call slot 1
-    //       (submit) through it, cBESaveInterface::loadSaveGame slot 2 (discard)
-
-    // Methods bound to their retail symbols by asm labels.
-    cBEOptionInterface();
-    void setUseMetricUnits(bool useMetricUnits);
-    void setUseWidescreen(unsigned char widescreen);
-    void setLanguage(unsigned char language);
-    void setBrightness(unsigned char brightness);
-    void setReplayOption(unsigned char replayOption);
-    void setSoundMode(unsigned char soundMode);
-    void setAudioMix(unsigned char audioMix);
-    void setRadioBigVolume(unsigned char radioVolume);
-    void setCharacterVolume(unsigned char charVolume);
-    void setSFXVolume(unsigned char sfxVolume);
-    void setUseArcadeSFX(bool useArcadeSfx);
-    void setUseDJSpeechSFX(bool useDJSpeech);
-    void setUseVOIP(int useVoip);
-    void setQuickKeyMessage(int idx, const char* name);
-    void setHUDDetail(int value) __asm__("cBEOptionInterface_setHUDDetail");
-    void setVtDelta(signed char vertDelta);
-    void setHzDelta(signed char horzDelta);
-    void revert();
-    void defaultSound();
-    void defaultGame();
-    void defaultHUD();
-    void defaultCtrl();
-    char* getQuickKeyMessage(int i);
-    void resetQuickKey(int i);
-    void resetAllQuickKeys();
-    int getDefaultQuickKeyMessageHashValue(int value);
-    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
-    virtual void discard();
-    virtual void submit();
-    static void purgeInterface();
-    static int getUseAutoLoad();
-    static int getLanguage();
-    static tBEOptionDB getOptions();        // the whole block, copied
-    static int getSoundMode();
-    static int getAudioMix();
-    static int getRadioBigVolume();
-    static int getSFXVolume();
-    static int getUseArcadeSFX();
-    static int getUseDJSpeechSFX();
-    static int getUseVOIP();
-    static void setOptionActive(bool isActive);
-
-    static tBEOptionDB mOption __asm__("cBEOptionInterface_mOption");
-};
-
-extern cBEOptionInterface* cBEOptionInterface_instance;
-
-CHECK_SIZE(cBEOptionInterface, 0x10);
-RETAIL_VTABLE_ALIAS("_vt$18cBEOptionInterface", "cBEOptionInterface_vtbl")
-
-// The one options interface (On Tour: cBEOptionInterface::instance), created by cBEOptionInterface_getThis.
-
 // tBEOptionDB: the option block itself, the static cBEOptionInterface::mOption (retail cBEOptionInterface_mOption,
 // D_00535610) and its saved copy cBELibrary_optionDB. Name and members: [O] On Tour struct tBEOptionDB (0x288: one
 // word of bit-fields, the HUD / camera byte, the two screen offsets, the quick-chat messages); [R] the same 0x288
@@ -130,8 +66,6 @@ struct tBEOptionDB {
     char szQuickMessage[10][64];        // 0x7 [O]; [R] setQuickKeyMessage / resetQuickKey: 64-byte entries from +7
 };
 
-inline tBEOptionDB cBEOptionInterface::getOptions() { return mOption; }
-
 // tBEOptionDB::iUseWidescreen's settings (names ours). [U] the game options screen
 // (cFEStateOptionsGame::onCreateScreen) lists kT_CMNOff, kT_19Widescreen169 and kT_19WidescreenAnimorphic in this order
 // and selects iUseWidescreen.
@@ -140,6 +74,74 @@ enum eWidescreenSetting {
     kWidescreen_16x9 = 1,
     kWidescreen_Anamorphic = 2
 };
+
+CHECK_OFFSET(tBEOptionDB, iVtDelta, 0x5);
+CHECK_OFFSET(tBEOptionDB, iHzDelta, 0x6);
+CHECK_OFFSET(tBEOptionDB, szQuickMessage, 0x7);
+CHECK_SIZE(tBEOptionDB, 0x288);
+
+struct cBEOptionInterface : public cBEInterface {
+    // cBEInterface (0x00-0x0F, be/beinterface.h):
+    //   bIsActive: [R] getThis sets 0; [U] cBEOptionInterface::setOptionActive (static: instance->bIsActive = arg);
+    //       cBEPreRaceState::onEnter/onExit, cBEPostRaceState::onEnter/onExit, cBERaceState::onEnter/onExit set 0/1
+    //   the vptr (0x0C): [R] getThis and cBEOptionInterface::cBEOptionInterface store cBEOptionInterface_vtbl; [P]
+    //       __18cBEOptionInterface; [U] defaultSound/defaultGame/defaultHUD/defaultCtrl and cFEStateNetQuickMessages::onResetMessagesPopupEvent call slot 1
+    //       (submit) through it, cBESaveInterface::loadSaveGame slot 2 (discard)
+
+    // Methods bound to their retail symbols by asm labels.
+    cBEOptionInterface();
+    void setUseMetricUnits(bool useMetricUnits) { mOption.iUseMetricUnits = useMetricUnits != 0; }
+    void setUseWidescreen(unsigned char widescreen) { mOption.iUseWidescreen = widescreen; }
+    void setLanguage(unsigned char language) { mOption.iLanguage = language; }
+    void setBrightness(unsigned char brightness) { mOption.iBrightness = brightness; }
+    void setReplayOption(unsigned char replayOption) { mOption.iReplayOption = replayOption; }
+    void setSoundMode(unsigned char soundMode) { mOption.iSoundMode = soundMode; }
+    void setAudioMix(unsigned char audioMix) { mOption.iAudioMix = audioMix; }
+    void setRadioBigVolume(unsigned char radioVolume) { mOption.iRadioBigVolume = radioVolume; }
+    void setCharacterVolume(unsigned char charVolume) { mOption.iCharVolume = charVolume; }
+    void setSFXVolume(unsigned char sfxVolume) { mOption.iSFXVolume = sfxVolume; }
+    void setUseArcadeSFX(bool useArcadeSfx) { mOption.iUseArcadeSFX = useArcadeSfx != 0; }
+    void setUseDJSpeechSFX(bool useDJSpeech) { mOption.iUseDJSpeech = useDJSpeech != 0; }
+    void setUseVOIP(int useVoip) { mOption.iUseVOIP = useVoip != 0; }
+    void setQuickKeyMessage(int idx, const char* name);
+    void setHUDDetail(int value) __asm__("cBEOptionInterface_setHUDDetail");
+    void setVtDelta(signed char vertDelta);
+    void setHzDelta(signed char horzDelta);
+    void revert();
+    void defaultSound();
+    void defaultGame();
+    void defaultHUD();
+    void defaultCtrl();
+    char* getQuickKeyMessage(int i);
+    void resetQuickKey(int i);
+    void resetAllQuickKeys();
+    int getDefaultQuickKeyMessageHashValue(int value);
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual void discard();
+    virtual void submit();
+    static void purgeInterface();
+    // A copy of the whole block (retail has it out of line as cBEOptionInterface_getOptions, a C function here).
+    static tBEOptionDB getOptions() { return mOption; }
+    static int getUseAutoLoad() { return 0; }
+    static int getLanguage() { return mOption.iLanguage; }
+    static int getSoundMode() { return mOption.iSoundMode; }
+    static int getAudioMix() { return mOption.iAudioMix; }
+    static int getRadioBigVolume() { return mOption.iRadioBigVolume; }
+    static int getSFXVolume() { return mOption.iSFXVolume; }
+    static int getUseArcadeSFX();
+    static bool getUseDJSpeechSFX() { return mOption.iUseDJSpeech; }
+    static bool getUseVOIP() { return mOption.iUseVOIP; }
+    static void setOptionActive(bool isActive);
+
+    static tBEOptionDB mOption __asm__("cBEOptionInterface_mOption");
+};
+
+extern cBEOptionInterface* cBEOptionInterface_instance;
+
+CHECK_SIZE(cBEOptionInterface, 0x10);
+RETAIL_VTABLE_ALIAS("_vt$18cBEOptionInterface", "cBEOptionInterface_vtbl")
+
+// The one options interface (On Tour: cBEOptionInterface::instance), created by cBEOptionInterface_getThis.
 
 // The options' language index (tBEOptionDB::iLanguage, bits 22..24 of cBEOptionInterface_mOption's first word; names
 // ours). [U] cSSXAudio::GetSpeechLanguage maps 0..3 to kSPEECHLANG_English, French, German and Spanish (anything else to English);
@@ -154,11 +156,6 @@ enum {
     kOptionWidescreenShift = 20,
     kOptionWidescreenMask = 3 << kOptionWidescreenShift
 };
-
-CHECK_OFFSET(tBEOptionDB, iVtDelta, 0x5);
-CHECK_OFFSET(tBEOptionDB, iHzDelta, 0x6);
-CHECK_OFFSET(tBEOptionDB, szQuickMessage, 0x7);
-CHECK_SIZE(tBEOptionDB, 0x288);
 
 // ---- The race rules block cBERules::mRules (views group D) ----
 //

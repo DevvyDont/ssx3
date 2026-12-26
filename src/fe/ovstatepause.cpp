@@ -924,7 +924,6 @@ void cOVState_PAUSE_OPTIONS::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/ovstatepause", onPreRender2D__22cOVState_PAUSE_OPTIONS);
 #ifdef SKIP_ASM
-extern "C" void DisableTextWidget(void* obj);
 
 static inline bool isField_FA100(signed char* g, int off, int v)
 {
@@ -947,17 +946,17 @@ void cOVState_PAUSE_OPTIONS::onPreRender2D()
         if (pair2 != 0) {
             pair2->setStatic(1);
         }
-        void* camSelect2 = mpScreen->getObjectByHashName(GetHashValue32("camera 2 select"));
+        cUIThing* camSelect2 = mpScreen->getObjectByHashName(GetHashValue32("camera 2 select"));
         if (camSelect2 != 0) {
             DisableTextWidget(camSelect2);
         }
-        void* label2 = mpScreen->getObjectByHashName(GetHashValue32("2lb"));
+        cUIThing* label2 = mpScreen->getObjectByHashName(GetHashValue32("2lb"));
         if (label2 != 0) {
             DisableTextWidget(label2);
         }
     }
     if (!isField_FA100((signed char*)&cBENewRaceInterface_newRace, 72, 4)) {
-        void* saveItem = mpScreen->getObjectByHashName(GetHashValue32("save"));
+        cUIThing* saveItem = mpScreen->getObjectByHashName(GetHashValue32("save"));
         if (saveItem != 0) {
             DisableTextWidget(saveItem);
         }

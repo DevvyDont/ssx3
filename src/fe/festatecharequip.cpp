@@ -129,7 +129,7 @@ INCLUDE_ASM("fe/festatecharequip", compareEquipItems);
  * Compares two item pointers for qsort, ordering them by the signed short at +0xA of the items they point to,
  * ascending.
  *
- * Both arguments (@p self, @p other) point at array elements, each a pointer to an item. cFEStateCharEquip::buildItemList passes it to
+ * Both arguments (@p self, @p other) point at array elements, each a pointer to an item. buildItemList__17cFEStateCharEquipi passes it to
  * qsort to sort its list of equipment item pointers.
  *
  * @param other  the second element
@@ -167,7 +167,7 @@ static inline cTextureElement* Find_8DB8(cUIEngine* mgr, int hash)
  * and checkbox texture elements and sets the user's FE rider to the character (cFERiderManager::setHumanCharacter).
  *
  * With a store or a mode switch, mStoreNum is the last hub's peak (2 for kLOCATION_HUB_C / _D, 3 for
- * kLOCATION_HUB_E, else 1), otherwise -1. Builds the root item list (cFEStateCharEquip::buildItemList) and loads the
+ * kLOCATION_HUB_E, else 1), otherwise -1. Builds the root item list (buildItemList__17cFEStateCharEquipi) and loads the
  * character's icon file into the FE file cache (slot kept in mIconsFileIndex).
  *
  * @param mem  the state being constructed (this)
@@ -298,7 +298,7 @@ extern "C" void* __17cFEStateCharEquipP9cUIEngineScii(cFEStateCharEquip* mem, cU
  * and checkbox texture elements and sets the user's FE rider to the character (cFERiderManager::setHumanCharacter).
  *
  * With a store or a mode switch, mStoreNum is the last hub's peak (2 for kLOCATION_HUB_C / _D, 3 for
- * kLOCATION_HUB_E, else 1), otherwise -1. Builds the root item list (cFEStateCharEquip::buildItemList) and loads the
+ * kLOCATION_HUB_E, else 1), otherwise -1. Builds the root item list (buildItemList__17cFEStateCharEquipi) and loads the
  * character's icon file into the FE file cache (slot kept in mIconsFileIndex).
  *
  * @param owner  the UI engine (On Tour pEngine)
@@ -468,7 +468,7 @@ extern "C" void update3DPositions__17cFEStateCharEquip(cFEStateCharEquip* self);
  *
  * Puts the rider's draw layer (+0xC2C) at 0x11 and clears its +0xCCC; when its character id is below 10 and
  * its model is ready (+0xCB4, +0xCB8), restarts its animation with animation 0x1B2. Resets the zoom (0xAA4)
- * and turn (0xAAC) to 0 and the pan (0xAA8) to -1, places the camera and models (cFEStateCharEquip::update3DPositions) and switches
+ * and turn (0xAAC) to 0 and the pan (0xAA8) to -1, places the camera and models (update3DPositions__17cFEStateCharEquip) and switches
  * the front-end sound-bank mode to 2.
  */
 void cFEStateCharEquip::onCreateScreen()
@@ -758,7 +758,7 @@ extern "C" void updatePreviewLoad__17cFEStateCharEquip(cFEStateCharEquip* self);
  * Runs the base update cUIState::onUpdate(); once the icon file (0xA64) is ready in the FE file cache, marks it
  * (0xA60) and refreshes the selected item's preview (cFEStateCharEquip::updatePreview). "loading text" shows in store mode while
  * a large preview is pending (0xA6C, 0x95C), otherwise until the FE rider's model is shown (+0xCC8). Then
- * cFEStateCharEquip::updatePreviewLoad() advances the preview load and cFEStateCharEquip::update3DPositions() places the camera and models.
+ * cFEStateCharEquip::updatePreviewLoad() advances the preview load and update3DPositions__17cFEStateCharEquip() places the camera and models.
  */
 void cFEStateCharEquip::onUpdate()
 {
@@ -1173,7 +1173,7 @@ static inline int isDetailK19A3D0(cFEStateCharEquip* self)
  * Flips +0xC8, sets the screen up for the new mode (cFEStateCharEquip::initInventoryPreview or cFEStateCharEquip::initStorePreview) and labels the button help (+0x50)
  * with the other mode (kT_CMNBuyGear in the inventory, kT_CMNEquipGear in the store). Then empties the category stack
  * (depth +0x120 = 0, the 80 bytes at +0xD0 filled with kBolt_None), updates the heading and rebuilds and redraws the
- * list (cFEStateCharEquip::buildItemList, cFEStateCharEquip::redrawRows with 1, 1).
+ * list (buildItemList__17cFEStateCharEquipi, cFEStateCharEquip::redrawRows with 1, 1).
  */
 void cFEStateCharEquip::switchEquipMode()
 {
@@ -1696,7 +1696,7 @@ extern "C" bool isStoreCategoryEmpty__17cFEStateCharEquipP9cBEBoltDBP16cBECharPr
  * Reports whether a category has nothing to buy in the current store.
  *
  * Lists the category's items and returns false at the first one with flag 4, not a category, whose character entry
- * lacks flag 2 and whose store number equals +0xCC. Unlike cFEStateCharEquip::buildItemList's item test it does not accept +0xCC == -1.
+ * lacks flag 2 and whose store number equals +0xCC. Unlike buildItemList__17cFEStateCharEquipi's item test it does not accept +0xCC == -1.
  *
  * @param library  the item library
  * @param db       the character's item entries
@@ -1766,7 +1766,7 @@ struct sCharEquip_B180 {
     int count;                      // 0x958
 };
 
-// PORT: the unit declares cFEStateCharEquip::buildItemList as void; the body returns the item count.
+// PORT: the unit declares buildItemList__17cFEStateCharEquipi as void; the body returns the item count.
 extern "C" int cFEStateCharEquip_buildItemList_impl(void* selfv, int cat) __asm__("buildItemList__17cFEStateCharEquipi");
 /**
  * Builds the equip screen's item list for a category.

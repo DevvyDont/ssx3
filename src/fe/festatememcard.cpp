@@ -69,7 +69,7 @@ cFEStateMemCard::cFEStateMemCard(cUIEngine* engine) : cFEMemCard(engine, 2)
     mPopupType = 26;
     mMissingSavedFileTypeFlags = -1;
     mCard1MissingSavedFileTypeFlags = -1;
-    cMCOverlayManager* mc = (cMCOverlayManager*)SSXApp->getMCManager();
+    cMCOverlayManager* mc = SSXApp->getMCManager();
     mc->mRetryToInit = one;
     mc->mPollForNoCard = one;
     mc->mPollForUnformatted = one;
@@ -155,7 +155,7 @@ INCLUDE_ASM("fe/festatememcard", onUpdate__15cFEStateMemCard);
 void cFEStateMemCard::onUpdate()
 {
     cFEMemCard::onUpdate();
-    if (((cMCOverlayManager*)SSXApp->getMCManager())->isManagerDone() != 0 || mState == cFEMemCard::kDONE) {
+    if (SSXApp->getMCManager()->isManagerDone() != 0 || mState == cFEMemCard::kDONE) {
         cUIThing* obj = mpScreen->getObjectByHashName(GetHashValue32("exclam"));
         if (obj != 0) {
             obj->deleteAnimation();
@@ -173,10 +173,6 @@ extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
 extern cFEStateMemCard* cFEStateMemCard_mInstance_K186C98 __asm__("cFEStateMemCard_mInstance");
 
 
-struct sLocalK186C98 {
-    int v[8];
-};
-
 /**
  * Shows the memory-card state's "card not formatted" popup, with no buttons.
  *
@@ -190,12 +186,12 @@ struct sLocalK186C98 {
 void cFEStateMemCard::callbackConfirmFormat()
 {
     unsigned short buf[800];
-    sLocalK186C98 loc;
-    cMCOverlayManager* mp = (cMCOverlayManager*)SSXApp->getMCManager();
-    mp->getDeviceNumberString(&loc, mp->mSelectedDevice);
+    unsigned short loc[16];
+    cMCOverlayManager* mp = SSXApp->getMCManager();
+    mp->getDeviceNumberString(loc, mp->mSelectedDevice);
     cFELocale* locale = SSXApp->FELocale;
     unsigned short* formatText = locale->getStringByHash(GetHashValue32("kT_MEMOVNotFormattedPS2"));
-    sprintf1(buf, formatText, &loc);
+    sprintf1(buf, formatText, loc);
     cFEStateMemCard* st = cFEStateMemCard_mInstance_K186C98;
     st->mPopupType = 4;
     st->getPopup(buf, true, true, 0, false, false);
@@ -209,8 +205,6 @@ INCLUDE_ASM("fe/festatememcard", callbackConfirmNoCards__15cFEStateMemCard);
 extern char* cFEStateMemCard_mInstance_86D60 __asm__("cFEStateMemCard_mInstance");
 
 struct sVtW_86D60 { short delta; short index; void (*fn)(void*, unsigned short*, int); };
-struct sLocal_86D60 { int v[8]; };
-
 /**
  * Shows the memory-card state's "no card detected" popup with Yes and Retry buttons.
  *
@@ -224,16 +218,16 @@ struct sLocal_86D60 { int v[8]; };
  */
 void cFEStateMemCard::callbackConfirmNoCards()
 {
-    sLocal_86D60 loc;
+    unsigned short loc[16];
     unsigned short buf[800];
-    cMCOverlayManager* mp = (cMCOverlayManager*)SSXApp->getMCManager();
-    mp->getDeviceNumberString(&loc, mp->mSelectedDevice);
+    cMCOverlayManager* mp = SSXApp->getMCManager();
+    mp->getDeviceNumberString(loc, mp->mSelectedDevice);
     cBE::getBE()->getInterface(5);
     int need = mp->mpMemCard->SpaceRequired(cBESaveInterface::getSaveProfileSize());
     unsigned short* popupText = buf;
     cFELocale* lo = SSXApp->FELocale;
     unsigned short* fmt = lo->getStringByHash(GetHashValue32("kT_MEMFENotDetectedStartUpPS2"));
-    sprintf1(popupText, fmt, &loc, need);
+    sprintf1(popupText, fmt, loc, need);
     cFEStateMemCard* st = (cFEStateMemCard*)cFEStateMemCard_mInstance_86D60;
     st->mPopupType = 9;
     st->getPopup(popupText, false, false, 0, false, false);
@@ -282,7 +276,7 @@ INCLUDE_ASM("fe/festatememcard", callbackAcknowledgeCardStatusChange__15cFEState
  */
 bool cFEStateMemCard::callbackAcknowledgeCardStatusChange()
 {
-    cMCOverlayManager* game = (cMCOverlayManager*)SSXApp->getMCManager();
+    cMCOverlayManager* game = SSXApp->getMCManager();
     if (cFEStateMemCard::mStage >= 4) {
         if (game->hasCardStatusCriticalError()) {
             return true;
@@ -321,11 +315,11 @@ void cFEStateMemCard::callbackLoadReady()
     if (cFEStateMemCard_mInstance_86F90->mFreespaceCheckDone != 0) {
         if (cFEStateMemCard::mStage < 4)
             return;
-        cMCOverlayManager* mp = (cMCOverlayManager*)SSXApp->getMCManager();
+        cMCOverlayManager* mp = SSXApp->getMCManager();
         mp->mpMemCard->GetTitleString(mp->mFileCursor, cFEStateMemCard_mInstance_86F90->mLastLoadFileName);
         return;
     }
-    cMCOverlayManager* mp = (cMCOverlayManager*)SSXApp->getMCManager();
+    cMCOverlayManager* mp = SSXApp->getMCManager();
     if (mp->hasCardStatusCriticalError() == 0) {
         int fail = 0;
         cBE::getBE()->getInterface(5);
@@ -410,7 +404,7 @@ extern "C" void setSelectedDevice__17cMCOverlayManager(void* mp);
  */
 void cFEStateMemCard::callbackCardsChecked()
 {
-    cMCOverlayManager* mp = (cMCOverlayManager*)SSXApp->getMCManager();
+    cMCOverlayManager* mp = SSXApp->getMCManager();
     mp->selectDevice(0);
     mp->setSelectedDevice();
     mp->SetState(kMCOverlay_InitFileCheckDevice);
@@ -438,7 +432,7 @@ extern cFEStateMemCard* cFEStateMemCard_mInstance_K187230 __asm__("cFEStateMemCa
  */
 void cFEStateMemCard::callbackSysRecheckFile()
 {
-    cMCOverlayManager* mp = (cMCOverlayManager*)SSXApp->getMCManager();
+    cMCOverlayManager* mp = SSXApp->getMCManager();
     cFEStateMemCard::mStage = 0;
     cFEStateMemCard_mInstance_K187230->mMissingSavedFileTypeFlags = -1;
     cFEStateMemCard_mInstance_K187230->mFreespaceCheckDone = 0;
@@ -464,7 +458,7 @@ extern "C" void startSettingsRead__15cFEStateMemCard(void);
 void cFEStateMemCard::terminateFreeSpaceCheck()
 {
     mFreespaceCheckDone = 1;
-    cMCOverlayManager* mp = (cMCOverlayManager*)SSXApp->getMCManager();
+    cMCOverlayManager* mp = SSXApp->getMCManager();
     int flags = mCard1MissingSavedFileTypeFlags;
     if (!(flags & 2)) {
         mp->selectDevice(0);
@@ -500,10 +494,6 @@ void cFEStateMemCard::exitScreen()
 //100%
 INCLUDE_ASM("fe/festatememcard", callbackConfirmNoFreeBlocks__15cFEStateMemCard);
 #ifdef SKIP_ASM
-struct sLocal_00187360 {
-    int v[8];
-};
-
 /**
  * Shows the memory-card state's "not enough space" popup, with a Retry button.
  *
@@ -517,15 +507,15 @@ struct sLocal_00187360 {
 void cFEStateMemCard::callbackConfirmNoFreeBlocks()
 {
     unsigned short buf[800];
-    sLocal_00187360 loc;
-    cMCOverlayManager* mp = (cMCOverlayManager*)SSXApp->getMCManager();
+    unsigned short loc[16];
+    cMCOverlayManager* mp = SSXApp->getMCManager();
     cBE::getBE()->getInterface(5);
     *(int*)((char*)cFEStateMemCard_mInstance_2 + 0x19C) = 20;
     int size = mp->mpMemCard->SpaceRequired(cBESaveInterface::getSaveProfileSize());
-    mp->getDeviceNumberString(&loc, mp->mSelectedDevice);
+    mp->getDeviceNumberString(loc, mp->mSelectedDevice);
     cFELocale* locale = SSXApp->FELocale;
     unsigned short* fmt = locale->getStringByHash(GetHashValue32("kT_MEMNoSpaceStartPS2"));
-    sprintf1(buf, fmt, &loc, size);
+    sprintf1(buf, fmt, loc, size);
     cFEStateMemCard_mInstance_K186C98->getPopup(buf, false, false, 0, false, false);
     cFEStateMemCard_mInstance_86F90->mStatusPopup->setButtonText(SSXApp->FELocale->getStringByHash(GetHashValue32(
             "kT_MEMOVRetry")), 1);
@@ -560,7 +550,7 @@ void cFEStateMemCard::updateDone()
 {
     if (mIsDone != 0)
         return;
-    cMCOverlayManager* mp = (cMCOverlayManager*)SSXApp->getMCManager();
+    cMCOverlayManager* mp = SSXApp->getMCManager();
     if (moviePlaying_K1874E8(mp))
         return;
     if (cFEStateMemCard::mStage == 4 && ((mCard1MissingSavedFileTypeFlags ^ 1) & 1)) {
@@ -655,7 +645,6 @@ extern "C" void cFEStateMemCard_onPopupEvent(cFEStateMemCard* self, cUIState* po
 //100%
 INCLUDE_ASM("fe/festatememcard", displayStatus__15cFEStateMemCard);
 #ifdef SKIP_ASM
-extern "C" void GetMessage__17cMCOverlayManagerPUsi(void*, unsigned short*, int);
 
 
 /**
@@ -671,7 +660,7 @@ void cFEStateMemCard::displayStatus()
 {
     cFEStateMemCard* st = cFEStateMemCard_mInstance_86F90;
     cUIText* obj = (cUIText*)st->mpScreen->getObjectByHashName(GetHashValue32("mc messages"));
-    cMCOverlayManager* mp = (cMCOverlayManager*)SSXApp->getMCManager();
+    cMCOverlayManager* mp = SSXApp->getMCManager();
     int managerState = mp->mState;
     if (managerState == kMCOverlay_LoadStart || managerState == kMCOverlay_LoadClosing
         || managerState == kMCOverlay_LoadProgress || managerState == kMCOverlay_LoadDoneWait
@@ -681,7 +670,7 @@ void cFEStateMemCard::displayStatus()
         || managerState == kMCOverlay_CheckCardsWait || managerState == kMCOverlay_CheckCards
         || managerState == kMCOverlay_ReadingCard) {
         unsigned short buf[800];
-        GetMessage__17cMCOverlayManagerPUsi(mp, buf, 800);
+        mp->GetMessage(buf, 800);
         obj->setUnicodeStringWrap(buf);
         obj->setVisible(1);
     } else {
@@ -693,9 +682,6 @@ void cFEStateMemCard::displayStatus()
 //100%
 INCLUDE_ASM("fe/festatememcard", startProfileRead__15cFEStateMemCard);
 #ifdef SKIP_ASM
-// PORT: callers pass more args than the unit's declarations of these take.
-extern "C" void cMCOverlayManager_getFileName_r(void* self, int mode, void* buf, int size) __asm__("getFileName__17cMCOverlayManageriPUsi");
-extern "C" void playAnimation__8cUIThingP12cUIAnimationUcUsb(void* obj, void* anim, int a, int b, int c);
 
 
 /**
@@ -720,7 +706,7 @@ void cFEStateMemCard::startProfileRead()
     cFEStateMemCard::mStage = five;
     cFEStateMemCard_mInstance_86F90->mState = five;
     cBE::getBE()->getInterface(5);
-    cMCOverlayManager* mp = (cMCOverlayManager*)SSXApp->getMCManager();
+    cMCOverlayManager* mp = SSXApp->getMCManager();
     cFEStateMemCard_mInstance_86F90->mType = 0;
     cFEStateMemCard::mStage = five;
     mp->readSetSize(cBESaveInterface::getSaveProfileSize());
@@ -731,19 +717,19 @@ void cFEStateMemCard::startProfileRead()
     memCardState->mSlot = profileFile;
     memCardState->mType = 0;
     mp->SetState(53);
-    cMCOverlayManager_getFileName_r(mp, 1, name, 20);
+    mp->getFileName(kMCFileType_Profile, name, 20);
     strcpy3(fmt, "%s-%s*");
-    cMCOverlayManager::getProductCode((char*)desc, 0x10);
+    cMCOverlayManager::getProductCode(desc, 0x10);
     sprintf1(cFEStateMemCard_mInstance_86F90->mFileName, fmt, desc, name);
     ((cFEMemCard*)cFEStateMemCard_mInstance_2)->SetLoadPressed(true);
     cFEStateMemCard* st = cFEStateMemCard_mInstance_86F90;
     st->mIsProcessing = 1;
-    void* obj = st->mpScreen->getObjectByHashName(GetHashValue32("exclam"));
+    cUIThing* obj = st->mpScreen->getObjectByHashName(GetHashValue32("exclam"));
     if (obj) {
         cUIAnimationBank* bank = &cFEStateMemCard_mInstance_86F90->mpEngine->mAnimBank;
-        void* anim = bank->getAnimationByHashName(GetHashValue32("@loadanim"));
+        cUIAnimation* anim = bank->getAnimationByHashName(GetHashValue32("@loadanim"));
         if (anim)
-            playAnimation__8cUIThingP12cUIAnimationUcUsb(obj, anim, 9, 0, 0);
+            obj->playAnimation(anim, 9, 0, 0);
     }
 }
 #endif
@@ -767,7 +753,7 @@ void cFEStateMemCard::startSettingsRead()
     cFEStateMemCard::mStage = 4;
     cFEStateMemCard_mInstance_86F90->mState = 5;
     cBE::getBE()->getInterface(5);
-    cMCOverlayManager* mp = (cMCOverlayManager*)SSXApp->getMCManager();
+    cMCOverlayManager* mp = SSXApp->getMCManager();
     cFEStateMemCard* memCardState = cFEStateMemCard_mInstance_86F90;
     memCardState->mType = two;
     memCardState->mSlot = 0;
@@ -776,12 +762,12 @@ void cFEStateMemCard::startSettingsRead()
     mp->SetState(53);
     cFEStateMemCard* st = cFEStateMemCard_mInstance_86F90;
     st->mType = two;
-    void* obj = st->mpScreen->getObjectByHashName(GetHashValue32("exclam"));
+    cUIThing* obj = st->mpScreen->getObjectByHashName(GetHashValue32("exclam"));
     if (obj) {
         cUIAnimationBank* bank = &cFEStateMemCard_mInstance_86F90->mpEngine->mAnimBank;
-        void* anim = bank->getAnimationByHashName(GetHashValue32("@loadanim"));
+        cUIAnimation* anim = bank->getAnimationByHashName(GetHashValue32("@loadanim"));
         if (anim)
-            playAnimation__8cUIThingP12cUIAnimationUcUsb(obj, anim, 9, 0, 0);
+            obj->playAnimation(anim, 9, 0, 0);
     }
     ((cFEMemCard*)cFEStateMemCard_mInstance_2)->SetLoadPressed(true);
     cFEStateMemCard_mInstance_86F90->mIsProcessing = 1;
@@ -817,7 +803,7 @@ struct sMcFlags_87A38 {
 void cFEStateMemCard::updateFreeSpaceCheckState()
 {
     cFEStateMemCard* self = this;
-    cMCOverlayManager* mp = (cMCOverlayManager*)SSXApp->getMCManager();
+    cMCOverlayManager* mp = SSXApp->getMCManager();
     cMemCard* card = mp->mpMemCard;
     if (mp->hasCardStatusCriticalError())
         cFEStateMemCard::mStage = 3;

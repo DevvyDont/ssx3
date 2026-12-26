@@ -41,14 +41,14 @@ struct cFEStatePeakRoom : public cFEState {
 
     // Methods bound to their retail symbols by asm labels.
     cFEStatePeakRoom();
-    cFEStatePeakRoom(cUIEngine* engine, signed char userNum, int peakNum);
-    void updateHelpText(int index);
-    void updateMedalsList(int peak);
+    cFEStatePeakRoom(cUIEngine* pEngine, signed char userNum, int peakNum);
+    void updateHelpText(int trophyType);
+    void updateMedalsList(int trophyType);
     virtual ~cFEStatePeakRoom();   // g++'s own symbol _$_16cFEStatePeakRoom (the retail label renamed)
     virtual void onCreateScreen();
     virtual void onWidgetCreate(cUIThing* pWidget);
-    virtual void onWidgetEvent(cUIThing* item, unsigned int key);
-    virtual int onWidgetMenu(cUIMenu* item, unsigned int key, unsigned int id);
+    virtual void onWidgetEvent(cUIThing* pWidget, unsigned int Event);
+    virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int index);
     virtual void onGainFocus(cUIState*);
 
     static char* categoryWidgetNameTable[] __asm__("cFEStatePeakRoom_categoryWidgetNameTable");

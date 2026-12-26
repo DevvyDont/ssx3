@@ -55,8 +55,11 @@ struct cUIEngine {
     void setInput(cUIInput* pInput) { mpInput = pInput; }
     void setLocaleInterface(cUILocaleInterface* pLocale) { mpLocaleInterface = pLocale; }
     void setSoundInterface(cUISoundInterface* pSound) { mpSound = pSound; }
+    // The sounds, or silent ones when none are set (name ours).
+    cUISoundInterface* getSoundInterface();
 
     // Methods bound to their retail symbols by asm labels.
+
     int loadFile(const char* pszFilename);   // [O] pszFilename (bool in On Tour)
     void* addScreenByHashName(cUIState* owner, unsigned int hash, void* screen)
         __asm__("cUIEngine_addScreenByHashName");
@@ -140,6 +143,15 @@ public:
 
 CHECK_SIZE(cUISoundInterface, 0x4);
 RETAIL_VTABLE_ALIAS("_vt$17cUISoundInterface", "cUISoundInterface_vtbl")
+
+extern cUISoundInterface gUISoundNull;
+inline cUISoundInterface* cUIEngine::getSoundInterface()
+{
+    cUISoundInterface* sound = &gUISoundNull;
+    if (mpSound != 0)
+        sound = mpSound;
+    return sound;
+}
 
 extern void* cUICustomInterface_vtbl[];
 extern void* cUISoundInterface_vtbl[];

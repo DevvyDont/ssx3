@@ -133,8 +133,8 @@ struct cUIListBox : public cUIThing {
     void setWrapping(bool enable);
     void setShadowColour(tARGB* in);
     void setStaticColour(tARGB* in);
-    unsigned char getCurrentEntryIndex() const;
-    unsigned char getNumEntries();
+    unsigned char getCurrentEntryIndex() const { return mCurrentEntry; }
+    unsigned char getNumEntries() { return mNumEntries; }
     virtual void updateLocale();
     virtual void render2D(float x, float y);
     virtual void setUIData(tUIBaseObject* pObj);

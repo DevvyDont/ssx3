@@ -41,7 +41,6 @@
 #ifdef SKIP_ASM
 struct cUIScreen;
 extern char str_pct_dmemory_card_b[];
-extern "C" void GetDeviceDisplayString__17cMCOverlayManageriPUsi(void* mp, int dev, unsigned short* buf, int len);
 extern "C" void cMCOverlayManager_SetAction_v(void* self, int mode) __asm__("SetAction__17cMCOverlayManager23tMCOverlayManagerAction");
 #endif
 
@@ -176,7 +175,7 @@ void cOVState_SAVEOPTIONS::displayStatus()
 {
     unsigned short buf[800];
     char name[0x40];
-    cMCOverlayManager* mp = (cMCOverlayManager*)SSXApp->getMCManager();
+    cMCOverlayManager* mp = SSXApp->getMCManager();
     if (displayFileOK()) {
         if (!mp->mpMemCard->IsAvailable1()) {
             cFEMemCard::callbackDisplayNoCards();
@@ -186,7 +185,7 @@ void cOVState_SAVEOPTIONS::displayStatus()
     }
     if (displayFileOK()) {
         setMenuHighlight();
-        GetDeviceDisplayString__17cMCOverlayManageriPUsi(mp, mp->mSelectedDevice, buf, 800);
+        mp->GetDeviceDisplayString(mp->mSelectedDevice, buf, 800);
         getObj_ECA0(this, "Memory card info")->setUnicodeStringWrap(buf);
         cUIText* widget = getObj_ECA0(this, "1percentage");
         mp->mpMemCard->GetStatus(buf);
@@ -331,7 +330,7 @@ void cOVState_SAVEOPTIONS::onWidgetEvent(cUIThing* msg, unsigned int type)
         int one = 1;
         if (mState == cFEMemCard::kDONE)
             return;
-        cMCOverlayManager* mp = (cMCOverlayManager*)SSXApp->getMCManager();
+        cMCOverlayManager* mp = SSXApp->getMCManager();
         int st = mScreenStatus;
         if (st != cFEMemCard::kDISPLAY_ON)
             return;
@@ -347,7 +346,7 @@ void cOVState_SAVEOPTIONS::onWidgetEvent(cUIThing* msg, unsigned int type)
     }
     case cUIState::kONPREV:
     {
-        cMCOverlayManager* mp = (cMCOverlayManager*)SSXApp->getMCManager();
+        cMCOverlayManager* mp = SSXApp->getMCManager();
         if (mIsProcessing == true)
             return;
         int cardState = mState;
@@ -364,7 +363,7 @@ void cOVState_SAVEOPTIONS::onWidgetEvent(cUIThing* msg, unsigned int type)
         int one = 1;
         if (mState == cFEMemCard::kDONE)
             return;
-        cMCOverlayManager* mp = (cMCOverlayManager*)SSXApp->getMCManager();
+        cMCOverlayManager* mp = SSXApp->getMCManager();
         if (!mp->mpMemCard->IsActionable(mp->mSelectedDevice))
             return;
         int fileSlot = msg->mMiscData;

@@ -63,10 +63,10 @@ struct cUIIcon : public cUIThing {
     void setIconFlip(bool enable);
     bool isIconRotate() const;
     void setIconRotate(bool enable);
-    const cTextureElement* getElement() const;
-    void setElement(const cTextureElement* textureElem);
-    int getTexture() const;
-    void setTexture(int textureId);
+    const cTextureElement* getElement() const { return mpTextureElem; }
+    void setElement(const cTextureElement* textureElem) { mTextureID = -1; mpTextureElem = textureElem; }
+    int getTexture() const { return mTextureID; }
+    void setTexture(int textureId) { mTextureID = textureId; mpTextureElem = 0; }
     t2Vector getTileUV();
     void setTileUV(t2Vector uv);
     void setTileUV(float x, float y);
@@ -82,11 +82,5 @@ CHECK_SIZE(cUIIcon, 0x88);
 RETAIL_VTABLE_ALIAS("_vt$7cUIIcon", "cUIIcon_vtbl")
 
 extern void* cUIIcon_vtbl[];
-
-inline void cUIIcon::setTexture(int textureId)
-{
-    mTextureID = textureId;
-    mpTextureElem = 0;
-}
 
 #endif /* UI_UIICON_H */

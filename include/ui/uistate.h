@@ -204,15 +204,15 @@ struct cUIState : public cListNode {
     void hideObjSafe(char* name);
     void showObjSafe(char* name);
     void* cUIState2() __asm__("cUIState_cUIState2");
-    void setHashName(unsigned int hashName);
-    int getHashName() const;
-    cUIEngine* getEngine();
-    void setCurrentCtrl(char currentCtrl);
-    signed char getCurrentCtrl();
-    void setAllCtrlBits(unsigned char ctrlBits);
-    unsigned char getCtrlBitMask() const;
-    int getMiscData();
-    void setMiscData(int miscData);
+    void setHashName(unsigned int hashName) { mHashName = hashName; }
+    int getHashName() const { return mHashName; }
+    cUIEngine* getEngine() { return mpEngine; }
+    void setCurrentCtrl(char currentCtrl) { mCurrentCtrl = currentCtrl; }
+    signed char getCurrentCtrl() { return mCurrentCtrl; }
+    void setAllCtrlBits(unsigned char ctrlBits) { mCtrlBits = ctrlBits; }
+    unsigned char getCtrlBitMask() const { return mCtrlBits; }
+    int getMiscData() { return miMiscData; }
+    void setMiscData(int miscData) { miMiscData = miscData; }
     int getMode() const;
     void setMode(unsigned char mode);
     int isFirstTime() const;
@@ -220,13 +220,13 @@ struct cUIState : public cListNode {
     int isEnabled() const;
     void setEnabled(bool enabled);
     int isPushCheck() const;
-    void setPushCheck(bool pushCheck);
+    void setPushCheck(bool pushCheck) { mAttrBits.mPushCheck = pushCheck; }
     int isPopFloor();
-    void setPopFloor(int popFloor);
+    void setPopFloor(int popFloor) { mAttrBits.mPopFloor = popFloor; }
     int isExplicit() const;
-    void setExplicit(bool isExplicit);
+    void setExplicit(bool isExplicit) { mAttrBits.mExplicit = isExplicit; }
     int isPendingDelete() const;
-    void setPendingDelete(bool pendingDelete);
+    void setPendingDelete(bool pendingDelete) { mAttrBits.mPendingDelete = pendingDelete; }
     bool hasPopup() const;
     int numPopup() const;
     void setHasPopup(unsigned char popupCount);
@@ -234,16 +234,14 @@ struct cUIState : public cListNode {
     void decrementPopup();
     int isPopup() const;
     void setPopup(bool isPopup);
-    int isVisible() const;
-    void setVisible(bool visible);
+    int isVisible() const { return (mAttrState >> 3) & 1; }
+    void setVisible(bool visible) { mAttrBits.mVisible = visible; }
     void setParentState(cUIState* parentState);
-    cUIState* getParentState();
-    cUIScreen* getScreen();
-    void setUserNum(char userNum);
-    signed char getUserNum() const;
+    cUIState* getParentState() { return mpParentState; }
+    cUIScreen* getScreen() { return mpScreen; }
+    void setUserNum(char userNum) { mUserNum = userNum; }
+    signed char getUserNum() const { return mUserNum; }
 };
-
-inline cUIEngine* cUIState::getEngine() { return mpEngine; }
 
 CHECK_SIZE(tAttrState, 0x2);
 CHECK_SIZE(tAttrStateWord, 0x4);

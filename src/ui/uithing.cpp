@@ -163,20 +163,20 @@ extern "C" void deleteAnimation__8cUIThing(cUIThing* self);
  * Starts an animation on the UI thing, deleting the previous animation when it is a different one.
  *
  * Stores the playback mode in mAnimPlaybackStatus and the animation in mpAnim, then calls cUIAnimation::start().
- * On Tour's version also takes an expire flag, which this one does not.
+ * Retail does not look at the expire flag its callers pass.
  *
- * @param anim  the animation to play (On Tour cUIAnimation* pAnim)
- * @param mode  playback mode (On Tour playback)
- * @param frameNum     frame to start from (On Tour FrameNum)
+ * @param pAnim  the animation to play
+ * @param playback  playback mode
+ * @param FrameNum  frame to start from
  */
-void cUIThing::playAnimation(void* anim, unsigned char mode, unsigned short frameNum)
+void cUIThing::playAnimation(cUIAnimation* pAnim, unsigned char playback, unsigned short FrameNum, bool)
 {
-    if ((void*)mpAnim != anim) {
+    if (mpAnim != pAnim) {
         deleteAnimation();
     }
-    mAnimPlaybackStatus = mode;
-    mpAnim = (cUIAnimation*)anim;
-    ((cUIAnimation*)anim)->start(mAnimPlaybackStatus, frameNum);
+    mAnimPlaybackStatus = playback;
+    mpAnim = pAnim;
+    pAnim->start(mAnimPlaybackStatus, FrameNum);
 }
 #endif
 

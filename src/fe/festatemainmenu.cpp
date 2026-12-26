@@ -105,7 +105,6 @@ void cFEStateMainMenu::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/festatemainmenu", onPreRender2D__16cFEStateMainMenu);
 #ifdef SKIP_ASM
-extern "C" void DisableTextWidget(void* obj);
 
 
 /**
@@ -135,7 +134,7 @@ void cFEStateMainMenu::onPreRender2D()
         }
     }
     if (EnableOnline == 0 && !PC_HOOK_HANDLED(main_menu_online, this)) {   // PC: live behind `online` (pc/hub)
-        void* uiObj = mpScreen->getObjectByHashName(GetHashValue32("5online"));
+        cUIThing* uiObj = mpScreen->getObjectByHashName(GetHashValue32("5online"));
         if (uiObj != 0) {
             DisableTextWidget(uiObj);
         }

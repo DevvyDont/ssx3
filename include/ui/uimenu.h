@@ -95,6 +95,19 @@ struct cUIMenu : public cUIGroup {
         kONMISC = 9
     };
 
+    // What a state's onWidgetMenu / onWidgetPair answers a key with, as bits (names ours). [U] cUIMenu::onInput plays
+    // the
+    // row's keyframer event for kREPLY_PLAYEVENT and hands back the row's sound 1 (select) or 0 (error) for the other
+    // two.
+    enum tUIMenuReply {
+        kREPLY_NOTHING = 0,
+        kREPLY_SELECTSOUND = 1,
+        kREPLY_ERRORSOUND = 0x10,
+        kREPLY_PLAYEVENT = 0x100,
+        kREPLY_DEFAULT = kREPLY_PLAYEVENT | kREPLY_SELECTSOUND,
+        kREPLY_REFUSE = kREPLY_PLAYEVENT | kREPLY_ERRORSOUND
+    };
+
     // The "no item" index (names ours): [U] cUIMenu::findFirstHighlightable returns it when no item can be highlighted
     // and treats it as "from the start"; [R] the ctor stores it in mStoredIndex.
     enum { kNoItem = 0xFF };
@@ -138,17 +151,17 @@ struct cUIMenu : public cUIGroup {
     bool isFlipInput() const;
     void setFlipInput(bool enable);
     bool isDisableDirSound() const;
-    void setDisableDirSound(bool enable);
+    void setDisableDirSound(bool enable) { mAttrMenu.mDisableDirSound = enable != 0; }
     bool isCreateThead() const;
     void setCreateThread(int createThread);
     unsigned char getScrollIndex() const;
     unsigned char getScrollOffset() const;
-    unsigned char getScrollNum() const;
+    unsigned char getScrollNum() const { return mScrollItemNum; }
     void setScrollIndex(unsigned char scrollItemCurrent);
     void setScrollNum(unsigned char scrollItemNum);
     void setScrollOffset(unsigned char scrollItemOffset);
     cUIThing* getSelected() const;
-    unsigned char getSelectedIndex() const;
+    unsigned char getSelectedIndex() const { return mScrollItemCurrent; }
     virtual void setUIData(tUIBaseObject*);
     virtual void setFocus(int on);
     virtual void render2D(float x, float y);

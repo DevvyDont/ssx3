@@ -168,8 +168,7 @@ struct cUIThing : public cListNode {
     // Methods bound to their retail symbols by asm labels.
     // callers pass 3-float positions and sizes (mPosition / mSize copies); only x and y are used
     void applyPivot(t3Vector* pos, const t3Vector& size);
-    void playAnimation(void* anim, unsigned char mode, unsigned short frameNum)
-        __asm__("playAnimation__8cUIThingP12cUIAnimationUcUsb");
+    void playAnimation(cUIAnimation* pAnim, unsigned char playback, unsigned short FrameNum, bool bExpire);
     void deleteAnimation();
     void setFrameByPercent(float fraction);
     int isLastAnimFrame();
@@ -191,30 +190,30 @@ struct cUIThing : public cListNode {
     cUIAnimation* getAnimation();
     bool isHorizontal() const;
     bool isVertical() const;
-    bool isActive() const;
+    bool isActive() const { return mAttr.mActive; }
     bool isCached() const;
-    bool isEnabled() const;
-    bool isFocused() const;
-    bool isStatic() const;
-    bool isVisible() const;
+    bool isEnabled() const { return mAttr.mEnabled; }
+    bool isFocused() const { return mAttr.mFocused; }
+    bool isStatic() const { return mAttr.mStatic; }
+    bool isVisible() const { return mAttr.mVisible; }
     bool isWrap() const;
-    void setWrap(bool enable);
-    int getMiscData() const;
+    void setWrap(bool enable) { mAttr.mWrap = enable != 0; }
+    int getMiscData() const { return mMiscData; }
     void setOrientation(int orientation) __asm__("cUIThing_setOrientation");
     void getColour1(tARGB& out);
     void setRadAngle(float fparg0);
     float getRadAngle() const;
-    void setPivot(unsigned char pivot);
-    int getPivot() const;
-    void setHashName(unsigned int hashName);
-    int getHashName() const;
+    void setPivot(unsigned char pivot) { mAttr.mPivot = pivot; }
+    int getPivot() const { return mAttr.mPivot; }
+    void setHashName(unsigned int hashName) { mHashName = hashName; }
+    int getHashName() const { return mHashName; }
     void setParent(cUIThing* parent);
-    cUIThing* getParent();
-    void getPosition(t3Vector& out) const;
-    void setPosition(const t3Vector& out);
-    void getScale(t3Vector& out) const;
-    void setScale(const t3Vector& out);
-    cUIScreen* getScreen();
+    cUIThing* getParent() { return mpParent; }
+    void getPosition(t3Vector& out) const { out = mPosition; }
+    void setPosition(const t3Vector& position) { mPosition = position; }
+    void getScale(t3Vector& out) const { out = mScale; }
+    void setScale(const t3Vector& scale) { mScale = scale; }
+    cUIScreen* getScreen() { return mpScreen; }
 };
 
 CHECK_SIZE(tAttrThing, 0x4);
@@ -237,10 +236,5 @@ CHECK_SIZE(cUIThing, 0x74);
 RETAIL_VTABLE_ALIAS("_vt$8cUIThing", "cUIThing_vtbl")
 
 extern char cUIThing_vtbl[];
-
-inline int cUIThing::getHashName() const
-{
-    return (mHashName);
-}
 
 #endif /* UI_UITHING_H */

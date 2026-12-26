@@ -967,7 +967,6 @@ int cFERider::getTextureID(const char* name)
 //100%
 INCLUDE_ASM("fe/ferider", addTextureFile__8cFERiderP9SHAPEFILEi);
 #ifdef SKIP_ASM
-extern "C" void SHAPE_name(void* pkg, int i, char* name);
 extern char str_empty_s[];
 
 struct sPkgEnt_F908 {

@@ -124,9 +124,9 @@ INCLUDE_ASM("be/beintreward", getTrophy__18cBERewardInterfaceii);
  * @param trophyId  the trophy
  * @return the trophy record
  */
-char* cBERewardInterface::getTrophy(int peakId, int trophyId)
+tTrophyInfo* cBERewardInterface::getTrophy(int peakId, int trophyId)
 {
-    return (char*)&getDB()->mpTrophies[trophyId * 3 + peakId];
+    return &getDB()->mpTrophies[trophyId * 3 + peakId];
 }
 #endif
 
@@ -141,9 +141,9 @@ INCLUDE_ASM("be/beintreward", getMedal__18cBERewardInterfaceii);
  * @param medalId  medal within it
  * @return the medal record
  */
-char* cBERewardInterface::getMedal(int trophyId, int medalId)
+tMedalInfo* cBERewardInterface::getMedal(int trophyId, int medalId)
 {
-    return (char*)&getDB()->mpMedals[trophyId * 4 + medalId];
+    return &getDB()->mpMedals[trophyId * 4 + medalId];
 }
 #endif
 
@@ -158,9 +158,9 @@ INCLUDE_ASM("be/beintreward", getPeakPass__18cBERewardInterfaceii);
  * @param charId  the character
  * @return the peak pass record
  */
-char* cBERewardInterface::getPeakPass(int peakId, int charId)
+tPeakPassInfo* cBERewardInterface::getPeakPass(int peakId, int charId)
 {
-    return (char*)&getDB()->mpPeakPasses[charId * 3 + peakId];
+    return &getDB()->mpPeakPasses[charId * 3 + peakId];
 }
 #endif
 
@@ -720,7 +720,7 @@ INCLUDE_ASM("be/beintreward", isRewardOwned__18cBERewardInterfaceiPc);
  * @param bits  the bit array (On Tour flags)
  * @return 1 when the bit is set, else 0
  */
-int cBERewardInterface::isRewardOwned(int bit, char* bits)
+bool cBERewardInterface::isRewardOwned(int bit, char* bits)
 {
     int shift = bit % 8;
     return (bits[(unsigned int)bit / 8] >> shift) & 1;
@@ -731,12 +731,6 @@ int cBERewardInterface::isRewardOwned(int bit, char* bits)
 INCLUDE_ASM("be/beintreward", isRewardOwned1__18cBERewardInterfaceiiii);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" int isPosterOwned__18cBERewardInterfaceiii(cBERewardInterface* self, int a1, int a2, int bit);
-extern "C" int isTradingCardOwned__18cBERewardInterfaceiii(cBERewardInterface* self, int a1, int a2, int bit);
-extern "C" int isConceptArtOwned__18cBERewardInterfaceiii(cBERewardInterface* self, int a1, int a2, int bit);
-extern "C" int isVideoOwned__18cBERewardInterfaceiii(cBERewardInterface* self, int a1, int a2, int bit);
-extern "C" int isToyOwned__18cBERewardInterfaceiii(cBERewardInterface* self, int a1, int a2, int bit);
-extern "C" int isCheatCharOwned__18cBERewardInterfaceiii(cBERewardInterface* self, int a1, int a2, int bit);
 
 /**
  * Returns whether the character owns reward @p bit of one kind.
@@ -751,7 +745,7 @@ extern "C" int isCheatCharOwned__18cBERewardInterfaceiii(cBERewardInterface* sel
  * @param bit  reward index
  * @return non-zero when owned
  */
-int cBERewardInterface::isRewardOwned1(int profileIndex, int characterId, int kind, int bit)
+bool cBERewardInterface::isRewardOwned1(int profileIndex, int characterId, int kind, int bit)
 {
     switch (kind) {
     case kRewardPoster: return isPosterOwned(profileIndex, characterId, bit);
@@ -991,12 +985,6 @@ INCLUDE_ASM("be/beintreward", isPeakConquered__C18cBERewardInterfaceiii);
 extern "C" int getCollectiblesMedal__C18cBERewardInterfaceiii(cBERewardInterface* self, int a, int b, int kind);
 extern "C" int getBigChallengesMedal__C18cBERewardInterfaceiii(cBERewardInterface* self, int a, int b, int kind);
 
-struct sRewardReq_157920
-{
-    signed char track;
-    signed char kind;
-};
-extern sRewardReq_157920 gMedalsInfo_v157920[][4][5] __asm__("gMedalsInfo");
 
 /**
  * Tells whether a character has conquered a peak: top medals in all of its events.
@@ -1016,9 +1004,9 @@ bool cBERewardInterface::isPeakConquered(int iProfileIndex, int iCharacterID, in
     {
         for (int j = 0; j < 5; j++)
         {
-            int track = gMedalsInfo_v157920[k][i][j].track;
-            int kind = gMedalsInfo_v157920[k][i][j].kind;
-            if (track < 0)
+            int event = gMedalsInfo[k][i][j].event;
+            int location = gMedalsInfo[k][i][j].location;
+            if (event < 0)
                 break;
             if (i == kTROPHY_EARNINGS)
                 continue;
@@ -1031,8 +1019,8 @@ bool cBERewardInterface::isPeakConquered(int iProfileIndex, int iCharacterID, in
             }
             else
             {
-                int medal = this->getTrackMedal(iProfileIndex, iCharacterID, track, kind);
-                if ((unsigned int)(track - 4) < 8)
+                int medal = this->getTrackMedal(iProfileIndex, iCharacterID, event, location);
+                if ((unsigned int)(event - 4) < 8)
                 {
                     if (!this->isBetterMedal(-1, medal))
                         return false;
@@ -1127,12 +1115,6 @@ INCLUDE_ASM("be/beintreward", isTrophyOwned__C18cBERewardInterfaceiiii);
 #ifdef SKIP_ASM
 extern "C" int getEarningsMedal__C18cBERewardInterfaceiii(cBERewardInterface* self, int a, int b, int medal);
 
-struct sRewardReq_157BF0
-{
-    signed char track;
-    signed char kind;
-};
-extern sRewardReq_157BF0 gMedalsInfo_v157BF0[][4][5] __asm__("gMedalsInfo");
 
 /**
  * Tells whether a character owns one of a peak's four trophies.
@@ -1155,12 +1137,12 @@ int cBERewardInterface::isTrophyOwned(int iProfileIndex, int iCharacterID, int k
     case kTROPHY_FREESTYLE:
         for (int j = 0; j < 5; j++)
         {
-            int track = gMedalsInfo_v157BF0[k][i][j].track;
-            int kind = gMedalsInfo_v157BF0[k][i][j].kind;
-            if (track < 0)
+            int event = gMedalsInfo[k][i][j].event;
+            int location = gMedalsInfo[k][i][j].location;
+            if (event < 0)
                 break;
             if (!this->isBetterMedal(-1, this->getTrackMedal(iProfileIndex,
-                    iCharacterID, track, kind)))
+                    iCharacterID, event, location)))
                 return 0;
         }
         return 1;
@@ -1193,7 +1175,7 @@ INCLUDE_ASM("be/beintreward", isPosterOwned__18cBERewardInterfaceiii);
  * @param bit  poster index (On Tour rewardIndex)
  * @return 1 when owned, else 0
  */
-int cBERewardInterface::isPosterOwned(int profileIndex, int characterId, int bit)
+bool cBERewardInterface::isPosterOwned(int profileIndex, int characterId, int bit)
 {
     cBECharProfileDB* charRecord = &cBELibrary::profileLib[profileIndex][characterId];
     return isRewardOwned(bit, charRecord->mRewards.bPosters);
@@ -1214,7 +1196,7 @@ INCLUDE_ASM("be/beintreward", isTradingCardOwned__18cBERewardInterfaceiii);
  * @param bit  trading card index (On Tour rewardIndex)
  * @return 1 when owned, else 0
  */
-int cBERewardInterface::isTradingCardOwned(int profileIndex, int characterId, int bit)
+bool cBERewardInterface::isTradingCardOwned(int profileIndex, int characterId, int bit)
 {
     cBECharProfileDB* charRecord = &cBELibrary::profileLib[profileIndex][characterId];
     return isRewardOwned(bit, charRecord->mRewards.bTradingCards);
@@ -1235,7 +1217,7 @@ INCLUDE_ASM("be/beintreward", isConceptArtOwned__18cBERewardInterfaceiii);
  * @param bit  concept art index (On Tour rewardIndex)
  * @return 1 when owned, else 0
  */
-int cBERewardInterface::isConceptArtOwned(int profileIndex, int characterId, int bit)
+bool cBERewardInterface::isConceptArtOwned(int profileIndex, int characterId, int bit)
 {
     cBECharProfileDB* charRecord = &cBELibrary::profileLib[profileIndex][characterId];
     return isRewardOwned(bit, charRecord->mRewards.bConceptArts);
@@ -1256,7 +1238,7 @@ INCLUDE_ASM("be/beintreward", isToyOwned__18cBERewardInterfaceiii);
  * @param bit  toy index (On Tour rewardIndex)
  * @return 1 when owned, else 0
  */
-int cBERewardInterface::isToyOwned(int profileIndex, int characterId, int bit)
+bool cBERewardInterface::isToyOwned(int profileIndex, int characterId, int bit)
 {
     cBECharProfileDB* charRecord = &cBELibrary::profileLib[profileIndex][characterId];
     return isRewardOwned(bit, charRecord->mRewards.bToys);
@@ -1277,7 +1259,7 @@ INCLUDE_ASM("be/beintreward", isVideoOwned__18cBERewardInterfaceiii);
  * @param bit  video index (On Tour rewardIndex)
  * @return 1 when owned, else 0
  */
-int cBERewardInterface::isVideoOwned(int profileIndex, int characterId, int bit)
+bool cBERewardInterface::isVideoOwned(int profileIndex, int characterId, int bit)
 {
     cBECharProfileDB* charRecord = &cBELibrary::profileLib[profileIndex][characterId];
     return isRewardOwned(bit, charRecord->mRewards.bVideos);
@@ -1323,7 +1305,7 @@ INCLUDE_ASM("be/beintreward", isCheatCharOwned__18cBERewardInterfaceiii);
  * @param bit  cheat character id, 10 and up (On Tour cheatCharID)
  * @return 1 when owned, else 0
  */
-int cBERewardInterface::isCheatCharOwned(int profileIndex, int characterId, int bit)
+bool cBERewardInterface::isCheatCharOwned(int profileIndex, int characterId, int bit)
 {
     cBECharProfileDB* charRecord = &cBELibrary::profileLib[profileIndex][characterId];
     return isRewardOwned(bit-10, charRecord->mRewards.bCheatChars);
@@ -2311,12 +2293,6 @@ extern sProfileChar_1591E8 cBELibrary_profileLib_1591E8[][10] __asm__("cBELibrar
 
 // cBECharProfileDB::getScoreStats, called on the flags view of the record; it returns the event's score record
 
-struct sRewardReq_1591E8
-{
-    signed char track;
-    signed char kind;
-};
-extern sRewardReq_1591E8 gMedalsInfo_1591E8[][4][5] __asm__("gMedalsInfo");
 
 
 
@@ -2424,8 +2400,8 @@ void cBERewardInterface::calculateUserTrackMedalRewards(int profile, int charID,
     int okA = 1;
     int okB = 1;
     for (int i = 0; i < 5; i++) {
-        int kind = gMedalsInfo_1591E8[group][tier][i].kind;
-        int track = gMedalsInfo_1591E8[group][tier][i].track;
+        int kind = gMedalsInfo[group][tier][i].location;
+        int track = gMedalsInfo[group][tier][i].event;
         if (track == kMEDALSINFO_END) {
             PC_HOOK(career_rand, profile, 1); // PC: an online career's message pick: its stream (pc/ctm)
             if (cBELibrary::raceDB.cGamePath == 0)
@@ -2900,13 +2876,6 @@ int cBERewardInterface::getTrackPeakID(int locationID)
 //100%
 INCLUDE_ASM("be/beintreward", getTrackTrophyID__18cBERewardInterfaceii);
 #ifdef SKIP_ASM
-struct sRewardPair_0015A3B8
-{
-    signed char a;
-    signed char b;
-};
-
-extern sRewardPair_0015A3B8 gMedalsInfo[3][4][5];
 
 /**
  * Returns which trophy of its peak an event at a location counts toward.
@@ -2926,9 +2895,9 @@ int cBERewardInterface::getTrackTrophyID(int eventID, int locationID)
         {
             for (int k = 0; k < 5; k++)
             {
-                if (gMedalsInfo[i][j][k].a == eventID)
+                if (gMedalsInfo[i][j][k].event == eventID)
                 {
-                    if (gMedalsInfo[i][j][k].b == locationID || eventID == kGAMEEVENT_TIME_PEAK1
+                    if (gMedalsInfo[i][j][k].location == locationID || eventID == kGAMEEVENT_TIME_PEAK1
                         || eventID == kGAMEEVENT_TIME_PEAK2 || eventID == kGAMEEVENT_TIME_PEAK3
                         || eventID == kGAMEEVENT_POINTS_PEAK1 || eventID == kGAMEEVENT_POINTS_PEAK2
                         || eventID == kGAMEEVENT_POINTS_PEAK3)

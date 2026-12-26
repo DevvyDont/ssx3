@@ -5,7 +5,7 @@
 // cUIStateBuyPopup: the "buy this item?" popup of the shops and the message center (screen "139buy_popup": item
 // type / name, question, cost or remaining credits, yes / no). EA's name from the preview's linkonce sections
 // (__16cUIStateBuyPopup, _$_16cUIStateBuyPopup, getPopupInfo__16cUIStateBuyPopup, isAccept__16cUIStateBuyPopup,
-// cUIStateBuyPopup::initBuySong ...) and SSX On Tour's DWARF (class cUIStateBuyPopup, size 0x70: mInfo at
+// initBuySong__16cUIStateBuyPopupPCcii ...) and SSX On Tour's DWARF (class cUIStateBuyPopup, size 0x70: mInfo at
 // 0x48, bool mAccept at 0x6C). EA's source: all_in_one_fe.cpp in On Tour; retail fe/fepopup 0x1CAC30-0x1CAFC0 and
 // fe/all_in_one_festate 0x1DDC48-0x1DDD08.
 //
@@ -52,7 +52,8 @@ struct cUIStateBuyPopup : public cFEState {
     // --- cUIStateBuyPopup
     cBuyPopupInfo mInfo;            // 0x048 [O]; [R] clear (cBuyPopupInfo::clear) in both ctors; [U] getPopupInfo cUIStateBuyPopup_getPopupInfo
                                     //       returns &mInfo; initBuyTrick / initBuyAttributes (cUIStateBuyPopup::initBuyAttributes) and the
-                                    //       inline initBuySong* (cUIStateBuyPopup::initBuySongByCredit/DCE8/DD08) fill it; onWidgetCreate shows it
+                                    //       inline initBuySong* (cUIStateBuyPopup::initBuySongByCredit/DCE8/DD08) fill
+                                    //       it; onWidgetCreate shows it
     int mbAccept;                   // 0x06C [O] bool mAccept (1 byte in On Tour; retail lw/sw the word);
                                     //       [U] onWidgetEvent stores 1 for "yes", else 0; isAccept cUIStateBuyPopup::isAccept returns it
 
@@ -62,14 +63,12 @@ struct cUIStateBuyPopup : public cFEState {
     enum { kStateID = 7 };
 
     // Methods bound to their retail symbols by asm labels.
-    cUIStateBuyPopup(cUIEngine* engine, cUIState* owner, signed char idx);
-    void initBuyTrick(int trick, int cost, int money)
-        __asm__("initBuyTrick__16cUIStateBuyPopupPCcii");
-    void initBuyAttributes(int pAttrName, int cost, int money)
-        __asm__("initBuyAttributes__16cUIStateBuyPopupPCcii");
-    void initBuySongByCredit(int song, int credit) __asm__("initBuySongByCredit__16cUIStateBuyPopupPCci");
-    void initBuySong(int songName, int cost, int money) __asm__("initBuySong__16cUIStateBuyPopupPCcii");
-    void initBuyReward(int kind, int rewardName, int cost, int money) __asm__("initBuyReward__16cUIStateBuyPopupiPCcii");
+    cUIStateBuyPopup(cUIEngine* engine, cUIState* owner, signed char userNum);
+    void initBuyTrick(const char* trickName, int cost, int money);
+    void initBuyAttributes(const char* pAttrName, int cost, int money);
+    void initBuySongByCredit(const char* songName, int credit);
+    void initBuySong(const char* songName, int cost, int money);
+    void initBuyReward(int rewardType, const char* rewardName, int cost, int money);
     cUIStateBuyPopup();
     int isAccept();
     virtual ~cUIStateBuyPopup();   // g++'s own symbol _$_16cUIStateBuyPopup (the retail label renamed)

@@ -118,6 +118,8 @@ struct cFEBoltFileManager {
     void loadFile(int bank, int i);
     void startDeferredModelPartLoads(int bank);
     void startDeferredPartTextureLoads(int bank);
+    int requestFile(int bank, const char* name, int type, int keepExisting, int a5)
+        __asm__("cFEBoltFileManager_requestFile");
     void releaseFile(int bank, int i);
     bool isBankIdle(int bank);
     bool isFileLoading(int bank, int i);

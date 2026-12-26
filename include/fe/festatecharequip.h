@@ -35,22 +35,26 @@
 #include "ui/uistate.h"
 #include "fe/festate.h"
 #include "util/list.h"
+#include "bx/hashvalue.h"
 #include "bx/math3d.h"
+#include "ui/uiicon.h"
+#include "ui/uitext.h"
 
 struct cListNode;
 struct cUIEngine;
 struct cUIState;
 struct cUIScreen;
 struct cUIThing;
-struct cUIText;
-struct cUIIcon;
 struct cUIMenu;
+struct cBEBoltDB;
 struct cTextureElement;
 struct tBEBoltDef;
 
 struct cBECharProfileDB;
 
 struct cFEStateCharEquip : public cFEState {
+    enum { kNumRows = 6 };          // the item rows on the screen (name ours)
+
     // cUIState (ui/uistate.h, 0x48): the vptr at 0x008:
     //   [R] cFEStateCharEquip_vtbl (ctor; dtor first), cFEState_vtbl (dtor)
     // cFEStateCharEquip's notes on cUIState's fields:
@@ -79,8 +83,8 @@ struct cFEStateCharEquip : public cFEState {
     cUIThing* mpSmallIconPreviewGroup; // 0x080 [O]; [R] 0; [U] "equip_btm_left"
     cUIIcon* mpSmallBoltIcon;       // 0x084 [O]; [R] 0; [U] "bolt01", the inventory preview's icon
     cUIIcon* mpLargePreview;        // 0x088 [O]; [R] 0; [U] "largeshape", the store preview texture (mPreviewTextureID)
-    cUIText* mpBoltNameWidgets[6];  // 0x08C [O]; [R] 0 x6; [U] rows "1".."6" (misc data 0-5): item names
-    cUIIcon* mpBoltCheckWidgets[6]; // 0x0A4 [O]; [R] 0 x6; [U] "check1".."check6": the dollar / check box textures
+    cUIText* mpBoltNameWidgets[kNumRows];  // 0x08C [O]; [R] 0 x6; [U] rows "1".."6" (misc data 0-5): item names
+    cUIIcon* mpBoltCheckWidgets[kNumRows]; // 0x0A4 [O]; [R] 0 x6; [U] "check1".."check6": dollar / check box
     int mCharID;                    // 0x0BC [O]; [R] cBENewPlayerInterface::getPlayerCharID(player, mUserNum)
     int mMoneyAvailable;            // 0x0C0 [O]; [R] cBEEconInterface_getMoney(.., mUserNum, mCharID); [U] buying
                                     //       subtracts the price, the store rows colour by it
@@ -88,16 +92,19 @@ struct cFEStateCharEquip : public cFEState {
     int mEquipMode;                 // 0x0C8 [O]; [R] 1 = store (inStore), 0 = inventory; [U] isInStore tests == 1,
                                     //       switchEquipMode flips it
     int mStoreNum;                  // 0x0CC [O]; [R] the last hub's peak (1/2/3) with a store or mode switch, else -1;
-                                    //       [U] the store lists only items of this store number (cFEStateCharEquip::buildItemList)
+                                    //       [U] the store lists only items of this store number
+                                    //       (cFEStateCharEquip::buildItemList)
     int mCategoryStack[20];         // 0x0D0 [U] (no On Tour member) MEM_fill(.., kBolt_None, 80) in the ctor and
                                     //       switchEquipMode; onWidgetEvent pushes the opened category id at
                                     //       [mCurrentStackPos], back pops it
     int mCurrentStackPos;           // 0x120 [O] (On Tour's member after mStoreNum); [R] 0; [U] the depth into
                                     //       mCategoryStack (onWidgetMenu event 7 steps it down)
     tBEBoltDef* mpItems[0x20D];     // 0x124 [U] (no On Tour member) the listed items (the BE library's bolt
-                                    //       definitions, be/bedbprofile.h) built by cFEStateCharEquip::buildItemList (MEM_fill(mpItems,
+                                    //       definitions, be/bedbprofile.h) built by cFEStateCharEquip::buildItemList
+                                    //       (MEM_fill(mpItems,
                                     //       0, 2100))
-    int mNumItems;                  // 0x958 [R] 0; [U] the count of mpItems (cFEStateCharEquip::buildItemList clears and appends,
+    int mNumItems;                  // 0x958 [R] 0; [U] the count of mpItems (cFEStateCharEquip::buildItemList clears
+                                    // and appends,
                                     //       cFEStateCharEquip::removeItem removes one); cFEStateCharEquip::redrawRows passes its low byte (lbu) to
                                     //       cUIMenu::setScrollableMenu
     int mLargePreviewDelay;         // 0x95C [O]; [R] -1; [U] startLargePreviewLoad sets 20 or 1, updatePreviewLoad
@@ -113,7 +120,8 @@ struct cFEStateCharEquip : public cFEState {
     int mPreviewTextureFileIndex;   // 0xA6C [O]; [R] -1; [U] updatePreviewLoad queues the large preview file here
     int mPreviewTextureID;          // 0xA70 [O]; [R] -1; the dtor releases it
     int mOldPreviewTextureID;       // 0xA74 [O]; [R] -1; the dtor releases it
-    int mRowPoints[6];              // 0xA78 [U] (no On Tour member) [R] -99999 x6; cFEStateCharEquip::drawInventoryRow stores each inventory
+    int mRowPoints[kNumRows];              // 0xA78 [U] (no On Tour member) [R] -99999 x6;
+                                           // cFEStateCharEquip::drawInventoryRow stores each inventory
                                     //       row's change in equip points, cFEStateCharEquip::updateInventoryPreview / onWidgetMenu read it
     cTextureElement* mpGreenDollarSignElem; // 0xA90 [O]; [R] the texture bank's "dollargreen" element
     cTextureElement* mpRedDollarSignElem;   // 0xA94 [O]; [R] "dollarred"
@@ -155,58 +163,64 @@ struct cFEStateCharEquip : public cFEState {
     enum { kAnyStore = -1 };
 
     // Methods bound to their retail symbols by asm labels.
-    bool isInStore();
-    int isIconsLoaded() const;
-    void setCanSwitchEquipMode(int value);
-    int canSwitchEquipMode();
+    // mRowPoints of a row that can't be put on, and the points at which the bars start (names ours).
+    enum { kNoRowPoints = -99999, kBarStartPoints = 1500 };
+
+    bool isInStore() { return mEquipMode == kEquipModeStore; }
+    int isIconsLoaded() const { return mIconsLoaded; }
+    void setCanSwitchEquipMode(int value) { mCanSwitchMode = value; }
+    int canSwitchEquipMode() { return mCanSwitchMode; }
     int getIconID(const char* name);
     void updateIconTexturesLoad();
     void initInventoryPreview();
     void initStorePreview();
     void switchEquipMode();
-    bool removeItem(int idx);
+    bool removeItem(int index);
     void cancelLargePreviewLoad();
-    void startLargePreviewLoad(int flag);
+    void startLargePreviewLoad(int bDelayed);
     void cancelPreviewLoad();
     void updateHelpText();
+    void setHelpText(const char* id) { mpHelpText->setUnicodeStringByID(GetHashValue32(id)); }  // (name ours; inlined)
+    void copyRow(int to, int from)      // (name ours; inlined)
+    {
+        mpBoltNameWidgets[to]->setColour(mpBoltNameWidgets[from]->mColour);
+        mpBoltNameWidgets[to]->setUnicodeString(mpBoltNameWidgets[from]->getUnicodeString());
+        mpBoltCheckWidgets[to]->setVisible(mpBoltCheckWidgets[from]->isVisible());
+    }
     void updateCharacterModel();
     void updateBankWidget();
-    void updateHeading(int id);
+    void updateHeading(int category);
     void updatePolyBar();
-    void updatePolyEquipPreviewBar(int delta);
-    void update3DPositions() __asm__("update3DPositions__17cFEStateCharEquip");
-#if !RETAIL_VTABLES
-    // Host build: the constructor; the PS2 build keeps retail's cFEStateCharEquip::cFEStateCharEquip as a C function.
-    cFEStateCharEquip(cUIEngine* owner, signed char team, int inStore, int canSwitchMode);
-#endif
+    void updatePolyEquipPreviewBar(int points);
+    void update3DPositions();
+    cFEStateCharEquip(cUIEngine* pEngine, signed char userNum, int inStore, int canSwitchMode);
     virtual ~cFEStateCharEquip();   // g++'s own symbol _$_17cFEStateCharEquip (the retail label renamed)
     virtual void onCreateScreen();
     virtual void onDestroyScreen();
     virtual void onUpdate();
     virtual void onWidgetCreate(cUIThing* pWidget);
-    virtual void onWidgetEvent(cUIThing* w, unsigned int ev);
-    virtual bool onInputBegin(cUIInput* in);
-    virtual void onPopupEvent(cUIState* widget, unsigned int msg);
+    virtual void onWidgetEvent(cUIThing* pWidget, unsigned int Event);
+    virtual bool onInputBegin(cUIInput* pInput);
+    virtual void onPopupEvent(cUIState* popup, unsigned int event);
     void updatePreviewLoad();
     void updatePreview();
     void updateInventoryPreview();
     void updateStorePreview();
-    void scrollRows(int n);
-    bool hasInventoryItemInCategory(int library, cBECharProfileDB* db, int itemId)
-        __asm__("hasInventoryItemInCategory__17cFEStateCharEquipP9cBEBoltDBP16cBECharProfileDBi");
-    bool isStoreCategoryEmpty(int library, cBECharProfileDB* db, int itemId)
-        __asm__("isStoreCategoryEmpty__17cFEStateCharEquipP9cBEBoltDBP16cBECharProfileDBi");
+    void scrollRows(int numRows);
+    bool hasInventoryItemInCategory(cBEBoltDB* boltDB, cBECharProfileDB* profile, int category);
+    bool isStoreCategoryEmpty(cBEBoltDB* boltDB, cBECharProfileDB* profile, int category);
+    int buildItemList(int category);
     int drawInventoryRows();
     int drawStoreRows();
-    void redrawRows(int reset, int select);
-    void drawInventoryRow(int i);
-    void drawStoreRow(int i);
+    void redrawRows(int bNewList, int bSelect);
+    void drawInventoryRow(int row);
+    void drawStoreRow(int row);
     void buySelectedItem();
     bool toggleSelectedItem();
     void openBuyPopup(tBEBoltDef* item);
     virtual void onLoseFocus(cUIState*);
     virtual void onGainFocus(cUIState* pPrevState);
-    virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int kind, unsigned int idx);
+    virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int index);
 
     static char* checkWidgetNameTable[] __asm__("cFEStateCharEquip_checkWidgetNameTable");
     static char* slotWidgetNameTable[] __asm__("cFEStateCharEquip_slotWidgetNameTable");
@@ -274,6 +288,5 @@ extern int kBolt_boardGroup;
 extern void* cFEStateCharEquip_vtbl[];
 
 extern "C" const char* getDollarString(int amount);
-extern "C" int buildItemList__17cFEStateCharEquipi(void* selfv, int cat);
 
 #endif /* FE_FESTATECHAREQUIP_H */

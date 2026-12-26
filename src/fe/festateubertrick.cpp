@@ -910,7 +910,7 @@ void cFEStateUberTrick::onWidgetEvent(cUIThing* item, unsigned int msg)
                     int points = ((cBEEconInterface*)cBE::getBE()->getInterface(11))->getMoney(mUserNum, charID);
                     int n;
                     tBEUber* tbl = cBEBAGTInterface_getUberVariants_2(pi, mUserNum, ai, &n);
-                    int trick = (int)gGetGrabName(tbl[bi].id);
+                    const char* trick = (const char*)gGetGrabName(tbl[bi].id);
                     if (points >= tbl[bi].cost) {
                         cUIStateBuyPopup* popup = new ("UITRICKBUY", 0x100, 0) cUIStateBuyPopup(
                                 mpEngine, this, mUserNum);

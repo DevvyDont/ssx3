@@ -149,6 +149,8 @@ struct cKeyboardPopup : public cUIState {
     // skipRowToBottom's start for "four rows below the cursor" (names ours). [U] cKeyboardPopup::skipRowToBottom starts
     // the search at miCurrentKey + 56 for it; the handleMovementUpFrom* functions pass it.
     enum { kSearchFromCursor = -1 };
+    enum { kKeysPerRow = 14 };
+    enum { kMaxTextLength = 63 };       // the buffers hold one more, the 0
 
     // Methods bound to their retail symbols by asm labels.
     cKeyboardPopup(cUIEngine* engine, cUIState* owner, int Password, unsigned char CtrlBits)
@@ -158,17 +160,17 @@ struct cKeyboardPopup : public cUIState {
     void kbMoveRight(bool bControllerInput);
     void kbMoveUp(bool bControllerInput);
     void kbMoveDown(bool bControllerInput);
-    bool handleMovementUpFromQuickKeyRow(int bUseReg);
-    bool handleMovementDownFromQuickKeyRow(int bUseReg);
-    bool handleMovementDownFromLast(int bUseReg);
-    bool handleMovementUpFromNumberRow(int bUseReg);
-    bool handleMovementUpFromLast(int bUseReg);
-    bool handleMovementDownToLast(int bUseReg);
+    bool handleMovementUpFromQuickKeyRow(int bUpper);
+    bool handleMovementDownFromQuickKeyRow(int bUpper);
+    bool handleMovementDownFromLast(int bUpper);
+    bool handleMovementUpFromNumberRow(int bUpper);
+    bool handleMovementUpFromLast(int bUpper);
+    bool handleMovementDownToLast(int bUpper);
     void skipRowToTop();
     void skipRowToBottom(int start);
     void moveUpRows();
     void moveDownRows();
-    void pressKey(bool flag);
+    void pressKey(bool alreadyTyped);
     void AddAsciiEdit(char value);
     bool updateToAscii(int value);
     void AddCharacterEdit();
@@ -181,16 +183,16 @@ struct cKeyboardPopup : public cUIState {
     void setStatic1(unsigned int id);
     void setMaxCharacters(int iMaxCharacters);
     void setMinCharacters(int iMinCharacters);
-    bool getObjName(int key, char* out, bool shifted);
+    bool getObjName(int key, char* out, bool background);
     void redrawScreen();
     void SetNameForKey(cUIText* text, int key);
     void fillSelectableKeys();
-    void setIncludeKey(int i, int bIncludeKey, eKeyStateType mode) __asm__("setIncludeKey__14cKeyboardPopupii13eKeyStateType");
-    void setDisableShiftNumbers(bool on);
+    void setIncludeKey(int key, int bIncludeKey, eKeyStateType mode);
+    void setDisableShiftNumbers(bool bDisable);
     void setIncludeQuickKeyRow(bool included);
-    void setScale(cUIText* obj);
+    void setScale(cUIText* text);
     void checkAndFixConflict();
-    int allowSelection(int idx, int* out) __asm__("allowSelection__14cKeyboardPopupiPi");
+    int allowSelection(int key, int* inOtherCase);
     void handleQuickKeyPress(int key);
     cKeyboardPopup();
     int getCurrentKey();

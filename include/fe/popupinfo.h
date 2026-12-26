@@ -77,6 +77,9 @@ struct tPopupElement {
         const char* psz;
         unsigned int ui;
     };
+
+    void setAscii(const char* text) { psz = text; eType = ePopupStringType_Ascii; }
+    void setID(unsigned int id) { ui = id; eType = ePopupStringType_ID; }
 };
 
 CHECK_OFFSET(tPopupElement, eType, 0x0);
@@ -97,6 +100,8 @@ CHECK_OFFSET(tConfirmElement, iDefaultOption, 0x8);
 CHECK_SIZE(tConfirmElement, 0xC);
 
 struct cPopupInfo {
+    enum { kMaxOptions = 5 };
+
     int meType;                     // 0x000 [O] ePopupType (EntryBox -1, NoButton 0, 1..5 options); [P] getPopupType/
                                     //       setPopupType lw/sw 0x0; [R] clear stores 0; [U] cScreenPopup::meType
     tPopupElement mtMessage;        // 0x004 [O]; [P] setPopupMessage (eType 0x4, value 0x8), getPopupMessage = this + 4

@@ -45,9 +45,9 @@ struct cUISlider : public cUIThing {
     // Host build: the screen-less constructor; retail has only its out-of-line copy cUISlider::cUISlider1.
     cUISlider();
 #endif
-    int getValue() const;
-    void setValue(int value);
-    void setNumValues(int numValues);
+    int getValue() const { return mValue; }
+    void setValue(int value) { mValue = value; }
+    void setNumValues(int numValues) { mNumValues = numValues; }
     void setBackgroundObject(cUIThing* background);
     void setKnobObject(cUIThing* knob);
     virtual void render2D(float dx, float dy);

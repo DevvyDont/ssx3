@@ -44,6 +44,7 @@
 #include "vtable.h"
 #include "main/fadescreen.h"
 #include "camera/camera.h"        // cSimpleCamera (cFE::mCamera)
+#include "fe/feflowstate.h"
 #include "fe/feridermanager.h"     // cFERiderManager (cFE::mRiderManager)
 #include "online/connman.h"        // cConnMan, cGameConnMan (cRealFE::mConnMan / mGameConnMan)
 
@@ -83,6 +84,8 @@ RETAIL_VTABLE_ALIAS("_vt$9cFECamera", "cFECamera_vtbl")
 // A real C++ class (see cRealFE below); the embedded objects are raw regions (as in cRealFE). Evidence tags: [R]
 // cFE::cFE / cFE__cFE; [P] the July 2003 preview's inline getters (see cRealFE); [U] how retail code uses the field;
 // [O] SSX On Tour's DWARF (class cFE, cFadeScreen): names, types and order.
+struct cFEBoltFileManager;
+
 struct cFE : public cFadeScreen {
     //   the vptr 0x000 [R] cFadeScreen_vtbl, then cFE_vtbl (cFE::cFE); cFE_vtbl, then cAppModule_vtbl (cFE__cFE)
     //   FadeTimer 0x004 [O]; [R] cFadeScreen::cFadeScreen 0.2
@@ -111,6 +114,7 @@ struct cFE : public cFadeScreen {
     cFE();
     ~cFE();
     cUIEngine* getUI();
+    cFEBoltFileManager* getBoltFileManager() { return (cFEBoltFileManager*)mBoltFileManager; }   // [P]
     void* getHuman(int index);
     cFERider* getHuman1(int index);
 };
@@ -198,7 +202,7 @@ CHECK_OFFSET(cRealFE, mWaitRenderNum, 0xB5ADC);
 CHECK_SIZE(cRealFE, 0xB5AE0);
 RETAIL_VTABLE_ALIAS("_vt$7cRealFE", "cRealFE_vtbl")
 
-extern char gFlowState;
+extern cFEFlowState gFlowState;
 extern int gInLodge;
 extern int gWeHaveToClearTheBackEnd;
 extern void* cFE_vtbl[];

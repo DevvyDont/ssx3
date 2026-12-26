@@ -41,9 +41,13 @@ CHECK_SIZE(tBEProfileCollectBits, 0xC);
 // One bolt-on (equipment item) slot. No On Tour counterpart; the type name follows the "Profile Bolts Map" tag.
 struct tBEProfileBolt {
     short id;                       // 0x000 [R] the ctor: -1 (empty); [U] cBECharProfileDB::buildBoltList copies the item definition's id
-    enum { kFlag_Visible = 0x10 };  // the character wears it (cBECharProfileDB::setBoltVisible)
+    // Bought: the player owns it (setBoltBought); Equipped (ours): the player put it on; Visible: the character wears
+    // it
+    // (cBECharProfileDB::setBoltVisible).
+    enum { kFlag_Bought = 2, kFlag_Equipped = 4, kFlag_Visible = 0x10 };
     unsigned short flags;           // 0x002 [R] the ctor: 0; [U] 2, 4, kFlag_Visible, 0x20 (setBoltBought / C90 / BD0)
     tBEProfileBolt() : id(-1), flags(0) {}
+    int isEquipped() const { return flags & kFlag_Equipped; }   // (name ours; inlined)
 };
 CHECK_OFFSET(tBEProfileBolt, id, 0x0);
 CHECK_OFFSET(tBEProfileBolt, flags, 0x2);
@@ -71,7 +75,8 @@ struct tBEBoltDef {
                                     //      to it; func_0014C590 sets it; func_0014B2F8 / func_0014B378 take the
                                     //      definitions where it is 0
     signed char storeNum;           // 0x02 [U] the store that sells it: cFEStateCharEquip's store lists an item only
-                                    //      when this equals its mStoreNum (cFEStateCharEquip::isStoreCategoryEmpty, cFEStateCharEquip::buildItemList)
+                                    //      when this equals its mStoreNum (cFEStateCharEquip::isStoreCategoryEmpty,
+                                    //      cFEStateCharEquip::buildItemList)
     signed char modelGroup;         // 0x03 (ours) [U] cBEBoltInterface::buildBoltModelFileName builds no file name
                                     //      for kNoBoltGroup and fills '$' wildcards from the same group's bolts
     short id;                       // 0x04 [U] the item id: the index into cBECharProfileDB::mpBoltsMap (cRider::collectWornParts,
@@ -80,7 +85,7 @@ struct tBEBoltDef {
                                     //      cBEBoltDB::countChildBolts / getFirstChildBolt / collectChildBolts find a
                                     //      bolt's children by it, cBEBoltDB::isBoltAncestor walks up
     short categoryId;               // 0x08 (ours) [U] cBEBoltDB::collectCategoryBolts collects a category's bolts by it
-    char unk_0A[0x2];               // 0x0A
+    short sortKey;                  // 0x0A (ours) [U] compareEquipItems orders the equip screen's list by it
     short equipPoints;              // 0x0C (ours) [U] cBEBoltDB::setBoltEquipPoints sets it;
                                     //      cBEBoltInterface::getUsedEquipPoints sums it over the equipped bolts
     short price;                    // 0x0E [U] the price in tens of dollars (kBoltPriceBuiltIn below; the equip
@@ -101,11 +106,22 @@ struct tBEBoltDef {
                                     //      the bolts file loader relocates it
     char* pictureName;              // 0x30 [U] the item's picture: cFEStateCharEquip::getIconID looks its icon up by it
                                     //      and startLargePreviewLoad builds the preview file name from it
-    enum { kFlag_HiddenInNIS = 0x40 };
+    // kFlag_Item: something to wear or ride; kFlag_Category: a group of them in the equip screen (these two ours).
+    enum { kFlag_Item = 4, kFlag_Category = 0x20, kFlag_HiddenInNIS = 0x40 };
     int flags;                      // 0x34 [U] kFlag_HiddenInNIS (cRider::OnStartObjectUse / OnEndObjectUse);
                                     //      0x100 / 0x200 / 0x400 the item kind (beintreward)
 
     int getModelPart() const { return modelPart; }
+
+    signed char getStoreNum() const { return storeNum; }   // (name ours; inlined)
+    bool hasFlags(int mask) const { return (flags & mask) != 0; }   // (name ours; inlined)
+    int getCost() const             // in dollars; kBoltPriceBuiltIn stays (name ours; inlined)
+    {
+        int cost = price;
+        if (cost > 0)
+            cost *= 10;
+        return cost;
+    }
 };
 CHECK_OFFSET(tBEBoltDef, charID, 0x00);
 CHECK_OFFSET(tBEBoltDef, variant, 0x01);

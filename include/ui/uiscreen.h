@@ -120,6 +120,7 @@ struct cUIScreen : public cListNode {
     void* createObjectByHashName(int key);
     void* playFrame(unsigned short frame, int ThreadType);
     void rootGroupPushBack(cUIThing* thing);
+    cUIGroup* getRootGroup() { return &mRootGroup; }   // (retail's copy: the C function cUIScreen_getRootGroup)
 };
 
 CHECK_OFFSET(cUIScreen, mpBuffer, 0x00C);

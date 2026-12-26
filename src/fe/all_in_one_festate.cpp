@@ -3,6 +3,9 @@
 #pragma implementation "debugfe.h"
 #pragma implementation "debuglobbymenus.h"
 #pragma implementation "feinput.h"
+#pragma implementation "festatecharequip.h"
+#pragma implementation "festatemountainroom.h"
+#pragma implementation "festaterewards.h"
 #endif
 #include "common.h"
 #include "eevarargs.h"
@@ -225,7 +228,7 @@ void func_001DBC98(int init, int prio)
             D_004C6768[1] = 0.5f;
             D_004C6768[2] = 1.0f;
             D_004C6768[3] = 1.0f;
-            gFlowState = 0;
+            gFlowState.mNumStates = 0;
             D_004A4E84 = 0;
             cFEStateChallengePopup::raceSetup[0] = 0;
             cFEStateChallengePopup::raceSetup[1] = 0;
@@ -245,26 +248,26 @@ void func_001DBC98(int init, int prio)
             gPopupBlue_view[1] = 0.4f;
             gPopupBlue_view[2] = 0.72f;
             gPopupBlue_view[3] = 0.79f;
-            gtStaticColor[0] = 0.4f;
-            gtStaticColor[1] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_festates.B;
-            gtStaticColor[2] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_festates.B;
-            gtStaticColor[3] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_festates.B;
-            gtNotStatic[0] = 1.0f;
-            gtNotStatic[1] = 1.0f;
-            gtNotStatic[2] = 1.0f;
-            gtNotStatic[3] = 1.0f;
+            gtStaticColor.A = 0.4f;
+            gtStaticColor.R = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_festates.B;
+            gtStaticColor.G = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_festates.B;
+            gtStaticColor.B = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_festates.B;
+            gtNotStatic.A = 1.0f;
+            gtNotStatic.R = 1.0f;
+            gtNotStatic.G = 1.0f;
+            gtNotStatic.B = 1.0f;
             gtEnabled[0] = 1.0f;
             gtEnabled[1] = 1.0f;
             gtEnabled[2] = 0.5f;
             gtEnabled[3] = 0.25f;
-            gtSelectedKey[0] = 1.0f;
-            gtSelectedKey[1] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_festates.B;
-            gtSelectedKey[2] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_festates.B;
-            gtSelectedKey[3] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_festates.B;
-            gtNonSelectedKey[0] = 0.3f;
-            gtNonSelectedKey[1] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_festates.B;
-            gtNonSelectedKey[2] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_festates.B;
-            gtNonSelectedKey[3] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_festates.B;
+            gtSelectedKey.A = 1.0f;
+            gtSelectedKey.R = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_festates.B;
+            gtSelectedKey.G = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_festates.B;
+            gtSelectedKey.B = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_festates.B;
+            gtNonSelectedKey.A = 0.3f;
+            gtNonSelectedKey.R = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_festates.B;
+            gtNonSelectedKey.G = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_festates.B;
+            gtNonSelectedKey.B = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_festates.B;
             gSolidColour[0] = 1.0f;
             gSolidColour[1] = 1.0f;
             gSolidColour[2] = 1.0f;
@@ -282,7 +285,7 @@ void func_001DBC98(int init, int prio)
             D_004C6838[2] = 1.0f;
             D_004C6838[3] = 1.0f;
         } else {
-            purge__12cFEFlowState(&gFlowState);
+            gFlowState.purge();
         }
     }
 }
@@ -2511,12 +2514,12 @@ INCLUDE_ASM("fe/all_in_one_festate", initBuySongByCredit__16cUIStateBuyPopupPCci
  * Sets the buy popup up to buy a song with credits: calls cBuyPopupInfo::initBuySongByCredit on the description at
  * +0x48.
  *
- * @param song  the song name (an ASCII string pointer)
+ * @param songName  the song title
  * @param credit  the credits left
  */
-void cUIStateBuyPopup::initBuySongByCredit(int song, int credit)
+void cUIStateBuyPopup::initBuySongByCredit(const char* songName, int credit)
 {
-    mInfo.initBuySongByCredit(song, credit);
+    mInfo.initBuySongByCredit(songName, credit);
 }
 #endif
 
@@ -2530,7 +2533,7 @@ INCLUDE_ASM("fe/all_in_one_festate", initBuySong__16cUIStateBuyPopupPCcii);
  * @param cost  the price
  * @param money  the player's cash
  */
-void cUIStateBuyPopup::initBuySong(int songName, int cost, int money)
+void cUIStateBuyPopup::initBuySong(const char* songName, int cost, int money)
 {
     mInfo.initBuySong(songName, cost, money);
 }
@@ -2543,14 +2546,14 @@ INCLUDE_ASM("fe/all_in_one_festate", initBuyReward__16cUIStateBuyPopupiPCcii);
  * Sets the buy popup up to buy a reward item: calls cBuyPopupInfo::initBuyReward on the description at +0x48, which
  * fills it with the item name and the "kT_CMNItemColon" / "kT_OVRCMNBuyItem" texts.
  *
- * @param kind  the reward type (tRewardType)
+ * @param rewardType  the reward type (tRewardType)
  * @param rewardName  the reward's name (an ASCII string pointer)
  * @param cost  the price
  * @param money  the player's cash
  */
-void cUIStateBuyPopup::initBuyReward(int kind, int rewardName, int cost, int money)
+void cUIStateBuyPopup::initBuyReward(int rewardType, const char* rewardName, int cost, int money)
 {
-    initBuyReward__13cBuyPopupInfoiPCcii((int*)(&mInfo), kind, rewardName, cost, money);
+    mInfo.initBuyReward(rewardType, rewardName, cost, money);
 }
 #endif
 
@@ -2566,7 +2569,7 @@ INCLUDE_ASM("fe/all_in_one_festate", isSavePressed__10cFEMemCard);
  * @return the save-pressed word
  */
 int cFEMemCard::isSavePressed() {
-    return (cFEMemCard_mInstance->mIsSavePressed);
+    return (cFEMemCard::mInstance->mIsSavePressed);
 }
 #endif
 
@@ -2582,7 +2585,7 @@ INCLUDE_ASM("fe/all_in_one_festate", isLoadPressed__10cFEMemCard);
  * @return the load-pressed word
  */
 int cFEMemCard::isLoadPressed() {
-    return (cFEMemCard_mInstance->mIsLoadPressed);
+    return (cFEMemCard::mInstance->mIsLoadPressed);
 }
 #endif
 
@@ -2598,7 +2601,7 @@ INCLUDE_ASM("fe/all_in_one_festate", isDeletePressed__10cFEMemCard);
  * @return the delete-pressed word
  */
 int cFEMemCard::isDeletePressed() {
-    return (cFEMemCard_mInstance->mIsDeletePressed);
+    return (cFEMemCard::mInstance->mIsDeletePressed);
 }
 #endif
 
@@ -2616,8 +2619,8 @@ INCLUDE_ASM("fe/all_in_one_festate", isCancelPressed__10cFEMemCard);
 int cFEMemCard::isCancelPressed() {
     int temp_2;
 
-    temp_2 = cFEMemCard_mInstance->mIsCancelPressed;
-    cFEMemCard_mInstance->mIsCancelPressed = 0;
+    temp_2 = cFEMemCard::mInstance->mIsCancelPressed;
+    cFEMemCard::mInstance->mIsCancelPressed = 0;
     return temp_2;
 }
 #endif
@@ -2634,7 +2637,7 @@ INCLUDE_ASM("fe/all_in_one_festate", isOWPressed__10cFEMemCard);
  * @return the overwrite-pressed word
  */
 int cFEMemCard::isOWPressed() {
-    return (cFEMemCard_mInstance->mIsOverwriteOK);
+    return (cFEMemCard::mInstance->mIsOverwriteOK);
 }
 #endif
 
@@ -2650,7 +2653,7 @@ INCLUDE_ASM("fe/all_in_one_festate", isDeviceSelected__10cFEMemCard);
  * @return the device-selected word
  */
 int cFEMemCard::isDeviceSelected() {
-    return (cFEMemCard_mInstance->mIsProcessing);
+    return (cFEMemCard::mInstance->mIsProcessing);
 }
 #endif
 
@@ -2668,8 +2671,8 @@ INCLUDE_ASM("fe/all_in_one_festate", isNextMCPressed__10cFEMemCard);
 int cFEMemCard::isNextMCPressed() {
     int temp_2;
 
-    temp_2 = cFEMemCard_mInstance->mDoNextMemCard;
-    cFEMemCard_mInstance->mDoNextMemCard = 0;
+    temp_2 = cFEMemCard::mInstance->mDoNextMemCard;
+    cFEMemCard::mInstance->mDoNextMemCard = 0;
     return temp_2;
 }
 #endif
@@ -2688,8 +2691,8 @@ INCLUDE_ASM("fe/all_in_one_festate", isPrevMCPressed__10cFEMemCard);
 int cFEMemCard::isPrevMCPressed() {
     int temp_2;
 
-    temp_2 = cFEMemCard_mInstance->mDoPrevMemCard;
-    cFEMemCard_mInstance->mDoPrevMemCard = 0;
+    temp_2 = cFEMemCard::mInstance->mDoPrevMemCard;
+    cFEMemCard::mInstance->mDoPrevMemCard = 0;
     return temp_2;
 }
 #endif
@@ -2706,7 +2709,7 @@ INCLUDE_ASM("fe/all_in_one_festate", isFormatPressed__10cFEMemCard);
  * @return the format-pressed word
  */
 int cFEMemCard::isFormatPressed() {
-    return (cFEMemCard_mInstance->mIsFormatPressed);
+    return (cFEMemCard::mInstance->mIsFormatPressed);
 }
 #endif
 
@@ -2724,8 +2727,8 @@ INCLUDE_ASM("fe/all_in_one_festate", callbackIsRetryPressed__10cFEMemCard);
 int cFEMemCard::callbackIsRetryPressed() {
     int temp_2;
 
-    temp_2 = cFEMemCard_mInstance->mIsRetryPressed;
-    cFEMemCard_mInstance->mIsRetryPressed = 0;
+    temp_2 = cFEMemCard::mInstance->mIsRetryPressed;
+    cFEMemCard::mInstance->mIsRetryPressed = 0;
     return temp_2;
 }
 #endif
@@ -3318,99 +3321,84 @@ void cKeyboardPopup::setDisableSpaceForFirst(bool disableForFirst)
 //100%
 INCLUDE_ASM("fe/all_in_one_festate", cKeyboardPopup_setIncludeSpace);
 #ifdef SKIP_ASM
-extern "C" void cKeyboardPopup_setIncludeKey_DE350(int, int, int, int) __asm__("setIncludeKey__14cKeyboardPopupii13eKeyStateType");
-
 /**
- * Enables or disables the space key (key 75) in both key sets: cKeyboardPopup::setIncludeKey(keyboard, 75, flag, 2).
+ * Enables or disables the space key (key 75) in both key sets: setIncludeKey(75, flag, 2).
  *
  * @param keyboard  the keyboard popup (cKeyboardPopup)
  * @param includeSpace  non-zero to enable the key
  */
 extern "C" void cKeyboardPopup_setIncludeSpace(int keyboard, int includeSpace) {
-    cKeyboardPopup_setIncludeKey_DE350(keyboard, 75, includeSpace, 2);
+    ((cKeyboardPopup*)keyboard)->setIncludeKey(eKeyboard_SPACE, includeSpace, eKeyStateType_Both);
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/all_in_one_festate", cKeyboardPopup_setIncludeTab);
 #ifdef SKIP_ASM
-extern "C" void cKeyboardPopup_setIncludeKey_DE378(int, int, int, int) __asm__("setIncludeKey__14cKeyboardPopupii13eKeyStateType");
-
 /**
- * Enables or disables key 28 (the first key of the fourth row) in both key sets: cKeyboardPopup::setIncludeKey(keyboard,
- * 28, flag, 2).
+ * Enables or disables key 28 (the first key of the fourth row) in both key sets: setIncludeKey(28, flag, 2).
  *
  * @param keyboard  the keyboard popup (cKeyboardPopup)
  * @param includeKey  non-zero to enable the key
  */
 extern "C" void cKeyboardPopup_setIncludeTab(int keyboard, int includeKey) {
-    cKeyboardPopup_setIncludeKey_DE378(keyboard, 0x1C, includeKey, 2);
+    ((cKeyboardPopup*)keyboard)->setIncludeKey(eKeyboard_TAB, includeKey, eKeyStateType_Both);
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/all_in_one_festate", cKeyboardPopup_setIncludeUp);
 #ifdef SKIP_ASM
-extern "C" void cKeyboardPopup_setIncludeKey_DE3A0(int, int, int, int) __asm__("setIncludeKey__14cKeyboardPopupii13eKeyStateType");
-
 /**
- * Enables or disables key 69 (the last key of the fifth row) in both key sets: cKeyboardPopup::setIncludeKey(keyboard,
- * 69, flag, 2).
+ * Enables or disables key 69 (the last key of the fifth row) in both key sets: setIncludeKey(69, flag, 2).
  *
  * @param keyboard  the keyboard popup (cKeyboardPopup)
  * @param includeKey  non-zero to enable the key
  */
 extern "C" void cKeyboardPopup_setIncludeUp(int keyboard, int includeKey) {
-    cKeyboardPopup_setIncludeKey_DE3A0(keyboard, 69, includeKey, 2);
+    ((cKeyboardPopup*)keyboard)->setIncludeKey(eKeyboard_UARROW, includeKey, eKeyStateType_Both);
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/all_in_one_festate", cKeyboardPopup_setIncludeDown);
 #ifdef SKIP_ASM
-extern "C" void cKeyboardPopup_setIncludeKey_DE3C8(int, int, int, int) __asm__("setIncludeKey__14cKeyboardPopupii13eKeyStateType");
-
 /**
- * Enables or disables key 79 (in the bottom row) in both key sets: cKeyboardPopup::setIncludeKey(keyboard, 79, flag, 2).
+ * Enables or disables key 79 (in the bottom row) in both key sets: setIncludeKey(79, flag, 2).
  *
  * @param keyboard  the keyboard popup (cKeyboardPopup)
  * @param includeKey  non-zero to enable the key
  */
 extern "C" void cKeyboardPopup_setIncludeDown(int keyboard, int includeKey) {
-    cKeyboardPopup_setIncludeKey_DE3C8(keyboard, 79, includeKey, 2);
+    ((cKeyboardPopup*)keyboard)->setIncludeKey(eKeyboard_DARROW, includeKey, eKeyStateType_Both);
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/all_in_one_festate", cKeyboardPopup_setIncludeBackslash);
 #ifdef SKIP_ASM
-extern "C" void cKeyboardPopup_setIncludeKey_DE3F0(int, int, int, int) __asm__("setIncludeKey__14cKeyboardPopupii13eKeyStateType");
-
 /**
- * Enables or disables key 41 (the last key of the third row) in both key sets: cKeyboardPopup::setIncludeKey(keyboard,
- * 41, flag, 2).
+ * Enables or disables key 41 (the last key of the third row) in both key sets: setIncludeKey(41, flag, 2).
  *
  * @param keyboard  the keyboard popup (cKeyboardPopup)
  * @param includeKey  non-zero to enable the key
  */
 extern "C" void cKeyboardPopup_setIncludeBackslash(int keyboard, int includeKey) {
-    cKeyboardPopup_setIncludeKey_DE3F0(keyboard, 41, includeKey, 2);
+    ((cKeyboardPopup*)keyboard)->setIncludeKey(eKeyboard_BACKSLASH, includeKey, eKeyStateType_Both);
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/all_in_one_festate", cKeyboardPopup_setIncludeQuestionMark);
 #ifdef SKIP_ASM
-extern "C" void cKeyboardPopup_setIncludeKey_DE418(int, int, int, int) __asm__("setIncludeKey__14cKeyboardPopupii13eKeyStateType");
-
 /**
- * Enables or disables key 66 in both key sets: cKeyboardPopup::setIncludeKey(keyboard, 66, flag, 2).
+ * Enables or disables key 66 in both key sets: setIncludeKey(66, flag, 2).
  *
  * @param keyboard  the keyboard popup (cKeyboardPopup)
  * @param includeKey  non-zero to enable the key
  */
 extern "C" void cKeyboardPopup_setIncludeQuestionMark(int keyboard, int includeKey) {
-    cKeyboardPopup_setIncludeKey_DE418(keyboard, 66, includeKey, 2);
+    ((cKeyboardPopup*)keyboard)->setIncludeKey(eKeyboard_FORWARDSLASH, includeKey, eKeyStateType_Both);
 }
 #endif
 
@@ -4891,69 +4879,10 @@ int cFEStateNetHelpPopup::getReferEventsToParent()
     return (mbReferEventsToParent);
 }
 #endif
-//100%
-INCLUDE_ASM("fe/all_in_one_festate", isInStore__17cFEStateCharEquip);
-#ifdef SKIP_ASM
-/**
- * Reports whether the equip-gear state is in store (buying) mode: its mode at +0xC8 is kEquipModeStore.
- *
- * An out-of-line inline accessor with no caller; cFEStateCharEquip::cFEStateCharEquip stores kEquipModeStore there in
- * the store.
- *
- * @return true in store mode, else false
- */
-bool cFEStateCharEquip::isInStore()
-{
-    return (mEquipMode) == kEquipModeStore;
-}
-#endif
-//100%
-INCLUDE_ASM("fe/all_in_one_festate", isIconsLoaded__C17cFEStateCharEquip);
-#ifdef SKIP_ASM
-/**
- * Returns the equip-gear state's icons-loaded flag (+0xA60).
- *
- * cFEStateCharEquip::onUpdate sets it to 1 once the character's icon file has arrived in the FE file cache. An
- * out-of-line inline getter with no caller.
- *
- * @return nonzero once the icons are loaded
- */
-int cFEStateCharEquip::isIconsLoaded() const
-{
-    return (mIconsLoaded);
-}
-#endif
-//100%
-INCLUDE_ASM("fe/all_in_one_festate", setCanSwitchEquipMode__17cFEStateCharEquipi);
-#ifdef SKIP_ASM
-/**
- * Stores whether the equip-gear state may switch between store and inventory mode (+0xAE4).
- *
- * The constructor cFEStateCharEquip::cFEStateCharEquip stores its canSwitchMode argument there. An out-of-line inline
- * setter with no caller.
- *
- * @param value  nonzero to allow switching
- */
-void cFEStateCharEquip::setCanSwitchEquipMode(int value)
-{
-    mCanSwitchMode = value;
-}
-#endif
-//100%
-INCLUDE_ASM("fe/all_in_one_festate", canSwitchEquipMode__17cFEStateCharEquip);
-#ifdef SKIP_ASM
-/**
- * Returns whether the equip-gear state may switch between store and inventory mode (+0xAE4).
- *
- * An out-of-line inline getter with no caller.
- *
- * @return the stored flag
- */
-int cFEStateCharEquip::canSwitchEquipMode()
-{
-    return (mCanSwitchMode);
-}
-#endif
+HEADER_INCLUDE_ASM("fe/all_in_one_festate", isInStore__17cFEStateCharEquip);
+HEADER_INCLUDE_ASM("fe/all_in_one_festate", isIconsLoaded__C17cFEStateCharEquip);
+HEADER_INCLUDE_ASM("fe/all_in_one_festate", setCanSwitchEquipMode__17cFEStateCharEquipi);
+HEADER_INCLUDE_ASM("fe/all_in_one_festate", canSwitchEquipMode__17cFEStateCharEquip);
 //100%
 INCLUDE_ASM("fe/all_in_one_festate", __25cFEStateRewardGalleryBase);
 #ifdef SKIP_ASM
@@ -5048,22 +4977,7 @@ const char* cFEStateRewardGalleryBase::getIconsFileName()
 }
 #endif
 
-//100%
-INCLUDE_ASM("fe/all_in_one_festate", isIconsLoaded__25cFEStateRewardGalleryBase);
-#ifdef SKIP_ASM
-/**
- * Reports whether a reward gallery's icon file has finished loading (bit 3 of the flags at +0x48).
- *
- * cFEStateRewardGalleryBase::updateIconsLoad sets the bit when the icon file has arrived; cFEStateRewardGalleryBase::loadIcons sets it right away when there is no icon
- * file. An out-of-line inline accessor with no caller.
- *
- * @return 1 when the icons are loaded, else 0
- */
-int cFEStateRewardGalleryBase::isIconsLoaded()
-{
-    return ((int) (mLoadingState) >> 3) & 1;
-}
-#endif
+HEADER_INCLUDE_ASM("fe/all_in_one_festate", isIconsLoaded__25cFEStateRewardGalleryBase);
 
 //100%
 INCLUDE_ASM("fe/all_in_one_festate", getIconID__25cFEStateRewardGalleryBasei);
@@ -5097,22 +5011,7 @@ const cTextureElement* cFEStateRewardGalleryBase::getTextureElement(int)
 }
 #endif
 
-//100%
-INCLUDE_ASM("fe/all_in_one_festate", isRewardsLoaded__25cFEStateRewardGalleryBase);
-#ifdef SKIP_ASM
-/**
- * Reports whether a reward gallery's reward list has been built (bit 1 of the flags at +0x48).
- *
- * The gallery code sets bit 1 (clearing bit 0, loading) once the rewards are allocated. An out-of-line inline accessor
- * with no caller.
- *
- * @return 1 when the rewards are loaded, else 0
- */
-int cFEStateRewardGalleryBase::isRewardsLoaded()
-{
-    return ((int) (mLoadingState) >> 1) & 1;
-}
-#endif
+HEADER_INCLUDE_ASM("fe/all_in_one_festate", isRewardsLoaded__25cFEStateRewardGalleryBase);
 
 //100%
 INCLUDE_ASM("fe/all_in_one_festate", allocRewards__25cFEStateRewardGalleryBase);
@@ -6041,66 +5940,8 @@ void cFEStateMountainRoom::hidePass()
     ((cUIThing*)mpPassGroup)->setVisible(0);
 }
 #endif
-//100%
-INCLUDE_ASM("fe/all_in_one_festate", isPassVisible__20cFEStateMountainRoom);
-#ifdef SKIP_ASM
-/**
- * Reports whether the mountain room's peak-pass group (mpPassGroup) is visible.
- *
- * Reads the mVisible bit (bit 6) of the widget's mAttr; 0 when there is no widget. An out-of-line inline accessor with
- * no caller.
- *
- * @return 1 when the pass is shown, else 0
- */
-int cFEStateMountainRoom::isPassVisible()
-{
-    int var_2;
-    cUIGroup* temp_3;
-
-    temp_3 = mpPassGroup;
-    var_2 = 0;
-    if (temp_3 != 0) {
-        var_2 = temp_3->mAttr.isVisible();
-    }
-    return var_2;
-}
-#endif
-//100%
-INCLUDE_ASM("fe/all_in_one_festate", isPassFrontVisible__20cFEStateMountainRoom);
-#ifdef SKIP_ASM
-/**
- * Reports whether both the mountain room's peak-pass group (mpPassGroup) and its pass picture (mpPassFrontGroup) are
- * visible.
- *
- * Each check reads the widget's mVisible bit (bit 6 of mAttr) and is 0 for a missing widget.
- * cFEStateMountainRoom::updateTextureLoad makes the same test before showing the pass. An out-of-line inline accessor
- * with no caller.
- *
- * @return 1 when both are shown, else 0
- */
-int cFEStateMountainRoom::isPassFrontVisible()
-{
-    int frontVisible;
-    int groupVisible;
-    cUIGroup* group;
-    cUIGroup* front;
-
-    // each group's isVisible(): tAttrThing's mVisible, bit 6 of the mAttr word
-    group = mpPassGroup;
-    frontVisible = 0;
-    groupVisible = 0;
-    if (group != 0) {
-        groupVisible = group->mAttr.isVisible();
-    }
-    if (groupVisible != 0) {
-        front = mpPassFrontGroup;
-        if (front != 0) {
-            frontVisible = front->mAttr.isVisible();
-        }
-    }
-    return frontVisible;
-}
-#endif
+HEADER_INCLUDE_ASM("fe/all_in_one_festate", isPassVisible__20cFEStateMountainRoom);
+HEADER_INCLUDE_ASM("fe/all_in_one_festate", isPassFrontVisible__20cFEStateMountainRoom);
 //100%
 INCLUDE_ASM("fe/all_in_one_festate", __16cFEStatePeakRoom);
 #ifdef SKIP_ASM

@@ -81,7 +81,7 @@ INCLUDE_ASM("fe/ovstateautosave", onUpdate__17cOVState_AUTOSAVE);
 // 0x1DC mIsSavePressed, 0x1E4 mIsCancelPressed, 0x1F0 mIsOverwriteOK.
 void cOVState_AUTOSAVE::onUpdate()
 {
-    cMCOverlayManager* pMC = (cMCOverlayManager*)SSXApp->getMCManager();
+    cMCOverlayManager* pMC = SSXApp->getMCManager();
     if (mState == cFEMemCard::kCHECKING && !mIsProcessing) {
         pMC->writeSetFileType(kMCFileType_Profile, 0);
         mIsProcessing = 1;
@@ -143,7 +143,6 @@ void cOVState_AUTOSAVE::displayStatus()
 //100%
 INCLUDE_ASM("fe/ovstateautosave", displayOn__17cOVState_AUTOSAVE);
 #ifdef SKIP_ASM
-extern "C" void playAnimation__8cUIThingP12cUIAnimationUcUsb(void* obj, void* anim, int a2, int a3, int a4);
 struct cUIText;
 
 
@@ -156,7 +155,7 @@ struct cUIText;
  */
 void cOVState_AUTOSAVE::displayOn()
 {
-    cMCOverlayManager* mp = (cMCOverlayManager*)SSXApp->getMCManager();
+    cMCOverlayManager* mp = SSXApp->getMCManager();
     int processState = mIsProcessing;
     if (processState == mLastProcessState) {
         return;
@@ -168,9 +167,9 @@ void cOVState_AUTOSAVE::displayOn()
     }
     if (mIsProcessing != 0 && mp->isManagerDone() == 0 && mState != kDONE) {
         cUIAnimationBank* bank = &mpEngine->mAnimBank;
-        void* anim = bank->getAnimationByHashName(GetHashValue32("@pulsingicon"));
+        cUIAnimation* anim = bank->getAnimationByHashName(GetHashValue32("@pulsingicon"));
         if (anim != 0) {
-            playAnimation__8cUIThingP12cUIAnimationUcUsb(obj, anim, 9, 0, 0);
+            obj->playAnimation(anim, 9, 0, 0);
         }
         cUIText* autosaveText = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("autosave_text"));
         autosaveText->setVisible(1);

@@ -117,4 +117,6 @@ extern "C" int checksentinel(MEMBLOCK* blk);
 extern "C" void func_00253B58(int initialize, int priority);
 extern "C" void func_00254E60(int initialize, int priority);
 
+extern "C" int MEM_crc16(void* p, int size, int seed);
+
 #endif /* MEM_MEMSTD_H */

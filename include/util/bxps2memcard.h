@@ -410,7 +410,7 @@ extern unsigned char sjisToAscii_rangeTable[6];
 extern unsigned short asciiToSjis_punctuationTable[];
 
 extern "C" bool istr_free(void* block);
-extern "C" char* strcpy2(char* dst, unsigned short* src);
+extern "C" char* strcpy2(char* dst, const unsigned short* src);
 extern "C" int istr_strlen16(unsigned short* str);
 extern "C" int strlen1(unsigned short* str);
 extern "C" short convertAsciiCharToShiftJis(unsigned char asciiChar);

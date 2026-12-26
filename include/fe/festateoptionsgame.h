@@ -11,6 +11,9 @@
 #include "layout.h"
 #include "vtable.h"
 #include "ui/uistate.h"
+#include "ui/uiscreen.h"
+#include "ui/uitext.h"
+#include "bx/hashvalue.h"
 #include "fe/festate.h"
 
 struct cListNode;
@@ -22,15 +25,32 @@ struct cFEStateOptionsGame : public cFEState {
     // cFEState (fe/festate.h, no data of its own; [R] the destructor stores cFEState_vtbl), on top of
     // cUIState (ui/uistate.h, 0x48)
     // --- cFEStateOptionsGame
-    char mLanguageSlot;             // 0x048 [O]
-    char mSpeedSlot;                // 0x049 [O]
-    char mScreenSlot;               // 0x04A [O]
+    enum { kOption_Language = 0, kOption_Speed = 1, kOption_Screen = 2 };   // the text tables' order (names ours)
+
+    // Each option's row: its place in the widget name tables below, or -1 when this build doesn't offer the option.
+    signed char mLanguageSlot;      // 0x048 [O]
+    signed char mSpeedSlot;         // 0x049 [O]
+    signed char mScreenSlot;        // 0x04A [O]
     char unk_04B[0x1];              // 0x04B padding
 
     // Methods bound to their retail symbols by asm labels.
     cFEStateOptionsGame();
     cFEStateOptionsGame(cUIEngine* engine);
     void updateWidget();
+    // A row's list box, title or help text (names ours; inlined everywhere).
+    cUIThing* getSlotObject(char** names, int slot)
+    {
+        return mpScreen->getObjectByHashName(GetHashValue32(names[slot]));
+    }
+    void setSlotTexts(const signed char& slot, int option)
+    {
+        cUIText* label = (cUIText*)getSlotObject(labelWidgetNameTable, slot);
+        if (label != 0)
+            label->setUnicodeStringByID(GetHashValue32(labelTextIdTable[option]));
+        cUIText* help = (cUIText*)getSlotObject(helpWidgetNameTable, slot);
+        if (help != 0)
+            help->setUnicodeStringByID(GetHashValue32(helpTextIdTable[option]));
+    }
     virtual ~cFEStateOptionsGame();   // g++'s own symbol _$_19cFEStateOptionsGame (the retail label renamed)
     virtual void onCreateScreen();
     virtual void onWidgetEvent(cUIThing* widget, unsigned int event);

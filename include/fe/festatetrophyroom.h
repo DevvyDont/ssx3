@@ -72,7 +72,7 @@ struct cFEStateTrophyRoom : public cFEState {
                                     //       row's misc data; updateTexturesLoad redraws it
 
     // Methods bound to their retail symbols by asm labels.
-    cFEStateTrophyRoom(cUIEngine* engine, signed char userNum, int peakNum, int trophyType);
+    cFEStateTrophyRoom(cUIEngine* pEngine, signed char userNum, int peakNum, int trophyType);
     cFEStateTrophyRoom();
     void updateBigArt(int index);
     void updateStats(int index);
@@ -81,10 +81,10 @@ struct cFEStateTrophyRoom : public cFEState {
     void purgeTextures();
     virtual ~cFEStateTrophyRoom();   // g++'s own symbol _$_18cFEStateTrophyRoom (the retail label renamed)
     virtual void onCreateScreen();
-    virtual void onWidgetCreate(cUIThing* w);
+    virtual void onWidgetCreate(cUIThing* pWidget);
     virtual void onUpdate();
     virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int);
-    virtual void onWidgetEvent(cUIThing* item, unsigned int msg);
+    virtual void onWidgetEvent(cUIThing* pWidget, unsigned int Event);
     virtual void onGainFocus(cUIState*);
 
     static char* eventWidgetNameTable[] __asm__("cFEStateTrophyRoom_eventWidgetNameTable");

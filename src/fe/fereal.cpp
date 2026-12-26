@@ -165,7 +165,7 @@ void cRealFE::gainFocus()
 #else
     GrMan->SetScreenClearColour(tRGBInit(0.0f, 0.0f, 0.0f));
 #endif /* RETAIL_VTABLES */
-    setNumStates__12cFEFlowStatei(&gFlowState, 86);
+    gFlowState.setNumStates(86);
     loadStartState();
 }
 #endif
@@ -317,7 +317,7 @@ bool cRealFE::loseFocus()
     mMovieSkippable = 0;
     cRealFE::mMovieList = 0;
     mWaitRenderNum = 0;
-    purge__12cFEFlowState(&gFlowState);
+    gFlowState.purge();
     return true;
 }
 #endif

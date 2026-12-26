@@ -35,6 +35,7 @@
 
 #include "layout.h"
 #include "bx/memory.h"
+#include "be/bedbprofile.h"
 
 struct tBEBoltDef;                   // be/bedbprofile.h (0x38 bytes)
 
@@ -161,6 +162,13 @@ struct cBEBoltDB {
     void freeData();
     int getBoltDefIndex(tBEBoltDef* item);
     int findBoltIndex(int groupId, int key);
+    tBEBoltDef* findBolt(int groupId, int key)     // (name ours; inlined)
+    {
+        int index = findBoltIndex(groupId, key);
+        if (index < 0)
+            return 0;
+        return &mpCharBolts[index];
+    }
     void func_0014C590(int groupId, int key, int value) __asm__("func_0014C590");
     int countChildBolts(int groupId, int key);
     tBEBoltDef* getFirstChildBolt(int groupId, int key);

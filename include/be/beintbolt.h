@@ -53,7 +53,7 @@ struct cBEBoltInterface : public cBEInterface {
     int getProfileAndCharacter(int rider, int* outChar);
     void restoreBolts(int profileIndex, int characterId, void* src);
     void buildBoltList(int profileIndex, int characterId);
-    void* getCharProfile(int profileIndex, int characterId);
+    cBECharProfileDB* getCharProfile(int profileIndex, int characterId);
     cBECharProfileDB* getRiderCharProfile(int rider);
     void* getBoltEntry(int profileIndex, int characterId, int slot);
     void* getRiderBoltEntry(int rider, int slot);

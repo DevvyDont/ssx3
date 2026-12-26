@@ -70,7 +70,7 @@ struct cFEStateVideoPlayer : public cFEState {
                                     //       tests it, Stop clears it
 
     // Methods bound to their retail symbols by asm labels.
-    cFEStateVideoPlayer(cUIEngine* engine, cUIState* owner, signed char player)
+    cFEStateVideoPlayer(cUIEngine* pEngine, cUIState* pParentState, signed char userNum)
         __asm__("__19cFEStateVideoPlayerP9cUIEngineP8cUIStateSc");
     void setInterruptible(bool value);
     void setFullScreen(bool value);
@@ -84,7 +84,7 @@ struct cFEStateVideoPlayer : public cFEState {
     virtual void onDestroyScreen();
     virtual void onRender2D();
     virtual void onUpdate();
-    virtual bool onInputBegin(cUIInput* obj);
+    virtual bool onInputBegin(cUIInput* pInput);
     virtual bool onLoseTransition();
     virtual bool onGainTransition(bool);
 };

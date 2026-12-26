@@ -12,6 +12,7 @@
 #include "vtable.h"
 #include "ui/uistate.h"
 #include "fe/festate.h"
+#include "ui/uigroup.h"
 
 struct cListNode;
 struct cTextureElement;
@@ -46,21 +47,35 @@ struct cFEStateMountainRoom : public cFEState {
     tPeakPassInfo* mpPeakPassInfo;             // 0x0C0 [O]
     int mFrontTextureID;                       // 0x0C4 [O]
 
-    cFEStateMountainRoom(cUIEngine* ui, signed char idx);
+    cFEStateMountainRoom(cUIEngine* pEngine, signed char userNum);
     cFEStateMountainRoom();
     bool isPeakPassLoaded();
     void hidePass();
-    int isPassVisible();
-    int isPassFrontVisible();
+    int isPassVisible()
+    {
+        int visible = 0;
+        if (mpPassGroup != 0)
+            visible = mpPassGroup->mAttr.isVisible();
+        return visible;
+    }
+    int isPassFrontVisible()
+    {
+        int visible = 0;
+        if (isPassVisible()) {
+            if (mpPassFrontGroup != 0)
+                visible = mpPassFrontGroup->mAttr.isVisible();
+        }
+        return visible;
+    }
     void loadPeakPass();
     void updateTextureLoad();
     void showPassFront();
     virtual ~cFEStateMountainRoom();   // g++'s own symbol _$_20cFEStateMountainRoom (the retail label renamed)
     virtual void onCreateScreen();
-    virtual bool onInputBegin(cUIInput* widget);
-    virtual void onWidgetEvent(cUIThing* w, unsigned int msg);
+    virtual bool onInputBegin(cUIInput* pInput);
+    virtual void onWidgetEvent(cUIThing* pWidget, unsigned int Event);
     virtual void onUpdate();
-    virtual int onWidgetMenu(cUIMenu* menu, unsigned int key, unsigned int);
+    virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int key, unsigned int);
     virtual void onWidgetCreate(cUIThing* pWidget);
     void updateMarkers();
     virtual void onGainFocus(cUIState* pPrevState);

@@ -60,6 +60,11 @@ enum eBETrophyID {
 // kMEDALSINFO_END ends a trophy's list (name ours): [U] cBERewardInterface::calculateUserTrackMedalRewards stops at it,
 // isPeakConquered and isTrophyOwned at any negative event.
 enum { kMEDALSINFO_END = -1 };
+struct tMedalEvent {
+    signed char event;              // eBEGameEvent, or kMEDALSINFO_END (names ours)
+    signed char location;           // eBELocationID
+};
+extern tMedalEvent gMedalsInfo[3][4][5];
 
 // An award category (On Tour's int awardCategory; names ours): the bit of cBECharProfileDB::mAwardsReceived and the row
 // of the user-awards log. [U] cBERewardInterface_awardUser gives 0 once the mountain is conquered and 1 once it is
@@ -100,9 +105,9 @@ struct cBERewardInterface : public cBEInterface {
 
     // Methods bound to their retail symbols by asm labels.
     void awardUser(int profile, int iCharacterID, int bit) __asm__("cBERewardInterface_awardUser");
-    char* getTrophy(int peakId, int trophyId);
-    char* getMedal(int trophyId, int medalId);
-    char* getPeakPass(int peakId, int charId);
+    tTrophyInfo* getTrophy(int peakId, int trophyId);
+    tMedalInfo* getMedal(int trophyId, int medalId);
+    tPeakPassInfo* getPeakPass(int peakId, int charId);
     // the reward tables' getters return On Tour's types (const tTrophyInfo* getTrophies() and so on)
     const tTrophyInfo* getTrophies();
     const tMedalInfo* getMedals();
@@ -116,8 +121,8 @@ struct cBERewardInterface : public cBEInterface {
     int getTotalNumRewards(int kind) const;
     int countOwnedRewards(int count, const char* bits) const;
     void markRewardOwned(int bit, char* bits) const;
-    int isRewardOwned(int bit, char* bits);
-    int isRewardOwned1(int profileIndex, int characterId, int kind, int bit);
+    bool isRewardOwned(int bit, char* bits);
+    bool isRewardOwned1(int profileIndex, int characterId, int kind, int bit);
     int getNumOwnedRewards(int profileIndex, int characterId, int kind) const;
     int getNumOwnedPosters(int profileIndex, int characterId) const;
     int getNumOwnedTradingCards(int profileIndex, int characterId) const;
@@ -132,12 +137,12 @@ struct cBERewardInterface : public cBEInterface {
     int isPeakLocked(int rider, int peak);
     int isPeakLocked1(int profileIndex, int characterId, int peak);
     int isTrophyOwned(int iProfileIndex, int iCharacterID, int k, int i) const;
-    int isPosterOwned(int profileIndex, int characterId, int bit);
-    int isTradingCardOwned(int profileIndex, int characterId, int bit);
-    int isConceptArtOwned(int profileIndex, int characterId, int bit);
-    int isToyOwned(int profileIndex, int characterId, int bit);
-    int isVideoOwned(int profileIndex, int characterId, int bit);
-    int isCheatCharOwned(int profileIndex, int characterId, int bit);
+    bool isPosterOwned(int profileIndex, int characterId, int bit);
+    bool isTradingCardOwned(int profileIndex, int characterId, int bit);
+    bool isConceptArtOwned(int profileIndex, int characterId, int bit);
+    bool isToyOwned(int profileIndex, int characterId, int bit);
+    bool isVideoOwned(int profileIndex, int characterId, int bit);
+    bool isCheatCharOwned(int profileIndex, int characterId, int bit);
     int buyReward(int profileIndex, int characterId, int kind, int bit, int give);
     int buyPoster(int profileIndex, int characterId, int bit, int give) const;
     int buyTradingCard(int profileIndex, int characterId, int bit, int give) const;

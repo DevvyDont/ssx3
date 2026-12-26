@@ -44,10 +44,8 @@ struct cFEPopupOptionReset : public cUIState {
     char unk_049[0x3];              // 0x049 padding
 
     // Methods bound to their retail symbols by asm labels.
-#if !RETAIL_VTABLES
-    // Host build: the constructor the options screens inline (retail has no out-of-line copy).
+    // Inline: retail has no copy of it.
     cFEPopupOptionReset(cUIEngine* engine, cUIState* parent) : cUIState(engine, parent), mAccept(0) {}
-#endif
     virtual ~cFEPopupOptionReset();   // g++'s own symbol _$_19cFEPopupOptionReset (the retail label renamed)
     virtual void onCreateScreen();
     virtual int onWidgetMenu(cUIMenu* menu, unsigned int key, unsigned int);

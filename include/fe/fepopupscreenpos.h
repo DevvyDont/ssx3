@@ -26,12 +26,12 @@ struct cFEPopupScreenPos : public cUIState {
     char unk_051[0x3];              // 0x051 padding
 
     // Methods bound to their retail symbols by asm labels.
-#if !RETAIL_VTABLES
-    // Host build: the constructor the options screens inline (retail has no out-of-line copy).
-    cFEPopupScreenPos(cUIEngine* engine, cUIState* parent) : cUIState(engine, parent), mX(0), mY(0), mAccept(0)
+    // Inline: retail has no copy of it.
+    cFEPopupScreenPos(cUIEngine* engine, cUIState* parent) : cUIState(engine, parent)
     {
+        mX = mY = 0;
+        mAccept = 0;
     }
-#endif
     virtual ~cFEPopupScreenPos();   // g++'s own symbol _$_17cFEPopupScreenPos (the retail label renamed)
     virtual void onCreateScreen();
     virtual void onUpdate();

@@ -37,6 +37,11 @@
 #include "vtable.h"
 #include "ui/uistate.h"
 #include "fe/ovstate.h"
+#include "bx/hashvalue.h"
+#include "main/ssxapp.h"
+#include "ui/uiscreen.h"
+#include "ui/uitext.h"
+#include "util/locale.h"
 
 struct cListNode;
 struct cUIEngine;
@@ -205,9 +210,26 @@ struct cFEMemCard : public cOVState {
     enum { kNoNextDevice = -1, kNextDevice = 1 };
 
     virtual ~cFEMemCard();   // g++'s own symbol _$_10cFEMemCard (the retail label renamed)
+    // A text of the screen, and a string of the locale, by name (names ours; inlined everywhere).
+    cUIText* getText(const char* name)
+    {
+        return (cUIText*)mpScreen->getObjectByHashName(GetHashValue32(name));
+    }
+    static unsigned short* getString(const char* name)
+    {
+        return SSXApp->getFELocale()->getStringByHash(GetHashValue32(name));
+    }
+    // Switches the display state unless it is on already (name ours; inlined).
+    void showDisplayState(int state)
+    {
+        if (mScreenStatus != state) {
+            mScreenStatus = state;
+            triggerDisplayState(state);
+        }
+    }
     void exitSave();
     void SetLoadPressed(bool on);
-    int checkNextAvailableDevice(cMCOverlayManager* list, int idx, bool back);
+    int checkNextAvailableDevice(cMCOverlayManager* manager, int device, bool back);
     void createReadBuffer(int size);
     // The constructors run cOVState's inline one; the default one is retail's uncalled engine-less copy.
     cFEMemCard();
@@ -218,7 +240,7 @@ struct cFEMemCard : public cOVState {
     virtual void onUpdate();
     virtual bool onLoseTransition();
     virtual void onDestroyScreen();
-    void writeDone();
+    static void writeDone();
     virtual void onPopupEvent(cUIState* popup, unsigned int button);
     virtual void onGainFocus(cUIState*);
     virtual void onLoseFocus(cUIState*);
@@ -253,7 +275,7 @@ struct cFEMemCard : public cOVState {
     static void callbackFileChecked();
     static void writeStart();
     static bool callbackReadUpdate(int size);
-    static bool callbackWriteUpdate(int key);
+    static bool callbackWriteUpdate(int size);
     static void readStart();
     static bool readDone();
     static void setSoundMode(unsigned int mode);
@@ -268,6 +290,9 @@ struct cFEMemCard : public cOVState {
     static int isFormatPressed();
     static int callbackIsRetryPressed();
     static bool isInstance();
+
+    // The live memory-card screen ([O]), which the static callbacks work on; initFEMemCard sets it.
+    static cFEMemCard* mInstance __asm__("cFEMemCard_mInstance");
 };
 
 CHECK_OFFSET(cFEMemCard, mLastLoadFileName, 0x9C);
@@ -310,9 +335,5 @@ CHECK_OFFSET(cFEMemCard, mMainButtonActive, 0x224);
 CHECK_OFFSET(cFEMemCard, mBufferState, 0x228);
 CHECK_SIZE(cFEMemCard, 0x22C);
 RETAIL_VTABLE_ALIAS("_vt$10cFEMemCard", "cFEMemCard_vtbl")
-
-// cFEMemCard::mInstance (D_004A2028), the live memory-card screen ([O] static cFEMemCard* mInstance), set by
-// cFEMemCard::initFEMemCard
-extern cFEMemCard* cFEMemCard_mInstance;
 
 #endif /* FE_FEMEMCARD_H */

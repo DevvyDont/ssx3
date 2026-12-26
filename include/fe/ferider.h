@@ -26,6 +26,7 @@
 // (No preview evidence: layout_xlate finds no paired cFERider methods.)
 
 #include "layout.h"
+#include "be/bedbprofile.h"      // kCHAR_NUM
 #include "bx/math3d.h"
 #include "render/ps2graphicsman.h"
 #include "bx/memory.h"
@@ -109,6 +110,8 @@ struct cFERider {
     void addTextureFile(SHAPEFILE* pkg, int replace);
     void loadTextures(cBECharProfileDB* list, int ignored, int keepLoaded);
     int isDoneLoadingTextures();
+    // It has a real character with its model and textures (name ours; inlined).
+    int isLoaded() { return (unsigned int)mCharID < kCHAR_NUM && mDoneLoadingTextures != 0 && mCompiledModel != 0; }
     void loadModels(cBECharProfileDB* list, tBEProfileBolt* prev, int force, int keepLoaded);
     void speak();
     void setVisible(int enable);

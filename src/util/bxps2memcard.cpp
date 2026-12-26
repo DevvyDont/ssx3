@@ -193,7 +193,7 @@ INCLUDE_ASM("util/bxps2memcard", strcpy2);
  * @param src  NUL-terminated 16-bit string to copy
  * @return @p dst
  */
-char* strcpy2(char* dst, unsigned short* src)
+char* strcpy2(char* dst, const unsigned short* src)
 {
     char* ret = dst;
     while (*src != 0) {

@@ -56,18 +56,20 @@ struct cFEStateOptionsController : public cFEState {
                                     //       (onWidgetEvent sets, onUpdate clears)
     char unk_051[0x3];              // 0x051 padding
 
+    enum { kTestVibrationFrames = 60 };   // (name ours)
+
     // Methods bound to their retail symbols by asm labels.
     cFEStateOptionsController();
     cFEStateOptionsController(cUIEngine* engine);
     void updateWidget();
-    void displayPadConfig(int on);
+    void displayPadConfig(int isDefault);
     void vibratePad(int idx, float x, float y);
     // g++'s own symbol _$_25cFEStateOptionsController (the retail label renamed)
     virtual ~cFEStateOptionsController();
     virtual void onCreateScreen();
     virtual void onWidgetEvent(cUIThing* widget, unsigned int event);
     virtual void onUpdate();
-    virtual void onPopupEvent(cUIState* obj, unsigned int msg);
+    virtual void onPopupEvent(cUIState* popup, unsigned int event);
     virtual int onWidgetMenu(cUIMenu* menu, unsigned int key, unsigned int);
     virtual int onWidgetPair(cUIPair* pair, unsigned int event);
     virtual void onDestroyScreen();
@@ -151,12 +153,12 @@ struct cFEStateOptionsDeviceSelect : public cFEMemCard {
     virtual ~cFEStateOptionsDeviceSelect();
     virtual void onCreateScreen();
     virtual void onWidgetEvent(cUIThing* widget, unsigned int event);
-    virtual void hideActionButtons(bool on);
+    virtual void hideActionButtons(bool hide);
     virtual void updateDone();
     virtual void displayStatus();
     virtual int onWidgetMenu(cUIMenu* widget, unsigned int msg, unsigned int);
-    virtual void hideDeleteButton(bool on);
-    virtual void hideMainButton(bool loadBlocked, bool saveBlocked);
+    virtual void hideDeleteButton(bool hide);
+    virtual void hideMainButton(bool hideLoad, bool hideSave);
 };
 
 CHECK_OFFSET(cFEStateOptionsDeviceSelect, mIsSaveScreen, 0x22C);
@@ -272,13 +274,16 @@ struct cFEStateOptionsSaveLoad : public cFEState {
                                     //       popup; onPopupEvent's yes pushes the state for (1 << it) | 0x100 (lb)
     char unk_049[0x3];              // 0x049 padding
 
+    // What a row does (names ours): the first three are what cFECustom::getNextState takes for this state.
+    enum { kSaveOptions = 0, kLoadReplay = 1, kLoadOptions = 2, kNewGame = 3 };
+
     cFEStateOptionsSaveLoad();
     cFEStateOptionsSaveLoad(cUIEngine* engine);
     virtual ~cFEStateOptionsSaveLoad();   // g++'s own symbol _$_23cFEStateOptionsSaveLoad (the retail label renamed)
     virtual void onCreateScreen();
     virtual void onWidgetCreate(cUIThing* widget);
     virtual void onPreRender2D();
-    virtual void onPopupEvent(cUIState* widget, unsigned int event);
+    virtual void onPopupEvent(cUIState* popup, unsigned int event);
     virtual int onWidgetMenu(cUIMenu* menu, unsigned int key, unsigned int);
     virtual void onWidgetEvent(cUIThing* widget, unsigned int event);
 };

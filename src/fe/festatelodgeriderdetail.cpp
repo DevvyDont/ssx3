@@ -164,7 +164,6 @@ void cFEStateLodgeRiderDetail::onWidgetCreate(cUIThing* w)
 //100%
 INCLUDE_ASM("fe/festatelodgeriderdetail", onPreRender2D__24cFEStateLodgeRiderDetail);
 #ifdef SKIP_ASM
-extern "C" void DisableTextWidget(void* obj);
 
 /**
  * Greys out "Option_3" (the cheat-character option) before each draw when no cheat character is unlocked.
@@ -175,7 +174,7 @@ extern "C" void DisableTextWidget(void* obj);
 void cFEStateLodgeRiderDetail::onPreRender2D()
 {
     if (mbCheatCharEnable == 0) {
-        void* obj = mpScreen->getObjectByHashName(GetHashValue32("Option_3"));
+        cUIThing* obj = mpScreen->getObjectByHashName(GetHashValue32("Option_3"));
         if (obj != 0) {
             DisableTextWidget(obj);
         }

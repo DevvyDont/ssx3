@@ -162,7 +162,6 @@ void cFEStateRiderDetail::onGainFocus(cUIState* pPrevState)
 //100%
 INCLUDE_ASM("fe/festateriderdetail", onPreRender2D__19cFEStateRiderDetail);
 #ifdef SKIP_ASM
-extern "C" void DisableTextWidget(void* obj);
 
 /**
  * Greys out "Option_2" (the cheat characters) when the character has none unlocked (+0x50 is 0).
@@ -172,7 +171,7 @@ extern "C" void DisableTextWidget(void* obj);
 void cFEStateRiderDetail::onPreRender2D()
 {
     if (mbCheatCharEnable == 0) {
-        void* obj = mpScreen->getObjectByHashName(GetHashValue32("Option_2"));
+        cUIThing* obj = mpScreen->getObjectByHashName(GetHashValue32("Option_2"));
         if (obj != 0) {
             DisableTextWidget(obj);
         }

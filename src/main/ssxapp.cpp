@@ -610,7 +610,7 @@ INCLUDE_ASM("main/ssxapp", getMCManager__7cSSXApp);
  *
  * @return the result of cMCOverlayManager_getManager()
  */
-void* cSSXApp::getMCManager()
+cMCOverlayManager* cSSXApp::getMCManager()
 {
     return cMCOverlayManager_getManager();
 }

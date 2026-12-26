@@ -203,7 +203,6 @@ void cOVState::onWidgetEvent(cUIThing* pWidget, unsigned int Event)
 //100%
 INCLUDE_ASM("fe/ovstates", triggerTextFade__8cOVStatePcT1);
 #ifdef SKIP_ASM
-extern "C" void playAnimation__8cUIThingP12cUIAnimationUcUsb(void* self, void* anim, int mode, int v, int a4);
 
 /**
  * Plays a named animation on a named object of the overlay's screen.
@@ -215,12 +214,12 @@ extern "C" void playAnimation__8cUIThingP12cUIAnimationUcUsb(void* self, void* a
  */
 void cOVState::triggerTextFade(char* objName, char* animName)
 {
-    void* obj = mpScreen->getObjectByHashName(GetHashValue32(objName));
+    cUIThing* obj = mpScreen->getObjectByHashName(GetHashValue32(objName));
     if (obj != 0) {
         cUIAnimationBank* bank = &mpEngine->mAnimBank;
-        void* anim = bank->getAnimationByHashName(GetHashValue32(animName));
+        cUIAnimation* anim = bank->getAnimationByHashName(GetHashValue32(animName));
         if (anim != 0) {
-            playAnimation__8cUIThingP12cUIAnimationUcUsb(obj, anim, 3, 0, 0);
+            obj->playAnimation(anim, 3, 0, 0);
         }
     }
 }

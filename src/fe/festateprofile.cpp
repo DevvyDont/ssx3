@@ -246,7 +246,7 @@ INCLUDE_ASM("fe/festateprofile", onWidgetMenu__19cFEStateProfileLoadP7cUIMenuUiU
  */
 int cFEStateProfileLoad::onWidgetMenu(cUIMenu* widget, unsigned int msg, unsigned int)
 {
-    cMCOverlayManager* app = (cMCOverlayManager*)SSXApp->getMCManager();
+    cMCOverlayManager* app = SSXApp->getMCManager();
     switch (msg) {
     case cUIMenu::kONNEXT:
         if (app->mpMemCard->IsActionable(app->mSelectedDevice) == 0) {
@@ -376,7 +376,6 @@ void cFEStateProfileLoad::displayStatus()
 //100%
 INCLUDE_ASM("fe/festateprofile", displayOn__19cFEStateProfileLoad);
 #ifdef SKIP_ASM
-extern "C" void GetDeviceDisplayString__17cMCOverlayManageriPUsi(void* mp, int dev, unsigned short* buf, int len);
 
 
 static inline cUIText* getText_F2B8(cFEStateProfileLoad* self, char* name)
@@ -399,7 +398,7 @@ void cFEStateProfileLoad::displayOn()
 {
     unsigned short buf[800];
     char name[0x40];
-    cMCOverlayManager* mp = (cMCOverlayManager*)SSXApp->getMCManager();
+    cMCOverlayManager* mp = SSXApp->getMCManager();
     if (displayFileOK()) {
         if (!mp->mpMemCard->IsAvailable1()) {
             cFEMemCard::callbackDisplayNoCards();
@@ -411,7 +410,7 @@ void cFEStateProfileLoad::displayOn()
     }
     if (displayFileOK()) {
         int sel = 0;
-        GetDeviceDisplayString__17cMCOverlayManageriPUsi(mp, mp->mSelectedDevice, buf, 800);
+        mp->GetDeviceDisplayString(mp->mSelectedDevice, buf, 800);
         getText_F2B8(this, "Memory card text")->setUnicodeStringWrap(buf);
         mLastSelectedDevice = mp->mSelectedDevice;
         setMenuHighlight();
@@ -498,7 +497,7 @@ INCLUDE_ASM("fe/festateprofile", displayOff__19cFEStateProfileLoad);
  */
 void cFEStateProfileLoad::displayOff()
 {
-    cMCOverlayManager* app = (cMCOverlayManager*)SSXApp->getMCManager();
+    cMCOverlayManager* app = SSXApp->getMCManager();
     if (displayFileOK() != 0) {
         if (app->mpMemCard->IsAvailable1() != 0) {
             triggerDisplayState(3);
@@ -581,7 +580,6 @@ void cFEStateProfileLoad::onDestroyScreen()
 //100%
 INCLUDE_ASM("fe/festateprofile", startSave__19cFEStateProfileLoad);
 #ifdef SKIP_ASM
-extern "C" void GetMessage__17cMCOverlayManagerPUsi(void*, unsigned short*, int);
 
 /**
  * Starts saving the profile to the selected card slot when the save button is active.
@@ -596,14 +594,14 @@ extern "C" void GetMessage__17cMCOverlayManagerPUsi(void*, unsigned short*, int)
 void cFEStateProfileLoad::startSave()
 {
     if (mMainButtonActive != 0) {
-        ((cMCOverlayManager*)SSXApp->getMCManager())->writeSetFileType(kMCFileType_Profile, mPlayerIdx);
+        SSXApp->getMCManager()->writeSetFileType(kMCFileType_Profile, mPlayerIdx);
         mState = 3;
         mIsProcessing = 1;
         mIsSavePressed = 1;
         if (mIsStatusPopupOn == 0 && mAutoLoadOn == 0) {
             mPopupType = 22;
             unsigned short* buf = (unsigned short*)operator_new(1600, "Temp String", 0x100, 0);
-            GetMessage__17cMCOverlayManagerPUsi(SSXApp->getMCManager(), buf, 800);
+            SSXApp->getMCManager()->GetMessage(buf, 800);
             getPopup(buf, true, true, 0, false, true);
             mIsStatusPopupOn = 1;
             if (buf != 0) {
@@ -665,7 +663,7 @@ void cFEStateProfileLoad::onWidgetEvent(cUIThing* item, unsigned int event)
         char buf[0x70];
         char fmt[0x70];
         char* name = self->mpKeyboard->mszEditString;
-        cMCOverlayManager* mp = (cMCOverlayManager*)SSXApp->getMCManager();
+        cMCOverlayManager* mp = SSXApp->getMCManager();
         cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
         if ((int)strlen(name) != 0) {
             player->setPlayerName(self->mPlayerIdx, name);
@@ -683,7 +681,7 @@ void cFEStateProfileLoad::onWidgetEvent(cUIThing* item, unsigned int event)
     case cUIState::kONNEXT: {
         if (((char*)item) == 0) break;
         if (self->mIsProcessing != 0) break;
-        cMCOverlayManager* mp = (cMCOverlayManager*)SSXApp->getMCManager();
+        cMCOverlayManager* mp = SSXApp->getMCManager();
         if (self->mScreenStatus != cFEMemCard::kDISPLAY_ON) break;
         mp->mFileCursor = self->mSlot = item->mMiscData;
         switch (cFEStateProfileLoad::mScreenAction) {
@@ -730,7 +728,7 @@ void cFEStateProfileLoad::onWidgetEvent(cUIThing* item, unsigned int event)
         break;
     }
     case cUIState::kONPREV: {
-        cMCOverlayManager* mp = (cMCOverlayManager*)SSXApp->getMCManager();
+        cMCOverlayManager* mp = SSXApp->getMCManager();
         if (self->mIsProcessing != true) {
             int st = self->mState;
             if (st != cFEMemCard::kDONE) {
@@ -747,7 +745,7 @@ void cFEStateProfileLoad::onWidgetEvent(cUIThing* item, unsigned int event)
         if (self->mIsProcessing != true && self->mState != cFEMemCard::kDONE
             && cFEStateProfileLoad::mScreenAction != cFEStateProfileLoad::kScreenActionLoad
             && self->mDeleteButtonActive != 0) {
-            cMCOverlayManager* mp = (cMCOverlayManager*)SSXApp->getMCManager();
+            cMCOverlayManager* mp = SSXApp->getMCManager();
             if (mp->mpMemCard->IsActionable(mp->mSelectedDevice) != 0) {
                 mp->mFileCursor = self->mSlot = item->mMiscData;
                 if (self->mState == cFEMemCard::kCHECKING) {
@@ -861,7 +859,7 @@ void cFEStateProfileLoad::initLoadScreen()
     mpScreen->getObjectByHashName(GetHashValue32("ps2sq"))->setVisible(0);
     mDeleteButtonActive = 0;
     mMainButtonActive = 1;
-    ((cMCOverlayManager*)SSXApp->getMCManager())->mPollForFullCard = 0;
+    SSXApp->getMCManager()->mPollForFullCard = 0;
 }
 #endif
 

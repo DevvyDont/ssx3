@@ -3,7 +3,9 @@
 #pragma interface
 
 // cFEStateRewardGalleryBase: the reward gallery and store screens' shared state (a cFEState): a grid of reward icons
-// (up to 4 rows of 8 visible; On Tour 8 rows of 4) with a hilighter, page and cost texts and up/down arrows. Methods in fe/festaterewards.
+    // (up to 4 rows of 8 visible; On Tour 8 rows of 4) with a hilighter, page and cost texts and up/down arrows.
+    // Methods in fe/festaterewards.
+
 // Subclasses add their reward lists from 0xA24: cFEStateRewardGalleryPosters, TradingCards, ConceptArts, Toys,
 // Videos and CheatChars (cFEReal creates them: cMemMan_alloc(2772, "cFEStateRewardGalleryPosters"), ...).
 //
@@ -19,7 +21,10 @@
 class cUISoundInterface;
 struct cTextureElement;
 
+#include "bx/hashvalue.h"
+#include "ui/uiicon.h"
 #include "ui/uistate.h"
+#include "ui/uitext.h"
 #include "fe/festate.h"
 
 struct cListNode;
@@ -40,6 +45,10 @@ struct tIconInfo {
 struct SHAPEFILE;
 
 struct cFEStateRewardGalleryBase : public cFEState {
+    enum { kNumRows = 4, kNumColumns = 8, kMaxIcons = 180 };       // (names ours)
+    // mLoadingState's bits (names ours).
+    enum { kRewardsLoading = 1, kRewardsLoaded = 2, kIconsLoading = 4, kIconsLoaded = 8 };
+
     // cFEState (fe/festate.h, no data of its own; [R] the destructor stores cFEState_vtbl), on top of
     // cUIState (ui/uistate.h, 0x48): the vptr at 0x008:
     //   [U] the subclasses' constructors install their vtables
@@ -93,7 +102,7 @@ struct cFEStateRewardGalleryBase : public cFEState {
     float mHorizHilighterOffset;    // 0x070 [O]
     float mVertHilighterOffset;     // 0x074 [O]
     int mNumIcons;                  // 0x078 [O]
-    tIconInfo mIcons[180];          // 0x07C [O]
+    tIconInfo mIcons[kMaxIcons];          // 0x07C [O]
     int mIconsFileIndex;            // 0x8EC [O]
     int mStoreNum;                  // 0x8F0 [O]; getStoreNum, isInStore
     cUIThing* mpMenu;               // 0x8F4 [O]
@@ -108,29 +117,33 @@ struct cFEStateRewardGalleryBase : public cFEState {
     cUIText* mpTotalRewards;        // 0x918 [O]
     cUIIcon* mpArrowUp;             // 0x91C [O]
     cUIIcon* mpArrowDown;           // 0x920 [O]
-    cUIIcon* mpIcons[4][8];         // 0x924 [O] ([8][4] in On Tour); [U] retail indexes [row][col] with a 0x20 row stride
-                                    //       (cFEStateRewardGalleryBase::updateRow: sll row, 5; onWidgetCreate fills [row][col])
-    cUIThing* mpIconBacks[4][8];    // 0x9A4 [O] ([8][4] in On Tour); [U] [row][col], 0x20 row stride (as mpIcons)
+    // 0x924 [O] ([8][4] in On Tour); [U] retail indexes [row][col] with a 0x20 row stride
+    cUIIcon* mpIcons[kNumRows][kNumColumns];
+    //       (cFEStateRewardGalleryBase::updateRow: sll row, 5; onWidgetCreate fills [row][col])
+
+    // 0x9A4 [O] ([8][4] in On Tour); [U] [row][col], 0x20 row stride (as mpIcons)
+    cUIThing* mpIconBacks[kNumRows][kNumColumns];
 
     // Methods bound to their retail symbols by asm labels.
     cFEStateRewardGalleryBase();
-    cFEStateRewardGalleryBase(cUIEngine* engine, signed char player, int inStore, int rewardType);
+    cFEStateRewardGalleryBase(cUIEngine* pEngine, signed char userNum, int inStore, int rewardType);
     int getIconID(const char* name) __asm__("cFEStateRewardGalleryBase_getIconID");
     int getStoreNum() const;
     unsigned int isInStore() const;
-    int isIconsLoaded();
-    int isRewardsLoaded();
+    int isIconsLoaded() { return (mLoadingState >> 3) & 1; }
+    int isRewardsLoaded() { return (mLoadingState >> 1) & 1; }
+    void setHelpText(const char* id) { mpHelpText->setUnicodeStringByID(GetHashValue32(id)); }  // (name ours; inlined)
     void loadIcons();
     void updateIconsLoad();
-    void allocIcons(SHAPEFILE* data);
+    void allocIcons(SHAPEFILE* pFile);
     void purgeIcons();
     void loadRewards();
     void updateRewardsLoad();
     virtual void onCreateScreen();
     virtual void onUpdate();
-    virtual bool onInputBegin(cUIInput* in);
+    virtual bool onInputBegin(cUIInput* pInput);
     virtual void onGainFocus(cUIState*);
-    virtual void onPopupEvent(cUIState* widget, unsigned int msg);
+    virtual void onPopupEvent(cUIState* popup, unsigned int event);
     virtual void onWidgetCreate(cUIThing* pWidget);
 
     static char* iconBackWidgetNameTable[][8] __asm__("cFEStateRewardGalleryBase_iconBackWidgetNameTable");
@@ -204,6 +217,8 @@ struct tCheatCharInfo;
 
 // cFEStateRewardGalleryPosters: size 0xAD4 (see above).
 struct cFEStateRewardGalleryPosters : public cFEStateRewardGalleryBase {
+    enum { kMaxPosters = 43 };     // (name ours)
+
     // cUIState (ui/uistate.h, 0x48): the vptr at 0x008:
     //   [R] cFEStateRewardGalleryPosters_vtbl (0x0046A248), stored by both ctors and the dtor
     // cFEStateRewardGalleryPosters's notes on cUIState's fields:
@@ -212,12 +227,13 @@ struct cFEStateRewardGalleryPosters : public cFEStateRewardGalleryBase {
     //   mUserNum: [U] the controlling player
     // cFEStateRewardGalleryBase (fe/festaterewards.h, 0xA24)
     // --- cFEStateRewardGalleryPosters
-    const tPosterInfo* mpDBPosters; // 0xA24 [O]; [R] 0; [U] allocRewards stores the database array, purgeRewards clears it
-    const tPosterInfo* mpPosters[43];// 0xA28 [O]; [R] all 0; [U] allocRewards fills mNumTotalRewards entries
+    // 0xA24 [O]; [R] 0; [U] allocRewards stores the database array, purgeRewards clears it
+    const tPosterInfo* mpDBPosters;
+    const tPosterInfo* mpPosters[kMaxPosters];// 0xA28 [O]; [R] all 0; [U] allocRewards fills mNumTotalRewards entries
                                     //       (database + i * entry size), purgeRewards clears them, getReward
                                     //       returns one, getIconID reads its icon name
 
-    cFEStateRewardGalleryPosters(cUIEngine* engine, signed char idx, int inStore);
+    cFEStateRewardGalleryPosters(cUIEngine* pEngine, signed char userNum, int inStore);
 #if !RETAIL_VTABLES
     // Host build: the engine-less constructor; retail has only its out-of-line copy cFEStateRewardGalleryPosters1.
     cFEStateRewardGalleryPosters() {}
@@ -231,7 +247,7 @@ struct cFEStateRewardGalleryPosters : public cFEStateRewardGalleryBase {
     virtual int getRewardStoreNum(const void* other);
     virtual const char* getRewardName(const void* other);
     virtual const char* getIconsFileName();
-    virtual int getIconID(int i);
+    virtual int getIconID(int index);
     virtual int getRewardCost(const void* pReward);
 };
 
@@ -242,6 +258,8 @@ RETAIL_VTABLE_ALIAS("_vt$28cFEStateRewardGalleryPosters", "cFEStateRewardGallery
 
 // cFEStateRewardGalleryTradingCards: size 0xBF8 (see above).
 struct cFEStateRewardGalleryTradingCards : public cFEStateRewardGalleryBase {
+    enum { kMaxTradingCards = 116 };     // (name ours)
+
     // cUIState (ui/uistate.h, 0x48): the vptr at 0x008:
     //   [R] cFEStateRewardGalleryTradingCards_vtbl (0x0046A0C8), stored by both ctors and the dtor
     // cFEStateRewardGalleryTradingCards's notes on cUIState's fields:
@@ -250,12 +268,14 @@ struct cFEStateRewardGalleryTradingCards : public cFEStateRewardGalleryBase {
     //   mUserNum: [U] the controlling player
     // cFEStateRewardGalleryBase (fe/festaterewards.h, 0xA24)
     // --- cFEStateRewardGalleryTradingCards
-    const tTradingCardInfo* mpDBTradingCards;// 0xA24 [O]; [R] 0; [U] allocRewards stores the database array, purgeRewards clears it
-    const tTradingCardInfo* mpTradingCards[116];// 0xA28 [O]; [R] all 0; [U] allocRewards fills mNumTotalRewards entries
+    // 0xA24 [O]; [R] 0; [U] allocRewards stores the database array, purgeRewards clears it
+    const tTradingCardInfo* mpDBTradingCards;
+    // 0xA28 [O]; [R] all 0; [U] allocRewards fills mNumTotalRewards entries
+    const tTradingCardInfo* mpTradingCards[kMaxTradingCards];
                                     //       (database + i * entry size), purgeRewards clears them, getReward
                                     //       returns one, getIconID reads its icon name
 
-    cFEStateRewardGalleryTradingCards(cUIEngine* engine, signed char idx, int inStore);
+    cFEStateRewardGalleryTradingCards(cUIEngine* pEngine, signed char userNum, int inStore);
 #if !RETAIL_VTABLES
     // Host build: the engine-less constructor; retail has only its out-of-line copy cFEStateRewardGalleryTradingCards1.
     cFEStateRewardGalleryTradingCards() {}
@@ -270,7 +290,7 @@ struct cFEStateRewardGalleryTradingCards : public cFEStateRewardGalleryBase {
     virtual int getRewardStoreNum(const void* other);
     virtual const char* getRewardName(const void* other);
     virtual const char* getIconsFileName();
-    virtual int getIconID(int i);
+    virtual int getIconID(int index);
     virtual int getRewardCost(const void* pReward);
 };
 
@@ -282,6 +302,8 @@ RETAIL_VTABLE_ALIAS("_vt$33cFEStateRewardGalleryTradingCards", "cFEStateRewardGa
 
 // cFEStateRewardGalleryConceptArts: size 0xBB8 (see above).
 struct cFEStateRewardGalleryConceptArts : public cFEStateRewardGalleryBase {
+    enum { kMaxConceptArts = 100 };     // (name ours)
+
     // cUIState (ui/uistate.h, 0x48): the vptr at 0x008:
     //   [R] cFEStateRewardGalleryConceptArts_vtbl (0x00469F48), stored by both ctors and the dtor
     // cFEStateRewardGalleryConceptArts's notes on cUIState's fields:
@@ -290,12 +312,14 @@ struct cFEStateRewardGalleryConceptArts : public cFEStateRewardGalleryBase {
     //   mUserNum: [U] the controlling player
     // cFEStateRewardGalleryBase (fe/festaterewards.h, 0xA24)
     // --- cFEStateRewardGalleryConceptArts
-    const tConceptArtInfo* mpDBConceptArts;// 0xA24 [O]; [R] 0; [U] allocRewards stores the database array, purgeRewards clears it
-    const tConceptArtInfo* mpConceptArts[100];// 0xA28 [O]; [R] all 0; [U] allocRewards fills mNumTotalRewards entries
+    // 0xA24 [O]; [R] 0; [U] allocRewards stores the database array, purgeRewards clears it
+    const tConceptArtInfo* mpDBConceptArts;
+    // 0xA28 [O]; [R] all 0; [U] allocRewards fills mNumTotalRewards entries
+    const tConceptArtInfo* mpConceptArts[kMaxConceptArts];
                                     //       (database + i * entry size), purgeRewards clears them, getReward
                                     //       returns one, getIconID reads its icon name
 
-    cFEStateRewardGalleryConceptArts(cUIEngine* engine, signed char idx, int inStore);
+    cFEStateRewardGalleryConceptArts(cUIEngine* pEngine, signed char userNum, int inStore);
 #if !RETAIL_VTABLES
     // Host build: the engine-less constructor; retail has only its out-of-line copy cFEStateRewardGalleryConceptArts1.
     cFEStateRewardGalleryConceptArts() {}
@@ -310,7 +334,7 @@ struct cFEStateRewardGalleryConceptArts : public cFEStateRewardGalleryBase {
     virtual int getRewardStoreNum(const void* other);
     virtual const char* getRewardName(const void* other);
     virtual const char* getIconsFileName();
-    virtual int getIconID(int i);
+    virtual int getIconID(int index);
     virtual int getRewardCost(const void* pReward);
 };
 
@@ -322,6 +346,8 @@ RETAIL_VTABLE_ALIAS("_vt$32cFEStateRewardGalleryConceptArts", "cFEStateRewardGal
 
 // cFEStateRewardGalleryVideos: size 0xA30 (see above).
 struct cFEStateRewardGalleryVideos : public cFEStateRewardGalleryBase {
+    enum { kMaxVideos = 2 };     // (name ours)
+
     // cUIState (ui/uistate.h, 0x48): the vptr at 0x008:
     //   [R] cFEStateRewardGalleryVideos_vtbl (0x00469DC8), stored by both ctors and the dtor
     // cFEStateRewardGalleryVideos's notes on cUIState's fields:
@@ -330,12 +356,13 @@ struct cFEStateRewardGalleryVideos : public cFEStateRewardGalleryBase {
     //   mUserNum: [U] the controlling player
     // cFEStateRewardGalleryBase (fe/festaterewards.h, 0xA24)
     // --- cFEStateRewardGalleryVideos
-    const tVideoInfo* mpDBVideos;   // 0xA24 [O]; [R] 0; [U] allocRewards stores the database array, purgeRewards clears it
-    const tVideoInfo* mpVideos[2];  // 0xA28 [O]; [R] all 0; [U] allocRewards fills mNumTotalRewards entries
+    // 0xA24 [O]; [R] 0; [U] allocRewards stores the database array, purgeRewards clears it
+    const tVideoInfo* mpDBVideos;
+    const tVideoInfo* mpVideos[kMaxVideos];  // 0xA28 [O]; [R] all 0; [U] allocRewards fills mNumTotalRewards entries
                                     //       (database + i * entry size), purgeRewards clears them, getReward
                                     //       returns one, getIconID reads its icon name
 
-    cFEStateRewardGalleryVideos(cUIEngine* engine, signed char idx, int inStore);
+    cFEStateRewardGalleryVideos(cUIEngine* pEngine, signed char userNum, int inStore);
 #if !RETAIL_VTABLES
     // Host build: the engine-less constructor; retail has only its out-of-line copy cFEStateRewardGalleryVideos1.
     cFEStateRewardGalleryVideos() {}
@@ -349,7 +376,7 @@ struct cFEStateRewardGalleryVideos : public cFEStateRewardGalleryBase {
     virtual int getRewardStoreNum(const void* other);
     virtual const char* getRewardName(const void* other);
     virtual const char* getIconsFileName();
-    virtual int getIconID(int i);
+    virtual int getIconID(int index);
     virtual int getRewardCost(const void* pReward);
 };
 
@@ -360,6 +387,8 @@ RETAIL_VTABLE_ALIAS("_vt$27cFEStateRewardGalleryVideos", "cFEStateRewardGalleryV
 
 // cFEStateRewardGalleryToys: size 0xA98 (see above).
 struct cFEStateRewardGalleryToys : public cFEStateRewardGalleryBase {
+    enum { kMaxToys = 28 };     // (name ours)
+
     // cUIState (ui/uistate.h, 0x48): the vptr at 0x008:
     //   [R] cFEStateRewardGalleryToys_vtbl (0x00469C48), stored by both ctors and the dtor
     // cFEStateRewardGalleryToys's notes on cUIState's fields:
@@ -368,12 +397,13 @@ struct cFEStateRewardGalleryToys : public cFEStateRewardGalleryBase {
     //   mUserNum: [U] the controlling player
     // cFEStateRewardGalleryBase (fe/festaterewards.h, 0xA24)
     // --- cFEStateRewardGalleryToys
-    const tToyInfo* mpDBToys;       // 0xA24 [O]; [R] 0; [U] allocRewards stores the database array, purgeRewards clears it
-    const tToyInfo* mpToys[28];     // 0xA28 [O]; [R] all 0; [U] allocRewards fills mNumTotalRewards entries
+    // 0xA24 [O]; [R] 0; [U] allocRewards stores the database array, purgeRewards clears it
+    const tToyInfo* mpDBToys;
+    const tToyInfo* mpToys[kMaxToys];     // 0xA28 [O]; [R] all 0; [U] allocRewards fills mNumTotalRewards entries
                                     //       (database + i * entry size), purgeRewards clears them, getReward
                                     //       returns one, getIconID reads its icon name
 
-    cFEStateRewardGalleryToys(cUIEngine* engine, signed char idx, int inStore);
+    cFEStateRewardGalleryToys(cUIEngine* pEngine, signed char userNum, int inStore);
 #if !RETAIL_VTABLES
     // Host build: the engine-less constructor; retail has only its out-of-line copy cFEStateRewardGalleryToys1.
     cFEStateRewardGalleryToys() {}
@@ -387,7 +417,7 @@ struct cFEStateRewardGalleryToys : public cFEStateRewardGalleryBase {
     virtual int getRewardStoreNum(const void* other);
     virtual const char* getRewardName(const void* other);
     virtual const char* getIconsFileName();
-    virtual int getIconID(int i);
+    virtual int getIconID(int index);
     virtual int getRewardCost(const void* pReward);
 };
 
@@ -398,6 +428,8 @@ RETAIL_VTABLE_ALIAS("_vt$25cFEStateRewardGalleryToys", "cFEStateRewardGalleryToy
 
 // cFEStateRewardGalleryCheatChars: size 0xA98 (see above).
 struct cFEStateRewardGalleryCheatChars : public cFEStateRewardGalleryBase {
+    enum { kMaxCheatChars = 28 };     // (name ours)
+
     // cUIState (ui/uistate.h, 0x48): the vptr at 0x008:
     //   [R] cFEStateRewardGalleryCheatChars_vtbl (0x00469AC8), stored by both ctors and the dtor
     // cFEStateRewardGalleryCheatChars's notes on cUIState's fields:
@@ -406,12 +438,14 @@ struct cFEStateRewardGalleryCheatChars : public cFEStateRewardGalleryBase {
     //   mUserNum: [U] the controlling player
     // cFEStateRewardGalleryBase (fe/festaterewards.h, 0xA24)
     // --- cFEStateRewardGalleryCheatChars
-    const tCheatCharInfo* mpDBCheatChars;// 0xA24 [O]; [R] 0; [U] allocRewards stores the database array, purgeRewards clears it
-    const tCheatCharInfo* mpCheatChars[28];// 0xA28 [O]; [R] all 0; [U] allocRewards fills mNumTotalRewards entries
+    // 0xA24 [O]; [R] 0; [U] allocRewards stores the database array, purgeRewards clears it
+    const tCheatCharInfo* mpDBCheatChars;
+    // 0xA28 [O]; [R] all 0; [U] allocRewards fills mNumTotalRewards entries
+    const tCheatCharInfo* mpCheatChars[kMaxCheatChars];
                                     //       (database + i * entry size), purgeRewards clears them, getReward
                                     //       returns one; getTextureElement looks up its texture
 
-    cFEStateRewardGalleryCheatChars(cUIEngine* engine, signed char idx, int inStore);
+    cFEStateRewardGalleryCheatChars(cUIEngine* pEngine, signed char userNum, int inStore);
 #if !RETAIL_VTABLES
     // Host build: the engine-less constructor; retail has only its out-of-line copy cFEStateRewardGalleryCheatChars1.
     cFEStateRewardGalleryCheatChars() {}
@@ -420,7 +454,7 @@ struct cFEStateRewardGalleryCheatChars : public cFEStateRewardGalleryBase {
 
     // g++'s own symbol _$_31cFEStateRewardGalleryCheatChars (the retail label renamed)
     virtual ~cFEStateRewardGalleryCheatChars();
-    virtual const cTextureElement* getTextureElement(int i);
+    virtual const cTextureElement* getTextureElement(int index);
     virtual void allocRewards();
     virtual void purgeRewards();
     virtual const void* getReward(int i);
@@ -435,7 +469,6 @@ CHECK_SIZE(cFEStateRewardGalleryCheatChars, 0xA98);
 // g++'s name for the retail vtable
 RETAIL_VTABLE_ALIAS("_vt$31cFEStateRewardGalleryCheatChars", "cFEStateRewardGalleryCheatChars_vtbl")
 
-extern cUISoundInterface gUISoundNull;
 extern void* cFEStateRewardGalleryBase_vtbl[];
 extern void* cFEStateRewardGalleryCheatChars_vtbl[];
 extern void* cFEStateRewardGalleryConceptArts_vtbl[];
@@ -444,9 +477,10 @@ extern void* cFEStateRewardGalleryToys_vtbl[];
 extern void* cFEStateRewardGalleryTradingCards_vtbl[];
 extern void* cFEStateRewardGalleryVideos_vtbl[];
 
-extern "C" int countPeakEvents(int mountain, int peak);
-extern "C" int getChallengeMedal(int profileIndex, int charId, int peakNum, int trophyType, int challengeIndex);
-extern "C" void setChallengeName(cUIText* text, int peak, int kind, int idx);
-extern "C" void setChallengeStats(cUIText* text, int profileIndex, int characterID, int peak, int kind, int idx);
+extern "C" int countPeakEvents(int peakNum, int trophyType);
+extern "C" int getChallengeMedal(int profileIndex, int characterID, int peakNum, int trophyType, int challenge);
+extern "C" void setChallengeName(cUIText* text, int peakNum, int trophyType, int challenge);
+extern "C" void setChallengeStats(cUIText* text, int profileIndex, int characterID, int peakNum, int trophyType,
+                                  int challenge);
 
 #endif /* FE_FESTATEREWARDS_H */

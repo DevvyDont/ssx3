@@ -34,6 +34,30 @@ struct cUIEngine;
 struct cUIState;
 struct cUIScreen;
 
+// A front-end state's id: its mHashName, and what an options menu row's mMiscData names (names ours, after the classes
+// cFECustom::getNextState makes for them). Only the ids used by name are listed.
+enum eFEStateID {
+    kFESTATE_VIDEOPLAYER = 6,
+    kFESTATE_CHAREQUIP = 14,
+    kFESTATE_OPTIONS = 24,
+    kFESTATE_OPTIONS_GAME = 28,
+    kFESTATE_OPTIONS_SOUND = 29,
+    kFESTATE_OPTIONS_HUD = 30,
+    kFESTATE_OPTIONS_CONTROLLER = 31,
+    kFESTATE_OPTIONS_SAVELOAD = 32,
+    kFESTATE_OPTIONS_DEVICESELECT = 33,
+    kFESTATE_OPTIONS_SAVE = 34,         // the device select screen, opened to save
+    kFESTATE_CREDITS = 36,
+    kFESTATE_MOUNTAINROOM = 43,
+    kFESTATE_PEAKROOM = 44,
+    kFESTATE_TROPHYROOM = 45,
+    kFESTATE_REWARDSROOM = 46,
+    kFESTATE_REWARDGALLERY = 47,
+    kFESTATE_PREVIEWREWARD = 48
+};
+
+struct cUIThing;
+
 struct cFEState : public cUIState {
     // cUIState (ui/uistate.h, 0x48): the vptr at 0x008:
     //   [R] cFEState_vtbl (ctors, dtor)
@@ -61,6 +85,9 @@ struct cFEState : public cUIState {
 };
 
 CHECK_SIZE(cFEState, 0x48);
+
+// Greys a row out and makes it unselectable (fe/festateruleselect).
+extern "C" void DisableTextWidget(cUIThing* widget);
 RETAIL_VTABLE_ALIAS("_vt$8cFEState", "cFEState_vtbl")
 
 extern void* cFEState_vtbl[];

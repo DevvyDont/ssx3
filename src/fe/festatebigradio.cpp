@@ -1178,9 +1178,6 @@ void cFEStateRequestLine::buySong(int idx)
 //100%
 INCLUDE_ASM("fe/festatebigradio", showBuyPopup__19cFEStateRequestLinei);
 #ifdef SKIP_ASM
-extern "C" void initBuySong__13cBuyPopupInfoPCcii(cBuyPopupInfo* self, void* a1, int a2, int a3);
-extern "C" void initBuySongByCredit__13cBuyPopupInfoPCci(cBuyPopupInfo* self, void* song, int credit);
-
 /**
  * Opens the buy popup (cUIStateBuyPopup) for a song.
  *
@@ -1196,12 +1193,12 @@ void cFEStateRequestLine::showBuyPopup(int idx)
     for (int i = 0; i < kMaxSongs; i++) {
         n += (int)((SONG_STORE(mOwnedSong) >> i) & 1);
     }
-    void* song = getSongTitle(idx);
+    const char* song = (const char*)getSongTitle(idx);
     if (n >= 6) {
         int cost = getSongCost(idx);
-        initBuySong__13cBuyPopupInfoPCcii(&popup->mInfo, song, cost, mMoney);
+        popup->mInfo.initBuySong(song, cost, mMoney);
     } else {
-        initBuySongByCredit__13cBuyPopupInfoPCci(&popup->mInfo, song, 6 - n);
+        popup->mInfo.initBuySongByCredit(song, 6 - n);
     }
     mpEngine->mStateStack.pushPopup(popup);
 }

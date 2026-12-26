@@ -125,8 +125,6 @@ void cBEBoltInterface::restoreBolts(int profileIndex, int characterId, void* src
 //100%
 INCLUDE_ASM("be/beintbolt", buildBoltList__16cBEBoltInterfaceii);
 #ifdef SKIP_ASM
-extern "C" void* getCharProfile__16cBEBoltInterfaceii(cBEBoltInterface* self, int a1, int a2);
-
 /**
  * Reloads a character's bolt data: cBECharProfileDB::buildBoltList on the character record (cBEBoltInterface::getCharProfile) for that character.
  *
@@ -137,7 +135,7 @@ extern "C" void* getCharProfile__16cBEBoltInterfaceii(cBEBoltInterface* self, in
  */
 void cBEBoltInterface::buildBoltList(int profileIndex, int characterId)
 {
-    ((cBECharProfileDB*)getCharProfile(profileIndex, characterId))->buildBoltList(characterId);
+    getCharProfile(profileIndex, characterId)->buildBoltList(characterId);
 }
 #endif
 
@@ -151,15 +149,15 @@ INCLUDE_ASM("be/beintbolt", getCharProfile__16cBEBoltInterfaceii);
  * @param characterId  character ID
  * @return the 0xF88-byte character record
  */
-void* cBEBoltInterface::getCharProfile(int profileIndex, int characterId)
+cBECharProfileDB* cBEBoltInterface::getCharProfile(int profileIndex, int characterId)
 {
 #ifdef HOST
     void* look = 0;
     PC_HOOK(look_profile, profileIndex, characterId, &look);   // PC: the hub scene's looks (pc/hub/hubscene.cpp)
     if (look != 0)
-        return look;
+        return (cBECharProfileDB*)look;
 #endif /* HOST */
-    return (char*)&cBELibrary::profileLib[profileIndex][characterId];
+    return &cBELibrary::profileLib[profileIndex][characterId];
 }
 #endif
 

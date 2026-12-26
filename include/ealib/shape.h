@@ -130,6 +130,8 @@ struct SHAPEFILE {
 };
 
 #ifdef __cplusplus
+extern "C" void SHAPE_name(void* file, int i, void* name);    // the name of shape i
+
 // [O] The file's shape @p i.
 inline SHAPE* INLINESHAPE_pointer(void* file, int i)
 {

@@ -26,11 +26,11 @@ INCLUDE_ASM("main/memcard", cMCOverlayManager_getManager__Fv);
  *
  * @return the cMCOverlayManager instance
  */
-void* cMCOverlayManager_getManager()
+cMCOverlayManager* cMCOverlayManager_getManager()
 {
     if (cMCOverlayManager::instance == 0) {
         void* mem = cMemMan_alloc(1868, "MCManager", 0, 0);
-        cMCOverlayManager::instance = cMCOverlayManager_cMCOverlayManager((cMCOverlayManager*)mem);
+        cMCOverlayManager::instance = (cMCOverlayManager*)cMCOverlayManager_cMCOverlayManager((cMCOverlayManager*)mem);
     }
     return cMCOverlayManager::instance;
 }
@@ -157,8 +157,8 @@ extern "C" void sprintf1_v(void* dst, void* fmt, ...) __asm__("sprintf1");
  */
 void cMCOverlayManager::readSetFileType(tMCFileType mode)
 {
-    char desc[0x200];
-    char name[0x200];
+    unsigned short desc[0x100];
+    unsigned short name[0x100];
     char fmt[0x200];
     mFileType = mode;
     SetAction(kMCOVAction_DeviceSelect);
@@ -201,10 +201,10 @@ INCLUDE_ASM("main/memcard", cMCOverlayManager_readFile);
  * @param data  destination buffer
  * @param size  bytes to read
  */
-void cMCOverlayManager::readFile(int file, int data, int size)
+void cMCOverlayManager::readFile(int file, char* data, int size)
 {
     cMemCard* obj = mpMemCard;
-    obj->StartFileSlotRead(file, data, size);
+    obj->StartFileSlotRead(file, (int)data, size);
     mLoadedSize = size;
 }
 #endif
@@ -260,8 +260,8 @@ INCLUDE_ASM("main/memcard", writeSetFileType__17cMCOverlayManager11tMCFileTypei)
  */
 void cMCOverlayManager::writeSetFileType(tMCFileType mode, int profileId)
 {
-    char desc[0x200];
-    char name[0x200];
+    unsigned short desc[0x100];
+    unsigned short name[0x100];
     char fmt[0x200];
     mFileType = mode;
     SetAction(kMCOVAction_DeviceSelect);
@@ -341,7 +341,7 @@ extern "C" void* strcpy1(void* dst, void* src);
  */
 void cMCOverlayManager::GetTitleString(int n, char* dst)
 {
-    char name[0x100];
+    unsigned short name[0x80];
     char fmt[0x200];
     switch (mFileType) {
     case kMCFileType_Replay:
@@ -431,8 +431,8 @@ INCLUDE_ASM("main/memcard", SetState__17cMCOverlayManageri);
  */
 void cMCOverlayManager::SetState(int state)
 {
-    char name[0x200];
-    char code[0x200];
+    unsigned short name[0x100];
+    unsigned short code[0x100];
     unsigned short fmt[0x100];
     switch (state) {
     case kMCOverlay_Done:
@@ -2913,11 +2913,11 @@ INCLUDE_ASM("main/memcard", cMCOverlayManager_WriteFile);
  * @param data  the data
  * @param size  the data size
  */
-void cMCOverlayManager::WriteFile(unsigned short* filename, int data, int size)
+void cMCOverlayManager::WriteFile(unsigned short* filename, const void* data, int size)
 {
     cMemCard* memCard = mpMemCard;
     cMCOverlayManager::mSaveInProgress = 1;
-    memCard->StartFileSlotWrite1(filename, data, size);
+    memCard->StartFileSlotWrite1(filename, (int)data, size);
     mSavedSize = size;
 }
 #endif
@@ -2985,13 +2985,13 @@ INCLUDE_ASM("main/memcard", cMCOverlayManager_WriteData);
  * @param data  the block
  * @param size  its size
  */
-void cMCOverlayManager::WriteData(int data, int size)
+void cMCOverlayManager::WriteData(const char* data, int size)
 {
     cMemCard* memCard = mpMemCard;
     int one = 1;
     mSavedSize += size;
     cMCOverlayManager::mSaveInProgress = one;
-    memCard->WriteData(data, size);
+    memCard->WriteData((int)data, size);
 }
 #endif
 
@@ -3036,11 +3036,11 @@ INCLUDE_ASM("main/memcard", cMCOverlayManager_ReadData);
  * @param data  destination buffer
  * @param n  bytes to read
  */
-void cMCOverlayManager::ReadData(int data, int n)
+void cMCOverlayManager::ReadData(char* data, int n)
 {
     mLoadedSize += n;
     cMemCard* obj = mpMemCard;
-    obj->ReadData(data, n);
+    obj->ReadData((int)data, n);
 }
 #endif
 
@@ -3063,7 +3063,6 @@ void cMCOverlayManager::ReadFailed()
 //100%
 INCLUDE_ASM("main/memcard", SettingsWriteStart__17cMCOverlayManager);
 #ifdef SKIP_ASM
-extern "C" int generateSaveGame__16cBESaveInterface(void* iface);
 // PORT: callers pass more args than the unit's declarations of these take.
 
 /**
@@ -3074,11 +3073,11 @@ extern "C" int generateSaveGame__16cBESaveInterface(void* iface);
 void cMCOverlayManager::SettingsWriteStart()
 {
     char text[130];
-    char name[130];
-    char desc[0x200];
+    unsigned short name[65];
+    unsigned short desc[0x100];
     char fmt[0x200];
     cMCOverlayManager::mSaveInProgress = 1;
-    int saveData = generateSaveGame__16cBESaveInterface(cBE::getBE()->getInterface(5));
+    void* saveData = ((cBESaveInterface*)cBE::getBE()->getInterface(kInt_Save))->generateSaveGame();
     int saveSize = cBESaveInterface::getSaveGameSize();
     strcpy3((unsigned short*)fmt, "%s-%s%04d");
     getFileName(2, name, 130);
@@ -3284,9 +3283,9 @@ static inline unsigned short* Loc_241710(char* key)
  * @param idx  device index
  * @param dst  receives the label (16-bit string)
  */
-void cMCOverlayManager::GetDeviceDisplayString(int idx, char* dst)
+void cMCOverlayManager::GetDeviceDisplayString(int idx, unsigned short* dst, int)
 {
-    char buf[0x200];
+    unsigned short buf[0x100];
     if (mpMemCard->IsAvailable(idx))
     {
         if (mpMemCard->IsInvalid(idx) || mpMemCard->IsDamaged(idx) || mpMemCard->IsWrongDevice1(idx))
@@ -3394,9 +3393,9 @@ INCLUDE_ASM("main/memcard", getProductCode__17cMCOverlayManagerPUsi);
  * @param buffer  the destination
  * @param size  the buffer's size (ignored)
  */
-void cMCOverlayManager::getProductCode(char* buffer, int size)
+void cMCOverlayManager::getProductCode(unsigned short* buffer, int size)
 {
-    strcpy3((unsigned short*)buffer, (char*)(&str_BASLUS_20772));
+    strcpy3(buffer, (char*)(&str_BASLUS_20772));
 }
 #endif
 
@@ -3522,17 +3521,17 @@ extern char str_REP[];
  * @param mode  the file type (tMCFileType)
  * @param buf  16-bit destination buffer
  */
-void cMCOverlayManager::getFileName(int mode, void* buf, int)
+void cMCOverlayManager::getFileName(int mode, unsigned short* buf, int)
 {
     switch (mode) {
     case kMCFileType_Replay:
-        strcpy3((unsigned short*)buf, str_REP);
+        strcpy3(buf, str_REP);
         break;
     case kMCFileType_Profile:
-        strcpy3((unsigned short*)buf, "GAM");
+        strcpy3(buf, "GAM");
         break;
     case kMCFileType_Settings:
-        strcpy3((unsigned short*)buf, "SET");
+        strcpy3(buf, "SET");
         break;
     }
 }
@@ -3562,7 +3561,7 @@ extern "C" void sprintf1(void* dst, void* src, int n);
  * @param dst  the destination wide-string buffer
  * @param n    the zero-based device index; the text shows @p n + 1
  */
-void cMCOverlayManager::getDeviceNumberString(void* dst, int n)
+void cMCOverlayManager::getDeviceNumberString(unsigned short* dst, int n)
 {
     unsigned short buf[256];
     strcpy3(buf, "%d");
@@ -3596,11 +3595,11 @@ static inline void SetText_00241E18(void* out, char* key, void* arg)
  *
  * @param out  the destination wide-string buffer
  */
-void cMCOverlayManager::GetMessage(void* out)
+void cMCOverlayManager::GetMessage(unsigned short* out, int)
 {
     unsigned short num[256];
     unsigned short num2[256];
-    strcpy3((unsigned short*)out, "");
+    strcpy3(out, "");
     getDeviceNumberString(num, mSelectedDevice);
     switch (mState) {
     case kMCOverlay_Idle: case kMCOverlay_CheckCardsWait: case kMCOverlay_CheckCards: case kMCOverlay_ReadingCard:
@@ -3860,9 +3859,10 @@ extern "C" void* cMCOverlayManager_cMCOverlayManager(cMCOverlayManager* self)
 // and an int-argument slot's.
 void cMCOverlayManager_noAction() __asm__("CallbackMemcard__17cMCOverlayManager");
 int cMCOverlayManager_returnFalse() __asm__("CallbackFalse__17cMCOverlayManager");
+bool cMCOverlayManager_readNotDone() __asm__("CallbackFalse__17cMCOverlayManager");
 int cMCOverlayManager_returnTrue() __asm__("CallbackTrue__17cMCOverlayManager");
 int cMCOverlayManager_returnFalseFor(int) __asm__("CallbackFalse__17cMCOverlayManager");
-int cMCOverlayManager_noProgress(int) __asm__("Callbackpdate__17cMCOverlayManager");
+bool cMCOverlayManager_noProgress(int) __asm__("Callbackpdate__17cMCOverlayManager");
 
 /**
  * Constructs the memory-card overlay manager: resets every state field and installs the default callbacks.
@@ -3922,7 +3922,7 @@ cMCOverlayManager::cMCOverlayManager() : mFileType(2), mSave(0), mDelete(0), mFo
     callbackLoadStart = cMCOverlayManager_noAction;
     callbackReadStart = cMCOverlayManager_noAction;
     callbackReadUpdate = cMCOverlayManager_noProgress;
-    callbackReadEnd = cMCOverlayManager_returnFalse;
+    callbackReadEnd = cMCOverlayManager_readNotDone;
     callbackConfirmLoadFailed = cMCOverlayManager_noAction;
     callbackReadSuccess = cMCOverlayManager_noAction;
     callbackReadFailed = cMCOverlayManager_noAction;

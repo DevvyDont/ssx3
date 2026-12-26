@@ -2,6 +2,7 @@
 // The inline functions whose copies the HEADER_INCLUDE_ASM lines ask for.
 #pragma implementation "beintnetwork.h"
 #pragma implementation "beintnewrace.h"
+#pragma implementation "beintoption.h"
 #pragma implementation "beintscore.h"
 #endif
 #include "common.h"
@@ -477,245 +478,24 @@ extern "C" void cBEOptionInterface_setOptions(cBEOptionInterface* self, sBEOpt_B
     cBEOptionInterface_mOption = *src;
 }
 #endif
-//100%
-INCLUDE_ASM("be/all_in_one_be", setUseMetricUnits__18cBEOptionInterfaceb);
-#ifdef SKIP_ASM
-/**
- * Sets the metric-units option: bit 19 of the first option word (cBEOptionInterface_mOption) = @p useMetricUnits != 0.
- *
- * @param useMetricUnits  nonzero for metric units
- */
-void cBEOptionInterface::setUseMetricUnits(bool useMetricUnits)
-{
-    int enabled = useMetricUnits != 0;
-    cBEOptionInterface_mOption.v[0] = (cBEOptionInterface_mOption.v[0] & ~0x80000) | (enabled << 19);
-}
-#endif
-//100%
-INCLUDE_ASM("be/all_in_one_be", setUseWidescreen__18cBEOptionInterfaceUc);
-#ifdef SKIP_ASM
-/**
- * Sets the widescreen option: bits 20-21 of the first option word (cBEOptionInterface_mOption) = @p widescreen & 3.
- *
- * @param widescreen  the widescreen mode, 0-3
- */
-void cBEOptionInterface::setUseWidescreen(unsigned char widescreen)
-{
-    cBEOptionInterface_mOption.v[0] = (cBEOptionInterface_mOption.v[0] & ~0x300000) | ((widescreen & 3) << 20);
-}
-#endif
-//100%
-INCLUDE_ASM("be/all_in_one_be", setLanguage__18cBEOptionInterfaceUc);
-#ifdef SKIP_ASM
-/**
- * Sets the language option: bits 22-24 of the first option word (cBEOptionInterface_mOption) = @p language & 7.
- *
- * @param language  the language index, 0-7
- */
-void cBEOptionInterface::setLanguage(unsigned char language)
-{
-    cBEOptionInterface_mOption.v[0] = (cBEOptionInterface_mOption.v[0] & ~0x1C00000) | ((language & 7) << 22);
-}
-#endif
-//100%
-INCLUDE_ASM("be/all_in_one_be", setBrightness__18cBEOptionInterfaceUc);
-#ifdef SKIP_ASM
-/**
- * Sets the brightness option: bits 25-28 of the first option word (cBEOptionInterface_mOption) = @p brightness & 0xF.
- *
- * @param brightness  the brightness level, 0-15
- */
-void cBEOptionInterface::setBrightness(unsigned char brightness)
-{
-    cBEOptionInterface_mOption.v[0] = (cBEOptionInterface_mOption.v[0] & ~0x1E000000) | ((brightness & 0xF) << 25);
-}
-#endif
-//100%
-INCLUDE_ASM("be/all_in_one_be", setReplayOption__18cBEOptionInterfaceUc);
-#ifdef SKIP_ASM
-/**
- * Sets the replay option: bit 29 of the first option word (cBEOptionInterface_mOption) = @p replayOption & 1.
- *
- * @param replayOption  the replay setting, 0 or 1
- */
-void cBEOptionInterface::setReplayOption(unsigned char replayOption)
-{
-    cBEOptionInterface_mOption.v[0] = (cBEOptionInterface_mOption.v[0] & ~0x20000000) | ((replayOption & 1) << 29);
-}
-#endif
-//100%
-INCLUDE_ASM("be/all_in_one_be", getUseAutoLoad__18cBEOptionInterface);
-#ifdef SKIP_ASM
-/**
- * Returns 0 (a constant: the option it would report is always off).
- *
- * @return 0
- */
-int cBEOptionInterface::getUseAutoLoad() {
-    return 0;
-}
-#endif
-//100%
-INCLUDE_ASM("be/all_in_one_be", getLanguage__18cBEOptionInterface);
-#ifdef SKIP_ASM
-/**
- * Returns the language option: bits 22-24 of the first option word (cBEOptionInterface_mOption).
- *
- * @return the language index, 0-7
- */
-int cBEOptionInterface::getLanguage()
-{
-    return ((unsigned)cBEOptionInterface_mOption.v[0] >> 22) & 7;
-}
-#endif
-//100%
-INCLUDE_ASM("be/all_in_one_be", setSoundMode__18cBEOptionInterfaceUc);
-#ifdef SKIP_ASM
-/**
- * Sets the sound mode: bits 12-13 of the first option word (cBEOptionInterface_mOption) = @p soundMode & 3.
- *
- * @param soundMode  the sound output mode, 0-3
- */
-void cBEOptionInterface::setSoundMode(unsigned char soundMode)
-{
-    cBEOptionInterface_mOption.v[0] = (cBEOptionInterface_mOption.v[0] & ~0x3000) | ((soundMode & 3) << 12);
-}
-#endif
-//100%
-INCLUDE_ASM("be/all_in_one_be", setAudioMix__18cBEOptionInterfaceUc);
-#ifdef SKIP_ASM
-/**
- * Sets the audio mix: bits 14-15 of the first option word (cBEOptionInterface_mOption) = @p audioMix & 3.
- *
- * @param audioMix  the mix setting, 0-3
- */
-void cBEOptionInterface::setAudioMix(unsigned char audioMix)
-{
-    cBEOptionInterface_mOption.v[0] = (cBEOptionInterface_mOption.v[0] & ~0xC000) | ((audioMix & 3) << 14);
-}
-#endif
-//100%
-INCLUDE_ASM("be/all_in_one_be", setRadioBigVolume__18cBEOptionInterfaceUc);
-#ifdef SKIP_ASM
-/**
- * Sets the music (radio) volume: bits 0-3 of the first option word (cBEOptionInterface_mOption) = @p radioVolume & 0xF.
- *
- * @param radioVolume  the volume, 0-15
- */
-void cBEOptionInterface::setRadioBigVolume(unsigned char radioVolume)
-{
-    cBEOptionInterface_mOption.v[0] = (cBEOptionInterface_mOption.v[0] & ~0xF) | (radioVolume & 0xF);
-}
-#endif
-//100%
-INCLUDE_ASM("be/all_in_one_be", setCharacterVolume__18cBEOptionInterfaceUc);
-#ifdef SKIP_ASM
-/**
- * Sets the character (speech) volume: bits 4-7 of the first option word (cBEOptionInterface_mOption) =
- * @p charVolume & 0xF.
- *
- * @param charVolume  the volume, 0-15
- */
-void cBEOptionInterface::setCharacterVolume(unsigned char charVolume)
-{
-    cBEOptionInterface_mOption.v[0] = (cBEOptionInterface_mOption.v[0] & ~0xF0) | ((charVolume & 0xF) << 4);
-}
-#endif
-//100%
-INCLUDE_ASM("be/all_in_one_be", setSFXVolume__18cBEOptionInterfaceUc);
-#ifdef SKIP_ASM
-/**
- * Sets the sound-effects volume: bits 8-11 of the first option word (cBEOptionInterface_mOption) = @p sfxVolume & 0xF.
- *
- * @param sfxVolume  the volume, 0-15
- */
-void cBEOptionInterface::setSFXVolume(unsigned char sfxVolume)
-{
-    cBEOptionInterface_mOption.v[0] = (cBEOptionInterface_mOption.v[0] & ~0xF00) | ((sfxVolume & 0xF) << 8);
-}
-#endif
-//100%
-INCLUDE_ASM("be/all_in_one_be", setUseArcadeSFX__18cBEOptionInterfaceb);
-#ifdef SKIP_ASM
-/**
- * Sets the arcade sound-effects option: bit 16 of the first option word (cBEOptionInterface_mOption) =
- * @p useArcadeSfx != 0.
- *
- * @param useArcadeSfx  nonzero to enable
- */
-void cBEOptionInterface::setUseArcadeSFX(bool useArcadeSfx)
-{
-    int enabled = useArcadeSfx != 0;
-    cBEOptionInterface_mOption.v[0] = (cBEOptionInterface_mOption.v[0] & ~0x10000) | (enabled << 16);
-}
-#endif
-//100%
-INCLUDE_ASM("be/all_in_one_be", setUseDJSpeechSFX__18cBEOptionInterfaceb);
-#ifdef SKIP_ASM
-/**
- * Sets the DJ speech option: bit 17 of the first option word (cBEOptionInterface_mOption) = @p useDJSpeech != 0.
- *
- * @param useDJSpeech  nonzero to enable
- */
-void cBEOptionInterface::setUseDJSpeechSFX(bool useDJSpeech)
-{
-    int enabled = useDJSpeech != 0;
-    cBEOptionInterface_mOption.v[0] = (cBEOptionInterface_mOption.v[0] & ~0x20000) | (enabled << 17);
-}
-#endif
-//100%
-INCLUDE_ASM("be/all_in_one_be", setUseVOIP__18cBEOptionInterfacei);
-#ifdef SKIP_ASM
-/**
- * Sets the voice-chat option: bit 18 of the first option word (cBEOptionInterface_mOption) = @p useVoip != 0.
- *
- * @param useVoip  nonzero to enable
- */
-void cBEOptionInterface::setUseVOIP(int useVoip)
-{
-    int enabled = useVoip != 0;
-    cBEOptionInterface_mOption.v[0] = (cBEOptionInterface_mOption.v[0] & ~0x40000) | (enabled << 18);
-}
-#endif
-//100%
-INCLUDE_ASM("be/all_in_one_be", getSoundMode__18cBEOptionInterface);
-#ifdef SKIP_ASM
-/**
- * Returns the sound mode: bits 12-13 of the first option word (cBEOptionInterface_mOption).
- *
- * @return the sound output mode, 0-3
- */
-int cBEOptionInterface::getSoundMode()
-{
-    return ((unsigned)cBEOptionInterface_mOption.v[0] >> 12) & 3;
-}
-#endif
-//100%
-INCLUDE_ASM("be/all_in_one_be", getAudioMix__18cBEOptionInterface);
-#ifdef SKIP_ASM
-/**
- * Returns the audio mix: bits 14-15 of the first option word (cBEOptionInterface_mOption).
- *
- * @return the mix setting, 0-3
- */
-int cBEOptionInterface::getAudioMix()
-{
-    return ((unsigned)cBEOptionInterface_mOption.v[0] >> 14) & 3;
-}
-#endif
-//100%
-INCLUDE_ASM("be/all_in_one_be", getRadioBigVolume__18cBEOptionInterface);
-#ifdef SKIP_ASM
-/**
- * Returns the music (radio) volume: bits 0-3 of the first option word (cBEOptionInterface_mOption).
- *
- * @return the volume, 0-15
- */
-int cBEOptionInterface::getRadioBigVolume()
-{
-    return cBEOptionInterface_mOption.v[0] & 0xF;
-}
-#endif
+HEADER_INCLUDE_ASM("be/all_in_one_be", setUseMetricUnits__18cBEOptionInterfaceb);
+HEADER_INCLUDE_ASM("be/all_in_one_be", setUseWidescreen__18cBEOptionInterfaceUc);
+HEADER_INCLUDE_ASM("be/all_in_one_be", setLanguage__18cBEOptionInterfaceUc);
+HEADER_INCLUDE_ASM("be/all_in_one_be", setBrightness__18cBEOptionInterfaceUc);
+HEADER_INCLUDE_ASM("be/all_in_one_be", setReplayOption__18cBEOptionInterfaceUc);
+HEADER_INCLUDE_ASM("be/all_in_one_be", getUseAutoLoad__18cBEOptionInterface);
+HEADER_INCLUDE_ASM("be/all_in_one_be", getLanguage__18cBEOptionInterface);
+HEADER_INCLUDE_ASM("be/all_in_one_be", setSoundMode__18cBEOptionInterfaceUc);
+HEADER_INCLUDE_ASM("be/all_in_one_be", setAudioMix__18cBEOptionInterfaceUc);
+HEADER_INCLUDE_ASM("be/all_in_one_be", setRadioBigVolume__18cBEOptionInterfaceUc);
+HEADER_INCLUDE_ASM("be/all_in_one_be", setCharacterVolume__18cBEOptionInterfaceUc);
+HEADER_INCLUDE_ASM("be/all_in_one_be", setSFXVolume__18cBEOptionInterfaceUc);
+HEADER_INCLUDE_ASM("be/all_in_one_be", setUseArcadeSFX__18cBEOptionInterfaceb);
+HEADER_INCLUDE_ASM("be/all_in_one_be", setUseDJSpeechSFX__18cBEOptionInterfaceb);
+HEADER_INCLUDE_ASM("be/all_in_one_be", setUseVOIP__18cBEOptionInterfacei);
+HEADER_INCLUDE_ASM("be/all_in_one_be", getSoundMode__18cBEOptionInterface);
+HEADER_INCLUDE_ASM("be/all_in_one_be", getAudioMix__18cBEOptionInterface);
+HEADER_INCLUDE_ASM("be/all_in_one_be", getRadioBigVolume__18cBEOptionInterface);
 //100%
 INCLUDE_ASM("be/all_in_one_be", cBEOptionInterface_getCharacterVolume);
 #ifdef SKIP_ASM
@@ -729,19 +509,7 @@ extern "C" ulong cBEOptionInterface_getCharacterVolume(void)
     return (ulong)*(unsigned char*)&cBEOptionInterface_mOption >> 4;
 }
 #endif
-//100%
-INCLUDE_ASM("be/all_in_one_be", getSFXVolume__18cBEOptionInterface);
-#ifdef SKIP_ASM
-/**
- * Returns the sound-effects volume: bits 8-11 of the first option word (cBEOptionInterface_mOption).
- *
- * @return the volume, 0-15
- */
-int cBEOptionInterface::getSFXVolume()
-{
-    return ((unsigned)cBEOptionInterface_mOption.v[0] >> 8) & 0xF;
-}
-#endif
+HEADER_INCLUDE_ASM("be/all_in_one_be", getSFXVolume__18cBEOptionInterface);
 //100%
 INCLUDE_ASM("be/all_in_one_be", getUseArcadeSFX__18cBEOptionInterface);
 #ifdef SKIP_ASM
@@ -759,32 +527,8 @@ int cBEOptionInterface::getUseArcadeSFX()
     return upperHalf & 1;
 }
 #endif
-//100%
-INCLUDE_ASM("be/all_in_one_be", getUseDJSpeechSFX__18cBEOptionInterface);
-#ifdef SKIP_ASM
-/**
- * Returns the DJ speech option: bit 17 of the first option word (cBEOptionInterface_mOption).
- *
- * @return 1 when enabled, else 0
- */
-int cBEOptionInterface::getUseDJSpeechSFX()
-{
-    return (cBEOptionInterface_mOption.v[0] >> 17) & 1;
-}
-#endif
-//100%
-INCLUDE_ASM("be/all_in_one_be", getUseVOIP__18cBEOptionInterface);
-#ifdef SKIP_ASM
-/**
- * Returns the voice-chat option: bit 18 of the first option word (cBEOptionInterface_mOption).
- *
- * @return 1 when enabled, else 0
- */
-int cBEOptionInterface::getUseVOIP()
-{
-    return (cBEOptionInterface_mOption.v[0] >> 18) & 1;
-}
-#endif
+HEADER_INCLUDE_ASM("be/all_in_one_be", getUseDJSpeechSFX__18cBEOptionInterface);
+HEADER_INCLUDE_ASM("be/all_in_one_be", getUseVOIP__18cBEOptionInterface);
 //100%
 INCLUDE_ASM("be/all_in_one_be", setQuickKeyMessage__18cBEOptionInterfaceiPCc);
 #ifdef SKIP_ASM

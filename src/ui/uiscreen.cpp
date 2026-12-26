@@ -452,7 +452,6 @@ INCLUDE_ASM("ui/uiscreen", parseObjectAnim__9cUIScreenP14tUIFrameHeaderP19tUIKCP
 #ifdef SKIP_ASM
 extern "C" cUIThing* getObjectByHashName__9cUIScreenUi(cUIScreen* self, int hash);
 // PORT: callers pass a 5th arg (0) that cUIThing::playAnimation never reads
-extern "C" void playAnimation__8cUIThingP12cUIAnimationUcUsb(void* self, void* anim, unsigned char mode, unsigned short v, int x);
 
 /**
  * Handles a keyframe command that starts an animation on one of the screen's objects.
@@ -465,11 +464,11 @@ extern "C" void playAnimation__8cUIThingP12cUIAnimationUcUsb(void* self, void* a
  */
 void cUIScreen::parseObjectAnim(tUIFrameHeader* pFrame, tUIKCPObjectAnimate* msg)
 {
-    void* obj = getObjectByHashName(msg->mObjectHashID);
+    cUIThing* obj = getObjectByHashName(msg->mObjectHashID);
     if (obj != 0) {
-        void* anim = mpState->mpEngine->mAnimBank.getAnimationByHashName((int)msg->mAnimationID);
+        cUIAnimation* anim = mpState->mpEngine->mAnimBank.getAnimationByHashName((int)msg->mAnimationID);
         if (anim != 0) {
-            playAnimation__8cUIThingP12cUIAnimationUcUsb(obj, anim, *(unsigned char*)&msg->mPlaybackStatus, pFrame->mFrameNumber, 0);
+            obj->playAnimation(anim, *(unsigned char*)&msg->mPlaybackStatus, pFrame->mFrameNumber, 0);
         }
     }
 }

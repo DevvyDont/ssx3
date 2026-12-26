@@ -28,6 +28,7 @@
 #include "fe/festatebonusmaterial.h"
 #include "fe/festatebuyattrib.h"
 #include "fe/festatecareerstats.h"
+#include "fe/festatecharequip.h"
 #include "fe/festatecharselect.h"
 #include "fe/festatecharsetup.h"
 #include "fe/festatecredits.h"
@@ -135,7 +136,6 @@ extern "C" cUIState* cFEStateRiderDetail_cFEStateRiderDetail(void* self, void* o
 extern "C" void setValue__12cFEFlowStatecc(void* flow, char a, char b);
 extern "C" cUIState* __21cFEStateBonusMaterialP9cUIEngine(void* self, void* owner);
 extern "C" cUIState* __17cFEStateNetConfigP9cUIEngine(void* self, void* owner);
-extern "C" cUIState* __17cFEStateCharEquipP9cUIEngineScii(void* self, void* owner, int a, int b, int c);
 
 static inline int isOneGNS(int x) { return x == 1; }
 
@@ -176,7 +176,7 @@ cUIState* cFECustom::getNextState(cUIState* pCurrentState, int pData)
             return 0;
         }
     case 1:
-        setValue__12cFEFlowStatecc(&gFlowState, 2, 0);
+        gFlowState.setValue(2, 0);
         return new ("cFEStateMainMenu", 0, 0) cFEStateMainMenu(mpEngine);
     case 59:
         cFEStateNet::setFEPath(1);
@@ -287,8 +287,7 @@ cUIState* cFECustom::getNextState(cUIState* pCurrentState, int pData)
             }
             break;
         case 1:
-            return __17cFEStateCharEquipP9cUIEngineScii(cMemMan_alloc(2800, "cFEStateCharEquip", 0, 0), mpEngine,
-                                                       pCurrentState->mUserNum, 0, 0);
+            return new ("cFEStateCharEquip", 0, 0) cFEStateCharEquip(mpEngine, pCurrentState->mUserNum, 0, 0);
         case 2:
             return cFEStateRiderDetail_cFEStateRiderDetail(cMemMan_alloc(84, "cFEStateRiderDetail", 0, 0), mpEngine,
                                                            pCurrentState->mUserNum);
@@ -385,11 +384,9 @@ cUIState* cFECustom::getNextState(cUIState* pCurrentState, int pData)
             break;
         }
         case 1:
-            return __17cFEStateCharEquipP9cUIEngineScii(cMemMan_alloc(2800, "cFEStateCharEquip", 0, 0), mpEngine, 0, 0,
-                                                       1);
+            return new ("cFEStateCharEquip", 0, 0) cFEStateCharEquip(mpEngine, 0, 0, 1);
         case 2:
-            return __17cFEStateCharEquipP9cUIEngineScii(cMemMan_alloc(2800, "cFEStateCharEquip", 0, 0), mpEngine, 0, 1,
-                                                       1);
+            return new ("cFEStateCharEquip", 0, 0) cFEStateCharEquip(mpEngine, 0, 1, 1);
         case 3:
             return new ("cFEStateBuyAttrib", 0, 0) cFEStateBuyAttrib(mpEngine);
         case 4:

@@ -31,6 +31,7 @@ struct cDebugFE;
 struct cFE;
 struct cFEAsyncManager;
 struct cFELocale;
+struct cMCOverlayManager;
 struct cGame;
 struct cGameAnimMap;
 struct cGameModeMan;
@@ -126,7 +127,7 @@ struct cSSXApp : cAppMan {
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
     virtual int flush();
     virtual void timerCallback();
-    void* getMCManager();
+    cMCOverlayManager* getMCManager();
     static void hasMCManager();
     static int getNumInputs();
 

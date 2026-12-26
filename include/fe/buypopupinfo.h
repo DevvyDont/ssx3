@@ -10,7 +10,8 @@
 // all_in_one_fe.cpp in On Tour; retail keeps the methods in fe/fepopup (0x1CA8A0-0x1CAB10).
 // Methods: cBuyPopupInfo::clear clear() (On Tour's first method; the constructor is inlined into cUIStateBuyPopup's),
 // cBuyPopupInfo::initBuySongByCredit (songName, creditsLeft), cBuyPopupInfo::initBuySong (songName, cost, money),
-// cBuyPopupInfo::initBuyReward initBuyReward (rewardType, rewardName, cost, money), cBuyPopupInfo::initBuyBolt (boltName, cost,
+// cBuyPopupInfo::initBuyReward initBuyReward (rewardType, rewardName, cost, money), cBuyPopupInfo::initBuyBolt
+// (boltName, cost,
 // money). The setters (setCost, setCash, setItemName ...) are inlined at every call site.
 //
 // A FLAT layout. Member names, order and types are EA's (On Tour), every offset checked against retail. Evidence tags:
@@ -39,10 +40,10 @@ struct cBuyPopupInfo {
 
     // Methods bound to their retail symbols by asm labels.
     void clear();
-    void initBuySongByCredit(int song, int credit) __asm__("initBuySongByCredit__13cBuyPopupInfoPCci");
-    void initBuySong(int songName, int cost, int money) __asm__("initBuySong__13cBuyPopupInfoPCcii");
-    void initBuyBolt(int boltName, int cost, int money)
-        __asm__("initBuyBolt__13cBuyPopupInfoPCcii");
+    void initBuySongByCredit(const char* songName, int credit);
+    void initBuySong(const char* songName, int cost, int money);
+    void initBuyReward(int rewardType, const char* rewardName, int cost, int money);
+    void initBuyBolt(const char* boltName, int cost, int money);
 };
 
 CHECK_OFFSET(cBuyPopupInfo, mCost, 0x00);
@@ -52,7 +53,5 @@ CHECK_OFFSET(cBuyPopupInfo, mItemName, 0x0C);
 CHECK_OFFSET(cBuyPopupInfo, mItemType, 0x14);
 CHECK_OFFSET(cBuyPopupInfo, mQuestion, 0x1C);
 CHECK_SIZE(cBuyPopupInfo, 0x24);
-
-extern "C" void initBuyReward__13cBuyPopupInfoiPCcii(int* desc, int kind, int rewardName, int cost, int money);
 
 #endif /* FE_BUYPOPUPINFO_H */
