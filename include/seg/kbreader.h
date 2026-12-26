@@ -1,7 +1,7 @@
 #ifndef SEG_KBREADER_H
 #define SEG_KBREADER_H
 
-// A USB keyboard's 0x8C-byte read buffer (sceUsbKbRead fills it), from the keyboard reader in seg/seg_2F41F8
+// A USB keyboard's 0x8C-byte read buffer (sceUsbKbRead fills it), from the keyboard reader in dirtysock/kbreader
 // (kbReader_*). [U] kbReader_startRead / kbReader_finishRead compare the first two words with the last read's,
 // kbReader_finishRead tests the key count, kbReader_translateKey / kbReader_isKeyDown read the key codes from +0xC,
 // kbReader_getVirtualKey / kbReader_getKeyChar read the LED and modifier words; the reader keeps its ready flag at

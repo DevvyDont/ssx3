@@ -1078,7 +1078,7 @@ INCLUDE_ASM("online/sharedloginman", TibExtMemAlloc);
  * Allocates memory for the DirtySock libraries, adding 0x400 bytes of slack.
  *
  * Uses operator new with the tag "TibExtMemAlloc" and flags 0x20000000, or 0x23000000 when @p uAlign is
- * TIBMEM_ALIGN32. The network-account and lobby code in seg_2F41F8 / seg_2FDDC8 call it as their allocator
+ * TIBMEM_ALIGN32. The network-account and lobby code in sharedlogin/ and dirtysock/ call it as their allocator
  * (slogin_createSession, mcReq_open, crcIface_start, saveRec_open, saveRec_allocBuffer).
  *
  * @param size  the number of bytes wanted

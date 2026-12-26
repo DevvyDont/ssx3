@@ -155,8 +155,8 @@ UNIT_CFLAGS = {
     # cPS2GraphicsMan::DrawCharModel, RenderLineStrip and clipLineSegment are plain C++ (the header's inline functions,
     # a helper for the four colours) only with the flag; the unit's 129 other functions are the same without (2026-12-25).
     "render/ps2graphicsman": "-fforce-addr",
-    # Library tail C units (split 2026-11-10, as in peak3project's fork): these reach .sdata/.sbss globals with lui/%lo
-    # and never via $gp.
+    # A library tail C unit (split 2026-11-10, as in peak3project's fork): it reaches .sdata/.sbss globals with lui/%lo
+    # and never via $gp, as dirtysock/buddyapi does.
     "seg/seg_32F020": "-G0",
     # Library tail Phase B (2026-11-14, as in peak3project's fork): the Sony SDK area, libgcc and libstdc++-v2 units
     # built with ee-gcc 2.9 (UNIT_CC_NATIVE below) and the newlib unit. seg_2FE810's libm block loads float constants

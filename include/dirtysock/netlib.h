@@ -2,7 +2,7 @@
 #define DIRTYSOCK_NETLIB_H
 
 // How DirtySock's EE side calls its other half on the IOP: a service is a pair of four-letter names, its library and
-// the function. For C only: seg/seg_2F41F8 defines these.
+// the function. For C only: dirtysock/dirtylib defines these.
 
 // mode of NetLib_callService.
 enum { kNETLIB_SEND = 1, kNETLIB_SENDRECV = 5 };

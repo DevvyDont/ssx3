@@ -3572,7 +3572,7 @@ lbl_00319424 = 0x00319424; //type:label
 lbl_0031943C = 0x0031943C; //type:label
 lbl_00319440 = 0x00319440; //type:label
 
-// --- jump-table targets in the library-tail C units (seg/seg_2EEF50, 2F0F40, 2F41F8, 2FDDC8, 32F020; split 2026-11-10,
+// --- jump-table targets in the library-tail C units (dirtysock/, sharedlogin/, seg/seg_32F020; split 2026-11-10,
 //     taken from peak3project's fork): local .L labels referenced from the shared rodata (type:label)
 lbl_003F6FEC = 0x003F6FEC; //type:label
 lbl_003F7030 = 0x003F7030; //type:label

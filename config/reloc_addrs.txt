@@ -615,7 +615,8 @@ rom:0x2C4D7C reloc:MIPS_HI16 symbol:sndgs addend:0x23A
 rom:0x2C4D88 reloc:MIPS_LO16 symbol:sndgs addend:0x23A
 
 // Config round 3 (agent cfg_1, verified per function in a scratch target object before applying).
-// seg/seg_2F41F8 NetLib_startQueue: the ThreadParam gp is `_gp` (0x4A30F0, also the "CPAT" string, so name it per row only).
+// dirtysock/dirtylib NetLib_startQueue: the ThreadParam gp is `_gp` (0x4A30F0, also the "CPAT" string, so name it per
+// row only).
 rom:0x2F6360 reloc:MIPS_HI16 symbol:_gp
 rom:0x2F6364 reloc:MIPS_LO16 symbol:_gp
 // bx/ps2main cPS2ExecutionMan_init: the memory-job threads' ThreadParam gp is `_gp` too (per row, as

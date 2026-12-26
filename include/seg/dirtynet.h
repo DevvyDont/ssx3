@@ -2,7 +2,7 @@
 #define SEG_DIRTYNET_H
 
 // HostentT: DirtySock's asynchronous host-name lookup (DirtyNet's SocketLookup(text, timeout) returns one; the caller
-// polls Done until it is non-zero, reads addr, then calls Free). Retail code: unit seg/seg_2F41F8 (SocketLookup ->
+// polls Done until it is non-zero, reads addr, then calls Free). Retail code: unit dirtysock/dirtynet (SocketLookup ->
 // DirtyNet_startHostLookup, _SocketLookupDone, _SocketLookupFree; the lookup itself runs on the IOP). Users: BuddyApi's connect
 // (BuddyApi_connect, BuddyApiRefT.mpHostLookup in seg/buddyapi.h) and LobbyMan's connect (online/lobbyman.h mpHostLookup).
 //

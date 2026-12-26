@@ -4,7 +4,8 @@
 // BuddyApiRefT: the state of DirtySock's BuddyApi (C), the client for EA's buddy / messenger server: login ('AUTH'),
 // presence (PROD / STAT / RSRC / SHOW), the roster and ignore lists, add / delete / send requests and incoming
 // messages. BuddyMan (online/buddyman.h) owns one as mpBuddyApi: BuddyMan::createBuddyApi creates it with BuddyApi_create (0x50C bytes
-// from lobbyman_alloc, zero-filled). Retail code: unit seg/seg_2F0F40, BuddyApi_sendCommand .. BuddyApi_update (its MD5 helpers
+// from lobbyman_alloc, zero-filled). Retail code: unit dirtysock/buddyapi, BuddyApi_sendCommand .. BuddyApi_update
+// (its MD5 helpers
 // LobbyMd5_transform / LobbyMd5_init / LobbyMd5_update work on their own context). EA source: DirtySock buddyapi.c (retail's
 // "buddyapi" label); no On Tour / preview layout.
 //
@@ -19,7 +20,7 @@
 #include "layout.h"
 #include "seg/dirtynet.h"            // HostentT (mpHostLookup)
 
-// C units (seg/seg_2F0F40.c, the BuddyApi code) name the type without the struct keyword.
+// C units (dirtysock/buddyapi.c, the BuddyApi code) name the type without the struct keyword.
 #ifndef __cplusplus
 typedef struct BuddyApiRefT BuddyApiRefT;
 #endif

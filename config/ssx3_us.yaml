@@ -657,9 +657,9 @@ segments:
       - [0x2fdfd8, c, dirtysock/dirtydnas]
       - [0x2fe1d8, c, dirtysock/elfmodule]
 
-      # Library tail of .text (0x3EDF50-0x42E590), split as in peak3project's fork: Phase A (2026-11-10) the units
-      # built with SN 2.95.3, Phase B (2026-11-14) the Sony SDK / libgcc / libstdc++ area (ee-gcc 2.9-ee-991111),
-      # newlib (assembled with SN's Ps2EeAs) and the syscall stubs.
+      # Library tail of .text (0x3FD810-0x42E590), split as in peak3project's fork: Phase A (2026-11-10) the units
+      # built with SN 2.95.3 (all but the last are in dirtysock/ and sharedlogin/ now), Phase B (2026-11-14) the Sony
+      # SDK / libgcc / libstdc++ area (ee-gcc 2.9-ee-991111), newlib (assembled with SN's Ps2EeAs) and the syscall stubs.
       # Phase B (2026-11-14, split as in peak3project's fork): ee-gcc 2.9 units (UNIT_CC_NATIVE in configure.py), the
       # newlib unit (SN 2.95.3, assembled with Ps2EeAs) and the hand-written syscall stubs.
       - [0x2fe810, c, seg/seg_2FE810]   # 0x3FD810: Sony SDK area, ee-gcc 2.9 (sd register saves)

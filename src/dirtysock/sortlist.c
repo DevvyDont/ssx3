@@ -14,7 +14,8 @@ typedef int (*SortListFilterT)(int context, int param, int value);
 
 typedef int (*SortListSortT)(int context, int param, int lhs, int rhs);
 
-/* A sorted list: 68 bytes (SortList_create). Items that pass the filter come first in pItems, sorted (SortList_update). */
+/* A sorted list: 68 bytes (SortList_create). Items that pass the filter come first in pItems, sorted
+   (SortList_update). */
 typedef struct SortListT {
     int growCount;                  /* 0x00 nodes per grow (with growPercent, averaged with it) */
     int growPercent;                /* 0x04 when positive, a grow adds items * 100 / growPercent nodes */

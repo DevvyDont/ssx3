@@ -16,7 +16,6 @@ struct sMcParams {
     int crc;                            /* 0x60 */
 };
 
-extern void TibExtMemFree(int, char *, int, int);
 extern int saveRec_startReadRecord(struct sMcParams *, int, int, char *, int);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* The output block a digest interface's finish slot hands back (the CRC one: crcIface_finish, +0x4 of crcIface_state). */
@@ -70,9 +69,9 @@ struct sMcDrv {
     void (*getFoundName)(char *);       /* 0x44: [U] (directory): the name the search found */
     int (**opHandlers)(int, int *, int *); /* 0x48: by op */
     int (**stateHandlers)(int, int, int); /* 0x4C: by state */
-    sMcSaveParam saveDesc;              /* 0x50: [U] mcReq_setSaveDescription copies the 976-byte save description here */
+    sMcSaveParam saveDesc;              /* 0x50: [U] mcReq_setSaveDescription copies the 976-byte description here */
     int saveSize;                       /* 0x420: (name ours) [U] bytes a new save needs (mcHook_computeNewSaveSize) */
-    int entriesNeeded;                  /* 0x424: (name ours) [U] 3 (mcHook_computeNewSaveSize): the save's three files */
+    int entriesNeeded;                  /* 0x424: (name ours) [U] 3 (mcHook_computeNewSaveSize): the save's files */
     int h;                              /* 0x428: heap */
 };
 
@@ -1372,7 +1371,7 @@ int saveRec_allocBuffer(char** out, int allocator, int size, int memType) {
 INCLUDE_ASM("sharedlogin/saverec", saveRec_freeBuffer);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern void TibExtMemFree(int, char *, int, int);
+extern void TibExtMemFree(int, int, int, int);
 /**
  * Frees a save-record buffer from saveRec_allocBuffer (header included).
  *
@@ -1390,7 +1389,7 @@ int saveRec_freeBuffer(int userPtr, int allocator, int size, int memType) {
     saveRec_getMemTypeAlignment(memType, allocInfo, &allocInfo[1]);
     result = saveRec_getBlockSize(size, memType);
     if (userPtr) {
-        TibExtMemFree(allocator, (char *)(userPtr - 0xC), result, allocInfo[0]);
+        TibExtMemFree(allocator, userPtr - 0xC, result, allocInfo[0]);
         result = 0;
     } else {
         result = 4;

@@ -18,7 +18,8 @@ struct sElfModule {
     int pad24[3];
 };
 
-/* The relocation context (name ours; [U] DirtyDnas_loadModule builds it, elfModule_applyRelSection reads it): a reference into the
+/* The relocation context (name ours; [U] DirtyDnas_loadModule builds it, elfModule_applyRelSection reads it): a
+   reference into the
  * module's [start, start + size) is redirected to the word at the same offset of table. The addresses are kept as
  * integers, like the symbol addresses elfModule_findSymbol returns. */
 struct sRelocCtx {

@@ -3,7 +3,7 @@
  * @brief Host platform layer: the USB keyboard (Sony's libusbkb) and typing into the game's on-screen keyboard (round
  * K4, docs/port/INPUT.md "Text input"). Never compiled by the PS2 build.
  *
- * The PS2 game reads a USB keyboard through libusbkb: kbReader_* (seg/seg_2F41F8) polls it once per logic step
+ * The PS2 game reads a USB keyboard through libusbkb: kbReader_* (dirtysock/kbreader) polls it once per logic step
  * (cSSXApp::preUpdate -> cUsbKeyboard::update), translates each new key code (its own US key-map, the virtual key,
  * and sceUsbKbCnvRawCode for the character) into cUsbKeyboard's ring, and cFEInput hands one key per step to the
  * top UI state. The on-screen keyboard (cKeyboardPopup::onInputBegin) types a key's character into its box, and turns

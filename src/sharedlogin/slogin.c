@@ -34,7 +34,8 @@ int slogin_clearStarted(void) { slogin_startedFlag = 0; return 0; }
 INCLUDE_ASM("sharedlogin/slogin", slogin_createSession);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-/* The caller's 0x64-byte save-parameter block. [U] +0x4 the port, +0x48 the save name (saveRec_startReopen), +0x60 the record
+/* The caller's 0x64-byte save-parameter block. [U] +0x4 the port, +0x48 the save name (saveRec_startReopen), +0x60 the
+   record
    table's CRC (saveRec_startClose, saveRec_update). */
 struct sMcParams {
     int w[18];                          /* 0x00 */
@@ -1164,7 +1165,8 @@ int slogin_finishPhase(void) {
 INCLUDE_ASM("sharedlogin/slogin", slogin_checkIconCrc);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-/* The output block a digest interface's finish slot hands back (the CRC one: crcIface_finish, +0x4 of crcIface_state). */
+/* The output block a digest interface's finish slot hands back (the CRC one: crcIface_finish, +0x4 of
+   crcIface_state). */
 typedef struct { int size; unsigned *digest; } sDigestBlock;
 /* The CRC interface's reset / update / finish slots (as sMcIfB, names ours) */
 typedef struct { char pad[0xC]; int (*reset)(void); int (*update)(int,
