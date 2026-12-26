@@ -9,6 +9,7 @@
 extern "C" {
 #endif
 char* fcvt(double, int, int*, int*);
+char* strcpy(char* dst, const char* src);
 char* strcat(char* dst, const char* src);
 char* strchr(const char* s, int c);
 char* strncat(char* dst, const char* src, unsigned int size);

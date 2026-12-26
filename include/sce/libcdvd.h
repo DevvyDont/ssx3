@@ -3,20 +3,30 @@
 
 // Sony's SDK: the libcdvd functions the game calls.
 
+typedef struct sceCdRMode {
+    unsigned char trycount;
+    unsigned char spindlctrl;
+    unsigned char datapattern;
+    unsigned char pad;
+} sceCdRMode;
+
 #ifdef __cplusplus
 extern "C" {
 #endif
+int sceCdDiskReady(int mode);
+int sceCdGetToc(char* toc);
+int sceCdCallback(void (*func)(int));
 int sceCdGetDiskType(void);
 int sceCdGetError(void);
 int sceCdPowerOff(int* out);
-int sceCdRead(int, int, int, int*);
+int sceCdRead(unsigned int lsn, unsigned int sectors, void* buf, sceCdRMode* mode);
 int sceCdSync(int mode);
 int sceCdTrayReq(int request, int* out);
-void sceCdInit(int);
+int sceCdInit(int);
 void sceCdInitEeCB(int, void*, int);
-void sceCdMmode(int);
+int sceCdMmode(int);
 void sceCdPOffCallback(void (*fn)(int), int arg);
-void sceCdReadClock(int* clock);
+int sceCdReadClock(int* clock);
 #ifdef __cplusplus
 }
 #endif
