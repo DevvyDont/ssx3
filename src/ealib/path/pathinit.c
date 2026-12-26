@@ -13,7 +13,7 @@ void func_003D16C8(void);
 extern int PATHI_debugFlags_16D0[4] __asm__("PATHI_debugFlags");
 int PATHI_getDebugFlags(void);
 // From peak3project's fork (github.com/peak3project/ssx3).
-/* PATHI players: PATHI_players[4] (0x928 each), PATHI_selectedPlayer points at the one selected by PATHI_selectPlayer. Layout
+/* PATHI players: PATHI_players[4] (0x928 each), PATHI_selectedPlayer points at one (PATHI_selectPlayer). Layout
    from every use in this unit; field names are their offsets. */
 struct sPathVoice {                 /* 0x110, sPath.f58[] */
     char pad00;
@@ -82,7 +82,7 @@ struct sPath {                      /* 0x928 */
     unsigned int f10;
     struct sPathRamp f14[3];
     char pad2C[0x30 - 0x2C];
-    unsigned int pathId;            /* (name ours) the player's id, class and group bits: PATHI_selectPlayerById finds the
+    unsigned int pathId;            /* (name ours) the id, class and group bits: PATHI_selectPlayerById finds the
                                        player whose pathId equals an id, the others test it against a mask; the
                                        per-function views of PATHI_players below use the same two names */
     unsigned int *pathData;         /* (name ours) the loaded path data (32-bit words); nonzero = player in use */
@@ -111,7 +111,7 @@ extern struct sPath *PATHI_selectedPlayer;
 INCLUDE_ASM("ealib/path/pathinit", PATH_init);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-/* PATHI players: PATHI_players[4] (0x928 each), PATHI_selectedPlayer points at the one selected by PATHI_selectPlayer. Layout
+/* PATHI players: PATHI_players[4] (0x928 each), PATHI_selectedPlayer points at one (PATHI_selectPlayer). Layout
    from every use in this unit; field names are their offsets. */
 
 extern struct sPath PATHI_players[4];
@@ -291,7 +291,7 @@ INCLUDE_ASM("ealib/path/pathinit", func_003D25F0);
 INCLUDE_ASM("ealib/path/pathinit", PATH_closeVoice);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-/* PATHI players: PATHI_players[4] (0x928 each), PATHI_selectedPlayer points at the one selected by PATHI_selectPlayer. Layout
+/* PATHI players: PATHI_players[4] (0x928 each), PATHI_selectedPlayer points at one (PATHI_selectPlayer). Layout
    from every use in this unit; field names are their offsets. */
 
 

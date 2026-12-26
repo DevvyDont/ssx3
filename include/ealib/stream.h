@@ -6,7 +6,8 @@
 // caller-supplied block: the 0x180-byte STREAMHEADERtag ('STRM'), `requests` 0x124-byte requests, `filters` 0xC-byte
 // filters, `taps` 0x10-byte taps, then the 64-byte-aligned data area (STREAM_overhead = 0x180 + 0x124 r + 0xC f +
 // 0x10 t + 0x40). The handle callers hold is a TAPSTRUCTtag* (validatehandle checks tap->stream->id == 'STRM').
-// Users: the movie player (ealib/avplayer.h: video and audio STREAMs), SNDSTRM. Retail code: unit ealib/seg_2DCAE8,
+// Users: the movie player (ealib/avplayer.h: video and audio STREAMs), SNDSTRM. Retail code: unit
+// ealib/realfile/stream,
 // validatehandle .. STREAM_requeststate (0x3DFBD0..0x3E1700). EA source: realcore source/file/cmn/stream.cpp (On Tour).
 //
 // Names: SSX On Tour's DWARF has this module's static functions with their types - getfreerequest(STREAMHEADERtag*)
@@ -16,14 +17,14 @@
 // is stream.cpp's own REQUESTSTRUCTtag, not in the DWARF (only asyncfile's 0x30 REQUESTSTRUCTtag and streamplus.cpp's
 // 0x12C REQUESTSTRUCT are): its members follow REQUESTSTRUCT, which has the same layout up to 0x11C, and the API's
 // parameter names (STREAM_queuefile(handle, fname, offset, endchunkid)). Its C name here is STREAMREQUESTtag (ours):
-// hlafile.cpp's own, different 0x30 REQUESTSTRUCTtag (ealib/hlafile.h) shares the C unit ealib/seg_2DCAE8.
+// hlafile.cpp's own, different 0x30 REQUESTSTRUCTtag (ealib/hlafile.h) shares the C unit ealib/realfile/stream.
 //
 // C structs, flat. Evidence tags: [R] STREAM_create (stores every header field) and STREAM_overhead's sizes; [O] On
 // Tour's DWARF; [U] retail use.
 
 #include "layout.h"
 
-// C units (ealib/seg_2DCAE8.c) name these types without the struct keyword.
+// C units (ealib/realfile/stream.c) name these types without the struct keyword.
 #ifndef __cplusplus
 typedef struct MUTEX MUTEX;
 typedef struct STREAMCHUNKHDR STREAMCHUNKHDR;

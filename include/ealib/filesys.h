@@ -2,9 +2,11 @@
 #define EALIB_FILESYS_H
 
 // EA realcore's asynchronous file system (filesys.cpp): every read / open / close is a FILEOPERATION_def taken from a
-// pool (reserveop), queued by priority and run by iFILESYS_ExecCommand (views group D: C_D648 in ealib/seg_2DCAE8).
+// pool (reserveop), queued by priority and run by iFILESYS_ExecCommand (views group D: C_D648 in
+// ealib/realfile/filesys).
 // EA source: realcore/source/file/<platform>/filesys.cpp (On Tour: realcore 1.06.00, psp). Retail code: unit
-// ealib/seg_2DCAE8 (FILESYS_*, reserveop, iFILESYS_ExecCommand); the unit's own struct sFsCmd (0x30, gFileDevice's
+// ealib/realfile/filesys (FILESYS_*, reserveop, iFILESYS_ExecCommand); the unit's own struct sFsCmd (0x30,
+// gFileDevice's
 // command pool) is this record with offset names.
 // Tags: [O] SSX On Tour's DWARF (struct / union names, members, offsets, the paired functions reserveop() returning
 // FILEOPERATION_def*, iFILESYS_ExecCommand(FILEOPERATION_def* fop), FILESYS_read(int filehandle, int offset,
@@ -12,7 +14,7 @@
 
 #include "layout.h"
 
-// C units (ealib/seg_2DCAE8.c) name these types without the struct / union keyword.
+// C units (ealib/realfile/filesys.c) name these types without the struct / union keyword.
 #ifndef __cplusplus
 typedef union OP_def OP_def;
 typedef struct FILEOPERATION_def FILEOPERATION_def;

@@ -9,8 +9,8 @@ typedef struct SPCHKEY {
     unsigned char bankId;           /* 0x3 the bank's id (SPCHBANKHDR::bankId) */
 } SPCHKEY;
 
-/* A speech bank's fixed header (SPCHI_registerBank registers banks). entryCount halfword entry offsets follow it (entry i
-   lies entryOffsets[i] * 4 bytes from the bank), padded to 4 bytes, then usageCount usage bytes (SPCHI_resetBankUsage). */
+/* A speech bank's fixed header (SPCHI_registerBank). entryCount halfword entry offsets follow it (entry i
+   lies entryOffsets[i] * 4 bytes from the bank), padded to 4 bytes, then usageCount usage bytes. */
 typedef struct SPCHBANKHDR {
     unsigned short magic;           /* 0x00 3075 (0xC03): SPCHI_registerBank registers only such data */
     unsigned char pad02[6];
@@ -73,10 +73,10 @@ typedef union SPCHARGS {
     int words[20];
 } SPCHARGS;
 
-/* A speech channel's current line, SPCHI_channelLines [8] (SPCHI_resetChannelLines resets it: entry id 0xFFFF, count 0). */
+/* A speech channel's current line, SPCHI_channelLines [8] (reset: entry id 0xFFFF, count 0). */
 typedef struct SPCHCHANNEL {
     SPCHKEY line;                   /* 0x0 the line playing (entryId 0xFFFF: none) */
-    int repeatCount;                /* 0x4 how many times in a row it played (SPCHI_playList; SPCHI_canRepeatEntry limits it) */
+    int repeatCount;                /* 0x4 how many times in a row it played (SPCHI_canRepeatEntry) */
 } SPCHCHANNEL;
 
 /* A speech table row as SPCHI_readRow reads it. */
@@ -92,7 +92,7 @@ struct sTblEnt { unsigned short a; unsigned short b; };
 
 /* A phrase template (a bank entry's variant): +0x4 holds its kind (low 2 bits) and slot count (>> 2); the slot list
    (word offsets of the slots' conditions) starts at +0x8. */
-/* numVars / varOffset (names ours): [U] SPCHI_checkVariables clears numVars variable words that start varOffset words after
+/* numVars / varOffset (names ours): [U] SPCHI_checkVariables clears numVars words that start varOffset words after
    the slot list; SPCHI_findFittingCombination / SPCHI_chooseRows test numVars. */
 struct sLayer {
     char pad[4];
@@ -944,7 +944,7 @@ INCLUDE_ASM("ealib/spch/spchrule", SPCHI_sendPhraseLines);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern unsigned char **SPCHI_tableSlots_9830 __asm__("SPCHI_tableSlots");      /* shape table, SPCHI_tableSlotCount entries */
-/* regKey (SPCHI_getBankRegKey), tableSubId (the table's subId) and bankSubId (SPCHI_getBankSubId): names ours, from use */
+/* regKey (SPCHI_getBankRegKey), tableSubId (the table's subId) and bankSubId (SPCHI_getBankSubId): names ours */
 struct sFF90Msg { int id; int start; int len; SPCHKEY k; int regKey; int tableSubId; int bankSubId; };
 struct sFF90 {
     int (*play)(struct sFF90Msg *);                 /* SPCHI_sendPhraseLines (name ours: the play callback) */

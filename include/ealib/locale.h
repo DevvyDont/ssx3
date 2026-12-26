@@ -9,7 +9,8 @@
 // localefile, int stringid) keeps `const LOCALE_HEADER* header`, `const LOCALE_LANGUAGE* bank`, `const LOCALE_INDEX*
 // index`; LOCALE_getstate(const void* localefile, LOCALESTATE state) keeps `const LOCALE_HEADER* header` and `const
 // LOCALE_LANGUAGE* language`; getstringidbyindex(unsigned short key, const LOCALE_INDEX* index)). Retail code: units
-// ealib/seg_2DCAE8 (getstringidbyindex, LOCALE_getstr) and ealib/seg_2D7498 (LOCALE_getstate, LOCALE_setstate,
+// ealib/realstd/reallocale (getstringidbyindex, LOCALE_getstr) and ealib/realstd/reallocale (LOCALE_getstate,
+// LOCALE_setstate,
 // compare). Users: cLocaleFile (util/localefile.h).
 //
 // Retail reads every field byte by byte (little-endian), except LOCALE_getstate's / LOCALE_setstate's native

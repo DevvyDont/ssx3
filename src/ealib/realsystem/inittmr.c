@@ -308,7 +308,7 @@ INCLUDE_ASM("ealib/realsystem/inittmr", TIMER_getfrequency);
 /**
  * Returns the library tick rate in ticks per second.
  *
- * TIMERhz, as set by TIMER_init. THREAD_yieldticks and the millisecond timers in seg_2AEDC0 divide by it to
+ * TIMERhz, as set by TIMER_init. THREAD_yieldticks and the millisecond timers of the movie player divide by it to
  * convert ticks.
  *
  * @return ticks per second

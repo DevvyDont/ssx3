@@ -3,7 +3,7 @@
 
 // CMTBLKDecf: EA SND's MicroTalk block decoder (float output), used by the MicroTalk unpack filters
 // (ealib/sfilter.h: UNPACKMTPFSTATE.pDecoder; SFILTER_unpackmtfinit / mtlfinit / mtpfinit create one with
-// CMTBLKDecf_operator_new(3432) + CMTBLKDecf_CMTBLKDecf). Retail code: unit ealib/seg_2B4578, CMTBLKDecf_initmut ..
+// CMTBLKDecf_operator_new(3432) + CMTBLKDecf_CMTBLKDecf). Retail code: unit ealib/snd/mtdecf, CMTBLKDecf_initmut ..
 // CMTBLKDecf_SetCodecVersion. EA source: snd/source/library/extern/coda/cmn/mtdecf.cpp (On Tour).
 //
 // Name: EA's class CMTBLKDecf (On Tour's DWARF: class CMTBLKDecf, 0xD68, the same members; methods GetState returning
@@ -15,7 +15,7 @@
 
 #include "layout.h"
 
-// C units (ealib/seg_2B4578.c, ealib/seg_2DCAE8.c) name these types without the struct keyword (views group D).
+// C units (ealib/snd/mtdecf.c) name these types without the struct keyword (views group D).
 #ifndef __cplusplus
 typedef struct UTALKSTATE_CODA UTALKSTATE_CODA;
 typedef struct MTFSTATE MTFSTATE;
@@ -25,7 +25,7 @@ typedef struct CMTBLKDecf CMTBLKDecf;
 // UTALKSTATE_CODA: the MicroTalk codec state (views group D: B_D260). [O] On Tour struct UTALKSTATE_CODA (0xD44,
 // snd/source/library/extern/coda mtdecf.cpp), discardbits(UTALKSTATE_CODA* state, int count) and the decoder's other
 // static helpers take it; [R] CMTBLKDecf::mutstate is exactly 0xD44 bytes and GetState / SetState read and write
-// shiftreg (+0x4); [U] discardbits / the bit reader in ealib/seg_2B4578 use dataptr 0x0, shiftreg 0x4, bitcount 0x8.
+// shiftreg (+0x4); [U] discardbits / the bit reader in ealib/snd/mtdecf use dataptr 0x0, shiftreg 0x4, bitcount 0x8.
 struct UTALKSTATE_CODA {
     unsigned char* dataptr;         // 0x000 [O]; [U] the bit reader's source pointer
     unsigned int shiftreg;          // 0x004 [O]; [U] the bit reader's shift register (GetState / SetState)

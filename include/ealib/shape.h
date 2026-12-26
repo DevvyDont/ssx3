@@ -14,7 +14,7 @@
 
 #include "layout.h"
 
-// C units (ealib/seg_2B4578.c, ealib/seg_2DCAE8.c) name these types without the struct keyword (views group D).
+// C units name these types without the struct keyword (views group D).
 #ifndef __cplusplus
 typedef struct SHAPE SHAPE;
 typedef struct SHAPEIMAGE SHAPEIMAGE;
@@ -24,7 +24,7 @@ typedef struct SHAPEFILE SHAPEFILE;
 #endif
 
 // SHAPE: the 0x10-byte header of one shape (image) in a shape file (views group D: SH_3E40, SHAPE_3A50, Img_4010,
-// sTexHdr_27C8 in ealib/seg_2AEDC0). [O] On Tour struct SHAPE (0x10, realgraph shape/cmn) and the paired functions
+// sTexHdr_27C8 in realshape/creates). [O] On Tour struct SHAPE (0x10, realgraph shape/cmn) and the paired functions
 // SHAPE_getpixeloffset / SHAPE_getpixeladr(const SHAPE* shp, int x, int y, int mipmap) (shpgetoffset.cpp),
 // SHAPE_depth(const SHAPE*) (shpdepth.cpp), SHAPE_createat(SHAPE* shp, ...) (creates.cpp), SHAPE_locatez (returns
 // SHAPE*); [U] retail reads type (the low byte), width / height at 0x4 / 0x6, referenced (0x1000 = bit 12) and swizzled
@@ -54,7 +54,8 @@ struct SHAPE {
 // The other codes of the type byte, for images and for the blocks chained after them (names ours): [U] SHAPE_unpack
 // decodes 0x60, 0x61 and 0x62 with undxtpack formats 1, 3 and 5 (DXT1 / DXT3 / DXT5) into 32 bpp; SHAPE_cluttype gives
 // 0x20 for a 15- or 16-bit palette and 0x21 for a 32-bit one; SHAPE_longname returns the text of the 0x70 block;
-// SHAPE_createat (ealib/seg_2AEDC0) chains a 0x6F block for [O] its commentsize and a 0x69 block for its metalbinsize;
+// SHAPE_createat (ealib/realshape/creates) chains a 0x6F block for [O] its commentsize and a 0x69 block for its
+// metalbinsize;
 // SHAPE_size sizes a 0x7C block as a count at +4 and that many 8-byte entries (its meaning is unknown).
 enum eSHAPEType {
     kSHAPE_PAL4 = 1, kSHAPE_PAL8 = 2, kSHAPE_RGB15 = 3, kSHAPE_RGB24 = 4, kSHAPE_RGB32 = 5, kSHAPE_RGB16 = 6,
@@ -78,8 +79,8 @@ CHECK_SIZE(SHAPE, 0x10);
 // referenced shape keeps after the header. Same layout as SHAPE up to 0xF, but retail tests the word at 0xC whole
 // (masks 0x1000 / 0x2000, >> 28; SHAPE's bitfields compile to shift + mask instead), so the readers that do take this
 // type. [U] SHAPE_getpixeloffset (flags & 0x2000), SHAPE_getpixeladr (flags & 0x1000 / 0x2000, dataoffset),
-// SHAPE_size (flags & 0x1000, >> 28, >> 13), SHAPE_unpack (flags >> 28) in ealib/seg_2B4578; SHAPE_createat in
-// ealib/seg_2AEDC0 (flags & 0x1000, dataoffset); cFont_downloadTexture (render/font: flags & 0x1000, offset 0x10).
+// SHAPE_size (flags & 0x1000, >> 28, >> 13), SHAPE_unpack (flags >> 28) in ealib/realshape/shpsubs; SHAPE_createat in
+// ealib/realshape/creates (flags & 0x1000, dataoffset); cFont_downloadTexture (render/font: 0x1000, offset 0x10).
 struct SHAPEIMAGE {
     unsigned int type : 8;          // 0x0 bits 0..7: SHAPE::type
     int next : 24;                  // 0x0 bits 8..31: SHAPE::next
@@ -102,7 +103,7 @@ CHECK_OFFSET(SHAPEIMAGE, dataoffset, 0x10);
 CHECK_SIZE(SHAPEIMAGE, 0x14);
 
 // SHAPERGBA (0x4, name ours): one entry of a 32-bit shape palette (palette block type 0x21). [U] SHAPE_createat
-// (ealib/seg_2AEDC0) starts a new 32-bit palette as a grey ramp: entry i gets r = g = b = i, a = 0xFF.
+// (ealib/realshape/creates) starts a new 32-bit palette as a grey ramp: entry i gets r = g = b = i, a = 0xFF.
 struct SHAPERGBA {
     unsigned char r;                // 0x0 [U]
     unsigned char g;                // 0x1 [U]

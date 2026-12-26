@@ -259,7 +259,7 @@ void RCMP_CODEC__CODEC(struct RCMP_CODEC *codecObj, int dtorFlags) {
 #else
 void RCMP_CODEC_destroy(struct RCMP_CODEC *codecObj, int dtorFlags);
 /**
- * Destroys an RCMP::CODEC: on the host the class's own destructor runs (RCMP_CODEC_destroy in ealib/seg_2AEDC0),
+ * Destroys an RCMP::CODEC: on the host the class's own destructor runs (RCMP_CODEC_destroy in ealib/rcmp/rcmpbase),
  * then, when bit 0 of @p dtorFlags is set, the class's operator delete frees it through RCMP_rcmp_sys.FreeMemFunc.
  *
  * @param codecObj  the codec object
@@ -517,7 +517,7 @@ void RCMP_RCMP_SYSTEM__RCMP_SYSTEM(struct RCMP_RCMP_SYSTEM *rcmpSystem, int dtor
 void RCMP_RCMP_SYSTEM_destroy(struct RCMP_RCMP_SYSTEM *rcmpSystem, int dtorFlags);
 /**
  * Destroys an RCMP::RCMP_SYSTEM: on the host the class's own destructor runs (RCMP_RCMP_SYSTEM_destroy in
- * ealib/seg_2AEDC0), then, when bit 0 of @p dtorFlags is set, the global operator delete frees it.
+ * ealib/rcmp/rcmpbase), then, when bit 0 of @p dtorFlags is set, the global operator delete frees it.
  *
  * @param rcmpSystem  the RCMP_SYSTEM object
  * @param dtorFlags  destructor flags (bit 0: free the object)

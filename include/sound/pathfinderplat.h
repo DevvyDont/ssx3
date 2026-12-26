@@ -2,7 +2,7 @@
 #define SOUND_PATHFINDERPLAT_H
 
 // The PS2 glue of EA's "Pathfinder" interactive-music library (retail unit sound/pathfinderplat, pathxSND_getPlayer ..
-// pathxSND_stop): the library (in ealib/seg_2B4578, func_003D25F0 ..) opens up to 24 players and drives them through
+// pathxSND_stop): the library (in ealib/path/pathinit, func_003D25F0 ..) opens up to 24 players and drives them through
 // these functions by player index. A player is either a stream player (an EA SNDSTRM stream that queues sections of a
 // file) or a bank player (plays patches from loaded sound banks with SNDBANK_play).
 //   pathxSND_players[24]  the players (tPathPlayer*; 0 = unused). pathxSND_openPlayer claims a free entry (pathxSND_findFreePlayer) and

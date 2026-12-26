@@ -3,7 +3,7 @@
 
 // BANKVER5: the header of a loaded EA SND sound bank (version 5), as SNDbankadd receives it and the bank functions read
 // it. EA source: snd/source/library/cmn/sballoc.c (SSX On Tour: snd 9.06.03-psp; SNDBANKI_getppatch(BANKVER5* pb, int
-// patnum)). Retail code: unit ealib/seg_2B4578 (SNDBANKI_getppatch, SNDbankadd; SNDbankadd's view Hdr_6098 is this
+// patnum)). Retail code: unit ealib/snd/slinklst (SNDBANKI_getppatch, SNDbankadd; SNDbankadd's view Hdr_6098 is this
 // header).
 //
 // Names, member order and offsets: [O] On Tour struct BANKVER5 (0x814); [U] retail SNDBANKI_getppatch bounds patnum by

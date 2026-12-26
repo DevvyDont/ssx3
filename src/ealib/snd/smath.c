@@ -106,5 +106,3 @@ int SNDI_findprime(int rate, int duration) {
     }
 }
 #endif
-
-INCLUDE_ASM("ealib/snd/smath", func_003CFC30);

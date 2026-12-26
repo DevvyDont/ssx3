@@ -5,7 +5,8 @@
 // persona commands, the room / user / rank lists, the request queue, server pings and the event routines LobbyMan
 // installs. LobbyMan (online/lobbyman.h) owns one as mpLobbyApi: LobbyMan::createLobbyApi creates it with LobbyApi_create (0x550
 // bytes from lobbyman_alloc, zero-filled) and registers its handlers with LobbyApi_setEventRoutine. Retail code: unit
-// ealib/seg_2DCAE8, NetGameUtil_queryStatus .. LobbyApi_secondsToCalendar (the LobbyApi part of the unit). EA source: DirtySock lobbyapi.c
+// dirtysock/lobbyapi, NetGameUtil_queryStatus .. LobbyApi_secondsToCalendar (the LobbyApi part of the unit). EA
+// source: DirtySock lobbyapi.c
 // (retail's "lobbyapi" label); no On Tour / preview layout.
 //
 // Name: DirtySock's LobbyApiRefT, from the July 2003 preview's mangled LobbyMan callbacks (on*__8LobbyManP12LobbyApiMsgT
@@ -23,7 +24,7 @@
 struct Md5Ctx;
 struct sCipherState;
 
-// C units (ealib/seg_2DCAE8.c) name the type without the struct keyword (the CHECK lines below need it too).
+// C units (dirtysock/lobbyapi.c) name the type without the struct keyword (the CHECK lines below need it too).
 #ifndef __cplusplus
 typedef struct LobbyApiRefT LobbyApiRefT;
 #endif

@@ -4,6 +4,8 @@
 #include "ealib/pathlib.h"
 #include "libc.h"
 
+INCLUDE_ASM("ealib/path/pathplay", func_003CFC30);
+
 //100%
 INCLUDE_ASM("ealib/path/pathplay", PATHI_appendItem);
 #ifdef SKIP_ASM

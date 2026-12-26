@@ -1,7 +1,7 @@
 #ifndef EALIB_SND_H
 #define EALIB_SND_H
 
-// EA SND's shared structures (the sound library linked into unit ealib/seg_2B4578 and called from sound/*): play options,
+// EA SND's shared structures (the sound library in src/ealib/snd/, linked in and called from sound/*): play options,
 // sample attributes / format / description, the tag reader, the bank patch header, the per-channel record CHANPUB, the
 // system options (SNDSYS_getopts / setopts), the mixer config, the sound-heap records, the bank table entry, the global
 // state sndgs (SNDGLOBALSTATE) and the packet player's channels (sndpps). The file name is ours (the
@@ -11,7 +11,7 @@
 // layout differs from On Tour's (CHANPUB lacks pFxVolume, SNDSYSSET has one more word before stealequalpriorityvoices,
 // SNDSYSCAP keeps its render-mode count at 0x13, MIXCONFIG keeps chanovercallback last, SNDMEMREC has no debug id) the
 // members are placed by retail use ([R] allocation / copy sizes, [U] accesses) and named only where the position and
-// the use agree with On Tour's member. Views retired by this header: views2 group D (ealib/seg_2B4578).
+// the use agree with On Tour's member. Views retired by this header: views2 group D.
 //
 // C structs (the EA library units are C): C units name the types without the struct keyword.
 
@@ -587,7 +587,7 @@ CHECK_SIZE(SNDSYSVEC, 0x14);
 
 // SNDSYSOPTS, retail version (0xD4 [R]: SNDSYS_getopts copies 0xD4 bytes out of sndgs; On Tour 0xCC). [O]
 // SNDSYS_getopts(SNDSYSOPTS* psso) / SNDSYS_setopts(SNDSYSOPTS* psso) (ssysinit.c); [U] SNDSYS_setopts copies set
-// (0x20, 0xA0 bytes) and vec (0xC0, 0x14 bytes) into sndgs; the option setters in ealib/seg_2B4578 (func_003C52F8 ..
+// (0x20, 0xA0 bytes) and vec (0xC0, 0x14 bytes) into sndgs; the option setters in ealib/snd/ssysinit (func_003C52F8 ..
 // func_003C5FD0) and sound/soundsys get the block, change one member and set it again (they size the buffer 0xE0).
 struct SNDSYSOPTS {
     struct SNDSYSCAP cap;          // 0x00 [O]
@@ -670,7 +670,7 @@ CHECK_OFFSET(SNDIPACKETCALLBACK, u, 0x4);
 CHECK_SIZE(SNDIPACKETCALLBACK, 0x8);
 
 // SNDREQUESTSTATUS (0x10 [O] sstrstat.c: int SNDSTRM_requeststatus(int sndrequesthandle, SNDREQUESTSTATUS* psrs)):
-// a stream request's status. [R] retail SNDSTRM_requeststatus (ealib/seg_2B4578) clears and fills the four words in this
+// a stream request's status. [R] retail SNDSTRM_requeststatus (ealib/snd/sst) clears and fills the four words in this
 // order: the state (0 header not parsed, 1 queued, 2 playing, 3 finished), the position in ms, the time to the end in ms
 // and the submitted time in ms; [U] the song instance's position getters (sound/musicsys cSongInstance::GetPlayPosition
 // /
@@ -689,8 +689,8 @@ CHECK_OFFSET(SNDREQUESTSTATUS, timebuffered, 0xC);
 CHECK_SIZE(SNDREQUESTSTATUS, 0x10);
 
 // SNDSTREAMSTATUS (0xC [O] sststat.c: int SNDSTRM_status(int sndstreamhandle, SNDSTREAMSTATUS* psss)): a stream's
-// status. [R] retail SNDSTRM_status (ealib/seg_2B4578) fills the three words: the queued requests, the first one's
-// handle and the buffered time in ms; [U] the movie player's audio object (ealib/seg_2AEDC0) reads currentrequest.
+// status. [R] retail SNDSTRM_status (ealib/snd/sst) fills the three words: the queued requests, the first one's
+// handle and the buffered time in ms; [U] the movie player's audio object (ealib/rcmp/avplayer) reads currentrequest.
 struct SNDSTREAMSTATUS {
     int outstandingrequests;        // 0x0 [O]; [R]
     int currentrequest;             // 0x4 [O]; [R] the request handle at the head of the queue
@@ -823,7 +823,7 @@ CHECK_SIZE(SNDUSERDATAMSG, 0x20);
 // above) and it keeps retail-only blocks (the master volume byte, a variable-rate timer client list, three effect-bus
 // records, the speaker layout tables). [R] SNDSYS_getopts copies sso out (0xD4 bytes), SNDSYS_setopts copies set into
 // sso and keeps a 0xA0 copy in prevset (+0xD4); [U] the unit's views of sndgs (sA8E8 and the per-function G_* / S_*
-// views in ealib/seg_2B4578) and the splat symbols inside it (D_0050A908 = sso.set, D_0050A9A8 = sso.vec, D_0050AA5C =
+// views in ealib/snd/) and the splat symbols inside it (D_0050A908 = sso.set, D_0050A9A8 = sso.vec, D_0050AA5C =
 // installed, D_0050AA62 = cputypes, D_0050AAD0 = midirestore, D_0050AAD4 = streamrestore, D_0050AAD8 = chan,
 // D_0050AADC = banklist, D_0050AAE0 = the first bus record, D_0050AB1C = mm, D_0050AB20 = the speaker tables,
 // D_0050ABC8 = srcchancfg3d).

@@ -7,7 +7,8 @@
 // 336-byte status area and a 4-byte word with the IOP's read position in the sent data. The EE reads all three through
 // the uncached alias of their addresses ((address & 0x0FFFFFFF) | 0x20000000). Requests go to the IOP as 'gmlk'
 // commands (NetLib_resolveService / NetLib_callService): 'crea', 'dest', 'stat', 'recv', 'send', 'ctrl'. Retail code: unit
-// ealib/seg_2DCAE8 (NetGameLinkCreate .. NetGameLinkControl, NetGameLink_completeStatus). Owner: cDSockChannel::mGameLink
+// dirtysock/netgamelink (NetGameLinkCreate .. NetGameLinkControl, NetGameLink_completeStatus). Owner:
+// cDSockChannel::mGameLink
 // (online/dsockchannel.h).
 //
 // Name: DirtySock's NetGameLinkRefT ([O] On Tour's DWARF has the struct, opaque (size 0), and cDSockChannel's

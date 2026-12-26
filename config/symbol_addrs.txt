@@ -14988,14 +14988,16 @@ cBELibrary_missionInfo = 0x0043EE10; // size:0xC28
 // visualfx/crowdrender2d: one 0xD8-byte crowd anim def (count +4, names[16][5] +8, shapes[16] +0x58, handles[16] +0x98);
 // D_00445D3C / D_00445D40 / D_00445DD0 were its fields.
 cCrowdRender2D_mAnimTable = 0x00445D38; // size:0xD8
-// ealib/seg_2D7498: request table {z[8], a[8], b[8], n, r[16] of 0x60}; D_00450068 / D_0045006C were r[0].p / r[0].arr.
+// ealib/spch: request table {z[8], a[8], b[8], n, r[16] of 0x60}; D_00450068 / D_0045006C were r[0].p / r[0].arr.
 SPCHI_requestState = 0x0044FFF8; // size:0x664
-// ealib/seg_2D7498: 8 eight-byte {key, count} buckets (SPCHI_resetChannelLines resets them); D_00450664 was bucket 0's count.
+// ealib/spch/spchinit: 8 eight-byte {key, count} buckets (SPCHI_resetChannelLines resets them); D_00450664 was bucket
+// 0's count.
 SPCHI_channelLines = 0x00450660; // size:0x40
-// ealib/seg_2D7498: {f0, f4, f8; 0x30 eight-byte queue entries at +0xC; 8 0x5C-byte requests at +0x18C}; splat had cut
+// ealib/spch/spchrule: {f0, f4, f8; 0x30 eight-byte queue entries at +0xC; 8 0x5C-byte requests at +0x18C}; splat had
+// cut
 // D_0045070C / D_00450710 (queue) and D_00450890 / D_00450898 (request fields) off it (SPCHI_playList, 003D9830, 003DAE48).
 SPCHI_playListState = 0x00450700; // size:0x46C
-// ealib/seg_2D7498: 32-entry {val, key} history (SPCHI_random); D_00450B8A was entry 0's key.
+// ealib/spch/spchrandom: 32-entry {val, key} history (SPCHI_random); D_00450B8A was entry 0's key.
 SPCHI_randomHistory = 0x00450B88; // size:0x80
 // render/simpletube: vertex buffer of 0x30-byte {a, b, pos} (render__11cSimpleTube), sized to the next referenced symbol;
 // D_00501460 / D_005014A0 were vertex 0's and 1's pos.
@@ -15047,14 +15049,16 @@ D_67CAC = 0x00067CAC; // ignore:true
 // __floatdidf, __adddf3, __subdf3; g++ emits it for (unsigned long)float (flipDisplayBuffers__15cPS2GraphicsManii, Renderer_SetDisplayRegs).
 __fixunssfdi = 0x00411340; //type:func
 // EA library objects whose fields splat named separately (2026-10-24). Each is sized to the next referenced symbol.
-// ealib/seg_2B4578 path manager: 4 entries of 0x928 (PATHI_sortPlayers sorts them); D_00517640 / D_00517644 were entry 0's
+// ealib/path/pathserve path manager: 4 entries of 0x928 (PATHI_sortPlayers sorts them); D_00517640 / D_00517644 were
+// entry 0's
 // mask / hdr (+0x30 / +0x34) and D_005176EC its +0xDC.
 PATHI_players = 0x00517610; // size:0x24A0
-// ealib/seg_2DCAE8: D_00519C4C / D_00519C5C / D_00519C60 were words 3, 7 and 8 of this block (CDVD_wakeReader; CDVD_issueStepRead, CDVD_recoverRead).
+// ealib/realfile/cdvdfs: D_00519C4C / D_00519C5C / D_00519C60 were words 3, 7 and 8 of this block (CDVD_wakeReader;
+// CDVD_issueStepRead, CDVD_recoverRead).
 CDVD_state = 0x00519C40; // size:0x24
-// ealib/seg_2B4578: an 8-byte object; D_005157BC was its second word (SNDPKTPLAYI_flushcallbackdata).
+// ealib/snd/spktplay: an 8-byte object; D_005157BC was its second word (SNDPKTPLAYI_flushcallbackdata).
 sndpps = 0x005157B8; // size:0x8
-// ealib/seg_2B4578: the 0x10-byte head of a struct (count +5, handler +8, bytes +0xE / +0xF); D_00515B50 (+0x10) stays
+// ealib/snd/smixer: the 0x10-byte head of a struct (count +5, handler +8, bytes +0xE / +0xF); D_00515B50 (+0x10) stays
 // its own symbol because many functions name it.
 sndmix = 0x00515B40; // size:0x10
 // camera/race/racecontroller: int[2] (switchCamera_HardReset__22cChaseCameraControlleri /
@@ -15077,7 +15081,8 @@ cHUDRadar_textureTable = 0x004C8C58; // size:0xB0
 // reference is
 // D_004891B0 + 0x8, not a separate symbol (size from peak3's fork, 2026-11-10).
 D_004891B0 = 0x004891B0; // size:0x3CC
-// ealib/seg_2DCAE8 NetGameLink_completeStatus: +0x20 / +0x140 offsets added to a 0x20000000 (uncached) pointer in copy loops, not
+// dirtysock/netgamelink NetGameLink_completeStatus: +0x20 / +0x140 offsets added to a 0x20000000 (uncached) pointer in
+// copy loops, not
 // addresses (as in peak3's fork).
 D_20000020 = 0x20000020; // ignore:true
 D_20000140 = 0x20000140; // ignore:true

@@ -11,8 +11,8 @@ typedef struct SPCHKEY {
     unsigned char bankId;           /* 0x3 the bank's id (SPCHBANKHDR::bankId) */
 } SPCHKEY;
 
-/* A speech bank's fixed header (SPCHI_registerBank registers banks). entryCount halfword entry offsets follow it (entry i
-   lies entryOffsets[i] * 4 bytes from the bank), padded to 4 bytes, then usageCount usage bytes (SPCHI_resetBankUsage). */
+/* A speech bank's fixed header (SPCHI_registerBank). entryCount halfword entry offsets follow it (entry i
+   lies entryOffsets[i] * 4 bytes from the bank), padded to 4 bytes, then usageCount usage bytes. */
 typedef struct SPCHBANKHDR {
     unsigned short magic;           /* 0x00 3075 (0xC03): SPCHI_registerBank registers only such data */
     unsigned char pad02[6];

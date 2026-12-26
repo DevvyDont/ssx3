@@ -4,7 +4,7 @@
 // REAL core's thread and mutex records, PS2 versions: THREAD (threads.cpp: THREAD_createparam .. THREAD_waitexit) and
 // the record behind the opaque MUTEX handle (mutex2.cpp: MUTEX_create / _lock / _unlock / _destroy; MUTEX itself is in
 // ealib/stream.h). EA source: realcore/source/system/<platform>/threads.cpp and system/cmn/mutex2.cpp (SSX On Tour:
-// realcore 1.06.00, psp). Retail code: unit ealib/seg_2DCAE8.
+// realcore 1.06.00, psp). Retail code: unit ealib/realsystem/threads.
 //
 // On Tour keeps both handles opaque (THREAD {int reserved[2]}, MUTEX {int reserved[4]}) and works through platform
 // records: THREAD_createparam keeps `_PSPTHREAD* pspthread` (0x8: signature, thId), the MUTEX functions keep

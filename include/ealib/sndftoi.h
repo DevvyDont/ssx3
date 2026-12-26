@@ -1,7 +1,7 @@
-#ifndef EALIB_REALSHAPE_SHPSUBS_SHARED_H
-#define EALIB_REALSHAPE_SHPSUBS_SHARED_H
+#ifndef EALIB_SNDFTOI_H
+#define EALIB_SNDFTOI_H
 
-// Private types and helpers used by several of the files that were ealib/seg_2B4578.c.
+// EA SND: a float to an int, truncated or rounded (On Tour: SNDI_ftoifast, SNDI_ftoiround).
 
 #include "common.h"
 #include "eeasm.h"
@@ -43,4 +43,4 @@ static __inline__ int SNDI_ftoiround(float x) {
 #endif /* EE_INLINE_ASM */
 }
 
-#endif // EALIB_REALSHAPE_SHPSUBS_SHARED_H
+#endif // EALIB_SNDFTOI_H

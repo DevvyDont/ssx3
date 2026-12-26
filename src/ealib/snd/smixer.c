@@ -12,7 +12,7 @@
 #include "sce/eekernel.h"
 
 #ifdef SKIP_ASM
-#include "ealib/realshape/shpsubs_shared.h"
+#include "ealib/sndftoi.h"
 #endif
 
 

@@ -10,8 +10,8 @@ typedef struct SPCHKEY {
     unsigned char bankId;           /* 0x3 the bank's id (SPCHBANKHDR::bankId) */
 } SPCHKEY;
 
-/* A speech bank's fixed header (SPCHI_registerBank registers banks). entryCount halfword entry offsets follow it (entry i
-   lies entryOffsets[i] * 4 bytes from the bank), padded to 4 bytes, then usageCount usage bytes (SPCHI_resetBankUsage). */
+/* A speech bank's fixed header (SPCHI_registerBank). entryCount halfword entry offsets follow it (entry i
+   lies entryOffsets[i] * 4 bytes from the bank), padded to 4 bytes, then usageCount usage bytes. */
 typedef struct SPCHBANKHDR {
     unsigned short magic;           /* 0x00 3075 (0xC03): SPCHI_registerBank registers only such data */
     unsigned char pad02[6];
@@ -73,7 +73,7 @@ typedef union SPCHARGS {
     int words[20];
 } SPCHARGS;
 
-/* A queued speech request, one of 16 in the request state SPCHI_requestState (from +0x64). A request can chain continuation
+/* A queued speech request, one of 16 in SPCHI_requestState (from +0x64). A request can chain continuation
    records (next), which carry continuation != 0. */
 typedef struct SPCHREQUEST {
     unsigned int time;              /* 0x00 the tick it was queued */
@@ -95,10 +95,10 @@ typedef struct SPCHREQSTATE {
     SPCHREQUEST requests[16];       /* 0x064 */
 } SPCHREQSTATE;
 
-/* A speech channel's current line, SPCHI_channelLines [8] (SPCHI_resetChannelLines resets it: entry id 0xFFFF, count 0). */
+/* A speech channel's current line, SPCHI_channelLines [8] (reset: entry id 0xFFFF, count 0). */
 typedef struct SPCHCHANNEL {
     SPCHKEY line;                   /* 0x0 the line playing (entryId 0xFFFF: none) */
-    int repeatCount;                /* 0x4 how many times in a row it played (SPCHI_playList; SPCHI_canRepeatEntry limits it) */
+    int repeatCount;                /* 0x4 how many times in a row it played (SPCHI_canRepeatEntry) */
 } SPCHCHANNEL;
 
 #ifdef SKIP_ASM

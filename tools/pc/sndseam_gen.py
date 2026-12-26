@@ -6,7 +6,7 @@ pc/net/sndseam.cpp).
     python3 tools/pc/sndseam_gen.py --build OUT [--check] [--out ssx3/pc/net/sndseam_table.inc]
 
 OUT: a tools/pc/host_build.py --out directory (hc/obj holds the game units' objects, ssx3_host the executable). The
-sound subsystem is the src/sound units and EA's sound library (SND*, PATH*, SPCH* in ealib/seg_2B4578). Its seam is
+sound subsystem is the src/sound units and EA's sound library (SND*, PATH* in ealib/snd and ealib/path). Its seam is
 every function of it that code outside it calls: the game units' undefined references into it. For each one the table
 gives its index (its --wrap stub's, pc/net/sndseam_wrap.c) and the argument words the function reads (the largest
 positive %ebp offset of its -O0 code: what a call is compared on; a word it never reads cannot change what it does).
@@ -23,7 +23,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).absolute().parent))
 from paths import FORK  # noqa: E402  (tools/pc/paths.py)
-SND_LIB = "src_ealib_seg_2B4578.c.o"
+SND_LIB = ("src_ealib_snd_", "src_ealib_path_")          # the objects of EA's sound library
 SND_PREFIX = re.compile(r"^(SND|PATH|SPCH|pathx)")
 INNER = ["SNDBANK_play"]
 
@@ -40,11 +40,14 @@ def defined(path):
 def seam_names(objs: Path) -> list:
     """The sound subsystem's functions called from outside it (sorted)."""
     sound = sorted(objs.glob("src_sound_*.o"))
-    snd = {n for n in defined(objs / SND_LIB) if SND_PREFIX.match(n)}
+    lib = [o for o in objs.glob("*.o") if o.name.startswith(SND_LIB)]
+    if not lib:
+        sys.exit(f"sndseam_gen: no object of EA's sound library in {objs}")
+    snd = {n for o in lib for n in defined(o) if SND_PREFIX.match(n)}
     mine = set().union(*(defined(o) for o in sound)) | snd
     out = set()
     for o in sorted(objs.glob("*.o")):
-        if o.name.startswith("src_sound_") or o.name == SND_LIB:
+        if o.name.startswith(("src_sound_", *SND_LIB)):
             continue
         out |= {ln.split()[-1] for ln in nm(o, "-u")} & mine
     return sorted(out)

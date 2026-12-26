@@ -17,7 +17,8 @@ rom:0x51D1C reloc:MIPS_LO16 symbol:cBELibrary_profileLib
 rom:0x51D40 reloc:MIPS_LO16 symbol:cBELibrary_profileLib
 rom:0x51D64 reloc:MIPS_LO16 symbol:cBELibrary_profileLib
 rom:0x51D88 reloc:MIPS_LO16 symbol:cBELibrary_profileLib
-// ealib/seg_2DCAE8 iFILESYS_ExecCommand: `addiu $2, $20, %lo(gFileDevice)` (siblings at rom 0x2DF028, 0x2DF0A4 are paired).
+// ealib/realfile/filesys iFILESYS_ExecCommand: `addiu $2, $20, %lo(gFileDevice)` (siblings at rom 0x2DF028, 0x2DF0A4
+// are paired).
 rom:0x2DF24C reloc:MIPS_LO16 symbol:gFileDevice
 // main/sectionman update__11cSectionMan: `addiu $2/$4, $19, %lo(cSectionMan_mSectionMap)` (sibling at rom 0x12E9D4 is
 // paired).
@@ -387,13 +388,14 @@ rom:0x168C64 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_WipeoutMeter_kWipeoutRecoverF
 rom:0x277120 reloc:MIPS_HI16 symbol:D_005083C0
 rom:0x277170 reloc:MIPS_LO16 symbol:D_00508380
 rom:0x27718C reloc:MIPS_LO16 symbol:D_005083C0
-// ealib/seg_2DCAE8 CDVD_initFileSystem: the directory-scan loop's bound is the end of the 0x800-byte sector buffer at
+// ealib/realfile/cdvdfs CDVD_initFileSystem: the directory-scan loop's bound is the end of the 0x800-byte sector
+// buffer at
 // CDVD_sectorBuffer; the separate buffer CDVD_callbackThreadStack starts at the same address (its own lui/addiu at 0x2E5418 stay named).
 rom:0x2E52A4 reloc:MIPS_HI16 symbol:CDVD_sectorBuffer addend:0x800
 rom:0x2E52AC reloc:MIPS_LO16 symbol:CDVD_sectorBuffer addend:0x800
 
 // Unpaired %hi/%lo uses found by diffing near-miss candidates (same text, value-checked).
-// ealib/seg_2B4578 SNDMIXI_buildFxGraph (tools/gen/reloc_from_diff.py)
+// ealib/snd/smixfx SNDMIXI_buildFxGraph (tools/gen/reloc_from_diff.py)
 rom:0x2CD1DC reloc:MIPS_LO16 symbol:D_00515D44
 rom:0x2CD230 reloc:MIPS_LO16 symbol:D_00515D44
 rom:0x2CD274 reloc:MIPS_LO16 symbol:D_00515D44
@@ -590,18 +592,18 @@ rom:0x271E8 reloc:MIPS_LO16 symbol:cRiderHandler_cScriptObject_vtbl
 rom:0x271EC reloc:MIPS_LO16 symbol:cRiderHandler_cRider_vtbl
 rom:0x27250 reloc:MIPS_LO16 symbol:cRiderHandler_cRider_vtbl
 
-// ealib/seg_2DCAE8 reserveop: the command manager's mutex is gFileDevice+0x14, built with its own lui (as our C
+// ealib/realfile/filesys reserveop: the command manager's mutex is gFileDevice+0x14, built with its own lui (as our C
 // does for &gFileDevice.f14); splat named those halves D_00519AC4 (a symbol other functions address directly).
 rom:0x2DF67C reloc:MIPS_HI16 symbol:gFileDevice addend:0x14
 rom:0x2DF680 reloc:MIPS_LO16 symbol:gFileDevice addend:0x14
 rom:0x2DF750 reloc:MIPS_LO16 symbol:gFileDevice addend:0x14
 
 // Unpaired %hi/%lo uses found by diffing near-miss candidates (same text, value-checked).
-// ealib/seg_2DCAE8 LobbyApi_update (tools/gen/reloc_from_diff.py)
+// dirtysock/lobbyapi LobbyApi_update (tools/gen/reloc_from_diff.py)
 rom:0x2EB60C reloc:MIPS_HI16 symbol:D_004A49F0
 rom:0x2EB668 reloc:MIPS_HI16 symbol:D_004A49F0
 
-// ealib/seg_2B4578: D_0050B980 is SNDDRV_state+0xC80, an inner address of the driver state (our C builds it as
+// ealib/snd/snddrv: D_0050B980 is SNDDRV_state+0xC80, an inner address of the driver state (our C builds it as
 // &SNDDRV_state + 0xC80; SNDDRV_callIopRpc has its own lui for it). Splat named it from these two functions' uses only.
 rom:0x2C1B50 reloc:MIPS_HI16 symbol:SNDDRV_state addend:0xC80
 rom:0x2C1B68 reloc:MIPS_LO16 symbol:SNDDRV_state addend:0xC80
@@ -641,13 +643,13 @@ rom:0x5700C reloc:MIPS_HI16 symbol:cBELibrary_profileLib addend:0xBC3
 rom:0x57014 reloc:MIPS_LO16 symbol:cBELibrary_profileLib addend:0xBC3
 rom:0x57038 reloc:MIPS_HI16 symbol:cBELibrary_profileLib addend:0xBC2
 rom:0x57040 reloc:MIPS_LO16 symbol:cBELibrary_profileLib addend:0xBC2
-// ealib/seg_2B4578 SNDDRV_startNextTransfer: D_0050B9C8 is SNDDRV_state+0xCC8 (the transfer queue fCC8; its only use).
+// ealib/snd/snddrv SNDDRV_startNextTransfer: D_0050B9C8 is SNDDRV_state+0xCC8 (the transfer queue fCC8; its only use).
 rom:0x2C5454 reloc:MIPS_HI16 symbol:SNDDRV_state addend:0xCC8
 rom:0x2C5458 reloc:MIPS_LO16 symbol:SNDDRV_state addend:0xCC8
 // visualfx/renderstateman cRenderStateMan_update: D_004FA3A8 is cRenderStateMan_m_state+0x38 (slot 0's second vec4).
 rom:0x1EEA38 reloc:MIPS_HI16 symbol:cRenderStateMan_m_state addend:0x38
 rom:0x1EEA40 reloc:MIPS_LO16 symbol:cRenderStateMan_m_state addend:0x38
-// ealib/seg_2B4578 readsamples: D_0044EBF0 is D_0044EBE8+0x8 (the .val field of the 12-byte table; its only use).
+// ealib/snd/mtdecf readsamples: D_0044EBF0 is D_0044EBE8+0x8 (the .val field of the 12-byte table; its only use).
 rom:0x2CE354 reloc:MIPS_HI16 symbol:D_0044EBE8 addend:0x8
 rom:0x2CE358 reloc:MIPS_LO16 symbol:D_0044EBE8 addend:0x8
 
@@ -656,7 +658,7 @@ rom:0x2CE358 reloc:MIPS_LO16 symbol:D_0044EBE8 addend:0x8
 rom:0x5FF70 reloc:MIPS_LO16 symbol:t4vect_ZAxis
 rom:0x5FFB0 reloc:MIPS_LO16 symbol:t4vect_ZAxis
 rom:0x60000 reloc:MIPS_LO16 symbol:t4vect_ZAxis
-// ealib/seg_2B4578 MIX_create (MIX_create): the mixer's a2[]/b1[]/b2[] arrays are sndmix+0xA8/+0xB0/+0xD0; splat
+// ealib/snd/smixer MIX_create (MIX_create): the mixer's a2[]/b1[]/b2[] arrays are sndmix+0xA8/+0xB0/+0xD0; splat
 // named them as inner labels (only this function uses them). sndmix stays sized 0x10 (D_00515B50/54 are named).
 rom:0x2C8D98 reloc:MIPS_HI16 symbol:sndmix addend:0xB0
 rom:0x2C8DA0 reloc:MIPS_HI16 symbol:sndmix addend:0xA8

@@ -5,7 +5,8 @@
 // PS2_SONY_CODEC_INTERNAL: RCMP's PS2 MPEG codec (an RCMP::CODEC over Sony's libmpeg: sceMpegInit / sceMpegCreate /
 // sceMpegGetPicture, with an mpeg2decode header parser), and its decoded frames. Created by RCMP_createSonyCodec (0x80 bytes
 // from the RCMP allocator, empty tag) and offered to the DECODER by the movie player's get-data function (RCMP_AV_PLAYER::getVideoChunk
-// -> RCMP::DECODER::ChooseCodec). Retail code: unit ealib/seg_2AEDC0, PS2_SONY_FRAME_PS2_SONY_FRAME .. RCMP_createSonyCodec (0x3B07F8..0x3B11E8).
+// -> RCMP::DECODER::ChooseCodec). Retail code: unit ealib/rcmp/ps2sonycodec, PS2_SONY_FRAME_PS2_SONY_FRAME ..
+// RCMP_createSonyCodec (0x3B07F8..0x3B11E8).
 // EA source: not named for PS2 (On Tour's PSP twin is rcmp/dev/source/decoder/psp/rcmp_psp_sony_codec.cpp:
 // PspSonyCodec / PspSonyFrame).
 //

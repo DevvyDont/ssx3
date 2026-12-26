@@ -6,7 +6,7 @@
 // calls), RCMP::CHUNK (one block of compressed input), RCMP::CODEC_IDATA (how a codec gets its input), RCMP::STREAMER
 // (the opaque streamer handle), RCMP::CODEC (abstract codec base), RCMP::FRAME (a decoded picture) and RCMP::DECODER
 // (owns the chosen codec and forwards to it). EA source: rcmp/dev/source/decoder/cmn/rcmpbase.cpp (SSX On Tour's DWARF
-// names this file for RCMP_SYSTEM, CHUNK, CODEC_IDATA, DECODER and FRAME). Retail code: unit ealib/seg_2AEDC0
+// names this file for RCMP_SYSTEM, CHUNK, CODEC_IDATA, DECODER and FRAME). Retail code: unit ealib/rcmp/rcmpbase
 // (RCMP_RCMP_SYSTEM_RCMP_SYSTEM__FPv .. RCMP_CODEC_IDATA::RCMP_CODEC_IDATA, 0x3B0410..0x3B0758).
 //
 // Names: retail keeps the type_info names Q24RCMP11RCMP_SYSTEM, Q24RCMP7DECODER and Q24RCMP5CODEC and the linkonce

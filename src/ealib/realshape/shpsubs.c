@@ -276,7 +276,8 @@ int SHAPE_size(SHAPEIMAGE* shp) {
 INCLUDE_ASM("ealib/realshape/shpsubs", SHAPE_count);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-// PORT: hand-written shape-table accessor returning the entry count at +8 (starts 4 mod 8 where every gcc function in seg_2B4578 is .align 3, unfilled jr delay slot, and it sits in the hand-written run with SHAPE_pointer and SHAPE_name, which landed as PORT asm); a port replaces it with `int SHAPE_count(void *s) { return *(int *)((char *)s + 8); }`.
+// PORT: hand-written, as SHAPE_pointer and SHAPE_name: it starts 4 mod 8, where gcc aligns every function to 8, and
+// leaves the jr's delay slot empty. A port replaces it with `return *(int *)((char *)s + 8);`.
 #if EE_INLINE_ASM
 __asm__(
     ".set push\n.set noreorder\n.set noat\n"

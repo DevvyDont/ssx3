@@ -2,8 +2,8 @@
 #define EALIB_SMIDI_H
 
 // EA SND's MIDI sequence player (smidi.c / smidaz.c): 16 song instances, each with 16 MIDI channels, and the 24
-// voices (partials) they play (views group D: B_93C8, R_93C8, E_93C8 in ealib/seg_2B4578).
-// EA source: snd/source/library/cmn/smidi.c (On Tour: snd 9.06.03-psp). Retail code: unit ealib/seg_2B4578
+// voices (partials) they play (views group D: B_93C8, R_93C8, E_93C8 in ealib/snd/smidi).
+// EA source: snd/source/library/cmn/smidi.c (On Tour: snd 9.06.03-psp). Retail code: unit ealib/snd/smidi
 // (SNDI_midi*, SNDMIDI_*), global sndms (retail 0x0050A120; also addressed as D_0050A820 = sndms.smp).
 // Tags: [O] SSX On Tour's DWARF (struct names, members, offsets, the paired functions); [R] retail symbols / code;
 // [U] retail use. Bit fields are allocated from bit 0 (little-endian g++/gcc); On Tour's DWARF bit offsets give the
@@ -11,7 +11,7 @@
 
 #include "layout.h"
 
-// C units (ealib/seg_2B4578.c) name these types without the struct keyword.
+// C units (ealib/snd/smidi.c) name these types without the struct keyword.
 #ifndef __cplusplus
 typedef struct SNDMIDICHAN SNDMIDICHAN;
 typedef struct SNDSEQINSTANCE SNDSEQINSTANCE;

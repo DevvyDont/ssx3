@@ -4,11 +4,11 @@
 // REQUESTSTRUCTtag (hlafile.cpp's): one request of REAL core's asynchronous file loader (ASYNCFILE_load / loadat /
 // setcallback / cancel / release and the size / load callbacks). EA source: realcore/source/file/cmn/hlafile.cpp (SSX
 // On Tour: realcore 1.06.00; loadfilesizecallback(void* userdata) keeps a local `REQUESTSTRUCTtag* req`, and its DWARF
-// has this 0x30 struct). Retail code: unit ealib/seg_2DCAE8 (ASYNCFILE_*, finishrequest, releaserequest,
+// has this 0x30 struct). Retail code: unit ealib/realfile/hlafile (ASYNCFILE_*, finishrequest, releaserequest,
 // locaterequest, the FILESYS callbacks).
 //
 // NAME CLASH: stream.cpp has its own 0x124 REQUESTSTRUCTtag, and both modules sit in the same C unit
-// (ealib/seg_2DCAE8.c), so ealib/stream.h gives that one the C name STREAMREQUESTtag; the name here is EA's.
+// (ealib/realfile/hlafile.c), so ealib/stream.h gives that one the C name STREAMREQUESTtag; the name here is EA's.
 //
 // Names, member order and offsets: [O] On Tour struct REQUESTSTRUCTtag (0x30) and REQUESTQUEUE (0x8, queueadd(
 // REQUESTQUEUE* queue, REQUESTSTRUCTtag* req)); [U] retail use as noted.

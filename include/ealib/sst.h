@@ -2,8 +2,8 @@
 #define EALIB_SST_H
 
 // EA SND's stream requests (sst.c): a stream channel keeps a list of queued requests, each one a sound to stream
-// (views group D: Q_6B10 in ealib/seg_2B4578).
-// EA source: snd/source/library/cmn/sst.c (On Tour: snd 9.06.03-psp). Retail code: unit ealib/seg_2B4578 (SNDSTRMI_*).
+// (views group D: Q_6B10 in ealib/snd/sst).
+// EA source: snd/source/library/cmn/sst.c (On Tour: snd 9.06.03-psp). Retail code: unit ealib/snd/mtdecf (SNDSTRMI_*).
 // The channel itself: SNDSTREAMCHANNEL below (retail 0x138; On Tour 0x214, which adds pFxVolume before filter[] and
 // sourceChannelState[6] at the end).
 // Tags: [O] SSX On Tour's DWARF (names, members, offsets, volatile qualifiers, the paired functions); [U] retail use.
@@ -12,7 +12,7 @@
 #include "ealib/snd.h"
 #include "ealib/sfilter.h"
 
-// C units (ealib/seg_2B4578.c) name these types without the struct keyword.
+// C units (ealib/snd/sst.c) name these types without the struct keyword.
 #ifndef __cplusplus
 typedef struct SNDLINKNODE SNDLINKNODE;
 typedef struct SNDSTREAMREQUEST SNDSTREAMREQUEST;
@@ -32,7 +32,7 @@ CHECK_SIZE(SNDLINKNODE, 0x8);
 
 // [O] struct SNDLINKLIST {SNDLINKNODE* phead; SNDLINKNODE* ptail; int items;} (0xC) and the list functions
 // SNDLINKI_push(SNDLINKLIST* plist, SNDLINKNODE* pnode) / pushtail / pop / remove / init; [U] the retail SNDLINKI_*
-// functions (unit ealib/seg_2B4578) read and write phead 0x0, ptail 0x4 and the count 0x8.
+// functions (unit ealib/snd/slinklst) read and write phead 0x0, ptail 0x4 and the count 0x8.
 struct SNDLINKLIST {
     struct SNDLINKNODE* phead;      // 0x0 [O]; [U] push / pop / remove
     struct SNDLINKNODE* ptail;      // 0x4 [O]; [U] pushtail / remove

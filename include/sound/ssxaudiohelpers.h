@@ -16,7 +16,8 @@
 #include "sound/audiointerface.h"
 #include "sound/ssxaudio.h"
 
-// ealib's archive files (ealib/seg_2DCAE8.c). They open and close at once; the handle is 0 when there is no such file.
+// ealib's archive files (ealib/realfile/syncfile.c). They open and close at once; the handle is 0 when there is no
+// such file.
 extern "C" int FILESYS_addbigsync(const char* name, int allocFlags, int priority, int* handle);
 extern "C" int FILESYS_delbigsync(int handle, int priority);
 

@@ -3,7 +3,8 @@
 
 // RCMP_AV_PLAYER (name ours; the PS2 counterpart of On Tour's PspAvPlayer): EA's AV movie player that cMoviePlayer
 // drives (cMoviePlayer::m_pPlayer). It owns the video / audio STREAMs, the audio object, the RCMP DECODER and the
-// millisecond timer. Retail code: unit ealib/seg_2AEDC0 (constructors RCMP_AV_PLAYER_AV_PLAYER / RCMP_AV_PLAYER::AV_PLAYER1 / RCMP_AV_PLAYER::AV_PLAYER2 /
+// millisecond timer. Retail code: unit ealib/rcmp/avplayer (constructors RCMP_AV_PLAYER_AV_PLAYER /
+// RCMP_AV_PLAYER::AV_PLAYER1 / RCMP_AV_PLAYER::AV_PLAYER2 /
 // RCMP_AV_PLAYER::AV_PLAYER3 -> RCMP_AV_PLAYER::Init, destructor RCMP_AV_PLAYER__AV_PLAYER, start RCMP_AV_PLAYER::GetFirstFrame, decode RCMP_AV_PLAYER::GetFrame, due check
 // RCMP_AV_PLAYER::IsTimeForDecode). The library's strings say AV ("AV_VideoStreamBuffer"; RCMP_AV_MS_TIMER, RCMP_AV_SUBTITLE_ARRAY),
 // hence the name.

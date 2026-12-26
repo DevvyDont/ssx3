@@ -4,7 +4,7 @@
 // EA SND's software mixer filter graph (C): every filter is a node whose state struct starts with an SFILTERNODE
 // (process function, restore function, graph links, priority); the mixer pulls frames through the graph by calling
 // filterfn(state, frames, src, dst, requester). Each filter kind has its own state struct after that common header.
-// Retail code: unit ealib/seg_2B4578 (SFILTER_add .. SFILTER_modifyECHO, stretch.c's helpers, the unpackers). EA
+// Retail code: unit ealib/snd/sfilter (SFILTER_add .. SFILTER_modifyECHO, stretch.c's helpers, the unpackers). EA
 // source: snd/source/library/mix/*.c (SSX On Tour's DWARF: sfhpffir8.c, sflpffir8.c, sfbpffir8.c, sfsplit.c, sfsrc.c,
 // supmutpf.c, stretch.c).
 //
@@ -24,7 +24,7 @@
 
 struct P;
 
-// C units (ealib/seg_2B4578.c, ealib/seg_2DCAE8.c) name these types without the struct keyword (views group D).
+// C units (ealib/snd/sfilter.c) name these types without the struct keyword (views group D).
 // CMTBLKDecf's typedef is in ealib/mtdecf.h (pDecoder spells `struct CMTBLKDecf`), so both headers can be included.
 #ifndef __cplusplus
 typedef struct SFILTERNODE SFILTERNODE;
@@ -619,7 +619,7 @@ CHECK_SIZE(SNDFILTERDEF, 0x18);
 
 // SNDMIXVOICE, retail PS2 version (0x60 [R]: MIX_create allocates n * 0x60, the voice table at sndmix + 0x1DC is
 // indexed with a 0x60 stride; On Tour 0x5C): one software-mixer voice. [O] MIX_sethighpass's local `SNDMIXVOICE*
-// psmv` and the member names; retail's views of it in ealib/seg_2B4578: Ent_8468, Ent_85D0, E_8560, E_8598, Ent_8158,
+// psmv` and the member names; retail's views of it in ealib/snd/smixer: Ent_8468, Ent_85D0, E_8560, E_8598, Ent_8158,
 // E_8B80. Retail has one wet bus, kept inline as floats (On Tour: float* to per-bus arrays), and its 0x50..0x5B differ
 // from On Tour's prss / plps (a clipping-filter node at 0x54, MIX_setClipFilter).
 struct SNDMIXVOICE {

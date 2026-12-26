@@ -4,7 +4,8 @@
 // REAL core's debug print router (printstr.cpp): PRINT_vstring(channel, format, args) formats once and hands the text
 // to every enabled output device of an enabled channel; PRINT_setchannelstate / PRINT_setdevicestate switch them,
 // PRINT_init fills both tables once (PRINTinitialized). EA source: realcore/source/system/cmn/printstr.cpp (SSX On Tour:
-// realcore 1.06.00). Retail code: unit ealib/seg_2DCAE8 (PRINT_init, PRINT_setchannelstate, PRINT_setdevicestate,
+// realcore 1.06.00). Retail code: unit ealib/realsystem/printstr (PRINT_init, PRINT_setchannelstate,
+// PRINT_setdevicestate,
 // PRINT_vstring and the PRINT_string wrappers).
 //
 // Names, members and table sizes: [O] On Tour's DWARF: struct PRINTCHANNELINFO (0x8) and PRINTDEVICEINFO (0xC), the

@@ -97,7 +97,7 @@ extern "C" void PcPackMusicSndUpdate(struct cSSXAudio* audio);
 extern "C" void PcTracksMusicTick(struct cSSXAudio* audio, int pack);  // pc/tracks/music.cpp (round MI5)
 extern "C" void SNDSYS_entercritical(void);
 extern "C" void SNDSYS_leavecritical(void);
-extern "C" unsigned char PATHI_players[];        // the Pathfinder players (4 x 0x928: src/ealib/seg_2B4578.c)
+extern "C" unsigned char PATHI_players[];        // the Pathfinder players (4 x 0x928: src/ealib/snd/sserver.c)
 extern "C" int PcRaceTick(void);                 // pc/net/race.cpp
 extern "C" unsigned int BXrandom[6];             // bx/bxrandom.cpp: the presentation's generator (read only)
 extern "C" cSSXAudio* cAudioInterface_bxAudio() __asm__("bxAudio__15cAudioInterface");

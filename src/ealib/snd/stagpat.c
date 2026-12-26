@@ -5,7 +5,7 @@
 #include "ealib/ealib.h"
 
 #ifdef SKIP_ASM
-#include "ealib/realshape/shpsubs_shared.h"
+#include "ealib/sndftoi.h"
 #endif
 
 #ifdef SKIP_ASM

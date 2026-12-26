@@ -1293,7 +1293,7 @@ INCLUDE_ASM("ealib/snd/dtsenc", DTSENC_windowBlock4Tap);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // NOTE: retail pads this function's object with two nops up to the next 16-byte boundary; that padding is a pad
-// segment in the yaml (seg_2B4578 split), not code, so nothing here emits it.
+// segment in the yaml, not code, so nothing here emits it.
 typedef struct { float lanes[4]; } __attribute__((aligned(16))) V4_F4C0;
 
 /**
@@ -1514,7 +1514,7 @@ INCLUDE_ASM("ealib/snd/dtsenc", DTSENC_windowBlock8Tap);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // NOTE: retail pads this function's object with two nops up to the next 16-byte boundary; that padding is a pad
-// segment in the yaml (seg_2B4578 split), not code, so nothing here emits it.
+// segment in the yaml, not code, so nothing here emits it.
 typedef struct { float lanes[4]; } __attribute__((aligned(16))) V4_F6B0;
 
 /**
@@ -1772,7 +1772,7 @@ INCLUDE_ASM("ealib/snd/dtsenc", DTSENC_transformStage2);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // NOTE: retail pads this function's object with nops up to the next 16-byte boundary; that padding comes from the build
-// (a file-boundary .align 4 after the body, or a pad segment in the seg_2B4578 split), not from code: nothing here emits it.
+// (a file-boundary .align 4 after the body, or a pad segment in the yaml), not from code: nothing here emits it.
 /* Types and VU0 helpers shared by the DTSENC_transformStage2 .. DTSENC_transformStage10 family (EA audio engine transform
    routines). Kept in one unguarded block so that no function's block depends on another's (types and unused
    static inline helpers emit no code when the functions are built from asm). */

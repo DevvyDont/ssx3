@@ -7,7 +7,7 @@ compilers that are already there.
 - **`eegcc-2.95.3-V1.36`:** SN Systems' ee-gcc 2.95.3 (SN BUILD v1.36), Windows programs that run under Wine (wibo
   on macOS). It builds the game and EA's libraries.
 - **`eegcc-2.95.3-114`:** an older SN Systems build of ee-gcc 2.95.3 (decomp.me's label: 114), Windows programs. It
-  builds one EA library unit, `ealib/seg_2D7498`.
+  builds one EA library, `ealib/spch/`.
 - **`ee-gcc2.9-991111-01`:** Sony's ee-gcc 2.9-ee-991111-01, Linux i386 programs. It builds the Sony SDK and runtime
   library units.
 

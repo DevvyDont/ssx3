@@ -164,7 +164,7 @@ struct IopReply {
 
 /**
  * SNDDRV_state, the fields plat/audio uses (a plain C struct, so the retail layout holds on the host; the offsets are
- * the game units' views of it, src/ealib/seg_2B4578.c).
+ * the game units' views of it, src/ealib/snd/snddrv.c).
  */
 struct SndDrvState {
     char rpcSend[0x800];            // 0x000 the RPC send buffer (SNDDRV_callIopRpc)

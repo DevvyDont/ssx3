@@ -174,7 +174,7 @@ extern "C" char pathxSND_players[], pathxSND_banks[];
 extern "C" int SPCHI_initMagic, SPCHI_randomHistoryPos;
 // The file layer's state (ealib: the async file requests, the STREAM and HLA request counters, the CDVD driver with its
 // callback thread's stack): the loader and CDVD threads drive it.
-extern "C" char gFileDevice[], hashcollision[];   // gFileDevice: the file device's control block (seg_2DCAE8.c)
+extern "C" char gFileDevice[], hashcollision[];   // gFileDevice: the file device's control block (ealib/realfile/filesys.c)
 
 namespace {
 

@@ -2,7 +2,7 @@
 #define EALIB_EAXADECF_H
 
 // EA SND's EA-XA block decoder (float output): the records its methods pass around (views group D).
-// EA source: snd/source/library/extern/coda/cmn/eaxadecf.cpp (On Tour). Retail code: unit ealib/seg_2B4578
+// EA source: snd/source/library/extern/coda/cmn/eaxadecf.cpp (On Tour). Retail code: unit ealib/snd/eaxadecf
 // (CEAXABLKDecf_* and the static process_raw_block).
 // The decoder class CEAXABLKDecf (0xA8) is laid out below with its EAXAVARSF block state; its predictor history is
 // xap.sample1 / sample2 (+0x98 / +0x9C, [R] CEAXABLKDecf_GetState).
@@ -10,7 +10,7 @@
 
 #include "layout.h"
 
-// C units (ealib/seg_2B4578.c, ealib/seg_2DCAE8.c) name these types without the struct keyword (views group D).
+// C units (ealib/snd/eaxadecf.c) name these types without the struct keyword (views group D).
 #ifndef __cplusplus
 typedef struct XAFSTATE XAFSTATE;
 typedef struct MXAPACKETF MXAPACKETF;
@@ -77,7 +77,7 @@ CHECK_SIZE(EAXAVARSF, 0x90);
 // xav, MXAPACKETF xap; no vtable) and CEAXABLKDecf::CEAXABLKDecf(CEAXABLKDecf* const this); [R] every EA-XA unpack init
 // (SFILTER_unpackxafinit / unpackxalfinit / unpackxapfinit) allocates 168 = 0xA8 bytes for it and runs the
 // constructor, which clears xav.residual / numsamples / sampledatasize and xap.sample1 / sample2.
-// Methods (unit ealib/seg_2B4578): CEAXABLKDecf_CEAXABLKDecf, _Feed, _Decode, _GetState, _SetState.
+// Methods (unit ealib/snd/eaxadecf): CEAXABLKDecf_CEAXABLKDecf, _Feed, _Decode, _GetState, _SetState.
 struct CEAXABLKDecf {
     void* decodexa;                 // 0x00 [O] (a decode-function pointer: `void (*decodexa)()`); no retail access seen
     struct EAXAVARSF xav;           // 0x04 [O]; [R] ctor; [U] Feed / Decode

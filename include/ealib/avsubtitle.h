@@ -3,7 +3,7 @@
 
 // RCMP::AV_SUBTITLE (one subtitle of a movie: position, size, string id, start frame, justification, shape and colour)
 // and RCMP::AV_SUBTITLE_ARRAY (a counted array of them, searched by frame). EA source:
-// rcmp/dev/source/av/cmn/avsubtitle.cpp (SSX On Tour's DWARF). Retail code: unit ealib/seg_2AEDC0,
+// rcmp/dev/source/av/cmn/avsubtitle.cpp (SSX On Tour's DWARF). Retail code: unit ealib/rcmp/avsubtitle,
 // RCMP_AV_SUBTITLE_ARRAY::AV_SUBTITLE_ARRAY .. RCMP_AV_SUBTITLE::SetB (0x3AF000..0x3B0408), plus the subtitle-file
 // parser func_003AF7F0 and its helpers (keywords "FRAME", "STRINGID", "WIDTH", "HEIGHT", "JUSTIFY_X", "JUSTIFY_Y",
 // "SHAPE").
