@@ -1952,6 +1952,37 @@ static inline void Mat4TranslateLocalSetReorderVolatile(t4Matrix* m, const t4vec
 #endif
 }
 
+/** dst = src with each row times a component of v (x for row 0, ...), as a Volatile asm statement. */
+static inline void Mat4ScaleRowsSetReorderVolatile(t4Matrix* dst, const t4Matrix* src, const t4vect& v)
+{
+#if EE_INLINE_ASM
+    __asm__ __volatile__(
+        ".set noreorder\n"
+        "lqc2         $vf1, %2\n"
+        "lqc2         $vf4, 0x0(%1)\n"
+        "lqc2         $vf5, 0x10(%1)\n"
+        "lqc2         $vf6, 0x20(%1)\n"
+        "lqc2         $vf7, 0x30(%1)\n"
+        "vmulx.xyzw   $vf8, $vf4, $vf1x\n"
+        "vmuly.xyzw   $vf9, $vf5, $vf1y\n"
+        "vmulz.xyzw   $vf10, $vf6, $vf1z\n"
+        "vmulw.xyzw   $vf11, $vf7, $vf1w\n"
+        "sqc2         $vf8, 0x0(%0)\n"
+        "sqc2         $vf9, 0x10(%0)\n"
+        "sqc2         $vf10, 0x20(%0)\n"
+        "sqc2         $vf11, 0x30(%0)\n"
+        ".set reorder\n"
+        :
+        : "r"(dst), "r"(src), "m"(v)
+        : "memory");
+#else
+    dst->row[0] = src->row[0] * v.x;
+    dst->row[1] = src->row[1] * v.y;
+    dst->row[2] = src->row[2] * v.z;
+    dst->row[3] = src->row[3] * v.w;
+#endif
+}
+
 /** dst = src with every row scaled by s (all four fields), as a Volatile asm statement. */
 static inline void Mat4ScaleVolatile(t4Matrix* dst, t4Matrix* src, float s)
 {

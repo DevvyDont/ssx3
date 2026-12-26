@@ -34,6 +34,10 @@ struct t4vect {
     void operator-=(const t4vect& b);
     void operator*=(float s);
     void operator/=(float s);
+    float& X() { return x; }
+    float& Y() { return y; }
+    float& Z() { return z; }
+    float& W() { return w; }
     const float& operator[](int i) const { return (&x)[i]; }
     bool operator==(const t4vect& b) const
     {
@@ -55,6 +59,7 @@ struct t3vect {
     float operator~() const { return SqrtF(x * x + y * y + z * z); }
     t3Vector operator!() const;
     t3Vector operator-() const;
+    t3Vector operator+(const t3vect& b) const;
     t3Vector operator-(const t3vect& b) const;
     t3Vector operator*(float s) const;
     t3Vector operator/(float s) const;
@@ -71,6 +76,7 @@ struct t3Vector : t3vect {
 };
 
 inline t3Vector t3vect::operator-() const { return t3Vector(-x, -y, -z); }
+inline t3Vector t3vect::operator+(const t3vect& b) const { return t3Vector(x + b.x, y + b.y, z + b.z); }
 inline t3Vector t3vect::operator-(const t3vect& b) const { return t3Vector(x - b.x, y - b.y, z - b.z); }
 inline t3Vector t3vect::operator*(float s) const { return t3Vector(x * s, y * s, z * s); }
 
@@ -98,6 +104,7 @@ struct t4Vector : t4vect {
     t4Vector() {}
     t4Vector(float ix, float iy, float iz, float iw) { x = ix; y = iy; z = iz; w = iw; }
     t4Vector(const t3Vector& v, const float& iw) { x = v.x; y = v.y; z = v.z; w = iw; }
+    explicit t4Vector(const t3vect& v) { x = v.x; y = v.y; z = v.z; w = 0.0f; }     // a direction
     t4Vector(const t4vect& v) : t4vect(v) {}
 };
 

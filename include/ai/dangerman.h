@@ -59,6 +59,8 @@ struct cDangerMan {
     void Reset();
     void AddDangerElem(const tResourceID& rID, float radius, float onEndDelaySecs);
     void RemoveDangerElem(const tResourceID& rID);
+    void AddAvalancheElem() { mNumActiveAvalanche++; }
+    void RemoveAvalancheElem() { if (mNumActiveAvalanche) mNumActiveAvalanche--; }
     void AddDangerVolume(tResourceID& rID, int level);
     void RemoveDangerVolume(tResourceID& rID);
     int GetRiderDangerLevel(int aiIndex) const;

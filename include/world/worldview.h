@@ -36,6 +36,7 @@
 
 #include "layout.h"
 #include "bx/math3d.h"
+#include "bx/boundbox.h"
 #include "world/instancerecord.h"   // tf4Vector (tBxBSPNode)
 #include "bx/memory.h"
 
@@ -170,33 +171,6 @@ struct tSectionState {
 CHECK_OFFSET(tSectionState, state, 0x0);
 CHECK_OFFSET(tSectionState, priority, 0x4);
 CHECK_SIZE(tSectionState, 0x8);
-
-// An axis-aligned box (On Tour tBoundBox). Move to a bx header when a second user appears.
-struct tBoundBox {
-    t4Vector MinPoint;              // 0x00 [O]; [R] setFocus: pos - radius
-    t4Vector MaxPoint;              // 0x10 [O]; [R] setFocus: pos + radius
-
-    // Makes the box just large enough to hold the point too.
-    void add(const t4Vector& point)
-    {
-        if (point.x < MinPoint.x)
-            MinPoint.x = point.x;
-        if (point.y < MinPoint.y)
-            MinPoint.y = point.y;
-        if (point.z < MinPoint.z)
-            MinPoint.z = point.z;
-        if (point.x > MaxPoint.x)
-            MaxPoint.x = point.x;
-        if (point.y > MaxPoint.y)
-            MaxPoint.y = point.y;
-        if (point.z > MaxPoint.z)
-            MaxPoint.z = point.z;
-    }
-};
-
-CHECK_OFFSET(tBoundBox, MinPoint, 0x00);
-CHECK_OFFSET(tBoundBox, MaxPoint, 0x10);
-CHECK_SIZE(tBoundBox, 0x20);
 
 // One stream focus (On Tour tStreamFocusInfo). On Tour packs m_bActive/m_bFocusUpdate into bytes 0/1 and puts
 // m_iFocusTick at 4; retail keeps each bool a word: reset (cWorldView::reset) clears 0x0, setFocus stores 1 to 0x4 and
