@@ -39,6 +39,7 @@
 struct cListNode;
 struct cTextureElement;
 struct cUIEngine;
+struct cUIIcon;
 struct cUIMenu;
 struct cUIScreen;
 struct cUIState;
@@ -52,6 +53,53 @@ struct cUIThing;
 // next-message step (cOVState_ViewPopup::showNextMessage) walks the folder instead of the queue.
 enum { kMessageGroupFAQ = 4 };
 
+// The message groups: an index of messageCenter_groupTable and, for the player's career, the flag "sent" (or, for a FAQ
+// folder, "open"). Names ours, after what each queue...Message function sends; [R] the numbers of messages are
+// initMessageGroups'. The rivals are the three of the peaks' last courses: Mac, Nate and Psymon.
+enum eMessageGroup {
+    kGROUP_RIVALRACE1 = 1, kGROUP_RIVALRACE2 = 2, kGROUP_RIVALRACE3 = 3,        // a rival's challenge, 6 each: ...
+    kGROUP_RIVALJAM1 = 4, kGROUP_RIVALJAM2 = 5, kGROUP_RIVALJAM3 = 6,           // ... 3, and 3 for a player who is them
+    kGROUP_FAQ1 = 7,                    // 7 .. 11: the FAQ folders. The first one's flag: the help was seen
+    kGROUP_AGGRESSION = 12,             // 12 .. 21: from the character 0 .. 9, who has had enough of the player
+    kGROUP_RIVALRACERESULT1 = 22, kGROUP_RIVALRACERESULT2 = 23, kGROUP_RIVALRACERESULT3 = 24,       // 4 each
+    kGROUP_RIVALJAMRESULT1 = 25, kGROUP_RIVALJAMRESULT2 = 26, kGROUP_RIVALJAMRESULT3 = 27,
+    kGROUP_FORESHADOW1 = 28, kGROUP_FORESHADOW1_SELF = 29,          // somebody talks of a peak's rival, 16 each
+    kGROUP_FORESHADOW2 = 30, kGROUP_FORESHADOW2_SELF = 31,
+    kGROUP_FORESHADOW3 = 32, kGROUP_FORESHADOW3_SELF = 33,
+    kGROUP_PEAKRACE1 = 34, kGROUP_PEAKJAM1 = 35, kGROUP_PEAKRACE2 = 36, // a peak challenge's result, 2 each: lost, won
+    kGROUP_PEAKJAM2 = 37, kGROUP_PEAKRACE3 = 38, kGROUP_PEAKJAM3 = 39,
+    // No messages, flags only: the result that sendPendingChallengeMessages is to send, and the same won.
+    kFLAG_PEAKRACE1 = 40, kFLAG_PEAKRACE1_WON = 41, kFLAG_PEAKJAM1 = 42, kFLAG_PEAKJAM1_WON = 43,
+    kFLAG_PEAKRACE2 = 44, kFLAG_PEAKRACE2_WON = 45, kFLAG_PEAKJAM2 = 46, kFLAG_PEAKJAM2_WON = 47,
+    kFLAG_PEAKRACE3 = 48, kFLAG_PEAKRACE3_WON = 49, kFLAG_PEAKJAM3 = 50, kFLAG_PEAKJAM3_WON = 51,
+    kGROUP_EARNINGS1 = 52, kGROUP_EARNINGS2 = 53,       // enough money for the next peak, 1 message from here on
+    kGROUP_TROPHIES1 = 54, kGROUP_TROPHIES2 = 55,       // the same with trophies
+    kGROUP_CONQUERED = 56,
+    kGROUP_PEAKDONE1 = 57, kGROUP_PEAKDONE2 = 58, kGROUP_PEAKDONE3 = 59,
+    kGROUP_MOUNTAINDONE = 60,
+    kGROUP_NUM = 61
+};
+
+// The messages the code sends by number (an index of messageCenter_messageTable: the first of their groups).
+enum eMessage {
+    kMESSAGE_RIVALRACE1 = 0, kMESSAGE_RIVALRACE2 = 6, kMESSAGE_RIVALRACE3 = 12,
+    kMESSAGE_RIVALJAM1 = 18, kMESSAGE_RIVALJAM2 = 24, kMESSAGE_RIVALJAM3 = 30,
+    kMESSAGE_HELP = 37,
+    kMESSAGE_RIVALRACERESULT1 = 115, kMESSAGE_RIVALRACERESULT2 = 119, kMESSAGE_RIVALRACERESULT3 = 123,
+    kMESSAGE_RIVALJAMRESULT1 = 127, kMESSAGE_RIVALJAMRESULT2 = 131, kMESSAGE_RIVALJAMRESULT3 = 135,
+    kMESSAGE_EARNINGS1 = 247, kMESSAGE_EARNINGS2 = 248, kMESSAGE_TROPHIES1 = 249, kMESSAGE_TROPHIES2 = 250,
+    kMESSAGE_CONQUERED = 251, kMESSAGE_PEAKDONE1 = 252, kMESSAGE_PEAKDONE2 = 253, kMESSAGE_PEAKDONE3 = 254,
+    kMESSAGE_MOUNTAINDONE = 255,
+    kMESSAGE_NUM = 256
+};
+
+// A rival's messages: of a challenge, three for anybody and three for a player who is the rival; of a result, lost and won
+// for each of the two.
+enum { kRivalMessages = 3, kRivalSelf = 3 };
+enum { kRivalResult_Lost = 0, kRivalResult_Won = 1, kRivalResult_SelfLost = 2, kRivalResult_SelfWon = 3 };
+
+enum { kNoMessage = -1, kNoVariant = 0xFF };
+
 // The message center's data (fe/messagecenter): the static tables messageCenter_groupTable (61 groups) and
 // messageCenter_messageTable (256 messages), and the human rider's message list (getMessageList). EA's struct and
 // member names are unknown (no On Tour DWARF, no preview accessor): the struct names below are ours (helper structs,
@@ -64,6 +112,8 @@ struct sMessageGroup {
     int start;      // 0x04 [U] the group's first message (messageCenter_messageTable index): initMessageGroups sums the
                     //      counts into it; the queue*Message functions queue start + n
     int count;      // 0x08 [U] its message count (initMessageGroups); pickForeshadowMessage picks from start .. +count
+    // The categories whose subject has variants (names ours).
+    enum { kRivalResult = 3, kForeshadow = 4, kAggression = 5, kPeakResult = 8 };
     int category;   // 0x0C [U] isMessageInCategory / isMessageGroupInCategory compare it
     int isFolder;   // 0x10 [U] getMessageForRow and cOVState_MESSAGECENTER::fillRow: a folder row (+ / - / > marks)
 };
@@ -78,8 +128,11 @@ CHECK_SIZE(sMessageGroup, 0x14);
 struct sMessage {
     char unk_00[0x4];   // 0x00 no access seen
     int groupIndex;     // 0x04 [U] its group in messageCenter_groupTable (removeGroupMessages, the row and popup code)
+    enum { kKind_Plain = 0, kKind_Variants = 1 };
     int kind;           // 0x08 [U] 1: the subject has a variant (queueMessage picks one, setSubject / fillRow print
                         //      it); cOVState_ViewPopup::setBody shows the body for 0 and 1
+    // A character (kCHAR_*, be/bedbprofile.h) or one of these (names ours).
+    enum { kSender_Game = 10, kSender_DJ = 11, kSender_FAQ = 12 };
     int sender;         // 0x0C [U] the sender: pickForeshadowMessage tests it with isSameCharacterId, fillRow /
                         //      fillMessage show getMessageSenderName(sender)
     int subject;        // 0x10 [U] the subject's text id (cUIText::setUnicodeStringByID in setSubject / fillRow)
@@ -105,7 +158,8 @@ CHECK_SIZE(sMessageListEntry, 0x8);
 // The human rider's message list (struct and member names ours): getMessageList returns it (a record inside the rider's
 // career data, cBENewPlayerInterface::getRiderMessages).
 struct sMessageList {
-    sMessageListEntry entries[25];  // 0x00 [U] queueMessage appends, removeMessageAt moves the later entries down
+    enum { kMaxMessages = 25 };
+    sMessageListEntry entries[kMaxMessages];  // 0x00 [U] queueMessage appends, removeMessageAt moves the later entries down
     int readMask;                   // 0xC8 [U] bit i set: entry i was read (queueMessage clears the new entry's bit,
                                     //      fillRow shows the unread-mail icon while it is clear)
     unsigned char count;            // 0xCC [U] the number of entries (queueMessage, getMessageCount)
@@ -132,15 +186,16 @@ struct cOVState_MESSAGECENTER : public cOVState {
     //       or 2 (cOVState_MESSAGECENTER_openRequest set); onCreateScreen/onDestroyScreen/onGainFocus switch on it
     // cOVState (fe/ovstate.h, 0x9C)
     // --- cOVState_MESSAGECENTER
-    cUIThing* mpUnreadMail[8];      // 0x09C [R] ctor zeroes 8; [U] onWidgetCreate (cOVState_MESSAGECENTER::onWidgetCreate): widgets "UnreadMail%d";
+    enum { kNumRows = 8 };
+    cUIThing* mpUnreadMail[kNumRows];     // 0x09C [R] ctor zeroes 8; [U] onWidgetCreate (cOVState_MESSAGECENTER::onWidgetCreate): widgets "UnreadMail%d";
                                     //       cOVState_MESSAGECENTER::fillRows/cOVState_MESSAGECENTER::fillRow show/hide row i's
-    cUIThing* mpFAQIcon[8];         // 0x0BC [R] zeroed; [U] widgets "FAQIcon%d"; cOVState_MESSAGECENTER::fillRow sets them to the folder /
+    cUIIcon* mpFAQIcon[kNumRows];        // 0x0BC [R] zeroed; [U] widgets "FAQIcon%d"; cOVState_MESSAGECENTER::fillRow sets them to the folder /
                                     //       minus-folder / question-mark texture (mpFolderElem ...)
-    cUIText* mpFrom[8];             // 0x0DC [R] zeroed; [U] widgets "From%d"; cOVState_MESSAGECENTER::fillRow cUIText::setUnicodeStringByID and
+    cUIText* mpFrom[kNumRows];             // 0x0DC [R] zeroed; [U] widgets "From%d"; cOVState_MESSAGECENTER::fillRow cUIText::setUnicodeStringByID and
                                     //       stores the message id in the widget's word at 0x18
-    cUIText* mpSubject[8];          // 0x0FC [R] zeroed; [U] widgets "Subject%d" (vt slot 27 called with 1 on creation);
+    cUIText* mpSubject[kNumRows];          // 0x0FC [R] zeroed; [U] widgets "Subject%d" (vt slot 27 called with 1 on creation);
                                     //       cOVState_MESSAGECENTER::fillRow / cOVState_MESSAGECENTER::setRowSubject set the subject text
-    cUIText* mpNumber[8];           // 0x11C [R] zeroed; [U] widgets "Number%d"; cOVState_MESSAGECENTER::fillRow cUIText::setAsciiString("%d.")
+    cUIText* mpNumber[kNumRows];           // 0x11C [R] zeroed; [U] widgets "Number%d"; cOVState_MESSAGECENTER::fillRow cUIText::setAsciiString("%d.")
     cUIText* mpTotalMessagesLabel;  // 0x13C [R] zeroed; [U] widget "TotalMessagesLabel"; cOVState_MESSAGECENTER::showMessageCounts prints the count
                                     //       (kT_OVRCMNTotalMsg)
     cUIText* mpUnreadMessagesLabel; // 0x140 [R] zeroed; [U] widget "UnreadMessagesLabel"; cOVState_MESSAGECENTER::showMessageCounts (kT_OVRCMNUnread)
@@ -178,22 +233,22 @@ struct cOVState_MESSAGECENTER : public cOVState {
     virtual ~cOVState_MESSAGECENTER() {}
     virtual void onCreateScreen();
     virtual void onDestroyScreen();
-    virtual void onWidgetCreate(cUIThing* w);
+    virtual void onWidgetCreate(cUIThing* widget);
     virtual void onWidgetEvent(cUIThing* widget, unsigned int event);
     virtual void onGainFocus(cUIState*);
-    virtual int onWidgetMenu(cUIMenu* widget, unsigned int event, unsigned int value);
+    virtual int onWidgetMenu(cUIMenu* menu, unsigned int event, unsigned int value);
     virtual void onPopupEvent(cUIState* popup, unsigned int event);
     void updateButtons();
     void updateScrollArrows();
     void showMessageCounts();
-    void hideWidget(cUIThing* obj);
-    void showWidget(cUIThing* obj);
+    void hideWidget(cUIThing* widget);
+    void showWidget(cUIThing* widget);
     void fillRows();
-    int getFAQSubjectVariant(int idx);
-    void fillRow(int idx, int slot, int id, unsigned char sub);
-    void setRowSubject(int slot, int id, unsigned char lvl);
+    int getFAQSubjectVariant(int messageIndex);
+    void fillRow(int listIndex, int row, int messageIndex, unsigned char variant);
+    void setRowSubject(int row, int messageIndex, unsigned char variant);
     void openViewPopup(int messageIndex, int messageNumber);
-    void deleteMessage(int idx);
+    void deleteMessage(int listIndex);
 
     static char* crossButtonWidgetName __asm__("cOVState_MESSAGECENTER_crossButtonWidgetName");
     static char* squareButtonName __asm__("cOVState_MESSAGECENTER_squareButtonName");
@@ -262,14 +317,14 @@ struct cOVState_ViewPopup : public cUIState {
     virtual void onCreateScreen();
     virtual bool onGainTransition(bool on);
     virtual void onWidgetCreate(cUIThing* widget);
-    virtual void onWidgetEvent(cUIThing* pWidget, unsigned int msg);
-    virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int);
+    virtual void onWidgetEvent(cUIThing* widget, unsigned int event);
+    virtual int onWidgetMenu(cUIMenu* menu, unsigned int event, unsigned int);
     void fillMessage();
-    void setSubject(int idx);
-    void setVariantSubject(int id);
-    void setBody(int idx);
+    void setSubject(int messageIndex);
+    void setVariantSubject(int messageIndex);
+    void setBody(int messageIndex);
     void showNextMessage();
-    unsigned char getSubjectVariant(int idx);
+    unsigned char getSubjectVariant(int messageIndex);
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
     virtual bool onLoseTransition();
     virtual void onUpdate() __asm__("cOVState_ViewPopup_onUpdate__FPv");
@@ -290,6 +345,14 @@ RETAIL_VTABLE_ALIAS("_vt$18cOVState_ViewPopup", "cOVState_ViewPopup_vtbl")
 
 extern "C" void trimAndRestoreTextScroll(cUITextScroll* list, int keep, unsigned int sel, int total, int pos,
                                          int selIndex, int scrollToEnd, int trim);
+
+// How the message center was opened (cUIState's miMiscData; names ours): by the help, or by the player.
+enum { kOPEN_HELPAGAIN = 0, kOPEN_HELP = 1, kOPEN_LIST = 2 };
+
+// How many texts the subject of a message with variants has (kT_MSGSubject...0 on; names ours).
+enum {
+    kNumRivalResultVariants = 10, kNumAggressionVariants = 11, kNumForeshadowVariants = 10, kNumPeakResultVariants = 4
+};
 
 extern int messageCenter_groupsInitFlag;
 extern int messageCenter_timedMessageTick;
@@ -321,6 +384,9 @@ extern "C" void queueMountainConqueredMessage();
 extern "C" void queuePeakCompletedMessage(int which);
 extern "C" void queuePointsChallengeMessage(int which, int flag);
 extern "C" void queueRivalChallengeMessages();
+extern "C" void queueRivalPointsResultMessage(int locationID, int raceResult);
+extern "C" void queueRivalResultMessage(int gameEvent, int locationID, int raceResult);
+extern "C" void queueRivalTimeResultMessage(int locationID, int raceResult);
 extern "C" void queueTimeChallengeMessage(int which, int flag);
 extern "C" void queueTrophyMessages(int player);
 extern "C" void removeGroupMessages(int type);
@@ -330,7 +396,9 @@ extern "C" void runTimedMessageHooks(int type);
 extern "C" void sendPendingChallengeMessages();
 extern "C" void setMessageFlag(int flagIndex, int enabled);
 extern "C" void updateTimedMessages();
-unsigned char getMessageCount(void* self) __asm__("getMessageCount__FPv");
+// (The parameter is never read, and the callers leave it out.)
+unsigned char getMessageCount(void*) __asm__("getMessageCount__FPv");
+unsigned char getMessageCount() __asm__("getMessageCount__FPv");
 void func_001E1548(int group) __asm__("func_001E1548__FPv");
 
 #endif /* FE_MESSAGECENTER_H */
