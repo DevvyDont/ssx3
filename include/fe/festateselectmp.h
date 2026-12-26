@@ -41,9 +41,8 @@ struct cFEStateSelectMultiplayerMode : public cFEState {
     //   mpScreen: [U] onCreateScreen stores the screen
 
     cFEStateSelectMultiplayerMode(cUIEngine* owner);
-    cFEStateSelectMultiplayerMode();
-    // g++'s own symbol _$_29cFEStateSelectMultiplayerMode (the retail label renamed)
-    virtual ~cFEStateSelectMultiplayerMode();
+    cFEStateSelectMultiplayerMode() : cFEState(0) {}
+    virtual ~cFEStateSelectMultiplayerMode() {}
     virtual void onCreateScreen();
     virtual void onWidgetCreate(cUIThing* item);
     virtual void onWidgetEvent(cUIThing* item, unsigned int msg);

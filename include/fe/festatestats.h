@@ -63,13 +63,13 @@ struct cFEStateStats : public cFEStateNet {
     void setMode(int mode);   // hides cUIState::setMode
     cFEStateStats(cUIEngine* pEngine);
     cFEStateStats();
-    virtual ~cFEStateStats();   // g++'s own symbol _$_13cFEStateStats (the retail label renamed)
+    virtual ~cFEStateStats() {}
     virtual void onCreateScreen();
     virtual void onWidgetCreate(cUIThing* obj);
     virtual bool onGainTransition(bool bFirstTime);
     virtual void onUpdate();
     virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int index);
-    virtual void onMenuGainFocus(cUIGroup*);
+    virtual void onMenuGainFocus(cUIGroup*) {}
     void fillResultRows();
     void fillHelpPopup(cFEStateNetHelpPopup* popup);
     void placeScrollSlider(int pos, int count);

@@ -11,6 +11,11 @@
 #include "layout.h"
 #include "vtable.h"
 #include "ui/uistate.h"
+#include "bx/hashvalue.h"
+#include "ui/uiengine.h"
+#include "ui/uiscreen.h"
+#include "ui/uimenu.h"
+#include "ui/uithing.h"
 
 struct cListNode;
 struct cUIEngine;
@@ -32,13 +37,24 @@ struct cFEPopupScreenPos : public cUIState {
         mX = mY = 0;
         mAccept = 0;
     }
-    virtual ~cFEPopupScreenPos();   // g++'s own symbol _$_17cFEPopupScreenPos (the retail label renamed)
+    virtual ~cFEPopupScreenPos() {}
     virtual void onCreateScreen();
     virtual void onUpdate();
-    virtual bool onLoseTransition();
+    virtual bool onLoseTransition() { return true; }
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
     virtual void* getData(int msg) __asm__("cFEPopupScreenPos_getData");
 };
+
+inline void* cFEPopupScreenPos::getData(int msg)
+{
+    switch (msg) {
+    case 0:
+        return (void*)mX;
+    case 1:
+        return (void*)mY;
+    }
+    return (void*)mAccept;
+}
 
 CHECK_OFFSET(cFEPopupScreenPos, mX, 0x048);
 CHECK_OFFSET(cFEPopupScreenPos, mY, 0x04C);

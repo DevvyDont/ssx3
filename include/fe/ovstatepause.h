@@ -94,19 +94,11 @@ struct cOVTemplate_PauseMenu : public cOVState {
     int mPauseMenuType;             // 0x110 [O] tOVStateEnum; [U] the subclasses' onCreateScreen store their overlay
                                     //       id (1-6); onUpdate pulses the mail icon for 1, 2 and 4
 
-    // Methods bound to their retail symbols by asm labels.
-    // The default constructor is retail's uncalled engine-less copy cOVTemplate_PauseMenu::cOVTemplate_PauseMenu
-    // (it leaves mpThread alone). The (engine, id) one is inline: the six pause menus' constructors and
-    // cOVStateManager_triggerOverlay inline it; its retail out-of-line copy
-    // cOVTemplate_PauseMenu_cOVTemplate_PauseMenu stays a C function.
-    cOVTemplate_PauseMenu();
-    cOVTemplate_PauseMenu(cUIEngine* engine, tOVStateEnum overlayId) : cOVState(engine, overlayId)
-    {
-        mpThread = 0;
-    }
+    // (The default constructor leaves mpThread alone.)
+    cOVTemplate_PauseMenu() : cOVState(0, kOVSTATE_NULL) {}
+    cOVTemplate_PauseMenu(cUIEngine* engine, tOVStateEnum overlayId)
+        RETAIL_CTOR_NAME("cOVTemplate_PauseMenu_cOVTemplate_PauseMenu");
     void setPDAIconColor(int idx, bool on);
-    // inline and empty: the six pause menus' destructors inline it; retail's out-of-line copy
-    // cOVTemplate_PauseMenu::~cOVTemplate_PauseMenu stays a C function
     virtual ~cOVTemplate_PauseMenu() {}
     virtual bool onGainTransition(bool);
     virtual int onWidgetMenu(cUIMenu* menu, unsigned int event, unsigned int);
@@ -124,6 +116,12 @@ struct cOVTemplate_PauseMenu : public cOVState {
     static tARGB selectedLockedColour __asm__("cOVTemplate_PauseMenu_selectedLockedColour");
     static unsigned char mSelectedMenuIndex __asm__("cOVTemplate_PauseMenu_mSelectedMenuIndex");
 };
+
+inline cOVTemplate_PauseMenu::cOVTemplate_PauseMenu(cUIEngine* engine, tOVStateEnum overlayId)
+    : cOVState(engine, overlayId)
+{
+    mpThread = 0;
+}
 
 CHECK_OFFSET(cOVTemplate_PauseMenu, mPauseMenuOptions, 0x9C);
 CHECK_OFFSET(cOVTemplate_PauseMenu, mPauseMenuNumOptions, 0xBC);
@@ -143,9 +141,10 @@ RETAIL_VTABLE_ALIAS("_vt$21cOVTemplate_PauseMenu", "cOVTemplate_PauseMenu_vtbl")
 // cOVTemplate_PauseMenu's; the default constructors build it with a null engine and overlay id 0.
 struct cOVState_PAUSE_COMPETE : public cOVTemplate_PauseMenu {
     // the vptr: [R] cOVState_PAUSE_COMPETE_vtbl (0x473098), overlay id 1
-    cOVState_PAUSE_COMPETE();
-    cOVState_PAUSE_COMPETE(cUIEngine* engine, tOVStateEnum overlayId);
-    virtual ~cOVState_PAUSE_COMPETE();   // g++'s own symbol _$_22cOVState_PAUSE_COMPETE (the retail label renamed)
+    cOVState_PAUSE_COMPETE() : cOVTemplate_PauseMenu(0, kOVSTATE_NULL) {}
+    cOVState_PAUSE_COMPETE(cUIEngine* engine, tOVStateEnum overlayId)
+        : cOVTemplate_PauseMenu(engine, overlayId) {}
+    virtual ~cOVState_PAUSE_COMPETE() {}
     virtual void onCreateScreen();
 };
 
@@ -154,9 +153,10 @@ RETAIL_VTABLE_ALIAS("_vt$22cOVState_PAUSE_COMPETE", "cOVState_PAUSE_COMPETE_vtbl
 
 struct cOVState_PAUSE_BIGCHAL : public cOVTemplate_PauseMenu {
     // the vptr: [R] cOVState_PAUSE_BIGCHAL_vtbl (0x472FC0), overlay id 2
-    cOVState_PAUSE_BIGCHAL();
-    cOVState_PAUSE_BIGCHAL(cUIEngine* engine, tOVStateEnum overlayId);
-    virtual ~cOVState_PAUSE_BIGCHAL();   // g++'s own symbol _$_22cOVState_PAUSE_BIGCHAL (the retail label renamed)
+    cOVState_PAUSE_BIGCHAL() : cOVTemplate_PauseMenu(0, kOVSTATE_NULL) {}
+    cOVState_PAUSE_BIGCHAL(cUIEngine* engine, tOVStateEnum overlayId)
+        : cOVTemplate_PauseMenu(engine, overlayId) {}
+    virtual ~cOVState_PAUSE_BIGCHAL() {}
     virtual void onCreateScreen();
 };
 
@@ -165,9 +165,10 @@ RETAIL_VTABLE_ALIAS("_vt$22cOVState_PAUSE_BIGCHAL", "cOVState_PAUSE_BIGCHAL_vtbl
 
 struct cOVState_PAUSE_FREERIDE : public cOVTemplate_PauseMenu {
     // the vptr: [R] cOVState_PAUSE_FREERIDE_vtbl (0x472EE8), overlay id 3
-    cOVState_PAUSE_FREERIDE();
-    cOVState_PAUSE_FREERIDE(cUIEngine* engine, tOVStateEnum overlayId);
-    virtual ~cOVState_PAUSE_FREERIDE();   // g++'s own symbol _$_23cOVState_PAUSE_FREERIDE (the retail label renamed)
+    cOVState_PAUSE_FREERIDE() : cOVTemplate_PauseMenu(0, kOVSTATE_NULL) {}
+    cOVState_PAUSE_FREERIDE(cUIEngine* engine, tOVStateEnum overlayId)
+        : cOVTemplate_PauseMenu(engine, overlayId) {}
+    virtual ~cOVState_PAUSE_FREERIDE() {}
     virtual void onCreateScreen();
 };
 
@@ -176,9 +177,10 @@ RETAIL_VTABLE_ALIAS("_vt$23cOVState_PAUSE_FREERIDE", "cOVState_PAUSE_FREERIDE_vt
 
 struct cOVState_PAUSE_SPOKE : public cOVTemplate_PauseMenu {
     // the vptr: [R] cOVState_PAUSE_SPOKE_vtbl (0x472E10), overlay id 4
-    cOVState_PAUSE_SPOKE();
-    cOVState_PAUSE_SPOKE(cUIEngine* engine, tOVStateEnum overlayId);
-    virtual ~cOVState_PAUSE_SPOKE();   // g++'s own symbol _$_20cOVState_PAUSE_SPOKE (the retail label renamed)
+    cOVState_PAUSE_SPOKE() : cOVTemplate_PauseMenu(0, kOVSTATE_NULL) {}
+    cOVState_PAUSE_SPOKE(cUIEngine* engine, tOVStateEnum overlayId)
+        : cOVTemplate_PauseMenu(engine, overlayId) {}
+    virtual ~cOVState_PAUSE_SPOKE() {}
     virtual void onCreateScreen();
 };
 
@@ -187,9 +189,10 @@ RETAIL_VTABLE_ALIAS("_vt$20cOVState_PAUSE_SPOKE", "cOVState_PAUSE_SPOKE_vtbl")
 
 struct cOVState_PAUSE_QUICKPLAY : public cOVTemplate_PauseMenu {
     // the vptr: [R] cOVState_PAUSE_QUICKPLAY_vtbl (0x472D38), overlay id 5
-    cOVState_PAUSE_QUICKPLAY();
-    cOVState_PAUSE_QUICKPLAY(cUIEngine* engine, tOVStateEnum overlayId);
-    virtual ~cOVState_PAUSE_QUICKPLAY();   // g++'s own symbol _$_24cOVState_PAUSE_QUICKPLAY (the retail label renamed)
+    cOVState_PAUSE_QUICKPLAY() : cOVTemplate_PauseMenu(0, kOVSTATE_NULL) {}
+    cOVState_PAUSE_QUICKPLAY(cUIEngine* engine, tOVStateEnum overlayId)
+        : cOVTemplate_PauseMenu(engine, overlayId) {}
+    virtual ~cOVState_PAUSE_QUICKPLAY() {}
     virtual void onCreateScreen();
 };
 
@@ -198,9 +201,10 @@ RETAIL_VTABLE_ALIAS("_vt$24cOVState_PAUSE_QUICKPLAY", "cOVState_PAUSE_QUICKPLAY_
 
 struct cOVState_PAUSE_ONLINE : public cOVTemplate_PauseMenu {
     // the vptr: [R] cOVState_PAUSE_ONLINE_vtbl (0x472C60), overlay id 6
-    cOVState_PAUSE_ONLINE();
-    cOVState_PAUSE_ONLINE(cUIEngine* engine, tOVStateEnum overlayId);
-    virtual ~cOVState_PAUSE_ONLINE();   // g++'s own symbol _$_21cOVState_PAUSE_ONLINE (the retail label renamed)
+    cOVState_PAUSE_ONLINE() : cOVTemplate_PauseMenu(0, kOVSTATE_NULL) {}
+    cOVState_PAUSE_ONLINE(cUIEngine* engine, tOVStateEnum overlayId)
+        : cOVTemplate_PauseMenu(engine, overlayId) {}
+    virtual ~cOVState_PAUSE_ONLINE() {}
     virtual void onCreateScreen();
 };
 
@@ -216,8 +220,8 @@ struct cOVState_PAUSE_OPTIONS : public cOVState {
     //   mpScreen: [U] onCreateScreen stores the options screen; every widget lookup goes through it
     // cOVState (fe/ovstate.h, 0x9C)
 
-    cOVState_PAUSE_OPTIONS(cUIEngine* engine, tOVStateEnum overlayId);
-    virtual ~cOVState_PAUSE_OPTIONS();   // g++'s own symbol _$_22cOVState_PAUSE_OPTIONS (the retail label renamed)
+    cOVState_PAUSE_OPTIONS(cUIEngine* engine, tOVStateEnum overlayId) : cOVState(engine, overlayId) {}
+    virtual ~cOVState_PAUSE_OPTIONS() {}
     virtual void onPreRender2D();
     virtual void onWidgetEvent(cUIThing* obj, unsigned int msg);
     virtual void onUpdate();
@@ -252,8 +256,12 @@ struct cOVState_PAUSE_ONLINE_ERROR : public cOVState {
     // doContinueCancel continues on 4 and quits otherwise.
     enum eOption { eOptionCancel = 0, eOptionContinue = 4 };
 
-    cOVState_PAUSE_ONLINE_ERROR();
-    cOVState_PAUSE_ONLINE_ERROR(cUIEngine* engine, tOVStateEnum overlayId);
+    cOVState_PAUSE_ONLINE_ERROR() : cOVState(0, kOVSTATE_NULL) {}
+    cOVState_PAUSE_ONLINE_ERROR(cUIEngine* engine, tOVStateEnum overlayId) : cOVState(engine, overlayId)
+    {
+        mbShouldDisplayAuxInfo = 1;
+        miStartPingTick = 0;
+    }
     void enableCancelButton(bool on);
     void displayPingTimedOut();
     void displayPingReceived();
@@ -261,8 +269,7 @@ struct cOVState_PAUSE_ONLINE_ERROR : public cOVState {
     void setContinueOptionVisible(int visible);
     void setContinueHighLight(bool on);
     void setCancelHighLight(bool on);
-    // g++'s own symbol _$_27cOVState_PAUSE_ONLINE_ERROR (the retail label renamed)
-    virtual ~cOVState_PAUSE_ONLINE_ERROR();
+    virtual ~cOVState_PAUSE_ONLINE_ERROR() {}
     virtual void onUpdate();
     virtual void onWidgetEvent(cUIThing* item, unsigned int msg);
     virtual void onCreateScreen();

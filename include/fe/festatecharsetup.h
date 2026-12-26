@@ -57,7 +57,7 @@ struct cFEStateCharSetup : public cFEState {
     void updateWidget();
     void updateCharacter3DPos();
     void show3DCharacter(int on);
-    virtual ~cFEStateCharSetup();   // g++'s own symbol _$_17cFEStateCharSetup (the retail label renamed)
+    virtual ~cFEStateCharSetup() {}
     virtual void onCreateScreen();
     virtual void onDestroyScreen() __asm__("cFEStateCharSetup_onDestroyScreen");
     virtual void onUpdate();

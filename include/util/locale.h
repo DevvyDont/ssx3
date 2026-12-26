@@ -76,11 +76,15 @@ public:
     virtual ~cUILocaleInterface() {}                                 // slot 1
     // inline too ([R] cFELocale::cFELocale stores the three zeroes and this vtable itself; no out-of-line copy)
     cUILocaleInterface() : mDisplayMode(0), mLanguage(0), mNumLanguages(0) {}
-    virtual void setDisplayMode(char mode);                   // slot 2 cUILocaleInterface::setDisplayMode
-    virtual void setLanguage(char language);                      // slot 3 cUILocaleInterface::setLanguage
-    virtual unsigned short* getStringByHash(unsigned int StringID);  // slot 4 cUILocaleInterface::getStringByHash
+    virtual void setDisplayMode(char mode)  // slot 2 cUILocaleInterface::setDisplayMode
+    {
+        mDisplayMode = mode;
+        setTextNumCharFlag(mode == cUILocaleInterface::kDisplayNumChar);
+    }
+    virtual void setLanguage(char language) { mLanguage = language; }                      // slot 3 cUILocaleInterface::setLanguage
+    virtual unsigned short* getStringByHash(unsigned int) { return 0; }  // slot 4 cUILocaleInterface::getStringByHash
 
-    void setTextNumCharFlag(bool enabled);
+    void setTextNumCharFlag(bool enabled) { mAttrLocale.mTextNumChar = (enabled != 0); }
 };
 CHECK_OFFSET(cUILocaleInterface, mDisplayMode, 0x000);
 CHECK_OFFSET(cUILocaleInterface, mLanguage, 0x001);

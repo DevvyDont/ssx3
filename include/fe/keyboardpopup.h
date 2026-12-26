@@ -26,6 +26,7 @@
 #include "bx/bxstring.h"
 #include "bx/math3d.h"
 #include "ui/uistate.h"
+#include "libc.h"
 
 struct cListNode;
 struct cUIEngine;
@@ -188,30 +189,54 @@ struct cKeyboardPopup : public cUIState {
     void SetNameForKey(cUIText* text, int key);
     void fillSelectableKeys();
     void setIncludeKey(int key, int bIncludeKey, eKeyStateType mode);
+    void setIncludeSpace(int included) __asm__("cKeyboardPopup_setIncludeSpace");
+    void setIncludeTab(int included) __asm__("cKeyboardPopup_setIncludeTab");
+    void setIncludeUp(int included) __asm__("cKeyboardPopup_setIncludeUp");
+    void setIncludeDown(int included) __asm__("cKeyboardPopup_setIncludeDown");
+    void setIncludeBackslash(int included) __asm__("cKeyboardPopup_setIncludeBackslash");
+    void setIncludeQuestionMark(int included) __asm__("cKeyboardPopup_setIncludeQuestionMark");
     void setDisableShiftNumbers(bool bDisable);
     void setIncludeQuickKeyRow(bool included);
     void setScale(cUIText* text);
     void checkAndFixConflict();
     int allowSelection(int key, int* inOtherCase);
     void handleQuickKeyPress(int key);
-    cKeyboardPopup();
-    int getCurrentKey();
-    void setCurrentKey(eScreenFullKeyboard currentKey);
-    void setKeyboardType(int keyboardType);
-    int getKeyboardType();
-    int getPopOnEnd();
-    void setPopOnEnd(bool popOnEnd);
-    void setPassword(bool password);
-    void setClearOnFirstCharacter(bool clearOnFirst);
-    void setDisableSpaceForFirst(bool disableForFirst);
-    int getMinCharacters();
-    int getMaxCharacters();
-    void setReferEventsToParent(int referEvents);
-    int getReferEventsToParent();
-    void setCallParentsUpdate(int callParentUpdate);
-    int isAcceptText();
-    void cursorRight();
-    void cursorLeft();
+    cKeyboardPopup() : cUIState(0, 0), miMaxCharacters(0x3F) {}
+    int getCurrentKey() { return (miCurrentKey); }
+    void setCurrentKey(eScreenFullKeyboard currentKey) { miCurrentKey = currentKey; }
+    void setKeyboardType(int keyboardType) { meType = keyboardType; }
+    int getKeyboardType() { return (meType); }
+    int getPopOnEnd() { return (mbPopOnEnd); }
+    void setPopOnEnd(bool popOnEnd) { mbPopOnEnd = popOnEnd; }
+    void setPassword(bool password) { mbPassword = password; }
+    void setClearOnFirstCharacter(bool clearOnFirst) { mbClearOnFirst = clearOnFirst; }
+    void setDisableSpaceForFirst(bool disableForFirst) { mbDisableForFirst = disableForFirst; }
+    int getMinCharacters() { return (miMinCharacters); }
+    char* getInputText() __asm__("cKeyboardPopup_getInputText");
+    int getInputTextLength() __asm__("cKeyboardPopup_getInputTextLength");
+    int getMaxCharacters() { return (miMaxCharacters); }
+    void setReferEventsToParent(int referEvents) { mbReferEventsToParent = referEvents; }
+    int getReferEventsToParent() { return (mbReferEventsToParent); }
+    void setCallParentsUpdate(int callParentUpdate) { mbCallParentsUpdate = callParentUpdate; }
+    int isAcceptText() { return (mbAcceptText); }
+    void cursorRight()
+    {
+        int temp_3;
+
+        temp_3 = miCursorPos;
+        if (temp_3 < (miMaxCharacters - 1)) {
+            miCursorPos = (int) (temp_3 + 1);
+        }
+    }
+    void cursorLeft()
+    {
+        int temp_2;
+
+        temp_2 = miCursorPos;
+        if (temp_2 > 0) {
+            miCursorPos = (int) (temp_2 - 1);
+        }
+    }
     virtual ~cKeyboardPopup();   // g++'s own symbol _$_14cKeyboardPopup (the retail label renamed)
     virtual void onCreateScreen();
     virtual void onUpdate();
@@ -222,11 +247,29 @@ struct cKeyboardPopup : public cUIState {
     virtual void onWidgetEvent(cUIThing* pWidget, unsigned int Event);
     virtual void onGainFocus(cUIState* pPrevState);
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
-    virtual bool onLoseTransition();
+    virtual bool onLoseTransition() { return true; }
 
     static signed char m_AltValues[] __asm__("cKeyboardPopup_m_AltValues");
     static signed char m_KeyValues[] __asm__("cKeyboardPopup_m_KeyValues");
 };
+
+inline char* cKeyboardPopup::getInputText() { return mszEditString; }
+inline int cKeyboardPopup::getInputTextLength() { return strlen(mszEditString); }
+inline void cKeyboardPopup::setIncludeSpace(int included) { setIncludeKey(eKeyboard_SPACE, included, eKeyStateType_Both); }
+inline void cKeyboardPopup::setIncludeTab(int included) { setIncludeKey(eKeyboard_TAB, included, eKeyStateType_Both); }
+inline void cKeyboardPopup::setIncludeUp(int included) { setIncludeKey(eKeyboard_UARROW, included, eKeyStateType_Both); }
+inline void cKeyboardPopup::setIncludeDown(int included)
+{
+    setIncludeKey(eKeyboard_DARROW, included, eKeyStateType_Both);
+}
+inline void cKeyboardPopup::setIncludeBackslash(int included)
+{
+    setIncludeKey(eKeyboard_BACKSLASH, included, eKeyStateType_Both);
+}
+inline void cKeyboardPopup::setIncludeQuestionMark(int included)
+{
+    setIncludeKey(eKeyboard_FORWARDSLASH, included, eKeyStateType_Both);
+}
 
 CHECK_OFFSET(cKeyboardPopup, mpBackCompact, 0x48);
 CHECK_OFFSET(cKeyboardPopup, mpBackRegular, 0x4C);

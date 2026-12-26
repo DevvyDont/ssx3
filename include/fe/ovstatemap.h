@@ -100,13 +100,9 @@ struct cOVState_MAP : public cOVState {
     void showIndicators();
     void hideIndicators();
     void cleanupIndicators();
-#if !RETAIL_VTABLES
-    // Host build: the constructors retail has only as out-of-line copies: cOVState_MAP_cOVState_MAP
-    // (engine, id) and cOVState_MAP_cOVState_MAP1 (no engine, id 0).
-    cOVState_MAP(cUIEngine* engine, tOVStateEnum overlayId) : cOVState(engine, overlayId) {}
-    cOVState_MAP() : cOVState(0, kOVSTATE_NULL) {}
-#endif
-    virtual ~cOVState_MAP();   // g++'s own symbol _$_12cOVState_MAP (the retail label renamed)
+    cOVState_MAP(cUIEngine* engine, tOVStateEnum overlayId) RETAIL_CTOR_NAME("cOVState_MAP_cOVState_MAP");
+    cOVState_MAP() RETAIL_CTOR_NAME("cOVState_MAP_cOVState_MAP1");
+    virtual ~cOVState_MAP() {}
     virtual bool onGainTransition(bool on);
     virtual void onCreateScreen();
     virtual void onDestroyScreen();
@@ -119,6 +115,9 @@ struct cOVState_MAP : public cOVState {
     virtual void onMenuGainFocus(cUIGroup* pRootGroup);
     virtual void onWidgetCreate(cUIThing* pWidget) __asm__("cOVState_MAP_onWidgetCreate__FPv");
 };
+
+inline cOVState_MAP::cOVState_MAP(cUIEngine* engine, tOVStateEnum overlayId) : cOVState(engine, overlayId) {}
+inline cOVState_MAP::cOVState_MAP() : cOVState(0, kOVSTATE_NULL) {}
 
 CHECK_OFFSET(cOVState_MAP, mbSessionUnlocked, 0x9C);
 CHECK_OFFSET(cOVState_MAP, mSessionPopupActive, 0xBC);

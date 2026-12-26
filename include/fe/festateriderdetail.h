@@ -71,7 +71,7 @@ struct cFEStateRiderDetail : public cFEState {
     // function.
     cFEStateRiderDetail(cUIEngine* engine, signed char idx);
 #endif
-    virtual ~cFEStateRiderDetail();   // g++'s own symbol _$_19cFEStateRiderDetail (the retail label renamed)
+    virtual ~cFEStateRiderDetail() {}
     virtual void onCreateScreen();
     virtual void onPreRender2D();
     virtual void onUpdate();

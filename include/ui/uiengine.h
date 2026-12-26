@@ -101,13 +101,16 @@ public:
     // slot 1; inline and empty: cFECustom's destructor inlines it (retail's out-of-line copy
     // cUICustomInterface::~cUICustomInterface stays a C function)
     virtual ~cUICustomInterface() {}
-    virtual void onUpdate();                                            // slot 2
-    virtual bool onScreenEvent(cUIScreen* pScreen, unsigned int Event); // slot 3
+    virtual void onUpdate() {}                                            // slot 2
+    virtual bool onScreenEvent(cUIScreen*, unsigned int) { return false; } // slot 3
     virtual cUIState* getNextState(cUIState* pCurrentState, int pData)
         __asm__("cUICustomInterface_getNextState__FPv"); // slot 4
     virtual cUIState* getPrevState(cUIState* pCurrentState, int pData)
         __asm__("cUICustomInterface_getPrevState__FPv"); // slot 5
 };
+
+inline cUIState* cUICustomInterface::getNextState(cUIState*, int) { return 0; }
+inline cUIState* cUICustomInterface::getPrevState(cUIState*, int) { return 0; }
 
 CHECK_OFFSET(cUICustomInterface, mpEngine, 0x000);
 CHECK_SIZE(cUICustomInterface, 0x8);
@@ -136,9 +139,9 @@ public:
     virtual ~cUISoundInterface() {}
     // the constructor: out of line ([R] cUISoundInterface::cUISoundInterface, ui/uistate.cpp)
     cUISoundInterface();
-    virtual void playSound(int e);     // slot 2
-    virtual void soundInitialize();    // slot 3
-    virtual void soundShutdown();      // slot 4
+    virtual void playSound(int) {}     // slot 2
+    virtual void soundInitialize() {}    // slot 3
+    virtual void soundShutdown() {}      // slot 4
 };
 
 CHECK_SIZE(cUISoundInterface, 0x4);

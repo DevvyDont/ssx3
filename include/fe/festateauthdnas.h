@@ -95,19 +95,27 @@ struct cFEStateAuthDNAS : public cFEStateNet {
 
     // Methods bound to their retail symbols by asm labels.
     cFEStateAuthDNAS(cUIEngine* pEngine, cFEStateNet* pParentState) __asm__("__16cFEStateAuthDNASP9cUIEngineP11cFEStateNet");
-    cFEStateAuthDNAS();
+    cFEStateAuthDNAS() : cFEStateNet(0, 0)
+    {
+        mpAuth = 0;
+        mpTextAuth = 0;
+        miState = 0;
+        unk_6F4 = 2;
+        unk_6F8 = 0x1E;
+        mpustrText = 0;
+    }
     virtual ~cFEStateAuthDNAS();   // g++'s own symbol _$_16cFEStateAuthDNAS (the retail label renamed)
     virtual void onCreateScreen();
     virtual bool onInputBegin(cUIInput* obj);
     virtual void onUpdate();
-    virtual bool onLoseTransition();
+    virtual bool onLoseTransition() { return true; }
     virtual void onWidgetEvent(cUIThing* pWidget, unsigned int msg);
     virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int key, unsigned int);
     virtual void onWidgetCreate(cUIThing* pWidget);
-    int isOnlineState();
+    int isOnlineState() { return 0; }
     virtual int handleEvent(int msg, void* pParam);
-    virtual bool onGainTransition(bool);
-    virtual void publishPresence();
+    virtual bool onGainTransition(bool) { return true; }
+    virtual void publishPresence() {}
 };
 
 CHECK_OFFSET(cFEStateAuthDNAS, mpAuth, 0x6D0);
@@ -156,18 +164,23 @@ struct cFEStateAuthDNASError : public cFEStateNet {
         unsigned short* pustrFooter, unsigned short* pustrTitle)
         __asm__("__21cFEStateAuthDNASErrorP9cUIEngineP11cFEStateNetPUsN23");
     virtual ~cFEStateAuthDNASError();   // g++'s own symbol _$_21cFEStateAuthDNASError (the retail label renamed)
-    cFEStateAuthDNASError();
+    cFEStateAuthDNASError() : cFEStateNet(0, 0)
+    {
+        mpustrBody = 0;
+        mpustrFooter = 0;
+        mpustrTitle = 0;
+    }
     // onWidgetCreate stays a C function (cFEStateAuthDNASError::onWidgetCreate): declared first, it is the vtable's key
     // function, which keeps the vtable out of the units defining the other overrides
     virtual void onWidgetCreate(cUIThing* obj);
     virtual bool onGainTransition(bool on);
     virtual void onWidgetEvent(cUIThing* pWidget, unsigned int msg);
-    virtual bool onLoseTransition();
+    virtual bool onLoseTransition() { return true; }
     virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int key, unsigned int);
-    int isOnlineState();
+    int isOnlineState() { return 0; }
     virtual int handleEvent(int msg, void* pParam);
     virtual void onCreateScreen();
-    virtual void publishPresence();
+    virtual void publishPresence() {}
 };
 
 CHECK_OFFSET(cFEStateAuthDNASError, mpustrBody, 0x6D0);

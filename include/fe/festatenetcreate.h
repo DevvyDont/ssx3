@@ -89,8 +89,12 @@ struct cFEStateCreateStep1 : public cFEStateNet {
                                     //       cFEStateCreateStep1::onGainTransition enables it (its slot 8) only when all four strings are set (cFEStateCreateStep1::isFormFilled)
 
     cFEStateCreateStep1(cUIEngine* pEngine, int bNewAccount);
-    cFEStateCreateStep1();
-    virtual ~cFEStateCreateStep1();   // g++'s own symbol _$_19cFEStateCreateStep1 (the retail label renamed)
+    cFEStateCreateStep1() : cFEStateNet(0, 0)
+    {
+        mbEditAccount = 1;
+        mpStaticContinue = 0;
+    }
+    virtual ~cFEStateCreateStep1() {}
     virtual void onPopupEvent(cUIState*pPopup, unsigned int Event);
     virtual void onCreateScreen();
     virtual bool onGainTransition(bool bFirstTime);
@@ -120,7 +124,7 @@ struct cFEStateCreateStep1 : public cFEStateNet {
     void restoreAccountFields();
     void submitAccountEdit();
     void markChangedFields();
-    int isOnlineState();
+    int isOnlineState() { return 0; }
 };
 
 CHECK_OFFSET(cFEStateCreateStep1, mpAccount, 0x6D0);
@@ -169,8 +173,8 @@ struct cFEStateCreateStep2 : public cFEStateNet {
 
     // Methods bound to their retail symbols by asm labels.
     cFEStateCreateStep2(cUIEngine* pEngine) __asm__("__19cFEStateCreateStep2P9cUIEngine");
-    cFEStateCreateStep2();
-    virtual ~cFEStateCreateStep2();   // g++'s own symbol _$_19cFEStateCreateStep2 (the retail label renamed)
+    cFEStateCreateStep2() : cFEStateNet(0, 0) {}
+    virtual ~cFEStateCreateStep2() {}
     virtual void onCreateScreen();
     virtual void onWidgetCreate(cUIThing* box);
     virtual void onWidgetEvent(cUIThing* pWidget, unsigned int msg);
@@ -200,7 +204,7 @@ struct cFEStateCreateStep2 : public cFEStateNet {
     bool canSubmit();
     bool checkAge(int code);
     bool checkLegalAccepted();
-    int isOnlineState();
+    int isOnlineState() { return 0; }
 };
 
 CHECK_OFFSET(cFEStateCreateStep2, mpAccount, 0x6D0);

@@ -63,8 +63,8 @@ struct cFEStateNetQuickMessages : public cFEStateNet {
 
     // Methods bound to their retail symbols by asm labels.
     cFEStateNetQuickMessages(cUIEngine* pEngine) __asm__("__24cFEStateNetQuickMessagesP9cUIEngine");
-    cFEStateNetQuickMessages();
-    virtual ~cFEStateNetQuickMessages();   // g++'s own symbol _$_24cFEStateNetQuickMessages (the retail label renamed)
+    cFEStateNetQuickMessages() : cFEStateNet(0, 0) {}
+    virtual ~cFEStateNetQuickMessages() {}
     virtual void onPopupEvent(cUIState*pPopup, unsigned int Event);
     virtual void onCreateScreen();
     virtual bool onGainTransition(bool bFirstTime);
@@ -77,7 +77,7 @@ struct cFEStateNetQuickMessages : public cFEStateNet {
     void handleKeyboardText();
     void onResetMessagesPopupEvent(cUIState* popup, int event);
     void onSaveChangesPopupEvent(cUIState* popup, int event);
-    int isChanged();
+    int isChanged() { return (mbChanged); }
     void showMessageRow(int idx);
 };
 

@@ -49,7 +49,7 @@
 #include "be/beintsavefile.h"
 #include "fe/hudradar.h"
 #include "fe/ovstateenterlodge.h"
-#include "fe/ovstateheat.h"
+#include "fe/ovstatepreevent.h"
 #include "fe/ovstaterewards.h"
 #include "fe/ovstatetoptimes.h"
 #include "fe/uitemplatemap.h"

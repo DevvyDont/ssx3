@@ -64,24 +64,13 @@ struct cOVState : public cUIState {
     //   [R] _vt$8cOVState cOVState_vtbl, stored by cOVState_cOVState after the base ctor
     // The default constructor is retail's uncalled out-of-line copy cOVState::cOVState (null engine, no fields set).
     cOVState();
-    // inline: every overlay constructor (and cOVStateManager_triggerOverlay) inlines it; retail's out-of-line copy
-    // cOVState_cOVState stays a C function
-    cOVState(cUIEngine* engine, tOVStateEnum id) : cUIState(engine)
-    {
-        mOVID = id;
-        mDoneTransition = 0;
-        mAllowPauseMenu = false;
-        mRemovePDA = 0;
-        strcpy(mszChatBuff, " ");
-    }
+    cOVState(cUIEngine* engine, tOVStateEnum id) RETAIL_CTOR_NAME("cOVState_cOVState");
     // cOVState's notes on cUIState's fields:
     //   mpEngine: [R] the ctor's engine argument; [U] cUIStateStack::findState(mpEngine + 0x18)
     //   mCtrlBits: [R] ctor stores 0xF; [U] masks in cUIState::setCtrlBitsByCtrlIndex / cFEState::setControllerFilter
     //   mpScreen: [R] ctor zeroes it; [U] cUIScreen::getObjectByHashName(mpScreen, ...)
     // --- cOVState
     // cOVState's own slots ([R] cOVState_vtbl; types [O] On Tour's class cOVState):
-    // inline and empty: every overlay's destructor inlines it; retail's out-of-line copy cOVState::~cOVState stays a
-    // C function
     virtual ~cOVState() {}
     virtual bool allowPauseMenu();                              // 25
     int mDoneTransition;        // 0x048 [O] (On Tour: bool at 0x48); [R] cOVState_cOVState zeroes it
@@ -117,6 +106,15 @@ struct cOVState : public cUIState {
     static int platinumMedalFlag __asm__("cOVState_platinumMedalFlag");
 };
 
+inline cOVState::cOVState(cUIEngine* engine, tOVStateEnum id) : cUIState(engine)
+{
+    mOVID = id;
+    mDoneTransition = 0;
+    mAllowPauseMenu = false;
+    mRemovePDA = 0;
+    strcpy(mszChatBuff, " ");
+}
+
 CHECK_OFFSET(cOVState, mDoneTransition, 0x48);
 CHECK_OFFSET(cOVState, mAllowPauseMenu, 0x4C);
 CHECK_OFFSET(cOVState, mRestoreCutSceneMode, 0x50);
@@ -127,81 +125,25 @@ CHECK_SIZE(cOVState, 0x9C);
 RETAIL_VTABLE_ALIAS("_vt$8cOVState", "cOVState_vtbl")
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Six overlays that have no header of their own yet (names from their retail vtables; ids from tOVStateEnum above;
-// their other methods are still declared on cOVState as <NAME>_method). All but cOVState_PRIVATEMESSAGE (0xE4) have
-// no members: [R] cMemMan_alloc(0x9C, "cOVStateOverlay") in cOVStateManager_triggerOverlay, which
-// builds each inline. Constructors and destructors in fe/all_in_one_fe.cpp. The vtables of FREESTYLE_PREEVENT and
-// MULTI_PREEVENT reuse cOVTemplate_Simple_onWidgetEvent / onWidgetMenu, so EA derives them from cOVTemplate_Simple
-// (fe/ovtemplatedialog.h) like cOVState_HEAT_PREEVENT (fe/ovstateheat.h); here, as there, they derive from cOVState.
+// Three overlays that have no header of their own yet (names from their retail vtables; ids from tOVStateEnum above).
+// cOVState_EMPTY and cOVState_PEAKCHAL_RESULTS have no members: [R] cOVStateManager_triggerOverlay allocates 0x9C bytes
+// for them.
 
 // cOVState_EMPTY: overlay id 14, a bare cOVState: its vtable overrides nothing but the destructor.
 struct cOVState_EMPTY : public cOVState {
     // the vptr: [R] cOVState_EMPTY_vtbl; cOVStateManager_triggerOverlay builds it inline (no out-of-line constructor)
     cOVState_EMPTY(cUIEngine* engine, tOVStateEnum overlayId) : cOVState(engine, overlayId) {}
-    virtual ~cOVState_EMPTY();   // g++'s own symbol _$_14cOVState_EMPTY (the retail label renamed)
+    virtual ~cOVState_EMPTY() {}
 };
 
 CHECK_SIZE(cOVState_EMPTY, 0x9C);
 RETAIL_VTABLE_ALIAS("_vt$14cOVState_EMPTY", "cOVState_EMPTY_vtbl")
 
-// cOVState_FREESTYLE_PREEVENT: overlay id 9, the freestyle pre-event screen (onCreateScreen adds "41freestyle_pre").
-struct cOVState_FREESTYLE_PREEVENT : public cOVState {
-    // the vptr: [R] cOVState_FREESTYLE_PREEVENT_vtbl, stored after cOVState_vtbl by the constructors
-    cOVState_FREESTYLE_PREEVENT(cUIEngine* engine, tOVStateEnum overlayId);
-    // g++'s own symbol _$_27cOVState_FREESTYLE_PREEVENT (the retail label renamed)
-    virtual ~cOVState_FREESTYLE_PREEVENT();
-    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
-    virtual void onWidgetEvent(cUIThing* pWidget, unsigned int Event) __asm__("cOVTemplate_Simple_onWidgetEvent");
-    virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int index)
-        __asm__("cOVTemplate_Simple_onWidgetMenu");
-    virtual void onCreateScreen();
-    virtual void onGainFocus(cUIState* pPrevState);
-};
-
-CHECK_SIZE(cOVState_FREESTYLE_PREEVENT, 0x9C);
-RETAIL_VTABLE_ALIAS("_vt$27cOVState_FREESTYLE_PREEVENT", "cOVState_FREESTYLE_PREEVENT_vtbl")
-
-// cOVState_CHALLENGE_PREEVENT: overlay id 20, the rival / peak challenge pre-event screen ("68rival_pre").
-struct cOVState_CHALLENGE_PREEVENT : public cOVState {
-    // the vptr: [R] cOVState_CHALLENGE_PREEVENT_vtbl, stored after cOVState_vtbl by the constructors
-    cOVState_CHALLENGE_PREEVENT(cUIEngine* engine, tOVStateEnum overlayId);
-    // g++'s own symbol _$_27cOVState_CHALLENGE_PREEVENT (the retail label renamed)
-    virtual ~cOVState_CHALLENGE_PREEVENT();
-    virtual bool onGainTransition(bool firstTime);
-    virtual void onWidgetEvent(cUIThing* widget, unsigned int event);
-    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
-    virtual void onCreateScreen();
-    virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int index);
-};
-
-CHECK_SIZE(cOVState_CHALLENGE_PREEVENT, 0x9C);
-RETAIL_VTABLE_ALIAS("_vt$27cOVState_CHALLENGE_PREEVENT", "cOVState_CHALLENGE_PREEVENT_vtbl")
-
-// cOVState_MULTI_PREEVENT: overlay id 21, the multiplayer pre-event screen (onCreateScreen adds "50multifs_pre").
-struct cOVState_MULTI_PREEVENT : public cOVState {
-    // the vptr: [R] cOVState_MULTI_PREEVENT_vtbl, stored after cOVState_vtbl by the constructors
-    cOVState_MULTI_PREEVENT(cUIEngine* engine, tOVStateEnum overlayId);
-    virtual ~cOVState_MULTI_PREEVENT();   // g++'s own symbol _$_23cOVState_MULTI_PREEVENT (the retail label renamed)
-    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
-    virtual void onWidgetEvent(cUIThing* pWidget, unsigned int Event) __asm__("cOVTemplate_Simple_onWidgetEvent");
-    virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int index)
-        __asm__("cOVTemplate_Simple_onWidgetMenu");
-    virtual void onCreateScreen();
-    virtual void onGainFocus(cUIState* pPrevState);
-    virtual bool onGainTransition(bool bFirstTime);
-    virtual void onLoseFocus(cUIState* pNextState);
-    virtual void onUpdate();
-};
-
-CHECK_SIZE(cOVState_MULTI_PREEVENT, 0x9C);
-RETAIL_VTABLE_ALIAS("_vt$23cOVState_MULTI_PREEVENT", "cOVState_MULTI_PREEVENT_vtbl")
-
 // cOVState_PEAKCHAL_RESULTS: overlay id 22, the peak-challenge results screen ("70peakchal_results").
 struct cOVState_PEAKCHAL_RESULTS : public cOVState {
     // the vptr: [R] cOVState_PEAKCHAL_RESULTS_vtbl, stored after cOVState_vtbl by the constructors
-    cOVState_PEAKCHAL_RESULTS(cUIEngine* engine, tOVStateEnum overlayId);
-    // g++'s own symbol _$_25cOVState_PEAKCHAL_RESULTS (the retail label renamed)
-    virtual ~cOVState_PEAKCHAL_RESULTS();
+    cOVState_PEAKCHAL_RESULTS(cUIEngine* engine, tOVStateEnum overlayId) : cOVState(engine, overlayId) {}
+    virtual ~cOVState_PEAKCHAL_RESULTS() {}
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
     virtual void onCreateScreen();
     virtual void onGainFocus(cUIState* pPrevState);
@@ -219,9 +161,9 @@ RETAIL_VTABLE_ALIAS("_vt$25cOVState_PEAKCHAL_RESULTS", "cOVState_PEAKCHAL_RESULT
 // named from retail use.
 struct cOVState_PRIVATEMESSAGE : public cOVState {
     // the vptr: [R] cOVState_PRIVATEMESSAGE_vtbl, stored after cOVState_vtbl by the constructors
-    cOVState_PRIVATEMESSAGE();
-    cOVState_PRIVATEMESSAGE(cUIEngine* engine, tOVStateEnum overlayId);
-    virtual ~cOVState_PRIVATEMESSAGE();   // g++'s own symbol _$_23cOVState_PRIVATEMESSAGE (the retail label renamed)
+    cOVState_PRIVATEMESSAGE() : cOVState(0, kOVSTATE_NULL) {}
+    cOVState_PRIVATEMESSAGE(cUIEngine* engine, tOVStateEnum overlayId) : cOVState(engine, overlayId) {}
+    virtual ~cOVState_PRIVATEMESSAGE() {}
     // cUIState overrides ([R] cOVState_PRIVATEMESSAGE_vtbl's entries; cUIState's [O] signatures)
     virtual void onCreateScreen();
     virtual bool onGainTransition(bool bFirstTime);
@@ -253,10 +195,7 @@ CHECK_SIZE(cOVState_PRIVATEMESSAGE, 0xE4);
 
 RETAIL_VTABLE_ALIAS("_vt$23cOVState_PRIVATEMESSAGE", "cOVState_PRIVATEMESSAGE_vtbl")
 
-extern char cOVState_CHALLENGE_PREEVENT_vtbl[];
 extern char cOVState_EMPTY_vtbl[];
-extern char cOVState_FREESTYLE_PREEVENT_vtbl[];
-extern char cOVState_MULTI_PREEVENT_vtbl[];
 extern char cOVState_PEAKCHAL_RESULTS_vtbl[];
 extern char cOVState_PRIVATEMESSAGE_vtbl[];
 extern char cOVState_vtbl[];

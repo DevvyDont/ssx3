@@ -17,8 +17,8 @@
 struct cFEStateOnlineMainMenu : public cFEStateNet {
     // Methods bound to their retail symbols by asm labels.
     cFEStateOnlineMainMenu(cUIEngine* pEngine) __asm__("__22cFEStateOnlineMainMenuP9cUIEngine");
-    cFEStateOnlineMainMenu();
-    virtual ~cFEStateOnlineMainMenu();   // g++'s own symbol _$_22cFEStateOnlineMainMenu (the retail label renamed)
+    cFEStateOnlineMainMenu() : cFEStateNet(0, 0) {}
+    virtual ~cFEStateOnlineMainMenu() {}
     virtual void onUpdate();
     virtual void onCreateScreen();
     virtual void onWidgetCreate(cUIThing* obj);

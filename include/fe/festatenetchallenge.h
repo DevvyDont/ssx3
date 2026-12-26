@@ -125,11 +125,19 @@ struct cFEStateChallengePopup : public cFEStateNet {
 
     // Methods bound to their retail symbols by asm labels.
     cFEStateChallengePopup(cUIEngine* engine, cUIState* owner);
-    cFEStateChallengePopup();
-    virtual ~cFEStateChallengePopup();   // g++'s own symbol _$_22cFEStateChallengePopup (the retail label renamed)
+    cFEStateChallengePopup() : cFEStateNet(0, 0)
+    {
+        mpEventOptions = cFEStateChallengePopup::defaultEventOptions;
+        mbChallengeSent = 0;
+    }
+    virtual ~cFEStateChallengePopup()
+    {
+        cFEStateNet* parent = (cFEStateNet*)mpParentState;
+        parent->publishPresence();
+    }
     virtual void onPopupEvent(cUIState*pPopup, unsigned int Event);
     virtual void onCreateScreen();
-    virtual bool onLoseTransition();
+    virtual bool onLoseTransition() { return true; }
     virtual bool onGainTransition(bool);
     virtual void onUpdate();
     virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int key, unsigned int);
@@ -206,13 +214,16 @@ struct cFEStateChallengeReceivedPopup : public cFEStateNet {
     // Methods bound to their retail symbols by asm labels.
     cFEStateChallengeReceivedPopup(cUIEngine* pEngine, cFEStateNet* pParentState, const char* name)
         __asm__("__30cFEStateChallengeReceivedPopupP9cUIEngineP11cFEStateNetPCc");
-    cFEStateChallengeReceivedPopup();
-    // g++'s own symbol _$_30cFEStateChallengeReceivedPopup (the retail label renamed)
-    virtual ~cFEStateChallengeReceivedPopup();
+    cFEStateChallengeReceivedPopup() : cFEStateNet(0, 0) {}
+    virtual ~cFEStateChallengeReceivedPopup()
+    {
+        cFEStateNet* parent = (cFEStateNet*)mpParentState;
+        parent->publishPresence();
+    }
     virtual bool onGainTransition(bool bFirstTime);
     virtual void onCreateScreen();
     virtual void onWidgetCreate(cUIThing* obj);
-    virtual bool onLoseTransition();
+    virtual bool onLoseTransition() { return true; }
     virtual void onUpdate();
     virtual void onWidgetEvent(cUIThing* obj, unsigned int msg);
     virtual void onPopupEvent(cUIState* pPopup, unsigned int Event);

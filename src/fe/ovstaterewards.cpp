@@ -10,7 +10,7 @@
 #include "sound/ssxaudio.h"
 #include "ui/uistate.h"
 #include "be/beintnewrace.h"
-#include "fe/ovstateheat.h"
+#include "fe/ovstatepreevent.h"
 #include "fe/ovstaterewards.h"
 #include "fe/ovstatepause.h"
 #include "fe/ovstatesavereplay.h"

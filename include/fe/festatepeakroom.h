@@ -40,11 +40,11 @@ struct cFEStatePeakRoom : public cFEState {
     int mPeakNum;                        // 0x0E0 [O]
 
     // Methods bound to their retail symbols by asm labels.
-    cFEStatePeakRoom();
+    cFEStatePeakRoom() : cFEState(0) {}
     cFEStatePeakRoom(cUIEngine* pEngine, signed char userNum, int peakNum);
     void updateHelpText(int trophyType);
     void updateMedalsList(int trophyType);
-    virtual ~cFEStatePeakRoom();   // g++'s own symbol _$_16cFEStatePeakRoom (the retail label renamed)
+    virtual ~cFEStatePeakRoom() {}
     virtual void onCreateScreen();
     virtual void onWidgetCreate(cUIThing* pWidget);
     virtual void onWidgetEvent(cUIThing* pWidget, unsigned int Event);

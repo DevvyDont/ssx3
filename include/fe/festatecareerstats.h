@@ -47,7 +47,7 @@ struct cFEStateCareerStats : public cFEState {
 
     // Methods bound to their retail symbols by asm labels.
     cFEStateCareerStats(cUIEngine* engine);
-    cFEStateCareerStats();   // the engine-less copy
+    cFEStateCareerStats() {}   // the engine-less copy
     void setupLayout();
     void setupMenuFocus(int menu);
     void setupHighlightsList();
@@ -57,7 +57,7 @@ struct cFEStateCareerStats : public cFEState {
     void setupRidersBest();
     int getOwnedMedalByith(unsigned int mask, int n, int count);
     void initTotalEventMedal();
-    virtual ~cFEStateCareerStats();   // g++'s own symbol _$_19cFEStateCareerStats (the retail label renamed)
+    virtual ~cFEStateCareerStats() {}
     virtual void onCreateScreen();
     virtual bool onGainTransition(bool on);
     virtual void onGainFocus(cUIState*);

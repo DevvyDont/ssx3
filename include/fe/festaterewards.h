@@ -26,6 +26,7 @@ struct cTextureElement;
 #include "ui/uistate.h"
 #include "ui/uitext.h"
 #include "fe/festate.h"
+#include "be/berewarddb.h"
 
 struct cListNode;
 struct cUIEngine;
@@ -67,19 +68,19 @@ struct cFEStateRewardGalleryBase : public cFEState {
     }
     // cFEStateRewardGalleryBase's own slots ([R] cFEStateRewardGalleryBase_vtbl; types and order [O] On Tour's class,
     // whose extra getIconID(const char*) is retail's non-virtual cFEStateRewardGalleryBase_getIconID):
-    virtual const char* getIconsFileName();   // 25
-    virtual int getIconID(int index);   // 26
-    virtual const cTextureElement* getTextureElement(int index);                    // 27
-    virtual void allocRewards();                                                    // 28
-    virtual void purgeRewards();                                                    // 29
+    virtual const char* getIconsFileName() { return 0; }   // 25
+    virtual int getIconID(int) { return -0x1; }   // 26
+    virtual const cTextureElement* getTextureElement(int) { return 0; }                    // 27
+    virtual void allocRewards() {}                                                    // 28
+    virtual void purgeRewards() {}                                                    // 29
     virtual void buyReward(int rIndex);                                             // 30
     virtual void showReward(int rIndex);                                            // 31
     virtual void showBuyPopup(int rIndex);                                          // 32
     virtual void updateHelpText(int rIndex);                                        // 33
-    virtual const void* getReward(int index);                                       // 34
-    virtual int getRewardCost(const void* pReward);                                 // 35
-    virtual int getRewardStoreNum(const void* pReward);                             // 36
-    virtual const char* getRewardName(const void* pReward);                         // 37
+    virtual const void* getReward(int) { return 0; }                                       // 34
+    virtual int getRewardCost(const void*) { return 0; }                                 // 35
+    virtual int getRewardStoreNum(const void*) { return 0; }                             // 36
+    virtual const char* getRewardName(const void*) { return 0; }                         // 37
     virtual bool isRewardOwned(int rIndex);                                         // 38
     virtual void updateRow(int rowNum);                                             // 39
     virtual void updateList();                                                      // 40
@@ -125,11 +126,11 @@ struct cFEStateRewardGalleryBase : public cFEState {
     cUIThing* mpIconBacks[kNumRows][kNumColumns];
 
     // Methods bound to their retail symbols by asm labels.
-    cFEStateRewardGalleryBase();
+    cFEStateRewardGalleryBase() : cFEState(0) {}
     cFEStateRewardGalleryBase(cUIEngine* pEngine, signed char userNum, int inStore, int rewardType);
     int getIconID(const char* name) __asm__("cFEStateRewardGalleryBase_getIconID");
-    int getStoreNum() const;
-    unsigned int isInStore() const;
+    int getStoreNum() const { return (mStoreNum); }
+    unsigned int isInStore() const { return (unsigned int) ~(mStoreNum) >> 0x1F; }
     int isIconsLoaded() { return (mLoadingState >> 3) & 1; }
     int isRewardsLoaded() { return (mLoadingState >> 1) & 1; }
     void setHelpText(const char* id) { mpHelpText->setUnicodeStringByID(GetHashValue32(id)); }  // (name ours; inlined)
@@ -234,22 +235,33 @@ struct cFEStateRewardGalleryPosters : public cFEStateRewardGalleryBase {
                                     //       returns one, getIconID reads its icon name
 
     cFEStateRewardGalleryPosters(cUIEngine* pEngine, signed char userNum, int inStore);
-#if !RETAIL_VTABLES
-    // Host build: the engine-less constructor; retail has only its out-of-line copy cFEStateRewardGalleryPosters1.
-    cFEStateRewardGalleryPosters() {}
-#endif
-    void* cFEStateRewardGalleryPosters1();
-    // g++'s own symbol _$_28cFEStateRewardGalleryPosters (the retail label renamed)
-    virtual ~cFEStateRewardGalleryPosters();
+    cFEStateRewardGalleryPosters() RETAIL_CTOR_NAME("cFEStateRewardGalleryPosters1__28cFEStateRewardGalleryPosters");
+    virtual ~cFEStateRewardGalleryPosters() {}
     virtual void allocRewards();
     virtual void purgeRewards();
-    virtual const void* getReward(int i);
-    virtual int getRewardStoreNum(const void* other);
-    virtual const char* getRewardName(const void* other);
+    virtual const void* getReward(int i) { return mpPosters[i]; }
+    virtual int getRewardStoreNum(const void* other)
+    {
+        tPosterInfo* poster = (tPosterInfo*)other;
+        return poster->mStoreNum;
+    }
+    virtual const char* getRewardName(const void* other)
+    {
+        tPosterInfo* poster = (tPosterInfo*)other;
+        return poster->mNameStringID;
+    }
     virtual const char* getIconsFileName();
     virtual int getIconID(int index);
-    virtual int getRewardCost(const void* pReward);
+    virtual int getRewardCost(const void* pReward)
+    {
+        const tPosterInfo* reward = (const tPosterInfo*)pReward;
+        int value = reward->mCost;
+        if (value > 0) value = value * 10;
+        return value;
+    }
 };
+
+inline cFEStateRewardGalleryPosters::cFEStateRewardGalleryPosters() {}
 
 CHECK_OFFSET(cFEStateRewardGalleryPosters, mpDBPosters, 0xA24);
 CHECK_OFFSET(cFEStateRewardGalleryPosters, mpPosters, 0xA28);
@@ -276,23 +288,34 @@ struct cFEStateRewardGalleryTradingCards : public cFEStateRewardGalleryBase {
                                     //       returns one, getIconID reads its icon name
 
     cFEStateRewardGalleryTradingCards(cUIEngine* pEngine, signed char userNum, int inStore);
-#if !RETAIL_VTABLES
-    // Host build: the engine-less constructor; retail has only its out-of-line copy cFEStateRewardGalleryTradingCards1.
-    cFEStateRewardGalleryTradingCards() {}
-#endif
-    void* cFEStateRewardGalleryTradingCards1();
+    cFEStateRewardGalleryTradingCards() RETAIL_CTOR_NAME("cFEStateRewardGalleryTradingCards1__33cFEStateRewardGalleryTradingCards");
 
-    // g++'s own symbol _$_33cFEStateRewardGalleryTradingCards (the retail label renamed)
-    virtual ~cFEStateRewardGalleryTradingCards();
+    virtual ~cFEStateRewardGalleryTradingCards() {}
     virtual void allocRewards();
     virtual void purgeRewards();
-    virtual const void* getReward(int i);
-    virtual int getRewardStoreNum(const void* other);
-    virtual const char* getRewardName(const void* other);
+    virtual const void* getReward(int i) { return mpTradingCards[i]; }
+    virtual int getRewardStoreNum(const void* other)
+    {
+        tTradingCardInfo* card = (tTradingCardInfo*)other;
+        return card->mStoreNum;
+    }
+    virtual const char* getRewardName(const void* other)
+    {
+        tTradingCardInfo* card = (tTradingCardInfo*)other;
+        return card->mNameStringID;
+    }
     virtual const char* getIconsFileName();
     virtual int getIconID(int index);
-    virtual int getRewardCost(const void* pReward);
+    virtual int getRewardCost(const void* pReward)
+    {
+        const tTradingCardInfo* reward = (const tTradingCardInfo*)pReward;
+        int value = reward->mCost;
+        if (value > 0) value = value * 10;
+        return value;
+    }
 };
+
+inline cFEStateRewardGalleryTradingCards::cFEStateRewardGalleryTradingCards() {}
 
 CHECK_OFFSET(cFEStateRewardGalleryTradingCards, mpDBTradingCards, 0xA24);
 CHECK_OFFSET(cFEStateRewardGalleryTradingCards, mpTradingCards, 0xA28);
@@ -320,23 +343,34 @@ struct cFEStateRewardGalleryConceptArts : public cFEStateRewardGalleryBase {
                                     //       returns one, getIconID reads its icon name
 
     cFEStateRewardGalleryConceptArts(cUIEngine* pEngine, signed char userNum, int inStore);
-#if !RETAIL_VTABLES
-    // Host build: the engine-less constructor; retail has only its out-of-line copy cFEStateRewardGalleryConceptArts1.
-    cFEStateRewardGalleryConceptArts() {}
-#endif
-    void* cFEStateRewardGalleryConceptArts1();
+    cFEStateRewardGalleryConceptArts() RETAIL_CTOR_NAME("cFEStateRewardGalleryConceptArts1__32cFEStateRewardGalleryConceptArts");
 
-    // g++'s own symbol _$_32cFEStateRewardGalleryConceptArts (the retail label renamed)
-    virtual ~cFEStateRewardGalleryConceptArts();
+    virtual ~cFEStateRewardGalleryConceptArts() {}
     virtual void allocRewards();
     virtual void purgeRewards();
-    virtual const void* getReward(int i);
-    virtual int getRewardStoreNum(const void* other);
-    virtual const char* getRewardName(const void* other);
+    virtual const void* getReward(int i) { return mpConceptArts[i]; }
+    virtual int getRewardStoreNum(const void* other)
+    {
+        tConceptArtInfo* art = (tConceptArtInfo*)other;
+        return art->mStoreNum;
+    }
+    virtual const char* getRewardName(const void* other)
+    {
+        tConceptArtInfo* art = (tConceptArtInfo*)other;
+        return art->mNameStringID;
+    }
     virtual const char* getIconsFileName();
     virtual int getIconID(int index);
-    virtual int getRewardCost(const void* pReward);
+    virtual int getRewardCost(const void* pReward)
+    {
+        const tConceptArtInfo* reward = (const tConceptArtInfo*)pReward;
+        int value = reward->mCost;
+        if (value > 0) value = value * 10;
+        return value;
+    }
 };
+
+inline cFEStateRewardGalleryConceptArts::cFEStateRewardGalleryConceptArts() {}
 
 CHECK_OFFSET(cFEStateRewardGalleryConceptArts, mpDBConceptArts, 0xA24);
 CHECK_OFFSET(cFEStateRewardGalleryConceptArts, mpConceptArts, 0xA28);
@@ -363,22 +397,33 @@ struct cFEStateRewardGalleryVideos : public cFEStateRewardGalleryBase {
                                     //       returns one, getIconID reads its icon name
 
     cFEStateRewardGalleryVideos(cUIEngine* pEngine, signed char userNum, int inStore);
-#if !RETAIL_VTABLES
-    // Host build: the engine-less constructor; retail has only its out-of-line copy cFEStateRewardGalleryVideos1.
-    cFEStateRewardGalleryVideos() {}
-#endif
-    void* cFEStateRewardGalleryVideos1();
-    // g++'s own symbol _$_27cFEStateRewardGalleryVideos (the retail label renamed)
-    virtual ~cFEStateRewardGalleryVideos();
+    cFEStateRewardGalleryVideos() RETAIL_CTOR_NAME("cFEStateRewardGalleryVideos1__27cFEStateRewardGalleryVideos");
+    virtual ~cFEStateRewardGalleryVideos() {}
     virtual void allocRewards();
     virtual void purgeRewards();
-    virtual const void* getReward(int i);
-    virtual int getRewardStoreNum(const void* other);
-    virtual const char* getRewardName(const void* other);
+    virtual const void* getReward(int i) { return mpVideos[i]; }
+    virtual int getRewardStoreNum(const void* other)
+    {
+        tVideoInfo* video = (tVideoInfo*)other;
+        return video->mStoreNum;
+    }
+    virtual const char* getRewardName(const void* other)
+    {
+        tVideoInfo* video = (tVideoInfo*)other;
+        return video->mNameStringID;
+    }
     virtual const char* getIconsFileName();
     virtual int getIconID(int index);
-    virtual int getRewardCost(const void* pReward);
+    virtual int getRewardCost(const void* pReward)
+    {
+        const tVideoInfo* reward = (const tVideoInfo*)pReward;
+        int value = reward->mCost;
+        if (value > 0) value = value * 10;
+        return value;
+    }
 };
+
+inline cFEStateRewardGalleryVideos::cFEStateRewardGalleryVideos() {}
 
 CHECK_OFFSET(cFEStateRewardGalleryVideos, mpDBVideos, 0xA24);
 CHECK_OFFSET(cFEStateRewardGalleryVideos, mpVideos, 0xA28);
@@ -404,22 +449,33 @@ struct cFEStateRewardGalleryToys : public cFEStateRewardGalleryBase {
                                     //       returns one, getIconID reads its icon name
 
     cFEStateRewardGalleryToys(cUIEngine* pEngine, signed char userNum, int inStore);
-#if !RETAIL_VTABLES
-    // Host build: the engine-less constructor; retail has only its out-of-line copy cFEStateRewardGalleryToys1.
-    cFEStateRewardGalleryToys() {}
-#endif
-    void* cFEStateRewardGalleryToys1();
-    // g++'s own symbol _$_25cFEStateRewardGalleryToys (the retail label renamed)
-    virtual ~cFEStateRewardGalleryToys();
+    cFEStateRewardGalleryToys() RETAIL_CTOR_NAME("cFEStateRewardGalleryToys1__25cFEStateRewardGalleryToys");
+    virtual ~cFEStateRewardGalleryToys() {}
     virtual void allocRewards();
     virtual void purgeRewards();
-    virtual const void* getReward(int i);
-    virtual int getRewardStoreNum(const void* other);
-    virtual const char* getRewardName(const void* other);
+    virtual const void* getReward(int i) { return mpToys[i]; }
+    virtual int getRewardStoreNum(const void* other)
+    {
+        tToyInfo* toy = (tToyInfo*)other;
+        return toy->mStoreNum;
+    }
+    virtual const char* getRewardName(const void* other)
+    {
+        tToyInfo* toy = (tToyInfo*)other;
+        return toy->mNameStringID;
+    }
     virtual const char* getIconsFileName();
     virtual int getIconID(int index);
-    virtual int getRewardCost(const void* pReward);
+    virtual int getRewardCost(const void* pReward)
+    {
+        const tToyInfo* reward = (const tToyInfo*)pReward;
+        int value = reward->mCost;
+        if (value > 0) value = value * 10;
+        return value;
+    }
 };
+
+inline cFEStateRewardGalleryToys::cFEStateRewardGalleryToys() {}
 
 CHECK_OFFSET(cFEStateRewardGalleryToys, mpDBToys, 0xA24);
 CHECK_OFFSET(cFEStateRewardGalleryToys, mpToys, 0xA28);
@@ -446,22 +502,33 @@ struct cFEStateRewardGalleryCheatChars : public cFEStateRewardGalleryBase {
                                     //       returns one; getTextureElement looks up its texture
 
     cFEStateRewardGalleryCheatChars(cUIEngine* pEngine, signed char userNum, int inStore);
-#if !RETAIL_VTABLES
-    // Host build: the engine-less constructor; retail has only its out-of-line copy cFEStateRewardGalleryCheatChars1.
-    cFEStateRewardGalleryCheatChars() {}
-#endif
-    void* cFEStateRewardGalleryCheatChars1();
+    cFEStateRewardGalleryCheatChars() RETAIL_CTOR_NAME("cFEStateRewardGalleryCheatChars1__31cFEStateRewardGalleryCheatChars");
 
-    // g++'s own symbol _$_31cFEStateRewardGalleryCheatChars (the retail label renamed)
-    virtual ~cFEStateRewardGalleryCheatChars();
+    virtual ~cFEStateRewardGalleryCheatChars() {}
     virtual const cTextureElement* getTextureElement(int index);
     virtual void allocRewards();
     virtual void purgeRewards();
-    virtual const void* getReward(int i);
-    virtual int getRewardStoreNum(const void* other);
-    virtual const char* getRewardName(const void* other);
-    virtual int getRewardCost(const void* pReward);
+    virtual const void* getReward(int i) { return mpCheatChars[i]; }
+    virtual int getRewardStoreNum(const void* other)
+    {
+        tCheatCharInfo* cheatChar = (tCheatCharInfo*)other;
+        return cheatChar->mStoreNum;
+    }
+    virtual const char* getRewardName(const void* other)
+    {
+        tCheatCharInfo* cheatChar = (tCheatCharInfo*)other;
+        return cheatChar->mNameStringID;
+    }
+    virtual int getRewardCost(const void* pReward)
+    {
+        const tCheatCharInfo* reward = (const tCheatCharInfo*)pReward;
+        int value = reward->mCost;
+        if (value > 0) value = value * 10;
+        return value;
+    }
 };
+
+inline cFEStateRewardGalleryCheatChars::cFEStateRewardGalleryCheatChars() {}
 
 CHECK_OFFSET(cFEStateRewardGalleryCheatChars, mpDBCheatChars, 0xA24);
 CHECK_OFFSET(cFEStateRewardGalleryCheatChars, mpCheatChars, 0xA28);

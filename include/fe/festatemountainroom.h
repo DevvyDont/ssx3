@@ -48,9 +48,9 @@ struct cFEStateMountainRoom : public cFEState {
     int mFrontTextureID;                       // 0x0C4 [O]
 
     cFEStateMountainRoom(cUIEngine* pEngine, signed char userNum);
-    cFEStateMountainRoom();
-    bool isPeakPassLoaded();
-    void hidePass();
+    cFEStateMountainRoom() : cFEState(0) {}
+    bool isPeakPassLoaded() { return ~(mTextureFileIndex) == 0; }
+    void hidePass() { ((cUIThing*)mpPassGroup)->setVisible(0); }
     int isPassVisible()
     {
         int visible = 0;

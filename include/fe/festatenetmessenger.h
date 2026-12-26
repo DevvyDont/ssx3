@@ -129,7 +129,7 @@ struct cFEStateNetMessenger : public cFEStateNet {
     virtual void onCreateScreen();
     virtual void onUpdate();
     virtual bool onInputBegin(cUIInput* obj);
-    virtual bool onLoseTransition();
+    virtual bool onLoseTransition() { return true; }
     virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int event, unsigned int value);
     virtual void onWidgetEvent(cUIThing* pWidget, unsigned int msg);
     virtual void onPopupEvent(cUIState* pPopup, unsigned int popupEvent);
@@ -166,7 +166,11 @@ struct cFEStateNetMessenger : public cFEStateNet {
     void updatePendingHints();
     void removeStaleNames();
     void fillRow(unsigned int index, const char* name, int rosterIndex);
-    virtual bool onGainTransition(bool);
+    virtual bool onGainTransition(bool)
+    {
+        publishPresence();
+        return true;
+    }
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
     virtual void publishPresence();
 };

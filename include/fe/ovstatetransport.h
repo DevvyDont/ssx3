@@ -54,9 +54,9 @@ struct cOVState_TRANSPORT : public cOVState {
                                     //       on it; [U] every method passes &mMap to the same-named cUITemplate_MAP_*
                                     //       method
 
-    cOVState_TRANSPORT();
-    cOVState_TRANSPORT(cUIEngine* engine, tOVStateEnum overlayId);
-    virtual ~cOVState_TRANSPORT();   // g++'s own symbol _$_18cOVState_TRANSPORT (the retail label renamed)
+    cOVState_TRANSPORT() : cOVState(0, kOVSTATE_NULL) {}
+    cOVState_TRANSPORT(cUIEngine* engine, tOVStateEnum overlayId) : cOVState(engine, overlayId) { mMap.init(); }
+    virtual ~cOVState_TRANSPORT() {}
     virtual void onWidgetCreate(cUIThing*);
     virtual void onGainFocus(cUIState*);
     virtual void onWidgetEvent(cUIThing*, unsigned int);

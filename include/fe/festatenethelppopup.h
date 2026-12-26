@@ -80,22 +80,22 @@ struct cFEStateNetHelpPopup : public cUIState {
 
     cFEStateNetHelpPopup(cUIEngine* engine, cUIState* owner);
     cFEStateNetHelpPopup();
-    void setScreenName(int value);
-    void setBottomText(int value);
-    void setReferEventsToParent(int value);
-    int getReferEventsToParent();
+    void setScreenName(int value) { muiScreenName = value; }
+    void setBottomText(int value) { muiBottomText = value; }
+    void setReferEventsToParent(int value) { mbReferEventsToParent = value; }
+    int getReferEventsToParent() { return (mbReferEventsToParent); }
     void createAndSetDescriptionString();
     void clear();
     void setNumHelpOptions(int numOptions);
     void setDescription(int descriptionNum, int description);
-    virtual ~cFEStateNetHelpPopup();   // g++'s own symbol _$_20cFEStateNetHelpPopup (the retail label renamed)
+    virtual ~cFEStateNetHelpPopup() {}
     virtual void onCreateScreen();
     virtual void onUpdate();
     virtual void onWidgetCreate(cUIThing* w);
     void setOption(int optionNum, int textId, int iconIndex);
     virtual int handleEvent(int msg, void* msgParam);
     virtual bool onGainTransition(bool bFirstTime);
-    virtual bool onLoseTransition();
+    virtual bool onLoseTransition() { return true; }
     virtual bool onInputBegin(cUIInput*);
     virtual void onWidgetEvent(cUIThing* pWidget, unsigned int msg);
 };

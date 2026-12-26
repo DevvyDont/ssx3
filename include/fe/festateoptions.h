@@ -59,13 +59,12 @@ struct cFEStateOptionsController : public cFEState {
     enum { kTestVibrationFrames = 60 };   // (name ours)
 
     // Methods bound to their retail symbols by asm labels.
-    cFEStateOptionsController();
+    cFEStateOptionsController() : cFEState(0) { mVibrateOn = 0; }
     cFEStateOptionsController(cUIEngine* engine);
     void updateWidget();
     void displayPadConfig(int isDefault);
     void vibratePad(int idx, float x, float y);
-    // g++'s own symbol _$_25cFEStateOptionsController (the retail label renamed)
-    virtual ~cFEStateOptionsController();
+    virtual ~cFEStateOptionsController() {}
     virtual void onCreateScreen();
     virtual void onWidgetEvent(cUIThing* widget, unsigned int event);
     virtual void onUpdate();
@@ -146,11 +145,10 @@ struct cFEStateOptionsDeviceSelect : public cFEMemCard {
     int mbChoseToSave;              // 0x238 [O] (bool); [R] 0; [U] onWidgetEvent sets it on a slot pick (event 5),
                                     //       clears it on back (event 6)
 
-    cFEStateOptionsDeviceSelect();
+    cFEStateOptionsDeviceSelect() : cFEMemCard(0, 0) {}
     cFEStateOptionsDeviceSelect(cUIEngine* engine, int cardMode, int isSave, int isOnline);
 
-    // g++'s own symbol _$_27cFEStateOptionsDeviceSelect (the retail label renamed)
-    virtual ~cFEStateOptionsDeviceSelect();
+    virtual ~cFEStateOptionsDeviceSelect() {}
     virtual void onCreateScreen();
     virtual void onWidgetEvent(cUIThing* widget, unsigned int event);
     virtual void hideActionButtons(bool hide);
@@ -214,10 +212,10 @@ struct cFEStateOptions : public cFEState {
                                     //       event 13 (keyboard done) reads its text (+0x74) and clears it
 
     // Methods bound to their retail symbols by asm labels.
-    cFEStateOptions();
+    cFEStateOptions() : cFEState(0) {}
     cFEStateOptions(cUIEngine* engine, int reset);
     void saveOptionPrompt();
-    virtual ~cFEStateOptions();   // g++'s own symbol _$_15cFEStateOptions (the retail label renamed)
+    virtual ~cFEStateOptions() {}
     virtual void onCreateScreen();
     virtual void onWidgetCreate(cUIThing* item);
     virtual void onWidgetEvent(cUIThing* widget, unsigned int event);
@@ -277,9 +275,9 @@ struct cFEStateOptionsSaveLoad : public cFEState {
     // What a row does (names ours): the first three are what cFECustom::getNextState takes for this state.
     enum { kSaveOptions = 0, kLoadReplay = 1, kLoadOptions = 2, kNewGame = 3 };
 
-    cFEStateOptionsSaveLoad();
+    cFEStateOptionsSaveLoad() : cFEState(0) {}
     cFEStateOptionsSaveLoad(cUIEngine* engine);
-    virtual ~cFEStateOptionsSaveLoad();   // g++'s own symbol _$_23cFEStateOptionsSaveLoad (the retail label renamed)
+    virtual ~cFEStateOptionsSaveLoad() {}
     virtual void onCreateScreen();
     virtual void onWidgetCreate(cUIThing* widget);
     virtual void onPreRender2D();

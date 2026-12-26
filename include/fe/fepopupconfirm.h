@@ -62,9 +62,9 @@ struct cFEPopupConfirm : public cScreenPopup {
     // Methods bound to their retail symbols by asm labels.
     cFEPopupConfirm(cUIEngine* engine, cUIState* owner, void* ustrDisplay, int bYesOnly, int bNoButtons,
             int layerOffset, int passUpdate, int bSnowFlake);
-    virtual ~cFEPopupConfirm();   // g++'s own symbol _$_15cFEPopupConfirm (the retail label renamed)
-    cFEPopupConfirm();
-    static void setUsePreFE(bool usePreFe);
+    virtual ~cFEPopupConfirm() {}
+    cFEPopupConfirm() : cScreenPopup(0, 0) {}
+    static void setUsePreFE(bool usePreFe) { cFEPopupConfirm::mUsePreFE = usePreFe; }
 
     static int mUsePreFE __asm__("cFEPopupConfirm_mUsePreFE");
 };

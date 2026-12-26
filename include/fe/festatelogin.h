@@ -60,7 +60,7 @@ struct cFEStateLogin : public cFEStateNet {
 
     // Methods bound to their retail symbols by asm labels.
     cFEStateLogin(cUIEngine* pEngine) __asm__("__13cFEStateLoginP9cUIEngine");
-    cFEStateLogin();
+    cFEStateLogin() : cFEStateNet(0, 0) { mpustrDisconnect = 0; }
     virtual ~cFEStateLogin();   // g++'s own symbol _$_13cFEStateLogin (the retail label renamed)
     virtual void onCreateScreen();
     virtual void onWidgetCreate(cUIThing* pWidget);
@@ -72,8 +72,8 @@ struct cFEStateLogin : public cFEStateNet {
     void onAccountMemPopupEvent(cUIState* popup, int kind);
     void onNetConfigPopupEvent(cUIState* popup, int kind);
     void fillHelpPopup(cFEStateNetHelpPopup* popup);
-    int isOnlineState();
-    virtual void publishPresence();
+    int isOnlineState() { return 0; }
+    virtual void publishPresence() {}
 };
 
 CHECK_OFFSET(cFEStateLogin, mpustrDisconnect, 0x6D0);

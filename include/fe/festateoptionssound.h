@@ -28,11 +28,11 @@ struct cFEStateOptionsSound : public cFEState {
     // kT_20SpeakerDTS 3; cSSXAudio::AudioModeToBEAudioMode maps the driver modes to the same values.
     enum { kSpeakerStereo = 0, kSpeakerSurround = 1, kSpeakerMono = 2, kSpeakerDTS = 3 };
 
-    cFEStateOptionsSound();
+    cFEStateOptionsSound() : cFEState(0) {}
     cFEStateOptionsSound(cUIEngine* engine);
     void updateWidget();
     void setSoundMode(unsigned int mode);
-    virtual ~cFEStateOptionsSound();   // g++'s own symbol _$_20cFEStateOptionsSound (the retail label renamed)
+    virtual ~cFEStateOptionsSound() {}
     virtual void onCreateScreen();
     virtual void onWidgetEvent(cUIThing* widget, unsigned int event);
     virtual void onPopupEvent(cUIState* popup, unsigned int event);

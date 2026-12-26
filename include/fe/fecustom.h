@@ -56,8 +56,8 @@ struct cFECustom : public cUICustomInterface {
     void setPlayerCtrlMask(char index, unsigned char val);
     unsigned char getPlayerCtrlMask(char index) const;
     void * cFECustom1();
-    void setProfileLaunchScreen(unsigned int launchScreen);
-    virtual ~cFECustom();   // g++'s own symbol _$_9cFECustom (the retail label renamed)
+    void setProfileLaunchScreen(unsigned int launchScreen) { mProfileLaunchScreen = launchScreen; }
+    virtual ~cFECustom() {}
     virtual bool onScreenEvent(cUIScreen* screen, unsigned int hash);
     virtual cUIState* getNextState(cUIState* pCurrentState, int pData) __asm__("cFECustom_getNextState");
     virtual cUIState* getPrevState(cUIState* desc, int stateData) __asm__("cFECustom_getPrevState");

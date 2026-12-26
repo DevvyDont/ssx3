@@ -71,7 +71,7 @@ struct cFEStateOnlineAgreement : public cFEStateNet {
     virtual void onUpdate();
     virtual void onWidgetCreate(cUIThing* item);
     virtual void onWidgetEvent(cUIThing* pWidget, unsigned int msg);
-    virtual bool onLoseTransition();
+    virtual bool onLoseTransition() { return true; }
     virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int);
     virtual bool onGainTransition(bool);
     void buildTOSLines();

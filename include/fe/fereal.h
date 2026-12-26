@@ -113,11 +113,24 @@ struct cFE : public cFadeScreen {
     // function cFE::cFE in fe/fe).
     cFE();
     ~cFE();
-    cUIEngine* getUI();
-    cFEBoltFileManager* getBoltFileManager() { return (cFEBoltFileManager*)mBoltFileManager; }   // [P]
-    void* getHuman(int index);
-    cFERider* getHuman1(int index);
+    cUIEngine* getUI() { return mpUI; }
+    // (Retail keeps two copies of each: probably one const.)
+    cFECamera* getCamera() __asm__("cFE_getCamera");
+    const cFECamera* getCamera() const __asm__("cFE_getCamera1");
+    cFERiderManager* getRiderManager() __asm__("cFE_getRiderManager");
+    const cFERiderManager* getRiderManager() const __asm__("cFE_getRiderManager1");
+    cFEBoltFileManager* getBoltFileManager() __asm__("cFE_getBoltFileManager");
+    const cFEBoltFileManager* getBoltFileManager() const __asm__("cFE_getBoltFileManager1");
+    void* getHuman(int index) { return mRiderManager.getHuman(index); }
+    cFERider* getHuman1(int index) { return mRiderManager.getHuman1(index); }
 };
+
+inline cFECamera* cFE::getCamera() { return &mCamera; }
+inline const cFECamera* cFE::getCamera() const { return &mCamera; }
+inline cFERiderManager* cFE::getRiderManager() { return &mRiderManager; }
+inline const cFERiderManager* cFE::getRiderManager() const { return &mRiderManager; }
+inline cFEBoltFileManager* cFE::getBoltFileManager() { return (cFEBoltFileManager*)mBoltFileManager; }
+inline const cFEBoltFileManager* cFE::getBoltFileManager() const { return (const cFEBoltFileManager*)mBoltFileManager; }
 
 CHECK_OFFSET(cFE, mpUI, 0x00C);
 CHECK_OFFSET(cFE, mCamera, 0x010);
@@ -178,9 +191,11 @@ struct cRealFE : public cFE {
     virtual void loadStartState();    // 8
     void purgeCharAnimations();
     void loadCharAnimations();
-    static void setStartState(int startState);
-    static int getStartState();
-    static void playAttractMovie();
+    static void setStartState(int startState) { cRealFE::mStartState = startState; }
+    static int getStartState() { return cRealFE::mStartState; }
+    cConnMan* getConnMan() __asm__("cRealFE_getConnMan");
+    cGameConnMan* getGameConnMan() __asm__("cRealFE_getGameConnMan");
+    static void playAttractMovie() { cRealFE::mMovieList |= 4; }
 
     static char* charAnimFiles[1] __asm__("cRealFE_charAnimFiles");
     static int currentMovie __asm__("cRealFE_currentMovie");
@@ -193,6 +208,9 @@ struct cRealFE : public cFE {
     static int mStartState __asm__("cRealFE_mStartState");
     static int thxMovieFile[] __asm__("cRealFE_thxMovieFile");
 };
+
+inline cConnMan* cRealFE::getConnMan() { return &mConnMan; }
+inline cGameConnMan* cRealFE::getGameConnMan() { return &mGameConnMan; }
 
 CHECK_OFFSET(cRealFE, mConnMan, 0xB5AB0);
 CHECK_OFFSET(cRealFE, mGameConnMan, 0xB5ABC);

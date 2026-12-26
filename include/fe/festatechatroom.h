@@ -103,7 +103,7 @@ struct cFEStateChatRoom : public cFEStateNet {
     // Methods bound to their retail symbols by asm labels.
     cFEStateChatRoom(cUIEngine* pEngine) __asm__("__16cFEStateChatRoomP9cUIEngine");
     virtual ~cFEStateChatRoom();   // g++'s own symbol _$_16cFEStateChatRoom (the retail label renamed)
-    cFEStateChatRoom();
+    cFEStateChatRoom() : cFEStateNet(0, 0) { mbExiting = 0; }
     virtual void onUpdate();
     virtual void onWidgetCreate(cUIThing* obj);
     virtual bool onGainTransition(bool bFirstTime);
@@ -111,7 +111,7 @@ struct cFEStateChatRoom : public cFEStateNet {
     virtual void onWidgetEvent(cUIThing* msg, unsigned int ev);
     virtual int onWidgetMenu(cUIMenu* sender, unsigned int event, unsigned int value);
     virtual void onPopupEvent(cUIState* pPopup, unsigned int Event);
-    virtual void onMenuGainFocus(cUIGroup*);
+    virtual void onMenuGainFocus(cUIGroup*) {}
     void refreshPlayerList(int reselect);
     void showSelectedPlayer(int idx);
     void addChatLine(online_ChatEvent* info);

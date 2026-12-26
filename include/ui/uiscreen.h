@@ -51,7 +51,7 @@ struct cUIScreen : public cListNode {
     // cListNode: mpPrev 0x000 and mpNext 0x004 ([R] the constructors self-link them; [U] cUIState::updateScreens walks
     // screens by mpNext), the vptr 0x008 ([R] cUIScreen_vtbl, stored by cUIScreen::cUIScreen1 / cUIScreen_cUIScreen /
     // the destructor). Slots [R] cUIScreen_vtbl (2-3 cListNode's traverseFlat / traverseRecurse), names [O]:
-    virtual ~cUIScreen();            // 1 cUIScreen::~cUIScreen (a C function, see util/list.h)
+    virtual ~cUIScreen();            // 1 cUIScreen::~cUIScreen
     virtual bool onInput(const cUIInput* pInput);   // 4
     char* mpBuffer;                  // 0x00C [O]; [R] = 0; cUIScreen::setData stores its "UIScreenData" copy of the record here;
                                      //       cUIScreen::~cUIScreen frees it when mAttrScreen bit 1 (mBufferAlloc) is set

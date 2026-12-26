@@ -81,9 +81,9 @@ struct cFEStateAudioOptions : public cFEState {
     enum { kRowEditRequests = 4 };
 
     cFEStateAudioOptions(cUIEngine* engine, signed char idx, int inStore);
-    cFEStateAudioOptions();
-    int isInStore();
-    virtual ~cFEStateAudioOptions();   // g++'s own symbol _$_20cFEStateAudioOptions (the retail label renamed)
+    cFEStateAudioOptions() : cFEState(0) {}
+    int isInStore() { return (mInStore); }
+    virtual ~cFEStateAudioOptions() {}
     virtual void onWidgetCreate(cUIThing* w);
     virtual void onWidgetEvent(cUIThing* w, unsigned int event);
     virtual void onCreateScreen();

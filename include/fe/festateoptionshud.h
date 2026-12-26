@@ -23,10 +23,10 @@ struct cFEStateOptionsHUD : public cFEState {
     // cUIState (ui/uistate.h, 0x48)
     // --- cFEStateOptionsHUD
 
-    cFEStateOptionsHUD();
+    cFEStateOptionsHUD() : cFEState(0) {}
     cFEStateOptionsHUD(cUIEngine* engine);
     void updateWidget();
-    virtual ~cFEStateOptionsHUD();   // g++'s own symbol _$_18cFEStateOptionsHUD (the retail label renamed)
+    virtual ~cFEStateOptionsHUD() {}
     virtual void onCreateScreen();
     virtual void onWidgetEvent(cUIThing* widget, unsigned int event);
     virtual void onPopupEvent(cUIState* widget, unsigned int msg);

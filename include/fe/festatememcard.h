@@ -89,7 +89,7 @@ struct cFEStateMemCard : public cFEMemCard {
     int mCard1Error;                // 0x244 [O] (bool); [R] 0 (no other retail access)
 
     // Methods bound to their retail symbols by asm labels.
-    cFEStateMemCard();
+    cFEStateMemCard() : cFEMemCard(0, 0) {}
     cFEStateMemCard(cUIEngine* engine) __asm__("__15cFEStateMemCardP9cUIEngine");
     void terminateFreeSpaceCheck();
     void exitScreen();

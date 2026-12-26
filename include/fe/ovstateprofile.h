@@ -85,13 +85,13 @@ struct cOVState_PROFILE : public cFEMemCard {
                                     //       0x18 from cOVTemplate_Dialog::onWidgetEvent); [U] updateDone tests 0x18
 
     // Methods bound to their retail symbols by asm labels.
-    cOVState_PROFILE();
+    cOVState_PROFILE() : cFEMemCard(0, 0) {}
     cOVState_PROFILE(cUIEngine* pEngine, unsigned char ucActiveControl, int parentOverlay)
         __asm__("__16cOVState_PROFILEP9cUIEngineUci");
     void displayOff();
     void displayOn();
     void initGeneral();
-    virtual ~cOVState_PROFILE();   // g++'s own symbol _$_16cOVState_PROFILE (the retail label renamed)
+    virtual ~cOVState_PROFILE() {}
     virtual void displayStatus();
     virtual void updateDone();
     virtual void onWidgetEvent(cUIThing* item, unsigned int event);

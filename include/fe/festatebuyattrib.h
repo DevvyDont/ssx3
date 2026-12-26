@@ -34,14 +34,14 @@ struct cFEStateBuyAttrib : public cFEState {
 
     // Methods bound to their retail symbols by asm labels.
     cFEStateBuyAttrib(cUIEngine* engine);
-    cFEStateBuyAttrib();
+    cFEStateBuyAttrib() : cFEState(0) {}
     void updateLevels();
     void updateCostPerLevel();
     void updateExperienceDisplay();
     void updateTotalCost();
     void updateBank();
     void buyExperience();
-    virtual ~cFEStateBuyAttrib();   // g++'s own symbol _$_17cFEStateBuyAttrib (the retail label renamed)
+    virtual ~cFEStateBuyAttrib() {}
     virtual void onCreateScreen();
     virtual void onWidgetCreate(cUIThing* widget);
     virtual bool onGainTransition(bool on);

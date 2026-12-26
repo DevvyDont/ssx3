@@ -39,7 +39,7 @@ struct cFEStateCharSelect : public cFEState {
     // Methods bound to their retail symbols by asm labels.
     cFEStateCharSelect(cUIEngine* owner, signed char count);
     void updateCharacter3DPos();
-    virtual ~cFEStateCharSelect();   // g++'s own symbol _$_18cFEStateCharSelect (the retail label renamed)
+    virtual ~cFEStateCharSelect() {}
     virtual void onCreateScreen();
     virtual void onDestroyScreen();
     virtual bool onGainTransition(bool on);
@@ -121,9 +121,9 @@ struct cFEStateCheatCharSelect : public cFEState {
     // Methods bound to their retail symbols by asm labels.
     cFEStateCheatCharSelect(cUIEngine* engine, cUIState* owner, signed char player, int slot);
     void updateCharWidgets();
-    int isDone();
-    int getCheatCharID();
-    virtual ~cFEStateCheatCharSelect();   // g++'s own symbol _$_23cFEStateCheatCharSelect (the retail label renamed)
+    int isDone() { return (mDone); }
+    int getCheatCharID() { return (mCheatCharID); }
+    virtual ~cFEStateCheatCharSelect() {}
     virtual void onCreateScreen();
     virtual void onWidgetEvent(cUIThing* menu, unsigned int msg);
     virtual void onWidgetCreate(cUIThing* pWidget);

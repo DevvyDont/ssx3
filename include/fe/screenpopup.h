@@ -143,7 +143,7 @@ struct cScreenPopup : public cUIState {
 
     // Methods bound to their retail symbols by asm labels.
     cScreenPopup(cUIEngine* engine, cUIState* owner);
-    cScreenPopup();
+    cScreenPopup() : cUIState(0, 0) {}
     void redrawPopup();
     void SetTextObjectsVisibility(int visible);
     void SetTextObjectsAlpha(float fAlpha);
@@ -188,10 +188,11 @@ struct cScreenPopup : public cUIState {
     void hideWidgetSafe(cUIThing* widget);
     void showWidgetSafe(cUIThing* widget);
     void checkAndFixTextEntry(cUIText* text, const char* str);
-    void setPassUpdate(bool passUpdate);
-    int getPassUpdate();
-    char* getEntryBoxText();
-    int isShowing();
+    void setPassUpdate(bool passUpdate) { mbPassUpdate = passUpdate; }
+    int getPassUpdate() { return (mbPassUpdate); }
+    cPopupInfo* getPopupInfo() __asm__("cScreenPopup_getPopupInfo");
+    char* getEntryBoxText() { return mszInputText.Str; }
+    int isShowing() { return (mbShowing); }
     virtual ~cScreenPopup();   // g++'s own symbol _$_12cScreenPopup (the retail label renamed)
     virtual void onCreateScreen();
     virtual bool onGainTransition(bool first);
@@ -208,6 +209,8 @@ struct cScreenPopup : public cUIState {
     void determineAndSetScaling(t3Vector vSize);
     void resizeBackground(t3Vector vSize, float fXOffset, float fYOffset);
 };
+
+inline cPopupInfo* cScreenPopup::getPopupInfo() { return &info; }
 
 CHECK_OFFSET(cScreenPopup, mpBackGroundWhite, 0x48);
 CHECK_OFFSET(cScreenPopup, mpBackGroundRed, 0x4C);

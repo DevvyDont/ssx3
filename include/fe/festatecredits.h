@@ -36,7 +36,7 @@ struct cFEStateCredits : public cFEState {
     int mPixelOffset;               // 0x060 [O]
     int mPixelDelta;                // 0x064 [O]
 
-    cFEStateCredits();
+    cFEStateCredits() : cFEState(0) {}
     cFEStateCredits(cUIEngine* engine);
     // onCreateScreen stays a C function (cFEStateCredits::onCreateScreen): declared first, it is the vtable's key
     // function, which keeps the vtable out of the units defining the other overrides

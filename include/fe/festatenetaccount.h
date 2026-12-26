@@ -94,7 +94,11 @@ struct cFEUseExistingAccount : public cFEStateNet {
                                     //       slot 8 with 0 once an account name is entered, 1 when the name is empty
 
     cFEUseExistingAccount(cUIEngine* pEngine);
-    cFEUseExistingAccount();
+    cFEUseExistingAccount() : cFEStateNet(0, 0)
+    {
+        unk_6D0 = 0;
+        mpTextForgotPassword = 0;
+    }
     virtual ~cFEUseExistingAccount();   // g++'s own symbol _$_21cFEUseExistingAccount (the retail label renamed)
     virtual void onCreateScreen();
     virtual void onWidgetEvent(cUIThing* pWidget, unsigned int msg);
@@ -113,7 +117,7 @@ struct cFEUseExistingAccount : public cFEStateNet {
     void onSaveAccountPopupEvent(cUIState* popup, int kind);
     void handleKeyboardText();
     int onNetEvent(int id, void* data);
-    int isOnlineState();
+    int isOnlineState() { return 0; }
 };
 
 CHECK_OFFSET(cFEUseExistingAccount, unk_6D0, 0x6D0);
@@ -154,8 +158,8 @@ struct cFEStateSelectPersona : public cFEStateNet {
 
     // Methods bound to their retail symbols by asm labels.
     cFEStateSelectPersona(cUIEngine* pEngine) __asm__("__21cFEStateSelectPersonaP9cUIEngine");
-    cFEStateSelectPersona();
-    virtual ~cFEStateSelectPersona();   // g++'s own symbol _$_21cFEStateSelectPersona (the retail label renamed)
+    cFEStateSelectPersona() : cFEStateNet(0, 0) {}
+    virtual ~cFEStateSelectPersona() {}
     virtual void onCreateScreen();
     virtual void onUpdate();
     virtual void onWidgetEvent(cUIThing* pWidget, unsigned int Event);
@@ -168,8 +172,8 @@ struct cFEStateSelectPersona : public cFEStateNet {
     virtual void onDeletePersonaPopupEvent(void* popup, int event);            // 33 (its own virtual)
     int onNetEvent(int msgId, void* data);
     void handlePersonaError(void* msgPtr);
-    int isOnlineState();
-    virtual void publishPresence();
+    int isOnlineState() { return 0; }
+    virtual void publishPresence() {}
 };
 
 CHECK_OFFSET(cFEStateSelectPersona, mbExistingPersona, 0x6D0);

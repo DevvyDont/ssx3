@@ -42,7 +42,7 @@ struct cPrivateMessage {
     // cFEStateReadMessagePopup::addOwnReply) or the implicit copy (cFEStateReadMessagePopup::collectSenderMessages).
     cPrivateMessage(const char* sender, const char* text, const char* date)
         : mSender(sender), mText(text), mDate(date) {}
-    virtual ~cPrivateMessage();     // 1 (_$_15cPrivateMessage)
+    virtual ~cPrivateMessage() {}     // 1 (_$_15cPrivateMessage)
 };
 
 CHECK_OFFSET(cPrivateMessage, mSender, 0x0);

@@ -96,15 +96,34 @@ struct cScreenKeyboard : public cUIScreen {
     void getKeyObjName(int keyIndex, char* dst);
     void getCursorObjName(int keyIndex, char* dst);
     void initScreenKeyboard(cUIScreen* screen);
-    int getCurrentKey();
-    void setIncludeNumbers(bool includeNumbers);
-    void setIncludeShift(bool includeShift);
-    void setIncludeSpace(bool includeSpace);
-    void cursorRight();
-    void cursorLeft();
+    int getCurrentKey() { return (mCurrentKey); }
+    char* getInputText() __asm__("cScreenKeyboard_getInputText");
+    void setIncludeNumbers(bool includeNumbers) { mIncludeNumbers = includeNumbers; }
+    void setIncludeShift(bool includeShift) { mIncludeShift = includeShift; }
+    void setIncludeSpace(bool includeSpace) { mIncludeSpace = includeSpace; }
+    void cursorRight()
+    {
+        int temp_3;
+
+        temp_3 = mCursorPos + 1;
+        if (temp_3 < (mMaxChars)) {
+            mCursorPos = temp_3;
+        }
+    }
+    void cursorLeft()
+    {
+        int temp_2;
+
+        temp_2 = mCursorPos;
+        if (temp_2 > 0) {
+            mCursorPos = (int) (temp_2 - 1);
+        }
+    }
     void pressKey();
     virtual bool onInput(const cUIInput* pInput);   // 4 (cUIScreen's)
 };
+
+inline char* cScreenKeyboard::getInputText() { return mHiScoreName; }
 
 CHECK_OFFSET(cScreenKeyboard, mMaxChars, 0x0D4);
 CHECK_OFFSET(cScreenKeyboard, mIncludeNumbers, 0x0D8);

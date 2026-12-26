@@ -232,7 +232,7 @@ struct cFEMemCard : public cOVState {
     int checkNextAvailableDevice(cMCOverlayManager* manager, int device, bool back);
     void createReadBuffer(int size);
     // The constructors run cOVState's inline one; the default one is retail's uncalled engine-less copy.
-    cFEMemCard();
+    cFEMemCard() : cOVState(0, kOVSTATE_NULL) {}
     cFEMemCard(cUIEngine* engine, int iType);
     cFEMemCard(cUIEngine* engine, int iType, tOVStateEnum eOVState);
     void initFEMemCard(int mode);
@@ -279,17 +279,45 @@ struct cFEMemCard : public cOVState {
     static void readStart();
     static bool readDone();
     static void setSoundMode(unsigned int mode);
-    static int isSavePressed();
-    static int isLoadPressed();
-    static int isDeletePressed();
-    static int isCancelPressed();
-    static int isOWPressed();
-    static int isDeviceSelected();
-    static int isNextMCPressed();
-    static int isPrevMCPressed();
-    static int isFormatPressed();
-    static int callbackIsRetryPressed();
-    static bool isInstance();
+    static int isSavePressed() { return (cFEMemCard::mInstance->mIsSavePressed); }
+    static int isLoadPressed() { return (cFEMemCard::mInstance->mIsLoadPressed); }
+    static int isDeletePressed() { return (cFEMemCard::mInstance->mIsDeletePressed); }
+    static int isCancelPressed()
+    {
+        int temp_2;
+
+        temp_2 = cFEMemCard::mInstance->mIsCancelPressed;
+        cFEMemCard::mInstance->mIsCancelPressed = 0;
+        return temp_2;
+    }
+    static int isOWPressed() { return (cFEMemCard::mInstance->mIsOverwriteOK); }
+    static int isDeviceSelected() { return (cFEMemCard::mInstance->mIsProcessing); }
+    static int isNextMCPressed()
+    {
+        int temp_2;
+
+        temp_2 = cFEMemCard::mInstance->mDoNextMemCard;
+        cFEMemCard::mInstance->mDoNextMemCard = 0;
+        return temp_2;
+    }
+    static int isPrevMCPressed()
+    {
+        int temp_2;
+
+        temp_2 = cFEMemCard::mInstance->mDoPrevMemCard;
+        cFEMemCard::mInstance->mDoPrevMemCard = 0;
+        return temp_2;
+    }
+    static int isFormatPressed() { return (cFEMemCard::mInstance->mIsFormatPressed); }
+    static int callbackIsRetryPressed()
+    {
+        int temp_2;
+
+        temp_2 = cFEMemCard::mInstance->mIsRetryPressed;
+        cFEMemCard::mInstance->mIsRetryPressed = 0;
+        return temp_2;
+    }
+    static bool isInstance() { return mInstance != 0; }
 
     // The live memory-card screen ([O]), which the static callbacks work on; initFEMemCard sets it.
     static cFEMemCard* mInstance __asm__("cFEMemCard_mInstance");

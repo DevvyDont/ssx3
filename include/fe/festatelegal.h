@@ -42,13 +42,13 @@ struct cFEStateLegal : public cUIState {
     // How many frames the notice stays up (names ours): [U] onUpdate leaves when mDisplayTicks reaches it.
     enum { kDisplayTicks = 240 };
 
-    cFEStateLegal();
+    cFEStateLegal() : cUIState(0) {}
     cFEStateLegal(cUIEngine* engine, cUIState* parent);
-    virtual ~cFEStateLegal();   // g++'s own symbol _$_13cFEStateLegal (the retail label renamed)
+    virtual ~cFEStateLegal() {}
     virtual void onCreateScreen();
     virtual void onUpdate();
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
-    virtual bool onGainTransition(bool bFirstTime);
+    virtual bool onGainTransition(bool) { return true; }
 };
 
 CHECK_OFFSET(cFEStateLegal, mDisplayTicks, 0x048);

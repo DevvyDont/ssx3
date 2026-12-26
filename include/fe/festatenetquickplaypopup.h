@@ -96,13 +96,12 @@ struct cFEStateNetQuickPlayPopup : public cFEStateNet {
     cUIThing* mpSlopestylePair;     // 0x730 [R] 0; [U] widget "SlopestylePair"
 
     cFEStateNetQuickPlayPopup(cUIEngine* pEngine, cFEStateNet* pParentState);
-    cFEStateNetQuickPlayPopup();
-    // g++'s own symbol _$_25cFEStateNetQuickPlayPopup (the retail label renamed)
-    virtual ~cFEStateNetQuickPlayPopup();
+    cFEStateNetQuickPlayPopup() : cFEStateNet(0, 0) { mbSearching = 0; }
+    virtual ~cFEStateNetQuickPlayPopup() {}
     virtual void onCreateScreen();
     virtual void onWidgetCreate(cUIThing* obj);
     virtual void onWidgetEvent(cUIThing* pWidget, unsigned int msg);
-    virtual bool onLoseTransition();
+    virtual bool onLoseTransition() { return true; }
     virtual void onUpdate();
     virtual int onWidgetPair(cUIPair*, unsigned int);
     virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int);

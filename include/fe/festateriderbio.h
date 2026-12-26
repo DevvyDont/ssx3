@@ -26,14 +26,14 @@ struct cFEStateRiderBio : public cFEState {
     int mScreen;                    // 0x04C [O]
 
     cFEStateRiderBio(cUIEngine* engine, signed char userNum);
-    cFEStateRiderBio();
+    cFEStateRiderBio() : cFEState(0) {}
     void setupBioScreen();
     void setupCharPics();
     void fillDNAInfo();
     void fillFavesInfo();
     void fillQnAInfo();
     void fillBioInfo();
-    virtual ~cFEStateRiderBio();   // g++'s own symbol _$_16cFEStateRiderBio (the retail label renamed)
+    virtual ~cFEStateRiderBio() {}
     virtual void onCreateScreen();
     virtual void onWidgetEvent(cUIThing* item, unsigned int msg);
 };

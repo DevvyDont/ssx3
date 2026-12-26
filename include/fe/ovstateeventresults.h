@@ -32,6 +32,7 @@
 #include "vtable.h"
 #include "ui/uistate.h"
 #include "fe/ovstate.h"
+#include "bx/hashvalue.h"
 
 struct cListNode;
 struct cUIEngine;
@@ -51,8 +52,8 @@ struct cOVState_HEAT_STANDINGS : public cOVState {
     //   mpScreen: [U] onCreateScreen stores the new screen
     // cOVState (fe/ovstate.h, 0x9C)
 
-    cOVState_HEAT_STANDINGS(cUIEngine* engine, tOVStateEnum overlayId);
-    virtual ~cOVState_HEAT_STANDINGS();   // g++'s own symbol _$_23cOVState_HEAT_STANDINGS (the retail label renamed)
+    cOVState_HEAT_STANDINGS(cUIEngine* engine, tOVStateEnum overlayId) : cOVState(engine, overlayId) {}
+    virtual ~cOVState_HEAT_STANDINGS() {}
     virtual void onCreateScreen();
     virtual bool onInputBegin(cUIInput* input);
     virtual void onGainFocus(cUIState*);
@@ -81,8 +82,8 @@ struct cOVState_FINAL_STANDINGS : public cOVState {
                                      //       (lw/sw: a word, as retail bools are)
 
     // Methods bound to their retail symbols by asm labels.
-    cOVState_FINAL_STANDINGS(cUIEngine* engine, tOVStateEnum overlayId);
-    virtual ~cOVState_FINAL_STANDINGS();   // g++'s own symbol _$_24cOVState_FINAL_STANDINGS (the retail label renamed)
+    cOVState_FINAL_STANDINGS(cUIEngine* engine, tOVStateEnum overlayId) : cOVState(engine, overlayId) {}
+    virtual ~cOVState_FINAL_STANDINGS() {}
     virtual void onCreateScreen();
     virtual void onWidgetCreate(cUIThing* menu);
     virtual void onUpdate();
@@ -120,8 +121,12 @@ struct cOVState_RACE_FINISHOV : public cOVState {
                                      //       same store of 1 in its ctor and the same handleEvent
 
     // Methods bound to their retail symbols by asm labels.
-    cOVState_RACE_FINISHOV(cUIEngine* engine, tOVStateEnum overlayId);
-    virtual ~cOVState_RACE_FINISHOV();   // g++'s own symbol _$_22cOVState_RACE_FINISHOV (the retail label renamed)
+    cOVState_RACE_FINISHOV(cUIEngine* engine, tOVStateEnum overlayId) : cOVState(engine, overlayId)
+    {
+        mCanContinue = 1;
+        mHashName = GetHashValue32("finishov");
+    }
+    virtual ~cOVState_RACE_FINISHOV() {}
     virtual void onCreateScreen();
     virtual void onUpdate();
     virtual void onWidgetEvent(cUIThing* popup, unsigned int event);
@@ -158,9 +163,12 @@ struct cOVState_BASSSP_QUAL_FINISHOV : public cOVState {
                                      //       onWidgetMenu (slots 19 / 20) move on only while it is set. Preview: the
                                      //       same store of 1 in its ctor and the same handleEvent
 
-    cOVState_BASSSP_QUAL_FINISHOV(cUIEngine* engine, tOVStateEnum overlayId);
-    // g++'s own symbol _$_29cOVState_BASSSP_QUAL_FINISHOV (the retail label renamed)
-    virtual ~cOVState_BASSSP_QUAL_FINISHOV();
+    cOVState_BASSSP_QUAL_FINISHOV(cUIEngine* engine, tOVStateEnum overlayId) : cOVState(engine, overlayId)
+    {
+        mCanContinue = 1;
+        mHashName = GetHashValue32("finishov");
+    }
+    virtual ~cOVState_BASSSP_QUAL_FINISHOV() {}
     virtual void onCreateScreen();
     virtual void onUpdate();
     virtual void onWidgetEvent(cUIThing* popup, unsigned int event);
@@ -188,9 +196,8 @@ struct cOVState_TOURNAMENT_STANDINGS : public cOVState {
     //   mpScreen: [U] onCreateScreen stores the new screen
     // cOVState (fe/ovstate.h, 0x9C)
 
-    cOVState_TOURNAMENT_STANDINGS(cUIEngine* engine, tOVStateEnum overlayId);
-    // g++'s own symbol _$_29cOVState_TOURNAMENT_STANDINGS (the retail label renamed)
-    virtual ~cOVState_TOURNAMENT_STANDINGS();
+    cOVState_TOURNAMENT_STANDINGS(cUIEngine* engine, tOVStateEnum overlayId) : cOVState(engine, overlayId) {}
+    virtual ~cOVState_TOURNAMENT_STANDINGS() {}
     virtual void onCreateScreen();
     virtual void onWidgetEvent(cUIThing* popup, unsigned int event);
 };

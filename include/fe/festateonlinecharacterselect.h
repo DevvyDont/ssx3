@@ -76,9 +76,8 @@ struct cFEStateOnlineCharacterSelect : public cFEStateNet {
     // Methods bound to their retail symbols by asm labels.
     cFEStateOnlineCharacterSelect(cUIEngine* pEngine)
         __asm__("__29cFEStateOnlineCharacterSelectP9cUIEngine");
-    cFEStateOnlineCharacterSelect();
-    // g++'s own symbol _$_29cFEStateOnlineCharacterSelect (the retail label renamed)
-    virtual ~cFEStateOnlineCharacterSelect();
+    cFEStateOnlineCharacterSelect() : cFEStateNet(0, 0) { mbConfirmed = 0; }
+    virtual ~cFEStateOnlineCharacterSelect() {}
     virtual void onPopupEvent(cUIState*pPopup, unsigned int Event);
     virtual void onCreateScreen();
     virtual bool onGainTransition(bool bFirstTime);

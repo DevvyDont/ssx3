@@ -25,8 +25,8 @@ struct cFEStateLodgeRiderDetail : public cFEState {
     int mbCheatCharEnable;          // 0x048 [O] bool
 
     cFEStateLodgeRiderDetail(cUIEngine* engine);
-    cFEStateLodgeRiderDetail();
-    virtual ~cFEStateLodgeRiderDetail();   // g++'s own symbol _$_24cFEStateLodgeRiderDetail (the retail label renamed)
+    cFEStateLodgeRiderDetail() : cFEState(0) {}
+    virtual ~cFEStateLodgeRiderDetail() {}
     virtual void onCreateScreen();
     virtual void onWidgetCreate(cUIThing* w);
     virtual void onPreRender2D();

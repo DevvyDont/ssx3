@@ -8,7 +8,7 @@
 #include "ai/rider.h"
 #include "be/beintnewrace.h"
 #include "fe/ovtemplatedialog.h"
-#include "fe/ovstateheat.h"
+#include "fe/ovstatepreevent.h"
 #include "fe/ovstateenterlodge.h"
 #include "fe/ovstaterewards.h"
 #include "fe/ovstatetoptimes.h"

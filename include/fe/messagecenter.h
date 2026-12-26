@@ -175,7 +175,7 @@ struct cOVState_MESSAGECENTER : public cOVState {
     // Methods bound to their retail symbols by asm labels.
     cOVState_MESSAGECENTER(cUIEngine* engine, tOVStateEnum id)
         __asm__("__22cOVState_MESSAGECENTERP9cUIEngine12tOVStateEnum");
-    virtual ~cOVState_MESSAGECENTER();   // g++'s own symbol _$_22cOVState_MESSAGECENTER (the retail label renamed)
+    virtual ~cOVState_MESSAGECENTER() {}
     virtual void onCreateScreen();
     virtual void onDestroyScreen();
     virtual void onWidgetCreate(cUIThing* w);
@@ -255,10 +255,10 @@ struct cOVState_ViewPopup : public cUIState {
                                     //       (str_pct_d_j); cOVState_ViewPopup::showNextMessage increments / recomputes it
 
     // Methods bound to their retail symbols by asm labels.
-    cOVState_ViewPopup();
+    cOVState_ViewPopup() : cUIState(0) {}
     cOVState_ViewPopup(cUIEngine* engine, cOVState_MESSAGECENTER* owner, int message, int number)
         __asm__("__18cOVState_ViewPopupP9cUIEngineP22cOVState_MESSAGECENTERii");
-    virtual ~cOVState_ViewPopup();   // g++'s own symbol _$_18cOVState_ViewPopup (the retail label renamed)
+    virtual ~cOVState_ViewPopup() {}
     virtual void onCreateScreen();
     virtual bool onGainTransition(bool on);
     virtual void onWidgetCreate(cUIThing* widget);

@@ -25,6 +25,11 @@
 #include "layout.h"
 #include "vtable.h"
 #include "ui/uistate.h"
+#include "bx/hashvalue.h"
+#include "ui/uiengine.h"
+#include "ui/uiscreen.h"
+#include "ui/uimenu.h"
+#include "ui/uithing.h"
 
 struct cListNode;
 struct cUIEngine;
@@ -46,13 +51,52 @@ struct cFEPopupOptionReset : public cUIState {
     // Methods bound to their retail symbols by asm labels.
     // Inline: retail has no copy of it.
     cFEPopupOptionReset(cUIEngine* engine, cUIState* parent) : cUIState(engine, parent), mAccept(0) {}
-    virtual ~cFEPopupOptionReset();   // g++'s own symbol _$_19cFEPopupOptionReset (the retail label renamed)
-    virtual void onCreateScreen();
-    virtual int onWidgetMenu(cUIMenu* menu, unsigned int key, unsigned int);
-    virtual void onWidgetEvent(cUIThing* widget, unsigned int event);
+    virtual ~cFEPopupOptionReset() {}
+    virtual void onCreateScreen()
+    {
+        int hashName = GetHashValue32("111resetopts");
+        mHashName = hashName;
+        cUIScreen* screen = mpEngine->addScreenByHashName(this, hashName, 0);
+        mpScreen = screen;
+        if (screen != 0) {
+            screen->playFrame(0, 0);
+        }
+    }
+    virtual int onWidgetMenu(cUIMenu* menu, unsigned int key, unsigned int)
+    {
+        int result = 257;
+        if (key < 10) {
+            if (key < 7) {
+                result = 257;
+            } else {
+                return 0x100;
+            }
+        }
+        return result;
+    }
+    virtual void onWidgetEvent(cUIThing* widget, unsigned int event)
+    {
+        if (((char*)widget) != 0) {
+            if (event == cUIState::kONNEXT) {
+                int yesCheckHash = widget->mHashName;
+                if (yesCheckHash == GetHashValue32("yes")) {
+                    mAccept = 1;
+                    mpEngine->mStateStack.pop(1);
+                } else {
+                    int noCheckHash = widget->mHashName;
+                    if (noCheckHash == GetHashValue32("no")) {
+                        mAccept = 0;
+                        mpEngine->mStateStack.pop(1);
+                    }
+                }
+            }
+        }
+    }
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
     virtual void* getData(int msg) __asm__("cFEPopupOptionReset_getData");
 };
+
+inline void* cFEPopupOptionReset::getData(int) { return (void*)mAccept; }
 
 CHECK_OFFSET(cFEPopupOptionReset, mAccept, 0x048);
 CHECK_OFFSET(cFEPopupOptionReset, unk_049, 0x049);

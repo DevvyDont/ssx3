@@ -18,8 +18,8 @@
 struct cFEStateNetSSXWorld : public cFEStateNet {
     // Methods bound to their retail symbols by asm labels.
     cFEStateNetSSXWorld(cUIEngine* pEngine) __asm__("__19cFEStateNetSSXWorldP9cUIEngine");
-    cFEStateNetSSXWorld();
-    virtual ~cFEStateNetSSXWorld();   // g++'s own symbol _$_19cFEStateNetSSXWorld (the retail label renamed)
+    cFEStateNetSSXWorld() : cFEStateNet(0, 0) {}
+    virtual ~cFEStateNetSSXWorld() {}
     virtual void onUpdate();
     virtual void onCreateScreen();
     virtual void fillHelpPopup(cFEStateNetHelpPopup* popup);

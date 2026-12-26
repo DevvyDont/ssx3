@@ -39,8 +39,8 @@ struct cOVState_ENTERLODGE : public cOVState {
     //   mRestoreCutSceneMode: [U] cOVState::onCreateScreen; onDestroyScreen clears it before cOVState::onDestroyScreen
     //   mRemovePDA: [U] onWidgetEvent sets it on No / Triangle
 
-    cOVState_ENTERLODGE(cUIEngine* engine, tOVStateEnum overlayId);
-    virtual ~cOVState_ENTERLODGE();   // g++'s own symbol _$_19cOVState_ENTERLODGE (the retail label renamed)
+    cOVState_ENTERLODGE(cUIEngine* engine, tOVStateEnum overlayId) : cOVState(engine, overlayId) {}
+    virtual ~cOVState_ENTERLODGE() {}
     virtual void onCreateScreen();
     virtual void onGainFocus(cUIState* pPrevState);
     virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int key, unsigned int);

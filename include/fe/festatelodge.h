@@ -34,8 +34,8 @@ struct cFEStateLodge : public cFEState {
 
     // Methods bound to their retail symbols by asm labels.
     cFEStateLodge(cUIEngine* engine) __asm__("__13cFEStateLodgeP9cUIEngine");
-    cFEStateLodge();
-    virtual ~cFEStateLodge();   // g++'s own symbol _$_13cFEStateLodge (the retail label renamed)
+    cFEStateLodge() : cFEState(0) {}
+    virtual ~cFEStateLodge() {}
     virtual void onCreateScreen();
     virtual void onWidgetCreate(cUIThing* w);
     virtual void onPopupEvent(cUIState* msg, unsigned int id);

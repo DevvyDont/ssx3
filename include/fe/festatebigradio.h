@@ -98,23 +98,65 @@ struct cFEStateRequestLine : public cFEState {
     cTextureElement* mpDollarSign;  // 0x20C [O]; [R] "yell_dollar_sign"
 
     // Methods bound to their retail symbols by asm labels.
-    cFEStateRequestLine();
+    cFEStateRequestLine() : cFEState(0) {}
 #if !RETAIL_VTABLES
     // Host build: the constructor; the PS2 build keeps retail's cFEStateRequestLine_cFEStateRequestLine as a C
     // function.
     cFEStateRequestLine(cUIEngine* engine, signed char userNum, int inStore);
 #endif
-    int isInStore();
-    int countBits(tSongMask bits);
-    void selectSong(int bit);
-    void unselectSong(int bit);
-    bool isEmptyPlaylist();
-    bool isOnlySongInPlaylist(int bit);
-    int isSongSelected(int bit);
-    int getNumSongsInPlaylist();
-    int isSongOwned(int bit);
-    void ownSong(int bit);
-    int getNumOwnedSongs();
+    int isInStore() { return (mInStore); }
+    int countBits(tSongMask bits)
+    {
+        int count;
+        int i;
+        int bit;
+
+        count = 0;
+        i = 0;
+        do {
+            bit = (bits >> i) & 1;
+            i += 1;
+            count += bit;
+        } while (i < kMaxSongs);
+        return count;
+    }
+    void selectSong(int bit) { mPlaylist |= SONG_BIT_S64(bit); }
+    void unselectSong(int bit) { mPlaylist &= ~SONG_BIT_S64(bit); }
+    bool isEmptyPlaylist() { return (SONG_S64(mPlaylist)) == 0; }
+    bool isOnlySongInPlaylist(int bit) { return (SONG_S64(mPlaylist) & ~SONG_BIT_S64(bit)) == 0; }
+    int isSongSelected(int bit) { return (mPlaylist >> bit) & 1; }
+    int getNumSongsInPlaylist()
+    {
+        int temp_2;
+        int var_4;
+        int var_5;
+
+        var_5 = 0;
+        var_4 = 0;
+        do {
+            temp_2 = (SONG_U64(mPlaylist) >> var_4) & 1;
+            var_4 += 1;
+            var_5 += temp_2;
+        } while (var_4 < kMaxSongs);
+        return var_5;
+    }
+    int isSongOwned(int bit) { return (mOwnedSong >> bit) & 1; }
+    void ownSong(int bit) { mOwnedSong |= SONG_BIT_S64(bit); }
+    int getNumOwnedSongs()
+    {
+        int temp_2;
+        int var_4;
+        int var_5;
+
+        var_5 = 0;
+        var_4 = 0;
+        do {
+            temp_2 = (SONG_STORE(mOwnedSong) >> var_4) & 1;
+            var_4 += 1;
+            var_5 += temp_2;
+        } while (var_4 < kMaxSongs);
+        return var_5;
+    }
     void generatePlayList();
     void updatePlayList();
     void updatePlayListSongTitles();
@@ -132,7 +174,7 @@ struct cFEStateRequestLine : public cFEState {
     void* getSongTitle(int i);
     void* getSongArtist(int i);
     int getSongCost(int songIndex);
-    virtual ~cFEStateRequestLine();   // g++'s own symbol _$_19cFEStateRequestLine (the retail label renamed)
+    virtual ~cFEStateRequestLine() {}
     virtual void onCreateScreen();
     virtual void onDestroyScreen();
     virtual bool onGainTransition(bool bFirstTime);

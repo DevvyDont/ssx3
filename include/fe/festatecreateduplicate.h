@@ -74,8 +74,8 @@ struct cFEStateCreateDuplicate : public cFEStateNet {
     // Methods bound to their retail symbols by asm labels.
     cFEStateCreateDuplicate(cUIEngine* pEngine, int bAccount)
         __asm__("__23cFEStateCreateDuplicateP9cUIEnginei");
-    cFEStateCreateDuplicate();
-    virtual ~cFEStateCreateDuplicate();   // g++'s own symbol _$_23cFEStateCreateDuplicate (the retail label renamed)
+    cFEStateCreateDuplicate() : cFEStateNet(0, 0) {}
+    virtual ~cFEStateCreateDuplicate() {}
     virtual void onCreateScreen();
     virtual void onWidgetEvent(cUIThing* pWidget, unsigned int msg);
     virtual void onUpdate();
@@ -89,7 +89,7 @@ struct cFEStateCreateDuplicate : public cFEStateNet {
     void onVerifyPopupEvent(cUIState* popup, int event);
     void onSaveAccountPopupEvent(cUIState* popup, int kind);
     void onAccountMemPopupEvent(cUIState* popup, int event);
-    int isOnlineState();
+    int isOnlineState() { return 0; }
 };
 
 CHECK_OFFSET(cFEStateCreateDuplicate, mbAccount, 0x6D0);

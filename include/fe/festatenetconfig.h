@@ -109,7 +109,24 @@ struct cFEStateNetConfig : public cFEStateNet {
 
     // Methods bound to their retail symbols by asm labels.
     cFEStateNetConfig(cUIEngine* pEngine) __asm__("__17cFEStateNetConfigP9cUIEngine");
-    cFEStateNetConfig();
+    cFEStateNetConfig() : cFEStateNet(0, 0)
+    {
+        miSelectedSetting = 0;
+        miNumSettings = 0;
+        mbCancelled = 0;
+        mbPushLogin = 0;
+        mpLBAdapters = 0;
+        mpLBSettings = 0;
+        unk_6F0 = 0;
+        mpMenuConfig = 0;
+        mpConfigRectangle = 0;
+        mpNoConfiguration = 0;
+        mbAuthFailed = 0;
+        mpustrPopupText = 0;
+        mpustrAuthError[0] = 0;
+        mpustrAuthError[1] = 0;
+        mpustrAuthError[2] = 0;
+    }
     virtual ~cFEStateNetConfig();   // g++'s own symbol _$_17cFEStateNetConfig (the retail label renamed)
     virtual void onCreateScreen();
     virtual void onDestroyScreen();
@@ -138,9 +155,9 @@ struct cFEStateNetConfig : public cFEStateNet {
     void onCreateConfigPopupEvent(cUIState* popup, unsigned int kind);
     void onConnectionWarningPopupEvent(cUIState* popup, int event);
     int onNetEvent(int id, void* msgPtr);
-    int isOnlineState();
+    int isOnlineState() { return 0; }
     void showCheckingCardPopup(int cardSlot);
-    virtual void publishPresence();
+    virtual void publishPresence() {}
 
     static cMemCard* memCard __asm__("cFEStateNetConfig_memCard");
     static char* ethernetDeviceName __asm__("cFEStateNetConfig_ethernetDeviceName");
@@ -220,7 +237,7 @@ struct cFEStateNetAccountMem : public cFEBlankPopup {
     virtual ~cFEStateNetAccountMem();
     virtual void onUpdate();
     virtual void onPopupEvent(cUIState* w, unsigned int msg);
-    virtual bool onLoseTransition();
+    virtual bool onLoseTransition() { return true; }
     void clearAccount();
     void setStep(int state);
     void showPopup(int popupId, int defaultSel, int firstButton, int secondButton, const unsigned short* titleText,
@@ -243,7 +260,7 @@ struct cFEStateNetAccountMem : public cFEBlankPopup {
     int getErrorStep(int id);
     virtual int handleEvent(int msg, void* pParam);
     virtual void onCreateScreen();
-    virtual bool onGainTransition(bool);
+    virtual bool onGainTransition(bool) { return true; }
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
     virtual int isOnlineState() __asm__("func_001DE908");
     virtual void publishPresence() __asm__("func_001DE910");

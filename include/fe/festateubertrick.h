@@ -40,7 +40,7 @@ struct cFEStateUberTrick : public cFEState {
     void trickVisible(int on);
     void updateTrickMenu();
     void updateTrickMenuEntry();
-    virtual ~cFEStateUberTrick();   // g++'s own symbol _$_17cFEStateUberTrick (the retail label renamed)
+    virtual ~cFEStateUberTrick() {}
     virtual void onCreateScreen();
     virtual void onDestroyScreen();
     virtual bool onGainTransition(bool on);

@@ -24,13 +24,13 @@ struct cFEStateTitle : public cFEState {
     // --- cFEStateTitle
     int mNumTicksIdle;              // 0x048 [O]
 
-    cFEStateTitle();
+    cFEStateTitle() : cFEState(0) {}
     void* cFEStateTitle1(cUIEngine* engine);
 #if !RETAIL_VTABLES
     // Host build: the constructor; the PS2 build keeps retail's cFEStateTitle::cFEStateTitle1 as a C function.
     cFEStateTitle(cUIEngine* engine);
 #endif
-    virtual ~cFEStateTitle();   // g++'s own symbol _$_13cFEStateTitle (the retail label renamed)
+    virtual ~cFEStateTitle() {}
     virtual void onCreateScreen();
     virtual void onUpdate();
     virtual void onWidgetCreate(cUIThing* item);

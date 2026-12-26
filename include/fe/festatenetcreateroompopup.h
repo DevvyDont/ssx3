@@ -81,14 +81,13 @@ struct cFEStateNetCreateRoomPopup : public cFEStateNet {
                                     //       keyboard id 2)
 
     cFEStateNetCreateRoomPopup(cUIEngine* pEngine, cFEStateNet* pParentState);
-    cFEStateNetCreateRoomPopup();
-    char* getRoomName();
-    char* getChannelName();
-    char* getPassword();
-    // g++'s own symbol _$_26cFEStateNetCreateRoomPopup (the retail label renamed)
-    virtual ~cFEStateNetCreateRoomPopup();
+    cFEStateNetCreateRoomPopup() : cFEStateNet(0, 0) {}
+    char* getRoomName() { return mszRoomName.Str; }
+    char* getChannelName() { return mszChannelName.Str; }
+    char* getPassword() { return mszPassword.Str; }
+    virtual ~cFEStateNetCreateRoomPopup() {}
     virtual void onWidgetEvent(cUIThing* pWidget, unsigned int msg);
-    virtual bool onLoseTransition();
+    virtual bool onLoseTransition() { return true; }
     virtual void onUpdate();
     virtual int onWidgetPair(cUIPair*, unsigned int);
     virtual void onWidgetCreate(cUIThing* pWidget);

@@ -24,8 +24,8 @@ struct cFEStateMPCircuit : public cFEState {
     // --- cFEStateMPCircuit
 
     cFEStateMPCircuit(cUIEngine* engine);
-    cFEStateMPCircuit();
-    virtual ~cFEStateMPCircuit();   // g++'s own symbol _$_17cFEStateMPCircuit (the retail label renamed)
+    cFEStateMPCircuit() : cFEState(0) {}
+    virtual ~cFEStateMPCircuit() {}
     virtual void onCreateScreen();
     virtual void onWidgetEvent(cUIThing* item, unsigned int msg);
     void initCircuitList();

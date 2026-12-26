@@ -37,6 +37,7 @@
 // accessors), so only fields whose use is unambiguous are named, the rest are unk_.
 
 #include "layout.h"
+#include "bool32.h"
 #include "vtable.h"
 #include "ui/uistate.h"
 #include "bx/bxstring.h"
@@ -86,7 +87,7 @@ struct cFEStateNet : public cUIState {
                                     //       (frame - it) % 60 > 30 (frame counter cAppMan_TheAppMan + 0x18)
     unsigned int mChallengeHintFrame; // 0x054 [R] 0; [U] cFEStateNet::pollPendingMessages, the same for the session's other list (the
                                     //       vector at session + 0xBC); cFEStateNet::blinkPendingHints blinks "IconChallengeHint" with it
-    int mBlockInput;                // 0x058 (name ours) [R] 0; [U] cFEStateNet::onDisconnectedPopupEvent/cFEStateNet::onNetInterruptedPopupEvent set 1 before pushing
+    bool32 mBlockInput;               // 0x058 (name ours) [R] 0; [U] cFEStateNet::onDisconnectedPopupEvent/cFEStateNet::onNetInterruptedPopupEvent set 1 before pushing
                                     //       cFEStateLogin; cFEStateNet_onInputBegin (slot 7, the onInputBegin
                                     //       override) returns it (input swallowed while set)
     char mszMaskedText[0x40];       // 0x05C [U] cFEStateNet::setMaskedText writes one '*' per character of its string (at most 0x3F;
@@ -160,7 +161,16 @@ struct cFEStateNet : public cUIState {
     virtual void pollPendingMessages();        // 27
     virtual void blinkPendingHints();            // 28
     virtual int isOnlineState() __asm__("func_001DE870");                                 // 29 (returns 1)
-    virtual int isProcessingEvents() const;           // 30
+    virtual int isProcessingEvents() const  // 30
+    {
+        int var_3;
+
+        var_3 = 0;
+        if (mpScreen != 0) {
+            var_3 = mHasFocus != 0;
+        }
+        return var_3;
+    }
     virtual int onNetEvent(int msg, void* data);        // 31
     virtual void publishPresence();                // 32
     bool pushState(cUIState* pState);
@@ -206,17 +216,20 @@ struct cFEStateNet : public cUIState {
     void toggleBuddy(const char* playerName, int* outError);
     void showMaxBuddiesPopup();
     void swallowFirstOptionPopupEvent(void* popup, int kind);
-    void setLeavingOnline();
-    void setUserPopupOpen(int value);
+    void setLeavingOnline() { mLeavingOnline = 1; }
+    void setUserPopupOpen(int value) { mUserPopupOpen = value; }
     virtual void onGainFocus(cUIState* pPrevState);
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
     virtual bool onInputBegin(cUIInput* pInput) __asm__("cFEStateNet_onInputBegin");
     static void setFEPath(int on);
-    static int getFEPath();
-    static bool fePathIsOnline();
+    static int getFEPath() { return cFEStateNet::fePath; }
+    static bool fePathIsOnline() { return cFEStateNet::fePath == cFEStateNet::kFEPathOnline; }
 
     static int fePath __asm__("cFEStateNet_fePath");
 };
+
+inline bool cFEStateNet::onInputBegin(cUIInput*) { return mBlockInput; }
+inline int cFEStateNet::isOnlineState() { return 1; }
 
 CHECK_OFFSET(cFEStateNet, mHasFocus, 0x048);
 CHECK_OFFSET(cFEStateNet, mLastPollFrame, 0x04C);

@@ -42,10 +42,10 @@ struct cOVState_REWARDS : public cOVState {
                                     //       updateMenu / onWidgetMenu compare it with the visible rows (one lbu
                                     //       passes its low byte to cUIMenu::setScrollableMenu)
 
-    cOVState_REWARDS(cUIEngine* engine, tOVStateEnum overlayId);
+    cOVState_REWARDS(cUIEngine* engine, tOVStateEnum overlayId) : cOVState(engine, overlayId) {}
     void checkRewardList(unsigned short* pText, int index);
     void updateMenu(int base);
-    virtual ~cOVState_REWARDS();   // g++'s own symbol _$_16cOVState_REWARDS (the retail label renamed)
+    virtual ~cOVState_REWARDS() {}
     virtual void onGainFocus(cUIState*);
     virtual void onWidgetEvent(cUIThing* pWidget, unsigned int key);
     virtual int onWidgetMenu(cUIMenu* id, unsigned int event, unsigned int index);

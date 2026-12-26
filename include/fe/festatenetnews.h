@@ -18,9 +18,9 @@ struct cFEStateNetNews : public cFEStateNet {
     // Methods bound to their retail symbols by asm labels.
     cFEStateNetNews(cUIEngine* pEngine) __asm__("__15cFEStateNetNewsP9cUIEngine");
     cFEStateNetNews();
-    virtual ~cFEStateNetNews();   // g++'s own symbol _$_15cFEStateNetNews (the retail label renamed)
+    virtual ~cFEStateNetNews() {}
     virtual void onUpdate();
-    virtual bool onLoseTransition();
+    virtual bool onLoseTransition() { return true; }
     virtual void onCreateScreen();
     virtual bool onGainTransition(bool on);
     virtual void onWidgetCreate(cUIThing* item);

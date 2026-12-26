@@ -69,20 +69,20 @@ struct cFEState : public cUIState {
     //   mCtrlBits: [U] setControllerFilter stores the mask of the controllers not taken by users 0 .. n-1 (sb)
     //   mScreens: [U] onGainFocus / onLoseFocus look "Menu" up on cList::first(&mScreens)
 
-    // Inline: every subclass constructor inlines them (they call cUIState's directly); retail's out-of-line copies
-    // cFEState_cFEState / cFEState_cFEState1 / cFEState_cFEState2 stay C functions.
-    cFEState() : cUIState(0) {}
-    cFEState(cUIEngine* engine) : cUIState(engine) {}
-    cFEState(cUIEngine* engine, cUIState* parent) : cUIState(engine, parent) {}
+    cFEState() RETAIL_CTOR_NAME("cFEState_cFEState");
+    cFEState(cUIEngine* engine) RETAIL_CTOR_NAME("cFEState_cFEState1");
+    cFEState(cUIEngine* engine, cUIState* parent) RETAIL_CTOR_NAME("cFEState_cFEState2");
 
     void setControllerFilter(signed char n);
     void setControllerMask(signed char userNum, signed char controllerNum);
-    // inline and empty: every front-end state's destructor inlines it; retail's out-of-line copy cFEState::~cFEState
-    // stays a C function
     virtual ~cFEState() {}
     virtual void onGainFocus(cUIState* pPrevState);
     virtual void onLoseFocus(cUIState*);
 };
+
+inline cFEState::cFEState() : cUIState(0) {}
+inline cFEState::cFEState(cUIEngine* engine) : cUIState(engine) {}
+inline cFEState::cFEState(cUIEngine* engine, cUIState* parent) : cUIState(engine, parent) {}
 
 CHECK_SIZE(cFEState, 0x48);
 

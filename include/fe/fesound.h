@@ -33,9 +33,9 @@ struct cFESound : public cUISoundInterface {
 
     // Methods bound to their retail symbols by asm labels.
     cFESound() __asm__("__8cFESound");
-    virtual ~cFESound();   // g++'s own symbol _$_8cFESound (the retail label renamed)
-    virtual void soundInitialize();
-    virtual void soundShutdown();
+    virtual ~cFESound() {}
+    virtual void soundInitialize() {}
+    virtual void soundShutdown() {}
     virtual void playSound(int sel);
 };
 
@@ -51,9 +51,9 @@ struct cOVSound : public cUISoundInterface {
                                      //       no other access
 
     cOVSound();
-    virtual ~cOVSound();   // g++'s own symbol _$_8cOVSound (the retail label renamed)
-    virtual void soundInitialize();
-    virtual void soundShutdown();
+    virtual ~cOVSound() {}
+    virtual void soundInitialize() {}
+    virtual void soundShutdown() {}
     virtual void playSound(int sel);
 };
 

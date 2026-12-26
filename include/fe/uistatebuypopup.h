@@ -66,17 +66,23 @@ struct cUIStateBuyPopup : public cFEState {
     cUIStateBuyPopup(cUIEngine* engine, cUIState* owner, signed char userNum);
     void initBuyTrick(const char* trickName, int cost, int money);
     void initBuyAttributes(const char* pAttrName, int cost, int money);
-    void initBuySongByCredit(const char* songName, int credit);
-    void initBuySong(const char* songName, int cost, int money);
-    void initBuyReward(int rewardType, const char* rewardName, int cost, int money);
-    cUIStateBuyPopup();
-    int isAccept();
-    virtual ~cUIStateBuyPopup();   // g++'s own symbol _$_16cUIStateBuyPopup (the retail label renamed)
+    void initBuySongByCredit(const char* songName, int credit) { mInfo.initBuySongByCredit(songName, credit); }
+    void initBuySong(const char* songName, int cost, int money) { mInfo.initBuySong(songName, cost, money); }
+    void initBuyReward(int rewardType, const char* rewardName, int cost, int money)
+    {
+        mInfo.initBuyReward(rewardType, rewardName, cost, money);
+    }
+    cUIStateBuyPopup() : cFEState(0, 0) { mInfo.clear(); }
+    int isAccept() { return (mbAccept); }
+    cBuyPopupInfo* getPopupInfo() __asm__("cUIStateBuyPopup_getPopupInfo");
+    virtual ~cUIStateBuyPopup() {}
     virtual void onCreateScreen();
     virtual void onWidgetCreate(cUIThing* widget);
     virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int key, unsigned int);
     virtual void onWidgetEvent(cUIThing* item, unsigned int event);
 };
+
+inline cBuyPopupInfo* cUIStateBuyPopup::getPopupInfo() { return &mInfo; }
 
 CHECK_OFFSET(cUIStateBuyPopup, mInfo, 0x048);
 CHECK_OFFSET(cUIStateBuyPopup, mbAccept, 0x06C);

@@ -101,7 +101,7 @@ struct cFEStateProfileLoad : public cFEMemCard {
 
     // Methods bound to their retail symbols by asm labels.
     cFEStateProfileLoad(cUIEngine* pEngine, int iType, unsigned char flags);
-    cFEStateProfileLoad();
+    cFEStateProfileLoad() : cFEMemCard(0, 0) {}
     void displayOn();
     void displayOff();
     void startSave();
@@ -109,8 +109,8 @@ struct cFEStateProfileLoad : public cFEMemCard {
     void initCreateScreen();
     void initLoadScreen();
     void initSaveScreen();
-    void setQuitPath(int action);
-    virtual ~cFEStateProfileLoad();   // g++'s own symbol _$_19cFEStateProfileLoad (the retail label renamed)
+    void setQuitPath(int action) { mTypeOfQuit = action; }
+    virtual ~cFEStateProfileLoad() {}
     virtual void onCreateScreen();
     virtual void hideActionButtons(bool on);
     virtual void displayStatus();
@@ -161,9 +161,9 @@ struct cFEStateProfileSelect : public cFEState {
     //       the next / previous state and pushes it on its stack (+0x18)
     //   mpScreen: [U] onCreateScreen stores the screen
 
-    cFEStateProfileSelect();
+    cFEStateProfileSelect() : cFEState(0) {}
     cFEStateProfileSelect(cUIEngine* engine);
-    virtual ~cFEStateProfileSelect();   // g++'s own symbol _$_21cFEStateProfileSelect (the retail label renamed)
+    virtual ~cFEStateProfileSelect() {}
     virtual void onCreateScreen();
     virtual void onWidgetEvent(cUIThing* menu, unsigned int msg);
 };

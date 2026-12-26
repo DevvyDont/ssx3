@@ -132,33 +132,33 @@ struct cPopupInfo {
     cPopupInfo();
     virtual ~cPopupInfo();          // 1 (_$_10cPopupInfo)
     void clear();
-    void setPopupType(ePopupType popupType);
-    int getPopupType();
+    void setPopupType(ePopupType popupType) { meType = popupType; }
+    int getPopupType() { return meType; }
     tPopupElement* getPopupOptionNames(int iEntryNum);
     void clearPopupConfirmation(int iEntryNum);
     tConfirmElement* getPopupConfirmation(int iEntryNum);
-    void setMiscData(int miscData);
-    int getMiscData();
-    void setPassUpdate(bool passUpdate);
-    int getPassUpdate();
-    void setDefaultOption(int defaultOption);
-    int getDefaultOption();
-    void setReceivePrevCommand(bool receivePrev);
-    int getReceivePrevCommand();
-    void setLayerOffset(int layerOffset);
-    int getLayerOffset();
-    void setBackgroundType(ePopupBackground backgroundType);
-    int getBackgroundType();
-    void setMaxCharacters(int maxChars);
-    int getMaxCharacters();
-    void setMinBackgroundSize(float fparg0);
-    float getMinBackgroundSize();
-    void setUseCenterAlignedOptions(int centerOptions);
-    int getUseCenterAlignedOptions();
-    void setUseCenterAlignedText(int centerText);
-    int getUseCenterAlignedText();
-    void setDeferEventsFlag(int deferEvents);
-    int getDeferEventsFlag();
+    void setMiscData(int miscData) { miMiscData = miscData; }
+    int getMiscData() { return (miMiscData); }
+    void setPassUpdate(bool passUpdate) { mbPassUpdate = passUpdate; }
+    int getPassUpdate() { return (mbPassUpdate); }
+    void setDefaultOption(int defaultOption) { miDefaultOption = defaultOption; }
+    int getDefaultOption() { return (miDefaultOption); }
+    void setReceivePrevCommand(bool receivePrev) { mbReceivePrev = receivePrev; }
+    int getReceivePrevCommand() { return (mbReceivePrev); }
+    void setLayerOffset(int layerOffset) { miLayerOffset = layerOffset; }
+    int getLayerOffset() { return (miLayerOffset); }
+    void setBackgroundType(ePopupBackground backgroundType) { meBackgroundType = backgroundType; }
+    int getBackgroundType() { return (meBackgroundType); }
+    void setMaxCharacters(int maxChars) { miMaxChars = maxChars; }
+    int getMaxCharacters() { return (miMaxChars); }
+    void setMinBackgroundSize(float fparg0) { mfMinSize = fparg0; }
+    float getMinBackgroundSize() { return (mfMinSize); }
+    void setUseCenterAlignedOptions(int centerOptions) { mbCenterOptions = centerOptions; }
+    int getUseCenterAlignedOptions() { return (mbCenterOptions); }
+    void setUseCenterAlignedText(int centerText) { mbCenterText = centerText; }
+    int getUseCenterAlignedText() { return (mbCenterText); }
+    void setDeferEventsFlag(int deferEvents) { mbDeferEventsFlag = deferEvents; }
+    int getDeferEventsFlag() { return (mbDeferEventsFlag); }
     void setPopupOptionNames(int index, const char* value);
     void setPopupOptionNames1(int option, const unsigned short* unicodeName);
     void setPopupOptionNames2(int option, unsigned int nameId);
@@ -167,28 +167,101 @@ struct cPopupInfo {
     void setPopupConfirmation1(int index, const unsigned short* value, int extra);
     void setPopupConfirmation2(int index, int value, int extra);
     void setPopupConfirmation3(int i, const tConfirmElement* src);
-    void setPopupMessage(unsigned int message);
-    void setPopupMessage1(unsigned int message);
-    void setPopupMessage2(unsigned int messageId);
-    void setPopupMessage3(const tPopupElement* src);
-    void setPopupTitle(unsigned int title);
-    void setPopupTitle1(unsigned int title);
-    void setPopupTitle2(unsigned int titleId);
-    void setPopupTitle3(const tPopupElement* src);
-    void setPopupEntryBoxTitle(unsigned int entryBoxTitle);
-    void setPopupEntryBoxTitle1(unsigned int entryBoxTitle);
-    void setPopupEntryBoxTitle2(unsigned int entryBoxTitleId);
-    void setPopupEntryBoxTitle3(const tPopupElement* src);
-    void setPopupEntryBoxInitial(unsigned int entryBoxInitial);
-    void setPopupEntryBoxInitial1(unsigned int entryBoxInitial);
-    void setPopupEntryBoxInitial2(unsigned int entryBoxInitialId);
-    void setPopupEntryBoxInitial3(const tPopupElement* src);
-    void setPopupPostPending(unsigned int postPending);
-    void setPopupPostPending1(unsigned int postPending);
-    void setPopupPostPending2(unsigned int postPendingId);
-    void setPopupPostPending3(const tPopupElement* src);
-    void setOffset(t3Vector offset);
+    void setPopupMessage(unsigned int message)
+    {
+        mtMessage.ui = message;
+        mtMessage.eType = 2;
+    }
+    void setPopupMessage1(unsigned int message)
+    {
+        mtMessage.ui = message;
+        mtMessage.eType = 1;
+    }
+    void setPopupMessage2(unsigned int messageId)
+    {
+        mtMessage.ui = messageId;
+        mtMessage.eType = 3;
+    }
+    void setPopupMessage3(const tPopupElement* src) { mtMessage = *src; }
+    void setPopupTitle(unsigned int title)
+    {
+        mtTitle.ui = title;
+        mtTitle.eType = 2;
+    }
+    void setPopupTitle1(unsigned int title)
+    {
+        mtTitle.ui = title;
+        mtTitle.eType = 1;
+    }
+    void setPopupTitle2(unsigned int titleId)
+    {
+        mtTitle.ui = titleId;
+        mtTitle.eType = 3;
+    }
+    void setPopupTitle3(const tPopupElement* src) { mtTitle = *src; }
+    void setPopupEntryBoxTitle(unsigned int entryBoxTitle)
+    {
+        mtEntryBoxTitle.ui = entryBoxTitle;
+        mtEntryBoxTitle.eType = 2;
+    }
+    void setPopupEntryBoxTitle1(unsigned int entryBoxTitle)
+    {
+        mtEntryBoxTitle.ui = entryBoxTitle;
+        mtEntryBoxTitle.eType = 1;
+    }
+    void setPopupEntryBoxTitle2(unsigned int entryBoxTitleId)
+    {
+        mtEntryBoxTitle.ui = entryBoxTitleId;
+        mtEntryBoxTitle.eType = 3;
+    }
+    void setPopupEntryBoxTitle3(const tPopupElement* src) { mtEntryBoxTitle = *src; }
+    void setPopupEntryBoxInitial(unsigned int entryBoxInitial)
+    {
+        mtEntryBoxInitial.ui = entryBoxInitial;
+        mtEntryBoxInitial.eType = 2;
+    }
+    void setPopupEntryBoxInitial1(unsigned int entryBoxInitial)
+    {
+        mtEntryBoxInitial.ui = entryBoxInitial;
+        mtEntryBoxInitial.eType = 1;
+    }
+    void setPopupEntryBoxInitial2(unsigned int entryBoxInitialId)
+    {
+        mtEntryBoxInitial.ui = entryBoxInitialId;
+        mtEntryBoxInitial.eType = 3;
+    }
+    void setPopupEntryBoxInitial3(const tPopupElement* src) { mtEntryBoxInitial = *src; }
+    void setPopupPostPending(unsigned int postPending)
+    {
+        mtPostPending.ui = postPending;
+        mtPostPending.eType = 2;
+    }
+    void setPopupPostPending1(unsigned int postPending)
+    {
+        mtPostPending.ui = postPending;
+        mtPostPending.eType = 1;
+    }
+    void setPopupPostPending2(unsigned int postPendingId)
+    {
+        mtPostPending.ui = postPendingId;
+        mtPostPending.eType = 3;
+    }
+    void setPopupPostPending3(const tPopupElement* src) { mtPostPending = *src; }
+    void setOffset(t3Vector offset) { mvOffset = offset; }
+    t3Vector getOffset() __asm__("cPopupInfo_getOffset");
+    tPopupElement* getPopupMessage() __asm__("cPopupInfo_getPopupMessage");
+    tPopupElement* getPopupTitle() __asm__("cPopupInfo_getPopupTitle");
+    tPopupElement* getPopupEntryBoxTitle() __asm__("cPopupInfo_getPopupEntryBoxTitle");
+    tPopupElement* getPopupEntryBoxInitial() __asm__("cPopupInfo_getPopupEntryBoxInitial");
+    tPopupElement* getPopupPostPending() __asm__("cPopupInfo_getPopupPostPending");
 };
+
+inline t3Vector cPopupInfo::getOffset() { return mvOffset; }
+inline tPopupElement* cPopupInfo::getPopupMessage() { return &mtMessage; }
+inline tPopupElement* cPopupInfo::getPopupTitle() { return &mtTitle; }
+inline tPopupElement* cPopupInfo::getPopupEntryBoxTitle() { return &mtEntryBoxTitle; }
+inline tPopupElement* cPopupInfo::getPopupEntryBoxInitial() { return &mtEntryBoxInitial; }
+inline tPopupElement* cPopupInfo::getPopupPostPending() { return &mtPostPending; }
 
 CHECK_OFFSET(cPopupInfo, meType, 0x000);
 CHECK_OFFSET(cPopupInfo, mtMessage, 0x004);

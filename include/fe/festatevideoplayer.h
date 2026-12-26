@@ -72,10 +72,10 @@ struct cFEStateVideoPlayer : public cFEState {
     // Methods bound to their retail symbols by asm labels.
     cFEStateVideoPlayer(cUIEngine* pEngine, cUIState* pParentState, signed char userNum)
         __asm__("__19cFEStateVideoPlayerP9cUIEngineP8cUIStateSc");
-    void setInterruptible(bool value);
-    void setFullScreen(bool value);
-    void setSound(bool value);
-    void setOptions(tMoviePlayOptions* src);
+    void setInterruptible(bool value) { mInterruptible = value; }
+    void setFullScreen(bool value) { mOptions.bFullScreen = value; }
+    void setSound(bool value) { mOptions.bSoundOn = value; }
+    void setOptions(tMoviePlayOptions* src) { mOptions = *src; }
     void setVideoSourceFiles(const char* videoFile, const char* audioFile);
     void Start();
     void Stop();
@@ -85,8 +85,8 @@ struct cFEStateVideoPlayer : public cFEState {
     virtual void onRender2D();
     virtual void onUpdate();
     virtual bool onInputBegin(cUIInput* pInput);
-    virtual bool onLoseTransition();
-    virtual bool onGainTransition(bool);
+    virtual bool onLoseTransition() { return true; }
+    virtual bool onGainTransition(bool) { return true; }
 };
 
 CHECK_OFFSET(cFEStateVideoPlayer, mVideoFileName, 0x048);

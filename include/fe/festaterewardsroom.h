@@ -28,10 +28,10 @@ struct cFEStateRewardsRoom : public cFEState {
     int mInStore;                   // 0x04C [O] bool
 
     cFEStateRewardsRoom(cUIEngine* pEngine, signed char userNum, int inStore);
-    cFEStateRewardsRoom();
-    int isInStore();
+    cFEStateRewardsRoom() : cFEState(0) {}
+    int isInStore() { return (mInStore); }
     void setRewardsWidgetText(int rewardType, cUIText* text);
-    virtual ~cFEStateRewardsRoom();   // g++'s own symbol _$_19cFEStateRewardsRoom (the retail label renamed)
+    virtual ~cFEStateRewardsRoom() {}
     virtual void onCreateScreen();
     virtual void onWidgetCreate(cUIThing* pWidget);
     virtual void onWidgetEvent(cUIThing* pWidget, unsigned int Event);

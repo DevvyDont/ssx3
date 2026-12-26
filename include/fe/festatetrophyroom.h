@@ -73,13 +73,13 @@ struct cFEStateTrophyRoom : public cFEState {
 
     // Methods bound to their retail symbols by asm labels.
     cFEStateTrophyRoom(cUIEngine* pEngine, signed char userNum, int peakNum, int trophyType);
-    cFEStateTrophyRoom();
+    cFEStateTrophyRoom() : cFEState(0) {}
     void updateBigArt(int index);
     void updateStats(int index);
     void loadTextures();
     void updateTexturesLoad();
     void purgeTextures();
-    virtual ~cFEStateTrophyRoom();   // g++'s own symbol _$_18cFEStateTrophyRoom (the retail label renamed)
+    virtual ~cFEStateTrophyRoom() { purgeTextures(); }
     virtual void onCreateScreen();
     virtual void onWidgetCreate(cUIThing* pWidget);
     virtual void onUpdate();

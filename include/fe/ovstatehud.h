@@ -251,9 +251,9 @@ struct cOVStateHUD1P : public cUIState {
                                     //       renderNISSkipMessage draws it (reads its font pointer at +0x8)
     float mNISSkipMessageFrame;     // 0xC94 [O]; [U] -1.0 (onCreateScreen); onUpdate / onRender2D
 
-    cOVStateHUD1P();
+    cOVStateHUD1P() : cUIState(0) {}
     cOVStateHUD1P(cUIEngine* engine, int unused);
-    virtual ~cOVStateHUD1P();
+    virtual ~cOVStateHUD1P() {}
     virtual void onCreateScreen();
     virtual void onUpdate();
     virtual void onRender2D() __asm__("cOVStateHUD1P_onRender2D");
@@ -448,9 +448,9 @@ struct cOVStateHiScoreList : public cOVState {
     //   mpScreen: [U] onCreateScreen stores the screen; cUIState::showObjSafe / hideObjSafe(this, ...) use it
     // cOVState (fe/ovstate.h, 0x9C)
 
-    cOVStateHiScoreList();
-    cOVStateHiScoreList(cUIEngine* engine, tOVStateEnum overlayId);
-    virtual ~cOVStateHiScoreList();   // g++'s own symbol _$_19cOVStateHiScoreList (the retail label renamed)
+    cOVStateHiScoreList() : cOVState(0, kOVSTATE_NULL) {}
+    cOVStateHiScoreList(cUIEngine* engine, tOVStateEnum overlayId) : cOVState(engine, overlayId) {}
+    virtual ~cOVStateHiScoreList() {}
     virtual void onCreateScreen();
     virtual void onWidgetEvent(cUIThing* item, unsigned int Event);
 };

@@ -30,9 +30,9 @@ struct cFEStateMainMenu : public cFEState {
     char mNumOfCtrl;                   // 0x055 [O]
     char unk_056[0x2];                 // 0x056 padding
 
-    cFEStateMainMenu();
+    cFEStateMainMenu() : cFEState(0) {}
     cFEStateMainMenu(cUIEngine* engine);
-    virtual ~cFEStateMainMenu();   // g++'s own symbol _$_16cFEStateMainMenu (the retail label renamed)
+    virtual ~cFEStateMainMenu() {}
     virtual void onCreateScreen();
     virtual void onPreRender2D();
     virtual void onWidgetCreate(cUIThing* item);

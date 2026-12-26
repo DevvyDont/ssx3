@@ -37,9 +37,9 @@ struct cOVStateRewardsList : public cOVState {
     //   mpScreen: [U] onCreateScreen stores the screen (then cOVState::onCreateScreen)
     // cOVState (fe/ovstate.h, 0x9C)
 
-    cOVStateRewardsList();
-    cOVStateRewardsList(cUIEngine* engine, tOVStateEnum overlayId);
-    virtual ~cOVStateRewardsList();   // g++'s own symbol _$_19cOVStateRewardsList (the retail label renamed)
+    cOVStateRewardsList() : cOVState(0, kOVSTATE_NULL) {}
+    cOVStateRewardsList(cUIEngine* engine, tOVStateEnum overlayId) : cOVState(engine, overlayId) {}
+    virtual ~cOVStateRewardsList() {}
     virtual void onWidgetEvent(cUIThing* pWidget, unsigned int msg);
     virtual void onCreateScreen();
 };

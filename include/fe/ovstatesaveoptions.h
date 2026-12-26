@@ -71,9 +71,9 @@ struct cOVState_SAVEOPTIONS : public cFEMemCard {
     char unk_272[0x2];              // 0x272 padding to the 4-byte size
 
     // Methods bound to their retail symbols by asm labels.
-    cOVState_SAVEOPTIONS();
+    cOVState_SAVEOPTIONS() : cFEMemCard(0, 0) {}
     cOVState_SAVEOPTIONS(cUIEngine* engine, tOVStateEnum id) __asm__("__20cOVState_SAVEOPTIONSP9cUIEngine12tOVStateEnum");
-    virtual ~cOVState_SAVEOPTIONS();   // g++'s own symbol _$_20cOVState_SAVEOPTIONS (the retail label renamed)
+    virtual ~cOVState_SAVEOPTIONS() {}
     virtual void updateDone();
     virtual void displayStatus();
     virtual void onWidgetEvent(cUIThing* msg, unsigned int type);

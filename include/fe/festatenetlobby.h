@@ -102,8 +102,8 @@ struct cFEStateLobbyMenu : public cFEStateNet {
 
     // Methods bound to their retail symbols by asm labels.
     cFEStateLobbyMenu(cUIEngine* pEngine) __asm__("__17cFEStateLobbyMenuP9cUIEngine");
-    cFEStateLobbyMenu();
-    virtual ~cFEStateLobbyMenu();   // g++'s own symbol _$_17cFEStateLobbyMenu (the retail label renamed)
+    cFEStateLobbyMenu() : cFEStateNet(0, 0) {}
+    virtual ~cFEStateLobbyMenu() {}
     virtual void onPopupEvent(cUIState*pPopup, unsigned int Event);
     virtual void onCreateScreen();
     virtual bool onGainTransition(bool reset);

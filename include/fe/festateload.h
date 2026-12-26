@@ -53,9 +53,9 @@ struct cFEStateEventSelect : public cFEState {
                                     //       &mMap (addiu 0x48) to the same-named cUITemplate_MAP_* method
 
     // Methods bound to their retail symbols by asm labels.
-    cFEStateEventSelect();
+    cFEStateEventSelect() : cFEState(0) { mMap.init(); }
     cFEStateEventSelect(cUIEngine* engine) __asm__("__19cFEStateEventSelectP9cUIEngine");
-    virtual ~cFEStateEventSelect();   // g++'s own symbol _$_19cFEStateEventSelect (the retail label renamed)
+    virtual ~cFEStateEventSelect() {}
     virtual void onCreateScreen();
     virtual void onDestroyScreen();
     virtual void onUpdate();

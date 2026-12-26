@@ -47,9 +47,9 @@ struct cOVState_TOPTIMES : public cOVState {
                                     //       clear and sets it (continue: cOVStateManager_mStatus = 1; save: overlay
                                     //       19)
 
-    cOVState_TOPTIMES(cUIEngine* engine, tOVStateEnum overlayId);
+    cOVState_TOPTIMES(cUIEngine* engine, tOVStateEnum overlayId) : cOVState(engine, overlayId) {}
     virtual void handleNext(cUIThing* pWidget);   // 26 (its own virtual)
-    virtual ~cOVState_TOPTIMES();   // g++'s own symbol _$_17cOVState_TOPTIMES (the retail label renamed)
+    virtual ~cOVState_TOPTIMES() {}
     virtual void onCreateScreen();
     virtual void onGainFocus(cUIState* pPrevState);
     virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int);

@@ -99,7 +99,7 @@ struct cFEStateReadMessagePopup : public cFEStateNet {
     virtual int onWidgetMenu(cUIMenu*pMenu, unsigned int Event, unsigned int index);
     virtual void onCreateScreen();
     virtual void onWidgetEvent(cUIThing* pWidget, unsigned int msg);
-    virtual bool onLoseTransition();
+    virtual bool onLoseTransition() { return true; }
     virtual void onUpdate();
     virtual void onWidgetCreate(cUIThing*);
     virtual bool onGainTransition(bool);

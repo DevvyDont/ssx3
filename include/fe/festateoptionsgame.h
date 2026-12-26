@@ -34,7 +34,7 @@ struct cFEStateOptionsGame : public cFEState {
     char unk_04B[0x1];              // 0x04B padding
 
     // Methods bound to their retail symbols by asm labels.
-    cFEStateOptionsGame();
+    cFEStateOptionsGame() : cFEState(0) {}
     cFEStateOptionsGame(cUIEngine* engine);
     void updateWidget();
     // A row's list box, title or help text (names ours; inlined everywhere).
@@ -51,7 +51,7 @@ struct cFEStateOptionsGame : public cFEState {
         if (help != 0)
             help->setUnicodeStringByID(GetHashValue32(helpTextIdTable[option]));
     }
-    virtual ~cFEStateOptionsGame();   // g++'s own symbol _$_19cFEStateOptionsGame (the retail label renamed)
+    virtual ~cFEStateOptionsGame() {}
     virtual void onCreateScreen();
     virtual void onWidgetEvent(cUIThing* widget, unsigned int event);
     virtual void onPopupEvent(cUIState* popup, unsigned int event);

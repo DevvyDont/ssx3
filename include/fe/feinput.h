@@ -12,6 +12,7 @@
 // cFEInput_cFEInput; [U] how retail code uses the field.
 
 #include "layout.h"
+#include "bool32.h"
 #include "vtable.h"
 #include "ui/uiinput.h"
 #include "bx/memman.h"
@@ -24,21 +25,21 @@ struct cFEInput : public cUIInput {
     // cFEInput's notes on cUIInput's fields:
     //   mPadNum: [R] ctor = 0; [U] setPadNum
     // --- cFEInput
-    int mbKeyReady;                 // 0x0C [O] (bool there); [R] ctor = 0; [U] getKeyReady, update
+    bool32 mbKeyReady;                // 0x0C [O] (bool there); [R] ctor = 0; [U] getKeyReady, update
     int miVKey;                     // 0x10 [O]; [R] ctor = 0; [U] getVKey, update
     int miAsciiKey;                 // 0x14 [O]; [R] ctor = 0; [U] getAsciiKey, update
     cInput* mpInput;                // 0x18 [O]; [R] ctor = 0; [U] update, the camera queries
 
     // Methods bound to their retail symbols by asm labels.
     cFEInput() RETAIL_CTOR_NAME("cFEInput_cFEInput");
-    cInput* getInput();
-    virtual ~cFEInput();   // g++'s own symbol _$_8cFEInput (the retail label renamed)
+    cInput* getInput() { return mpInput; }
+    virtual ~cFEInput() {}
     virtual bool isActive();
     virtual bool getState(char k) const;
-    virtual int getAsciiKey() const;
+    virtual int getAsciiKey() const { return (miAsciiKey); }
     virtual bool keyPressed() const;
     virtual void update();
-    virtual int getVKey() const;
+    virtual int getVKey() const { return (miVKey); }
     virtual bool isStart() const;
     virtual bool isSelect() const;
     virtual bool isNext() const;
@@ -79,6 +80,8 @@ struct cFEInput : public cUIInput {
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
     virtual bool getKeyReady() const __asm__("cFEInput_getKeyReady");
 };
+
+inline bool cFEInput::getKeyReady() const { return mbKeyReady; }
 
 
 inline cFEInput::cFEInput()

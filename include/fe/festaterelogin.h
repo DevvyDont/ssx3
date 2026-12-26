@@ -20,9 +20,9 @@
 struct cFEStateRelogin : public cFEStateLogin {
     // Methods bound to their retail symbols by asm labels.
     cFEStateRelogin(cUIEngine* pEngine) __asm__("__15cFEStateReloginP9cUIEngine");
-    cFEStateRelogin();
-    virtual ~cFEStateRelogin();   // g++'s own symbol _$_15cFEStateRelogin (the retail label renamed)
-    virtual bool onLoseTransition();
+    cFEStateRelogin() : cFEStateLogin(0) {}
+    virtual ~cFEStateRelogin() {}
+    virtual bool onLoseTransition() { return true; }
     virtual void onCreateScreen();
     virtual void onWidgetCreate(cUIThing* pWidget);
     virtual int onNetEvent(int msg, void* data);

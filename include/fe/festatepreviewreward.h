@@ -39,7 +39,7 @@ struct cFEStatePreviewReward : public cFEState {
     // Methods bound to their retail symbols by asm labels.
     cFEStatePreviewReward(cUIEngine* pEngine, cUIState* pParentState, signed char userNum)
         __asm__("__21cFEStatePreviewRewardP9cUIEngineP8cUIStateSc");
-    cFEStatePreviewReward();
+    cFEStatePreviewReward() : cFEState(0) {}
     void setReward(int rewardType, void* pReward);
     void loadTexture(const char* fileName);
     void updateTextureLoad();
@@ -49,9 +49,9 @@ struct cFEStatePreviewReward : public cFEState {
     virtual bool onInputBegin(cUIInput* pInput);
     virtual void onWidgetCreate(cUIThing* pWidget);
     virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int);
-    static int isRewardHorizontal();
-    static int isRewardVertical();
-    static int isRewardSquare();
+    static int isRewardHorizontal() { return 0; }
+    static int isRewardVertical() { return 0; }
+    static int isRewardSquare() { return 1; }
 };
 
 CHECK_OFFSET(cFEStatePreviewReward, mpIcon, 0x048);

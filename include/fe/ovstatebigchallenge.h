@@ -51,11 +51,13 @@ struct cOVState_BIGCHALLENGE_START : public cOVState {
                                     //       mission-queue entry's id (or cWScriptMan's current mission, +0x2A0);
                                     //       onGainTransition / onWidgetEvent read it
 
-    cOVState_BIGCHALLENGE_START();
-    cOVState_BIGCHALLENGE_START(cUIEngine* engine, tOVStateEnum overlayId);
+    cOVState_BIGCHALLENGE_START() : cOVState(0, kOVSTATE_NULL) {}
+    cOVState_BIGCHALLENGE_START(cUIEngine* engine, tOVStateEnum overlayId) : cOVState(engine, overlayId)
+    {
+        getChallengeData();
+    }
     void getChallengeData();
-    // g++'s own symbol _$_27cOVState_BIGCHALLENGE_START (the retail label renamed)
-    virtual ~cOVState_BIGCHALLENGE_START();
+    virtual ~cOVState_BIGCHALLENGE_START() {}
     virtual void onCreateScreen();
     virtual bool onGainTransition(bool gained);
     virtual void onWidgetCreate(cUIThing* item);
@@ -81,11 +83,13 @@ struct cOVState_BIGCHALLENGE_FAIL : public cOVState {
     int mRider;                     // 0x0A0 [O]; [R] placed by the allocation size (0xA4) and On Tour's order only:
                                     //       no retail code reads or writes it
 
-    cOVState_BIGCHALLENGE_FAIL();
-    cOVState_BIGCHALLENGE_FAIL(cUIEngine* engine, tOVStateEnum overlayId);
+    cOVState_BIGCHALLENGE_FAIL() : cOVState(0, kOVSTATE_NULL) {}
+    cOVState_BIGCHALLENGE_FAIL(cUIEngine* engine, tOVStateEnum overlayId) : cOVState(engine, overlayId)
+    {
+        getChallengeData();
+    }
     void getChallengeData();
-    // g++'s own symbol _$_26cOVState_BIGCHALLENGE_FAIL (the retail label renamed)
-    virtual ~cOVState_BIGCHALLENGE_FAIL();
+    virtual ~cOVState_BIGCHALLENGE_FAIL() {}
     virtual void onCreateScreen();
     virtual void onWidgetCreate(cUIThing* item);
     virtual int onWidgetMenu(cUIMenu* menu, unsigned int event, unsigned int);

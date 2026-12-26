@@ -32,13 +32,13 @@ struct cFEStateRuleSelect : public cFEState {
 
     // Methods bound to their retail symbols by asm labels.
     cFEStateRuleSelect(cUIEngine* engine);
-    cFEStateRuleSelect();
+    cFEStateRuleSelect() : cFEState(0) {}
     void setupMenu(signed char first);
     void updateBE(int idx, int ruleValue);
     int getBEData(int rule);
     void checkConflictForMenu(cUIListBox* item);
     void updateMenuColor();
-    virtual ~cFEStateRuleSelect();   // g++'s own symbol _$_18cFEStateRuleSelect (the retail label renamed)
+    virtual ~cFEStateRuleSelect() {}
     virtual void onCreateScreen();
     virtual void onWidgetEvent(cUIThing* msg, unsigned int type);
     virtual int onWidgetPair(cUIPair* msg, unsigned int);
@@ -92,7 +92,7 @@ public:
                                     //       bits
     // 0x030: the vptr. [R] _vt$19cBraggingRightsMenu cBraggingRightsMenu_vtbl (the ctor; the dtor stores it again):
     cBraggingRightsMenu();
-    virtual ~cBraggingRightsMenu();   // 1 g++'s own symbol _$_19cBraggingRightsMenu (fe/all_in_one_festate)
+    virtual ~cBraggingRightsMenu() {}   // 1 g++'s own symbol _$_19cBraggingRightsMenu (fe/all_in_one_festate)
 
     void setConfirmed(int enabled);
     void setMenuItemColor();
@@ -184,11 +184,11 @@ struct cFEStateBraggingRights : public cFEStateNet {
     cFEStateBraggingRights();
     void updateBE(int player, int which, int value);
     void updateConfirmedState();
-    virtual ~cFEStateBraggingRights();   // g++'s own symbol _$_22cFEStateBraggingRights (the retail label renamed)
+    virtual ~cFEStateBraggingRights() {}
     virtual void onCreateScreen();
     virtual void onUpdate();
     int getBEData(int chan, int kind);
-    virtual void onMenuGainFocus(cUIGroup*);
+    virtual void onMenuGainFocus(cUIGroup*) {}
     virtual int onWidgetMenu(cUIMenu* ctrl, unsigned int msg, unsigned int);
     virtual void onWidgetCreate(cUIThing* pWidget);
     void fillHelpPopup(cFEStateNetHelpPopup* popup);

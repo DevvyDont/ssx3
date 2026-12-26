@@ -11,6 +11,11 @@
 #include "layout.h"
 #include "vtable.h"
 #include "ui/uistate.h"
+#include "bx/hashvalue.h"
+#include "ui/uiengine.h"
+#include "ui/uiscreen.h"
+#include "ui/uimenu.h"
+#include "ui/uithing.h"
 
 struct cListNode;
 struct cUIEngine;
@@ -33,12 +38,12 @@ struct cFEPopupVideoCalibration : public cUIState {
     {
         mHashName = kStateID;
     }
-    virtual ~cFEPopupVideoCalibration();   // g++'s own symbol _$_24cFEPopupVideoCalibration (the retail label renamed)
+    virtual ~cFEPopupVideoCalibration() {}
     virtual void onCreateScreen();
     virtual bool onInputBegin(cUIInput* in);
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
-    virtual bool onGainTransition(bool bFirstTime);
-    virtual bool onLoseTransition();
+    virtual bool onGainTransition(bool) { return true; }
+    virtual bool onLoseTransition() { return true; }
 
     static char* widgetNames __asm__("cFEPopupVideoCalibration_widgetNames");
 };
