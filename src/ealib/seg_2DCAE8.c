@@ -5836,9 +5836,7 @@ extern void BIG_locateentry_2D00(int, int, int, void *, int) __asm__("BIG_locate
  * @param name  the entry name
  * @return the offset, or 0
  */
-int BIG_locateoffset(bigfileptr, name)
-int bigfileptr;
-int name;
+int BIG_locateoffset(int bigfileptr, int name)
 {
     int offset;
 
@@ -5863,9 +5861,7 @@ extern void BIG_locateentryz_2D30(int, int, int, void *, int) __asm__("BIG_locat
  * @param name  the entry name
  * @return the offset, or 0
  */
-int BIG_locateoffsetz(bigfileptr, name)
-int bigfileptr;
-int name;
+int BIG_locateoffsetz(int bigfileptr, int name)
 {
     int offset;
 

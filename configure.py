@@ -53,13 +53,19 @@ DRIVER_PATH_FLAG = f"-B{CC_DIR}/lib/gcc-lib/ee/2.95.3/"
 # See tools/cc/README.md for how these were gathered
 COMMON_CFLAGS = "-O2"
 # Fork-only: per-unit extra compiler flags. EA's support library (ealib/) was built with -G0 (no $gp small data:
-# globals and float constants are addressed with lui/%lo and lui/ori/mtc1), except one embedded module at
-# 0x3D6498-0x3DBAE8 (ealib/seg_2D7498) that uses $gp and default flags. Evidence: notes/stuck.md "ealib".
+# globals and float constants are addressed with lui/%lo and lui/ori/mtc1), except one embedded module, the speech
+# library (ealib/spch/) that uses $gp and default flags. Evidence: notes/stuck.md "ealib".
+# A name that ends in / is a folder: the nearest one above a file holds for it, if the file has no line of its own.
 UNIT_CFLAGS = {
     # Its inlined methods and constructors match as plain C++ only with the flag (docs/classes/rider.md).
     "ai/rider": "-fno-rtti -fforce-addr",
-    "ealib/seg_2B4578": "-G0",
-    "ealib/seg_2DCAE8": "-G0",
+    "ealib/": "-G0",
+    "ealib/spch/": "",
+    "ealib/seg_2D7498": "",
+    "dirtysock/lobbyapi": "-G0",
+    "dirtysock/netgamelink": "-G0",
+    "dirtysock/netgameutil": "-G0",
+    "dirtysock/pingrpc": "-G0",
     # Every address in a register first: with it 14 functions of the chase cameras are plain C++ (the PID filter and the
     # quaternion helpers inline, a real cDEFAULT_3ChaseAlgorithm on the stack), and none of these four needs it off
     # (2026-12-24).
@@ -165,21 +171,27 @@ UNIT_CFLAGS = {
     "seg/seg_315B68_tinfo": "-G0",
     "seg/seg_316FB8": "-G0",
     "seg/seg_325220": "-G0",
-    # The tail of the old world/wscriptcache text: EA library code (RCMP movie player, mpeg2decode, SHAPE, DXT) with no
-    # $gp or .lit4 reference, and float constants as gas li.s (lui/ori $at) expansions. Every landed function there is
-    # unchanged under -G0; func_003AE780 only matches with it (2026-11-13).
-    "ealib/seg_2AEDC0": "-G0",
     # func_00100218, a static constructor (.ctors D_0043CEE4) right after crt0: frame pointer and unfilled delay slots,
     # i.e. C at -O0 (2026-11-13).
     "seg/ctor_1218": "-O0",
 }
-# Fork-only: per-unit compiler. EA's embedded $gp module (ealib/seg_2D7498, 0x3D6498-0x3DBAE8) was built with an
+# Fork-only: per-unit compiler. EA's speech library (ealib/spch/, 0x3D6498-0x3DB9D8) was built with an
 # older SN build, ee-gcc 2.95.3-114 (its non-leaf functions save ra with sq; 107 and 114 reproduce all 48 landed
 # functions plus the sq-ra prologues, 136 does not). Local copy from the decomp.me PS2 compiler bundle; if it is
 # missing the unit falls back to the default compiler (and those functions just don't match).
 UNIT_CC = {
+    "ealib/spch/": f"{TOOLS_DIR}/cc/eegcc-2.95.3-114",
     "ealib/seg_2D7498": f"{TOOLS_DIR}/cc/eegcc-2.95.3-114",
 }
+
+
+def nearest(table, name, default=None):
+    """What TABLE says of the unit NAME: its own line, or that of the nearest folder above it."""
+    while name not in table and "/" in name.rstrip("/"):
+        name = name.rstrip("/").rsplit("/", 1)[0] + "/"
+    return table.get(name, default)
+
+
 for _u, _d in list(UNIT_CC.items()):
     if not os.path.isfile(f"{_d}/bin/ee-gcc2953.exe"):
         print(f"warning: {_d} missing; {_u} builds with the default compiler (scripts/setup.sh fetches it)")
@@ -688,7 +700,7 @@ def build_stuff(linker_entries: List[LinkerEntry], skip_checksum=False, objects_
             else:
                 build(entry.object_path, entry.src_paths, "as")
         elif isinstance(seg, splat.segtypes.common.c.CommonSegC):
-            unit_flags = UNIT_CFLAGS.get(seg.name, UNIT_CFLAGS.get(seg.name.split("/")[0] + "/", ""))
+            unit_flags = nearest(UNIT_CFLAGS, seg.name, "")
             # .cpp sources are listed as c segments and go through the cc rule; give them the C++ flags here
             if any(str(p).endswith(".cpp") for p in entry.src_paths):
                 # a unit's own flags come last so they can override the default (-fexceptions over -fno-exceptions)
@@ -700,8 +712,8 @@ def build_stuff(linker_entries: List[LinkerEntry], skip_checksum=False, objects_
                 task, tvars = "cc_native", {"ccdir": UNIT_CC_NATIVE[seg.name], "unit": seg.name}
                 if seg.name in UNIT_AS_SWAP:
                     unit_flags = (unit_flags + " --fill-delay-slots").strip()
-            elif seg.name in UNIT_CC:
-                task, tvars = "cc_unit", {"ccdir": UNIT_CC[seg.name]}
+            elif nearest(UNIT_CC, seg.name):
+                task, tvars = "cc_unit", {"ccdir": nearest(UNIT_CC, seg.name)}
             else:
                 task, tvars = "cc", None
             if dual_objects:

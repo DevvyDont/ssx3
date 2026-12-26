@@ -2215,6 +2215,26 @@ void* func_003B07D8(void* self)
 }
 #endif
 
+#if !RETAIL_VTABLES
+// Host build: the out-of-line RCMP::CODEC and RCMP::RCMP_SYSTEM destructors that seg/seg_32F020.c (a C unit) keeps
+// under their retail names (RCMP_CODEC__CODEC, RCMP_RCMP_SYSTEM__RCMP_SYSTEM) run the classes' own destructors here.
+extern "C" void RCMP_CODEC_destroy(RCMP_CODEC* codec, int dtorFlags)
+{
+    codec->RCMP::CODEC::~CODEC();
+    if (dtorFlags & 1) {
+        RCMP::CODEC::operator delete(codec);
+    }
+}
+
+extern "C" void RCMP_RCMP_SYSTEM_destroy(RCMP_RCMP_SYSTEM* rcmpSystem, int dtorFlags)
+{
+    rcmpSystem->RCMP::RCMP_SYSTEM::~RCMP_SYSTEM();
+    if (dtorFlags & 1) {
+        ::operator delete(rcmpSystem);
+    }
+}
+#endif /* !RETAIL_VTABLES */
+
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", PS2_SONY_FRAME_PS2_SONY_FRAME);
 #ifdef SKIP_ASM
@@ -4245,22 +4265,121 @@ extern "C" void undxtpack(void* out, char* src, int w, int height, int fmt)
 }
 #endif
 
-#if !RETAIL_VTABLES
-// Host build: the out-of-line RCMP::CODEC and RCMP::RCMP_SYSTEM destructors that seg/seg_32F020.c (a C unit) keeps
-// under their retail names (RCMP_CODEC__CODEC, RCMP_RCMP_SYSTEM__RCMP_SYSTEM) run the classes' own destructors here.
-extern "C" void RCMP_CODEC_destroy(RCMP_CODEC* codec, int dtorFlags)
-{
-    codec->RCMP::CODEC::~CODEC();
-    if (dtorFlags & 1) {
-        RCMP::CODEC::operator delete(codec);
-    }
-}
+//100%
+INCLUDE_ASM("ealib/seg_2AEDC0", SHAPE_unpack);
+#ifdef SKIP_ASM
+typedef struct SHAPE_3578 {
+    int w0;
+    short w;
+    short h;
+    int x8;
+    unsigned int wC;
+} SHAPE_3578;
+#define TYPE_3578(s) (*(unsigned char *)(s))
+#define NEXT_3578(s) (((s)->w0 >> 8) ? (SHAPE_3578 *)((char *)(s) + ((s)->w0 >> 8)) : 0)
+extern "C" void *(*SHAPE_memalloc_3578)(char *, int, int) __asm__("SHAPE_memalloc");
+extern "C" int f_3BB0_3578(SHAPE_3578 *) __asm__("SHAPE_size");
+// unpack returns unpackz's decoded length (int).
+extern "C" int f_47F8_3578(void *, void *) __asm__("unpack");
+extern "C" SHAPE_3578 *f_4690_3578(SHAPE_3578 *) __asm__("SHAPE_clone");
+extern "C" char *f_4010_3578(SHAPE_3578 *, int, int, int) __asm__("SHAPE_getpixeladr");
 
-extern "C" void RCMP_RCMP_SYSTEM_destroy(RCMP_RCMP_SYSTEM* rcmpSystem, int dtorFlags)
-{
-    rcmpSystem->RCMP::RCMP_SYSTEM::~RCMP_SYSTEM();
-    if (dtorFlags & 1) {
-        ::operator delete(rcmpSystem);
+extern "C" int SHAPE_clonesize_3578(SHAPE_3578 *) __asm__("SHAPE_clonesize");
+extern "C" void SHAPE_cloneat_3578(char *, SHAPE_3578 *) __asm__("SHAPE_cloneat");
+
+/**
+ * Returns a usable copy of a SHAPE image: decompressed when packed, decoded to 32 bpp when DXT, otherwise a
+ * plain clone.
+ *
+ * Packed shapes (type bit 0x80) unpack into an "unShp" allocation; DXT1/3/5 (types 0x60-0x62) decode every
+ * mipmap into an "undxt" allocation with the size rounded up to a multiple of 4. Attached blocks (palette,
+ * name...)
+ * are copied after the image. The original is left alone.
+ *
+ * @param shape  the shape, or 0
+ * @return the new shape, or 0 for a null input
+ */
+extern "C" SHAPE_3578 *SHAPE_unpack(SHAPE_3578 *shape) {
+    SHAPE_3578 hdr;
+    SHAPE_3578 *old;
+    int clonelen;
+    int size;
+    int fmt;
+    int w;
+    int alignedHeight;
+    int w2;
+    int mipHeight;
+    short rw;
+    short rh;
+    int i;
+    char *srcPixels;
+
+    old = shape;
+    clonelen = 0;
+    size = 0;
+    if (shape == 0) {
+        return 0;
     }
+    if (NEXT_3578(shape)) {
+        clonelen = SHAPE_clonesize_3578(NEXT_3578(shape));
+    }
+    if (TYPE_3578(shape) & 0x80) {
+        hdr = *old;
+        TYPE_3578(&hdr) &= 0x7F;
+        size = f_3BB0_3578(&hdr);
+        shape = (SHAPE_3578 *)SHAPE_memalloc_3578("unShp", size + clonelen, 0);
+        MEM_copy(shape, old, 16);
+        f_47F8_3578(old + 1, shape + 1);
+        TYPE_3578(shape) &= 0x7F;
+    } else {
+        fmt = 0;
+        if (TYPE_3578(shape) == kSHAPE_DXT1) {
+            fmt = 1;
+        } else if (TYPE_3578(shape) == kSHAPE_DXT3) {
+            fmt = 3;
+        } else if (TYPE_3578(shape) == kSHAPE_DXT5) {
+            fmt = 5;
+        }
+        if (fmt) {
+            hdr = *old;
+            rw = hdr.w % 4;
+            rh = hdr.h % 4;
+            w = hdr.w;
+            alignedHeight = hdr.h;
+            if (rw) {
+                w += 4 - rw;
+            }
+            if (rh) {
+                alignedHeight += 4 - rh;
+            }
+            hdr.w = w;
+            hdr.h = alignedHeight;
+            TYPE_3578(&hdr) = kSHAPE_RGB32;
+            size = f_3BB0_3578(&hdr);
+            shape = (SHAPE_3578 *)SHAPE_memalloc_3578("undxt", size + clonelen, 0);
+            MEM_copy(shape, old, 16);
+            TYPE_3578(shape) = kSHAPE_RGB32;
+            shape->w = w;
+            shape->h = alignedHeight;
+            for (i = 0, w2 = w, mipHeight = alignedHeight; i < (int)(shape->wC >> 28) + 1; i++) {
+                srcPixels = f_4010_3578(old, 0, 0, i);
+                undxtpack(srcPixels, f_4010_3578(shape, 0, 0, i), w2, mipHeight, fmt);
+                if (w2 >= 2) {
+                    w2 >>= 1;
+                }
+                if (mipHeight >= 2) {
+                    mipHeight >>= 1;
+                }
+            }
+        } else {
+            clonelen = 0;
+            shape = f_4690_3578(shape);
+        }
+    }
+    if (clonelen) {
+        shape->w0 = TYPE_3578(shape) | (size << 8);
+        SHAPE_cloneat_3578((char *)shape + size, NEXT_3578(old));
+    }
+    return shape;
 }
-#endif /* !RETAIL_VTABLES */
+#endif

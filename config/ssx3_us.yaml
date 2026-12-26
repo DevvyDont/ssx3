@@ -550,9 +550,9 @@ segments:
       - [0x2ad7c8, cpp, world/wscriptcache]
       - [0x2ae290, cpp, world/all_in_one_world]
 
-      - [0x2aedc0, cpp, ealib/seg_2AEDC0]   # 0x3ADDC0: EA libraries (RCMP movie player, mpeg2decode, SHAPE, DXT), built -G0
+      - [0x2aedc0, cpp, ealib/seg_2AEDC0]
 
-      - [0x2b4578, c, ealib/seg_2B4578]
+      - [0x2b48b8, c, ealib/seg_2B4578]
 
       - [0x2d7498, c, ealib/seg_2D7498]
 
