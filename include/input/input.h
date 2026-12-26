@@ -17,7 +17,7 @@ struct cInputMap;
 
 // The inputs of a rider, as the input maps name them. [O] On Tour's enum eInputStates, whose first 47 are retail's:
 // cPlayer::getControlCmd fills each command field from the input of its name. The numbers from 47 on (camera, menus,
-// replays) are not checked against retail and left out, but for the pause menu's.
+// replays) are not checked against retail and left out, but for the menus'.
 enum eInputStates {
     kIS_CruiseTurn = 0, kIS_CruiseCrouch = 1, kIS_CruiseBrake = 2, kIS_BoardPress = 3, kIS_BoardPivot = 4,
     kIS_AttackLeft = 5, kIS_AttackRight = 6, kIS_PrewindTurn = 7, kIS_PrewindSpin = 8, kIS_PrewindFlip = 9,
@@ -30,6 +30,8 @@ enum eInputStates {
     kIS_Trick13 = 43, kIS_Trick14 = 44, kIS_Trick15 = 45, kIS_ResetPath = 46,
     kIS_MenuButton = 60,
     kIS_MenuKey = 61,           // [O] its value is a tMenuKeys (util/menusys.h)
+    kIS_MenuLeft = 62, kIS_MenuRight = 63, kIS_MenuUp = 64, kIS_MenuDown = 65, kIS_MenuLeftShift = 66,
+    kIS_MenuRightShift = 67,
     kIS_FEAdvance = 101,        // (ours: On Tour's cInput::getFEAdvanceState)
     kIS_NISSkip = 111           // [O]; [U] cSSXScriptEngine::Update
 };
@@ -44,12 +46,11 @@ struct cInput {
 
     // Methods bound to their retail symbols by asm labels.
     float getValue(int state) __asm__("cInput_getValue");   // [O] float getValue(eInputStates)
-    float getValue1(int state, int modifier, float config0, float config1, float config2, float config3, float config4,
-                    float config5, float config6, float config7)
-                        __asm__("getValue1__6cInputi16eButtonModifiersffffffff");
-    bool getState1(int state, int modifier, float config0, float config1, float config2, float config3, float config4,
-                   float config5, float config6, float config7)
-                       __asm__("getState1__6cInputi16eButtonModifiersffffffff");
+    // With what a button without a modifier stands for, and the map script's arg0 to arg7. Nothing calls them.
+    float getValue1(int state, eButtonModifiers modifier, float c0, float c1, float c2, float c3, float c4, float c5,
+                    float c6, float c7);
+    bool getState1(int state, eButtonModifiers modifier, float c0, float c1, float c2, float c3, float c4, float c5,
+                   float c6, float c7);
     void setPad(cInputPad* inputPad);   // [O] void setPad(cInputPad * pad)
     void setMap(cInputMap* map);   // [O] void setMap(cInputMap * map)
     bool isActive() { return Pad && Pad->NumButtons; }

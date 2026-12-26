@@ -12,14 +12,30 @@
 //
 // Evidence tags: [O] On Tour's DWARF; [P] the preview; [R] the allocation; [U] retail use.
 
+#include "bool32.h"
 #include "layout.h"
+
+// A button's modifier: what of the button a Reference / Button node reads (cInputExec::getButton). [O] On Tour's
+// enum eButtonModifiers, names and values; [P] preview asserts "DefaultButtonModifier != kButtonModifier_Default";
+// [U] buttonToRegister packs 6 (kButtonModifier_Num) per button, compileParseNode replaces kButtonModifier_Default by
+// the statement's default, and getButton reads held, pressed, released or repeat for 1 to 4.
+enum eButtonModifiers {
+    kButtonModifier_Value = 0,
+    kButtonModifier_Held = 1,
+    kButtonModifier_Pressed = 2,
+    kButtonModifier_Released = 3,
+    kButtonModifier_Repeat = 4,
+    kButtonModifier_Default = 5,
+    kButtonModifier_Num = 6
+};
+
 
 struct tButton {
     float Value;                    // 0x00 [O]; [U] cInputPad::update stores the value (swc1); isPauseAI packs it * 255
-    int IsPressed;                  // 0x04 [O] bool (retail word); [U] cInputPad::update
-    int IsReleased;                 // 0x08 [O] bool (retail word); [U] cInputPad::update
-    int IsHeld;                     // 0x0C [O] bool (retail word); [U] cInputPad::update
-    int IsRepeated;                 // 0x10 [O] bool (retail word)
+    bool32 IsPressed;               // 0x04 [O]; [U] cInputPad::update
+    bool32 IsReleased;              // 0x08 [O]; [U] cInputPad::update
+    bool32 IsHeld;                  // 0x0C [O]; [U] cInputPad::update
+    bool32 IsRepeated;              // 0x10 [O]
     int RepeatCount;                // 0x14 [O]
     int DebounceCount;              // 0x18 [O]; [U] cInputPad::update counts it
 };
@@ -38,6 +54,13 @@ struct cInputPad {
     tButton Buttons[24];            // 0x004 [O] MaxButtons = 24; [U] cInputPad::update, isPauseAI
 
     void update(int n, const float* vals);
+
+    /** A button's value, 0 when the pad has no such button. */
+    float getButtonValue(int btn) const { return btn < NumButtons ? Buttons[btn].Value : 0.0f; }
+    bool isButtonPressed(int btn) const { return btn < NumButtons ? Buttons[btn].IsPressed : false; }
+    bool isButtonReleased(int btn) const { return btn < NumButtons ? Buttons[btn].IsReleased : false; }
+    bool isButtonHeld(int btn) const { return btn < NumButtons ? Buttons[btn].IsHeld : false; }
+    bool isButtonRepeated(int btn) const { return btn < NumButtons ? Buttons[btn].IsRepeated : false; }
 };
 
 CHECK_OFFSET(cInputPad, NumButtons, 0x000);

@@ -29,41 +29,41 @@ void cInputPad::update(int n, const float* vals)
     for (int i = 0; i < n; i++) {
         Buttons[i].Value = vals[i];
         if (Buttons[i].DebounceCount < 3) {
-            Buttons[i].IsPressed = 0;
+            Buttons[i].IsPressed = false;
             Buttons[i].DebounceCount++;
-            Buttons[i].IsReleased = 0;
+            Buttons[i].IsReleased = false;
         } else {
             int on = Buttons[i].Value > 0.0f;
             if (on == Buttons[i].IsHeld) {
-                Buttons[i].IsPressed = 0;
-                Buttons[i].IsReleased = 0;
+                Buttons[i].IsPressed = false;
+                Buttons[i].IsReleased = false;
             } else {
                 Buttons[i].IsHeld = on;
                 if (on) {
-                    Buttons[i].IsPressed = 1;
-                    Buttons[i].IsReleased = 0;
+                    Buttons[i].IsPressed = true;
+                    Buttons[i].IsReleased = false;
                 } else {
-                    Buttons[i].IsPressed = 0;
-                    Buttons[i].IsReleased = 1;
+                    Buttons[i].IsPressed = false;
+                    Buttons[i].IsReleased = true;
                 }
                 Buttons[i].DebounceCount = 0;
             }
         }
         if (Buttons[i].IsHeld) {
             if (Buttons[i].RepeatCount == 0) {
-                Buttons[i].IsRepeated = 1;
+                Buttons[i].IsRepeated = true;
                 Buttons[i].RepeatCount = 0x18;
             } else {
                 Buttons[i].RepeatCount--;
                 if (Buttons[i].RepeatCount <= 0) {
-                    Buttons[i].IsRepeated = 1;
+                    Buttons[i].IsRepeated = true;
                     Buttons[i].RepeatCount = 0xC;
                 } else {
-                    Buttons[i].IsRepeated = 0;
+                    Buttons[i].IsRepeated = false;
                 }
             }
         } else {
-            Buttons[i].IsRepeated = 0;
+            Buttons[i].IsRepeated = false;
             Buttons[i].RepeatCount = 0;
         }
     }

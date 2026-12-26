@@ -8,12 +8,8 @@
 // and offsets are EA's, from SSX On Tour's PSP DWARF ([O]), and every retail access through `this` in the methods falls
 // on a member start (tools/gen/self_offsets.py).
 
+#include "input/inputparse.h"
 #include "layout.h"
-
-struct cInputMapParser;
-union tInputOpCode;                 // a union (input/inputparse.h, [O]); views group D
-
-struct cInputPad;
 
 struct cInputMap {
     int MaxMaps;                    // 0x000 [O]
@@ -23,21 +19,18 @@ struct cInputMap {
     int OpCodeTop;                  // 0x010 [O]
     tInputOpCode* OpCodeBuf;        // 0x014 [O]
 
-    // Methods bound to their retail symbols by asm labels.
     void init(int count);
     void purge();
     void loadMapFile1(const char* path);
-    void loadMapFile(void* mem, void* len) __asm__("loadMapFile__9cInputMapPCci");
+    void loadMapFile(const char* mem, int len);
     void compileMap(int idx, const char* src);
     void purgeMapFile();
     float getValue(cInputPad* inputPad, int id);
-    float getValue1(cInputPad* inputPad, int stateId, int modifier, float config0, float config1, float config2,
-                    float config3, float config4, float config5, float config6, float config7)
-                        __asm__("getValue1__9cInputMapP9cInputPadi16eButtonModifiersffffffff");
+    float getValue1(cInputPad* inputPad, int id, eButtonModifiers modifier, float c0, float c1, float c2, float c3,
+                    float c4, float c5, float c6, float c7);
     bool getState(cInputPad* inputPad, int id);
-    bool getState1(cInputPad* inputPad, int stateId, int modifier, float config0, float config1, float config2,
-                   float config3, float config4, float config5, float config6, float config7)
-                       __asm__("getState1__9cInputMapP9cInputPadi16eButtonModifiersffffffff");
+    bool getState1(cInputPad* inputPad, int id, eButtonModifiers modifier, float c0, float c1, float c2, float c3,
+                   float c4, float c5, float c6, float c7);
 };
 
 CHECK_OFFSET(cInputMap, MaxMaps, 0x000);

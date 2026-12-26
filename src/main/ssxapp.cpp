@@ -225,11 +225,6 @@ void cSSXApp::init(int argc, char** argv)
 //100%
 INCLUDE_ASM("main/ssxapp", loadInputMap__7cSSXAppPCc);
 #ifdef SKIP_ASM
-// The member cInputMap::loadMapFile takes the length as a void* (its parser's constructor, __15cInputMapParserPCci,
-// takes two pointers); this caller passes the int size.
-extern "C" void loadMapFile__9cInputMapPCci(cInputMap* self, void* data, int size);
-
-
 /**
  * Loads an input map file and compiles it into a new cInputMap.
  *
@@ -244,10 +239,10 @@ cInputMap* cSSXApp::loadInputMap(const char* path)
 {
     cInputPreProcessor buf;
     int size;
-    void* data = buf.loadFileSize(path, &size);
+    char* data = buf.loadFileSize(path, &size);
     cInputMap* map = new ("InputMap", 0, 0) cInputMap;
     map->init(205);
-    loadMapFile__9cInputMapPCci(map, data, size);
+    map->loadMapFile(data, size);
     if (data != 0) {
         cMemMan_free(data);
     }

@@ -4,27 +4,21 @@
 #include "input/inputparse.h"
 #include "bx/memnew.h"
 #include "bx/memory.h"
+#include "ealib/hlsfile.h"
 #include "ealib/mem.h"
 
 //100%
 INCLUDE_ASM("input/inputmap", init__9cInputMapi);
 #ifdef SKIP_ASM
-// PORT: operator_new__FUi really takes (size, tag, flags, d), like cMemMan_alloc.
+// PORT: the fill value is unsigned here; mem/memfill.h has it as int, which loads -1 with another instruction.
 extern "C" void MEM_fill(void* dst, unsigned int value, int size);
 
-/**
- * Initialises an input map with room for a number of compiled statements.
- *
- * Allocates the statement offset table ("InputMapTable", count words) and fills it with -1 (no code yet), and
- * clears the op-code buffer pointer (+0x14), its capacity (+0xC) and its used size (+0x10).
- *
- * @param count  number of statement slots (input state ids)
- */
+// Room for count statements, none of them compiled yet.
 void cInputMap::init(int count)
 {
     MaxMaps = count;
-    MapOffset = (int*)operator_new(count * 4, "InputMapTable", 0, 0);
-    MEM_fill(MapOffset, 0xFFFFFFFF, MaxMaps * 4);
+    MapOffset = new ("InputMapTable", 0, 0) int[count];
+    MEM_fill(MapOffset, 0xFFFFFFFF, MaxMaps * sizeof(int));
     OpCodeBuf = 0;
     OpCodeLen = 0;
     OpCodeTop = 0;
@@ -34,44 +28,25 @@ void cInputMap::init(int count)
 //100%
 INCLUDE_ASM("input/inputmap", purge__9cInputMap);
 #ifdef SKIP_ASM
-/**
- * Frees an input map's statement offset table and op-code buffer.
- *
- * Frees MapOffset (+0x4) and the op-code buffer (+0x14) with cMemMan_free when they are set. The pointers are not
- * cleared afterwards. Nothing calls it.
- */
 void cInputMap::purge()
 {
-    void *buffer = MapOffset;
-    if (buffer != 0) {
-        cMemMan_free(buffer);
+    if (MapOffset != 0) {
+        cMemMan_free(MapOffset);
     }
-    buffer = (void*)OpCodeBuf;
-    if (buffer != 0) {
-        cMemMan_free(buffer);
+    if (OpCodeBuf != 0) {
+        cMemMan_free(OpCodeBuf);
     }
 }
 #endif
+
 //100%
 INCLUDE_ASM("input/inputmap", loadMapFile1__9cInputMapPCc);
 #ifdef SKIP_ASM
-void cInputMap_loadMapFile_vvi(void* self, void* data, int size) __asm__("loadMapFile__9cInputMapPCci");
-extern "C" void* FILE_loadsize(const char* path, int* size, int a2);
-
-/**
- * Loads an input map script from a file and compiles it into the map.
- *
- * Reads the whole file with FILE_loadsize (flag 0x100), passes the text and its size to loadMapFile__9cInputMapPCci
- * and then
- * frees the buffer. Nothing calls it.
- *
- * @param path  the map file's path (On Tour fn)
- */
 void cInputMap::loadMapFile1(const char* path)
 {
     int size;
-    void* data = FILE_loadsize(path, &size, 0x100);
-    cInputMap_loadMapFile_vvi(this, data, size);
+    char* data = (char*)FILE_loadsize(path, &size, 0x100);
+    loadMapFile(data, size);
     if (data != 0) {
         cMemMan_free(data);
     }
@@ -81,16 +56,8 @@ void cInputMap::loadMapFile1(const char* path)
 //100%
 INCLUDE_ASM("input/inputmap", loadMapFile__9cInputMapPCci);
 #ifdef SKIP_ASM
-/**
- * Creates the parser for an input-map script that is already in memory.
- *
- * Allocates a cInputMapParser ("InputParser", 0x109EC bytes) over the text and keeps it at +0x8; the parser's
- * constructor parses the whole file. Statements are compiled later with cInputMap::compileMap().
- *
- * @param mem  the map file's text
- * @param len  the text's length in bytes
- */
-void cInputMap::loadMapFile(void* mem, void* len)
+// Reads a map script. Its statements are compiled one by one after this (compileMap), then purgeMapFile lets it go.
+void cInputMap::loadMapFile(const char* mem, int len)
 {
     Parser = new ("InputParser", 0x100, 0) cInputMapParser(mem, len);
 }
@@ -99,58 +66,42 @@ void cInputMap::loadMapFile(void* mem, void* len)
 //100%
 INCLUDE_ASM("input/inputmap", compileMap__9cInputMapiPCc);
 #ifdef SKIP_ASM
-/**
- * Compiles one named statement of the loaded map file into the map's op-code buffer.
- *
- * First makes sure at least 256 words are free, growing the buffer by 1024 words ("TempOpCodes") and copying
- * the old code across. Then records where the statement's code starts in the offset table and appends what
- * compileStatement__15cInputMapParserPCcP12tInputOpCodei16eButtonModifiers() emits.
- *
- * @param idx  statement slot (input state id) that receives the code
- * @param src  name of the statement in the map file
- */
+// Compiles the script's statement src as map idx.
 void cInputMap::compileMap(int idx, const char* src)
 {
-    if (OpCodeLen - OpCodeTop < 0x100) {
-        int newCap = OpCodeLen + 0x400;
-        int* buf = (int*)operator_new(newCap * 4, "TempOpCodes", 0x100, 0);
-        if ((int*)OpCodeBuf != 0) {
-            MEM_copy(buf, (int*)OpCodeBuf, OpCodeLen * 4);
-            if ((int*)OpCodeBuf != 0) {
-                cMemMan_free((int*)OpCodeBuf);
+    if (OpCodeLen - OpCodeTop < 256) {
+        int newlen = OpCodeLen + 1024;
+        tInputOpCode* codes = new ("TempOpCodes", 0x100, 0) tInputOpCode[newlen];
+        if (OpCodeBuf != 0) {
+            MEM_copy(codes, OpCodeBuf, OpCodeLen * sizeof(tInputOpCode));
+            if (OpCodeBuf != 0) {
+                cMemMan_free(OpCodeBuf);
             }
         }
-        OpCodeBuf = (tInputOpCode*)buf;
-        OpCodeLen = newCap;
+        OpCodeBuf = codes;
+        OpCodeLen = newlen;
     }
     MapOffset[idx] = OpCodeTop;
-    OpCodeTop += Parser->compileStatement(src, (int*)&OpCodeBuf[OpCodeTop], OpCodeLen - OpCodeTop, 5);
+    OpCodeTop += Parser->compileStatement(src, &OpCodeBuf[OpCodeTop], OpCodeLen - OpCodeTop, kButtonModifier_Default);
 }
 #endif
 
 //100%
 INCLUDE_ASM("input/inputmap", purgeMapFile__9cInputMap);
 #ifdef SKIP_ASM
-// PORT: operator new with tag args bound by asm label
-
-/**
- * Frees the map file's parser and trims the op-code buffer to the code actually compiled.
- *
- * Deletes the parser (+0x8), copies the used words into a new buffer of exactly that size ("InputOpCodes"),
- * frees the old one and sets the capacity to the used size.
- */
+// All is compiled: the script goes, and the code gets a buffer of its own size.
 void cInputMap::purgeMapFile()
 {
-    if ((int*)Parser != 0) {
+    if (Parser != 0) {
         operator_delete((int*)Parser);
     }
     Parser = 0;
-    void* copy = operator_new(OpCodeTop << 2, "InputOpCodes", 0, 0);
-    MEM_copy(copy, OpCodeBuf, OpCodeTop << 2);
+    tInputOpCode* codes = new ("InputOpCodes", 0, 0) tInputOpCode[OpCodeTop];
+    MEM_copy(codes, OpCodeBuf, OpCodeTop * sizeof(tInputOpCode));
     if (OpCodeBuf != 0) {
         cMemMan_free(OpCodeBuf);
     }
-    OpCodeBuf = (tInputOpCode*)copy;
+    OpCodeBuf = codes;
     OpCodeLen = OpCodeTop;
 }
 #endif
@@ -158,119 +109,60 @@ void cInputMap::purgeMapFile()
 //100%
 INCLUDE_ASM("input/inputmap", getValue__9cInputMapP9cInputPadi);
 #ifdef SKIP_ASM
-/**
- * Evaluates one compiled map statement against a controller pad and returns its value.
- *
- * Builds a local evaluator (cInputExec) and runs cInputExec::execute() on the op-code stream at the statement's offset.
- *
- * @param inputPad  the controller pad to read (On Tour cInputPad*)
- * @param id  statement slot (input state id) to evaluate
- * @return the statement's value
- */
 float cInputMap::getValue(cInputPad* inputPad, int id)
 {
-    cInputExec parser;
-    return parser.execute(inputPad, &OpCodeBuf[MapOffset[id]]);
+    cInputExec exec;
+    return exec.execute(inputPad, &OpCodeBuf[MapOffset[id]]);
 }
 #endif
 
 //100%
 INCLUDE_ASM("input/inputmap", getValue1__9cInputMapP9cInputPadi16eButtonModifiersffffffff);
 #ifdef SKIP_ASM
-/**
- * Evaluates one compiled map statement against a controller pad with a default button modifier and eight config values.
- *
- * Like cInputMap::getValue, but before running the statement through cInputExec::execute it stores @p modifier as the evaluator's
- * default button modifier (DefaultButtonModifier) and @p config0..@p config7 as its config values 1..8 (Config[1..8];
- * config 0 always reads 0).
- * Called by cInput::getValue1, the cInput wrapper beside cInput_getValue.
- *
- * @param inputPad  the controller pad to read (On Tour cInputPad*)
- * @param stateId  statement slot (input state id) to evaluate
- * @param modifier  the button modifier used for buttons the script leaves unqualified (On Tour eButtonModifiers)
- * @param config0  config value 1 (On Tour c0)
- * @param config1  config value 2
- * @param config2  config value 3
- * @param config3  config value 4
- * @param config4  config value 5
- * @param config5  config value 6
- * @param config6  config value 7
- * @param config7  config value 8 (On Tour c7)
- * @return the statement's value
- */
-float cInputMap::getValue1(cInputPad* inputPad, int stateId, int modifier, float config0, float config1, float config2,
-                           float config3, float config4, float config5, float config6, float config7)
+// With what a button without a modifier stands for, and the script's arg0 to arg7.
+float cInputMap::getValue1(cInputPad* inputPad, int id, eButtonModifiers modifier, float c0, float c1, float c2,
+                           float c3, float c4, float c5, float c6, float c7)
 {
-    cInputExec parser;
-    parser.DefaultButtonModifier = modifier;
-    parser.Config[1] = config0;
-    parser.Config[2] = config1;
-    parser.Config[3] = config2;
-    parser.Config[4] = config3;
-    parser.Config[5] = config4;
-    parser.Config[6] = config5;
-    parser.Config[7] = config6;
-    parser.Config[8] = config7;
-    return parser.execute(inputPad, &OpCodeBuf[MapOffset[stateId]]);
+    cInputExec exec;
+    exec.DefaultButtonModifier = modifier;
+    exec.Config[kConfig_FirstArg + 0] = c0;
+    exec.Config[kConfig_FirstArg + 1] = c1;
+    exec.Config[kConfig_FirstArg + 2] = c2;
+    exec.Config[kConfig_FirstArg + 3] = c3;
+    exec.Config[kConfig_FirstArg + 4] = c4;
+    exec.Config[kConfig_FirstArg + 5] = c5;
+    exec.Config[kConfig_FirstArg + 6] = c6;
+    exec.Config[kConfig_FirstArg + 7] = c7;
+    return exec.execute(inputPad, &OpCodeBuf[MapOffset[id]]);
 }
 #endif
 
 //100%
 INCLUDE_ASM("input/inputmap", getState__9cInputMapP9cInputPadi);
 #ifdef SKIP_ASM
-/**
- * Evaluates one compiled map statement against a controller pad and tells whether it is nonzero.
- *
- * Same evaluation as cInputMap::getValue().
- *
- * @param inputPad  the controller pad to read (On Tour cInputPad*)
- * @param id  statement slot (input state id) to evaluate
- * @return true when the statement's value is not 0.0
- */
 bool cInputMap::getState(cInputPad* inputPad, int id)
 {
-    cInputExec parser;
-    return parser.execute(inputPad, &OpCodeBuf[MapOffset[id]]) != 0.0f;
+    cInputExec exec;
+    return exec.execute(inputPad, &OpCodeBuf[MapOffset[id]]) != 0.0f;
 }
 #endif
 
 //100%
 INCLUDE_ASM("input/inputmap", getState1__9cInputMapP9cInputPadi16eButtonModifiersffffffff);
 #ifdef SKIP_ASM
-/**
- * Tells whether one compiled map statement is nonzero for a controller pad, with a default button modifier and eight
- * config values.
- *
- * Same evaluation as cInputMap::getValue1 (modifier into DefaultButtonModifier, config values into Config[1..8]),
- * compared with 0.0 like
- * cInputMap::getState. Called by cInput::getState1, the cInput wrapper beside cInput_getState.
- *
- * @param inputPad  the controller pad to read (On Tour cInputPad*)
- * @param stateId  statement slot (input state id) to evaluate
- * @param modifier  the button modifier used for buttons the script leaves unqualified (On Tour eButtonModifiers)
- * @param config0  config value 1 (On Tour c0)
- * @param config1  config value 2
- * @param config2  config value 3
- * @param config3  config value 4
- * @param config4  config value 5
- * @param config5  config value 6
- * @param config6  config value 7
- * @param config7  config value 8 (On Tour c7)
- * @return true when the statement's value is not 0.0
- */
-bool cInputMap::getState1(cInputPad* inputPad, int stateId, int modifier, float config0, float config1, float config2,
-                          float config3, float config4, float config5, float config6, float config7)
+bool cInputMap::getState1(cInputPad* inputPad, int id, eButtonModifiers modifier, float c0, float c1, float c2,
+                          float c3, float c4, float c5, float c6, float c7)
 {
-    cInputExec parser;
-    parser.DefaultButtonModifier = modifier;
-    parser.Config[1] = config0;
-    parser.Config[2] = config1;
-    parser.Config[3] = config2;
-    parser.Config[4] = config3;
-    parser.Config[5] = config4;
-    parser.Config[6] = config5;
-    parser.Config[7] = config6;
-    parser.Config[8] = config7;
-    return parser.execute(inputPad, &OpCodeBuf[MapOffset[stateId]]) != 0.0f;
+    cInputExec exec;
+    exec.DefaultButtonModifier = modifier;
+    exec.Config[kConfig_FirstArg + 0] = c0;
+    exec.Config[kConfig_FirstArg + 1] = c1;
+    exec.Config[kConfig_FirstArg + 2] = c2;
+    exec.Config[kConfig_FirstArg + 3] = c3;
+    exec.Config[kConfig_FirstArg + 4] = c4;
+    exec.Config[kConfig_FirstArg + 5] = c5;
+    exec.Config[kConfig_FirstArg + 6] = c6;
+    exec.Config[kConfig_FirstArg + 7] = c7;
+    return exec.execute(inputPad, &OpCodeBuf[MapOffset[id]]) != 0.0f;
 }
 #endif

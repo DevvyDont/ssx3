@@ -1,94 +1,64 @@
 #include "common.h"
 #include "eevarargs.h"
 #include "input/inputpad.h"
-#include "input/inputmap.h"
 #include "input/inputparse.h"
+#include "input/inputparsetext.h"
+#include "bx/bxutil.h"
 #include "bx/memnew.h"
 #include "bx/memory.h"
+#include "bx/ps2main.h"
+#include "ealib/hlsfile.h"
+#include "eefpu.h"
 #include "libc.h"
 #include "minmax.h"
-#include "eefpu.h"
-#include "input/ps2pad.h"
-#include "bx/cubicspline.h"
-#include "bx/ps2main.h"
-#include "fe/ovstate.h"
-
-#ifdef SKIP_ASM
-extern "C" void* __15cInputMapParserPCci(cInputMapParser* self, void* a1, void* a2);
-#endif
 
 //100%
 INCLUDE_ASM("input/inputparse", __15cInputMapParserPCci);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-
-
-/**
- * Constructs an input-map parser over a script in memory and parses the whole file.
- *
- * Sets the read cursor to the start, LineNumber and IsLineStart to 1, clears the file name, the error flag
- * and the identifier count, pushes registers 63..1 onto FreeRegisters, links all 2048 parse nodes into the
- * free list and then calls cInputMapParser::parseFile().
- *
- * @param file    the script text (On Tour const char*)
- * @param length  the text's length in bytes
- */
-// Initialises a compiled input map: id stack 63..1 and the node free list.
-cInputMapParser::cInputMapParser(void* file, void* length)
+cInputMapParser::cInputMapParser(const char* file, int length)
 {
-    cInputMapParser* self = this;
-    (*(void**)&self->FileLength) = length;
-    (*(void**)&self->File) = file;
-    (*(void**)&self->FilePointer) = file;
-    self->NumIdentifiers = 0;
-    self->LineNumber = 1;
-    self->IsLineStart = 1;
-    self->FileName[0] = 0;
-    self->ErrorFlag = 0;
-    self->NumFreeRegisters = 0;
-    for (int i = 63; i > 0; i--) {
-        self->FreeRegisters[self->NumFreeRegisters++] = i;
+    FileLength = length;
+    File = (const unsigned char*)file;
+    FilePointer = (const unsigned char*)file;
+    NumIdentifiers = 0;
+    LineNumber = 1;
+    IsLineStart = true;
+    FileName[0] = 0;
+    ErrorFlag = false;
+    NumFreeRegisters = 0;
+    // The last one pushed is the first one used. Register 0 stays out: it holds a statement's result.
+    for (int i = kNumTempRegisters - 1; i > 0; i--) {
+        FreeRegisters[NumFreeRegisters++] = i;
     }
-    self->FreeParseNodes = &self->ParseNodes[0];
-    for (int j = 1; j < 0x800; j++) {
-        self->ParseNodes[j - 1].Operand1 = &self->ParseNodes[j]; // the free-list link
+    FreeParseNodes = &ParseNodes[0];
+    for (int i = 1; i < kNumParseNodes; i++) {
+        ParseNodes[i - 1].Next = &ParseNodes[i];
     }
-    self->ParseNodes[0x7FF].Operand1 = 0;
-    self->parseFile();
+    ParseNodes[kNumParseNodes - 1].Next = 0;
+    parseFile();
 }
 #endif
 
 //100%
 INCLUDE_ASM("input/inputparse", error__15cInputMapParserPCce);
 #ifdef SKIP_ASM
-/**
- * Reports a syntax error in the input-map script and sets the parser's error flag.
- *
- * Formats "FileName(LineNumber): " followed by the printf-style message into a 1 KB local buffer. Nothing
- * prints the buffer in this build, so only ErrorFlag = 1 has an effect.
- *
- * @param fmt  printf-style message, followed by its arguments
- */
+// Notes a mistake in the script. The message, with its file and line, is only built: retail prints it nowhere.
 void cInputMapParser::error(const char* fmt, ...)
 {
-    char buf[0x400];
+    char buf[1024];
     va_list ap;
     va_start(ap, fmt);
-    vsprintf(buf + sprintf(buf, "%s(%d): ", (char*)&FileName, LineNumber), fmt, ap);
+    vsprintf(buf + sprintf(buf, "%s(%d): ", FileName, LineNumber), fmt, ap);
     va_end(ap);
-    ErrorFlag = 1;
+    ErrorFlag = true;
 }
 #endif
 
 //100%
 INCLUDE_ASM("input/inputparse", skipPastSemicolon__15cInputMapParser);
 #ifdef SKIP_ASM
-/**
- * Skips the rest of a malformed input-map statement, up to and including its semicolon.
- *
- * Reads tokens until the current token is a semicolon (kTokenSemicolon) or end of file (kTokenEOF), then reads one
- * more. cInputMapParser::parseStatement() calls it after each error it reports.
- */
+// After a mistake: goes on behind the statement's end.
 void cInputMapParser::skipPastSemicolon()
 {
     while (CurrentToken != kTokenSemicolon && CurrentToken != kTokenEOF) {
@@ -101,52 +71,54 @@ void cInputMapParser::skipPastSemicolon()
 //100%
 INCLUDE_ASM("input/inputparse", newParseNode__15cInputMapParser);
 #ifdef SKIP_ASM
-/**
- * Takes a parse node from the input map parser's free node list and returns it cleared.
- *
- * Pops the head of FreeParseNodes (+0xE0, linked through each node's Operand1) and zeroes the node's 16 bytes
- * (memset). There is no check for an empty list: once the 0x800-node pool is used up it reads through the list's
- * null end. The parse functions (parseOr, parseAnd, parseTerm and the others) call it for every node they build.
- *
- * @return the new node
- */
-void* cInputMapParser::newParseNode()
+// A cleared node from the pool. It does not look whether the pool is empty.
+tParseNode* cInputMapParser::newParseNode()
 {
-    tParseNode* freeNode = FreeParseNodes;
-    FreeParseNodes = (tParseNode*)(freeNode->Operand1);
-    memset(freeNode, 0, 0x10);
-    return freeNode;
+    tParseNode* node = FreeParseNodes;
+    FreeParseNodes = node->Next;
+    memset(node, 0, sizeof(tParseNode));
+    return node;
 }
 #endif
 
 //100%
 INCLUDE_ASM("input/inputparse", freeParseNode__15cInputMapParserP10tParseNode);
 #ifdef SKIP_ASM
-/**
- * Returns a parse node and all of its child nodes to the parser's free node list.
- *
- * The node type decides how many children are freed first: one for the unary nodes (kNodeNeg, kNodeNot, kNodeAtan
- * to kNodeMinRadian), two for the binary operators kNodeOr to kNodeDiv and kNodeMax / kNodeMin, three for
- * kNodeSelection, none for the leaves (kNodeNull to kNodeConstant) and, a leak, for kNodePow and kNodeAtan2. The
- * node is then pushed onto FreeParseNodes, linked through its first child field. A null node is ignored.
- *
- * @param node  the node to free, or 0
- */
-// Frees an expression node and its children back onto the map's node free list.
+// Puts a node and all below it back into the pool. The operands of pow and atan2 are forgotten and stay taken.
 void cInputMapParser::freeParseNode(tParseNode* node)
 {
     if (node == 0) {
         return;
     }
     switch (node->Type) {
-    case kNodeNeg: case kNodeNot:
-    case kNodeAtan: case kNodeSin: case kNodeCos: case kNodeExp: case kNodeLog:
-    case kNodeFloor: case kNodeCeil: case kNodeAbs: case kNodeSqrt: case kNodeMinRadian:
+    case kNodeNeg:
+    case kNodeNot:
+    case kNodeAtan:
+    case kNodeSin:
+    case kNodeCos:
+    case kNodeExp:
+    case kNodeLog:
+    case kNodeFloor:
+    case kNodeCeil:
+    case kNodeAbs:
+    case kNodeSqrt:
+    case kNodeMinRadian:
         freeParseNode(node->Operand1);
         break;
-    case kNodeOr: case kNodeAnd: case kNodeGR: case kNodeGE: case kNodeLS: case kNodeLE:
-    case kNodeEQ: case kNodeNE: case kNodeAdd: case kNodeSub: case kNodeMul: case kNodeDiv:
-    case kNodeMax: case kNodeMin:
+    case kNodeOr:
+    case kNodeAnd:
+    case kNodeGR:
+    case kNodeGE:
+    case kNodeLS:
+    case kNodeLE:
+    case kNodeEQ:
+    case kNodeNE:
+    case kNodeAdd:
+    case kNodeSub:
+    case kNodeMul:
+    case kNodeDiv:
+    case kNodeMax:
+    case kNodeMin:
         freeParseNode(node->Operand1);
         freeParseNode(node->Operand2);
         break;
@@ -155,50 +127,38 @@ void cInputMapParser::freeParseNode(tParseNode* node)
         freeParseNode(node->Operand2);
         freeParseNode(node->Operand3);
         break;
-    case kNodeNull: case kNodeReference: case kNodeButton: case kNodeConfig: case kNodeConstant:
-    case kNodePow: case kNodeAtan2:
+    case kNodeNull:
+    case kNodeReference:
+    case kNodeButton:
+    case kNodeConfig:
+    case kNodeConstant:
+    case kNodePow:
+    case kNodeAtan2:
         break;
     }
-    node->Operand1 = FreeParseNodes;
-    FreeParseNodes = (tParseNode*)node;
+    node->Next = FreeParseNodes;
+    FreeParseNodes = node;
 }
 #endif
 
 //100%
 INCLUDE_ASM("input/inputparse", lookupButtonName__15cInputMapParserPCc);
 #ifdef SKIP_ASM
-/**
- * Parses a button name of the form "buttonN" and returns its number.
- *
- * "button" must be followed by at least one decimal digit; the name is rejected when the digits are followed
- * by a letter or '_', or when the number is 924 or more.
- *
- * @param name  identifier text from the map script
- * @return the button number, or -1 if the name is not a button name
- */
-int cInputMapParser::lookupButtonName(char* name)
+// The number in "buttonN", -1 for any other name.
+int cInputMapParser::lookupButtonName(const char* name)
 {
-    if (strncasecmp(name, "button", 6) != 0) {
-        return -1;
-    }
-    int firstDigit = name[6] - '0';
-    if ((unsigned char)firstDigit >= 10) {
-        return -1;
-    }
-    int n = firstDigit;
-    char* cursor = name + 7;
-    while ((unsigned)(*cursor - '0') < 10) {
-        n = n * 10 + (*cursor++ - '0');
-    }
-    int alpha = 0;
-    if ((unsigned)(*cursor - 'a') < 26 || (unsigned)(*cursor - 'A') < 26) {
-        alpha = 1;
-    }
-    if (alpha) {
-        return -1;
-    }
-    if (*cursor != '_' && n < 924) {
-        return n;
+    if (strncasecmp(name, "button", 6) == 0) {
+        const char* p = name + 6;
+        if (isDigit(*p)) {
+            int button = *p++ - '0';
+            while (isDigit(*p)) {
+                button = button * 10 + (*p++ - '0');
+            }
+            // The bound is that of the button registers, six for each button: 154 was meant.
+            if (!isAlpha(*p) && *p != '_' && button < kNumInputButtons * kButtonModifier_Num) {
+                return button;
+            }
+        }
     }
     return -1;
 }
@@ -207,95 +167,61 @@ int cInputMapParser::lookupButtonName(char* name)
 //100%
 INCLUDE_ASM("input/inputparse", lookupModifierName__15cInputMapParserPCc);
 #ifdef SKIP_ASM
-/**
- * Maps a button modifier name to its modifier code.
- *
- * Compared case-insensitively (strcasecmp): "value" 0, "held" 1, "pressed" 2, "released" 3, "repeat" 4. Any
- * other name gives 6 rather than an error value.
- *
- * @param name  modifier name
- * @return the modifier code, or 6 for an unknown name
- */
-int cInputMapParser::lookupModifierName(const char* name)
+// What may follow a button's name and a dot; kButtonModifier_Num for a name that is none.
+eButtonModifiers cInputMapParser::lookupModifierName(const char* name)
 {
     if (strcasecmp(name, "value") == 0) {
-        return 0;
+        return kButtonModifier_Value;
     }
     if (strcasecmp(name, "held") == 0) {
-        return 1;
+        return kButtonModifier_Held;
     }
     if (strcasecmp(name, "pressed") == 0) {
-        return 2;
+        return kButtonModifier_Pressed;
     }
     if (strcasecmp(name, "released") == 0) {
-        return 3;
+        return kButtonModifier_Released;
     }
-    int cmpResult = strcasecmp(name, "repeat");
-    int modifier = 4;
-    if (cmpResult != 0) {
-        modifier = 6;
+    if (strcasecmp(name, "repeat") == 0) {
+        return kButtonModifier_Repeat;
     }
-    return modifier;
+    return kButtonModifier_Num;
 }
 #endif
 
 //100%
 INCLUDE_ASM("input/inputparse", lookupConfigName__15cInputMapParserPCc);
 #ifdef SKIP_ASM
-/**
- * Maps a config variable name ("padtype", "argN" or "configN") to its config index.
- *
- * "padtype" (case-insensitive) is 0; "arg" followed by a decimal N below 8 is N + 1; "config" followed by a
- * decimal N below 23 is N + 9. The number must not be followed by a letter or '_'. The prefixes are compared
- * with strncasecmp over 3 and 6 characters.
- *
- * @param name  identifier text to look up
- * @return the config index (0 to 31), or -1 if @p name is not a config name
- */
-int cInputMapParser::lookupConfigName(char* name)
+// The values the caller passes to a map: "padtype" is 0, "arg0" to "arg7" are 1 to 8, "config0" to "config22" follow.
+// -1 for any other name.
+int cInputMapParser::lookupConfigName(const char* name)
 {
-    if (strcasecmp(name, "padtype") == 0)
-        return 0;
+    if (strcasecmp(name, "padtype") == 0) {
+        return kConfig_PadType;
+    }
     if (strncasecmp(name, "arg", 3) == 0) {
-        int digit = name[3] - '0';
-        if ((unsigned char)digit < 10) {
-            int n = digit;
-            char* cursor = name + 4;
-            while ((unsigned)(*cursor - '0') < 10) {
-                n = n * 10 + (*cursor++ - '0');
+        const char* p = name + 3;
+        if (isDigit(*p)) {
+            int arg = *p++ - '0';
+            while (isDigit(*p)) {
+                arg = arg * 10 + (*p++ - '0');
             }
-            int alpha = 0;
-            if ((unsigned)(*cursor - 'a') < 26 || (unsigned)(*cursor - 'A') < 26) {
-                alpha = 1;
-            }
-            if (!alpha) {
-                if (*cursor != '_' && n < 8) {
-                    return n + 1;
-                }
+            if (!isAlpha(*p) && *p != '_' && arg < kNumArgs) {
+                return kConfig_FirstArg + arg;
             }
         }
     }
-    if (strncasecmp(name, "config", 6) != 0) {
-        return -1;
-    }
-    int digit = name[6] - '0';
-    if ((unsigned char)digit >= 10) {
-        return -1;
-    }
-    int n = digit;
-    char* cursor = name + 7;
-    while ((unsigned)(*cursor - '0') < 10) {
-        n = n * 10 + (*cursor++ - '0');
-    }
-    int alpha = 0;
-    if ((unsigned)(*cursor - 'a') < 26 || (unsigned)(*cursor - 'A') < 26) {
-        alpha = 1;
-    }
-    if (alpha) {
-        return -1;
-    }
-    if (*cursor != '_' && n < 23) {
-        return n + 9;
+    if (strncasecmp(name, "config", 6) == 0) {
+        const char* p = name + 6;
+        if (isDigit(*p)) {
+            int config = *p++ - '0';
+            while (isDigit(*p)) {
+                config = config * 10 + (*p++ - '0');
+            }
+            if (!isAlpha(*p) && *p != '_' && config < kNumConfigRegisters - kConfig_FirstConfig) {
+                return kConfig_FirstConfig + config;
+            }
+        }
     }
     return -1;
 }
@@ -304,19 +230,9 @@ int cInputMapParser::lookupConfigName(char* name)
 //100%
 INCLUDE_ASM("input/inputparse", lookupIdentifierName__15cInputMapParserPCc);
 #ifdef SKIP_ASM
-/**
- * Finds an identifier already defined by the input-map script.
- *
- * Scans the first NumIdentifiers entries of Identifiers and compares names case-insensitively (strcasecmp
- * lowercases both characters before comparing).
- *
- * @param name  identifier name to look for
- * @return the matching identifier, or 0 if none has that name
- */
 tIdentifier* cInputMapParser::lookupIdentifierName(const char* name)
 {
-    int i;
-    for (i = 0; i < NumIdentifiers; i++) {
+    for (int i = 0; i < NumIdentifiers; i++) {
         if (strcasecmp(name, Identifiers[i].Name) == 0) {
             return &Identifiers[i];
         }
@@ -328,38 +244,18 @@ tIdentifier* cInputMapParser::lookupIdentifierName(const char* name)
 //100%
 INCLUDE_ASM("input/inputparse", configToRegister__15cInputMapParseri);
 #ifdef SKIP_ASM
-/**
- * Converts a config index into an input register number: index + 0x40.
- *
- * Registers 0x40..0x5F are the config values that cInputExec::getRegister reads through cInputExec::getConfig. The index is declared as a
- * pointer but is a plain number.
- *
- * @param varIndex  the config index (On Tour config)
- * @return the register number
- */
-int cInputMapParser::configToRegister(int varIndex)
+int cInputMapParser::configToRegister(int config)
 {
-    return varIndex + 0x40;
+    return kFirstConfigRegister + config;
 }
 #endif
 
 //100%
 INCLUDE_ASM("input/inputparse", buttonToRegister__15cInputMapParserii);
 #ifdef SKIP_ASM
-/**
- * Converts a button and button modifier into an input register number: 0x60 + button x 6 + modifier.
- *
- * cInputExec::getRegister decodes these registers back into (button, modifier) for
- * getButton__10cInputExeci16eButtonModifiers; the 6 is On Tour's
- * kButtonModifier_Num.
- *
- * @param inputIndex  the button index (On Tour button)
- * @param modifier  the button modifier, 0..5 (On Tour eButtonModifiers)
- * @return the register number
- */
-int cInputMapParser::buttonToRegister(int inputIndex, int modifier)
+int cInputMapParser::buttonToRegister(int button, int modifier)
 {
-    return inputIndex * 6 + modifier + 0x60;
+    return button * kButtonModifier_Num + modifier + kFirstButtonRegister;
 }
 #endif
 
@@ -367,428 +263,341 @@ int cInputMapParser::buttonToRegister(int inputIndex, int modifier)
 INCLUDE_ASM("input/inputparse", readToken__15cInputMapParser);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-// cInputMapParser::readToken: skips whitespace, '#' line directives and '//' comments, then reads one token into
-// s->text / s->tok (/ s->value for numbers). The input is a byte stream (base, len, pos); peek/advance are inline
-// helpers that each re-test the end of the buffer. In the number branch the lookahead character is kept in `c`:
-// every advance is followed by a peek (also after the optional 'f' float suffix, whose re-read value is unused).
-extern "C" void error__15cInputMapParserPCce(void* self, const char* fmt, ...);
-extern char str_malformed_pre_processor_line[];
-extern char str_Operator_plus_plus_not_defined[];
-extern char str_Identifer_exceeds_64_characters[];
-extern char str_Constant_exceeds_64_characters[];
-extern char str_Malformed_floating_point_constant[];
-extern char str_Unexpected_character_in_input_pct_c[];
 
-struct sTok_321AF0 {
-    unsigned char* base;    // 0x0
-    int len;                // 0x4
-    unsigned char* pos;     // 0x8
-    char fname[0x80];       // 0xC
-    int line;               // 0x8C
-    int lineStart;          // 0x90
-    int pad94;              // 0x94
-    int tok;                // 0x98
-    char text[0x40];        // 0x9C
-    float value;            // 0xDC
-};
+// Adds a character to the token's text. A token that is too long is an error, but its characters are still written.
+#define ADD_TOKEN_CHAR(c, message)                    \
+    if (p - TokenText >= (int)sizeof(TokenText) - 1) { \
+        *p = 0;                                       \
+        error(message);                               \
+        CurrentToken = kTokenError;                   \
+    }                                                 \
+    *p++ = c;                                         \
+    readChar();
 
-static inline bool more_321AF0(sTok_321AF0* s)
-{
-    return s->pos < s->base + s->len;
-}
-// What the readers below return past the end of the file text (name ours).
-enum { kEndOfText = -1 };
-static inline int pk_321AF0(sTok_321AF0* s)
-{
-    return more_321AF0(s) ? *s->pos : kEndOfText;
-}
-// peek into a variable (statement form: the token loops keep the lookahead in `c`)
-#define PKC_321AF0(v) { v = kEndOfText; if (more_321AF0(s)) v = *s->pos; }
-static inline int pk1_321AF0(sTok_321AF0* s)
-{
-    return s->pos + 1 < s->base + s->len ? s->pos[1] : kEndOfText;
-}
-static inline void adv_321AF0(sTok_321AF0* s)
-{
-    if (s->pos < s->base + s->len) {
-        s->pos++;
-    }
-}
-static inline int isWh_321AF0(char c)
-{
-    return c == ' ' || c == '\t' || c == '\n' || c == '\r';
-}
-static inline int isDig_321AF0(char c)
-{
-    return (unsigned)(c - '0') < 10;
-}
-static inline int isAlp_321AF0(char c)
-{
-    return (unsigned)(c - 'a') < 26 || (unsigned)(c - 'A') < 26;
-}
-static inline void blanks_321AF0(sTok_321AF0* s)
-{
-    while (isWh_321AF0(pk_321AF0(s)) && pk_321AF0(s) != kEndOfText && pk_321AF0(s) != '\n') adv_321AF0(s);
-}
-
-// append the current character to the token text (63 chars max) and advance
-#define PUSHC_321AF0(c, msg)                \
-    if (p - s->text >= 0x3F) {              \
-        *p = 0;                             \
-        error__15cInputMapParserPCce(s, msg);              \
-        s->tok = 1;                         \
-    }                                       \
-    *p++ = c;                               \
-    adv_321AF0(s);
-
-/**
- * Reads the next token of the input-map script into CurrentToken, TokenText and TokenValue.
- *
- * Skips blanks, "//" comments and "#<line> "file"" tags (which set the line and file for errors). Recognises
- * the
- * operators, the function names max to sqrt and minradian, identifiers, and numbers (scanned with "%f"). The
- * "-"
- * case tests the next character for '+', copied from the "++" check: "-+" is rejected as "Operator '++' not
- * defined." while "--" passes.
- */
+// Reads the script's next token, past blanks, "//" comments and the preprocessor's `# LINE "FILE"` lines.
 void cInputMapParser::readToken()
 {
-    sTok_321AF0* s = (sTok_321AF0*)this;
     int c;
-    char* text;
-    char* p;
     do {
-        PKC_321AF0(c);
+        c = getChar(0);
         if (c == '\n') {
-            adv_321AF0(s);
-            s->lineStart = 1;
-            s->line++;
-        } else if (c == '#' && s->lineStart) {
-            adv_321AF0(s);
-            blanks_321AF0(s);
-            if (!isDig_321AF0(pk_321AF0(s))) {
-                ((cInputMapParser*)s)->error(str_malformed_pre_processor_line);
-                while (pk_321AF0(s) != '\n' && pk_321AF0(s) != kEndOfText) adv_321AF0(s);
-            } else {
-                s->line = 0;
-                while (isDig_321AF0(pk_321AF0(s))) {
-                    s->line = s->line * 10 + (pk_321AF0(s) - '0');
-                    adv_321AF0(s);
+            readChar();
+            IsLineStart = true;
+            LineNumber++;
+        } else if (c == '#' && IsLineStart) {
+            readChar();
+            while (isSpace(getChar(0)) && getChar(0) != kEndOfText && getChar(0) != '\n') {
+                readChar();
+            }
+            if (!isDigit(getChar(0))) {
+                error(str_malformed_pre_processor_line);
+                while (getChar(0) != '\n' && getChar(0) != kEndOfText) {
+                    readChar();
                 }
-                blanks_321AF0(s);
-                if (pk_321AF0(s) != '"') {
-                    ((cInputMapParser*)s)->error(str_malformed_pre_processor_line);
-                    while (pk_321AF0(s) != '\n' && pk_321AF0(s) != kEndOfText) adv_321AF0(s);
+            } else {
+                LineNumber = 0;
+                while (isDigit(getChar(0))) {
+                    LineNumber = LineNumber * 10 + (getChar(0) - '0');
+                    readChar();
+                }
+                while (isSpace(getChar(0)) && getChar(0) != kEndOfText && getChar(0) != '\n') {
+                    readChar();
+                }
+                if (getChar(0) != '"') {
+                    error(str_malformed_pre_processor_line);
+                    while (getChar(0) != '\n' && getChar(0) != kEndOfText) {
+                        readChar();
+                    }
                     c = ' ';
                 } else {
-                    adv_321AF0(s);
-                    char* fnameCursor = s->fname;
-                    int n = 0;
-                    for (;;) {
-                        if (pk_321AF0(s) == '\n' || pk_321AF0(s) == kEndOfText) {
-                            ((cInputMapParser*)s)->error(str_malformed_pre_processor_line);
-                            adv_321AF0(s);
-                            goto strdone_321AF0;
+                    readChar();
+                    char* p = FileName;
+                    int len = 0;
+                    while (true) {
+                        if (getChar(0) == '\n' || getChar(0) == kEndOfText) {
+                            error(str_malformed_pre_processor_line);
+                            readChar();
+                            break;
                         }
-                        if (pk_321AF0(s) == '"') {
-                            adv_321AF0(s);
-                            goto strdone_321AF0;
+                        if (getChar(0) == '"') {
+                            readChar();
+                            break;
                         }
-                        if (n < 0x7F) {
-                            *fnameCursor++ = pk_321AF0(s);
-                            n++;
+                        if (len < (int)sizeof(FileName) - 1) {
+                            *p++ = getChar(0);
+                            len++;
                         }
-                        adv_321AF0(s);
+                        readChar();
                     }
-                strdone_321AF0:
-                    *fnameCursor = 0;
-                    blanks_321AF0(s);
-                    if (pk_321AF0(s) != '\n') {
-                        ((cInputMapParser*)s)->error(str_malformed_pre_processor_line);
-                        blanks_321AF0(s);
+                    *p = 0;
+                    while (isSpace(getChar(0)) && getChar(0) != kEndOfText && getChar(0) != '\n') {
+                        readChar();
+                    }
+                    if (getChar(0) != '\n') {
+                        error(str_malformed_pre_processor_line);
+                        while (isSpace(getChar(0)) && getChar(0) != kEndOfText && getChar(0) != '\n') {
+                            readChar();
+                        }
                     } else {
-                        adv_321AF0(s);
+                        readChar();
                     }
-                    PKC_321AF0(c);
+                    c = getChar(0);
                 }
             }
-        } else if (c == '/' && pk1_321AF0(s) == c) {
-            adv_321AF0(s);
-            adv_321AF0(s);
-            while (pk_321AF0(s) != '\n' && pk_321AF0(s) != kEndOfText) adv_321AF0(s);
-            s->lineStart = 0;
-            c = ' ';
-        } else {
-            if (isWh_321AF0(c)) {
-                adv_321AF0(s);
+        } else if (c == '/' && getChar(1) == '/') {
+            readChar();
+            readChar();
+            while (getChar(0) != '\n' && getChar(0) != kEndOfText) {
+                readChar();
             }
+            IsLineStart = false;
+            c = ' ';
+        } else if (isSpace(c)) {
+            readChar();
         }
-        text = s->text;
-    } while (isWh_321AF0(c));
+    } while (isSpace(c));
 
-    p = text;
-    s->lineStart = 0;
-    PKC_321AF0(c);
+    char* p = TokenText;
+    IsLineStart = false;
+    c = getChar(0);
     *p++ = c;
     if (c == kEndOfText) {
-        adv_321AF0(s);
+        readChar();
         *p = 0;
-        s->tok = cInputMapParser::kTokenEOF;
+        CurrentToken = kTokenEOF;
         return;
     }
     if (c == '!') {
-        adv_321AF0(s);
-        PKC_321AF0(c);
+        readChar();
+        c = getChar(0);
         if (c == '=') {
             *p++ = c;
-            adv_321AF0(s);
+            readChar();
             *p = 0;
-            s->tok = cInputMapParser::kTokenNE;
+            CurrentToken = kTokenNE;
         } else {
             *p = 0;
-            s->tok = cInputMapParser::kTokenNot;
+            CurrentToken = kTokenNot;
         }
     } else if (c == '+') {
-        adv_321AF0(s);
-        PKC_321AF0(c);
+        readChar();
+        c = getChar(0);
         if (c == '+') {
             *p++ = c;
-            adv_321AF0(s);
+            readChar();
             *p = 0;
-            ((cInputMapParser*)s)->error(str_Operator_plus_plus_not_defined);
-            s->tok = cInputMapParser::kTokenError;
+            error(str_Operator_plus_plus_not_defined);
+            CurrentToken = kTokenError;
         } else {
             *p = 0;
-            s->tok = cInputMapParser::kTokenPlus;
+            CurrentToken = kTokenPlus;
         }
     } else if (c == '-') {
-        adv_321AF0(s);
-        PKC_321AF0(c);
-        if (c == '+') {
+        readChar();
+        c = getChar(0);
+        if (c == '+') { // copied from above: "--" was meant, and is read as two minus signs
             *p++ = c;
-            adv_321AF0(s);
+            readChar();
             *p = 0;
-            ((cInputMapParser*)s)->error(str_Operator_plus_plus_not_defined);
-            s->tok = cInputMapParser::kTokenError;
+            error(str_Operator_plus_plus_not_defined);
+            CurrentToken = kTokenError;
         } else {
             *p = 0;
-            s->tok = cInputMapParser::kTokenMinus;
+            CurrentToken = kTokenMinus;
         }
     } else if (c == '.') {
-        adv_321AF0(s);
+        readChar();
         *p = 0;
-        s->tok = cInputMapParser::kTokenPeriod;
+        CurrentToken = kTokenPeriod;
     } else if (c == '*') {
-        adv_321AF0(s);
+        readChar();
         *p = 0;
-        s->tok = cInputMapParser::kTokenMul;
+        CurrentToken = kTokenMul;
     } else if (c == '/') {
-        adv_321AF0(s);
+        readChar();
         *p = 0;
-        s->tok = cInputMapParser::kTokenDiv;
+        CurrentToken = kTokenDiv;
     } else if (c == '=') {
-        adv_321AF0(s);
-        PKC_321AF0(c);
+        readChar();
+        c = getChar(0);
         if (c == '=') {
             *p++ = c;
-            adv_321AF0(s);
+            readChar();
             *p = 0;
-            s->tok = cInputMapParser::kTokenEQ;
+            CurrentToken = kTokenEQ;
         } else {
             *p = 0;
-            s->tok = cInputMapParser::kTokenAssign;
+            CurrentToken = kTokenAssign;
         }
     } else if (c == '<') {
-        adv_321AF0(s);
-        PKC_321AF0(c);
+        readChar();
+        c = getChar(0);
         if (c == '=') {
             *p++ = c;
-            adv_321AF0(s);
+            readChar();
             *p = 0;
-            s->tok = cInputMapParser::kTokenLE;
+            CurrentToken = kTokenLE;
         } else {
             *p = 0;
-            s->tok = cInputMapParser::kTokenLS;
+            CurrentToken = kTokenLS;
         }
     } else if (c == '>') {
-        adv_321AF0(s);
-        PKC_321AF0(c);
+        readChar();
+        c = getChar(0);
         if (c == '=') {
             *p++ = c;
-            adv_321AF0(s);
+            readChar();
             *p = 0;
-            s->tok = cInputMapParser::kTokenGE;
+            CurrentToken = kTokenGE;
         } else {
             *p = 0;
-            s->tok = cInputMapParser::kTokenGR;
+            CurrentToken = kTokenGR;
         }
-    } else if (c == '&' && pk1_321AF0(s) == c) {
-        adv_321AF0(s);
-        *p++ = pk_321AF0(s);
-        adv_321AF0(s);
+    } else if (c == '&' && getChar(1) == '&') {
+        readChar();
+        *p++ = getChar(0);
+        readChar();
         *p = 0;
-        s->tok = cInputMapParser::kTokenAnd;
-    } else if (c == '|' && pk1_321AF0(s) == c) {
-        adv_321AF0(s);
-        *p++ = pk_321AF0(s);
-        adv_321AF0(s);
+        CurrentToken = kTokenAnd;
+    } else if (c == '|' && getChar(1) == '|') {
+        readChar();
+        *p++ = getChar(0);
+        readChar();
         *p = 0;
-        s->tok = cInputMapParser::kTokenOr;
+        CurrentToken = kTokenOr;
     } else if (c == '(') {
-        adv_321AF0(s);
+        readChar();
         *p = 0;
-        s->tok = cInputMapParser::kTokenOpenBracket;
+        CurrentToken = kTokenOpenBracket;
     } else if (c == ')') {
-        adv_321AF0(s);
+        readChar();
         *p = 0;
-        s->tok = cInputMapParser::kTokenCloseBracket;
+        CurrentToken = kTokenCloseBracket;
     } else if (c == ',') {
-        adv_321AF0(s);
+        readChar();
         *p = 0;
-        s->tok = cInputMapParser::kTokenComma;
+        CurrentToken = kTokenComma;
     } else if (c == '?') {
-        adv_321AF0(s);
+        readChar();
         *p = 0;
-        s->tok = cInputMapParser::kTokenQuestion;
+        CurrentToken = kTokenQuestion;
     } else if (c == ';') {
-        adv_321AF0(s);
+        readChar();
         *p = 0;
-        s->tok = cInputMapParser::kTokenSemicolon;
+        CurrentToken = kTokenSemicolon;
     } else if (c == ':') {
-        adv_321AF0(s);
+        readChar();
         *p = 0;
-        s->tok = cInputMapParser::kTokenColon;
-    } else if (isAlp_321AF0(c)) {
-        // identifier or keyword
-        adv_321AF0(s);
-        for (;;) {
-            PKC_321AF0(c);
-            if (isAlp_321AF0(c) || isDig_321AF0(c) || c == '_') {
-                PUSHC_321AF0(c, str_Identifer_exceeds_64_characters)
-            } else {
+        CurrentToken = kTokenColon;
+    } else if (isAlpha(c)) {
+        readChar();
+        while (true) {
+            c = getChar(0);
+            if (!isAlpha(c) && !isDigit(c) && c != '_') {
                 break;
             }
+            ADD_TOKEN_CHAR(c, str_Identifer_exceeds_64_characters)
         }
         *p = 0;
-        if (strcasecmp(text, "max") == 0) {
-            s->tok = cInputMapParser::kTokenMax;
-        } else if (strcasecmp(text, "min") == 0) {
-            s->tok = cInputMapParser::kTokenMin;
-        } else if (strcasecmp(text, "pow") == 0) {
-            s->tok = cInputMapParser::kTokenPow;
-        } else if (strcasecmp(text, "atan2") == 0) {
-            s->tok = cInputMapParser::kTokenAtan2;
-        } else if (strcasecmp(text, "atan") == 0) {
-            s->tok = cInputMapParser::kTokenAtan;
-        } else if (strcasecmp(text, "sin") == 0) {
-            s->tok = cInputMapParser::kTokenSin;
-        } else if (strcasecmp(text, "cos") == 0) {
-            s->tok = cInputMapParser::kTokenCos;
-        } else if (strcasecmp(text, "exp") == 0) {
-            s->tok = cInputMapParser::kTokenExp;
-        } else if (strcasecmp(text, "log") == 0) {
-            s->tok = cInputMapParser::kTokenLog;
-        } else if (strcasecmp(text, "floor") == 0) {
-            s->tok = cInputMapParser::kTokenFloor;
-        } else if (strcasecmp(text, "ceil") == 0) {
-            s->tok = cInputMapParser::kTokenCeil;
-        } else if (strcasecmp(text, "abs") == 0) {
-            s->tok = cInputMapParser::kTokenAbs;
-        } else if (strcasecmp(text, "sqrt") == 0) {
-            s->tok = cInputMapParser::kTokenSqrt;
-        } else if (strcasecmp(text, "minradian") == 0) {
-            s->tok = cInputMapParser::kTokenMinRadian;
+        if (strcasecmp(TokenText, "max") == 0) {
+            CurrentToken = kTokenMax;
+        } else if (strcasecmp(TokenText, "min") == 0) {
+            CurrentToken = kTokenMin;
+        } else if (strcasecmp(TokenText, "pow") == 0) {
+            CurrentToken = kTokenPow;
+        } else if (strcasecmp(TokenText, "atan2") == 0) {
+            CurrentToken = kTokenAtan2;
+        } else if (strcasecmp(TokenText, "atan") == 0) {
+            CurrentToken = kTokenAtan;
+        } else if (strcasecmp(TokenText, "sin") == 0) {
+            CurrentToken = kTokenSin;
+        } else if (strcasecmp(TokenText, "cos") == 0) {
+            CurrentToken = kTokenCos;
+        } else if (strcasecmp(TokenText, "exp") == 0) {
+            CurrentToken = kTokenExp;
+        } else if (strcasecmp(TokenText, "log") == 0) {
+            CurrentToken = kTokenLog;
+        } else if (strcasecmp(TokenText, "floor") == 0) {
+            CurrentToken = kTokenFloor;
+        } else if (strcasecmp(TokenText, "ceil") == 0) {
+            CurrentToken = kTokenCeil;
+        } else if (strcasecmp(TokenText, "abs") == 0) {
+            CurrentToken = kTokenAbs;
+        } else if (strcasecmp(TokenText, "sqrt") == 0) {
+            CurrentToken = kTokenSqrt;
+        } else if (strcasecmp(TokenText, "minradian") == 0) {
+            CurrentToken = kTokenMinRadian;
         } else {
-            s->tok = cInputMapParser::kTokenIdent;
+            CurrentToken = kTokenIdent;
         }
-    } else if (c == '+' || c == '-' || isDig_321AF0(c)) {
-        // number: [sign] digits [. digits] [(E|e) [sign] digits] [f]
-        adv_321AF0(s);
-        for (;;) {
-            PKC_321AF0(c);
-            if (isDig_321AF0(c)) {
-                PUSHC_321AF0(c, str_Constant_exceeds_64_characters)
-            } else {
+    } else if (c == '+' || c == '-' || isDigit(c)) {
+        // digits [. digits] [e [sign] digits] [f]. A sign never gets here, it was a token above.
+        readChar();
+        while (true) {
+            c = getChar(0);
+            if (!isDigit(c)) {
                 break;
             }
+            ADD_TOKEN_CHAR(c, str_Constant_exceeds_64_characters)
         }
         if (c == '.' || c == 'E' || c == 'e') {
             if (c == '.') {
                 do {
-                    PUSHC_321AF0(c, str_Constant_exceeds_64_characters)
-                    PKC_321AF0(c);
-                } while (isDig_321AF0(c));
+                    ADD_TOKEN_CHAR(c, str_Constant_exceeds_64_characters)
+                    c = getChar(0);
+                } while (isDigit(c));
             }
             if (c == 'E' || c == 'e') {
-                PUSHC_321AF0(c, str_Constant_exceeds_64_characters)
-                PKC_321AF0(c);
+                ADD_TOKEN_CHAR(c, str_Constant_exceeds_64_characters)
+                c = getChar(0);
                 if (c == '-' || c == '+') {
-                    PUSHC_321AF0(c, str_Constant_exceeds_64_characters)
-                    PKC_321AF0(c);
+                    ADD_TOKEN_CHAR(c, str_Constant_exceeds_64_characters)
+                    c = getChar(0);
                 }
-                if (!isDig_321AF0(c)) {
+                if (!isDigit(c)) {
                     *p = 0;
-                    ((cInputMapParser*)s)->error(str_Malformed_floating_point_constant);
-                    s->tok = cInputMapParser::kTokenError;
+                    error(str_Malformed_floating_point_constant);
+                    CurrentToken = kTokenError;
                 }
                 do {
-                    PUSHC_321AF0(c, str_Constant_exceeds_64_characters)
-                    PKC_321AF0(c);
-                } while (isDig_321AF0(c));
+                    ADD_TOKEN_CHAR(c, str_Constant_exceeds_64_characters)
+                    c = getChar(0);
+                } while (isDigit(c));
             }
         }
         if (c == 'f') {
-            adv_321AF0(s);
-            PKC_321AF0(c);
+            readChar();
+            c = getChar(0);
         }
         *p = 0;
-        sscanf(text, "%f", &s->value);
-        s->tok = cInputMapParser::kTokenConstant;
+        sscanf(TokenText, "%f", &TokenValue);
+        CurrentToken = kTokenConstant;
         return;
     } else {
-        ((cInputMapParser*)s)->error(str_Unexpected_character_in_input_pct_c, c);
+        error(str_Unexpected_character_in_input_pct_c, c);
         *p = 0;
-        adv_321AF0(s);
-        s->tok = cInputMapParser::kTokenError;
+        readChar();
+        CurrentToken = kTokenError;
     }
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("input/inputparse", parseFile__15cInputMapParser);
 #ifdef SKIP_ASM
-extern "C" void parseStatement__15cInputMapParser(cInputMapParser* self);
-
-/**
- * Parses the whole input-map script: reads the first token, then parses statements until end of file.
- */
 void cInputMapParser::parseFile()
 {
     readToken();
-    while (CurrentToken != 0) {
+    while (CurrentToken != kTokenEOF) {
         parseStatement();
     }
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("input/inputparse", parseStatement__15cInputMapParser);
 #ifdef SKIP_ASM
-extern "C" void* parseExpression__15cInputMapParser(cInputMapParser* self);
-extern char str_Expected_identifier_in_statement[];
-extern char str_Button_name_used_as_identifier_pct_s[];
-extern char str_Config_name_used_as_identifier_pct_s[];
-extern char str_Duplicate_identifier_name_pct_s[];
-extern char str_Expected_in_statement[];
-extern char str_Expected_to_end_statement[];
-
-/**
- * Parses one `name = expression;` statement of an input map and records it as a new identifier.
- *
- * The name must be an identifier token that is not a button name, a config name or an existing identifier. On
- * any error it reports through cInputMapParser::error() (for example "Expected '=' in statement.") and skips past
- * the next semicolon; NumIdentifiers only grows when the whole statement parsed.
- */
+// name = expression;   It counts only when all of it was right.
 void cInputMapParser::parseStatement()
 {
     if (CurrentToken != kTokenIdent) {
@@ -796,25 +605,24 @@ void cInputMapParser::parseStatement()
         skipPastSemicolon();
         return;
     }
-    char* name = TokenText;
-    if (lookupButtonName(name) >= 0) {
-        error(str_Button_name_used_as_identifier_pct_s, name);
+    if (lookupButtonName(TokenText) >= 0) {
+        error(str_Button_name_used_as_identifier_pct_s, TokenText);
         skipPastSemicolon();
         return;
     }
-    if (lookupConfigName(name) >= 0) {
-        error(str_Config_name_used_as_identifier_pct_s, name);
+    if (lookupConfigName(TokenText) >= 0) {
+        error(str_Config_name_used_as_identifier_pct_s, TokenText);
         skipPastSemicolon();
         return;
     }
-    if (lookupIdentifierName(name) != 0) {
-        error(str_Duplicate_identifier_name_pct_s, name);
+    if (lookupIdentifierName(TokenText) != 0) {
+        error(str_Duplicate_identifier_name_pct_s, TokenText);
         skipPastSemicolon();
         return;
     }
-    tIdentifier* identifier = &Identifiers[NumIdentifiers];
-    CurrentIdentifier = identifier;
-    strcpy(identifier->Name, name);
+    tIdentifier* ident = &Identifiers[NumIdentifiers];
+    CurrentIdentifier = ident;
+    strcpy(ident->Name, TokenText);
     readToken();
     if (CurrentToken != kTokenAssign) {
         error(str_Expected_in_statement);
@@ -822,7 +630,8 @@ void cInputMapParser::parseStatement()
         return;
     }
     readToken();
-    if ((identifier->Expression = (tParseNode*)parseExpression()) == 0) {
+    ident->Expression = parseExpression();
+    if (ident->Expression == 0) {
         skipPastSemicolon();
         return;
     }
@@ -836,30 +645,14 @@ void cInputMapParser::parseStatement()
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("input/inputparse", parseExpression__15cInputMapParser);
 #ifdef SKIP_ASM
-extern "C" void* parseOr__15cInputMapParser(cInputMapParser* self);
-extern char str_Expected_in_expression_d[];
-
-struct sExprNode_00323268 {
-    int type;
-    union {
-        float value;
-        sExprNode_00323268* cond;
-    };
-    sExprNode_00323268* a;
-    sExprNode_00323268* b;
-};
-
-/**
- * Parses a conditional expression (cond ? a : b), folding it when the condition is a constant.
- *
- * @return the expression tree, or 0 after an error
- */
-void* cInputMapParser::parseExpression()
+// or [? expression : expression]. Like all the parse functions it returns 0 after a mistake, and does at once what can
+// be done with constants.
+tParseNode* cInputMapParser::parseExpression()
 {
-    sExprNode_00323268* cond = (sExprNode_00323268*)parseOr();
+    tParseNode* cond = parseOr();
     if (cond == 0) {
         return 0;
     }
@@ -867,68 +660,57 @@ void* cInputMapParser::parseExpression()
         return cond;
     }
     readToken();
-    sExprNode_00323268* thenExpr = (sExprNode_00323268*)parseExpression();
-    if (thenExpr == 0) {
-        freeParseNode((tParseNode*)cond);
+    tParseNode* op0 = parseExpression();
+    if (op0 == 0) {
+        freeParseNode(cond);
         return 0;
     }
     if (CurrentToken != kTokenColon) {
         error(str_Expected_in_expression_d);
-        freeParseNode((tParseNode*)cond);
-        freeParseNode((tParseNode*)thenExpr);
+        freeParseNode(cond);
+        freeParseNode(op0);
         return 0;
     }
     readToken();
-    sExprNode_00323268* elseExpr = (sExprNode_00323268*)parseExpression();
-    if (elseExpr == 0) {
-        freeParseNode((tParseNode*)cond);
-        freeParseNode((tParseNode*)thenExpr);
+    tParseNode* op1 = parseExpression();
+    if (op1 == 0) {
+        freeParseNode(cond);
+        freeParseNode(op0);
         return 0;
     }
-    if (cond->type == kNodeConstant) {
-        if (cond->value != 0.0f) {
-            freeParseNode((tParseNode*)elseExpr);
-            return thenExpr;
+    if (cond->Type == kNodeConstant) {
+        if (cond->Value != 0.0f) {
+            freeParseNode(op1);
+            return op0;
         }
-        freeParseNode((tParseNode*)thenExpr);
-        return elseExpr;
+        freeParseNode(op0);
+        return op1;
     }
-    sExprNode_00323268* n = (sExprNode_00323268*)newParseNode();
-    n->type = kNodeSelection;
-    n->cond = cond;
-    n->a = thenExpr;
-    n->b = elseExpr;
-    return n;
+    tParseNode* ex = newParseNode();
+    ex->Type = kNodeSelection;
+    ex->Operand1 = cond;
+    ex->Operand2 = op0;
+    ex->Operand3 = op1;
+    return ex;
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("input/inputparse", parseOr__15cInputMapParser);
 #ifdef SKIP_ASM
-extern "C" void* parseAnd__15cInputMapParser(cInputMapParser* self);
-
-/**
- * Parses an OR expression: one or more AND expressions joined by the `||` token (token 12).
- *
- * Folds constants (node type 4): a true constant operand turns the result into the constant 1.0 and a false one
- * is dropped. Other operands are joined into type-6 OR nodes taken from the node pool (cInputMapParser::newParseNode). If an
- * operand fails to parse, the nodes built so far are freed.
- *
- * @return the expression's parse node, or 0 on a parse error
- */
-void* cInputMapParser::parseOr()
+tParseNode* cInputMapParser::parseOr()
 {
-    tParseNode* left = (tParseNode*)parseAnd();
+    tParseNode* left = parseAnd();
     if (left == 0) {
         return 0;
     }
-    int isTrue = 0;
+    bool isTrue = false;
     if (left->Type == kNodeConstant && left->Value != 0.0f) {
-        isTrue = 1;
+        isTrue = true;
     }
     while (CurrentToken == kTokenOr) {
         readToken();
-        tParseNode* right = (tParseNode*)parseAnd();
+        tParseNode* right = parseAnd();
         if (right == 0) {
             freeParseNode(left);
             return 0;
@@ -941,7 +723,7 @@ void* cInputMapParser::parseOr()
                 right->Value = 1.0f;
                 freeParseNode(left);
                 left = right;
-                isTrue = 1;
+                isTrue = true;
             } else {
                 freeParseNode(right);
             }
@@ -949,40 +731,33 @@ void* cInputMapParser::parseOr()
             freeParseNode(left);
             left = right;
         } else {
-            tParseNode* n = (tParseNode*)newParseNode();
-            n->Operand1 = left;
-            n->Operand2 = right;
-            n->Type = kNodeOr;
-            left = n;
+            tParseNode* ex = newParseNode();
+            ex->Operand1 = left;
+            ex->Operand2 = right;
+            ex->Type = kNodeOr;
+            left = ex;
         }
     }
     return left;
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("input/inputparse", parseAnd__15cInputMapParser);
 #ifdef SKIP_ASM
-extern "C" void* parseCompare__15cInputMapParser(cInputMapParser* self);
-
-/**
- * Parses a chain of "&&" operands, folding constants: a constant 0 makes the whole chain 0.
- *
- * @return the expression tree, or 0 after an error
- */
-void* cInputMapParser::parseAnd()
+tParseNode* cInputMapParser::parseAnd()
 {
-    tParseNode* left = (tParseNode*)parseCompare();
+    tParseNode* left = parseCompare();
     if (left == 0) {
         return 0;
     }
-    int isFalse = 0;
+    bool isFalse = false;
     if (left->Type == kNodeConstant && left->Value == 0.0f) {
-        isFalse = 1;
+        isFalse = true;
     }
     while (CurrentToken == kTokenAnd) {
         readToken();
-        tParseNode* right = (tParseNode*)parseCompare();
+        tParseNode* right = parseCompare();
         if (right == 0) {
             freeParseNode(left);
             return 0;
@@ -993,77 +768,70 @@ void* cInputMapParser::parseAnd()
             if (right->Value == 0.0f) {
                 freeParseNode(left);
                 left = right;
-                isFalse = 1;
+                isFalse = true;
             } else {
                 freeParseNode(right);
-                if (left->Type == kNodeConstant)
+                if (left->Type == kNodeConstant) {
                     left->Value = 1.0f;
+                }
             }
         } else if (left->Type == kNodeConstant) {
             freeParseNode(left);
             left = right;
         } else {
-            tParseNode* n = (tParseNode*)newParseNode();
-            n->Operand1 = left;
-            n->Operand2 = right;
-            n->Type = kNodeAnd;
-            left = n;
+            tParseNode* ex = newParseNode();
+            ex->Operand1 = left;
+            ex->Operand2 = right;
+            ex->Type = kNodeAnd;
+            left = ex;
         }
     }
     return left;
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("input/inputparse", parseCompare__15cInputMapParser);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void* parseSum__15cInputMapParser(cInputMapParser* self);
-
-/**
- * Parses a chain of comparison operators; comparisons of two constants fold to 1.0 or 0.0.
- *
- * @return the expression tree, or 0 after an error
- */
-// Parses a chain of comparison operators; comparisons of two constants are folded to 1.0/0.0.
-void* cInputMapParser::parseCompare()
+tParseNode* cInputMapParser::parseCompare()
 {
-    tParseNode* left = (tParseNode*)parseSum();
+    tParseNode* left = parseSum();
     if (left == 0) {
         return 0;
     }
     for (;;) {
-        int op;
+        eNodeType type;
         switch (CurrentToken) {
         case kTokenLS:
-            op = kNodeLS;
+            type = kNodeLS;
             break;
         case kTokenLE:
-            op = kNodeLE;
+            type = kNodeLE;
             break;
         case kTokenGE:
-            op = kNodeGE;
+            type = kNodeGE;
             break;
         case kTokenGR:
-            op = kNodeGR;
+            type = kNodeGR;
             break;
         case kTokenEQ:
-            op = kNodeEQ;
+            type = kNodeEQ;
             break;
         case kTokenNE:
-            op = kNodeNE;
+            type = kNodeNE;
             break;
         default:
             return left;
         }
         readToken();
-        tParseNode* right = (tParseNode*)parseSum();
+        tParseNode* right = parseSum();
         if (right == 0) {
             freeParseNode(left);
             return 0;
         }
         if (left->Type == kNodeConstant && right->Type == kNodeConstant) {
-            switch (op) {
+            switch (type) {
             case kNodeLS:
                 left->Value = left->Value < right->Value ? 1.0f : 0.0f;
                 break;
@@ -1085,214 +853,158 @@ void* cInputMapParser::parseCompare()
             }
             freeParseNode(right);
         } else {
-            tParseNode* n = (tParseNode*)newParseNode();
-            n->Operand1 = left;
-            n->Type = op;
-            n->Operand2 = right;
-            left = n;
+            tParseNode* ex = newParseNode();
+            ex->Operand1 = left;
+            ex->Type = type;
+            ex->Operand2 = right;
+            left = ex;
         }
     }
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("input/inputparse", parseSum__15cInputMapParser);
 #ifdef SKIP_ASM
-extern "C" void* parseProduct__15cInputMapParser(cInputMapParser* self);
-
-/**
- * Parses a chain of additions and subtractions, folding all constant operands into one constant.
- *
- * A subtracted constant is negated and added, so the chain keeps a single constant node.
- *
- * @return the expression tree, or 0 after an error
- */
-void* cInputMapParser::parseSum()
+// All constants of a sum are gathered in the first one, wherever they stand.
+tParseNode* cInputMapParser::parseSum()
 {
-    tParseNode* left = (tParseNode*)parseProduct();
+    tParseNode* left = parseProduct();
     if (left == 0) {
         return 0;
     }
-    tParseNode* konst = 0;
+    tParseNode* constant = 0;
     if (left->Type == kNodeConstant) {
-        konst = left;
+        constant = left;
     }
     for (;;) {
-        int op;
+        eNodeType type;
         switch (CurrentToken) {
         case kTokenPlus:
-            op = kNodeAdd;
+            type = kNodeAdd;
             break;
         case kTokenMinus:
-            op = kNodeSub;
+            type = kNodeSub;
             break;
         default:
             return left;
         }
         readToken();
-        tParseNode* right = (tParseNode*)parseProduct();
+        tParseNode* right = parseProduct();
         if (right == 0) {
             freeParseNode(left);
             return 0;
         }
         if (right->Type == kNodeConstant) {
-            if (konst != 0) {
-                switch (op) {
+            if (constant != 0) {
+                switch (type) {
                 case kNodeAdd:
-                    konst->Value = konst->Value + right->Value;
+                    constant->Value += right->Value;
                     break;
                 case kNodeSub:
-                    konst->Value = konst->Value - right->Value;
+                    constant->Value -= right->Value;
                     break;
                 }
                 freeParseNode(right);
             } else {
-                konst = right;
-                if (op == kNodeSub) {
+                constant = right;
+                if (type == kNodeSub) {
                     right->Value = -right->Value;
                 }
-                tParseNode* n = (tParseNode*)newParseNode();
-                n->Operand1 = left;
-                n->Type = kNodeAdd;
-                n->Operand2 = right;
-                left = n;
+                tParseNode* ex = newParseNode();
+                ex->Operand1 = left;
+                ex->Type = kNodeAdd;
+                ex->Operand2 = right;
+                left = ex;
             }
         } else {
-            tParseNode* n = (tParseNode*)newParseNode();
-            n->Operand1 = left;
-            n->Type = op;
-            n->Operand2 = right;
-            left = n;
+            tParseNode* ex = newParseNode();
+            ex->Operand1 = left;
+            ex->Type = type;
+            ex->Operand2 = right;
+            left = ex;
         }
     }
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("input/inputparse", parseProduct__15cInputMapParser);
 #ifdef SKIP_ASM
-extern "C" void* parseTerm__15cInputMapParser(cInputMapParser* self);
-
-/**
- * Parses a chain of multiplications and divisions, folding all constant operands into one constant.
- *
- * A divisor constant is inverted and multiplied, so the chain keeps a single constant node.
- *
- * @return the expression tree, or 0 after an error
- */
-void* cInputMapParser::parseProduct()
+// As parseSum. "a * 2 / b * 3" is right that way, "2 / b * 3" too: only constants move.
+tParseNode* cInputMapParser::parseProduct()
 {
-    tParseNode* left = (tParseNode*)parseTerm();
+    tParseNode* left = parseTerm();
     if (left == 0) {
         return 0;
     }
-    tParseNode* konst = 0;
+    tParseNode* constant = 0;
     if (left->Type == kNodeConstant) {
-        konst = left;
+        constant = left;
     }
     for (;;) {
-        int op;
+        eNodeType type;
         switch (CurrentToken) {
         case kTokenMul:
-            op = kNodeMul;
+            type = kNodeMul;
             break;
         case kTokenDiv:
-            op = kNodeDiv;
+            type = kNodeDiv;
             break;
         default:
             return left;
         }
         readToken();
-        tParseNode* right = (tParseNode*)parseTerm();
+        tParseNode* right = parseTerm();
         if (right == 0) {
             freeParseNode(left);
             return 0;
         }
         if (right->Type == kNodeConstant) {
-            if (konst != 0) {
-                switch (op) {
+            if (constant != 0) {
+                switch (type) {
                 case kNodeMul:
-                    konst->Value = konst->Value * right->Value;
+                    constant->Value *= right->Value;
                     break;
                 case kNodeDiv:
-                    konst->Value = konst->Value / right->Value;
+                    constant->Value /= right->Value;
                     break;
                 }
                 freeParseNode(right);
             } else {
-                konst = right;
-                if (op == kNodeDiv) {
+                constant = right;
+                if (type == kNodeDiv) {
                     right->Value = 1.0f / right->Value;
                 }
-                tParseNode* n = (tParseNode*)newParseNode();
-                n->Operand1 = left;
-                n->Type = kNodeMul;
-                n->Operand2 = right;
-                left = n;
+                tParseNode* ex = newParseNode();
+                ex->Operand1 = left;
+                ex->Type = kNodeMul;
+                ex->Operand2 = right;
+                left = ex;
             }
         } else {
-            tParseNode* n = (tParseNode*)newParseNode();
-            n->Operand1 = left;
-            n->Type = op;
-            n->Operand2 = right;
-            left = n;
+            tParseNode* ex = newParseNode();
+            ex->Operand1 = left;
+            ex->Type = type;
+            ex->Operand2 = right;
+            left = ex;
         }
     }
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("input/inputparse", parseTerm__15cInputMapParser);
 #ifdef SKIP_ASM
-extern "C" void* parseBinaryFunc__15cInputMapParser9eNodeType(cInputMapParser* self, int op);
-extern "C" void* parseUnaryFunc__15cInputMapParser9eNodeType(cInputMapParser* self, int op);
-extern char str_Expected_modifier_after_button[];
-extern char str_Illegal_modifier_on_button_pct_s[];
-extern char str_Recursive_identifier_definition[];
-extern char str_Illegal_modifier_on_reference_pct_s[];
-extern char str_Unexpected_identifier_pct_s[];
-extern char str_Expected_in_expression[];
-extern char str_Expected_term_in_expression[];
-
-struct sTermNode_3BD8 {
-    int type;
-    union {
-        float value;
-        int index;
-        void* a;
-    };
-    int b;
-};
-
-
-/**
- * Parses a term: a button (with an optional ".modifier"), a config value, an identifier, a number, a unary
- * operator, a parenthesised expression or a function call.
- *
- * References to constant identifiers are inlined as constants; a reference to the identifier being defined is
- * an
- * error. Unary minus and "!" on constants are folded.
- *
- * @return the term's tree, or 0 after an error
- */
-void* cInputMapParser::parseTerm()
+// A button[.modifier], a config value, a statement's name[.modifier], a number, a sign, (expression) or a function.
+tParseNode* cInputMapParser::parseTerm()
 {
-    sTermNode_3BD8* node;
-    sTermNode_3BD8* operand;
-    char* name;
-    int input;
-    int mod;
-    int cfg;
-    tIdentifier* identifier;
-    int type;
-
-again:
+    tParseNode* ex;
     switch (CurrentToken) {
-    case kTokenIdent:
-        name = TokenText;
-        input = lookupButtonName(name);
-        if (input >= 0) {
-            mod = kButtonModifier_Default;
+    case kTokenIdent: {
+        int button = lookupButtonName(TokenText);
+        if (button >= 0) {
+            eButtonModifiers modifier = kButtonModifier_Default;
             readToken();
             if (CurrentToken == kTokenPeriod) {
                 readToken();
@@ -1300,109 +1012,114 @@ again:
                     error(str_Expected_modifier_after_button);
                     return 0;
                 }
-                mod = lookupModifierName(name);
-                if (mod == kButtonModifier_Num) {
-                    error(str_Illegal_modifier_on_button_pct_s, name);
+                modifier = lookupModifierName(TokenText);
+                if (modifier == kButtonModifier_Num) {
+                    error(str_Illegal_modifier_on_button_pct_s, TokenText);
                     return 0;
                 }
                 readToken();
             }
-            node = (sTermNode_3BD8*)newParseNode();
-            node->type = kNodeButton;
-            node->index = input;
-            node->b = mod;
-            return node;
+            ex = newParseNode();
+            ex->Type = kNodeButton;
+            ex->Index = button;
+            ex->Modifier = modifier;
+            return ex;
         }
-        cfg = lookupConfigName(name);
-        if (cfg >= 0) {
+        int config = lookupConfigName(TokenText);
+        if (config >= 0) {
             readToken();
-            node = (sTermNode_3BD8*)newParseNode();
-            node->type = kNodeConfig;
-            node->index = cfg;
-            return node;
+            ex = newParseNode();
+            ex->Type = kNodeConfig;
+            ex->Index = config;
+            return ex;
         }
-        identifier = lookupIdentifierName(name);
-        if (identifier != 0) {
-            int mod2;
+        tIdentifier* ident = lookupIdentifierName(TokenText);
+        if (ident != 0) {
             readToken();
-            if ((tIdentifier*)identifier == CurrentIdentifier) {
+            if (ident == CurrentIdentifier) {
                 error(str_Recursive_identifier_definition);
                 return 0;
             }
-            mod2 = kButtonModifier_Default;
+            eButtonModifiers modifier = kButtonModifier_Default;
             if (CurrentToken == kTokenPeriod) {
                 readToken();
                 if (CurrentToken != kTokenIdent) {
                     error(str_Expected_modifier_after_button);
                     return 0;
                 }
-                mod2 = lookupModifierName(name);
-                if (mod2 == kButtonModifier_Num) {
-                    error(str_Illegal_modifier_on_reference_pct_s, name);
+                modifier = lookupModifierName(TokenText);
+                if (modifier == kButtonModifier_Num) {
+                    error(str_Illegal_modifier_on_reference_pct_s, TokenText);
                     return 0;
                 }
                 readToken();
             }
-            type = ((sTermNode_3BD8*)identifier->Expression)->type;
-            if (type == kNodeConstant) {
-                node = (sTermNode_3BD8*)newParseNode();
-                node->type = type;
-                node->value = ((sTermNode_3BD8*)identifier->Expression)->value;
-                return node;
+            if (ident->Expression->Type == kNodeConstant) {
+                ex = newParseNode();
+                ex->Type = kNodeConstant;
+                ex->Value = ident->Expression->Value;
+                return ex;
             }
-            node = (sTermNode_3BD8*)newParseNode();
-            node->type = kNodeReference;
-            node->a = identifier;
-            node->b = mod2;
-            return node;
+            ex = newParseNode();
+            ex->Type = kNodeReference;
+            ex->Identifier = ident;
+            ex->Modifier = modifier;
+            return ex;
         }
-        error(str_Unexpected_identifier_pct_s, name);
+        error(str_Unexpected_identifier_pct_s, TokenText);
         return 0;
-    case kTokenConstant:
-        node = (sTermNode_3BD8*)newParseNode();
-        node->type = kNodeConstant;
-        node->value = TokenValue;
+    }
+    case kTokenConstant: {
+        ex = newParseNode();
+        ex->Type = kNodeConstant;
+        ex->Value = TokenValue;
         readToken();
-        return node;
+        return ex;
+    }
     case kTokenPlus:
         readToken();
-        goto again;
-    case kTokenMinus:
+        return parseTerm();
+    case kTokenMinus: {
         readToken();
-        operand = (sTermNode_3BD8*)parseTerm();
-        if (operand == 0)
+        tParseNode* op = parseTerm();
+        if (op == 0) {
             return 0;
-        if (operand->type == kNodeConstant) {
-            operand->value = -operand->value;
-            return operand;
         }
-        node = (sTermNode_3BD8*)newParseNode();
-        node->type = kNodeNeg;
-        node->a = operand;
-        return node;
-    case kTokenNot:
+        if (op->Type == kNodeConstant) {
+            op->Value = -op->Value;
+            return op;
+        }
+        ex = newParseNode();
+        ex->Type = kNodeNeg;
+        ex->Operand1 = op;
+        return ex;
+    }
+    case kTokenNot: {
         readToken();
-        operand = (sTermNode_3BD8*)parseTerm();
-        if (operand == 0)
+        tParseNode* op = parseTerm();
+        if (op == 0) {
             return 0;
-        if (operand->type == kNodeConstant) {
-            operand->value = operand->value == 0.0f ? 1.0f : 0.0f;
-            return operand;
         }
-        node = (sTermNode_3BD8*)newParseNode();
-        node->type = kNodeNot;
-        node->a = operand;
-        return node;
-    case kTokenOpenBracket:
+        if (op->Type == kNodeConstant) {
+            op->Value = op->Value == 0.0f ? 1.0f : 0.0f;
+            return op;
+        }
+        ex = newParseNode();
+        ex->Type = kNodeNot;
+        ex->Operand1 = op;
+        return ex;
+    }
+    case kTokenOpenBracket: {
         readToken();
-        node = (sTermNode_3BD8*)parseExpression();
+        ex = parseExpression();
         if (CurrentToken != kTokenCloseBracket) {
             error(str_Expected_in_expression);
-            freeParseNode((tParseNode*)node);
+            freeParseNode(ex);
             return 0;
         }
         readToken();
-        return node;
+        return ex;
+    }
     case kTokenMax:
         readToken();
         return parseBinaryFunc(kNodeMax);
@@ -1451,420 +1168,320 @@ again:
     }
 }
 #endif
-
-//100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("input/inputparse", parseBinaryFunc__15cInputMapParser9eNodeType);
-#ifdef SKIP_ASM
-extern char str_Expected_in_expression_b[];
-extern char str_Expected_in_expression_c[];
-
-static inline float pow_4138(float x, float y)
+// x to the power y; a negative x gives no number.
+static inline float PowF(float x, float y)
 {
     return expf(logf(x) * y);
 }
 
-static inline float atan2_4138(float y, float x)
-{
-    if (x == 0.0f) {
-        if (y == 0.0f) {
-            return y;
-        }
-        if (y >= 0.0f) {
-            return 1.5707964f;
-        }
-        return -1.5707964f;
-    }
-    float a = func_0031C228(y / x);
-    if (x < 0.0f) {
-        if (y > 0.0f) {
-            a += 3.1415927f;
-        } else {
-            a -= 3.1415927f;
-        }
-    }
-    return a;
-}
-
-/**
- * Parses the "(a, b)" arguments of max, min, pow or atan2, folding the call when both are constants.
- *
- * When the second argument fails to parse, the first argument's tree is not freed.
- *
- * @param op  the node type to build (On Tour eNodeType type)
- * @return the call's tree, or 0 after an error
- */
-void* cInputMapParser::parseBinaryFunc(int op)
+//100%
+INCLUDE_ASM("input/inputparse", parseBinaryFunc__15cInputMapParser9eNodeType);
+#ifdef SKIP_ASM
+// The "(a, b)" of max, min, pow and atan2.
+tParseNode* cInputMapParser::parseBinaryFunc(eNodeType type)
 {
     if (CurrentToken != kTokenOpenBracket) {
         error(str_Expected_in_expression_b);
         return 0;
     }
     readToken();
-    tParseNode* firstArg = (tParseNode*)parseExpression();
-    if (firstArg == 0) {
+    tParseNode* op0 = parseExpression();
+    if (op0 == 0) {
         return 0;
     }
     if (CurrentToken != kTokenComma) {
         error(str_Expected_in_expression_c);
-        freeParseNode(firstArg);
+        freeParseNode(op0);
         return 0;
     }
     readToken();
-    tParseNode* secondArg = (tParseNode*)parseExpression();
-    if (secondArg == 0) {
-        return 0;
+    tParseNode* op1 = parseExpression();
+    if (op1 == 0) {
+        return 0; // op0 is not given back
     }
     if (CurrentToken != kTokenCloseBracket) {
         error(str_Expected_in_expression);
-        freeParseNode(firstArg);
-        freeParseNode(secondArg);
+        freeParseNode(op0);
+        freeParseNode(op1);
         return 0;
     }
     readToken();
-    if (firstArg->Type == kNodeConstant && secondArg->Type == kNodeConstant) {
-        switch (op) {
+    if (op0->Type == kNodeConstant && op1->Type == kNodeConstant) {
+        switch (type) {
         case kNodeMin:
-            firstArg->Value = MinOf(secondArg->Value, firstArg->Value);
+            op0->Value = MinOf(op1->Value, op0->Value);
             break;
         case kNodeMax:
-            firstArg->Value = MaxOf(secondArg->Value, firstArg->Value);
+            op0->Value = MaxOf(op1->Value, op0->Value);
             break;
         case kNodePow:
-            firstArg->Value = pow_4138(firstArg->Value, secondArg->Value);
+            op0->Value = PowF(op0->Value, op1->Value);
             break;
         case kNodeAtan2:
-            firstArg->Value = atan2_4138(firstArg->Value, secondArg->Value);
+            op0->Value = ATan2F(op0->Value, op1->Value);
             break;
         }
-        freeParseNode(secondArg);
-        return firstArg;
+        freeParseNode(op1);
+        return op0;
     }
-    tParseNode* n = (tParseNode*)newParseNode();
-    n->Type = op;
-    n->Operand1 = firstArg;
-    n->Operand2 = secondArg;
-    return n;
+    tParseNode* ex = newParseNode();
+    ex->Type = type;
+    ex->Operand1 = op0;
+    ex->Operand2 = op1;
+    return ex;
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("input/inputparse", parseUnaryFunc__15cInputMapParser9eNodeType);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-
-static inline float floor_43A0(float x)
-{
-    float t = TruncF(x);
-    if (x < t) {
-        t -= 1.0f;
-    }
-    return t;
-}
-
-static inline float ceil_43A0(float x)
-{
-    float t = TruncF(x);
-    if (t < x) {
-        t += 1.0f;
-    }
-    return t;
-}
-
-/**
- * Parses the "(x)" argument of a one-argument function (atan to sqrt, minradian), folding a constant
- * argument.
- *
- * "minradian" wraps an angle into [-pi, pi).
- *
- * @param op  the node type to build (On Tour eNodeType type)
- * @return the call's tree, or 0 after an error
- */
-// Parses "(expr)" after a unary function name; constant arguments are folded immediately.
-void* cInputMapParser::parseUnaryFunc(int op)
+// The "(a)" of the other functions.
+tParseNode* cInputMapParser::parseUnaryFunc(eNodeType type)
 {
     if (CurrentToken != kTokenOpenBracket) {
         error(str_Expected_in_expression_b);
         return 0;
     }
     readToken();
-    tParseNode* operand = (tParseNode*)parseExpression();
-    if (operand == 0) {
+    tParseNode* op = parseExpression();
+    if (op == 0) {
         return 0;
     }
     if (CurrentToken != kTokenCloseBracket) {
         error(str_Expected_in_expression);
-        freeParseNode(operand);
+        freeParseNode(op);
         return 0;
     }
     readToken();
-    if (operand->Type == kNodeConstant) {
-        switch (op) {
+    if (op->Type == kNodeConstant) {
+        switch (type) {
         case kNodeAtan:
-            operand->Value = func_0031C228(operand->Value);
+            op->Value = ATanF(op->Value);
             break;
         case kNodeSin:
-            operand->Value = fSin(operand->Value);
+            op->Value = fSin(op->Value);
             break;
         case kNodeCos:
-            operand->Value = fCos(operand->Value);
+            op->Value = fCos(op->Value);
             break;
         case kNodeExp:
-            operand->Value = expf(operand->Value);
+            op->Value = expf(op->Value);
             break;
         case kNodeLog:
-            operand->Value = logf(operand->Value);
+            op->Value = logf(op->Value);
             break;
         case kNodeFloor:
-            operand->Value = floor_43A0(operand->Value);
+            op->Value = FloorF(op->Value);
             break;
         case kNodeCeil:
-            operand->Value = ceil_43A0(operand->Value);
+            op->Value = CeilF(op->Value);
             break;
         case kNodeAbs:
-            operand->Value = AbsF(operand->Value);
+            op->Value = AbsF(op->Value);
             break;
         case kNodeSqrt:
-            operand->Value = SqrtF(operand->Value);
+            op->Value = SqrtF(op->Value);
             break;
-        case kNodeMinRadian: {
-            float x = operand->Value;
-            operand->Value = x - floor_43A0(x * (1.0f / 6.2831855f) + 0.5f) * 6.2831855f;
+        case kNodeMinRadian:
+            op->Value = minradian(op->Value);
             break;
         }
-        }
-        return operand;
+        return op;
     }
-    tParseNode* n = (tParseNode*)newParseNode();
-    n->Type = op;
-    n->Operand1 = operand;
-    return n;
+    tParseNode* ex = newParseNode();
+    ex->Type = type;
+    ex->Operand1 = op;
+    return ex;
 }
 #endif
 
 //100%
 INCLUDE_ASM("input/inputparse", compileStatement__15cInputMapParserPCcP12tInputOpCodei16eButtonModifiers);
 #ifdef SKIP_ASM
-extern "C" int compileParseNode__15cInputMapParserP10tParseNodeRiP12tInputOpCodei16eButtonModifiers(
-    cInputMapParser* self, tParseNode* node, int* src, void* code, int cap, int a5);
-extern char str_unknown_identifier_pct_s[];
-extern char str_opcode_buffer_overflow[];
-
-/**
- * Compiles a named statement of the map into op-codes, ending them with a space (0x20) terminator.
- *
- * @param name  the statement's identifier (On Tour id)
- * @param out  the op-code buffer (On Tour codes)
- * @param max  room left in the buffer, in op-codes (On Tour clen)
- * @param defaultModifier  button modifier for buttons and references without one
- * @return the number of op-codes written including the terminator, or -1 on an unknown name or a full buffer
- */
-// Compiles one named statement into out (space-terminated); returns the new length or -1.
-int cInputMapParser::compileStatement(const char* name, int* out, int max, int defaultModifier)
+// Turns a statement into the program cInputExec runs; its result ends up in register 0. Returns the program's length,
+// -1 when there is no such statement or no room.
+int cInputMapParser::compileStatement(const char* id, tInputOpCode* codes, int clen, eButtonModifiers defaultModifier)
 {
-    tIdentifier* ident = lookupIdentifierName(name);
+    tIdentifier* ident = lookupIdentifierName(id);
     if (ident == 0) {
-        error(str_unknown_identifier_pct_s, name);
+        error(str_unknown_identifier_pct_s, id);
         return -1;
     }
-    int sep = ' ';
-    int state = 0;
-    int n = this->compileParseNode((tParseNode*)((void*)ident->Expression), &state, out, max,
-            defaultModifier);
-    max -= n;
-    out += n;
-    if (max <= 0) {
+    int reg = 0;
+    int len = compileParseNode(ident->Expression, reg, codes, clen, defaultModifier);
+    clen -= len;
+    codes += len;
+    if (clen <= 0) {
         error(str_opcode_buffer_overflow);
         return -1;
     }
-    *out = sep;
-    return n + 1;
+    codes->Base.opcode = kInputOpCodeEnd;
+    codes->Base.pad = 0;
+    return len + 1;
 }
 #endif
 
 //100%
 INCLUDE_ASM("input/inputparse", compileParseNode__15cInputMapParserP10tParseNodeRiP12tInputOpCodei16eButtonModifiers);
 #ifdef SKIP_ASM
-extern char str_failed_to_allocate_temporary_register[];
-extern char str_branch_offset_overflow[];
-
-/**
- * Compiles an expression tree into op-codes whose result lands in a register, allocating one when needed.
- *
- * Constants load a value (two words); buttons and configs are read straight from their register when no
- * target
- * is given; references compile their identifier's expression; selections compile to a conditional jump, the
- * then
- * branch, a jump and the else branch; operators go to compileBinaryNode() or compileUnaryNode().
- *
- * @param node  the tree
- * @param dst  the result register in and out; -1 lets the node pick one (On Tour int& reg)
- * @param vcode  where to write the op-codes (On Tour const tInputOpCode* codes)
- * @param cap  room left in op-codes (On Tour clen)
- * @param defaultModifier  button modifier for buttons and references without one
- * @return the number of op-codes written, or -1 on error
- */
-int cInputMapParser::compileParseNode(tParseNode* node, int* dst, void* vcode, int cap, int defaultModifier)
+// Writes the code that leaves a node's value in reg, and returns its length (-1: a mistake). With reg negative the node
+// says where its value is: a button or a config value has a register already, for the rest a free one is taken.
+int cInputMapParser::compileParseNode(tParseNode* node, int& reg, tInputOpCode* codes, int clen,
+                                      eButtonModifiers defaultModifier)
 {
-    tInputOpCode* code = (tInputOpCode*)vcode;
     switch (node->Type) {
-    case cInputMapParser::kNodeConstant:
-        if (*dst < 0) {
-            if (NumFreeRegisters > 0) {
-                *dst = FreeRegisters[--NumFreeRegisters];
-            }
-            if (*dst < 0) {
-                error(str_failed_to_allocate_temporary_register);
-                return -1;
-            }
+    case kNodeConstant:
+        getOutputRegister(reg);
+        if (reg < 0) {
+            error(str_failed_to_allocate_temporary_register);
+            return -1;
         }
-        if (cap < 2) {
+        if (clen < 2) {
             error(str_opcode_buffer_overflow);
             return -1;
         }
-        code->Binary.opcode = kInputOpCodeLoad;
-        code->Binary.dest = *dst;
-        code->Binary.operand1 = 0;
-        code->Binary.operand2 = 0;
-        code[1].Float.value = node->Value;
+        codes->Binary.opcode = kInputOpCodeLoad;
+        codes->Binary.dest = reg;
+        codes->Binary.operand1 = 0;
+        codes->Binary.operand2 = 0;
+        codes[1].Float.value = node->Value;
         return 2;
-    case cInputMapParser::kNodeReference:
-        return compileParseNode(node->Identifier->Expression, dst, code, cap,
-                                                node->Modifier != kButtonModifier_Default ? node->Modifier
-                                                                                          : defaultModifier);
-    case cInputMapParser::kNodeButton: {
-        int idx = buttonToRegister(node->Index,
-                                         node->Modifier == kButtonModifier_Default ? defaultModifier : node->Modifier);
-        if (*dst == cInputMapParser::kNoRegister) {
-            *dst = idx;
+    case kNodeReference:
+        return compileParseNode(node->Identifier->Expression, reg, codes, clen,
+                                node->Modifier != kButtonModifier_Default ? node->Modifier : defaultModifier);
+    case kNodeButton: {
+        int buttonreg = buttonToRegister(node->Index, node->Modifier == kButtonModifier_Default ? defaultModifier
+                                                                                                : node->Modifier);
+        if (reg == kNoRegister) {
+            reg = buttonreg;
             return 0;
         }
-        if (cap <= 0) {
+        if (clen <= 0) {
             error(str_opcode_buffer_overflow);
             return -1;
         }
-        code->Binary.opcode = kInputOpCodeMove;
-        code->Binary.dest = *dst;
-        code->Binary.operand1 = idx;
-        code->Binary.operand2 = 0;
+        codes->Binary.opcode = kInputOpCodeMove;
+        codes->Binary.dest = reg;
+        codes->Binary.operand1 = buttonreg;
+        codes->Binary.operand2 = 0;
         return 1;
     }
-    case cInputMapParser::kNodeConfig:
-        if (*dst == cInputMapParser::kNoRegister) {
-            *dst = configToRegister(node->Index);
+    case kNodeConfig:
+        if (reg == kNoRegister) {
+            reg = configToRegister(node->Index);
             return 0;
         }
-        if (cap <= 0) {
+        if (clen <= 0) {
             error(str_opcode_buffer_overflow);
             return -1;
         }
-        code->Binary.opcode = kInputOpCodeMove;
-        code->Binary.dest = *dst;
-        code->Binary.operand1 = configToRegister(node->Index);
-        code->Binary.operand2 = 0;
+        codes->Binary.opcode = kInputOpCodeMove;
+        codes->Binary.dest = reg;
+        codes->Binary.operand1 = configToRegister(node->Index);
+        codes->Binary.operand2 = 0;
         return 1;
-    case cInputMapParser::kNodeSelection: {
-        int cond = cInputMapParser::kNoRegister;
-        int condLen = compileParseNode(node->Operand1, &cond, code, cap, defaultModifier);
-        if (condLen < 0) {
+    case kNodeSelection: {
+        // condition; BranchFalse to B; A; Branch to the end; B
+        int treg = kNoRegister;
+        int len0 = compileParseNode(node->Operand1, treg, codes, clen, defaultModifier);
+        if (len0 < 0) {
             return -1;
         }
-        code += condLen;
-        cap -= condLen;
-        if (cap <= 0) {
+        codes += len0;
+        clen -= len0;
+        if (clen <= 0) {
             error(str_opcode_buffer_overflow);
             return -1;
         }
-        unsigned int reg = cond;
-        code->Branch.opcode = kInputOpCodeBranchFalse;
-        code->Branch.operand = reg;
-        if (reg < 0x40) {
-            FreeRegisters[NumFreeRegisters++] = reg;
-        }
-        cap--;
-        int thenLen = compileParseNode(node->Operand2, dst, code + 1, cap, defaultModifier);
-        if (thenLen < 0) {
+        codes->Branch.opcode = kInputOpCodeBranchFalse;
+        codes->Branch.operand = treg;
+        freeOutputRegister(treg);
+        clen--;
+        int len1 = compileParseNode(node->Operand2, reg, codes + 1, clen, defaultModifier);
+        if (len1 < 0) {
             return -1;
         }
-        if (thenLen + 1 > 0xFFFF) {
+        if (len1 + 1 > kMaxBranchOffset) {
             error(str_branch_offset_overflow);
             return -1;
         }
-        code->Branch.offset = thenLen + 1;
-        code += thenLen + 1;
-        cap -= thenLen;
-        if (cap <= 0) {
+        codes->Branch.offset = len1 + 1;
+        codes += len1 + 1;
+        clen -= len1;
+        if (clen <= 0) {
             error(str_opcode_buffer_overflow);
             return -1;
         }
-        code->Branch.opcode = kInputOpCodeBranch;
-        code->Branch.operand = 0;
-        int elseLen = compileParseNode(node->Operand3, dst, code + 1, cap - 1, defaultModifier);
-        if (elseLen < 0) {
+        codes->Branch.opcode = kInputOpCodeBranch;
+        codes->Branch.operand = 0;
+        int len2 = compileParseNode(node->Operand3, reg, codes + 1, clen - 1, defaultModifier);
+        if (len2 < 0) {
             return -1;
         }
-        if (elseLen > 0xFFFF) {
+        if (len2 > kMaxBranchOffset) {
             error(str_branch_offset_overflow);
             return -1;
         }
-        code->Branch.offset = elseLen;
-        return condLen + thenLen + elseLen + 2;
+        codes->Branch.offset = len2;
+        return len0 + len1 + len2 + 2;
     }
-    case cInputMapParser::kNodeOr:
-        return compileBinaryNode(node, dst, code, cap, kInputOpCodeOr, defaultModifier);
-    case cInputMapParser::kNodeAnd:
-        return compileBinaryNode(node, dst, code, cap, kInputOpCodeAnd, defaultModifier);
-    case cInputMapParser::kNodeGR:
-        return compileBinaryNode(node, dst, code, cap, kInputOpCodeGR, defaultModifier);
-    case cInputMapParser::kNodeGE:
-        return compileBinaryNode(node, dst, code, cap, kInputOpCodeGE, defaultModifier);
-    case cInputMapParser::kNodeLS:
-        return compileBinaryNode(node, dst, code, cap, kInputOpCodeLS, defaultModifier);
-    case cInputMapParser::kNodeLE:
-        return compileBinaryNode(node, dst, code, cap, kInputOpCodeLE, defaultModifier);
-    case cInputMapParser::kNodeEQ:
-        return compileBinaryNode(node, dst, code, cap, kInputOpCodeEQ, defaultModifier);
-    case cInputMapParser::kNodeNE:
-        return compileBinaryNode(node, dst, code, cap, kInputOpCodeNE, defaultModifier);
-    case cInputMapParser::kNodeAdd:
-        return compileBinaryNode(node, dst, code, cap, kInputOpCodeAdd, defaultModifier);
-    case cInputMapParser::kNodeSub:
-        return compileBinaryNode(node, dst, code, cap, kInputOpCodeSub, defaultModifier);
-    case cInputMapParser::kNodeMul:
-        return compileBinaryNode(node, dst, code, cap, kInputOpCodeMul, defaultModifier);
-    case cInputMapParser::kNodeDiv:
-        return compileBinaryNode(node, dst, code, cap, kInputOpCodeDiv, defaultModifier);
-    case cInputMapParser::kNodeMax:
-        return compileBinaryNode(node, dst, code, cap, kInputOpCodeMax, defaultModifier);
-    case cInputMapParser::kNodeMin:
-        return compileBinaryNode(node, dst, code, cap, kInputOpCodeMin, defaultModifier);
-    case cInputMapParser::kNodePow:
-        return compileBinaryNode(node, dst, code, cap, kInputOpCodePow, defaultModifier);
-    case cInputMapParser::kNodeAtan2:
-        return compileBinaryNode(node, dst, code, cap, kInputOpCodeAtan2, defaultModifier);
-    case cInputMapParser::kNodeAtan:
-        return compileUnaryNode(node, dst, code, cap, kInputOpCodeAtan, defaultModifier);
-    case cInputMapParser::kNodeSin:
-        return compileUnaryNode(node, dst, code, cap, kInputOpCodeSin, defaultModifier);
-    case cInputMapParser::kNodeCos:
-        return compileUnaryNode(node, dst, code, cap, kInputOpCodeCos, defaultModifier);
-    case cInputMapParser::kNodeExp:
-        return compileUnaryNode(node, dst, code, cap, kInputOpCodeExp, defaultModifier);
-    case cInputMapParser::kNodeLog:
-        return compileUnaryNode(node, dst, code, cap, kInputOpCodeLog, defaultModifier);
-    case cInputMapParser::kNodeFloor:
-        return compileUnaryNode(node, dst, code, cap, kInputOpCodeFloor, defaultModifier);
-    case cInputMapParser::kNodeCeil:
-        return compileUnaryNode(node, dst, code, cap, kInputOpCodeCeil, defaultModifier);
-    case cInputMapParser::kNodeAbs:
-        return compileUnaryNode(node, dst, code, cap, kInputOpCodeAbs, defaultModifier);
-    case cInputMapParser::kNodeSqrt:
-        return compileUnaryNode(node, dst, code, cap, kInputOpCodeSqrt, defaultModifier);
-    case cInputMapParser::kNodeMinRadian:
-        return compileUnaryNode(node, dst, code, cap, kInputOpCodeMinRadian, defaultModifier);
-    case cInputMapParser::kNodeNeg:
-        return compileUnaryNode(node, dst, code, cap, kInputOpCodeNeg, defaultModifier);
-    case cInputMapParser::kNodeNot:
-        return compileUnaryNode(node, dst, code, cap, kInputOpCodeNot, defaultModifier);
+    case kNodeOr:
+        return compileBinaryNode(node, reg, codes, clen, kInputOpCodeOr, defaultModifier);
+    case kNodeAnd:
+        return compileBinaryNode(node, reg, codes, clen, kInputOpCodeAnd, defaultModifier);
+    case kNodeGR:
+        return compileBinaryNode(node, reg, codes, clen, kInputOpCodeGR, defaultModifier);
+    case kNodeGE:
+        return compileBinaryNode(node, reg, codes, clen, kInputOpCodeGE, defaultModifier);
+    case kNodeLS:
+        return compileBinaryNode(node, reg, codes, clen, kInputOpCodeLS, defaultModifier);
+    case kNodeLE:
+        return compileBinaryNode(node, reg, codes, clen, kInputOpCodeLE, defaultModifier);
+    case kNodeEQ:
+        return compileBinaryNode(node, reg, codes, clen, kInputOpCodeEQ, defaultModifier);
+    case kNodeNE:
+        return compileBinaryNode(node, reg, codes, clen, kInputOpCodeNE, defaultModifier);
+    case kNodeAdd:
+        return compileBinaryNode(node, reg, codes, clen, kInputOpCodeAdd, defaultModifier);
+    case kNodeSub:
+        return compileBinaryNode(node, reg, codes, clen, kInputOpCodeSub, defaultModifier);
+    case kNodeMul:
+        return compileBinaryNode(node, reg, codes, clen, kInputOpCodeMul, defaultModifier);
+    case kNodeDiv:
+        return compileBinaryNode(node, reg, codes, clen, kInputOpCodeDiv, defaultModifier);
+    case kNodeMax:
+        return compileBinaryNode(node, reg, codes, clen, kInputOpCodeMax, defaultModifier);
+    case kNodeMin:
+        return compileBinaryNode(node, reg, codes, clen, kInputOpCodeMin, defaultModifier);
+    case kNodePow:
+        return compileBinaryNode(node, reg, codes, clen, kInputOpCodePow, defaultModifier);
+    case kNodeAtan2:
+        return compileBinaryNode(node, reg, codes, clen, kInputOpCodeAtan2, defaultModifier);
+    case kNodeAtan:
+        return compileUnaryNode(node, reg, codes, clen, kInputOpCodeAtan, defaultModifier);
+    case kNodeSin:
+        return compileUnaryNode(node, reg, codes, clen, kInputOpCodeSin, defaultModifier);
+    case kNodeCos:
+        return compileUnaryNode(node, reg, codes, clen, kInputOpCodeCos, defaultModifier);
+    case kNodeExp:
+        return compileUnaryNode(node, reg, codes, clen, kInputOpCodeExp, defaultModifier);
+    case kNodeLog:
+        return compileUnaryNode(node, reg, codes, clen, kInputOpCodeLog, defaultModifier);
+    case kNodeFloor:
+        return compileUnaryNode(node, reg, codes, clen, kInputOpCodeFloor, defaultModifier);
+    case kNodeCeil:
+        return compileUnaryNode(node, reg, codes, clen, kInputOpCodeCeil, defaultModifier);
+    case kNodeAbs:
+        return compileUnaryNode(node, reg, codes, clen, kInputOpCodeAbs, defaultModifier);
+    case kNodeSqrt:
+        return compileUnaryNode(node, reg, codes, clen, kInputOpCodeSqrt, defaultModifier);
+    case kNodeMinRadian:
+        return compileUnaryNode(node, reg, codes, clen, kInputOpCodeMinRadian, defaultModifier);
+    case kNodeNeg:
+        return compileUnaryNode(node, reg, codes, clen, kInputOpCodeNeg, defaultModifier);
+    case kNodeNot:
+        return compileUnaryNode(node, reg, codes, clen, kInputOpCodeNot, defaultModifier);
     }
     return -1;
 }
@@ -1873,152 +1490,97 @@ int cInputMapParser::compileParseNode(tParseNode* node, int* dst, void* vcode, i
 //100%
 INCLUDE_ASM("input/inputparse", compileBinaryNode__15cInputMapParserP10tParseNodeRiP12tInputOpCodei13eInputOpCodes16eButtonModifiers);
 #ifdef SKIP_ASM
-/**
- * Compiles both operands of a binary operator, frees their temporary registers and emits the operation.
- *
- * @param node  the operator's tree node
- * @param dst  the result register in and out; a negative value allocates one (On Tour int& reg)
- * @param code  where to write the op-codes
- * @param cap  room left in op-codes (On Tour clen)
- * @param op  the op-code to emit (On Tour eInputOpCodes opcode)
- * @param defaultModifier  button modifier passed down to the operands
- * @return the number of op-codes written, or -1 on error
- */
-int cInputMapParser::compileBinaryNode(tParseNode* node, int* dst, tInputOpCode* code, int cap, int op,
-                                       int defaultModifier)
+int cInputMapParser::compileBinaryNode(tParseNode* node, int& reg, tInputOpCode* codes, int clen, eInputOpCodes opcode,
+                                       eButtonModifiers defaultModifier)
 {
-    int src = -1;
-    int srcLen = compileParseNode(node->Operand1, &src, code, cap, defaultModifier);
-    if (srcLen < 0) {
+    int reg0 = kNoRegister;
+    int len0 = compileParseNode(node->Operand1, reg0, codes, clen, defaultModifier);
+    if (len0 < 0) {
         return -1;
     }
-    code += srcLen;
-    cap -= srcLen;
-    int argReg = -1;
-    int argLen = compileParseNode(node->Operand2, &argReg, code, cap, defaultModifier);
-    if (argLen < 0) {
+    codes += len0;
+    clen -= len0;
+    int reg1 = kNoRegister;
+    int len1 = compileParseNode(node->Operand2, reg1, codes, clen, defaultModifier);
+    if (len1 < 0) {
         return -1;
     }
-    code += argLen;
-    cap -= argLen;
-    if ((unsigned int)argReg < 0x40) {
-        FreeRegisters[NumFreeRegisters++] = argReg;
+    codes += len1;
+    clen -= len1;
+    freeOutputRegister(reg1);
+    freeOutputRegister(reg0);
+    getOutputRegister(reg);
+    if (reg < 0) {
+        error(str_failed_to_allocate_temporary_register);
+        return -1;
     }
-    if ((unsigned int)src < 0x40) {
-        FreeRegisters[NumFreeRegisters++] = src;
-    }
-    if (*dst < 0) {
-        if (NumFreeRegisters > 0) {
-            *dst = FreeRegisters[--NumFreeRegisters];
-        }
-        if (*dst < 0) {
-            error(str_failed_to_allocate_temporary_register);
-            return -1;
-        }
-    }
-    if (cap <= 0) {
+    if (clen <= 0) {
         error(str_opcode_buffer_overflow);
         return -1;
     }
-    code->Binary.opcode = op;
-    code->Binary.dest = *dst;
-    code->Binary.operand1 = src;
-    code->Binary.operand2 = argReg;
-    return srcLen + argLen + 1;
+    codes->Binary.opcode = opcode;
+    codes->Binary.dest = reg;
+    codes->Binary.operand1 = reg0;
+    codes->Binary.operand2 = reg1;
+    return len0 + len1 + 1;
 }
 #endif
 
 //100%
 INCLUDE_ASM("input/inputparse", compileUnaryNode__15cInputMapParserP10tParseNodeRiP12tInputOpCodei13eInputOpCodes16eButtonModifiers);
 #ifdef SKIP_ASM
-/**
- * Compiles the operand of a unary operator, frees its temporary register and emits the operation.
- *
- * @param node  the operator's tree node
- * @param dst  the result register in and out; a negative value allocates one (On Tour int& reg)
- * @param code  where to write the op-codes
- * @param cap  room left in op-codes (On Tour clen)
- * @param op  the op-code to emit (On Tour eInputOpCodes opcode)
- * @param defaultModifier  button modifier passed down to the operand
- * @return the number of op-codes written, or -1 on error
- */
-int cInputMapParser::compileUnaryNode(tParseNode* node, int* dst, tInputOpCode* code, int cap, int op,
-                                      int defaultModifier)
+int cInputMapParser::compileUnaryNode(tParseNode* node, int& reg, tInputOpCode* codes, int clen, eInputOpCodes opcode,
+                                      eButtonModifiers defaultModifier)
 {
-    tParseNode* operand = node->Operand1;
-    int src = -1;
-    int n = compileParseNode(operand, &src, code, cap, defaultModifier);
-    if (n < 0) {
+    int reg0 = kNoRegister;
+    int len0 = compileParseNode(node->Operand1, reg0, codes, clen, defaultModifier);
+    if (len0 < 0) {
         return -1;
     }
-    code += n;
-    cap -= n;
-    if ((unsigned int)src < 0x40) {
-        FreeRegisters[NumFreeRegisters++] = src;
+    codes += len0;
+    clen -= len0;
+    freeOutputRegister(reg0);
+    getOutputRegister(reg);
+    if (reg < 0) {
+        error(str_failed_to_allocate_temporary_register);
+        return -1;
     }
-    if (*dst < 0) {
-        if (NumFreeRegisters > 0) {
-            *dst = FreeRegisters[--NumFreeRegisters];
-        }
-        if (*dst < 0) {
-            error(str_failed_to_allocate_temporary_register);
-            return -1;
-        }
-    }
-    if (cap <= 0) {
+    if (clen <= 0) {
         error(str_opcode_buffer_overflow);
         return -1;
     }
-    code->Binary.opcode = op;
-    code->Binary.dest = *dst;
-    code->Binary.operand1 = src;
-    code->Binary.operand2 = 0;
-    return n + 1;
+    codes->Binary.opcode = opcode;
+    codes->Binary.dest = reg;
+    codes->Binary.operand1 = reg0;
+    codes->Binary.operand2 = 0;
+    return len0 + 1;
 }
 #endif
 
 //100%
 INCLUDE_ASM("input/inputparse", __10cInputExec);
 #ifdef SKIP_ASM
-/**
- * Constructs an input map evaluator: sets its default button modifier to 0.
- *
- * cInputMap::getValue, cInputMap::getState and their modifier overloads build a local evaluator before running
- * cInputExec::execute.
- */
 cInputExec::cInputExec()
 {
-    DefaultButtonModifier = 0;
+    DefaultButtonModifier = kButtonModifier_Value;
 }
 #endif
 
 //100%
 INCLUDE_ASM("input/inputparse", getRegister__10cInputExeci);
 #ifdef SKIP_ASM
-extern "C" float getButton__10cInputExeci16eButtonModifiers(void* self, int idx, int sel);
-extern "C" float getConfig__10cInputExeci(cInputExec* self, int a1);
-
-/**
- * Reads an input register: a temporary, a config value or a button.
- *
- * Registers 0..0x3F are the temporaries (+0x8), 0x40..0x5F the config values (cInputExec::getConfig) and 0x60.. buttons: id -
- * 0x60 is split into button = n / 6 and modifier = n % 6 for getButton__10cInputExeci16eButtonModifiers. Numbers from
- * 0x60 + 924 up read as 0.
- *
- * @param id  the register number
- * @return the register's value
- */
-float cInputExec::getRegister(unsigned int id)
+// A register's value: a temporary, a config value or a button's state.
+float cInputExec::getRegister(int reg)
 {
-    if (id < 0x40) {
-        return Temp[id];
+    if (reg >= 0 && reg < kNumTempRegisters) {
+        return Temp[reg];
     }
-    if (id - 0x40 < 0x20) {
-        return getConfig(id - 0x40);
+    if (reg >= kFirstConfigRegister && reg < kFirstConfigRegister + kNumConfigRegisters) {
+        return getConfig(reg - kFirstConfigRegister);
     }
-    id -= 0x60;
-    if (id < 924) {
-        return getButton((int)id / 6, (int)id % 6);
+    if (reg >= kFirstButtonRegister && reg < kFirstButtonRegister + kNumInputButtons * kButtonModifier_Num) {
+        reg -= kFirstButtonRegister;
+        return getButton(reg / kButtonModifier_Num, (eButtonModifiers)(reg % kButtonModifier_Num));
     }
     return 0.0f;
 }
@@ -2027,88 +1589,30 @@ float cInputExec::getRegister(unsigned int id)
 //100%
 INCLUDE_ASM("input/inputparse", getTempReg__10cInputExeci);
 #ifdef SKIP_ASM
-/**
- * Returns the address of one of an input map evaluator's temporary registers.
- *
- * Temporaries are the 64 floats of Temp; no range check.
- *
- * @param i  the temporary register index
- * @return the register's address
- */
-void* cInputExec::getTempReg(int i)
+float& cInputExec::getTempReg(int reg)
 {
-    return &Temp[i];
+    return Temp[reg];
 }
 #endif
 
 //100%
 INCLUDE_ASM("input/inputparse", getButton__10cInputExeci16eButtonModifiers);
 #ifdef SKIP_ASM
-static inline unsigned int GetA3252F8(cInputPad* l, int idx)
+float cInputExec::getButton(int button, eButtonModifiers modifier)
 {
-    if (idx < l->NumButtons) {
-        return ((unsigned int)((&l->Buttons[0]))[idx].IsPressed);
-    }
-    return 0;
-}
-
-static inline unsigned int GetB3252F8(cInputPad* l, int idx)
-{
-    if (idx < l->NumButtons) {
-        return ((unsigned int)((&l->Buttons[0]))[idx].IsReleased);
-    }
-    return 0;
-}
-
-static inline unsigned int GetC3252F8(cInputPad* l, int idx)
-{
-    if (idx < l->NumButtons) {
-        return ((unsigned int)((&l->Buttons[0]))[idx].IsHeld);
-    }
-    return 0;
-}
-
-static inline unsigned int GetD3252F8(cInputPad* l, int idx)
-{
-    if (idx < l->NumButtons) {
-        return ((unsigned int)((&l->Buttons[0]))[idx].IsRepeated);
-    }
-    return 0;
-}
-
-// PORT: the unit declares getButton__10cInputExeci16eButtonModifiers as (void*, int, int); the definition takes an
-// unsigned kind.
-
-/**
- * Reads one button of the pad being evaluated, as its analogue value or as one of its state flags.
- *
- * @p kind (eButtonModifiers) picks the field of button @p idx of the pad (+0x4): kButtonModifier_Value the value, Held
- * (+0xC), Pressed (+0x4), Released (+0x8) or Repeat (+0x10) the flag converted to 0.0 / 1.0. kButtonModifier_Default
- * uses the evaluator's default modifier (+0x0) instead; if that is itself the default it recurses forever. A button
- * past the pad's count, or an unknown kind, reads 0.
- *
- * @param idx  the button index
- * @param kind  the button modifier (eButtonModifiers)
- * @return the value
- */
-float cInputExec::getButton(int idx, unsigned int kind)
-{
-    switch (kind) {
+    switch (modifier) {
     case kButtonModifier_Value:
-        if (idx < Pad->NumButtons) {
-            return ((&Pad->Buttons[0]))[idx].Value;
-        }
-        break;
+        return Pad->getButtonValue(button);
     case kButtonModifier_Held:
-        return (float)GetC3252F8((Pad), idx);
+        return Pad->isButtonHeld(button);
     case kButtonModifier_Pressed:
-        return (float)GetA3252F8((Pad), idx);
+        return Pad->isButtonPressed(button);
     case kButtonModifier_Released:
-        return (float)GetB3252F8((Pad), idx);
+        return Pad->isButtonReleased(button);
     case kButtonModifier_Repeat:
-        return (float)GetD3252F8((Pad), idx);
+        return Pad->isButtonRepeated(button);
     case kButtonModifier_Default:
-        return getButton(idx, DefaultButtonModifier);
+        return getButton(button, DefaultButtonModifier);
     }
     return 0.0f;
 }
@@ -2117,239 +1621,142 @@ float cInputExec::getButton(int idx, unsigned int kind)
 //100%
 INCLUDE_ASM("input/inputparse", getConfig__10cInputExeci);
 #ifdef SKIP_ASM
-/**
- * Returns one of an input map evaluator's config values; config 0 always reads 0.
- *
- * The values are the floats of Config. cInputMap::getValue1 and cInputMap::getState1 fill configs 1..8.
- *
- * @param varIndex  the config index
- * @return the value, or 0.0 for config 0
- */
-float cInputExec::getConfig(int varIndex)
+// The pad's type (0) is always 0: nothing sets it.
+float cInputExec::getConfig(int config)
 {
-    if (varIndex == 0) {
+    if (config == kConfig_PadType) {
         return 0.0f;
     }
-    return Config[varIndex];
+    return Config[config];
 }
 #endif
 
 //100%
 INCLUDE_ASM("input/inputparse", execute__10cInputExecP9cInputPadP12tInputOpCode);
 #ifdef SKIP_ASM
-/**
- * Runs a compiled input map statement against a controller pad and returns its result.
- *
- * Stores @p list as the evaluator's Pad and steps through the op-codes from @p code until op 32 (End). The op
- * numbers are On Tour's eInputOpCodes: 0 Load (the next word is a float constant), 1 Move, 2 BranchFalse and 3 Branch
- * (relative jumps), 4 Or, 5 And, 6..11 the comparisons (>, >=, <, <=, ==, !=) giving 1.0 or 0.0, 12..15 + - x /, 16
- * Max, 17 Min, 18 Pow (computed as exp(log(x) x y), so a negative base gives NaN), 19 Atan2, 20 Atan, 21 Sin, 22 Cos,
- * 23 Exp, 24 Log, 25 Floor, 26 Ceil, 27 Abs, 28 Sqrt, 29 MinRadian (wraps an angle into [-pi, pi)), 30 Neg and 31 Not.
- * Operands are read with cInputExec::getRegister and results written through cInputExec::getTempReg. Unknown op-codes are skipped. The
- * encoder is cInputMapParser::compileParseNode.
- *
- * @param list  the controller pad to read (On Tour cInputPad*)
- * @param code  the statement's op-codes (On Tour program)
- * @return the value of register 0 when End is reached
- */
-// Runs one compiled input expression (see cInputMapParser::compileParseNode for the encoder); returns register 0.
-float cInputExec::execute(cInputPad* list, tInputOpCode* code)
+// Runs a compiled statement (cInputMapParser::compileStatement) on a pad's state and returns its result.
+float cInputExec::execute(cInputPad* pad, tInputOpCode* code)
 {
     int pc = 0;
-    int done = 0;
-    Pad = (cInputPad*)list;
+    bool done = false;
+    Pad = pad;
     do {
-        const tInputOpCode* ins = &code[pc];
-        pc++;
-        switch (ins->Base.opcode) {
-        case kInputOpCodeLoad: {
-            float* destSlot = (float*)getTempReg(ins->Load.dest);
-            *destSlot = code[pc++].Float.value;
+        const tInputOpCode* op = &code[pc++];
+        switch (op->Base.opcode) {
+        case kInputOpCodeLoad:
+            getTempReg(op->Load.dest) = code[pc++].Float.value;
             break;
-        }
-        case kInputOpCodeMove: {
-            float* destSlot = (float*)getTempReg(ins->Unary.dest);
-            *destSlot = getRegister(ins->Unary.operand);
+        case kInputOpCodeMove:
+            getTempReg(op->Unary.dest) = getRegister(op->Unary.operand);
             break;
-        }
         case kInputOpCodeBranchFalse:
-            if (getRegister(ins->Branch.operand) != 0.0f) {
-                break;
+            if (getRegister(op->Branch.operand) == 0.0f) {
+                pc += op->Branch.offset;
             }
+            break;
         case kInputOpCodeBranch:
-            pc += ins->Branch.offset;
+            pc += op->Branch.offset;
             break;
-        case kInputOpCodeOr: {
-            unsigned int boolResult = 0;
-            float* destSlot = (float*)getTempReg(ins->Binary.dest);
-            if (getRegister(ins->Binary.operand1) != 0.0f
-                || getRegister(ins->Binary.operand2) != 0.0f) {
-                boolResult = 1;
-            }
-            *destSlot = boolResult;
+        case kInputOpCodeOr:
+            getTempReg(op->Binary.dest) =
+                getRegister(op->Binary.operand1) != 0.0f || getRegister(op->Binary.operand2) != 0.0f;
             break;
-        }
-        case kInputOpCodeAnd: {
-            unsigned int boolResult = 0;
-            float* destSlot = (float*)getTempReg(ins->Binary.dest);
-            if (getRegister(ins->Binary.operand1) != 0.0f
-                && getRegister(ins->Binary.operand2) != 0.0f) {
-                boolResult = 1;
-            }
-            *destSlot = boolResult;
+        case kInputOpCodeAnd:
+            getTempReg(op->Binary.dest) =
+                getRegister(op->Binary.operand1) != 0.0f && getRegister(op->Binary.operand2) != 0.0f;
             break;
-        }
-        case kInputOpCodeGR: {
-            float* destSlot = (float*)getTempReg(ins->Binary.dest);
-            float lhs = getRegister(ins->Binary.operand1);
-            *destSlot = (lhs > getRegister(ins->Binary.operand2)) ? 1.0f : 0.0f;
+        case kInputOpCodeGR:
+            getTempReg(op->Binary.dest) =
+                getRegister(op->Binary.operand1) > getRegister(op->Binary.operand2) ? 1.0f : 0.0f;
             break;
-        }
-        case kInputOpCodeGE: {
-            float* destSlot = (float*)getTempReg(ins->Binary.dest);
-            float lhs = getRegister(ins->Binary.operand1);
-            *destSlot = (lhs >= getRegister(ins->Binary.operand2)) ? 1.0f : 0.0f;
+        case kInputOpCodeGE:
+            getTempReg(op->Binary.dest) =
+                getRegister(op->Binary.operand1) >= getRegister(op->Binary.operand2) ? 1.0f : 0.0f;
             break;
-        }
-        case kInputOpCodeLS: {
-            float* destSlot = (float*)getTempReg(ins->Binary.dest);
-            float lhs = getRegister(ins->Binary.operand1);
-            *destSlot = (lhs < getRegister(ins->Binary.operand2)) ? 1.0f : 0.0f;
+        case kInputOpCodeLS:
+            getTempReg(op->Binary.dest) =
+                getRegister(op->Binary.operand1) < getRegister(op->Binary.operand2) ? 1.0f : 0.0f;
             break;
-        }
-        case kInputOpCodeLE: {
-            float* destSlot = (float*)getTempReg(ins->Binary.dest);
-            float lhs = getRegister(ins->Binary.operand1);
-            *destSlot = (lhs <= getRegister(ins->Binary.operand2)) ? 1.0f : 0.0f;
+        case kInputOpCodeLE:
+            getTempReg(op->Binary.dest) =
+                getRegister(op->Binary.operand1) <= getRegister(op->Binary.operand2) ? 1.0f : 0.0f;
             break;
-        }
-        case kInputOpCodeEQ: {
-            float* destSlot = (float*)getTempReg(ins->Binary.dest);
-            float lhs = getRegister(ins->Binary.operand1);
-            *destSlot = (lhs == getRegister(ins->Binary.operand2)) ? 1.0f : 0.0f;
+        case kInputOpCodeEQ:
+            getTempReg(op->Binary.dest) =
+                getRegister(op->Binary.operand1) == getRegister(op->Binary.operand2) ? 1.0f : 0.0f;
             break;
-        }
-        case kInputOpCodeNE: {
-            float* destSlot = (float*)getTempReg(ins->Binary.dest);
-            float lhs = getRegister(ins->Binary.operand1);
-            *destSlot = (lhs != getRegister(ins->Binary.operand2)) ? 1.0f : 0.0f;
+        case kInputOpCodeNE:
+            getTempReg(op->Binary.dest) =
+                getRegister(op->Binary.operand1) != getRegister(op->Binary.operand2) ? 1.0f : 0.0f;
             break;
-        }
-        case kInputOpCodeAdd: {
-            float* destSlot = (float*)getTempReg(ins->Binary.dest);
-            float lhs = getRegister(ins->Binary.operand1);
-            *destSlot = lhs + getRegister(ins->Binary.operand2);
+        case kInputOpCodeAdd:
+            getTempReg(op->Binary.dest) = getRegister(op->Binary.operand1) + getRegister(op->Binary.operand2);
             break;
-        }
-        case kInputOpCodeSub: {
-            float* destSlot = (float*)getTempReg(ins->Binary.dest);
-            float lhs = getRegister(ins->Binary.operand1);
-            *destSlot = lhs - getRegister(ins->Binary.operand2);
+        case kInputOpCodeSub:
+            getTempReg(op->Binary.dest) = getRegister(op->Binary.operand1) - getRegister(op->Binary.operand2);
             break;
-        }
-        case kInputOpCodeMul: {
-            float* destSlot = (float*)getTempReg(ins->Binary.dest);
-            float lhs = getRegister(ins->Binary.operand1);
-            *destSlot = lhs * getRegister(ins->Binary.operand2);
+        case kInputOpCodeMul:
+            getTempReg(op->Binary.dest) = getRegister(op->Binary.operand1) * getRegister(op->Binary.operand2);
             break;
-        }
-        case kInputOpCodeDiv: {
-            float* destSlot = (float*)getTempReg(ins->Binary.dest);
-            float lhs = getRegister(ins->Binary.operand1);
-            *destSlot = lhs / getRegister(ins->Binary.operand2);
+        case kInputOpCodeDiv:
+            getTempReg(op->Binary.dest) = getRegister(op->Binary.operand1) / getRegister(op->Binary.operand2);
             break;
-        }
-        case kInputOpCodeMax: {
-            float* destSlot = (float*)getTempReg(ins->Binary.dest);
-            *destSlot = (getRegister(ins->Binary.operand1)
-                         > getRegister(ins->Binary.operand2))
-                ? getRegister(ins->Binary.operand1)
-                : getRegister(ins->Binary.operand2);
+        case kInputOpCodeMax:
+            getTempReg(op->Binary.dest) = getRegister(op->Binary.operand1) > getRegister(op->Binary.operand2)
+                ? getRegister(op->Binary.operand1)
+                : getRegister(op->Binary.operand2);
             break;
-        }
-        case kInputOpCodeMin: {
-            float* destSlot = (float*)getTempReg(ins->Binary.dest);
-            *destSlot = (getRegister(ins->Binary.operand1)
-                         < getRegister(ins->Binary.operand2))
-                ? getRegister(ins->Binary.operand1)
-                : getRegister(ins->Binary.operand2);
+        case kInputOpCodeMin:
+            getTempReg(op->Binary.dest) = getRegister(op->Binary.operand1) < getRegister(op->Binary.operand2)
+                ? getRegister(op->Binary.operand1)
+                : getRegister(op->Binary.operand2);
             break;
-        }
-        case kInputOpCodePow: {
-            float* destSlot = (float*)getTempReg(ins->Binary.dest);
-            float lhs = getRegister(ins->Binary.operand1);
-            *destSlot = pow_4138(lhs, getRegister(ins->Binary.operand2));
+        case kInputOpCodePow:
+            getTempReg(op->Binary.dest) =
+                PowF(getRegister(op->Binary.operand1), getRegister(op->Binary.operand2));
             break;
-        }
-        case kInputOpCodeAtan2: {
-            float* destSlot = (float*)getTempReg(ins->Binary.dest);
-            float lhs = getRegister(ins->Binary.operand1);
-            *destSlot = atan2_4138(lhs, getRegister(ins->Binary.operand2));
+        case kInputOpCodeAtan2:
+            getTempReg(op->Binary.dest) =
+                ATan2F(getRegister(op->Binary.operand1), getRegister(op->Binary.operand2));
             break;
-        }
-        case kInputOpCodeAtan: {
-            float* destSlot = (float*)getTempReg(ins->Unary.dest);
-            *destSlot = func_0031C228(getRegister(ins->Unary.operand));
+        case kInputOpCodeAtan:
+            getTempReg(op->Unary.dest) = ATanF(getRegister(op->Unary.operand));
             break;
-        }
-        case kInputOpCodeSin: {
-            float* destSlot = (float*)getTempReg(ins->Unary.dest);
-            *destSlot = fSin(getRegister(ins->Unary.operand));
+        case kInputOpCodeSin:
+            getTempReg(op->Unary.dest) = fSin(getRegister(op->Unary.operand));
             break;
-        }
-        case kInputOpCodeCos: {
-            float* destSlot = (float*)getTempReg(ins->Unary.dest);
-            *destSlot = fCos(getRegister(ins->Unary.operand));
+        case kInputOpCodeCos:
+            getTempReg(op->Unary.dest) = fCos(getRegister(op->Unary.operand));
             break;
-        }
-        case kInputOpCodeExp: {
-            float* destSlot = (float*)getTempReg(ins->Unary.dest);
-            *destSlot = expf(getRegister(ins->Unary.operand));
+        case kInputOpCodeExp:
+            getTempReg(op->Unary.dest) = expf(getRegister(op->Unary.operand));
             break;
-        }
-        case kInputOpCodeLog: {
-            float* destSlot = (float*)getTempReg(ins->Unary.dest);
-            *destSlot = logf(getRegister(ins->Unary.operand));
+        case kInputOpCodeLog:
+            getTempReg(op->Unary.dest) = logf(getRegister(op->Unary.operand));
             break;
-        }
-        case kInputOpCodeFloor: {
-            float* destSlot = (float*)getTempReg(ins->Unary.dest);
-            *destSlot = floor_43A0(getRegister(ins->Unary.operand));
+        case kInputOpCodeFloor:
+            getTempReg(op->Unary.dest) = FloorF(getRegister(op->Unary.operand));
             break;
-        }
-        case kInputOpCodeCeil: {
-            float* destSlot = (float*)getTempReg(ins->Unary.dest);
-            *destSlot = ceil_43A0(getRegister(ins->Unary.operand));
+        case kInputOpCodeCeil:
+            getTempReg(op->Unary.dest) = CeilF(getRegister(op->Unary.operand));
             break;
-        }
-        case kInputOpCodeAbs: {
-            float* destSlot = (float*)getTempReg(ins->Unary.dest);
-            *destSlot = AbsF(getRegister(ins->Unary.operand));
+        case kInputOpCodeAbs:
+            getTempReg(op->Unary.dest) = AbsF(getRegister(op->Unary.operand));
             break;
-        }
-        case kInputOpCodeSqrt: {
-            float* destSlot = (float*)getTempReg(ins->Unary.dest);
-            *destSlot = SqrtF(getRegister(ins->Unary.operand));
+        case kInputOpCodeSqrt:
+            getTempReg(op->Unary.dest) = SqrtF(getRegister(op->Unary.operand));
             break;
-        }
-        case kInputOpCodeMinRadian: {
-            float* destSlot = (float*)getTempReg(ins->Unary.dest);
-            float x = getRegister(ins->Unary.operand);
-            *destSlot = x - floor_43A0(x * (1.0f / 6.2831855f) + 0.5f) * 6.2831855f;
+        case kInputOpCodeMinRadian:
+            getTempReg(op->Unary.dest) = minradian(getRegister(op->Unary.operand));
             break;
-        }
-        case kInputOpCodeNeg: {
-            float* destSlot = (float*)getTempReg(ins->Unary.dest);
-            *destSlot = -getRegister(ins->Unary.operand);
+        case kInputOpCodeNeg:
+            getTempReg(op->Unary.dest) = -getRegister(op->Unary.operand);
             break;
-        }
-        case kInputOpCodeNot: {
-            float* destSlot = (float*)getTempReg(ins->Unary.dest);
-            *destSlot = (getRegister(ins->Unary.operand) == 0.0f) ? 1.0f : 0.0f;
+        case kInputOpCodeNot:
+            getTempReg(op->Unary.dest) = getRegister(op->Unary.operand) == 0.0f ? 1.0f : 0.0f;
             break;
-        }
         case kInputOpCodeEnd:
-            done = 1;
+            done = true;
             break;
         }
     } while (!done);
@@ -2360,143 +1767,91 @@ float cInputExec::execute(cInputPad* list, tInputOpCode* code)
 //100%
 INCLUDE_ASM("input/inputparse", loadFileSize__18cInputPreProcessorPCcPi);
 #ifdef SKIP_ASM
-void cMemMan_free(void* ptr);
-// PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern "C" void* func_0041605C(void* dst, const void* src, int n);
-extern "C" char* strrchr(const char* s, int c);
-extern "C" char* strncpy(char* dst, const char* src, unsigned int n);
-// PORT: readFile__18cInputPreProcessorPCcT1 is declared (void*, int, int) later in the unit; this caller passes two
-// strings.
-void cInputPreProcessor_readFile_s(void* self, char* dir, char* file) __asm__("readFile__18cInputPreProcessorPCcT1");
-
-
-/**
- * Loads an input-map file with its "#include"s expanded and returns the result in a new buffer.
- *
- * Splits @p path into directory and file name, runs readFile() into a growing "PreProcBuf", then copies the
- * text
- * into a block tagged with @p path.
- *
- * @param path  the file to load (On Tour fn)
- * @param outSize  receives the text's size in bytes
- * @return the preprocessed text (not null-terminated)
- */
-void* cInputPreProcessor::loadFileSize(const char* path, int* outSize)
+// Reads a file with its "#include"s into a new block of memory.
+char* cInputPreProcessor::loadFileSize(const char* fn, int* size)
 {
-    char dir[128];
-    char file[32];
+    char path[128];
+    char fileName[32];
     OutputTop = 0;
-    OutputLen = 0x800;
-    OutputBuf = (char*)operator_new_tag(0x800, "PreProcBuf", 0, 0);
-    char* lastSlash = strrchr(path, '/');
-    if (lastSlash != 0) {
-        lastSlash++;
-        int n = lastSlash - path;
-        strncpy(dir, path, n);
-        dir[n] = 0;
-        strcpy(file, lastSlash);
+    OutputLen = 2048;
+    OutputBuf = new ("PreProcBuf", 0, 0) char[2048];
+    const char* s = strrchr(fn, '/');
+    if (s != 0) {
+        s++;
+        const unsigned int pathlen = s - fn;
+        strncpy(path, fn, pathlen);
+        path[pathlen] = 0;
+        strcpy(fileName, s);
     } else {
-        dir[0] = 0;
-        strcpy(file, path);
+        path[0] = 0;
+        strcpy(fileName, fn);
     }
-    cInputPreProcessor_readFile_s((this), dir, file);
-    void* out = operator_new_tag(OutputTop, path, 0x100, 0);
-    func_0041605C(out, OutputBuf, OutputTop);
+    readFile(path, fileName);
+    char* ret = new (fn, 0x100, 0) char[OutputTop];
+    memcopy(ret, OutputBuf, OutputTop);
     if (OutputBuf != 0) {
         cMemMan_free(OutputBuf);
     }
-    *outSize = OutputTop;
-    return out;
+    *size = OutputTop;
+    return ret;
 }
 #endif
 
 //100%
 INCLUDE_ASM("input/inputparse", readFile__18cInputPreProcessorPCcT1);
 #ifdef SKIP_ASM
-extern "C" void readChar__18cInputPreProcessorR12tInputSource(cInputPreProcessor* self, tInputSource* s);
-extern "C" void writeTagLine__18cInputPreProcessoriPCc(cInputPreProcessor* self, int a1, int a2);
-extern "C" bool copyLine__18cInputPreProcessorR12tInputSourcePCcT2(cInputPreProcessor* self, tInputSource* s, int a2,
-    int a3);
-extern "C" unsigned char* FILE_loadsize(const char* name, int* size, int flags);
-
-
-/**
- * Reads one file into the output, line by line, starting with a "# 1 "file"" tag line.
- *
- * @param path  directory of the file, also used for its includes
- * @param fn  file name within @p path
- */
-void cInputPreProcessor::readFile(int path, int fn)
+void cInputPreProcessor::readFile(const char* path, const char* fn)
 {
     char name[160];
-    tInputSource st;
+    tInputSource isrc;
     sprintf(name, "%s%s", path, fn);
-    unsigned char* fileData = FILE_loadsize(name, &st.DataLen, 0);
-    (*(unsigned char**)&st.ReadPtr) = (*(unsigned char**)&st.Data) = fileData;
-    st.LineNumber = 1;
-    readChar(&st);
-    // PORT: the unit declares cInputPreProcessor::writeTagLine's third parameter as int; it receives a char*.
-    writeTagLine(st.LineNumber, name);
-    while (copyLine(&st, path, fn)) {
+    isrc.ReadPtr = isrc.Data = (const unsigned char*)FILE_loadsize(name, &isrc.DataLen, 0);
+    isrc.LineNumber = 1;
+    readChar(isrc);
+    writeTagLine(isrc.LineNumber, name);
+    while (copyLine(isrc, path, fn)) {
     }
-    if (st.Data) {
-        cMemMan_free(((unsigned char*)st.Data));
+    if (isrc.Data != 0) {
+        cMemMan_free((void*)isrc.Data);
     }
 }
 #endif
-
-//100%
-INCLUDE_ASM("input/inputparse", copyLine__18cInputPreProcessorR12tInputSourcePCcT2);
-#ifdef SKIP_ASM
-extern "C" void writeChar__18cInputPreProcessorc(cInputPreProcessor* self, char c);
-extern "C" void readCmdLine__18cInputPreProcessorR12tInputSourcePCcT2(cInputPreProcessor* self, tInputSource* s,
-    int a2, int a3);
-extern "C" void skipCComment__18cInputPreProcessorR12tInputSourcePCcT2(cInputPreProcessor* self, tInputSource* s,
-    int a2, int a3);
-extern "C" void skipCppComment__18cInputPreProcessorR12tInputSourcePCcT2(cInputPreProcessor* self, tInputSource* s,
-    int a2, int a3);
-
-static inline int isWS_326150(int c)
+// The preprocessor's own, without the line's end.
+static inline bool isBlank(int c)
 {
     return c == ' ' || c == '\t' || c == '\r';
 }
 
-/**
- * Copies one line of the source to the output, handling a "#" directive or a comment at the line start.
- *
- * Leading blanks are copied; line and block comments are passed to cInputPreProcessor::skipCppComment() and cInputPreProcessor::skipCComment().
- *
- * @param isrc  the input source (On Tour tInputSource&)
- * @param path  directory of the file, for includes and messages
- * @param fn  file name, for messages
- * @return true while the source has more characters
- */
-bool cInputPreProcessor::copyLine(tInputSource* isrc, int path, int fn)
+static inline bool isLetter(int c)
 {
-    int ch;
-    for (;;) {
-        ch = CurrentChar;
-        if (!isWS_326150(ch))
-            break;
-        writeChar((char)CurrentChar);
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+}
+
+//100%
+INCLUDE_ASM("input/inputparse", copyLine__18cInputPreProcessorR12tInputSourcePCcT2);
+#ifdef SKIP_ASM
+// Copies a line; a comment counts only at its start. Returns false at the end of the file.
+bool cInputPreProcessor::copyLine(tInputSource& isrc, const char* path, const char* fn)
+{
+    while (isBlank(CurrentChar)) {
+        writeChar(CurrentChar);
         readChar(isrc);
-        if (CurrentChar < 0)
+        if (CurrentChar < 0) {
             return false;
+        }
     }
-    if (ch == '#') {
+    if (CurrentChar == '#') {
         readChar(isrc);
         readCmdLine(isrc, path, fn);
         return CurrentChar >= 0;
     }
-    if (ch == '/') {
+    if (CurrentChar == '/') {
         readChar(isrc);
-        int nextChar = CurrentChar;
-        if (nextChar == '/') {
+        if (CurrentChar == '/') {
             skipCppComment(isrc, path, fn);
             return CurrentChar >= 0;
         }
-        if (nextChar == '*') {
+        if (CurrentChar == '*') {
             readChar(isrc);
             skipCComment(isrc, path, fn);
             return CurrentChar >= 0;
@@ -2504,9 +1859,9 @@ bool cInputPreProcessor::copyLine(tInputSource* isrc, int path, int fn)
         writeChar('/');
     }
     while (CurrentChar >= 0) {
-        writeChar((char)CurrentChar);
+        writeChar(CurrentChar);
         if (CurrentChar == '\n') {
-            isrc->LineNumber += 1;
+            isrc.LineNumber++;
             readChar(isrc);
             break;
         }
@@ -2519,11 +1874,6 @@ bool cInputPreProcessor::copyLine(tInputSource* isrc, int path, int fn)
 //100%
 INCLUDE_ASM("input/inputparse", writeString__18cInputPreProcessorPCc);
 #ifdef SKIP_ASM
-/**
- * Writes a null-terminated string to the preprocessor output, one cInputPreProcessor::writeChar() per character.
- *
- * @param str  the string to write
- */
 void cInputPreProcessor::writeString(const char* str)
 {
     while (*str != 0) {
@@ -2535,45 +1885,30 @@ void cInputPreProcessor::writeString(const char* str)
 //100%
 INCLUDE_ASM("input/inputparse", writeChar__18cInputPreProcessorc);
 #ifdef SKIP_ASM
-/**
- * Appends a character to the output buffer, growing it by 1 KB or half its size, whichever is larger.
- *
- * @param ch  the character
- */
-void cInputPreProcessor::writeChar(char ch)
+void cInputPreProcessor::writeChar(char c)
 {
-    cInputPreProcessor* outBuf = this;
-    if (outBuf->OutputTop == outBuf->OutputLen) {
-        int newCap = outBuf->OutputTop + 0x400;
-        int grow = outBuf->OutputTop * 3 / 2;
-        if (newCap < grow) {
-            newCap = grow;
+    if (OutputTop == OutputLen) {
+        int newlen = MaxOf(OutputTop + 1024, OutputTop * 3 / 2);
+        char* buf = new ("PreProcBuf", 0, 0) char[newlen];
+        memcopy(buf, OutputBuf, OutputLen);
+        if (OutputBuf != 0) {
+            cMemMan_free(OutputBuf);
         }
-        char* newData = (char*)operator_new_tag(newCap, "PreProcBuf", 0, 0);
-        func_0041605C(newData, outBuf->OutputBuf, outBuf->OutputLen);
-        if (outBuf->OutputBuf) {
-            cMemMan_free(outBuf->OutputBuf);
-        }
-        outBuf->OutputBuf = newData;
-        outBuf->OutputLen = newCap;
+        OutputBuf = buf;
+        OutputLen = newlen;
     }
-    outBuf->OutputBuf[outBuf->OutputTop++] = ch;
+    OutputBuf[OutputTop++] = c;
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("input/inputparse", writeTagLine__18cInputPreProcessoriPCc);
 #ifdef SKIP_ASM
-/**
- * Writes a "# <line> "<name>"" tag line so the parser can report the right file and line.
- *
- * @param line  line number in the source
- * @param name  file name (passed as an int in this unit)
- */
-void cInputPreProcessor::writeTagLine(int line, const char* name)
+// Tells cInputMapParser::readToken which file and line the text after it comes from.
+void cInputPreProcessor::writeTagLine(int line, const char* fn)
 {
     char buf[176];
-    sprintf(buf, "# %d \"%s\"\n", line, name);
+    sprintf(buf, "# %d \"%s\"\n", line, fn);
     writeString(buf);
 }
 #endif
@@ -2581,17 +1916,12 @@ void cInputPreProcessor::writeTagLine(int line, const char* name)
 //100%
 INCLUDE_ASM("input/inputparse", readChar__18cInputPreProcessorR12tInputSource);
 #ifdef SKIP_ASM
-/**
- * Reads the source's next byte into the preprocessor's current character, or -1 at the end.
- *
- * @param isrc  the input source (On Tour tInputSource&)
- */
-void cInputPreProcessor::readChar(tInputSource* isrc)
+void cInputPreProcessor::readChar(tInputSource& isrc)
 {
-    if (isrc->ReadPtr == isrc->Data + isrc->DataLen) {
+    if (isrc.ReadPtr == isrc.Data + isrc.DataLen) {
         CurrentChar = -1;
     } else {
-        CurrentChar = *isrc->ReadPtr++;
+        CurrentChar = *isrc.ReadPtr++;
     }
 }
 #endif
@@ -2599,101 +1929,66 @@ void cInputPreProcessor::readChar(tInputSource* isrc)
 //100%
 INCLUDE_ASM("input/inputparse", skipCComment__18cInputPreProcessorR12tInputSourcePCcT2);
 #ifdef SKIP_ASM
-// PORT: cInputPreProcessor::error is called with (self, s, a2, a3, msg) here; bind the 5-arg form to that symbol.
-void cInputPreProcessor_error_5(void* self, tInputSource* s, int a2, int a3, const char* msg)
-    __asm__("error__18cInputPreProcessorR12tInputSourcePCcN22");
-extern char str_unexpected_EOF_in_comment[];
-
-/**
- * Skips a block comment, keeping its line breaks so line numbers stay right.
- *
- * Reads characters (the current one is at +0xC) until the closing star-slash: each newline inside counts a line on
- * @p isrc (+0xC) and is written out, and a comment without newlines is replaced by one space. When the input ends first
- * it calls the error reporter cInputPreProcessor::error with "unexpected EOF in comment"; that function is an empty stub in retail,
- * so nothing is reported.
- *
- * @param isrc      the input source (On Tour tInputSource); its line counter (+0xC) is advanced
- * @param path      directory of the file, for the error message
- * @param fileName  file name, for the error message
- */
-// Skips a /* */ comment; newlines inside it are kept, otherwise it becomes one space.
-void cInputPreProcessor::skipCComment(tInputSource* isrc, int path, int fileName)
+// Line breaks in the comment stay, so that the line numbers are right; one without any becomes a blank.
+void cInputPreProcessor::skipCComment(tInputSource& isrc, const char* path, const char* fn)
 {
-    int single = 1;
-    int run = 1;
-    while (run) {
-        int ch = CurrentChar;
-        if (ch == '\n') {
-            single = 0;
-            isrc->LineNumber += 1;
-            writeChar((char)CurrentChar);
-        } else if (ch == '*') {
+    bool oneLine = true;
+    for (;;) {
+        if (CurrentChar == '\n') {
+            isrc.LineNumber++;
+            writeChar(CurrentChar);
+            oneLine = false;
             readChar(isrc);
-            if (CurrentChar != '/')
-                continue;
+        } else if (CurrentChar == '*') {
             readChar(isrc);
-            if (single) {
-                writeChar(' ');
+            if (CurrentChar == '/') {
+                readChar(isrc);
+                if (oneLine) {
+                    writeChar(' ');
+                }
+                return;
             }
+        } else if (CurrentChar < 0) {
+            error(isrc, path, fn, str_unexpected_EOF_in_comment);
             return;
-        } else if (ch < 0) {
-            goto error;
+        } else {
+            readChar(isrc);
         }
-        readChar(isrc);
     }
-error:
-    cInputPreProcessor_error_5(this, isrc, path, fileName, str_unexpected_EOF_in_comment);
 }
 #endif
 
 //100%
 INCLUDE_ASM("input/inputparse", skipCppComment__18cInputPreProcessorR12tInputSourcePCcT2);
 #ifdef SKIP_ASM
-/**
- * Skips a line comment up to the end of the line.
- *
- * Reads characters until a newline, which is counted on @p isrc, written out and consumed; reports "unexpected EOF in
- * comment" through cInputPreProcessor::error when the input ends first.
- *
- * @param isrc   the input source (On Tour tInputSource)
- * @param path  the file path, for the error message
- * @param fileName  the file name, for the error message
- */
-void cInputPreProcessor::skipCppComment(tInputSource* isrc, int path, int fileName)
+void cInputPreProcessor::skipCppComment(tInputSource& isrc, const char* path, const char* fn)
 {
-    for (;;) {
-        int ch = CurrentChar;
-        if (ch == '\n') {
-            isrc->LineNumber += 1;
-            writeChar((char)CurrentChar);
+    while (true) {
+        if (CurrentChar == '\n') {
+            isrc.LineNumber++;
+            writeChar(CurrentChar);
             readChar(isrc);
             return;
+        } else if (CurrentChar < 0) {
+            error(isrc, path, fn, str_unexpected_EOF_in_comment);
+            return;
+        } else {
+            readChar(isrc);
         }
-        if (ch < 0) {
-            goto error;
-        }
-        readChar(isrc);
     }
-error:
-    cInputPreProcessor_error_5(this, isrc, path, fileName, str_unexpected_EOF_in_comment);
 }
 #endif
 
 //100%
 INCLUDE_ASM("input/inputparse", skipToEOL__18cInputPreProcessorR12tInputSource);
 #ifdef SKIP_ASM
-/**
- * Skips the rest of the current line, including its newline, and counts the line.
- *
- * @param isrc  the input source (On Tour tInputSource&)
- */
-void cInputPreProcessor::skipToEOL(tInputSource* isrc)
+void cInputPreProcessor::skipToEOL(tInputSource& isrc)
 {
     while (CurrentChar >= 0) {
         readChar(isrc);
         if (CurrentChar == '\n') {
             readChar(isrc);
-            isrc->LineNumber += 1;
+            isrc.LineNumber++;
             break;
         }
     }
@@ -2703,87 +1998,67 @@ void cInputPreProcessor::skipToEOL(tInputSource* isrc)
 //100%
 INCLUDE_ASM("input/inputparse", readCmdLine__18cInputPreProcessorR12tInputSourcePCcT2);
 #ifdef SKIP_ASM
-static inline int isWS_3266E8(int c)
+// A "#" line. Only #include "FILE" is known; the file is looked for beside this one.
+void cInputPreProcessor::readCmdLine(tInputSource& isrc, const char* path, const char* fn)
 {
-    return c == ' ' || c == '\t' || c == '\r';
-}
-
-static inline int isAlpha_3266E8(int c)
-{
-    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
-}
-
-/**
- * Handles a "#" directive: only #include "file", which reads the file (relative to @p path) and writes a tag
- * line back.
- *
- * Any other directive or a malformed include is reported and the line skipped. The included name is copied
- * into
- * a 160-byte buffer without a length check.
- *
- * @param isrc  the input source (On Tour tInputSource&)
- * @param path  directory of the current file
- * @param fn  name of the current file
- */
-void cInputPreProcessor::readCmdLine(tInputSource* isrc, int path, int fn)
-{
-    char word[16];
-    char name[160];
-    char buf[160];
-    int ch;
-    while (isWS_3266E8(ch = CurrentChar))
+    while (isBlank(CurrentChar)) {
         readChar(isrc);
-    if (ch <= 0) {
-        cInputPreProcessor_error_5(this, isrc, path, fn, "unexpected EOF in pre-processor command");
+    }
+    if (CurrentChar <= 0) {
+        error(isrc, path, fn, "unexpected EOF in pre-processor command");
         return;
     }
-    char* wordPtr = word;
+    char buf[16];
+    char* p = buf;
     do {
-        if (!isAlpha_3266E8(CurrentChar))
+        if (!isLetter(CurrentChar)) {
             break;
-        *wordPtr = CurrentChar;
+        }
+        *p++ = CurrentChar;
         readChar(isrc);
-        wordPtr++;
-    } while (wordPtr - word < 15);
-    *wordPtr = 0;
-    if (strcmp(word, "include") == 0) {
-        while (isWS_3266E8(ch = CurrentChar))
+    } while (p - buf < (int)sizeof(buf) - 1);
+    *p = 0;
+    if (strcmp(buf, "include") == 0) {
+        char filename[160];
+        while (isBlank(CurrentChar)) {
             readChar(isrc);
-        if (ch != '"') {
-            cInputPreProcessor_error_5(this, isrc, path, fn, "illegal 'include' directive");
+        }
+        if (CurrentChar != '"') {
+            error(isrc, path, fn, "illegal 'include' directive");
             skipToEOL(isrc);
             return;
         }
         readChar(isrc);
-        int n = 0;
+        int i = 0;
         while (CurrentChar != '"') {
-            int nameChar = CurrentChar;
-            if (nameChar < 0 || nameChar == '\n') {
-                cInputPreProcessor_error_5(this, isrc, path, fn, "illegal 'include' directive");
+            if (CurrentChar < 0 || CurrentChar == '\n') {
+                error(isrc, path, fn, "illegal 'include' directive");
                 skipToEOL(isrc);
                 return;
             }
-            name[n++] = CurrentChar;
+            filename[i++] = CurrentChar;
             readChar(isrc);
         }
-        name[n] = 0;
+        filename[i] = 0;
         readChar(isrc);
-        while (isWS_3266E8(ch = CurrentChar))
+        while (isBlank(CurrentChar)) {
             readChar(isrc);
-        if (ch >= 0 && ch != '\n') {
-            cInputPreProcessor_error_5(this, isrc, path, fn, "illegal 'include' directive");
+        }
+        if (CurrentChar >= 0 && CurrentChar != '\n') {
+            error(isrc, path, fn, "illegal 'include' directive");
             skipToEOL(isrc);
             return;
         }
-        if (ch == '\n')
-            isrc->LineNumber += 1;
-        // PORT: the unit declares readFile__18cInputPreProcessorPCcT1's third parameter as int; it receives a char*.
-        readFile(path, (int)name);
-        sprintf(buf, "%s%s", path, fn);
-        writeTagLine(isrc->LineNumber, buf);
+        if (CurrentChar == '\n') {
+            isrc.LineNumber++;
+        }
+        readFile(path, filename);
+        char name[160];
+        sprintf(name, "%s%s", path, fn);
+        writeTagLine(isrc.LineNumber, name);
         readChar(isrc);
     } else {
-        cInputPreProcessor_error_5(this, isrc, path, fn, "illegal pre-processor directive");
+        error(isrc, path, fn, "illegal pre-processor directive");
         skipToEOL(isrc);
     }
 }
@@ -2792,13 +2067,8 @@ void cInputPreProcessor::readCmdLine(tInputSource* isrc, int path, int fn)
 //100%
 INCLUDE_ASM("input/inputparse", error__18cInputPreProcessorR12tInputSourcePCcN22);
 #ifdef SKIP_ASM
-/**
- * Does nothing: the input preprocessor's error report, compiled out of this build.
- *
- * cInputPreProcessor::skipCComment, cInputPreProcessor::skipCppComment and cInputPreProcessor::readCmdLine call it with
- * the input source, path, file name and a message such as "unexpected EOF in comment"; the arguments are ignored.
- */
-void cInputPreProcessor::error()
+// Retail prints nothing.
+void cInputPreProcessor::error(tInputSource&, const char*, const char*, const char*)
 {
 }
 #endif

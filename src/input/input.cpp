@@ -60,26 +60,10 @@ float cInput::getValue(int state)
 //100%
 INCLUDE_ASM("input/input", getValue1__6cInputi16eButtonModifiersffffffff);
 #ifdef SKIP_ASM
-/**
- * Reads an input state's analogue value with a button modifier and eight config values, through the input's map and
- * pad: cInputMap::getValue1(Pad, @p state, @p modifier, the configs). Nothing in the C calls it.
- *
- * @param state  the input state id
- * @param modifier  the button modifier
- * @param config0  config value 1 (On Tour c0)
- * @param config1  config value 2
- * @param config2  config value 3
- * @param config3  config value 4
- * @param config4  config value 5
- * @param config5  config value 6
- * @param config6  config value 7
- * @param config7  config value 8 (On Tour c7)
- * @return the statement's value
- */
-float cInput::getValue1(int state, int modifier, float config0, float config1, float config2, float config3,
-                        float config4, float config5, float config6, float config7)
+float cInput::getValue1(int state, eButtonModifiers modifier, float c0, float c1, float c2, float c3, float c4,
+                        float c5, float c6, float c7)
 {
-    return Map->getValue1(Pad, state, modifier, config0, config1, config2, config3, config4, config5, config6, config7);
+    return Map->getValue1(Pad, state, modifier, c0, c1, c2, c3, c4, c5, c6, c7);
 }
 #endif
 
@@ -102,25 +86,9 @@ bool cInput::getState(int state)
 //100%
 INCLUDE_ASM("input/input", getState1__6cInputi16eButtonModifiersffffffff);
 #ifdef SKIP_ASM
-/**
- * Tells whether an input state is active with a button modifier and eight config values, through the input's map and
- * pad: cInputMap::getState1(Pad, @p state, @p modifier, the configs). Nothing in the C calls it.
- *
- * @param state  the input state id
- * @param modifier  the button modifier
- * @param config0  config value 1 (On Tour c0)
- * @param config1  config value 2
- * @param config2  config value 3
- * @param config3  config value 4
- * @param config4  config value 5
- * @param config5  config value 6
- * @param config6  config value 7
- * @param config7  config value 8 (On Tour c7)
- * @return true when the state is active
- */
-bool cInput::getState1(int state, int modifier, float config0, float config1, float config2, float config3,
-                       float config4, float config5, float config6, float config7)
+bool cInput::getState1(int state, eButtonModifiers modifier, float c0, float c1, float c2, float c3, float c4,
+                       float c5, float c6, float c7)
 {
-    return Map->getState1(Pad, state, modifier, config0, config1, config2, config3, config4, config5, config6, config7);
+    return Map->getState1(Pad, state, modifier, c0, c1, c2, c3, c4, c5, c6, c7);
 }
 #endif
