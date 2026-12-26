@@ -2,57 +2,31 @@
 #define RENDER_PS2BEZIERMAN_H
 #pragma interface
 
-// cPS2BezierMan: the Bezier patch manager (cBezierMan::TheBezierMan): queues the visible terrain patches per LOD
-// (4x4, 6x6, 8x8 tessellation, or mixed edges) and draws them through three VIF caches. Retail keeps On Tour's PSP
-// class name (cPS2BezierMan_cPS2BezierMan__FPv, vtables.tsv); the allocation tag says "PS2BezierMan".
-// Size 0x9C90: [R] cBezierMan_construct__Fv (render/ps2bezierman) does cMemMan_alloc(0x9C90, "PS2BezierMan") + the ctor
-// cPS2BezierMan_cPS2BezierMan__FPv (render/ps2bezierman): cBezierMan ctor cBezierMan::cBezierMan (vtable cBezierMan_vtbl, stores
-// TheBezierMan), vtable cPS2BezierMan_vtbl, cBezierCache::cBezierCache on this + 0x10, then Init (cPS2BezierMan::Init). Dtor _$_13cPS2BezierMan (Purge,
-// then cBezierMan dtor _$_10cBezierMan, which clears TheBezierMan).
-// Bases: cBezierMan (On Tour 0x8: m_currPatchDist 0x0, then its vptr at 0x4) <- cPS2BezierMan.
-// Methods (cPS2BezierMan_vtbl; the same order as On Tour's cBezierMan declarations): 0 ~ _$_13cPS2BezierMan, 1 Init cPS2BezierMan::Init,
-// 2 Purge cPS2BezierMan::Purge, 3 Reset cPS2BezierMan::Reset, 4 UpdatePatchesCache cBezierMan::UpdatePatchesCache (empty), 5/6 SetNearLOD/
-// SetFarLOD cPS2BezierMan::SetNearLOD/C8__FPvf, 7/8 GetNearLOD/GetFarLOD cPS2BezierMan::GetNearLOD/D8__FPv, 9 SetLmapStart cPS2BezierMan::SetLmapStart,
-// 10-12 EnableWireMode/EnableLightMaps/EnableShadows cPS2BezierMan::EnableWireMode/F0/F8__FPvi, 13-15
-// IsWireModeEnabled/ IsLightMapsEnabled/IsShadowsEnabled cPS2BezierMan::IsWireModeEnabled/08/10__FPv, 16 ClearPatches
-// cPS2BezierMan::ClearPatches, 17 DrawPatches cPS2BezierMan::DrawPatches, 18/19 SetPatchDist/GetPatchDist
-// cBezierMan::SetPatchDist / cBezierMan::GetPatchDist (cBezierMan's), 20 AddPatch cPS2BezierMan::AddPatch, 21
-// cPS2BezierMan::AddPatch (queues one patch by its edge LODs). cBezierMan's own slots (cBezierMan_vtbl):
-// cBezierMan::Reset (3), cBezierMan::UpdatePatchesCache (4), cBezierMan::AddPatch (21: calls slot 20). Non-virtual
-// accessors: cPS2BezierMan::GetVifCache (cache pointer + slot), cPS2BezierMan::GetBezST (lw 0x1A0),
-// cPS2BezierMan::GetBezdST (lw 0x320).
-// Instance global: cBezierMan_TheBezierMan (gp+0x1158) = cBezierMan::TheBezierMan (cBezierMan::cBezierMan stores it, _$_10cBezierMan clears
-// it); cBezierMan::getBezierMan returns it (getBezierMan).
+// cPS2BezierMan, the PS2's drawing of the terrain, which is made of Bezier patches. AddPatch queues what is in view, by
+// how fine a grid each patch gets; DrawPatches turns the patches into packets for VU1 and submits them. A patch next to
+// a coarser one has the coarser one's points along that edge, so that no gap shows ("mixed").
 //
-// A real C++ class (`#pragma interface`; the equate after the class binds g++'s vtable name to the retail table; the
-// constructor stays C, see render/ps2bezierman). Members: [O] On Tour's cBezierMan / cPSPBezierMan (mNearLODcm, mFarLODcm and the four enable flags, which
-// are bools there and words here), [R] Init (cPS2BezierMan::Init), [U] the accessors and the patch-queue functions. The
-// patch cache at 0x10 is cBezierCache; the tail from 0x5364 is DrawPatches' deferred-patch list.
+// Where the names come from, member by member: docs/classes/bezierman.md.
 
 #include "layout.h"
 #include "vtable.h"
 #include "render/bezierman.h"
 #include "render/beziercache.h"
+#include "render/bxps2deferman.h"      // cTexKey
 
-// A patch's tessellation (names ours, after the lists m4x4Patches / m6x6Patches / m8x8Patches): the n x n grid named by
-// its edge LODs (mEdgeLods; ePatchGrid) and the index of that grid's list and VIF cache (mLod; ePatchLod). [U]
-// cPS2BezierMan::AddPatch queues a patch whose four edge LODs are all kPatchGrid_4x4 / 6x6 / 8x8 into the list with mLod
-// kPatchLod_4x4 / 6x6 / 8x8; cPS2BezierMan::buildVifCachePacket / cPS2BezierMan::emitUniformPatch build an n x n grid for LOD index l with n = l * 2 + 4.
+// How finely a patch is drawn: the points along an edge, and that grid's index.
 enum ePatchGrid { kPatchGrid_4x4 = 4, kPatchGrid_6x6 = 6, kPatchGrid_8x8 = 8 };
 enum ePatchLod { kPatchLod_4x4 = 0, kPatchLod_6x6 = 1, kPatchLod_8x8 = 2 };
 
-// One queued patch (0x10). [U] cPS2BezierMan::AddPatch stores mpPatch (a1), mClip (t0), mLod (0/1/2 for the
-// 4x4/6x6/8x8 lists), and the patch record's m_sCacheRecord[mLod] (mCacheRecord).
+struct tPatchRecord;
+
+// A queued patch.
 struct tBezierPatchEntry {
-    void* mpPatch;                   // 0x0 [U]
-    int mClip;                       // 0x4 (name ours) [O] AddPatch's bool clip argument (On Tour's AddPatch);
-                                     //     [U] cPS2BezierMan::AddPatch stores it; the draw paths index a table with it
-                                     //     (tbl + mClip * 8)
-    int mLod;                        // 0x8 [U] 0, 1 or 2
-    short mCacheRecord;              // 0xC (name ours) [U] cPS2BezierMan::AddPatch copies the patch record's
-                                     //     m_sCacheRecord[mLod] (sh); cBezierCache::markPatchesUsed reads it (lh),
-                                     //     -1 = none
-    char unk_0E[0x2];                // 0xE padding
+    tPatchRecord* mpPatch;          // 0x0
+    int mClip;                      // 0x4  1: it crosses the edge of the view
+    int mLod;                       // 0x8  ePatchLod
+    short mCacheRecord;             // 0xC  its place in the cache of worked-out patches
+    char unk_0E[0x2];               // 0xE
 };
 
 CHECK_OFFSET(tBezierPatchEntry, mpPatch, 0x0);
@@ -61,29 +35,20 @@ CHECK_OFFSET(tBezierPatchEntry, mLod, 0x8);
 CHECK_OFFSET(tBezierPatchEntry, mCacheRecord, 0xC);
 CHECK_SIZE(tBezierPatchEntry, 0x10);
 
-// One queued patch with mixed edge LODs (0x14): a tBezierPatchEntry plus its four edge LOD bytes (copied in a loop).
-struct tBezierMixedPatchEntry {
-    void* mpPatch;                   // 0x00 [U]
-    int mClip;                       // 0x04 (name ours) [U] as tBezierPatchEntry::mClip
-    int mLod;                        // 0x08 [U] 2 if any edge is 8, else 0
-    short mCacheRecord;              // 0x0C (name ours) [U] as tBezierPatchEntry::mCacheRecord
-                                     //     (cBezierCache::markMixedPatchesUsed)
-    char unk_0E[0x2];                // 0x0E padding
-    unsigned char mEdgeLods[4];      // 0x10 [U] sb loop over the four edge LODs
+struct tBezierMixedPatchEntry : tBezierPatchEntry {
+    unsigned char mEdgeLods[4];     // 0x10  ePatchGrid each
 };
 
 CHECK_OFFSET(tBezierMixedPatchEntry, mpPatch, 0x00);
 CHECK_OFFSET(tBezierMixedPatchEntry, mEdgeLods, 0x10);
 CHECK_SIZE(tBezierMixedPatchEntry, 0x14);
 
-// One patch whose draw cPS2BezierMan::emitUniformPatch deferred (0x10; names ours): it needs no extra pass, so
-// DrawPatches draws it later in a run of the same textures. [U] cPS2BezierMan::emitUniformPatch appends it (no bounds
-// check); cPS2BezierMan::DrawPatches reads the two texture ids as one word to group the runs.
+// A patch that needs no pass but the first, to be drawn with others of the same textures.
 struct tBezierDeferredPatch {
-    short mTextures[2];              // 0x0 [U] the patch record's m_sTextures[0] / [1]
-    int mLod;                        // 0x4 [U] the list's ePatchLod (indexes str_at_HP)
-    unsigned int mVifAddr;           // 0x8 [U] the cached packet's VIF address (mVifCachePos[mLod] + sub * 256)
-    tBezierPatchEntry* mpEntry;      // 0xC [U] the queued entry (DrawPatches reads its mClip)
+    cTexKey mTextures;              // 0x0
+    int mLod;                       // 0x4  ePatchLod
+    unsigned int mVifAddr;          // 0x8  its packet in the cache
+    tBezierPatchEntry* mpEntry;     // 0xC
 };
 
 CHECK_OFFSET(tBezierDeferredPatch, mTextures, 0x0);
@@ -92,76 +57,64 @@ CHECK_OFFSET(tBezierDeferredPatch, mVifAddr, 0x8);
 CHECK_OFFSET(tBezierDeferredPatch, mpEntry, 0xC);
 CHECK_SIZE(tBezierDeferredPatch, 0x10);
 
-struct tPatchRecord;
-
 struct cPS2BezierMan : cBezierMan {
-    // inherited (0x0000-0x0007): m_currPatchDist ([U] cBezierMan::SetPatchDist / cBezierMan::GetPatchDist), the vptr
-    // (0x0004: [R] cPS2BezierMan_vtbl, ctor and dtor; cBezierMan_vtbl again in the base dtor)
-    char unk_0008[0x8];              // 0x0008 (no retail access found)
-    cBezierCache mPatchCache;        // 0x0010 [R] cBezierCache::cBezierCache / cBezierCache::allocateCaches(this + 0x10, 900, 220, 140, ...) in the
-                                     //        ctor and Init, cBezierCache::clearRecords in Reset (render/beziercache.h; cPS2BezierMan::GetBezST
-                                     //        reads this + 0x1A0 = mPatchCache.mBasis, cPS2BezierMan::GetBezdST this +
-                                     //        0x320 = mPatchCache.mDBasis)
-    char unk_0330[0xC];              // 0x0330 (no retail access found; the 0x32C-byte span before mNearLODcm ends here)
-    float mNearLODcm;                // 0x033C [O]; [R] Init = 3000.0; [U] slots 5 / 7
-    float mFarLODcm;                 // 0x0340 [O]; [R] Init = 15000.0; [U] slots 6 / 8
-    int mWireModeEnabled;            // 0x0344 [O] bool (a word); [R] Init = 1; [U] slots 10 / 13
-    int mBasePassEnabled;            // 0x0348 [O] bool (a word; On Tour order); [R] Init = 1
-    int mLightMapsEnabled;           // 0x034C [O] bool (a word); [R] Init = 1; [U] slots 11 / 14
-    int mShadowsEnabled;             // 0x0350 [O] bool (a word); [R] Init = 1; [U] slots 12 / 15
-    int mLmapStart;                  // 0x0354 [U] SetLmapStart (slot 9, cPS2BezierMan::SetLmapStart); [R] Init = 0
-    float unk_0358;                  // 0x0358 [R] Init = 8.0
-    char unk_035C[0x4];              // 0x035C (no retail access found)
-    t4Matrix mShineMatrix;           // 0x0360 (name ours) [U] DrawPatches: cPS2BezierMan_shineBaseMatrix times the
-                                     //        camera-position rotation; cPS2BezierMan_addShinePass uploads it
-    char unk_03A0[0x40];             // 0x03A0 (no retail access found)
-    t4Matrix mSparkleMatrix;         // 0x03E0 (name ours) [U] DrawPatches: identity rotated about X, Y and Z by
-                                     //        the camera position (cDetailSystem_m_SpinScale); addSnowSparklePass
-                                     //        uploads it
-    t4Vector mSparkleColour;         // 0x0420 (name ours) [U] DrawPatches = 128 each; addSnowSparklePass uploads it and
-                                     //        the next quadword (the sizes and the count)
-    float mSparkleSize;              // 0x0430 (name ours) [U] DrawPatches = cDetailSystem_m_PS2SparkleSize
-    float mSparkleMinSize;           // 0x0434 (name ours) [U] DrawPatches = cDetailSystem_m_PS2MinSparkleSize
-    float mSparkleMaxSize;           // 0x0438 (name ours) [U] DrawPatches = cDetailSystem_m_PS2MaxSparkleSize
-    int mSparkleCount;               // 0x043C (name ours) [U] addSnowSparklePass: the patch's sparkle count
-    void* mVifCache[3];              // 0x0440 [R] Init: new(0x38400, "4x4VifCache"), new(0xDC00, "6x6VifCache"),
-                                     //        new(0x8C00, "8x8VifCache"); [U] Purge frees them
-    void* mVifCachePos[3];           // 0x044C [R] Init copies mVifCache; [U] cPS2BezierMan::GetVifCache returns mVifCachePos[i] + (n << 8)
-    int mNum4x4Patches;              // 0x0458 [U] ClearPatches = 0; cPS2BezierMan::AddPatch appends (limit 900)
-    tBezierPatchEntry m4x4Patches[900];   // 0x045C [U] cPS2BezierMan::AddPatch (lod 4)
-    int mNum6x6Patches;              // 0x3C9C [U] ClearPatches = 0; cPS2BezierMan::AddPatch appends (limit 220)
-    tBezierPatchEntry m6x6Patches[220];   // 0x3CA0 [U] cPS2BezierMan::AddPatch (lod 6)
-    int mNum8x8Patches;              // 0x4A60 [U] ClearPatches = 0; cPS2BezierMan::AddPatch appends (limit 50)
-    tBezierPatchEntry m8x8Patches[50];    // 0x4A64 [U] cPS2BezierMan::AddPatch (lod 8)
-    int mNumMixedPatches;            // 0x4D84 [U] ClearPatches = 0; cPS2BezierMan::AddPatch appends (limit 75)
-    tBezierMixedPatchEntry mMixedPatches[75]; // 0x4D88 [U] cPS2BezierMan::AddPatch (edges differ)
-    int mNumDeferredPatches;         // 0x5364 (name ours) [U] DrawPatches = 0, then draws them; emitUniformPatch
-                                     //        appends
-    tBezierDeferredPatch mDeferredPatches[1170]; // 0x5368 (name ours) [U] emitUniformPatch / DrawPatches; room for the
-                                     //        three uniform lists (900 + 220 + 50)
-    char unk_9C88[0x8];              // 0x9C88 (no retail access found)
+    enum { kMax4x4Patches = 900, kMax6x6Patches = 220, kMax8x8Patches = 50, kMaxMixedPatches = 75 };
+    enum { kVifCacheBytes = 0x100 };    // a patch's packet
+    // cBezierMan and the vtable pointer: 0x0000 to 0x0007
+    char unk_0008[0x8];                      // 0x0008
+    cBezierCache mPatchCache;                // 0x0010  the patches as grids of vertices
+    char unk_0330[0xC];                      // 0x0330
+    float mNearLODcm;                        // 0x033C  the distances between which the grids get coarser
+    float mFarLODcm;                         // 0x0340
+    int mWireModeEnabled;                    // 0x0344
+    int mBasePassEnabled;                    // 0x0348
+    int mLightMapsEnabled;                   // 0x034C
+    int mShadowsEnabled;                     // 0x0350
+    int mLmapStart;                          // 0x0354  the first light map's texture
+    float unk_0358;                          // 0x0358
+    char unk_035C[0x4];                      // 0x035C
+    t4Matrix mShineMatrix;                   // 0x0360  for the shine's texture coordinates: it moves with the camera
+    char unk_03A0[0x40];                     // 0x03A0
+    t4Matrix mSparkleMatrix;                 // 0x03E0  turns with the camera, so that other flakes catch the light
+    t4Vector mSparkleColour;                 // 0x0420
+    float mSparkleSize;                      // 0x0430
+    float mSparkleMinSize;                   // 0x0434
+    float mSparkleMaxSize;                   // 0x0438
+    int mSparkleCount;                       // 0x043C
+    char* mVifCache[3];                      // 0x0440  by ePatchLod: the uniform patches' packets
+    char* mVifCachePos[3];                   // 0x044C
+    int mNum4x4Patches;                      // 0x0458  this frame's patches, by grid
+    tBezierPatchEntry m4x4Patches[kMax4x4Patches]; // 0x045C
+    int mNum6x6Patches;                      // 0x3C9C
+    tBezierPatchEntry m6x6Patches[kMax6x6Patches]; // 0x3CA0
+    int mNum8x8Patches;                      // 0x4A60
+    tBezierPatchEntry m8x8Patches[kMax8x8Patches]; // 0x4A64
+    int mNumMixedPatches;                    // 0x4D84  and those whose edges differ
+    tBezierMixedPatchEntry mMixedPatches[kMaxMixedPatches]; // 0x4D88
+    int mNumDeferredPatches;                 // 0x5364  those drawn with one pass, in runs of the same textures
+    tBezierDeferredPatch mDeferredPatches[kMax4x4Patches + kMax6x6Patches + kMax8x8Patches]; // 0x5368
+    char unk_9C88[0x8];                      // 0x9C88
 
     cPS2BezierMan() __asm__("cPS2BezierMan_cPS2BezierMan__FPv");
 
-    // The cBezierMan virtuals it implements (cPS2BezierMan_vtbl; slots 5, 19 and 20 stay cBezierMan's).
-    virtual ~cPS2BezierMan();                                                       // 1
-    virtual void Init();                              // 2
-    virtual void Purge();                            // 3
-    virtual void Reset();                       // 4
-    virtual void SetNearLOD(float nearLOD); // 6
-    virtual void SetFarLOD(float farLOD);  // 7
-    virtual float GetNearLOD();            // 8
-    virtual float GetFarLOD();              // 9
-    virtual void SetLmapStart(int lmapStart);     // 10
-    virtual void EnableWireMode(bool enable);    // 11
-    virtual void EnableLightMaps(bool enable);  // 12
-    virtual void EnableShadows(bool enable);      // 13
-    virtual int IsWireModeEnabled();          // 14
-    virtual int IsLightMapsEnabled();        // 15
-    virtual int IsShadowsEnabled();            // 16
-    virtual void ClearPatches();         // 17
-    virtual void DrawPatches();                // 18
-    // 21: queues unless patches are disabled; 22: queues one patch by its edge LODs (the preview's 5-argument AddPatch)
+    virtual ~cPS2BezierMan();
+    virtual void Init();
+    virtual void Purge();
+    virtual void Reset();
+    virtual void SetNearLOD(float nearLOD);
+    virtual void SetFarLOD(float farLOD);
+    virtual float GetNearLOD();
+    virtual float GetFarLOD();
+    virtual void SetLmapStart(int lmapStart);
+    virtual void EnableWireMode(bool enable);
+    virtual void EnableLightMaps(bool enable);
+    virtual void EnableShadows(bool enable);
+    virtual int IsWireModeEnabled();
+    virtual int IsLightMapsEnabled();
+    virtual int IsShadowsEnabled();
+    virtual void ClearPatches();
+    virtual void DrawPatches();
+    // The first is the second, unless patches are switched off.
     virtual void AddPatch(tPatchRecord* patch, const unsigned char* edgeLods, const int* textureIds, int clip);
     virtual void AddPatch(tPatchRecord* patch, const unsigned char* edgeLods, const int* textureIds, int clip,
                           tLightMats* lightMats);
@@ -169,13 +122,17 @@ struct cPS2BezierMan : cBezierMan {
     int GetVifCache(int shift, int idx);
     t4vect* GetBezST();
     t4vect* GetBezdST();
+    void renderPatches();
     void buildVifCachePacket(int type, int idx);
-    unsigned int testProjectiveTextureHits(void* obj);
-    void addProjectorPasses(int kind, void* tbl, void* patch, int mask, unsigned int* handle);
-    void emitUniformPatch(int kind, int sub, tBezierPatchEntry* patch, unsigned int* handle);
-    void emitMixedPatch(int sub, tBezierMixedPatchEntry* patch, const unsigned char* edgeLods, unsigned int* handle);
-    void addSnowSparklePass(void* obj, tBezierPatchEntry* patch, unsigned int* handle);
-    void drawSnowSparkles(unsigned int* packetHandle);
+    unsigned int testProjectiveTextureHits(const tPatchRecord* patch);
+    void addProjectorPasses(int kind, const ulong* programs, const tBezierPatchEntry* entry, int mask,
+                            ulong** packets);
+    void addShinePass(sBezierCacheRecord* cached, tPatchRecord* patch, int type, const ulong* programs,
+                      tBezierPatchEntry* entry, ulong** packets);
+    void emitUniformPatch(int kind, int record, tBezierPatchEntry* entry, ulong** packets);
+    void emitMixedPatch(int record, tBezierMixedPatchEntry* entry, const unsigned char* edgeLods, ulong** packets);
+    void addSnowSparklePass(const tPatchRecord* patch, const tBezierPatchEntry* entry, ulong** packets);
+    void drawSnowSparkles(ulong** packets);
     void invokeClearPatches();
 };
 
@@ -217,8 +174,24 @@ RETAIL_VTABLE_ALIAS("_vt$13cPS2BezierMan", "cPS2BezierMan_vtbl")
 
 extern void* cPS2BezierMan_vtbl[16];
 
-extern "C" void cPS2BezierMan_addShinePass(void* self, void* patch, void* obj, int type, char* progs, void* prog,
-                                           unsigned int* handle);
+// The VU1 programs that draw a patch, for each grid and for the mixed ones: where each starts. The same pass for a
+// patch that crosses the edge of the view is the next one.
+enum { kProgram_Patch = 2, kProgram_Projector = 6, kProgram_Shine = 8 };
+extern ulong* cPS2BezierMan_patchPrograms[3];
+extern ulong cPS2BezierMan_mixedPatchProgramTable[12];
+
+struct tUV {
+    float u, v;
+};
+
+// What the shine's texture is looked up with before the camera turns it, and the grids' parameters behind it.
+struct tPatchConstants {
+    t4Matrix mMatrix;                // 0x000
+    tUV mUV6x6[8][6];                // 0x040
+    tUV mUV8x8[8][8];                // 0x1C0
+};
+extern tPatchConstants cPS2BezierMan_shineBaseMatrix;
+
 void func_0038D660(void* self);
 
 #endif /* RENDER_PS2BEZIERMAN_H */
