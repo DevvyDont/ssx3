@@ -2,12 +2,12 @@
 #include "dirtysock/dirtydnas.h"
 #include "libc.h"
 #include "sce/eekernel.h"
+#include "sharedlogin/savedescription.h"
 
 //100%
 INCLUDE_ASM("seg/seg_2FDDC8", saveRec_setSaveDescription);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int mcReq_setSaveDescription_view(int) __asm__("mcReq_setSaveDescription");
 extern int saveRec_offsetCardError(int);
 /**
  * Hands the save description to the request layer (mcReq_setSaveDescription).
@@ -15,10 +15,10 @@ extern int saveRec_offsetCardError(int);
  * @param saveDesc  the 976-byte save description
  * @return 0; 2 when the manager is not open, or the request error + 100
  */
-int saveRec_setSaveDescription(int saveDesc) {
+int saveRec_setSaveDescription(sMcSaveParam *saveDesc) {
     int result;
     if (saveRec_isOpen()) {
-        result = saveRec_offsetCardError(mcReq_setSaveDescription_view(saveDesc));
+        result = saveRec_offsetCardError(mcReq_setSaveDescription((char *)saveDesc));
     } else {
         result = 2;
     }
@@ -30,7 +30,7 @@ int saveRec_setSaveDescription(int saveDesc) {
 INCLUDE_ASM("seg/seg_2FDDC8", saveRec_allocBuffer);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern char* TibExtMemAlloc(int, int, int);
+extern void *TibExtMemAlloc(int, int, int);
 extern char str_TAG_SENTINELTAG_SENTINELTAG_SENTINEL[];
 /**
  * Allocates a save-record buffer: @p size bytes plus a 12-byte header holding "TAG_SENTINEL", zeroed.
@@ -66,7 +66,7 @@ int saveRec_allocBuffer(char** out, int allocator, int size, int memType) {
 INCLUDE_ASM("seg/seg_2FDDC8", saveRec_freeBuffer);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern void TibExtMemFree(int, int, int, int);
+extern void TibExtMemFree(int, char *, int, int);
 /**
  * Frees a save-record buffer from saveRec_allocBuffer (header included).
  *
@@ -84,7 +84,7 @@ int saveRec_freeBuffer(int userPtr, int allocator, int size, int memType) {
     saveRec_getMemTypeAlignment(memType, allocInfo, &allocInfo[1]);
     result = saveRec_getBlockSize(size, memType);
     if (userPtr) {
-        TibExtMemFree(allocator, userPtr - 0xC, result, allocInfo[0]);
+        TibExtMemFree(allocator, (char *)(userPtr - 0xC), result, allocInfo[0]);
         result = 0;
     } else {
         result = 4;

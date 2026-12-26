@@ -10,6 +10,7 @@
 #include "sce/eekernel.h"
 #include "sce/libusbkb.h"
 #include "sce/sifdev.h"
+#include "sharedlogin/savedescription.h"
 
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", LobbyMd5_final);
@@ -3053,7 +3054,7 @@ INCLUDE_ASM("seg/seg_2F41F8", slogin_freeSession);
 /* slogin_session: the network account session (0x14C bytes, slogin_createSession). cur / saved are the current and the saved
    phase (mode + handler slots); handler slots hold untyped code addresses (callers cast them). */
 
-extern int TibExtMemFree(int, char *, int, int);
+extern void TibExtMemFree(int, char *, int, int);
 /**
  * Frees the network-account session slogin_session back to its heap (TibExtMemFree) and clears the pointer.
  *
@@ -4408,32 +4409,6 @@ int slogin_getAccountRecordSize(int sizeOut) { saveRec_getStoredSize(34, sizeOut
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", slogin_buildSaveDescription);
 #ifdef SKIP_ASM
-/* The memory-card save's icon.sys (Sony libmc sceMcIconSys, 0x3C4 bytes). */
-typedef int iconIVECTOR[4];
-typedef float iconFVECTOR[4];
-typedef struct {
-    unsigned char Head[4];
-    unsigned short Reserv1;
-    unsigned short OffsLF;
-    unsigned Reserv2;
-    unsigned TransRate;
-    iconIVECTOR BgColor[4];
-    iconFVECTOR LightDir[3];
-    iconFVECTOR LightColor[3];
-    iconFVECTOR Ambient;
-    unsigned short TitleName[34];
-    unsigned char FnameView[64];
-    unsigned char FnameCopy[64];
-    unsigned char FnameDel[64];
-    unsigned char Reserve3[512];
-} sceMcIconSys;
-typedef struct {
-    void *port;                         /* +0x000: the icon data (slogin_buildSaveDescription's parameter) */
-    int id;                             /* +0x004: the icon data size (10606) */
-    sceMcIconSys icon;                  /* +0x008 */
-    int recordSize;                     /* +0x3CC: [U] slogin_buildSaveDescription stores 34, mcHook_computeNewSaveSize reads it */
-} sMcSaveParam;
-
 /* Constant data this function copies from (string literals and local array initialisers). */
 typedef struct { iconFVECTOR v[3]; } sIconLight3;
 typedef struct { iconFVECTOR v; } sIconLight1;
@@ -4441,7 +4416,6 @@ extern sIconLight3 D_00497320; /* light directions */
 extern sIconLight3 D_00497350; /* light colours */
 extern sIconLight1 D_00497380; /* ambient */
 extern char str_EA_Login[];         /* "EA Login" */
-extern int saveRec_setSaveDescription(sMcSaveParam *);
 
 /**
  * Builds the network-account save's description and hands it to the save-record manager (saveRec_setSaveDescription).
