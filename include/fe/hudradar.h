@@ -18,9 +18,7 @@
 // the shared icons and font, then cHUDRadar::calcLayout lays it out), 1-player render cHUDRadar::renderTracker, split-screen render
 // cHUDRadar::renderSplitTracker. updateRadarRiders and setRadarRiderResetFlag ... resetRadarRiders are statics (course progress of all riders).
 //
-// A real C++ class (`#pragma interface`; the equate binds g++'s _vt$9cHUDRadar to cHUDRadar_vtbl). No member has a
-// name source (the assert names radarLoc / messageHeight /
-// offScreenArrowHeight may be locals), so all are unk_XXX. Evidence tags: [R] retail ctor / dtor; [U] retail usage
+// A real C++ class (`#pragma interface`; the equate binds g++'s _vt$9cHUDRadar to cHUDRadar_vtbl). Evidence tags: [R] retail ctor / dtor; [U] retail usage
 // (asm of cHUDRadar::calcLayout / cHUDRadar::renderTracker / cHUDRadar::renderSplitTracker; their C views sTrophyBox_EDA0 / sTrophyBox_FB40 /
 // sTrophyBox_20EC18 in src/fe/hudradar.cpp); [P] the preview build.
 
@@ -32,6 +30,8 @@
 
 
 struct cRider;
+struct cFont;
+struct cTextureElement;
 struct tRect;
 
 // One node of the course-progress path (0x14 bytes): a line across the course at a distance along it. Name ours;
@@ -44,6 +44,11 @@ struct sRadarPathNode {
     float mOriginX;                 // 0x08 [U] getRadarRiderLateralPos: the origin of that measure
     float mOriginY;                 // 0x0C [U] ditto
     float mDistance;                // 0x10 [U] updateRadarRider: the node's distance along the course
+
+    float getAxisX() const { return mAxisX; }
+    float getAxisY() const { return mAxisY; }
+    float getOffsetX(const t4Vector& position) const { return position.x - mOriginX; }
+    float getOffsetY(const t4Vector& position) const { return position.y - mOriginY; }
 };
 
 CHECK_OFFSET(sRadarPathNode, mAxisX, 0x00);
@@ -52,6 +57,17 @@ CHECK_OFFSET(sRadarPathNode, mOriginX, 0x08);
 CHECK_OFFSET(sRadarPathNode, mOriginY, 0x0C);
 CHECK_OFFSET(sRadarPathNode, mDistance, 0x10);
 CHECK_SIZE(sRadarPathNode, 0x14);
+
+// A checkpoint or another mark on the course (0x8 bytes; name ours). [U] the renders: the icon after the five of the
+// strip and the riders, and the place on it.
+struct sRadarMarker {
+    int mType;                      // 0x0
+    float mDistance;                // 0x4 along the course
+
+    enum { kCheckpoint = 1 };       // [U] left out of a timed event under the rule NoCheckpoints
+};
+
+CHECK_SIZE(sRadarMarker, 0x8);
 
 // The course-progress data of a world: the stream data of kind kBxStreamData_Radar (21), which
 // cPS2ChunkResolve::resolve hands to setRadarCourseData. Name ours; [P] the preview's asserts name its first member
@@ -64,9 +80,9 @@ struct sRadarHeader {
     float mCourseLength;            // 0x10 [U] updateRadarRider: a rider's distance is mCourseLength minus its
                                     //      distance left; the renders' percentage
 
-    // The tables after the header (setRadarCourseData keeps them in cHUDRadar_segmentTable / cHUDRadar_markerTable).
+    // The tables after the header (setRadarCourseData keeps them in cHUDRadar).
     sRadarPathNode* getPathNodes() { return (sRadarPathNode*)((char*)this + mPathNodeOffset); }
-    char* getMarkers() { return (char*)this + mMarkerOffset; }
+    sRadarMarker* getMarkers() { return (sRadarMarker*)((char*)this + mMarkerOffset); }
 };
 
 CHECK_OFFSET(sRadarHeader, numRadarPathNodes, 0x00);
@@ -108,34 +124,38 @@ CHECK_OFFSET(tRadarRiderInfo, mRelLateralPos, 0x10);
 CHECK_OFFSET(tRadarRiderInfo, mRelLateralValid, 0x14);
 CHECK_SIZE(tRadarRiderInfo, 0x18);
 
-// The course data (setRadarCourseData / clearRadarCourseData; [P] the preview's asserts name it mpRadarHeader:
-// "!mpRadarHeader", "pRadarData == (const char *) mpRadarHeader") and the riders' progress (resetRadarRiders,
-// updateRadarRiders).
-extern sRadarHeader* cHUDRadar_mpRadarHeader;
-extern sRadarPathNode* cHUDRadar_segmentTable;
-extern tRadarRiderInfo cHUDRadar_riderSlots[6];
+// One of the tracker's icons (cHUDRadar::IconTable; name ours): the texture's name, its size on the screen, the texture.
+struct tRadarIcon {
+    int mHashName;                  // 0x0 [U] init: cUITextureBank::getElementByHashname
+    float mWidth;                   // 0x4
+    float mHeight;                  // 0x8
+    cTextureElement* mpTexture;     // 0xC [U] init stores it
+};
+
+CHECK_SIZE(tRadarIcon, 0x10);
 
 struct cHUDRadar {
-    t2Vector unk_000;                // 0x000 [U] text position x, y (a t2Vector: cHUDRadar::calcLayout stores it as one
-                                     //       unaligned doubleword (sdl/sdr), a t2Vector copy); cHUDRadar::renderTracker
-                                     //       prints the trophy line there
-    float unk_008;                   // 0x008 [U] strip top (cHUDRadar::calcLayout swc1; cHUDRadar::renderTracker lwc1)
-    float unk_00C;                   // 0x00C [U] strip bottom (ditto)
-    float unk_010;                   // 0x010 [U] strip centre x (ditto)
-    float unk_014;                   // 0x014 [U] top of the bar below the top arrow (ditto)
-    float unk_018;                   // 0x018 [U] bottom arrow row (ditto)
-    float unk_01C;                   // 0x01C [U] pixels per course unit (strip height / 10000; ditto)
-    tRect unk_020;                   // 0x020 [U] the tracker rectangle: cHUDRadar::calcLayout copies its area argument (struct
-                                     //       copy, sdl/sdr), cHUDRadar::renderSplitTracker reads X / Y / W / H. Possibly the assert's
-                                     //       radarLoc (".H")
-    float unk_030;                   // 0x030 [U] rectangle h / 10000: split-screen pixels per unit (cHUDRadar::calcLayout swc1;
-                                     //       cHUDRadar::renderSplitTracker lwc1)
-    int unk_034;                     // 0x034 [U] the viewer's AI index from the last frame: both renders compare and
-                                     //       store it (lw/sw)
+    // (Members' names ours, from calcLayout, which sets them all but the last, and the two renders.)
+    t2Vector mTextPosition;         // 0x000 where the percentage done stands
+    float mTop;                     // 0x008 the row of the arrows for riders ahead of the strip
+    float mBottomArrowY;            // 0x00C the row of the arrows for riders behind it
+    float mCentreX;                 // 0x010
+    float mBarTop;                  // 0x014
+    float mBarBottom;               // 0x018
+    float mPixelsPerUnit;           // 0x01C the bar's height for the kWindowLength units of course it shows
+    tRect mArea;                    // 0x020 the rectangle it was laid out in
+    float mSplitPixelsPerUnit;      // 0x030 the same for the whole rectangle, as split screen draws it
+    int mLastViewer;                // 0x034 the rider the last frame was drawn for
     //   the vptr 0x038 [R] cHUDRadar::cHUDRadar stores cHUDRadar_vtbl (1 slot), its dtor restores it;
     //       [P] _vt$9cHUDRadar
 
-    // Methods bound to their retail symbols by asm labels.
+    // IconTable's entries (names ours): [U] the renders. The markers' icons follow their types.
+    enum {
+        kIcon_Bar = 0, kIcon_Viewer = 1, kIcon_Computer = 2, kIcon_Human = 3, kIcon_Arrow = 4, kIcon_Marker = 5,
+        kIcon_SplitViewer = 8, kIcon_SplitComputer = 9, kIcon_SplitHuman = 10, kNumIcons = 11
+    };
+    enum { kMaxRiders = 6 };
+
     cHUDRadar();
     virtual ~cHUDRadar();            // 1 (_$_9cHUDRadar)
     void init(tRect* screenRect, tRect* area);
@@ -145,29 +165,40 @@ struct cHUDRadar {
     static void ShowRadar(bool newValue);
     static int IsRadarShown();
 
-    static char* markerTable __asm__("cHUDRadar_markerTable");
+    // The course's data and how far each rider is on it.
+    static sRadarHeader* mpRadarHeader __asm__("cHUDRadar_mpRadarHeader");          // [P]
+    static sRadarPathNode* PathNodes __asm__("cHUDRadar_segmentTable");
+    static sRadarMarker* Markers __asm__("cHUDRadar_markerTable");
+    static tRadarRiderInfo RiderInfo[kMaxRiders] __asm__("cHUDRadar_riderSlots");
+
+    static tRadarIcon IconTable[kNumIcons] __asm__("cHUDRadar_textureTable");
+    static cFont* Font __asm__("cHUDRadar_font");
     static int instanceCount __asm__("cHUDRadar_instanceCount");
     static int ridersResetFlag __asm__("cHUDRadar_ridersResetFlag");
     static int showRadarFlag __asm__("cHUDRadar_showRadarFlag");
     static int texturesLoadedFlag __asm__("cHUDRadar_texturesLoadedFlag");
 };
 
-CHECK_OFFSET(cHUDRadar, unk_000, 0x000);
-CHECK_OFFSET(cHUDRadar, unk_008, 0x008);
-CHECK_OFFSET(cHUDRadar, unk_00C, 0x00C);
-CHECK_OFFSET(cHUDRadar, unk_010, 0x010);
-CHECK_OFFSET(cHUDRadar, unk_014, 0x014);
-CHECK_OFFSET(cHUDRadar, unk_018, 0x018);
-CHECK_OFFSET(cHUDRadar, unk_01C, 0x01C);
-CHECK_OFFSET(cHUDRadar, unk_020, 0x020);
-CHECK_OFFSET(cHUDRadar, unk_030, 0x030);
-CHECK_OFFSET(cHUDRadar, unk_034, 0x034);
+CHECK_OFFSET(cHUDRadar, mTextPosition, 0x000);
+CHECK_OFFSET(cHUDRadar, mTop, 0x008);
+CHECK_OFFSET(cHUDRadar, mBottomArrowY, 0x00C);
+CHECK_OFFSET(cHUDRadar, mCentreX, 0x010);
+CHECK_OFFSET(cHUDRadar, mBarTop, 0x014);
+CHECK_OFFSET(cHUDRadar, mBarBottom, 0x018);
+CHECK_OFFSET(cHUDRadar, mPixelsPerUnit, 0x01C);
+CHECK_OFFSET(cHUDRadar, mArea, 0x020);
+CHECK_OFFSET(cHUDRadar, mSplitPixelsPerUnit, 0x030);
+CHECK_OFFSET(cHUDRadar, mLastViewer, 0x034);
 CHECK_SIZE(cHUDRadar, 0x3C);
 RETAIL_VTABLE_ALIAS("_vt$9cHUDRadar", "cHUDRadar_vtbl")
 
-extern int cOVStateManager_mIsPauseDialog;
+// cHUDRadar's statics by their symbols, for pc/.
+extern sRadarHeader* cHUDRadar_mpRadarHeader;
+extern sRadarPathNode* cHUDRadar_segmentTable;
+extern tRadarRiderInfo cHUDRadar_riderSlots[6];
 
 extern "C" float getRadarRiderLateralPos(int idx);
+extern "C" void clearRadarCourseData();
 extern "C" void resetRadarRiders();
 extern "C" void setRadarCourseData(sRadarHeader* data);
 extern "C" void setRadarRiderResetFlag(int riderIndex);

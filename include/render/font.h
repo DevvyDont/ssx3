@@ -61,7 +61,11 @@ struct cFont {
     int TextureID;                  // 0x60 [O]; [U] cFont_downloadTexture
     char FontName[32];              // 0x64 [O]; [R] cFont::loadFont sprintf("font:%24s")
 
-    void setScale(float sx, float sy) { Scale.x = BaseScale.x * sx; Scale.y = BaseScale.y * sy; }
+    void setScale(float sx, float sy)
+    {
+        Scale[0] = BaseScale[0] * sx;
+        Scale[1] = BaseScale[1] * sy;
+    }
     void setScale(const t2Vector& scale)                                                                // [O]
     {
         Scale.x = BaseScale.X() * scale.X();
