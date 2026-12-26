@@ -23,7 +23,6 @@
 #include "libc.h"
 
 #ifdef SKIP_ASM
-extern "C" int SNDbankadd(int* out, void* bank);
 #endif
 
 //100%
@@ -147,7 +146,7 @@ void cBankInstance::SyncLoad(char* file, int align)
     if (mAllocLocation == keSoundMemLocation_Sound) {
         gpBankManager->pManager->SetSoundMemLoadLimits(mSoundMemHandle);
     }
-    switch (SNDbankadd(&mBankHandle, data)) {
+    switch (SNDbankadd(&mBankHandle, (BANKVER5*)data)) {
     case kSNDBANKADD_Uploaded: {
         int headerSize = SNDbankheadersize(mBankHandle);
         if (mAllocLocation == keSoundMemLocation_Sound) {
@@ -349,8 +348,6 @@ void cBankInstance::UnshareBank()
 INCLUDE_ASM("sound/bankmanager", cBankInstance_Attach);
 #ifdef SKIP_ASM
 extern "C" void UnAttach__13cBankInstance(cBankInstance*);
-extern "C" int SNDbankadd_2(void* sema, void* bankImage) __asm__("SNDbankadd");
-
 /**
  * Attaches a bank image already in main memory to the bank.
  *
@@ -366,7 +363,7 @@ void cBankInstance::Attach(void* mainMemData, int mainMemSize)
     UnAttach();
     mpMainMemData = (char*)mainMemData;
     mMainMemDataSize = mainMemSize;
-    SNDbankadd_2(&mBankHandle, mainMemData);
+    SNDbankadd(&mBankHandle, (BANKVER5*)mainMemData);
     mBankStatus = USED;
 }
 #endif

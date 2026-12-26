@@ -81,6 +81,7 @@
 #include "bx/memnew.h"
 #include "bx/bxutil.h"
 #include "ealib/filesys.h"
+#include "ealib/hlafile.h"
 #include "ealib/mem.h"
 #include "ealib/refpack.h"
 #include "ealib/threads.h"
@@ -439,7 +440,6 @@ static inline tPose combine(const tPose& a, const tPose& b)
 #endif /* EE_INLINE_ASM */
 }
 
-extern "C" int ASYNCFILE_load(const char* name, int flags);
 void unpack(const void* src, void* dst) __asm__("unpack");
 
 enum { kMaxPendingLoads = 10 };
@@ -450,7 +450,7 @@ static inline bool finishLoad(tRiderLoader* loader)
     int size;
     if (!ASYNCFILE_getstatus(loader->FileOp))
         return false;
-    ASYNCFILE_release(loader->FileOp, (int*)&loader->DataPtr, &size);
+    ASYNCFILE_release(loader->FileOp, (void**)&loader->DataPtr, &size);
     loader->FileOp = -1;
     return true;
 }
@@ -1281,7 +1281,6 @@ t4Vector cRider::getHipPosition() const
 }
 #endif
 
-
 //100%
 INCLUDE_ASM("ai/rider", getHeadPosition__C6cRider);
 #ifdef SKIP_ASM
@@ -1304,7 +1303,6 @@ float cRider::getMass() const
     return (float)weight * (toughness * 1.5003352f + 1.0f) * (mBoostStrength * 10.0f + 1.0f);
 }
 #endif
-
 
 // Grab playback speed: 1 + grab stat * 0.2998.
 //100%
@@ -1627,7 +1625,6 @@ void cRider::updateSplit4()
 }
 #endif
 
-
 //100%
 INCLUDE_ASM("ai/rider", updateSplit5__6cRider);
 #ifdef SKIP_ASM
@@ -1674,7 +1671,6 @@ void cRider::updateSplit8()
         mAnimModel->applyOffset(&mModelOffset);
 }
 #endif
-
 
 //100%
 INCLUDE_ASM("ai/rider", updateSplit9__6cRider);
@@ -1919,7 +1915,6 @@ void cRider::renderShadow()
         RenderShadow();
 }
 #endif
-
 
 //100%
 INCLUDE_ASM("ai/rider", renderFX__6cRider);

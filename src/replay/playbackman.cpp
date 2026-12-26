@@ -31,7 +31,6 @@ INCLUDE_ASM("replay/playbackman", __12cPlaybackMani);
 #ifdef SKIP_ASM
 // PORT: cMemMan_alloc is the game's tagged operator new(size, tag, flags, d); bound by asm label.
 
-
 /**
  * Constructs the mission playback manager and opens the playback archive.
  *
@@ -117,7 +116,7 @@ void cPlaybackMan::update()
     if (AsyncHandle >= 0 && ASYNCFILE_getstatus(AsyncHandle) == kASYNCFILE_Done) {
         void* data = 0;
         int size = 0;
-        ASYNCFILE_release(AsyncHandle, (int*)(&data), &size);
+        ASYNCFILE_release(AsyncHandle, (void**)&data, &size);
         if (data != 0 && size > 0) {
             allocPackData(PlaybackFiles[AsyncFileNum], size);
             PlaybackFiles[AsyncFileNum].Size = size;
@@ -248,10 +247,6 @@ bool cPlaybackMan::isLoaded(int fileId)
 INCLUDE_ASM("replay/playbackman", load__12cPlaybackMani);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-
-
-
-extern "C" int ASYNCFILE_load(char* path, int flags);
 
 /**
  * Starts loading playback file @p key asynchronously; returns 1 when it is already loaded or the load has started.

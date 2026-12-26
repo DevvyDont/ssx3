@@ -19,7 +19,6 @@
 //100%
 INCLUDE_ASM("sound/streamsys", __15cStreamInstanceP12cSndPlayOptsii);
 #ifdef SKIP_ASM
-extern "C" int SNDSTRM_create(void* desc, int n, int m, void* mem, int size);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 
@@ -218,7 +217,7 @@ int cStreamInstance::GetStatus(void* out)
 {
     int result;
     SNDSYS_entercritical();
-    result = SNDSTRM_status(mHandle, (int*)out);
+    result = SNDSTRM_status(mHandle, (SNDSTREAMSTATUS*)out);
     SNDSYS_leavecritical();
     return result;
 }
@@ -227,8 +226,6 @@ int cStreamInstance::GetStatus(void* out)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/streamsys", GetRequestStatus__15cStreamInstanceiPi);
 #ifdef SKIP_ASM
-int SNDSTRM_requeststatus_view(int h, int a1) __asm__("SNDSTRM_requeststatus");
-
 /**
  * Reads the status of a stream's current request: the stream status first (into @p out, or a local buffer), then
  * SNDSTRM_requeststatus of the request it names.
@@ -244,7 +241,7 @@ int cStreamInstance::GetRequestStatus(int requestStatus, int* out)
     int result;
     GetStatus(status);
     SNDSYS_entercritical();
-    result = SNDSTRM_requeststatus_view(status[1], requestStatus);
+    result = SNDSTRM_requeststatus(status[1], (SNDREQUESTSTATUS*)requestStatus);
     SNDSYS_leavecritical();
     return result;
 }
@@ -929,8 +926,6 @@ bool cStreamSys::STREAM_IsCurrRequestedRead(int idx)
 //100%
 INCLUDE_ASM("sound/streamsys", STREAM_IsRequestedDequeued__10cStreamSysi);
 #ifdef SKIP_ASM
-// PORT: the unit declares SNDSTRM_requeststatus(int, int); this call passes an out buffer
-
 /**
  * Tells whether a stream request is finished: its request status is kSNDREQUEST_Done or the query fails.
  *
@@ -939,19 +934,17 @@ INCLUDE_ASM("sound/streamsys", STREAM_IsRequestedDequeued__10cStreamSysi);
  */
 bool cStreamSys::STREAM_IsRequestedDequeued(int handle)
 {
-    int st[4];
+    SNDREQUESTSTATUS st;
     int result;
     SNDSYS_entercritical();
-    result = SNDSTRM_requeststatus(handle, st);
+    result = SNDSTRM_requeststatus(handle, &st);
     SNDSYS_leavecritical();
-    return st[0] == kSNDREQUEST_Done || result < 0;
+    return st.state == kSNDREQUEST_Done || result < 0;
 }
 #endif
 //100%
 INCLUDE_ASM("sound/streamsys", STREAM_IsRequestedPlaying__10cStreamSysi);
 #ifdef SKIP_ASM
-// PORT: the unit declares SNDSTRM_requeststatus(int, int); this call passes an out buffer
-
 /**
  * Tells whether a stream request is playing: its request status is kSNDREQUEST_Playing and the query succeeds.
  *
@@ -960,12 +953,12 @@ INCLUDE_ASM("sound/streamsys", STREAM_IsRequestedPlaying__10cStreamSysi);
  */
 bool cStreamSys::STREAM_IsRequestedPlaying(int handle)
 {
-    int st[4];
+    SNDREQUESTSTATUS st;
     int result;
     SNDSYS_entercritical();
-    result = SNDSTRM_requeststatus(handle, st);
+    result = SNDSTRM_requeststatus(handle, &st);
     SNDSYS_leavecritical();
-    return st[0] == kSNDREQUEST_Playing && !(result < 0);
+    return st.state == kSNDREQUEST_Playing && !(result < 0);
 }
 #endif
 

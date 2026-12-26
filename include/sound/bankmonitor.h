@@ -530,9 +530,7 @@ extern void* cBankMonitor_vtbl[];
 extern void* cMonitor_vtbl[];
 
 extern "C" int ExpScale(int vol, float dist, float range);
-extern "C" int PATH_openVoice(int id, char* name, int a2, void* a3, int a4, int a5, void* buf, int size);
 extern "C" void func_002B07E8(cSpeechInstance* speechInstance, int value);
-extern "C" void PATH_create(char* mpf);
 
 inline int cSndPlayOpts::OPTS_Instance() { return mInst; }
 inline SNDPLAYOPTS* cSndPlayOpts::OPTS_Current() { return &mCurrent[mInst]; }

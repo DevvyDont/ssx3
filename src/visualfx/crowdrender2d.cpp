@@ -60,7 +60,6 @@ struct sCrowdAnimDef_B6D0 {
 
 extern sCrowdAnimDef_B6D0 cCrowdRender2D_mAnimTable_B6D0[] __asm__("cCrowdRender2D_mAnimTable");
 extern "C" int FILE_load(const char* name, int flags);
-extern "C" SHAPE* SHAPE_locate(int file, const char* name);
 extern "C" int MEM_free(int file);
 
 /**
@@ -78,7 +77,7 @@ void cCrowdRender2D_init(int* self)
     for (i = 0; i < 1; i++) {
         int j;
         for (j = 0; j < cCrowdRender2D_mAnimTable_B6D0[i].count; j++) {
-            SHAPE* shape = SHAPE_locate(self[0], cCrowdRender2D_mAnimTable_B6D0[i].names[j]);
+            SHAPE* shape = SHAPE_locate((SHAPEFILE*)self[0], cCrowdRender2D_mAnimTable_B6D0[i].names[j]);
             cCrowdRender2D_mAnimTable_B6D0[i].shapes[j] = shape;
             cCrowdRender2D_mAnimTable_B6D0[i].handles[j] =
                 cGraphicsMan_TheGraphicsMan->AddTexture(shape, cCrowdRender2D_mAnimTable_B6D0[i].names[j], 0, 0, -1);

@@ -5,6 +5,7 @@
 #include "util/bxps2memcard.h"
 #include "main/ssxapp.h"
 #include "util/locale.h"
+#include "ealib/hlafile.h"
 #include "ealib/threads.h"
 #include "bx/bxutil.h"
 #include "bx/memnew.h"
@@ -507,13 +508,13 @@ INCLUDE_ASM("util/bxps2memcard", gameLink_createThread);
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void* gameLink_alloc_29D0(const char* name, int size, int zeroFlag) __asm__("gameLink_alloc");
 extern "C" int gameLink_free_29D0(void* block) __asm__("gameLink_free");
-extern "C" int THREAD_createparam(THREAD* thread, int entryProc, int param, void* stackAddr, int stackSize,
-                                  int priority);
 
-// A GameLink thread handle (0xC bytes; name ours): the stack gameLink_createThread allocates, then REAL's THREAD record that
+// A GameLink thread handle (0xC bytes; name ours): the stack gameLink_createThread allocates, then REAL's THREAD
+// record that
 // THREAD_createparam fills.
 struct tGameLinkThread {
-    void* stack;                    // 0x0 [U] gameLink_createThread allocates it ("threadstack"); gameLink_destroyThread frees it
+    // 0x0 [U] gameLink_createThread allocates it ("threadstack"); gameLink_destroyThread frees it
+    void* stack;
     THREAD thread;                  // 0x4 [U] THREAD_createparam's record
 };
 
@@ -548,7 +549,8 @@ tGameLinkThread* gameLink_createThread_impl(int threadEntry, int threadArg, int 
     thread->stack = 0;
     thread->stack = gameLink_alloc_29D0("threadstack", size, 0);
     if (thread->stack != 0) {
-        if (THREAD_createparam(&thread->thread, threadEntry, threadArg, thread->stack, size, 99) == 0) {
+        if (THREAD_createparam(&thread->thread, (void (*)(void))threadEntry, (void*)threadArg, thread->stack, size,
+                               99) == 0) {
             gameLink_free_29D0(thread->stack);
             thread->stack = 0;
         }
@@ -667,7 +669,8 @@ extern "C" void atof();
 void atoi_view() __asm__("atoi");
 void bsearch_view() __asm__("bsearch");
 void qsort_view() __asm__("qsort");
-// A GameLink platform function table (names ours, from the routine stored in each slot; word 0 is not written by the filler).
+// A GameLink platform function table (names ours, from the routine stored in each slot; word 0 is not written by the
+// filler).
 struct tGameLinkPlatFuncs {
     void* unk_00;                   // 0x00
     void* pfnStrlen;                // 0x04 strlen
@@ -2378,7 +2381,6 @@ INCLUDE_ASM("util/bxps2memcard", enterState__11cPS2MemCardi);
 #ifdef SKIP_ASM
 extern "C" int startGetInfo__11cPS2MemCard(cPS2MemCard* self);
 extern "C" void markIconSysUnreadable__11cPS2MemCardi(cPS2MemCard* self, int a1);
-extern "C" int ASYNCFILE_load(char* path, int a1);
 
 struct sIconSys_48C0 {
     char head[4];               // 0x000
@@ -2402,7 +2404,6 @@ static inline int slotOf_48C0(int state, int a, int b)
 {
     return state == a ? 1 : (state == b ? 2 : 0);
 }
-
 
 /**
  * Moves the memory-card driver to a new state and issues the libmc request that state starts.
@@ -3195,7 +3196,6 @@ extern "C" void issueDeletePath__11cPS2MemCard(cPS2MemCard* self);
 // PORT: void-returning alias of MEM_fill (memset); the unused result changes register choice in case 6.
 extern "C" void MEM_fill_v(void* dst, int c, int n) __asm__("MEM_fill");
 
-
 /**
  * Advances the memory-card state machine; called every frame.
  *
@@ -3428,7 +3428,7 @@ void cPS2MemCard::Update()
         }
         mIconFileData = 0;
         mIconFileSize = 0;
-        ASYNCFILE_release(mIconFileHandle, (int*)(&mIconFileData), &mIconFileSize);
+        ASYNCFILE_release(mIconFileHandle, (void**)&mIconFileData, &mIconFileSize);
         this->enterState(mState + 1);
         return;
     case 22:

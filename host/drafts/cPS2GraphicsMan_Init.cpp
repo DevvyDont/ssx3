@@ -1,26 +1,3 @@
-// Sony EE kernel SemaParam / ThreadParam (eekernel.h). PORT/TODO: local until a shared SDK header exists.
-struct SemaParam {
-    int currentCount;
-    int maxCount;
-    int initCount;
-    int numWaitThreads;
-    unsigned int attr;
-    unsigned int option;
-};
-struct ThreadParam {
-    int status;
-    void* (*entry)(void*);
-    void* stack;
-    int stackSize;
-    void* gpReg;
-    int initPriority;
-    int currentPriority;
-    unsigned int attr;
-    unsigned int option;
-    int waitType;
-    int waitId;
-    int wakeupCount;
-};
 enum { kTHS_DORMANT = 0x10 };
 
 // The VU0 helper context ($gp object; its first word is the VIF0 DMA channel, sceDmaGetChan(0)).
@@ -153,7 +130,7 @@ extern "C" void cPS2GraphicsMan_Init(cPS2GraphicsMan* self)
     ThreadParam thread;
     memset(&thread, 0, sizeof(thread));
     thread.status = kTHS_DORMANT;
-    thread.entry = dma_runKickThread;
+    thread.entry = (void (*)(void))dma_runKickThread;
     thread.stackSize = sizeof(self->mKickThreadStack);
     thread.stack = self->mKickThreadStack;
     thread.gpReg = _gp_Init;

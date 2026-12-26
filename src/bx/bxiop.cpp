@@ -246,30 +246,6 @@ extern "C" void bxIop_onPowerOff(int sema)
 INCLUDE_ASM("bx/bxiop", bxIop_installPowerOffHandler);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-// Sony EE kernel ThreadParam / SemaParam.
-struct sThreadParam_9930 {
-    int status;
-    void (*entry)(int);
-    void* stack;
-    int stackSize;
-    void* gpReg;
-    int initPriority;
-    int currentPriority;
-    unsigned int attr;
-    unsigned int option;
-    int waitType;
-    int waitId;
-    int wakeupCount;
-};
-struct sSemaParam_9930 {
-    int count;
-    int maxCount;
-    int initCount;
-    int numWaitThreads;
-    unsigned int attr;
-    unsigned int option;
-};
-
 /**
  * Sets up a semaphore, a worker thread running bxIop_powerOffThread and a callback (bxIop_onPowerOff) that wakes it.
  *
@@ -280,20 +256,20 @@ struct sSemaParam_9930 {
  */
 extern "C" void bxIop_installPowerOffHandler(void)
 {
-    sThreadParam_9930 tp;
-    sSemaParam_9930 sema;
+    ThreadParam tp;
+    SemaParam sema;
     if (sceSifSearchModuleByName("dev9") >= 0) {
         sema.initCount = 0;
         sema.maxCount = 1;
         sema.option = 0;
-        bxIop_powerOffSema = CreateSema((int*)(&sema));
+        bxIop_powerOffSema = CreateSema(&sema);
         tp.stackSize = 0x2000;
         tp.gpReg = &_gp;
-        tp.entry = bxIop_powerOffThread;
+        tp.entry = (void (*)(void))bxIop_powerOffThread;
         tp.stack = bxIop_powerOffThreadStack;
         tp.initPriority = 1;
         bxIop_powerOffThreadId = CreateThread(&tp);
-        StartThread(bxIop_powerOffThreadId, bxIop_powerOffSema);
+        StartThread(bxIop_powerOffThreadId, (void*)bxIop_powerOffSema);
         sceCdPOffCallback(bxIop_onPowerOff, bxIop_powerOffSema);
     }
 }

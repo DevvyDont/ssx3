@@ -4,6 +4,7 @@
 #include "bx/memory.h"
 #include "libc.h"
 #include "ealib/mem.h"
+#include "ealib/refpack.h"
 
 //100%
 INCLUDE_ASM("animation/mdfarchive", __11cMdfArchive);
@@ -200,7 +201,6 @@ struct sMdfHeader {
     short count; // 0x4
 };
 
-
 /**
  * Finds a model part in the MDF archive by name.
  *
@@ -220,7 +220,6 @@ char* cMdfArchive::getModelPart(const char* name) const
     return 0;
 }
 #endif
-
 
 //100%
 INCLUDE_ASM("animation/mdfarchive", getModelPartPtrByIndex__11cMdfArchivei);
@@ -242,11 +241,8 @@ int cMdfArchive::getModelPartPtrByIndex(int index)
 //100%
 INCLUDE_ASM("animation/mdfarchive", getModelPartByIndex__C11cMdfArchivei);
 #ifdef SKIP_ASM
-extern "C" void unpack(void* src, void* dst);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 extern const char str_MdfModel_pct_s[];
-
-
 
 /**
  * Returns a new heap copy of one archive part: its 0x60-byte header followed by the unpacked data.

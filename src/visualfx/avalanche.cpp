@@ -37,9 +37,6 @@
 #include "world/world.h"
 #include "world/worldrecords.h"
 
-extern "C" int FILESYS_readsync(int handle, int offset, void* data, int size, int priority);
-extern "C" void FILESYS_writesync(int handle, int offset, void* data, int size, int priority);
-
 const float kKeyFrameHertz = 30.0f;             // the frames of a node's history in a second
 const float kAvalancheResolutionUnits = 2.0f;   // what one in a frame's position stands for
 const float kMaxTurnInFrame = 2.0943951f;       // what 255 in a frame's turn stands for: 120 degrees
@@ -718,7 +715,7 @@ void cAvalanche::SaveData(bool littleEndian, const char* extension)
     char filename[256];
     sprintf(filename, "%s.%s", (char*)race->getLocationFile(race->getLocationID()), extension);
     int file;
-    if (FILESYS_opensync((int)filename, 38, 100, &file)) {
+    if (FILESYS_opensync(filename, 38, 100, &file)) {
         tAvalanche* avalanche;
         for (avalanche = m_avalancheList; avalanche; avalanche = avalanche->m_next) {
             for (tAvalancheNode* node = avalanche->m_nodeList; node; node = node->m_next)
@@ -776,7 +773,7 @@ void cAvalanche::LoadData()
     m_resolved = 0;
     m_badCookie = 1;
     int file;
-    if (FILESYS_opensync((int)filename, 1, 100, &file)) {
+    if (FILESYS_opensync(filename, 1, 100, &file)) {
         end();
         if (m_filedata && m_fileDataDeleteable) cMemMan_free(m_filedata);
         int* header = (int*)operator_new(8, filename, 0, 0);

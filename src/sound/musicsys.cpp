@@ -193,8 +193,6 @@ void cSongInstance::Resume()
 //100%
 INCLUDE_ASM("sound/musicsys", SendMusicEvent__13cSongInstanceii);
 #ifdef SKIP_ASM
-extern "C" void PATH_postEvent(int id, short v);
-
 /**
  * Sends a music event to the song's Pathfinder players (PATH_postEvent(-1, v)), or parks it until they open.
  *
@@ -217,8 +215,6 @@ void cSongInstance::SendMusicEvent(int musicEvent, int force)
     }
 }
 #endif
-
-extern "C" int PATH_setVolume(unsigned int mask, int val);
 
 //100%
 INCLUDE_ASM("sound/musicsys", SetVolume__13cSongInstancei);
@@ -285,7 +281,6 @@ INCLUDE_ASM("sound/musicsys", Update__13cSongInstancei);
 #ifdef SKIP_ASM
 extern "C" bool IsMPFLoaded__9cMusicSysi(cMusicSys* self, int force);
 
-
 /**
  * Updates a song: opens its Pathfinder streams once the MPF file is loaded, then keeps the low-pass and volume set.
  *
@@ -310,7 +305,7 @@ void cSongInstance::Update(int force)
         if (gMusicSys->IsMPFLoaded(force) == 0)
             return;
         mStreamsOpen = 1;
-        PATH_create(gMusicSys->GetMPFFile());
+        PATH_create((PATHFILE*)gMusicSys->GetMPFFile());
         char buf[256];
         sprintf(buf, "%s%s", mPath, mpConfig->mMusData);
         mHandle = PATH_openVoice(0x11000001, buf, 500, &mPlayOpts, 2, 150, mpPathfinderStream, 0x37000);
@@ -446,20 +441,18 @@ int cSongInstance::GetRandomPhraseStart()
 //100%
 INCLUDE_ASM("sound/musicsys", GetPathStatus__13cSongInstance);
 #ifdef SKIP_ASM
-extern "C" void PATH_status(int, void*);
-
 /**
- * Returns word 9 of the main path stream's status (PATH_status(0x11000001)).
+ * Returns the node of the path file that the main stream is at (PATH_status), -1 for none.
  *
  * cSSXAudio::PostMusicRequest treats -1 as no playing stream.
  *
- * @return the status word
+ * @return the node
  */
 int cSongInstance::GetPathStatus()
 {
-    int buf[11];  // PATH_status fills 11 words (0x2C): retail's frame has the room (ra at sp + 0x30)
-    PATH_status(0x11000001, buf);
-    return buf[9];
+    PATHSTATUS status;
+    PATH_status(0x11000001, &status);
+    return status.curnode;
 }
 #endif
 
@@ -475,20 +468,13 @@ INCLUDE_ASM("sound/musicsys", GetStreamStatus__13cSongInstancePv);
 int cSongInstance::GetStreamStatus(void* out)
 {
     return this->GetStreamHandle() < 0 ? -1 : SNDSTRM_status(
-            this->GetStreamHandle(), (int*)out);
+            this->GetStreamHandle(), (SNDSTREAMSTATUS*)out);
 }
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/musicsys", GetRequestStatus__13cSongInstancePv);
 #ifdef SKIP_ASM
-struct sBmInfo {
-    int a;
-    int handle;
-    int c;
-    int d;
-};
-
 /**
  * Reads the status of the song stream's current request (SNDSTRM_requeststatus) into the given buffer.
  *
@@ -498,9 +484,9 @@ struct sBmInfo {
  */
 void cSongInstance::GetRequestStatus(void* requestStatus)
 {
-    sBmInfo info;
+    SNDSTREAMSTATUS info;
     GetStreamStatus(&info);
-    SNDSTRM_requeststatus(info.handle, (int*)requestStatus);
+    SNDSTRM_requeststatus(info.currentrequest, (SNDREQUESTSTATUS*)requestStatus);
 }
 #endif
 
@@ -1876,9 +1862,6 @@ void cMusicSys::SetHoldEvents(int holdEvents)
 //100%
 INCLUDE_ASM("sound/musicsys", LoadMPFFile__9cMusicSysPvi);
 #ifdef SKIP_ASM
-void ASYNCFILE_cancel_view(void* f) __asm__("ASYNCFILE_cancel");
-void ASYNCFILE_release_view(void* f, int a, int b) __asm__("ASYNCFILE_release");
-extern "C" void* ASYNCFILE_loadat(void* name, void* buf, int size);
 extern "C" void FILE_loadat(void* name, void* buf, int size);
 
 /**
@@ -1892,11 +1875,11 @@ extern "C" void FILE_loadat(void* name, void* buf, int size);
 void cMusicSys::LoadMPFFile(void* name, int sync)
 {
     if (mpMpfFile != 0) {
-        ASYNCFILE_cancel_view(mpMpfFile);
-        ASYNCFILE_release_view(mpMpfFile, 0, 0);
+        ASYNCFILE_cancel((int)mpMpfFile);
+        ASYNCFILE_release((int)mpMpfFile, 0, 0);
     }
     if (sync == 0) {
-        mpMpfFile = ASYNCFILE_loadat(name, mMPFFile, 25600);
+        mpMpfFile = (void*)ASYNCFILE_loadat((char*)name, mMPFFile, 25600);
     } else {
         FILE_loadat(name, mMPFFile, 25600);
     }
@@ -1906,8 +1889,6 @@ void cMusicSys::LoadMPFFile(void* name, int sync)
 //100%
 INCLUDE_ASM("sound/musicsys", IsMPFLoaded__9cMusicSysi);
 #ifdef SKIP_ASM
-int ASYNCFILE_getstatus_view(void*) __asm__("ASYNCFILE_getstatus");
-
 /**
  * Returns whether the MPF file can be used: force set, or the async load (mpMpfFile) reports kASYNCFILE_Done.
  *
@@ -1921,7 +1902,7 @@ bool cMusicSys::IsMPFLoaded(int force)
         return true;
     }
     asyncFile = mpMpfFile;
-    if (asyncFile != 0 && ASYNCFILE_getstatus_view(asyncFile) == kASYNCFILE_Done) {
+    if (asyncFile != 0 && ASYNCFILE_getstatus((int)asyncFile) == kASYNCFILE_Done) {
         return true;
     }
     return false;

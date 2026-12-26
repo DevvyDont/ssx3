@@ -24,6 +24,7 @@
 #include "worldpainter/regiontypes.h"
 #include "bx/memory.h"
 #include "ealib/filesys.h"
+#include "ealib/hlafile.h"
 #include "ealib/mem.h"
 #include "ealib/refpack.h"
 #include "visualfx/visualeffectsman.h"
@@ -196,7 +197,7 @@ void cWorldPainterSection::update()
     if (st == kWPSection_Loading && ASYNCFILE_getstatus(m_iAsyncHandle) == st) {
         void* packData = 0;
         int packSize = 0;
-        ASYNCFILE_release(m_iAsyncHandle, (int*)(&packData), &packSize);
+        ASYNCFILE_release(m_iAsyncHandle, (void**)&packData, &packSize);
         if (packData != 0) {
             if (packSize > 0) {
                 int unpackedSize = unpacksizez((unsigned char*)packData);
@@ -220,7 +221,6 @@ void cWorldPainterSection::update()
 //100%
 INCLUDE_ASM("worldpainter/worldpainterman", load__20cWorldPainterSectionRC9cBXString);
 #ifdef SKIP_ASM
-extern "C" int ASYNCFILE_load_B4D8(const char*, int) __asm__("ASYNCFILE_load");
 /**
  * Starts an asynchronous load of a section's world-painter file.
  *
@@ -233,7 +233,7 @@ extern "C" int ASYNCFILE_load_B4D8(const char*, int) __asm__("ASYNCFILE_load");
 void cWorldPainterSection::load(const cBXString& fileName)
 {
     m_iStreamed = 0;
-    m_iAsyncHandle = ASYNCFILE_load_B4D8(("|" + fileName + ".swp").Str, 0);
+    m_iAsyncHandle = ASYNCFILE_load(("|" + fileName + ".swp").Str, 0);
     int n = m_iAsyncHandle;
     m_iState = n <= 0 ? 2 : 1;
 }
@@ -294,7 +294,6 @@ struct sReloc_B5F0 {
     int count;          // 0x4
     int offs[1];        // 0x8
 };
-
 
 /**
  * Relocates a section's loaded data and marks it resolved.

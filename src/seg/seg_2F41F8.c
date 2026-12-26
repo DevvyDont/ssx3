@@ -1765,7 +1765,9 @@ INCLUDE_ASM("seg/seg_2F41F8", NetSession_destroy);
  *
  * @param session  the session
  */
-void NetSession_destroy(int *session) {
+void NetSession_destroy(struct sSess *sess) {
+    int *session = (int *)sess;
+
     NetLib_resolveService(NetSession_destroyService, 'sess', 'dest');
     NetLib_callService(NetSession_destroyService, 1, *session, 0, 0, 0, 0, 0, 1, 0);
     RpcFree(session);
@@ -1903,7 +1905,8 @@ extern void c59_5908(int *) __asm__("NetSession_update");
  * @param len  data length, or negative for a C string
  * @return 0
  */
-int NetSession_send(int *self, int packetKind, int packetArg, char *str, int len) {
+int NetSession_send(struct sSess *sess, int packetKind, int packetArg, char *str, int len) {
+    int *self = (int *)sess;
     unsigned char hdr[12];
     sSessSendList io;
     c59_5908(self);
@@ -2078,7 +2081,7 @@ INCLUDE_ASM("seg/seg_2F41F8", NetSession_getTick);
  *
  * @return milliseconds since the IOP queue's timer started
  */
-int NetSession_getTick(void) { return NetTick(); }
+int NetSession_getTick(struct sSess *self) { return NetTick(); }
 #endif
 
 //100%

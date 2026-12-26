@@ -4,6 +4,7 @@
 #include "world/worldcache.h"
 #include "bx/memory.h"
 #include "ealib/mem.h"
+#include "ealib/refpack.h"
 #include "ealib/stream.h"
 #include "libc.h"
 
@@ -33,7 +34,7 @@ cStreamMan::cStreamMan()
     size = cStreamMan_min(0x80000, size);
     void* buf = operator_new(size, "cStreamMan CDBUFFER", 0, 0);
     m_streamBuffer = (char*)buf;
-    m_streamHandle = (int)STREAM_create(2, 1, 1, (char*)buf, size);
+    m_streamHandle = STREAM_create(2, 1, 1, (char*)buf, size);
     m_streamRequest = 0;
     m_pDecompressBuffer = (char*)operator_new(0x14000, "cStreamMan DECOMPRESS", 0, 0);
     reset();
@@ -286,8 +287,6 @@ void cStreamMan::update()
 }
 #endif
 
-extern "C" void* unpack(int src, int dst);
-
 //100%
 INCLUDE_ASM("world/streamman", cStreamMan_decompressChunk__FPviii);
 #ifdef SKIP_ASM
@@ -304,7 +303,7 @@ INCLUDE_ASM("world/streamman", cStreamMan_decompressChunk__FPviii);
  */
 void* cStreamMan::decompressChunk(int dst, int srcSize, int src)
 {
-    return unpack(src, dst);
+    return (void*)unpack((void*)src, (void*)dst);
 }
 #endif
 
@@ -332,7 +331,6 @@ struct sStreamMan7238 {
     int result;                 // 0xCC
     char* dst;                  // 0xD0
 };
-
 
 /**
  * Hands a buffer of streamed world data, block by block, to the world cache.

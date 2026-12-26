@@ -117,7 +117,6 @@ extern "C" void tIntcHandlerTable_init(tIntcHandlerTable* self)
 }
 #endif
 
-
 //99.29%
 INCLUDE_ASM("render/bxps2intc", tIntcHandlerTable_shutdown__FPv);
 #ifdef SKIP_ASM
@@ -179,7 +178,7 @@ int DisableIntc_view(int ch) __asm__("DisableIntc");
 extern "C" void tIntcHandlerTable_addIntcHandler(tIntcHandlerTable* self, int cause, int (*handler)(void), int next)
 {
     DisableIntc_view(cause);
-    self->mIntCID[cause] = AddIntcHandler(cause, (void (*)(void))handler, next);
+    self->mIntCID[cause] = AddIntcHandler(cause, (int (*)(int))handler, next);
     EnableIntc(cause);
 }
 #endif

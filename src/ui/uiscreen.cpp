@@ -115,7 +115,6 @@ extern "C" void cUIScreen__cUIScreen(cUIScreen* self, int flags)
 //100%
 INCLUDE_ASM("ui/uiscreen", setData__9cUIScreenP15tUIScreenHeader);
 #ifdef SKIP_ASM
-extern "C" void* unpack(void* src, void* dst);
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
 
 /**
@@ -173,7 +172,6 @@ tUIFrameHeader* cUIScreen::getFrameByIndex(unsigned short frame)
     return 0;
 }
 #endif
-
 
 //100%
 INCLUDE_ASM("ui/uiscreen", getFrameByLabel__9cUIScreenUi);
@@ -974,7 +972,6 @@ cUIThing* cUIScreen::createObjectByStruct(tUIBaseObject* rec)
     return 0;
 }
 #endif
-
 
 //100%
 INCLUDE_ASM("ui/uiscreen", onInput__9cUIScreenPC8cUIInput);

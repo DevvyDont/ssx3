@@ -207,13 +207,6 @@ void cAsyncSys::ASYNCSYS_DeInit()
 //100%
 INCLUDE_ASM("sound/asyncsys", ASYNCSYS_StartLoad__9cAsyncSys);
 #ifdef SKIP_ASM
-extern "C" int ASYNCFILE_loadat(char* name, void* buf, int size);
-extern "C" int ASYNCFILE_load(char* name, int a1);
-
-
-
-
-
 /**
  * Starts the next queued sound-bank load when the async system is idle and something is queued.
  *
@@ -334,7 +327,6 @@ void cAsyncSys::ASYNCSYS_QueueLoad(int bankId, const char* name, int memType, in
 INCLUDE_ASM("sound/asyncsys", ASYNCSYS_Cancel__9cAsyncSysi);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-
 
 static inline int IsEmpty_UserHandle(cAsyncSys* s)
 {
@@ -500,8 +492,6 @@ void cAsyncSys::ASYNCSYS_Cancel(int id)
 //100%
 INCLUDE_ASM("sound/asyncsys", ASYNCSYS_Update__9cAsyncSys);
 #ifdef SKIP_ASM
-extern "C" int SNDbankadd(int* out, void* bank);
-
 /**
  * Polls the sound-bank load in progress and, once it has finished, registers the bank, hands it to the owner and starts
  * the next load.
@@ -544,13 +534,13 @@ void cAsyncSys::ASYNCSYS_Update()
         case kASYNCFILE_Done: {
             void* buf = 0;
             int size = 0;
-            ASYNCFILE_release(mHandle, (int*)(&buf), &size);
+            ASYNCFILE_release(mHandle, (void**)&buf, &size);
             if (size > 0) {
-                if (SNDbankadd(&mHandle, buf) != kSNDBANKADD_Uploaded) {
+                if (SNDbankadd(&mHandle, (BANKVER5*)buf) != kSNDBANKADD_Uploaded) {
                     SNDbankremove(mHandle);
                     void* allocBuffer = ASYNCSYS_OnAsyncMainMemAlloc(mUserHandle.Peek(), size, mMainMemFlags.Peek());
                     MEM_copy(allocBuffer, buf, size);
-                    SNDbankadd(&mHandle, allocBuffer);
+                    SNDbankadd(&mHandle, (BANKVER5*)allocBuffer);
                     ASYNCSYS_OnEndAsyncLoad(mUserHandle.Peek(), mHandle, keAsyncSysEndState_Complete,
                                             mFilename[mFilenameIndex.Peek()], allocBuffer, size);
                 } else {
@@ -602,9 +592,9 @@ void cAsyncSys::ASYNCSYS_Update()
         case kASYNCFILE_Done: {
             void* buf = 0;
             int size = 0;
-            ASYNCFILE_release(mHandle, (int*)(&buf), &size);
+            ASYNCFILE_release(mHandle, (void**)&buf, &size);
             if (size > 0) {
-                SNDbankadd(&mHandle, buf);
+                SNDbankadd(&mHandle, (BANKVER5*)buf);
                 ASYNCSYS_OnEndAsyncLoad(mUserHandle.Peek(), mHandle, keAsyncSysEndState_Complete,
                                         mFilename[mFilenameIndex.Peek()], buf, size);
             } else {

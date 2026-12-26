@@ -1988,12 +1988,12 @@ INCLUDE_ASM("sound/ssxSpeech", CheerOnStreamDoneCallback__9cSSXAudioP16cMonitorI
 #ifdef SKIP_ASM
 bool cSSXAudio::CheerOnStreamDoneCallback(cMonitorInstance* event)
 {
-    int status[4];
+    SNDREQUESTSTATUS status;
     SNDSYS_entercritical();
-    int result = SNDSTRM_requeststatus(event->mData1, status);
+    int result = SNDSTRM_requeststatus(event->mData1, &status);
     SNDSYS_leavecritical();
     if (result >= 0) {
-        if (status[0] == kSNDREQUEST_Done) {
+        if (status.state == kSNDREQUEST_Done) {
             PlayTrickCheer(0, 0);
             return true;
         }

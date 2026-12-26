@@ -82,11 +82,11 @@ int cBankMonitorInstance::DonePlaying()
         return result == kSNDSEQ_Stopped || result < 0;
     }
     case MONITOR_STREAM: {
-        int st[4];
+        SNDREQUESTSTATUS st;
         SNDSYS_entercritical();
-        if (SNDSTRM_requeststatus(mHandle, st) >= 0) {
+        if (SNDSTRM_requeststatus(mHandle, &st) >= 0) {
             SNDSYS_leavecritical();
-            return st[0] == kSNDREQUEST_Done;
+            return st.state == kSNDREQUEST_Done;
         }
         SNDSYS_leavecritical();
         return 1;
@@ -500,7 +500,6 @@ void cBankMonitorInstance::StopSound()
 //100%
 INCLUDE_ASM("sound/bankmonitor", RestartSound__20cBankMonitorInstanceP12cBankMonitor);
 #ifdef SKIP_ASM
-extern "C" int SNDBANK_play(int a, int b, void* desc);
 extern "C" int SNDMIDI_play(void* desc, int a, int b, int c);
 
 // Starts a sound that went out of range again, silent: its monitor sets the volume next. A stream isn't restarted.
@@ -598,14 +597,14 @@ void cBankMonitorInstance::Update3D(cBankMonitor* bm, float time)
     if (*(int*)this == 0) {
         return;
     }
-    int st[4];
+    SNDREQUESTSTATUS st;
     SNDPLAYOPTS pos;
     int vol = 0;
     if (mMonitorType == MONITOR_STREAM) {
         SNDSYS_entercritical();
-        int result = SNDSTRM_requeststatus(mHandle, st);
+        int result = SNDSTRM_requeststatus(mHandle, &st);
         SNDSYS_leavecritical();
-        if (result <= 0 && st[0] != kSNDREQUEST_Playing) {
+        if (result <= 0 && st.state != kSNDREQUEST_Playing) {
             return;
         }
     }

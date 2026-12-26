@@ -468,7 +468,6 @@ INCLUDE_ASM("fe/feboltfilemanager", purge__18cFEBoltFileManager);
 #ifdef SKIP_ASM
 extern "C" void freeFile__18cFEBoltFileManagerii(cFEBoltFileManager* self, int bank, int i);
 
-
 /**
  * Empties the FE file cache and frees its file-index hash table.
  *
@@ -497,11 +496,9 @@ void cFEBoltFileManager::purge()
 INCLUDE_ASM("fe/feboltfilemanager", unpackFile__18cFEBoltFileManageriP9tBoltFile);
 #ifdef SKIP_ASM
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
-extern "C" void unpack(void* src, void* dst);
 extern "C" void makeRoom__18cFEBoltFileManagerii(cFEBoltFileManager* self, int bank, int size);
 extern "C" void evictBytes__18cFEBoltFileManagerii(cFEBoltFileManager* self, int bank, int size);
 extern char cMemMan_m_mutex_view[] __asm__("cMemMan_m_mutex");
-
 
 /**
  * Unpacks a slot's compressed file data in place in the FE file cache.
@@ -842,7 +839,6 @@ INCLUDE_ASM("fe/feboltfilemanager", loadFile__18cFEBoltFileManagerii);
 extern "C" int ASYNCFILE_loadat(const char* name, void* data, int size);
 extern "C" int FILE_loadatz(const char* name, void* data, int size);
 
-
 /**
  * Starts loading a slot's file into the FE file cache.
  *
@@ -1068,7 +1064,6 @@ INCLUDE_ASM("fe/feboltfilemanager", startDeferredModelPartLoads__18cFEBoltFileMa
 // From peak3project's fork (github.com/peak3project/ssx3).
 // (prototype from their definition at line 2766)
 
-
 /**
  * Stamps a bank's deferred kBoltFileType_ModelPart (8) loads in name order and starts the first one.
  *
@@ -1101,7 +1096,6 @@ INCLUDE_ASM("fe/feboltfilemanager", startDeferredPartTextureLoads__18cFEBoltFile
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // (prototype from their definition at line 2789)
-
 
 /**
  * Stamps a bank's deferred kBoltFileType_PartTexture (11) loads in name order and starts the first one.

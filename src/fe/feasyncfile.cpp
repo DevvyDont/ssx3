@@ -72,7 +72,6 @@
 //100%
 INCLUDE_ASM("fe/feasyncfile", __15cFEAsyncManager);
 #ifdef SKIP_ASM
-
 /**
  * Constructs the front end's async manager, opening data/ui/mapgfx.big when it exists (handle at +0x58C).
  */
@@ -87,7 +86,6 @@ cFEAsyncManager::cFEAsyncManager()
 //100%
 INCLUDE_ASM("fe/feasyncfile", _$_15cFEAsyncManager);
 #ifdef SKIP_ASM
-
 /**
  * Destroys the async manager: closes data/ui/mapgfx.big if it exists, then frees the object when asked to.
  */
@@ -126,7 +124,6 @@ void cFEAsyncManager::Init()
     }
 }
 #endif
-
 
 //100%
 INCLUDE_ASM("fe/feasyncfile", UnloadAll__15cFEAsyncManager);
@@ -415,7 +412,6 @@ struct sFEAsyncFiles {
 };
 
 // PORT: operator_new__FUi really takes (size, tag, flags, d)
-extern "C" int ASYNCFILE_loadat(void* file, void* data, int size);
 extern "C" void FILE_loadatz(void* file, void* data, int size);
 
 /**
@@ -441,7 +437,7 @@ void cFEAsyncManager::LoadDataFile(int idx)
     SetFileStatus(idx, kFileLoading);
     if (asyncMan->files[idx].async != 0) {
         SetFileStatus(idx, kFileLoading);
-        asyncMan->files[idx].handle = ASYNCFILE_loadat(&asyncMan->files[idx], *pData, asyncMan->files[idx].size);
+        asyncMan->files[idx].handle = ASYNCFILE_loadat((char*)&asyncMan->files[idx], *pData, asyncMan->files[idx].size);
     } else {
         FILE_loadatz(&asyncMan->files[idx], *pData, asyncMan->files[idx].size);
         SetFileStatus(idx, kFileLoaded);

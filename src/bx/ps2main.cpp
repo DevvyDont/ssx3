@@ -11,6 +11,8 @@
 #include "bx/memory.h"
 #include "bx/ps2main.h"
 #include "ealib/cdvd.h"
+#include "ealib/hlafile.h"
+#include "ealib/mem.h"
 #include "ealib/threads.h"
 #include "sce/eekernel.h"
 #include "sce/libcdvd.h"
@@ -419,9 +421,6 @@ extern "C" void signalTimer__16cPS2ExecutionMan();
 extern "C" void runTimerThread__16cPS2ExecutionMan();
 extern "C" void runLoaderThread__16cPS2ExecutionMan();
 extern "C" int GetThreadId();
-int ReferThreadStatus_view(int id, void* st) __asm__("ReferThreadStatus");
-int CreateSema_view(void* sema) __asm__("CreateSema");
-void StartThread_view(int id, void* arg) __asm__("StartThread");
 
 // cPS2ExecutionMan (bx/execman.h) as cPS2ExecutionMan_init sees it: the same members; mQuit keeps the view's
 // qualifier (retail stores it before the vu0_saveState call).
@@ -449,28 +448,6 @@ struct sMgr_31A6D8 {
     int mIntcHandlerId;             // 0x14290
 };
 // Sony EE kernel ThreadParam / SemaParam.
-struct sThreadParam_31A6D8 {
-    int status;
-    void (*entry)();
-    void* stack;
-    int stackSize;
-    void* gpReg;
-    int initPriority;
-    int currentPriority;
-    unsigned int attr;
-    unsigned int option;
-    int waitType;
-    int waitId;
-    int wakeupCount;
-};
-struct sSemaParam_31A6D8 {
-    int count;
-    int maxCount;
-    int initCount;
-    int numWaitThreads;
-    unsigned int attr;
-    unsigned int option;
-};
 
 /**
  * Starts the PS2 execution manager: its semaphores, its loader and timer threads and its INTC 3 interrupt handler.
@@ -488,25 +465,25 @@ struct sSemaParam_31A6D8 {
  */
 extern "C" void cPS2ExecutionMan_init(sMgr_31A6D8* self)
 {
-    sThreadParam_31A6D8 st;
-    sSemaParam_31A6D8 haltSemaParam;
-    sSemaParam_31A6D8 syncSemaParam;
-    sSemaParam_31A6D8 countingSemaParam;
-    sThreadParam_31A6D8 tp;
+    ThreadParam st;
+    SemaParam haltSemaParam;
+    SemaParam syncSemaParam;
+    SemaParam countingSemaParam;
+    ThreadParam tp;
     self->mQuit = 0;
     vu0_saveState(self->mVU0State);
     self->mMainThreadId = GetThreadId();
     memset(&st, 0, 0x30);
-    ReferThreadStatus_view(self->mMainThreadId, &st);
+    ReferThreadStatus(self->mMainThreadId, &st);
     self->mMainThreadPriority = st.currentPriority;
     memset(&haltSemaParam, 0, 0x18);
-    self->mHaltSema = CreateSema_view(&haltSemaParam);
+    self->mHaltSema = CreateSema(&haltSemaParam);
     memset(&syncSemaParam, 0, 0x18);
-    self->mSyncSema = CreateSema_view(&syncSemaParam);
+    self->mSyncSema = CreateSema(&syncSemaParam);
     self->mIsWaiting = 0;
     memset(&countingSemaParam, 0, 0x18);
     countingSemaParam.maxCount = 0x400;
-    self->mLoadSema = CreateSema_view(&countingSemaParam);
+    self->mLoadSema = CreateSema(&countingSemaParam);
     self->mpLoadModule = 0;
     memset(&tp, 0, 0x30);
     tp.status = 0x10;
@@ -520,11 +497,11 @@ extern "C" void cPS2ExecutionMan_init(sMgr_31A6D8* self)
     tp.option = 0;
     self->mLoadThreadId = CreateThread(&tp);
     cPS2ExecutionMan::loaderThreadId = self->mLoadThreadId;
-    StartThread_view(self->mLoadThreadId, self);
+    StartThread(self->mLoadThreadId, self);
     self->mTimerHalted = 0;
     memset(&countingSemaParam, 0, 0x18);
     countingSemaParam.maxCount = 0x400;
-    self->mTimerSema = CreateSema_view(&countingSemaParam);
+    self->mTimerSema = CreateSema(&countingSemaParam);
     memset(&tp, 0, 0x30);
     tp.status = 0x10;
     tp.entry = runTimerThread__16cPS2ExecutionMan;
@@ -536,7 +513,7 @@ extern "C" void cPS2ExecutionMan_init(sMgr_31A6D8* self)
     tp.attr = 0;
     tp.option = 0;
     self->mTimerThreadId = CreateThread(&tp);
-    StartThread_view(self->mTimerThreadId, self);
+    StartThread(self->mTimerThreadId, self);
     DisableIntc(3);
     self->mIntcHandlerId = AddIntcHandler2(3, (void (*)())intc_callWithFpuSaved, 0, signalTimer__16cPS2ExecutionMan);
     EnableIntc(3);
@@ -865,21 +842,21 @@ INCLUDE_ASM("bx/ps2main", cd_recoverReadError);
  *
  * @return 0
  */
-extern "C" int cd_recoverReadError(void)
+extern "C" int cd_recoverReadError(int mode, int late)
 {
-    int flags = CDVD_state[0];
+    int flags = CDVD_state.flags;
     if (cd_trayCheckPendingFlag != 0) {
         int trayStatus;
         cd_trayCheckPendingFlag = 0;
         trayStatus = 0;
         sceCdTrayReq(2, &trayStatus);
     }
-    if ((flags & 6) == 6) {
+    if ((flags & (kCD_READING | kCD_FAILED)) == (kCD_READING | kCD_FAILED)) {
         int trayChanged = 0;
         sceCdTrayReq(2, &trayChanged);
         if (trayChanged != 0)
             cd_discTrayOpenedFlag = 1;
-        CDVD_state[0] &= ~6;
+        CDVD_state.flags &= ~(kCD_READING | kCD_FAILED);
         CDVD_recoverRead();
     }
     return 0;
@@ -890,22 +867,6 @@ extern "C" int cd_recoverReadError(void)
 INCLUDE_ASM("bx/ps2main", systemInit);
 #ifdef SKIP_ASM
 extern "C" void cMemMan_initialize(char* heap, int size);
-extern "C" int FILESYS_getopts(void* cfg);
-extern "C" void CDVD_checkFailedRead(void);
-extern "C" void cd_recoverReadError_2(void) __asm__("cd_recoverReadError");
-void SYNCTASK_del_view(void (*fn)(void)) __asm__("SYNCTASK_del");
-void SYNCTASK_add_view(void (*fn)(void), int a, int b) __asm__("SYNCTASK_add");
-extern "C" void MEM_alloc(void);
-extern "C" void MEM_free(void);
-
-struct sIoCfg_SysInit {
-    int size;               // 0x0
-    void (*fnA)(void);      // 0x4
-    void (*fnB)(void);      // 0x8
-    int mode;               // 0xC
-    char pad_0x10[0x14];
-};
-
 /**
  * Boot-time setup of the PS2 side: IOP modules, random seed, heap, file system and the per-frame sync task.
  *
@@ -943,17 +904,17 @@ extern "C" void systemInit(void)
     cMemMan_initialize(heap, EndOfHeap() - heap);
     TIMER_setHblankRate(1);
     TIMER_init(0x3C);
-    sIoCfg_SysInit cfg;
-    cfg.size = 36;
+    FILESYSOPTS cfg;
+    cfg.size = sizeof(cfg);
     FILESYS_getopts(&cfg);
-    cfg.fnA = MEM_alloc;
-    cfg.fnB = MEM_free;
-    cfg.mode = 2;
-    FILESYS_setopts((int*)(&cfg));
+    cfg.malloc = (void* (*)(const char*, int, int))MEM_alloc;
+    cfg.free = (int (*)(void*))MEM_free;
+    cfg.cdMediaMode = 2;
+    FILESYS_setopts(&cfg);
     FILESYS_init(0x30, 500, 0x20);
     ASYNCFILE_init(0x10, 0);
-    SYNCTASK_del_view(CDVD_checkFailedRead);
-    SYNCTASK_add_view(cd_recoverReadError_2, 0, 0);
+    SYNCTASK_del(CDVD_checkFailedRead);
+    SYNCTASK_add(cd_recoverReadError, 0, 0);
     FILESYS_setcurrentpath("cd:");
 }
 #endif

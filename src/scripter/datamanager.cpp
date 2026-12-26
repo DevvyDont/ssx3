@@ -14,6 +14,7 @@
 #include "visualfx/cutscenetransitionman.h"
 #include "bx/memory.h"
 #include "ealib/filesys.h"
+#include "ealib/hlsfile.h"
 #include "ealib/real.h"
 #include "visualfx/renderstateman.h"
 
@@ -73,8 +74,6 @@ INCLUDE_ASM("scripter/datamanager", AttachData__12cDataManagerPCcPvi);
 #ifdef SKIP_ASM
 extern "C" tDataInstanceInfo* cDataManager_AttachDataFromBigfile(cDataManager* self, char* big, tDataInstanceInfo* prev);
 
-
-
 /**
  * Registers a block of data with the data manager and returns its instance record.
  *
@@ -94,13 +93,13 @@ extern "C" tDataInstanceInfo* cDataManager_AttachDataFromBigfile(cDataManager* s
 tDataInstanceInfo* cDataManager::AttachData(const char* pName, void* data, int size)
 {
     tDataInstanceInfo* n = (tDataInstanceInfo*)GetEmptyInstance();
-    int saved = REALabortflag[0];
+    int saved = REALabortflag;
     n->pData = data;
     n->isRoot = 1;
     n->dataSize = size;
-    REALabortflag[0] = 0;
+    REALabortflag = 0;
     int big = BIG_sizeofheader((unsigned char*)data);
-    REALabortflag[0] = saved;
+    REALabortflag = saved;
     if (big != 0) {
         OnAttachDataBigFile(pName, data, size, n->pUserData1, n->pUserData2);
         AttachDataFromBigfile((char*)data, n);
@@ -223,10 +222,10 @@ tDataInstanceInfo* cDataManager::AttachDataFromBigfile(char* big, tDataInstanceI
     char* name = BIG_locateentryz(big, 0, 0, &ent[0], &ent[1]);
     while (name != 0) {
         char* sub = big + ent[0];
-        int saved = REALabortflag[0];
-        REALabortflag[0] = 0;
+        int saved = REALabortflag;
+        REALabortflag = 0;
         int headerSize = BIG_sizeofheader((unsigned char*)sub);
-        REALabortflag[0] = saved;
+        REALabortflag = saved;
         if (headerSize != 0) {
             prev = AttachDataFromBigfile(sub, prev);
         } else {

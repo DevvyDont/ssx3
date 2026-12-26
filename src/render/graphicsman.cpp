@@ -21,6 +21,7 @@
 #include "ui/uithing.h"
 #include "render/particle.h"
 #include "render/ps2gridmesh.h"
+#include "ealib/shape.h"
 #include "ealib/threads.h"
 #include "render/garbageman.h"
 #include "visualfx/visualeffectsman.h"
@@ -60,7 +61,6 @@ struct sGfxState_691F8 {
     sGfxPair_691F8 p1[2];           // 0x90 (0xF14)
     sGfxState_691F8() {}
 };
-
 
 extern sRS_691F8 sDrawState_s_defaultDrawState;
 extern sTexPair_691F8 cGraphicsMan_noTexturePair[];
@@ -275,8 +275,6 @@ void cGraphicsMan::SetTextureRefs(int count, tTextureRef* src)
 //100%
 INCLUDE_ASM("render/graphicsman", GetTextureID__12cGraphicsManPc);
 #ifdef SKIP_ASM
-extern "C" SHAPE* SHAPE_locatez(void* src, const char* name);
-
 /**
  * Returns the texture id for a short texture name, loading and caching the texture on first use.
  *
@@ -310,7 +308,7 @@ int cGraphicsMan::GetTextureID(char* name)
     }
     strcpy(self->mTexRefs[self->mNumTexRefs].Name, buf);
     for (int j = 0; j < self->mNumTextureFiles; j++) {
-        SHAPE* shape = SHAPE_locatez(self->mTextureFiles[j], self->mTexRefs[self->mNumTexRefs].Name);
+        SHAPE* shape = SHAPE_locatez((SHAPEFILE*)self->mTextureFiles[j], self->mTexRefs[self->mNumTexRefs].Name);
         if (shape != 0) {
             self->mTexRefs[self->mNumTexRefs].TextureID = self->AddTexture(shape, "charshp", 0, 1, -1);
             return self->mTexRefs[self->mNumTexRefs++].TextureID;

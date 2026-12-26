@@ -1257,7 +1257,6 @@ void cFEStateNetConfig::onPopupEvent(cUIState* pPopup, unsigned int Event)
 //100%
 INCLUDE_ASM("fe/festatenetconfig", onNetEvent__17cFEStateNetConfigiPv);
 #ifdef SKIP_ASM
-extern "C" void USTR_copy(void* dst, const void* src);
 // PORT: operator_new__FUi really takes (size, tag, flags, d)
 
 static inline unsigned short* Loc1B5E28(char* name)
@@ -1722,9 +1721,9 @@ void cFEStateAuthDNAS::onUpdate()
             parentState->mpustrAuthError[2] = (unsigned short*)operator_new(
                     (USTR_length((const unsigned short*)errorText3) + 1) * 2,
                     "cFEStateAuthDNAS", 0x100, 0);
-            USTR_copy(parentState->mpustrAuthError[0], errorText1);
-            USTR_copy(parentState->mpustrAuthError[1], errorText2);
-            USTR_copy(parentState->mpustrAuthError[2], errorText3);
+            USTR_copy(parentState->mpustrAuthError[0], (unsigned short*)errorText1);
+            USTR_copy(parentState->mpustrAuthError[1], (unsigned short*)errorText2);
+            USTR_copy(parentState->mpustrAuthError[2], (unsigned short*)errorText3);
             mpParentState->onPopupEvent(this, 0x10);
         } else {
             mpParentState->onPopupEvent(this, 0xF);

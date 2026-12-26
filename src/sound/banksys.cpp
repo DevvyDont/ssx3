@@ -99,8 +99,6 @@ int cBankSys::Play2DCallbackWithPitchMult(cMonitorInstance* timer)
 //100%
 INCLUDE_ASM("sound/banksys", SFX_End__8cBankSys);
 #ifdef SKIP_ASM
-extern "C" int SNDBANK_play(int bank, int id, void* ch);
-
 // Plays the sound that SFX_Begin began, with the options set since, and returns its handle (negative when it can't
 // play). A sound with a place starts silent, and its monitor sets the volume from the distance. Each echo is a timer
 // that plays the sound again.

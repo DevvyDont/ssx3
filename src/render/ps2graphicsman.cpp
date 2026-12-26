@@ -12,6 +12,7 @@
 #include "render/graphicsman.h"
 #include "render/playerlights.h"
 #include "render/bxps2deferman.h"
+#include "ealib/refpack.h"
 #include "ealib/shape.h"
 #include "visualfx/worldlightman.h"
 #include "visualfx/visualeffectsman.h"
@@ -2241,7 +2242,6 @@ void cPS2GraphicsMan::setTextureFilter(int idx, int mmin, int mmag, int lodL, in
 INCLUDE_ASM("render/ps2graphicsman", SetNewTextureData__15cPS2GraphicsManiPC5SHAPEi);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" unsigned int unpack(void* src, void* dst);
 
 // Gives a texture another shape's picture (AddTexture). This one may be packed: then it is unpacked on the way.
 void cPS2GraphicsMan::SetNewTextureData(int textureId, const SHAPE* objp, int copyMem)
