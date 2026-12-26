@@ -1,34 +1,16 @@
 #ifndef FE_UITEMPLATEMAP_H
 #define FE_UITEMPLATEMAP_H
 
-// cUITemplate_MAP: the mountain-map template (peaks, event groups and locations with their unlock / completed state,
-// the selected location's info panel, the map picture, the transport popup). It is not a state: the screens that
-// show the map embed one and forward their virtuals to it with its address: cFEStateEventSelect (fe/festateload.h,
-// at 0x48) and cOVState_TRANSPORT (fe/ovstatetransport.h, at 0x9C). Its class statics are globals:
-// cUITemplate_MAP::mMapStyle (cUITemplate_MAP_mMapStyle, D_004A2594), mMapState (D_004A259C), mSelectedEvent
-// (D_004A25A0), mPeak (D_004A25A4) and On Tour's mMapFEStart (by position cUITemplate_MAP_mMapFEStart, which the FE state factories
-// set next to mMapStyle).
-// EA's source file is not known (no assert of its own); retail code: fe/uitemplatemap (0x00200700 ... 0x00208438) and
-// cUITemplate_MAP::init in fe/uitemplatemap (0x002006B8, statics only).
-//
-// Size 0x2F4:
-//   [R] cOVState_TRANSPORT is 0x390 (operator new(912, "cOVStateOverlay") in cOVStateManager_triggerOverlay) with the
-//       template at 0x9C and nothing after it (On Tour: cOVState 0x90 + cUITemplate_MAP), so 0x390 - 0x9C = 0x2F4;
-//       cFEStateEventSelect, the template at 0x48 and nothing after it, is cMemMan_alloc(0x33C, "cFEStateEventSelect")
-//       (cFECustom_getNextState / getPrevState, cFEStateChallengePopup::onWidgetEvent): 0x33C - 0x48 = 0x2F4.
-//   [O] On Tour's DWARF says 0x124: its 3 + 4 + 72 + 72 + 4 bools are 1 byte (retail: words) and its tMapLocation is
-//       0x64 (retail 0x6C, two word bools). With those, On Tour's members fill retail's 0x2F4 exactly, in On Tour's
-//       order, and every retail access lands on one (the highest is the word mScreenExiting at 0x2F0).
-// No base class and no virtual functions (no vtable; the methods are called directly).
-//
-// A FLAT layout, like main/game.h: every field at its retail offset. bools are ints (ee-gcc 2.95's bool is 4 bytes).
-// Evidence tags:
-//   [R] retail's allocation sizes of the embedding classes;
-//   [U] how retail code uses the field (cUITemplate_MAP_* asm and C bodies);
-//   [O] SSX On Tour's DWARF (class cUITemplate_MAP, struct tMapLocation): names, types and order.
-// (No preview evidence: layout_xlate finds no paired cUITemplate_MAP methods.)
+// cUITemplate_MAP: the mountain's map with its peaks, events and tracks, what is unlocked and won, and the panel on the
+// one chosen. Not a state itself: the event select (fe/festateload.h) and the transport (fe/ovstatetransport.h) each
+// have one and pass their events on to it. docs/classes/uitemplatemap.md has the evidence for the layout and the names.
 
 #include "layout.h"
+#include "bool32.h"
+#include "bx/hashvalue.h"
+#include "ui/uimenu.h"
+#include "ui/uiscreen.h"
+#include "ui/uitext.h"
 
 struct cUIIcon;
 struct cUIScreen;
@@ -115,10 +97,10 @@ struct cUITemplate_MAP {
     int mScreenExiting;             // 0x2F0 [O] (bool); [U] onCreateScreen 0, setupScreenExit sets it, onUpdate
 
     // Methods bound to their retail symbols by asm labels.
-    void onCreateScreen(void* screen, cUIState* owner) __asm__("cUITemplate_MAP_onCreateScreen");
+    void onCreateScreen(cUIScreen* screen, cUIState* pState);
     void onGainFocus();
     void onDestroyScreen();
-    int isMapEventLocked(int kind, int x) __asm__("cUITemplate_MAP_isMapEventLocked");
+    bool32 isMapEventLocked(int event, int peak) __asm__("cUITemplate_MAP_isMapEventLocked");
     void setupMenus();
     void setupEventUnlock();
     void setupPeakUnlock();
@@ -126,24 +108,28 @@ struct cUITemplate_MAP {
     int onWidgetMenu(cUIMenu* pMenu, unsigned int event);
     void onUpdate();
     void setupLayout();
-    void setupMenuFocus(int focus);
+    void setupMenuFocus(int mapState);
     void setupMapPic();
     void setupPopup();
     void setupPeakInfo();
-    unsigned short* getMedalStr(int peak);
+    unsigned short* getMedalStr(int medal);
     void setupPeakGoals();
-    void showEventPath(char* name);
-    void setWidgetHiliteColor(cUIText* obj, int on) __asm__("cUITemplate_MAP_setWidgetHiliteColor");
-    void setWidgetUnHiliteColor(cUIText* obj, int on) __asm__("cUITemplate_MAP_setWidgetUnHiliteColor");
+    void showEventPath(char* pathName);
+    void setWidgetHiliteColor(cUIText* pText, int unlocked) __asm__("cUITemplate_MAP_setWidgetHiliteColor");
+    void setWidgetUnHiliteColor(cUIText* pText, int unlocked) __asm__("cUITemplate_MAP_setWidgetUnHiliteColor");
     void setupLocationInfo();
     void setShowInfo(int show) __asm__("cUITemplate_MAP_setShowInfo");
-    void onWidgetCreate(cUIThing* menu);
+    void onWidgetCreate(cUIThing* pWidget);
     bool onGainTransition(bool on);
-    bool isMapEventCompleted(tMapLocation ev, int peak) __asm__("cUITemplate_MAP_isMapEventCompleted");
-    // the states' onInputBegin overrides return it (with their input still in the argument register)
+    bool isMapEventCompleted(tMapLocation mapLocation, int peak) __asm__("cUITemplate_MAP_isMapEventCompleted");
     bool onInputBegin(cUIInput* input);
-    void onInputAlways(cUIInput* menu);
+    void onInputAlways(cUIInput* pInput);
     void init();
+
+    // A widget of the screen by its name (ours).
+    cUIThing* getWidget(const char* pName) { return (cUIThing*)mpScreen->getObjectByHashName(GetHashValue32(pName)); }
+    cUIText* getText(const char* pName) { return (cUIText*)mpScreen->getObjectByHashName(GetHashValue32(pName)); }
+    cUIMenu* getMenu(const char* pName) { return (cUIMenu*)mpScreen->getObjectByHashName(GetHashValue32(pName)); }
 
     static int mMapFEStart __asm__("cUITemplate_MAP_mMapFEStart");
     static int mMapState __asm__("cUITemplate_MAP_mMapState");

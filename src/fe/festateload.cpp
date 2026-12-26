@@ -47,7 +47,7 @@ INCLUDE_ASM("fe/festateload", onCreateScreen__19cFEStateEventSelect);
  * Creates the event-select screens "Map" and "femap_template" and sets up the map template.
  *
  * Only "Map" is kept in the state's screen pointer. Clears cUITemplate_MAP::mMapStyle, then runs
- * cUITemplate_MAP_onCreateScreen() on the template at +0x48.
+ * cUITemplate_MAP::onCreateScreen() on the template at +0x48.
  */
 void cFEStateEventSelect::onCreateScreen()
 {
@@ -62,7 +62,7 @@ void cFEStateEventSelect::onCreateScreen()
     if (screen != 0) {
         screen->playFrame(0, 0);
     }
-    void* main = mpScreen;
+    cUIScreen* main = mpScreen;
     cUITemplate_MAP::mMapStyle = 0;
     mMap.onCreateScreen(main, this);
 }

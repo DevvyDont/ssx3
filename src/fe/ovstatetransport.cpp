@@ -32,7 +32,7 @@ INCLUDE_ASM("fe/ovstatetransport", onCreateScreen__18cOVState_TRANSPORT);
  * map-template screen setup.
  *
  * Adds the screen with cUIEngine_addScreenByHashName on mpEngine and keeps it in mpScreen, plays frame 0 when it
- * exists, calls cOVState::onCreateScreen and then cUITemplate_MAP_onCreateScreen for the template embedded at +0x9C
+ * exists, calls cOVState::onCreateScreen and then cUITemplate_MAP::onCreateScreen for the template embedded at +0x9C
  * with mpScreen and this state. It is the onCreateScreen slot (+0x24) of cOVState_TRANSPORT_vtbl, the vtable of overlay
  * 33 (cOVStateManager_triggerOverlay), whose template cUITemplate_MAP::init initialises.
  */

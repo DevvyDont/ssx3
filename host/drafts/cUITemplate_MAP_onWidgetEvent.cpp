@@ -1,4 +1,6 @@
 extern "C" void* cBE_getBE();
+extern "C" void* getLocation__C19cBENewRaceInterface(void* iface);
+extern char str_SP_PeakList[];
 extern "C" void* cUIScreen_getObjectByHashName(void* self, int hash) __asm__("getObjectByHashName__9cUIScreenUi");
 extern "C" void cUIState_hideObjSafe(void* self, char* name) __asm__("hideObjSafe__8cUIStatePc");
 extern "C" void cUIState_showObjSafe(void* self, char* name) __asm__("showObjSafe__8cUIStatePc");
