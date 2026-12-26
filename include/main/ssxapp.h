@@ -113,6 +113,8 @@ struct cSSXApp : cAppMan {
     cInput* getInput(int index);
     cInputMap* getInputMap(int index);
     cGameModeMan* getGameManager();
+    cBXString& getUserName() { return UserName; }
+    cBXString& getPassword() { return Password; }
     cNetMan* getNetMan();
     cConsoleConfig* getConsoleConfig();
     cLoadIndicator* getLoadIndicator();

@@ -32,14 +32,14 @@ struct cInitLoadScreen : public cAppModule {
     int progressive;                // 0x04 [O] (On Tour bool); [U] activateProgressiveMode sets it
     int ending;                     // 0x08 [O] (On Tour bool, +0x5 there); [U] loseFocus sets it, update reads it
 
-    // Inline (cPreStartScreen::update inlines it; copy: __15cInitLoadScreen).
+    // Inline (cPreStartScreen::update inlines it; copy: cInitLoadScreen::cInitLoadScreen).
     cInitLoadScreen() { progressive = 0; ending = 0; }
     virtual ~cInitLoadScreen();   // 1 g++'s own symbol _$_15cInitLoadScreen (the retail label renamed)
     virtual void load();                // 2
     virtual bool loseFocus();      // 4
     virtual void update();            // 6
     virtual bool render();            // 7
-    void activateProgressiveMode();
+    void activateProgressiveMode() { progressive = 1; }
 };
 
 CHECK_OFFSET(cInitLoadScreen, ending, 0x08);
@@ -50,13 +50,9 @@ struct cLoadScreen : public cFadeScreen {
     //   the vptr 0x00, FadeTimer 0x04, IsEnding 0x08: cFadeScreen's; [R] ctor = its vtable (cLoadScreen_vtbl)
     cUIEngine* mpUI;                // 0x0C [O]; [R] ctor
 
-    // Inline (cStartScreen::cStartScreen and the load screens inline it; copy: __11cLoadScreen). The host
+    // Inline (cStartScreen::cStartScreen and the load screens inline it; copy: cLoadScreen::cLoadScreen). The host
     // defines it once, as that copy's member (main/all_in_one_main.cpp): the class is abstract.
-#if RETAIL_VTABLES
     cLoadScreen() { mpUI = 0; }
-#else
-    cLoadScreen() __asm__("__11cLoadScreen");
-#endif /* RETAIL_VTABLES */
     virtual bool loseFocus();          // 4
     virtual void update();           // 6
     void drawSplash(int value);
@@ -72,8 +68,7 @@ struct cPreStartScreen : public cAppModule {
     cInitLoadScreen* nextscreen;    // 0x08 [O]; [U] update
 
     cPreStartScreen();
-    virtual ~cPreStartScreen();   // 1 g++'s own symbol _$_15cPreStartScreen (the retail label renamed)
-    virtual void load();           // 2
+    virtual void load() {}           // 2
     virtual bool loseFocus();      // 4
     virtual void update();            // 6
     virtual bool render();            // 7
@@ -127,7 +122,6 @@ struct cStartScreen : public cLoadScreen {
     };
 
     cStartScreen(int screenType);
-    virtual ~cStartScreen();   // 1 g++'s own symbol _$_12cStartScreen (the retail label renamed)
     virtual void load();                   // 2
     virtual void purge();                 // 3
     virtual bool loseFocus();    // 4
@@ -145,9 +139,8 @@ struct cGameLoadScreen : public cLoadScreen {
     //   the vptr 0x00 .. mpUI 0x0C: cLoadScreen's; [R] ctor = cGameLoadScreen_vtbl; [U] load, purge, render use mpUI
     int mTexID[2];                  // 0x10 [O]; [R] ctor
 
-    // Inline (cPreGameLoadScreen::update inlines it; copy: __15cGameLoadScreen).
+    // Inline (cPreGameLoadScreen::update inlines it; copy: cGameLoadScreen::cGameLoadScreen).
     cGameLoadScreen() { mTexID[0] = 0; mTexID[1] = 0; }
-    virtual ~cGameLoadScreen();   // 1 g++'s own symbol _$_15cGameLoadScreen (the retail label renamed)
     virtual void load();                // 2
     virtual void purge();              // 3
     virtual bool loseFocus(); // 4
@@ -155,7 +148,7 @@ struct cGameLoadScreen : public cLoadScreen {
     virtual void update();            // 6
     virtual bool render();            // 7
     void loadTexture();
-    int getTexttureID(int index);
+    int getTexttureID(int index) { return mTexID[index]; }
 };
 
 CHECK_OFFSET(cGameLoadScreen, mTexID, 0x10);
@@ -175,7 +168,7 @@ RETAIL_VTABLE_ALIAS("_vt$15cGameLoadScreen", "cGameLoadScreen_vtbl")
 //
 // Size 0x1C:
 //   [R] cPreFELoadScreen::update: cMemMan_alloc(0x1C, "FELoad") + the inlined ctor (cFadeScreen::cFadeScreen, vtable,
-//       0xC / 0x10 / 0x14 = 0); the same stores in __13cFELoadScreen;
+//       0xC / 0x10 / 0x14 = 0); the same stores in cFELoadScreen::cFELoadScreen;
 //   [O] On Tour's class is 0x1C: cLoadScreen (0x10) + int mTexID[2] + int SplashTexID.
 // Base: cLoadScreen (above, 0x10: mpUI at 0xC) : cFadeScreen (main/fadescreen.h, 0xC) : cAppModule (the vptr). Vtable
 // cFELoadScreen_vtbl (0x0047D740, 7 slots: 1 dtor, 2 load, 3 purge, 4 cLoadScreen::loseFocus, 5 gainFocus, 6 update,
@@ -203,9 +196,8 @@ struct cFELoadScreen : public cLoadScreen {
                                     //       states read them through mpParentModule
     int SplashTexID;                // 0x018 [O]; [U] load sets -1; purge frees it when >= 0
 
-    // Inline (cPreFELoadScreen::update inlines it; copy: __13cFELoadScreen).
+    // Inline (cPreFELoadScreen::update inlines it; copy: cFELoadScreen::cFELoadScreen).
     cFELoadScreen() { mTexID[0] = 0; mTexID[1] = 0; }
-    virtual ~cFELoadScreen();   // 1 g++'s own symbol _$_13cFELoadScreen (the retail label renamed)
     // Methods bound to their retail symbols by asm labels. loseFocus (slot 4) is cLoadScreen's.
     virtual void load();                  // 2
     virtual void purge();                // 3
@@ -213,7 +205,7 @@ struct cFELoadScreen : public cLoadScreen {
     virtual void update();              // 6
     virtual bool render();              // 7
     void loadTexture(int type);
-    int getTexttureID(int index);
+    int getTexttureID(int index) { return mTexID[index]; }
 
     static char* riderNameTable[] __asm__("cFELoadScreen_riderNameTable");
     static int flatSuffix __asm__("cFELoadScreen_flatSuffix");
@@ -261,7 +253,7 @@ struct cFELoadState : public cUIState {
     // Host build: the constructor cFELoadScreen::load inlines (retail has no out-of-line copy).
     cFELoadState(cUIEngine* engine) : cUIState(engine), mpParentModule(0) {}
 #endif
-    virtual ~cFELoadState();   // g++'s own symbol _$_12cFELoadState (the retail label renamed)
+    virtual ~cFELoadState() {}
     virtual void onCreateScreen();
     virtual void onWidgetCreate(cUIThing* widget);
     void InitwidgetMultiP(char player);
@@ -302,10 +294,10 @@ struct cFELoadHintState : public cUIState {
     // Host build: the constructor cFELoadScreen::load inlines (retail has no out-of-line copy).
     cFELoadHintState(cUIEngine* engine) : cUIState(engine), mpParentModule(0) {}
 #endif
-    virtual ~cFELoadHintState();   // g++'s own symbol _$_16cFELoadHintState (the retail label renamed)
+    virtual ~cFELoadHintState() {}
     virtual void onCreateScreen();
     virtual bool onGainTransition(bool);
-    virtual void onWidgetCreate(cUIThing*);
+    virtual void onWidgetCreate(cUIThing*) {}
 
     static signed char hintCounter __asm__("cFELoadHintState_hintCounter");
 };
@@ -338,9 +330,9 @@ struct cFELoadStateInLodge : public cUIState {
     // Host build: the constructor cFELoadScreen::load inlines (retail has no out-of-line copy).
     cFELoadStateInLodge(cUIEngine* engine) : cUIState(engine) {}
 #endif
-    virtual ~cFELoadStateInLodge();   // g++'s own symbol _$_19cFELoadStateInLodge (the retail label renamed)
+    virtual ~cFELoadStateInLodge() {}
     virtual void onCreateScreen();
-    virtual void onWidgetCreate(cUIThing*);
+    virtual void onWidgetCreate(cUIThing*) {}
     virtual bool onGainTransition(bool);
 };
 
@@ -383,7 +375,7 @@ struct cGameLoadState : public cUIState {
     // Host build: the constructor cGameLoadScreen::load inlines on the PS2 (cUIState's, the vptr, mpParentModule 0).
     cGameLoadState(cUIEngine* engine) : cUIState(engine), mpParentModule(0) {}
 #endif
-    virtual ~cGameLoadState();   // g++'s own symbol _$_14cGameLoadState (the retail label renamed)
+    virtual ~cGameLoadState() {}
     virtual void onCreateScreen();
     virtual bool onGainTransition(bool refresh);
     void showPlayerStats(char player);
@@ -420,9 +412,9 @@ struct cGameLoadStateOutLodge : public cUIState {
     // Host build: the constructor cGameLoadScreen::load inlines on the PS2 (cUIState's, then the vptr).
     cGameLoadStateOutLodge(cUIEngine* engine) : cUIState(engine) {}
 #endif
-    virtual ~cGameLoadStateOutLodge();   // g++'s own symbol _$_22cGameLoadStateOutLodge (the retail label renamed)
+    virtual ~cGameLoadStateOutLodge() {}
     virtual void onCreateScreen();
-    virtual void onWidgetCreate(cUIThing*);
+    virtual void onWidgetCreate(cUIThing*) {}
     virtual bool onGainTransition(bool);
 };
 
@@ -454,8 +446,8 @@ struct cGameLoadStateConquer : public cUIState {
     // Host build: the constructor cGameLoadScreen::load inlines on the PS2 (cUIState's, then the vptr).
     cGameLoadStateConquer(cUIEngine* engine) : cUIState(engine) {}
 #endif
-    virtual ~cGameLoadStateConquer();   // g++'s own symbol _$_21cGameLoadStateConquer (the retail label renamed)
-    virtual void onWidgetCreate(cUIThing*);
+    virtual ~cGameLoadStateConquer() {}
+    virtual void onWidgetCreate(cUIThing*) {}
     virtual bool onGainTransition(bool);
     virtual void onCreateScreen();
 };

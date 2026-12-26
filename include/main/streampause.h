@@ -12,7 +12,7 @@
 //   cStreamPause_vtbl:        slot 1 ~cStreamPause, slots 2 / 3 __pure_virtual.
 //   cGenericStreamPause_vtbl: slot 1 ~cGenericStreamPause, 2 StreamFocusRender, 3 Flush.
 // ~cStreamPause is inline: [R] ~cGenericStreamPause stores cStreamPause_vtbl itself; retail's out-of-line copy
-// _$_12cStreamPause (main/all_in_one_main.cpp) stays a C function.
+// is in main/all_in_one_main.cpp.
 
 #include "bx/memman.h"
 #include "vtable.h"
@@ -31,9 +31,8 @@ RETAIL_VTABLE_ALIAS("_vt$12cStreamPause", "cStreamPause_vtbl")
 
 struct cGenericStreamPause : cStreamPause {
     cGenericStreamPause() {}
-    virtual ~cGenericStreamPause();                                                          // slot 1
-    virtual bool StreamFocusRender(bool bStreamReady); // slot 2
-    virtual bool Flush();                          // slot 3
+    virtual bool StreamFocusRender(bool bStreamReady) { return bStreamReady; } // slot 2
+    virtual bool Flush() { return true; }                          // slot 3
 };
 RETAIL_VTABLE_ALIAS("_vt$19cGenericStreamPause", "cGenericStreamPause_vtbl")
 

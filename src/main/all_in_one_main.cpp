@@ -4,6 +4,14 @@
 #pragma implementation "gamestate.h"
 #pragma implementation "pausestate.h"
 #pragma implementation "ssxapp.h"
+#pragma implementation "fadescreen.h"
+#pragma implementation "loadscreens.h"
+#pragma implementation "streampause.h"
+#pragma implementation "gameobjnodes.h"
+#pragma implementation "gamemodehandler.h"
+#pragma implementation "mcoverlaymanager.h"
+#pragma implementation "appman.h"
+#pragma implementation "festateprogressive.h"
 #endif
 #include "vtable.h"
 #include "common.h"
@@ -69,141 +77,70 @@
 #include "ui/uiicon.h"
 #include "be/beintnetwork.h"
 #include "be/beintcharacter.h"
+#include "be/beintoption.h"
 #include "be/beintscore.h"
 #include "be/beintstat.h"
 #include "ui/uiprogress.h"
 #include "fe/ovstate.h"
 #include "fe/ovstatemap.h"
 #include "libc.h"
+#include "util/string16.h"
 #include "seg/libgcc.h"
 #ifdef SKIP_ASM
 #include "game.inl"
 #endif
-#if !RETAIL_VTABLES
 #include "fe/festatememcard.h"
-#endif
+
+// The animation id that is none, as g++ stored it (all_in_one_scripter has the same).
+struct tAnimID {
+    unsigned a : 8;
+    unsigned b : 24;
+    int c;
+    tAnimID(int n) { a = n; b = n; }
+};
+extern tAnimID kAnimIDInvalid_main;
+
+CFM_SAV_DECLARE(main)
+WPR_DECLARE(main)
+
+// The game itself.
+extern cSSXApp TheApp __asm__("D_004C9428");
 
 //100%
 INCLUDE_ASM("main/all_in_one_main", __sti__all_in_one_main_cpp);
 #ifdef SKIP_ASM
-struct sSlot_2EB8 {
-    unsigned a : 8;
-    unsigned b : 24;
-    int c;
-    sSlot_2EB8(int n) { a = n; b = n; }
-};
-
-
-struct sAppMan_2EB8 {
-    char pad[0xC4];
-    ~sAppMan_2EB8() { cAppMan__cAppMan(this, 2); }
-};
-
-struct sSSXApp_2EB8 : sAppMan_2EB8 {
-    cBXString s0;
-    cBXString s1;
-    cBXString s2;
-};
-
-CFM_SAV_DECLARE(main)
-extern char D_004C9428[];
-extern char GMrandom_2[] __asm__("GMrandom");
-WPR_DECLARE(main)
-extern sSlot_2EB8 kAnimIDInvalid_main;
-
-/**
- * Runs the static constructors or destructors of this unit's globals (g++'s static initialization and destruction).
- *
- * Only priority DEFAULT_INIT_PRIORITY (0xFFFF) does anything. With @p init set it constructs the 56 four-float
- * constants cfm_sav_* (colour and blend vectors), the fifteen two-word slots kAnimIDInvalid_main (-1) and
- * kWPR_* (0..13) whose first word packs the number twice (8 + 24 bits), clears kNullNameField_main /
- * kNullNameField_main_word1, constructs the application object at D_004C9428 with cSSXApp_cSSXApp and GMrandom with
- * cRandom_init. With @p init clear it destroys the application object (its three cBXString members, then the cAppMan
- * base). func_00247E20 calls it with (1, 0xFFFF) and func_00247E40 with (0, 0xFFFF).
- *
- * @param init  1 to construct, 0 to destroy
- * @param prio  the init priority; only DEFAULT_INIT_PRIORITY is handled
- */
+// What g++ makes of the constants of all these headers and of the application above: built before main, and the
+// application taken down after it.
 extern "C" void __sti__all_in_one_main_cpp(int init, int prio)
 {
     if (prio == DEFAULT_INIT_PRIORITY) {
-        if (init != 0) {
+        if (init) {
             CFM_SAV_CONSTRUCT(main);
-            new (&kAnimIDInvalid_main) sSlot_2EB8(-1);
+            new (&kAnimIDInvalid_main) tAnimID(-1);
             kNullNameField_main_word1 = 0;
             kNullNameField_main = 0;
             WPR_CONSTRUCT(main);
-            cSSXApp_cSSXApp((cSSXApp*)D_004C9428);
-            cRandom_init(GMrandom_2);
+            cSSXApp_cSSXApp(&TheApp);
+            cRandom_init((int*)GMrandom);
         } else {
-            ((sSSXApp_2EB8*)D_004C9428)->~sSSXApp_2EB8();
+            TheApp.cSSXApp::~cSSXApp();
         }
     }
 }
 #endif
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", _$_5cGame);
-#ifdef SKIP_ASM
-extern void* cGameState_vtbl_view[] __asm__("cGameState_vtbl");
-
-/**
- * Destroys the game object: restores its vtable and resets the 16 embedded game-flow states to the cGameState
- * base vtable (cGameState_vtbl).
- *
- * @param flags  g++ destructor flags; bit 0 set frees the object's memory
- */
-extern "C" void _$_5cGame(cGame* self, int flags)
-{
-#if RETAIL_VTABLES
-    void** gameStateVtbl = cGameState_vtbl_view;
-    VPTR_OF(cAppModule, self) = cAppModule_vtbl;
-    VPTR_OF(cGameState, &self->mReplayStartState) = gameStateVtbl;
-    VPTR_OF(cGameState, &self->mSessionTeleportState) = gameStateVtbl;
-    VPTR_OF(cGameState, &self->mUserSelectState) = gameStateVtbl;
-    VPTR_OF(cGameState, &self->mNextHeatState) = gameStateVtbl;
-    VPTR_OF(cGameState, &self->mPodiumState) = gameStateVtbl;
-    VPTR_OF(cGameState, &self->mSectionLoadState) = gameStateVtbl;
-    VPTR_OF(cGameState, &self->mTrackStartState) = gameStateVtbl;
-    VPTR_OF(cGameState, &self->mTransportWaitState) = gameStateVtbl;
-    VPTR_OF(cGameState, &self->mEndWaitState) = gameStateVtbl;
-    VPTR_OF(cGameState, &self->mPostEventState) = gameStateVtbl;
-    VPTR_OF(cGameState, &self->mEndState) = gameStateVtbl;
-    VPTR_OF(cGameState, &self->mFinishlineState) = gameStateVtbl;
-    VPTR_OF(cGameState, &self->mRidingState) = gameStateVtbl;
-    VPTR_OF(cGameState, &self->mGateState) = gameStateVtbl;
-    VPTR_OF(cGameState, &self->mPreEventState) = gameStateVtbl;
-    VPTR_OF(cGameState, &self->mEventStartState) = gameStateVtbl;
-#else
-    self->cGame::~cGame();
-#endif /* RETAIL_VTABLES */
-    if (flags & 1) {
-        operator_delete((int*)self);
-    }
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", _$_5cGame);
 #if !RETAIL_VTABLES
-
-/**
- * Destroys the game module (host build). The body is empty: the sixteen game states and the cFadeScreen /
- * cAppModule bases are destroyed implicitly, as in the retail destructor above. Declared on the host only (main/game.h)
- * as cGame's key function.
- */
 cGame::~cGame()
 {
 }
 #endif /* !RETAIL_VTABLES */
 
+// A second copy of cAppModule's destructor, purge and gainFocus. Nothing reaches them.
 
 //100%
 INCLUDE_ASM("main/all_in_one_main", func_002438B0);
 #ifdef SKIP_ASM
-/**
- * Destroys an object of a cAppModule-derived class: resets the vtable to the cAppModule vtable cAppModule_vtbl and frees the
- * object when asked (unreferenced copy).
- *
- * @param flags  destructor flags; bit 0 frees the memory with operator_delete()
- */
 extern "C" void func_002438B0(cAppModule* self, int flags)
 {
     self->cAppModule::~cAppModule();
@@ -212,45 +149,24 @@ extern "C" void func_002438B0(cAppModule* self, int flags)
     }
 }
 #endif
+
 //100%
 INCLUDE_ASM("main/all_in_one_main", func_002438E0);
 #ifdef SKIP_ASM
-/**
- * Does nothing (empty body; no callers or references).
- */
-extern "C" void func_002438E0(void) {
-
+extern "C" void func_002438E0()
+{
 }
 #endif
+
 //100%
 INCLUDE_ASM("main/all_in_one_main", func_002438E8);
 #ifdef SKIP_ASM
-/**
- * Does nothing (empty body; no callers or references).
- */
-extern "C" void func_002438E8(void) {
-
-}
-#endif
-
-//100%
-INCLUDE_ASM("main/all_in_one_main", _$_7cSSXApp);
-#ifdef SKIP_ASM
-/**
- * Destroys the SSX application: destroys its three cBXString members, then runs the cAppMan destructor.
- *
- * The strings CommandLineTrack, Password and UserName are destroyed in that order (reverse member order).
- *
- * @param flags  g++ destructor flags, passed to cAppMan__cAppMan(); bit 0 set frees the object's memory
- */
-extern "C" void _$_7cSSXApp(cSSXApp* self, int flags)
+extern "C" void func_002438E8()
 {
-    self->CommandLineTrack.~cBXString();
-    self->Password.~cBXString();
-    self->UserName.~cBXString();
-    cAppMan__cAppMan(self, flags);
 }
 #endif
+
+HEADER_INCLUDE_ASM("main/all_in_one_main", _$_7cSSXApp);
 
 HEADER_INCLUDE_ASM("main/all_in_one_main", getBE__7cSSXApp);
 HEADER_INCLUDE_ASM("main/all_in_one_main", getRealFE__7cSSXApp);
@@ -261,32 +177,10 @@ HEADER_INCLUDE_ASM("main/all_in_one_main", getFELocale__7cSSXApp);
 HEADER_INCLUDE_ASM("main/all_in_one_main", getInput__7cSSXAppi);
 HEADER_INCLUDE_ASM("main/all_in_one_main", getInputMap__7cSSXAppi);
 HEADER_INCLUDE_ASM("main/all_in_one_main", getGameManager__7cSSXApp);
-//100%
-INCLUDE_ASM("main/all_in_one_main", getUserName__7cSSXApp);
-#ifdef SKIP_ASM
-/**
- * Returns the address of the application's UserName string.
- *
- * @param ssxApp  the application object (taken as an int)
- * @return @p ssxApp + 0xC4, the UserName cBXString
- */
-extern "C" int getUserName__7cSSXApp(int ssxApp) {
-    return ssxApp + 196;
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", getPassword__7cSSXApp);
-#ifdef SKIP_ASM
-/**
- * Returns the address of the application's Password string.
- *
- * @param ssxApp  the application object (taken as an int)
- * @return @p ssxApp + 0xC8, the Password cBXString
- */
-extern "C" int getPassword__7cSSXApp(int ssxApp) {
-    return ssxApp + 200;
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", getUserName__7cSSXApp);
+
+HEADER_INCLUDE_ASM("main/all_in_one_main", getPassword__7cSSXApp);
+
 HEADER_INCLUDE_ASM("main/all_in_one_main", getNetMan__7cSSXApp);
 HEADER_INCLUDE_ASM("main/all_in_one_main", getConsoleConfig__7cSSXApp);
 HEADER_INCLUDE_ASM("main/all_in_one_main", getLoadIndicator__7cSSXApp);
@@ -299,634 +193,119 @@ HEADER_INCLUDE_ASM("main/all_in_one_main", InGame__7cSSXApp);
 HEADER_INCLUDE_ASM("main/all_in_one_main", InFE__7cSSXApp);
 HEADER_INCLUDE_ASM("main/all_in_one_main", GetFEAsyncManager__7cSSXApp);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", _$_11cFadeScreen);
-#ifdef SKIP_ASM
-/**
- * Destroys a screen fade: resets the vtable to the root module vtable cAppModule_vtbl and frees the object when asked.
- *
- * It is the destructor slot (+0xC) of cFadeScreen_vtbl, the vtable cFadeScreen::cFadeScreen (the fade constructor) installs
- * and whose loseFocus and update slots are cFadeScreen::loseFocus and cFadeScreen::update.
- *
- * The out-of-line copy of cFadeScreen's implicit inline destructor (main/fadescreen.h), so a C function.
- *
- * @param flags  destructor flags; bit 0 frees the memory with operator_delete()
- */
-extern "C" void _$_11cFadeScreen(cFadeScreen* self, int flags)
-{
-    self->cFadeScreen::~cFadeScreen();
-    if (flags & 1) {
-        operator_delete(((int*)self));
-    }
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", _$_11cFadeScreen);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", allowFade__11cFadeScreen);
-#ifdef SKIP_ASM
-/**
- * Sets the screen fade's ending flag (+0x8) to 1.
- *
- * cFadeScreen::cFadeScreen (the fade constructor) clears this flag; cFadeScreen::loseFocus starts the fade-out.
- *
- */
-void cFadeScreen::allowFade()
-{
-    IsEnding = 1;
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", allowFade__11cFadeScreen);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", _$_15cPreStartScreen);
-#ifdef SKIP_ASM
-/**
- * Destroys the pre-start screen: it owns nothing of its own, so the inlined cAppModule destructor only puts back the
- * root module vtable cAppModule_vtbl, and g++ frees the object when asked.
- */
-cPreStartScreen::~cPreStartScreen()
-{
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", _$_15cPreStartScreen);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", load__15cPreStartScreen);
-#ifdef SKIP_ASM
-/**
- * Loads nothing: the pre-start screen has no data of its own (empty, as in On Tour).
- */
-void cPreStartScreen::load()
-{
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", load__15cPreStartScreen);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", __15cInitLoadScreen);
-#ifdef SKIP_ASM
-/**
- * Constructs the initial load screen: installs cInitLoadScreen_vtbl and clears its two flags (+0x4 and +0x8).
- *
- * The out-of-line copy of cInitLoadScreen's inline constructor (main/loadscreens.h), so a C function.
- *
- * @return @p self
- */
-extern "C" void *__15cInitLoadScreen(cInitLoadScreen* self) {
-    return new (self) cInitLoadScreen;
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", activateProgressiveMode__15cInitLoadScreen);
-#ifdef SKIP_ASM
-/**
- * Sets the initial load screen's flag at +0x4 to 1 (the field after the vtable, cleared by __15cInitLoadScreen).
- *
- * cInitLoadScreen::loseFocus uses the other flag (+0x8) as the ending flag.
- *
- */
-void cInitLoadScreen::activateProgressiveMode()
-{
-    progressive = 1;
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", __15cInitLoadScreen);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", _$_11cLoadScreen);
-#ifdef SKIP_ASM
-/**
- * Destroys a plain load screen: resets the vtable to the root module vtable cAppModule_vtbl and frees the object when asked.
- *
- * It is the destructor slot (+0xC) of cLoadScreen_vtbl, the vtable __11cLoadScreen installs (loseFocus is
- * cLoadScreen::loseFocus).
- *
- * The out-of-line copy of cLoadScreen's implicit inline destructor (main/loadscreens.h), so a C function.
- *
- * @param flags  destructor flags; bit 0 frees the memory with operator_delete()
- */
-extern "C" void _$_11cLoadScreen(cLoadScreen* self, int flags)
-{
-    self->cLoadScreen::~cLoadScreen();
-    if (flags & 1) {
-        operator_delete(((int*)self));
-    }
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", activateProgressiveMode__15cInitLoadScreen);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", __11cLoadScreen);
-#ifdef SKIP_ASM
-extern "C" void __11cFadeScreen(void *);
+HEADER_INCLUDE_ASM("main/all_in_one_main", _$_11cLoadScreen);
 
-/**
- * Constructs a plain load screen: runs the fade constructor cFadeScreen::cFadeScreen, clears the UI engine pointer
- * (+0xC) and installs vtable cLoadScreen_vtbl.
- *
- * cLoadScreen_vtbl's loseFocus slot is cLoadScreen::loseFocus and its update slot is cLoadScreen::update.
- *
- * The out-of-line copy of cLoadScreen's inline constructor (main/loadscreens.h), so a C function.
- *
- * @return @p self
- */
-#if RETAIL_VTABLES
-extern "C" void *__11cLoadScreen(cLoadScreen* self) {
-    __11cFadeScreen(self);
-    self->mpUI = 0;
-    VPTR_OF(cAppModule, self) = (void**)cLoadScreen_vtbl;
-    return ((void*)self);
-}
-#else
-/**
- * Constructs a plain load screen: the fade screen part (cFadeScreen::cFadeScreen), then no UI engine yet (mpUI).
- *
- * cLoadScreen is abstract: the start screen and the load screens run this one first.
- */
-cLoadScreen::cLoadScreen()
-{
-    mpUI = 0;
-}
-#endif /* RETAIL_VTABLES */
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", __11cLoadScreen);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", _$_12cStartScreen);
-#ifdef SKIP_ASM
-/**
- * Destroys the start screen: it owns nothing of its own (purge frees the UI), so the inlined cLoadScreen / cFadeScreen
- * / cAppModule destructors only put back the root module vtable cAppModule_vtbl, and g++ frees the object when asked.
- *
- * It is the destructor slot (+0xC) of cStartScreen_vtbl, whose load slot is cStartScreen::load (loads the "data/ui/su"
- * start screen).
- */
-cStartScreen::~cStartScreen()
-{
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", _$_12cStartScreen);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", _$_15cGameLoadScreen);
-#ifdef SKIP_ASM
-/**
- * Destroys the game load screen: it owns nothing of its own (purge frees the UI and textures), so the inlined
- * cLoadScreen / cFadeScreen / cAppModule destructors only put back the root module vtable cAppModule_vtbl, and g++
- * frees the object when asked.
- *
- * It is the destructor slot (+0xC) of cGameLoadScreen_vtbl, whose load slot is cGameLoadScreen::load (loads the
- * "data/ui/gl" game load screen); __15cGameLoadScreen installs that vtable.
- */
-cGameLoadScreen::~cGameLoadScreen()
-{
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", _$_15cGameLoadScreen);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", __15cGameLoadScreen);
-#ifdef SKIP_ASM
-/**
- * Constructs the game load screen: runs the fade constructor cFadeScreen::cFadeScreen, clears the UI engine pointer
- * (+0xC), installs vtable cGameLoadScreen_vtbl and clears its two texture ids (+0x10, +0x14).
- *
- * The out-of-line copy of cGameLoadScreen's inline constructor (main/loadscreens.h), so a C function.
- *
- * @return @p self
- */
-extern "C" void *__15cGameLoadScreen(cGameLoadScreen* self) {
-    return new (self) cGameLoadScreen;
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", getTexttureID__15cGameLoadScreeni);
-#ifdef SKIP_ASM
-/**
- * Returns one of the game load screen's two texture ids (+0x10).
- *
- * @param index  which texture (0 or 1; not range-checked)
- * @return the texture id at +0x10 + 4 * @p index
- */
-int cGameLoadScreen::getTexttureID(int index)
-{
-    return mTexID[index];
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", __15cGameLoadScreen);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", _$_13cFELoadScreen);
-#ifdef SKIP_ASM
-/**
- * Destroys a front-end load screen: it owns nothing of its own (purge frees the UI and textures), so the inlined
- * cLoadScreen / cFadeScreen / cAppModule destructors only put back the root module vtable cAppModule_vtbl, and g++
- * frees the object when asked.
- */
-cFELoadScreen::~cFELoadScreen()
-{
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", getTexttureID__15cGameLoadScreeni);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", __13cFELoadScreen);
-#ifdef SKIP_ASM
-/**
- * Constructs a front-end load screen: runs the fade constructor cFadeScreen::cFadeScreen, clears the UI engine pointer
- * (+0xC), installs cFELoadScreen_vtbl and clears its two texture ids (+0x10, +0x14).
- *
- * The out-of-line copy of cFELoadScreen's inline constructor (main/loadscreens.h), so a C function.
- *
- * @return @p self
- */
-extern "C" void *__13cFELoadScreen(cFELoadScreen* self) {
-    return new (self) cFELoadScreen;
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", getTexttureID__13cFELoadScreeni);
-#ifdef SKIP_ASM
-/**
- * Returns one of the front-end load screen's two texture ids (+0x10).
- *
- * @param index  which texture (0 or 1; not range-checked)
- * @return the texture id at +0x10 + 4 * @p index
- */
-int cFELoadScreen::getTexttureID(int index)
-{
-    return mTexID[index];
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", _$_13cFELoadScreen);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", _$_10cGameState);
-#ifdef SKIP_ASM
-/**
- * Destroys a game-flow state: resets the vtable pointer (+0xC) to the base game-state vtable cGameState_vtbl and frees the
- * object when asked.
- *
- * cGameState_vtbl is the base vtable whose slots are the cGameState_* defaults (preloadInit, preloadUpdate, preloadCancel,
- * loseFocus, isPreloadComplete, onWidgetEvent).
- *
- * @param flags  destructor flags; bit 0 frees the memory with operator_delete()
- */
-extern "C" void _$_10cGameState(cGameState* self, int flags)
-{
-    self->cGameState::~cGameState();
-    if (flags & 1) {
-        operator_delete(((int*)self));
-    }
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", __13cFELoadScreen);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", preloadInit__10cGameState);
-#ifdef SKIP_ASM
-/**
- * Does nothing: the base game state's preloadInit has an empty body.
- */
-void cGameState::preloadInit()
-{
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", getTexttureID__13cFELoadScreeni);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", preloadUpdate__10cGameState);
-#ifdef SKIP_ASM
-/**
- * Does nothing: the base game state's preloadUpdate has an empty body.
- */
-void cGameState::preloadUpdate()
-{
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", _$_10cGameState);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", preloadCancel__10cGameState);
-#ifdef SKIP_ASM
-/**
- * Does nothing: the base game state's preloadCancel has an empty body.
- */
-void cGameState::preloadCancel()
-{
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", preloadInit__10cGameState);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", gainFocus__10cGameStatei);
-#ifdef SKIP_ASM
-/**
- * Does nothing: the base game state's gainFocus has an empty body.
- *
- * It fills slot +0x2C of the base game-state vtable cGameState_vtbl and of the states that keep the default (the end-wait
- * and transport-wait states).
- */
-void cGameState::gainFocus(int)
-{
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", preloadUpdate__10cGameState);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", update__10cGameState);
-#ifdef SKIP_ASM
-/**
- * Does nothing: the base game state's update has an empty body.
- *
- * It fills slot +0x34 of the base game-state vtable cGameState_vtbl and of the states without their own update (end,
- * end-wait, transport-wait, riding).
- */
-void cGameState::update()
-{
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", preloadCancel__10cGameState);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", loseFocus__10cGameState);
-#ifdef SKIP_ASM
-/**
- * Does nothing: the base game state's loseFocus has an empty body.
- */
-void cGameState::loseFocus()
-{
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", gainFocus__10cGameStatei);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", isPreloadComplete__10cGameState);
-#ifdef SKIP_ASM
-/**
- * Reports the base game state's preload as already complete.
- *
- * @return always true
- */
-bool cGameState::isPreloadComplete()
-{
-    return true;
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", update__10cGameState);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", onWidgetEvent__10cGameStateP8cUIThingUi);
-#ifdef SKIP_ASM
-/**
- * Ignores widget events: the base game state's onWidgetEvent has an empty body.
- */
-void cGameState::onWidgetEvent(cUIThing*, unsigned int)
-{
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", loseFocus__10cGameState);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", _$_11cGFEndState);
-#ifdef SKIP_ASM
-/**
- * Destroys the end game-flow state: resets the vtable pointer (+0xC) to the base game-state vtable cGameState_vtbl and frees
- * the object when asked.
- *
- * It is the destructor slot of cGFEndState_vtbl, the vtable cGFEndState_cGFEndState installs (gainFocus cGFEndState::gainFocus, loseFocus
- * cGFEndState::loseFocus).
- */
-cGFEndState::~cGFEndState()
-{
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", isPreloadComplete__10cGameState);
+
+HEADER_INCLUDE_ASM("main/all_in_one_main", onWidgetEvent__10cGameStateP8cUIThingUi);
+
+HEADER_INCLUDE_ASM("main/all_in_one_main", _$_11cGFEndState);
 
 HEADER_INCLUDE_ASM("main/all_in_one_main", cGFEndState_cGFEndState);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", _$_15cGFEndWaitState);
-#ifdef SKIP_ASM
-/**
- * Destroys the end-wait game-flow state: resets the vtable pointer (+0xC) to the base game-state vtable cGameState_vtbl and
- * frees the object when asked.
- *
- * It is the destructor slot of cGFEndWaitState_vtbl, a vtable that keeps every other default (On Tour's cGFEndWaitState overrides
- * only the replay methods).
- */
-cGFEndWaitState::~cGFEndWaitState()
-{
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", _$_15cGFEndWaitState);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", _$_18cGFFinishlineState);
-#ifdef SKIP_ASM
-/**
- * Destroys the finish-line game-flow state: resets the vtable pointer (+0xC) to the base game-state vtable cGameState_vtbl
- * and frees the object when asked.
- *
- * It is the destructor slot of cGFFinishlineState_vtbl, whose gainFocus, update and loseFocus (cGFFinishlineState::gainFocus, cGFFinishlineState::update,
- * cGFFinishlineState::loseFocus) sit right before cGFFinishlineState::writeToReplayFrame in main/gamestate.
- */
-cGFFinishlineState::~cGFFinishlineState()
-{
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", _$_18cGFFinishlineState);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", _$_21cGFTransportWaitState);
-#ifdef SKIP_ASM
-/**
- * Destroys the transport-wait game-flow state: resets the vtable pointer (+0xC) to the base game-state vtable
- * cGameState_vtbl and frees the object when asked.
- *
- * It is the destructor slot of cGFTransportWaitState_vtbl, whose loseFocus slot is cGFTransportWaitState::loseFocus.
- */
-cGFTransportWaitState::~cGFTransportWaitState()
-{
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", _$_21cGFTransportWaitState);
 
 HEADER_INCLUDE_ASM("main/all_in_one_main", cGFTransportWaitState_cGFTransportWaitState);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", _$_18cGFEventStartState);
-#ifdef SKIP_ASM
-/**
- * Destroys a cGFEventStartState game-flow state: restores the base game-state vtable (cGameState_vtbl), then frees
- * the object when asked to.
- */
-cGFEventStartState::~cGFEventStartState()
-{
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", _$_18cGFEventStartState);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", _$_12cGFGateState);
-#ifdef SKIP_ASM
-/**
- * Destroys a cGFGateState game-flow state: restores the base game-state vtable (cGameState_vtbl), then frees the
- * object when asked to.
- */
-cGFGateState::~cGFGateState()
-{
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", _$_12cGFGateState);
 
 HEADER_INCLUDE_ASM("main/all_in_one_main", cGFGateState_cGFGateState);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", _$_14cGFRidingState);
-#ifdef SKIP_ASM
-/**
- * Destroys the riding game-flow state: resets the vtable pointer (+0xC) to the base game-state vtable cGameState_vtbl and
- * frees the object when asked.
- *
- * It is the destructor slot of cGFRidingState_vtbl, whose gainFocus is cGFRidingState::gainFocus.
- */
-cGFRidingState::~cGFRidingState()
-{
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", _$_14cGFRidingState);
 
 HEADER_INCLUDE_ASM("main/all_in_one_main", cGFRidingState_cGFRidingState);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", _$_18cGFTrackStartState);
-#ifdef SKIP_ASM
-/**
- * Destroys a cGFTrackStartState game-flow state: restores the base game-state vtable (cGameState_vtbl), then frees
- * the object when asked to.
- */
-cGFTrackStartState::~cGFTrackStartState()
-{
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", _$_18cGFTrackStartState);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", _$_16cGFNextHeatState);
-#ifdef SKIP_ASM
-/**
- * Destroys a cGFNextHeatState game-flow state: restores the base game-state vtable (cGameState_vtbl), then frees
- * the object when asked to.
- */
-cGFNextHeatState::~cGFNextHeatState()
-{
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", _$_16cGFNextHeatState);
 
 HEADER_INCLUDE_ASM("main/all_in_one_main", cGFNextHeatState_cGFNextHeatState);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", _$_23cGFSessionTeleportState);
-#ifdef SKIP_ASM
-/**
- * Destroys a cGFSessionTeleportState game-flow state: restores the base game-state vtable (cGameState_vtbl), then
- * frees the object when asked to.
- */
-cGFSessionTeleportState::~cGFSessionTeleportState()
-{
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", _$_23cGFSessionTeleportState);
 
 HEADER_INCLUDE_ASM("main/all_in_one_main", cGFSessionTeleportState_cGFSessionTeleportState);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", _$_18cGFUserSelectState);
-#ifdef SKIP_ASM
-/**
- * Destroys a cGFUserSelectState game-flow state: restores the base game-state vtable (cGameState_vtbl), then frees
- * the object when asked to.
- */
-cGFUserSelectState::~cGFUserSelectState()
-{
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", _$_18cGFUserSelectState);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", setNextLocation__18cGFUserSelectStatei);
-#ifdef SKIP_ASM
-/**
- * Sets the user-select state's next location (+0x18).
- *
- * @param location  the location to go to next
- */
-void cGFUserSelectState::setNextLocation(int location)
-{
-    mNextLocation = location;
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", setNextLocation__18cGFUserSelectStatei);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", _$_19cGFSectionLoadState);
-#ifdef SKIP_ASM
-/**
- * Destroys the section-load game-flow state: resets the vtable pointer (+0xC) to the base game-state vtable cGameState_vtbl
- * and frees the object when asked.
- *
- * It is the destructor slot of cGFSectionLoadState_vtbl, whose gainFocus/update/loseFocus are cGFSectionLoadState_*.
- */
-cGFSectionLoadState::~cGFSectionLoadState()
-{
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", _$_19cGFSectionLoadState);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", _$_16cGFPreEventState);
-#ifdef SKIP_ASM
-/**
- * Destroys the pre-event game-flow state: resets the vtable pointer (+0xC) to the base game-state vtable cGameState_vtbl and
- * frees the object when asked.
- *
- * It is the destructor slot of cGFPreEventState_vtbl, whose gainFocus/update/loseFocus are cGFPreEventState_*.
- */
-cGFPreEventState::~cGFPreEventState()
-{
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", _$_16cGFPreEventState);
 
 HEADER_INCLUDE_ASM("main/all_in_one_main", cGFPreEventState_cGFPreEventState);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", _$_17cGFPostEventState);
-#ifdef SKIP_ASM
-/**
- * Destroys the post-event game-flow state: resets the vtable pointer (+0xC) to the base game-state vtable cGameState_vtbl
- * and frees the object when asked.
- *
- * It is the destructor slot of cGFPostEventState_vtbl, whose gainFocus/update/loseFocus are cGFPostEventState_*.
- */
-cGFPostEventState::~cGFPostEventState()
-{
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", _$_17cGFPostEventState);
 
 HEADER_INCLUDE_ASM("main/all_in_one_main", cGFPostEventState_cGFPostEventState);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", _$_14cGFPodiumState);
-#ifdef SKIP_ASM
-/**
- * Destroys a cGFPodiumState game-flow state: restores the base game-state vtable (cGameState_vtbl), then frees the
- * object when asked to.
- */
-cGFPodiumState::~cGFPodiumState()
-{
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", _$_14cGFPodiumState);
 
 HEADER_INCLUDE_ASM("main/all_in_one_main", cGFPodiumState_cGFPodiumState);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", _$_19cGFReplayStartState);
-#ifdef SKIP_ASM
-/**
- * Destroys a cGFReplayStartState game-flow state: restores the base game-state vtable (cGameState_vtbl), then
- * frees the object when asked to.
- */
-cGFReplayStartState::~cGFReplayStartState()
-{
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", _$_19cGFReplayStartState);
 
 HEADER_INCLUDE_ASM("main/all_in_one_main", cGFReplayStartState_cGFReplayStartState);
+
 //100%
 INCLUDE_ASM("main/all_in_one_main", func_00244230);
 #ifdef SKIP_ASM
-/**
- * Does nothing (empty body; no callers or vtable references).
- */
 extern "C" void func_00244230(void) {
 
 }
 #endif
+
 //100%
 INCLUDE_ASM("main/all_in_one_main", func_00244238);
 #ifdef SKIP_ASM
-/**
- * Does nothing (empty body; no callers or vtable references).
- */
 extern "C" void func_00244238(void) {
 
 }
@@ -969,64 +348,16 @@ HEADER_INCLUDE_ASM("main/all_in_one_main", getNumGameView__5cGame);
 HEADER_INCLUDE_ASM("main/all_in_one_main", getCurrentRenderView__5cGame);
 HEADER_INCLUDE_ASM("main/all_in_one_main", getCurrentRenderViewNum__5cGame);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", _$_19cGenericStreamPause);
-#ifdef SKIP_ASM
-/**
- * Destroys the game's stream-pause object. The body is empty: the inline ~cStreamPause stores cStreamPause_vtbl.
- *
- * Slot 1 of cGenericStreamPause_vtbl, the class cStreamPause::construct creates ("GenericStreamPause"); cGame::purge
- * deletes the object through it.
- */
-cGenericStreamPause::~cGenericStreamPause()
-{
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", _$_19cGenericStreamPause);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", StreamFocusRender__19cGenericStreamPauseb);
-#ifdef SKIP_ASM
-/**
- * Reports the stream focus as rendered exactly when the stream is ready: returns @p bStreamReady unchanged.
- *
- * Slot 2 of cGenericStreamPause_vtbl; cGame::render draws the frame only when it returns true.
- *
- * @param bStreamReady  whether the stream is ready
- * @return @p bStreamReady
- */
-bool cGenericStreamPause::StreamFocusRender(bool bStreamReady)
-{
-    return bStreamReady;
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", StreamFocusRender__19cGenericStreamPauseb);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", Flush__19cGenericStreamPause);
-#ifdef SKIP_ASM
-/**
- * The generic stream pause always reports the flush as done.
- *
- * Slot 3 of cGenericStreamPause_vtbl; cGame::loseFocus gives up focus only when it returns true.
- *
- * @return true
- */
-bool cGenericStreamPause::Flush()
-{
-    return true;
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", Flush__19cGenericStreamPause);
 
 //100%
 INCLUDE_ASM("main/all_in_one_main", setPad__6cInputP9cInputPad);
 #ifdef SKIP_ASM
-/**
- * Sets an input's pad (+0x0).
- *
- * The cInput constructor (cSSXApp::initload, cInputSync::createlocalinput / createremoteinput) and
- * cPlaybackMan::cPlaybackMan call it on new 8-byte "cInput" objects with a 0x2A4-byte "cInputPad" block.
- *
- * @param inputPad  the pad
- */
+// Sets an input's pad.
 void cInput::setPad(cInputPad* inputPad)
 {
     Pad = inputPad;
@@ -1036,670 +367,112 @@ void cInput::setPad(cInputPad* inputPad)
 //100%
 INCLUDE_ASM("main/all_in_one_main", setMap__6cInputP9cInputMap);
 #ifdef SKIP_ASM
-/**
- * Sets an input's input map (+0x4).
- *
- * Called right after cInput::setPad on the same new "cInput" objects.
- *
- * @param map  the input map
- */
+// Sets an input's input map.
 void cInput::setMap(cInputMap* map)
 {
     Map = map;
 }
 #endif
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", _$_21cVisualEffectsObjNode);
-#ifdef SKIP_ASM
-/**
- * Destroys the visual-effects object node: deletes the cVisualEffectsMan it owns (VisualEffectsMan, through its virtual
- * destructor) when there is one; the cObjNode part does the rest and frees it when asked.
- */
-cVisualEffectsObjNode::~cVisualEffectsObjNode()
-{
-    delete VisualEffectsMan;
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", _$_21cVisualEffectsObjNode);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", update__21cVisualEffectsObjNode);
-#ifdef SKIP_ASM
-/**
- * Updates the visual-effects object node: calls the owned cVisualEffectsMan's (+0x10) update (virtual slot 2).
- *
- * Slot +0x14 (update) of cVisualEffectsObjNode_vtbl.
- */
-void cVisualEffectsObjNode::update()
-{
-    VisualEffectsMan->update();
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", update__21cVisualEffectsObjNode);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", render__21cVisualEffectsObjNode);
-#ifdef SKIP_ASM
-/**
- * Renders the visual-effects object node: calls the owned cVisualEffectsMan's (+0x10) render (virtual slot 3).
- *
- * Slot +0x24 (render) of cVisualEffectsObjNode_vtbl.
- */
-void cVisualEffectsObjNode::render()
-{
-    VisualEffectsMan->render();
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", render__21cVisualEffectsObjNode);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", __16cGameModeHandler);
-#ifdef SKIP_ASM
-/**
- * Constructs a game mode handler: installs the base handler vtable cGameModeHandler_vtbl.
- *
- * cGameModeHandler_vtbl's slots are the base cGameModeHandler methods (cGameModeHandler::purge, cleanRiderRanksPoints,
- * cleanRiderRanksTime and the stubs after setManager__16cGameModeHandlerP12cGameModeMan).
- *
- * @param handler  the handler
- * @return @p handler
- */
-extern "C" int **__16cGameModeHandler(int **handler) {
-    new (handler) cGameModeHandler;
-    return handler;
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", __16cGameModeHandler);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", _$_16cGameModeHandler);
-#ifdef SKIP_ASM
-/**
- * Destroys a game mode handler: resets the vtable to the base handler vtable cGameModeHandler_vtbl and frees the object when
- * asked.
- *
- * It is the destructor slot of cGameModeHandler_vtbl itself.
- *
- * @param flags  destructor flags; bit 0 frees the memory with operator_delete()
- */
-extern "C" void _$_16cGameModeHandler(cGameModeHandler* self, int flags)
-{
-    self->cGameModeHandler::~cGameModeHandler();
-    if (flags & 1) {
-        operator_delete(((int*)self));
-    }
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", _$_16cGameModeHandler);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", setManager__16cGameModeHandlerP12cGameModeMan);
-#ifdef SKIP_ASM
-/**
- * Sets the game mode manager that every game mode handler uses (the static cGameModeHandler_pManager).
- *
- * @param gameModeMan  the cGameModeMan (passed as an int)
- */
-extern "C" void setManager__16cGameModeHandlerP12cGameModeMan(int gameModeMan) {
-    cGameModeHandler_pManager = (cGameModeMan*)(gameModeMan);
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", setManager__16cGameModeHandlerP12cGameModeMan);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", init__16cGameModeHandler);
-#ifdef SKIP_ASM
-/**
- * Does nothing: the base game mode handler's init.
- *
- * Slot +0x14 of the base handler vtable cGameModeHandler_vtbl; the event handlers override it with their heat set-up (for example
- * cGMBigAirHandler::init, cGMRaceHandler::init).
- */
-void cGameModeHandler::init()
-{
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", init__16cGameModeHandler);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", riderCheckpointHit__16cGameModeHandlerii);
-#ifdef SKIP_ASM
-/**
- * Returns true: the base game mode handler's checkpoint handler accepts every checkpoint.
- *
- * Slot +0x34 of the base handler vtable cGameModeHandler_vtbl (and of the handlers that keep it); the overrides (for example
- * cGMBigAirHandler::riderCheckpointHit) take the rider and the seconds added.
- *
- * @return true
- */
-bool cGameModeHandler::riderCheckpointHit(int, int)
-{
-    return true;
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", riderCheckpointHit__16cGameModeHandlerii);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", riderGateHit__16cGameModeHandlerii);
-#ifdef SKIP_ASM
-/**
- * Does nothing: the base game mode handler's gate handler.
- *
- * Slot +0x3C of the base handler vtable cGameModeHandler_vtbl and of most event handlers.
- */
-void cGameModeHandler::riderGateHit(int, int)
-{
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", riderGateHit__16cGameModeHandlerii);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", raceFinish__16cGameModeHandleri);
-#ifdef SKIP_ASM
-/**
- * Does nothing: the base game mode handler's race-finish handler.
- *
- * Slot +0x44 of the base handler vtable cGameModeHandler_vtbl; the event handlers override it to record a rider's result (for
- * example cGMBigAirHandler::raceFinish, cGMRaceHandler::raceFinish).
- */
-void cGameModeHandler::raceFinish(int)
-{
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", raceFinish__16cGameModeHandleri);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", getHeatScore__16cGameModeHandlerii);
-#ifdef SKIP_ASM
-/**
- * Returns 0: the base game mode handler has no heat scores.
- *
- * Slot +0x4C of the base handler vtable cGameModeHandler_vtbl; cGMBigAirHandler::getHeatScore overrides it for the scored event.
- *
- * @return 0
- */
-unsigned int cGameModeHandler::getHeatScore(int, int)
-{
-    return 0;
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", getHeatScore__16cGameModeHandlerii);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", writeToReplayFrame__16cGameModeHandlerP15cReplayFramePtr);
-#ifdef SKIP_ASM
-/**
- * Does nothing: the base game mode handler saves nothing into a replay frame.
- *
- * Slot +0x54 of the base handler vtable cGameModeHandler_vtbl; cGMBigAirHandler::writeToReplayFrame overrides it for the scored event.
- */
-void cGameModeHandler::writeToReplayFrame(cReplayFramePtr*)
-{
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", writeToReplayFrame__16cGameModeHandlerP15cReplayFramePtr);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", readFromReplayFrame__16cGameModeHandlerP15cReplayFramePtr);
-#ifdef SKIP_ASM
-/**
- * Does nothing: the base game mode handler restores nothing from a replay frame.
- *
- * Slot +0x5C of the base handler vtable cGameModeHandler_vtbl; cGMBigAirHandler::readFromReplayFrame overrides it for the scored event.
- */
-void cGameModeHandler::readFromReplayFrame(cReplayFramePtr*)
-{
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", readFromReplayFrame__16cGameModeHandlerP15cReplayFramePtr);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", _$_16cGMBigAirHandler);
-#ifdef SKIP_ASM
-/**
- * Destroys the scored three-heat event handler (handler 0); it owns nothing, so this only frees the object when
- * asked.
- */
-cGMBigAirHandler::~cGMBigAirHandler()
-{
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", _$_16cGMBigAirHandler);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", _$_14cGMRaceHandler);
-#ifdef SKIP_ASM
-/**
- * Destroys the three-heat race event handler (handler 1); it owns nothing, so this only frees the object when asked.
- */
-cGMRaceHandler::~cGMRaceHandler()
-{
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", _$_14cGMRaceHandler);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", _$_16cGMMPRaceHandler);
-#ifdef SKIP_ASM
-/**
- * Destroys the multiplayer race handler (handler 8); it owns nothing, so this only frees the object when asked.
- */
-cGMMPRaceHandler::~cGMMPRaceHandler()
-{
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", _$_16cGMMPRaceHandler);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", _$_17cGMMPSlopeHandler);
-#ifdef SKIP_ASM
-/**
- * Destroys the multiplayer slope-style handler (handler 9); it owns nothing, so this only frees the object when
- * asked.
- */
-cGMMPSlopeHandler::~cGMMPSlopeHandler()
-{
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", _$_17cGMMPSlopeHandler);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", writeToReplayFrame__17cGMMPSlopeHandlerP15cReplayFramePtr);
-#ifdef SKIP_ASM
-/**
- * Does nothing: handler 9 (the two-player online event, vtable cGMMPSlopeHandler_vtbl) saves nothing into a replay frame.
- *
- * Slot +0x54 (writeToReplayFrame) of cGMMPSlopeHandler_vtbl.
- */
-void cGMMPSlopeHandler::writeToReplayFrame(cReplayFramePtr*)
-{
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", writeToReplayFrame__17cGMMPSlopeHandlerP15cReplayFramePtr);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", readFromReplayFrame__17cGMMPSlopeHandlerP15cReplayFramePtr);
-#ifdef SKIP_ASM
-/**
- * Does nothing: handler 9 (the two-player online event, vtable cGMMPSlopeHandler_vtbl) restores nothing from a replay frame.
- *
- * Slot +0x5C (readFromReplayFrame) of cGMMPSlopeHandler_vtbl.
- */
-void cGMMPSlopeHandler::readFromReplayFrame(cReplayFramePtr*)
-{
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", readFromReplayFrame__17cGMMPSlopeHandlerP15cReplayFramePtr);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", _$_18cGMFreerideHandler);
-#ifdef SKIP_ASM
-/**
- * Destroys the freeride handler (handler 2); it owns nothing, so this only frees the object when asked.
- */
-cGMFreerideHandler::~cGMFreerideHandler()
-{
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", _$_18cGMFreerideHandler);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", _$_14cGMTimeHandler);
-#ifdef SKIP_ASM
-/**
- * Destroys the time peak challenge handler (handler 4); it owns nothing, so this only frees the object when asked.
- */
-cGMTimeHandler::~cGMTimeHandler()
-{
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", _$_14cGMTimeHandler);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", _$_19cGMRivalTimeHandler);
-#ifdef SKIP_ASM
-/**
- * Destroys the head-to-head event handler (handler 5); it owns nothing, so this only frees the object when asked.
- */
-cGMRivalTimeHandler::~cGMRivalTimeHandler()
-{
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", _$_19cGMRivalTimeHandler);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", _$_20cGMRivalPointHandler);
-#ifdef SKIP_ASM
-/**
- * Destroys the head-to-head scored event handler (handler 6); it owns nothing, so this only frees the object when
- * asked.
- */
-cGMRivalPointHandler::~cGMRivalPointHandler()
-{
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", _$_20cGMRivalPointHandler);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", _$_15cGMPointHandler);
-#ifdef SKIP_ASM
-/**
- * Destroys the points peak challenge handler (handler 7); it owns nothing, so this only frees the object when asked.
- */
-cGMPointHandler::~cGMPointHandler()
-{
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", _$_15cGMPointHandler);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", _$_15cGMDebugHandler);
-#ifdef SKIP_ASM
-/**
- * Destroys the single-heat random line-up handler: resets the vtable to the base handler vtable cGameModeHandler_vtbl and frees
- * the object when asked.
- *
- * Its vtable starts at cMCOverlayManager_vtbl + 0x20 (0x0047CBF8; the label covers both tables), with init
- * cGMDebugHandler::init.
- *
- * @param flags  destructor flags; bit 0 frees the memory with operator_delete()
- */
-extern "C" void _$_15cGMDebugHandler(int* self, int flags)
-{
-    ((cGameModeHandler*)self)->cGameModeHandler::~cGameModeHandler();
-    if (flags & 1) {
-        operator_delete(self);
-    }
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", _$_15cGMDebugHandler);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", getMemCard__C17cMCOverlayManager);
-#ifdef SKIP_ASM
-/**
- * Returns the memory-card overlay manager's card interface (mpMemCard).
- *
- * @return mpMemCard (+0x434)
- */
-cMemCard* cMCOverlayManager::getMemCard() const
-{
-    return mpMemCard;
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", GetState__17cMCOverlayManager);
-#ifdef SKIP_ASM
-/**
- * Returns the memory-card overlay manager's current state (mState).
- *
- * @return mState (+0x130)
- */
-int cMCOverlayManager::GetState()
-{
-    return (mState);
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", isInSaveOperation__17cMCOverlayManager);
-#ifdef SKIP_ASM
-/**
- * Returns whether the overlay manager is running a save (mSave).
- *
- * @return mSave (+0xBC)
- */
-int cMCOverlayManager::isInSaveOperation()
-{
-    return (mSave);
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", isInDeleteOperation__17cMCOverlayManager);
-#ifdef SKIP_ASM
-/**
- * Returns whether the overlay manager is running a delete (mDelete).
- *
- * @return mDelete (+0xC0)
- */
-int cMCOverlayManager::isInDeleteOperation()
-{
-    return (mDelete);
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", isInLoadOperation__17cMCOverlayManager);
-#ifdef SKIP_ASM
-/**
- * Calls the overlay manager's callbackIsLoadPressed (+0x78).
- *
- * Declared void here, but the callback's result is left in the return register.
- *
- */
-void cMCOverlayManager::isInLoadOperation()
-{
-    (callbackIsLoadPressed)();
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", isCardStatusErrorUnacknowledged__17cMCOverlayManager);
-#ifdef SKIP_ASM
-/**
- * Returns whether a card status error is pending acknowledgement.
- *
- * @return 1 when mCurrDeviceStateAck (+0x440) is clear and mCurrDeviceStateLast (+0x43C) is non-zero, else 0
- */
-int cMCOverlayManager::isCardStatusErrorUnacknowledged()
-{
-    int var_3;
+HEADER_INCLUDE_ASM("main/all_in_one_main", getMemCard__C17cMCOverlayManager);
+HEADER_INCLUDE_ASM("main/all_in_one_main", GetState__17cMCOverlayManager);
+HEADER_INCLUDE_ASM("main/all_in_one_main", isInSaveOperation__17cMCOverlayManager);
+HEADER_INCLUDE_ASM("main/all_in_one_main", isInDeleteOperation__17cMCOverlayManager);
+HEADER_INCLUDE_ASM("main/all_in_one_main", isInLoadOperation__17cMCOverlayManager);
+HEADER_INCLUDE_ASM("main/all_in_one_main", isCardStatusErrorUnacknowledged__17cMCOverlayManager);
+HEADER_INCLUDE_ASM("main/all_in_one_main", hasCardStatusError__17cMCOverlayManager);
+HEADER_INCLUDE_ASM("main/all_in_one_main", getCardLastState__17cMCOverlayManager);
+HEADER_INCLUDE_ASM("main/all_in_one_main", forceCardStatusAck__17cMCOverlayManager);
+HEADER_INCLUDE_ASM("main/all_in_one_main", getFirstCorruptFile__17cMCOverlayManager);
 
-    var_3 = 0;
-    if (mCurrDeviceStateAck == 0) {
-        var_3 = mCurrDeviceStateLast != 0;
-    }
-    return var_3;
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", hasCardStatusError__17cMCOverlayManager);
-#ifdef SKIP_ASM
-/**
- * Returns whether the last card status is an error (mCurrDeviceStateLast is non-zero).
- *
- * @return true when mCurrDeviceStateLast (+0x43C) is non-zero
- */
-bool cMCOverlayManager::hasCardStatusError()
-{
-    return (mCurrDeviceStateLast) != 0;
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", getCardLastState__17cMCOverlayManager);
-#ifdef SKIP_ASM
-/**
- * Returns the last card status word (mCurrDeviceStateLast; bits: 4 full, 8 no card, 0x10 unformatted).
- *
- * @return mCurrDeviceStateLast (+0x43C)
- */
-int cMCOverlayManager::getCardLastState()
-{
-    return (mCurrDeviceStateLast);
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", forceCardStatusAck__17cMCOverlayManager);
-#ifdef SKIP_ASM
-/**
- * Acknowledges the current card status: sets mCurrDeviceStateAck (+0x440) to 1.
- *
- */
-void cMCOverlayManager::forceCardStatusAck()
-{
-    mCurrDeviceStateAck = 1;
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", getFirstCorruptFile__17cMCOverlayManager);
-#ifdef SKIP_ASM
-/**
- * Returns the first corrupt file's index, from bits 5..8 of mCurrDeviceStateLast (+0x43C), minus 1.
- *
- * @return the 4-bit field minus 1 (-1 when it is 0)
- */
-int cMCOverlayManager::getFirstCorruptFile()
-{
-    return (((unsigned int) ((unsigned int)mCurrDeviceStateLast) >> 5) & 0xF) - 1;
-}
-#endif
 //100%
 INCLUDE_ASM("main/all_in_one_main", setNewFileName__17cMCOverlayManagerPCUs);
 #ifdef SKIP_ASM
-extern "C" unsigned short* strcpy1(unsigned short* dst, unsigned short* src);
-
-/**
- * Copies a 16-bit string into the new file name (mNewFileName, +0x276) with strcpy1.
- *
- * @param name  the new file name (16-bit characters)
- */
-void cMCOverlayManager::setNewFileName(unsigned short* name)
+void cMCOverlayManager::setNewFileName(const unsigned short* name)
 {
     strcpy1(mNewFileName, name);
 }
 #endif
+
 //100%
 INCLUDE_ASM("main/all_in_one_main", setNewFileName__17cMCOverlayManagerPCc);
 #ifdef SKIP_ASM
-/**
- * Converts an 8-bit string into the new file name (mNewFileName, +0x276) with strcpy3.
- *
- * @param name  the new file name (8-bit characters)
- */
-void cMCOverlayManager::setNewFileName1(char* name)
+void cMCOverlayManager::setNewFileName(const char* name)
 {
     strcpy3(mNewFileName, name);
 }
 #endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", getNewFileName__17cMCOverlayManager);
-#ifdef SKIP_ASM
-/**
- * Returns the overlay manager's new file name (mNewFileName, a 16-bit string).
- *
- * @param overlayManager  the cMCOverlayManager (taken as an int)
- * @return @p overlayManager + 0x276
- */
-extern "C" int getNewFileName__17cMCOverlayManager(int overlayManager) {
-    return overlayManager + 630;
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", PollForFullCard__17cMCOverlayManagerb);
-#ifdef SKIP_ASM
-/**
- * Sets whether the overlay manager polls for a full card (mPollForFullCard, +0x11C).
- *
- * @param pollFullCard  non-zero to poll
- */
-void cMCOverlayManager::PollForFullCard(bool pollFullCard)
-{
-    mPollForFullCard = pollFullCard;
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", PollForUnformatted__17cMCOverlayManageri);
-#ifdef SKIP_ASM
-/**
- * Sets whether the overlay manager polls for an unformatted card (mPollForUnformatted, +0x120).
- *
- * @param pollUnformatted  non-zero to poll
- */
-void cMCOverlayManager::PollForUnformatted(int pollUnformatted)
-{
-    mPollForUnformatted = pollUnformatted;
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", PollForNoCard__17cMCOverlayManageri);
-#ifdef SKIP_ASM
-/**
- * Sets whether the overlay manager polls for a missing card (mPollForNoCard, +0x124).
- *
- * @param pollNoCard  non-zero to poll
- */
-void cMCOverlayManager::PollForNoCard(int pollNoCard)
-{
-    mPollForNoCard = pollNoCard;
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", ShowCardChangeNotify__17cMCOverlayManageri);
-#ifdef SKIP_ASM
-/**
- * Sets whether the overlay manager shows the card-changed notice (mShowCardChangeNotify, +0x128).
- *
- * @param showCardChange  non-zero to show it
- */
-void cMCOverlayManager::ShowCardChangeNotify(int showCardChange)
-{
-    mShowCardChangeNotify = showCardChange;
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", RetryToInit__17cMCOverlayManageri);
-#ifdef SKIP_ASM
-/**
- * Sets the overlay manager's retry-to-init flag (mRetryToInit, +0x12C).
- *
- * @param retryToInit  the new flag value
- */
-void cMCOverlayManager::RetryToInit(int retryToInit)
-{
-    mRetryToInit = retryToInit;
-}
-#endif
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", CallbackMemcard__17cMCOverlayManager);
-#ifdef SKIP_ASM
-/**
- * Does nothing: the default for the overlay manager's void callbacks.
- *
- * __17cMCOverlayManager stores it in every void callback slot until the front end plugs in its own.
- */
-void cMCOverlayManager::CallbackMemcard()
-{
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", getNewFileName__17cMCOverlayManager);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", CallbackFalse__17cMCOverlayManager);
-#ifdef SKIP_ASM
-/**
- * Returns 0: a default for the overlay manager's bool callbacks.
- *
- * __17cMCOverlayManager stores it in callback slots such as callbackReadEnd.
- *
- * @return 0
- */
-int cMCOverlayManager::CallbackFalse()
-{
-    return 0;
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", PollForFullCard__17cMCOverlayManagerb);
+HEADER_INCLUDE_ASM("main/all_in_one_main", PollForUnformatted__17cMCOverlayManageri);
+HEADER_INCLUDE_ASM("main/all_in_one_main", PollForNoCard__17cMCOverlayManageri);
+HEADER_INCLUDE_ASM("main/all_in_one_main", ShowCardChangeNotify__17cMCOverlayManageri);
+HEADER_INCLUDE_ASM("main/all_in_one_main", RetryToInit__17cMCOverlayManageri);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", CallbackTrue__17cMCOverlayManager);
-#ifdef SKIP_ASM
-/**
- * Returns 1: a default for the overlay manager's bool callbacks.
- *
- * __17cMCOverlayManager stores it in callback slots such as callbackDeleteDone and callbackDeleteFailed.
- *
- * @return 1
- */
-int cMCOverlayManager::CallbackTrue()
-{
-    return 0x1;
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", CallbackMemcard__17cMCOverlayManager);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", Callbackpdate__17cMCOverlayManager);
-#ifdef SKIP_ASM
-/**
- * Returns 0: the default for the overlay manager's progress callbacks (callbackWriteUpdate, callbackReadUpdate).
- *
- * @return 0
- */
-int cMCOverlayManager::Callbackpdate()
-{
-    return 0;
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", CallbackFalse__17cMCOverlayManager);
+
+HEADER_INCLUDE_ASM("main/all_in_one_main", CallbackTrue__17cMCOverlayManager);
+
+HEADER_INCLUDE_ASM("main/all_in_one_main", Callbackpdate__17cMCOverlayManager);
 
 //100%
 INCLUDE_ASM("main/all_in_one_main", stopSyncInput__9cGameComm);
 #ifdef SKIP_ASM
-/**
- * Stops exchanging input with the peer: clears the game comm's mSyncInput (+0x40).
- *
- * cGFFinishlineState::gainFocus calls it on cGameComm_mGameComm before the race-end flow.
- */
+// Stops exchanging input with the peer: clears the game comm's mSyncInput.
 void cGameComm::stopSyncInput()
 {
     mSyncInput = 0;
@@ -1708,101 +481,26 @@ void cGameComm::stopSyncInput()
 
 HEADER_INCLUDE_ASM("main/all_in_one_main", updateStreamFocus__5cGame);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", _$_23cAIVisualEffectsObjNode);
-#ifdef SKIP_ASM
-/**
- * Destroys the AI visual-effects object node: deletes the cAIVisualEffectsMan it owns (AIVisualEffectsMan, through its
- * virtual destructor: slot 1, vptr at +0x4, flags 3) when there is one; the cObjNode part does the rest and frees it
- * when asked.
- */
-cAIVisualEffectsObjNode::~cAIVisualEffectsObjNode()
-{
-    delete AIVisualEffectsMan;
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", _$_23cAIVisualEffectsObjNode);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", update__23cAIVisualEffectsObjNode);
-#ifdef SKIP_ASM
-/**
- * Updates the AI visual-effects object node: calls the owned cAIVisualEffectsMan's (+0x10) virtual slot 2 (vptr at
- * +0x4).
- *
- * Slot +0x14 (update) of cAIVisualEffectsObjNode_vtbl.
- */
-void cAIVisualEffectsObjNode::update()
-{
-    AIVisualEffectsMan->update();
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", update__23cAIVisualEffectsObjNode);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", render__23cAIVisualEffectsObjNode);
-#ifdef SKIP_ASM
-/**
- * Renders the AI visual-effects object node: calls the owned cAIVisualEffectsMan's (+0x10) virtual slot 3 (vptr at
- * +0x4).
- *
- * Slot +0x24 (render) of cAIVisualEffectsObjNode_vtbl.
- */
-void cAIVisualEffectsObjNode::render()
-{
-    AIVisualEffectsMan->render();
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", render__23cAIVisualEffectsObjNode);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", _$_16cSSXStatsObjNode);
-#ifdef SKIP_ASM
-/**
- * Destroys the stats object node: frees the stats manager it holds (SSXStatsMan, with operator delete: no destructor
- * runs on it); the cObjNode part does the rest and frees it when asked.
- */
-cSSXStatsObjNode::~cSSXStatsObjNode()
-{
-    operator_delete((int*)SSXStatsMan);
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", _$_16cSSXStatsObjNode);
 
+HEADER_INCLUDE_ASM("main/all_in_one_main", update__16cSSXStatsObjNode);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", update__16cSSXStatsObjNode);
-#ifdef SKIP_ASM
-/**
- * Updates the stats node by calling cSSXStatsMan_update() on the object it holds (+0x10); that function is empty.
- */
-void cSSXStatsObjNode::update()
-{
-    cSSXStatsMan_update(SSXStatsMan);
-}
-#endif
-
-
-//100%
-INCLUDE_ASM("main/all_in_one_main", render__16cSSXStatsObjNode);
-#ifdef SKIP_ASM
-/**
- * Renders the stats node by calling cSSXStatsMan_render() on the object it holds (+0x10); that function is empty.
- */
-void cSSXStatsObjNode::render()
-{
-    cSSXStatsMan_render(SSXStatsMan);
-}
-#endif
-
-extern "C" void* cUIState__cUIState(void* self) __asm__("_$_8cUIState");
+HEADER_INCLUDE_ASM("main/all_in_one_main", render__16cSSXStatsObjNode);
 
 //100%
 INCLUDE_ASM("main/all_in_one_main", func_00244A38);
 #ifdef SKIP_ASM
-/**
- * Does nothing (empty body; no callers or vtable references).
- */
 extern "C" void func_00244A38(void) {
 
 }
 #endif
+
 HEADER_INCLUDE_ASM("main/all_in_one_main", updateStreamLoading__5cGame);
 HEADER_INCLUDE_ASM("main/all_in_one_main", updateUI__5cGame);
 HEADER_INCLUDE_ASM("main/all_in_one_main", updateAI__5cGame);
@@ -1811,55 +509,72 @@ HEADER_INCLUDE_ASM("main/all_in_one_main", postUpdateOnline__5cGame);
 HEADER_INCLUDE_ASM("main/all_in_one_main", updateScreenFade__5cGame);
 HEADER_INCLUDE_ASM("main/all_in_one_main", updateVibration__5cGame);
 
-void* cFEStateProgressive__cFEStateProgressive(void* self) __asm__("_$_19cFEStateProgressive");
-//100%
-INCLUDE_ASM("main/all_in_one_main", _$_19cFEStateProgressive);
+HEADER_INCLUDE_ASM("main/all_in_one_main", _$_19cFEStateProgressive);
+
+// ---- The questions about progressive scan, and the loading screens ----
+
+extern char str_The_display_mode_has_been_switched_to_Pr[];
+extern char str_The_display_mode_has_been_set_to_interla[];
+
+// A state's screen, at its first frame.
+static inline void openScreen(cUIState* state, const char* name)
+{
+    cUIEngine* engine = state->mpEngine;
+    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(state, GetHashValue32(name), 0);
+    state->mpScreen = screen;
+    if (screen != 0) {
+        screen->playFrame(0, 0);
+    }
+}
+
+static inline cUIThing* findThing(cUIState* state, const char* name)
+{
+    return state->mpScreen->getObjectByHashName(GetHashValue32(name));
+}
+
+static inline cUIText* findText(cUIState* state, const char* name)
+{
+    return (cUIText*)findThing(state, name);
+}
+
+static inline cUIIcon* findIcon(cUIState* state, const char* name)
+{
+    return (cUIIcon*)findThing(state, name);
+}
+
+static inline bool isNamed(cUIThing* widget, const char* name)
+{
+    int id = widget->mHashName;
+    return id == GetHashValue32(name);
+}
+
+static inline unsigned short* getLocaleText(const char* id)
+{
+    return SSXApp->FELocale->getStringByHash(GetHashValue32(id));
+}
+
 #ifdef SKIP_ASM
-/**
- * Destroys the progressive-scan popup state (vtable cFEStateProgressive_vtbl) through the UI-state base destructor cUIState__cUIState.
- *
- * The destructor flags pass through in the second argument register; unlike the other states here it does not reset its
- * own vtable first.
- *
- * @return cUIState__cUIState's result, passed through
- */
-#if RETAIL_VTABLES
-void* cFEStateProgressive__cFEStateProgressive(void* self)
+// How much is loaded, on the screen's "%".
+static inline void showLoadPercent(cUIState* state)
 {
-    return cUIState__cUIState(self);
+    unsigned short buf[100];
+    cUIText* text = findText(state, "%");
+    if (text != 0) {
+        sprintf2(buf, "%3d%%", (int)cAppMan_TheAppMan->LoadTimer.loadpercent);
+        text->setUnicodeString(buf);
+    }
 }
-#else
-/**
- * Destroys the progressive-scan question: nothing of its own, then the cUIState part.
- */
-cFEStateProgressive::~cFEStateProgressive()
-{
-}
-#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
 INCLUDE_ASM("main/all_in_one_main", onCreateScreen__19cFEStateProgressive);
 #ifdef SKIP_ASM
-struct cUIText;
 extern char str_Do_you_want_to_display_the_game_in_Progr[];
 
-/**
- * Creates the progressive-scan question popup.
- *
- * Adds the "supopup" screen to the UI engine (+0x10) with this state as owner, keeps it at +0x40 and plays its first
- * frame, then sets its "Title" text to "Do you want to display the game in Progr..." (the progressive-scan question).
- * Slot +0x24 (onCreateScreen) of cFEStateProgressive_vtbl.
- */
 void cFEStateProgressive::onCreateScreen()
 {
-    cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("supopup"), 0);
-    mpScreen = screen;
-    if (screen != 0) {
-        screen->playFrame(0, 0);
-    }
-    cUIText* text = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("Title"));
+    openScreen(this, "supopup");
+    cUIText* text = findText(this, "Title");
     if (text != 0) {
         text->setAsciiString(str_Do_you_want_to_display_the_game_in_Progr);
     }
@@ -1869,35 +584,14 @@ void cFEStateProgressive::onCreateScreen()
 //100%
 INCLUDE_ASM("main/all_in_one_main", onWidgetEvent__19cFEStateProgressiveP8cUIThingUi);
 #ifdef SKIP_ASM
-static inline int isHash_2452D8(int id, char* s)
-{
-    return id == GetHashValue32(s);
-}
-
-/**
- * Handles the progressive-scan popup's answer: pushes a new UI state that records it.
- *
- * Only widget events of type cUIState::kONNEXT with a message count. A new 0x50-byte UI state (cUIState_cUIState on the
- * UI engine, vtable cUIStateDisplayModePopup_vtbl) is pushed on the UI state stack (engine + 0x18) with its flag at +0x48 cleared for
- * "yes" (the message hash at +0x38) or set otherwise; "yes" also calls cGraphicsMan_TheGraphicsMan's vtable slot 8 with
- * 1. Slot +0x9C (onWidgetEvent) of cFEStateProgressive_vtbl.
- *
- * @param msg  the widget event message (ignored when null)
- * @param type  the event type (only cUIState::kONNEXT is handled)
- */
-/**
- * Handles the progressive-scan question's answer: pushes a display-mode popup on the UI state stack, set to
- * progressive for "yes" (which also switches the display, SetDTV(1)) and to interlaced otherwise.
- *
- * @param pWidget  the button (ignored when null); its hash name tells the answer
- * @param Event  the widget event (only kONNEXT is handled)
- */
+// Yes switches the picture over. Both answers ask again on a popup, which takes progressive scan back when nobody can
+// read it.
 void cFEStateProgressive::onWidgetEvent(cUIThing* pWidget, unsigned int Event)
 {
     if (pWidget == 0 || Event != kONNEXT) {
         return;
     }
-    if (isHash_2452D8(pWidget->mHashName, "yes")) {
+    if (isNamed(pWidget, "yes")) {
         cUIStateDisplayModePopup* popup =
             new ("cFEStateProgressiveVerifyPS2", 0, 0) cUIStateDisplayModePopup(mpEngine, 0);
         mpEngine->mStateStack.push(popup);
@@ -1913,61 +607,25 @@ void cFEStateProgressive::onWidgetEvent(cUIThing* pWidget, unsigned int Event)
 //100%
 INCLUDE_ASM("main/all_in_one_main", onWidgetMenu__19cFEStateProgressiveP7cUIMenuUiUi);
 #ifdef SKIP_ASM
-/**
- * Answers the progressive-scan popup's menu query: 257 for cUIMenu::kONNEXT, else 0. Slot +0xA4 (onWidgetMenu) of
- * cFEStateProgressive_vtbl.
- *
- * @param pMenu  the menu widget (unused)
- * @param Event  the menu event
- * @param index  the menu item (unused)
- * @return 257 when @p Event is cUIMenu::kONNEXT, else 0
- */
+// Answers the progressive-scan popup's menu query: 257 for cUIMenu::kONNEXT, else 0.
 int cFEStateProgressive::onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int index)
 {
     return Event == cUIMenu::kONNEXT ? 257 : 0;
 }
 #endif
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", _$_14cGameLoadState);
-#ifdef SKIP_ASM
-/**
- * Destroys the match / event loading state; it owns nothing of its own, so its cUIState part does the work and frees it
- * when asked.
- */
-cGameLoadState::~cGameLoadState()
-{
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", _$_14cGameLoadState);
 
 //100%
 INCLUDE_ASM("main/all_in_one_main", onCreateScreen__14cGameLoadState);
 #ifdef SKIP_ASM
-/**
- * Creates the match / event loading screen: "102MPMatch" when newRace.cGamePath is kGAMEPATH_MULTIPLAYER, else
- * "99QPEvent".
- *
- * Fetches the BE interface 0 first (result unused), adds the screen to the UI engine (+0x10) with this state as owner,
- * keeps it at +0x40 and plays its first frame, then fills both players' panels with cGameLoadState::showPlayerStats(self, 0) and (self,
- * 1). Slot +0x24 (onCreateScreen) of cGameLoadState_vtbl.
- */
 void cGameLoadState::onCreateScreen()
 {
-    cBE::getBE()->getInterface(0);
-    if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER) {
-        cUIEngine* engine = mpEngine;
-        cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("102MPMatch"), 0);
-        mpScreen = screen;
-        if (screen != 0) {
-            screen->playFrame(0, 0);
-        }
+    cBE::getBE()->getInterface(kInt_Newrace);
+    if (cBENewRaceInterface::getGamePath() == kGAMEPATH_MULTIPLAYER) {
+        openScreen(this, "102MPMatch");
     } else {
-        cUIEngine* engine = mpEngine;
-        cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("99QPEvent"), 0);
-        mpScreen = screen;
-        if (screen != 0) {
-            screen->playFrame(0, 0);
-        }
+        openScreen(this, "99QPEvent");
     }
     showPlayerStats(0);
     showPlayerStats(1);
@@ -1977,27 +635,10 @@ void cGameLoadState::onCreateScreen()
 //100%
 INCLUDE_ASM("main/all_in_one_main", onGainTransition__14cGameLoadStateb);
 #ifdef SKIP_ASM
-extern "C" void sprintf2(char* dst, const char* fmt, ...);
-
-/**
- * Shows the loading percentage on the match / event loading screen and optionally refreshes the player panels.
- *
- * Formats cAppMan_TheAppMan's float at +0x38 as an int with str_pct_3dpct_pct into the text widget hashed from
- * str_pct on the screen at +0x40; with @p refresh set it also runs cGameLoadState::showPlayerStats for players 0 and 1. Slot +0x3C
- * (onGainTransition) of cGameLoadState_vtbl.
- *
- * @param refresh  non-zero to refresh both player panels
- * @return 0
- */
 bool cGameLoadState::onGainTransition(bool refresh)
 {
-    cUIText* obj = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("%"));
-    if (obj != 0) {
-        char buf[208];
-        sprintf2(buf, "%3d%%", (int)cAppMan_TheAppMan->LoadTimer.loadpercent);
-        obj->setUnicodeString((const unsigned short*)buf);
-    }
-    if (refresh != 0) {
+    showLoadPercent(this);
+    if (refresh) {
         showPlayerStats(0);
         showPlayerStats(1);
     }
@@ -2008,19 +649,11 @@ bool cGameLoadState::onGainTransition(bool refresh)
 //100%
 INCLUDE_ASM("main/all_in_one_main", onWidgetCreate__14cGameLoadStateP8cUIThing);
 #ifdef SKIP_ASM
-/**
- * Creates a widget of the match / event loading screen: widgetCreateMultiP() when newRace.cGamePath is
- * kGAMEPATH_MULTIPLAYER, else widgetCreateQP().
- *
- * Fetches the BE interface 0 first (result unused). Slot +0x94 (onWidgetCreate) of cGameLoadState_vtbl.
- *
- * @param widget  the widget being created (passed on)
- */
 void cGameLoadState::onWidgetCreate(cUIThing* widget)
 {
-    cBE::getBE()->getInterface(0);
-    bool ok = cBENewRaceInterface_newRace.cGamePath != kGAMEPATH_MULTIPLAYER;
-    if (ok) {
+    cBE::getBE()->getInterface(kInt_Newrace);
+    bool isAlone = cBENewRaceInterface::getGamePath() != kGAMEPATH_MULTIPLAYER;
+    if (isAlone) {
         widgetCreateQP(widget);
     } else {
         widgetCreateMultiP(widget);
@@ -2028,218 +661,107 @@ void cGameLoadState::onWidgetCreate(cUIThing* widget)
 }
 #endif
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", _$_22cGameLoadStateOutLodge);
-#ifdef SKIP_ASM
-/**
- * Destroys the leaving-the-lodge loading state; it owns nothing of its own, so its cUIState part does the work and
- * frees it when asked.
- */
-cGameLoadStateOutLodge::~cGameLoadStateOutLodge()
-{
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", _$_22cGameLoadStateOutLodge);
 
 //100%
 INCLUDE_ASM("main/all_in_one_main", onCreateScreen__22cGameLoadStateOutLodge);
 #ifdef SKIP_ASM
-/**
- * Creates the leaving-the-lodge loading screen ("118loadoutlodge"): adds it to the UI engine (+0x10) with this state as
- * owner, keeps it at +0x40 and plays its first frame. Slot +0x24 (onCreateScreen) of cGameLoadStateOutLodge_vtbl.
- */
 void cGameLoadStateOutLodge::onCreateScreen()
 {
-    cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("118loadoutlodge"), 0);
-    mpScreen = screen;
-    if (screen != 0) {
-        screen->playFrame(0, 0);
-    }
+    openScreen(this, "118loadoutlodge");
 }
 #endif
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", onWidgetCreate__22cGameLoadStateOutLodgeP8cUIThing);
-#ifdef SKIP_ASM
-/**
- * Does nothing: the leaving-the-lodge loading state creates no widgets of its own. Slot +0x94 (onWidgetCreate) of
- * cGameLoadStateOutLodge_vtbl.
- */
-void cGameLoadStateOutLodge::onWidgetCreate(cUIThing*)
-{
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", onWidgetCreate__22cGameLoadStateOutLodgeP8cUIThing);
 
 //100%
 INCLUDE_ASM("main/all_in_one_main", onGainTransition__22cGameLoadStateOutLodgeb);
 #ifdef SKIP_ASM
-/**
- * Shows the loading percentage on the leaving-the-lodge loading screen.
- *
- * Formats cAppMan_TheAppMan's float at +0x38 as an int with str_pct_3dpct_pct into the text widget hashed from
- * str_pct on the screen at +0x40. Slot +0x3C (onGainTransition) of cGameLoadStateOutLodge_vtbl.
- *
- * @return 0
- */
 bool cGameLoadStateOutLodge::onGainTransition(bool)
 {
-    cUIText* obj = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("%"));
-    if (obj != 0) {
-        char buf[208];
-        sprintf2(buf, "%3d%%", (int)cAppMan_TheAppMan->LoadTimer.loadpercent);
-        obj->setUnicodeString((const unsigned short*)buf);
-    }
+    showLoadPercent(this);
     return false;
 }
 #endif
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", _$_21cGameLoadStateConquer);
-#ifdef SKIP_ASM
-/**
- * Destroys the controller-layout loading state; it owns nothing of its own, so its cUIState part does the work and
- * frees it when asked.
- */
-cGameLoadStateConquer::~cGameLoadStateConquer()
-{
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", _$_21cGameLoadStateConquer);
 
 //100%
 INCLUDE_ASM("main/all_in_one_main", onCreateScreen__21cGameLoadStateConquer);
 #ifdef SKIP_ASM
-/**
- * Creates the controller-layout loading screen ("110ctrl_load") and shows the layout player 1 uses.
- *
- * Adds the screen to the UI engine (+0x10) with this state as owner, keeps it at +0x40 and plays its first frame. Reads
- * the controller mapping of the BE player interface (cBENewPlayerInterface::getControllerMapping(interface 1, 0)) and
- * makes "CtrlPS2_default" and "default_text" visible for mapping 0, "CtrlPS2_pro" and "pro_text" otherwise (widget
- * virtual slot 9). Slot +0x24 (onCreateScreen) of cGameLoadStateConquer_vtbl.
- */
+// Shows the player's own layout of the controller.
 void cGameLoadStateConquer::onCreateScreen()
 {
-    cUIEngine* engine = mpEngine;
-    cUIScreen* scr = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("110ctrl_load"), 0);
-    mpScreen = scr;
-    if (scr != 0) {
-        scr->playFrame(0, 0);
-    }
-    char* ctrlDefault = "CtrlPS2_default";
-    char* ctrlPro = "CtrlPS2_pro";
-    int controlConfig = ((cBENewPlayerInterface*)cBE::getBE()->getInterface(1))->getControllerMapping(0);
-    cUIThing* widget;
-    widget = mpScreen->getObjectByHashName(GetHashValue32(ctrlDefault));
+    openScreen(this, "110ctrl_load");
+    const char* defaultPicture = "CtrlPS2_default";
+    const char* proPicture = "CtrlPS2_pro";
+    int controlConfig =
+        ((cBENewPlayerInterface*)cBE::getBE()->getInterface(kInt_Newplayer))->getControllerMapping(0);
+    cUIThing* widget = findThing(this, defaultPicture);
     if (widget != 0) {
         widget->setVisible(controlConfig == 0);
     }
-    widget = mpScreen->getObjectByHashName(GetHashValue32("default text"));
+    widget = findThing(this, "default text");
     if (widget != 0) {
         widget->setVisible(controlConfig == 0);
     }
-    widget = mpScreen->getObjectByHashName(GetHashValue32(ctrlPro));
+    widget = findThing(this, proPicture);
     if (widget != 0) {
         widget->setVisible(controlConfig != 0);
     }
-    widget = mpScreen->getObjectByHashName(GetHashValue32("pro text"));
+    widget = findThing(this, "pro text");
     if (widget != 0) {
         widget->setVisible(controlConfig != 0);
     }
 }
 #endif
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", onWidgetCreate__21cGameLoadStateConquerP8cUIThing);
-#ifdef SKIP_ASM
-/**
- * Does nothing: the controller-layout loading state creates no widgets of its own. Slot +0x94 (onWidgetCreate) of
- * cGameLoadStateConquer_vtbl.
- */
-void cGameLoadStateConquer::onWidgetCreate(cUIThing*)
-{
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", onWidgetCreate__21cGameLoadStateConquerP8cUIThing);
 
 //100%
 INCLUDE_ASM("main/all_in_one_main", onGainTransition__21cGameLoadStateConquerb);
 #ifdef SKIP_ASM
-/**
- * Shows the loading percentage on the controller-layout loading screen.
- *
- * Formats cAppMan_TheAppMan's float at +0x38 as an int with str_pct_3dpct_pct into the text widget hashed from
- * str_pct on the screen at +0x40. Slot +0x3C (onGainTransition) of cGameLoadStateConquer_vtbl.
- *
- * @return 0
- */
 bool cGameLoadStateConquer::onGainTransition(bool)
 {
-    cUIText* obj = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("%"));
-    if (obj != 0) {
-        char buf[208];
-        sprintf2(buf, "%3d%%", (int)cAppMan_TheAppMan->LoadTimer.loadpercent);
-        obj->setUnicodeString((const unsigned short*)buf);
-    }
+    showLoadPercent(this);
     return false;
 }
 #endif
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", _$_16cFELoadHintState);
-#ifdef SKIP_ASM
-/**
- * Destroys the front-end load-hint state; it owns nothing of its own, so its cUIState part does the work and frees it
- * when asked.
- */
-cFELoadHintState::~cFELoadHintState()
-{
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", _$_16cFELoadHintState);
 
 //100%
 INCLUDE_ASM("main/all_in_one_main", onCreateScreen__16cFELoadHintState);
 #ifdef SKIP_ASM
-struct cUIText;
-
-/**
- * Creates the loading-hint screen ("101QPMPHints") and fills it with the next hint and the loading image.
- *
- * Hints cycle through kT_FEHINTTitle%d / kT_FEHINTDES%d numbers 1-15, skipping 12 (counter
- * cFELoadHintState::hintCounter). The image comes from the load info at +0x48 (its word at +0x10) and goes on the
- * "Bitmap0000" widget.
- */
+// The next of the 15 hints; the twelfth is left out.
 void cFELoadHintState::onCreateScreen()
 {
-    cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("101QPMPHints"), 0);
-    mpScreen = screen;
-    if (screen != 0) {
-        screen->playFrame(0, 0);
+    openScreen(this, "101QPMPHints");
+    int hint = hintCounter + 1;
+    if (hint == 12) {
+        hintCounter++;
+        hint = hintCounter + 1;
     }
-    int n = cFELoadHintState::hintCounter + 1;
-    if (n == 12) {
-        cFELoadHintState::hintCounter++;
-        n = cFELoadHintState::hintCounter + 1;
-    }
-    char title[0x40];
-    char body[0x40];
-    sprintf(title, "kT_FEHINTTitle%d", n);
-    sprintf(body, "kT_FEHINTDES%d", n);
-    cFELoadHintState::hintCounter = (cFELoadHintState::hintCounter + 1) % 15;
-    cUIText* text = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("hint title"));
+    char title[64];
+    char body[64];
+    sprintf(title, "kT_FEHINTTitle%d", hint);
+    sprintf(body, "kT_FEHINTDES%d", hint);
+    hintCounter = (hintCounter + 1) % 15;
+    cUIText* text = findText(this, "hint title");
     if (text != 0) {
         text->setUnicodeStringByID(GetHashValue32(title));
     }
-    text = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("hint body"));
+    text = findText(this, "hint body");
     if (text != 0) {
         text->setUnicodeStringByID(GetHashValue32(body));
     }
-    cUIIcon* icon = (cUIIcon*)mpScreen->getObjectByHashName(GetHashValue32("Bitmap0000"));
-    if (((char*)icon) != 0) {
-        cFELoadScreen* loadInfo = mpParentModule;
-        if (((char*)loadInfo) != 0) {
-            int textureId = loadInfo->mTexID[0];
+    cUIIcon* icon = findIcon(this, "Bitmap0000");
+    if (icon != 0) {
+        cFELoadScreen* loadScreen = mpParentModule;
+        if (loadScreen != 0) {
+            int textureId = loadScreen->mTexID[0];
             if (textureId != 0) {
-                icon->mTextureID = textureId;
-                icon->mpTextureElem = 0;
+                icon->setTexture(textureId);
             }
         }
     }
@@ -2249,65 +771,24 @@ void cFELoadHintState::onCreateScreen()
 //100%
 INCLUDE_ASM("main/all_in_one_main", onGainTransition__16cFELoadHintStateb);
 #ifdef SKIP_ASM
-extern "C" void sprintf2(char* buf, const char* fmt, ...);
-
-/**
- * Shows the loading percentage on the hint screen's "%" text widget.
- *
- * The value is the float at cAppMan_TheAppMan + 0x38, printed as "%3d%%"; it is probably the load progress.
- *
- * @return always 0
- */
 bool cFELoadHintState::onGainTransition(bool)
 {
-    char buf[200];
-    cUIText* obj = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("%"));
-    if (obj != 0) {
-        sprintf2(buf, "%3d%%", (int)cAppMan_TheAppMan->LoadTimer.loadpercent);
-        obj->setUnicodeString((const unsigned short*)buf);
-    }
+    showLoadPercent(this);
     return false;
 }
 #endif
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", onWidgetCreate__16cFELoadHintStateP8cUIThing);
-#ifdef SKIP_ASM
-/**
- * Does nothing: the load-hint state's onWidgetCreate has an empty body.
- */
-void cFELoadHintState::onWidgetCreate(cUIThing*)
-{
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", onWidgetCreate__16cFELoadHintStateP8cUIThing);
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", _$_12cFELoadState);
-#ifdef SKIP_ASM
-/**
- * Destroys the front-end load state; it owns nothing of its own, so its cUIState part does the work and frees it when
- * asked.
- */
-cFELoadState::~cFELoadState()
-{
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", _$_12cFELoadState);
 
 //100%
 INCLUDE_ASM("main/all_in_one_main", onCreateScreen__12cFELoadState);
 #ifdef SKIP_ASM
-extern "C" void InitwidgetMultiP__12cFELoadStatec(void* self, int idx);
-
-/**
- * Creates the loading screen with rider stats: "103MPStat" for both players online, else "100QPStat".
- *
- * The online check is the new-race game path (newRace.cGamePath == kGAMEPATH_MULTIPLAYER); the two-player screen is
- * filled with InitwidgetMultiP() for players 0 and 1.
- */
 void cFELoadState::onCreateScreen()
 {
-    cBE::getBE()->getInterface(0);
-    if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER) {
+    cBE::getBE()->getInterface(kInt_Newrace);
+    if (cBENewRaceInterface::getGamePath() == kGAMEPATH_MULTIPLAYER) {
         cUIEngine* engine = mpEngine;
         cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("103MPStat"), 0);
         mpScreen = screen;
@@ -2317,12 +798,7 @@ void cFELoadState::onCreateScreen()
             InitwidgetMultiP(1);
         }
     } else {
-        cUIEngine* engine = mpEngine;
-        cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("100QPStat"), 0);
-        mpScreen = screen;
-        if (screen != 0) {
-            screen->playFrame(0, 0);
-        }
+        openScreen(this, "100QPStat");
     }
 }
 #endif
@@ -2330,21 +806,9 @@ void cFELoadState::onCreateScreen()
 //100%
 INCLUDE_ASM("main/all_in_one_main", onGainTransition__12cFELoadStateb);
 #ifdef SKIP_ASM
-/**
- * Shows the loading percentage on the stats loading screen's "%" text widget.
- *
- * Same as cFELoadHintState::onGainTransition(): the float at cAppMan_TheAppMan + 0x38 printed as "%3d%%".
- *
- * @return always 0
- */
 bool cFELoadState::onGainTransition(bool)
 {
-    char buf[200];
-    cUIText* obj = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("%"));
-    if (obj != 0) {
-        sprintf2(buf, "%3d%%", (int)cAppMan_TheAppMan->LoadTimer.loadpercent);
-        obj->setUnicodeString((const unsigned short*)buf);
-    }
+    showLoadPercent(this);
     return false;
 }
 #endif
@@ -2352,83 +816,34 @@ bool cFELoadState::onGainTransition(bool)
 //100%
 INCLUDE_ASM("main/all_in_one_main", onWidgetCreate__12cFELoadStateP8cUIThing);
 #ifdef SKIP_ASM
-extern "C" void widgetCreateQP__12cFELoadStateP8cUIThing(cFELoadState* self, cUIThing* widget);
-
-/**
- * Creates the load screen's quick-play widget, except on the online game path.
- *
- * Fetches back-end interface 0 (the result is unused), then calls cFELoadState::widgetCreateQP() unless the
- * race's game path (newRace.cGamePath) is kGAMEPATH_MULTIPLAYER, online.
- *
- * @param widget  the widget being created
- */
 void cFELoadState::onWidgetCreate(cUIThing* widget)
 {
-    cBE::getBE()->getInterface(0);
-    if (cBENewRaceInterface_newRace.cGamePath != kGAMEPATH_MULTIPLAYER) {
+    cBE::getBE()->getInterface(kInt_Newrace);
+    if (cBENewRaceInterface::getGamePath() != kGAMEPATH_MULTIPLAYER) {
         widgetCreateQP(widget);
     }
 }
 #endif
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", _$_19cFELoadStateInLodge);
-#ifdef SKIP_ASM
-/**
- * Destroys the in-lodge load state; it owns nothing of its own, so its cUIState part does the work and frees it when
- * asked.
- */
-cFELoadStateInLodge::~cFELoadStateInLodge()
-{
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", _$_19cFELoadStateInLodge);
 
 //100%
 INCLUDE_ASM("main/all_in_one_main", onCreateScreen__19cFELoadStateInLodge);
 #ifdef SKIP_ASM
-/**
- * Creates the in-lodge loading screen ("117loadinlodge") and plays its first frame.
- */
 void cFELoadStateInLodge::onCreateScreen()
 {
-    cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("117loadinlodge"), 0);
-    mpScreen = screen;
-    if (screen != 0) {
-        screen->playFrame(0, 0);
-    }
+    openScreen(this, "117loadinlodge");
 }
 #endif
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", onWidgetCreate__19cFELoadStateInLodgeP8cUIThing);
-#ifdef SKIP_ASM
-/**
- * Does nothing: the in-lodge loading state's onWidgetCreate has an empty body.
- */
-void cFELoadStateInLodge::onWidgetCreate(cUIThing*)
-{
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", onWidgetCreate__19cFELoadStateInLodgeP8cUIThing);
 
 //100%
 INCLUDE_ASM("main/all_in_one_main", onGainTransition__19cFELoadStateInLodgeb);
 #ifdef SKIP_ASM
-/**
- * Shows the loading percentage on the in-lodge loading screen's "%" text widget.
- *
- * Same as cFELoadHintState::onGainTransition(): the float at cAppMan_TheAppMan + 0x38 printed as "%3d%%".
- *
- * @return always 0
- */
 bool cFELoadStateInLodge::onGainTransition(bool)
 {
-    char buf[200];
-    cUIText* obj = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("%"));
-    if (obj != 0) {
-        sprintf2(buf, "%3d%%", (int)cAppMan_TheAppMan->LoadTimer.loadpercent);
-        obj->setUnicodeString((const unsigned short*)buf);
-    }
+    showLoadPercent(this);
     return false;
 }
 #endif
@@ -2436,7 +851,7 @@ bool cFELoadStateInLodge::onGainTransition(bool)
 //100%
 INCLUDE_ASM("main/all_in_one_main", cmpScores__12cGameModeManPCvT1);
 #ifdef SKIP_ASM
-/** The higher score first. */
+// The higher score first.
 int cGameModeMan::cmpScores(const void* a, const void* b)
 {
     unsigned int scoreA = uiFinalScores[*(const int*)a];
@@ -2450,7 +865,7 @@ int cGameModeMan::cmpScores(const void* a, const void* b)
 //100%
 INCLUDE_ASM("main/all_in_one_main", cmpTimes__12cGameModeManPCvT1);
 #ifdef SKIP_ASM
-/** The shorter time first. */
+// The shorter time first.
 int cGameModeMan::cmpTimes(const void* a, const void* b)
 {
     unsigned int timeA = uiFinalScores[*(const int*)a];
@@ -2464,7 +879,7 @@ int cGameModeMan::cmpTimes(const void* a, const void* b)
 //100%
 INCLUDE_ASM("main/all_in_one_main", cmpRanks__12cGameModeManPCvT1);
 #ifdef SKIP_ASM
-/** Turns iCharRank round: sorted by it, the riders' numbers become their places. */
+// Turns iCharRank round: sorted by it, the riders' numbers become their places.
 int cGameModeMan::cmpRanks(const void* a, const void* b)
 {
     int rankA = iCharRank[*(const int*)a];
@@ -2475,133 +890,56 @@ int cGameModeMan::cmpRanks(const void* a, const void* b)
 }
 #endif
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", _$_12cStreamPause);
+HEADER_INCLUDE_ASM("main/all_in_one_main", _$_12cStreamPause);
+
+HEADER_INCLUDE_ASM("main/all_in_one_main", _$_24cUIStateDisplayModePopup);
+
 #ifdef SKIP_ASM
-/**
- * Destroys a stream-pause object of the base class: stores the base vtable cStreamPause_vtbl back and frees the object
- * when bit 0 of @p flags is set. Retail's out-of-line copy of the inline ~cStreamPause (main/streampause.h; slot 1 of
- * cStreamPause_vtbl, whose slots 2 and 3 are __pure_virtual); ~cGenericStreamPause compiles to the same code.
- *
- * @param flags  g++ destructor flags (bit 0: free with operator_delete)
- */
-extern "C" void _$_12cStreamPause(cStreamPause* self, int flags)
+// What is shown now, with one button to go on.
+static inline void showDisplayMode(cUIStateDisplayModePopup* popup)
 {
-    self->cStreamPause::~cStreamPause();
-    if (flags & 1) {
-        operator_delete((int*)self);
+    cUIText* text = findText(popup, "Title");
+    if (text != 0) {
+        if (popup->mInterlaced == 0)
+            text->setAsciiString(str_The_display_mode_has_been_switched_to_Pr);
+        else
+            text->setAsciiString(str_The_display_mode_has_been_set_to_interla);
+    }
+    cUIText* yesButton = findText(popup, "yes");
+    if (yesButton != 0) {
+        yesButton->setUnicodeStringByID(GetHashValue32("kT_CMNContinue"));
+    }
+    cUIThing* noButton = findThing(popup, "no");
+    if (noButton != 0) {
+        noButton->setVisible(0);
+        noButton->setStatic(1);
     }
 }
-#endif
-
-void* cUIStateDisplayModePopup__cUIStateDisplayModePopup(void* self) __asm__("_$_24cUIStateDisplayModePopup");
-//100%
-INCLUDE_ASM("main/all_in_one_main", _$_24cUIStateDisplayModePopup);
-#ifdef SKIP_ASM
-/**
- * Destroys the display-mode popup state (vtable cUIStateDisplayModePopup_vtbl) by running the cUIState destructor cUIState__cUIState().
- *
- * The g++ delete flags pass through untouched in the second argument register.
- *
- * @return cUIState__cUIState()'s return value
- */
-#if RETAIL_VTABLES
-void* cUIStateDisplayModePopup__cUIStateDisplayModePopup(void* self)
-{
-    return cUIState__cUIState(self);
-}
-#else
-/**
- * Destroys the display-mode popup: nothing to free of its own, then the cUIState part.
- */
-cUIStateDisplayModePopup::~cUIStateDisplayModePopup()
-{
-}
-#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
 INCLUDE_ASM("main/all_in_one_main", onCreateScreen__24cUIStateDisplayModePopup);
 #ifdef SKIP_ASM
-struct cUIText;
-extern char str_The_display_mode_has_been_switched_to_Pr[];
-extern char str_The_display_mode_has_been_set_to_interla[];
-
-/**
- * Creates the display-mode popup's "supopup" screen and fills in its message and buttons (onCreateScreen slot of
- * cUIStateDisplayModePopup_vtbl).
- *
- * Adds the screen through the engine (cUIEngine_addScreenByHashName()), stores it in mpScreen (+0x40) and plays frame
- * 0. The "Title" text gets "The display mode has been switched to Pr..." when the flag at +0x48 is 0, or "The display
- * mode has been set to interla..." otherwise; "yes" gets the localised "kT_CMNContinue"; "no" is hidden (setVisible,
- * slot 9, with 0) and made static (setStatic, slot 8, with 1). Starts the 300-frame countdown at +0x4C. The state is
- * pushed by cFEStateProgressive::onWidgetEvent() after the progressive-scan choice.
- */
 void cUIStateDisplayModePopup::onCreateScreen()
 {
-    cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("supopup"), 0);
-    mpScreen = screen;
-    if (screen != 0) {
-        screen->playFrame(0, 0);
-    }
-    cUIText* text = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("Title"));
-    if (text != 0) {
-        if (mInterlaced == 0)
-            text->setAsciiString(str_The_display_mode_has_been_switched_to_Pr);
-        else
-            text->setAsciiString(str_The_display_mode_has_been_set_to_interla);
-    }
-    cUIText* text2 = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("yes"));
-    if (text2 != 0) {
-        text2->setUnicodeStringByID(GetHashValue32("kT_CMNContinue"));
-    }
-    cUIThing* noButton = (cUIThing*)mpScreen->getObjectByHashName(GetHashValue32("no"));
-    if (((char*)noButton) != 0) {
-        noButton->setVisible(0);
-        noButton->setStatic(1);
-    }
-    mConfirmTimer = 300;
+    openScreen(this, "supopup");
+    showDisplayMode(this);
+    mConfirmTimer = 5 * 60;
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/all_in_one_main", onUpdate__24cUIStateDisplayModePopup);
 #ifdef SKIP_ASM
-struct cUIText;
-
-/**
- * Counts down the display-mode popup's confirm timer and, when it runs out unanswered, switches back to interlaced
- * output (onUpdate slot of cUIStateDisplayModePopup_vtbl).
- *
- * When the counter at +0x4C reaches 0 while the flag at +0x48 is 0 (the "switched to progressive" message), sets the
- * flag to 1, rewrites "Title", "yes" and "no" as cUIStateDisplayModePopup::onCreateScreen() does (so the text now says the mode was set to
- * interlaced) and calls cGraphicsMan_TheGraphicsMan's SetDTV (slot 8) with 0. Always ends with cUIState::onUpdate().
- */
+// Without an answer in five seconds the picture goes back: a TV that can't show it leaves the player blind.
 void cUIStateDisplayModePopup::onUpdate()
 {
     if (mConfirmTimer != 0) {
         if (--mConfirmTimer == 0) {
             if (mInterlaced == 0) {
                 mInterlaced = 1;
-                cUIText* text = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("Title"));
-                if (text != 0) {
-                    if (mInterlaced == 0)
-                        text->setAsciiString(str_The_display_mode_has_been_switched_to_Pr);
-                    else
-                        text->setAsciiString(str_The_display_mode_has_been_set_to_interla);
-                }
-                cUIText* text2 = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("yes"));
-                if (text2 != 0) {
-                    text2->setUnicodeStringByID(GetHashValue32("kT_CMNContinue"));
-                }
-                cUIThing* noButton = (cUIThing*)mpScreen->getObjectByHashName(GetHashValue32("no"));
-                if (((char*)noButton) != 0) {
-                    noButton->setVisible(0);
-                    noButton->setStatic(1);
-                }
-                cPS2GraphicsMan* ps2GraphicsMan = cGraphicsMan_TheGraphicsMan;
-                ps2GraphicsMan->SetDTV(0);
+                showDisplayMode(this);
+                cGraphicsMan_TheGraphicsMan->SetDTV(0);
             }
         }
     }
@@ -2612,313 +950,262 @@ void cUIStateDisplayModePopup::onUpdate()
 //100%
 INCLUDE_ASM("main/all_in_one_main", cUIStateDisplayModePopup_onWidgetEvent);
 #ifdef SKIP_ASM
-extern "C" void* __15cFEStateMemCardP9cUIEngine(void* self, void* engine);
-extern "C" void push__13cUIStateStackP8cUIState(void* list, void* item);
-
-/**
- * Handles a button press on the display-mode popup: "yes" (accept, kONNEXT) pushes a new memory-card load state.
- *
- * The state is a 584-byte "cFEStateMemCard" built by cFEStateMemCard::cFEStateMemCard() on this state's engine and pushed on its state
- * stack (mpEngine +0x18). Other buttons and events do nothing. onWidgetEvent slot of cUIStateDisplayModePopup_vtbl.
- *
- * @param item  the widget (ignored when 0); its hash name is at +0x38
- * @param msg  the widget event
- */
-#if RETAIL_VTABLES
-extern "C" void cUIStateDisplayModePopup_onWidgetEvent(cUIState* self, void* item, int msg)
-{
-    if (item != 0) {
-        if (msg == cUIState::kONNEXT) {
-            int hash = *(int*)((char*)item + 0x38);
-            if (hash == GetHashValue32("yes")) {
-                void* state = __15cFEStateMemCardP9cUIEngine(cMemMan_alloc(584, "cFEStateMemCard", 0, 0),
-                                                               self->mpEngine);
-                push__13cUIStateStackP8cUIState((char*)self->mpEngine + 0x18, state);
-            }
-        }
-    }
-}
-#else
-/**
- * Handles a button press on the display-mode popup: "yes" (kONNEXT) pushes a new memory-card state on this state's
- * engine. Other buttons and events do nothing.
- *
- * @param pWidget  the button (ignored when null)
- * @param Event  the widget event
- */
 void cUIStateDisplayModePopup::onWidgetEvent(cUIThing* pWidget, unsigned int Event)
 {
-    if (pWidget != 0 && Event == kONNEXT && pWidget->mHashName == GetHashValue32("yes")) {
-        mpEngine->mStateStack.push(new ("cFEStateMemCard", 0, 0) cFEStateMemCard(mpEngine));
+    if (pWidget != 0 && Event == kONNEXT && isNamed(pWidget, "yes")) {
+        cFEStateMemCard* state = new ("cFEStateMemCard", 0, 0) cFEStateMemCard(mpEngine);
+        mpEngine->mStateStack.push(state);
     }
 }
-#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
 INCLUDE_ASM("main/all_in_one_main", onWidgetMenu__24cUIStateDisplayModePopupP7cUIMenuUiUi);
 #ifdef SKIP_ASM
-/**
- * Answers 257 to menu event kONNEXT and 0 to everything else (onWidgetMenu slot of cUIStateDisplayModePopup_vtbl).
- *
- * @param pMenu  the menu (unused)
- * @param Event  the menu event
- * @param index  the menu item (unused)
- * @return 257 (0x101) for kONNEXT, else 0
- */
+// Answers 257 to menu event kONNEXT and 0 to everything else (onWidgetMenu slot of cUIStateDisplayModePopup_vtbl).
 int cUIStateDisplayModePopup::onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int index)
 {
     return Event == cUIMenu::kONNEXT ? 257 : 0;
 }
 #endif
 
+extern "C" int cBENewRaceInterface_getLocationPeak1(void* newRace);
+extern "C" int cBENewRaceInterface_getLocationName1(void* newRace);
+
+// "PEAK-Course", as every loading screen names its place.
+static inline void printLocation(unsigned short* text, const char* fmt, const char* peakId,
+    cBENewRaceInterface* newRace)
+{
+    unsigned short* peakName = getLocaleText(peakId);
+    sprintf2(text, fmt, peakName, cBENewRaceInterface_getLocationName1(newRace));
+}
+
 //100%
 INCLUDE_ASM("main/all_in_one_main", widgetCreateMultiP__14cGameLoadStateP8cUIThing);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" int cBENewRaceInterface_getLocationPeak1(void* iface);
-extern "C" int cBENewRaceInterface_getLocationName1(void* iface);
-
-static inline unsigned short* Loc_246278(char* key)
-{
-    return SSXApp->FELocale->getStringByHash(GetHashValue32(key));
-}
-
-static inline void Fmt_246278(char* buf, char* fmt, char* key, void* iface)
-{
-    unsigned short* str = Loc_246278(key);
-    sprintf2(buf, fmt, str, cBENewRaceInterface_getLocationName1(iface));
-}
-
-static inline bool IsId_246278(cUIThing* pWidget, char* key)
-{
-    int id = pWidget->mHashName;
-    return id == GetHashValue32(key);
-}
-
-/**
- * Fills in one widget of the online load screen as it is created: the location text or the game-mode title.
- *
- * cGameLoadState::onWidgetCreate() calls it when the game path (cBENewRaceInterface_newRace.cGamePath) is
- * kGAMEPATH_MULTIPLAYER (online). "Location Text" gets "%s-%S" of the localised peak name
- * ("kT_Peak1name".."kT_Peak3name" by cBENewRaceInterface_getLocationPeak1(), the location's peak) and the location name
- * (cBENewRaceInterface_getLocationName1()). Otherwise the title widget matching the game mode (newRace.cGameMode) is
- * shown (setVisible, slot 9, with 1): "Title_Multi_Race" for modes 0 and 4, "_SS" 1, "_BA" 2, "_SP" 3, "_BC" 5 and 6.
- *
- * @param pWidget  the widget being created
- */
+// The place, and the event's title: the screen has one for each mode and all are hidden.
 void cGameLoadState::widgetCreateMultiP(cUIThing* pWidget)
 {
-    void* iface = cBE::getBE()->getInterface(0);
-    if (IsId_246278(pWidget, "Location Text")) {
-        char buf[200];
-        memset(buf, 0, 200);
-        char* fmt = "%s-%S";
-        switch (cBENewRaceInterface_getLocationPeak1(iface)) {
+    cBENewRaceInterface* newRace = (cBENewRaceInterface*)cBE::getBE()->getInterface(kInt_Newrace);
+    if (isNamed(pWidget, "Location Text")) {
+        unsigned short text[100];
+        memset(text, 0, sizeof(text));
+        const char* fmt = "%s-%S";
+        switch (cBENewRaceInterface_getLocationPeak1(newRace)) {
         case kPEAK_1:
-            Fmt_246278(buf, fmt, "kT_Peak1name", iface);
+            printLocation(text, fmt, "kT_Peak1name", newRace);
             break;
         case kPEAK_2:
-            Fmt_246278(buf, fmt, "kT_Peak2name", iface);
+            printLocation(text, fmt, "kT_Peak2name", newRace);
             break;
         case kPEAK_3:
-            Fmt_246278(buf, fmt, "kT_Peak3name", iface);
+            printLocation(text, fmt, "kT_Peak3name", newRace);
             break;
         }
-        ((cUIText*)pWidget)->setUnicodeString((const unsigned short*)buf);
+        ((cUIText*)pWidget)->setUnicodeString(text);
         return;
     }
-    switch (cBENewRaceInterface_newRace.cGameMode) {
+    switch (cBENewRaceInterface::getGameMode()) {
     case kGAMEMODE_RACE:
-        if (IsId_246278(pWidget, "Title Multi Race")) pWidget->setVisible(1);
+        if (isNamed(pWidget, "Title Multi Race"))
+            pWidget->setVisible(1);
         break;
     case kGAMEMODE_SLOPESTYLE:
-        if (IsId_246278(pWidget, "Title Multi SS")) pWidget->setVisible(1);
+        if (isNamed(pWidget, "Title Multi SS"))
+            pWidget->setVisible(1);
         break;
     case kGAMEMODE_BIGAIR:
-        if (IsId_246278(pWidget, "Title Multi BA")) pWidget->setVisible(1);
+        if (isNamed(pWidget, "Title Multi BA"))
+            pWidget->setVisible(1);
         break;
     case kGAMEMODE_HALFPIPE:
-        if (IsId_246278(pWidget, "Title Multi SP")) pWidget->setVisible(1);
+        if (isNamed(pWidget, "Title Multi SP"))
+            pWidget->setVisible(1);
         break;
     case kGAMEMODE_FREERIDE:
-        if (IsId_246278(pWidget, "Title Multi Race")) pWidget->setVisible(1);
+        if (isNamed(pWidget, "Title Multi Race"))
+            pWidget->setVisible(1);
         break;
     case kGAMEMODE_TIMECHALLENGE:
-        if (IsId_246278(pWidget, "Title Multi BC")) pWidget->setVisible(1);
+        if (isNamed(pWidget, "Title Multi BC"))
+            pWidget->setVisible(1);
         break;
     case kGAMEMODE_PNTSCHALLENGE:
-        if (IsId_246278(pWidget, "Title Multi BC")) pWidget->setVisible(1);
+        if (isNamed(pWidget, "Title Multi BC"))
+            pWidget->setVisible(1);
         break;
     }
 }
 #endif
 
+// Every course's length and drop in feet, by eBELocationID.
+struct tCourseFeet {
+    int feet[17];
+};
+extern tCourseFeet kCourseLength __asm__("D_0047BAE0");
+extern tCourseFeet kCourseDrop __asm__("D_0047BB28");
+extern tBERuleOptionDB cBERules_mRules;
+
 //100%
 INCLUDE_ASM("main/all_in_one_main", widgetCreateQP__14cGameLoadStateP8cUIThing);
 #ifdef SKIP_ASM
-extern "C" void* strcpy1_2(void* dst, void* src) __asm__("strcpy1");
-extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
-
-// 17 per-event values (two rodata tables copied to the stack)
-struct sTable17_2464E8 {
-    int v[17];
-};
-extern sTable17_2464E8 D_0047BAE0;
-extern sTable17_2464E8 D_0047BB28;
-
-// tBEBraggingRights (be/beintoption.h) with its flag word as bits, under their [O] names.
-struct sOptTriple_2464E8 {
-    unsigned int FastRecovery : 1;
-    unsigned int Level1Character : 1;
-    int StartingPoints;
-    int HeadStartSecs;
-};
-extern sOptTriple_2464E8 cBERules_mRules[];
-
-static inline unsigned short* Loc_2464E8(char* key)
-{
-    return SSXApp->FELocale->getStringByHash(GetHashValue32(key));
-}
-
-static inline bool IsId_2464E8(cUIThing* pWidget, char* key)
-{
-    int id = pWidget->mHashName;
-    return id == GetHashValue32(key);
-}
-
-static inline void Fmt_2464E8(char* buf, char* fmt, char* key, void* iface)
-{
-    unsigned short* str = Loc_2464E8(key);
-    sprintf2(buf, fmt, str, cBENewRaceInterface_getLocationName1(iface));
-}
-
-/**
- * Fills in one widget of the offline load screen as it is created: location, titles, course stats, rider name and
- * level, and the map image.
- *
- * cGameLoadState::onWidgetCreate() calls it when the game path (newRace.cGamePath) is not kGAMEPATH_MULTIPLAYER.
- * "Location" gets the peak and location name as in cGameLoadState::widgetCreateMultiP(). The widgets matching the game
- * mode (cBENewRaceInterface_newRace.cGameMode) are shown (setVisible, slot 9, with 1): "Title_Quick_Race/SS/BA/SP/BC"
- * (modes 0/4, 1, 2, 3, 5/6) and "et_race/SS/BA/SP/TChal/PChal" (modes 0, 1, 2, 3, 5, 6), and "ec_beg/inter/expert" by
- * the location's cBENewRaceInterface::getLocationDifficulty() value (0-2). "vert_drop_percent" and "cou_leng_percent"
- * get "kT_OVRCMNNumberOfFeet" with the location's entry in the 17-entry tables D_0047BB28 and D_0047BAE0. "rider_name"
- * gets the first human rider's short name (cBECharacterInterface::getShortName()), "player_rank_num" gets
- * "kT_OVRCMNLevelNum" with the rider's level (cBEStatInterface::getStatLevel(), or 1 when bit 1 of the rule record
- * cBERules_mRules[rider] is set), and "map box" takes the portrait texture (mTextureID, clearing mpTextureElem) that
- * cFELoadScreen::loadTexture() loaded into the load screen at +0x48 (its +0x10), when there is one.
- *
- * @param pWidget  the widget being created
- */
+// As above, and what the course and the rider are like.
 void cGameLoadState::widgetCreateQP(cUIThing* pWidget)
 {
-    sTable17_2464E8 tA = D_0047BAE0;
-    sTable17_2464E8 tB = D_0047BB28;
-    cBENewRaceInterface* iface = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
-    char buf[200];
+    tCourseFeet length = kCourseLength;
+    tCourseFeet drop = kCourseDrop;
+    cBENewRaceInterface* newRace = (cBENewRaceInterface*)cBE::getBE()->getInterface(kInt_Newrace);
+    unsigned short text[100];
     unsigned short fmtA[100];
     unsigned short fmtB[100];
-    if (IsId_2464E8(pWidget, "Location")) {
-        memset(buf, 0, 200);
-        char* fmt = "%s-%S";
-        switch (cBENewRaceInterface_getLocationPeak1(iface)) {
+    if (isNamed(pWidget, "Location")) {
+        memset(text, 0, sizeof(text));
+        const char* fmt = "%s-%S";
+        switch (cBENewRaceInterface_getLocationPeak1(newRace)) {
         case kPEAK_1:
-            Fmt_2464E8(buf, fmt, "kT_Peak1name", iface);
+            printLocation(text, fmt, "kT_Peak1name", newRace);
             break;
         case kPEAK_2:
-            Fmt_2464E8(buf, fmt, "kT_Peak2name", iface);
+            printLocation(text, fmt, "kT_Peak2name", newRace);
             break;
         case kPEAK_3:
-            Fmt_2464E8(buf, fmt, "kT_Peak3name", iface);
+            printLocation(text, fmt, "kT_Peak3name", newRace);
             break;
         }
-        ((cUIText*)pWidget)->setUnicodeString((const unsigned short*)buf);
+        ((cUIText*)pWidget)->setUnicodeString(text);
         return;
     }
-    switch (cBENewRaceInterface_newRace.cGameMode) {
+    switch (cBENewRaceInterface::getGameMode()) {
     case kGAMEMODE_RACE:
-        if (IsId_2464E8(pWidget, "Title Quick Race")) { pWidget->setVisible(1); return; }
+        if (isNamed(pWidget, "Title Quick Race")) {
+            pWidget->setVisible(1);
+            return;
+        }
         break;
     case kGAMEMODE_SLOPESTYLE:
-        if (IsId_2464E8(pWidget, "Title Quick SS")) { pWidget->setVisible(1); return; }
+        if (isNamed(pWidget, "Title Quick SS")) {
+            pWidget->setVisible(1);
+            return;
+        }
         break;
     case kGAMEMODE_BIGAIR:
-        if (IsId_2464E8(pWidget, "Title Quick BA")) { pWidget->setVisible(1); return; }
+        if (isNamed(pWidget, "Title Quick BA")) {
+            pWidget->setVisible(1);
+            return;
+        }
         break;
     case kGAMEMODE_HALFPIPE:
-        if (IsId_2464E8(pWidget, "Title Quick SP")) { pWidget->setVisible(1); return; }
+        if (isNamed(pWidget, "Title Quick SP")) {
+            pWidget->setVisible(1);
+            return;
+        }
         break;
     case kGAMEMODE_FREERIDE:
-        if (IsId_2464E8(pWidget, "Title Quick Race")) { pWidget->setVisible(1); return; }
+        if (isNamed(pWidget, "Title Quick Race")) {
+            pWidget->setVisible(1);
+            return;
+        }
         break;
     case kGAMEMODE_TIMECHALLENGE:
-        if (IsId_2464E8(pWidget, "Title Quick BC")) { pWidget->setVisible(1); return; }
+        if (isNamed(pWidget, "Title Quick BC")) {
+            pWidget->setVisible(1);
+            return;
+        }
         break;
     case kGAMEMODE_PNTSCHALLENGE:
-        if (IsId_2464E8(pWidget, "Title Quick BC")) { pWidget->setVisible(1); return; }
+        if (isNamed(pWidget, "Title Quick BC")) {
+            pWidget->setVisible(1);
+            return;
+        }
         break;
     }
-    switch (cBENewRaceInterface_newRace.cGameMode) {
+    switch (cBENewRaceInterface::getGameMode()) {
     case kGAMEMODE_RACE:
-        if (IsId_2464E8(pWidget, "et_race")) { pWidget->setVisible(1); return; }
+        if (isNamed(pWidget, "et_race")) {
+            pWidget->setVisible(1);
+            return;
+        }
         break;
     case kGAMEMODE_SLOPESTYLE:
-        if (IsId_2464E8(pWidget, "et_SS")) { pWidget->setVisible(1); return; }
+        if (isNamed(pWidget, "et_SS")) {
+            pWidget->setVisible(1);
+            return;
+        }
         break;
     case kGAMEMODE_BIGAIR:
-        if (IsId_2464E8(pWidget, "et_BA")) { pWidget->setVisible(1); return; }
+        if (isNamed(pWidget, "et_BA")) {
+            pWidget->setVisible(1);
+            return;
+        }
         break;
     case kGAMEMODE_HALFPIPE:
-        if (IsId_2464E8(pWidget, "et_SP")) { pWidget->setVisible(1); return; }
+        if (isNamed(pWidget, "et_SP")) {
+            pWidget->setVisible(1);
+            return;
+        }
         break;
     case kGAMEMODE_TIMECHALLENGE:
-        if (IsId_2464E8(pWidget, "et_TChal")) { pWidget->setVisible(1); return; }
+        if (isNamed(pWidget, "et_TChal")) {
+            pWidget->setVisible(1);
+            return;
+        }
         break;
     case kGAMEMODE_PNTSCHALLENGE:
-        if (IsId_2464E8(pWidget, "et_PChal")) { pWidget->setVisible(1); return; }
+        if (isNamed(pWidget, "et_PChal")) {
+            pWidget->setVisible(1);
+            return;
+        }
         break;
     case kGAMEMODE_NUM:
         break;
     }
-    switch (iface->getLocationDifficulty(iface->getLocationID())) {
+    switch (newRace->getLocationDifficulty(newRace->getLocationID())) {
     case 0:
-        if (IsId_2464E8(pWidget, "ec_beg")) { pWidget->setVisible(1); return; }
+        if (isNamed(pWidget, "ec_beg")) {
+            pWidget->setVisible(1);
+            return;
+        }
         break;
     case 1:
-        if (IsId_2464E8(pWidget, "ec_inter")) { pWidget->setVisible(1); return; }
+        if (isNamed(pWidget, "ec_inter")) {
+            pWidget->setVisible(1);
+            return;
+        }
         break;
     case 2:
-        if (IsId_2464E8(pWidget, "ec_expert")) { pWidget->setVisible(1); return; }
+        if (isNamed(pWidget, "ec_expert")) {
+            pWidget->setVisible(1);
+            return;
+        }
         break;
     }
-    if (IsId_2464E8(pWidget, "vert drop percent")) {
-        strcpy1_2(fmtA, Loc_2464E8("kT_OVRCMNNumberOfFeet"));
-        sprintf1((unsigned short*)buf, fmtA, tB.v[iface->getLocationID()]);
-        ((cUIText*)pWidget)->setUnicodeString((const unsigned short*)buf);
-    } else if (IsId_2464E8(pWidget, "cou leng percent")) {
-        strcpy1_2(fmtB, Loc_2464E8("kT_OVRCMNNumberOfFeet"));
-        sprintf1((unsigned short*)buf, fmtB, tA.v[iface->getLocationID()]);
-        ((cUIText*)pWidget)->setUnicodeString((const unsigned short*)buf);
-    } else if (IsId_2464E8(pWidget, "rider name")) {
-        cBENewPlayerInterface* iface1 = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
-        cBECharacterInterface* iface2 = (cBECharacterInterface*)cBE::getBE()->getInterface(2);
-        ((cUIText*)pWidget)->setAsciiString((const char*)iface2->getShortName(iface1->getHumanRider(false)));
-    } else if (IsId_2464E8(pWidget, "player rank num")) {
-        cBENewPlayerInterface* iface1 = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
-        cBEStatInterface* iface3 = (cBEStatInterface*)cBE::getBE()->getInterface(3);
-        strcpy1_2(fmtA, Loc_2464E8("kT_OVRCMNLevelNum"));
-        int v = iface3->getStatLevel(iface1->getHumanRider(false));
-        int idx = iface1->getHumanRider(false);
-        sprintf1((unsigned short*)buf, fmtA, cBERules_mRules[idx].Level1Character ? 1 : v);
-        ((cUIText*)pWidget)->setUnicodeString((const unsigned short*)buf);
-    } else if (IsId_2464E8(pWidget, "map box")) {
+    if (isNamed(pWidget, "vert drop percent")) {
+        strcpy1(fmtA, getLocaleText("kT_OVRCMNNumberOfFeet"));
+        sprintf1(text, fmtA, drop.feet[newRace->getLocationID()]);
+        ((cUIText*)pWidget)->setUnicodeString(text);
+    } else if (isNamed(pWidget, "cou leng percent")) {
+        strcpy1(fmtB, getLocaleText("kT_OVRCMNNumberOfFeet"));
+        sprintf1(text, fmtB, length.feet[newRace->getLocationID()]);
+        ((cUIText*)pWidget)->setUnicodeString(text);
+    } else if (isNamed(pWidget, "rider name")) {
+        cBENewPlayerInterface* newPlayer = (cBENewPlayerInterface*)cBE::getBE()->getInterface(kInt_Newplayer);
+        cBECharacterInterface* character = (cBECharacterInterface*)cBE::getBE()->getInterface(kInt_Character);
+        ((cUIText*)pWidget)->setAsciiString((const char*)character->getShortName(newPlayer->getHumanRider(false)));
+    } else if (isNamed(pWidget, "player rank num")) {
+        cBENewPlayerInterface* newPlayer = (cBENewPlayerInterface*)cBE::getBE()->getInterface(kInt_Newplayer);
+        cBEStatInterface* stat = (cBEStatInterface*)cBE::getBE()->getInterface(kInt_Stat);
+        strcpy1(fmtA, getLocaleText("kT_OVRCMNLevelNum"));
+        int level = stat->getStatLevel(newPlayer->getHumanRider(false));
+        int rider = newPlayer->getHumanRider(false);
+        sprintf1(text, fmtA, cBERules_mRules.Bragging[rider].Level1Character ? 1 : level);
+        ((cUIText*)pWidget)->setUnicodeString(text);
+    } else if (isNamed(pWidget, "map box")) {
         cGameLoadScreen* loadScreen = mpParentModule;
-        if (((char*)loadScreen) != 0) {
-            int v = loadScreen->mTexID[0];
-            if (v != 0) {
-                cUIIcon* mapBox = (cUIIcon*)pWidget;
-                mapBox->mTextureID = v;
-                mapBox->mpTextureElem = 0;
+        if (loadScreen != 0) {
+            int textureId = loadScreen->mTexID[0];
+            if (textureId != 0) {
+                ((cUIIcon*)pWidget)->setTexture(textureId);
             }
         }
     }
@@ -2929,83 +1216,37 @@ void cGameLoadState::widgetCreateQP(cUIThing* pWidget)
 INCLUDE_ASM("main/all_in_one_main", showPlayerStats__14cGameLoadStatec);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-// g++ 2.95 vtable slot: this-pointer adjustment, index, function (F is the slot's function type;
-// sVEntry_6CF8<void> is a raw slot). Virtual calls in this unit go through these by hand.
-template <class F> struct sVEntry_6CF8 {
-    short delta;
-    short index;
-    F* fn;
-};
+static inline unsigned char* getOpponentAttributes() { return cBENetworkInterface_networkOpt.oppCharacterAttributes; }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-extern char str_100[];
-extern char str_0_d[];
-extern char str_00pb[];
-// Inline copy of the BE stat-block getter (cBENetworkInterface::getOpponentAttributes).
-static inline unsigned char* GetStats_6CF8() { return cBENetworkInterface_networkOpt.oppCharacterAttributes; }
-// PORT: the widget name templates are splat-named literals; copied from the symbols as char-array structs.
-struct sName4_6CF8 { char c[4]; };
-struct sName2_6CF8 { char c[2]; };
-struct sName5_6CF8 { char c[5]; };
-
-/**
- * Shows one player's level and seven attribute bars on the online load screen.
- *
- * Does nothing unless the game path (newRace.cGamePath) is kGAMEPATH_MULTIPLAYER (online). The level is
- * cBEStatInterface::getStatLevel() for the player's human rider (1 when bit 1 of the rule record cBERules_mRules[rider]
- * is set) and the stats are the rider's seven attributes (cBEStatInterface::getAccel, cBEStatInterface::getEdging,
- * cBEStatInterface::getSpeed, cBEStatInterface::getSpin, cBEStatInterface::getStability,
- * cBEStatInterface::getToughness, cBEStatInterface::getTrick). With a comm system (cCommSystem_mCommSystem) and either
- * player 1 or a ranked game (cBENetworkInterface_networkOpt.bIsRankedGame): a ranked game shows level 8 and all stats
- * 40, the rule bit shows all stats 5, otherwise the level is the sum of oppCharacterAttributes / 35 and the stats come
- * from the BE stat block cBENetworkInterface_networkOpt.oppCharacterAttributes. Writes the level ("%d") into
- * "ranking00" or "ranking01"; for each stat i shows label "<player+1>0<i>" (setVisible 1, text "kT_CMNLvNum" with stat
- * / 5) and sets bar "<player><i>pb" to range 55 (+0x80) and value stat (cUIProgress::setValue()). The picture widget
- * "<player>" takes this player's portrait texture (+0x10 or +0x14 of the load screen at +0x48, loaded by
- * cFELoadScreen::loadTexture()).
- * cGameLoadState::onCreateScreen() and cGameLoadState::onGainTransition() call it for players 0 and 1.
- *
- * @param player  the player slot (0 or 1)
- */
+// A rider's level, seven attributes and picture. The other side's come over the net; in a ranked game all are the same.
 void cGameLoadState::showPlayerStats(char player)
 {
-    cBE::getBE()->getInterface(0);
-    if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER) {
-        sName4_6CF8 statName = *(sName4_6CF8*)str_100;
-        sName2_6CF8 picName = *(sName2_6CF8*)str_0_d;
-        sName5_6CF8 barName = *(sName5_6CF8*)str_00pb;
-        int stats[12];                  // 7 used; the frame has room for 12 (buf sits at sp+0x60)
-        char buf[0x20];
+    cBE::getBE()->getInterface(kInt_Newrace);
+    if (cBENewRaceInterface::getGamePath() == kGAMEPATH_MULTIPLAYER) {
+        // The widgets' names, with the digits to fill in: PLAYER+1 0 ATTRIBUTE, PLAYER, PLAYER ATTRIBUTE pb.
+        char statName[] = "100";
+        char pictureName[] = "0";
+        char barName[] = "00pb";
+        int stats[12]; // (seven used)
+        char buf[32];
         unsigned short text[100];
-        picName.c[0] = player + '0';
-        statName.c[0] = player + '1';
-        cBENewPlayerInterface* iface1 = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
-        int idx = iface1->getHumanRider(player != 0);
-        cBEStatInterface* iface3 = (cBEStatInterface*)cBE::getBE()->getInterface(3);
-        int rank = iface3->getStatLevel(iface1->getHumanRider(player != 0));
-        if (cBERules_mRules[iface1->getHumanRider(player != 0)].Level1Character) {
-            rank = 1;
+        pictureName[0] = player + '0';
+        statName[0] = player + '1';
+        cBENewPlayerInterface* newPlayer = (cBENewPlayerInterface*)cBE::getBE()->getInterface(kInt_Newplayer);
+        int rider = newPlayer->getHumanRider(player != 0);
+        cBEStatInterface* stat = (cBEStatInterface*)cBE::getBE()->getInterface(kInt_Stat);
+        int level = stat->getStatLevel(newPlayer->getHumanRider(player != 0));
+        if (cBERules_mRules.Bragging[newPlayer->getHumanRider(player != 0)].Level1Character) {
+            level = 1;
         }
-        SSXApp->BE->getInterface(7);
-        if (cCommSystem_mCommSystem != 0 && (player == 1 || cBENetworkInterface_networkOpt.bIsRankedGame != 0)) {
-            if (cBENetworkInterface_networkOpt.bIsRankedGame != 0) {
-                rank = 8;
+        SSXApp->BE->getInterface(kInt_Network);
+        if (cCommSystem_mCommSystem != 0 && (player == 1 || cBENetworkInterface_networkOpt.bIsRankedGame)) {
+            if (cBENetworkInterface_networkOpt.bIsRankedGame) {
+                level = 8;
                 for (int i = 0; i < 7; i++) {
                     stats[i] = 40;
                 }
-            } else if (cBERules_mRules[idx].Level1Character) {
+            } else if (cBERules_mRules.Bragging[rider].Level1Character) {
                 for (int i = 0; i < 7; i++) {
                     stats[i] = 5;
                 }
@@ -3014,63 +1255,60 @@ void cGameLoadState::showPlayerStats(char player)
                 for (int i = 0; i < 7; i++) {
                     sum += cBENetworkInterface_networkOpt.oppCharacterAttributes[i];
                 }
-                rank = sum / 35;
-                unsigned char* statBlock = GetStats_6CF8();
+                level = sum / (7 * 5);
+                unsigned char* attributes = getOpponentAttributes();
                 for (int i = 0; i < 7; i++) {
-                    stats[i] = statBlock[i];
+                    stats[i] = attributes[i];
                 }
             }
         } else {
-            if (cBERules_mRules[idx].Level1Character) {
+            if (cBERules_mRules.Bragging[rider].Level1Character) {
                 for (int i = 0; i < 7; i++) {
                     stats[i] = 5;
                 }
             } else {
-                stats[0] = iface3->getAccel(idx);
-                stats[1] = iface3->getEdging(idx);
-                stats[2] = iface3->getSpeed(idx);
-                stats[3] = iface3->getSpin(idx);
-                stats[4] = iface3->getStability(idx);
-                stats[5] = iface3->getToughness(idx);
-                stats[6] = iface3->getTrick(idx);
+                stats[0] = stat->getAccel(rider);
+                stats[1] = stat->getEdging(rider);
+                stats[2] = stat->getSpeed(rider);
+                stats[3] = stat->getSpin(rider);
+                stats[4] = stat->getStability(rider);
+                stats[5] = stat->getToughness(rider);
+                stats[6] = stat->getTrick(rider);
             }
         }
-        // fmt stays in $18 across both GetHashValue32/getObjectByHashName calls: the target computes
-        // the full address before the player test (a literal is rematerialised at the sprintf).
-        char* fmt = "%d";
-        cUIText* obj;
+        const char* fmt = "%d";
+        cUIText* levelText;
         if (player == 0) {
-            obj = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("ranking00"));
+            levelText = findText(this, "ranking00");
         } else {
-            obj = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("ranking01"));
+            levelText = findText(this, "ranking01");
         }
-        sprintf(buf, fmt, rank);
-        if (obj != 0) {
-            obj->setAsciiString(buf);
+        sprintf(buf, fmt, level);
+        if (levelText != 0) {
+            levelText->setAsciiString(buf);
         }
         for (int i = 0; i < 7; i++) {
-            statName.c[2] = i + '0';
-            cUIText* label = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32(statName.c));
-            barName.c[0] = player + '0';
-            barName.c[1] = i + '0';
-            char* bar = (char*)mpScreen->getObjectByHashName(GetHashValue32(barName.c));
+            statName[2] = i + '0';
+            cUIText* label = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32(statName));
+            barName[0] = player + '0';
+            barName[1] = i + '0';
+            cUIProgress* bar = (cUIProgress*)mpScreen->getObjectByHashName(GetHashValue32(barName));
             if (label != 0 && bar != 0) {
-                int statValue = stats[i];
-                int level = statValue / 5;
-                sprintf1(text, SSXApp->FELocale->getStringByHash(GetHashValue32("kT_CMNLvNum")), level);
+                int value = stats[i];
+                int statLevel = value / 5;
+                sprintf1(text, getLocaleText("kT_CMNLvNum"), statLevel);
                 label->setVisible(1);
                 label->setUnicodeString(text);
-                *(int*)(bar + 0x80) = 55;
-                ((cUIProgress*)bar)->setValue(statValue);
+                bar->mNumValues = 55;
+                bar->setValue(value);
             }
         }
-        cUIIcon* pic = (cUIIcon*)mpScreen->getObjectByHashName(GetHashValue32(picName.c));
+        cUIIcon* picture = (cUIIcon*)mpScreen->getObjectByHashName(GetHashValue32(pictureName));
         cGameLoadScreen* loadScreen = mpParentModule;
-        if (loadScreen != 0 && ((char*)pic) != 0) {
-            int portraitTexture = loadScreen->mTexID[player];
-            if (portraitTexture != 0) {
-                pic->mTextureID = portraitTexture;
-                pic->mpTextureElem = 0;
+        if (loadScreen != 0 && picture != 0) {
+            int textureId = loadScreen->mTexID[player];
+            if (textureId != 0) {
+                picture->setTexture(textureId);
             }
         }
     }
@@ -3081,286 +1319,211 @@ void cGameLoadState::showPlayerStats(char player)
 INCLUDE_ASM("main/all_in_one_main", InitwidgetMultiP__12cFELoadStatec);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-
-// Declarations shared by the functions of this unit.
-struct cUIText;
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// PORT: the widget name templates are splat-named literals; copied from the symbols as char-array structs.
-struct sName19_72C0 { char c[19]; };
-struct sName12_72C0 { char c[12]; };
-struct sName10_72C0 { char c[10]; };
-struct sName8_72C0 { char c[8]; };
-struct sName7_72C0 { char c[7]; };
-struct sName2_72C0 { char c[2]; };
-extern char str_1_Player_rank_numb[];
-extern char str_1_rank[];
-extern char str_1_time[];
-extern char str_1knockdowns[];
-extern char str_1wipeouts[];
-extern char str_1tricks[];
-extern char str_1handplants[];
-extern char str_1ubertricks[];
-extern char str_1ubergrinds[];
-// PORT: the literal "%d" (strcpy of a constant expands to an aligned 3-byte copy).
-extern char str_pct_d_g[] __attribute__((aligned(8)));
-
-
-// The player index is a char parameter (the caller in onCreateScreen declares it int); bound by asm label.
-
-/**
- * Fills one player's column of the two-player loading screen with that rider's stats and picture.
- *
- * Widget names start with the side number ("1 rank", "2 time", ...). Fills rank number, level
- * (kT_OVRCMNLevelNum;
- * fixed at 8 in a ranked online game), time (kGAMEMODE_RACE and kGAMEMODE_TIMECHALLENGE) or score, knockdowns,
- * wipeouts, tricks, handplants, ubertricks and ubergrinds. In an online game the client swaps the player index, so each
- * side shows
- * the same rider on both machines.
- *
- * @param player  screen side, 0 or 1 (On Tour iHuman)
- */
+// One side of the results of the last event, 0 left or 1 right. Online the client swaps them, so that both machines
+// show the same.
 void cFELoadState::InitwidgetMultiP(char player)
 {
-    sName19_72C0 rankNumName = *(sName19_72C0*)str_1_Player_rank_numb;
-    sName7_72C0 rankName = *(sName7_72C0*)str_1_rank;
-    sName7_72C0 timeName = *(sName7_72C0*)str_1_time;
-    sName12_72C0 knockdownsName = *(sName12_72C0*)str_1knockdowns;
-    sName10_72C0 wipeoutsName = *(sName10_72C0*)str_1wipeouts;
-    sName8_72C0 tricksName = *(sName8_72C0*)str_1tricks;
-    sName12_72C0 handplantsName = *(sName12_72C0*)str_1handplants;
-    sName12_72C0 ubertricksName = *(sName12_72C0*)str_1ubertricks;
-    sName12_72C0 ubergrindsName = *(sName12_72C0*)str_1ubergrinds;
-    char buf[0x20];
-    char fmt[0x20];
+    // The widgets' names begin with their side.
+    char placeName[] = "1 Player rank numb";
+    char levelName[] = "1 rank";
+    char timeName[] = "1 time";
+    char knockdownsName[] = "1knockdowns";
+    char wipeoutsName[] = "1wipeouts";
+    char tricksName[] = "1tricks";
+    char handplantsName[] = "1handplants";
+    char ubertricksName[] = "1ubertricks";
+    char ubergrindsName[] = "1ubergrinds";
+    char buf[32];
+    char fmt[32];
     char side = player;
-    SSXApp->BE->getInterface(7);
-    if (cBENetworkInterface_networkOpt.bIsHost == 0 && cBENetworkInterface_networkOpt.bIsNetworkGame != 0) {
+    SSXApp->BE->getInterface(kInt_Network);
+    if (!cBENetworkInterface_networkOpt.bIsHost && cBENetworkInterface_networkOpt.bIsNetworkGame) {
         player = !player;
     }
     if (side == 1) {
-        rankNumName.c[0] = '2';
-        rankName.c[0] = '2';
-        timeName.c[0] = '2';
-        knockdownsName.c[0] = '2';
-        wipeoutsName.c[0] = '2';
-        tricksName.c[0] = '2';
-        handplantsName.c[0] = '2';
-        ubertricksName.c[0] = '2';
-        ubergrindsName.c[0] = '2';
+        placeName[0] = '2';
+        levelName[0] = '2';
+        timeName[0] = '2';
+        knockdownsName[0] = '2';
+        wipeoutsName[0] = '2';
+        tricksName[0] = '2';
+        handplantsName[0] = '2';
+        ubertricksName[0] = '2';
+        ubergrindsName[0] = '2';
     }
-    cBENewPlayerInterface* iface1 = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
-    cBE::getBE()->getInterface(0);
-    cBEStatInterface* iface3 = (cBEStatInterface*)cBE::getBE()->getInterface(3);
+    cBENewPlayerInterface* newPlayer = (cBENewPlayerInterface*)cBE::getBE()->getInterface(kInt_Newplayer);
+    cBE::getBE()->getInterface(kInt_Newrace);
+    cBEStatInterface* stat = (cBEStatInterface*)cBE::getBE()->getInterface(kInt_Stat);
     cGameModeMan::getGM();
-    cBEScoreInterface* iface8 = (cBEScoreInterface*)cBE::getBE()->getInterface(8);
-    tRiderStats* st = (tRiderStats*)iface8->getPlayerLastCompletedEventStats(iface1->getHumanRider(player != 0));
-    cUIText* obj = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32(rankNumName.c));
-    if (obj != 0) {
-        __builtin_memcpy(fmt, str_pct_d_g, sizeof("%d"));
+    cBEScoreInterface* score = (cBEScoreInterface*)cBE::getBE()->getInterface(kInt_Score);
+    tRiderStats* stats = (tRiderStats*)score->getPlayerLastCompletedEventStats(newPlayer->getHumanRider(player != 0));
+    cUIText* text = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32(placeName));
+    if (text != 0) {
+        strcpy(fmt, "%d");
         sprintf(buf, fmt, cGameModeMan::iRanking[player] + 1);
-        obj->setAsciiString(buf);
+        text->setAsciiString(buf);
     }
-    obj = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32(rankName.c));
-    if (obj != 0) {
-        SSXApp->BE->getInterface(7);
-        int rank;
-        if (cBENetworkInterface_networkOpt.bIsNetworkGame != 0 && cBENetworkInterface_networkOpt.bIsRankedGame != 0) {
-            rank = 8;
+    text = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32(levelName));
+    if (text != 0) {
+        SSXApp->BE->getInterface(kInt_Network);
+        int level;
+        if (cBENetworkInterface_networkOpt.bIsNetworkGame && cBENetworkInterface_networkOpt.bIsRankedGame) {
+            level = 8;
         } else {
-            rank = iface3->getStatLevel(iface1->getHumanRider(player != 0));
+            level = stat->getStatLevel(newPlayer->getHumanRider(player != 0));
         }
-        unsigned short fmtw[50];
-        unsigned short text[100];
-        strcpy1_2(fmtw, SSXApp->FELocale->getStringByHash(GetHashValue32("kT_OVRCMNLevelNum")));
-        sprintf1(text, fmtw, rank);
-        obj->setUnicodeString(text);
+        unsigned short levelFmt[50];
+        unsigned short levelText[100];
+        strcpy1(levelFmt, getLocaleText("kT_OVRCMNLevelNum"));
+        sprintf1(levelText, levelFmt, level);
+        text->setUnicodeString(levelText);
     }
-    obj = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32(timeName.c));
-    if (obj != 0) {
-        if (cBENewRaceInterface_newRace.cGameMode == kGAMEMODE_RACE
-        || cBENewRaceInterface_newRace.cGameMode == kGAMEMODE_TIMECHALLENGE) {
-            int i = iface1->getHumanRider(player != 0);
-            unsigned int seconds = fptoui((float)cGameModeMan::uiFinalScores[i] * (1.0f / 60.0f));
-            cUIThing* o = mpScreen->getObjectByHashName(GetHashValue32("Time"));
-            if (o != 0) {
-                o->setVisible(1);
+    text = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32(timeName));
+    if (text != 0) {
+        if (cBENewRaceInterface::getGameMode() == kGAMEMODE_RACE
+            || cBENewRaceInterface::getGameMode() == kGAMEMODE_TIMECHALLENGE) {
+            int rider = newPlayer->getHumanRider(player != 0);
+            unsigned int seconds = (unsigned int)((float)cGameModeMan::uiFinalScores[rider] * (1.0f / 60.0f));
+            cUIThing* caption = findThing(this, "Time");
+            if (caption != 0) {
+                caption->setVisible(1);
             }
             strcpy(buf, formatMinutesSeconds(seconds));
         } else {
-            int i = iface1->getHumanRider(player != 0);
-            unsigned int score = cGameModeMan::uiFinalScores[i];
-            cUIThing* o = mpScreen->getObjectByHashName(GetHashValue32("Score"));
-            if (o != 0) {
-                o->setVisible(1);
+            int rider = newPlayer->getHumanRider(player != 0);
+            unsigned int points = cGameModeMan::uiFinalScores[rider];
+            cUIThing* caption = findThing(this, "Score");
+            if (caption != 0) {
+                caption->setVisible(1);
             }
-            sprintf(buf, "%d", score);
+            sprintf(buf, "%d", points);
         }
-        obj->setAsciiString(buf);
+        text->setAsciiString(buf);
     }
-    obj = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32(knockdownsName.c));
-    if (obj != 0) {
-        __builtin_memcpy(fmt, str_pct_d_g, sizeof("%d"));
-        sprintf(buf, fmt, st->NumFrags);
-        obj->setAsciiString(buf);
+    text = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32(knockdownsName));
+    if (text != 0) {
+        strcpy(fmt, "%d");
+        sprintf(buf, fmt, stats->NumFrags);
+        text->setAsciiString(buf);
     }
-    obj = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32(wipeoutsName.c));
-    if (obj != 0) {
-        __builtin_memcpy(fmt, str_pct_d_g, sizeof("%d"));
-        sprintf(buf, fmt, st->NumWipeouts);
-        obj->setAsciiString(buf);
+    text = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32(wipeoutsName));
+    if (text != 0) {
+        strcpy(fmt, "%d");
+        sprintf(buf, fmt, stats->NumWipeouts);
+        text->setAsciiString(buf);
     }
-    obj = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32(tricksName.c));
-    if (obj != 0) {
-        __builtin_memcpy(fmt, str_pct_d_g, sizeof("%d"));
-        sprintf(buf, fmt, st->NumTricksLanded);
-        obj->setAsciiString(buf);
+    text = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32(tricksName));
+    if (text != 0) {
+        strcpy(fmt, "%d");
+        sprintf(buf, fmt, stats->NumTricksLanded);
+        text->setAsciiString(buf);
     }
-    obj = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32(handplantsName.c));
-    if (obj != 0) {
-        __builtin_memcpy(fmt, str_pct_d_g, sizeof("%d"));
-        sprintf(buf, fmt, st->NumHandplants);
-        obj->setAsciiString(buf);
+    text = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32(handplantsName));
+    if (text != 0) {
+        strcpy(fmt, "%d");
+        sprintf(buf, fmt, stats->NumHandplants);
+        text->setAsciiString(buf);
     }
-    obj = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32(ubertricksName.c));
-    if (obj != 0) {
-        __builtin_memcpy(fmt, str_pct_d_g, sizeof("%d"));
-        sprintf(buf, fmt, st->NumUberTricks);
-        obj->setAsciiString(buf);
+    text = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32(ubertricksName));
+    if (text != 0) {
+        strcpy(fmt, "%d");
+        sprintf(buf, fmt, stats->NumUberTricks);
+        text->setAsciiString(buf);
     }
-    obj = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32(ubergrindsName.c));
-    if (obj != 0) {
-        __builtin_memcpy(fmt, str_pct_d_g, sizeof("%d"));
-        sprintf(buf, fmt, st->NumUberGrindTricks);
-        obj->setAsciiString(buf);
+    text = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32(ubergrindsName));
+    if (text != 0) {
+        strcpy(fmt, "%d");
+        sprintf(buf, fmt, stats->NumUberGrindTricks);
+        text->setAsciiString(buf);
     }
-    sName2_72C0 picName = *(sName2_72C0*)str_0_d;
-    picName.c[0] = side + '0';
-    cUIIcon* pic = (cUIIcon*)mpScreen->getObjectByHashName(GetHashValue32(picName.c));
-    cFELoadScreen* loadInfo = mpParentModule;
-    if (loadInfo != 0 && ((char*)pic) != 0) {
-        int textureId = loadInfo->mTexID[player];
+    char pictureName[] = "0";
+    pictureName[0] = side + '0';
+    cUIIcon* picture = (cUIIcon*)mpScreen->getObjectByHashName(GetHashValue32(pictureName));
+    cFELoadScreen* loadScreen = mpParentModule;
+    if (loadScreen != 0 && picture != 0) {
+        int textureId = loadScreen->mTexID[player];
         if (textureId != 0) {
-            pic->mTextureID = textureId;
-            pic->mpTextureElem = 0;
+            picture->setTexture(textureId);
         }
     }
 }
 #endif
+
+static inline int nameOf(cUIThing* widget) { return widget->mHashName; }
 
 //100%
 INCLUDE_ASM("main/all_in_one_main", widgetCreateQP__12cFELoadStateP8cUIThing);
 #ifdef SKIP_ASM
-struct cUIText;
-// PORT: the literal "%02.0f:%02.0f" (strcpy of a constant expands to an aligned 14-byte copy);
-// splat names it, so copy from the symbol with the literal's length and rodata alignment.
-extern char str_pct_02_0f_pct_02_0f_d[] __attribute__((aligned(8)));
-
-static inline int wHash_7AB0(cUIThing* w) { return w->mHashName; }
-
-/**
- * Fills one widget of the single-player loading screen with the human rider's stats, chosen by widget name.
- *
- * Handles results_rider (short name), results_ranking (level, kT_OVRCMNLevelNum), results_knockdown,
- * results_wipeouts, results_ubertricks, results_ubergrinds, results_handplants, results_grabtime (mm:ss) and
- * results_best combo; other widgets are left alone.
- *
- * @param widget  the widget being created (On Tour cUIThing* pWidget)
- */
+// The same for one player alone.
 void cFELoadState::widgetCreateQP(cUIThing* widget)
 {
-    cBENewPlayerInterface* iface1 = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
-    cBECharacterInterface* iface2 = (cBECharacterInterface*)cBE::getBE()->getInterface(2);
-    cBEStatInterface* iface3 = (cBEStatInterface*)cBE::getBE()->getInterface(3);
-    cBEScoreInterface* iface8 = (cBEScoreInterface*)cBE::getBE()->getInterface(8);
-    tRiderStats* st = (tRiderStats*)iface8->getPlayerLastCompletedEventStats(iface1->getHumanRider(false));
-    unsigned short text[0x18];
-    unsigned short fmtw[0x20];
-    if (wHash_7AB0(widget) == GetHashValue32("results_rider")) {
-        strcpy3(text, (char*)(const char*)iface2->getShortName(iface1->getHumanRider(false)));
+    cBENewPlayerInterface* newPlayer = (cBENewPlayerInterface*)cBE::getBE()->getInterface(kInt_Newplayer);
+    cBECharacterInterface* character = (cBECharacterInterface*)cBE::getBE()->getInterface(kInt_Character);
+    cBEStatInterface* stat = (cBEStatInterface*)cBE::getBE()->getInterface(kInt_Stat);
+    cBEScoreInterface* score = (cBEScoreInterface*)cBE::getBE()->getInterface(kInt_Score);
+    tRiderStats* stats = (tRiderStats*)score->getPlayerLastCompletedEventStats(newPlayer->getHumanRider(false));
+    unsigned short text[24];
+    unsigned short fmt[32];
+    if (nameOf(widget) == GetHashValue32("results_rider")) {
+        strcpy3(text, (const char*)character->getShortName(newPlayer->getHumanRider(false)));
         ((cUIText*)widget)->setUnicodeString(text);
-    } else if (wHash_7AB0(widget) == GetHashValue32("results_ranking")) {
-        strcpy1_2(fmtw, SSXApp->FELocale->getStringByHash(GetHashValue32("kT_OVRCMNLevelNum")));
-        sprintf1(text, fmtw, iface3->getStatLevel(iface1->getHumanRider(false)));
+    } else if (nameOf(widget) == GetHashValue32("results_ranking")) {
+        strcpy1(fmt, getLocaleText("kT_OVRCMNLevelNum"));
+        sprintf1(text, fmt, stat->getStatLevel(newPlayer->getHumanRider(false)));
         ((cUIText*)widget)->setUnicodeString(text);
-    } else if (wHash_7AB0(widget) == GetHashValue32("results_knockdown")) {
-        strcpy3(fmtw, "%d");
-        sprintf1(text, fmtw, st->NumFrags);
+    } else if (nameOf(widget) == GetHashValue32("results_knockdown")) {
+        strcpy3(fmt, "%d");
+        sprintf1(text, fmt, stats->NumFrags);
         ((cUIText*)widget)->setUnicodeString(text);
-    } else if (wHash_7AB0(widget) == GetHashValue32("results_wipeouts")) {
-        strcpy3(fmtw, "%d");
-        sprintf1(text, fmtw, st->NumWipeouts);
+    } else if (nameOf(widget) == GetHashValue32("results_wipeouts")) {
+        strcpy3(fmt, "%d");
+        sprintf1(text, fmt, stats->NumWipeouts);
         ((cUIText*)widget)->setUnicodeString(text);
-    } else if (wHash_7AB0(widget) == GetHashValue32("results_ubertricks")) {
-        strcpy3(fmtw, "%d");
-        sprintf1(text, fmtw, st->NumUberTricks);
+    } else if (nameOf(widget) == GetHashValue32("results_ubertricks")) {
+        strcpy3(fmt, "%d");
+        sprintf1(text, fmt, stats->NumUberTricks);
         ((cUIText*)widget)->setUnicodeString(text);
-    } else if (wHash_7AB0(widget) == GetHashValue32("results_ubergrinds")) {
-        strcpy3(fmtw, "%d");
-        sprintf1(text, fmtw, st->NumUberGrindTricks);
+    } else if (nameOf(widget) == GetHashValue32("results_ubergrinds")) {
+        strcpy3(fmt, "%d");
+        sprintf1(text, fmt, stats->NumUberGrindTricks);
         ((cUIText*)widget)->setUnicodeString(text);
-    } else if (wHash_7AB0(widget) == GetHashValue32("results_handplants")) {
-        strcpy3(fmtw, "%d");
-        sprintf1(text, fmtw, st->NumHandplants);
+    } else if (nameOf(widget) == GetHashValue32("results_handplants")) {
+        strcpy3(fmt, "%d");
+        sprintf1(text, fmt, stats->NumHandplants);
         ((cUIText*)widget)->setUnicodeString(text);
-    } else if (wHash_7AB0(widget) == GetHashValue32("results_grabtime")) {
-        int totalSeconds = (int)st->GrabTime;
-        int min = totalSeconds / 60;
-        int sec = totalSeconds % 60;
-        char fmt[0x20];
-        char buf[0x20];
-        __builtin_memcpy(fmt, str_pct_02_0f_pct_02_0f_d, sizeof("%02.0f:%02.0f"));
-        sprintf(buf, fmt, fptodp((float)min), fptodp((float)sec));
+    } else if (nameOf(widget) == GetHashValue32("results_grabtime")) {
+        int seconds = (int)stats->GrabTime;
+        int minutes = seconds / 60;
+        seconds = seconds % 60;
+        char timeFmt[32];
+        char buf[32];
+        strcpy(timeFmt, "%02.0f:%02.0f");
+        sprintf(buf, timeFmt, (double)(float)minutes, (double)(float)seconds);
         ((cUIText*)widget)->setAsciiString(buf);
-    } else if (wHash_7AB0(widget) == GetHashValue32("results_best combo")) {
-        strcpy3(fmtw, "%d");
-        sprintf1(text, fmtw, st->LongestCombo);
+    } else if (nameOf(widget) == GetHashValue32("results_best combo")) {
+        strcpy3(fmt, "%d");
+        sprintf1(text, fmt, stats->LongestCombo);
         ((cUIText*)widget)->setUnicodeString(text);
     }
 }
 #endif
 
-
 //100%
 INCLUDE_ASM("main/all_in_one_main", func_00247E20__FPv);
 #ifdef SKIP_ASM
-/**
- * Runs a static-constructor pass: calls __sti__all_in_one_main_cpp(1, 0xFFFF), the static initialiser of the SSXApp
- * globals.
- *
- * It is entry +0x2C of the global constructor table __CTOR_LIST__; func_00247E40 is its destructor twin. The declared
- * parameter is not used.
- */
-void func_00247E20(void* self)
+// __CTOR_LIST__'s entry for this file.
+void func_00247E20(void*)
 {
-    __sti__all_in_one_main_cpp(1, 0xffff);
+    __sti__all_in_one_main_cpp(1, DEFAULT_INIT_PRIORITY);
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/all_in_one_main", func_00247E40__FPv);
 #ifdef SKIP_ASM
-/**
- * Runs a static-destructor pass: calls __sti__all_in_one_main_cpp(0, 0xFFFF), destroying what func_00247E20
- * constructed.
- *
- * It is entry +0x10 of the global destructor table D_0043CEE4. The declared parameter is not used.
- */
-void func_00247E40(void* self)
+// __DTOR_LIST__'s.
+void func_00247E40(void*)
 {
-    __sti__all_in_one_main_cpp(0, 0xffff);
+    __sti__all_in_one_main_cpp(0, DEFAULT_INIT_PRIORITY);
 }
 #endif

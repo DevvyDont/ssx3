@@ -125,7 +125,8 @@ struct cGame : public cFadeScreen {
 
     cGame() __asm__("__5cGame");
 #if !RETAIL_VTABLES
-    // Host only: the key function (main/streampause), where clang emits the vtable. Retail's destructor is implicit.
+    // Host only: the key function (main/all_in_one_main), where clang emits the vtable. Retail's destructor is
+    // implicit.
     virtual ~cGame();
 #endif /* !RETAIL_VTABLES */
     // Virtuals in the order of cGame_vtbl; slot 1 is the destructor.

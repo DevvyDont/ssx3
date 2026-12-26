@@ -49,9 +49,9 @@ struct cAIVisualEffectsObjNode : public cObjNode {
                                                 //      slot 1 (flags 3) when non-null
 
     cAIVisualEffectsObjNode(int bucket) : cObjNode(bucket) { AIVisualEffectsMan = cAIVisualEffectsMan_construct(); }
-    virtual ~cAIVisualEffectsObjNode();   // g++'s own symbol _$_23cAIVisualEffectsObjNode (the retail label renamed)
-    virtual void update();
-    virtual void render();
+    virtual ~cAIVisualEffectsObjNode() { delete AIVisualEffectsMan; }
+    virtual void update() { AIVisualEffectsMan->update(); }
+    virtual void render() { AIVisualEffectsMan->render(); }
 };
 
 CHECK_OFFSET(cAIVisualEffectsObjNode, AIVisualEffectsMan, 0x10);
@@ -67,9 +67,9 @@ struct cVisualEffectsObjNode : public cObjNode {
                                                 //      slot 1 (flags 3) when non-null
 
     cVisualEffectsObjNode(int bucket) : cObjNode(bucket) { VisualEffectsMan = cVisualEffectsMan_construct(); }
-    virtual ~cVisualEffectsObjNode();   // g++'s own symbol _$_21cVisualEffectsObjNode (the retail label renamed)
-    virtual void update();
-    virtual void render();
+    virtual ~cVisualEffectsObjNode() { delete VisualEffectsMan; }
+    virtual void update() { VisualEffectsMan->update(); }
+    virtual void render() { VisualEffectsMan->render(); }
 };
 
 CHECK_OFFSET(cVisualEffectsObjNode, VisualEffectsMan, 0x10);
@@ -85,9 +85,9 @@ struct cSSXStatsObjNode : public cObjNode {
                                                 //      render pass it to cSSXStatsMan_update / cSSXStatsMan_render
 
     cSSXStatsObjNode(int bucket) : cObjNode(bucket) { SSXStatsMan = cSSXStatsMan_construct(); }
-    virtual ~cSSXStatsObjNode();   // g++'s own symbol _$_16cSSXStatsObjNode (the retail label renamed)
-    virtual void update();
-    virtual void render();
+    virtual ~cSSXStatsObjNode() { operator_delete((int*)SSXStatsMan); }
+    virtual void update() { cSSXStatsMan_update(SSXStatsMan); }
+    virtual void render() { cSSXStatsMan_render(SSXStatsMan); }
 };
 
 CHECK_OFFSET(cSSXStatsObjNode, SSXStatsMan, 0x10);

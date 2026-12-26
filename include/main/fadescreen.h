@@ -22,7 +22,7 @@
 // A real C++ class (`#pragma interface`: no unit emits its vtable or inline functions; the equate binds g++'s name to
 // the retail table): it derives from cAppModule (bx/appman.h), and its overrides are virtual in cAppModule's slot
 // order. The destructor is implicit and inline: the derived modules' destructors inline it (they store
-// cAppModule_vtbl); its out-of-line copy _$_11cFadeScreen (slot 1, main/all_in_one_main) is a C function.
+// cAppModule_vtbl); its out-of-line copy (slot 1) is in main/all_in_one_main.
 // Evidence tags:
 //   [R] retail's constructor / destructor;
 //   [P] the July 2003 preview (layout_xlate: 0xC -> 0x4, 0x14 -> 0x8, from the paired update);
@@ -47,7 +47,7 @@ struct cFadeScreen : public cAppModule {
     virtual bool loseFocus();      // 4
     virtual void update();            // 6
     bool drawFade();
-    void allowFade();
+    void allowFade() { IsEnding = 1; }
 };
 
 CHECK_OFFSET(cFadeScreen, FadeTimer, 0x004);

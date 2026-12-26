@@ -76,31 +76,11 @@ cAppMan::cAppMan()
 //99.92%
 INCLUDE_ASM("bx/appman", _$_7cAppMan);
 #ifdef SKIP_ASM
-/**
- * Destroys the application manager: clears the global instance.
- */
 cAppMan::~cAppMan()
 {
     cAppMan_TheAppMan = 0;
 }
 #endif
-#if !RETAIL_VTABLES
-/**
- * Host build: retail's destructor under its C name, for the by-name callers (_$_7cSSXApp, main/streampause's
- * static destructor).
- *
- * @param vself  the application manager
- * @param flags  g++ destructor flags; bit 0 set frees the object's memory
- */
-void cAppMan__cAppMan(void* vself, int flags)
-{
-    cAppMan* self = (cAppMan*)vself;
-    self->cAppMan::~cAppMan();
-    if (flags & 1) {
-        operator_delete((int*)self);
-    }
-}
-#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("bx/appman", run__7cAppManP13cExecutionManiPPc);

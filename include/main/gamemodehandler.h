@@ -18,17 +18,19 @@ class cGameModeHandler {
 public:
     static cGameModeMan* pManager __asm__("cGameModeHandler_pManager");
 
+    cGameModeHandler() {}
+    static void setManager(cGameModeMan* pMan) { pManager = pMan; }
     virtual ~cGameModeHandler() {}                                        // 1
-    virtual void init();                                                  // 2
+    virtual void init() {}                                                  // 2
     virtual void purge();                                                 // 3
     virtual void cleanRiderRanksPoints(); // 4
     virtual void cleanRiderRanksTime(); // 5
-    virtual bool riderCheckpointHit(int iRider, int iSecsAdded);          // 6
-    virtual void riderGateHit(int iRider, int iGateID);                   // 7
-    virtual void raceFinish(int iRider);                                  // 8
-    virtual unsigned int getHeatScore(int iRider, int iHeat);             // 9
-    virtual void writeToReplayFrame(cReplayFramePtr* data);               // 10
-    virtual void readFromReplayFrame(cReplayFramePtr* data);              // 11
+    virtual bool riderCheckpointHit(int, int) { return true; }          // 6
+    virtual void riderGateHit(int, int) {}                   // 7
+    virtual void raceFinish(int) {}                                  // 8
+    virtual unsigned int getHeatScore(int, int) { return 0; }             // 9
+    virtual void writeToReplayFrame(cReplayFramePtr*) {}               // 10
+    virtual void readFromReplayFrame(cReplayFramePtr*) {}              // 11
 };
 
 CHECK_SIZE(cGameModeHandler, 0x4);
@@ -38,7 +40,6 @@ RETAIL_VTABLE_ALIAS("_vt$16cGameModeHandler", "cGameModeHandler_vtbl")
 struct cGMBigAirHandler : public cGameModeHandler {
     unsigned int uiScore[3][10];               // 0x04  by heat and rider
 
-    virtual ~cGMBigAirHandler();
     virtual void init();
     virtual bool riderCheckpointHit(int iRider, int iSecsAdded);
     virtual unsigned int getHeatScore(int iRider, int iHeat);
@@ -61,7 +62,6 @@ struct cGMRaceHandler : public cGameModeHandler {
     int mLineup[3][6];                         // 0x10  by heat: the riders' characters, the player's first
     unsigned int uiTime[3][10];                // 0x58  by heat and rider, in ticks
 
-    virtual ~cGMRaceHandler();
     virtual void init();
     virtual void raceFinish(int iRider);
     virtual void riderGateHit(int, int);
@@ -83,7 +83,6 @@ RETAIL_VTABLE_ALIAS("_vt$14cGMRaceHandler", "cGMRaceHandler_vtbl")
 struct cGMMPRaceHandler : public cGameModeHandler {
     unsigned int uiTime[10];                   // 0x04  in ticks
 
-    virtual ~cGMMPRaceHandler();
     virtual void init();
     virtual void raceFinish(int iRider);
     void buildLineup() __asm__("func_0023B0A8"); // name ours
@@ -99,12 +98,11 @@ RETAIL_VTABLE_ALIAS("_vt$16cGMMPRaceHandler", "cGMMPRaceHandler_vtbl")
 struct cGMMPSlopeHandler : public cGameModeHandler {
     short LastCheckpointHit[2];                // 0x04  how many each of the two has passed
 
-    virtual ~cGMMPSlopeHandler();
     virtual void init();
     virtual void raceFinish(int iRider);
     virtual bool riderCheckpointHit(int iRider, int iSecsAdded);
-    virtual void writeToReplayFrame(cReplayFramePtr*);
-    virtual void readFromReplayFrame(cReplayFramePtr*);
+    virtual void writeToReplayFrame(cReplayFramePtr*) {}
+    virtual void readFromReplayFrame(cReplayFramePtr*) {}
 };
 
 CHECK_OFFSET(cGMMPSlopeHandler, LastCheckpointHit, 0x04);
@@ -117,7 +115,6 @@ struct cGMTimeHandler : public cGameModeHandler {
     unsigned short uiTrackProgress;            // 0x08  the stations passed
     short mCurrentDifficulty;                  // 0x0A  0 to 2
 
-    virtual ~cGMTimeHandler();
     virtual void init();
     virtual void raceFinish(int iRider);
     virtual bool riderCheckpointHit(int, int);
@@ -135,7 +132,6 @@ struct cGMPointHandler : public cGameModeHandler {
     unsigned short uiTrackProgress;            // 0x08  the stations passed
     short mCurrentDifficulty;                  // 0x0A  0 to 2
 
-    virtual ~cGMPointHandler();
     virtual void init();
     virtual void raceFinish(int iRider);
     virtual bool riderCheckpointHit(int, int);
@@ -149,7 +145,6 @@ RETAIL_VTABLE_ALIAS("_vt$15cGMPointHandler", "cGMPointHandler_vtbl")
 
 // No event at all: riding the mountain.
 struct cGMFreerideHandler : public cGameModeHandler {
-    virtual ~cGMFreerideHandler();
 
     virtual void init();
 };
@@ -159,7 +154,6 @@ RETAIL_VTABLE_ALIAS("_vt$18cGMFreerideHandler", "cGMFreerideHandler_vtbl")
 
 // A race against the rival, or between two friends.
 struct cGMRivalTimeHandler : public cGameModeHandler {
-    virtual ~cGMRivalTimeHandler();
 
     virtual void raceFinish(int iRider);
     virtual void init();
@@ -170,7 +164,6 @@ RETAIL_VTABLE_ALIAS("_vt$19cGMRivalTimeHandler", "cGMRivalTimeHandler_vtbl")
 
 // A freestyle duel against the rival, or between two friends.
 struct cGMRivalPointHandler : public cGameModeHandler {
-    virtual ~cGMRivalPointHandler();
 
     virtual void raceFinish(int iRider);
     virtual void init();
