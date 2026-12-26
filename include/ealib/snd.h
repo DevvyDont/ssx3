@@ -518,7 +518,7 @@ struct SNDSYSSET {
     int arampoolsize;              // 0x40 [O]
     void* fastramaddr;             // 0x44 [O]; [U] SNDPLATFORM_init / func_003C0E28 (rounded up to 16)
     int fastramsize;               // 0x48 [O]; [U] SNDPLATFORM_init; func_003C0E28 (reduced by 16)
-    char* iopmodulepath;           // 0x4C [O]; [U] func_003C0C90 default D_0044DD3C; SNDPLATFORM_init's module path
+    char* iopmodulepath;           // 0x4C [O]; [U] func_003C0C90 default SNDDRV_defaultModulePath; SNDPLATFORM_init's module path
     char* ASIOconfig;              // 0x50 [O]
     void* snd2asio;                // 0x54 [O]
     unsigned short virtualspkrcfg3d[6][6]; // 0x58 [O]; [U] func_003C0C90's default speaker angles (row 1: 0x4000, 0xC000)
@@ -874,7 +874,7 @@ struct SNDGLOBALSTATE {
     char unk_20C[0x14];            // 0x20C     for the render kinds 4 / 0x100 / 8 (SNDFX_getBus returns one,
     char unk_220[0x14];            // 0x220     SNDFX_configureBuses fills it; the unit's view sA8E8Bus); retail-only, no EA name
     struct SNDMEMSTATE* mm;        // 0x234 [O]; [U] SNDMEMI_init points it at the heap (D_0050AB1C)
-    char unk_238[0xA8];            // 0x238 [U] the speaker layout tables SNDI_setDefaultSpeakerLayouts restores and func_003C38E0 pans
+    char unk_238[0xA8];            // 0x238 [U] the speaker layout tables SNDI_setDefaultSpeakerLayouts restores and SNDPLATFORM_setpan pans
                                    //       with (D_0050AB20); retail-only
     unsigned short srcchancfg3d[6][6]; // 0x2E0 [O]; [U] SNDSYSI_init fills row n - 1 with n channel angles (D_0050ABC8)
     void (*profileenter)(void);    // 0x328 [O]; [U] SNDDRV_thread calls it before a tick

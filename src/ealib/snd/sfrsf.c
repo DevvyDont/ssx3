@@ -121,7 +121,7 @@ void SFILTER_rsfsetpitch(RSFSTATE* node, int value) {
 #endif
 
 //100%
-INCLUDE_ASM("ealib/snd/sfrsf", func_003CB540);
+INCLUDE_ASM("ealib/snd/sfrsf", SFILTER_rsf);
 #ifdef SKIP_ASM
 /**
  * Process function of a resampling node (EA's rsf filter): pulls input from the next node and writes @p frames samples
@@ -140,7 +140,7 @@ INCLUDE_ASM("ealib/snd/sfrsf", func_003CB540);
  * @param req  the requester (unused: the node passes its own on)
  * @return frames, or the input node's result when it is 0 or less
  */
-int func_003CB540(void *pstate, int frames, void *psrc, void *pdst, int req) {
+int SFILTER_rsf(void *pstate, int frames, void *psrc, void *pdst, int req) {
     RSFSTATE *state = (RSFSTATE *)pstate;
     float *src = (float *)psrc;
     float *dst = (float *)pdst;
@@ -414,10 +414,10 @@ int func_003CB540(void *pstate, int frames, void *psrc, void *pdst, int req) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/snd/sfrsf", SFILTER_rsfinit);
 #ifdef SKIP_ASM
-extern int f_BB28_vt(void *, int, void *, void *, int) __asm__("func_003CB540");
+extern int f_BB28_vt(void *, int, void *, void *, int) __asm__("SFILTER_rsf");
 
 /**
- * Sets up a resampling filter node: process function func_003CB540, no release, position (acc16_16), firstdone,
+ * Sets up a resampling filter node: process function SFILTER_rsf, no release, position (acc16_16), firstdone,
  * centersample and history cleared.
  *
  * Called by MIX_setpitch (which passes byte D_0050AA62 and the quality flag; neither is stored here).

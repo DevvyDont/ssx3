@@ -10,7 +10,7 @@
 //
 // Names: SSX On Tour's DWARF (the functions' prototypes, e.g. SFILTER_modifyHPFFIR8(HPFSTATE*, int*),
 // SFILTER_modifyLPFFIR8(LPFSTATE*, int*), SFILTER_modifyBPFFIR8(BPFSTATE*, int*), and the struct definitions) with
-// every retail access on the same member; node sizes from retail's create-size table D_0044E848 (per filter type:
+// every retail access on the same member; node sizes from retail's create-size table SNDMIXI_fxNodeSizes (per filter type:
 // SOURCE 0x20, LPFRC 0x28, LPF / HPF / BPF FIR8 0x120 each, RESON 0x40, AMPLF 0x20, ECHO 0x40, MIXER 0x24, SPLIT 0x28)
 // and the mixer's own allocations (MIX_sethighpass: 288 bytes; the time stretcher: 6184).
 // Retail's FIR state is the PS2 SIMD version: 0x100 bytes at node + 0x20 (16-byte aligned) instead of On Tour's 0x3C at
@@ -149,7 +149,7 @@ struct SNDFIRSTATE {
     char unk_FD[3];                     // 0xFD padding
 };
 
-// LPFSTATE / HPFSTATE / BPFSTATE (0x120 [R] D_0044E848 types 2 / 3 / 4; MIX_sethighpass allocates 288 for HPF).
+// LPFSTATE / HPFSTATE / BPFSTATE (0x120 [R] SNDMIXI_fxNodeSizes types 2 / 3 / 4; MIX_sethighpass allocates 288 for HPF).
 // SFILTER_create?PFFIR8 store the node fields and call SNDI_fir8init(&fir); SFILTER_modify?PFFIR8 set the cut-offs.
 struct LPFSTATE {
     SFILTERNODE sfn;                    // 0x00 [O]
@@ -188,7 +188,7 @@ struct TIMESTRETCHSTATE {
     float output[1020];                 // 0x838 [O]
 };
 
-// SPLITSTATE (0x28 [O] [R] D_0044E848 type 9). sfsplit.c: SFILTER_createSPLIT / SFILTER_splitter /
+// SPLITSTATE (0x28 [O] [R] SNDMIXI_fxNodeSizes type 9). sfsplit.c: SFILTER_createSPLIT / SFILTER_splitter /
 // SFILTER_splitrestore.
 struct SPLITSTATE {
     SFILTERNODE sfn;                    // 0x00 [O]; [R] create
@@ -199,7 +199,7 @@ struct SPLITSTATE {
     short isempty;                      // 0x26 [O]; [R] create (sh); [U] splitter (lh / sh)
 };
 
-// SRCSTATE (0x20 [O] [R] D_0044E848 type 0). sfsrc.c: SFILTER_createSOURCE / SFILTER_initSOURCE / SFILTER_src.
+// SRCSTATE (0x20 [O] [R] SNDMIXI_fxNodeSizes type 0). sfsrc.c: SFILTER_createSOURCE / SFILTER_initSOURCE / SFILTER_src.
 struct SRCSTATE {
     SFILTERNODE sfn;                    // 0x00 [O]; [R] create / init
     float* pdata;                       // 0x1C [O]; [R] create / init; [U] SFILTER_src copies from it and advances it
@@ -459,7 +459,7 @@ CHECK_OFFSET(UNPACKMTLFSTATE, loopend, 0x28);
 CHECK_OFFSET(UNPACKMTLFSTATE, ploop, 0x2C);
 CHECK_SIZE(UNPACKMTLFSTATE, 0x30);
 
-// LPFRC (0xC [O]) / LPFRCSTATE (0x28 [O] [R] D_0044E848 LPFRC 0x28): the RC low-pass filter. [O]
+// LPFRC (0xC [O]) / LPFRCSTATE (0x28 [O] [R] SNDMIXI_fxNodeSizes LPFRC 0x28): the RC low-pass filter. [O]
 // SFILTER_createLPFRC(LPFRCSTATE* pls); [R] create clears lpf.accumulator; [U] SFILTER_modifyLPFRC writes leakage /
 // inverse (floats).
 struct LPFRC {
@@ -482,7 +482,7 @@ CHECK_OFFSET(LPFRCSTATE, sfn, 0x00);
 CHECK_OFFSET(LPFRCSTATE, lpf, 0x1C);
 CHECK_SIZE(LPFRCSTATE, 0x28);
 
-// RESONSTATE (0x40 [O] [R] D_0044E848 RESON 0x40): the resonator. [O] SFILTER_createRESON(RESONSTATE* prs); [R] create
+// RESONSTATE (0x40 [O] [R] SNDMIXI_fxNodeSizes RESON 0x40): the resonator. [O] SFILTER_createRESON(RESONSTATE* prs); [R] create
 // clears the node and xn / ynminus1 / ynminus2; [U] SFILTER_modifyRESON writes samplerate (int) and the coefficients.
 struct RESONSTATE {
     SFILTERNODE sfn;                    // 0x00 [O]; [R] create
@@ -511,16 +511,16 @@ CHECK_SIZE(RESONSTATE, 0x40);
 
 // RSFSTATE (0x38 [O] [R]): the resampler that MIX_setpitch puts in front of a voice (EA's rsf filter). [O] struct RSFSTATE
 // and SFILTER_rsfsetpitch(RSFSTATE* prss, int incrementor); [R] MIX_setpitch allocates the 0x38-byte node (order 160) and
-// sets it up with SFILTER_rsfinit, which stores filterfn (func_003CB540) and clears restorefn, acc16_16, firstdone,
-// centersample and history[]; [U] func_003CB540 (its process function) reads incr16_16 / acc16_16 (lw) and the two
+// sets it up with SFILTER_rsfinit, which stores filterfn (SFILTER_rsf) and clears restorefn, acc16_16, firstdone,
+// centersample and history[]; [U] SFILTER_rsf (its process function) reads incr16_16 / acc16_16 (lw) and the two
 // shorts (lh).
 struct RSFSTATE {
     SFILTERNODE sfn;                    // 0x00 [O]; [R] SFILTER_rsfinit
     unsigned int incr16_16;             // 0x1C [O]; [U] SFILTER_rsfsetpitch stores the pitch (16.16, MIX_setpitch caps it
-                                        //      at 0x20000); func_003CB540 reads it
-    unsigned int acc16_16;              // 0x20 [O]; [R] rsfinit 0; [U] func_003CB540
-    short firstdone;                    // 0x24 [O]; [R] rsfinit 0 (sh); [U] func_003CB540 (lh)
-    short centersample;                 // 0x26 [O]; [R] rsfinit 0 (sh); [U] func_003CB540 (lh / lhu)
+                                        //      at 0x20000); SFILTER_rsf reads it
+    unsigned int acc16_16;              // 0x20 [O]; [R] rsfinit 0; [U] SFILTER_rsf
+    short firstdone;                    // 0x24 [O]; [R] rsfinit 0 (sh); [U] SFILTER_rsf (lh)
+    short centersample;                 // 0x26 [O]; [R] rsfinit 0 (sh); [U] SFILTER_rsf (lh / lhu)
     float history[4];                   // 0x28 [O]; [R] rsfinit clears the 4 words
 };
 
@@ -544,7 +544,7 @@ struct FT16STATE {
 CHECK_OFFSET(FT16STATE, sfn, 0x00);
 CHECK_SIZE(FT16STATE, 0x1C);
 
-// AMPLFSTATE (0x20 [O] [R] D_0044E848 AMPLF 0x20): the amplifier. [O] SFILTER_createAMPLF(AMPLFSTATE* pas); [R] create
+// AMPLFSTATE (0x20 [O] [R] SNDMIXI_fxNodeSizes AMPLF 0x20): the amplifier. [O] SFILTER_createAMPLF(AMPLFSTATE* pas); [R] create
 // clears the node and gain.
 struct AMPLFSTATE {
     SFILTERNODE sfn;                    // 0x00 [O]; [R] create
@@ -555,7 +555,7 @@ CHECK_OFFSET(AMPLFSTATE, sfn, 0x00);
 CHECK_OFFSET(AMPLFSTATE, gain, 0x1C);
 CHECK_SIZE(AMPLFSTATE, 0x20);
 
-// ECHOSTATE, retail PS2 version (0x40 [R] D_0044E848 ECHO 0x40; On Tour 0x34): the echo. [O] SFILTER_createECHO(
+// ECHOSTATE, retail PS2 version (0x40 [R] SNDMIXI_fxNodeSizes ECHO 0x40; On Tour 0x34): the echo. [O] SFILTER_createECHO(
 // ECHOSTATE* pes) and the member names; retail keeps fblevels / fbneglevels in a 16-byte quad at 0x30 (SFILTER_echo
 // passes node + 0x30 to a lqc2 VU0 loop), so 0x2C and 0x38..0x3F are padding. [U] SFILTER_modifyECHO stores the
 // members below.
@@ -582,7 +582,7 @@ CHECK_OFFSET(ECHOSTATE, fbneglevels, 0x34);
 CHECK_OFFSET(ECHOSTATE, unk_38, 0x38);
 CHECK_SIZE(ECHOSTATE, 0x40);
 
-// MIXERSTATE (0x24 [O] [R] D_0044E848 MIXER 0x24): the two-input mixer. [O] SFILTER_createMIX(MIXERSTATE* pms); [R]
+// MIXERSTATE (0x24 [O] [R] SNDMIXI_fxNodeSizes MIXER 0x24): the two-input mixer. [O] SFILTER_createMIX(MIXERSTATE* pms); [R]
 // create clears the node, ptempbuf and tempbufframes.
 struct MIXERSTATE {
     SFILTERNODE sfn;                    // 0x00 [O]; [R] create
@@ -640,7 +640,7 @@ struct SNDMIXVOICE {
     TIMESTRETCHSTATE* ptss;             // 0x4C [O]; [U] MIX_playinit: the 6184-byte time stretcher
     int unk_50;                         // 0x50 [R] MIX_playinit 0 (On Tour has RSFSTATE* prss here)
     void* unk_54;                       // 0x54 [U] MIX_setClipFilter: the voice's 80-byte clipping filter node (priority 0x78)
-    LPFRCSTATE* plps;                   // 0x58 [O]; [R] MIX_playinit 0; [U] func_003C8D00 (MIX_setlowpass): the 40-byte
+    LPFRCSTATE* plps;                   // 0x58 [O]; [R] MIX_playinit 0; [U] MIX_setlowpass (MIX_setlowpass): the 40-byte
                                         //      low-pass node
     HPFSTATE* phps;                     // 0x5C [O]; [R] MIX_playinit 0; [U] MIX_sethighpass: the 288-byte high-pass node
 };

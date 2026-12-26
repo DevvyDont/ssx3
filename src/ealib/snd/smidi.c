@@ -166,7 +166,7 @@ int SNDI_midiseqover(int seqIndex) {
 INCLUDE_ASM("ealib/snd/smidi", SNDI_midiparsenoteon);
 #ifdef SKIP_ASM
 struct sSongHandle_8F78 { int id; };
-extern int D_0044C474;              /* last voice slot handed out */
+extern int sndmidilastpartial;              /* last voice slot handed out */
 extern int SNDVOICEI_get_8F78(int) __asm__("SNDVOICEI_get");
 extern void SNDplaysetdef_8F78(struct SNDPLAYOPTS *) __asm__("SNDplaysetdef");
 extern int SNDBANK_play_8F78(int, int, struct SNDPLAYOPTS *) __asm__("SNDBANK_play");
@@ -174,7 +174,7 @@ extern int SNDBANK_play_8F78(int, int, struct SNDPLAYOPTS *) __asm__("SNDBANK_pl
 /**
  * Plays a MIDI note-on: picks a free note voice and plays the channel's patch.
  *
- * Searches the 24 note voices round-robin from D_0044C474 for one whose sound has ended; with none it only skips the
+ * Searches the 24 note voices round-robin from sndmidilastpartial for one whose sound has ended; with none it only skips the
  * velocity byte. Otherwise it fills play options from SNDplaysetdef defaults: volume = channel volume * sequence volume
  * / 128, velocity from the stream, azimuth = channel pan + the sequence's base azimuth, pitch multiplier and bend from
  * the sequence and channel, and plays through SNDBANK_play from the drum bank (+0x2E, key as patch, key 0x3C) on
@@ -202,11 +202,11 @@ void SNDI_midiparsenoteon(struct sSongHandle_8F78 seqSlot, struct sA120Chan *mid
     unsigned short azimuth;
     unsigned char chanBend;
 
-    end = D_0044C474 + 25;
-    i = ++D_0044C474;
+    end = sndmidilastpartial + 25;
+    i = ++sndmidilastpartial;
     for (; i < end; i++) {
-        D_0044C474 = i % 24;
-        voiceSlot = &D_0050A820[D_0044C474];
+        sndmidilastpartial = i % 24;
+        voiceSlot = &D_0050A820[sndmidilastpartial];
         if (SNDVOICEI_get_8F78(voiceSlot->f00) < 0) {
             found = 1;
             break;

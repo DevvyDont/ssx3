@@ -14,7 +14,7 @@ struct H_1BA8 { short h0; short h2; short h4; short h6; short h8; short hA; shor
 struct G_1BA8 { char pad[0xDC]; struct H_1BA8 *slots[17]; char data[0x91C - 0x120]; int n91C; };
 
 extern struct G_1BA8 *PATHI_selectedPlayer_1BA8 __asm__("PATHI_selectedPlayer");
-extern void (*D_0044F428_1BA8)(struct H_1BA8 *, int) __asm__("D_0044F428");
+extern void (*PATHI_releaseCallback_1BA8)(struct H_1BA8 *, int) __asm__("PATHI_releaseCallback");
 extern void func_0041605C_1BA8(void *, void *, int) __asm__("func_0041605C");
 void PATHI_removeEvent(int idx, int mode);
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
@@ -30,7 +30,7 @@ struct G_1D28 { char pad[0xDC]; struct E_1D28 *arr[16]; };
 
 extern struct G_1D28 *PATHI_selectedPlayer_1D28 __asm__("PATHI_selectedPlayer");
 extern unsigned int PATHI_tick_1D28 __asm__("PATHI_tick");
-extern int func_003CFC30_1D28(struct E_1D28 *, struct P_1D28 *) __asm__("func_003CFC30");
+extern int PATHI_executeEvent_1D28(struct E_1D28 *, struct P_1D28 *) __asm__("PATHI_executeEvent");
 int PATHI_runEventItems(int n);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* PATHI players: PATHI_players[4] (0x928 each), PATHI_selectedPlayer points at one (PATHI_selectPlayer). Layout
@@ -254,7 +254,7 @@ struct Q_3900 {
 };
 struct P_3900 { char pad[0x30]; unsigned int x30; char pad2[0x928 - 0x34]; };
 extern struct G_3900 *PATHI_selectedPlayer_3900 __asm__("PATHI_selectedPlayer");
-extern void (*D_0044F424_3900)(int, int) __asm__("D_0044F424");
+extern void (*PATHI_nodeCallback_3900)(int, int) __asm__("PATHI_nodeCallback");
 extern int PATHI_selectedId_3900 __asm__("PATHI_selectedId");
 extern unsigned int PATHI_tick_3900 __asm__("PATHI_tick");
 extern struct P_3900 PATHI_players_3900[4] __asm__("PATHI_players");
@@ -270,7 +270,7 @@ extern int f1F80_3900(unsigned int, char *) __asm__("PATHI_queueEvent");
  * less: type 0 makes it the voice's current record (+0x30); when its +0x8 bits 10-14 name a cue, a timed type-6 item
  * (time tick + 9632, cue index, flag from player table +0x54) is built (PATHI_appendItem), copied (PATHI_copyevent) and
  * queued (PATHI_queueEvent); a random-selector flag (+0x4 bits 17-19 == 2) draws the selector from the tick, and the
- * node-change callback D_0044F424 (PATH_setCallbacks) is called. Type -1 starts a repeat on its voice (+0x2C node, count
+ * node-change callback PATHI_nodeCallback (PATH_setCallbacks) is called. Type -1 starts a repeat on its voice (+0x2C node, count
  * from bits 28-31), type -2 draws a random selector, type -3 queues the event its +0xC names. The next node is
  * PATHI_pickBranch's branch for the selector, which then reverts to @p vel.
  *
@@ -322,8 +322,8 @@ int PATHI_followPath(int id, int start, int vel) {
             if ((nodeRec->w4 & 0xE0000) == 0x20000) {
                 vel = (PATHI_tick_3900 / 23) & 0x7F;
             }
-            if (D_0044F424_3900 != 0) {
-                D_0044F424_3900(PATHI_selectedId_3900, k);
+            if (PATHI_nodeCallback_3900 != 0) {
+                PATHI_nodeCallback_3900(PATHI_selectedId_3900, k);
             }
         } else if (type == -1) {
             w = *(unsigned int *)nodeRec;
@@ -607,7 +607,7 @@ struct S_41A8 { int a0; int a4; int a8; int ac; unsigned int a10; int a14; int a
 
 extern struct G_41A8 *D_0044F420_41A8 __asm__("PATHI_selectedPlayer");
 extern unsigned int D_0044F438_41A8 __asm__("PATHI_tick");
-extern unsigned int D_0044F79C_41A8 __asm__("D_0044F79C");
+extern unsigned int PATHI_lastSyncTick_41A8 __asm__("PATHI_lastSyncTick");
 extern int func_002AE7A8_41A8(int, int, void *, int, unsigned int, signed char, int, int) __asm__("pathxSND_play");
 extern int func_002AEAA8_41A8(int, unsigned int) __asm__("pathxSND_getRequestPosition");
 extern int func_002AF428_41A8(int) __asm__("pathxSND_getVolume");
@@ -768,10 +768,10 @@ int func_003D41A8(struct V_41A8 *a) {
                         a->f48 = D_0044F438_41A8 + x;
                     }
                 }
-                if (D_0044F438_41A8 - D_0044F79C_41A8 >= a->f40 >> 1) {
+                if (D_0044F438_41A8 - PATHI_lastSyncTick_41A8 >= a->f40 >> 1) {
                     fired = 1;
                     a->f58 = func_002AE7A8_41A8(a->f54, restart, a->f5C, start, a->f40, pan, a->ch, 0);
-                    D_0044F79C_41A8 = D_0044F438_41A8;
+                    PATHI_lastSyncTick_41A8 = D_0044F438_41A8;
                 }
             } else {
                 a->f48 = 0;
@@ -1121,14 +1121,14 @@ struct Mgr_4F10 {
     struct Str_4F10 *slot[24];
 };
 extern struct Mgr_4F10 *PATHI_selectedPlayer_4F10 __asm__("PATHI_selectedPlayer");
-extern unsigned char D_0044F434_4F10 __asm__("D_0044F434");
+extern unsigned char PATHI_servicePass_4F10 __asm__("PATHI_servicePass");
 extern unsigned int PATHI_tick_4F10 __asm__("PATHI_tick");
 
 /**
  * Services the voices of the selected path player for one pass: runs their ramps and moves due voices to their next
  * node.
  *
- * The pass kind is D_0044F434 ('B' or ' ', set by PATHI_serviceTick); its look-ahead is the player's +0x10 for 'B' and +0xC
+ * The pass kind is PATHI_servicePass ('B' or ' ', set by PATHI_serviceTick); its look-ahead is the player's +0x10 for 'B' and +0xC
  * otherwise, and a normal pass first services the pending events (PATHI_serviceEvents) and afterwards repeats that until it
  * does nothing. For each voice not paused (+0x3), one with a node and a record runs its three ramps (PATHI_stepVolumeRamp,
  * PATHI_stepSendRamp, PATHI_stepDryRamp when +0xD, +0x15, +0x1D are set). Voices of the other pass kind (+0x2F) or without a
@@ -1138,7 +1138,7 @@ extern unsigned int PATHI_tick_4F10 __asm__("PATHI_tick");
  * exceeds its position (+0x24); +0xE becomes -1 first when it was 0 and pathxSND_getVolume reports 0.
  */
 void PATHI_serviceVoices(void) {
-    int isB = D_0044F434_4F10 == 'B';
+    int isB = PATHI_servicePass_4F10 == 'B';
     unsigned int step;
     unsigned int i;
     struct Str_4F10 *pathVoice;
@@ -1211,8 +1211,8 @@ INCLUDE_ASM("ealib/path/pathserve", PATHI_serviceTick);
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 struct T_5128 { char pad[0x30]; unsigned int pathId; int pathData; char pad2[0x928 - 0x38]; };
 extern unsigned char PATHI_initializedFlag_5128 __asm__("PATHI_initializedFlag");
-extern unsigned char D_0044F42D_5128 __asm__("D_0044F42D");
-extern unsigned char D_0044F434_5128 __asm__("D_0044F434");
+extern unsigned char PATHI_allPaused_5128 __asm__("PATHI_allPaused");
+extern unsigned char PATHI_servicePass_5128 __asm__("PATHI_servicePass");
 extern unsigned int PATHI_selectedId_5128 __asm__("PATHI_selectedId");
 extern int PATHI_tick_5128 __asm__("PATHI_tick");
 extern struct T_5128 *PATHI_selectedPlayer_5128 __asm__("PATHI_selectedPlayer");
@@ -1233,8 +1233,8 @@ void PATHI_serviceTick_impl(unsigned char k) __asm__("PATHI_serviceTick");
 /**
  * Runs one service tick of the path system over every player in use, unless it is paused, down or busy.
  *
- * Does nothing when the global pause (D_0044F42D) is set, the system is not initialised (PATHI_initializedFlag) or a selection is
- * active (PATHI_selectedId). Stores the pass kind @p k in D_0044F434, marks the system busy, reads the tick PATHI_tick from
+ * Does nothing when the global pause (PATHI_allPaused) is set, the system is not initialised (PATHI_initializedFlag) or a selection is
+ * active (PATHI_selectedId). Stores the pass kind @p k in PATHI_servicePass, marks the system busy, reads the tick PATHI_tick from
  * pathxSND_getTimeMs and brackets the work with pathxSND_refreshAll(0) / (1). Each player in use is selected and gets
  * PATHI_findLeadingVoice (leading voice) and PATHI_serviceVoices (voice service). Clears the selection at the end.
  *
@@ -1242,10 +1242,10 @@ void PATHI_serviceTick_impl(unsigned char k) __asm__("PATHI_serviceTick");
  */
 void PATHI_serviceTick_impl(unsigned char k) {
     unsigned char i;
-    if (D_0044F42D_5128 != 0) return;
+    if (PATHI_allPaused_5128 != 0) return;
     if (PATHI_initializedFlag_5128 == 0) return;
     if (PATHI_selectedId_5128 != 0) return;
-    D_0044F434_5128 = k;
+    PATHI_servicePass_5128 = k;
     PATHI_selectedId_5128 = 0xFFFFFFFF;
     PATHI_tick_5128 = pathxSND_getTimeMs_5128();
     pathxSND_refreshAll(0);

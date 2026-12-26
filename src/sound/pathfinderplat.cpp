@@ -749,7 +749,7 @@ INCLUDE_ASM("sound/pathfinderplat", pathxSND_markDirty);
 /**
  * Marks a Pathfinder player slot dirty (+0x65 = 1) so the next query refreshes its status.
  *
- * Called by the Pathfinder library (func_003CFC30).
+ * Called by the Pathfinder library (PATHI_executeEvent).
  *
  * @param idx  the player-slot index
  * @return 1, or -8 for an unused slot

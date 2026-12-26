@@ -202,7 +202,7 @@ struct S_3350 { int a, b, c, d, e; };
 extern volatile struct S_3350 gHarddriveReadRequest_3350 __asm__("gHarddriveReadRequest");
 
 /**
- * Starts a read on a device handle. A disc read goes to func_003E4648 with the same buffer, offset and count (retail
+ * Starts a read on a device handle. A disc read goes to CDVD_startRead with the same buffer, offset and count (retail
  * leaves them in $a1-$a3) and its result is returned. A host read is only recorded (gHarddriveReadRequest) for the
  * sync task FILEDEV_readexec, which does it and completes the command; returns 1.
  *
@@ -215,7 +215,7 @@ extern volatile struct S_3350 gHarddriveReadRequest_3350 __asm__("gHarddriveRead
 int FILEDEV_readreq(int fsHandle, int buffer, int fileOffset, int byteCount) {
     int lo = fsHandle & 0xFFFFFF;
     if ((fsHandle >> 24) == 1) {
-        return func_003E4648(lo, buffer, fileOffset, byteCount);
+        return CDVD_startRead(lo, buffer, fileOffset, byteCount);
     }
     gHarddriveReadRequest_3350.a = 1;
     gHarddriveReadRequest_3350.b = lo;

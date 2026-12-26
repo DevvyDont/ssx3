@@ -268,22 +268,22 @@ INCLUDE_ASM("ealib/rcmp/ps2sonycodec", Init__23PS2_SONY_CODEC_INTERNALPQ24RCMP7D
 #ifdef SKIP_ASM
 // mpeg2decode: struct layer_data *ld (current layer), outside small data like the other MPEG globals
 struct layer_data;
-extern layer_data* ld __asm__("D_0050A088") __attribute__((section(".bss")));
+extern layer_data* ld __asm__("mpeg2_ld") __attribute__((section(".bss")));
 // MPEG decoder globals: plain scalars outside small data (the original TU kept them out of $gp)
 #define BSS_B0C58 __attribute__((section(".bss")))
-extern int D_005094F4_s __asm__("D_005094F4") BSS_B0C58;
-extern int D_005094F8_s __asm__("D_005094F8") BSS_B0C58;
-extern int D_005094FC_s __asm__("D_005094FC") BSS_B0C58;
-extern int D_00509500_s __asm__("D_00509500") BSS_B0C58;
+extern int mpeg2_horizontal_size_s __asm__("mpeg2_horizontal_size") BSS_B0C58;
+extern int mpeg2_vertical_size_s __asm__("mpeg2_vertical_size") BSS_B0C58;
+extern int mpeg2_mb_width_s __asm__("mpeg2_mb_width") BSS_B0C58;
+extern int mpeg2_mb_height_s __asm__("mpeg2_mb_height") BSS_B0C58;
 extern int mpeg2_progressive_sequence_s __asm__("mpeg2_progressive_sequence") BSS_B0C58;
-extern int D_00509548_s __asm__("D_00509548") BSS_B0C58;
+extern int mpeg2_matrix_coefficients_s __asm__("mpeg2_matrix_coefficients") BSS_B0C58;
 extern int mpeg2_picture_structure_s __asm__("mpeg2_picture_structure") BSS_B0C58;
-extern int D_0050958C_s __asm__("D_0050958C") BSS_B0C58;
-extern int D_005095A0_s __asm__("D_005095A0") BSS_B0C58;
-extern int D_005094D4_s __asm__("D_005094D4") BSS_B0C58;
-extern int D_005094D8_s __asm__("D_005094D8") BSS_B0C58;
-extern int D_005094DC_s __asm__("D_005094DC") BSS_B0C58;
-extern int D_005094E0_s __asm__("D_005094E0") BSS_B0C58;
+extern int mpeg2_frame_pred_frame_dct_s __asm__("mpeg2_frame_pred_frame_dct") BSS_B0C58;
+extern int mpeg2_progressive_frame_s __asm__("mpeg2_progressive_frame") BSS_B0C58;
+extern int Coded_Picture_Width_s __asm__("Coded_Picture_Width") BSS_B0C58;
+extern int Coded_Picture_Height_s __asm__("Coded_Picture_Height") BSS_B0C58;
+extern int Chroma_Width_s __asm__("Chroma_Width") BSS_B0C58;
+extern int Chroma_Height_s __asm__("Chroma_Height") BSS_B0C58;
 
 
 /**
@@ -292,7 +292,7 @@ extern int D_005094E0_s __asm__("D_005094E0") BSS_B0C58;
  * Stores the DECODER (+0x28), clears the counters, frees old buffers, sets the state to 1 and reads the stream headers
  * from the chunk's data (Initialize_Buffer, Get_Hdr) with ld pointing at the base layer mpeg2_base. For MPEG-1
  * streams (base +0x420 clear) it presets the MPEG-2 picture globals to progressive frame values. It computes the
- * macroblock counts and coded sizes (D_005094FC/D_00509500, D_005094D4/D_005094D8, chroma halves) into +0x8 and +0xC.
+ * macroblock counts and coded sizes (mpeg2_mb_width/mpeg2_mb_height, Coded_Picture_Width/Coded_Picture_Height, chroma halves) into +0x8 and +0xC.
  *
  * It allocates as many frames as the DECODER's frame count (+0x10) with PS2_SONY_FRAME_PS2_SONY_FRAME onto the free list (+0x20), an
  * "RCMP::mpegbuff" work area of w * h * 9 / 2 + 5996 bytes (+0x2C) and a 0x32000-byte "RCMP::chunkbuff" (+0x78,
@@ -324,21 +324,21 @@ RCMP::DETECTED_USABILITY_ENUM PS2_SONY_CODEC_INTERNAL::Init(RCMP_DECODER* decode
     int mode = mpeg2_base.MPEG2_Flag;
     if (mode == 0) {
         mpeg2_progressive_sequence_s = 1;
-        D_005095A0_s = 1;
+        mpeg2_progressive_frame_s = 1;
         mpeg2_picture_structure_s = 3;
-        D_0050958C_s = 1;
-        D_00509548_s = 5;
+        mpeg2_frame_pred_frame_dct_s = 1;
+        mpeg2_matrix_coefficients_s = 5;
     }
-    D_005094FC_s = (D_005094F4_s + 15) / 16;
-    D_00509500_s = (mode != 0 && mpeg2_progressive_sequence_s == 0) ? (D_005094F8_s + 31) / 32 * 2 : (D_005094F8_s + 15) / 16;
-    int w = D_005094FC_s * 16;
-    D_005094D4_s = w;
+    mpeg2_mb_width_s = (mpeg2_horizontal_size_s + 15) / 16;
+    mpeg2_mb_height_s = (mode != 0 && mpeg2_progressive_sequence_s == 0) ? (mpeg2_vertical_size_s + 31) / 32 * 2 : (mpeg2_vertical_size_s + 15) / 16;
+    int w = mpeg2_mb_width_s * 16;
+    Coded_Picture_Width_s = w;
     mWidth = w;
-    int codedHeight = D_00509500_s * 16;
-    D_005094D8_s = codedHeight;
+    int codedHeight = mpeg2_mb_height_s * 16;
+    Coded_Picture_Height_s = codedHeight;
     mHeight = codedHeight;
-    D_005094DC_s = w >> 1;
-    D_005094E0_s = codedHeight >> 1;
+    Chroma_Width_s = w >> 1;
+    Chroma_Height_s = codedHeight >> 1;
     int n = mpDecoder->m_IData.m_MaxFramesOutstanding;
     for (int i = 0; i < n; i++) {
         int cw = mWidth;

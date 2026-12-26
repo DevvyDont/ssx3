@@ -12915,3 +12915,16 @@ ctors1	0x003A7D80	_$_16cWorldCacheTable	cWorldCacheTable__cWorldCacheTable	[C++]
 ctors1	0x003A8FB8	_$_10cWorldView	cWorldView__cWorldView	[C++] cWorldView::~cWorldView written as a real destructor (g++ 2.95's symbol)
 ctors1	0x003AC7C8	__13cWScriptCacheP6cWorld	cWScriptCache_cWScriptCache	[C++] cWScriptCache::cWScriptCache written as a real constructor (g++ 2.95's symbol)
 ctors1	0x003AC8F0	_$_13cWScriptCache	cWScriptCache__cWScriptCache	[C++] cWScriptCache::~cWScriptCache written as a real destructor (g++ 2.95's symbol)
+j5func	0x003B43C0	Pixel16Offset	func_003B43C0	On Tour's getoffset.cpp, between Pixel8Offset and Pixel32Offset
+j5func	0x003BA7B0	iSNDcalcvol	func_003BA7B0	On Tour's slib.c: the function of that name, called by the same functions
+j5func	0x003BC0B0	SNDI_precalcaztospkrvol	func_003BC0B0	On Tour's satospkr.c: between SNDI_equalpower and SNDI_aztospkrvol, same work
+j5func	0x003C38E0	SNDPLATFORM_setpan	func_003C38E0	On Tour's Snd::Hal::SetPan(int) in snddrv.c, called at the same places
+j5func	0x003C8D00	MIX_setlowpass	func_003C8D00	On Tour's smixlowp.c, same work
+j5func	0x003CB540	SFILTER_rsf	func_003CB540	On Tour's sfrsf.c, between SFILTER_rsfsetpitch and SFILTER_rsfinit
+j5func	0x003CBEC8	SNDMIXI_destroyFxGraph	func_003CBEC8	ours: undoes SNDMIXI_buildFxGraph
+j5func	0x003CFC30	PATHI_executeEvent	func_003CFC30	ours: PATHI_runEventItems hands it each item of an event
+j5func	0x003D2350	PATH_create	func_003D2350	it opens a path file on a free player, as the other PATH_ calls use it
+j5func	0x003D7418	SPCHI_queueRequest	func_003D7418	ours: SPCH_postRequest hands every request to it
+j5func	0x003D8598	SPCHI_askApproveHook	func_003D8598	ours: calls the hook SPCH_setApproveHook sets
+j5func	0x003E3758	CDVD_readDirectory	func_003E3758	ours: reads one directory of the disc and those in it
+j5func	0x003E4648	CDVD_startRead	func_003E4648	ours: starts a read the reader thread carries out

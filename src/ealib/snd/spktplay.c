@@ -33,7 +33,7 @@ int SNDVOICEI_isreserved(int voice, int voicesAllocated);
 extern int SNDVOICEI_alloc_lasthandle;
 short SNDVOICEI_alloc(int n, int tag, unsigned int *out, int lo, int hi);
 void SNDI_updateFxSend(int busIndex, int i);
-void func_003BA7B0(int chanIndex);
+void iSNDcalcvol(int chanIndex);
 int iSNDdetunetolinear(int x);
 void iSNDcalcpitch(int idx);
 void SNDPLATFORM_getvoicerange(int renderMode, int *minVoice, int *maxVoice);
@@ -179,7 +179,7 @@ extern void f_A550_6760(int) __asm__("SNDVOICEI_free");
  * per-channel buffers freed at stop). For each render mode SNDI_validrendermode offers, it asks for the mode's voice range
  * (SNDPLATFORM_getvoicerange) and SNDVOICEI_alloc (priority 101); on success it records the voice handle and the highest channel
  * (SNDPKTPLAYI_gethighchannel), fills the channel record (levels, pitch, rate, channel count, render mode), updates pitch and volume
- * (iSNDcalcpitch, func_003BA7B0, SNDI_updateFxSend) and starts the platform player (SNDPLATFORM_packetplay). If that fails the
+ * (iSNDcalcpitch, iSNDcalcvol, SNDI_updateFxSend) and starts the platform player (SNDPLATFORM_packetplay). If that fails the
  * voices are freed and the next mode is tried. Called through SNDSTRMI_startstream.
  *
  * @param packetinstancehandle  the instance
@@ -272,7 +272,7 @@ int SNDPKTPLAY_start(int packetinstancehandle, SNDSAMPLEFORMAT *pssf, SNDSAMPLEA
             pVoice->rendermode = rendermode;
             pVoice->detunepitch = 0;
             iSNDcalcpitch(voice);
-            func_003BA7B0(voice);
+            iSNDcalcvol(voice);
             SNDI_updateFxSend(0, voice);
             ret = SNDPLATFORM_packetplay(packetinstancehandle, voice, pspo->timemult, pspo->filteramount,
                                          pspo->lowpasscutoff,

@@ -4,7 +4,7 @@
 #include "ealib/pathlib.h"
 #include "libc.h"
 
-INCLUDE_ASM("ealib/path/pathplay", func_003CFC30);
+INCLUDE_ASM("ealib/path/pathplay", PATHI_executeEvent);
 
 //100%
 INCLUDE_ASM("ealib/path/pathplay", PATHI_appendItem);
@@ -38,7 +38,7 @@ INCLUDE_ASM("ealib/path/pathplay", PATHI_skipToBlockEnd);
  * 0x300000 of +0x8 are 0x100000 and close one when they are 0x200000 or 0x300000; a close at nesting depth 0 counts
  * @p n down. Every item reached while @p n is below 1 is flagged, and the walk stops once @p n is below 0: with
  * @p n = 0 it flags up to and including the first unmatched end, with 1 from after the first up to the second. The path
- * interpreter (func_003CFC30) passes the current item's own skip bit as @p n.
+ * interpreter (PATHI_executeEvent) passes the current item's own skip bit as @p n.
  *
  * @param base  the current item
  * @param n  the number of unmatched block ends to pass before flagging
@@ -75,7 +75,7 @@ INCLUDE_ASM("ealib/path/pathplay", PATHI_skipToNextBlock);
 #ifdef SKIP_ASM
 /**
  * Marks the items after @p base as skipped (flag 0x4000000 in +0x8), up to the next item of type 1 (byte +0x9) or
- * @p limit. Called by the path interpreter (func_003CFC30).
+ * @p limit. Called by the path interpreter (PATHI_executeEvent).
  *
  * @param base  the current item
  * @param limit  the event's last item
@@ -305,7 +305,7 @@ struct E_1038 { char pad[3]; unsigned char b3; char pad2[0x50]; int f54; };
 struct G_1038 { char pad[0x58]; struct E_1038 *list[24]; };
 struct T_1038 { char pad[0x30]; unsigned int pathId; int pathData; char pad2[0x928 - 0x38]; };
 extern unsigned char PATHI_initializedFlag_1038 __asm__("PATHI_initializedFlag");
-extern unsigned char D_0044F42D_1038 __asm__("D_0044F42D");
+extern unsigned char PATHI_allPaused_1038 __asm__("PATHI_allPaused");
 extern int PATHI_selectedId_1038 __asm__("PATHI_selectedId");
 extern struct G_1038 *PATHI_selectedPlayer_1038 __asm__("PATHI_selectedPlayer");
 extern struct T_1038 PATHI_players_1038[] __asm__("PATHI_players");
@@ -316,7 +316,7 @@ static inline unsigned int has_1038(unsigned int a, unsigned int b) { return a &
 /**
  * Pauses or resumes the voices of the path players a mask selects (pathxSND_setPaused on each voice's sound, +0x3 = @p val).
  *
- * Does nothing unless the path system is up and idle. A mask of -1 also stores @p val as the global state (D_0044F42D).
+ * Does nothing unless the path system is up and idle. A mask of -1 also stores @p val as the global state (PATHI_allPaused).
  * For each player in use whose class and group bits overlap @p mask (selected with PATHI_selectPlayer), every voice whose
  * bit is set in the low 24 bits of @p mask gets pathxSND_setPaused(+0x54, val) and +0x3 = val. Clears the selection at the
  * end. cSongInstance::Pause passes 1 after setting the stream pitch to 0, cSongInstance::Resume passes 0 after restoring it.
@@ -329,7 +329,7 @@ void PATH_setPaused(unsigned int mask, unsigned char val) {
     if (PATHI_initializedFlag_1038 == 0) return;
     if (PATHI_selectedId_1038 != 0) return;
     if (PATHI_selectPlayer_1038(-1) == 0) return;
-    if (mask == 0xFFFFFFFF) D_0044F42D_1038 = val;
+    if (mask == 0xFFFFFFFF) PATHI_allPaused_1038 = val;
     for (i = 0; i < 4; i++) {
         unsigned int playerMask;
         if (PATHI_players_1038[i].pathData == 0) continue;

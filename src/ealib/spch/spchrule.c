@@ -141,7 +141,7 @@ int SPCHI_getBankUsage(SPCHKEY *speechKey, unsigned char **usageOut);
 #endif
 
 //100%
-INCLUDE_ASM("ealib/spch/spchrule", func_003D8598);
+INCLUDE_ASM("ealib/spch/spchrule", SPCHI_askApproveHook);
 #ifdef SKIP_ASM
 /**
  * Asks the speech driver's approve hook D_0044FF9C whether a request may play; without a hook it may.
@@ -150,7 +150,7 @@ INCLUDE_ASM("ealib/spch/spchrule", func_003D8598);
  *
  * @return the hook's answer, 1 when none is installed
  */
-int func_003D8598(void) {
+int SPCHI_askApproveHook(void) {
     int (*approveHook)(void) = (int (*)(void))D_0044FF9C[0];
     int approved;
     // FAKEMATCH: the do-while (0), as of a macro that calls a hook; plain form 84.55.

@@ -290,7 +290,7 @@ extern "C" bool IsMPFLoaded__9cMusicSysi(cMusicSys* self, int force);
  * Updates a song: opens its Pathfinder streams once the MPF file is loaded, then keeps the low-pass and volume set.
  *
  * While the streams are closed (mStreamsOpen 0) it waits for the MPF load (cMusicSys::IsMPFLoaded, unless force), sets
- * mStreamsOpen, passes cMusicSys::mMPFFile to Pathfinder (func_003D2350) and opens the main path stream
+ * mStreamsOpen, passes cMusicSys::mMPFFile to Pathfinder (PATH_create) and opens the main path stream
  * "<mPath><mMusData>" (func_003D25F0(0x11000001, .., 500, &mPlayOpts, 2, 150, mpPathfinderStream, 0x37000)) and, with
  * loop banks, the overlay "<mPath><mBankData[0]>" (0x11000002, 10 requests, the 0x6A400-byte mpPathfinderOverlay
  * buffer); a parked event (mPendingEvent) is then sent with force (cSongInstance::SendMusicEvent).
@@ -310,7 +310,7 @@ void cSongInstance::Update(int force)
         if (gMusicSys->IsMPFLoaded(force) == 0)
             return;
         mStreamsOpen = 1;
-        func_003D2350(gMusicSys->GetMPFFile());
+        PATH_create(gMusicSys->GetMPFFile());
         char buf[256];
         sprintf(buf, "%s%s", mPath, mpConfig->mMusData);
         mHandle = func_003D25F0(0x11000001, buf, 500, &mPlayOpts, 2, 150, mpPathfinderStream, 0x37000);

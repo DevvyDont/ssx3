@@ -49,7 +49,7 @@ int SNDvol_impl(int a, int v) __asm__("SNDvol");
  * Sets a sound's volume immediately, cancelling any fade.
  *
  * For each channel of the handle's patch-key group: clears the fade step (fadePer100Hz), stores the volume as 16.16 in
- * programmedVol, recomputes the volume (func_003BA7B0, SNDDRV_applyVolume) and refreshes the send through
+ * programmedVol, recomputes the volume (iSNDcalcvol, SNDDRV_applyVolume) and refreshes the send through
  * SNDPLATFORM_setfxlevel when fxsend[0] is positive. Quirk: a channel already at that volume makes it return 0 at once,
  * skipping the rest of the group.
  *
@@ -70,7 +70,7 @@ int SNDvol_impl(int soundHandle, int volume) {
             channel->fadePer100Hz = 0;
             if (channel->programmedVol == volume << 16) return 0;
             channel->programmedVol = volume << 16;
-            func_003BA7B0(setChan);
+            iSNDcalcvol(setChan);
             SNDDRV_applyVolume(setChan);
             if (channel->fxsend[0] > 0) SNDPLATFORM_setfxlevel(channel->voices[0], 0);
         }
@@ -369,7 +369,7 @@ INCLUDE_ASM("ealib/snd/svol", SND3dpos);
  * Sets a sound's 3D position: azimuth relative to its built-in pan, and elevation.
  *
  * The elevation is clamped to -0x4000..0x3FFF. For each grouped channel the azimuth (+0x1C) becomes the built-in
- * azimuth (+0x4C) plus the argument, the elevation goes to +0x1E, and func_003C38E0 applies them.
+ * azimuth (+0x4C) plus the argument, the elevation goes to +0x1E, and SNDPLATFORM_setpan applies them.
  *
  * @param soundHandle  the sound handle
  * @param azimuth  the azimuth (0x10000 = full circle)
@@ -391,7 +391,7 @@ int SND3dpos(int soundHandle, int azimuth, int elevation) {
             struct CHANPUB *channel = &sndgs.chan[setChan];
             channel->azimuth = channel->builtinazimuth + azimuth;
             channel->elevation = elevation;
-            func_003C38E0(setChan);
+            SNDPLATFORM_setpan(setChan);
         }
     }
     return chanIndex;

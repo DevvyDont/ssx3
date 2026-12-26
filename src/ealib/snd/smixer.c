@@ -223,7 +223,7 @@ struct S_7D00 {
     unsigned int remain;
 };
 /* sndmix's free-pool counter: addressed as its own symbol, as in landed SNDPLATFORM_init */
-extern unsigned int D_00515D24_7D00 __asm__("D_00515D24");
+extern unsigned int sndmixfastramleft_7D00 __asm__("sndmixfastramleft");
 extern void SNDI_New_7D00() __asm__("SNDI_New");
 extern void f_C918_7D00(void (*)()) __asm__("CODASetNew");
 extern void f_C928_7D00(void (*)()) __asm__("CODASetDelete");
@@ -240,7 +240,7 @@ extern struct S_7D00 sndmix_7D00 __asm__("sndmix");
  * Installs SNDI_New / SNDI_Delete as the decoder library's allocator (CODASetNew, CODASetDelete) and copies @p cfg
  * into sndmix. In a critical section it takes two 0x2058-byte mix buffers and one 0x840-byte buffer per output
  * channel from the fast-RAM pool (the sndgs options' fastramaddr / fastramsize; the bytes left are kept in
- * D_00515D24), falling back to SNDMEMI_alloc once the pool is too small, and steps each buffer's working pointer up to
+ * sndmixfastramleft), falling back to SNDMEMI_alloc once the pool is too small, and steps each buffer's working pointer up to
  * a 64-byte boundary; with input channels it also allocates and clears 0x60 bytes of voice state per input (+0x1DC).
  * Then it initialises the unpackers (MIXI_initunpack16, MIXI_initunpackxa, MIXI_initunpackmt), resets the mixer
  * (MIX_reset) and gives each output channel a fresh filter (SFILTER_ft16init, registered with SFILTER_add) and a
@@ -259,11 +259,11 @@ void MIX_create(struct MIXCONFIG *cfg) {
     }
     sndmix_7D00.cfg = *cfg;
     f_58A0_7D00();
-    D_00515D24_7D00 = (unsigned int)sndgs.sso.set.fastramsize;
+    sndmixfastramleft_7D00 = (unsigned int)sndgs.sso.set.fastramsize;
     pool = (char*)sndgs.sso.set.fastramaddr;
     for (i = 0; i < 2; i++) {
-        if (D_00515D24_7D00 >= 8280) {
-            D_00515D24_7D00 -= 8280;
+        if (sndmixfastramleft_7D00 >= 8280) {
+            sndmixfastramleft_7D00 -= 8280;
             sndmix_7D00.a1[i] = pool;
             sndmix_7D00.a2[i] = pool;
             pool += 0x2058;
@@ -276,8 +276,8 @@ void MIX_create(struct MIXCONFIG *cfg) {
         }
     }
     for (i = 0; i < sndmix_7D00.cfg.outputchannels; i++) {
-        if (D_00515D24_7D00 >= 2112) {
-            D_00515D24_7D00 -= 2112;
+        if (sndmixfastramleft_7D00 >= 2112) {
+            sndmixfastramleft_7D00 -= 2112;
             sndmix_7D00.b1[i] = pool;
             sndmix_7D00.b2[i] = pool;
             pool += 0x840;
@@ -977,7 +977,7 @@ void MIX_sethighpass(int voice, int cutoff) {
 #endif
 
 //100%
-INCLUDE_ASM("ealib/snd/smixer", func_003C8D00);
+INCLUDE_ASM("ealib/snd/smixer", MIX_setlowpass);
 #ifdef SKIP_ASM
 extern void *SNDMEMI_alloc_8D00(int) __asm__("SNDMEMI_alloc");
 extern void SNDMEMI_free_8D00(void *) __asm__("SNDMEMI_free");
@@ -997,7 +997,7 @@ extern SNDMIXVOICE *sndmix_smv_8D00 __asm__("D_00515D1C");
  * @param voice  the mixer voice
  * @param leakage  the cutoff as a share of the output rate, 1 or more to remove the filter
  */
-void func_003C8D00(int voice, float leakage) {
+void MIX_setlowpass(int voice, float leakage) {
     int params[3];
     SNDMIXVOICE *voiceState = &sndmix_smv_8D00[voice];
 

@@ -1672,7 +1672,7 @@ INCLUDE_ASM("ealib/snd/dtsenctrans", DTSENC_decimateLfe);
  * @param in  the LFE input (16-bit samples)
  * @param out  receives the 8 decimated samples
  * @param state  the 6-float filter state (+0x6C of the DTS encoder state)
- * @param coef  the filter coefficients (D_0044DD00)
+ * @param coef  the filter coefficients (DTSENC_lfeFilter)
  */
 // From peak3project's fork (github.com/peak3project/ssx3).
 // PORT: hand-written FPU filter (mula.s/madda.s/madd.s accumulator ops and trapping addi have no gcc 2.95 pattern;

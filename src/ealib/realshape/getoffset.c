@@ -169,7 +169,7 @@ INCLUDE_ASM("ealib/realshape/getoffset", GetSwizzledPixelOffset);
 /**
  * Returns the bit offset of a texel in PS2-swizzled image data, by bits per pixel.
  *
- * 4 bpp uses Pixel4Offset, 8 bpp Pixel8Offset, 15/16 bpp func_003B43C0, 32 bpp Pixel32Offset; other depths give 0.
+ * 4 bpp uses Pixel4Offset, 8 bpp Pixel8Offset, 15/16 bpp Pixel16Offset, 32 bpp Pixel32Offset; other depths give 0.
  * The height is unused. Called by SHAPE_getpixeloffset and SHAPE_getpixeladr.
  *
  * @param texelX  texel column
@@ -189,10 +189,10 @@ int GetSwizzledPixelOffset(int texelX, int texelY, int width, int height, int ki
         result = Pixel8Offset(texelX, texelY, width);
         break;
     case 15:
-        result = func_003B43C0(texelX, texelY, width);
+        result = Pixel16Offset(texelX, texelY, width);
         break;
     case 16:
-        result = func_003B43C0(texelX, texelY, width);
+        result = Pixel16Offset(texelX, texelY, width);
         break;
     case 32:
         result = Pixel32Offset(texelX, texelY, width);
@@ -262,7 +262,7 @@ int Pixel8Offset(int x, int y, int w) {
 #endif
 
 //100%
-INCLUDE_ASM("ealib/realshape/getoffset", func_003B43C0);
+INCLUDE_ASM("ealib/realshape/getoffset", Pixel16Offset);
 #ifdef SKIP_ASM
 /**
  * Returns the bit offset of a 16-bit texel in PS2-swizzled image data (Pixel16Offset beside its siblings).
@@ -275,7 +275,7 @@ INCLUDE_ASM("ealib/realshape/getoffset", func_003B43C0);
  * @param w  image width
  * @return the offset in bits
  */
-int func_003B43C0(int x, int y, int w) {
+int Pixel16Offset(int x, int y, int w) {
     int lx = (x & 8) << 1;
     int lo = (y & 0x38) + (x & 7);
     int halfWidth = w >> 7;

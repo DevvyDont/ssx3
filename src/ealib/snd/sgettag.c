@@ -226,7 +226,7 @@ extern struct S16_7480 D_0044E250_7480 __asm__("D_0044E250");
  * Restores the default speaker layouts.
  *
  * Copies the seven tables D_0044E1C8 .. D_0044E250 (five of six speakers, two of four; each word a 16-bit angle and a
- * 16-bit gain of 0x7FFF) into D_0050AB20 (+0x238 of sndgs), the layouts func_003C38E0 pans with. Called by
+ * 16-bit gain of 0x7FFF) into D_0050AB20 (+0x238 of sndgs), the layouts SNDPLATFORM_setpan pans with. Called by
  * SNDPLATFORM_init at start-up.
  */
 void SNDI_setDefaultSpeakerLayouts(void) {

@@ -170,7 +170,7 @@ extern void MIX_playinit_E1B0(int, int, int, int, unsigned int, void *, int, int
  * each of its +0x23 channels (shorts at +0x4, biased by sndgs +0x2F/+0x30) MIX_playinit prepares the mixer voice from
  * the sample representation (@p sampleFormat samplerep), the channel's sample data (@p sampleAttr ptsdata[i]), the
  * channel count, +0x14 and the platform version (@p sampleAttr platformver). Then, on the first channel,
- * SNDPLATFORM_setpitch (pitch), func_003C38E0 (azimuth), SNDPLATFORM_setfxlevel (send, 0), and SNDPLATFORM_timemult,
+ * SNDPLATFORM_setpitch (pitch), SNDPLATFORM_setpan (azimuth), SNDPLATFORM_setfxlevel (send, 0), and SNDPLATFORM_timemult,
  * SNDDRV_setClipLevel, SNDPLATFORM_lowpass and SNDPLATFORM_highpass with the four option values; finally MIX_play starts each
  * channel. The packet handle is unused.
  *
@@ -198,7 +198,7 @@ int SNDPLATFORM_packetplay(int pktChan, int idx, int timeMult, int filterAmount,
                           ((int)chanEntry->frames), -1, -1, 0, 0, sampleAttr->platformver, i);
     }
     SNDPLATFORM_setpitch(chanEntry->voices[0]);
-    func_003C38E0(chanEntry->voices[0]);
+    SNDPLATFORM_setpan(chanEntry->voices[0]);
     SNDPLATFORM_setfxlevel(chanEntry->voices[0], 0);
     SNDPLATFORM_timemult(chanEntry->voices[0], timeMult);
     SNDDRV_setClipLevel(chanEntry->voices[0], filterAmount);

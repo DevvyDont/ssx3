@@ -141,7 +141,7 @@ int CDVD_hashname(const char *str, int seed) {
 #endif
 
 //100%
-INCLUDE_ASM("ealib/realfile/cdvdfs", func_003E3758);
+INCLUDE_ASM("ealib/realfile/cdvdfs", CDVD_readDirectory);
 #ifdef SKIP_ASM
 /* ISO 9660 directory record (byte-packed; little-endian halves of the both-endian fields) */
 struct IsoDirRec_3758 {
@@ -160,7 +160,7 @@ struct IsoDirRec_3758 {
     signed char name_len;
     char name[1];
 } __attribute__((packed));
-/* An entry of the CD file table D_00450C68. */
+/* An entry of the CD file table CDVD_scanEntries. */
 struct IsoEntry_3758 {
     char path[0x100];
     unsigned int lba;
@@ -180,27 +180,27 @@ struct CdState_3758 {
     struct CdRead_3758 req;
 };
 extern struct CdState_3758 CDVD_state_3758 __asm__("CDVD_state");
-extern char D_0051EC80[];           /* the path of the directory being read */
+extern char CDVD_scanPath[];           /* the path of the directory being read */
 extern char CDVD_sectorBuffer[];
-extern struct IsoEntry_3758 *D_00450C68_3758 __asm__("D_00450C68");
-extern int D_00450C6C_3758 __asm__("D_00450C6C");
+extern struct IsoEntry_3758 *CDVD_scanEntries_3758 __asm__("CDVD_scanEntries");
+extern int CDVD_scanCount_3758 __asm__("CDVD_scanCount");
 extern struct IsoDirRec_3758 *CDVD_readCurrentSector_3758(void) __asm__("CDVD_readCurrentSector");
 extern void *MEM_copy_3758(void *, void *, int) __asm__("MEM_copy");
 extern void *memcpy_3758(void *, void *, int) __asm__("func_0041605C");
 extern char *strcat_3758(char *, char *) __asm__("strcat");
 #define NEXT_RECORD_3758(rec) ((struct IsoDirRec_3758 *)((char *)(rec) + (rec)->len))
 /**
- * Adds a directory's files to the CD file table D_00450C68, and those of the directories in it.
+ * Adds a directory's files to the CD file table CDVD_scanEntries, and those of the directories in it.
  *
  * Reads the directory sector by sector (CDVD_readCurrentSector) and walks its records behind the first two, itself and
- * its parent. For a directory it appends the name to the current path D_0051EC80 and calls itself, keeping the sector
+ * its parent. For a directory it appends the name to the current path CDVD_scanPath and calls itself, keeping the sector
  * and the path aside; a file gets an entry with its path (without the version ";1" and a last point), first sector and
  * size.
  *
  * @param lba     the directory's first sector
  * @param nsect   its sectors
  */
-void func_003E3758(unsigned int lba, int nsect) {
+void CDVD_readDirectory(unsigned int lba, int nsect) {
     char name[16];
     char path[0x100];
     char sector[0x800];
@@ -230,24 +230,24 @@ void func_003E3758(unsigned int lba, int nsect) {
                 memcpy_3758(name, rec->name, rec->name_len);
                 name[rec->name_len] = '/';
                 name[rec->name_len + 1] = 0;
-                strcpy(path, D_0051EC80);
-                strcat_3758(D_0051EC80, name);
+                strcpy(path, CDVD_scanPath);
+                strcat_3758(CDVD_scanPath, name);
                 MEM_copy_3758(sector, CDVD_sectorBuffer, 0x800);
-                func_003E3758(rec->lba, (rec->size + 0x7FF) >> 11);
+                CDVD_readDirectory(rec->lba, (rec->size + 0x7FF) >> 11);
                 MEM_copy_3758(CDVD_sectorBuffer, sector, 0x800);
-                strcpy(D_0051EC80, path);
+                strcpy(CDVD_scanPath, path);
             } else {
                 MEM_copy_3758(name, rec->name, rec->name_len - 2);
                 name[rec->name_len - 2] = 0;
                 if (name[rec->name_len - 3] == '.') {
                     name[rec->name_len - 3] = 0;
                 }
-                entry = &D_00450C68_3758[D_00450C6C_3758];
-                strcpy(entry->path, D_0051EC80);
+                entry = &CDVD_scanEntries_3758[CDVD_scanCount_3758];
+                strcpy(entry->path, CDVD_scanPath);
                 strcat_3758(entry->path, name);
                 entry->lba = rec->lba;
                 entry->size = rec->size;
-                D_00450C6C_3758++;
+                CDVD_scanCount_3758++;
             }
             rec = NEXT_RECORD_3758(rec);
         }
@@ -643,14 +643,14 @@ struct SemaParam_4040 { int count; int max_count; int init_count; int wait_threa
 
 extern struct CdState_4040 CDVD_state_4040 __asm__("CDVD_state");
 extern struct CdCfg_4040 FILESYS_cdSettings_4040 __asm__("FILESYS_cdSettings");
-extern struct IsoEntry_4040 *D_00450C68;
-extern unsigned int D_00450C6C;
-extern int D_00450C70;
-extern char D_0051AC80[];
-extern char D_0051EC80[];
+extern struct IsoEntry_4040 *CDVD_scanEntries;
+extern unsigned int CDVD_scanCount;
+extern int hashseed;
+extern char CDVD_threadStack[];
+extern char CDVD_scanPath[];
 extern int D_004A30F0;
 extern struct IsoDirRec_4040 *CDVD_readCurrentSector_4040(void) __asm__("CDVD_readCurrentSector");
-extern void func_003E3758_4040(unsigned int, unsigned int) __asm__("func_003E3758");
+extern void CDVD_readDirectory_4040(unsigned int, unsigned int) __asm__("CDVD_readDirectory");
 
 /**
  * Starts the CD file system and builds its file table; returns the number of files, or 0.
@@ -659,8 +659,8 @@ extern void func_003E3758_4040(unsigned int, unsigned int) __asm__("func_003E375
  * TOC (sceCdGetToc), sets the read mode and sector 0x10 and lists every file into a temporary table (n * 264 bytes,
  * gFileSysOpts allocator): from the built-in file list (gFileSysOpts +0x20; the 7-character device prefix and the
  * 2-character version suffix are dropped and backslashes become slashes), or by walking the ISO 9660 directories
- * (func_003E3758) from the root or from the root directory FILESYS_cdSettings names. More than @p n files fails. Otherwise it
- * builds the sorted hash table into @p files (CDVD_buildFileTable, seed D_00450C70), creates the semaphore and the reader
+ * (CDVD_readDirectory) from the root or from the root directory FILESYS_cdSettings names. More than @p n files fails. Otherwise it
+ * builds the sorted hash table into @p files (CDVD_buildFileTable, seed hashseed), creates the semaphore and the reader
  * thread CDVD_readerThread (priority 12), starts the CD callback thread, installs CDVD_wakeReader and adds the sync task
  * CDVD_checkFailedRead.
  *
@@ -702,11 +702,11 @@ unsigned int CDVD_initFileSystem(unsigned int n, void *files) {
     CDVD_state_4040.mode[0] = 0;
     CDVD_state_4040.mode[2] = 0;
     FlushCache(0);
-    D_00450C68 = gFileSysOpts.malloc("Named Dir", n * 264, 0);
-    MEM_clear_4040(D_00450C68, n * 264);
+    CDVD_scanEntries = gFileSysOpts.malloc("Named Dir", n * 264, 0);
+    MEM_clear_4040(CDVD_scanEntries, n * 264);
     if ((struct EmbFile_4040*)gFileSysOpts.builtinFiles != 0) {
         builtinFile = (struct EmbFile_4040*)gFileSysOpts.builtinFiles;
-        dirEntry = D_00450C68;
+        dirEntry = CDVD_scanEntries;
         while (*builtinFile->name != 0) {
             strcpy(path, builtinFile->path + 7);
             for (pathChar = path; *pathChar != 0; pathChar++) {
@@ -720,50 +720,50 @@ unsigned int CDVD_initFileSystem(unsigned int n, void *files) {
             strcpy(dirEntry->path, path);
             dirEntry->lba = builtinFile->lba;
             dirEntry->size = builtinFile->size;
-            D_00450C6C++;
+            CDVD_scanCount++;
             dirEntry++;
             builtinFile++;
         }
     } else {
         pvd = (struct IsoPvd_4040 *)CDVD_readCurrentSector_4040();
-        D_0051EC80[1] = 0;
-        D_0051EC80[0] = '/';
+        CDVD_scanPath[1] = 0;
+        CDVD_scanPath[0] = '/';
         if (*FILESYS_cdSettings_4040.root != 0) {
             CDVD_state_4040.lba = pvd->root.lba;
             for (rec = CDVD_readCurrentSector_4040(); (char *)rec <= CDVD_sectorBuffer + 0x800; rec = (struct IsoDirRec_4040 *)((char *)rec + rec->len)) {
                 if (strncmp_4040(rec->name, FILESYS_cdSettings_4040.root, rec->name_len) == 0) {
-                    strcat_4040(D_0051EC80, FILESYS_cdSettings_4040.root);
-                    strcat_4040(D_0051EC80, "/");
-                    func_003E3758_4040(rec->lba, (rec->size + 0x7FF) >> 11);
+                    strcat_4040(CDVD_scanPath, FILESYS_cdSettings_4040.root);
+                    strcat_4040(CDVD_scanPath, "/");
+                    CDVD_readDirectory_4040(rec->lba, (rec->size + 0x7FF) >> 11);
                     break;
                 }
             }
         } else {
-            func_003E3758_4040(pvd->root.lba, (pvd->root.size + 0x7FF) >> 11);
+            CDVD_readDirectory_4040(pvd->root.lba, (pvd->root.size + 0x7FF) >> 11);
         }
     }
 #ifdef HOST
     // PORT: the host's file overlay adds its mounted files here, as extents past the image's end, within the
     // table's capacity n (include/plat/cdfs.h, host/plat/overlay.c; no mounts: unchanged).
-    D_00450C6C = PlatOverlayList(D_00450C68, D_00450C6C, n);
+    CDVD_scanCount = PlatOverlayList(CDVD_scanEntries, CDVD_scanCount, n);
 #endif /* HOST */
-    if (n < D_00450C6C) {
-        ((void (*)(void*))gFileSysOpts.free)(D_00450C68);
-        D_00450C68 = 0;
-        D_00450C6C = 0;
+    if (n < CDVD_scanCount) {
+        ((void (*)(void*))gFileSysOpts.free)(CDVD_scanEntries);
+        CDVD_scanEntries = 0;
+        CDVD_scanCount = 0;
         return 0;
     }
     CDVD_state_4040.files = files;
-    CDVD_state_4040.count = D_00450C6C;
-    CDVD_state_4040.sorted = CDVD_buildFileTable_4040(D_00450C68, files, D_00450C6C, D_00450C70);
-    ((void (*)(void*))gFileSysOpts.free)(D_00450C68);
-    D_00450C6C = 0;
+    CDVD_state_4040.count = CDVD_scanCount;
+    CDVD_state_4040.sorted = CDVD_buildFileTable_4040(CDVD_scanEntries, files, CDVD_scanCount, hashseed);
+    ((void (*)(void*))gFileSysOpts.free)(CDVD_scanEntries);
+    CDVD_scanCount = 0;
     sp.init_count = 0;
     sp.max_count = 0x20;
-    D_00450C68 = 0;
+    CDVD_scanEntries = 0;
     CDVD_state_4040.sema = CreateSema_4040(&sp);
     tp.func = CDVD_readerThread;
-    tp.stack = D_0051AC80;
+    tp.stack = CDVD_threadStack;
     tp.gpReg = &D_004A30F0;
     tp.stackSize = 0x4000;
     tp.initPriority = 0xC;
@@ -819,7 +819,7 @@ int CDVD_findFileNumber_4508(char *path, int unused, int *out) __asm__("CDVD_fin
  * Builds a normalised copy of @p path in a 256-byte buffer: exactly one leading '/', every '\\' turned into '/', and
  * lower-case letters upper-cased (flag 2 of the ctype table D_00499C81). Hashes it with CDVD_hashname (seed word 6 of
  * the file-system state CDVD_state) and binary-searches (bsearch, called bsearch-style) the entry table (word 14,
- * CDVD_fileTable) of word 1 entries, each D_00450C5C + 12 bytes, comparing the hashes with fi_cmp. Used by
+ * CDVD_fileTable) of word 1 entries, each CDVD_fileEntryExtra + 12 bytes, comparing the hashes with fi_cmp. Used by
  * FILEDEV_open, which tags the number with device 1 in the top byte, and by CDVD_findFileEntry.
  *
  * @param path  the file path ('/' or '\\' separated)
@@ -876,7 +876,7 @@ int CDVD_findFileNumber_4508(char *path, int modeFlags, int *out) {
 #endif
 
 //100%
-INCLUDE_ASM("ealib/realfile/cdvdfs", func_003E4648);
+INCLUDE_ASM("ealib/realfile/cdvdfs", CDVD_startRead);
 #ifdef SKIP_ASM
 /* The CD state, CDVD_state, whose +0x20 is the read request; the file table and the one-sector buffer follow it. */
 struct CdState_4648 {
@@ -893,7 +893,7 @@ struct CdState_4648 {
     char *sector;
 };
 extern struct CdState_4648 CDVD_state_4648 __asm__("CDVD_state");
-extern int D_00450C5C;
+extern int CDVD_fileEntryExtra;
 extern void *MEM_copy_4648(void *, void *, int) __asm__("MEM_copy");
 struct CdFile_4648 {
     int name;
@@ -901,7 +901,7 @@ struct CdFile_4648 {
     int size;
 };
 
-int func_003E4648_impl(int fileIndex, char *dst, int ofs, int len) __asm__("func_003E4648");
+int CDVD_startRead_impl(int fileIndex, char *dst, int ofs, int len) __asm__("CDVD_startRead");
 
 // FAKEMATCH: `else { int whole = len; len = whole; }` where the arm needs nothing; plain form 91.76%. It keeps
 // the branch of the minimum until gcse has shared `ofs + 0x7FF`, and changes nothing.
@@ -920,12 +920,12 @@ int func_003E4648_impl(int fileIndex, char *dst, int ofs, int len) __asm__("func
  * @param len  the bytes wanted
  * @return the bytes that are read
  */
-int func_003E4648_impl(int fileIndex, char *dst, int ofs, int len) {
+int CDVD_startRead_impl(int fileIndex, char *dst, int ofs, int len) {
     struct CdRead_3758 *req;
     struct CdFile_4648 *file;
     int avail;
 
-    file = (struct CdFile_4648 *)(CDVD_state_4648.files + (fileIndex - 1) * (D_00450C5C + 0xC));
+    file = (struct CdFile_4648 *)(CDVD_state_4648.files + (fileIndex - 1) * (CDVD_fileEntryExtra + 0xC));
     avail = file->size - ofs;
     req = &CDVD_state_4648.req;
     if (avail < len) {

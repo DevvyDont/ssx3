@@ -118,7 +118,7 @@ extern struct sPath PATHI_players[4];
 
 extern unsigned char PATHI_initializedFlag;
 
-extern unsigned char D_0044F42D;
+extern unsigned char PATHI_allPaused;
 
 extern unsigned int PATHI_selectedId;
 
@@ -130,7 +130,7 @@ extern int PATHI_debugFlags;                  /* flags */
  *
  * Returns -18 while a selection is active (PATHI_selectedId). Each player (PATHI_players, 0x928 bytes) gets its in-use flag
  * (+0x34), +0x924 and its 24 voice pointers (+0x58) cleared; then PATHI_initializedFlag = 1 (initialised), the debug flags
- * PATHI_debugFlags = 0x100, the selection PATHI_selectedPlayer and the global pause D_0044F42D are reset.
+ * PATHI_debugFlags = 0x100, the selection PATHI_selectedPlayer and the global pause PATHI_allPaused are reset.
  *
  * @return 0, or -18
  */
@@ -147,13 +147,13 @@ int PATH_init(void) {
     PATHI_initializedFlag = 1;
     PATHI_debugFlags = 0x100;
     PATHI_selectedPlayer = 0;
-    D_0044F42D = 0;
+    PATHI_allPaused = 0;
     return 0;
 }
 #endif
 
 //100%
-INCLUDE_ASM("ealib/path/pathinit", func_003D2350);
+INCLUDE_ASM("ealib/path/pathinit", PATH_create);
 #ifdef SKIP_ASM
 /* A path file in memory ("PFDx" version 4): this header, then seven tables, each behind the last and 4-aligned. Offsets
    in the tables are in words from the header. Names ours but where the PATHI_ code around shows them. */
@@ -210,7 +210,7 @@ extern void memset_2350(void *, int, int) __asm__("memset");
  * @param file  the path file, already in memory
  * @return the project id, -1 without a free player or for another format, -18 while a player is selected
  */
-int func_003D2350(struct PathFile_2350 *file) {
+int PATH_create(struct PathFile_2350 *file) {
     int ret;
     int slot;
     int projectId;
@@ -556,20 +556,20 @@ void func_003D3010(void) {
 //100%
 INCLUDE_ASM("ealib/path/pathinit", PATH_setCallbacks);
 #ifdef SKIP_ASM
-extern int D_0044F424_3018[4] __asm__("D_0044F424");
-extern int D_0044F428_3018[4] __asm__("D_0044F428");
+extern int PATHI_nodeCallback_3018[4] __asm__("PATHI_nodeCallback");
+extern int PATHI_releaseCallback_3018[4] __asm__("PATHI_releaseCallback");
 
 /**
- * Installs the path library's two callbacks: the node-change callback (D_0044F424, called by PATHI_followPath with the
- * selected id and the new node) and the event release callback (D_0044F428, called by PATHI_removeEvent for events outside
+ * Installs the path library's two callbacks: the node-change callback (PATHI_nodeCallback, called by PATHI_followPath with the
+ * selected id and the new node) and the event release callback (PATHI_releaseCallback, called by PATHI_removeEvent for events outside
  * the player's buffer).
  *
  * @param nodeCallback  the node-change callback, or 0
  * @param releaseCallback  the event release callback, or 0
  */
 void PATH_setCallbacks(int nodeCallback, int releaseCallback) {
-    D_0044F424_3018[0] = nodeCallback;
-    D_0044F428_3018[0] = releaseCallback;
+    PATHI_nodeCallback_3018[0] = nodeCallback;
+    PATHI_releaseCallback_3018[0] = releaseCallback;
 }
 #endif
 

@@ -108,7 +108,7 @@ INCLUDE_ASM("ealib/path/pathfade", PATH_setLevel);
 struct G_5508 { char pad[0x58]; void *list[24]; };
 struct T_5508 { char pad[0x30]; unsigned int pathId; int pathData; char pad2[0x928 - 0x38]; };
 extern unsigned char PATHI_initializedFlag_5508 __asm__("PATHI_initializedFlag");
-extern signed char D_0044F42E_5508 __asm__("D_0044F42E");
+extern signed char PATHI_masterLevel_5508 __asm__("PATHI_masterLevel");
 extern int PATHI_selectedId_5508 __asm__("PATHI_selectedId");
 extern struct G_5508 *PATHI_selectedPlayer_5508 __asm__("PATHI_selectedPlayer");
 extern struct T_5508 PATHI_players_5508[] __asm__("PATHI_players");
@@ -120,7 +120,7 @@ static inline unsigned int has_5508(unsigned int a, unsigned int b) { return a &
  * Sets a level (0..100) on the voices a path id mask selects, through PATHI_setVoiceLevel.
  *
  * Does nothing unless the path system is up and idle. @p val is clamped to 0..100; a mask of -1 also stores it as the
- * global level D_0044F42E. For each player in use sharing class and group bits with @p mask, every voice whose bit is
+ * global level PATHI_masterLevel. For each player in use sharing class and group bits with @p mask, every voice whose bit is
  * set gets PATHI_setVoiceLevel(voice, val). Clears the selection at the end. The music monitor calls it for 0x11000002.
  *
  * @param mask  the path id mask
@@ -133,7 +133,7 @@ void PATH_setLevel(unsigned int mask, signed char val) {
     if (PATHI_selectPlayer_5508(-1) == 0) return;
     if (val > 100) val = 100;
     if (val < 0) val = 0;
-    if (mask == 0xFFFFFFFF) D_0044F42E_5508 = val;
+    if (mask == 0xFFFFFFFF) PATHI_masterLevel_5508 = val;
     for (i = 0; i < 4; i++) {
         unsigned int playerMask;
         if (PATHI_players_5508[i].pathData == 0) continue;

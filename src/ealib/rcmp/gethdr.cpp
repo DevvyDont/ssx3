@@ -7,7 +7,7 @@
 
 #ifdef SKIP_ASM
 struct layer_data;
-extern layer_data* ld __asm__("D_0050A088") __attribute__((section(".bss")));
+extern layer_data* ld __asm__("mpeg2_ld") __attribute__((section(".bss")));
 #endif
 // padded past the 8-byte gp-relative threshold so the compiler emits
 // absolute lui/lo addressing like the target, instead of assuming small data
@@ -91,27 +91,27 @@ void next_start_code(void)
 //100%
 INCLUDE_ASM("ealib/rcmp/gethdr", sequence_header);
 #ifdef SKIP_ASM
-extern int D_005094F4[];
-extern int D_005094F8[];
-extern int D_0050950C[];
-extern int D_00509510[];
-extern int D_00509514[];
-extern int D_00509518[];
-extern int D_0050951C[];
-extern unsigned char D_0044C298[];
+extern int mpeg2_horizontal_size[];
+extern int mpeg2_vertical_size[];
+extern int mpeg2_aspect_ratio_information[];
+extern int mpeg2_frame_rate_code[];
+extern int mpeg2_bit_rate_value[];
+extern int mpeg2_vbv_buffer_size[];
+extern int mpeg2_constrained_parameters_flag[];
+extern unsigned char mpeg2_default_intra_quantizer_matrix[];
 extern char str_sequence_header[];
 unsigned int marker_bit(void* self);
 
-// mpeg2decode's struct layer_data: ealib/ps2sonycodec.h; the unit declares `ld` (D_0050A088).
+// mpeg2decode's struct layer_data: ealib/ps2sonycodec.h; the unit declares `ld` (mpeg2_ld).
 
 /**
  * Parses an MPEG sequence header and loads its quantiser matrices.
  *
- * Part of the unit's copy of the MSSG mpeg2decode header parser, reading from the bit reader at ld (D_0050A088). Reads
- * horizontal and vertical size (12 bits each, D_005094F4, D_005094F8), aspect ratio and frame-rate codes (4 each),
+ * Part of the unit's copy of the MSSG mpeg2decode header parser, reading from the bit reader at ld (mpeg2_ld). Reads
+ * horizontal and vertical size (12 bits each, mpeg2_horizontal_size, mpeg2_vertical_size), aspect ratio and frame-rate codes (4 each),
  * bit-rate value (18), a marker bit (marker_bit with "sequence_header"), VBV buffer size (10) and the constrained
  * flag. The intra matrix is read in zigzag order (mpeg2_scan) when its load flag is set, else copied from the default
- * D_0044C298; the non-intra matrix is read or set to 16; chroma matrices copy the luma ones. Ends with extension_and_user_data
+ * mpeg2_default_intra_quantizer_matrix; the non-intra matrix is read or set to 16; chroma matrices copy the luma ones. Ends with extension_and_user_data
  * for extensions and user data.
  */
 // MPEG2_sequence_header (mpeg2decode getheader.c sequence_header()).
@@ -121,20 +121,20 @@ extern "C" void sequence_header(void)
     int pos;
 
     pos = ld->Bitcnt;  // mpeg2decode reads it unconditionally; only its VERBOSE trace uses pos
-    D_005094F4[0] = Get_Bits(0xC);
-    D_005094F8[0] = Get_Bits(0xC);
-    D_0050950C[0] = Get_Bits(4);
-    D_00509510[0] = Get_Bits(4);
-    D_00509514[0] = Get_Bits(18);
+    mpeg2_horizontal_size[0] = Get_Bits(0xC);
+    mpeg2_vertical_size[0] = Get_Bits(0xC);
+    mpeg2_aspect_ratio_information[0] = Get_Bits(4);
+    mpeg2_frame_rate_code[0] = Get_Bits(4);
+    mpeg2_bit_rate_value[0] = Get_Bits(18);
     marker_bit(str_sequence_header);
-    D_00509518[0] = Get_Bits(10);
-    D_0050951C[0] = Get_Bits(1);
+    mpeg2_vbv_buffer_size[0] = Get_Bits(10);
+    mpeg2_constrained_parameters_flag[0] = Get_Bits(1);
     if ((ld->load_intra_quantizer_matrix = Get_Bits(1)) != 0) {
         for (i = 0; i < 64; i++)
             ld->intra_quantizer_matrix[mpeg2_scan[i]] = Get_Bits(8);
     } else {
         for (i = 0; i < 64; i++)
-            ld->intra_quantizer_matrix[i] = D_0044C298[i];
+            ld->intra_quantizer_matrix[i] = mpeg2_default_intra_quantizer_matrix[i];
     }
     if ((ld->load_non_intra_quantizer_matrix = Get_Bits(1)) != 0) {
         for (i = 0; i < 64; i++)
@@ -154,14 +154,14 @@ extern "C" void sequence_header(void)
 //100%
 INCLUDE_ASM("ealib/rcmp/gethdr", group_of_pictures_header);
 #ifdef SKIP_ASM
-extern int D_0044C37C[];
-extern int D_00509628[];
-extern int D_0050962C[];
-extern int D_00509630[];
-extern int D_00509634[];
-extern int D_00509638[];
-extern int D_0050963C[];
-extern int D_00509640[];
+extern int True_Framenum_max[];
+extern int mpeg2_drop_flag[];
+extern int mpeg2_hour[];
+extern int mpeg2_minute[];
+extern int mpeg2_sec[];
+extern int mpeg2_frame[];
+extern int mpeg2_closed_gop[];
+extern int mpeg2_broken_link[];
 extern char str_group_of_pictures_header[];
 
 /**
@@ -169,22 +169,22 @@ extern char str_group_of_pictures_header[];
  *
  * On the base layer it first resets the temporal reference base to the last frame number + 1 and flags a GOP
  * reset. Then reads drop_flag, hour, minute, a marker bit, second, frame, closed_gop and broken_link into the
- * decoder's globals (D_00509628-D_00509640), and finishes with the extension and user data (extension_and_user_data).
+ * decoder's globals (mpeg2_drop_flag-mpeg2_broken_link), and finishes with the extension and user data (extension_and_user_data).
  */
 extern "C" void group_of_pictures_header(void)
 {
     if (ld == &mpeg2_base) {
-        Temporal_Reference_Base[0] = D_0044C37C[0] + 1;
+        Temporal_Reference_Base[0] = True_Framenum_max[0] + 1;
         Temporal_Reference_GOP_Reset[0] = 1;
     }
-    D_00509628[0] = Get_Bits(1);
-    D_0050962C[0] = Get_Bits(5);
-    D_00509630[0] = Get_Bits(6);
+    mpeg2_drop_flag[0] = Get_Bits(1);
+    mpeg2_hour[0] = Get_Bits(5);
+    mpeg2_minute[0] = Get_Bits(6);
     marker_bit(str_group_of_pictures_header);
-    D_00509634[0] = Get_Bits(6);
-    D_00509638[0] = Get_Bits(6);
-    D_0050963C[0] = Get_Bits(1);
-    D_00509640[0] = Get_Bits(1);
+    mpeg2_sec[0] = Get_Bits(6);
+    mpeg2_frame[0] = Get_Bits(6);
+    mpeg2_closed_gop[0] = Get_Bits(1);
+    mpeg2_broken_link[0] = Get_Bits(1);
     extension_and_user_data();
 }
 #endif
@@ -192,16 +192,16 @@ extern "C" void group_of_pictures_header(void)
 //100%
 INCLUDE_ASM("ealib/rcmp/gethdr", picture_header);
 #ifdef SKIP_ASM
-extern int D_0050955C[];
-extern int D_00509560[];
-extern int D_00509564[];
-extern int D_00509568[];
-extern int D_0050956C[];
+extern int mpeg2_vbv_delay[];
+extern int mpeg2_full_pel_forward_vector[];
+extern int mpeg2_forward_f_code[];
+extern int mpeg2_full_pel_backward_vector[];
+extern int mpeg2_backward_f_code[];
 
 /**
  * Parses an MPEG picture header.
  *
- * Part of the unit's copy of the MSSG mpeg2decode header parser, reading from the bit reader at ld (D_0050A088). Clears
+ * Part of the unit's copy of the MSSG mpeg2decode header parser, reading from the bit reader at ld (mpeg2_ld). Clears
  * ld +0x430, reads the temporal reference (10 bits, mpeg2_temporal_reference), picture coding type (3, mpeg2_picture_coding_type) and VBV delay
  * (16); for P and B pictures the full-pel forward vector flag and forward code, for B pictures also the backward ones.
  * Then the extra-bit information (extra_bit_information), extensions (extension_and_user_data) and the temporal reference tracking
@@ -212,14 +212,14 @@ extern "C" void picture_header(void)
     ld->pict_scal = 0;
     mpeg2_temporal_reference[0] = Get_Bits(10);
     mpeg2_picture_coding_type[0] = Get_Bits(3);
-    D_0050955C[0] = Get_Bits(0x10);
+    mpeg2_vbv_delay[0] = Get_Bits(0x10);
     if (mpeg2_picture_coding_type[0] == P_TYPE || mpeg2_picture_coding_type[0] == B_TYPE) {
-        D_00509560[0] = Get_Bits(1);
-        D_00509564[0] = Get_Bits(3);
+        mpeg2_full_pel_forward_vector[0] = Get_Bits(1);
+        mpeg2_forward_f_code[0] = Get_Bits(3);
     }
     if (mpeg2_picture_coding_type[0] == B_TYPE) {
-        D_00509568[0] = Get_Bits(1);
-        D_0050956C[0] = Get_Bits(3);
+        mpeg2_full_pel_backward_vector[0] = Get_Bits(1);
+        mpeg2_backward_f_code[0] = Get_Bits(3);
     }
     extra_bit_information();
     extension_and_user_data();
@@ -230,15 +230,15 @@ extern "C" void picture_header(void)
 //100%
 INCLUDE_ASM("ealib/rcmp/gethdr", slice_header);
 #ifdef SKIP_ASM
-extern unsigned char D_0044C2D8[];
-extern int D_005094F8_B1878[] __asm__("D_005094F8");
+extern unsigned char Non_Linear_quantizer_scale[];
+extern int mpeg2_vertical_size_B1878[] __asm__("mpeg2_vertical_size");
 
 /**
  * Parses an MPEG slice header.
  *
- * Part of the unit's copy of the MSSG mpeg2decode header parser, reading from the bit reader at ld (D_0050A088). Reads
+ * Part of the unit's copy of the MSSG mpeg2decode header parser, reading from the bit reader at ld (mpeg2_ld). Reads
  * the slice vertical position extension (3 bits, MPEG-2 pictures taller than 2800 lines only), the priority breakpoint
- * for data-partitioned scalable mode (ld +0x424 == 1), the 5-bit quantiser scale code, mapped through D_0044C2D8 or
+ * for data-partitioned scalable mode (ld +0x424 == 1), the 5-bit quantiser scale code, mapped through Non_Linear_quantizer_scale or
  * doubled per the q-scale type (ld +0x428) into ld +0x438, and the optional intra-slice flag (ld +0x43C) with its
  * picture id and extra bits. Nothing in the code or data calls it: the IPU decodes slices.
  *
@@ -252,7 +252,7 @@ extern "C" int slice_header(void)
 
     if (ld->MPEG2_Flag != 0) {
         verticalExtension = 0;
-        if (D_005094F8_B1878[0] >= 2801) {
+        if (mpeg2_vertical_size_B1878[0] >= 2801) {
             verticalExtension = Get_Bits(3);
         }
     } else {
@@ -265,7 +265,7 @@ extern "C" int slice_header(void)
     {
         layer_data* layer = ld;
         layer->quantizer_scale = layer->MPEG2_Flag != 0
-            ? (layer->q_scale_type != 0 ? (int)D_0044C2D8[quantizerScaleCode] : quantizerScaleCode * 2)
+            ? (layer->q_scale_type != 0 ? (int)Non_Linear_quantizer_scale[quantizerScaleCode] : quantizerScaleCode * 2)
             : quantizerScaleCode;
     }
     if (Get_Bits(1) != 0) {
@@ -290,7 +290,7 @@ extern "C" void sequence_scalable_extension(void);
 /**
  * Parses the MPEG extension and user-data blocks that follow a header.
  *
- * Part of the unit's copy of the MSSG mpeg2decode header parser, reading from the bit reader at ld (D_0050A088). Aligns
+ * Part of the unit's copy of the MSSG mpeg2decode header parser, reading from the bit reader at ld (mpeg2_ld). Aligns
  * to the next start code; while it is 0x1B5 (extension) it consumes it and dispatches on the 4-bit id: 1 sequence, 2
  * sequence display, 3 quant matrix, 4 copyright, 5 sequence scalable, 7 picture display, 8 picture coding, 9 picture
  * spatial scalable, 10 picture temporal scalable; for 0x1B2 (user data) it skips to the next start code. The comment
@@ -327,27 +327,27 @@ extern "C" void extension_and_user_data(void)
 //100%
 INCLUDE_ASM("ealib/rcmp/gethdr", sequence_extension);
 #ifdef SKIP_ASM
-extern int D_005095DC[];
-extern int D_00509520[];
+extern int mpeg2_layer_id[];
+extern int mpeg2_profile_and_level_indication[];
 extern int mpeg2_progressive_sequence[];
-extern int D_00509528[];
-extern int D_0050952C[];
-extern int D_00509530[];
-extern int D_00509534[];
-extern int D_005094EC[];
-extern int D_005094F0[];
-extern float D_00509504[];
-extern float D_0044C388[];
+extern int mpeg2_chroma_format[];
+extern int mpeg2_low_delay[];
+extern int mpeg2_frame_rate_extension_n[];
+extern int mpeg2_frame_rate_extension_d[];
+extern int mpeg2_profile[];
+extern int mpeg2_level[];
+extern float mpeg2_bit_rate[];
+extern float mpeg2_frame_rate_Table[];
 extern char str_sequence_extension[];
 
 
 /**
  * Parses an MPEG-2 sequence extension and computes the frame rate.
  *
- * Part of the unit's copy of the MSSG mpeg2decode header parser, reading from the bit reader at ld (D_0050A088). Sets
+ * Part of the unit's copy of the MSSG mpeg2decode header parser, reading from the bit reader at ld (mpeg2_ld). Sets
  * MPEG2_Flag (ld +0x420) and clears scalable mode, reads profile and level (8 bits), progressive sequence, chroma
  * format, size and bit-rate extensions, a marker bit ("sequence_extension"), VBV extension, low delay and the
- * frame-rate extension n/d. Stores the frame rate frame_rate = D_0044C388[frame rate code] * (n + 1) / (d + 1) as
+ * frame-rate extension n/d. Stores the frame rate frame_rate = mpeg2_frame_rate_Table[frame rate code] * (n + 1) / (d + 1) as
  * floats, splits profile and level (an escape value with low nibble 5 gives profile 133, level 8), and merges the
  * extensions into the size, bit-rate (also kept * 400.0f) and VBV globals.
  */
@@ -357,68 +357,68 @@ extern "C" void sequence_extension(void)
     layer_data* layer = ld;
     layer->MPEG2_Flag = 1;
     layer->scalable_mode = 0;
-    D_005095DC[0] = 0;
-    D_00509520[0] = Get_Bits(8);
+    mpeg2_layer_id[0] = 0;
+    mpeg2_profile_and_level_indication[0] = Get_Bits(8);
     mpeg2_progressive_sequence[0] = Get_Bits(1);
-    D_00509528[0] = Get_Bits(2);
+    mpeg2_chroma_format[0] = Get_Bits(2);
     int hext = Get_Bits(2);
     int vext = Get_Bits(2);
     int brext = Get_Bits(0xC);
     marker_bit(str_sequence_extension);
     int vbvext = Get_Bits(8);
-    D_0050952C[0] = Get_Bits(1);
-    D_00509530[0] = Get_Bits(2);
-    D_00509534[0] = Get_Bits(5);
-    frame_rate.value = D_0044C388[D_00509510[0]] * ((float)(D_00509530[0] + 1) / (float)(D_00509534[0] + 1));
-    if ((D_00509520[0] >> 7) & 1) {
-        if ((D_00509520[0] & 0xF) == 5) {
-            D_005094EC[0] = 133;
-            D_005094F0[0] = 8;
+    mpeg2_low_delay[0] = Get_Bits(1);
+    mpeg2_frame_rate_extension_n[0] = Get_Bits(2);
+    mpeg2_frame_rate_extension_d[0] = Get_Bits(5);
+    frame_rate.value = mpeg2_frame_rate_Table[mpeg2_frame_rate_code[0]] * ((float)(mpeg2_frame_rate_extension_n[0] + 1) / (float)(mpeg2_frame_rate_extension_d[0] + 1));
+    if ((mpeg2_profile_and_level_indication[0] >> 7) & 1) {
+        if ((mpeg2_profile_and_level_indication[0] & 0xF) == 5) {
+            mpeg2_profile[0] = 133;
+            mpeg2_level[0] = 8;
         }
     } else {
-        D_005094EC[0] = D_00509520[0] >> 4;
-        D_005094F0[0] = D_00509520[0] & 0xF;
+        mpeg2_profile[0] = mpeg2_profile_and_level_indication[0] >> 4;
+        mpeg2_level[0] = mpeg2_profile_and_level_indication[0] & 0xF;
     }
-    D_005094F4[0] = (hext << 12) | (D_005094F4[0] & 0xFFF);
-    D_005094F8[0] = (vext << 12) | (D_005094F8[0] & 0xFFF);
-    D_00509514[0] = D_00509514[0] + (brext << 18);
-    D_00509504[0] = D_00509514[0] * 400.0f;
-    D_00509518[0] = D_00509518[0] + (vbvext << 10);
+    mpeg2_horizontal_size[0] = (hext << 12) | (mpeg2_horizontal_size[0] & 0xFFF);
+    mpeg2_vertical_size[0] = (vext << 12) | (mpeg2_vertical_size[0] & 0xFFF);
+    mpeg2_bit_rate_value[0] = mpeg2_bit_rate_value[0] + (brext << 18);
+    mpeg2_bit_rate[0] = mpeg2_bit_rate_value[0] * 400.0f;
+    mpeg2_vbv_buffer_size[0] = mpeg2_vbv_buffer_size[0] + (vbvext << 10);
 }
 #endif
 
 //100%
 INCLUDE_ASM("ealib/rcmp/gethdr", sequence_display_extension);
 #ifdef SKIP_ASM
-extern int D_00509538[];
-extern int D_0050953C[];
-extern int D_00509540[];
-extern int D_00509544[];
-extern int D_00509548[];
-extern int D_0050954C[];
-extern int D_00509550[];
+extern int mpeg2_video_format[];
+extern int mpeg2_color_description[];
+extern int mpeg2_color_primaries[];
+extern int mpeg2_transfer_characteristics[];
+extern int mpeg2_matrix_coefficients[];
+extern int mpeg2_display_horizontal_size[];
+extern int mpeg2_display_vertical_size[];
 extern char str_sequence_display_extension[];
 
 /**
  * Parses an MPEG-2 sequence display extension.
  *
- * Part of the unit's copy of the MSSG mpeg2decode header parser, reading from the bit reader at ld (D_0050A088). Reads
+ * Part of the unit's copy of the MSSG mpeg2decode header parser, reading from the bit reader at ld (mpeg2_ld). Reads
  * the video format (3 bits) and, when the colour description flag is set, colour primaries, transfer characteristics
  * and matrix coefficients (8 each), then the display horizontal size (14), a marker bit ("sequence_display_extension")
  * and the display vertical size (14).
  */
 extern "C" void sequence_display_extension(void)
 {
-    D_00509538[0] = Get_Bits(3);
-    D_0050953C[0] = Get_Bits(1);
-    if (D_0050953C[0] != 0) {
-        D_00509540[0] = Get_Bits(8);
-        D_00509544[0] = Get_Bits(8);
-        D_00509548[0] = Get_Bits(8);
+    mpeg2_video_format[0] = Get_Bits(3);
+    mpeg2_color_description[0] = Get_Bits(1);
+    if (mpeg2_color_description[0] != 0) {
+        mpeg2_color_primaries[0] = Get_Bits(8);
+        mpeg2_transfer_characteristics[0] = Get_Bits(8);
+        mpeg2_matrix_coefficients[0] = Get_Bits(8);
     }
-    D_0050954C[0] = Get_Bits(0xE);
+    mpeg2_display_horizontal_size[0] = Get_Bits(0xE);
     marker_bit(str_sequence_display_extension);
-    D_00509550[0] = Get_Bits(0xE);
+    mpeg2_display_vertical_size[0] = Get_Bits(0xE);
 }
 #endif
 
@@ -428,7 +428,7 @@ INCLUDE_ASM("ealib/rcmp/gethdr", quant_matrix_extension);
 /**
  * Parses an MPEG-2 quant matrix extension.
  *
- * Part of the unit's copy of the MSSG mpeg2decode header parser, reading from the bit reader at ld (D_0050A088). For
+ * Part of the unit's copy of the MSSG mpeg2decode header parser, reading from the bit reader at ld (mpeg2_ld). For
  * each of the four load flags (intra, non-intra, chroma intra, chroma non-intra; ld +0x410..+0x41C) that is set it
  * reads 64 8-bit values in zigzag order (mpeg2_scan); a luma matrix also replaces its chroma matrix.
  */
@@ -496,13 +496,13 @@ extern "C" void quant_matrix_extension(void)
 INCLUDE_ASM("ealib/rcmp/gethdr", sequence_scalable_extension);
 #ifdef SKIP_ASM
 // mpeg2decode global.h: the sequence scalable extension's plain int globals
-extern int layer_id __asm__("D_005095DC");
-extern int lower_layer_prediction_horizontal_size __asm__("D_005095E0");
-extern int lower_layer_prediction_vertical_size __asm__("D_005095E4");
-extern int horizontal_subsampling_factor_m __asm__("D_005095E8");
-extern int horizontal_subsampling_factor_n __asm__("D_005095EC");
-extern int vertical_subsampling_factor_m __asm__("D_005095F0");
-extern int vertical_subsampling_factor_n __asm__("D_005095F4");
+extern int layer_id __asm__("mpeg2_layer_id");
+extern int lower_layer_prediction_horizontal_size __asm__("mpeg2_lower_layer_prediction_horizontal_size");
+extern int lower_layer_prediction_vertical_size __asm__("mpeg2_lower_layer_prediction_vertical_size");
+extern int horizontal_subsampling_factor_m __asm__("mpeg2_horizontal_subsampling_factor_m");
+extern int horizontal_subsampling_factor_n __asm__("mpeg2_horizontal_subsampling_factor_n");
+extern int vertical_subsampling_factor_m __asm__("mpeg2_vertical_subsampling_factor_m");
+extern int vertical_subsampling_factor_n __asm__("mpeg2_vertical_subsampling_factor_n");
 extern char str_sequence_scalable_extension[];
 extern char str_temporal_scalability_not_implemented[];
 // Get_Bits returning int: with the unit's void* (or mpeg2decode's unsigned int) declaration GCC keeps the
@@ -548,26 +548,26 @@ extern "C" void sequence_scalable_extension(void)
 //100%
 INCLUDE_ASM("ealib/rcmp/gethdr", picture_display_extension);
 #ifdef SKIP_ASM
-extern int D_00509598[];
-extern int D_005095C0[];
-extern int D_005095D0[];
+extern int mpeg2_repeat_first_field[];
+extern int mpeg2_frame_center_horizontal_offset[];
+extern int mpeg2_frame_center_vertical_offset[];
 extern char str_picture_display_extension_first_marker_b[];
 extern char str_picture_display_extension_second_marker[];
 
 /**
  * Parses an MPEG-2 picture display extension (frame centre offsets).
  *
- * Part of the unit's copy of the MSSG mpeg2decode header parser, reading from the bit reader at ld (D_0050A088). The
+ * Part of the unit's copy of the MSSG mpeg2decode header parser, reading from the bit reader at ld (mpeg2_ld). The
  * number of offsets is 1 for progressive sequences unless repeat-first-field (3 with top-field-first, else 2); for
  * interlaced, 1 for field pictures or frames without repeat-first-field, else 3 or 2 the same way. Each offset reads 16
- * bits into D_005095C0[i] and D_005095D0[i], each followed by a marker bit.
+ * bits into mpeg2_frame_center_horizontal_offset[i] and mpeg2_frame_center_vertical_offset[i], each followed by a marker bit.
  */
 extern "C" void picture_display_extension(void)
 {
     int n;
     int i;
     if (mpeg2_progressive_sequence[0] != 0) {
-        if (D_00509598[0] == 0) {
+        if (mpeg2_repeat_first_field[0] == 0) {
             n = 1;
         } else {
             n = mpeg2_top_field_first[0] != 0 ? 3 : 2;
@@ -575,12 +575,12 @@ extern "C" void picture_display_extension(void)
     } else if (mpeg2_picture_structure[0] != FRAME_PICTURE) {
         n = 1;
     } else {
-        n = D_00509598[0] != 0 ? 3 : 2;
+        n = mpeg2_repeat_first_field[0] != 0 ? 3 : 2;
     }
     for (i = 0; i < n; i++) {
-        D_005095C0[i] = Get_Bits(0x10);
+        mpeg2_frame_center_horizontal_offset[i] = Get_Bits(0x10);
         marker_bit(str_picture_display_extension_first_marker_b);
-        D_005095D0[i] = Get_Bits(0x10);
+        mpeg2_frame_center_vertical_offset[i] = Get_Bits(0x10);
         marker_bit(str_picture_display_extension_second_marker);
     }
 }
@@ -589,52 +589,52 @@ extern "C" void picture_display_extension(void)
 //100%
 INCLUDE_ASM("ealib/rcmp/gethdr", picture_coding_extension);
 #ifdef SKIP_ASM
-extern int D_00509570[];
-extern int D_00509580[];
-extern int D_0050958C[];
-extern int D_00509590[];
-extern int D_00509594[];
-extern int D_0050959C[];
-extern int D_005095A0[];
-extern int D_005095A4[];
-extern int D_005095A8[];
-extern int D_005095AC[];
-extern int D_005095B0[];
-extern int D_005095B4[];
-extern int D_005095B8[];
+extern int mpeg2_f_code[];
+extern int mpeg2_intra_dc_precision[];
+extern int mpeg2_frame_pred_frame_dct[];
+extern int mpeg2_concealment_motion_vectors[];
+extern int mpeg2_intra_vlc_format[];
+extern int mpeg2_chroma_420_type[];
+extern int mpeg2_progressive_frame[];
+extern int mpeg2_composite_display_flag[];
+extern int mpeg2_v_axis[];
+extern int mpeg2_field_sequence[];
+extern int mpeg2_sub_carrier[];
+extern int mpeg2_burst_amplitude[];
+extern int mpeg2_sub_carrier_phase[];
 
 /**
  * Parses an MPEG-2 picture coding extension.
  *
- * Part of the unit's copy of the MSSG mpeg2decode header parser, reading from the bit reader at ld (D_0050A088). Reads
- * the four f_codes (4 bits each, D_00509570), intra DC precision, picture structure, top field first, frame pred frame
+ * Part of the unit's copy of the MSSG mpeg2decode header parser, reading from the bit reader at ld (mpeg2_ld). Reads
+ * the four f_codes (4 bits each, mpeg2_f_code), intra DC precision, picture structure, top field first, frame pred frame
  * DCT, concealment vectors, q-scale type (ld +0x428), intra VLC format, alternate scan (ld +0x42C), repeat first field,
  * chroma 420 type, progressive frame and the composite display flag with its fields.
  */
 extern "C" void picture_coding_extension(void)
 {
-    D_00509570[0] = Get_Bits(4);
-    D_00509570[1] = Get_Bits(4);
-    D_00509570[2] = Get_Bits(4);
-    D_00509570[3] = Get_Bits(4);
-    D_00509580[0] = Get_Bits(2);
+    mpeg2_f_code[0] = Get_Bits(4);
+    mpeg2_f_code[1] = Get_Bits(4);
+    mpeg2_f_code[2] = Get_Bits(4);
+    mpeg2_f_code[3] = Get_Bits(4);
+    mpeg2_intra_dc_precision[0] = Get_Bits(2);
     mpeg2_picture_structure[0] = Get_Bits(2);
     mpeg2_top_field_first[0] = Get_Bits(1);
-    D_0050958C[0] = Get_Bits(1);
-    D_00509590[0] = Get_Bits(1);
+    mpeg2_frame_pred_frame_dct[0] = Get_Bits(1);
+    mpeg2_concealment_motion_vectors[0] = Get_Bits(1);
     ld->q_scale_type = Get_Bits(1);
-    D_00509594[0] = Get_Bits(1);
+    mpeg2_intra_vlc_format[0] = Get_Bits(1);
     ld->alternate_scan = Get_Bits(1);
-    D_00509598[0] = Get_Bits(1);
-    D_0050959C[0] = Get_Bits(1);
-    D_005095A0[0] = Get_Bits(1);
-    D_005095A4[0] = Get_Bits(1);
-    if (D_005095A4[0] != 0) {
-        D_005095A8[0] = Get_Bits(1);
-        D_005095AC[0] = Get_Bits(3);
-        D_005095B0[0] = Get_Bits(1);
-        D_005095B4[0] = Get_Bits(7);
-        D_005095B8[0] = Get_Bits(8);
+    mpeg2_repeat_first_field[0] = Get_Bits(1);
+    mpeg2_chroma_420_type[0] = Get_Bits(1);
+    mpeg2_progressive_frame[0] = Get_Bits(1);
+    mpeg2_composite_display_flag[0] = Get_Bits(1);
+    if (mpeg2_composite_display_flag[0] != 0) {
+        mpeg2_v_axis[0] = Get_Bits(1);
+        mpeg2_field_sequence[0] = Get_Bits(3);
+        mpeg2_sub_carrier[0] = Get_Bits(1);
+        mpeg2_burst_amplitude[0] = Get_Bits(7);
+        mpeg2_sub_carrier_phase[0] = Get_Bits(8);
     }
 }
 #endif
@@ -642,12 +642,12 @@ extern "C" void picture_coding_extension(void)
 //100%
 INCLUDE_ASM("ealib/rcmp/gethdr", picture_spatial_scalable_extension);
 #ifdef SKIP_ASM
-extern int D_005095F8[];
-extern int D_005095FC[];
-extern int D_00509600[];
-extern int D_00509604[];
-extern int D_00509608[];
-extern int D_0050960C[];
+extern int mpeg2_lower_layer_temporal_reference[];
+extern int mpeg2_lower_layer_horizontal_offset[];
+extern int mpeg2_lower_layer_vertical_offset[];
+extern int mpeg2_spatial_temporal_weight_code_table_index[];
+extern int mpeg2_lower_layer_progressive_frame[];
+extern int mpeg2_lower_layer_deinterlaced_field_select[];
 extern char str_picture_spatial_scalable_extension_first[];
 extern char str_picture_spatial_scalable_extension_secon[];
 
@@ -661,20 +661,20 @@ extern char str_picture_spatial_scalable_extension_secon[];
 extern "C" void picture_spatial_scalable_extension(void)
 {
     ld->pict_scal = 1;
-    D_005095F8[0] = Get_Bits(10);
+    mpeg2_lower_layer_temporal_reference[0] = Get_Bits(10);
     marker_bit(str_picture_spatial_scalable_extension_first);
-    D_005095FC[0] = Get_Bits(0xF);
-    if (D_005095FC[0] >= 0x4000) {
-        D_005095FC[0] -= 0x8000;
+    mpeg2_lower_layer_horizontal_offset[0] = Get_Bits(0xF);
+    if (mpeg2_lower_layer_horizontal_offset[0] >= 0x4000) {
+        mpeg2_lower_layer_horizontal_offset[0] -= 0x8000;
     }
     marker_bit(str_picture_spatial_scalable_extension_secon);
-    D_00509600[0] = Get_Bits(0xF);
-    if (D_00509600[0] >= 0x4000) {
-        D_00509600[0] -= 0x8000;
+    mpeg2_lower_layer_vertical_offset[0] = Get_Bits(0xF);
+    if (mpeg2_lower_layer_vertical_offset[0] >= 0x4000) {
+        mpeg2_lower_layer_vertical_offset[0] -= 0x8000;
     }
-    D_00509604[0] = Get_Bits(2);
-    D_00509608[0] = Get_Bits(1);
-    D_0050960C[0] = Get_Bits(1);
+    mpeg2_spatial_temporal_weight_code_table_index[0] = Get_Bits(2);
+    mpeg2_lower_layer_progressive_frame[0] = Get_Bits(1);
+    mpeg2_lower_layer_deinterlaced_field_select[0] = Get_Bits(1);
 }
 #endif
 
@@ -755,12 +755,12 @@ void user_data(void)
 //100%
 INCLUDE_ASM("ealib/rcmp/gethdr", copyright_extension);
 #ifdef SKIP_ASM
-extern int D_00509610[];
-extern int D_00509614[];
-extern int D_00509618[];
-extern int D_0050961C[];
-extern int D_00509620[];
-extern int D_00509624[];
+extern int mpeg2_copyright_flag[];
+extern int mpeg2_copyright_identifier[];
+extern int mpeg2_original_or_copy[];
+extern int mpeg2_copyright_number_1[];
+extern int mpeg2_copyright_number_2[];
+extern int mpeg2_copyright_number_3[];
 extern char str_copyright_extension_first_marker_bit[];
 extern char str_copyright_extension_second_marker_bit[];
 extern char str_copyright_extension_third_marker_bit[];
@@ -773,33 +773,33 @@ extern char str_copyright_extension_third_marker_bit[];
  */
 extern "C" void copyright_extension(void)
 {
-    D_00509610[0] = Get_Bits(1);
-    D_00509614[0] = Get_Bits(8);
-    D_00509618[0] = Get_Bits(1);
+    mpeg2_copyright_flag[0] = Get_Bits(1);
+    mpeg2_copyright_identifier[0] = Get_Bits(8);
+    mpeg2_original_or_copy[0] = Get_Bits(1);
     Get_Bits(7);
     marker_bit(str_copyright_extension_first_marker_bit);
-    D_0050961C[0] = Get_Bits(20);
+    mpeg2_copyright_number_1[0] = Get_Bits(20);
     marker_bit(str_copyright_extension_second_marker_bit);
-    D_00509620[0] = Get_Bits(22);
+    mpeg2_copyright_number_2[0] = Get_Bits(22);
     marker_bit(str_copyright_extension_third_marker_bit);
-    D_00509624[0] = Get_Bits(22);
+    mpeg2_copyright_number_3[0] = Get_Bits(22);
 }
 #endif
 
 //100%
 INCLUDE_ASM("ealib/rcmp/gethdr", Update_Temporal_Reference_Tacking_Data);
 #ifdef SKIP_ASM
-extern int D_0044C3C8[];
-extern int D_0044C3CC[];
-extern int D_0050A098[];
+extern int mpeg2_temporal_reference_wrap[];
+extern int mpeg2_temporal_reference_old[];
+extern int True_Framenum[];
 
 /**
  * Updates the true frame number from the picture's temporal reference, handling wraps.
  *
- * Only for the base layer (ld == mpeg2_base). For a new non-B picture: a pending wrap (D_0044C3C8) adds 1024 to the
- * base (Temporal_Reference_Base); a temporal reference below the last one (D_0044C3CC) without a GOP reset (Temporal_Reference_GOP_Reset) marks a
- * wrap. Then the true frame number D_0050A098 = base + temporal reference (+1024 while a wrap is pending and the
- * reference has not passed the old one), and D_0044C37C keeps the maximum. Called by picture_header.
+ * Only for the base layer (ld == mpeg2_base). For a new non-B picture: a pending wrap (mpeg2_temporal_reference_wrap) adds 1024 to the
+ * base (Temporal_Reference_Base); a temporal reference below the last one (mpeg2_temporal_reference_old) without a GOP reset (Temporal_Reference_GOP_Reset) marks a
+ * wrap. Then the true frame number True_Framenum = base + temporal reference (+1024 while a wrap is pending and the
+ * reference has not passed the old one), and True_Framenum_max keeps the maximum. Called by picture_header.
  */
 extern "C" void Update_Temporal_Reference_Tacking_Data(void)
 {
@@ -807,21 +807,21 @@ extern "C" void Update_Temporal_Reference_Tacking_Data(void)
         return;
     }
     int last;
-    if (mpeg2_picture_coding_type[0] != B_TYPE && mpeg2_temporal_reference[0] != (last = D_0044C3CC[0])) {
-        if (D_0044C3C8[0] != 0) {
-            D_0044C3C8[0] = 0;
+    if (mpeg2_picture_coding_type[0] != B_TYPE && mpeg2_temporal_reference[0] != (last = mpeg2_temporal_reference_old[0])) {
+        if (mpeg2_temporal_reference_wrap[0] != 0) {
+            mpeg2_temporal_reference_wrap[0] = 0;
             Temporal_Reference_Base[0] += 0x400;
         }
         if (mpeg2_temporal_reference[0] < last && Temporal_Reference_GOP_Reset[0] == 0) {
-            D_0044C3C8[0] = 1;
+            mpeg2_temporal_reference_wrap[0] = 1;
         }
         Temporal_Reference_GOP_Reset[0] = 0;
-        D_0044C3CC[0] = mpeg2_temporal_reference[0];
+        mpeg2_temporal_reference_old[0] = mpeg2_temporal_reference[0];
     }
-    D_0050A098[0] = Temporal_Reference_Base[0] + mpeg2_temporal_reference[0];
-    if (D_0044C3C8[0] != 0 && D_0044C3CC[0] >= mpeg2_temporal_reference[0]) {
-        D_0050A098[0] += 0x400;
+    True_Framenum[0] = Temporal_Reference_Base[0] + mpeg2_temporal_reference[0];
+    if (mpeg2_temporal_reference_wrap[0] != 0 && mpeg2_temporal_reference_old[0] >= mpeg2_temporal_reference[0]) {
+        True_Framenum[0] += 0x400;
     }
-    D_0044C37C[0] = (D_0044C37C[0] < D_0050A098[0]) ? D_0050A098[0] : D_0044C37C[0];
+    True_Framenum_max[0] = (True_Framenum_max[0] < True_Framenum[0]) ? True_Framenum[0] : True_Framenum_max[0];
 }
 #endif

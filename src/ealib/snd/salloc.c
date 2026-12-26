@@ -325,7 +325,7 @@ void SNDI_updateFxSend(int busIndex, int i) {
 #endif
 
 //100%
-INCLUDE_ASM("ealib/snd/salloc", func_003BA7B0);
+INCLUDE_ASM("ealib/snd/salloc", iSNDcalcvol);
 #ifdef SKIP_ASM
 /**
  * Recomputes a sound channel's final volume (EA's iSNDcalcvol).
@@ -336,7 +336,7 @@ INCLUDE_ASM("ealib/snd/salloc", func_003BA7B0);
  *
  * @param chanIndex  the channel index
  */
-void func_003BA7B0(int chanIndex) {
+void iSNDcalcvol(int chanIndex) {
     struct CHANPUB *channel = &sndgs.chan[chanIndex];
 
     channel->finalvol = (float)(channel->builtinvol * (short)(channel->programmedVol >> 16)

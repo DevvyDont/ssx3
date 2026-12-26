@@ -154,7 +154,7 @@ extern void SFILTER_lpfRC();
 /**
  * Sets up a one-pole low-pass node: process function SFILTER_lpfRC, no links, no release, state cleared.
  *
- * Used by SNDMIXI_buildFxGraph for effect node type 1 and by func_003C8D00.
+ * Used by SNDMIXI_buildFxGraph for effect node type 1 and by MIX_setlowpass.
  *
  * @param node  the node
  * @return 0

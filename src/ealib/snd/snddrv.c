@@ -523,13 +523,13 @@ void SNDPLATFORM_getvoicerange(int renderMode, int *minVoice, int *maxVoice) {
 //100%
 INCLUDE_ASM("ealib/snd/snddrv", SNDPLATFORM_outputcaps);
 #ifdef SKIP_ASM
-extern char* D_0044DD3C_0C90[] __asm__("D_0044DD3C");
+extern char* SNDDRV_defaultModulePath_0C90[] __asm__("SNDDRV_defaultModulePath");
 /**
  * Fills the platform part of the default sound options in sndgs and returns 0.
  *
  * Rates 24000 (+0x00) and 48000 (+0x02, +0x2A, +0x2C), voice limits (+0x04..+0x08: 1, 5, 32, 16, 48), 6 at +0x13, voice
  * counts +0x2F (8) and +0x30 (48), output channels +0x47 (2), option bits +0x49 (1), 3 output ports at +0x4C, the
- * module directory +0x6C from D_0044DD3C, and the default speaker angle tables (+0x84..+0xB0: 0x4000 / 0xC000 for two
+ * module directory +0x6C from SNDDRV_defaultModulePath, and the default speaker angle tables (+0x84..+0xB0: 0x4000 / 0xC000 for two
  * speakers, then 3, 4 and 5 speaker layouts). SNDSYS_getopts calls it on first use and keeps its result.
  *
  * @return 0
@@ -566,7 +566,7 @@ int SNDPLATFORM_outputcaps(void) {
     sndgs.sso.set.routemaincpufxtoiopcpu = 0;
     sndgs.sso.set.resamplequality = 25;
     sndgs.sso.set.loadiopmodules = 1;
-    sndgs.sso.set.iopmodulepath = D_0044DD3C_0C90[0];
+    sndgs.sso.set.iopmodulepath = SNDDRV_defaultModulePath_0C90[0];
     sndgs.sso.set.iopcpuresamplequality = 25;
     sndgs.sso.set.virtualspkrcfg3d[0][0] = 0;
     sndgs.sso.set.virtualspkrcfg3d[1][0] = 0x4000;
@@ -605,7 +605,7 @@ extern void f8148_0E28(int) __asm__("MIX_setresamplequality");
  * (shrinking +0x48). Before the system is started (+0x174) it stores everything and sets the channel count +0x17E to
  * the sum of the voice counts. Once started, a change of the option bits is refused (returns 0 with the saved options
  * put back) and only +0x20, +0x21 (also to +0x13 of the voice block D_0050B9B0) and the output channels are applied,
- * the latter re-panning (func_003C38E0) every live master channel (+0x69 == 1, +0x28 < 0). Called by SNDSYS_setopts.
+ * the latter re-panning (SNDPLATFORM_setpan) every live master channel (+0x69 == 1, +0x28 < 0). Called by SNDSYS_setopts.
  *
  * @return 0
  */
@@ -684,7 +684,7 @@ int SNDPLATFORM_outputset(void) {
             sndgs.sso.set.outputchannels = requested.outputchannels;
             for (i = 0; i < sndgs.voicestotal; i++) {
                 if (sndgs.chan[i].status == 1 && sndgs.chan[i].masterchan < 0) {
-                    func_003C38E0(i);
+                    SNDPLATFORM_setpan(i);
                 }
             }
         }
@@ -849,14 +849,14 @@ struct G_1638 {
     unsigned char b49;
 };
 extern struct H_1638 SNDDRV_state_1638 __asm__("SNDDRV_state");
-extern char D_00512B80_1638[] __asm__("D_00512B80");
+extern char SNDDRV_commandBuffer_1638[] __asm__("SNDDRV_commandBuffer");
 extern void *memset_1638(void *, int, int) __asm__("memset");
 extern void f_BC00_1638(char *) __asm__("MIX_setFxSendOutput");
 
 /**
  * Lays out the shared EE-to-IOP command buffer the sound thread sends each tick.
  *
- * Uses D_00512B80 through its uncached mirror (+0x1AB4 of SNDDRV_state), clears 11264 bytes and appends tagged blocks
+ * Uses SNDDRV_commandBuffer through its uncached mirror (+0x1AB4 of SNDDRV_state), clears 11264 bytes and appends tagged blocks
  * (offset +0x1AB2): tag 0 with a 0xC-byte header (+0xCB4), tag 3 with the 672-byte voice block (+0xCB0, padded to 16),
  * tag 2 when +0x42 of sndgs is set (initialised by MIX_setFxSendOutput, rate * 4 bytes), tag 1 with one PCM buffer of
  * (rate * 512 / 48000) samples per output channel (+0x47 + +0x48; a second buffer for mono) in +0x1ABC, tag 4 with a
@@ -871,7 +871,7 @@ void SNDDRV_buildIopCommandBuffer(void) {
     int n;
     int i;
 
-    SNDDRV_state_1638.buf = (char *)((int)D_00512B80_1638 | 0x20000000);
+    SNDDRV_state_1638.buf = (char *)((int)SNDDRV_commandBuffer_1638 | 0x20000000);
     memset_1638(SNDDRV_state_1638.buf, 0, 11264);
     len = rate = (sndgs.sso.set.outputrate << 9) / 48000;
     SNDDRV_state_1638.pos = 0;
@@ -925,7 +925,7 @@ void SNDDRV_buildIopCommandBuffer(void) {
     *(int *)(SNDDRV_state_1638.buf + SNDDRV_state_1638.pos) = 6;
     SNDDRV_state_1638.pos += 0x10;
     *(int *)(SNDDRV_state_1638.cb4 + 4) = SNDDRV_state_1638.pos;
-    SNDDRV_state_1638.x1B00 = D_00512B80_1638;
+    SNDDRV_state_1638.x1B00 = SNDDRV_commandBuffer_1638;
     SNDDRV_state_1638.x1B0C = 0;
     SNDDRV_state_1638.x1B08 = SNDDRV_state_1638.pos;
 }
@@ -1081,7 +1081,7 @@ extern struct sAD00_19A8 SNDDRV_state_19A8 __asm__("SNDDRV_state");
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void (*gMutexLockFn_19A8)(void) __asm__("gMutexLockFn");
 
-extern void *D_0050C848_19A8 __asm__("D_0050C848");
+extern void *SNDDRV_dtsEncodeFrame_19A8 __asm__("SNDDRV_dtsEncodeFrame");
 
 // (prototype from their definition at line 8102)
 
@@ -1102,7 +1102,7 @@ extern void *D_0050C848_19A8 __asm__("D_0050C848");
 // (prototype from their definition at line 8288)
 
 extern void (*gMutexUnlockFn)(void);
-extern char D_0050C910[];
+extern char SNDDRV_vu0Save[];
 extern char D_0050C800[];
 
 /**
@@ -1112,7 +1112,7 @@ extern char D_0050C800[];
  * +0x328 of sndgs, SNDSYSI_timerservice(94), +0x1C0 bumped when there is no VBlank handler, SNDSYSI_variabletimerservice (notify
  * callbacks), copies the IOP's 576-byte reply (+0x800) to +0xA40, frees ended voices (SNDDRV_getEndedVoices), saves VU0
  * (SNDDRV_saveVu0) and the scratchpad (SNDDRV_saveScratchpad, when +0x1AAE), mixes into the PCM buffers (MIX_audio), runs
- * the DTS encoder hook D_0050C848 when option bit 2 (+0x49) is set or else copies channel 0 to channel 1 for mono
+ * the DTS encoder hook SNDDRV_dtsEncodeFrame when option bit 2 (+0x49) is set or else copies channel 0 to channel 1 for mono
  * output, restores the scratchpad and VU0, runs SNDPKTPLAYI_flushcallbackdata, stamps the tick +0x330 into the buffer headers, flushes
  * the cache, starts the SIF DMA of D_0050C800 with interrupts off, then the post-tick hook +0x32C and the unlock hook
  * gMutexUnlockFn. Created by SNDPLATFORM_init; never returns.
@@ -1130,16 +1130,16 @@ void SNDDRV_thread(void) {
         SNDSYSI_variabletimerservice();
         Util_MemCpy(SNDDRV_state_19A8.f000 + 0x800, (char *)&SNDDRV_state_19A8 + 0xA40, 576);
         SNDDRV_getEndedVoices();
-        SNDDRV_saveVu0(D_0050C910);
+        SNDDRV_saveVu0(SNDDRV_vu0Save);
         if (SNDDRV_state_19A8.f1AAE != 0) SNDDRV_saveScratchpad();
         MIX_audio((int *)SNDDRV_state_19A8.f1ABC, SNDDRV_state_19A8.f1AB0);
         if (sndgs.sso.set.outputspdifmode & 2) {
-            ((void (*)(void *, void *, int))D_0050C848_19A8)(SNDDRV_state_19A8.f1ADC, SNDDRV_state_19A8.f1AF4, SNDDRV_state_19A8.f1AFC);
+            ((void (*)(void *, void *, int))SNDDRV_dtsEncodeFrame_19A8)(SNDDRV_state_19A8.f1ADC, SNDDRV_state_19A8.f1AF4, SNDDRV_state_19A8.f1AFC);
         } else if (sndgs.sso.set.outputchannels == 1) {
             Util_MemCpy(SNDDRV_state_19A8.f1ABC[1], SNDDRV_state_19A8.f1ABC[0], SNDDRV_state_19A8.f1AB0 << 1);
         }
         if (SNDDRV_state_19A8.f1AAE != 0) SNDDRV_restoreScratchpad();
-        SNDDRV_restoreVu0(D_0050C910);
+        SNDDRV_restoreVu0(SNDDRV_vu0Save);
         SNDPKTPLAYI_flushcallbackdata();
         *SNDDRV_state_19A8.fCB4 = sndgs.servertick;
         *(int *)SNDDRV_state_19A8.fCB8 = sndgs.servertick;
@@ -1260,18 +1260,18 @@ typedef struct {
 } L_1B80;
 
 extern S_1B80 SNDDRV_state_1B80 __asm__("SNDDRV_state");
-extern R_1B80 D_0050ACB0_1B80 __asm__("D_0050ACB0");
-extern T_1B80 D_0050AC80_1B80 __asm__("D_0050AC80");
-extern K_1B80 D_0050ACC8_1B80 __asm__("D_0050ACC8");
+extern R_1B80 SNDDRV_threadSemaParam_1B80 __asm__("SNDDRV_threadSemaParam");
+extern T_1B80 SNDDRV_threadParam_1B80 __asm__("SNDDRV_threadParam");
+extern K_1B80 SNDDRV_iopInit_1B80 __asm__("SNDDRV_iopInit");
 extern B_1B80 D_0050B740_1B80 __asm__("D_0050B740");
-extern int (*D_0050C840_1B80)(int, int, int *, int *) __asm__("D_0050C840");
-extern int (*D_0050C844_1B80)(int, int, int) __asm__("D_0050C844");
-extern int D_0044DD40_1B80 __asm__("D_0044DD40");
-extern int D_00512B20_1B80 __asm__("D_00512B20");
-extern unsigned int D_00515D24_1B80 __asm__("D_00515D24");
-extern char D_0050CB20_1B80[] __asm__("D_0050CB20");
-extern char D_0050C880_1B80[] __asm__("D_0050C880");
-extern char D_0050C900_1B80[] __asm__("D_0050C900");
+extern int (*SNDDRV_dtsGetBufferSizes_1B80)(int, int, int *, int *) __asm__("SNDDRV_dtsGetBufferSizes");
+extern int (*SNDDRV_dtsInit_1B80)(int, int, int) __asm__("SNDDRV_dtsInit");
+extern int SNDDRV_iopStarted_1B80 __asm__("SNDDRV_iopStarted");
+extern int SNDDRV_threadId_1B80 __asm__("SNDDRV_threadId");
+extern unsigned int sndmixfastramleft_1B80 __asm__("sndmixfastramleft");
+extern char SNDDRV_threadStack_1B80[] __asm__("SNDDRV_threadStack");
+extern char SNDDRV_cmdHandlers_1B80[] __asm__("SNDDRV_cmdHandlers");
+extern char SNDDRV_cmdHandlerData_1B80[] __asm__("SNDDRV_cmdHandlerData");
 
 extern void SNDSYS_entercritical_1B80(void) __asm__("SNDSYS_entercritical");
 extern void SNDSYS_leavecritical_1B80(void) __asm__("SNDSYS_leavecritical");
@@ -1300,13 +1300,13 @@ extern C_1B80 sndgs_1B80 __asm__("sndgs");
  *
  * Allocates the sound-RAM segment table (+0x1AA0), picks the frame length (+0x1AB0: 0x100/0x180/0x200 samples at
  * 24/36/48 kHz), lays out the command buffer (SNDDRV_buildIopCommandBuffer). With option bit 2 (+0x49, DTS) it sizes and sets up the
- * encoder through the hooks D_0050C840 / D_0050C844 (mode 2 for 5 output channels, else 1; quality +0x4A), using the
+ * encoder through the hooks SNDDRV_dtsGetBufferSizes / SNDDRV_dtsInit (mode 2 for 5 output channels, else 1; quality +0x4A), using the
  * caller's buffer +0x64 as work area when it is big enough, and allocates the per-channel input buffers. Creates the
  * thread semaphore, loads the IOP modules from the directory +0x6C (with fallbacks D_00495840 / D_00495880) unless done
- * before (D_0044DD40), allocates IOP memory, starts the sound thread SNDDRV_thread (priority 6, 0x6000 stack), sets up
+ * before (SNDDRV_iopStarted), allocates IOP memory, starts the sound thread SNDDRV_thread (priority 6, 0x6000 stack), sets up
  * the mixer (MIX_create) for a software output port, registers the SIF command handler SNDDRV_handleSifCommand, binds RPC
  * 0x534E44 ("SND"), installs the VBlank handler SNDDRV_vblankHandler (16.68 ms or 20 ms per tick) or uses 10.67 ms, sends the
- * init command (SNDDRV_callIopRpc, function 0) and marks itself started (+0x1AAD, D_0044DD40). Called by SNDSYSI_init.
+ * init command (SNDDRV_callIopRpc, function 0) and marks itself started (+0x1AAD, SNDDRV_iopStarted). Called by SNDSYSI_init.
  *
  * @return 0, or -1 when an IOP module fails to load or the RPC bind fails
  */
@@ -1337,9 +1337,9 @@ int SNDPLATFORM_init(void) {
     SNDDRV_state_1B80.fCB0->f8 = 0xFFFFFFFFFFFFUL;
     if (sndgs_1B80.f49 & 2) {
         if (sndgs_1B80.f47 == 5) {
-            D_0050C840_1B80(2, sndgs_1B80.f4A, &size0, &size1);
+            SNDDRV_dtsGetBufferSizes_1B80(2, sndgs_1B80.f4A, &size0, &size1);
         } else {
-            D_0050C840_1B80(1, sndgs_1B80.f4A, &size0, &size1);
+            SNDDRV_dtsGetBufferSizes_1B80(1, sndgs_1B80.f4A, &size0, &size1);
         }
         if (sndgs_1B80.f64 != 0 && size1 < (int)sndgs_1B80.f68) {
             encoderState = SNDMEMI_alloc_1B80(size0);
@@ -1351,9 +1351,9 @@ int SNDPLATFORM_init(void) {
             SNDDRV_state_1B80.f1AFC = SNDDRV_state_1B80.f1AF8 + size0;
         }
         if (sndgs_1B80.f47 == 5) {
-            D_0050C844_1B80(2, sndgs_1B80.f4A, SNDDRV_state_1B80.f1AF8);
+            SNDDRV_dtsInit_1B80(2, sndgs_1B80.f4A, SNDDRV_state_1B80.f1AF8);
         } else {
-            D_0050C844_1B80(1, sndgs_1B80.f4A, SNDDRV_state_1B80.f1AF8);
+            SNDDRV_dtsInit_1B80(1, sndgs_1B80.f4A, SNDDRV_state_1B80.f1AF8);
         }
         size = ((sndgs_1B80.f47 + sndgs_1B80.f48) << 10) + 0x40;
         SNDDRV_state_1B80.f1AD4 = SNDMEMI_alloc_1B80(size);
@@ -1379,14 +1379,14 @@ int SNDPLATFORM_init(void) {
     SNDDRV_state_1B80.f1A9A = 321;
     SNDDRV_state_1B80.f1A9C = 0x8000;
     SNDSYS_leavecritical_1B80();
-    D_0050ACB0_1B80.f4 = 1;
-    D_0050ACB0_1B80.f8 = 0;
-    SNDDRV_state_1B80.f1AA4 = CreateSema_1B80(&D_0050ACB0_1B80);
-    if (D_0044DD40_1B80 == 0) {
+    SNDDRV_threadSemaParam_1B80.f4 = 1;
+    SNDDRV_threadSemaParam_1B80.f8 = 0;
+    SNDDRV_state_1B80.f1AA4 = CreateSema_1B80(&SNDDRV_threadSemaParam_1B80);
+    if (SNDDRV_iopStarted_1B80 == 0) {
         func_00426408(0);
         sceSifInitIopHeap_1B80();
     }
-    if (sndgs_1B80.f3F != 0 && D_0044DD40_1B80 == 0) {
+    if (sndgs_1B80.f3F != 0 && SNDDRV_iopStarted_1B80 == 0) {
         path[0] = 0;
         SNDDRV_appendString(path, sndgs_1B80.f6C);
         SNDDRV_appendString(path, "libsd.irx");
@@ -1405,14 +1405,14 @@ int SNDPLATFORM_init(void) {
         SNDDRV_state_1B80.v[i].h = sceSifAllocIopHeap(0x1000);
         SNDDRV_state_1B80.v[i].f8 = 0;
     }
-    D_0050AC80_1B80.f4 = SNDDRV_thread_1B80;
-    D_0050AC80_1B80.f8 = D_0050CB20_1B80;
-    D_0050AC80_1B80.fC = 0x6000;
-    D_0050AC80_1B80.f14 = 6;
-    D_0050AC80_1B80.f10 = "CPAT";
-    D_0050AC80_1B80.f20 = 0;
-    D_00512B20_1B80 = CreateThread_1B80(&D_0050AC80_1B80);
-    StartThread(D_00512B20_1B80, 0);
+    SNDDRV_threadParam_1B80.f4 = SNDDRV_thread_1B80;
+    SNDDRV_threadParam_1B80.f8 = SNDDRV_threadStack_1B80;
+    SNDDRV_threadParam_1B80.fC = 0x6000;
+    SNDDRV_threadParam_1B80.f14 = 6;
+    SNDDRV_threadParam_1B80.f10 = "CPAT";
+    SNDDRV_threadParam_1B80.f20 = 0;
+    SNDDRV_threadId_1B80 = CreateThread_1B80(&SNDDRV_threadParam_1B80);
+    StartThread(SNDDRV_threadId_1B80, 0);
     ChangeThreadPriority_1B80(GetThreadId(), 100);
     SNDDRV_applyFxBus(8);
     SNDDRV_applyFxBus(4);
@@ -1427,15 +1427,15 @@ int SNDPLATFORM_init(void) {
             break;
         }
     }
-    if (sndgs_1B80.f64 != 0 && sndgs_1B80.f68 - D_00515D24_1B80 > SNDDRV_state_1B80.f1AAE) {
-        SNDDRV_state_1B80.f1AAE = sndgs_1B80.f68 - D_00515D24_1B80;
+    if (sndgs_1B80.f64 != 0 && sndgs_1B80.f68 - sndmixfastramleft_1B80 > SNDDRV_state_1B80.f1AAE) {
+        SNDDRV_state_1B80.f1AAE = sndgs_1B80.f68 - sndmixfastramleft_1B80;
     }
     if (SNDDRV_state_1B80.f1AAE != 0) {
         SNDSYS_entercritical_1B80();
         SNDDRV_state_1B80.f1B38 = SNDMEMI_alloc_1B80(SNDDRV_state_1B80.f1AAE + 0x10);
         SNDSYS_leavecritical_1B80();
     }
-    if (D_0044DD40_1B80 == 0) {
+    if (SNDDRV_iopStarted_1B80 == 0) {
 #if EE_INLINE_ASM
         do {
             __asm__ volatile("di\n\tsync.p\n\tmfc0 %0, $12" : "=r"(stat));
@@ -1443,8 +1443,8 @@ int SNDPLATFORM_init(void) {
 #else
         PlatDisableInterrupts();
 #endif /* EE_INLINE_ASM */
-        sceSifSetCmdBuffer(D_0050C880_1B80, 0x10);
-        sceSifAddCmdHandler(1, SNDDRV_handleSifCommand_1B80, D_0050C900_1B80);
+        sceSifSetCmdBuffer(SNDDRV_cmdHandlers_1B80, 0x10);
+        sceSifAddCmdHandler(1, SNDDRV_handleSifCommand_1B80, SNDDRV_cmdHandlerData_1B80);
 #if EE_INLINE_ASM
         __asm__ volatile("ei");
 #else
@@ -1465,21 +1465,21 @@ int SNDPLATFORM_init(void) {
         sndgs_1B80.f1C4 = 10.666667f;
         SNDDRV_state_1B80.f1AA8 = -1;
     }
-    D_0050ACC8_1B80.f0 = 0x80303;
-    D_0050ACC8_1B80.f4 = &D_0050B740_1B80;
-    D_0050ACC8_1B80.f8 = D_0050B740_1B80.f1098;
-    D_0050ACC8_1B80.f10 = sndgs_1B80.f47;
-    D_0050ACC8_1B80.f11 = sndgs_1B80.f48;
-    D_0050ACC8_1B80.f12 = sndgs_1B80.f2F;
-    D_0050ACC8_1B80.fC = sndgs_1B80.f2A;
-    D_0050ACC8_1B80.fE = sndgs_1B80.f2C;
+    SNDDRV_iopInit_1B80.f0 = 0x80303;
+    SNDDRV_iopInit_1B80.f4 = &D_0050B740_1B80;
+    SNDDRV_iopInit_1B80.f8 = D_0050B740_1B80.f1098;
+    SNDDRV_iopInit_1B80.f10 = sndgs_1B80.f47;
+    SNDDRV_iopInit_1B80.f11 = sndgs_1B80.f48;
+    SNDDRV_iopInit_1B80.f12 = sndgs_1B80.f2F;
+    SNDDRV_iopInit_1B80.fC = sndgs_1B80.f2A;
+    SNDDRV_iopInit_1B80.fE = sndgs_1B80.f2C;
     if (sndgs_1B80.f47 >= 4) {
-        D_0050ACC8_1B80.f13 = sndgs_1B80.f43;
+        SNDDRV_iopInit_1B80.f13 = sndgs_1B80.f43;
     } else {
-        D_0050ACC8_1B80.f13 = 0;
+        SNDDRV_iopInit_1B80.f13 = 0;
     }
-    SNDDRV_callIopRpc_1B80(0, &D_0050ACC8_1B80, 20);
-    SNDDRV_state_1B80.f1AAD = D_0044DD40_1B80 = 1;
+    SNDDRV_callIopRpc_1B80(0, &SNDDRV_iopInit_1B80, 20);
+    SNDDRV_state_1B80.f1AAD = SNDDRV_iopStarted_1B80 = 1;
     SNDI_setDefaultSpeakerLayouts();
     return 0;
 }
@@ -1507,7 +1507,7 @@ typedef struct {
     int f1B38;
 } H_2268;
 extern H_2268 SNDDRV_state_2268 __asm__("SNDDRV_state");
-extern int D_00512B20_2268[] __asm__("D_00512B20");
+extern int SNDDRV_threadId_2268[] __asm__("SNDDRV_threadId");
 extern void SNDSYS_leavecritical_2268(void) __asm__("SNDSYS_leavecritical");
 extern void SNDSYS_entercritical_2268(void) __asm__("SNDSYS_entercritical");
 extern void SNDMEMI_free_2268(int) __asm__("SNDMEMI_free");
@@ -1548,12 +1548,12 @@ int SNDPLATFORM_restore(void) {
         }
     }
     SNDDRV_callIopRpc_2268(1, 0, 0);
-    ReferThreadStatus(D_00512B20_2268[0], st);
+    ReferThreadStatus(SNDDRV_threadId_2268[0], st);
     if (st[0] == 0x10) {
-        DeleteThread(D_00512B20_2268[0]);
+        DeleteThread(SNDDRV_threadId_2268[0]);
     } else {
-        TerminateThread(D_00512B20_2268[0]);
-        DeleteThread(D_00512B20_2268[0]);
+        TerminateThread(SNDDRV_threadId_2268[0]);
+        DeleteThread(SNDDRV_threadId_2268[0]);
     }
     DeleteSema(SNDDRV_state_2268.f1AA4);
     for (i = 0; i < 1; i++) {
@@ -1788,7 +1788,7 @@ extern struct Spk_2A50 D_0050BB98_2A50[] __asm__("D_0050BB98");
  * its +0x18 twin carry two speaker pairs (gains 3,0 and 2,1 for four outputs, 4,1 and 3,2 otherwise). Kind 0x100 writes
  * volume * dry level (+0x5F / 127) * gain[j] * 127 for every output j (+0x47 + +0x48) to the +0x1A0 table; mixer voices
  * get the same factor per output through SNDMIX_setdrygain. Called by SNDSYSI_100hzserver, SNDmastervol, SNDvol,
- * SNDDRV_applyDryLevel and func_003C38E0.
+ * SNDDRV_applyDryLevel and SNDPLATFORM_setpan.
  *
  * @param id  the channel index
  */
@@ -1932,7 +1932,7 @@ INCLUDE_ASM("ealib/snd/snddrv", SNDPLATFORM_lowpass);
  * Sets the low-pass cutoff of a channel's software-mixer voices.
  *
  * Only render kind 4 (mixer) channels: the cutoff is divided by half the mixer rate (sndgs.sso.set.outputrate) and
- * passed with each voice's mixer index to func_003C8D00. Called by SND_setLowPass, SNDPLATFORM_playtimbre and
+ * passed with each voice's mixer index to MIX_setlowpass. Called by SND_setLowPass, SNDPLATFORM_playtimbre and
  * SNDPLATFORM_packetplay.
  *
  * @param idx  the channel index
@@ -1950,7 +1950,7 @@ void SNDPLATFORM_lowpass(int idx, int cutoff) {
         if (i < channel->numchan) {
             voiceList = (short *)(&channel->voices[0]);
             do {
-                func_003C8D00(*voiceList++ - (sndgs.sso.set.voicesspu + sndgs.sso.set.voicesiopcpu), normCutoff);
+                MIX_setlowpass(*voiceList++ - (sndgs.sso.set.voicesspu + sndgs.sso.set.voicesiopcpu), normCutoff);
             } while (++i < channel->numchan);
         }
     }
@@ -2090,21 +2090,21 @@ struct sAD00 {
 
 extern struct sAD00 SNDDRV_state;
 
-extern int D_0050ACE0_3300[] __asm__("D_0050ACE0");
+extern int SNDDRV_mutexSemaParam_3300[] __asm__("SNDDRV_mutexSemaParam");
 extern int CreateSema_3300(int *) __asm__("CreateSema");
 
 /**
- * Creates the sound driver's recursive lock: a semaphore (D_0050ACE0 parameters) in +0x1B10 of SNDDRV_state.
+ * Creates the sound driver's recursive lock: a semaphore (SNDDRV_mutexSemaParam parameters) in +0x1B10 of SNDDRV_state.
  *
  * The owner (+0x1B14) starts at -1 and the depth (+0x1B18) at 0. Called by SNDSYSI_init at start-up; SNDI_mutexfree
  * deletes it.
  */
 void SNDI_mutexalloc(void) {
-    D_0050ACE0_3300[1] = 20;
+    SNDDRV_mutexSemaParam_3300[1] = 20;
     SNDDRV_state.f1B14 = -1;
-    D_0050ACE0_3300[2] = 1;
+    SNDDRV_mutexSemaParam_3300[2] = 1;
     SNDDRV_state.f1B18 = 0;
-    SNDDRV_state.f1B10 = CreateSema_3300(D_0050ACE0_3300);
+    SNDDRV_state.f1B10 = CreateSema_3300(SNDDRV_mutexSemaParam_3300);
 }
 #endif
 
@@ -2394,7 +2394,7 @@ extern struct S2_3728 SNDDRV_panGainTable_3728[] __asm__("SNDDRV_panGainTable");
 /**
  * Looks up a pair of pan gains for an azimuth from the 256-entry table SNDDRV_panGainTable.
  *
- * Bits 8-15 of the azimuth pick the entry; both of its shorts are divided by 32767. Used by func_003C38E0.
+ * Bits 8-15 of the azimuth pick the entry; both of its shorts are divided by 32767. Used by SNDPLATFORM_setpan.
  *
  * @param azimuth  the azimuth (0x10000 = full circle)
  * @param out  receives the two gains
@@ -2415,7 +2415,7 @@ INCLUDE_ASM("ealib/snd/snddrv", SNDDRV_mirrorGains);
  *
  * Classifies the direction (@p dx, @p dy) into one of four regions by its signs and which component is larger, and the
  * gains into another by @p ang (front or rear half) and which gain is larger; negates @p x for a negative @p dx and @p
- * y for a negative @p dy, then one more axis when the two regions disagree. Used by func_003C38E0.
+ * y for a negative @p dy, then one more axis when the two regions disagree. Used by SNDPLATFORM_setpan.
  *
  * @param ang  the azimuth
  * @param x  the first gain, adjusted in place
@@ -2454,7 +2454,7 @@ void SNDDRV_mirrorGains(int ang, float *x, float *y, int dx, int dy) {
 }
 #endif
 
-INCLUDE_ASM("ealib/snd/snddrv", func_003C38E0);
+INCLUDE_ASM("ealib/snd/snddrv", SNDPLATFORM_setpan);
 
 //100%
 INCLUDE_ASM("ealib/snd/snddrv", SNDPLATFORM_asyncresolvetimbre);
@@ -2505,7 +2505,7 @@ extern struct A_3EE0 SNDDRV_state_3EE0 __asm__("SNDDRV_state");
 /**
  * Starts a timbre's voices on a channel through its render path.
  *
- * Render kind 8 (SPU): pitch (SNDPLATFORM_setpitch), pan (func_003C38E0), dry (SNDDRV_applyDryLevel) and send (SNDPLATFORM_setfxlevel), then
+ * Render kind 8 (SPU): pitch (SNDPLATFORM_setpitch), pan (SNDPLATFORM_setpan), dry (SNDDRV_applyDryLevel) and send (SNDPLATFORM_setfxlevel), then
  * per voice the sample address (the header's +0x64 pointer plus the voice's offset +0x68[i]) goes to the +0xEB0 table
  * of SNDDRV_state and, tagged with a new sequence number (+0x1AB8 += 0x800000), as the key in the IOP voice block (with
  * the +0x18 twin when +0x49 is 2) and the EE copy +0x840. Kind 0x100 does the same into the +0x1A0 table without the
@@ -2529,7 +2529,7 @@ int SNDPLATFORM_playtimbre(struct SNDIPATCHHEADER *patchHeader, int base, int id
     ch = &((struct CHANPUB*)sndgs.chan)[id];
     if (ch->rendermode & 8) {
         SNDPLATFORM_setpitch(id);
-        func_003C38E0(id);
+        SNDPLATFORM_setpan(id);
         SNDDRV_applyDryLevel(id);
         SNDPLATFORM_setfxlevel(id, 0);
         for (i = 0; i < ch->numchan; i++) {
@@ -2544,7 +2544,7 @@ int SNDPLATFORM_playtimbre(struct SNDIPATCHHEADER *patchHeader, int base, int id
         }
     } else if (ch->rendermode & 0x100) {
         SNDPLATFORM_setpitch(id);
-        func_003C38E0(id);
+        SNDPLATFORM_setpan(id);
         SNDPLATFORM_setfxlevel(id, 0);
         for (i = 0; i < ch->numchan; i++) {
             SNDDRV_state_3EE0.e[ch->voices[i]].w = *patchHeader->paudioramaddr + (patchHeader->sampleoffset[i] - patchHeader->sampleoffset[0]);
@@ -2560,7 +2560,7 @@ int SNDPLATFORM_playtimbre(struct SNDIPATCHHEADER *patchHeader, int base, int id
                        patchHeader->sustainstart, patchHeader->sustainend, 0, 0, patchHeader->platformver, i);
         }
         SNDPLATFORM_setpitch(ch->voices[0]);
-        func_003C38E0(ch->voices[0]);
+        SNDPLATFORM_setpan(ch->voices[0]);
         SNDPLATFORM_setfxlevel(ch->voices[0], 0);
         SNDPLATFORM_timemult(ch->voices[0], timeMult);
         SNDDRV_setClipLevel(ch->voices[0], filterAmount);
@@ -2680,7 +2680,7 @@ INCLUDE_ASM("ealib/snd/snddrv", SNDDRV_startNextTransfer);
 
 
 struct Dst_4450 { char b0; char pad1[0xF]; int f10; int f14; int f18; int f1C; unsigned short h20; short h22; };
-extern struct Dst_4450 D_00515780_4450 __asm__("D_00515780");
+extern struct Dst_4450 SNDDRV_transferCmd_4450 __asm__("SNDDRV_transferCmd");
 extern void f61F0_4450(int, void *, int, int, int, int) __asm__("isceSifSendCmd");
 
 /**
@@ -2688,7 +2688,7 @@ extern void f61F0_4450(int, void *, int, int, int, int) __asm__("isceSifSendCmd"
  *
  * Picks among the queued entries (+0xCC8 of SNDDRV_state, 28 slots) the one with the highest priority (+0x0E), the oldest
  * (lowest id) among equals, as +0xCC1; stamps the tick (+0xCC4), DMAs its data to the IOP staging block (+0xE88 port,
- * SNDDRV_copyToIop), marks a transfer running (+0xCC2) and sends the IOP a 0x30-byte request (D_00515780: id, staging
+ * SNDDRV_copyToIop), marks a transfer running (+0xCC2) and sends the IOP a 0x30-byte request (SNDDRV_transferCmd: id, staging
  * address, destination, size, priority) with isceSifSendCmd (from an interrupt) or sceSifSendCmd.
  *
  * @param inInterrupt  non-zero when called from an interrupt handler
@@ -2718,18 +2718,18 @@ void SNDDRV_startNextTransfer(int inInterrupt) {
     SNDDRV_state.fCC4 = sndgs.audiotick;
     SNDDRV_copyToIop(chosen->f04, SNDDRV_state.fE88[0].f04, chosen->f0C, inInterrupt);
     SNDDRV_state.fCC2 = 1;
-    D_00515780_4450.b0 = 0x30;
-    D_00515780_4450.f10 = 1;
-    D_00515780_4450.f14 = chosen->key;
-    D_00515780_4450.f18 = SNDDRV_state.fE88[0].f04;
-    D_00515780_4450.f1C = chosen->f08;
-    D_00515780_4450.h20 = chosen->f0C;
-    D_00515780_4450.h22 = chosen->f0E;
+    SNDDRV_transferCmd_4450.b0 = 0x30;
+    SNDDRV_transferCmd_4450.f10 = 1;
+    SNDDRV_transferCmd_4450.f14 = chosen->key;
+    SNDDRV_transferCmd_4450.f18 = SNDDRV_state.fE88[0].f04;
+    SNDDRV_transferCmd_4450.f1C = chosen->f08;
+    SNDDRV_transferCmd_4450.h20 = chosen->f0C;
+    SNDDRV_transferCmd_4450.h22 = chosen->f0E;
     if (inInterrupt != 0) {
-        f61F0_4450(0, &D_00515780_4450, 0x30, 0, 0, 0);
+        f61F0_4450(0, &SNDDRV_transferCmd_4450, 0x30, 0, 0, 0);
         return;
     }
-    sceSifSendCmd(0, &D_00515780_4450, 0x30, 0, 0, 0);
+    sceSifSendCmd(0, &SNDDRV_transferCmd_4450, 0x30, 0, 0, 0);
 }
 #endif
 

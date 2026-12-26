@@ -145,10 +145,10 @@ struct Q_BC58 { int x; int arr[1]; };
 struct Obj_BC58 { int (*fn)(struct Obj_BC58 *, int, int, int, int); };
 extern char MIX_fxSendBuffer_BC58[] __asm__("MIX_fxSendBuffer");
 extern int SNDMIXI_fxDescPtr_BC58 __asm__("SNDMIXI_fxDescPtr");
-extern int *D_00515D44_BC58 __asm__("D_00515D44");
+extern int *SNDMIXI_fxNodeTable_BC58 __asm__("SNDMIXI_fxNodeTable");
 extern struct Obj_BC58 **SNDMIXI_fxOutputSlots_BC58 __asm__("SNDMIXI_fxOutputSlots");
-extern int D_00517600_BC58 __asm__("D_00517600");
-extern signed char D_0044E164_BC58[][6][6][6] __asm__("D_0044E164");
+extern int SNDMIXI_fxNodeCount_BC58 __asm__("SNDMIXI_fxNodeCount");
+extern signed char SNDMIXI_fxRouteTable_BC58[][6][6][6] __asm__("SNDMIXI_fxRouteTable");
 extern void *f_6210_BC58(void *, int, int) __asm__("memset");
 extern void f_51E8_BC58(int, void *, int) __asm__("Util_MemCpy");
 extern int f_72F8_BC58(int, int) __asm__("SNDI_getb");
@@ -160,7 +160,7 @@ extern void f_F798_BC58(int, void *) __asm__("SFILTER_initSOURCE");
  * When a send destination is set (D_00515B54) the send buffer is just copied there and cleared. Otherwise the effect
  * stops after 3000 slices without send input (the counter at +0x1800 of the send buffer, cleared by MIX_audioslice).
  * When the layout has nodes, the send buffer feeds the graph (SFILTER_initSOURCE) and each output node is pulled and mixed
- * into its mixer output and, per the routing table D_0044E164, into the others it covers. The send buffer is then
+ * into its mixer output and, per the routing table SNDMIXI_fxRouteTable, into the others it covers. The send buffer is then
  * cleared.
  *
  * @param n  the frames in the slice
@@ -186,7 +186,7 @@ void SNDMIXI_runFx(int n) {
         return;
     }
     if (f_72F8_BC58((int)&((struct Q_BC58 *)SNDMIXI_fxDescPtr_BC58)->arr[SNDMIXI_fxChannelCount], 4) != 0) {
-        f_F798_BC58(D_00515D44_BC58[D_00517600_BC58], buf);
+        f_F798_BC58(SNDMIXI_fxNodeTable_BC58[SNDMIXI_fxNodeCount_BC58], buf);
         for (i = 0; i < sndmix.mc.outputchannels; i++) {
             if (done[i] != 0) continue;
             obj = SNDMIXI_fxOutputSlots_BC58[i + 1];
@@ -194,7 +194,7 @@ void SNDMIXI_runFx(int n) {
             obj->fn(obj, n, scratchBuffer, wetBuffer, i + 1);
             ((void (*)(int, int, int, float))sndmix.mix)(n, wetBuffer, (int)sndmix.pmixbuf[i], 1.0f);
             done[i] = 1;
-            routeTable = (signed char *)D_0044E164_BC58[SNDMIXI_fxChannelCount];
+            routeTable = (signed char *)SNDMIXI_fxRouteTable_BC58[SNDMIXI_fxChannelCount];
             routeEntry = routeTable + sndmix.mc.outputchannels * 36 + i * 6;
             for (j = 0; j < sndmix.mc.outputchannels; j++, routeEntry++) {
                 if (*routeEntry >= 0) {
@@ -209,23 +209,23 @@ void SNDMIXI_runFx(int n) {
 #endif
 
 //100%
-INCLUDE_ASM("ealib/snd/smixfx", func_003CBEC8);
+INCLUDE_ASM("ealib/snd/smixfx", SNDMIXI_destroyFxGraph);
 #ifdef SKIP_ASM
 struct FXDESC_BEC8 { unsigned char head[8]; int nodeCount[6]; };
 extern struct FXDESC_BEC8 *SNDMIXI_fxDescPtr_BEC8 __asm__("SNDMIXI_fxDescPtr");
-extern void **D_00515D44;
+extern void **SNDMIXI_fxNodeTable;
 extern void **SNDMIXI_fxOutputSlots;
 // The names SNDMIXI_fx{Cur,New}{Node,Link}Record are ours, not EA's: they say what the pointers are, and were picked
-// among such names because the compiler orders these four by a hash of their names (func_003CBEC8 matches with them).
-extern int D_00515D54_BEC8 __asm__("D_00515D54");
-extern int D_0044E898_BEC8 __asm__("D_0044E898");
+// among such names because the compiler orders these four by a hash of their names (SNDMIXI_destroyFxGraph matches with them).
+extern int SNDMIXI_fxGraphChannels_BEC8 __asm__("SNDMIXI_fxGraphChannels");
+extern int SNDMIXI_fxGraphBuilt_BEC8 __asm__("SNDMIXI_fxGraphBuilt");
 extern int MIX_fxSendBuffer_BEC8[] __asm__("MIX_fxSendBuffer");
 extern void SNDMEMI_free_BEC8(void *) __asm__("SNDMEMI_free");
 extern int SNDI_getb_BEC8(void *, int) __asm__("SNDI_getb");
 extern void *memset_BEC8(void *, int, unsigned int) __asm__("memset");
 
 /**
- * Frees the software effect's filter graph (EA's MIX_destroy), if one is built (D_0044E898).
+ * Frees the software effect's filter graph (EA's MIX_destroy), if one is built (SNDMIXI_fxGraphBuilt).
  *
  * Releases and frees every node of the current layout, the node list and the output slots, forgets the layout's node
  * and link records and clears the send buffer. MIX_stopSoftwareFx calls it.
@@ -233,27 +233,27 @@ extern void *memset_BEC8(void *, int, unsigned int) __asm__("memset");
  * The four record pointers' names matter: the compiler numbers their hoisted address halves by a hash of the names,
  * and that number decides which one it does not keep in a register.
  */
-void func_003CBEC8(void) {
+void SNDMIXI_destroyFxGraph(void) {
     int count;
     int i;
 
-    if (D_0044E898_BEC8 != 0) {
-        count = SNDI_getb_BEC8(&SNDMIXI_fxDescPtr_BEC8->nodeCount[D_00515D54_BEC8 - 1], 4);
+    if (SNDMIXI_fxGraphBuilt_BEC8 != 0) {
+        count = SNDI_getb_BEC8(&SNDMIXI_fxDescPtr_BEC8->nodeCount[SNDMIXI_fxGraphChannels_BEC8 - 1], 4);
         if (count != 0) {
             for (i = 0; i < count; i++) {
-                if (((SFILTERNODE *)D_00515D44[i])->restorefn != 0) {
-                    ((SFILTERNODE *)D_00515D44[i])->restorefn(D_00515D44[i]);
-                    ((SFILTERNODE *)D_00515D44[i])->restorefn = 0;
+                if (((SFILTERNODE *)SNDMIXI_fxNodeTable[i])->restorefn != 0) {
+                    ((SFILTERNODE *)SNDMIXI_fxNodeTable[i])->restorefn(SNDMIXI_fxNodeTable[i]);
+                    ((SFILTERNODE *)SNDMIXI_fxNodeTable[i])->restorefn = 0;
                 }
-                if (D_00515D44[i] != 0) {
-                    SNDMEMI_free_BEC8(D_00515D44[i]);
-                    D_00515D44[i] = 0;
+                if (SNDMIXI_fxNodeTable[i] != 0) {
+                    SNDMEMI_free_BEC8(SNDMIXI_fxNodeTable[i]);
+                    SNDMIXI_fxNodeTable[i] = 0;
                 }
             }
         }
-        if (D_00515D44 != 0) {
-            SNDMEMI_free_BEC8(D_00515D44);
-            D_00515D44 = 0;
+        if (SNDMIXI_fxNodeTable != 0) {
+            SNDMEMI_free_BEC8(SNDMIXI_fxNodeTable);
+            SNDMIXI_fxNodeTable = 0;
         }
         for (i = 0; i < 6; i++) {
             if (SNDMIXI_fxOutputSlots[i] != 0) {
@@ -268,7 +268,7 @@ void func_003CBEC8(void) {
         SNDMIXI_fxNewLinkRecord = 0;
         SNDMIXI_fxCurLinkRecord = 0;
         SNDMIXI_fxCurNodeRecord = 0;
-        D_0044E898_BEC8 = 0;
+        SNDMIXI_fxGraphBuilt_BEC8 = 0;
         memset_BEC8(MIX_fxSendBuffer_BEC8, 0, 0x800);
     }
 }
@@ -289,9 +289,9 @@ struct Hdr_C070 {
 extern struct Hdr_C070 *SNDMIXI_fxDescPtr;
 extern int MIX_fxSendBuffer_C070[] __asm__("MIX_fxSendBuffer");
 extern struct Hdr_C070 SNDMIXI_fxDesc_C070 __asm__("SNDMIXI_fxDesc");
-extern int D_00517600;
-extern int D_0044E848[];
-extern int D_0044E870_C070[] __asm__("D_0044E870");
+extern int SNDMIXI_fxNodeCount;
+extern int SNDMIXI_fxNodeSizes[];
+extern int SNDMIXI_fxNodeRecordSizes_C070[] __asm__("SNDMIXI_fxNodeRecordSizes");
 extern void *f_5C60_C070(int) __asm__("SNDMEMI_alloc");
 extern void *memset_C070(void *, int, unsigned int) __asm__("memset");
 extern int f_72F8_C070(void *, int) __asm__("SNDI_getb");
@@ -313,11 +313,11 @@ extern void f_F9D8_C070(void *, int *) __asm__("SFILTER_modifyECHO");
 /**
  * Builds the software effect's filter graph from its description (SNDMIXI_fxDesc, read by MIX_startSoftwareFx).
  *
- * Allocates the node list and output slots (D_00515D44, SNDMIXI_fxOutputSlots), then for each node record of the chosen layout
+ * Allocates the node list and output slots (SNDMIXI_fxNodeTable, SNDMIXI_fxOutputSlots), then for each node record of the chosen layout
  * creates the node by type (0-9; type 1 a one-pole low-pass, type 3 a high-pass FIR, the others set up by SFILTER_createLPFFIR8
  * .. SFILTER_createECHO) with its parameters at the output rate, and maps nodes with a channel code to their output slot
  * (SNDMIXI_getFxOutputSlot). Then it connects the links (12-byte records: source, destination, slots; SFILTER_connect), primes the
- * send buffer's idle counter at 3000, clears the buffer and counts the nodes (D_00517600).
+ * send buffer's idle counter at 3000, clears the buffer and counts the nodes (SNDMIXI_fxNodeCount).
  *
  * @param rate  the output sample rate
  */
@@ -337,18 +337,18 @@ void SNDMIXI_buildFxGraph(int rate) {
     SNDMIXI_fxCurNodeRecord = SNDMIXI_fxNewNodeRecord;
     SNDMIXI_fxCurLinkRecord = SNDMIXI_fxNewLinkRecord;
     count = f_72F8_C070(&SNDMIXI_fxDescPtr->cnt[last], 4);
-    D_00515D44 = f_5C60_C070(count * 4);
+    SNDMIXI_fxNodeTable = f_5C60_C070(count * 4);
     nodeRecord = SNDMIXI_fxCurNodeRecord;
     for (i = 0; i < count; i++) {
-        D_00515D44[i] = f_5C60_C070(D_0044E848[*nodeRecord]);
-        memset_C070(D_00515D44[i], 0, D_0044E848[*nodeRecord]);
+        SNDMIXI_fxNodeTable[i] = f_5C60_C070(SNDMIXI_fxNodeSizes[*nodeRecord]);
+        memset_C070(SNDMIXI_fxNodeTable[i], 0, SNDMIXI_fxNodeSizes[*nodeRecord]);
         memset_C070(params, 0, 0x10);
         switch (*nodeRecord) {
         case 0:
-            f_F7B0_C070(D_00515D44[i]);
+            f_F7B0_C070(SNDMIXI_fxNodeTable[i]);
             break;
         case 1:
-            obj = D_00515D44[i];
+            obj = SNDMIXI_fxNodeTable[i];
             params[0] = f_72F8_C070(nodeRecord + 4, 2) << 8;
             params[1] = rate << 8;
             params[2] = f_72F8_C070(nodeRecord + 6, 2);
@@ -356,21 +356,21 @@ void SNDMIXI_buildFxGraph(int rate) {
             SFILTER_modifyLPFRC((LPFRCSTATE*)obj, params);
             break;
         case 2:
-            obj = D_00515D44[i];
+            obj = SNDMIXI_fxNodeTable[i];
             params[0] = f_72F8_C070(nodeRecord + 2, 2) << 8;
             params[1] = rate << 8;
             f_EE88_C070(obj);
             f_EED0_C070(obj, params);
             break;
         case 3:
-            obj = D_00515D44[i];
+            obj = SNDMIXI_fxNodeTable[i];
             params[0] = f_72F8_C070(nodeRecord + 2, 2) << 8;
             params[1] = rate << 8;
             SFILTER_createHPFFIR8(obj);
             f_A9D8_C070(obj, params);
             break;
         case 4:
-            obj = D_00515D44[i];
+            obj = SNDMIXI_fxNodeTable[i];
             params[0] = f_72F8_C070(nodeRecord + 4, 2) << 8;
             params[1] = f_72F8_C070(nodeRecord + 6, 2) << 8;
             params[2] = rate << 8;
@@ -378,7 +378,7 @@ void SNDMIXI_buildFxGraph(int rate) {
             f_EFF8_C070(obj, params);
             break;
         case 5:
-            obj = D_00515D44[i];
+            obj = SNDMIXI_fxNodeTable[i];
             params[0] = f_72F8_C070(nodeRecord + 2, 2) << 8;
             params[1] = rate << 8;
             params[2] = f_72F8_C070(nodeRecord + 4, 2) << 8;
@@ -387,13 +387,13 @@ void SNDMIXI_buildFxGraph(int rate) {
             f_F4D0_C070(obj, params);
             break;
         case 6:
-            obj = D_00515D44[i];
+            obj = SNDMIXI_fxNodeTable[i];
             params[0] = f_72F8_C070(nodeRecord + 2, 2);
             f_F128_C070(obj);
             f_F158_C070(obj, params);
             break;
         case 7:
-            obj = D_00515D44[i];
+            obj = SNDMIXI_fxNodeTable[i];
             params[0] = f_72F8_C070(nodeRecord + 2, 2);
             params[1] = rate << 8;
             params[2] = f_72F8_C070(nodeRecord + 4, 2) << 8;
@@ -401,36 +401,36 @@ void SNDMIXI_buildFxGraph(int rate) {
             f_F9D8_C070(obj, params);
             break;
         case 8:
-            f_F2C0_C070(D_00515D44[i]);
+            f_F2C0_C070(SNDMIXI_fxNodeTable[i]);
             break;
         case 9:
-            f_F6F8_C070(D_00515D44[i]);
+            f_F6F8_C070(SNDMIXI_fxNodeTable[i]);
             break;
         }
         if (nodeRecord[1] != 0) {
             if (nodeRecord[0] == 9 && SNDMIXI_fxDescPtr->ver >= 11) {
                 unsigned char ch = nodeRecord[1];
-                SNDMIXI_fxOutputSlots[SNDMIXI_getFxOutputSlot(SNDMIXI_fxChannelCount, sndmix.mc.outputchannels, ch & 0xF)] = D_00515D44[i];
-                SNDMIXI_fxOutputSlots[SNDMIXI_getFxOutputSlot(SNDMIXI_fxChannelCount, sndmix.mc.outputchannels, ch >> 4)] = D_00515D44[i];
+                SNDMIXI_fxOutputSlots[SNDMIXI_getFxOutputSlot(SNDMIXI_fxChannelCount, sndmix.mc.outputchannels, ch & 0xF)] = SNDMIXI_fxNodeTable[i];
+                SNDMIXI_fxOutputSlots[SNDMIXI_getFxOutputSlot(SNDMIXI_fxChannelCount, sndmix.mc.outputchannels, ch >> 4)] = SNDMIXI_fxNodeTable[i];
             } else {
-                SNDMIXI_fxOutputSlots[SNDMIXI_getFxOutputSlot(SNDMIXI_fxChannelCount, sndmix.mc.outputchannels, nodeRecord[1])] = D_00515D44[i];
+                SNDMIXI_fxOutputSlots[SNDMIXI_getFxOutputSlot(SNDMIXI_fxChannelCount, sndmix.mc.outputchannels, nodeRecord[1])] = SNDMIXI_fxNodeTable[i];
             }
         }
-        nodeRecord += D_0044E870_C070[*nodeRecord];
+        nodeRecord += SNDMIXI_fxNodeRecordSizes_C070[*nodeRecord];
     }
     link = SNDMIXI_fxCurLinkRecord;
     for (i = 0; i < f_72F8_C070(&SNDMIXI_fxDescPtr->len[last], 4); i++) {
-        SFILTER_connect((SFILTERNODE*)D_00515D44[f_72F8_C070(link, 4)], (SFILTERNODE*)D_00515D44[f_72F8_C070(link + 4, 4)], link[8], link[9]);
+        SFILTER_connect((SFILTERNODE*)SNDMIXI_fxNodeTable[f_72F8_C070(link, 4)], (SFILTERNODE*)SNDMIXI_fxNodeTable[f_72F8_C070(link + 4, 4)], link[8], link[9]);
         link += 12;
     }
     MIX_fxSendBuffer_C070[0x1800 / 4] = 3000;
     memset_C070(MIX_fxSendBuffer_C070, 0, 0x800);
     nodeRecord = SNDMIXI_fxCurNodeRecord;
-    D_00517600 = 0;
+    SNDMIXI_fxNodeCount = 0;
     while (*nodeRecord != 0) {
         unsigned char nodeKind = *nodeRecord;
-        D_00517600++;
-        nodeRecord += D_0044E870_C070[nodeKind];
+        SNDMIXI_fxNodeCount++;
+        nodeRecord += SNDMIXI_fxNodeRecordSizes_C070[nodeKind];
     }
 }
 #endif
@@ -453,9 +453,9 @@ struct G_C630 {
 };
 extern struct Hdr_C630 SNDMIXI_fxDesc_C630 __asm__("SNDMIXI_fxDesc");
 extern int D_005175C8_C630[] __asm__("D_005175C8");
-extern int D_0044E870_C630[] __asm__("D_0044E870");
-extern int D_0044E898;
-extern int D_00515D54;
+extern int SNDMIXI_fxNodeRecordSizes_C630[] __asm__("SNDMIXI_fxNodeRecordSizes");
+extern int SNDMIXI_fxGraphBuilt;
+extern int SNDMIXI_fxGraphChannels;
 extern int SNDI_getb_C630(void *p, int size) __asm__("SNDI_getb");
 extern void SNDMIXI_buildFxGraph_C630(int a, unsigned char *data) __asm__("SNDMIXI_buildFxGraph");
 
@@ -478,7 +478,7 @@ void MIX_startSoftwareFx(int outputRate, unsigned char *data) {
     int k;
 
     MIX_stopSoftwareFx();
-    D_0044E898 = 1;
+    SNDMIXI_fxGraphBuilt = 1;
     Util_MemCpy(&SNDMIXI_fxDesc_C630, data, 0x38);
     n = sndmix_C630.n - 1;
     if (SNDI_getb_C630(&SNDMIXI_fxDesc_C630.cnt[n], 4) != 0) {
@@ -489,18 +489,18 @@ void MIX_startSoftwareFx(int outputRate, unsigned char *data) {
         }
         SNDMIXI_fxChannelCount = n + 1;
     }
-    D_00515D54 = SNDMIXI_fxChannelCount;
+    SNDMIXI_fxGraphChannels = SNDMIXI_fxChannelCount;
     for (i = 0; i < n; i++) {
         k = SNDI_getb_C630(&D_005175C8_C630[i], 4);
         for (j = 0; j < k; j++) {
-            nodeCursor += D_0044E870_C630[*nodeCursor];
+            nodeCursor += SNDMIXI_fxNodeRecordSizes_C630[*nodeCursor];
         }
         nodeCursor += SNDI_getb_C630(&D_005175C8_C630[i + 6], 4) * 12;
     }
     SNDMIXI_fxNewNodeRecord = nodeCursor;
     k = SNDI_getb_C630(&D_005175C8_C630[n], 4);
     for (j = 0; j < k; j++) {
-        nodeCursor += D_0044E870_C630[*nodeCursor];
+        nodeCursor += SNDMIXI_fxNodeRecordSizes_C630[*nodeCursor];
     }
     SNDMIXI_fxNewLinkRecord = nodeCursor;
     SNDMIXI_buildFxGraph_C630(outputRate, data);
@@ -516,14 +516,14 @@ struct S_C848 { char pad[0xF]; char a; int b; };
 
 extern struct S_C848 sndmix_C848 __asm__("sndmix");
 /**
- * Stops the software effect: clears the mixer's output hook (+0x10), frees the graph (func_003CBEC8) and turns the send
+ * Stops the software effect: clears the mixer's output hook (+0x10), frees the graph (SNDMIXI_destroyFxGraph) and turns the send
  * off (+0x0F).
  *
  * Called by SNDDRV_applyFxBus and MIX_startSoftwareFx.
  */
 void MIX_stopSoftwareFx(void) {
     sndmix_C848.b = 0;
-    func_003CBEC8();
+    SNDMIXI_destroyFxGraph();
     sndmix_C848.a = 0;
 }
 #endif

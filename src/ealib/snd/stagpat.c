@@ -29,7 +29,7 @@ extern int SNDVOICEI_alloc_lasthandle;
 short SNDVOICEI_alloc(int n, int tag, unsigned int *out, int lo, int hi);
 int SNDVOICEI_get(int soundHandle);
 void SNDI_updateFxSend(int busIndex, int i);
-void func_003BA7B0(int chanIndex);
+void iSNDcalcvol(int chanIndex);
 #endif
 
 //100%
@@ -137,7 +137,7 @@ int iSNDpatchkey(int chanIndex, int *pos) {
 INCLUDE_ASM("ealib/snd/stagpat", SNDI_parsetimbre);
 #ifdef SKIP_ASM
 /* SNDI_parsetimbre (EA snd library, stpparse.c): PATS tag stream into stc/pstc (0x00-0x2A) and stp/pstp (0x80-0xAD) */
-extern char snddefaultenvelope_AAC0[] __asm__("D_0044C580");
+extern char snddefaultenvelope_AAC0[] __asm__("snddefaultenvelope");
 extern void memset_AAC0(void *, int, int) __asm__("memset");
 
 /**
@@ -146,7 +146,7 @@ extern void memset_AAC0(void *, int, int) __asm__("memset");
  * Sets defaults for every common tag (0..42) and platform tag (128..173), then reads tags with SNDI_gettag until they
  * end or a 0xFE tag says another timbre follows. Tag 20 adds a user-data block, tags 152-155, 164 and 165 give
  * per-channel time-stretch data. The header gets key and velocity ranges, priority, base key, envelopes (default
- * D_0044C580), pan, volume, detune, LFOs, sample rate (default 22050), frames, sustain points, codec, render mode,
+ * snddefaultenvelope), pan, volume, detune, LFOs, sample rate (default 22050), frames, sustain points, codec, render mode,
  * sample offsets, and per-channel azimuths from the angle table (sndgs.srcchancfg3d) plus the patch's offsets (offsets
  * ignored for stereo when the speaker count option is 2). Advances *pptp past the parsed tags. Quirk: user-data blocks
  * are not bounded by the 4 header slots.
@@ -379,7 +379,7 @@ extern void fA550_B140(int) __asm__("SNDVOICEI_free");
  * (16.16, no fade), built-in volume (patch volume + random) * velocity / 127, bend range, envelope start and first
  * step, LFO tables with random start, time and pitch multipliers, bank and patch numbers, azimuth (built-in + options)
  * and elevation, frames, sustain, sample rate, codec, channel count, render mode, per-channel azimuth offsets, dry and
- * effect levels. It then computes pitch (iSNDcalcpitch), send (SNDI_updateFxSend) and volume (func_003BA7B0) and starts the
+ * effect levels. It then computes pitch (iSNDcalcpitch), send (SNDI_updateFxSend) and volume (iSNDcalcvol) and starts the
  * voices with SNDPLATFORM_playtimbre; when that fails it frees the channels (SNDVOICEI_free) and tries the next render mode.
  *
  * @param bhandle  the bank handle
@@ -508,7 +508,7 @@ int SNDBANKI_playtimbre(int bhandle, int patnum, void *psampledata, struct SNDPL
         pv->progfxlevel[0] = ((unsigned char)pph->fxlevel0);
         pv->fxsendlevel[0] = fxlevel0;
         SNDI_updateFxSend(0, voice);
-        func_003BA7B0(voice);
+        iSNDcalcvol(voice);
         if (SNDPLATFORM_playtimbre(pph, (int)psampledata, voice, pspo->timemult, pspo->filteramount,
                                    pspo->lowpasscutoff,
                        pspo->highpasscutoff) >= 0) {

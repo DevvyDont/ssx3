@@ -86,7 +86,7 @@ INCLUDE_ASM("ealib/snd/sfxbus", SNDmastervol);
  * Sets the sound system's master volume and reapplies it to every playing channel.
  *
  * Stores the volume in sndgs.mastervol in the critical section, then recomputes each active
- * channel's volume (func_003BA7B0, SNDDRV_applyVolume). cSSXAudio's volume control passes out * 127.
+ * channel's volume (iSNDcalcvol, SNDDRV_applyVolume). cSSXAudio's volume control passes out * 127.
  *
  * @param masterVol  the master volume (0..127)
  * @return 0
@@ -99,7 +99,7 @@ int SNDmastervol(int masterVol) {
     for (i = 0; i < sndgs.voicestotal; i++) {
         channel = &sndgs.chan[i];
         if ((channel->status) == 1 && channel->handle >= 0) {
-            func_003BA7B0(i);
+            iSNDcalcvol(i);
             SNDDRV_applyVolume(i);
         }
     }

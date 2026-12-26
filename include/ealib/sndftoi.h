@@ -10,7 +10,7 @@
  * x truncated to an int.
  *
  * PORT: EA's own cvt.w.s / mfc1 asm, with $f4 as its fixed scratch register: retail converts through $f4 here and in
- * func_003BC0B0 and func_003C8D00 (the same sound library) although $f1-$f3 are free, which gcc's own float to int
+ * SNDI_precalcaztospkrvol and MIX_setlowpass (the same sound library) although $f1-$f3 are free, which gcc's own float to int
  * conversion never does.
  */
 static __inline__ int SNDI_ftoi(float x) {

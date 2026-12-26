@@ -7409,3 +7409,135 @@ ps2_addr	name	previous	source	evidence
 004A26C0	kPeak3RacePath	D_004A26C0	ours	names of ways down on the mountain's map
 004A26C8	kPeak3FreestylePath	D_004A26C8	ours	names of ways down on the mountain's map
 0045CFB8	kNetworkModeNames	D_0045CFB8	ours	the debug front end's network row
+0044C298	mpeg2_default_intra_quantizer_matrix	D_0044C298	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+0044C2D8	Non_Linear_quantizer_scale	D_0044C2D8	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+0044C37C	True_Framenum_max	D_0044C37C	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+0044C388	mpeg2_frame_rate_Table	D_0044C388	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+0044C3C8	mpeg2_temporal_reference_wrap	D_0044C3C8	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+0044C3CC	mpeg2_temporal_reference_old	D_0044C3CC	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+0044C474	sndmidilastpartial	D_0044C474	use	ours, from its use in the library
+0044C580	snddefaultenvelope	D_0044C580	use	On Tour's global of stpparse.c, same use
+0044C700	DTSENC_transformCoefs	D_0044C700	use	ours, from its use in the library
+0044C760	DTSENC_scaleFactors	D_0044C760	use	ours, from its use in the library
+0044CA40	DTSENC_scaledTransformCoefs	D_0044CA40	use	ours, from its use in the library
+0044CB00	DTSENC_window4Tap	D_0044CB00	use	ours, from its use in the library
+0044CF00	DTSENC_window6Tap	D_0044CF00	use	ours, from its use in the library
+0044D500	DTSENC_window8Tap	D_0044D500	use	ours, from its use in the library
+0044DD00	DTSENC_lfeFilter	D_0044DD00	use	ours, from its use in the library
+0044DD38	DTSENC_smallScaleIndex	D_0044DD38	use	ours, from its use in the library
+0044DD3C	SNDDRV_defaultModulePath	D_0044DD3C	use	ours, from its use in the library
+0044DD40	SNDDRV_iopStarted	D_0044DD40	use	ours, from its use in the library
+0044E164	SNDMIXI_fxRouteTable	D_0044E164	use	ours, from its use in the library
+0044E848	SNDMIXI_fxNodeSizes	D_0044E848	use	ours, from its use in the library
+0044E870	SNDMIXI_fxNodeRecordSizes	D_0044E870	use	ours, from its use in the library
+0044E898	SNDMIXI_fxGraphBuilt	D_0044E898	use	ours, from its use in the library
+0044E9E8	index_table	D_0044E9E8	use	On Tour's Snd::index_table (mtdecf.cpp), same size and use
+0044EBE8	decode_table	D_0044EBE8	use	On Tour's Snd::decode_table (mtdecf.cpp), same use
+0044F424	PATHI_nodeCallback	D_0044F424	use	ours, from its use in the library
+0044F428	PATHI_releaseCallback	D_0044F428	use	ours, from its use in the library
+0044F42D	PATHI_allPaused	D_0044F42D	use	ours, from its use in the library
+0044F42E	PATHI_masterLevel	D_0044F42E	use	ours, from its use in the library
+0044F434	PATHI_servicePass	D_0044F434	use	ours, from its use in the library
+0044F79C	PATHI_lastSyncTick	D_0044F79C	use	ours, from its use in the library
+00450C5C	CDVD_fileEntryExtra	D_00450C5C	use	ours, from its use in the library
+00450C68	CDVD_scanEntries	D_00450C68	use	ours, from its use in the library
+00450C6C	CDVD_scanCount	D_00450C6C	use	ours, from its use in the library
+00450C70	hashseed	D_00450C70	use	On Tour's global of dvd_umd.cpp, CDVD_hashname's seed
+005094D4	Coded_Picture_Width	D_005094D4	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+005094D8	Coded_Picture_Height	D_005094D8	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+005094DC	Chroma_Width	D_005094DC	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+005094E0	Chroma_Height	D_005094E0	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+005094EC	mpeg2_profile	D_005094EC	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+005094F0	mpeg2_level	D_005094F0	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+005094F4	mpeg2_horizontal_size	D_005094F4	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+005094F8	mpeg2_vertical_size	D_005094F8	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+005094FC	mpeg2_mb_width	D_005094FC	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+00509500	mpeg2_mb_height	D_00509500	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+00509504	mpeg2_bit_rate	D_00509504	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+0050950C	mpeg2_aspect_ratio_information	D_0050950C	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+00509510	mpeg2_frame_rate_code	D_00509510	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+00509514	mpeg2_bit_rate_value	D_00509514	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+00509518	mpeg2_vbv_buffer_size	D_00509518	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+0050951C	mpeg2_constrained_parameters_flag	D_0050951C	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+00509520	mpeg2_profile_and_level_indication	D_00509520	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+00509528	mpeg2_chroma_format	D_00509528	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+0050952C	mpeg2_low_delay	D_0050952C	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+00509530	mpeg2_frame_rate_extension_n	D_00509530	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+00509534	mpeg2_frame_rate_extension_d	D_00509534	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+00509538	mpeg2_video_format	D_00509538	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+0050953C	mpeg2_color_description	D_0050953C	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+00509540	mpeg2_color_primaries	D_00509540	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+00509544	mpeg2_transfer_characteristics	D_00509544	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+00509548	mpeg2_matrix_coefficients	D_00509548	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+0050954C	mpeg2_display_horizontal_size	D_0050954C	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+00509550	mpeg2_display_vertical_size	D_00509550	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+0050955C	mpeg2_vbv_delay	D_0050955C	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+00509560	mpeg2_full_pel_forward_vector	D_00509560	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+00509564	mpeg2_forward_f_code	D_00509564	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+00509568	mpeg2_full_pel_backward_vector	D_00509568	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+0050956C	mpeg2_backward_f_code	D_0050956C	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+00509570	mpeg2_f_code	D_00509570	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+00509580	mpeg2_intra_dc_precision	D_00509580	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+0050958C	mpeg2_frame_pred_frame_dct	D_0050958C	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+00509590	mpeg2_concealment_motion_vectors	D_00509590	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+00509594	mpeg2_intra_vlc_format	D_00509594	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+00509598	mpeg2_repeat_first_field	D_00509598	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+0050959C	mpeg2_chroma_420_type	D_0050959C	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+005095A0	mpeg2_progressive_frame	D_005095A0	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+005095A4	mpeg2_composite_display_flag	D_005095A4	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+005095A8	mpeg2_v_axis	D_005095A8	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+005095AC	mpeg2_field_sequence	D_005095AC	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+005095B0	mpeg2_sub_carrier	D_005095B0	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+005095B4	mpeg2_burst_amplitude	D_005095B4	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+005095B8	mpeg2_sub_carrier_phase	D_005095B8	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+005095C0	mpeg2_frame_center_horizontal_offset	D_005095C0	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+005095D0	mpeg2_frame_center_vertical_offset	D_005095D0	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+005095DC	mpeg2_layer_id	D_005095DC	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+005095E0	mpeg2_lower_layer_prediction_horizontal_size	D_005095E0	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+005095E4	mpeg2_lower_layer_prediction_vertical_size	D_005095E4	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+005095E8	mpeg2_horizontal_subsampling_factor_m	D_005095E8	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+005095EC	mpeg2_horizontal_subsampling_factor_n	D_005095EC	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+005095F0	mpeg2_vertical_subsampling_factor_m	D_005095F0	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+005095F4	mpeg2_vertical_subsampling_factor_n	D_005095F4	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+005095F8	mpeg2_lower_layer_temporal_reference	D_005095F8	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+005095FC	mpeg2_lower_layer_horizontal_offset	D_005095FC	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+00509600	mpeg2_lower_layer_vertical_offset	D_00509600	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+00509604	mpeg2_spatial_temporal_weight_code_table_index	D_00509604	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+00509608	mpeg2_lower_layer_progressive_frame	D_00509608	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+0050960C	mpeg2_lower_layer_deinterlaced_field_select	D_0050960C	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+00509610	mpeg2_copyright_flag	D_00509610	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+00509614	mpeg2_copyright_identifier	D_00509614	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+00509618	mpeg2_original_or_copy	D_00509618	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+0050961C	mpeg2_copyright_number_1	D_0050961C	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+00509620	mpeg2_copyright_number_2	D_00509620	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+00509624	mpeg2_copyright_number_3	D_00509624	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+00509628	mpeg2_drop_flag	D_00509628	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+0050962C	mpeg2_hour	D_0050962C	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+00509630	mpeg2_minute	D_00509630	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+00509634	mpeg2_sec	D_00509634	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+00509638	mpeg2_frame	D_00509638	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+0050963C	mpeg2_closed_gop	D_0050963C	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+00509640	mpeg2_broken_link	D_00509640	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+0050A088	mpeg2_ld	D_0050A088	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+0050A098	True_Framenum	D_0050A098	mpeg2decode	the public mpeg2decode source: the global of its headers that is read here, in the order of global.h
+0050AC6C	DTSENC_work	D_0050AC6C	use	ours, from its use in the library
+0050AC80	SNDDRV_threadParam	D_0050AC80	use	ours, from its use in the library
+0050ACB0	SNDDRV_threadSemaParam	D_0050ACB0	use	ours, from its use in the library
+0050ACC8	SNDDRV_iopInit	D_0050ACC8	use	ours, from its use in the library
+0050ACE0	SNDDRV_mutexSemaParam	D_0050ACE0	use	ours, from its use in the library
+0050C840	SNDDRV_dtsGetBufferSizes	D_0050C840	use	ours, from its use in the library
+0050C844	SNDDRV_dtsInit	D_0050C844	use	ours, from its use in the library
+0050C848	SNDDRV_dtsEncodeFrame	D_0050C848	use	ours, from its use in the library
+0050C880	SNDDRV_cmdHandlers	D_0050C880	use	ours, from its use in the library
+0050C900	SNDDRV_cmdHandlerData	D_0050C900	use	ours, from its use in the library
+0050C910	SNDDRV_vu0Save	D_0050C910	use	ours, from its use in the library
+0050CB20	SNDDRV_threadStack	D_0050CB20	use	ours, from its use in the library
+00512B20	SNDDRV_threadId	D_00512B20	use	ours, from its use in the library
+00512B80	SNDDRV_commandBuffer	D_00512B80	use	ours, from its use in the library
+00515780	SNDDRV_transferCmd	D_00515780	use	ours, from its use in the library
+00515D24	sndmixfastramleft	D_00515D24	use	ours, from its use in the library
+00515D44	SNDMIXI_fxNodeTable	D_00515D44	use	ours, from its use in the library
+00515D54	SNDMIXI_fxGraphChannels	D_00515D54	use	ours, from its use in the library
+00517600	SNDMIXI_fxNodeCount	D_00517600	use	ours, from its use in the library
+0051AC80	CDVD_threadStack	D_0051AC80	use	ours, from its use in the library
+0051EC80	CDVD_scanPath	D_0051EC80	use	ours, from its use in the library

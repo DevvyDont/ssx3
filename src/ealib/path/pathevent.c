@@ -206,7 +206,7 @@ INCLUDE_ASM("ealib/path/pathevent", PATHI_removeEvent);
 struct H_1BA8 { short h0; short h2; short h4; short h6; short h8; short hA; short hC; unsigned short hE; };
 struct G_1BA8 { char pad[0xDC]; struct H_1BA8 *slots[17]; char data[0x91C - 0x120]; int n91C; };
 extern struct G_1BA8 *PATHI_selectedPlayer_1BA8 __asm__("PATHI_selectedPlayer");
-extern void (*D_0044F428_1BA8)(struct H_1BA8 *, int) __asm__("D_0044F428");
+extern void (*PATHI_releaseCallback_1BA8)(struct H_1BA8 *, int) __asm__("PATHI_releaseCallback");
 extern void func_0041605C_1BA8(void *, void *, int) __asm__("func_0041605C");
 
 /**
@@ -214,7 +214,7 @@ extern void func_0041605C_1BA8(void *, void *, int) __asm__("func_0041605C");
  *
  * An event stored in the player's own event buffer (+0x11C..+0x91C) is removed by moving the rest of the buffer down
  * over it (func_0041605C) and adjusting the other 17 slot pointers that lay above it; any other event goes to the
- * release hook D_0044F428 (if set) with @p mode. The slot list (+0xDC) is then shifted down and the count (+0x91C)
+ * release hook PATHI_releaseCallback (if set) with @p mode. The slot list (+0xDC) is then shifted down and the count (+0x91C)
  * decremented.
  *
  * @param idx  the pending slot (0..15)
@@ -236,8 +236,8 @@ void PATHI_removeEvent(int idx, int mode) {
             if (slotEvent > event && (char *)slotEvent < end)
                 PATHI_selectedPlayer_1BA8->slots[i] = (struct H_1BA8 *)((char *)slotEvent - size);
         }
-    } else if (D_0044F428_1BA8) {
-        D_0044F428_1BA8(event, mode);
+    } else if (PATHI_releaseCallback_1BA8) {
+        PATHI_releaseCallback_1BA8(event, mode);
     }
     pathPlayer = PATHI_selectedPlayer_1BA8;
     pathPlayer->slots[idx] = 0;
@@ -259,14 +259,14 @@ struct E_1D28 {
 struct G_1D28 { char pad[0xDC]; struct E_1D28 *arr[16]; };
 extern struct G_1D28 *PATHI_selectedPlayer_1D28 __asm__("PATHI_selectedPlayer");
 extern unsigned int PATHI_tick_1D28 __asm__("PATHI_tick");
-extern int func_003CFC30_1D28(struct E_1D28 *, struct P_1D28 *) __asm__("func_003CFC30");
+extern int PATHI_executeEvent_1D28(struct E_1D28 *, struct P_1D28 *) __asm__("PATHI_executeEvent");
 
 /**
  * Runs the due items of pending event @p n of the selected path player; returns how many it got through.
  *
  * From the event's current item (+0xC bits 22-27) to its item count (bits 16-21): an item time (+0x4) earlier than the
  * event's start (+0x0) is made absolute by adding the path tick PATHI_tick, and an item whose time has passed is
- * flagged skipped (0x4000000 in +0x8). Items not skipped are executed by func_003CFC30; the first that returns 0 (not
+ * flagged skipped (0x4000000 in +0x8). Items not skipped are executed by PATHI_executeEvent; the first that returns 0 (not
  * ready yet) stops the walk. Each item passed advances the current index and stamps the event's +0x8 with the tick.
  *
  * @param n  the pending slot
@@ -285,7 +285,7 @@ int PATHI_runEventItems(int n) {
                 if (item->f4 < PATHI_tick_1D28) item->f8 |= 0x4000000;
             }
             if (!(item->f8 & 0x4000000)) {
-                if (!func_003CFC30_1D28(event, item)) break;
+                if (!PATHI_executeEvent_1D28(event, item)) break;
             }
             ret++;
             i++;

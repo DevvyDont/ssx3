@@ -149,7 +149,7 @@ extern void *SNDMEMI_alloc_5158(int) __asm__("SNDMEMI_alloc");
  * (SNDSYS_getopts, SNDSYS_setopts). Then SNDI_randomseed, SNDI_mutexalloc, marks itself started and, in a critical section
  * (SNDSYS_entercritical/SNDSYS_leavecritical), allocates 0x8C bytes per channel (+0x1F0) and 16 per bank slot (+0x1F4). On a
  * SNDPLATFORM_init failure it undoes the platform (SNDPLATFORM_restore, SNDI_mutexfree) and returns the error. Finally it fills
- * the speaker angle table (+0x2E0) for 2..6 outputs and calls func_003BC0B0.
+ * the speaker angle table (+0x2E0) for 2..6 outputs and calls SNDI_precalcaztospkrvol.
  *
  * Called by cPS2SoundManager::Init and System_Init.
  *
@@ -216,7 +216,7 @@ int SNDSYSI_init(void *buf, int size, int headerVersion) {
     sndgs.srcchancfg3d[5][3] = 40960;
     sndgs.srcchancfg3d[5][4] = 0x6000;
     sndgs.srcchancfg3d[5][5] = 0;
-    func_003BC0B0();
+    SNDI_precalcaztospkrvol();
     return 0;
 }
 #endif

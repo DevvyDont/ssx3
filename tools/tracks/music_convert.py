@@ -19,7 +19,7 @@ The version 3 map (Tricky's PATHI_ library, read from its code; offsets from the
     branch count, then branches (s8 lo, s8 hi, s16 node); after the last node the event table u8[track][event][section]
     (an action index, 0xFF none), the actions (s8, u8 flags, s16 node), the remap lists' word offsets (nrouters + 1),
     the lists, the track table (u32 words per track) and the sample tables (u32 offset / 4, u32 length in ms).
-The version 4 map (SSX 3: func_003D2350, PATHI_followPath, PATHI_pickBranch, the event executor func_003CFC30):
+The version 4 map (SSX 3: PATH_create, PATHI_followPath, PATHI_pickBranch, the event executor PATHI_executeEvent):
     0x00 'xDFP', 04 00 b0 08, 0x0C id, ntracks, nsections, nevents, nrouters, nvars, u16 nnodes, 0x20 u16 node
     offsets; a node: s16 type, u16 track | group << 5 | repeat << 12, u32 remap | branches << 12 | random << 17 |
     beat unit << 20 | beats << 24, u32 subdivision << 4 | cue << 10 | part entry (or control ordinal) << 20, u32 flags,
@@ -149,7 +149,7 @@ def parse_v3(d):
 
 
 def parse_v4(d):
-    """Enough of a version 4 map to check one: counts, nodes, events, samples (as func_003D2350 lays it out)."""
+    """Enough of a version 4 map to check one: counts, nodes, events, samples (as PATH_create lays it out)."""
     if d[:4] != b"xDFP" or d[4] != 4:
         raise ValueError("not a version 4 map")
     nt, ns, ne, nr = d[0xD], d[0xE], d[0xF], d[0x10]

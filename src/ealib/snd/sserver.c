@@ -132,7 +132,7 @@ INCLUDE_ASM("ealib/snd/sserver", SNDSYSI_100hzserver);
  * channel (+0x1F0, 0x8C bytes each, state +0x69 == 1): steps the +0x7C/+0x78 tables (iSNDcalcpitch, SNDPLATFORM_setpitch),
  * moves the volume fade (+0x38 toward +0x34 by +0x30; a fade below 0 stops the voice with SNDstop), the pitch
  * slide (+0x40 by +0x3C), and when the envelope step count (+0x44) runs out advances to the next envelope step (+0x6C,
- * count +0x5C; past the end stops the voice). Changed channels are recomputed with func_003BA7B0 and SNDDRV_applyVolume.
+ * count +0x5C; past the end stops the voice). Changed channels are recomputed with iSNDcalcvol and SNDDRV_applyVolume.
  */
 void SNDSYSI_100hzserver(void) {
     int i;
@@ -200,7 +200,7 @@ void SNDSYSI_100hzserver(void) {
             channel->envpertick = ((envStep->targetvol << 16) - channel->envvol) / channel->envduration;
         }
         if (dirty) {
-            func_003BA7B0(i);
+            iSNDcalcvol(i);
             if (channel->handle >= 0) {
                 SNDDRV_applyVolume(i);
             }

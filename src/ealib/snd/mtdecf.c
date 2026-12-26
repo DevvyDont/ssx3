@@ -98,13 +98,13 @@ void discardbits(UTALKSTATE_CODA *reader, int k) {
 INCLUDE_ASM("ealib/snd/mtdecf", readsamples);
 #ifdef SKIP_ASM
 struct Hc_D2B0 { int next; int bits; float val; };
-extern unsigned char D_0044E9E8_D2B0[][256] __asm__("D_0044E9E8");
-extern struct Hc_D2B0 D_0044EBE8_D2B0[] __asm__("D_0044EBE8");
+extern unsigned char index_table_D2B0[][256] __asm__("index_table");
+extern struct Hc_D2B0 decode_table_D2B0[] __asm__("decode_table");
 
 /**
  * Decodes the excitation of one MicroTalk subframe (108 samples, every stride-th one).
  *
- * Voiced frames use the variable-length code of tables D_0044E9E8 / D_0044EBE8: symbols 4 and up are values, 2-3 a run
+ * Voiced frames use the variable-length code of tables index_table / decode_table: symbols 4 and up are values, 2-3 a run
  * of 7 to 70 zeros (6-bit length), 0-1 an escape (7 plus a unary count, then a sign bit). Unvoiced frames use 2-bit
  * codes: -2, +2, or 0 in a single bit.
  *
@@ -120,11 +120,11 @@ void readsamples(char *bs, int flag, float *out, int stride) {
         state = 0;
         pos = 0;
         do {
-        sym = D_0044E9E8_D2B0[state][*(int *)(bs + 4) & 0xFF];
-        state = (D_0044EBE8_D2B0 + sym)->next;
-        discardbits(bs, D_0044EBE8_D2B0[sym].bits);
+        sym = index_table_D2B0[state][*(int *)(bs + 4) & 0xFF];
+        state = (decode_table_D2B0 + sym)->next;
+        discardbits(bs, decode_table_D2B0[sym].bits);
         if (sym >= 4) {
-            out[pos] = D_0044EBE8_D2B0[sym].val;
+            out[pos] = decode_table_D2B0[sym].val;
             pos += stride;
         } else if (sym >= 2) {
             n = getbits(bs, 6) + 7;

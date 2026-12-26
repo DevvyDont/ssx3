@@ -229,14 +229,14 @@ out:
 }
 #endif
 
-INCLUDE_ASM("ealib/spch/spchrequest", func_003D7418);
+INCLUDE_ASM("ealib/spch/spchrequest", SPCHI_queueRequest);
 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/spch/spchrequest", SPCH_postRequest);
 #ifdef SKIP_ASM
 /**
  * Posts a speech request: copies the packed key @p speechKey (SPCH_makeKey) and @p n further int arguments into a 20-word
- * buffer and hands it to func_003D7418, the request queue. SPCH_initDriver installs it as SPCH_postRequestHook, the game's speech
+ * buffer and hands it to SPCHI_queueRequest, the request queue. SPCH_initDriver installs it as SPCH_postRequestHook, the game's speech
  * post function.
  *
  * @param speechKey  the packed speech key
@@ -255,7 +255,7 @@ void SPCH_postRequest(int speechKey, int n, ...) {
         } while (--n != 0);
     }
     va_end(ap);
-    func_003D7418((unsigned char *)buf);
+    SPCHI_queueRequest((unsigned char *)buf);
 }
 #endif
 

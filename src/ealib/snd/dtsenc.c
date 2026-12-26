@@ -7,20 +7,20 @@
 //100%
 INCLUDE_ASM("ealib/snd/dtsenc", DTSENC_install);
 #ifdef SKIP_ASM
-extern void *D_0050C840[];
-extern void *D_0050C844[];
-extern void *D_0050C848[];
+extern void *SNDDRV_dtsGetBufferSizes[];
+extern void *SNDDRV_dtsInit[];
+extern void *SNDDRV_dtsEncodeFrame[];
 
 /**
  * Installs the output effect hooks: DTSENC_getBufferSizes, DTSENC_init and DTSENC_encodeFrame.
  *
- * They go to D_0050C840 (asked for buffer sizes), D_0050C844 (set up with the allocated buffer) and D_0050C848 (run on
+ * They go to SNDDRV_dtsGetBufferSizes (asked for buffer sizes), SNDDRV_dtsInit (set up with the allocated buffer) and SNDDRV_dtsEncodeFrame (run on
  * the output), which the driver uses when option bit 2 of +0x49 is set. cPS2SoundManager::SetMode calls it for mode 3.
  */
 void DTSENC_install(void) {
-    D_0050C840[0] = DTSENC_getBufferSizes;
-    D_0050C844[0] = DTSENC_init;
-    D_0050C848[0] = DTSENC_encodeFrame;
+    SNDDRV_dtsGetBufferSizes[0] = DTSENC_getBufferSizes;
+    SNDDRV_dtsInit[0] = DTSENC_init;
+    SNDDRV_dtsEncodeFrame[0] = DTSENC_encodeFrame;
 }
 #endif
 
@@ -215,18 +215,18 @@ void DTSENC_writeFrameHeader(void) {
 INCLUDE_ASM("ealib/snd/dtsenc", DTSENC_encodeLfe);
 #ifdef SKIP_ASM
 extern void DTSENC_decimateLfe_D078(int a0, float *buf, void *p, signed char *tbl) __asm__("DTSENC_decimateLfe");
-extern signed char D_0044DD00_D078[] __asm__("D_0044DD00");
-extern int D_0044C760_D078[] __asm__("D_0044C760");
-extern signed char D_0044DD38_D078[] __asm__("D_0044DD38");
+extern signed char DTSENC_lfeFilter_D078[] __asm__("DTSENC_lfeFilter");
+extern int DTSENC_scaleFactors_D078[] __asm__("DTSENC_scaleFactors");
+extern signed char DTSENC_smallScaleIndex_D078[] __asm__("DTSENC_smallScaleIndex");
 extern void *DTSENC_state;
 
 /**
  * Encodes a frame of the LFE channel: 8 decimated samples as 8-bit codes plus their scale-factor index.
  *
  * DTSENC_decimateLfe filters and decimates the input into 8 floats (filter state at +0x6C of the encoder state DTSENC_state,
- * coefficients D_0044DD00). The peak magnitude picks the scale index: through the small table D_0044DD38 below 4,
- * otherwise from a log2 estimate taken from the float's bits, corrected against the scale-factor table D_0044C760. Each
- * sample is then scaled by 28.57 / D_0044C760[index] and truncated to a signed byte. Called by DTSENC_packScaleFactors51.
+ * coefficients DTSENC_lfeFilter). The peak magnitude picks the scale index: through the small table DTSENC_smallScaleIndex below 4,
+ * otherwise from a log2 estimate taken from the float's bits, corrected against the scale-factor table DTSENC_scaleFactors. Each
+ * sample is then scaled by 28.57 / DTSENC_scaleFactors[index] and truncated to a signed byte. Called by DTSENC_packScaleFactors51.
  *
  * @param lfeInput  the LFE input samples
  * @param out  receives the scale-factor index
@@ -243,7 +243,7 @@ void DTSENC_encodeLfe(int lfeInput, signed char *out, signed char *out8) {
 
     max = 0.0f;
     min = 0.0f;
-    DTSENC_decimateLfe_D078(lfeInput, buf, (char *)DTSENC_state + 0x6C, D_0044DD00_D078);
+    DTSENC_decimateLfe_D078(lfeInput, buf, (char *)DTSENC_state + 0x6C, DTSENC_lfeFilter_D078);
     for (i = 0; i < 8; i++) {
         if (max < buf[i]) {
             max = buf[i];
@@ -256,16 +256,16 @@ void DTSENC_encodeLfe(int lfeInput, signed char *out, signed char *out8) {
         max = min;
     }
     if (max < 4.0f) {
-        idx = D_0044DD38_D078[(int)max];
+        idx = DTSENC_smallScaleIndex_D078[(int)max];
     } else {
         n = (int)((float)*(int *)&max * 6.524646e-7f) - 696;
         idx = n + 1;
-        if (max < (float)D_0044C760_D078[n]) {
+        if (max < (float)DTSENC_scaleFactors_D078[n]) {
             idx = n;
         }
     }
     *out = idx;
-    scale = 1.0f / (float)D_0044C760_D078[idx] * 28.571428f;
+    scale = 1.0f / (float)DTSENC_scaleFactors_D078[idx] * 28.571428f;
     for (i = 0; i < 8; i++) {
         out8[i] = (int)(buf[i] * scale);
     }
@@ -276,7 +276,7 @@ void DTSENC_encodeLfe(int lfeInput, signed char *out, signed char *out8) {
 INCLUDE_ASM("ealib/snd/dtsenc", DTSENC_analyzeChannel);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-/* DTSENC_state_D220 / D_0050AC6C_D220: the ADPCM encoder's state and its work area (DTSENC_encodeFrame sets them up). Layout from
+/* DTSENC_state_D220 / DTSENC_work_D220: the ADPCM encoder's state and its work area (DTSENC_encodeFrame sets them up). Layout from
    every use in this unit; field names are their offsets. */
 struct sAC68Blk {                   /* one per channel */
     int f00;                        /* input */
@@ -308,7 +308,7 @@ struct sAC6C {
     unsigned char fA3C;             /* the work area is in scratchpad memory */
 };
 extern struct sAC68 *DTSENC_state_D220 __asm__("DTSENC_state");
-extern struct sAC6C *D_0050AC6C_D220 __asm__("D_0050AC6C");
+extern struct sAC6C *DTSENC_work_D220 __asm__("DTSENC_work");
 extern void fF3E0_D220(int, int, int) __asm__("DTSENC_copyBlock");
 extern void fF440_D220(int, int, int) __asm__("DTSENC_convertPcmToFloat");
 extern void fF4C0_D220(int, int, void *) __asm__("DTSENC_windowBlock4Tap");
@@ -327,7 +327,7 @@ extern void f01A0_D220(void *, int, int, int) __asm__("DTSENC_transformStage10")
 /**
  * Runs one channel's 512 input samples through the DTS encoder's subband analysis filterbank.
  *
- * When the work area D_0050AC6C is in the scratchpad (+0xA3C) and neither @p pcmInput nor @p history is, the filter history (+0x04
+ * When the work area DTSENC_work is in the scratchpad (+0xA3C) and neither @p pcmInput nor @p history is, the filter history (+0x04
  * words of the encoder state DTSENC_state) is DMA'd in with DTSENC_dmaToScratchpad and all 512 16-bit samples are converted to
  * floats behind it at once (DTSENC_convertPcmToFloat); otherwise the history is copied with DTSENC_copyBlock and each 128-sample
  * block is converted on its own and the history shifted afterwards. For each of the 4 blocks the window stage
@@ -342,7 +342,7 @@ extern void f01A0_D220(void *, int, int, int) __asm__("DTSENC_transformStage10")
 void DTSENC_analyzeChannel(unsigned int pcmInput, int bandSamples, unsigned int history) {
     short useSprDma;
     int i;
-    if (!(D_0050AC6C_D220->fA3C == 0)) {
+    if (!(DTSENC_work_D220->fA3C == 0)) {
         useSprDma = 0;
         if ((pcmInput & 0x70000000) != 0x70000000) {
             useSprDma = (history & 0x70000000) != 0x70000000;
@@ -351,54 +351,54 @@ void DTSENC_analyzeChannel(unsigned int pcmInput, int bandSamples, unsigned int 
         useSprDma = 0;
     }
     if (useSprDma) {
-        DTSENC_dmaToScratchpad(history, (int)D_0050AC6C_D220->fA20, DTSENC_state_D220->f04 >> 2, 0);
-        fF440_D220(pcmInput, (int)D_0050AC6C_D220->fA20 + DTSENC_state_D220->f04 * 4, 0x200);
+        DTSENC_dmaToScratchpad(history, (int)DTSENC_work_D220->fA20, DTSENC_state_D220->f04 >> 2, 0);
+        fF440_D220(pcmInput, (int)DTSENC_work_D220->fA20 + DTSENC_state_D220->f04 * 4, 0x200);
         if (*(volatile int *)0x1000D400 & 0x100) {
             do {
             } while (*(volatile int *)0x1000D400 & 0x100);
         }
     } else {
-        fF3E0_D220(history, (int)D_0050AC6C_D220->fA20, DTSENC_state_D220->f04);
+        fF3E0_D220(history, (int)DTSENC_work_D220->fA20, DTSENC_state_D220->f04);
     }
     i = 0;
     do {
         if (useSprDma) {
             if (DTSENC_state_D220->f04 == 0xE0) {
-                fF4C0_D220((int)D_0050AC6C_D220->fA20 + i * 0x200, (int)D_0050AC6C_D220->fA24, D_0050AC6C_D220->f600);
+                fF4C0_D220((int)DTSENC_work_D220->fA20 + i * 0x200, (int)DTSENC_work_D220->fA24, DTSENC_work_D220->f600);
             } else if (DTSENC_state_D220->f04 == 352) {
-                fF5A0_D220((int)D_0050AC6C_D220->fA20 + i * 0x200, (int)D_0050AC6C_D220->fA24, D_0050AC6C_D220->f600);
+                fF5A0_D220((int)DTSENC_work_D220->fA20 + i * 0x200, (int)DTSENC_work_D220->fA24, DTSENC_work_D220->f600);
             } else {
-                fF6B0_D220((int)D_0050AC6C_D220->fA20 + i * 0x200, (int)D_0050AC6C_D220->fA24, D_0050AC6C_D220->f600);
+                fF6B0_D220((int)DTSENC_work_D220->fA20 + i * 0x200, (int)DTSENC_work_D220->fA24, DTSENC_work_D220->f600);
             }
         } else {
-            fF440_D220(pcmInput, (int)D_0050AC6C_D220->fA20 + DTSENC_state_D220->f04 * 4, 0x80);
+            fF440_D220(pcmInput, (int)DTSENC_work_D220->fA20 + DTSENC_state_D220->f04 * 4, 0x80);
             if (DTSENC_state_D220->f04 == 0xE0) {
-                fF4C0_D220((int)D_0050AC6C_D220->fA20, (int)D_0050AC6C_D220->fA24, D_0050AC6C_D220->f600);
+                fF4C0_D220((int)DTSENC_work_D220->fA20, (int)DTSENC_work_D220->fA24, DTSENC_work_D220->f600);
             } else if (DTSENC_state_D220->f04 == 352) {
-                fF5A0_D220((int)D_0050AC6C_D220->fA20, (int)D_0050AC6C_D220->fA24, D_0050AC6C_D220->f600);
+                fF5A0_D220((int)DTSENC_work_D220->fA20, (int)DTSENC_work_D220->fA24, DTSENC_work_D220->f600);
             } else {
-                fF6B0_D220((int)D_0050AC6C_D220->fA20, (int)D_0050AC6C_D220->fA24, D_0050AC6C_D220->f600);
+                fF6B0_D220((int)DTSENC_work_D220->fA20, (int)DTSENC_work_D220->fA24, DTSENC_work_D220->f600);
             }
-            fF3E0_D220((int)D_0050AC6C_D220->fA20 + 0x200, (int)D_0050AC6C_D220->fA20, DTSENC_state_D220->f04);
+            fF3E0_D220((int)DTSENC_work_D220->fA20 + 0x200, (int)DTSENC_work_D220->fA20, DTSENC_state_D220->f04);
         }
         i++;
         pcmInput += 0x100;
-        fF800_D220(D_0050AC6C_D220->f600);
-        fF8D0_D220(D_0050AC6C_D220->f600, D_0050AC6C_D220->f800);
-        fF960_D220(D_0050AC6C_D220->f800, D_0050AC6C_D220->f600);
-        fFAC0_D220(D_0050AC6C_D220->f600, D_0050AC6C_D220->f800);
-        fFB90_D220(D_0050AC6C_D220->f800, D_0050AC6C_D220->f600);
-        fFC50_D220(D_0050AC6C_D220->f600, (int)D_0050AC6C_D220->fA28);
-        fFD60_D220(D_0050AC6C_D220->f600, (int)D_0050AC6C_D220->fA2C, D_0050AC6C_D220->f800);
-        fFE80_D220(D_0050AC6C_D220->f800, (int)D_0050AC6C_D220->fA30, D_0050AC6C_D220->f600);
-        fFFA0_D220(D_0050AC6C_D220->f600, (int)D_0050AC6C_D220->fA34, D_0050AC6C_D220->f800);
-        f01A0_D220(D_0050AC6C_D220->f800, (int)D_0050AC6C_D220->fA38, bandSamples, 0x40);
+        fF800_D220(DTSENC_work_D220->f600);
+        fF8D0_D220(DTSENC_work_D220->f600, DTSENC_work_D220->f800);
+        fF960_D220(DTSENC_work_D220->f800, DTSENC_work_D220->f600);
+        fFAC0_D220(DTSENC_work_D220->f600, DTSENC_work_D220->f800);
+        fFB90_D220(DTSENC_work_D220->f800, DTSENC_work_D220->f600);
+        fFC50_D220(DTSENC_work_D220->f600, (int)DTSENC_work_D220->fA28);
+        fFD60_D220(DTSENC_work_D220->f600, (int)DTSENC_work_D220->fA2C, DTSENC_work_D220->f800);
+        fFE80_D220(DTSENC_work_D220->f800, (int)DTSENC_work_D220->fA30, DTSENC_work_D220->f600);
+        fFFA0_D220(DTSENC_work_D220->f600, (int)DTSENC_work_D220->fA34, DTSENC_work_D220->f800);
+        f01A0_D220(DTSENC_work_D220->f800, (int)DTSENC_work_D220->fA38, bandSamples, 0x40);
         bandSamples += 0x10;
     } while (i < 4);
     if (useSprDma) {
-        DTSENC_dmaFromScratchpad((int)D_0050AC6C_D220->fA20 + 0x800, history, DTSENC_state_D220->f04 >> 2, 0x10000);
+        DTSENC_dmaFromScratchpad((int)DTSENC_work_D220->fA20 + 0x800, history, DTSENC_state_D220->f04 >> 2, 0x10000);
     } else {
-        fF3E0_D220((int)D_0050AC6C_D220->fA20, history, DTSENC_state_D220->f04);
+        fF3E0_D220((int)DTSENC_work_D220->fA20, history, DTSENC_state_D220->f04);
     }
 }
 #endif
@@ -426,17 +426,17 @@ struct C_D5B8 {
     float *pA20;
 };
 extern struct S_D5B8 *DTSENC_state_D5B8 __asm__("DTSENC_state");
-extern struct C_D5B8 *D_0050AC6C_D5B8 __asm__("D_0050AC6C");
-extern int D_0044C760_D5B8[] __asm__("D_0044C760");
-extern signed char D_0044DD38_D5B8[] __asm__("D_0044DD38");
+extern struct C_D5B8 *DTSENC_work_D5B8 __asm__("DTSENC_work");
+extern int DTSENC_scaleFactors_D5B8[] __asm__("DTSENC_scaleFactors");
+extern signed char DTSENC_smallScaleIndex_D5B8[] __asm__("DTSENC_smallScaleIndex");
 
 /**
  * Quantizes and packs one channel's subband samples for a DTS 4.0 frame (mode 1).
  *
- * DTSENC_findBandPeaks finds each band's peak into +0xA20 of the work area D_0050AC6C; peak times the band weight (+0x0C of
- * DTSENC_state) gives the band's scale-factor index (D_0044DD38 below 4, else the log2 estimate checked against
- * D_0044C760), stored in the channel block's +0x04 array. Bands 0-13 are quantized to 10-bit codes (DTSENC_quantize10Bit) and
- * bands 14-23 to 8-bit codes (DTSENC_quantize8Bit), each scaled by 1 / D_0044C760[index], and written byte-swapped into the
+ * DTSENC_findBandPeaks finds each band's peak into +0xA20 of the work area DTSENC_work; peak times the band weight (+0x0C of
+ * DTSENC_state) gives the band's scale-factor index (DTSENC_smallScaleIndex below 4, else the log2 estimate checked against
+ * DTSENC_scaleFactors), stored in the channel block's +0x04 array. Bands 0-13 are quantized to 10-bit codes (DTSENC_quantize10Bit) and
+ * bands 14-23 to 8-bit codes (DTSENC_quantize8Bit), each scaled by 1 / DTSENC_scaleFactors[index], and written byte-swapped into the
  * output frame at ch * 220 + 234, the second 8 samples of each band 0x370 bytes further on.
  *
  * @param ch  the channel index
@@ -453,25 +453,25 @@ void DTSENC_quantizeChannel40(int ch) {
     int idx;
 
     blk = DTSENC_state_D5B8->ptrs[ch];
-    DTSENC_findBandPeaks(D_0050AC6C_D5B8, D_0050AC6C_D5B8->pA20);
+    DTSENC_findBandPeaks(DTSENC_work_D5B8, DTSENC_work_D5B8->pA20);
     sf = blk->sf;
     for (i = 0; i < 24; i++) {
-        x = D_0050AC6C_D5B8->pA20[i] * DTSENC_state_D5B8->fC[i];
+        x = DTSENC_work_D5B8->pA20[i] * DTSENC_state_D5B8->fC[i];
         if (x < 4.0f) {
-            idx = D_0044DD38_D5B8[(int)x];
+            idx = DTSENC_smallScaleIndex_D5B8[(int)x];
         } else {
             n = (int)((float)*(int *)&x * 6.524646e-7f) - 696;
             idx = n + 1;
-            if (x < (float)D_0044C760_D5B8[n]) {
+            if (x < (float)DTSENC_scaleFactors_D5B8[n]) {
                 idx = n;
             }
         }
         blk->sf[i] = idx;
     }
     out = DTSENC_state_D5B8->out + (ch * 220 + 234);
-    quantized = D_0050AC6C_D5B8->q;
+    quantized = DTSENC_work_D5B8->q;
     for (i = 0; i < 14; i++) {
-        DTSENC_quantize10Bit((char *)D_0050AC6C_D5B8 + i * 0x40, quantized, 1.0f / (float)D_0044C760_D5B8[sf[i]]);
+        DTSENC_quantize10Bit((char *)DTSENC_work_D5B8 + i * 0x40, quantized, 1.0f / (float)DTSENC_scaleFactors_D5B8[sf[i]]);
         out[1] = quantized[0] >> 2;
         out[0] = (quantized[0] << 6) | (quantized[1] >> 4);
         out[3] = (quantized[1] << 4) | (quantized[2] >> 6);
@@ -495,7 +495,7 @@ void DTSENC_quantizeChannel40(int ch) {
         out += 10;
     }
     for (; i < 24; i++) {
-        DTSENC_quantize8Bit((char *)D_0050AC6C_D5B8 + i * 0x40, quantized, 1.0f / (float)D_0044C760_D5B8[sf[i]]);
+        DTSENC_quantize8Bit((char *)DTSENC_work_D5B8 + i * 0x40, quantized, 1.0f / (float)DTSENC_scaleFactors_D5B8[sf[i]]);
         codeBytes = (unsigned char *)quantized;
         out[1] = codeBytes[0];
         out[0] = codeBytes[1];
@@ -620,9 +620,9 @@ struct C_DE08 {
     float *pA20;
 };
 extern struct S_DE08 *DTSENC_state_DE08 __asm__("DTSENC_state");
-extern struct C_DE08 *D_0050AC6C_DE08 __asm__("D_0050AC6C");
-extern int D_0044C760_DE08[] __asm__("D_0044C760");
-extern signed char D_0044DD38_DE08[] __asm__("D_0044DD38");
+extern struct C_DE08 *DTSENC_work_DE08 __asm__("DTSENC_work");
+extern int DTSENC_scaleFactors_DE08[] __asm__("DTSENC_scaleFactors");
+extern signed char DTSENC_smallScaleIndex_DE08[] __asm__("DTSENC_smallScaleIndex");
 
 /**
  * Quantizes and packs one channel's subband samples for a DTS 5.1 frame (mode 2).
@@ -645,25 +645,25 @@ void DTSENC_quantizeChannel51(int ch) {
     int idx;
 
     blk = DTSENC_state_DE08->ptrs[ch];
-    DTSENC_findBandPeaks(D_0050AC6C_DE08, D_0050AC6C_DE08->pA20);
+    DTSENC_findBandPeaks(DTSENC_work_DE08, DTSENC_work_DE08->pA20);
     sf = blk->sf;
     for (i = 0; i < 24; i++) {
-        x = D_0050AC6C_DE08->pA20[i] * DTSENC_state_DE08->fC[i];
+        x = DTSENC_work_DE08->pA20[i] * DTSENC_state_DE08->fC[i];
         if (x < 4.0f) {
-            idx = D_0044DD38_DE08[(int)x];
+            idx = DTSENC_smallScaleIndex_DE08[(int)x];
         } else {
             n = (int)((float)*(int *)&x * 6.524646e-7f) - 696;
             idx = n + 1;
-            if (x < (float)D_0044C760_DE08[n]) {
+            if (x < (float)DTSENC_scaleFactors_DE08[n]) {
                 idx = n;
             }
         }
         blk->sf[i] = idx;
     }
     out = DTSENC_state_DE08->out + (ch * 172 + 284);
-    quantized = D_0050AC6C_DE08->q;
+    quantized = DTSENC_work_DE08->q;
     for (i = 0; i < 5; i++) {
-        DTSENC_quantize10Bit((char *)D_0050AC6C_DE08 + i * 0x40, quantized, 1.0f / (float)D_0044C760_DE08[sf[i]]);
+        DTSENC_quantize10Bit((char *)DTSENC_work_DE08 + i * 0x40, quantized, 1.0f / (float)DTSENC_scaleFactors_DE08[sf[i]]);
         out[1] = (out[1] & 0xF8) | (quantized[0] >> 7);
         out[0] = (quantized[0] << 1) | (quantized[1] >> 9);
         out[3] = quantized[1] >> 1;
@@ -689,7 +689,7 @@ void DTSENC_quantizeChannel51(int ch) {
         out += 10;
     }
     for (; i < 14; i++) {
-        DTSENC_quantize8Bit((char *)D_0050AC6C_DE08 + i * 0x40, quantized, 1.0f / (float)D_0044C760_DE08[sf[i]]);
+        DTSENC_quantize8Bit((char *)DTSENC_work_DE08 + i * 0x40, quantized, 1.0f / (float)DTSENC_scaleFactors_DE08[sf[i]]);
         out[1] = (out[1] & 0xF8) | (((unsigned char *)quantized)[0] >> 5);
         out[0] = (((unsigned char *)quantized)[0] << 3) | (((unsigned char *)quantized)[1] >> 5);
         out[3] = (((unsigned char *)quantized)[1] << 3) | (((unsigned char *)quantized)[2] >> 5);
@@ -711,7 +711,7 @@ void DTSENC_quantizeChannel51(int ch) {
         out += 8;
     }
     for (; i < 24; i += 2) {
-        DTSENC_quantize5Bit((char *)D_0050AC6C_DE08 + i * 0x40, quantized, 1.0f / (float)D_0044C760_DE08[sf[i]]);
+        DTSENC_quantize5Bit((char *)DTSENC_work_DE08 + i * 0x40, quantized, 1.0f / (float)DTSENC_scaleFactors_DE08[sf[i]]);
         out[1] = (out[1] & 0xF8) | (((unsigned char *)quantized)[0] >> 2);
         out[0] = (((unsigned char *)quantized)[0] << 6) | (((unsigned char *)quantized)[1] << 1) | (((unsigned char *)quantized)[2] >> 4);
         out[3] = (((unsigned char *)quantized)[2] << 4) | (((unsigned char *)quantized)[3] >> 1);
@@ -724,8 +724,8 @@ void DTSENC_quantizeChannel51(int ch) {
         out[0x35E] = (((unsigned char *)quantized)[11] << 7) | (((unsigned char *)quantized)[12] << 2) | (((unsigned char *)quantized)[13] >> 3);
         out[0x361] = ((unsigned char *)quantized)[14] | (((unsigned char *)quantized)[13] << 5);
         out[0x360] = (out[0x360] & 7) | (((unsigned char *)quantized)[15] << 3);
-        DTSENC_quantize5Bit((char *)D_0050AC6C_DE08 + (i + 1) * 0x40, quantized,
-                            1.0f / (float)D_0044C760_DE08[sf[i + 1]]);
+        DTSENC_quantize5Bit((char *)DTSENC_work_DE08 + (i + 1) * 0x40, quantized,
+                            1.0f / (float)DTSENC_scaleFactors_DE08[sf[i + 1]]);
         out[4] = (out[4] & 0xF8) | (((unsigned char *)quantized)[0] >> 2);
         out[7] = (((unsigned char *)quantized)[0] << 6) | (((unsigned char *)quantized)[1] << 1) | (((unsigned char *)quantized)[2] >> 4);
         out[6] = (((unsigned char *)quantized)[2] << 4) | (((unsigned char *)quantized)[3] >> 1);
@@ -854,7 +854,7 @@ INCLUDE_ASM("ealib/snd/dtsenc", DTSENC_getBufferSizes);
  *
  * Quality below 34 gives a filter length of 0xE0, below 67 0x160 and up to 100 0x1E0; mode 1 (DTS 4.0) has 4 channels
  * and mode 2 (5.1) 5. The state size is (length * 4 + 0x3C) * channels + 168 and the work size (2 * length + 0x200) * 4
- * + 0xC00. DTSENC_install installs it as the size hook D_0050C840, which SNDPLATFORM_init calls before allocating.
+ * + 0xC00. DTSENC_install installs it as the size hook SNDDRV_dtsGetBufferSizes, which SNDPLATFORM_init calls before allocating.
  *
  * @param mode  the mode (1 = DTS 4.0, 2 = DTS 5.1)
  * @param quality  the quality (0-100)
@@ -884,8 +884,8 @@ INCLUDE_ASM("ealib/snd/dtsenc", DTSENC_init);
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern struct sAC68 *DTSENC_state_ED30 __asm__("DTSENC_state");
 
-extern float D_0044CA40_ED30[] __asm__("D_0044CA40");
-extern float D_0044C700_ED30[] __asm__("D_0044C700");
+extern float DTSENC_scaledTransformCoefs_ED30[] __asm__("DTSENC_scaledTransformCoefs");
+extern float DTSENC_transformCoefs_ED30[] __asm__("DTSENC_transformCoefs");
 
 /**
  * Sets up the DTS encoder state in a buffer for a mode and quality.
@@ -894,8 +894,8 @@ extern float D_0044C700_ED30[] __asm__("D_0044C700");
  * 0x160 or 0x1E0, as DTSENC_getBufferSizes), channel count +0x01 (4 for mode 1, 5 for mode 2), no output buffer (+0x08), mode
  * +0x00; then a block per channel (+0x84 array) with a zeroed filter history of +0x04 words, and the LFE state +0x6C
  * cleared. The band weights +0x0C are 1/511 (10-bit bands), 1/127 (8-bit) and 1/15 (5-bit) per the mode's band split,
- * and the coefficient table D_0044CA40 is rebuilt from D_0044C700 divided by a per-split constant. Installed by
- * DTSENC_install as the setup hook D_0050C844.
+ * and the coefficient table DTSENC_scaledTransformCoefs is rebuilt from DTSENC_transformCoefs divided by a per-split constant. Installed by
+ * DTSENC_install as the setup hook SNDDRV_dtsInit.
  *
  * @param mode  1 for DTS 4.0, 2 for DTS 5.1
  * @param rate  the quality (0-100)
@@ -950,26 +950,26 @@ int DTSENC_init(int mode, int rate, char *buf) {
     case 1:
         for (; i < 14; i++) {
             DTSENC_state_ED30->f0C[i] = 1.0f / 511.0f;
-            D_0044CA40_ED30[i] = D_0044C700_ED30[i] / 0.010999918f;
+            DTSENC_scaledTransformCoefs_ED30[i] = DTSENC_transformCoefs_ED30[i] / 0.010999918f;
         }
         for (; i < 24; i++) {
             DTSENC_state_ED30->f0C[i] = 1.0f / 127.0f;
-            D_0044CA40_ED30[i] = D_0044C700_ED30[i] / 0.035000086f;
+            DTSENC_scaledTransformCoefs_ED30[i] = DTSENC_transformCoefs_ED30[i] / 0.035000086f;
         }
         break;
     case 2:
     default:
         for (; i < 5; i++) {
             DTSENC_state_ED30->f0C[i] = 1.0f / 511.0f;
-            D_0044CA40_ED30[i] = D_0044C700_ED30[i] / 0.010999918f;
+            DTSENC_scaledTransformCoefs_ED30[i] = DTSENC_transformCoefs_ED30[i] / 0.010999918f;
         }
         for (; i < 14; i++) {
             DTSENC_state_ED30->f0C[i] = 1.0f / 127.0f;
-            D_0044CA40_ED30[i] = D_0044C700_ED30[i] / 0.035000086f;
+            DTSENC_scaledTransformCoefs_ED30[i] = DTSENC_transformCoefs_ED30[i] / 0.035000086f;
         }
         for (; i < 24; i++) {
             DTSENC_state_ED30->f0C[i] = 1.0f / 15.0f;
-            D_0044CA40_ED30[i] = D_0044C700_ED30[i] / 0.19000006f;
+            DTSENC_scaledTransformCoefs_ED30[i] = DTSENC_transformCoefs_ED30[i] / 0.19000006f;
         }
         break;
     }
@@ -1002,28 +1002,28 @@ struct S_F0F0 {
     int *ptrs[1];
 };
 extern struct S_F0F0 *DTSENC_state_F0F0 __asm__("DTSENC_state");
-extern struct C_F0F0 *D_0050AC6C_F0F0 __asm__("D_0050AC6C");
+extern struct C_F0F0 *DTSENC_work_F0F0 __asm__("DTSENC_work");
 extern char D_0044C980_F0F0[] __asm__("D_0044C980");
 extern char D_0044C990_F0F0[] __asm__("D_0044C990");
 extern char D_0044C9B0_F0F0[] __asm__("D_0044C9B0");
 extern char D_0044C9E0_F0F0[] __asm__("D_0044C9E0");
-extern char D_0044CA40_F0F0[] __asm__("D_0044CA40");
-extern char D_0044CB00_F0F0[] __asm__("D_0044CB00");
-extern char D_0044CF00_F0F0[] __asm__("D_0044CF00");
-extern char D_0044D500_F0F0[] __asm__("D_0044D500");
+extern char DTSENC_scaledTransformCoefs_F0F0[] __asm__("DTSENC_scaledTransformCoefs");
+extern char DTSENC_window4Tap_F0F0[] __asm__("DTSENC_window4Tap");
+extern char DTSENC_window6Tap_F0F0[] __asm__("DTSENC_window6Tap");
+extern char DTSENC_window8Tap_F0F0[] __asm__("DTSENC_window8Tap");
 extern void f_C968_F0F0(char *, char *, int, int) __asm__("DTSENC_dmaToScratchpad");
 extern void f_D220_F0F0(int, struct C_F0F0 *, int) __asm__("DTSENC_analyzeChannel");
 
 /**
  * Encodes one DTS frame from the channels' PCM input into an output buffer.
  *
- * Fails with -3 for an odd @p key or an input not 16-byte aligned. Places the work area D_0050AC6C in @p buf (aligned
- * to 16): in the scratchpad (+0xA3C set) it DMAs the window table for the filter length (D_0044CB00, D_0044CF00 or
- * D_0044D500) and the transform tables (D_0044C980) in with DTSENC_dmaToScratchpad, otherwise it points at them in place. When
+ * Fails with -3 for an odd @p key or an input not 16-byte aligned. Places the work area DTSENC_work in @p buf (aligned
+ * to 16): in the scratchpad (+0xA3C set) it DMAs the window table for the filter length (DTSENC_window4Tap, DTSENC_window6Tap or
+ * DTSENC_window8Tap) and the transform tables (D_0044C980) in with DTSENC_dmaToScratchpad, otherwise it points at them in place. When
  * @p key differs from the state's output buffer (+0x08 of DTSENC_state) it stores it, resets the bit position and writes
  * the frame header (DTSENC_writeFrameHeader). Each channel then goes through DTSENC_analyzeChannel and is packed by DTSENC_quantizeChannel40 (mode
  * 1) or DTSENC_quantizeChannel51 (mode 2), and the scale factors by DTSENC_packScaleFactors40 or DTSENC_packScaleFactors51. Installed by DTSENC_install as
- * the encode hook D_0050C848.
+ * the encode hook SNDDRV_dtsEncodeFrame.
  *
  * @param data  the per-channel PCM input pointers
  * @param key  the output frame buffer (misnamed: it is a pointer, not a key)
@@ -1037,43 +1037,43 @@ int DTSENC_encodeFrame(int *data, int key, char *buf) {
         return -3;
     }
     buf = (char *)((((int)buf - 1) | 0xF) + 1);
-    D_0050AC6C_F0F0 = (struct C_F0F0 *)buf;
-    D_0050AC6C_F0F0->flagA3C = ((int)buf & 0x70000000) == 0x70000000;
-    if (D_0050AC6C_F0F0->flagA3C) {
+    DTSENC_work_F0F0 = (struct C_F0F0 *)buf;
+    DTSENC_work_F0F0->flagA3C = ((int)buf & 0x70000000) == 0x70000000;
+    if (DTSENC_work_F0F0->flagA3C) {
         buf += 0xA40;
-        D_0050AC6C_F0F0->pA24 = buf;
+        DTSENC_work_F0F0->pA24 = buf;
         if (DTSENC_state_F0F0->n4 == 0xE0) {
-            f_C968_F0F0(D_0044CB00_F0F0, buf, 0x40, 0);
+            f_C968_F0F0(DTSENC_window4Tap_F0F0, buf, 0x40, 0);
             buf += 0x400;
         } else if (DTSENC_state_F0F0->n4 == 352) {
-            f_C968_F0F0(D_0044CF00_F0F0, buf, 0x60, 0);
+            f_C968_F0F0(DTSENC_window6Tap_F0F0, buf, 0x60, 0);
             buf += 0x600;
         } else {
-            f_C968_F0F0(D_0044D500_F0F0, buf, 0x80, 0);
+            f_C968_F0F0(DTSENC_window8Tap_F0F0, buf, 0x80, 0);
             buf += 0x800;
         }
-        D_0050AC6C_F0F0->pA20 = buf;
+        DTSENC_work_F0F0->pA20 = buf;
         buf += (DTSENC_state_F0F0->n4 + 0x200) * 4;
-        D_0050AC6C_F0F0->pA28 = buf;
-        D_0050AC6C_F0F0->pA2C = buf + 0x10;
-        D_0050AC6C_F0F0->pA30 = buf + 0x30;
-        D_0050AC6C_F0F0->pA34 = buf + 0x60;
-        D_0050AC6C_F0F0->pA38 = buf + 0xC0;
+        DTSENC_work_F0F0->pA28 = buf;
+        DTSENC_work_F0F0->pA2C = buf + 0x10;
+        DTSENC_work_F0F0->pA30 = buf + 0x30;
+        DTSENC_work_F0F0->pA34 = buf + 0x60;
+        DTSENC_work_F0F0->pA38 = buf + 0xC0;
         f_C968_F0F0(D_0044C980_F0F0, buf, 18, 0x10000);
     } else {
-        D_0050AC6C_F0F0->pA20 = buf + 0xA40;
+        DTSENC_work_F0F0->pA20 = buf + 0xA40;
         if (DTSENC_state_F0F0->n4 == 0xE0) {
-            D_0050AC6C_F0F0->pA24 = D_0044CB00_F0F0;
+            DTSENC_work_F0F0->pA24 = DTSENC_window4Tap_F0F0;
         } else if (DTSENC_state_F0F0->n4 == 352) {
-            D_0050AC6C_F0F0->pA24 = D_0044CF00_F0F0;
+            DTSENC_work_F0F0->pA24 = DTSENC_window6Tap_F0F0;
         } else if (DTSENC_state_F0F0->n4 == 0x1E0) {
-            D_0050AC6C_F0F0->pA24 = D_0044D500_F0F0;
+            DTSENC_work_F0F0->pA24 = DTSENC_window8Tap_F0F0;
         }
-        D_0050AC6C_F0F0->pA28 = D_0044C980_F0F0;
-        D_0050AC6C_F0F0->pA2C = D_0044C990_F0F0;
-        D_0050AC6C_F0F0->pA30 = D_0044C9B0_F0F0;
-        D_0050AC6C_F0F0->pA34 = D_0044C9E0_F0F0;
-        D_0050AC6C_F0F0->pA38 = D_0044CA40_F0F0;
+        DTSENC_work_F0F0->pA28 = D_0044C980_F0F0;
+        DTSENC_work_F0F0->pA2C = D_0044C990_F0F0;
+        DTSENC_work_F0F0->pA30 = D_0044C9B0_F0F0;
+        DTSENC_work_F0F0->pA34 = D_0044C9E0_F0F0;
+        DTSENC_work_F0F0->pA38 = DTSENC_scaledTransformCoefs_F0F0;
     }
     if (DTSENC_state_F0F0->key != key) {
         DTSENC_state_F0F0->key = key;
@@ -1084,7 +1084,7 @@ int DTSENC_encodeFrame(int *data, int key, char *buf) {
         if (data[i] & 0xF) {
             return -3;
         }
-        f_D220_F0F0(data[i], D_0050AC6C_F0F0, *DTSENC_state_F0F0->ptrs[i]);
+        f_D220_F0F0(data[i], DTSENC_work_F0F0, *DTSENC_state_F0F0->ptrs[i]);
         if (DTSENC_state_F0F0->mode == 1) {
             DTSENC_quantizeChannel40(i);
         } else {

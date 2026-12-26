@@ -7,7 +7,7 @@
 
 #ifdef SKIP_ASM
 struct layer_data;
-extern layer_data* ld __asm__("D_0050A088") __attribute__((section(".bss")));
+extern layer_data* ld __asm__("mpeg2_ld") __attribute__((section(".bss")));
 #endif
 
 //100%

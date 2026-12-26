@@ -21,7 +21,7 @@ INCLUDE_ASM("ealib/snd/satospkr", SNDI_equalpower);
  * Computes an equal-power gain pair for an angle between two speaker angles.
  *
  * Angles are in 1/65535 of a turn. t = (angle - fromAngle) / (toAngle - fromAngle) * pi / 2; out[0] = sine(t)
- * (SNDI_sin), out[1] = cosine(t) (SNDI_cos). Called three times by func_003BC0B0.
+ * (SNDI_sin), out[1] = cosine(t) (SNDI_cos). Called three times by SNDI_precalcaztospkrvol.
  *
  * @param out  receives the two gains
  * @param toAngle  the second speaker's angle
@@ -39,7 +39,7 @@ void SNDI_equalpower(float *out, int toAngle, int fromAngle, int angle) {
 #endif
 
 //100%
-INCLUDE_ASM("ealib/snd/satospkr", func_003BC0B0);
+INCLUDE_ASM("ealib/snd/satospkr", SNDI_precalcaztospkrvol);
 #ifdef SKIP_ASM
 /* the speaker angles per output count, 6 per row (16 bits a turn); sndgs + 0x6C, addressed as its own symbol */
 struct SPKRANGLES_C0B0 { unsigned short angle[6]; };
@@ -57,7 +57,7 @@ extern char *SNDMEMI_alloc_C0B0(int size) __asm__("SNDMEMI_alloc");
  * equal power (SNDI_equalpower, 0..255); the others get 0. Below the first speaker's angle, five or more outputs pair
  * the first two speakers and fewer pair the first with the last (its angle less a turn); past the last one likewise.
  */
-void func_003BC0B0(void) {
+void SNDI_precalcaztospkrvol(void) {
     float gain[2];
     struct SPKRANGLES_C0B0 *spkr;
     int i;
@@ -122,7 +122,7 @@ extern unsigned char* sndaztospkr[];
  * Looks up the per-speaker gains for an azimuth.
  *
  * out[i] = speaker table i (sndaztospkr) at the azimuth's high byte / 255, for each configured speaker (options speaker
- * count). Called by func_003C38E0.
+ * count). Called by SNDPLATFORM_setpan.
  *
  * @param azimuth  the azimuth (16 bits a turn)
  * @param out  receives one gain per speaker

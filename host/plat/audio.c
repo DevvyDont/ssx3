@@ -69,7 +69,7 @@ void SNDSYS_entercritical(void);
 void SNDSYS_leavecritical(void);
 void* sceSifAllocIopHeap(unsigned int size);
 extern char D_0050C800[];           // the SIF DMA descriptor of the command buffer, SNDDRV_thread's per-tick send
-extern unsigned int D_00515D24;     // the mixer's share of the fast RAM (scratchpad), MIX_create
+extern unsigned int sndmixfastramleft;     // the mixer's share of the fast RAM (scratchpad), MIX_create
 extern int SNDDRV_reverbWorkSizeTable[10];  // bytes of SPU2 RAM the reverb modes take (both cores' work areas)
 
 // The EE kernel (plat/eekernel.c; Sony's eekernel.h records, the fields used here).
@@ -1263,8 +1263,8 @@ int SNDPLATFORM_init(void)
             break;
         }
     }
-    if (set->fastramaddr && set->fastramsize - (int)D_00515D24 > SNDDRV_state.scratchSave)
-        SNDDRV_state.scratchSave = (unsigned short)(set->fastramsize - (int)D_00515D24);
+    if (set->fastramaddr && set->fastramsize - (int)sndmixfastramleft > SNDDRV_state.scratchSave)
+        SNDDRV_state.scratchSave = (unsigned short)(set->fastramsize - (int)sndmixfastramleft);
     if (SNDDRV_state.scratchSave) {
         SNDSYS_entercritical();
         SNDDRV_state.scratchBuf = SNDMEMI_alloc(SNDDRV_state.scratchSave + 0x10);
