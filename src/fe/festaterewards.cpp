@@ -12,23 +12,14 @@
 #include "ui/uiengine.h"
 #include "ui/uiscreen.h"
 #include "fe/uistatebuypopup.h"
-#include "fe/festatenethelppopup.h"
-#include "fe/keyboardpopup.h"
-#include "fe/screenpopup.h"
 #include "main/ssxapp.h"
 #include "be/be.h"
-#include "be/beintoption.h"
 #include "fe/fecustom.h"
-#include "bx/bxutil.h"
 #include "bx/memnew.h"
-#include "bx/memory.h"
 #include "fe/festatecharequip.h"
-#include "fe/festatenet.h"
 #include "fe/festaterewards.h"
-#include "fe/ovstate.h"
 #include "libc.h"
 #include "main/all_in_one_main.h"
-#include "seg/libgcc.h"
 #include "util/bxps2memcard.h"
 #include "util/string16.h"
 #include "placementnew.h"
@@ -53,18 +44,7 @@
 #include "fe/festatepeakroom.h"
 #include "fe/festatemountainroom.h"
 #include "be/beintstat.h"
-#include "movie/mcoverlaymanager.h"
-#include "fe/festatelogin.h"
-#include "fe/festaterelogin.h"
-#include "fe/fememcard.h"
 #include "fe/festaterewardsroom.h"
-#include "online/onlineevent.h"
-#include "be/beintnetwork.h"
-#include "main/game.h"
-#include "fe/festateoptionssound.h"
-#include "replay/replay.h"
-#include "fe/festatenetconfig.h"
-#include "fe/festateonlinemainmenu.h"
 
 //100%
 INCLUDE_ASM("fe/festaterewards", countPeakEvents);
@@ -73,7 +53,7 @@ INCLUDE_ASM("fe/festaterewards", countPeakEvents);
 extern "C" int countPeakEvents(int peakNum, int trophyType)
 {
     int numEvents = 0;
-    for (int i = 0; i < 5; i++) {
+    for (int i = 0; i < kMaxTrophyEvents; i++) {
         if (gMedalsInfo[peakNum][trophyType][i].event >= 0) {
             numEvents++;
         } else {
@@ -310,7 +290,7 @@ INCLUDE_ASM("fe/festaterewards", onCreateScreen__25cFEStateRewardGalleryBase);
 #ifdef SKIP_ASM
 void cFEStateRewardGalleryBase::onCreateScreen()
 {
-    cUIScreen* screen = getEngine()->addScreenByHashName(this, GetHashValue32("129 rewardgallery"), 0);
+    cUIScreen* screen = mpEngine->addScreen(this, "129 rewardgallery");
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);
@@ -386,7 +366,7 @@ bool cFEStateRewardGalleryBase::onInputBegin(cUIInput* pInput)
             for (int j = 0; j < kNumColumns; j++) {
                 cUIIcon* icon = mpIcons[i][j];
                 if (icon != 0) {
-                    icon->setVisible(0);
+                    icon->setVisible(false);
                 }
             }
         }
@@ -530,19 +510,19 @@ void cFEStateRewardGalleryBase::onWidgetCreate(cUIThing* pWidget)
     } else if (name == GetHashValue32("Poster icon")) {
         switch (mRewardType) {
         case kRewardPoster:
-            ((cUIIcon*)pWidget)->setElement(getEngine()->getElement(GetHashValue32("poster icon")));
+            ((cUIIcon*)pWidget)->setElement(mpEngine->getElement("poster icon"));
             break;
         case kRewardCard:
-            ((cUIIcon*)pWidget)->setElement(getEngine()->getElement(GetHashValue32("trading card icon")));
+            ((cUIIcon*)pWidget)->setElement(mpEngine->getElement("trading card icon"));
             break;
         case kRewardArt:
-            ((cUIIcon*)pWidget)->setElement(getEngine()->getElement(GetHashValue32("art icon")));
+            ((cUIIcon*)pWidget)->setElement(mpEngine->getElement("art icon"));
             break;
         case kRewardVideo:
-            ((cUIIcon*)pWidget)->setElement(getEngine()->getElement(GetHashValue32("video icon")));
+            ((cUIIcon*)pWidget)->setElement(mpEngine->getElement("video icon"));
             break;
         case kRewardToy:
-            ((cUIIcon*)pWidget)->setElement(getEngine()->getElement(GetHashValue32("toys icon")));
+            ((cUIIcon*)pWidget)->setElement(mpEngine->getElement("toys icon"));
             break;
         }
     } else if (name == GetHashValue32("screentitle")) {
@@ -827,62 +807,52 @@ bool cFEStateRewardGalleryBase::isRewardOwned(int rIndex)
 //100%
 INCLUDE_ASM("fe/festaterewards", updateHelpText__25cFEStateRewardGalleryBasei);
 #ifdef SKIP_ASM
+// A reward to buy: here, or where it is sold.
+inline void cFEStateRewardGalleryBase::setBuyHelpText(int storeNum, const void* reward)
+{
+    if (mStoreNum >= 0) {
+        if (storeNum != mStoreNum) {
+            if (storeNum == 1)
+                setHelpText("kT_129HELPBuyInPeak1");
+            else if (storeNum == 2)
+                setHelpText("kT_129HELPBuyInPeak2");
+            else
+                setHelpText("kT_129HELPBuyInPeak3");
+        } else {
+            if (mMoney < getRewardCost(reward))
+                setHelpText("kT_129HELPSaveCashItem");
+            else
+                setHelpText("kT_129HELPBuyItem");
+        }
+    } else {
+        setHelpText("kT_129HELPBuyInCTM");
+    }
+}
+
 // What the player can do with the reward: look at it, buy it, save up for it, or where it is sold.
 void cFEStateRewardGalleryBase::updateHelpText(int rIndex)
 {
     if (mpHelpText == 0)
         return;
-    mpHelpText->setVisible(0);
+    mpHelpText->setVisible(false);
     const void* reward = getReward(rIndex);
     if (reward == 0)
         return;
     int storeNum = getRewardStoreNum(reward);
-    mpHelpText->setVisible(1);
+    mpHelpText->setVisible(true);
     if (mRewardType == kRewardCheatChar) {
         if (isRewardOwned(rIndex)) {
             setHelpText("kT_129HELPSelectCheatChar");
         } else if (storeNum < 0) {
             setHelpText(((const tCheatCharInfo*)reward)->mpHelpStringID);
         } else {
-            if (mStoreNum >= 0) {
-                if (storeNum != mStoreNum) {
-                    if (storeNum == 1)
-                        setHelpText("kT_129HELPBuyInPeak1");
-                    else if (storeNum == 2)
-                        setHelpText("kT_129HELPBuyInPeak2");
-                    else
-                        setHelpText("kT_129HELPBuyInPeak3");
-                } else {
-                    if (mMoney < getRewardCost(reward))
-                        setHelpText("kT_129HELPSaveCashItem");
-                    else
-                        setHelpText("kT_129HELPBuyItem");
-                }
-            } else {
-                setHelpText("kT_129HELPBuyInCTM");
-            }
+            setBuyHelpText(storeNum, reward);
         }
     } else {
         if (isRewardOwned(rIndex)) {
             setHelpText("kT_129HELPViewItem");
         } else {
-            if (mStoreNum >= 0) {
-                if (storeNum != mStoreNum) {
-                    if (storeNum == 1)
-                        setHelpText("kT_129HELPBuyInPeak1");
-                    else if (storeNum == 2)
-                        setHelpText("kT_129HELPBuyInPeak2");
-                    else
-                        setHelpText("kT_129HELPBuyInPeak3");
-                } else {
-                    if (mMoney < getRewardCost(reward))
-                        setHelpText("kT_129HELPSaveCashItem");
-                    else
-                        setHelpText("kT_129HELPBuyItem");
-                }
-            } else {
-                setHelpText("kT_129HELPBuyInCTM");
-            }
+            setBuyHelpText(storeNum, reward);
         }
     }
 }
@@ -899,7 +869,7 @@ void cFEStateRewardGalleryBase::updateRow(int rowNum)
     for (int column = 0; column < mMaxRewardColumns; column++, index++) {
         if (index < mNumTotalRewards) {
             show(mpIcons[rowNum][column], 1);
-            mpIconBacks[rowNum][column]->setVisible(1);
+            mpIconBacks[rowNum][column]->setVisible(true);
             if (isRewardOwned(index)) {
                 int iconID = getIconID(index);
                 if (iconID >= 0) {
@@ -923,7 +893,7 @@ void cFEStateRewardGalleryBase::updateRow(int rowNum)
             mpIcons[rowNum][column]->setColour(gFadedColour);
         } else {
             show(mpIcons[rowNum][column], 0);
-            mpIconBacks[rowNum][column]->setVisible(0);
+            mpIconBacks[rowNum][column]->setVisible(false);
         }
     }
 }
@@ -1050,9 +1020,9 @@ void cFEStateRewardGalleryBase::updateHighlither()
             highlighterPos.y = cellPos.y + mVertHilighterOffset;
             highlighterPos.x = cellPos.x + mHorizHilighterOffset;
             mpHilighter->setPosition(highlighterPos);
-            mpHilighter->setVisible(1);
+            mpHilighter->setVisible(true);
         } else {
-            mpHilighter->setVisible(0);
+            mpHilighter->setVisible(false);
         }
     }
     if (mpSelected == 0)
@@ -1438,7 +1408,7 @@ INCLUDE_ASM("fe/festaterewards", getTextureElement__31cFEStateRewardGalleryCheat
 // Cheat characters have no icon file: their pictures are in the UI file.
 const cTextureElement* cFEStateRewardGalleryCheatChars::getTextureElement(int index)
 {
-    return getEngine()->getElement(GetHashValue32(mpCheatChars[index]->mpIconName));
+    return mpEngine->getElement(mpCheatChars[index]->mpIconName);
 }
 #endif
 
@@ -1485,7 +1455,7 @@ INCLUDE_ASM("fe/festaterewards", onCreateScreen__21cFEStatePreviewReward);
 #ifdef SKIP_ASM
 void cFEStatePreviewReward::onCreateScreen()
 {
-    cUIScreen* screen = getEngine()->addScreenByHashName(this, GetHashValue32("130rewardposter"), 0);
+    cUIScreen* screen = mpEngine->addScreen(this, "130rewardposter");
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);
@@ -1509,16 +1479,16 @@ void cFEStatePreviewReward::onWidgetCreate(cUIThing* pWidget)
     if (name == GetHashValue32("Poster icon")) {
         switch (mRewardType) {
         case kRewardPoster:
-            ((cUIIcon*)pWidget)->setElement(getEngine()->getElement(GetHashValue32("poster icon")));
+            ((cUIIcon*)pWidget)->setElement(mpEngine->getElement("poster icon"));
             break;
         case kRewardCard:
-            ((cUIIcon*)pWidget)->setElement(getEngine()->getElement(GetHashValue32("trading card icon")));
+            ((cUIIcon*)pWidget)->setElement(mpEngine->getElement("trading card icon"));
             break;
         case kRewardArt:
-            ((cUIIcon*)pWidget)->setElement(getEngine()->getElement(GetHashValue32("art icon")));
+            ((cUIIcon*)pWidget)->setElement(mpEngine->getElement("art icon"));
             break;
         case kRewardToy:
-            ((cUIIcon*)pWidget)->setElement(getEngine()->getElement(GetHashValue32("toys icon")));
+            ((cUIIcon*)pWidget)->setElement(mpEngine->getElement("toys icon"));
             break;
         }
     } else if (name == GetHashValue32("screentitle")) {
@@ -1542,7 +1512,7 @@ void cFEStatePreviewReward::onWidgetCreate(cUIThing* pWidget)
     } else if (name == GetHashValue32("reward name")) {
         switch (mRewardType) {
         case kRewardCard:
-            pWidget->setVisible(0);
+            pWidget->setVisible(false);
             break;
         case kRewardPoster:
         case kRewardArt:
@@ -1555,13 +1525,13 @@ void cFEStatePreviewReward::onWidgetCreate(cUIThing* pWidget)
         }
     } else if (name == GetHashValue32("Square shape")) {
         mpGroup[kSquare] = pWidget;
-        pWidget->setVisible(0);
+        pWidget->setVisible(false);
     } else if (name == GetHashValue32("Horizontal shape")) {
         mpGroup[kHorizontal] = pWidget;
-        pWidget->setVisible(0);
+        pWidget->setVisible(false);
     } else if (name == GetHashValue32("Vertical shape")) {
         mpGroup[kVertical] = pWidget;
-        pWidget->setVisible(0);
+        pWidget->setVisible(false);
     } else if (name == GetHashValue32("Square bitmap")) {
         mpIcon[kSquare] = (cUIIcon*)pWidget;
     } else if (name == GetHashValue32("Horizontal bitmap")) {
@@ -1573,7 +1543,7 @@ void cFEStatePreviewReward::onWidgetCreate(cUIThing* pWidget)
     if (mOrientation >= 0) {
         if (mpIcon[mOrientation] != 0 && mpGroup[mOrientation] != 0) {
             mpIcon[mOrientation]->setTexture(mTextureID);
-            mpGroup[mOrientation]->setVisible(1);
+            mpGroup[mOrientation]->setVisible(true);
         }
     }
 }
@@ -1621,7 +1591,7 @@ bool cFEStatePreviewReward::onInputBegin(cUIInput* pInput)
         }
         for (int i = 0; i < kNumOrientations; i++) {
             if (mpIcon[i] != 0) {
-                mpIcon[i]->setVisible(0);
+                mpIcon[i]->setVisible(false);
             }
         }
         mpScreen->playFrame(mpScreen->getFrameByLabel(GetHashValue32("TransitionOut")), 1);
@@ -1694,7 +1664,7 @@ void cFEStatePreviewReward::updateTextureLoad()
     mTextureFileIndex = -1;
     if (mpIcon[mOrientation] != 0 && mpGroup[mOrientation] != 0) {
         mpIcon[mOrientation]->setTexture(mTextureID);
-        mpGroup[mOrientation]->setVisible(1);
+        mpGroup[mOrientation]->setVisible(true);
     }
 }
 #endif
@@ -1882,8 +1852,8 @@ cFEStateMountainRoom::cFEStateMountainRoom(cUIEngine* pEngine, signed char userN
     mTextureFileIndex = -1;
     mFrontTextureID = -1;
     mpPeakPassInfo = peakPass;
-    mpNotDoneElem = pEngine->getElement(GetHashValue32("dot_loc arrow"));
-    mpDoneElem = pEngine->getElement(GetHashValue32("dot_visit arrow"));
+    mpNotDoneElem = pEngine->getElement("dot_loc arrow");
+    mpDoneElem = pEngine->getElement("dot_visit arrow");
     loadPeakPass();
 }
 #endif
@@ -1908,7 +1878,7 @@ INCLUDE_ASM("fe/festaterewards", onCreateScreen__20cFEStateMountainRoom);
 #ifdef SKIP_ASM
 void cFEStateMountainRoom::onCreateScreen()
 {
-    cUIScreen* screen = getEngine()->addScreenByHashName(this, GetHashValue32("125mountainroom"), 0);
+    cUIScreen* screen = mpEngine->addScreen(this, "125mountainroom");
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);
@@ -1946,7 +1916,7 @@ INCLUDE_ASM("fe/festaterewards", onWidgetCreate__20cFEStateMountainRoomP8cUIThin
 template <class T> static inline void bindHidden(T*& member, cUIThing* pWidget)
 {
     member = (T*)pWidget;
-    pWidget->setVisible(0);
+    pWidget->setVisible(false);
 }
 
 // Keeps the screen's widgets as they are made. The menu's rows get their number: 0 the peak pass, 1 to 3 the peaks.
@@ -1973,7 +1943,7 @@ void cFEStateMountainRoom::onWidgetCreate(cUIThing* pWidget)
         char levelPicture[20] = "nm1w";
         cUIEngine* engine = mpEngine;
         levelPicture[2] = (unsigned char)mLevel + '0';
-        const cTextureElement* element = engine->getElement(GetHashValue32(levelPicture));
+        const cTextureElement* element = engine->getElement(levelPicture);
         ((cUIIcon*)pWidget)->setElement(element);
         return;
     }
@@ -2093,7 +2063,7 @@ bool cFEStateMountainRoom::onInputBegin(cUIInput* pInput)
                 sound = &gUISoundNull;
             }
             sound->playSound(cUISoundInterface::kMenuCancel);
-            mpPassGroup->setVisible(0);
+            mpPassGroup->setVisible(false);
         }
         return true;
     }
@@ -2172,7 +2142,7 @@ void cFEStateMountainRoom::onWidgetEvent(cUIThing* pWidget, unsigned int Event)
             }
             break;
         }
-        mpHelpText->setVisible(1);
+        mpHelpText->setVisible(true);
         mpHelpText->setUnicodeStringByID(stringID);
         break;
     }
@@ -2235,9 +2205,9 @@ INCLUDE_ASM("fe/festaterewards", showPassFront__20cFEStateMountainRoom);
 #ifdef SKIP_ASM
 void cFEStateMountainRoom::showPassFront()
 {
-    mpPassGroup->setVisible(1);
+    mpPassGroup->setVisible(true);
     if (mFrontTextureID >= 0) {
-        mpPassFrontGroup->setVisible(1);
+        mpPassFrontGroup->setVisible(true);
     }
 }
 #endif
@@ -2252,7 +2222,7 @@ INCLUDE_ASM("fe/festaterewards", updateMarkers__20cFEStateMountainRoom);
             markers[count]->setElement(mpDoneElem);    \
         else                                           \
             markers[count]->setElement(mpNotDoneElem); \
-        markers[count++]->setVisible(1);               \
+        markers[count++]->setVisible(true);               \
     }
 
 // Marks each event of the race and freestyle trophies on the mountain, by whether the character has a medal there.
@@ -2268,7 +2238,7 @@ void cFEStateMountainRoom::updateMarkers()
         for (int trophy = 0; trophy < kTROPHY_NUM; trophy++) {
             if (trophy == kTROPHY_EXPLORE || trophy == kTROPHY_EARNINGS)
                 continue;
-            for (int i = 0; i < 5; i++) {
+            for (int i = 0; i < kMaxTrophyEvents; i++) {
                 int event = gMedalsInfo[peak][trophy][i].event;
                 if (event < 0)
                     break;
@@ -2306,7 +2276,7 @@ cFEStatePeakRoom::cFEStatePeakRoom(cUIEngine* pEngine, signed char userNum, int 
     for (int i = kTROPHY_NUM - 1; i >= 0; i--) {
         mpTrophyIcons[i] = 0;
     }
-    for (int j = 0; j < 5; j++) {
+    for (int j = 0; j < kMaxTrophyEvents; j++) {
         mpMedals[j] = 0;
         mpMedalsBackground[j] = 0;
         mpMedalsText[j] = 0;
@@ -2323,7 +2293,7 @@ INCLUDE_ASM("fe/festaterewards", onCreateScreen__16cFEStatePeakRoom);
 #ifdef SKIP_ASM
 void cFEStatePeakRoom::onCreateScreen()
 {
-    cUIScreen* screen = getEngine()->addScreenByHashName(this, GetHashValue32("126peakroom"), 0);
+    cUIScreen* screen = mpEngine->addScreen(this, "126peakroom");
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);
@@ -2366,9 +2336,9 @@ void cFEStatePeakRoom::onWidgetCreate(cUIThing* pWidget)
             mpTrophyIcons[i] = (cUIIcon*)pWidget;
             if (rewards->isTrophyOwned(mUserNum, mCharID, mPeakNum, i)) {
                 tTrophyInfo* trophy = rewards->getTrophy(mPeakNum, i);
-                mpTrophyIcons[i]->setElement(getEngine()->getElement(GetHashValue32(trophy->mpIconName)));
+                mpTrophyIcons[i]->setElement(mpEngine->getElement(trophy->mpIconName));
             } else {
-                mpTrophyIcons[i]->setVisible(0);
+                mpTrophyIcons[i]->setVisible(false);
             }
             return;
         }
@@ -2377,40 +2347,40 @@ void cFEStatePeakRoom::onWidgetCreate(cUIThing* pWidget)
             return;
         }
     }
-    for (int j = 0; j < 5; j++) {
+    for (int j = 0; j < kMaxTrophyEvents; j++) {
         if (name == GetHashValue32(str_HuF[j])) {
             mpMedalsBackground[j] = (cUIIcon*)pWidget;
-            pWidget->setVisible(0);
+            pWidget->setVisible(false);
             pWidget->setMiscData(j);
             return;
         }
         if (name == GetHashValue32(modelWidgetNameTable[j])) {
             mpMedals[j] = (cUIIcon*)pWidget;
-            pWidget->setVisible(0);
+            pWidget->setVisible(false);
             pWidget->setMiscData(j);
             return;
         }
         if (name == GetHashValue32(textModelWidgetNameTable[j])) {
             mpMedalsText[j] = (cUIText*)pWidget;
-            pWidget->setVisible(0);
+            pWidget->setVisible(false);
             pWidget->setMiscData(j);
             return;
         }
         if (name == GetHashValue32(textBlockWidgetNameTable[j])) {
             mpMedalsTextBackground[j] = pWidget;
-            pWidget->setVisible(0);
+            pWidget->setVisible(false);
             pWidget->setMiscData(j);
             return;
         }
         if (name == GetHashValue32(checkWidgetNameTable[j])) {
             mpMedalsCheckMark[j] = (cUIIcon*)pWidget;
-            pWidget->setVisible(0);
+            pWidget->setVisible(false);
             pWidget->setMiscData(j);
             return;
         }
         if (name == GetHashValue32(noCheckWidgetNameTable[j])) {
             mpMedalsCrossMark[j] = (cUIIcon*)pWidget;
-            pWidget->setVisible(0);
+            pWidget->setVisible(false);
             pWidget->setMiscData(j);
             return;
         }
@@ -2449,7 +2419,7 @@ void cFEStatePeakRoom::onWidgetEvent(cUIThing* pWidget, unsigned int Event)
         int peakAndTrophy = (mPeakNum << 16) | pWidget->getMiscData();
         for (int i = 0; i < kTROPHY_NUM; i++) {
             if (mpTrophyIcons[i] != 0) {
-                mpTrophyIcons[i]->setVisible(0);
+                mpTrophyIcons[i]->setVisible(false);
             }
         }
         cUIState* prevState = mpEngine->mpCustom->getPrevState(this, peakAndTrophy);
@@ -2502,7 +2472,7 @@ void cFEStatePeakRoom::updateHelpText(int trophyType)
         } else {
             mpHelpText->setUnicodeStringByID(GetHashValue32("kT_HELP_LockedGoal"));
         }
-        mpHelpText->setVisible(1);
+        mpHelpText->setVisible(true);
     }
 }
 #endif
@@ -2525,30 +2495,30 @@ void cFEStatePeakRoom::updateMedalsList(int trophyType)
     cUIIcon** checkMarks = self->mpMedalsCheckMark;
     cUIIcon** crossMarks = self->mpMedalsCrossMark;
     numEvents = countPeakEvents(self->mPeakNum, trophyType);
-    for (int j = 0; j < 5; j++) {
-        self->mpMedals[j]->setVisible(0);
-        self->mpMedalsBackground[j]->setVisible(0);
-        self->mpMedalsText[j]->setVisible(0);
-        self->mpMedalsTextBackground[j]->setVisible(0);
-        self->mpMedalsCheckMark[j]->setVisible(0);
-        self->mpMedalsCrossMark[j]->setVisible(0);
+    for (int j = 0; j < kMaxTrophyEvents; j++) {
+        self->mpMedals[j]->setVisible(false);
+        self->mpMedalsBackground[j]->setVisible(false);
+        self->mpMedalsText[j]->setVisible(false);
+        self->mpMedalsTextBackground[j]->setVisible(false);
+        self->mpMedalsCheckMark[j]->setVisible(false);
+        self->mpMedalsCrossMark[j]->setVisible(false);
     }
     rewards = (cBERewardInterface*)cBE::getBE()->getInterface(kInt_Reward);
     for (i = 0; i < numEvents; i++) {
         int medal = getChallengeMedal(self->mUserNum, self->mCharID, self->mPeakNum, trophyType, i);
         setChallengeName(names[i], self->mPeakNum, trophyType, i);
-        names[i]->setVisible(1);
-        nameBars[i]->setVisible(1);
-        backgrounds[i]->setVisible(1);
+        names[i]->setVisible(true);
+        nameBars[i]->setVisible(true);
+        backgrounds[i]->setVisible(true);
         if (medal != kMEDAL_NONE) {
             tMedalInfo* medalInfo = rewards->getMedal(trophyType, medal);
             const cTextureElement* element =
-                    self->getEngine()->getElement(GetHashValue32(medalInfo->mpIconName));
+                    self->mpEngine->getElement(medalInfo->mpIconName);
             medals[i]->setElement(element);
-            medals[i]->setVisible(1);
-            checkMarks[i]->setVisible(1);
+            medals[i]->setVisible(true);
+            checkMarks[i]->setVisible(true);
         } else {
-            crossMarks[i]->setVisible(1);
+            crossMarks[i]->setVisible(true);
         }
     }
 }
@@ -2570,7 +2540,7 @@ cFEStateTrophyRoom::cFEStateTrophyRoom(cUIEngine* pEngine, signed char userNum, 
     mPeakNum = peakNum;
     mTrophyType = trophyType;
     mNumLoadingFiles = 0;
-    for (int i = 0; i < 5; i++) {
+    for (int i = 0; i < kMEDAL_NUM + 1; i++) {
         mTextureIDs[i] = -1;
         mTextureFileIndex[i] = -1;
     }
@@ -2584,7 +2554,7 @@ INCLUDE_ASM("fe/festaterewards", onCreateScreen__18cFEStateTrophyRoom);
 #ifdef SKIP_ASM
 void cFEStateTrophyRoom::onCreateScreen()
 {
-    cUIScreen* screen = getEngine()->addScreenByHashName(this, GetHashValue32("127trophyroom"), 0);
+    cUIScreen* screen = mpEngine->addScreen(this, "127trophyroom");
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);
@@ -2616,7 +2586,7 @@ void cFEStateTrophyRoom::onWidgetCreate(cUIThing* pWidget)
     }
     if (name == GetHashValue32("stats")) {
         mpStats = (cUIText*)pWidget;
-        pWidget->setVisible(0);
+        pWidget->setVisible(false);
         return;
     }
     if (name == GetHashValue32("screentitle")) {
@@ -2643,8 +2613,8 @@ void cFEStateTrophyRoom::onWidgetCreate(cUIThing* pWidget)
             int numEvents = countPeakEvents(mPeakNum, mTrophyType);
             pWidget->setMiscData(i);
             if (numEvents < i) {
-                pWidget->setVisible(0);
-                pWidget->setStatic(1);
+                pWidget->setVisible(false);
+                pWidget->setStatic(true);
             } else if (i == 0) {
                 ((cUIText*)pWidget)->setAsciiString(
                     ((cBERewardInterface*)cBE::getBE()->getInterface(kInt_Reward))->getTrophy(mPeakNum, mTrophyType)
@@ -2654,8 +2624,8 @@ void cFEStateTrophyRoom::onWidgetCreate(cUIThing* pWidget)
             }
         } else if (name == GetHashValue32(textBlockWidgetNameTable[i])) {
             if (countPeakEvents(mPeakNum, mTrophyType) < i) {
-                pWidget->setVisible(0);
-                pWidget->setStatic(1);
+                pWidget->setVisible(false);
+                pWidget->setStatic(true);
             }
         }
     }
@@ -2688,7 +2658,7 @@ void cFEStateTrophyRoom::onWidgetEvent(cUIThing* pWidget, unsigned int Event)
     switch (Event) {
     case kONPREV: {
         if (mpBigIcon != 0) {
-            mpBigIcon->setVisible(0);
+            mpBigIcon->setVisible(false);
         }
         cUIState* prevState = mpEngine->mpCustom->getPrevState(this, mPeakNum);
         if (prevState != 0) {
@@ -2724,7 +2694,7 @@ INCLUDE_ASM("fe/festaterewards", updateBigArt__18cFEStateTrophyRoomi);
 void cFEStateTrophyRoom::updateBigArt(int index)
 {
     if (index < 0) {
-        mpBigIcon->setVisible(0);
+        mpBigIcon->setVisible(false);
         return;
     }
     int textureID = -1;
@@ -2740,9 +2710,9 @@ void cFEStateTrophyRoom::updateBigArt(int index)
         }
     }
     if (textureID < 0) {
-        mpBigIcon->setVisible(0);
+        mpBigIcon->setVisible(false);
     } else {
-        mpBigIcon->setVisible(1);
+        mpBigIcon->setVisible(true);
         mpBigIcon->setTexture(textureID);
     }
 }
@@ -2755,9 +2725,9 @@ void cFEStateTrophyRoom::updateStats(int index)
 {
     if (mpStats != 0) {
         if (index == 0) {
-            mpStats->setVisible(0);
+            mpStats->setVisible(false);
         } else {
-            mpStats->setVisible(1);
+            mpStats->setVisible(true);
             setChallengeStats(mpStats, mUserNum, mCharID, mPeakNum, mTrophyType, index - 1);
         }
     }
@@ -2775,7 +2745,7 @@ void cFEStateTrophyRoom::loadTextures()
     mTextureFileIndex[0] = files->requestFile(
         mCharID, rewards->getTrophy(mPeakNum, mTrophyType)->mpTextureFileName, kBoltFileType_RewardTexture, 1, 0);
     mNumLoadingFiles = 1;
-    for (int medal = 0; medal < 4; medal++) {
+    for (int medal = 0; medal < kMEDAL_NUM; medal++) {
         const char* fileName = rewards->getMedal(mTrophyType, medal)->mpTextureFileName;
         if (fileName != 0) {
             mTextureFileIndex[medal + 1] =
@@ -2792,7 +2762,7 @@ INCLUDE_ASM("fe/festaterewards", updateTexturesLoad__18cFEStateTrophyRoom);
 void cFEStateTrophyRoom::updateTexturesLoad()
 {
     cFEBoltFileManager* files = SSXApp->RealFE->getBoltFileManager();
-    for (int i = 0; i < 5; i++) {
+    for (int i = 0; i < kMEDAL_NUM + 1; i++) {
         if (mTextureFileIndex[i] >= 0 && files->isFileLoaded(mCharID, mTextureFileIndex[i])) {
             SHAPEFILE* file = (SHAPEFILE*)files->getFileDataValue(mCharID, mTextureFileIndex[i]);
             mTextureIDs[i] = GrMan->AddTexture(INLINESHAPE_pointer(file, 0), "trph", 0, 1, -1);
@@ -2811,7 +2781,7 @@ INCLUDE_ASM("fe/festaterewards", purgeTextures__18cFEStateTrophyRoom);
 void cFEStateTrophyRoom::purgeTextures()
 {
     cFEBoltFileManager* files = SSXApp->RealFE->getBoltFileManager();
-    for (int i = 0; i < 5; i++) {
+    for (int i = 0; i < kMEDAL_NUM + 1; i++) {
         if (mTextureIDs[i] >= 0) {
             GrMan->RemoveTexture(mTextureIDs[i]);
         }
@@ -2842,7 +2812,7 @@ INCLUDE_ASM("fe/festaterewards", onCreateScreen__19cFEStateRewardsRoom);
 #ifdef SKIP_ASM
 void cFEStateRewardsRoom::onCreateScreen()
 {
-    cUIScreen* screen = getEngine()->addScreenByHashName(this, GetHashValue32("128rewardsroom"), 0);
+    cUIScreen* screen = mpEngine->addScreen(this, "128rewardsroom");
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);
