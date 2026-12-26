@@ -87,7 +87,7 @@ extern "C" void challengePlayer__11cFEStateNetPCcPvii(cFEStateNet* self, const c
 extern "C" void* cBXString_operatorE(void* self, void* other);
 extern "C" void sprintf1(void* str, const unsigned short* fmt, char* buf);
 extern "C" void refreshUserPopup__11cFEStateNetPCci(cFEStateNet* self, const char* a1, int a2);
-extern "C" int hasChallengeFrom__8BuddyManPc(void* self, const char* name);
+extern "C" int hasChallengeFrom__8BuddyManPCc(void* self, const char* name);
 extern "C" void openKeyboardWithAsciiLabel__11cFEStateNetPvPCcPciii(cFEStateNet* self, void* a1, const char* a2, char* a3, int a4,
     int a5,
         int a6);
@@ -2098,7 +2098,7 @@ void cFEStateNet::refreshUserPopup(const char* playerName, int fiveOptions)
 //100%
 INCLUDE_ASM("fe/festatenet", fillUserPopup__11cFEStateNetP12cScreenPopupPCcii);
 #ifdef SKIP_ASM
-extern "C" int func_002633C8(void* self, const char* name);
+extern "C" int isOnlineByName__8BuddyManPCc(void* self, const char* name);
 
 static inline void* GetSession_001AB478()
 {
@@ -2124,7 +2124,8 @@ static inline unsigned short* Text_001AB478(char* name)
  * Fills a user-actions popup for a player: challenge, read/send message, messenger add/remove, block/unblock.
  *
  * Stores the name in LobbyMan_mLobbyMan->mOpponent and as the ASCII title (layer 3). With @p fiveOptions: 5 options, id
- * 2059, the last being "kT_235ReportAbuse". Else a player online (func_002633C8) who is in SSX 3 (BuddyMan::isInSameGameByName) or has
+ * 2059, the last being "kT_235ReportAbuse". Else a player online (isOnlineByName__8BuddyManPCc) who is in SSX 3
+ * (BuddyMan::isInSameGameByName) or has
  * challenged gets 4 options, id 2059; anyone else 3 options, id 2060 (no challenge). The challenge option reads
  * ChallengeReceived when a challenge is pending (BuddyMan::hasChallengeFrom); the message option Read or Send (BuddyMan::hasMessageFrom); the
  * messenger and block options carry confirmation texts built in mustrStatusLine1 / mustrStatusLine2 (BuddyMan::isBuddyByName and
@@ -2145,7 +2146,7 @@ void cFEStateNet::fillUserPopup(cScreenPopup* popup, const char* namePtr, int fi
     const char* name = namePtr;
     cScreenPopup* popupData = (cScreenPopup*)popup;
     int stateA = ((BuddyMan*)GetSession_001AB478())->isInSameGameByName(name);
-    int stateB = ((BuddyMan*)GetSession_001AB478())->func_002633C8(name);
+    int stateB = ((BuddyMan*)GetSession_001AB478())->isOnlineByName__8BuddyManPCc(name);
     int n = 0;
     cPopupInfo* sub = (cPopupInfo*)(&popupData->info);
     LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
@@ -2266,7 +2267,7 @@ void cFEStateNet::openPlayerMessages(const char* playerName, void* popup, int ev
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenet", toggleBlockPlayer__11cFEStateNetPCcPi);
+INCLUDE_ASM("fe/festatenet", toggleBlockPlayer__11cFEStateNetPCcP17eBuddyRosterError);
 #ifdef SKIP_ASM
 /**
  * Blocks or unblocks a player through BuddyMan (BuddyMan::moveToRosterList with kind 1).
@@ -2325,7 +2326,7 @@ void cFEStateNet::challengePlayer(const char* playerName, void* popup, int event
     if (BuddyMan_mBuddyMan == 0) {
         LobbyMan_mLobbyMan->disconnect();
     }
-    if (hasChallengeFrom__8BuddyManPc(BuddyMan_mBuddyMan, playerName)) {
+    if (hasChallengeFrom__8BuddyManPCc(BuddyMan_mBuddyMan, playerName)) {
         cUIState* newPopup = new ("cFEStateChallengeReceivedPopup", 0x100, 0)
             cFEStateChallengeReceivedPopup(mpEngine, this, playerName);
         if (fromPopup) {
@@ -2354,7 +2355,7 @@ void cFEStateNet::challengePlayer(const char* playerName, void* popup, int event
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenet", toggleBuddy__11cFEStateNetPCcPi);
+INCLUDE_ASM("fe/festatenet", toggleBuddy__11cFEStateNetPCcP17eBuddyRosterError);
 #ifdef SKIP_ASM
 /**
  * Adds a player to or removes him from the messenger through BuddyMan (BuddyMan::moveToRosterList with kind 0).

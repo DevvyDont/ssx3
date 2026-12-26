@@ -614,8 +614,8 @@ ea-file	FILE_load	util/localefile	loadFile__11cLocaleFilePCcc	util/localefile.cp
 ea-mem	MEM_fill	online/setupman	__9cSetupManiii	online/setupman.cpp	boundary
 ea-mem	MEM_fill	online/setupman	__9cSetupManiii	online/setupman.cpp	boundary
 ea-mem	MEM_copy	online/setupman	readMessage__9cSetupManPvi	online/setupman.cpp	boundary
-ea-mem	MEM_copy	online/setupman	cSetupMan_sendMessage	online/setupman.cpp	boundary
-ea-mem	MEM_copy	online/setupman	cSetupMan_sendMessage	online/setupman.cpp	boundary
+ea-mem	MEM_copy	online/setupman	sendMessage__9cSetupManPCvi	online/setupman.cpp	boundary
+ea-mem	MEM_copy	online/setupman	sendMessage__9cSetupManPCvi	online/setupman.cpp	boundary
 ea-mem	MEM_fill	online/sharedloginman	init__15cSharedLoginMan	online/sharedloginman.cpp	boundary
 ea-mem	MEM_fill	online/sharedloginman	startReadAccount__15cSharedLoginMan	online/sharedloginman.cpp	boundary
 ea-mem	MEM_fill	online/sharedloginman	sharedlogin_setAccountName	online/sharedloginman.cpp	boundary

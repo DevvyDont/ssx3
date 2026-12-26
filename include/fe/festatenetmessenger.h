@@ -37,7 +37,8 @@ struct tFEStringPtrVector {
     cBXString** mpEndOfStorage;     // 0xC [R] 0; [U] push_back compares mpFinish with it; the dtor frees
                                     //     [mpStart, mpEndOfStorage)
 
-    void insertAux(cBXString** pos, cBXString* const& x);
+    void insertAux(cBXString** pos, cBXString* const& x)
+        __asm__("vector_cBXString_M_insert_aux");
 
     // [L] gcc-2.95.3 libstdc++/stl/stl_vector.h's inline begin / operator[] (the vector is
     // std::vector<cBXString*>: insertAux is its _M_insert_aux).
@@ -115,7 +116,8 @@ struct cFEStateNetMessenger : public cFEStateNet {
     };
 
     // A buddy's row class (cFEStateNetMessenger::getBuddyStatus's result; names ours). [U] cFEStateNetMessenger::getBuddyStatus returns kBuddyFlagged for a roster
-    // entry with flag 0x100000 (BuddyMan::isTempEntry), kBuddyOnline when func_00263338 reports it online, else kBuddyOffline;
+    // entry with flag 0x100000 (BuddyMan::isTempEntry), kBuddyOnline when isOnline__8BuddyMani reports it online,
+    // else kBuddyOffline;
     // cFEStateNetMessenger::colourRow colours the row grey, light blue or dark blue by it.
     enum {
         kBuddyFlagged = 0,
@@ -138,7 +140,8 @@ struct cFEStateNetMessenger : public cFEStateNet {
     int getBuddyStatus(int idx);
     int getNameIndexForRow(int row);
     void handleKeyboardText();
-    void startFindUser(void* text);
+    void startFindUser(void* text)
+        __asm__("startFindUser__20cFEStateNetMessengerPCc");
     // Its own virtuals, slots 33-35 of cFEStateNetMessenger_vtbl:
     virtual void onFoundUserPopupEvent(void* popup, int event);                 // 33
     virtual void onUserActionsPopupEvent(void* popup, unsigned int kind);               // 34
@@ -154,7 +157,8 @@ struct cFEStateNetMessenger : public cFEStateNet {
     void appendFlaggedNames();
     bool hasName(const char* name);
     int findNameIndex(const char* name);
-    int findNameIndexByString(char** name);
+    int findNameIndexByString(char** name)
+        __asm__("findNameIndexByString__20cFEStateNetMessengerP9cBXString");
     void rebuildNameList();
     void showRowSelectIcon(int sel);
     bool showBuddyDetails(int idx);

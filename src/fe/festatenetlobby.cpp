@@ -498,7 +498,7 @@ void cFEStateLobbyMenu::joinRoomByName(const char* roomName, void* password)
 //100%
 INCLUDE_ASM("fe/festatenetlobby", createRoom__17cFEStateLobbyMenuPCcPcT1);
 #ifdef SKIP_ASM
-extern "C" void createRoom__8LobbyManiiPCc(void* self, char* a1, const char* a2, const char* a3);
+extern "C" void createRoom__8LobbyManPCcN21(void* self, char* a1, const char* a2, const char* a3);
 
 /**
  * Asks the lobby server to create a room, or reports that the room name is empty.
@@ -534,7 +534,7 @@ void cFEStateLobbyMenu::createRoom(const char* namePtr, char* channelName, const
         popup->info.mbReceivePrev = 0;
         this->showPopup(popup);
         LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
-        createRoom__8LobbyManiiPCc(lobbyMan, channelName, name, (int)strlen(extra) != 0 ? extra : 0);
+        createRoom__8LobbyManPCcN21(lobbyMan, channelName, name, (int)strlen(extra) != 0 ? extra : 0);
     }
 }
 #endif

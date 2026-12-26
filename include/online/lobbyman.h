@@ -238,19 +238,23 @@ struct LobbyMan {
     tLobbyAccount mAccount;         // 0x2B0 [R] ctor builds it; [U] onauthentication fills it
 
     // Methods bound to their retail symbols by asm labels.
-    void onconnectionmsg(int* msg);
-    void onuserlistupdate();
-    void onranklistupdate(int message);
+    void onconnectionmsg(int* msg)
+        __asm__("onconnectionmsg__8LobbyManP12LobbyApiMsgT");
+    void onuserlistupdate()
+        __asm__("onuserlistupdate__8LobbyManP12LobbyApiMsgT");
+    void onranklistupdate(int message)
+        __asm__("onranklistupdate__8LobbyManP12LobbyApiMsgT");
     void onlobbyconnect(LobbyApiMsgT* msg);
     void onaccountcreated(LobbyApiMsgT* msg);
     void onaccountedited(LobbyApiMsgT* msg);
     void onlostaccountrequestsent(LobbyApiMsgT* msg);
     void onlostpasswordrequestsent(LobbyApiMsgT* msg);
-    void onauthentication(LobbyApiMsgT* msg) __asm__("LobbyMan_onauthentication");
+    void onauthentication(LobbyApiMsgT* msg) __asm__("onauthentication__8LobbyManP12LobbyApiMsgT");
     void onpersonaselected(LobbyApiMsgT* msg);
     void onpersonacreated(LobbyApiMsgT* msg);
     void onpersonadeleted(LobbyApiMsgT* msg);
-    void onroomlistupdate();
+    void onroomlistupdate()
+        __asm__("onroomlistupdate__8LobbyManP12LobbyApiMsgT");
     void onRoomCreated(LobbyApiMsgT* msg);
     void onPingReceived(LobbyApiMsgT* msg);
     void onAbuseReportReceived(LobbyApiMsgT* msg);
@@ -265,32 +269,58 @@ struct LobbyMan {
     void onplaymsg(LobbyApiMsgT* msg);
     void onroomselected(LobbyApiMsgT* msg);
     void onchallengeresponse(LobbyApiMsgT* msg);
-    void LobbyFunctor_onroomlistupdate_invoke(void* message, LobbyMan* lobbyMan);
-    void LobbyFunctor_onuserlistupdate_invoke(void* message, LobbyMan* lobbyMan);
-    void LobbyFunctor_onranklistupdate_invoke(int message, LobbyMan* lobbyMan);
-    void LobbyFunctor_onincomingmsg_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan);
-    void LobbyFunctor_onchatmsg_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan);
-    void LobbyFunctor_onconnectionmsg_invoke(int* message, LobbyMan* lobbyMan);
-    void LobbyFunctor_onplaymsg_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan);
-    void LobbyFunctor_onlobbyconnect_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan);
-    void LobbyFunctor_onaccountcreated_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan);
-    void LobbyFunctor_onaccountedited_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan);
-    void LobbyFunctor_onlostaccountrequestsent_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan);
-    void LobbyFunctor_onlostpasswordrequestsent_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan);
-    void LobbyFunctor_onauthentication_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan);
-    void LobbyFunctor_onpersonaselected_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan);
-    void LobbyFunctor_onpersonacreated_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan);
-    void LobbyFunctor_onpersonadeleted_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan);
-    void LobbyFunctor_onroomselected_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan);
-    void LobbyFunctor_onRoomCreated_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan);
-    void LobbyFunctor_onPingReceived_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan);
-    void LobbyFunctor_onAbuseReportReceived_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan);
-    void LobbyFunctor_onNewsRetrieved_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan);
-    void LobbyFunctor_onRanklistRetrieved_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan);
-    void LobbyFunctor_onPlayerFound_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan);
-    void LobbyFunctor_onQuickMatchResponse_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan);
-    void LobbyFunctor_onchallengeresponse_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan);
-    void LobbyFunctor_onresultsreportresponse_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan);
+    void LobbyFunctor_onroomlistupdate_invoke(void* message, LobbyMan* lobbyMan)
+        __asm__("LobbyFunctor_onroomlistupdate_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv");
+    void LobbyFunctor_onuserlistupdate_invoke(void* message, LobbyMan* lobbyMan)
+        __asm__("LobbyFunctor_onuserlistupdate_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv");
+    void LobbyFunctor_onranklistupdate_invoke(int message, LobbyMan* lobbyMan)
+        __asm__("LobbyFunctor_onranklistupdate_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv");
+    void LobbyFunctor_onincomingmsg_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
+        __asm__("LobbyFunctor_onincomingmsg_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv");
+    void LobbyFunctor_onchatmsg_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
+        __asm__("LobbyFunctor_onchatmsg_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv");
+    void LobbyFunctor_onconnectionmsg_invoke(int* message, LobbyMan* lobbyMan)
+        __asm__("LobbyFunctor_onconnectionmsg_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv");
+    void LobbyFunctor_onplaymsg_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
+        __asm__("LobbyFunctor_onplaymsg_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv");
+    void LobbyFunctor_onlobbyconnect_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
+        __asm__("LobbyFunctor_onlobbyconnect_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv");
+    void LobbyFunctor_onaccountcreated_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
+        __asm__("LobbyFunctor_onaccountcreated_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv");
+    void LobbyFunctor_onaccountedited_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
+        __asm__("LobbyFunctor_onaccountedited_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv");
+    void LobbyFunctor_onlostaccountrequestsent_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
+        __asm__("LobbyFunctor_onlostaccountrequestsent_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv");
+    void LobbyFunctor_onlostpasswordrequestsent_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
+        __asm__("LobbyFunctor_onlostpasswordrequestsent_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv");
+    void LobbyFunctor_onauthentication_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
+        __asm__("LobbyFunctor_onauthentication_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv");
+    void LobbyFunctor_onpersonaselected_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
+        __asm__("LobbyFunctor_onpersonaselected_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv");
+    void LobbyFunctor_onpersonacreated_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
+        __asm__("LobbyFunctor_onpersonacreated_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv");
+    void LobbyFunctor_onpersonadeleted_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
+        __asm__("LobbyFunctor_onpersonadeleted_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv");
+    void LobbyFunctor_onroomselected_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
+        __asm__("LobbyFunctor_onroomselected_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv");
+    void LobbyFunctor_onRoomCreated_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
+        __asm__("LobbyFunctor_onRoomCreated_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv");
+    void LobbyFunctor_onPingReceived_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
+        __asm__("LobbyFunctor_onPingReceived_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv");
+    void LobbyFunctor_onAbuseReportReceived_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
+        __asm__("LobbyFunctor_onAbuseReportReceived_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv");
+    void LobbyFunctor_onNewsRetrieved_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
+        __asm__("LobbyFunctor_onNewsRetrieved_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv");
+    void LobbyFunctor_onRanklistRetrieved_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
+        __asm__("LobbyFunctor_onRanklistRetrieved_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv");
+    void LobbyFunctor_onPlayerFound_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
+        __asm__("LobbyFunctor_onPlayerFound_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv");
+    void LobbyFunctor_onQuickMatchResponse_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
+        __asm__("LobbyFunctor_onQuickMatchResponse_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv");
+    void LobbyFunctor_onchallengeresponse_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
+        __asm__("LobbyFunctor_onchallengeresponse_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv");
+    void LobbyFunctor_onresultsreportresponse_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
+        __asm__("LobbyFunctor_onresultsreportresponse_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv");
     void createConfig();
     void destroyConfig();
     int getConfigValue(const char* key, int def);
@@ -301,7 +331,8 @@ struct LobbyMan {
     void sendChatMessage(const char* value);
     void postChatEvent(const char* sender, const char* text);
     void update();
-    void sendRequest(int newState, int tag, void* cb, int callback, float timeout);
+    void sendRequest(int newState, int tag, void* cb, int callback, float timeout)
+        __asm__("sendRequest__8LobbyManiiPCcPFP12LobbyApiRefTP12LobbyApiMsgTPv_vf");
     void connect(int conn);
     void openLists();
     void disconnect();
@@ -323,7 +354,8 @@ struct LobbyMan {
     void joinRoomAt(int idx, const char* password);
     void joinRoom(const char* name, const char* password);
     char* getRoomName();
-    void createRoom(int namePrefix, int nameSuffix, const char* password);
+    void createRoom(int namePrefix, int nameSuffix, const char* password)
+        __asm__("createRoom__8LobbyManPCcN21");
     void pingPlayer(const char* key, int def);
     void pingUser(int userIndex);
     void reportAbuse(const char* name);
@@ -431,6 +463,6 @@ extern "C" char* lobbyman_getLanguageCode();
 extern "C" int cDirtysock_tag_TagFieldSetUnk(char* buf, int size, const char* key, const char* value);
 extern "C" int lobbyman_compareRosterNames(void* self, int sortParam, void* lhs, void* rhs);
 extern "C" void lobbyman_postEventToTopScreen(online::Event* event);
-void func_0025FC20(void* self);
+void func_0025FC20(void* self) __asm__("onmessagesent__8LobbyManP12LobbyApiMsgT");
 
 #endif /* ONLINE_LOBBYMAN_H */

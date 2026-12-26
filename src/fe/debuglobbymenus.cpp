@@ -706,7 +706,7 @@ void sEventList::clear()
 #endif
 
 //100%
-INCLUDE_ASM("fe/debuglobbymenus", insertAux__18tFEStringPtrVectorPP9cBXStringRCP9cBXString);
+INCLUDE_ASM("fe/debuglobbymenus", vector_cBXString_M_insert_aux);
 #ifdef SKIP_ASM
 static inline cBXString** sPtrVecDB778_allocate(unsigned int n)
 {

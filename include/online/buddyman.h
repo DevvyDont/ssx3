@@ -11,7 +11,8 @@
 //
 // Size 0xF0: BuddyMan::createInstance (the singleton creator) does operator new(0xF0, "BuddyMan", 0x20000000) and inlines the
 // constructor (0x40 = -1, 0xA4 = 0x15180, 0xEC = the empty cBXString rep cBXString_EmptyString, zeroes 0xAC..0xE8); the
-// instance is D_004A3328, destroyed by BuddyMan::destroyInstance (operator delete through BuddyMan__BuddyMan). No base class, no
+// instance is D_004A3328, destroyed by BuddyMan::destroyInstance (operator delete through _$_8BuddyMan). No base
+// class, no
 // vtable. The preview's BuddyMan is a smaller 0x34-byte class (operator new(0x34, "BuddyMan")); its connect /
 // disconnect / onconnect have the same shape, which places mpBuddyApi, mpRoster, miError, mfTimeout, mState and
 // mbDisconnected (preview 0x18..0x2C); retail added the connect strings in front and the vectors' layout changed.
@@ -113,35 +114,50 @@ struct BuddyMan {
     int mbLoggedIn;                     // 0x0E0 [R] ctor 0; [U] onconnect 'auth' ok 1, connect / disconnect 0;
                                         //       isConnected needs it
     int unk_0E4;                        // 0x0E4 [R] ctor 0; no other access seen
-    int mbRosterDone;                   // 0x0E8 [R] ctor 0; [U] onrosterupdate (BuddyMan_onrosterupdate) sets it at the first
+    int mbRosterDone;                   // 0x0E8 [R] ctor 0; [U] onrosterupdate
+                                        // (onrosterupdate__8BuddyManP12BuddyApiMsgT) sets it at the first
                                         //       'endr' message, onconnect / disconnect clear it; FE states read it
     cBXString mResource;                // 0x0EC [R] ctor stores the empty cBXString rep; a cBXString: [U] connect
                                         //       assigns the "BUDDYRESOURCE" string, setPresence / addBuddy read it
 
     // Methods bound to their retail symbols by asm labels.
-    void onconnect(int* msg);
-    void onrosterupdate(int* msg) __asm__("BuddyMan_onrosterupdate");
+    void onconnect(int* msg)
+        __asm__("onconnect__8BuddyManP12BuddyApiMsgT");
+    void onrosterupdate(int* msg) __asm__("onrosterupdate__8BuddyManP12BuddyApiMsgT");
     void onReceiveMessage(BuddyApiMsgT* msg);
-    void onBuddyDelete();
-    void onBuddyAdd();
-    void onBuddySend();
-    void BuddyFunctor_onconnect_invoke(int* message, BuddyMan* buddyMan);
-    void BuddyFunctor_onReceiveMessage_invoke(BuddyApiMsgT* message, BuddyMan* buddyMan);
-    void BuddyFunctor_onrosterupdate_invoke(int* message, BuddyMan* buddyMan);
-    void BuddyFunctor_onBuddyDelete_invoke(void* message, BuddyMan* buddyMan);
-    void BuddyFunctor_onBuddyAdd_invoke(void* message, BuddyMan* buddyMan);
-    void BuddyFunctor_onBuddySend_invoke(void* message, BuddyMan* buddyMan);
+    void onBuddyDelete()
+        __asm__("onBuddyDelete__8BuddyManP12BuddyApiMsgT");
+    void onBuddyAdd()
+        __asm__("onBuddyAdd__8BuddyManP12BuddyApiMsgT");
+    void onBuddySend()
+        __asm__("onBuddySend__8BuddyManP12BuddyApiMsgT");
+    void BuddyFunctor_onconnect_invoke(int* message, BuddyMan* buddyMan)
+        __asm__("BuddyFunctor_onconnect_invoke__8BuddyManP12BuddyApiRefTP12BuddyApiMsgTPv");
+    void BuddyFunctor_onReceiveMessage_invoke(BuddyApiMsgT* message, BuddyMan* buddyMan)
+        __asm__("BuddyFunctor_onReceiveMessage_invoke__8BuddyManP12BuddyApiRefTP12BuddyApiMsgTPv");
+    void BuddyFunctor_onrosterupdate_invoke(int* message, BuddyMan* buddyMan)
+        __asm__("BuddyFunctor_onrosterupdate_invoke__8BuddyManP12BuddyApiRefTP12BuddyApiMsgTPv");
+    void BuddyFunctor_onBuddyDelete_invoke(void* message, BuddyMan* buddyMan)
+        __asm__("BuddyFunctor_onBuddyDelete_invoke__8BuddyManP12BuddyApiRefTP12BuddyApiMsgTPv");
+    void BuddyFunctor_onBuddyAdd_invoke(void* message, BuddyMan* buddyMan)
+        __asm__("BuddyFunctor_onBuddyAdd_invoke__8BuddyManP12BuddyApiRefTP12BuddyApiMsgTPv");
+    void BuddyFunctor_onBuddySend_invoke(void* message, BuddyMan* buddyMan)
+        __asm__("BuddyFunctor_onBuddySend_invoke__8BuddyManP12BuddyApiRefTP12BuddyApiMsgTPv");
     void clearConnectSettings();
     void deleteMessages();
     void connect(const char* serverName, int port, const char* userName, const char* password, const char* resource);
     void reconnect();
     void disconnect();
     void update();
-    void createBuddyApi(void* resourceName);
+    void createBuddyApi(void* resourceName)
+        __asm__("createBuddyApi__8BuddyManPCc");
     void destroyBuddyApi();
-    void storeMessage(char* name, char* text, char* date);
-    void moveToRosterList(const char* name, int kind, void* out);
-    int addRosterEntry(char* name, int kind, int* err, char* other);
+    void storeMessage(char* name, char* text, char* date)
+        __asm__("storeMessage__8BuddyManPCcN21");
+    void moveToRosterList(const char* name, int kind, void* out)
+        __asm__("moveToRosterList__8BuddyManPCc16eBuddyRosterListP17eBuddyRosterError");
+    int addRosterEntry(char* name, int kind, int* err, char* other)
+        __asm__("addRosterEntry__8BuddyManPCc16eBuddyRosterListP17eBuddyRosterErrorP17tBuddyRosterEntry");
     int countNonTempEntries();
     int countTempEntries();
     int isBuddyByName(const char* name);
@@ -151,7 +167,8 @@ struct BuddyMan {
     int isTempEntry(int rosterIndex);
     int isTempEntryByName(const char* name);
     int findRosterEntry(const char* name);
-    int findRosterEntryNoCase(void** key);
+    int findRosterEntryNoCase(void** key)
+        __asm__("findRosterEntryNoCase__8BuddyManP9cBXString");
     int getNumRosterEntries();
     void* getRosterEntry(int idx);
     void* getBuddyEntry(int idx);
@@ -164,24 +181,29 @@ struct BuddyMan {
     int countMessagesFrom(int idx);
     int countMessagesFromName(const char* name);
     bool hasMessageFrom(const char* name);
-    bool hasAnyMessage(void** nameStr);
+    bool hasAnyMessage(void** nameStr)
+        __asm__("hasAnyMessage__8BuddyManP9cBXString");
     void addChallenge(char* name, int locationId, int gameMode, int gameEvent, int ranked, int multipliers,
                       int powerUps, int numberAI, int pointIcons, char* messageText, int statField2, int statTotal,
-                      int statField6, int rank);
+                      int statField6, int rank)
+        __asm__("addChallenge__8BuddyManPCciiiiiiiiT1iiii");
     int findChallenge(const char* name);
     void removeTempEntry(int idx);
     void declineChallenge(const char* name);
-    bool hasChallengeFrom(char* name);
-    bool hasChallengeFromString(void** name);
+    bool hasChallengeFrom(char* name)
+        __asm__("hasChallengeFrom__8BuddyManPCc");
+    bool hasChallengeFromString(void** name)
+        __asm__("hasChallengeFromString__8BuddyManP9cBXString");
     cChallenger* getChallengeFrom(const char* name);
     void* getChallenge(unsigned int i);
     bool isInSameGame(int idx);
     int isInSameGameByName(const char* name);
-    void removeMessage(void* obj);
+    void removeMessage(void* obj)
+        __asm__("removeMessage__8BuddyManP15cPrivateMessage");
     void removeMessageAt(int idx);
     void* getMessage(unsigned int i);
-    int func_00263338(int idx) __asm__("func_00263338");
-    int func_002633C8(const char* name) __asm__("func_002633C8");
+    int isOnline__8BuddyMani(int idx) __asm__("isOnline__8BuddyMani");
+    int isOnlineByName__8BuddyManPCc(const char* name) __asm__("isOnlineByName__8BuddyManPCc");
     static void createInstance();
     static void destroyInstance();
     static void addMessageSendersToRoster();
@@ -290,6 +312,6 @@ CHECK_OFFSET(cChallenger, mStats, 0x28);
 CHECK_SIZE(cChallenger, 0x40);
 RETAIL_VTABLE_ALIAS("_vt$11cChallenger", "cChallenger_vtbl")
 
-extern "C" void BuddyMan__BuddyMan(BuddyMan* self, int flags);
+extern "C" void _$_8BuddyMan(BuddyMan* self, int flags);
 
 #endif /* ONLINE_BUDDYMAN_H */

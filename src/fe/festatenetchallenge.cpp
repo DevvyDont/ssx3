@@ -739,7 +739,7 @@ void cFEStateChallengePopup::showListBoxArrows(cUIText* item, int on)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetchallenge", onErrorPopupEvent__22cFEStateChallengePopupPvi);
+INCLUDE_ASM("fe/festatenetchallenge", onErrorPopupEvent__22cFEStateChallengePopupP8cUIStatei);
 #ifdef SKIP_ASM
 /**
  * Handles the challenge popup's error popup (id 2101): OK or back closes every popup on the state stack.
@@ -1105,7 +1105,8 @@ cFEStateChallengeReceivedPopup::cFEStateChallengeReceivedPopup(cUIEngine* pEngin
 //100%
 INCLUDE_ASM("fe/festatenetchallenge", onCreateScreen__30cFEStateChallengeReceivedPopup);
 #ifdef SKIP_ASM
-extern "C" void fillRaceTexts__30cFEStateChallengeReceivedPopupPvP9cUIScreen(cFEStateChallengeReceivedPopup* self, void* iface, cUIScreen* screen);
+extern "C" void fillRaceTexts__30cFEStateChallengeReceivedPopupP19cBENewRaceInterfaceP9cUIScreen(
+        cFEStateChallengeReceivedPopup* self, void* iface, cUIScreen* screen);
 
 
 // The new-race interface's submit (slot 1) called through an int-returning slot type: as the real void virtual call
@@ -1367,7 +1368,7 @@ void cFEStateChallengeReceivedPopup::onPopupEvent(cUIState* pPopup, unsigned int
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetchallenge", onErrorPopupEvent__30cFEStateChallengeReceivedPopupPvi);
+INCLUDE_ASM("fe/festatenetchallenge", onErrorPopupEvent__30cFEStateChallengeReceivedPopupP8cUIStatei);
 #ifdef SKIP_ASM
 /**
  * Handles the received-challenge popup's error popup (id 2101): OK or back closes every popup on the stack.
@@ -1492,7 +1493,7 @@ int cFEStateChallengeReceivedPopup::onNetEvent(int msgId, void* data)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetchallenge", fillRaceTexts__30cFEStateChallengeReceivedPopupPvP9cUIScreen);
+INCLUDE_ASM("fe/festatenetchallenge", fillRaceTexts__30cFEStateChallengeReceivedPopupP19cBENewRaceInterfaceP9cUIScreen);
 #ifdef SKIP_ASM
 struct cUIText;
 

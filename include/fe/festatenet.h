@@ -212,9 +212,11 @@ struct cFEStateNet : public cUIState {
     void refreshUserPopup(const char* playerName, int fiveOptions);
     void fillUserPopup(cScreenPopup* popup, const char* namePtr, int fiveOptions, int selectedOption);
     void openPlayerMessages(const char* playerName, void* popup, int event);
-    void toggleBlockPlayer(const char* playerName, int* outError);
+    void toggleBlockPlayer(const char* playerName, int* outError)
+        __asm__("toggleBlockPlayer__11cFEStateNetPCcP17eBuddyRosterError");
     void challengePlayer(const char* playerName, void* popup, int event, int fromPopup);
-    void toggleBuddy(const char* playerName, int* outError);
+    void toggleBuddy(const char* playerName, int* outError)
+        __asm__("toggleBuddy__11cFEStateNetPCcP17eBuddyRosterError");
     void showMaxBuddiesPopup();
     void swallowFirstOptionPopupEvent(void* popup, int kind);
     void setLeavingOnline() { mLeavingOnline = 1; }

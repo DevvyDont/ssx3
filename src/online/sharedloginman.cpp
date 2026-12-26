@@ -54,7 +54,7 @@ extern "C" void _$_15cSharedLoginMan(cSharedLoginMan* self, int flags);
  * Destroys the shared-login manager singleton SharedLoginMan, if there is one, and clears the pointer.
  *
  * Calls the deleting destructor cSharedLoginMan::~cSharedLoginMan with flags 3.
- * cFEStateNetAccountMem__cFEStateNetAccountMem calls it.
+ * _$_21cFEStateNetAccountMem calls it.
  */
 void cSharedLoginMan::destroyInstance()
 {
@@ -193,7 +193,8 @@ extern "C" void startFormat__15cSharedLoginMan(cSharedLoginMan* state);
  *
  * First runs the card's Update (virtual slot 3 of sharedlogin_memCard). Then by the state word: 2, 6, 10 and 14 wait for the
  * card to be idle (slot 11, cPS2MemCard::IsBusy) and start their account operation (cSharedLoginMan::startReadAccount, cSharedLoginMan::startSaveAccount,
- * cSharedLoginMan::startCreateAccount, func_00265EC8); 3, 7, 11 and 15 poll it with slogin_update, store the error in the result word (+0x4)
+ * cSharedLoginMan::startCreateAccount, startDeleteAccount__15cSharedLoginMan); 3, 7, 11 and 15 poll it with
+ * slogin_update, store the error in the result word (+0x4)
  * and step to the next state when it finished (status 2) or two states on when it failed; 4, 8, 12, 16 and 21 restart
  * the card check on port 0 (slot 5) whenever the card is idle; 18 waits idle and starts the format setup
  * (cSharedLoginMan::startFormat); 19 formats the card (slot 8, cPS2MemCard::Format) and goes to 20; 20 waits idle and goes to 22 when
@@ -227,7 +228,7 @@ extern "C" void cSharedLoginMan_update(int* state)
         break;
     case 14:
         if (!((cMemCard*)sharedlogin_memCard)->IsBusy()) {
-            ((cSharedLoginMan*)state)->func_00265EC8();
+            ((cSharedLoginMan*)state)->startDeleteAccount__15cSharedLoginMan();
         }
         break;
     case 18:
@@ -408,10 +409,11 @@ void cSharedLoginMan::requestCreateAccount()
 #endif
 
 //100%
-INCLUDE_ASM("online/sharedloginman", func_00265E20__FPv);
+INCLUDE_ASM("online/sharedloginman", requestDeleteAccount__15cSharedLoginMan);
 #ifdef SKIP_ASM
 /**
- * Requests the account operation run by func_00265EC8: sets the shared-login manager's state word to 14.
+ * Requests the account operation run by startDeleteAccount__15cSharedLoginMan: sets the shared-login manager's state
+ * word to 14.
  *
  * cFEStateNetAccountMem::setStep uses it in its delete-account step ("kT_MEMDeletingPS2") and in step 26.
  */
@@ -474,14 +476,14 @@ void cSharedLoginMan::startCreateAccount()
 #endif
 
 //100%
-INCLUDE_ASM("online/sharedloginman", func_00265EC8);
+INCLUDE_ASM("online/sharedloginman", startDeleteAccount__15cSharedLoginMan);
 #ifdef SKIP_ASM
 /**
  * Starts the network-account library's operation 3 (slogin_startDeleteAccount): the shared-login manager's step for state 14.
  *
  * Clears the result word (+0x4) and sharedlogin_cardCheckedFlag and sets the state word to 15.
  */
-void cSharedLoginMan::func_00265EC8()
+void cSharedLoginMan::startDeleteAccount__15cSharedLoginMan()
 {
     mError = 0;
     sharedlogin_cardCheckedFlag = 0;

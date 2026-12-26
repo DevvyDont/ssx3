@@ -2038,9 +2038,9 @@ func_002557C0__FPv = 0x002557C0; //type:func
 
 // --- src/online/lobbyman.cpp ---
 func_00259390__FPv = 0x00259390; //type:func
-func_0025FC20__FPv = 0x0025FC20; //type:func
-func_00263338 = 0x00263338; //type:func
-func_002633C8 = 0x002633C8; //type:func
+onmessagesent__8LobbyManP12LobbyApiMsgT = 0x0025FC20; //type:func
+isOnline__8BuddyMani = 0x00263338; //type:func
+isOnlineByName__8BuddyManPCc = 0x002633C8; //type:func
 lbl_00265ABC = 0x00265ABC; //type:label
 lbl_00265AEC = 0x00265AEC; //type:label
 lbl_00265B1C = 0x00265B1C; //type:label
@@ -2051,8 +2051,8 @@ lbl_00265BE4 = 0x00265BE4; //type:label
 lbl_00265C28 = 0x00265C28; //type:label
 lbl_00265C68 = 0x00265C68; //type:label
 lbl_00265C9C = 0x00265C9C; //type:label
-func_00265E20__FPv = 0x00265E20; //type:func
-func_00265EC8 = 0x00265EC8; //type:func
+requestDeleteAccount__15cSharedLoginMan = 0x00265E20; //type:func
+startDeleteAccount__15cSharedLoginMan = 0x00265EC8; //type:func
 func_00266038 = 0x00266038; //type:func
 func_002660A0 = 0x002660A0; //type:func
 func_00266348 = 0x00266348; //type:func
@@ -2078,19 +2078,19 @@ lbl_00266698 = 0x00266698; //type:label
 lbl_002666C0 = 0x002666C0; //type:label
 lbl_002666E4 = 0x002666E4; //type:label
 lbl_00266718 = 0x00266718; //type:label
-func_00267468 = 0x00267468; //type:func
-func_00268398 = 0x00268398; //type:func
-func_002683F0 = 0x002683F0; //type:func
-func_00268688 = 0x00268688; //type:func
-func_00268720 = 0x00268720; //type:func
-func_00268790 = 0x00268790; //type:func
-func_002687C0 = 0x002687C0; //type:func
+__sti__all_in_one_network_cpp = 0x00267468; //type:func
+_$_Q26online15ServerDownEvent = 0x00268398; //type:func
+clone__CQ26online15ServerDownEvent = 0x002683F0; //type:func
+clone__CQ26online13SetupRowEvent = 0x00268688; //type:func
+clone__CQ26online14SetupRuleEvent = 0x00268720; //type:func
+_$_Q26online15PlayerInfoEvent = 0x00268790; //type:func
+clone__CQ26online15PlayerInfoEvent = 0x002687C0; //type:func
 
 // --- src/online/all_in_one_network.cpp ---
-func_00268CC0 = 0x00268CC0; //type:func
-func_00268EC8 = 0x00268EC8; //type:func
-func_00269DC0 = 0x00269DC0; //type:func
-func_00269E40 = 0x00269E40; //type:func
+LobbyFunctor_handleStatsReply_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv = 0x00268CC0; //type:func
+LobbyFunctor_onmessagesent_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv = 0x00268EC8; //type:func
+clone__CQ26online14SetupLockEvent = 0x00269DC0; //type:func
+clone__CQ26online16SetupUnlockEvent = 0x00269E40; //type:func
 func_00269EA0__FPv = 0x00269EA0; //type:func
 
 // --- src/path/all_in_one_path.cpp ---

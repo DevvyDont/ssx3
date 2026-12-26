@@ -443,7 +443,7 @@ void cFEStateNetMessenger::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
 //100%
 INCLUDE_ASM("fe/festatenetmessenger", getBuddyStatus__20cFEStateNetMessengeri);
 #ifdef SKIP_ASM
-extern "C" int func_00263338(void* self, int a1);
+extern "C" int isOnline__8BuddyMani(void* self, int a1);
 
 static inline void* GetSession_001A4670()
 {
@@ -463,7 +463,8 @@ static inline void* GetSession_001A4670()
  * Classifies a roster entry for the buddy list's row colour: flagged, online or offline.
  *
  * Returns kBuddyFlagged when the BuddyMan roster entry has flag 0x100000 (BuddyMan::isTempEntry), kBuddyOnline when
- * func_00263338 reports it online, else kBuddyOffline. cFEStateNetMessenger::colourRow colours them light blue, grey and dark blue.
+ * isOnline__8BuddyMani reports it online, else kBuddyOffline. cFEStateNetMessenger::colourRow colours them light
+ * blue, grey and dark blue.
  *
  * @param idx  BuddyMan roster index
  * @return kBuddyFlagged, kBuddyOffline or kBuddyOnline as above
@@ -473,7 +474,7 @@ int cFEStateNetMessenger::getBuddyStatus(int idx)
     if (((BuddyMan*)GetSession_001A4670())->isTempEntry(idx) != 0) {
         return cFEStateNetMessenger::kBuddyFlagged;
     }
-    if (((BuddyMan*)GetSession_001A4670())->func_00263338(idx) != 0) {
+    if (((BuddyMan*)GetSession_001A4670())->isOnline__8BuddyMani(idx) != 0) {
         return cFEStateNetMessenger::kBuddyOnline;
     }
     return cFEStateNetMessenger::kBuddyOffline;
@@ -498,7 +499,7 @@ int cFEStateNetMessenger::getNameIndexForRow(int row)
 //100%
 INCLUDE_ASM("fe/festatenetmessenger", handleKeyboardText__20cFEStateNetMessenger);
 #ifdef SKIP_ASM
-extern "C" void startFindUser__20cFEStateNetMessengerPv(cFEStateNetMessenger* self, void* a1);
+extern "C" void startFindUser__20cFEStateNetMessengerPCc(cFEStateNetMessenger* self, void* a1);
 
 static inline void* GetSession_001A4750()
 {
@@ -536,7 +537,7 @@ void cFEStateNetMessenger::handleKeyboardText()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetmessenger", startFindUser__20cFEStateNetMessengerPv);
+INCLUDE_ASM("fe/festatenetmessenger", startFindUser__20cFEStateNetMessengerPCc);
 #ifdef SKIP_ASM
 extern "C" void* cBXString_operatorE1(void* self, const char* str);
 
@@ -984,7 +985,7 @@ void cFEStateNetMessenger::placeScrollThumb(int pos, int count)
 //100%
 INCLUDE_ASM("fe/festatenetmessenger", selectPendingBuddy__20cFEStateNetMessenger);
 #ifdef SKIP_ASM
-extern "C" int findNameIndexByString__20cFEStateNetMessengerPPc(cFEStateNetMessenger* self, char** name);
+extern "C" int findNameIndexByString__20cFEStateNetMessengerP9cBXString(cFEStateNetMessenger* self, char** name);
 
 
 static inline int Count1A52B0(BuddyMan* s) { return s->mChallengers._M_finish - s->mChallengers._M_start; }
@@ -1054,7 +1055,7 @@ void cFEStateNetMessenger::clearNames()
 INCLUDE_ASM("fe/festatenetmessenger", appendFlaggedNames__20cFEStateNetMessenger);
 #ifdef SKIP_ASM
 extern "C" bool hasName__20cFEStateNetMessengerPCc(cFEStateNetMessenger* self, const char* name);
-extern "C" void insertAux__18tFEStringPtrVectorPP9cBXStringRCP9cBXString(void* vec, void** pos, void* const* val);
+extern "C" void vector_cBXString_M_insert_aux(void* vec, void** pos, void* const* val);
 
 static inline BuddyMan* GetSession_001A54D8()
 {
@@ -1087,7 +1088,8 @@ static inline void PushBack1A54D8(cFEStateNetMessenger* feStateNetMessenger, voi
         Construct1A54D8(((sElem1A54D8*)feStringPtrVector->mpFinish), x);
         ++(*(sElem1A54D8**)&(*(&feStateNetMessenger->mNames)).mpFinish);
     } else {
-        insertAux__18tFEStringPtrVectorPP9cBXStringRCP9cBXString(feStringPtrVector, (void**)((sElem1A54D8*)(*(&feStateNetMessenger->mNames)).mpFinish), &x);
+        vector_cBXString_M_insert_aux(feStringPtrVector,
+                (void**)((sElem1A54D8*)(*(&feStateNetMessenger->mNames)).mpFinish), &x);
     }
 }
 
@@ -1169,7 +1171,7 @@ int cFEStateNetMessenger::findNameIndex(const char* name)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetmessenger", findNameIndexByString__20cFEStateNetMessengerPPc);
+INCLUDE_ASM("fe/festatenetmessenger", findNameIndexByString__20cFEStateNetMessengerP9cBXString);
 #ifdef SKIP_ASM
 static inline unsigned int Count1A5800(cFEStateNetMessenger* feStateNetMessenger)
 {
@@ -1236,7 +1238,8 @@ static inline void PushBack1A5898(cFEStateNetMessenger* feStateNetMessenger, voi
         Construct1A5898(((sElem1A5898*)feStringPtrVector->mpFinish), x);
         ++(*(sElem1A5898**)&(*(&feStateNetMessenger->mNames)).mpFinish);
     } else {
-        insertAux__18tFEStringPtrVectorPP9cBXStringRCP9cBXString(feStringPtrVector, (void**)((sElem1A5898*)(*(&feStateNetMessenger->mNames)).mpFinish), px);
+        vector_cBXString_M_insert_aux(feStringPtrVector,
+                (void**)((sElem1A5898*)(*(&feStateNetMessenger->mNames)).mpFinish), px);
     }
 }
 
@@ -1355,7 +1358,8 @@ static inline BuddyMan* GetSession_001A6070()
  *
  * With an empty mNames it blanks the name and shows "kT_279NoBuddies" (roster complete) or "kT_CMNUpdateEAMsgr".
  * Otherwise it finds entry @p idx in the roster (BuddyMan::findRosterEntryNoCase), copies the name into mszShownName, shows it, and shows
- * the location (cFEStateNet::showBuddyPresence) when the buddy is online (func_00263338), else "kT_279PresenceOffline".
+ * the location (cFEStateNet::showBuddyPresence) when the buddy is online (isOnline__8BuddyMani), else
+ * "kT_279PresenceOffline".
  *
  * @param idx  index into mNames
  * @return true when a buddy was shown, false otherwise
@@ -1396,7 +1400,7 @@ bool cFEStateNetMessenger::showBuddyDetails(int idx)
     name->setAsciiString(str);
     name->setVisible(1);
     status->setVisible(1);
-    if (GetSession_001A6070()->func_00263338(id) != 0) {
+    if (GetSession_001A6070()->isOnline__8BuddyMani(id) != 0) {
         this->showBuddyPresence(str, GetSession_001A6070()->isInSameGame(id));
     } else {
         status->setUnicodeStringByID(GetHashValue32("kT_279PresenceOffline"));

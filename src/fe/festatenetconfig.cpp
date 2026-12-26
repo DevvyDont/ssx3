@@ -2038,7 +2038,7 @@ cFEStateNetAccountMem::cFEStateNetAccountMem(cUIEngine* pEngine, cUIState* owner
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateNetAccountMem__cFEStateNetAccountMem);
+INCLUDE_ASM("fe/festatenetconfig", _$_21cFEStateNetAccountMem);
 #ifdef SKIP_ASM
 // PORT: unit declares cFEStateNet__cFEStateNet with one arg; the body takes (self, flags)
 extern "C" void cFEStateNet__cFEStateNet_dtor(void* self, int flags) __asm__("_$_11cFEStateNet");
@@ -2052,7 +2052,7 @@ extern "C" void cFEStateNet__cFEStateNet_dtor(void* self, int flags) __asm__("_$
  * @param flags  g++ destructor flags; bit 0 set frees the object's memory (handled by the base destructor)
  */
 #if RETAIL_VTABLES
-extern "C" void cFEStateNetAccountMem__cFEStateNetAccountMem(cFEStateNetAccountMem* self, int flags)
+extern "C" void _$_21cFEStateNetAccountMem(cFEStateNetAccountMem* self, int flags)
 {
     VPTR_OF(cListNode, self) = cFEStateNetAccountMem_vtbl;
     cSharedLoginMan::destroyInstance();
@@ -2104,7 +2104,7 @@ void cFEStateNetAccountMem::clearAccount()
 INCLUDE_ASM("fe/festatenetconfig", setStep__21cFEStateNetAccountMemi);
 #ifdef SKIP_ASM
 extern "C" void showErrorPopup__21cFEStateNetAccountMemUi(char* self, unsigned int msg);
-void func_00265E20(void* p) __asm__("func_00265E20__FPv");
+void func_00265E20(void* p) __asm__("requestDeleteAccount__15cSharedLoginMan");
 // PORT: sprintf1 is a varargs formatter (dst, fmt, ...); the unit declares a 3-arg view
 extern "C" void sprintf1_1B70D0(void* str, const unsigned short* fmt, ...) __asm__("sprintf1");
 

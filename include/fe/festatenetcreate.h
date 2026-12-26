@@ -197,7 +197,8 @@ struct cFEStateCreateStep2 : public cFEStateNet {
     void fillGenderListBox(cUIListBox* box, int flag);
     void fillMonthListBox(cUIListBox* box, int ignored);
     void fillYearListBox(cUIListBox* box, int value);
-    void fillDayListBox(cUIText* box, int month, int year, int sel);
+    void fillDayListBox(cUIText* box, int month, int year, int sel)
+        __asm__("fillDayListBox__19cFEStateCreateStep2P10cUIListBoxiii");
     int isLeapYear(int year);
     int getDaysInMonth(int month, int year);
     bool isEmailAddress(const char* email);

@@ -129,7 +129,7 @@ cSetupMan::cSetupMan(int channel, int isHost, int ranked)
 //100%
 INCLUDE_ASM("online/setupman", _$_9cSetupMan);
 #ifdef SKIP_ASM
-extern "C" void freePacket__9cSetupManPi(cSetupMan* self, int* p);
+extern "C" void freePacket__9cSetupManP15tGameCommPacket(cSetupMan* self, int* p);
 
 struct sRing_264138
 {
@@ -249,7 +249,7 @@ void cSetupMan::update()
                 msg.type = 0xF;
                 msg.a = 0;
                 msg.b = 0;
-                cSetupMan_sendMessage(self, &msg, 20);
+                sendMessage__9cSetupManPCvi(self, &msg, 20);
             }
         } else {
             self->mState = 7;
@@ -267,7 +267,7 @@ void cSetupMan::update()
             reply.type = 0xF;
             reply.a = 0;
             reply.b = 0;
-            cSetupMan_sendMessage(self, &reply, 20);
+            sendMessage__9cSetupManPCvi(self, &reply, 20);
         }
         self->mState = 13;
         return;
@@ -370,7 +370,7 @@ void* cSetupMan::allocPacket()
 
 
 //100%
-INCLUDE_ASM("online/setupman", freePacket__9cSetupManPi);
+INCLUDE_ASM("online/setupman", freePacket__9cSetupManP15tGameCommPacket);
 #ifdef SKIP_ASM
 /**
  * Frees a setup packet buffer (operator delete).
@@ -480,7 +480,7 @@ void cSetupMan::flushSendQueue()
 #endif
 
 //100%
-INCLUDE_ASM("online/setupman", cSetupMan_sendMessage);
+INCLUDE_ASM("online/setupman", sendMessage__9cSetupManPCvi);
 #ifdef SKIP_ASM
 /**
  * Sends a message to the peer through the setup manager's channel, queueing it when the channel is busy.
@@ -496,7 +496,7 @@ INCLUDE_ASM("online/setupman", cSetupMan_sendMessage);
  * @return always 1
  */
 // Flushes the send queue, then sends `len` bytes now or queues a copy for later.
-int cSetupMan_sendMessage(void* setupMan, const void* src, int len)
+int sendMessage__9cSetupManPCvi(void* setupMan, const void* src, int len)
 {
     cSetupMan* self = (cSetupMan*)setupMan;
     self->flushSendQueue();
@@ -536,7 +536,7 @@ void cSetupMan::sendRank()
     msg.state = LobbyMan_mLobbyMan->mStats.mRank;
     msg.type = 16;
     msg.id = 0;
-    cSetupMan_sendMessage(this, &msg, sizeof(msg));
+    sendMessage__9cSetupManPCvi(this, &msg, sizeof(msg));
 }
 #endif
 
@@ -605,7 +605,7 @@ struct sTagMsg264E50 {
  * otherwise they come from interface 3's getters cBEStatInterface::getHumanAccel, cBEStatInterface::getHumanEdging,
  * cBEStatInterface::getHumanSpeed, cBEStatInterface::getHumanSpin, cBEStatInterface::getHumanStability,
  * cBEStatInterface::getHumanToughness and cBEStatInterface::getHumanTrick (player 0, @p rider); then sends it with
- * cSetupMan_sendMessage().
+ * sendMessage__9cSetupManPCvi().
  *
  * @param type   message type (cSetupMan::highlightCharacter, cSetupMan::confirmCharacter and cSetupMan::unconfirmCharacter send 0..5: pick, confirm and withdraw,
  *               host then client)
@@ -633,7 +633,7 @@ void cSetupMan::sendCharacterMessage(int type, int rider, int state)
         msg.stats[5] = iface->getHumanToughness(0, rider);
         msg.stats[6] = iface->getHumanTrick(0, rider);
     }
-    cSetupMan_sendMessage(this, &msg, sizeof(msg));
+    sendMessage__9cSetupManPCvi(this, &msg, sizeof(msg));
 }
 #endif
 
@@ -836,7 +836,8 @@ struct sTagMsg5458 {
  *
  * Does nothing in state 12. On the host (+0x124 set, cSetupMan::cSetupMan's isHost) the state word moves from 5 or 6 to
  * 7 and the message type is 6; a client sends type 7. The {type, id, state} message goes out through
- * cSetupMan_sendMessage, and an online::SetupRowEvent (kind 251, tag "cSetupMan::Update", flag 0) carrying @p id is
+ * sendMessage__9cSetupManPCvi, and an online::SetupRowEvent (kind 251, tag "cSetupMan::Update", flag 0) carrying @p
+ * id is
  * pushed onto LobbyMan's mEventList. cFEStateBraggingRights::onWidgetMenu calls it with the menu's current row.
  *
  * @param id  the highlighted row (the menu's byte at +0x95)
@@ -858,7 +859,7 @@ void cSetupMan::sendBraggingSelection(int id)
         msg.type = type;
         msg.state = *(int*)this;
         msg.id = id;
-        cSetupMan_sendMessage(this, &msg, sizeof(msg));
+        sendMessage__9cSetupManPCvi(this, &msg, sizeof(msg));
         online_SetupRowEvent* updateEvent = new ("cSetupMan_Update", 0x20000000, 0) online_SetupRowEvent(0, id);
         online_Event* mp = updateEvent;
         EventList_insert(((tEventListNode*)LobbyMan_mLobbyMan->mEventList.mpHead), mp);
@@ -880,7 +881,8 @@ struct sTagMsg5568 {
  * Sends a changed bragging-rights rule value to the peer and posts it as a lobby event.
  *
  * Does nothing in state 12. On the host (+0x124 set) the state word moves from 5 or 6 to 7 and the message type is 8; a
- * client sends type 9. The {type, a, b} message goes out through cSetupMan_sendMessage, and an online::SetupRuleEvent
+ * client sends type 9. The {type, a, b} message goes out through sendMessage__9cSetupManPCvi, and an
+ * online::SetupRuleEvent
  * (kind 252, tag "cSetupMan::Update", flag 0) carrying both values is pushed onto LobbyMan's mEventList.
  * cFEStateBraggingRights::onWidgetEvent calls it with the rule slot and the list box's new value.
  *
@@ -904,7 +906,7 @@ void cSetupMan::sendBraggingRule(int ruleSlot, int newValue)
         msg.type = type;
         msg.a = ruleSlot;
         msg.b = newValue;
-        cSetupMan_sendMessage(this, &msg, sizeof(msg));
+        sendMessage__9cSetupManPCvi(this, &msg, sizeof(msg));
         online_SetupRuleEvent* updateEvent =
             new ("cSetupMan_Update", 0x20000000, 0) online_SetupRuleEvent(0, ruleSlot, newValue);
         online_Event* mp = updateEvent;
@@ -928,7 +930,7 @@ struct sMsg_5688 {
  * Tells the peer that the local bragging-rights panel was locked in.
  *
  * On the host (+0x124 set) the message code is 10 and the state word moves from 5..7 to 9, or from 8 to 10; a client
- * sends code 11 and keeps its state. The {code, state, -1} message goes out through cSetupMan_sendMessage.
+ * sends code 11 and keeps its state. The {code, state, -1} message goes out through sendMessage__9cSetupManPCvi.
  * cFEStateBraggingRights::onWidgetEvent calls it when panel 0 is locked online.
  */
 // Advances the connection state (5..7 -> 9, 8 -> 10) and posts a status message.
@@ -955,7 +957,7 @@ send:
     statusMsg.code = code;
     statusMsg.state = mState;
     statusMsg.arg = 0xFFFFFFFF;
-    cSetupMan_sendMessage(this, &statusMsg, 20);
+    sendMessage__9cSetupManPCvi(this, &statusMsg, 20);
 }
 #endif
 
@@ -974,7 +976,8 @@ struct sTagMsg265700 {
  * Tells the peer that the local bragging-rights panel was unlocked again.
  *
  * Does nothing in state 12. On the host (+0x124 set) the state word moves from 9 back to 7 and the message type is 12;
- * a client sends type 13. The {type, state, -1} message goes out through cSetupMan_sendMessage. cFEStateBraggingRights::onUpdate
+ * a client sends type 13. The {type, state, -1} message goes out through sendMessage__9cSetupManPCvi.
+ * cFEStateBraggingRights::onUpdate
  * calls it when Back unlocks a locked panel online.
  */
 void cSetupMan::unlockBragging()
@@ -994,7 +997,7 @@ void cSetupMan::unlockBragging()
     msg.type = type;
     msg.state = *(int*)this;
     msg.id = 0xFFFFFFFF;
-    cSetupMan_sendMessage(this, &msg, sizeof(msg));
+    sendMessage__9cSetupManPCvi(this, &msg, sizeof(msg));
 }
 #endif
 
@@ -1012,7 +1015,8 @@ struct sTagMsg5768 {
  * Cancels the online race setup: tells the peer, leaves the lobby game and sets the state word to 11.
  *
  * Does nothing in state 10. Event 249 is sent to the peer as code 0xF8 and also pushes an online event of kind 268 onto
- * LobbyMan's mEventList; any other @p ev is sent unchanged. The {code, -1, 0} message goes out through cSetupMan_sendMessage,
+ * LobbyMan's mEventList; any other @p ev is sent unchanged. The {code, -1, 0} message goes out through
+ * sendMessage__9cSetupManPCvi,
  * then LobbyMan::leaveGame(LobbyMan_mLobbyMan, @p ev) leaves the game and posts @p ev. cSetupMan::update treats codes 0xF8 and
  * 250 from the peer as the same cancel. The bragging-rights screen (cFEStateBraggingRights::onCancelChallengePopupEvent) and cFEStateOnlineCharacterSelect::onCancelChallengePopupEvent call it with 249.
  *
@@ -1030,7 +1034,7 @@ void cSetupMan::cancelSetup(int ev)
         msg.type = code;
         msg.state = 0xFFFFFFFF;
         msg.id = 0;
-        cSetupMan_sendMessage(this, &msg, sizeof(msg));
+        sendMessage__9cSetupManPCvi(this, &msg, sizeof(msg));
         LobbyMan_mLobbyMan->leaveGame(ev);
         mState = 11;
     }

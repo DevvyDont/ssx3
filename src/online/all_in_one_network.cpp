@@ -39,7 +39,7 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 #endif
 
 //100%
-INCLUDE_ASM("online/all_in_one_network", func_00267468);
+INCLUDE_ASM("online/all_in_one_network", __sti__all_in_one_network_cpp);
 #ifdef SKIP_ASM
 // Static data of this unit: the 56-entry colour table (the same table is built in
 // camera/race/directionchasealgo func_00177650 and animation/all_in_one_animation func_003150F8)
@@ -74,7 +74,7 @@ WPR_DECLARE(online)
  * @param priority    the init priority; only DEFAULT_INIT_PRIORITY does anything
  */
 // Static initializer (initialize, priority).
-extern "C" void func_00267468(int initialize, int priority)
+extern "C" void __sti__all_in_one_network_cpp(int initialize, int priority)
 {
     if (priority == DEFAULT_INIT_PRIORITY && initialize != 0) {
         CFM_SAV_CONSTRUCT(online);
@@ -518,7 +518,7 @@ extern "C" void online_AcctLockedEvent__AcctLockedEvent(online_AcctLockedEvent* 
  *
  * Destroys the two cBXStrings mIntro (the reply's INTRO text) and mDate (its DATE text), restores the online::Event
  * base vtable online_Event_vtbl and calls operator_delete when bit 0 of flags is set. LobbyMan's
- * LobbyMan_onauthentication posts this event when the login reply's status is 'lock'. g++'s symbol
+ * onauthentication__8LobbyManP12LobbyApiMsgT posts this event when the login reply's status is 'lock'. g++'s symbol
  * _$_Q26online15AcctLockedEvent; a C function, as online_NewsEvent__NewsEvent (retail's is g++'s implicit destructor).
  *
  * @param flags  g++ destructor flags; bit 0 set frees the object
@@ -559,7 +559,7 @@ online_Event* online::AcctLockedEvent::clone() const
 #endif
 
 //100%
-INCLUDE_ASM("online/all_in_one_network", func_00268398);
+INCLUDE_ASM("online/all_in_one_network", _$_Q26online15ServerDownEvent);
 #ifdef SKIP_ASM
 extern "C" void cBXString__cBXString(void* self, int flags) __asm__("_$_9cBXString");
 
@@ -573,7 +573,7 @@ extern "C" void cBXString__cBXString(void* self, int flags) __asm__("_$_9cBXStri
  * @param flags  g++ destructor flags; bit 0 set frees the object
  */
 #if RETAIL_VTABLES
-extern "C" void func_00268398(void* self, int flags)
+extern "C" void _$_Q26online15ServerDownEvent(void* self, int flags)
 {
     cBXString__cBXString((char*)self + 0xC, 2);
     *(void***)((char*)self + 0x4) = online_Event_vtbl;
@@ -592,7 +592,7 @@ online::ServerDownEvent::~ServerDownEvent()
 #endif
 
 //100%
-INCLUDE_ASM("online/all_in_one_network", func_002683F0);
+INCLUDE_ASM("online/all_in_one_network", clone__CQ26online15ServerDownEvent);
 #ifdef SKIP_ASM
 /**
  * Returns a heap copy of this server-down error event (type 258, code 'down').
@@ -725,7 +725,7 @@ online::SetupRowEvent::~SetupRowEvent()
 #endif
 
 //100%
-INCLUDE_ASM("online/all_in_one_network", func_00268688);
+INCLUDE_ASM("online/all_in_one_network", clone__CQ26online13SetupRowEvent);
 #ifdef SKIP_ASM
 /**
  * Returns a heap copy of this bragging-rights row event: a new one tagged "NetEvent" with the same flag and row.
@@ -751,7 +751,7 @@ online::SetupRuleEvent::~SetupRuleEvent()
 #endif
 
 //100%
-INCLUDE_ASM("online/all_in_one_network", func_00268720);
+INCLUDE_ASM("online/all_in_one_network", clone__CQ26online14SetupRuleEvent);
 #ifdef SKIP_ASM
 /**
  * Returns a heap copy of this race-rule event: a new one tagged "NetEvent" with the same flag, rule slot and value.
@@ -765,7 +765,7 @@ online_Event* online::SetupRuleEvent::clone() const
 #endif
 
 //100%
-INCLUDE_ASM("online/all_in_one_network", func_00268790);
+INCLUDE_ASM("online/all_in_one_network", _$_Q26online15PlayerInfoEvent);
 #ifdef SKIP_ASM
 /**
  * Destroys the user-record event (an online::Event of type 269, vtable online_PlayerInfoEvent_vtbl).
@@ -778,7 +778,7 @@ INCLUDE_ASM("online/all_in_one_network", func_00268790);
  */
 // deleting destructor: reset the vtable, free when bit 0 of flags is set
 #if RETAIL_VTABLES
-extern "C" void func_00268790(online_Event* self, int flags)
+extern "C" void _$_Q26online15PlayerInfoEvent(online_Event* self, int flags)
 {
     VPTR_OF(online_Event, self) = online_Event_vtbl;
     if (flags & 1) {
@@ -796,7 +796,7 @@ online::PlayerInfoEvent::~PlayerInfoEvent()
 #endif
 
 //100%
-INCLUDE_ASM("online/all_in_one_network", func_002687C0);
+INCLUDE_ASM("online/all_in_one_network", clone__CQ26online15PlayerInfoEvent);
 #ifdef SKIP_ASM
 #if RETAIL_VTABLES
 struct sDsBlob14K2b {
@@ -813,7 +813,7 @@ struct sDsBlob14K2b {
  * @return the new event
  */
 // Clone of a message of type 0x10D (three names, two ints, a 20-byte blob).
-extern "C" void* func_002687C0(char* self)
+extern "C" void* clone__CQ26online15PlayerInfoEvent(char* self)
 {
     char* eventCopy = (char*)cMemMan_alloc(356, "NetEvent", 0x20000000, 0);
     const char* tagN = self + 0x28;
@@ -913,7 +913,7 @@ cChallenger::~cChallenger()
 #endif
 
 //100%
-INCLUDE_ASM("online/all_in_one_network", BuddyMan__BuddyMan);
+INCLUDE_ASM("online/all_in_one_network", _$_8BuddyMan);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -939,7 +939,7 @@ static inline void Dealloc89B8(void* p, int n)
  *
  * @param flags  g++ destructor flags; bit 0 set frees the object's memory
  */
-extern "C" void BuddyMan__BuddyMan(BuddyMan* self, int flags)
+extern "C" void _$_8BuddyMan(BuddyMan* self, int flags)
 {
     self->mResource.~cBXString();
     vector<cChallenger*>* challengers = &self->mChallengers;
@@ -984,7 +984,7 @@ extern "C" int func_00268A88(int *wordPtr) {
 #endif
 
 //100%
-INCLUDE_ASM("online/all_in_one_network", LobbyFunctor_onroomlistupdate_invoke__8LobbyManPvP8LobbyMan);
+INCLUDE_ASM("online/all_in_one_network", LobbyFunctor_onroomlistupdate_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv);
 #ifdef SKIP_ASM
 /**
  * Calls LobbyMan::onroomlistupdate on the lobby manager passed as the third argument (callback thunk).
@@ -1004,7 +1004,7 @@ void LobbyMan::LobbyFunctor_onroomlistupdate_invoke(void* message, LobbyMan* lob
 #endif
 
 //100%
-INCLUDE_ASM("online/all_in_one_network", LobbyFunctor_onuserlistupdate_invoke__8LobbyManPvP8LobbyMan);
+INCLUDE_ASM("online/all_in_one_network", LobbyFunctor_onuserlistupdate_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv);
 #ifdef SKIP_ASM
 /**
  * Calls LobbyMan::onuserlistupdate on the lobby manager passed as the third argument (callback thunk).
@@ -1024,7 +1024,7 @@ void LobbyMan::LobbyFunctor_onuserlistupdate_invoke(void* message, LobbyMan* lob
 #endif
 
 //100%
-INCLUDE_ASM("online/all_in_one_network", LobbyFunctor_onranklistupdate_invoke__8LobbyManiP8LobbyMan);
+INCLUDE_ASM("online/all_in_one_network", LobbyFunctor_onranklistupdate_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv);
 #ifdef SKIP_ASM
 /**
  * Calls LobbyMan::onranklistupdate on the lobby manager passed as the third argument (callback thunk).
@@ -1044,7 +1044,7 @@ void LobbyMan::LobbyFunctor_onranklistupdate_invoke(int message, LobbyMan* lobby
 #endif
 
 //100%
-INCLUDE_ASM("online/all_in_one_network", LobbyFunctor_onincomingmsg_invoke__8LobbyManP12LobbyApiMsgTP8LobbyMan);
+INCLUDE_ASM("online/all_in_one_network", LobbyFunctor_onincomingmsg_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv);
 #ifdef SKIP_ASM
 /**
  * Calls LobbyMan::onincomingmsg on the lobby manager passed as the third argument (callback thunk).
@@ -1064,7 +1064,7 @@ void LobbyMan::LobbyFunctor_onincomingmsg_invoke(LobbyApiMsgT* message, LobbyMan
 #endif
 
 //100%
-INCLUDE_ASM("online/all_in_one_network", LobbyFunctor_onchatmsg_invoke__8LobbyManP12LobbyApiMsgTP8LobbyMan);
+INCLUDE_ASM("online/all_in_one_network", LobbyFunctor_onchatmsg_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv);
 #ifdef SKIP_ASM
 /**
  * Calls LobbyMan::onchatmsg on the lobby manager passed as the third argument (callback thunk).
@@ -1084,7 +1084,7 @@ void LobbyMan::LobbyFunctor_onchatmsg_invoke(LobbyApiMsgT* message, LobbyMan* lo
 #endif
 
 //100%
-INCLUDE_ASM("online/all_in_one_network", LobbyFunctor_onconnectionmsg_invoke__8LobbyManPiP8LobbyMan);
+INCLUDE_ASM("online/all_in_one_network", LobbyFunctor_onconnectionmsg_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv);
 #ifdef SKIP_ASM
 /**
  * Calls LobbyMan::onconnectionmsg on the lobby manager passed as the third argument (callback thunk).
@@ -1104,7 +1104,7 @@ void LobbyMan::LobbyFunctor_onconnectionmsg_invoke(int* message, LobbyMan* lobby
 #endif
 
 //100%
-INCLUDE_ASM("online/all_in_one_network", LobbyFunctor_onplaymsg_invoke__8LobbyManP12LobbyApiMsgTP8LobbyMan);
+INCLUDE_ASM("online/all_in_one_network", LobbyFunctor_onplaymsg_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv);
 #ifdef SKIP_ASM
 /**
  * Calls LobbyMan::onplaymsg on the lobby manager passed as the third argument (callback thunk).
@@ -1124,7 +1124,7 @@ void LobbyMan::LobbyFunctor_onplaymsg_invoke(LobbyApiMsgT* message, LobbyMan* lo
 #endif
 
 //100%
-INCLUDE_ASM("online/all_in_one_network", LobbyFunctor_onlobbyconnect_invoke__8LobbyManP12LobbyApiMsgTP8LobbyMan);
+INCLUDE_ASM("online/all_in_one_network", LobbyFunctor_onlobbyconnect_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv);
 #ifdef SKIP_ASM
 /**
  * Calls LobbyMan::onlobbyconnect on the lobby manager passed as the third argument (callback thunk).
@@ -1144,7 +1144,7 @@ void LobbyMan::LobbyFunctor_onlobbyconnect_invoke(LobbyApiMsgT* message, LobbyMa
 #endif
 
 //100%
-INCLUDE_ASM("online/all_in_one_network", LobbyFunctor_onaccountcreated_invoke__8LobbyManP12LobbyApiMsgTP8LobbyMan);
+INCLUDE_ASM("online/all_in_one_network", LobbyFunctor_onaccountcreated_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv);
 #ifdef SKIP_ASM
 /**
  * Calls LobbyMan::onaccountcreated on the lobby manager passed as the third argument (callback thunk).
@@ -1164,7 +1164,7 @@ void LobbyMan::LobbyFunctor_onaccountcreated_invoke(LobbyApiMsgT* message, Lobby
 #endif
 
 //100%
-INCLUDE_ASM("online/all_in_one_network", LobbyFunctor_onaccountedited_invoke__8LobbyManP12LobbyApiMsgTP8LobbyMan);
+INCLUDE_ASM("online/all_in_one_network", LobbyFunctor_onaccountedited_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv);
 #ifdef SKIP_ASM
 /**
  * Calls LobbyMan::onaccountedited on the lobby manager passed as the third argument (callback thunk).
@@ -1184,7 +1184,7 @@ void LobbyMan::LobbyFunctor_onaccountedited_invoke(LobbyApiMsgT* message, LobbyM
 #endif
 
 //100%
-INCLUDE_ASM("online/all_in_one_network", LobbyFunctor_onlostaccountrequestsent_invoke__8LobbyManP12LobbyApiMsgTP8LobbyMan);
+INCLUDE_ASM("online/all_in_one_network", LobbyFunctor_onlostaccountrequestsent_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv);
 #ifdef SKIP_ASM
 /**
  * Calls LobbyMan::onlostaccountrequestsent on the lobby manager passed as the third argument (callback thunk).
@@ -1204,7 +1204,7 @@ void LobbyMan::LobbyFunctor_onlostaccountrequestsent_invoke(LobbyApiMsgT* messag
 #endif
 
 //100%
-INCLUDE_ASM("online/all_in_one_network", LobbyFunctor_onlostpasswordrequestsent_invoke__8LobbyManP12LobbyApiMsgTP8LobbyMan);
+INCLUDE_ASM("online/all_in_one_network", LobbyFunctor_onlostpasswordrequestsent_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv);
 #ifdef SKIP_ASM
 /**
  * Calls LobbyMan::onlostpasswordrequestsent on the lobby manager passed as the third argument (callback thunk).
@@ -1223,10 +1223,10 @@ void LobbyMan::LobbyFunctor_onlostpasswordrequestsent_invoke(LobbyApiMsgT* messa
 #endif
 
 //100%
-INCLUDE_ASM("online/all_in_one_network", LobbyFunctor_onauthentication_invoke__8LobbyManP12LobbyApiMsgTP8LobbyMan);
+INCLUDE_ASM("online/all_in_one_network", LobbyFunctor_onauthentication_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv);
 #ifdef SKIP_ASM
 /**
- * Calls LobbyMan_onauthentication on the lobby manager passed as the third argument (callback thunk).
+ * Calls onauthentication__8LobbyManP12LobbyApiMsgT on the lobby manager passed as the third argument (callback thunk).
  *
  * A functor thunk: the third argument is the object registered with the callback; the handler is called through the
  * member pointer &LobbyMan::onauthentication (g++ adds its this-adjustment, 0). The second argument passes through
@@ -1243,7 +1243,7 @@ void LobbyMan::LobbyFunctor_onauthentication_invoke(LobbyApiMsgT* message, Lobby
 #endif
 
 //100%
-INCLUDE_ASM("online/all_in_one_network", LobbyFunctor_onpersonaselected_invoke__8LobbyManP12LobbyApiMsgTP8LobbyMan);
+INCLUDE_ASM("online/all_in_one_network", LobbyFunctor_onpersonaselected_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv);
 #ifdef SKIP_ASM
 /**
  * Calls LobbyMan::onpersonaselected on the lobby manager passed as the third argument (callback thunk).
@@ -1262,7 +1262,7 @@ void LobbyMan::LobbyFunctor_onpersonaselected_invoke(LobbyApiMsgT* message, Lobb
 #endif
 
 //100%
-INCLUDE_ASM("online/all_in_one_network", func_00268CC0);
+INCLUDE_ASM("online/all_in_one_network", LobbyFunctor_handleStatsReply_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv);
 #ifdef SKIP_ASM
 /**
  * Calls LobbyMan::handleStatsReply on the lobby manager passed as the third argument (callback thunk).
@@ -1275,14 +1275,15 @@ INCLUDE_ASM("online/all_in_one_network", func_00268CC0);
  * @param message  the callback's message, passed through to the handler
  * @param lobbyMan  the lobby manager the callback was registered with
  */
-extern "C" void func_00268CC0(void* self, LobbyApiMsgT* message, LobbyMan* lobbyMan)
+extern "C" void LobbyFunctor_handleStatsReply_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv(void* self,
+        LobbyApiMsgT* message, LobbyMan* lobbyMan)
 {
     (lobbyMan->*(&LobbyMan::handleStatsReply))(message);
 }
 #endif
 
 //100%
-INCLUDE_ASM("online/all_in_one_network", LobbyFunctor_onpersonacreated_invoke__8LobbyManP12LobbyApiMsgTP8LobbyMan);
+INCLUDE_ASM("online/all_in_one_network", LobbyFunctor_onpersonacreated_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv);
 #ifdef SKIP_ASM
 /**
  * Calls LobbyMan::onpersonacreated on the lobby manager passed as the third argument (callback thunk).
@@ -1301,7 +1302,7 @@ void LobbyMan::LobbyFunctor_onpersonacreated_invoke(LobbyApiMsgT* message, Lobby
 #endif
 
 //100%
-INCLUDE_ASM("online/all_in_one_network", LobbyFunctor_onpersonadeleted_invoke__8LobbyManP12LobbyApiMsgTP8LobbyMan);
+INCLUDE_ASM("online/all_in_one_network", LobbyFunctor_onpersonadeleted_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv);
 #ifdef SKIP_ASM
 /**
  * Calls LobbyMan::onpersonadeleted on the lobby manager passed as the third argument (callback thunk).
@@ -1320,7 +1321,7 @@ void LobbyMan::LobbyFunctor_onpersonadeleted_invoke(LobbyApiMsgT* message, Lobby
 #endif
 
 //100%
-INCLUDE_ASM("online/all_in_one_network", LobbyFunctor_onroomselected_invoke__8LobbyManP12LobbyApiMsgTP8LobbyMan);
+INCLUDE_ASM("online/all_in_one_network", LobbyFunctor_onroomselected_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv);
 #ifdef SKIP_ASM
 /**
  * Calls LobbyMan::onroomselected on the lobby manager passed as the third argument (callback thunk).
@@ -1339,7 +1340,7 @@ void LobbyMan::LobbyFunctor_onroomselected_invoke(LobbyApiMsgT* message, LobbyMa
 #endif
 
 //100%
-INCLUDE_ASM("online/all_in_one_network", LobbyFunctor_onRoomCreated_invoke__8LobbyManP12LobbyApiMsgTP8LobbyMan);
+INCLUDE_ASM("online/all_in_one_network", LobbyFunctor_onRoomCreated_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv);
 #ifdef SKIP_ASM
 /**
  * Calls LobbyMan::onRoomCreated on the lobby manager passed as the third argument (callback thunk).
@@ -1358,7 +1359,7 @@ void LobbyMan::LobbyFunctor_onRoomCreated_invoke(LobbyApiMsgT* message, LobbyMan
 #endif
 
 //100%
-INCLUDE_ASM("online/all_in_one_network", LobbyFunctor_onPingReceived_invoke__8LobbyManP12LobbyApiMsgTP8LobbyMan);
+INCLUDE_ASM("online/all_in_one_network", LobbyFunctor_onPingReceived_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv);
 #ifdef SKIP_ASM
 /**
  * Calls LobbyMan::onPingReceived on the lobby manager passed as the third argument (callback thunk).
@@ -1377,7 +1378,7 @@ void LobbyMan::LobbyFunctor_onPingReceived_invoke(LobbyApiMsgT* message, LobbyMa
 #endif
 
 //100%
-INCLUDE_ASM("online/all_in_one_network", LobbyFunctor_onAbuseReportReceived_invoke__8LobbyManP12LobbyApiMsgTP8LobbyMan);
+INCLUDE_ASM("online/all_in_one_network", LobbyFunctor_onAbuseReportReceived_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv);
 #ifdef SKIP_ASM
 /**
  * Calls LobbyMan::onAbuseReportReceived on the lobby manager passed as the third argument (callback thunk).
@@ -1396,7 +1397,7 @@ void LobbyMan::LobbyFunctor_onAbuseReportReceived_invoke(LobbyApiMsgT* message, 
 #endif
 
 //100%
-INCLUDE_ASM("online/all_in_one_network", LobbyFunctor_onNewsRetrieved_invoke__8LobbyManP12LobbyApiMsgTP8LobbyMan);
+INCLUDE_ASM("online/all_in_one_network", LobbyFunctor_onNewsRetrieved_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv);
 #ifdef SKIP_ASM
 /**
  * Calls LobbyMan::onNewsRetrieved on the lobby manager passed as the third argument (callback thunk).
@@ -1416,7 +1417,7 @@ void LobbyMan::LobbyFunctor_onNewsRetrieved_invoke(LobbyApiMsgT* message, LobbyM
 #endif
 
 //100%
-INCLUDE_ASM("online/all_in_one_network", LobbyFunctor_onRanklistRetrieved_invoke__8LobbyManP12LobbyApiMsgTP8LobbyMan);
+INCLUDE_ASM("online/all_in_one_network", LobbyFunctor_onRanklistRetrieved_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv);
 #ifdef SKIP_ASM
 /**
  * Calls LobbyMan::onRanklistRetrieved on the lobby manager passed as the third argument (callback thunk).
@@ -1435,7 +1436,7 @@ void LobbyMan::LobbyFunctor_onRanklistRetrieved_invoke(LobbyApiMsgT* message, Lo
 #endif
 
 //100%
-INCLUDE_ASM("online/all_in_one_network", LobbyFunctor_onPlayerFound_invoke__8LobbyManP12LobbyApiMsgTP8LobbyMan);
+INCLUDE_ASM("online/all_in_one_network", LobbyFunctor_onPlayerFound_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv);
 #ifdef SKIP_ASM
 /**
  * Calls LobbyMan::onPlayerFound on the lobby manager passed as the third argument (callback thunk).
@@ -1454,7 +1455,7 @@ void LobbyMan::LobbyFunctor_onPlayerFound_invoke(LobbyApiMsgT* message, LobbyMan
 #endif
 
 //100%
-INCLUDE_ASM("online/all_in_one_network", func_00268E50);
+INCLUDE_ASM("online/all_in_one_network", LobbyFunctor_handlePlayerInfoReply_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv);
 #ifdef SKIP_ASM
 /**
  * Calls LobbyMan::handlePlayerInfoReply on the lobby manager passed as the third argument (callback thunk).
@@ -1467,14 +1468,15 @@ INCLUDE_ASM("online/all_in_one_network", func_00268E50);
  * @param message  the callback's message, passed through to the handler
  * @param lobbyMan  the lobby manager the callback was registered with
  */
-extern "C" void func_00268E50(void* self, LobbyApiMsgT* message, LobbyMan* lobbyMan)
+extern "C" void LobbyFunctor_handlePlayerInfoReply_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv(void* self,
+        LobbyApiMsgT* message, LobbyMan* lobbyMan)
 {
     (lobbyMan->*(&LobbyMan::handlePlayerInfoReply))(message);
 }
 #endif
 
 //100%
-INCLUDE_ASM("online/all_in_one_network", LobbyFunctor_onQuickMatchResponse_invoke__8LobbyManP12LobbyApiMsgTP8LobbyMan);
+INCLUDE_ASM("online/all_in_one_network", LobbyFunctor_onQuickMatchResponse_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv);
 #ifdef SKIP_ASM
 /**
  * Calls LobbyMan::onQuickMatchResponse on the lobby manager passed as the third argument (callback thunk).
@@ -1493,7 +1495,7 @@ void LobbyMan::LobbyFunctor_onQuickMatchResponse_invoke(LobbyApiMsgT* message, L
 #endif
 
 //100%
-INCLUDE_ASM("online/all_in_one_network", LobbyFunctor_onchallengeresponse_invoke__8LobbyManP12LobbyApiMsgTP8LobbyMan);
+INCLUDE_ASM("online/all_in_one_network", LobbyFunctor_onchallengeresponse_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv);
 #ifdef SKIP_ASM
 /**
  * Calls LobbyMan::onchallengeresponse on the lobby manager passed as the third argument (callback thunk).
@@ -1512,7 +1514,7 @@ void LobbyMan::LobbyFunctor_onchallengeresponse_invoke(LobbyApiMsgT* message, Lo
 #endif
 
 //100%
-INCLUDE_ASM("online/all_in_one_network", func_00268EC8);
+INCLUDE_ASM("online/all_in_one_network", LobbyFunctor_onmessagesent_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv);
 #ifdef SKIP_ASM
 // The member pointer's constant, read through a view: its target func_0025FC20 is not a member. The view is padded
 // past the 8-byte gp-relative threshold so the compiler emits absolute lui/lo addressing like the target.
@@ -1530,14 +1532,15 @@ extern sShortPad16 D_004A3268;
  * @param message  the callback's message, passed through to the handler
  * @param lobbyMan  the lobby manager the callback was registered with
  */
-extern "C" void func_00268EC8(void* self, void* message, LobbyMan* lobbyMan)
+extern "C" void LobbyFunctor_onmessagesent_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv(void* self, void* message,
+        LobbyMan* lobbyMan)
 {
     func_0025FC20(((char*)lobbyMan) + D_004A3268.v);
 }
 #endif
 
 //100%
-INCLUDE_ASM("online/all_in_one_network", LobbyFunctor_onresultsreportresponse_invoke__8LobbyManP12LobbyApiMsgTP8LobbyMan);
+INCLUDE_ASM("online/all_in_one_network", LobbyFunctor_onresultsreportresponse_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv);
 #ifdef SKIP_ASM
 /**
  * Calls LobbyMan::onresultsreportresponse on the lobby manager passed as the third argument (callback thunk).
@@ -1556,7 +1559,7 @@ void LobbyMan::LobbyFunctor_onresultsreportresponse_invoke(LobbyApiMsgT* message
 #endif
 
 //100%
-INCLUDE_ASM("online/all_in_one_network", BuddyFunctor_onconnect_invoke__8BuddyManPiP8BuddyMan);
+INCLUDE_ASM("online/all_in_one_network", BuddyFunctor_onconnect_invoke__8BuddyManP12BuddyApiRefTP12BuddyApiMsgTPv);
 #ifdef SKIP_ASM
 /**
  * Calls BuddyMan::onconnect on the buddy manager passed as the third argument (callback thunk).
@@ -1576,7 +1579,7 @@ void BuddyMan::BuddyFunctor_onconnect_invoke(int* message, BuddyMan* buddyMan)
 #endif
 
 //100%
-INCLUDE_ASM("online/all_in_one_network", BuddyFunctor_onReceiveMessage_invoke__8BuddyManP12BuddyApiMsgTP8BuddyMan);
+INCLUDE_ASM("online/all_in_one_network", BuddyFunctor_onReceiveMessage_invoke__8BuddyManP12BuddyApiRefTP12BuddyApiMsgTPv);
 #ifdef SKIP_ASM
 /**
  * Calls BuddyMan::onReceiveMessage on the buddy manager passed as the third argument (callback thunk).
@@ -1596,10 +1599,10 @@ void BuddyMan::BuddyFunctor_onReceiveMessage_invoke(BuddyApiMsgT* message, Buddy
 #endif
 
 //100%
-INCLUDE_ASM("online/all_in_one_network", BuddyFunctor_onrosterupdate_invoke__8BuddyManPiP8BuddyMan);
+INCLUDE_ASM("online/all_in_one_network", BuddyFunctor_onrosterupdate_invoke__8BuddyManP12BuddyApiRefTP12BuddyApiMsgTPv);
 #ifdef SKIP_ASM
 /**
- * Calls BuddyMan_onrosterupdate on the buddy manager passed as the third argument (callback thunk).
+ * Calls onrosterupdate__8BuddyManP12BuddyApiMsgT on the buddy manager passed as the third argument (callback thunk).
  *
  * A functor thunk: the third argument is the object registered with the callback; the handler is called through the
  * member pointer &BuddyMan::onrosterupdate (g++ adds its this-adjustment, 0). The second argument passes through
@@ -1616,7 +1619,7 @@ void BuddyMan::BuddyFunctor_onrosterupdate_invoke(int* message, BuddyMan* buddyM
 #endif
 
 //100%
-INCLUDE_ASM("online/all_in_one_network", BuddyFunctor_onBuddyDelete_invoke__8BuddyManPvP8BuddyMan);
+INCLUDE_ASM("online/all_in_one_network", BuddyFunctor_onBuddyDelete_invoke__8BuddyManP12BuddyApiRefTP12BuddyApiMsgTPv);
 #ifdef SKIP_ASM
 /**
  * Calls BuddyMan::onBuddyDelete on the buddy manager passed as the third argument (callback thunk).
@@ -1636,7 +1639,7 @@ void BuddyMan::BuddyFunctor_onBuddyDelete_invoke(void* message, BuddyMan* buddyM
 #endif
 
 //100%
-INCLUDE_ASM("online/all_in_one_network", BuddyFunctor_onBuddyAdd_invoke__8BuddyManPvP8BuddyMan);
+INCLUDE_ASM("online/all_in_one_network", BuddyFunctor_onBuddyAdd_invoke__8BuddyManP12BuddyApiRefTP12BuddyApiMsgTPv);
 #ifdef SKIP_ASM
 /**
  * Calls BuddyMan::onBuddyAdd on the buddy manager passed as the third argument (callback thunk).
@@ -1656,7 +1659,7 @@ void BuddyMan::BuddyFunctor_onBuddyAdd_invoke(void* message, BuddyMan* buddyMan)
 #endif
 
 //100%
-INCLUDE_ASM("online/all_in_one_network", BuddyFunctor_onBuddySend_invoke__8BuddyManPvP8BuddyMan);
+INCLUDE_ASM("online/all_in_one_network", BuddyFunctor_onBuddySend_invoke__8BuddyManP12BuddyApiRefTP12BuddyApiMsgTPv);
 #ifdef SKIP_ASM
 /**
  * Calls BuddyMan::onBuddySend on the buddy manager passed as the third argument (callback thunk).
@@ -1776,7 +1779,7 @@ void cSetupMan::handleWithdrawEcho(int hostState)
 #endif
 
 //100%
-INCLUDE_ASM("online/all_in_one_network", handleHostCharPick__9cSetupManiiPv);
+INCLUDE_ASM("online/all_in_one_network", handleHostCharPick__9cSetupManiiPCUc);
 #ifdef SKIP_ASM
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
@@ -2190,7 +2193,7 @@ extern "C" void _$_Q26online14SetupLockEvent(online_SetupLockEvent* self, int fl
 #endif
 
 //100%
-INCLUDE_ASM("online/all_in_one_network", func_00269DC0);
+INCLUDE_ASM("online/all_in_one_network", clone__CQ26online14SetupLockEvent);
 #ifdef SKIP_ASM
 /**
  * Returns a heap copy of a bragging-rights lock event: a new one tagged "NetEvent" with the same flag.
@@ -2221,7 +2224,7 @@ extern "C" void _$_Q26online16SetupUnlockEvent(online_SetupUnlockEvent* self, in
 #endif
 
 //100%
-INCLUDE_ASM("online/all_in_one_network", func_00269E40);
+INCLUDE_ASM("online/all_in_one_network", clone__CQ26online16SetupUnlockEvent);
 #ifdef SKIP_ASM
 /**
  * Returns a heap copy of a bragging-rights unlock event: a new one tagged "NetEvent" with the same flag.
@@ -2239,12 +2242,12 @@ online_Event* online::SetupUnlockEvent::clone() const
 INCLUDE_ASM("online/all_in_one_network", func_00269EA0__FPv);
 #ifdef SKIP_ASM
 /**
- * Runs the unit's static constructor func_00267468 (initialize 1, priority 0xFFFF).
+ * Runs the unit's static constructor __sti__all_in_one_network_cpp (initialize 1, priority 0xFFFF).
  *
  * The argument is not read.
  */
 void func_00269EA0(void* self)
 {
-    func_00267468(1, 0xffff);
+    __sti__all_in_one_network_cpp(1, 0xffff);
 }
 #endif

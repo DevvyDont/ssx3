@@ -54,7 +54,7 @@ enum tNetEventType {
     kNetEvent_AccountEdited = 206,            // LobbyMan::onaccountedited
     kNetEvent_LostAccountRequestSent = 207,   // LobbyMan::onlostaccountrequestsent
     kNetEvent_LostPasswordRequestSent = 210,  // LobbyMan::onlostpasswordrequestsent
-    kNetEvent_Authentication = 212,           // LobbyMan_onauthentication
+    kNetEvent_Authentication = 212,           // onauthentication__8LobbyManP12LobbyApiMsgT
     kNetEvent_PersonaCreated = 214,           // LobbyMan::onpersonacreated
     kNetEvent_PersonaDeleted = 216,           // LobbyMan::onpersonadeleted
     kNetEvent_PersonaSelected = 218,          // LobbyMan::onpersonaselected
@@ -66,7 +66,7 @@ enum tNetEventType {
     kNetEvent_Ping = 229,                     // LobbyMan::onPingReceived (a PingEvent)
     kNetEvent_Error = 258,                    // online::ErrorEvent (the lobby callbacks' failures)
     kNetEvent_BuddyConnect = 260,             // BuddyMan::onconnect
-    kNetEvent_BuddyRosterUpdate = 262,        // BuddyMan_onrosterupdate
+    kNetEvent_BuddyRosterUpdate = 262,        // onrosterupdate__8BuddyManP12BuddyApiMsgT
     kNetEvent_BuddyAdd = 266,                 // BuddyMan::onBuddyAdd
     kNetEvent_BuddyDelete = 267,              // BuddyMan::onBuddyDelete
     kNetEvent_PlayerInfo = 269,               // LobbyMan::handlePlayerInfoReply (a PlayerInfoEvent)
@@ -214,7 +214,7 @@ struct SetupLockEvent : Event {
     // 1 implicit: retail's destructor (_$_Q26online14SetupLockEvent, online/all_in_one_network) is g++'s implicit one
     // (it only
     // calls the out-of-line ~Event with the flags), so it stays a C function.
-    virtual Event* clone() const __asm__("func_00269DC0");         // 2 (online/all_in_one_network)
+    virtual Event* clone() const __asm__("clone__CQ26online14SetupLockEvent");         // 2 (online/all_in_one_network)
 };
 
 // The panel unlock event: type 254, size 0xC ([R] cSetupMan::handleClientBragUnlock / cSetupMan::handleHostBragUnlock /
@@ -226,7 +226,8 @@ struct SetupUnlockEvent : Event {
 
     SetupUnlockEvent(int flag) : Event(254), mFlag(flag) {}
     // 1 implicit, as SetupLockEvent's (_$_Q26online16SetupUnlockEvent, a C function in online/all_in_one_network).
-    virtual Event* clone() const __asm__("func_00269E40");         // 2 (online/all_in_one_network)
+    virtual Event* clone() const __asm__("clone__CQ26online16SetupUnlockEvent");         // 2
+                                                                                         // (online/all_in_one_network)
 };
 
 // The bragging-rights row event: type 251, size 0x10, vtable online_SetupRowEvent_vtbl ([R]
@@ -240,7 +241,7 @@ struct SetupRowEvent : Event {
 
     SetupRowEvent(int flag, int row) : Event(251), mFlag(flag), mRow(row) {}
     virtual ~SetupRowEvent();                                       // 1 _$_Q26online13SetupRowEvent (tagsunk)
-    virtual Event* clone() const __asm__("func_00268688");         // 2 (online/all_in_one_network)
+    virtual Event* clone() const __asm__("clone__CQ26online13SetupRowEvent");         // 2 (online/all_in_one_network)
 };
 
 // The race-rule event: type 252, size 0x14, vtable online_SetupRuleEvent_vtbl ([R] cSetupMan::sendBraggingRule,
@@ -255,7 +256,7 @@ struct SetupRuleEvent : Event {
     SetupRuleEvent(int flag, int ruleSlot, int ruleValue)
         : Event(252), mFlag(flag), mRuleSlot(ruleSlot), mRuleValue(ruleValue) {}
     virtual ~SetupRuleEvent();                                      // 1 _$_Q26online14SetupRuleEvent (tagsunk)
-    virtual Event* clone() const __asm__("func_00268720");         // 2 (online/all_in_one_network)
+    virtual Event* clone() const __asm__("clone__CQ26online14SetupRuleEvent");         // 2 (online/all_in_one_network)
 };
 
 } // namespace online
@@ -383,7 +384,7 @@ struct AcctTooYoungEvent : ErrorEvent {
 struct AcctLockedEvent : ErrorEvent {
     //   mType 0x00 [R] 258; vptr 0x04 [R] online_AcctLockedEvent_vtbl; mError 0x08 [R] 'lock' (kLobbyErr_lock)
     cBXString mDate;                // 0x0C [R] clone builds it, the destructor destroys it second;
-                                    //      [U] LobbyMan_onauthentication: the reply's "DATE"
+                                    //      [U] onauthentication__8LobbyManP12LobbyApiMsgT: the reply's "DATE"
     cBXString mIntro;               // 0x10 [R] destroyed first; [U] the reply's "INTRO" text
 
     AcctLockedEvent(const char* date, const char* intro) : ErrorEvent(kLobbyErr_lock), mDate(date), mIntro(intro) {}
@@ -406,8 +407,10 @@ CHECK_OFFSET(online_AcctLockedEvent, mIntro, 0x10);
 CHECK_SIZE(online_AcctLockedEvent, 0x14);
 
 // online::ServerDownEvent: an ErrorEvent with code 'down' and the lobby server's text, size 0x10 ([R] LobbyMan::update
-// and the clone func_002683F0 allocate 0x10). Vtable online_ServerDownEvent_vtbl (0x004811B0): 2 slots, the
-// destructor func_00268398 and the clone func_002683F0. Retail only: the class is named after the vtable label, the
+// and the clone clone__CQ26online15ServerDownEvent allocate 0x10). Vtable online_ServerDownEvent_vtbl (0x004811B0): 2
+// slots, the
+// destructor _$_Q26online15ServerDownEvent and the clone clone__CQ26online15ServerDownEvent. Retail only: the class
+// is named after the vtable label, the
 // member is ours. Base ErrorEvent, as for AcctTooYoungEvent (the poster and the clone store the type and 'down' before
 // the vptr).
 namespace online {
@@ -418,9 +421,9 @@ struct ServerDownEvent : ErrorEvent {
                                     //     the lobby's 'down' text (LobbyApi_getText)
 
     ServerDownEvent(const char* text) : ErrorEvent(kLobbyErr_down), mText(text) {}
-    // 1 func_00268398: a C function in online/all_in_one_network on the PS2, as ~NewsEvent.
+    // 1 _$_Q26online15ServerDownEvent: a C function in online/all_in_one_network on the PS2, as ~NewsEvent.
     virtual ~ServerDownEvent();
-    virtual Event* clone() const __asm__("func_002683F0");                  // 2
+    virtual Event* clone() const __asm__("clone__CQ26online15ServerDownEvent");                  // 2
 };
 
 } // namespace online
@@ -500,9 +503,12 @@ CHECK_OFFSET(online_ChatEvent, mSender, 0x8);
 CHECK_OFFSET(online_ChatEvent, mText, 0xC);
 CHECK_SIZE(online_ChatEvent, 0x10);
 
-// online::PlayerInfoEvent: type 269, size 0x164 ([R] LobbyMan::handlePlayerInfoReply and the clone func_002687C0
-// allocate 356). Vtable online_PlayerInfoEvent_vtbl (0x00481110): 2 slots, the destructor func_00268790 and the clone
-// func_002687C0. Retail only: the class is named after the vtable label, the members after the 'onln' reply tag each
+// online::PlayerInfoEvent: type 269, size 0x164 ([R] LobbyMan::handlePlayerInfoReply and the clone
+// clone__CQ26online15PlayerInfoEvent
+// allocate 356). Vtable online_PlayerInfoEvent_vtbl (0x00481110): 2 slots, the destructor
+// _$_Q26online15PlayerInfoEvent and the clone
+// clone__CQ26online15PlayerInfoEvent. Retail only: the class is named after the vtable label, the members after the
+// 'onln' reply tag each
 // is read from. The texts are inline char arrays (strcpy'd with no length check), so the destructor only restores the
 // base vptr.
 namespace online {
@@ -521,9 +527,10 @@ struct PlayerInfoEvent : Event {
     // Defined for the host only (dirtysock/tagsunk): the PS2 builds the event inline at the posting site and in the
     // clone.
     PlayerInfoEvent(const char* tagM, const char* tagN, const char* tagA, int tagP, int tagF);
-    // 1 func_00268790: a C function in online/all_in_one_network on the PS2 (no store of this class's vptr).
+    // 1 _$_Q26online15PlayerInfoEvent: a C function in online/all_in_one_network on the PS2 (no store of this class's
+    // vptr).
     virtual ~PlayerInfoEvent();
-    virtual Event* clone() const __asm__("func_002687C0");                  // 2
+    virtual Event* clone() const __asm__("clone__CQ26online15PlayerInfoEvent");                  // 2
 };
 
 } // namespace online

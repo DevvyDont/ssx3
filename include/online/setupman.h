@@ -43,7 +43,8 @@ struct cSetupMan {
     tGameCommQueue mReadQueue;      // 0x008 [R] ctor: mHead/mTail 0, slots cleared (MEM_fill 0x80 at 0x10);
                                     //       [U] cSetupMan::receivePackets pushes (mHead++), cSetupMan::readMessage pops (mTail++), the dtor
                                     //       frees what is left
-    tGameCommQueue mWriteQueue;     // 0x090 [R] ctor: counts 0, slots cleared (0x98); [U] cSetupMan_sendMessage pushes a copy
+    tGameCommQueue mWriteQueue;     // 0x090 [R] ctor: counts 0, slots cleared (0x98); [U] sendMessage__9cSetupManPCvi
+                                    // pushes a copy
                                     //       when the channel refuses a packet, cSetupMan::flushSendQueue sends and pops
     int unk_118;                    // 0x118 [R] ctor 0; no other access seen
     int unk_11C;                    // 0x11C [R] ctor 0; no other access seen
@@ -59,7 +60,8 @@ struct cSetupMan {
     void handleCharPickEcho(int riderId, int hostState);
     void handleCharConfirmEcho(int riderId, int hostState);
     void handleWithdrawEcho(int hostState);
-    void handleHostCharPick(int riderId, int hostState, void* riderStats);
+    void handleHostCharPick(int riderId, int hostState, void* riderStats)
+        __asm__("handleHostCharPick__9cSetupManiiPCUc");
     void handleHostCharConfirm(int riderId, int hostState);
     void handleHostWithdraw(int hostState);
     void handleClientBragRow(int rowIndex);
@@ -75,7 +77,8 @@ struct cSetupMan {
     void handleHostBragUnlock(int hostState);
     void handleBragUnlockMessage(int hostState);
     void update();
-    void freePacket(int* packet);
+    void freePacket(int* packet)
+        __asm__("freePacket__9cSetupManP15tGameCommPacket");
     void receivePackets();
     int readMessage(void* dst, int size);
     void flushSendQueue();
@@ -117,6 +120,6 @@ CHECK_OFFSET(cSetupMan, mIsHost, 0x124);
 CHECK_OFFSET(cSetupMan, mRanked, 0x128);
 CHECK_SIZE(cSetupMan, 0x12C);
 
-extern "C" int cSetupMan_sendMessage(void* setupMan, const void* src, int len);
+extern "C" int sendMessage__9cSetupManPCvi(void* setupMan, const void* src, int len);
 
 #endif /* ONLINE_SETUPMAN_H */

@@ -8,7 +8,7 @@ extern "C" {
 #endif
 extern void* online_Event_vtbl[];
 
-void func_00267468(int initialize, int priority);
+void __sti__all_in_one_network_cpp(int initialize, int priority);
 #ifdef __cplusplus
 }
 #endif

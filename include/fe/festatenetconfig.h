@@ -25,7 +25,8 @@
 // Base: cFEBlankPopup (constructor cFEBlankPopup::cFEBlankPopup = cFEStateNet's + vtable cFEBlankPopup_vtbl; it adds no members), so its
 // own fields start at 0x6D0. Size 0xB10: every allocation is cMemMan_alloc(0xB10, "cFEStateNetAccountMem") +
 // cFEStateNetAccountMem::cFEStateNetAccountMem(mem, pEngine, pParent, mode, szName, szPassword) (14 sites); the constructor stores 0xB0C last.
-// Destructor cFEStateNetAccountMem__cFEStateNetAccountMem. Retail vtable cFEStateNetAccountMem_vtbl (24 slots: 1 dtor, 4 onCreateScreen cFEStateNetAccountMem::onCreateScreen, 7
+// Destructor _$_21cFEStateNetAccountMem. Retail vtable cFEStateNetAccountMem_vtbl (24 slots: 1 dtor, 4 onCreateScreen
+// cFEStateNetAccountMem::onCreateScreen, 7
 // onGainTransition cFEStateNetAccountMem::onGainTransition, 10 onLoseTransition cFEStateNetAccountMem::onLoseTransition, 12 onUpdate cFEStateNetAccountMem::onUpdate, 17 onPopupEvent
 // cFEStateNetAccountMem::onPopupEvent, 24 handleEvent cFEStateNetAccountMem::handleEvent). Methods: fe/festatenetconfig
 // 0x1B6ED0-0x1B8890.
@@ -190,7 +191,7 @@ struct cFEStateNetAccountMem : public cFEBlankPopup {
     // cUIState (ui/uistate.h, 0x48): the vptr at 0x008:
     //   [R] cFEStateNetAccountMem_vtbl (24 slots), stored by cFEStateNetAccountMem::cFEStateNetAccountMem after
     //       cFEBlankPopup's ctor (cFEBlankPopup::cFEBlankPopup, vtable cFEBlankPopup_vtbl) and by the destructor
-    //       cFEStateNetAccountMem__cFEStateNetAccountMem (which restores cFEBlankPopup_vtbl before cFEStateNet's)
+    //       _$_21cFEStateNetAccountMem (which restores cFEBlankPopup_vtbl before cFEStateNet's)
     // cFEStateNetAccountMem's notes on cUIState's fields:
     //   mHashName: [P] cUIState::getHashName (ui/uistate.h); [R] 0 (not set by
     //       cFEStateNetAccountMem::cFEStateNetAccountMem)
@@ -232,7 +233,7 @@ struct cFEStateNetAccountMem : public cFEBlankPopup {
     // Methods bound to their retail symbols by asm labels.
     cFEStateNetAccountMem(cUIEngine* pEngine, cUIState* owner, int mode, const char* name, const char* name2)
             __asm__("__21cFEStateNetAccountMemP9cUIEngineP8cUIStateiPCcT4");
-    // retail's destructor cFEStateNetAccountMem__cFEStateNetAccountMem stays a C function (g++ 2.95 takes no asm label
+    // retail's destructor _$_21cFEStateNetAccountMem stays a C function (g++ 2.95 takes no asm label
     // on a destructor); declared first, it keeps the vtable out of the units defining the overrides
     virtual ~cFEStateNetAccountMem();
     virtual void onUpdate();
