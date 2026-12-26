@@ -13,7 +13,6 @@
 #include "be/beintnewrace.h"
 #include "main/ssxapp.h"
 #include "main/loadscreens.h"
-#include "fe/festatebigradio.h"     // cFEStateRequestLine (its size: the host's holds 128 songs)
 #include "be/beintnetwork.h"
 #include "fe/festatenet.h"
 #include "fe/festatetitle.h"

@@ -2,157 +2,82 @@
 #define FE_FESTATEBIGRADIO_H
 #pragma interface
 
-// cFEStateRequestLine: the "request line" (radio playlist) screen: eight visible song rows with check boxes, the
-// current song / artist, and in the store (opened from the shop) the song prices, the free-song markers and the
-// player's cash. The playlist and the owned songs are 64-bit masks (one bit per song) kept by the BE reward
-// interface (cBERewardInterface::getPlayList / _getOwnedSongList).
-// EA's source is fe/festateruleselect.cpp (the July 2003 preview's assert strings; builds/x/v2 file_hints for retail
-// cFEStateRequestLine_cFEStateRequestLine, _onGainFocus and _buySong). Retail code: fe/festatebigradio
-// (0x00196B90 ... 0x00196F50), fe/festatebigradio (0x00196F98 ... 0x00198AE8) and the out-of-line inlines in
-// fe/all_in_one_festate (0x001E0578 ... 0x001E0708).
-//
-// Size 0x210:
-//   [R] cMemMan_alloc(528, "cFEStateRequestLine") + cFEStateRequestLine_cFEStateRequestLine(mem, engine, userNum,
-//       inStore) in cFECustom_getNextState (fe/fecustom) and cFEStateAudioOptions::onWidgetEvent
-//       (fe/festateaudiooptions);
-//   [O] On Tour's DWARF says 0x210 too, and its members fall on every retail use at the same offsets (its one bool,
-//       mInStore at 0x16C, is followed by a pointer, so a 4-byte bool moves nothing).
-// Base: cFEState (On Tour 0x48, no data; vtable cFEState_vtbl) : cUIState (ui/uistate.h, 0x48) : cListNode (vptr at
-// 0x8). Constructors cFEStateRequestLine_cFEStateRequestLine (cUIState_cUIState, mHashName 17,
-// cFEStateRequestLine_vtbl = D_00469378, 24 slots: 1 dtor, 4 onCreateScreen, 5 onDestroyScreen, 6 onGainFocus, 7
-// onGainTransition, 17 onPopupEvent, 18 onWidgetCreate, 19 onWidgetEvent, 20 onWidgetMenu) and the default
-// cFEStateRequestLine::cFEStateRequestLine; destructor cFEStateRequestLine__cFEStateRequestLine__FPv (cFEState_vtbl,
-// cUIState__cUIState).
-//
-// Derives from cFEState (fe/festate.h); its own members at their retail offsets. Note that ee-gcc's `long` is 64-bit:
-// the two song masks are `unsigned long` here, as in the C bodies (`long long` is 16
-// bytes in ee-gcc).
-// Evidence tags:
-//   [R] retail's constructor / destructor named above;
-//   [P] the July 2003 preview (layout_xlate: onCreateScreen 0x148 -> 0x14C, 0x170 -> 0x170);
-//   [U] how retail code uses the field;
-//   [O] SSX On Tour's DWARF (class cFEStateRequestLine, cUIState, cListNode): names, types and order.
+// cFEStateRequestLine: the radio's playlist screen. Eight rows of the song list with their check boxes, what is
+// playing now and, opened from the lodge's shop, what a song costs and the player's cash. A character keeps two sets of
+// songs, one bit each: the owned ones and the playlist. docs/classes/festatebigradio.md has the evidence for the
+// layout and the names.
 
 #include "common.h"
 #include "layout.h"
 #include "vtable.h"
 #include "ui/uistate.h"
 #include "fe/festate.h"
-#include "sound/songmask.h"    // tSongMask, kMaxSongs (round MI2: 128 songs on the host)
+#include "sound/songmask.h"    // tSongMask, kMaxSongs (128 songs on the host)
 
-struct cListNode;
 struct cUIEngine;
-struct cUIState;
-struct cUIScreen;
 struct cUIText;
 struct cUIIcon;
 struct cUIMenu;
 struct cTextureElement;
 
 struct cFEStateRequestLine : public cFEState {
-    // cUIState (ui/uistate.h, 0x48): the vptr at 0x008:
-    //   [R] cFEStateRequestLine_vtbl (both ctors), cFEState_vtbl (dtor)
-    // cFEStateRequestLine's notes on cUIState's fields:
-    //   mpEngine: [U] cFECustom at *mpEngine, the texture bank at +0x58, the state stack at +0x18
-    //   mCtrlBits: [R] cFECustom::getPlayerCtrlMask(.., userNum) when there is a cFECustom
-    //   mAttrState: [U] onPopupEvent's flag word
-    //   mUserNum: [U] the BE interfaces' user index
-    // cFEState (fe/festate.h, 0x48)
-    // --- cFEStateRequestLine
-    int mCharID;                    // 0x048 [O]; [R] cBENewPlayerInterface::getPlayerCharID(.., mUserNum)
-    int mSongOrder[kMaxSongs];      // 0x04C [O]; [R] MEM_fill(this + 0x4C, 0, 0x100); [U] generatePlayList fills it,
-                                    //       the rows index it (mSongOrder[mFirstVisibleSong + row])
-    int mNumSongs;                  // 0x14C [O]; [P] preview 0x148; [R] the audio object's word +0x504;
-                                    //       [U] onCreateScreen passes its low byte (lbu) to cUIMenu::setScrollableMenu
-    int mFirstVisibleSong;          // 0x150 [O]; [R] 0; [U] the top row (onWidgetMenu scrolls it)
-    int mNumSongsInPlayList;        // 0x154 [O] only: no retail access (getNumSongsInPlaylist counts mPlaylist's bits)
-    tSongMask mPlaylist;            // 0x158 [O]; [R] 0, then
-                                    //       cBERewardInterface::getPlayList (ld/sd); [U] selectSong / unselectSong /
-                                    //       isSongSelected / isEmptyPlaylist / isOnlySongInPlaylist
-    tSongMask mOwnedSong;           // 0x160 [O]; [R] cBERewardInterface::getOwnedSongList (ld/sd);
-                                    //       [U] isSongOwned / ownSong / getNumOwnedSongs, the free-song markers
-    int mMoney;                     // 0x168 [O]; [R] cBEEconInterface_getMoney(.., mUserNum, mCharID);
-                                    //       [U] "you_have_answer"
-    int mInStore;                   // 0x16C [O] (bool); [R] the ctor's inStore; [U] isInStore (lw); hides the store
-                                    //       widgets
-    cUIMenu* mpRadioMenu;           // 0x170 [O]; [P] preview 0x170; [R] 0; [U] onWidgetCreate "Menu0000"
-    cUIText* mpSongTitles[8];       // 0x174 [O]; [R] 0 x8; [U] the "songs%d" rows (misc data = row)
-    cUIIcon* mpCheckMarks[8];       // 0x194 [O]; [R] 0 x8; [U] the "%dbox" check boxes (mpCheckBox / mpEmptyBox)
-    cUIText* mpCurSongTitle;        // 0x1B4 [O]; [R] 0; [U] "CurrentSong"
-    cUIText* mpCurSongArtist;       // 0x1B8 [O]; [R] 0; [U] "CurrentArtist"
-    cUIIcon* mpFreeSongMarker[6];   // 0x1BC [O]; [R] 0 x6; [U] "%dfree", shown in the store for unused free songs
-    cUIText* mpArtist;              // 0x1D4 [O]; [R] 0; [U] "song_by"
-    cUIText* mpCost;                // 0x1D8 [O]; [R] 0; [U] "cost_answer"
-    cUIText* mpCostText;            // 0x1DC [O]; [R] 0; [U] "cost"
-    cUIText* mpCash;                // 0x1E0 [O]; [R] 0; [U] "you_have_answer", updateCash
-    cUIText* mpNumSongs;            // 0x1E4 [O]; [R] 0; [U] "song_list" (kT_OVRCMNSongsInList), updatePlayListCounter
-    cUIText* mpHelpText;            // 0x1E8 [O]; [R] 0; [U] "helptext", updateHelpText
-    cUIIcon* mpArrowUp;             // 0x1EC [O]; [R] 0; [U] "arr_up", updatePlayListArrows
-    cUIIcon* mpArrowDown;           // 0x1F0 [O]; [R] 0; [U] "arr_down"
-    cUIText* mpSelectButtonText;    // 0x1F4 [O]; [R] 0; [U] "btext_select", updateButtonsText
-    cUIIcon* mpSelectButtonIcon;    // 0x1F8 [O]; [R] 0; [U] the platform button icon cFEStateRequestLine_selectIconName
-    cUIText* mpPreviewButtonText;   // 0x1FC [O]; [R] 0; [U] "btext_preview"
-    cUIIcon* mpPreviewButtonIcon;   // 0x200 [O]; [R] 0; [U] the platform button icon cFEStateRequestLine_previewIconName
-    cTextureElement* mpCheckBox;    // 0x204 [O]; [R] the texture bank's "checkbox" element
-    cTextureElement* mpEmptyBox;    // 0x208 [O]; [R] "empty_box"
-    cTextureElement* mpDollarSign;  // 0x20C [O]; [R] "yell_dollar_sign"
+    enum { kStateID = 17 };
+    enum { kNumVisibleSongs = 8, kNumFreeSongs = 6 };       // (names ours) a character's first six songs cost nothing
+    enum { kMaxNumberLength = 5 };      // (name ours) the room a text gets for its number
 
-    // Methods bound to their retail symbols by asm labels.
+    int mCharID;                        // 0x048
+    int mSongOrder[kMaxSongs];          // 0x04C the list: the owned songs, then the others
+    int mNumSongs;                      // 0x14C
+    int mFirstVisibleSong;              // 0x150 the top row's place in the list
+    int mNumSongsInPlayList;            // 0x154 never used
+    tSongMask mPlaylist;                // 0x158
+    tSongMask mOwnedSong;               // 0x160
+    int mMoney;                         // 0x168
+    int mInStore;                       // 0x16C opened from the lodge's shop
+    cUIMenu* mpRadioMenu;               // 0x170
+    cUIText* mpSongTitles[kNumVisibleSongs];    // 0x174
+    cUIIcon* mpCheckMarks[kNumVisibleSongs];    // 0x194
+    cUIText* mpCurSongTitle;            // 0x1B4 what is playing now
+    cUIText* mpCurSongArtist;           // 0x1B8
+    cUIIcon* mpFreeSongMarker[kNumFreeSongs];   // 0x1BC one for each free song still to pick
+    cUIText* mpArtist;                  // 0x1D4 the highlighted song's
+    cUIText* mpCost;                    // 0x1D8
+    cUIText* mpCostText;                // 0x1DC
+    cUIText* mpCash;                    // 0x1E0
+    cUIText* mpNumSongs;                // 0x1E4
+    cUIText* mpHelpText;                // 0x1E8
+    cUIIcon* mpArrowUp;                 // 0x1EC
+    cUIIcon* mpArrowDown;               // 0x1F0
+    cUIText* mpSelectButtonText;        // 0x1F4
+    cUIIcon* mpSelectButtonIcon;        // 0x1F8
+    cUIText* mpPreviewButtonText;       // 0x1FC
+    cUIIcon* mpPreviewButtonIcon;       // 0x200
+    cTextureElement* mpCheckBox;        // 0x204
+    cTextureElement* mpEmptyBox;        // 0x208
+    cTextureElement* mpDollarSign;      // 0x20C
+
     cFEStateRequestLine() : cFEState(0) {}
     cFEStateRequestLine(cUIEngine* engine, signed char userNum, int inStore);
-    int isInStore() { return (mInStore); }
-    int countBits(tSongMask bits)
-    {
-        int count;
-        int i;
-        int bit;
+    virtual ~cFEStateRequestLine() {}
 
-        count = 0;
-        i = 0;
-        do {
-            bit = (bits >> i) & 1;
-            i += 1;
-            count += bit;
-        } while (i < kMaxSongs);
+    int isInStore() { return mInStore; }
+    int countBits(tSongMask songs)
+    {
+        int count = 0;
+        for (int song = 0; song < kMaxSongs; song++)
+            count += (songs >> song) & 1;
         return count;
     }
-    void selectSong(int bit) { mPlaylist |= SONG_BIT_S64(bit); }
-    void unselectSong(int bit) { mPlaylist &= ~SONG_BIT_S64(bit); }
-    bool isEmptyPlaylist() { return (SONG_S64(mPlaylist)) == 0; }
-    bool isOnlySongInPlaylist(int bit) { return (SONG_S64(mPlaylist) & ~SONG_BIT_S64(bit)) == 0; }
-    int isSongSelected(int bit) { return (mPlaylist >> bit) & 1; }
-    int getNumSongsInPlaylist()
-    {
-        int temp_2;
-        int var_4;
-        int var_5;
+    void selectSong(int song) { mPlaylist |= SONG_BIT_S64(song); }
+    void unselectSong(int song) { mPlaylist &= ~SONG_BIT_S64(song); }
+    bool isEmptyPlaylist() { return SONG_S64(mPlaylist) == 0; }
+    bool isOnlySongInPlaylist(int song) { return (SONG_S64(mPlaylist) & ~SONG_BIT_S64(song)) == 0; }
+    int isSongSelected(int song) { return (mPlaylist >> song) & 1; }
+    int getNumSongsInPlaylist() { return countBits(mPlaylist); }
+    int isSongOwned(int song) { return (mOwnedSong >> song) & 1; }
+    void ownSong(int song) { mOwnedSong |= SONG_BIT_S64(song); }
+    int getNumOwnedSongs() { return countBits(SONG_STORE(mOwnedSong)); }
 
-        var_5 = 0;
-        var_4 = 0;
-        do {
-            temp_2 = (SONG_U64(mPlaylist) >> var_4) & 1;
-            var_4 += 1;
-            var_5 += temp_2;
-        } while (var_4 < kMaxSongs);
-        return var_5;
-    }
-    int isSongOwned(int bit) { return (mOwnedSong >> bit) & 1; }
-    void ownSong(int bit) { mOwnedSong |= SONG_BIT_S64(bit); }
-    int getNumOwnedSongs()
-    {
-        int temp_2;
-        int var_4;
-        int var_5;
-
-        var_5 = 0;
-        var_4 = 0;
-        do {
-            temp_2 = (SONG_STORE(mOwnedSong) >> var_4) & 1;
-            var_4 += 1;
-            var_5 += temp_2;
-        } while (var_4 < kMaxSongs);
-        return var_5;
-    }
     void generatePlayList();
     void updatePlayList();
     void updatePlayListSongTitles();
@@ -160,24 +85,23 @@ struct cFEStateRequestLine : public cFEState {
     void updatePlayListArrows();
     void updateCurrentlyPlaying();
     void updatePlayListCounter();
-    void updateHelpText(int idx);
-    void updateButtonsText(int idx);
+    void updateHelpText(int song);
+    void updateButtonsText(int song);
     void updateCash();
     void updateFreeSongMarkers();
-    void updateHilightedSongInfo(int idx);
-    void buySong(int idx);
-    void showBuyPopup(int idx);
-    void* getSongTitle(int i);
-    void* getSongArtist(int i);
-    int getSongCost(int songIndex);
-    virtual ~cFEStateRequestLine() {}
+    void updateHilightedSongInfo(int song);
+    void buySong(int song);
+    void showBuyPopup(int song);
+    const char* getSongTitle(int song);
+    const char* getSongArtist(int song);
+    int getSongCost(int song);
+
     virtual void onCreateScreen();
     virtual void onDestroyScreen();
     virtual bool onGainTransition(bool bFirstTime);
-    virtual void onPopupEvent(cUIState* item, unsigned int msg);
-    virtual void onGainFocus(cUIState*);
+    virtual void onPopupEvent(cUIState* pPopup, unsigned int Event);
+    virtual void onGainFocus(cUIState* pPrevState);
     virtual void onWidgetCreate(cUIThing* pWidget);
-    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
     virtual void onWidgetEvent(cUIThing* pWidget, unsigned int Event);
     virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int index);
 
@@ -220,9 +144,5 @@ CHECK_OFFSET(cFEStateRequestLine, mpEmptyBox, 0x208);
 CHECK_OFFSET(cFEStateRequestLine, mpDollarSign, 0x20C);
 CHECK_SIZE(cFEStateRequestLine, 0x210);
 RETAIL_VTABLE_ALIAS("_vt$19cFEStateRequestLine", "cFEStateRequestLine_vtbl")
-
-extern const char* gLocaleFilenames[];
-extern int gTitleScreenDelay;
-extern void* cFEStateRequestLine_vtbl[];
 
 #endif /* FE_FESTATEBIGRADIO_H */

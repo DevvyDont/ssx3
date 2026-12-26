@@ -4,7 +4,6 @@
 #include "util/locale.h"
 #include "sound/ssxaudio.h"
 #include "fe/uistatebuypopup.h"
-#include "fe/festatebigradio.h"
 #include "ui/uimenu.h"
 #include "ui/uistate.h"
 #include "ui/uithing.h"

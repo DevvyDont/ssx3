@@ -16,7 +16,6 @@
 #include "be/beintplayer.h"
 #include "fe/fecustom.h"
 #include "ui/uiscreen.h"
-#include "fe/festatebigradio.h"
 
 //100%
 INCLUDE_ASM("util/locale", __9cFELocale);

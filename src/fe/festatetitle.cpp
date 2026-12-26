@@ -27,7 +27,6 @@
 #include "online/buddyman.h"
 #include "bx/memnew.h"
 #include "fe/fereal.h"
-#include "fe/festatebigradio.h"
 #include "fe/festateoptions.h"
 
 //100%

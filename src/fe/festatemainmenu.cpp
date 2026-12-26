@@ -28,7 +28,6 @@
 #include "bx/bxutil.h"
 #include "bx/memnew.h"
 #include "fe/fereal.h"
-#include "fe/festatebigradio.h"
 #include "main/crowdman2d.h"
 #include "sound/audiointerface.h"
 #include "fe/festateoptions.h"

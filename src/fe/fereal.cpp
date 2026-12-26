@@ -25,7 +25,6 @@
 #include "render/playerlights.h"
 #include "animation/animdatabase.h"
 #include "animation/adfdatasource.h"
-#include "fe/festatebigradio.h"     // cFEStateRequestLine (its size: the host's holds 128 songs)
 #include "animation/gameanimmap.h"
 #include "be/be.h"
 #include "be/beintbolt.h"
