@@ -16,6 +16,7 @@
 #include "bx/memnew.h"
 #include "bx/memory.h"
 #include "ealib/filesys.h"
+#include "ealib/hlsfile.h"
 #include "ealib/mem.h"
 #include "ealib/spch.h"
 #include "ealib/timer.h"
@@ -33,22 +34,21 @@ INCLUDE_ASM("sound/speechsys", SPCH_StartSpeechCallback);
 #ifdef SKIP_ASM
 extern "C" int PlayEvent__10cSpeechSysi(cSpeechSys* self, int a1);
 
-// PORT: real signature is int(int); the unit later declares SPCH_StartSpeechCallback as void() for its callback use.
 /**
  * The speech driver's start callback: plays a speech event through cSpeechSys (cSpeechSys::PlayEvent on cSpeechSys_instance).
  *
  * Returns -1 without playing while cSpeechSys::flushingFlag is set (cSpeechSys::FlushChannel sets it while it flushes a
  * channel). SPCH_Init registers it with the speech driver (SPCH_initDriver).
  *
- * @param speechEvent  the speech event, passed on to cSpeechSys::PlayEvent
+ * @param line  what to play
  * @return cSpeechSys::PlayEvent's result (the started speech's handle, or -1)
  */
-extern "C" int SPCH_StartSpeechCallback(int speechEvent)
+extern "C" int SPCH_StartSpeechCallback(SPCHLINE* line)
 {
     if (cSpeechSys::flushingFlag != 0) {
         return -1;
     }
-    return cSpeechSys_instance->PlayEvent(speechEvent);
+    return cSpeechSys_instance->PlayEvent((int)line);
 }
 #endif
 
@@ -90,7 +90,6 @@ cSpeechBank::~cSpeechBank()
 INCLUDE_ASM("sound/speechsys", cSpeechBank_Create);
 #ifdef SKIP_ASM
 extern "C" void* FILE_load(const char* name, int a1);
-
 
 /**
  * Creates a cSpeechBank for "<name>.hdr": loads the header unless given, registers it with the speech driver.
@@ -231,7 +230,6 @@ cSpeechInstance::~cSpeechInstance()
 INCLUDE_ASM("sound/speechsys", Update__15cSpeechInstancei);
 #ifdef SKIP_ASM
 extern "C" int CanTakeSpeech__15cSpeechInstance(cSpeechInstance* p);
-extern "C" void* SPCH_updateChannel(int channel);
 
 /**
  * Per-frame update of one speech instance: lets the speech driver start or advance speech on channel i.
@@ -535,22 +533,12 @@ INCLUDE_ASM("sound/speechsys", cSpeechInstance_PlayEvent);
 // A bank list (cSpeechInstance::cSpeechInstance ctor / cSpeechInstance::~cSpeechInstance dtor): its voices and up to 500 loaded streams.
 extern "C" int cSpeechSys_ApplyRequest_c(void* sys, int a, int b) __asm__("ApplyRequest__10cSpeechSysii");
 
-
-// A speech driver event (names ours, from use): cSpeechInstance_PlayEvent matches bankId against its banks' driver ids, passes
-// fileOffset to cSpeechSys's play slot (cSSXAudio::PlayPositional's fileOffset) and requestKey to cSpeechSys::ApplyRequest.
-struct sBmArgs_04D8 {
-    int bankId;                // 0x0
-    int fileOffset;            // 0x4
-    char pad8[4];
-    unsigned short requestKey; // 0xC
-};
-
 static inline cSpeechBank** at_04D8(cSpeechBank** base, int i)
 {
     return base + i;
 }
 
-extern "C" int cSpeechInstance_PlayEvent_impl(cSpeechInstance* self, sBmArgs_04D8* a) __asm__("cSpeechInstance_PlayEvent");
+extern "C" int cSpeechInstance_PlayEvent_impl(cSpeechInstance* self, SPCHLINE* a) __asm__("cSpeechInstance_PlayEvent");
 
 /**
  * Plays a speech event on a cSpeechInstance: finds its bank, builds the stream file name and starts it.
@@ -565,23 +553,23 @@ extern "C" int cSpeechInstance_PlayEvent_impl(cSpeechInstance* self, sBmArgs_04D
  * applies the virtual UpdateSpeechVolume to the stream (cStreamSys::STREAM_SetVolControl) and starts the speech with
  * hold mHoldTime. Called by cSpeechSys::PlayEvent.
  *
- * @param speechEvent  the speech driver event (bankId, fileOffset, requestKey)
+ * @param line  what the speech library wants played
  * @return the speech handle from PlayPositional, or -1
  */
-extern "C" int cSpeechInstance_PlayEvent_impl(cSpeechInstance* self, sBmArgs_04D8* speechEvent)
+extern "C" int cSpeechInstance_PlayEvent_impl(cSpeechInstance* self, SPCHLINE* line)
 {
     int idx = -1;
     int i;
-    if (self->mBanks[speechEvent->bankId]->HasBankId(speechEvent->bankId)) {
-        idx = speechEvent->bankId;
+    if (self->mBanks[line->table]->HasBankId(line->table)) {
+        idx = line->table;
     } else {
         for (i = 0; i < self->mNumBanks; i++) {
-            if (self->mBanks[i]->HasBankId(speechEvent->bankId)) {
+            if (self->mBanks[i]->HasBankId(line->table)) {
                 idx = i;
             }
         }
     }
-    if (idx >= 0 && cSpeechSys_ApplyRequest_c((char*)cSpeechSys_instance, self->mIndex, speechEvent->requestKey)) {
+    if (idx >= 0 && cSpeechSys_ApplyRequest_c((char*)cSpeechSys_instance, self->mIndex, line->key.entryId)) {
         cSpeechBank** slot = at_04D8(self->mBanks, idx);
         int lang = SPCH_GetBankLanguage((*slot)->mName);
         char buf[0x100];
@@ -594,7 +582,7 @@ extern "C" int cSpeechInstance_PlayEvent_impl(cSpeechInstance* self, sBmArgs_04D
         if (cSpeechSys_instance->STREAM_Requests(self->mStreamId) != 0) {
             if (cSpeechSys_instance->STREAM_Playing(self->mStreamId) != 0) {
                 speechBase = cSpeechSys_instance;
-                playHandle = speechBase->PlayPositional(self->mStreamId, buf, speechEvent->fileOffset, self->mPosition,
+                playHandle = speechBase->PlayPositional(self->mStreamId, buf, line->start, self->mPosition,
                         -1, self->mUserInfo, self->mRadius, self->mIsHuman, self->mViewport);
                 if (playHandle >= 0) {
                     cBankMonitor& speechMonitor = *cSpeechSys_instance;
@@ -604,7 +592,7 @@ extern "C" int cSpeechInstance_PlayEvent_impl(cSpeechInstance* self, sBmArgs_04D
                 return playHandle;
             }
             speechBase = cSpeechSys_instance;
-            playHandle = speechBase->PlayPositional(self->mStreamId, buf, speechEvent->fileOffset, self->mPosition, -1,
+            playHandle = speechBase->PlayPositional(self->mStreamId, buf, line->start, self->mPosition, -1,
                     self->mUserInfo, self->mRadius, self->mIsHuman, self->mViewport);
             if (playHandle >= 0) {
                 cBankMonitor& speechMonitor = *cSpeechSys_instance;
@@ -619,7 +607,7 @@ extern "C" int cSpeechInstance_PlayEvent_impl(cSpeechInstance* self, sBmArgs_04D
             speechStreams.STREAM_SetVolControl(self->mStreamId, w);
         }
         cSpeechSys* speechSystem = cSpeechSys_instance;
-        return speechSystem->PlayPositional(self->mStreamId, buf, speechEvent->fileOffset, self->mPosition,
+        return speechSystem->PlayPositional(self->mStreamId, buf, line->start, self->mPosition,
                 self->mHoldTime, self->mUserInfo, self->mRadius, self->mIsHuman, self->mViewport);
     }
     return -1;
@@ -748,7 +736,6 @@ void cSpeechSys::Update()
 INCLUDE_ASM("sound/speechsys", SPCH_Init);
 #ifdef SKIP_ASM
 // cSoundSys::SndRand() is a member function: this caller passes the shared cSoundSys as its this pointer.
-extern "C" void SPCH_initDriver(void* fn, int seed, int buf);
 extern char str_SPCH_Init_rNum_pct_d[];
 extern char str_bank_mem[];
 
@@ -767,12 +754,12 @@ extern "C" void SPCH_Init(cSpeechSys* self)
     cSoundSys& soundSys = *self;
     int seed = soundSys.SndRand();
     bxLogPrint(str_SPCH_Init_rNum_pct_d, seed);
-    SPCH_initDriver((void*)SPCH_StartSpeechCallback, seed, buf);
+    SPCH_initDriver(SPCH_StartSpeechCallback, seed, buf);
     int n = SPCH_getTableListSize(500);
     void* workMem = MEM_alloc(str_bank_mem, n, 0);
     self->mpBankMem = workMem;
-    SPCH_initTableList(500, (int*)workMem);
-    *(void**)((char*)SPCH_getCallbackBlock() + 0x8) = (void*)TIMER_gettick;
+    SPCH_initTableList(500, workMem);
+    SPCH_getCallbackBlock()->getClock = TIMER_gettick;
 }
 #endif
 
