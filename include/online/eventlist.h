@@ -25,6 +25,7 @@
 // casts them back to the node type. A unit that also includes the real <list> must not include this definition.
 
 #include "layout.h"
+#include "bx/memnew.h"
 
 namespace online {
 struct Event;                       // online/onlineevent.h
@@ -65,10 +66,12 @@ struct sEventList {
 
     void clear();
 
-    // [L] list::begin / end / erase / front / pop_front, as LobbyMan::update inlines them to drain the list (erase
-    // unlinks the node and the allocator frees it with the global operator delete).
+    // [L] The list members the two owners' code inlines: the allocator takes a node from cMemMan_alloc (tag
+    // "StlBlock") and frees it with the global operator delete.
     tEventListIter begin() { return (tEventListNode*)mpHead->_M_next; }
     tEventListIter end() { return mpHead; }
+    tEventListIter insert(tEventListIter pos, online_Event* const& x);  // this and push_back: online/eventlist.inl
+    void push_back(online_Event* const& x);
     tEventListIter erase(tEventListIter pos)
     {
         tEventListNode* next = (tEventListNode*)pos.node->_M_next;

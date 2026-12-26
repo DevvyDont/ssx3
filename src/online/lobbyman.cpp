@@ -47,48 +47,96 @@
 #include "fe/debugfe.h"
 #include "seg/libgcc.h"
 
+#ifdef SKIP_ASM
+#include "online/eventlist.inl"
+#include "fakematch.h"
+
+// The library's functions whose headers don't declare them for C++.
+extern "C" char* cDirtysock_tag_TagFieldFind(const char* record, const char* name);
+extern "C" int cDirtysock_tag_TagFieldSetString(char* record, int size, const char* name, const char* value);
+extern "C" void cDirtysock_tag_TagFieldGetUnk(const char* tag, char* dst, int size, const char* defval);
+extern "C" void* SortList_getAt(SortListT* list, int i);
+extern "C" void SortList_setSort(SortListT* list, int param, int flags, void* compare);
+extern "C" void LobbyUtil_hashMemoryRanges(const char* text, int len, void* out, int size);
+
+extern "C" LobbyApiRefT* LobbyApi_create(const char* tags, void* debugData, void* debugProc);
+extern "C" void LobbyApi_destroy(LobbyApiRefT* lobby);
+extern "C" void LobbyApi_connect(LobbyApiRefT* lobby, int addr, int port, LobbyApiProcT proc, void* context);
+extern "C" void LobbyApi_disconnect(LobbyApiRefT* lobby);
+extern "C" void LobbyApi_update(LobbyApiRefT* lobby);
+extern "C" void LobbyApi_setEventRoutine(LobbyApiRefT* lobby, int kind, LobbyApiProcT proc, void* context);
+extern "C" SortListT* LobbyApi_openList(LobbyApiRefT* lobby, int list, LobbyApiProcT proc, void* context);
+extern "C" void LobbyApi_closeList(LobbyApiRefT* lobby, int list, SortListT* items);
+extern "C" int LobbyApi_sendCommand(LobbyApiRefT* lobby, int tag, const char* record, LobbyApiProcT proc,
+                                    void* context);
+extern "C" int LobbyApi_ping(LobbyApiRefT* lobby, const char* name, int addr, int timeout, LobbyApiProcT proc,
+                             void* context);
+extern "C" char* LobbyApi_getText(LobbyApiRefT* lobby, int what);
+extern "C" void* LobbyApi_getStatus(LobbyApiRefT* lobby, int what);
+
+typedef void BuddyApiProcT(BuddyApiRefT* buddy, BuddyApiMsgT* msg, void* data);
+extern "C" void BuddyApi_configure(BuddyApiRefT* buddy, const char* product, int productKey, const char* languages,
+                                   int allowDottedNames);
+extern "C" void BuddyApi_connect(BuddyApiRefT* buddy, const char* server, int port, int timeout, const char* login,
+                                 const char* path, BuddyApiProcT* proc, void* data);
+extern "C" void BuddyApi_setReceiveCallback(BuddyApiRefT* buddy, BuddyApiProcT* proc, void* data);
+extern "C" SortListT* BuddyApi_requestRoster(BuddyApiRefT* buddy, BuddyApiProcT* proc, void* data);
+extern "C" void BuddyApi_update(BuddyApiRefT* buddy);
+extern "C" int BuddyApi_addUser(BuddyApiRefT* buddy, tBuddyRosterEntry* user, BuddyApiProcT* proc, void* data,
+                                int timeout);
+extern "C" void BuddyApi_removeUser(BuddyApiRefT* buddy, tBuddyRosterEntry* user, BuddyApiProcT* proc, void* data,
+                                    int timeout);
+extern "C" void BuddyApi_sendMessage(BuddyApiRefT* buddy, const char* tags, BuddyApiProcT* proc, void* data,
+                                     int timeout);
+extern "C" void BuddyApi_setPresence(BuddyApiRefT* buddy, const char* resource, int show, int delay);
+
+// Two calls leave an argument in the register it came in; naming it changes the PS2 code. The host passes it.
+#ifdef HOST
+extern "C" tBuddyRosterEntry* BuddyApi_findRosterEntry(BuddyApiRefT* buddy, const char* name);
+#else
+extern "C" tBuddyRosterEntry* BuddyApi_findRosterEntry(BuddyApiRefT* buddy);
+extern "C" int BuddyMan_getNumRosterEntries_noarg() __asm__("getNumRosterEntries__8BuddyMan");
+#endif /* HOST */
+
+// A tag of a LobbyApi message.
+static inline void getTagText(LobbyApiMsgT* msg, const char* tag, char* out, int size)
+{
+    cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, tag), out, size, "");
+}
+
+static inline int getTagNumber(LobbyApiMsgT* msg, const char* tag, int def)
+{
+    return cDirtysock_tag_TagFieldGetNumber(cDirtysock_tag_TagFieldFind(msg->mpTagText, tag), def);
+}
+#endif
+
 //100%
 INCLUDE_ASM("online/lobbyman", lobbyman_startRaceConnection);
 #ifdef SKIP_ASM
-extern "C" void connect__12cGameConnManUiiii(int a, int b, int c, int d, int e);
-
-/**
- * Starts the peer-to-peer race connection for the lobby's game.
- *
- * Takes the peer's address from LobbyMan (the opponent's when hosting, else the host's), stores player 0's character
- * (BE interface 1) in cBENetworkInterface_networkOpt.MyCharacterID[0], gives BE interface 7 the opponent and the
- * persona (cBENetworkInterface::setOpponentName, cBENetworkInterface::setMyName) and calls its submit (virtual slot 1). Then it calls cGameConnMan::connect with the
- * peer address and the host flag. LobbyMan::onplaymsg calls it with lobbyman_getGameConnMan's object.
- *
- * @param peerSession  the game-connection object
- * @param ctrlId  passed to cGameConnMan::connect as the controller id
- * @param cancelFlag  passed to cGameConnMan::connect as its cancel flag
- */
-extern "C" void lobbyman_startRaceConnection(int peerSession, int ctrlId, int cancelFlag)
+extern "C" void lobbyman_startRaceConnection(cGameConnMan* conn, int ctrlId, int cancelFlag)
 {
     LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
     int peerAddr;
-    if (lobbyMan->mIsHost) peerAddr = lobbyMan->mOppoAddr;
-    else peerAddr = lobbyMan->mHostAddr;
-    cBENewPlayerInterface* pi = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
-    cBENetworkInterface* ri = (cBENetworkInterface*)SSXApp->BE->getInterface(7);
-    cBENetworkInterface_networkOpt.MyCharacterID = pi->getPlayerCharID(0);
-    ri->setOpponentName(LobbyMan_mLobbyMan->mOpponent.Str);
-    ri->setMyName(LobbyMan_mLobbyMan->mPersona.Str);
-    ri->submit();
-    connect__12cGameConnManUiiii(peerSession, peerAddr, lobbyMan->mIsHost, ctrlId, cancelFlag);
+    if (lobbyMan->mIsHost) {
+        peerAddr = lobbyMan->mOppoAddr;
+    } else {
+        peerAddr = lobbyMan->mHostAddr;
+    }
+    cBENewPlayerInterface* playerInterface = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
+    cBENetworkInterface* networkInterface = (cBENetworkInterface*)SSXApp->BE->getInterface(7);
+    cBENetworkInterface_networkOpt.MyCharacterID = playerInterface->getPlayerCharID(0);
+    networkInterface->setOpponentName(LobbyMan_mLobbyMan->mOpponent.Str);
+    networkInterface->setMyName(LobbyMan_mLobbyMan->mPersona.Str);
+    networkInterface->submit();
+    conn->connect(peerAddr, lobbyMan->mIsHost, ctrlId, cancelFlag);
 }
 #endif
 
 //100%
 INCLUDE_ASM("online/lobbyman", lobbyman_getLanguageCode);
 #ifdef SKIP_ASM
-/**
- * Returns the language code "en" for the lobby tags.
- *
- * @return "en"
- */
-extern "C" char *lobbyman_getLanguageCode(void) {
+extern "C" char* lobbyman_getLanguageCode()
+{
     return "en";
 }
 #endif
@@ -96,12 +144,8 @@ extern "C" char *lobbyman_getLanguageCode(void) {
 //100%
 INCLUDE_ASM("online/lobbyman", lobbyman_getCountryCode);
 #ifdef SKIP_ASM
-/**
- * Returns the country code "US". Nothing in the build calls it.
- *
- * @return "US"
- */
-extern "C" char *lobbyman_getCountryCode(void) {
+extern "C" char* lobbyman_getCountryCode()
+{
     return "US";
 }
 #endif
@@ -109,12 +153,8 @@ extern "C" char *lobbyman_getCountryCode(void) {
 //100%
 INCLUDE_ASM("online/lobbyman", lobbyman_getConnMan);
 #ifdef SKIP_ASM
-/**
- * Returns the front end's connection manager (cRealFE::mConnMan at +0xB5AB0, built by cConnMan::cConnMan).
- *
- * @return the connection manager
- */
-extern "C" cConnMan* lobbyman_getConnMan(void) {
+extern "C" cConnMan* lobbyman_getConnMan()
+{
     return &((cRealFE*)SSXApp->RealFE)->mConnMan;
 }
 #endif
@@ -122,13 +162,8 @@ extern "C" cConnMan* lobbyman_getConnMan(void) {
 //100%
 INCLUDE_ASM("online/lobbyman", lobbyman_getGameConnMan);
 #ifdef SKIP_ASM
-/**
- * Returns the front end's game-connection manager (cRealFE::mGameConnMan at +0xB5ABC, built by
- * cGameConnMan::cGameConnMan).
- *
- * @return the game-connection manager
- */
-extern "C" cGameConnMan* lobbyman_getGameConnMan(void) {
+extern "C" cGameConnMan* lobbyman_getGameConnMan()
+{
     return &((cRealFE*)SSXApp->RealFE)->mGameConnMan;
 }
 #endif
@@ -136,15 +171,9 @@ extern "C" cGameConnMan* lobbyman_getGameConnMan(void) {
 //100%
 INCLUDE_ASM("online/lobbyman", lobbyman_alloc);
 #ifdef SKIP_ASM
-/**
- * Allocates a block for the lobby code (operator new with the name "Lobby" and type 0x20000000).
- *
- * The LobbyApi, buddy and list code allocate with it; lobbyman_free frees.
- *
- * @param size  bytes to allocate
- * @return the block
- */
-extern "C" void *lobbyman_alloc(unsigned int size) {
+// What the game gives DirtySock for its memory.
+extern "C" void* lobbyman_alloc(unsigned int size)
+{
     return operator_new(size, "Lobby", 0x20000000, 0);
 }
 #endif
@@ -152,16 +181,10 @@ extern "C" void *lobbyman_alloc(unsigned int size) {
 //100%
 INCLUDE_ASM("online/lobbyman", lobbyman_free);
 #ifdef SKIP_ASM
-/**
- * Frees a block from lobbyman_alloc (cMemMan_free) unless it is null.
- *
- * The LobbyApi, buddy and list code free their blocks with it.
- *
- * @param buffer  the block, or 0
- */
-extern "C" void lobbyman_free(void* buffer) {
-    if (buffer != 0) {
-        cMemMan_free(buffer);
+extern "C" void lobbyman_free(void* block)
+{
+    if (block != 0) {
+        cMemMan_free(block);
     }
 }
 #endif
@@ -169,57 +192,20 @@ extern "C" void lobbyman_free(void* buffer) {
 //100%
 INCLUDE_ASM("online/lobbyman", lobbyman_postEventToTopScreen);
 #ifdef SKIP_ASM
-/**
- * Passes an event to the front end's top screen.
- *
- * When the front end exists, takes the top state of its UI engine's state stack (cUIStateStack::getTopState) and calls
- * its handleEvent (virtual slot 24) with the event's type and the event. dispatchLobbyEvent calls it.
- *
- * @param event  the event
- */
-extern "C" void lobbyman_postEventToTopScreen(online::Event *event) {
-    cFE *fe = SSXApp->RealFE;
+extern "C" void lobbyman_postEventToTopScreen(online::Event* event)
+{
+    cFE* fe = SSXApp->RealFE;
     if (fe != 0) {
-        cUIState *topState = (cUIState *)fe->mpUI->mStateStack.getTopState();
+        cUIState* topState = (cUIState*)fe->mpUI->mStateStack.getTopState();
         topState->handleEvent(event->mType, event);
     }
-}
-#endif
-
-#ifdef SKIP_ASM
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-static inline tEventListIter EventList_insert(tEventListIter pos, online_Event* const& x)
-{
-    tEventListNode* tmp = (tEventListNode*)operator new(0xC, "StlBlock", 0x20000000, 0);
-    online_Event** data = &tmp->_M_data;
-    if (data != 0)
-        *data = x;
-    tmp->_M_next = pos.node;
-    tmp->_M_prev = pos.node->_M_prev;
-    ((tEventListNode*)pos.node->_M_prev)->_M_next = tmp;
-    pos.node->_M_prev = tmp;
-    return tmp;
 }
 #endif
 
 //100%
 INCLUDE_ASM("online/lobbyman", cDirtysock_tag_TagFieldSetUnk);
 #ifdef SKIP_ASM
-extern "C" int cDirtysock_tag_TagFieldSetString(char* buf, int size, const char* key, const char* value);
-
-/**
- * Stores a string in a DirtySock tag record, escaping a leading apostrophe with a backquote.
- *
- * When @p value starts with a single quote, it copies "`" plus the string into a 256-byte local buffer (no length
- * check) and stores that; otherwise it stores @p value unchanged. Callers use it for lobby message fields ("TEXT",
- * "BODY").
- *
- * @param buf    tag record to add the field to
- * @param size   size of @p buf in bytes
- * @param key    field name
- * @param value  the string; must not be null
- * @return cDirtysock_tag_TagFieldSetString()'s result
- */
+// A tag whose text starts with ' would be read as something else, so such text goes with a `.
 extern "C" int cDirtysock_tag_TagFieldSetUnk(char* buf, int size, const char* key, const char* value)
 {
     char escaped[256];
@@ -238,36 +224,24 @@ extern "C" int cDirtysock_tag_TagFieldSetUnk(char* buf, int size, const char* ke
 //100%
 INCLUDE_ASM("online/lobbyman", cDirtysock_tag_TagFieldGetUnk);
 #ifdef SKIP_ASM
-/**
- * Reads a string field and copies it to dst, dropping a leading backquote.
- *
- * Fetches the value with cDirtysock_tag_TagFieldGetString() into a stack buffer of @p size + 1 bytes; if the
- * value starts with '`' that character is skipped when copying.
- *
- * @param tag   field data to read, as for cDirtysock_tag_TagFieldGetString()
- * @param dst   destination; receives up to @p size characters plus the terminator
- * @param size  maximum number of characters to read
- * @param defval  the default string when the field is missing, or 0 (cDirtysock_tag_TagFieldGetString's pDefval)
- */
-// PORT: variable-length array (GNU extension in C++).
+// SetUnk's other end. A text that really starts with ` loses it.
 extern "C" void cDirtysock_tag_TagFieldGetUnk(const char* tag, char* dst, int size, const char* defval)
 {
-    char buf[size + 1];
-    cDirtysock_tag_TagFieldGetString(tag, buf, size + 1, defval);
-    if (buf[0] == '`')
-        strcpy(dst, buf + 1);
-    else
-        strcpy(dst, buf);
+    char text[size + 1];
+    cDirtysock_tag_TagFieldGetString(tag, text, size + 1, defval);
+    if (text[0] == '`') {
+        strcpy(dst, text + 1);
+    } else {
+        strcpy(dst, text);
+    }
 }
 #endif
 
 //100%
 INCLUDE_ASM("online/lobbyman", func_00259390__FPv);
 #ifdef SKIP_ASM
-/**
- * Does nothing: the empty callback that LobbyMan::createLobbyApi() hands to LobbyApi_create() when it creates the LobbyApi.
- */
-void func_00259390(void* self)
+// Where LobbyApi's debug text goes: nowhere.
+void func_00259390(void* data)
 {
 }
 #endif
@@ -276,122 +250,60 @@ void func_00259390(void* self)
 //100%
 INCLUDE_ASM("online/lobbyman", lobbyman_compareRoomNames__FPviT0T0);
 #ifdef SKIP_ASM
-/**
- * Compares two lobby room-list entries by name, ignoring case.
- *
- * LobbyMan::openLists() installs it as the room list's compare callback (SortList_setSort); the name is the string at +0x1C of
- * each entry.
- *
- * @param sortParam   not read
- * @param lhs  first entry
- * @param rhs  second entry
- * @return strcasecmp()'s result: negative, 0 or positive as lhs sorts before, with or after rhs
- */
-int lobbyman_compareRoomNames(void* self, int sortParam, void* lhs, void* rhs)
+// The orders of the lists (SortList_setSort's functions).
+int lobbyman_compareRoomNames(void* list, int sortParam, void* lhs, void* rhs)
 {
-    return strcasecmp((char*)lhs + 0x1c, (char*)rhs + 0x1c);
+    return strcasecmp(((LobbyApiRoomT*)lhs)->strName, ((LobbyApiRoomT*)rhs)->strName);
 }
 #endif
 
 //100%
 INCLUDE_ASM("online/lobbyman", lobbyman_compareUserNames__FPviT0T0);
 #ifdef SKIP_ASM
-/**
- * Compares two lobby user-list entries by name, ignoring case.
- *
- * LobbyMan::openLists() installs it as the user list's compare callback (SortList_setSort); the name is the string at +0x8 of
- * each entry.
- *
- * @param sortParam   not read
- * @param lhs  first entry
- * @param rhs  second entry
- * @return strcasecmp()'s result: negative, 0 or positive as lhs sorts before, with or after rhs
- */
-int lobbyman_compareUserNames(void* self, int sortParam, void* lhs, void* rhs)
+int lobbyman_compareUserNames(void* list, int sortParam, void* lhs, void* rhs)
 {
-    return strcasecmp((char*)lhs + 0x8, (char*)rhs + 0x8);
+    return strcasecmp(((LobbyApiUserT*)lhs)->strName, ((LobbyApiUserT*)rhs)->strName);
 }
 #endif
 
 //100%
 INCLUDE_ASM("online/lobbyman", lobbyman_isEntryBit21Clear);
 #ifdef SKIP_ASM
-/**
- * Tells whether a list entry's flag bit 21 (0x200000 in the word at +0x4) is clear.
- *
- * Has the (self, a1, entry) shape of the lobby list callbacks; no caller or reference is known in the split.
- *
- * @param filterParam     not read
- * @param entry  the list entry
- * @return 1 when bit 21 of the entry's word at +0x4 is clear, 0 when it is set
- */
-extern "C" int lobbyman_isEntryBit21Clear(void* self, void* filterParam, void* entry)
+// Is it another player? Nothing found that calls it, nor the three below.
+extern "C" int lobbyman_isEntryBit21Clear(void* list, void* filterParam, LobbyApiUserT* user)
 {
-    return (((*(int*)((char*)entry + 4)) >> 0x15) ^ 1) & 1;
+    return (user->iFlags & kLOBBYUSER_SELF) == 0;
 }
 #endif
 //100%
 INCLUDE_ASM("online/lobbyman", lobbyman_compareFirstWordDescending);
 #ifdef SKIP_ASM
-/**
- * Compares two list entries by their first word, largest first.
- *
- * A compare callback of the lobby-list shape; no caller or reference is known in the split.
- *
- * @param sortParam   not read
- * @param lhs  first entry
- * @param rhs  second entry
- * @return *rhs - *lhs (negative when lhs's value is larger)
- */
-extern "C" int lobbyman_compareFirstWordDescending(void* self, void* sortParam, int* lhs, int* rhs)
+extern "C" int lobbyman_compareFirstWordDescending(void* list, void* sortParam, LobbyApiRankT* lhs, LobbyApiRankT* rhs)
 {
-    return *rhs - *lhs;
+    return rhs->iPoints - lhs->iPoints;
 }
 #endif
 //100%
 INCLUDE_ASM("online/lobbyman", lobbyman_compareStatsDescending);
 #ifdef SKIP_ASM
-/**
- * Compares two list entries by the first number of their stats text, largest first.
- *
- * Decodes the tag text at +0x28 of each entry with cDirtysock_tag_TagFieldGetStructure() and the template "l*" (hex
- * longs, into two ints) and subtracts the first values. lobbyman_compareStatsAscending() is the ascending version. No caller or
- * reference is known in the split.
- *
- * @param sortParam   not read
- * @param lhs  first entry
- * @param rhs  second entry
- * @return rhs's first value minus lhs's
- */
-extern "C" int lobbyman_compareStatsDescending(void* self, int sortParam, char* lhs, char* rhs)
+extern "C" int lobbyman_compareStatsDescending(void* list, int sortParam, LobbyApiRankT* lhs, LobbyApiRankT* rhs)
 {
     int lhsStats[2];
     int rhsStats[2];
-    cDirtysock_tag_TagFieldGetStructure(lhs + 0x28, lhsStats, 8, "l*");
-    cDirtysock_tag_TagFieldGetStructure(rhs + 0x28, rhsStats, 8, "l*");
+    cDirtysock_tag_TagFieldGetStructure(lhs->strStat, lhsStats, sizeof(lhsStats), "l*");
+    cDirtysock_tag_TagFieldGetStructure(rhs->strStat, rhsStats, sizeof(rhsStats), "l*");
     return rhsStats[0] - lhsStats[0];
 }
 #endif
 //100%
 INCLUDE_ASM("online/lobbyman", lobbyman_compareStatsAscending);
 #ifdef SKIP_ASM
-/**
- * Compares two list entries by the first number of their stats text, smallest first.
- *
- * Same decoding as lobbyman_compareStatsDescending() (the text at +0x28, template "l*"), with the subtraction reversed. No caller or
- * reference is known in the split.
- *
- * @param sortParam   not read
- * @param lhs  first entry
- * @param rhs  second entry
- * @return lhs's first value minus rhs's
- */
-extern "C" int lobbyman_compareStatsAscending(void* self, int sortParam, char* lhs, char* rhs)
+extern "C" int lobbyman_compareStatsAscending(void* list, int sortParam, LobbyApiRankT* lhs, LobbyApiRankT* rhs)
 {
     int lhsStats[2];
     int rhsStats[2];
-    cDirtysock_tag_TagFieldGetStructure(lhs + 0x28, lhsStats, 8, "l*");
-    cDirtysock_tag_TagFieldGetStructure(rhs + 0x28, rhsStats, 8, "l*");
+    cDirtysock_tag_TagFieldGetStructure(lhs->strStat, lhsStats, sizeof(lhsStats), "l*");
+    cDirtysock_tag_TagFieldGetStructure(rhs->strStat, rhsStats, sizeof(rhsStats), "l*");
     return lhsStats[0] - rhsStats[0];
 }
 #endif
@@ -399,40 +311,24 @@ extern "C" int lobbyman_compareStatsAscending(void* self, int sortParam, char* l
 //100%
 INCLUDE_ASM("online/lobbyman", __8LobbyMan);
 #ifdef SKIP_ASM
-extern "C" void resetNewAccount__8LobbyMan(LobbyMan* self);
-extern char str_ps2ssx04_ea_com[];
-
-// The inlined std::list constructor: a circular list of just its head node ("StlBlock"). The new node is written and
-// read back through a reference to mpHead, as retail does (store and reload off LobbyMan's this, the links through
-// the list's).
+// The list's constructor: a ring of one node, its end.
 inline tLobbyEventList::tLobbyEventList()
 {
-    tEventListNode*& head = mpHead;
-    head = (tEventListNode*)cMemMan_alloc(0xC, "StlBlock", 0x20000000, 0);
-    mpHead->_M_next = head;
-    mpHead->_M_prev = head;
+    tEventListNode*& end = mpHead;
+    end = (tEventListNode*)cMemMan_alloc(sizeof(tEventListNode), "StlBlock", 0x20000000, 0);
+    mpHead->_M_next = end;
+    mpHead->_M_prev = end;
 }
 
-/**
- * Constructs the lobby manager.
- *
- * In member order: zeroes the state words and handles (mState through mHaveCPAT, mFindingPlayer, mpLobbyApi,
- * mpHostLookup, the three list handles, mNumPersonas), the string members (mUserName, mPassword, mPersonas[4],
- * mPersona through mAuth) start as the shared empty cBXString, mServerName is built as "ps2ssx04.ea.com", mEventList
- * allocates its empty head node ("StlBlock"), mpConfig, mRankSlot, unk_0FC and mpSlotTag are zeroed and the two
- * account forms run their constructor (tLobbyAccount::tLobbyAccount). The body zeroes the 29 mRankSnapshot slots and
- * resets the new-account form with LobbyMan::resetNewAccount(). LobbyMan::createInstance() calls it on a 0x300-byte
- * "LobbyMan" block.
- */
 LobbyMan::LobbyMan()
-    : mState(0), mServerAddr(0), mAuthenticated(0), mLoggedIn(0), mDisconnected(0), mbUseCachedAddr(0), mHaveCPAT(0),
-      mFindingPlayer(0), mpLobbyApi(0), mpHostLookup(0), mpRoomList(0), mpUserList(0), mpRankList(0), mNumPersonas(0),
-      mServerName(str_ps2ssx04_ea_com), mpConfig(0), mRankSlot(0), unk_0FC(0), mpSlotTag(0)
+    : mState(disconnected), mServerAddr(0), mAuthenticated(0), mLoggedIn(0), mDisconnected(0), mbUseCachedAddr(0),
+      mHaveCPAT(0), mFindingPlayer(0), mpLobbyApi(0), mpHostLookup(0), mpRoomList(0), mpUserList(0), mpRankList(0),
+      mNumPersonas(0), mServerName("ps2ssx04.ea.com"), mpConfig(0), mRankSlot(0), unk_0FC(0), mpSlotTag(0)
 {
-    // An unused 16-byte local is needed to reproduce the 0x40-byte frame.
-    int frameFiller[4];
-    for (int i = 0x1C; i >= 0; i--)
+    int unused[4];                      // gives retail's stack frame
+    for (int i = kRankSlot_Count - 1; i >= 0; i--) {
         mRankSnapshot[i] = 0;
+    }
     resetNewAccount();
 }
 #endif
@@ -440,21 +336,12 @@ LobbyMan::LobbyMan()
 //100%
 INCLUDE_ASM("online/lobbyman", _$_8LobbyMan);
 #ifdef SKIP_ASM
-extern "C" void disconnect__8LobbyMan(LobbyMan* self);
-
-// The inlined std::list destructor: clears the events, then frees the head node.
 inline tLobbyEventList::~tLobbyEventList()
 {
     clear();
     operator_delete((int*)mpHead);
 }
 
-/**
- * Destroys the lobby manager: disconnects (LobbyMan::disconnect), then the members are destroyed in reverse order:
- * mAccount and mNewAccount (tLobbyAccount's implicit destructor: the mNameOptions array, then its 5 strings), mEventList
- * (sEventList::clear, then the head node is freed), mServerName, mAuth, mOpponent, mMatch's four strings,
- * mRoomName, mPersona, the mPersonas array, mPassword and mUserName. LobbyMan::destroyInstance() deletes it.
- */
 LobbyMan::~LobbyMan()
 {
     disconnect();
@@ -465,15 +352,6 @@ LobbyMan::~LobbyMan()
 //100%
 INCLUDE_ASM("online/lobbyman", onincomingmsg__8LobbyManP12LobbyApiMsgT);
 #ifdef SKIP_ASM
-/**
- * Logs an incoming lobby message: passes mpLobbyApi and the message to LobbyApi_printMessage().
- *
- * LobbyApi_printMessage() prints "recv: %c%c%c%c/%c%c%c%c" with the message's two codes plus its text (or
- * "[null data]", "[binary data]", "[long data]"). The functor thunk LobbyMan::LobbyFunctor_onincomingmsg_invoke,
- * registered as LobbyApi message callback 0 by LobbyMan::createLobbyApi(), calls it.
- *
- * @param msg  the incoming message
- */
 void LobbyMan::onincomingmsg(LobbyApiMsgT* msg)
 {
     LobbyApi_printMessage(mpLobbyApi, msg);
@@ -483,30 +361,14 @@ void LobbyMan::onincomingmsg(LobbyApiMsgT* msg)
 //100%
 INCLUDE_ASM("online/lobbyman", onconnectionmsg__8LobbyManP12LobbyApiMsgT);
 #ifdef SKIP_ASM
-// PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
-// result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern "C" cGameConnMan* lobbyman_getGameConnMan();
-
-/**
- * Handles a lobby connection message: on a 'disc' (disconnect) message it marks the lobby disconnected.
- *
- * When the message code at +0x4 is 'disc' (kLobbyMsg_disc) it pushes a kNetEvent_ConnectionMsg event (8 bytes, vtable
- * online_Event_vtbl) onto mEventList, sets mDisconnected (LobbyMan::update() then disconnects), and when the game
- * connection object lobbyman_getGameConnMan() returns is active it shuts that down with cGameConnMan::shutdown(..., 2). Called through the
- * functor thunk LobbyMan::LobbyFunctor_onconnectionmsg_invoke (LobbyApi callback 3).
- *
- * @param msg  the LobbyApi message (word +0x4 is its code)
- */
-void LobbyMan::onconnectionmsg(int* msg)
+void LobbyMan::onconnectionmsg(LobbyApiMsgT* msg)
 {
-    if (msg[1] == kLobbyMsg_disc) {
-        online_Event* event = new ("NetEvent", 0x20000000, 0) online_Event(kNetEvent_ConnectionMsg);
-        online_Event* mp = event;
-        EventList_insert(mEventList.mpHead, mp);
+    if (msg->mKind == kLobbyMsg_disc) {
+        mEventList.push_back(new ("NetEvent", 0x20000000, 0) online_Event(kNetEvent_ConnectionMsg));
         mDisconnected = 1;
-        if (lobbyman_getGameConnMan()->mState != 0)
+        if (lobbyman_getGameConnMan()->mState != 0) {
             lobbyman_getGameConnMan()->shutdown(2);
+        }
     }
 }
 #endif
@@ -514,113 +376,32 @@ void LobbyMan::onconnectionmsg(int* msg)
 //100%
 INCLUDE_ASM("online/lobbyman", onuserlistupdate__8LobbyManP12LobbyApiMsgT);
 #ifdef SKIP_ASM
-// PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
-// result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-
-/**
- * Posts a "user list updated" event (type 0xE0) on mEventList.
- *
- * Called through the functor thunk LobbyMan::LobbyFunctor_onuserlistupdate_invoke, which LobbyMan::openLists() registers as the user list's (mpUserList)
- * update callback.
- */
-void LobbyMan::onuserlistupdate()
+void LobbyMan::onuserlistupdate(LobbyApiMsgT* msg)
 {
-    online_Event* event = new ("NetEvent", 0x20000000, 0) online_Event(0xE0);
-    online_Event* mp = event;
-    EventList_insert(mEventList.mpHead, mp);
+    mEventList.push_back(new ("NetEvent", 0x20000000, 0) online_Event(kNetEvent_UserListUpdate));
 }
 #endif
 
 //100%
 INCLUDE_ASM("online/lobbyman", onranklistupdate__8LobbyManP12LobbyApiMsgT);
 #ifdef SKIP_ASM
-// PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
-// result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-
-/**
- * Posts a "rank list updated" event (type 225) on mEventList.
- *
- * Called through the functor thunk LobbyMan::LobbyFunctor_onranklistupdate_invoke (the rank-list and rank-snapshot callback set by LobbyMan::openLists() and
- * LobbyMan::selectRankList()); LobbyMan::selectRankList() also calls it directly.
- *
- * @param message  not read
- */
-void LobbyMan::onranklistupdate(int message)
+void LobbyMan::onranklistupdate(LobbyApiMsgT* msg)
 {
-    online_Event* event = new ("NetEvent", 0x20000000, 0) online_Event(225);
-    online_Event* mp = event;
-    EventList_insert(mEventList.mpHead, mp);
+    mEventList.push_back(new ("NetEvent", 0x20000000, 0) online_Event(kNetEvent_RankListUpdate));
 }
 #endif
 
 //100%
 INCLUDE_ASM("online/lobbyman", onchatmsg__8LobbyManP12LobbyApiMsgT);
 #ifdef SKIP_ASM
-extern "C" const char* cDirtysock_tag_TagFieldFind(const char* record, const char* name);
-extern "C" void createInstance__8BuddyMan(void);
-extern "C" int BuddyMan_isLoggedIn(void* p);
-extern "C" void reconnect__8BuddyMan(BuddyMan* p);
-extern "C" int isBlockedByName__8BuddyManPCc(BuddyMan* self, int name);
-extern "C" bool hasChallengeFrom__8BuddyManPCc(BuddyMan* self, char* name);
-extern "C" void declineChallenge__8BuddyManPCc(BuddyMan* self, void* name);
-extern "C" void addChallenge__8BuddyManPCciiiiiiiiT1iiii(BuddyMan* self, char* name, int a2, int a3, int a4, int a5, int a6, int a7,
-                              int s0, int s1, char* s2, int s3, int s4, int s5, int s6);
-extern "C" void cancelChallenge__8LobbyManii(LobbyMan* selfp, int notify, int flag);
-extern "C" void clearChallenge__8LobbyMan(LobbyMan* self);
-extern "C" void sendHostChallenge__8LobbyManPCc(LobbyMan* self, const char* name);
-extern "C" void sendGuestChallenge__8LobbyManPCc(LobbyMan* self, const char* name);
-extern "C" void* sendPrivateMessage__8LobbyManPCcT1(LobbyMan*, int, void*);
-extern "C" void postChatEvent__8LobbyManPCcT1(LobbyMan* self, const char* a, const char* b);
+// Retail holds these twice: once for the comparisons here, once for the messages sent.
 extern char str_abortChal[];
 extern char str_ignore[];
 extern char str_badversion[];
-extern char str_broadcast[];
 
-static inline void post_9B10(LobbyMan* self, online_Event* msg)
-{
-    online_Event* mp = msg;
-    EventList_insert(self->mEventList.mpHead, mp);
-}
-
-static inline void* Mgr_9B10()
-{
-    if (BuddyMan_mBuddyMan == 0)
-        BuddyMan::createInstance();
-    if (BuddyMan_isLoggedIn(BuddyMan_mBuddyMan) == 0)
-        BuddyMan_mBuddyMan->reconnect();
-    if (BuddyMan_mBuddyMan == 0)
-        LobbyMan_mLobbyMan->disconnect();
-    return BuddyMan_mBuddyMan;
-}
-
-
-/**
- * Handles a lobby chat message: private challenge commands, room chat and broadcasts.
- *
- * Reads the sender ("N", into a 256-byte buffer) and the text ("T", via cDirtysock_tag_TagFieldGetUnk, which drops an
- * escaping backquote), then switches on the message code at +0x4. Every BuddyMan lookup first makes sure the buddy
- * manager exists (BuddyMan::createInstance) and is connected (BuddyMan_isLoggedIn / BuddyMan::reconnect).
- * - 'priv' with flag 0x40000000 set and 0x200000 clear in the word at +0x8: scans the text with sscanf()
- *   (sscanf-style, "%s" then 8 "%d", "%s", 4 "%d") into a command word, 8 numbers, a version signature and 4 more
- *   numbers, then by command:
- * - "challenge": a signature other than cCommSystem::getSignature() answers "badversion" (LobbyMan::sendPrivateMessage); a sender
- *   BuddyMan::isBlockedByName() reports as ignored answers "ignore"; when waiting for a game (mState 22) with that sender as
- *   mOpponent it calls LobbyMan::cancelChallenge(this, 1, 1); otherwise it adds the challenger to BuddyMan (BuddyMan::addChallenge).
- * - "lockChal": from mOpponent in mState 22 calls LobbyMan::sendHostChallenge(), in mState 23 LobbyMan::sendGuestChallenge(), otherwise answers
- *   "abortChal".
- * - "decline", "ignore", "badversion": mState 22 drops back to 1 and an event of type 237, 240 or 242 is posted.
- * - "abortChal": removes the sender's pending challenge from BuddyMan (BuddyMan::hasChallengeFrom / BuddyMan::declineChallenge); if the sender is
- *   mOpponent, mState 24 calls LobbyMan::clearChallenge() and 22/23 drop to 1; posts type 238 unless the abort came from someone
- *   else while in 22..24.
- * - 'chat': unless BuddyMan::isBlockedByName() reports the sender as ignored, posts it as a chat event (LobbyMan::postChatEvent).
- * - 'cast': posts "*broadcast* " + text as a chat event from the sender.
- *
- * Called through the functor thunk LobbyMan::LobbyFunctor_onchatmsg_invoke (LobbyApi callback 1).
- *
- * @param msg  the LobbyApi message: code mKind, flags mStatus, tag record pointer mpTagText
- */
+// Two players' games agree on a match with private messages: "challenge" and its race, then "lockChal" from the one
+// who accepts, or "decline", "abortChal", "ignore" (blocked) or "badversion" (another build). The signature in the
+// challenge tells the builds apart.
 void LobbyMan::onchatmsg(LobbyApiMsgT* msg)
 {
     char name[0x100];
@@ -630,89 +411,87 @@ void LobbyMan::onchatmsg(LobbyApiMsgT* msg)
     switch (msg->mKind) {
     case kLobbyMsg_priv: {
         int flags = msg->mStatus;
-        if (flags & 0x200000)
+        if (flags & kLOBBYUSER_SELF) {
             break;
-        if (!(flags & 0x40000000))
+        }
+        if (!(flags & 0x40000000)) {    // sendPrivateMessage's ATTR
             break;
-        char cmd[0x100];
-        char sig[0x40];
-        int locationId, gameMode, gameEvent, ranked, multipliers, powerUps, numberAI, pointIcons, i, j, k, rank;
-        sscanf(text, "%s %d %d %d %d %d %d %d %d %s %d %d %d %d", cmd, &locationId, &gameMode, &gameEvent, &ranked,
-               &multipliers, &powerUps, &numberAI, &pointIcons, sig, &i, &j, &k, &rank);
-        if (strcmp(cmd, "challenge") == 0) {
-            if (strcmp(sig, cCommSystem_mCommSystem->getSignature()) != 0) {
-                this->sendPrivateMessage(name, "badversion");
-            } else if (((BuddyMan*)Mgr_9B10())->isBlockedByName(name) != 0) {
-                this->sendPrivateMessage(name, "ignore");
-            } else if (*(int*)this == 22 && strcmp(mOpponent.Str, name) == 0) {
-                this->cancelChallenge(1, 1);
+        }
+        char command[0x100];
+        char signature[0x40];
+        int locationId, gameMode, gameEvent, ranked, noMultipliers, noPowerUps, numberAI, noPointIcons;
+        int wins, gamesPlayed, disconnects, rank;
+        sscanf(text, "%s %d %d %d %d %d %d %d %d %s %d %d %d %d", command, &locationId, &gameMode, &gameEvent, &ranked,
+               &noMultipliers, &noPowerUps, &numberAI, &noPointIcons, signature, &wins, &gamesPlayed,
+               &disconnects, &rank);
+        if (strcmp(command, "challenge") == 0) {
+            if (strcmp(signature, cCommSystem_mCommSystem->getSignature()) != 0) {
+                sendPrivateMessage(name, "badversion");
+            } else if (BuddyMan::getBuddyMan()->isBlockedByName(name) != 0) {
+                sendPrivateMessage(name, "ignore");
+            } else if (mState == awaiting_game && strcmp(mOpponent.Str, name) == 0) {
+                cancelChallenge(1, 1);
             } else {
-                ((BuddyMan*)Mgr_9B10())->addChallenge(name, locationId, gameMode, gameEvent, ranked != 0,
-                                                      multipliers != 0, powerUps != 0, numberAI, pointIcons != 0,
-                                                      text, i, j, k, rank);
+                BuddyMan::getBuddyMan()->addChallenge(name, locationId, gameMode, gameEvent, ranked != 0,
+                                                      noMultipliers != 0, noPowerUps != 0, numberAI, noPointIcons != 0,
+                                                      text, wins, gamesPlayed, disconnects, rank);
             }
-        } else if (strcmp(cmd, "lockChal") == 0) {
-            if (*(int*)this == 22 && strcmp(mOpponent.Str, name) == 0) {
-                this->sendHostChallenge(name);
-            } else if (*(int*)this == 23) {
-                this->sendGuestChallenge(name);
+        } else if (strcmp(command, "lockChal") == 0) {
+            if (mState == awaiting_game && strcmp(mOpponent.Str, name) == 0) {
+                sendHostChallenge(name);
+            } else if (mState == locking_challenge) {
+                sendGuestChallenge(name);
             } else {
-                this->sendPrivateMessage(name, "abortChal");
+                sendPrivateMessage(name, "abortChal");
             }
-        } else if (strcmp(cmd, "decline") == 0) {
-            if (*(int*)this == 22)
-                *(int*)this = 1;
-            {
-                online_Event* event = new ("NetEvent", 0x20000000, 0) online_Event(237);
-                post_9B10(this, event);
+        } else if (strcmp(command, "decline") == 0) {
+            if (mState == awaiting_game) {
+                mState = idle;
             }
-        } else if (strcmp(cmd, str_abortChal) == 0) {
-            if (((BuddyMan*)Mgr_9B10())->hasChallengeFrom(name) != 0)
-                ((BuddyMan*)Mgr_9B10())->declineChallenge(name);
-            int gone = strcasecmp(mOpponent.Str, name) == 0;
-            int send = 0;
-            if (*(int*)this == 0x18) {
-                if (gone) {
-                    this->clearChallenge();
-                    send = 1;
+            mEventList.push_back(new ("NetEvent", 0x20000000, 0) online_Event(kNetEvent_ChallengeDeclined));
+        } else if (strcmp(command, str_abortChal) == 0) {
+            if (BuddyMan::getBuddyMan()->hasChallengeFrom(name) != 0) {
+                BuddyMan::getBuddyMan()->declineChallenge(name);
+            }
+            int isOpponent = strcasecmp(mOpponent.Str, name) == 0;
+            int aborted = 0;
+            if (mState == awaiting_play) {
+                if (isOpponent) {
+                    clearChallenge();
+                    aborted = 1;
                 }
-            } else if (*(int*)this == 22 || *(int*)this == 23) {
-                if (gone) {
-                    *(int*)this = 1;
-                    send = 1;
+            } else if (mState == awaiting_game || mState == locking_challenge) {
+                if (isOpponent) {
+                    mState = idle;
+                    aborted = 1;
                 }
             } else {
-                send = 1;
+                aborted = 1;
             }
-            if (send)
-                {
-                online_Event* event = new ("NetEvent", 0x20000000, 0) online_Event(238);
-                post_9B10(this, event);
+            if (aborted) {
+                mEventList.push_back(new ("NetEvent", 0x20000000, 0) online_Event(kNetEvent_ChallengeAborted));
             }
-        } else if (strcmp(cmd, str_ignore) == 0) {
-            if (*(int*)this == 22)
-                *(int*)this = 1;
-            {
-                online_Event* event = new ("NetEvent", 0x20000000, 0) online_Event(0xF0);
-                post_9B10(this, event);
+        } else if (strcmp(command, str_ignore) == 0) {
+            if (mState == awaiting_game) {
+                mState = idle;
             }
-        } else if (strcmp(cmd, str_badversion) == 0) {
-            if (*(int*)this == 22)
-                *(int*)this = 1;
-            {
-                online_Event* event = new ("NetEvent", 0x20000000, 0) online_Event(242);
-                post_9B10(this, event);
+            mEventList.push_back(new ("NetEvent", 0x20000000, 0) online_Event(kNetEvent_ChallengeIgnored));
+        } else if (strcmp(command, str_badversion) == 0) {
+            if (mState == awaiting_game) {
+                mState = idle;
             }
+            mEventList.push_back(new ("NetEvent", 0x20000000, 0) online_Event(kNetEvent_ChallengeBadVersion));
         }
         break;
     }
-    case 'chat': // 'chat'
-        if (((BuddyMan*)Mgr_9B10())->isBlockedByName(name) == 0)
-            this->postChatEvent(name, text);
+    case 'chat':
+        if (BuddyMan::getBuddyMan()->isBlockedByName(name) == 0) {
+            postChatEvent(name, text);
+        }
         break;
-    case 'cast': { // 'cast'
-        cBXString res = cBXString(str_broadcast) + text;
-        this->postChatEvent(name, res.Str);
+    case 'cast': {
+        cBXString line = cBXString("*broadcast* ") + text;
+        postChatEvent(name, line.Str);
         break;
     }
     }
@@ -722,37 +501,8 @@ void LobbyMan::onchatmsg(LobbyApiMsgT* msg)
 //100%
 INCLUDE_ASM("online/lobbyman", onplaymsg__8LobbyManP12LobbyApiMsgT);
 #ifdef SKIP_ASM
-// PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
-// result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern "C" void* cBXString_operatorE1(void* self, const char* str);
-extern "C" int getConfigValue__8LobbyManPCci(LobbyMan* self, const char* key, int def);
-extern "C" void lobbyman_startRaceConnection_2(void* p, int a, int b) __asm__("lobbyman_startRaceConnection");
-
-static inline void post_A1D0(LobbyMan* self, online_Event* msg)
-{
-    online_Event* mp = msg;
-    EventList_insert(self->mEventList.mpHead, mp);
-}
-
-
-/**
- * Handles the lobby's game-start message: stores the session's players and addresses and sets up the race.
- *
- * Reads NAME, SELF, HOST, OPPO, AUTH (strings), WHEN (mWhen, time), P1 and P2 (numbers, default -1), FROM and ADDR
- * (addresses, which LobbyMan::getConfigValue() may override by the host's / opponent's name) and SEED (mSeed). Stores mGameName,
- * mHostName, mOppoName, mAuth, mHostAddr, mOppoAddr, mIsHost (SELF equals HOST) and mOpponent (the one of HOST/OPPO
- * that is not us). Unless mState is 24 or 20 (waits that expect this message) it just sets mState 25 and shuts the game
- * connection down (cGameConnMan::shutdown(..., 0)). Otherwise it sets mState 25 and, when P1 is present, configures
- * cBENewRaceInterface: P2 0 or 1 selects game mode 0 or 1 (5 or 6, with event 4 or 5, when P1 is 14..16), 2 selects
- * mode 3 and 3 mode 2; sets cBENewRaceInterface_newRace.iLocationIdx = P1 and cBENewRaceInterface::bIsBamLocation = 1,
- * and when cBENetworkInterface_networkOpt.bIsRankedGame[0] is set ORs 0x1C0 into the word at cBERules_mRules + 0x18,
- * sets no AI riders and calls the interface's virtual slot 1. Finally it starts the game connection with
- * lobbyman_startRaceConnection(..., mMatchType, 0) and posts a type-239 event. Called through the functor thunk LobbyMan::LobbyFunctor_onplaymsg_invoke
- * (LobbyApi callback 4).
- *
- * @param msg  the LobbyApi message (tag record pointer mpTagText)
- */
+// The server has made the game: with P1 and P2, a quick match's track and event, set the race, then connect the
+// players.
 void LobbyMan::onplaymsg(LobbyApiMsgT* msg)
 {
     char name[0x100];
@@ -760,111 +510,100 @@ void LobbyMan::onplaymsg(LobbyApiMsgT* msg)
     char hostName[0x100];
     char oppoName[0x100];
     char auth[0x100];
-    char p1Text[0x100];
+    char quickMatch[0x100];
     cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, "NAME"), name, 0x100, "");
     cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, "SELF"), selfName, 0x100, "");
     cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, "HOST"), hostName, 0x100, "");
     cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, "OPPO"), oppoName, 0x100, "");
     cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, "AUTH"), auth, 0x100, "");
-    mWhen = cDirtysock_tag_TagFieldGetTime((char*)cDirtysock_tag_TagFieldFind(msg->mpTagText, "WHEN"), 0);
-    int ev = cDirtysock_tag_TagFieldGetNumber(cDirtysock_tag_TagFieldFind(msg->mpTagText, "P1"), -1);
-    int kind = cDirtysock_tag_TagFieldGetNumber(cDirtysock_tag_TagFieldFind(msg->mpTagText, "P2"), -1);
-    cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, "P1"), p1Text, 0x100, "");
-    mHostAddr = this->getConfigValue(
+    mWhen = cDirtysock_tag_TagFieldGetTime(cDirtysock_tag_TagFieldFind(msg->mpTagText, "WHEN"), 0);
+    int location = cDirtysock_tag_TagFieldGetNumber(cDirtysock_tag_TagFieldFind(msg->mpTagText, "P1"), -1);
+    int event = cDirtysock_tag_TagFieldGetNumber(cDirtysock_tag_TagFieldFind(msg->mpTagText, "P2"), -1);
+    cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, "P1"), quickMatch, 0x100, "");
+    mHostAddr = getConfigValue(
             hostName, cDirtysock_tag_TagFieldGetAddr(cDirtysock_tag_TagFieldFind(msg->mpTagText, "FROM"), 0));
-    mOppoAddr = this->getConfigValue(
+    mOppoAddr = getConfigValue(
             oppoName, cDirtysock_tag_TagFieldGetAddr(cDirtysock_tag_TagFieldFind(msg->mpTagText, "ADDR"), 0));
-    cBXString_operatorE1(&mMatch.mGameName, name);
-    cBXString_operatorE1(&mMatch.mHostName, hostName);
-    cBXString_operatorE1(&mMatch.mOppoName, oppoName);
-    cBXString_operatorE1(&mAuth, auth);
-    int same = strcmp(selfName, hostName) == 0;
-    mIsHost = same;
-    cBXString_operatorE1(&mOpponent, same ? oppoName : hostName);
+    mMatch.mGameName = name;
+    mMatch.mHostName = hostName;
+    mMatch.mOppoName = oppoName;
+    mAuth = auth;
+    int isHost = strcmp(selfName, hostName) == 0;
+    mIsHost = isHost;
+    mOpponent = isHost ? oppoName : hostName;
     mSeed = cDirtysock_tag_TagFieldGetNumber(cDirtysock_tag_TagFieldFind(msg->mpTagText, "SEED"), 0);
-    if (*(int*)this != 0x18 && *(int*)this != 20)
-    {
-        *(int*)this = 25;
+    if (mState != awaiting_play && mState != awaiting_quickmatch) {
+        mState = in_game;
         lobbyman_getGameConnMan()->shutdown(0);
         return;
     }
-    *(int*)this = 25;
-    if (strlen(p1Text))
-    {
-        cBENewRaceInterface* ri = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
-        int mode = 0;
-        switch (kind)
-        {
-        case 0:
-            if (ev >= 14 && ev <= 16)
-            {
-                mode = 5;
-                kind = 4;
+    mState = in_game;
+    if (strlen(quickMatch)) {
+        cBENewRaceInterface* raceInterface = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
+        int mode = kGAMEMODE_RACE;
+        switch (event) {
+        case kGAMEEVENT_RACE:
+            if (location >= kLOCATION_ABC1 && location <= kLOCATION_EBC3) {
+                mode = kGAMEMODE_TIMECHALLENGE;
+                event = kGAMEEVENT_RIVALTIME;
+            } else {
+                mode = kGAMEMODE_RACE;
             }
-            else
-                mode = 0;
             break;
-        case 1:
-            if (ev >= 14 && ev <= 16)
-            {
-                mode = 6;
-                kind = 5;
+        case kGAMEEVENT_SLOPESTYLE:
+            if (location >= kLOCATION_ABC1 && location <= kLOCATION_EBC3) {
+                mode = kGAMEMODE_PNTSCHALLENGE;
+                event = kGAMEEVENT_RIVALPOINTS;
+            } else {
+                mode = kGAMEMODE_SLOPESTYLE;
             }
-            else
-                mode = 1;
             break;
-        case 2:
-            mode = 3;
+        case kGAMEEVENT_SUPERPIPE:
+            mode = kGAMEMODE_HALFPIPE;
             break;
-        case 3:
-            mode = 2;
+        case kGAMEEVENT_BIGAIR:
+            mode = kGAMEMODE_BIGAIR;
             break;
         }
-        ri->setGameMode(mode);
-        ri->setGameEvent(kind);
-        cBENewRaceInterface_newRace.iLocationIdx = ev;
+        raceInterface->setGameMode(mode);
+        raceInterface->setGameEvent(event);
+        cBENewRaceInterface_newRace.iLocationIdx = location;
         cBENewRaceInterface::bIsBamLocation = 1;
-        (SSXApp)->BE->getInterface(7);
-        if (cBENetworkInterface_networkOpt.bIsRankedGame != 0)
-        {
-            tBERuleOptionDB* cfg = &cBERules_mRules;
-            cfg->MyRules.Flags |= 0x1C0;
-            ri->setNumberAI(0);
-            ri->submit();
+        SSXApp->BE->getInterface(7);
+        if (cBENetworkInterface_networkOpt.bIsRankedGame != 0) {
+            tBERuleOptionDB* rules = &cBERules_mRules;
+            rules->MyRules.Flags |= 0x1C0;  // no multiplier, point or power-up icons
+            raceInterface->setNumberAI(0);
+            raceInterface->submit();
         }
     }
-    int type = 239;
-    lobbyman_startRaceConnection_2(lobbyman_getGameConnMan(), mMatchType, 0);
-    online_Event* event = new ("NetEvent", 0x20000000, 0) online_Event(type);
-    post_A1D0(this, event);
+    lobbyman_startRaceConnection(lobbyman_getGameConnMan(), mCtrlId, 0);
+    postEvent(kNetEvent_GameStarting);
 }
 #endif
 
 //100%
 INCLUDE_ASM("online/lobbyman", createConfig__8LobbyMan);
 #ifdef SKIP_ASM
-extern "C" char* LobbyApi_getText(void* p, int tag);
-
-/**
- * Creates the lobby config handle mpConfig from the logged-in persona's 'pers' data, once.
- *
- * Does nothing unless mLoggedIn is set, mpConfig is still 0 and the LobbyApi's 'pers' value (LobbyApi_getText) is a
- * non-empty string. Then it creates the handle with NetGameUtilCreate() and loads that text into it under the section
- * "SSX-PS2-2004" (NetGameUtil_advertise). LobbyMan::getConfigValue() reads keys from it and LobbyMan::destroyConfig() frees it.
- */
+// Once signed in: tells the local network who plays here, so that two players in one house find each other directly.
 void LobbyMan::createConfig()
 {
-    if (mLoggedIn == 0)
+    if (mLoggedIn == 0) {
         return;
-    if (mpConfig != 0)
+    }
+    if (mpConfig != 0) {
         return;
-    if (LobbyApi_getText(mpLobbyApi, 'pers') == 0)
+    }
+    if (LobbyApi_getText(mpLobbyApi, 'pers') == 0) {
         return;
-    if (*LobbyApi_getText(mpLobbyApi, 'pers') == 0)
+    }
+    if (*LobbyApi_getText(mpLobbyApi, 'pers') == 0) {
         return;
+    }
     mpConfig = NetGameUtilCreate();
-    if (mpConfig == 0)
+    if (mpConfig == 0) {
         return;
+    }
     NetGameUtil_advertise(mpConfig, "SSX-PS2-2004", LobbyApi_getText(mpLobbyApi, 'pers'));
 }
 #endif
@@ -872,10 +611,6 @@ void LobbyMan::createConfig()
 //100%
 INCLUDE_ASM("online/lobbyman", destroyConfig__8LobbyMan);
 #ifdef SKIP_ASM
-
-/**
- * Frees the lobby config handle mpConfig (NetGameUtilDestroy) and clears it, if there is one.
- */
 void LobbyMan::destroyConfig()
 {
     NetGameUtilRefT* config = mpConfig;
@@ -889,23 +624,13 @@ void LobbyMan::destroyConfig()
 //100%
 INCLUDE_ASM("online/lobbyman", getConfigValue__8LobbyManPCci);
 #ifdef SKIP_ASM
-
-/**
- * Looks a key up in the lobby config (mpConfig, section "SSX-PS2-2004") and returns its value, or a default.
- *
- * The game-start handler LobbyMan::onplaymsg() uses it to override the host's and opponent's addresses by player name.
- *
- * @param key  the key to look up
- * @param def  value returned when there is no config or NetGameUtil_locate() returns 0
- * @return the configured value, or @p def
- */
-int LobbyMan::getConfigValue(const char* key, int def)
+int LobbyMan::getConfigValue(const char* player, int def)
 {
-    NetGameUtilRefT* tags = mpConfig;
-    if (tags != 0) {
-        int configValue = NetGameUtil_locate(tags, "SSX-PS2-2004", key);
-        if (configValue != 0) {
-            def = configValue;
+    NetGameUtilRefT* config = mpConfig;
+    if (config != 0) {
+        int addr = NetGameUtil_locate(config, "SSX-PS2-2004", player);
+        if (addr != 0) {
+            def = addr;
         }
     }
     return def;
@@ -915,29 +640,15 @@ int LobbyMan::getConfigValue(const char* key, int def)
 //100%
 INCLUDE_ASM("online/lobbyman", openLists__8LobbyMan);
 #ifdef SKIP_ASM
-extern "C" void* LobbyApi_openList(void* mgr, int idx, void* cb, void* user);
-extern "C" void SortList_setSort(void* h, int a, int b, void* cb);
-extern "C" void LobbyFunctor_onroomlistupdate_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv(void* self, void* a1, int a2);
-extern "C" void LobbyFunctor_onuserlistupdate_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv(void* self, void* a1, int a2);
-extern "C" void LobbyFunctor_onranklistupdate_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv(void* self, void* a1, int a2);
-
-/**
- * Opens the lobby's room, user and rank lists and resets the rank-request slots.
- *
- * Opens list 0 (rooms, mpRoomList) with the functor thunk LobbyMan::LobbyFunctor_onroomlistupdate_invoke and the name compare lobbyman_compareRoomNames(), list 1
- * (users, mpUserList) with LobbyMan::LobbyFunctor_onuserlistupdate_invoke and lobbyman_compareUserNames(), and list 2 (ranks, mpRankList) with LobbyMan::LobbyFunctor_onranklistupdate_invoke, all
- * through LobbyApi_openList() on the LobbyApi; then sets all 29 mRankCount and mRankRequest entries to -1. LobbyMan::createLobbyApi()
- * calls it right after creating the LobbyApi.
- */
 void LobbyMan::openLists()
 {
     int i;
-    mpRoomList = LobbyApi_openList(mpLobbyApi, 0, (void*)LobbyFunctor_onroomlistupdate_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv, this);
+    mpRoomList = LobbyApi_openList(mpLobbyApi, kLOBBYLIST_ROOMS, LobbyFunctor_onroomlistupdate_invoke, this);
     SortList_setSort(mpRoomList, 0, 0, (void*)lobbyman_compareRoomNames);
-    mpUserList = LobbyApi_openList(mpLobbyApi, 1, (void*)LobbyFunctor_onuserlistupdate_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv, this);
+    mpUserList = LobbyApi_openList(mpLobbyApi, kLOBBYLIST_USERS, LobbyFunctor_onuserlistupdate_invoke, this);
     SortList_setSort(mpUserList, 0, 0, (void*)lobbyman_compareUserNames);
-    mpRankList = LobbyApi_openList(mpLobbyApi, 2, (void*)LobbyFunctor_onranklistupdate_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv, this);
-    for (i = 0; i < 29; i++) {
+    mpRankList = LobbyApi_openList(mpLobbyApi, kLOBBYLIST_RANKS, LobbyFunctor_onranklistupdate_invoke, this);
+    for (i = 0; i < kRankSlot_Count; i++) {
         mRankCount[i] = 0xFFFFFFFF;
         mRankRequest[i] = 0xFFFFFFFF;
     }
@@ -947,46 +658,34 @@ void LobbyMan::openLists()
 //100%
 INCLUDE_ASM("online/lobbyman", releaseRankSnapshots__8LobbyMan);
 #ifdef SKIP_ASM
-extern "C" void LobbyApi_closeList(void* ctx, int kind, void* p);
-
-/**
- * Releases every open rank-list snapshot: each non-null mRankSnapshot[i] (29 slots) goes to LobbyApi_closeList(..., 4, ...)
- * and is cleared.
- */
 void LobbyMan::releaseRankSnapshots()
 {
     int i;
-    void** arr = (void**)&mRankSnapshot;
-    for (i = 0; i < 29; i++) {
-        if (arr[i] != 0) {
-            LobbyApi_closeList(mpLobbyApi, 4, arr[i]);
-            arr[i] = 0;
+    SortListT** snapshots = mRankSnapshot;
+    for (i = 0; i < kRankSlot_Count; i++) {
+        if (snapshots[i] != 0) {
+            LobbyApi_closeList(mpLobbyApi, kLOBBYLIST_SNAPSHOT0, snapshots[i]);
+            snapshots[i] = 0;
         }
     }
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("online/lobbyman", closeLists__8LobbyMan);
 #ifdef SKIP_ASM
-/**
- * Closes the lobby's lists, rank snapshots and pending host lookup.
- *
- * Releases mpRoomList, mpUserList and mpRankList through LobbyApi_closeList() (kinds 0, 1, 2) and clears them, frees the
- * snapshots with LobbyMan::releaseRankSnapshots(), and releases mpHostLookup through its own release function (+0xC) before clearing it.
- */
 void LobbyMan::closeLists()
 {
     if (mpRoomList != 0) {
-        LobbyApi_closeList(mpLobbyApi, 0, mpRoomList);
+        LobbyApi_closeList(mpLobbyApi, kLOBBYLIST_ROOMS, mpRoomList);
         mpRoomList = 0;
     }
     if (mpUserList != 0) {
-        LobbyApi_closeList(mpLobbyApi, 1, mpUserList);
+        LobbyApi_closeList(mpLobbyApi, kLOBBYLIST_USERS, mpUserList);
         mpUserList = 0;
     }
     if (mpRankList != 0) {
-        LobbyApi_closeList(mpLobbyApi, 2, mpRankList);
+        LobbyApi_closeList(mpLobbyApi, kLOBBYLIST_RANKS, mpRankList);
         mpRankList = 0;
     }
     releaseRankSnapshots();
@@ -1001,56 +700,30 @@ void LobbyMan::closeLists()
 //100%
 INCLUDE_ASM("online/lobbyman", createLobbyApi__8LobbyMan);
 #ifdef SKIP_ASM
-extern "C" void* LobbyApi_create(const char* tag, int a, void* cb);
-extern "C" void LobbyApi_setEventRoutine(void* mgr, int idx, void* cb, void* user);
-extern "C" void LobbyFunctor_onincomingmsg_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv(void* self, void* a1, int a2);
-extern "C" void LobbyFunctor_onchatmsg_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv(void* self, void* a1, int a2);
-extern "C" void LobbyFunctor_onconnectionmsg_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv(void* self, void* a1, int a2);
-extern "C" void LobbyFunctor_onplaymsg_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv(void* self, void* a1, int a2);
-extern char str_Beta_1_04[];
-extern char str_Sep_17_2003[];
-
-/**
- * Creates the DirtySock LobbyApi instance and registers the lobby manager's message callbacks.
- *
- * Builds the client identity record: PROD "SSX-PS2-2004", VERS "PS2/Beta 1.04-Sep 17 2003" ("%s/%s-%s"), LANG
- * lobbyman_getLanguageCode() ("en") and SLUS "SLUS_20772"; creates the instance with LobbyApi_create(record, 0, func_00259390) into
- * mpLobbyApi; registers the functor thunks LobbyMan::LobbyFunctor_onincomingmsg_invoke (callback 0, logging), LobbyMan::LobbyFunctor_onchatmsg_invoke (1, chat), LobbyMan::LobbyFunctor_onconnectionmsg_invoke
- * (3, connection) and LobbyMan::LobbyFunctor_onplaymsg_invoke (4, game start) with LobbyApi_setEventRoutine(); then opens the lists with LobbyMan::openLists().
- * The connect function LobbyMan::connect() calls it when there is no instance yet.
- *
- */
 void LobbyMan::createLobbyApi()
 {
-    char buf[0x40];
-    char tag[0x100];
-    tag[0] = 0;
-    cDirtysock_tag_TagFieldSetString(tag, 0x100, "PROD", "SSX-PS2-2004");
-    sprintf(buf, "%s/%s-%s", "PS2", str_Beta_1_04, str_Sep_17_2003);
-    cDirtysock_tag_TagFieldSetString(tag, 0x100, "VERS", buf);
-    const char* key = "LANG";
-    cDirtysock_tag_TagFieldSetString(tag, 0x100, key, (const char*)lobbyman_getLanguageCode());
-    cDirtysock_tag_TagFieldSetString(tag, 0x100, "SLUS", "SLUS_20772");
-    void* mgr = LobbyApi_create(tag, 0, (void*)func_00259390);
-    mpLobbyApi = (LobbyApiRefT*)mgr;
-    LobbyApi_setEventRoutine(mgr, 0, (void*)LobbyFunctor_onincomingmsg_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv, ((char*)this));
-    LobbyApi_setEventRoutine(mpLobbyApi, 1, (void*)LobbyFunctor_onchatmsg_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv, ((char*)this));
-    LobbyApi_setEventRoutine(mpLobbyApi, 3, (void*)LobbyFunctor_onconnectionmsg_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv, ((char*)this));
-    LobbyApi_setEventRoutine(mpLobbyApi, 4, (void*)LobbyFunctor_onplaymsg_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv, ((char*)this));
+    char version[0x40];
+    char tags[0x100];
+    tags[0] = 0;
+    cDirtysock_tag_TagFieldSetString(tags, 0x100, "PROD", "SSX-PS2-2004");
+    sprintf(version, "%s/%s-%s", "PS2", "Beta 1.04", "Sep 17 2003");
+    cDirtysock_tag_TagFieldSetString(tags, 0x100, "VERS", version);
+    const char* languageTag = "LANG";
+    cDirtysock_tag_TagFieldSetString(tags, 0x100, languageTag, lobbyman_getLanguageCode());
+    cDirtysock_tag_TagFieldSetString(tags, 0x100, "SLUS", "SLUS_20772");
+    LobbyApiRefT* lobby = LobbyApi_create(tags, 0, (void*)func_00259390);
+    mpLobbyApi = lobby;
+    LobbyApi_setEventRoutine(lobby, kLOBBYPROC_ALL, LobbyFunctor_onincomingmsg_invoke, this);
+    LobbyApi_setEventRoutine(mpLobbyApi, kLOBBYPROC_CHAT, LobbyFunctor_onchatmsg_invoke, this);
+    LobbyApi_setEventRoutine(mpLobbyApi, kLOBBYPROC_CONNECTION, LobbyFunctor_onconnectionmsg_invoke, this);
+    LobbyApi_setEventRoutine(mpLobbyApi, kLOBBYPROC_PLAY, LobbyFunctor_onplaymsg_invoke, this);
     openLists();
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("online/lobbyman", destroyLobbyApi__8LobbyMan);
 #ifdef SKIP_ASM
-extern "C" void LobbyApi_disconnect(void* p);
-extern "C" void LobbyApi_destroy(void* p);
-
-/**
- * Shuts the LobbyApi down: closes the lists (LobbyMan::closeLists), then calls LobbyApi_disconnect() and LobbyApi_destroy() on
- * mpLobbyApi and clears it.
- */
 void LobbyMan::destroyLobbyApi()
 {
     closeLists();
@@ -1062,26 +735,16 @@ void LobbyMan::destroyLobbyApi()
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("online/lobbyman", sendChatMessage__8LobbyManPCc);
 #ifdef SKIP_ASM
-extern "C" int LobbyApi_sendCommand(void* p, int tag, void* cb, int a3, void* user);
-
-/**
- * Sends a 'mesg' lobby request carrying @p value as its TEXT field, when the lobby is not idle (mState != 0).
- *
- * The field is written with cDirtysock_tag_TagFieldSetUnk() (a leading apostrophe gets a backquote) into a 0x200-byte
- * record and sent with LobbyApi_sendCommand() without a reply callback; mState and mTimeout are left alone.
- *
- * @param value  the message text
- */
-void LobbyMan::sendChatMessage(const char* value)
+void LobbyMan::sendChatMessage(const char* text)
 {
-    char buf[0x200];
-    if (*(int*)this != 0) {
-        buf[0] = 0;
-        cDirtysock_tag_TagFieldSetUnk(buf, 0x200, "TEXT", value);
-        LobbyApi_sendCommand(mpLobbyApi, 'mesg', buf, 0, 0);
+    char tags[0x200];
+    if (mState != disconnected) {
+        tags[0] = 0;
+        cDirtysock_tag_TagFieldSetUnk(tags, 0x200, "TEXT", text);
+        LobbyApi_sendCommand(mpLobbyApi, 'mesg', tags, 0, 0);
     }
 }
 #endif
@@ -1089,215 +752,132 @@ void LobbyMan::sendChatMessage(const char* value)
 //100%
 INCLUDE_ASM("online/lobbyman", postChatEvent__8LobbyManPCcT1);
 #ifdef SKIP_ASM
-// list::push_back: links x in before the head node (the inline's iterator temporaries get their own stack slots).
-static inline void sMsgListAB40_pushBack(tLobbyEventList* list, online_Event* const& x)
-{
-    EventList_insert(list->mpHead, x);
-}
-
-/**
- * Posts a chat event carrying a sender and a text on mEventList.
- *
- * The online::ChatEvent (tag "ChatEvent", type 222) gets cBXString temporaries of @p sender and @p text through its
- * by-value constructor; they are destroyed once it has copied them into mSender and mText. The chat handler
- * LobbyMan::onchatmsg() calls it for room chat and broadcasts.
- *
- * @param sender  the sender's name
- * @param text  the message text
- */
 void LobbyMan::postChatEvent(const char* sender, const char* text)
 {
-    online_Event* mp = new ("ChatEvent", 0x20000000, 0) online_ChatEvent(cBXString(sender), cBXString(text));
-    sMsgListAB40_pushBack(&mEventList, mp);
+    mEventList.push_back(new ("ChatEvent", 0x20000000, 0) online_ChatEvent(cBXString(sender), cBXString(text)));
 }
 #endif
 
 //100%
 INCLUDE_ASM("online/lobbyman", update__8LobbyMan);
 #ifdef SKIP_ASM
-// PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
-// result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern "C" void LobbyApi_update(void* p);
-extern "C" void LobbyApi_connect(void* p, int a, int timeout, void* cb, void* user);
-extern "C" void LobbyFunctor_onlobbyconnect_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv(void* self, void* a1, int a2);
-extern "C" void disconnect__8BuddyMan(BuddyMan* self);
-extern "C" void cancelQuickMatch__8LobbyMan(LobbyMan* self);
-extern "C" void update__8BuddyMan(BuddyMan* p);
-
-static inline void post_AC50(LobbyMan* self, online_Event* msg)
+static inline int isExpired(float timeout)
 {
-    online_Event* mp = msg;
-    EventList_insert(self->mEventList.mpHead, mp);
+    return timeout < 0.0f;
 }
 
-static inline void* Mgr_AC50()
+static inline int isTimedOut(LobbyMan* lobbyMan)
 {
-    if (BuddyMan_mBuddyMan == 0)
-        BuddyMan::createInstance();
-    if (BuddyMan_isLoggedIn(BuddyMan_mBuddyMan) == 0)
-        BuddyMan_mBuddyMan->reconnect();
-    if (BuddyMan_mBuddyMan == 0)
-        LobbyMan_mLobbyMan->disconnect();
-    return BuddyMan_mBuddyMan;
+    return isExpired(lobbyMan->mTimeout);
 }
 
-static inline int isNeg_AC50(float t)
+static inline void freeHostLookup(LobbyMan* lobbyMan)
 {
-    return t < 0.0f;
-}
-
-static inline int expired_AC50(LobbyMan* self)
-{
-    return isNeg_AC50(self->mTimeout);
-}
-
-static inline void closeConn_AC50(LobbyMan* self)
-{
-    HostentT* lookup = self->mpHostLookup;
+    HostentT* lookup = lobbyMan->mpHostLookup;
     if (lookup != 0) {
         lookup->Free(lookup);
-        self->mpHostLookup = 0;
+        lobbyMan->mpHostLookup = 0;
     }
 }
 
-/**
- * Runs the lobby manager once per frame: pumps the LobbyApi, advances the connection and request states, and delivers
- * queued events to the front end.
- *
- * With a LobbyApi: calls LobbyApi_update() on it, reads its status with LobbyApi_takeEvent() and creates mpConfig when ready
- * (LobbyMan::createConfig). If mDisconnected is set it clears it, disconnects (LobbyMan::disconnect) and posts type 277. Otherwise, by
- * mState:
- * - 2 (host lookup): polls mpHostLookup; on success stores the address in mServerAddr and LobbyMan::cachedServerAddr,
- * enters mState 3
- *   with a 30-second mTimeout and connects to port 11000 (LobbyApi_connect, reply thunk LobbyMan::LobbyFunctor_onlobbyconnect_invoke); on failure
- *   disconnects and posts an error event (vtable online_ErrorEvent_vtbl, type 258) with 'dnsf'; either way releases the
- * lookup.
- * - 3 (connecting): status 0x400 posts an error event (vtable online_ServerDownEvent_vtbl) with 'down' and the server's 'down' text and
- *   disconnects; a timeout disconnects with error 'time' and releases the lookup.
- * - 26: a BuddyMan miError calls BuddyMan::disconnect() and posts it in an event (vtable online_BuddyErrorEvent_vtbl, type
- * 259); a connected
- *   BuddyMan (BuddyMan_isLoggedIn) sets mState 1 and posts type 218.
- * - 23 and 24 (challenge waits): lower LobbyMan::challengeCountdown to mTimeout whenever it falls more than 1 below
- * it; on timeout post
- *   type 274, then 23 removes mOpponent's pending challenge from BuddyMan and returns to mState 1, 24 calls
- *   LobbyMan::cancelChallenge(self, 0, 1).
- * - 20: on timeout posts type 230 and calls LobbyMan::cancelQuickMatch().
- * - any other state but 22 and 25: when busy (not 1, or mFindingPlayer set) and timed out, disconnects, posts error
- *   'time', clears mFindingPlayer and releases the lookup.
- *
- * Outside mState 25 it also shuts down an active game connection (cGameConnMan::shutdown(..., 0)) or else closes comm channel 0
- * if open. When mLoggedIn it refreshes the room and user lists (SortList_update), and it counts mTimeout and mCountdown
- * down by the frame time. Always: updates BuddyMan (BuddyMan::update), then pops every mEventList event, hands it to
- * dispatchLobbyEvent() and deletes it through its virtual destructor (slot 1, flags 3). cRealFE::update calls it.
- */
 void LobbyMan::update()
 {
     if (mpLobbyApi != 0) {
         LobbyApi_update(mpLobbyApi);
-        int ev = LobbyApi_takeEvent((struct LobbyApiRefT*)mpLobbyApi);
+        int lobbyEvent = LobbyApi_takeEvent(mpLobbyApi);
         createConfig();
         if (mDisconnected != 0) {
             mDisconnected = 0;
             disconnect();
-            online_Event* event = new ("NetEvent", 0x20000000, 0) online_Event(277);
-            post_AC50(this, event);
+            mEventList.push_back(new ("NetEvent", 0x20000000, 0) online_Event(kNetEvent_ConnectionMsg));
         } else {
             int state = mState;
-            if (state == 2) {
+            if (state == looking_up_server) {
                 HostentT* lookup = mpHostLookup;
-                int lookupStatus = lookup->Done(lookup);
-                if (lookupStatus > 0) {
-                    LobbyMan* sess = this;
-                    int serverAddr = sess->mpHostLookup->addr;
-                    sess->mServerAddr = serverAddr;
+                int found = lookup->Done(lookup);
+                if (found > 0) {
+                    LobbyMan* lobbyMan = this;
+                    int serverAddr = lobbyMan->mpHostLookup->addr;
+                    lobbyMan->mServerAddr = serverAddr;
                     LobbyMan::cachedServerAddr = serverAddr;
-                    sess->mState = 3;
-                    sess->mTimeout = 30.0f;
-                    // PORT: function pointer passed as a callback argument.
-                    LobbyApi_connect(((void*)sess->mpLobbyApi), serverAddr, 11000, (void*)LobbyFunctor_onlobbyconnect_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv, ((char*)this));
-                } else if (lookupStatus < 0) {
+                    lobbyMan->mState = connecting;
+                    lobbyMan->mTimeout = 30.0f;
+                    LobbyApi_connect(lobbyMan->mpLobbyApi, serverAddr, 11000, LobbyFunctor_onlobbyconnect_invoke, this);
+                } else if (found < 0) {
                     disconnect();
-                    online_ErrorEvent* event = new ("NetEvent", 0x20000000, 0) online_ErrorEvent('dnsf');
-                    post_AC50(this, event);
+                    mEventList.push_back(new ("NetEvent", 0x20000000, 0) online_ErrorEvent(kLobbyErr_dnsf));
                 }
-                if (lookupStatus != 0)
-                    closeConn_AC50(this);
-            } else if (state == 3) {
-                if (ev == 0x400) {
-                    char* downReason = LobbyApi_getText(mpLobbyApi, 'down');
-                    online_ServerDownEvent* event =
-                        new ("NetEvent", 0x20000000, 0) online_ServerDownEvent(downReason);
-                    post_AC50(this, event);
-                    disconnect();
-                } else if (expired_AC50(this)) {
-                    disconnect();
-                    online_ErrorEvent* event = new ("NetEvent", 0x20000000, 0) online_ErrorEvent('time');
-                    post_AC50(this, event);
-                    closeConn_AC50(this);
+                if (found != 0) {
+                    freeHostLookup(this);
                 }
-            } else if (state == 26) {
+            } else if (state == connecting) {
+                if (lobbyEvent == kLOBBYEVENT_DOWN) {
+                    char* reason = LobbyApi_getText(mpLobbyApi, 'down');
+                    mEventList.push_back(new ("NetEvent", 0x20000000, 0) online_ServerDownEvent(reason));
+                    disconnect();
+                } else if (isTimedOut(this)) {
+                    disconnect();
+                    mEventList.push_back(new ("NetEvent", 0x20000000, 0) online_ErrorEvent(kLobbyErr_time));
+                    freeHostLookup(this);
+                }
+            } else if (state == connecting_buddies) {
                 if (BuddyMan_mBuddyMan->miError != 0) {
                     BuddyMan_mBuddyMan->disconnect();
-                    online_BuddyErrorEvent* event =
-                        new ("NetEvent", 0x20000000, 0) online_BuddyErrorEvent(BuddyMan_mBuddyMan->miError);
-                    post_AC50(this, event);
-                } else if (BuddyMan_isLoggedIn(BuddyMan_mBuddyMan) != 0) {
-                    *(int*)this = 1;
-                    online_Event* event = new ("NetEvent", 0x20000000, 0) online_Event(218);
-                    post_AC50(this, event);
+                    mEventList.push_back(new ("NetEvent", 0x20000000, 0)
+                                                 online_BuddyErrorEvent(BuddyMan_mBuddyMan->miError));
+                } else if (BuddyMan_mBuddyMan->isLoggedIn() != 0) {
+                    mState = idle;
+                    mEventList.push_back(new ("NetEvent", 0x20000000, 0) online_Event(kNetEvent_PersonaSelected));
                 }
-            } else if (state == 22) {
-            } else if (state == 23) {
+            } else if (state == awaiting_game) {
+            } else if (state == locking_challenge) {
                 float timeout = mTimeout;
-                if (timeout < LobbyMan::challengeCountdown - 1.0f)
+                if (timeout < LobbyMan::challengeCountdown - 1.0f) {
                     LobbyMan::challengeCountdown = timeout;
-                if (isNeg_AC50(timeout)) {
-                    if (((BuddyMan*)Mgr_AC50())->hasChallengeFrom(mOpponent.Str) != 0)
-                        ((BuddyMan*)Mgr_AC50())->declineChallenge(mOpponent.Str);
-                    int type = 274;
-                    online_Event* event = new ("NetEvent", 0x20000000, 0) online_Event(type);
-                    post_AC50(this, event);
-                    *(int*)this = 1;
                 }
-            } else if (state == 0x18) {
+                if (isExpired(timeout)) {
+                    if (BuddyMan::getBuddyMan()->hasChallengeFrom(mOpponent.Str) != 0) {
+                        BuddyMan::getBuddyMan()->declineChallenge(mOpponent.Str);
+                    }
+                    postEvent(kNetEvent_ChallengeTimeout);
+                    mState = idle;
+                }
+            } else if (state == awaiting_play) {
                 float timeout = mTimeout;
-                if (timeout < LobbyMan::challengeCountdown - 1.0f)
+                if (timeout < LobbyMan::challengeCountdown - 1.0f) {
                     LobbyMan::challengeCountdown = timeout;
-                if (isNeg_AC50(timeout)) {
-                    int type = 274;
-                    online_Event* event = new ("NetEvent", 0x20000000, 0) online_Event(type);
-                    post_AC50(this, event);
+                }
+                if (isExpired(timeout)) {
+                    postEvent(kNetEvent_ChallengeTimeout);
                     cancelChallenge(0, 1);
                 }
-            } else if (state == 20) {
-                if (expired_AC50(this)) {
-                    online_Event* event = new ("NetEvent", 0x20000000, 0) online_Event(230);
-                    post_AC50(this, event);
+            } else if (state == awaiting_quickmatch) {
+                if (isTimedOut(this)) {
+                    mEventList.push_back(new ("NetEvent", 0x20000000, 0) online_Event(kNetEvent_QuickMatchTimeout));
                     cancelQuickMatch();
                 }
-            } else if (state != 25) {
-                int notIdle = state != 1;
-                int active = notIdle || mFindingPlayer != 0;
-                if (active && expired_AC50(this)) {
+            } else if (state != in_game) {
+                int busy = state != idle;
+                int waiting = busy || mFindingPlayer != 0;
+                if (waiting && isTimedOut(this)) {
                     disconnect();
-                    online_ErrorEvent* event = new ("NetEvent", 0x20000000, 0) online_ErrorEvent('time');
-                    post_AC50(this, event);
+                    mEventList.push_back(new ("NetEvent", 0x20000000, 0) online_ErrorEvent(kLobbyErr_time));
                     mFindingPlayer = 0;
-                    closeConn_AC50(this);
+                    freeHostLookup(this);
                 }
             }
         }
-        int notJoined = *(int*)this != 25;
-        if (notJoined) {
-            if (lobbyman_getGameConnMan()->mState != 0)
+        int noGame = mState != in_game;
+        if (noGame) {
+            if (lobbyman_getGameConnMan()->mState != 0) {
                 lobbyman_getGameConnMan()->shutdown(0);
-            else if (cCommSystem_mCommSystem->isChannelOpen(0) != 0)
+            } else if (cCommSystem_mCommSystem->isChannelOpen(0) != 0) {
                 cCommSystem_mCommSystem->closeChannel(0);
+            }
         }
         if (mLoggedIn != 0) {
-            SortList_update((struct SortListT*)mpRoomList);
-            SortList_update((struct SortListT*)mpUserList);
+            SortList_update(mpRoomList);
+            SortList_update(mpUserList);
         }
         cSSXApp* app = SSXApp;
         mTimeout -= app->TimerPeriod;
@@ -1305,10 +885,10 @@ void LobbyMan::update()
     }
     BuddyMan_mBuddyMan->update();
     while (mEventList.first() != mEventList.mpHead) {
-        online_Event* msg = mEventList.front();
+        online_Event* event = mEventList.front();
         mEventList.pop_front();
-        dispatchLobbyEvent((LobbyMan*)((char*)this), msg);
-        delete msg;
+        dispatchLobbyEvent(this, event);
+        delete event;
     }
 }
 #endif
@@ -1316,50 +896,28 @@ void LobbyMan::update()
 //100%
 INCLUDE_ASM("online/lobbyman", sendRequest__8LobbyManiiPCcPFP12LobbyApiRefTP12LobbyApiMsgTPv_vf);
 #ifdef SKIP_ASM
-/**
- * Starts a LobbyApi request: sets mState and mTimeout and stores the request handle in mRequestId.
- *
- * The request goes out through LobbyApi_sendCommand(mpLobbyApi, tag, cb, callback, self). All the account, persona, room,
- * challenge and report requests use it with a 20-second timeout.
- *
- * @param newState  the state to enter (see LobbyMan::mState)
- * @param tag       the request's four-character code, e.g. 'acct'
- * @param cb        the request's tag record (the fields to send), despite the name
- * @param callback  the functor thunk that receives the reply, passed as an int
- * @param timeout   seconds before LobbyMan::update() gives up (stored in mTimeout)
- */
-void LobbyMan::sendRequest(int newState, int tag, void* cb, int callback, float timeout)
+// Sends the server a command (its four letters) with the tags in `record`; proc gets the answer, which update() awaits
+// for `timeout` seconds.
+void LobbyMan::sendRequest(int newState, int tag, const char* record, LobbyApiProcT proc, float timeout)
 {
-    *(int*)this = newState;
+    mState = newState;
     mTimeout = timeout;
-    mRequestId = LobbyApi_sendCommand(mpLobbyApi, tag, cb, callback, this);
+    mRequestId = LobbyApi_sendCommand(mpLobbyApi, tag, record, proc, this);
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("online/lobbyman", createInstance__8LobbyMan);
 #ifdef SKIP_ASM
-/**
- * Creates the lobby manager singleton: allocates 0x300 bytes ("LobbyMan") and constructs them with LobbyMan::LobbyMan()
- * into LobbyMan_mLobbyMan.
- *
- * An existing instance is overwritten without a check. The main menu and the debug menu screen call it.
- */
 void LobbyMan::createInstance()
 {
     LobbyMan_mLobbyMan = new ("LobbyMan", 0x20000000, 0) LobbyMan;
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("online/lobbyman", destroyInstance__8LobbyMan);
 #ifdef SKIP_ASM
-/**
- * Destroys the lobby manager singleton and the in-race comm object.
- *
- * When LobbyMan_mLobbyMan exists it disconnects it (LobbyMan::disconnect), deletes it (the destructor disconnects
- * again) and clears the pointer; then destroys cGameComm_mGameComm with cGameComm::destroy() if there is one.
- */
 void LobbyMan::destroyInstance()
 {
     if (LobbyMan_mLobbyMan != 0) {
@@ -1373,50 +931,32 @@ void LobbyMan::destroyInstance()
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("online/lobbyman", connect__8LobbyMani);
 #ifdef SKIP_ASM
-/**
- * Starts connecting the lobby manager to the lobby server.
- *
- * Creates the LobbyApi first if needed (LobbyMan::createLobbyApi) and stores @p conn in mbUseCachedAddr. With @p conn set it
- * reuses the address cached in LobbyMan::cachedServerAddr: enters mState 3 with a 30-second mTimeout, stores
- * mServerAddr and connects on port 11000 (LobbyApi_connect, reply thunk LobbyMan::LobbyFunctor_onlobbyconnect_invoke).
- * Otherwise it enters mState 2 and starts a host lookup of mServerName with SocketLookup() into mpHostLookup
- * (LobbyMan::update() polls it). Either way posts a type-200 event.
- *
- * @param conn  nonzero to connect to the cached server address, 0 to look the server name up first
- */
-void LobbyMan::connect(int conn)
+void LobbyMan::connect(int useCachedAddr)
 {
-    if (mpLobbyApi == 0)
+    if (mpLobbyApi == 0) {
         createLobbyApi();
-    mbUseCachedAddr = conn;
-    if (conn != 0) {
+    }
+    mbUseCachedAddr = useCachedAddr;
+    if (useCachedAddr != 0) {
         int serverAddr = LobbyMan::cachedServerAddr;
-        mState = 3;
+        mState = connecting;
         mTimeout = 30.0f;
         mServerAddr = serverAddr;
-        // PORT: function pointer passed as a callback argument.
-        LobbyApi_connect(mpLobbyApi, serverAddr, 11000, (void*)LobbyFunctor_onlobbyconnect_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv, ((char*)this));
+        LobbyApi_connect(mpLobbyApi, serverAddr, 11000, LobbyFunctor_onlobbyconnect_invoke, this);
     } else {
-        mState = 2;
-        mpHostLookup = (HostentT*)SocketLookup(mServerName.Str, 0);
+        mState = looking_up_server;
+        mpHostLookup = SocketLookup(mServerName.Str, 0);
     }
-    int type = 200;
-    online_Event* event = new ("NetEvent", 0x20000000, 0) online_Event(type);
-    online_Event* mp = event;
-    EventList_insert(mEventList.mpHead, mp);
+    postEvent(kNetEvent_Connecting);
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("online/lobbyman", disconnect__8LobbyMan);
 #ifdef SKIP_ASM
-/**
- * Disconnects the lobby manager: frees mpConfig (LobbyMan::destroyConfig), shuts the LobbyApi down if there is one
- * (LobbyMan::destroyLobbyApi) and clears mAuthenticated, mLoggedIn and mState.
- */
 void LobbyMan::disconnect()
 {
     destroyConfig();
@@ -1425,44 +965,21 @@ void LobbyMan::disconnect()
     }
     mAuthenticated = 0;
     mLoggedIn = 0;
-    mState = 0;
+    mState = disconnected;
 }
 #endif
 
 //100%
 INCLUDE_ASM("online/lobbyman", onlobbyconnect__8LobbyManP12LobbyApiMsgT);
 #ifdef SKIP_ASM
-// PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
-// result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern char str_ROOMS_1_USERS_1_RANKS_0_MESGS_1_GAMES_1[];
-
-static inline void post_B848(LobbyMan* self, online_Event* msg)
-{
-    online_Event* mp = msg;
-    EventList_insert(self->mEventList.mpHead, mp);
-}
-
-/**
- * Handles the lobby server's connect reply.
- *
- * Sets mState to 1. On success (reply mStatus 0) it sends a 'sele' request with "ROOMS=1 USERS=1 RANKS=0
- * MESGS=1 GAMES=1" (no reply callback) and posts a type-201 event; otherwise it posts an error event (vtable
- * online_ErrorEvent_vtbl, type 258) carrying the code and sets mDisconnected. Called through the functor thunk
- * LobbyMan::LobbyFunctor_onlobbyconnect_invoke, which LobbyMan::connect() and LobbyMan::update() pass to LobbyApi_connect().
- *
- * @param msg  the LobbyApi reply (error code mStatus, 0 on success)
- */
 void LobbyMan::onlobbyconnect(LobbyApiMsgT* msg)
 {
-    mState = 1;
+    mState = idle;
     if (msg->mStatus == 0) {
-        LobbyApi_sendCommand(mpLobbyApi, 'sele', str_ROOMS_1_USERS_1_RANKS_0_MESGS_1_GAMES_1, 0, 0);
-        online_Event* event = new ("NetEvent", 0x20000000, 0) online_Event(201);
-        post_B848(this, event);
+        LobbyApi_sendCommand(mpLobbyApi, 'sele', "ROOMS=1 USERS=1 RANKS=0 MESGS=1 GAMES=1", 0, 0);
+        mEventList.push_back(new ("NetEvent", 0x20000000, 0) online_Event(kNetEvent_LobbyConnect));
     } else {
-        online_ErrorEvent* event = new ("NetEvent", 0x20000000, 0) online_ErrorEvent(msg->mStatus);
-        post_B848(this, event);
+        mEventList.push_back(new ("NetEvent", 0x20000000, 0) online_ErrorEvent(msg->mStatus));
         mDisconnected = 1;
     }
 }
@@ -1471,79 +988,55 @@ void LobbyMan::onlobbyconnect(LobbyApiMsgT* msg)
 //100%
 INCLUDE_ASM("online/lobbyman", createAccount__8LobbyManP13tLobbyAccount);
 #ifdef SKIP_ASM
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern "C" void LobbyFunctor_onaccountcreated_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv(void* self, void* a1, int a2);
-
-/**
- * Sends a create-account ('acct') request built from an account form.
- *
- * Fills a 0x200-byte record: NAME (mName), PASS (mPassword), SPAM ("%c%c", 'Y'/'N' from mSpam[0] and mSpam[1]), MAIL
- * (mMail), PMAIL (mParentMail, only when non-empty), GEND ('F' when mGender is set, else 'M'), BORN ("%4d%02d%02d" from
- * mBornYear, mBornMonth, mBornDay), DEFPER 0, ALTS 4, MINAGE 13 and LANG (lobbyman_getLanguageCode); sends it with LobbyMan::sendRequest()
- * (mState 4, reply thunk LobbyMan::LobbyFunctor_onaccountcreated_invoke, 20 s) and posts a type-202 event. The account screens pass the lobby manager's
- * mNewAccount.
- *
- * @param msg  the account form (a tLobbyAccount)
- */
-void LobbyMan::createAccount(tLobbyAccount* msg)
+void LobbyMan::createAccount(tLobbyAccount* account)
 {
-    char buf[0x200];
-    char yn[16];
-    char mf[16];
-    char ver[16];
-    sprintf(yn, "%c%c", msg->mSpam[0] ? 'Y' : 'N', msg->mSpam[1] ? 'Y' : 'N');
-    sprintf(mf, "%c", msg->mGender ? 'F' : 'M');
-    sprintf(ver, "%4d%02d%02d", msg->mBornYear, msg->mBornMonth, msg->mBornDay);
-    buf[0] = 0;
-    cDirtysock_tag_TagFieldSetString(buf, 0x200, "NAME", msg->mName.Str);
-    cDirtysock_tag_TagFieldSetString(buf, 0x200, "PASS", msg->mPassword.Str);
-    cDirtysock_tag_TagFieldSetString(buf, 0x200, "SPAM", yn);
-    cDirtysock_tag_TagFieldSetString(buf, 0x200, "MAIL", msg->mMail.Str);
-    const char* email = msg->mParentMail.Str;
-    if (msg->mParentMail.getData()->DataLength != 0)
-        cDirtysock_tag_TagFieldSetString(buf, 0x200, "PMAIL", email);
-    int type = 202;
-    cDirtysock_tag_TagFieldSetString(buf, 0x200, "GEND", mf);
-    cDirtysock_tag_TagFieldSetString(buf, 0x200, "BORN", ver);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x200, "DEFPER", 0);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x200, "ALTS", 4);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x200, "MINAGE", 13);
-    cDirtysock_tag_TagFieldSetString(buf, 0x200, "LANG", (const char*)lobbyman_getLanguageCode());
-    // PORT: function pointer passed through LobbyMan::sendRequest's int parameter.
-    sendRequest(creating_account, 'acct', buf, (int)LobbyFunctor_onaccountcreated_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv, 20.0f);
-    online_Event* event = new ("NetEvent", 0x20000000, 0) online_Event(type);
-    online_Event* mp = event;
-    EventList_insert(mEventList.mpHead, mp);
+    char tags[0x200];
+    char spam[16];
+    char gender[16];
+    char born[16];
+    sprintf(spam, "%c%c", account->mSpam[0] ? 'Y' : 'N', account->mSpam[1] ? 'Y' : 'N');
+    sprintf(gender, "%c", account->mGender ? 'F' : 'M');
+    sprintf(born, "%4d%02d%02d", account->mBornYear, account->mBornMonth, account->mBornDay);
+    tags[0] = 0;
+    cDirtysock_tag_TagFieldSetString(tags, 0x200, "NAME", account->mName.Str);
+    cDirtysock_tag_TagFieldSetString(tags, 0x200, "PASS", account->mPassword.Str);
+    cDirtysock_tag_TagFieldSetString(tags, 0x200, "SPAM", spam);
+    cDirtysock_tag_TagFieldSetString(tags, 0x200, "MAIL", account->mMail.Str);
+    const char* parentMail = account->mParentMail.Str;
+    if (account->mParentMail.getData()->DataLength != 0) {
+        cDirtysock_tag_TagFieldSetString(tags, 0x200, "PMAIL", parentMail);
+    }
+    cDirtysock_tag_TagFieldSetString(tags, 0x200, "GEND", gender);
+    cDirtysock_tag_TagFieldSetString(tags, 0x200, "BORN", born);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x200, "DEFPER", 0);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x200, "ALTS", 4);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x200, "MINAGE", 13);
+    cDirtysock_tag_TagFieldSetString(tags, 0x200, "LANG", lobbyman_getLanguageCode());
+    sendRequest(creating_account, 'acct', tags, LobbyFunctor_onaccountcreated_invoke, 20.0f);
+    postEvent(kNetEvent_CreatingAccount);
 }
 #endif
 
 //100%
 INCLUDE_ASM("online/lobbyman", readNameOptions__8LobbyManP12LobbyApiMsgT);
 #ifdef SKIP_ASM
-/**
- * Splits the reply's "OPTS" field (a comma-separated list of suggested names) into mNewAccount.mNameOptions.
- *
- * Resets mNewAccount.mNumNameOptions and stores up to 4 names as cBXStrings. The create-account reply handler
- * LobbyMan::onaccountcreated() calls it when the name is taken ('dupl'), and LobbyMan::onpersonacreated() calls it too.
- *
- * @param msg  the LobbyApi reply (tag record pointer mpTagText)
- */
-// Splits a comma-separated tag field into up to 4 strings.
 void LobbyMan::readNameOptions(LobbyApiMsgT* msg)
 {
-    char buf[256];
+    char names[256];
     char* cursor;
     char* start;
-    cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, "OPTS"), buf, 256, "");
+    getTagText(msg, "OPTS", names, 256);
     mNewAccount.mNumNameOptions = 0;
-    cursor = buf;
-    while ((*cursor != 0) && (mNewAccount.mNumNameOptions < 4)) {
+    cursor = names;
+    while (*cursor != 0 && mNewAccount.mNumNameOptions < 4) {
         start = cursor;
-        while ((*cursor != 0) && (*cursor != ','))
+        while (*cursor != 0 && *cursor != ',') {
             cursor++;
-        if (*cursor != 0)
+        }
+        if (*cursor != 0) {
             *cursor++ = 0;
-        cBXString_operatorE1(&mNewAccount.mNameOptions[mNewAccount.mNumNameOptions++], start);
+        }
+        mNewAccount.mNameOptions[mNewAccount.mNumNameOptions++] = start;
     }
 }
 #endif
@@ -1551,41 +1044,20 @@ void LobbyMan::readNameOptions(LobbyApiMsgT* msg)
 //100%
 INCLUDE_ASM("online/lobbyman", onaccountcreated__8LobbyManP12LobbyApiMsgT);
 #ifdef SKIP_ASM
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-
-static inline void post_BD30(LobbyMan* self, online_Event* msg)
-{
-    online_Event* mp = msg;
-    EventList_insert(self->mEventList.mpHead, mp);
-}
-
-/**
- * Handles the create-account reply.
- *
- * Sets mState to 1. Success (mStatus 0) posts a type-203 event. 'tooy' (too young) posts a 0x10-byte error event
- * (vtable online_AcctTooYoungEvent_vtbl, type 258) with the code and the reply's "AGE" number. Any other code posts an
- * error event (vtable online_ErrorEvent_vtbl, type 258) with the code, after loading the suggested names
- * (LobbyMan::readNameOptions) when the code is 'dupl'. Called through the functor thunk LobbyMan::LobbyFunctor_onaccountcreated_invoke, the reply callback of
- * LobbyMan::createAccount().
- *
- * @param msg  the LobbyApi reply (error code mStatus, tag record pointer mpTagText)
- */
 void LobbyMan::onaccountcreated(LobbyApiMsgT* msg)
 {
-    mState = 1;
-    int err = msg->mStatus;
-    if (err == 0) {
-        online_Event* event = new ("NetEvent", 0x20000000, 0) online_Event(203);
-        post_BD30(this, event);
-    } else if (err == kLobbyErr_tooy) {
-        int n = cDirtysock_tag_TagFieldGetNumber(cDirtysock_tag_TagFieldFind(msg->mpTagText, "AGE"), 0);
-        online_AcctTooYoungEvent* event = new ("NetEvent", 0x20000000, 0) online_AcctTooYoungEvent(n);
-        post_BD30(this, event);
+    mState = idle;
+    int error = msg->mStatus;
+    if (error == 0) {
+        mEventList.push_back(new ("NetEvent", 0x20000000, 0) online_Event(kNetEvent_AccountCreated));
+    } else if (error == kLobbyErr_tooy) {
+        int age = getTagNumber(msg, "AGE", 0);
+        mEventList.push_back(new ("NetEvent", 0x20000000, 0) online_AcctTooYoungEvent(age));
     } else {
-        if (err == kLobbyErr_dupl)
-            this->readNameOptions(msg);
-        online_ErrorEvent* event = new ("NetEvent", 0x20000000, 0) online_ErrorEvent(msg->mStatus);
-        post_BD30(this, event);
+        if (error == kLobbyErr_dupl) {
+            readNameOptions(msg);
+        }
+        mEventList.push_back(new ("NetEvent", 0x20000000, 0) online_ErrorEvent(msg->mStatus));
     }
 }
 #endif
@@ -1593,70 +1065,38 @@ void LobbyMan::onaccountcreated(LobbyApiMsgT* msg)
 //100%
 INCLUDE_ASM("online/lobbyman", editAccount__8LobbyManP13tLobbyAccount);
 #ifdef SKIP_ASM
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern "C" void LobbyFunctor_onaccountedited_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv(void* self, void* a1, int a2);
-
-/**
- * Sends an edit-account ('edit') request with the fields an account form marks as changed.
- *
- * NAME is always mUserName. With mChangePassword set it adds PASS (the lobby manager's current mPassword) and CHNG (the
- * form's mPassword, the new one); with mChangeSpam, SPAM ("%c%c" from mSpam); with mChangeMail, MAIL (mMail). Sends it
- * with LobbyMan::sendRequest() (mState 5, reply thunk LobbyMan::LobbyFunctor_onaccountedited_invoke, 20 s) and posts a type-205 event.
- *
- * @param msg  the account form (a tLobbyAccount)
- */
-void LobbyMan::editAccount(tLobbyAccount* msg)
+void LobbyMan::editAccount(tLobbyAccount* account)
 {
-    char buf[0x200];
-    char spamText[16];
-    buf[0] = 0;
-    cDirtysock_tag_TagFieldSetString(buf, 0x200, "NAME", mUserName.Str);
-    if (msg->mChangePassword != 0) {
-        cDirtysock_tag_TagFieldSetString(buf, 0x200, "PASS", mPassword.Str);
-        cDirtysock_tag_TagFieldSetString(buf, 0x200, "CHNG", msg->mPassword.Str);
+    char tags[0x200];
+    char spam[16];
+    tags[0] = 0;
+    cDirtysock_tag_TagFieldSetString(tags, 0x200, "NAME", mUserName.Str);
+    if (account->mChangePassword != 0) {
+        cDirtysock_tag_TagFieldSetString(tags, 0x200, "PASS", mPassword.Str);
+        cDirtysock_tag_TagFieldSetString(tags, 0x200, "CHNG", account->mPassword.Str);
     }
-    if (msg->mChangeSpam != 0) {
-        sprintf(spamText, "%c%c", msg->mSpam[0] ? 'Y' : 'N', msg->mSpam[1] ? 'Y' : 'N');
-        cDirtysock_tag_TagFieldSetString(buf, 0x200, "SPAM", spamText);
+    if (account->mChangeSpam != 0) {
+        sprintf(spam, "%c%c", account->mSpam[0] ? 'Y' : 'N', account->mSpam[1] ? 'Y' : 'N');
+        cDirtysock_tag_TagFieldSetString(tags, 0x200, "SPAM", spam);
     }
-    if (msg->mChangeMail != 0) {
-        cDirtysock_tag_TagFieldSetString(buf, 0x200, "MAIL", msg->mMail.Str);
+    if (account->mChangeMail != 0) {
+        cDirtysock_tag_TagFieldSetString(tags, 0x200, "MAIL", account->mMail.Str);
     }
-    // PORT: function pointer passed through LobbyMan::sendRequest's int parameter.
-    sendRequest(editing_account, 'edit', buf, (int)LobbyFunctor_onaccountedited_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv, 20.0f);
-    int type = 205;
-    online_Event* event = new ("NetEvent", 0x20000000, 0) online_Event(type);
-    online_Event* mp = event;
-    EventList_insert(mEventList.mpHead, mp);
+    sendRequest(editing_account, 'edit', tags, LobbyFunctor_onaccountedited_invoke, 20.0f);
+    postEvent(kNetEvent_EditingAccount);
 }
 #endif
 
 //100%
 INCLUDE_ASM("online/lobbyman", onaccountedited__8LobbyManP12LobbyApiMsgT);
 #ifdef SKIP_ASM
-static inline void post_C0C0(LobbyMan* self, online_Event* msg)
-{
-    online_Event* mp = msg;
-    EventList_insert(self->mEventList.mpHead, mp);
-}
-
-/**
- * Handles the edit-account reply: sets mState to 1 and posts a type-206 event on success, else an error event (vtable
- * online_ErrorEvent_vtbl, type 258) with the reply code.
- *
- * Called through the functor thunk LobbyMan::LobbyFunctor_onaccountedited_invoke, the reply callback of LobbyMan::editAccount().
- *
- * @param msg  the LobbyApi reply (error code mStatus, 0 on success)
- */
 void LobbyMan::onaccountedited(LobbyApiMsgT* msg)
 {
-    mState = 1;
+    mState = idle;
     if (msg->mStatus == 0) {
-        online_Event* event = new ("NetEvent", 0x20000000, 0) online_Event(206);
-        post_C0C0(this, event);
+        mEventList.push_back(new ("NetEvent", 0x20000000, 0) online_Event(kNetEvent_AccountEdited));
     } else {
-        online_ErrorEvent* event = new ("NetEvent", 0x20000000, 0) online_ErrorEvent(msg->mStatus);
-        post_C0C0(this, event);
+        mEventList.push_back(new ("NetEvent", 0x20000000, 0) online_ErrorEvent(msg->mStatus));
     }
 }
 #endif
@@ -1664,57 +1104,26 @@ void LobbyMan::onaccountedited(LobbyApiMsgT* msg)
 //100%
 INCLUDE_ASM("online/lobbyman", requestLostAccount__8LobbyManPCc);
 #ifdef SKIP_ASM
-extern "C" void LobbyFunctor_onlostaccountrequestsent_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv(void* self, void* a1, int a2);
-
-/**
- * Sends a lost-account ('lost') request that looks the account up by e-mail address.
- *
- * Sends MAIL = @p value with LobbyMan::sendRequest() (mState 6, reply thunk LobbyMan::LobbyFunctor_onlostaccountrequestsent_invoke, 20 s) and posts a type-209 event.
- * The account screen sends the typed e-mail address.
- *
- * @param value  the e-mail address
- */
-void LobbyMan::requestLostAccount(const char* value)
+void LobbyMan::requestLostAccount(const char* mail)
 {
-    char buf[0x200];
-    buf[0] = 0;
-    cDirtysock_tag_TagFieldSetString(buf, 0x200, "MAIL", value);
-    int type = 209;
-    // PORT: function pointer passed through LobbyMan::sendRequest's int parameter.
-    sendRequest(requesting_lost_account, 'lost', buf, (int)LobbyFunctor_onlostaccountrequestsent_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv,
-                20.0f);
-    online_Event* event = new ("NetEvent", 0x20000000, 0) online_Event(type);
-    online_Event* mp = event;
-    EventList_insert(mEventList.mpHead, mp);
+    char tags[0x200];
+    tags[0] = 0;
+    cDirtysock_tag_TagFieldSetString(tags, 0x200, "MAIL", mail);
+    sendRequest(requesting_lost_account, 'lost', tags, LobbyFunctor_onlostaccountrequestsent_invoke, 20.0f);
+    postEvent(kNetEvent_RequestingLostAccount);
 }
 #endif
 
 //100%
 INCLUDE_ASM("online/lobbyman", onlostaccountrequestsent__8LobbyManP12LobbyApiMsgT);
 #ifdef SKIP_ASM
-static inline void post_C2D8(LobbyMan* self, online_Event* msg)
-{
-    online_Event* mp = msg;
-    EventList_insert(self->mEventList.mpHead, mp);
-}
-
-/**
- * Handles the lost-account reply: sets mState to 1 and posts a type-207 event on success, else an error event (vtable
- * online_ErrorEvent_vtbl, type 258) with the reply code.
- *
- * Called through the functor thunk LobbyMan::LobbyFunctor_onlostaccountrequestsent_invoke, the reply callback of LobbyMan::requestLostAccount().
- *
- * @param msg  the LobbyApi reply (error code mStatus, 0 on success)
- */
 void LobbyMan::onlostaccountrequestsent(LobbyApiMsgT* msg)
 {
-    mState = 1;
+    mState = idle;
     if (msg->mStatus == 0) {
-        online_Event* event = new ("NetEvent", 0x20000000, 0) online_Event(207);
-        post_C2D8(this, event);
+        mEventList.push_back(new ("NetEvent", 0x20000000, 0) online_Event(kNetEvent_LostAccountRequestSent));
     } else {
-        online_ErrorEvent* event = new ("NetEvent", 0x20000000, 0) online_ErrorEvent(msg->mStatus);
-        post_C2D8(this, event);
+        mEventList.push_back(new ("NetEvent", 0x20000000, 0) online_ErrorEvent(msg->mStatus));
     }
 }
 #endif
@@ -1722,57 +1131,26 @@ void LobbyMan::onlostaccountrequestsent(LobbyApiMsgT* msg)
 //100%
 INCLUDE_ASM("online/lobbyman", requestLostPassword__8LobbyManPCc);
 #ifdef SKIP_ASM
-extern "C" void LobbyFunctor_onlostpasswordrequestsent_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv(void* self, void* a1, int a2);
-
-/**
- * Sends a lost-password ('lost') request for an account name.
- *
- * Sends NAME = @p value with LobbyMan::sendRequest() (mState 7, reply thunk LobbyMan::LobbyFunctor_onlostpasswordrequestsent_invoke, 20 s) and posts a type-208 event.
- * The account screen sends mUserName.
- *
- * @param value  the account name
- */
-void LobbyMan::requestLostPassword(const char* value)
+void LobbyMan::requestLostPassword(const char* name)
 {
-    char buf[0x200];
-    buf[0] = 0;
-    cDirtysock_tag_TagFieldSetString(buf, 0x200, "NAME", value);
-    int type = 208;
-    // PORT: function pointer passed through LobbyMan::sendRequest's int parameter.
-    sendRequest(requesting_lost_password, 'lost', buf, (int)LobbyFunctor_onlostpasswordrequestsent_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv,
-                20.0f);
-    online_Event* event = new ("NetEvent", 0x20000000, 0) online_Event(type);
-    online_Event* mp = event;
-    EventList_insert(mEventList.mpHead, mp);
+    char tags[0x200];
+    tags[0] = 0;
+    cDirtysock_tag_TagFieldSetString(tags, 0x200, "NAME", name);
+    sendRequest(requesting_lost_password, 'lost', tags, LobbyFunctor_onlostpasswordrequestsent_invoke, 20.0f);
+    postEvent(kNetEvent_RequestingLostPassword);
 }
 #endif
 
 //100%
 INCLUDE_ASM("online/lobbyman", onlostpasswordrequestsent__8LobbyManP12LobbyApiMsgT);
 #ifdef SKIP_ASM
-static inline void post_C4F0(LobbyMan* self, online_Event* msg)
-{
-    online_Event* mp = msg;
-    EventList_insert(self->mEventList.mpHead, mp);
-}
-
-/**
- * Handles the lost-password reply: sets mState to 1 and posts a type-210 event on success, else an error event (vtable
- * online_ErrorEvent_vtbl, type 258) with the reply code.
- *
- * Called through the functor thunk LobbyMan::LobbyFunctor_onlostpasswordrequestsent_invoke, the reply callback of LobbyMan::requestLostPassword().
- *
- * @param msg  the LobbyApi reply (error code mStatus, 0 on success)
- */
 void LobbyMan::onlostpasswordrequestsent(LobbyApiMsgT* msg)
 {
-    mState = 1;
+    mState = idle;
     if (msg->mStatus == 0) {
-        online_Event* event = new ("NetEvent", 0x20000000, 0) online_Event(210);
-        post_C4F0(this, event);
+        mEventList.push_back(new ("NetEvent", 0x20000000, 0) online_Event(kNetEvent_LostPasswordRequestSent));
     } else {
-        online_ErrorEvent* event = new ("NetEvent", 0x20000000, 0) online_ErrorEvent(msg->mStatus);
-        post_C4F0(this, event);
+        mEventList.push_back(new ("NetEvent", 0x20000000, 0) online_ErrorEvent(msg->mStatus));
     }
 }
 #endif
@@ -1780,111 +1158,54 @@ void LobbyMan::onlostpasswordrequestsent(LobbyApiMsgT* msg)
 //100%
 INCLUDE_ASM("online/lobbyman", authenticate__8LobbyMan);
 #ifdef SKIP_ASM
-// PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
-// result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern char str_NetEvent[];
-extern char str_TOS[];
-extern "C" void LobbyFunctor_onauthentication_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv();
+extern char str_TOS[];               // str_TOS: the literal doesn't match
 
-// The list copy and poster onauthentication__8LobbyManP12LobbyApiMsgT's block below uses (that block stays as it is).
-struct sMsgListNodeC610 {
-    sMsgListNodeC610* next;
-    sMsgListNodeC610* prev;
-    void* data;
-};
-
-struct sMsgListIterC610 {
-    sMsgListNodeC610* node;
-    sMsgListIterC610(sMsgListNodeC610* x) : node(x) {}
-    sMsgListIterC610(const sMsgListIterC610& x) : node(x.node) {}
-};
-
-static inline sMsgListIterC610 sMsgListC610_insert(sMsgListIterC610 pos, void* const& x)
-{
-    sMsgListNodeC610* tmp = (sMsgListNodeC610*)operator new(0xC, "StlBlock", 0x20000000, 0);
-    void** data = &tmp->data;
-    if (data != 0)
-        *data = x;
-    tmp->next = pos.node;
-    tmp->prev = pos.node->prev;
-    pos.node->prev->next = tmp;
-    pos.node->prev = tmp;
-    return tmp;
-}
-
-static inline void post_C610(char* lst, void* msg)
-{
-    void* mp = msg;
-    sMsgListC610_insert(*(sMsgListNodeC610**)(lst + 4), mp);
-}
-
-/**
- * Sends the lobby login ('auth') request with the account name, password and hardware flags.
- *
- * Builds a 0x200-byte tag record: NAME = mUserName, PASS = mPassword, TOS = 1, MID = NetConnMAC()'s hex string (from
- * the 'macx' query), PID = "SSX-PS2-2004", then HWFLAG and HWMASK. When cCommSystem_mCommSystem->mInterfaceType is not
- * 1, HWFLAG gets its bit 0x4, 0x10000 for bit 0x10 and 0x20 for bit 0x8, and HWMASK starts at 0x10024; HWMASK always
- * adds 0x800 and 0x100. HWFLAG adds 0x800 when bit 0 of the word at +0x88 is set in any of 8 0x8C-byte records of the
- * USB keyboard object Keyboard (read with no null check, unlike the other Keyboard users), and 0x100 when the
- * voice-chat manager VoipMan's status (cVoipMan::getVoiceStatus) has bit 0x10. LobbyMan::sendRequest() then sends it (mState 8, 20 s
- * timeout, reply through LobbyMan::LobbyFunctor_onauthentication_invoke to onauthentication__8LobbyManP12LobbyApiMsgT()), and an Event of type 211 (vtable
- * online_Event_vtbl) is pushed onto mEventList.
- */
+// HWFLAG tells the server what hardware there is, HWMASK which of its bits were looked at.
 void LobbyMan::authenticate()
 {
-    char buf[0x200];
-    int flags = 0;
-    int caps = 0;
-    buf[0] = 0;
-    cDirtysock_tag_TagFieldSetString(buf, 0x200, "NAME", mUserName.Str);
-    cDirtysock_tag_TagFieldSetString(buf, 0x200, "PASS", mPassword.Str);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x200, str_TOS, 1);
-    cDirtysock_tag_TagFieldSetString(buf, 0x200, "MID", (const char*)NetConnMAC());
-    cDirtysock_tag_TagFieldSetString(buf, 0x200, "PID", "SSX-PS2-2004");
+    char tags[0x200];
+    int hardware = 0;
+    int checked = 0;
+    tags[0] = 0;
+    cDirtysock_tag_TagFieldSetString(tags, 0x200, "NAME", mUserName.Str);
+    cDirtysock_tag_TagFieldSetString(tags, 0x200, "PASS", mPassword.Str);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x200, str_TOS, 1);
+    cDirtysock_tag_TagFieldSetString(tags, 0x200, "MID", NetConnMAC());
+    cDirtysock_tag_TagFieldSetString(tags, 0x200, "PID", "SSX-PS2-2004");
     int interfaceType = cCommSystem_mCommSystem->mInterfaceType;
     if (interfaceType != 1) {
-        flags = interfaceType & 4;
-        caps = 0x10024;
-        if (interfaceType & 0x10)
-            flags |= 0x10000;
-        if (interfaceType & 8)
-            flags |= 0x20;
+        hardware = interfaceType & 4;
+        checked = 0x10024;
+        if (interfaceType & 0x10) {
+            hardware |= 0x10000;
+        }
+        if (interfaceType & 8) {
+            hardware |= 0x20;
+        }
     }
-    caps |= 0x800;
+    checked |= 0x800;
     int i = 0;
-    cVoipMan* conn = (cVoipMan*)VoipMan;
-
+    cVoipMan* voipMan = VoipMan;
     for (; i < 8; i++) {
         if (Keyboard->mSlots[i].mFlags & 1) {
-            flags |= 0x800;
+            hardware |= 0x800;
             break;
         }
     }
-    caps |= 0x100;
-    if ((int)conn->getVoiceStatus() & 0x10)
-        flags |= 0x100;
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x200, "HWFLAG", flags);
-    int type = 211;
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x200, "HWMASK", caps);
-    // PORT: function pointer passed through LobbyMan::sendRequest's int parameter.
-    sendRequest(authenticating, 'auth', buf, (int)LobbyFunctor_onauthentication_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv, 20.0f);
-    online_Event* event = new ("NetEvent", 0x20000000, 0) online_Event(type);
-    tLobbyEventList* list = &mEventList;
-    online_Event* mp = event;
-    EventList_insert(list->mpHead, mp);
+    checked |= 0x100;
+    if ((int)voipMan->getVoiceStatus() & 0x10) {
+        hardware |= 0x100;
+    }
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x200, "HWFLAG", hardware);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x200, "HWMASK", checked);
+    sendRequest(authenticating, 'auth', tags, LobbyFunctor_onauthentication_invoke, 20.0f);
+    postEvent(kNetEvent_Authenticating);
 }
 #endif
 
 //100%
 INCLUDE_ASM("online/lobbyman", cancelAuthentication__8LobbyMan);
 #ifdef SKIP_ASM
-/**
- * Cancels a pending login: when mState is authenticating, passes mRequestId to LobbyApi_cancelCallbacks() on
- * mpLobbyApi.
- *
- * mState itself is left unchanged.
- */
 void LobbyMan::cancelAuthentication()
 {
     if (mState == authenticating) {
@@ -1896,165 +1217,62 @@ void LobbyMan::cancelAuthentication()
 //100%
 INCLUDE_ASM("online/lobbyman", onauthentication__8LobbyManP12LobbyApiMsgT);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-// FAKEMATCH: identical if/else arms around the b3 GetString block change GCSE's table size and so the spill order
-// (permuter); plain form 99.98%. Byte-identical and behaves like the plain form; landed marked under the 2026-11-14
-// ruling (portable, behaviour-preserving steering only); replace it when an honest spelling matches.
-
-extern "C" const char* cDirtysock_tag_TagFieldFind(const char* record, const char* name);
-extern "C" int cDirtysock_tag_TagFieldGetString4(const char* tag, char* buf, int size, const char* defval) __asm__("cDirtysock_tag_TagFieldGetString");
-extern "C" void* cBXString_cBXString2(void* self, const char* s);
-extern "C" void* cBXString_operatorE1(void* self, const char* str);
-extern "C" void* cBXString_operatorE(void* self, void* other);
-extern "C" unsigned int strlen(const char*);
-extern "C" void LobbyUtil_hashMemoryRanges(const char* s, int len, void* out, int n);
-extern char str_empty_i[];
-extern char str_PERSONAS[];
-extern char str_MAIL[];
-extern char str_SPAM[];
-extern char D_004A30F0[];
-extern char str_DATE[];
-extern char str_INTRO[];
-extern void* online_AcctLockedEvent_vtbl_C8A8[] __asm__("online_AcctLockedEvent_vtbl");
-extern void* online_ErrorEvent_vtbl[];
-static inline void post_C8A8(char* self, void* msg)
+void LobbyMan::onauthentication(LobbyApiMsgT* msg)
 {
-    void* mp = msg;
-    sMsgListC610_insert(*(sMsgListNodeC610**)(self + 0xF0), mp);
-}
-struct sBXStrC8A8 { char* p; };
-
-
-
-
-/**
- * Handles the lobby server's reply to the login ('auth') request.
- *
- * Sets mState to 1. On success (mStatus of @p msg is 0) it splits the comma list in "PERSONAS" into mPersonas
- * (at most 4, counted in mNumPersonas), stores "MAIL" in mAccount.mMail and the two 'Y'/'N' letters of "SPAM" in
- * mAccount.mSpam, copies mUserName to mAccount.mName and mPassword to mAccount.mPassword and mAccount.mConfirmPassword,
- * decodes "CPAT" into mCPAT with LobbyUtil_hashMemoryRanges() (setting mHaveCPAT, or clearing it when the field is missing), sets
- * mAuthenticated and pushes an Event of type 212 onto mEventList. Status 'lock' pushes a type-258 event with vtable
- * online_AcctLockedEvent_vtbl holding the code and the "DATE" and "INTRO" strings; any other status pushes a type-258
- * error event (vtable online_ErrorEvent_vtbl) carrying the status. Called only from the LobbyApi callback thunk
- * LobbyMan::LobbyFunctor_onauthentication_invoke.
- *
- * @param msg  the LobbyApi reply: mStatus (0 = success), the tag record mpTagText
- */
-extern "C" void onauthentication__8LobbyManP12LobbyApiMsgT(LobbyMan* self, LobbyApiMsgT* msg)
-{
-  *((int *) self) = 1;
-  int status = msg->mStatus;
-  if (status == 0)
-  {
-    char name[0x100];
-    char mail[0x100];
-    char spam[0x10];
-    cDirtysock_tag_TagFieldGetString4(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_PERSONAS), name, 0x100,
-                                      str_empty_i);
-    char *cursor = name;
-    (self)->mNumPersonas = 0;
-    while (((*cursor) != 0) && ((self)->mNumPersonas < 4))
-    {
-      char *start = cursor;
-      while (((*cursor) != 0) && ((*cursor) != ','))
-      {
-        cursor++;
-      }
-
-      if ((*cursor) != 0)
-      {
-        *cursor = 0;
-        cursor++;
-      }
-      cBXString_operatorE1(&((sBXStrC8A8*)&(self)->mPersonas[0])[(self)->mNumPersonas++], start);
+    mState = idle;
+    int status = msg->mStatus;
+    if (status == 0) {
+        char personas[0x100];
+        char mail[0x100];
+        char spam[0x10];
+        cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, "PERSONAS"), personas, 0x100, "");
+        char* cursor = personas;
+        mNumPersonas = 0;
+        while (*cursor != 0 && mNumPersonas < 4) {
+            char* start = cursor;
+            while (*cursor != 0 && *cursor != ',') {
+                cursor++;
+            }
+            if (*cursor != 0) {
+                *cursor = 0;
+                cursor++;
+            }
+            mPersonas[mNumPersonas++] = start;
+        }
+        cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, "MAIL"), mail, 0x100, "");
+        mAccount.mMail = mail;
+        cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, "SPAM"), spam, 3, "");
+        mAccount.mSpam[0] = spam[0] == 'Y';
+        mAccount.mSpam[1] = spam[1] == 'Y';
+        mAccount.mName = mUserName;
+        mAccount.mPassword = mPassword;
+        mAccount.mConfirmPassword = mPassword;
+        const char* cpatField = cDirtysock_tag_TagFieldFind(msg->mpTagText, "CPAT");
+        if (cpatField != 0) {
+            char cpat[0x100];
+            cDirtysock_tag_TagFieldGetString(cpatField, cpat, 0x100, "");
+            LobbyUtil_hashMemoryRanges(cpat, strlen(cpat), mCPAT, 33);
+            mHaveCPAT = 1;
+        } else {
+            mHaveCPAT = 0;
+        }
+        mAuthenticated = 1;
+        mEventList.push_back(new ("NetEvent", 0x20000000, 0) online_Event(kNetEvent_Authentication));
+    } else if (status == kLobbyErr_lock) {
+        char date[0x100];
+        char intro[0x100];
+        cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, "DATE"), date, 0x100, "");
+        cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, "INTRO"), intro, 0x100, "");
+        mEventList.push_back(new ("NetEvent", 0x20000000, 0) online_AcctLockedEvent(date, intro));
+    } else {
+        mEventList.push_back(new ("NetEvent", 0x20000000, 0) online_ErrorEvent(msg->mStatus));
     }
-
-    cDirtysock_tag_TagFieldGetString4(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_MAIL), mail, 0x100, str_empty_i);
-    cBXString_operatorE1(&self->mAccount.mMail, mail);
-    cDirtysock_tag_TagFieldGetString4(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_SPAM), spam, 3, str_empty_i);
-    self->mAccount.mSpam[0] = spam[0] == 'Y';
-    self->mAccount.mSpam[1] = spam[1] == 'Y';
-    cBXString_operatorE(&self->mAccount, &self->mUserName);
-    cBXString_operatorE(&self->mAccount.mPassword, &self->mPassword);
-    cBXString_operatorE(&self->mAccount.mConfirmPassword, &self->mPassword);
-    const char *cpatField = cDirtysock_tag_TagFieldFind(msg->mpTagText, D_004A30F0);
-    if (cpatField != 0)
-    {
-      char cpatText[0x100];
-      if (cursor)
-      {
-        cDirtysock_tag_TagFieldGetString4(cpatField, cpatText, 0x100, str_empty_i);
-        LobbyUtil_hashMemoryRanges(cpatText, strlen(cpatText), self->mCPAT, 33);
-        self->mHaveCPAT = 1;
-      }
-      else
-      {
-        cDirtysock_tag_TagFieldGetString4(cpatField, cpatText, 0x100, str_empty_i);
-        LobbyUtil_hashMemoryRanges(cpatText, strlen(cpatText), self->mCPAT, 33);
-        self->mHaveCPAT = 1;
-      }
-    }
-    else
-    {
-      self->mHaveCPAT = 0;
-    }
-    self->mAuthenticated = 1;
-#if RETAIL_VTABLES
-    int *event = (int *) operator new(8, str_NetEvent, 0x20000000, 0);
-    *((void ***) (((char *) event) + 0x4)) = online_Event_vtbl;
-    event[0] = 212;
-#else
-    online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(kNetEvent_Authentication);
-#endif /* RETAIL_VTABLES */
-    post_C610((char*)&self->mEventList, event);
-  }
-  else
-    if (status == 0x6C6F636B)
-  {
-    char lockDate[0x100];
-    char intro[0x100];
-    cDirtysock_tag_TagFieldGetString4(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_DATE), lockDate, 0x100,
-                                      str_empty_i);
-    cDirtysock_tag_TagFieldGetString4(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_INTRO), intro, 0x100,
-                                      str_empty_i);
-#if RETAIL_VTABLES
-    int *event = (int *) operator new(20, str_NetEvent, 0x20000000, 0);
-    event[0] = 258;
-    *((void ***) (((char *) event) + 0x4)) = online_AcctLockedEvent_vtbl_C8A8;
-    event[2] = 0x6C6F636B;
-    cBXString_cBXString2(event + 3, lockDate);
-    cBXString_cBXString2(event + 4, intro);
-#else
-    online_AcctLockedEvent* event = new (str_NetEvent, 0x20000000, 0) online_AcctLockedEvent(lockDate, intro);
-#endif /* RETAIL_VTABLES */
-    post_C8A8(((char*)self), event);
-  }
-  else
-  {
-#if RETAIL_VTABLES
-    int *event = (int *) operator new(0xC, str_NetEvent, 0x20000000, 0);
-    event[2] = msg->mStatus;
-    event[0] = 258;
-    *((void ***) (((char *) event) + 0x4)) = online_ErrorEvent_vtbl;
-#else
-    online_ErrorEvent* event = new (str_NetEvent, 0x20000000, 0) online_ErrorEvent(msg->mStatus);
-#endif /* RETAIL_VTABLES */
-    post_C8A8(((char*)self), event);
-  }
 }
 #endif
-
-extern "C" void* selectPersona__8LobbyManPCc(LobbyMan* self, const char* name);
 
 //100%
 INCLUDE_ASM("online/lobbyman", selectPersonaAt__8LobbyMani);
 #ifdef SKIP_ASM
-/**
- * Selects one of the account's personas by index: passes mPersonas[@p personaIndex] to LobbyMan::selectPersona().
- *
- * @param personaIndex  index into mPersonas (0..3); not range-checked
- */
 void LobbyMan::selectPersonaAt(int personaIndex)
 {
     selectPersona((mPersonas + personaIndex)->Str);
@@ -2064,136 +1282,69 @@ void LobbyMan::selectPersonaAt(int personaIndex)
 //100%
 INCLUDE_ASM("online/lobbyman", selectPersona__8LobbyManPCc);
 #ifdef SKIP_ASM
-// PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
-// result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern "C" void LobbyFunctor_onpersonaselected_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv(void* self, void* a1, int a2);
-
-/**
- * Sends the persona selection ('pers') request and remembers the chosen persona.
- *
- * Assigns @p name to mPersona, then builds PERS = @p name, MID = NetConnMAC()'s hex string, PID = "SSX-PS2-2004"
- * and, when mHaveCPAT is set, CDEV = mCPAT. LobbyMan::sendRequest() sends it (mState 9, 20 s timeout, reply through
- * LobbyMan::LobbyFunctor_onpersonaselected_invoke to LobbyMan::onpersonaselected()) and an Event of type 217 is pushed onto mEventList. Unlike most
- * requests it does not check mState first.
- *
- * @param name  the persona name
- */
 void LobbyMan::selectPersona(const char* name)
 {
-    cBXString_operatorE1(&mPersona, name);
-    char buf[0x200];
-    buf[0] = 0;
-    cDirtysock_tag_TagFieldSetString(buf, 0x200, "PERS", name);
-    const char* key = "MID";
-    cDirtysock_tag_TagFieldSetString(buf, 0x200, key, (const char*)NetConnMAC());
-    cDirtysock_tag_TagFieldSetString(buf, 0x200, "PID", "SSX-PS2-2004");
-    if (mHaveCPAT != 0)
-        cDirtysock_tag_TagFieldSetString(buf, 0x200, "CDEV", mCPAT);
-    // PORT: function pointer passed through LobbyMan::sendRequest's int parameter.
-    sendRequest(selecting_persona, 'pers', buf, (int)LobbyFunctor_onpersonaselected_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv, 20.0f);
-    int type = 217;
-    online_Event* event = new ("NetEvent", 0x20000000, 0) online_Event(type);
-    online_Event* mp = event;
-    EventList_insert(mEventList.mpHead, mp);
+    mPersona = name;
+    char tags[0x200];
+    tags[0] = 0;
+    cDirtysock_tag_TagFieldSetString(tags, 0x200, "PERS", name);
+    const char* machineTag = "MID";
+    cDirtysock_tag_TagFieldSetString(tags, 0x200, machineTag, NetConnMAC());
+    cDirtysock_tag_TagFieldSetString(tags, 0x200, "PID", "SSX-PS2-2004");
+    if (mHaveCPAT != 0) {
+        cDirtysock_tag_TagFieldSetString(tags, 0x200, "CDEV", mCPAT);
+    }
+    sendRequest(selecting_persona, 'pers', tags, LobbyFunctor_onpersonaselected_invoke, 20.0f);
+    postEvent(kNetEvent_SelectingPersona);
 }
 #endif
 
 //100%
 INCLUDE_ASM("online/lobbyman", onpersonaselected__8LobbyManP12LobbyApiMsgT);
 #ifdef SKIP_ASM
-extern "C" void requestStats__8LobbyMan(LobbyMan* self);
-
-static inline void post_CEB0(LobbyMan* self, online_Event* msg)
-{
-    online_Event* mp = msg;
-    EventList_insert(self->mEventList.mpHead, mp);
-}
-
-/**
- * Handles the lobby server's reply to the persona selection ('pers') request.
- *
- * Sets mState to 1. On success it requests the persona's online stats with LobbyMan::requestStats() and pushes an Event of type
- * 218 onto mEventList; otherwise it pushes a type-258 error event (vtable online_ErrorEvent_vtbl) carrying the status.
- * Called only from the LobbyApi callback thunk LobbyMan::LobbyFunctor_onpersonaselected_invoke.
- *
- * @param msg  the LobbyApi reply: mStatus (0 = success), the tag record mpTagText
- */
 void LobbyMan::onpersonaselected(LobbyApiMsgT* msg)
 {
-    mState = 1;
+    mState = idle;
     if (msg->mStatus == 0) {
-        this->requestStats();
-        online_Event* event = new ("NetEvent", 0x20000000, 0) online_Event(218);
-        post_CEB0(this, event);
+        requestStats();
+        mEventList.push_back(new ("NetEvent", 0x20000000, 0) online_Event(kNetEvent_PersonaSelected));
     } else {
-        online_ErrorEvent* event = new ("NetEvent", 0x20000000, 0) online_ErrorEvent(msg->mStatus);
-        post_CEB0(this, event);
+        mEventList.push_back(new ("NetEvent", 0x20000000, 0) online_ErrorEvent(msg->mStatus));
     }
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("online/lobbyman", requestStats__8LobbyMan);
 #ifdef SKIP_ASM
-/**
- * Requests the current persona's online stats: sends 'onln' with PERS = mPersona.
- *
- * LobbyMan::sendRequest() sends it with mState 27 and a 20 s timeout; the reply goes through LobbyFunctor_handleStatsReply_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv to LobbyMan::handleStatsReply().
- */
 void LobbyMan::requestStats()
 {
-    char buf[0x200];
-    buf[0] = 0;
-    cDirtysock_tag_TagFieldSetString(buf, 0x200, "PERS", mPersona.Str);
-    // PORT: function pointer passed through LobbyMan::sendRequest's int parameter.
-    sendRequest(27, 'onln', buf, (int)LobbyFunctor_handleStatsReply_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv, 20.0f);
+    char tags[0x200];
+    tags[0] = 0;
+    cDirtysock_tag_TagFieldSetString(tags, 0x200, "PERS", mPersona.Str);
+    sendRequest(requesting_stats, 'onln', tags, LobbyFunctor_handleStatsReply_invoke, 20.0f);
 }
 #endif
 
 //100%
 INCLUDE_ASM("online/lobbyman", handleStatsReply__8LobbyManP12LobbyApiMsgT);
 #ifdef SKIP_ASM
-// PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
-// result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern "C" void requestNews__8LobbyMani(LobbyMan* self, int value);
-
-static inline void post_D048(LobbyMan* self, online_Event* msg)
-{
-    online_Event* mp = msg;
-    EventList_insert(self->mEventList.mpHead, mp);
-}
-
-/**
- * Handles the reply to the persona's 'onln' stats request and fills mStats.
- *
- * Sets mState to 1. On success it decodes the "STAT" field with the "l*" template (cDirtysock_tag_TagFieldGetStructure)
- * and stores mStats.mWins = item 2, mStats.mGamesPlayed = items 2 + 3 + 4, mStats.mDisconnects = item 6, mStats.mRank =
- * the "R" number (default 0) and mStats.mPing = -1, then requests news item 0 with LobbyMan::requestNews() (no event is
- * posted). Otherwise it pushes an online::ErrorEvent carrying the status. Called only from the LobbyApi callback thunk
- * LobbyFunctor_handleStatsReply_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv.
- *
- * @param msg  the LobbyApi reply: mStatus (0 = success), the tag record mpTagText
- */
 void LobbyMan::handleStatsReply(LobbyApiMsgT* msg)
 {
-    *(int*)this = 1;
+    mState = idle;
     if (msg->mStatus == 0) {
-        char buf[0x100];
-        int st[16];
-        cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, "STAT"), buf, 0x100, "");
-        cDirtysock_tag_TagFieldGetStructure(buf, st, 0x40, "l*");
-        mStats.mWins = st[2];
-        mStats.mGamesPlayed = st[2] + st[3] + st[4];
-        mStats.mDisconnects = st[6];
-        mStats.mRank =
-            cDirtysock_tag_TagFieldGetNumber(cDirtysock_tag_TagFieldFind(msg->mpTagText, "R"), 0);
+        char text[0x100];
+        int stats[16];                  // [2] won, [3] and [4] the other games, [6] disconnects
+        getTagText(msg, "STAT", text, 0x100);
+        cDirtysock_tag_TagFieldGetStructure(text, stats, sizeof(stats), "l*");
+        mStats.mWins = stats[2];
+        mStats.mGamesPlayed = stats[2] + stats[3] + stats[4];
+        mStats.mDisconnects = stats[6];
+        mStats.mRank = getTagNumber(msg, "R", 0);
         mStats.mPing = -1;
         requestNews(0);
     } else {
-        online_ErrorEvent* event = new ("NetEvent", 0x20000000, 0) online_ErrorEvent(msg->mStatus);
-        post_D048(this, event);
+        mEventList.push_back(new ("NetEvent", 0x20000000, 0) online_ErrorEvent(msg->mStatus));
     }
 }
 #endif
@@ -2201,33 +1352,17 @@ void LobbyMan::handleStatsReply(LobbyApiMsgT* msg)
 //100%
 INCLUDE_ASM("online/lobbyman", createPersona__8LobbyManPCc);
 #ifdef SKIP_ASM
-extern "C" void LobbyFunctor_onpersonacreated_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv(void* self, void* a1, int a2);
-
-
-/**
- * Sends the create-persona ('cper') request and adds the name to the persona list ahead of the reply.
- *
- * Does nothing when mState is 0. Sends PERS = @p name with LobbyMan::sendRequest() (mState 10, 20 s timeout, reply through
- * LobbyMan::LobbyFunctor_onpersonacreated_invoke to LobbyMan::onpersonacreated()), assigns @p name to mPersonas[mNumPersonas] (the count only grows when
- * the reply succeeds) and pushes an Event of type 213 onto mEventList. Likely bug: there is no check that mNumPersonas
- * is below 4 (the preview asserted "numpersonas < max_personas"), so a fifth persona would overwrite mPersona.
- *
- * @param name  the new persona's name
- */
+// Retail bug: with four personas the new name is written past the array, over mPersona.
 void LobbyMan::createPersona(const char* name)
 {
-    if (*(int*)this != 0) {
-        char buf[0x200];
-        buf[0] = 0;
-        cDirtysock_tag_TagFieldSetString(buf, 0x200, "PERS", name);
-        int type = 213;
-        // PORT: function pointer passed through LobbyMan::sendRequest's int parameter.
-        sendRequest(creating_persona, 'cper', buf, (int)LobbyFunctor_onpersonacreated_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv, 20.0f);
+    if (mState != disconnected) {
+        char tags[0x200];
+        tags[0] = 0;
+        cDirtysock_tag_TagFieldSetString(tags, 0x200, "PERS", name);
+        sendRequest(creating_persona, 'cper', tags, LobbyFunctor_onpersonacreated_invoke, 20.0f);
         LobbyMan* lobbyMan = this;
-        cBXString_operatorE1(&lobbyMan->mPersonas[lobbyMan->mNumPersonas], name);
-        online_Event* event = new ("NetEvent", 0x20000000, 0) online_Event(type);
-        online_Event* mp = event;
-        EventList_insert(mEventList.mpHead, mp);
+        lobbyMan->mPersonas[lobbyMan->mNumPersonas] = name;
+        postEvent(kNetEvent_CreatingPersona);
     }
 }
 #endif
@@ -2235,39 +1370,17 @@ void LobbyMan::createPersona(const char* name)
 //100%
 INCLUDE_ASM("online/lobbyman", onpersonacreated__8LobbyManP12LobbyApiMsgT);
 #ifdef SKIP_ASM
-// PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
-// result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-
-
-static inline void post_D2D8(LobbyMan* self, online_Event* msg)
-{
-    online_Event* mp = msg;
-    EventList_insert(self->mEventList.mpHead, mp);
-}
-
-/**
- * Handles the lobby server's reply to the create-persona ('cper') request.
- *
- * Sets mState to 1. On success it increments mNumPersonas (keeping the name LobbyMan::createPersona() stored) and pushes an Event
- * of type 214 onto mEventList. On failure it first passes a 'dupl' (name taken) reply to LobbyMan::readNameOptions(), which reads
- * the server's suggested names, then pushes a type-258 error event (vtable online_ErrorEvent_vtbl) carrying the status.
- * Called only from the LobbyApi callback thunk LobbyMan::LobbyFunctor_onpersonacreated_invoke.
- *
- * @param msg  the LobbyApi reply: mStatus (0 = success), the tag record mpTagText
- */
 void LobbyMan::onpersonacreated(LobbyApiMsgT* msg)
 {
-    mState = 1;
+    mState = idle;
     if (msg->mStatus == 0) {
-        (mNumPersonas)++;
-        online_Event* event = new ("NetEvent", 0x20000000, 0) online_Event(214);
-        post_D2D8(this, event);
+        mNumPersonas++;
+        mEventList.push_back(new ("NetEvent", 0x20000000, 0) online_Event(kNetEvent_PersonaCreated));
     } else {
-        if (msg->mStatus == kLobbyErr_dupl)
-            this->readNameOptions(msg);
-        online_ErrorEvent* event = new ("NetEvent", 0x20000000, 0) online_ErrorEvent(msg->mStatus);
-        post_D2D8(this, event);
+        if (msg->mStatus == kLobbyErr_dupl) {
+            readNameOptions(msg);
+        }
+        mEventList.push_back(new ("NetEvent", 0x20000000, 0) online_ErrorEvent(msg->mStatus));
     }
 }
 #endif
@@ -2275,30 +1388,15 @@ void LobbyMan::onpersonacreated(LobbyApiMsgT* msg)
 //100%
 INCLUDE_ASM("online/lobbyman", deletePersona__8LobbyMani);
 #ifdef SKIP_ASM
-extern "C" void LobbyFunctor_onpersonadeleted_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv(void* self, void* a1, int a2);
-
-/**
- * Sends the delete-persona ('dper') request for one of the account's personas.
- *
- * Does nothing when mState is 0. Sends PERS = mPersonas[@p idx] with LobbyMan::sendRequest() (mState 11, 20 s timeout, reply
- * through LobbyMan::LobbyFunctor_onpersonadeleted_invoke to LobbyMan::onpersonadeleted()), stores @p idx in mDeletePersonaIdx and pushes an Event of type
- * 215 onto mEventList.
- *
- * @param idx  index into mPersonas; not range-checked
- */
 void LobbyMan::deletePersona(int idx)
 {
-    if (*(int*)this != 0) {
-        char buf[0x200];
-        buf[0] = 0;
-        cDirtysock_tag_TagFieldSetString(buf, 0x200, "PERS", (mPersonas + idx)->Str);
-        int type = 215;
-        // PORT: function pointer passed through LobbyMan::sendRequest's int parameter.
-        sendRequest(deleting_persona, 'dper', buf, (int)LobbyFunctor_onpersonadeleted_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv, 20.0f);
+    if (mState != disconnected) {
+        char tags[0x200];
+        tags[0] = 0;
+        cDirtysock_tag_TagFieldSetString(tags, 0x200, "PERS", (mPersonas + idx)->Str);
+        sendRequest(deleting_persona, 'dper', tags, LobbyFunctor_onpersonadeleted_invoke, 20.0f);
         mDeletePersonaIdx = idx;
-        online_Event* event = new ("NetEvent", 0x20000000, 0) online_Event(type);
-        online_Event* mp = event;
-        EventList_insert(mEventList.mpHead, mp);
+        postEvent(kNetEvent_DeletingPersona);
     }
 }
 #endif
@@ -2306,41 +1404,18 @@ void LobbyMan::deletePersona(int idx)
 //100%
 INCLUDE_ASM("online/lobbyman", onpersonadeleted__8LobbyManP12LobbyApiMsgT);
 #ifdef SKIP_ASM
-// PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
-// result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-
-static inline void post_D538(tLobbyEventList* list, online_Event* msg)
-{
-    online_Event* mp = msg;
-    EventList_insert(list->mpHead, mp);
-}
-
-
-/**
- * Handles the lobby server's reply to the delete-persona ('dper') request.
- *
- * Sets mState to 1. On success it decrements mNumPersonas, shifts the mPersonas entries after mDeletePersonaIdx down by
- * one (the old last slot keeps a copy of its name) and pushes an Event of type 216 onto mEventList; otherwise it pushes
- * a type-258 error event (vtable online_ErrorEvent_vtbl) carrying the status. Called only from the LobbyApi callback
- * thunk LobbyMan::LobbyFunctor_onpersonadeleted_invoke.
- *
- * @param msg  the LobbyApi reply: mStatus (0 = success), the tag record mpTagText
- */
 void LobbyMan::onpersonadeleted(LobbyApiMsgT* msg)
 {
-    mState = 1;
+    mState = idle;
     if (msg->mStatus == 0) {
         LobbyMan* lobbyMan = this;
-        tLobbyEventList* list = &mEventList;
         lobbyMan->mNumPersonas--;
-        for (int i = lobbyMan->mDeletePersonaIdx; i < lobbyMan->mNumPersonas; i++)
-            cBXString_operatorE(&lobbyMan->mPersonas[i], &lobbyMan->mPersonas[i + 1]);
-        online_Event* event = new ("NetEvent", 0x20000000, 0) online_Event(216);
-        post_D538(list, event);
+        for (int i = lobbyMan->mDeletePersonaIdx; i < lobbyMan->mNumPersonas; i++) {
+            lobbyMan->mPersonas[i] = lobbyMan->mPersonas[i + 1];
+        }
+        mEventList.push_back(new ("NetEvent", 0x20000000, 0) online_Event(kNetEvent_PersonaDeleted));
     } else {
-        online_ErrorEvent* event = new ("NetEvent", 0x20000000, 0) online_ErrorEvent(msg->mStatus);
-        post_D538(&mEventList, event);
+        mEventList.push_back(new ("NetEvent", 0x20000000, 0) online_ErrorEvent(msg->mStatus));
     }
 }
 #endif
@@ -2348,57 +1423,29 @@ void LobbyMan::onpersonadeleted(LobbyApiMsgT* msg)
 //100%
 INCLUDE_ASM("online/lobbyman", onroomlistupdate__8LobbyManP12LobbyApiMsgT);
 #ifdef SKIP_ASM
-// PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
-// result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-
-/**
- * Posts a room-list-changed notice: pushes an Event of type 223 onto mEventList.
- *
- * It ignores the update message. Called through thunk LobbyMan::LobbyFunctor_onroomlistupdate_invoke, which LobbyMan::openLists registers as the callback of
- * LobbyApi list channel 0 (mpRoomList).
- */
-void LobbyMan::onroomlistupdate()
+void LobbyMan::onroomlistupdate(LobbyApiMsgT* msg)
 {
-#if RETAIL_VTABLES
-    online_Event* event = (online_Event*)cMemMan_alloc(8, "NetEvent", 0x20000000, 0);
-    tEventListNode* list = (tEventListNode*)mEventList.mpHead;
-    event->mType = 223;
-    VPTR_OF(online_Event, event) = online_Event_vtbl;
-#else
-    online_Event* event = new ("NetEvent", 0x20000000, 0) online_Event(kNetEvent_RoomListUpdate);
-    tEventListNode* list = (tEventListNode*)mEventList.mpHead;
-#endif /* RETAIL_VTABLES */
-    online_Event* mp = event;
-    EventList_insert(list, mp);
+    postEvent(kNetEvent_RoomListUpdate);
 }
 #endif
 
 //100%
 INCLUDE_ASM("online/lobbyman", peekRoom__8LobbyMani);
 #ifdef SKIP_ASM
-/**
- * Sends a 'peek' request for a room in the room list, or with an empty name.
- *
- * Does nothing when mState is 0. NAME is the name of room @p idx (getRoomNameAt()) or "" for kRoomIndex_None; the
- * request goes straight to LobbyApi_sendCommand() with no callback, no state change and no timeout.
- *
- * @param idx  index into the room list, or LobbyMan::kRoomIndex_None
- */
 void LobbyMan::peekRoom(int idx)
 {
-    char buf[256];
-    if (*(int*)this != 0) {
-        const char* key = "NAME";
+    char tags[256];
+    if (mState != disconnected) {
+        const char* tag = "NAME";
         const char* name;
-        buf[0] = 0;
-        if (idx != LobbyMan::kRoomIndex_None) {
+        tags[0] = 0;
+        if (idx != kRoomIndex_None) {
             name = getRoomNameAt(idx);
         } else {
             name = "";
         }
-        cDirtysock_tag_TagFieldSetString(buf, 0x100, key, name);
-        LobbyApi_sendCommand(mpLobbyApi, 'peek', buf, 0, 0);
+        cDirtysock_tag_TagFieldSetString(tags, 0x100, tag, name);
+        LobbyApi_sendCommand(mpLobbyApi, 'peek', tags, 0, 0);
     }
 }
 #endif
@@ -2406,20 +1453,10 @@ void LobbyMan::peekRoom(int idx)
 //100%
 INCLUDE_ASM("online/lobbyman", joinRoomAt__8LobbyManiPCc);
 #ifdef SKIP_ASM
-extern "C" void joinRoom__8LobbyManPCcT1(LobbyMan* self, const char* name, const char* password);
-
-/**
- * Joins a room from the room list (or the room with an empty name for kRoomIndex_None) with an optional password.
- *
- * Takes the name of room @p idx from getRoomNameAt() and passes it to LobbyMan::joinRoom().
- *
- * @param idx  index into the room list, or LobbyMan::kRoomIndex_None
- * @param password   the room password, or 0
- */
 void LobbyMan::joinRoomAt(int idx, const char* password)
 {
     const char* name;
-    if (idx != LobbyMan::kRoomIndex_None) {
+    if (idx != kRoomIndex_None) {
         name = getRoomNameAt(idx);
     } else {
         name = "";
@@ -2428,32 +1465,19 @@ void LobbyMan::joinRoomAt(int idx, const char* password)
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("online/lobbyman", joinRoom__8LobbyManPCcT1);
 #ifdef SKIP_ASM
-extern "C" void LobbyFunctor_onroomselected_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv(void* self, void* a1, int a2);
-
-/**
- * Sends the room-join ('move') request.
- *
- * Does nothing when mState is 0. Builds NAME = @p name and, when given, PASS = @p password, and sends it with
- * LobbyMan::sendRequest() (mState 12, 20 s timeout, reply through LobbyMan::LobbyFunctor_onroomselected_invoke to LobbyMan::onroomselected()).
- *
- * @param name      the room name (a string passed as void*)
- * @param password  the room password as a string pointer in an int, or 0 for none
- */
-// PORT: the unit declares a2 as int; it carries an optional string pointer.
 void LobbyMan::joinRoom(const char* name, const char* password)
 {
-    if (mState != 0) {
-        char buf[0x100];
-        buf[0] = 0;
-        cDirtysock_tag_TagFieldSetString(buf, 0x100, "NAME", name);
+    if (mState != disconnected) {
+        char tags[0x100];
+        tags[0] = 0;
+        cDirtysock_tag_TagFieldSetString(tags, 0x100, "NAME", name);
         if (password != 0) {
-            cDirtysock_tag_TagFieldSetString(buf, 0x100, "PASS", password);
+            cDirtysock_tag_TagFieldSetString(tags, 0x100, "PASS", password);
         }
-        // PORT: function pointer passed through LobbyMan::sendRequest's int parameter.
-        sendRequest(selecting_room, 'move', buf, (int)LobbyFunctor_onroomselected_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv, 20.0f);
+        sendRequest(selecting_room, 'move', tags, LobbyFunctor_onroomselected_invoke, 20.0f);
     }
 }
 #endif
@@ -2461,37 +1485,17 @@ void LobbyMan::joinRoom(const char* name, const char* password)
 //100%
 INCLUDE_ASM("online/lobbyman", onroomselected__8LobbyManP12LobbyApiMsgT);
 #ifdef SKIP_ASM
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern "C" void Reset__9cBXString(void* self);
-
-static inline void post_D8F8(LobbyMan* self, online_Event* msg)
-{
-    online_Event* mp = msg;
-    EventList_insert(self->mEventList.mpHead, mp);
-}
-
-/**
- * Handles the lobby server's reply to the room-join ('move') request.
- *
- * Sets mState to 1. On success it stores the reply's "NAME" in mRoomName and pushes an Event of type 220 onto
- * mEventList; otherwise it empties mRoomName (cBXString::Reset) and pushes a type-258 error event (vtable
- * online_ErrorEvent_vtbl) carrying the status. Called only from the LobbyApi callback thunk LobbyMan::LobbyFunctor_onroomselected_invoke.
- *
- * @param msg  the LobbyApi reply: mStatus (0 = success), the tag record mpTagText
- */
 void LobbyMan::onroomselected(LobbyApiMsgT* msg)
 {
-    *(int*)this = 1;
+    mState = idle;
     if (msg->mStatus == 0) {
-        char buf[0x100];
-        cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, "NAME"), buf, 0x100, "");
-        cBXString_operatorE1(&mRoomName, buf);
-        online_Event* event = new ("NetEvent", 0x20000000, 0) online_Event(220);
-        post_D8F8(this, event);
+        char name[0x100];
+        getTagText(msg, "NAME", name, 0x100);
+        mRoomName = name;
+        mEventList.push_back(new ("NetEvent", 0x20000000, 0) online_Event(kNetEvent_RoomSelected));
     } else {
         mRoomName.Reset();
-        online_ErrorEvent* event = new ("NetEvent", 0x20000000, 0) online_ErrorEvent(msg->mStatus);
-        post_D8F8(this, event);
+        mEventList.push_back(new ("NetEvent", 0x20000000, 0) online_ErrorEvent(msg->mStatus));
     }
 }
 #endif
@@ -2499,11 +1503,6 @@ void LobbyMan::onroomselected(LobbyApiMsgT* msg)
 //100%
 INCLUDE_ASM("online/lobbyman", getRoomName__8LobbyMan);
 #ifdef SKIP_ASM
-/**
- * Returns the current room's name, or 0 when not connected or not in a room.
- *
- * @return mRoomName when mpLobbyApi is set and the name is non-empty, otherwise 0
- */
 char* LobbyMan::getRoomName()
 {
     char* roomName;
@@ -2520,34 +1519,21 @@ char* LobbyMan::getRoomName()
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("online/lobbyman", createRoom__8LobbyManPCcN21);
 #ifdef SKIP_ASM
-extern "C" void LobbyFunctor_onRoomCreated_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv(void* self, void* a1, int a2);
-
-/**
- * Sends the create-room ('room') request for a room named "<prefix>.<suffix>".
- *
- * Does nothing when mState is 0. Formats the name with "%s.%s", builds NAME and, when given, PASS, and sends it with
- * LobbyMan::sendRequest() (mState 17, 20 s timeout, reply through LobbyMan::LobbyFunctor_onRoomCreated_invoke to LobbyMan::onRoomCreated()).
- *
- * @param namePrefix  first part of the room name (a string pointer in an int)
- * @param nameSuffix  second part of the room name (a string pointer in an int)
- * @param password    the room password, or 0 for none
- */
-void LobbyMan::createRoom(int namePrefix, int nameSuffix, const char* password)
+void LobbyMan::createRoom(const char* channel, const char* name, const char* password)
 {
-    if (*(int*)this != 0) {
-        char buf[0x100];
-        char name[0x100];
-        sprintf(name, "%s.%s", namePrefix, nameSuffix);
-        buf[0] = 0;
-        cDirtysock_tag_TagFieldSetString(buf, 0x100, "NAME", name);
+    if (mState != disconnected) {
+        char tags[0x100];
+        char fullName[0x100];
+        sprintf(fullName, "%s.%s", channel, name);
+        tags[0] = 0;
+        cDirtysock_tag_TagFieldSetString(tags, 0x100, "NAME", fullName);
         if (password != 0) {
-            cDirtysock_tag_TagFieldSetString(buf, 0x100, "PASS", password);
+            cDirtysock_tag_TagFieldSetString(tags, 0x100, "PASS", password);
         }
-        // PORT: function pointer passed through LobbyMan::sendRequest's int parameter.
-        sendRequest(creating_room, 'room', buf, (int)LobbyFunctor_onRoomCreated_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv, 20.0f);
+        sendRequest(creating_room, 'room', tags, LobbyFunctor_onRoomCreated_invoke, 20.0f);
     }
 }
 #endif
@@ -2555,39 +1541,17 @@ void LobbyMan::createRoom(int namePrefix, int nameSuffix, const char* password)
 //100%
 INCLUDE_ASM("online/lobbyman", onRoomCreated__8LobbyManP12LobbyApiMsgT);
 #ifdef SKIP_ASM
-// PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
-// result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-
-static inline void post_DB80(LobbyMan* self, online_Event* msg)
-{
-    online_Event* mp = msg;
-    EventList_insert(self->mEventList.mpHead, mp);
-}
-
-/**
- * Handles the lobby server's reply to the create-room ('room') request.
- *
- * Sets mState to 1. On success it stores the reply's "NAME" in mRoomName and pushes an Event of type 228 onto
- * mEventList; otherwise it pushes a type-258 error event (vtable online_ErrorEvent_vtbl) carrying the status. Called
- * only from the LobbyApi callback thunk LobbyMan::LobbyFunctor_onRoomCreated_invoke.
- *
- * @param msg  the LobbyApi reply: mStatus (0 = success), the tag record mpTagText
- */
 void LobbyMan::onRoomCreated(LobbyApiMsgT* msg)
 {
-    mState = 1;
-    int status = msg->mStatus;
-    if (status == 0) {
-        int type = 228;
-        char buf[0x100];
-        cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, "NAME"), buf, 0x100, "");
-        cBXString_operatorE1(&mRoomName, buf);
-        online_Event* event = new ("NetEvent", 0x20000000, 0) online_Event(type);
-        post_DB80(this, event);
+    mState = idle;
+    int error = msg->mStatus;
+    if (error == 0) {
+        char name[0x100];
+        getTagText(msg, "NAME", name, 0x100);
+        mRoomName = name;
+        postEvent(kNetEvent_RoomCreated);
     } else {
-        online_ErrorEvent* event = new ("NetEvent", 0x20000000, 0) online_ErrorEvent(status);
-        post_DB80(this, event);
+        mEventList.push_back(new ("NetEvent", 0x20000000, 0) online_ErrorEvent(error));
     }
 }
 #endif
@@ -2595,24 +1559,10 @@ void LobbyMan::onRoomCreated(LobbyApiMsgT* msg)
 //100%
 INCLUDE_ASM("online/lobbyman", pingPlayer__8LobbyManPCci);
 #ifdef SKIP_ASM
-extern "C" void LobbyFunctor_onPingReceived_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv(void* self, void* a1, int a2);
-extern "C" int LobbyApi_ping(void* p, const char* key, int value, int timeout, void* cb, void* user);
-
-/**
- * Pings a player by name through the lobby.
- *
- * Does nothing when mState is 0. Calls LobbyApi_ping() (a LobbyApi 'ping' with NAME and ADDR) on mpLobbyApi with @p
- * key, the address LobbyMan::getConfigValue() returns for it (a "SSX-PS2-2004" config override of @p def), a 5000 timeout and
- * callback thunk LobbyMan::LobbyFunctor_onPingReceived_invoke (reply to LobbyMan::onPingReceived()). showOpponentStats calls it for a found player.
- *
- * @param key  the player's name (also the config key looked up)
- * @param def  the player's address, used unless the config overrides it
- */
-void LobbyMan::pingPlayer(const char* key, int def)
+void LobbyMan::pingPlayer(const char* name, int addr)
 {
-    if (*(int*)this != 0) {
-        LobbyApi_ping(mpLobbyApi, key, getConfigValue(key, def), 5000,
-                      (void*)LobbyFunctor_onPingReceived_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv, this);
+    if (mState != disconnected) {
+        LobbyApi_ping(mpLobbyApi, name, getConfigValue(name, addr), 5000, LobbyFunctor_onPingReceived_invoke, this);
     }
 }
 #endif
@@ -2620,25 +1570,14 @@ void LobbyMan::pingPlayer(const char* key, int def)
 //100%
 INCLUDE_ASM("online/lobbyman", pingUser__8LobbyMani);
 #ifdef SKIP_ASM
-extern "C" void* SortList_getAt(void* list, int i);
-
-/**
- * Pings a player from the room's user list.
- *
- * Does nothing when mState is 0. Takes entry @p userIndex of mpUserList (SortList_getAt()). When the entry exists it
- * pings its name (entry + 0x8) at the address from its word +0x30 (or the config override, LobbyMan::getConfigValue()) with
- * LobbyApi_ping(), timeout 5000 and callback thunk LobbyMan::LobbyFunctor_onPingReceived_invoke.
- *
- * @param userIndex  the player's index in mpUserList
- */
 void LobbyMan::pingUser(int userIndex)
 {
-    if (*(int*)this != 0) {
-        char* userEntry = (char*)SortList_getAt(mpUserList, userIndex);
-        if (userEntry != 0) {
-            const char* key = userEntry + 8;
-            LobbyApi_ping(mpLobbyApi, key, getConfigValue(key, *(int*)(userEntry + 0x30)), 5000,
-                          (void*)LobbyFunctor_onPingReceived_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv, ((char*)this));
+    if (mState != disconnected) {
+        LobbyApiUserT* user = (LobbyApiUserT*)SortList_getAt(mpUserList, userIndex);
+        if (user != 0) {
+            const char* name = user->strName;
+            LobbyApi_ping(mpLobbyApi, name, getConfigValue(name, user->iAddr), 5000,
+                          LobbyFunctor_onPingReceived_invoke, this);
         }
     }
 }
@@ -2647,53 +1586,32 @@ void LobbyMan::pingUser(int userIndex)
 //100%
 INCLUDE_ASM("online/lobbyman", onPingReceived__8LobbyManP12LobbyApiMsgT);
 #ifdef SKIP_ASM
-/**
- * Handles a ping reply: pushes an event with the player's name and ping time onto mEventList.
- *
- * Reads "NAME" (up to 0x1F characters) and, on success, the "PING" number (default 0); a failed ping gets 32656. The
- * event is an online::PingEvent (type 229) with the name and the ping. mState is not touched. Called only from the
- * LobbyApi callback thunk LobbyMan::LobbyFunctor_onPingReceived_invoke.
- *
- * @param msg  the LobbyApi reply: mStatus (0 = success), the tag record mpTagText
- */
 void LobbyMan::onPingReceived(LobbyApiMsgT* msg)
 {
     char name[0x20];
-    cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, "NAME"), name, 0x20, "");
-    int pingTime;
-    if (msg->mStatus != 0)
-        pingTime = 32656;
-    else
-        pingTime = cDirtysock_tag_TagFieldGetNumber(cDirtysock_tag_TagFieldFind(msg->mpTagText, "PING"), 0);
-    online_PingEvent* event = new ("NetEvent", 0x20000000, 0) online_PingEvent(name, pingTime);
-    online_Event* mp = event;
-    EventList_insert(mEventList.mpHead, mp);
+    getTagText(msg, "NAME", name, 0x20);
+    int ping;
+    if (msg->mStatus != 0) {
+        ping = 32656;
+    } else {
+        ping = getTagNumber(msg, "PING", 0);
+    }
+    mEventList.push_back(new ("NetEvent", 0x20000000, 0) online_PingEvent(name, ping));
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("online/lobbyman", reportAbuse__8LobbyManPCc);
 #ifdef SKIP_ASM
-extern "C" void LobbyFunctor_onAbuseReportReceived_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv(void* self, void* a1, int a2);
-
-/**
- * Sends the report-abuse ('rept') request about a player.
- *
- * Does nothing when mState is 0. Builds PERS = @p name and LANG = lobbyman_getLanguageCode()'s "en", and sends it with
- * LobbyMan::sendRequest() (mState 16, 20 s timeout, reply through LobbyMan::LobbyFunctor_onAbuseReportReceived_invoke to LobbyMan::onAbuseReportReceived()).
- *
- * @param name  the reported persona
- */
 void LobbyMan::reportAbuse(const char* name)
 {
-    if (*(int*)this != 0) {
-        char buf[0x100];
-        buf[0] = 0;
-        cDirtysock_tag_TagFieldSetString(buf, 0x100, "PERS", name);
-        const char* key = "LANG";
-        cDirtysock_tag_TagFieldSetString(buf, 0x100, key, (const char*)lobbyman_getLanguageCode());
-        // PORT: function pointer passed through LobbyMan::sendRequest's int parameter.
-        sendRequest(reporting_abuse, 'rept', buf, (int)LobbyFunctor_onAbuseReportReceived_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv, 20.0f);
+    if (mState != disconnected) {
+        char tags[0x100];
+        tags[0] = 0;
+        cDirtysock_tag_TagFieldSetString(tags, 0x100, "PERS", name);
+        const char* languageTag = "LANG";
+        cDirtysock_tag_TagFieldSetString(tags, 0x100, languageTag, lobbyman_getLanguageCode());
+        sendRequest(reporting_abuse, 'rept', tags, LobbyFunctor_onAbuseReportReceived_invoke, 20.0f);
     }
 }
 #endif
@@ -2701,58 +1619,28 @@ void LobbyMan::reportAbuse(const char* name)
 //100%
 INCLUDE_ASM("online/lobbyman", onAbuseReportReceived__8LobbyManP12LobbyApiMsgT);
 #ifdef SKIP_ASM
-static inline void post_DF98(LobbyMan* self, online_Event* msg)
-{
-    online_Event* mp = msg;
-    EventList_insert(self->mEventList.mpHead, mp);
-}
-
-/**
- * Handles the lobby server's reply to the report-abuse ('rept') request.
- *
- * Sets mState to 1. On success it pushes an Event of type 232 onto mEventList; otherwise it pushes a type-258 error
- * event (vtable online_ErrorEvent_vtbl) carrying the status. Called only from the LobbyApi callback thunk
- * LobbyMan::LobbyFunctor_onAbuseReportReceived_invoke.
- *
- * @param msg  the LobbyApi reply: mStatus (0 = success), the tag record mpTagText
- */
 void LobbyMan::onAbuseReportReceived(LobbyApiMsgT* msg)
 {
-    mState = 1;
-    int status = msg->mStatus;
-    if (status == 0) {
-        int type = 232;
-        online_Event* event = new ("NetEvent", 0x20000000, 0) online_Event(type);
-        post_DF98(this, event);
+    mState = idle;
+    int error = msg->mStatus;
+    if (error == 0) {
+        postEvent(kNetEvent_AbuseReported);
     } else {
-        online_ErrorEvent* event = new ("NetEvent", 0x20000000, 0) online_ErrorEvent(status);
-        post_DF98(this, event);
+        mEventList.push_back(new ("NetEvent", 0x20000000, 0) online_ErrorEvent(error));
     }
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("online/lobbyman", requestNews__8LobbyMani);
 #ifdef SKIP_ASM
-extern "C" void LobbyFunctor_onNewsRetrieved_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv(void* self, void* a1, int a2);
-
-/**
- * Requests a news item from the lobby server ('news' with NAME = @p value as a number).
- *
- * Does nothing when mState is 0. LobbyMan::sendRequest() sends it with mState 14 and a 20 s timeout; the reply goes through
- * LobbyMan::LobbyFunctor_onNewsRetrieved_invoke to LobbyMan::onNewsRetrieved(). LobbyMan::handleStatsReply() asks for item 0 after login, the news screen
- * (cFEStateNetNews::onCreateScreen) for others.
- *
- * @param value  the news item number
- */
-void LobbyMan::requestNews(int value)
+void LobbyMan::requestNews(int which)
 {
-    if (*(int*)this != 0) {
-        char buf[0x100];
-        buf[0] = 0;
-        cDirtysock_tag_TagFieldSetNumber(buf, 0x100, "NAME", value);
-        // PORT: function pointer passed through LobbyMan::sendRequest's int parameter.
-        sendRequest(retrieving_news, 'news', buf, (int)LobbyFunctor_onNewsRetrieved_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv, 20.0f);
+    if (mState != disconnected) {
+        char tags[0x100];
+        tags[0] = 0;
+        cDirtysock_tag_TagFieldSetNumber(tags, 0x100, "NAME", which);
+        sendRequest(retrieving_news, 'news', tags, LobbyFunctor_onNewsRetrieved_invoke, 20.0f);
     }
 }
 #endif
@@ -2760,87 +1648,48 @@ void LobbyMan::requestNews(int value)
 //100%
 INCLUDE_ASM("online/lobbyman", onNewsRetrieved__8LobbyManP12LobbyApiMsgT);
 #ifdef SKIP_ASM
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern "C" void connect__8BuddyManPCciT1N21(BuddyMan* self, void* self2, int idx, void* a, void* b, int c);
-
-
-static inline void post_E138(LobbyMan* self, online_Event* msg)
-{
-    online_Event* mp = msg;
-    EventList_insert(self->mEventList.mpHead, mp);
-}
-
-/**
- * Handles the lobby server's reply to a 'news' request, starting the buddy-server login on item 0.
- *
- * Sets mState to 1. Status 'new1' pushes an online::NewsEvent (type 226) holding the reply record as its text. Status
- * 'new0' sets mLoggedIn and, when BuddyMan_mBuddyMan is not already connected (BuddyMan_isLoggedIn() returns 0), reads
- * "BUDDYSERVERNAME", "BUDDYPORT" (default 13505), "BUDDYRESOURCE" (default "SSX-PS2-2004") and "BUDDYMSGTIMEOUT"
- * (default 864000, stored in BuddyMan_mBuddyMan->miMsgTimeout) and connects with BuddyMan::connect() using mPersona and
- * mPassword; it then pushes an Event of type 273. Other statuses post nothing. Called only from the LobbyApi callback
- * thunk LobbyMan::LobbyFunctor_onNewsRetrieved_invoke.
- *
- * @param msg  the LobbyApi reply: mStatus ('new0' or 'new1'), the tag record mpTagText
- */
 void LobbyMan::onNewsRetrieved(LobbyApiMsgT* msg)
 {
-    LobbyMan* st = this;
-    st->mState = 1;
-    int type = msg->mStatus;
-    if (type == kLobbyMsg_new1) {
-        online_NewsEvent* event = new ("NetEvent", 0x20000000, 0) online_NewsEvent(msg->mpTagText);
-        post_E138(this, event);
-    } else if (type == kLobbyMsg_new0) {
-        st->mLoggedIn = 1;
-        if (BuddyMan_isLoggedIn(BuddyMan_mBuddyMan) == 0) {
-            char host[0x100];
-            char name[0x100];
-            cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, "BUDDYSERVERNAME"), host,
-                                              0x100, "");
+    LobbyMan* lobbyMan = this;
+    lobbyMan->mState = idle;
+    int kind = msg->mStatus;
+    if (kind == kLobbyMsg_new1) {
+        mEventList.push_back(new ("NetEvent", 0x20000000, 0) online_NewsEvent(msg->mpTagText));
+    } else if (kind == kLobbyMsg_new0) {
+        lobbyMan->mLoggedIn = 1;
+        if (BuddyMan_mBuddyMan->isLoggedIn() == 0) {
+            char server[0x100];
+            char resource[0x100];
+            cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, "BUDDYSERVERNAME"), server,
+                                             0x100, "");
             int port =
                 cDirtysock_tag_TagFieldGetNumber(cDirtysock_tag_TagFieldFind(msg->mpTagText, "BUDDYPORT"), 13505);
-            cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, "BUDDYRESOURCE"), name,
-                                              0x100, "SSX-PS2-2004");
+            cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, "BUDDYRESOURCE"), resource,
+                                             0x100, "SSX-PS2-2004");
             BuddyMan_mBuddyMan->miMsgTimeout = cDirtysock_tag_TagFieldGetNumber(
-                cDirtysock_tag_TagFieldFind(msg->mpTagText, "BUDDYMSGTIMEOUT"), 0xD2F00);
-            BuddyMan_mBuddyMan->connect(host, port, mPersona.Str, mPassword.Str, name);
+                cDirtysock_tag_TagFieldFind(msg->mpTagText, "BUDDYMSGTIMEOUT"), 10 * 24 * 60 * 60);
+            BuddyMan_mBuddyMan->connect(server, port, mPersona.Str, mPassword.Str, resource);
         }
-        online_Event* event = new ("NetEvent", 0x20000000, 0) online_Event(273);
-        post_E138(this, event);
+        mEventList.push_back(new ("NetEvent", 0x20000000, 0) online_Event(kNetEvent_LoggedIn));
     }
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("online/lobbyman", selectRankList__8LobbyMani);
 #ifdef SKIP_ASM
-extern "C" void* LobbyApi_getStatus(void* ctx, int tag);
-extern "C" unsigned int getNumRankRows__8LobbyMan(LobbyMan* self);
-extern "C" void requestRankRows__8LobbyManiii(LobbyMan* self, int a1, int a2, int a3);
-
-/**
- * Selects which rank list (slot 0..28) the ranking screens show and refreshes it when needed.
- *
- * Does nothing when mState is 0 (the view's `active`). Stores @p slot in mRankSlot and LobbyApi_getStatus(mpLobbyApi,
- * 'slot') in mpSlotTag. When the slot's snapshot holds fewer rows (LobbyMan::getNumRankRows()) than mRankCount[@p slot], it
- * releases the slot's mRankSnapshot entry (LobbyApi_closeList(api, 4, ..)) and asks for rows 0..99 with LobbyMan::requestRankRows()
- * (passing the previous slot); otherwise it just calls the snapshot callback LobbyMan::onranklistupdate() with no
- * message. The parameter's view type (sDsSlotSessK2) is LobbyMan read through its own layout.
- *
- * @param slot  rank-list slot, 0..28; not range-checked
- */
 void LobbyMan::selectRankList(int slot)
 {
-    if (mState != 0) {
-        int old = mRankSlot;
+    if (mState != disconnected) {
+        int oldSlot = mRankSlot;
         mRankSlot = slot;
         mpSlotTag = LobbyApi_getStatus(mpLobbyApi, 'slot');
         if (getNumRankRows() < mRankCount[slot]) {
             if (mRankSnapshot[mRankSlot] != 0) {
-                LobbyApi_closeList(mpLobbyApi, 4, mRankSnapshot[mRankSlot]);
+                LobbyApi_closeList(mpLobbyApi, kLOBBYLIST_SNAPSHOT0, mRankSnapshot[mRankSlot]);
                 mRankSnapshot[mRankSlot] = 0;
             }
-            requestRankRows(0, 100, old);
+            requestRankRows(0, 100, oldSlot);
         } else {
             onranklistupdate(0);
         }
@@ -2851,70 +1700,42 @@ void LobbyMan::selectRankList(int slot)
 //100%
 INCLUDE_ASM("online/lobbyman", requestRankRows__8LobbyManiii);
 #ifdef SKIP_ASM
-extern "C" void LobbyFunctor_onRanklistRetrieved_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv(void* self, void* a1, int a2);
-
-/**
- * Requests a range of rows of the selected rank list ('snap').
- *
- * Does nothing when mState is 0. Opens a type-4 snapshot for mRankSlot when it has none (LobbyApi_openList, callback thunk
- * LobbyMan::LobbyFunctor_onranklistupdate_invoke), builds INDEX = mRankSlot, CHAN = LobbyMan::rankChannelBase + 4
- * (LobbyMan::rankChannelBase is zero and only read here), START = @p
- * a1, RANGE = @p range and SEQN = mRankSlot, cancels the request stored for slot @p prevSlot (LobbyApi_cancelCallbacks) and sends
- * 'snap' with LobbyMan::sendRequest(), keeping the current mState (20 s timeout, reply through LobbyMan::LobbyFunctor_onRanklistRetrieved_invoke to
- * LobbyMan::onRanklistRetrieved()). The new request id goes into mRankRequest[mRankSlot].
- *
- * @param start     first row to fetch
- * @param range     number of rows to fetch
- * @param prevSlot     slot whose pending request is cancelled (the previously selected one)
- */
 void LobbyMan::requestRankRows(int start, int range, int prevSlot)
 {
-    LobbyMan* self = this;
-    if (self->mState == 0)
+    LobbyMan* lobbyMan = this;
+    if (lobbyMan->mState == disconnected) {
         return;
-    if (self->mRankSnapshot[self->mRankSlot] == 0)
-        self->mRankSnapshot[self->mRankSlot] =
-            LobbyApi_openList(self->mpLobbyApi, 4, (void*)LobbyFunctor_onranklistupdate_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv, self);
-    char buf[0x100];
-    buf[0] = 0;
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x100, "INDEX", self->mRankSlot);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x100, "CHAN", LobbyMan::rankChannelBase + 4);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x100, "START", start);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x100, "RANGE", range);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x100, "SEQN", self->mRankSlot);
-    LobbyApi_cancelCallbacks(self->mpLobbyApi, self->mRankRequest[prevSlot]);
-    // PORT: function pointer passed through LobbyMan::sendRequest's int parameter.
-    self->sendRequest(
-            self->mState, 'snap', buf, (int)LobbyFunctor_onRanklistRetrieved_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv, 20.0f);
-    self->mRankRequest[self->mRankSlot] = self->mRequestId;
+    }
+    if (lobbyMan->mRankSnapshot[lobbyMan->mRankSlot] == 0) {
+        lobbyMan->mRankSnapshot[lobbyMan->mRankSlot] = LobbyApi_openList(
+                lobbyMan->mpLobbyApi, kLOBBYLIST_SNAPSHOT0, LobbyFunctor_onranklistupdate_invoke, lobbyMan);
+    }
+    char tags[0x100];
+    tags[0] = 0;
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x100, "INDEX", lobbyMan->mRankSlot);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x100, "CHAN", LobbyMan::rankChannelBase + kLOBBYLIST_SNAPSHOT0);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x100, "START", start);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x100, "RANGE", range);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x100, "SEQN", lobbyMan->mRankSlot);
+    LobbyApi_cancelCallbacks(lobbyMan->mpLobbyApi, lobbyMan->mRankRequest[prevSlot]);
+    lobbyMan->sendRequest(lobbyMan->mState, 'snap', tags, LobbyFunctor_onRanklistRetrieved_invoke, 20.0f);
+    lobbyMan->mRankRequest[lobbyMan->mRankSlot] = lobbyMan->mRequestId;
 }
 #endif
 
 //100%
 INCLUDE_ASM("online/lobbyman", onRanklistRetrieved__8LobbyManP12LobbyApiMsgT);
 #ifdef SKIP_ASM
-/**
- * Handles a rank-list ('snap') reply: records how many rows of the slot are available.
- *
- * On success it stores "START" + "RANGE" in mRankCount["SEQN"] (the index comes from the server and is not
- * range-checked); otherwise it pushes a type-258 error event (vtable online_ErrorEvent_vtbl) carrying the status.
- * mState is not touched. Called only from the LobbyApi callback thunk
- * LobbyMan::LobbyFunctor_onRanklistRetrieved_invoke.
- *
- * @param msg  the LobbyApi reply: mStatus (0 = success), the tag record mpTagText
- */
 void LobbyMan::onRanklistRetrieved(LobbyApiMsgT* msg)
 {
-    int status = msg->mStatus;
-    if (status == 0) {
-        int start = cDirtysock_tag_TagFieldGetNumber(cDirtysock_tag_TagFieldFind(msg->mpTagText, "START"), 0);
-        int idx = cDirtysock_tag_TagFieldGetNumber(cDirtysock_tag_TagFieldFind(msg->mpTagText, "SEQN"), 0);
-        int range = cDirtysock_tag_TagFieldGetNumber(cDirtysock_tag_TagFieldFind(msg->mpTagText, "RANGE"), 0);
-        mRankCount[idx] = start + range;
+    int error = msg->mStatus;
+    if (error == 0) {
+        int start = getTagNumber(msg, "START", 0);
+        int slot = getTagNumber(msg, "SEQN", 0);
+        int range = getTagNumber(msg, "RANGE", 0);
+        mRankCount[slot] = start + range;
     } else {
-        online_ErrorEvent* event = new ("NetEvent", 0x20000000, 0) online_ErrorEvent(status);
-        online_Event* mp = (online_Event*)event; // same layout: an ErrorEvent starts with its Event base
-        EventList_insert(mEventList.mpHead, mp);
+        mEventList.push_back(new ("NetEvent", 0x20000000, 0) online_ErrorEvent(error));
     }
 }
 #endif
@@ -2922,32 +1743,17 @@ void LobbyMan::onRanklistRetrieved(LobbyApiMsgT* msg)
 //100%
 INCLUDE_ASM("online/lobbyman", findPlayer__8LobbyManPCc);
 #ifdef SKIP_ASM
-extern "C" void LobbyFunctor_onPlayerFound_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv(void* self, void* a1, int a2);
-
-/**
- * Looks up a player by persona name ('user' request), unless it is the local persona.
- *
- * Does nothing when mState is 0. When @p name equals mPersona (case-insensitive) it only pushes an Event of type 270
- * onto mEventList. Otherwise it sends PERS = @p name with LobbyMan::sendRequest(), keeping the current mState (20 s timeout,
- * reply through LobbyMan::LobbyFunctor_onPlayerFound_invoke to LobbyMan::onPlayerFound()), and sets mFindingPlayer.
- *
- * @param name  the persona to find
- */
 void LobbyMan::findPlayer(const char* name)
 {
-    if (*(int*)this != 0) {
-        if (strcasecmp(mPersona.Str, (const char*)((void*)name)) == 0) {
-            int type = 270;
-            online_Event* event = new ("NetEvent", 0x20000000, 0) online_Event(type);
-            online_Event* mp = event;
-            EventList_insert(mEventList.mpHead, mp);
+    if (mState != disconnected) {
+        if (strcasecmp(mPersona.Str, name) == 0) {
+            postEvent(kNetEvent_FoundSelf);
         } else {
-            char buf[0x100];
-            buf[0] = 0;
-            cDirtysock_tag_TagFieldSetString(buf, 0x100, "PERS", name);
+            char tags[0x100];
+            tags[0] = 0;
+            cDirtysock_tag_TagFieldSetString(tags, 0x100, "PERS", name);
             mFindingPlayer = 1;
-            // PORT: function pointer passed through LobbyMan::sendRequest's int parameter.
-            sendRequest(*(int*)this, 'user', buf, (int)LobbyFunctor_onPlayerFound_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv, 20.0f);
+            sendRequest(mState, 'user', tags, LobbyFunctor_onPlayerFound_invoke, 20.0f);
         }
     }
 }
@@ -2956,52 +1762,33 @@ void LobbyMan::findPlayer(const char* name)
 //100%
 INCLUDE_ASM("online/lobbyman", onPlayerFound__8LobbyManP12LobbyApiMsgT);
 #ifdef SKIP_ASM
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-
-static inline void post_E7F0(LobbyMan* self, online_Event* msg)
-{
-    online_Event* mp = msg;
-    EventList_insert(self->mEventList.mpHead, mp);
-}
-
-/**
- * Handles the lobby server's reply to the find-player ('user') request.
- *
- * Clears mFindingPlayer (mState is not touched). On success it reads "PERS", "STAT" (decoded with the "l*" template),
- * "RANK" (default -1), "ADDR" as a number and "ROOM", and pushes an online::FindPlayerEvent (type 227): the persona and
- * room, mOnline set when ADDR is positive, ADDR, and the mStats block (RANK, item 2, items 2 + 3 + 4, item 6, -1) that
- * showOpponentStats copies into mOpponentStats. Otherwise it pushes an online::ErrorEvent carrying the status. Called
- * only from the LobbyApi callback thunk LobbyMan::LobbyFunctor_onPlayerFound_invoke.
- *
- * @param msg  the LobbyApi reply: mStatus (0 = success), the tag record mpTagText
- */
 void LobbyMan::onPlayerFound(LobbyApiMsgT* msg)
 {
     mFindingPlayer = 0;
-    int err = msg->mStatus;
-    if (err == 0) {
+    int error = msg->mStatus;
+    if (error == 0) {
         char name[0x100];
+        char room[0x100];
+        tLobbyStats playerStats;
         char text[0x100];
-        tLobbyStats rec;
-        char buf[0x100];
-        int st[16];
+        int stats[16];
         cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, "PERS"), name, 0x100, "");
-        cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, "STAT"), buf, 0x100, "");
-        cDirtysock_tag_TagFieldGetStructure(buf, st, 0x40, "l*");
-        rec.mWins = st[2];
-        rec.mGamesPlayed = st[2] + st[3] + st[4];
-        rec.mDisconnects = st[6];
-        rec.mRank = cDirtysock_tag_TagFieldGetNumber(cDirtysock_tag_TagFieldFind(msg->mpTagText, "RANK"), -1);
-        rec.mPing = -1;
-        int count = cDirtysock_tag_TagFieldGetNumber(cDirtysock_tag_TagFieldFind(msg->mpTagText, "ADDR"), 0);
-        int on = count > 0;
-        cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, "ROOM"), text, 0x100, "");
-        online_FindPlayerEvent* event = new ("NetEvent", 0x20000000, 0) online_FindPlayerEvent(name, text, on, count);
-        event->mStats = rec;
-        post_E7F0(this, event);
+        cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, "STAT"), text, 0x100, "");
+        cDirtysock_tag_TagFieldGetStructure(text, stats, sizeof(stats), "l*");
+        playerStats.mWins = stats[2];
+        playerStats.mGamesPlayed = stats[2] + stats[3] + stats[4];
+        playerStats.mDisconnects = stats[6];
+        playerStats.mRank = cDirtysock_tag_TagFieldGetNumber(cDirtysock_tag_TagFieldFind(msg->mpTagText, "RANK"), -1);
+        playerStats.mPing = -1;
+        int addr = cDirtysock_tag_TagFieldGetNumber(cDirtysock_tag_TagFieldFind(msg->mpTagText, "ADDR"), 0);
+        int online = addr > 0;
+        cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, "ROOM"), room, 0x100, "");
+        online_FindPlayerEvent* event =
+            new ("NetEvent", 0x20000000, 0) online_FindPlayerEvent(name, room, online, addr);
+        event->mStats = playerStats;
+        postEvent(event);
     } else {
-        online_ErrorEvent* event = new ("NetEvent", 0x20000000, 0) online_ErrorEvent(err);
-        post_E7F0(this, event);
+        postEvent(new ("NetEvent", 0x20000000, 0) online_ErrorEvent(error));
     }
 }
 #endif
@@ -3009,132 +1796,67 @@ void LobbyMan::onPlayerFound(LobbyApiMsgT* msg)
 //100%
 INCLUDE_ASM("online/lobbyman", requestPlayerInfo__8LobbyManPCc);
 #ifdef SKIP_ASM
-/**
- * Requests another player's online info: sends 'onln' with PERS = @p name.
- *
- * Calls LobbyApi_sendCommand() directly, so mState, mTimeout and mRequestId stay as they are; the reply goes through
- * LobbyFunctor_handlePlayerInfoReply_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv to LobbyMan::handlePlayerInfoReply().
- *
- * @param name  the persona to look up
- */
 void LobbyMan::requestPlayerInfo(const char* name)
 {
-    char buf[0x100];
-    buf[0] = 0;
-    cDirtysock_tag_TagFieldSetString(buf, 0x100, "PERS", name);
-    // PORT: function pointer passed through LobbyApi_sendCommand's int parameter.
-    LobbyApi_sendCommand(mpLobbyApi, 'onln', buf, (int)LobbyFunctor_handlePlayerInfoReply_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv, ((char*)this));
+    char tags[0x100];
+    tags[0] = 0;
+    cDirtysock_tag_TagFieldSetString(tags, 0x100, "PERS", name);
+    LobbyApi_sendCommand(mpLobbyApi, 'onln', tags, LobbyFunctor_handlePlayerInfoReply_invoke, this);
 }
 #endif
 //100%
 INCLUDE_ASM("online/lobbyman", handlePlayerInfoReply__8LobbyManP12LobbyApiMsgT);
 #ifdef SKIP_ASM
-// From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-// Handles a user record: with no type code it parses the record's name fields, counts and
-// stats into a 0x10D message; any type other than 'uusr' becomes a 0x102 message.
-
-// The player-info event (type 269, 356 bytes); text and number members are named after the reply tag each is read
-// from (names ours).
-struct sUserMsg_25EB00 {
-    int kind;
-    void** vt;
-    char name[0x20];            // 0x008 the "M" tag
-    char tagN[0x20];            // 0x028
-    char tagA[0x100];           // 0x048
-    int tagP;                   // 0x148
-    int tagF;                   // 0x14C
-    tLobbyStats stats;          // 0x150
-};
-
-/**
- * Handles the reply to another player's 'onln' info request.
- *
- * On success it reads "M", "N" and "A" (strings), "F" and "P" (numbers, default -1), "S" (stats, decoded with the "l*"
- * template) and "R" (number, default 0), and pushes a 356-byte event: type 269, vtable online_PlayerInfoEvent_vtbl, M, N and A strcpy'd
- * to +0x8 (0x20 bytes), +0x28 (0x20 bytes) and +0x48 (0x100 bytes), P at +0x148, F at +0x14C, and at +0x150 a stats
- * block (R, item 2, items 2 + 3 + 4, item 6, F). Likely bug: M and N are read into 0x100-byte buffers and strcpy'd into
- * 0x20-byte fields with no length check. Status 'uusr' posts nothing; other statuses push a type-258 error event
- * (vtable online_ErrorEvent_vtbl). mState is not touched. Called only from the LobbyApi callback thunk LobbyFunctor_handlePlayerInfoReply_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv.
- *
- * @param msg  the LobbyApi reply: mStatus (0 = success), the tag record mpTagText
- */
+// Found by candidtheartist (github.com/candidtheartist/ssx3). A player who isn't online ('uusr') gets no event.
 void LobbyMan::handlePlayerInfoReply(LobbyApiMsgT* msg)
 {
-    int type = msg->mStatus;
-    if (type == 0) {
-        char name[0x100];
+    int error = msg->mStatus;
+    if (error == 0) {
+        char tagM[0x100];
         char tagN[0x100];
         char tagA[0x100];
-        char raw[0x20];
-        int st[0x10];
-        cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, "M"), name, 0x100, "");
+        char text[0x20];
+        int stats[16];
+        cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, "M"), tagM, 0x100, "");
         cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, "N"), tagN, 0x100, "");
         cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, "A"), tagA, 0x100, "");
         int tagF = cDirtysock_tag_TagFieldGetNumber(cDirtysock_tag_TagFieldFind(msg->mpTagText, "F"), -1);
         int tagP = cDirtysock_tag_TagFieldGetNumber(cDirtysock_tag_TagFieldFind(msg->mpTagText, "P"), -1);
-        cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, "S"), raw, 20, "");
+        cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, "S"), text, 20, "");
         int rank = cDirtysock_tag_TagFieldGetNumber(cDirtysock_tag_TagFieldFind(msg->mpTagText, "R"), 0);
-        cDirtysock_tag_TagFieldGetStructure(raw, st, 0x40, "l*");
-        tLobbyStats info;
-        info.mRank = rank;
-        info.mWins = st[2];
-        info.mGamesPlayed = st[2] + st[3] + st[4];
-        info.mDisconnects = st[6];
-        info.mPing = tagF;              // the "F" number here (LobbyMan::getUserInfo puts a room user's "P" there)
-#if RETAIL_VTABLES
-        sUserMsg_25EB00* netEvent = (sUserMsg_25EB00*)operator new(356, "NetEvent", 0x20000000, 0);
-        netEvent->kind = 269;
-        netEvent->vt = online_PlayerInfoEvent_vtbl;
-        netEvent->tagP = tagP;
-        netEvent->tagF = tagF;
-        strcpy(netEvent->name, name);
-        strcpy(netEvent->tagN, tagN);
-        strcpy(netEvent->tagA, tagA);
-        netEvent->stats = info;
-        online_Event* mp = (online_Event*)netEvent;
-#else
-        online_PlayerInfoEvent* netEvent =
-            new ("NetEvent", 0x20000000, 0) online_PlayerInfoEvent(name, tagN, tagA, tagP, tagF);
-        netEvent->mStats = info;
-        online_Event* mp = netEvent;
-#endif /* RETAIL_VTABLES */
-        EventList_insert(mEventList.end(), mp);
-    } else if (type != kLobbyErr_uusr) {
-        online_ErrorEvent* netEvent = new ("NetEvent", 0x20000000, 0) online_ErrorEvent(type);
-        online_Event* mp = (online_Event*)netEvent;
-        EventList_insert(mEventList.end(), mp);
+        cDirtysock_tag_TagFieldGetStructure(text, stats, sizeof(stats), "l*");
+        tLobbyStats playerStats;
+        playerStats.mRank = rank;
+        playerStats.mWins = stats[2];
+        playerStats.mGamesPlayed = stats[2] + stats[3] + stats[4];
+        playerStats.mDisconnects = stats[6];
+        playerStats.mPing = tagF;
+        online_PlayerInfoEvent* event =
+            new ("NetEvent", 0x20000000, 0) online_PlayerInfoEvent(tagM, tagN, tagA, tagP, tagF);
+        event->mStats = playerStats;
+        postEvent(event);
+    } else if (error != kLobbyErr_uusr) {
+        postEvent(new ("NetEvent", 0x20000000, 0) online_ErrorEvent(error));
     }
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("online/lobbyman", startQuickMatch__8LobbyManPCvi);
 #ifdef SKIP_ASM
-extern "C" void LobbyFunctor_onQuickMatchResponse_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv(void* self, void* a1, int a2);
-
-/**
- * Starts a quick-match search ('quik') when the lobby is idle.
- *
- * Only when mState is 1: stores @p matchType in mMatchType and sends KIND = "DeathRace" plus QMFP = the 20 bytes at @p
- * data encoded with the "l*" template (cDirtysock_tag_TagFieldSetStructure) with LobbyMan::sendRequest() (mState 18, 20 s
- * timeout, reply through LobbyMan::LobbyFunctor_onQuickMatchResponse_invoke to LobbyMan::onQuickMatchResponse()).
- *
- * @param data       the search options (five ints; the quick-play popup's miSearchOptions)
- * @param matchType  the game kind, kept in mMatchType
- */
-void LobbyMan::startQuickMatch(const void* data, int matchType)
+// `wishes`: five numbers, what kind of race the player looks for (cFEStateNetQuickPlayPopup).
+void LobbyMan::startQuickMatch(const void* wishes, int ctrlId)
 {
-    int st = *(int*)this;
-    if (st != 0) {
-        bool on = (st == 1);
-        if (on) {
-            char buf[0x100];
-            mMatchType = matchType;
-            buf[0] = 0;
-            cDirtysock_tag_TagFieldSetString(buf, 0x100, "KIND", "DeathRace");
-            cDirtysock_tag_TagFieldSetStructure(buf, 0x100, "QMFP", (const char*)data, 20, "l*");
-            // PORT: function pointer passed through LobbyMan::sendRequest's int parameter.
-            sendRequest(18, 'quik', buf, (int)LobbyFunctor_onQuickMatchResponse_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv, 20.0f);
+    int state = mState;
+    if (state != disconnected) {
+        bool isIdle = state == idle;
+        if (isIdle) {
+            char tags[0x100];
+            mCtrlId = ctrlId;
+            tags[0] = 0;
+            cDirtysock_tag_TagFieldSetString(tags, 0x100, "KIND", "DeathRace");
+            cDirtysock_tag_TagFieldSetStructure(tags, 0x100, "QMFP", (const char*)wishes, 20, "l*");
+            sendRequest(requesting_quickmatch, 'quik', tags, LobbyFunctor_onQuickMatchResponse_invoke, 20.0f);
         }
     }
 }
@@ -3143,75 +1865,41 @@ void LobbyMan::startQuickMatch(const void* data, int matchType)
 //100%
 INCLUDE_ASM("online/lobbyman", cancelQuickMatch__8LobbyMan);
 #ifdef SKIP_ASM
-// PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
-// result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-
-static inline void post_EED8(LobbyMan* self, online_Event* msg)
-{
-    online_Event* mp = msg;
-    EventList_insert(self->mEventList.mpHead, mp);
-}
-
-/**
- * Cancels a quick match or ends the game connection, then returns the lobby to idle.
- *
- * Does nothing when mState is 0. In state 25 (in game) it closes the game connection held at SSXApp->RealFE + 0xB5ABC
- * (lobbyman_getGameConnMan) with cGameConnMan::shutdown(conn, 2) when that is active. In any other state but 1 it sends 'quik' with KIND =
- * "*" straight to LobbyApi_sendCommand() (setting mTimeout to 20.0 and mRequestId; reply to LobbyMan::onQuickMatchResponse()).
- * Then sets mState to 1 and pushes an Event of type 231 onto mEventList.
- */
 void LobbyMan::cancelQuickMatch()
 {
-    int st = *(int*)this;
-    if (st == 0)
+    int state = mState;
+    if (state == disconnected) {
         return;
-    if (st == 25) {
-        if (lobbyman_getGameConnMan()->mState != 0)
-            lobbyman_getGameConnMan()->shutdown(2);
-    } else if (st != 1) {
-        char buf[0x100];
-        buf[0] = 0;
-        cDirtysock_tag_TagFieldSetString(buf, 0x100, "KIND", "*");
-        mTimeout = 20.0f;
-        // PORT: function pointer passed through LobbyApi_sendCommand's int parameter.
-        mRequestId = LobbyApi_sendCommand(mpLobbyApi, 'quik', buf, (int)LobbyFunctor_onQuickMatchResponse_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv, ((char*)this));
     }
-    *(int*)this = 1;
-    int type = 231;
-    online_Event* netEvent = new ("NetEvent", 0x20000000, 0) online_Event(type);
-    post_EED8(this, netEvent);
+    if (state == in_game) {
+        if (lobbyman_getGameConnMan()->mState != 0) {
+            lobbyman_getGameConnMan()->shutdown(2);
+        }
+    } else if (state != idle) {
+        char tags[0x100];
+        tags[0] = 0;
+        cDirtysock_tag_TagFieldSetString(tags, 0x100, "KIND", "*");
+        mTimeout = 20.0f;
+        mRequestId = LobbyApi_sendCommand(mpLobbyApi, 'quik', tags, LobbyFunctor_onQuickMatchResponse_invoke, this);
+    }
+    mState = idle;
+    postEvent(kNetEvent_QuickMatchCancelled);
 }
 #endif
 
 //100%
 INCLUDE_ASM("online/lobbyman", onQuickMatchResponse__8LobbyManP12LobbyApiMsgT);
 #ifdef SKIP_ASM
-// PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
-// result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-
-
-/**
- * Handles the lobby server's reply to a quick-match ('quik') request.
- *
- * On success it moves mState from 18 to 20 (other states are kept). On failure it sets mState to 1 and pushes a
- * type-258 error event (vtable online_ErrorEvent_vtbl) carrying the status. Called only from the LobbyApi callback
- * thunk LobbyMan::LobbyFunctor_onQuickMatchResponse_invoke.
- *
- * @param msg  the LobbyApi reply: mStatus (0 = success), the tag record mpTagText
- */
 void LobbyMan::onQuickMatchResponse(LobbyApiMsgT* msg)
 {
     if (msg->mStatus == 0) {
-        if (mState == 18)
-            mState = 20;
+        if (mState == requesting_quickmatch) {
+            mState = awaiting_quickmatch;
+        }
     } else {
-        mState = 1;
-        int status = msg->mStatus;
-        online_ErrorEvent* event = new ("NetEvent", 0x20000000, 0) online_ErrorEvent(status);
-        online_Event* mp = event;
-        EventList_insert(mEventList.mpHead, mp);
+        mState = idle;
+        int error = msg->mStatus;
+        mEventList.push_back(new ("NetEvent", 0x20000000, 0) online_ErrorEvent(error));
     }
 }
 #endif
@@ -3219,108 +1907,65 @@ void LobbyMan::onQuickMatchResponse(LobbyApiMsgT* msg)
 //100%
 INCLUDE_ASM("online/lobbyman", getnumrooms__8LobbyMan);
 #ifdef SKIP_ASM
-/**
- * Returns the number of rooms in the lobby's room list.
- *
- * @return SortList_getPassCount()'s count for mpRoomList, or 0 when mState is 0
- */
 int LobbyMan::getnumrooms()
 {
-    if (*(int*)this == 0) {
+    if (mState == disconnected) {
         return 0;
     }
-    return SortList_getPassCount((struct SortListT*)mpRoomList);
+    return SortList_getPassCount(mpRoomList);
 }
 #endif
 
 //100%
 INCLUDE_ASM("online/lobbyman", getRoomNameAt__8LobbyMani);
 #ifdef SKIP_ASM
-/**
- * Returns the name of a room in the room list.
- *
- * Looks entry @p roomIndex of mpRoomList up with SortList_getAt(); the name is the entry + 0x1C. Likely bug: there is
- * no null check, so an index out of range returns (char*)0x1C.
- *
- * @param roomIndex  index into the room list
- * @return the room's name, or 0 when mState is 0
- */
 char* LobbyMan::getRoomNameAt(int roomIndex)
 {
-    if (mState == 0) {
+    if (mState == disconnected) {
         return 0;
     }
-    return (char*)SortList_getAt(mpRoomList, roomIndex) + 0x1C;
+    return ((LobbyApiRoomT*)SortList_getAt(mpRoomList, roomIndex))->strName;
 }
 #endif
 
 //100%
 INCLUDE_ASM("online/lobbyman", isRoomLocked__8LobbyMani);
 #ifdef SKIP_ASM
-static inline short getFlags(void* p)
-{
-    return *(short*)((char*)p + 0xA);
-}
-
-/**
- * Tells whether a room in the room list is locked (bit 0 of its halfword at +0xA).
- *
- * Looks entry @p roomIndex of mpRoomList up with SortList_getAt(). The lobby menu shows the result as the room's lock.
- * Likely bug: there is no null check on the entry.
- *
- * @param roomIndex  index into the room list
- * @return 1 when the room's bit is set, otherwise 0 (also when mState is 0)
- */
 int LobbyMan::isRoomLocked(int roomIndex)
 {
-    if (*(int*)this == 0) {
+    if (mState == disconnected) {
         return 0;
     }
-    return getFlags(SortList_getAt(mpRoomList, roomIndex)) & 1;
+    return (((LobbyApiRoomT*)SortList_getAt(mpRoomList, roomIndex))->iFlags & kLOBBYROOM_LOCKED) != 0;
 }
 #endif
 
 //100%
 INCLUDE_ASM("online/lobbyman", getNumUsers__8LobbyMan);
 #ifdef SKIP_ASM
-/**
- * Returns the number of players in the current room's user list.
- *
- * @return SortList_getPassCount()'s count for mpUserList, or 0 when mState is 0
- */
 int LobbyMan::getNumUsers()
 {
-    if (*(int*)this == 0) {
+    if (mState == disconnected) {
         return 0;
     }
-    return SortList_getPassCount((struct SortListT*)mpUserList);
+    return SortList_getPassCount(mpUserList);
 }
 #endif
 
 //100%
 INCLUDE_ASM("online/lobbyman", getUserName__8LobbyManiPi);
 #ifdef SKIP_ASM
-// PORT: the unit declares SortList_getAt with one parameter; this caller passes (list, index).
-void* SortList_getAt_2(void* list, int idx) __asm__("SortList_getAt");
-
-/**
- * Returns the name of a player in the room's user list, optionally with a flag bit.
- *
- * @param idx      index into mpUserList
- * @param outFlag  receives bit 21 of the entry's word +0x4, or 0 to skip it (written only when the entry exists)
- * @return the entry's name (entry + 0x8), " " (str_sp_c) when there is no such entry, or 0 when mState is 0
- */
-char* LobbyMan::getUserName(int idx, int* outFlag)
+char* LobbyMan::getUserName(int idx, int* outIsSelf)
 {
-    if (*(int*)this == 0) {
+    if (mState == disconnected) {
         return 0;
     }
-    char* userEntry = (char*)SortList_getAt_2(mpUserList, idx);
-    if (userEntry != 0) {
-        if (outFlag != 0) {
-            *outFlag = (*(int*)(userEntry + 0x4) >> 21) & 1;
+    LobbyApiUserT* user = (LobbyApiUserT*)SortList_getAt(mpUserList, idx);
+    if (user != 0) {
+        if (outIsSelf != 0) {
+            *outIsSelf = (user->iFlags & kLOBBYUSER_SELF) != 0;
         }
-        return userEntry + 8;
+        return user->strName;
     }
     return " ";
 }
@@ -3329,23 +1974,15 @@ char* LobbyMan::getUserName(int idx, int* outFlag)
 //100%
 INCLUDE_ASM("online/lobbyman", getUserFlag__8LobbyMani);
 #ifdef SKIP_ASM
-/**
- * Returns bit 21 of a user-list entry's word +0x4 (the flag LobbyMan::getUserName() reports).
- *
- * Looks entry @p userIndex of mpUserList up with SortList_getAt().
- *
- * @param userIndex  index into the user list
- * @return the bit, or 0 when mState is 0 or there is no such entry
- */
 int LobbyMan::getUserFlag(int userIndex)
 {
-    void* userEntry;
-    if (*(int*)this == 0) {
+    LobbyApiUserT* user;
+    if (mState == disconnected) {
         return 0;
     }
-    userEntry = SortList_getAt(mpUserList, userIndex);
-    if (userEntry != 0) {
-        return (*(int*)((char*)userEntry + 0x4) >> 21) & 1;
+    user = (LobbyApiUserT*)SortList_getAt(mpUserList, userIndex);
+    if (user != 0) {
+        return (user->iFlags & kLOBBYUSER_SELF) != 0;
     }
     return 0;
 }
@@ -3354,44 +1991,25 @@ int LobbyMan::getUserFlag(int userIndex)
 //100%
 INCLUDE_ASM("online/lobbyman", getUserInfo__8LobbyManiP11tLobbyStats);
 #ifdef SKIP_ASM
-// A room user record (LobbyApi's '+usr' record, LobbyApi_update's User_95C8; names ours, from its tags).
-struct sDsPeerK2 {
-    char pad_0x00[0x28];
-    char ping[0xC];      // 0x28 the "P" text
-    int rank;            // 0x34 the "R" number
-    char record[1];      // 0x38 the "S" stats record
-};
-
-/**
- * Fills a small info block about a player in the room's user list.
- *
- * Does nothing when mState is 0. For entry @p userIndex of mpUserList it stores the entry's word +0x34 in @p out +0x0
- * and the number parsed (atoi, base 10) from its text at +0x28 in @p out +0x10, then decodes the stats record at +0x38
- * with the "l*" template and stores item 2 at +0x4, items 2 + 3 + 4 at +0x8 and item 6 at +0xC. Without an entry +0x0
- * and +0x10 are 0 and the stats come from decoding a null record.
- *
- * @param userIndex   index into mpUserList
- * @param out  receives the five words
- */
 void LobbyMan::getUserInfo(int userIndex, tLobbyStats* out)
 {
-    if (mState != 0) {
-        int st[16];
-        const char* rec;
-        sDsPeerK2* userEntry = (sDsPeerK2*)SortList_getAt(mpUserList, userIndex);
-        if (userEntry != 0 && userEntry->record != 0) {
-            rec = userEntry->record;
-            out->mRank = userEntry->rank;
-            out->mPing = atoi(userEntry->ping);
+    if (mState != disconnected) {
+        int stats[16];
+        const char* text;
+        LobbyApiUserT* user = (LobbyApiUserT*)SortList_getAt(mpUserList, userIndex);
+        if (user != 0 && user->strStat != 0) {
+            text = user->strStat;
+            out->mRank = user->iRank;
+            out->mPing = atoi(user->strPing);
         } else {
             out->mRank = 0;
-            rec = 0;
+            text = 0;
             out->mPing = 0;
         }
-        cDirtysock_tag_TagFieldGetStructure(rec, st, 0x40, "l*");
-        out->mWins = st[2];
-        out->mGamesPlayed = st[2] + st[3] + st[4];
-        out->mDisconnects = st[6];
+        cDirtysock_tag_TagFieldGetStructure(text, stats, sizeof(stats), "l*");
+        out->mWins = stats[2];
+        out->mGamesPlayed = stats[2] + stats[3] + stats[4];
+        out->mDisconnects = stats[6];
     }
 }
 #endif
@@ -3399,73 +2017,53 @@ void LobbyMan::getUserInfo(int userIndex, tLobbyStats* out)
 //100%
 INCLUDE_ASM("online/lobbyman", getNumRankRows__8LobbyMan);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-
-
-static inline int handleCount_F338(void* h)
+// Found by peak3project (github.com/peak3project/ssx3).
+static inline int getListCount(SortListT* list)
 {
-    return h ? SortList_getCount((struct SortListT*)h) : 0;
+    return list ? SortList_getCount(list) : 0;
 }
 
-/**
- * Returns how many rows the selected rank list's snapshot holds.
- *
- * @return SortList_getCount()'s count for mRankSnapshot[mRankSlot], or 0 when there is no snapshot or mState is 0
- */
 unsigned int LobbyMan::getNumRankRows()
 {
-    LobbyMan* self = this;
-    if (self->mState == 0)
+    LobbyMan* lobbyMan = this;
+    if (lobbyMan->mState == disconnected) {
         return 0;
-    return handleCount_F338(self->mRankSnapshot[self->mRankSlot]);
+    }
+    return getListCount(lobbyMan->mRankSnapshot[lobbyMan->mRankSlot]);
 }
 #endif
 
 //100%
 INCLUDE_ASM("online/lobbyman", getRankRow__8LobbyManiPiT2);
 #ifdef SKIP_ASM
-/**
- * Returns a row of the selected rank list and decodes two of its numbers.
- *
- * Looks up row @p rowIndex in mRankSnapshot[mRankSlot] (SortList_getAt), decodes the text at entry + 0x28 with the "l*"
- * template into two ints, stores the second in @p outB and, for slots other than 0, the first in @p outA; slot 0 gets
- * the entry's first word instead. Nothing is written when the row is missing.
- *
- * @param rowIndex    row index
- * @param outA  receives the row's first value
- * @param outB  receives the row's second value
- * @return the row entry, or 0 when it is missing or mState is 0
- */
-void* LobbyMan::getRankRow(int rowIndex, int* outA, int* outB)
+// The first ranking goes by the points, the others by the first number of the player's results there.
+LobbyApiRankT* LobbyMan::getRankRow(int rowIndex, int* outValue, int* outSecond)
 {
-    if (mState == 0)
+    if (mState == disconnected) {
         return 0;
-    char* rankEntry = (char*)SortList_getAt(mRankSnapshot[mRankSlot], rowIndex);
-    if (rankEntry != 0) {
-        int st[2];
-        cDirtysock_tag_TagFieldGetStructure(rankEntry + 0x28, st, 8, "l*");
-        *outB = st[1];
-        if (mRankSlot != 0)
-            *outA = st[0];
-        else
-            *outA = *(int*)rankEntry;
     }
-    return rankEntry;
+    LobbyApiRankT* rank = (LobbyApiRankT*)SortList_getAt(mRankSnapshot[mRankSlot], rowIndex);
+    if (rank != 0) {
+        int stats[2];
+        cDirtysock_tag_TagFieldGetStructure(rank->strStat, stats, sizeof(stats), "l*");
+        *outSecond = stats[1];
+        if (mRankSlot != 0) {
+            *outValue = stats[0];
+        } else {
+            *outValue = rank->iPoints;
+        }
+    }
+    return rank;
 }
 #endif
 
 //100%
 INCLUDE_ASM("online/lobbyman", isInRoom__8LobbyMan);
 #ifdef SKIP_ASM
-/**
- * Tells whether the lobby connection reports a current room.
- *
- * @return true when mState is non-zero and LobbyApi_getText(mpLobbyApi, 'room') gives a non-empty string
- */
 bool LobbyMan::isInRoom()
 {
     char* room;
-    if (*(int*)this == 0) {
+    if (mState == disconnected) {
         return false;
     }
     room = LobbyApi_getText(mpLobbyApi, 'room');
@@ -3476,104 +2074,61 @@ bool LobbyMan::isInRoom()
 //100%
 INCLUDE_ASM("online/lobbyman", challengeUser__8LobbyManii);
 #ifdef SKIP_ASM
-extern "C" void challengePlayer__8LobbyManPCci(void*, char*, int);
-
-/**
- * Challenges a player from the room's user list: passes the name of entry @p idx (LobbyMan::getUserName) to LobbyMan::challengePlayer().
- *
- * @param idx        index into mpUserList
- * @param matchType  the game kind, passed on
- */
-void LobbyMan::challengeUser(int idx, int matchType)
+void LobbyMan::challengeUser(int idx, int ctrlId)
 {
-    challengePlayer(getUserName(idx, 0), matchType);
+    challengePlayer(getUserName(idx, 0), ctrlId);
 }
 #endif
 
 //100%
 INCLUDE_ASM("online/lobbyman", challengePlayer__8LobbyManPCci);
 #ifdef SKIP_ASM
-extern int cCommSystem_getSignature_F4C0(void* comm) __asm__("getSignature__11cCommSystem");
-// LobbyMan::sendPrivateMessage is used as void here (its v0 is only a pass-through of its last call).
-void LobbyMan_sendPrivateMessage_v(LobbyMan* self, const char* recipient, const char* text)
-    __asm__("sendPrivateMessage__8LobbyManPCcT1");
-
-
-
-/**
- * Challenges a player: sends a "challenge" private message with the race setup and waits for the answer.
- *
- * Does nothing when mState is 0. Sets mIsHost to 1, assigns @p name to mOpponent and stores @p matchType in mMatchType.
- * It then formats "%s %d %d %d %d %d %d %d %d %s %d %d %d %d" into a 64-byte buffer: "challenge", the location id
- * (cBENewRaceInterface::getLocationID), cBENewRaceInterface_newRace's cGameMode and cGameEvent,
- * cBENetworkInterface_networkOpt.bIsRankedGame, bits 0x40 and 0x100 of D_005308D0, iNumberAI, bit 0x80 of D_005308D0,
- * cCommSystem::getSignature(), then mStats.mWins, mGamesPlayed, mDisconnects and mRank. LobbyMan::sendPrivateMessage() sends it to
- * mOpponent, and mState becomes 22. The first cBE_getInterface__Fv(SSXApp->BE, 7) call's result is unused.
- *
- * @param name  the challenged persona
- * @param matchType    the game kind, kept in mMatchType
- */
-void LobbyMan::challengePlayer(const char* name, int matchType)
+// Sends the "challenge" message with the race as it is set up now and this player's results: onchatmsg() reads it.
+void LobbyMan::challengePlayer(const char* name, int ctrlId)
 {
-    if (mState == 0)
+    if (mState == disconnected) {
         return;
+    }
     mIsHost = 1;
-    cBXString_operatorE1(&mOpponent, name);
-    mMatchType = matchType;
+    mOpponent = name;
+    mCtrlId = ctrlId;
     SSXApp->BE->getInterface(7);
-    int locationID = ((cBENewRaceInterface*)cBE::getBE()->getInterface(0))->getLocationID();
-    int flags = cBERules_mRules.MyRules.Flags;
-    int event = cBENewRaceInterface_newRace.cGameMode;
-    int track = cBENewRaceInterface_newRace.cGameEvent;
-    int y = cBENetworkInterface_networkOpt.bIsRankedGame;
-    int ai = cBENewRaceInterface_newRace.iNumberAI;
-    bool multipliers = (flags & 0x40) != 0;
-    bool powerUps = (flags & 0x100) != 0;
-    bool pointIcons = (flags & 0x80) != 0;
-    char buf[0x40];
-    sprintf(buf, "%s %d %d %d %d %d %d %d %d %s %d %d %d %d", "challenge", locationID, event, track, y, multipliers,
-            powerUps, ai, pointIcons,
-            cCommSystem_getSignature_F4C0(cCommSystem_mCommSystem),
-            mStats.mWins, mStats.mGamesPlayed, mStats.mDisconnects, mStats.mRank);
-    LobbyMan_sendPrivateMessage_v(this, mOpponent.Str, buf);
-    mState = 22;
+    int locationId = ((cBENewRaceInterface*)cBE::getBE()->getInterface(0))->getLocationID();
+    int rules = cBERules_mRules.MyRules.Flags;
+    int gameMode = cBENewRaceInterface_newRace.cGameMode;
+    int gameEvent = cBENewRaceInterface_newRace.cGameEvent;
+    int ranked = cBENetworkInterface_networkOpt.bIsRankedGame;
+    int numberAI = cBENewRaceInterface_newRace.iNumberAI;
+    bool noMultipliers = (rules & 0x40) != 0;
+    bool noPowerUps = (rules & 0x100) != 0;
+    bool noPointIcons = (rules & 0x80) != 0;
+    char text[0x40];
+    sprintf(text, "%s %d %d %d %d %d %d %d %d %s %d %d %d %d", "challenge", locationId, gameMode, gameEvent, ranked,
+            noMultipliers, noPowerUps, numberAI, noPointIcons, cCommSystem_mCommSystem->getSignature(), mStats.mWins,
+            mStats.mGamesPlayed, mStats.mDisconnects, mStats.mRank);
+    sendPrivateMessage(mOpponent.Str, text);
+    mState = awaiting_game;
 }
 #endif
 
 //100%
 INCLUDE_ASM("online/lobbyman", cancelChallenge__8LobbyManii);
 #ifdef SKIP_ASM
-extern "C" void leaveGame__8LobbyMani(LobbyMan* self, int type);
-
-/**
- * Cancels the lobby challenge or game in progress and optionally tells the front end.
- *
- * Does nothing when mState is 0. In the challenge states 21, 22 and 24 it first sends "abortChal" to mOpponent
- * (LobbyMan::sendAbortChallenge) when @p flag is set, cancels the pending request (LobbyApi_cancelCallbacks(mpLobbyApi, mRequestId)) and sends an
- * empty "chal" request (LobbyMan::clearChallenge, which sets mState to 1). In state 25 (in game) it calls LobbyMan::leaveGame(self, 0)
- * instead. With @p notify set it then posts an online::Event of type 238 (vtable online_Event_vtbl) on mEventList. The
- * update LobbyMan::update calls it when the state-24 timeout runs out; the challenge popup calls it to cancel.
- *
- * @param notify  nonzero to post the type-238 event
- * @param flag    nonzero to send "abortChal" to the opponent first (challenge states only)
- */
-void LobbyMan::cancelChallenge(int notify, int flag)
+void LobbyMan::cancelChallenge(int notify, int tellOpponent)
 {
-    int st = *(int*)this;
-    if (st != 0) {
-        if (st == 21 || st == 22 || st == 0x18) {
-            if (flag)
+    int state = mState;
+    if (state != disconnected) {
+        if (state == sending_challenge || state == awaiting_game || state == awaiting_play) {
+            if (tellOpponent) {
                 sendAbortChallenge();
+            }
             LobbyApi_cancelCallbacks(mpLobbyApi, mRequestId);
             clearChallenge();
-        } else if (st == 25) {
+        } else if (state == in_game) {
             leaveGame(0);
         }
         if (notify) {
-            int type = 238;
-            online_Event* netEvent = new ("NetEvent", 0x20000000, 0) online_Event(type);
-            online_Event* mp = netEvent;
-            EventList_insert(mEventList.mpHead, mp);
+            postEvent(kNetEvent_ChallengeAborted);
         }
     }
 }
@@ -3582,31 +2137,19 @@ void LobbyMan::cancelChallenge(int notify, int flag)
 //100%
 INCLUDE_ASM("online/lobbyman", leaveGame__8LobbyMani);
 #ifdef SKIP_ASM
-/**
- * Leaves the lobby game in progress and optionally posts an event of the given type.
- *
- * Does nothing when mState is 0. In state 25 (in game) it sets mTimeout to 20.0, sends a "chal" request (LobbyApi_sendCommand,
- * no callback) whose record holds PERS="*" (str_star), and sets mState to 1. When @p type is nonzero it then posts an
- * online::Event of that type (vtable online_Event_vtbl) on mEventList. The challenge-received popup calls it to back
- * out of an accepted game.
- *
- * @param type   event type to post, or 0 for none
- */
-void LobbyMan::leaveGame(int type)
+void LobbyMan::leaveGame(int event)
 {
-    if (*(int*)this != 0) {
-        if (*(int*)this == 25) {
-            char buf[0x100];
+    if (mState != disconnected) {
+        if (mState == in_game) {
+            char tags[0x100];
             mTimeout = 20.0f;
-            buf[0] = 0;
-            cDirtysock_tag_TagFieldSetString(buf, 0x100, "PERS", "*");
-            LobbyApi_sendCommand(mpLobbyApi, 'chal', buf, 0, 0);
-            *(int*)this = 1;
+            tags[0] = 0;
+            cDirtysock_tag_TagFieldSetString(tags, 0x100, "PERS", "*");
+            LobbyApi_sendCommand(mpLobbyApi, 'chal', tags, 0, 0);
+            mState = idle;
         }
-        if (type != 0) {
-            online_Event* netEvent = new ("NetEvent", 0x20000000, 0) online_Event(type);
-            online_Event* mp = netEvent;
-            EventList_insert(mEventList.mpHead, mp);
+        if (event != 0) {
+            postEvent(event);
         }
     }
 }
@@ -3615,55 +2158,34 @@ void LobbyMan::leaveGame(int type)
 //100%
 INCLUDE_ASM("online/lobbyman", clearChallenge__8LobbyMan);
 #ifdef SKIP_ASM
-/**
- * Sends an empty "chal" request and sets the lobby state back to 1 (ready).
- *
- * The record is the empty string str_empty_i and no reply callback is registered.
- */
 void LobbyMan::clearChallenge()
 {
-    LobbyApi_sendCommand(mpLobbyApi, 'chal', str_empty_i, 0, 0);
-    *(int*)this = 1;
+    LobbyApi_sendCommand(mpLobbyApi, 'chal', "", 0, 0);
+    mState = idle;
 }
 #endif
 
 //100%
 INCLUDE_ASM("online/lobbyman", onchallengeresponse__8LobbyManP12LobbyApiMsgT);
 #ifdef SKIP_ASM
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern "C" void sendLockChallenge__8LobbyManPCci(LobbyMan* self, int a1, int a2);
-
-/**
- * Handles the lobby server's reply to a "chal" (challenge) request.
- *
- * The callback thunk LobbyMan::LobbyFunctor_onchallengeresponse_invoke calls it; LobbyMan::sendHostChallenge and LobbyMan::sendGuestChallenge register it. It reads the reply's "MODE"
- * field (up to 15 characters, default ""). A reply with an error code (mStatus of @p msg) in state 21 sets
- * mState to 1, sends "abortChal" to mOpponent (LobbyMan::sendAbortChallenge) and posts an online error event of type 258 (vtable
- * online_ErrorEvent_vtbl) carrying the code. Otherwise, in state 21: MODE "chal" sends "lockChal" to mOpponent and
- * enters state 24 (LobbyMan::sendLockChallenge); "play" sets mState to 24 and mTimeout and the countdown
- * LobbyMan::challengeCountdown to 20.0; "idle" does nothing.
- *
- * @param msg   the LobbyApi reply: error code mStatus, tag record pointer mpTagText
- */
 void LobbyMan::onchallengeresponse(LobbyApiMsgT* msg)
 {
-    char buf[16];
-    cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, "MODE"), buf, 0x10, "");
+    char mode[16];
+    getTagText(msg, "MODE", mode, 0x10);
     if (msg->mStatus != 0) {
-        if (*(int*)this == 21) {
-            *(int*)this = 1;
+        if (mState == sending_challenge) {
+            mState = idle;
             sendAbortChallenge();
-            online_ErrorEvent* event = new ("NetEvent", 0x20000000, 0) online_ErrorEvent(msg->mStatus);
-            online_Event* mp = event;
-            EventList_insert(mEventList.mpHead, mp);
+            mEventList.push_back(new ("NetEvent", 0x20000000, 0) online_ErrorEvent(msg->mStatus));
         }
-    } else if (strcmp(buf, "chal") == 0) {
-        if (*(int*)this == 21)
-            this->sendLockChallenge(mOpponent.Str, 0x18);
-    } else if (strcmp(buf, "idle") == 0) {
-    } else if (strcmp(buf, "play") == 0) {
-        if (*(int*)this == 21) {
-            *(int*)this = 0x18;
+    } else if (strcmp(mode, "chal") == 0) {
+        if (mState == sending_challenge) {
+            sendLockChallenge(mOpponent.Str, awaiting_play);
+        }
+    } else if (strcmp(mode, "idle") == 0) {
+    } else if (strcmp(mode, "play") == 0) {
+        if (mState == sending_challenge) {
+            mState = awaiting_play;
             mTimeout = 20.0f;
             LobbyMan::challengeCountdown = 20.0f;
         }
@@ -3671,71 +2193,42 @@ void LobbyMan::onchallengeresponse(LobbyApiMsgT* msg)
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("online/lobbyman", sendHostChallenge__8LobbyManPCc);
 #ifdef SKIP_ASM
-extern "C" void LobbyFunctor_onchallengeresponse_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv(void* self, void* a1, int a2);
-
-/**
- * Sends a "chal" challenge request for the given persona as the host side and enters state 21.
- *
- * The record holds PERS = @p name and HOST="1" (str_1_d). It sets mState to 1, then LobbyMan::sendRequest sends the request
- * with the reply callback LobbyMan::LobbyFunctor_onchallengeresponse_invoke (which runs LobbyMan::onchallengeresponse), sets mState to 21 and mTimeout to
- * 20.0 and stores mRequestId. Called from LobbyMan::onchatmsg.
- *
- * @param name  persona name sent as PERS
- */
 void LobbyMan::sendHostChallenge(const char* name)
 {
-    char buf[0x100];
-    buf[0] = 0;
-    cDirtysock_tag_TagFieldSetString(buf, 0x100, "PERS", name);
-    cDirtysock_tag_TagFieldSetString(buf, 0x100, "HOST", "1");
-    *(int*)this = 1;
-    // PORT: function pointer passed through LobbyMan::sendRequest's int parameter.
-    sendRequest(21, 'chal', buf, (int)LobbyFunctor_onchallengeresponse_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv, 20.0f);
+    char tags[0x100];
+    tags[0] = 0;
+    cDirtysock_tag_TagFieldSetString(tags, 0x100, "PERS", name);
+    cDirtysock_tag_TagFieldSetString(tags, 0x100, "HOST", "1");
+    mState = idle;
+    sendRequest(sending_challenge, 'chal', tags, LobbyFunctor_onchallengeresponse_invoke, 20.0f);
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("online/lobbyman", sendGuestChallenge__8LobbyManPCc);
 #ifdef SKIP_ASM
-/**
- * Sends a "chal" challenge request for the given persona as the non-host side and enters state 24.
- *
- * Like LobbyMan::sendHostChallenge(), but sends HOST="0" (str_0_c) and the new state is 24.
- *
- * @param name  persona name sent as PERS
- */
 void LobbyMan::sendGuestChallenge(const char* name)
 {
-    char buf[0x100];
-    buf[0] = 0;
-    cDirtysock_tag_TagFieldSetString(buf, 0x100, "PERS", name);
-    cDirtysock_tag_TagFieldSetString(buf, 0x100, "HOST", "0");
-    *(int*)this = 1;
-    // PORT: function pointer passed through LobbyMan::sendRequest's int parameter.
-    sendRequest(0x18, 'chal', buf, (int)LobbyFunctor_onchallengeresponse_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv, 20.0f);
+    char tags[0x100];
+    tags[0] = 0;
+    cDirtysock_tag_TagFieldSetString(tags, 0x100, "PERS", name);
+    cDirtysock_tag_TagFieldSetString(tags, 0x100, "HOST", "0");
+    mState = idle;
+    sendRequest(awaiting_play, 'chal', tags, LobbyFunctor_onchallengeresponse_invoke, 20.0f);
 }
 #endif
 
 //100%
 INCLUDE_ASM("online/lobbyman", lockChallenge__8LobbyManPCci);
 #ifdef SKIP_ASM
-/**
- * Records the match type and locks the challenge with a player (state 23).
- *
- * Does nothing when mState is 0; otherwise stores @p matchType in mMatchType and calls LobbyMan::sendLockChallenge(self, recipient,
- * 23), which sends "lockChal" to @p recipient.
- *
- * @param recipient  name of the challenged player (a string pointer passed as an int)
- * @param matchType  the game kind stored in mMatchType
- */
-void LobbyMan::lockChallenge(const char* recipient, int matchType)
+void LobbyMan::lockChallenge(const char* name, int ctrlId)
 {
-    if (mState != 0) {
-        mMatchType = matchType;
-        sendLockChallenge(recipient, 23);
+    if (mState != disconnected) {
+        mCtrlId = ctrlId;
+        sendLockChallenge(name, locking_challenge);
     }
 }
 #endif
@@ -3743,37 +2236,21 @@ void LobbyMan::lockChallenge(const char* recipient, int matchType)
 //100%
 INCLUDE_ASM("online/lobbyman", sendPrivateMessage__8LobbyManPCcT1);
 #ifdef SKIP_ASM
-/**
- * Sends a private lobby message (a "mesg" request) to a player.
- *
- * Builds a 256-byte record with PRIV = @p recipient, TEXT = @p text and ATTR flags 0x40004000, and sends it with
- * LobbyApi_sendCommand(mpLobbyApi, 'mesg', ..). The reply callback LobbyFunctor_onmessagesent_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv runs the empty func_0025FC20. It does not
- * touch mState or mRequestId. The challenge protocol uses it for its control words ("decline", "abortChal",
- * "lockChal").
- *
- * @param recipient  name of the receiving player (a string pointer passed as an int)
- * @param text       the message text
- * @return the request handle LobbyApi_sendCommand() returns
- */
-int LobbyMan::sendPrivateMessage(const char* recipient, const char* text)
+void LobbyMan::sendPrivateMessage(const char* recipient, const char* text)
 {
-    char buf[0x100];
-    buf[0] = 0;
-    cDirtysock_tag_TagFieldSetString(buf, 0x100, "PRIV", recipient);
-    cDirtysock_tag_TagFieldSetString(buf, 0x100, "TEXT", text);
-    cDirtysock_tag_TagFieldSetFlags(buf, 0x100, "ATTR", 0x40004000);
-    // PORT: function pointer passed through LobbyApi_sendCommand's int parameter.
-    return LobbyApi_sendCommand(mpLobbyApi, 'mesg', buf, (int)LobbyFunctor_onmessagesent_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv, this);
+    char tags[0x100];
+    tags[0] = 0;
+    cDirtysock_tag_TagFieldSetString(tags, 0x100, "PRIV", recipient);
+    cDirtysock_tag_TagFieldSetString(tags, 0x100, "TEXT", text);
+    cDirtysock_tag_TagFieldSetFlags(tags, 0x100, "ATTR", 0x40004000);
+    LobbyApi_sendCommand(mpLobbyApi, 'mesg', tags, LobbyFunctor_onmessagesent_invoke, this);
 }
 #endif
 
 //100%
 INCLUDE_ASM("online/lobbyman", onmessagesent__8LobbyManP12LobbyApiMsgT);
 #ifdef SKIP_ASM
-/**
- * Does nothing: the reply handler for private "mesg" requests (run by the thunk LobbyFunctor_onmessagesent_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv) has an empty body.
- */
-void func_0025FC20(void* self)
+void LobbyMan::onmessagesent(LobbyApiMsgT* msg)
 {
 }
 #endif
@@ -3781,56 +2258,29 @@ void func_0025FC20(void* self)
 //100%
 INCLUDE_ASM("online/lobbyman", sendDecline__8LobbyManPCc);
 #ifdef SKIP_ASM
-/**
- * Sends "decline" as a private lobby message to a player (LobbyMan::sendPrivateMessage).
- *
- * @param playerName  name of the player whose challenge is declined (a string pointer passed as an int)
- * @return LobbyMan::sendPrivateMessage()'s result
- */
-int LobbyMan::sendDecline(const char* playerName)
+void LobbyMan::sendDecline(const char* playerName)
 {
-    return sendPrivateMessage(playerName, "decline");
+    sendPrivateMessage(playerName, "decline");
 }
 #endif
 
 //100%
 INCLUDE_ASM("online/lobbyman", sendAbortChallenge__8LobbyMan);
 #ifdef SKIP_ASM
-/**
- * Sends "abortChal" as a private lobby message to the current opponent (mOpponent, +0x98) with LobbyMan::sendPrivateMessage().
- *
- * @return LobbyMan::sendPrivateMessage()'s result
- */
-int LobbyMan::sendAbortChallenge()
+void LobbyMan::sendAbortChallenge()
 {
-    return sendPrivateMessage(mOpponent.Str, "abortChal");
+    sendPrivateMessage(mOpponent.Str, "abortChal");
 }
 #endif
 
 //100%
 INCLUDE_ASM("online/lobbyman", sendLockChallenge__8LobbyManPCci);
 #ifdef SKIP_ASM
-// PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
-// result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-
-/**
- * Sends "lockChal" to a player, switches to the given challenge state and restarts the challenge timer.
- *
- * After the private message (LobbyMan::sendPrivateMessage) it stores @p newState in mState, posts an online::Event of type 272 (vtable
- * online_Event_vtbl) on mEventList, sets mTimeout to 20.0 and the countdown LobbyMan::challengeCountdown to 21.0.
- *
- * @param playerName    name of the player (a string pointer passed as an int)
- * @param newState    the new mState (23 from LobbyMan::lockChallenge, 24 from LobbyMan::onchallengeresponse)
- */
 void LobbyMan::sendLockChallenge(const char* playerName, int newState)
 {
     sendPrivateMessage(playerName, "lockChal");
-    int kind = 272;
     mState = newState;
-    online_Event* netEvent = new ("NetEvent", 0x20000000, 0) online_Event(kind);
-    online_Event* mp = netEvent;
-    EventList_insert(mEventList.mpHead, mp);
+    postEvent(kNetEvent_ChallengeLocked);
     mTimeout = 20.0f;
     LobbyMan::challengeCountdown = 21.0f;
 }
@@ -3839,345 +2289,274 @@ void LobbyMan::sendLockChallenge(const char* playerName, int newState)
 //100%
 INCLUDE_ASM("online/lobbyman", reportRaceResult__8LobbyManiiiPC11tRiderStatsT4);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-// PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
-// result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-
-
-
-
-
-
-
-
-
-
-
-// Queue a simple tag message {type, online_Event_vtbl vtable} on the session's list.
-static inline void postMsg(LobbyMan* self, int type)
+// Found by peak3project (github.com/peak3project/ssx3).
+static inline cGameComm* getGameComm()
 {
-    online_Event* m = new ("NetEvent", 0x20000000, 0) online_Event(type);
-    online_Event* mp = m;
-    EventList_insert(self->mEventList.mpHead, mp);
+    return cGameComm_mGameComm;
 }
 
-
-
-// PORT: fptoui is libgcc's __fixunssfsi (float -> unsigned); called by its address name.
-extern "C" void LobbyFunctor_onresultsreportresponse_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv(void* self, void* a1, int a2);
-extern int cGameModeMan_uiFinalScores[];
-
-static inline cGameComm* Race() { return cGameComm_mGameComm; }
-
-// 1 when the value is set.
-static inline int IsSet(int v)
+static inline int isSet(int value)
 {
-    int r = 0;
-    if (v != 0)
-        r = 1;
-    return r;
+    int set = 0;
+    if (value != 0) {
+        set = 1;
+    }
+    return set;
 }
 
-// Time from the race start to a finish time (0 when not set).
-static inline int RaceTime(int end)
+// A time since the start of the race; 0 stays 0.
+static inline int getRaceTime(int time)
 {
-    int t = 0;
-    if (end != 0)
-        t = end - Race()->mRaceStartTime;
-    return t;
+    int raceTime = 0;
+    if (time != 0) {
+        raceTime = time - getGameComm()->mRaceStartTime;
+    }
+    return raceTime;
 }
 
-/**
- * Reports the result of a finished online race to the lobby server (a "rank" request).
- *
- * Does nothing when mState is 0. Builds a 0x800-byte tag record from cGameComm_mGameComm, the network options
- * cBENetworkInterface_networkOpt and both riders' stats. The *0 fields describe the host and the *1 fields the other
- * rider: bIsHost picks whether the host is this machine's side A (mLocalFinishedRace, mLocalDisconnected,
- * mLocalEndTime, mCheating[0], @p statsA, @p idxA) or the peer's side B (the remote flags, mRemoteEndTime,
- * mCheating[1], @p statsB, @p idxB).
- * Fields: WHEN (mWhen), REPT (the reporter: mHostName on the host, else mOppoName), AUTH (mAuth, only with @p
- * sendName), COMMERR, SCOMERR, PINGRSLT, STALLCNT, CERRSTAT, CERRFLGS, DIDQUIT0/1, FINISH0/1, DNF0/1
- * (cGameModeMan::bDidNotFinish), RSLTSLCK (game-mode manager +0x9C), RACETRA0 (the location id), RACEEVE0
- * (cBENewRaceInterface_newRace.cGameEvent; for locations 14..16 it becomes 0 when that is 4, else 1), DESYNC, then per
- * rider NAME (mHostName / mOppoName), QUIT (race time from mRaceStartTime to the end time when the rider did not
- * finish), CHEAT (mCheating), DISC (the same time when a significant comm error is put on that side), CHARACTER,
- * RACETIM or SCORE (cGameModeMan_uiFinalScores; SCORE when RACEEVE0 is
- * nonzero) and the trick and speed totals (SPINDEG .. PLOSTRE, floats converted with fptoui). It sends the record with
- * LobbyMan::sendRequest (state unchanged, callback LobbyMan::LobbyFunctor_onresultsreportresponse_invoke, which runs LobbyMan::onresultsreportresponse, timeout 20.0)
- * and posts an online::Event of type 0x100 on mEventList. Likely bug: CHARACTER0 is always MyCharacterID, so on the
- * non-host side both CHARACTER0 and CHARACTER1 are this player's character.
- *
- * @param sendName  nonzero to include the AUTH field (the trophy-room caller passes bIsRankedGame)
- * @param idxA      this machine's rider index into cGameModeMan::bDidNotFinish / cGameModeMan_uiFinalScores (the
- * caller passes !bIsHost)
- * @param idxB      the peer's rider index (the caller passes bIsHost != 0)
- * @param statsA    this machine's race statistics (networkOpt MyStats)
- * @param statsB    the peer's race statistics (networkOpt OpponentStats)
- */
-void LobbyMan::reportRaceResult(int sendName, int idxA, int idxB, const tRiderStats* statsA,
+// Both players' games report the race: rider A and its stats are this player's, B the opponent's. In the report, 0
+// is the host's and 1 the other's. Retail bug: CHARACTER0 is always this player's character, so the guest reports
+// its own for both.
+void LobbyMan::reportRaceResult(int sendAuth, int riderA, int riderB, const tRiderStats* statsA,
                                 const tRiderStats* statsB)
 {
-    char buf[0x800];
-    if (mState == 0)
+    char tags[0x800];
+    if (mState == disconnected) {
         return;
-    cBENewRaceInterface* iface = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
+    }
+    cBENewRaceInterface* raceInterface = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
     SSXApp->BE->getInterface(7);
-    cGameModeMan* prof = SSXApp->GameModeMan;
-    int quitA = 0;
-    int quitB = 0;
-    if (Race()->mCommErrorWasSignificant != 0) {
-        if (Race()->mPingResult == 0)
-            quitA = 1;
-        else
-            quitB = 1;
+    cGameModeMan* modeMan = SSXApp->GameModeMan;
+    int localLost = 0;                  // whose connection broke
+    int remoteLost = 0;
+    if (getGameComm()->mCommErrorWasSignificant != 0) {
+        if (getGameComm()->mPingResult == 0) {
+            localLost = 1;
+        } else {
+            remoteLost = 1;
+        }
     }
-    int finA = 0;
-    int finB = 0;
-    if (Race()->mLocalFinishedRace == 0)
-        finA = 1;
-    if (Race()->mRemoteFinishedRace == 0)
-        finB = 1;
-    int myIdx;
-    char* myName;
-    int myTime;
-    int myQuitTime;
-    int myDone;
-    int myOut;
-    const tRiderStats* mine;
-    int myScore;
-    int oppIdx;
-    int oppChar;
-    int oppTime;
-    int oppQuitTime;
-    int oppOut;
-    int oppDone;
-    const tRiderStats* opp;
-    int oppScore;
+    int localUnfinished = 0;
+    int remoteUnfinished = 0;
+    if (getGameComm()->mLocalFinishedRace == 0) {
+        localUnfinished = 1;
+    }
+    if (getGameComm()->mRemoteFinishedRace == 0) {
+        remoteUnfinished = 1;
+    }
+    int rider0;
+    char* reporter;
+    int quitTime0;
+    int lostTime0;
+    int didQuit0;
+    int finished0;
+    const tRiderStats* stats0;
+    int cheated0;
+    int rider1;
+    int character1;
+    int quitTime1;
+    int lostTime1;
+    int finished1;
+    int didQuit1;
+    const tRiderStats* stats1;
+    int cheated1;
     if (cBENetworkInterface_networkOpt.bIsHost != 0) {
-        myIdx = idxA;
-        myName = mMatch.mHostName.Str;
-        myTime = finA ? RaceTime(Race()->mLocalEndTime) : 0;
-        myQuitTime = quitA ? RaceTime(Race()->mLocalEndTime) : 0;
-        myDone = 0;
-        if (Race()->mLocalDisconnected != 0)
-            myDone = 1;
-        myOut = 0;
-        if (Race()->mLocalFinishedRace != 0)
-            myOut = 1;
-        mine = statsA;
-        myScore = Race()->mCheating[0];
-        oppIdx = idxB;
-        oppChar = cBENetworkInterface_networkOpt.OpponentCharacterID;
-        oppTime = finB ? RaceTime(Race()->mRemoteEndTime) : 0;
-        oppQuitTime = quitB ? RaceTime(Race()->mRemoteEndTime) : 0;
-        oppDone = 0;
-        if (Race()->mRemoteDisconnected != 0)
-            oppDone = 1;
-        opp = statsB;
-        oppScore = Race()->mCheating[1];
-        oppOut = 0;
-        if (Race()->mRemoteFinishedRace != 0)
-            oppOut = 1;
+        rider0 = riderA;
+        reporter = mMatch.mHostName.Str;
+        quitTime0 = localUnfinished ? getRaceTime(getGameComm()->mLocalEndTime) : 0;
+        lostTime0 = localLost ? getRaceTime(getGameComm()->mLocalEndTime) : 0;
+        didQuit0 = 0;
+        if (getGameComm()->mLocalDisconnected != 0) {
+            didQuit0 = 1;
+        }
+        finished0 = 0;
+        if (getGameComm()->mLocalFinishedRace != 0) {
+            finished0 = 1;
+        }
+        stats0 = statsA;
+        cheated0 = getGameComm()->mCheating[0];
+        rider1 = riderB;
+        character1 = cBENetworkInterface_networkOpt.OpponentCharacterID;
+        quitTime1 = remoteUnfinished ? getRaceTime(getGameComm()->mRemoteEndTime) : 0;
+        lostTime1 = remoteLost ? getRaceTime(getGameComm()->mRemoteEndTime) : 0;
+        didQuit1 = 0;
+        if (getGameComm()->mRemoteDisconnected != 0) {
+            didQuit1 = 1;
+        }
+        stats1 = statsB;
+        cheated1 = getGameComm()->mCheating[1];
+        finished1 = 0;
+        if (getGameComm()->mRemoteFinishedRace != 0) {
+            finished1 = 1;
+        }
     } else {
-        myIdx = idxB;
-        myName = mMatch.mOppoName.Str;
-        myTime = finB ? RaceTime(Race()->mRemoteEndTime) : 0;
-        myQuitTime = quitB ? RaceTime(Race()->mRemoteEndTime) : 0;
-        myDone = 0;
-        if (Race()->mRemoteDisconnected != 0)
-            myDone = 1;
-        myOut = 0;
-        if (Race()->mRemoteFinishedRace != 0)
-            myOut = 1;
-        mine = statsB;
-        myScore = Race()->mCheating[1];
-        oppIdx = idxA;
-        oppChar = cBENetworkInterface_networkOpt.MyCharacterID;
-        oppTime = finA ? RaceTime(Race()->mLocalEndTime) : 0;
-        oppQuitTime = quitA ? RaceTime(Race()->mLocalEndTime) : 0;
-        oppDone = 0;
-        if (Race()->mLocalDisconnected != 0)
-            oppDone = 1;
-        opp = statsA;
-        oppScore = Race()->mCheating[0];
-        oppOut = 0;
-        if (Race()->mLocalFinishedRace != 0)
-            oppOut = 1;
+        rider0 = riderB;
+        reporter = mMatch.mOppoName.Str;
+        quitTime0 = remoteUnfinished ? getRaceTime(getGameComm()->mRemoteEndTime) : 0;
+        lostTime0 = remoteLost ? getRaceTime(getGameComm()->mRemoteEndTime) : 0;
+        didQuit0 = 0;
+        if (getGameComm()->mRemoteDisconnected != 0) {
+            didQuit0 = 1;
+        }
+        finished0 = 0;
+        if (getGameComm()->mRemoteFinishedRace != 0) {
+            finished0 = 1;
+        }
+        stats0 = statsB;
+        cheated0 = getGameComm()->mCheating[1];
+        rider1 = riderA;
+        character1 = cBENetworkInterface_networkOpt.MyCharacterID;
+        quitTime1 = localUnfinished ? getRaceTime(getGameComm()->mLocalEndTime) : 0;
+        lostTime1 = localLost ? getRaceTime(getGameComm()->mLocalEndTime) : 0;
+        didQuit1 = 0;
+        if (getGameComm()->mLocalDisconnected != 0) {
+            didQuit1 = 1;
+        }
+        stats1 = statsA;
+        cheated1 = getGameComm()->mCheating[0];
+        finished1 = 0;
+        if (getGameComm()->mLocalFinishedRace != 0) {
+            finished1 = 1;
+        }
     }
-    buf[0] = 0;
-    cDirtysock_tag_TagFieldSetEpoch(buf, 0x800, "WHEN", mWhen);
-    cDirtysock_tag_TagFieldSetString(buf, 0x800, "REPT", myName);
-    if (sendName != 0)
-        cDirtysock_tag_TagFieldSetString(buf, 0x800, "AUTH", mAuth.Str);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "COMMERR", Race()->mCommError);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "SCOMERR", Race()->mCommErrorWasSignificant);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "PINGRSLT", Race()->mPingResult);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "STALLCNT", Race()->mStallCount);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "CERRSTAT", Race()->mStateOnCommError);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "CERRFLGS", ((int)Race()->mFlagsOnCommError));
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "DIDQUIT0", myDone);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "DIDQUIT1", oppDone);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "FINISH0", myOut);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "FINISH1", oppOut);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "DNF0", IsSet(cGameModeMan::bDidNotFinish[myIdx]));
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "DNF1", IsSet(cGameModeMan::bDidNotFinish[oppIdx]));
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "RSLTSLCK", IsSet(prof->bAreResultsLocked));
-    int locationId = iface->getLocationID();
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "RACETRA0", locationId);
-    int ranked = cBENewRaceInterface_newRace.cGameEvent;
+    tags[0] = 0;
+    cDirtysock_tag_TagFieldSetEpoch(tags, 0x800, "WHEN", mWhen);
+    cDirtysock_tag_TagFieldSetString(tags, 0x800, "REPT", reporter);
+    if (sendAuth != 0) {
+        cDirtysock_tag_TagFieldSetString(tags, 0x800, "AUTH", mAuth.Str);
+    }
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "COMMERR", getGameComm()->mCommError);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "SCOMERR", getGameComm()->mCommErrorWasSignificant);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "PINGRSLT", getGameComm()->mPingResult);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "STALLCNT", getGameComm()->mStallCount);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "CERRSTAT", getGameComm()->mStateOnCommError);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "CERRFLGS", (int)getGameComm()->mFlagsOnCommError);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "DIDQUIT0", didQuit0);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "DIDQUIT1", didQuit1);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "FINISH0", finished0);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "FINISH1", finished1);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "DNF0", isSet(cGameModeMan::bDidNotFinish[rider0]));
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "DNF1", isSet(cGameModeMan::bDidNotFinish[rider1]));
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "RSLTSLCK", isSet(modeMan->bAreResultsLocked));
+    int locationId = raceInterface->getLocationID();
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "RACETRA0", locationId);
+    int event = cBENewRaceInterface_newRace.cGameEvent;
     if (locationId >= kLOCATION_ABC1 && locationId <= kLOCATION_EBC3) {
-        if (ranked == kGAMEEVENT_RIVALTIME)
-            ranked = 0;
-        else
-            ranked = 1;
+        if (event == kGAMEEVENT_RIVALTIME) {
+            event = 0;
+        } else {
+            event = 1;
+        }
     }
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "RACEEVE0", ranked);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "DESYNC", Race()->mDesync);
-    cDirtysock_tag_TagFieldSetString(buf, 0x800, "NAME0", mMatch.mHostName.Str);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "QUIT0", myTime);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "CHEAT0", myScore);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "DISC0", myQuitTime);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "CHARACTER0", cBENetworkInterface_networkOpt.MyCharacterID);
-    if (ranked == 0)
-        cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "RACETIM0", cGameModeMan_uiFinalScores[myIdx]);
-    else
-        cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "SCORE0", cGameModeMan_uiFinalScores[myIdx]);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "SPINDEG0", mine->SpinDegs);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "FLIPDEG0", mine->FlipDegs);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "NUMGRAB0", mine->NumGrabs);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "NUMRAIL0", mine->NumRails);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "NUMTLAN0", mine->NumTricksLanded);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "NUMUTRI0", mine->NumUberTricks);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "NUMRESE0", mine->NumResets);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "NUMWIPE0", mine->NumWipeouts);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "NUMFRAG0", mine->NumFrags);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "NUMDEAD0", mine->NumDeaths);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "NUMPLAY0", mine->NumMultipliers);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "NUMCCHL0", mine->NumComboChainLinks);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "NUMPLAB0", mine->NumPerfectLandingBonus);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "NUMSLAB0", mine->NumLastSecondLandingBonus);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "AIRTIME0", fptoui(mine->AirTime));
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "GRABTIM0", fptoui(mine->GrabTime));
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "RAILDIS0", fptoui(mine->RailDist));
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "BAIRTIM0", fptoui(mine->BiggestAirTime));
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "BGRABTI0", fptoui(mine->BiggestGrabTime));
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "BRAILDI0", fptoui(mine->BiggestRailDist));
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "MAXSPEE0", fptoui(mine->MaxSpeedCPS));
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "MAXAVSP0", fptoui(mine->MaxAvgSpeedCPS));
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "SUMSPEE0", fptoui(mine->SumSpeedCPS));
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "SUMTICK0", fptoui(mine->SumTick));
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "TRICKL10", mine->TricksAtLevel[0]);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "TRICKL20", mine->TricksAtLevel[1]);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "TRICKL30", mine->TricksAtLevel[2]);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "TRICKL40", mine->TricksAtLevel[3]);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "TRICKL50", mine->TricksAtLevel[4]);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "TRICKL60", mine->TricksAtLevel[5]);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "BESTRPO0", mine->BestTrickPoints);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "POINTS0", mine->TotalPoints);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "PLOSTWI0", mine->TotalPointsLostToWipeouts);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "PLOSTRE0", mine->TotalPointsLostToResets);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "CHARACTER1", oppChar);
-    if (ranked == 0)
-        cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "RACETIM1", cGameModeMan_uiFinalScores[oppIdx]);
-    else
-        cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "SCORE1", cGameModeMan_uiFinalScores[oppIdx]);
-    cDirtysock_tag_TagFieldSetString(buf, 0x800, "NAME1", mMatch.mOppoName.Str);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "QUIT1", oppTime);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "CHEAT1", oppScore);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "DISC1", oppQuitTime);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "SPINDEG1", opp->SpinDegs);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "FLIPDEG1", opp->FlipDegs);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "NUMGRAB1", opp->NumGrabs);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "NUMRAIL1", opp->NumRails);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "NUMTLAN1", opp->NumTricksLanded);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "NUMUTRI1", opp->NumUberTricks);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "NUMRESE1", opp->NumResets);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "NUMWIPE1", opp->NumWipeouts);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "NUMFRAG1", opp->NumFrags);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "NUMDEAD1", opp->NumDeaths);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "NUMPLAY1", opp->NumMultipliers);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "NUMCCHL1", opp->NumComboChainLinks);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "NUMPLAB1", opp->NumPerfectLandingBonus);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "NUMSLAB1", opp->NumLastSecondLandingBonus);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "AIRTIME1", fptoui(opp->AirTime));
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "GRABTIM1", fptoui(opp->GrabTime));
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "RAILDIS1", fptoui(opp->RailDist));
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "BAIRTIM1", fptoui(opp->BiggestAirTime));
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "BGRABTI1", fptoui(opp->BiggestGrabTime));
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "BRAILDI1", fptoui(opp->BiggestRailDist));
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "MAXSPEE1", fptoui(opp->MaxSpeedCPS));
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "MAXAVSP1", fptoui(opp->MaxAvgSpeedCPS));
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "SUMSPEE1", fptoui(opp->SumSpeedCPS));
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "SUMTICK1", fptoui(opp->SumTick));
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "TRICKL11", opp->TricksAtLevel[0]);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "TRICKL21", opp->TricksAtLevel[1]);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "TRICKL31", opp->TricksAtLevel[2]);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "TRICKL41", opp->TricksAtLevel[3]);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "TRICKL51", opp->TricksAtLevel[4]);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "TRICKL61", opp->TricksAtLevel[5]);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "BESTRPO1", opp->BestTrickPoints);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "POINTS1", opp->TotalPoints);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "PLOSTWI1", opp->TotalPointsLostToWipeouts);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "PLOSTRE1", opp->TotalPointsLostToResets);
-    // PORT: function pointer passed through LobbyMan::sendRequest's int parameter.
-    sendRequest(mState, 'rank', buf,
-                                   (int)LobbyFunctor_onresultsreportresponse_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv, 20.0f);
-    postMsg(this, 0x100);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "RACEEVE0", event);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "DESYNC", getGameComm()->mDesync);
+    cDirtysock_tag_TagFieldSetString(tags, 0x800, "NAME0", mMatch.mHostName.Str);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "QUIT0", quitTime0);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "CHEAT0", cheated0);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "DISC0", lostTime0);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "CHARACTER0", cBENetworkInterface_networkOpt.MyCharacterID);
+    if (event == 0) {
+        cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "RACETIM0", cGameModeMan::uiFinalScores[rider0]);
+    } else {
+        cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "SCORE0", cGameModeMan::uiFinalScores[rider0]);
+    }
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "SPINDEG0", stats0->SpinDegs);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "FLIPDEG0", stats0->FlipDegs);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "NUMGRAB0", stats0->NumGrabs);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "NUMRAIL0", stats0->NumRails);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "NUMTLAN0", stats0->NumTricksLanded);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "NUMUTRI0", stats0->NumUberTricks);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "NUMRESE0", stats0->NumResets);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "NUMWIPE0", stats0->NumWipeouts);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "NUMFRAG0", stats0->NumFrags);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "NUMDEAD0", stats0->NumDeaths);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "NUMPLAY0", stats0->NumMultipliers);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "NUMCCHL0", stats0->NumComboChainLinks);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "NUMPLAB0", stats0->NumPerfectLandingBonus);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "NUMSLAB0", stats0->NumLastSecondLandingBonus);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "AIRTIME0", fptoui(stats0->AirTime));
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "GRABTIM0", fptoui(stats0->GrabTime));
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "RAILDIS0", fptoui(stats0->RailDist));
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "BAIRTIM0", fptoui(stats0->BiggestAirTime));
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "BGRABTI0", fptoui(stats0->BiggestGrabTime));
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "BRAILDI0", fptoui(stats0->BiggestRailDist));
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "MAXSPEE0", fptoui(stats0->MaxSpeedCPS));
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "MAXAVSP0", fptoui(stats0->MaxAvgSpeedCPS));
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "SUMSPEE0", fptoui(stats0->SumSpeedCPS));
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "SUMTICK0", fptoui(stats0->SumTick));
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "TRICKL10", stats0->TricksAtLevel[0]);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "TRICKL20", stats0->TricksAtLevel[1]);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "TRICKL30", stats0->TricksAtLevel[2]);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "TRICKL40", stats0->TricksAtLevel[3]);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "TRICKL50", stats0->TricksAtLevel[4]);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "TRICKL60", stats0->TricksAtLevel[5]);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "BESTRPO0", stats0->BestTrickPoints);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "POINTS0", stats0->TotalPoints);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "PLOSTWI0", stats0->TotalPointsLostToWipeouts);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "PLOSTRE0", stats0->TotalPointsLostToResets);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "CHARACTER1", character1);
+    if (event == 0) {
+        cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "RACETIM1", cGameModeMan::uiFinalScores[rider1]);
+    } else {
+        cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "SCORE1", cGameModeMan::uiFinalScores[rider1]);
+    }
+    cDirtysock_tag_TagFieldSetString(tags, 0x800, "NAME1", mMatch.mOppoName.Str);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "QUIT1", quitTime1);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "CHEAT1", cheated1);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "DISC1", lostTime1);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "SPINDEG1", stats1->SpinDegs);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "FLIPDEG1", stats1->FlipDegs);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "NUMGRAB1", stats1->NumGrabs);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "NUMRAIL1", stats1->NumRails);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "NUMTLAN1", stats1->NumTricksLanded);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "NUMUTRI1", stats1->NumUberTricks);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "NUMRESE1", stats1->NumResets);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "NUMWIPE1", stats1->NumWipeouts);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "NUMFRAG1", stats1->NumFrags);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "NUMDEAD1", stats1->NumDeaths);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "NUMPLAY1", stats1->NumMultipliers);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "NUMCCHL1", stats1->NumComboChainLinks);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "NUMPLAB1", stats1->NumPerfectLandingBonus);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "NUMSLAB1", stats1->NumLastSecondLandingBonus);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "AIRTIME1", fptoui(stats1->AirTime));
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "GRABTIM1", fptoui(stats1->GrabTime));
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "RAILDIS1", fptoui(stats1->RailDist));
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "BAIRTIM1", fptoui(stats1->BiggestAirTime));
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "BGRABTI1", fptoui(stats1->BiggestGrabTime));
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "BRAILDI1", fptoui(stats1->BiggestRailDist));
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "MAXSPEE1", fptoui(stats1->MaxSpeedCPS));
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "MAXAVSP1", fptoui(stats1->MaxAvgSpeedCPS));
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "SUMSPEE1", fptoui(stats1->SumSpeedCPS));
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "SUMTICK1", fptoui(stats1->SumTick));
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "TRICKL11", stats1->TricksAtLevel[0]);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "TRICKL21", stats1->TricksAtLevel[1]);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "TRICKL31", stats1->TricksAtLevel[2]);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "TRICKL41", stats1->TricksAtLevel[3]);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "TRICKL51", stats1->TricksAtLevel[4]);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "TRICKL61", stats1->TricksAtLevel[5]);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "BESTRPO1", stats1->BestTrickPoints);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "POINTS1", stats1->TotalPoints);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "PLOSTWI1", stats1->TotalPointsLostToWipeouts);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x800, "PLOSTRE1", stats1->TotalPointsLostToResets);
+    sendRequest(mState, 'rank', tags, LobbyFunctor_onresultsreportresponse_invoke, 20.0f);
+    postEvent(kNetEvent_ReportingResults);
 }
 #endif
 
 //100%
 INCLUDE_ASM("online/lobbyman", onresultsreportresponse__8LobbyManP12LobbyApiMsgT);
 #ifdef SKIP_ASM
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-
-static inline void post_0C68(tLobbyEventList* list, online_Event* msg)
-{
-    online_Event* mp = msg;
-    EventList_insert(list->mpHead, mp);
-}
-
-/**
- * Handles the lobby server's reply to the race results report ("rank" request).
- *
- * The callback thunk LobbyMan::LobbyFunctor_onresultsreportresponse_invoke calls it (registered by LobbyMan::reportRaceResult). A reply without an error code (@p msg's
- * mStatus), or one whose error is 'rank' while the game is unranked (bIsRankedGame,
- * cBENetworkInterface_networkOpt.bIsRankedGame, is 0), posts an online::Event of type 257 on mEventList; any other
- * error first posts an error event of type 258 (vtable online_ErrorEvent_vtbl) carrying the code, then the type-257
- * event. It also fetches back-end interface 7 and ignores it.
- *
- * @param msg   the LobbyApi reply: error code mStatus
- */
+// The server refuses the results of an unranked game with 'rank': no error then.
 void LobbyMan::onresultsreportresponse(LobbyApiMsgT* msg)
 {
     SSXApp->BE->getInterface(7);
-    if (msg->mStatus == 0 || (msg->mStatus == kLobbyErr_rank && cBENetworkInterface_networkOpt.bIsRankedGame == 0)) {
-        int type = 257;
-        online_Event* event = new ("NetEvent", 0x20000000, 0) online_Event(type);
-        post_0C68(&mEventList, event);
+    if (msg->mStatus == 0
+        || (msg->mStatus == kLobbyErr_rank && cBENetworkInterface_networkOpt.bIsRankedGame == 0)) {
+        postEvent(kNetEvent_ResultsReported);
     } else {
-        int err = msg->mStatus;
-        tLobbyEventList* list = &mEventList;
-#if RETAIL_VTABLES
-        online_ErrorEvent* event = (online_ErrorEvent*)cMemMan_alloc(0xC, "NetEvent", 0x20000000, 0);
-        event->mType = 258;
-        VPTR_OF(online_Event, event) = online_Event_vtbl;
-        VPTR_OF(online_Event, event) = online_ErrorEvent_vtbl;
-        event->mError = err;
-#else
-        online_ErrorEvent* event = new ("NetEvent", 0x20000000, 0) online_ErrorEvent(err);
-#endif /* RETAIL_VTABLES */
-        post_0C68(list, event);
-        int type = 257;
-#if RETAIL_VTABLES
-        online_Event* resultEvent = (online_Event*)cMemMan_alloc(8, "NetEvent", 0x20000000, 0);
-        VPTR_OF(online_Event, resultEvent) = online_Event_vtbl;
-        resultEvent->mType = type;
-#else
-        online_Event* resultEvent = new ("NetEvent", 0x20000000, 0) online_Event(type);
-#endif /* RETAIL_VTABLES */
-        post_0C68(list, resultEvent);
+        int error = msg->mStatus;
+        mEventList.push_back(new ("NetEvent", 0x20000000, 0) online_ErrorEvent(error));
+        postEvent(kNetEvent_ResultsReported);
     }
 }
 #endif
@@ -4185,33 +2564,18 @@ void LobbyMan::onresultsreportresponse(LobbyApiMsgT* msg)
 //100%
 INCLUDE_ASM("online/lobbyman", getErrorText__8LobbyManUi);
 #ifdef SKIP_ASM
-extern char str_Unknown_Error_Code_pct_08x_pct_cpct_cpct[];
-
-
-/**
- * Builds the display text for a lobby error code given as a four-character tag.
- *
- * 'dupl' gives "Duplicate", 'time' gives "Timeout"; any other code is formatted with cBXString_printf as "Unknown Error
- * Code %08x '%c%c%c%c'\n" (str_Unknown_Error_Code_pct_08x_pct_cpct_cpct) from the code and its four bytes. Used by the
- * debug front end (cDebugLobbyScreen::draw).
- *
- * @param tag   the error code
- * @return the error text
- */
-cBXString LobbyMan::getErrorText(unsigned int tag)
+cBXString LobbyMan::getErrorText(unsigned int code)
 {
-    switch (tag)
-    {
+    switch (code) {
     case kLobbyErr_dupl:
         return cBXString("Duplicate");
     case kLobbyErr_time:
         return cBXString("Timeout");
-    default:
-    {
-        cBXString tagText;
-        cBXString_printf(&tagText, str_Unknown_Error_Code_pct_08x_pct_cpct_cpct, tag, tag >> 24, (tag >> 16) & 0xFF,
-                         (tag >> 8) & 0xFF, tag & 0xFF);
-        return tagText;
+    default: {
+        cBXString text;
+        cBXString_printf(&text, "Unknown Error Code %08x '%c%c%c%c'\n", code, code >> 24, (code >> 16) & 0xFF,
+                         (code >> 8) & 0xFF, code & 0xFF);
+        return text;
     }
     }
 }
@@ -4220,16 +2584,9 @@ cBXString LobbyMan::getErrorText(unsigned int tag)
 //100%
 INCLUDE_ASM("online/lobbyman", resetNewAccount__8LobbyMan);
 #ifdef SKIP_ASM
-/**
- * Resets the lobby manager's new-account form (mNewAccount) to its defaults.
- *
- * Empties its five strings (mName, mPassword, mConfirmPassword, mMail, mParentMail) with cBXString::Reset and sets
- * mSpam to {1, 1}, mBornMonth and mBornDay to 1, mBornYear to 1985, mGender to 0 and mLegalAccepted to 0. mNameOptions
- * and the mChange* flags are left alone. The constructor LobbyMan::LobbyMan and the account screens call it.
- */
 void LobbyMan::resetNewAccount()
 {
-    Reset__9cBXString((char*)&mNewAccount);
+    mNewAccount.mName.Reset();
     mNewAccount.mPassword.Reset();
     mNewAccount.mConfirmPassword.Reset();
     mNewAccount.mMail.Reset();
@@ -4247,65 +2604,36 @@ void LobbyMan::resetNewAccount()
 //100%
 INCLUDE_ASM("online/lobbyman", createInstance__8BuddyMan);
 #ifdef SKIP_ASM
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern void* cBXString_EmptyString;
+inline BuddyMan::BuddyMan()
+    : miPort(-1), miMsgTimeout(24 * 60 * 60)
+{
+    mpBuddyApi = 0;
+    mpRoster = 0;
+    miError = 0;
+    mState = 0;
+    mbDisconnected = 0;
+    mbLoggedIn = 0;
+    unk_0E4 = 0;
+    mbRosterDone = 0;
+}
 
-/**
- * Creates the buddy-list manager singleton BuddyMan_mBuddyMan.
- *
- * Allocates 0xF0 bytes (cMemMan_alloc, tag "BuddyMan") and runs the inlined constructor: miPort -1, miMsgTimeout
- * 0x15180 (one day in seconds), mResource the empty cBXString, and the message and challenger vectors, mpBuddyApi,
- * mpRoster, miError, mState, mbDisconnected, mbLoggedIn, unk_0E4 and mbRosterDone zeroed. It does not check for an
- * existing instance; callers test BuddyMan_mBuddyMan first. (The C body's comment calling it the memory-card manager is
- * wrong.)
- */
-// Creates the memory-card manager singleton (BuddyMan_mBuddyMan).
 void BuddyMan::createInstance()
 {
-    // An unused 32-byte local is needed to reproduce the 0x30-byte frame.
-    int framePad[8];
-    BuddyMan* buddyMan = (BuddyMan*)((char*)operator new(0xF0, "BuddyMan", 0x20000000, 0));
-    buddyMan->miPort = -1;
-    buddyMan->miMsgTimeout = 0x15180;
-    buddyMan->mResource.Str = (char*)cBXString_EmptyString;
-    buddyMan->mMessages._M_start = 0;
-    buddyMan->mMessages._M_finish = 0;
-    buddyMan->mMessages._M_end_of_storage = 0;
-    buddyMan->mChallengers._M_start = 0;
-    buddyMan->mChallengers._M_finish = 0;
-    buddyMan->mChallengers._M_end_of_storage = 0;
-    buddyMan->mpBuddyApi = 0;
-    buddyMan->mpRoster = 0;
-    buddyMan->miError = 0;
-    buddyMan->mState = 0;
-    buddyMan->mbDisconnected = 0;
-    buddyMan->mbLoggedIn = 0;
-    buddyMan->unk_0E4 = 0;
-    buddyMan->mbRosterDone = 0;
-    BuddyMan_mBuddyMan = (BuddyMan*)(buddyMan);
+    int unused[8];                      // gives retail's stack frame
+    BuddyMan_mBuddyMan = new ("BuddyMan", 0x20000000, 0) BuddyMan;
 }
 #endif
 
 //100%
 INCLUDE_ASM("online/lobbyman", destroyInstance__8BuddyMan);
 #ifdef SKIP_ASM
-extern "C" void deleteMessages__8BuddyMan(BuddyMan* self);
-
-/**
- * Destroys the buddy-list manager singleton, if there is one, and clears BuddyMan_mBuddyMan.
- *
- * Clears the connect settings (BuddyMan::clearConnectSettings), deletes the received messages (BuddyMan::deleteMessages), disconnects
- * (BuddyMan::disconnect), then destroys and frees the object with _$_8BuddyMan(.., 3).
- */
 void BuddyMan::destroyInstance()
 {
     if (BuddyMan_mBuddyMan != 0) {
         BuddyMan_mBuddyMan->clearConnectSettings();
         BuddyMan_mBuddyMan->deleteMessages();
         BuddyMan_mBuddyMan->disconnect();
-        if (BuddyMan_mBuddyMan != 0) {
-            _$_8BuddyMan(BuddyMan_mBuddyMan, 3);
-        }
+        delete BuddyMan_mBuddyMan;
         BuddyMan_mBuddyMan = 0;
     }
 }
@@ -4314,15 +2642,9 @@ void BuddyMan::destroyInstance()
 //100%
 INCLUDE_ASM("online/lobbyman", clearConnectSettings__8BuddyMan);
 #ifdef SKIP_ASM
-/**
- * Clears the buddy manager's saved connect settings so it cannot reconnect.
- *
- * Empties mServerName, mUserName and mPassword (first byte 0) and sets miPort to -1, which BuddyMan::reconnect treats as "no
- * saved server".
- */
 void BuddyMan::clearConnectSettings()
 {
-    *(char*)this = 0;
+    mServerName[0] = 0;
     miPort = -1;
     mUserName[0] = 0;
     mPassword[0] = 0;
@@ -4332,16 +2654,11 @@ void BuddyMan::clearConnectSettings()
 //100%
 INCLUDE_ASM("online/lobbyman", deleteMessages__8BuddyMan);
 #ifdef SKIP_ASM
-/**
- * Deletes every received private message, emptying the mMessages vector.
- *
- * Pops the pointers from the back (mMessages._M_finish) and deletes each cPrivateMessage (its virtual destructor).
- */
 void BuddyMan::deleteMessages()
 {
-    while (mMessages._M_start != mMessages._M_finish) {
-        cPrivateMessage* message = mMessages._M_finish[-1];
-        mMessages._M_finish--;
+    while (mMessages.begin() != mMessages.end()) {
+        cPrivateMessage* message = mMessages.back();
+        mMessages.pop_back();
         delete message;
     }
 }
@@ -4350,40 +2667,14 @@ void BuddyMan::deleteMessages()
 //100%
 INCLUDE_ASM("online/lobbyman", addMessageSendersToRoster__8BuddyMan);
 #ifdef SKIP_ASM
-extern "C" int getNumMessages__8BuddyMan(BuddyMan* self);
-extern "C" void* getMessage__8BuddyManUi(BuddyMan* self, unsigned int i);
-extern "C" int findRosterEntry__8BuddyManPCc(BuddyMan* self, int a1);
-extern "C" void moveToRosterList__8BuddyManPCc16eBuddyRosterListP17eBuddyRosterError(BuddyMan* self, int a1, int a2, void* out);
-
-static inline void* Mgr_2610D0()
-{
-    if (BuddyMan_mBuddyMan == 0)
-        BuddyMan::createInstance();
-    if (BuddyMan_isLoggedIn(BuddyMan_mBuddyMan) == 0)
-        BuddyMan_mBuddyMan->reconnect();
-    if (BuddyMan_mBuddyMan == 0)
-        LobbyMan_mLobbyMan->disconnect();
-    return BuddyMan_mBuddyMan;
-}
-
-/**
- * Adds the sender of each stored private message to the buddy roster when the sender is not on it yet.
- *
- * For each message index below BuddyMan::getNumMessages() it reads the sender name (the message's first word) and, when
- * BuddyMan::findRosterEntry() finds no roster entry for it, calls BuddyMan::moveToRosterList(mgr, sender, 2, &result). Each step re-fetches the
- * manager through an inline accessor that creates BuddyMan_mBuddyMan when missing (BuddyMan::createInstance), reconnects it when
- * it is not connected (BuddyMan::reconnect) and disconnects LobbyMan_mLobbyMan (LobbyMan::disconnect) if it is still null. The
- * roster callback onrosterupdate__8BuddyManP12BuddyApiMsgT calls it at the end of the first roster download.
- */
+// Messages can come before the roster: once it is there, their senders go into it.
 void BuddyMan::addMessageSendersToRoster()
 {
-    for (int i = 0; i < ((BuddyMan*)Mgr_2610D0())->getNumMessages(); i++)
-    {
-        cPrivateMessage* message = (cPrivateMessage*)((BuddyMan*)Mgr_2610D0())->getMessage(i);
-        if (((BuddyMan*)Mgr_2610D0())->findRosterEntry(message->mSender.Str) < 0)
-        {
-            int out;
-            ((BuddyMan*)Mgr_2610D0())->moveToRosterList(message->mSender.Str, 2, &out);
+    for (int i = 0; i < getBuddyMan()->getNumMessages(); i++) {
+        cPrivateMessage* message = getBuddyMan()->getMessage(i);
+        if (getBuddyMan()->findRosterEntry(message->mSender.Str) < 0) {
+            eBuddyRosterError error;
+            getBuddyMan()->moveToRosterList(message->mSender.Str, kBuddyList_Temp, &error);
         }
     }
 }
@@ -4392,76 +2683,45 @@ void BuddyMan::addMessageSendersToRoster()
 //100%
 INCLUDE_ASM("online/lobbyman", connect__8BuddyManPCciT1N21);
 #ifdef SKIP_ASM
-extern "C" void createBuddyApi__8BuddyManPCc(BuddyMan* self, void* a1);
-extern "C" void BuddyApi_configure(void* p, const char* a1, int tag, const char* a3, int a4);
-extern "C" void BuddyApi_connect(void* p, const char* name, int a2, int a3, const char* s1, const char* s2, void* cb, void* user);
-extern "C" void BuddyFunctor_onconnect_invoke__8BuddyManP12BuddyApiRefTP12BuddyApiMsgTPv(void* self, void* a1, int a2);
-
-/**
- * Connects the buddy manager to a buddy server and logs in.
- *
- * Creates the BuddyApi on first use (BuddyMan::createBuddyApi with the resource name, then BuddyApi_configure(mpBuddyApi, resource,
- * 'ssx3', "en", 0)). Copies the host into mServerName, @p port into miPort, the user into mUserName and the password
- * into mPassword; clears miError, mbDisconnected and mbLoggedIn, sets mfTimeout to 30.0 and mState to 1 (connecting).
- * It stores the resource in mResource and calls BuddyApi_connect(mpBuddyApi, host, port, 30, "user:password", "/cso/" +
- * resource, BuddyMan::BuddyFunctor_onconnect_invoke, self), whose callback runs BuddyMan::onconnect. LobbyMan's LobbyMan::onNewsRetrieved passes
- * the server's BUDDYSERVERNAME / BUDDYPORT values; BuddyMan::reconnect reconnects with the saved ones. No length checks on
- * the strcpy's.
- *
- * @param serverName  buddy server host name (at most 0x3F characters)
- * @param port        buddy server port
- * @param userName    user name (the persona; at most 0x1F characters)
- * @param password    password (at most 0x3F characters)
- * @param resource    resource name
- */
 void BuddyMan::connect(const char* serverName, int port, const char* userName, const char* password,
                        const char* resource)
 {
-    const char* name = serverName;
-    if (mpBuddyApi == 0)
-    {
-        createBuddyApi((void*)resource);
-        BuddyApi_configure(mpBuddyApi, resource, 'ssx3', (const char*)lobbyman_getLanguageCode(), 0);
+    if (mpBuddyApi == 0) {
+        createBuddyApi(resource);
+        BuddyApi_configure(mpBuddyApi, resource, 'ssx3', lobbyman_getLanguageCode(), 0);
     }
-    strcpy(((char*)this), name);
+    strcpy(mServerName, serverName);
     miPort = port;
     strcpy(mUserName, userName);
     strcpy(mPassword, password);
-    BuddyMan* buddyMan = this;
-    buddyMan->miError = 0;
-    buddyMan->mfTimeout = 30.0f;
-    buddyMan->mState = 1;
-    buddyMan->mbDisconnected = 0;
-    buddyMan->mbLoggedIn = 0;
-    cBXString loginString;
-    loginString = userName;
-    loginString.Concat(":");
-    loginString.Concat(password);
-    cBXString resourceString;
-    resourceString = "/cso/";
-    resourceString.Concat(resource);
-    cBXString_operatorE1(&mResource, resource);
-    BuddyApi_connect(mpBuddyApi, name, port, 0x1E, loginString.Str, resourceString.Str,
-                  (void*)BuddyFunctor_onconnect_invoke__8BuddyManP12BuddyApiRefTP12BuddyApiMsgTPv, ((char*)this));
+    miError = 0;
+    mfTimeout = 30.0f;
+    mState = 1;
+    mbDisconnected = 0;
+    mbLoggedIn = 0;
+
+    cBXString login;
+    login = userName;
+    login.Concat(":");
+    login.Concat(password);
+    cBXString path;
+    path = "/cso/";
+    path.Concat(resource);
+    mResource = resource;
+    BuddyApi_connect(mpBuddyApi, serverName, port, 30, login.Str, path.Str, BuddyFunctor_onconnect_invoke, this);
 }
 #endif
 
 //100%
 INCLUDE_ASM("online/lobbyman", reconnect__8BuddyMan);
 #ifdef SKIP_ASM
-/**
- * Reconnects the buddy manager with its saved server, port, user, password and resource.
- *
- * Only when miPort is not negative and the low byte of mState is 0 (idle); then calls BuddyMan::connect() with mServerName,
- * miPort, mUserName, mPassword and mResource.
- */
 void BuddyMan::reconnect()
 {
-    int idx = miPort;
-    if (idx >= 0) {
-        bool ok = !*(bool*)&mState;
-        if (ok) {
-            connect(mServerName, idx, mUserName, mPassword, mResource.Str);
+    int port = miPort;
+    if (port >= 0) {
+        bool idle = !*(bool*)&mState;       // retail reads the state's low byte
+        if (idle) {
+            connect(mServerName, port, mUserName, mPassword, mResource.Str);
         }
     }
 }
@@ -4470,18 +2730,9 @@ void BuddyMan::reconnect()
 //100%
 INCLUDE_ASM("online/lobbyman", disconnect__8BuddyMan);
 #ifdef SKIP_ASM
-extern "C" void setPresence__8BuddyManiiPCcN23(BuddyMan* self, int a1, int a2, int a3, int a4, int a5);
-extern "C" void destroyBuddyApi__8BuddyMan(BuddyMan* self);
-
-/**
- * Disconnects the buddy manager and resets its connection flags.
- *
- * First updates the presence with BuddyMan::setPresence(self, 0, 1, 0, 0, 0), then releases the BuddyApi (BuddyMan::destroyBuddyApi), then
- * clears mState, miError, mbDisconnected, mbLoggedIn and mbRosterDone.
- */
 void BuddyMan::disconnect()
 {
-    setPresence(0, 1, 0, 0, 0);
+    setPresence(0, kPresence_Offline, 0, 0, 0);
     destroyBuddyApi();
     mState = 0;
     miError = 0;
@@ -4494,42 +2745,26 @@ void BuddyMan::disconnect()
 //100%
 INCLUDE_ASM("online/lobbyman", BuddyMan_isLoggedIn);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-// BuddyMan_isLoggedIn's result: retail computes the flag in a 64-bit register (li / movz; an int or bool result
-// changes that), the host returns the int its callers read.
+// The method isLoggedIn, found by peak3project (github.com/peak3project/ssx3). It is a C function here because retail
+// computes the flag in 64 bits, which a method returning int doesn't; the host returns the int that the callers read.
 #ifdef HOST
 typedef int tLoggedInFlag;
 #else
 typedef int64_t tLoggedInFlag;
 #endif /* HOST */
-extern "C" tLoggedInFlag f_261460(void* p) __asm__("BuddyMan_isLoggedIn");
-/**
- * Tells whether the buddy manager is connected and logged in.
- *
- * @param buddyMan  the buddy manager
- * @return 1 when mpBuddyApi is set, mState is not 1 (connecting) and mbLoggedIn is set, otherwise 0
- */
-extern "C" tLoggedInFlag f_261460(void* buddyMan)
+extern "C" tLoggedInFlag buddyMan_isLoggedIn(BuddyMan* self) __asm__("BuddyMan_isLoggedIn");
+extern "C" tLoggedInFlag buddyMan_isLoggedIn(BuddyMan* self)
 {
-    BuddyMan* buddyBytes = (BuddyMan*)buddyMan;
-    return buddyBytes->mpBuddyApi != 0 && (buddyBytes->mState ^ 1) != 0 && buddyBytes->mbLoggedIn != 0;
+    return self->mpBuddyApi != 0 && (self->mState ^ 1) != 0 && self->mbLoggedIn != 0;
 }
 #endif
 
 //100%
 INCLUDE_ASM("online/lobbyman", update__8BuddyMan);
 #ifdef SKIP_ASM
-extern "C" void BuddyApi_update(void* p);
-
-/**
- * Polls the BuddyApi and handles a lost connection; LobbyMan's update LobbyMan::update calls it every frame.
- *
- * With a BuddyApi it calls BuddyApi_update(mpBuddyApi); when mbDisconnected was set (by BuddyMan::onconnect) it then
- * disconnects (BuddyMan::disconnect) and clears mbDisconnected.
- */
 void BuddyMan::update()
 {
-    void* buddyApi = mpBuddyApi;
+    BuddyApiRefT* buddyApi = mpBuddyApi;
     if (buddyApi != 0) {
         BuddyApi_update(buddyApi);
         if (mbDisconnected != 0) {
@@ -4543,66 +2778,39 @@ void BuddyMan::update()
 //100%
 INCLUDE_ASM("online/lobbyman", func_002614E0);
 #ifdef SKIP_ASM
-/**
- * Does nothing: an empty function with no callers.
- */
-extern "C" void func_002614E0(void) {
-
+// Empty in retail; nothing found that calls it.
+extern "C" void func_002614E0()
+{
 }
 #endif
 
 //100%
 INCLUDE_ASM("online/lobbyman", createBuddyApi__8BuddyManPCc);
 #ifdef SKIP_ASM
-extern "C" void BuddyFunctor_onReceiveMessage_invoke__8BuddyManP12BuddyApiRefTP12BuddyApiMsgTPv(void* self);
-extern "C" void BuddyApi_setReceiveCallback(void* h, void (*cb)(void*), void* user);
-
-/**
- * Creates the buddy manager's BuddyApi instance and registers its incoming-message callback.
- *
- * Stores BuddyApi_create(@p resourceName, "2003-10-20") in mpBuddyApi and registers BuddyMan::BuddyFunctor_onReceiveMessage_invoke (which runs
- * BuddyMan::onReceiveMessage) with BuddyApi_setReceiveCallback(mpBuddyApi, .., self).
- *
- * @param resourceName    the resource name passed on from BuddyMan::connect
- */
-void BuddyMan::createBuddyApi(void* resourceName)
+void BuddyMan::createBuddyApi(const char* resourceName)
 {
-    void* buddyApi = BuddyApi_create((const char*)resourceName, "2003-10-20");
-    mpBuddyApi = (BuddyApiRefT*)buddyApi;
-    BuddyApi_setReceiveCallback(buddyApi, BuddyFunctor_onReceiveMessage_invoke__8BuddyManP12BuddyApiRefTP12BuddyApiMsgTPv, this);
+    BuddyApiRefT* buddyApi = (BuddyApiRefT*)BuddyApi_create(resourceName, "2003-10-20");
+    mpBuddyApi = buddyApi;
+    BuddyApi_setReceiveCallback(buddyApi, BuddyFunctor_onReceiveMessage_invoke, this);
 }
 #endif
 
 //100%
 INCLUDE_ASM("online/lobbyman", destroyBuddyApi__8BuddyMan);
 #ifdef SKIP_ASM
-// PORT: callee defined as returning void* in this unit; called here as void.
-void LobbyMan_sendDecline_v(LobbyMan* self, const char* playerName) __asm__("sendDecline__8LobbyManPCc");
-
-
-/**
- * Releases the BuddyApi: declines and deletes every pending challenge, then destroys the API.
- *
- * Only with a BuddyApi. Pops each cChallenger from the back of mChallengers, sends "decline" to its first word (the
- * challenger's name) with LobbyMan::sendDecline(LobbyMan_mLobbyMan, ..) and destroys it through its virtual destructor (vtable
- * at +0x3C, slot 1, delete flags 3). Then calls BuddyApi_freeRoster and BuddyApi_destroy on mpBuddyApi and clears mpBuddyApi and
- * mpRoster.
- *
- */
 void BuddyMan::destroyBuddyApi()
 {
-    BuddyMan* self = this;
-    if (((void*)self->mpBuddyApi) != 0) {
-        while (self->mChallengers._M_start != self->mChallengers._M_finish) {
-            cChallenger* challenger = self->mChallengers._M_finish[-1];
-            LobbyMan_sendDecline_v(LobbyMan_mLobbyMan, challenger->mName.Str);
-            self->mChallengers._M_finish--;
+    if (mpBuddyApi != 0) {
+        while (mChallengers.begin() != mChallengers.end()) {
+            cChallenger* challenger = mChallengers.back();
+            LobbyMan_mLobbyMan->sendDecline(challenger->mName.Str);
+            mChallengers.pop_back();
             delete challenger;
         }
-        BuddyApi_freeRoster((struct BuddyApiRefT*)((void*)self->mpBuddyApi));
-        BuddyApi_destroy((struct BuddyApiRefT*)((void*)self->mpBuddyApi));
-        self->mpBuddyApi = 0;
-        self->mpRoster = 0;
+        BuddyApi_freeRoster(mpBuddyApi);
+        BuddyApi_destroy(mpBuddyApi);
+        mpBuddyApi = 0;
+        mpRoster = 0;
     }
 }
 #endif
@@ -4610,67 +2818,45 @@ void BuddyMan::destroyBuddyApi()
 //100%
 INCLUDE_ASM("online/lobbyman", onconnect__8BuddyManP12BuddyApiMsgT);
 #ifdef SKIP_ASM
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern "C" void* BuddyApi_requestRoster(void* h, void* cb, void* user);
-extern "C" void BuddyFunctor_onrosterupdate_invoke__8BuddyManP12BuddyApiRefTP12BuddyApiMsgTPv(void);
-
-static inline void post_15C8(LobbyMan* owner, online_Event* msg)
+void BuddyMan::onconnect(BuddyApiMsgT* msg)
 {
-    online_Event* mp = msg;
-    EventList_insert(owner->mEventList.mpHead, mp);
-}
-
-/**
- * Handles the BuddyApi's connection and login messages.
- *
- * The callback thunk BuddyMan::BuddyFunctor_onconnect_invoke (registered by BuddyMan::connect) calls it. 'conn' with status 2, 3, 4 or 6 marks a lost
- * connection: sets mbDisconnected and miError (1 when it was 0); status 6 also clears mbRosterDone. 'auth' with no
- * error (@p msg[2] == 0) creates the roster (mpRoster = BuddyApi_requestRoster(mpBuddyApi, BuddyMan::BuddyFunctor_onrosterupdate_invoke, self), whose callback
- * runs onrosterupdate__8BuddyManP12BuddyApiMsgT), installs lobbyman_compareRosterNames on it with SortList_setSort, publishes the presence
- * (BuddyMan::setPresence(self, 1, 0, 0, 0, 0)) and sets mState to 0 and mbLoggedIn to 1. A failed 'auth' posts an online::Event
- * of type 260 on LobbyMan_mLobbyMan's mEventList and stores the error in miError, setting mbDisconnected.
- *
- * @param msg   the BuddyApi message: kind at [0] ('conn' / 'auth'), status at [1], error at [2]
- */
-void BuddyMan::onconnect(int* msg)
-{
-    switch (msg[0]) {
-    case kBuddyMsg_conn:
-        {
-            int status = msg[1];
-            if (status == 2) {
-                mbDisconnected = 1;
-                if (miError == 0)
-                    miError = 1;
-            } else if (status == 6) {
-                mbRosterDone = 0;
-                mbDisconnected = 1;
-                if (miError == 0)
-                    miError = 1;
-            } else if (status == 4) {
-                mbDisconnected = 1;
-                if (miError == 0)
-                    miError = 1;
-            } else if (status == 3) {
-                mbDisconnected = 1;
-                if (miError == 0)
-                    miError = 1;
+    switch (msg->mKind) {
+    case kBuddyMsg_conn: {
+        int state = msg->unk_04;
+        if (state == 2) {               // no such server
+            mbDisconnected = 1;
+            if (miError == 0) {
+                miError = 1;
+            }
+        } else if (state == 6) {        // dropped
+            mbRosterDone = 0;
+            mbDisconnected = 1;
+            if (miError == 0) {
+                miError = 1;
+            }
+        } else if (state == 4) {
+            mbDisconnected = 1;
+            if (miError == 0) {
+                miError = 1;
+            }
+        } else if (state == 3) {        // timed out
+            mbDisconnected = 1;
+            if (miError == 0) {
+                miError = 1;
             }
         }
         break;
+    }
     case kBuddyMsg_auth:
-        if (msg[2] == 0) {
-            // PORT: function pointers passed as callbacks.
-            mpRoster = BuddyApi_requestRoster(mpBuddyApi, (void*)BuddyFunctor_onrosterupdate_invoke__8BuddyManP12BuddyApiRefTP12BuddyApiMsgTPv, ((char*)this));
+        if (msg->unk_08 == 0) {
+            mpRoster = BuddyApi_requestRoster(mpBuddyApi, BuddyFunctor_onrosterupdate_invoke, this);
             SortList_setSort(mpRoster, 0, 0, (void*)lobbyman_compareRosterNames);
-            this->setPresence(1, 0, 0, 0, 0);
+            setPresence(1, kPresence_Online, 0, 0, 0);
             mState = 0;
             mbLoggedIn = 1;
         } else {
-            LobbyMan* owner = LobbyMan_mLobbyMan;
-            online_Event* event = new ("NetEvent", 0x20000000, 0) online_Event(kNetEvent_BuddyConnect);
-            post_15C8(owner, event);
-            int error = msg[2];
+            LobbyMan_mLobbyMan->postEvent(kNetEvent_BuddyConnect);
+            int error = msg->unk_08;
             mbDisconnected = 1;
             miError = error;
         }
@@ -4679,91 +2865,19 @@ void BuddyMan::onconnect(int* msg)
 }
 #endif
 
-extern "C" void onrosterupdate__8BuddyManP12BuddyApiMsgT(BuddyMan* self, int* msg);
-
 //100%
 INCLUDE_ASM("online/lobbyman", onrosterupdate__8BuddyManP12BuddyApiMsgT);
 #ifdef SKIP_ASM
-#include "fakematch.h"
-// PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
-// result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern "C" int LobbyApi_sendCommand(void* p, int tag, void* cb, int a3, void* user);
-extern char str_NetEvent[];
-extern char str_StlBlock_b[];
-extern "C" void addMessageSendersToRoster__8BuddyMan();
-extern void* online_Event_vtbl[];
-extern void* online_ErrorEvent_vtbl[];
-
-struct sMsgListNode1770 {
-    sMsgListNode1770* next;
-    sMsgListNode1770* prev;
-    void* data;
-};
-
-struct sMsgListIter1770 {
-    sMsgListNode1770* node;
-    sMsgListIter1770(sMsgListNode1770* x) : node(x) {}
-    sMsgListIter1770(const sMsgListIter1770& x) : node(x.node) {}
-};
-
-static inline sMsgListIter1770 sMsgList1770_insert(sMsgListIter1770 pos, void* const& x)
+// FAKEMATCH: `type` pinned to the register retail has it in; a plain postEvent() gives 99.43%, the same behaviour.
+void BuddyMan::onrosterupdate(BuddyApiMsgT* msg)
 {
-    sMsgListNode1770* tmp = (sMsgListNode1770*)operator new(0xC, str_StlBlock_b, 0x20000000, 0);
-    void** data = &tmp->data;
-    if (data != 0)
-        *data = x;
-    tmp->next = pos.node;
-    tmp->prev = pos.node->prev;
-    pos.node->prev->next = tmp;
-    pos.node->prev = tmp;
-    return tmp;
-}
-
-static inline void post_1770(char* self, void* msg)
-{
-    void* mp = msg;
-    sMsgList1770_insert(*(sMsgListNode1770**)(self + 0xF0), mp);
-}
-
-
-/**
- * Handles a BuddyApi roster update.
- *
- * The callback thunk BuddyMan::BuddyFunctor_onrosterupdate_invoke (registered on the roster by BuddyMan::onconnect) calls it. The first 'endr' message
- * (while mbRosterDone is 0) adds unknown message senders to the roster (BuddyMan::addMessageSendersToRoster), sets mbRosterDone and posts an
- * online::Event of type 263 on LobbyMan_mLobbyMan's mEventList; any other message posts type 262.
- *
- * @param msg   the roster message; kind at [0]
- */
-// FAKEMATCH: register pin `register int type FM_REG("$17")` (local-alloc ties type and g at equal priority and
-// the lower quantity, type, takes s0; retail gives s0 to g); plain form 99.43%.
-// Byte-identical and behaves like the plain form; replace it when an honest spelling matches.
-extern "C" void onrosterupdate__8BuddyManP12BuddyApiMsgT(BuddyMan* self, int* msg)
-{
-    if (msg[0] == 0x656E6472 && self->mbRosterDone == 0) {
-        addMessageSendersToRoster__8BuddyMan();
-        register int type FM_REG("$17") = 263;
-        (self)->mbRosterDone = 1;
-        LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
-#if RETAIL_VTABLES
-        online_Event* event = (online_Event*)operator new(8, str_NetEvent, 0x20000000, 0);
-        VPTR_OF(online_Event, event) = online_Event_vtbl;
-        event->mType = type;
-#else
-        online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(type);
-#endif /* RETAIL_VTABLES */
-        post_1770((char*)lobbyMan, event);
+    if (msg->mKind == 'endr' && mbRosterDone == 0) {
+        addMessageSendersToRoster();
+        register int type FM_REG("$17") = kNetEvent_BuddyRosterDone;
+        mbRosterDone = 1;
+        LobbyMan_mLobbyMan->postEvent(type);
     } else {
-        LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
-#if RETAIL_VTABLES
-        online_Event* event = (online_Event*)operator new(8, str_NetEvent, 0x20000000, 0);
-        VPTR_OF(online_Event, event) = online_Event_vtbl;
-        event->mType = 262;
-#else
-        online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(kNetEvent_BuddyRosterUpdate);
-#endif /* RETAIL_VTABLES */
-        post_1770((char*)lobbyMan, event);
+        LobbyMan_mLobbyMan->postEvent(kNetEvent_BuddyRosterUpdate);
     }
 }
 #endif
@@ -4771,57 +2885,25 @@ extern "C" void onrosterupdate__8BuddyManP12BuddyApiMsgT(BuddyMan* self, int* ms
 //100%
 INCLUDE_ASM("online/lobbyman", onBuddyAdd__8BuddyManP12BuddyApiMsgT);
 #ifdef SKIP_ASM
-// PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
-// result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-
-
-/**
- * Posts an online::Event of type 266 on LobbyMan_mLobbyMan's mEventList when a roster add request answers.
- *
- * The callback thunk BuddyMan::BuddyFunctor_onBuddyAdd_invoke calls it; BuddyMan::addRosterEntry registers it with the add call BuddyApi_addUser. The reply
- * itself is not read.
- */
-void BuddyMan::onBuddyAdd()
+void BuddyMan::onBuddyAdd(BuddyApiMsgT* msg)
 {
-    LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
-    online_Event* event = new ("NetEvent", 0x20000000, 0) online_Event(266);
-    online_Event* mp = event;
-    EventList_insert(lobbyMan->mEventList.mpHead, mp);
+    LobbyMan_mLobbyMan->postEvent(kNetEvent_BuddyAdd);
 }
 #endif
 
 //100%
 INCLUDE_ASM("online/lobbyman", onBuddyDelete__8BuddyManP12BuddyApiMsgT);
 #ifdef SKIP_ASM
-// PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
-// result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-
-
-
-/**
- * Posts an online::Event of type 267 on LobbyMan_mLobbyMan's mEventList when a roster delete request answers.
- *
- * The callback thunk BuddyMan::BuddyFunctor_onBuddyDelete_invoke calls it; BuddyMan::moveToRosterList and two other BuddyMan functions register it with the delete
- * call BuddyApi_removeUser. The reply itself is not read.
- */
-void BuddyMan::onBuddyDelete()
+void BuddyMan::onBuddyDelete(BuddyApiMsgT* msg)
 {
-    LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
-    online_Event* event = new ("NetEvent", 0x20000000, 0) online_Event(267);
-    online_Event* mp = event;
-    EventList_insert(lobbyMan->mEventList.mpHead, mp);
+    LobbyMan_mLobbyMan->postEvent(kNetEvent_BuddyDelete);
 }
 #endif
 
 //100%
 INCLUDE_ASM("online/lobbyman", onBuddySend__8BuddyManP12BuddyApiMsgT);
 #ifdef SKIP_ASM
-/**
- * Does nothing: the reply handler for sent buddy messages (run by the thunk BuddyMan::BuddyFunctor_onBuddySend_invoke) has an empty body.
- */
-void BuddyMan::onBuddySend()
+void BuddyMan::onBuddySend(BuddyApiMsgT* msg)
 {
 }
 #endif
@@ -4829,368 +2911,223 @@ void BuddyMan::onBuddySend()
 //100%
 INCLUDE_ASM("online/lobbyman", onReceiveMessage__8BuddyManP12BuddyApiMsgT);
 #ifdef SKIP_ASM
-// From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern "C" void storeMessage__8BuddyManPCcN21(BuddyMan* self, char* name, char* text, char* date);
-extern "C" int countMessagesFromName__8BuddyManPCc(BuddyMan* self, int name);
-extern "C" void removeMessageAt__8BuddyMani(BuddyMan* self, int i);
-extern char str_Not_Present[];
-extern char str_pct_02d_pct_02d_pct_02d_pct_02d_pct_02d[];
-
-
-static inline void sTagVec_00261A28_remove(char* self, char* name)
+static inline void removeFirstMessageFrom(BuddyMan* buddyMan, const char* name)
 {
-    for (unsigned int i = 0; i < (unsigned int)((*(int*)(self + 0xB0) - *(int*)(self + 0xAC)) >> 2); i++) {
-        cPrivateMessage* e = (cPrivateMessage*)((BuddyMan*)self)->getMessage(i);
-        if (e != 0 && strcmp(e->mSender.Str, name) == 0) {
-            ((BuddyMan*)self)->removeMessageAt(i);
+    for (unsigned int i = 0; i < buddyMan->mMessages.size(); i++) {
+        cPrivateMessage* message = buddyMan->getMessage(i);
+        if (message != 0 && strcmp(message->mSender.Str, name) == 0) {
+            buddyMan->removeMessageAt(i);
             return;
         }
     }
 }
 
-/**
- * Handles an incoming buddy private message: stores it and tells the front end.
- *
- * The callback thunk BuddyMan::BuddyFunctor_onReceiveMessage_invoke (registered by BuddyMan::createBuddyApi) calls it. Reads TYPE (unused), USER, SUBJ and BODY
- * (BODY with cDirtysock_tag_TagFieldGetUnk, which drops a leading '`') from the record at @p msg + 0xC and drops the
- * message when BuddyMan::isBlockedByName() reports the sender's roster entry has flag 0x200. Otherwise the text is SUBJ + BODY, the
- * date is TIME formatted by cDirtysock_tag_TagFieldGetDateTime as "%02d/%02d/%02d, %02d:%02d GMT" (month, day, year, hour, minute), and
- * BuddyMan::storeMessage stores the message. When BuddyMan::countMessagesFromName() then counts 31 or more stored messages from that sender, the
- * oldest one from them is erased (BuddyMan::removeMessageAt). Finally posts an online::Event of type 265 on LobbyMan_mLobbyMan's
- * mEventList. Likely bug: SUBJ may fill up to 2254 of the 2256-byte text buffer and BODY (up to 2047 characters) is
- * strcat'ed onto it with no bound.
- *
- * @param msg   the BuddyApi message; its tag text is mpTagText
- */
+// Found by candidtheartist (github.com/candidtheartist/ssx3). Of the 31st message of a sender on, the oldest goes.
 void BuddyMan::onReceiveMessage(BuddyApiMsgT* msg)
 {
-    char raw[0x800];
+    char body[0x800];
     char text[2256];
     char name[0x40];
     char date[0x40];
-    char flag[0x10];
+    char type[0x10];
     int year, month, day, hour, minute, second;
 
-    cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, "TYPE"), flag, 2, str_Not_Present);
-    cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, "USER"), name, 0x40, str_Not_Present);
-    if (this->isBlockedByName(name))
+    cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, "TYPE"), type, 2, "Not Present");
+    cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, "USER"), name, 0x40, "Not Present");
+    if (isBlockedByName(name)) {
         return;
-    cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, "SUBJ"), text, 2255, " ");
-    cDirtysock_tag_TagFieldGetUnk(cDirtysock_tag_TagFieldFind(msg->mpTagText, "BODY"), raw, 0x800, str_Not_Present);
-    strcat(text, raw);
-    cDirtysock_tag_TagFieldGetDateTime(
-            (char*)cDirtysock_tag_TagFieldFind(msg->mpTagText, "TIME"), &year, &month, &day, &hour,
-                                       &minute, &second, 0);
-    sprintf(date, str_pct_02d_pct_02d_pct_02d_pct_02d_pct_02d, month, day, year, hour, minute);
-    this->storeMessage(name, text, date);
-    if (this->countMessagesFromName(name) >= 0x1F) {
-        sTagVec_00261A28_remove(((char*)this), name);
     }
-    int kind = 265;
-    LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
-    online_Event* event = new ("NetEvent", 0x20000000, 0) online_Event(kind);
-    EventList_insert(lobbyMan->mEventList.mpHead, event);
+    cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, "SUBJ"), text, 2255, " ");
+    cDirtysock_tag_TagFieldGetUnk(cDirtysock_tag_TagFieldFind(msg->mpTagText, "BODY"), body, 0x800, "Not Present");
+    strcat(text, body);
+    cDirtysock_tag_TagFieldGetDateTime(cDirtysock_tag_TagFieldFind(msg->mpTagText, "TIME"), &year, &month, &day,
+                                       &hour, &minute, &second, 0);
+    sprintf(date, "%02d/%02d/%02d, %02d:%02d GMT", month, day, year, hour, minute);
+    storeMessage(name, text, date);
+    if (countMessagesFromName(name) >= 31) {
+        removeFirstMessageFrom(this, name);
+    }
+    LobbyMan_mLobbyMan->postEvent(kNetEvent_MessageReceived);
 }
 #endif
 
 //100%
 INCLUDE_ASM("online/lobbyman", storeMessage__8BuddyManPCcN21);
 #ifdef SKIP_ASM
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern "C" int isBuddyByName__8BuddyManPCc(BuddyMan* self, int a1);
-extern "C" int isTempEntryByName__8BuddyManPCc(BuddyMan* self, int a1);
-extern "C" int isTempEntry__8BuddyMani(BuddyMan* self, int a1);
-extern "C" int getNumRosterEntries__8BuddyMan(BuddyMan* self);
-extern "C" void removeTempEntry__8BuddyMani(BuddyMan* self, int idx);
-extern "C" int addRosterEntry__8BuddyManPCc16eBuddyRosterListP17eBuddyRosterErrorP17tBuddyRosterEntry(BuddyMan* self, char* name, int kind, int* err, char* other);
-extern "C" void vector_cPrivateMessage_M_insert_aux(vector<cPrivateMessage*>* self, cPrivateMessage** pos,
-                                                    cPrivateMessage* const& x);
-
-static inline void sPtrVec1CD0_construct(cPrivateMessage** p, cPrivateMessage* const& v)
+void BuddyMan::storeMessage(const char* name, const char* text, const char* date)
 {
-    if (p != 0)
-        *p = v;
-}
-
-static inline void sOwner1CD0_push_back(BuddyMan* buddyMan, cPrivateMessage* const& x)
-{
-    vector<cPrivateMessage*>* v = &buddyMan->mMessages;
-    if (buddyMan->mMessages._M_finish != buddyMan->mMessages._M_end_of_storage) {
-        sPtrVec1CD0_construct(v->_M_finish, x);
-        ++buddyMan->mMessages._M_finish;
-    } else {
-        vector_cPrivateMessage_M_insert_aux(v, buddyMan->mMessages._M_finish, x);
-    }
-}
-
-static inline void post_1CD0(LobbyMan* owner, online_Event* msg)
-{
-    online_Event* mp = msg;
-    EventList_insert(owner->mEventList.mpHead, mp);
-}
-
-/**
- * Stores a received private message as a new cPrivateMessage, first adding an unknown sender to the roster.
- *
- * When the sender's roster entry has none of the flags 4, 0x200 and 0x100000 (BuddyMan::isBuddyByName, BuddyMan::isBlockedByName,
- * BuddyMan::isTempEntryByName), it adds them with flag 0x100000 (BuddyMan::addRosterEntry kind 2); if that fails because 10 such entries already
- * exist (error 2), it removes the first one (BuddyMan::isTempEntry / BuddyMan::removeTempEntry), retries and posts an online::Event of type
- * 264 on LobbyMan_mLobbyMan's mEventList. It then allocates a new cPrivateMessage (name, text, date) and appends it
- * to mMessages (vector_cPrivateMessage_M_insert_aux when the vector is full).
- *
- * @param name  the sender's name
- * @param text    the message text
- * @param date    the formatted date
- */
-void BuddyMan::storeMessage(char* name, char* text, char* date)
-{
-    if (isBuddyByName(name) == 0
-        && isBlockedByName(name) == 0
-        && isTempEntryByName(name) == 0) {
-        int err;
-        addRosterEntry(name, 2, &err, 0);
-        if (err == 2) {
+    if (isBuddyByName(name) == 0 && isBlockedByName(name) == 0 && isTempEntryByName(name) == 0) {
+        eBuddyRosterError error;
+        addRosterEntry(name, kBuddyList_Temp, &error, 0);
+        if (error == kBuddyRosterTempFull) {
             for (int i = 0; i < getNumRosterEntries(); i++) {
                 if (isTempEntry(i)) {
                     removeTempEntry(i);
                     break;
                 }
             }
-            addRosterEntry(name, 2, &err, 0);
-            int type = 264;
-            LobbyMan* owner = LobbyMan_mLobbyMan;
-            online_Event* netEvent = new ("NetEvent", 0x20000000, 0) online_Event(type);
-            post_1CD0(owner, netEvent);
+            addRosterEntry(name, kBuddyList_Temp, &error, 0);
+            LobbyMan_mLobbyMan->postEvent(kNetEvent_BuddyTempReplaced);
         }
     }
-    cPrivateMessage* message = new ("cPrivateMessage", 0x20000000, 0) cPrivateMessage(name, text, date);
-    sOwner1CD0_push_back(this, message);
+    mMessages.push_back(new ("cPrivateMessage", 0x20000000, 0) cPrivateMessage(name, text, date));
 }
 #endif
 
 //100%
 INCLUDE_ASM("online/lobbyman", moveToRosterList__8BuddyManPCc16eBuddyRosterListP17eBuddyRosterError);
 #ifdef SKIP_ASM
-// BuddyApi_findRosterEntry(h, name): retail's call below leaves the name in $a1 (rawName, untouched); passing it
-// changes the PS2 register allocation, so the PS2 declaration keeps one argument.
-#ifdef HOST
-extern "C" void* BuddyApi_findRosterEntry(void* h, const char* name);
-#else
-extern "C" void* BuddyApi_findRosterEntry(void* h);
-#endif /* HOST */
-extern "C" void BuddyApi_removeUser(void* h, void* e, void* cb, void* user, int timeout);
-extern "C" void BuddyFunctor_onBuddyDelete_invoke__8BuddyManP12BuddyApiRefTP12BuddyApiMsgTPv(void* self, void* a1, int a2);
-
-/**
- * Moves a player into one of the buddy roster's lists, replacing the old roster entry.
- *
- * Looks the player up with BuddyApi_findRosterEntry. Not on the roster: adds them with
- * BuddyMan::addRosterEntry(.., @p kind, ..). On the roster: removes the entry with
- * BuddyApi_removeUser (callback BuddyMan::BuddyFunctor_onBuddyDelete_invoke, timeout 600), then re-adds it by its old flags (+0xA8): kind 0 (flag 4)
- * re-adds unless the entry already had flag 4, and on failure puts a flag-0x100000 entry back as kind 2; kind 1 (flag
- * 0x200) re-adds as kind 1, or as kind 2 when the entry already had 0x200; kind 2 (flag 0x100000) re-adds unless it
- * already had that flag. So asking for kind 0 or 2 when the entry already has that flag only removes it. A pending
- * challenge from the player (BuddyMan::hasChallengeFrom) is dropped (BuddyMan::declineChallenge) on success, except when kind 0 replaces a
- * flag-0x100000 entry, and on a kind-1 failure. Quirk: the not-on-roster path ends with a no-op "if (*err == 0) *err =
- * 0".
- *
- * @param self_    the buddy manager
- * @param rawName  the player's name (a string pointer passed as an int)
- * @param kind     target list: 0 (flag 4), 1 (flag 0x200), 2 (flag 0x100000)
- * @param out      receives the error code: 0 on success, else BuddyMan::addRosterEntry()'s (1 list full, 2 flag-0x100000 entries
- *                 full, 3 own persona)
- */
-void BuddyMan::moveToRosterList(const char* rawName, int kind, void* out)
+// Moves a player to one of the lists: off the roster, then on it again with the other flag. A challenge from a
+// player who was blocked or became a stranger is declined.
+void BuddyMan::moveToRosterList(const char* name, eBuddyRosterList list, eBuddyRosterError* error)
 {
-    char* name = (char*)rawName;
-    int* err = (int*)out;
 #ifdef HOST
-    char* rosterEntry = (char*)BuddyApi_findRosterEntry(mpBuddyApi, rawName);
+    tBuddyRosterEntry* entry = BuddyApi_findRosterEntry(mpBuddyApi, name);
 #else
-    char* rosterEntry = (char*)BuddyApi_findRosterEntry(mpBuddyApi);
+    tBuddyRosterEntry* entry = BuddyApi_findRosterEntry(mpBuddyApi);    // the name is still in $a1
 #endif /* HOST */
-    if (rosterEntry == 0) {
-        addRosterEntry(name, kind, err, 0);
-        if (*err == 0)
-            *err = 0;
+    if (entry == 0) {
+        addRosterEntry(name, list, error, 0);
+        if (*error == kBuddyRosterOk) {
+            *error = kBuddyRosterOk;
+        }
         return;
     }
-    int flags = *(int*)(rosterEntry + 0xA8);
-    // PORT: function pointer passed as a callback argument.
-    BuddyApi_removeUser(mpBuddyApi, rosterEntry, (void*)BuddyFunctor_onBuddyDelete_invoke__8BuddyManP12BuddyApiRefTP12BuddyApiMsgTPv, ((char*)this), 600);
-    int has = hasChallengeFrom(name);
-    switch (kind) {
-    case 0:
-        if (!(flags & 4)) {
-            addRosterEntry(name, 0, err, rosterEntry);
-            if (*err != 0) {
-                if (flags & 0x100000) {
-                    int discardErr;
-                    addRosterEntry(name, 2, &discardErr, rosterEntry);
+    int oldFlags = entry->mFlags;
+    BuddyApi_removeUser(mpBuddyApi, entry, BuddyFunctor_onBuddyDelete_invoke, this, 600);
+    int decline = hasChallengeFrom(name);
+    switch (list) {
+    case kBuddyList_Buddies:
+        if (!(oldFlags & kRosterFlag_Buddy)) {
+            addRosterEntry(name, kBuddyList_Buddies, error, entry);
+            if (*error != kBuddyRosterOk) {
+                if (oldFlags & kRosterFlag_Temp) {
+                    eBuddyRosterError unused;
+                    addRosterEntry(name, kBuddyList_Temp, &unused, entry);
                 }
                 return;
             }
-            if (flags & 0x100000)
-                has = 0;
+            if (oldFlags & kRosterFlag_Temp) {
+                decline = 0;
+            }
         }
         break;
-    case 1:
-        if (flags & 0x200)
-            goto do2;
-        addRosterEntry(name, 1, err, rosterEntry);
-        if (*err != 0) {
-            if (has)
+    case kBuddyList_Blocked:
+        if (oldFlags & kRosterFlag_Blocked) {
+            goto toTemp;
+        }
+        addRosterEntry(name, kBuddyList_Blocked, error, entry);
+        if (*error != kBuddyRosterOk) {
+            if (decline) {
                 declineChallenge(name);
+            }
             return;
         }
         break;
-    case 2:
-        if (!(flags & 0x100000)) {
-        do2:
-            addRosterEntry(name, 2, err, rosterEntry);
-            if (*err != 0)
+    case kBuddyList_Temp:
+        if (!(oldFlags & kRosterFlag_Temp)) {
+        toTemp:
+            addRosterEntry(name, kBuddyList_Temp, error, entry);
+            if (*error != kBuddyRosterOk) {
                 return;
+            }
         }
         break;
     }
-    if (has)
+    if (decline) {
         declineChallenge(name);
-    *err = 0;
+    }
+    *error = kBuddyRosterOk;
 }
 #endif
 
 //100%
 INCLUDE_ASM("online/lobbyman", addRosterEntry__8BuddyManPCc16eBuddyRosterListP17eBuddyRosterErrorP17tBuddyRosterEntry);
 #ifdef SKIP_ASM
-extern "C" int countNonTempEntries__8BuddyMan(BuddyMan* self);
-extern "C" int countTempEntries__8BuddyMan(BuddyMan* self);
-extern "C" int BuddyApi_addUser(void* h, void* rec, void* cb, void* user, int timeout);
-extern "C" void BuddyFunctor_onBuddyAdd_invoke__8BuddyManP12BuddyApiRefTP12BuddyApiMsgTPv(void* self, void* a1, int a2);
-
-struct sTagsUnkReq20D8 {
-    char name[0x20];   // 0x00
-    char group[0x20];  // 0x20 (names ours) the roster group BuddyApi_addUser sends as GROUP
-    char resource[0x68]; // 0x40 the sender's resource (BuddyMan::mResource)
-    int flags;         // 0xA8
-    char pad[0x14];
-};
-
-/**
- * Sends a BuddyApi request that adds a player to the roster with the flags of a list kind.
- *
- * Refuses the local persona (LobbyMan_mLobbyMan->mPersona, compared case-insensitively) with error 3. Kinds 0 and 1
- * fail with error 1 when BuddyMan::countNonTempEntries already counts 40 entries without flag 0x100000 (39 when the player has no entry
- * yet or has that flag); kind 2 fails with error 2 at 10 entries with it (BuddyMan::countTempEntries). The request record holds the
- * name, mResource and flags 4 (kind 0), 0x200 (kind 1) or 0x100000 | 0x800000 (kind 2), and goes out with
- * BuddyApi_addUser(mpBuddyApi, .., BuddyMan::BuddyFunctor_onBuddyAdd_invoke, self, 600). Likely bug: the record's flags word (and its tail) is never
- * initialized, so the kind's bits are ORed into stack garbage.
- *
- * @param name   the player's name
- * @param kind   0, 1 or 2 (see above); any other value sends the request with no kind flag
- * @param err    receives 0 when the request was sent, or the error code
- * @param other  the player's current roster entry (flags at +0xA8), or 0 when not on the roster
- * @return BuddyApi_addUser()'s result, or 0 when refused
- */
-int BuddyMan::addRosterEntry(char* name, int kind, int* err, char* other)
+// Asks the server for a new entry. `old` is the player's entry until now: its place on its list counts as free. The
+// flags are added to whatever is on the stack (retail bug), so an entry can start with more of them.
+int BuddyMan::addRosterEntry(const char* name, eBuddyRosterList list, eBuddyRosterError* error, tBuddyRosterEntry* old)
 {
-    sTagsUnkReq20D8 rec;
+    tBuddyRosterEntry entry;
     if (strcasecmp(LobbyMan_mLobbyMan->mPersona.Str, name) == 0) {
-        *err = 3;
+        *error = kBuddyRosterSelf;
         return 0;
     }
-    int extraUnflagged = 0;
-    int extraFlagged = 0;
-    if (other == 0) {
-        extraUnflagged = 1;
-        extraFlagged = 1;
-    } else if (*(int*)(other + 0xA8) & 0x100000) {
-        extraUnflagged = 1;
+    int newNonTemp = 0;
+    int newTemp = 0;
+    if (old == 0) {
+        newNonTemp = 1;
+        newTemp = 1;
+    } else if (old->mFlags & kRosterFlag_Temp) {
+        newNonTemp = 1;
     } else {
-        extraFlagged = 1;
+        newTemp = 1;
     }
-    strcpy(rec.name, name);
-    strcpy(rec.resource, mResource.Str);
-    rec.group[0] = 0;
-    switch (kind) {
-    case 0:
-        if (countNonTempEntries() + extraUnflagged >= 41) {
-            *err = 1;
+    strcpy(entry.mName, name);
+    strcpy(entry.mProduct, mResource.Str);
+    entry.mGroup[0] = 0;
+    switch (list) {
+    case kBuddyList_Buddies:
+        if (countNonTempEntries() + newNonTemp >= 41) {
+            *error = kBuddyRosterFull;
             return 0;
         }
-        rec.flags |= 4;
+        entry.mFlags |= kRosterFlag_Buddy;
         break;
-    case 1:
-        if (countNonTempEntries() + extraUnflagged >= 41) {
-            *err = 1;
+    case kBuddyList_Blocked:
+        if (countNonTempEntries() + newNonTemp >= 41) {
+            *error = kBuddyRosterFull;
             return 0;
         }
-        rec.flags |= 0x200;
+        entry.mFlags |= kRosterFlag_Blocked;
         break;
-    case 2:
-        if (countTempEntries() + extraFlagged >= 11) {
-            *err = 2;
+    case kBuddyList_Temp:
+        if (countTempEntries() + newTemp >= 11) {
+            *error = kBuddyRosterTempFull;
             return 0;
         }
-        rec.flags |= 0x100000;
-        rec.flags |= 0x800000;
+        entry.mFlags |= kRosterFlag_Temp;
+        entry.mFlags |= kRosterFlag_WatchPresence;
         break;
     }
-    *err = 0;
-    // PORT: function pointer passed as a callback argument.
-    return BuddyApi_addUser(mpBuddyApi, &rec, (void*)BuddyFunctor_onBuddyAdd_invoke__8BuddyManP12BuddyApiRefTP12BuddyApiMsgTPv, ((char*)this), 600);
+    *error = kBuddyRosterOk;
+    return BuddyApi_addUser(mpBuddyApi, &entry, BuddyFunctor_onBuddyAdd_invoke, this, 600);
 }
 #endif
 
 //100%
 INCLUDE_ASM("online/lobbyman", countNonTempEntries__8BuddyMan);
 #ifdef SKIP_ASM
-/**
- * Counts the buddy roster entries without flag 0x100000 (BuddyMan::isTempEntry is 0 for them).
- *
- * @return the number of such entries among BuddyMan::getNumRosterEntries() roster entries
- */
 int BuddyMan::countNonTempEntries()
 {
-    int n = 0;
+    int count = 0;
     for (int i = 0; i < getNumRosterEntries(); i++) {
-        if (isTempEntry(i) == 0)
-            n++;
+        if (isTempEntry(i) == 0) {
+            count++;
+        }
     }
-    return n;
+    return count;
 }
 #endif
 
 //100%
 INCLUDE_ASM("online/lobbyman", countTempEntries__8BuddyMan);
 #ifdef SKIP_ASM
-/**
- * Counts the buddy roster entries with flag 0x100000 (BuddyMan::isTempEntry is nonzero for them).
- *
- * @return the number of such entries among BuddyMan::getNumRosterEntries() roster entries
- */
 int BuddyMan::countTempEntries()
 {
-    int n = 0;
+    int count = 0;
     for (int i = 0; i < getNumRosterEntries(); i++) {
-        if (isTempEntry(i) != 0)
-            n++;
+        if (isTempEntry(i) != 0) {
+            count++;
+        }
     }
-    return n;
+    return count;
 }
 #endif
 
 //100%
 INCLUDE_ASM("online/lobbyman", isBuddyByName__8BuddyManPCc);
 #ifdef SKIP_ASM
-/**
- * Tells whether a player's buddy roster entry has flag 4, by name.
- *
- * Finds the roster index with BuddyMan::findRosterEntry() and passes it to BuddyMan::isBuddy, which tests the entry's flag 4
- * (BuddyMan::getBuddyEntry).
- *
- * @param name  the player's name (a string pointer passed as an int)
- * @return nonzero when the player is on the roster with flag 4, otherwise 0
- */
 int BuddyMan::isBuddyByName(const char* name)
 {
     return isBuddy(findRosterEntry(name));
@@ -5200,35 +3137,15 @@ int BuddyMan::isBuddyByName(const char* name)
 //100%
 INCLUDE_ASM("online/lobbyman", isBuddy__8BuddyMani);
 #ifdef SKIP_ASM
-/**
- * Tells whether a buddy-roster entry has the 0x4 flag (the flag BuddyMan::addRosterEntry sets for kind 0, a buddy-list entry).
- *
- * BuddyMan::getBuddyEntry() returns the entry when bit 0x4 of its flags word (+0xA8) is set. BuddyMan::isBuddyByName is
- * the by-name wrapper.
- *
- * @param rosterIndex  index into mpRoster
- * @return true when BuddyMan::getBuddyEntry() finds the entry with the flag
- */
 bool BuddyMan::isBuddy(int rosterIndex)
 {
-    return (getBuddyEntry(rosterIndex) != 0);
+    return getBuddyEntry(rosterIndex) != 0;
 }
 #endif
 
 //100%
 INCLUDE_ASM("online/lobbyman", isBlockedByName__8BuddyManPCc);
 #ifdef SKIP_ASM
-/**
- * Tells whether the buddy-roster entry with a given name has the 0x200 flag (the "blocked" entry BuddyMan::addRosterEntry adds for
- * kind 1).
- *
- * Looks the name up with BuddyMan::findRosterEntry() and tests the index with BuddyMan::isBlocked(). The front end uses it to choose
- * between "Unblock User" and "Block User", and LobbyMan::onchatmsg answers a challenge from such a player with
- * "ignore".
- *
- * @param name  the player name, passed as an int
- * @return 1 when the entry exists and has the flag, otherwise 0
- */
 int BuddyMan::isBlockedByName(const char* name)
 {
     return isBlocked(findRosterEntry(name));
@@ -5238,39 +3155,20 @@ int BuddyMan::isBlockedByName(const char* name)
 //100%
 INCLUDE_ASM("online/lobbyman", isBlocked__8BuddyMani);
 #ifdef SKIP_ASM
-/**
- * Tells whether a buddy-roster entry has the 0x200 flag (the "blocked" entry BuddyMan::addRosterEntry adds for kind 1).
- *
- * BuddyMan::getBlockedEntry() returns the entry when bit 0x200 of its flags word (+0xA8) is set.
- *
- * @param rosterIndex  index into mpRoster
- * @return true when BuddyMan::getBlockedEntry() finds the entry with the flag
- */
 bool BuddyMan::isBlocked(int rosterIndex)
 {
-    return (getBlockedEntry(rosterIndex) != 0);
+    return getBlockedEntry(rosterIndex) != 0;
 }
 #endif
 
 //100%
 INCLUDE_ASM("online/lobbyman", isTempEntry__8BuddyMani);
 #ifdef SKIP_ASM
-extern "C" void* getRosterEntry__8BuddyMani(BuddyMan* self, int idx);
-
-/**
- * Returns bit 20 (0x100000) of a buddy-roster entry's flags word (+0xA8).
- *
- * BuddyMan::addRosterEntry sets that bit (with 0x800000) on kind-2 entries, at most 10 of them, which BuddyMan::addChallenge adds for a
- * challenger who is not on the roster yet; BuddyMan::countNonTempEntries / BuddyMan::countTempEntries count the entries without / with it.
- *
- * @param rosterIndex  index into mpRoster
- * @return 1 when the entry exists and has the bit, otherwise 0
- */
 int BuddyMan::isTempEntry(int rosterIndex)
 {
-    void* rosterEntry = getRosterEntry(rosterIndex);
-    if (rosterEntry != 0) {
-        return (*(int*)((char*)rosterEntry + 0xA8) >> 20) & 1;
+    tBuddyRosterEntry* entry = getRosterEntry(rosterIndex);
+    if (entry != 0) {
+        return (entry->mFlags & kRosterFlag_Temp) != 0;
     }
     return 0;
 }
@@ -5279,14 +3177,6 @@ int BuddyMan::isTempEntry(int rosterIndex)
 //100%
 INCLUDE_ASM("online/lobbyman", isTempEntryByName__8BuddyManPCc);
 #ifdef SKIP_ASM
-/**
- * Returns bit 20 (0x100000) of the flags of the buddy-roster entry with a given name.
- *
- * Looks the name up with BuddyMan::findRosterEntry() and passes the index to BuddyMan::isTempEntry().
- *
- * @param name  the player name, passed as an int
- * @return 1 when the entry exists and has the bit, otherwise 0
- */
 int BuddyMan::isTempEntryByName(const char* name)
 {
     return isTempEntry(findRosterEntry(name));
@@ -5296,22 +3186,13 @@ int BuddyMan::isTempEntryByName(const char* name)
 //100%
 INCLUDE_ASM("online/lobbyman", findRosterEntry__8BuddyManPCc);
 #ifdef SKIP_ASM
-/**
- * Finds a buddy-roster entry by name and returns its index.
- *
- * Walks the BuddyMan::getNumRosterEntries() entries of mpRoster and compares each entry's name (its first bytes) with strcmp
- * (strcmp, so case-sensitive).
- *
- * @param name  the player name, passed as an int
- * @return the entry's index, or -1 when no entry has that name
- */
 int BuddyMan::findRosterEntry(const char* name)
 {
     int i;
-    int n = getNumRosterEntries();
-    for (i = 0; i < n; i++) {
-        void* rosterEntry = getRosterEntry(i);
-        if (rosterEntry != 0 && strcmp((const char*)rosterEntry, (char*)name) == 0) {
+    int count = getNumRosterEntries();
+    for (i = 0; i < count; i++) {
+        tBuddyRosterEntry* entry = getRosterEntry(i);
+        if (entry != 0 && strcmp(entry->mName, name) == 0) {
             return i;
         }
     }
@@ -5322,26 +3203,17 @@ int BuddyMan::findRosterEntry(const char* name)
 //100%
 INCLUDE_ASM("online/lobbyman", findRosterEntryNoCase__8BuddyManP9cBXString);
 #ifdef SKIP_ASM
-/**
- * Finds a buddy-roster entry by name, ignoring case, and returns its index.
- *
- * Like BuddyMan::findRosterEntry(), but the name comes as a cBXString (a pointer to the text pointer) and is compared with
- * strcasecmp.
- *
- * @param key  the name as a cBXString, or 0
- * @return the entry's index, or -1 when @p key is 0 or no entry matches
- */
-int BuddyMan::findRosterEntryNoCase(void** key)
+int BuddyMan::findRosterEntryNoCase(cBXString* name)
 {
     int i;
-    int n;
-    if (key == 0) {
+    int count;
+    if (name == 0) {
         return -1;
     }
-    n = getNumRosterEntries();
-    for (i = 0; i < n; i++) {
-        void* rosterEntry = getRosterEntry(i);
-        if (rosterEntry != 0 && strcasecmp((const char*)*key, (const char*)rosterEntry) == 0) {
+    count = getNumRosterEntries();
+    for (i = 0; i < count; i++) {
+        tBuddyRosterEntry* entry = getRosterEntry(i);
+        if (entry != 0 && strcasecmp(name->Str, entry->mName) == 0) {
             return i;
         }
     }
@@ -5352,63 +3224,40 @@ int BuddyMan::findRosterEntryNoCase(void** key)
 //100%
 INCLUDE_ASM("online/lobbyman", getNumRosterEntries__8BuddyMan);
 #ifdef SKIP_ASM
-/**
- * Returns the number of entries in the buddy roster.
- *
- * Asks SortList_getCount() for the size of mpRoster.
- *
- * @return the entry count, or 0 when there is no roster yet (mpRoster is 0)
- */
 int BuddyMan::getNumRosterEntries()
 {
-    void* roster = mpRoster;
+    SortListT* roster = mpRoster;
     if (roster == 0) {
         return 0;
     }
-    return SortList_getCount((struct SortListT*)roster);
+    return SortList_getCount(roster);
 }
 #endif
 
 //100%
 INCLUDE_ASM("online/lobbyman", getRosterEntry__8BuddyMani);
 #ifdef SKIP_ASM
-/**
- * Returns a buddy-roster entry by index.
- *
- * Gets it from mpRoster with SortList_getAt(). Likely bug: the range check only rejects an index above the count
- * (BuddyMan::getNumRosterEntries() < idx), so idx == count still reaches SortList_getAt().
- *
- * @param idx  index into mpRoster
- * @return the entry (its name is at +0, its flags word at +0xA8), or 0 when @p idx is negative or too large
- */
-void* BuddyMan::getRosterEntry(int idx)
+// An index equal to the count gets past the test, in retail too; SortList answers 0 for it.
+tBuddyRosterEntry* BuddyMan::getRosterEntry(int idx)
 {
-    void* rosterEntry;
+    tBuddyRosterEntry* entry;
     if (idx < 0 || getNumRosterEntries() < idx) {
-        rosterEntry = 0;
+        entry = 0;
     } else {
-        rosterEntry = SortList_getAt_2(mpRoster, idx);
+        entry = (tBuddyRosterEntry*)SortList_getAt(mpRoster, idx);
     }
-    return rosterEntry;
+    return entry;
 }
 #endif
 
 //100%
 INCLUDE_ASM("online/lobbyman", getBuddyEntry__8BuddyMani);
 #ifdef SKIP_ASM
-/**
- * Returns a buddy-roster entry if it has the 0x4 flag (a buddy-list entry), otherwise 0.
- *
- * Fetches the entry with BuddyMan::getRosterEntry() and tests bit 0x4 of its flags word (+0xA8).
- *
- * @param idx  index into mpRoster
- * @return the entry, or 0 when it is missing or lacks the flag
- */
-void* BuddyMan::getBuddyEntry(int idx)
+tBuddyRosterEntry* BuddyMan::getBuddyEntry(int idx)
 {
-    void* rosterEntry = this->getRosterEntry(idx);
-    if ((rosterEntry != 0) && (*(int*)((char*)rosterEntry + 0xA8) & 0x4)) {
-        return rosterEntry;
+    tBuddyRosterEntry* entry = getRosterEntry(idx);
+    if (entry != 0 && (entry->mFlags & kRosterFlag_Buddy)) {
+        return entry;
     }
     return 0;
 }
@@ -5417,19 +3266,11 @@ void* BuddyMan::getBuddyEntry(int idx)
 //100%
 INCLUDE_ASM("online/lobbyman", getBlockedEntry__8BuddyMani);
 #ifdef SKIP_ASM
-/**
- * Returns a buddy-roster entry if it has the 0x200 flag (a blocked entry), otherwise 0.
- *
- * Fetches the entry with BuddyMan::getRosterEntry() and tests bit 0x200 of its flags word (+0xA8).
- *
- * @param idx  index into mpRoster
- * @return the entry, or 0 when it is missing or lacks the flag
- */
-void* BuddyMan::getBlockedEntry(int idx)
+tBuddyRosterEntry* BuddyMan::getBlockedEntry(int idx)
 {
-    void* rosterEntry = this->getRosterEntry(idx);
-    if ((rosterEntry != 0) && (*(int*)((char*)rosterEntry + 0xA8) & 0x200)) {
-        return rosterEntry;
+    tBuddyRosterEntry* entry = getRosterEntry(idx);
+    if (entry != 0 && (entry->mFlags & kRosterFlag_Blocked)) {
+        return entry;
     }
     return 0;
 }
@@ -5438,99 +3279,60 @@ void* BuddyMan::getBlockedEntry(int idx)
 //100%
 INCLUDE_ASM("online/lobbyman", sendMessage__8BuddyManPCcT1);
 #ifdef SKIP_ASM
-extern "C" void BuddyFunctor_onBuddySend_invoke__8BuddyManP12BuddyApiRefTP12BuddyApiMsgTPv(void* self, void* a1, int a2);
-extern "C" void BuddyApi_sendMessage(void* ctx, char* buf, void* cb, void* user, int a4);
-
-/**
- * Sends a private text message to another player through the buddy server.
- *
- * Builds a 0x1000-byte tag record: TYPE "C", SUBJ "" (str_empty_i), USER @p name, BODY @p messageText (through
- * cDirtysock_tag_TagFieldSetUnk(), which escapes a leading quote) and SECS miMsgTimeout, then hands it to
- * BuddyApi_sendMessage() on mpBuddyApi with the callback BuddyMan::BuddyFunctor_onBuddySend_invoke, this BuddyMan as its user data and miMsgTimeout again.
- *
- * @param name  recipient's name
- * @param messageText    message text
- */
 void BuddyMan::sendMessage(const char* name, const char* messageText)
 {
-    char buf[0x1000];
-    buf[0] = 0;
-    cDirtysock_tag_TagFieldSetString(buf, 0x1000, "TYPE", "C");
-    cDirtysock_tag_TagFieldSetString(buf, 0x1000, "SUBJ", "");
-    cDirtysock_tag_TagFieldSetString(buf, 0x1000, "USER", name);
-    cDirtysock_tag_TagFieldSetUnk(buf, 0x1000, "BODY", messageText);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x1000, "SECS", miMsgTimeout);
-    BuddyApi_sendMessage(mpBuddyApi, buf, (void*)BuddyFunctor_onBuddySend_invoke__8BuddyManP12BuddyApiRefTP12BuddyApiMsgTPv, ((char*)this), miMsgTimeout);
+    char tags[0x1000];
+    tags[0] = 0;
+    cDirtysock_tag_TagFieldSetString(tags, 0x1000, "TYPE", "C");
+    cDirtysock_tag_TagFieldSetString(tags, 0x1000, "SUBJ", "");
+    cDirtysock_tag_TagFieldSetString(tags, 0x1000, "USER", name);
+    cDirtysock_tag_TagFieldSetUnk(tags, 0x1000, "BODY", messageText);
+    cDirtysock_tag_TagFieldSetNumber(tags, 0x1000, "SECS", miMsgTimeout);
+    BuddyApi_sendMessage(mpBuddyApi, tags, BuddyFunctor_onBuddySend_invoke, this, miMsgTimeout);
 }
 #endif
 
 //100%
 INCLUDE_ASM("online/lobbyman", setPresence__8BuddyManiiPCcN23);
 #ifdef SKIP_ASM
-extern "C" int checkPresenceState__8BuddyMani(BuddyMan* self, int sel);
-extern "C" void BuddyApi_setPresence(void* p, const char* name, int a2, int a3);
-extern char str_is_playing_SSX_3[];
-
-/**
- * Publishes this player's presence on the buddy server.
- *
- * Does nothing without mpBuddyApi. Builds an 80-byte tag record: S = mResource, SSXID = 3, LOCID = @p locationId, then
- * SZ1, SZ2 and SZ3 from @p detail1..@p detail3 (each only when it and the ones before it are non-null), and passes it
- * through BuddyApi_clearPresenceTexts(), BuddyApi_setProductText() (with the record) and BuddyApi_setStatusText() ("is playing SSX 3", "en"); finally
- * BuddyApi_setPresence() gets mResource, the state BuddyMan::checkPresenceState() maps @p presenceState to, and 2000. BuddyMan::disconnect calls it
- * with state 0 and location 1 on disconnect, cGameConnMan::update with state 1, location 9 and the opponent's name when an
- * online race starts.
- *
- * @param self_  the BuddyMan
- * @param presenceState     presence state, 0..3 (anything else becomes -1)
- * @param locationId     location id, sent as LOCID
- * @param detail1     first detail string (SZ1), passed as an int, or 0
- * @param detail2     second detail string (SZ2), passed as an int, or 0
- * @param detail3     third detail string (SZ3), passed as an int, or 0
- */
-void BuddyMan::setPresence(int presenceState, int locationId, const char* detail1, const char* detail2,
-                           const char* detail3)
+// `show` as tBuddyRosterEntry::mShow. The buddies' cFEStateNet::showBuddyPresence makes a sentence of the location and
+// its details.
+void BuddyMan::setPresence(int show, int locationId, const char* detail1, const char* detail2, const char* detail3)
 {
-    if (mpBuddyApi == 0)
+    if (mpBuddyApi == 0) {
         return;
-    char buf[80];
-    buf[0] = 0;
-    cDirtysock_tag_TagFieldSetString(buf, 80, "S", mResource.Str);
-    cDirtysock_tag_TagFieldSetNumber(buf, 80, "SSXID", 3);
-    cDirtysock_tag_TagFieldSetNumber(buf, 80, "LOCID", locationId);
-    if (detail1 != 0)
-    {
-        cDirtysock_tag_TagFieldSetString(buf, 80, "SZ1", detail1);
-        if (detail2 != 0)
-        {
-            cDirtysock_tag_TagFieldSetString(buf, 80, "SZ2", detail2);
-            if (detail3 != 0)
-                cDirtysock_tag_TagFieldSetString(buf, 80, "SZ3", detail3);
+    }
+    char tags[80];
+    tags[0] = 0;
+    cDirtysock_tag_TagFieldSetString(tags, 80, "S", mResource.Str);
+    cDirtysock_tag_TagFieldSetNumber(tags, 80, "SSXID", 3);
+    cDirtysock_tag_TagFieldSetNumber(tags, 80, "LOCID", locationId);
+    if (detail1 != 0) {
+        cDirtysock_tag_TagFieldSetString(tags, 80, "SZ1", detail1);
+        if (detail2 != 0) {
+            cDirtysock_tag_TagFieldSetString(tags, 80, "SZ2", detail2);
+            if (detail3 != 0) {
+                cDirtysock_tag_TagFieldSetString(tags, 80, "SZ3", detail3);
+            }
         }
     }
     BuddyApi_clearPresenceTexts((char*)mpBuddyApi);
-    BuddyApi_setProductText((char*)mpBuddyApi, buf);
-    BuddyApi_setStatusText((char*)mpBuddyApi, str_is_playing_SSX_3, "en");
-    const char* name = mResource.Str;
-    BuddyApi_setPresence(mpBuddyApi, name, checkPresenceState(presenceState), 2000);
+    BuddyApi_setProductText((char*)mpBuddyApi, tags);
+    BuddyApi_setStatusText((char*)mpBuddyApi, "is playing SSX 3", "en");
+    const char* resource = mResource.Str;
+    BuddyApi_setPresence(mpBuddyApi, resource, checkPresenceState(show), 2000);
 }
 #endif
 
 //100%
 INCLUDE_ASM("online/lobbyman", checkPresenceState__8BuddyMani);
 #ifdef SKIP_ASM
-/**
- * Maps a presence state for BuddyMan::setPresence(): 0..3 stay as they are, anything else gives -1.
- *
- * @param sel  the requested state
- * @return @p sel when it is 0..3, otherwise -1; also -1 when mpBuddyApi is 0
- */
-int BuddyMan::checkPresenceState(int sel)
+int BuddyMan::checkPresenceState(int show)
 {
     if (mpBuddyApi == 0) {
         return -1;
     }
-    switch (sel) {
+    switch (show) {
     case 0:
         return 0;
     case 1:
@@ -5547,65 +3349,37 @@ int BuddyMan::checkPresenceState(int sel)
 //100%
 INCLUDE_ASM("online/lobbyman", getNumMessages__8BuddyMan);
 #ifdef SKIP_ASM
-/**
- * Returns the number of received private messages (the mMessages vector's size).
- *
- * @return the message count
- */
 int BuddyMan::getNumMessages()
 {
-    return mMessages._M_finish - mMessages._M_start;
+    return mMessages.size();
 }
 #endif
 
 //100%
 INCLUDE_ASM("online/lobbyman", countMessagesFrom__8BuddyMani);
 #ifdef SKIP_ASM
-static inline unsigned int sDsListK2_size(void* self)
+int BuddyMan::countMessagesFrom(int rosterIndex)
 {
-    return *(void***)((char*)self + 0xB0) - *(void***)((char*)self + 0xAC);
-}
-
-/**
- * Counts the received private messages sent by a buddy-roster entry.
- *
- * Takes the entry's name with BuddyMan::getRosterEntry() and compares it (strcmp, strcmp) with each message's first string
- * (the sender) from BuddyMan::getMessage().
- *
- * @param idx  index into mpRoster
- * @return the number of messages from that player, or -1 when the entry does not exist
- */
-// Counts the entries whose name matches entry `idx`'s name.
-int BuddyMan::countMessagesFrom(int idx)
-{
-    void* key = getRosterEntry(idx);
-    if (key == 0)
+    tBuddyRosterEntry* entry = getRosterEntry(rosterIndex);
+    if (entry == 0) {
         return -1;
+    }
     int count = 0;
-    unsigned int i;
-    for (i = 0; i < sDsListK2_size(this); i++) {
-        cPrivateMessage* message = (cPrivateMessage*)getMessage(i);
+    for (unsigned int i = 0; i < mMessages.size(); i++) {
+        cPrivateMessage* message = getMessage(i);
         if (message != 0) {
-            if (strcmp(message->mSender.Str, (const char*)key) == 0)
+            if (strcmp(message->mSender.Str, entry->mName) == 0) {
                 count++;
+            }
         }
     }
     return count;
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("online/lobbyman", countMessagesFromName__8BuddyManPCc);
 #ifdef SKIP_ASM
-/**
- * Counts the received private messages from the buddy-roster entry with a given name.
- *
- * Looks the name up with BuddyMan::findRosterEntry() and passes the index to BuddyMan::countMessagesFrom(). The buddy-message reader
- * BuddyMan::onReceiveMessage calls it.
- *
- * @param name  the player name, passed as an int
- * @return the number of messages from that player, or -1 when the name is not on the roster
- */
 int BuddyMan::countMessagesFromName(const char* name)
 {
     return countMessagesFrom(findRosterEntry(name));
@@ -5615,19 +3389,12 @@ int BuddyMan::countMessagesFromName(const char* name)
 //100%
 INCLUDE_ASM("online/lobbyman", hasMessageFrom__8BuddyManPCc);
 #ifdef SKIP_ASM
-/**
- * Tells whether any received private message is from a given player.
- *
- * Compares each message's first string (the sender) with @p name using strcmp (strcmp).
- *
- * @param name  the player name
- * @return true when a message from that player is held
- */
 bool BuddyMan::hasMessageFrom(const char* name)
 {
-    for (cPrivateMessage** it = mMessages._M_start; it != mMessages._M_finish; it++) {
-        if (strcmp((*it)->mSender.Str, (char*)name) == 0)
+    for (cPrivateMessage** it = mMessages.begin(); it != mMessages.end(); it++) {
+        if (strcmp((*it)->mSender.Str, name) == 0) {
             return true;
+        }
     }
     return false;
 }
@@ -5636,20 +3403,12 @@ bool BuddyMan::hasMessageFrom(const char* name)
 //100%
 INCLUDE_ASM("online/lobbyman", hasAnyMessage__8BuddyManP9cBXString);
 #ifdef SKIP_ASM
-/**
- * Tells whether any private message has been received; meant as a by-name test, but the comparison result is ignored.
- *
- * Likely bug: it calls strcmp (strcmp) on the first message's sender and *@p nameStr, discards the result and
- * returns 1 whenever the message vector is non-empty. No caller in the source.
- *
- * @param nameStr  the name as a cBXString (a pointer to the text pointer)
- * @return true when at least one message is held
- */
-bool BuddyMan::hasAnyMessage(void** nameStr)
+// Retail bug: the names are compared and the answer is thrown away, so any message will do.
+bool BuddyMan::hasAnyMessage(cBXString* name)
 {
-    cPrivateMessage** messageIter = mMessages._M_start;
-    if (messageIter != mMessages._M_finish) {
-        strcmp((*messageIter)->mSender.Str, (const char*)*nameStr);
+    cPrivateMessage** it = mMessages.begin();
+    if (it != mMessages.end()) {
+        strcmp((*it)->mSender.Str, name->Str);
         return true;
     }
     return false;
@@ -5659,135 +3418,52 @@ bool BuddyMan::hasAnyMessage(void** nameStr)
 //100%
 INCLUDE_ASM("online/lobbyman", addChallenge__8BuddyManPCciiiiiiiiT1iiii);
 #ifdef SKIP_ASM
-// PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
-// result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern "C" void vector_cChallenger_M_insert_aux(vector<cChallenger*>* self, cChallenger** pos, cChallenger* const& x);
-
-static inline void post_262AF0(LobbyMan* owner, online_Event* msg)
+// Keeps a challenge, instead of any other from the same player.
+void BuddyMan::addChallenge(const char* name, int locationId, int gameMode, int gameEvent, int ranked,
+                            int noMultipliers, int noPowerUps, int numberAI, int noPointIcons,
+                            const char* messageText, int wins, int gamesPlayed, int disconnects, int rank)
 {
-    online_Event* mp = msg;
-    EventList_insert(owner->mEventList.mpHead, mp);
-}
-
-static inline void construct_262AF0(cChallenger** p, cChallenger* const& x)
-{
-    if (p != 0)
-        *p = x;
-}
-
-static inline void push_back_262AF0(BuddyMan* o, vector<cChallenger*>* v, cChallenger* const& x)
-{
-    if (o->mChallengers._M_finish != o->mChallengers._M_end_of_storage)
-    {
-        construct_262AF0(v->_M_finish, x);
-        ++o->mChallengers._M_finish;
-    }
-    else
-    {
-        vector_cChallenger_M_insert_aux(v, o->mChallengers._M_finish, x);
-    }
-}
-
-/**
- * Records a challenge received from another player as a new cChallenger and tells the front end.
- *
- * Ignores challenges from this player's own persona (LobbyMan mPersona). Removes older challenges from the same name
- * first (BuddyMan::hasChallengeFrom() / BuddyMan::declineChallenge(), which also sends each of them "decline"). A name that is not on the roster
- * is added as a kind-2 entry with BuddyMan::addRosterEntry(); when those are full (error 2) it removes the first entry with bit 20
- * (BuddyMan::removeTempEntry()), retries, and posts an online::Event of type 264 to LobbyMan's mEventList. A name on the roster
- * with the blocked flag (BuddyMan::isBlocked()) is ignored. Otherwise it allocates a 0x40-byte object (tag "cChallenger",
- * vtable cChallenger_vtbl at +0x3C) holding @p name and @p messageText as cBXStrings and the numbers below, appends it
- * to mChallengersStart..mChallengersFinish (vector_cChallenger_M_insert_aux when full) and posts an event of type 236. The only caller,
- * LobbyMan::onchatmsg, passes the fields of a "challenge" private message.
- *
- * @param name  challenger's name; stored at +0x0
- * @param locationId    first number of the message; stored at +0x8
- * @param gameMode    second number; stored at +0xC
- * @param gameEvent    third number; stored at +0x10
- * @param ranked    fourth number, as 0/1; stored at +0x14
- * @param multipliers    fifth number, as 0/1; stored at +0x18
- * @param powerUps    sixth number, as 0/1; stored at +0x1C
- * @param numberAI    seventh number; stored at +0x20
- * @param pointIcons    eighth number, as 0/1; stored at +0x24
- * @param messageText    the whole message text; stored as a cBXString at +0x4
- * @param statField2    first number after the signature; stored at +0x2C
- * @param statTotal    second number after it; stored at +0x30
- * @param statField6    third number after it; stored at +0x34
- * @param rank    fourth number after it; stored at +0x28
- */
-void BuddyMan::addChallenge(char* name, int locationId, int gameMode, int gameEvent, int ranked, int multipliers,
-                            int powerUps, int numberAI, int pointIcons, char* messageText, int statField2,
-                            int statTotal, int statField6, int rank)
-{
-    if (strcasecmp(LobbyMan_mLobbyMan->mPersona.Str, name) == 0)
+    if (strcasecmp(LobbyMan_mLobbyMan->mPersona.Str, name) == 0) {
         return;
-    while (hasChallengeFrom(name))
+    }
+    while (hasChallengeFrom(name)) {
         declineChallenge(name);
-    int idx = findRosterEntry(name);
-    if (idx < 0)
-    {
-        int err;
-        addRosterEntry(name, 2, &err, 0);
-        if (err == 2)
-        {
-            int i;
-            for (i = 0; i < getNumRosterEntries(); i++)
-            {
-                if (isTempEntry(i))
-                {
+    }
+    int rosterIndex = findRosterEntry(name);
+    if (rosterIndex < 0) {
+        eBuddyRosterError error;
+        addRosterEntry(name, kBuddyList_Temp, &error, 0);
+        if (error == kBuddyRosterTempFull) {
+            for (int i = 0; i < getNumRosterEntries(); i++) {
+                if (isTempEntry(i)) {
                     removeTempEntry(i);
                     break;
                 }
             }
-            int type = 264;
-            addRosterEntry(name, 2, &err, 0);
-            LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
-            online_Event* netEvent = new ("NetEvent", 0x20000000, 0) online_Event(type);
-            post_262AF0(lobbyMan, netEvent);
+            addRosterEntry(name, kBuddyList_Temp, &error, 0);
+            LobbyMan_mLobbyMan->postEvent(kNetEvent_BuddyTempReplaced);
         }
-    }
-    else if (isBlocked(idx))
-    {
+    } else if (isBlocked(rosterIndex)) {
         return;
     }
-    cChallenger* challenger = new ("cChallenger", 0x20000000, 0) cChallenger(name, locationId, gameMode, gameEvent,
-        ranked, multipliers, powerUps, numberAI, pointIcons, messageText, statField2, statTotal, statField6, rank);
-    cChallenger* op = challenger;
-    push_back_262AF0(this, &mChallengers, op);
-    LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
-    online_Event* netEvent = new ("NetEvent", 0x20000000, 0) online_Event(236);
-    post_262AF0(lobbyMan, netEvent);
+    cChallenger* challenger = new ("cChallenger", 0x20000000, 0) cChallenger(
+            name, locationId, gameMode, gameEvent, ranked, noMultipliers, noPowerUps, numberAI, noPointIcons,
+            messageText,
+            wins, gamesPlayed, disconnects, rank);
+    cChallenger* added = challenger;
+    mChallengers.push_back(added);
+    LobbyMan_mLobbyMan->postEvent(kNetEvent_ChallengeReceived);
 }
 #endif
 
 //100%
 INCLUDE_ASM("online/lobbyman", findChallenge__8BuddyManPCc);
 #ifdef SKIP_ASM
-static inline unsigned int BuddyMan_findChallenge_count(BuddyMan* self)
-{
-    return self->mChallengers._M_finish - self->mChallengers._M_start;
-}
-
-static inline cChallenger* BuddyMan_findChallenge_at(BuddyMan* self, unsigned int i)
-{
-    cChallenger** slot = self->mChallengers._M_start + i;
-    return *slot;
-}
-
-/**
- * Finds a pending challenge by the challenger's name, ignoring case, and returns its index.
- *
- * Compares each cChallenger's name (its first string) in mChallengersStart..mChallengersFinish with strcasecmp.
- *
- * @param name  the challenger's name
- * @return the index in the challenger vector, or -1 when there is none
- */
 int BuddyMan::findChallenge(const char* name)
 {
-    for (unsigned int i = 0; i < BuddyMan_findChallenge_count(this); i++) {
-        cChallenger* challenger = BuddyMan_findChallenge_at(this, i);
-        if (challenger != 0 && strcasecmp(challenger->mName.Str, (char*)name) == 0) {
+    for (unsigned int i = 0; i < mChallengers.size(); i++) {
+        cChallenger* challenger = mChallengers[i];
+        if (challenger != 0 && strcasecmp(challenger->mName.Str, name) == 0) {
             return i;
         }
     }
@@ -5798,55 +3474,31 @@ int BuddyMan::findChallenge(const char* name)
 //100%
 INCLUDE_ASM("online/lobbyman", removeTempEntry__8BuddyMani);
 #ifdef SKIP_ASM
-// PORT: callee defined as returning void* in this unit; called here as void.
-
-
-static inline cChallenger** sObjVec_262EC0_copy(cChallenger** first, cChallenger** last, cChallenger** result)
-{
-    func_0041610C(result, first, (last - first) * sizeof(cChallenger*));
-    return result + (last - first);
-}
-
-/**
- * Removes a bit-20 buddy-roster entry and everything held from that player.
- *
- * Only acts on an entry that has bit 20 (BuddyMan::isTempEntry(), the kind-2 entries BuddyMan::addChallenge adds). Asks the buddy server
- * to drop it (BuddyApi_removeUser on mpBuddyApi, callback BuddyMan::BuddyFunctor_onBuddyDelete_invoke, timeout 600), deletes every received message from
- * that name (BuddyMan::removeMessageAt(), newest first) and, when a challenge from it is pending, sends "decline" (LobbyMan::sendDecline())
- * and erases the challenge from the vector. Likely bug: unlike BuddyMan::declineChallenge() it never deletes the erased cChallenger,
- * so the object leaks.
- *
- * @param idx  index into mpRoster
- */
+// A stranger leaves the roster, with the messages and the challenge (whose cChallenger is not deleted: a leak in
+// retail).
 void BuddyMan::removeTempEntry(int idx)
 {
-    if (isTempEntry(idx) == 0)
+    if (isTempEntry(idx) == 0) {
         return;
-    char* name = (char*)getRosterEntry(idx);
-    if (name == 0)
+    }
+    tBuddyRosterEntry* entry = getRosterEntry(idx);
+    if (entry == 0) {
         return;
-    cBXString nameStr(name);
-    BuddyApi_removeUser(mpBuddyApi, name, (void*)BuddyFunctor_onBuddyDelete_invoke__8BuddyManP12BuddyApiRefTP12BuddyApiMsgTPv, ((char*)this), 600);
-    if (hasMessageFrom(nameStr.Str))
-    {
-        for (int i = getNumMessages() - 1; i >= 0; i--)
-        {
-            cPrivateMessage* message = (cPrivateMessage*)getMessage(i);
-            if (message != 0 && strcasecmp(message->mSender.Str, nameStr.Str) == 0)
+    }
+    cBXString name(entry->mName);
+    BuddyApi_removeUser(mpBuddyApi, entry, BuddyFunctor_onBuddyDelete_invoke, this, 600);
+    if (hasMessageFrom(name.Str)) {
+        for (int i = getNumMessages() - 1; i >= 0; i--) {
+            cPrivateMessage* message = getMessage(i);
+            if (message != 0 && strcasecmp(message->mSender.Str, name.Str) == 0) {
                 removeMessageAt(i);
+            }
         }
     }
-    if (hasChallengeFrom(nameStr.Str))
-    {
-        // PORT: the name is passed through an int parameter.
-        LobbyMan_mLobbyMan->sendDecline(nameStr.Str);
-        int k = findChallenge(nameStr.Str);
-        vector<cChallenger*>* challengers = &mChallengers;
-        // PORT: pointer arithmetic through int (retail adds the scaled index first).
-        cChallenger** pos = (cChallenger**)(k * 4 + (int)mChallengers._M_start);
-        if (pos + 1 != mChallengers._M_finish)
-            sObjVec_262EC0_copy(pos + 1, challengers->_M_finish, pos);
-        --mChallengers._M_finish;
+    if (hasChallengeFrom(name.Str)) {
+        LobbyMan_mLobbyMan->sendDecline(name.Str);
+        int i = findChallenge(name.Str);
+        mChallengers.erase(mChallengers.begin() + i);
     }
 }
 #endif
@@ -5854,46 +3506,20 @@ void BuddyMan::removeTempEntry(int idx)
 //100%
 INCLUDE_ASM("online/lobbyman", declineChallenge__8BuddyManPCc);
 #ifdef SKIP_ASM
-// PORT: callee defined as returning void* in this unit; called here as void.
-
-// [L] stl_algobase.h's copy() of a pointer range: one memmove (func_0041610C); also used by BuddyMan::removeMessage.
-template <class T>
-static inline T* sTagsUnkObjVec18_copy(T* first, T* last, T* result)
-{
-    func_0041610C(result, first, (last - first) * sizeof(T));
-    return result + (last - first);
-}
-
-/**
- * Removes the pending challenge from a player, declining it, and drops that player's temporary roster entry.
- *
- * Finds the challenge with BuddyMan::findChallenge(); when there is one it sends "decline" (LobbyMan::sendDecline()), erases it from
- * mChallengersStart..mChallengersFinish and deletes the cChallenger through its virtual destructor (vtable at +0x3C,
- * flags 3). Then, when the name is a bit-20 roster entry (BuddyMan::isTempEntryByName()) with no received messages (BuddyMan::hasMessageFrom()),
- * asks the buddy server to drop that entry (BuddyApi_removeUser, callback BuddyMan::BuddyFunctor_onBuddyDelete_invoke, timeout 600).
- *
- * @param name  the challenger's name
- */
-// PORT: the name is passed through int parameters of some callees.
 void BuddyMan::declineChallenge(const char* name)
 {
-    int idx = findChallenge(name);
-    if (idx >= 0) {
+    int i = findChallenge(name);
+    if (i >= 0) {
         LobbyMan_mLobbyMan->sendDecline(name);
-        vector<cChallenger*>* challengers = &mChallengers;
-        cChallenger** pos = mChallengers._M_start + idx;
-        cChallenger* obj = *pos;
-        if (pos + 1 != mChallengers._M_finish) {
-            sTagsUnkObjVec18_copy(pos + 1, challengers->_M_finish, pos);
-        }
-        --mChallengers._M_finish;
-        delete obj;
+        cChallenger** it = mChallengers.begin() + i;
+        cChallenger* challenger = *it;
+        mChallengers.erase(it);
+        delete challenger;
         if (isTempEntryByName(name)) {
             if (hasMessageFrom(name) == 0) {
-                void* rosterEntry = getRosterEntry(findRosterEntry(name));
-                if (rosterEntry != 0) {
-                    // PORT: function pointer passed as a callback argument.
-                    BuddyApi_removeUser(mpBuddyApi, rosterEntry, (void*)BuddyFunctor_onBuddyDelete_invoke__8BuddyManP12BuddyApiRefTP12BuddyApiMsgTPv, this, 600);
+                tBuddyRosterEntry* entry = getRosterEntry(findRosterEntry(name));
+                if (entry != 0) {
+                    BuddyApi_removeUser(mpBuddyApi, entry, BuddyFunctor_onBuddyDelete_invoke, this, 600);
                 }
             }
         }
@@ -5904,23 +3530,14 @@ void BuddyMan::declineChallenge(const char* name)
 //100%
 INCLUDE_ASM("online/lobbyman", hasChallengeFrom__8BuddyManPCc);
 #ifdef SKIP_ASM
-/**
- * Tells whether a challenge from a given player is pending.
- *
- * Compares each cChallenger's name with strcmp (strcmp, case-sensitive, unlike BuddyMan::findChallenge()); it also builds
- * and destroys an unused cBXString copy of @p name on every step.
- *
- * @param name  the challenger's name
- * @return true when a challenge from that player is pending
- */
-// Returns 1 if any entry's name equals `name`.
-bool BuddyMan::hasChallengeFrom(char* name)
+bool BuddyMan::hasChallengeFrom(const char* name)
 {
-    if ((mChallengers._M_finish - mChallengers._M_start) == 0)
+    if (mChallengers.size() == 0) {
         return false;
-    for (cChallenger** it = mChallengers._M_start; it != mChallengers._M_finish; it++) {
+    }
+    for (cChallenger** it = mChallengers.begin(); it != mChallengers.end(); it++) {
         cChallenger* challenger = *it;
-        cBXString nameCopy(name);
+        cBXString unusedCopy(name);
         if (strcmp(challenger->mName.Str, name) == 0) {
             return true;
         }
@@ -5932,22 +3549,14 @@ bool BuddyMan::hasChallengeFrom(char* name)
 //100%
 INCLUDE_ASM("online/lobbyman", hasChallengeFromString__8BuddyManP9cBXString);
 #ifdef SKIP_ASM
-/**
- * Tells whether a challenge from a given player is pending; takes the name as a cBXString.
- *
- * Like BuddyMan::hasChallengeFrom() (strcmp on each cChallenger's name) without the temporary copies. No caller in the source.
- *
- * @param name  the name as a cBXString (a pointer to the text pointer)
- * @return true when a challenge from that player is pending
- */
-bool BuddyMan::hasChallengeFromString(void** name)
+bool BuddyMan::hasChallengeFromString(cBXString* name)
 {
-    if ((unsigned int)(mChallengers._M_finish - mChallengers._M_start) == 0) {
+    if (mChallengers.size() == 0) {
         return false;
     }
-    for (cChallenger** it = mChallengers._M_start; it != mChallengers._M_finish; it++) {
+    for (cChallenger** it = mChallengers.begin(); it != mChallengers.end(); it++) {
         cChallenger* challenger = *it;
-        if (strcmp(challenger->mName.Str, (const char*)*name) == 0) {
+        if (strcmp(challenger->mName.Str, name->Str) == 0) {
             return true;
         }
     }
@@ -5958,23 +3567,14 @@ bool BuddyMan::hasChallengeFromString(void** name)
 //100%
 INCLUDE_ASM("online/lobbyman", getChallengeFrom__8BuddyManPCc);
 #ifdef SKIP_ASM
-/**
- * Returns the pending cChallenger from a given player.
- *
- * Compares each cChallenger's name with strcmp (strcmp). cFEStateChallengeReceivedPopup::onCreateScreen uses it
- * to show the challenge's settings.
- *
- * @param name  the challenger's name
- * @return the cChallenger, or 0 when none is pending from that player
- */
 cChallenger* BuddyMan::getChallengeFrom(const char* name)
 {
-    if ((unsigned int)(mChallengers._M_finish - mChallengers._M_start) == 0) {
+    if (mChallengers.size() == 0) {
         return 0;
     }
-    for (cChallenger** it = mChallengers._M_start; it != mChallengers._M_finish; it++) {
+    for (cChallenger** it = mChallengers.begin(); it != mChallengers.end(); it++) {
         cChallenger* challenger = *it;
-        if (strcmp(challenger->mName.Str, (char*)name) == 0) {
+        if (strcmp(challenger->mName.Str, name) == 0) {
             return challenger;
         }
     }
@@ -5985,125 +3585,79 @@ cChallenger* BuddyMan::getChallengeFrom(const char* name)
 //100%
 INCLUDE_ASM("online/lobbyman", getChallenge__8BuddyManUi);
 #ifdef SKIP_ASM
-/**
- * Returns a pending challenge by index.
- *
- * @param i  index into mChallengersStart..mChallengersFinish
- * @return the cChallenger, or 0 when @p i is out of range
- */
-void* BuddyMan::getChallenge(unsigned int i)
+cChallenger* BuddyMan::getChallenge(unsigned int i)
 {
-    cChallenger** begin = mChallengers._M_start;
-    cChallenger** end = mChallengers._M_finish;
-    if (i >= (unsigned int)(end - begin)) {
+    if (i >= mChallengers.size()) {
         return 0;
     }
-    cChallenger** slot = begin + i;
-    return *slot;
+    return mChallengers[i];
 }
 #endif
 
 //100%
 INCLUDE_ASM("online/lobbyman", isOnline__8BuddyMani);
 #ifdef SKIP_ASM
-// PORT: the target calls BuddyMan::getNumRosterEntries without setting $4 (self is still there from entry);
-// bound here with a no-arg prototype.
-extern "C" int BuddyMan_getNumRosterEntries_noarg() __asm__("getNumRosterEntries__8BuddyMan");
-
-/**
- * Tells whether a buddy-roster entry has bit 0 of its byte at +0xA7 or bit 20 (0x100000) of its flags word (+0xA8).
- *
- * The count check calls BuddyMan::getNumRosterEntries() with this BuddyMan still in the first argument register (the C declares the
- * call without arguments) and, like BuddyMan::getRosterEntry(), lets idx == count through.
- *
- * @param idx  index into mpRoster
- * @return 1 when either bit is set, 0 when neither is or the entry does not exist
- */
-int BuddyMan::isOnline__8BuddyMani(int idx)
+int BuddyMan::isOnline(int idx)
 {
     if (idx < 0) {
         return 0;
     }
 #ifdef HOST
-    // retail leaves this BuddyMan in $a0 from entry; the host passes it
     if (getNumRosterEntries() < idx) {
 #else
     if (BuddyMan_getNumRosterEntries_noarg() < idx) {
 #endif /* HOST */
         return 0;
     }
-    char* rosterEntry = (char*)getRosterEntry(idx);
-    if (rosterEntry == 0) {
+    tBuddyRosterEntry* entry = getRosterEntry(idx);
+    if (entry == 0) {
         return 0;
     }
-    int result = 0;
-    if ((*(unsigned char*)(rosterEntry + 0xA7) & 1) || (*(unsigned int*)(rosterEntry + 0xA8) & 0x100000)) {
-        result = 1;
+    int online = 0;
+    if ((entry->mShow & 1) || (entry->mFlags & kRosterFlag_Temp)) {
+        online = 1;
     }
-    return result;
+    return online;
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("online/lobbyman", isOnlineByName__8BuddyManPCc);
 #ifdef SKIP_ASM
-/**
- * Tests isOnline__8BuddyMani()'s two roster bits for the entry with a given name.
- *
- * @param name  the player name, passed as an int
- * @return isOnline__8BuddyMani()'s result for the entry BuddyMan::findRosterEntry() finds (0 when the name is not on the roster)
- */
-int BuddyMan::isOnlineByName__8BuddyManPCc(const char* name)
+int BuddyMan::isOnlineByName(const char* name)
 {
-    return isOnline__8BuddyMani(findRosterEntry(name));
+    return isOnline(findRosterEntry(name));
 }
 #endif
 
 //100%
 INCLUDE_ASM("online/lobbyman", isInSameGame__8BuddyMani);
 #ifdef SKIP_ASM
-/**
- * Tells whether a buddy is running the same game resource as this player.
- *
- * Reads the "S" field (str_S; BuddyMan::setPresence() publishes mResource there) from the entry's presence record at +0x54
- * into a 16-byte buffer and compares it with mResource (strcmp, strcmp). The count check calls BuddyMan::getNumRosterEntries()
- * with this BuddyMan still in the first argument register and lets idx == count through.
- *
- * @param idx  index into mpRoster
- * @return true when the entry's "S" value equals mResource (false also for a missing entry)
- */
 bool BuddyMan::isInSameGame(int idx)
 {
     if (idx < 0) {
         return false;
     }
 #ifdef HOST
-    // retail leaves this BuddyMan in $a0 from entry; the host passes it
     if (getNumRosterEntries() < idx) {
 #else
     if (BuddyMan_getNumRosterEntries_noarg() < idx) {
 #endif /* HOST */
         return false;
     }
-    char* rosterEntry = (char*)getRosterEntry(idx);
-    if (rosterEntry == 0) {
+    tBuddyRosterEntry* entry = getRosterEntry(idx);
+    if (entry == 0) {
         return false;
     }
-    char buf[16];
-    cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(rosterEntry + 0x54, "S"), buf, 0x10, "");
-    return strcmp(mResource.Str, buf) == 0;
+    char resource[16];
+    cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(entry->mPresence, "S"), resource, 16, "");
+    return strcmp(mResource.Str, resource) == 0;
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("online/lobbyman", isInSameGameByName__8BuddyManPCc);
 #ifdef SKIP_ASM
-/**
- * Tells whether the buddy with a given name runs the same game resource as this player.
- *
- * @param name  the player name, passed as an int
- * @return BuddyMan::isInSameGame()'s result for the entry BuddyMan::findRosterEntry() finds (0 when the name is not on the roster)
- */
 int BuddyMan::isInSameGameByName(const char* name)
 {
     return isInSameGame(findRosterEntry(name));
@@ -6113,17 +3667,8 @@ int BuddyMan::isInSameGameByName(const char* name)
 //100%
 INCLUDE_ASM("online/lobbyman", lobbyman_compareRosterNames);
 #ifdef SKIP_ASM
-/**
- * Orders two buddy-roster entries by name, ignoring case; the roster's sort callback.
- *
- * BuddyMan::onconnect installs it on mpRoster with SortList_setSort. A null entry sorts after a non-null one.
- *
- * @param sortParam    not read
- * @param lhs   first entry (its name is at +0), or 0
- * @param rhs   second entry, or 0
- * @return strcasecmp of the names; 0 when both are null, 1 when only @p lhs is, -1 when only @p rhs is
- */
-extern "C" int lobbyman_compareRosterNames(void* self, int sortParam, void* lhs, void* rhs)
+// The roster's order.
+extern "C" int lobbyman_compareRosterNames(void* list, int sortParam, void* lhs, void* rhs)
 {
     if (lhs == 0) {
         return rhs != 0;
@@ -6131,33 +3676,21 @@ extern "C" int lobbyman_compareRosterNames(void* self, int sortParam, void* lhs,
     if (rhs == 0) {
         return -1;
     }
-    return strcasecmp((const char*)lhs, (const char*)rhs);
+    return strcasecmp(((tBuddyRosterEntry*)lhs)->mName, ((tBuddyRosterEntry*)rhs)->mName);
 }
 #endif
 
 //100%
 INCLUDE_ASM("online/lobbyman", removeMessage__8BuddyManP15cPrivateMessage);
 #ifdef SKIP_ASM
-/**
- * Removes a given private message from the received-message vector and deletes it.
- *
- * Searches from the back and, on a match, erases the slot and deletes the message through its virtual destructor
- * (vtable at +0xC, flags 3). Likely bug: the walk starts at mMessagesFinish itself (one past the last element) and
- * stops before mMessagesStart, so it reads past the end and never checks the first message. No caller in the source.
- *
- * @param obj  the cPrivateMessage to remove
- */
-void BuddyMan::removeMessage(void* obj)
+// Retail bug: the walk goes from one past the last message down to the second, so the first is never removed.
+void BuddyMan::removeMessage(cPrivateMessage* message)
 {
-    for (cPrivateMessage** it = mMessages._M_finish; it != mMessages._M_start; it--) {
-        cPrivateMessage* message = *it;
-        if (message == obj) {
-            vector<cPrivateMessage*>* messages = &mMessages;
-            if (it + 1 != mMessages._M_finish) {
-                sTagsUnkObjVec18_copy(it + 1, messages->_M_finish, it);
-            }
-            --mMessages._M_finish;
-            delete message;
+    for (cPrivateMessage** it = mMessages.end(); it != mMessages.begin(); it--) {
+        cPrivateMessage* found = *it;
+        if (found == message) {
+            mMessages.erase(it);
+            delete found;
             break;
         }
     }
@@ -6167,51 +3700,23 @@ void BuddyMan::removeMessage(void* obj)
 //100%
 INCLUDE_ASM("online/lobbyman", removeMessageAt__8BuddyMani);
 #ifdef SKIP_ASM
-static inline cPrivateMessage** sTagsUnkObjVec_copy(cPrivateMessage** first, cPrivateMessage** last,
-                                                    cPrivateMessage** result)
-{
-    func_0041610C(result, first, (last - first) * sizeof(cPrivateMessage*));
-    return result + (last - first);
-}
-
-/**
- * Removes the received private message at an index and deletes it.
- *
- * Erases slot @p idx of mMessagesStart..mMessagesFinish (moving the later pointers down with func_0041610C) and deletes
- * the message through its virtual destructor (vtable at +0xC, flags 3). No range check.
- *
- * @param idx  index of the message
- */
 void BuddyMan::removeMessageAt(int idx)
 {
-    vector<cPrivateMessage*>* messages = &mMessages;
-    cPrivateMessage** pos = mMessages._M_start + idx;
-    cPrivateMessage* obj = *pos;
-    if (pos + 1 != mMessages._M_finish) {
-        sTagsUnkObjVec_copy(pos + 1, messages->_M_finish, pos);
-    }
-    --mMessages._M_finish;
-    delete obj;
+    cPrivateMessage** it = mMessages.begin() + idx;
+    cPrivateMessage* message = *it;
+    mMessages.erase(it);
+    delete message;
 }
 #endif
 
 //100%
 INCLUDE_ASM("online/lobbyman", getMessage__8BuddyManUi);
 #ifdef SKIP_ASM
-/**
- * Returns a received private message by index.
- *
- * @param i  index into mMessagesStart..mMessagesFinish
- * @return the cPrivateMessage, or 0 when @p i is out of range
- */
-void* BuddyMan::getMessage(unsigned int i)
+cPrivateMessage* BuddyMan::getMessage(unsigned int i)
 {
-    cPrivateMessage** begin = mMessages._M_start;
-    cPrivateMessage** end = mMessages._M_finish;
-    if (i >= (unsigned int)(end - begin)) {
+    if (i >= mMessages.size()) {
         return 0;
     }
-    cPrivateMessage** slot = begin + i;
-    return *slot;
+    return mMessages[i];
 }
 #endif

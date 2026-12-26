@@ -2,6 +2,7 @@
 #include "common.h"
 #include "ui/uiinput.h"
 #include "util/locale.h"
+#include "util/string16.h"
 #include "bx/bxstring.h"
 #include "fe/festateload.h"
 #include "fe/festateoptions.h"
@@ -70,58 +71,26 @@
 #include "fe/festateruleselect.h"
 
 #ifdef SKIP_ASM
-extern "C" int BuddyMan_isLoggedIn(void* self);
-extern "C" void* onUpdate__11cFEStateNet(cFEStateNet* self);
-extern "C" void onWidgetEvent__11cFEStateNetP8cUIThingUi(cFEStateNet* self, cUIThing* a1, int msg);
-extern "C" void openKeyboardWithLabelID__11cFEStateNetPviPciii(cFEStateNet* self, void* a1, int a2, char* a3, int a4, int a5,
-    int a6);
-extern "C" void* cBXString_operatorE1(void* self, const char* str);
-extern "C" void* createPopup__11cFEStateNet(cFEStateNet* self);
-extern "C" void showPopup__11cFEStateNetP12cScreenPopup(cFEStateNet* self, cScreenPopup* popup);
-extern "C" void setTargetUser__11cFEStateNetPCc(cFEStateNet* self, const char* str);
-extern "C" void openUserPopup__11cFEStateNetPCci(cFEStateNet* self, const char* a1, int a2);
-extern "C" int onPopupEvent__11cFEStateNetP8cUIStateUi(void* self, void* a1, int a2);
-extern "C" void openPlayerMessages__11cFEStateNetPCcPvi(cFEStateNet* self, const char* a1, void* a2, int a3);
-extern "C" void showMaxBuddiesPopup__11cFEStateNet(void* self);
-extern "C" void challengePlayer__11cFEStateNetPCcPvii(cFEStateNet* self, const char* a1, void* a2, int a3, int a4);
-extern "C" void* cBXString_operatorE(void* self, void* other);
-extern "C" void sprintf1(void* str, const unsigned short* fmt, char* buf);
-extern "C" void refreshUserPopup__11cFEStateNetPCci(cFEStateNet* self, const char* a1, int a2);
-extern "C" int hasChallengeFrom__8BuddyManPCc(void* self, const char* name);
-extern "C" void openKeyboardWithAsciiLabel__11cFEStateNetPvPCcPciii(cFEStateNet* self, void* a1, const char* a2, char* a3, int a4,
-    int a5,
-        int a6);
-struct cUIText;
+#include "online/eventlist.inl"
+
+extern "C" void MEM_fill(void* dst, int c, int n);
 #endif
 
 //100%
 INCLUDE_ASM("fe/festatenet", __11cFEStateNetP9cUIEngineP8cUIState);
 #ifdef SKIP_ASM
-extern char str_sp[];
+extern char str_sp[];                   // " ": the literal doesn't match
 
-/**
- * Constructs the cFEStateNet part of an online front-end state.
- *
- * Runs the cUIState constructor cUIState_cUIState1(engine, owner), zeroes mHasFocus..mBlockInput, mpKeyboard,
- * mpPopup, mpKeyboardText, mDisconnectPopupOpen..mpPopupTextBuf and mUserPopupOpen, sets mNeedsLobby to 1 and
- * mPopupResult to 2, stores the vtable cFEStateNet_vtbl, builds mszTargetUser as cBXString " ", allocates mMsgList's
- * sentinel node (cMemMan_alloc(0xC, "StlBlock")) linked to itself and sets mUserNum to 0. An unused 16-byte local keeps
- * the retail stack frame.
- *
- * @param engine  the UI engine (mpEngine)
- * @param owner   the parent state (mpParentState)
- */
 cFEStateNet::cFEStateNet(cUIEngine* engine, cUIState* owner)
     : cUIState(engine, owner), mHasFocus(0), mLastPollFrame(0), mMessageHintFrame(0), mChallengeHintFrame(0),
       mBlockInput(0), mpKeyboard(0), mpPopup(0), mpKeyboardText(0), mNeedsLobby(1), mDisconnectPopupOpen(0),
       mLeavingOnline(0), mEventPending(0), mpPopupTextBuf(0), mPopupResult(2), mszTargetUser(str_sp), mUserPopupOpen(0)
 {
-    // An unused 16-byte local is needed to reproduce the 0x40-byte frame.
-    int framePad[4];
-    sEventList* msgList = &mMsgList;
-    mMsgList.mpHead = (tEventListNode*)cMemMan_alloc(0xC, "StlBlock", 0x20000000, 0);
-    msgList->mpHead->_M_next = mMsgList.mpHead;
-    msgList->mpHead->_M_prev = mMsgList.mpHead;
+    int unused[4];                      // gives retail's stack frame
+    sEventList* events = &mMsgList;
+    mMsgList.mpHead = (tEventListNode*)cMemMan_alloc(sizeof(tEventListNode), "StlBlock", 0x20000000, 0);
+    events->mpHead->_M_next = mMsgList.mpHead;
+    events->mpHead->_M_prev = mMsgList.mpHead;
     mUserNum = 0;
 }
 #endif
@@ -129,106 +98,34 @@ cFEStateNet::cFEStateNet(cUIEngine* engine, cUIState* owner)
 //100%
 INCLUDE_ASM("fe/festatenet", _$_11cFEStateNet);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cUIState__cUIState(void* self, int flags) __asm__("_$_8cUIState");
-
-extern "C" void f_1A85D0(cFEStateNet* self, int flags) __asm__("_$_11cFEStateNet");
-/**
- * Destroys the cFEStateNet part of an online front-end state.
- *
- * Restores the vtable cFEStateNet_vtbl, deletes every queued event in mMsgList (each through its virtual destructor),
- * frees the mpPopupTextBuf text buffer, clears the list (sEventList::clear) and frees its sentinel, destroys the
- * mszTargetUser string and runs the cUIState destructor cUIState__cUIState with @p flags.
- *
- * @param flags  g++ destructor flags, passed on to cUIState__cUIState (bit 0 frees the object)
- */
-#if RETAIL_VTABLES
-extern "C" void f_1A85D0(cFEStateNet* self, int flags)
-{
-    VPTR_OF(cListNode, self) = (void**)cFEStateNet_vtbl;
-    while (self->mMsgList.first() != self->mMsgList.mpHead) {
-        online_Event* queuedEvent = self->mMsgList.front();
-        self->mMsgList.pop_front();
-        if (queuedEvent) {
-            delete queuedEvent;
-        }
-    }
-    if (self->mpPopupTextBuf) {
-        cMemMan_free(self->mpPopupTextBuf);
-        self->mpPopupTextBuf = 0;
-    }
-    sEventList* msgList = &self->mMsgList;
-    msgList->clear();
-    operator_delete((int*)msgList->mpHead);
-    self->mszTargetUser.~cBXString();
-    cUIState__cUIState(self, flags);
-}
-#else
-/**
- * Destroys the cFEStateNet part of an online front-end state: deletes every queued event in mMsgList (each through
- * its virtual destructor), frees the mpPopupTextBuf text buffer, then empties the list and frees its head node.
- * mszTargetUser and the cUIState base are then destroyed by their own destructors.
- */
+// Found by peak3project (github.com/peak3project/ssx3).
 cFEStateNet::~cFEStateNet()
 {
     while (mMsgList.first() != mMsgList.mpHead) {
-        online_Event* queuedEvent = mMsgList.front();
+        online_Event* event = mMsgList.front();
         mMsgList.pop_front();
-        if (queuedEvent) {
-            delete queuedEvent;
+        if (event != 0) {
+            delete event;
         }
     }
-    if (mpPopupTextBuf) {
+    if (mpPopupTextBuf != 0) {
         cMemMan_free(mpPopupTextBuf);
         mpPopupTextBuf = 0;
     }
-    mMsgList.clear();
-    operator_delete((int*)mMsgList.mpHead);
-}
-#endif /* RETAIL_VTABLES */
-#endif
-#if !RETAIL_VTABLES
-/**
- * Host build: retail's destructor under g++ 2.95's name, with its delete flag, for the C callers that name it (the
- * online states' destructors still written as C).
- *
- * @param flags  g++ destructor flags; bit 0 frees the object
- */
-extern "C" void f_1A85D0(cFEStateNet* self, int flags)
-{
-    self->cFEStateNet::~cFEStateNet();
-    if (flags & 1) {
-        operator_delete((int*)self);
-    }
+    sEventList* events = &mMsgList;
+    events->clear();
+    operator_delete((int*)events->mpHead);
 }
 #endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("fe/festatenet", setFEPath__11cFEStateNeti);
 #ifdef SKIP_ASM
-/**
- * Sets the "front-end path is online" flag cFEStateNet::fePath; leaving the online path logs out of the buddy server.
- *
- * When @p on is 0 and BuddyMan_mBuddyMan exists and is connected (BuddyMan_isLoggedIn), it disconnects it (BuddyMan::disconnect,
- * after the usual create-or-reconnect guard). The preview reads this global through
- * cFEStateNet::fePathIsOnline/getFEPath (fe/festatenet.h).
- *
- * @param on  non-zero when the front end enters the online path
- */
 void cFEStateNet::setFEPath(int on)
 {
     cFEStateNet::fePath = on;
-    if (on == 0 && BuddyMan_mBuddyMan != 0 && BuddyMan_isLoggedIn(BuddyMan_mBuddyMan) != 0) {
-        if (BuddyMan_mBuddyMan == 0) {
-            BuddyMan::createInstance();
-        }
-        if (BuddyMan_isLoggedIn(BuddyMan_mBuddyMan) == 0) {
-            BuddyMan_mBuddyMan->reconnect();
-        }
-        if (BuddyMan_mBuddyMan == 0) {
-            LobbyMan_mLobbyMan->disconnect();
-        }
-        BuddyMan_mBuddyMan->disconnect();
+    if (on == kFEPathOffline && BuddyMan_mBuddyMan != 0 && BuddyMan_mBuddyMan->isLoggedIn() != 0) {
+        BuddyMan::getBuddyMan()->disconnect();
     }
 }
 #endif
@@ -236,9 +133,6 @@ void cFEStateNet::setFEPath(int on)
 //100%
 INCLUDE_ASM("fe/festatenet", onCreateScreen__11cFEStateNet);
 #ifdef SKIP_ASM
-/**
- * Does nothing: cFEStateNet's onCreateScreen (vtable entry 4), which subclasses call before creating their screen.
- */
 void cFEStateNet::onCreateScreen()
 {
 }
@@ -247,16 +141,6 @@ void cFEStateNet::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/festatenet", onUpdate__11cFEStateNet);
 #ifdef SKIP_ASM
-extern "C" void* handleEvent__11cFEStateNetiPv(void* self, int size, int a2);
-
-/**
- * Per-frame update shared by the online front-end states: polls the buddy session, blinks the hint icons, updates the
- * screens and delivers pending net events.
- *
- * Calls the state's own virtuals at vtable entries 27 (cFEStateNet::pollPendingMessages: polls the session for new messages and challenges
- * at most once per 60 frames) and 28 (cFEStateNet::blinkPendingHints: blinks "IconMessageHint" / "TextMessageCount" /
- * "IconChallengeHint"), then cUIState::onUpdate, and returns handleEvent cFEStateNet::handleEvent(this, 276, 0).
- */
 void cFEStateNet::onUpdate()
 {
     pollPendingMessages();
@@ -269,15 +153,6 @@ void cFEStateNet::onUpdate()
 //100%
 INCLUDE_ASM("fe/festatenet", onGainFocus__11cFEStateNetP8cUIState);
 #ifdef SKIP_ASM
-/**
- * Runs when an online front-end state gets the focus: refreshes the buddy presence and enables event processing.
- *
- * Calls the state's own virtual at vtable entry 32 (cFEStateNet's cFEStateNet::publishPresence unless overridden, which sets the
- * player's buddy presence through BuddyMan::setPresence), then cUIState::onGainFocus with @p pPrevState, and sets mHasFocus to 1
- * (cFEStateNet::isProcessingEvents reports the state as processing events only while it is set).
- *
- * @param pPrevState  the state that had the focus (On Tour: cUIState* pPrevState)
- */
 void cFEStateNet::onGainFocus(cUIState* pPrevState)
 {
     publishPresence();
@@ -289,11 +164,6 @@ void cFEStateNet::onGainFocus(cUIState* pPrevState)
 //100%
 INCLUDE_ASM("fe/festatenet", onGainTransition__11cFEStateNetb);
 #ifdef SKIP_ASM
-/**
- * Returns 0: the onGainTransition (vtable entry 7) of cFEStateNet and most online states, which plays no transition.
- *
- * @return 0
- */
 bool cFEStateNet::onGainTransition(bool)
 {
     return false;
@@ -303,34 +173,12 @@ bool cFEStateNet::onGainTransition(bool)
 //100%
 INCLUDE_ASM("fe/festatenet", publishPresence__11cFEStateNet);
 #ifdef SKIP_ASM
-static inline void* GetSession_001A8830()
-{
-    if (BuddyMan_mBuddyMan == 0) {
-        BuddyMan::createInstance();
-    }
-    if (BuddyMan_isLoggedIn(BuddyMan_mBuddyMan) == 0) {
-        BuddyMan_mBuddyMan->reconnect();
-    }
-    if (BuddyMan_mBuddyMan == 0) {
-        LobbyMan_mLobbyMan->disconnect();
-    }
-    return BuddyMan_mBuddyMan;
-}
-
-/**
- * Publishes the player's buddy presence: online when the state's vtable entry 29 says so, else offline.
- *
- * cFEStateNet's vtable entry 32, called by cFEStateNet::onGainFocus. Calls BuddyMan::setPresence on the buddy manager
- * (BuddyMan_mBuddyMan, created with BuddyMan::createInstance when missing and reconnected with BuddyMan::reconnect when BuddyMan_isLoggedIn
- * says it is not connected) with show 1 and LOCID 0 ("Online") when entry 29 (func_001DE870, returns 1 by default) is
- * non-zero, else show 0 and LOCID 1 ("Offline").
- */
 void cFEStateNet::publishPresence()
 {
     if (isOnlineState() != 0) {
-        ((BuddyMan*)GetSession_001A8830())->setPresence(1, 0, 0, 0, 0);
+        BuddyMan::getBuddyMan()->setPresence(1, kPresence_Online, 0, 0, 0);
     } else {
-        ((BuddyMan*)GetSession_001A8830())->setPresence(0, 1, 0, 0, 0);
+        BuddyMan::getBuddyMan()->setPresence(0, kPresence_Offline, 0, 0, 0);
     }
 }
 #endif
@@ -338,18 +186,6 @@ void cFEStateNet::publishPresence()
 //100%
 INCLUDE_ASM("fe/festatenet", onWidgetEvent__11cFEStateNetP8cUIThingUi);
 #ifdef SKIP_ASM
-/**
- * Default widget-event handling for the online front-end states: kONOPTION opens the help popup.
- *
- * When @p pWidget is set and @p msg is kONOPTION, allocates a cFEStateNetHelpPopup (cMemMan_alloc(320,
- * "cFEStateNetHelpPopup"), constructed by cFEStateNetHelpPopup::cFEStateNetHelpPopup with mpEngine and this state as
- * parent), sets its mbReferEventsToParent, lets the state fill it through its own virtual at vtable entry 25 (the
- * messenger's is cFEStateNetMessenger::fillHelpPopup) and pushes it on the engine's state stack (cUIStateStack::pushPopup on mpEngine + 0x18).
- * Other events are ignored.
- *
- * @param pWidget  the widget (On Tour: cUIThing* pWidget)
- * @param msg  the widget event
- */
 void cFEStateNet::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
 {
     if (pWidget != 0 && msg == cUIState::kONOPTION) {
@@ -364,60 +200,36 @@ void cFEStateNet::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
 //100%
 INCLUDE_ASM("fe/festatenet", validatePushState__11cFEStateNetP8cUIState);
 #ifdef SKIP_ASM
-extern "C" void showDisconnectPopup__11cFEStateNet(cFEStateNet* self);
-
-/**
- * Vets a state about to be pushed: while offline it deletes it and shows the disconnect popup instead.
- *
- * cFEStateNet's vtable entry 26, called by cFEStateNet::pushState. When mNeedsLobby is set (the state needs the lobby),
- * LobbyMan_mLobbyMan->mState is 0 (disconnected) and the new state's mHashName is not one of the offline screens
- * 49 (cFEStateNetConfig), 51 (cFEStateLogin), 77 or 78 (account creation steps 1 and 2), the new state is deleted and
- * cFEStateNet::showDisconnectPopup opens the disconnect popup.
- *
- * @param msg  the state to be pushed
- * @return @p msg, or 0 when it was deleted
- */
-void* cFEStateNet::validatePushState(cUIState* msg)
+// Without the lobby only the states that lead to it may open; the player hears that the connection is gone.
+void* cFEStateNet::validatePushState(cUIState* state)
 {
-    int kind = msg->mHashName;
-    if (mNeedsLobby != 0 && kind != 49 && kind != 51 && kind != 77 && kind != 78
-        && LobbyMan_mLobbyMan->mState == 0) {
-        delete msg;
+    int id = state->mHashName;
+    if (mNeedsLobby != 0 && id != kFESTATE_NETCONFIG && id != kFESTATE_LOGIN && id != kFESTATE_CREATEACCOUNT1
+        && id != kFESTATE_CREATEACCOUNT2 && LobbyMan_mLobbyMan->mState == LobbyMan::disconnected) {
+        delete state;
         showDisconnectPopup();
         return 0;
     }
-    return msg;
+    return state;
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/festatenet", pushState__11cFEStateNetP8cUIState);
 #ifdef SKIP_ASM
-struct cUIScreen;
-
-/**
- * Pushes a new front-end state from the root of this state's parent chain, after a TransitionOut.
- *
- * Recurses through mpParentState to the topmost state, which vets @p pState with validatePushState() (its vtable
- * entry 26); if the state survives, plays the root screen's "TransitionOut" frame (when it exists) and pushes the state
- * with cUIStateStack::pushCheck(&mpEngine->mStateStack, ..).
- *
- * @param pState  the new state
- * @return true when the state was pushed, false when it was refused
- */
-bool cFEStateNet::pushState(cUIState* pState)
+bool cFEStateNet::pushState(cUIState* state)
 {
     cFEStateNet* parent = (cFEStateNet*)mpParentState;
     if (parent != 0) {
-        return parent->pushState(pState);
+        return parent->pushState(state);
     }
-    void* item = validatePushState(pState);
-    if (item != 0) {
+    cUIState* allowed = (cUIState*)validatePushState(state);
+    if (allowed != 0) {
         int frame = mpScreen->getFrameByLabel(GetHashValue32("TransitionOut"));
         if (frame != cUIScreen::kNoFrame) {
             mpScreen->playFrame(frame, 1);
         }
-        mpEngine->mStateStack.pushCheck((cUIState*)item);
+        mpEngine->mStateStack.pushCheck(allowed);
         return true;
     }
     return false;
@@ -427,38 +239,12 @@ bool cFEStateNet::pushState(cUIState* pState)
 //100%
 INCLUDE_ASM("fe/festatenet", queueEvent__11cFEStateNetPQ26online5Event);
 #ifdef SKIP_ASM
-// PORT: cMemMan_alloc is probably the game's overloaded operator new(size, tag, flags, align). Calling it as
-// operator new gives gcc's malloc-like (REG_NOALIAS) aliasing that the target shows. On PC use a real operator new.
-
-// The std::list<online::Event*>::insert(pos, x) that queueEvent inlines (SGI STL's code as g++ 2.95 ships it; the
-// name is ours, as in bx/bxstringctor; the node and iterator: online/eventlist.h).
-static inline tEventListIter EventList_insert(tEventListIter pos, online_Event* const& x)
+void cFEStateNet::queueEvent(online_Event* event)
 {
-    tEventListNode* tmp = (tEventListNode*)operator new(0xC, "StlBlock", 0x20000000, 0);
-    online_Event** data = &tmp->_M_data;
-    if (data != 0) {
-        *data = x;
-    }
-    tmp->_M_next = pos.node;
-    tmp->_M_prev = pos.node->_M_prev;
-    ((tEventListNode*)pos.node->_M_prev)->_M_next = tmp;
-    pos.node->_M_prev = tmp;
-    return tmp;
-}
-
-/**
- * Queues a copy of an online event in mMsgList (the event's vtable entry 2, clone, makes the copy).
- *
- * Ignores a null event or a null copy; the copy is inserted before the list's sentinel (at the back).
- *
- * @param obj  the online::Event to copy
- */
-void cFEStateNet::queueEvent(online_Event* obj)
-{
-    if (obj != 0) {
-        online_Event* item = obj->clone();
-        if (item != 0) {
-            EventList_insert(mMsgList.mpHead, item);
+    if (event != 0) {
+        online_Event* copy = event->clone();
+        if (copy != 0) {
+            mMsgList.push_back(copy);
         }
     }
 }
@@ -467,37 +253,21 @@ void cFEStateNet::queueEvent(online_Event* obj)
 //100%
 INCLUDE_ASM("fe/festatenet", handleEvent__11cFEStateNetiPv);
 #ifdef SKIP_ASM
-/**
- * Receives an event for an online state: delivers network-error events at once and queues the others until the state
- * can process them.
- *
- * Events outside 200..278 go straight to the state's message handler (vtable entry 31). The network
- * errors kNetEvent_ConnectionMsg/kNetEvent_NetError are delivered at once when the state processes events (entry 30,
- * isProcessingEvents); kNetEvent_ConnectionMsg first resets and disconnects BuddyMan (BuddyMan::clearConnectSettings, BuddyMan::disconnect).
- * When the state cannot take it yet, mEventPending is set and the next online event re-delivers it as
- * (kNetEvent_ConnectionMsg, 0) instead of being handled; these paths return 1. Other online events except 276
- * (onUpdate's poll) are cloned into mMsgList (cFEStateNet::queueEvent). Then, unless the state is not processing events or its
- * popup defers events (mpPopup's mbDeferEventsFlag), it pops each queued event, passes it to entry 31, refreshes the
- * hints (entry 27) after 236/237/239/241/265/274/275 (menu sounds 7 for 236 and 8 for 265) and deletes it.
- *
- * @param msg  event type
- * @param pParam  the online::Event (or the poll's 0)
- * @return 1 for a network-error event, otherwise 0
- */
+// Net events (200..278) wait in mMsgList until the screen can take them; the others go straight to onNetEvent().
 int cFEStateNet::handleEvent(int msg, void* pParam)
 {
-    online_Event* data = (online_Event*)pParam;
-    if ((unsigned int)(msg - 200) < 79) {
-        if ((unsigned int)(msg - 277) < 2 || mEventPending != 0) {
+    online_Event* event = (online_Event*)pParam;
+    if ((unsigned int)(msg - kNetEvent_Connecting) < 79) {
+        if ((unsigned int)(msg - kNetEvent_ConnectionMsg) < 2 || mEventPending != 0) {
             if (msg == kNetEvent_ConnectionMsg && BuddyMan_mBuddyMan != 0) {
                 BuddyMan_mBuddyMan->clearConnectSettings();
                 BuddyMan_mBuddyMan->disconnect();
             }
             if (isProcessingEvents() != 0) {
-                if ((unsigned int)(msg - 277) < 2) {
-                    onNetEvent(data->mType, data);
+                if ((unsigned int)(msg - kNetEvent_ConnectionMsg) < 2) {
+                    onNetEvent(event->mType, event);
                 } else {
-                    onNetEvent(277, 0);
+                    onNetEvent(kNetEvent_ConnectionMsg, 0);
                 }
                 mEventPending = 0;
             } else {
@@ -505,49 +275,49 @@ int cFEStateNet::handleEvent(int msg, void* pParam)
             }
             return 1;
         }
-        if (msg != 276) {
-            queueEvent(data);
+        if (msg != kNetEvent_Update) {
+            queueEvent(event);
         }
-        sEventList* first = &mMsgList;
-        if (first->mpHead->_M_next != mMsgList.mpHead) {
+        sEventList* events = &mMsgList;
+        if (events->first() != mMsgList.mpHead) {
             if (isProcessingEvents() == 0) {
                 return 0;
             }
             if (mAttrState & 6) {
                 cScreenPopup* popup = mpPopup;
-                if (((char*)popup) != 0 && (char*)&popup->info != 0 && popup->info.mbDeferEventsFlag != 0) {
+                if (popup != 0 && &popup->info != 0 && popup->info.mbDeferEventsFlag != 0) {
                     return 0;
                 }
             }
             sEventList* list = &mMsgList;
-            if (list->mpHead->_M_next == mMsgList.mpHead) {
+            if (list->first() == mMsgList.mpHead) {
                 return 0;
             }
             do {
-                online_Event* item = list->front();
+                online_Event* next = list->front();
                 list->pop_front();
-                onNetEvent(item->mType, item);
-                switch (item->mType) {
-                case 236:
+                onNetEvent(next->mType, next);
+                switch (next->mType) {
+                case kNetEvent_ChallengeReceived:
                     cAudioInterface::bxAudio()->MenuSound(keMenuSoundType_FEChallenge);
-                case 237:
-                case 239:
+                case kNetEvent_ChallengeDeclined:
+                case kNetEvent_GameStarting:
                 case 241:
-                case 274:
-                case 275:
+                case kNetEvent_ChallengeTimeout:
+                case kNetEvent_ConnectionLost:
                     pollPendingMessages();
                     break;
-                case 265:
+                case kNetEvent_MessageReceived:
                     cAudioInterface::bxAudio()->MenuSound(keMenuSoundType_FEMail);
                     pollPendingMessages();
                     break;
                 }
-                delete item;
-            } while (list->mpHead->_M_next != mMsgList.mpHead);
+                delete next;
+            } while (list->first() != mMsgList.mpHead);
         }
         return 0;
     }
-    onNetEvent(msg, data);
+    onNetEvent(msg, event);
     return 0;
 }
 #endif
@@ -555,57 +325,38 @@ int cFEStateNet::handleEvent(int msg, void* pParam)
 //100%
 INCLUDE_ASM("fe/festatenet", onNetEvent__11cFEStateNetiPv);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" int getRoomName__8LobbyMan(void* self);
-extern "C" void showNetInterruptedAndLogOut__11cFEStateNet(cFEStateNet* self);
-extern "C" void buildErrorPopup__11cFEStateNetPPvPvPQ26online10ErrorEvent(cFEStateNet* self, void** popup, void* owner, online_ErrorEvent* data);
-
-/**
- * Default handler for online events delivered to a cFEStateNet (vtable entry 31).
- *
- * kNetEvent_ConnectionMsg/kNetEvent_NetError (network errors) open the disconnect popup (cFEStateNet::showDisconnectPopup).
- * kNetEvent_RoomSelected pushes a new cFEStateLobbyMenu (2948 bytes) unless the player is in a room (LobbyMan::getRoomName);
- * 239 pushes cFEStateOnlineMainMenu. kNetEvent_Error (an error event) with code 'time' shows cFEStateNet::showNetInterruptedAndLogOut, any other
- * code the error popup built by cFEStateNet::buildErrorPopup. 221, kNetEvent_Chat, 224 and kNetEvent_RankListUpdate are passed to
- * mpParentState's handleEvent (its vtable entry 24); the `//` comment above calls that state the child. Pushes go
- * through cFEStateNet::pushState.
- *
- * @param msg  event type
- * @param data  the event
- * @return 0
- */
+// Found by peak3project (github.com/peak3project/ssx3).
 int cFEStateNet::onNetEvent(int msg, void* data)
 {
-    cFEStateNet* obj = (cFEStateNet*)this;
     switch (msg) {
     case kNetEvent_ConnectionMsg:
     case kNetEvent_NetError:
-        this->showDisconnectPopup();
+        showDisconnectPopup();
         break;
     case kNetEvent_RoomSelected:
-        if (getRoomName__8LobbyMan(LobbyMan_mLobbyMan) == 0) {
-            pushState(new ("cFEStateLobbyMenu", 0, 0) cFEStateLobbyMenu(obj->mpEngine));
+        if (LobbyMan_mLobbyMan->getRoomName() == 0) {
+            pushState(new ("cFEStateLobbyMenu", 0, 0) cFEStateLobbyMenu(mpEngine));
         }
         break;
-    case 239:
-        pushState(new ("cFEStateOnlineMainMenu", 0, 0) cFEStateOnlineMainMenu(obj->mpEngine));
+    case kNetEvent_GameStarting:
+        pushState(new ("cFEStateOnlineMainMenu", 0, 0) cFEStateOnlineMainMenu(mpEngine));
         break;
     case kNetEvent_Error:
         if (((online_ErrorEvent*)data)->mError == kLobbyErr_time) {
-            this->showNetInterruptedAndLogOut();
+            showNetInterruptedAndLogOut();
         } else {
-            void* popup = this->createPopup();
-            this->buildErrorPopup(&popup, this, (online_ErrorEvent*)data);
-            this->showPopup((cScreenPopup*)popup);
+            void* popup = createPopup();
+            buildErrorPopup(&popup, this, (online_ErrorEvent*)data);
+            showPopup((cScreenPopup*)popup);
         }
         break;
     case 221:
     case kNetEvent_Chat:
-    case 224:
+    case kNetEvent_UserListUpdate:
     case kNetEvent_RankListUpdate: {
-        cUIState* child = obj->mpParentState;
-        if (child != 0) {
-            child->handleEvent(msg, data);
+        cUIState* parent = mpParentState;
+        if (parent != 0) {
+            parent->handleEvent(msg, data);
         }
         break;
     }
@@ -617,64 +368,25 @@ int cFEStateNet::onNetEvent(int msg, void* data)
 //100%
 INCLUDE_ASM("fe/festatenet", showNetInterruptedAndLogOut__11cFEStateNet);
 #ifdef SKIP_ASM
-extern "C" int* lobbyman_getConnMan();
-
-static inline void* GetSession_001A8F98()
-{
-    if (BuddyMan_mBuddyMan == 0) {
-        BuddyMan::createInstance();
-    }
-    if (BuddyMan_isLoggedIn(BuddyMan_mBuddyMan) == 0) {
-        BuddyMan_mBuddyMan->reconnect();
-    }
-    if (BuddyMan_mBuddyMan == 0) {
-        LobbyMan_mLobbyMan->disconnect();
-    }
-    return BuddyMan_mBuddyMan;
-}
-
-/**
- * Shows the "network interrupted" popup and logs out of every online service.
- *
- * One OK button, message "kT_POPUPCMNNetInterrupted", layer 6, id 2110 (closing it opens cFEStateNetConfig,
- * cFEStateNet::onNetInterruptedPopupEvent); then disconnects BuddyMan (BuddyMan::disconnect) and the lobby (LobbyMan::disconnect, LobbyMan_mLobbyMan) and shuts
- * the online session down (cConnMan::disconnect(lobbyman_getConnMan(), 0)).
- */
 void cFEStateNet::showNetInterruptedAndLogOut()
 {
-    cScreenPopup* popup = (cScreenPopup*)createPopup();
-    popup->info.meType = 1;
+    cScreenPopup* popup = createPopup();
+    popup->info.meType = ePopupType_1Option;
     popup->info.setPopupOptionNames2(0, GetHashValue32("kT_BTNOK"));
     int textHash = GetHashValue32("kT_POPUPCMNNetInterrupted");
-    popup->info.mtMessage.ui = textHash;
-    popup->info.mtMessage.eType = 3;
-    popup->info.miMiscData = 2110;
+    popup->info.mtMessage.setID(textHash);
+    popup->info.miMiscData = kNetPopup_NetInterrupted;
     popup->info.miLayerOffset = 6;
     showPopup(popup);
-    ((BuddyMan*)GetSession_001A8F98())->disconnect();
+    BuddyMan::getBuddyMan()->disconnect();
     LobbyMan_mLobbyMan->disconnect();
-    ((cConnMan*)lobbyman_getConnMan())->disconnect(0);
+    lobbyman_getConnMan()->disconnect(0);
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/festatenet", openKeyboardWithAsciiLabel__11cFEStateNetPvPCcPciii);
 #ifdef SKIP_ASM
-extern "C" void createKeyboard__11cFEStateNetPviii(cFEStateNet* self, void* a1, int a2, int a3, int a4);
-
-/**
- * Opens the keyboard popup with an ASCII static label and an initial text.
- *
- * cFEStateNet::createKeyboard creates and pushes it; cKeyboardPopup::setStatic2 sets the static label from @p staticLabel, cKeyboardPopup::setInputText the
- * edit text.
- *
- * @param textObj  the text widget the keyboard edits (stored in mpKeyboardText), or 0
- * @param staticLabel  static label (ASCII string)
- * @param inputText  initial text
- * @param password  non-zero to mask the input
- * @param popupId  id stored in the keyboard's miMiscData
- * @param maxChars  length limit
- */
 void cFEStateNet::openKeyboardWithAsciiLabel(void* textObj, const char* staticLabel, char* inputText, int password,
                                              int popupId, int maxChars)
 {
@@ -689,18 +401,6 @@ INCLUDE_ASM("fe/festatenet", openKeyboardWithUnicodeLabel__11cFEStateNetPviPciii
 #ifdef SKIP_ASM
 extern "C" void setStatic__14cKeyboardPopupPCUs(void* popup, int a);
 
-/**
- * Opens the keyboard popup with a unicode static label and an initial text.
- *
- * Like cFEStateNet::openKeyboardWithAsciiLabel, with cKeyboardPopup::setStatic for the label.
- *
- * @param textObj  the text widget the keyboard edits, or 0
- * @param staticText  static label (unicode string)
- * @param inputText  initial text
- * @param password  non-zero to mask the input
- * @param popupId  id stored in the keyboard's miMiscData
- * @param maxChars  length limit
- */
 void cFEStateNet::openKeyboardWithUnicodeLabel(void* textObj, int staticText, char* inputText, int password,
                                                int popupId, int maxChars)
 {
@@ -713,18 +413,6 @@ void cFEStateNet::openKeyboardWithUnicodeLabel(void* textObj, int staticText, ch
 //100%
 INCLUDE_ASM("fe/festatenet", openKeyboardWithLabelID__11cFEStateNetPviPciii);
 #ifdef SKIP_ASM
-/**
- * Opens the keyboard popup with a localised static label and an initial text.
- *
- * Like cFEStateNet::openKeyboardWithAsciiLabel, with cKeyboardPopup::setStatic1 (string id) for the label.
- *
- * @param textObj  the text widget the keyboard edits, or 0
- * @param staticText  static label (string id hash)
- * @param inputText  initial text
- * @param password  non-zero to mask the input
- * @param popupId  id stored in the keyboard's miMiscData
- * @param maxChars  length limit
- */
 void cFEStateNet::openKeyboardWithLabelID(void* textObj, int staticText, char* inputText, int password, int popupId,
                                           int maxChars)
 {
@@ -737,18 +425,6 @@ void cFEStateNet::openKeyboardWithLabelID(void* textObj, int staticText, char* i
 //100%
 INCLUDE_ASM("fe/festatenet", createKeyboard__11cFEStateNetPviii);
 #ifdef SKIP_ASM
-/**
- * Creates and pushes the keyboard popup (mpKeyboard) for this state.
- *
- * Allocates a cKeyboardPopup (cMemMan_alloc(1092, "cKeyboardPopup")) with controller bits 0xF, pushes it as a popup on
- * the state stack of mpScreen's engine, stores @p popupId in its miMiscData, limits it to @p maxChars
- * (cKeyboardPopup::setMaxCharacters) and remembers @p textObj in mpKeyboardText.
- *
- * @param textObj  the text widget the keyboard edits, or 0
- * @param password  non-zero to mask the input
- * @param popupId  id reported with the keyboard's events
- * @param maxChars  length limit
- */
 void cFEStateNet::createKeyboard(void* textObj, int password, int popupId, int maxChars)
 {
     void* keyboard = new ("cKeyboardPopup", 0x100, 0) cKeyboardPopup(mpEngine, this, password, 0xF);
@@ -760,19 +436,9 @@ void cFEStateNet::createKeyboard(void* textObj, int password, int popupId, int m
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("fe/festatenet", onMessengerPopupEvent__11cFEStateNetP8cUIStatei);
 #ifdef SKIP_ASM
-/**
- * Handles popup id 2099 (the messenger pushed by cFEStateNet::openMessenger): kONSCREENPOPUPOPTION0 opens the online rider select.
- *
- * On kONSCREENPOPUPOPTION0 it runs the default handler cFEStateNet::handleDefaultPopupEvent and pushes a new cFEStateOnlineCharacterSelect
- * (1764 bytes) through cFEStateNet::pushState; other events only get the default handler.
- *
- * @param popup  the popup state
- * @param event  popup event (kONSCREENPOPUPOPTION0 + chosen option, kONSCREENPOPUPPREV back, kONPOPUPCREATE
- *               shown, kONPOPUPDESTROY gone)
- */
 void cFEStateNet::onMessengerPopupEvent(cUIState* popup, int event)
 {
     if (event == cUIState::kONSCREENPOPUPOPTION0) {
@@ -787,17 +453,6 @@ void cFEStateNet::onMessengerPopupEvent(cUIState* popup, int event)
 //100%
 INCLUDE_ASM("fe/festatenet", onNestedChallengePopupEvent__11cFEStateNetP8cUIStateUi);
 #ifdef SKIP_ASM
-/**
- * Handles popup id 2100 (challenge popups opened from another popup): tells the parent when it closes without a reply.
- *
- * kONPOPUPCREATE sets mPopupResult to 2 and kONSCREENPOPUPOPTION0 sets it to 0. On kONPOPUPDESTROY it refreshes the
- * presence (vtable entry 32) and, when mPopupResult is 0, reports kONSCREENPOPUPOPTION0 to mpParentState's onPopupEvent
- * (entry 17). Every event then goes to cFEStateNet::handleDefaultPopupEvent.
- *
- * @param popup  the popup state
- * @param kind  popup event (kONSCREENPOPUPOPTION0 + chosen option, kONSCREENPOPUPPREV back, kONPOPUPCREATE
- *               shown, kONPOPUPDESTROY gone)
- */
 void cFEStateNet::onNestedChallengePopupEvent(cUIState* popup, unsigned int kind)
 {
     switch (kind) {
@@ -828,19 +483,8 @@ void cFEStateNet::onNestedChallengePopupEvent(cUIState* popup, unsigned int kind
 //100%
 INCLUDE_ASM("fe/festatenet", handleDefaultPopupEvent__11cFEStateNetP8cUIStatei);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
+// Found by peak3project (github.com/peak3project/ssx3).
 
-/**
- * Default popup-event handling of an online state: pops the popup on a choice and forgets mpPopup when it is gone.
- *
- * Options 0-3 (kONSCREENPOPUPOPTION0..3) and kONSCREENPOPUPPREV mark the top state of the engine's stack for removal
- * (cUIStateStack::pop(mpEngine + 0x18, 1)); kONPOPUPDESTROY clears mpPopup when it is @p popup;
- * kONSCREENPOPUPOPTION4 and kONPOPUPCREATE are ignored.
- *
- * @param popup  the popup state
- * @param event  popup event (kONSCREENPOPUPOPTION0 + chosen option, kONSCREENPOPUPPREV back, kONPOPUPCREATE
- *               shown, kONPOPUPDESTROY gone)
- */
 void cFEStateNet::handleDefaultPopupEvent(cUIState* popup, int event)
 {
     switch (event) {
@@ -860,19 +504,9 @@ void cFEStateNet::handleDefaultPopupEvent(cUIState* popup, int event)
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("fe/festatenet", onAccountMemPopupEvent__11cFEStateNetP8cUIStatei);
 #ifdef SKIP_ASM
-/**
- * Handles popup id 2098: when it is gone, refreshes the presence and opens the login screen.
- *
- * On kONPOPUPDESTROY calls vtable entry 32 and pushes a new cFEStateLogin (allocation tag "cFEStateLogin_MemoryCard")
- * through cFEStateNet::pushState; every event also gets cFEStateNet::handleDefaultPopupEvent.
- *
- * @param popup  the popup state
- * @param event  popup event (kONSCREENPOPUPOPTION0 + chosen option, kONSCREENPOPUPPREV back, kONPOPUPCREATE
- *               shown, kONPOPUPDESTROY gone)
- */
 void cFEStateNet::onAccountMemPopupEvent(cUIState* popup, int event)
 {
     if (event == cUIState::kONPOPUPDESTROY) {
@@ -888,11 +522,6 @@ void cFEStateNet::onAccountMemPopupEvent(cUIState* popup, int event)
 //100%
 INCLUDE_ASM("fe/festatenet", func_001A94D8__FPv);
 #ifdef SKIP_ASM
-/**
- * Does nothing: the handler cFEStateOnlineCharacterSelect::onPopupEvent and cFEStateBraggingRights::onCancelChallengePopupEvent use for popup 2101 events.
- *
- * Popup 2101 is cFEStateNet::showChallengeErrorPopup's error popup; with this empty body those states never pop it through cFEStateNet::handleDefaultPopupEvent.
- */
 void func_001A94D8(void* self)
 {
 }
@@ -901,16 +530,6 @@ void func_001A94D8(void* self)
 //100%
 INCLUDE_ASM("fe/festatenet", onKeyboardPopupEvent__11cFEStateNetP8cUIStatei);
 #ifdef SKIP_ASM
-/**
- * Handles events from this state's keyboard popup: forgets mpKeyboard once it is gone.
- *
- * On kONPOPUPDESTROY it refreshes the presence (vtable entry 32) and clears mpKeyboard; every event also goes to
- * cFEStateNet::handleDefaultPopupEvent (which ignores kONPOPUPCREATE).
- *
- * @param popup  the keyboard popup
- * @param event  popup event (kONSCREENPOPUPOPTION0 + chosen option, kONSCREENPOPUPPREV back, kONPOPUPCREATE
- *               shown, kONPOPUPDESTROY gone)
- */
 void cFEStateNet::onKeyboardPopupEvent(cUIState* popup, int event)
 {
     switch (event) {
@@ -934,24 +553,12 @@ void cFEStateNet::onKeyboardPopupEvent(cUIState* popup, int event)
 //100%
 INCLUDE_ASM("fe/festatenet", onChallengeLostPopupEvent__11cFEStateNetP8cUIStatei);
 #ifdef SKIP_ASM
-extern int cFEStateChallengePopup_raceSetup;
-
-/**
- * Handles popup id 2103 (cFEStateNet::showChallengeLostPopup's errors): on OK or back returns to the chat room or the online main menu.
- *
- * On kONSCREENPOPUPOPTION0 or kONSCREENPOPUPPREV, after cFEStateNet::handleDefaultPopupEvent, pushes a new cFEStateChatRoom when the player is
- * in a room (LobbyMan::getRoomName) and cFEStateChallengePopup_raceSetup is 0, else a new cFEStateOnlineMainMenu, through cFEStateNet::pushState.
- *
- * @param popup  the popup state
- * @param event  popup event (kONSCREENPOPUPOPTION0 + chosen option, kONSCREENPOPUPPREV back, kONPOPUPCREATE
- *               shown, kONPOPUPDESTROY gone)
- */
 void cFEStateNet::onChallengeLostPopupEvent(cUIState* popup, int event)
 {
     if (event == cUIState::kONSCREENPOPUPOPTION0 || event == cUIState::kONSCREENPOPUPPREV) {
         handleDefaultPopupEvent(popup, event);
         void* obj;
-        if (getRoomName__8LobbyMan(LobbyMan_mLobbyMan) != 0 && cFEStateChallengePopup_raceSetup == 0) {
+        if (LobbyMan_mLobbyMan->getRoomName() != 0 && cFEStateChallengePopup::raceSetup[0] == 0) {
             obj = new ("cFEStateChatRoom", 0, 0) cFEStateChatRoom(mpEngine);
         } else {
             obj = new ("cFEStateOnlineMainMenu", 0, 0) cFEStateOnlineMainMenu(mpEngine);
@@ -966,16 +573,6 @@ void cFEStateNet::onChallengeLostPopupEvent(cUIState* popup, int event)
 //100%
 INCLUDE_ASM("fe/festatenet", onWaitPlayerPopupEvent__11cFEStateNetP8cUIStatei);
 #ifdef SKIP_ASM
-/**
- * Handles popup id 2102 (the "waiting for player" popup): ignores OK and back, passes other events on.
- *
- * kONSCREENPOPUPOPTION0 and kONSCREENPOPUPPREV are dropped so the player cannot dismiss it; others go to
- * cFEStateNet::handleDefaultPopupEvent.
- *
- * @param popup  the popup state
- * @param event  popup event (kONSCREENPOPUPOPTION0 + chosen option, kONSCREENPOPUPPREV back, kONPOPUPCREATE
- *               shown, kONPOPUPDESTROY gone)
- */
 void cFEStateNet::onWaitPlayerPopupEvent(cUIState* popup, int event)
 {
     switch (event) {
@@ -990,21 +587,9 @@ void cFEStateNet::onWaitPlayerPopupEvent(cUIState* popup, int event)
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("fe/festatenet", onDisconnectedPopupEvent__11cFEStateNetP8cUIStatei);
 #ifdef SKIP_ASM
-/**
- * Handles popup id 2109 (disconnected, account errors): on OK or back closes every popup and opens the login screen.
- *
- * On kONSCREENPOPUPOPTION0 or kONSCREENPOPUPPREV: cFEStateNet::handleDefaultPopupEvent, closes the stack's popups (cUIStateStack_popToState),
- * sets mBlockInput (the onInputBegin override then swallows input), sets bit 0x80 of the current state's mAttrState,
- * pushes a new cFEStateLogin (cFEStateNet::pushState) and clears mDisconnectPopupOpen. Also used by
- * cFEStateRelogin::onPopupEvent.
- *
- * @param popup  the popup state
- * @param event  popup event (kONSCREENPOPUPOPTION0 + chosen option, kONSCREENPOPUPPREV back, kONPOPUPCREATE
- *               shown, kONPOPUPDESTROY gone)
- */
 void cFEStateNet::onDisconnectedPopupEvent(cUIState* popup, int event)
 {
     if (event == cUIState::kONSCREENPOPUPOPTION0 || event == cUIState::kONSCREENPOPUPPREV) {
@@ -1021,19 +606,9 @@ void cFEStateNet::onDisconnectedPopupEvent(cUIState* popup, int event)
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("fe/festatenet", onNetInterruptedPopupEvent__11cFEStateNetP8cUIStatei);
 #ifdef SKIP_ASM
-/**
- * Handles popup id 2110 (network interrupted): on OK or back closes every popup and opens the network configuration
- * screen.
- *
- * Same steps as cFEStateNet::onDisconnectedPopupEvent, but pushes a new cFEStateNetConfig (2332 bytes).
- *
- * @param popup  the popup state
- * @param event  popup event (kONSCREENPOPUPOPTION0 + chosen option, kONSCREENPOPUPPREV back, kONPOPUPCREATE
- *               shown, kONPOPUPDESTROY gone)
- */
 void cFEStateNet::onNetInterruptedPopupEvent(cUIState* popup, int event)
 {
     if (event == cUIState::kONSCREENPOPUPOPTION0 || event == cUIState::kONSCREENPOPUPPREV) {
@@ -1053,46 +628,35 @@ void cFEStateNet::onNetInterruptedPopupEvent(cUIState* popup, int event)
 //100%
 INCLUDE_ASM("fe/festatenet", onPopupEvent__11cFEStateNetP8cUIStateUi);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
+// Found by peak3project (github.com/peak3project/ssx3).
 
-/**
- * Routes a popup event to the handler for that popup: the keyboard, or by the popup's id (miMiscData).
- *
- * mpKeyboard goes to cFEStateNet::onKeyboardPopupEvent; ids 2098 cFEStateNet::onAccountMemPopupEvent, 2099 cFEStateNet::onMessengerPopupEvent, 2100 cFEStateNet::onNestedChallengePopupEvent, 2102 cFEStateNet::onWaitPlayerPopupEvent,
- * 2103 cFEStateNet::onChallengeLostPopupEvent, 2109 cFEStateNet::onDisconnectedPopupEvent, 2110 cFEStateNet::onNetInterruptedPopupEvent; any other id to cFEStateNet::handleDefaultPopupEvent. Entry 17 of
- * _vt$11cFEStateNet; the subclasses' onPopupEvent overrides fall back to it.
- *
- * @param popup  the popup state that sent the event
- * @param event  popup event (kONSCREENPOPUPOPTION0 + chosen option, kONSCREENPOPUPPREV back, kONPOPUPCREATE
- *               shown, kONPOPUPDESTROY gone)
- */
 void cFEStateNet::onPopupEvent(cUIState* popup, unsigned int event)
 {
     if (popup == mpKeyboard) {
-        this->onKeyboardPopupEvent(popup, event);
+        onKeyboardPopupEvent(popup, event);
         return;
     }
     switch (popup->miMiscData) {
-    case 2098:
-        this->onAccountMemPopupEvent(popup, event);
+    case kNetPopup_AccountMem:
+        onAccountMemPopupEvent(popup, event);
         break;
-    case 2099:
-        this->onMessengerPopupEvent(popup, event);
+    case kNetPopup_Messenger:
+        onMessengerPopupEvent(popup, event);
         break;
-    case 2100:
-        this->onNestedChallengePopupEvent(popup, event);
+    case kNetPopup_NestedChallenge:
+        onNestedChallengePopupEvent(popup, event);
         break;
-    case 2103:
-        this->onChallengeLostPopupEvent(popup, event);
+    case kNetPopup_ChallengeLost:
+        onChallengeLostPopupEvent(popup, event);
         break;
-    case 2102:
-        this->onWaitPlayerPopupEvent(popup, event);
+    case kNetPopup_WaitPlayer:
+        onWaitPlayerPopupEvent(popup, event);
         break;
-    case 2109:
-        this->onDisconnectedPopupEvent(popup, event);
+    case kNetPopup_Disconnected:
+        onDisconnectedPopupEvent(popup, event);
         break;
-    case 2110:
-        this->onNetInterruptedPopupEvent(popup, event);
+    case kNetPopup_NetInterrupted:
+        onNetInterruptedPopupEvent(popup, event);
         break;
     default:
         handleDefaultPopupEvent(popup, event);
@@ -1104,25 +668,15 @@ void cFEStateNet::onPopupEvent(cUIState* popup, unsigned int event)
 //100%
 INCLUDE_ASM("fe/festatenet", setTargetUser__11cFEStateNetPCc);
 #ifdef SKIP_ASM
-/**
- * Sets the target user name mszTargetUser (cBXString_operatorE1 on the member).
- *
- * @param str  the user name
- */
 void cFEStateNet::setTargetUser(const char* str)
 {
-    cBXString_operatorE1(&mszTargetUser, str);
+    mszTargetUser = str;
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/festatenet", getTargetUser__11cFEStateNet);
 #ifdef SKIP_ASM
-/**
- * Returns the target user name: the text pointer of the mszTargetUser cBXString.
- *
- * @return the name
- */
 char* cFEStateNet::getTargetUser()
 {
     return mszTargetUser.Str;
@@ -1132,61 +686,44 @@ char* cFEStateNet::getTargetUser()
 //100%
 INCLUDE_ASM("fe/festatenet", setMaskedText__11cFEStateNetPCc);
 #ifdef SKIP_ASM
-/**
- * Fills mszMaskedText with one '*' per character of @p str (at most 63), or " " for an empty string.
- *
- * Likely bug: for strings longer than 63 characters the terminator is written at index strlen(str), past the 0x40-byte
- * buffer.
- *
- * @param str  the password to mask
- */
+// A password as asterisks, for its text box.
 void cFEStateNet::setMaskedText(const char* str)
 {
-    cFEStateNet* feStateNet = this;
     int len = strlen(str);
     int i;
     for (i = 0; i < len && i < 0x3F; i++) {
-        feStateNet->mszMaskedText[i] = '*';
+        mszMaskedText[i] = '*';
     }
     if (len == 0) {
-        feStateNet->mszMaskedText[0] = ' ';
+        mszMaskedText[0] = ' ';
         len = 1;
     }
-    feStateNet->mszMaskedText[len] = 0;
+    mszMaskedText[len] = 0;
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/festatenet", showDisconnectPopup__11cFEStateNet);
 #ifdef SKIP_ASM
-/**
- * Shows the "disconnected" or "network interrupted" popup once, closing all other popups.
- *
- * Only while mDisconnectPopupOpen is clear; sets it, closes the stack's popups (cUIStateStack_popToState) and shows a
- * one-OK popup (mbDeferEventsFlag 1, mbReceivePrev 0, layer 6): "kT_POPUPCMNNetInterrupted" with id 2110 when the word
- * at lobbyman_getConnMan() is 0, else "kT_POPUPCMNDisconnected" with id 2109.
- */
 void cFEStateNet::showDisconnectPopup()
 {
     if (mDisconnectPopupOpen == 0) {
         int one = 1;
         mDisconnectPopupOpen = one;
         cUIStateStack_popToState(&mpEngine->mStateStack);
-        cScreenPopup* popup = (cScreenPopup*)createPopup();
-        cPopupInfo* sub = &popup->info;
+        cScreenPopup* popup = createPopup();
+        cPopupInfo* info = &popup->info;
         popup->info.meType = one;
-        sub->setPopupOptionNames2(0, GetHashValue32("kT_BTNOK"));
+        info->setPopupOptionNames2(0, GetHashValue32("kT_BTNOK"));
         popup->info.mbDeferEventsFlag = one;
         popup->info.mbReceivePrev = 0;
         popup->info.miLayerOffset = 6;
-        if (*lobbyman_getConnMan() == 0) {
-            popup->info.miMiscData = 2110;
-            popup->info.mtMessage.ui = GetHashValue32("kT_POPUPCMNNetInterrupted");
-            popup->info.mtMessage.eType = 3;
+        if (lobbyman_getConnMan()->mState == 0) {
+            popup->info.miMiscData = kNetPopup_NetInterrupted;
+            popup->info.mtMessage.setID(GetHashValue32("kT_POPUPCMNNetInterrupted"));
         } else {
-            popup->info.miMiscData = 2109;
-            popup->info.mtMessage.ui = GetHashValue32("kT_POPUPCMNDisconnected");
-            popup->info.mtMessage.eType = 3;
+            popup->info.miMiscData = kNetPopup_Disconnected;
+            popup->info.mtMessage.setID(GetHashValue32("kT_POPUPCMNDisconnected"));
         }
         showPopup(popup);
     }
@@ -1198,15 +735,6 @@ INCLUDE_ASM("fe/festatenet", fillYesNoListBox__11cFEStateNetP10cUIListBoxi);
 #ifdef SKIP_ASM
 extern "C" int addEntryByStringID__10cUIListBoxUiPv(void* box, int id, int a2);
 
-/**
- * Fills a list box with Yes (1) and No (0) and selects the entry for @p value.
- *
- * Clears bit 0 (mOrientation) and sets bit 0x80 (mWrap) of the box's mAttr, adds "kT_CMNYes"/"kT_CMNNo", selects index
- * 0 for a non-zero value, 1 otherwise, and shows the box.
- *
- * @param box  the cUIListBox
- * @param value  the current setting
- */
 void cFEStateNet::fillYesNoListBox(cUIListBox* box, int value)
 {
     box->mAttr.mOrientation = cUIThing::kORIENTATION_HORIZONTAL;
@@ -1221,14 +749,6 @@ void cFEStateNet::fillYesNoListBox(cUIListBox* box, int value)
 //100%
 INCLUDE_ASM("fe/festatenet", fillOnOffListBox__11cFEStateNetP10cUIListBoxi);
 #ifdef SKIP_ASM
-/**
- * Fills a list box with On (1) and Off (0) and selects the entry for @p value.
- *
- * Same as cFEStateNet::fillYesNoListBox with "kT_CMNOn"/"kT_CMNOff".
- *
- * @param box  the cUIListBox
- * @param value  the current setting
- */
 void cFEStateNet::fillOnOffListBox(cUIListBox* box, int value)
 {
     box->mAttr.mOrientation = cUIThing::kORIENTATION_HORIZONTAL;
@@ -1240,19 +760,13 @@ void cFEStateNet::fillOnOffListBox(cUIListBox* box, int value)
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("fe/festatenet", openMessenger__11cFEStateNet);
 #ifdef SKIP_ASM
-/**
- * Opens the messenger (cFEStateNetMessenger) as a popup over this state, with popup id 2099.
- *
- * cMemMan_alloc(1788, "cFEStateNetMessenger") + cFEStateNetMessenger::cFEStateNetMessenger(mem, mpEngine, self), pushed
- * on mpScreen's engine stack; its events come back through cFEStateNet::onMessengerPopupEvent.
- */
 void cFEStateNet::openMessenger()
 {
     cFEStateNetMessenger* messenger = new ("cFEStateNetMessenger", 0x100, 0) cFEStateNetMessenger(mpEngine, this);
-    messenger->miMiscData = 2099;
+    messenger->miMiscData = kNetPopup_Messenger;
     mpScreen->mpState->mpEngine->mStateStack.pushPopup(messenger);
 }
 #endif
@@ -1260,14 +774,6 @@ void cFEStateNet::openMessenger()
 //100%
 INCLUDE_ASM("fe/festatenet", showPopup__11cFEStateNetP12cScreenPopup);
 #ifdef SKIP_ASM
-/**
- * Shows a popup: pushes it when it is not on the stack yet, or redraws it when it is already shown.
- *
- * When the popup's mbShowing (+0x2B8) is 0 it is pushed unless it is already the top state; otherwise its mAttrState
- * mode bits (0x3F00) are set to 5 and mpPopup is redrawn (cScreenPopup::redrawPopup).
- *
- * @param popup  the cScreenPopup, normally mpPopup
- */
 void cFEStateNet::showPopup(cScreenPopup* popup)
 {
     void* top = mpScreen->mpState->mpEngine->mStateStack.getTopState();
@@ -1285,15 +791,7 @@ void cFEStateNet::showPopup(cScreenPopup* popup)
 //100%
 INCLUDE_ASM("fe/festatenet", createPopup__11cFEStateNet);
 #ifdef SKIP_ASM
-/**
- * Returns this state's popup (mpPopup) ready to be filled: creates it the first time, else clears its info.
- *
- * A new one is cMemMan_alloc(864, "createPopup") + cScreenPopup::cScreenPopup(mem, mpEngine, self); an existing one
- * gets cPopupInfo::clear. Either way info.mbCenterText (+0x178) is set to 0.
- *
- * @return mpPopup
- */
-void* cFEStateNet::createPopup()
+cScreenPopup* cFEStateNet::createPopup()
 {
     cScreenPopup* popup;
     cScreenPopup* cur = mpPopup;
@@ -1312,344 +810,302 @@ void* cFEStateNet::createPopup()
 //100%
 INCLUDE_ASM("fe/festatenet", buildErrorPopup__11cFEStateNetPPvPvPQ26online10ErrorEvent);
 #ifdef SKIP_ASM
-struct cBXString;
-// PORT: operator_new__FUi really takes (size, tag, flags, d)
-// PORT: sprintf2 is a printf-style formatter; the unit declares it with four args
-extern "C" void sprintf2_1A9CC0(void* dst, const char* fmt, void* a, const char* b, const char* c) __asm__("sprintf2");
-
-
-// Popup message line: type 3 = string id.
-static inline void SetMsg_1A9CC0(char* vvmsg, char* id)
+// Both do the same: retail's code tells whether a line had the popup or its info at hand.
+static inline void setMessage(cPopupInfo* info, char* textId)
 {
-    cPopupInfo* vmsg = (cPopupInfo*)vvmsg;
-    cPopupInfo* msg = (cPopupInfo*)vmsg;
-    msg->mtMessage.ui = GetHashValue32(id);
-    msg->mtMessage.eType = 3;
+    info->mtMessage.setID(GetHashValue32(textId));
 }
 
-static inline void SetText_1A9CC0(char* vvpopup, char* id)
+static inline void setMessage(cScreenPopup* popup, char* textId)
 {
-    cScreenPopup* vpopup = (cScreenPopup*)vvpopup;
-    cScreenPopup* popup = (cScreenPopup*)vpopup;
-    popup->info.mtMessage.ui = GetHashValue32(id);
-    popup->info.mtMessage.eType = 3;
+    popup->info.mtMessage.setID(GetHashValue32(textId));
 }
 
-static inline void* GetSession_1A9CC0()
+// `popup` gets the popup for an error event; some errors also end the connection.
+void cFEStateNet::buildErrorPopup(void** popup, void* owner, online_ErrorEvent* event)
 {
-    if (BuddyMan_mBuddyMan == 0) {
-        BuddyMan::createInstance();
-    }
-    if (BuddyMan_isLoggedIn(BuddyMan_mBuddyMan) == 0) {
-        BuddyMan_mBuddyMan->reconnect();
-    }
-    if (BuddyMan_mBuddyMan == 0) {
-        LobbyMan_mLobbyMan->disconnect();
-    }
-    return BuddyMan_mBuddyMan;
-}
-
-/**
- * Fills mpPopup with the message for an online error event (its four-character code @p data->mError).
- *
- * One OK button, id 258, and a message chosen from about 100 codes ('imst' invalid account, 'pass', 'dupl', 'kick',
- * 'full', 'cdev' cheat device, ...; unknown codes "kT_POPUPCMNUnknownServerError"). 'lock' builds "kT_POPUPCMNLocked"
- * with the event's two strings (online_AcctLockedEvent mIntro, mDate) into a new mpPopupTextBuf buffer (tag
- * "EC_LOCKED"); 'down' shows the server's text (newlines turned into spaces, double ones into "\r\r") titled
- * "kT_POPUP200Maintenance2". 'maut' only changes the id to 2109. Unknown codes and 'dnsf' also reset cCommSystem
- * (cCommSystem::netConnDisconnect) and get id 2110, 'cdev' id 2109; for these three cases it then disconnects BuddyMan
- * (BuddyMan::disconnect) and the lobby (LobbyMan::disconnect, LobbyMan_mLobbyMan) and shuts the online session down
- * (cConnMan::disconnect(lobbyman_getConnMan(), 0)). Quirk: 'ipas' (invalid password) and 'inam' both show
- * "kT_POPUP210AccountNameLength".
- *
- * @param popup  receives mpPopup
- * @param owner  unused
- * @param data  the error event (type 258)
- */
-void cFEStateNet::buildErrorPopup(void** popup, void* owner, online_ErrorEvent* data)
-{
-    int resetNetwork = 0;
-    int flag = 0;
-    cScreenPopup* newPopup = (cScreenPopup*)createPopup();
-    *popup = ((char*)newPopup);
-    cPopupInfo* sub = &newPopup->info;
-    newPopup->info.meType = 1;
-    sub->setPopupOptionNames2(0, GetHashValue32("kT_BTNOK"));
-    newPopup->info.miMiscData = 258;
-    switch (data->mError) {
-    case kLobbyErr_imst: // 'imst'
-        SetMsg_1A9CC0(((char*)sub), "kT_POPUPTITLEInvalidAccount");
+    int netInterrupted = 0;
+    int disconnected = 0;
+    cScreenPopup* newPopup = createPopup();
+    *popup = newPopup;
+    cPopupInfo* info = &newPopup->info;
+    newPopup->info.meType = ePopupType_1Option;
+    info->setPopupOptionNames2(0, GetHashValue32("kT_BTNOK"));
+    newPopup->info.miMiscData = kNetPopup_Error;
+    switch (event->mError) {
+    case kLobbyErr_imst:
+        setMessage(info, "kT_POPUPTITLEInvalidAccount");
         break;
-    case kLobbyErr_iper: // 'iper'
-        SetText_1A9CC0(((char*)newPopup), "kT_POPUPCMNUserInvalid");
+    case kLobbyErr_iper:
+        setMessage(newPopup, "kT_POPUPCMNUserInvalid");
         break;
-    case kLobbyErr_pass: // 'pass'
-        SetMsg_1A9CC0(((char*)sub), "kT_POPUPCMNPasswordInvalid");
+    case kLobbyErr_pass:
+        setMessage(info, "kT_POPUPCMNPasswordInvalid");
         break;
-    case kLobbyErr_dber: // 'dber'
-        SetMsg_1A9CC0(((char*)sub), "kT_POPUPCMNDatabaseError");
+    case kLobbyErr_dber:
+        setMessage(info, "kT_POPUPCMNDatabaseError");
         break;
-    case kLobbyErr_miss: // 'miss'
-        SetMsg_1A9CC0(((char*)sub), "kT_POPUPCMNMissingParameter");
+    case kLobbyErr_miss:
+        setMessage(info, "kT_POPUPCMNMissingParameter");
         break;
-    case kLobbyErr_invp: // 'invp'
-        SetText_1A9CC0(((char*)newPopup), "kT_POPUPCMNInvalidParameters");
+    case kLobbyErr_invp:
+        setMessage(newPopup, "kT_POPUPCMNInvalidParameters");
         break;
-    case kLobbyErr_dupl: // 'dupl'
-        SetMsg_1A9CC0(((char*)sub), "kT_POPUPCMNDuplicate");
+    case kLobbyErr_dupl:
+        setMessage(info, "kT_POPUPCMNDuplicate");
         break;
-    case kLobbyErr_maxp: // 'maxp'
-        SetMsg_1A9CC0(((char*)sub), "kT_POPUPCMNMaxPersona");
+    case kLobbyErr_maxp:
+        setMessage(info, "kT_POPUPCMNMaxPersona");
         break;
-    case kLobbyErr_defp: // 'defp'
-        SetText_1A9CC0(((char*)newPopup), "kT_POPUPCMNDefaultPersona");
+    case kLobbyErr_defp:
+        setMessage(newPopup, "kT_POPUPCMNDefaultPersona");
         break;
-    case kLobbyErr_maut: // 'maut'
-        SetText_1A9CC0(((char*)newPopup), "kT_POPUPCMNMasterAuth");
-        newPopup->info.miMiscData = 2109;
+    case kLobbyErr_maut:
+        setMessage(newPopup, "kT_POPUPCMNMasterAuth");
+        newPopup->info.miMiscData = kNetPopup_Disconnected;
         break;
-    case kLobbyErr_paut: // 'paut'
-        SetMsg_1A9CC0(((char*)sub), "kT_POPUPCMNPersonaAuth");
+    case kLobbyErr_paut:
+        setMessage(info, "kT_POPUPCMNPersonaAuth");
         break;
-    case kLobbyErr_urom: // 'urom'
-        SetMsg_1A9CC0(((char*)sub), "kT_POPUPCMNUnknownRoom");
+    case kLobbyErr_urom:
+        setMessage(info, "kT_POPUPCMNUnknownRoom");
         break;
-    case kLobbyErr_ulst: // 'ulst'
-        SetText_1A9CC0(((char*)newPopup), "kT_POPUPCMNUnknownRankingList");
+    case kLobbyErr_ulst:
+        setMessage(newPopup, "kT_POPUPCMNUnknownRankingList");
         break;
-    case kLobbyErr_uusr: // 'uusr'
-        SetText_1A9CC0(((char*)newPopup), "kT_POPUPCMNUnknownUser");
+    case kLobbyErr_uusr:
+        setMessage(newPopup, "kT_POPUPCMNUnknownUser");
         break;
-    case kLobbyErr_ugam: // 'ugam'
-        SetMsg_1A9CC0(((char*)sub), "kT_POPUPCMNUnknownGame");
+    case kLobbyErr_ugam:
+        setMessage(info, "kT_POPUPCMNUnknownGame");
         break;
-    case kLobbyErr_umac: // 'umac'
-        SetMsg_1A9CC0(((char*)sub), "kT_POPUPCMNUnknownMachine");
+    case kLobbyErr_umac:
+        setMessage(info, "kT_POPUPCMNUnknownMachine");
         break;
-    case kLobbyErr_rang: // 'rang'
-        SetText_1A9CC0(((char*)newPopup), "kT_POPUPCMNInvalidRange");
+    case kLobbyErr_rang:
+        setMessage(newPopup, "kT_POPUPCMNInvalidRange");
         break;
-    case kLobbyErr_strt: // 'strt'
-        SetMsg_1A9CC0(((char*)sub), "kT_POPUPCMNInvalidStartPoint");
+    case kLobbyErr_strt:
+        setMessage(info, "kT_POPUPCMNInvalidStartPoint");
         break;
-    case kLobbyErr_dete: // 'dete'
-        SetMsg_1A9CC0(((char*)sub), "kT_POPUPCMNUserDetention");
+    case kLobbyErr_dete:
+        setMessage(info, "kT_POPUPCMNUserDetention");
         break;
-    case kLobbyErr_kick: // 'kick'
-        SetText_1A9CC0(((char*)newPopup), "kT_POPUPCMNKicked");
+    case kLobbyErr_kick:
+        setMessage(newPopup, "kT_POPUPCMNKicked");
         break;
-    case kLobbyErr_host: // 'host'
-        SetMsg_1A9CC0(((char*)sub), "kT_POPUPCMNHostNotExist");
+    case kLobbyErr_host:
+        setMessage(info, "kT_POPUPCMNHostNotExist");
         break;
-    case kLobbyErr_ingm: // 'ingm'
-        SetMsg_1A9CC0(((char*)sub), "kT_POPUPCMNUserInGame");
+    case kLobbyErr_ingm:
+        setMessage(info, "kT_POPUPCMNUserInGame");
         break;
-    case kLobbyErr_self: // 'this'
-        SetMsg_1A9CC0(((char*)sub), "kT_POPUPCMNSelf");
+    case kLobbyErr_self:
+        setMessage(info, "kT_POPUPCMNSelf");
         break;
-    case kLobbyErr_npri: // 'npri'
-        SetText_1A9CC0(((char*)newPopup), "kT_POPUPCMNRejectPrivate");
+    case kLobbyErr_npri:
+        setMessage(newPopup, "kT_POPUPCMNRejectPrivate");
         break;
-    case kLobbyErr_nrom: // 'nrom'
-        SetMsg_1A9CC0(((char*)sub), "kT_POPUPCMNNoRoom");
+    case kLobbyErr_nrom:
+        setMessage(info, "kT_POPUPCMNNoRoom");
         break;
-    case kLobbyErr_ngam: // 'ngam'
-        SetMsg_1A9CC0(((char*)sub), "kT_POPUPCMNNoGame");
+    case kLobbyErr_ngam:
+        setMessage(info, "kT_POPUPCMNNoGame");
         break;
-    case kLobbyErr_room: // 'room'
-        SetMsg_1A9CC0(((char*)sub), "kT_POPUPCMNInRoom");
+    case kLobbyErr_room:
+        setMessage(info, "kT_POPUPCMNInRoom");
         break;
-    case kLobbyErr_auth: // 'auth'
-        SetMsg_1A9CC0(((char*)sub), "kT_POPUPCMNPrivileges");
+    case kLobbyErr_auth:
+        setMessage(info, "kT_POPUPCMNPrivileges");
         break;
-    case kLobbyErr_new0: // 'new0'
-        SetText_1A9CC0(((char*)newPopup), "kT_POPUPCMNNewsStartIndex");
+    case kLobbyErr_new0:
+        setMessage(newPopup, "kT_POPUPCMNNewsStartIndex");
         break;
-    case kLobbyErr_pset: // 'pset'
-        SetMsg_1A9CC0(((char*)sub), "kT_POPUPCMNPersonaSet");
+    case kLobbyErr_pset:
+        setMessage(info, "kT_POPUPCMNPersonaSet");
         break;
-    case kLobbyErr_nown: // 'nown'
-        SetMsg_1A9CC0(((char*)sub), "kT_POPUPCMNNotOwner");
+    case kLobbyErr_nown:
+        setMessage(info, "kT_POPUPCMNNotOwner");
         break;
-    case kLobbyErr_logn: // 'logn'
-        SetText_1A9CC0(((char*)newPopup), "kT_POPUPCMNAlreadyLoggedIn");
+    case kLobbyErr_logn:
+        setMessage(newPopup, "kT_POPUPCMNAlreadyLoggedIn");
         break;
-    case kLobbyErr_filt: // 'filt'
-        SetMsg_1A9CC0(((char*)sub), "kT_POPUPCMNProfanity");
+    case kLobbyErr_filt:
+        setMessage(info, "kT_POPUPCMNProfanity");
         break;
-    case kLobbyErr_lock: // 'lock'
+    case kLobbyErr_lock:
         {
-            const char* fmt = "%s\\\\%S\\\\%S";
-            const char* intro = ((online_AcctLockedEvent*)data)->mIntro.Str;
-            cFELocale* obj = SSXApp->FELocale;
-            const char* date = ((online_AcctLockedEvent*)data)->mDate.Str;
-            void* text = obj->getStringByHash(GetHashValue32("kT_POPUPCMNLocked"));
-            int len = USTR_length((const unsigned short*)text) + (int)strlen(intro) + (int)strlen(date) + 7;
+            const char* format = "%s\\\\%S\\\\%S";
+            const char* intro = ((online_AcctLockedEvent*)event)->mIntro.Str;
+            cFELocale* locale = SSXApp->FELocale;
+            const char* date = ((online_AcctLockedEvent*)event)->mDate.Str;
+            unsigned short* text = locale->getStringByHash(GetHashValue32("kT_POPUPCMNLocked"));
+            int len = USTR_length(text) + (int)strlen(intro) + (int)strlen(date) + 7;
             if (mpPopupTextBuf != 0) {
                 cMemMan_free(mpPopupTextBuf);
                 mpPopupTextBuf = 0;
             }
-            void* buf = operator_new(len * 2, "EC_LOCKED", 0, 0);
-            mpPopupTextBuf = buf;
-            sprintf2_1A9CC0(buf, fmt, text, intro, date);
-            sub->mtMessage.pustr = (const unsigned short*)mpPopupTextBuf;
-            sub->mtMessage.eType = 1;
+            unsigned short* message = (unsigned short*)operator_new(len * 2, "EC_LOCKED", 0, 0);
+            mpPopupTextBuf = message;
+            sprintf2(message, format, text, intro, date);
+            info->mtMessage.pustr = (const unsigned short*)mpPopupTextBuf;
+            info->mtMessage.eType = ePopupStringType_Unicode;
         }
         break;
-    case kLobbyErr_rsrv: // 'rsrv'
-        SetMsg_1A9CC0(((char*)sub), "kT_POPUPCMNReserved");
+    case kLobbyErr_rsrv:
+        setMessage(info, "kT_POPUPCMNReserved");
         break;
-    case kLobbyErr_tosa: // 'tosa'
-        SetText_1A9CC0(((char*)newPopup), "kT_POPUPCMNTOSA");
+    case kLobbyErr_tosa:
+        setMessage(newPopup, "kT_POPUPCMNTOSA");
         break;
-    case kLobbyErr_same: // 'same'
-        SetText_1A9CC0(((char*)newPopup), "kT_POPUPCMNSameHost");
+    case kLobbyErr_same:
+        setMessage(newPopup, "kT_POPUPCMNSameHost");
         break;
-    case kLobbyErr_igno: // 'igno'
-        SetMsg_1A9CC0(((char*)sub), "kT_POPUPCMNIgnore");
+    case kLobbyErr_igno:
+        setMessage(info, "kT_POPUPCMNIgnore");
         break;
-    case kLobbyErr_chal: // 'chal'
-        SetMsg_1A9CC0(((char*)sub), "kT_POPUPCMNAlreadyChallenge");
+    case kLobbyErr_chal:
+        setMessage(info, "kT_POPUPCMNAlreadyChallenge");
         break;
-    case kLobbyErr_gpar: // 'gpar'
-        SetText_1A9CC0(((char*)newPopup), "kT_POPUPCMNNoGameParams");
+    case kLobbyErr_gpar:
+        setMessage(newPopup, "kT_POPUPCMNNoGameParams");
         break;
-    case kLobbyErr_full: // 'full'
-        SetText_1A9CC0(((char*)newPopup), "kT_POPUPCMNNoSpace");
+    case kLobbyErr_full:
+        setMessage(newPopup, "kT_POPUPCMNNoSpace");
         break;
-    case kLobbyErr_disa: // 'disa'
-        SetMsg_1A9CC0(((char*)sub), "kT_POPUPCMNDisabled");
+    case kLobbyErr_disa:
+        setMessage(info, "kT_POPUPCMNDisabled");
         break;
-    case kLobbyErr_wolf: // 'wolf'
-        SetMsg_1A9CC0(((char*)sub), "kT_POPUPCMNWolf");
+    case kLobbyErr_wolf:
+        setMessage(info, "kT_POPUPCMNWolf");
         break;
-    case kLobbyErr_kikh: // 'kikh'
-        SetMsg_1A9CC0(((char*)sub), "kT_POPUPCMNKickHost");
+    case kLobbyErr_kikh:
+        setMessage(info, "kT_POPUPCMNKickHost");
         break;
-    case kLobbyErr_rank: // 'rank'
-        SetMsg_1A9CC0(((char*)sub), "kT_POPUPCMNNotRanked");
+    case kLobbyErr_rank:
+        setMessage(info, "kT_POPUPCMNNotRanked");
         break;
-    case kLobbyErr_bogu: // 'bogu'
-        SetMsg_1A9CC0(((char*)sub), "kT_POPUPCMNBogus");
+    case kLobbyErr_bogu:
+        setMessage(info, "kT_POPUPCMNBogus");
         break;
-    case kLobbyErr_quit: // 'quit'
-        SetMsg_1A9CC0(((char*)sub), "kT_POPUPCMNGameQuit");
+    case kLobbyErr_quit:
+        setMessage(info, "kT_POPUPCMNGameQuit");
         break;
-    case kLobbyErr_soon: // 'soon'
-        SetMsg_1A9CC0(((char*)sub), "kT_POPUPCMNGameFinishedEarly");
+    case kLobbyErr_soon:
+        setMessage(info, "kT_POPUPCMNGameFinishedEarly");
         break;
-    case kLobbyErr_time: // 'time'
-        SetText_1A9CC0(((char*)newPopup), "kT_POPUPCMNTimeout");
+    case kLobbyErr_time:
+        setMessage(newPopup, "kT_POPUPCMNTimeout");
         break;
-    case kLobbyErr_over: // 'over'
-        SetText_1A9CC0(((char*)newPopup), "kT_POPUPCMNOverflow");
+    case kLobbyErr_over:
+        setMessage(newPopup, "kT_POPUPCMNOverflow");
         break;
-    case kLobbyErr_badc: // 'badc'
-        SetMsg_1A9CC0(((char*)sub), "kT_POPUPCMNBadCommandLine");
+    case kLobbyErr_badc:
+        setMessage(info, "kT_POPUPCMNBadCommandLine");
         break;
-    case kLobbyErr_onln: // 'onln'
-        SetMsg_1A9CC0(((char*)sub), "kT_POPUPCMNUserOnline");
+    case kLobbyErr_onln:
+        setMessage(info, "kT_POPUPCMNUserOnline");
         break;
-    case kLobbyErr_aunr: // 'aunr'
-        SetText_1A9CC0(((char*)newPopup), "kT_POPUPCMNUserUnranked");
+    case kLobbyErr_aunr:
+        setMessage(newPopup, "kT_POPUPCMNUserUnranked");
         break;
-    case kLobbyErr_nkik: // 'nkik'
-        SetText_1A9CC0(((char*)newPopup), "kT_POPUPCMNUserNotKicked");
+    case kLobbyErr_nkik:
+        setMessage(newPopup, "kT_POPUPCMNUserNotKicked");
         break;
-    case kLobbyErr_blak: // 'blak'
-        SetText_1A9CC0(((char*)newPopup), "kT_POPUPCMNBlackListed");
+    case kLobbyErr_blak:
+        setMessage(newPopup, "kT_POPUPCMNBlackListed");
         break;
-    case kLobbyErr_mail: // 'mail'
-        SetMsg_1A9CC0(((char*)sub), "kT_POPUPCMNInvalidEmail");
+    case kLobbyErr_mail:
+        setMessage(info, "kT_POPUPCMNInvalidEmail");
         break;
-    case kLobbyErr_pmal: // 'pmal'
-        SetText_1A9CC0(((char*)newPopup), "kT_POPUP211InvalidParentalEmail");
+    case kLobbyErr_pmal:
+        setMessage(newPopup, "kT_POPUP211InvalidParentalEmail");
         break;
-    case kLobbyErr_born: // 'born'
-        SetText_1A9CC0(((char*)newPopup), "kT_POPUPCMNInvalidBirthdate");
+    case kLobbyErr_born:
+        setMessage(newPopup, "kT_POPUPCMNInvalidBirthdate");
         break;
-    case kLobbyErr_gend: // 'gend'
-        SetMsg_1A9CC0(((char*)sub), "kT_POPUPCMNInvalidGender");
+    case kLobbyErr_gend:
+        setMessage(info, "kT_POPUPCMNInvalidGender");
         break;
-    case kLobbyErr_spam: // 'spam'
-        SetText_1A9CC0(((char*)newPopup), "kT_POPUPCMNInvalidSpam");
+    case kLobbyErr_spam:
+        setMessage(newPopup, "kT_POPUPCMNInvalidSpam");
         break;
-    case kLobbyErr_raut: // 'raut'
-        SetText_1A9CC0(((char*)newPopup), "kT_POPUPCMNRoomAuth");
+    case kLobbyErr_raut:
+        setMessage(newPopup, "kT_POPUPCMNRoomAuth");
         break;
-    case kLobbyErr_neml: // 'neml'
-        SetMsg_1A9CC0(((char*)sub), "kT_POPUPCMNNoEmail");
+    case kLobbyErr_neml:
+        setMessage(info, "kT_POPUPCMNNoEmail");
         break;
-    case kLobbyErr_many: // 'many'
-        SetMsg_1A9CC0(((char*)sub), "kT_POPUPCMNTooMany");
+    case kLobbyErr_many:
+        setMessage(info, "kT_POPUPCMNTooMany");
         break;
-    case kLobbyErr_econ: // 'econ'
-        SetText_1A9CC0(((char*)newPopup), "kT_POPUPCMNClientNotConnected");
+    case kLobbyErr_econ:
+        setMessage(newPopup, "kT_POPUPCMNClientNotConnected");
         break;
-    case kLobbyErr_igam: // 'igam'
-        SetText_1A9CC0(((char*)newPopup), "kT_POPUPCMNInvalidGame");
+    case kLobbyErr_igam:
+        setMessage(newPopup, "kT_POPUPCMNInvalidGame");
         break;
-    case kLobbyErr_iadr: // 'iadr'
-        SetMsg_1A9CC0(((char*)sub), "kT_POPUPCMNInvalidIPAddress");
+    case kLobbyErr_iadr:
+        setMessage(info, "kT_POPUPCMNInvalidIPAddress");
         break;
-    case kLobbyErr_npla: // 'npla'
-        SetMsg_1A9CC0(((char*)sub), "kT_POPUPCMNNotPlayer");
+    case kLobbyErr_npla:
+        setMessage(info, "kT_POPUPCMNNotPlayer");
         break;
-    case kLobbyErr_chet: // 'chet'
-        SetText_1A9CC0(((char*)newPopup), "kT_POPUPCMNCheating");
+    case kLobbyErr_chet:
+        setMessage(newPopup, "kT_POPUPCMNCheating");
         break;
-    case kLobbyErr_tooy: // 'tooy'
-        SetMsg_1A9CC0(((char*)sub), "kT_POPUPCMNTooYoung");
+    case kLobbyErr_tooy:
+        setMessage(info, "kT_POPUPCMNTooYoung");
         break;
-    case kLobbyErr_nsrv: // 'nsrv'
-        SetMsg_1A9CC0(((char*)sub), "kT_POPUPCMNNoServer");
+    case kLobbyErr_nsrv:
+        setMessage(info, "kT_POPUPCMNNoServer");
         break;
-    case kLobbyErr_ipas: // 'ipas'
-        SetMsg_1A9CC0(((char*)sub), "kT_POPUP210AccountNameLength");
+    case kLobbyErr_ipas:
+        setMessage(info, "kT_POPUP210AccountNameLength");
         break;
-    case kLobbyErr_inam: // 'inam'
-        SetText_1A9CC0(((char*)newPopup), "kT_POPUP210AccountNameLength");
+    case kLobbyErr_inam:
+        setMessage(newPopup, "kT_POPUP210AccountNameLength");
         break;
-    case kLobbyErr_elen: // 'elen'
-        SetMsg_1A9CC0(((char*)sub), "kT_POPUP210EmailLength");
+    case kLobbyErr_elen:
+        setMessage(info, "kT_POPUP210EmailLength");
         break;
-    case kLobbyErr_itrn: // 'itrn'
-        SetMsg_1A9CC0(((char*)sub), "kT_POPUPCMNInvalidTournamentLength");
+    case kLobbyErr_itrn:
+        setMessage(info, "kT_POPUPCMNInvalidTournamentLength");
         break;
-    case kLobbyErr_join: // 'join'
-        SetMsg_1A9CC0(((char*)sub), "kT_POPUPCMNNotJoined");
+    case kLobbyErr_join:
+        setMessage(info, "kT_POPUPCMNNotJoined");
         break;
-    case kLobbyErr_ajoi: // 'ajoi'
-        SetMsg_1A9CC0(((char*)sub), "kT_POPUPCMNAlreadyJoined");
+    case kLobbyErr_ajoi:
+        setMessage(info, "kT_POPUPCMNAlreadyJoined");
         break;
-    case kLobbyErr_nspc: // 'nspc'
-        SetText_1A9CC0(((char*)newPopup), "kT_POPUPCMNNoSpace");
+    case kLobbyErr_nspc:
+        setMessage(newPopup, "kT_POPUPCMNNoSpace");
         break;
-    case kLobbyErr_nfnd: // 'nfnd'
-        SetMsg_1A9CC0(((char*)sub), "kT_POPUPCMNNotFound");
+    case kLobbyErr_nfnd:
+        setMessage(info, "kT_POPUPCMNNotFound");
         break;
-    case kLobbyErr_xist: // 'xist'
-        SetMsg_1A9CC0(((char*)sub), "kT_POPUPCMNAlreadyExists");
+    case kLobbyErr_xist:
+        setMessage(info, "kT_POPUPCMNAlreadyExists");
         break;
-    case kLobbyErr_team: // 'team'
-        SetMsg_1A9CC0(((char*)sub), "kT_POPUPCMNInvalidTeam");
+    case kLobbyErr_team:
+        setMessage(info, "kT_POPUPCMNInvalidTeam");
         break;
-    case kLobbyErr_maxt: // 'maxt'
-        SetText_1A9CC0(((char*)newPopup), "kT_POPUPCMNMaxTourn");
+    case kLobbyErr_maxt:
+        setMessage(newPopup, "kT_POPUPCMNMaxTourn");
         break;
-    case kLobbyErr_tsta: // 'tsta'
-        SetMsg_1A9CC0(((char*)sub), "kT_POPUPCMNTournStarted");
+    case kLobbyErr_tsta:
+        setMessage(info, "kT_POPUPCMNTournStarted");
         break;
-    case kLobbyErr_inps: // 'inps'
-        SetMsg_1A9CC0(((char*)sub), "kT_POPUPCMNInvalidNewPass");
+    case kLobbyErr_inps:
+        setMessage(info, "kT_POPUPCMNInvalidNewPass");
         break;
-    case kLobbyErr_cdev: // 'cdev'
-        flag = 1;
-        SetMsg_1A9CC0(((char*)sub), "kT_POPUPCMNCheatDevice");
+    case kLobbyErr_cdev:
+        disconnected = 1;
+        setMessage(info, "kT_POPUPCMNCheatDevice");
         break;
-    case kLobbyErr_down: // 'down'
+    case kLobbyErr_down:
         {
-            cBXString str(static_cast<online_ServerDownEvent*>(data)->mText);
+            cBXString str(((online_ServerDownEvent*)event)->mText);
             int pos;
             while ((pos = str.find('\n', 0)) != -1) {
                 int next = pos + 1;
@@ -1660,46 +1116,38 @@ void cFEStateNet::buildErrorPopup(void** popup, void* owner, online_ErrorEvent* 
                     str.setAt(pos, ' ');
                 }
             }
-            sub->mtMessage.pustr = (const unsigned short*)str.Str;
-            sub->mtMessage.eType = 2;
-            sub->mtTitle.ui = GetHashValue32("kT_POPUP200Maintenance2");
-            sub->mtTitle.eType = 3;
+            info->mtMessage.pustr = (const unsigned short*)str.Str;
+            info->mtMessage.eType = 2;
+            info->setPopupTitle2(GetHashValue32("kT_POPUP200Maintenance2"));
         }
         break;
-    case kLobbyErr_dnsf: // 'dnsf'
-        resetNetwork = 1;
-        SetText_1A9CC0(((char*)newPopup), "kT_POPUPCMNNetInterrupted");
+    case kLobbyErr_dnsf:
+        netInterrupted = 1;
+        setMessage(newPopup, "kT_POPUPCMNNetInterrupted");
         break;
     default:
-        resetNetwork = 1;
-        SetMsg_1A9CC0(((char*)sub), "kT_POPUPCMNUnknownServerError");
+        netInterrupted = 1;
+        setMessage(info, "kT_POPUPCMNUnknownServerError");
         break;
     }
-    if (!resetNetwork) {
-        if (!flag) {
+    if (!netInterrupted) {
+        if (!disconnected) {
             return;
         }
-        sub->miMiscData = 2109;
+        info->miMiscData = kNetPopup_Disconnected;
     } else {
         cCommSystem_mCommSystem->netConnDisconnect();
-        sub->miMiscData = 2110;
+        info->miMiscData = kNetPopup_NetInterrupted;
     }
-    ((BuddyMan*)GetSession_1A9CC0())->disconnect();
+    BuddyMan::getBuddyMan()->disconnect();
     LobbyMan_mLobbyMan->disconnect();
-    ((cConnMan*)lobbyman_getConnMan())->disconnect(0);
+    lobbyman_getConnMan()->disconnect(0);
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/festatenet", blinkPendingHints__11cFEStateNet);
 #ifdef SKIP_ASM
-/**
- * Blinks the challenge and message hint widgets while something is pending (cFEStateNet's vtable entry 28).
- *
- * "IconChallengeHint" is visible while (frame - mChallengeHintFrame) % 60 > 30, "IconMessageHint" and
- * "TextMessageCount" likewise with mMessageHintFrame; a zero frame hides them. The frame counter is cAppMan_TheAppMan +
- * 0x18.
- */
 void cFEStateNet::blinkPendingHints()
 {
     unsigned int now = (unsigned int)cAppMan_TheAppMan->TimerTick;
@@ -1732,37 +1180,10 @@ void cFEStateNet::blinkPendingHints()
 //100%
 INCLUDE_ASM("fe/festatenet", pollPendingMessages__11cFEStateNet);
 #ifdef SKIP_ASM
-struct cUIText;
-
-
-static inline int Count1AAB68(BuddyMan* s) { return s->mChallengers._M_finish - s->mChallengers._M_start; }
-
-static inline void* GetSession_001AAB68()
-{
-    if (BuddyMan_mBuddyMan == 0) {
-        BuddyMan::createInstance();
-    }
-    if (BuddyMan_isLoggedIn(BuddyMan_mBuddyMan) == 0) {
-        BuddyMan_mBuddyMan->reconnect();
-    }
-    if (BuddyMan_mBuddyMan == 0) {
-        LobbyMan_mLobbyMan->disconnect();
-    }
-    return BuddyMan_mBuddyMan;
-}
-
-
-/**
- * Polls BuddyMan for messages and challenges at most once a second (cFEStateNet's vtable entry 27).
- *
- * Only with a screen and when vtable entry 29 is non-zero. When 1..59 frames have passed since mLastPollFrame it
- * returns; otherwise it stores the frame, starts or stops mMessageHintFrame from the message count (BuddyMan::getNumMessages) and
- * mChallengeHintFrame from the challenger list, and shows the count in "TextMessageCount" (" " and hidden when there
- * are none).
- */
+// Once a second: the hints of waiting messages and challenges, which blinkPendingHints() blinks.
 void cFEStateNet::pollPendingMessages()
 {
-    char buf[16];
+    char text[16];
     if (mpScreen == 0) {
         return;
     }
@@ -1775,37 +1196,37 @@ void cFEStateNet::pollPendingMessages()
         return;
     }
     mLastPollFrame = now;
-    int n = ((BuddyMan*)GetSession_001AAB68())->getNumMessages();
+    int numMessages = BuddyMan::getBuddyMan()->getNumMessages();
     if (mMessageHintFrame != 0) {
-        if (n <= 0) {
+        if (numMessages <= 0) {
             mMessageHintFrame = 0;
         }
     } else {
-        if (n > 0) {
+        if (numMessages > 0) {
             mMessageHintFrame = now;
         }
     }
-    int has = Count1AAB68((BuddyMan*)GetSession_001AAB68()) != 0;
+    int hasChallenge = BuddyMan::getBuddyMan()->mChallengers.size() != 0;
     if (mChallengeHintFrame != 0) {
-        if (!has) {
+        if (!hasChallenge) {
             mChallengeHintFrame = 0;
         }
     } else {
-        if (has) {
+        if (hasChallenge) {
             mChallengeHintFrame = now;
         }
     }
-    cUIText* text = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("TextMessageCount"));
-    if (text == 0) {
+    cUIText* countText = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("TextMessageCount"));
+    if (countText == 0) {
         return;
     }
-    if (n > 0) {
-        text->setVisible(1);
-        sprintf(buf, "%d", n);
-        text->setAsciiString(buf);
+    if (numMessages > 0) {
+        countText->setVisible(1);
+        sprintf(text, "%d", numMessages);
+        countText->setAsciiString(text);
     } else {
-        text->setVisible(0);
-        text->setAsciiString(" ");
+        countText->setVisible(0);
+        countText->setAsciiString(" ");
     }
 }
 #endif
@@ -1813,57 +1234,46 @@ void cFEStateNet::pollPendingMessages()
 //100%
 INCLUDE_ASM("fe/festatenet", showQualityMeter);
 #ifdef SKIP_ASM
-struct cUIText;
-
-/**
- * Shows a connection-quality meter: 1 to 5 coloured bars "quality<slot+1><a..e>" chosen from a ping time.
- *
- * Up to 200 ms (and outside the ranges below): 5 green bars; 200-300: 4 green; 300-400: 3 yellow; 400-500: 2 yellow;
- * over 500: 1 red. The ranges are exclusive, so exactly 300, 400 or 500 shows 5 green bars. Likely bug: a missing
- * widget leaves its slot of the local pointer array uninitialised, which is then used.
- *
- * @param screen  the cUIScreen holding the bars
- * @param slot  meter number (0-based)
- * @param ping  ping time in ms
- */
+// One player's five bars in the lobby's list: the lower the ping, the more. 200, 300, 400 and 500 exactly fall
+// between the ranges and get all five.
 extern "C" void showQualityMeter(void* screen, int slot, int ping)
 {
     if (screen == 0) {
         return;
     }
-    tARGB col(1.0f, 0.22f, 0.54f, 0.1f);
-    int bars = 5;
+    tARGB colour(1.0f, 0.22f, 0.54f, 0.1f);
+    int numBars = 5;
     char name[32];
-    cUIText* objs[5];
+    cUIText* bars[5];
     unsigned char i;
     for (i = 0; i < 5; i++) {
         sprintf(name, "quality%d%c", slot + 1, i + 'a');
-        cUIText* barObj = (cUIText*)((cUIScreen*)screen)->getObjectByHashName(GetHashValue32(name));
-        if (barObj != 0) {
-            objs[i] = barObj;
+        cUIText* bar = (cUIText*)((cUIScreen*)screen)->getObjectByHashName(GetHashValue32(name));
+        if (bar != 0) {
+            bars[i] = bar;
         }
     }
     if (ping > 200 && ping < 300) {
-        col = tARGB(1.0f, 0.22f, 0.54f, 0.1f);
-        bars = 4;
+        colour = tARGB(1.0f, 0.22f, 0.54f, 0.1f);
+        numBars = 4;
     } else if (ping > 300 && ping < 400) {
-        col = tARGB(1.0f, 0.95f, 0.82f, 0.2f);
-        bars = 3;
+        colour = tARGB(1.0f, 0.95f, 0.82f, 0.2f);
+        numBars = 3;
     } else if (ping > 400 && ping < 500) {
-        col = tARGB(1.0f, 0.95f, 0.82f, 0.2f);
-        bars = 2;
+        colour = tARGB(1.0f, 0.95f, 0.82f, 0.2f);
+        numBars = 2;
     } else if (ping > 500) {
-        col = tARGB(1.0f, 0.8f, 0.16f, 0.02f);
-        bars = 1;
+        colour = tARGB(1.0f, 0.8f, 0.16f, 0.02f);
+        numBars = 1;
     }
     int j;
     for (j = 0; j < 5; j++) {
-        cUIText* barObj = objs[j];
-        if (j < bars) {
-            barObj->setVisible(1);
-            barObj->setColour(col);
+        cUIText* bar = bars[j];
+        if (j < numBars) {
+            bar->setVisible(1);
+            bar->setColour(colour);
         } else {
-            barObj->setVisible(0);
+            bar->setVisible(0);
         }
     }
 }
@@ -1872,16 +1282,6 @@ extern "C" void showQualityMeter(void* screen, int slot, int ping)
 //100%
 INCLUDE_ASM("fe/festatenet", getNetErrorText__11cFEStateNetPQ26online13NetErrorEvent);
 #ifdef SKIP_ASM
-/**
- * Returns the localised text for a network-connection error code (a '-xxx' code at @p msg +0x8).
- *
- * '-dif' DifferentPS2, '-dev' Locate, '-cfg' NetConfig, '-ini' HardwareInit, '-ton' Dialtone, '-bsy' Busy, '-con'
- * Connect, '-ath' PPP, and '-???', '-dns', 'time' ISPFail (kT_POPUP200*), looked up through SSXApp->FELocale's vtable
- * entry 4.
- *
- * @param msg  the error event
- * @return the unicode text, or 0 for an unknown code
- */
 unsigned short* cFEStateNet::getNetErrorText(online_NetErrorEvent* msg)
 {
     int textId;
@@ -1929,20 +1329,14 @@ unsigned short* cFEStateNet::getNetErrorText(online_NetErrorEvent* msg)
 //100%
 INCLUDE_ASM("fe/festatenet", showWaitPlayerPopup__11cFEStateNet);
 #ifdef SKIP_ASM
-/**
- * Shows the button-less "kT_OVRCMNWaitPlayer" popup (id 2102, layer 6, no back).
- *
- * Its events go to cFEStateNet::onWaitPlayerPopupEvent, which ignores OK and back.
- */
 void cFEStateNet::showWaitPlayerPopup()
 {
-    cScreenPopup* popup = (cScreenPopup*)createPopup();
-    popup->info.meType = 0;
+    cScreenPopup* popup = createPopup();
+    popup->info.meType = ePopupType_NoButton;
     popup->info.mbDeferEventsFlag = 0;
-    popup->info.miMiscData = 2102;
+    popup->info.miMiscData = kNetPopup_WaitPlayer;
     popup->info.miLayerOffset = 6;
-    popup->info.mtMessage.ui = GetHashValue32("kT_OVRCMNWaitPlayer");
-    popup->info.mtMessage.eType = 3;
+    popup->info.mtMessage.setID(GetHashValue32("kT_OVRCMNWaitPlayer"));
     popup->info.mbReceivePrev = 0;
     showPopup(popup);
 }
@@ -1951,48 +1345,36 @@ void cFEStateNet::showWaitPlayerPopup()
 //100%
 INCLUDE_ASM("fe/festatenet", showChallengeErrorPopup__11cFEStateNeti);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-/**
- * Shows a one-OK popup (id 2101) for a challenge or connection error event.
- *
- * 242 BadVersion; 241, 268, 275 ConnectionLost; 274 NotEstablish; 240 Ignore; 237 kT_POPUP241DeclineChallenge; 238
- * ExitedChallenge. Other codes leave the message empty.
- *
- * @param err  the event type
- */
-void cFEStateNet::showChallengeErrorPopup(int err)
+// Found by peak3project (github.com/peak3project/ssx3).
+void cFEStateNet::showChallengeErrorPopup(int event)
 {
-    cScreenPopup* popup = (cScreenPopup*)createPopup();
-    cPopupInfo* sub = &popup->info;
-    popup->info.meType = 1;
-    sub->setPopupOptionNames2(0, GetHashValue32("kT_BTNOK"));
-    popup->info.miMiscData = 2101;
+    cScreenPopup* popup = createPopup();
+    cPopupInfo* info = &popup->info;
+    popup->info.meType = ePopupType_1Option;
+    info->setPopupOptionNames2(0, GetHashValue32("kT_BTNOK"));
+    popup->info.miMiscData = kNetPopup_ChallengeError;
     popup->info.miLayerOffset = 6;
     popup->info.mbDeferEventsFlag = 0;
-    switch (err) {
-    case 242:
-        sub->mtMessage.ui = GetHashValue32("kT_POPUPCMNBadVersion");
-        sub->mtMessage.eType = 3;
+    switch (event) {
+    case kNetEvent_ChallengeBadVersion:
+        info->setPopupMessage2(GetHashValue32("kT_POPUPCMNBadVersion"));
         break;
-    case 241: case 268: case 275:
-        sub->mtMessage.ui = GetHashValue32("kT_POPUPCMNConnectionLost");
-        sub->mtMessage.eType = 3;
+    case 241:
+    case kNetEvent_ChallengeCancelled:
+    case kNetEvent_ConnectionLost:
+        info->setPopupMessage2(GetHashValue32("kT_POPUPCMNConnectionLost"));
         break;
-    case 274:
-        sub->mtMessage.ui = GetHashValue32("kT_POPUPCMNNotEstablish");
-        sub->mtMessage.eType = 3;
+    case kNetEvent_ChallengeTimeout:
+        info->setPopupMessage2(GetHashValue32("kT_POPUPCMNNotEstablish"));
         break;
-    case 0xF0:
-        sub->mtMessage.ui = GetHashValue32("kT_POPUPCMNIgnore");
-        sub->mtMessage.eType = 3;
+    case kNetEvent_ChallengeIgnored:
+        info->setPopupMessage2(GetHashValue32("kT_POPUPCMNIgnore"));
         break;
-    case 237:
-        sub->mtMessage.ui = GetHashValue32("kT_POPUP241DeclineChallenge");
-        sub->mtMessage.eType = 3;
+    case kNetEvent_ChallengeDeclined:
+        info->setPopupMessage2(GetHashValue32("kT_POPUP241DeclineChallenge"));
         break;
-    case 238:
-        sub->mtMessage.ui = GetHashValue32("kT_POPUPCMNExitedChallenge");
-        sub->mtMessage.eType = 3;
+    case kNetEvent_ChallengeAborted:
+        info->setPopupMessage2(GetHashValue32("kT_POPUPCMNExitedChallenge"));
         break;
     }
     showPopup(popup);
@@ -2002,36 +1384,29 @@ void cFEStateNet::showChallengeErrorPopup(int err)
 //100%
 INCLUDE_ASM("fe/festatenet", showChallengeLostPopup__11cFEStateNeti);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-/**
- * Shows a one-OK popup (id 2103) for a lost challenge connection; closing it leaves for the room or main menu.
- *
- * 241, 250, 268, 275 ConnectionLost; 274 NotEstablish; 238, 248 ExitedChallenge; other codes leave the message empty.
- * Its events go to cFEStateNet::onChallengeLostPopupEvent.
- *
- * @param err  the event type
- */
-void cFEStateNet::showChallengeLostPopup(int err)
+// Found by peak3project (github.com/peak3project/ssx3).
+void cFEStateNet::showChallengeLostPopup(int event)
 {
-    cScreenPopup* popup = (cScreenPopup*)createPopup();
-    cPopupInfo* sub = &popup->info;
-    popup->info.meType = 1;
-    sub->setPopupOptionNames2(0, GetHashValue32("kT_BTNOK"));
-    popup->info.miMiscData = 2103;
+    cScreenPopup* popup = createPopup();
+    cPopupInfo* info = &popup->info;
+    popup->info.meType = ePopupType_1Option;
+    info->setPopupOptionNames2(0, GetHashValue32("kT_BTNOK"));
+    popup->info.miMiscData = kNetPopup_ChallengeLost;
     popup->info.miLayerOffset = 6;
     popup->info.mbDeferEventsFlag = 0;
-    switch (err) {
-    case 241: case 250: case 268: case 275:
-        sub->mtMessage.ui = GetHashValue32("kT_POPUPCMNConnectionLost");
-        sub->mtMessage.eType = 3;
+    switch (event) {
+    case 241:
+    case 250:
+    case kNetEvent_ChallengeCancelled:
+    case kNetEvent_ConnectionLost:
+        info->setPopupMessage2(GetHashValue32("kT_POPUPCMNConnectionLost"));
         break;
-    case 274:
-        sub->mtMessage.ui = GetHashValue32("kT_POPUPCMNNotEstablish");
-        sub->mtMessage.eType = 3;
+    case kNetEvent_ChallengeTimeout:
+        info->setPopupMessage2(GetHashValue32("kT_POPUPCMNNotEstablish"));
         break;
-    case 238: case 0xF8:
-        sub->mtMessage.ui = GetHashValue32("kT_POPUPCMNExitedChallenge");
-        sub->mtMessage.eType = 3;
+    case kNetEvent_ChallengeAborted:
+    case kNetEvent_OpponentCancelledSetup:
+        info->setPopupMessage2(GetHashValue32("kT_POPUPCMNExitedChallenge"));
         break;
     }
     showPopup(popup);
@@ -2041,19 +1416,9 @@ void cFEStateNet::showChallengeLostPopup(int err)
 //100%
 INCLUDE_ASM("fe/festatenet", openUserPopup__11cFEStateNetPCci);
 #ifdef SKIP_ASM
-extern "C" void fillUserPopup__11cFEStateNetP12cScreenPopupPCcii(cFEStateNet* self, cScreenPopup* popup, const char* a1, int a2, int a3);
-
-/**
- * Opens the user-actions popup for a player (challenge, message, messenger, block) and marks it open (mUserPopupOpen).
- *
- * Fills mpPopup with cFEStateNet::fillUserPopup(self, popup, name, @p fiveOptions, 0).
- *
- * @param playerName  the player's name
- * @param fiveOptions  non-zero for the 5-option version
- */
 void cFEStateNet::openUserPopup(const char* playerName, int fiveOptions)
 {
-    cScreenPopup* popup = (cScreenPopup*)createPopup();
+    cScreenPopup* popup = createPopup();
     mUserPopupOpen = 1;
     fillUserPopup(popup, playerName, fiveOptions, 0);
 }
@@ -2062,31 +1427,22 @@ void cFEStateNet::openUserPopup(const char* playerName, int fiveOptions)
 //100%
 INCLUDE_ASM("fe/festatenet", refreshUserPopup__11cFEStateNetPCci);
 #ifdef SKIP_ASM
-/**
- * Rebuilds the open user-actions popup (id 2059/2060) so it reflects the player's new status.
- *
- * Only while the state shows a popup, mpPopup and mUserPopupOpen are set and the popup's mode is below 6; keeps the
- * selected option (cScreenPopup::getCurrentlySelected).
- *
- * @param playerName  the player's name
- * @param fiveOptions  non-zero for the 5-option version
- */
 void cFEStateNet::refreshUserPopup(const char* playerName, int fiveOptions)
 {
     if ((mAttrState & 6) != 0) {
         cScreenPopup* popup = mpPopup;
         if (popup != 0 && mUserPopupOpen != 0) {
             int id = popup->miMiscData;
-            if (id != 2059) {
-                if (id != 2060) {
+            if (id != kNetPopup_UserChallenge) {
+                if (id != kNetPopup_User) {
                     return;
                 }
             }
 #if RETAIL_VTABLES
             // the inline getMode reads the mode byte (lbu 0x1D); the bit-field read is one instruction longer
-            if ((*(unsigned char*)((char*)popup + 0x1D) & 0x3F) < 6) {
+            if ((*(unsigned char*)((char*)popup + 0x1D) & 0x3F) < cUIState::kLOSETRANSITION) {
 #else
-            if (popup->mAttrBits.mMode < 6) {
+            if (popup->mAttrBits.mMode < cUIState::kLOSETRANSITION) {
 #endif /* RETAIL_VTABLES */
                 fillUserPopup(mpPopup, playerName, fiveOptions, popup->getCurrentlySelected());
             }
@@ -2098,163 +1454,109 @@ void cFEStateNet::refreshUserPopup(const char* playerName, int fiveOptions)
 //100%
 INCLUDE_ASM("fe/festatenet", fillUserPopup__11cFEStateNetP12cScreenPopupPCcii);
 #ifdef SKIP_ASM
-extern "C" int isOnlineByName__8BuddyManPCc(void* self, const char* name);
-
-static inline void* GetSession_001AB478()
+static inline unsigned short* getText(char* name)
 {
-    if (BuddyMan_mBuddyMan == 0) {
-        BuddyMan::createInstance();
-    }
-    if (BuddyMan_isLoggedIn(BuddyMan_mBuddyMan) == 0) {
-        BuddyMan_mBuddyMan->reconnect();
-    }
-    if (BuddyMan_mBuddyMan == 0) {
-        LobbyMan_mLobbyMan->disconnect();
-    }
-    return BuddyMan_mBuddyMan;
+    cFELocale* locale = SSXApp->FELocale;
+    return locale->getStringByHash(GetHashValue32(name));
 }
 
-static inline unsigned short* Text_001AB478(char* name)
+// What can be done with one player: challenge, message, messenger list, block and (with fiveOptions) report.
+void cFEStateNet::fillUserPopup(cScreenPopup* popup, const char* playerName, int fiveOptions, int selectedOption)
 {
-    cFELocale* obj = SSXApp->FELocale;
-    return obj->getStringByHash(GetHashValue32(name));
-}
-
-/**
- * Fills a user-actions popup for a player: challenge, read/send message, messenger add/remove, block/unblock.
- *
- * Stores the name in LobbyMan_mLobbyMan->mOpponent and as the ASCII title (layer 3). With @p fiveOptions: 5 options, id
- * 2059, the last being "kT_235ReportAbuse". Else a player online (isOnlineByName__8BuddyManPCc) who is in SSX 3 (BuddyMan::isInSameGameByName) or has
- * challenged gets 4 options, id 2059; anyone else 3 options, id 2060 (no challenge). The challenge option reads
- * ChallengeReceived when a challenge is pending (BuddyMan::hasChallengeFrom); the message option Read or Send (BuddyMan::hasMessageFrom); the
- * messenger and block options carry confirmation texts built in mustrStatusLine1 / mustrStatusLine2 (BuddyMan::isBuddyByName and
- * BuddyMan::isBlockedByName pick Remove/Unblock). Sets miDefaultOption to @p selectedOption and mbCenterOptions, then shows the
- * popup (cFEStateNet::showPopup).
- *
- * @param popup  the popup to fill
- * @param namePtr  the player's name
- * @param fiveOptions  non-zero for the 5-option version
- * @param selectedOption  option to select
- */
-// Fills the popup message for one file: a status header, then one line per check.
-void cFEStateNet::fillUserPopup(cScreenPopup* popup, const char* namePtr, int fiveOptions, int selectedOption)
-{
-    if (((void*)popup) == 0) {
+    if (popup == 0) {
         return;
     }
-    const char* name = namePtr;
-    cScreenPopup* popupData = (cScreenPopup*)popup;
-    int stateA = ((BuddyMan*)GetSession_001AB478())->isInSameGameByName(name);
-    int stateB = ((BuddyMan*)GetSession_001AB478())->isOnlineByName__8BuddyManPCc(name);
-    int n = 0;
-    cPopupInfo* sub = (cPopupInfo*)(&popupData->info);
+    const char* name = playerName;
+    int inSameGame = BuddyMan::getBuddyMan()->isInSameGameByName(name);
+    int online = BuddyMan::getBuddyMan()->isOnlineByName(name);
+    int option = 0;
+    cPopupInfo* info = &popup->info;
     LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
     {
-        cBXString nameStr(name);
-        cBXString_operatorE(&lobbyMan->mOpponent, &nameStr);
+        cBXString opponent(name);
+        lobbyMan->mOpponent = opponent;
     }
-    popupData->info.mtTitle.eType = 2;
-    popupData->info.miLayerOffset = 3;
-    popupData->info.mtTitle.psz = name;
+    popup->info.mtTitle.eType = ePopupStringType_Ascii;
+    popup->info.miLayerOffset = 3;
+    popup->info.mtTitle.psz = name;
     if (fiveOptions) {
-        popupData->info.meType = 5;
-        popupData->info.miMiscData = 2059;
-        sub->clearPopupConfirmation(n);
-        if (((BuddyMan*)GetSession_001AB478())->hasChallengeFrom((char*)name)) {
-            sub->setPopupOptionNames2(n, GetHashValue32("kT_TITLEChallengeReceived"));
+        popup->info.meType = ePopupType_5Option;
+        popup->info.miMiscData = kNetPopup_UserChallenge;
+        info->clearPopupConfirmation(option);
+        if (BuddyMan::getBuddyMan()->hasChallengeFrom(name)) {
+            info->setPopupOptionNames2(option, GetHashValue32("kT_TITLEChallengeReceived"));
         } else {
-            sub->setPopupOptionNames2(n, GetHashValue32("kT_TITLEChallenge"));
+            info->setPopupOptionNames2(option, GetHashValue32("kT_TITLEChallenge"));
         }
-        n++;
-    } else if (stateB != 0 && (stateA != 0 || ((BuddyMan*)GetSession_001AB478())->hasChallengeFrom((char*)name))) {
-        sub->meType = ePopupType_4Option;
-        sub->clearPopupConfirmation(n);
-        if (((BuddyMan*)GetSession_001AB478())->hasChallengeFrom((char*)name)) {
-            sub->setPopupOptionNames2(n, GetHashValue32("kT_TITLEChallengeReceived"));
+        option++;
+    } else if (online != 0 && (inSameGame != 0 || BuddyMan::getBuddyMan()->hasChallengeFrom(name))) {
+        info->meType = ePopupType_4Option;
+        info->clearPopupConfirmation(option);
+        if (BuddyMan::getBuddyMan()->hasChallengeFrom(name)) {
+            info->setPopupOptionNames2(option, GetHashValue32("kT_TITLEChallengeReceived"));
         } else {
-            sub->setPopupOptionNames2(n, GetHashValue32("kT_TITLEChallenge"));
+            info->setPopupOptionNames2(option, GetHashValue32("kT_TITLEChallenge"));
         }
-        n++;
-        sub->miMiscData = 2059;
+        option++;
+        info->miMiscData = kNetPopup_UserChallenge;
     } else {
-        sub->meType = ePopupType_3Option;
-        sub->miMiscData = 2060;
+        info->meType = ePopupType_3Option;
+        info->miMiscData = kNetPopup_User;
     }
-    if (((BuddyMan*)GetSession_001AB478())->hasMessageFrom(namePtr)) {
-        sub->clearPopupConfirmation(n);
-        sub->setPopupOptionNames2(n++, GetHashValue32("kT_POPUP235ReadMessage"));
+    if (BuddyMan::getBuddyMan()->hasMessageFrom(playerName)) {
+        info->clearPopupConfirmation(option);
+        info->setPopupOptionNames2(option++, GetHashValue32("kT_POPUP235ReadMessage"));
     } else {
-        sub->clearPopupConfirmation(n);
-        sub->setPopupOptionNames2(n++, GetHashValue32("kT_POPUP235SendMessage"));
+        info->clearPopupConfirmation(option);
+        info->setPopupOptionNames2(option++, GetHashValue32("kT_POPUP235SendMessage"));
     }
-    if (((BuddyMan*)GetSession_001AB478())->isBuddyByName(name)) {
-        unsigned short* buf = mustrStatusLine1;
-        sprintf1(buf, Text_001AB478("kT_POPUP279ConfirmRemoveMessenger"), (char*)name);
-        sub->setPopupConfirmation1(n, buf, 0);
-        sub->setPopupOptionNames2(n, GetHashValue32("kT_POPUP235RemoveMessenger"));
-        n++;
+    if (BuddyMan::getBuddyMan()->isBuddyByName(name)) {
+        unsigned short* confirm = mustrStatusLine1;
+        sprintf1(confirm, getText("kT_POPUP279ConfirmRemoveMessenger"), name);
+        info->setPopupConfirmation1(option, confirm, 0);
+        info->setPopupOptionNames2(option, GetHashValue32("kT_POPUP235RemoveMessenger"));
+        option++;
     } else {
-        unsigned short* buf = mustrStatusLine1;
-        sprintf1(buf, Text_001AB478("kT_POPUP279ConfirmAddMessenger"), (char*)name);
-        sub->setPopupConfirmation1(n, buf, 0);
-        sub->setPopupOptionNames2(n, GetHashValue32("kT_POPUP235AddMessenger"));
-        n++;
+        unsigned short* confirm = mustrStatusLine1;
+        sprintf1(confirm, getText("kT_POPUP279ConfirmAddMessenger"), name);
+        info->setPopupConfirmation1(option, confirm, 0);
+        info->setPopupOptionNames2(option, GetHashValue32("kT_POPUP235AddMessenger"));
+        option++;
     }
-    if (((BuddyMan*)GetSession_001AB478())->isBlockedByName(name)) {
-        unsigned short* buf = mustrStatusLine2;
-        sprintf1(buf, Text_001AB478("kT_POPUP235RemoveBlockConfirm"), (char*)name);
-        sub->setPopupConfirmation1(n, buf, 0);
-        sub->setPopupOptionNames2(n, GetHashValue32("kT_POPUP235UnblockUser"));
-        n++;
+    if (BuddyMan::getBuddyMan()->isBlockedByName(name)) {
+        unsigned short* confirm = mustrStatusLine2;
+        sprintf1(confirm, getText("kT_POPUP235RemoveBlockConfirm"), name);
+        info->setPopupConfirmation1(option, confirm, 0);
+        info->setPopupOptionNames2(option, GetHashValue32("kT_POPUP235UnblockUser"));
+        option++;
     } else {
-        unsigned short* buf = mustrStatusLine2;
-        sprintf1(buf, Text_001AB478("kT_POPUP235BlockAllConfirm"), (char*)name);
-        sub->setPopupConfirmation1(n, buf, 0);
-        sub->setPopupOptionNames2(n, GetHashValue32("kT_POPUP235BlockUser"));
-        n++;
+        unsigned short* confirm = mustrStatusLine2;
+        sprintf1(confirm, getText("kT_POPUP235BlockAllConfirm"), name);
+        info->setPopupConfirmation1(option, confirm, 0);
+        info->setPopupOptionNames2(option, GetHashValue32("kT_POPUP235BlockUser"));
+        option++;
     }
     if (fiveOptions) {
-        sub->clearPopupConfirmation(n);
-        sub->setPopupOptionNames2(n, GetHashValue32("kT_235ReportAbuse"));
+        info->clearPopupConfirmation(option);
+        info->setPopupOptionNames2(option, GetHashValue32("kT_235ReportAbuse"));
     }
-    sub->miDefaultOption = selectedOption;
-    sub->mbCenterOptions = 1;
-    showPopup((cScreenPopup*)popupData);
+    info->miDefaultOption = selectedOption;
+    info->mbCenterOptions = 1;
+    showPopup(popup);
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("fe/festatenet", openPlayerMessages__11cFEStateNetPCcPvi);
 #ifdef SKIP_ASM
-/**
- * Reads or writes private messages with a player: opens the conversation popup or the reply keyboard.
- *
- * Clears mUserPopupOpen. When BuddyMan has messages from @p playerName (BuddyMan::hasMessageFrom) it pushes a new
- * cFEStateReadMessagePopup (1788 bytes) for that sender; otherwise it opens the keyboard (cFEStateNet::openKeyboardWithAsciiLabel, labelled with
- * the name, id 2, up to 63 characters), enables key 75, sets keys 0..13 (cKeyboardPopup::setIncludeQuickKeyRow) and
- * mbReferEventsToParent; cFEStateNetMessenger::handleKeyboardText sends the typed text.
- *
- * @param playerName  the player's name
- * @param popup  unused (the popup)
- * @param event  unused (the popup event)
- */
 void cFEStateNet::openPlayerMessages(const char* playerName, void* popup, int event)
 {
     cFEStateNet* self = this;
     self->mUserPopupOpen = 0;
-    if (BuddyMan_mBuddyMan == 0) {
-        BuddyMan::createInstance();
-    }
-    if (BuddyMan_isLoggedIn(BuddyMan_mBuddyMan) == 0) {
-        BuddyMan_mBuddyMan->reconnect();
-    }
-    if (BuddyMan_mBuddyMan == 0) {
-        LobbyMan_mLobbyMan->disconnect();
-    }
-    if (BuddyMan_mBuddyMan->hasMessageFrom(playerName) != 0) {
-        void* obj = new ("cFEStateReadMessagePopup", 0x100, 0)
-            cFEStateReadMessagePopup((self->mpEngine), self, playerName);
-        self->mpScreen->mpState->mpEngine->mStateStack.pushPopup((cUIState*)obj);
+    if (BuddyMan::getBuddyMan()->hasMessageFrom(playerName) != 0) {
+        cUIState* messages = new ("cFEStateReadMessagePopup", 0x100, 0)
+            cFEStateReadMessagePopup(self->mpEngine, self, playerName);
+        self->mpScreen->mpState->mpEngine->mStateStack.pushPopup(messages);
     } else {
         self->openKeyboardWithAsciiLabel(0, playerName, "", 0, 2, 0x3F);
         self->mpKeyboard->meType = 0;
@@ -2268,87 +1570,45 @@ void cFEStateNet::openPlayerMessages(const char* playerName, void* popup, int ev
 //100%
 INCLUDE_ASM("fe/festatenet", toggleBlockPlayer__11cFEStateNetPCcP17eBuddyRosterError);
 #ifdef SKIP_ASM
-/**
- * Blocks or unblocks a player through BuddyMan (BuddyMan::moveToRosterList with kind 1).
- *
- * Clears mUserPopupOpen and takes the buddy manager (BuddyMan_mBuddyMan, created with BuddyMan::createInstance when missing and
- * reconnected with BuddyMan::reconnect when BuddyMan_isLoggedIn says it is not connected).
- *
- * @param playerName  the player's name
- * @param outError  int* receiving BuddyMan's error code
- */
-void cFEStateNet::toggleBlockPlayer(const char* playerName, int* outError)
+void cFEStateNet::toggleBlockPlayer(const char* playerName, eBuddyRosterError* outError)
 {
     mUserPopupOpen = 0;
-    if (BuddyMan_mBuddyMan == 0) {
-        BuddyMan::createInstance();
-    }
-    if (BuddyMan_isLoggedIn(BuddyMan_mBuddyMan) == 0) {
-        BuddyMan_mBuddyMan->reconnect();
-    }
-    if (BuddyMan_mBuddyMan == 0) {
-        LobbyMan_mLobbyMan->disconnect();
-    }
-    BuddyMan_mBuddyMan->moveToRosterList(playerName, 1, outError);
+    BuddyMan::getBuddyMan()->moveToRosterList(playerName, kBuddyList_Blocked, outError);
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/festatenet", challengePlayer__11cFEStateNetPCcPvii);
 #ifdef SKIP_ASM
-extern "C" void MEM_fill(void* dst, int c, int n);
-extern int cFEStateChallengePopup_raceSetup_v[2] __asm__("cFEStateChallengePopup_raceSetup");
-
-/**
- * Challenges a player: answers a pending challenge from him, or opens the challenge setup popup.
- *
- * Clears mUserPopupOpen and closes the popup (cFEStateNet::onPopupEvent). With a pending challenge from @p playerName
- * (BuddyMan::hasChallengeFrom) it pushes a cFEStateChallengeReceivedPopup for him; otherwise it clears cBERules_mRules (0x20 bytes),
- * sets cFEStateChallengePopup_raceSetup[1] to 4, stores the name in LobbyMan_mLobbyMan->mOpponent and pushes a cFEStateChallengePopup. The
- * pushed popup's id is 2100 when @p a4 is set, else 2049 (received) or 2048 (setup).
- *
- * @param playerName  the player's name
- * @param popup  the popup that was used
- * @param event  its popup event
- * @param fromPopup  non-zero to give the new popup id 2100 (handled by cFEStateNet::onNestedChallengePopupEvent)
- */
+// Answers the player's challenge if there is one, else sets one up. The user popup that asked for it closes first.
 void cFEStateNet::challengePlayer(const char* playerName, void* popup, int event, int fromPopup)
 {
     mUserPopupOpen = 0;
     cFEStateNet::onPopupEvent((cUIState*)popup, event);
-    if (BuddyMan_mBuddyMan == 0) {
-        BuddyMan::createInstance();
-    }
-    if (BuddyMan_isLoggedIn(BuddyMan_mBuddyMan) == 0) {
-        BuddyMan_mBuddyMan->reconnect();
-    }
-    if (BuddyMan_mBuddyMan == 0) {
-        LobbyMan_mLobbyMan->disconnect();
-    }
-    if (hasChallengeFrom__8BuddyManPCc(BuddyMan_mBuddyMan, playerName)) {
-        cUIState* newPopup = new ("cFEStateChallengeReceivedPopup", 0x100, 0)
+    if (BuddyMan::getBuddyMan()->hasChallengeFrom(playerName)) {
+        cUIState* received = new ("cFEStateChallengeReceivedPopup", 0x100, 0)
             cFEStateChallengeReceivedPopup(mpEngine, this, playerName);
         if (fromPopup) {
-            newPopup->miMiscData = 2100;
+            received->miMiscData = kNetPopup_NestedChallenge;
         } else {
-            newPopup->miMiscData = 2049;
+            received->miMiscData = kNetPopup_ChallengeReceived;
         }
-        mpScreen->mpState->mpEngine->mStateStack.pushPopup(newPopup);
+        mpScreen->mpState->mpEngine->mStateStack.pushPopup(received);
     } else {
-        MEM_fill(((char*)&cBERules_mRules), 0, 0x20);
+        MEM_fill(&cBERules_mRules, 0, 0x20);
         LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
-        cFEStateChallengePopup_raceSetup_v[1] = 4;
+        cFEStateChallengePopup::raceSetup[1] = 4;
         {
-            cBXString opponentName(playerName);
-            cBXString_operatorE(&lobbyMan->mOpponent, &opponentName);
+            cBXString opponent(playerName);
+            lobbyMan->mOpponent = opponent;
         }
-        cUIState* newPopup = new ("cFEStateChallengePopup", 0x100, 0) cFEStateChallengePopup(mpEngine, this);
+        cUIState* challenge = new ("cFEStateChallengePopup", 0x100, 0) cFEStateChallengePopup(mpEngine, this);
         if (fromPopup) {
-            newPopup->miMiscData = 2100;
+            challenge->miMiscData = kNetPopup_NestedChallenge;
         } else {
-            newPopup->miMiscData = 0x800;
+            challenge->miMiscData = kNetPopup_Challenge;
         }
-        mpScreen->mpState->mpEngine->mStateStack.pushPopup(newPopup);
+        mpScreen->mpState->mpEngine->mStateStack.pushPopup(challenge);
     }
 }
 #endif
@@ -2356,50 +1616,25 @@ void cFEStateNet::challengePlayer(const char* playerName, void* popup, int event
 //100%
 INCLUDE_ASM("fe/festatenet", toggleBuddy__11cFEStateNetPCcP17eBuddyRosterError);
 #ifdef SKIP_ASM
-/**
- * Adds a player to or removes him from the messenger through BuddyMan (BuddyMan::moveToRosterList with kind 0).
- *
- * Clears mUserPopupOpen and takes the buddy manager (BuddyMan_mBuddyMan, created with BuddyMan::createInstance when missing and
- * reconnected with BuddyMan::reconnect when BuddyMan_isLoggedIn says it is not connected). Callers show cFEStateNet::showMaxBuddiesPopup when the
- * error is 1.
- *
- * @param playerName  the player's name
- * @param outError  int* receiving BuddyMan's error code
- */
-void cFEStateNet::toggleBuddy(const char* playerName, int* outError)
+void cFEStateNet::toggleBuddy(const char* playerName, eBuddyRosterError* outError)
 {
     mUserPopupOpen = 0;
-    if (BuddyMan_mBuddyMan == 0) {
-        BuddyMan::createInstance();
-    }
-    if (BuddyMan_isLoggedIn(BuddyMan_mBuddyMan) == 0) {
-        BuddyMan_mBuddyMan->reconnect();
-    }
-    if (BuddyMan_mBuddyMan == 0) {
-        LobbyMan_mLobbyMan->disconnect();
-    }
-    BuddyMan_mBuddyMan->moveToRosterList(playerName, 0, outError);
+    BuddyMan::getBuddyMan()->moveToRosterList(playerName, kBuddyList_Buddies, outError);
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/festatenet", showMaxBuddiesPopup__11cFEStateNet);
 #ifdef SKIP_ASM
-/**
- * Shows the "kT_POPUP235MaxBuddiesExceeded" popup (one OK, id 2117, layer 6).
- */
 void cFEStateNet::showMaxBuddiesPopup()
 {
-    cScreenPopup* popup = (cScreenPopup*)this->createPopup();
-    popup->info.meType = 1;
+    cScreenPopup* popup = createPopup();
+    popup->info.meType = ePopupType_1Option;
     popup->info.setPopupOptionNames2(0, GetHashValue32("kT_BTNOK"));
     int textHash = GetHashValue32("kT_POPUP235MaxBuddiesExceeded");
-    //S
-    popup->info.mtMessage.ui = textHash;
-    popup->info.mtMessage.eType = 3;
-    popup->info.miMiscData = 2117;
+    popup->info.mtMessage.setID(textHash);
+    popup->info.miMiscData = kNetPopup_MaxBuddies;
     popup->info.miLayerOffset = 6;
-    //E
-    this->showPopup(popup);
+    showPopup(popup);
 }
 #endif

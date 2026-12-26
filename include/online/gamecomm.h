@@ -75,6 +75,9 @@ struct tGameCommQueue {
     int mHead;                   // 0x00 [O]; [U] push count: mQueue[mHead++ % 32] = packet (updateReadQueue, writePacket)
     int mTail;                   // 0x04 [O]; [U] pop count: mQueue[mTail++ % 32] (readPacket, updateWriteQueue)
     tGameCommPacket* mQueue[32]; // 0x08 [O]; [R] the constructor clears them
+
+    tGameCommPacket* pop() { return mQueue[mTail++ % 32]; }
+    void push(tGameCommPacket* packet) { mQueue[mHead++ % 32] = packet; }
 };
 
 // tServerSettings: what the server sends in kGameComm_SendSettings (0x2C bytes, cGameComm::update). On Tour's version

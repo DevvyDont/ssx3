@@ -756,35 +756,35 @@ static inline cBXString** sPtrVecDB778_copy_backward(cBXString** first, cBXStrin
  * 1) up by one with func_0041610C (memmove) and stores the value at @p pos. When full it allocates twice the old size
  * (1 when empty) from "StlBlock" (cMemMan_alloc for one element, operator_new__FUi otherwise), copies the elements
  * before @p pos, the new value and the rest, frees the old block (operator_delete for one element, cMemMan_free
- * otherwise) and updates start, finish and end of storage. The net messenger uses it on its tFEStringPtrVector.
+ * otherwise) and updates start, finish and end of storage. The net messenger uses it on its names.
  *
  * The vector holds an allocator word, then start (+0x4), finish (+0x8) and end of storage (+0xC).
  *
  * @param pos  where to insert
  * @param x  the pointer to insert (passed by reference)
  */
-void tFEStringPtrVector::insertAux(cBXString** pos, cBXString* const& x)
+extern "C" void vector_cBXString_M_insert_aux(vector<cBXString*>* self, cBXString** pos, cBXString* const& x)
 {
-    if (mpFinish != mpEndOfStorage) {
-        if (mpFinish != 0)
-            *mpFinish = mpFinish[-1];
-        ++mpFinish;
+    if (self->_M_finish != self->_M_end_of_storage) {
+        if (self->_M_finish != 0)
+            *self->_M_finish = self->_M_finish[-1];
+        ++self->_M_finish;
         cBXString* x_copy = x;
-        sPtrVecDB778_copy_backward(pos, mpFinish - 2, mpFinish - 1);
+        sPtrVecDB778_copy_backward(pos, self->_M_finish - 2, self->_M_finish - 1);
         *pos = x_copy;
     } else {
-        unsigned int old_size = mpFinish - mpStart;
+        unsigned int old_size = self->_M_finish - self->_M_start;
         unsigned int len = old_size != 0 ? 2 * old_size : 1;
         cBXString** new_start = sPtrVecDB778_allocate(len);
         cBXString** new_finish = new_start;
-        new_finish = sPtrVecDB778_ucopy(mpStart, pos, new_start);
+        new_finish = sPtrVecDB778_ucopy(self->_M_start, pos, new_start);
         sPtrVecDB778_construct(new_finish, x);
         ++new_finish;
-        new_finish = sPtrVecDB778_ucopy(pos, mpFinish, new_finish);
-        sPtrVecDB778_deallocate(mpStart, mpEndOfStorage - mpStart);
-        mpStart = new_start;
-        mpFinish = new_finish;
-        mpEndOfStorage = new_start + len;
+        new_finish = sPtrVecDB778_ucopy(pos, self->_M_finish, new_finish);
+        sPtrVecDB778_deallocate(self->_M_start, self->_M_end_of_storage - self->_M_start);
+        self->_M_start = new_start;
+        self->_M_finish = new_finish;
+        self->_M_end_of_storage = new_start + len;
     }
 }
 #endif
@@ -839,7 +839,7 @@ static inline cPrivateMessage** sPtrVecDB918_copy_backward(cPrivateMessage** fir
 /**
  * Inserts a pointer into a vector of cPrivateMessage pointers at a position, growing the storage when it is full.
  *
- * The same EA STL vector insert helper as tFEStringPtrVector::insertAux, instantiated for the read-message popup's
+ * The same EA STL vector insert helper as vector_cBXString_M_insert_aux, instantiated for the read-message popup's
  * tFEPrivateMessageVector: with spare capacity it shifts [pos, finish) up by one (func_0041610C) and stores the value;
  * when full it allocates twice the old size (1 when empty) from "StlBlock", copies both halves around the new value,
  * frees the old block and updates start, finish and end of storage.

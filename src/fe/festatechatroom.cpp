@@ -834,8 +834,8 @@ INCLUDE_ASM("fe/festatechatroom", onUserActionsPopupEvent__16cFEStateChatRoomP8c
  */
 void cFEStateChatRoom::onUserActionsPopupEvent(cUIState* popup, int kind)
 {
-    int messengerErr;
-    int blockErr;
+    eBuddyRosterError messengerErr;
+    eBuddyRosterError blockErr;
     switch (kind) {
     case cUIState::kONSCREENPOPUPOPTION0:
         this->challengePlayer(this->getTargetUser(), popup, kind, 0);

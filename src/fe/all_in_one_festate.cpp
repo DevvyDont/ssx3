@@ -1156,9 +1156,6 @@ INCLUDE_ASM("fe/all_in_one_festate", __20cFEStateNetMessenger);
 cFEStateNetMessenger::cFEStateNetMessenger() : cFEStateNet(0, 0)
 {
     int framePad[4];    // (unused: for the frame's size)
-    mNames.mpStart = 0;
-    mNames.mpFinish = 0;
-    mNames.mpEndOfStorage = 0;
 }
 #endif
 

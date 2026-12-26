@@ -52,6 +52,18 @@ enum eNetConnState {
 };
 
 
+// A network configuration as NetConnQuery lists it (names ours): cFEStateNetConfig::loadConfigs shows the device and
+// the name, cCommSystem::update connects with mPath.
+struct tNetConnEntry {
+    int unk_00;
+    char mDevice[0x3E];         // 0x04
+    char mName[0x3E];           // 0x42 (UTF-8)
+    char mPath[0x80];           // 0x80
+};
+CHECK_OFFSET(tNetConnEntry, mName, 0x42);
+CHECK_OFFSET(tNetConnEntry, mPath, 0x80);
+CHECK_SIZE(tNetConnEntry, 0x100);
+
 struct cCommSystem {
     cCommChannel* mChannels[1];  // 0x00 [O] (On Tour [4]); [R] cleared; [U] openDSockChannel (0x255BF8) stores the new
                                  //      cDSockChannel; closeChannel (cCommSystem::closeChannel), isChannelOpen (cCommSystem::isChannelOpen) and the
@@ -104,7 +116,7 @@ struct cCommSystem {
     static void destroy();
     char* getSignature();
 
-    static char mNetConns[] __asm__("cCommSystem_mNetConns");
+    static tNetConnEntry mNetConns[10] __asm__("cCommSystem_mNetConns");
 };
 
 CHECK_SIZE(tCommMsgElem, 0xFC);

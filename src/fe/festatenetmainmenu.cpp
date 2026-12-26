@@ -68,7 +68,6 @@
 #ifdef SKIP_ASM
 extern "C" int BuddyMan_isLoggedIn(void* self);
 extern "C" void* __22cFEStateOnlineMainMenuP9cUIEngine(cFEStateNet* mem, cUIEngine* a1);
-extern "C" int* lobbyman_getConnMan();
 extern int cFEStateChallengePopup_raceSetup;
 struct cUIScreen;
 #endif
@@ -309,7 +308,7 @@ void cFEStateOnlineMainMenu::onLogOffPopupEvent(cUIState* popup, int event)
         if (pushState(new ("cFEStateMainMenu", 0, 0) cFEStateMainMenu(mpEngine))) {
             ((BuddyMan*)GetSession_001C0138())->disconnect();
             LobbyMan_mLobbyMan->disconnect();
-            ((cConnMan*)lobbyman_getConnMan())->disconnect(0);
+            lobbyman_getConnMan()->disconnect(0);
         }
     } else {
         cFEStateNet::onPopupEvent(popup, event);

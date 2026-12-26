@@ -67,7 +67,6 @@
 #ifdef SKIP_ASM
 extern "C" int BuddyMan_isLoggedIn(void* self);
 extern "C" void* cBXString_operatorE1(void* self, const char* str);
-extern "C" int* lobbyman_getConnMan();
 extern "C" void* __13cFEStateLoginP9cUIEngine(cFEStateLogin* mem, cUIEngine* a1);
 struct cUIScreen;
 extern char AccountData_view[] __asm__("AccountData");
@@ -393,7 +392,7 @@ void cFEStateLogin::onNetConfigPopupEvent(cUIState* popup, int kind)
         if (pushState(new ("cFEStateNetConfig", 0, 0) cFEStateNetConfig(mpEngine))) {
             ((BuddyMan*)GetSession_001BF5A8())->disconnect();
             LobbyMan_mLobbyMan->disconnect();
-            ((cConnMan*)lobbyman_getConnMan())->disconnect(0);
+            lobbyman_getConnMan()->disconnect(0);
         }
         break;
     case cUIState::kONSCREENPOPUPOPTION1:

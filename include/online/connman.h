@@ -57,6 +57,10 @@ CHECK_OFFSET(cConnMan, mState, 0x0);
 CHECK_OFFSET(cConnMan, mTimeout, 0x4);
 CHECK_SIZE(cConnMan, 0xC);
 
+// cRealFE's two (online/lobbyman.cpp).
+extern "C" cConnMan* lobbyman_getConnMan();
+extern "C" struct cGameConnMan* lobbyman_getGameConnMan();
+
 struct cGameConnMan {
     int mState;                     // 0x00 [P] getState__12cGameConnMan (lw 0x0); [R] ctor 0; [U] 0 idle, 1 connecting
                                     //      (cGameConnMan::connect), 2 setting up (cGameConnMan::update); cGameConnMan::shutdown sets 0

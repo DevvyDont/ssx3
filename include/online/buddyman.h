@@ -2,160 +2,118 @@
 #define ONLINE_BUDDYMAN_H
 #pragma interface
 
-// BuddyMan: the EA Online buddy-list manager (connection to the buddy server, the roster, private messages and
-// pending challenges). EA's class name is BuddyMan (no `c`): the July 2003 preview keeps its functor callbacks
-// invoke__Q28BuddyMant12BuddyFunctor1PM8BuddyMan...onconnect / onReceiveMessage / onrosterupdate / onBuddyAdd /
-// onBuddyDelete / onBuddySend. Its code is in EA's d:/ssx/code/source/online/lobbyman.cpp (the preview's lobbyman.cpp
-// string pool holds "!mBuddyMan", "BuddyMan", "state == idle", "state == connecting", "buddyapi"); this header's
-// path online/buddyman.h is a guess. Retail: unit dirtysock/tagsunk, 0x261008-0x263660.
-//
-// Size 0xF0: BuddyMan::createInstance (the singleton creator) does operator new(0xF0, "BuddyMan", 0x20000000) and inlines the
-// constructor (0x40 = -1, 0xA4 = 0x15180, 0xEC = the empty cBXString rep cBXString_EmptyString, zeroes 0xAC..0xE8); the
-// instance is D_004A3328, destroyed by BuddyMan::destroyInstance (operator delete through _$_8BuddyMan). No base class, no
-// vtable. The preview's BuddyMan is a smaller 0x34-byte class (operator new(0x34, "BuddyMan")); its connect /
-// disconnect / onconnect have the same shape, which places mpBuddyApi, mpRoster, miError, mfTimeout, mState and
-// mbDisconnected (preview 0x18..0x2C); retail added the connect strings in front and the vectors' layout changed.
-//
-// A FLAT layout, like main/game.h. Evidence tags:
-//   [R] the inlined constructor in BuddyMan::createInstance and the allocation size above;
-//   [U] how retail code uses the field (BuddyMan methods, LobbyMan LobbyMan::onNewsRetrieved / LobbyMan::update, the FE states
-//       through D_004A3328);
-//   [P] the preview's matching code (its assert strings name `state`); no preview accessors exist for BuddyMan.
-// STL containers (g++ 2.95 vector<T*, BXAllocator<...>>: a 4-byte allocator, then _M_start, _M_finish,
-// _M_end_of_storage) are the vector template below.
+// BuddyMan: the EA Messenger client: the login to the buddy server, the roster (buddies, blocked players and
+// strangers who wrote), the private messages and the challenges received. The class and method names are EA's.
+// Evidence: docs/classes/buddyman.md.
 
 #include "layout.h"
 #include "vtable.h"
 #include "bx/bxstring.h"
-#include "bx/memman.h"              // __builtin_delete (cChallenger's destructor's delete)
+#include "bx/memman.h"
+#include "bx/ptrvector.h"
+#include "online/buddyroster.h"
 #include "online/lobbyman.h"        // tLobbyStats
 
 struct BuddyApiRefT;
+struct BuddyApiMsgT;
+struct SortListT;
 struct cPrivateMessage;
 struct cChallenger;
 
-// The g++ 2.95 STL vector of BuddyMan's mMessages and mChallengers. The vector<..., BXAllocator<..>> instantiations'
-// out-of-line members are retail functions, e.g. _M_insert_aux ([P] preview
-// .gnu.linkonce.t._M_insert_aux__t6vector2ZPC15cPrivateMessageZt11BXAllocator1ZP9cBXString... and
-// ...ZPC11cChallengerZt11BXAllocator1ZP11cChallenger...; retail vector_cPrivateMessage_M_insert_aux / vector_cChallenger_M_insert_aux). [L] gcc-2.95.3
-// libstdc++/stl/stl_vector.h: with an instance allocator, vector<_Tp, _Alloc> derives from _Vector_base -> 
-// _Vector_alloc_base<_Tp, _Alloc, false> {_Alloc _M_data_allocator; _Tp* _M_start; _Tp* _M_finish;
-// _Tp* _M_end_of_storage;}; BXAllocator is one word. Written flat with the element type as the only parameter (the
-// allocator word as an int); a unit that includes the real <vector> must not include this definition. The preview's
-// element types are const (vector<const cChallenger*>); BuddyMan's members drop the const, as its code deletes and
-// hands out the elements as plain pointers.
-template <class _Tp>
-struct vector {
-    int _M_data_allocator;          // 0x0 [L] the BXAllocator (one word; never accessed)
-    _Tp* _M_start;                  // 0x4 [L]; [R] _M_insert_aux reallocates and stores it
-    _Tp* _M_finish;                 // 0x8 [L]; [R] compared with _M_end_of_storage, advanced on insert
-    _Tp* _M_end_of_storage;         // 0xC [L]; [R] start + the doubled capacity after a reallocation
+// Their vectors' _M_insert_aux (online/voipman.cpp).
+extern "C" void vector_cPrivateMessage_M_insert_aux(vector<cPrivateMessage*>* self, cPrivateMessage** pos,
+                                                    cPrivateMessage* const& x);
+extern "C" void vector_cChallenger_M_insert_aux(vector<cChallenger*>* self, cChallenger** pos, cChallenger* const& x);
+
+inline void vector_insertAux(vector<cPrivateMessage*>* self, cPrivateMessage** pos, cPrivateMessage* const& x)
+{
+    vector_cPrivateMessage_M_insert_aux(self, pos, x);
+}
+
+inline void vector_insertAux(vector<cChallenger*>* self, cChallenger** pos, cChallenger* const& x)
+{
+    vector_cChallenger_M_insert_aux(self, pos, x);
+}
+
+// tBuddyRosterEntry::mFlags (names ours; BuddyApi has more).
+enum {
+    kRosterFlag_Buddy = 0x4,
+    kRosterFlag_Blocked = 0x200,
+    kRosterFlag_Temp = 0x100000,
+    kRosterFlag_WatchPresence = 0x800000    // BuddyApi asks the server for the player's presence
 };
 
-// CHECK_SIZE / CHECK_OFFSET cannot paste a template-id, so the checks are spelled out.
-#ifndef DECOMP_NO_LAYOUT_CHECKS
-typedef char check_vector_cChallenger_size[(sizeof(vector<const cChallenger*>) == 0x10) ? 1 : -1];
-typedef char check_vector_cChallenger_M_finish[(DECOMP_OFFSETOF(vector<const cChallenger*>, _M_finish) == 0x8) ? 1 : -1];
-typedef char check_vector_cChallenger_M_end_of_storage[(DECOMP_OFFSETOF(vector<const cChallenger*>, _M_end_of_storage) == 0xC) ? 1 : -1];
-#endif
-
-struct BuddyApiMsgT;
-
-// The error a roster change reports (BuddyMan::moveToRosterList's out word, from BuddyMan::addRosterEntry; names ours). [U] BuddyMan::moveToRosterList:
-// 0 on success, 1 when the list is full, 2 when the flag-0x100000 entries are full, 3 for the player's own persona;
-// the FE shows "kT_POPUP235MaxBuddiesExceeded" (cFEStateNet::showMaxBuddiesPopup) for kBuddyRosterFull.
-enum eBuddyRosterError {
-    kBuddyRosterOk = 0,
-    kBuddyRosterFull = 1,
-    kBuddyRosterTempFull = 2,
-    kBuddyRosterSelf = 3
+// An entry of the roster that BuddyApi keeps (the layout is seg/seg_2F0F40.c's; names ours).
+struct tBuddyRosterEntry {
+    char mName[0x20];                   // 0x00
+    char mGroup[0x20];                  // 0x20
+    char mProduct[0x14];                // 0x40 the game the player is in
+    char mPresence[0x50];               // 0x54 what that game says about it: tags, as setPresence writes them
+    char mLanguage[3];                  // 0xA4
+    char mShow;                         // 0xA7 0 offline, 1 online, 2 away, 3 away for long, 4 busy, 5 passive
+    int mFlags;                         // 0xA8 kRosterFlag_*
+    char unk_AC[0x14];
 };
-
-struct BuddyMan;
 
 struct BuddyMan {
-    char mServerName[0x40];             // 0x000 [U] connect (BuddyMan::connect) strcpy's its host argument (LobbyMan
-                                        //       passes the "BUDDYSERVERNAME" tag); BuddyMan::clearConnectSettings clears byte 0
-    int miPort;                         // 0x040 [R] ctor -1; [U] connect stores the "BUDDYPORT" number,
-                                        //       BuddyMan::clearConnectSettings -1, reconnect (BuddyMan::reconnect) needs it >= 0
-    char mUserName[0x20];               // 0x044 [U] connect strcpy's LobbyMan's persona name (LobbyMan + 0x80);
-                                        //       reconnect passes it back; BuddyMan::clearConnectSettings clears byte 0
-    char mPassword[0x40];               // 0x064 [U] connect strcpy's LobbyMan + 0x4C; BuddyMan::clearConnectSettings clears byte 0
-    int miMsgTimeout;                   // 0x0A4 [R] ctor 0x15180 (one day); [U] LobbyMan LobbyMan::onNewsRetrieved stores the
-                                        //       "BUDDYMSGTIMEOUT" number; sendMessage (BuddyMan::sendMessage) passes it
-    vector<cPrivateMessage*> mMessages; // 0x0A8 received private messages (cPrivateMessage: 3 cBXStrings + vptr,
-                                        //       0x10 bytes, operator new(0x10, "cPrivateMessage") in
-                                        //       BuddyMan::storeMessage); [R] ctor zeroes start, finish and
-                                        //       end_of_storage; [U] BuddyMan::getMessage /
-                                        //       BuddyMan::getNumMessages (size) / BuddyMan::removeMessageAt;
-                                        //       push_back in BuddyMan::storeMessage
-    vector<cChallenger*> mChallengers;  // 0x0B8 pending challenges (cChallenger: 0x40 bytes, vptr at 0x3C,
-                                        //       operator new(0x40, "cChallenger") in BuddyMan::addChallenge); [R] ctor
-                                        //       zeroes the three pointers; [U] BuddyMan::getChallenge /
-                                        //       BuddyMan::findChallenge and the FE states read it; push_back in
-                                        //       BuddyMan::addChallenge, erase in BuddyMan::declineChallenge
-    BuddyApiRefT* mpBuddyApi;           // 0x0C8 [R] ctor 0; [U] BuddyMan::createBuddyApi stores the handle BuddyApi_create creates
-                                        //       (version "2003-10-20"); every BuddyApi call passes it;
-                                        //       [P] preview 0x18 (same role)
-    void* mpRoster;                     // 0x0CC [R] ctor 0; [U] onconnect ('auth' ok) stores BuddyApi_requestRoster's roster;
-                                        //       BuddyMan::getNumRosterEntries counts it, BuddyMan::getRosterEntry indexes it; [P] preview 0x1C
-    int miError;                        // 0x0D0 [R] ctor 0; [U] onconnect stores the auth error / 1 on a lost
-                                        //       connection, connect and disconnect clear it, LobbyMan LobbyMan::update
-                                        //       reads it; [P] preview 0x20
-    float mfTimeout;                    // 0x0D4 [U] connect stores 30.0f (swc1); [P] preview 0x24 (30.0f, same place)
-    int mState;                         // 0x0D8 [R] ctor 0; [U] connect 1 (connecting), onconnect 'auth' ok and
-                                        //       disconnect 0, isConnected (BuddyMan_isLoggedIn) tests it != 1;
-                                        //       [P] preview 0x28 asserted by "state == idle" (connect) and
-                                        //       "state == connecting" (onconnect)
-    int mbDisconnected;                 // 0x0DC [R] ctor 0; [U] onconnect sets it on a lost connection or failed
-                                        //       login, update (BuddyMan::update) then disconnects and clears it;
-                                        //       [P] preview 0x2C (same flow)
-    int mbLoggedIn;                     // 0x0E0 [R] ctor 0; [U] onconnect 'auth' ok 1, connect / disconnect 0;
-                                        //       isConnected needs it
-    int unk_0E4;                        // 0x0E4 [R] ctor 0; no other access seen
-    int mbRosterDone;                   // 0x0E8 [R] ctor 0; [U] onrosterupdate (onrosterupdate__8BuddyManP12BuddyApiMsgT) sets it at the first
-                                        //       'endr' message, onconnect / disconnect clear it; FE states read it
-    cBXString mResource;                // 0x0EC [R] ctor stores the empty cBXString rep; a cBXString: [U] connect
-                                        //       assigns the "BUDDYRESOURCE" string, setPresence / addBuddy read it
+    char mServerName[0x40];             // 0x000 the login, kept for reconnect()
+    int miPort;                         // 0x040 -1: none yet
+    char mUserName[0x20];               // 0x044
+    char mPassword[0x40];               // 0x064
+    int miMsgTimeout;                   // 0x0A4 seconds the server keeps a message (a day, or what the lobby says)
+    vector<cPrivateMessage*> mMessages; // 0x0A8
+    vector<cChallenger*> mChallengers;  // 0x0B8 the challenges received and not answered yet
+    BuddyApiRefT* mpBuddyApi;           // 0x0C8
+    SortListT* mpRoster;                // 0x0CC of tBuddyRosterEntry, by name
+    int miError;                        // 0x0D0 1 for a lost connection, else the login's error
+    float mfTimeout;                    // 0x0D4 set to 30 s, never read
+    int mState;                         // 0x0D8 0 idle, 1 connecting
+    int mbDisconnected;                 // 0x0DC update() has to disconnect
+    int mbLoggedIn;                     // 0x0E0
+    int unk_0E4;                        // 0x0E4 cleared, never read
+    int mbRosterDone;                   // 0x0E8 the whole roster has come
+    cBXString mResource;                // 0x0EC the game's name on the buddy server
 
-    // Methods bound to their retail symbols by asm labels.
-    void onconnect(int* msg)
-        __asm__("onconnect__8BuddyManP12BuddyApiMsgT");
-    void onrosterupdate(int* msg) __asm__("onrosterupdate__8BuddyManP12BuddyApiMsgT");
-    void onReceiveMessage(BuddyApiMsgT* msg);
-    void onBuddyDelete()
-        __asm__("onBuddyDelete__8BuddyManP12BuddyApiMsgT");
-    void onBuddyAdd()
-        __asm__("onBuddyAdd__8BuddyManP12BuddyApiMsgT");
-    void onBuddySend()
-        __asm__("onBuddySend__8BuddyManP12BuddyApiMsgT");
-    void BuddyFunctor_onconnect_invoke(int* message, BuddyMan* buddyMan)
-        __asm__("BuddyFunctor_onconnect_invoke__8BuddyManP12BuddyApiRefTP12BuddyApiMsgTPv");
-    void BuddyFunctor_onReceiveMessage_invoke(BuddyApiMsgT* message, BuddyMan* buddyMan)
-        __asm__("BuddyFunctor_onReceiveMessage_invoke__8BuddyManP12BuddyApiRefTP12BuddyApiMsgTPv");
-    void BuddyFunctor_onrosterupdate_invoke(int* message, BuddyMan* buddyMan)
-        __asm__("BuddyFunctor_onrosterupdate_invoke__8BuddyManP12BuddyApiRefTP12BuddyApiMsgTPv");
-    void BuddyFunctor_onBuddyDelete_invoke(void* message, BuddyMan* buddyMan)
-        __asm__("BuddyFunctor_onBuddyDelete_invoke__8BuddyManP12BuddyApiRefTP12BuddyApiMsgTPv");
-    void BuddyFunctor_onBuddyAdd_invoke(void* message, BuddyMan* buddyMan)
-        __asm__("BuddyFunctor_onBuddyAdd_invoke__8BuddyManP12BuddyApiRefTP12BuddyApiMsgTPv");
-    void BuddyFunctor_onBuddySend_invoke(void* message, BuddyMan* buddyMan)
-        __asm__("BuddyFunctor_onBuddySend_invoke__8BuddyManP12BuddyApiRefTP12BuddyApiMsgTPv");
-    void clearConnectSettings();
-    void deleteMessages();
+    BuddyMan();
+    ~BuddyMan();
+
+    static void createInstance();
+    static void destroyInstance();
+    static inline BuddyMan* getBuddyMan();
+
     void connect(const char* serverName, int port, const char* userName, const char* password, const char* resource);
     void reconnect();
     void disconnect();
+    int isLoggedIn() __asm__("BuddyMan_isLoggedIn");
     void update();
-    void createBuddyApi(void* resourceName)
-        __asm__("createBuddyApi__8BuddyManPCc");
+    void clearConnectSettings();
+    void createBuddyApi(const char* resourceName);
     void destroyBuddyApi();
-    void storeMessage(char* name, char* text, char* date)
-        __asm__("storeMessage__8BuddyManPCcN21");
-    void moveToRosterList(const char* name, int kind, void* out)
-        __asm__("moveToRosterList__8BuddyManPCc16eBuddyRosterListP17eBuddyRosterError");
-    int addRosterEntry(char* name, int kind, int* err, char* other)
-        __asm__("addRosterEntry__8BuddyManPCc16eBuddyRosterListP17eBuddyRosterErrorP17tBuddyRosterEntry");
+
+    // BuddyApi's callbacks and what they call.
+    void onconnect(BuddyApiMsgT* msg);
+    void onrosterupdate(BuddyApiMsgT* msg);
+    void onReceiveMessage(BuddyApiMsgT* msg);
+    void onBuddyDelete(BuddyApiMsgT* msg);
+    void onBuddyAdd(BuddyApiMsgT* msg);
+    void onBuddySend(BuddyApiMsgT* msg);
+    static void BuddyFunctor_onconnect_invoke(BuddyApiRefT* buddy, BuddyApiMsgT* msg, void* buddyMan);
+    static void BuddyFunctor_onReceiveMessage_invoke(BuddyApiRefT* buddy, BuddyApiMsgT* msg, void* buddyMan);
+    static void BuddyFunctor_onrosterupdate_invoke(BuddyApiRefT* buddy, BuddyApiMsgT* msg, void* buddyMan);
+    static void BuddyFunctor_onBuddyDelete_invoke(BuddyApiRefT* buddy, BuddyApiMsgT* msg, void* buddyMan);
+    static void BuddyFunctor_onBuddyAdd_invoke(BuddyApiRefT* buddy, BuddyApiMsgT* msg, void* buddyMan);
+    static void BuddyFunctor_onBuddySend_invoke(BuddyApiRefT* buddy, BuddyApiMsgT* msg, void* buddyMan);
+
+    // The roster. An index is -1 when the player isn't in it; the is...() functions then say no.
+    int getNumRosterEntries();
+    tBuddyRosterEntry* getRosterEntry(int idx);
+    tBuddyRosterEntry* getBuddyEntry(int idx);
+    tBuddyRosterEntry* getBlockedEntry(int idx);
+    int findRosterEntry(const char* name);
+    int findRosterEntryNoCase(cBXString* name);
+    void moveToRosterList(const char* name, eBuddyRosterList list, eBuddyRosterError* error);
+    int addRosterEntry(const char* name, eBuddyRosterList list, eBuddyRosterError* error, tBuddyRosterEntry* old);
+    void removeTempEntry(int idx);
     int countNonTempEntries();
     int countTempEntries();
     int isBuddyByName(const char* name);
@@ -164,47 +122,39 @@ struct BuddyMan {
     bool isBlocked(int rosterIndex);
     int isTempEntry(int rosterIndex);
     int isTempEntryByName(const char* name);
-    int findRosterEntry(const char* name);
-    int findRosterEntryNoCase(void** key)
-        __asm__("findRosterEntryNoCase__8BuddyManP9cBXString");
-    int getNumRosterEntries();
-    void* getRosterEntry(int idx);
-    void* getBuddyEntry(int idx);
-    void* getBlockedEntry(int idx);
-    void sendMessage(const char* name, const char* messageText);
-    void setPresence(int presenceState, int locationId, const char* detail1, const char* detail2,
-                     const char* detail3);
-    int checkPresenceState(int sel);
-    int getNumMessages();
-    int countMessagesFrom(int idx);
-    int countMessagesFromName(const char* name);
-    bool hasMessageFrom(const char* name);
-    bool hasAnyMessage(void** nameStr)
-        __asm__("hasAnyMessage__8BuddyManP9cBXString");
-    void addChallenge(char* name, int locationId, int gameMode, int gameEvent, int ranked, int multipliers,
-                      int powerUps, int numberAI, int pointIcons, char* messageText, int statField2, int statTotal,
-                      int statField6, int rank)
-        __asm__("addChallenge__8BuddyManPCciiiiiiiiT1iiii");
-    int findChallenge(const char* name);
-    void removeTempEntry(int idx);
-    void declineChallenge(const char* name);
-    bool hasChallengeFrom(char* name)
-        __asm__("hasChallengeFrom__8BuddyManPCc");
-    bool hasChallengeFromString(void** name)
-        __asm__("hasChallengeFromString__8BuddyManP9cBXString");
-    cChallenger* getChallengeFrom(const char* name);
-    void* getChallenge(unsigned int i);
+    int isOnline(int idx);
+    int isOnlineByName(const char* name);
     bool isInSameGame(int idx);
     int isInSameGameByName(const char* name);
-    void removeMessage(void* obj)
-        __asm__("removeMessage__8BuddyManP15cPrivateMessage");
-    void removeMessageAt(int idx);
-    void* getMessage(unsigned int i);
-    int isOnline__8BuddyMani(int idx) __asm__("isOnline__8BuddyMani");
-    int isOnlineByName__8BuddyManPCc(const char* name) __asm__("isOnlineByName__8BuddyManPCc");
-    static void createInstance();
-    static void destroyInstance();
+
+    // The presence shown to the others.
+    void setPresence(int show, int locationId, const char* detail1, const char* detail2, const char* detail3);
+    int checkPresenceState(int show);
+
+    // The private messages.
+    void sendMessage(const char* name, const char* messageText);
+    void storeMessage(const char* name, const char* text, const char* date);
     static void addMessageSendersToRoster();
+    int getNumMessages();
+    cPrivateMessage* getMessage(unsigned int i);
+    int countMessagesFrom(int rosterIndex);
+    int countMessagesFromName(const char* name);
+    bool hasMessageFrom(const char* name);
+    bool hasAnyMessage(cBXString* name);
+    void removeMessage(cPrivateMessage* message);
+    void removeMessageAt(int idx);
+    void deleteMessages();
+
+    // The challenges.
+    void addChallenge(const char* name, int locationId, int gameMode, int gameEvent, int ranked, int noMultipliers,
+                      int noPowerUps, int numberAI, int noPointIcons, const char* messageText, int wins,
+                      int gamesPlayed, int disconnects, int rank);
+    int findChallenge(const char* name);
+    cChallenger* getChallenge(unsigned int i);
+    cChallenger* getChallengeFrom(const char* name);
+    bool hasChallengeFrom(const char* name);
+    bool hasChallengeFromString(cBXString* name);
+    void declineChallenge(const char* name);
 };
 
 CHECK_OFFSET(BuddyMan, mServerName, 0x000);
@@ -225,58 +175,45 @@ CHECK_OFFSET(BuddyMan, unk_0E4, 0x0E4);
 CHECK_OFFSET(BuddyMan, mbRosterDone, 0x0E8);
 CHECK_OFFSET(BuddyMan, mResource, 0x0EC);
 CHECK_SIZE(BuddyMan, 0xF0);
+CHECK_OFFSET(tBuddyRosterEntry, mPresence, 0x54);
+CHECK_OFFSET(tBuddyRosterEntry, mFlags, 0xA8);
 
-// The buddy-list manager (BuddyMan::mBuddyMan; preview assert "!mBuddyMan"): set when BuddyMan::createInstance creates it.
+// The buddy-list manager; BuddyMan::createInstance makes it.
 extern BuddyMan* BuddyMan_mBuddyMan;
 
-// cChallenger: one pending race challenge received from another player (BuddyMan::mChallengers*). Only BuddyMan's
-// challenge handler BuddyMan::addChallenge (called by LobbyMan::onchatmsg with the fields of a "challenge" private message) makes
-// one: `new ("cChallenger", 0x20000000, 0) cChallenger(...)` with the constructor inlined (vtable, two cBXStrings, the
-// words 0x8..0x34); BuddyMan::declineChallenge / BuddyMan::destroyBuddyApi delete it (the only virtual, the destructor
-// _$_11cChallenger, is in unit online/all_in_one_network). Readers: BuddyMan::findChallenge /
-// BuddyMan::hasChallengeFrom /
-// BuddyMan::getChallengeFrom / BuddyMan::getChallenge (the name at 0x0) and
-// cFEStateChallengeReceivedPopup::onCreateScreen (fe/festatenetchallenge.cpp, view sRaceSetup_FE68: the race settings).
-// No EA path (no out-of-line method besides the destructor); BuddyMan's code is in EA's online/lobbyman.cpp.
-// Not in SSX On Tour (no [O]); member names are from retail use.
-//
-// Size 0x40: [R] the allocation in BuddyMan::addChallenge. No base class: its one virtual (the destructor; vtable
-// _vt$11cChallenger = cChallenger_vtbl 0x004810E0, 1 slot) puts the vptr after the data (g++ 2.95), at 0x3C ([R]
-// BuddyMan::addChallenge and the destructor store it). A real C++ class (`#pragma interface`), like cPrivateMessage
-// (online/privatemessage.h); its destructor is empty (the member destructors destroy the two strings).
-// Tags: [R] BuddyMan::addChallenge's stores, the destructor; [U] how retail code uses the field.
+// The buddy-list manager, created and connected again when needed (name ours: retail has this inlined at every use).
+inline BuddyMan* BuddyMan::getBuddyMan()
+{
+    if (BuddyMan_mBuddyMan == 0) {
+        createInstance();
+    }
+    if (BuddyMan_mBuddyMan->isLoggedIn() == 0) {
+        BuddyMan_mBuddyMan->reconnect();
+    }
+    if (BuddyMan_mBuddyMan == 0) {
+        LobbyMan_mLobbyMan->disconnect();
+    }
+    return BuddyMan_mBuddyMan;
+}
+
+// A challenge received from another player: what "challenge" message it came in, and its race.
 class cChallenger {
 public:
-    cBXString mName;                // 0x00 [R] cBXString(name) (cBXString_cBXString2(this, name)); dtor destroys it;
-                                    //      [U] BuddyMan::findChallenge / BuddyMan::hasChallengeFrom / BuddyMan::getChallengeFrom compare it with the
-                                    //      challenger's name (strcasecmp / strcmp)
-    cBXString mMessage;             // 0x04 [R] cBXString(messageText) (this + 4): the whole chat message; dtor destroys
-                                    //      it; [U] the challenge popup copies it to LobbyMan::mMatch.mChallengeMessage
-                                    //      (view `name`)
-    int miLocation;                 // 0x08 [R] the message's 1st number; [U] the popup stores it in
-                                    //      cBENewRaceInterface_newRace.iLocationIdx (view f8)
-    int miGameMode;                 // 0x0C [R] 2nd number; [U] the popup's setGameMode (view mode)
-    int miGameEvent;                // 0x10 [R] 3rd number; [U] the popup's setGameEvent (view event)
-    int mbRanked;                   // 0x14 [R] 4th number as 0/1; [U] the popup: cBENetworkInterface_networkOpt
-                                    //      .bIsRankedGame (view f14)
-    int mbMultipliers;              // 0x18 [R] 5th number as 0/1; [U] the popup: race-option bit 6 of cBERules_mRules (the
-                                    //      multipliers bit, festatenetchallenge mpLBMultipliers) (view f18)
-    int mbPowerUps;                 // 0x1C [R] 6th number as 0/1; [U] the popup: race-option bit 8 (power-ups) (view f1C)
-    int miNumberAI;                 // 0x20 [R] 7th number; [U] the popup's cBENewRaceInterface::setNumberAI (view
-                                    //       numAI)
-    int mbPointIcons;               // 0x24 [R] 8th number as 0/1; [U] the popup: race-option bit 7 (point icons) (view f24)
-    tLobbyStats mStats;             // 0x28 (name ours, as LobbyMan's) the challenger's lobby stats; [U] the challenge
-                                    //      popup block-copies it into LobbyMan::mOpponentStats (view info[5]).
-                                    //      [R] BuddyMan::addChallenge stores mRank (the 4th number after the
-                                    //      signature), mWins / mGamesPlayed / mDisconnects (the 1st-3rd); mPing is
-                                    //      never written there
-    //   the vptr 0x3C [R] cChallenger_vtbl (BuddyMan::addChallenge, the dtor); [U] BuddyMan::declineChallenge /
-    //   BuddyMan::destroyBuddyApi delete through it
+    cBXString mName;                // 0x00 who sent it
+    cBXString mMessage;             // 0x04 the whole message
+    int miLocation;                 // 0x08
+    int miGameMode;                 // 0x0C
+    int miGameEvent;                // 0x10
+    int mbRanked;                   // 0x14
+    int mbNoMultipliers;              // 0x18
+    int mbNoPowerUps;                 // 0x1C
+    int miNumberAI;                 // 0x20
+    int mbNoPointIcons;               // 0x24
+    tLobbyStats mStats;             // 0x28 the sender's; mPing is never set
+    //   vptr 0x3C
 
-    // [R] the inline ctor (BuddyMan::addChallenge): the vptr, the two strings, then the words in this order (the rank,
-    // 0x28, last). Parameters as BuddyMan::addChallenge passes them.
-    cChallenger(const char* name, int locationId, int gameMode, int gameEvent, int ranked, int multipliers,
-                int powerUps, int numberAI, int pointIcons, const char* messageText, int wins, int gamesPlayed,
+    cChallenger(const char* name, int locationId, int gameMode, int gameEvent, int ranked, int noMultipliers,
+                int noPowerUps, int numberAI, int noPointIcons, const char* messageText, int wins, int gamesPlayed,
                 int disconnects, int rank)
         : mName(name), mMessage(messageText)
     {
@@ -284,16 +221,16 @@ public:
         miGameMode = gameMode;
         miGameEvent = gameEvent;
         mbRanked = ranked;
-        mbMultipliers = multipliers;
-        mbPowerUps = powerUps;
+        mbNoMultipliers = noMultipliers;
+        mbNoPowerUps = noPowerUps;
         miNumberAI = numberAI;
-        mbPointIcons = pointIcons;
+        mbNoPointIcons = noPointIcons;
         mStats.mWins = wins;
         mStats.mGamesPlayed = gamesPlayed;
         mStats.mDisconnects = disconnects;
         mStats.mRank = rank;
     }
-    virtual ~cChallenger();         // 1 (_$_11cChallenger)
+    virtual ~cChallenger();
 };
 
 CHECK_OFFSET(cChallenger, mName, 0x00);
@@ -302,14 +239,12 @@ CHECK_OFFSET(cChallenger, miLocation, 0x08);
 CHECK_OFFSET(cChallenger, miGameMode, 0x0C);
 CHECK_OFFSET(cChallenger, miGameEvent, 0x10);
 CHECK_OFFSET(cChallenger, mbRanked, 0x14);
-CHECK_OFFSET(cChallenger, mbMultipliers, 0x18);
-CHECK_OFFSET(cChallenger, mbPowerUps, 0x1C);
+CHECK_OFFSET(cChallenger, mbNoMultipliers, 0x18);
+CHECK_OFFSET(cChallenger, mbNoPowerUps, 0x1C);
 CHECK_OFFSET(cChallenger, miNumberAI, 0x20);
-CHECK_OFFSET(cChallenger, mbPointIcons, 0x24);
+CHECK_OFFSET(cChallenger, mbNoPointIcons, 0x24);
 CHECK_OFFSET(cChallenger, mStats, 0x28);
 CHECK_SIZE(cChallenger, 0x40);
 RETAIL_VTABLE_ALIAS("_vt$11cChallenger", "cChallenger_vtbl")
-
-extern "C" void _$_8BuddyMan(BuddyMan* self, int flags);
 
 #endif /* ONLINE_BUDDYMAN_H */

@@ -68,7 +68,7 @@ extern void LobbyMd5_final(void*, int, int);
  * Starts an MD5 context (LobbyMd5_init, the 0x67452301... constants), adds the range-list text (LobbyMd5_update), then
  * parses its "lo:hi," entries (LobbyUtil_parseHexRange) until one is empty and adds every range with lo < hi inside [LobbyUtil_hashRangeLow,
  * LobbyUtil_hashRangeHigh) (0x00100000 to 0x02000000); then adds the text again and finishes into @p digestOut (LobbyMd5_final).
- * onauthentication__8LobbyManP12LobbyApiMsgT calls it.
+ * LobbyMan::onauthentication calls it.
  *
  * @param rangeSpec  the range-list text
  * @param specLen  its length

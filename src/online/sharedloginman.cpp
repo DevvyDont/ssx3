@@ -41,7 +41,7 @@ extern "C" void* __15cSharedLoginMan(cSharedLoginMan* self);
  */
 void cSharedLoginMan::createInstance()
 {
-    SharedLoginMan = (int*)(new ("cSharedLoginMan", 0x20000000, 0) cSharedLoginMan);
+    SharedLoginMan = new ("cSharedLoginMan", 0x20000000, 0) cSharedLoginMan;
 }
 #endif
 
@@ -59,7 +59,7 @@ extern "C" void _$_15cSharedLoginMan(cSharedLoginMan* self, int flags);
 void cSharedLoginMan::destroyInstance()
 {
     if (SharedLoginMan != 0) {
-        delete (cSharedLoginMan*)SharedLoginMan;
+        delete SharedLoginMan;
         SharedLoginMan = 0;
     }
 }
@@ -115,7 +115,7 @@ extern sDsInit265950 D_004A5B48_s __asm__("sharedlogin_initParams");
 // Resets the DirtySock session state and creates the session object.
 void cSharedLoginMan::init()
 {
-    mState = 1;
+    mState = kLogin_Idle;
     sharedlogin_cardOp = 0;
     mError = 0;
     D_004A5B48_s.buf = sharedlogin_cardCallbackTable;
@@ -139,7 +139,7 @@ INCLUDE_ASM("online/sharedloginman", shutdown__15cSharedLoginMan);
  */
 void cSharedLoginMan::shutdown()
 {
-    mState = 0;
+    mState = kLogin_ShutDown;
     slogin_shutdown();
     cMemCard::DeleteInstance(sharedlogin_memCard);
 }
@@ -193,7 +193,8 @@ extern "C" void startFormat__15cSharedLoginMan(cSharedLoginMan* state);
  *
  * First runs the card's Update (virtual slot 3 of sharedlogin_memCard). Then by the state word: 2, 6, 10 and 14 wait for the
  * card to be idle (slot 11, cPS2MemCard::IsBusy) and start their account operation (cSharedLoginMan::startReadAccount, cSharedLoginMan::startSaveAccount,
- * cSharedLoginMan::startCreateAccount, startDeleteAccount__15cSharedLoginMan); 3, 7, 11 and 15 poll it with slogin_update, store the error in the result word (+0x4)
+ * cSharedLoginMan::startCreateAccount, startDeleteAccount); 3, 7, 11 and 15 poll it with slogin_update, store the
+ * error in the result word (+0x4)
  * and step to the next state when it finished (status 2) or two states on when it failed; 4, 8, 12, 16 and 21 restart
  * the card check on port 0 (slot 5) whenever the card is idle; 18 waits idle and starts the format setup
  * (cSharedLoginMan::startFormat); 19 formats the card (slot 8, cPS2MemCard::Format) and goes to 20; 20 waits idle and goes to 22 when
@@ -203,78 +204,78 @@ extern "C" void startFormat__15cSharedLoginMan(cSharedLoginMan* state);
  * @param state  the shared-login manager (its state word is the first field)
  */
 // Advances the DirtySock login state machine one step; each "wait" state checks that the socket is idle.
-extern "C" void cSharedLoginMan_update(int* state)
+extern "C" void cSharedLoginMan_update(cSharedLoginMan* self)
 {
     ((cMemCard*)sharedlogin_memCard)->Update();
     int status = 0;
-    switch (*state) {
-    case 0:
+    switch (self->mState) {
+    case cSharedLoginMan::kLogin_ShutDown:
         break;
-    case 2:
+    case cSharedLoginMan::kLogin_ReadRequested:
         if (!((cMemCard*)sharedlogin_memCard)->IsBusy()) {
-            ((cSharedLoginMan*)state)->startReadAccount();
+            self->startReadAccount();
         }
         break;
-    case 6:
+    case cSharedLoginMan::kLogin_SaveRequested:
         if (!((cMemCard*)sharedlogin_memCard)->IsBusy()) {
-            ((cSharedLoginMan*)state)->startSaveAccount();
+            self->startSaveAccount();
         }
         break;
-    case 10:
+    case cSharedLoginMan::kLogin_CreateRequested:
         if (!((cMemCard*)sharedlogin_memCard)->IsBusy()) {
-            ((cSharedLoginMan*)state)->startCreateAccount();
+            self->startCreateAccount();
         }
         break;
-    case 14:
+    case cSharedLoginMan::kLogin_DeleteRequested:
         if (!((cMemCard*)sharedlogin_memCard)->IsBusy()) {
-            ((cSharedLoginMan*)state)->startDeleteAccount__15cSharedLoginMan();
+            self->startDeleteAccount();
         }
         break;
-    case 18:
+    case cSharedLoginMan::kLogin_FormatRequested:
         if (!((cMemCard*)sharedlogin_memCard)->IsBusy()) {
-            ((cSharedLoginMan*)state)->startFormat();
+            self->startFormat();
         }
         break;
-    case 3:
-    case 7:
-    case 11:
-    case 15: {
+    case cSharedLoginMan::kLogin_Reading:
+    case cSharedLoginMan::kLogin_Saving:
+    case cSharedLoginMan::kLogin_Creating:
+    case cSharedLoginMan::kLogin_Deleting: {
         int pollError = slogin_update(&status);
-        state[1] = pollError;
+        self->mError = pollError;
         if (pollError == 0) {
             if (status == 2) {
-                *state += 1;
+                self->mState += 1;
             }
         } else {
-            *state += 2;
+            self->mState += 2;
         }
         break;
     }
-    case 4:
-    case 8:
-    case 12:
-    case 16:
-    case 21:
+    case cSharedLoginMan::kLogin_ReadDone:
+    case cSharedLoginMan::kLogin_SaveDone:
+    case cSharedLoginMan::kLogin_CreateDone:
+    case cSharedLoginMan::kLogin_DeleteDone:
+    case cSharedLoginMan::kLogin_FormatDone:
         if (!((cMemCard*)sharedlogin_memCard)->IsBusy()) {
             ((cMemCard*)sharedlogin_memCard)->CheckDevice(0);
         }
         break;
-    case 19:
+    case cSharedLoginMan::kLogin_FormatWaiting:
         if (!((cMemCard*)sharedlogin_memCard)->IsBusy()) {
             ((cMemCard*)sharedlogin_memCard)->Format();
-            *state = 20;
+            self->mState = cSharedLoginMan::kLogin_Formatting;
         }
         break;
-    case 20:
+    case cSharedLoginMan::kLogin_Formatting:
         if (!((cMemCard*)sharedlogin_memCard)->IsBusy()) {
             if (cPS2MemCard::mcResult != 0) {
-                *state = 22;
+                self->mState = cSharedLoginMan::kLogin_FormatFailed;
             } else {
-                *state = 21;
+                self->mState = cSharedLoginMan::kLogin_FormatDone;
             }
         }
         break;
-    case 22:
+    case cSharedLoginMan::kLogin_FormatFailed:
         break;
     }
 }
@@ -411,13 +412,13 @@ void cSharedLoginMan::requestCreateAccount()
 INCLUDE_ASM("online/sharedloginman", requestDeleteAccount__15cSharedLoginMan);
 #ifdef SKIP_ASM
 /**
- * Requests the account operation run by startDeleteAccount__15cSharedLoginMan: sets the shared-login manager's state word to 14.
+ * Requests the account operation run by startDeleteAccount: sets mState to kLogin_DeleteRequested.
  *
  * cFEStateNetAccountMem::setStep uses it in its delete-account step ("kT_MEMDeletingPS2") and in step 26.
  */
-void cSharedLoginMan::func_00265E20()
+void cSharedLoginMan::requestDeleteAccount()
 {
-    mState = 14;
+    mState = kLogin_DeleteRequested;
 }
 #endif
 
@@ -481,12 +482,12 @@ INCLUDE_ASM("online/sharedloginman", startDeleteAccount__15cSharedLoginMan);
  *
  * Clears the result word (+0x4) and sharedlogin_cardCheckedFlag and sets the state word to 15.
  */
-void cSharedLoginMan::startDeleteAccount__15cSharedLoginMan()
+void cSharedLoginMan::startDeleteAccount()
 {
     mError = 0;
     sharedlogin_cardCheckedFlag = 0;
     slogin_startDeleteAccount();
-    mState = 15;
+    mState = kLogin_Deleting;
 }
 #endif
 

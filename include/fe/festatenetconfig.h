@@ -2,42 +2,15 @@
 #define FE_FESTATENETCONFIG_H
 #pragma interface
 
-// The online network-configuration screens (EA's d:/ssx/code/source/fe/festatenetconfig.cpp: the preview's asserts
-// at lines 554 and 641 sit between retail findOnlineCharacterRow and cFEStateAuthDNAS::onCreateScreen (cFEStateNetConfig / cFEStateAuthDNAS),
-// those at 1381-1394 between cFEStateNetAccountMem::onUpdate and cFEStateNetAccountMem::handleEvent, both cFEStateNetAccountMem methods). Two classes
-// live here, both cFEStateNet states (fe/festatenet.h, 0x6D0):
+// The network configuration screens.
 //
-// cFEStateNetConfig: screen "200net_config": picks a network adapter and a saved network configuration, connects
-// (a state machine over the memory card object cFEStateNetConfig_memCard = cMemCard::CreateInstance(), cMemCard::CreateInstance) and runs DNAS authentication. Size 0x91C:
-// cMemMan_alloc(0x91C, "cFEStateNetConfig") + cFEStateNetConfig::cFEStateNetConfig(mem, pEngine) (cFEStateNet::onNetInterruptedPopupEvent, cFEStateLogin::onNetConfigPopupEvent); its
-// unicode popup buffer at 0x71C runs to the end. Constructors cFEStateNetConfig::cFEStateNetConfig and
-// cFEStateNetConfig::cFEStateNetConfig (fe/all_in_one_festate, the
-// default one: zeroes the same fields), destructor cFEStateNetConfig__cFEStateNetConfig (frees the heap texts). Retail vtable cFEStateNetConfig_vtbl
-// (32 slots: 1 dtor, 4 onCreateScreen cFEStateNetConfig::onCreateScreen, 5 onDestroyScreen cFEStateNetConfig::onDestroyScreen, 12 onUpdate cFEStateNetConfig::onUpdate,
-// 17 onPopupEvent cFEStateNetConfig::onPopupEvent, 18 onWidgetCreate cFEStateNetConfig::onWidgetCreate, 19 onWidgetEvent cFEStateNetConfig::onWidgetEvent, 21 cFEStateNetConfig::onWidgetPair,
-// 22 cFEStateNetConfig::onWidgetListBox, 25 cFEStateNetConfig::fillHelpPopup (help), 29 cFEStateNetConfig::isOnlineState, 31 cFEStateNetConfig::onNetEvent, 32 cFEStateNetConfig::publishPresence). Methods:
-// fe/festatenetconfig 0x1B3F78-0x1B60A8. The DNAS popup cFEStateAuthDNAS (cFEStateAuthDNAS::onUpdate) writes
-// mpustrAuthError
-// through its mpParentState.
+// cFEStateNetConfig: picks a network adapter and a saved network configuration from the memory card, connects and
+// runs the DNAS authentication (fe/festateauthdnas.h).
 //
-// cFEStateNetAccountMem: the memory-card popup that loads / saves / deletes the online account (name and password)
-// on the card (EA's names: the preview's onGainTransition__21cFEStateNetAccountMemb, onLoseTransition__21...).
-// Base: cFEBlankPopup (constructor cFEBlankPopup::cFEBlankPopup = cFEStateNet's + vtable cFEBlankPopup_vtbl; it adds no members), so its
-// own fields start at 0x6D0. Size 0xB10: every allocation is cMemMan_alloc(0xB10, "cFEStateNetAccountMem") +
-// cFEStateNetAccountMem::cFEStateNetAccountMem(mem, pEngine, pParent, mode, szName, szPassword) (14 sites); the constructor stores 0xB0C last.
-// Destructor _$_21cFEStateNetAccountMem. Retail vtable cFEStateNetAccountMem_vtbl (24 slots: 1 dtor, 4 onCreateScreen cFEStateNetAccountMem::onCreateScreen, 7
-// onGainTransition cFEStateNetAccountMem::onGainTransition, 10 onLoseTransition cFEStateNetAccountMem::onLoseTransition, 12 onUpdate cFEStateNetAccountMem::onUpdate, 17 onPopupEvent
-// cFEStateNetAccountMem::onPopupEvent, 24 handleEvent cFEStateNetAccountMem::handleEvent). Methods: fe/festatenetconfig
-// 0x1B6ED0-0x1B8890.
+// cFEStateNetAccountMem: the popups that load, save, create or delete the online account on the memory card, by way
+// of cSharedLoginMan.
 //
-// Derives from cFEStateNet (fe/festatenet.h); its own members at their retail offsets. There is no On Tour DWARF for
-// these classes and the preview keeps no accessors for them, so the own fields are named from their retail use.
-// Evidence tags:
-//   [R] retail's constructors / destructors named above (and cFEStateNet's, see fe/festatenet.h);
-//   [P] the July 2003 preview (see fe/festatenet.h);
-//   [U] how retail code uses the field;
-//   [O] SSX On Tour's DWARF for the cListNode/cUIState base only.
-// Popup events: 0xF + i = option i chosen, 0x14 = back, 0x16 = the popup closed (fe/screenpopup.h).
+// docs/classes/festatenetconfig.md has the evidence for the layouts and the names.
 
 #include "layout.h"
 #include "vtable.h"
@@ -52,62 +25,53 @@ struct cUIMenu;
 struct cUIScreen;
 struct cUIThing;
 
-
 struct cFEStateNetHelpPopup;
 struct cUIState;
 
 struct cFEStateNetConfig : public cFEStateNet {
-    // cUIState (ui/uistate.h, 0x48): the vptr at 0x008:
-    //   [R] cFEStateNetConfig_vtbl (32 slots), stored by cFEStateNetConfig::cFEStateNetConfig /
-    //       cFEStateNetConfig::cFEStateNetConfig after the cFEStateNet ctor and by the destructor
-    //       cFEStateNetConfig__cFEStateNetConfig
-    // cFEStateNetConfig's notes on cUIState's fields:
-    //   mHashName: [P] cUIState::getHashName (ui/uistate.h); [R] cFEStateNetConfig::cFEStateNetConfig stores 0x31
-    //   mpEngine: [R] the ctor's engine argument; [U] passed to every child state's ctor (cMemMan_alloc(..) +
-    //       ctor(mem, mpEngine)); mpEngine + 0x18 = the state stack
-    //   mpParentState: [U] cFEStateNet::onNestedChallengePopupEvent calls its slot 17 (onPopupEvent)
-    //   mpScreen: [U] cUIEngine_addScreenByHashName result (onCreateScreen overrides),
-    //       cUIScreen::getObjectByHashName(mpScreen, ...) everywhere
-    //   mUserNum: [R] cUIState ctor -1, then cFEStateNet::cFEStateNet stores 0 (sb)
-    // cFEStateNet (fe/festatenet.h, 0x6D0)
-    // --- cFEStateNetConfig
-    int miSelectedSetting;          // 0x6D0 [R] 0; [U] onWidgetEvent cFEStateNetConfig::onWidgetEvent stores the "LBSettings" row (list + 0x319) and
-                                    //       selects it in mpLBAdapters; cFEStateNetConfig::connectWithSelectedConfig passes it to the connect call (cConnMan::connect)
-    int miNumSettings;              // 0x6D4 [R] 0; [U] cFEStateNetConfig::loadConfigs: cCommSystem_mNumNetConn clamped to 4, one list row each;
-                                    //       cFEStateNetConfig::onWidgetListBox tests > 1
-    int mbCancelled;                // 0x6D8 (name ours) [R] 0; [U] cFEStateNetConfig::onConnectingPopupEvent / cFEStateNetConfig::onDNASAuthPopupEvent: 1 when the popup is
-                                    //       cancelled (events 0xF/0x14); on 0x16 they push "NetConfigAuthPopup" /
-                                    //       cFEStateNetAccountMem only while it is 0, then clear it
-    int mbPushLogin;                // 0x6DC (name ours) [U] cFEStateNetConfig::onAccountMemPopupEvent: 1 on event 0xF, 0 on 0x15; on 0x16 it pushes
-                                    //       cFEStateLogin when set
-    int miWaitFrames;               // 0x6E0 [R] -1; [U] cFEStateNetConfig::loadConfigs sets 15; onUpdate cFEStateNetConfig::onUpdate counts it down in state 5
-    cUIListBox* mpLBAdapters;       // 0x6E4 [R] 0; [U] onWidgetCreate cFEStateNetConfig::onWidgetCreate: widget "LBAdapters"; cFEStateNetConfig::loadConfigs adds a row
-                                    //       per configuration (cUIListBox_addEntryByAsciiString)
-    cUIListBox* mpLBSettings;       // 0x6E8 [R] 0; [U] widget "LBSettings"; cFEStateNetConfig::loadConfigs reads its font/scale (+ 0x50) and adds
-                                    //       the numbered configuration names
-    cUIThing* mpPairSettings;       // 0x6EC [U] widget "PairSettings"; enabled / disabled (its slot 8) by cFEStateNetConfig::showConfigLists and the popup
-                                    //       handlers
-    int unk_6F0;                    // 0x6F0 [R] 0 in the default constructor cFEStateNetConfig::cFEStateNetConfig only; no other access seen
-    cUIMenu* mpMenuConfig;          // 0x6F4 [R] 0; [U] widget "MenuConfig"; cFEStateNetConfig::showConfigLists cUIMenu::setSelectedByIndex(.., 0 / 1)
-    cUIThing* mpConfigRectangle;    // 0x6F8 [R] 0; [U] widget "configrectangle1"; cFEStateNetConfig::showConfigLists shows / hides it (slot 9)
-    cUIThing* mpNoConfiguration;    // 0x6FC [R] 0; [U] widget "NoConfiguration"; cFEStateNetConfig::showConfigLists shows it when there is no
-                                    //       configuration
-    int mbAuthFailed;               // 0x700 (name ours) [R] 0; [U] cFEStateNetConfig::onDNASAuthPopupEvent: 1 on event 0x10, 0 on 0xF; on 0x16 it
-                                    //       pushes cFEStateAuthDNASError (with mpustrAuthError) when set
-    unsigned short* mpustrPopupText; // 0x704 [R] 0; [U] cFEStateNetConfig::onNetEvent (slot 31) frees it and stores a heap copy of a
-                                    //       unicode / ascii message (operator_new_tag + USTR_copy / strcpy1), then points the popup's message (+ 0xC4)
-                                    //       at it; the destructor frees it
-    int miState;                    // 0x708 [R] 0; [U] the connect state machine of onUpdate cFEStateNetConfig::onUpdate (0..8); cFEStateNetConfig::startConnect sets 6,
-                                    //       cFEStateNetConfig::checkCardAndLoadConfigs / cFEStateNetConfig::checkCardSlot / cFEStateNetConfig::connectWithSelectedConfig / cFEStateNetConfig::onCardErrorPopupEvent / cFEStateNetConfig::loadConfigs / cFEStateNetConfig::rescanConfigs advance it
-    int miResult;                   // 0x70C [U] cFEStateNetConfig::checkCardSlot / cFEStateNetConfig::onCardErrorPopupEvent / cFEStateNetConfig::loadConfigs / cFEStateNetConfig::rescanConfigs: the last connect result
-                                    //       (1, -200, the number of configurations)
-    unsigned short* mpustrAuthError[3]; // 0x710 [R] 0; [U] cFEStateAuthDNAS cFEStateAuthDNAS::onUpdate stores three heap unicode
-                                    //       copies of the DNAS error texts here (through its mpParentState); cFEStateNetConfig::onDNASAuthPopupEvent passes [1], [2], [0] to
-                                    //       cFEStateAuthDNASError's constructor cFEStateAuthDNASError::cFEStateAuthDNASError; the destructor frees them
-    unsigned short mustrPopupText[0x100]; // 0x71C [U] sprintf1 (unicode) target of cFEStateNetConfig::connectWithSelectedConfig / cFEStateNetConfig::showCheckingCardPopup /
-                                    //       cFEStateNetConfig::showCardErrorPopup that becomes the popup's message (+ 0xC4); extent: to the end of the object
+    int miSelectedSetting;          // 0x6D0
+    int miNumSettings;              // 0x6D4
+    int mbCancelled;                // 0x6D8 (name ours)
+    int mbPushLogin;                // 0x6DC (name ours)
+    int miWaitFrames;               // 0x6E0
+    cUIListBox* mpLBAdapters;       // 0x6E4
+    cUIListBox* mpLBSettings;       // 0x6E8
+    cUIThing* mpPairSettings;       // 0x6EC
+    int unk_6F0;                    // 0x6F0
+    cUIMenu* mpMenuConfig;          // 0x6F4
+    cUIThing* mpConfigRectangle;    // 0x6F8
+    cUIThing* mpNoConfiguration;    // 0x6FC
+    int mbAuthFailed;               // 0x700 (name ours)
+    unsigned short* mpustrPopupText; // 0x704
+    int miState;                    // 0x708
+    int miResult;                   // 0x70C
+    unsigned short* mpustrAuthError[3]; // 0x710
+    unsigned short mustrPopupText[0x100]; // 0x71C
 
-    // Methods bound to their retail symbols by asm labels.
+    // miState (names ours): 1-5 look for the network settings on the card, 6-8 connect with the chosen one.
+    enum {
+        kState_Idle = 0,
+        kState_LoadRequested = 1,
+        kState_SelectCard = 2,
+        kState_CheckCard = 3,
+        kState_LoadConfigs = 4,
+        kState_LoadDone = 5,                // the result stays up for miWaitFrames
+        kState_ConnectRequested = 6,
+        kState_ConnectSelectCard = 7,
+        kState_ConnectCheckCard = 8
+    };
+    // mMiscData of the widgets (names ours).
+    enum { kItemConnect = 0, kItemCreateConfig = 1, kItemSettings = 100, kItemAdapters = 101 };
+    enum { kMaxSettings = 4 };
+    // showCardErrorPopup's cardError, and miResult's own value beside netcnf's errors (names ours, after the texts).
+    enum {
+        kCardError_NotDetected = 2,
+        kCardError_OtherConsole = 6,
+        kCardError_Unformatted = 20,
+        kCardError_Corrupt = 24
+    };
+    enum { kResult_Unformatted = -200 };
+
     cFEStateNetConfig(cUIEngine* pEngine) __asm__("__17cFEStateNetConfigP9cUIEngine");
     cFEStateNetConfig() : cFEStateNet(0, 0)
     {
@@ -127,7 +91,7 @@ struct cFEStateNetConfig : public cFEStateNet {
         mpustrAuthError[1] = 0;
         mpustrAuthError[2] = 0;
     }
-    virtual ~cFEStateNetConfig();   // g++'s own symbol _$_17cFEStateNetConfig (the retail label renamed)
+    virtual ~cFEStateNetConfig();
     virtual void onCreateScreen();
     virtual void onDestroyScreen();
     virtual void onUpdate();
@@ -144,9 +108,9 @@ struct cFEStateNetConfig : public cFEStateNet {
     void onNoConfigPopupEvent(cUIState* popup, int event);
     void onCardErrorPopupEvent(cUIState* popup, unsigned int event);
     void loadConfigs();
-    void reportLoadResult(int err);
+    void reportLoadResult(int result);
     void showConfigLists(int configCount);
-    void rescanConfigs(int ignored);
+    void rescanConfigs(int);
     void fillHelpPopup(cFEStateNetHelpPopup* popup);
     void onConnectingPopupEvent(cUIState* popup, unsigned int kind);
     void onDNASErrorPopupEvent(cUIState* popup, int event);
@@ -154,7 +118,7 @@ struct cFEStateNetConfig : public cFEStateNet {
     void onAccountMemPopupEvent(cUIState* popup, int event);
     void onCreateConfigPopupEvent(cUIState* popup, unsigned int kind);
     void onConnectionWarningPopupEvent(cUIState* popup, int event);
-    int onNetEvent(int id, void* msgPtr);
+    int onNetEvent(int eventType, void* eventData);
     int isOnlineState() { return 0; }
     void showCheckingCardPopup(int cardSlot);
     virtual void publishPresence() {}
@@ -187,53 +151,66 @@ CHECK_SIZE(cFEStateNetConfig, 0x91C);
 RETAIL_VTABLE_ALIAS("_vt$17cFEStateNetConfig", "cFEStateNetConfig_vtbl")
 
 struct cFEStateNetAccountMem : public cFEBlankPopup {
-    // cUIState (ui/uistate.h, 0x48): the vptr at 0x008:
-    //   [R] cFEStateNetAccountMem_vtbl (24 slots), stored by cFEStateNetAccountMem::cFEStateNetAccountMem after
-    //       cFEBlankPopup's ctor (cFEBlankPopup::cFEBlankPopup, vtable cFEBlankPopup_vtbl) and by the destructor
-    //       _$_21cFEStateNetAccountMem (which restores cFEBlankPopup_vtbl before cFEStateNet's)
-    // cFEStateNetAccountMem's notes on cUIState's fields:
-    //   mHashName: [P] cUIState::getHashName (ui/uistate.h); [R] 0 (not set by
-    //       cFEStateNetAccountMem::cFEStateNetAccountMem)
-    //   mpEngine: [R] the ctor's engine argument; [U] passed to every child state's ctor (cMemMan_alloc(..) +
-    //       ctor(mem, mpEngine)); mpEngine + 0x18 = the state stack
-    //   mpParentState: [U] cFEStateNet::onNestedChallengePopupEvent calls its slot 17 (onPopupEvent)
-    //   mpScreen: [U] cUIEngine_addScreenByHashName result (onCreateScreen overrides),
-    //       cUIScreen::getObjectByHashName(mpScreen, ...) everywhere
-    //   mUserNum: [R] cUIState ctor -1, then cFEStateNet::cFEStateNet stores 0 (sb)
-    // cFEStateNet (fe/festatenet.h, 0x6D0), cFEBlankPopup (fe/feblankpopup.h, no members)
-    // --- cFEStateNetAccountMem
-    int miResult;                   // 0x6D0 [U] onPopupEvent cFEStateNetAccountMem::onPopupEvent: the event (0xF/0x10/0x11) reported to mpParentState's
-                                    //       onPopupEvent (slot 17) when the popup closes (0x16)
-    int miError;                    // 0x6D4 [R] 0; [U] cFEStateNetAccountMem::setStep / cFEStateNetAccountMem::updateDeleteReadStep / cFEStateNetAccountMem::onPopupEvent store the card result (2, 3, 6, 0x18 ..)
-    int mbCardError;                // 0x6D8 (name ours) [R] 0; [U] cFEStateNetAccountMem::updateDeleteReadStep sets it on a card read error or an
-                                    //        account mismatch, the card-change check in onUpdate
-                                    //        cFEStateNetAccountMem::onUpdate sets it; cFEStateNetAccountMem::setStep clears it in states
-                                    //        0/5/7/11/13/19/21 and skips to the error step when it is set (8 -> 9, 22
-                                    //        -> 23, 26 -> 28); onPopupEvent cFEStateNetAccountMem::onPopupEvent reports
-                                    //        error 6 when it is set
-    int miState;                    // 0x6DC [U] cFEStateNetAccountMem::setStep(self, state) stores it and sets up the state's popup text; onUpdate
-                                    //       cFEStateNetAccountMem::onUpdate and onPopupEvent cFEStateNetAccountMem::onPopupEvent switch on it
-    char mszUserName[0x11];         // 0x6E0 [R] strcpy of the constructor's 5th argument (LobbyMan mUserName / tLobbyAccount mName at
-                                    //       the call sites), AccountData in mode 3; [U] cFEStateNetAccountMem::copyToAccountData hands it to the card code (sharedlogin_setAccountName),
-                                    //       cFEStateNetAccountMem::updateDeleteReadStep compares it with AccountData
-    char mszPassword[0x11];         // 0x6F1 [R] strcpy of the 6th argument (mPassword), AccountData + 0x11 in mode 3; [U] sharedlogin_setAccountPassword,
-                                    //       cFEStateNetAccountMem::updateDeleteReadStep compares it with AccountData + 0x11
-    unsigned short mustrText[0x201]; // 0x702 [U] cFEStateNetAccountMem::setStep: sprintf1 / strcpy1 (unicode) target of the state's message,
-                                    //       passed to the popup (cFEStateNetAccountMem::showPopup); cFEStateNetAccountMem::showErrorPopup / cFEStateNetAccountMem::formatNotDetectedText / cFEStateNetAccountMem::formatFailedText; extent: up to 0xB04
-    int mbCardBusy;                 // 0xB04 [R] 0; [U] cFEStateNetAccountMem::setStep: 1 while a card operation runs (states 8/14/16/22), 0 otherwise;
-                                    //       cFEStateNetAccountMem::showErrorPopup tests it
-    int mbAccountMismatch;          // 0xB08 (name ours) [R] 0; [U] cFEStateNetAccountMem::updateDeleteReadStep sets it with miError 0x18 when the
-                                    //        card's account (AccountData) is not mszUserName / mszPassword;
-                                    //        cFEStateNetAccountMem::onPopupEvent: in step 23, OK restarts from step 0
-                                    //        when it is set
-    int miStartState;               // 0xB0C [R] by the constructor's mode: 0 -> 0, 1 -> 5, 2 -> 0xB, 3 -> 0x13 (cFEStateNetAccountMem::setStep starts there);
-                                    //       [U] cFEStateNetAccountMem::onPopupEvent restarts from it
+    int miResult;                   // 0x6D0
+    int miError;                    // 0x6D4
+    int mbCardError;                // 0x6D8 (name ours)
+    int miState;                    // 0x6DC
+    char mszUserName[0x11];         // 0x6E0
+    char mszPassword[0x11];         // 0x6F1
+    unsigned short mustrText[0x201]; // 0x702
+    int mbCardBusy;                 // 0xB04
+    int mbAccountMismatch;          // 0xB08 (name ours)
+    int miStartState;               // 0xB0C
 
-    // Methods bound to their retail symbols by asm labels.
-    cFEStateNetAccountMem(cUIEngine* pEngine, cUIState* owner, int mode, const char* name, const char* name2)
+    // The constructor's mode (names ours).
+    enum { kMode_Load = 0, kMode_Save = 1, kMode_Create = 2, kMode_Delete = 3 };
+    // miState (names ours): each mode starts at its own step.
+    enum {
+        kStep_Load = 0,
+        kStep_LoadCheckCard = 1,
+        kStep_LoadReading = 2,
+        kStep_LoadError = 3,
+        kStep_LoadDone = 4,
+        kStep_Save = 5,
+        kStep_SaveCheckCard = 6,
+        kStep_AskOverwrite = 7,
+        kStep_Saving = 8,
+        kStep_SaveError = 9,
+        kStep_SaveDone = 10,
+        kStep_Create = 11,
+        kStep_CreateCheckCard = 12,
+        kStep_AskFormat = 13,
+        kStep_Formatting = 14,
+        kStep_FormatError = 15,
+        kStep_Creating = 16,
+        kStep_CreateError = 17,
+        kStep_CreateDone = 18,
+        kStep_Delete = 19,
+        kStep_DeleteCheckCard = 20,
+        kStep_AskDelete = 21,
+        kStep_Deleting = 22,
+        kStep_DeleteError = 23,
+        kStep_DeleteDone = 24,
+        kStep_AskReplaceDamaged = 25,
+        kStep_DeletingDamaged = 26,
+        kStep_Recreating = 27,
+        kStep_RecreateError = 28,
+        kStep_RecreateDone = 29
+    };
+    // miError: the shared-login library's error (names ours, after the texts showErrorPopup picks).
+    enum {
+        kError_None = 0,
+        kError_NoAccount = 1,
+        kError_NoCard = 2,                  // or an unformatted one (cSharedLoginMan::isCardUnformatted)
+        kError_NoSpace = 3,
+        kError_Corrupt = 5,
+        kError_Damaged = 6,                 // also set when the card was changed under a question
+        kError_WrongAccount = 24            // the card holds another account than the one to delete
+    };
+    enum { kAccountBlocks = 17 };           // free space the account file needs
+
+    cFEStateNetAccountMem(cUIEngine* pEngine, cUIState* owner, int mode, const char* name, const char* password)
             __asm__("__21cFEStateNetAccountMemP9cUIEngineP8cUIStateiPCcT4");
-    // retail's destructor _$_21cFEStateNetAccountMem stays a C function (g++ 2.95 takes no asm label
-    // on a destructor); declared first, it keeps the vtable out of the units defining the overrides
     virtual ~cFEStateNetAccountMem();
     virtual void onUpdate();
     virtual void onPopupEvent(cUIState* w, unsigned int msg);
@@ -261,7 +238,7 @@ struct cFEStateNetAccountMem : public cFEBlankPopup {
     virtual int handleEvent(int msg, void* pParam);
     virtual void onCreateScreen();
     virtual bool onGainTransition(bool) { return true; }
-    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    // Overrides of base-class virtuals.
     virtual int isOnlineState() __asm__("func_001DE908");
     virtual void publishPresence() __asm__("func_001DE910");
 };

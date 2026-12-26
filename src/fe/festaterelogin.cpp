@@ -151,7 +151,6 @@ void cFEStateRelogin::onPopupEvent(cUIState* popup, unsigned int event)
 //100%
 INCLUDE_ASM("fe/festaterelogin", onVerifyPopupEvent__15cFEStateReloginPvi);
 #ifdef SKIP_ASM
-extern "C" void* lobbyman_getConnMan();
 
 /**
  * Handles the reconnect screen's popup: on its first option or back it gives up and opens the network configuration.
@@ -172,7 +171,7 @@ void cFEStateRelogin::onVerifyPopupEvent(void* item, int msg)
         cUIStateStack_popToState(&mpEngine->mStateStack);
         cUIState* state = (cUIState*)mpEngine->mStateStack.getCurrentState();
         state->mAttrState |= 0x80;
-        ((cConnMan*)lobbyman_getConnMan())->disconnect(0);
+        lobbyman_getConnMan()->disconnect(0);
         pushState(new ("cFEStateNetConfig", 0, 0) cFEStateNetConfig(mpEngine));
     } else {
         cFEStateNet::onPopupEvent((cUIState*)item, msg);

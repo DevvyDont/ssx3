@@ -160,7 +160,7 @@ void cCommSystem::update()
         break;
     case kNetConn_ConnectRequested:
         if (NetConnStatus('onln', 0, 0) == 0) {
-            NetConnConnect(cCommSystem::mNetConns + 0x80 + (mActiveNetConn << 8), 0);
+            NetConnConnect(mNetConns[mActiveNetConn].mPath, 0);
             mNetConnState = kNetConn_Starting;
         }
         break;
