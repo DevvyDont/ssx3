@@ -50,7 +50,7 @@ INCLUDE_ASM("be/beintcharacter", getName__21cBECharacterInterfacei);
  */
 const char* cBECharacterInterface::getName(int rider)
 {
-    return &cBELibrary::characterDB[cBELibrary_getCharacterID(rider)];
+    return cBELibrary::characterDB[cBELibrary_getCharacterID(rider)].cName;
 }
 #endif
 
@@ -79,7 +79,7 @@ const char* cBECharacterInterface::getShortName(int rider)
     int characterId = cBELibrary_getCharacterID(rider);
     int index = cBELibrary::getCheatCharacterID(rider);
     if (index >= 10 && index < 30) {
-        return &D_0043FA38_0014EE58[index];
+        return D_0043FA38_0014EE58[index].data;
     }
     return cBELibrary::characterDB[characterId].cShortName;
 }
@@ -106,7 +106,7 @@ extern sNetEntry8_0043FA38 D_0043FA38[];
 const char* cBECharacterInterface::getShortNameByCharacter(int player, int index)
 {
     if (index >= 10 && index < 30) {
-        return &D_0043FA38[index];
+        return D_0043FA38[index].data;
     }
     return cBELibrary::characterDB[player].cShortName;
 }

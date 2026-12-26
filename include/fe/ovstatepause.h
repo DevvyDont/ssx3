@@ -60,6 +60,15 @@ struct cOVTemplate_PauseMenu : public cOVState {
     //   mpScreen: [U] unused by the template (it keeps its own mpPauseScreen at 0xC0)
     // cOVState (fe/ovstate.h, 0x9C)
     // --- cOVTemplate_PauseMenu (On Tour: size 0xD8)
+    // A row's option (mPauseMenuOptions; the row's mMiscData). Names ours, after the texts of gPauseMenuTexts.
+    enum {
+        kPAUSE_NONE = 0, kPAUSE_RETURN = 1, kPAUSE_RESTART = 2, kPAUSE_OPTIONS = 3, kPAUSE_AUDIO = 4,
+        kPAUSE_QUIT = 5, kPAUSE_GIVEUP = 6, kPAUSE_RESTARTCHALLENGE = 7, kPAUSE_QUITCHALLENGE = 8,
+        kPAUSE_QUITCOMPETITION = 9, kPAUSE_SESSION = 10, kPAUSE_TRANSPORT = 11, kPAUSE_MESSAGES = 12,
+        kPAUSE_QUITONLINE = 13, kPAUSE_NUM = 14
+    };
+    enum { kMaxRows = 8 };
+
     int mPauseMenuOptions[8];       // 0x09C [O]; [U] the subclasses' onCreateScreen copy the option ids here;
                                     //       onCreateScreen / onGainTransition / onGainFocus index row i
     int mPauseMenuNumOptions;       // 0x0BC [O]; [U] set to 5..7 (2/3 online) by the subclasses' onCreateScreen;
@@ -266,6 +275,10 @@ CHECK_OFFSET(cOVState_PAUSE_ONLINE_ERROR, miStartPingTick, 0x9C);
 CHECK_OFFSET(cOVState_PAUSE_ONLINE_ERROR, mbShouldDisplayAuxInfo, 0xA0);
 CHECK_SIZE(cOVState_PAUSE_ONLINE_ERROR, 0xA4);
 RETAIL_VTABLE_ALIAS("_vt$27cOVState_PAUSE_ONLINE_ERROR", "cOVState_PAUSE_ONLINE_ERROR_vtbl")
+
+// The pause menu's options (kPAUSE_...): their texts and their help lines, by name.
+extern const char* gPauseMenuTexts[] __asm__("str_H_J");
+extern const char* gPauseMenuHelpTexts[] __asm__("str_H_J_b");
 
 extern char cOVState_PAUSE_BIGCHAL_vtbl[];
 extern char cOVState_PAUSE_COMPETE_vtbl[];

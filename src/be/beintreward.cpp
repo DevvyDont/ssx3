@@ -19,6 +19,7 @@
 #include "bx/bxutil.h"
 #include "bx/memnew.h"
 #include "fe/ovstatehud.h"
+#include "fe/messagecenter.h"
 
 //99.84%
 INCLUDE_ASM("be/beintreward", cBERewardInterface_getThis__Fv);

@@ -16,6 +16,7 @@
 #include "bx/memnew.h"
 #include "fe/ovstate.h"
 #include "fe/ovstatehud.h"
+#include "fe/messagecenter.h"
 
 struct cReplayFramePtr;
 

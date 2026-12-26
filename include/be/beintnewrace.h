@@ -177,6 +177,10 @@ struct cBENewRaceInterface : public cBEInterface {
     static int getGameMode();
     static int getGameEvent();
     static int getGamePath();
+    // (Inline questions, names ours: some of retail's code compares through a bool.)
+    static bool isGameMode(int gameMode);
+    static bool isGameEvent(int gameEvent);
+    static bool isGamePath(int gamePath);
     static int getNextLocationID();
     static int isDebugBAMLocation();
     static void setDebugNonBAMLocation();
@@ -353,6 +357,15 @@ inline int cBENewRaceInterface::getGameEvent() {
 }
 inline int cBENewRaceInterface::getGamePath() {
     return cBENewRaceInterface_newRace.cGamePath;
+}
+inline bool cBENewRaceInterface::isGameMode(int gameMode) {
+    return cBENewRaceInterface_newRace.cGameMode == gameMode;
+}
+inline bool cBENewRaceInterface::isGameEvent(int gameEvent) {
+    return cBENewRaceInterface_newRace.cGameEvent == gameEvent;
+}
+inline bool cBENewRaceInterface::isGamePath(int gamePath) {
+    return cBENewRaceInterface_newRace.cGamePath == gamePath;
 }
 inline void cBENewRaceInterface::setLocationID(int locationIndex)
 {

@@ -17,6 +17,7 @@
 #include "bx/memory.h"
 #include "bx/ps2main.h"
 #include "fe/ovstatehud.h"
+#include "fe/messagecenter.h"
 #include "libc.h"
 #include "main/game.h"
 #include "main/gamemode.h"

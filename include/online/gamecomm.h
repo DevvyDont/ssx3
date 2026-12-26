@@ -264,6 +264,13 @@ struct cGameComm {
     cGameComm(int port, int isServer);
     ~cGameComm();
     static void operator delete(void* p) { operator_delete((int*)p); }
+    // The two countdowns an open menu runs under, -1 while they stand still (inline in every menu; names ours).
+    bool isTimeUp() const { return mPauseTimeout == 0 || mOverlayTimeout == 0; }
+    void clearTimeouts()
+    {
+        mPauseTimeout = -1;
+        mOverlayTimeout = -1;
+    }
     void startServerPing(int serverAddr, int durationSecs);
     void armLinkTimeout(int timeoutFrames, int forceArm);
     static void destroy();

@@ -8,6 +8,7 @@
 #include "be/belibrary.h"
 #include "bx/memnew.h"
 #include "fe/ovstatehud.h"
+#include "fe/messagecenter.h"
 
 //99.58%
 INCLUDE_ASM("be/beintaggression", cBEAggressionInterface_getThis__Fv);

@@ -36,6 +36,7 @@
 #include "visualfx/renderstateman.h"
 #include "ealib/threads.h"
 #include "fe/ovstatehud.h"
+#include "fe/messagecenter.h"
 #include "main/gameobjnodes.h"
 #include "movie/movieplayer.h"
 #include "object/railmannode.h"
