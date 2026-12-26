@@ -46,4 +46,6 @@ RETAIL_VTABLE_ALIAS("_vt$13cFEStateTitle", "cFEStateTitle_vtbl")
 
 extern void* cFEStateTitle_vtbl[];
 
+extern int gTitleScreenDelay;      // the frames until the title's menu may open; 0 once it has
+
 #endif

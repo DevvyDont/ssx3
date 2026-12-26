@@ -127,6 +127,8 @@ public:
     static signed char fileLanguageTable[] __asm__("cFELocale_fileLanguageTable");
 };
 
+extern const char* gLocaleFilenames[];     // the text files' names
+
 CHECK_SIZE(tAttrLocale, 0x1);
 
 CHECK_OFFSET(cFELocale, mpLocaleFile, 0x008);

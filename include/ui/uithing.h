@@ -28,6 +28,8 @@
 #include "layout.h"
 #include "vtable.h"
 #include "bx/math3d.h"
+#include "bx/hashvalue.h"
+#include "bool32.h"
 #include "render/argb.h"
 #include "util/list.h"
 
@@ -207,6 +209,11 @@ struct cUIThing : public cListNode {
     int getPivot() const { return mAttr.mPivot; }
     void setHashName(unsigned int hashName) { mHashName = hashName; }
     int getHashName() const { return mHashName; }
+    bool32 isNamed(const char* name) const        // (name ours)
+    {
+        int hashName = mHashName;
+        return hashName == GetHashValue32(name);
+    }
     void setParent(cUIThing* parent);
     cUIThing* getParent() { return mpParent; }
     void getPosition(t3Vector& out) const { out = mPosition; }

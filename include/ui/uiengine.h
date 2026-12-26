@@ -22,6 +22,7 @@
 #include "ui/uianimation.h"
 #include "ui/uitexturebank.h"
 #include "bx/memory.h"
+#include "bx/hashvalue.h"
 
 class cUICustomInterface;
 struct cUIState;
@@ -50,6 +51,7 @@ struct cUIEngine {
                                            //      [R]); [U] cUITextureBank::getElementByHashname(&mTextureBank, ...)
 
     cTextureElement* getElement(unsigned int id) { return mTextureBank.getElementByHashname(id); }      // [O]
+    cTextureElement* getElement(const char* name) { return getElement(GetHashValue32(name)); }          // (ours)
     cUIFontInterface* getFontInterface() const { return mpFontInterface; }                             // [O]
     void setFontInterface(cUIFontInterface* pFontInterface) { mpFontInterface = pFontInterface; }
     void setInput(cUIInput* pInput) { mpInput = pInput; }
@@ -63,6 +65,11 @@ struct cUIEngine {
     int loadFile(const char* pszFilename);   // [O] pszFilename (bool in On Tour)
     cUIScreen* addScreenByHashName(cUIState* pState, unsigned int hashname, cUIScreen* pScreen)
         __asm__("cUIEngine_addScreenByHashName");
+    // addScreenByHashName by the screen's name (ours).
+    cUIScreen* addScreen(cUIState* pState, const char* name)
+    {
+        return addScreenByHashName(pState, GetHashValue32(name), 0);
+    }
     void render2D();
     void render3D();
     void update();
