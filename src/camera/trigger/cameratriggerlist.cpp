@@ -325,11 +325,6 @@ void cCameraTriggerList::purge()
 }
 #endif
 
-struct cCameraTriggerList2 {
-    void** arr; // 0x0
-    int count; // 0x4
-};
-
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerlist", findTrigger__18cCameraTriggerListi);
 #ifdef SKIP_ASM
@@ -354,29 +349,17 @@ int* cCameraTriggerList::findTrigger(int key)
 #endif
 
 //100%
-INCLUDE_ASM("camera/trigger/cameratriggerlist", cCameraTriggerList_insert__FP19cCameraTriggerList2Pvi);
+INCLUDE_ASM("camera/trigger/cameratriggerlist", insert__18cCameraTriggerListP14tCameraTriggeri);
 #ifdef SKIP_ASM
-/**
- * Stores a trigger in the list, either appended or written into a given slot.
- *
- * A negative @p idx appends the item when fewer than 120 are stored. A non-negative @p idx overwrites that slot
- * with no bounds check and does not change the count.
- *
- * @param list  list to modify
- * @param item  trigger to store
- * @param idx   slot to overwrite, or negative to append
- * @return false if an append found the list full, otherwise true
- */
-bool cCameraTriggerList_insert(cCameraTriggerList2* list, void* item, int idx)
+// Puts a trigger into a slot, or with a negative one after the last.
+bool cCameraTriggerList::insert(tCameraTrigger* trigger, int index)
 {
-    if (idx < 0) {
-        if (list->count >= 0x78) {
-            return false;
-        }
-        list->arr[list->count] = item;
-        list->count++;
+    if (index < 0) {
+        if (NumTriggers >= kMaxTriggers) return false;
+        Triggers[NumTriggers] = trigger;
+        NumTriggers++;
     } else {
-        list->arr[idx] = item;
+        Triggers[index] = trigger;
     }
     return true;
 }
@@ -386,7 +369,6 @@ bool cCameraTriggerList_insert(cCameraTriggerList2* list, void* item, int idx)
 INCLUDE_ASM("camera/trigger/cameratriggerlist", loadFromFile__18cCameraTriggerListPCc);
 #ifdef SKIP_ASM
 extern "C" void FILE_loadpackat(const char* name, void* buf, int size);
-extern "C" int cCameraTriggerList_loadFromBuffer(cCameraTriggerList* self, void* buf);
 // PORT: operator_new__FUi takes (size, tag, flags, align) here.
 
 /**
@@ -394,12 +376,12 @@ extern "C" int cCameraTriggerList_loadFromBuffer(cCameraTriggerList* self, void*
  *
  * Returns 1 without changing anything if the file does not exist. Otherwise it clears the list with
  * cCameraTriggerList::reset(), reads the file into a "Read Buffer" (FILE_loadpackat unpacks it if packed),
- * parses it with cCameraTriggerList_loadFromBuffer() and frees the buffer. cCameraTriggerMan::loadTriggers()
+ * parses it with loadFromBuffer() and frees the buffer. cCameraTriggerMan::loadTriggers()
  * passes a nonzero result on as an error.
  *
  * @param name  file to load
  * @return 0 on success, 1 if the file is missing, 2 if the buffer could not be allocated, otherwise the
- *         error from cCameraTriggerList_loadFromBuffer()
+ *         error from loadFromBuffer()
  */
 int cCameraTriggerList::loadFromFile(const char* name)
 {
@@ -410,7 +392,7 @@ int cCameraTriggerList::loadFromFile(const char* name)
     void* buf = operator_new(size, "Read Buffer", 0x100, 0);
     FILE_loadpackat(name, buf, size);
     if (buf != 0) {
-        int status = loadFromBuffer(buf);
+        int status = loadFromBuffer((char*)buf);
         cMemMan_free(buf);
         return status;
     }
@@ -419,63 +401,37 @@ int cCameraTriggerList::loadFromFile(const char* name)
 #endif
 
 //100%
-INCLUDE_ASM("camera/trigger/cameratriggerlist", cCameraTriggerList_loadFromBuffer);
+INCLUDE_ASM("camera/trigger/cameratriggerlist", loadFromBuffer__18cCameraTriggerListPc);
 #ifdef SKIP_ASM
-// readHeader is called with the expected version as a third argument here.
-extern "C" int cCameraTriggerList_readHeader_K3(cCameraTriggerList* self, void* buffer, int version) __asm__("readHeader__18cCameraTriggerListPv");
-extern "C" int readTrigger_2(void* buffer, void* trigger, int version) __asm__("readTrigger");
-// PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
-// result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
-// PORT: operator_new__FUi takes (size, tag, flags, align) here.
+extern "C" int get_uint(char** src, unsigned int& value);        // util/commdata.cpp
+int readTrigger(char** src, tCameraTrigger*& trigger, int cookie);
+int readVolume(char** src, cCTVolume*& vol, int cookie);
+int readAction(char** src, cCTAction*& action, int cookie);
+int readBoundObj(char** src, cCTBoundObj*& bound, int cookie);
 
-struct tCameraTrigger_K3 {
-    int f0;
-    int f4;
-    int f8;
-    int fC;
-    int f10;
-    int pad[2];
-    int f1C;
-    int f20;
-    tCameraTrigger_K3() { f1C = 4; f8 = 0; fC = 0; f10 = 0; f0 = 0; f4 = 3; }
-};
-
-/**
- * Parses a camera trigger file image into the list's trigger array.
- *
- * Reads the version cookie, which must be kCookie (7), and the header (including the trigger count). It then allocates
- * the "Camera Trigger Array" and reads each trigger with readTrigger(). A failed trigger is destroyed and its
- * error returned, leaving the triggers before it in place.
- *
- * @param buf    start of the file image
- * @return eCamLoadErrorNone on success, eCamLoadErrorCookieMismatch for a wrong version, otherwise readTrigger's
- *         error
- */
-int cCameraTriggerList::loadFromBuffer(void* buf)
+// A trigger that cannot be read ends it with its error; the ones before it stay.
+int cCameraTriggerList::loadFromBuffer(char* buffer)
 {
-    cCameraTriggerList* self = (cCameraTriggerList*)this;
-    void* cur = buf;
-    self->initHeader();
-    self->readCookie(&cur);
-    if (self->Cookie != kCookie) {
-        self->Cookie = kCookie;
+    char* src = buffer;
+    initHeader();
+    readCookie(&src);
+    if (Cookie != kCookie) {
+        Cookie = kCookie;
         return eCamLoadErrorCookieMismatch;
     }
-    int status = cCameraTriggerList_readHeader_K3(self, &cur, kCookie);
-    if (status != eCamLoadErrorNone)
-        return status;
-    self->Triggers = (tCameraTrigger**)operator_new(self->NumTriggers * 4, "Camera Trigger Array", 0, 0);
-    for (int i = 0; i < self->NumTriggers; i++) {
-        tCameraTrigger_K3* newTrig = new ("Camera Trigger", 0, 0) tCameraTrigger_K3;
-        status = readTrigger_2(&cur, &newTrig, self->Cookie);
+    int status = readHeader(&src, kCookie);
+    if (status != eCamLoadErrorNone) return status;
+    Triggers = new ("Camera Trigger Array", 0, 0) tCameraTrigger*[NumTriggers];
+    for (int i = 0; i < NumTriggers; i++) {
+        tCameraTrigger* trigger = new ("Camera Trigger", 0, 0) tCameraTrigger;
+        status = readTrigger(&src, trigger, Cookie);
         if (status != eCamLoadErrorNone) {
-            if (newTrig != 0)
-                tCameraTrigger__tCameraTrigger(newTrig, 3);
+            if (trigger) delete trigger;
             return status;
         }
-        cCameraTriggerList_insert((cCameraTriggerList2*)self, newTrig, i);
+        insert(trigger, i);
     }
-    self->Cookie = kCookie;
+    Cookie = kCookie;
     return eCamLoadErrorNone;
 }
 #endif
@@ -514,144 +470,74 @@ void cCameraTriggerList::initHeader()
 }
 #endif
 
-extern "C" int get_uint(void* buffer, void* dest);
 
 //100%
-INCLUDE_ASM("camera/trigger/cameratriggerlist", cCameraTriggerList_readCookie__FP18cCameraTriggerListPv);
+INCLUDE_ASM("camera/trigger/cameratriggerlist", readCookie__18cCameraTriggerListPPc);
 #ifdef SKIP_ASM
-/**
- * Reads a trigger file's version cookie into the list.
- *
- * Stores the next uint from the stream in Cookie (the format version); cCameraTriggerList_loadFromBuffer()
- * requires 7.
- *
- * @param buffer  pointer to the stream's read cursor
- */
-void cCameraTriggerList::readCookie(void* buffer)
+void cCameraTriggerList::readCookie(char** src)
 {
-    get_uint(buffer, &Cookie);
+    get_uint(src, (unsigned int&)Cookie);
 }
 #endif
 
 //100%
-INCLUDE_ASM("camera/trigger/cameratriggerlist", readHeader__18cCameraTriggerListPv);
+INCLUDE_ASM("camera/trigger/cameratriggerlist", readHeader__18cCameraTriggerListPPci);
 #ifdef SKIP_ASM
-// The unit declares get_uint with C++ linkage; the target calls the unmangled symbol.
-int get_uint_c(void* buffer, void* dest) __asm__("get_uint");
-
-/**
- * Reads a trigger file's header fields into the list.
- *
- * Reads three uints, in order, into +0x10, the trigger count (+0x04) and +0x08.
- *
- * @param buffer  pointer to the stream's read cursor
- * @return always 0
- */
-int cCameraTriggerList::readHeader(void* buffer)
+int cCameraTriggerList::readHeader(char** src, int cookie)
 {
-    get_uint_c(buffer, &Time);
-    get_uint_c(buffer, &NumTriggers);
-    get_uint_c(buffer, &NextID);
-    return 0;
+    get_uint(src, (unsigned int&)Time);
+    get_uint(src, (unsigned int&)NumTriggers);
+    get_uint(src, NextID);
+    return eCamLoadErrorNone;
 }
 #endif
 
 //100%
-INCLUDE_ASM("camera/trigger/cameratriggerlist", readTrigger);
+INCLUDE_ASM("camera/trigger/cameratriggerlist", readTrigger__FPPcRP14tCameraTriggeri);
 #ifdef SKIP_ASM
-extern "C" void get_uint_2(int, void*) __asm__("get_uint");
-extern "C" int readVolume_C428(int, void*, int) __asm__("readVolume");
-extern "C" int readAction_C428(int, void*, int) __asm__("readAction");
-
-/**
- * Reads one camera trigger from a trigger-list buffer.
- *
- * Reads two uints into the trigger's first two words, then its volume (offset 8) with readVolume() and, while
- * each step returns 0, two actions (offsets 0xC and 0x10) with readAction(). The caller
- * cCameraTriggerList_loadFromBuffer() treats the result as an error code.
- *
- * @param cursor  pointer to the buffer's read cursor
- * @param trigger  pointer to the trigger being filled
- * @param cookie  the trigger list's format version (7), passed to each step
- * @return 0, or the first nonzero step result (4, 5 or 6)
- */
-extern "C" int readTrigger(int cursor, char **trigger, int cookie) {
+// They give one of eCamLoadErrorStatus. Only the first of them uses the version of the file, to hand it on.
+int readTrigger(char** src, tCameraTrigger*& trigger, int cookie)
+{
     int status;
-    get_uint_2(cursor, *trigger);
-    get_uint_2(cursor, *trigger + 4);
-    status = readVolume_C428(cursor, *trigger + 8, cookie);
-    if (status == 0) {
-        status = readAction_C428(cursor, *trigger + 0xC, cookie);
-        if (status == 0) {
-            status = readAction_C428(cursor, *trigger + 0x10, cookie);
-        }
+    get_uint(src, trigger->TriggerID);
+    get_uint(src, trigger->GameMode);
+    status = readVolume(src, trigger->Volume, cookie);
+    if (status == eCamLoadErrorNone) {
+        status = readAction(src, trigger->EnterAction, cookie);
+        if (status == eCamLoadErrorNone) status = readAction(src, trigger->ExitAction, cookie);
     }
     return status;
 }
 #endif
 
 //100%
-INCLUDE_ASM("camera/trigger/cameratriggerlist", readVolume);
+INCLUDE_ASM("camera/trigger/cameratriggerlist", readVolume__FPPcRP9cCTVolumei);
 #ifdef SKIP_ASM
-/**
- * Reads a camera trigger volume as one step of readTrigger() (get_camvolume()).
- *
- * @param reader  pointer to the stream's read cursor
- * @param out  receives the new volume
- * @return 0 on success, or error code 4 when get_camvolume() fails
- */
-extern "C" int readVolume(void* reader, void** out) {
-    return (get_camvolume(reader, out) != 0) ? 0 : 4;
+int readVolume(char** src, cCTVolume*& vol, int cookie)
+{
+    return get_camvolume(src, vol) != 0 ? eCamLoadErrorNone : eCamLoadErrorInvalidVolumeType;
 }
 #endif
 
 //100%
-INCLUDE_ASM("camera/trigger/cameratriggerlist", readBoundObj);
+INCLUDE_ASM("camera/trigger/cameratriggerlist", readBoundObj__FPPcRP11cCTBoundObji);
 #ifdef SKIP_ASM
-/**
- * Reads a camera bound object as one step of readAction() (get_camboundobj()).
- *
- * @param reader  pointer to the stream's read cursor
- * @param out  receives the new bounding object
- * @return 0 on success, or error code 5 when get_camboundobj() fails
- */
-extern "C" int readBoundObj(void* reader, void** out) {
-    return (get_camboundobj(reader, out) != 0) ? 0 : 5;
+int readBoundObj(char** src, cCTBoundObj*& bound, int cookie)
+{
+    return get_camboundobj(src, bound) != 0 ? eCamLoadErrorNone : eCamLoadErrorInvalidBoundObjType;
 }
 #endif
 
 //100%
-INCLUDE_ASM("camera/trigger/cameratriggerlist", readAction);
+INCLUDE_ASM("camera/trigger/cameratriggerlist", readAction__FPPcRP9cCTActioni);
 #ifdef SKIP_ASM
-extern "C" int get_camaction(int, cCTAction**, int);
-extern "C" void get_camspline(int, cCTSpline**);
-extern "C" int readBoundObj_C510(int, cCTBoundObj**, int) __asm__("readBoundObj");
-
-/**
- * Reads one camera trigger action, including its bound object or spline.
- *
- * Reads the action with get_camaction(). A bounded action (type 1) then reads its bound object with
- * readBoundObj(); a spline action (type 2) reads its spline with get_camspline().
- *
- * @param cursor  pointer to the buffer's read cursor
- * @param actionOut  receives the new action
- * @param cookie  the trigger list's format version, passed through
- * @return 0 on success, readBoundObj()'s error code 5, or 6 when get_camaction() returns 0 (it always counts
- *         the 4-byte type word, so 6 looks unreachable)
- */
-extern "C" int readAction(int cursor, cCTAction** actionOut, int cookie) {
-    if (get_camaction(cursor, actionOut, cookie) == 0) {
-        return 6;
-    }
-    cCTAction* action = *actionOut;
-    if (action->Type == eCTActionBoundedCam) {
-        return readBoundObj_C510(cursor, &static_cast<cCTActionBoundedCam*>(action)->BoundObj, cookie);
-    }
-    if (action->Type == eCTActionSpline) {
-        get_camspline(cursor, &static_cast<cCTActionSpline*>(action)->Spline);
-        return 0;
-    }
-    return 0;
+int readAction(char** src, cCTAction*& action, int cookie)
+{
+    if (get_camaction(src, action) == 0) return eCamLoadErrorInvalidActionType;
+    if (action->Type == eCTActionBoundedCam)
+        return readBoundObj(src, static_cast<cCTActionBoundedCam*>(action)->BoundObj, cookie);
+    if (action->Type == eCTActionSpline) get_camspline(src, static_cast<cCTActionSpline*>(action)->Spline);
+    return eCamLoadErrorNone;
 }
 #endif
 

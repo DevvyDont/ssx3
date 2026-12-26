@@ -170,8 +170,6 @@ CHECK_SIZE(CameraCollisionCallback, 0x8);
 // The one instance (D_004C5830; built by the static initialiser func_00175A20, destroyed by it with flags 2).
 extern cCameraTriggerMan gCamTriggerMan;
 
-extern "C" int readBoundObj(void* reader, void** out);
-extern "C" int readVolume(void* reader, void** out);
 void gCamTriggerMan_resolve(void* self, int pFileBuffer);
 
 #endif /* CAMERA_TRIGGER_CAMERATRIGGERMAN_H */

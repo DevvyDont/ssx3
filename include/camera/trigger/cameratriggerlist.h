@@ -16,10 +16,7 @@ struct tCameraTrigger;
 struct cCTVolume;               // camera/trigger/cameratriggervolumes.h
 struct cCTAction;               // camera/trigger/cameratriggeractions.h
 
-// A trigger's node in the world's space hash (On Tour cCTNode : cTypedSpaceNode : Node, 0x10; the same shape as
-// object/railspacenode.h's cRailSpaceNode). [R] the trigger ctor inlined in cCameraTriggerList_loadFromBuffer sets
-// type 4 (tCameraTrigger +0x1C); [U] the hash walks (descend / WalkList_4848 in cameratriggerfactory, walk_D320 in
-// cameratriggerman) follow next, keep the nodes whose type is 4 and take their Trigger (+0xC).
+// A trigger's node in the world's octree, of type kSNT_CameraTrigger.
 struct cCTNode : cTypedSpaceNode {
     tCameraTrigger* Trigger;        // 0 while it is not filed
 };
@@ -27,12 +24,8 @@ struct cCTNode : cTypedSpaceNode {
 CHECK_OFFSET(cCTNode, Trigger, 0x0C);
 CHECK_SIZE(cCTNode, 0x10);
 
-// One camera trigger (On Tour struct tCameraTrigger, 0x24): a volume, the actions played on entering / leaving it and
-// its space-hash node. [R] cCameraTriggerList_loadFromBuffer: new (0x24, "Camera Trigger") with the inline ctor
-// (view tCameraTrigger_K3: TriggerID 0, GameMode 3, Volume / EnterAction / ExitAction 0, SpaceNode.type 4), one per
-// Triggers[] entry; [U] cCameraTriggerMan::checkCollisions records TriggerID on the trigger stack and plays EnterAction /
-// ExitAction (doTriggerAction_D320).
-
+// Where it is, and what it does to the camera of a rider who comes in or goes out. The names are EA's, from SSX On
+// Tour's debug data.
 struct tCameraTrigger {
     unsigned int TriggerID;         // 0x00 [O]; [R] ctor 0; [U] checkCollisions: recordEnter / recordExit key
     unsigned int GameMode;          // 0x04 [O]; [R] ctor 3
@@ -41,7 +34,15 @@ struct tCameraTrigger {
     cCTAction* ExitAction;          // 0x10 [O]; [R] ctor 0; [U] checkCollisions plays it on exit
     cCTNode SpaceNode;              // 0x14 [O]; [R] ctor: type (0x1C) = 4
 
-    // Destructor: g++ 2.95 names its symbol itself (_$_<n>cX).
+    tCameraTrigger()
+    {
+        SpaceNode.settype(kSNT_CameraTrigger);
+        Volume = 0;
+        EnterAction = 0;
+        ExitAction = 0;
+        TriggerID = 0;
+        GameMode = 3;
+    }
     ~tCameraTrigger();
     static void operator delete(void* p) { operator_delete((int*)p); }
 };
@@ -67,7 +68,7 @@ enum eCamLoadErrorStatus {
 struct cCameraTriggerList {
     // The trigger file version this build reads (name ours): [U] loadFromBuffer rejects any other Cookie and passes it
     // to readHeader and readTrigger.
-    enum { kCookie = 7 };
+    enum { kCookie = 7, kMaxTriggers = 120 };
     tCameraTrigger** Triggers;      // 0x00 [O]; [U] loadFromBuffer allocates it (NumTriggers entries)
     int NumTriggers;                // 0x04 [O]; [U] readHeader reads it from the stream
     unsigned int NextID;            // 0x08 [O]; [U] readHeader reads it
@@ -80,10 +81,11 @@ struct cCameraTriggerList {
     void purge();
     int* findTrigger(int key);
     int loadFromFile(const char* name);
-    int loadFromBuffer(void* buf) __asm__("cCameraTriggerList_loadFromBuffer");
+    int loadFromBuffer(char* buffer);
+    bool insert(tCameraTrigger* trigger, int index);
     void initHeader();
-    void readCookie(void* buffer) __asm__("cCameraTriggerList_readCookie__FP18cCameraTriggerListPv");
-    int readHeader(void* buffer);
+    void readCookie(char** src);
+    int readHeader(char** src, int cookie);
 
     // Constructor (bound to its retail symbol) / destructor (g++ 2.95 names it _$_<n>cX).
     cCameraTriggerList();

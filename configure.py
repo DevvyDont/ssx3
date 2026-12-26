@@ -111,6 +111,9 @@ UNIT_CFLAGS = {
         "intersect/nash", "intersect/overlaplist", "intersect/intersect", "intersect/all_in_one_intersect",
         "camera/trigger/cameratriggerman", "object/railmannode", "object/railmodifier",
         "world/ps2chunkresolve")},
+    # The camera triggers' shapes (limitPoint, worldPoint, containsPoint: 8 functions) are SSX On Tour's code line for
+    # line only with the flag; the unit's 17 others are the same with and without it (2026-12-25).
+    "camera/trigger/cameratriggervolumes": "-fforce-addr",
     # cRollerModifier::update, Collision and the constructors are plain C++ only with the flag (2026-12-24).
     "object/rollermodifier": "-fforce-addr",
     # drawRect is SSX On Tour's code line for line only with the flag; the unit's other functions stay

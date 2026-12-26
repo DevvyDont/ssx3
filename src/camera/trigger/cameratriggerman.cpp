@@ -670,14 +670,14 @@ bool cCameraTriggerStack::recordExitGetNext(unsigned int triggerID, bool* playEn
     if (NumTriggers != 0) {
         int newTop = TriggerIDStack[NumTriggers - 1];
         if (newTop == LastEnterPlayed) {
-            *playEnter = 0;
+            *playEnter = false;
         } else {
-            *playEnter = 1;
+            *playEnter = true;
             *enterToPlay = newTop;
         }
         return false;
     }
-    *playEnter = 0;
+    *playEnter = false;
     return true;
 }
 #endif
