@@ -9,6 +9,7 @@
 #include "bx/memory.h"
 #include "ealib/mem.h"
 #include "ealib/pathlib.h"
+#include "ealib/threads.h"
 #include "ealib/timer.h"
 #include "fe/ovstate.h"
 #include "libc.h"
@@ -32,7 +33,6 @@ tPathPlayer* pathxSND_getPlayer(int slot)
     return pathxSND_players[slot];
 }
 #endif
-
 
 //100%
 INCLUDE_ASM("sound/pathfinderplat", pathxSND_alloc);
@@ -81,7 +81,7 @@ INCLUDE_ASM("sound/pathfinderplat", pathxSND_syncTask);
  *
  * @return 0
  */
-extern "C" int pathxSND_syncTask()
+extern "C" int pathxSND_syncTask(int mode, int late)
 {
     if (pathxSND_syncCallback != 0) {
         pathxSND_syncCallback();
@@ -95,7 +95,6 @@ INCLUDE_ASM("sound/pathfinderplat", pathxSND_init);
 #ifdef SKIP_ASM
 extern "C" void REAL_abortmessage();
 void printf_view() __asm__("printf");
-extern "C" void SYNCTASK_add(int (*fn)(), int a, int b);
 extern void (*pathxSND_abortHook)();
 extern void (*pathxSND_printHook)();
 
@@ -136,7 +135,6 @@ extern "C" void pathxSND_init(void (*cb)(), void (*client)())
 //100%
 INCLUDE_ASM("sound/pathfinderplat", pathxSND_shutdown);
 #ifdef SKIP_ASM
-extern "C" void SYNCTASK_del(int (*fn)());
 void SNDSYS_remove100hzclient_view(void (*client)()) __asm__("SNDSYS_remove100hzclient");
 
 /**
@@ -295,7 +293,7 @@ INCLUDE_ASM("sound/pathfinderplat", pathxSND_addBank);
  * @param bankHandle  the loaded bank handle
  * @return c, or -13 when no record is free
  */
-extern "C" int pathxSND_addBank(int slotIndex, int bankName, int bankIndex, int bankHandle)
+extern "C" int pathxSND_addBank(int slotIndex, char* bankName, int bankIndex, int bankHandle)
 {
     int i = pathxSND_findBank(slotIndex, bankIndex);
     if (i >= 0 || (i = pathxSND_findBank(-1, -1)) >= 0) {
@@ -410,8 +408,6 @@ extern "C" int pathxSND_getPlayerSize(int n, int maxChunks)
 //100%
 INCLUDE_ASM("sound/pathfinderplat", pathxSND_openPlayer);
 #ifdef SKIP_ASM
-extern "C" int SNDSTRM_create(void* desc, int n, int m, void* mem, int size);
-
 /**
  * Opens a Pathfinder player slot in the given memory: a sound stream, or a bank player when m is 0.
  *
@@ -526,7 +522,6 @@ extern "C" void pathxSND_setPreload(unsigned int idx, int preloadData, int prelo
 //100%
 INCLUDE_ASM("sound/pathfinderplat", pathxSND_play);
 #ifdef SKIP_ASM
-extern "C" int SNDBANK_play(int h, int id, void* desc);
 // PORT: the unit declares SNDSTRM_purge as void; the caller leaves $v0 live (int return).
 
 /**
@@ -552,7 +547,8 @@ extern "C" int SNDBANK_play(int h, int id, void* desc);
  * @param purgeFirst  nonzero to purge the stream first
  * @return the sound or request handle, or a negative error
  */
-extern "C" int pathxSND_play(int idx, int holdTime, int fileName, unsigned int key, int requestLength, signed char vol, int patchOffset, int purgeFirst)
+extern "C" int pathxSND_play(int idx, int holdTime, char* fileName, unsigned int key, int requestLength,
+                             signed char vol, int patchOffset, int purgeFirst)
 {
     int bankHandle = -1;
     // NOTE: retail rematerialises `li v0,1` right before each 0x65 store (after unrelated loads):
@@ -599,7 +595,7 @@ extern "C" int pathxSND_play(int idx, int holdTime, int fileName, unsigned int k
             }
         }
         if (player->mPreloadData && fileOffset < player->mPreloadSize)
-            playHandle = SNDSTRM_queueMemory(player->mHandle, holdTime, player->mPreloadData, fileOffset);
+            playHandle = SNDSTRM_queueMemory(player->mHandle, holdTime, (char*)player->mPreloadData, fileOffset);
         else
             playHandle = SNDSTRM_queuefile(player->mHandle, holdTime, fileName, fileOffset);
         if (playHandle >= 0)
@@ -768,31 +764,6 @@ extern "C" int pathxSND_markDirty(int idx)
 //100%
 INCLUDE_ASM("sound/pathfinderplat", pathxSND_refreshPlayer);
 #ifdef SKIP_ASM
-extern "C" int SNDBANK_readPatchHeader(int h, int sub, void* hdr, void* buf, unsigned int* pos);
-// PORT: the unit declares SNDSTRM_requeststatus(int, int); the second argument is an out-pointer
-
-struct sStrmInfo_EC58 {
-    int count;
-    int pad[3];
-};
-
-struct sStrmState_EC58 {
-    int state;  // 0x0
-    int a;      // 0x4
-    int b;      // 0x8
-    int c;      // 0xC
-};
-
-struct sStrmPos_EC58 {
-    unsigned int samples;   // 0x0
-    int pad[7];
-};
-
-struct sStrmHdr_EC58 {
-    unsigned short rate;
-    char pad[0xE];
-};
-
 /**
  * Refreshes one Pathfinder player slot's status and returns its play position through the two out-pointers.
  *
@@ -826,14 +797,14 @@ extern "C" int pathxSND_refreshPlayer(int idx, int* outA, int* outB)
     }
     player->mDirty = 1;
     SNDSYS_entercritical();
-    sStrmInfo_EC58 info;
-    sStrmState_EC58 st;
-    sStrmHdr_EC58 hdr;
-    char buf[0x70];
-    sStrmPos_EC58 pos;
+    SNDSTREAMSTATUS info;
+    SNDREQUESTSTATUS st;
+    SNDSAMPLEFORMAT hdr;
+    SNDSAMPLEATTR attr;
+    SNDSAMPLEDESC pos;
     if (player->mIsBankPlayer != 0) {
         if (player->mPatch >= 0 && player->mRequests->mHandle >= 0) {
-            statusResult = SNDBANK_readPatchHeader(player->mHandle, player->mPatch, &hdr, buf, &pos.samples);
+            statusResult = SNDBANK_readPatchHeader(player->mHandle, player->mPatch, &hdr, &attr, &pos);
             if (statusResult >= 0) {
                 *outB = SNDtimeremaining(player->mRequests->mHandle);
                 if (*outB < 0) {
@@ -842,7 +813,7 @@ extern "C" int pathxSND_refreshPlayer(int idx, int* outA, int* outB)
                     goto done;
                 }
                 *outB *= 10;
-                *outA = (int)((float)pos.samples / (float)hdr.rate * 1000.0f) - *outB;
+                *outA = (int)((float)(unsigned int)pos.totalframes / (float)hdr.samplerate * 1000.0f) - *outB;
             }
             player->mRequests->mPosition = *outB;
             player->mBuffered = player->mRequests->mLength;
@@ -850,9 +821,9 @@ extern "C" int pathxSND_refreshPlayer(int idx, int* outA, int* outB)
             player->mCurrentRequest = player->mRequests->mHandle;
         }
     } else {
-        statusResult = SNDSTRM_status(player->mHandle, (int*)(&info));
+        statusResult = SNDSTRM_status(player->mHandle, &info);
         player->mBuffered = 0;
-        if (info.count >= player->mRequestCount) {
+        if (info.outstandingrequests >= player->mRequestCount) {
             player->mBusy = 0;
         }
         for (int j = 0; j < player->mRequestCount; j++) {
@@ -860,27 +831,27 @@ extern "C" int pathxSND_refreshPlayer(int idx, int* outA, int* outB)
             if (player->mRequests[j].mHandle < 0) {
                 continue;
             }
-            SNDSTRM_requeststatus(player->mRequests[j].mHandle, (int*)(&st));
+            SNDSTRM_requeststatus(player->mRequests[j].mHandle, &st);
             switch (st.state) {
             case kSNDREQUEST_Queued:
                 player->mRequests[j].mPosition = player->mRequests[j].mLength;
                 player->mPositionTotal += player->mRequests[j].mLength;
-                player->mBuffered += st.c;
+                player->mBuffered += st.timebuffered;
                 player->mBusy = 0;
                 player->mCurrentRequest = player->mRequests[j].mHandle;
                 break;
             case kSNDREQUEST_NotParsed:
             case kSNDREQUEST_Playing:
-                *outA = st.a;
-                *outB = st.b;
+                *outA = st.currenttime;
+                *outB = st.timetoend;
                 if (outA == 0 && outB == 0) {
                     *outA = 0;
                     *outB = player->mRequests[j].mLength;
                 }
                 player->mRequests[j].mPosition = *outB;
                 player->mPositionTotal += *outB;
-                player->mBuffered += st.c;
-                if (st.c < st.b) {
+                player->mBuffered += st.timebuffered;
+                if (st.timebuffered < st.timetoend) {
                     player->mBusy = 0;
                 }
                 player->mCurrentRequest = player->mRequests[j].mHandle;
@@ -905,30 +876,6 @@ done:
 //100%
 INCLUDE_ASM("sound/pathfinderplat", pathxSND_refreshAll);
 #ifdef SKIP_ASM
-// PORT: the unit declares SNDSTRM_requeststatus(int, int); the second argument is an out-pointer
-
-struct sStrmInfo_EFA8 {
-    int count;
-    int pad[3];
-};
-
-struct sStrmState_EFA8 {
-    int state;  // 0x0
-    int a;      // 0x4
-    int b;      // 0x8
-    int c;      // 0xC
-};
-
-struct sStrmPos_EFA8 {
-    unsigned int samples;   // 0x0
-    int pad[7];
-};
-
-struct sStrmHdr_EFA8 {
-    unsigned short rate;
-    char pad[0xE];
-};
-
 /**
  * Refreshes the status of all 24 Pathfinder player slots (or, with reset set, just marks them dirty).
  *
@@ -962,14 +909,14 @@ extern "C" void pathxSND_refreshAll(int reset)
         int remainingMs = 0;
         player->mBusy = 1;
         if (player->mHandle >= 0) {
-            sStrmInfo_EFA8 info;
-            sStrmState_EFA8 st;
-            sStrmHdr_EFA8 hdr;
-            char buf[0x70];
-            sStrmPos_EFA8 pos;
+            SNDSTREAMSTATUS info;
+            SNDREQUESTSTATUS st;
+            SNDSAMPLEFORMAT hdr;
+            SNDSAMPLEATTR attr;
+            SNDSAMPLEDESC pos;
             if (player->mIsBankPlayer != 0) {
                 if (player->mPatch >= 0 && player->mRequests->mHandle >= 0) {
-                    statusResult = SNDBANK_readPatchHeader(player->mHandle, player->mPatch, &hdr, buf, &pos.samples);
+                    statusResult = SNDBANK_readPatchHeader(player->mHandle, player->mPatch, &hdr, &attr, &pos);
                     if (statusResult >= 0) {
                         remainingMs = SNDtimeremaining(player->mRequests->mHandle);
                         if (remainingMs < 0) {
@@ -978,7 +925,8 @@ extern "C" void pathxSND_refreshAll(int reset)
                             goto done;
                         }
                         remainingMs *= 10;
-                        elapsedMs = (int)((float)pos.samples / (float)hdr.rate * 1000.0f) - remainingMs;
+                        elapsedMs = (int)((float)(unsigned int)pos.totalframes / (float)hdr.samplerate * 1000.0f)
+                                - remainingMs;
                     }
                     player->mRequests->mPosition = remainingMs;
                     player->mBuffered = player->mRequests->mLength;
@@ -986,9 +934,9 @@ extern "C" void pathxSND_refreshAll(int reset)
                     player->mCurrentRequest = player->mRequests->mHandle;
                 }
             } else {
-                statusResult = SNDSTRM_status(player->mHandle, (int*)(&info));
+                statusResult = SNDSTRM_status(player->mHandle, &info);
                 player->mBuffered = 0;
-                if (info.count >= player->mRequestCount) {
+                if (info.outstandingrequests >= player->mRequestCount) {
                     player->mBusy = 0;
                 }
                 for (int j = 0; j < player->mRequestCount; j++) {
@@ -996,27 +944,27 @@ extern "C" void pathxSND_refreshAll(int reset)
                     if (player->mRequests[j].mHandle < 0) {
                         continue;
                     }
-                    SNDSTRM_requeststatus(player->mRequests[j].mHandle, (int*)(&st));
+                    SNDSTRM_requeststatus(player->mRequests[j].mHandle, &st);
                     switch (st.state) {
                     case kSNDREQUEST_Queued:
                         player->mRequests[j].mPosition = player->mRequests[j].mLength;
                         player->mPositionTotal += player->mRequests[j].mLength;
-                        player->mBuffered += st.c;
+                        player->mBuffered += st.timebuffered;
                         player->mBusy = 0;
                         player->mCurrentRequest = player->mRequests[j].mHandle;
                         break;
                     case kSNDREQUEST_NotParsed:
                     case kSNDREQUEST_Playing:
-                        elapsedMs = st.a;
-                        remainingMs = st.b;
+                        elapsedMs = st.currenttime;
+                        remainingMs = st.timetoend;
                         if (elapsedMs == 0 && remainingMs == 0) {
                             elapsedMs = remainingMs;
                             remainingMs = player->mRequests[j].mLength;
                         }
                         player->mRequests[j].mPosition = remainingMs;
                         player->mPositionTotal += remainingMs;
-                        player->mBuffered += st.c;
-                        if (st.c < st.b) {
+                        player->mBuffered += st.timebuffered;
+                        if (st.timebuffered < st.timetoend) {
                             player->mBusy = 0;
                         }
                         player->mCurrentRequest = player->mRequests[j].mHandle;
@@ -1052,7 +1000,7 @@ INCLUDE_ASM("sound/pathfinderplat", pathxSND_getStatus);
  * @param remainingOut  receives the remaining time (slot +0x4C)
  * @return the status result (+0x60) when nonzero, else the current handle (+0x5C); -8 for an unused slot
  */
-extern "C" int pathxSND_getStatus(int idx, int* elapsedOut, int* remainingOut)
+extern "C" int pathxSND_getStatus(int idx, int* elapsedOut, int* remainingOut, int unused)
 {
     tPathPlayer* player = pathxSND_players[idx];
     if (player == 0) {
@@ -1082,7 +1030,7 @@ INCLUDE_ASM("sound/pathfinderplat", pathxSND_getTimeMs);
  */
 extern "C" unsigned int pathxSND_getTimeMs(void)
 {
-    return fptoui((float)TIMER_gettick() / (float)TIMERhz[0] * 1000.0f);
+    return fptoui((float)TIMER_gettick() / (float)TIMERhz * 1000.0f);
 }
 #endif
 

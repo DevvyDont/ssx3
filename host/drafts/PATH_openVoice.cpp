@@ -69,7 +69,10 @@ extern int fAE4C0_25F0(char *, int, int, int, char *, int) __asm__("func_002AE4C
 extern char func_003D54C8_25F0[] __asm__("func_003D54C8");
 extern char func_003D54E8_25F0[] __asm__("func_003D54E8");
 
-int PATH_openVoice(unsigned int mask, char *name, int rate, int a3, int n, int a5, char *buf, int size) {
+int PATH_openVoice(int id, char *name, int rate, void *playOpts, int n, int a5, void *mem, int size) {
+    unsigned int mask = id;
+    int a3 = (int)playOpts;
+    char *buf = mem;
     struct V_25F0 *v;
     struct T4_25F0 t;
     struct T4_25F0 u;

@@ -110,7 +110,9 @@ extern void f_0B78_FC30(struct Ev_FC30 *, int, struct Ev_FC30 *) __asm__("func_0
     case 6: if (d >= (val)) p->flags |= DONE_FC30; break;           \
     }
 
-int PATHI_executeEvent(struct Hdr_FC30 *e, struct Ev_FC30 *p) {
+int PATHI_executeEvent(PATHEVENT *event, PATHITEM *item) {
+    struct Hdr_FC30 *e = (struct Hdr_FC30 *)event;
+    struct Ev_FC30 *p = (struct Ev_FC30 *)item;
     struct V_FC30 saved;
     int info[8];
     int i;
