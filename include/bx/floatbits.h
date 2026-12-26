@@ -8,4 +8,8 @@
 // value it is Q = 1.0f.
 enum { kFloatOneBits = 0x3F800000 };
 
+#ifdef __cplusplus
+static inline int floatBits(float f) { return *(int*)&f; }
+#endif
+
 #endif

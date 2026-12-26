@@ -37,8 +37,15 @@ struct tPatchRecord {
     // kPatchLayer_Base layer at the m_fUV0 corner UVs, giving its base and lightmap colours.
     enum ePatchLayerType { kPatchLayer_Base = 1, kPatchLayer_Lightmap = 5 };
     int m_iFlags;                   // 0x00C [O]; [U] bezierman: 0x800000 snow sparkle (cPS2BezierMan::addSnowSparklePass), 0x600000 shine
-                                    //       (cPS2BezierMan::emitUniformPatch / CE20, Render_B370), 0x400000 (cPS2BezierMan_addShinePass), 0x180000
+                                    //       (cPS2BezierMan::emitUniformPatch / CE20, Render_B370), 0x400000 (cPS2BezierMan::addShinePass), 0x180000
                                     //       pass selection (cPS2BezierMan::emitUniformPatch)
+    // Its bits for the renderer (names ours).
+    enum {
+        kClampU = 0x80000, kClampV = 0x100000, kClampUV = 0x180000,     // the texture does not repeat
+        kShineByAlpha = 0x400000,       // shine as the texture's alpha has it
+        kShine = 0x600000,              // either bit: ice or wet snow
+        kSparkles = 0x800000
+    };
     float m_fMapScale[4];           // 0x010 [O]; [U] cBezierCache::fillPatchLightmapUVs: the lightmap-UV rectangle (origin +0x10, size +0x18)
     float m_fUV0[2][4];             // 0x020 [O]; [U] cBezierCache::fillPatchUVs: the four corner UVs (+0x20 / +0x28 first row,
                                     //       +0x30 / +0x38 last row)
@@ -64,7 +71,7 @@ struct tPatchRecord {
     tf3Vector m_fvMax;              // 0x164 [O]; [U] cPS2BezierMan::testProjectiveTextureHits: Max; cPS2BezierMan::addSnowSparklePass
     t3Vector m_corners[4];          // 0x170 name ours; the points (0, 0), (0, 1), (1, 0), (1, 1): docs/port/TERRAIN.md
     short m_sTextures[3];           // 0x1A0 [O]; [U] cPS2BezierMan::emitUniformPatch: +0x1A0 / +0x1A2 go into the draw state's two texture
-                                    //       ids (and the deferred entry's tex / tex2); cPS2BezierMan_addShinePass: +0x1A4 = the shine
+                                    //       ids (and the deferred entry's tex / tex2); cPS2BezierMan::addShinePass: +0x1A4 = the shine
                                     //       texture (mSpecTexID when negative)
     short m_sCacheRecord[3];        // 0x1A6 [P] assert "Patch->m_sCacheRecord[Size] < 0"; [U] cBezierCache::cachePatch stores the
                                     //       cache record index at +0x1A6[lod]; cPS2BezierMan::AddPatch reads +0x1A6 / +0x1A8 /

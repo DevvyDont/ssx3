@@ -54,8 +54,6 @@ CHECK_SIZE(cAnimDataBase, 0x3FC);
 // "TheAnimDataBase"; [U] loaded, then indexed (lw (id & 0xFF) << 2).
 extern cAnimDataBase* cAnimDataBase_TheAnimDataBase;
 
-extern "C" void dma_copyFromScratchpad(int sadr, unsigned int madr, int qwc, int flags);
-extern "C" void dma_copyToScratchpad(unsigned int madr, int sadr, int qwc, int flags);
 extern "C" void dma_sendGifChain(unsigned int tadr, int flags);
 extern "C" void dma_sendGifNormal(unsigned int madr, int qwc, int flags);
 

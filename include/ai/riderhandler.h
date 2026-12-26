@@ -256,8 +256,8 @@ public:
     tParticleEmitter* mSparkEmitter;    // 0x28 [O]; [R] tParticleEmitter::tParticleEmitter(cMemMan_alloc(0x150, "Board
                                         //      Spark Emitter")); [U] update steps / colours it; render draws it (graphics
                                         //      vtable slot 82)
-    char unk_02C[0x40];                 // 0x2C 0x30: the flash sprites' positions (t4Vector[3]), 0x60: their sizes
-                                        //      (float[3]) (update / render); no name: On Tour's tSpriteBasic
+    t4Vector mFlashPos[3];              // 0x30 (name ours) [U] the flash sprites' positions (update / render)
+    float mFlashSize[3];                // 0x60 (name ours) [U] and their sizes; no EA name: On Tour's tSpriteBasic
                                         //      mFlashSprites[3] (pos, size, color) is laid out differently
     int mSetupEmitters;                 // 0x6C [O] bool (a word in retail); [R] ctor 1; [U] update: when set, re-runs
                                         //      mEmitter's setupEmitter with mEmitterData
@@ -292,7 +292,8 @@ CHECK_OFFSET(cBoardSparkFX, mFlashBasePosition, 0x10);
 CHECK_OFFSET(cBoardSparkFX, mEmitter, 0x20);
 CHECK_OFFSET(cBoardSparkFX, mEmitterData, 0x24);
 CHECK_OFFSET(cBoardSparkFX, mSparkEmitter, 0x28);
-CHECK_OFFSET(cBoardSparkFX, unk_02C, 0x2C);
+CHECK_OFFSET(cBoardSparkFX, mFlashPos, 0x30);
+CHECK_OFFSET(cBoardSparkFX, mFlashSize, 0x60);
 CHECK_OFFSET(cBoardSparkFX, mSetupEmitters, 0x6C);
 CHECK_OFFSET(cBoardSparkFX, mRenderSparks, 0x70);
 CHECK_OFFSET(cBoardSparkFX, mRenderSparkFlash, 0x74);

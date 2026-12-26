@@ -43,6 +43,7 @@ void SignalSema(int);
 void SleepThread(void);
 void StartThread(int, int);
 void SuspendThread(int thread);
+void InvalidDCache(void* begin, void* end);
 void SyncDCache(void* begin, void* end);
 void TerminateThread(int);
 void WakeupThread(int);
