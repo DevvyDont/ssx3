@@ -22,8 +22,8 @@
 // Base: cUIScreen (ui/uiscreen.h, 0xD4) : cListNode (vptr at 0x8). Both ctors build the cUIScreen part inline (links,
 // cUIScreen_vtbl, tAttrScreen_tAttrScreen at 0x14, the thread cList at 0x18, cUIThing_cUIThing + cUIGroup_vtbl at 0x40,
 // its cList at 0xB4, mpState at 0xD0) and then store cScreenKeyboard_vtbl (0x0046D1A0: 1 dtor
-// cScreenKeyboard__cScreenKeyboard, 2-3 cListNode, 4 onInput cScreenKeyboard::onInput); the dtor runs
-// cUIScreen__cUIScreen.
+// cScreenKeyboard::~cScreenKeyboard, 2-3 cListNode, 4 onInput cScreenKeyboard::onInput); the dtor runs
+// cUIScreen::~cUIScreen.
 //
 // A real class: cScreenKeyboard : cUIScreen, its own members at their retail offsets from 0xD4. bools are ints (ee-gcc
 // 2.95's bool is 4 bytes). `#pragma interface`: no unit emits the vtable; the equate after the class binds it. Retail's
@@ -81,7 +81,7 @@ struct cScreenKeyboard : public cUIScreen {
 
 #if !RETAIL_VTABLES
     // Host build: the constructors (retail's cScreenKeyboard_cScreenKeyboard1 / cScreenKeyboard_cScreenKeyboard stay C
-    // copies on the PS2). The destructor is implicit: retail's cScreenKeyboard__cScreenKeyboard only runs cUIScreen's.
+    // copies on the PS2). The destructor is implicit: retail's cScreenKeyboard::~cScreenKeyboard only runs cUIScreen's.
     cScreenKeyboard(cUIState* parentState) __asm__("cScreenKeyboard_cScreenKeyboard1");
     cScreenKeyboard() __asm__("cScreenKeyboard_cScreenKeyboard");
 #endif /* !RETAIL_VTABLES */

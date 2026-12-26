@@ -8,7 +8,7 @@
 // _$_22cOVState_QUITCHALLENGE, _$_24cOVState_QUITCOMPETITION).
 //
 // cOVTemplate_Dialog: vtable cOVTemplate_Dialog_vtbl; constructor cOVTemplate_Dialog_cOVTemplate_Dialog (out of
-// line, no callers), destructor cOVTemplate_Dialog__cOVTemplate_Dialog. On Tour size 0x94 = 0x90 + mDialogType. Its
+// line, no callers), destructor cOVTemplate_Dialog::~cOVTemplate_Dialog. On Tour size 0x94 = 0x90 + mDialogType. Its
 // methods are cOVTemplate_Dialog::onCreateScreen / onWidgetCreate / onWidgetEvent / onWidgetMenu / onUpdate.
 //
 // The dialog overlays add no members: each is cMemMan_alloc(0xA0, "cOVStateOverlay") with its own vtable (all
@@ -76,7 +76,7 @@ struct cOVTemplate_Dialog : public cOVState {
     cOVTemplate_Dialog(cUIEngine* engine, tOVStateEnum overlayId) : cOVState(engine, overlayId) {}
 
     // inline and empty: the seven dialogs' destructors inline it; retail's out-of-line copy
-    // cOVTemplate_Dialog__cOVTemplate_Dialog stays a C function
+    // cOVTemplate_Dialog::~cOVTemplate_Dialog stays a C function
     virtual ~cOVTemplate_Dialog() {}
     virtual void onWidgetCreate(cUIThing* item);
     virtual int onWidgetMenu(cUIMenu* menu, unsigned int key, unsigned int);
@@ -185,7 +185,7 @@ RETAIL_VTABLE_ALIAS("_vt$19cOVState_SAVEPROMPT", "cOVState_SAVEPROMPT_vtbl")
 // overlay manager in cOVStateManager_mpPDATemplate (cOVStateManager_addPDATemplate pushes it as an explicit state,
 // cOVStateManager_removePDATemplate takes it down). A plain cUIState, not a cOVState.
 // EA's source file is not known. Retail code: onCreateScreen in fe/ovstates (0x0020A778); the dtor
-// cPDATemplate__cPDATemplate and the ctor cPDATemplate::cPDATemplate in fe/all_in_one_fe (0x0021CA88, 0x0021CAA8).
+// cPDATemplate::~cPDATemplate and the ctor cPDATemplate::cPDATemplate in fe/all_in_one_fe (0x0021CA88, 0x0021CAA8).
 //
 // Size 0x48: [R] cMemMan_alloc(0x48, "PDATemplate") + cUIState_cUIState(mem, pEngine) + vtable in
 // cOVStateManager_addPDATemplate; [O] On Tour's class is 0x48 (no members).
@@ -204,7 +204,7 @@ struct cPDATemplate : public cUIState {
     //   mpScreen: [U] onCreateScreen stores the "PDATemplate" screen and looks "temperature" up on it
 
     cPDATemplate(cUIEngine* engine);
-    // retail's destructor cPDATemplate__cPDATemplate stays a C function: it stores no vptr (an implicit destructor's
+    // retail's destructor cPDATemplate::~cPDATemplate stays a C function: it stores no vptr (an implicit destructor's
     // codegen), and g++ 2.95's `cPDATemplate::~cPDATemplate() {}` stores cPDATemplate_vtbl first; declared first, it
     // keeps the vtable out of the units defining the overrides
     virtual ~cPDATemplate();

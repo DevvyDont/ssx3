@@ -18,13 +18,13 @@ struct cExecutionMan;
 
 // cAppModule: the base of every application module cAppMan runs (the front end, the game, the load screens, the debug
 // FE, ...). Size 4: [O] On Tour class cAppModule (size 0x4, no data members: load / purge / loseFocus / gainFocus /
-// update / render are virtual); [R] vtable cAppModule_vtbl (0x0046D970, 7 slots, slot 1 cAppModule__cAppModule) is
+// update / render are virtual); [R] vtable cAppModule_vtbl (0x0046D970, 7 slots, slot 1 cAppModule::~cAppModule) is
 // stored at 0x0 by the dtor and by every module dtor chaining to the base (builds/x/vtables/vtables.tsv storers).
 // The vptr is the class's only word (0x0). The destructor is inline: every module's destructor inlines it (each stores
-// cAppModule_vtbl itself); its out-of-line copy cAppModule__cAppModule (slot 1, fe/all_in_one_festate) is a C
+// cAppModule_vtbl itself); its out-of-line copy cAppModule::~cAppModule (slot 1, fe/all_in_one_festate) is a C
 // function. The virtuals are in retail's slot order (On Tour's declaration order).
 struct cAppModule {
-    virtual ~cAppModule() {}                                        // 1 inline (copy: cAppModule__cAppModule)
+    virtual ~cAppModule() {}                                        // 1 inline (copy: cAppModule::~cAppModule)
     virtual void load() = 0;                                        // 2
     virtual void purge();               // 3
     virtual bool loseFocus() = 0;                                   // 4

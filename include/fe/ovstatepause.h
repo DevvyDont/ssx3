@@ -9,7 +9,7 @@
 // cOVTemplate_PauseMenu: the pause-menu template (screen "31paus_freeride": up to 8 option rows, the PDA icons,
 // the new-mail pulse). Retail vtable cOVTemplate_PauseMenu_vtbl (0x473170); constructors
 // cOVTemplate_PauseMenu_cOVTemplate_PauseMenu(engine, id) and cOVTemplate_PauseMenu::cOVTemplate_PauseMenu (no engine), destructor
-// cOVTemplate_PauseMenu__cOVTemplate_PauseMenu. Size 0x114: every subclass is allocated with
+// cOVTemplate_PauseMenu::~cOVTemplate_PauseMenu. Size 0x114: every subclass is allocated with
 // cMemMan_alloc(0x114, "cOVStateOverlay") (overlay ids 1-6) and nothing touches a word past 0x110.
 // Its six subclasses add no members (On Tour: all 0xD8 = cOVTemplate_PauseMenu's size; retail: the same 0x114
 // allocation, constructors that only swap the vptr) and override only onCreateScreen, which fills
@@ -97,7 +97,7 @@ struct cOVTemplate_PauseMenu : public cOVState {
     }
     void setPDAIconColor(int idx, bool on);
     // inline and empty: the six pause menus' destructors inline it; retail's out-of-line copy
-    // cOVTemplate_PauseMenu__cOVTemplate_PauseMenu stays a C function
+    // cOVTemplate_PauseMenu::~cOVTemplate_PauseMenu stays a C function
     virtual ~cOVTemplate_PauseMenu() {}
     virtual bool onGainTransition(bool);
     virtual int onWidgetMenu(cUIMenu* menu, unsigned int event, unsigned int);

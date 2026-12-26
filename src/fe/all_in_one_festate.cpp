@@ -292,7 +292,7 @@ void func_001DBC98(int init, int prio)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cAppModule__cAppModule);
+INCLUDE_ASM("fe/all_in_one_festate", _$_10cAppModule);
 #ifdef SKIP_ASM
 /**
  * Destroys an app module base: stores the root module vtable cAppModule_vtbl at +0x0, then frees the object when asked
@@ -303,7 +303,7 @@ INCLUDE_ASM("fe/all_in_one_festate", cAppModule__cAppModule);
  *
  * @param flags  g++ destructor flags; bit 0 set frees the object's memory
  */
-extern "C" void cAppModule__cAppModule(cAppModule* self, int flags) {
+extern "C" void _$_10cAppModule(cAppModule* self, int flags) {
     self->cAppModule::~cAppModule();
     if (flags & 1) {
         operator_delete((int*)self);
@@ -328,14 +328,14 @@ void cAppModule::gainFocus()
 }
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cDebugScreen__cDebugScreen);
+INCLUDE_ASM("fe/all_in_one_festate", _$_12cDebugScreen);
 #ifdef SKIP_ASM
 /**
  * Destroys a debug screen: restores cDebugScreen's vtable at +0x0, then frees the object when asked to.
  *
  * @param flags  g++ destructor flags; bit 0 set frees the object's memory
  */
-extern "C" void cDebugScreen__cDebugScreen(cDebugScreen* self, int flags) {
+extern "C" void _$_12cDebugScreen(cDebugScreen* self, int flags) {
     self->cDebugScreen::~cDebugScreen();
     if (flags & 1) {
         operator_delete((int*)self);
@@ -447,7 +447,7 @@ void cFont::righttextf(float x, float y, const char* fmt, ...)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFECamera__cFECamera);
+INCLUDE_ASM("fe/all_in_one_festate", _$_9cFECamera);
 #ifdef SKIP_ASM
 /**
  * Destroys the front end's camera: stores cSimpleCamera's vtable at +0x90, then frees the object when asked to.
@@ -457,7 +457,7 @@ INCLUDE_ASM("fe/all_in_one_festate", cFECamera__cFECamera);
  *
  * @param flags  g++ destructor flags; bit 0 set frees the object's memory
  */
-extern "C" void cFECamera__cFECamera(cFECamera* self, int flags) {
+extern "C" void _$_9cFECamera(cFECamera* self, int flags) {
     self->cFECamera::~cFECamera();
     if (flags & 1) {
         operator_delete((int*)self);
@@ -618,14 +618,14 @@ cUIEngine* cFE::getUI()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUILocaleInterface__cUILocaleInterface);
+INCLUDE_ASM("fe/all_in_one_festate", _$_18cUILocaleInterface);
 #ifdef SKIP_ASM
 /**
  * Destroys a UI locale interface: stores its vtable cUILocaleInterface_vtbl at +0x4, then frees the object when asked to.
  *
  * @param flags  g++ destructor flags; bit 0 set frees the object's memory
  */
-extern "C" void cUILocaleInterface__cUILocaleInterface(cUILocaleInterface* self, int flags) {
+extern "C" void _$_18cUILocaleInterface(cUILocaleInterface* self, int flags) {
     self->cUILocaleInterface::~cUILocaleInterface();
     if (flags & 1) {
         operator_delete((int*)self);
@@ -860,7 +860,7 @@ void cUIInput::setKey(int key)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cDebugMenuScreen__cDebugMenuScreen);
+INCLUDE_ASM("fe/all_in_one_festate", _$_16cDebugMenuScreen);
 #ifdef SKIP_ASM
 /**
  * Destroys a debug menu screen: tears down its id list member, then runs the cDebugScreen part.
@@ -871,7 +871,7 @@ INCLUDE_ASM("fe/all_in_one_festate", cDebugMenuScreen__cDebugMenuScreen);
  *
  * @param flags  g++ destructor flags; bit 0 set frees the object's memory
  */
-extern "C" void cDebugMenuScreen__cDebugMenuScreen(cDebugMenuScreen* self, int flags) {
+extern "C" void _$_16cDebugMenuScreen(cDebugMenuScreen* self, int flags) {
     self->cDebugMenuScreen::~cDebugMenuScreen();
     if (flags & 1) {
         operator_delete((int *)self);
@@ -880,7 +880,7 @@ extern "C" void cDebugMenuScreen__cDebugMenuScreen(cDebugMenuScreen* self, int f
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", ContinueMenu__ContinueMenu);
+INCLUDE_ASM("fe/all_in_one_festate", _$_12ContinueMenu);
 #ifdef SKIP_ASM
 extern "C" void cMenuItem__cMenuItem(void* item, int flags) __asm__("_$_9cMenuItem");
 extern "C" void cMenu__cMenu(void* menu, int flags) __asm__("_$_5cMenu");
@@ -894,7 +894,7 @@ extern "C" void cMenu__cMenu(void* menu, int flags) __asm__("_$_5cMenu");
  * @param object  the menu
  * @param flags  g++ destructor flags passed on to cMenu__cMenu; bit 0 set frees the menu
  */
-extern "C" void ContinueMenu__ContinueMenu(void* object, int flags) {
+extern "C" void _$_12ContinueMenu(void* object, int flags) {
     ContinueMenu* menu = (ContinueMenu*)object;
     cMenuItem__cMenuItem(&menu->mContinueItem, 2);
     cMenu__cMenu(menu, flags);
@@ -902,7 +902,7 @@ extern "C" void ContinueMenu__ContinueMenu(void* object, int flags) {
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", AccountDetailsMenu__AccountDetailsMenu1);
+INCLUDE_ASM("fe/all_in_one_festate", _$_16AccountLoginMenu);
 #ifdef SKIP_ASM
 /**
  * Destroys the debug lobby's "Login" menu (vtable AccountDetailsMenu1_vtbl, built by AccountDetailsMenu_AccountDetailsMenu1).
@@ -914,7 +914,7 @@ INCLUDE_ASM("fe/all_in_one_festate", AccountDetailsMenu__AccountDetailsMenu1);
  * @param object  the menu
  * @param flags  g++ destructor flags passed on to cMenu__cMenu; bit 0 set frees the menu
  */
-extern "C" void AccountDetailsMenu__AccountDetailsMenu1(void* object, int flags) {
+extern "C" void _$_16AccountLoginMenu(void* object, int flags) {
     AccountLoginMenu* menu = (AccountLoginMenu*)object;
     cMenuItem__cMenuItem(&menu->mCancelItem, 2);
     cMenuItem__cMenuItem(&menu->mActionItem, 2);
@@ -927,7 +927,7 @@ extern "C" void AccountDetailsMenu__AccountDetailsMenu1(void* object, int flags)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", AccountDetailsMenu__AccountDetailsMenu);
+INCLUDE_ASM("fe/all_in_one_festate", _$_18AccountDetailsMenu);
 #ifdef SKIP_ASM
 /**
  * Destroys the debug lobby's "Create Account" menu (vtable AccountDetailsMenu_vtbl, built by AccountDetailsMenu::AccountDetailsMenu).
@@ -939,7 +939,7 @@ INCLUDE_ASM("fe/all_in_one_festate", AccountDetailsMenu__AccountDetailsMenu);
  * @param object  the menu
  * @param flags  g++ destructor flags passed on to cMenu__cMenu; bit 0 set frees the menu
  */
-extern "C" void AccountDetailsMenu__AccountDetailsMenu(void* object, int flags) {
+extern "C" void _$_18AccountDetailsMenu(void* object, int flags) {
     AccountDetailsMenu* menu = (AccountDetailsMenu*)object;
     cMenuItem__cMenuItem(&menu->mCancelItem, 2);
     cMenuItem__cMenuItem(&menu->mActionItem, 2);
@@ -955,7 +955,7 @@ extern "C" void AccountDetailsMenu__AccountDetailsMenu(void* object, int flags) 
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", _$_11AccountMenu);
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", DeletePersonaMenu__DeletePersonaMenu);
+INCLUDE_ASM("fe/all_in_one_festate", _$_17DeletePersonaMenu);
 #ifdef SKIP_ASM
 struct VEnt { short delta; short idx; void (*fn)(void*, int); };
 
@@ -969,7 +969,7 @@ struct VEnt { short delta; short idx; void (*fn)(void*, int); };
  *
  * @param flags  g++ destructor flags passed on to cMenu__cMenu; bit 0 set frees the menu
  */
-extern "C" void DeletePersonaMenu__DeletePersonaMenu(DeletePersonaMenu* self, int flags) {
+extern "C" void _$_17DeletePersonaMenu(DeletePersonaMenu* self, int flags) {
     if (((&self->mPersonaItems[0])) != 0) {
         cCommandMenuItem *end = ((&self->mPersonaItems[0])) + 4;
         cCommandMenuItem *elem = end;
@@ -989,7 +989,7 @@ extern "C" void DeletePersonaMenu__DeletePersonaMenu(DeletePersonaMenu* self, in
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", CreatePersonaMenu__CreatePersonaMenu);
+INCLUDE_ASM("fe/all_in_one_festate", _$_17CreatePersonaMenu);
 #ifdef SKIP_ASM
 /**
  * Destroys the debug lobby's "Create Persona" menu (vtable CreatePersonaMenu_vtbl, built by CreatePersonaMenu::CreatePersonaMenu).
@@ -1001,7 +1001,7 @@ INCLUDE_ASM("fe/all_in_one_festate", CreatePersonaMenu__CreatePersonaMenu);
  * @param object  the menu
  * @param flags  g++ destructor flags passed on to cMenu__cMenu; bit 0 set frees the menu
  */
-extern "C" void CreatePersonaMenu__CreatePersonaMenu(void* object, int flags) {
+extern "C" void _$_17CreatePersonaMenu(void* object, int flags) {
     CreatePersonaMenu* menu = (CreatePersonaMenu*)object;
     cMenuItem__cMenuItem(&menu->mCreateItem, 2);
     cMenuItem__cMenuItem(&menu->mPersonaNameItem, 2);
@@ -1015,7 +1015,7 @@ extern "C" void CreatePersonaMenu__CreatePersonaMenu(void* object, int flags) {
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", _$_11PersonaMenu);
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", LobbyMenu__LobbyMenu);
+INCLUDE_ASM("fe/all_in_one_festate", _$_9LobbyMenu);
 #ifdef SKIP_ASM
 /**
  * Destroys the debug lobby's "Select Room" menu (vtable LobbyMenu_vtbl, built by LobbyMenu::LobbyMenu).
@@ -1026,7 +1026,7 @@ INCLUDE_ASM("fe/all_in_one_festate", LobbyMenu__LobbyMenu);
  *
  * @param flags  g++ destructor flags passed on to cMenu__cMenu; bit 0 set frees the menu
  */
-extern "C" void LobbyMenu__LobbyMenu(LobbyMenu* self, int flags) {
+extern "C" void _$_9LobbyMenu(LobbyMenu* self, int flags) {
     if (((&self->mRoomItems[0])) != 0) {
         cCommandMenuItem *end = ((&self->mRoomItems[0])) + 12;
         cCommandMenuItem *elem = end;
@@ -1046,7 +1046,7 @@ extern "C" void LobbyMenu__LobbyMenu(LobbyMenu* self, int flags) {
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", RoomMenu__RoomMenu);
+INCLUDE_ASM("fe/all_in_one_festate", _$_8RoomMenu);
 #ifdef SKIP_ASM
 /**
  * Destroys the debug lobby's "Room Occupants" menu (vtable RoomMenu_vtbl, built by RoomMenu::RoomMenu).
@@ -1057,7 +1057,7 @@ INCLUDE_ASM("fe/all_in_one_festate", RoomMenu__RoomMenu);
  *
  * @param flags  g++ destructor flags passed on to cMenu__cMenu; bit 0 set frees the menu
  */
-extern "C" void RoomMenu__RoomMenu(RoomMenu* self, int flags) {
+extern "C" void _$_8RoomMenu(RoomMenu* self, int flags) {
     cMenuItem__cMenuItem(&self->mChatItem, 2);
     if (((&self->mUserItems[0])) != 0) {
         cCommandMenuItem *elem = ((&self->mUserItems[0])) + 24;
@@ -1077,7 +1077,7 @@ extern "C" void RoomMenu__RoomMenu(RoomMenu* self, int flags) {
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", ChatMenu__ChatMenu);
+INCLUDE_ASM("fe/all_in_one_festate", _$_8ChatMenu);
 #ifdef SKIP_ASM
 /**
  * Destroys the debug lobby's "Chat Menu" (vtable ChatMenu_vtbl, built by ChatMenu::ChatMenu).
@@ -1088,7 +1088,7 @@ INCLUDE_ASM("fe/all_in_one_festate", ChatMenu__ChatMenu);
  *
  * @param flags  g++ destructor flags passed on to cMenu__cMenu; bit 0 set frees the menu
  */
-extern "C" void ChatMenu__ChatMenu(ChatMenu* self, int flags) {
+extern "C" void _$_8ChatMenu(ChatMenu* self, int flags) {
     if (((&self->mMessageItems[0])) != 0) {
         cCommandMenuItem *elem = ((&self->mMessageItems[0])) + 14;
         while (((&self->mMessageItems[0])) != elem) {
@@ -1108,7 +1108,7 @@ extern "C" void ChatMenu__ChatMenu(ChatMenu* self, int flags) {
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", ChallengeResponseMenu__ChallengeResponseMenu);
+INCLUDE_ASM("fe/all_in_one_festate", _$_21ChallengeResponseMenu);
 #ifdef SKIP_ASM
 /**
  * Destroys the debug lobby's challenge menu (vtable ChallengeResponseMenu_vtbl, built by ChallengeResponseMenu_ChallengeResponseMenu).
@@ -1120,7 +1120,7 @@ INCLUDE_ASM("fe/all_in_one_festate", ChallengeResponseMenu__ChallengeResponseMen
  * @param object  the menu
  * @param flags  g++ destructor flags passed on to cMenu__cMenu; bit 0 set frees the menu
  */
-extern "C" void ChallengeResponseMenu__ChallengeResponseMenu(void* object, int flags) {
+extern "C" void _$_21ChallengeResponseMenu(void* object, int flags) {
     ChallengeResponseMenu* menu = (ChallengeResponseMenu*)object;
     cMenuItem__cMenuItem(&menu->mDeclineItem, 2);
     cMenuItem__cMenuItem(&menu->mAcceptItem, 2);
@@ -1133,7 +1133,7 @@ extern "C" void ChallengeResponseMenu__ChallengeResponseMenu(void* object, int f
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", AbortMenu__AbortMenu);
+INCLUDE_ASM("fe/all_in_one_festate", _$_9AbortMenu);
 #ifdef SKIP_ASM
 /**
  * Destroys the debug lobby's "Abort" menu (vtable AbortMenu_vtbl, built by AbortMenu::AbortMenu): its one item, then the menu.
@@ -1144,7 +1144,7 @@ INCLUDE_ASM("fe/all_in_one_festate", AbortMenu__AbortMenu);
  * @param object  the menu
  * @param flags  g++ destructor flags passed on to cMenu__cMenu; bit 0 set frees the menu
  */
-extern "C" void AbortMenu__AbortMenu(void* object, int flags) {
+extern "C" void _$_9AbortMenu(void* object, int flags) {
     AbortMenu* menu = (AbortMenu*)object;
     cMenuItem__cMenuItem(&menu->mAbortItem, 2);
     cMenu__cMenu(menu, flags);
@@ -1242,16 +1242,16 @@ extern "C" unsigned short *tAttrScreen_tAttrScreen(unsigned short *attr) {
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cScreenKeyboard__cScreenKeyboard);
+INCLUDE_ASM("fe/all_in_one_festate", _$_15cScreenKeyboard);
 #ifdef SKIP_ASM
 /**
- * Destroys an on-screen keyboard (vtable cScreenKeyboard_vtbl): chains straight to cUIScreen__cUIScreen.
+ * Destroys an on-screen keyboard (vtable cScreenKeyboard_vtbl): chains straight to cUIScreen::~cUIScreen.
  *
  * @param screen  the keyboard (its cUIScreen base)
  * @param flags  g++ destructor flags, passed on
  */
-extern "C" void cScreenKeyboard__cScreenKeyboard(cUIScreen* screen, int flags) {
-    cUIScreen__cUIScreen(screen, flags);
+extern "C" void _$_15cScreenKeyboard(cUIScreen* screen, int flags) {
+    _$_9cUIScreen(screen, flags);
 }
 #endif
 
@@ -1463,7 +1463,7 @@ extern "C" void* cFEState_cFEState2(cFEState* self, cUIEngine* engine, cUIState*
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEState__cFEState);
+INCLUDE_ASM("fe/all_in_one_festate", _$_8cFEState);
 #ifdef SKIP_ASM
 extern "C" void* cUIState__cUIState_DD750(void*) __asm__("_$_8cUIState");
 
@@ -1474,7 +1474,7 @@ extern "C" void* cUIState__cUIState_DD750(void*) __asm__("_$_8cUIState");
  * The g++ delete flags pass through in the second argument register. cFEStateLodge, cFEStateLodgeRiderDetail,
  * cFEStateBuyAttrib, cFEStateCareerStats and cFEStateCredits destructors call it as their base destructor.
  */
-extern "C" void cFEState__cFEState(cFEState* self) {
+extern "C" void _$_8cFEState(cFEState* self) {
 #if RETAIL_VTABLES
     VPTR_OF(cListNode, self) = cFEState_vtbl;
     cUIState__cUIState_DD750(self);
@@ -4898,7 +4898,7 @@ cFEStateRewardGalleryBase::cFEStateRewardGalleryBase() : cFEState(0)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRewardGalleryBase__cFEStateRewardGalleryBase);
+INCLUDE_ASM("fe/all_in_one_festate", _$_25cFEStateRewardGalleryBase);
 #ifdef SKIP_ASM
 // PORT: unit declares cUIState__cUIState with one arg; the body takes (self, flags)
 extern "C" void cUIState__cUIState_dtor(void* self, int flags) __asm__("_$_8cUIState");
@@ -4912,7 +4912,7 @@ extern "C" void cUIState__cUIState_dtor(void* self, int flags) __asm__("_$_8cUIS
  *
  * @param flags  g++ destructor flags; bit 0 frees the object
  */
-extern "C" void cFEStateRewardGalleryBase__cFEStateRewardGalleryBase(cFEStateRewardGalleryBase* self, int flags)
+extern "C" void _$_25cFEStateRewardGalleryBase(cFEStateRewardGalleryBase* self, int flags)
 {
 #if RETAIL_VTABLES
     VPTR_OF(cListNode, self) = cFEStateRewardGalleryBase_vtbl;
@@ -7374,7 +7374,7 @@ bool cFEStateReadMessagePopup::onLoseTransition()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUISoundInterface__cUISoundInterface);
+INCLUDE_ASM("fe/all_in_one_festate", _$_17cUISoundInterface);
 #ifdef SKIP_ASM
 /**
  * Destroys a base UI sound interface, freeing it when asked.
@@ -7384,7 +7384,7 @@ INCLUDE_ASM("fe/all_in_one_festate", cUISoundInterface__cUISoundInterface);
  *
  * @param flags  g++ destructor flags; bit 0 frees the object
  */
-extern "C" void cUISoundInterface__cUISoundInterface(cUISoundInterface* self, int flags)
+extern "C" void _$_17cUISoundInterface(cUISoundInterface* self, int flags)
 {
     self->cUISoundInterface::~cUISoundInterface();
     if (flags & 1) {
@@ -7444,7 +7444,7 @@ void cUILocaleInterface::setTextNumCharFlag(bool enabled)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUICustomInterface__cUICustomInterface);
+INCLUDE_ASM("fe/all_in_one_festate", _$_18cUICustomInterface);
 #ifdef SKIP_ASM
 /**
  * Destroys a base UI custom interface, freeing it when asked.
@@ -7454,7 +7454,7 @@ INCLUDE_ASM("fe/all_in_one_festate", cUICustomInterface__cUICustomInterface);
  *
  * @param flags  g++ destructor flags; bit 0 frees the object
  */
-extern "C" void cUICustomInterface__cUICustomInterface(cUICustomInterface* self, int flags)
+extern "C" void _$_18cUICustomInterface(cUICustomInterface* self, int flags)
 {
     self->cUICustomInterface::~cUICustomInterface();
     if (flags & 1) {
@@ -7517,14 +7517,14 @@ cUIState* cUICustomInterface::getPrevState(cUIState*, int)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUIInput__cUIInput);
+INCLUDE_ASM("fe/all_in_one_festate", _$_8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Destroys a UI input object: restores cUIInput's vtable, then frees the object when asked to.
  *
  * @param flags  g++ destructor flags; bit 0 set frees the object's memory
  */
-extern "C" void cUIInput__cUIInput(cUIInput* self, int flags)
+extern "C" void _$_8cUIInput(cUIInput* self, int flags)
 {
     self->cUIInput::~cUIInput();
     if (flags & 1) {

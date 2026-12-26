@@ -207,7 +207,7 @@ extern "C" void* cOVState_cOVState(cOVState* ovState, cUIEngine* engine, tOVStat
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_fe", cOVState__cOVState);
+INCLUDE_ASM("fe/all_in_one_fe", _$_8cOVState);
 #ifdef SKIP_ASM
 extern "C" void cUIState__cUIState_a(void *) __asm__("_$_8cUIState");
 
@@ -221,7 +221,7 @@ extern "C" void cUIState__cUIState_a(void *) __asm__("_$_8cUIState");
  *
  * @param ovState  the object being destroyed
  */
-extern "C" void cOVState__cOVState(cOVState* ovState) {
+extern "C" void _$_8cOVState(cOVState* ovState) {
 #if RETAIL_VTABLES
     VPTR_OF(cListNode, ovState) = (void**)cOVState_vtbl;
     cUIState__cUIState_a(ovState);
@@ -295,7 +295,7 @@ extern "C" void *cOVTemplate_Simple_cOVTemplate_Simple(cOVState* ovState, cUIEng
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_fe", cOVTemplate_Dialog__cOVTemplate_Dialog);
+INCLUDE_ASM("fe/all_in_one_fe", _$_18cOVTemplate_Dialog);
 #ifdef SKIP_ASM
 /**
  * Destroys the dialog-template overlay: retail's out-of-line copy of the inline destructor ~cOVTemplate_Dialog
@@ -307,7 +307,7 @@ INCLUDE_ASM("fe/all_in_one_fe", cOVTemplate_Dialog__cOVTemplate_Dialog);
  *
  * @param dialog  the object being destroyed
  */
-extern "C" void cOVTemplate_Dialog__cOVTemplate_Dialog(cOVTemplate_Dialog* dialog)
+extern "C" void _$_18cOVTemplate_Dialog(cOVTemplate_Dialog* dialog)
 {
 #if RETAIL_VTABLES
     VPTR_OF(cListNode, dialog) = (void**)cOVState_vtbl;
@@ -505,7 +505,7 @@ cOVState_SAVEPROMPT::~cOVState_SAVEPROMPT()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_fe", cPDATemplate__cPDATemplate);
+INCLUDE_ASM("fe/all_in_one_fe", _$_12cPDATemplate);
 #ifdef SKIP_ASM
 #if RETAIL_VTABLES
 extern "C" void cUIState__cUIState(void *, int) __asm__("_$_8cUIState");
@@ -516,7 +516,7 @@ extern "C" void cUIState__cUIState(void *, int) __asm__("_$_8cUIState");
  * @param pdaTemplate  the PDA template
  * @param flags  g++ destructor flags, passed on (bit 0: free the memory)
  */
-extern "C" void cPDATemplate__cPDATemplate(void* pdaTemplate, int flags) {
+extern "C" void _$_12cPDATemplate(void* pdaTemplate, int flags) {
     cUIState__cUIState(pdaTemplate, flags);
 }
 #else
@@ -3105,7 +3105,7 @@ extern "C" void *cOVTemplate_PauseMenu_cOVTemplate_PauseMenu(cOVTemplate_PauseMe
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_fe", cOVTemplate_PauseMenu__cOVTemplate_PauseMenu);
+INCLUDE_ASM("fe/all_in_one_fe", _$_21cOVTemplate_PauseMenu);
 #ifdef SKIP_ASM
 extern "C" void* cUIState__cUIState_x(void*) __asm__("_$_8cUIState");
 /**
@@ -3119,7 +3119,7 @@ extern "C" void* cUIState__cUIState_x(void*) __asm__("_$_8cUIState");
  * @param pauseMenu  the object being destroyed
  * @return whatever the cUIState destructor returns
  */
-extern "C" void* cOVTemplate_PauseMenu__cOVTemplate_PauseMenu(cOVTemplate_PauseMenu* pauseMenu)
+extern "C" void* _$_21cOVTemplate_PauseMenu(cOVTemplate_PauseMenu* pauseMenu)
 {
 #if RETAIL_VTABLES
     VPTR_OF(cListNode, pauseMenu) = (void**)cOVState_vtbl;

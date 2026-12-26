@@ -27,11 +27,11 @@ struct cFont;
 // update() = 0, draw() = 0); [R] cDebugScreen_vtbl (D_0046D948, 3 slots: 1 dtor, 2 / 3 the pure-virtual stub
 // func_00411530), stored back by the derived destructors; cDebugFE::update calls slot 2 (update) on ActiveScreen.
 // The destructor is inline (the derived ones store cDebugScreen_vtbl themselves); its out-of-line copy
-// cDebugScreen__cDebugScreen (fe/all_in_one_festate) is a C function.
+// cDebugScreen::~cDebugScreen (fe/all_in_one_festate) is a C function.
 struct cDebugScreen {
     //   the vptr 0x000 [R] cDebugScreen_vtbl (the derived dtors), cDebugMenuScreen_vtbl / cDebugLobbyScreen_vtbl (the
     //       derived ctors)
-    virtual ~cDebugScreen() {}                                      // 1 inline (copy: cDebugScreen__cDebugScreen)
+    virtual ~cDebugScreen() {}                                      // 1 inline (copy: cDebugScreen::~cDebugScreen)
     virtual void update() = 0;                                      // 2
     virtual void draw() = 0;                                        // 3
 };
@@ -252,7 +252,7 @@ struct cDebugMenuScreen : public cDebugScreen {
                                     //       kNetworkModeNames' name for it
 
     // Methods bound to their retail symbols by asm labels; the virtuals in cDebugMenuScreen_vtbl's slot order (slot 1
-    // is the destructor, the C function cDebugMenuScreen__cDebugMenuScreen in fe/all_in_one_festate: it does not store
+    // is the destructor, the C function cDebugMenuScreen::~cDebugMenuScreen in fe/all_in_one_festate: it does not store
     // its own vtable).
     cDebugMenuScreen();
     virtual void update();      // 2

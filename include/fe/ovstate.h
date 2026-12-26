@@ -80,7 +80,7 @@ struct cOVState : public cUIState {
     //   mpScreen: [R] ctor zeroes it; [U] cUIScreen::getObjectByHashName(mpScreen, ...)
     // --- cOVState
     // cOVState's own slots ([R] cOVState_vtbl; types [O] On Tour's class cOVState):
-    // inline and empty: every overlay's destructor inlines it; retail's out-of-line copy cOVState__cOVState stays a
+    // inline and empty: every overlay's destructor inlines it; retail's out-of-line copy cOVState::~cOVState stays a
     // C function
     virtual ~cOVState() {}
     virtual bool allowPauseMenu();                              // 25

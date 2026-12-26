@@ -85,7 +85,7 @@ CHECK_SIZE(cUIEngine, 0x70);
 // events and the next / previous state factories. The front end's cFECustom (fe/fecustom.h) derives from it.
 // [O] On Tour's class: size 0x8, member mpEngine, virtual dtor + onUpdate / onScreenEvent / getNextState /
 // getPrevState; [R] retail vtable cUICustomInterface_vtbl (0x0046DD28) has exactly those 5 slots (the base versions
-// are in the decomp's unit fe/all_in_one_festate: cUICustomInterface__cUICustomInterface, _onUpdate, _onScreenEvent,
+// are in the decomp's unit fe/all_in_one_festate: cUICustomInterface::~cUICustomInterface, _onUpdate, _onScreenEvent,
 // _getNextState, _getPrevState), its destructor stores the table at +0x4 (the vptr follows the one member, as
 // g++ 2.95 places it), and cFECustom's own members start at 0x8. Never allocated on its own; its constructor is
 // inlined into cFECustom's. A real polymorphic class (nothing defines a member here, so no vtable is emitted).
@@ -94,12 +94,12 @@ class cUICustomInterface {
 public:
     cUIEngine* mpEngine;             // 0x000 [O]; [R] cFECustom's ctors store the engine argument (fe/fecustom.h); [U]
                                      //       the derived getNextState / getPrevState build their states on it
-    // 0x004: the vptr. [R] cUICustomInterface__cUICustomInterface stores cUICustomInterface_vtbl (0x0046DD28), the
+    // 0x004: the vptr. [R] cUICustomInterface::~cUICustomInterface stores cUICustomInterface_vtbl (0x0046DD28), the
     // cFECustom ctors cFECustom_vtbl. Slots [R] that table, names and return types [O]; parameters from the
     // cFECustom implementations (fe/fereal), which take and every caller passes an int state argument (On Tour:
     // void* pData):
     // slot 1; inline and empty: cFECustom's destructor inlines it (retail's out-of-line copy
-    // cUICustomInterface__cUICustomInterface stays a C function)
+    // cUICustomInterface::~cUICustomInterface stays a C function)
     virtual ~cUICustomInterface() {}
     virtual void onUpdate();                                            // slot 2
     virtual bool onScreenEvent(cUIScreen* pScreen, unsigned int Event); // slot 3
@@ -117,7 +117,7 @@ RETAIL_VTABLE_ALIAS("_vt$18cUICustomInterface", "cUICustomInterface_vtbl")
 // its slot 2 (playSound). The front end's cFESound and the overlays' cOVSound derive from it (fe/fesound.h, 0x8 each);
 // gUISoundNull is a bare instance the engine falls back to when no sound interface is set (cUIEngine's listener,
 // cFEStateStore's sound). [O] On Tour's class: size 0x4, no data, virtual ~ / playSound / soundInitialize /
-// soundShutdown; [R] retail vtable cUISoundInterface_vtbl (0x0046DD60, 4 slots: cUISoundInterface__cUISoundInterface,
+// soundShutdown; [R] retail vtable cUISoundInterface_vtbl (0x0046DD60, 4 slots: cUISoundInterface::~cUISoundInterface,
 // _playSound, _soundInitialize, _soundShutdown), stored back at +0x0 by the cFESound / cOVSound destructors. A real
 // polymorphic class. Evidence tags as above.
 class cUISoundInterface {
@@ -132,7 +132,7 @@ public:
     // 0x000: the vptr only ([O] On Tour size 0x4). [R] cUISoundInterface_vtbl (cUISoundInterface::cUISoundInterface;
     // the cFESound / cOVSound dtors restore it); cFESound::cFESound stores cFESound_vtbl. Slots [R], names [O]:
     // slot 1; inline and empty: cFESound's and cOVSound's destructors inline it (retail's out-of-line copy
-    // cUISoundInterface__cUISoundInterface stays a C function)
+    // cUISoundInterface::~cUISoundInterface stays a C function)
     virtual ~cUISoundInterface() {}
     // the constructor: out of line ([R] cUISoundInterface::cUISoundInterface, ui/uistate.cpp)
     cUISoundInterface();

@@ -71,7 +71,7 @@ public:
                                     //       (mLocaleTest) is set
     // 0x004: the vptr. [R] cUILocaleInterface_vtbl (0x0046D848), then cFELocale_vtbl (ctor); the dtor stores them in
     //        reverse; [P] preview ~cUILocaleInterface. Slots [R] cUILocaleInterface_vtbl, names [O]:
-    // inline: cFELocale's destructor inlines it (retail's out-of-line copy cUILocaleInterface__cUILocaleInterface
+    // inline: cFELocale's destructor inlines it (retail's out-of-line copy cUILocaleInterface::~cUILocaleInterface
     // stays a C function)
     virtual ~cUILocaleInterface() {}                                 // slot 1
     // inline too ([R] cFELocale::cFELocale stores the three zeroes and this vtable itself; no out-of-line copy)

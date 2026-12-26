@@ -1141,9 +1141,6 @@ void cOVState_RACE_FINISHOV::onWidgetEvent(cUIThing* popup, unsigned int event)
 }
 #endif
 
-//88.13% - logic verified correct; GCC allocates v0 to the comparison
-// constant and v1 to the result, the target does the reverse. No source
-// shape tried (temp local, early return, nested ternary) flips it.
 //100%
 INCLUDE_ASM("fe/ovstateeventresults", cOVState_RACE_FINISHOV_onWidgetMenu);
 #ifdef SKIP_ASM

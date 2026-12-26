@@ -39,14 +39,14 @@ struct cDebugLobbyScreen;
 
 
 // ContinueMenu (0x148): a single "Continue" row. Preview _vt$12ContinueMenu = retail ContinueMenu_vtbl; ctor
-// ContinueMenu::ContinueMenu (fe/debugfe), dtor ContinueMenu__ContinueMenu (slot 1). cDebugLobbyScreen +0x604.
+// ContinueMenu::ContinueMenu (fe/debugfe), dtor ContinueMenu::~ContinueMenu (slot 1). cDebugLobbyScreen +0x604.
 
 struct ContinueMenu : cMenu {
     // inherited from cMenu (util/menu.h, 0x000-0x12F): NumItems, FocusItem, TopItem, Items (cMenu::addItem
     //   appends each row below), MenuSys, DrawLayer; the vptr 0x12C [R] ContinueMenu::ContinueMenu stores
     //   ContinueMenu_vtbl
     cPopMenuItem mContinueItem;      // 0x130 [R] ctor cPopMenuItem::cPopMenuItem(this + 0x130, "Continue");
-                                     //       ContinueMenu__ContinueMenu destroys it
+                                     //       ContinueMenu::~ContinueMenu destroys it
 
     ContinueMenu();
 };
@@ -57,8 +57,8 @@ RETAIL_VTABLE_ALIAS("_vt$12ContinueMenu", "ContinueMenu_vtbl")
 
 // AccountDetailsMenu<cDebugLobbyScreen::OnCreate> / <cDebugLobbyScreen::OnLogin> (0x1FC): title, spacer, login name
 // and password entry rows, the action row and "Cancel". Preview vtables pair with retail AccountDetailsMenu_vtbl (OnCreate; ctor
-// AccountDetailsMenu::AccountDetailsMenu, onCommand AccountDetailsMenu::onCommand, dtor AccountDetailsMenu__AccountDetailsMenu) and AccountDetailsMenu1_vtbl (OnLogin; ctor AccountDetailsMenu_AccountDetailsMenu1, onCommand
-// AccountLoginMenu::onCommand, dtor AccountDetailsMenu__AccountDetailsMenu1). AccountMenu embeds one of each at 0x130 / 0x32C.
+// AccountDetailsMenu::AccountDetailsMenu, onCommand AccountDetailsMenu::onCommand, dtor AccountDetailsMenu::~AccountDetailsMenu) and AccountDetailsMenu1_vtbl (OnLogin; ctor AccountDetailsMenu_AccountDetailsMenu1, onCommand
+// AccountLoginMenu::onCommand, dtor AccountLoginMenu::~AccountLoginMenu). AccountMenu embeds one of each at 0x130 / 0x32C.
 
 struct AccountDetailsMenu : cMenu {
     // inherited from cMenu (util/menu.h, 0x000-0x12F): NumItems, FocusItem, TopItem, Items (cMenu::addItem
@@ -102,7 +102,7 @@ RETAIL_VTABLE_ALIAS("_vt$18AccountDetailsMenu", "AccountDetailsMenu_vtbl")
 // AccountDetailsMenu<cDebugLobbyScreen::OnLogin> (0x1FC): the same rows and constructor body as the OnCreate instance
 // above (its title is "Create Account" too), its own vtable AccountDetailsMenu1_vtbl (ctor
 // AccountDetailsMenu_AccountDetailsMenu1, onCommand AccountLoginMenu::onCommand, which logs in, dtor
-// AccountDetailsMenu__AccountDetailsMenu1). AccountMenu embeds it at 0x32C.
+// AccountLoginMenu::~AccountLoginMenu). AccountMenu embeds it at 0x32C.
 // The second template instance, written as a class derived from the first: the same layout and rows (no own data), its
 // own onCommand. The dtor equate in fe/debuglobbymenus binds g++'s name for its destructor to the retail one.
 
@@ -156,7 +156,7 @@ CHECK_SIZE(AccountMenu, 0x594);
 RETAIL_VTABLE_ALIAS("_vt$11AccountMenu", "AccountMenu_vtbl")
 
 // CreatePersonaMenu<cDebugLobbyScreen::OnCreatePersona> (0x1B8): "Create Persona", a name entry row and "Create".
-// Preview vtable pairs with retail CreatePersonaMenu_vtbl; ctor CreatePersonaMenu::CreatePersonaMenu, onCommand CreatePersonaMenu::onCommand, dtor CreatePersonaMenu__CreatePersonaMenu.
+// Preview vtable pairs with retail CreatePersonaMenu_vtbl; ctor CreatePersonaMenu::CreatePersonaMenu, onCommand CreatePersonaMenu::onCommand, dtor CreatePersonaMenu::~CreatePersonaMenu.
 
 struct CreatePersonaMenu : cMenu {
     // inherited from cMenu (util/menu.h, 0x000-0x12F): NumItems, FocusItem, TopItem, Items (cMenu::addItem
@@ -188,7 +188,7 @@ CHECK_SIZE(CreatePersonaMenu, 0x1B8);
 RETAIL_VTABLE_ALIAS("_vt$17CreatePersonaMenu", "CreatePersonaMenu_vtbl")
 
 // DeletePersonaMenu<cDebugLobbyScreen::OnDeletePersona> (0x1F8): "Delete Persona" and four persona rows. Preview vtable
-// pairs with retail DeletePersonaMenu_vtbl; ctor DeletePersonaMenu::DeletePersonaMenu, onCommand DeletePersonaMenu::onCommand, dtor DeletePersonaMenu__DeletePersonaMenu, row fill
+// pairs with retail DeletePersonaMenu_vtbl; ctor DeletePersonaMenu::DeletePersonaMenu, onCommand DeletePersonaMenu::onCommand, dtor DeletePersonaMenu::~DeletePersonaMenu, row fill
 // DeletePersonaMenu::setpersonas.
 
 struct LobbyMan;
@@ -270,7 +270,7 @@ CHECK_SIZE(PersonaMenu, 0x5E0);
 RETAIL_VTABLE_ALIAS("_vt$11PersonaMenu", "PersonaMenu_vtbl")
 
 // LobbyMenu<cDebugLobbyScreen::OnSelectRoom> (0x318): "Select Room" and twelve room rows. Preview vtable pairs with
-// retail LobbyMenu_vtbl; ctor LobbyMenu::LobbyMenu, onCommand LobbyMenu::onCommand, dtor LobbyMenu__LobbyMenu, row fill LobbyMenu::updaterooms.
+// retail LobbyMenu_vtbl; ctor LobbyMenu::LobbyMenu, onCommand LobbyMenu::onCommand, dtor LobbyMenu::~LobbyMenu, row fill LobbyMenu::updaterooms.
 // cDebugLobbyScreen +0xD2C.
 
 struct LobbyMan;
@@ -304,7 +304,7 @@ RETAIL_VTABLE_ALIAS("_vt$9LobbyMenu", "LobbyMenu_vtbl")
 
 // RoomMenu<cDebugLobbyScreen::OnSelectUser, cDebugLobbyScreen::OnChat> (0x4F0): "Room Occupants", 24 user rows and
 // "Chat". Preview vtable pairs with retail RoomMenu_vtbl; ctor RoomMenu::RoomMenu, onCommand RoomMenu::onCommand, dtor
-// RoomMenu__RoomMenu, row fill RoomMenu::updateusers. cDebugLobbyScreen +0x1044 (mOccupantsMenu).
+// RoomMenu::~RoomMenu, row fill RoomMenu::updateusers. cDebugLobbyScreen +0x1044 (mOccupantsMenu).
 
 struct LobbyMan;
 
@@ -346,7 +346,7 @@ CHECK_SIZE(RoomMenu, 0x4F0);
 RETAIL_VTABLE_ALIAS("_vt$8RoomMenu", "RoomMenu_vtbl")
 
 // ChatMenu<cDebugLobbyScreen::OnMessage> (0x38C): "Chat Menu", an "Enter Chat" entry row and 14 message rows.
-// Preview vtable pairs with retail ChatMenu_vtbl; ctor ChatMenu::ChatMenu, onCommand ChatMenu::onCommand, dtor ChatMenu__ChatMenu.
+// Preview vtable pairs with retail ChatMenu_vtbl; ctor ChatMenu::ChatMenu, onCommand ChatMenu::onCommand, dtor ChatMenu::~ChatMenu.
 // cDebugLobbyScreen +0x1534.
 
 struct cCommandMenuItem;
@@ -384,7 +384,7 @@ RETAIL_VTABLE_ALIAS("_vt$8ChatMenu", "ChatMenu_vtbl")
 // ChallengeResponseMenu<cDebugLobbyScreen::OnAcceptChallenge, cDebugLobbyScreen::OnDeclineChallenge> (0x1EC):
 // "You've been Challenged!", "by", the challenger line, a spacer and Accept / Decline. Preview vtable pairs with retail
 // ChallengeResponseMenu_vtbl; ctor at 0x001DB148 (misnamed ChallengeResponseMenu_ChallengeResponseMenu in retail symbols), onCommand ChallengeResponseMenu::onCommand,
-// dtor ChallengeResponseMenu__ChallengeResponseMenu. cDebugLobbyScreen +0x18C0.
+// dtor ChallengeResponseMenu::~ChallengeResponseMenu. cDebugLobbyScreen +0x18C0.
 
 struct cMenuItem;
 
@@ -430,7 +430,7 @@ CHECK_OFFSET(ChallengeResponseMenu, mDeclineItem, 0x1C8);
 CHECK_SIZE(ChallengeResponseMenu, 0x1EC);
 
 // AbortMenu<cDebugLobbyScreen::OnAbortChallenge> (0x158): one "Abort" row. Preview vtable pairs with retail
-// AbortMenu_vtbl; ctor AbortMenu::AbortMenu, onCommand AbortMenu::onCommand, dtor AbortMenu__AbortMenu. cDebugLobbyScreen +0x1AAC.
+// AbortMenu_vtbl; ctor AbortMenu::AbortMenu, onCommand AbortMenu::onCommand, dtor AbortMenu::~AbortMenu. cDebugLobbyScreen +0x1AAC.
 
 struct AbortMenu : cMenu {
     // inherited from cMenu (util/menu.h, 0x000-0x12F): NumItems, FocusItem, TopItem, Items (cMenu::addItem

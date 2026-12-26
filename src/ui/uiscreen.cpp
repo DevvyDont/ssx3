@@ -37,7 +37,7 @@ void cUIThread::deleteThread()
 #endif
 
 //100%
-INCLUDE_ASM("ui/uiscreen", cUIScreen__cUIScreen);
+INCLUDE_ASM("ui/uiscreen", _$_9cUIScreen);
 #ifdef SKIP_ASM
 extern "C" void destroyListNode__9cListNode(void*);
 extern "C" void cUIThing__cUIThing(void* self, int flags) __asm__("_$_8cUIThing");
@@ -51,7 +51,7 @@ extern void* cUIGroup_vtbl_view[] __asm__("cUIGroup_vtbl");
  * @param flags  g++ destructor flags; bit 0 set frees the object's memory
  */
 #if RETAIL_VTABLES
-extern "C" void cUIScreen__cUIScreen(cUIScreen* self, int flags)
+extern "C" void _$_9cUIScreen(cUIScreen* self, int flags)
 {
     VPTR_OF(cListNode, self) = cUIScreen_vtbl_view;
     if ((void*)self->mppObjectList != 0) {
@@ -103,7 +103,7 @@ cUIScreen::~cUIScreen()
  *
  * @param flags  g++ destructor flags; bit 0 set frees the object's memory
  */
-extern "C" void cUIScreen__cUIScreen(cUIScreen* self, int flags)
+extern "C" void _$_9cUIScreen(cUIScreen* self, int flags)
 {
     self->cUIScreen::~cUIScreen();
     if (flags & 1) {

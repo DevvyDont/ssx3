@@ -58,7 +58,7 @@ struct cFEStateRewardGalleryBase : public cFEState {
     //   mUserNum: [U] the controlling player
     // --- cFEStateRewardGalleryBase
     // inline: the six galleries' destructors inline it (retail's out-of-line copy
-    // cFEStateRewardGalleryBase__cFEStateRewardGalleryBase stays a C function). The qualified call is the base's own
+    // cFEStateRewardGalleryBase::~cFEStateRewardGalleryBase stays a C function). The qualified call is the base's own
     // purgeRewards, the one a destructor runs.
     virtual ~cFEStateRewardGalleryBase()
     {

@@ -15,7 +15,7 @@
 //       ui/all_in_one_ui (cUIScreen::getHashName getHashName ... cUIScreen::getParentState getParentState), which
 //       places each one: unshifted up
 //       to the root group, + 8 after it (the embedded cUIGroup grew from 0x88 to 0x90 bytes, as cUIThing did);
-//   [R] retail's constructors (cUIScreen::cUIScreen1, cUIScreen_cUIScreen), destructor (cUIScreen__cUIScreen) and cUIScreen::setData;
+//   [R] retail's constructors (cUIScreen::cUIScreen1, cUIScreen_cUIScreen), destructor (cUIScreen::~cUIScreen) and cUIScreen::setData;
 //   [U] how retail code uses the field;
 //   [O] On Tour's member order alone, where the fields on both sides of it are placed by [P] or [R].
 // Retail = On Tour up to mRootGroup; mpState is at 0xD0 (On Tour 0xE0: its cUIGroup is 0xA0 bytes).
@@ -51,10 +51,10 @@ struct cUIScreen : public cListNode {
     // cListNode: mpPrev 0x000 and mpNext 0x004 ([R] the constructors self-link them; [U] cUIState::updateScreens walks
     // screens by mpNext), the vptr 0x008 ([R] cUIScreen_vtbl, stored by cUIScreen::cUIScreen1 / cUIScreen_cUIScreen /
     // the destructor). Slots [R] cUIScreen_vtbl (2-3 cListNode's traverseFlat / traverseRecurse), names [O]:
-    virtual ~cUIScreen();            // 1 cUIScreen__cUIScreen (a C function, see util/list.h)
+    virtual ~cUIScreen();            // 1 cUIScreen::~cUIScreen (a C function, see util/list.h)
     virtual bool onInput(const cUIInput* pInput);   // 4
     char* mpBuffer;                  // 0x00C [O]; [R] = 0; cUIScreen::setData stores its "UIScreenData" copy of the record here;
-                                     //       cUIScreen__cUIScreen frees it when mAttrScreen bit 1 (mBufferAlloc) is set
+                                     //       cUIScreen::~cUIScreen frees it when mAttrScreen bit 1 (mBufferAlloc) is set
     tUIScreenHeader* mpScreenHeader; // 0x010 [P] getHashName = mpScreenHeader's first word (preview lw 0x10; retail cUIScreen::getHashName);
                                      //       [R] = 0; cUIScreen::setData stores the record
     int mAttrScreen;                 // 0x014 [P] tAttrScreen: hasFocus/setFocus (bit 0, lw/sw 0x14; retail cUIScreen::hasFocus/cUIScreen::setFocus);
@@ -204,6 +204,6 @@ RETAIL_VTABLE_ALIAS("_vt$9cUIThread", "cUIThread_vtbl")
 
 extern int cUIScreen_vtbl[];
 
-extern "C" void cUIScreen__cUIScreen(cUIScreen* self, int flags);
+extern "C" void _$_9cUIScreen(cUIScreen* self, int flags);
 
 #endif /* UI_UISCREEN_H */

@@ -8,7 +8,7 @@
 // it) and sets the controller filter / mask through the front end's custom interface. It adds no data.
 // EA's source file is not known (On Tour: fe/all_in_one_fe). Retail code: cFEState::onGainFocus / cFEState::onLoseFocus
 // in fe/festatestore (0x00186518, 0x001865A8); the ctors cFEState_cFEState (engine 0), cFEState_cFEState1 (pEngine) and
-// cFEState_cFEState2 (pEngine, pParent: cUIState_cUIState1), the dtor cFEState__cFEState and setControllerFilter /
+// cFEState_cFEState2 (pEngine, pParent: cUIState_cUIState1), the dtor cFEState::~cFEState and setControllerFilter /
 // setControllerMask in fe/all_in_one_festate (0x001DD6A8 ... 0x001DD800).
 //
 // Size 0x48:
@@ -16,7 +16,7 @@
 //   [R] the ctors write only the cUIState part and the vptr; every subclass's own members start at 0x48 (e.g.
 //       cFEStateOptions' mbToSaveOptionScreen, fe/festateoptions.h). Retail never allocates a plain cFEState.
 // Base: cUIState (ui/uistate.h, 0x48) : cListNode (vptr at 0x8). Vtable cFEState_vtbl (0x0046D0D0, 24 slots: 1 dtor
-// cFEState__cFEState, 6 onGainFocus, 11 onLoseFocus; the rest cUIState's / cListNode's). The ctors run a cUIState ctor
+// cFEState::~cFEState, 6 onGainFocus, 11 onLoseFocus; the rest cUIState's / cListNode's). The ctors run a cUIState ctor
 // and store cFEState_vtbl; the dtor stores it again and runs cUIState__cUIState. Subclass dtors (e.g.
 // cFEStateProfileSelect's) store cFEState_vtbl before cUIState__cUIState: that is how a subclass shows this base.
 //
@@ -77,7 +77,7 @@ struct cFEState : public cUIState {
 
     void setControllerFilter(signed char n);
     void setControllerMask(signed char userNum, signed char controllerNum);
-    // inline and empty: every front-end state's destructor inlines it; retail's out-of-line copy cFEState__cFEState
+    // inline and empty: every front-end state's destructor inlines it; retail's out-of-line copy cFEState::~cFEState
     // stays a C function
     virtual ~cFEState() {}
     virtual void onGainFocus(cUIState* pPrevState);

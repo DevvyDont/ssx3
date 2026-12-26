@@ -774,7 +774,7 @@ INCLUDE_ASM("ui/all_in_one_ui", cUISoundInterface__cUISoundInterface1);
  * Destroys a UI sound interface: puts back the base sound-interface vtable cUISoundInterface_vtbl and frees the object with
  * operator_delete when bit 0 of @p flags is set.
  *
- * The same code as cUISoundInterface__cUISoundInterface (fe/all_in_one_festate), which cUISoundInterface_vtbl's slot
+ * The same code as cUISoundInterface::~cUISoundInterface (fe/all_in_one_festate), which cUISoundInterface_vtbl's slot
  * points to; nothing in
  * retail references this copy.
  *
