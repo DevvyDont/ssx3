@@ -16,7 +16,7 @@ struct cLunoTableRef {
     luno_cLunoTableData* table;
 };
 
-extern "C" void luno_cLunoTable_destroyTable(cLunoTableRef* ref);
+extern "C" void destroyTable__Q24luno10cLunoTable(cLunoTableRef* ref);
 
 //100%
 INCLUDE_ASM("luno/lunotable", _$_Q24luno14cLunoTableData);
@@ -26,7 +26,7 @@ INCLUDE_ASM("luno/lunotable", _$_Q24luno14cLunoTableData);
  *
  * When the entry array (+0x10, On Tour Entries) exists, delete[] runs each entry's virtual destructor (slot 1, flags 0)
  * from the last to the first (the count sits in the array's 0x10-byte allocation header) and frees the block with
- * cMemMan_free. luno_cLunoTable_destroyTable deletes the data once the last reference goes.
+ * cMemMan_free. luno::cLunoTable::destroyTable deletes the data once the last reference goes.
  */
 luno::cLunoTableData::~cLunoTableData()
 {
@@ -35,7 +35,7 @@ luno::cLunoTableData::~cLunoTableData()
 #endif
 
 //100%
-INCLUDE_ASM("luno/lunotable", luno_cLunoTable_cLunoTable);
+INCLUDE_ASM("luno/lunotable", __Q24luno10cLunoTablei);
 #ifdef SKIP_ASM
 /**
  * Constructs a Luno table handle holding a new table with room for @p numEntries entries.
@@ -128,13 +128,13 @@ void luno::cLunoTable::constructTable(int n)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("luno/lunotable", luno_cLunoTable_destroyTable);
+INCLUDE_ASM("luno/lunotable", destroyTable__Q24luno10cLunoTable);
 #ifdef SKIP_ASM
 /**
  * Destroys the table data the handle points at and clears the handle.
  *
  * Deletes the data (luno::cLunoTableData's destructor, which also frees it) when there is one, then sets the handle to
- * null. luno_cLunoTable_operatorE and the destructor call it when the reference count drops to 0.
+ * null. luno::cLunoTable::operator= and the destructor call it when the reference count drops to 0.
  */
 void luno::cLunoTable::destroyTable()
 {
@@ -166,25 +166,27 @@ void luno::cLunoTable::emptyTable()
 #endif
 
 //100%
-INCLUDE_ASM("luno/lunotable", luno_cLunoTable_operatorE);
+INCLUDE_ASM("luno/lunotable", __as__Q24luno10cLunoTableRCQ24luno10cLunoTable);
 #ifdef SKIP_ASM
 /**
  * Assigns one Luno table handle to another: shares the other's table data, releasing the old data on its last
  * reference.
  *
  * Does nothing when both already share the data. Otherwise it decrements the old data's reference count (+0x8) and
- * destroys it with luno_cLunoTable_destroyTable at 0, then takes @p other's data and increments its count. Used by
- * luno_cLunoTable_set, cLunoVM::execute and luno_cLunoVar_readFromReplayFrame.
+ * destroys it with luno::cLunoTable::destroyTable at 0, then takes @p other's data and increments its count. Used by
+ * luno::cLunoTable::set, cLunoVM::execute and luno::cLunoVar::readFromReplayFrame.
  *
  * @param other  the handle to copy from
  * @return @p self
  */
-extern "C" cLunoTableRef* luno_cLunoTable_operatorE(cLunoTableRef* self, cLunoTableRef* other)
+extern "C" cLunoTableRef* lunoTableAssign(cLunoTableRef* self, cLunoTableRef* other)
+    __asm__("__as__Q24luno10cLunoTableRCQ24luno10cLunoTable");
+extern "C" cLunoTableRef* lunoTableAssign(cLunoTableRef* self, cLunoTableRef* other)
 {
     if (self->table != other->table) {
         if (self->table != 0) {
             if (--self->table->RefCount == 0) {
-                luno_cLunoTable_destroyTable(self);
+                destroyTable__Q24luno10cLunoTable(self);
             }
         }
         self->table = other->table;
@@ -249,7 +251,7 @@ luno_cLunoVar& luno::cLunoTable::get(unsigned int index) const
 #endif
 
 //100%
-INCLUDE_ASM("luno/lunotable", luno_cLunoTable_get1);
+INCLUDE_ASM("luno/lunotable", get__CQ24luno10cLunoTableRCQ24luno8cLunoVar);
 #ifdef SKIP_ASM
 static inline int lunoKeyEquals(const luno_cLunoVar* a, const luno_cLunoVar* b)
 {
@@ -298,7 +300,7 @@ luno_cLunoVar& luno::cLunoTable::get(const luno_cLunoVar& index) const
 #endif
 
 //100%
-INCLUDE_ASM("luno/lunotable", luno_cLunoTable_set);
+INCLUDE_ASM("luno/lunotable", set__Q24luno10cLunoTableRCQ24luno8cLunoVarT1);
 #ifdef SKIP_ASM
 // PORT: the game's operator new is cMemMan_alloc(size, tag, flags, 0); bound by asm label
 
@@ -312,7 +314,7 @@ INCLUDE_ASM("luno/lunotable", luno_cLunoTable_set);
         dest->Type = 0;                                                         \
         (D).Data.Int = 0;                                                       \
         if ((S)->Type == eLunoVar_Table) {                                      \
-            luno_cLunoTable_operatorE((cLunoTableRef*)dest, (cLunoTableRef*)(S)); \
+            lunoTableAssign((cLunoTableRef*)dest, (cLunoTableRef*)(S)); \
         } else if ((S)->Type == eLunoVar_Func) {                                \
             (D).Data = (S)->Data;                                               \
         } else {                                                                \
@@ -378,7 +380,7 @@ void luno::cLunoTable::set(const luno_cLunoVar& index, const luno_cLunoVar& valu
                     n->Value.Data.Int = 0;
                 } while (0);
                 if (value.Type == eLunoVar_Table) {
-                    luno_cLunoTable_operatorE((cLunoTableRef*)dest, (cLunoTableRef*)&value);
+                    lunoTableAssign((cLunoTableRef*)dest, (cLunoTableRef*)&value);
                 } else if (value.Type == eLunoVar_Func) {
                     n->Value.Data = value.Data;
                 } else {
@@ -418,9 +420,10 @@ void luno::cLunoTable::set(const luno_cLunoVar& index, const luno_cLunoVar& valu
 #endif
 
 //100%
-INCLUDE_ASM("luno/lunotable", luno_cLunoTable_writeToReplayFrame);
+INCLUDE_ASM("luno/lunotable", writeToReplayFrame__CQ24luno10cLunoTableP14cBxReplayFramePCc);
 #ifdef SKIP_ASM
-extern "C" void luno_cLunoVar_writeToReplayFrame(luno_cLunoVar* self, cBxReplayFrame* stream, int base);
+extern "C" void writeToReplayFrame__CQ24luno8cLunoVarP14cBxReplayFramePCc(
+        luno_cLunoVar* self, cBxReplayFrame* stream, int base);
 
 /**
  * Writes a Luno table to a replay frame: the data's first 8 bytes, the number of used entries, then each one's key and
@@ -428,8 +431,9 @@ extern "C" void luno_cLunoVar_writeToReplayFrame(luno_cLunoVar* self, cBxReplayF
  *
  * Counts the entries whose value type is non-zero over all modulus + 1 array slots and their chains (+0x18), writes the
  * count (4 bytes, write virtual slot 1), then writes key and value of each used entry with
- * luno_cLunoVar_writeToReplayFrame (pointers relative to @p base). luno_cLunoTable_readFromReplayFrame reads it back.
- * Called by luno_cLunoVar_writeToReplayFrame for type 4, cWScriptProcess::writeToReplayFrame and
+ * luno::cLunoVar::writeToReplayFrame (pointers relative to @p base). luno::cLunoTable::readFromReplayFrame reads it
+ * back.
+ * Called by luno::cLunoVar::writeToReplayFrame for type 4, cWScriptProcess::writeToReplayFrame and
  * cWScriptMan::writeToReplayFrame.
  *
  * @param stream  the replay frame to write to
@@ -479,9 +483,10 @@ void luno::cLunoTable::writeToReplayFrame(cBxReplayFrame* stream, int base) cons
 #endif
 
 //100%
-INCLUDE_ASM("luno/lunotable", luno_cLunoTable_readFromReplayFrame);
+INCLUDE_ASM("luno/lunotable", readFromReplayFrame__Q24luno10cLunoTableP14cBxReplayFramePCc);
 #ifdef SKIP_ASM
-extern "C" void luno_cLunoVar_readFromReplayFrame(luno_cLunoVar* self, cBxReplayFrame* stream, int base);
+extern "C" void readFromReplayFrame__Q24luno8cLunoVarP14cBxReplayFramePCc(
+        luno_cLunoVar* self, cBxReplayFrame* stream, int base);
 
 
 /**
@@ -489,7 +494,7 @@ extern "C" void luno_cLunoVar_readFromReplayFrame(luno_cLunoVar* self, cBxReplay
  *
  * Destroys and frees the old node array, reads the table header (8 bytes) through the frame's read method,
  * allocates modulus + 1 empty nodes, then reads an entry count and that many key/value pairs
- * (luno_cLunoVar_readFromReplayFrame) and stores each pair with luno_cLunoTable_set().
+ * (luno::cLunoVar::readFromReplayFrame) and stores each pair with luno::cLunoTable::set().
  *
  * @param stream  the replay frame to read from (On Tour cBxReplayFrame*)
  * @param base    passed through to the value reader (On Tour: const char* base)
@@ -536,14 +541,15 @@ luno::cLunoVar::~cLunoVar()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("luno/lunotable", luno_cLunoVar_writeToReplayFrame);
+INCLUDE_ASM("luno/lunotable", writeToReplayFrame__CQ24luno8cLunoVarP14cBxReplayFramePCc);
 #ifdef SKIP_ASM
 /**
  * Saves a Luno value into a replay frame.
  *
  * Writes the 4-byte type through the stream's slot 1, then the payload: type 5 (eLunoVar_Func, a function value)
- * with luno_cLunoFunc::writeToReplayFrame, type 4 (table) with luno_cLunoTable_writeToReplayFrame, anything else as one
- * 4-byte word. luno_cLunoVar_readFromReplayFrame() is the inverse.
+ * with luno_cLunoFunc::writeToReplayFrame, type 4 (table) with luno::cLunoTable::writeToReplayFrame, anything else
+ * as one
+ * 4-byte word. luno::cLunoVar::readFromReplayFrame() is the inverse.
  *
  * @param stream  the replay frame
  * @param base  the base address string pointers are stored relative to
@@ -562,7 +568,7 @@ void luno_cLunoVar::writeToReplayFrame(cBxReplayFrame* stream, int base)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("luno/lunotable", luno_cLunoVar_readFromReplayFrame);
+INCLUDE_ASM("luno/lunotable", readFromReplayFrame__Q24luno8cLunoVarP14cBxReplayFramePCc);
 #ifdef SKIP_ASM
 static inline int lunoReadInt_225CA0(cBxReplayFrame* stream)
 {
@@ -575,8 +581,8 @@ static inline int lunoReadInt_225CA0(cBxReplayFrame* stream)
  * Restores a Luno value from a replay frame.
  *
  * Reads the type word. Type 5 (eLunoVar_Func) reads the function value (luno_cLunoFunc::readFromReplayFrame); type 4
- * reads a whole table into a temporary (a 0x20-entry cLunoTable + luno_cLunoTable_readFromReplayFrame) and copies
- * it in (luno_cLunoTable_operatorE); otherwise it reads one 4-byte word. A table this value held before is released
+ * reads a whole table into a temporary (a 0x20-entry cLunoTable + luno::cLunoTable::readFromReplayFrame) and copies
+ * it in (luno::cLunoTable::operator=); otherwise it reads one 4-byte word. A table this value held before is released
  * first (cLunoTable's destructor).
  *
  * @param stream  the replay frame
@@ -605,7 +611,7 @@ void luno_cLunoVar::readFromReplayFrame(cBxReplayFrame* stream, int base)
         }
         Type = eLunoVar_Nil;
         Data.Int = 0;
-        luno_cLunoTable_operatorE((cLunoTableRef*)this, (cLunoTableRef*)&ref);
+        lunoTableAssign((cLunoTableRef*)this, (cLunoTableRef*)&ref);
         Type = type;
     } else {
         Type = type;

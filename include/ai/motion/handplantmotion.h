@@ -38,7 +38,7 @@ public:
 
     // The retail label on the PS2 build only (a class with a virtual base: see cSndPlayOpts in sound/bankmonitor.h).
 #if RETAIL_VTABLES
-    cHandplantMotion() __asm__("cHandplantMotion_cHandplantMotion");
+    cHandplantMotion() __asm__("__16cHandplantMotioni");
 #else
     cHandplantMotion();
 #endif

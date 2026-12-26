@@ -41,6 +41,6 @@ extern const sUberCharElems D_0046ED40;
 extern char str_KM_H[];
 extern char str_MPH[];
 
-extern "C" int func_002224A0();
+extern "C" int lunoMessages__Fv();
 
 #endif // FE_ALL_IN_ONE_FE_H

@@ -350,10 +350,10 @@ def widen_returns(text: str) -> str:
     return "\n".join(out)
 
 
-# A g++ 2.9 constructor or destructor label (`__12cInstanceManii`, `_$_12cInstanceMan`): a game name that starts
-# with '_', never a mingw header's, so ir_fix's host mode fixes it as it does in the game's units (round T7Q: pc/
+# A g++ 2.9 constructor or destructor label (`__12cInstanceManii`, `__Q24luno7cLunoVM`, `_$_12cInstanceMan`): a game name
+# that starts with '_', never a mingw header's, so ir_fix's host mode fixes it as it does in the game's units (round T7Q: pc/
 # calls cInstanceMan's constructor).
-_GXX_LABEL = re.compile(r"__\d|_\$_\d")
+_GXX_LABEL = re.compile(r"__Q?\d|_\$_\d")
 
 
 def ir_fix(text: str, renames: dict, weak: set, host: bool = False) -> tuple:

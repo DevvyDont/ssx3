@@ -20,7 +20,8 @@
 // 0x10, the type of cLunoFunc::Chunk). The instruction words follow it; the function table sits at FunctionOffset.
 // cLunoVM::execute (src/luno/lunovm.cpp) reads FunctionOffset from it.
 struct tChunkHeader {
-    int Signature;                  // 0x0 [O]; [P] assert "chunk->Signature == kLunoChunkSignature" (luno_cLunoFunc_init)
+    int Signature;                  // 0x0 [O]; [P] assert "chunk->Signature == kLunoChunkSignature"
+                        // (luno_cLunoFunc_init)
     int FunctionOffset;             // 0x4 [O]; [U] execute: the function table is at chunk + FunctionOffset and the
                                     //     code runs from chunk + 0x10 up to it
     int unk_8;                      // 0x8 no retail access seen ([O] LiteralOffset)
@@ -42,9 +43,11 @@ struct luno_cLunoFunc {
     int FuncNum;                        // 0x4 [O]; [U] init; written / read as is by the replay functions
 
     // Methods bound to their retail symbols by asm labels.
-    void writeToReplayFrame(cBxReplayFrame* stream, int base);
-    void readFromReplayFrame(cBxReplayFrame* stream, const char* base);
-    void init(const char* data, int funcNum) __asm__("luno_cLunoFunc_init__FPvii");
+    void writeToReplayFrame(cBxReplayFrame* stream, int base)
+        __asm__("writeToReplayFrame__CQ24luno9cLunoFuncP14cBxReplayFramePCc");
+    void readFromReplayFrame(cBxReplayFrame* stream, const char* base)
+        __asm__("readFromReplayFrame__Q24luno9cLunoFuncP14cBxReplayFramePCc");
+    void init(const char* data, int funcNum) __asm__("init__Q24luno9cLunoFuncPCci");
 };
 
 CHECK_OFFSET(luno_cLunoFunc, Chunk, 0x0);

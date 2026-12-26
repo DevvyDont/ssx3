@@ -2,17 +2,17 @@
 #define MAIN_SSXAPP_H
 #pragma interface
 
-// cSSXApp: the application object. There is one instance (constructed by cSSXApp_cSSXApp); the global SSXApp points
+// cSSXApp: the application object. There is one instance (constructed by cSSXApp::cSSXApp); the global SSXApp points
 // at it, and most subsystems are reached through it (SSXApp->Game, SSXApp->FELocale, ...).
 //
-// cSSXApp derives from cAppMan ([O] base cAppMan at offset 0; [R] the constructor calls cAppMan_cAppMan first), and
+// cSSXApp derives from cAppMan ([O] base cAppMan at offset 0; [R] the constructor calls cAppMan::cAppMan first), and
 // its own members follow at their retail offsets; the vptr is cAppMan's (0x5C), its virtuals cAppMan's slots.
 //
 // Member names are EA's, from SSX On Tour's PSP dev-build DWARF (class cSSXApp), placed at their retail offsets by:
 //   [P] the July 2003 preview's inline accessors (getBE = lw 0x54 ... getFELocale = lw 0x68; Inputs 0x80,
 //       InputMaps 0x88, getGameManager 0x90, getUserName 0x94, getNetMan 0xA0, GetFEAsyncManager 0xC4), which
 //       retail moved by a constant per block (+0x24 up to FELocale, +0x30 from InputPads to NetMan);
-//   [R] retail's own code: cSSXApp_cSSXApp and cSSXApp::init store each subsystem with its allocation tag
+//   [R] retail's own code: cSSXApp::cSSXApp and cSSXApp::init store each subsystem with its allocation tag
 //       ("InputPad", "loadicon", "LoadIndicator", "FEAsyncManager"; cConsoleConfig::construct, cGameModeMan::getGM);
 //   [U] how retail code uses the field (which class's functions receive it).
 // On Tour's layout differs before Game (it adds three Apt UI members) and keeps one input per player
@@ -92,7 +92,7 @@ struct cSSXApp : cAppMan {
     // Methods bound to their retail symbols by asm labels.
     void init(int argc, char** argv);
 #if !RETAIL_VTABLES
-    // Host build: the constructor retail has only as the C function cSSXApp_cSSXApp (main/ssxapp).
+    // Host build: the constructor retail has only as the C function cSSXApp::cSSXApp (main/ssxapp).
     cSSXApp();
 #endif
     cInputMap* loadInputMap(const char* path);   // [O] cInputMap* loadInputMap(fn)
@@ -190,7 +190,7 @@ extern cSSXApp* SSXApp;
 extern char loadicon[];
 extern void* cSSXApp_vtbl[];
 
-extern "C" cSSXApp* cSSXApp_cSSXApp(cSSXApp* self);
+extern "C" cSSXApp* __7cSSXApp(cSSXApp* self);
 extern "C" void func_0040B130(int a);
 extern "C" void vu0_storeTwoMatrices(const t4Matrix* firstMatrix, const t4Matrix* secondMatrix);
 extern "C" void vu0_storeVectorAndMatrix(int index, const t4Vector* vector, const t4Matrix* matrix);

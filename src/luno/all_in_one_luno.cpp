@@ -45,7 +45,7 @@ extern "C" void func_00225DE8(int initialize, int priority)
 #endif
 
 //100%
-INCLUDE_ASM("luno/all_in_one_luno", luno_cLunoFunc_init__FPvii);
+INCLUDE_ASM("luno/all_in_one_luno", init__Q24luno9cLunoFuncPCci);
 #ifdef SKIP_ASM
 /**
  * Sets a Luno function value's code chunk and function index.
@@ -61,7 +61,7 @@ void luno_cLunoFunc::init(const char* data, int funcNum)
 #endif
 
 //100%
-INCLUDE_ASM("luno/all_in_one_luno", luno_cLunoVar_castInt__FPv);
+INCLUDE_ASM("luno/all_in_one_luno", castInt__CQ24luno8cLunoVar);
 #ifdef SKIP_ASM
 /**
  * Returns a Luno value's data as an int reference: the value's own address, since the data is its first word.
@@ -75,7 +75,7 @@ void* luno_cLunoVar::castInt()
 #endif
 
 //100%
-INCLUDE_ASM("luno/all_in_one_luno", luno_cLunoVar_castFloat__FPv);
+INCLUDE_ASM("luno/all_in_one_luno", castFloat__CQ24luno8cLunoVar);
 #ifdef SKIP_ASM
 /**
  * Returns a Luno value's data as a float reference: the value's own address.
@@ -89,7 +89,7 @@ void* luno_cLunoVar::castFloat()
 #endif
 
 //100%
-INCLUDE_ASM("luno/all_in_one_luno", luno_cLunoVar_castIndex__FPv);
+INCLUDE_ASM("luno/all_in_one_luno", castIndex__CQ24luno8cLunoVar);
 #ifdef SKIP_ASM
 /**
  * Returns a Luno value's data as an index reference: the value's own address.
@@ -104,7 +104,7 @@ void* luno_cLunoVar::castIndex()
 
 
 //100%
-INCLUDE_ASM("luno/all_in_one_luno", luno_cLunoVar_operatorPlus);
+INCLUDE_ASM("luno/all_in_one_luno", __pl__CQ24luno8cLunoVarRCQ24luno8cLunoVar);
 #ifdef SKIP_ASM
 // The sum operator+ returns: a value of the given type set through its cast accessor, or a copy (nil). Returning one
 // constructs it in the caller's result.
@@ -141,7 +141,9 @@ struct tLunoSum : luno_cLunoVar {
  * @param rhs  the right operand
  * @return the sum
  */
-extern "C" tLunoSum luno_cLunoVar_operatorPlus(const luno_cLunoVar& lhs, const luno_cLunoVar& rhs)
+extern "C" tLunoSum lunoVarAdd(const luno_cLunoVar& lhs, const luno_cLunoVar& rhs)
+    __asm__("__pl__CQ24luno8cLunoVarRCQ24luno8cLunoVar");
+extern "C" tLunoSum lunoVarAdd(const luno_cLunoVar& lhs, const luno_cLunoVar& rhs)
 {
     if (rhs.Type == lhs.Type) {
         if (lhs.Type == eLunoVar_Float) {

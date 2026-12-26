@@ -34,10 +34,10 @@ class cBeing {
 public:
     // 0x000: the vptr (in a cRider: 0x6C0). Slots:
     virtual ~cBeing();                                       // 1  _$_6cRider (deleting dtor)
-    virtual t4Vector* getVelocity() __asm__("cBeing_getVelocity__FPv");                         // 2  cRider_getVelocity
+    virtual t4Vector* getVelocity() __asm__("getVelocity__6cBeing");                         // 2  cRider_getVelocity
     virtual bool isIntersecting(tInstanceRecord* inst) const;      // 3  cRider::isIntersecting
     virtual void applyBoost(const t4Vector& v);  // 4  cRider::applyBoost
-    virtual t4Vector* getPosition() __asm__("cBeing_getPosition__FPv");                         // 5  cRider_getPosition
+    virtual t4Vector* getPosition() __asm__("getPosition__6cBeing");                         // 5  cRider_getPosition
     virtual t4Matrix* getTransform() const;                        // 6  cBeing::getTransform
     virtual int getAIIndex() const;  // 7  cRider::getAIIndex
     virtual bool isHuman() const;                                  // 8  cRider::isHuman

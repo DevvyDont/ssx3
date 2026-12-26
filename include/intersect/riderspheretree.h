@@ -50,7 +50,8 @@ struct cRiderSphereTree {
     // Methods bound to their retail symbols by asm labels.
     ~cRiderSphereTree();
     static void operator delete(void* p) { operator_delete((int*)p); }
-    void* cRiderSphereTree1(cRiderSphereTree* src);
+    void* cRiderSphereTree1(cRiderSphereTree* src)
+        __asm__("__16cRiderSphereTreeRC16cRiderSphereTree");
     void Init1(float radius);
     void Init(tPose* poses, int n, const int* ids, const float* radii, int user, float radius)
         __asm__("cRiderSphereTree_Init");
@@ -75,6 +76,6 @@ CHECK_OFFSET(cRiderSphereTree, listLen, 0x02C);
 CHECK_OFFSET(cRiderSphereTree, sphList, 0x030);
 CHECK_SIZE(cRiderSphereTree, 0x2B0);
 
-cRiderSphereTree* cRiderSphereTree_cRiderSphereTree(cRiderSphereTree* self);
+cRiderSphereTree* cRiderSphereTree_cRiderSphereTree(cRiderSphereTree* self) __asm__("__16cRiderSphereTree");
 
 #endif

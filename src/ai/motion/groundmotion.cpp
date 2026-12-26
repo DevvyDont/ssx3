@@ -57,7 +57,7 @@ const float kCrouchTurnRadius = 0.9955681f;        // step: how much a crouch wi
 const float kBrakeStopSpeed = 500.02664f;          // step: the brakes hold the rider still below this speed
 
 //100%
-INCLUDE_ASM("ai/motion/groundmotion", cGroundMotion_cGroundMotion);
+INCLUDE_ASM("ai/motion/groundmotion", __13cGroundMotioni);
 #ifdef SKIP_ASM
 cGroundMotion::cGroundMotion()
 {

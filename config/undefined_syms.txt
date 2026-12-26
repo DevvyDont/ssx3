@@ -28,8 +28,8 @@ cfm_sav_FE_HUD_Mission_kMissionStatusCompleteColour_ai = 0x4A6080;
 cfm_sav_FE_HUD_OppPointDiff_kOppPointDiffJustBehindColour_ai = 0x4A60E0;
 cfm_sav_FE_HUD_unknown1_ai = 0x4A6100;
 kRiderBoxOffset = 0x4A61E0;
-D_004A6210 = 0x4A6210;
-D_004A6230 = 0x4A6230;
+kUnreadCurve2 = 0x4A6210;
+kUnreadCurve3 = 0x4A6230;
 cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_animation = 0x4FE430;
 cfm_sav_FE_HUD_Boost_kUberPowerGlowColour_animation = 0x4FE5A0;
 /* Of EA's saved colours (include/util/cfm_sav.h), what splat doesn't recognise in the asm: a lone %hi / %lo half. */

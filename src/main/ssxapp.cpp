@@ -59,7 +59,7 @@
 #include "visualfx/visualeffectsman.h"
 
 //100%
-INCLUDE_ASM("main/ssxapp", cSSXApp_cSSXApp);
+INCLUDE_ASM("main/ssxapp", __7cSSXApp);
 #ifdef SKIP_ASM
 extern "C" void MEM_fill(void* dst, int c, int n);
 extern char* cBXString_EmptyString;
@@ -69,15 +69,15 @@ extern char* cBXString_EmptyString;
 /**
  * Constructs the SSX application object on top of cAppMan, with empty settings.
  *
- * After cAppMan_cAppMan() and the vtable, UserName, Password and CommandLineTrack point at the shared empty
+ * After cAppMan::cAppMan() and the vtable, UserName, Password and CommandLineTrack point at the shared empty
  * string, several state words are zeroed, +0x60 and +0x64 are set to 1, and the two-entry InputPads, InputMaps
  * and Inputs arrays are cleared.
  *
  * @return @p self
  */
-extern "C" cSSXApp* cSSXApp_cSSXApp(cSSXApp* self)
+extern "C" cSSXApp* __7cSSXApp(cSSXApp* self)
 {
-    cAppMan_cAppMan((self));
+    __7cAppMan((self));
     VPTR_OF(cAppMan, self) = cSSXApp_vtbl;
     self->UserName.Str = cBXString_EmptyString;
     self->Password.Str = cBXString_EmptyString;
@@ -143,7 +143,7 @@ cSSXApp::cSSXApp()
  * @param self  memory for the application object
  * @return @p self
  */
-extern "C" cSSXApp* cSSXApp_cSSXApp(cSSXApp* self)
+extern "C" cSSXApp* __7cSSXApp(cSSXApp* self)
 {
     return new (self) cSSXApp;
 }

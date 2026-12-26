@@ -1620,7 +1620,7 @@ void cSSXAudio::AttachSound(tInstanceRecord* inst, int sound, int mesh)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxSFX", DetachSound__9cSSXAudioP15tInstanceRecordi);
+INCLUDE_ASM("sound/ssxSFX", DetachSound__9cSSXAudioP15tInstanceRecordii);
 #ifdef SKIP_ASM
 void cSSXAudio::DetachSound(tInstanceRecord* inst, int sound)
 {

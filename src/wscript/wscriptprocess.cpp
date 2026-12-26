@@ -600,7 +600,7 @@ INCLUDE_ASM("wscript/wscriptprocess", writeToReplayFrame__15cWScriptProcessP15cR
  *
  * Writes the first 0x10 bytes (state, task count, current task index, +0xC) with the frame's first virtual, gets the
  * section's script base with cWScriptCache::getScriptBase (cWorld_m_pTheWorld's cache, section +0x24), writes whether
- * the process has a local table (+0x1C) and, if so, the table with luno_cLunoTable_writeToReplayFrame against that
+ * the process has a local table (+0x1C) and, if so, the table with luno::cLunoTable::writeToReplayFrame against that
  * base, then each task with cWScriptTask::writeToReplayFrame. cWScriptMan::writeReplayProcessList calls it for each
  * process in a list.
  *
@@ -630,7 +630,7 @@ INCLUDE_ASM("wscript/wscriptprocess", readFromReplayFrame__15cWScriptProcessP15c
  *
  * Reads the first 0x10 bytes with the frame's second virtual, gets the section's script base, destroys any local
  * table (+0x1C, delete) and clears it, reads the has-table flag and, if set, allocates a new 4-byte
- * "ProcessLocalTable" cLunoTable (constructed with 8) and fills it with luno_cLunoTable_readFromReplayFrame, then
+ * "ProcessLocalTable" cLunoTable (constructed with 8) and fills it with luno::cLunoTable::readFromReplayFrame, then
  * reads each task with cWScriptTask::readFromReplayFrame. cWScriptMan::readReplayProcessList calls it for each process
  * in a list.
  *

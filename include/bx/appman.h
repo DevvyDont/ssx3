@@ -63,7 +63,7 @@ struct cAppMan {
     // fills them with cSSXApp::init, cSSXApp::purge, cSSXApp::flush, cSSXApp::preUpdate, cSSXApp::timerCallback).
     virtual ~cAppMan();                                                     // 1
 #if !RETAIL_VTABLES
-    // Host build: the constructor retail has only as the C function cAppMan_cAppMan (bx/appman).
+    // Host build: the constructor retail has only as the C function cAppMan::cAppMan (bx/appman).
     cAppMan();
 #endif
     virtual void loadexecpurge();         // 2
@@ -122,7 +122,7 @@ extern void* cAppMan_vtbl[16];
 extern void* cAppModule_vtbl[];
 
 extern "C" void cAppMan_mainLoop(void* appMan);
-extern "C" void* cAppMan_cAppMan(cAppMan* self);
+extern "C" void* __7cAppMan(cAppMan* self);
 
 inline bool cAppMan::isLoading()
 {

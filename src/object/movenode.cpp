@@ -470,7 +470,7 @@ void cMoveNode::addMagnet(const t4Matrix& mat, float radius, float magnetSpeed)
 #endif
 
 //100%
-INCLUDE_ASM("object/movenode", addAvaSpline__9cMoveNode);
+INCLUDE_ASM("object/movenode", addAvaSpline__9cMoveNodeP15tInstanceRecord);
 #ifdef SKIP_ASM
 /**
  * Puts a move node on the avalanche spline, unless the avalanche cookie check failed.

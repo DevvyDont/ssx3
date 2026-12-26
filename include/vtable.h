@@ -77,8 +77,8 @@ struct sVptr {
 #define VPTR_OF(Root, obj) VPTR_AT(obj, sizeof(Root) - sizeof(void**))
 // A whole vtable held as a value: N raw slots, 8-byte aligned. [L] gcc-2.95.3 cp/search.c expand_upcast_fixups: a
 // constructor that is not in charge of its virtual bases copies the class's vtable into a local (aligned for doubles)
-// and patches the virtual-base deltas there before storing its address (cGroundMotion_cGroundMotion,
-// cHandplantMotion_cHandplantMotion, cWipeoutControl_cWipeoutControl, cWipeoutMotion_cWipeoutMotion,
+// and patches the virtual-base deltas there before storing its address (cGroundMotion::cGroundMotion,
+// cHandplantMotion::cHandplantMotion, cWipeoutControl::cWipeoutControl, cWipeoutMotion_cWipeoutMotion,
 // cPlayer_cPlayer). Copying the .rodata image (`sVTable<9> v = D_xxxx;`) reproduces it. [Staged by views2 group A.]
 #ifdef __cplusplus
 template <int N> struct sVTable {

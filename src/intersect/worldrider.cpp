@@ -14,7 +14,7 @@
 #ifdef SKIP_ASM
 inline void* operator new[](unsigned int, void* p) { return p; }
 
-cRiderSphereTree* cRiderSphereTree_cRiderSphereTree(cRiderSphereTree* self);
+cRiderSphereTree* cRiderSphereTree_cRiderSphereTree(cRiderSphereTree* self) __asm__("__16cRiderSphereTree");
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name

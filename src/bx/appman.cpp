@@ -19,7 +19,7 @@ extern "C" void func_00316CC8(void) {
 #endif
 
 //100%
-INCLUDE_ASM("bx/appman", cAppMan_cAppMan);
+INCLUDE_ASM("bx/appman", __7cAppMan);
 #ifdef SKIP_ASM
 #if RETAIL_VTABLES
 /**
@@ -30,7 +30,7 @@ INCLUDE_ASM("bx/appman", cAppMan_cAppMan);
  *
  * @return @p self
  */
-extern "C" void* cAppMan_cAppMan(cAppMan* self)
+extern "C" void* __7cAppMan(cAppMan* self)
 {
     VPTR_OF(cAppMan, self) = (void**)cAppMan_vtbl;
     self->MaxUpdateSteps = 0xC;

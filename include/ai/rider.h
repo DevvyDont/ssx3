@@ -678,8 +678,8 @@ struct cRider : public cRiderState, public cBeing, public cScriptObjRider {
     int getCheatIdentity();
 
     // Where it is and how it moves.
-    virtual t4Vector* getPosition() __asm__("cRider_getPosition__FPv");
-    virtual t4Vector* getVelocity() __asm__("cRider_getVelocity__FPv");
+    virtual t4Vector* getPosition() __asm__("getPosition__6cRider");
+    virtual t4Vector* getVelocity() __asm__("getVelocity__6cRider");
     void setVelocity(const t4Vector& velocity);
     t4Vector getHipPosition() const;
     t4Vector getHeadPosition() const;

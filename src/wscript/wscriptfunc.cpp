@@ -1678,7 +1678,8 @@ extern "C" luno_cLunoVar AttachAudioFunc(int numArgs, luno_cLunoCArg* params) {
 //100%
 INCLUDE_ASM("wscript/wscriptfunc", DetachAudioFunc);
 #ifdef SKIP_ASM
-extern "C" void cSSXAudio_DetachSound_0260(void*, void*, int, int) __asm__("DetachSound__9cSSXAudioP15tInstanceRecordi");
+extern "C" void cSSXAudio_DetachSound_0260(void*, void*, int, int)
+    __asm__("DetachSound__9cSSXAudioP15tInstanceRecordii");
 // World-script data that detaches a sound from an instance (On Tour tDetachAudioData; same offsets): the block below
 // fills it.
 struct tDetachAudioData {
@@ -3283,7 +3284,8 @@ struct tCrowd2dData {
 
 CHECK_SIZE(tCrowd2dData, 0x14);
 extern int TheCrowdMan2d_3BA0 __asm__("TheCrowdMan2d");
-extern "C" void cCrowdMan2d_attachBoneToCrowdPose_3BA0(int, unsigned, int, int) __asm__("attachBoneToCrowdPose__11cCrowdMan2dUiii");
+extern "C" void cCrowdMan2d_attachBoneToCrowdPose_3BA0(int, unsigned, int, int)
+    __asm__("attachBoneToCrowdPose__11cCrowdMan2dUiii");
 extern "C" void cCrowdMan2d_addQuad_3BA0(int, unsigned, int, int) __asm__("addQuad__11cCrowdMan2di");
 extern "C" void cCrowdMan2d_removeQuad_3BA0(int, unsigned, int, int) __asm__("removeQuad__11cCrowdMan2di");
 /**
@@ -4141,7 +4143,7 @@ extern "C" luno_cLunoVar TriggerMiniAvalancheFunc(int numArgs, luno_cLunoCArg* p
 //100%
 INCLUDE_ASM("wscript/wscriptfunc", AddAvaSplineFunc);
 #ifdef SKIP_ASM
-extern "C" void cMoveNode_addAvaSpline_5D90(void*, void*) __asm__("addAvaSpline__9cMoveNode");
+extern "C" void cMoveNode_addAvaSpline_5D90(void*, void*) __asm__("addAvaSpline__9cMoveNodeP15tInstanceRecord");
 // The parameter block (tAddAvaSplineData, names ours, shaped as the others) and its static defaults.
 struct tAddAvaSplineData {
     tResourceID InstId;             // 0x00 (name ours) tResourceID, as the others

@@ -875,7 +875,7 @@ public:
 
     // [R] cRiderHandler_cRiderHandler (ai/riderhandler.cpp); cPlayer and cComputer run it not in charge. The destructor
     // is inline (written out: under `#pragma interface` g++ would call the implicit one out of line): cPlayer's and
-    // cComputer's destructors expand it; retail's out-of-line copy cRiderHandler__cRiderHandler is a view in
+    // cComputer's destructors expand it; retail's out-of-line copy cRiderHandler::~cRiderHandler is a view in
     // ai/all_in_one_ai_begin.cpp.
     // The retail label on the PS2 build only (a class with a virtual base: see cSndPlayOpts in sound/bankmonitor.h).
 #if RETAIL_VTABLES

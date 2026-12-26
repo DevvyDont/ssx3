@@ -13,7 +13,7 @@ extern cLunoVar gLunoNil __asm__("luno_gLunoNil");
 struct cLunoFunc {
     const char* Code;
     int Index;
-    void init(const char* code, int index) __asm__("luno_cLunoFunc_init__FPvii");
+    void init(const char* code, int index) __asm__("init__Q24luno9cLunoFuncPCci");
     ~cLunoFunc() {}
 };
 
@@ -21,13 +21,13 @@ struct cLunoFunc {
 class cLunoTab {
 public:
     luno_cLunoTableData* m_pTable;
-    cLunoTab(int numEntries) __asm__("luno_cLunoTable_cLunoTable");
-    cLunoTab& operator=(const cLunoTab& o) __asm__("luno_cLunoTable_operatorE");
-    void set(const cLunoVar& key, const cLunoVar& val) __asm__("luno_cLunoTable_set");
-    cLunoVar& get(const cLunoVar& key) __asm__("luno_cLunoTable_get1");
+    cLunoTab(int numEntries) __asm__("__Q24luno10cLunoTablei");
+    cLunoTab& operator=(const cLunoTab& o) __asm__("__as__Q24luno10cLunoTableRCQ24luno10cLunoTable");
+    void set(const cLunoVar& key, const cLunoVar& val) __asm__("set__Q24luno10cLunoTableRCQ24luno8cLunoVarT1");
+    cLunoVar& get(const cLunoVar& key) __asm__("get__CQ24luno10cLunoTableRCQ24luno8cLunoVar");
     ~cLunoTab();
 #if !RETAIL_VTABLES
-    void destroyTable() __asm__("luno_cLunoTable_destroyTable");
+    void destroyTable() __asm__("destroyTable__Q24luno10cLunoTable");
 #endif /* !RETAIL_VTABLES */
 };
 
@@ -74,9 +74,9 @@ public:
     }
     ~cLunoVar();
 
-    int& castInt() const __asm__("luno_cLunoVar_castInt__FPv");
-    float& castFloat() const __asm__("luno_cLunoVar_castFloat__FPv");
-    unsigned int& castIndex() const __asm__("luno_cLunoVar_castIndex__FPv");
+    int& castInt() const __asm__("castInt__CQ24luno8cLunoVar");
+    float& castFloat() const __asm__("castFloat__CQ24luno8cLunoVar");
+    unsigned int& castIndex() const __asm__("castIndex__CQ24luno8cLunoVar");
     cLunoTab& castTable()
     {
         return *(cLunoTab*)&Data;
@@ -327,7 +327,7 @@ public:
         }
         return gLunoNil;
     }
-    cLunoVar operator+(const cLunoVar& o) const __asm__("luno_cLunoVar_operatorPlus");
+    cLunoVar operator+(const cLunoVar& o) const __asm__("__pl__CQ24luno8cLunoVarRCQ24luno8cLunoVar");
     cLunoVar& operator+=(const cLunoVar& o)
     {
         return *this = *this + o;

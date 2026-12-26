@@ -15,10 +15,11 @@ class cLunoVM {
 public:
     cLunoVar* Registers;            // 0x0
 
-    cLunoVM() __asm__("luno_cLunoVM_cLunoVM");      // [O]
+    cLunoVM() __asm__("__Q24luno7cLunoVM");      // [O]
     ~cLunoVM() {}
     // Runs a function with the table it sees as its globals, and gets what it returned.
-    void run(const luno_cLunoFunc& func, const cLunoTable& table, cLunoVar& result) __asm__("luno_cLunoVM_run"); // [O]
+    void run(const luno_cLunoFunc& func, const cLunoTable& table, cLunoVar& result)
+        __asm__("run__Q24luno7cLunoVMRCQ24luno9cLunoFuncRCQ24luno10cLunoTableRQ24luno8cLunoVar"); // [O]
 };
 
 } // namespace luno

@@ -243,9 +243,9 @@ ea-thread	SYNCTASK_run	fe/debugfe	update__16cDebugMenuScreen	fe/debugfe.cpp	boun
 ea-thread	THREAD_yieldticks	fe/debugfe	update__16cDebugMenuScreen	fe/debugfe.cpp	boundary
 ea-file	FILE_loadpackz	main/loadscreens	loadTexture__15cGameLoadScreen	main/loadscreens.cpp	boundary
 ea-file	FILE_loadpackz	main/loadscreens	loadTexture__15cGameLoadScreen	main/loadscreens.cpp	boundary
-ea-mem	MEM_fill	main/ssxapp	cSSXApp_cSSXApp	main/ssxapp.cpp	boundary
-ea-mem	MEM_fill	main/ssxapp	cSSXApp_cSSXApp	main/ssxapp.cpp	boundary
-ea-mem	MEM_fill	main/ssxapp	cSSXApp_cSSXApp	main/ssxapp.cpp	boundary
+ea-mem	MEM_fill	main/ssxapp	__7cSSXApp	main/ssxapp.cpp	boundary
+ea-mem	MEM_fill	main/ssxapp	__7cSSXApp	main/ssxapp.cpp	boundary
+ea-mem	MEM_fill	main/ssxapp	__7cSSXApp	main/ssxapp.cpp	boundary
 ea-file	FILESYS_delbigsync	main/ssxapp	purge__7cSSXApp	main/ssxapp.cpp	boundary
 ea-file	FILESYS_delbigsync	main/ssxapp	purge__7cSSXApp	main/ssxapp.cpp	boundary
 ea-file	FILESYS_delbigsync	main/ssxapp	purge__7cSSXApp	main/ssxapp.cpp	boundary
@@ -298,7 +298,7 @@ ea-mem	MEM_initblock	mem/memstd	link__8MEMCLASSiPci	mem/memstd.cpp	boundary
 ea-mem	MEM_initblock	mem/memstd	link__8MEMCLASSiPci	mem/memstd.cpp	boundary
 ea-mem	MEM_initblock	mem/memstd	link__8MEMCLASSiPci	mem/memstd.cpp	boundary
 ea-mem	MEM_initblock	mem/memstd	link__8MEMCLASSiPci	mem/memstd.cpp	boundary
-ea-mem	MEM_printclassf	mem/memstd	MEM_printclass__FPv	mem/memstd.cpp	boundary
+ea-mem	MEM_printclassf	mem/memstd	MEM_printclass__Fi	mem/memstd.cpp	boundary
 ea-mem	MEM_printclass	mem/memstd	MEM_print__Fv	mem/memstd.cpp	boundary
 ea-mem	MEM_name	mem/memstd	MEM_printclassf	mem/memstd.cpp	boundary
 ea-mem	MEM_comment	mem/memstd	MEM_printclassf	mem/memstd.cpp	boundary
@@ -324,7 +324,7 @@ ea-mem	MEM_initblock	mem/memstd	_MEM_allocaligna	mem/memstd.cpp	boundary
 ea-mem	MEM_initblock	mem/memstd	_MEM_allocaligna	mem/memstd.cpp	boundary
 ea-mem	MEM_outOfMemoryHook_2A10	mem/memstd	_MEM_allocaligna	mem/memstd.cpp	boundary
 ea-thread	MUTEX_unlock	mem/memstd	_MEM_allocaligna	mem/memstd.cpp	boundary
-ea-mem	MEM_allocaligna_6	mem/memstd	MEM_allocalign__FPv	mem/memstd.cpp	boundary
+ea-mem	MEM_allocaligna_6	mem/memstd	MEM_allocalign	mem/memstd.cpp	boundary
 ea-mem	MEM_allocaligna_6	mem/memstd	MEM_alloc	mem/memstd.cpp	boundary
 ea-mem	MEM_allocaligna_6	mem/memstd	MEM_allocz	mem/memstd.cpp	boundary
 ea-mem	MEM_allocaligna_6	mem/memstd	MEM_allocsize	mem/memstd.cpp	boundary

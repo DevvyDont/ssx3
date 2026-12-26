@@ -529,7 +529,7 @@ extern "C" void DEBUG_trace(const char* fmt, ...)
 
 
 //100%
-INCLUDE_ASM("mem/memstd", MEM_printclass__FPv);
+INCLUDE_ASM("mem/memstd", MEM_printclass__Fi);
 #ifdef SKIP_ASM
 /**
  * Prints a report of a memory class's blocks to the debug output.
@@ -539,6 +539,7 @@ INCLUDE_ASM("mem/memstd", MEM_printclass__FPv);
  *
  * @param thing  the memory class to report
  */
+void MEM_printclass(void* thing) __asm__("MEM_printclass__Fi");
 void MEM_printclass(void* thing)
 {
     MEM_printclassf(thing, "%-12s %-24.24s %08lx %11lu %11lu %04x %04x %3s %s", DEBUG_trace);
@@ -1243,7 +1244,8 @@ static inline void RemoveFree_2A10(FREEBLOCK* blk)
 
 // Allocates size bytes from the class picked by flags, aligned so that (p + offset) is aligned;
 // retries while the out-of-memory callback asks for it.
-extern "C" char* _MEM_allocaligna_impl(void* name, int size, int align, int offset, int flags, int unused) __asm__("_MEM_allocaligna");
+extern "C" char* _MEM_allocaligna_impl(void* name, int size, int align, int offset, int flags, int unused)
+    __asm__("_MEM_allocaligna");
 /**
  * Allocates @p size bytes from the EA heap class @p flags selects, aligned so that data + @p offset is aligned.
  *
@@ -1345,7 +1347,7 @@ extern "C" char* _MEM_allocaligna_impl(void* name, int size, int align, int offs
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("mem/memstd", MEM_allocalign__FPv);
+INCLUDE_ASM("mem/memstd", MEM_allocalign);
 #ifdef SKIP_ASM
 // PORT: the project's symbol name says (void*), but callers pass and this
 // forwards 5 args (see cMoviePlayer_SSXAllocMemFunc); the real body is bound by asm label.

@@ -32,7 +32,7 @@ public:
     cLunoTableEntry* Next;              // 0x18 [O]; [U] the dtor deletes the chain through it
     //   vptr 0x1C [R] luno_cLunoTableEntry_vtbl (the ctor and dtor store it) [P]
 
-    // Inline ([R] the array news of constructTable / emptyTable / readFromReplayFrame and luno_cLunoTable_set's new
+    // Inline ([R] the array news of constructTable / emptyTable / readFromReplayFrame and luno::cLunoTable::set's new
     // inline it): a nil key and value, no chain.
     cLunoTableEntry()
     {
@@ -61,7 +61,7 @@ CHECK_SIZE(luno_cLunoTableEntry, 0x20);
 // RefCount 0x8, Modulus 0xC, Entries 0x10 after its base cLunoTableDataState). [R] luno::cLunoTable::constructTable
 // allocates 0x14 bytes tagged "LunoTable" and stores Entries, RefCount and Modulus. A real class in namespace luno
 // (like cLunoTableEntry) with the project's flat name as a typedef; [O] it has no virtuals, so no vtable. Its
-// destructor is g++'s _$_Q24luno14cLunoTableData (luno/lunotable; luno_cLunoTable_destroyTable deletes the data).
+// destructor is g++'s _$_Q24luno14cLunoTableData (luno/lunotable; luno::cLunoTable::destroyTable deletes the data).
 // Local definitions it replaces: src/luno/lunotable.cpp's struct cLunoTable {pad[8]; refCount; modulus; nodes}.
 namespace luno {
 
@@ -87,7 +87,7 @@ typedef luno::cLunoTableData luno_cLunoTableData;
 // methods are luno_cLunoTable_* (src/luno/lunotable.cpp); a type-4 (table) luno_cLunoVar keeps the handle in its Data
 // word. A real class in namespace luno with the project's flat name as a typedef; the unit's struct cLunoTableRef
 // {cLunoTable* table} is the same type. The copy constructor makes the class non-POD, so g++ 2.95 keeps a local handle
-// in memory (BLKmode) - [R] luno_cLunoVar_readFromReplayFrame builds its type-4 temporary in a stack slot.
+// in memory (BLKmode) - [R] luno::cLunoVar::readFromReplayFrame builds its type-4 temporary in a stack slot.
 namespace luno {
 
 class cLunoTable {
@@ -96,8 +96,8 @@ public:
 
     cLunoTable() {}
     // [O] cLunoTable(int numEntries); [R] the world-script managers' local tables (8 entries) and
-    // luno_cLunoVar_readFromReplayFrame's temporary (0x20).
-    cLunoTable(int numEntries) __asm__("luno_cLunoTable_cLunoTable");
+    // luno::cLunoVar::readFromReplayFrame's temporary (0x20).
+    cLunoTable(int numEntries) __asm__("__Q24luno10cLunoTablei");
     cLunoTable(const cLunoTable& table); // [O]
     ~cLunoTable();                      // [O] g++'s own symbol _$_Q24luno10cLunoTable (luno/lunotable)
     static void operator delete(void* p) { operator_delete((int*)p); }
@@ -105,13 +105,16 @@ public:
     // Methods bound to their retail symbols by asm labels ([O] On Tour's signatures; the replay base stays an int, as
     // in luno_cLunoVar's replay methods).
     void constructTable(int numEntries);
-    void destroyTable() __asm__("luno_cLunoTable_destroyTable");
+    void destroyTable() __asm__("destroyTable__Q24luno10cLunoTable");
     void emptyTable();
     luno_cLunoVar& get(unsigned int index) const;
-    luno_cLunoVar& get(const luno_cLunoVar& index) const __asm__("luno_cLunoTable_get1");
-    void set(const luno_cLunoVar& index, const luno_cLunoVar& value) __asm__("luno_cLunoTable_set");
-    void writeToReplayFrame(cBxReplayFrame* stream, int base) const __asm__("luno_cLunoTable_writeToReplayFrame");
-    void readFromReplayFrame(cBxReplayFrame* stream, int base) __asm__("luno_cLunoTable_readFromReplayFrame");
+    luno_cLunoVar& get(const luno_cLunoVar& index) const __asm__("get__CQ24luno10cLunoTableRCQ24luno8cLunoVar");
+    void set(const luno_cLunoVar& index, const luno_cLunoVar& value)
+        __asm__("set__Q24luno10cLunoTableRCQ24luno8cLunoVarT1");
+    void writeToReplayFrame(cBxReplayFrame* stream, int base) const
+        __asm__("writeToReplayFrame__CQ24luno10cLunoTableP14cBxReplayFramePCc");
+    void readFromReplayFrame(cBxReplayFrame* stream, int base)
+        __asm__("readFromReplayFrame__Q24luno10cLunoTableP14cBxReplayFramePCc");
 };
 
 } // namespace luno

@@ -79,11 +79,13 @@ public:
     static void operator delete(void* p) { operator_delete((int*)p); }
 
     // Methods bound to their retail symbols by asm labels.
-    void* castInt() __asm__("luno_cLunoVar_castInt__FPv");
-    void* castFloat() __asm__("luno_cLunoVar_castFloat__FPv");
-    void* castIndex() __asm__("luno_cLunoVar_castIndex__FPv");
-    void writeToReplayFrame(cBxReplayFrame* stream, int base) __asm__("luno_cLunoVar_writeToReplayFrame");
-    void readFromReplayFrame(cBxReplayFrame* stream, int base) __asm__("luno_cLunoVar_readFromReplayFrame");
+    void* castInt() __asm__("castInt__CQ24luno8cLunoVar");
+    void* castFloat() __asm__("castFloat__CQ24luno8cLunoVar");
+    void* castIndex() __asm__("castIndex__CQ24luno8cLunoVar");
+    void writeToReplayFrame(cBxReplayFrame* stream, int base)
+        __asm__("writeToReplayFrame__CQ24luno8cLunoVarP14cBxReplayFramePCc");
+    void readFromReplayFrame(cBxReplayFrame* stream, int base)
+        __asm__("readFromReplayFrame__Q24luno8cLunoVarP14cBxReplayFramePCc");
 };
 
 } // namespace luno

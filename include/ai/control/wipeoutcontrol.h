@@ -62,7 +62,7 @@ public:
 
     // The retail label on the PS2 build only (a class with a virtual base: see cSndPlayOpts in sound/bankmonitor.h).
 #if RETAIL_VTABLES
-    cWipeoutControl() __asm__("cWipeoutControl_cWipeoutControl");
+    cWipeoutControl() __asm__("__15cWipeoutControli");
 #else
     cWipeoutControl();
 #endif
