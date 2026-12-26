@@ -83,7 +83,7 @@ extern "C" tDataInstanceInfo* cDataManager_AttachDataFromBigfile(cDataManager* s
  * (REALabortflag is cleared around the call so a non-BIG block does not abort). A BIG file calls virtual slot 4 of the
  * manager's vtable (+0xC) and attaches its members with cDataManager_AttachDataFromBigfile; any other block calls slot
  * 2. Both callbacks get the name, data, size, the record and the record's +0x4 word.
- * cSSXScriptEngine::SyncLoadScriptBank and cSSXScriptEngine_ProcessAsyncLoadScriptBankComplete attach the script banks
+ * cSSXScriptEngine::SyncLoadScriptBank and cSSXScriptEngine::ProcessAsyncLoadScriptBankComplete attach the script banks
  * with it.
  *
  * @param pName  the data's name, passed to the callbacks

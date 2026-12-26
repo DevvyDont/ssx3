@@ -1,6 +1,8 @@
 #ifdef SKIP_ASM
 // The inline functions whose copies the HEADER_INCLUDE_ASM lines ask for.
 #pragma implementation "wscriptman.h"
+#pragma implementation "wscriptprocess.h"
+#pragma implementation "wscriptmission.h"
 #endif
 #include "common.h"
 #include "world/instancerecord.h"
@@ -162,481 +164,58 @@ extern "C" int func_0030D258(int value) {
     return value;
 }
 #endif
-//100%
-INCLUDE_ASM("wscript/all_in_one_wscript", cWScriptMan_setTrickDef);
-#ifdef SKIP_ASM
-/**
- * Sets the script manager's current trick definition (On Tour TrickDef, +0x29C) to @p trickDef.
- *
- * Out-of-line copy of an inline accessor; cWScriptProcess::dispatchProcessEvent writes the same field directly around a
- * trick event, and cWScriptMan::getCurrentTrick reads the trick's fields through it.
- *
- * @param trickDef  the trick definition (a pointer passed as an int), or 0 to clear it
- */
-void cWScriptMan::setTrickDef(tTrickNameDef* trickDef)
-{
-    TrickDef = trickDef;
-}
-#endif
-//100%
-INCLUDE_ASM("wscript/all_in_one_wscript", isPointsEnabled__11cWScriptMan);
-#ifdef SKIP_ASM
-/**
- * Returns the script manager's mission-points enable flag (On Tour MissionPointsEnable, +0x4).
- *
- * cWScriptMan::update clears the flag every frame.
- *
- * @return the flag word, nonzero when the points display is enabled
- */
-int cWScriptMan::isPointsEnabled()
-{
-    return (MissionPointsEnable);
-}
-#endif
-//100%
-INCLUDE_ASM("wscript/all_in_one_wscript", getNumPointsCurr__11cWScriptMan);
-#ifdef SKIP_ASM
-/**
- * Returns the script manager's current mission points (On Tour MissionPoints, +0x8).
- *
- * @return the points
- */
-int cWScriptMan::getNumPointsCurr()
-{
-    return (MissionPoints);
-}
-#endif
-//100%
-INCLUDE_ASM("wscript/all_in_one_wscript", getNumPointsGoal__11cWScriptMan);
-#ifdef SKIP_ASM
-/**
- * Returns the script manager's mission points goal (On Tour MissionPointsGoal, +0xC).
- *
- * @return the points goal
- */
-int cWScriptMan::getNumPointsGoal()
-{
-    return (MissionPointsGoal);
-}
-#endif
-//100%
-INCLUDE_ASM("wscript/all_in_one_wscript", isCountEnabled__11cWScriptMan);
-#ifdef SKIP_ASM
-/**
- * Returns the script manager's mission-count enable flag (On Tour MissionCountEnable, +0x10).
- *
- * cWScriptMan::update clears the flag every frame.
- *
- * @return the flag word, nonzero when the count display is enabled
- */
-int cWScriptMan::isCountEnabled()
-{
-    return (MissionCountEnable);
-}
-#endif
-//100%
-INCLUDE_ASM("wscript/all_in_one_wscript", getCountCurr__11cWScriptMan);
-#ifdef SKIP_ASM
-/**
- * Returns the script manager's current mission count (On Tour MissionCount, +0x14).
- *
- * @return the count
- */
-int cWScriptMan::getCountCurr()
-{
-    return (MissionCount);
-}
-#endif
-//100%
-INCLUDE_ASM("wscript/all_in_one_wscript", getCountMax__11cWScriptMan);
-#ifdef SKIP_ASM
-/**
- * Returns the script manager's mission count maximum (On Tour MissionCountMax, +0x18).
- *
- * @return the maximum count
- */
-int cWScriptMan::getCountMax()
-{
-    return (MissionCountMax);
-}
-#endif
-//100%
-INCLUDE_ASM("wscript/all_in_one_wscript", isClockEnabled__11cWScriptMan);
-#ifdef SKIP_ASM
-/**
- * Returns the script manager's mission-clock enable flag (On Tour MissionTicksEnable, +0x1C).
- *
- * cWScriptMan::update clears the flag every frame.
- *
- * @return the flag word, nonzero when the clock display is enabled
- */
-int cWScriptMan::isClockEnabled()
-{
-    return (MissionTicksEnable);
-}
-#endif
-//100%
-INCLUDE_ASM("wscript/all_in_one_wscript", getClockTicksCurr__11cWScriptMan);
-#ifdef SKIP_ASM
-/**
- * Returns the script manager's current mission clock in ticks (On Tour MissionTicks, +0x20).
- *
- * @return the tick count
- */
-int cWScriptMan::getClockTicksCurr()
-{
-    return (MissionTicks);
-}
-#endif
-//100%
-INCLUDE_ASM("wscript/all_in_one_wscript", getClockDir__11cWScriptMan);
-#ifdef SKIP_ASM
-/**
- * Returns the direction of the script manager's mission clock (On Tour MissionTicksDir, +0x24).
- *
- * @return the clock direction word
- */
-int cWScriptMan::getClockDir()
-{
-    return (MissionTicksDir);
-}
-#endif
-//100%
-INCLUDE_ASM("wscript/all_in_one_wscript", isHeightEnabled__11cWScriptMan);
-#ifdef SKIP_ASM
-/**
- * Returns the script manager's mission-height enable flag (On Tour MissionHeightEnable, +0x28).
- *
- * cWScriptMan::update clears the flag every frame.
- *
- * @return the flag word, nonzero when the height display is enabled
- */
-int cWScriptMan::isHeightEnabled()
-{
-    return (MissionHeightEnable);
-}
-#endif
-//100%
-INCLUDE_ASM("wscript/all_in_one_wscript", isTrickEnabled__11cWScriptMan);
-#ifdef SKIP_ASM
-/**
- * Returns the script manager's mission-trick enable flag (On Tour MissionTrickEnable, +0x34).
- *
- * cWScriptMan::update clears the flag every frame.
- *
- * @return the flag word, nonzero when the trick display is enabled
- */
-int cWScriptMan::isTrickEnabled()
-{
-    return (MissionTrickEnable);
-}
-#endif
-//100%
-INCLUDE_ASM("wscript/all_in_one_wscript", cWScriptMan_getTrickCurr);
-#ifdef SKIP_ASM
-/**
- * Returns the address of the script manager's mission trick record (On Tour MissionTrick, +0x38).
- *
- * @param wscriptMan  the script manager
- * @return @p wscriptMan + 0x38
- */
-extern "C" int cWScriptMan_getTrickCurr(int wscriptMan) {
-    return wscriptMan + 0x38;
-}
-#endif
-//100%
-INCLUDE_ASM("wscript/all_in_one_wscript", setLocalMissionId__11cWScriptManUi);
-#ifdef SKIP_ASM
-/**
- * Sets the script manager's local mission id (On Tour LocalMissionId, +0x2A0) to @p missionId.
- *
- * @param missionId  the mission id to store
- */
-void cWScriptMan::setLocalMissionId(unsigned int missionId)
-{
-    LocalMissionId = missionId;
-}
-#endif
-//100%
-INCLUDE_ASM("wscript/all_in_one_wscript", getLocalMissionId__C11cWScriptMan);
-#ifdef SKIP_ASM
-/**
- * Returns the script manager's local mission id (On Tour LocalMissionId, +0x2A0).
- *
- * @return the mission id
- */
-int cWScriptMan::getLocalMissionId() const
-{
-    return ((int)LocalMissionId);
-}
-#endif
-//100%
-INCLUDE_ASM("wscript/all_in_one_wscript", getTheWScriptMan__11cWScriptMan);
-#ifdef SKIP_ASM
-extern int cWScriptMan_TheWScriptMan;
-
-/**
- * Returns the world script manager singleton, cWScriptMan_TheWScriptMan.
- *
- * Out-of-line copy of an inline accessor that other units inline (seg/seg_1FBE38).
- *
- * @return the manager
- */
-int cWScriptMan::getTheWScriptMan() {
-    return cWScriptMan_TheWScriptMan;
-}
-#endif
-//100%
-INCLUDE_ASM("wscript/all_in_one_wscript", getInst__11cWScriptMan);
-#ifdef SKIP_ASM
-/**
- * Returns the script manager's current instance record (On Tour Inst, +0x290).
- *
- * cWScriptMan::update sets it to the instance an event refers to while the event is dispatched.
- *
- * @return the instance record, or 0
- */
-tInstanceRecord* cWScriptMan::getInst()
-{
-    return Inst;
-}
-#endif
-//100%
-INCLUDE_ASM("wscript/all_in_one_wscript", getBeing__11cWScriptMan);
-#ifdef SKIP_ASM
-/**
- * Returns the script manager's current being (On Tour Being, +0x0), the index of the rider scripts act on.
- *
- * @return the being index
- */
-int cWScriptMan::getBeing()
-{
-    return Being;
-}
-#endif
-//100%
-INCLUDE_ASM("wscript/all_in_one_wscript", getCollideInfo__11cWScriptMan);
-#ifdef SKIP_ASM
-/**
- * Returns the script manager's current collision info (On Tour CollideInfo, +0x294).
- *
- * @return the collision info pointer
- */
-tCollideInfo* cWScriptMan::getCollideInfo()
-{
-    return CollideInfo;
-}
-#endif
-//100%
-INCLUDE_ASM("wscript/all_in_one_wscript", getIntersectInfo__11cWScriptMan);
-#ifdef SKIP_ASM
-/**
- * Returns the script manager's current intersection info (On Tour IntersectInfo, +0x298).
- *
- * @return the intersection info pointer
- */
-tIntersectInfo* cWScriptMan::getIntersectInfo()
-{
-    return IntersectInfo;
-}
-#endif
-//100%
-INCLUDE_ASM("wscript/all_in_one_wscript", setInst__11cWScriptManP15tInstanceRecord);
-#ifdef SKIP_ASM
-/**
- * Sets the script manager's current instance record (On Tour Inst, +0x290) to @p inst.
- *
- * @param inst  the instance record (passed as an int), or 0
- */
-void cWScriptMan::setInst(tInstanceRecord* inst)
-{
-    Inst = inst;
-}
-#endif
-//100%
-INCLUDE_ASM("wscript/all_in_one_wscript", getGlobalTable__11cWScriptMani);
-#ifdef SKIP_ASM
-/**
- * Returns the global Luno table of world section @p sectionId (GlobalTables).
- *
- * cWScriptMan::allocateGlobalTable allocates these tables; no bounds check.
- *
- * @param sectionId  the world section index
- * @return the section's cLunoTable, or 0 when none was allocated
- */
-luno_cLunoTable* cWScriptMan::getGlobalTable(int sectionId)
-{
-    return GlobalTables[sectionId];
-}
-#endif
-//100%
-INCLUDE_ASM("wscript/all_in_one_wscript", getCurrentTask__11cWScriptMan);
-#ifdef SKIP_ASM
-/**
- * Returns the script manager's current task (On Tour CurrentTask, +0x2A8).
- *
- * @return the task, or 0
- */
-cWScriptTask* cWScriptMan::getCurrentTask()
-{
-    return CurrentTask;
-}
-#endif
-//100%
-INCLUDE_ASM("wscript/all_in_one_wscript", setCurrentTask__11cWScriptManP12cWScriptTask);
-#ifdef SKIP_ASM
-/**
- * Sets the script manager's current task (On Tour CurrentTask, +0x2A8) to @p task.
- *
- * @param task  the task (passed as an int), or 0
- */
-void cWScriptMan::setCurrentTask(cWScriptTask* task)
-{
-    CurrentTask = task;
-}
-#endif
-//100%
-INCLUDE_ASM("wscript/all_in_one_wscript", getCurrentProcess__11cWScriptMan);
-#ifdef SKIP_ASM
-/**
- * Returns the script manager's current process (On Tour CurrentProcess, +0x2A4).
- *
- * cWScriptMan::update sets it to each active process while that process handles an event or updates.
- *
- * @return the process, or 0
- */
-cWScriptProcess* cWScriptMan::getCurrentProcess()
-{
-    return CurrentProcess;
-}
-#endif
+HEADER_INCLUDE_ASM("wscript/all_in_one_wscript", setTrickDef__11cWScriptManPC13tTrickNameDef);
+HEADER_INCLUDE_ASM("wscript/all_in_one_wscript", isPointsEnabled__11cWScriptMan);
+HEADER_INCLUDE_ASM("wscript/all_in_one_wscript", getNumPointsCurr__11cWScriptMan);
+HEADER_INCLUDE_ASM("wscript/all_in_one_wscript", getNumPointsGoal__11cWScriptMan);
+HEADER_INCLUDE_ASM("wscript/all_in_one_wscript", isCountEnabled__11cWScriptMan);
+HEADER_INCLUDE_ASM("wscript/all_in_one_wscript", getCountCurr__11cWScriptMan);
+HEADER_INCLUDE_ASM("wscript/all_in_one_wscript", getCountMax__11cWScriptMan);
+HEADER_INCLUDE_ASM("wscript/all_in_one_wscript", isClockEnabled__11cWScriptMan);
+HEADER_INCLUDE_ASM("wscript/all_in_one_wscript", getClockTicksCurr__11cWScriptMan);
+HEADER_INCLUDE_ASM("wscript/all_in_one_wscript", getClockDir__11cWScriptMan);
+HEADER_INCLUDE_ASM("wscript/all_in_one_wscript", isHeightEnabled__11cWScriptMan);
+HEADER_INCLUDE_ASM("wscript/all_in_one_wscript", isTrickEnabled__11cWScriptMan);
+HEADER_INCLUDE_ASM("wscript/all_in_one_wscript", getTrickCurr__11cWScriptMan);
+HEADER_INCLUDE_ASM("wscript/all_in_one_wscript", setLocalMissionId__11cWScriptManUi);
+HEADER_INCLUDE_ASM("wscript/all_in_one_wscript", getLocalMissionId__C11cWScriptMan);
+HEADER_INCLUDE_ASM("wscript/all_in_one_wscript", getTheWScriptMan__11cWScriptMan);
+HEADER_INCLUDE_ASM("wscript/all_in_one_wscript", getInst__11cWScriptMan);
+HEADER_INCLUDE_ASM("wscript/all_in_one_wscript", getBeing__11cWScriptMan);
+HEADER_INCLUDE_ASM("wscript/all_in_one_wscript", getCollideInfo__11cWScriptMan);
+HEADER_INCLUDE_ASM("wscript/all_in_one_wscript", getIntersectInfo__11cWScriptMan);
+HEADER_INCLUDE_ASM("wscript/all_in_one_wscript", setInst__11cWScriptManP15tInstanceRecord);
+HEADER_INCLUDE_ASM("wscript/all_in_one_wscript", getGlobalTable__11cWScriptMani);
+HEADER_INCLUDE_ASM("wscript/all_in_one_wscript", getCurrentTask__11cWScriptMan);
+HEADER_INCLUDE_ASM("wscript/all_in_one_wscript", setCurrentTask__11cWScriptManP12cWScriptTask);
+HEADER_INCLUDE_ASM("wscript/all_in_one_wscript", getCurrentProcess__11cWScriptMan);
 HEADER_INCLUDE_ASM("wscript/all_in_one_wscript", isMenuQueueReady__11cWScriptMan);
 HEADER_INCLUDE_ASM("wscript/all_in_one_wscript", popMenuQueueEntry__11cWScriptMan);
 HEADER_INCLUDE_ASM("wscript/all_in_one_wscript", getMenuQueueEntry__11cWScriptMan);
+HEADER_INCLUDE_ASM("wscript/all_in_one_wscript", setBeing__11cWScriptMani);
+HEADER_INCLUDE_ASM("wscript/all_in_one_wscript", isProcessEvent__15cWScriptProcessUi);
+HEADER_INCLUDE_ASM("wscript/all_in_one_wscript", clearState__15cWScriptProcess);
+HEADER_INCLUDE_ASM("wscript/all_in_one_wscript", getNext__C15cWScriptProcess);
+HEADER_INCLUDE_ASM("wscript/all_in_one_wscript", setNext__15cWScriptProcessP15cWScriptProcess);
+HEADER_INCLUDE_ASM("wscript/all_in_one_wscript", getSectionId__15cWScriptProcess);
+
 //100%
-INCLUDE_ASM("wscript/all_in_one_wscript", setBeing__11cWScriptMani);
-#ifdef SKIP_ASM
-/**
- * Sets the script manager's current being (On Tour Being, +0x0) to @p being.
- *
- * @param being  the being (rider) index
- */
-void cWScriptMan::setBeing(int being)
-{
-    Being = being;
-}
-#endif
-//100%
-INCLUDE_ASM("wscript/all_in_one_wscript", isProcessEvent__15cWScriptProcessUi);
-#ifdef SKIP_ASM
-/**
- * Returns whether @p eventId is one of the 10 process event ids (0-9, unsigned compare); @p self is not used.
- *
- * cWScriptProcess::dispatchProcessEvent dispatches exactly these ten ids to a process's event handlers.
- *
- * @param eventId  the event id
- * @return true when @p eventId < 10
- */
-bool cWScriptProcess::isProcessEvent(unsigned int eventId)
-{
-    return eventId < 10;
-}
-#endif
-//100%
-INCLUDE_ASM("wscript/all_in_one_wscript", clearState__15cWScriptProcess);
-#ifdef SKIP_ASM
-/**
- * Clears a script process's state word (State, +0x0) to 0 (kTaskState_Init).
- */
-void cWScriptProcess::clearState()
-{
-    State = kTaskState_Init;
-}
-#endif
-//100%
-INCLUDE_ASM("wscript/all_in_one_wscript", getNext__C15cWScriptProcess);
-#ifdef SKIP_ASM
-/**
- * Returns the next process in its process list (On Tour Next, +0x18).
- *
- * cWScriptMan::update walks the active list through this link.
- *
- * @return the next process, or 0 at the end of the list
- */
-cWScriptProcess* cWScriptProcess::getNext() const
-{
-    return Next;
-}
-#endif
-//100%
-INCLUDE_ASM("wscript/all_in_one_wscript", setNext__15cWScriptProcessP15cWScriptProcess);
-#ifdef SKIP_ASM
-/**
- * Sets the next process in a process's list link (On Tour Next, +0x18) to @p nextProcess.
- *
- * @param nextProcess  the process to link after it, or 0
- */
-void cWScriptProcess::setNext(cWScriptProcess* nextProcess)
-{
-    Next = nextProcess;
-}
-#endif
-//100%
-INCLUDE_ASM("wscript/all_in_one_wscript", getSectionId__15cWScriptProcess);
-#ifdef SKIP_ASM
-/**
- * Returns the world section a script process belongs to (On Tour SectionId, +0x24).
- *
- * cWScriptProcess::cWScriptProcess stores it there.
- *
- * @return the section id
- */
-int cWScriptProcess::getSectionId()
-{
-    return ((int)SectionId);
-}
-#endif
-//100%
-INCLUDE_ASM("wscript/all_in_one_wscript", cWScriptProcess_setTrickDef);
+INCLUDE_ASM("wscript/all_in_one_wscript", setTrickDef__15cWScriptProcessPC13tTrickNameDef);
 #ifdef SKIP_ASM
 /**
  * Sets the trick definition of a script process's manager (+0x10, its TrickDef at +0x29C) to @p trickDef.
  *
- * The same store as cWScriptMan_setTrickDef, made through the process's manager pointer.
+ * The same store as cWScriptMan::setTrickDef, made through the process's manager pointer.
  *
  * @param trickDef  the trick definition, or 0
  */
-void cWScriptProcess::setTrickDef(tTrickNameDef* trickDef)
+void cWScriptProcess::setTrickDef(const tTrickNameDef* trickdef)
 {
-    Manager->TrickDef = trickDef;
+    Manager->TrickDef = trickdef;
 }
 #endif
-//100%
-INCLUDE_ASM("wscript/all_in_one_wscript", getLocalTable__C15cWScriptProcess);
-#ifdef SKIP_ASM
-/**
- * Returns a script process's local Luno table (On Tour Local, +0x1C).
- *
- * @return the table, or 0 when the process has none
- */
-luno_cLunoTable* cWScriptProcess::getLocalTable() const
-{
-    return Local;
-}
-#endif
-//100%
-INCLUDE_ASM("wscript/all_in_one_wscript", getProcessId__C15cWScriptProcess);
-#ifdef SKIP_ASM
-/**
- * Returns a script process's id (On Tour ProcessId, +0x20), copied from its definition by the constructor.
- *
- * @return the process id
- */
-int cWScriptProcess::getProcessId() const
-{
-    return ((int)ProcessId);
-}
-#endif
+HEADER_INCLUDE_ASM("wscript/all_in_one_wscript", getLocalTable__C15cWScriptProcess);
+HEADER_INCLUDE_ASM("wscript/all_in_one_wscript", getProcessId__C15cWScriptProcess);
 
 //100%
 INCLUDE_ASM("wscript/all_in_one_wscript", isMission__C15cWScriptProcess);
@@ -653,32 +232,32 @@ int cWScriptProcess::isMission() const
 #endif
 
 //100%
-INCLUDE_ASM("wscript/all_in_one_wscript", cWScriptProcess_runScriptCode);
+INCLUDE_ASM("wscript/all_in_one_wscript", runScriptCode__15cWScriptProcessP15cWScriptProcessPCc);
 #ifdef SKIP_ASM
 /**
- * Runs script code for a process through the process's manager (+0x10): cWScriptMan_runScriptCode.
+ * Runs script code for a process through the process's manager (+0x10): cWScriptMan::runScriptCode.
  *
  * @param obj  the process
  * @param data  the compiled code
  */
-void cWScriptProcess::runScriptCode(void* obj, int data)
+void cWScriptProcess::runScriptCode(cWScriptProcess* process, const char* data)
 {
-    Manager->runScriptCode(obj, data);
+    Manager->runScriptCode(process, data);
 }
 #endif
 //100%
-INCLUDE_ASM("wscript/all_in_one_wscript", runScriptCode1__15cWScriptProcessP12cWScriptTaski);
+INCLUDE_ASM("wscript/all_in_one_wscript", runScriptCode__15cWScriptProcessP12cWScriptTaskPCc);
 #ifdef SKIP_ASM
 /**
  * Runs script code for a task through the process's manager (+0x10): cWScriptMan::runScriptCode1, the manager's task
- * variant of cWScriptMan_runScriptCode.
+ * variant of cWScriptMan::runScriptCode.
  *
  * @param task  the script task
  * @param scriptCode  the script code
  */
-void cWScriptProcess::runScriptCode1(cWScriptTask* task, int scriptCode)
+void cWScriptProcess::runScriptCode(cWScriptTask* task, const char* data)
 {
-    Manager->runScriptCode1(task, scriptCode);
+    Manager->runScriptCode(task, data);
 }
 #endif
 
@@ -706,47 +285,9 @@ luno_cLunoTable* cWScriptTask::getLocalTable()
     return Process->Local;
 }
 #endif
-//100%
-INCLUDE_ASM("wscript/all_in_one_wscript", getTaskId__C12cWScriptTask);
-#ifdef SKIP_ASM
-/**
- * Returns a script task's id (On Tour TaskId, +0x4).
- *
- * cWScriptProcess::gotoTask and cWScriptProcess::advanceToTask look tasks up by it.
- *
- * @return the task id
- */
-int cWScriptTask::getTaskId() const
-{
-    return ((int)TaskId);
-}
-#endif
-//100%
-INCLUDE_ASM("wscript/all_in_one_wscript", abortTask__12cWScriptTask);
-#ifdef SKIP_ASM
-/**
- * Marks a script task aborted: sets its state word (State, +0x0) to kTaskState_End (3).
- *
- * cWScriptProcess::gotoTask does the same to the task it leaves.
- */
-void cWScriptTask::abortTask()
-{
-    State = kTaskState_End;
-}
-#endif
-//100%
-INCLUDE_ASM("wscript/all_in_one_wscript", getSortKey__C15cWScriptMission);
-#ifdef SKIP_ASM
-/**
- * Returns a mission's sort key (On Tour SortKey, +0x64).
- *
- * @return the sort key
- */
-int cWScriptMission::getSortKey() const
-{
-    return (SortKey);
-}
-#endif
+HEADER_INCLUDE_ASM("wscript/all_in_one_wscript", getTaskId__C12cWScriptTask);
+HEADER_INCLUDE_ASM("wscript/all_in_one_wscript", abortTask__12cWScriptTask);
+HEADER_INCLUDE_ASM("wscript/all_in_one_wscript", getSortKey__C15cWScriptMission);
 
 //100%
 INCLUDE_ASM("wscript/all_in_one_wscript", isMission__C15cWScriptMission);
@@ -763,19 +304,7 @@ int cWScriptMission::isMission() const
 #endif
 
 
-//100%
-INCLUDE_ASM("wscript/all_in_one_wscript", isScopeLocal__C15cWScriptMission);
-#ifdef SKIP_ASM
-/**
- * Returns whether a mission's scope (On Tour Scope, +0x60) is kMissionScope_Local.
- *
- * @return true when the mission is local
- */
-bool cWScriptMission::isScopeLocal() const
-{
-    return (Scope) == kMissionScope_Local;
-}
-#endif
+HEADER_INCLUDE_ASM("wscript/all_in_one_wscript", isScopeLocal__C15cWScriptMission);
 
 //99.38%
 INCLUDE_ASM("wscript/all_in_one_wscript", func_0030D498__FPv);

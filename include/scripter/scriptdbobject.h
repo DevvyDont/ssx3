@@ -1,32 +1,45 @@
 #ifndef SCRIPTER_SCRIPTDBOBJECT_H
 #define SCRIPTER_SCRIPTDBOBJECT_H
 
-// scripter/scriptdbobject.cpp: its functions and data outside a class.
+// What SSX puts into a sequence script (inseq/): the header of the script and of each entity, and an entity's values
+// in the current frame. Which header and frame an entity has goes by its type (eSSXEntityType).
 
+struct cScriptPlayerEntity;
+struct cScriptPlayerMain;
 struct tSSXFrameActor;
+struct tSSXFrameCameraAlgorithmic;
 struct tSSXFrameCameraManager;
+struct tSSXFrameCameraManual;
+struct tSSXFrameCameraSubject;
+struct tSSXFrameCameraTarget;
 struct tSSXFrameGameEvent;
+struct tSSXFrameGameStateManager;
 struct tSSXHeaderActor;
 struct tSSXHeaderCameraAlgorithmic;
+struct tSSXHeaderCameraManager;
 struct tSSXHeaderCameraManual;
 struct tSSXHeaderCameraSubject;
 struct tSSXHeaderCameraTarget;
 struct tSSXScriptHeader;
 
-extern "C" void GetSSXActorFrame(void* pPlayer, tSSXFrameActor* frame);
-extern "C" void GetSSXCameraManagerFrame(void* pPlayer, tSSXFrameCameraManager* frame);
-extern "C" void GetSSXCameraManualFrame(void* pPlayer, float* out);
-extern "C" void GetSSXCameraSubjectFrame(void* pPlayer, float* out);
-extern "C" void GetSSXCameraTargetFrame(void* pPlayer, float* out);
-extern "C" void GetSSXGameEventFrame(void* pPlayer, tSSXFrameGameEvent* out);
-extern "C" void GetSSXGameStateManagerFrame(void* pPlayer, void* out);
-tSSXHeaderActor* GetSSXActorHeader(void* pPlayer);
-tSSXHeaderCameraAlgorithmic* GetSSXCameraAlgorithmicHeader(void* pPlayer) __asm__("GetSSXCameraAlgorithmicHeader__FPv");
-tSSXHeaderCameraManual* GetSSXCameraManualHeader(void* pPlayer) __asm__("GetSSXCameraManualHeader__FPv");
-tSSXHeaderCameraSubject* GetSSXCameraSubjectHeader(void* pPlayer) __asm__("GetSSXCameraSubjectHeader__FPv");
-tSSXHeaderCameraTarget* GetSSXCameraTargetHeader(void* pPlayer) __asm__("GetSSXCameraTargetHeader__FPv");
-tSSXScriptHeader* GetSSXScriptHeader(void* pPlayer) __asm__("GetSSXScriptHeader__FPv");
-tSSXScriptHeader* GetSSXScriptHeader1(void* pScriptData);
-void* GetSSXActorHeader1(void* pPlayer, int variationIndex) __asm__("GetSSXActorHeader1__FPv");
+tSSXScriptHeader* GetSSXScriptHeader(cScriptPlayerMain* pPlayer);
+tSSXScriptHeader* GetSSXScriptHeader(const char* pScriptData);
+
+tSSXHeaderCameraManual* GetSSXCameraManualHeader(cScriptPlayerEntity* pPlayer);
+tSSXHeaderCameraTarget* GetSSXCameraTargetHeader(cScriptPlayerEntity* pPlayer);
+tSSXHeaderCameraSubject* GetSSXCameraSubjectHeader(cScriptPlayerEntity* pPlayer);
+tSSXHeaderCameraAlgorithmic* GetSSXCameraAlgorithmicHeader(cScriptPlayerEntity* pPlayer);
+tSSXHeaderCameraManager* GetSSXCameraManagerHeader(cScriptPlayerEntity* pPlayer);
+tSSXHeaderActor* GetSSXActorHeader(cScriptPlayerEntity* pPlayer);
+tSSXHeaderActor* GetSSXActorHeader(cScriptPlayerEntity* pPlayer, int variationIndex);
+
+void GetSSXCameraManualFrame(cScriptPlayerEntity* pPlayer, tSSXFrameCameraManual* pFrame);
+void GetSSXCameraTargetFrame(cScriptPlayerEntity* pPlayer, tSSXFrameCameraTarget* pFrame);
+void GetSSXCameraSubjectFrame(cScriptPlayerEntity* pPlayer, tSSXFrameCameraSubject* pFrame);
+void GetSSXCameraAlgorithmicFrame(cScriptPlayerEntity* pPlayer, tSSXFrameCameraAlgorithmic* pFrame);
+void GetSSXCameraManagerFrame(cScriptPlayerEntity* pPlayer, tSSXFrameCameraManager* pFrame);
+void GetSSXActorFrame(cScriptPlayerEntity* pPlayer, tSSXFrameActor* pFrame);
+void GetSSXGameStateManagerFrame(cScriptPlayerEntity* pPlayer, tSSXFrameGameStateManager* pFrame);
+void GetSSXGameEventFrame(cScriptPlayerEntity* pPlayer, tSSXFrameGameEvent* pFrame);
 
 #endif // SCRIPTER_SCRIPTDBOBJECT_H

@@ -177,7 +177,7 @@ extern "C" void PcHook_fe_start(struct cSSXApp* app)
 }
 
 /**
- * track_anchor (cSSXScriptEngine_FillOrientationFromObjectOrientationInfo, a script object anchored to "the current
+ * track_anchor (cSSXScriptEngine::FillOrientationFromObjectOrientationInfo, a script object anchored to "the current
  * location"): while a track holds location 22, its anchor section is the track's first course section, the BE section
  * under which the world registers its script anchors (retail's table says 49, "dbg": the same for a one-section world).
  * @param location  the race's location id

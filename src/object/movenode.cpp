@@ -609,7 +609,7 @@ INCLUDE_ASM("object/movenode", cMoveNode_addRoller);
  * @param ii  intersection info of the trigger (On Tour const tIntersectInfo*)
  * @param ci  collision info of the trigger (On Tour const tCollideInfo*)
  */
-void cMoveNode::addRoller(void* rdata, void* ii, void* ci)
+void cMoveNode::addRoller(void* rdata, const void* ii, const void* ci)
 {
     addTransformModifier(new ("RollerModifier", 0x20000000, 0) cRollerModifier((const tAddRollerData*)rdata,
             (const tIntersectInfo*)ii, (const tCollideInfo*)ci));

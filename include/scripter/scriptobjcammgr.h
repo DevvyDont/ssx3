@@ -84,7 +84,7 @@ struct cScriptObjCameraManager : public cScriptObject, public cScriptEntity {
     // Methods ([O] On Tour's names and parameters), each bound to its retail symbol by an asm label; the overrides of
     // the two bases' slots first.
     cScriptObjCameraManager();
-    virtual ~cScriptObjCameraManager();                       // cScriptObject 1 (_$_23cScriptObjCameraManager)
+    virtual ~cScriptObjCameraManager();
     virtual void OnStartObjectUse(int val);                                        // cScriptObject 4
     virtual void OnEndObjectUse(int playerID);                                          // cScriptObject 5
     virtual int GetNumScriptEntities();                               // cScriptObject 6
@@ -96,7 +96,7 @@ struct cScriptObjCameraManager : public cScriptObject, public cScriptEntity {
     void Update();
     void SetViewIndex(int val);
     bool AddCameraObject(cScriptObjCamera* obj);
-    bool SetTransitionObject(void* obj) __asm__("cScriptObjCameraManager_SetTransitionObject");
+    bool SetTransitionObject(cScriptObjTransition* pTransition);
     void ResetScriptManagementVars();
     void SetupCameraObject(int ch, int anim);
     cScriptObjCamera* GetCameraObjectByTrack(int i);
@@ -104,6 +104,10 @@ struct cScriptObjCameraManager : public cScriptObject, public cScriptEntity {
     int GetViewIndex();
     bool RemoveCameraObject(cScriptObjCamera* key);
 };
+
+#ifndef SCRIPTER_ALL_IN_ONE_SCRIPTER // which has retail's copies of these
+inline cScriptObjCameraManager::~cScriptObjCameraManager() {}
+#endif
 
 CHECK_OFFSET(cScriptObjCameraManager, mEntityCameras, 0x01C);
 CHECK_OFFSET(cScriptObjCameraManager, mpCameraObjects, 0x0D0);

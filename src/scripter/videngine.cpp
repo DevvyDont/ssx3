@@ -253,19 +253,10 @@ void cVidEngine::PauseVideo(bool inc)
 //100%
 INCLUDE_ASM("scripter/videngine", IsVideoOnLastFrame__10cVidEngine);
 #ifdef SKIP_ASM
-/**
- * Returns the movie player's first word (its end status) while a video plays: 0 without a player (mpPlayer) or when not
- * playing (mIsPlaying).
- *
- * @return the player's word +0x0, or 0
- */
-int cVidEngine::IsVideoOnLastFrame()
+bool cVidEngine::IsVideoOnLastFrame()
 {
-    int* videoPlayer = (int*)mpPlayer;
-    if (videoPlayer == 0 || mIsPlaying == 0) {
-        return 0;
-    }
-    return *videoPlayer;
+    if (mpPlayer == 0 || mIsPlaying == 0) return false;
+    return mpPlayer->mbMovieFinished;
 }
 #endif
 

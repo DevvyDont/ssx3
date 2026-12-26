@@ -728,7 +728,7 @@ struct tMakeMeshAnimData {
  * @param hit  collision that caused it (direction and speed), or 0
  * @param old  node the instance had before, deleted here, or 0
  */
-cMeshAnimNode::cMeshAnimNode(int bucket, tInstanceRecord* record, tMakeMeshAnimData* data, tCollideInfo* hit,
+cMeshAnimNode::cMeshAnimNode(int bucket, tInstanceRecord* record, tMakeMeshAnimData* data, const tCollideInfo* hit,
                              cInstanceNode* old)
     : cInstanceNode(bucket, ATYPE_MESHANIM, record)
 {

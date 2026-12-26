@@ -36,6 +36,8 @@
 #include "object/animcombonode.h"
 #include "object/animteeternode.h"
 #include "object/meshanimnode.h"
+#include "object/floatrailnode.h"
+#include "object/springrailnode.h"
 #include "worldpainter/worldpainterman.h"
 
 #ifdef SKIP_ASM
@@ -504,10 +506,6 @@ extern "C" void* cConveyorNode_cConveyorNode1_RO(void* self, int bucket, void* s
     __asm__("__13cConveyorNodeiP14cBxReplayFrame");
 extern "C" void* cHideNode_cHideNode1_RO(void* self, int bucket, void* stream) __asm__("__9cHideNodeiP14cBxReplayFrame");
 extern "C" void* cObjectNode_cObjectNode1_RO(void* self, int bucket, void* stream) __asm__("__11cObjectNodeiP14cBxReplayFrame");
-extern "C" void* cFloatRailNode_cFloatRailNode1_RO(void* self, int bucket, void* stream)
-    __asm__("__14cFloatRailNodeiP14cBxReplayFrame");
-extern "C" void* cSpringRailNode_cSpringRailNode1_RO(void* self, int bucket, void* stream)
-    __asm__("__15cSpringRailNodeiP14cBxReplayFrame");
 
 /**
  * Recreates one recorded world object of the stream's next node type in a bucket.
@@ -577,10 +575,10 @@ void cReplay::restoreObject(int bucket, cReplayFramePtr* stream)
         cObjectNode_cObjectNode1_RO(cMemMan_alloc(44, "Object", 0x20000000, 0), bucket, stream);
         break;
     case ATYPE_FLOATRAIL:
-        cFloatRailNode_cFloatRailNode1_RO(cMemMan_alloc(0x80, "FloatRail", 0x20000000, 0), bucket, stream);
+        new ("FloatRail", 0x20000000, 0) cFloatRailNode(bucket, stream);
         break;
     case ATYPE_SPRINGRAIL:
-        cSpringRailNode_cSpringRailNode1_RO(cMemMan_alloc(0x80, "SpringRail", 0x20000000, 0), bucket, stream);
+        new ("SpringRail", 0x20000000, 0) cSpringRailNode(bucket, stream);
         break;
     case ATYPE_DEADFADE: {
         cDeadFadeNode* deadFadeNode = new ("DeadFade", 0x20000000, 0) cDeadFadeNode(bucket, stream);

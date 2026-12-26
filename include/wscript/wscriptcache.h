@@ -10,21 +10,26 @@
 
 #include "layout.h"
 #include "bx/memory.h"
+#include "world/resourceid.h"
 
 struct cBXString;
 
 struct cWorld;
 struct tCollideRecord;          // world/worldrecords.h
-struct tWScriptGlobalData;      // [O] 4 bytes (not laid out)
 struct tWScriptProcessData;     // [O] 0x40 (laid out below; resolve's view sRec40_CCD8)
 struct tWScriptTaskData;        // [O] 0x38 (laid out below)
+
+// A script to run when the section comes to life.
+struct tWScriptGlobalData {
+    tResourceID ScriptId;           // 0x0
+};
 
 // One instance's event scripts in a section's script file (On Tour tWScriptInstanceData, 0x18).
 // A world-script process's data in the resolved script file (On Tour struct tWScriptProcessData, 0x40; same offsets;
 // the base of tWScriptMissionData, 0x54). [O] On Tour's cWScriptProcess(cWScriptMan*, unsigned int sectionId, const
 // tWScriptProcessData* data); [U] cWScriptProcess::cWScriptProcess (src/wscript/wscriptprocess.cpp, view sDef_307598):
 // ProcessId -> ProcessId, NumTasks -> NumTasks and the Tasks new[] count, the 0x38-byte task records at TaskData to
-// cWScriptTask::initTask, the script ids through cWScriptMan_getScriptCode.
+// cWScriptTask::initTask, the script ids through cWScriptMan::getScriptCode.
 struct tWScriptProcessData {
     unsigned int ProcessId;         // 0x00 [O]; [U] -> cWScriptProcess::ProcessId
     int NumTasks;                   // 0x04 [O]; [U] -> NumTasks; the new[] count
@@ -65,7 +70,7 @@ CHECK_SIZE(tWScriptTaskData, 0x38);
 // members below; resolve's view sRec54_CCD8.
 struct tWScriptMissionData : tWScriptProcessData {
     unsigned int MissionScriptId[4]; // 0x40 (name ours, after ProcessScriptId) [U] tResourceID: the mission ctor
-                                    //      passes each to cWScriptMan_getScriptCode for MissionScriptCode[i]
+                                    //      passes each to cWScriptMan::getScriptCode for MissionScriptCode[i]
     int Scope;                      // 0x50 (name as cWScriptMission::Scope) [U] the mission ctor copies it there
 };
 
@@ -97,7 +102,10 @@ CHECK_SIZE(tWScriptInstanceData, 0x18);
 // [U] cWScriptCacheEntry::resolve adds the file's base to each entry (a file offset, then a pointer);
 // cWScriptCacheEntry::getWScriptScript returns entry i as the script's code.
 struct tWScriptScriptHeader {
-    int ScriptCode;                 // 0x0 (name ours) [U] the script's code: an offset in the file until resolve
+    union {                         // [O] an anonymous union (its members' names ours)
+        const char* ScriptCode;     // 0x0 the compiled Luno chunk
+        int ScriptCodeOff;          // its offset in the file until resolve
+    };
 };
 
 CHECK_OFFSET(tWScriptScriptHeader, ScriptCode, 0x0);
@@ -240,17 +248,17 @@ struct cWScriptCacheEntry {
     int mAsyncHandle;               // 0x004 [O]; [R] ctor -1
     tScriptFileHeader* mpScriptHeader; // 0x008 [O]; [R] ctor 0
 
-    // Methods bound to their retail symbols by asm labels.
+    bool isReady() const { return mState == kWSCacheState_Ready; }      // (name ours)
     void load1(int index, int value);
     void resolve(cWorld* world, unsigned int index);
     unsigned int getWScriptHeaderId(const tInstanceRecord* inst, int entry) const;
-    int getWScriptScript(unsigned int i) const;
+    const char* getWScriptScript(unsigned int i) const;
     int getNumGlobalScripts() const;
-    int getGlobalScripts() const;
+    const tWScriptGlobalData* getGlobalScripts() const;
     int getNumProcessScripts() const;
-    int getProcessScripts() const;
+    const tWScriptProcessData* getProcessScripts() const;
     int getNumMissionScripts() const;
-    int getMissionScripts() const;
+    const tWScriptMissionData* getMissionScripts() const;
     void load(const cBXString& fileName);
     void unload();
 

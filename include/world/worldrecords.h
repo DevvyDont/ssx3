@@ -412,12 +412,15 @@ CHECK_OFFSET(tCollideModelRecord, m_pSphTree, 0xC);
 CHECK_SIZE(tCollideModelRecord, 0x10);
 
 // One entry of the per-mesh table that follows a tCollideRecord (tCollideRecord::Surfaces; the struct and its names are
-// ours, On Tour has no type for it). Size 0xC: [U] every reader steps it by 12 per mesh (cRider_doObjectCollision,
+// ours, On Tour has no type for it). Size 0xC: [U] every reader steps it by 12 per mesh (cRider::doObjectCollision,
 // cRider::objectIntersect, cFlexBridgeNode::intersect, the instance part walk in intersect/worldsphtree).
+// tCollideSurface::Flags (names ours).
+enum { kCollide_Solid = 1, kCollide_Script = 2 };       // the rider hits it; its script hears of it
+
 struct tCollideSurface {
-    float Bounce;                   // 0x0 (name ours) [U] cRider_doObjectCollision: 0 = the rider only bumps
+    float Bounce;                   // 0x0 (name ours) [U] cRider::doObjectCollision: 0 = the rider only bumps
                                     //     (cRider::doBump), else the rebound strength
-    float Grip;                     // 0x4 (name ours) [U] cRider_doObjectCollision clamps it to 0..1 and scales the
+    float Grip;                     // 0x4 (name ours) [U] cRider::doObjectCollision clamps it to 0..1 and scales the
                                     //     rebound by it
     unsigned short Flags;           // 0x8 (name ours) [U] cRider::objectIntersect: bit 0 with a nonzero Bounce makes
                                     //     the hit a wall, preferred over other hits
@@ -456,7 +459,7 @@ struct tCollideRecord {
         unsigned int CollideModelRID; // 0xC [O]; [U] the model's resource id before the fix-up (resolved with type 100)
     };
     tCollideSurface Surfaces[0];    // 0x10 (name ours) [U] one per mesh of the instance's model, indexed by
-                                    //      tIntersectInfo::Mesh (cRider_doObjectCollision, cFlexBridgeNode::intersect)
+                                    //      tIntersectInfo::Mesh (cRider::doObjectCollision, cFlexBridgeNode::intersect)
 
     tCollideSurface* meshCollide(int mesh) { return &Surfaces[mesh]; }      // (EA's name)
 };

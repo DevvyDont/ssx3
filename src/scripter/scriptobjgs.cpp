@@ -75,7 +75,7 @@ INCLUDE_ASM("scripter/scriptobjgs", OnInSeqKeyEvent__12cScriptObjGSP19cScriptPla
  * Handles an in-sequence key event for the game-state script object: fetches the entity's game-state frame and ignores
  * it.
  *
- * Calls GetSSXGameStateManagerFrame(@p pEntity, frame) with a 16-byte stack buffer and returns; nothing reads the
+ * Calls GetSSXGameStateManagerFrame(@p pEntity, frame) and returns; nothing reads the
  * result. On Tour's version (GetSSXGameStateManagerFrame plus asserts on the event bits and frame count) does no more
  * in a release build. Virtual slot 3 of cScriptObjGS_vtbl (the cScriptEntity part).
  *
@@ -86,7 +86,7 @@ INCLUDE_ASM("scripter/scriptobjgs", OnInSeqKeyEvent__12cScriptObjGSP19cScriptPla
  */
 void cScriptObjGS::OnInSeqKeyEvent(cScriptPlayerEntity* pEntity, int type, float currFrame, int eventBits)
 {
-    char buf[16];
-    GetSSXGameStateManagerFrame(pEntity, buf);
+    tSSXFrameGameStateManager frame;
+    GetSSXGameStateManagerFrame(pEntity, &frame);
 }
 #endif

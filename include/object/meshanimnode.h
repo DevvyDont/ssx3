@@ -88,7 +88,7 @@ struct cMeshAnimNode : public cInstanceNode {
     // Methods bound to their retail symbols by asm labels.
     cMeshAnimNode(int bucket, cBxReplayFrame* stream);
     // retail's copy: the C function of that name (object/meshanimnode)
-    cMeshAnimNode(int bucket, tInstanceRecord* record, struct tMakeMeshAnimData* data, struct tCollideInfo* hit,
+    cMeshAnimNode(int bucket, tInstanceRecord* record, struct tMakeMeshAnimData* data, const struct tCollideInfo* hit,
                   cInstanceNode* old)
         __asm__("cMeshAnimNode_cMeshAnimNode1");
     virtual ~cMeshAnimNode();   // g++'s own symbol _$_13cMeshAnimNode (the retail label renamed)

@@ -237,7 +237,7 @@ void Land(PcJamPickups* s, unsigned int rid, int slot, const float* at)
     sTake.rider = r;
     for (int i = 0; i < 3; i++)
         sTake.at[i] = at[i];
-    m->runScript(&id);
+    m->runScript(tResourceID(id));
     sTake.on = 0;
     m->Being = being;
     m->Inst = was;

@@ -5,12 +5,12 @@
 // cDeadNode: the node of a removed (collected, destroyed or expired) instance: it marks the record (flags +0x8: clears
 // 0x60 and bit 1, sets bit 2) and sits in the dead bucket (8) as node type 6 (the unsorted type: its SortIndex comes
 // from ObjNodeNoSortIndex); expire, loseFocus and signal are empty. Made by cInstanceNode::makeThisDead, makeDead
-// (dead-data Type 0), cDebounceNode::expire / loseFocus, cCollectPool_collectInst and cReplay::restoreDeadBucket (the
+// (dead-data Type 0), cDebounceNode::expire / loseFocus, cCollectPool::collectInst and cReplay::restoreDeadBucket (the
 // dead bucket is saved as a list of instance references, so there is no replay-frame ctor). Adds no members. No EA
 // source path in the preview asserts; retail methods: the ctor in object/instancenode (0x003506D8) and the dtor and
 // empty virtuals in object/all_in_one_object (0x00360A28..0x00360A64).
 // Size 0x1C: [R] cMemMan_alloc(0x1C, "DeadNode") in cInstanceNode::makeThisDead, makeDead, cDebounceNode::expire /
-// loseFocus and cCollectPool_collectInst (wscript/wscriptman), cMemMan_alloc(0x1C, "Dead Object") in
+// loseFocus and cCollectPool::collectInst (wscript/wscriptman), cMemMan_alloc(0x1C, "Dead Object") in
 // cReplay::restoreDeadBucket (src/replay/frame.cpp); [O] On Tour 0x18 = its cInstanceNode (no own members).
 // Base: cInstanceNode (0x00-0x1C, object/instancenode.h: cObjNode/cTypeObjNode/cSortObjNode/cInstanceNode), written
 // out inline with that header's member names; the vptr is at 0xC.

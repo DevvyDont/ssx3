@@ -26,12 +26,13 @@
 //100%
 INCLUDE_ASM("util/objectinterface", cObjectInterface_runCollideScript);
 #ifdef SKIP_ASM
-extern "C" void cWScriptMan_doOnCollideScript(void* self, int a, int b, int c);
+extern "C" void doOnCollideScript__11cWScriptManPC12tCollideInfoPC14tIntersectInfoP6cBeing(void* self, int a, int b,
+                                                                                              int c);
 
 /**
  * Runs a world object's collision script through the world script manager.
  *
- * Calls cWScriptMan_doOnCollideScript on cWScriptMan::TheWScriptMan with the three arguments.
+ * Calls cWScriptMan::doOnCollideScript on cWScriptMan::TheWScriptMan with the three arguments.
  *
  * @param collideInfo  collision info (On Tour tc)
  * @param intersectInfo  intersection info (On Tour ti)
@@ -39,7 +40,8 @@ extern "C" void cWScriptMan_doOnCollideScript(void* self, int a, int b, int c);
  */
 extern "C" void cObjectInterface_runCollideScript(int collideInfo, int intersectInfo, int pBeing)
 {
-    cWScriptMan_doOnCollideScript(cWScriptMan::TheWScriptMan, collideInfo, intersectInfo, pBeing);
+    doOnCollideScript__11cWScriptManPC12tCollideInfoPC14tIntersectInfoP6cBeing(
+        cWScriptMan::TheWScriptMan, collideInfo, intersectInfo, pBeing);
 }
 #endif
 
@@ -112,7 +114,7 @@ extern "C" void cObjectInterface_runInitScript(int inst) {
 //100%
 INCLUDE_ASM("util/objectinterface", cObjectInterface_runScript);
 #ifdef SKIP_ASM
-extern "C" void runScript1__11cWScriptManPiP15tInstanceRecord(int, int, int);
+extern "C" void runScript__11cWScriptManRC11tResourceIDP15tInstanceRecord(int, int, int);
 
 /**
  * Runs world script @p scriptId for instance @p inst: cWScriptMan::runScript1 on cWScriptMan::TheWScriptMan.
@@ -121,7 +123,8 @@ extern "C" void runScript1__11cWScriptManPiP15tInstanceRecord(int, int, int);
  * @param inst  the instance record it runs for
  */
 extern "C" void cObjectInterface_runScript(int scriptId, int inst) {
-    runScript1__11cWScriptManPiP15tInstanceRecord(*(int*)(void**)(&cWScriptMan::TheWScriptMan), scriptId, inst);
+    runScript__11cWScriptManRC11tResourceIDP15tInstanceRecord(*(int*)(void**)(&cWScriptMan::TheWScriptMan), scriptId,
+                                                              inst);
 }
 #endif
 

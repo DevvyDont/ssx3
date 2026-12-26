@@ -48,7 +48,6 @@
 //100%
 INCLUDE_ASM("wscript/wscriptmission", __15cWScriptMissionP11cWScriptManiPC19tWScriptMissionDatai);
 #ifdef SKIP_ASM
-extern "C" char* cWScriptMan_getScriptCode_7128(cWScriptMan*, int) __asm__("cWScriptMan_getScriptCode");
 /**
  * Constructs a mission script process: the script-process base, the mission's ID and key, and its four script
  * entry points.
@@ -64,7 +63,7 @@ cWScriptMission::cWScriptMission(cWScriptMan* man, int sectionId, const tWScript
     Scope = data->Scope;
     SortKey = key;
     for (int i = 0; i < 4; i++)
-        MissionScriptCode[i] = cWScriptMan_getScriptCode_7128(Manager, data->MissionScriptId[i]);
+        MissionScriptCode[i] = Manager->getScriptCode(data->MissionScriptId[i]);
 }
 #endif
 
@@ -133,8 +132,6 @@ void cWScriptMission::missionRestart()
 INCLUDE_ASM("wscript/wscriptmission", missionPass__15cWScriptMission);
 #ifdef SKIP_ASM
 extern "C" int cBENewRaceInterface_getLocationPeak1(void* iface);
-extern "C" void cWScriptMan_runScriptCode(cWScriptMan*, void *, char* scriptCode);
-
 /**
  * Handles a passed mission: records it and pays the reward, unlocks the next mission and runs the pass script.
  *
@@ -143,7 +140,7 @@ extern "C" void cWScriptMan_runScriptCode(cWScriptMan*, void *, char* scriptCode
  * interface 0xB) of its cBEMissionInterface::getDiffLevel level. cRider::flagEventMissionSuccess flags the success on
  * the script's rider with the BE interface 0 value from cBENewRaceInterface_getLocationPeak1 and the money. If there is
  * a next mission (cBEMissionInterface::getNextMissionID != -1) this one's icon is hidden
- * (cBEMissionInterface::setIsShowIcon), the pass script (MissionScriptCode[1]) runs through cWScriptMan_runScriptCode,
+ * (cBEMissionInterface::setIsShowIcon), the pass script (MissionScriptCode[1]) runs through cWScriptMan::runScriptCode,
  * and a locked next mission is unlocked, made ready and shown (cBEMissionInterface::setIsLocked,
  * cBEMissionInterface::setIsReady, cBEMissionInterface::setIsShowIcon); with no next mission only the pass script runs.
  * Ends with cWScriptMan::updateWorld and cWScriptMan::processPass on the script manager (Manager), then cReplay::reset
@@ -170,7 +167,7 @@ void cWScriptMission::missionPass()
     if (next != kWScriptId_None) {
         missions->setIsShowIcon(ProcessId, false);
         if (MissionScriptCode[1] != 0) {
-            cWScriptMan_runScriptCode(Manager, this, MissionScriptCode[1]);
+            Manager->runScriptCode(this, MissionScriptCode[1]);
         }
         if (missions->isMissionLocked(next) != 0) {
             missions->setIsLocked(next, false);
@@ -178,7 +175,7 @@ void cWScriptMission::missionPass()
             missions->setIsShowIcon(next, true);
         }
     } else if (MissionScriptCode[1] != 0) {
-        cWScriptMan_runScriptCode(Manager, this, MissionScriptCode[1]);
+        Manager->runScriptCode(this, MissionScriptCode[1]);
     }
     Manager->updateWorld();
     Manager->processPass(this);
@@ -199,7 +196,7 @@ extern "C" void cBEMissionInterface_setIsAvailable_74C0(int, int, bool) __asm__(
  * Handles a failed mission: makes it available again, runs the fail script and ends the process.
  *
  * If the mission (ProcessId) is not available on BE interface 0xA, cBEMissionInterface::setIsAvailable sets it
- * available. The fail script (MissionScriptCode[2]) runs through cWScriptMan_runScriptCode if there is one; otherwise
+ * available. The fail script (MissionScriptCode[2]) runs through cWScriptMan::runScriptCode if there is one; otherwise
  * the virtual at vtable +0xA0 (cWScriptMission::missionUpdateWorld, missionUpdateWorld) runs. A running process (State
  * kTaskState_Update) is then ended with cWScriptProcess::end (end()).
  */
@@ -210,9 +207,9 @@ void cWScriptMission::missionFail()
     int iface = cBE_getInterface_Fv_74C0(cBE_getBE_74C0(), 10);
     if (!cBEMissionInterface_isMissionAvailable_74C0(iface, ProcessId))
         cBEMissionInterface_setIsAvailable_74C0(iface, ProcessId, true);
-    char* failScript = MissionScriptCode[2];
+    const char* failScript = MissionScriptCode[2];
     if (failScript)
-        cWScriptMan_runScriptCode(Manager, this, failScript);
+        Manager->runScriptCode(this, failScript);
     else
         missionUpdateWorld();
     if (State == kTaskState_Update)
@@ -226,15 +223,15 @@ INCLUDE_ASM("wscript/wscriptmission", missionUpdateWorld__15cWScriptMission);
 /**
  * Runs the mission's update-world script, if it has one.
  *
- * Calls cWScriptMan_runScriptCode(Manager, this, code) with the fourth script entry point (MissionScriptCode[3]).
+ * Calls cWScriptMan::runScriptCode(Manager, this, code) with the fourth script entry point (MissionScriptCode[3]).
  * cWScriptMission::missionFail calls it through the vtable when the mission has no fail script.
  *
  */
 void cWScriptMission::missionUpdateWorld()
 {
-    char* worldScript = MissionScriptCode[3];
+    const char* worldScript = MissionScriptCode[3];
     if (worldScript != 0) {
-        cWScriptMan_runScriptCode(Manager, this, worldScript);
+        Manager->runScriptCode(this, worldScript);
     }
 }
 #endif

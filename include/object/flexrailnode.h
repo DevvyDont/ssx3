@@ -2,153 +2,143 @@
 #define OBJECT_FLEXRAILNODE_H
 #pragma interface
 
-// cFlexRailNode: the abstract scene node of a flexible rail (a chain of up to 8 instances bent along cubic segments):
-// the base of cFloatRailNode (node type 20) and cSpringRailNode (type 21), both in object/flexrailnode. It keeps the
-// rail state (node count, flags, bound box), one segment matrix per pair of nodes, the rail's node in the world's
-// Nash space hash (addSpaceHash / remSpaceHash / updateSpaceHash) and a cSimpleTube for drawing, and answers the
-// rider's
-// spline queries (splineIntersect). EA's source: d:/ssx/code/source/object/flexrailnode.cpp (preview assert path);
-// retail keeps ctors .. writeToReplayFrame in object/flexrailnode (0x00347D90 .. 0x00348B40), add/remSpaceHash in
-// object/flexrailnode and the one-line virtuals in object/all_in_one_object (0x00361578 .. 0x003615D8).
+// cFlexRailNode: a rail that moves under the riders. It hangs on up to eight instances (its nodes); between two of them
+// it is a Catmull-Rom curve. cFloatRailNode and cSpringRailNode move the nodes, each in its own way.
 //
-// Size 0x60: [U] both subclasses store their first own fields at 0x60 (cFloatRailNode::cFloatRailNode /
-// cSpringRailNode::cSpringRailNode: swc1 0x60, 0x64, 0x68, then their node array at 0x70); the last base field (Tube)
-// is at 0x58 and the class is 16-byte aligned (tBoundBox). [O] On Tour's cFlexRailNode is 0x60 with Mats / Node /
-// Tube at 0x50 / 0x54 / 0x58 and cFlexRailNodeState (0x30) at 0x20. No allocation of the abstract class itself
-// (its vtable D_004900D0 has the pure-virtual stub func_00411530 in slot 50, updateBoundBox).
-// Base: cInstanceNode (object/instancenode.h, 0x1C): the constructors
-// call cInstanceNode::cInstanceNode (bucket 1) / cInstanceNode::cInstanceNode (replay) directly - there is no cMoveNode
-// (no ModifierBlock at 0x1C). Its vptr at 0xC is the only one (_vt$13cFlexRailNode = cFlexRailNode_vtbl D_004900D0,
-// 50 slots: 1 dtor, 2 update, 4 render, 12 writeToReplayFrame, 42 updateIntersectInfo, 43 applyForce, 46 isFlexRail,
-// 47 updateNodes, 48 updateMats, 49 getMesh, 50 updateBoundBox (pure); the rest are cInstanceNode's).
-//
-// Derives from cInstanceNode; its own members FLAT, every field at its retail offset.
-// Tags: [R] retail's constructors / destructor; [P] the July 2003 preview (no accessors; tools/layout_xlate.py sees the
-// vptr at 0xC and Mats at 0x50 in the paired destructor / update, preview == retail); [U] how retail code uses the
-// field; [O] SSX On Tour's DWARF (cInstanceNode chain, cFlexRailNodeState, cFlexRailNode).
+// The names are EA's, from SSX On Tour's debug data. Where the layout comes from: docs/classes/flexrailnode.md.
 
 #include "layout.h"
 #include "vtable.h"
-#include "object/instancenode.h"
+#include "bx/boundbox.h"
 #include "bx/math3d.h"
-#include "world/worldview.h" /* tBoundBox */
-
-struct cObjNode;
-struct tInstanceRecord;
-struct cFlexRailSpaceNode;
-struct cSimpleTube;
-
-// World-script data of a flexible rail (On Tour tMakeFlexRailData, 0x48; same offsets): the part common to
-// tMakeFloatRailData (object/floatrailnode.h) and the spring rail's data, which start with the same 0x48 bytes.
-// [O] On Tour's cFlexRailNode(cBucketList*, int, tInstanceRecord*, const tMakeFlexRailData*); [U]
-// cFlexRailNode::cFlexRailNode (view sFlexDef_347D90) counts the instance ids that are not -1 into NumNodes and stores
-// Flags as RailFlags.
-struct tMakeFlexRailData {
-    unsigned int unk_000;           // 0x00 [O] tResourceID InstId (no retail read)
-    unsigned int InstId1;           // 0x04 [O] tResourceID; [U] the rail nodes' instance ids, read as an array of 8
-    unsigned int InstId2;           // 0x08 [O]
-    unsigned int InstId3;           // 0x0C [O]
-    unsigned int InstId4;           // 0x10 [O]
-    unsigned int InstId5;           // 0x14 [O]
-    unsigned int InstId6;           // 0x18 [O]
-    unsigned int InstId7;           // 0x1C [O]
-    unsigned int InstId8;           // 0x20 [O]
-    int Mesh1;                      // 0x24 [O]; [U] read by the derived ctors (tMakeFloatRailData::Mesh1..8, same words)
-    int Mesh2;                      // 0x28 [O]
-    int Mesh3;                      // 0x2C [O]
-    int Mesh4;                      // 0x30 [O]
-    int Mesh5;                      // 0x34 [O]
-    int Mesh6;                      // 0x38 [O]
-    int Mesh7;                      // 0x3C [O]
-    int Mesh8;                      // 0x40 [O]
-    int Flags;                      // 0x44 [O]; [U] -> RailFlags
-};
-
-CHECK_OFFSET(tMakeFlexRailData, unk_000, 0x00);
-CHECK_OFFSET(tMakeFlexRailData, InstId1, 0x04);
-CHECK_OFFSET(tMakeFlexRailData, InstId8, 0x20);
-CHECK_OFFSET(tMakeFlexRailData, Mesh1, 0x24);
-CHECK_OFFSET(tMakeFlexRailData, Mesh8, 0x40);
-CHECK_OFFSET(tMakeFlexRailData, Flags, 0x44);
-CHECK_SIZE(tMakeFlexRailData, 0x48);
+#include "object/instancenode.h"
+#include "world/resourceid.h"
 
 struct cBxReplayFrame;
-
-struct t4Matrix;
-
-struct t4Vector;
+struct cFlexRailSpaceNode;
+struct cSimpleTube;
+struct tInstanceRecord;
 struct tIntersectInfo;
 
-struct cFlexRailNode : public cInstanceNode {
-    // cInstanceNode (object/instancenode.h, 0x1C): the vptr at 0x0C:
-    //   [R] cFlexRailNode::cFlexRailNode / _cFlexRailNode1 / __cFlexRailNode store cFlexRailNode_vtbl (D_004900D0); the
-    //       subclasses then store cFloatRailNode_vtbl / cSpringRailNode_vtbl; [U] update calls slots 47 and 48,
-    //       updateSpaceHash slot 50
-    // cFlexRailNode's notes on cInstanceNode's fields:
-    //   ObjNodeType: [R] the subclasses pass 20 / 21
-    //   Instance: [U] splineIntersect reads it
-    // --- cFlexRailNode (cFlexRailNodeState, 0x30, read whole from a replay frame by cFlexRailNode::cFlexRailNode)
-    // Its new slots ([R] its vtable D_004900D0 / cFloatRailNode_vtbl / cSpringRailNode_vtbl, 50 in all; names from
-    // the subclasses' entries, types [O] On Tour's cFlexRailNode / cFloatRailNode definitions):
-    virtual void updateNodes();   // 47
-    virtual void updateMats();                                      // 48
-    virtual int getMesh(int seg);                                   // 49
-    virtual void updateBoundBox() = 0;                              // 50 pure ([R] func_00411530 in D_004900D0)
-    char unk_01C[0x4];           // 0x01C alignment gap: the state is 16-byte aligned (its tBoundBox); On Tour has it
-                                 //       too (its cInstanceNode ends at 0x18, the state still starts at 0x20)
-    int NumNodes;                // 0x020 [O] cFlexRailNodeState::NumNodes; [R] the ctor counts the make-data's instance
-                                 //       ids that are not -1 (of 8); Mats gets NumNodes - 1 entries, the Tube NumNodes
-                                 //       * 8 - 9 segments; [U] render / splineIntersect loop bounds, the subclasses'
-                                 //       node arrays
-    int RailFlags;               // 0x024 [O] cFlexRailNodeState::RailFlags; [R] the ctor copies the make-data's +0x44;
-                                 //       [U] splineIntersect tests it
-    char unk_028[0x8];           // 0x028 alignment gap before BoundBox (On Tour state +0x8..+0x10)
-    tBoundBox BoundBox;          // 0x030 [O] cFlexRailNodeState::BoundBox; [U] addSpaceHash / remSpaceHash pass it to
-                                 //       nash::Nash::findkey; updateSpaceHash copies it (lq 0x30 / 0x40) before slot 50
-                                 //       (updateBoundBox) recomputes it and moves the hash node; render culls with it
-    t4Matrix* Mats;              // 0x050 [O]; [P] preview dtor 0x50; [R] new[NumNodes - 1] 0x40-byte matrices
-                                 //       ("FlexNodeMats"); [U] the destructor frees it; splineIntersect evaluates
-                                 //       segment [seg]
-    cFlexRailSpaceNode* Node;    // 0x054 [O]; [U] addSpaceHash: cMemMan_alloc(0x10, "FlexRailSpaceNode"), type 3 at
-                                 //       +0x8, this at +0xC (On Tour cFlexRailSpaceNode::FlexNode), inserted in Nash
-                                 //       list 2; remSpaceHash / updateSpaceHash pass it to nash::Cell::remnode /
-                                 //       nash::Nash::movenode
-    cSimpleTube* Tube;           // 0x058 [O]; [R] new (0xC, "Tube") cSimpleTube(NumNodes * 8 - 9); [U] the
-                                 //       destructor deletes it
-    char unk_05C[0x4];           // 0x05C tail padding to the 16-byte-aligned size 0x60 (never accessed)
+// What the world scripts' MakeFloatRail and MakeSpringRail have in common.
+struct tMakeFlexRailData {
+    tResourceID InstId;             // 0x00 the rail; none: the script's own instance
+    tResourceID InstId1;            // 0x04 what it hangs on, up to eight, in order
+    tResourceID InstId2;            // 0x08
+    tResourceID InstId3;            // 0x0C
+    tResourceID InstId4;            // 0x10
+    tResourceID InstId5;            // 0x14
+    tResourceID InstId6;            // 0x18
+    tResourceID InstId7;            // 0x1C
+    tResourceID InstId8;            // 0x20
+    int Mesh1;                      // 0x24 and which mesh of each
+    int Mesh2;                      // 0x28
+    int Mesh3;                      // 0x2C
+    int Mesh4;                      // 0x30
+    int Mesh5;                      // 0x34
+    int Mesh6;                      // 0x38
+    int Mesh7;                      // 0x3C
+    int Mesh8;                      // 0x40
+    int Flags;                      // 0x44 -> RailFlags
+};
 
-    // Methods bound to their retail symbols by asm labels.
-    virtual ~cFlexRailNode();   // g++'s own symbol _$_13cFlexRailNode (the retail label renamed)
-    cFlexRailNode(tObjNodeType nodeType, tInstanceRecord* instRecord, tMakeFlexRailData* def);
-    cFlexRailNode(int bucket, cBxReplayFrame* stream);
-    void updateSpaceHash();
-    void addSpaceHash();
-    void remSpaceHash();
-    void updateMat(t4Matrix* out, const float* ctrlPoint0, const float* ctrlPoint1, const float* ctrlPoint2,
-                   const float* ctrlPoint3)
-        __asm__("cFlexRailNode_updateMat");
+CHECK_OFFSET(tMakeFlexRailData, InstId1, 0x04);
+CHECK_OFFSET(tMakeFlexRailData, Mesh1, 0x24);
+CHECK_OFFSET(tMakeFlexRailData, Flags, 0x44);
+
+// What a replay frame has of it.
+struct cFlexRailNodeState {
+    int NumNodes;                   // 0x00
+    int RailFlags;                  // 0x04 what may grind it (splineIntersect's splineFilterMask)
+    tBoundBox BoundBox;             // 0x10
+};
+
+CHECK_SIZE(cFlexRailNodeState, 0x30);
+
+extern t4Matrix CatmullRom;
+
+// Rows and columns change places.
+// PORT: the PS2's 128-bit integer registers; elsewhere plain C.
+static inline void Mat4Transpose(t4Matrix* m)
+{
+#if EE_INLINE_ASM
+    typedef int tQuad __attribute__((mode(TI)));
+    tQuad r0, r1, r2, r3, t0, t1, t2, t3;
+    __asm__ __volatile__(
+        "lq      %0, 0x0(%8)\n"
+        "lq      %1, 0x10(%8)\n"
+        "lq      %2, 0x20(%8)\n"
+        "lq      %3, 0x30(%8)\n"
+        "pextlw  %4, %1, %0\n"
+        "pextuw  %5, %1, %0\n"
+        "pextlw  %6, %3, %2\n"
+        "pextuw  %7, %3, %2\n"
+        "pcpyld  %0, %6, %4\n"
+        "pcpyud  %1, %4, %6\n"
+        "pcpyld  %2, %7, %5\n"
+        "pcpyud  %3, %5, %7\n"
+        "sq      %0, 0x0(%8)\n"
+        "sq      %1, 0x10(%8)\n"
+        "sq      %2, 0x20(%8)\n"
+        "sq      %3, 0x30(%8)\n"
+        : "=&r"(r0), "=&r"(r1), "=&r"(r2), "=&r"(r3), "=&r"(t0), "=&r"(t1), "=&r"(t2), "=&r"(t3)
+        : "r"(m)
+        : "memory");
+#else
+    t4Matrix in = *m;
+    for (int i = 0; i < 4; i++) {
+        for (int j = 0; j < 4; j++) (&m->row[i].x)[j] = in.row[j][i];
+    }
+#endif
+}
+
+struct cFlexRailNode : public cInstanceNode, public cFlexRailNodeState {
+    t4Matrix* Mats;                 // 0x050 [NumNodes - 1] the curve between two nodes, coefficients in rows
+    cFlexRailSpaceNode* Node;       // 0x054 its place in the world's octree
+    cSimpleTube* Tube;              // 0x058
+
+    cFlexRailNode(tObjNodeType type, tInstanceRecord* pInst, const tMakeFlexRailData* data);
+    cFlexRailNode(const int bucket, cBxReplayFrame* data);
+    virtual ~cFlexRailNode();
+    virtual void updateNodes();
+    virtual void updateMats();
+    virtual int getMesh(int seg);
+    virtual void updateBoundBox() = 0;
+    virtual void applyForce(const tIntersectInfo& intInfo, const t4Vector& force);
+    virtual void updateIntersectInfo(tIntersectInfo& intInfo);
+    virtual bool isFlexRail() const;
     virtual void update();
     virtual void render();
-    virtual void writeToReplayFrame(cBxReplayFrame* stream);
-    virtual bool isFlexRail() const;
-    virtual void applyForce(const tIntersectInfo&, const t4Vector&);
-    virtual void updateIntersectInfo(tIntersectInfo&);
+    virtual void writeToReplayFrame(cBxReplayFrame* data);
+    // The curve from p1 to p2.
+    void updateMat(t4Matrix& mat, const t4Vector& p0, const t4Vector& p1, const t4Vector& p2, const t4Vector& p3);
+    void addSpaceHash();
+    void remSpaceHash();
+    void updateSpaceHash();
+    // The nearest point of the rail to bpos, if it is nearer than dist or nothing was hit so far.
     void splineIntersect(const t4Vector& minBpos, const t4Vector& maxBpos, const t4Vector& bpos,
                          unsigned int splineFilterMask, bool& hit, float& dist, tIntersectInfo* intInfo);
 };
 
-CHECK_OFFSET(cFlexRailNode, unk_01C, 0x01C);
-CHECK_OFFSET(cFlexRailNode, NumNodes, 0x020);
-CHECK_OFFSET(cFlexRailNode, RailFlags, 0x024);
-CHECK_OFFSET(cFlexRailNode, unk_028, 0x028);
-CHECK_OFFSET(cFlexRailNode, BoundBox, 0x030);
+#ifndef OBJECT_ALL_IN_ONE_OBJECT // which has retail's copy
+inline void cFlexRailNode::updateMat(t4Matrix& mat, const t4Vector& p0, const t4Vector& p1, const t4Vector& p2,
+                                     const t4Vector& p3)
+{
+    t4Vector x = CatmullRom * t4Vector(p0[0], p1[0], p2[0], p3[0]);
+    t4Vector y = CatmullRom * t4Vector(p0[1], p1[1], p2[1], p3[1]);
+    t4Vector z = CatmullRom * t4Vector(p0[2], p1[2], p2[2], p3[2]);
+    mat.row[0] = x;
+    mat.row[1] = y;
+    mat.row[2] = z;
+    mat.row[3] = t4Vector(0.0f, 0.0f, 0.0f, 1.0f);
+    Mat4Transpose(&mat);
+}
+#endif
+
 CHECK_OFFSET(cFlexRailNode, Mats, 0x050);
 CHECK_OFFSET(cFlexRailNode, Node, 0x054);
 CHECK_OFFSET(cFlexRailNode, Tube, 0x058);
-CHECK_OFFSET(cFlexRailNode, unk_05C, 0x05C);
-CHECK_SIZE(cFlexRailNode, 0x060);
+CHECK_SIZE(cFlexRailNode, 0x60);
 RETAIL_VTABLE_ALIAS("_vt$13cFlexRailNode", "cFlexRailNode_vtbl")
-
-extern float CatmullRom[16];
 
 #endif /* OBJECT_FLEXRAILNODE_H */

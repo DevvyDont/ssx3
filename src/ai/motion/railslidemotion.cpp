@@ -393,7 +393,7 @@ void cRailslideMotion::checkTerrainCollisions()
     tc.Direct = colDir;
     tc.Reflect = ti.Inorm;
     tc.Vel = newNormVel;
-    reactToCollision(&tc, ti.Stype);
+    reactToCollision(tc, ti.Stype);
 }
 #endif
 

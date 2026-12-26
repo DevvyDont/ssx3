@@ -89,7 +89,7 @@ CHECK_SIZE(cPathSys, 0x50);
 
 // One race start point (On Tour struct tPathStartpoint, 0x28): its type / argument key, position and direction,
 // and the paths a rider starting there begins on. [R] cPathSys_getStartpoint walks Startpoints 0x28 apart comparing
-// Type (+0x4) and Arg (+0x0); [U] cSSXScriptEngine_FillOrientationFromStartPointInfo reads Pos (+0x8) and Dir
+// Type (+0x4) and Arg (+0x0); [U] cSSXScriptEngine::FillOrientationFromStartPointInfo reads Pos (+0x8) and Dir
 // (+0x14) (view sNode_27B750).
 struct tPathStartpoint {
     int Arg;                        // 0x00 [O]; [R] getStartpoint compares it with its arg

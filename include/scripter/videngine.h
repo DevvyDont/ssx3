@@ -8,7 +8,7 @@
 // constructor, destructor and ResetVideoEngine sit in scripter/videngine, IsVideoEngineBusy / IsVideoEnginePlaying in
 // scripter/all_in_one_scripter (preview linkonce IsVideoEngineBusy__10cVidEngine, IsVideoEnginePlaying__10cVidEngine).
 //
-// Size 0x1C: [R] the only constructor call is cSSXScriptEngine_cSSXScriptEngine's cVidEngine::cVidEngine(self + 0x500),
+// Size 0x1C: [R] the only constructor call is cSSXScriptEngine::cSSXScriptEngine's cVidEngine::cVidEngine(self + 0x500),
 // which zeroes 0x0-0x14 and stores the vtable at 0x18; the next base (cDataManager) starts at 0x51C. No standalone
 // allocation exists. [O] On Tour's cVidEngine is 0x10 (two 1-byte bools, no saved-state words; its vptr is not in
 // the dump). No bases; the class declares virtuals (a virtual destructor only: _vt$10cVidEngine D_00482228 has one
@@ -50,15 +50,15 @@ struct cVidEngine {
     cVidEngine() __asm__("__10cVidEngine");
     virtual ~cVidEngine();   // 1 (cVidEngine_vtbl's only slot)
 
-    bool IsVideoEngineBusy();
-    int IsVideoEnginePlaying();
+    bool IsVideoEngineBusy() { return mpPlayer != 0; }
+    int IsVideoEnginePlaying() { return mIsPlaying; }
     void ResetVideoEngine();
     bool ReadyVideo(const char* pVideoFileName);
     bool PlayVideo();
     void UpdateVideo();
     void RenderVideo();
     void PauseVideo(bool inc);
-    int IsVideoOnLastFrame();
+    bool IsVideoOnLastFrame();
 };
 
 CHECK_OFFSET(cVidEngine, mpPlayer, 0x00);

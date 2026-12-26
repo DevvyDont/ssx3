@@ -6,7 +6,7 @@
 // cRiderSphereTree). Transform copies the wrapped tree into the private localTree and moves that into a model's space;
 // the Is*Int virtuals forward to the current tree's cRiderSphereTree / bxSphereTree tests. The rider's motion code
 // (cGroundMotion::checkWallCollisions, cAirMotion / cRailslideMotion::checkTerrainCollisions, cWipeoutMotion::resolve*,
-// cRider_checkObjectCollisions) builds one on the stack around the rider's tree and hands it to the overlap lists.
+// cRider::checkObjectCollisions) builds one on the stack around the rider's tree and hands it to the overlap lists.
 // EA's source: d:/ssx/code/source/intersect/worldrider.cpp (preview asserts); retail: the first methods of the
 // intersect/worldrider splat unit (0x0032F650 .. 0x0032FAC0).
 // Vtable cWorldRider_vtbl (0x0048E590, 10 slots: Transform, UnTransform, GetIdealParam, IsTriInt, Is2SidedTriInt,

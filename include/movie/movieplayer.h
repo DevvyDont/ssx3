@@ -58,7 +58,7 @@ struct tMoviePlayOptions {
 
 
 struct cMoviePlayer {
-    int mbMovieFinished;        // 0x00 [O] (On Tour bool); [U] startPlay / purge 0; syncPlay / asyncUpdate store
+    bool32 mbMovieFinished;        // 0x00 [O] (On Tour bool); [U] startPlay / purge 0; syncPlay / asyncUpdate store
                                 //       RCMP_AV_PLAYER::IsAudioFinished's "finished"; asyncRender / asyncPause / asyncResume test it;
                                 //       cRealFE::update reads it (isMovieFinished)
     int mbReDraw;               // 0x04 [O] (On Tour bool); [U] startPlay / purge 0; asyncUpdate / syncPlay set it when

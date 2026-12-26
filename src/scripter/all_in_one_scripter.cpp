@@ -1,4 +1,14 @@
 #include "common.h"
+// The inline functions whose copies the HEADER_INCLUDE_ASM lines ask for. The classes with several bases can't be asked
+// for that way: the unit would get their type information, which retail doesn't have. It defines theirs itself.
+#define SCRIPTER_ALL_IN_ONE_SCRIPTER
+#ifdef SKIP_ASM
+#pragma implementation "scriptentity.h"
+#pragma implementation "scriptentitycam.h"
+#pragma implementation "scriptobj.h"
+#pragma implementation "scriptobjcamera.h"
+#pragma implementation "videngine.h"
+#endif
 #include "scripter/scriptobjgs.h"
 #include "scripter/scriptentitycam.h"
 #include "scripter/scriptobjevent.h"
@@ -85,47 +95,9 @@ extern "C" void cDataManager_OnAttachDataBigFile(void) {
 extern "C" void cDataManager_OnDetachDataBigFile(void) {
 }
 
-//100%
-INCLUDE_ASM("scripter/all_in_one_scripter", GetObjectType__13cScriptObject);
-#ifdef SKIP_ASM
-/**
- * Returns the object type, the first word (+0x0) of a script object (On Tour's cScriptObject::mObjType).
- *
- * @return its object type
- */
-int cScriptObject::GetObjectType()
-{
-    return mObjType;
-}
-#endif
-
-//100%
-INCLUDE_ASM("scripter/all_in_one_scripter", GetObjectID__13cScriptObject);
-#ifdef SKIP_ASM
-/**
- * Returns the object ID, the word at +0x4 of a script object (On Tour's cScriptObject::mObjID).
- *
- * @return its object ID
- */
-int cScriptObject::GetObjectID()
-{
-    return (mObjID);
-}
-#endif
-
-//100%
-INCLUDE_ASM("scripter/all_in_one_scripter", IsInUse__13cScriptObject);
-#ifdef SKIP_ASM
-/**
- * Returns whether a script object is in use: its use count (+0x8, On Tour's cScriptObject::mInUse) is above 0.
- *
- * @return true if in use
- */
-bool cScriptObject::IsInUse()
-{
-    return (mInUse) > 0;
-}
-#endif
+HEADER_INCLUDE_ASM("scripter/all_in_one_scripter", GetObjectType__13cScriptObject);
+HEADER_INCLUDE_ASM("scripter/all_in_one_scripter", GetObjectID__13cScriptObject);
+HEADER_INCLUDE_ASM("scripter/all_in_one_scripter", IsInUse__13cScriptObject);
 
 /**
  * Does nothing: cBXScriptEngine's per-frame InSeq player update hook (slot 2 of its cInSeqComm table, cBXScriptEngine_cInSeqComm_vtbl).
@@ -243,60 +215,10 @@ extern "C" void cBXScriptEngine_OnStopScript(void) {
 extern "C" void cBXScriptEngine_OnReleaseRequest(void) {
 }
 
-//100%
-INCLUDE_ASM("scripter/all_in_one_scripter", GetPlayer__13cScriptEntity);
-#ifdef SKIP_ASM
-/**
- * Returns the InSeq player entity (+0x8, On Tour's cScriptEntity::mpEntity) a script entity is bound to.
- *
- * @return its player entity
- */
-cScriptPlayerEntity* cScriptEntity::GetPlayer()
-{
-    return mpEntity;
-}
-#endif
-
-//100%
-INCLUDE_ASM("scripter/all_in_one_scripter", GetDatabaseID__13cScriptEntity);
-#ifdef SKIP_ASM
-/**
- * Returns a script entity's database ID (+0x4, On Tour's cScriptEntity::mDBID).
- *
- * @return its database ID
- */
-int cScriptEntity::GetDatabaseID()
-{
-    return (mDBID);
-}
-#endif
-
-//100%
-INCLUDE_ASM("scripter/all_in_one_scripter", SetDatabaseID__13cScriptEntityi);
-#ifdef SKIP_ASM
-/**
- * Sets a script entity's database ID (+0x4, On Tour's cScriptEntity::mDBID).
- *
- * @param databaseId  the new database ID
- */
-void cScriptEntity::SetDatabaseID(int databaseId)
-{
-    mDBID = databaseId;
-}
-#endif
-
-//100%
-INCLUDE_ASM("scripter/all_in_one_scripter", ClearDatabaseID__13cScriptEntity);
-#ifdef SKIP_ASM
-/**
- * Clears a script entity's database ID (+0x4, On Tour's cScriptEntity::mDBID) to -1.
- *
- */
-void cScriptEntity::ClearDatabaseID()
-{
-    mDBID = -1;
-}
-#endif
+HEADER_INCLUDE_ASM("scripter/all_in_one_scripter", GetPlayer__13cScriptEntity);
+HEADER_INCLUDE_ASM("scripter/all_in_one_scripter", GetDatabaseID__13cScriptEntity);
+HEADER_INCLUDE_ASM("scripter/all_in_one_scripter", SetDatabaseID__13cScriptEntityi);
+HEADER_INCLUDE_ASM("scripter/all_in_one_scripter", ClearDatabaseID__13cScriptEntity);
 
 /**
  * Does nothing: the base script entity's InSeq key-event hook (slot 3 of cScriptEntity_vtbl).
@@ -328,59 +250,13 @@ void cScriptEntity::OnInSeqUpdate(cScriptPlayerEntity* pEntity, int type, float 
 {
 }
 
-//100%
-INCLUDE_ASM("scripter/all_in_one_scripter", IsMatchingEntity__13cScriptEntityP19cScriptPlayerEntityi);
-#ifdef SKIP_ASM
-/**
- * Returns true: the base script entity matches any InSeq player entity (slot 5 of cScriptEntity_vtbl).
- *
- * cScriptObjRider replaces it with cScriptObjRider::IsMatchingEntity.
- *
- * @param pEntity  the InSeq player entity
- * @param type  the entity's type
- * @return always true
- */
-bool cScriptEntity::IsMatchingEntity(cScriptPlayerEntity* pEntity, int type)
-{
-    return true;
-}
-#endif
-
-//100%
-INCLUDE_ASM("scripter/all_in_one_scripter", SetCameraManager__19cScriptEntityCameraP23cScriptObjCameraManager);
-#ifdef SKIP_ASM
-/**
- * Sets a camera script entity's camera manager (+0x10, On Tour's cScriptEntityCamera::mpCamManager).
- *
- * @param camManager  the camera manager (cScriptObjCameraManager)
- */
-void cScriptEntityCamera::SetCameraManager(cScriptObjCameraManager* camManager)
-{
-    mpCamManager = camManager;
-}
-#endif
-
-//100%
-INCLUDE_ASM("scripter/all_in_one_scripter", GetSubType__19cScriptEntityCamera);
-#ifdef SKIP_ASM
-/**
- * Returns a camera script entity's sub-type (+0xC, On Tour's cScriptEntityCamera::mSubType).
- *
- * @return its sub-type
- */
-int cScriptEntityCamera::GetSubType()
-{
-    return (mSubType);
-}
-#endif
+HEADER_INCLUDE_ASM("scripter/all_in_one_scripter", IsMatchingEntity__13cScriptEntityP19cScriptPlayerEntityi);
+HEADER_INCLUDE_ASM("scripter/all_in_one_scripter", SetCameraManager__19cScriptEntityCameraP23cScriptObjCameraManager);
+HEADER_INCLUDE_ASM("scripter/all_in_one_scripter", GetSubType__19cScriptEntityCamera);
 
 //100%
 INCLUDE_ASM("scripter/all_in_one_scripter", _$_23cScriptObjCameraManager);
 #ifdef SKIP_ASM
-/**
- * Destroys the script camera manager: nothing of its own; g++ puts back its two vtables and runs the cScriptObject
- * base's destructor, which gets the delete flags (cScriptObject is the primary base) and frees the object when asked.
- */
 cScriptObjCameraManager::~cScriptObjCameraManager()
 {
 }
@@ -389,24 +265,15 @@ cScriptObjCameraManager::~cScriptObjCameraManager()
 //100%
 INCLUDE_ASM("scripter/all_in_one_scripter", GetViewIndex__23cScriptObjCameraManager);
 #ifdef SKIP_ASM
-/**
- * Returns a camera manager's view index (+0xF8; On Tour's cScriptObjCameraManager::mViewIndex).
- *
- * @return its view index
- */
 int cScriptObjCameraManager::GetViewIndex()
 {
-    return (mViewIndex);
+    return mViewIndex;
 }
 #endif
 
 //100%
 INCLUDE_ASM("scripter/all_in_one_scripter", _$_12cScriptObjGS);
 #ifdef SKIP_ASM
-/**
- * Destroys a cScriptObjGS: nothing of its own; g++ puts back its two vtables, runs the cScriptObject base's
- * destructor and frees the object when asked.
- */
 cScriptObjGS::~cScriptObjGS()
 {
 }
@@ -415,11 +282,6 @@ cScriptObjGS::~cScriptObjGS()
 //100%
 INCLUDE_ASM("scripter/all_in_one_scripter", GetNumScriptEntities__12cScriptObjGS);
 #ifdef SKIP_ASM
-/**
- * Returns 1: a cScriptObjGS has a single script entity, itself (slot 6 of cScriptObjGS_cScriptObject_vtbl).
- *
- * @return always 1
- */
 int cScriptObjGS::GetNumScriptEntities()
 {
     return 1;
@@ -429,15 +291,6 @@ int cScriptObjGS::GetNumScriptEntities()
 //100%
 INCLUDE_ASM("scripter/all_in_one_scripter", GetScriptEntity__12cScriptObjGSi);
 #ifdef SKIP_ASM
-/**
- * Returns the cScriptObjGS itself as its only script entity (its cScriptEntity base at +0x0).
- *
- * Called through slot 7 of cScriptObjGS_cScriptObject_vtbl, whose entry moves the cScriptObject pointer back by 0xC
- * to the object start; the entity index is ignored.
- *
- * @param index  the entity index (unused)
- * @return this object
- */
 cScriptEntity* cScriptObjGS::GetScriptEntity(int index)
 {
     return this;
@@ -447,10 +300,6 @@ cScriptEntity* cScriptObjGS::GetScriptEntity(int index)
 //100%
 INCLUDE_ASM("scripter/all_in_one_scripter", _$_15cScriptObjEvent);
 #ifdef SKIP_ASM
-/**
- * Destroys a cScriptObjEvent: nothing of its own; g++ puts back its two vtables, runs the cScriptObject base's
- * destructor and frees the object when asked.
- */
 cScriptObjEvent::~cScriptObjEvent()
 {
 }
@@ -459,11 +308,6 @@ cScriptObjEvent::~cScriptObjEvent()
 //100%
 INCLUDE_ASM("scripter/all_in_one_scripter", GetNumScriptEntities__15cScriptObjEvent);
 #ifdef SKIP_ASM
-/**
- * Returns 1: a cScriptObjEvent has a single script entity, itself (slot 6 of cScriptObjEvent_cScriptObject_vtbl).
- *
- * @return always 1
- */
 int cScriptObjEvent::GetNumScriptEntities()
 {
     return 1;
@@ -473,98 +317,39 @@ int cScriptObjEvent::GetNumScriptEntities()
 //100%
 INCLUDE_ASM("scripter/all_in_one_scripter", GetScriptEntity__15cScriptObjEventi);
 #ifdef SKIP_ASM
-/**
- * Returns the cScriptObjEvent itself as its only script entity (its cScriptEntity base at +0x0).
- *
- * Called through slot 7 of cScriptObjEvent_cScriptObject_vtbl, whose entry moves the cScriptObject pointer back by
- * 0xC to the object start; the entity index is ignored.
- *
- * @param index  the entity index (unused)
- * @return this object
- */
 cScriptEntity* cScriptObjEvent::GetScriptEntity(int index)
 {
     return this;
 }
 #endif
 
-//100%
-INCLUDE_ASM("scripter/all_in_one_scripter", IsVideoEngineBusy__10cVidEngine);
-#ifdef SKIP_ASM
-/**
- * Returns whether the video engine has a movie player (mpPlayer, +0x0 of the cVidEngine part, set by
- * cVidEngine::ReadyVideo).
- *
- * @return true if mpPlayer is set
- */
-bool cVidEngine::IsVideoEngineBusy()
-{
-    return mpPlayer != 0;
-}
-#endif
-
-//100%
-INCLUDE_ASM("scripter/all_in_one_scripter", IsVideoEnginePlaying__10cVidEngine);
-#ifdef SKIP_ASM
-/**
- * Returns the video engine's mIsPlaying flag (+0x4 of the cVidEngine part; cVidEngine::PlayVideo sets it).
- *
- * @return mIsPlaying
- */
-int cVidEngine::IsVideoEnginePlaying()
-{
-    return (mIsPlaying);
-}
-#endif
+HEADER_INCLUDE_ASM("scripter/all_in_one_scripter", IsVideoEngineBusy__10cVidEngine);
+HEADER_INCLUDE_ASM("scripter/all_in_one_scripter", IsVideoEnginePlaying__10cVidEngine);
 
 //100%
 INCLUDE_ASM("scripter/all_in_one_scripter", IsNISActive__16cSSXScriptEngine);
 #ifdef SKIP_ASM
-/**
- * Returns whether an NIS list is playing: mPlayingNISList (+0x550) is not keNISList_Num, the constructor's "none"
- * value.
- *
- * @return true if an NIS list is active
- */
 bool cSSXScriptEngine::IsNISActive()
 {
-    return (mPlayingNISList) != keNISList_Num;
+    return mPlayingNISList != keNISList_Num;
 }
 #endif
 
 //100%
 INCLUDE_ASM("scripter/all_in_one_scripter", GetActiveNIS__16cSSXScriptEngine);
 #ifdef SKIP_ASM
-/**
- * Returns the playing NIS list, mPlayingNISList (+0x550; 2 means none).
- *
- * @return mPlayingNISList
- */
 int cSSXScriptEngine::GetActiveNIS()
 {
-    return (mPlayingNISList);
+    return mPlayingNISList;
 }
 #endif
 
 //100%
 INCLUDE_ASM("scripter/all_in_one_scripter", IsBankAvailable__16cSSXScriptEnginei);
 #ifdef SKIP_ASM
-/**
- * Returns whether script data bank @p idx is free: no async load in flight and no data attached.
- *
- * Reads mScriptDataBanks[@p idx] (+0x628, tSSXScriptBankInfo): 1 only when asyncHandle (+0x8) and dataBankHandle (+0x0)
- * are both 0.
- *
- * @param idx  the bank index (0-9)
- * @return true if the bank is free, else false
- */
-bool cSSXScriptEngine::IsBankAvailable(int idx)
+bool cSSXScriptEngine::IsBankAvailable(int bankNum)
 {
-    bool available = false;
-    if (mScriptDataBanks[idx].asyncHandle == 0) {
-        available = mScriptDataBanks[idx].dataBankHandle == 0;
-    }
-    return available;
+    return mScriptDataBanks[bankNum].asyncHandle == 0 && mScriptDataBanks[bankNum].dataBankHandle == 0;
 }
 #endif
 
@@ -587,180 +372,18 @@ extern "C" void cScriptObjCamera__cScriptObjCamera(cScriptObject* object, int fl
 }
 #endif
 
-//100%
-INCLUDE_ASM("scripter/all_in_one_scripter", GetCameraEntity__16cScriptObjCamera);
-#ifdef SKIP_ASM
-/**
- * Returns a script camera object's camera entity (+0x14, On Tour's cScriptObjCamera::mpCameraEntity).
- *
- * @return its camera entity
- */
-cScriptEntityCamera* cScriptObjCamera::GetCameraEntity()
-{
-    return mpCameraEntity;
-}
-#endif
-
-//100%
-INCLUDE_ASM("scripter/all_in_one_scripter", GetCameraWeight__16cScriptObjCamera);
-#ifdef SKIP_ASM
-/**
- * Returns a script camera object's weight (float +0x18, On Tour's cScriptObjCamera::mWeight).
- *
- * @return its weight
- */
-float cScriptObjCamera::GetCameraWeight()
-{
-    return (mWeight);
-}
-#endif
-
-//100%
-INCLUDE_ASM("scripter/all_in_one_scripter", GetBaseTransform__16cScriptObjCamera);
-#ifdef SKIP_ASM
-/**
- * Returns a script camera object's base transform matrix (On Tour's mBaseTransform).
- *
- * @return its base transform
- */
-t4Matrix* cScriptObjCamera::GetBaseTransform()
-{
-    return &mBaseTransform;
-}
-#endif
-
-//100%
-INCLUDE_ASM("scripter/all_in_one_scripter", GetBaseRotX__16cScriptObjCamera);
-#ifdef SKIP_ASM
-/**
- * Returns a script camera object's base X rotation (float +0x70, On Tour's mBaseRotX).
- *
- * @return its base X rotation
- */
-float cScriptObjCamera::GetBaseRotX()
-{
-    return (mBaseRotX);
-}
-#endif
-
-//100%
-INCLUDE_ASM("scripter/all_in_one_scripter", GetBaseRotY__16cScriptObjCamera);
-#ifdef SKIP_ASM
-/**
- * Returns a script camera object's base Y rotation (float +0x74, On Tour's mBaseRotY).
- *
- * @return its base Y rotation
- */
-float cScriptObjCamera::GetBaseRotY()
-{
-    return (mBaseRotY);
-}
-#endif
-
-//100%
-INCLUDE_ASM("scripter/all_in_one_scripter", GetBaseRotZ__16cScriptObjCamera);
-#ifdef SKIP_ASM
-/**
- * Returns a script camera object's base Z rotation (float +0x78, On Tour's mBaseRotZ).
- *
- * @return its base Z rotation
- */
-float cScriptObjCamera::GetBaseRotZ()
-{
-    return (mBaseRotZ);
-}
-#endif
-
-//100%
-INCLUDE_ASM("scripter/all_in_one_scripter", GetViewIndex__16cScriptObjCamera);
-#ifdef SKIP_ASM
-/**
- * Returns a script camera object's view index (+0x7C, On Tour's cScriptObjCamera::mViewIndex).
- *
- * @return its view index
- */
-int cScriptObjCamera::GetViewIndex()
-{
-    return (mViewIndex);
-}
-#endif
-
-//100%
-INCLUDE_ASM("scripter/all_in_one_scripter", GetCameraManager__16cScriptObjCamera);
-#ifdef SKIP_ASM
-/**
- * Returns a script camera object's camera manager (+0x10, On Tour's cScriptObjCamera::mpCameraManager).
- *
- * @return its camera manager
- */
-cScriptObjCameraManager* cScriptObjCamera::GetCameraManager()
-{
-    return mpCameraManager;
-}
-#endif
-
-//100%
-INCLUDE_ASM("scripter/all_in_one_scripter", GetNumScriptEntities__16cScriptObjCamera);
-#ifdef SKIP_ASM
-/**
- * Reports that a script camera object owns no script entities.
- *
- * Slot 6 of cScriptObjCamera_vtbl (cScriptObject's GetNumScriptEntities). Same code as
- * cScriptObjTransition::GetNumScriptEntities.
- *
- * @return 0
- */
-int cScriptObjCamera::GetNumScriptEntities()
-{
-    return 0;
-}
-#endif
-
-//100%
-INCLUDE_ASM("scripter/all_in_one_scripter", GetScriptEntity__16cScriptObjCamerai);
-#ifdef SKIP_ASM
-/**
- * Returns no script entity: a script camera object owns none.
- *
- * Slot 7 of cScriptObjCamera_vtbl (cScriptObject's GetScriptEntity(index)). Same code as
- * cScriptObjTransition::GetScriptEntity.
- *
- * @param index  the entity index (unused)
- * @return 0 (no entity)
- */
-cScriptEntity* cScriptObjCamera::GetScriptEntity(int index)
-{
-    return 0;
-}
-#endif
-
-//100%
-INCLUDE_ASM("scripter/all_in_one_scripter", SetCameraAlgorithm__16cScriptObjCameraP16cScriptAlgorithm);
-#ifdef SKIP_ASM
-/**
- * Sets a script camera object's camera algorithm (+0x1C, On Tour's cScriptObjCamera::mpCameraAlgorithm).
- *
- * @param algorithm  the camera algorithm
- */
-void cScriptObjCamera::SetCameraAlgorithm(cScriptAlgorithm* algorithm)
-{
-    mpCameraAlgorithm = algorithm;
-}
-#endif
-
-//100%
-INCLUDE_ASM("scripter/all_in_one_scripter", GetCameraAlgorithm__16cScriptObjCamera);
-#ifdef SKIP_ASM
-/**
- * Returns a script camera object's camera algorithm (+0x1C, On Tour's cScriptObjCamera::mpCameraAlgorithm).
- *
- * @return its camera algorithm
- */
-cScriptAlgorithm* cScriptObjCamera::GetCameraAlgorithm()
-{
-    return mpCameraAlgorithm;
-}
-#endif
+HEADER_INCLUDE_ASM("scripter/all_in_one_scripter", GetCameraEntity__16cScriptObjCamera);
+HEADER_INCLUDE_ASM("scripter/all_in_one_scripter", GetCameraWeight__16cScriptObjCamera);
+HEADER_INCLUDE_ASM("scripter/all_in_one_scripter", GetBaseTransform__16cScriptObjCamera);
+HEADER_INCLUDE_ASM("scripter/all_in_one_scripter", GetBaseRotX__16cScriptObjCamera);
+HEADER_INCLUDE_ASM("scripter/all_in_one_scripter", GetBaseRotY__16cScriptObjCamera);
+HEADER_INCLUDE_ASM("scripter/all_in_one_scripter", GetBaseRotZ__16cScriptObjCamera);
+HEADER_INCLUDE_ASM("scripter/all_in_one_scripter", GetViewIndex__16cScriptObjCamera);
+HEADER_INCLUDE_ASM("scripter/all_in_one_scripter", GetCameraManager__16cScriptObjCamera);
+HEADER_INCLUDE_ASM("scripter/all_in_one_scripter", GetNumScriptEntities__16cScriptObjCamera);
+HEADER_INCLUDE_ASM("scripter/all_in_one_scripter", GetScriptEntity__16cScriptObjCamerai);
+HEADER_INCLUDE_ASM("scripter/all_in_one_scripter", SetCameraAlgorithm__16cScriptObjCameraP16cScriptAlgorithm);
+HEADER_INCLUDE_ASM("scripter/all_in_one_scripter", GetCameraAlgorithm__16cScriptObjCamera);
 
 //100%
 INCLUDE_ASM("scripter/all_in_one_scripter", cScriptObjTransition__cScriptObjTransition);

@@ -1,41 +1,46 @@
 #ifndef SCRIPTER_CIRCULARBUFFER_H
 #define SCRIPTER_CIRCULARBUFFER_H
 
-// cCircularBuffer: the NIS list's ring of five entries (scripter/circularbuffer): head and tail indexes and a full
-// flag.
-// Methods: AddToTail, RemoveFromHead, operator[], IsEmpty / IsFull, GetNumEntries, Reset.
-//
-// Size 0x98 (On Tour's; retail's methods reach 0x94, the last member). A FLAT layout, like main/game.h: member names,
-// order and offsets are EA's, from SSX On Tour's PSP DWARF ([O]), and every retail access through `this` in the methods
-// falls on a member start (tools/gen/self_offsets.py). Enums and bools are words; members of class type are byte arrays
-// (type in the comment).
-
 #include "layout.h"
 
+// One script or video of a tNISList.
+struct tNISListEntry {
+    int category;                   // 0x00 eSSXScriptCategory, or eNISVideoCategory (29 and up)
+    int scriptIndex;                // 0x04 in the master table, or -1 to choose one of the category when it is due
+    int controlBits;                // 0x08 eNISControlBits
+    int scriptHandle;               // 0x0C the script's request, or 0 for a video that is loaded; -1 before that
+    int aiCharIndexMain;            // 0x10 the riders in it (indexes into cAI::Riders, -1 none)
+    int aiCharIndexSupport0;        // 0x14
+    int aiCharIndexSupport1;        // 0x18
+};
 
-struct tNISListEntry;
+CHECK_OFFSET(tNISListEntry, category, 0x00);
+CHECK_OFFSET(tNISListEntry, scriptIndex, 0x04);
+CHECK_OFFSET(tNISListEntry, controlBits, 0x08);
+CHECK_OFFSET(tNISListEntry, scriptHandle, 0x0C);
+CHECK_OFFSET(tNISListEntry, aiCharIndexMain, 0x10);
+CHECK_OFFSET(tNISListEntry, aiCharIndexSupport0, 0x14);
+CHECK_OFFSET(tNISListEntry, aiCharIndexSupport1, 0x18);
+CHECK_SIZE(tNISListEntry, 0x1C);
 
+// A queue of up to five entries in a ring (EA's is a template, cCircularBuffer<5, tNISListEntry>).
 struct cCircularBuffer {
-    // The ring's size (name ours): [O] cCircularBuffer<5, tNISListEntry>; [U] IncBufferIndex wraps after
-    // kNumEntries - 1, GetNumEntries counts modulo kNumEntries.
     enum { kNumEntries = 5 };
 
-    char mBuffer[0x8C];             // 0x000 [O] tNISListEntry[kNumEntries]
-    int mHeadIndex;                 // 0x08C [O]
-    int mTailIndex;                 // 0x090 [O]
-    int mIsFull;                    // 0x094 [O] bool
+    tNISListEntry mBuffer[kNumEntries]; // 0x000
+    int mHeadIndex;                     // 0x08C
+    int mTailIndex;                     // 0x090 where the next one goes
+    bool32 mIsFull;                     // 0x094 head and tail are equal in a full buffer too
 
-    void Reset();
-    int IsFull();
-    int IncBufferIndex(int index);
-    bool AddToTail(tNISListEntry* cmd);
-    bool RemoveFromHead(tNISListEntry* pData);
-    int GetNumEntries();
-    void* operatorIndex(int index);
-    int IsEmpty();
-
-    // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     cCircularBuffer();
+    void Reset();
+    bool IsFull();
+    bool IsEmpty();
+    bool AddToTail(tNISListEntry& data);
+    bool RemoveFromHead(tNISListEntry* pData);          // pData may be 0
+    int GetNumEntries();
+    tNISListEntry& operator[](int index);               // counted from the head
+    int IncBufferIndex(int index);
 };
 
 CHECK_OFFSET(cCircularBuffer, mBuffer, 0x000);

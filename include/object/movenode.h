@@ -155,7 +155,7 @@ struct cMoveNode : public cInstanceNode {
     void addBoost(tAddBoostData* desc) __asm__("cMoveNode_addBoost");
     void addParticle(tParticleData* desc) __asm__("cMoveNode_addParticle");
     void addDynamicParticle(void* desc, int index, t4Vector* offset);
-    void addRoller(void* rdata, void* ii, void* ci) __asm__("cMoveNode_addRoller");
+    void addRoller(void* rdata, const void* ii, const void* ci) __asm__("cMoveNode_addRoller");
     void addRail(tAddRailData* desc) __asm__("cMoveNode_addRail");
     void addHalo(const tAddHaloData& desc);
     void transferFromOld(cInstanceNode* srcv);

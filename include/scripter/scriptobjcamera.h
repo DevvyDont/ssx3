@@ -2,16 +2,11 @@
 #define SCRIPTER_SCRIPTOBJCAMERA_H
 #pragma interface
 
-// cScriptObjCamera: a script-driven camera object: a camera entity (mpCameraEntity), its weight in the camera
-// manager's blend (mWeight), the algorithm that moves it (mpCameraAlgorithm), the player it serves and its base
-// transform / rotation. The camera manager points at two (On Tour cScriptObjCameraManager::mpCameraObjects[2]).
-// Methods in scripter/ssxscriptengine and scripter/all_in_one_scripter.
+// cScriptObjCamera: one camera of a script. While a script uses it (OnStartObjectUse), it is with the view's
+// cScriptCameraController, which moves the view by the camera's algorithm; two at a time are blended by their weights
+// (cScriptObjCameraManager).
 //
-// Size 0x80 (On Tour's; retail's methods reach mViewIndex at size - 4). Base cScriptObject (scripter/scriptobj.h,
-// 0x10; the ctor gets 1, keScriptObjectType_Camera) with its vptr at 0xC: cScriptObjCamera_vtbl (7 slots: 1 the
-// implicit destructor, out of line as cScriptObjCamera__cScriptObjCamera; 2-7 this class's overrides). Member names,
-// order and offsets are EA's, from SSX On Tour's PSP DWARF ([O]), and every retail access in the methods falls on a
-// member start. Enums and bools are words.
+// The names are EA's, from SSX On Tour's debug data. Where the layout comes from: docs/classes/ssxscriptengine.md.
 
 #include "layout.h"
 #include "vtable.h"
@@ -23,42 +18,40 @@ struct cScriptEntityCamera;
 struct cScriptObjCameraManager;
 
 struct cScriptObjCamera : public cScriptObject {
-    // cScriptObject: [R] the ctor's base gets type 1 (camera); [U] cScriptObjCameraManager::RemoveCameraObject matches
-    //   cameras by mObjID; the vptr 0xC [R] cScriptObjCamera_vtbl (ctor); [U] SetCameraEntity's virtual calls
-    cScriptObjCameraManager* mpCameraManager; // 0x010 [O]
-    cScriptEntityCamera* mpCameraEntity;      // 0x014 [O]
-    float mWeight;                            // 0x018 [O]
-    cScriptAlgorithm* mpCameraAlgorithm;      // 0x01C [O]
-    int mPlayerID;                            // 0x020 [O]
-    char unk_024[0xC];                        // 0x024 padding
-    t4Matrix mBaseTransform;                  // 0x030 [O]
-    float mBaseRotX;                          // 0x070 [O]
-    float mBaseRotY;                          // 0x074 [O]
-    float mBaseRotZ;                          // 0x078 [O]
-    int mViewIndex;                           // 0x07C [O]
+    cScriptObjCameraManager* mpCameraManager;   // 0x010
+    cScriptEntityCamera* mpCameraEntity;        // 0x014 the entity it plays, 0 when it is not in use
+    float mWeight;                              // 0x018 0 to 1
+    cScriptAlgorithm* mpCameraAlgorithm;        // 0x01C
+    int mPlayerID;                              // 0x020 the script player's (cScriptPlayerMain::mID), or -1
+    char unk_024[0xC];
+    t4Matrix mBaseTransform;                    // 0x030 where the script's own positions start from
+    float mBaseRotX;                            // 0x070 and its angles, radians
+    float mBaseRotY;                            // 0x074
+    float mBaseRotZ;                            // 0x078
+    int mViewIndex;                             // 0x07C
 
-    // Methods bound to their retail symbols by asm labels; the virtuals in cScriptObjCamera_vtbl's slot order.
     cScriptObjCamera(int viewIndex);
-    virtual void PauseObjScript();                       // 2
-    virtual void ResumeObjScript();                     // 3
-    virtual void OnStartObjectUse(int playerID);       // 4
-    virtual void OnEndObjectUse(int playerID);           // 5
-    virtual int GetNumScriptEntities();            // 6
-    virtual cScriptEntity* GetScriptEntity(int index);  // 7
-    void SetCameraManager(cScriptObjCameraManager* val);
-    void SetCameraEntity(cScriptEntityCamera* anim);
-    void SetCameraWeight(float val);
-    bool IsInUseByPlayer(int val);
-    cScriptEntityCamera* GetCameraEntity();
-    t4Matrix* GetBaseTransform();
-    float GetCameraWeight();
-    float GetBaseRotX();
-    float GetBaseRotY();
-    float GetBaseRotZ();
-    int GetViewIndex();
-    cScriptObjCameraManager* GetCameraManager();
-    void SetCameraAlgorithm(cScriptAlgorithm* algorithm);
-    cScriptAlgorithm* GetCameraAlgorithm();
+    virtual void PauseObjScript();
+    virtual void ResumeObjScript();
+    virtual void OnStartObjectUse(int playerID);
+    virtual void OnEndObjectUse(int playerID);
+    virtual int GetNumScriptEntities() { return 0; }
+    virtual cScriptEntity* GetScriptEntity(int index) { return 0; }
+    void SetCameraManager(cScriptObjCameraManager* pManager);
+    void SetCameraEntity(cScriptEntityCamera* pCameraEntity);
+    void SetCameraWeight(float weight);
+    bool IsInUseByPlayer(int playerID);
+    void CalculateBaseTransform(cScriptEntityCamera* pCameraEntity);
+    cScriptEntityCamera* GetCameraEntity() { return mpCameraEntity; }
+    t4Matrix* GetBaseTransform() { return &mBaseTransform; }
+    float GetCameraWeight() { return mWeight; }
+    float GetBaseRotX() { return mBaseRotX; }
+    float GetBaseRotY() { return mBaseRotY; }
+    float GetBaseRotZ() { return mBaseRotZ; }
+    int GetViewIndex() { return mViewIndex; }
+    cScriptObjCameraManager* GetCameraManager() { return mpCameraManager; }
+    void SetCameraAlgorithm(cScriptAlgorithm* algorithm) { mpCameraAlgorithm = algorithm; }
+    cScriptAlgorithm* GetCameraAlgorithm() { return mpCameraAlgorithm; }
 };
 
 CHECK_OFFSET(cScriptObjCamera, mpCameraManager, 0x010);

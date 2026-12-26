@@ -209,7 +209,7 @@ INCLUDE_ASM("intersect/riderspheretree", ApplyOffset__16cRiderSphereTreeRC8t4Vec
 /**
  * Moves a rider sphere tree by an offset: its bounding centre and every sphere centre.
  *
- * Called by cRider_reactToCollision and cWipeoutMotion::resolveThrownBoard.
+ * Called by cRider::reactToCollision and cWipeoutMotion::resolveThrownBoard.
  *
  * @param node  the rider sphere tree (this)
  * @param offset  the offset to add (On Tour offset)

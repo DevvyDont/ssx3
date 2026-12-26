@@ -10,6 +10,7 @@
 #include "bx/math3d.h"
 #include "ui/uiengine.h"
 #include "scripter/scriptobjrider.h"
+#include "scripter/scriptobjcammgr.h"
 #include "ai/player.h"
 #include "inseq/scriptplayerentity.h"
 #include "inseq/scriptplayermain.h"
@@ -33,11 +34,6 @@
 #include "bx/ps2main.h"
 #include "scripter/scriptdbobject.h"
 
-#ifdef SKIP_ASM
-tSSXScriptHeader* GetSSXScriptHeader(void* pPlayer) __asm__("GetSSXScriptHeader__FPv");
-tSSXHeaderActor* GetSSXActorHeader(void* pPlayer);
-#endif
-
 //100%
 INCLUDE_ASM("scripter/scriptobjrider", __15cScriptObjRider);
 #ifdef SKIP_ASM
@@ -52,7 +48,7 @@ cScriptObjRider::cScriptObjRider() : cScriptObject(keScriptObjectType_Rider)
 {
     mpAnimBankInfo = 0;
     mpSoundBankInfo = 0;
-    Mat4CopySetReorderVolatile(&mBaseTransform, &t4mat_Identity);
+    mBaseTransform.setIdentity();
     mBaseRotX = 0.0f;
     mBaseRotY = 0.0f;
     mBaseRotZ = 0.0f;
@@ -62,141 +58,44 @@ cScriptObjRider::cScriptObjRider() : cScriptObject(keScriptObjectType_Rider)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("scripter/scriptobjrider", OnStartObjectUse__15cScriptObjRideri);
 #ifdef SKIP_ASM
-// PORT: the real functions take (engine, id); the unit declares them with one parameter.
-extern "C" void cSSXScriptEngine_GetAnchorOrientation(void* engine, int id, void* obj, void* pos, float* a, float* b, float* c);
-extern float t4vect_XAxis_view[4] __asm__("t4vect_XAxis");
-extern float t4vect_YAxis_view[4] __asm__("t4vect_YAxis");
-extern float t4vect_ZAxis_view[4] __asm__("t4vect_ZAxis");
-
-struct sMat_F9F8 {
-    float m[4][4];
-} __attribute__((aligned(16)));
-
-// PORT: PS2-only VU0 inline asm (lqc2/sqc2 matrix copy of t4mat_Identity, the identity).
-static inline void LoadIdentity_F9F8(void* dst)
-{
-#if EE_INLINE_ASM
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(dst), "r"(&t4mat_Identity)
-        : "memory");
-#else
-    *(t4Matrix*)dst = t4mat_Identity;
-#endif /* EE_INLINE_ASM */
-}
-
-// Fill r with the rotation about the unit vector `axis` whose sine and cosine are s and c.
-static inline void MakeRot_F9F8(sMat_F9F8* r, float* axis, float s, float c)
-{
-    float t = 1.0f - c;
-    float x = axis[0];
-    float y = axis[1];
-    float z = axis[2];
-    float tx = t * x;
-    float ty = t * y;
-    float tz = t * z;
-    float sx = s * x;
-    float sy = s * y;
-    float sz = s * z;
-    r->m[3][0] = 0.0f;
-    r->m[3][1] = 0.0f;
-    r->m[3][2] = 0.0f;
-    r->m[0][3] = 0.0f;
-    r->m[1][3] = 0.0f;
-    r->m[2][3] = 0.0f;
-    r->m[0][0] = tx * x + c;
-    r->m[1][0] = tx * y + sz;
-    r->m[2][0] = tx * z - sy;
-    r->m[0][1] = ty * x - sz;
-    r->m[1][1] = ty * y + c;
-    r->m[2][1] = ty * z + sx;
-    r->m[0][2] = tz * x + sy;
-    r->m[1][2] = tz * y - sx;
-    r->m[2][2] = tz * z + c;
-}
-
-#define ROTATE2_F9F8(mat, axis, angle) \
-    { \
-        float sinA; \
-        float cosA; \
-        fSinCos(angle, sinA, cosA); \
-        sMat_F9F8 rot; \
-        MakeRot_F9F8(&rot, axis, sinA, cosA); \
-        rot.m[3][3] = 1.0f; \
-        *(t4Matrix*)mat *= *(t4Matrix*)&rot; \
-    }
-
-// Each rotation matrix is a block-scoped temporary of the caller.
-#define ROTATE_F9F8(mat, axis, angle) \
-    { \
-        float sinA; \
-        float cosA; \
-        fSinCos(angle, sinA, cosA); \
-        sMat_F9F8 rot; \
-        MakeRot_F9F8(&rot, axis, sinA, cosA); \
-        rot.m[3][3] = 1.0f; \
-        Mat4MulSetReorderVolatile(mat, mat, &rot); \
-    }
-
-/**
- * Takes the rider's script object into use: builds its base transform from the actor header and the script's anchor and
- * binds the script's animation and sound banks.
- *
- * Runs the base cScriptObject::OnStartObjectUse (one more use). The actor header (GetSSXActorHeader of
- * the bound player entity, mpEntity) gives the base rotations in degrees (baseRotX/Y/Z, stored as radians in
- * mBaseRotX/Y/Z) and an offset (basePosX..Z) that form a local matrix (translate, then Rz(-z), Ry, Rx).
- * cSSXScriptEngine_GetAnchorOrientation (On Tour cSSXScriptEngine::GetAnchorOrientation) gives the anchor position and
- * angles for the header's anchor type (anchorPos); the base transform (mBaseTransform) becomes the anchor's translate
- * and rotations times the local matrix, and the anchor angles are added to the base rotations. Finally it binds
- * mpAnimBankInfo and mpSoundBankInfo to the script's bank (+0x1C of the GetSSXScriptHeader header) with
- * cSSXScriptEngine::GetAnimationBankInfo and cSSXScriptEngine::GetSoundBankInfo.
- *
- * @param playerID  the player that takes the object
- */
+// The entity's own offset and angles, then its anchor's (as cScriptObjCamera::CalculateBaseTransform), and the banks
+// its animations and sounds are in.
 void cScriptObjRider::OnStartObjectUse(int playerID)
 {
     cScriptObject::OnStartObjectUse(playerID);
-    cScriptPlayerEntity* obj = mpEntity;
-    t4Matrix* mat = &mBaseTransform;
-    LoadIdentity_F9F8(mat);
+    cScriptPlayerEntity* player = mpEntity;
+    mBaseTransform.setIdentity();
     mBaseRotX = 0.0f;
     mBaseRotY = 0.0f;
     mBaseRotZ = 0.0f;
-    tSSXHeaderActor* info = (tSSXHeaderActor*)GetSSXActorHeader(obj);
-    mBaseRotX = deg2rad(info->baseRotX);
-    mBaseRotY = deg2rad(info->baseRotY);
-    mBaseRotZ = deg2rad(info->baseRotZ);
-    t4Vector baseOffset(info->basePosX, info->basePosY, info->basePosZ, 1.0f);
-    sMat_F9F8 localBaseTransform;
-    LoadIdentity_F9F8(&localBaseTransform);
-    ((t4Matrix*)&localBaseTransform)->translate(baseOffset);
-    ROTATE_F9F8(&localBaseTransform, t4vect_ZAxis_view, -mBaseRotZ);
-    ROTATE_F9F8(&localBaseTransform, t4vect_YAxis_view, mBaseRotY);
-    ROTATE_F9F8(&localBaseTransform, t4vect_XAxis_view, mBaseRotX);
-    t4Vector pos;
-    float rx, ry, rz;
-    cSSXScriptEngine_GetAnchorOrientation(ScriptEngine, info->anchorPos, obj->mpOwner, &pos, &rx, &ry, &rz);
-    ((t4Matrix*)mat)->translate(pos);
-    ROTATE2_F9F8(mat, t4vect_ZAxis_view, -rz);
-    ROTATE2_F9F8(mat, t4vect_YAxis_view, ry);
-    ROTATE2_F9F8(mat, t4vect_XAxis_view, rx);
-    Mat4MulSetReorderVolatile(mat, mat, &localBaseTransform);
-    mBaseRotX += rx;
-    mBaseRotY += ry;
-    mBaseRotZ += rz;
-    tSSXScriptHeader* info2 = (tSSXScriptHeader*)GetSSXScriptHeader(obj->mpOwner);
-    mpAnimBankInfo = (tScriptAnimBankInfo*)ScriptEngine->GetAnimationBankInfo(info2->bankNum);
-    mpSoundBankInfo = (tScriptSoundBankInfo*)ScriptEngine->GetSoundBankInfo(info2->bankNum);
+    tSSXHeaderActor* header = GetSSXActorHeader(player);
+    mBaseRotX = deg2rad(header->baseRotX);
+    mBaseRotY = deg2rad(header->baseRotY);
+    mBaseRotZ = deg2rad(header->baseRotZ);
+    t4Vector baseTranslation(header->basePosX, header->basePosY, header->basePosZ, 1.0f);
+    t4Matrix localBaseTransform;
+    localBaseTransform.setIdentity();
+    localBaseTransform.translate(baseTranslation);
+    localBaseTransform.rotate(t4vect_ZAxis, -mBaseRotZ);
+    localBaseTransform.rotate(t4vect_YAxis, mBaseRotY);
+    localBaseTransform.rotate(t4vect_XAxis, mBaseRotX);
+    t4Vector anchorTranslation;
+    float anchorRotX;
+    float anchorRotY;
+    float anchorRotZ;
+    ScriptEngine->GetAnchorOrientation(header->anchorPos, player->mpOwner, anchorTranslation, anchorRotX, anchorRotY,
+                                       anchorRotZ);
+    mBaseTransform.translate(anchorTranslation);
+    mBaseTransform.rotate(t4vect_ZAxis, -anchorRotZ);
+    mBaseTransform.rotate(t4vect_YAxis, anchorRotY);
+    mBaseTransform.rotate(t4vect_XAxis, anchorRotX);
+    mBaseTransform *= localBaseTransform;
+    mBaseRotX += anchorRotX;
+    mBaseRotY += anchorRotY;
+    mBaseRotZ += anchorRotZ;
+    tSSXScriptHeader* scriptHeader = GetSSXScriptHeader(player->mpOwner);
+    mpAnimBankInfo = (tScriptAnimBankInfo*)ScriptEngine->GetAnimationBankInfo(scriptHeader->bankNum);
+    mpSoundBankInfo = (tScriptSoundBankInfo*)ScriptEngine->GetSoundBankInfo(scriptHeader->bankNum);
 }
 #endif
 
@@ -214,7 +113,7 @@ INCLUDE_ASM("scripter/scriptobjrider", OnEndObjectUse__15cScriptObjRideri);
 void cScriptObjRider::OnEndObjectUse(int playerID)
 {
     cScriptObject::OnEndObjectUse(playerID);
-    Mat4CopySetReorderVolatile(&mBaseTransform, &t4mat_Identity);
+    mBaseTransform.setIdentity();
     mBaseRotX = 0.0f;
     mBaseRotY = 0.0f;
     mBaseRotZ = 0.0f;
@@ -248,7 +147,7 @@ bool cScriptObjRider::IsMatchingEntity(cScriptPlayerEntity* pEntity, int type)
     if (rider->isLoaded() == 0) return false;
     int team = rider->getIdentity();
     int mask = kCharacterMappingTable[team];
-    tSSXHeaderActor* info = (tSSXHeaderActor*)GetSSXActorHeader(pEntity);
+    tSSXHeaderActor* info = GetSSXActorHeader(pEntity);
     short charMask = info->character;
     if (charMask == 0 || (charMask & mask) != 0) {
         return IsSuitableRole(rider, info->role, pEntity->mpOwner);

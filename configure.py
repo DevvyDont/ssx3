@@ -93,6 +93,9 @@ UNIT_CFLAGS = {
     # (tools/cc/README.md, "The virtual calls"). -fno-rtti: retail's vtables have no type.
     "sound/": "-fforce-addr -fno-rtti",
     "scripter/scriptobjevent": "-fforce-addr",  # the inlined SFX_Begin, as above
+    # cSSXScriptEngine::Load keeps the address of a member across its array news: it is plain C++ only with the flag; none
+    # of the unit's 97 other functions changes (2026-12-26).
+    "scripter/ssxscriptengine": "-fforce-addr",
     # cOVStateHUD1P's default constructor, with cTextureElement's inlined into it, is plain C++ only with the flag; none of
     # the unit's 150 other functions changes (2026-12-25).
     "fe/all_in_one_fe": "-fforce-addr",
@@ -121,6 +124,9 @@ UNIT_CFLAGS = {
     # has no virtual functions of its own and retail gives it its base's vtable; get_camspline is plain C++ only with the
     # flag, the 24 others are the same (2026-12-26).
     "camera/trigger/cameratriggervolumes": "-fforce-addr -fno-rtti",
+    # The rails' array news, their replay constructors, updateSpaceHash, render and cSpringRailNode::applyForce are plain C++
+    # only with the flag; none of the unit's other functions needs it off (2026-12-26).
+    "object/flexrailnode": "-fforce-addr",
     # cRollerModifier::update, Collision and the constructors are plain C++ only with the flag (2026-12-24).
     "object/rollermodifier": "-fforce-addr",
     # drawRect is SSX On Tour's code line for line only with the flag; the unit's other functions stay

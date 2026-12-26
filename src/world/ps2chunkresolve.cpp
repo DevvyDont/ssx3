@@ -194,7 +194,7 @@ void* cPS2ChunkResolve::resolve(int msg, unsigned int RID, char* obj)
         }
         break;
     case kBxStreamData_NISTable:
-        ScriptEngine->AttachAnchorDataTable(RID & 0xFF, (unsigned int*)obj);
+        ScriptEngine->AttachAnchorDataTable(RID & 0xFF, (const char*)obj);
         break;
     case kBxStreamData_AudioBank:
         cSSXAudio_AttachAudioBank(cAudioInterface::bxAudio(), RID, obj);

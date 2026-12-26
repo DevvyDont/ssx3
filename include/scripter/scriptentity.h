@@ -46,15 +46,15 @@ struct cScriptEntity : public cInSeqCommEntity {
     virtual void OnInSeqKeyEvent(cScriptPlayerEntity* pEntity, int type, float currFrame, int eventBits);  // 3
     virtual void OnInSeqUpdate(cScriptPlayerEntity* pEntity, int type, float currFrame, float frameDelta,
                                int eventBits);                            // 4
-    virtual bool IsMatchingEntity(cScriptPlayerEntity* pEntity, int type);  // 5
+    virtual bool IsMatchingEntity(cScriptPlayerEntity* pEntity, int type) { return true; }
     bool IsPlaying();
     void DetachEntity();
     void PauseEntityScript();
     void ResumeEntityScript();
-    cScriptPlayerEntity* GetPlayer();
-    int GetDatabaseID();
-    void SetDatabaseID(int databaseId);
-    void ClearDatabaseID();
+    cScriptPlayerEntity* GetPlayer() { return mpEntity; }
+    int GetDatabaseID() { return mDBID; }
+    void SetDatabaseID(int databaseId) { mDBID = databaseId; }
+    void ClearDatabaseID() { mDBID = -1; }
 };
 
 CHECK_OFFSET(cScriptEntity, mDBID, 0x4);

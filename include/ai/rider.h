@@ -413,7 +413,11 @@ struct cRiderState {
     t4Vector getSide() const { return mMatrix.row[0]; }
     t4Vector getFront() const { return mMatrix.row[1]; }
     t4Vector getUp() const { return mMatrix.row[2]; }
-    t4Vector getPosedUp() const { return RiderRoot.row[2]; }    // the pose's, not the ride's
+    // The pose's, not the ride's.
+    t4Vector getPosedSide() const { return RiderRoot.row[0]; }
+    t4Vector getPosedFront() const { return RiderRoot.row[1]; }
+    t4Vector getPosedUp() const { return RiderRoot.row[2]; }
+    t4Vector getPosedPosition() const { return RiderRoot.row[3]; }
     tBoundBox& getBoundBox() { return *(tBoundBox*)&mBoundsMin; }
 
     // Every slider at rest: the landing tolerance's scale at 1, the others at 0.
@@ -735,23 +739,22 @@ struct cRider : public cRiderState, public cBeing, public cScriptObjRider {
     bool checkForPunch(bool isLeft, bool isRight);
 
     // Running into things.
-    float objectIntersect(cWorldIntersectType& sc, tIntersectInfo& out);
+    float objectIntersect(cWorldIntersectType& w, tIntersectInfo& ti);
     virtual bool isIntersecting(tInstanceRecord* instance) const;
-    void checkObjectCollisions(const t4Vector* grndNorm) __asm__("cRider_checkObjectCollisions");
-    void doObjectCollision(tInstanceRecord* obj, tCollideInfo* info, tIntersectInfo* hit, float depth)
-        __asm__("cRider_doObjectCollision");
+    void checkObjectCollisions(const t4Vector* grndNorm);
+    void doObjectCollision(tInstanceRecord* inst, const tCollideInfo& tc, const tIntersectInfo& ti, float param);
     void updateCollideInfo();
-    void reactToCollision(tCollideInfo* info, int id) __asm__("cRider_reactToCollision");
-    void turnFromCollision(const tIntersectInfo& hitInfo);
+    void reactToCollision(const tCollideInfo& tc, int surfaceType);
+    void turnFromCollision(const tIntersectInfo& ti);
     void moveFromCollision(const t4Vector& offset);
     bool checkRailBoardCollisions();
     bool checkRailBodyCollisions();
-    bool isRailBoardIntersect(const t4Vector& tgt, const t4Vector& dir);
-    int isRailLandSuccess(tIntersectInfo& hit);
+    bool isRailBoardIntersect(const t4Vector& railPos, const t4Vector& railDir);
+    bool isRailLandSuccess(tIntersectInfo& ti);
     bool checkHandplantCollisions(bool isTransThrough);
     void checkOpponentCollisions();
-    void doOpponentCollision(cRider* other, t4Vector* n, bool isPunch, float speed);
-    void doBump(tCollideInfo* info, int flag);
+    void doOpponentCollision(cRider* other, float delVel, t4Vector& norm, bool isPunch);
+    void doBump(const tCollideInfo& tc, bool isSpeak);
 
     // What has happened: the points, the boost, the sounds and the replay's chapters follow from it.
     void flagEventBoostPowerUp(int mask, float amt);
@@ -763,9 +766,9 @@ struct cRider : public cRiderState, public cBeing, public cScriptObjRider {
     void flagEventPunch(cRider* attacker);
     void flagEventPunchKnockdown(cRider* attacker);
     void flagEventAddPoints(int points);
-    void flagEventLand(bool isPipe, int rsm, int pressMode, tIntersectInfo* evt, float speed)
+    void flagEventLand(bool isPipe, int rsm, int pressMode, const tIntersectInfo* evt, float speed)
         __asm__("cRider_flagEventLand");
-    void flagEventWipeout(int anim, bool isPunch, int surf, tCollideInfo* evt) __asm__("cRider_flagEventWipeout");
+    void flagEventWipeout(int anim, bool isPunch, int surf, const tCollideInfo* evt) __asm__("cRider_flagEventWipeout");
     void flagEventWipeoutRecover(bool isUserRecover);
     void flagEventReaction(eReactionType mode, float forceDelaySec);
     void flagEventWorld(int kind, float amt);
@@ -1078,7 +1081,6 @@ extern void* cRider_cScriptObject_vtbl[];
 extern void* cRider_vtbl[];
 
 extern "C" bool isChangeFakieGround__6cRider(char* vrider);
-extern "C" void cRider_checkObjectCollisions(cRider* self, t4Vector* norm);
 extern "C" void InitTerminalVelocityTable();
 int riderLoaderCmp(const void* p0, const void* p1) __asm__("compareLoadListNames__FPv");
 

@@ -87,6 +87,8 @@ struct cInstanceNode : public cSortObjNode {
     void* runOnLoseFocusScript();
     void makeThisDead();
     tInstanceRecord* getInstance();
+    // Where a mesh of an instance's model is now (0: the whole model), in the world.
+    static void buildMeshMat(tInstanceRecord* inst, int mesh, t4Matrix* mat) __asm__("cInstanceNode_buildMeshMat");
     virtual void writeToReplayFrame(cBxReplayFrame* stream);
     void runCollideScript(int collideInfo, int intersectInfo, int pBeing)
         __asm__("cInstanceNode_runCollideScript__FPviii");

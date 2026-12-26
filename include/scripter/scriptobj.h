@@ -77,9 +77,9 @@ struct cScriptObject {
     virtual cScriptEntity* GetScriptEntity(int index) = 0;                      // 7
     void InitScriptObject();
     void DeInitScriptObject();
-    int GetObjectType();
-    int GetObjectID();
-    bool IsInUse();
+    int GetObjectType() { return mObjType; }
+    int GetObjectID() { return mObjID; }
+    bool IsInUse() { return mInUse > 0; }
 };
 
 CHECK_OFFSET(cScriptObject, mObjType, 0x0);

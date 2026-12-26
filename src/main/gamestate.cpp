@@ -227,7 +227,7 @@ INCLUDE_ASM("main/gamestate", gainFocus__18cGFFinishlineStatei);
  * delay.
  *
  * Calls cReplay::endReplay() on the game's Replay, cUIStateStack::purgeNormalStates() on the game UI's state stack and
- * cSSXScriptEngine_ResetNISList() for list 0, sets the sub-state (+0x10) to 0 and the delay (+0x14) to 180, shows load
+ * cSSXScriptEngine::ResetNISList() for list 0, sets the sub-state (+0x10) to 0 and the delay (+0x14) to 180, shows load
  * indicator bit 4 (cBXLoadIndicator::Show()) and, with a cGameComm_mGameComm, calls cGameComm::stopSyncInput() on it and sets its
  * mAtFinishLine to 1. gainFocus slot of vtable cGFFinishlineState_vtbl.
  */
@@ -236,7 +236,7 @@ void cGFFinishlineState::gainFocus(int)
     PC_HOOK(net_finish_unpause, cGameState::mpGame); // PC: online, a pause menu open at the end closed (pc/net)
     cGameState::mpGame->Replay->endReplay();
     cGameState::mpGame->UI->mStateStack.purgeNormalStates();
-    ScriptEngine->ResetNISList(0);
+    ScriptEngine->ResetNISList(keNISList_Main);
     mSubState = 0;
     mShowEventResultsDelay = 180;
     SSXApp->Game->LoadIndicator->Show(4);
@@ -328,7 +328,7 @@ void cGFFinishlineState::update()
         if (skip) {
             return;
         }
-        ScriptEngine->ResetNISList(0);
+        ScriptEngine->ResetNISList(keNISList_Main);
         ScriptEngine->AppendEndEventSequence();
         ScriptEngine->ReadyNISList(keNISList_Main);
         if (ScriptEngine->GetNISListLength(keNISList_Main) > 0) {
@@ -495,14 +495,14 @@ void cGFEventStartState::gainFocus(int mode)
     case 0:
         break;
     case 2:
-        ScriptEngine->ResetNISList(0);
-        ScriptEngine->AppendStartSequence(1);
+        ScriptEngine->ResetNISList(keNISList_Main);
+        ScriptEngine->AppendStartSequence(keNISStartSituation_RestartEvent);
         ScriptEngine->ReadyNISList(keNISList_Main);
         break;
     case 1:
         if (!isMode4_2341D0()) {
-            ScriptEngine->ResetNISList(0);
-            ScriptEngine->AppendStartSequence(0);
+            ScriptEngine->ResetNISList(keNISList_Main);
+            ScriptEngine->AppendStartSequence(keNISStartSituation_InitEvent);
             ScriptEngine->ReadyNISList(keNISList_Main);
         }
         break;
@@ -653,7 +653,7 @@ static inline int otherSide_234750(char* p)
  */
 void cGFEventStartState::loseFocus()
 {
-    ScriptEngine->ResetNISList(1);
+    ScriptEngine->ResetNISList(keNISList_AuxTransition);
     cBE::getBE()->getInterface(0);
     cBERaceDB* beRaceDB = &cBENewRaceInterface_newRace;
     int mode = beRaceDB->cGameMode;
@@ -994,7 +994,7 @@ void cGFTrackStartState::preloadInit()
 {
     mPreLoadTicks = 0;
     cGameState_mpGame->Replay->reset();
-    ScriptEngine->ResetNISList(0);
+    ScriptEngine->ResetNISList(keNISList_Main);
     ScriptEngine->PurgeTrack();
     ScriptEngine->AsyncLoadTrack();
     cBE::getBE()->getInterface(0);
@@ -1016,7 +1016,7 @@ void cGFTrackStartState::preloadInit()
             }
         }
     } else {
-        ScriptEngine->AppendStartSequence(0);
+        ScriptEngine->AppendStartSequence(keNISStartSituation_InitEvent);
     }
     PC_HOOK(track_intro, &mPlayFirstTimeBCVideo); // PC: online, the backcountry's helicopter opening (pc/net/intro.cpp)
     mPreLoadState = 0;
@@ -1133,10 +1133,7 @@ extern "C" int GetNISListState__16cSSXScriptEngine8eNISList(void* p, int a);
 
 extern "C" void initGameMode__12cGameModeMani(void* gm, int mode);
 
-extern "C" void cSSXScriptEngine_AddToNISListByScriptCategory(void* self, int i, int a, int b, int c, int d, int f, int g);
-
 extern "C" int IsLoadTrackComplete__16cSSXScriptEngine(void* self);
-extern "C" void AddToNISListByVideoCategory__16cSSXScriptEngineiii(void* self, int i, int a, int b);
 extern "C" void PlayPkTransSong__9cSSXAudio(void* self);
 extern "C" void PauseSong__9cMusicSys(void* self);
 extern "C" int isReadyToPurgeComputerActors__3cAI(void* p);
@@ -1176,21 +1173,28 @@ extern "C" void cGFTrackStartState_preloadUpdate(cGFTrackStartState* self)
         if (self->mPlayFirstTimeBCVideo != 0) {
             if (locationId == 14) {
                 if (!PC_HOOK_HANDLED(story_movie, locationId)) // PC: no story movie online (pc/net/viewer.cpp)
-                    AddToNISListByVideoCategory__16cSSXScriptEngineiii(ScriptEngine, 1, 29, 3);
+                    ScriptEngine->AddToNISListByVideoCategory(keNISList_AuxTransition, keNISVideoCategory_WCStart, 3);
                 PlayPkTransSong__9cSSXAudio(cAudioInterface::bxAudio());
                 cAudioInterface::bxAudio()->PauseSong();
-                cSSXScriptEngine_AddToNISListByScriptCategory(ScriptEngine, 1, 0, 3, 0, -1, -1, -1);
-                cSSXScriptEngine_AddToNISListByScriptCategory(ScriptEngine, 1, 1, 3, 0, -1, -1, -1);
+                ScriptEngine->AddToNISListByScriptCategory(keNISList_AuxTransition,
+                    keSSXScriptCategory_wcentryfirsttimearrive, 3, false, -1, -1, -1);
+                ScriptEngine->AddToNISListByScriptCategory(keNISList_AuxTransition,
+                    keSSXScriptCategory_wcentryfirsttimeunload, 3, false, -1, -1, -1);
             } else {
                 if (!PC_HOOK_HANDLED(story_movie, locationId)) // PC: no story movie online (pc/net/viewer.cpp)
-                    AddToNISListByVideoCategory__16cSSXScriptEngineiii(ScriptEngine, 1, locationId == 15 ? 0x1E : 0x1F, 3);
-                cSSXScriptEngine_AddToNISListByScriptCategory(ScriptEngine, 1, 0x10, 3, 0, -1, -1, -1);
-                cSSXScriptEngine_AddToNISListByScriptCategory(ScriptEngine, 1, 17, 3, 0, -1, -1, -1);
+                    ScriptEngine->AddToNISListByVideoCategory(keNISList_AuxTransition,
+                        locationId == 15 ? keNISVideoCategory_FirstTimePeak2 : keNISVideoCategory_FirstTimePeak3, 3);
+                ScriptEngine->AddToNISListByScriptCategory(keNISList_AuxTransition,
+                    keSSXScriptCategory_wctransporthelibcarrive, 3, false, -1, -1, -1);
+                ScriptEngine->AddToNISListByScriptCategory(keNISList_AuxTransition,
+                    keSSXScriptCategory_wctransporthelibcunload, 3, false, -1, -1, -1);
             }
             ReadyNISList__16cSSXScriptEngine8eNISList(ScriptEngine, 1);
         } else if (sectionMan->mWaitTransport != 0 && range) {
-            cSSXScriptEngine_AddToNISListByScriptCategory(ScriptEngine, 1, 0x10, 3, 0, -1, -1, -1);
-            cSSXScriptEngine_AddToNISListByScriptCategory(ScriptEngine, 1, 17, 3, 0, -1, -1, -1);
+            ScriptEngine->AddToNISListByScriptCategory(keNISList_AuxTransition,
+                keSSXScriptCategory_wctransporthelibcarrive, 3, false, -1, -1, -1);
+            ScriptEngine->AddToNISListByScriptCategory(keNISList_AuxTransition,
+                keSSXScriptCategory_wctransporthelibcunload, 3, false, -1, -1, -1);
         }
         self->mPreLoadState = 1;
         break;
@@ -1289,13 +1293,13 @@ INCLUDE_ASM("main/gamestate", preloadCancel__18cGFTrackStartState);
 /**
  * Cancels the track-start preload: purges the script engine's track and marks the preload as finished.
  *
- * Calls cSSXScriptEngine::PurgeTrack() and cSSXScriptEngine_ResetNISList(ScriptEngine, 1), then sets the preload
+ * Calls cSSXScriptEngine::PurgeTrack() and cSSXScriptEngine::ResetNISList(ScriptEngine, 1), then sets the preload
  * state (+0x10, On Tour mPreLoadState) to 5, the value cGFTrackStartState::isPreloadComplete() tests.
  */
 void cGFTrackStartState::preloadCancel()
 {
     ScriptEngine->PurgeTrack();
-    ScriptEngine->ResetNISList(1);
+    ScriptEngine->ResetNISList(keNISList_AuxTransition);
     mPreLoadState = kPreLoad_Done;
 }
 #endif
@@ -1543,8 +1547,8 @@ void cGFNextHeatState::gainFocus(int)
         PlayTransport = 1;
         sc->PlayTransportSequence(true, false);
     }
-    ScriptEngine->ResetNISList(0);
-    ScriptEngine->AppendStartSequence(gm->bIsLastHeat ? 3 : 2);
+    ScriptEngine->ResetNISList(keNISList_Main);
+    ScriptEngine->AppendStartSequence(gm->bIsLastHeat ? keNISStartSituation_LastHeat : keNISStartSituation_NextHeat);
     ScriptEngine->ReadyNISList(keNISList_Main);
     SSXApp->Game->LoadIndicator->Show(3);
     WaitTicks = 0;
@@ -2280,13 +2284,13 @@ static inline int isMode4_236CD8()
 /**
  * Resets the race for the event: clears the NIS list, sets the AI back, and resets the audio.
  *
- * Calls cSSXScriptEngine_ResetNISList(ScriptEngine, 0); unless the race's game mode (newRace.cGameMode) is 4, calls
+ * Calls cSSXScriptEngine::ResetNISList(ScriptEngine, 0); unless the race's game mode (newRace.cGameMode) is 4, calls
  * the AI's virtual restart with the pre-race state and sets its ComputerRidersActive to 1; then
  * cSSXAudio::ResetAudioVariables on the audio (cAudioInterface::bxAudio).
  */
 void cGFPreEventState::ResetGameState()
 {
-    ScriptEngine->ResetNISList(0);
+    ScriptEngine->ResetNISList(keNISList_Main);
     cBE::getBE()->getInterface(0);
     if (!isMode4_236CD8()) {
         cGameState_mpGame->AI->restart(AIS_PreRace);
@@ -2334,7 +2338,7 @@ INCLUDE_ASM("main/gamestate", gainFocus__17cGFPostEventStatei);
  * 7.
  *
  * When the race's cGamePath is 0, calls cBENewPlayerInterface::setIsFirstTimeWC(player interface, i, 0) for each rider; then
- * cSSXScriptEngine_ResetNISList(ScriptEngine, 0), clears the overlay-done flag (+0x8) and calls
+ * cSSXScriptEngine::ResetNISList(ScriptEngine, 0), clears the overlay-done flag (+0x8) and calls
  * cOVStateManager_gotoOverlay(7). Slot +0x2C (gainFocus) of cGFPostEventState_vtbl.
  */
 void cGFPostEventState::gainFocus(int)
@@ -2347,7 +2351,7 @@ void cGFPostEventState::gainFocus(int)
             iface->setIsFirstTimeWC(i, 0);
         }
     }
-    ScriptEngine->ResetNISList(0);
+    ScriptEngine->ResetNISList(keNISList_Main);
     mOverlayDone = 0;
     cOVStateManager_gotoOverlay(7);
 }

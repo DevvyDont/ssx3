@@ -1135,7 +1135,7 @@ void StartGroup(cGame* game, unsigned int group, int t, int who, const cRider* r
         int id = (int)g.script;
         tCollideInfo contact;
         memset((void*)&contact, 0, sizeof(contact));
-        tCollideInfo* savedContact = sRaceWScriptMan->CollideInfo;
+        const tCollideInfo* savedContact = sRaceWScriptMan->CollideInfo;
         if (r) {
             const t4Vector& v = r->mVelocity;
             float sp = __builtin_sqrtf(v.x * v.x + v.y * v.y + v.z * v.z);
@@ -1152,7 +1152,7 @@ void StartGroup(cGame* game, unsigned int group, int t, int who, const cRider* r
         }
         tIntersectInfo hit;
         memset((void*)&hit, 0, sizeof(hit));
-        tIntersectInfo* savedHit = sRaceWScriptMan->IntersectInfo;
+        const tIntersectInfo* savedHit = sRaceWScriptMan->IntersectInfo;
         const tCollideRecord* cr = rec->m_pCollideRecord;
         tSphTreeList* trees = cr && cr->Method == CR_SphereTree && game->World ?
                               game->World->getSphereTreeInfo(rec) : 0;
@@ -1165,7 +1165,7 @@ void StartGroup(cGame* game, unsigned int group, int t, int who, const cRider* r
             hit.Inst = rec;
             sRaceWScriptMan->IntersectInfo = &hit;
         }
-        sRaceWScriptMan->runScript1(&id, rec);
+        sRaceWScriptMan->runScript(tResourceID(id), rec);
         sRaceWScriptMan->CollideInfo = savedContact;
         sRaceWScriptMan->IntersectInfo = savedHit;
         if (!PcRollbackResimulating())
@@ -1284,7 +1284,7 @@ void Countdown(cGame* game, cAI* ai)
     if (!rec)
         return;
     int id = (int)best->script;
-    sRaceWScriptMan->runScript1(&id, rec);
+    sRaceWScriptMan->runScript(tResourceID(id), rec);
     if (!PcRollbackResimulating() && (left == best->left || (left + 1 == best->left && left % 60 == 59) ||
                                       (left < 0 && -left - 1 == -best->left)))
         HostLog("tracks", "countdown %d: script %#x on instance %u/%u", best->left, best->script, best->handle >> 8,
@@ -2390,7 +2390,7 @@ extern "C" void PcTracksRaceScript(struct cGame* game, unsigned int script, unsi
     if (!rec || !sRaceWScriptMan)
         return;
     int id = (int)script;
-    sRaceWScriptMan->runScript1(&id, rec);
+    sRaceWScriptMan->runScript(tResourceID(id), rec);
     if (!PcRollbackResimulating())
         HostLog("tracks", "machines: script %#x on instance %u/%u", script, handle >> 8, handle & 0xFF);
 }
@@ -2606,7 +2606,7 @@ extern "C" void PcHook_track_powerup_speed(cRider* rider, int* boostRow)
 }
 
 /**
- * Hook track_rail_spheres (cRailslideMotion::resolve, the sphere mask just set to 22 for cRider_checkObjectCollisions,
+ * Hook track_rail_spheres (cRailslideMotion::resolve, the sphere mask just set to 22 for cRider::checkObjectCollisions,
  * outside an uber grind): Tricky's rail step (0x10b0d0, its tail 0x10c000) sets the rider's sphere mask to 3 for both
  * its object test (0x125088) and its terrain test (0x126250); SSX 3 tests objects with 22, the body spheres, and the
  * terrain with 3. A world whose rules word has kRuleRailBoardSpheres (Tricky) takes 3 for the object test too.
@@ -2647,7 +2647,7 @@ static bool Rolling(tInstanceRecord* inst)
 }
 
 /**
- * object_hit (cRider_checkObjectCollisions, once the contact is kept as the rider's collide info and before the
+ * object_hit (cRider::checkObjectCollisions, once the contact is kept as the rider's collide info and before the
  * response, cRider::doObjectCollision): SSX 2000's order and reaction, on a world whose rules word has
  * kRuleHitScriptFirst (response_before_hit_script false; OG.md 24.3), and SSX Tricky's, whose rider-object test
  * (0x125088) and soft branch (0x125b70) are the same (TRICKY.md 47). SSX 3's own worlds take SSX 3's path unchanged.

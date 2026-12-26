@@ -1937,7 +1937,7 @@ CHECK_SIZE(tNISData, 0xC);
  * Cmd kNISCmd_QueueScript adds the NIS whose script hash is ScriptId to list 0
  * (cSSXScriptEngine::AddToNISListByScriptHashID, mode 3) and readies the list (cSSXScriptEngine::ReadyNISList);
  * kNISCmd_QueueCategory adds the NIS of script category ScriptId instead
- * (cSSXScriptEngine_AddToNISListByScriptCategory) and readies it; kNISCmd_Play plays list 0
+ * (cSSXScriptEngine::AddToNISListByScriptCategory) and readies it; kNISCmd_Play plays list 0
  * (cSSXScriptEngine::PlayNISList). Other values do nothing.
  *
  * @param numArgs  the number of script arguments
@@ -1955,7 +1955,7 @@ extern "C" luno_cLunoVar NISFunc(int numArgs, luno_cLunoCArg* params) {
         ScriptEngine->ReadyNISList(keNISList_Main);
         break;
     case kNISCmd_QueueCategory:
-        ScriptEngine->AddToNISListByScriptCategory(keNISList_Main, id, 3, 0, -1, -1, -1);
+        ScriptEngine->AddToNISListByScriptCategory(keNISList_Main, (eSSXScriptCategory)id, 3, 0, -1, -1, -1);
         ScriptEngine->ReadyNISList(keNISList_Main);
         break;
     case kNISCmd_Play:
@@ -2049,9 +2049,9 @@ struct tCollectInstData {
 
 CHECK_SIZE(tCollectInstData, 0x58);
 /**
- * Script function (gLunoCFunctions[38]): registers up to 20 instances with a collection pool (cWScriptMan_collectInst).
+ * Script function (gLunoCFunctions[38]): registers up to 20 instances with a collection pool (cWScriptMan::collectInst).
  *
- * When PoolId is not -1, cWScriptMan_collectInst(cWScriptMan_TheWScriptMan, PoolId, &InstId1, 20) runs.
+ * When PoolId is not -1, cWScriptMan::collectInst(cWScriptMan_TheWScriptMan, PoolId, &InstId1, 20) runs.
  *
  * @param numArgs  the number of script arguments
  * @param params  the script arguments (each: field index, value, value type)
@@ -2068,7 +2068,7 @@ extern "C" luno_cLunoVar CollectInstFunc(int numArgs, luno_cLunoCArg* params) {
                                    eLunoVar_Int, eLunoVar_Int, eLunoVar_Int};
     READ_SCRIPT_ARGS(tCollectInstData);
     if (data->PoolId != kWScriptId_None)
-        cWScriptMan_TheWScriptMan->collectInst(data->PoolId, &data->InstId1.m_uiRID, 20);
+        cWScriptMan_TheWScriptMan->collectInst(data->PoolId, &data->InstId1, 20);
     return luno_gLunoNil;
 }
 #endif
@@ -4552,10 +4552,10 @@ struct tCheckGateData {
 
 CHECK_SIZE(tCheckGateData, 0x10);
 /**
- * Script function (gLunoCFunctions[107]): checks the script's rider against a gate (cWScriptMan_checkGate) and plays a
+ * Script function (gLunoCFunctions[107]): checks the script's rider against a gate (cWScriptMan::checkGate) and plays a
  * sound when it passed.
  *
- * Returns cWScriptMan_checkGate(cWScriptMan_TheWScriptMan, InstId1, InstId2, InstId3) (previous, gate, next: 1 passed,
+ * Returns cWScriptMan::checkGate(cWScriptMan_TheWScriptMan, InstId1, InstId2, InstId3) (previous, gate, next: 1 passed,
  * 0 near, -1 missed) as an int in @p ret; on 1 it plays world sound 92 at the gate instance InstId2
  * (cSSXAudio::WorldSound).
  *

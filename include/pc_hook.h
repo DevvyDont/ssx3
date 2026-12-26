@@ -284,7 +284,7 @@ PC_HOOK_DECL(game_purge, (struct cGame* game));
  * track, pc/tracks/pools.cpp makes it again with kHostInstances (the records AddSpline / AddMultiSpline copies take:
  * SSX 2000's SplinePaths, 80 on Snow Dream; cInstanceMan::allocInstance has no empty check). */
 PC_HOOK_DECL(instance_pool, (struct cGame* game));
-/* Round T7Q: object_hit (cRider_checkObjectCollisions, after the contact is kept as the rider's collide info, before
+/* Round T7Q: object_hit (cRider::checkObjectCollisions, after the contact is kept as the rider's collide info, before
  * the response): on a world with SSX 2000's rule (response_before_hit_script false), an object with no node runs its
  * collide script now, and a contact its node takes softly (shouldRebound false: a Roller) reacts with a normal speed of
  * 0, the soft rebound's (pc/tracks/race.cpp; OG.md 24.3). */
@@ -308,7 +308,7 @@ PC_HOOK_DECL(save_collect_recount, (int profile));
 PC_HOOK_DECL_INT(track_save, (int site, int location));
 /* cGameModeMan::raceFinish, after the retail results: a rider's final score, an imported track's own record. */
 PC_HOOK_DECL(track_finish, (int rider, unsigned int score));
-/* cSSXScriptEngine_FillOrientationFromObjectOrientationInfo: the "current location" anchor section of location
+/* cSSXScriptEngine::FillOrientationFromObjectOrientationInfo: the "current location" anchor section of location
  * @p location (cSSXScriptEngine_locationSectionTable, read-only data on the host), which pc/tracks may replace. */
 PC_HOOK_DECL(track_anchor, (int location, int* section));
 /* cOVTemplate_PauseMenu::onCreateScreen, before the rows are labelled: the menu's @p count option ids, which pc/tracks
@@ -494,7 +494,7 @@ PC_HOOK_DECL(marathon_lineup, (struct cGameModeMan* gm));
 struct cAI;
 PC_HOOK_DECL(marathon_rank, (struct cAI* ai, int* keys));
 PC_HOOK_DECL(marathon_radar, (int flags));
-/* Round FR: freeroam_collect_inst (cCollectPool_collectInst, a location's global scripts listing its collectibles): a
+/* Round FR: freeroam_collect_inst (cCollectPool::collectInst, a location's global scripts listing its collectibles): a
  * multi-rider free ride takes every collectible out of the world, as every game path but the career's does (nonzero:
  * out; D8: no collectibles). */
 PC_HOOK_DECL_INT(freeroam_collect_inst, (unsigned int inst));
@@ -791,7 +791,7 @@ PC_HOOK_DECL_INT(net_podium, (struct cSSXScriptEngine* engine));
 /* Round MP (pc/net/podium.cpp; MODES_ONLINE.md section 25.6; fork issue #76): a Marathon run's podium. net_podium_load
  * (cSSXScriptEngine::AsyncLoadTrack, at its end: the track start's script load, by the back end's location, the run's
  * start): a Marathon run also loads its finish course's script filter table (kept aside) and script bank (bank 1).
- * net_podium_anchor (cSSXScriptEngine_FillOrientationFromObjectOrientationInfo: "the current location's" anchor
+ * net_podium_anchor (cSSXScriptEngine::FillOrientationFromObjectOrientationInfo: "the current location's" anchor
  * section, *@p section): while a Marathon run's podium is queued, its finish course's. */
 PC_HOOK_DECL(net_podium_load, (struct cSSXScriptEngine* engine));
 PC_HOOK_DECL(net_podium_anchor, (int* section));
@@ -950,8 +950,8 @@ PC_HOOK_DECL(ctm_lodge_item, (struct cFEStateLodge* state, struct cUIThing* widg
 /* Round K9 (pc/ctm/coop.cpp): an online co-op career's world ("career 2"), shared credit (CTM3_TECH.md 11).
  * career_collect (cWScriptMan::collect, first): nonzero when handled: rider @p rider's take of instance @p instId
  * (pool @p poolId) sets the bit in both careers' records at the instance's own location and pays each career that
- * lacked it. career_collect_keep (cCollectPool_collectInst, profile 0's bit @p bit found): nonzero keeps the instance
- * (profile 1 lacks it: dead only when both have it). career_collect_count (cCollectPool_collectCount): nonzero with
+ * lacked it. career_collect_keep (cCollectPool::collectInst, profile 0's bit @p bit found): nonzero keeps the instance
+ * (profile 1 lacks it: dead only when both have it). career_collect_count (cCollectPool::collectCount): nonzero with
  * *@p out the count both records have. career_awards (cRiderMetrix::evAddCash, around the earnings award): @p on 1
  * the award targets of AI index @p aiIndex's career in the game's globals, 0 the previous back (S13).
  * career_hud_location (cOVStateHUD1P::renderCollectibles): the collectibles' row's location, the shown rider's.

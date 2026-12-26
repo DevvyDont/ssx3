@@ -2,6 +2,7 @@
 #ifdef SKIP_ASM
 #pragma implementation "cameratriggervolumes.h"      // the copies the HEADER_INCLUDE_ASM lines ask for
 #pragma implementation "cameratriggeractions.h"
+#pragma implementation "scriptalgorithms.h"
 #endif
 #include "vtable.h"
 #include "worldpainter/worldpainterquery.h"
@@ -222,68 +223,11 @@ extern "C" void cScriptAlgorithm__cScriptAlgorithm(cScriptAlgorithm* self, int f
 }
 #endif
 
-//100%
-INCLUDE_ASM("camera/trigger/all_in_one_trigger", getTargetPos__16cScriptAlgorithm);
-#ifdef SKIP_ASM
-/**
- * Returns a script camera algorithm's target position.
- *
- * Copies the 16-byte vector at +0x20 (On Tour cScriptAlgorithm::Target) into the hidden result slot. Slot 6
- * (getTargetPos) of cScriptAlgorithm's vtable cScriptAlgorithm_vtbl and of the four script algorithm vtables
- * (cScriptRelativeAlgorithm_vtbl, cScriptTargetAlgorithm_vtbl, cScriptPointAlgorithm_vtbl,
- * cScriptManualAlgorithm_vtbl).
- *
- * @return the target position
- */
-t4Vector cScriptAlgorithm::getTargetPos()
-{
-    return Target;
-}
-#endif
-
-//100%
-INCLUDE_ASM("camera/trigger/all_in_one_trigger", _$_22cScriptManualAlgorithm);
-#ifdef SKIP_ASM
-/**
- * Destroys a manual script camera algorithm (it owns nothing); the cCameraAlgorithm part frees it when asked.
- */
-cScriptManualAlgorithm::~cScriptManualAlgorithm()
-{
-}
-#endif
-
-//100%
-INCLUDE_ASM("camera/trigger/all_in_one_trigger", _$_21cScriptPointAlgorithm);
-#ifdef SKIP_ASM
-/**
- * Destroys a point script camera algorithm (it owns nothing); the cCameraAlgorithm part frees it when asked.
- */
-cScriptPointAlgorithm::~cScriptPointAlgorithm()
-{
-}
-#endif
-
-//100%
-INCLUDE_ASM("camera/trigger/all_in_one_trigger", _$_22cScriptTargetAlgorithm);
-#ifdef SKIP_ASM
-/**
- * Destroys a target script camera algorithm (it owns nothing); the cCameraAlgorithm part frees it when asked.
- */
-cScriptTargetAlgorithm::~cScriptTargetAlgorithm()
-{
-}
-#endif
-
-//100%
-INCLUDE_ASM("camera/trigger/all_in_one_trigger", _$_24cScriptRelativeAlgorithm);
-#ifdef SKIP_ASM
-/**
- * Destroys a relative script camera algorithm (it owns nothing); the cCameraAlgorithm part frees it when asked.
- */
-cScriptRelativeAlgorithm::~cScriptRelativeAlgorithm()
-{
-}
-#endif
+HEADER_INCLUDE_ASM("camera/trigger/all_in_one_trigger", getTargetPos__16cScriptAlgorithm);
+HEADER_INCLUDE_ASM("camera/trigger/all_in_one_trigger", _$_22cScriptManualAlgorithm);
+HEADER_INCLUDE_ASM("camera/trigger/all_in_one_trigger", _$_21cScriptPointAlgorithm);
+HEADER_INCLUDE_ASM("camera/trigger/all_in_one_trigger", _$_22cScriptTargetAlgorithm);
+HEADER_INCLUDE_ASM("camera/trigger/all_in_one_trigger", _$_24cScriptRelativeAlgorithm);
 
 //100%
 INCLUDE_ASM("camera/trigger/all_in_one_trigger", setBoundAction__17cBoundedAlgorithmP19cCTActionBoundedCam);

@@ -22,6 +22,7 @@
 #include "vtable.h"
 #include "bx/memman.h"
 #include "bx/memory.h"
+#include "world/resourceid.h"
 
 struct cWScriptMan;
 struct cWScriptProcess;
@@ -47,8 +48,8 @@ struct cWScriptTask {
     int State;                         // 0x00 [O] tTaskState; [U] taskEnd, abortTask, dispatchTaskEvent
     // cWScriptTask
     unsigned int TaskId;               // 0x04 [O]; [R] initTask; [U] getTaskId
-    char* TaskScriptCode[3];           // 0x08 [O] (const char* there); [U] taskStart, taskUpdate, taskEnd
-    char* EventScriptCode[10];         // 0x14 [O] (const char* there); [U] eventOnCollide (0x14) ... eventOnEvent3
+    const char* TaskScriptCode[3];           // 0x08 [O]; [U] taskStart, taskUpdate, taskEnd
+    const char* EventScriptCode[10];         // 0x14 [O]; [U] eventOnCollide (0x14) ... eventOnEvent3
                                        //      (0x38)
     cWScriptProcess* Process;          // 0x3C [O]; [R] initTask; [U] the event handlers
     // 0x40: the vptr (g++ 2.95 puts it after the data). [R] cWScriptTask_vtbl's 16 slots in this order, all
@@ -75,8 +76,8 @@ struct cWScriptTask {
 
     luno_cLunoTable* getLocalTable();
     void initTask(cWScriptProcess* process, tWScriptTaskData* data);
-    int getTaskId() const;
-    void abortTask();
+    unsigned int getTaskId() const { return TaskId; }
+    void abortTask() { State = kTaskState_End; }
     void writeToReplayFrame(cReplayFramePtr* obj);
     void readFromReplayFrame(cReplayFramePtr* obj);
 };
@@ -106,8 +107,8 @@ struct cWScriptProcess {
     luno_cLunoTable* Local;            // 0x1C [O]; [R] ctor = 0; [U] getLocal, the destructor
     unsigned int ProcessId;            // 0x20 [O]; [R] ctor = the definition's id; [U] getProcessId
     unsigned int SectionId;            // 0x24 [O]; [R] ctor; [U] getSectionId, readFromReplayFrame
-    char* ProcessScriptCode[3];        // 0x28 [O] (const char* there); [U] processStart, processUpdate, processEnd
-    char* EventScriptCode[10];         // 0x34 [O] (const char* there); [U] eventOnCollide (0x34) ... eventOnEvent3
+    const char* ProcessScriptCode[3];        // 0x28 [O]; [U] processStart, processUpdate, processEnd
+    const char* EventScriptCode[10];         // 0x34 [O]; [U] eventOnCollide (0x34) ... eventOnEvent3
                                        //      (0x58)
     // 0x5C: the vptr (g++ 2.95 puts it after the data). [R] cWScriptProcess_vtbl's 16 slots in this order (the
     // ctor stores it; cWScriptMission_vtbl extends it).
@@ -132,24 +133,24 @@ struct cWScriptProcess {
     virtual void eventOnEvent3();      // 16
     void update();
     void endTask();
-    void clearState();
-    cWScriptProcess* getNext() const;
-    void setNext(cWScriptProcess* nextProcess);
-    int getSectionId();
-    void setTrickDef(tTrickNameDef* trickDef) __asm__("cWScriptProcess_setTrickDef");
-    luno_cLunoTable* getLocalTable() const;
-    int getProcessId() const;
-    void runScriptCode(void* obj, int data) __asm__("cWScriptProcess_runScriptCode");
-    void runScriptCode1(cWScriptTask* task, int scriptCode);
+    void clearState() { State = kTaskState_Init; }
+    cWScriptProcess* getNext() const { return Next; }
+    void setNext(cWScriptProcess* nextProcess) { Next = nextProcess; }
+    unsigned int getSectionId() { return SectionId; }
+    void setTrickDef(const tTrickNameDef* trickdef);
+    luno_cLunoTable* getLocalTable() const { return Local; }
+    unsigned int getProcessId() const { return ProcessId; }
+    void runScriptCode(cWScriptProcess* process, const char* data);
+    void runScriptCode(cWScriptTask* task, const char* data);
     void dispatchProcessEvent(const tWScriptEvent& vmsg);
     unsigned int getRunningTaskId() const;
     void dispatchTaskEvent(const tWScriptEvent& event);
     void gotoTask(unsigned int id);
     void advanceToTask(unsigned int id);
-    int getScriptCode(int id) const __asm__("cWScriptProcess_getScriptCode__FPv");
+    const char* getScriptCode(tResourceID scriptId) const;
     void writeToReplayFrame(cReplayFramePtr* stream);
     void readFromReplayFrame(cReplayFramePtr* stream);
-    bool isProcessEvent(unsigned int eventId);
+    bool isProcessEvent(unsigned int eventId) { return eventId < 10; }
     void end();
 };
 

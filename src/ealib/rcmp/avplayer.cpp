@@ -520,12 +520,12 @@ extern "C" bool IsAudioFinished__13RCMP_AV_AUDIO(RCMP_AV_AUDIO* audio);
  *
  * Asks the audio object (+0x0) with RCMP_AV_AUDIO::IsAudioFinished.
  *
- * @return RCMP_AV_AUDIO::IsAudioFinished's answer, or 1 when there is no audio object
+ * @return RCMP_AV_AUDIO::IsAudioFinished's answer, or true when there is no audio object
  */
-int RCMP_AV_PLAYER::IsAudioFinished()
+bool RCMP_AV_PLAYER::IsAudioFinished()
 {
     RCMP_AV_AUDIO* audio = mpAudio;
-    int result = 1;
+    bool result = true;
     if (audio != 0) {
         result = audio->IsAudioFinished();
     }

@@ -48,9 +48,9 @@ struct cWScriptMission : public cWScriptProcess {
     int Scope;                         // 0x60 [O]; [R] ctor = the mission data's word +0x50; [U] isScopeLocal (== 2)
     int SortKey;                       // 0x64 [O]; [P] getSortKey (lw 0x64); [R] ctor = key; [U]
                                        //      cWScriptMission::getSortKey
-    char* MissionScriptCode[4];        // 0x68 [O] (const char* there); [R] ctor: cWScriptMan_getScriptCode(Manager,
-                                       //      data's 4 script IDs at +0x40); [U] [1] (0x6C) missionPass, [2] (0x70)
-                                       //      missionFail, [3] (0x74) missionUpdateWorld; [0] is never read in retail
+    const char* MissionScriptCode[4];  // 0x68 [O]; [R] ctor: Manager->getScriptCode of the data's 4 script ids; [U]
+                                       //      [1] missionPass, [2] missionFail, [3] missionUpdateWorld; [0] is never
+                                       //      read in retail
 
     // Methods bound to their retail symbols by asm labels; the virtuals in cWScriptMission_vtbl's slot order (it
     // keeps cWScriptProcess's processUpdate, processEnd and eventOn* in slots 5-16).
@@ -63,8 +63,8 @@ struct cWScriptMission : public cWScriptProcess {
     virtual void missionPass();          // 18
     virtual void missionFail();          // 19
     virtual void missionUpdateWorld();  // 20
-    int getSortKey() const;
-    bool isScopeLocal() const;
+    int getSortKey() const { return SortKey; }
+    bool isScopeLocal() const { return Scope == kMissionScope_Local; }
 };
 RETAIL_VTABLE_ALIAS("_vt$15cWScriptMission", "cWScriptMission_vtbl")
 

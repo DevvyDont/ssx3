@@ -227,7 +227,7 @@ int Locate(int rider, unsigned int inst, int* loc, int* bit)
         const cCollectPool& pool = wm->CollectPools[0];
         const int l = cBELibrary_raceDB.iLocationIdx + (int)pool.PoolId;
         for (int i = 0; i < pool.NumInstIds && i < kPoolIds && l >= 0 && l < kLocations; i++)
-            if ((unsigned int)pool.InstIds[i] == inst) {
+            if (pool.InstIds[i].m_uiRID == inst) {
                 *loc = l;
                 *bit = i;
                 return 1;
@@ -475,7 +475,7 @@ extern "C" int PcHook_career_collect(int rider, int poolId, int inst)
 }
 
 /**
- * career_collect_keep (cCollectPool_collectInst, profile 0's bit found; pc_hook.h): in a co-op world the instance stays
+ * career_collect_keep (cCollectPool::collectInst, profile 0's bit found; pc_hook.h): in a co-op world the instance stays
  * unless profile 1's record has bit @p bit of the race's location (the section's, pc/ctm/world.cpp) too (S5: dead at
  * load only when both have it). @return 1 keep it in the world
  */
@@ -490,7 +490,7 @@ extern "C" int PcHook_career_collect_keep(int bit, int poolId)
 }
 
 /**
- * career_collect_count (cCollectPool_collectCount; pc_hook.h): in a co-op world the count of pool @p poolId's
+ * career_collect_count (cCollectPool::collectCount; pc_hook.h): in a co-op world the count of pool @p poolId's
  * instances both records have at the race's location (S19), into @p out. @return 1 handled
  */
 extern "C" int PcHook_career_collect_count(int poolId, int* out)

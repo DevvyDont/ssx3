@@ -373,7 +373,7 @@ bool cAirMotion::checkTerrainCollisions(t4Vector& terrainNorm)
     tc.Direct = colDir;
     tc.Reflect = ti.Inorm;
     tc.Vel = normVel;
-    reactToCollision(&tc, ti.Stype);
+    reactToCollision(tc, ti.Stype);
     terrainNorm = ti.Inorm;
     return true;
 }

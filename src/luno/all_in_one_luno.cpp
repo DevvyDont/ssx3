@@ -50,13 +50,13 @@ INCLUDE_ASM("luno/all_in_one_luno", luno_cLunoFunc_init__FPvii);
 /**
  * Sets a Luno function value's code chunk and function index.
  *
- * @param firstWord  the code chunk (On Tour data, stored as Chunk)
- * @param secondWord  the function index (FuncNum)
+ * @param data     the code chunk
+ * @param funcNum  the function's index in it
  */
-void luno_cLunoFunc::init(int firstWord, int secondWord)
+void luno_cLunoFunc::init(const char* data, int funcNum)
 {
-    *(int*)this = firstWord;
-    FuncNum = secondWord;
+    Chunk = data;
+    FuncNum = funcNum;
 }
 #endif
 

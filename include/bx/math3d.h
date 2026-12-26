@@ -118,12 +118,14 @@ struct t2Vector {
     float& operator[](int i) { return (&x)[i]; }
     t2Vector() {}
     t2Vector(float ix, float iy) { X() = ix; Y() = iy; }
+    explicit t2Vector(const t4vect& v) { x = v.x; y = v.y; }
 
     t2Vector operator+(const t2Vector& b) const { return t2Vector(x + b.x, y + b.y); }
     t2Vector operator-(const t2Vector& b) const { return t2Vector(x - b.x, y - b.y); }
     t2Vector operator*(float k) const { return t2Vector(x * k, y * k); }
     void operator+=(const t2Vector& b) { x += b.x; y += b.y; }
     void operator*=(float k) { x *= k; y *= k; }
+    float operator~() const { return SqrtF(x * x + y * y); }        // the length, as t3vect's
 };
 
 // A rotation: x, y, z are the axis times the sine of half the angle, w is the cosine.
@@ -159,6 +161,7 @@ struct t4Matrix {
     const t4Vector& getOffset() const { return static_cast<const t4Vector&>(row[3]); }
     t4Vector operator*(const t4vect& v) const;
 
+    void setIdentity();                             // (bx/mathconst.h)
     // Each applies first, before what the matrix did: m.translate(v) moves by v in the space m transforms from.
     void operator*=(const t4Matrix& b);
     void rotate(const t4vect& axis, float angle);

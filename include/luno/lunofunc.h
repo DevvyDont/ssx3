@@ -44,7 +44,7 @@ struct luno_cLunoFunc {
     // Methods bound to their retail symbols by asm labels.
     void writeToReplayFrame(cBxReplayFrame* stream, int base);
     void readFromReplayFrame(cBxReplayFrame* stream, const char* base);
-    void init(int firstWord, int secondWord) __asm__("luno_cLunoFunc_init__FPvii");
+    void init(const char* data, int funcNum) __asm__("luno_cLunoFunc_init__FPvii");
 };
 
 CHECK_OFFSET(luno_cLunoFunc, Chunk, 0x0);

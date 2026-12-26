@@ -129,7 +129,7 @@ struct RCMP_AV_PLAYER {
     RCMP_FRAME* GetFrame(float position);
     RCMP_AV_SUBTITLE* GetSubtitle();
     bool IsTimeForDecode();
-    int IsAudioFinished();
+    bool IsAudioFinished();
     void* SetSpeed(int speed);
     void* Pause();
     void* UnPause();

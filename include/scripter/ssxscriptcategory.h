@@ -1,13 +1,8 @@
 #ifndef SCRIPTER_SSXSCRIPTCATEGORY_H
 #define SCRIPTER_SSXSCRIPTCATEGORY_H
 
-// A script entry's category (tNISListEntry::category below 29; 29 and up are video categories, tNISList::IsVideo).
-// [O] On Tour's enum eSSXScriptCategory, names and values. [U] retail uses them as On Tour names them:
-// cSSXScriptEngine::PlayTransportSequence queues the heli (12-15) or gondola (18-21) leave, in-transit start and loop
-// scripts, the loop's mp variant when more than one player is allocated; EndTransportSequence and
-// IsInTransportSequence pair 12/18, 13/19 and 14/20; AppendStartSequence queues 4 and 5 (race start gate, frame);
-// AppendEndEventSequence picks 9 or 10 (champion, cheat character) for the podium and 24 / 25 for the rider
-// challenge; tNISList::AddByScriptIndex stores keSSXScriptCategory_Num as "no category".
+// What a script is for; the script engine picks one of a category that suits the riders in it. The names and values are
+// EA's, from SSX On Tour's debug data ("wc" is World Circuit).
 enum eSSXScriptCategory {
     keSSXScriptCategory_wcentryfirsttimearrive = 0,
     keSSXScriptCategory_wcentryfirsttimeunload = 1,
@@ -38,6 +33,14 @@ enum eSSXScriptCategory {
     keSSXScriptCategory_wcriderchallengeonbc = 26,
     keSSXScriptCategory_wcfirsttimeintrobc = 27,
     keSSXScriptCategory_Num = 28
+};
+
+// The videos, numbered on from the scripts: a tNISListEntry's category is of either enum (tNISList::IsVideo). EA's too.
+enum eNISVideoCategory {
+    keNISVideoCategory_WCStart = 29,
+    keNISVideoCategory_FirstTimePeak2 = 30,
+    keNISVideoCategory_FirstTimePeak3 = 31,
+    keNISVideoCategory_Num = 32
 };
 
 #endif

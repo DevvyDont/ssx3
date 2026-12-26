@@ -50,8 +50,8 @@ struct cScriptEntityCamera : public cScriptEntity {
     virtual void OnInSeqLock(cScriptPlayerEntity* pEntity, int type); // 1
     virtual void OnInSeqRelease(cScriptPlayerEntity* pEntity, int type);  // 2
     virtual bool IsMatchingEntity(cScriptPlayerEntity* pEntity, int type);  // 5
-    void SetCameraManager(cScriptObjCameraManager* camManager);
-    int GetSubType();
+    void SetCameraManager(cScriptObjCameraManager* camManager) { mpCamManager = camManager; }
+    int GetSubType() { return mSubType; }
 };
 
 CHECK_OFFSET(cScriptEntityCamera, mSubType, 0x0C);

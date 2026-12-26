@@ -38,10 +38,7 @@
 #ifdef SKIP_ASM
 extern "C" void Update__23cScriptObjCameraManager(cScriptObjCameraManager* slot);
 extern "C" int AddCameraObject__23cScriptObjCameraManagerP16cScriptObjCamera(cScriptObjCameraManager* self, cScriptObjCamera* obj);
-extern "C" int cScriptObjCameraManager_SetTransitionObject(cScriptObjCameraManager* self, void* obj);
 extern "C" void RemoveCameraObject__23cScriptObjCameraManagerP16cScriptObjCamera(void* slot, void* obj);
-tSSXHeaderCameraManager* GetSSXCameraManagerHeader(void* pPlayer);
-extern "C" void GetSSXCameraManagerFrame(void* pPlayer, tSSXFrameCameraManager* frame);
 #endif
 
 //100%
@@ -238,23 +235,12 @@ bool cScriptObjCameraManager::RemoveCameraObject(cScriptObjCamera* key)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptobjcammgr", cScriptObjCameraManager_SetTransitionObject);
+INCLUDE_ASM("scripter/scriptobjcammgr", SetTransitionObject__23cScriptObjCameraManagerP20cScriptObjTransition);
 #ifdef SKIP_ASM
-/**
- * Sets or clears the camera manager's transition object (mpTransitionObject).
- *
- * @p obj 0 clears it: a transition in use (mInUse) is stopped (SetTransition with player -1 and transition Num, none)
- * and mInTransition cleared, then the object's camera manager is cleared (SetCameraManager) and the slot emptied.
- * Otherwise @p obj is stored, when no object is set yet, and given this manager.
- *
- * Likely bug: clearing when no transition object is set dereferences a null pointer.
- *
- * @param obj  the script transition object, or 0 to clear
- * @return true, or false when another transition object is already set
- */
-bool cScriptObjCameraManager::SetTransitionObject(void* obj)
+// A null pTransition takes the one there is away, and crashes if there is none.
+bool cScriptObjCameraManager::SetTransitionObject(cScriptObjTransition* pTransition)
 {
-    if (obj == 0) {
+    if (pTransition == 0) {
         cScriptObjTransition* cur = mpTransitionObject;
         if (cur->mInUse > 0) {
             cur->SetTransition(-1, keScriptTransition_Num, 0.0f, 0.0f, 0.0f, 0.0f);
@@ -267,7 +253,7 @@ bool cScriptObjCameraManager::SetTransitionObject(void* obj)
     if (mpTransitionObject != 0) {
         return false;
     }
-    mpTransitionObject = (cScriptObjTransition*)obj;
+    mpTransitionObject = pTransition;
     mpTransitionObject->SetCameraManager(this);
     return true;
 }

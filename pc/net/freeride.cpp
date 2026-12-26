@@ -631,8 +631,6 @@ void MeasureSettled(cGame* game)
             MaskText(sSim.committed, m, sizeof m), PlatArenaHighWater() / 1048576.0);
 }
 
-extern "C" void* luno_cLunoVM_cLunoVM(void* self);                                  // luno/lunovm
-extern "C" void luno_cLunoVM_run(void* self, void* args, void* table, void* ret);
 
 /**
  * Round MW (fork issue #29): the missions' world-update scripts of world section @p ws, as cWScriptMan::updateWorld
@@ -646,10 +644,10 @@ extern "C" void luno_cLunoVM_run(void* self, void* args, void* table, void* ret)
 int RunMissionWorldScripts(cWScriptMan* wm, int ws)
 {
     const int n = wm->World->getNumMissionScripts(ws);
-    const tWScriptMissionData* defs = (const tWScriptMissionData*)(unsigned long)wm->World->getMissionScripts(ws);
+    const tWScriptMissionData* defs = wm->World->getMissionScripts(ws);
     int ran = 0;
     for (int j = 0; defs && j < n; j++) {
-        const int code = defs[j].ProcessId != wm->LocalMissionId && !PcCtmMissionSkip(defs[j].ProcessId)
+        const char* code = defs[j].ProcessId != wm->LocalMissionId && !PcCtmMissionSkip(defs[j].ProcessId)
                          ? wm->getScriptCode(defs[j].MissionScriptId[3]) : 0;   // round K10: co-op, either rider's
         if (!code)
             continue;
@@ -658,10 +656,8 @@ int RunMissionWorldScripts(cWScriptMan* wm, int ws)
         luno_cLunoVar ret;
         luno_cLunoVM vm;
         func.init(code, 0);
-        ret.Type = eLunoVar_Nil;
-        ret.Data.Int = 0;
-        luno_cLunoVM_cLunoVM(&vm);
-        luno_cLunoVM_run(&vm, &func, &table, &ret);
+        ret.setNil();
+        vm.run(func, table, ret);
         ran++;
     }
     return ran;
@@ -709,7 +705,7 @@ void RunSectionScripts(cGame* game)
         const int ws = cSectionMan_mSectionMap_fr[i].iWorldSectionID;
         if (!(sSim.scripts >> i & 1) || ws < 0 || wm->World->m_pWScriptCache->mpCache[ws].mState != kWSCacheState_Ready)
             continue;
-        int* script = (int*)(unsigned long)wm->World->getGlobalScripts(ws);  // (the member returns the address)
+        const tWScriptGlobalData* script = wm->World->getGlobalScripts(ws);
         const int n = script ? wm->World->getNumGlobalScripts(ws) : 0;
         wm->CollectPools[0].init();     // (each section's scripts from an empty pool)
         PcCtmCollectSection(ws, &wm->CollectPools[0]);  // round K2: a career's: its location's pool so far
@@ -719,7 +715,7 @@ void RunSectionScripts(cGame* game)
             wm->IntersectInfo = 0;
             wm->CurrentProcess = 0;
             wm->CurrentTask = 0;
-            wm->runScript(script);
+            wm->runScript(script->ScriptId);
         }
         sections++;
         scripts += n;
@@ -1771,7 +1767,7 @@ extern "C" void PcHook_freeroam_track_start(int* next, int* startup)
 }
 
 /**
- * Hook freeroam_collect_inst (cCollectPool_collectInst: a location's global scripts list its collectibles, at its start
+ * Hook freeroam_collect_inst (cCollectPool::collectInst: a location's global scripts list its collectibles, at its start
  * or a commit's RunSectionScripts): on the career's game path (a free ride's) the game takes out only those the
  * career has collected, so every other one sat in the world (round FR, fork issue #13); every other path takes them all
  * out. A multi-rider free ride has none (D8): each becomes a dead node at its listing, on every machine at one tick.

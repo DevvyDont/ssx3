@@ -134,6 +134,7 @@ struct cBENewRaceInterface : public cBEInterface {
     void* getLocationFile(int iLocation) const;
     void* getLocationName(int iLocation) const;
     int getLocationPeak(int location) const;
+    int getLocationPeak() const __asm__("cBENewRaceInterface_getLocationPeak1");    // the current one's
     int getLocationType(int iLocation) const;
     int getLocationIDFromScript(int scriptId) const;
     int getLocationDifficulty(int location);

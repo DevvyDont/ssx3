@@ -454,7 +454,7 @@ rom:0x14456C reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Trick_kLandRepeatTrickPointCo
 rom:0x1446B0 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_WipeoutMeter_kWipeoutRecoverFillColour_main
 
 // Unpaired %hi/%lo uses found by diffing near-miss candidates (same text, value-checked).
-// scripter/ssxscriptengine cSSXScriptEngine_GetAnchorOrientation (tools/gen/reloc_from_diff.py)
+// scripter/ssxscriptengine GetAnchorOrientation__16cSSXScriptEngineiP17cScriptPlayerMainR8t4VectorRfN24 (tools/gen/reloc_from_diff.py)
 rom:0x17B384 reloc:MIPS_LO16 symbol:cSSXScriptEngine_GetAnchorOrientation_kPodiumOffsetTable
 
 // Unpaired %hi/%lo uses found by diffing near-miss candidates (same text, value-checked).

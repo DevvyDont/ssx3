@@ -29,6 +29,7 @@
 #include "wscript/wscriptman.h"
 #include "bx/memory.h"
 #include "scripter/scriptdbobject.h"
+#include "camera/script/scriptalgorithms.h"
 
 #ifdef SKIP_ASM
 extern "C" int AddObject__21cScriptDatabaseObjectP13cScriptObject(cScriptDatabaseObject* self, void* obj);
@@ -36,10 +37,8 @@ extern "C" int RemoveObject__21cScriptDatabaseObjecti(cScriptDatabaseObject* sel
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptdbobject", GetSSXScriptHeader__FPv);
-#ifdef SKIP_ASM
-tSSXScriptHeader* GetSSXScriptHeader(void* pPlayer) __asm__("GetSSXScriptHeader__FPv");
-/**
+INCLUDE_ASM("scripter/scriptdbobject", GetSSXScriptHeader__FP17cScriptPlayerMain);
+#ifdef SKIP_ASM/**
  * Returns the SSX script header of a script player (a cScriptPlayerMain): its mpDataHeader.
  *
  * Callers read the transition frame counts, the bank (+0x1C) and the first byte from it.
@@ -47,16 +46,15 @@ tSSXScriptHeader* GetSSXScriptHeader(void* pPlayer) __asm__("GetSSXScriptHeader_
  * @param pPlayer  the script player (a cScriptPlayerMain)
  * @return the header
  */
-tSSXScriptHeader* GetSSXScriptHeader(void* pPlayer)
+tSSXScriptHeader* GetSSXScriptHeader(cScriptPlayerMain* pPlayer)
 {
-    cScriptPlayerMain* player = (cScriptPlayerMain*)pPlayer;
-    return (tSSXScriptHeader*)player->mpDataHeader;
+    return (tSSXScriptHeader*)pPlayer->mpDataHeader;
 }
 #endif
 
 
 //100%
-INCLUDE_ASM("scripter/scriptdbobject", GetSSXScriptHeader1__FPv);
+INCLUDE_ASM("scripter/scriptdbobject", GetSSXScriptHeader__FPCc);
 #ifdef SKIP_ASM
 /**
  * Returns the SSX script header of raw script data: cScriptPlayerMain_GetHeader.
@@ -66,14 +64,14 @@ INCLUDE_ASM("scripter/scriptdbobject", GetSSXScriptHeader1__FPv);
  * @param pScriptData  the raw script data
  * @return the header, or 0 when the data has none
  */
-tSSXScriptHeader* GetSSXScriptHeader1(void* pScriptData)
+tSSXScriptHeader* GetSSXScriptHeader(const char* pScriptData)
 {
     return (tSSXScriptHeader*)cScriptPlayerMain::GetHeader((tInSeqScriptHeader*)pScriptData);
 }
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptdbobject", GetSSXCameraManualHeader__FPv);
+INCLUDE_ASM("scripter/scriptdbobject", GetSSXCameraManualHeader__FP19cScriptPlayerEntity);
 #ifdef SKIP_ASM
 /**
  * Returns the custom header of a camera script entity (a cScriptPlayerEntity): its mpHeader.
@@ -81,10 +79,9 @@ INCLUDE_ASM("scripter/scriptdbobject", GetSSXCameraManualHeader__FPv);
  * @param pPlayer  the script entity player (a cScriptPlayerEntity)
  * @return the header
  */
-tSSXHeaderCameraManual* GetSSXCameraManualHeader(void* pPlayer)
+tSSXHeaderCameraManual* GetSSXCameraManualHeader(cScriptPlayerEntity* pPlayer)
 {
-    cScriptPlayerEntity* entity = (cScriptPlayerEntity*)pPlayer;
-    return (tSSXHeaderCameraManual*)entity->mpHeader;
+    return (tSSXHeaderCameraManual*)pPlayer->mpHeader;
 }
 #endif
 
@@ -124,7 +121,7 @@ extern "C" void* GetSSXCameraManualHeader2(char* pScriptData, int entityIndex, i
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptdbobject", GetSSXCameraManualFrame);
+INCLUDE_ASM("scripter/scriptdbobject", GetSSXCameraManualFrame__FP19cScriptPlayerEntityP21tSSXFrameCameraManual);
 #ifdef SKIP_ASM
 /**
  * Reads this frame's values of a camera script entity: @p out[i] is the current value of channel i for i = 0-9
@@ -133,24 +130,23 @@ INCLUDE_ASM("scripter/scriptdbobject", GetSSXCameraManualFrame);
  * @param pPlayer  the script entity player (a cScriptPlayerEntity)
  * @param out  receives 10 floats
  */
-extern "C" void GetSSXCameraManualFrame(void* pPlayer, float* out)
+void GetSSXCameraManualFrame(cScriptPlayerEntity* pPlayer, tSSXFrameCameraManual* pFrame)
 {
-    cScriptPlayerEntity* entity = (cScriptPlayerEntity*)pPlayer;
-    out[0] = *(float*)entity->GetChannel(0)->GetValue();
-    out[1] = *(float*)entity->GetChannel(1)->GetValue();
-    out[2] = *(float*)entity->GetChannel(2)->GetValue();
-    out[3] = *(float*)entity->GetChannel(3)->GetValue();
-    out[4] = *(float*)entity->GetChannel(4)->GetValue();
-    out[5] = *(float*)entity->GetChannel(5)->GetValue();
-    out[6] = *(float*)entity->GetChannel(6)->GetValue();
-    out[7] = *(float*)entity->GetChannel(7)->GetValue();
-    out[8] = *(float*)entity->GetChannel(8)->GetValue();
-    out[9] = *(float*)entity->GetChannel(9)->GetValue();
+    pFrame->posX = *(float*)pPlayer->GetChannel(0)->GetValue();
+    pFrame->posY = *(float*)pPlayer->GetChannel(1)->GetValue();
+    pFrame->posZ = *(float*)pPlayer->GetChannel(2)->GetValue();
+    pFrame->targetX = *(float*)pPlayer->GetChannel(3)->GetValue();
+    pFrame->targetY = *(float*)pPlayer->GetChannel(4)->GetValue();
+    pFrame->targetZ = *(float*)pPlayer->GetChannel(5)->GetValue();
+    pFrame->roll = *(float*)pPlayer->GetChannel(6)->GetValue();
+    pFrame->fov = *(float*)pPlayer->GetChannel(7)->GetValue();
+    pFrame->jitterFocus = *(float*)pPlayer->GetChannel(8)->GetValue();
+    pFrame->jitterRoll = *(float*)pPlayer->GetChannel(9)->GetValue();
 }
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptdbobject", GetSSXCameraTargetHeader__FPv);
+INCLUDE_ASM("scripter/scriptdbobject", GetSSXCameraTargetHeader__FP19cScriptPlayerEntity);
 #ifdef SKIP_ASM
 /**
  * Returns the custom header of a camera script entity (a cScriptPlayerEntity): its mpHeader.
@@ -158,10 +154,9 @@ INCLUDE_ASM("scripter/scriptdbobject", GetSSXCameraTargetHeader__FPv);
  * @param pPlayer  the script entity player (a cScriptPlayerEntity)
  * @return the header
  */
-tSSXHeaderCameraTarget* GetSSXCameraTargetHeader(void* pPlayer)
+tSSXHeaderCameraTarget* GetSSXCameraTargetHeader(cScriptPlayerEntity* pPlayer)
 {
-    cScriptPlayerEntity* entity = (cScriptPlayerEntity*)pPlayer;
-    return (tSSXHeaderCameraTarget*)entity->mpHeader;
+    return (tSSXHeaderCameraTarget*)pPlayer->mpHeader;
 }
 #endif
 
@@ -201,7 +196,7 @@ extern "C" void* GetSSXCameraTargetHeader2(char* pScriptData, int entityIndex, i
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptdbobject", GetSSXCameraTargetFrame);
+INCLUDE_ASM("scripter/scriptdbobject", GetSSXCameraTargetFrame__FP19cScriptPlayerEntityP21tSSXFrameCameraTarget);
 #ifdef SKIP_ASM
 /**
  * Reads this frame's values of a camera script entity: @p out[i] is the current value of channel i for i = 0-9
@@ -210,24 +205,23 @@ INCLUDE_ASM("scripter/scriptdbobject", GetSSXCameraTargetFrame);
  * @param pPlayer  the script entity player (a cScriptPlayerEntity)
  * @param out  receives 10 floats
  */
-extern "C" void GetSSXCameraTargetFrame(void* pPlayer, float* out)
+void GetSSXCameraTargetFrame(cScriptPlayerEntity* pPlayer, tSSXFrameCameraTarget* pFrame)
 {
-    cScriptPlayerEntity* entity = (cScriptPlayerEntity*)pPlayer;
-    out[0] = *(float*)entity->GetChannel(0)->GetValue();
-    out[1] = *(float*)entity->GetChannel(1)->GetValue();
-    out[2] = *(float*)entity->GetChannel(2)->GetValue();
-    out[3] = *(float*)entity->GetChannel(3)->GetValue();
-    out[4] = *(float*)entity->GetChannel(4)->GetValue();
-    out[5] = *(float*)entity->GetChannel(5)->GetValue();
-    out[6] = *(float*)entity->GetChannel(6)->GetValue();
-    out[7] = *(float*)entity->GetChannel(7)->GetValue();
-    out[8] = *(float*)entity->GetChannel(8)->GetValue();
-    out[9] = *(float*)entity->GetChannel(9)->GetValue();
+    pFrame->targetX = *(float*)pPlayer->GetChannel(0)->GetValue();
+    pFrame->targetY = *(float*)pPlayer->GetChannel(1)->GetValue();
+    pFrame->targetZ = *(float*)pPlayer->GetChannel(2)->GetValue();
+    pFrame->targetDistance = *(float*)pPlayer->GetChannel(3)->GetValue();
+    pFrame->pitch = *(float*)pPlayer->GetChannel(4)->GetValue();
+    pFrame->heading = *(float*)pPlayer->GetChannel(5)->GetValue();
+    pFrame->roll = *(float*)pPlayer->GetChannel(6)->GetValue();
+    pFrame->fov = *(float*)pPlayer->GetChannel(7)->GetValue();
+    pFrame->jitterFocus = *(float*)pPlayer->GetChannel(8)->GetValue();
+    pFrame->jitterRoll = *(float*)pPlayer->GetChannel(9)->GetValue();
 }
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptdbobject", GetSSXCameraSubjectHeader__FPv);
+INCLUDE_ASM("scripter/scriptdbobject", GetSSXCameraSubjectHeader__FP19cScriptPlayerEntity);
 #ifdef SKIP_ASM
 /**
  * Returns the custom header of a camera script entity (a cScriptPlayerEntity): its mpHeader.
@@ -235,10 +229,9 @@ INCLUDE_ASM("scripter/scriptdbobject", GetSSXCameraSubjectHeader__FPv);
  * @param pPlayer  the script entity player (a cScriptPlayerEntity)
  * @return the header
  */
-tSSXHeaderCameraSubject* GetSSXCameraSubjectHeader(void* pPlayer)
+tSSXHeaderCameraSubject* GetSSXCameraSubjectHeader(cScriptPlayerEntity* pPlayer)
 {
-    cScriptPlayerEntity* entity = (cScriptPlayerEntity*)pPlayer;
-    return (tSSXHeaderCameraSubject*)entity->mpHeader;
+    return (tSSXHeaderCameraSubject*)pPlayer->mpHeader;
 }
 #endif
 
@@ -278,7 +271,7 @@ extern "C" void* GetSSXCameraSubjectHeader2(char* pScriptData, int entityIndex, 
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptdbobject", GetSSXCameraSubjectFrame);
+INCLUDE_ASM("scripter/scriptdbobject", GetSSXCameraSubjectFrame__FP19cScriptPlayerEntityP22tSSXFrameCameraSubject);
 #ifdef SKIP_ASM
 /**
  * Reads this frame's values of a camera script entity: @p out[i] is the current value of channel i for i = 0-8
@@ -287,23 +280,22 @@ INCLUDE_ASM("scripter/scriptdbobject", GetSSXCameraSubjectFrame);
  * @param pPlayer  the script entity player (a cScriptPlayerEntity)
  * @param out  receives 9 floats
  */
-extern "C" void GetSSXCameraSubjectFrame(void* pPlayer, float* out)
+void GetSSXCameraSubjectFrame(cScriptPlayerEntity* pPlayer, tSSXFrameCameraSubject* pFrame)
 {
-    cScriptPlayerEntity* entity = (cScriptPlayerEntity*)pPlayer;
-    out[0] = *(float*)entity->GetChannel(0)->GetValue();
-    out[1] = *(float*)entity->GetChannel(1)->GetValue();
-    out[2] = *(float*)entity->GetChannel(2)->GetValue();
-    out[3] = *(float*)entity->GetChannel(3)->GetValue();
-    out[4] = *(float*)entity->GetChannel(4)->GetValue();
-    out[5] = *(float*)entity->GetChannel(5)->GetValue();
-    out[6] = *(float*)entity->GetChannel(6)->GetValue();
-    out[7] = *(float*)entity->GetChannel(7)->GetValue();
-    out[8] = *(float*)entity->GetChannel(8)->GetValue();
+    pFrame->posX = *(float*)pPlayer->GetChannel(0)->GetValue();
+    pFrame->posY = *(float*)pPlayer->GetChannel(1)->GetValue();
+    pFrame->posZ = *(float*)pPlayer->GetChannel(2)->GetValue();
+    pFrame->targetLeadDistance = *(float*)pPlayer->GetChannel(3)->GetValue();
+    pFrame->targetLeadHeight = *(float*)pPlayer->GetChannel(4)->GetValue();
+    pFrame->roll = *(float*)pPlayer->GetChannel(5)->GetValue();
+    pFrame->fov = *(float*)pPlayer->GetChannel(6)->GetValue();
+    pFrame->jitterFocus = *(float*)pPlayer->GetChannel(7)->GetValue();
+    pFrame->jitterRoll = *(float*)pPlayer->GetChannel(8)->GetValue();
 }
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptdbobject", GetSSXCameraAlgorithmicHeader__FPv);
+INCLUDE_ASM("scripter/scriptdbobject", GetSSXCameraAlgorithmicHeader__FP19cScriptPlayerEntity);
 #ifdef SKIP_ASM
 /**
  * Returns the custom header of a camera script entity (a cScriptPlayerEntity): its mpHeader.
@@ -311,10 +303,9 @@ INCLUDE_ASM("scripter/scriptdbobject", GetSSXCameraAlgorithmicHeader__FPv);
  * @param pPlayer  the script entity player (a cScriptPlayerEntity)
  * @return the header
  */
-tSSXHeaderCameraAlgorithmic* GetSSXCameraAlgorithmicHeader(void* pPlayer)
+tSSXHeaderCameraAlgorithmic* GetSSXCameraAlgorithmicHeader(cScriptPlayerEntity* pPlayer)
 {
-    cScriptPlayerEntity* entity = (cScriptPlayerEntity*)pPlayer;
-    return (tSSXHeaderCameraAlgorithmic*)entity->mpHeader;
+    return (tSSXHeaderCameraAlgorithmic*)pPlayer->mpHeader;
 }
 #endif
 
@@ -354,7 +345,7 @@ extern "C" void* GetSSXCameraAlgorithmicHeader2(char* pScriptData, int entityInd
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptdbobject", GetSSXCameraAlgorithmicFrame);
+INCLUDE_ASM("scripter/scriptdbobject", GetSSXCameraAlgorithmicFrame__FP19cScriptPlayerEntityP26tSSXFrameCameraAlgorithmic);
 #ifdef SKIP_ASM
 /**
  * Reads this frame's values of a camera script entity: @p out[i] is the current value of channel i for i = 0-8
@@ -363,23 +354,22 @@ INCLUDE_ASM("scripter/scriptdbobject", GetSSXCameraAlgorithmicFrame);
  * @param pPlayer  the script entity player (a cScriptPlayerEntity)
  * @param out  receives 9 floats
  */
-extern "C" void GetSSXCameraAlgorithmicFrame(void* pPlayer, float* out)
+void GetSSXCameraAlgorithmicFrame(cScriptPlayerEntity* pPlayer, tSSXFrameCameraAlgorithmic* pFrame)
 {
-    cScriptPlayerEntity* entity = (cScriptPlayerEntity*)pPlayer;
-    out[0] = *(float*)entity->GetChannel(0)->GetValue();
-    out[1] = *(float*)entity->GetChannel(1)->GetValue();
-    out[2] = *(float*)entity->GetChannel(2)->GetValue();
-    out[3] = *(float*)entity->GetChannel(3)->GetValue();
-    out[4] = *(float*)entity->GetChannel(4)->GetValue();
-    out[5] = *(float*)entity->GetChannel(5)->GetValue();
-    out[6] = *(float*)entity->GetChannel(6)->GetValue();
-    out[7] = *(float*)entity->GetChannel(7)->GetValue();
-    out[8] = *(float*)entity->GetChannel(8)->GetValue();
+    pFrame->targetLeadDistance = *(float*)pPlayer->GetChannel(0)->GetValue();
+    pFrame->targetLeadHeight = *(float*)pPlayer->GetChannel(1)->GetValue();
+    pFrame->optimalTargetDistance = *(float*)pPlayer->GetChannel(2)->GetValue();
+    pFrame->optimalPitch = *(float*)pPlayer->GetChannel(3)->GetValue();
+    pFrame->optimalHeading = *(float*)pPlayer->GetChannel(4)->GetValue();
+    pFrame->roll = *(float*)pPlayer->GetChannel(5)->GetValue();
+    pFrame->fov = *(float*)pPlayer->GetChannel(6)->GetValue();
+    pFrame->jitterFocus = *(float*)pPlayer->GetChannel(7)->GetValue();
+    pFrame->jitterRoll = *(float*)pPlayer->GetChannel(8)->GetValue();
 }
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptdbobject", GetSSXCameraManagerHeader__FPv);
+INCLUDE_ASM("scripter/scriptdbobject", GetSSXCameraManagerHeader__FP19cScriptPlayerEntity);
 #ifdef SKIP_ASM
 /**
  * Returns the custom header of a camera script entity (a cScriptPlayerEntity): its mpHeader.
@@ -387,10 +377,9 @@ INCLUDE_ASM("scripter/scriptdbobject", GetSSXCameraManagerHeader__FPv);
  * @param pPlayer  the script entity player (a cScriptPlayerEntity)
  * @return the header
  */
-tSSXHeaderCameraManager* GetSSXCameraManagerHeader(void* pPlayer)
+tSSXHeaderCameraManager* GetSSXCameraManagerHeader(cScriptPlayerEntity* pPlayer)
 {
-    cScriptPlayerEntity* entity = (cScriptPlayerEntity*)pPlayer;
-    return (tSSXHeaderCameraManager*)entity->mpHeader;
+    return (tSSXHeaderCameraManager*)pPlayer->mpHeader;
 }
 #endif
 
@@ -430,7 +419,7 @@ extern "C" void* GetSSXCameraManagerHeader2(char* pScriptData, int entityIndex, 
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptdbobject", GetSSXCameraManagerFrame);
+INCLUDE_ASM("scripter/scriptdbobject", GetSSXCameraManagerFrame__FP19cScriptPlayerEntityP22tSSXFrameCameraManager);
 #ifdef SKIP_ASM
 /**
  * Reads this frame's values of a camera-manager script entity from its channel 0: numActiveCamera is the current
@@ -439,16 +428,15 @@ INCLUDE_ASM("scripter/scriptdbobject", GetSSXCameraManagerFrame);
  * @param pPlayer  the script entity player (a cScriptPlayerEntity)
  * @param frame  the frame to fill (On Tour tSSXFrameCameraManager* pFrame)
  */
-extern "C" void GetSSXCameraManagerFrame(void* pPlayer, tSSXFrameCameraManager* frame)
+void GetSSXCameraManagerFrame(cScriptPlayerEntity* pPlayer, tSSXFrameCameraManager* pFrame)
 {
-    cScriptPlayerEntity* entity = (cScriptPlayerEntity*)pPlayer;
-    frame->numActiveCamera = *(int*)entity->GetChannel(0)->GetValue();
-    frame->pActiveCameraList = (tActiveCamera*)entity->GetChannel(0)->GetCustom();
+    pFrame->numActiveCamera = *(int*)pPlayer->GetChannel(0)->GetValue();
+    pFrame->pActiveCameraList = (tActiveCamera*)pPlayer->GetChannel(0)->GetCustom();
 }
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptdbobject", GetSSXActorHeader__FPv);
+INCLUDE_ASM("scripter/scriptdbobject", GetSSXActorHeader__FP19cScriptPlayerEntity);
 #ifdef SKIP_ASM
 /**
  * Returns the actor header of an actor script entity (a cScriptPlayerEntity): its mpHeader.
@@ -458,16 +446,15 @@ INCLUDE_ASM("scripter/scriptdbobject", GetSSXActorHeader__FPv);
  * @param pPlayer  the script entity player (a cScriptPlayerEntity)
  * @return the header
  */
-tSSXHeaderActor* GetSSXActorHeader(void* pPlayer)
+tSSXHeaderActor* GetSSXActorHeader(cScriptPlayerEntity* pPlayer)
 {
-    cScriptPlayerEntity* entity = (cScriptPlayerEntity*)pPlayer;
-    return (tSSXHeaderActor*)entity->mpHeader;
+    return (tSSXHeaderActor*)pPlayer->mpHeader;
 }
 #endif
 
 
 //100%
-INCLUDE_ASM("scripter/scriptdbobject", GetSSXActorHeader1__FPv);
+INCLUDE_ASM("scripter/scriptdbobject", GetSSXActorHeader__FP19cScriptPlayerEntityi);
 #ifdef SKIP_ASM
 /**
  * Returns the custom header of variation @p variationIndex of an actor script entity's script
@@ -477,9 +464,9 @@ INCLUDE_ASM("scripter/scriptdbobject", GetSSXActorHeader1__FPv);
  * @param variationIndex  the variation index
  * @return the header, or 0 when the variation has none
  */
-void* GetSSXActorHeader1(void* pPlayer, int variationIndex)
+tSSXHeaderActor* GetSSXActorHeader(cScriptPlayerEntity* pPlayer, int variationIndex)
 {
-    return ((cScriptPlayerEntity*)pPlayer)->GetHeader(variationIndex);
+    return (tSSXHeaderActor*)pPlayer->GetHeader(variationIndex);
 }
 #endif
 
@@ -503,7 +490,7 @@ extern "C" void* GetSSXActorHeader2(char* pScriptData, int entityIndex, int vari
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptdbobject", GetSSXActorFrame);
+INCLUDE_ASM("scripter/scriptdbobject", GetSSXActorFrame__FP19cScriptPlayerEntityP14tSSXFrameActor);
 #ifdef SKIP_ASM
 /**
  * Samples an actor script entity's channels into an actor frame.
@@ -515,26 +502,25 @@ INCLUDE_ASM("scripter/scriptdbobject", GetSSXActorFrame);
  * @param pPlayer  the script entity player (a cScriptPlayerEntity)
  * @param frame  the actor frame to fill (On Tour tSSXFrameActor* pFrame)
  */
-extern "C" void GetSSXActorFrame(void* pPlayer, tSSXFrameActor* frame)
+void GetSSXActorFrame(cScriptPlayerEntity* pPlayer, tSSXFrameActor* pFrame)
 {
-    cScriptPlayerEntity* entity = (cScriptPlayerEntity*)pPlayer;
-    frame->numMainAnim = *(int*)entity->GetChannel(0)->GetValue();
-    frame->pMainAnimList = (tMainAnim*)entity->GetChannel(0)->GetCustom();
-    frame->numSound = *(int*)entity->GetChannel(1)->GetValue();
-    frame->pSoundList = (tSound*)entity->GetChannel(1)->GetCustom();
-    frame->numSpeechEvent = *(int*)entity->GetChannel(2)->GetValue();
-    frame->pSpeechEventArray = (tSpeechEvent*)entity->GetChannel(2)->GetCustom();
-    frame->posX = *(float*)entity->GetChannel(3)->GetValue();
-    frame->posY = *(float*)entity->GetChannel(4)->GetValue();
-    frame->posZ = *(float*)entity->GetChannel(5)->GetValue();
-    frame->rotX = *(float*)entity->GetChannel(6)->GetValue();
-    frame->rotY = *(float*)entity->GetChannel(7)->GetValue();
-    frame->rotZ = *(float*)entity->GetChannel(8)->GetValue();
+    pFrame->numMainAnim = *(int*)pPlayer->GetChannel(0)->GetValue();
+    pFrame->pMainAnimList = (tMainAnim*)pPlayer->GetChannel(0)->GetCustom();
+    pFrame->numSound = *(int*)pPlayer->GetChannel(1)->GetValue();
+    pFrame->pSoundList = (tSound*)pPlayer->GetChannel(1)->GetCustom();
+    pFrame->numSpeechEvent = *(int*)pPlayer->GetChannel(2)->GetValue();
+    pFrame->pSpeechEventArray = (tSpeechEvent*)pPlayer->GetChannel(2)->GetCustom();
+    pFrame->posX = *(float*)pPlayer->GetChannel(3)->GetValue();
+    pFrame->posY = *(float*)pPlayer->GetChannel(4)->GetValue();
+    pFrame->posZ = *(float*)pPlayer->GetChannel(5)->GetValue();
+    pFrame->rotX = *(float*)pPlayer->GetChannel(6)->GetValue();
+    pFrame->rotY = *(float*)pPlayer->GetChannel(7)->GetValue();
+    pFrame->rotZ = *(float*)pPlayer->GetChannel(8)->GetValue();
 }
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptdbobject", GetSSXGameStateManagerFrame);
+INCLUDE_ASM("scripter/scriptdbobject", GetSSXGameStateManagerFrame__FP19cScriptPlayerEntityP25tSSXFrameGameStateManager);
 #ifdef SKIP_ASM
 /**
  * Reads this frame's values of a game-state script entity from its channel 0: numGameState is the current value
@@ -543,17 +529,15 @@ INCLUDE_ASM("scripter/scriptdbobject", GetSSXGameStateManagerFrame);
  * @param pPlayer  the script entity player (a cScriptPlayerEntity)
  * @param out  the tSSXFrameGameStateManager to fill (On Tour pFrame)
  */
-extern "C" void GetSSXGameStateManagerFrame(void* pPlayer, void* out)
+void GetSSXGameStateManagerFrame(cScriptPlayerEntity* pPlayer, tSSXFrameGameStateManager* pFrame)
 {
-    cScriptPlayerEntity* entity = (cScriptPlayerEntity*)pPlayer;
-    tSSXFrameGameStateManager* frame = (tSSXFrameGameStateManager*)out;
-    frame->numGameState = *(int*)entity->GetChannel(0)->GetValue();
-    frame->pGameStateList = (tGameState*)entity->GetChannel(0)->GetCustom();
+    pFrame->numGameState = *(int*)pPlayer->GetChannel(0)->GetValue();
+    pFrame->pGameStateList = (tGameState*)pPlayer->GetChannel(0)->GetCustom();
 }
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptdbobject", GetSSXGameEventFrame);
+INCLUDE_ASM("scripter/scriptdbobject", GetSSXGameEventFrame__FP19cScriptPlayerEntityP18tSSXFrameGameEvent);
 #ifdef SKIP_ASM
 /**
  * Reads this frame's values of a game-event script entity: for channels 0-4, @p out[2i] is the current value (virtual
@@ -562,19 +546,18 @@ INCLUDE_ASM("scripter/scriptdbobject", GetSSXGameEventFrame);
  * @param pPlayer  the script entity player (a cScriptPlayerEntity)
  * @param out  receives ten words
  */
-extern "C" void GetSSXGameEventFrame(void* pPlayer, tSSXFrameGameEvent* out)
+void GetSSXGameEventFrame(cScriptPlayerEntity* pPlayer, tSSXFrameGameEvent* pFrame)
 {
-    cScriptPlayerEntity* entity = (cScriptPlayerEntity*)pPlayer;
-    out->numWorldScriptEvent = *(int*)entity->GetChannel(0)->GetValue();
-    out->pWorldScriptEventArray = (tWorldScriptEvent*)entity->GetChannel(0)->GetCustom();
-    out->numMusicEvent = *(int*)entity->GetChannel(1)->GetValue();
-    out->pMusicEventArray = (tMusicEvent*)entity->GetChannel(1)->GetCustom();
-    out->numSpeechEvent = *(int*)entity->GetChannel(2)->GetValue();
-    out->pSpeechEventArray = (tSpeechEvent*)entity->GetChannel(2)->GetCustom();
-    out->numSound = *(int*)entity->GetChannel(3)->GetValue();
-    out->pSoundList = (tSound*)entity->GetChannel(3)->GetCustom();
-    out->numEnviroState = *(int*)entity->GetChannel(4)->GetValue();
-    out->pEnviroStateList = (tEnviroState*)entity->GetChannel(4)->GetCustom();
+    pFrame->numWorldScriptEvent = *(int*)pPlayer->GetChannel(0)->GetValue();
+    pFrame->pWorldScriptEventArray = (tWorldScriptEvent*)pPlayer->GetChannel(0)->GetCustom();
+    pFrame->numMusicEvent = *(int*)pPlayer->GetChannel(1)->GetValue();
+    pFrame->pMusicEventArray = (tMusicEvent*)pPlayer->GetChannel(1)->GetCustom();
+    pFrame->numSpeechEvent = *(int*)pPlayer->GetChannel(2)->GetValue();
+    pFrame->pSpeechEventArray = (tSpeechEvent*)pPlayer->GetChannel(2)->GetCustom();
+    pFrame->numSound = *(int*)pPlayer->GetChannel(3)->GetValue();
+    pFrame->pSoundList = (tSound*)pPlayer->GetChannel(3)->GetCustom();
+    pFrame->numEnviroState = *(int*)pPlayer->GetChannel(4)->GetValue();
+    pFrame->pEnviroStateList = (tEnviroState*)pPlayer->GetChannel(4)->GetCustom();
 }
 #endif
 

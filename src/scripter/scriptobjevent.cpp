@@ -36,8 +36,6 @@
 #ifdef SKIP_ASM
 extern "C" void Update__15cScriptObjEvent(cScriptObjEvent* self);
 extern "C" tBELocationDB* getLocation__C19cBENewRaceInterface(void* iface);
-tSSXScriptHeader* GetSSXScriptHeader(void* pPlayer) __asm__("GetSSXScriptHeader__FPv");
-extern "C" void GetSSXGameEventFrame(void* pPlayer, tSSXFrameGameEvent* out);
 #endif
 
 //100%
@@ -74,7 +72,7 @@ INCLUDE_ASM("scripter/scriptobjevent", Update__15cScriptObjEvent);
  * cAudioInterface::bxAudio() +0x118 then +0x1D8) and cleared; any other slot is cleared once
  * cBankMonitor_BANKMONITOR_GetHandle no longer finds the sound. If the flag at +0xF4 (On Tour mCheckForStopOnSpeechEnd)
  * is set it is cleared, and when cSpeechSys::CanTakeSpeech(audio + 0x5560, 0) returns non-zero the playing NIS list's scripts are
- * skipped (cSSXScriptEngine_SkipNISListScripts).
+ * skipped (cSSXScriptEngine::SkipNISListScripts).
  */
 void cScriptObjEvent::Update()
 {
@@ -99,7 +97,7 @@ void cScriptObjEvent::Update()
     if (mCheckForStopOnSpeechEnd != 0) {
         mCheckForStopOnSpeechEnd = 0;
         if (snd->CanTakeSpeech(0) != 0) {
-            ScriptEngine->SkipNISListScripts(ScriptEngine->mPlayingNISList, 1, true);
+            ScriptEngine->SkipNISListScripts((eNISList)ScriptEngine->GetActiveNIS(), 1, true);
         }
     }
 }
@@ -128,7 +126,7 @@ void cScriptObjEvent::OnStartObjectUse(int playerID)
     mNumAbortWorldScripts = 0;
     mHasTriggeredSpeechEvents = 0;
     mCheckForStopOnSpeechEnd = 0;
-    tSSXScriptHeader* info = (tSSXScriptHeader*)((char*)GetSSXScriptHeader(mpEntity->mpOwner));
+    tSSXScriptHeader* info = GetSSXScriptHeader(mpEntity->mpOwner);
     int key = info->bankNum;
     mpSoundBankInfo = (tScriptSoundBankInfo*)ScriptEngine->GetSoundBankInfo(key);
     tScriptObjEventSound* soundSlot = ((&mSounds[0]));
@@ -211,9 +209,6 @@ bool cScriptObjEvent::IsMatchingEntity(cScriptPlayerEntity* pEntity, int type)
 //100%
 INCLUDE_ASM("scripter/scriptobjevent", OnInSeqKeyEvent__15cScriptObjEventP19cScriptPlayerEntityifi);
 #ifdef SKIP_ASM
-// PORT: the unit declares cSSXScriptEngine::GetTransportWorldSectionID with no parameters; this caller passes the
-// engine in $a0.
-int cSSXScriptEngine_GetTransportWorldSectionID_08E8(void* engine) __asm__("GetTransportWorldSectionID__16cSSXScriptEngine");
 // The "no link" hash: a const global with a dynamic initializer (set by the scripter's static init).
 // const with a dynamic initializer: set once by __sti__all_in_one_scripter_cpp (=
 extern const int kNoScriptHashID_view __asm__("kNoScriptHashID");
@@ -270,8 +265,8 @@ void cScriptObjEvent::OnInSeqKeyEvent(cScriptPlayerEntity* obj, int entityType, 
     GetSSXGameEventFrame(obj, &info);
     void* iface0 = cBE::getBE()->getInterface(0);
     int owner;
-    if (*(signed char*)GetSSXScriptHeader(obj->mpOwner) != 0) {
-        owner = cSSXScriptEngine_GetTransportWorldSectionID_08E8(ScriptEngine);
+    if (GetSSXScriptHeader(obj->mpOwner)->isTransport) {
+        owner = ScriptEngine->GetTransportWorldSectionID();
     } else {
         cSectionMan* mgr = SSXApp->Game->SectionMan;
         owner = mgr->getWorldSectionIDFromBELocationID(getLocation__C19cBENewRaceInterface(iface0)->locationID);

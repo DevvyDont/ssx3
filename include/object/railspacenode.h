@@ -16,6 +16,8 @@ struct cRailSpaceNode : cTypedSpaceNode {
 // The same for a rail that bends.
 struct cFlexRailSpaceNode : cTypedSpaceNode {
     cFlexRailNode* FlexNode;
+
+    cFlexRailSpaceNode() { settype(kSNT_FlexRail); }
 };
 
 CHECK_OFFSET(cRailSpaceNode, Rail, 0x0C);

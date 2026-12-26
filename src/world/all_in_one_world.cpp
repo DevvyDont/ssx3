@@ -99,9 +99,9 @@ INCLUDE_ASM("world/all_in_one_world", getWScriptScript__C18cWScriptCacheEntryUi)
  * @param i  index of the script within the section
  * @return the script's code pointer, or 0 when the entry is not loaded
  */
-int cWScriptCacheEntry::getWScriptScript(unsigned int i) const
+const char* cWScriptCacheEntry::getWScriptScript(unsigned int i) const
 {
-    if (*(short*)this == kWSCacheState_Ready) {
+    if (mState == kWSCacheState_Ready) {
         tScriptFileHeader* data = mpScriptHeader;
         return data->WScriptScriptHeaders[i].ScriptCode;
     }
@@ -120,9 +120,9 @@ INCLUDE_ASM("world/all_in_one_world", getNumGlobalScripts__C18cWScriptCacheEntry
  */
 int cWScriptCacheEntry::getNumGlobalScripts() const
 {
-    if (*(short*)this == kWSCacheState_Ready) {
+    if (mState == kWSCacheState_Ready) {
         tScriptFileHeader* data = mpScriptHeader;
-        if (((void*)data) != 0) {
+        if (data != 0) {
             return data->NumGlobalScriptData;
         }
     }
@@ -139,12 +139,12 @@ INCLUDE_ASM("world/all_in_one_world", getGlobalScripts__C18cWScriptCacheEntry);
  * @return the pointer at +0x14 of the entry's data (+0x8) when the entry's state (mState) is kWSCacheState_Ready and
  *         it has data, else 0
  */
-int cWScriptCacheEntry::getGlobalScripts() const
+const tWScriptGlobalData* cWScriptCacheEntry::getGlobalScripts() const
 {
-    if (*(short*)this == kWSCacheState_Ready) {
+    if (mState == kWSCacheState_Ready) {
         tScriptFileHeader* data = mpScriptHeader;
-        if (((void*)data) != 0) {
-            return data->GlobalScriptDataOff;
+        if (data != 0) {
+            return data->GlobalScriptData;
         }
     }
     return 0;
@@ -161,9 +161,9 @@ INCLUDE_ASM("world/all_in_one_world", getNumProcessScripts__C18cWScriptCacheEntr
  */
 int cWScriptCacheEntry::getNumProcessScripts() const
 {
-    if (*(short*)this == kWSCacheState_Ready) {
+    if (mState == kWSCacheState_Ready) {
         tScriptFileHeader* data = mpScriptHeader;
-        if (((void*)data) != 0) {
+        if (data != 0) {
             return data->NumProcessScriptData;
         }
     }
@@ -179,12 +179,12 @@ INCLUDE_ASM("world/all_in_one_world", getProcessScripts__C18cWScriptCacheEntry);
  *
  * @return the pointer at +0x2C of the entry's data when the entry is kWSCacheState_Ready and has data, else 0
  */
-int cWScriptCacheEntry::getProcessScripts() const
+const tWScriptProcessData* cWScriptCacheEntry::getProcessScripts() const
 {
-    if (*(short*)this == kWSCacheState_Ready) {
+    if (mState == kWSCacheState_Ready) {
         tScriptFileHeader* data = mpScriptHeader;
-        if (((void*)data) != 0) {
-            return data->ProcessScriptDataOff;
+        if (data != 0) {
+            return data->ProcessScriptData;
         }
     }
     return 0;
@@ -202,9 +202,9 @@ INCLUDE_ASM("world/all_in_one_world", getNumMissionScripts__C18cWScriptCacheEntr
  */
 int cWScriptCacheEntry::getNumMissionScripts() const
 {
-    if (*(short*)this == kWSCacheState_Ready) {
+    if (mState == kWSCacheState_Ready) {
         tScriptFileHeader* data = mpScriptHeader;
-        if (((void*)data) != 0) {
+        if (data != 0) {
             return data->NumMissionScriptData;
         }
     }
@@ -221,12 +221,12 @@ INCLUDE_ASM("world/all_in_one_world", getMissionScripts__C18cWScriptCacheEntry);
  * @return the pointer at +0x24 of the entry's data (+0x8) when the entry's state (mState) is kWSCacheState_Ready and
  *         it has data, else 0
  */
-int cWScriptCacheEntry::getMissionScripts() const
+const tWScriptMissionData* cWScriptCacheEntry::getMissionScripts() const
 {
-    if (*(short*)this == kWSCacheState_Ready) {
+    if (mState == kWSCacheState_Ready) {
         tScriptFileHeader* data = mpScriptHeader;
-        if (((void*)data) != 0) {
-            return data->MissionScriptDataOff;
+        if (data != 0) {
+            return data->MissionScriptData;
         }
     }
     return 0;

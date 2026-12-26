@@ -1,172 +1,74 @@
-#include "vtable.h"
 #include "common.h"
-#include "be/beintoption.h"
-#include "scripter/scriptobjcammgr.h"
-#include "visualfx/transitionman.h"
-#include "sound/ssxaudio.h"
-#include "ui/uiengine.h"
-#include "scripter/datamanager.h"
-#include "scripter/nislist.h"
-#include "scripter/bxscriptengine.h"
-#include "inseq/scriptplayermain.h"
 #include "scripter/ssxscriptengine.h"
-#include "main/game.h"
-#include "main/ssxapp.h"
-#include "be/be.h"
-#include "visualfx/cutscenetransitionman.h"
-#include "bx/bxutil.h"
-#include "bx/memory.h"
-#include "ealib/filesys.h"
-#include "ealib/mem.h"
-#include "scripter/scriptdbobject.h"
-#include "scripter/scriptobjevent.h"
-#include "scripter/scriptobjgs.h"
-#include "sound/audiointerface.h"
-#include "visualfx/renderstateman.h"
-#include "eefpu.h"
-#include "vu0.h"
-#include "scripter/scriptobjtransition.h"
-#include "camera/camera.h"
-#include "camera/cameracontroller.h"
-#include "camera/script/scriptcontroller.h"
-#include "world/instancerecord.h"
-#include "visualfx/transitionobj.h"
-#include "path/pathsys.h"
-#include "bx/math3d.h"
-#include "main/gameviewman.h"
+
+#include "ai/ai.h"
+#include "ai/computer.h"
 #include "ai/player.h"
+#include "ai/rider.h"
+#include "be/be.h"
+#include "be/beintnetwork.h"
+#include "be/beintnewrace.h"
+#include "be/beintplayer.h"
+#include "be/belibrary.h"
+#include "bx/bx.h"
+#include "bx/bxstring.h"
+#include "bx/bxutil.h"
+#include "bx/mathconst.h"
+#include "bx/matrixvu.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "ealib/asyncfile.h"
+#include "ealib/file.h"
+#include "ealib/hlafile.h"
+#include "ealib/mem.h"
+#include "eefpu.h"
+#include "fe/bxloadindicator.h"
 #include "input/input.h"
 #include "input/inputpad.h"
 #include "inseq/scriptplayerentity.h"
-#include "ai/rider.h"
-#include "scripter/scriptobjcamera.h"
-#include "scripter/scriptobj.h"
-#include "scripter/scsndmgr.h"
-#include "scripter/scriptdatabaseobject.h"
-#include "bx/bxstring.h"
-#include "render/ps2graphicsman.h"
-#include "be/beintnewrace.h"
-#include "be/beintnetwork.h"
-#include "world/world.h"
-#include "ai/ai.h"
-#include "ai/computer.h"
-#include "main/gamemode.h"
-#include "placementnew.h"
-#include "pc_hook.h"
-#include "be/beintplayer.h"
-#include "be/belibrary.h"
-#include "camera/race/racecontroller.h"
-#include "fe/bxloadindicator.h"
-#include "main/sectionman.h"
-#include "wscript/wscriptman.h"
-#include "bx/bx.h"
-#include "bx/cubicspline.h"
+#include "inseq/scriptplayermain.h"
+#include "intersect/bxnash.h"
 #include "libc.h"
+#include "main/game.h"
+#include "main/gamemode.h"
+#include "main/gameviewman.h"
+#include "main/ssxapp.h"
+#include "path/pathsys.h"
+#include "pc_hook.h"
+#include "render/ps2graphicsman.h"
+#include "scripter/scriptdbobject.h"
+#include "scripter/scriptobjcamera.h"
+#include "scripter/scriptobjtransition.h"
+#include "sound/audiointerface.h"
+#include "sound/ssxaudio.h"
+#include "ui/uiengine.h"
+#include "visualfx/renderstateman.h"
+#include "visualfx/transitionobj.h"
+#include "world/instancerecord.h"
+#include "world/world.h"
 
-extern "C" int* FILE_loadz(const char* name, int flags);
+extern const char* kpScriptMasterTableFilename;
+extern const char* kpScriptMasterTableDebugFilename;
+extern const char* kScriptMainDataBankFilename;
+extern int kRoleToFilterEnumMappingTable[];     // an actor's part in a script: an eSSXScriptSubject, or -1 for anybody
 
 //100%
-INCLUDE_ASM("scripter/ssxscriptengine", tSSXScriptBankInfo_Clear__FPv);
+INCLUDE_ASM("scripter/ssxscriptengine", Clear__18tSSXScriptBankInfo);
 #ifdef SKIP_ASM
-/**
- * Resets a script bank info record: zeroes its words at +0x0, +0x8 and +0xC and sets +0x4 to -1.
- */
-void tSSXScriptBankInfo_Clear(void* vvself)
+void tSSXScriptBankInfo::Clear()
 {
-    tSSXScriptBankInfo* vself = (tSSXScriptBankInfo*)vvself;
-    tSSXScriptBankInfo* self = (tSSXScriptBankInfo*)vself;
-    *(int*)self = 0;
-    self->dataIdentifier = -1;
-    self->asyncHandle = 0;
-    self->dynamicMem = 0;
+    dataBankHandle = 0;
+    dataIdentifier = -1;
+    asyncHandle = 0;
+    dynamicMem = false;
 }
 #endif
 
 //100%
-INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_cSSXScriptEngine);
+INCLUDE_ASM("scripter/ssxscriptengine", __16cSSXScriptEngine);
 #ifdef SKIP_ASM
-extern "C" void __15cBXScriptEngine(void* self);
-extern "C" void __10cVidEngine(void* self);
-// cDataManager::cDataManager(memFlags, maxDataInstances), called on the base in place
-extern "C" cDataManager* cDataManager_construct(void* self, int memFlags, int maxDataInstances)
-    __asm__("__12cDataManagerii");
-extern "C" void __12cScriptObjGS(void* self);
-extern "C" void __15cScriptObjEvent(void* self);
-extern "C" void __22cScriptAnimBankManageriii(void* self, int flags, int a2, int a3);
-extern "C" void __23cScriptSoundBankManageriii(void* self, int flags, int a2, int a3);
-
-// The engine's two camera managers (cSSXScriptEngine::mObjectCameraManager) as one object, built in place by the
-// engine's ctor and destroyed by its dtor: g++ runs its member-array loops over them, as retail does (a placement new[]
-// of the managers themselves would add an array cookie).
-struct sScriptObjCameraManagerPair {
-    cScriptObjCameraManager mManagers[2];
-    static void* operator new(unsigned int, void* p) { return p; }
-};
-
-
-#if RETAIL_VTABLES
-/**
- * Constructs the script engine: its bases and member objects, then empty state.
- *
- * Builds the script, video and data-manager bases (256 data instances), the two object camera managers, the
- * game-state and event objects and the animation and sound bank managers; registers itself as the engine
- * instance (cSSXScriptEngine::mpScriptEngine); no NIS list playing (2), no bank attaching (10), no anchor tables and
- * empty banks.
- *
- * @return @p self
- */
-extern "C" cSSXScriptEngine* cSSXScriptEngine_cSSXScriptEngine(cSSXScriptEngine* self)
-{
-    __15cBXScriptEngine(self);
-    __10cVidEngine(&self->mpPlayer);
-    cDataManager_construct((cDataManager*)(&self->mMaxDataInstances), 0, 0x100);
-    VPTR_AT(self, SSXSCRIPTENGINE_INSEQCOMM_VPTR) = cSSXScriptEngine_cInSeqComm_vtbl;
-    VPTR_AT(self, SSXSCRIPTENGINE_VIDENGINE_VPTR) = cSSXScriptEngine_cVidEngine_vtbl;
-    VPTR_AT(self, SSXSCRIPTENGINE_DATAMANAGER_VPTR) = cSSXScriptEngine_cDataManager_vtbl;
-    VPTR_AT(self, SSXSCRIPTENGINE_VPTR) = cSSXScriptEngine_vtbl;
-    new (self->mObjectCameraManager) sScriptObjCameraManagerPair;
-    __12cScriptObjGS(&self->mObjectGameState);
-    __15cScriptObjEvent(&self->mObjectEvent);
-    __22cScriptAnimBankManageriii(&self->mAnimationBankManager, 0, 10, 0xF0);
-    __23cScriptSoundBankManageriii(&self->mSoundBankManager, 0, 10, 17);
-    self->mpMasterTableHeader = 0;
-    self->mpMasterTable = 0;
-    self->mpMasterTableDebug = 0;
-    self->mFilterTableAsyncHandle = 0;
-    self->mpFilterTableHeader = 0;
-    self->mpCategoryFilterTable = 0;
-    self->mpSetupInfoHeap = 0;
-    self->mpSetupInfoUnused = 0;
-    cSSXScriptEngine::mpScriptEngine = self;
-    self->mCurrAttachingBankNum = 10;
-    self->mPlayingNISList = 2;
-    self->mpNISLists = 0;
-    self->mNumFramesNoSkip = 0;
-    self->mNumAsyncs = 0;
-    self->mpIdleLists = 0;
-    int i;
-    for (i = 49; i >= 0; i--) {
-        self->mpAnchorTableDB[i] = 0;
-    }
-    for (i = 0; i < 10; i++) {
-        tSSXScriptBankInfo_Clear(&self->mScriptDataBanks[i]);
-    }
-    for (i = 0; i < 2; i++) {
-        self->mObjectCameraManager[i].SetViewIndex(i);
-    }
-    return self;
-}
-#else
-/**
- * Constructs the script engine: its bases and member objects, then empty state.
- *
- * The bases are the script engine, the video engine and a data manager for 256 data instances; the members the two
- * object camera managers (each then told its view index), the game-state and event objects and the animation (10
- * banks from 240) and sound (10 banks from 17) bank managers. Registers itself as the engine instance
- * (cSSXScriptEngine::mpScriptEngine); no NIS list playing, no bank attaching (10), no anchor tables and empty banks.
- */
 cSSXScriptEngine::cSSXScriptEngine()
-    : cDataManager(0, 256), mAnimationBankManager(0, 10, 240), mSoundBankManager(0, 10, 17)
+    : cDataManager(0, 256), mAnimationBankManager(0, kNumScriptBanks, 240), mSoundBankManager(0, kNumScriptBanks, 17)
 {
     mpMasterTableHeader = 0;
     mpMasterTable = 0;
@@ -176,113 +78,46 @@ cSSXScriptEngine::cSSXScriptEngine()
     mpCategoryFilterTable = 0;
     mpSetupInfoHeap = 0;
     mpSetupInfoUnused = 0;
-    cSSXScriptEngine::mpScriptEngine = this;
-    mCurrAttachingBankNum = 10;
+    mpScriptEngine = this;
+    mCurrAttachingBankNum = kNumScriptBanks;
     mPlayingNISList = keNISList_Num;
     mpNISLists = 0;
     mNumFramesNoSkip = 0;
     mNumAsyncs = 0;
     mpIdleLists = 0;
-    for (int section = 49; section >= 0; section--) {
-        mpAnchorTableDB[section] = 0;
-    }
-    for (int bank = 0; bank < 10; bank++) {
-        tSSXScriptBankInfo_Clear(&mScriptDataBanks[bank]);
-    }
-    for (int view = 0; view < 2; view++) {
-        mObjectCameraManager[view].SetViewIndex(view);
-    }
+    int i;
+    for (i = 0; i < kMAX_SECTIONS; i++) mpAnchorTableDB[i] = 0;
+    for (i = 0; i < kNumScriptBanks; i++) mScriptDataBanks[i].Clear();
+    for (i = 0; i < 2; i++) mObjectCameraManager[i].SetViewIndex(i);
 }
-#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
-INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine__cSSXScriptEngine);
+INCLUDE_ASM("scripter/ssxscriptengine", _$_16cSSXScriptEngine);
 #ifdef SKIP_ASM
-extern "C" void DeInitOnce__16cSSXScriptEngine(cSSXScriptEngine* self);
-extern "C" void cScriptObject__cScriptObject(void* self, int flags) __asm__("_$_13cScriptObject");
-extern "C" void cDataManager_destroy(void* self, int flags) __asm__("_$_12cDataManager");   // ~cDataManager()
-extern "C" void cVidEngine_destroy(void* self, int flags) __asm__("_$_10cVidEngine");   // ~cVidEngine()
-extern "C" void cBXScriptEngine_destroy(void* self, int flags) __asm__("_$_15cBXScriptEngine");   // ~cBXScriptEngine()
-
-
-#if RETAIL_VTABLES
-/**
- * Destroys the script engine: runs DeInitOnce() if needed, then destroys the members and bases in reverse
- * order.
- *
- * @param flags  g++ destructor flags, passed to the base destructor; bit 0 set frees the object's memory
- */
-// Script manager destructor: members in reverse order, then the base.
-extern "C" void cSSXScriptEngine__cSSXScriptEngine(cSSXScriptEngine* self, int flags)
-{
-    VPTR_AT(self, SSXSCRIPTENGINE_INSEQCOMM_VPTR) = cSSXScriptEngine_cInSeqComm_vtbl;
-    VPTR_AT(self, SSXSCRIPTENGINE_VIDENGINE_VPTR) = cSSXScriptEngine_cVidEngine_vtbl;
-    VPTR_AT(self, SSXSCRIPTENGINE_DATAMANAGER_VPTR) = cSSXScriptEngine_cDataManager_vtbl;
-    VPTR_AT(self, SSXSCRIPTENGINE_VPTR) = cSSXScriptEngine_vtbl;
-    if (self->mpMasterTableHeader != 0) {
-        self->DeInitOnce();
-    }
-    cSSXScriptEngine::mpScriptEngine = 0;
-    self->mSoundBankManager.cScriptSoundBankManager::~cScriptSoundBankManager();   // qualified: not a virtual call
-    self->mAnimationBankManager.cScriptAnimBankManager::~cScriptAnimBankManager();
-    VPTR_AT(&self->mObjectEvent, SCRIPTOBJEVENT_SCRIPTOBJECT_VPTR) = cScriptObjEvent_cScriptObject_vtbl;
-    VPTR_OF(cInSeqCommEntity, &self->mObjectEvent) = cScriptObjEvent_vtbl;
-    cScriptObject& eventObject = self->mObjectEvent;
-    cScriptObject__cScriptObject(&eventObject, 0);
-    VPTR_AT(&self->mObjectGameState, SCRIPTOBJGS_SCRIPTOBJECT_VPTR) = cScriptObjGS_cScriptObject_vtbl;
-    VPTR_OF(cInSeqCommEntity, &self->mObjectGameState) = cScriptObjGS_vtbl;
-    cScriptObject& gameStateObject = self->mObjectGameState;
-    cScriptObject__cScriptObject(&gameStateObject, 0);
-    ((sScriptObjCameraManagerPair*)self->mObjectCameraManager)->~sScriptObjCameraManagerPair();  // last to first
-    cDataManager_destroy((cDataManager*)(&self->mMaxDataInstances), 0);
-    cVidEngine_destroy(&self->mpPlayer, 0);
-    cBXScriptEngine_destroy(((char*)self), flags);
-}
-#else
-/**
- * Destroys the script engine: runs DeInitOnce() if the master table is still loaded and clears the engine instance
- * (cSSXScriptEngine::mpScriptEngine); the members (bank managers, event and game-state objects, the camera managers
- * last to first) and then the bases go in reverse order.
- */
 cSSXScriptEngine::~cSSXScriptEngine()
 {
-    if (mpMasterTableHeader != 0) {
-        DeInitOnce();
-    }
-    cSSXScriptEngine::mpScriptEngine = 0;
+    if (mpMasterTableHeader != 0) DeInitOnce();
+    mpScriptEngine = 0;
 }
-#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", InitOnce__16cSSXScriptEngine);
 #ifdef SKIP_ASM
-/**
- * Loads the script master table (and its debug name table) and sets up the base script engine for it.
- *
- * With the debug table, each script's name offset becomes a pointer into it; without it, the names are 0.
- * Then
- * SetupBXEngine() is called with the script count, 10 and 0x4000.
- */
-// PORT: the file's 32-bit name offsets are rebased in place into pointers (tSSXHiveScriptNameDebug).
+// Loads the master table, which is the same for every course.
 void cSSXScriptEngine::InitOnce()
 {
-    tSSXHiveScriptMasterTableHeader* hdr =
-        (tSSXHiveScriptMasterTableHeader*)((void*)FILE_loadz(kpScriptMasterTableFilename, 0));
-    mpMasterTableHeader = hdr;
-    mpMasterTable = &hdr->masterTableStart;
-    char* base = (char*)((void*)FILE_loadz(kpScriptMasterTableDebugFilename, 0));
-    mpMasterTableDebug = base;
-    if (base != 0) {
+    mpMasterTableHeader = (tSSXHiveScriptMasterTableHeader*)FILE_loadz(kpScriptMasterTableFilename, 0);
+    mpMasterTable = &mpMasterTableHeader->masterTableStart;
+    mpMasterTableDebug = (char*)FILE_loadz(kpScriptMasterTableDebugFilename, 0);
+    if (mpMasterTableDebug != 0) {
         for (int i = 0; i < mpMasterTableHeader->numScripts; i++) {
             mpMasterTable[i].debugNamePtr.pScriptName =
                 mpMasterTableDebug + mpMasterTable[i].debugNamePtr.scriptNameOffset;
         }
     } else {
-        for (int i = 0; i < mpMasterTableHeader->numScripts; i++) {
-            mpMasterTable[i].debugNamePtr.pScriptName = 0;
-        }
+        for (int i = 0; i < mpMasterTableHeader->numScripts; i++) mpMasterTable[i].debugNamePtr.pScriptName = 0;
     }
     mNumFramesNoSkip = 0;
     mNumAsyncs = 0;
@@ -293,19 +128,11 @@ void cSSXScriptEngine::InitOnce()
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", DeInitOnce__16cSSXScriptEngine);
 #ifdef SKIP_ASM
-/**
- * Releases what the script engine's InitOnce set up: the BX script engine and the script master tables.
- *
- * Purges the BX engine, frees the master table header and, when loaded, the debug table, then clears
- * mpMasterTableHeader, mpMasterTable, mpMasterTableDebug and mNumFramesNoSkip.
- */
 void cSSXScriptEngine::DeInitOnce()
 {
     PurgeBXEngine();
     MEM_free(mpMasterTableHeader);
-    if (mpMasterTableDebug != 0) {
-        MEM_free(mpMasterTableDebug);
-    }
+    if (mpMasterTableDebug != 0) MEM_free(mpMasterTableDebug);
     mpMasterTableHeader = 0;
     mpMasterTable = 0;
     mpMasterTableDebug = 0;
@@ -316,52 +143,29 @@ void cSSXScriptEngine::DeInitOnce()
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", Load__16cSSXScriptEngine);
 #ifdef SKIP_ASM
-// PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-// PORT: cSSXScriptEngine::SyncLoadScriptBank is defined with six params; this caller passes a seventh (0) in $t2.
-extern "C" void cSSXScriptEngine_SyncLoadScriptBank_7(void* self, int i, const char* name, int flags, int key, int* buf, int x)
-    __asm__("SyncLoadScriptBank__16cSSXScriptEngineiPCciiPi");
-
-
-
-
-/**
- * Sets up the script engine for a game: setup-info pool, main script bank, script objects and the NIS/idle
- * lists.
- *
- * Allocates the 10-entry setup-info free list ("SetupInfoHeap"), loads bank 0 synchronously from
- * data/scripts/scdat.big|data/scripts/scdat_main.big, initialises the four built-in script objects
- * (cScriptObject::InitScriptObject) and creates two NIS lists ("NISLists") and two idle lists ("IdleLists", one per
- * viewport).
- */
 void cSSXScriptEngine::Load()
 {
-    mpSetupInfoHeap = (tSSXScriptSetupInfoLinked*)operator_new(200, "SetupInfoHeap", 0, 0);
-    for (int i = 0; i < 10; i++)
-    {
+    mpSetupInfoHeap = new ("SetupInfoHeap", 0, 0) tSSXScriptSetupInfoLinked[kNumSetupInfos];
+    for (int i = 0; i < kNumSetupInfos; i++) {
         mpSetupInfoHeap[i].mainCharAIIndex = -1;
         mpSetupInfoHeap[i].supportChar0AIIndex = -1;
         mpSetupInfoHeap[i].supportChar1AIIndex = -1;
         mpSetupInfoHeap[i].viewIndex = -1;
         mpSetupInfoHeap[i].pNext = &mpSetupInfoHeap[i + 1];
     }
-    mpSetupInfoHeap[9].pNext = 0;
+    mpSetupInfoHeap[kNumSetupInfos - 1].pNext = 0;
     mpSetupInfoUnused = mpSetupInfoHeap;
-    cSSXScriptEngine_SyncLoadScriptBank_7(this, 0, kScriptMainDataBankFilename, 0, -1, 0, 0);
-    for (int i = 0; i < 2; i++)
-        mObjectCameraManager[i].InitScriptObject();
+    SyncLoadScriptBank(kScriptBank_Main, kScriptMainDataBankFilename, 0, -1, 0, 0);
+    for (int i = 0; i < 2; i++) mObjectCameraManager[i].InitScriptObject();
     mObjectGameState.InitScriptObject();
     mObjectEvent.InitScriptObject();
-    tNISList** pa = &mpNISLists;
-    *pa = new ("NISLists", 0, 0) tNISList[2];
     int i;
-    for (i = 0; i < 2; i++)
-        mpNISLists[i].mpNISEngine = this;
-    tNISList** pb = &mpIdleLists;
-    *pb = new ("IdleLists", 0, 0) tNISList[2];
-    for (i = 0; i < 2; i++)
-    {
+    mpNISLists = new ("NISLists", 0, 0) tNISList[keNISList_Num];
+    for (i = 0; i < keNISList_Num; i++) mpNISLists[i].mpNISEngine = this;
+    mpIdleLists = new ("IdleLists", 0, 0) tNISList[kNumIdleLists];
+    for (i = 0; i < kNumIdleLists; i++) {
         mpIdleLists[i].mpNISEngine = this;
-        mpIdleLists[i].mIsCutSceneHandler = 0;
+        mpIdleLists[i].mIsCutSceneHandler = false;
         mpIdleLists[i].mViewIndex = i;
     }
 }
@@ -370,42 +174,19 @@ void cSSXScriptEngine::Load()
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", Purge__16cSSXScriptEngine);
 #ifdef SKIP_ASM
-extern "C" void ForceEndScriptsAll__16cSSXScriptEngine(cSSXScriptEngine* self);
-extern "C" void PurgeTrack__16cSSXScriptEngine(cSSXScriptEngine* self);
-extern "C" void PurgeScriptBank__16cSSXScriptEnginei(cSSXScriptEngine* self, int idx);
-extern "C" void ClearNISPlayListState__16cSSXScriptEngine(cSSXScriptEngine* self);
-
-
-
-
-/**
- * Tears down what Load() and the track loads set up: ends all scripts and frees banks, lists and objects.
- *
- * Force-ends every script, releases all requests, de-initialises the built-in script objects, purges the
- * track
- * data and all 10 banks, detaches all data, resets the video engine, destroys the NIS and idle lists, frees
- * the
- * setup-info pool and clears the NIS play state.
- */
 void cSSXScriptEngine::Purge()
 {
     ForceEndScriptsAll();
     ReleaseRequestAll();
-    for (int i = 0; i < 2; i++) {
-        mObjectCameraManager[i].DeInitScriptObject();
-    }
+    for (int i = 0; i < 2; i++) mObjectCameraManager[i].DeInitScriptObject();
     mObjectGameState.DeInitScriptObject();
     mObjectEvent.DeInitScriptObject();
     PurgeTrack();
-    for (int i = 0; i < 10; i++) {
-        PurgeScriptBank(i);
-    }
+    for (int i = 0; i < kNumScriptBanks; i++) PurgeScriptBank(i);
     DetachAll();
     ResetVideoEngine();
     delete[] mpNISLists;
-    if (mpSetupInfoHeap != 0) {
-        cMemMan_free(mpSetupInfoHeap);
-    }
+    if (mpSetupInfoHeap != 0) cMemMan_free(mpSetupInfoHeap);
     delete[] mpIdleLists;
     cRenderStateMan::setInNIS(false);
     ClearNISPlayListState();
@@ -419,9 +200,6 @@ void cSSXScriptEngine::Purge()
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", Init__16cSSXScriptEngine);
 #ifdef SKIP_ASM
-/**
- * Clears the engine's NIS skip lockout, mNumFramesNoSkip (+0x554). cGame::gainFocus calls it.
- */
 void cSSXScriptEngine::Init()
 {
     mNumFramesNoSkip = 0;
@@ -431,12 +209,6 @@ void cSSXScriptEngine::Init()
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", DeInit__16cSSXScriptEngine);
 #ifdef SKIP_ASM
-/**
- * Leaves the script engine's per-game state: clears the NIS no-skip countdown.
- *
- * Stores 0 in mNumFramesNoSkip (+0x554), exactly what cSSXScriptEngine::Init (On Tour Init, called from
- * cGame::gainFocus) does too. cGame::loseFocus calls it on ScriptEngine.
- */
 void cSSXScriptEngine::DeInit()
 {
     mNumFramesNoSkip = 0;
@@ -446,86 +218,54 @@ void cSSXScriptEngine::DeInit()
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", Update__16cSSXScriptEngine);
 #ifdef SKIP_ASM
-/**
- * Runs one frame of the script engine: updates the lists, requests, video, cameras and the playing NIS.
- *
- * While a NIS list plays, a human rider pressing the skip input (0x6F) skips it when skipping is allowed and
- * the
- * no-skip countdown (mNumFramesNoSkip) is 0; the play state is cleared once the list stops playing, and with
- * the
- * "hud" UI state up the load indicator shows while the list is probably loading. Counts mNumFramesNoSkip
- * down.
- */
 void cSSXScriptEngine::Update()
 {
-    for (int i = 0; i < 2; i++)
-        mpNISLists[i].Update();
-    for (int i = 0; i < 2; i++)
-        mpIdleLists[i].Update();
+    for (int i = 0; i < keNISList_Num; i++) mpNISLists[i].Update();
+    for (int i = 0; i < kNumIdleLists; i++) mpIdleLists[i].Update();
     cBXScriptEngine::Update();
     UpdateVideo();
-    for (int i = 0; i < 2; i++)
-        mObjectCameraManager[i].Update();
+    for (int i = 0; i < 2; i++) mObjectCameraManager[i].Update();
     mObjectEvent.Update();
-    if (mPlayingNISList != keNISList_Num)
-    {
+    if (mPlayingNISList != keNISList_Num) {
         tNISList* nisList = &mpNISLists[mPlayingNISList];
-        if (nisList->IsSkipAllowed())
-        {
-            cAI* lvl = SSXApp->Game->AI;
-            int n = lvl->NumberOfPlayersAllocated;
-            for (int j = 0; j < n; j++)
-            {
-                cInput* input = lvl->Players[j]->Input;
-                if (input->Pad->NumButtons != 0 && mNumFramesNoSkip == 0 && input->getState(111))
-                {
+        if (nisList->IsSkipAllowed()) {
+            cAI* ai = SSXApp->Game->AI;
+            int numPlayers = ai->NumberOfPlayersAllocated;
+            for (int i = 0; i < numPlayers; i++) {
+                cInput* input = ai->Players[i]->Input;
+                if (input->Pad->NumButtons != 0 && mNumFramesNoSkip == 0 && input->getState(kIS_NISSkip)) {
                     nisList->DoSkip();
-                    goto done;
+                    goto skipped;
                 }
             }
         }
-    done:
-        if (nisList->GetState() != keNISListState_Playing)
-            ClearNISPlayListState();
-        if (SSXApp->Game->UI->mStateStack.findState(GetHashValue32("hud")))
-        {
-            if (nisList->IsPausedPendingNextScript())
+    skipped:
+        if (nisList->GetState() != keNISListState_Playing) ClearNISPlayListState();
+        if (SSXApp->Game->UI->mStateStack.findState(GetHashValue32("hud"))) {
+            if (nisList->IsPausedPendingNextScript()) {
                 SSXApp->Game->LoadIndicator->Show(1);
-            else
+            } else {
                 SSXApp->Game->LoadIndicator->Hide(1);
+            }
         }
     }
-    if (mNumFramesNoSkip > 0)
-        mNumFramesNoSkip--;
+    if (mNumFramesNoSkip > 0) mNumFramesNoSkip--;
 }
 #endif
 
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", UpdateLoad__16cSSXScriptEngine);
 #ifdef SKIP_ASM
-extern "C" int ASYNCFILE_getstatus_2(void*) __asm__("ASYNCFILE_getstatus");
-extern "C" void cSSXScriptEngine_ProcessAsyncLoadTrackTableComplete(cSSXScriptEngine* self, void* file);
-extern "C" void cSSXScriptEngine_ProcessAsyncLoadScriptBankComplete(cSSXScriptEngine* self, void* file);
-
-
-/**
- * Polls the pending asynchronous loads and processes any that have finished.
- *
- * Checks the track filter table first, then each of the 10 script banks; returns at once when mNumAsyncs is
- * 0.
- */
 void cSSXScriptEngine::UpdateLoad()
 {
     if (mNumAsyncs == 0) return;
-    void* tableHandle = mFilterTableAsyncHandle;
-    if (tableHandle != 0 && ASYNCFILE_getstatus_2(tableHandle) != 0) {
+    if (mFilterTableAsyncHandle != 0 && ASYNCFILE_getstatus(mFilterTableAsyncHandle) != kASYNCFILE_Pending) {
         ProcessAsyncLoadTrackTableComplete(mFilterTableAsyncHandle);
     }
-    tSSXScriptBankInfo* slots = (tSSXScriptBankInfo*)(&mScriptDataBanks[0].asyncHandle);
-    for (int i = 0; i < 10; i++) {
-        void* bankFile = slots[i].dataBankHandle;
-        if (bankFile != 0 && ASYNCFILE_getstatus_2(bankFile) != 0) {
-            ProcessAsyncLoadScriptBankComplete(bankFile);
+    for (int i = 0; i < kNumScriptBanks; i++) {
+        int handle = mScriptDataBanks[i].asyncHandle;
+        if (handle != 0 && ASYNCFILE_getstatus(handle) != kASYNCFILE_Pending) {
+            ProcessAsyncLoadScriptBankComplete(handle);
         }
     }
 }
@@ -534,10 +274,6 @@ void cSSXScriptEngine::UpdateLoad()
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", Render__16cSSXScriptEngine);
 #ifdef SKIP_ASM
-/**
- * Draws the script engine's video: calls cVidEngine::RenderVideo() on its cVidEngine part (+0x500). cGame::render calls
- * it each frame.
- */
 void cSSXScriptEngine::Render()
 {
     RenderVideo();
@@ -547,12 +283,6 @@ void cSSXScriptEngine::Render()
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", Restart__16cSSXScriptEngine);
 #ifdef SKIP_ASM
-extern "C" void ResetNISListAll__16cSSXScriptEngine(cSSXScriptEngine* self);
-extern "C" void ResetIdleListAll__16cSSXScriptEngine(cSSXScriptEngine* self);
-
-/**
- * Restarts the script engine by resetting all NIS lists and all idle lists.
- */
 void cSSXScriptEngine::Restart()
 {
     ResetNISListAll();
@@ -561,42 +291,26 @@ void cSSXScriptEngine::Restart()
 #endif
 
 //100%
-INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_AttachAnchorDataTable);
+INCLUDE_ASM("scripter/ssxscriptengine", AttachAnchorDataTable__16cSSXScriptEngineiPCc);
 #ifdef SKIP_ASM
-/**
- * Registers a world section's anchor data table, stored by the section's BE section ID.
- *
- * @param key  world section ID (On Tour worldSectionID)
- * @param val  the anchor table (On Tour pData)
- */
-void cSSXScriptEngine::AttachAnchorDataTable(int key, unsigned int* val)
+void cSSXScriptEngine::AttachAnchorDataTable(int worldSectionID, const char* pData)
 {
-    mpAnchorTableDB[SSXApp->Game->SectionMan->getBESectionIDFromWorldSectionID(key)] = val;
+    mpAnchorTableDB[SSXApp->Game->SectionMan->getBESectionIDFromWorldSectionID(worldSectionID)] = (tResourceID*)pData;
 }
 #endif
 
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", DetachAnchorDataTable__16cSSXScriptEnginei);
 #ifdef SKIP_ASM
-/**
- * Forgets a world section's anchor data table.
- *
- * @param key  world section ID (On Tour worldSectionID)
- */
-void cSSXScriptEngine::DetachAnchorDataTable(int key)
+void cSSXScriptEngine::DetachAnchorDataTable(int worldSectionID)
 {
-    mpAnchorTableDB[SSXApp->Game->SectionMan->getBESectionIDFromWorldSectionID(key)] = 0;
+    mpAnchorTableDB[SSXApp->Game->SectionMan->getBESectionIDFromWorldSectionID(worldSectionID)] = 0;
 }
 #endif
 
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", ForceEndScriptsAll__16cSSXScriptEngine);
 #ifdef SKIP_ASM
-/**
- * Ends every script: resets all NIS and idle lists, then stops all running scripts.
- *
- * Same as cSSXScriptEngine::Restart() followed by cBXScriptEngine::StopScriptAll().
- */
 void cSSXScriptEngine::ForceEndScriptsAll()
 {
     ResetNISListAll();
@@ -608,42 +322,18 @@ void cSSXScriptEngine::ForceEndScriptsAll()
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", ForcePlayUpdate__16cSSXScriptEnginei);
 #ifdef SKIP_ASM
-struct sSsxVEntry8AD0 {
-    short delta;
-    short index;
-    int (*fn)(void*, int, int);
-};
-
-/**
- * Forces a script request to play now and refreshes the camera managers it uses.
- *
- * After cBXScriptEngine::ForcePlayUpdate() succeeds, each of the two object camera managers that the request's player
- * uses (engine vtable slot 4) is updated with cScriptObjCameraManager::Update().
- *
- * @param key  request handle (On Tour requestHandle)
- * @return cBXScriptEngine::ForcePlayUpdate()'s result: true when the request was played
- */
-bool cSSXScriptEngine::ForcePlayUpdate(int key)
+bool cSSXScriptEngine::ForcePlayUpdate(int requestHandle)
 {
-    bool result = cBXScriptEngine::ForcePlayUpdate(key);
-    if (result != 0) {
-        cScriptObjCameraManager* cameraManager = mObjectCameraManager;
-        for (int i = 0; i < 2; i++, cameraManager++) {
-#if RETAIL_VTABLES
-            sSsxVEntry8AD0* vt = (sSsxVEntry8AD0*)VPTR_OF(cScriptDatabaseObject, this);
-            int id = cameraManager->mObjID;
-            void* obj = vthis(this, vt[4]);
-            if (vt[4].fn(obj, id, GetRequestPlayerByReqHandle(key)->mID)) {
-                cameraManager->Update();
+    bool isUpdated = cBXScriptEngine::ForcePlayUpdate(requestHandle);
+    if (isUpdated) {
+        for (int i = 0; i < 2; i++) {
+            if (IsObjInUseByPlayer(mObjectCameraManager[i].GetObjectID(),
+                                   GetRequestPlayerByReqHandle(requestHandle)->mID)) {
+                mObjectCameraManager[i].Update();
             }
-#else
-            if (IsObjInUseByPlayer(cameraManager->mObjID, GetRequestPlayerByReqHandle(key)->mID)) {
-                cameraManager->Update();
-            }
-#endif /* RETAIL_VTABLES */
         }
     }
-    return result;
+    return isUpdated;
 }
 #endif
 
@@ -651,30 +341,14 @@ bool cSSXScriptEngine::ForcePlayUpdate(int key)
 INCLUDE_ASM("scripter/ssxscriptengine", AsyncLoadTrack__16cSSXScriptEngine);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-extern "C" tBELocationDB* getLocation__C19cBENewRaceInterface(void* iface);
-
-extern "C" void* ASYNCFILE_load_8B98(const char* name, int flags) __asm__("ASYNCFILE_load");
-extern "C" void cSSXScriptEngine_AsyncLoadScriptBank(cSSXScriptEngine* self, int slot, const char* name, int flags, int key, int a, int b);
-
-/**
- * Starts loading the current track's script data: its filter table and its script bank (bank 1).
- *
- * The files are data/scripts/scdat.big|data/scripts/scfilter<location>.dat and
- * data/scripts/scdat.big|data/scripts/scdat_<location>.big, named after the new race's location.
- */
-// Loads the current profile's script file (counting it if found), then queues the profile's second script.
 void cSSXScriptEngine::AsyncLoadTrack()
 {
-    cBXString name(getLocation__C19cBENewRaceInterface(cBE::getBE()->getInterface(0))->fileName);
+    cBXString name(((cBENewRaceInterface*)cBE::getBE()->getInterface(kInt_Newrace))->getLocation()->fileName);
     cBXString path = "data/scripts/scdat.big|data/scripts/scfilter" + name + ".dat";
-    void* handle = ASYNCFILE_load_8B98(path.Str, 0);
-    mFilterTableAsyncHandle = handle;
-    if (handle != 0) {
-        mNumAsyncs += 1;
-    }
+    mFilterTableAsyncHandle = ASYNCFILE_load(path.Str, 0);
+    if (mFilterTableAsyncHandle != 0) mNumAsyncs++;
     path = "data/scripts/scdat.big|data/scripts/scdat_" + name + ".big";
-    AsyncLoadScriptBank(1, path.Str, 0, -1, 0, 0);
+    AsyncLoadScriptBank(kScriptBank_Track, path.Str, 0, -1, 0, 0);
     PC_HOOK(net_podium_load, this); // PC: online, a Marathon run's finish course's scripts too (pc/net/podium.cpp)
 }
 #endif
@@ -682,185 +356,102 @@ void cSSXScriptEngine::AsyncLoadTrack()
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", PurgeTrack__16cSSXScriptEngine);
 #ifdef SKIP_ASM
-extern "C" void ASYNCFILE_cancel_2(void* file) __asm__("ASYNCFILE_cancel");
-extern "C" int ASYNCFILE_release_2(void* file, int a, int b) __asm__("ASYNCFILE_release");
-
-/**
- * Unloads the current track's scripts: script bank 1 and the category filter table.
- *
- * Cancels and releases a pending filter-table load (decrementing mNumAsyncs), purges script bank 1 (the bank
- * cSSXScriptEngine::AsyncLoadTrack loads into), frees mpFilterTableHeader and clears mFilterTableAsyncHandle,
- * mpFilterTableHeader and mpCategoryFilterTable.
- */
 void cSSXScriptEngine::PurgeTrack()
 {
     if (mFilterTableAsyncHandle != 0) {
-        ASYNCFILE_cancel_2(mFilterTableAsyncHandle);
-        ASYNCFILE_release_2(mFilterTableAsyncHandle, 0, 0);
-        mNumAsyncs -= 1;
+        ASYNCFILE_cancel(mFilterTableAsyncHandle);
+        ASYNCFILE_release(mFilterTableAsyncHandle, 0, 0);
+        mNumAsyncs--;
     }
-    PurgeScriptBank(1);
-    if (mpFilterTableHeader != 0) {
-        MEM_free(mpFilterTableHeader);
-    }
+    PurgeScriptBank(kScriptBank_Track);
+    if (mpFilterTableHeader != 0) MEM_free(mpFilterTableHeader);
     mFilterTableAsyncHandle = 0;
     mpFilterTableHeader = 0;
     mpCategoryFilterTable = 0;
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("scripter/ssxscriptengine", IsLoadTrackComplete__16cSSXScriptEngine);
 #ifdef SKIP_ASM
-extern "C" int IsBankLoading__16cSSXScriptEnginei(cSSXScriptEngine*, int);
-
-/**
- * Tells whether the track's script data has finished loading, polling the loads first.
- *
- * @return 1 when the filter table has arrived and bank 1 is no longer loading, otherwise 0
- */
-int cSSXScriptEngine::IsLoadTrackComplete()
+bool cSSXScriptEngine::IsLoadTrackComplete()
 {
-    int complete;
     UpdateLoad();
-    complete = 0;
-    if (mFilterTableAsyncHandle == 0) {
-        complete = IsBankLoading(1) == 0;
-    }
-    return complete;
+    return mFilterTableAsyncHandle == 0 && !IsBankLoading(kScriptBank_Track);
 }
 #endif
 
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", IsPauseMenuAllowed__16cSSXScriptEngine);
 #ifdef SKIP_ASM
-/**
- * Tells whether the pause menu may open: always when no NIS list is playing, else as the playing list allows.
- *
- * @return nonzero when the pause menu is allowed
- */
-int cSSXScriptEngine::IsPauseMenuAllowed()
+bool cSSXScriptEngine::IsPauseMenuAllowed()
 {
-    int i = mPlayingNISList;
-    if (i == keNISList_Num) {
-        return 1;
-    }
-    return mpNISLists[i].IsPauseMenuAllowed();
+    if (mPlayingNISList == keNISList_Num) return true;
+    return mpNISLists[mPlayingNISList].IsPauseMenuAllowed();
 }
 #endif
 
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", DisallowNISListSkip__16cSSXScriptEnginei);
 #ifdef SKIP_ASM
-/**
- * Blocks NIS skipping for @p val frames: stores mNumFramesNoSkip (+0x554), which cSSXScriptEngine::Update counts down
- * while ignoring the skip button.
- *
- * @param val  the number of frames
- */
-void cSSXScriptEngine::DisallowNISListSkip(int val)
+void cSSXScriptEngine::DisallowNISListSkip(int numFrames)
 {
-    mNumFramesNoSkip = val;
+    mNumFramesNoSkip = numFrames;
 }
 #endif
 
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", SetNISListViewIndex__16cSSXScriptEnginei);
 #ifdef SKIP_ASM
-/**
- * Sets the view index of both NIS lists (mpNISLists).
- *
- * @param viewIndex  the view index
- */
 void cSSXScriptEngine::SetNISListViewIndex(int viewIndex)
 {
-    for (int i = 0; i < 2; i++) {
-        mpNISLists[i].mViewIndex = viewIndex;
-    }
+    for (int i = 0; i < keNISList_Num; i++) mpNISLists[i].mViewIndex = viewIndex;
 }
 #endif
 
 //100%
-INCLUDE_ASM("scripter/ssxscriptengine", AddToNISListByVideoCategory__16cSSXScriptEngineiii);
+INCLUDE_ASM("scripter/ssxscriptengine", AddToNISListByVideoCategory__16cSSXScriptEngine8eNISList17eNISVideoCategoryi);
 #ifdef SKIP_ASM
-/**
- * Adds a video of the given category to a NIS list (the list's AddByVideoCategory, tNISList::AddByVideoCategory).
- *
- * @param i  NIS list (eNISList)
- * @param category  video category (On Tour eNISVideoCategory)
- * @param scriptControlBits  script control bits
- */
-void cSSXScriptEngine::AddToNISListByVideoCategory(int i, int category, int scriptControlBits)
+void cSSXScriptEngine::AddToNISListByVideoCategory(eNISList nisList, eNISVideoCategory category, int scriptControlBits)
 {
-    mpNISLists[i].AddByVideoCategory(category, scriptControlBits);
+    mpNISLists[nisList].AddByVideoCategory(category, scriptControlBits);
 }
 #endif
 
 //100%
-INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_AddToNISListByScriptCategory);
+INCLUDE_ASM("scripter/ssxscriptengine", AddToNISListByScriptCategory__16cSSXScriptEngine8eNISList18eSSXScriptCategoryibiii);
 #ifdef SKIP_ASM
-/**
- * Adds a script chosen from a category to a NIS list (the list's AddByScriptCategory, tNISList_AddByScriptCategory).
- *
- * @param i  NIS list (eNISList)
- * @param scriptCategory  script category to choose from
- * @param scriptControlBits  script control bits
- * @param selectScriptNow  nonzero to pick the script now rather than when it is reached
- * @param mainCharAIIndex  AI index of the main character, or -1
- * @param supportChar0AIIndex  AI index of the first supporting character, or -1
- * @param supportChar1AIIndex  AI index of the second supporting character, or -1
- */
-void cSSXScriptEngine::AddToNISListByScriptCategory(eNISList i, int scriptCategory, int scriptControlBits,
-                                                    int selectScriptNow, int mainCharAIIndex, int supportChar0AIIndex,
-                                                    int supportChar1AIIndex)
+void cSSXScriptEngine::AddToNISListByScriptCategory(eNISList nisList, eSSXScriptCategory scriptCategory,
+                                                    int scriptControlBits, bool selectScriptNow, int mainCharAIIndex,
+                                                    int supportChar0AIIndex, int supportChar1AIIndex)
 {
-    mpNISLists[i].AddByScriptCategory(scriptCategory, scriptControlBits, selectScriptNow, mainCharAIIndex,
-                                      supportChar0AIIndex, supportChar1AIIndex);
+    mpNISLists[nisList].AddByScriptCategory(scriptCategory, scriptControlBits, selectScriptNow, mainCharAIIndex,
+                                            supportChar0AIIndex, supportChar1AIIndex);
 }
 #endif
 
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", AddToNISListByScriptIndex__16cSSXScriptEngine8eNISListiiiii);
 #ifdef SKIP_ASM
-/**
- * Adds a script, given by its master-table index, to a NIS list (the list's AddByScriptIndex,
- * tNISList::AddByScriptIndex).
- *
- * @param i  NIS list (eNISList)
- * @param scriptIndex  script index in the master table
- * @param scriptControlBits  script control bits
- * @param mainCharAIIndex  AI index of the main character, or -1
- * @param supportChar0AIIndex  AI index of the first supporting character, or -1
- * @param supportChar1AIIndex  AI index of the second supporting character, or -1
- */
-void cSSXScriptEngine::AddToNISListByScriptIndex(eNISList i, int scriptIndex, int scriptControlBits,
+void cSSXScriptEngine::AddToNISListByScriptIndex(eNISList nisList, int scriptIndex, int scriptControlBits,
                                                  int mainCharAIIndex, int supportChar0AIIndex, int supportChar1AIIndex)
 {
-    mpNISLists[i].AddByScriptIndex(scriptIndex, scriptControlBits, mainCharAIIndex, supportChar0AIIndex,
-                                   supportChar1AIIndex);
+    mpNISLists[nisList].AddByScriptIndex(scriptIndex, scriptControlBits, mainCharAIIndex, supportChar0AIIndex,
+                                         supportChar1AIIndex);
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("scripter/ssxscriptengine", AddToNISListByScriptHashID__16cSSXScriptEngine8eNISListUiiiii);
 #ifdef SKIP_ASM
-/**
- * Adds a script, given by its hash ID, to a NIS list; does nothing if no master-table script has that ID.
- *
- * @param nisList  NIS list (eNISList)
- * @param key  script hash ID
- * @param scriptControlBits  script control bits
- * @param mainCharAIIndex  AI index of the main character, or -1
- * @param supportChar0AIIndex  AI index of the first supporting character, or -1
- * @param supportChar1AIIndex  AI index of the second supporting character, or -1
- */
-void cSSXScriptEngine::AddToNISListByScriptHashID(eNISList nisList, unsigned int key, int scriptControlBits,
-                                                  int mainCharAIIndex, int supportChar0AIIndex, int supportChar1AIIndex)
+void cSSXScriptEngine::AddToNISListByScriptHashID(eNISList nisList, unsigned int scriptHashID, int scriptControlBits,
+                                                  int mainCharAIIndex, int supportChar0AIIndex,
+                                                  int supportChar1AIIndex)
 {
     for (int i = 0; i < mpMasterTableHeader->numScripts; i++) {
-        if (mpMasterTable[i].hashID == key) {
+        if (mpMasterTable[i].hashID == scriptHashID) {
             AddToNISListByScriptIndex(nisList, i, scriptControlBits, mainCharAIIndex, supportChar0AIIndex,
-                    supportChar1AIIndex);
+                                      supportChar1AIIndex);
             return;
         }
     }
@@ -870,38 +461,20 @@ void cSSXScriptEngine::AddToNISListByScriptHashID(eNISList nisList, unsigned int
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", ReadyNISList__16cSSXScriptEngine8eNISList);
 #ifdef SKIP_ASM
-/**
- * Prepares a NIS list for playing (tNISList::ReadyList(list, 0)).
- *
- * On Tour's ReadyNISList returns the list state; this declaration is void.
- *
- * @param i  NIS list (eNISList)
- */
-void cSSXScriptEngine::ReadyNISList(eNISList i)
+eNISListState cSSXScriptEngine::ReadyNISList(eNISList nisList)
 {
-    mpNISLists[i].ReadyList(0);
+    return mpNISLists[nisList].ReadyList(tNISList::kePlayOnReady_No);
 }
 #endif
 
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", PlayNISList__16cSSXScriptEngine8eNISListbT2);
 #ifdef SKIP_ASM
-/**
- * Starts playing a NIS list and makes it the engine's playing list.
- *
- * If the list does not end up in state 3 (probably playing), the engine goes back to no playing list (2);
- * cRenderStateMan::setInNIS() is told 1 when play starts and 0 when it does not.
- *
- * @param i  NIS list (eNISList)
- * @param startWithTransitionIn  nonzero to start with the transition in
- * @param forceUpdate  nonzero to force an immediate update
- * @return the list's state after the play call
- */
-int cSSXScriptEngine::PlayNISList(eNISList i, bool startWithTransitionIn, bool forceUpdate)
+eNISListState cSSXScriptEngine::PlayNISList(eNISList nisList, bool startWithTransitionIn, bool forceUpdate)
 {
-    mPlayingNISList = i;
+    mPlayingNISList = nisList;
     cRenderStateMan::setInNIS(true);
-    int state = mpNISLists[i].Play(startWithTransitionIn, forceUpdate);
+    eNISListState state = mpNISLists[nisList].Play(startWithTransitionIn, forceUpdate);
     if (state != keNISListState_Playing) {
         mPlayingNISList = keNISList_Num;
         cRenderStateMan::setInNIS(false);
@@ -911,463 +484,255 @@ int cSSXScriptEngine::PlayNISList(eNISList i, bool startWithTransitionIn, bool f
 #endif
 
 //100%
-INCLUDE_ASM("scripter/ssxscriptengine", TransferNISList__16cSSXScriptEngineii);
+INCLUDE_ASM("scripter/ssxscriptengine", TransferNISList__16cSSXScriptEngine8eNISListT1);
 #ifdef SKIP_ASM
-/**
- * Moves the contents of one NIS list into another (tNISList::TransferFromNISList).
- *
- * @param destNISList  destination NIS list
- * @param sourceNISList  source NIS list
- * @return 1 when the lists are the same, otherwise tNISList::TransferFromNISList()'s result
- */
-int cSSXScriptEngine::TransferNISList(int destNISList, int sourceNISList)
+bool cSSXScriptEngine::TransferNISList(eNISList destNISList, eNISList sourceNISList)
 {
-    if (destNISList == sourceNISList) {
-        return 1;
-    }
-    tNISList* base = mpNISLists;
-    return base[destNISList].TransferFromNISList(&base[sourceNISList]);
+    if (destNISList == sourceNISList) return true;
+    return mpNISLists[destNISList].TransferFromNISList(&mpNISLists[sourceNISList]);
 }
 #endif
 
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", PauseNISList__16cSSXScriptEngine8eNISListb);
 #ifdef SKIP_ASM
-/**
- * Pauses or resumes a NIS list (tNISList::Pause).
- *
- * @param i  NIS list (eNISList)
- * @param isPaused  nonzero to pause, 0 to resume
- */
-void cSSXScriptEngine::PauseNISList(eNISList i, bool isPaused)
+void cSSXScriptEngine::PauseNISList(eNISList nisList, bool isPaused)
 {
-    mpNISLists[i].Pause(isPaused);
+    mpNISLists[nisList].Pause(isPaused);
 }
 #endif
 
 //100%
-INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_SkipNISListScripts);
+INCLUDE_ASM("scripter/ssxscriptengine", SkipNISListScripts__16cSSXScriptEngine8eNISListib);
 #ifdef SKIP_ASM
-/**
- * Skips scripts in a NIS list (tNISList::SkipForward).
- *
- * On Tour's version returns the list state; this declaration is void.
- *
- * @param i  NIS list (eNISList)
- * @param numScriptsToSkip  number of scripts to skip
- * @param doTransition  nonzero to transition into the next script
- */
-void cSSXScriptEngine::SkipNISListScripts(int i, int numScriptsToSkip, bool doTransition)
+eNISListState cSSXScriptEngine::SkipNISListScripts(eNISList nisList, int numScriptsToSkip, bool doTransition)
 {
-    mpNISLists[i].SkipForward(numScriptsToSkip, doTransition);
+    return mpNISLists[nisList].SkipForward(numScriptsToSkip, doTransition);
 }
 #endif
 
 //100%
-INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_ResetNISList);
+INCLUDE_ASM("scripter/ssxscriptengine", ResetNISList__16cSSXScriptEngine8eNISList);
 #ifdef SKIP_ASM
-/**
- * Resets one of the engine's two NIS lists, clearing the NIS play state if that list is playing.
- *
- * Calls the NIS list reset routine tNISList::Reset(list, 1) on mpNISLists[@p i]; when @p i equals mPlayingNISList
- * it then calls cSSXScriptEngine::ClearNISPlayListState().
- *
- * @param i  which NIS list to reset (On Tour's eNISList: 0 or 1)
- */
-void cSSXScriptEngine::ResetNISList(int i)
+void cSSXScriptEngine::ResetNISList(eNISList nisList)
 {
-    mpNISLists[i].Reset(true);
-    if (mPlayingNISList == i) {
-        ClearNISPlayListState();
-    }
+    mpNISLists[nisList].Reset(true);
+    if (mPlayingNISList == nisList) ClearNISPlayListState();
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("scripter/ssxscriptengine", ResetNISListAll__16cSSXScriptEngine);
 #ifdef SKIP_ASM
-/**
- * Resets both NIS lists (indices 0 and 1) with cSSXScriptEngine_ResetNISList().
- */
 void cSSXScriptEngine::ResetNISListAll()
 {
-    int i;
-    for (i = 0; i < 2; i++) {
-        ResetNISList(i);
-    }
+    for (int i = 0; i < keNISList_Num; i++) ResetNISList((eNISList)i);
 }
 #endif
 
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", GetNISListScriptCategory__16cSSXScriptEngine8eNISListi);
 #ifdef SKIP_ASM
-/**
- * Looks up the script category of one entry of a NIS list (tNISList::GetScriptCategory).
- *
- * @param i  NIS list (eNISList)
- * @param listIndex  entry in the list
- * @return the entry's script category
- */
-int cSSXScriptEngine::GetNISListScriptCategory(eNISList i, int listIndex)
+eSSXScriptCategory cSSXScriptEngine::GetNISListScriptCategory(eNISList nisList, int listIndex)
 {
-    return mpNISLists[i].GetScriptCategory(listIndex);
+    return mpNISLists[nisList].GetScriptCategory(listIndex);
 }
 #endif
 
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", GetNISListVideoCategory__16cSSXScriptEngine8eNISListi);
 #ifdef SKIP_ASM
-/**
- * Looks up the video category of entry @p listIndex of NIS list @p nisList: tNISList::GetVideoCategory on mpNISLists[@p
- * nisList].
- *
- * @param nisList  the NIS list (0 main, 1 auxiliary transition)
- * @param listIndex  the entry index
- * @return the entry's video category
- */
-int cSSXScriptEngine::GetNISListVideoCategory(eNISList nisList, int listIndex)
+eNISVideoCategory cSSXScriptEngine::GetNISListVideoCategory(eNISList nisList, int listIndex)
 {
     return mpNISLists[nisList].GetVideoCategory(listIndex);
 }
 #endif
+
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", GetNISListScriptIndex__16cSSXScriptEngine8eNISListi);
 #ifdef SKIP_ASM
-/**
- * Looks up the script index of entry @p listIndex of NIS list @p nisList: tNISList::GetScriptIndex on mpNISLists[@p
- * nisList].
- *
- * @param nisList  the NIS list (0 main, 1 auxiliary transition)
- * @param listIndex  the entry index
- * @return the entry's script index
- */
 int cSSXScriptEngine::GetNISListScriptIndex(eNISList nisList, int listIndex)
 {
     return mpNISLists[nisList].GetScriptIndex(listIndex);
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("scripter/ssxscriptengine", GetNISListState__16cSSXScriptEngine8eNISList);
 #ifdef SKIP_ASM
-/**
- * Polls the pending loads, then queries a NIS list's state (tNISList::GetState).
- *
- * @param i  NIS list (eNISList)
- * @return the list's state (eNISListState)
- */
-int cSSXScriptEngine::GetNISListState(eNISList i)
+eNISListState cSSXScriptEngine::GetNISListState(eNISList nisList)
 {
     UpdateLoad();
-    return mpNISLists[i].GetState();
+    return mpNISLists[nisList].GetState();
 }
 #endif
 
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", GetNISListPlayState__16cSSXScriptEngine8eNISList);
 #ifdef SKIP_ASM
-/**
- * Queries a NIS list's play state (tNISList::GetPlayState).
- *
- * @param i  NIS list (eNISList)
- * @return the list's play state (eNISListStatePlay)
- */
-int cSSXScriptEngine::GetNISListPlayState(eNISList i)
+eNISListStatePlay cSSXScriptEngine::GetNISListPlayState(eNISList nisList)
 {
-    return mpNISLists[i].GetPlayState();
+    return mpNISLists[nisList].GetPlayState();
 }
 #endif
 
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", GetNISListLength__16cSSXScriptEngine8eNISList);
 #ifdef SKIP_ASM
-/**
- * Returns the number of entries in a NIS list (tNISList_GetLength).
- *
- * @param i  NIS list (eNISList)
- * @return the entry count
- */
-int cSSXScriptEngine::GetNISListLength(eNISList i)
+int cSSXScriptEngine::GetNISListLength(eNISList nisList)
 {
-    return tNISList_GetLength(&mpNISLists[i]);
+    return mpNISLists[nisList].GetLength();
 }
 #endif
 
 //100%
-INCLUDE_ASM("scripter/ssxscriptengine", IsNISListNextScriptReady__16cSSXScriptEnginei);
+INCLUDE_ASM("scripter/ssxscriptengine", IsNISListNextScriptReady__16cSSXScriptEngine8eNISList);
 #ifdef SKIP_ASM
-extern "C" void IsPendingScriptReady__8tNISList(tNISList* list, int unused);
-
-/**
- * Asks whether the pending script of NIS list @p nisList is ready: tNISList::IsPendingScriptReady on mpNISLists[@p
- * nisList].
- *
- * The list's byte offset is passed as an extra argument the callee ignores. The C declares no return value; the answer
- * is left in the return register.
- *
- * @param nisList  the NIS list (0 main, 1 auxiliary transition)
- */
-void cSSXScriptEngine::IsNISListNextScriptReady(int nisList)
+bool cSSXScriptEngine::IsNISListNextScriptReady(eNISList nisList)
 {
-    int offset = nisList * sizeof(tNISList);
-    IsPendingScriptReady__8tNISList(&mpNISLists[nisList], offset);
+    return mpNISLists[nisList].IsPendingScriptReady();
 }
 #endif
 
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", IsActiveNISInTransition__16cSSXScriptEngine);
 #ifdef SKIP_ASM
-/**
- * Tells whether the NIS list that is playing is in a transition.
- *
- * @return 0 when no list is playing (mPlayingNISList is 2), otherwise tNISList_IsInTransition() of the playing
- *     list
- */
-int cSSXScriptEngine::IsActiveNISInTransition()
+bool cSSXScriptEngine::IsActiveNISInTransition()
 {
-    int i = mPlayingNISList;
-    if (i == keNISList_Num) {
-        return 0;
-    }
-    return tNISList_IsInTransition(&mpNISLists[i]);
+    if (mPlayingNISList == keNISList_Num) return false;
+    return mpNISLists[mPlayingNISList].IsInTransition();
 }
 #endif
 
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", IsActiveNISSkippable__16cSSXScriptEngine);
 #ifdef SKIP_ASM
-// PORT: the unit declares tNISList::GetPlayState as returning void, but this caller uses
-// its int result; bind an int-returning alias by asm label.
-
-/**
- * Tells whether the player may skip the NIS that is playing.
- *
- * @return 1 when no NIS list plays; otherwise 1 only when the no-skip countdown is 0, the list allows
- *         skipping and
- *         its play state is not 3
- */
-int cSSXScriptEngine::IsActiveNISSkippable()
+bool cSSXScriptEngine::IsActiveNISSkippable()
 {
-    int idx = mPlayingNISList;
-    if (idx == keNISList_Num) {
-        return 1;
-    }
-    int skippable = 0;
-    if (mNumFramesNoSkip == 0) {
-        if (mpNISLists[idx].IsSkipAllowed() != 0) {
-            skippable = mpNISLists[mPlayingNISList].GetPlayState() != keNISListStatePlay_Paused;
-        }
-    }
-    return skippable;
+    if (mPlayingNISList == keNISList_Num) return true;
+    return mNumFramesNoSkip == 0 && mpNISLists[mPlayingNISList].IsSkipAllowed()
+        && mpNISLists[mPlayingNISList].GetPlayState() != keNISListStatePlay_Paused;
 }
 #endif
 
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", IsPlayingNISListPlayer__16cSSXScriptEngineP17cScriptPlayerMain);
 #ifdef SKIP_ASM
-/**
- * Tells whether a script player belongs to the NIS list that is playing.
- *
- * @param pScriptPlayerMain  the script player
- * @return 0 when no NIS list plays, otherwise tNISList::IsPlayingScriptOwner()'s answer
- */
-int cSSXScriptEngine::IsPlayingNISListPlayer(cScriptPlayerMain* pScriptPlayerMain)
+bool cSSXScriptEngine::IsPlayingNISListPlayer(cScriptPlayerMain* pScriptPlayerMain)
 {
-    int i = mPlayingNISList;
-    if (i == keNISList_Num) {
-        return 0;
-    }
-    return mpNISLists[i].IsPlayingScriptOwner(pScriptPlayerMain);
+    if (mPlayingNISList == keNISList_Num) return false;
+    return mpNISLists[mPlayingNISList].IsPlayingScriptOwner(pScriptPlayerMain);
 }
 #endif
 
 //100%
-INCLUDE_ASM("scripter/ssxscriptengine", AddToIdleListByScriptCategory__16cSSXScriptEngineiiiiii);
+INCLUDE_ASM("scripter/ssxscriptengine", AddToIdleListByScriptCategory__16cSSXScriptEnginei18eSSXScriptCategorybiii);
 #ifdef SKIP_ASM
-/**
- * Adds a script chosen from a category to a viewport's idle list.
- *
- * @param i  viewport index
- * @param scriptCategory  script category
- * @param flag  nonzero to play the script in a loop (control bits 8)
- * @param mainCharAIIndex  AI index of the main character, or -1
- * @param supportChar0AIIndex  AI index of the first supporting character, or -1
- * @param supportChar1AIIndex  AI index of the second supporting character, or -1
- */
-void cSSXScriptEngine::AddToIdleListByScriptCategory(int i, int scriptCategory, int flag, int mainCharAIIndex,
-                                                     int supportChar0AIIndex, int supportChar1AIIndex)
+void cSSXScriptEngine::AddToIdleListByScriptCategory(int viewportIndex, eSSXScriptCategory scriptCategory,
+                                                     bool playInLoop, int mainCharAIIndex, int supportChar0AIIndex,
+                                                     int supportChar1AIIndex)
 {
-    mpIdleLists[i].AddByScriptCategory(scriptCategory, flag ? 8 : 0, 0, mainCharAIIndex, supportChar0AIIndex,
-                                       supportChar1AIIndex);
+    mpIdleLists[viewportIndex].AddByScriptCategory(scriptCategory, playInLoop ? kNISControl_Loop : 0, false,
+                                                   mainCharAIIndex, supportChar0AIIndex, supportChar1AIIndex);
 }
 #endif
+
 //100%
-INCLUDE_ASM("scripter/ssxscriptengine", ReadyIdleList__16cSSXScriptEngineii);
+INCLUDE_ASM("scripter/ssxscriptengine", ReadyIdleList__16cSSXScriptEngineib);
 #ifdef SKIP_ASM
-/**
- * Prepares a viewport's idle list for playing.
- *
- * @param i  viewport index
- * @param flag  nonzero to play the list as soon as it is ready (On Tour playOnReady)
- */
-void cSSXScriptEngine::ReadyIdleList(int i, int flag)
+eNISListState cSSXScriptEngine::ReadyIdleList(int viewportIndex, bool playOnReady)
 {
-    mpIdleLists[i].ReadyList(flag ? 2 : 0);
+    return mpIdleLists[viewportIndex].ReadyList(playOnReady ? tNISList::kePlayOnReady_YesWithNoTransition
+                                                            : tNISList::kePlayOnReady_No);
 }
 #endif
+
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", PlayIdleList__16cSSXScriptEnginei);
 #ifdef SKIP_ASM
-/**
- * Starts playing a viewport's idle list, without a transition in.
- *
- * @param i  viewport index
- */
-void cSSXScriptEngine::PlayIdleList(int i)
+eNISListState cSSXScriptEngine::PlayIdleList(int viewportIndex)
 {
-    mpIdleLists[i].Play(false, false);
+    return mpIdleLists[viewportIndex].Play(false, false);
 }
 #endif
+
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", ResetIdleList__16cSSXScriptEnginei);
 #ifdef SKIP_ASM
-/**
- * Resets a viewport's idle list (tNISList::Reset(list, 1)).
- *
- * @param i  viewport index
- */
-void cSSXScriptEngine::ResetIdleList(int i)
+void cSSXScriptEngine::ResetIdleList(int viewportIndex)
 {
-    mpIdleLists[i].Reset(true);
+    mpIdleLists[viewportIndex].Reset(true);
 }
 #endif
 
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", ResetIdleListAll__16cSSXScriptEngine);
 #ifdef SKIP_ASM
-/**
- * Resets both of the engine's idle lists with the NIS list reset routine tNISList::Reset(list, 1).
- *
- * Unlike cSSXScriptEngine_ResetNISList(), it leaves the NIS play state alone.
- */
 void cSSXScriptEngine::ResetIdleListAll()
 {
-    for (int i = 0; i < 2; i++) {
-        mpIdleLists[i].Reset(true);
-    }
+    for (int i = 0; i < kNumIdleLists; i++) mpIdleLists[i].Reset(true);
 }
 #endif
 
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", GetIdleListState__16cSSXScriptEnginei);
 #ifdef SKIP_ASM
-/**
- * Polls the pending loads, then queries a viewport's idle-list state; On Tour returns it, this is void.
- *
- * @param i  viewport index
- */
-void cSSXScriptEngine::GetIdleListState(int i)
+eNISListState cSSXScriptEngine::GetIdleListState(int viewportIndex)
 {
     UpdateLoad();
-    mpIdleLists[i].GetState();
+    return mpIdleLists[viewportIndex].GetState();
 }
 #endif
 
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", RequestScriptByCategory__16cSSXScriptEngine18eSSXScriptCategoryiii);
 #ifdef SKIP_ASM
-/**
- * Requests a script chosen from a category, with up to three characters cast in it.
- *
- * The AI indices go into a setup-info node from the pool, which becomes the request's user data and returns
- * to
- * the pool if the request fails.
- *
- * @param category  script category
- * @param mainCharAIIndex  AI index of the main character, or -1
- * @param supportChar0AIIndex  AI index of the first supporting character, or -1
- * @param supportChar1AIIndex  AI index of the second supporting character, or -1
- * @return the request handle, or a negative value when no script qualifies or the request fails
- */
-int cSSXScriptEngine::RequestScriptByCategory(eSSXScriptCategory category, int mainCharAIIndex, int supportChar0AIIndex,
-                                              int supportChar1AIIndex)
+int cSSXScriptEngine::RequestScriptByCategory(eSSXScriptCategory category, int mainCharAIIndex,
+                                              int supportChar0AIIndex, int supportChar1AIIndex)
 {
-    // PORT: one variable holds the script pointer and then the result
-    int outcome = (int)GetScriptFromCategory(category, mainCharAIIndex, supportChar0AIIndex, supportChar1AIIndex);
-    if (outcome == 0) return -1;
-    int* node = (int*)AllocScriptSetupInfo();
-    node[0] = mainCharAIIndex;
-    node[1] = supportChar0AIIndex;
-    node[2] = supportChar1AIIndex;
-    outcome = RequestAnimationScript(*(int*)outcome, node);
-    if (outcome < 0) {
-        ReleaseScriptSetupInfo(node);
-    }
-    return outcome;
+    const tSSXHiveScriptFilter* script = GetScriptFromCategory(category, mainCharAIIndex, supportChar0AIIndex,
+                                                               supportChar1AIIndex);
+    if (script == 0) return -1;
+    tSSXScriptSetupInfo* setupInfo = AllocScriptSetupInfo();
+    setupInfo->mainCharAIIndex = mainCharAIIndex;
+    setupInfo->supportChar0AIIndex = supportChar0AIIndex;
+    setupInfo->supportChar1AIIndex = supportChar1AIIndex;
+    int requestHandle = RequestAnimationScript(script->scriptIndex, setupInfo);
+    if (requestHandle < 0) ReleaseScriptSetupInfo(setupInfo);
+    return requestHandle;
 }
 #endif
 
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", RequestScriptByIndex__16cSSXScriptEngineiiii);
 #ifdef SKIP_ASM
-/**
- * Requests a script by its master-table index, with up to three characters cast in it.
- *
- * AI indices outside the allocated riders become -1.
- *
- * @param key  script index in the master table
- * @param mainCharAIIndex  AI index of the main character, or -1
- * @param supportChar0AIIndex  AI index of the first supporting character, or -1
- * @param supportChar1AIIndex  AI index of the second supporting character, or -1
- * @return the request handle, or a negative value when the request fails
- */
-int cSSXScriptEngine::RequestScriptByIndex(int key, int mainCharAIIndex, int supportChar0AIIndex,
+int cSSXScriptEngine::RequestScriptByIndex(int scriptIndex, int mainCharAIIndex, int supportChar0AIIndex,
                                            int supportChar1AIIndex)
 {
-    int n = SSXApp->Game->AI->NumberOfRidersAllocated;
-    if (mainCharAIIndex < 0 || mainCharAIIndex >= n) {
-        mainCharAIIndex = -1;
-    }
-    if (supportChar0AIIndex < 0 || supportChar0AIIndex >= n) {
-        supportChar0AIIndex = -1;
-    }
-    if (supportChar1AIIndex < 0 || supportChar1AIIndex >= n) {
-        supportChar1AIIndex = -1;
-    }
-    int* node = (int*)AllocScriptSetupInfo();
-    node[0] = mainCharAIIndex;
-    node[1] = supportChar0AIIndex;
-    node[2] = supportChar1AIIndex;
-    int requestId = RequestAnimationScript(key, node);
-    if (requestId < 0) {
-        ReleaseScriptSetupInfo(node);
-    }
-    return requestId;
+    int numRiders = SSXApp->Game->AI->NumberOfRidersAllocated;
+    if (mainCharAIIndex < 0 || mainCharAIIndex >= numRiders) mainCharAIIndex = -1;
+    if (supportChar0AIIndex < 0 || supportChar0AIIndex >= numRiders) supportChar0AIIndex = -1;
+    if (supportChar1AIIndex < 0 || supportChar1AIIndex >= numRiders) supportChar1AIIndex = -1;
+    tSSXScriptSetupInfo* setupInfo = AllocScriptSetupInfo();
+    setupInfo->mainCharAIIndex = mainCharAIIndex;
+    setupInfo->supportChar0AIIndex = supportChar0AIIndex;
+    setupInfo->supportChar1AIIndex = supportChar1AIIndex;
+    int requestHandle = RequestAnimationScript(scriptIndex, setupInfo);
+    if (requestHandle < 0) ReleaseScriptSetupInfo(setupInfo);
+    return requestHandle;
 }
 #endif
 
 //100%
-INCLUDE_ASM("scripter/ssxscriptengine", RequestScriptByHashID__16cSSXScriptEngineiiii);
+INCLUDE_ASM("scripter/ssxscriptengine", RequestScriptByHashID__16cSSXScriptEngineUiiii);
 #ifdef SKIP_ASM
-/**
- * Requests the master-table script with the given hash ID, with up to three characters cast in it.
- *
- * @param id  script hash ID
- * @param mainCharAIIndex  AI index of the main character, or -1
- * @param supportChar0AIIndex  AI index of the first supporting character, or -1
- * @param supportChar1AIIndex  AI index of the second supporting character, or -1
- * @return the request handle, or -1 when no script has that ID or the request fails
- */
-int cSSXScriptEngine::RequestScriptByHashID(int id, int mainCharAIIndex, int supportChar0AIIndex,
+int cSSXScriptEngine::RequestScriptByHashID(unsigned int hashID, int mainCharAIIndex, int supportChar0AIIndex,
                                             int supportChar1AIIndex)
 {
-    int i = 0;
-    if (*(int*)mpMasterTableHeader > 0) {
-        do {
-            if (((int)(mpMasterTable)[i].hashID) == id)
-                return RequestScriptByIndex(i, mainCharAIIndex, supportChar0AIIndex, supportChar1AIIndex);
-            i++;
-        } while (i < *(int*)mpMasterTableHeader);
+    for (int i = 0; i < mpMasterTableHeader->numScripts; i++) {
+        if (mpMasterTable[i].hashID == hashID) {
+            return RequestScriptByIndex(i, mainCharAIIndex, supportChar0AIIndex, supportChar1AIIndex);
+        }
     }
     return -1;
 }
@@ -1376,64 +741,36 @@ int cSSXScriptEngine::RequestScriptByHashID(int id, int mainCharAIIndex, int sup
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", PlayRequestScript__16cSSXScriptEngineiibT3);
 #ifdef SKIP_ASM
-/**
- * Plays a requested script in a given view: stores the view in the request's setup info, then plays it.
- *
- * @param val  view index (On Tour viewIndex)
- * @param key  request handle
- * @param autoRecycle  passed to cBXScriptEngine::PlayScript(); On Tour calls it autoRecycle
- * @param loop  passed to cBXScriptEngine::PlayScript(); On Tour calls it loop
- */
-void cSSXScriptEngine::PlayRequestScript(int val, int key, bool autoRecycle, bool loop)
+eScriptRequestState cSSXScriptEngine::PlayRequestScript(int viewIndex, int requestHandle, bool autoRecycle,
+                                                        bool loop)
 {
-    tSSXScriptSetupInfo* setupInfo = GetScriptSetupInfo(GetRequestPlayerByReqHandle(key));
-    setupInfo->viewIndex = val;
-    PlayScript(key, autoRecycle, loop);
+    GetScriptSetupInfo(GetRequestPlayerByReqHandle(requestHandle))->viewIndex = viewIndex;
+    return PlayScript(requestHandle, autoRecycle, loop);
 }
 #endif
 
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", SelectScriptFromCategory__16cSSXScriptEngine18eSSXScriptCategoryiii);
 #ifdef SKIP_ASM
-/**
- * Picks a script from a category with GetScriptFromCategory() and returns its index.
- *
- * @param category  script category
- * @param mainCharAIIndex  AI index of the main character, or -1
- * @param supportChar0AIIndex  AI index of the first supporting character, or -1
- * @param supportChar1AIIndex  AI index of the second supporting character, or -1
- * @return the chosen script's master-table index, or -1 when none qualifies
- */
 int cSSXScriptEngine::SelectScriptFromCategory(eSSXScriptCategory category, int mainCharAIIndex,
                                                int supportChar0AIIndex, int supportChar1AIIndex)
 {
-    int* script = GetScriptFromCategory(category, mainCharAIIndex, supportChar0AIIndex, supportChar1AIIndex);
-    if (script == 0)
-        return -1;
-    return *script;
+    const tSSXHiveScriptFilter* script = GetScriptFromCategory(category, mainCharAIIndex, supportChar0AIIndex,
+                                                               supportChar1AIIndex);
+    if (script == 0) return -1;
+    return script->scriptIndex;
 }
 #endif
 
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", OnDataUnavailable__16cSSXScriptEnginei);
 #ifdef SKIP_ASM
-extern "C" int GetNextAvailableAsyncBankID__16cSSXScriptEngine(cSSXScriptEngine* self);
-
-/**
- * Starts an asynchronous load of the script data bank file that holds a missing data identifier.
- *
- * The file name is "data/scripts/scdat.big|data/scripts/" followed by @p key as eight digits and ".big".
- * cSSXScriptEngine_AsyncLoadScriptBank() loads it with memory flags 0x100 and @p key as the data identifier into
- * the first free bank from 2 up (cSSXScriptEngine::GetNextAvailableAsyncBankID, which gives -1 when all are in use).
- *
- * @param key  the script data identifier that is not available (On Tour: scriptDataIndex)
- * @return always true
- */
-bool cSSXScriptEngine::OnDataUnavailable(int key)
+// A script that is not in the course's bank has a file of its own.
+bool cSSXScriptEngine::OnDataUnavailable(int scriptDataIndex)
 {
-    char buf[128];
-    sprintf(buf, "%s%08d.big", "data/scripts/scdat.big|data/scripts/", key);
-    AsyncLoadScriptBank(GetNextAvailableAsyncBankID(), buf, 0x100, key, 0, 0);
+    char filename[128];
+    sprintf(filename, "%s%08d.big", "data/scripts/scdat.big|data/scripts/", scriptDataIndex);
+    AsyncLoadScriptBank(GetNextAvailableAsyncBankID(), filename, 0x100, scriptDataIndex, 0, 0);
     return true;
 }
 #endif
@@ -1441,70 +778,34 @@ bool cSSXScriptEngine::OnDataUnavailable(int key)
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", OnPendingDataCancelled__16cSSXScriptEnginei);
 #ifdef SKIP_ASM
-extern "C" int GetBankNumberByDataIdentifier__16cSSXScriptEngineii(cSSXScriptEngine* self, int a1, int a2);
-extern "C" void CancelAsyncLoadScriptBank__16cSSXScriptEngineii(cSSXScriptEngine* self, int idx, int a);
-
-/**
- * Cancels the pending asynchronous load of the script bank that holds a data identifier.
- *
- * Finds the bank with cSSXScriptEngine::GetBankNumberByDataIdentifier(), searching from bank 2, and passes it to
- * cSSXScriptEngine::CancelAsyncLoadScriptBank(), which acts only if that bank has an async handle. A -1 (not
- * found) result is not checked.
- *
- * @param scriptDataIndex  the script data identifier whose load was cancelled (On Tour: scriptDataIndex)
- */
 void cSSXScriptEngine::OnPendingDataCancelled(int scriptDataIndex)
 {
-    CancelAsyncLoadScriptBank(GetBankNumberByDataIdentifier(scriptDataIndex, 2), scriptDataIndex);
+    CancelAsyncLoadScriptBank(GetBankNumberByDataIdentifier(scriptDataIndex, kScriptBank_FirstAsync), scriptDataIndex);
 }
 #endif
 
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", OnScriptDataReleased__16cSSXScriptEnginei);
 #ifdef SKIP_ASM
-/**
- * Purges the script bank that holds a data identifier once that data has been released.
- *
- * Finds the bank with cSSXScriptEngine::GetBankNumberByDataIdentifier(), searching from bank 2, and calls
- * cSSXScriptEngine::PurgeScriptBank() only when one was found.
- *
- * @param scriptDataIndex  the released script data identifier (On Tour: scriptDataIndex)
- */
 void cSSXScriptEngine::OnScriptDataReleased(int scriptDataIndex)
 {
-    int idx = GetBankNumberByDataIdentifier(scriptDataIndex, 2);
-    if (idx >= 0) {
-        PurgeScriptBank(idx);
-    }
+    int bankNum = GetBankNumberByDataIdentifier(scriptDataIndex, kScriptBank_FirstAsync);
+    if (bankNum >= 0) PurgeScriptBank(bankNum);
 }
 #endif
 
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", OnAttachData__16cSSXScriptEnginePCcPviRPvT4);
 #ifdef SKIP_ASM
-/**
- * Handles data attached from a script bank, by file extension: scripts, animation banks or sound banks.
- *
- * "scr" data is registered as a script and tagged with the bank being attached (mCurrAttachingBankNum);
- * "anm" and "snd" data is linked into the animation or sound bank manager under that bank number. Overrides
- * cDataManager's hook (slot 2 of cSSXScriptEngine_cDataManager_vtbl); the data record's two user words keep the data
- * kind and the bank number for OnDetachData().
- *
- * @param pName  the data's name, compared by its first three characters
- * @param pData  the attached data
- * @param dataSize  size of the data in bytes
- * @param pUserData1  receives the data kind (eScriptBankDataKind)
- * @param pUserData2  receives the bank number for animation and sound data
- */
-void cSSXScriptEngine::OnAttachData(const char* pName, void* pData, int dataSize, void*& pUserData1, void*& pUserData2)
+// A file of a bank has arrived. The two user data are numbers here: what kind it is, and which bank.
+void cSSXScriptEngine::OnAttachData(const char* pName, void* pData, int dataSize, void*& pUserData1,
+                                    void*& pUserData2)
 {
-    // ORIGINAL-PTR: the hook's user data are void*& (the preview's OnAttachData__12cDataManagerPCcPviRPvT4, which this
-    // override shares); retail stores the data kind and the bank number in them as plain words
     if (strncmp("scr", pName, 3) == 0) {
-        tSSXScriptHeader* bankHeader = (tSSXScriptHeader*)GetSSXScriptHeader1(pData);
-        bankHeader->bankNum = mCurrAttachingBankNum;
+        tSSXScriptHeader* header = GetSSXScriptHeader((const char*)pData);
+        header->bankNum = mCurrAttachingBankNum;
         pUserData1 = (void*)keScriptBankData_Script;
-        AttachScript(pData, bankHeader->scriptIndex);
+        AttachScript(pData, header->scriptIndex);
     } else if (strncmp("anm", pName, 3) == 0) {
         pUserData1 = (void*)keScriptBankData_Animation;
         pUserData2 = (void*)mCurrAttachingBankNum;
@@ -1520,22 +821,11 @@ void cSSXScriptEngine::OnAttachData(const char* pName, void* pData, int dataSize
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", OnDetachData__16cSSXScriptEnginePviT1T1);
 #ifdef SKIP_ASM
-/**
- * Handles data detached from a script bank: unregisters the script or unlinks the animation or sound bank. Overrides
- * cDataManager's hook (slot 3 of cSSXScriptEngine_cDataManager_vtbl).
- *
- * @param pData  the detached data
- * @param dataSize  size of the data (unused)
- * @param pUserData1  data kind stored by OnAttachData() (eScriptBankDataKind)
- * @param pUserData2  bank number stored by OnAttachData()
- */
 void cSSXScriptEngine::OnDetachData(void* pData, int dataSize, void* pUserData1, void* pUserData2)
 {
-    // ORIGINAL-PTR: the hook's user data are void* (the preview's cDataManager hooks, which this override shares);
-    // OnAttachData stored the data kind and the bank number in them as plain words
     switch ((int)pUserData1) {
     case keScriptBankData_Script:
-        DetachScript(GetSSXScriptHeader1(pData)->scriptIndex);
+        DetachScript(GetSSXScriptHeader((const char*)pData)->scriptIndex);
         break;
     case keScriptBankData_Animation:
         mAnimationBankManager.UnlinkBank((int)pUserData2);
@@ -1550,206 +840,132 @@ void cSSXScriptEngine::OnDetachData(void* pData, int dataSize, void* pUserData1,
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", OnStartScript__16cSSXScriptEngineP17cScriptPlayerMainiPv);
 #ifdef SKIP_ASM
-// PORT: callers elsewhere declare cSSXScriptEngine::BuildCharacterBitRoleArray with two args; it takes the three player
-// slots too.
-
-
-
-
-
-/**
- * Picks a random variation for each entity of a script that is starting, then counts the play.
- *
- * Choice entities (keSSXEntityType_Actor) only pick options whose character mask matches the cast (flags built from the
- * three AI
- * indices), and a picked option tied to a cast slot uses that slot up; other entities pick any variation. The
- * script's play count in the master table is incremented.
- *
- * @param script  the script player starting the script
- * @param idx  the script's master-table index
- * @param pUserData  the request's setup info: the three AI indices of the cast
- */
-// Picks a random option for every choice event of a script, honouring the per-slot team flags.
-void cSSXScriptEngine::OnStartScript(cScriptPlayerMain* script, int idx, void* pUserData)
+// Draws a variation for each entity that has several. An actor's must suit the rider in that part, or, where the part
+// is open, a rider who is not taken yet.
+void cSSXScriptEngine::OnStartScript(cScriptPlayerMain* pPlayer, int scriptIndex, void* pUserData)
 {
-    int* players = (int*)pUserData;
-    int flags[21];
-    int cands[32];
-    unsigned int all = 0;
+    tSSXScriptSetupInfo* setupInfo = (tSSXScriptSetupInfo*)pUserData;
+    int charBits[keSSXSubject_Num];
+    int candidates[32];
+    unsigned int freeCharBits = 0;
     int i;
-    BuildCharacterBitRoleArray(flags, players[0], players[1], players[2]);
-    {
-        int j;
-        for (j = 0; j < 21; j++)
-            all |= flags[j];
-    }
+    BuildCharacterBitRoleArray(charBits, setupInfo->mainCharAIIndex, setupInfo->supportChar0AIIndex,
+                               setupInfo->supportChar1AIIndex);
+    for (int role = 0; role < keSSXSubject_Num; role++) freeCharBits |= charBits[role];
     PC_HOOK(script_cast, 1); // PC: online, the variations draw from the race's own stream (pc/net/race.cpp)
-    for (i = 0; i < (script->mpSystemHeader)->numEntities; i++) {
-        cScriptPlayerEntity* ev = (cScriptPlayerEntity*)script->GetEntity(i);
-        if (ev->GetType() == keSSXEntityType_Actor) {
-            int cnt = ev->GetNumVariations();
-            if (cnt >= 2) {
-                int numCands = 0;
-                int k;
-                for (k = 0; k < cnt; k++) {
-                    tSSXHeaderActor* opt = (tSSXHeaderActor*)GetSSXActorHeader1(ev, k);
-                    int slot = kRoleToFilterEnumMappingTable[opt->role];
-                    if (slot >= 0) {
-                        if (opt->character == 0 || (opt->character & flags[slot]) != 0)
-                            cands[numCands++] = k;
+    for (i = 0; i < pPlayer->mpSystemHeader->numEntities; i++) {
+        cScriptPlayerEntity* entity = (cScriptPlayerEntity*)pPlayer->GetEntity(i);
+        if (entity->GetType() == keSSXEntityType_Actor) {
+            int numVariations = entity->GetNumVariations();
+            if (numVariations >= 2) {
+                int numCandidates = 0;
+                for (int k = 0; k < numVariations; k++) {
+                    tSSXHeaderActor* header = GetSSXActorHeader(entity, k);
+                    int role = kRoleToFilterEnumMappingTable[header->role];
+                    if (role >= 0) {
+                        if (header->character == 0 || (header->character & charBits[role]) != 0) {
+                            candidates[numCandidates++] = k;
+                        }
                     } else {
-                        if (opt->character == 0 || (opt->character & all) != 0)
-                            cands[numCands++] = k;
+                        if (header->character == 0 || (header->character & freeCharBits) != 0) {
+                            candidates[numCandidates++] = k;
+                        }
                     }
                 }
-                if (numCands > 0) {
-                    ev->SetEntityVariation(cands[BXrand() % numCands]);
-                    tSSXHeaderActor* opt = (tSSXHeaderActor*)GetSSXActorHeader(ev);
-                    int slot = kRoleToFilterEnumMappingTable[opt->role];
-                    if (slot >= 0) {
-                        all &= ~flags[slot];
-                        flags[slot] = 0;
+                if (numCandidates > 0) {
+                    entity->SetEntityVariation(candidates[BXrand() % numCandidates]);
+                    int role = kRoleToFilterEnumMappingTable[GetSSXActorHeader(entity)->role];
+                    if (role >= 0) {
+                        freeCharBits &= ~charBits[role];
+                        charBits[role] = 0;
                     }
                 }
             }
         } else {
-            int cnt = ev->GetNumVariations();
-            if (cnt >= 2)
-                ev->SetEntityVariation(BXrand() % cnt);
+            int numVariations = entity->GetNumVariations();
+            if (numVariations >= 2) entity->SetEntityVariation(BXrand() % numVariations);
         }
     }
     PC_HOOK(script_cast, 0);
-    mpMasterTable[idx].numTimesPlayed++;
+    mpMasterTable[scriptIndex].numTimesPlayed++;
 }
 #endif
 
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", OnReleaseRequest__16cSSXScriptEngineiPv);
 #ifdef SKIP_ASM
-/**
- * Returns a released request's setup-info node to the engine's pool.
- *
- * @param requestHandle  request handle (unused)
- * @param pUserData  the request's user data: its setup-info node
- */
 void cSSXScriptEngine::OnReleaseRequest(int requestHandle, void* pUserData)
 {
-    ReleaseScriptSetupInfo(pUserData);
+    ReleaseScriptSetupInfo((tSSXScriptSetupInfo*)pUserData);
 }
 #endif
 
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", AddObject__16cSSXScriptEngineP13cScriptObject);
 #ifdef SKIP_ASM
-/**
- * Adds a script object to the database and hooks cameras and transitions up to their camera manager.
- *
- * A camera (keScriptObjectType_Camera) joins the camera manager its word at +0x7C selects; a transition
- * (keScriptObjectType_Transition) is set on the
- * camera manager of the view its GetViewIndex names.
- *
- * @param obj  the script object
- * @return the object's database ID
- */
-int cSSXScriptEngine::AddObject(cScriptObject* obj)
+int cSSXScriptEngine::AddObject(cScriptObject* pObject)
 {
-    int result = ((cScriptDatabaseObject*)(this))->cScriptDatabaseObject::AddObject(obj);
-    if (obj->mObjType == keScriptObjectType_Camera) {
-        cScriptObjCamera* camera = (cScriptObjCamera*)obj;
+    int objID = cScriptDatabaseObject::AddObject(pObject);
+    if (pObject->mObjType == keScriptObjectType_Camera) {
+        cScriptObjCamera* camera = (cScriptObjCamera*)pObject;
         mObjectCameraManager[camera->mViewIndex].AddCameraObject(camera);
-    } else if (obj->mObjType == keScriptObjectType_Transition) {
-        cScriptObjTransition* transition = (cScriptObjTransition*)obj;
-        mObjectCameraManager[transition->GetViewIndex()].SetTransitionObject(obj);
+    } else if (pObject->mObjType == keScriptObjectType_Transition) {
+        cScriptObjTransition* transition = (cScriptObjTransition*)pObject;
+        mObjectCameraManager[transition->GetViewIndex()].SetTransitionObject(transition);
     }
-    return result;
+    return objID;
 }
 #endif
 
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", RemoveObject__16cSSXScriptEnginei);
 #ifdef SKIP_ASM
-/**
- * Removes a script object from the database, first unhooking a camera or transition from its camera manager.
- *
- * @param idx  the object's database ID
- * @return cScriptDatabaseObject::RemoveObject's result
- */
-bool cSSXScriptEngine::RemoveObject(int idx)
+bool cSSXScriptEngine::RemoveObject(int objID)
 {
-    cScriptObject* obj = GetObject(idx);
-    if (obj->mObjType == keScriptObjectType_Camera) {
-        cScriptObjCamera* camera = (cScriptObjCamera*)obj;
-        mObjectCameraManager[camera->mViewIndex].RemoveCameraObject((cScriptObjCamera*)obj);
-    } else if (obj->mObjType == keScriptObjectType_Transition) {
-        cScriptObjTransition* transition = (cScriptObjTransition*)obj;
-        mObjectCameraManager[transition->GetViewIndex()].SetTransitionObject(0);
+    cScriptObject* object = GetObject(objID);
+    if (object->mObjType == keScriptObjectType_Camera) {
+        cScriptObjCamera* camera = (cScriptObjCamera*)object;
+        mObjectCameraManager[camera->mViewIndex].RemoveCameraObject(camera);
+    } else if (object->mObjType == keScriptObjectType_Transition) {
+        mObjectCameraManager[((cScriptObjTransition*)object)->GetViewIndex()].SetTransitionObject(0);
     }
-    return ((cScriptDatabaseObject*)(this))->cScriptDatabaseObject::RemoveObject(idx);
+    return cScriptDatabaseObject::RemoveObject(objID);
 }
 #endif
 
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", IsObjInUseByPlayer__16cSSXScriptEngineii);
 #ifdef SKIP_ASM
-/**
- * Asks whether a script object is in use by a player, through the check for the object's type.
- *
- * Cameras (keScriptObjectType_Camera) and transitions (keScriptObjectType_Transition) have their own checks, others use
- * the database's. Overrides slot 4 of cScriptDatabaseObject's table.
- *
- * @param i  the object's database ID
- * @param val  player ID
- * @return whether the player uses the object
- */
-bool cSSXScriptEngine::IsObjInUseByPlayer(int i, int val)
+bool cSSXScriptEngine::IsObjInUseByPlayer(int objID, int playerID)
 {
-    cScriptObject* obj = GetObject(i);
-    int type = obj->mObjType;
-    bool inUse;
-    if (type == keScriptObjectType_Camera) {
-        inUse = ((cScriptObjCamera*)obj)->IsInUseByPlayer(val);
-    } else if (type != keScriptObjectType_Transition) {
-        inUse = cScriptDatabaseObject::IsObjInUseByPlayer(i, val);
+    cScriptObject* object = GetObject(objID);
+    bool isInUse;
+    if (object->mObjType == keScriptObjectType_Camera) {
+        isInUse = ((cScriptObjCamera*)object)->IsInUseByPlayer(playerID);
+    } else if (object->mObjType != keScriptObjectType_Transition) {
+        isInUse = cScriptDatabaseObject::IsObjInUseByPlayer(objID, playerID);
     } else {
-        inUse = ((cScriptObjTransition*)obj)->IsInUseByPlayer(val);
+        isInUse = ((cScriptObjTransition*)object)->IsInUseByPlayer(playerID);
     }
-    return inUse;
+    return isInUse;
 }
 #endif
 
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", GetAnimationBankInfo__16cSSXScriptEnginei);
 #ifdef SKIP_ASM
-/**
- * Returns the animation bank info of a script data bank.
- *
- * Forwards to cScriptAnimBankManager::GetBankInfo (On Tour cScriptAnimBankManager::GetBankInfo) on
- * mAnimationBankManager (+0xA28). On Tour asserts the bank number is in range; retail does not.
- *
- * @param bank  the bank number
- * @return the bank's tScriptAnimBankInfo record, or 0 if none is linked
- */
-void* cSSXScriptEngine::GetAnimationBankInfo(int bank)
+void* cSSXScriptEngine::GetAnimationBankInfo(int scriptBankNum)
 {
-    return mAnimationBankManager.GetBankInfo(bank);
+    return mAnimationBankManager.GetBankInfo(scriptBankNum);
 }
 #endif
 
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", GetSoundBankInfo__16cSSXScriptEnginei);
 #ifdef SKIP_ASM
-/**
- * Returns the sound bank info of a script data bank.
- *
- * Forwards to cScriptSoundBankManager::GetBankInfo (On Tour cScriptSoundBankManager::GetBankInfo) on mSoundBankManager
- * (+0xA38).
- *
- * @param bank  the bank number
- * @return the bank's tScriptSoundBankInfo record
- */
-void* cSSXScriptEngine::GetSoundBankInfo(int bank)
+void* cSSXScriptEngine::GetSoundBankInfo(int scriptBankNum)
 {
-    return mSoundBankManager.GetBankInfo(bank);
+    return mSoundBankManager.GetBankInfo(scriptBankNum);
 }
 #endif
 
@@ -1757,79 +973,52 @@ void* cSSXScriptEngine::GetSoundBankInfo(int bank)
 INCLUDE_ASM("scripter/ssxscriptengine", GetSubjectRider__16cSSXScriptEngineiP17cScriptPlayerMain);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-// The race's AI manager (an inline call: retail reloads SSXApp->Game->AI for each use).
-static inline cAI* subjectAI()
+// The computer riders and the actors stand in for each other when a script wants more of one kind than there are.
+cRider* cSSXScriptEngine::GetSubjectRider(int subjectType, cScriptPlayerMain* pPlayer)
 {
-    return SSXApp->Game->AI;
-}
-
-// A player's rider, or 0 for no player.
-static inline cRider* playerRider(cPlayer* player)
-{
-    return player;
-}
-
-// A computer rider's rider, or 0 for none.
-static inline cRider* computerRider(cComputer* computer)
-{
-    return computer;
-}
-
-/**
- * Returns the rider a script subject refers to.
- *
- * Subjects 0-2 are the request's main and supporting characters (by AI index), 3-4 the human players, 5-9 the
- * computer riders then the actors, 10-14 the actors then the computer riders, and 15-20 the riders by index.
- *
- * @param slot  subject type (eSSXScriptSubject)
- * @param pPlayer  the script player whose request supplies the cast
- * @return the rider, or 0 when the subject has no rider
- */
-cRider* cSSXScriptEngine::GetSubjectRider(int slot, cScriptPlayerMain* pPlayer)
-{
-    int riderIndex;
-    switch (slot) {
+    int index;
+    switch (subjectType) {
     case keSSXSubject_MainChar: {
         tSSXScriptSetupInfo* setupInfo = GetScriptSetupInfo(pPlayer);
         if (setupInfo->mainCharAIIndex < 0) break;
-        return subjectAI()->Riders[setupInfo->mainCharAIIndex];
+        return SSXApp->getGame()->getAI()->getRider(setupInfo->mainCharAIIndex);
     }
     case keSSXSubject_SupportChar0:
-        riderIndex = GetScriptSetupInfo(pPlayer)->supportChar0AIIndex;
-        if (riderIndex < 0) break;
-        return subjectAI()->Riders[riderIndex];
+        index = GetScriptSetupInfo(pPlayer)->supportChar0AIIndex;
+        if (index < 0) break;
+        return SSXApp->getGame()->getAI()->getRider(index);
     case keSSXSubject_SupportChar1:
-        riderIndex = GetScriptSetupInfo(pPlayer)->supportChar1AIIndex;
-        if (riderIndex < 0) break;
-        return subjectAI()->Riders[riderIndex];
+        index = GetScriptSetupInfo(pPlayer)->supportChar1AIIndex;
+        if (index < 0) break;
+        return SSXApp->getGame()->getAI()->getRider(index);
     case keSSXSubject_Player0: case keSSXSubject_Player1: {
-        cAI* ai = subjectAI();
-        int j = slot - keSSXSubject_Player0;
-        if (j >= ai->NumberOfPlayersAllocated) break;
-        return playerRider(ai->Players[j]);
+        cAI* ai = SSXApp->getGame()->getAI();
+        index = subjectType - keSSXSubject_Player0;
+        if (index >= ai->NumberOfPlayersAllocated) break;
+        return ai->getPlayer(index);
     }
     case keSSXSubject_Computer0: case keSSXSubject_Computer1: case keSSXSubject_Computer2: case keSSXSubject_Computer3:
     case keSSXSubject_Computer4: {
-        cAI* ai = subjectAI();
-        int j = slot - keSSXSubject_Computer0;
-        if (j >= ai->NumberOfComputersAllocated + ai->NumberOfActorsAllocated) break;
-        if (j < ai->NumberOfComputersAllocated) return computerRider(ai->Computers[j]);
-        return computerRider(ai->Actors[j - ai->NumberOfComputersAllocated]);
+        cAI* ai = SSXApp->getGame()->getAI();
+        index = subjectType - keSSXSubject_Computer0;
+        if (index >= ai->NumberOfComputersAllocated + ai->NumberOfActorsAllocated) break;
+        if (index < ai->NumberOfComputersAllocated) return ai->getComputer(index);
+        return ai->getActor(index - ai->NumberOfComputersAllocated);
     }
     case keSSXSubject_Actor0: case keSSXSubject_Actor1: case keSSXSubject_Actor2: case keSSXSubject_Actor3:
     case keSSXSubject_Actor4: {
-        cAI* ai = subjectAI();
-        int j = slot - keSSXSubject_Actor0;
-        if (j >= ai->NumberOfActorsAllocated + ai->NumberOfComputersAllocated) break;
-        if (j < ai->NumberOfActorsAllocated) return computerRider(ai->Actors[j]);
-        return computerRider(ai->Computers[j - ai->NumberOfActorsAllocated]);
+        cAI* ai = SSXApp->getGame()->getAI();
+        index = subjectType - keSSXSubject_Actor0;
+        if (index >= ai->NumberOfActorsAllocated + ai->NumberOfComputersAllocated) break;
+        if (index < ai->NumberOfActorsAllocated) return ai->getActor(index);
+        return ai->getComputer(index - ai->NumberOfActorsAllocated);
     }
     case keSSXSubject_Rider0: case keSSXSubject_Rider1: case keSSXSubject_Rider2: case keSSXSubject_Rider3:
     case keSSXSubject_Rider4: case keSSXSubject_Rider5: {
-        cAI* ai = subjectAI();
-        int j = slot - keSSXSubject_Rider0;
-        if (j >= ai->NumberOfRidersAllocated) break;
-        return ai->Riders[j];
+        cAI* ai = SSXApp->getGame()->getAI();
+        index = subjectType - keSSXSubject_Rider0;
+        if (index >= ai->NumberOfRidersAllocated) break;
+        return ai->getRider(index);
     }
     }
     return 0;
@@ -1837,183 +1026,127 @@ cRider* cSSXScriptEngine::GetSubjectRider(int slot, cScriptPlayerMain* pPlayer)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_GetAnchorOrientation);
+INCLUDE_ASM("scripter/ssxscriptengine", GetAnchorOrientation__16cSSXScriptEngineiP17cScriptPlayerMainR8t4VectorRfN24);
 #ifdef SKIP_ASM
-extern int cSSXScriptEngine_GetAnchorOrientation_initFlag;
-extern t3Vector cSSXScriptEngine_GetAnchorOrientation_kPodiumOffsetTable[3];
-// kPodiumOffsetTable is reached from 20 vectors before its start, as the lookup indexes by the raw id (20 .. 22).
-// Another object stands at that address, one of the unit's colours, and gives it its name.
-extern t3Vector cfm_sav_FE_HUD_PtChallenge_kPtChallengeSuccessColour_replay[];
-extern "C" void cSSXScriptEngine_FillOrientationFromObjectOrientationInfo_v(char* self, int slot, t4Vector* pos,
-        int* flag, float* pitch, float* yaw, int cat,
-        const t4Vector* off) __asm__("cSSXScriptEngine_FillOrientationFromObjectOrientationInfo");
-// PORT: a byte view of GetSSXScriptHeader's result (its first byte, read signed), bound by asm label.
-signed char* GetSSXScriptHeader_p(void* self) __asm__("GetSSXScriptHeader__FPv");
-
-extern "C" void cSSXScriptEngine_GetAnchorOrientation_impl(char* self, int id, void* obj, t4Vector* pos, int* baseRotX,
-        float* baseRotY, float* baseRotZ) __asm__("cSSXScriptEngine_GetAnchorOrientation");
-/**
- * Fills the base position and rotations of a script anchor.
- *
- * Clears the three angles and sets @p pos to (0, 0, 0, 1), then by @p id: - 1-18: the start point of subject rider @p
- * id + 2 (cSSXScriptEngine::GetSubjectRider, cSSXScriptEngine_FillOrientationFromStartPointInfo); 40-60: the
- * orientation of subject rider @p id - 40 (cSSXScriptEngine_FillOrientationFromRiderOrientationInfo). - Everything else
- * uses cSSXScriptEngine_FillOrientationFromObjectOrientationInfo with object type 0 (20-23), 1-4 (25-28), 5-6 (29-30),
- * 7 (19), 8 (24), 9-11 (31-33) or 12-17 (34-39), category 50, or 43 for 29-30 when the player's script header
- * (GetSSXScriptHeader) starts with a nonzero byte. - 20-22 add a fixed offset from cSSXScriptEngine_GetAnchorOrientation_kPodiumOffsetTable, filled once (guard
- * cSSXScriptEngine_GetAnchorOrientation_initFlag): (-20, 0, 340), (-20, -275, 280), (-20, 275, 280). - 19, 23, 25-28, 31 and 34-36 drop the position onto
- * the ground: z becomes the hit point's z from cBXNash::getGroundHeight on the game's BXNash; 25 first lowers z by
- * 1000. Other ids leave the cleared values.
- *
- * @param id  the anchor type
- * @param obj  the script player (cScriptPlayerMain)
- * @param pos  receives the base position
- * @param baseRotX  receives the base X rotation
- * @param baseRotY  receives the base Y rotation
- * @param baseRotZ  receives the base Z rotation
- */
-extern "C" void cSSXScriptEngine_GetAnchorOrientation_impl(char* self, int id, void* obj, t4Vector* pos, int* baseRotX,
-        float* baseRotY, float* baseRotZ)
+// Where an eSSXScriptAnchor is, and how it is turned (radians).
+void cSSXScriptEngine::GetAnchorOrientation(int anchorType, cScriptPlayerMain* pPlayer, t4Vector& basePos,
+                                            float& baseRotX, float& baseRotY, float& baseRotZ)
 {
-    *baseRotX = 0;
-    *baseRotY = 0;
-    *baseRotZ = 0;
-    *pos = t4Vector(0.0f, 0.0f, 0.0f, 1.0f);
-    switch (id) {
+    baseRotX = 0.0f;
+    baseRotY = 0.0f;
+    baseRotZ = 0.0f;
+    basePos = t4Vector(0.0f, 0.0f, 0.0f, 1.0f);
+    switch (anchorType) {
     case 40: case 41: case 42: case 43: case 44: case 45: case 46: case 47: case 48: case 49: case 50:
-    case 51: case 52: case 53: case 54: case 55: case 56: case 57: case 58: case 59: case 60: {
-        void* subjectRider = ((cSSXScriptEngine*)self)->GetSubjectRider(id - 40, (cScriptPlayerMain*)obj);
-        if (subjectRider != 0)
-            ((cSSXScriptEngine*)self)->FillOrientationFromRiderOrientationInfo((cRider*)subjectRider, (t4Vector*)pos,
-                                                                               baseRotX, baseRotY, baseRotZ);
+    case 51: case 52: case 53: case 54: case 55: case 56: case 57: case 58: case 59: case kAnchor_RiderLast: {
+        cRider* rider = GetSubjectRider(anchorType - kAnchor_Rider, pPlayer);
+        if (rider != 0) FillOrientationFromRiderOrientationInfo(rider, basePos, baseRotX, baseRotY, baseRotZ);
         break;
     }
-    case 1: case 2: case 3: case 4: case 5: case 6: case 7: case 8: case 9: case 10: case 11: case 12:
-    case 13: case 14: case 15: case 16: case 17: case 18: {
-        void* subjectRider = ((cSSXScriptEngine*)self)->GetSubjectRider(id + 2, (cScriptPlayerMain*)obj);
-        if (subjectRider != 0)
-            ((cSSXScriptEngine*)self)->FillOrientationFromStartPointInfo((cRider*)subjectRider, (t4Vector*)pos,
-                                                                         baseRotX, baseRotY, baseRotZ);
+    case kAnchor_StartPoint: case 2: case 3: case 4: case 5: case 6: case 7: case 8: case 9: case 10: case 11: case 12:
+    case 13: case 14: case 15: case 16: case 17: case kAnchor_StartPointLast: {
+        cRider* rider = GetSubjectRider(anchorType - kAnchor_StartPoint + keSSXSubject_Player0, pPlayer);
+        if (rider != 0) FillOrientationFromStartPointInfo(rider, basePos, baseRotX, baseRotY, baseRotZ);
         break;
     }
     case 25:
-        cSSXScriptEngine_FillOrientationFromObjectOrientationInfo_v(self, 1, pos, baseRotX, baseRotY, baseRotZ, 50, 0);
-        ((float*)pos)[2] -= 1000.0f;
+        FillOrientationFromObjectOrientationInfo(1, basePos, baseRotX, baseRotY, baseRotZ, kMAX_SECTIONS, 0);
+        basePos.Z() -= 1000.0f;
         {
-            t4Vector n;
-            t4Vector groundHit;
-            if (SSXApp->Game->BXNash->getGroundHeight(*pos, groundHit, n))
-                pos->z = groundHit.z;
+            t4Vector normal;
+            t4Vector ground;
+            if (SSXApp->Game->BXNash->getGroundHeight(basePos, ground, normal)) basePos.z = ground.z;
         }
         break;
     case 26:
-        cSSXScriptEngine_FillOrientationFromObjectOrientationInfo_v(self, 2, pos, baseRotX, baseRotY, baseRotZ, 50, 0);
+        FillOrientationFromObjectOrientationInfo(2, basePos, baseRotX, baseRotY, baseRotZ, kMAX_SECTIONS, 0);
         {
-            t4Vector n;
-            t4Vector groundHit;
-            if (SSXApp->Game->BXNash->getGroundHeight(*pos, groundHit, n))
-                pos->z = groundHit.z;
+            t4Vector normal;
+            t4Vector ground;
+            if (SSXApp->Game->BXNash->getGroundHeight(basePos, ground, normal)) basePos.z = ground.z;
         }
         break;
     case 27:
-        cSSXScriptEngine_FillOrientationFromObjectOrientationInfo_v(self, 3, pos, baseRotX, baseRotY, baseRotZ, 50, 0);
+        FillOrientationFromObjectOrientationInfo(3, basePos, baseRotX, baseRotY, baseRotZ, kMAX_SECTIONS, 0);
         {
-            t4Vector n;
-            t4Vector groundHit;
-            if (SSXApp->Game->BXNash->getGroundHeight(*pos, groundHit, n))
-                pos->z = groundHit.z;
+            t4Vector normal;
+            t4Vector ground;
+            if (SSXApp->Game->BXNash->getGroundHeight(basePos, ground, normal)) basePos.z = ground.z;
         }
         break;
     case 28:
-        cSSXScriptEngine_FillOrientationFromObjectOrientationInfo_v(self, 4, pos, baseRotX, baseRotY, baseRotZ, 50, 0);
+        FillOrientationFromObjectOrientationInfo(4, basePos, baseRotX, baseRotY, baseRotZ, kMAX_SECTIONS, 0);
         {
-            t4Vector n;
-            t4Vector groundHit;
-            if (SSXApp->Game->BXNash->getGroundHeight(*pos, groundHit, n))
-                pos->z = groundHit.z;
+            t4Vector normal;
+            t4Vector ground;
+            if (SSXApp->Game->BXNash->getGroundHeight(basePos, ground, normal)) basePos.z = ground.z;
         }
         break;
-    case 29:
-    {
-        int cat = 50;
-        if (*GetSSXScriptHeader_p(obj) != 0)
-            cat = 43;
-        cSSXScriptEngine_FillOrientationFromObjectOrientationInfo_v(self, 5, pos, baseRotX, baseRotY, baseRotZ, cat, 0);
-    }
+    case 29: {
+        eBESectionID sectionID = kMAX_SECTIONS;
+        if (GetSSXScriptHeader(pPlayer)->isTransport) sectionID = kSECTION_TRANSPORT;
+        FillOrientationFromObjectOrientationInfo(5, basePos, baseRotX, baseRotY, baseRotZ, sectionID, 0);
         break;
-    case 30:
-    {
-        int cat = 50;
-        if (*GetSSXScriptHeader_p(obj) != 0)
-            cat = 43;
-        cSSXScriptEngine_FillOrientationFromObjectOrientationInfo_v(self, 6, pos, baseRotX, baseRotY, baseRotZ, cat, 0);
     }
+    case 30: {
+        eBESectionID sectionID = kMAX_SECTIONS;
+        if (GetSSXScriptHeader(pPlayer)->isTransport) sectionID = kSECTION_TRANSPORT;
+        FillOrientationFromObjectOrientationInfo(6, basePos, baseRotX, baseRotY, baseRotZ, sectionID, 0);
         break;
+    }
     case 31:
-        cSSXScriptEngine_FillOrientationFromObjectOrientationInfo_v(self, 9, pos, baseRotX, baseRotY, baseRotZ, 50, 0);
+        FillOrientationFromObjectOrientationInfo(9, basePos, baseRotX, baseRotY, baseRotZ, kMAX_SECTIONS, 0);
         {
-            t4Vector n;
-            t4Vector groundHit;
-            if (SSXApp->Game->BXNash->getGroundHeight(*pos, groundHit, n))
-                pos->z = groundHit.z;
+            t4Vector normal;
+            t4Vector ground;
+            if (SSXApp->Game->BXNash->getGroundHeight(basePos, ground, normal)) basePos.z = ground.z;
         }
         break;
     case 32:
-        cSSXScriptEngine_FillOrientationFromObjectOrientationInfo_v(self, 10, pos, baseRotX, baseRotY, baseRotZ, 50, 0);
+        FillOrientationFromObjectOrientationInfo(10, basePos, baseRotX, baseRotY, baseRotZ, kMAX_SECTIONS, 0);
         break;
     case 33:
-        cSSXScriptEngine_FillOrientationFromObjectOrientationInfo_v(self, 11, pos, baseRotX, baseRotY, baseRotZ, 50, 0);
+        FillOrientationFromObjectOrientationInfo(11, basePos, baseRotX, baseRotY, baseRotZ, kMAX_SECTIONS, 0);
         break;
     case 34: case 35: case 36:
-        cSSXScriptEngine_FillOrientationFromObjectOrientationInfo_v(self, id - 22, pos, baseRotX, baseRotY, baseRotZ, 50, 0);
+        FillOrientationFromObjectOrientationInfo(anchorType - 34 + 12, basePos, baseRotX, baseRotY, baseRotZ,
+                                                 kMAX_SECTIONS, 0);
         {
-            t4Vector n;
-            t4Vector groundHit;
-            if (SSXApp->Game->BXNash->getGroundHeight(*pos, groundHit, n))
-                pos->z = groundHit.z;
+            t4Vector normal;
+            t4Vector ground;
+            if (SSXApp->Game->BXNash->getGroundHeight(basePos, ground, normal)) basePos.z = ground.z;
         }
         break;
     case 37: case 38: case 39:
-        cSSXScriptEngine_FillOrientationFromObjectOrientationInfo_v(self, id - 22, pos, baseRotX, baseRotY, baseRotZ, 50, 0);
+        FillOrientationFromObjectOrientationInfo(anchorType - 37 + 15, basePos, baseRotX, baseRotY, baseRotZ,
+                                                 kMAX_SECTIONS, 0);
         break;
     case 19:
-        cSSXScriptEngine_FillOrientationFromObjectOrientationInfo_v(self, 7, pos, baseRotX, baseRotY, baseRotZ, 50, 0);
+        FillOrientationFromObjectOrientationInfo(7, basePos, baseRotX, baseRotY, baseRotZ, kMAX_SECTIONS, 0);
         {
-            t4Vector n;
-            t4Vector groundHit;
-            if (SSXApp->Game->BXNash->getGroundHeight(*pos, groundHit, n))
-                pos->z = groundHit.z;
+            t4Vector normal;
+            t4Vector ground;
+            if (SSXApp->Game->BXNash->getGroundHeight(basePos, ground, normal)) basePos.z = ground.z;
         }
         break;
-    case 20: case 21: case 22: {
-        if (cSSXScriptEngine_GetAnchorOrientation_initFlag == 0) {
-            cSSXScriptEngine_GetAnchorOrientation_kPodiumOffsetTable[0].x = -20.0f;
-            cSSXScriptEngine_GetAnchorOrientation_kPodiumOffsetTable[0].y = 0.0f;
-            cSSXScriptEngine_GetAnchorOrientation_kPodiumOffsetTable[0].z = 340.0f;
-            cSSXScriptEngine_GetAnchorOrientation_kPodiumOffsetTable[1].x = -20.0f;
-            cSSXScriptEngine_GetAnchorOrientation_kPodiumOffsetTable[1].y = -275.0f;
-            cSSXScriptEngine_GetAnchorOrientation_kPodiumOffsetTable[1].z = 280.0f;
-            cSSXScriptEngine_GetAnchorOrientation_kPodiumOffsetTable[2].x = -20.0f;
-            cSSXScriptEngine_GetAnchorOrientation_kPodiumOffsetTable[2].y = 275.0f;
-            cSSXScriptEngine_GetAnchorOrientation_kPodiumOffsetTable[2].z = 280.0f;
-            cSSXScriptEngine_GetAnchorOrientation_initFlag = 1;
-        }
-        t3Vector* anchorOffset = &cfm_sav_FE_HUD_PtChallenge_kPtChallengeSuccessColour_replay[id];
-        t4Vector off(anchorOffset->x, anchorOffset->y, anchorOffset->z, 0.0f);
-        cSSXScriptEngine_FillOrientationFromObjectOrientationInfo_v(self, 0, pos, baseRotX, baseRotY, baseRotZ, 50, &off);
+    case kAnchor_PodiumFirst: case 21: case kAnchor_PodiumLast: {
+        static const t3Vector kPodiumOffsetTable[3] = {
+            t3Vector(-20.0f, 0.0f, 340.0f), t3Vector(-20.0f, -275.0f, 280.0f), t3Vector(-20.0f, 275.0f, 280.0f)};
+        const t3Vector& step = kPodiumOffsetTable[anchorType - kAnchor_PodiumFirst];
+        t4Vector offset(step.x, step.y, step.z, 0.0f);
+        FillOrientationFromObjectOrientationInfo(0, basePos, baseRotX, baseRotY, baseRotZ, kMAX_SECTIONS, &offset);
         break;
     }
-    case 23:
-        cSSXScriptEngine_FillOrientationFromObjectOrientationInfo_v(self, 0, pos, baseRotX, baseRotY, baseRotZ, 50, 0);
+    case kAnchor_Podium:
+        FillOrientationFromObjectOrientationInfo(0, basePos, baseRotX, baseRotY, baseRotZ, kMAX_SECTIONS, 0);
         {
-            t4Vector n;
-            t4Vector groundHit;
-            if (SSXApp->Game->BXNash->getGroundHeight(*pos, groundHit, n))
-                pos->z = groundHit.z;
+            t4Vector normal;
+            t4Vector ground;
+            if (SSXApp->Game->BXNash->getGroundHeight(basePos, ground, normal)) basePos.z = ground.z;
         }
         break;
     case 24:
-        cSSXScriptEngine_FillOrientationFromObjectOrientationInfo_v(self, 8, pos, baseRotX, baseRotY, baseRotZ, 50, 0);
+        FillOrientationFromObjectOrientationInfo(8, basePos, baseRotX, baseRotY, baseRotZ, kMAX_SECTIONS, 0);
         break;
     }
 }
@@ -2023,76 +1156,38 @@ extern "C" void cSSXScriptEngine_GetAnchorOrientation_impl(char* self, int id, v
 INCLUDE_ASM("scripter/ssxscriptengine", MakeTransitionObject__16cSSXScriptEngineii);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-// cTransitionObj's constructor, called on a fade's buffer. Retail fills the white fade's colour after the
-// allocation, straight into the constructor's argument (EA's inline tARGB(a, r, g, b), which our tARGB lacks), and
-// shares that code with the coloured fade, so both fades are built by hand.
-void* cTransitionObj_cTransitionObj(void* self) __asm__("__14cTransitionObj");
-
-static inline cFade_TObj* initFx_27A4A0(cFade_TObj* p, const tARGB& col)
+cTransitionObj* cSSXScriptEngine::MakeTransitionObject(int transitionType, int transitionColour)
 {
-#if RETAIL_VTABLES
-    cTransitionObj_cTransitionObj(p);
-    VPTR_AT(p, 0) = cFade_TObj_vtbl;
-    p->mColour = col;
-    return p;
-#else
-    return ::new (p) cFade_TObj(col);
-#endif /* RETAIL_VTABLES */
-}
-
-/**
- * Creates a screen-transition effect object of the given type and colour.
- *
- * keScriptTransition_Fade and keScriptTransition_CrossFade are fades (CrossFade always uses white), WipeLeft,
- * WipeRight, WipeUp and WipeDown directional wipes and WipeCircle a circle; CameraBlend and Cut make nothing. Colour
- * keScriptTransitionColour_Black is (1, 0, 0, 0) and White all ones (tARGB's A, R, G, B).
- *
- * @param type  transition type (eScriptTransition)
- * @param mode  transition colour (eScriptTransitionColour)
- * @return the new transition object, or 0
- */
-void* cSSXScriptEngine::MakeTransitionObject(int type, int mode)
-{
-    tARGB color;
-    switch (mode) {
+    tARGB colour;
+    switch (transitionColour) {
     case keScriptTransitionColour_Black:
-        color.A = 1.0f;
-        color.R = 0.0f;
-        color.G = 0.0f;
-        color.B = 0.0f;
+        colour.A = 1.0f;
+        colour.R = 0.0f;
+        colour.G = 0.0f;
+        colour.B = 0.0f;
         break;
     case keScriptTransitionColour_White:
-        color.A = 1.0f;
-        color.R = 1.0f;
-        color.G = 1.0f;
-        color.B = 1.0f;
+        colour.A = 1.0f;
+        colour.R = 1.0f;
+        colour.G = 1.0f;
+        colour.B = 1.0f;
         break;
     }
-    switch (type) {
-    case keScriptTransition_Fade: {
-        cFade_TObj* fxObj = (cFade_TObj*)cTransitionObj::operator new(sizeof(cFade_TObj));
-        tARGB fxColor = color;
-        return initFx_27A4A0(fxObj, fxColor);
-    }
+    switch (transitionType) {
+    case keScriptTransition_Fade:
+        return new cFade_TObj(colour);
     case keScriptTransition_WipeLeft:
-        return new cWipe_TObj(color, -1, 0);
+        return new cWipe_TObj(colour, -1, 0);
     case keScriptTransition_WipeRight:
-        return new cWipe_TObj(color, 1, 0);
+        return new cWipe_TObj(colour, 1, 0);
     case keScriptTransition_WipeUp:
-        return new cWipe_TObj(color, 0, -1);
+        return new cWipe_TObj(colour, 0, -1);
     case keScriptTransition_WipeDown:
-        return new cWipe_TObj(color, 0, 1);
+        return new cWipe_TObj(colour, 0, 1);
     case keScriptTransition_WipeCircle:
-        return new cCircle_TObj(color);
-    case keScriptTransition_CrossFade: {
-        cFade_TObj* fxObj = (cFade_TObj*)cTransitionObj::operator new(sizeof(cFade_TObj));
-        tARGB fxColor;
-        fxColor.A = 1.0f;
-        fxColor.R = 1.0f;
-        fxColor.G = 1.0f;
-        fxColor.B = 1.0f;
-        return initFx_27A4A0(fxObj, fxColor);
-    }
+        return new cCircle_TObj(colour);
+    case keScriptTransition_CrossFade:
+        return new cFade_TObj(tARGB(1.0f, 1.0f, 1.0f, 1.0f));
     case keScriptTransition_CameraBlend:
     case keScriptTransition_Cut:
         break;
@@ -2104,46 +1199,29 @@ void* cSSXScriptEngine::MakeTransitionObject(int type, int mode)
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", GetScriptSetupInfo__16cSSXScriptEngineP17cScriptPlayerMain);
 #ifdef SKIP_ASM
-/**
- * Returns the script setup info of a script player: the user data of its request (cBXScriptEngine::GetRequestUserData).
- *
- * @param pPlayer  the script player
- * @return the setup info
- */
 tSSXScriptSetupInfo* cSSXScriptEngine::GetScriptSetupInfo(cScriptPlayerMain* pPlayer)
 {
-    return (tSSXScriptSetupInfo*)((cBXScriptEngine*)this)->GetRequestUserData(pPlayer);
+    return (tSSXScriptSetupInfo*)GetRequestUserData(pPlayer);
 }
 #endif
 
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", GetTransportWorldSectionID__16cSSXScriptEngine);
 #ifdef SKIP_ASM
-/**
- * Returns the world section ID of BE section 43: cSectionMan_getWorldSectionIDFromBESectionID on the game's SectionMan.
- *
- * @return the world section ID
- */
 int cSSXScriptEngine::GetTransportWorldSectionID()
 {
-    return SSXApp->Game->SectionMan->getWorldSectionIDFromBESectionID(43);
+    return SSXApp->Game->SectionMan->getWorldSectionIDFromBESectionID(kSECTION_TRANSPORT);
 }
 #endif
 
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", OnInSeqPlay__16cSSXScriptEngineP17cScriptPlayerMain);
 #ifdef SKIP_ASM
-/**
- * Handles a script player starting: runs cBXScriptEngine::OnInSeqPlay() and tells the playing NIS list.
- *
- * @param pPlayer  the script player
- */
 void cSSXScriptEngine::OnInSeqPlay(cScriptPlayerMain* pPlayer)
 {
     cBXScriptEngine::OnInSeqPlay(pPlayer);
-    int listIndex = mPlayingNISList;
-    if (listIndex != keNISList_Num) {
-        mpNISLists[listIndex].OnScriptPlay(GetRequestHandleFromPlayer(pPlayer), pPlayer);
+    if (mPlayingNISList != keNISList_Num) {
+        mpNISLists[mPlayingNISList].OnScriptPlay(GetRequestHandleFromPlayer(pPlayer), pPlayer);
     }
 }
 #endif
@@ -2151,21 +1229,10 @@ void cSSXScriptEngine::OnInSeqPlay(cScriptPlayerMain* pPlayer)
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", OnInSeqUpdate__16cSSXScriptEngineP17cScriptPlayerMainff);
 #ifdef SKIP_ASM
-extern "C" void OnScriptUpdate__8tNISListiP17cScriptPlayerMain(void* self, int a1, void* obj, float x, float y);
-
-/**
- * Passes a script player's frame update on to the playing NIS list, if any.
- *
- * @param pPlayer  the script player
- * @param x  current frame (On Tour currFrame)
- * @param y  frame delta (On Tour frameDelta)
- */
-void cSSXScriptEngine::OnInSeqUpdate(cScriptPlayerMain* pPlayer, float x, float y)
+void cSSXScriptEngine::OnInSeqUpdate(cScriptPlayerMain* pPlayer, float currFrame, float frameDelta)
 {
-    int listIndex = mPlayingNISList;
-    if (listIndex != keNISList_Num) {
-        OnScriptUpdate__8tNISListiP17cScriptPlayerMain(&mpNISLists[listIndex], GetRequestHandleFromPlayer(pPlayer),
-                pPlayer, x, y);
+    if (mPlayingNISList != keNISList_Num) {
+        mpNISLists[mPlayingNISList].OnScriptUpdate(GetRequestHandleFromPlayer(pPlayer), pPlayer, currFrame, frameDelta);
     }
 }
 #endif
@@ -2173,16 +1240,10 @@ void cSSXScriptEngine::OnInSeqUpdate(cScriptPlayerMain* pPlayer, float x, float 
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", OnInSeqPlayStopping__16cSSXScriptEngineP17cScriptPlayerMain);
 #ifdef SKIP_ASM
-/**
- * Tells the playing NIS list, if any, that a script player is stopping.
- *
- * @param pPlayer  the script player
- */
 void cSSXScriptEngine::OnInSeqPlayStopping(cScriptPlayerMain* pPlayer)
 {
-    int listIndex = mPlayingNISList;
-    if (listIndex != keNISList_Num) {
-        mpNISLists[listIndex].OnScriptStopping(GetRequestHandleFromPlayer(pPlayer), pPlayer);
+    if (mPlayingNISList != keNISList_Num) {
+        mpNISLists[mPlayingNISList].OnScriptStopping(GetRequestHandleFromPlayer(pPlayer), pPlayer);
     }
 }
 #endif
@@ -2190,16 +1251,10 @@ void cSSXScriptEngine::OnInSeqPlayStopping(cScriptPlayerMain* pPlayer)
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", OnInSeqStop__16cSSXScriptEngineP17cScriptPlayerMain);
 #ifdef SKIP_ASM
-/**
- * Handles a script player stopping: tells the playing NIS list, then runs cBXScriptEngine::OnInSeqStop().
- *
- * @param pPlayer  the script player
- */
 void cSSXScriptEngine::OnInSeqStop(cScriptPlayerMain* pPlayer)
 {
-    int listIndex = mPlayingNISList;
-    if (listIndex != keNISList_Num) {
-        mpNISLists[listIndex].OnScriptStop(GetRequestHandleFromPlayer(pPlayer), pPlayer);
+    if (mPlayingNISList != keNISList_Num) {
+        mpNISLists[mPlayingNISList].OnScriptStop(GetRequestHandleFromPlayer(pPlayer), pPlayer);
     }
     cBXScriptEngine::OnInSeqStop(pPlayer);
 }
@@ -2208,57 +1263,43 @@ void cSSXScriptEngine::OnInSeqStop(cScriptPlayerMain* pPlayer)
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", PlayTransportSequence__16cSSXScriptEnginebT1);
 #ifdef SKIP_ASM
-static inline int sseWorldMode_A860()
+// The ride between two courses while the next one loads: up and away (doLeave), then a loop that EndTransportSequence
+// ends.
+void cSSXScriptEngine::PlayTransportSequence(bool isGondolaSequence, bool doLeave)
 {
-    return SSXApp->Game->AI->NumberOfPlayersAllocated;
-}
-
-/**
- * Queues and plays the transport cut-scene sequence in NIS list keNISList_AuxTransition.
- *
- * Uses the gondola categories (keSSXScriptCategory_wctransportgondola*) when @p online is set and the heli ones
- * otherwise: leave, in-transit start, then the in-transit loop, or its mp variant when more than one player is
- * allocated. On Tour names the parameters isGondolaSequence and doLeave, so @p online selects the gondola, not online
- * play.
- *
- * @param online  selects the gondola sequence (On Tour isGondolaSequence)
- * @param intro  nonzero to start with the leave script (On Tour doLeave)
- */
-void cSSXScriptEngine::PlayTransportSequence(bool online, bool intro)
-{
-    if (online) {
-        if (intro) {
-            AddToNISListByScriptCategory(keNISList_AuxTransition, keSSXScriptCategory_wctransportgondolaleave, 1, 1,
-                -1, -1, -1);
+    if (isGondolaSequence) {
+        if (doLeave) {
+            AddToNISListByScriptCategory(keNISList_AuxTransition, keSSXScriptCategory_wctransportgondolaleave,
+                                         kNISControl_Skippable, true, -1, -1, -1);
         }
         AddToNISListByScriptCategory(keNISList_AuxTransition, keSSXScriptCategory_wctransportgondolaintransitstart, 0,
-            0, -1, -1, -1);
-        if (sseWorldMode_A860() == 1) {
+                                     false, -1, -1, -1);
+        if (SSXApp->getGame()->getAI()->getNumPlayers() == 1) {
             AddToNISListByScriptCategory(keNISList_AuxTransition, keSSXScriptCategory_wctransportgondolaintransitloop,
-                8, 0, -1, -1, -1);
+                                         kNISControl_Loop, false, -1, -1, -1);
         } else {
-            AddToNISListByScriptCategory(keNISList_AuxTransition,
-                keSSXScriptCategory_wctransportgondolaintransitloopmp, 8, 0, -1, -1, -1);
+            AddToNISListByScriptCategory(keNISList_AuxTransition, keSSXScriptCategory_wctransportgondolaintransitloopmp,
+                                         kNISControl_Loop, false, -1, -1, -1);
         }
     } else {
-        if (intro) {
-            AddToNISListByScriptCategory(keNISList_AuxTransition, keSSXScriptCategory_wctransporthelileave, 1, 1, -1,
-                -1, -1);
+        if (doLeave) {
+            AddToNISListByScriptCategory(keNISList_AuxTransition, keSSXScriptCategory_wctransporthelileave,
+                                         kNISControl_Skippable, true, -1, -1, -1);
         }
-        AddToNISListByScriptCategory(keNISList_AuxTransition, keSSXScriptCategory_wctransportheliintransitstart, 0, 1,
-            -1, -1, -1);
-        GrMan->mSkipNextPageFlip = 1;
-        if (sseWorldMode_A860() == 1) {
-            AddToNISListByScriptCategory(keNISList_AuxTransition, keSSXScriptCategory_wctransportheliintransitloop, 8,
-                1, -1, -1, -1);
+        AddToNISListByScriptCategory(keNISList_AuxTransition, keSSXScriptCategory_wctransportheliintransitstart, 0,
+                                     true, -1, -1, -1);
+        GrMan->mSkipNextPageFlip = true;
+        if (SSXApp->getGame()->getAI()->getNumPlayers() == 1) {
+            AddToNISListByScriptCategory(keNISList_AuxTransition, keSSXScriptCategory_wctransportheliintransitloop,
+                                         kNISControl_Loop, true, -1, -1, -1);
         } else {
             AddToNISListByScriptCategory(keNISList_AuxTransition, keSSXScriptCategory_wctransportheliintransitloopmp,
-                8, 0, -1, -1, -1);
+                                         kNISControl_Loop, false, -1, -1, -1);
         }
     }
     ReadyNISList(keNISList_AuxTransition);
     PlayNISList(keNISList_AuxTransition, false, true);
-    cAudioInterface::bxAudio()->HandleMusicEvent(20, 1);
+    cAudioInterface::bxAudio()->HandleMusicEvent(kMusicEvent_TransportStart, 1);
 }
 #endif
 
@@ -2266,108 +1307,80 @@ void cSSXScriptEngine::PlayTransportSequence(bool online, bool intro)
 INCLUDE_ASM("scripter/ssxscriptengine", EndTransportSequence__16cSSXScriptEngine);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-
-/**
- * Skips the rest of the transport sequence playing in NIS list keNISList_AuxTransition.
- *
- * The number of scripts skipped depends on the category of the list's first entry: 3 for the heli or gondola leave, 2
- * for the in-transit start, 1 for the in-transit loop, none otherwise.
- *
- * @return true when scripts were skipped
- */
+// Skips what is left of the ride; true if there was any.
 bool cSSXScriptEngine::EndTransportSequence()
 {
-    int skipMode = 0;
+    int numScriptsToSkip = 0;
     switch (GetNISListScriptCategory(keNISList_AuxTransition, 0)) {
     case keSSXScriptCategory_wctransporthelileave: case keSSXScriptCategory_wctransportgondolaleave:
-        skipMode = 3;
+        numScriptsToSkip = 3;
         break;
     case keSSXScriptCategory_wctransportheliintransitstart: case keSSXScriptCategory_wctransportgondolaintransitstart:
-        skipMode = 2;
+        numScriptsToSkip = 2;
         break;
     case keSSXScriptCategory_wctransportheliintransitloop: case keSSXScriptCategory_wctransportgondolaintransitloop:
-        skipMode = 1;
+        numScriptsToSkip = 1;
         break;
     case keSSXScriptCategory_wctransportheliintransitloopmp: case keSSXScriptCategory_wctransporthelibcarrive:
     case keSSXScriptCategory_wctransporthelibcunload:
         break;
     }
-    SkipNISListScripts(keNISList_AuxTransition, skipMode, true);
-    return skipMode != 0;
-}
-#endif
-
-//100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("scripter/ssxscriptengine", IsInTransportSequence__16cSSXScriptEngine);
-#ifdef SKIP_ASM
-// PORT: the unit defines cSSXScriptEngine::GetNISListScriptCategory as void, but it returns
-// tNISList::GetScriptCategory's int result (a tail call); bind an int-returning form to the symbol.
-
-/**
- * Tells whether NIS list keNISList_AuxTransition is playing one of the transport sequence's first three scripts.
- *
- * @return true when that list is playing and its first entry is a heli or gondola leave, in-transit start or
- *         in-transit loop
- */
-bool cSSXScriptEngine::IsInTransportSequence()
-{
-    if (mPlayingNISList != keNISList_AuxTransition) {
-        return false;
-    }
-    int category = GetNISListScriptCategory(keNISList_AuxTransition, 0);
-    bool inTransport = false;
-    if (category == keSSXScriptCategory_wctransportgondolaleave || category == keSSXScriptCategory_wctransporthelileave
-        || category == keSSXScriptCategory_wctransportgondolaintransitstart
-        || category == keSSXScriptCategory_wctransportheliintransitstart
-        || category == keSSXScriptCategory_wctransportgondolaintransitloop
-        || category == keSSXScriptCategory_wctransportheliintransitloop) {
-        inTransport = true;
-    }
-    return inTransport;
+    SkipNISListScripts(keNISList_AuxTransition, numScriptsToSkip, true);
+    return numScriptsToSkip != 0;
 }
 #endif
 
 //100%
-INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_AppendStartSequence);
+INCLUDE_ASM("scripter/ssxscriptengine", IsInTransportSequence__16cSSXScriptEngine);
 #ifdef SKIP_ASM
-/**
- * Queues the race-start cut-scenes for a start situation in NIS list keNISList_Main.
- *
- * keNISStartSituation_InitEvent adds the intro scripts listed for the game path (or the online list); RestartEvent and
- * NextHeat add keSSXScriptCategory_wcracestartframe; LastHeat adds keSSXScriptCategory_wcracestartgate and then the
- * frame.
- *
- * @param state  start situation (On Tour eNISStartSituation)
- */
-void cSSXScriptEngine::AppendStartSequence(int state)
+bool cSSXScriptEngine::IsInTransportSequence()
 {
-    switch (state) {
+    if (mPlayingNISList != keNISList_AuxTransition) return false;
+    eSSXScriptCategory category = GetNISListScriptCategory(keNISList_AuxTransition, 0);
+    return category == keSSXScriptCategory_wctransportgondolaleave
+        || category == keSSXScriptCategory_wctransporthelileave
+        || category == keSSXScriptCategory_wctransportgondolaintransitstart
+        || category == keSSXScriptCategory_wctransportheliintransitstart
+        || category == keSSXScriptCategory_wctransportgondolaintransitloop
+        || category == keSSXScriptCategory_wctransportheliintransitloop;
+}
+#endif
+
+//100%
+INCLUDE_ASM("scripter/ssxscriptengine", AppendStartSequence__16cSSXScriptEngine18eNISStartSituation);
+#ifdef SKIP_ASM
+// What an event opens with, by the game path (cBERaceDB::cGamePath) and online: pairs of a category and its control
+// bits, up to a -1.
+extern int* kpFlyInScriptSequenceTable[];
+extern int kTrackStartSequenceMPNet[];
+
+void cSSXScriptEngine::AppendStartSequence(eNISStartSituation situation)
+{
+    switch (situation) {
     case keNISStartSituation_InitEvent: {
-        cBE::getBE()->getInterface(0);
-        int* tbl = kpFlyInScriptSequenceTable[cBENewRaceInterface_newRace.cGamePath];
-        SSXApp->BE->getInterface(7);
-        if (cBENetworkInterface_networkOpt.bIsNetworkGame != 0) {
-            tbl = kTrackStartSequenceMPNet;
-        }
-        PC_HOOK(start_sequence, &tbl); // PC: online, a trick course opens as the career's (pc/net/intro.cpp)
-        if (tbl != 0 && tbl[0] >= 0) {
-            do {
-                ScriptEngine->AddToNISListByScriptCategory(keNISList_Main, tbl[0], tbl[1], 0, -1, -1, -1);
-                tbl += 2;
-            } while (tbl[0] >= 0);
+        cBE::getBE()->getInterface(kInt_Newrace);
+        int* sequence = kpFlyInScriptSequenceTable[cBENewRaceInterface_newRace.cGamePath];
+        SSXApp->BE->getInterface(kInt_Network);
+        if (cBENetworkInterface_networkOpt.bIsNetworkGame) sequence = kTrackStartSequenceMPNet;
+        PC_HOOK(start_sequence, &sequence); // PC: online, a trick course opens as the career's (pc/net/intro.cpp)
+        if (sequence != 0) {
+            for (int i = 0; sequence[i] >= 0; i += 2) {
+                ScriptEngine->AddToNISListByScriptCategory(keNISList_Main, (eSSXScriptCategory)sequence[i],
+                                                           sequence[i + 1], false, -1, -1, -1);
+            }
         }
         break;
     }
     case keNISStartSituation_RestartEvent:
     case keNISStartSituation_NextHeat:
-        ScriptEngine->AddToNISListByScriptCategory(keNISList_Main, keSSXScriptCategory_wcracestartframe, 0, 0, -1, -1,
-            -1);
+        ScriptEngine->AddToNISListByScriptCategory(keNISList_Main, keSSXScriptCategory_wcracestartframe, 0, false, -1,
+                                                   -1, -1);
         break;
     case keNISStartSituation_LastHeat:
-        ScriptEngine->AddToNISListByScriptCategory(keNISList_Main, keSSXScriptCategory_wcracestartgate, 3, 0, -1, -1,
-            -1);
-        ScriptEngine->AddToNISListByScriptCategory(keNISList_Main, keSSXScriptCategory_wcracestartframe, 0, 0, -1, -1,
-            -1);
+        ScriptEngine->AddToNISListByScriptCategory(keNISList_Main, keSSXScriptCategory_wcracestartgate,
+                                                   kNISControl_Skippable | kNISControl_SkipInherit, false, -1, -1, -1);
+        ScriptEngine->AddToNISListByScriptCategory(keNISList_Main, keSSXScriptCategory_wcracestartframe, 0, false, -1,
+                                                   -1, -1);
         break;
     }
 }
@@ -2376,313 +1389,210 @@ void cSSXScriptEngine::AppendStartSequence(int state)
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", AppendEndEventSequence__16cSSXScriptEngine);
 #ifdef SKIP_ASM
-struct sScTbl_AC60 {
-    int v[4];
+struct tPodiumCategories {
+    eSSXScriptCategory byPlace[4];          // the player's: first, second, third, none
 };
+extern tPodiumCategories kPodiumCategories;
 
-
-extern sScTbl_AC60 D_00481E90;
-
-/**
- * Queues the end-of-event cut-scenes in NIS list 0 when an event finishes.
- *
- * In the career path, a human in the top three queues a podium script cast with the top three riders
- * (category
- * by the best place; some cheat characters get category 10). Then, for race modes below 4, it probably queues
- * an
- * unlock scene (categories 24 and 25) depending on cBENewPlayerInterface_isRivalChallengePlayed() and
- * cBENewPlayerInterface_isRivalEventLocked(). Mode 4 and unfinished events queue nothing.
- */
+// After the last heat, for one player: the podium, if they are on it, and once for each peak and kind of event, the
+// rival's challenge.
 void cSSXScriptEngine::AppendEndEventSequence()
 {
     if (PC_HOOK_HANDLED(net_podium, this)) // PC: online, the podium from the race's standings (pc/net/podium.cpp)
         return;
-    void* econ = cBE::getBE()->getInterface(0);
-    cBERaceDB* beRaceDB = &cBENewRaceInterface_newRace;
-    int mode = beRaceDB->cGameMode;
-    if (mode == kGAMEMODE_FREERIDE) {
-        return;
-    }
-    if (SSXApp->GameModeMan->bIsLastHeat == 0) {
-        return;
-    }
-    cGame* x = SSXApp->Game;
-    if ((int)x->ViewMan->m_uiNumView != 1) {
-        return;
-    }
-    int found = 0;
-    cAI* ai = x->AI;
-    if (beRaceDB->cGamePath == 0) {
+    cBENewRaceInterface* newRace = (cBENewRaceInterface*)cBE::getBE()->getInterface(kInt_Newrace);
+    int gameMode = cBENewRaceInterface_newRace.cGameMode;
+    if (gameMode == kGAMEMODE_FREERIDE) return;
+    if (!SSXApp->GameModeMan->bIsLastHeat) return;
+    cGame* game = SSXApp->Game;
+    if ((int)game->ViewMan->m_uiNumView != 1) return;
+    bool playerWon = false;
+    cAI* ai = game->AI;
+    if (cBENewRaceInterface_newRace.cGamePath == 0) {
         for (int i = 0; i < ai->NumberOfPlayersAllocated; i++) {
             if (cGameModeMan::iRanking[ai->Players[i]->getAIIndex()] < 3) {
-                found = 1;
-                goto done;
+                playerWon = true;
+                break;
             }
         }
     }
-done:
-    if (found) {
-        int ids[3];
-        int best = 3;
-        for (int j = 0; j < 3; j++) {
-            int aiIndex = cGameModeMan::iCharRank[j];
-            ids[j] = aiIndex;
+    if (playerWon) {
+        int winnersAIIndex[3];
+        int place = 3;
+        for (int rank = 0; rank < 3; rank++) {
+            int aiIndex = cGameModeMan::iCharRank[rank];
+            winnersAIIndex[rank] = aiIndex;
             if (aiIndex >= ai->NumberOfRidersAllocated) {
-                ids[j] = -1;
+                winnersAIIndex[rank] = -1;
             } else if (ai->Riders[aiIndex]->isHuman()) {
-                best = j;
+                place = rank;
             }
         }
-        sScTbl_AC60 tbl = D_00481E90;
-        int k = tbl.v[best];
-        if (best == 0) {
-            k = keSSXScriptCategory_wcraceendpodiumchampion;
-            int cheatCharID = cBELibrary::getCheatCharacterID(ai->Riders[ids[0]]->getAIIndex());
-            if ((unsigned)(cheatCharID - 10) < 11 || cheatCharID == 0x1C) {
-                k = keSSXScriptCategory_wcraceendpodiumchampioncheat;
+        tPodiumCategories categories = kPodiumCategories;
+        eSSXScriptCategory category = categories.byPlace[place];
+        if (place == 0) {
+            category = keSSXScriptCategory_wcraceendpodiumchampion;
+            int cheatCharID = cBELibrary::getCheatCharacterID(ai->Riders[winnersAIIndex[0]]->getAIIndex());
+            if ((unsigned)(cheatCharID - 10) < 11 || cheatCharID == 28) {
+                category = keSSXScriptCategory_wcraceendpodiumchampioncheat;
             }
         }
-        ScriptEngine->AddToNISListByScriptCategory(keNISList_Main, k, 1, 0, ids[0], ids[1], ids[2]);
+        ScriptEngine->AddToNISListByScriptCategory(keNISList_Main, category, kNISControl_Skippable, false,
+                                                   winnersAIIndex[0], winnersAIIndex[1], winnersAIIndex[2]);
     }
-    if (cBENewRaceInterface_newRace.cGamePath != 0) {
-        return;
-    }
-    if ((unsigned)mode >= 4) {
-        return;
-    }
-    cBENewPlayerInterface* players = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
-    tBELocationDB blk = *getLocation__C19cBENewRaceInterface(econ);
-    int first = mode == 0;
-    int idx = players->getHumanRider(false);
-    int result = players->isRivalChallengePlayed(idx, blk.segmentID, first);
-    if ((unsigned)(cBELibrary::getCheatCharacterID(idx) - 10) < 11) {
-        return;
-    }
-    int rc = players->getRiderCharID(idx);
-    if (players->isRivalEventLocked(idx, rc, blk.segmentID, first)) {
-        return;
-    }
-    if (result != 0) {
-        return;
-    }
-    int aiIndex = -1;
+    if (cBENewRaceInterface_newRace.cGamePath != 0) return;
+    if ((unsigned)gameMode >= kGAMEMODE_FREERIDE) return;
+    cBENewPlayerInterface* players = (cBENewPlayerInterface*)cBE::getBE()->getInterface(kInt_Newplayer);
+    tBELocationDB location = *newRace->getLocation();
+    int isRace = gameMode == kGAMEMODE_RACE;
+    int player = players->getHumanRider(false);
+    int isPlayed = players->isRivalChallengePlayed(player, location.segmentID, isRace);
+    if ((unsigned)(cBELibrary::getCheatCharacterID(player) - 10) < 11) return;
+    int charID = players->getRiderCharID(player);
+    if (players->isRivalEventLocked(player, charID, location.segmentID, isRace)) return;
+    if (isPlayed) return;
+    int rivalAIIndex = -1;
     if (ai->NumberOfComputersAllocated > 0) {
-        aiIndex = ai->Computers[0]->getAIIndex();
+        rivalAIIndex = ai->Computers[0]->getAIIndex();
     } else if (ai->NumberOfActorsAllocated > 0) {
-        aiIndex = ai->Actors[0]->getAIIndex();
+        rivalAIIndex = ai->Actors[0]->getAIIndex();
     }
-    ScriptEngine->AddToNISListByScriptCategory(keNISList_Main, 0x18, 1, 0, aiIndex, -1, -1);
-    ScriptEngine->AddToNISListByScriptCategory(keNISList_Main, 25, 3, 0, aiIndex, -1, -1);
-    players->setRivalChallengePlayed(idx, blk.segmentID, first, true);
+    ScriptEngine->AddToNISListByScriptCategory(keNISList_Main, keSSXScriptCategory_wcriderchallengeoneventendintro,
+                                               kNISControl_Skippable, false, rivalAIIndex, -1, -1);
+    ScriptEngine->AddToNISListByScriptCategory(keNISList_Main, keSSXScriptCategory_wcriderchallengeoneventendmain,
+                                               kNISControl_Skippable | kNISControl_SkipInherit, false, rivalAIIndex, -1,
+                                               -1);
+    players->setRivalChallengePlayed(player, location.segmentID, isRace, true);
 }
 #endif
 
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", GetScriptFromCategory__16cSSXScriptEngine18eSSXScriptCategoryiii);
 #ifdef SKIP_ASM
-// PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label as the tagged operator new[].
-void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-
-
-
-
-
-/**
- * Picks a random script from a category among the least-played ones whose cast requirements are met.
- *
- * A script qualifies when each of its 21 requirement masks matches the current cast flags; among those only
- * the
- * ones with the lowest master-table play count are kept. Uses a temporary 100-entry list ("ScriptChoice").
- *
- * @param cat  script category
- * @param mainCharAIIndex  AI index of the main character, or -1
- * @param supportChar0AIIndex  AI index of the first supporting character, or -1
- * @param supportChar1AIIndex  AI index of the second supporting character, or -1
- * @return the chosen script's filter record (its first word is the script index), or 0
- */
-int* cSSXScriptEngine::GetScriptFromCategory(eSSXScriptCategory cat, int mainCharAIIndex, int supportChar0AIIndex,
-                                             int supportChar1AIIndex)
+// Draws one of the scripts that suit the riders and were played least. There is room for 100 of them, which nothing
+// checks.
+const tSSXHiveScriptFilter* cSSXScriptEngine::GetScriptFromCategory(eSSXScriptCategory category, int mainCharAIIndex,
+                                                                    int supportChar0AIIndex, int supportChar1AIIndex)
 {
-    cSSXScriptEngine* self = this;
-    if (self->mpFilterTableHeader == 0 || (self->mpCategoryFilterTable)[cat].numScripts == 0)
-        return 0;
-    int flags[21];
-    self->BuildCharacterBitRoleArray(flags, mainCharAIIndex, supportChar0AIIndex, supportChar1AIIndex);
-    int best = 0xFFFF;
-    int n = 0;
-    tSSXHiveScriptFilter** list = new ("ScriptChoice", 0x100, 0) tSSXHiveScriptFilter*[100];
-    int count = (self->mpCategoryFilterTable)[cat].numScripts;
-    tSSXHiveScriptFilter* scripts = (self->mpCategoryFilterTable)[cat].scriptFilterPtr.pScriptFilter;
-    for (int i = 0; i < count; i++)
-    {
+    if (mpFilterTableHeader == 0 || mpCategoryFilterTable[category].numScripts == 0) return 0;
+    int charBits[keSSXSubject_Num];
+    BuildCharacterBitRoleArray(charBits, mainCharAIIndex, supportChar0AIIndex, supportChar1AIIndex);
+    int leastPlayed = 0xFFFF;
+    int numChoices = 0;
+    tSSXHiveScriptFilter** choices = new ("ScriptChoice", 0x100, 0) tSSXHiveScriptFilter*[100];
+    int numScripts = mpCategoryFilterTable[category].numScripts;
+    tSSXHiveScriptFilter* scripts = mpCategoryFilterTable[category].scriptFilterPtr.pScriptFilter;
+    for (int i = 0; i < numScripts; i++) {
         tSSXHiveScriptFilter* script = &scripts[i];
-        int pri = (self->mpMasterTable)[script->scriptIndex].numTimesPlayed;
-        if (pri <= best)
-        {
-            int fail = 0;
-            for (int j = 0; j < 21; j++)
-            {
-                if (script->charFilters[j] != 0 && (flags[j] & script->charFilters[j]) == 0)
-                {
-                    fail = 1;
+        int numTimesPlayed = mpMasterTable[script->scriptIndex].numTimesPlayed;
+        if (numTimesPlayed <= leastPlayed) {
+            bool isUnsuitable = false;
+            for (int role = 0; role < keSSXSubject_Num; role++) {
+                if (script->charFilters[role] != 0 && (charBits[role] & script->charFilters[role]) == 0) {
+                    isUnsuitable = true;
                     break;
                 }
             }
-            if (!fail)
-            {
-                if (pri < best)
-                {
-                    best = pri;
-                    n = 0;
+            if (!isUnsuitable) {
+                if (numTimesPlayed < leastPlayed) {
+                    leastPlayed = numTimesPlayed;
+                    numChoices = 0;
                 }
-                list[n++] = script;
+                choices[numChoices++] = script;
             }
         }
     }
     PC_HOOK(script_cast, 1); // PC: online, the cast draws from the race's own stream (pc/net/race.cpp)
-    tSSXHiveScriptFilter* chosen = n ? list[BXrand() % n] : 0;
+    tSSXHiveScriptFilter* chosen = numChoices ? choices[BXrand() % numChoices] : 0;
     PC_HOOK(script_cast, 0);
-    if (list)
-        cMemMan_free(list);
-    return (int*)chosen;
+    if (choices) cMemMan_free(choices);
+    return chosen;
 }
 #endif
 
 //100%
-INCLUDE_ASM("scripter/ssxscriptengine", SyncLoadScriptBank__16cSSXScriptEngineiPCciiPi);
+INCLUDE_ASM("scripter/ssxscriptengine", SyncLoadScriptBank__16cSSXScriptEngineiPCciiPci);
 #ifdef SKIP_ASM
-extern "C" int* FILE_loadz(const char* name, int flags);
-extern "C" int FILE_loadatz(const char* name, int* buf, int a2);
-
-
-/**
- * Loads a script bank file now and attaches its contents, unless the bank is already loaded.
- *
- * With @p buf the file is read into that buffer, otherwise it is loaded with FILE_loadz() and owned by the
- * bank.
- * mCurrAttachingBankNum is set to @p i during the attach so OnAttachData() can tag the data.
- *
- * @param i  bank number
- * @param name  file name
- * @param flags  memory flags for FILE_loadz()
- * @param key  data identifier stored in the bank
- * @param buf  caller buffer to load into, or 0
- */
-void cSSXScriptEngine::SyncLoadScriptBank(int i, const char* name, int flags, int key, int* buf)
+void cSSXScriptEngine::SyncLoadScriptBank(int bankNum, const char* pFilename, int memFlags, int dataIdentifier,
+                                          char* pMem, int memSize)
 {
-    tSSXScriptBankInfo* bankInfo = (&mScriptDataBanks[i]);
-    if (bankInfo->dataBankHandle != 0) {
-        return;
-    }
-    bankInfo->dataIdentifier = key;
+    tSSXScriptBankInfo* bank = &mScriptDataBanks[bankNum];
+    if (bank->dataBankHandle != 0) return;
+    bank->dataIdentifier = dataIdentifier;
     int size = 0;
-    int* data;
-    if (buf != 0) {
+    void* data;
+    if (pMem != 0) {
         data = 0;
-        if (FILE_loadatz(name, buf, 0) != 0) {
-            data = buf;
-        }
+        if (FILE_loadatz(pFilename, pMem, 0) != 0) data = pMem;
     } else {
-        data = FILE_loadz(name, flags);
+        data = FILE_loadz(pFilename, memFlags);
         if (data == 0) {
-            tSSXScriptBankInfo_Clear(bankInfo);
+            bank->Clear();
             return;
         }
-        size = BXFILE_size(name);
+        size = BXFILE_size(pFilename);
     }
     if (data == 0) {
-        tSSXScriptBankInfo_Clear(bankInfo);
+        bank->Clear();
         return;
     }
-    mCurrAttachingBankNum = i;
-    bankInfo->dataBankHandle = AttachData(name, data, size);
-    mCurrAttachingBankNum = 10;
-    bankInfo->dynamicMem = 1;
-    if (buf != 0) {
-        bankInfo->dynamicMem = 0;
-    }
+    mCurrAttachingBankNum = bankNum;
+    bank->dataBankHandle = AttachData(pFilename, data, size);
+    mCurrAttachingBankNum = kNumScriptBanks;
+    bank->dynamicMem = true;
+    if (pMem != 0) bank->dynamicMem = false;
 }
 #endif
 
 //100%
-INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_AsyncLoadScriptBank);
+INCLUDE_ASM("scripter/ssxscriptengine", AsyncLoadScriptBank__16cSSXScriptEngineiPCciiPci);
 #ifdef SKIP_ASM
-extern "C" void* ASYNCFILE_loadat(const char* name, int a, int b);
-extern "C" void* ASYNCFILE_load(const char* name, int flags, int b);
-
-/**
- * Starts an asynchronous load of a script bank file; the bank is cleared if the file cannot be opened.
- *
- * @param i  bank number
- * @param name  file name
- * @param flags  memory flags used when the engine allocates the buffer
- * @param key  data identifier stored in the bank
- * @param pMem  caller buffer to load into, or 0 to allocate
- * @param memSize  size of the buffer
- */
-void cSSXScriptEngine::AsyncLoadScriptBank(int i, const char* name, int flags, int key, int pMem, int memSize)
+void cSSXScriptEngine::AsyncLoadScriptBank(int bankNum, const char* pFilename, int memFlags, int dataIdentifier,
+                                           char* pMem, int memSize)
 {
-    tSSXScriptBankInfo* slot = &mScriptDataBanks[i];
-    slot->dataIdentifier = key;
+    tSSXScriptBankInfo* bank = &mScriptDataBanks[bankNum];
+    bank->dataIdentifier = dataIdentifier;
     if (pMem != 0) {
-        slot->asyncHandle = ASYNCFILE_loadat(name, pMem, memSize);
-        slot->dynamicMem = 0;
+        bank->asyncHandle = ASYNCFILE_loadat(pFilename, pMem, memSize);
+        bank->dynamicMem = false;
     } else {
-        slot->asyncHandle = ASYNCFILE_load(name, flags, memSize);
-        slot->dynamicMem = 1;
+        bank->asyncHandle = ASYNCFILE_load(pFilename, memFlags);
+        bank->dynamicMem = true;
     }
-    if (slot->asyncHandle != 0) {
-        mNumAsyncs += 1;
-    }
-    if (slot->asyncHandle == 0) {
-        tSSXScriptBankInfo_Clear(slot);
-    }
+    if (bank->asyncHandle != 0) mNumAsyncs++;
+    if (bank->asyncHandle == 0) bank->Clear();
 }
 #endif
 
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", PurgeScriptBank__16cSSXScriptEnginei);
 #ifdef SKIP_ASM
-/**
- * Empties a script bank: detaches its data (freeing it if the engine owns it) or cancels its pending load.
- *
- * @param i  bank number
- */
-void cSSXScriptEngine::PurgeScriptBank(int i)
+void cSSXScriptEngine::PurgeScriptBank(int bankNum)
 {
-    tSSXScriptBankInfo* slot = &mScriptDataBanks[i];
-    tDataInstanceInfo* handle = slot->dataBankHandle;
-    if (handle != 0) {
-        void* bankData = DetachData(handle);
-        if (slot->dynamicMem != 0 && bankData != 0) {
-            cMemMan_free(bankData);
-        }
-    } else if (slot->asyncHandle != 0) {
-        ASYNCFILE_cancel_2(slot->asyncHandle);
-        ASYNCFILE_release_2(slot->asyncHandle, 0, 0);
-        mNumAsyncs -= 1;
+    tSSXScriptBankInfo* bank = &mScriptDataBanks[bankNum];
+    if (bank->dataBankHandle != 0) {
+        void* data = DetachData(bank->dataBankHandle);
+        if (bank->dynamicMem && data != 0) cMemMan_free(data);
+    } else if (bank->asyncHandle != 0) {
+        ASYNCFILE_cancel(bank->asyncHandle);
+        ASYNCFILE_release(bank->asyncHandle, 0, 0);
+        mNumAsyncs--;
     }
-    tSSXScriptBankInfo_Clear(slot);
+    bank->Clear();
 }
 #endif
 
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", CancelAsyncLoadScriptBank__16cSSXScriptEngineii);
 #ifdef SKIP_ASM
-/**
- * Cancels a bank's pending asynchronous load and clears the bank; does nothing if no load is pending.
- *
- * @param i  bank number
- * @param dataIdentifier  unused
- */
-void cSSXScriptEngine::CancelAsyncLoadScriptBank(int i, int dataIdentifier)
+void cSSXScriptEngine::CancelAsyncLoadScriptBank(int bankNum, int dataIdentifier)
 {
-    tSSXScriptBankInfo* slot = &mScriptDataBanks[i];
-    if (slot->asyncHandle != 0) {
-        ASYNCFILE_cancel_2(slot->asyncHandle);
-        ASYNCFILE_release_2(slot->asyncHandle, 0, 0);
-        mNumAsyncs -= 1;
-        tSSXScriptBankInfo_Clear(slot);
+    tSSXScriptBankInfo* bank = &mScriptDataBanks[bankNum];
+    if (bank->asyncHandle != 0) {
+        ASYNCFILE_cancel(bank->asyncHandle);
+        ASYNCFILE_release(bank->asyncHandle, 0, 0);
+        mNumAsyncs--;
+        bank->Clear();
     }
 }
 #endif
@@ -2690,25 +1600,10 @@ void cSSXScriptEngine::CancelAsyncLoadScriptBank(int i, int dataIdentifier)
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", GetNextAvailableAsyncBankID__16cSSXScriptEngine);
 #ifdef SKIP_ASM
-static inline int isSlotFree(tSSXScriptBankInfo* ssxScriptBankInfo)
-{
-    if (ssxScriptBankInfo->asyncHandle == 0) {
-        if (ssxScriptBankInfo->dataBankHandle == 0) return 1;
-    }
-    return 0;
-}
-
-/**
- * Finds a free script bank for an asynchronous load; banks 0 and 1 are never handed out.
- *
- * @return the first free bank number from 2 to 9, or -1 when all are in use
- */
 int cSSXScriptEngine::GetNextAvailableAsyncBankID()
 {
-    for (int i = 2; i < 10; i++) {
-        if (isSlotFree(&((&mScriptDataBanks[0]))[i])) {
-            return i;
-        }
+    for (int i = kScriptBank_FirstAsync; i < kNumScriptBanks; i++) {
+        if (IsBankAvailable(i)) return i;
     }
     return -1;
 }
@@ -2717,71 +1612,37 @@ int cSSXScriptEngine::GetNextAvailableAsyncBankID()
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", GetBankNumberByDataIdentifier__16cSSXScriptEngineii);
 #ifdef SKIP_ASM
-// Whether a bank slot is empty: no async load (asyncHandle, the word after dataIdentifier) and no attached data
-// (dataBankHandle, the word before it).
-static inline int bankIsEmpty(int* dataIdentifier)
+int cSSXScriptEngine::GetBankNumberByDataIdentifier(int dataIdentifier, int startBankNum)
 {
-    return dataIdentifier[1] == 0 && dataIdentifier[-1] == 0;
-}
-
-/**
- * Finds the in-use script data bank that holds a given data identifier.
- *
- * Scans mScriptDataBanks from @p start to bank 9. A bank counts as in use when it has a data bank handle or a
- * pending async load.
- *
- * @param key    data identifier to look for
- * @param start  first bank number to check
- * @return the bank number, or -1 if no bank in use holds @p key
- */
-// Finds the next used entry (from `start`) whose key matches; returns its index or -1.
-int cSSXScriptEngine::GetBankNumberByDataIdentifier(int key, int start)
-{
-    for (int i = start; i < 10; i++) {
-        int* k = &mScriptDataBanks[0].dataIdentifier + i * 4;  // bank i's (4 words per bank)
-        if (!bankIsEmpty(k) && *k == key) {
-            return i;
-        }
+    for (int i = startBankNum; i < kNumScriptBanks; i++) {
+        if (!IsBankAvailable(i) && mScriptDataBanks[i].dataIdentifier == dataIdentifier) return i;
     }
     return -1;
 }
 #endif
 
 //100%
-INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_ProcessAsyncLoadScriptBankComplete);
+INCLUDE_ASM("scripter/ssxscriptengine", ProcessAsyncLoadScriptBankComplete__16cSSXScriptEnginei);
 #ifdef SKIP_ASM
-// PORT: the unit declares ASYNCFILE_release(void*, int, int); this caller passes
-// out-pointers, so bind a pointer-typed alias by asm label.
-extern "C" int ASYNCFILE_release_out(void* file, int** data, int* size) __asm__("ASYNCFILE_release");
-
-/**
- * Attaches the data of a finished bank load, under the name "async<data identifier>".
- *
- * The bank whose async handle matches @p file is used; a load that returned no data clears the bank.
- *
- * @param file  the finished async file
- */
-void cSSXScriptEngine::ProcessAsyncLoadScriptBankComplete(void* file)
+void cSSXScriptEngine::ProcessAsyncLoadScriptBankComplete(int asyncHandle)
 {
-    char buf[128];
-    struct {
-        int* data;
-        int size;
-    } loaded;
-    for (int i = 0; i < 10; i++) {
-        tSSXScriptBankInfo* ssxScriptBankInfo = &((&mScriptDataBanks[0]))[i];
-        if (ssxScriptBankInfo->asyncHandle == file) {
-            ASYNCFILE_release_out(file, &loaded.data, &loaded.size);
-            mNumAsyncs -= 1;
-            if (loaded.size == 0) {
-                tSSXScriptBankInfo_Clear(ssxScriptBankInfo);
+    char name[128];
+    void* data;
+    int size;
+    for (int i = 0; i < kNumScriptBanks; i++) {
+        tSSXScriptBankInfo* bank = &mScriptDataBanks[i];
+        if (bank->asyncHandle == asyncHandle) {
+            ASYNCFILE_release(asyncHandle, &data, &size);
+            mNumAsyncs--;
+            if (size == 0) {
+                bank->Clear();
                 return;
             }
-            sprintf(buf, "async%08d", ssxScriptBankInfo->dataIdentifier);
-            ssxScriptBankInfo->asyncHandle = 0;
+            sprintf(name, "async%08d", bank->dataIdentifier);
+            bank->asyncHandle = 0;
             mCurrAttachingBankNum = i;
-            ssxScriptBankInfo->dataBankHandle = AttachData(buf, loaded.data, loaded.size);
-            mCurrAttachingBankNum = 10;
+            bank->dataBankHandle = AttachData(name, data, size);
+            mCurrAttachingBankNum = kNumScriptBanks;
             return;
         }
     }
@@ -2789,31 +1650,22 @@ void cSSXScriptEngine::ProcessAsyncLoadScriptBankComplete(void* file)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_ProcessAsyncLoadTrackTableComplete);
+INCLUDE_ASM("scripter/ssxscriptengine", ProcessAsyncLoadTrackTableComplete__16cSSXScriptEnginei);
 #ifdef SKIP_ASM
-/**
- * Takes the loaded track filter table and turns its category offsets into pointers.
- *
- * @param file  the finished async file
- */
-void cSSXScriptEngine::ProcessAsyncLoadTrackTableComplete(void* file)
+void cSSXScriptEngine::ProcessAsyncLoadTrackTableComplete(int asyncHandle)
 {
-    struct {
-        int* data;
-        int size;
-    } loaded;
+    void* data;
+    int size;
     mFilterTableAsyncHandle = 0;
-    ASYNCFILE_release_out(file, &loaded.data, &loaded.size);
-    mNumAsyncs -= 1;
-    if (loaded.size != 0) {
-        tSSXHiveScriptFilterTableHeader* header = (tSSXHiveScriptFilterTableHeader*)loaded.data;
-        mpFilterTableHeader = header;
-        mpCategoryFilterTable = &header->scriptFilterCategoryStart;
+    ASYNCFILE_release(asyncHandle, &data, &size);
+    mNumAsyncs--;
+    if (size != 0) {
+        mpFilterTableHeader = (tSSXHiveScriptFilterTableHeader*)data;
+        mpCategoryFilterTable = &mpFilterTableHeader->scriptFilterCategoryStart;
         for (int i = 0; i < mpFilterTableHeader->numScriptCategories; i++) {
             if (mpCategoryFilterTable[i].numScripts != 0) {
-                // the file stores offsets from its start: relocate them into pointers in place
-                mpCategoryFilterTable[i].scriptFilterPtr.scriptFilterOffset =
-                    (int)loaded.data + mpCategoryFilterTable[i].scriptFilterPtr.scriptFilterOffset;
+                mpCategoryFilterTable[i].scriptFilterPtr.pScriptFilter =
+                    (tSSXHiveScriptFilter*)((char*)data + mpCategoryFilterTable[i].scriptFilterPtr.scriptFilterOffset);
             }
         }
     }
@@ -2821,126 +1673,67 @@ void cSSXScriptEngine::ProcessAsyncLoadTrackTableComplete(void* file)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_FillOrientationFromStartPointInfo);
+INCLUDE_ASM("scripter/ssxscriptengine", FillOrientationFromStartPointInfo__16cSSXScriptEngineP6cRiderR8t4VectorRfN23);
 #ifdef SKIP_ASM
-extern "C" void* cPathSys_getStartpoint(void*, int, int);
-
-static inline float Length_27B750(const t2Vector& v)
+void cSSXScriptEngine::FillOrientationFromStartPointInfo(cRider* pRider, t4Vector& basePos, float& baseRotX,
+                                                         float& baseRotY, float& baseRotZ)
 {
-    return SqrtF(v.x * v.x + v.y * v.y);
-}
-
-/**
- * Gives the base position and rotation of a rider's start point.
- *
- * The start point comes from the path system (cPathSys_getStartpoint) for the rider's start index; yaw and pitch come
- * from its direction, and roll is 0.
- *
- * @param obj  the rider
- * @param pos  receives the start position
- * @param roll  receives 0 (On Tour baseRotX)
- * @param pitch  receives the pitch of the start direction
- * @param yaw  receives the heading of the start direction
- */
-void cSSXScriptEngine::FillOrientationFromStartPointInfo(cRider* obj, t4Vector* pos, int* roll, float* pitch,
-                                                         float* yaw)
-{
-    tPathStartpoint* startPoint = (tPathStartpoint*)cPathSys_getStartpoint(gPaths, 1, obj->getAIIndex());
-    *pos = t4Vector(startPoint->Pos.x, startPoint->Pos.y, startPoint->Pos.z, 1.0f);
-    *yaw = ATan2F(startPoint->Dir.y, startPoint->Dir.x);
+    tPathStartpoint* startPoint = ((cPathSys*)gPaths)->getStartpoint(kPATH_START_Default, pRider->getAIIndex());
+    basePos = t4Vector(startPoint->Pos.x, startPoint->Pos.y, startPoint->Pos.z, 1.0f);
+    baseRotZ = ATan2F(startPoint->Dir.y, startPoint->Dir.x);
     float z = startPoint->Dir.z;
-    t2Vector horiz;
-    horiz.x = startPoint->Dir.x;
-    horiz.y = startPoint->Dir.y;
-    *pitch = ATan2F(z, Length_27B750(horiz));
-    *roll = 0;
+    t2Vector horizontal;
+    horizontal.x = startPoint->Dir.x;
+    horizontal.y = startPoint->Dir.y;
+    baseRotY = ATan2F(z, ~horizontal);
+    baseRotX = 0.0f;
 }
 #endif
 
 //100%
-INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_FillOrientationFromRiderOrientationInfo);
+INCLUDE_ASM("scripter/ssxscriptengine", FillOrientationFromRiderOrientationInfo__16cSSXScriptEngineP6cRiderR8t4VectorRfN23);
 #ifdef SKIP_ASM
-static inline float Length_27B948(const t2Vector& v)
+void cSSXScriptEngine::FillOrientationFromRiderOrientationInfo(cRider* pRider, t4Vector& basePos,
+                                                               float& baseRotX, float& baseRotY, float& baseRotZ)
 {
-    return SqrtF(v.x * v.x + v.y * v.y);
-}
-
-/**
- * Gives the base position and rotation of a rider: its position and the heading and pitch of its direction.
- *
- * @param obj  the rider
- * @param pos  receives the rider's position
- * @param roll  receives 0 (On Tour baseRotX)
- * @param pitch  receives the pitch of the rider's direction (mMatrix.row[1])
- * @param yaw  receives the heading of the rider's direction
- */
-void cSSXScriptEngine::FillOrientationFromRiderOrientationInfo(cRider* obj, t4Vector* pos, int* roll, float* pitch,
-                                                               float* yaw)
-{
-    *pos = *obj->getPosition();
-    t4Vector dir = obj->mMatrix.row[1];
-    *yaw = ATan2F(dir.y, dir.x);
-    t2Vector horiz(dir.x, dir.y);
-    *pitch = ATan2F(dir.z, Length_27B948(horiz));
-    *roll = 0;
+    basePos = *pRider->getPosition();
+    t4Vector front = pRider->mMatrix.getYAxis();
+    baseRotZ = ATan2F(front.y, front.x);
+    baseRotY = ATan2F(front.z, ~t2Vector(front.x, front.y));
+    baseRotX = 0.0f;
 }
 #endif
 
 //100%
-INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_FillOrientationFromObjectOrientationInfo);
+INCLUDE_ASM("scripter/ssxscriptengine", FillOrientationFromObjectOrientationInfo__16cSSXScriptEngineiR8t4VectorRfN2312eBESectionIDP8t4Vector);
 #ifdef SKIP_ASM
-struct sMat_27BB08 {
-    float m[16];
-    sMat_27BB08& operator=(const sMat_27BB08& o)
-    {
-        Mat4CopyVolatile(this, &o);
-        return *this;
-    }
-} __attribute__((aligned(16)));
-
-/**
- * Gives the base position and rotation of a world object named in a section's anchor table.
- *
- * Section kAnchorSection_CurrentLocation means the current location's section. Leaves the outputs alone when the
- * section has no anchor table
- * or the entry is -1. An optional offset is rotated by the object's matrix and added to the position.
- *
- * @param slot  object type, the index into the anchor table
- * @param pos  receives the object's position
- * @param flag  receives 0 (On Tour baseRotX)
- * @param pitch  receives the object's pitch
- * @param yaw  receives the object's heading
- * @param cat  section ID, or kAnchorSection_CurrentLocation (On Tour overrideSectionID)
- * @param off  offset in the object's frame, or 0
- */
-extern "C" void cSSXScriptEngine_FillOrientationFromObjectOrientationInfo(cSSXScriptEngine* self, int slot,
-        t4Vector* pos, int* flag, float* pitch, float* yaw, int cat,
-                              const t4Vector* off)
+// Leaves the results as they are when the section has no such object.
+void cSSXScriptEngine::FillOrientationFromObjectOrientationInfo(int objectType, t4Vector& basePos,
+                                                                float& baseRotX, float& baseRotY, float& baseRotZ,
+                                                                eBESectionID overrideSectionID, t4Vector* pBaseOffset)
 {
-    if (cat == cSSXScriptEngine::kAnchorSection_CurrentLocation) {
-        int k = getLocation__C19cBENewRaceInterface(cBE::getBE()->getInterface(0))->locationID;
-        cat = cSSXScriptEngine::locationSectionTable[k];
-        PC_HOOK(track_anchor, k, &cat); // PC: an imported track's anchor section (pc/tracks/location.cpp)
-        PC_HOOK(net_podium_anchor, &cat); // PC: a Marathon run's podium on its finish course (pc/net/podium.cpp)
+    int sectionID = overrideSectionID;
+    if (sectionID == kMAX_SECTIONS) {
+        int locationID = ((cBENewRaceInterface*)cBE::getBE()->getInterface(kInt_Newrace))->getLocation()->locationID;
+        sectionID = locationSectionTable[locationID];
+        PC_HOOK(track_anchor, locationID, &sectionID); // PC: an imported track's anchor section (pc/tracks)
+        PC_HOOK(net_podium_anchor, &sectionID); // PC: a Marathon run's podium on its finish course (pc/net/podium.cpp)
     }
-    int* tbl = (int*)self->mpAnchorTableDB[cat];
-    if (tbl == 0)
-        return;
-    unsigned int code = tbl[slot];
-    if (~code == 0)
-        return;
-    tInstanceRecord* bone = cWorld_m_pTheWorld->getInstanceResource(code);
-    *pos = t4Vector(bone->m_fmTransform.m[3][0], bone->m_fmTransform.m[3][1], bone->m_fmTransform.m[3][2], 1.0f);
-    *yaw = ATan2F(bone->m_fmTransform.m[0][1], bone->m_fmTransform.m[0][0]);
-    *pitch = func_0031C128(bone->m_fmTransform.m[0][2]);
-    *flag = 0;
-    if (off) {
-        sMat_27BB08 rot;
-        rot = *(sMat_27BB08*)&bone->m_fmTransform;
-        t4Vector rotatedOff = *off;
-        rotatedOff.w = 0.0f;
-        rotatedOff = (*(const t4Matrix*)&rot) * rotatedOff;
-        *pos += rotatedOff;
+    tResourceID* anchorTable = mpAnchorTableDB[sectionID];
+    if (anchorTable == 0) return;
+    tResourceID instID = anchorTable[objectType];
+    if (instID == tResourceID::Invalid()) return;
+    tInstanceRecord* inst = cWorld_m_pTheWorld->getInstanceResource(instID);
+    basePos = t4Vector(inst->m_fmTransform.m[3][0], inst->m_fmTransform.m[3][1], inst->m_fmTransform.m[3][2], 1.0f);
+    baseRotZ = ATan2F(inst->m_fmTransform.m[0][1], inst->m_fmTransform.m[0][0]);
+    baseRotY = func_0031C128(inst->m_fmTransform.m[0][2]);          // the arcsine
+    baseRotX = 0.0f;
+    if (pBaseOffset) {
+        t4MatrixVU rotation = as4Matrix(inst->m_fmTransform);
+        t4Vector offset = *pBaseOffset;
+        offset.w = 0.0f;
+        offset = rotation * offset;
+        basePos += offset;
     }
 }
 #endif
@@ -2948,40 +1741,27 @@ extern "C" void cSSXScriptEngine_FillOrientationFromObjectOrientationInfo(cSSXSc
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", AllocScriptSetupInfo__16cSSXScriptEngine);
 #ifdef SKIP_ASM
-/**
- * Takes a script setup info record off the free list mpSetupInfoUnused (+0x548; next link at +0x10) and returns it with
- * its link cleared.
- *
- * Quirk: the list is not checked for being empty.
- *
- * @return the record
- */
-void* cSSXScriptEngine::AllocScriptSetupInfo()
+tSSXScriptSetupInfo* cSSXScriptEngine::AllocScriptSetupInfo()
 {
-    tSSXScriptSetupInfoLinked* head = mpSetupInfoUnused;
-    mpSetupInfoUnused = (tSSXScriptSetupInfoLinked*)(head->pNext);
-    head->pNext = 0;
-    return ((void*)head);
+    tSSXScriptSetupInfoLinked* setupInfo = mpSetupInfoUnused;
+    mpSetupInfoUnused = setupInfo->pNext;
+    setupInfo->pNext = 0;
+    return setupInfo;
 }
 #endif
 
 //100%
-INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_ReleaseScriptSetupInfo__FPvT0);
+INCLUDE_ASM("scripter/ssxscriptengine", ReleaseScriptSetupInfo__16cSSXScriptEngineP19tSSXScriptSetupInfo);
 #ifdef SKIP_ASM
-/**
- * Puts a script setup info record back on the free list mpSetupInfoUnused (+0x548), setting its first four words to -1.
- *
- * @param vsetupInfo  the record
- */
-void cSSXScriptEngine::ReleaseScriptSetupInfo(void* vsetupInfo)
+void cSSXScriptEngine::ReleaseScriptSetupInfo(tSSXScriptSetupInfo* pSetupInfo)
 {
-    tSSXScriptSetupInfoLinked* setupInfo = (tSSXScriptSetupInfoLinked*)vsetupInfo;
-    setupInfo->pNext = (tSSXScriptSetupInfoLinked*)((void*)mpSetupInfoUnused);
-    *(int*)setupInfo = -1;
+    tSSXScriptSetupInfoLinked* setupInfo = (tSSXScriptSetupInfoLinked*)pSetupInfo;
+    setupInfo->pNext = mpSetupInfoUnused;
+    setupInfo->mainCharAIIndex = -1;
     setupInfo->supportChar0AIIndex = -1;
     setupInfo->supportChar1AIIndex = -1;
     setupInfo->viewIndex = -1;
-    mpSetupInfoUnused = (tSSXScriptSetupInfoLinked*)setupInfo;
+    mpSetupInfoUnused = setupInfo;
 }
 #endif
 
@@ -2989,117 +1769,72 @@ void cSSXScriptEngine::ReleaseScriptSetupInfo(void* vsetupInfo)
 INCLUDE_ASM("scripter/ssxscriptengine", BuildCharacterBitRoleArray__16cSSXScriptEnginePiiii);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-
-// The rider a player or computer drives: its cRider virtual base (a reference conversion, so no null test).
-static inline cRider* handlerRider(cRiderHandler& handler)
-{
-    return &static_cast<cRider&>(handler);
-}
-
-// PORT: callers pass only (self, flags); the three player slots arrive in a2..a4.
-
-/**
- * Fills @p flags[0..20] with the character bit of the rider in each script role slot, 0 for an empty slot.
- *
- * Riders come from the game's AI rider set (SSXApp->Game->AI); a rider's bit is
- * kCharacterMappingTable[cRider::getIdentity(rider)]. Slots 0-2 take the riders at @p mainCharAIIndex, @p
- * supportChar0AIIndex and @p supportChar1AIIndex of Riders (skipped when negative); slots 3-4 the first two Players
- * (NumberOfPlayersAllocated); 5-9 the Computers (NumberOfComputersAllocated); 10-14 the Actors
- * (NumberOfActorsAllocated); 15-20 Riders in order (NumberOfRidersAllocated). Players, computers and actors are rider
- * handlers: their rider is the cRider virtual base.
- *
- * @param flags  receives 21 character bits
- * @param mainCharAIIndex  the main character's AI index
- * @param supportChar0AIIndex  the first supporting character's AI index
- * @param supportChar1AIIndex  the second supporting character's AI index
- */
-// Fills the 21 per-slot team flags of the script engine from the current rider set.
-void cSSXScriptEngine::BuildCharacterBitRoleArray(int* flags, int mainCharAIIndex, int supportChar0AIIndex,
-                                                  int supportChar1AIIndex)
+// The bit of the character in each part (eSSXScriptSubject), 0 for a part that nobody has.
+void cSSXScriptEngine::BuildCharacterBitRoleArray(int* pCharBitRoleArray, int mainCharAIIndex,
+                                                  int supportChar0AIIndex, int supportChar1AIIndex)
 {
     cAI* ai = SSXApp->Game->AI;
     int numPlayers = ai->NumberOfPlayersAllocated;
     int numComputers = ai->NumberOfComputersAllocated;
-    int i;
-    for (i = 0; i < keSSXSubject_Num; i++) {
-        flags[i] = 0;
+    for (int i = 0; i < keSSXSubject_Num; i++) {
+        pCharBitRoleArray[i] = 0;
         switch (i) {
         case keSSXSubject_MainChar:
-            if (mainCharAIIndex >= 0)
-                flags[i] = kCharacterMappingTable[ai->Riders[mainCharAIIndex]->getIdentity()];
+            if (mainCharAIIndex >= 0) {
+                pCharBitRoleArray[i] = kCharacterMappingTable[ai->Riders[mainCharAIIndex]->getIdentity()];
+            }
             break;
         case keSSXSubject_SupportChar0:
-            if (supportChar0AIIndex >= 0)
-                flags[i] = kCharacterMappingTable[ai->Riders[supportChar0AIIndex]->getIdentity()];
+            if (supportChar0AIIndex >= 0) {
+                pCharBitRoleArray[i] = kCharacterMappingTable[ai->Riders[supportChar0AIIndex]->getIdentity()];
+            }
             break;
         case keSSXSubject_SupportChar1:
-            if (supportChar1AIIndex >= 0)
-                flags[i] = kCharacterMappingTable[ai->Riders[supportChar1AIIndex]->getIdentity()];
+            if (supportChar1AIIndex >= 0) {
+                pCharBitRoleArray[i] = kCharacterMappingTable[ai->Riders[supportChar1AIIndex]->getIdentity()];
+            }
             break;
-        case keSSXSubject_Player0:
-        case keSSXSubject_Player1:
-            if (i - keSSXSubject_Player0 < numPlayers)
-                flags[i] = kCharacterMappingTable[handlerRider(*ai->Players[i - keSSXSubject_Player0])->getIdentity()];
+        case keSSXSubject_Player0: case keSSXSubject_Player1:
+            if (i - keSSXSubject_Player0 < numPlayers) {
+                pCharBitRoleArray[i] = kCharacterMappingTable[ai->Players[i - keSSXSubject_Player0]->getIdentity()];
+            }
             break;
-        case keSSXSubject_Computer0:
-        case keSSXSubject_Computer1:
-        case keSSXSubject_Computer2:
-        case keSSXSubject_Computer3:
-        case keSSXSubject_Computer4:
-            if (i - keSSXSubject_Computer0 < numComputers)
-                flags[i] = kCharacterMappingTable[handlerRider(
-                        *ai->Computers[i - keSSXSubject_Computer0])->getIdentity()];
+        case keSSXSubject_Computer0: case keSSXSubject_Computer1: case keSSXSubject_Computer2:
+        case keSSXSubject_Computer3: case keSSXSubject_Computer4:
+            if (i - keSSXSubject_Computer0 < numComputers) {
+                pCharBitRoleArray[i] = kCharacterMappingTable[ai->Computers[i - keSSXSubject_Computer0]->getIdentity()];
+            }
             break;
-        case keSSXSubject_Actor0:
-        case keSSXSubject_Actor1:
-        case keSSXSubject_Actor2:
-        case keSSXSubject_Actor3:
+        case keSSXSubject_Actor0: case keSSXSubject_Actor1: case keSSXSubject_Actor2: case keSSXSubject_Actor3:
         case keSSXSubject_Actor4:
-            if (i - keSSXSubject_Actor0 < ai->NumberOfActorsAllocated)
-                flags[i] = kCharacterMappingTable[handlerRider(*ai->Actors[i - keSSXSubject_Actor0])->getIdentity()];
+            if (i - keSSXSubject_Actor0 < ai->NumberOfActorsAllocated) {
+                pCharBitRoleArray[i] = kCharacterMappingTable[ai->Actors[i - keSSXSubject_Actor0]->getIdentity()];
+            }
             break;
-        case keSSXSubject_Rider0:
-        case keSSXSubject_Rider1:
-        case keSSXSubject_Rider2:
-        case keSSXSubject_Rider3:
-        case keSSXSubject_Rider4:
-        case keSSXSubject_Rider5:
-            if (i - keSSXSubject_Rider0 < ai->NumberOfRidersAllocated)
-                flags[i] = kCharacterMappingTable[ai->Riders[i - keSSXSubject_Rider0]->getIdentity()];
-            break;
-        default:
+        case keSSXSubject_Rider0: case keSSXSubject_Rider1: case keSSXSubject_Rider2: case keSSXSubject_Rider3:
+        case keSSXSubject_Rider4: case keSSXSubject_Rider5:
+            if (i - keSSXSubject_Rider0 < ai->NumberOfRidersAllocated) {
+                pCharBitRoleArray[i] = kCharacterMappingTable[ai->Riders[i - keSSXSubject_Rider0]->getIdentity()];
+            }
             break;
         }
     }
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("scripter/ssxscriptengine", IsBankLoading__16cSSXScriptEnginei);
 #ifdef SKIP_ASM
-/**
- * Tells whether a script bank still has a load pending, polling the loads first.
- *
- * @param i  bank number
- * @return true while the bank's async load is pending
- */
-bool cSSXScriptEngine::IsBankLoading(int i)
+bool cSSXScriptEngine::IsBankLoading(int bankNum)
 {
     UpdateLoad();
-    return mScriptDataBanks[i].asyncHandle != 0;
+    return mScriptDataBanks[bankNum].asyncHandle != 0;
 }
 #endif
 
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", ClearNISPlayListState__16cSSXScriptEngine);
 #ifdef SKIP_ASM
-/**
- * Marks no NIS list as playing, if one was.
- *
- * When mPlayingNISList is not 2 (none): sets it to 2, clears mNumFramesNoSkip, calls cSSXAudio::EndTransportMusic() on the game
- * audio object and cRenderStateMan::setInNIS(0), which clears a render-state pointer and its enabled flag. Does nothing
- * otherwise.
- */
 void cSSXScriptEngine::ClearNISPlayListState()
 {
     if (mPlayingNISList != keNISList_Num) {

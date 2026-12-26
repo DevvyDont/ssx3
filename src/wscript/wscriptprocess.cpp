@@ -27,7 +27,7 @@ void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm
  *
  * Stores the manager (+0x10), section (+0x24) and the definition's id (+0x20), resolves the
  * definition's 3 script IDs into +0x28 (start script at +0x28, completion script at +0x30) and 10 more into
- * +0x34 with cWScriptMan_getScriptCode(), then allocates its "WScriptTasks" (0x44 bytes each) at +0x14 and
+ * +0x34 with cWScriptMan::getScriptCode(), then allocates its "WScriptTasks" (0x44 bytes each) at +0x14 and
  * initialises each from its task record (tWScriptTaskData) with cWScriptTask::initTask().
  *
  * The state (+0x0), the Next process link (+0x18, On Tour Next) and the local table (+0x1C) start at 0; the task
@@ -45,9 +45,9 @@ cWScriptProcess::cWScriptProcess(cWScriptMan* man, int sectionId, const tWScript
     ProcessId = (unsigned int)((int)def->ProcessId);
     Local = 0;
     for (int i = 0; i < 3; i++)
-        ProcessScriptCode[i] = (char*)Manager->getScriptCode(def->ProcessScriptId[i]);
+        ProcessScriptCode[i] = Manager->getScriptCode(def->ProcessScriptId[i]);
     for (int j = 0; j < 10; j++)
-        EventScriptCode[j] = (char*)Manager->getScriptCode(def->EventScriptId[j]);
+        EventScriptCode[j] = Manager->getScriptCode(def->EventScriptId[j]);
     int n = def->NumTasks;
     NumTasks = n;
     cWScriptTask** tasks = &Tasks;
@@ -211,19 +211,17 @@ void cWScriptProcess::dispatchTaskEvent(const tWScriptEvent& event)
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", eventOnCollide__15cWScriptProcess);
 #ifdef SKIP_ASM
-extern "C" void cWScriptMan_runScriptCode(void* man, void* proc, void* script);
-
 /**
  * Runs the world script process's on-collide script.
  *
- * Calls cWScriptMan_runScriptCode with the manager (+0x10), this process and the script code at +0x34, unless that is
+ * Calls cWScriptMan::runScriptCode with the manager (+0x10), this process and the script code at +0x34, unless that is
  * null.
  */
 void cWScriptProcess::eventOnCollide()
 {
-    void* script = EventScriptCode[0];
+    const char* script = EventScriptCode[0];
     if (script != 0) {
-        cWScriptMan_runScriptCode(Manager, this, script);
+        Manager->runScriptCode(this, script);
     }
 }
 #endif
@@ -234,14 +232,14 @@ INCLUDE_ASM("wscript/wscriptprocess", eventOnJump__15cWScriptProcess);
 /**
  * Runs the world script process's on-jump script.
  *
- * Calls cWScriptMan_runScriptCode with the manager (+0x10), this process and the script code at +0x38, unless that is
+ * Calls cWScriptMan::runScriptCode with the manager (+0x10), this process and the script code at +0x38, unless that is
  * null.
  */
 void cWScriptProcess::eventOnJump()
 {
-    void* script = EventScriptCode[1];
+    const char* script = EventScriptCode[1];
     if (script != 0) {
-        cWScriptMan_runScriptCode(Manager, this, script);
+        Manager->runScriptCode(this, script);
     }
 }
 #endif
@@ -252,14 +250,14 @@ INCLUDE_ASM("wscript/wscriptprocess", eventOnLand__15cWScriptProcess);
 /**
  * Runs the world script process's on-land script.
  *
- * Calls cWScriptMan_runScriptCode with the manager (+0x10), this process and the script code at +0x3C, unless that is
+ * Calls cWScriptMan::runScriptCode with the manager (+0x10), this process and the script code at +0x3C, unless that is
  * null.
  */
 void cWScriptProcess::eventOnLand()
 {
-    void* script = EventScriptCode[2];
+    const char* script = EventScriptCode[2];
     if (script != 0) {
-        cWScriptMan_runScriptCode(Manager, this, script);
+        Manager->runScriptCode(this, script);
     }
 }
 #endif
@@ -270,14 +268,14 @@ INCLUDE_ASM("wscript/wscriptprocess", eventOnTrick__15cWScriptProcess);
 /**
  * Runs the world script process's on-trick script.
  *
- * Calls cWScriptMan_runScriptCode with the manager (+0x10), this process and the script code at +0x40, unless that is
+ * Calls cWScriptMan::runScriptCode with the manager (+0x10), this process and the script code at +0x40, unless that is
  * null.
  */
 void cWScriptProcess::eventOnTrick()
 {
-    void* script = EventScriptCode[3];
+    const char* script = EventScriptCode[3];
     if (script != 0) {
-        cWScriptMan_runScriptCode(Manager, this, script);
+        Manager->runScriptCode(this, script);
     }
 }
 #endif
@@ -288,14 +286,14 @@ INCLUDE_ASM("wscript/wscriptprocess", eventOnWipeout__15cWScriptProcess);
 /**
  * Runs the world script process's on-wipeout script.
  *
- * Calls cWScriptMan_runScriptCode with the manager (+0x10), this process and the script code at +0x44, unless that is
+ * Calls cWScriptMan::runScriptCode with the manager (+0x10), this process and the script code at +0x44, unless that is
  * null.
  */
 void cWScriptProcess::eventOnWipeout()
 {
-    void* script = EventScriptCode[4];
+    const char* script = EventScriptCode[4];
     if (script != 0) {
-        cWScriptMan_runScriptCode(Manager, this, script);
+        Manager->runScriptCode(this, script);
     }
 }
 #endif
@@ -306,14 +304,14 @@ INCLUDE_ASM("wscript/wscriptprocess", eventOnReset__15cWScriptProcess);
 /**
  * Runs the world script process's on-reset script.
  *
- * Calls cWScriptMan_runScriptCode with the manager (+0x10), this process and the script code at +0x48, unless that is
+ * Calls cWScriptMan::runScriptCode with the manager (+0x10), this process and the script code at +0x48, unless that is
  * null.
  */
 void cWScriptProcess::eventOnReset()
 {
-    void* script = EventScriptCode[5];
+    const char* script = EventScriptCode[5];
     if (script != 0) {
-        cWScriptMan_runScriptCode(Manager, this, script);
+        Manager->runScriptCode(this, script);
     }
 }
 #endif
@@ -324,14 +322,14 @@ INCLUDE_ASM("wscript/wscriptprocess", eventOnCollect__15cWScriptProcess);
 /**
  * Runs the world script process's on-collect script.
  *
- * Calls cWScriptMan_runScriptCode with the manager (+0x10), this process and the script code at +0x4C, unless that is
+ * Calls cWScriptMan::runScriptCode with the manager (+0x10), this process and the script code at +0x4C, unless that is
  * null.
  */
 void cWScriptProcess::eventOnCollect()
 {
-    void* script = EventScriptCode[6];
+    const char* script = EventScriptCode[6];
     if (script != 0) {
-        cWScriptMan_runScriptCode(Manager, this, script);
+        Manager->runScriptCode(this, script);
     }
 }
 #endif
@@ -342,14 +340,14 @@ INCLUDE_ASM("wscript/wscriptprocess", eventOnEvent1__15cWScriptProcess);
 /**
  * Runs the world script process's on-event 1 script.
  *
- * Calls cWScriptMan_runScriptCode with the manager (+0x10), this process and the script code at +0x50, unless that is
+ * Calls cWScriptMan::runScriptCode with the manager (+0x10), this process and the script code at +0x50, unless that is
  * null.
  */
 void cWScriptProcess::eventOnEvent1()
 {
-    void* script = EventScriptCode[7];
+    const char* script = EventScriptCode[7];
     if (script != 0) {
-        cWScriptMan_runScriptCode(Manager, this, script);
+        Manager->runScriptCode(this, script);
     }
 }
 #endif
@@ -360,14 +358,14 @@ INCLUDE_ASM("wscript/wscriptprocess", eventOnEvent2__15cWScriptProcess);
 /**
  * Runs the world script process's on-event 2 script.
  *
- * Calls cWScriptMan_runScriptCode with the manager (+0x10), this process and the script code at +0x54, unless that is
+ * Calls cWScriptMan::runScriptCode with the manager (+0x10), this process and the script code at +0x54, unless that is
  * null.
  */
 void cWScriptProcess::eventOnEvent2()
 {
-    void* script = EventScriptCode[8];
+    const char* script = EventScriptCode[8];
     if (script != 0) {
-        cWScriptMan_runScriptCode(Manager, this, script);
+        Manager->runScriptCode(this, script);
     }
 }
 #endif
@@ -378,14 +376,14 @@ INCLUDE_ASM("wscript/wscriptprocess", eventOnEvent3__15cWScriptProcess);
 /**
  * Runs the world script process's on-event 3 script.
  *
- * Calls cWScriptMan_runScriptCode with the manager (+0x10), this process and the script code at +0x58, unless that is
+ * Calls cWScriptMan::runScriptCode with the manager (+0x10), this process and the script code at +0x58, unless that is
  * null.
  */
 void cWScriptProcess::eventOnEvent3()
 {
-    void* script = EventScriptCode[9];
+    const char* script = EventScriptCode[9];
     if (script != 0) {
-        cWScriptMan_runScriptCode(Manager, this, script);
+        Manager->runScriptCode(this, script);
     }
 }
 #endif
@@ -397,7 +395,7 @@ INCLUDE_ASM("wscript/wscriptprocess", processStart__15cWScriptProcess);
  * Starts a world-script process: gives it a fresh local table, runs its start script and starts its first task.
  *
  * Destroys any old luno table at +0x1C and creates a new 8-entry one ("ProcessLocalTable"), sets the state to 1
- * and the current task to 0, runs the script at +0x28 if there is one (cWScriptMan_runScriptCode), and moves the
+ * and the current task to 0, runs the script at +0x28 if there is one (cWScriptMan::runScriptCode), and moves the
  * process onto the manager's running list (cWScriptMan::processStart). If there are tasks, it calls the first
  * task's virtual slot 4, which marks a task active and runs its script at +0x8.
  */
@@ -407,8 +405,8 @@ void cWScriptProcess::processStart()
     Local = new ("ProcessLocalTable", 0x20000000, 0) luno_cLunoTable(8);
     State = 1;
     RunningTask = 0;
-    if (((void*)ProcessScriptCode[0]) != 0) {
-        cWScriptMan_runScriptCode(((void*)Manager), this, ((void*)ProcessScriptCode[0]));
+    if (ProcessScriptCode[0] != 0) {
+        Manager->runScriptCode(this, ProcessScriptCode[0]);
     }
     Manager->processStart(this);
     if (RunningTask < NumTasks) {
@@ -423,14 +421,14 @@ INCLUDE_ASM("wscript/wscriptprocess", processUpdate__15cWScriptProcess);
 /**
  * Runs the world script process's per-frame update script.
  *
- * Calls cWScriptMan_runScriptCode with the manager (+0x10), this process and the script code at +0x2C, unless that is
+ * Calls cWScriptMan::runScriptCode with the manager (+0x10), this process and the script code at +0x2C, unless that is
  * null.
  */
 void cWScriptProcess::processUpdate()
 {
-    void* script = ProcessScriptCode[1];
+    const char* script = ProcessScriptCode[1];
     if (script != 0) {
-        cWScriptMan_runScriptCode(Manager, this, script);
+        Manager->runScriptCode(this, script);
     }
 }
 #endif
@@ -443,15 +441,15 @@ extern "C" void end__15cWScriptProcess(cWScriptProcess* self);
 /**
  * Runs the world script process's end script and ends the process.
  *
- * Sets the state (+0x0) to 3, runs the script code at +0x30 through cWScriptMan_runScriptCode when there is one and
+ * Sets the state (+0x0) to 3, runs the script code at +0x30 through cWScriptMan::runScriptCode when there is one and
  * calls cWScriptProcess::end.
  */
 void cWScriptProcess::processEnd()
 {
     State = kTaskState_End;
-    void* script = ProcessScriptCode[2];
+    const char* script = ProcessScriptCode[2];
     if (script != 0) {
-        cWScriptMan_runScriptCode(Manager, this, script);
+        Manager->runScriptCode(this, script);
     }
     end();
 }
@@ -580,25 +578,23 @@ void cWScriptProcess::advanceToTask(unsigned int id)
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_getScriptCode__FPv);
+INCLUDE_ASM("wscript/wscriptprocess", getScriptCode__C15cWScriptProcessG11tResourceID);
 #ifdef SKIP_ASM
 /**
- * Returns the script code for a resource id: cWScriptMan_getScriptCode on the process's manager (+0x10).
+ * Returns the script code for a resource id: cWScriptMan::getScriptCode on the process's manager (+0x10).
  *
- * @param id  the script's resource ID; -1 means none
+ * @param scriptId  the script's resource id
  * @return the code, or 0 when the id is invalid
  */
-int cWScriptProcess::getScriptCode(int id) const
+const char* cWScriptProcess::getScriptCode(tResourceID scriptId) const
 {
-    return Manager->getScriptCode(id);
+    return Manager->getScriptCode(scriptId);
 }
 #endif
 
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", writeToReplayFrame__15cWScriptProcessP15cReplayFramePtr);
 #ifdef SKIP_ASM
-extern "C" int getScriptBase__C13cWScriptCacheUi(void* map, int id);
-
 /**
  * Writes a script process's state to a replay frame.
  *
@@ -613,11 +609,11 @@ extern "C" int getScriptBase__C13cWScriptCacheUi(void* map, int id);
 void cWScriptProcess::writeToReplayFrame(cReplayFramePtr* stream)
 {
     stream->write((const char*)&State, 0x10);
-    int x = getScriptBase__C13cWScriptCacheUi(cWorld_m_pTheWorld->m_pWScriptCache, (int)SectionId);
+    int base = (int)cWorld_m_pTheWorld->m_pWScriptCache->getScriptBase(SectionId);
     int has = Local != 0;
     stream->write((const char*)&has, 4);
     if (has) {
-        Local->writeToReplayFrame(stream, x);
+        Local->writeToReplayFrame(stream, base);
     }
     int i;
     for (i = 0; i < NumTasks; i++) {
@@ -643,7 +639,7 @@ INCLUDE_ASM("wscript/wscriptprocess", readFromReplayFrame__15cWScriptProcessP15c
 void cWScriptProcess::readFromReplayFrame(cReplayFramePtr* stream)
 {
     stream->read((char*)&State, 0x10);
-    int x = getScriptBase__C13cWScriptCacheUi(cWorld_m_pTheWorld->m_pWScriptCache, (int)SectionId);
+    int base = (int)cWorld_m_pTheWorld->m_pWScriptCache->getScriptBase(SectionId);
     delete Local;
     Local = 0;
     int has;
@@ -651,7 +647,7 @@ void cWScriptProcess::readFromReplayFrame(cReplayFramePtr* stream)
     if (has) {
         luno_cLunoTable* localTable = new ("ProcessLocalTable", 0x20000000, 0) luno_cLunoTable(8);
         Local = localTable;
-        localTable->readFromReplayFrame(stream, x);
+        localTable->readFromReplayFrame(stream, base);
     }
     int i;
     for (i = 0; i < NumTasks; i++) {

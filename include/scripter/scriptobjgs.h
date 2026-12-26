@@ -50,14 +50,18 @@ struct cScriptObjGS : public cScriptEntity, public cScriptObject {
     // Methods ([O] On Tour's names and parameters), each bound to its retail symbol by an asm label; the overrides of
     // the two bases' slots.
     cScriptObjGS() __asm__("__12cScriptObjGS");
-    virtual ~cScriptObjGS();                                                    // cScriptObject 1 (_$_12cScriptObjGS)
+    virtual ~cScriptObjGS();
     // cScriptEntity 3
     virtual void OnInSeqKeyEvent(cScriptPlayerEntity* pEntity, int type, float currFrame, int eventBits);
     virtual bool IsMatchingEntity(cScriptPlayerEntity* pEntity, int type);  // cScriptEntity 5
     virtual void OnEndObjectUse(int playerID);             // cScriptObject 5
-    virtual int GetNumScriptEntities();             // cScriptObject 6
-    virtual cScriptEntity* GetScriptEntity(int index);   // cScriptObject 7
+    virtual int GetNumScriptEntities();
+    virtual cScriptEntity* GetScriptEntity(int index);
 };
+
+#ifndef SCRIPTER_ALL_IN_ONE_SCRIPTER // which has retail's copies of these
+inline cScriptObjGS::~cScriptObjGS() {}
+#endif
 
 CHECK_SIZE(cScriptObjGS, 0x1C);
 // The byte offset of the cScriptObject part's vptr (that part at +0xC, its vptr after its data): for the engine dtor's

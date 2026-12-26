@@ -7,6 +7,7 @@ extern "C" {
 #endif
 void* FILE_load(const char* name, int flags);
 void* FILE_loadz(const char* name, int flags);
+int FILE_loadatz(const char* name, void* address, int maxSize);         // into the caller's block; 0: it failed
 void* FILE_loadsizez(const char* name, int* size, int align);
 void* SHAPE_unpack(void* shape);                // the shape itself if it is not packed
 void* MEM_fill(void* dst, int value, int size);

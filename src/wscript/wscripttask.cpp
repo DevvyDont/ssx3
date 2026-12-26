@@ -39,14 +39,11 @@ cWScriptTask::cWScriptTask()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("wscript/wscripttask", initTask__12cWScriptTaskP15cWScriptProcessP16tWScriptTaskData);
 #ifdef SKIP_ASM
-// cWScriptProcess::getScriptCode returns the code as an int; this view of it returns the pointer
-void* cWScriptProcess_getScriptCode_2(void* self, int id) __asm__("cWScriptProcess_getScriptCode__FPv");
-
 /**
  * Initialises a world-script task from its task data, resolving the data's script ids to script code.
  *
  * Stores @p process, copies the task id (TaskId; cWScriptProcess::gotoTask finds tasks by it), and turns the data's
- * 3 + 10 script resource ids into code pointers with cWScriptMan_getScriptCode() through the process's manager
+ * 3 + 10 script resource ids into code pointers with cWScriptMan::getScriptCode() through the process's manager
  * (cWScriptProcess_getScriptCode).
  *
  * @param process  the cWScriptProcess the task belongs to
@@ -59,10 +56,10 @@ void cWScriptTask::initTask(cWScriptProcess* process, tWScriptTaskData* data)
     Process = process;
     TaskId = data->TaskId;
     for (i = 0; i < 3; i++) {
-        TaskScriptCode[i] = (char*)cWScriptProcess_getScriptCode_2(Process, data->TaskScriptId[i]);
+        TaskScriptCode[i] = Process->getScriptCode(data->TaskScriptId[i]);
     }
     for (j = 0; j < 10; j++) {
-        EventScriptCode[j] = (char*)cWScriptProcess_getScriptCode_2(Process, data->EventScriptId[j]);
+        EventScriptCode[j] = Process->getScriptCode(data->EventScriptId[j]);
     }
 }
 #endif
@@ -150,17 +147,15 @@ void cWScriptTask::dispatchTaskEvent(const struct tWScriptEvent& vmsg)
 //100%
 INCLUDE_ASM("wscript/wscripttask", eventOnCollide__12cWScriptTask);
 #ifdef SKIP_ASM
-extern "C" void runScriptCode1__11cWScriptManP12cWScriptTaski(void* man, void* proc, void* script);
-
 /**
  * Runs the task's on-collide script (EventScriptCode[0], +0x14), when it has one, through the process's script
  * manager (cWScriptMan::runScriptCode1, On Tour cWScriptMan::runScriptCode).
  */
 void cWScriptTask::eventOnCollide()
 {
-    void* script = EventScriptCode[0];
+    const char* script = EventScriptCode[0];
     if (script != 0) {
-        runScriptCode1__11cWScriptManP12cWScriptTaski(Process->Manager, this, script);
+        Process->Manager->runScriptCode(this, script);
     }
 }
 #endif
@@ -174,9 +169,9 @@ INCLUDE_ASM("wscript/wscripttask", eventOnJump__12cWScriptTask);
  */
 void cWScriptTask::eventOnJump()
 {
-    void* script = EventScriptCode[1];
+    const char* script = EventScriptCode[1];
     if (script != 0) {
-        runScriptCode1__11cWScriptManP12cWScriptTaski(Process->Manager, this, script);
+        Process->Manager->runScriptCode(this, script);
     }
 }
 #endif
@@ -190,9 +185,9 @@ INCLUDE_ASM("wscript/wscripttask", eventOnLand__12cWScriptTask);
  */
 void cWScriptTask::eventOnLand()
 {
-    void* script = EventScriptCode[2];
+    const char* script = EventScriptCode[2];
     if (script != 0) {
-        runScriptCode1__11cWScriptManP12cWScriptTaski(Process->Manager, this, script);
+        Process->Manager->runScriptCode(this, script);
     }
 }
 #endif
@@ -206,9 +201,9 @@ INCLUDE_ASM("wscript/wscripttask", eventOnTrick__12cWScriptTask);
  */
 void cWScriptTask::eventOnTrick()
 {
-    void* script = EventScriptCode[3];
+    const char* script = EventScriptCode[3];
     if (script != 0) {
-        runScriptCode1__11cWScriptManP12cWScriptTaski(Process->Manager, this, script);
+        Process->Manager->runScriptCode(this, script);
     }
 }
 #endif
@@ -222,9 +217,9 @@ INCLUDE_ASM("wscript/wscripttask", eventOnWipeout__12cWScriptTask);
  */
 void cWScriptTask::eventOnWipeout()
 {
-    void* script = EventScriptCode[4];
+    const char* script = EventScriptCode[4];
     if (script != 0) {
-        runScriptCode1__11cWScriptManP12cWScriptTaski(Process->Manager, this, script);
+        Process->Manager->runScriptCode(this, script);
     }
 }
 #endif
@@ -238,9 +233,9 @@ INCLUDE_ASM("wscript/wscripttask", eventOnReset__12cWScriptTask);
  */
 void cWScriptTask::eventOnReset()
 {
-    void* script = EventScriptCode[5];
+    const char* script = EventScriptCode[5];
     if (script != 0) {
-        runScriptCode1__11cWScriptManP12cWScriptTaski(Process->Manager, this, script);
+        Process->Manager->runScriptCode(this, script);
     }
 }
 #endif
@@ -254,9 +249,9 @@ INCLUDE_ASM("wscript/wscripttask", eventOnCollect__12cWScriptTask);
  */
 void cWScriptTask::eventOnCollect()
 {
-    void* script = EventScriptCode[6];
+    const char* script = EventScriptCode[6];
     if (script != 0) {
-        runScriptCode1__11cWScriptManP12cWScriptTaski(Process->Manager, this, script);
+        Process->Manager->runScriptCode(this, script);
     }
 }
 #endif
@@ -270,9 +265,9 @@ INCLUDE_ASM("wscript/wscripttask", eventOnEvent1__12cWScriptTask);
  */
 void cWScriptTask::eventOnEvent1()
 {
-    void* script = EventScriptCode[7];
+    const char* script = EventScriptCode[7];
     if (script != 0) {
-        runScriptCode1__11cWScriptManP12cWScriptTaski(Process->Manager, this, script);
+        Process->Manager->runScriptCode(this, script);
     }
 }
 #endif
@@ -286,9 +281,9 @@ INCLUDE_ASM("wscript/wscripttask", eventOnEvent2__12cWScriptTask);
  */
 void cWScriptTask::eventOnEvent2()
 {
-    void* script = EventScriptCode[8];
+    const char* script = EventScriptCode[8];
     if (script != 0) {
-        runScriptCode1__11cWScriptManP12cWScriptTaski(Process->Manager, this, script);
+        Process->Manager->runScriptCode(this, script);
     }
 }
 #endif
@@ -302,9 +297,9 @@ INCLUDE_ASM("wscript/wscripttask", eventOnEvent3__12cWScriptTask);
  */
 void cWScriptTask::eventOnEvent3()
 {
-    void* script = EventScriptCode[9];
+    const char* script = EventScriptCode[9];
     if (script != 0) {
-        runScriptCode1__11cWScriptManP12cWScriptTaski(Process->Manager, this, script);
+        Process->Manager->runScriptCode(this, script);
     }
 }
 #endif
@@ -320,9 +315,9 @@ void cWScriptTask::taskStart()
 {
     if (State != kTaskState_Start) {
         State = kTaskState_Start;
-        void* script = TaskScriptCode[0];
+        const char* script = TaskScriptCode[0];
         if (script != 0) {
-            runScriptCode1__11cWScriptManP12cWScriptTaski(Process->Manager, this, script);
+            Process->Manager->runScriptCode(this, script);
         }
     }
 }
@@ -337,9 +332,9 @@ INCLUDE_ASM("wscript/wscripttask", taskUpdate__12cWScriptTask);
  */
 void cWScriptTask::taskUpdate()
 {
-    void* script = TaskScriptCode[1];
+    const char* script = TaskScriptCode[1];
     if (script != 0) {
-        runScriptCode1__11cWScriptManP12cWScriptTaski(Process->Manager, this, script);
+        Process->Manager->runScriptCode(this, script);
     }
 }
 #endif
@@ -355,9 +350,9 @@ void cWScriptTask::taskEnd()
 {
     if (State != kTaskState_End) {
         State = kTaskState_End;
-        void* script = TaskScriptCode[2];
+        const char* script = TaskScriptCode[2];
         if (script != 0) {
-            runScriptCode1__11cWScriptManP12cWScriptTaski(Process->Manager, this, script);
+            Process->Manager->runScriptCode(this, script);
         }
     }
 }

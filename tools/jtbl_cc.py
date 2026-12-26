@@ -455,7 +455,7 @@ def retail_words(name: str) -> bytes:
 def _references(lines) -> list[tuple[str, str, int]]:
     """[(how, symbol, offset)] of the data that instructions name, in order: how is %hi, %lo or gp-relative."""
     out = []
-    off = r"[ \t]*(\+[ \t]*\w+)?"
+    off = r"[ \t]*(\+[ \t]*-?\w+)?"
     for line in lines:
         m = re.search(r"%(hi|lo)\(([\w$.]+)" + off, line)
         if m is None:
@@ -469,10 +469,25 @@ def _references(lines) -> list[tuple[str, str, int]]:
     return out
 
 
+_ADDRESS: dict[str, int] = {}
+
+
+def _address(name: str) -> int | None:
+    """A retail data symbol's address: from its name (D_004A5828), else config/symbol_addrs.txt."""
+    m = re.fullmatch(r"D_([0-9A-F]{8})", name)
+    if m:
+        return int(m[1], 16)
+    if not _ADDRESS:
+        text = (ROOT / "config/symbol_addrs.txt").read_text(errors="replace")
+        _ADDRESS.update((n, int(x, 16)) for n, x in re.findall(r"^([\w$.]+)\s*=\s*0x([0-9A-Fa-f]+);", text, re.M))
+    return _ADDRESS.get(name)
+
+
 def _same_place(name: str, offset: int, other: str) -> bool:
-    """Whether retail's symbol `other` is the byte `offset` after `name` (both named by address: D_004A5828)."""
-    a, b = (re.fullmatch(r"D_([0-9A-F]{8})", n) for n in (name, other))
-    return bool(a and b) and int(a.group(1), 16) + offset == int(b.group(1), 16)
+    """Whether retail's symbol `other` is the byte `offset` after `name`: a later part of it that splat named, or, with a
+    constant taken off an index, a place before it that has another object's name."""
+    a, b = _address(name), _address(other)
+    return a is not None and b is not None and a + offset == b
 
 
 def repoint_statics(text: str, unit: str) -> tuple[str, list[str]]:

@@ -387,7 +387,8 @@ void ApplyLocation(int loc)
     cWScriptMan_setupMissions(WM());
     if (First() && DiagOn() && WM())
         for (unsigned int i = 0; i < WM()->CollectPools[0].NumInstIds; i++)
-            HostLog("ctm", "pool rebuilt: location %d bit %u inst %#x", loc, i, WM()->CollectPools[0].InstIds[i]);
+            HostLog("ctm", "pool rebuilt: location %d bit %u inst %#x", loc, i,
+                    WM()->CollectPools[0].InstIds[i].m_uiRID);
     if (First())
         HostLog("ctm", "AI tick %d: the career's location %d -> %d (as its start: the race's location, visited%s, "
                 "the collectibles' pool %d instances, the missions set up again%s)", AiTick(), was, loc,
@@ -1693,7 +1694,7 @@ extern "C" void PcCtmCollectSection(int ws, struct cCollectPool* pool)
         const int n = PoolOf(sW.loc, -1, ids);
         int same = n == pool->NumInstIds;
         for (int i = 0; same && i < n; i++)
-            same = ids[i] == pool->InstIds[i];
+            same = ids[i] == pool->InstIds[i].m_uiRID;
         if (!same && First() && sC.poolLogs++ < 8)
             HostLog("ctm", "location %d's pool: %d instances kept, %d rebuilt from the sections' records (%s)", sW.loc,
                     pool->NumInstIds, n, n > pool->NumInstIds ? "a commit's section added some" : "DIFFERENT");

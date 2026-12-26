@@ -1,3 +1,6 @@
+// This unit defines the rails' small functions itself, not through the pragma below: their classes have several bases,
+// and it would get their type information, which retail doesn't have.
+#define OBJECT_ALL_IN_ONE_OBJECT
 #ifdef SKIP_ASM
 // The inline functions whose copies the HEADER_INCLUDE_ASM lines ask for.
 #pragma implementation "objnode.h"
@@ -2702,9 +2705,6 @@ const tBoundBox* cFlexBridgeNode::getBoundBox() const
 //100%
 INCLUDE_ASM("object/all_in_one_object", updateNodes__13cFlexRailNode);
 #ifdef SKIP_ASM
-/**
- * Does nothing: a flex rail's per-frame node update.
- */
 void cFlexRailNode::updateNodes()
 {
 }
@@ -2713,9 +2713,6 @@ void cFlexRailNode::updateNodes()
 //100%
 INCLUDE_ASM("object/all_in_one_object", updateMats__13cFlexRailNode);
 #ifdef SKIP_ASM
-/**
- * Does nothing: a flex rail's segment-matrix update.
- */
 void cFlexRailNode::updateMats()
 {
 }
@@ -2724,10 +2721,7 @@ void cFlexRailNode::updateMats()
 //100%
 INCLUDE_ASM("object/all_in_one_object", applyForce__13cFlexRailNodeRC14tIntersectInfoRC8t4Vector);
 #ifdef SKIP_ASM
-/**
- * Ignores forces applied to a flex rail.
- */
-void cFlexRailNode::applyForce(const tIntersectInfo&, const t4Vector&)
+void cFlexRailNode::applyForce(const tIntersectInfo& intInfo, const t4Vector& force)
 {
 }
 #endif
@@ -2735,10 +2729,7 @@ void cFlexRailNode::applyForce(const tIntersectInfo&, const t4Vector&)
 //100%
 INCLUDE_ASM("object/all_in_one_object", updateIntersectInfo__13cFlexRailNodeR14tIntersectInfo);
 #ifdef SKIP_ASM
-/**
- * Does nothing: a flex rail's intersect-info update.
- */
-void cFlexRailNode::updateIntersectInfo(tIntersectInfo&)
+void cFlexRailNode::updateIntersectInfo(tIntersectInfo& intInfo)
 {
 }
 #endif
@@ -2746,12 +2737,7 @@ void cFlexRailNode::updateIntersectInfo(tIntersectInfo&)
 //100%
 INCLUDE_ASM("object/all_in_one_object", getMesh__13cFlexRailNodei);
 #ifdef SKIP_ASM
-/**
- * Returns the mesh of a flex rail segment: always 0.
- *
- * @return 0
- */
-int cFlexRailNode::getMesh(int)
+int cFlexRailNode::getMesh(int seg)
 {
     return 0;
 }
@@ -2760,11 +2746,6 @@ int cFlexRailNode::getMesh(int)
 //100%
 INCLUDE_ASM("object/all_in_one_object", isFlexRail__C13cFlexRailNode);
 #ifdef SKIP_ASM
-/**
- * Reports that the node is a flex rail.
- *
- * @return true
- */
 bool cFlexRailNode::isFlexRail() const
 {
     return true;
@@ -2774,121 +2755,38 @@ bool cFlexRailNode::isFlexRail() const
 //100%
 INCLUDE_ASM("object/all_in_one_object", getMesh__14cFloatRailNodei);
 #ifdef SKIP_ASM
-/**
- * Returns the mesh of a float rail segment: the int at +0x44 of that segment's entry in the 0x50-byte node array
- * (+0x70).
- *
- * @param segIndex  segment index
- * @return the segment mesh index
- */
-int cFloatRailNode::getMesh(int segIndex)
+int cFloatRailNode::getMesh(int seg)
 {
-    tFloatRailNode* railNodes = Nodes;
-    return railNodes[segIndex].Mesh;
+    return Nodes[seg].Mesh;
 }
 #endif
 
 //100%
 INCLUDE_ASM("object/all_in_one_object", getMesh__15cSpringRailNodei);
 #ifdef SKIP_ASM
-/**
- * Returns the mesh of a spring rail segment: the int at +0x54 of that segment's entry in the 0x60-byte node array
- * (+0x70).
- *
- * @param segIndex  segment index
- * @return the segment mesh index
- */
-int cSpringRailNode::getMesh(int segIndex)
+int cSpringRailNode::getMesh(int seg)
 {
-    tSpringRailNode* railNodes = Nodes;
-    return railNodes[segIndex].Mesh;
+    return Nodes[seg].Mesh;
 }
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cFlexRailNode_updateMat);
+INCLUDE_ASM("object/all_in_one_object", updateMat__13cFlexRailNodeR8t4MatrixRC8t4VectorN32);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-
-
-
-typedef int tMmiQuad __attribute__((mode(TI)));
-
-// PORT: hand-written MMI 4x4 transpose in place (lq/pextlw/pextuw/pcpyld/pcpyud/sq: no gcc 2.95 pattern); a port
-// swaps m[i][j] and m[j][i] in plain C.
-#if EE_INLINE_ASM
-#define MMI_TRANSPOSE4(m)                                                                                              \
-    {                                                                                                                  \
-        tMmiQuad r0_, r1_, r2_, r3_, t0_, t1_, t2_, t3_;                                                               \
-        __asm__ __volatile__(                                                                                          \
-            "lq      %0, 0x0(%8)\n"                                                                                    \
-            "lq      %1, 0x10(%8)\n"                                                                                   \
-            "lq      %2, 0x20(%8)\n"                                                                                   \
-            "lq      %3, 0x30(%8)\n"                                                                                   \
-            "pextlw  %4, %1, %0\n"                                                                                     \
-            "pextuw  %5, %1, %0\n"                                                                                     \
-            "pextlw  %6, %3, %2\n"                                                                                     \
-            "pextuw  %7, %3, %2\n"                                                                                     \
-            "pcpyld  %0, %6, %4\n"                                                                                     \
-            "pcpyud  %1, %4, %6\n"                                                                                     \
-            "pcpyld  %2, %7, %5\n"                                                                                     \
-            "pcpyud  %3, %5, %7\n"                                                                                     \
-            "sq      %0, 0x0(%8)\n"                                                                                    \
-            "sq      %1, 0x10(%8)\n"                                                                                   \
-            "sq      %2, 0x20(%8)\n"                                                                                   \
-            "sq      %3, 0x30(%8)\n"                                                                                   \
-            : "=&r"(r0_), "=&r"(r1_), "=&r"(r2_), "=&r"(r3_), "=&r"(t0_), "=&r"(t1_), "=&r"(t2_), "=&r"(t3_)          \
-            : "r"(m)                                                                                                   \
-            : "memory");                                                                                               \
-    }
-#else
-// The host transposes through a plain array: element (i, j) of the result is element (j, i) of the input.
-#define MMI_TRANSPOSE4(m)                                                                                              \
-    {                                                                                                                  \
-        float in_[4][4], out_[4][4];                                                                                   \
-        __builtin_memcpy(in_, (m), sizeof(in_));                                                                       \
-        for (int i_ = 0; i_ < 4; i_++)                                                                                 \
-            for (int j_ = 0; j_ < 4; j_++)                                                                             \
-                out_[i_][j_] = in_[j_][i_];                                                                            \
-        __builtin_memcpy((m), out_, sizeof(out_));                                                                     \
-    }
-#endif /* EE_INLINE_ASM */
-
-/**
- * Builds a rail segment's cubic coefficient matrix from four control points.
- *
- * For each axis (x, y, z) multiplies the four control points' components by the Catmull-Rom basis CatmullRom, giving
- * the x, y and z coefficient rows 0-2 with (0, 0, 0, 1) as row 3, then transposes out in place. Nothing in retail calls
- * it.
- *
- * @param out  receives the matrix
- * @param ctrlPoint0  first control point
- * @param ctrlPoint1  second control point
- * @param ctrlPoint2  third control point
- * @param ctrlPoint3  fourth control point
- */
-// PORT: hand-written MMI 4x4 transpose (MMI_TRANSPOSE4: lq/pextlw/pextuw/pcpyld/pcpyud/sq, no gcc 2.95 pattern;
-// retail's registers differ per call site, so an operand asm) plus VU0 macro asm; a port replaces them with a
-// plain C transpose and a C vector-matrix product.
-void cFlexRailNode::updateMat(t4Matrix* out, const float* ctrlPoint0, const float* ctrlPoint1, const float* ctrlPoint2,
-                              const float* ctrlPoint3)
+void cFlexRailNode::updateMat(t4Matrix& mat, const t4Vector& p0, const t4Vector& p1, const t4Vector& p2,
+                              const t4Vector& p3)
 {
-    t4Matrix coeffMat;
-    t4Vector zCoeffs;
-    coeffMat.row[1].x = ctrlPoint0[0]; coeffMat.row[1].y = ctrlPoint1[0]; coeffMat.row[1].z = ctrlPoint2[0]; coeffMat.row[1].w = ctrlPoint3[0];
-    Mat4MulVecOut(coeffMat.row[2], coeffMat.row[1], CatmullRom);
-    coeffMat.row[0] = coeffMat.row[2];
-    coeffMat.row[2].x = ctrlPoint0[1]; coeffMat.row[2].y = ctrlPoint1[1]; coeffMat.row[2].z = ctrlPoint2[1]; coeffMat.row[2].w = ctrlPoint3[1];
-    Mat4MulVecOut(coeffMat.row[3], coeffMat.row[2], CatmullRom);
-    coeffMat.row[1] = coeffMat.row[3];
-    coeffMat.row[3].x = ctrlPoint0[2]; coeffMat.row[3].y = ctrlPoint1[2]; coeffMat.row[3].z = ctrlPoint2[2]; coeffMat.row[3].w = ctrlPoint3[2];
-    Mat4MulVecOut(zCoeffs, coeffMat.row[3], CatmullRom);
-    coeffMat.row[2] = zCoeffs;
-    coeffMat.row[3].x = 0.0f; coeffMat.row[3].y = 0.0f; coeffMat.row[3].z = 0.0f; coeffMat.row[3].w = 1.0f;
-    *out = coeffMat;
-    MMI_TRANSPOSE4(out);
+    t4Vector x = CatmullRom * t4Vector(p0[0], p1[0], p2[0], p3[0]);
+    t4Vector y = CatmullRom * t4Vector(p0[1], p1[1], p2[1], p3[1]);
+    t4Vector z = CatmullRom * t4Vector(p0[2], p1[2], p2[2], p3[2]);
+    mat.row[0] = x;
+    mat.row[1] = y;
+    mat.row[2] = z;
+    mat.row[3] = t4Vector(0.0f, 0.0f, 0.0f, 1.0f);
+    Mat4Transpose(&mat);
 }
 #endif
+
 //100%
 INCLUDE_ASM("object/all_in_one_object", Empty__8cFlagSet);
 #ifdef SKIP_ASM

@@ -44,6 +44,8 @@ union luno_cLunoVarData {
 
 struct cBxReplayFrame;
 
+struct luno_cLunoFunc;           // luno/lunofunc.h
+
 namespace luno {
 
 class cLunoTable;                   // luno/lunotable.h
@@ -65,6 +67,13 @@ public:
     cLunoVar(float value) { Type = eLunoVar_Float; *(float*)castFloat() = value; }                      // [O]
     cLunoVar(unsigned int value) { Type = eLunoVar_Index; *(unsigned int*)castIndex() = value; }        // [O]
     cLunoVar(tResourceID value) { Type = eLunoVar_Int; *(unsigned int*)castInt() = value.m_uiRID; }     // [O]
+
+    void setNil()                       // (name ours)
+    {
+        Type = eLunoVar_Nil;
+        Data.Int = 0;
+    }
+    luno_cLunoFunc& castFunc() { return *(luno_cLunoFunc*)&Data; }                                      // [O]
 
     ~cLunoVar();                        // [O] g++'s own symbol _$_Q24luno8cLunoVar (luno/lunotable)
     static void operator delete(void* p) { operator_delete((int*)p); }

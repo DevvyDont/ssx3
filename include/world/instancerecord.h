@@ -69,6 +69,7 @@ struct tInstanceRecord {
     int m_iFlags;                   // 0x08 [O]; [U] tested by the queries and the instance nodes
     // Where the queries find its box (names ours): in m_fvMin and m_fvMax, or m_pActiveNode knows it.
     enum { kBoxInRecord = 0x20, kBoxFromNode = 0x40 };
+    enum { kMadeInGame = 0x2000 };  // by cInstanceMan, a copy: it isn't in the world's data (name ours)
     cInstanceNode* m_pActiveNode;   // 0x0C [P] asserts "!pInst->m_pActiveNode", "Instance->m_pActiveNode";
                                     //      [R] cInstanceNode::setActiveNode stores the node here, clearActiveNode clears it
     tf4Matrix m_fmTransform;        // 0x10 [O] (same offset); [U] the instance's world transform

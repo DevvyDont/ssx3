@@ -191,7 +191,7 @@ struct cScriptObjEvent : public cScriptEntity, public cScriptObject {
                                                  //      (func_002A1BD0) and clears it
     int mCheckForStopOnSpeechEnd;                // 0xF4 [O] bool (word here; On Tour byte 0xF1); [R] ctor 0; [U]
                                                  //      OnInSeqKeyEvent sets 1 on speech event 16; Update tests and clears
-                                                 //      it (then cSpeechSys::CanTakeSpeech decides cSSXScriptEngine_SkipNISListScripts)
+                                                 //      it (then cSpeechSys::CanTakeSpeech decides cSSXScriptEngine::SkipNISListScripts)
     tScriptSoundBankInfo* mpSoundBankInfo;       // 0xF8 [O] (On Tour 0xF4); [R] ctor 0; [U] OnStartObjectUse binds the
                                                  //      script's bank (cSSXScriptEngine::GetSoundBankInfo), OnEndObjectUse
                                                  //      clears it, ScriptSoundIDToGameSoundInfo reads its bankNum (+0x4)
@@ -199,17 +199,21 @@ struct cScriptObjEvent : public cScriptEntity, public cScriptObject {
     // Methods ([O] On Tour's names and parameters), each bound to its retail symbol by an asm label; the overrides of
     // the two bases' slots.
     cScriptObjEvent() __asm__("__15cScriptObjEvent");
-    virtual ~cScriptObjEvent();                                              // cScriptObject 1 (_$_15cScriptObjEvent)
+    virtual ~cScriptObjEvent();
     // cScriptEntity 3
     virtual void OnInSeqKeyEvent(cScriptPlayerEntity* pEntity, int type, float currFrame, int eventBits);
     virtual bool IsMatchingEntity(cScriptPlayerEntity* pEntity, int type);                            // cScriptEntity 5
     virtual void OnStartObjectUse(int playerID);     // cScriptObject 4
     virtual void OnEndObjectUse(int playerID);         // cScriptObject 5
-    virtual int GetNumScriptEntities();         // cScriptObject 6
-    virtual cScriptEntity* GetScriptEntity(int index); // cScriptObject 7
+    virtual int GetNumScriptEntities();
+    virtual cScriptEntity* GetScriptEntity(int index);
     void Update();
     void ScriptSoundIDToGameSoundInfo(int scriptSoundId, int& gameSoundIndex, int& gameSoundBankId);
 };
+
+#ifndef SCRIPTER_ALL_IN_ONE_SCRIPTER // which has retail's copies of these
+inline cScriptObjEvent::~cScriptObjEvent() {}
+#endif
 
 CHECK_OFFSET(cScriptObjEvent, mAbortWorldScripts, 0x1C);
 CHECK_OFFSET(cScriptObjEvent, mSounds, 0xBC);

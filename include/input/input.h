@@ -30,7 +30,8 @@ enum eInputStates {
     kIS_Trick13 = 43, kIS_Trick14 = 44, kIS_Trick15 = 45, kIS_ResetPath = 46,
     kIS_MenuButton = 60,
     kIS_MenuKey = 61,           // [O] its value is a tMenuKeys (util/menusys.h)
-    kIS_FEAdvance = 101         // (ours: On Tour's cInput::getFEAdvanceState)
+    kIS_FEAdvance = 101,        // (ours: On Tour's cInput::getFEAdvanceState)
+    kIS_NISSkip = 111           // [O]; [U] cSSXScriptEngine::Update
 };
 
 struct cInput {

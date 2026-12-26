@@ -25,6 +25,9 @@
 #include "bx/memory.h"
 
 struct cWScriptCache;
+struct tWScriptGlobalData;
+struct tWScriptMissionData;
+struct tWScriptProcessData;
 struct cWorldPainterMan;
 struct tPolyModelList;
 struct tSphTreeList;
@@ -56,14 +59,14 @@ struct cWorld {
     void init();
     void resetMap();
     void load(const char* name, cBXNash* nash);
-    int getWScriptHeaderId(const tInstanceRecord* obj, int i) const;
+    unsigned int getWScriptHeaderId(const tInstanceRecord* inst, int entry) const;    // a tResourceID
     int getNumGlobalScripts(unsigned int i) const;
-    int getGlobalScripts(unsigned int i) const;
+    const tWScriptGlobalData* getGlobalScripts(unsigned int i) const;
     int getNumProcessScripts(unsigned int i) const;
-    int getProcessScripts(unsigned int i) const;
+    const tWScriptProcessData* getProcessScripts(unsigned int i) const;
     int getNumMissionScripts(unsigned int i) const;
-    int getMissionScripts(unsigned int i) const;
-    int getWScriptScript(unsigned int* handle) const __asm__("cWorld_getWScriptScript");
+    const tWScriptMissionData* getMissionScripts(unsigned int i) const;
+    const char* getWScriptScript(const tResourceID& scriptId) const __asm__("cWorld_getWScriptScript");
     void update();
     tSphTreeList* getSphereTreeInfo(const tInstanceRecord* instance);
     tPolyModelList* getPolyModelInfo(const tInstanceRecord* instance);

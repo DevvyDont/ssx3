@@ -8,7 +8,7 @@
 // and attaches its script banks with it. EA's source: d:/ssx/code/source/scripter/datamanager.cpp (preview assert
 // path); the four empty base hooks sit in scripter/all_in_one_scripter.
 //
-// Size 0x10: [R] the only constructor call is cSSXScriptEngine_cSSXScriptEngine's
+// Size 0x10: [R] the only constructor call is cSSXScriptEngine::cSSXScriptEngine's
 // cDataManager::cDataManager(self + 0x51C, 0, 0x100), and cSSXScriptEngine's own members start at 0x52C; the ctor
 // stores the vtable at 0xC. [O] On Tour's cDataManager is 0x10 with the same three members. No bases; the vptr
 // follows the data (_vt$12cDataManager D_004825A0: slot 1 the destructor, slots 2-5 the On* hooks, preview names

@@ -292,7 +292,7 @@ extern "C" void PcHook_net_podium_load(struct cSSXScriptEngine* engine)
         // the backcountry has no bank: AsyncLoadTrack's load of it (still pending: the file layer fails the open
         // later) is cancelled, as the game's PurgeScriptBank cancels one, and the finish course's takes bank 1
         engine->PurgeScriptBank(1);
-        engine->SyncLoadScriptBank(1, path, 0, -1, 0);          // the game's own (the boot's bank 0: scdat_main)
+        engine->SyncLoadScriptBank(1, path, 0, -1, 0, 0);          // the game's own (the boot's bank 0: scdat_main)
         if (engine->mScriptDataBanks[1].dataBankHandle)
             sRun.bankBytes = BXFILE_size(path);
     }
@@ -308,7 +308,7 @@ extern "C" void PcHook_net_podium_load(struct cSSXScriptEngine* engine)
 }
 
 /**
- * Hook net_podium_anchor (cSSXScriptEngine_FillOrientationFromObjectOrientationInfo: "the current location's" anchor
+ * Hook net_podium_anchor (cSSXScriptEngine::FillOrientationFromObjectOrientationInfo: "the current location's" anchor
  * section, the back end's location's). While a Marathon run's podium is queued and until it ends, the stage's course
  * (sPod.anchorCourse): the back end's location is the run's start, whose section has no podium anchors.
  * SSX3_PODIUM_ANCHOR=0 (a test): the game's section (what the podium looks like without this hook).
@@ -411,7 +411,7 @@ extern "C" int PcHook_net_podium(struct cSSXScriptEngine* engine)
         return 1;
     }
     // the career's choice for its champion (AppendEndEventSequence): the cheat characters' own script
-    int category = keSSXScriptCategory_wcraceendpodiumchampion;
+    eSSXScriptCategory category = keSSXScriptCategory_wcraceendpodiumchampion;
     const int cheat = cBELibrary_getCheatCharacterID(cast[0]);
     if ((unsigned)(cheat - 10) < 11 || cheat == 0x1C)
         category = keSSXScriptCategory_wcraceendpodiumchampioncheat;
