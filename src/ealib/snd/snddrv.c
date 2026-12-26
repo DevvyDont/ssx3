@@ -1383,7 +1383,7 @@ int SNDPLATFORM_init(void) {
     SNDDRV_threadSemaParam_1B80.f8 = 0;
     SNDDRV_state_1B80.f1AA4 = CreateSema_1B80(&SNDDRV_threadSemaParam_1B80);
     if (SNDDRV_iopStarted_1B80 == 0) {
-        func_00426408(0);
+        sceSifInitRpc(0);
         sceSifInitIopHeap_1B80();
     }
     if (sndgs_1B80.f3F != 0 && SNDDRV_iopStarted_1B80 == 0) {
@@ -1514,7 +1514,7 @@ extern void SNDMEMI_free_2268(int) __asm__("SNDMEMI_free");
 extern void SNDDRV_callIopRpc_2268(int, int, int) __asm__("SNDDRV_callIopRpc");
 extern int RemoveIntcHandler_2268(int, int) __asm__("RemoveIntcHandler");
 extern void EnableIntc_2268(int) __asm__("EnableIntc");
-extern void func_0042AD08_2268(int) __asm__("func_0042AD08");
+extern void sceSifFreeIopHeap_2268(int) __asm__("sceSifFreeIopHeap");
 
 /**
  * Shuts the PS2 sound platform down: everything SNDPLATFORM_init set up.
@@ -1522,7 +1522,7 @@ extern void func_0042AD08_2268(int) __asm__("func_0042AD08");
  * Leaves any critical sections still held (+0x176 of sndgs), lets 10 ticks pass (SNDSYS_service until +0x180 has
  * advanced), removes the VBlank handler (+0x1AA8 of SNDDRV_state) with INTC 2 masked around it, sends RPC function 1
  * (SNDDRV_callIopRpc), deletes the sound thread (terminating it unless it is dormant, status 0x10) and the semaphore
- * +0x1AA4, frees the IOP heap block (func_0042AD08), resets MIX_setFxSendOutput, clears the started flag +0x1AAD and, in a
+ * +0x1AA4, frees the IOP heap block (sceSifFreeIopHeap), resets MIX_setFxSendOutput, clears the started flag +0x1AAD and, in a
  * critical section, frees the DTS buffers (+0x1AD4, +0x1AF8), the scratchpad save buffer (+0x1B38), the mixer
  * (MIX_destroy) and the sound-RAM segment table (+0x1AA0). Called by SNDSYS_restore and by SNDSYSI_init when the
  * start fails.
@@ -1557,7 +1557,7 @@ int SNDPLATFORM_restore(void) {
     }
     DeleteSema(SNDDRV_state_2268.f1AA4);
     for (i = 0; i < 1; i++) {
-        func_0042AD08_2268(SNDDRV_state_2268.v[i].h);
+        sceSifFreeIopHeap_2268(SNDDRV_state_2268.v[i].h);
     }
     MIX_setFxSendOutput(0);
     SNDDRV_state_2268.f1AAD = 0;
@@ -2198,7 +2198,7 @@ INCLUDE_ASM("ealib/snd/snddrv", SNDDRV_setupIopEffect);
 extern void f_0B10_3450(int, void *, int) __asm__("SNDDRV_callIopRpc");
 extern int f_72F8_3450(void *, int) __asm__("SNDI_getb");
 struct G_3450 { char pad[0xF]; char c; void *fn; };
-extern char str_FX_3450[] __asm__("str_FX");
+extern char str_FX_3450[] __asm__("SNDDRV_noEffect");
 extern char f_C878_3450[] __asm__("SNDMIXI_sendFxToIop");
 
 extern struct G_3450 sndmix_3450[] __asm__("sndmix");
@@ -2207,7 +2207,7 @@ extern struct G_3450 sndmix_3450[] __asm__("sndmix");
  *
  * With +0x42 of sndgs set it installs SNDMIXI_sendFxToIop as the IOP effect callback (sndmix). Type 1 (a custom
  * effect) sends the effect data from the bus record's +0x04 with RPC function 2 (SNDDRV_callIopRpc), its length read from
- * the data by SNDI_getb; any other type sends the 4-byte str_FX (effect off) and clears the callback flag.
+ * the data by SNDI_getb; any other type sends the 4-byte SNDDRV_noEffect (effect off) and clears the callback flag.
  * Called by SNDDRV_applyFxBus.
  *
  * @param busType  the bus type (1 = custom effect data)
@@ -3176,12 +3176,12 @@ INCLUDE_ASM("ealib/snd/snddrv", SNDPLATFORM_memfree);
 struct K_4D78 { unsigned short key; unsigned short v; };
 struct G_4D78 { char pad[0x1A98]; unsigned short cnt; char pad2[6]; struct K_4D78 *list; };
 extern struct G_4D78 SNDDRV_state_4D78 __asm__("SNDDRV_state");
-extern int func_0042AD08_4D78(unsigned int) __asm__("func_0042AD08");
+extern int sceSifFreeIopHeap_4D78(unsigned int) __asm__("sceSifFreeIopHeap");
 
 /**
  * Frees sound memory a play location's allocation took.
  *
- * Play location 0x100 frees the IOP heap block (func_0042AD08). Otherwise it removes the segment starting at that
+ * Play location 0x100 frees the IOP heap block (sceSifFreeIopHeap). Otherwise it removes the segment starting at that
  * address (in 64-byte units) from the sorted table +0x1AA0 of SNDDRV_state, closing the gap. Called by SNDbankremove.
  *
  * @param playLoc  the play location
@@ -3190,7 +3190,7 @@ extern int func_0042AD08_4D78(unsigned int) __asm__("func_0042AD08");
  */
 int SNDPLATFORM_memfree(int playLoc, unsigned int address) {
     int i;
-    if (playLoc == 0x100) return func_0042AD08_4D78(address);
+    if (playLoc == 0x100) return sceSifFreeIopHeap_4D78(address);
     address >>= 6;
     for (i = 0; i < SNDDRV_state_4D78.cnt; i++) {
         struct K_4D78 *segment = &SNDDRV_state_4D78.list[i];

@@ -2,7 +2,7 @@ extern int func_003D32B8_3658(void *, void *) __asm__("func_003D32B8");
 extern char *D_0044F420_3658[] __asm__("PATHI_selectedPlayer");
 struct Q8_3658 { int a, b; };
 
-unsigned int func_003D3658(char *a0, char *a1, char *a2) {
+unsigned int PATHI_pickStartBeat(char *a0, char *a1, char *a2) {
     char *g = D_0044F420_3658[0];
     char *e = *(char **)(g + 0x34) + *(short *)(*(char **)(g + 0x38) + (*(unsigned int *)(a0 + 8) >> 20) * 2) * 4;
     int k;

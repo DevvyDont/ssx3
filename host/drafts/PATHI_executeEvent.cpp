@@ -80,7 +80,7 @@ extern void f_1658_FC30(const char *, int) __asm__("func_003D1658");
 extern int func_002AF838_FC30(int) __asm__("func_002AF838");
 extern int f_0CC8_FC30(struct V_FC30 *) __asm__("func_003D0CC8");
 extern int f_3900_FC30(int, int, int) __asm__("func_003D3900");
-extern int f_41A8_FC30(struct V_FC30 *) __asm__("func_003D41A8");
+extern int f_41A8_FC30(struct V_FC30 *) __asm__("PATHI_queueNode");
 extern int func_002AF7A0_FC30(int, int) __asm__("func_002AF7A0");
 extern void f_6378_FC30(struct V_FC30 *, int, int) __asm__("func_003D6378");
 extern void f_63F8_FC30(struct V_FC30 *, int, int) __asm__("func_003D63F8");
@@ -110,7 +110,7 @@ extern void f_0B78_FC30(struct Ev_FC30 *, int, struct Ev_FC30 *) __asm__("func_0
     case 6: if (d >= (val)) p->flags |= DONE_FC30; break;           \
     }
 
-int func_003CFC30(struct Hdr_FC30 *e, struct Ev_FC30 *p) {
+int PATHI_executeEvent(struct Hdr_FC30 *e, struct Ev_FC30 *p) {
     struct V_FC30 saved;
     int info[8];
     int i;

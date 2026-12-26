@@ -297,7 +297,7 @@ out:
 #endif
 
 //100%
-INCLUDE_ASM("ealib/spch/spchrule", func_003D88C8);
+INCLUDE_ASM("ealib/spch/spchrule", SPCHI_findCandidates);
 #ifdef SKIP_ASM
 extern unsigned char **SPCHI_tableSlots_88C8 __asm__("SPCHI_tableSlots");
 
@@ -400,7 +400,7 @@ static __inline__ unsigned char *rows_88C8(unsigned char *node) {
  * @param tbl  the request arguments
  * @return the number of rows added
  */
-int func_003D88C8(struct sSelSet *self, unsigned char *hdr, struct sSel *slot, struct sCond *rule,
+int SPCHI_findCandidates(struct sSelSet *self, unsigned char *hdr, struct sSel *slot, struct sCond *rule,
                   struct sTblEnt *tbl) {
     int rowCount;
     int best;
@@ -686,7 +686,7 @@ static __inline__ int resolve_9088(struct sCond *p, struct sTblEnt *tbl, struct 
  * Fails when the template has 13 or more slots (+0x4 >> 2), when its kind (+0x4 & 3) does not suit @p mode (1 needs
  * mode 2, 2 needs another mode, 0 suits any) or when @p flags fails its care mask (SPCHI_matchFlags). Each slot whose
  * required variables are set gets its speech table (by id, by id and an argument word, or by id with an entry check;
- * SPCHI_findTableById, SPCHI_findTableBySubId, SPCHI_isTableEntryInRange) and its candidates from func_003D88C8 into the shared row list. Up to
+ * SPCHI_findTableById, SPCHI_findTableBySubId, SPCHI_isTableEntryInRange) and its candidates from SPCHI_findCandidates into the shared row list. Up to
  * 200 passes are made until all slots resolve.
  *
  * @param hdr  the phrase template
@@ -729,7 +729,7 @@ int SPCHI_buildCandidates(struct sSelSet *self, unsigned char *hdr, struct sTblE
                             ret = 0;
                             goto out;
                         }
-                        count = func_003D88C8(self, hdr, slot, cond, tbl);
+                        count = SPCHI_findCandidates(self, hdr, slot, cond, tbl);
                         if (count == 0) {
                             ret = 0;
                             goto out;
@@ -1316,4 +1316,4 @@ int SPCHI_checkConstraints(SPCHEVENT *eventEntry, unsigned char *phrase, int *ma
 }
 #endif
 
-INCLUDE_ASM("ealib/spch/spchrule", func_003D9FB0);
+INCLUDE_ASM("ealib/spch/spchrule", SPCHI_buildPhrase);

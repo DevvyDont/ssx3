@@ -40,7 +40,7 @@ static __inline__ void init_9FB0(struct HH_9FB0 *p) {
     }
 }
 
-int func_003D9FB0(struct R_9FB0 *req) {
+int SPCHI_buildPhrase(struct R_9FB0 *req) {
     unsigned char order[112];
     struct HH_9FB0 hh;
     struct C_9FB0 key;

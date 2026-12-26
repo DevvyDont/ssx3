@@ -6,8 +6,8 @@
 HOST_STUB("iop", LoadExecPS2)               // kernel
 HOST_STUB("iop", func_0040B130)             // libmrpc: sets up the multi-client SIF RPC layer
 HOST_STUB("iop", func_0040B1F8)             // libmrpc: clears libmrpc_initFlag
-HOST_STUB("iop", func_00426408)             // sifrpc: RPC init, called with 0 (sceSifInitRpc)
-HOST_STUB("iop", func_0042AD08)             // IOP heap: frees an IOP block (SNDPLATFORM_memfree)
+HOST_STUB("iop", sceSifInitRpc)             // sifrpc: RPC init, called with 0
+HOST_STUB("iop", sceSifFreeIopHeap)             // IOP heap: frees an IOP block (SNDPLATFORM_memfree)
 HOST_STUB("iop", isceSifDmaStat)            // sdk-sif
 HOST_STUB("iop", isceSifSendCmd)            // sdk-sif
 HOST_STUB("iop", isceSifSetDma)             // sdk-sif

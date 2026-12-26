@@ -1003,7 +1003,7 @@ struct S_F0F0 {
 };
 extern struct S_F0F0 *DTSENC_state_F0F0 __asm__("DTSENC_state");
 extern struct C_F0F0 *DTSENC_work_F0F0 __asm__("DTSENC_work");
-extern char D_0044C980_F0F0[] __asm__("D_0044C980");
+extern char D_0044C980_F0F0[] __asm__("DTSENC_coefs6");
 extern char D_0044C990_F0F0[] __asm__("D_0044C990");
 extern char D_0044C9B0_F0F0[] __asm__("D_0044C9B0");
 extern char D_0044C9E0_F0F0[] __asm__("D_0044C9E0");
@@ -1019,7 +1019,7 @@ extern void f_D220_F0F0(int, struct C_F0F0 *, int) __asm__("DTSENC_analyzeChanne
  *
  * Fails with -3 for an odd @p key or an input not 16-byte aligned. Places the work area DTSENC_work in @p buf (aligned
  * to 16): in the scratchpad (+0xA3C set) it DMAs the window table for the filter length (DTSENC_window4Tap, DTSENC_window6Tap or
- * DTSENC_window8Tap) and the transform tables (D_0044C980) in with DTSENC_dmaToScratchpad, otherwise it points at them in place. When
+ * DTSENC_window8Tap) and the transform tables (DTSENC_coefs6) in with DTSENC_dmaToScratchpad, otherwise it points at them in place. When
  * @p key differs from the state's output buffer (+0x08 of DTSENC_state) it stores it, resets the bit position and writes
  * the frame header (DTSENC_writeFrameHeader). Each channel then goes through DTSENC_analyzeChannel and is packed by DTSENC_quantizeChannel40 (mode
  * 1) or DTSENC_quantizeChannel51 (mode 2), and the scale factors by DTSENC_packScaleFactors40 or DTSENC_packScaleFactors51. Installed by DTSENC_install as

@@ -235,10 +235,10 @@ INCLUDE_ASM("ealib/spch/spchselect", SPCHI_buildRequest);
 struct G_A418 { int pad[4]; int (*cb)(int, void *); };
 extern struct G_A418 SPCHI_hooks_A418 __asm__("SPCHI_hooks");
 extern SPCHREQSTATE SPCHI_requestState_A418 __asm__("SPCHI_requestState");
-extern int func_003D9FB0_A418(SPCHARGS *) __asm__("func_003D9FB0");
+extern int SPCHI_buildPhrase_A418(SPCHARGS *) __asm__("SPCHI_buildPhrase");
 
 /**
- * Builds speech request @p idx into the play list (func_003D9FB0); returns the result, negative results as 0.
+ * Builds speech request @p idx into the play list (SPCHI_buildPhrase); returns the result, negative results as 0.
  *
  * When nothing gets built and the retry hook (SPCHI_hooks +0x10, installed by SPCH_setRetryHook) is set, the hook is called
  * with attempt 0, 1, ... and the request's argument words, and each non-negative answer is followed by another build,
@@ -253,13 +253,13 @@ int SPCHI_buildRequest(int idx) {
     int i;
     int k;
 
-    result = func_003D9FB0_A418(reqArgs);
+    result = SPCHI_buildPhrase_A418(reqArgs);
     if (result == 0 && SPCHI_hooks_A418.cb != 0) {
         i = 0;
         do {
             k = SPCHI_hooks_A418.cb(i, reqArgs);
             if (k >= 0) {
-                result = func_003D9FB0_A418(reqArgs);
+                result = SPCHI_buildPhrase_A418(reqArgs);
             }
             i++;
         } while (result == 0 && k > 0);

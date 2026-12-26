@@ -5,7 +5,7 @@
 // and RCMP::AV_SUBTITLE_ARRAY (a counted array of them, searched by frame). EA source:
 // rcmp/dev/source/av/cmn/avsubtitle.cpp (SSX On Tour's DWARF). Retail code: unit ealib/rcmp/avsubtitle,
 // RCMP_AV_SUBTITLE_ARRAY::AV_SUBTITLE_ARRAY .. RCMP_AV_SUBTITLE::SetB (0x3AF000..0x3B0408), plus the subtitle-file
-// parser func_003AF7F0 and its helpers (keywords "FRAME", "STRINGID", "WIDTH", "HEIGHT", "JUSTIFY_X", "JUSTIFY_Y",
+// parser RCMP_AV_SUBTITLE_ARRAY_parseFile and its helpers (keywords "FRAME", "STRINGID", "WIDTH", "HEIGHT", "JUSTIFY_X", "JUSTIFY_Y",
 // "SHAPE").
 // The movie player (ealib/avplayer.h, +0x70) keeps the array; nothing in SSX 3 sets one (RCMP_AV_PLAYER::SetSubtitle has no caller).
 //
@@ -57,7 +57,7 @@ struct RCMP_AV_SUBTITLE {
     void SetG(unsigned int value);
     void SetB(unsigned int value);
 
-    // [O] The inline getters of On Tour; the subtitle-file parser func_003AF7F0 reads the row before through them.
+    // [O] The inline getters of On Tour; the subtitle-file parser RCMP_AV_SUBTITLE_ARRAY_parseFile reads the row before through them.
     unsigned int GetFrameNumber() { return mFrameNumber; }
     unsigned int GetStrID() { return mStrID; }
     unsigned int GetWidth() { return mWidth; }

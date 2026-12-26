@@ -291,7 +291,7 @@ extern "C" bool IsMPFLoaded__9cMusicSysi(cMusicSys* self, int force);
  *
  * While the streams are closed (mStreamsOpen 0) it waits for the MPF load (cMusicSys::IsMPFLoaded, unless force), sets
  * mStreamsOpen, passes cMusicSys::mMPFFile to Pathfinder (PATH_create) and opens the main path stream
- * "<mPath><mMusData>" (func_003D25F0(0x11000001, .., 500, &mPlayOpts, 2, 150, mpPathfinderStream, 0x37000)) and, with
+ * "<mPath><mMusData>" (PATH_openVoice(0x11000001, .., 500, &mPlayOpts, 2, 150, mpPathfinderStream, 0x37000)) and, with
  * loop banks, the overlay "<mPath><mBankData[0]>" (0x11000002, 10 requests, the 0x6A400-byte mpPathfinderOverlay
  * buffer); a parked event (mPendingEvent) is then sent with force (cSongInstance::SendMusicEvent).
  *
@@ -313,11 +313,11 @@ void cSongInstance::Update(int force)
         PATH_create(gMusicSys->GetMPFFile());
         char buf[256];
         sprintf(buf, "%s%s", mPath, mpConfig->mMusData);
-        mHandle = func_003D25F0(0x11000001, buf, 500, &mPlayOpts, 2, 150, mpPathfinderStream, 0x37000);
+        mHandle = PATH_openVoice(0x11000001, buf, 500, &mPlayOpts, 2, 150, mpPathfinderStream, 0x37000);
         if (mpConfig->mNumBankData > 0)
         {
             sprintf(buf, "%s%s", mPath, mpConfig->mBankData[0]);
-            mOverlayHandle = func_003D25F0(0x11000002, buf, 10, &mPlayOpts, 1, 0, mpPathfinderOverlay,
+            mOverlayHandle = PATH_openVoice(0x11000002, buf, 10, &mPlayOpts, 1, 0, mpPathfinderOverlay,
                     0x6A400);
         }
         if (mPendingEvent != cSongInstance::kNoPendingEvent)

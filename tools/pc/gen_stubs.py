@@ -55,8 +55,8 @@ FUNC_MODULE = {
     "func_003FF708": ("input", "libpad: opens a pad port (scePadPortOpen)"),
     "func_0040B130": ("iop", "libmrpc: sets up the multi-client SIF RPC layer"),
     "func_0040B1F8": ("iop", "libmrpc: clears libmrpc_initFlag"),
-    "func_00426408": ("iop", "sifrpc: RPC init, called with 0 (sceSifInitRpc)"),
-    "func_0042AD08": ("iop", "IOP heap: frees an IOP block (SNDPLATFORM_memfree)"),
+    "sceSifInitRpc": ("iop", "sifrpc: RPC init, called with 0"),
+    "sceSifFreeIopHeap": ("iop", "IOP heap: frees an IOP block (SNDPLATFORM_memfree)"),
 }
 # names that are a table, not code: an empty table, both labels at one address
 TABLES = {"DirtyDnas_importTable": "net", "DirtyDnas_importTableEnd": "net"}

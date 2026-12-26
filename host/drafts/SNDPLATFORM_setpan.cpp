@@ -32,10 +32,10 @@ extern void f_3728_38E0(unsigned short, float *) __asm__("func_003C3728");
 extern void f_3780_38E0(unsigned short, float *, float *, short, short) __asm__("func_003C3780");
 extern void f_C4C0_38E0(int, float *) __asm__("func_003BC4C0");
 
-/* host: the unit calls func_003C38E0 before any declaration (an implicit `int func_003C38E0()` in C), so the
+/* host: the unit calls SNDPLATFORM_setpan before any declaration (an implicit `int SNDPLATFORM_setpan()` in C), so the
    definition takes the symbol through an asm label under another C name */
-void func_003C38E0_def(int idx) __asm__("func_003C38E0");
-void func_003C38E0_def(int idx) {
+void SNDPLATFORM_setpan_def(int idx) __asm__("SNDPLATFORM_setpan");
+void SNDPLATFORM_setpan_def(int idx) {
     float tmp[8];
     struct Voice_38E0 *v;
     struct Spk_38E0 *spk;

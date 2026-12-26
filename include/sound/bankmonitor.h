@@ -530,7 +530,7 @@ extern void* cBankMonitor_vtbl[];
 extern void* cMonitor_vtbl[];
 
 extern "C" int ExpScale(int vol, float dist, float range);
-extern "C" int func_003D25F0(int id, char* name, int a2, void* a3, int a4, int a5, void* buf, int size);
+extern "C" int PATH_openVoice(int id, char* name, int a2, void* a3, int a4, int a5, void* buf, int size);
 extern "C" void func_002B07E8(cSpeechInstance* speechInstance, int value);
 extern "C" void PATH_create(char* mpf);
 

@@ -9,7 +9,7 @@
 //
 // IOP RAM is a 2 MB host image (IopRamPtr), so IOP addresses keep their PS2 meaning on the EE side: the game packs
 // them into 23-bit fields (the sound driver's voice keys), ORs KSEG1 into them (NetLib_startQueue) and hands them to
-// SIF DMA, and never dereferences one. sceSifAllocIopHeap / sceSifFreeIopHeap (func_0042AD08) allocate in the image,
+// SIF DMA, and never dereferences one. sceSifAllocIopHeap / sceSifFreeIopHeap allocate in the image,
 // and sceSifSetDma copies into it; the sound driver's own per-tick transfer goes to plat/audio (AudioSifDma).
 //
 // The PS2 build never compiles this file (configure.py globs only src/ and asm/).
@@ -26,8 +26,8 @@
 static const char* const kAbsentHardware[] = { "\\DEV9.IRX;", "\\SMAP.IRX;", "\\SPDUART.IRX;" };
 #define SCE_NO_DEVICE (-1)
 
-/** func_00426408: sceSifInitRpc(mode). Nothing to set up: no RPC server exists on the host. */
-void func_00426408(int mode)
+/** sceSifInitRpc(mode): nothing to set up: no RPC server exists on the host. */
+void sceSifInitRpc(int mode)
 {
     (void)mode;
 }
@@ -96,11 +96,11 @@ void* sceSifAllocIopHeap(unsigned int size)
 }
 
 /**
- * func_0042AD08: sceSifFreeIopHeap(address), the libkernl RPC to the IOP's heap server (func_0042AC90); 0 when the
+ * sceSifFreeIopHeap(address), the libkernl RPC to the IOP's heap server (func_0042AC90); 0 when the
  * block was freed, -1 when no block starts at @p address. SNDPLATFORM_memfree frees kind-0x100 bank data with it.
  * Its unit (src/seg/seg_325220.c, the SDK's kernel library) does not compile for the host, so this replaces the stub.
  */
-int func_0042AD08(void* address)
+int sceSifFreeIopHeap(void* address)
 {
     unsigned int addr = (unsigned int)(uintptr_t)address & 0x1FFFFFFFu;
     int i;

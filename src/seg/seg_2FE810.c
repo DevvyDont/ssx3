@@ -3284,7 +3284,7 @@ extern void SignalSema(int);
 extern void ReferThreadStatus(int, sThreadParam *);
 extern void scePrintf();
 extern int sceCdSync(int);
-extern void func_00426408(int);
+extern void sceSifInitRpc(int);
 extern void func_00426358(int, int);
 int f0EA8(char *out, char *name, int arg) __asm__("libcdvd_searchFileRpc");
 /**
@@ -3314,7 +3314,7 @@ int f0EA8(char *out, char *name, int searchParam) {
         SignalSema(_sceCd_ncmd_semid);
         return 0;
     }
-    func_00426408(0);
+    sceSifInitRpc(0);
     if (libcdvd_searchFileBindState < 0) {
         for (;;) {
             if (sceSifBindRpc(&D_005266C0, 0x80000597, 0) < 0) {
@@ -3387,13 +3387,13 @@ extern void SignalSema(int);
 extern void ReferThreadStatus(int, sThreadParam *);
 extern void scePrintf();
 extern int sceCdSync(int);
-extern void func_00426408(int);
+extern void sceSifInitRpc(int);
 /**
  * Prepares a libcdvd N-command: takes the N-command semaphore and binds the N-command RPC server.
  *
  * Fails (prints "Ncmd fail sema cur_cmd:%d keep_cmd:%d" in debug) when _sceCd_ncmd_semid is already held. Records the command
  * in libcdvd_ncmdKeepCmd, refreshes the caller's thread status, and fails (releasing the semaphore) while a previous N-command
- * is still running (sceCdSync(1)). Then flushes the cache (func_00426408(0)) and binds server 0x80000595 on first
+ * is still running (sceCdSync(1)). Then flushes the cache (sceSifInitRpc(0)) and binds server 0x80000595 on first
  * use (libcdvd_ncmdBindState), retrying on error ("Libcdvd bind err N CMD"). On success the caller holds the semaphore and must
  * release it.
  *
@@ -3414,7 +3414,7 @@ int _sceCd_ncmd_prechk(int cmdNumber) {
         SignalSema(_sceCd_ncmd_semid);
         return 0;
     }
-    func_00426408(0);
+    sceSifInitRpc(0);
     if (libcdvd_ncmdBindState >= 0)
         return 1;
     for (;;) {
@@ -3528,13 +3528,13 @@ extern void SignalSema(int);
 extern void ReferThreadStatus(int, sThreadParam *);
 extern void scePrintf();
 extern int sceCdSyncS(int);
-extern void func_00426408(int);
+extern void sceSifInitRpc(int);
 /**
  * Prepares a libcdvd S-command: takes the S-command semaphore and binds the S-command RPC server.
  *
  * Fails (prints "Scmd fail sema cur_cmd:%d keep_cmd:%d" in debug) when _sceCd_scmd_semid is already held. Records the command
  * in D_00451618, refreshes the caller's thread status, and fails (releasing the semaphore) while an S-command still
- * runs (sceCdSyncS(1)). Then flushes the cache (func_00426408(0)) and binds server 0x80000593 on first use
+ * runs (sceCdSyncS(1)). Then flushes the cache (sceSifInitRpc(0)) and binds server 0x80000593 on first use
  * (libcdvd_scmdBindState), retrying on error ("Libcdvd bind err S cmd"). On success the caller holds the semaphore and must
  * release it.
  *
@@ -3555,7 +3555,7 @@ int _sceCd_scmd_prechk(int cmdNumber) {
         SignalSema(_sceCd_scmd_semid);
         return 0;
     }
-    func_00426408(0);
+    sceSifInitRpc(0);
     if (libcdvd_scmdBindState >= 0)
         return 1;
     for (;;) {
@@ -3643,7 +3643,7 @@ extern sSifClient D_005266E8;
 extern char D_00497B18[];
 extern char D_00497B38[];
 extern int sceCdSyncS(int);
-extern void func_00426408(int);
+extern void sceSifInitRpc(int);
 extern int GetThreadId();
 extern void scePrintf();
 extern void func_00426358(int, int);
@@ -3672,7 +3672,7 @@ int sceCdInit(int mode)
 
     if (sceCdSyncS(1) != 0)
         return 0;
-    func_00426408(0);
+    sceSifInitRpc(0);
     libcdvd_initThreadId = GetThreadId();
     libcdvd_setupFlag = 1;
     libcdvd_searchFileBindState = -1;
@@ -3747,7 +3747,7 @@ extern void libcdvd_createSemas();
 extern int PollSema(int);
 extern void SignalSema(int);
 extern int sceCdSyncS(int);
-extern void func_00426408(int);
+extern void sceSifInitRpc(int);
 extern void func_00426358(int, int);
 /**
  * Older form of the disc-ready check: asks the disk-ready RPC server (0x8000059A) whether a disc is ready.
@@ -3772,7 +3772,7 @@ int libcdvd_oldDiskReady(int mode) {
         SignalSema(_sceCd_scmd_semid);
         return mode != 8 ? 6 : -1;
     }
-    func_00426408(0);
+    sceSifInitRpc(0);
     if (libcdvd_diskReadyBindState < 0) {
         for (;;) {
             if (sceSifBindRpc(&libcdvd_diskReadyClient, 0x8000059A, 0) < 0) {
@@ -3814,7 +3814,7 @@ extern void b1_log() __asm__("scePrintf");
 extern void b1_0C00() __asm__("libcdvd_createSemas");
 extern int b1_3DF0(int) __asm__("PollSema");
 extern void b1_3DC0(int) __asm__("SignalSema");
-extern void b1_6408(int) __asm__("func_00426408");
+extern void b1_6408(int) __asm__("sceSifInitRpc");
 extern void b1_6358(int *, int) __asm__("func_00426358");
 extern int b1_19F8(int) __asm__("libcdvd_oldDiskReady");
 /* The sema id passed to the Sema calls is read volatile throughout libcdvd (see the retail delay slots). */
@@ -9774,12 +9774,12 @@ extern int Q_sema(int *) __asm__("CreateSema");
 extern void Q_sig(int) __asm__("SignalSema");
 extern void Q_log(char *) __asm__("scePrintf");
 extern int Q_A360(int, int, int) __asm__("sceMcSync");
-extern void Q_6408(int) __asm__("func_00426408");
+extern void Q_6408(int) __asm__("sceSifInitRpc");
 /**
  * Initialises the memory-card RPC client: creates its semaphores, binds the server and checks versions.
  *
  * On the first call creates the lock semaphore libmc_lockSema (count 1) and the sleep semaphore libmc_sleepSema (count 0). Waits
- * for any pending call (sceMcSync in mode 0), takes the lock and calls func_00426408(0), then binds SIF RPC server
+ * for any pending call (sceMcSync in mode 0), takes the lock and calls sceSifInitRpc(0), then binds SIF RPC server
  * 0x80000400 into libmc_client, retrying with a 0x100000-step busy wait until the server is set; a bind error prints
  * "bind error libmc" and hangs forever. It runs call 0xFE synchronously (12 result bytes into libmc_rpcResult) and releases
  * the lock.
@@ -11827,7 +11827,7 @@ INCLUDE_ASM("seg/seg_2FE810", sceUsbKbInit);
 struct KbInfo_C028 { int n; char pad[0x8C]; };
 extern char D_00498240[];
 extern char D_00498258[];
-extern void k_6408(int) __asm__("func_00426408");
+extern void k_6408(int) __asm__("sceSifInitRpc");
 extern int k_sema(struct QSema *) __asm__("CreateSema");
 extern int k_dsema(int) __asm__("DeleteSema");
 extern void k_log(char *) __asm__("scePrintf");
@@ -11839,7 +11839,7 @@ extern int libusbkb_onVblank(void);
 /**
  * Initialises the USB keyboard client: binds its server, checks the connection count and sets up every keyboard.
  *
- * Calls func_00426408(0) and binds SIF RPC server 0x80000211 into libusbkb_client, retrying with a busy wait until the
+ * Calls sceSifInitRpc(0) and binds SIF RPC server 0x80000211 into libusbkb_client, retrying with a busy wait until the
  * server is set; a bind error prints "libusbkb : bind errr". Creates the semaphore libusbkb_rpcSema ("libusbkb : CreateSema
  * Error" on failure), reads the information block with sceUsbKbGetInfo and waits for it (sceUsbKbSync). The maximum
  * number of keyboards must be 1..127; it goes to libusbkb_state.n and *@p out. Takes the keyboard array from D_005291D0 and

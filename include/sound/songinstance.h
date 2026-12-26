@@ -68,9 +68,9 @@ struct cMusicSys;
 struct cSongInstance {
     cSongConfiguration* mpConfig; // 0x00 (our name) [R] ctor arg 3; [U] every method reads the song's settings through it
     SNDPLAYOPTS mPlayOpts;        // 0x04 (our name) [R] ctor copies the current cSndPlayOpts level (mCurrent[mInst], sdl/sdr); [U] cSongInstance::Update passes &mPlayOpts to the stream opens
-    int mHandle;                   // 0x1C [P] assert "mHandle == -1" (musicsys.cpp:295, this+0x1C); [R] ctor -1; [U] cSongInstance::Update: main stream handle (func_003D25F0(0x11000001, ...))
+    int mHandle;                   // 0x1C [P] assert "mHandle == -1" (musicsys.cpp:295, this+0x1C); [R] ctor -1; [U] cSongInstance::Update: main stream handle (PATH_openVoice(0x11000001, ...))
     int mOverlayHandle;           // 0x20 (our name) [U] cSongInstance::Update: overlay stream handle
-                                  //      (func_003D25F0(0x11000002, ...))
+                                  //      (PATH_openVoice(0x11000002, ...))
     void* mpPathfinderStream;     // 0x24 (our name, after the tag) [R] ctor operator new(0x37000, "PathfinderStream");
                                   //      dtor cMemMan_free; [U] main stream buffer
     void* mpPathfinderOverlay;    // 0x28 (our name, after the tag) [R] ctor operator new(PATH_getPlayerMemSize(1, 0),

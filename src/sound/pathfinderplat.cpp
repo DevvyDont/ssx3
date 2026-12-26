@@ -107,7 +107,7 @@ extern void (*pathxSND_printHook)();
  * sound-system client (SNDSYS_add100hzclient) and pathxSND_syncTask as a sync task (SYNCTASK_add(.., 5, 100)), and
  * installs the hooks
  * pathxSND_abortHook = REAL_abortmessage, pathxSND_printHook = printf, pathxSND_allocHook = MEM_alloc, pathxSND_resizeHook = resizeBlock,
- * pathxSND_freeHook = pathxSND_free. Called by the Pathfinder library (func_003D25F0) when it opens its first player.
+ * pathxSND_freeHook = pathxSND_free. Called by the Pathfinder library (PATH_openVoice) when it opens its first player.
  *
  * @param cb  the callback the sync task pathxSND_syncTask calls
  * @param client  the 100 Hz client to register
@@ -420,7 +420,7 @@ extern "C" int SNDSTRM_create(void* desc, int n, int m, void* mem, int size);
  * play options) to +0x30, or SNDplaysetdef's defaults, clears byte +0x35 and stores "%s" of name (11 chars) at +0x1C.
  * For m > 0 it creates the stream with SNDSTRM_create(+0x30, count, m, rest of mem) into +0x0; otherwise it sets byte
  * +0x64 (bank player). Ends with the request count in byte +0x66, +0x14 = 127 and +0x10 = 0. Called by the Pathfinder
- * library (func_003D25F0).
+ * library (PATH_openVoice).
  *
  * @param name  the player name (11 characters kept)
  * @param desc  play options to copy, or 0 for the defaults
@@ -540,7 +540,7 @@ extern "C" int SNDBANK_play(int h, int id, void* desc);
  * Stream: the file offset is key * 128. With a7 set it purges the stream (SNDSTRM_purge) and clears the older requests.
  * Offsets inside the preloaded data (+0x28/+0x2C, pathxSND_setPreload) are queued from memory (SNDSTRM_queueMemory), others with
  * SNDSTRM_queuefile(stream, a1, a2, offset); on success the request table shifts down one and request 0 gets the new
- * handle and a4. Both paths set the dirty byte (+0x65). Called by the Pathfinder library (func_003D41A8).
+ * handle and a4. Both paths set the dirty byte (+0x65). Called by the Pathfinder library (PATHI_queueNode).
  *
  * @param idx  the player-slot index
  * @param holdTime  the hold time for a queued file (ms; -1 holds)
@@ -666,7 +666,7 @@ INCLUDE_ASM("sound/pathfinderplat", pathxSND_getRequestPosition);
  * Returns a request's progress on a Pathfinder player slot, refreshing the slots' status first when it is dirty.
  *
  * With sub < 0 it returns slot +0x54 (the total the refresh adds up); otherwise request sub's position (table entry
- * +0x8) when that request has a handle. Called by the Pathfinder library (func_003D41A8, PATHI_getQueuedAmount).
+ * +0x8) when that request has a handle. Called by the Pathfinder library (PATHI_queueNode, PATHI_getQueuedAmount).
  *
  * @param idx  the player-slot index
  * @param sub  the request index, or < 0 for the slot total
@@ -1127,7 +1127,7 @@ INCLUDE_ASM("sound/pathfinderplat", pathxSND_getVolume);
 /**
  * Returns a Pathfinder player slot's current volume (+0xC), refreshing the slots' status first when it is dirty.
  *
- * Called by the Pathfinder library (func_003D41A8, PATHI_serviceVoices, PATHI_settleFades, PATHI_startVolumeRamp).
+ * Called by the Pathfinder library (PATHI_queueNode, PATHI_serviceVoices, PATHI_settleFades, PATHI_startVolumeRamp).
  *
  * @param idx  the player-slot index
  * @return the volume, or -8 for an unused slot

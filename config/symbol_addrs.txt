@@ -14333,6 +14333,17 @@ SPCHI_askApproveHook = 0x003D8598; //type:func
 CDVD_readDirectory = 0x003E3758; //type:func
 CDVD_startRead = 0x003E4648; //type:func
 
+// j5c: names by evidence (docs/function_names.tsv)
+RCMP_AV_SUBTITLE_ARRAY_parseFile = 0x003AF7F0; //type:func
+PATH_openVoice = 0x003D25F0; //type:func
+PATH_getBuildStamp = 0x003D32A8; //type:func
+PATHI_pickStartBeat = 0x003D3658; //type:func
+PATHI_queueNode = 0x003D41A8; //type:func
+SPCHI_findCandidates = 0x003D88C8; //type:func
+SPCHI_buildPhrase = 0x003D9FB0; //type:func
+sceSifInitRpc = 0x00426408; //type:func
+sceSifFreeIopHeap = 0x0042AD08; //type:func
+
 // Spreadsheet Auto Generation
 
 cMemMan_alloc = 0x00317D70; //type:func
@@ -20588,7 +20599,7 @@ CatmullRom = 0x004FFAC0;
 cFont_vtextf_buf = 0x00500CA0;
 
 // SSX On Tour (PSP, ULKS-46038) dev-build global names, round 2026-11-22-strings (docs/ontour_globals.tsv)
-str_FX = 0x0044DD70;
+SNDDRV_noEffect = 0x0044DD70;
 str_I = 0x00450C08;
 str_SUPERPIPE_Chase_Camera_Algorithm = 0x0045B250;
 str_Idle_Chase_Camera_Algorithm = 0x0045B328;
@@ -24690,3 +24701,11 @@ SNDMIXI_fxGraphChannels = 0x00515D54;
 SNDMIXI_fxNodeCount = 0x00517600;
 CDVD_threadStack = 0x0051AC80;
 CDVD_scanPath = 0x0051EC80;
+
+// Global names, round j5d (source and evidence of each in docs/ontour_globals.tsv)
+DTSENC_coefs6 = 0x0044C980;
+RCMP_justifyNames = 0x00495290;
+RCMP_justifyValues = 0x004952A8;
+RCMP_subtitleColumns = 0x00495340;
+SPCHI_lastPostTime = 0x004A4840;
+SPCHI_lastPostSeq = 0x004A4844;

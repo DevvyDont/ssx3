@@ -1887,7 +1887,7 @@ INCLUDE_ASM("seg/seg_325220", sceSifGetSreg);
 /**
  * Returns one of the 32 SIF software registers (sifcmd_sregs).
  *
- * No bounds check. func_0040B130 and the RPC set-up func_00426408 call it.
+ * No bounds check. func_0040B130 and the RPC set-up sceSifInitRpc call it.
  *
  * @param regIndex  the register index
  * @return the register value
@@ -1973,7 +1973,7 @@ extern int f5D38_send(int, void *, int, void *, void *, int) __asm__("sceSifSend
  * (EnableDmac). If the IOP's buffer address is already in SIF register 0x80000000 it sends the init packet
  * D_0052BCC0 as command 0x80000000; otherwise it waits for register 4 bit 0x20000, reads the IOP buffer from register
  * 2, publishes both addresses in registers 0x80000000 and 0x80000001 and sends command 0x80000002. The RPC set-up
- * func_00426408 calls it.
+ * sceSifInitRpc calls it.
  */
 void sceSifInitCmd(void) {
     int i;
@@ -2093,7 +2093,7 @@ INCLUDE_ASM("seg/seg_325220", sceSifAddCmdHandler);
 /**
  * Installs a SIF command handler and its data in the system table (command id with the top bit set) or the user table.
  *
- * The slot is the id times 8 (the shift drops the top bit); there is no bounds check. The RPC set-up func_00426408
+ * The slot is the id times 8 (the shift drops the top bit); there is no bounds check. The RPC set-up sceSifInitRpc
  * installs sifrpc_onEndCmd, sifrpc_onBindCmd, sifrpc_onCallCmd and sifrpc_onGetOtherDataCmd for commands 0x80000008, 9, 0xA and 0xC;
  * SNDPLATFORM_init and fileio_init add their own.
  *
@@ -2398,7 +2398,7 @@ __asm__(
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_325220", func_00426408);
+INCLUDE_ASM("seg/seg_325220", sceSifInitRpc);
 #ifdef SKIP_ASM
 extern int sifrpc_initFlag;     /* RPC initialised */
 extern char D_0052BE80[];       /* 32 x 64-byte RPC packets */
@@ -2424,7 +2424,7 @@ extern int sceSifSetReg(int, int);
  *
  * @param mode  not used
  */
-void func_00426408(int mode) {
+void sceSifInitRpc(int mode) {
     int *packet;
     DIntr_r();
     if (sifrpc_initFlag) {
@@ -2598,7 +2598,7 @@ void f6708(struct A6708 *a) __asm__("sifrpc_onEndCmd");
  * The finished request type is at +0x20: 0x8000000A (call) runs the client's end_function with end_param; 0x80000009
  * (bind) stores the server, buff and cbuff from the packet; 0x8000000B does nothing. Then it signals the client's
  * semaphore (rpcd[2]) when it has one, releases its packet with sifrpc_freePacket and clears the client's packet pointer.
- * func_00426408 installs it for command 0x80000008.
+ * sceSifInitRpc installs it for command 0x80000008.
  *
  * @param endRequest  the received end packet
  */
@@ -2668,7 +2668,7 @@ extern int sifrpc_getDataPacket_u(sSifRpcState *, unsigned) __asm__("sifrpc_getD
  * Takes a reply packet (the numbered one when request flag 4 is set, else round robin), copies the packet address and
  * client, sets the type 0x8000000C and the source, destination and size, and sends it as command 0x80000008 with the
  * block as extra data through isceSifSendCmd. When the DMA queue is full it retries from an alarm (iSetAlarm with
- * sifrpc_onRetryReplyAlarm). func_00426408 installs it for command 0x8000000C.
+ * sifrpc_onRetryReplyAlarm). sceSifInitRpc installs it for command 0x8000000C.
  *
  * @param request   the received request packet
  * @param rpcState  the RPC state
@@ -2805,7 +2805,7 @@ extern void isceSifSendCmd_v(int, int *, int, int, int, int) __asm__("isceSifSen
  *
  * Takes a round-robin reply packet, copies the packet address and client, sets the type 0x80000009 and the server found
  * by sifrpc_findServer with its words at +8 and +0x14 (zeros when there is none), and sends it as command 0x80000008 with
- * isceSifSendCmd. func_00426408 installs it for command 0x80000009.
+ * isceSifSendCmd. sceSifInitRpc installs it for command 0x80000009.
  *
  * @param request   the received request packet
  * @param rpcState  the RPC state
@@ -2947,7 +2947,7 @@ extern void iWakeupThread(int);
  *
  * Appends the server data (request +0x34) to its queue (head +0xC, tail +0x10, link +0x3C), copies the packet address,
  * client, call number, send size, receive buffer, receive size, receive mode and packet id into it, and wakes the
- * queue's thread (+0) with iWakeupThread when the id is valid and the queue is not active (+4). func_00426408 installs
+ * queue's thread (+0) with iWakeupThread when the id is valid and the queue is not active (+4). sceSifInitRpc installs
  * it for command 0x8000000A.
  *
  * @param callRequest  the received call packet
@@ -3753,7 +3753,7 @@ void fileio_onCallbackCmd(int cause, sFioCb *callback) {
 //100%
 INCLUDE_ASM("seg/seg_325220", fileio_init);
 #ifdef SKIP_ASM
-extern void func_00426408_z(int) __asm__("func_00426408");
+extern void sceSifInitRpc_z(int) __asm__("sceSifInitRpc");
 extern int DIntr_z(void) __asm__("DIntr");
 extern void EIntr_z(void) __asm__("EIntr");
 extern void sceSifAddCmdHandler_z(int, void *, void *) __asm__("sceSifAddCmdHandler");
@@ -3766,7 +3766,7 @@ int fileio_init_d(void) __asm__("fileio_init");
 /**
  * Initialises the EE side of the IOP file library: binds the file server and reads its version.
  *
- * Calls func_00426408(0), clears the user callback fileio_userCallback and, with interrupts disabled, installs fileio_onCompletionCmd
+ * Calls sceSifInitRpc(0), clears the user callback fileio_userCallback and, with interrupts disabled, installs fileio_onCompletionCmd
  * (SIF command 0x80000011, reply buffer D_0052EE40) and fileio_onCallbackCmd (0x80000013, the callback) with sceSifAddCmdHandler.
  * Then binds fileio_client to server 0x80000001 (sceSifBindRpc), retrying after a 0x100000-iteration spin until the server
  * is bound. It frees all 32 descriptor slots of fileio_descriptors under fileio_tableSema, sends the addresses of the two 0x440-byte
@@ -3782,7 +3782,7 @@ int fileio_init_d(void) {
     sFioFile *fileSlot;
     sFioCb *callbackSlot = &fileio_userCallback;
     sRpcVer w;
-    func_00426408_z(0);
+    sceSifInitRpc_z(0);
     fileio_userCallback.fn = 0;
     callbackSlot->arg = 0;
     old = DIntr_z();
@@ -5902,7 +5902,7 @@ int func_0042AC90_impl(int a0) __asm__("func_0042AC90");
  * Frees a block of IOP memory through the heap RPC server.
  *
  * When the heap server is bound (libkernl_iopHeapBindState >= 0) it sends request 2 with @p blockAddr and returns the reply word libkernl_iopHeapResult.
- * func_0042AD08 forwards to it.
+ * sceSifFreeIopHeap forwards to it.
  *
  * @param blockAddr  IOP address of the block
  * @return the server's result; 0 when unbound, -1 when the RPC fails
@@ -5920,7 +5920,7 @@ int func_0042AC90_impl(int blockAddr) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_325220", func_0042AD08);
+INCLUDE_ASM("seg/seg_325220", sceSifFreeIopHeap);
 #ifdef SKIP_ASM
 /**
  * Frees a block of IOP memory: forwards @p blockAddr to func_0042AC90. Called by SNDPLATFORM_memfree and
@@ -5929,7 +5929,7 @@ INCLUDE_ASM("seg/seg_325220", func_0042AD08);
  * @param blockAddr  the IOP address of the block
  * @return the result of func_0042AC90
  */
-int func_0042AD08(int blockAddr) {
+int sceSifFreeIopHeap(int blockAddr) {
     return func_0042AC90_impl(blockAddr);
 }
 #endif
@@ -6750,7 +6750,7 @@ extern void scePrintf_s(const char *fmt, ...) __asm__("scePrintf");
  * Reboots the IOP with an IOP image through "rom0:UDNL".
  *
  * Refuses an image path whose length plus 11 exceeds 80 (prints "too long parameter '%s'\n" with scePrintf and
- * returns 0). Otherwise calls func_00426408(0) and sceSifExitRpc, builds "rom0:UDNL " + @p img and sends it with
+ * returns 0). Otherwise calls sceSifInitRpc(0) and sceSifExitRpc, builds "rom0:UDNL " + @p img and sends it with
  * sceSifResetIop (mode 0). bxIop_rebootWithDnasImage retries it with the DNAS image until it succeeds.
  *
  * @param img  path of the IOP image
@@ -6772,7 +6772,7 @@ int sceSifRebootIop(const char *img) {
         scePrintf_s("too long parameter '%s'\n", img);
         return 0;
     }
-    func_00426408_z(0);
+    sceSifInitRpc_z(0);
     sceSifExitRpc();
     dst = buf;
     while (*prefix)

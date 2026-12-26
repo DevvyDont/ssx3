@@ -53,7 +53,7 @@ struct G_25F0 {
     struct V_25F0 *voices[32];
 };
 extern unsigned char D_0044F42C_25F0 __asm__("PATHI_initializedFlag");
-extern unsigned char D_0044F42E_25F0 __asm__("D_0044F42E");
+extern unsigned char D_0044F42E_25F0 __asm__("PATHI_masterLevel");
 extern int D_0044F430_25F0 __asm__("PATHI_selectedId");
 extern struct G_25F0 *D_0044F420_25F0 __asm__("PATHI_selectedPlayer");
 extern char D_00495B90_25F0[] __asm__("D_00495B90");
@@ -69,7 +69,7 @@ extern int fAE4C0_25F0(char *, int, int, int, char *, int) __asm__("func_002AE4C
 extern char func_003D54C8_25F0[] __asm__("func_003D54C8");
 extern char func_003D54E8_25F0[] __asm__("func_003D54E8");
 
-int func_003D25F0(unsigned int mask, char *name, int rate, int a3, int n, int a5, char *buf, int size) {
+int PATH_openVoice(unsigned int mask, char *name, int rate, int a3, int n, int a5, char *buf, int size) {
     struct V_25F0 *v;
     struct T4_25F0 t;
     struct T4_25F0 u;

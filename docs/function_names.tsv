@@ -12928,3 +12928,12 @@ j5func	0x003D7418	SPCHI_queueRequest	func_003D7418	ours: SPCH_postRequest hands 
 j5func	0x003D8598	SPCHI_askApproveHook	func_003D8598	ours: calls the hook SPCH_setApproveHook sets
 j5func	0x003E3758	CDVD_readDirectory	func_003E3758	ours: reads one directory of the disc and those in it
 j5func	0x003E4648	CDVD_startRead	func_003E4648	ours: starts a read the reader thread carries out
+j5c	0x003AF7F0	RCMP_AV_SUBTITLE_ARRAY_parseFile	func_003AF7F0	ours: reads a subtitle file (its 13 column names, a row a subtitle) into the array
+j5c	0x003D25F0	PATH_openVoice	func_003D25F0	ours: opens what PATH_closeVoice closes
+j5c	0x003D32A8	PATH_getBuildStamp	func_003D32A8	ours: returns the build stamp (author, time)
+j5c	0x003D3658	PATHI_pickStartBeat	func_003D3658	ours: the beat of a node to start on, from the voice it follows
+j5c	0x003D41A8	PATHI_queueNode	func_003D41A8	ours: queues the next node of a voice
+j5c	0x003D88C8	SPCHI_findCandidates	func_003D88C8	ours: a slot's candidate rows
+j5c	0x003D9FB0	SPCHI_buildPhrase	func_003D9FB0	ours: draws a variant of a request's event and its rows and puts it in the play list
+j5c	0x00426408	sceSifInitRpc	func_00426408	Sony libkernel: sceSifInitRpc(0) before the first bind
+j5c	0x0042AD08	sceSifFreeIopHeap	func_0042AD08	Sony libkernel: frees what sceSifAllocIopHeap returned

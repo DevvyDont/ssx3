@@ -7541,3 +7541,9 @@ ps2_addr	name	previous	source	evidence
 00517600	SNDMIXI_fxNodeCount	D_00517600	use	ours, from its use in the library
 0051AC80	CDVD_threadStack	D_0051AC80	use	ours, from its use in the library
 0051EC80	CDVD_scanPath	D_0051EC80	use	ours, from its use in the library
+00495340	RCMP_subtitleColumns	D_00495340	ours	the 13 column names of a subtitle file
+00495290	RCMP_justifyNames	D_00495290	ours	the names of JUSTIFY_ENUM
+004952A8	RCMP_justifyValues	D_004952A8	ours	the values of JUSTIFY_ENUM by name
+0044C980	DTSENC_coefs6	D_0044C980	ours	the coefficients of the DTS encoder's 6th stage
+004A4840	SPCHI_lastPostTime	D_004A4840	ours	when the last request was queued
+004A4844	SPCHI_lastPostSeq	D_004A4844	ours	which of its tick the last request was

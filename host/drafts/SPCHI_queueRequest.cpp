@@ -6,8 +6,8 @@ struct E_7418 { unsigned char *p; int x; };
 extern struct E_7418 D_0044FFB8_7418[] __asm__("SPCHI_bankSlots");
 struct K_7418 { unsigned char b[4]; };
 extern int D_004A4848;
-extern int D_004A4840;
-extern short D_004A4844;
+extern int SPCHI_lastPostTime;
+extern short SPCHI_lastPostSeq;
 unsigned short *func_003D7110(unsigned char *arg0);
 int func_003D72A0(unsigned int arg0, int arg1, int arg2);
 void func_003D7C38(unsigned int);
@@ -37,7 +37,7 @@ done:
     return ret;
 }
 
-int func_003D7418(unsigned char *arg0) {
+int SPCHI_queueRequest(unsigned char *arg0) {
     struct K_7418 k;
     int x;
     int ret = 0;
@@ -86,15 +86,15 @@ int func_003D7418(unsigned char *arg0) {
                 goto out;
             }
             t = func_003DB9A0();
-            if (t == D_004A4840) {
-                D_004A4844++;
+            if (t == SPCHI_lastPostTime) {
+                SPCHI_lastPostSeq++;
             } else {
-                D_004A4844 = 0;
+                SPCHI_lastPostSeq = 0;
             }
-            D_004A4840 = t;
+            SPCHI_lastPostTime = t;
             D_0044FFF8_7418.r[idx].p = (struct H_7418 *)q;
             D_0044FFF8_7418.r[idx].d = x;
-            D_0044FFF8_7418.r[idx].h = D_004A4844;
+            D_0044FFF8_7418.r[idx].h = SPCHI_lastPostSeq;
             D_0044FFF8_7418.r[idx].f0 = t;
             D_0044FFF8_7418.r[idx].next = -1;
             D_0044FFF8_7418.r[idx].s8 = flag;

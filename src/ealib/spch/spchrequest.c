@@ -128,12 +128,12 @@ INCLUDE_ASM("ealib/spch/spchrequest", SPCHI_resetRequests);
 struct R_71D8 { int time; short h; char c; unsigned char d; int pad8; int fc; int arr[20]; };
 struct G_71D8 { int z[8]; int a[8]; int b[8]; int n; struct R_71D8 r[16]; };
 extern struct G_71D8 SPCHI_requestState_71D8 __asm__("SPCHI_requestState");
-extern int D_004A4840;
-extern short D_004A4844;
+extern int SPCHI_lastPostTime;
+extern short SPCHI_lastPostSeq;
 
 /**
  * Resets the speech driver's request state (SPCHI_requestState): the 8 channel words (0, -1, -1), the count, and 16 request
- * records (cleared, +0x7 = 0xFF, 20 data words zeroed); D_004A4840 and D_004A4844 are cleared too.
+ * records (cleared, +0x7 = 0xFF, 20 data words zeroed); SPCHI_lastPostTime and SPCHI_lastPostSeq are cleared too.
  */
 void SPCHI_resetRequests(void) {
     int i, j;
@@ -153,8 +153,8 @@ void SPCHI_resetRequests(void) {
             SPCHI_requestState_71D8.r[i].arr[j] = 0;
         }
     }
-    D_004A4840 = 0;
-    D_004A4844 = 0;
+    SPCHI_lastPostTime = 0;
+    SPCHI_lastPostSeq = 0;
 }
 #endif
 

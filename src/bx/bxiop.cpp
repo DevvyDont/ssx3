@@ -18,12 +18,12 @@ INCLUDE_ASM("bx/bxiop", bxIop_initIop);
 /**
  * Prepares the IOP at start-up, rebooting it with the DNAS image.
  *
- * Calls func_00426408(0) and sceSifInitIopHeap, reboots the IOP with DNAS271.IMG (bxIop_rebootWithDnasImage), then calls
+ * Calls sceSifInitRpc(0) and sceSifInitIopHeap, reboots the IOP with DNAS271.IMG (bxIop_rebootWithDnasImage), then calls
  * sceCdInit(0), sceCdMmode(2) and sceFsReset. systemInit calls it; @p self is not used.
  */
 extern "C" void bxIop_initIop(void* self)
 {
-    func_00426408(0);
+    sceSifInitRpc(0);
     sceSifInitIopHeap();
     bxIop_rebootWithDnasImage(self);
     sceCdInit(0);
@@ -172,15 +172,15 @@ INCLUDE_ASM("bx/bxiop", bxIop_rebootWithDnasImage);
 /**
  * Reboots the IOP with the DNAS image DNAS271.IMG and waits until it is done.
  *
- * Calls func_00426408(0), sceCdInit(0) and sceCdMmode(2), builds the image path (bxIop_buildModulePath), retries
+ * Calls sceSifInitRpc(0), sceCdInit(0) and sceCdMmode(2), builds the image path (bxIop_buildModulePath), retries
  * sceSifRebootIop (the IOP reboot through rom0:UDNL) until it succeeds, polls sceSifSyncIop until it reports done, then
- * calls func_00426408(0) and sceSifInitIopHeap again. bxIop_initIop calls it; @p self is not used.
+ * calls sceSifInitRpc(0) and sceSifInitIopHeap again. bxIop_initIop calls it; @p self is not used.
  */
 // Loads the DNAS image (DNAS271.IMG) and waits for it to finish.
 extern "C" void bxIop_rebootWithDnasImage(void* self)
 {
     char path[256];
-    func_00426408(0);
+    sceSifInitRpc(0);
     sceCdInit(0);
     sceCdMmode(2);
     bxIop_buildModulePath(self, path, "DNAS271.IMG");
@@ -188,7 +188,7 @@ extern "C" void bxIop_rebootWithDnasImage(void* self)
         ;
     while (sceSifSyncIop() == 0)
         ;
-    func_00426408(0);
+    sceSifInitRpc(0);
     sceSifInitIopHeap();
 }
 #endif

@@ -418,7 +418,7 @@ struct G_3D20 {
 };
 extern struct G_3D20 *PATHI_selectedPlayer_3D20 __asm__("PATHI_selectedPlayer");
 extern void f_4050_3D20(int) __asm__("PATHI_postNodeStart");
-extern int f_41A8_3D20(struct V_3D20 *) __asm__("func_003D41A8");
+extern int f_41A8_3D20(struct V_3D20 *) __asm__("PATHI_queueNode");
 
 /**
  * Moves path voice @p idx of the selected player on to its next node and queues it, or hands the path to another voice.
@@ -426,7 +426,7 @@ extern int f_41A8_3D20(struct V_3D20 *) __asm__("func_003D41A8");
  * Saves the voice and the pending-event count. A voice on a channel of a node with flag 2 (+0xC) stays on that node for
  * the next channel; otherwise PATHI_pickBranch picks the branch for its selector (+0x1), and PATHI_followPath walks the
  * control nodes. If the node reached belongs to another existing voice, this voice stops (+0x36 = -1) and PATHI_postNodeStart
- * posts the hand-over; otherwise the node becomes the voice's (+0x36) and func_003D41A8 queues it. When that fails
+ * posts the hand-over; otherwise the node becomes the voice's (+0x36) and PATHI_queueNode queues it. When that fails
  * (negative, other than -9999) the voice and the event count are restored.
  *
  * @param idx  the voice slot (0..23)
@@ -551,7 +551,7 @@ int PATHI_postNodeStart(int idx) {
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("ealib/path/pathserve", func_003D41A8);
+INCLUDE_ASM("ealib/path/pathserve", PATHI_queueNode);
 #ifdef SKIP_ASM
 // PORT: 64-bit double soft-float helpers called directly (EE has no double FPU).
 struct E_41A8 {
@@ -612,7 +612,7 @@ extern int func_002AE7A8_41A8(int, int, void *, int, unsigned int, signed char, 
 extern int func_002AEAA8_41A8(int, unsigned int) __asm__("pathxSND_getRequestPosition");
 extern int func_002AF428_41A8(int) __asm__("pathxSND_getVolume");
 extern int func_003D32B8_41A8(int, struct S_41A8 *) __asm__("PATHI_getVoiceSegment");
-extern unsigned func_003D3658_41A8(struct E_41A8 *, int, struct B_41A8 *) __asm__("func_003D3658");
+extern unsigned PATHI_pickStartBeat_41A8(struct E_41A8 *, int, struct B_41A8 *) __asm__("PATHI_pickStartBeat");
 extern double litodp_41A8(int) __asm__("litodp");
 extern double func_00411FD8_41A8(double, double) __asm__("dpmul");
 extern int dptoli_41A8(double) __asm__("dptoli");
@@ -650,7 +650,7 @@ static __inline__ int start_41A8(int i) {
 /**
  * Queues the sample of a path voice's node (+0x36) as the voice's next request, and records it.
  *
- * With node events (+0x2F) the first pass picks the repeat count (func_003D3658); the start tick (+0x48) of a node that
+ * With node events (+0x2F) the first pass picks the repeat count (PATHI_pickStartBeat); the start tick (+0x48) of a node that
  * hands over from the player's current voice follows that voice's segment (PATHI_getVoiceSegment), and the request goes
  * out (pathxSND_play) only once half of the node's length has passed since the last one. Without them the node restarts
  * when nothing of the voice's requests is left to play. A request that is accepted takes the next slot of the voice's
@@ -659,7 +659,7 @@ static __inline__ int start_41A8(int i) {
  * @param a  the path voice
  * @return the request, negative when it was refused, 0 for a voice without a node, -9999 when it has to wait
  */
-int func_003D41A8(struct V_41A8 *a) {
+int PATHI_queueNode(struct V_41A8 *a) {
     struct B_41A8 buf;
     struct S_41A8 s;
     unsigned int m;
@@ -706,7 +706,7 @@ int func_003D41A8(struct V_41A8 *a) {
             a->ch = -1;
         } else if (a->ch <= 0) {
             prog = 1;
-            vol = a->ch = func_003D3658_41A8(e, prev, &buf);
+            vol = a->ch = PATHI_pickStartBeat_41A8(e, prev, &buf);
             if (a->ch <= 0) {
                 a->ch = 1;
             }

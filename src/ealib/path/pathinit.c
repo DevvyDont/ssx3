@@ -285,7 +285,7 @@ int PATH_create(struct PathFile_2350 *file) {
 }
 #endif
 
-INCLUDE_ASM("ealib/path/pathinit", func_003D25F0);
+INCLUDE_ASM("ealib/path/pathinit", PATH_openVoice);
 
 //100%
 INCLUDE_ASM("ealib/path/pathinit", PATH_closeVoice);
@@ -733,7 +733,7 @@ void PATH_setLookAhead(unsigned int pathMask, int lookAhead, int lookAheadB) {
 #endif
 
 //100%
-INCLUDE_ASM("ealib/path/pathinit", func_003D32A8);
+INCLUDE_ASM("ealib/path/pathinit", PATH_getBuildStamp);
 #ifdef SKIP_ASM
 extern int str_AUTHOR_Bjaques_Thursday_06_18PM_Sep_04_2_32A8[4] __asm__("str_AUTHOR_Bjaques_Thursday_06_18PM_Sep_04_2");
 
@@ -742,7 +742,7 @@ extern int str_AUTHOR_Bjaques_Thursday_06_18PM_Sep_04_2_32A8[4] __asm__("str_AUT
  *
  * @return str_AUTHOR_Bjaques_Thursday_06_18PM_Sep_04_2
  */
-int *func_003D32A8(void) {
+int *PATH_getBuildStamp(void) {
     return str_AUTHOR_Bjaques_Thursday_06_18PM_Sep_04_2_32A8;
 }
 #endif
@@ -859,4 +859,4 @@ int PATHI_getVoiceSegment_32B8(struct V_32B8 *pathVoice, struct O_32B8 *timing) 
 }
 #endif
 
-INCLUDE_ASM("ealib/path/pathinit", func_003D3658);
+INCLUDE_ASM("ealib/path/pathinit", PATHI_pickStartBeat);
