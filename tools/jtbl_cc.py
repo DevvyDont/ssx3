@@ -551,10 +551,10 @@ def place_header_functions(text: str) -> str:
         text = text[:m.start()] + text[m.end():]
         body = re.sub(rf"^(\s*)\.weak(\s+){name}$", rf"\1.globl\2{n}", "\t.text\n" + m.group(1), flags=re.M)
         text = re.sub(rf"^\s*#HEADER_FUNCTION {name}$", lambda _: body, text, flags=re.M)
-    if names:
-        if mixed:
-            text = re.sub(r"^\s*\.section\s+\.gnu\.linkonce\..*?"
-                          r"(?=^\s*\.(?:section|text|data|rdata|sdata|extern)\b|\Z)", "", text, flags=re.M | re.S)
+    if mixed:       # a template's instances too, which every unit that uses it emits: one of them has retail's
+        text = re.sub(r"^\s*\.section\s+\.gnu\.linkonce\." + ("" if names else r"t\.\w+__\w*\dZ\d") + r".*?"
+                      r"(?=^\s*\.(?:section|text|data|rdata|sdata|extern)\b|\Z)", "", text, flags=re.M | re.S)
+    elif names:
         text += "\t.text\n\t.align\t3\n"    # retail's objects end 8-byte aligned
     return text
 

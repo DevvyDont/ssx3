@@ -63,6 +63,7 @@ def fold(params: list, first: int) -> str:
 class _Reader:
     def __init__(self, s: str, ee: dict):
         self.s, self.i, self.subs, self.ee = s, 0, [], ee
+        self.own = ""       # a member template's arguments: `1Z14SplineCallback`
 
     def peek(self, t: str) -> bool:
         if self.s.startswith(t, self.i):
@@ -114,7 +115,11 @@ class _Reader:
                 parts = list(self.sub())
                 continue
             if self.peek("I"):
-                parts[-1] = "t" + parts[-1] + self.targs()
+                args = self.targs()
+                if function and self.s.startswith("E", self.i):
+                    self.own = args         # the function's own arguments, not a class's
+                    continue
+                parts[-1] = "t" + parts[-1] + args
             elif self.s[self.i].isdigit():
                 parts.append(self.source())
             else:
@@ -124,7 +129,7 @@ class _Reader:
                 self.i += 2
                 parts.append("__" + _OPS[op])
                 continue
-            if not (function and self.s.startswith("E", self.i)):
+            if not (function and self.s.startswith("E", self.i)):     # (a template's name counts, a function's not)
                 self.subs.append(tuple(parts))
         return const, parts
 
@@ -144,6 +149,13 @@ class _Reader:
             if self.s.startswith("I", self.i):
                 raise Unread(self.s)
             return t if isinstance(t, str) else self.join(t)
+        if c == "T":
+            m = re.compile(r"T(\d*)_").match(self.s, self.i)
+            if not m or not self.own:
+                raise Unread(self.s)
+            self.i = m.end()
+            self.subs.append(f"X{int(m[1]) + 1 if m[1] else 0}1")
+            return self.subs[-1]
         if c.isdigit() or c == "N":
             if c == "N":
                 self.i += 1
@@ -191,12 +203,13 @@ def member(name: str, ee: dict = _EE_TYPES[0]) -> str:
         if len(parts) < 2:
             return ""
         own = re.sub(r"^\d+", "", parts[-1])
-        params = []
+        result, params = r.type() if r.own else "", []       # (only a template's name has the result's type)
         while r.i < len(name):
             params.append(r.type())
     except (Unread, IndexError):
         return ""
-    return f"{own}__{'C' if const else ''}{r.join(parts[:-1])}{'' if params == ['v'] else fold(params, 1)}"
+    rest = f"{'C' if const else ''}{r.join(parts[:-1])}{'' if params == ['v'] else fold(params, 1)}"
+    return f"{own}__H{r.own}_{rest}_{result}" if r.own else f"{own}__{rest}"
 
 
 CONFIG = Path(__file__).absolute().parents[2] / "config"
@@ -285,7 +298,13 @@ TEST = {"_ZN3cAI10setAIStateEi": "setAIState__3cAIi", "_ZNK3cAI12getDangerManEv"
         "_ZN4luno8cLunoVar7castIntEv": "castInt__Q24luno8cLunoVar",
         "_ZN6cRider13checkForPunchEbb": "checkForPunch__6cRiderbT1", "_ZN1a1fEP1bS1_S1_PFvS1_iE": "f__1aP1bN21PFP1bi_v", "_ZN9cBXStringaSERKS_": "__as__9cBXStringRC9cBXString",
         "_ZN4luno10cLunoTable3getERKNS_8cLunoVarE": "get__Q24luno10cLunoTableRCQ24luno8cLunoVar",
-        "_ZN2tlIiE3addERKiPA4_f": "add__t2tl1ZiRCiPA3_f", "_ZN9cSSXAudio16SetRadioPlayListEx": "SetRadioPlayList__9cSSXAudiol", "_ZN1aC1Ev": "", "_ZNSt3fooEv": "", "_Z1fv": "", "f": ""}
+        "_ZN2tlIiE3addERKiPA4_f": "add__t2tl1ZiRCiPA3_f",
+        "_ZN9cSSXAudio16SetRadioPlayListEx": "SetRadioPlayList__9cSSXAudiol",
+        "_ZN1aC1Ev": "",
+        "_ZNK4nash4Cell7descendI14SplineCallbackEEvRKT_": "descend__H1Z14SplineCallback_CQ24nash4CellRCX01_v",
+        "_ZN4nash5privy11QueryHelperI14SplineCallbackS2_9tBoundBoxE5helpXERKS2_S6_RKS3_PKNS_4CellERKNS_7CellKeyE":
+            "helpX__Q34nash5privyt11QueryHelper3Z14SplineCallbackZ14SplineCallbackZ9tBoundBoxRC14SplineCallbackT1"
+            "RC9tBoundBoxPCQ24nash4CellRCQ24nash7CellKey", "_ZNSt3fooEv": "", "_Z1fv": "", "f": ""}
 
 if __name__ == "__main__":
     if len(sys.argv) > 1:
