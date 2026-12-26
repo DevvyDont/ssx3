@@ -11,13 +11,14 @@
 #include "pc_hook.h"
 #include "be/be.h"
 #include "be/beintscore.h"
-#include "be/belibrary.h"
+#include "be/beintnewrace.h"
 #include "libc.h"
 #include "main/memcard.h"
 #include "main/updaterate.h"
 
 #ifdef SKIP_ASM
 const int kDidNotFinishTime = 100 * 60 * kFrameUpdateHz; // the time of those who never finish
+const int kMedalPlaces = 3;                              // these also ride in the final
 const float kFirstPlaceBoost = 0.7f;                     // a start with this much boost, of a full bar
 const float kSecondPlaceBoost = 0.35f;
 
@@ -227,15 +228,15 @@ void cGMBigAirHandler::raceFinish(int iRider)
         for (int i = 0; i < pManager->iNumberAI + 1; i++)
             cGameModeMan::uiFinalScores[i] = uiScore[0][i] + uiScore[1][i];
         pManager->sortScores(pManager->iNumberAI + 1);
-        if (cGameModeMan::iRanking[iRider] < 3)
+        if (cGameModeMan::iRanking[iRider] < kMedalPlaces)
             pManager->iNextHeat = cGameModeMan::kFinalHeat;
         else
             pManager->iNextHeat = pManager->iHeatNum + 1;
         for (int i = 0; i < pManager->iNumberAI + 1; i++)
             cGameModeMan::uiFinalScores[i] = uiScore[0][i];
-        if (cGameModeMan::iRanking[iRider] >= 3) {
+        if (cGameModeMan::iRanking[iRider] >= kMedalPlaces) {
             pManager->sortScores(pManager->iNumberAI + 1);
-            if (cGameModeMan::iRanking[iRider] >= 3) {
+            if (cGameModeMan::iRanking[iRider] >= kMedalPlaces) {
                 SSXApp->Game->AI->getRider(iRider)->ShouldCelebrateAtFinish = false;
                 break;
             }
@@ -249,7 +250,7 @@ void cGMBigAirHandler::raceFinish(int iRider)
         for (int i = 0; i < pManager->iNumberAI + 1; i++)
             cGameModeMan::uiFinalScores[i] = uiScore[1][i];
         pManager->iRestoreHeat = pManager->iNextHeat;
-        if (cGameModeMan::iRanking[iRider] < 3) {
+        if (cGameModeMan::iRanking[iRider] < kMedalPlaces) {
             pManager->iNextHeat = cGameModeMan::kFinalHeat;
             SSXApp->Game->AI->getRider(iRider)->ShouldCelebrateAtFinish = true;
             if (gamePath == kGAMEPATH_WORLDCIRCUIT && cGameModeMan::iRanking[iRider] == cGameModeMan::kFirstPlace)
@@ -274,7 +275,7 @@ void cGMBigAirHandler::raceFinish(int iRider)
         pManager->sortScores(pManager->iNumberAI + 1);
         cGameModeMan* gm = pManager;
         gm->iRestoreHeat = gm->iNextHeat;
-        bool lost = cGameModeMan::iRanking[iRider] >= 3;
+        bool lost = cGameModeMan::iRanking[iRider] >= kMedalPlaces;
         if (gamePath == kGAMEPATH_WORLDCIRCUIT && !lost) {
             gm->iNextHeat = 0;
             gm->iRestoreHeat = 0;
@@ -748,7 +749,7 @@ void cGMRaceHandler::raceFinish(int iRider)
     }
     pManager->sortTimes(cGameModeMan::kMaxRiders);
     pManager->iRestoreHeat = pManager->iNextHeat;
-    if (cGameModeMan::iRanking[humanRider] < 3) {
+    if (cGameModeMan::iRanking[humanRider] < kMedalPlaces) {
         pManager->iNextHeat = pManager->iHeatNum + 1;
         SSXApp->Game->AI->getRider(iRider)->ShouldCelebrateAtFinish = true;
         if (pManager->iHeatNum == cGameModeMan::kFinalHeat) {
@@ -898,7 +899,7 @@ void cGMMPRaceHandler::raceFinish(int iRider)
             cGameModeMan::uiFinalScores[i] = uiTime[i];
         }
         pManager->sortTimes(cGameModeMan::kMaxRiders);
-        if (cGameModeMan::iRanking[iRider] >= 3)
+        if (cGameModeMan::iRanking[iRider] >= kMedalPlaces)
             SSXApp->Game->AI->getRider(iRider)->ShouldCelebrateAtFinish = false;
         pManager->bAreResultsLocked = true;
     }
