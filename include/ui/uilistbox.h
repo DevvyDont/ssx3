@@ -107,7 +107,8 @@ struct cUIListBox : public cUIThing {
     virtual ~cUIListBox();   // g++'s own symbol _$_10cUIListBox (the retail label renamed)
     int getFont();
     void setUnicodePrivate(unsigned char idx, const unsigned short* str);
-    unsigned char addEntryByAsciiString(const char* text, int data) __asm__("cUIListBox_addEntryByAsciiString");
+    unsigned char addEntryByAsciiString(const char* text, unsigned int data)
+        __asm__("cUIListBox_addEntryByAsciiString");
     unsigned char addEntryByUnicodeString(unsigned short* str, int data);
     unsigned char addEntryByStringID(unsigned int id, void* data);
     void deleteAllEntries();

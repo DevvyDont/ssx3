@@ -463,8 +463,7 @@ static inline void* GetSession_001A4670()
  * Classifies a roster entry for the buddy list's row colour: flagged, online or offline.
  *
  * Returns kBuddyFlagged when the BuddyMan roster entry has flag 0x100000 (BuddyMan::isTempEntry), kBuddyOnline when
- * isOnline__8BuddyMani reports it online, else kBuddyOffline. cFEStateNetMessenger::colourRow colours them light
- * blue, grey and dark blue.
+ * isOnline__8BuddyMani reports it online, else kBuddyOffline. cFEStateNetMessenger::colourRow colours them light blue, grey and dark blue.
  *
  * @param idx  BuddyMan roster index
  * @return kBuddyFlagged, kBuddyOffline or kBuddyOnline as above
@@ -1088,8 +1087,7 @@ static inline void PushBack1A54D8(cFEStateNetMessenger* feStateNetMessenger, voi
         Construct1A54D8(((sElem1A54D8*)feStringPtrVector->mpFinish), x);
         ++(*(sElem1A54D8**)&(*(&feStateNetMessenger->mNames)).mpFinish);
     } else {
-        vector_cBXString_M_insert_aux(feStringPtrVector,
-                (void**)((sElem1A54D8*)(*(&feStateNetMessenger->mNames)).mpFinish), &x);
+        vector_cBXString_M_insert_aux(feStringPtrVector, (void**)((sElem1A54D8*)(*(&feStateNetMessenger->mNames)).mpFinish), &x);
     }
 }
 
@@ -1238,8 +1236,7 @@ static inline void PushBack1A5898(cFEStateNetMessenger* feStateNetMessenger, voi
         Construct1A5898(((sElem1A5898*)feStringPtrVector->mpFinish), x);
         ++(*(sElem1A5898**)&(*(&feStateNetMessenger->mNames)).mpFinish);
     } else {
-        vector_cBXString_M_insert_aux(feStringPtrVector,
-                (void**)((sElem1A5898*)(*(&feStateNetMessenger->mNames)).mpFinish), px);
+        vector_cBXString_M_insert_aux(feStringPtrVector, (void**)((sElem1A5898*)(*(&feStateNetMessenger->mNames)).mpFinish), px);
     }
 }
 
@@ -1358,8 +1355,7 @@ static inline BuddyMan* GetSession_001A6070()
  *
  * With an empty mNames it blanks the name and shows "kT_279NoBuddies" (roster complete) or "kT_CMNUpdateEAMsgr".
  * Otherwise it finds entry @p idx in the roster (BuddyMan::findRosterEntryNoCase), copies the name into mszShownName, shows it, and shows
- * the location (cFEStateNet::showBuddyPresence) when the buddy is online (isOnline__8BuddyMani), else
- * "kT_279PresenceOffline".
+ * the location (cFEStateNet::showBuddyPresence) when the buddy is online (isOnline__8BuddyMani), else "kT_279PresenceOffline".
  *
  * @param idx  index into mNames
  * @return true when a buddy was shown, false otherwise

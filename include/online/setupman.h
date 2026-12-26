@@ -43,8 +43,7 @@ struct cSetupMan {
     tGameCommQueue mReadQueue;      // 0x008 [R] ctor: mHead/mTail 0, slots cleared (MEM_fill 0x80 at 0x10);
                                     //       [U] cSetupMan::receivePackets pushes (mHead++), cSetupMan::readMessage pops (mTail++), the dtor
                                     //       frees what is left
-    tGameCommQueue mWriteQueue;     // 0x090 [R] ctor: counts 0, slots cleared (0x98); [U] sendMessage__9cSetupManPCvi
-                                    // pushes a copy
+    tGameCommQueue mWriteQueue;     // 0x090 [R] ctor: counts 0, slots cleared (0x98); [U] sendMessage__9cSetupManPCvi pushes a copy
                                     //       when the channel refuses a packet, cSetupMan::flushSendQueue sends and pops
     int unk_118;                    // 0x118 [R] ctor 0; no other access seen
     int unk_11C;                    // 0x11C [R] ctor 0; no other access seen

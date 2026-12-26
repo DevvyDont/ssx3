@@ -46,6 +46,15 @@ CHECK_OFFSET(tDNASResult, Text3, 0x148);
 CHECK_SIZE(tDNASResult, 0x38C);
 
 struct DNASMan {
+    // State ([P] names three of them: LoadingElf, LoadingAuth, Checking; the values are retail's).
+    enum {
+        kDNAS_LoadingElf = 1,
+        kDNAS_LoadingAuth = 2,
+        kDNAS_Loaded = 3,
+        kDNAS_Checking = 4,
+        kDNAS_Done = 5
+    };
+
     int State;                          // 0x000 [P] (asserts on kDNAS_LoadingElf / kDNAS_LoadingAuth / kDNAS_Checking);
                                         //       [R] 0; [U] DNASMan::start 1 (loading the program), DNASMan::updateLoadProgram 2
                                         //       (loading the data), DNASMan::updateLoadConfig 3 (loaded), DNASMan::startCheck 4

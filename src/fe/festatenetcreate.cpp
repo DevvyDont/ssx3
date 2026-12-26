@@ -1230,8 +1230,7 @@ INCLUDE_ASM("fe/festatenetcreate", onWidgetCreate__19cFEStateCreateStep2P8cUIThi
 extern "C" void fillGenderListBox__19cFEStateCreateStep2P10cUIListBoxi(cFEStateCreateStep2* self, cUIListBox* box, int flag);
 extern "C" void fillMonthListBox__19cFEStateCreateStep2P10cUIListBoxi(cFEStateCreateStep2* self, cUIListBox* box, int a2);
 extern "C" void fillYearListBox__19cFEStateCreateStep2P10cUIListBoxi(cFEStateCreateStep2* self, cUIListBox* box, int value);
-extern "C" void fillDayListBox__19cFEStateCreateStep2P10cUIListBoxiii(cFEStateCreateStep2* self, cUIText* box, int a2,
-        int a3, int a4);
+extern "C" void fillDayListBox__19cFEStateCreateStep2P10cUIListBoxiii(cFEStateCreateStep2* self, cUIText* box, int a2, int a3, int a4);
 
 static inline int IsHash1BA500(int id, char* name) { return id == GetHashValue32(name); }
 

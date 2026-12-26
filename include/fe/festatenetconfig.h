@@ -25,8 +25,7 @@
 // Base: cFEBlankPopup (constructor cFEBlankPopup::cFEBlankPopup = cFEStateNet's + vtable cFEBlankPopup_vtbl; it adds no members), so its
 // own fields start at 0x6D0. Size 0xB10: every allocation is cMemMan_alloc(0xB10, "cFEStateNetAccountMem") +
 // cFEStateNetAccountMem::cFEStateNetAccountMem(mem, pEngine, pParent, mode, szName, szPassword) (14 sites); the constructor stores 0xB0C last.
-// Destructor _$_21cFEStateNetAccountMem. Retail vtable cFEStateNetAccountMem_vtbl (24 slots: 1 dtor, 4 onCreateScreen
-// cFEStateNetAccountMem::onCreateScreen, 7
+// Destructor _$_21cFEStateNetAccountMem. Retail vtable cFEStateNetAccountMem_vtbl (24 slots: 1 dtor, 4 onCreateScreen cFEStateNetAccountMem::onCreateScreen, 7
 // onGainTransition cFEStateNetAccountMem::onGainTransition, 10 onLoseTransition cFEStateNetAccountMem::onLoseTransition, 12 onUpdate cFEStateNetAccountMem::onUpdate, 17 onPopupEvent
 // cFEStateNetAccountMem::onPopupEvent, 24 handleEvent cFEStateNetAccountMem::handleEvent). Methods: fe/festatenetconfig
 // 0x1B6ED0-0x1B8890.

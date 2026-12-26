@@ -226,8 +226,7 @@ struct SetupUnlockEvent : Event {
 
     SetupUnlockEvent(int flag) : Event(254), mFlag(flag) {}
     // 1 implicit, as SetupLockEvent's (_$_Q26online16SetupUnlockEvent, a C function in online/all_in_one_network).
-    virtual Event* clone() const __asm__("clone__CQ26online16SetupUnlockEvent");         // 2
-                                                                                         // (online/all_in_one_network)
+    virtual Event* clone() const __asm__("clone__CQ26online16SetupUnlockEvent");         // 2 (online/all_in_one_network)
 };
 
 // The bragging-rights row event: type 251, size 0x10, vtable online_SetupRowEvent_vtbl ([R]
@@ -407,10 +406,8 @@ CHECK_OFFSET(online_AcctLockedEvent, mIntro, 0x10);
 CHECK_SIZE(online_AcctLockedEvent, 0x14);
 
 // online::ServerDownEvent: an ErrorEvent with code 'down' and the lobby server's text, size 0x10 ([R] LobbyMan::update
-// and the clone clone__CQ26online15ServerDownEvent allocate 0x10). Vtable online_ServerDownEvent_vtbl (0x004811B0): 2
-// slots, the
-// destructor _$_Q26online15ServerDownEvent and the clone clone__CQ26online15ServerDownEvent. Retail only: the class
-// is named after the vtable label, the
+// and the clone clone__CQ26online15ServerDownEvent allocate 0x10). Vtable online_ServerDownEvent_vtbl (0x004811B0): 2 slots, the
+// destructor _$_Q26online15ServerDownEvent and the clone clone__CQ26online15ServerDownEvent. Retail only: the class is named after the vtable label, the
 // member is ours. Base ErrorEvent, as for AcctTooYoungEvent (the poster and the clone store the type and 'down' before
 // the vptr).
 namespace online {
@@ -503,12 +500,9 @@ CHECK_OFFSET(online_ChatEvent, mSender, 0x8);
 CHECK_OFFSET(online_ChatEvent, mText, 0xC);
 CHECK_SIZE(online_ChatEvent, 0x10);
 
-// online::PlayerInfoEvent: type 269, size 0x164 ([R] LobbyMan::handlePlayerInfoReply and the clone
-// clone__CQ26online15PlayerInfoEvent
-// allocate 356). Vtable online_PlayerInfoEvent_vtbl (0x00481110): 2 slots, the destructor
-// _$_Q26online15PlayerInfoEvent and the clone
-// clone__CQ26online15PlayerInfoEvent. Retail only: the class is named after the vtable label, the members after the
-// 'onln' reply tag each
+// online::PlayerInfoEvent: type 269, size 0x164 ([R] LobbyMan::handlePlayerInfoReply and the clone clone__CQ26online15PlayerInfoEvent
+// allocate 356). Vtable online_PlayerInfoEvent_vtbl (0x00481110): 2 slots, the destructor _$_Q26online15PlayerInfoEvent and the clone
+// clone__CQ26online15PlayerInfoEvent. Retail only: the class is named after the vtable label, the members after the 'onln' reply tag each
 // is read from. The texts are inline char arrays (strcpy'd with no length check), so the destructor only restores the
 // base vptr.
 namespace online {
@@ -527,8 +521,7 @@ struct PlayerInfoEvent : Event {
     // Defined for the host only (dirtysock/tagsunk): the PS2 builds the event inline at the posting site and in the
     // clone.
     PlayerInfoEvent(const char* tagM, const char* tagN, const char* tagA, int tagP, int tagF);
-    // 1 _$_Q26online15PlayerInfoEvent: a C function in online/all_in_one_network on the PS2 (no store of this class's
-    // vptr).
+    // 1 _$_Q26online15PlayerInfoEvent: a C function in online/all_in_one_network on the PS2 (no store of this class's vptr).
     virtual ~PlayerInfoEvent();
     virtual Event* clone() const __asm__("clone__CQ26online15PlayerInfoEvent");                  // 2
 };

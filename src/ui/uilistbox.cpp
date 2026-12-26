@@ -497,7 +497,7 @@ INCLUDE_ASM("ui/uilistbox", cUIListBox_addEntryByAsciiString);
  * @param data  caller data stored with the entry (On Tour void* pData)
  * @return the new entry's index
  */
-unsigned char cUIListBox::addEntryByAsciiString(const char* text, int data)
+unsigned char cUIListBox::addEntryByAsciiString(const char* text, unsigned int data)
 {
     unsigned short* wide = (unsigned short*)operator_new(((int)strlen(text) + 1) * 2, "UILBAscii", 0x100, 0);
     UIAsciiToUnicode(wide, text);

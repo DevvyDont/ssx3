@@ -42,6 +42,19 @@ struct cUIScreen;
 struct cUIText;
 struct cUIIcon;
 
+// [O] eHelpObjectType, the button shown beside a line of help (names ours, after the widgets onWidgetCreate keeps).
+enum eHelpObjectType {
+    kHelpObject_Cross = 0,
+    kHelpObject_Triangle = 1,
+    kHelpObject_Circle = 2,
+    kHelpObject_UpDown = 3,
+    kHelpObject_LeftRight = 4,
+    kHelpObject_R1 = 5,
+    kHelpObject_L1 = 6,
+    kHelpObject_Select = 7,
+    kHelpObject_Stick = 8
+};
+
 struct cFEStateNetHelpPopup : public cUIState {
     // cUIState (ui/uistate.h, 0x48): the vptr at 0x008:
     //   [R] cFEStateNetHelpPopup_vtbl (both ctors, the dtor)

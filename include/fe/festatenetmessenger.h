@@ -116,8 +116,7 @@ struct cFEStateNetMessenger : public cFEStateNet {
     };
 
     // A buddy's row class (cFEStateNetMessenger::getBuddyStatus's result; names ours). [U] cFEStateNetMessenger::getBuddyStatus returns kBuddyFlagged for a roster
-    // entry with flag 0x100000 (BuddyMan::isTempEntry), kBuddyOnline when isOnline__8BuddyMani reports it online,
-    // else kBuddyOffline;
+    // entry with flag 0x100000 (BuddyMan::isTempEntry), kBuddyOnline when isOnline__8BuddyMani reports it online, else kBuddyOffline;
     // cFEStateNetMessenger::colourRow colours the row grey, light blue or dark blue by it.
     enum {
         kBuddyFlagged = 0,

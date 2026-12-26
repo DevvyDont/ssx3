@@ -1275,8 +1275,7 @@ INCLUDE_ASM("online/all_in_one_network", LobbyFunctor_handleStatsReply_invoke__8
  * @param message  the callback's message, passed through to the handler
  * @param lobbyMan  the lobby manager the callback was registered with
  */
-extern "C" void LobbyFunctor_handleStatsReply_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv(void* self,
-        LobbyApiMsgT* message, LobbyMan* lobbyMan)
+extern "C" void LobbyFunctor_handleStatsReply_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv(void* self, LobbyApiMsgT* message, LobbyMan* lobbyMan)
 {
     (lobbyMan->*(&LobbyMan::handleStatsReply))(message);
 }
@@ -1468,8 +1467,7 @@ INCLUDE_ASM("online/all_in_one_network", LobbyFunctor_handlePlayerInfoReply_invo
  * @param message  the callback's message, passed through to the handler
  * @param lobbyMan  the lobby manager the callback was registered with
  */
-extern "C" void LobbyFunctor_handlePlayerInfoReply_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv(void* self,
-        LobbyApiMsgT* message, LobbyMan* lobbyMan)
+extern "C" void LobbyFunctor_handlePlayerInfoReply_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv(void* self, LobbyApiMsgT* message, LobbyMan* lobbyMan)
 {
     (lobbyMan->*(&LobbyMan::handlePlayerInfoReply))(message);
 }
@@ -1532,8 +1530,7 @@ extern sShortPad16 D_004A3268;
  * @param message  the callback's message, passed through to the handler
  * @param lobbyMan  the lobby manager the callback was registered with
  */
-extern "C" void LobbyFunctor_onmessagesent_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv(void* self, void* message,
-        LobbyMan* lobbyMan)
+extern "C" void LobbyFunctor_onmessagesent_invoke__8LobbyManP12LobbyApiRefTP12LobbyApiMsgTPv(void* self, void* message, LobbyMan* lobbyMan)
 {
     func_0025FC20(((char*)lobbyMan) + D_004A3268.v);
 }

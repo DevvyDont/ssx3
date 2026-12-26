@@ -11,8 +11,7 @@
 //
 // Size 0xF0: BuddyMan::createInstance (the singleton creator) does operator new(0xF0, "BuddyMan", 0x20000000) and inlines the
 // constructor (0x40 = -1, 0xA4 = 0x15180, 0xEC = the empty cBXString rep cBXString_EmptyString, zeroes 0xAC..0xE8); the
-// instance is D_004A3328, destroyed by BuddyMan::destroyInstance (operator delete through _$_8BuddyMan). No base
-// class, no
+// instance is D_004A3328, destroyed by BuddyMan::destroyInstance (operator delete through _$_8BuddyMan). No base class, no
 // vtable. The preview's BuddyMan is a smaller 0x34-byte class (operator new(0x34, "BuddyMan")); its connect /
 // disconnect / onconnect have the same shape, which places mpBuddyApi, mpRoster, miError, mfTimeout, mState and
 // mbDisconnected (preview 0x18..0x2C); retail added the connect strings in front and the vectors' layout changed.
@@ -114,8 +113,7 @@ struct BuddyMan {
     int mbLoggedIn;                     // 0x0E0 [R] ctor 0; [U] onconnect 'auth' ok 1, connect / disconnect 0;
                                         //       isConnected needs it
     int unk_0E4;                        // 0x0E4 [R] ctor 0; no other access seen
-    int mbRosterDone;                   // 0x0E8 [R] ctor 0; [U] onrosterupdate
-                                        // (onrosterupdate__8BuddyManP12BuddyApiMsgT) sets it at the first
+    int mbRosterDone;                   // 0x0E8 [R] ctor 0; [U] onrosterupdate (onrosterupdate__8BuddyManP12BuddyApiMsgT) sets it at the first
                                         //       'endr' message, onconnect / disconnect clear it; FE states read it
     cBXString mResource;                // 0x0EC [R] ctor stores the empty cBXString rep; a cBXString: [U] connect
                                         //       assigns the "BUDDYRESOURCE" string, setPresence / addBuddy read it

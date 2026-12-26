@@ -2124,8 +2124,7 @@ static inline unsigned short* Text_001AB478(char* name)
  * Fills a user-actions popup for a player: challenge, read/send message, messenger add/remove, block/unblock.
  *
  * Stores the name in LobbyMan_mLobbyMan->mOpponent and as the ASCII title (layer 3). With @p fiveOptions: 5 options, id
- * 2059, the last being "kT_235ReportAbuse". Else a player online (isOnlineByName__8BuddyManPCc) who is in SSX 3
- * (BuddyMan::isInSameGameByName) or has
+ * 2059, the last being "kT_235ReportAbuse". Else a player online (isOnlineByName__8BuddyManPCc) who is in SSX 3 (BuddyMan::isInSameGameByName) or has
  * challenged gets 4 options, id 2059; anyone else 3 options, id 2060 (no challenge). The challenge option reads
  * ChallengeReceived when a challenge is pending (BuddyMan::hasChallengeFrom); the message option Read or Send (BuddyMan::hasMessageFrom); the
  * messenger and block options carry confirmation texts built in mustrStatusLine1 / mustrStatusLine2 (BuddyMan::isBuddyByName and

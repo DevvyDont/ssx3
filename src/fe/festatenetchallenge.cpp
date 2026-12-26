@@ -1105,8 +1105,7 @@ cFEStateChallengeReceivedPopup::cFEStateChallengeReceivedPopup(cUIEngine* pEngin
 //100%
 INCLUDE_ASM("fe/festatenetchallenge", onCreateScreen__30cFEStateChallengeReceivedPopup);
 #ifdef SKIP_ASM
-extern "C" void fillRaceTexts__30cFEStateChallengeReceivedPopupP19cBENewRaceInterfaceP9cUIScreen(
-        cFEStateChallengeReceivedPopup* self, void* iface, cUIScreen* screen);
+extern "C" void fillRaceTexts__30cFEStateChallengeReceivedPopupP19cBENewRaceInterfaceP9cUIScreen(cFEStateChallengeReceivedPopup* self, void* iface, cUIScreen* screen);
 
 
 // The new-race interface's submit (slot 1) called through an int-returning slot type: as the real void virtual call

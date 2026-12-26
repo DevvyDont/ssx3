@@ -836,8 +836,7 @@ struct sTagMsg5458 {
  *
  * Does nothing in state 12. On the host (+0x124 set, cSetupMan::cSetupMan's isHost) the state word moves from 5 or 6 to
  * 7 and the message type is 6; a client sends type 7. The {type, id, state} message goes out through
- * sendMessage__9cSetupManPCvi, and an online::SetupRowEvent (kind 251, tag "cSetupMan::Update", flag 0) carrying @p
- * id is
+ * sendMessage__9cSetupManPCvi, and an online::SetupRowEvent (kind 251, tag "cSetupMan::Update", flag 0) carrying @p id is
  * pushed onto LobbyMan's mEventList. cFEStateBraggingRights::onWidgetMenu calls it with the menu's current row.
  *
  * @param id  the highlighted row (the menu's byte at +0x95)
@@ -881,8 +880,7 @@ struct sTagMsg5568 {
  * Sends a changed bragging-rights rule value to the peer and posts it as a lobby event.
  *
  * Does nothing in state 12. On the host (+0x124 set) the state word moves from 5 or 6 to 7 and the message type is 8; a
- * client sends type 9. The {type, a, b} message goes out through sendMessage__9cSetupManPCvi, and an
- * online::SetupRuleEvent
+ * client sends type 9. The {type, a, b} message goes out through sendMessage__9cSetupManPCvi, and an online::SetupRuleEvent
  * (kind 252, tag "cSetupMan::Update", flag 0) carrying both values is pushed onto LobbyMan's mEventList.
  * cFEStateBraggingRights::onWidgetEvent calls it with the rule slot and the list box's new value.
  *
@@ -976,8 +974,7 @@ struct sTagMsg265700 {
  * Tells the peer that the local bragging-rights panel was unlocked again.
  *
  * Does nothing in state 12. On the host (+0x124 set) the state word moves from 9 back to 7 and the message type is 12;
- * a client sends type 13. The {type, state, -1} message goes out through sendMessage__9cSetupManPCvi.
- * cFEStateBraggingRights::onUpdate
+ * a client sends type 13. The {type, state, -1} message goes out through sendMessage__9cSetupManPCvi. cFEStateBraggingRights::onUpdate
  * calls it when Back unlocks a locked panel online.
  */
 void cSetupMan::unlockBragging()
@@ -1015,8 +1012,7 @@ struct sTagMsg5768 {
  * Cancels the online race setup: tells the peer, leaves the lobby game and sets the state word to 11.
  *
  * Does nothing in state 10. Event 249 is sent to the peer as code 0xF8 and also pushes an online event of kind 268 onto
- * LobbyMan's mEventList; any other @p ev is sent unchanged. The {code, -1, 0} message goes out through
- * sendMessage__9cSetupManPCvi,
+ * LobbyMan's mEventList; any other @p ev is sent unchanged. The {code, -1, 0} message goes out through sendMessage__9cSetupManPCvi,
  * then LobbyMan::leaveGame(LobbyMan_mLobbyMan, @p ev) leaves the game and posts @p ev. cSetupMan::update treats codes 0xF8 and
  * 250 from the peer as the same cancel. The bragging-rights screen (cFEStateBraggingRights::onCancelChallengePopupEvent) and cFEStateOnlineCharacterSelect::onCancelChallengePopupEvent call it with 249.
  *
