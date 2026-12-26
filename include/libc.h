@@ -16,6 +16,7 @@ char* strncat(char* dst, const char* src, unsigned int size);
 char* strncpy(char* dst, const char* src, unsigned int size);
 char* strrchr(const char* s, int c);
 char* strstr(const char* s, const char* what);
+double atof(const char* s);
 double log(double x);
 float expf(float x);
 float fmodf(float x, float y);
@@ -28,7 +29,7 @@ int sprintf(char* out, const char* format, ...);
 int sscanf(const char* in, const char* format, ...);
 int strcasecmp(const char* a, const char* b);
 int strcmp(const char* a, const char* b);
-int strncasecmp(char* str1, char* str2, unsigned int n);
+int strncasecmp(const char* str1, const char* str2, unsigned int n);
 int strncmp(const char* a, const char* b, unsigned int size);
 int vsprintf(char* dst, const char* fmt, va_list ap);
 int* __errno(void);
@@ -42,6 +43,10 @@ void* bsearch(const void* key, const void* base, unsigned int count, unsigned in
 void* malloc(unsigned int byteCount);
 void* memcpy(void* dst, const void* src, unsigned int size);
 void* memset(void* dst, int value, unsigned int size);
+// newlib's memcpy itself. A plain memcpy is the compiler's, which copies small known sizes in place.
+void* memcopy(void* dst, const void* src, unsigned int size) __asm__("func_0041605C");
+// newlib's memmove, by the same rule.
+void* memmovecopy(void* dst, const void* src, unsigned int size) __asm__("func_0041610C");
 #ifdef __cplusplus
 }
 #endif

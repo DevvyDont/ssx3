@@ -41,6 +41,7 @@
 //   [O] On Tour's member order, where the fields on both sides are placed by [P], [R] or [U].
 // Unnamed fields are unk_XXX; rename only with evidence.
 
+#include "be/belocationid.h"
 #include "layout.h"
 
 // Some of the back end's sections (On Tour's enum eBESectionID; cBELibrary_sectionDB has the same numbers): 0 to 16
@@ -173,6 +174,11 @@ struct cSectionMan {
                                            //       in cGame::update, cGame::updateStreamLoading
 
     bool isStreamReady() { return m_bStreamReady; }
+    int getLocationID() { return mBELocationID; }
+    bool isBackCountry() { return mBELocationID >= kLOCATION_ABC1 && mBELocationID <= kLOCATION_EBC3; }
+    void transportwait(bool wait) { mWaitTransport = wait; }
+    bool iswaitingtransport() { return mWaitTransport; }
+    void tiggerskyswap() { m_bTriggerSkySwap = true; } // (EA's spelling)
 
     // Methods bound to their retail symbols by asm labels.
     void init();

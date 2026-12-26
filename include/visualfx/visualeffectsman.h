@@ -473,6 +473,7 @@ struct cBoardTrail : cVisualEffect { virtual ~cBoardTrail();
     static int m_Enable __asm__("cBoardTrail_m_Enable");
     static int m_NumFadeSegments __asm__("cBoardTrail_m_NumFadeSegments");
     static int m_UseSliceCaps __asm__("cBoardTrail_m_UseSliceCaps");
+    static int m_DrawFixupLayer __asm__("cBoardTrail_m_DrawFixupLayer"); // (an { int } to render/ps2graphicsman.cpp)
 };
 RETAIL_VTABLE_ALIAS("_vt$11cBoardTrail", "cBoardTrail_vtbl")
 struct cFlags : cVisualEffect { virtual ~cFlags(); 
@@ -518,10 +519,10 @@ struct cSnowfallToggles : cVisualEffect { virtual ~cSnowfallToggles();
 RETAIL_VTABLE_ALIAS("_vt$16cSnowfallToggles", "cSnowfallToggles_vtbl")
 struct cSplashToggles : cVisualEffect { virtual ~cSplashToggles(); 
 
-    static char m_CrystalTintMax[] __asm__("cSplashToggles_m_CrystalTintMax");
-    static char m_CrystalTintMin[] __asm__("cSplashToggles_m_CrystalTintMin");
-    static char m_DropTintMax[] __asm__("cSplashToggles_m_DropTintMax");
-    static char m_DropTintMin[] __asm__("cSplashToggles_m_DropTintMin");
+    static tARGB m_CrystalTintMax __asm__("cSplashToggles_m_CrystalTintMax");
+    static tARGB m_CrystalTintMin __asm__("cSplashToggles_m_CrystalTintMin");
+    static tARGB m_DropTintMax __asm__("cSplashToggles_m_DropTintMax");
+    static tARGB m_DropTintMin __asm__("cSplashToggles_m_DropTintMin");
     static float m_CrystalGroupSpacingX __asm__("cSplashToggles_m_CrystalGroupSpacingX");
     static float m_CrystalGroupSpacingY __asm__("cSplashToggles_m_CrystalGroupSpacingY");
     static float m_CrystalMaxJiggleTime __asm__("cSplashToggles_m_CrystalMaxJiggleTime");

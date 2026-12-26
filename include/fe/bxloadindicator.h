@@ -13,6 +13,12 @@
 struct cFont;
 
 struct cBXLoadIndicator {
+    // What the game waits for: Show's and Hide's bits. [O]
+    enum eLoadIndicator {
+        keLoadIndicator_Section = 0, keLoadIndicator_NIS = 1, keLoadIndicator_Event = 2, keLoadIndicator_NextHeat = 3,
+        keLoadIndicator_FinishLine = 4
+    };
+
     unsigned short* mpLoadText;     // 0x000 [O]
     unsigned int mLoadIndicators;   // 0x004 [O]
     float mAnimFrame;               // 0x008 [O]

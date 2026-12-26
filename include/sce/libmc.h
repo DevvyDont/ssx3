@@ -16,6 +16,7 @@ int sceMcMkdir(int h, int a1, char* name);
 int sceMcOpen(int h, int a1, char* name, int a3);
 int sceMcRead(int fileDesc, int readBuf, int readSize);
 int sceMcSeek(int fileDesc, int seekOffset, int seekOrigin);
+int sceMcSync(int syncMode, int* cmdOut, int* resultOut);
 int sceMcWrite(int h, int a1, int a2);
 void sceMcInit(void);
 #ifdef __cplusplus

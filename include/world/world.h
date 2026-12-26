@@ -77,6 +77,16 @@ struct cWorld {
     static void operator delete(void* p) { operator_delete((int*)p); }
 
     static cWorld* getTheWorld() { return cWorld_m_pTheWorld; }
+    // The places the world is loaded around, one for each view (eStreamFocusID).
+    void enableStreamFocus(int id, bool enable) { m_pWorldCache->m_WorldView.m_StreamFocus[id].m_bActive = enable; }
+    void setStreamFocus(int id, const t4Vector& pos, float radius)
+    {
+        m_pWorldCache->m_WorldView.setFocus(id, pos, radius);
+    }
+    void getTestStreamFocus(int id, t4Vector& pos, float& radius)
+    {
+        m_pWorldCache->m_WorldView.getTestFocus(id, pos, radius);
+    }
     // The loaded record a resource id names, or 0 ([O] these names; the ids are taken by value).
     tInstanceRecord* getInstanceResource(tResourceID RID) { return m_pWorldCache->getInstance(RID); }
     tMaterialRecord* getMaterialResource(tResourceID RID) { return m_pWorldCache->getMaterial(RID); }
