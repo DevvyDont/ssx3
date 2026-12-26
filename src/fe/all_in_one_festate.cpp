@@ -934,7 +934,17 @@ HEADER_INCLUDE_ASM("fe/all_in_one_festate", setQuitPath__19cFEStateProfileLoadi)
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", __14cKeyboardPopup);
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", onLoseTransition__14cKeyboardPopup);
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", cKeyboardPopup_getInputText);
-HEADER_INCLUDE_ASM("fe/all_in_one_festate", cKeyboardPopup_getInputTextLength);
+
+//100%
+INCLUDE_ASM("fe/all_in_one_festate", cKeyboardPopup_getInputTextLength);
+#ifdef SKIP_ASM
+// (Not in the header: it would need libc.h, which the PC's own files cannot take.)
+int cKeyboardPopup::getInputTextLength()
+{
+    return strlen(mszEditString);
+}
+#endif
+
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", getCurrentKey__14cKeyboardPopup);
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", setCurrentKey__14cKeyboardPopup19eScreenFullKeyboard);
 HEADER_INCLUDE_ASM("fe/all_in_one_festate", setKeyboardType__14cKeyboardPopupi);

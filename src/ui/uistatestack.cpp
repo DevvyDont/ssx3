@@ -821,15 +821,15 @@ struct cList;
  *
  * @return that state, or 0 when no state on the stack is enabled
  */
-void* cUIStateStack::getCurrentState()
+cUIState* cUIStateStack::getCurrentState()
 {
     cUIState* n = (cUIState*)cList_first_2((cList*)this);
-    if (((void*)n) != 0) {
+    if (n != 0) {
         while (!n->isSentinel()) {
             if ((n->mAttrState >> 5) & 1) {
-                return ((void*)n);
+                return n;
             }
-            n = (cUIState*)((void*)n->mpNext);
+            n = (cUIState*)n->mpNext;
         }
     }
     return 0;

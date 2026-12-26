@@ -26,7 +26,6 @@
 #include "bx/bxstring.h"
 #include "bx/math3d.h"
 #include "ui/uistate.h"
-#include "libc.h"
 
 struct cListNode;
 struct cUIEngine;
@@ -254,7 +253,6 @@ struct cKeyboardPopup : public cUIState {
 };
 
 inline char* cKeyboardPopup::getInputText() { return mszEditString; }
-inline int cKeyboardPopup::getInputTextLength() { return strlen(mszEditString); }
 inline void cKeyboardPopup::setIncludeSpace(int included) { setIncludeKey(eKeyboard_SPACE, included, eKeyStateType_Both); }
 inline void cKeyboardPopup::setIncludeTab(int included) { setIncludeKey(eKeyboard_TAB, included, eKeyStateType_Both); }
 inline void cKeyboardPopup::setIncludeUp(int included) { setIncludeKey(eKeyboard_UARROW, included, eKeyStateType_Both); }

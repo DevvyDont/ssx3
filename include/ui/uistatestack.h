@@ -38,7 +38,7 @@ struct cUIStateStack {
     void purgeNormalStates();
     void destroyStates();
     cUIState* findState(unsigned int id);
-    void* getCurrentState();
+    cUIState* getCurrentState();
     void* getTopState();
     void render3D();
 

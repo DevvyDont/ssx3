@@ -271,6 +271,7 @@ struct cGameComm {
         mPauseTimeout = -1;
         mOverlayTimeout = -1;
     }
+    bool getQueuedChat(char* chatbuffer, int maxsize) __asm__("cGameComm_getQueuedChat");
     void startServerPing(int serverAddr, int durationSecs);
     void armLinkTimeout(int timeoutFrames, int forceArm);
     static void destroy();
