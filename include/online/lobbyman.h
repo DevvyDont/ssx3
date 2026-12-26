@@ -220,7 +220,8 @@ struct LobbyMan {
                                     //       node pointer at 0xF0 (ctor allocates the 0xC-byte head node "StlBlock",
                                     //       dtor sEventList::clear + delete); [U] every reply pushes an Event before
                                     //       the head node (mEventList.mpHead); 51 functions outside the class
-    void* mpConfig;                 // 0x0F4 [R] ctor 0; [U] LobbyMan::createConfig creates it (NetGameUtilCreate) from the
+    struct NetGameUtilRefT* mpConfig; // 0x0F4 [R] ctor 0; [U] LobbyMan::createConfig creates it (NetGameUtilCreate)
+                                    //       from the
                                     //       logged-in "pers" config; LobbyMan::getConfigValue looks keys up; LobbyMan::destroyConfig frees
     int mRankSlot;                  // 0x0F8 [R] ctor 0; [U] LobbyMan::selectRankList selects the rank-list slot (0..28)
     int unk_0FC;                    // 0x0FC [R] ctor 0 (no other access)

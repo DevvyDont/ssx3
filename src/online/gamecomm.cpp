@@ -32,6 +32,7 @@
 #include "fe/ovstates.h"
 #include "libc.h"
 #include "main/ssxappdtor.h"
+#include "dirtysock/pingrpc.h"
 #include "seg/dirtynet.h"
 
 //100%
@@ -303,8 +304,6 @@ void cGameComm::setState(tGameComm mode)
 INCLUDE_ASM("online/gamecomm", update__9cGameComm);
 #ifdef SKIP_ASM
 // PORT: several callees are defined later in the unit with their own parameter types; bind local views by asm label
-extern "C" int PingRpc_request_70D8(void* sock, int a1, char* tag, int n) __asm__("PingRpc_request");
-extern "C" int PingRpc_pollResponse_70D8(void* sock, char* buf, int* len, int* info) __asm__("PingRpc_pollResponse");
 
 /**
  * Runs one frame of the online game link: ping replies, timers, the packet queues and the pre-race handshake.
@@ -336,7 +335,7 @@ void cGameComm::update()
         mPingTimer = mPingTimer - 1;
         for (;;) {
             len = 0x100;
-            if (PingRpc_pollResponse_70D8(mPingSocket, msg, &len, info) == 0) {
+            if (PingRpc_pollResponse(mPingSocket, msg, &len, info) == 0) {
                 break;
             }
             if (strncmp(msg, "SSXPingServer", 13) != 0) {
@@ -357,7 +356,7 @@ void cGameComm::update()
             if (mPingDelay > 0) {
                 mPingDelay = mPingDelay - 1;
             } else {
-                int sock = PingRpc_request_70D8(mPingSocket, mPingAddr, "SSXPingServer", 0xE);
+                int sock = PingRpc_request(mPingSocket, mPingAddr, "SSXPingServer", 0xE);
                 int k = mPingCount;
                 mPingID[k] = sock;
                 mPingCount = k + 1;
@@ -1244,7 +1243,6 @@ float cGameComm::getLatency()
 //100%
 INCLUDE_ASM("online/gamecomm", startServerPing__9cGameCommii);
 #ifdef SKIP_ASM
-extern "C" int PingRpc_request_83A8(void *, int, char *, int) __asm__("PingRpc_request");
 
 /**
  * Starts pinging a server through the game link's ping object.
@@ -1263,7 +1261,7 @@ void cGameComm::startServerPing(int serverAddr, int durationSecs)
         mPingCount = 0;
         mPingAddr = serverAddr;
         mPingID[mPingCount++] =
-            PingRpc_request_83A8(mPingSocket, serverAddr, "SSXPingServer", 0xE);
+            PingRpc_request(mPingSocket, serverAddr, "SSXPingServer", 0xE);
         mPingDelay = 4;
         mPingTimer = durationSecs * 0x3C;
         mPingReceived = 0;

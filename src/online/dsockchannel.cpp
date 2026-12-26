@@ -122,7 +122,7 @@ int cDSockChannel::readPacket(void* data, int maxSize)
 {
     unsigned char buf[264];
     if (mState == kState_Connected) {
-        while (NetGameLinkRecv((char*)mGameLink, (short*)((char *)buf), 1) > 0) {
+        while (NetGameLinkRecv(mGameLink, (short*)buf, 1) > 0) {
             if (buf[2] == 5) {
                 if (buf[3] != 0 && maxSize >= (int)buf[3]) {
                     unsigned char n = buf[3];
@@ -142,7 +142,6 @@ int cDSockChannel::readPacket(void* data, int maxSize)
 //100%
 INCLUDE_ASM("online/dsockchannel", writePacket__13cDSockChannelPCvi);
 #ifdef SKIP_ASM
-extern "C" int NetGameLinkSend(NetGameLinkRefT *, void *, int);
 
 /**
  * Sends one game packet over the channel's NetGameLink.
@@ -174,8 +173,6 @@ bool cDSockChannel::writePacket(const void* data, int size)
 //100%
 INCLUDE_ASM("online/dsockchannel", cDSockChannel_listen);
 #ifdef SKIP_ASM
-extern "C" NetGameUtilRefT *NetGameUtilCreate_6860() __asm__("NetGameUtilCreate");
-extern "C" int NetGameUtilConnect_6860(NetGameUtilRefT *, int, void *) __asm__("NetGameUtilConnect");
 
 /**
  * Starts listening for the peer's game connection on "addr:port:port".
@@ -193,11 +190,11 @@ void cDSockChannel::listen(int addr, int port)
     char buf[0x100];
     disconnect();
     channelOpen();
-    NetGameUtilRefT *gameUtil = NetGameUtilCreate_6860();
+    NetGameUtilRefT *gameUtil = NetGameUtilCreate();
     mGameUtil = gameUtil;
     if (gameUtil != 0) {
         sprintf(buf, "%s:%d:%d", addr, n, n);
-        NetGameUtilConnect_6860(mGameUtil, 257, buf);
+        NetGameUtilConnect(mGameUtil, 257, buf);
         mState = kState_Connecting;
     }
 }
@@ -206,8 +203,6 @@ void cDSockChannel::listen(int addr, int port)
 //100%
 INCLUDE_ASM("online/dsockchannel", cDSockChannel_connect);
 #ifdef SKIP_ASM
-extern "C" NetGameUtilRefT *NetGameUtilCreate_68F8() __asm__("NetGameUtilCreate");
-extern "C" int NetGameUtilConnect_68F8(NetGameUtilRefT *, int, void *) __asm__("NetGameUtilConnect");
 
 /**
  * Starts connecting to the peer's game link at "addr:port:port".
@@ -226,11 +221,11 @@ void cDSockChannel::connect(int addr, int port)
     mError = 0;
     disconnect();
     channelOpen();
-    NetGameUtilRefT *gameUtil = NetGameUtilCreate_68F8();
+    NetGameUtilRefT *gameUtil = NetGameUtilCreate();
     mGameUtil = gameUtil;
     if (gameUtil != 0) {
         sprintf(buf, "%s:%d:%d", addr, n, n);
-        NetGameUtilConnect_68F8(mGameUtil, 258, buf);
+        NetGameUtilConnect(mGameUtil, 258, buf);
         mState = kState_Connecting;
     }
 }
@@ -239,7 +234,6 @@ void cDSockChannel::connect(int addr, int port)
 //100%
 INCLUDE_ASM("online/dsockchannel", disconnect__13cDSockChannel);
 #ifdef SKIP_ASM
-extern "C" void NetGameUtilDestroy(NetGameUtilRefT *);
 
 /**
  * Disconnects a DirtySock comm channel: closes it and destroys its game link and game util.
@@ -256,7 +250,7 @@ void cDSockChannel::disconnect()
         channelClose();
         NetGameLinkRefT *gameLink = mGameLink;
         if (gameLink != 0) {
-            NetGameLinkDestroy((int*)gameLink);
+            NetGameLinkDestroy(gameLink);
             mGameLink = 0;
         }
         NetGameUtilRefT *gameUtil = mGameUtil;
@@ -302,8 +296,6 @@ void cDSockChannel::update()
 //100%
 INCLUDE_ASM("online/dsockchannel", updateConnecting__13cDSockChannel);
 #ifdef SKIP_ASM
-extern "C" NetGameLinkRefT *NetGameLinkCreate(void *, int, int);
-extern "C" void *NetGameUtilComplete(NetGameUtilRefT *);
 
 /**
  * Checks whether a DirtySock channel's pending connection has completed.
@@ -328,7 +320,6 @@ void cDSockChannel::updateConnecting()
 //100%
 INCLUDE_ASM("online/dsockchannel", updateConnected__13cDSockChannel);
 #ifdef SKIP_ASM
-extern "C" NetGameLinkStatT* NetGameLinkStatus(NetGameLinkRefT* link);
 
 /**
  * Checks a connected channel's link health and smooths its latency.

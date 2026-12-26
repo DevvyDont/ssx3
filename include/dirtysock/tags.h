@@ -36,6 +36,10 @@ int cDirtysock_tag_TagFieldSetStructure(
 unsigned int cDirtysock_tag_TagFieldGetAddr(const char* data, unsigned int defval);
 unsigned int cDirtysock_tag_TagFieldGetTime(char* data, unsigned int defval);
 void* func_0041610C(void* dst, const void* src, unsigned int n);
+#ifndef __cplusplus
+char* cDirtysock_tag_TagFieldFind(const char* record, const char* name);
+int cDirtysock_tag_TagFieldSetString(char* record, int len, const char* name, const char* value);
+#endif
 #ifdef __cplusplus
 }
 #endif

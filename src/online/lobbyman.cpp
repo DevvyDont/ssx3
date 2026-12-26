@@ -476,7 +476,7 @@ INCLUDE_ASM("online/lobbyman", onincomingmsg__8LobbyManP12LobbyApiMsgT);
  */
 void LobbyMan::onincomingmsg(LobbyApiMsgT* msg)
 {
-    LobbyApi_printMessage(mpLobbyApi, (int*)msg);
+    LobbyApi_printMessage(mpLobbyApi, msg);
 }
 #endif
 
@@ -844,8 +844,6 @@ void LobbyMan::onplaymsg(LobbyApiMsgT* msg)
 INCLUDE_ASM("online/lobbyman", createConfig__8LobbyMan);
 #ifdef SKIP_ASM
 extern "C" char* LobbyApi_getText(void* p, int tag);
-extern "C" void* NetGameUtilCreate();
-extern "C" void NetGameUtil_advertise(void* h, char* fmt, char* arg);
 
 /**
  * Creates the lobby config handle mpConfig from the logged-in persona's 'pers' data, once.
@@ -874,14 +872,13 @@ void LobbyMan::createConfig()
 //100%
 INCLUDE_ASM("online/lobbyman", destroyConfig__8LobbyMan);
 #ifdef SKIP_ASM
-extern "C" void NetGameUtilDestroy(void*);
 
 /**
  * Frees the lobby config handle mpConfig (NetGameUtilDestroy) and clears it, if there is one.
  */
 void LobbyMan::destroyConfig()
 {
-    void* config = mpConfig;
+    NetGameUtilRefT* config = mpConfig;
     if (config != 0) {
         NetGameUtilDestroy(config);
         mpConfig = 0;
@@ -892,7 +889,6 @@ void LobbyMan::destroyConfig()
 //100%
 INCLUDE_ASM("online/lobbyman", getConfigValue__8LobbyManPCci);
 #ifdef SKIP_ASM
-extern "C" int NetGameUtil_locate_2(void* tags, const char* key, const char* def) __asm__("NetGameUtil_locate");
 
 /**
  * Looks a key up in the lobby config (mpConfig, section "SSX-PS2-2004") and returns its value, or a default.
@@ -905,9 +901,9 @@ extern "C" int NetGameUtil_locate_2(void* tags, const char* key, const char* def
  */
 int LobbyMan::getConfigValue(const char* key, int def)
 {
-    void* tags = mpConfig;
+    NetGameUtilRefT* tags = mpConfig;
     if (tags != 0) {
-        int configValue = NetGameUtil_locate_2(tags, "SSX-PS2-2004", key);
+        int configValue = NetGameUtil_locate(tags, "SSX-PS2-2004", key);
         if (configValue != 0) {
             def = configValue;
         }

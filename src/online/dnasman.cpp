@@ -153,7 +153,6 @@ extern "C" void func_00256250(void) {
 //100%
 INCLUDE_ASM("online/dnasman", start__7DNASMani);
 #ifdef SKIP_ASM
-extern "C" int ASYNCFILE_loadat(int *, void *, int);
 extern int str_OVERLAY_DAT[];
 
 /**
@@ -172,7 +171,7 @@ void DNASMan::start(int authMode)
     State = 1;
     void *mem = operator_new(0x195000, "ElfData", 0x04000100, 0);
     ElfData = (char*)mem;
-    FileHandle = ASYNCFILE_loadat(str_OVERLAY_DAT, mem, 0x195000);
+    FileHandle = ASYNCFILE_loadat((char*)str_OVERLAY_DAT, mem, 0x195000);
 }
 #endif
 
@@ -269,8 +268,6 @@ void DNASMan::update()
 //100%
 INCLUDE_ASM("online/dnasman", updateLoadProgram__7DNASMan);
 #ifdef SKIP_ASM
-extern "C" int ASYNCFILE_loadat_6460(char *, void *, int) __asm__("ASYNCFILE_loadat");
-
 /**
  * DNAS state 1: once "OVERLAY.DAT" has loaded, links it and starts loading "CONFIG.DAT".
  *
@@ -289,7 +286,7 @@ void DNASMan::updateLoadProgram()
             if (readSize > 0 && DirtyDnas_loadModule(readBuffer, readSize) >= 0) {
                 void *authData = operator_new(0x10000, "AuthData", 0x04000100, 0);
                 AuthData = (char*)authData;
-                FileHandle = ASYNCFILE_loadat_6460("CONFIG.DAT", authData, 0x10000);
+                FileHandle = ASYNCFILE_loadat("CONFIG.DAT", authData, 0x10000);
                 State = 2;
             }
         }
