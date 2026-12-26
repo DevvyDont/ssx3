@@ -16,19 +16,16 @@ struct cUIIcon;
 struct cUIScreen;
 struct cUIState;
 
-// One map location / event (On Tour tMapLocation, 0x64; retail 0x6C). The goal tables kPeakRaceLocations [3][4] (race),
-// kPeakFreestyleLocations [3][5] (freestyle) and kPeakFreerideLocations [3][8] (freeride) are arrays of it; onWidgetEvent copies the
-// picked entry into cUITemplate_MAP::mSelectedLocation, isMapEventCompleted takes one by value.
+// One event of the map. The tables of a peak's events (fe/ovstates.h) are arrays of it.
 struct tMapLocation {
-    int location;                   // 0x00 [O] eBELocationID; [U] the track (isMapEventCompleted: 23 never completes)
-    int gameMode;                   // 0x04 [O] eBEGameMode
-    int gameEvent;                  // 0x08 [O] eBEGameEvent; [U] the event kind (isMapEventCompleted: 4, 5 = peak
-                                    //       events)
-    int disableInSingleEvent;       // 0x0C [O] (bool)
-    int useLocationAsLabel;         // 0x10 [O] (bool); [U] setupLocationInfo: use the track's name as the label
-    char labelName[30];             // 0x14 [O]; [U] the location widget's hash name / label
-    char eventDescriptionStr[35];   // 0x32 [O]; [U] setupLocationInfo's help-text key
-    char pathName[20];              // 0x55 [O]; [U] showEventPath(pathName)
+    int location;                   // 0x00 eBELocationID
+    int gameMode;                   // 0x04 eBEGameMode
+    int gameEvent;                  // 0x08 eBEGameEvent
+    int disableInSingleEvent;       // 0x0C not on the front end's map
+    int useLocationAsLabel;         // 0x10 the row shows the location's name, else labelName
+    char labelName[30];             // 0x14
+    char eventDescriptionStr[35];   // 0x32 the help text's key
+    char pathName[20];              // 0x55 the way down on the map (showEventPath)
     char unk_69[0x3];               // 0x69 padding
 };
 
@@ -43,21 +40,8 @@ CHECK_OFFSET(tMapLocation, pathName, 0x55);
 CHECK_OFFSET(tMapLocation, unk_69, 0x69);
 CHECK_SIZE(tMapLocation, 0x6C);
 
-struct cUIText;
-
-struct cUIInput;
-struct cUIMenu;
-struct cUIThing;
-
 struct cUITemplate_MAP {
-    // The map's enums. [O] On Tour's eMapStyle (global there; the class static mMapStyle), eMapFEStartPoint
-    // (mMapFEStart) and cUITemplate_MAP's own eMapPicTypes, eMapPopupType, eMapSelectableEvent and eMapState, names
-    // and values. Retail fits them: [U] onCreateScreen adds the PDA template for kMAPSTYLE_BE_SELECTPEAKEVENT,
-    // kMAPSTYLE_TRANSPORT and kMAPSTYLE_EOE_TRANSPORT and hides the PDA buttons only for kMAPSTYLE_EOE_TRANSPORT;
-    // setupLayout titles kMAPSTATE_SELECTPEAK "kT_240SelectPeak", kMAPSTATE_SELECTGOAL "kT_FESelPeakGoal" and
-    // kMAPSTATE_SELECTLOCATION the race / freestyle / freeride event titles by mSelectedEvent; setupPeakGoals' goal
-    // groups are race, freestyle (5 goals), freeride and earnings; setupMapPic loads the three-peak picture
-    // (Load3PeakPic) for kMAP_3PEAK; setupPopup gives kMAPPOPUP_TRANSPORT_NOMONEY a lone "OK" button.
+    // From kMAPSTYLE_PAUSE_MAP on it is a map opened on the mountain, with the career's progress.
     enum eMapStyle {
         kMAPSTYLE_FE_SELECTPEAKEVENT = 0, kMAPSTYLE_BE_SELECTPEAKEVENT = 1, kMAPSTYLE_PAUSE_MAP = 2,
         kMAPSTYLE_TRANSPORT = 3, kMAPSTYLE_EOE_TRANSPORT = 4
@@ -70,33 +54,26 @@ struct cUITemplate_MAP {
     };
     enum eMapState { kMAPSTATE_SELECTPEAK = 0, kMAPSTATE_SELECTGOAL = 1, kMAPSTATE_SELECTLOCATION = 2 };
 
-    int mShowInfo;                  // 0x000 [O] (bool); [U] setShowInfo stores it; onGainTransition / onUpdate /
-                                    //       onWidgetEvent / setupLayout test it
-    int mbPeakUnlocked[3];          // 0x004 [O] (bool[3]); [U] setupPeakUnlock fills it; setupMenus / setupPeakInfo
-    int mbEventUnlocked[4];         // 0x010 [O] (bool[4]); [U] setupEventUnlock__FP15cUITemplate_MAP fills it;
-                                    //       setupMenus
-    int mbLocationUnlocked[3][3][8]; // 0x020 [O] (bool; On Tour's DWARF prints [8][3][3]); [U] setupMenus fills it,
-                                    //       setupLocationInfo indexes it [mPeak][mSelectedEvent][location]
-    int mbLocationEventCompleted[3][3][8]; // 0x140 [O] (bool); [U] setupMenus (isMapEventCompleted) fills it,
-                                    //       setupLocationInfo indexes it like mbLocationUnlocked
-    tMapLocation mSelectedLocation; // 0x260 [O]; [U] onWidgetEvent copies the picked goal-table entry here and reads
-                                    //       location / gameMode / gameEvent (0x260 / 0x264 / 0x268)
-    int mTransportPopupActive;      // 0x2CC [O] (bool); [U] onCreateScreen 0; setupPopup / onWidgetEvent / setupLayout
-    int mPopupType;                 // 0x2D0 [O]; [U] onCreateScreen, setupPopup, setupMenuFocus
-    int mMapPicType;                // 0x2D4 [O]; [U] onCreateScreen 0, setupMapPic
-    int mFEAsyncMapFileIndex;       // 0x2D8 [O]; [U] setupMapPic loads the map picture file into it; onUpdate waits
-                                    //       on it; onDestroyScreen releases it
-    int mMapTextureSet;             // 0x2DC [O] (bool); [U] setupMapPic clears it, onUpdate sets it once the texture
-                                    //       is on mpMap
-    float mMapPicAlpha;             // 0x2E0 [O]; [U] onUpdate fades the map picture in (lwc1/swc1)
-    cUIIcon* mpMap;                 // 0x2E4 [O]; [U] onCreateScreen looks the map picture up; onUpdate /
-                                    //       setupScreenExit
-    cUIScreen* mpScreen;            // 0x2E8 [O]; [U] onCreateScreen's screen argument; every widget lookup
-    cUIState* mpUIState;            // 0x2EC [O]; [U] onCreateScreen's state argument (the embedding screen); its
-                                    //       engine / state stack are reached through it
-    int mScreenExiting;             // 0x2F0 [O] (bool); [U] onCreateScreen 0, setupScreenExit sets it, onUpdate
+    // How many events a peak has of each kind (names ours). The third peak has one race less.
+    enum { kNumRaces = 4, kNumRacesPeak3 = 3, kNumFreestyle = 5, kNumFreeride = 8 };
 
-    // Methods bound to their retail symbols by asm labels.
+    int mShowInfo;                          // 0x000 the info is shown, not the map alone
+    int mbPeakUnlocked[3];                  // 0x004
+    int mbEventUnlocked[4];                 // 0x010 by eMapSelectableEvent
+    int mbLocationUnlocked[3][3][8];        // 0x020 [peak][eMapSelectableEvent][row]
+    int mbLocationEventCompleted[3][3][8];  // 0x140 the same
+    tMapLocation mSelectedLocation;         // 0x260 the event picked last
+    int mTransportPopupActive;              // 0x2CC the question whether to be taken there is up
+    int mPopupType;                         // 0x2D0 eMapPopupType
+    int mMapPicType;                        // 0x2D4 eMapPicTypes
+    int mFEAsyncMapFileIndex;               // 0x2D8 the map picture's file
+    int mMapTextureSet;                     // 0x2DC the picture is loaded and on mpMap
+    float mMapPicAlpha;                     // 0x2E0 it fades in
+    cUIIcon* mpMap;                         // 0x2E4
+    cUIScreen* mpScreen;                    // 0x2E8
+    cUIState* mpUIState;                    // 0x2EC the state that has this map
+    int mScreenExiting;                     // 0x2F0
+
     void onCreateScreen(cUIScreen* screen, cUIState* pState);
     void onGainFocus();
     void onDestroyScreen();
