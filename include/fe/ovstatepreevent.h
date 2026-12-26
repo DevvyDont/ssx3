@@ -3,7 +3,8 @@
 #pragma interface
 
 // The overlays before an event. cOVState_HEAT_PREEVENT (overlay id 8) is a race's, cOVState_FREESTYLE_PREEVENT (9) a
-// scored event's, cOVState_CHALLENGE_PREEVENT (20) a rival's or a peak challenge's, cOVState_MULTI_PREEVENT (21) that of
+// scored event's, cOVState_CHALLENGE_PREEVENT (20) a rival's or a peak challenge's, cOVState_MULTI_PREEVENT (21) that
+// of
 // two players. None has members: 0x9C bytes each. The names are from their retail vtables; three of the vtables reuse
 // cOVTemplate_Simple's onWidgetEvent and onWidgetMenu, so they derive from it. The code: src/fe/ovstatepreevent.cpp.
 //

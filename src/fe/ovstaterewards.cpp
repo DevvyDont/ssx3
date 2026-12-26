@@ -123,7 +123,8 @@ extern "C" void clearUserAwards__C18cBERewardInterface(void* iface);
 /**
  * On Cross, clears the player's new-award list and lets the overlay manager move on.
  *
- * Sets the pending overlay action cOVStateManager::mStatus to 1 (cOVStateManager::update then calls cOVStateManager::gotoNextOverlay, which probably
+ * Sets the pending overlay action cOVStateManager::mStatus to 1 (cOVStateManager::update then calls
+ * cOVStateManager::gotoNextOverlay, which probably
  * triggers the next end-of-event overlay) and calls cBERewardInterface::clearUserAwards() on the reward
  * interface (0xD).
  *

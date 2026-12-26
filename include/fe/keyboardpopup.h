@@ -253,9 +253,15 @@ struct cKeyboardPopup : public cUIState {
 };
 
 inline char* cKeyboardPopup::getInputText() { return mszEditString; }
-inline void cKeyboardPopup::setIncludeSpace(int included) { setIncludeKey(eKeyboard_SPACE, included, eKeyStateType_Both); }
+inline void cKeyboardPopup::setIncludeSpace(int included)
+{
+    setIncludeKey(eKeyboard_SPACE, included, eKeyStateType_Both);
+}
 inline void cKeyboardPopup::setIncludeTab(int included) { setIncludeKey(eKeyboard_TAB, included, eKeyStateType_Both); }
-inline void cKeyboardPopup::setIncludeUp(int included) { setIncludeKey(eKeyboard_UARROW, included, eKeyStateType_Both); }
+inline void cKeyboardPopup::setIncludeUp(int included)
+{
+    setIncludeKey(eKeyboard_UARROW, included, eKeyStateType_Both);
+}
 inline void cKeyboardPopup::setIncludeDown(int included)
 {
     setIncludeKey(eKeyboard_DARROW, included, eKeyStateType_Both);

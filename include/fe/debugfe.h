@@ -26,8 +26,8 @@ struct cFont;
 // cDebugLobbyScreen below derive from it. Size 0x4: [O] On Tour class cDebugScreen (0x4: the vptr only; virtual ~,
 // update() = 0, draw() = 0); [R] cDebugScreen_vtbl (D_0046D948, 3 slots: 1 dtor, 2 / 3 the pure-virtual stub
 // func_00411530), stored back by the derived destructors; cDebugFE::update calls slot 2 (update) on ActiveScreen.
-// The destructor is inline (the derived ones store cDebugScreen_vtbl themselves); its out-of-line copy
-// cDebugScreen::~cDebugScreen (fe/all_in_one_festate) is a C function.
+// The destructor is inline (the derived ones store cDebugScreen_vtbl themselves); its copy is in
+// fe/all_in_one_festate.
 struct cDebugScreen {
     //   the vptr 0x000 [R] cDebugScreen_vtbl (the derived dtors), cDebugMenuScreen_vtbl / cDebugLobbyScreen_vtbl (the
     //       derived ctors)

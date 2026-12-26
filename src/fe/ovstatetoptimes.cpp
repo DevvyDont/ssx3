@@ -55,7 +55,8 @@ static inline unsigned short* Loc1F7958(char* name)
  *
  * "track_xxx" names the event as the rewards overlay does. Race modes (cGameMode 0 / 5) show time, top5record
  * and helptext01, other modes points, top5scores and helptext02; ngca, xba and ps2x are shown, and both help
- * texts hidden while cOVStateManager::mMiscData is set. Rows 1-5 get name0N / with0N / time0N from the score interface (8),
+ * texts hidden while cOVStateManager::mMiscData is set. Rows 1-5 get name0N / with0N / time0N from the score
+ * interface (8),
  * the time formatted by formatMinutesSeconds or the points as "%d". Plays UI event 0xE.
  * getPeakChallengeEventName gets the event kind (retail's call finds it already in $a0).
  */
@@ -172,7 +173,8 @@ static inline int isHashTOPTIMES(int id, char* s)
 /**
  * Sets up the top-times buttons: Continue (choice 0) or Return, and Save Records (choice 1).
  *
- * "continue" reads kT_CMNContinue, or kT_OVRCMNReturn while cOVStateManager::mMiscData is set; "saverecords" gets miscData 1.
+ * "continue" reads kT_CMNContinue, or kT_OVRCMNReturn while cOVStateManager::mMiscData is set; "saverecords" gets
+ * miscData 1.
  *
  * @param pWidget  the widget being created
  */

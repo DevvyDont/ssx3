@@ -87,7 +87,8 @@ struct cFEStateNet : public cUIState {
                                     //       (frame - it) % 60 > 30 (frame counter cAppMan_TheAppMan + 0x18)
     unsigned int mChallengeHintFrame; // 0x054 [R] 0; [U] cFEStateNet::pollPendingMessages, the same for the session's other list (the
                                     //       vector at session + 0xBC); cFEStateNet::blinkPendingHints blinks "IconChallengeHint" with it
-    bool32 mBlockInput;               // 0x058 (name ours) [R] 0; [U] cFEStateNet::onDisconnectedPopupEvent/cFEStateNet::onNetInterruptedPopupEvent set 1 before pushing
+    bool32 mBlockInput;             // 0x058 (name ours) [R] 0; [U] onDisconnectedPopupEvent and
+                                    //       onNetInterruptedPopupEvent set 1 before pushing
                                     //       cFEStateLogin; cFEStateNet_onInputBegin (slot 7, the onInputBegin
                                     //       override) returns it (input swallowed while set)
     char mszMaskedText[0x40];       // 0x05C [U] cFEStateNet::setMaskedText writes one '*' per character of its string (at most 0x3F;

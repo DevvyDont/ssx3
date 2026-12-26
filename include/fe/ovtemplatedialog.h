@@ -84,7 +84,9 @@ struct cOVTemplate_Dialog : public cOVState {
     virtual void onUpdate();
 };
 
-inline cOVTemplate_Dialog::cOVTemplate_Dialog(cUIEngine* engine, tOVStateEnum overlayId) : cOVState(engine, overlayId) {}
+inline cOVTemplate_Dialog::cOVTemplate_Dialog(cUIEngine* engine, tOVStateEnum overlayId) : cOVState(engine, overlayId)
+{
+}
 
 CHECK_OFFSET(cOVTemplate_Dialog, mDialogType, 0x9C);
 CHECK_SIZE(cOVTemplate_Dialog, 0xA0);
@@ -251,7 +253,9 @@ struct cOVTemplate_Simple : public cOVState {
     static int optionLabelTable[2] __asm__("cOVTemplate_Simple_optionLabelTable");
 };
 
-inline cOVTemplate_Simple::cOVTemplate_Simple(cUIEngine* engine, tOVStateEnum overlayId) : cOVState(engine, overlayId) {}
+inline cOVTemplate_Simple::cOVTemplate_Simple(cUIEngine* engine, tOVStateEnum overlayId) : cOVState(engine, overlayId)
+{
+}
 
 CHECK_SIZE(cOVTemplate_Simple, 0x9C);
 RETAIL_VTABLE_ALIAS("_vt$18cOVTemplate_Simple", "cOVTemplate_Simple_vtbl")

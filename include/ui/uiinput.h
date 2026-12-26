@@ -25,8 +25,7 @@ struct cUIInput {
     char unk_5[0x3];                // 0x5 padding
     // 0x8: the vptr. [U] the destructor restores cUIInput's vtable. Slots: [R] cUIInput_vtbl's 46 entries; [O] On Tour's
     //   virtuals, same names and order (setPadNum's unsigned char too: retail callers pass the pad number as a byte).
-    // 1; inline and empty: cFEInput's destructor inlines it (retail's out-of-line copy cUIInput::~cUIInput stays a
-    // C function)
+    // 1
     virtual ~cUIInput() {}
     virtual bool getState(char) const { return false; }                    // 2
     virtual bool isStart() const { return false; }                               // 3

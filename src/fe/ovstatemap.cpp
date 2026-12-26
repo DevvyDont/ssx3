@@ -270,7 +270,8 @@ struct tMapColour : tARGB {
  * Handles the session map's widget events: pick a session, confirm or cancel, and button highlights.
  *
  * kONNEXT with the popup closed opens it for the picked session (misc data into mSelectedSessionPoint). With it open,
- * "No" closes it; "Yes" stores the session in the mission interface's nextSessionID, sets cOVStateManager::mStatus = kOVSTATUS_PURGENORMAL,
+ * "No" closes it; "Yes" stores the session in the mission interface's nextSessionID, sets cOVStateManager::mStatus =
+ * kOVSTATUS_PURGENORMAL,
  * pops the pause-mode stack (cPauseState_Stack/cPauseState_StackIdx into cPauseState_Flags), calls cGame_setState(game,
  * 0xF, 0, 0) and closes the overlay (cOVState_MAP::cleanupIndicators, cOVState_MAP::setupScreenExit).
  *

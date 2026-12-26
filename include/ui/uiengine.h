@@ -98,8 +98,7 @@ public:
     // cFECustom ctors cFECustom_vtbl. Slots [R] that table, names and return types [O]; parameters from the
     // cFECustom implementations (fe/fereal), which take and every caller passes an int state argument (On Tour:
     // void* pData):
-    // slot 1; inline and empty: cFECustom's destructor inlines it (retail's out-of-line copy
-    // cUICustomInterface::~cUICustomInterface stays a C function)
+    // slot 1
     virtual ~cUICustomInterface() {}
     virtual void onUpdate() {}                                            // slot 2
     virtual bool onScreenEvent(cUIScreen*, unsigned int) { return false; } // slot 3
@@ -134,8 +133,7 @@ public:
     };
     // 0x000: the vptr only ([O] On Tour size 0x4). [R] cUISoundInterface_vtbl (cUISoundInterface::cUISoundInterface;
     // the cFESound / cOVSound dtors restore it); cFESound::cFESound stores cFESound_vtbl. Slots [R], names [O]:
-    // slot 1; inline and empty: cFESound's and cOVSound's destructors inline it (retail's out-of-line copy
-    // cUISoundInterface::~cUISoundInterface stays a C function)
+    // slot 1
     virtual ~cUISoundInterface() {}
     // the constructor: out of line ([R] cUISoundInterface::cUISoundInterface, ui/uistate.cpp)
     cUISoundInterface();

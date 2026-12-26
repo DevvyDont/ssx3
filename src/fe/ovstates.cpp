@@ -269,7 +269,8 @@ void cOVStateManager::gotoOverlay(eGFState mode)
         }
         break;
     case kGFSM_PostEvent: {
-        PC_HOOK(freeride_overlay, &gameMode, &gameEvent); // PC: a standalone free ride's results (pc/tracks/freeride.cpp)
+        // PC: a standalone free ride's results (pc/tracks/freeride.cpp)
+        PC_HOOK(freeride_overlay, &gameMode, &gameEvent);
         cBENetworkInterface* network = (cBENetworkInterface*)SSXApp->getBE()->getInterface(kInt_Network);
         if (gameMode == kGAMEMODE_FREERIDE) {
             mStatus = kOVSTATUS_GOTOMAP;
@@ -294,7 +295,8 @@ void cOVStateManager::gotoOverlay(eGFState mode)
                 overlay = getResultsOverlay(gameEvent, heat);
             }
         }
-        PC_HOOK(career_rewards, gameEvent, heat, (int*)&overlay); // PC: an online career's event: this rider's awards (pc/ctm)
+        // PC: an online career's event: this rider's awards (pc/ctm)
+        PC_HOOK(career_rewards, gameEvent, heat, (int*)&overlay);
         // No replay behind a peak challenge's results.
         bool bReplay = !isEvent(gameEvent, kGAMEEVENT_TIME_PEAK1) && !isEvent(gameEvent, kGAMEEVENT_TIME_PEAK2)
                        && !isEvent(gameEvent, kGAMEEVENT_TIME_PEAK3) && !isEvent(gameEvent, kGAMEEVENT_POINTS_PEAK1)

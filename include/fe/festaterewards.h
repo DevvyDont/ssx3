@@ -58,9 +58,7 @@ struct cFEStateRewardGalleryBase : public cFEState {
     //   mpScreen: [U] the gallery screen
     //   mUserNum: [U] the controlling player
     // --- cFEStateRewardGalleryBase
-    // inline: the six galleries' destructors inline it (retail's out-of-line copy
-    // cFEStateRewardGalleryBase::~cFEStateRewardGalleryBase stays a C function). The qualified call is the base's own
-    // purgeRewards, the one a destructor runs.
+    // (The qualified call is the base's own purgeRewards, the one a destructor runs.)
     virtual ~cFEStateRewardGalleryBase()
     {
         cFEStateRewardGalleryBase::purgeRewards();
@@ -288,7 +286,8 @@ struct cFEStateRewardGalleryTradingCards : public cFEStateRewardGalleryBase {
                                     //       returns one, getIconID reads its icon name
 
     cFEStateRewardGalleryTradingCards(cUIEngine* pEngine, signed char userNum, int inStore);
-    cFEStateRewardGalleryTradingCards() RETAIL_CTOR_NAME("cFEStateRewardGalleryTradingCards1__33cFEStateRewardGalleryTradingCards");
+    cFEStateRewardGalleryTradingCards()
+        RETAIL_CTOR_NAME("cFEStateRewardGalleryTradingCards1__33cFEStateRewardGalleryTradingCards");
 
     virtual ~cFEStateRewardGalleryTradingCards() {}
     virtual void allocRewards();
@@ -343,7 +342,8 @@ struct cFEStateRewardGalleryConceptArts : public cFEStateRewardGalleryBase {
                                     //       returns one, getIconID reads its icon name
 
     cFEStateRewardGalleryConceptArts(cUIEngine* pEngine, signed char userNum, int inStore);
-    cFEStateRewardGalleryConceptArts() RETAIL_CTOR_NAME("cFEStateRewardGalleryConceptArts1__32cFEStateRewardGalleryConceptArts");
+    cFEStateRewardGalleryConceptArts()
+        RETAIL_CTOR_NAME("cFEStateRewardGalleryConceptArts1__32cFEStateRewardGalleryConceptArts");
 
     virtual ~cFEStateRewardGalleryConceptArts() {}
     virtual void allocRewards();
@@ -502,7 +502,8 @@ struct cFEStateRewardGalleryCheatChars : public cFEStateRewardGalleryBase {
                                     //       returns one; getTextureElement looks up its texture
 
     cFEStateRewardGalleryCheatChars(cUIEngine* pEngine, signed char userNum, int inStore);
-    cFEStateRewardGalleryCheatChars() RETAIL_CTOR_NAME("cFEStateRewardGalleryCheatChars1__31cFEStateRewardGalleryCheatChars");
+    cFEStateRewardGalleryCheatChars()
+        RETAIL_CTOR_NAME("cFEStateRewardGalleryCheatChars1__31cFEStateRewardGalleryCheatChars");
 
     virtual ~cFEStateRewardGalleryCheatChars() {}
     virtual const cTextureElement* getTextureElement(int index);

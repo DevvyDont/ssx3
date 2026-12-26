@@ -18,7 +18,8 @@
 // the shared icons and font, then cHUDRadar::calcLayout lays it out), 1-player render cHUDRadar::renderTracker, split-screen render
 // cHUDRadar::renderSplitTracker. updateRadarRiders and setRadarRiderResetFlag ... resetRadarRiders are statics (course progress of all riders).
 //
-// A real C++ class (`#pragma interface`; the equate binds g++'s _vt$9cHUDRadar to cHUDRadar_vtbl). Evidence tags: [R] retail ctor / dtor; [U] retail usage
+// A real C++ class (`#pragma interface`; the equate binds g++'s _vt$9cHUDRadar to cHUDRadar_vtbl). Evidence tags: [R]
+// retail ctor / dtor; [U] retail usage
 // (asm of cHUDRadar::calcLayout / cHUDRadar::renderTracker / cHUDRadar::renderSplitTracker; their C views sTrophyBox_EDA0 / sTrophyBox_FB40 /
 // sTrophyBox_20EC18 in src/fe/hudradar.cpp); [P] the preview build.
 
@@ -124,7 +125,8 @@ CHECK_OFFSET(tRadarRiderInfo, mRelLateralPos, 0x10);
 CHECK_OFFSET(tRadarRiderInfo, mRelLateralValid, 0x14);
 CHECK_SIZE(tRadarRiderInfo, 0x18);
 
-// One of the tracker's icons (cHUDRadar::IconTable; name ours): the texture's name, its size on the screen, the texture.
+// One of the tracker's icons (cHUDRadar::IconTable; name ours): the texture's name, its size on the screen, the
+// texture.
 struct tRadarIcon {
     int mHashName;                  // 0x0 [U] init: cUITextureBank::getElementByHashname
     float mWidth;                   // 0x4

@@ -56,7 +56,7 @@ struct cMoviePlayer;
 // members; methods cFECamera() and ~cFECamera()). Retail vtable cFECamera_vtbl (0x0046D8D8: 1 the deleting dtor
 // cFECamera::~cFECamera, 2 / 3 cSimpleCamera's init / update). Its ctor and dtor are inline: cFE::cFE builds the camera
 // with cSimpleCamera::cSimpleCamera and stores cFECamera_vtbl, cFE's destructor ends with the cSimpleCamera_vtbl store
-// of ~cSimpleCamera; retail's out-of-line copy cFECamera::~cFECamera (fe/all_in_one_festate) stays a C function.
+// of ~cSimpleCamera; the copy is in fe/all_in_one_festate.
 struct cFECamera : public cSimpleCamera {
     cFECamera() {}
     ~cFECamera() {}
