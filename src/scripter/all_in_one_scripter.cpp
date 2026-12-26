@@ -1,7 +1,9 @@
 #include "common.h"
 // The inline functions whose copies the HEADER_INCLUDE_ASM lines ask for. The classes with several bases can't be asked
 // for that way: the unit would get their type information, which retail doesn't have. It defines theirs itself.
+#ifndef HOST // the PC takes the headers' inline functions
 #define SCRIPTER_ALL_IN_ONE_SCRIPTER
+#endif
 #ifdef SKIP_ASM
 #pragma implementation "scriptentity.h"
 #pragma implementation "scriptentitycam.h"
@@ -256,7 +258,7 @@ HEADER_INCLUDE_ASM("scripter/all_in_one_scripter", GetSubType__19cScriptEntityCa
 
 //100%
 INCLUDE_ASM("scripter/all_in_one_scripter", _$_23cScriptObjCameraManager);
-#ifdef SKIP_ASM
+#if defined(SKIP_ASM) && defined(SCRIPTER_ALL_IN_ONE_SCRIPTER)
 cScriptObjCameraManager::~cScriptObjCameraManager()
 {
 }
@@ -273,7 +275,7 @@ int cScriptObjCameraManager::GetViewIndex()
 
 //100%
 INCLUDE_ASM("scripter/all_in_one_scripter", _$_12cScriptObjGS);
-#ifdef SKIP_ASM
+#if defined(SKIP_ASM) && defined(SCRIPTER_ALL_IN_ONE_SCRIPTER)
 cScriptObjGS::~cScriptObjGS()
 {
 }
@@ -299,7 +301,7 @@ cScriptEntity* cScriptObjGS::GetScriptEntity(int index)
 
 //100%
 INCLUDE_ASM("scripter/all_in_one_scripter", _$_15cScriptObjEvent);
-#ifdef SKIP_ASM
+#if defined(SKIP_ASM) && defined(SCRIPTER_ALL_IN_ONE_SCRIPTER)
 cScriptObjEvent::~cScriptObjEvent()
 {
 }
@@ -328,7 +330,7 @@ HEADER_INCLUDE_ASM("scripter/all_in_one_scripter", IsVideoEnginePlaying__10cVidE
 
 //100%
 INCLUDE_ASM("scripter/all_in_one_scripter", IsNISActive__16cSSXScriptEngine);
-#ifdef SKIP_ASM
+#if defined(SKIP_ASM) && defined(SCRIPTER_ALL_IN_ONE_SCRIPTER)
 bool cSSXScriptEngine::IsNISActive()
 {
     return mPlayingNISList != keNISList_Num;
@@ -337,7 +339,7 @@ bool cSSXScriptEngine::IsNISActive()
 
 //100%
 INCLUDE_ASM("scripter/all_in_one_scripter", GetActiveNIS__16cSSXScriptEngine);
-#ifdef SKIP_ASM
+#if defined(SKIP_ASM) && defined(SCRIPTER_ALL_IN_ONE_SCRIPTER)
 int cSSXScriptEngine::GetActiveNIS()
 {
     return mPlayingNISList;
@@ -346,7 +348,7 @@ int cSSXScriptEngine::GetActiveNIS()
 
 //100%
 INCLUDE_ASM("scripter/all_in_one_scripter", IsBankAvailable__16cSSXScriptEnginei);
-#ifdef SKIP_ASM
+#if defined(SKIP_ASM) && defined(SCRIPTER_ALL_IN_ONE_SCRIPTER)
 bool cSSXScriptEngine::IsBankAvailable(int bankNum)
 {
     return mScriptDataBanks[bankNum].asyncHandle == 0 && mScriptDataBanks[bankNum].dataBankHandle == 0;

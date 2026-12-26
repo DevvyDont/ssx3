@@ -1,6 +1,8 @@
 // This unit defines the rails' small functions itself, not through the pragma below: their classes have several bases,
 // and it would get their type information, which retail doesn't have.
+#ifndef HOST // the PC takes the headers' inline functions
 #define OBJECT_ALL_IN_ONE_OBJECT
+#endif
 #ifdef SKIP_ASM
 // The inline functions whose copies the HEADER_INCLUDE_ASM lines ask for.
 #pragma implementation "objnode.h"
@@ -2772,7 +2774,7 @@ int cSpringRailNode::getMesh(int seg)
 
 //100%
 INCLUDE_ASM("object/all_in_one_object", updateMat__13cFlexRailNodeR8t4MatrixRC8t4VectorN32);
-#ifdef SKIP_ASM
+#if defined(SKIP_ASM) && defined(OBJECT_ALL_IN_ONE_OBJECT)
 void cFlexRailNode::updateMat(t4Matrix& mat, const t4Vector& p0, const t4Vector& p1, const t4Vector& p2,
                               const t4Vector& p3)
 {
