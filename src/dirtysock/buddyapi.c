@@ -1,13 +1,78 @@
 #include "common.h"
-#include "seg/dirtynet.h"
+#include "eevarargs.h"
 #include "seg/buddyapi.h"
 #include "dirtysock/sortlist.h"
 #include "dirtysock/tags.h"
 #include "ealib/lobbyapi.h"
 #include "libc.h"
+#include "seg/dirtynet.h"
 
 //100%
-INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_logPacket);
+INCLUDE_ASM("dirtysock/buddyapi", LobbyUtil_findCodeName);
+#ifdef SKIP_ASM
+// From peak3project's fork (github.com/peak3project/ssx3).
+struct sE { int key; short code; short pad; char* name; };
+extern struct sE LobbyUtil_codeNameTable[];
+/**
+ * Finds the first table entry for a key whose code is in a list, and copies its name.
+ *
+ * Scans LobbyUtil_codeNameTable (12-byte entries: key, code, name; ended by key 0) for entries with @p key; for the first whose code
+ * is among the @p n codes of @p list, copies its name into @p x with cDirtysock_tag_TagFieldDupl. BuddyApi_parsePresence calls
+ * it; @p self is not used.
+ *
+ * @param key  the key to match
+ * @param list  the accepted codes
+ * @param n  how many codes
+ * @param x  the name output
+ * @param y  the output size
+ * @return the matched code, or 0
+ */
+short LobbyUtil_findCodeName(void* self, int key, short* list, int n, char* x, int y) {
+    int i, j;
+    if (LobbyUtil_codeNameTable[0].key) {
+        for (i = 0; LobbyUtil_codeNameTable[i].key; i++) {
+            if (LobbyUtil_codeNameTable[i].key == key) {
+                for (j = 0; j < n; j++) {
+                    if (list[j] == LobbyUtil_codeNameTable[i].code) {
+                        cDirtysock_tag_TagFieldDupl(x, y, LobbyUtil_codeNameTable[i].name);
+                        return LobbyUtil_codeNameTable[i].code;
+                    }
+                }
+            }
+        }
+    }
+    return 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("dirtysock/buddyapi", BuddyApi_debugPrintf);
+#ifdef SKIP_ASM
+// From peak3project's fork (github.com/peak3project/ssx3).
+
+/**
+ * Formats a debug line for a buddy-API object and passes it to its log callback.
+ *
+ * Formats into a 4 KB stack buffer (vsprintf, vsprintf) and, when the callback at +0x508 is set, calls it with the
+ * user word at +0x504 and the text.
+ *
+ * @param buddyApi  the buddy-API object
+ * @param fmt  the printf format, followed by its arguments
+ */
+void BuddyApi_debugPrintf(BuddyApiRefT* buddyApi, const char* fmt, ...) {
+    char buf[0x1000];
+    va_list ap;
+    va_start(ap, fmt);
+    vsprintf(buf, fmt, ap);
+    va_end(ap);
+    if (buddyApi->mpDebugProc) {
+        buddyApi->mpDebugProc(buddyApi->mpDebugData, buf);
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("dirtysock/buddyapi", BuddyApi_logPacket);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern char str_null_data_b_FF40[] __asm__("str_null_data_b");
@@ -80,7 +145,7 @@ void BuddyApi_logPacket_impl(char *self, char *x, struct I_FF40 *info) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_sendCommand);
+INCLUDE_ASM("dirtysock/buddyapi", BuddyApi_sendCommand);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern char str_send[];
@@ -110,7 +175,7 @@ void BuddyApi_sendCommand(int* buddyApi, int cmdTag, int message) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_stripNameSuffix);
+INCLUDE_ASM("dirtysock/buddyapi", BuddyApi_stripNameSuffix);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /**
@@ -129,11 +194,8 @@ void BuddyApi_stripNameSuffix(char* name) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_deliverChatMessage);
+INCLUDE_ASM("dirtysock/buddyapi", BuddyApi_deliverChatMessage);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-extern char* cDirtysock_tag_TagFieldFind(const char* tag, const char* key);
-extern int cDirtysock_tag_TagFieldSetString(char* dst, int len, const char* key, const char* val);
 /**
  * Splits the sender of a received buddy message into user, domain and resource fields and hands it to the message
  * callback as a 'chat' message.
@@ -153,7 +215,7 @@ void BuddyApi_deliverChatMessage(char* self, int* ev) {
     char* domainSep;
     char* resourceSep;
     cDirtysock_tag_TagFieldDupl(tag, 0x800, (char*)ev[3]);
-    cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(tag, "USER"), (char*)name, 0x100, "");
+    cDirtysock_tag_TagFieldGetString(((char*)cDirtysock_tag_TagFieldFind(tag, "USER")), (char*)name, 0x100, "");
     nm = (char*)name;
     cDirtysock_tag_TagFieldDelete(tag, "USER");
     domainSep = strchr(nm, '@');
@@ -175,7 +237,7 @@ void BuddyApi_deliverChatMessage(char* self, int* ev) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_parsePresence);
+INCLUDE_ASM("dirtysock/buddyapi", BuddyApi_parsePresence);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // Fills the output record from the event tag fields.
@@ -207,7 +269,7 @@ void BuddyApi_parsePresence(BuddyApiRefT* self, char* ev, char* out) {
     out[164] = 0;
     out[84] = 0;
     out[0x40] = 0;
-    cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(*(char**)(ev + 0xC), "SHOW"), buf, 0x100, "");
+    cDirtysock_tag_TagFieldGetString(((char*)cDirtysock_tag_TagFieldFind(*(char**)(ev + 0xC), "SHOW")), buf, 0x100, "");
     while (i < 6) {
         if (strcmp((const char*)BuddyApi_showNameTable[i], buf) == 0) {
             out[167] = i;
@@ -215,7 +277,7 @@ void BuddyApi_parsePresence(BuddyApiRefT* self, char* ev, char* out) {
         }
         i++;
     }
-    foundField = cDirtysock_tag_TagFieldFind(*(char**)(ev + 0xC), "PROD");
+    foundField = ((char*)cDirtysock_tag_TagFieldFind(*(char**)(ev + 0xC), "PROD"));
     if (foundField) {
         *(int*)(out + 0xA8) |= 0x2000;
     }
@@ -228,8 +290,9 @@ void BuddyApi_parsePresence(BuddyApiRefT* self, char* ev, char* out) {
         out[165] = w;
     } else {
         i = 0;
-        cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(*(char**)(ev + 0xC), "STAT"), buf, 0x100, "");
-        fourcc = cDirtysock_tag_TagFieldGetFourCC(cDirtysock_tag_TagFieldFind(buf, "P"), 0);
+        cDirtysock_tag_TagFieldGetString(((char*)cDirtysock_tag_TagFieldFind(*(char**)(ev + 0xC), "STAT")), buf, 0x100,
+            "");
+        fourcc = cDirtysock_tag_TagFieldGetFourCC(((char*)cDirtysock_tag_TagFieldFind(buf, "P")), 0);
         if (self->mNumLangs > 0) {
             langSlot = (char*)&self->mLangs[0];
             for (; i < self->mNumLangs; i++, langSlot += 2) {
@@ -237,7 +300,7 @@ void BuddyApi_parsePresence(BuddyApiRefT* self, char* ev, char* out) {
                 key[0] = w >> 8;
                 key[1] = w;
                 key[2] = 0;
-                foundField = cDirtysock_tag_TagFieldFind(buf, key);
+                foundField = ((char*)cDirtysock_tag_TagFieldFind(buf, key));
                 if (foundField) {
                     unsigned char langHigh, langLow;
                     cDirtysock_tag_TagFieldGetString(foundField, out + 0x54, 80, "");
@@ -265,7 +328,7 @@ void BuddyApi_parsePresence(BuddyApiRefT* self, char* ev, char* out) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_sendPresence);
+INCLUDE_ASM("dirtysock/buddyapi", BuddyApi_sendPresence);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /**
@@ -295,7 +358,7 @@ void BuddyApi_sendPresence(BuddyApiRefT* buddyRef) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_setState);
+INCLUDE_ASM("dirtysock/buddyapi", BuddyApi_setState);
 #ifdef SKIP_ASM
 /**
  * Sets the buddy client's connection state and reports it to the connect callback.
@@ -322,7 +385,7 @@ void BuddyApi_setState(int* buddyApi, int state) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_armRequest);
+INCLUDE_ASM("dirtysock/buddyapi", BuddyApi_armRequest);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct S0658E { int kind, seq, deadline, userData, callback; };
@@ -358,7 +421,7 @@ void BuddyApi_armRequest(struct S0658* buddyRef, int idx, int callback, int user
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_create);
+INCLUDE_ASM("dirtysock/buddyapi", BuddyApi_create);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern void* lobbyman_alloc(int);
@@ -387,7 +450,7 @@ int* BuddyApi_create(const char* product, const char* version) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_destroy);
+INCLUDE_ASM("dirtysock/buddyapi", BuddyApi_destroy);
 #ifdef SKIP_ASM
 extern void NetSession_destroy_view(int) __asm__("NetSession_destroy");
 extern void lobbyman_free(void*);
@@ -412,7 +475,7 @@ void BuddyApi_destroy(struct BuddyApiRefT* buddyRef) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_getState);
+INCLUDE_ASM("dirtysock/buddyapi", BuddyApi_getState);
 #ifdef SKIP_ASM
 /**
  * Returns the buddy client's connection state (+0x8; see BuddyApi_setState).
@@ -427,7 +490,7 @@ int BuddyApi_getState(int* buddyApi) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_setDebugHook);
+INCLUDE_ASM("dirtysock/buddyapi", BuddyApi_setDebugHook);
 #ifdef SKIP_ASM
 /**
  * Installs the buddy client's debug-print hook.
@@ -447,7 +510,7 @@ void BuddyApi_setDebugHook(int* buddyApi, int debugContext, int debugFunc) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_configure);
+INCLUDE_ASM("dirtysock/buddyapi", BuddyApi_configure);
 #ifdef SKIP_ASM
 /**
  * Sets the buddy client's presence text, product key, languages and name policy before connecting.
@@ -490,10 +553,8 @@ int BuddyApi_configure(BuddyApiRefT* buddyApi, const char* src, int key, char* l
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_connect);
+INCLUDE_ASM("dirtysock/buddyapi", BuddyApi_connect);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-extern char* strcpy(char* d, const char* s);
 extern int SocketLookup_view(int, int) __asm__("SocketLookup");
 /**
  * Starts connecting the buddy client to a buddy server and prepares the login packet.
@@ -568,7 +629,7 @@ int BuddyApi_connect(BuddyApiRefT* self, int serverName, int port, int ms, char*
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_disconnect);
+INCLUDE_ASM("dirtysock/buddyapi", BuddyApi_disconnect);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // (prototype from their definition at line 249)
@@ -604,7 +665,7 @@ int BuddyApi_disconnect(struct BuddyApiRefT* buddyRef) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_freeRoster);
+INCLUDE_ASM("dirtysock/buddyapi", BuddyApi_freeRoster);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern int HashTable_takeAny_view(int) __asm__("HashTable_takeAny");
@@ -648,7 +709,7 @@ void BuddyApi_freeRoster(struct BuddyApiRefT* sp) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_requestRoster);
+INCLUDE_ASM("dirtysock/buddyapi", BuddyApi_requestRoster);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern int SortList_bumpChanged(int, int);
@@ -691,7 +752,7 @@ void* BuddyApi_requestRoster(BuddyApiRefT* self, int rosterCallback, int rosterU
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_getRoster);
+INCLUDE_ASM("dirtysock/buddyapi", BuddyApi_getRoster);
 #ifdef SKIP_ASM
 /**
  * Returns the buddy client's roster list (+0x4A8; 0 before BuddyApi_requestRoster).
@@ -706,7 +767,7 @@ int BuddyApi_getRoster(int* buddyApi) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_addUser);
+INCLUDE_ASM("dirtysock/buddyapi", BuddyApi_addUser);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern int HashTable_findString(int, int);
@@ -787,7 +848,7 @@ int BuddyApi_addUser(BuddyApiRefT* self, char* buddyRecord, int callback, int us
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_removeUser);
+INCLUDE_ASM("dirtysock/buddyapi", BuddyApi_removeUser);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern void HashTable_removeString_view(int, char*) __asm__("HashTable_removeString");
@@ -862,7 +923,7 @@ int BuddyApi_removeUser(BuddyApiRefT* self, char* name, int callback, int userDa
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_findRosterEntry);
+INCLUDE_ASM("dirtysock/buddyapi", BuddyApi_findRosterEntry);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /**
@@ -885,7 +946,7 @@ int BuddyApi_findRosterEntry(int* buddyApi, int buddyName) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_clearPresenceTexts);
+INCLUDE_ASM("dirtysock/buddyapi", BuddyApi_clearPresenceTexts);
 #ifdef SKIP_ASM
 /**
  * Clears the buddy client's presence product text (+0x40) and status text (+0x140).
@@ -900,7 +961,7 @@ void BuddyApi_clearPresenceTexts(char* buddyApi) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_setProductText);
+INCLUDE_ASM("dirtysock/buddyapi", BuddyApi_setProductText);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /**
@@ -917,7 +978,7 @@ void BuddyApi_setProductText(char* buddyApi, const char* src) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_setStatusText);
+INCLUDE_ASM("dirtysock/buddyapi", BuddyApi_setStatusText);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /**
@@ -937,7 +998,7 @@ void BuddyApi_setStatusText(char* buddyApi, const char* val, const char* key) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_setPresence);
+INCLUDE_ASM("dirtysock/buddyapi", BuddyApi_setPresence);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /**
@@ -982,7 +1043,7 @@ int BuddyApi_setPresence(BuddyApiRefT* buddyRef, char* resourceText, int st, int
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_sendMessage);
+INCLUDE_ASM("dirtysock/buddyapi", BuddyApi_sendMessage);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /**
@@ -999,8 +1060,8 @@ INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_sendMessage);
  * @return 0, or -3 when refused
  */
 int BuddyApi_sendMessage(int* buddyRef, char* tag, int callback, int userData, int timeoutSecs) {
-    if (cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(tag, "BODY"), 0, 0, "") < 0x40) {
-        if (cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(tag, "SUBJ"), 0, 0, "") <= 0) {
+    if (cDirtysock_tag_TagFieldGetString(((char*)cDirtysock_tag_TagFieldFind(tag, "BODY")), 0, 0, "") < 0x40) {
+        if (cDirtysock_tag_TagFieldGetString(((char*)cDirtysock_tag_TagFieldFind(tag, "SUBJ")), 0, 0, "") <= 0) {
             BuddyApi_armRequest(buddyRef, 2, callback, userData, timeoutSecs);
             BuddyApi_sendCommand(buddyRef, 0x53454E44, (int)tag);
             return 0;
@@ -1011,7 +1072,7 @@ int BuddyApi_sendMessage(int* buddyRef, char* tag, int callback, int userData, i
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_setReceiveCallback);
+INCLUDE_ASM("dirtysock/buddyapi", BuddyApi_setReceiveCallback);
 #ifdef SKIP_ASM
 /**
  * Installs the buddy client's receive callback (+0x4B0) and its user data (+0x4AC).
@@ -1030,7 +1091,7 @@ void BuddyApi_setReceiveCallback(int* buddyApi, int callback, int userData) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_update);
+INCLUDE_ASM("dirtysock/buddyapi", BuddyApi_update);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern char str_connecting_to_pct_08x_pct_d_b[];
@@ -1206,20 +1267,22 @@ void BuddyApi_update(struct Conn_17D8* self) {
             self->admnCb(self, &ev, self->admnCtx);
         }
         if (ev.type == 0x52474554) {
-            if (cDirtysock_tag_TagFieldGetNumber(cDirtysock_tag_TagFieldFind(ev.data, "ID"), 0) == 2) {
-                self->rostCount = cDirtysock_tag_TagFieldGetNumber(cDirtysock_tag_TagFieldFind(ev.data, "SIZE"), 0);
+            if (cDirtysock_tag_TagFieldGetNumber(((char*)cDirtysock_tag_TagFieldFind(ev.data, "ID")), 0) == 2) {
+                self->rostCount = cDirtysock_tag_TagFieldGetNumber(((char*)cDirtysock_tag_TagFieldFind(ev.data,
+                    "SIZE")),
+                        0);
                 done = self->rostCount == 0;
             }
         }
         if (ev.type == 0x524F5354 && self->roster != 0) {
             flags = 4;
-            id = cDirtysock_tag_TagFieldGetNumber(cDirtysock_tag_TagFieldFind(ev.data, "ID"), 0);
+            id = cDirtysock_tag_TagFieldGetNumber(((char*)cDirtysock_tag_TagFieldFind(ev.data, "ID")), 0);
             if (id != 1) flags = 0;
             if (id == 2) flags = 0x200;
             if (flags == 0x200) {
                 if (--self->rostCount == 0) done = 1;
             }
-            cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(ev.data, "USER"), name, 0x20, "");
+            cDirtysock_tag_TagFieldGetString(((char*)cDirtysock_tag_TagFieldFind(ev.data, "USER")), name, 0x20, "");
             BuddyApi_stripNameSuffix(name);
             if (self->mAllowDottedNames != 0 || strchr(name, '.') == 0) {
                 id = HashTable_findString(self->names, (int)name);
@@ -1235,7 +1298,8 @@ void BuddyApi_update(struct Conn_17D8* self) {
                 if (id != 0) {
                     ent = (char*)SortList_getValue(self->roster, id);
                     if (ent != 0) {
-                        cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(ev.data, "GROUP"), ent + 0x20,
+                        cDirtysock_tag_TagFieldGetString(((char*)cDirtysock_tag_TagFieldFind(ev.data, "GROUP")),
+                            ent + 0x20,
                                                          0x20, "");
                         if (flags != 0) {
                             *(int*)(ent + 0xA8) = (*(int*)(ent + 0xA8) | flags) & ~0x100000;
@@ -1245,7 +1309,7 @@ void BuddyApi_update(struct Conn_17D8* self) {
             }
         }
         if (ev.type == 0x50474554 && self->roster != 0) {
-            cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(ev.data, "USER"), name, 0x20, "");
+            cDirtysock_tag_TagFieldGetString(((char*)cDirtysock_tag_TagFieldFind(ev.data, "USER")), name, 0x20, "");
             BuddyApi_stripNameSuffix(name);
             id = HashTable_findString(self->names, (int)name);
             if (id != 0) {
@@ -1260,7 +1324,7 @@ void BuddyApi_update(struct Conn_17D8* self) {
         }
         if (ev.type == 0x52414444 && self->roster != 0) {
             ev.kind = 0x61646475;
-            id = cDirtysock_tag_TagFieldGetNumber(cDirtysock_tag_TagFieldFind(ev.data, "ID"), 0);
+            id = cDirtysock_tag_TagFieldGetNumber(((char*)cDirtysock_tag_TagFieldFind(ev.data, "ID")), 0);
             for (i = 0; (ent = (char*)SortList_getAt(self->roster, i)) != 0; i++) {
                 if ((*(int*)(ent + 0xA8) & 0x10000) && *(int*)(ent + 0xAC) == id) {
                     if (ev.arg != 0) {
@@ -1272,7 +1336,9 @@ void BuddyApi_update(struct Conn_17D8* self) {
                         SortList_remove(self->roster, f17_EED08(self->names, ent));
                         lobbyman_free(ent);
                     } else {
-                        cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(ev.data, "FUSR"), name, 0x20, "");
+                        cDirtysock_tag_TagFieldGetString(((char*)cDirtysock_tag_TagFieldFind(ev.data, "FUSR")), name,
+                            0x20,
+                                "");
                         BuddyApi_stripNameSuffix(name);
                         if (name[0] != 0 && (unsigned int)strlen(name) < 0x20) {
                             int k = f17_EED08(self->names, ent);
@@ -1293,7 +1359,8 @@ void BuddyApi_update(struct Conn_17D8* self) {
             SortList_bumpChanged(self->roster, 1);
         }
         if (ev.type == 0x5244454C && self->req[1].cb != 0) {
-            if (cDirtysock_tag_TagFieldGetNumber(cDirtysock_tag_TagFieldFind(ev.data, "ID"), 0) == self->req[1].seq) {
+            if (cDirtysock_tag_TagFieldGetNumber(((char*)cDirtysock_tag_TagFieldFind(ev.data, "ID")),
+                0) == self->req[1].seq) {
                 ev.kind = 0x64656C75;
                 self->req[1].cb(self, &ev, self->req[1].ctx);
                 self->req[1].cb = 0;
@@ -1316,180 +1383,6 @@ void BuddyApi_update(struct Conn_17D8* self) {
         ev.arg = 0;
         ev.data = (char*)self->roster;
         self->rostCb(self, &ev, self->rostCtx);
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_2F0F40", LobbyMd5_transform);
-#ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-
-#define MD5_F(x, y, z) ((z) ^ (((y) ^ (z)) & (x)))
-#define MD5_G(x, y, z) ((y) ^ (((x) ^ (y)) & (z)))
-#define MD5_H(x, y, z) ((x) ^ (y) ^ (z))
-#define MD5_I(x, y, z) ((y) ^ ((x) | ~(z)))
-#define MD5_STEP(f, a, b, c, d, x, s, ac)     { (a) += f((b), (c), (d)) + (x) + (unsigned int)(ac);       (a) = ((a) << (s)) | ((a) >> (32 - (s)));       (a) += (b); }
-struct Md5Ctx { unsigned int count; unsigned int state[4]; unsigned char buf[64]; };
-/**
- * Runs the MD5 compression function on the 64-byte block buffered in an MD5 context.
- *
- * Loads the block (+0x14) as sixteen little-endian words, runs the four MD5 rounds of sixteen steps with the standard
- * constants and shifts, and adds the result into the state words (+0x4..+0x10). LobbyMd5_update calls it each time the
- * buffer fills.
- *
- * @param ctx  the MD5 context: byte count, four state words, 64-byte block
- */
-void LobbyMd5_transform(struct Md5Ctx* ctx) {
-    struct Md5Ctx* st = ctx;
-    unsigned int x[16];
-    unsigned int a, b, c, d;
-    unsigned char* srcByte;
-    unsigned int* dstWord;
-    dstWord = x + 16;
-    a = 16;
-    srcByte = st->buf + 64;
-    do {
-        dstWord--;
-        b = *--srcByte;
-        a--;
-        b = (b << 8) + *--srcByte;
-        b = (b << 8) + *--srcByte;
-        b = (b << 8) + *--srcByte;
-        *dstWord = b;
-    } while (a);
-    a = st->state[0];
-    b = st->state[1];
-    c = st->state[2];
-    d = st->state[3];
-    MD5_STEP(MD5_F, a, b, c, d, x[0], 7, 0xD76AA478U);
-    MD5_STEP(MD5_F, d, a, b, c, x[1], 12, 0xE8C7B756U);
-    MD5_STEP(MD5_F, c, d, a, b, x[2], 17, 0x242070DBU);
-    MD5_STEP(MD5_F, b, c, d, a, x[3], 22, 0xC1BDCEEEU);
-    MD5_STEP(MD5_F, a, b, c, d, x[4], 7, 0xF57C0FAFU);
-    MD5_STEP(MD5_F, d, a, b, c, x[5], 12, 0x4787C62AU);
-    MD5_STEP(MD5_F, c, d, a, b, x[6], 17, 0xA8304613U);
-    MD5_STEP(MD5_F, b, c, d, a, x[7], 22, 0xFD469501U);
-    MD5_STEP(MD5_F, a, b, c, d, x[8], 7, 0x698098D8U);
-    MD5_STEP(MD5_F, d, a, b, c, x[9], 12, 0x8B44F7AFU);
-    MD5_STEP(MD5_F, c, d, a, b, x[10], 17, 0xFFFF5BB1U);
-    MD5_STEP(MD5_F, b, c, d, a, x[11], 22, 0x895CD7BEU);
-    MD5_STEP(MD5_F, a, b, c, d, x[12], 7, 0x6B901122U);
-    MD5_STEP(MD5_F, d, a, b, c, x[13], 12, 0xFD987193U);
-    MD5_STEP(MD5_F, c, d, a, b, x[14], 17, 0xA679438EU);
-    MD5_STEP(MD5_F, b, c, d, a, x[15], 22, 0x49B40821U);
-    MD5_STEP(MD5_G, a, b, c, d, x[1], 5, 0xF61E2562U);
-    MD5_STEP(MD5_G, d, a, b, c, x[6], 9, 0xC040B340U);
-    MD5_STEP(MD5_G, c, d, a, b, x[11], 14, 0x265E5A51U);
-    MD5_STEP(MD5_G, b, c, d, a, x[0], 20, 0xE9B6C7AAU);
-    MD5_STEP(MD5_G, a, b, c, d, x[5], 5, 0xD62F105DU);
-    MD5_STEP(MD5_G, d, a, b, c, x[10], 9, 0x02441453U);
-    MD5_STEP(MD5_G, c, d, a, b, x[15], 14, 0xD8A1E681U);
-    MD5_STEP(MD5_G, b, c, d, a, x[4], 20, 0xE7D3FBC8U);
-    MD5_STEP(MD5_G, a, b, c, d, x[9], 5, 0x21E1CDE6U);
-    MD5_STEP(MD5_G, d, a, b, c, x[14], 9, 0xC33707D6U);
-    MD5_STEP(MD5_G, c, d, a, b, x[3], 14, 0xF4D50D87U);
-    MD5_STEP(MD5_G, b, c, d, a, x[8], 20, 0x455A14EDU);
-    MD5_STEP(MD5_G, a, b, c, d, x[13], 5, 0xA9E3E905U);
-    MD5_STEP(MD5_G, d, a, b, c, x[2], 9, 0xFCEFA3F8U);
-    MD5_STEP(MD5_G, c, d, a, b, x[7], 14, 0x676F02D9U);
-    MD5_STEP(MD5_G, b, c, d, a, x[12], 20, 0x8D2A4C8AU);
-    MD5_STEP(MD5_H, a, b, c, d, x[5], 4, 0xFFFA3942U);
-    MD5_STEP(MD5_H, d, a, b, c, x[8], 11, 0x8771F681U);
-    MD5_STEP(MD5_H, c, d, a, b, x[11], 16, 0x6D9D6122U);
-    MD5_STEP(MD5_H, b, c, d, a, x[14], 23, 0xFDE5380CU);
-    MD5_STEP(MD5_H, a, b, c, d, x[1], 4, 0xA4BEEA44U);
-    MD5_STEP(MD5_H, d, a, b, c, x[4], 11, 0x4BDECFA9U);
-    MD5_STEP(MD5_H, c, d, a, b, x[7], 16, 0xF6BB4B60U);
-    MD5_STEP(MD5_H, b, c, d, a, x[10], 23, 0xBEBFBC70U);
-    MD5_STEP(MD5_H, a, b, c, d, x[13], 4, 0x289B7EC6U);
-    MD5_STEP(MD5_H, d, a, b, c, x[0], 11, 0xEAA127FAU);
-    MD5_STEP(MD5_H, c, d, a, b, x[3], 16, 0xD4EF3085U);
-    MD5_STEP(MD5_H, b, c, d, a, x[6], 23, 0x04881D05U);
-    MD5_STEP(MD5_H, a, b, c, d, x[9], 4, 0xD9D4D039U);
-    MD5_STEP(MD5_H, d, a, b, c, x[12], 11, 0xE6DB99E5U);
-    MD5_STEP(MD5_H, c, d, a, b, x[15], 16, 0x1FA27CF8U);
-    MD5_STEP(MD5_H, b, c, d, a, x[2], 23, 0xC4AC5665U);
-    MD5_STEP(MD5_I, a, b, c, d, x[0], 6, 0xF4292244U);
-    MD5_STEP(MD5_I, d, a, b, c, x[7], 10, 0x432AFF97U);
-    MD5_STEP(MD5_I, c, d, a, b, x[14], 15, 0xAB9423A7U);
-    MD5_STEP(MD5_I, b, c, d, a, x[5], 21, 0xFC93A039U);
-    MD5_STEP(MD5_I, a, b, c, d, x[12], 6, 0x655B59C3U);
-    MD5_STEP(MD5_I, d, a, b, c, x[3], 10, 0x8F0CCC92U);
-    MD5_STEP(MD5_I, c, d, a, b, x[10], 15, 0xFFEFF47DU);
-    MD5_STEP(MD5_I, b, c, d, a, x[1], 21, 0x85845DD1U);
-    MD5_STEP(MD5_I, a, b, c, d, x[8], 6, 0x6FA87E4FU);
-    MD5_STEP(MD5_I, d, a, b, c, x[15], 10, 0xFE2CE6E0U);
-    MD5_STEP(MD5_I, c, d, a, b, x[6], 15, 0xA3014314U);
-    MD5_STEP(MD5_I, b, c, d, a, x[13], 21, 0x4E0811A1U);
-    MD5_STEP(MD5_I, a, b, c, d, x[4], 6, 0xF7537E82U);
-    MD5_STEP(MD5_I, d, a, b, c, x[11], 10, 0xBD3AF235U);
-    MD5_STEP(MD5_I, c, d, a, b, x[2], 15, 0x2AD7D2BBU);
-    MD5_STEP(MD5_I, b, c, d, a, x[9], 21, 0xEB86D391U);
-    st->state[0] += a;
-    st->state[1] += b;
-    st->state[2] += c;
-    st->state[3] += d;
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_2F0F40", LobbyMd5_init);
-#ifdef SKIP_ASM
-/**
- * Initialises an MD5 context: byte count 0 and the standard state words 0x67452301, 0xEFCDAB89, 0x98BADCFE, 0x10325476.
- *
- * @param md5Ctx  the context
- */
-// From peak3project's fork (github.com/peak3project/ssx3).
-void LobbyMd5_init(unsigned int* md5Ctx) {
-    md5Ctx[0] = 0;
-    md5Ctx[1] = 0x67452301;
-    md5Ctx[2] = 0xEFCDAB89;
-    md5Ctx[3] = 0x98BADCFE;
-    md5Ctx[4] = 0x10325476;
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_2F0F40", LobbyMd5_update);
-#ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-
-
-
-
-
-/**
- * Feeds bytes into an MD5 context.
- *
- * A negative @p len means @p data is NUL-terminated (its length is counted). Bytes are appended to the block buffer one
- * at a time, counting them in +0x0, and LobbyMd5_transform hashes each full 64-byte block.
- *
- * @param ctx  the MD5 context
- * @param data  bytes to hash
- * @param len  byte count, or negative for a C string
- */
-void LobbyMd5_update(struct Md5Ctx* ctx, unsigned char* data, int len) {
-    unsigned int idx;
-    unsigned char* cursor;
-    cursor = data;
-    if (len < 0) {
-        len = 0;
-        while (data[len]) {
-            len++;
-        }
-    }
-    idx = ctx->count & 0x3F;
-    while (len > 0) {
-        ctx->buf[idx] = *cursor++;
-        ctx->count++;
-        idx++;
-        if (idx == 0x40) {
-            LobbyMd5_transform(ctx);
-            idx = 0;
-        }
-        len--;
     }
 }
 #endif

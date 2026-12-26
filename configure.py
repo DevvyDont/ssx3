@@ -157,7 +157,6 @@ UNIT_CFLAGS = {
     "render/ps2graphicsman": "-fforce-addr",
     # Library tail C units (split 2026-11-10, as in peak3project's fork): these reach .sdata/.sbss globals with lui/%lo
     # and never via $gp.
-    "seg/seg_2F0F40": "-G0",
     "seg/seg_32F020": "-G0",
     # Library tail Phase B (2026-11-14, as in peak3project's fork): the Sony SDK area, libgcc and libstdc++-v2 units
     # built with ee-gcc 2.9 (UNIT_CC_NATIVE below) and the newlib unit. seg_2FE810's libm block loads float constants
