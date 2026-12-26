@@ -1624,6 +1624,12 @@ proves the trusted pipeline end to end; co-op builds on it.
     own start (every machine alike, so no hash could show it). `PcCtmPartnerPlace` runs at each tick's end before race
     tick 0 and at that one: once rider 0 is back on its spawn spot and the partner is more than 15 m away, the partner
     gets the game's own new start (`initAlways`). Peak 2's and 3's first visits go the same way.
+    **The ticks must be as many everywhere (round DS1, 2026-12-26):** a world's descriptor has intro 0, so the pads were not
+    held neutral, and a Cross reached the game's own cutscene skip: 416 ticks on one PC, 923 on the server, a desync at tick
+    30 for both players, the ride loaded again (repeated on 0.10.0 and 0.10.1, and for a career ridden alone). Races had the same in
+    round N3F. Now the pads are held from the load to the barrier's release in every free ride and world, and the opening's
+    skip is the races' (pc/net/prerace.cpp: a fade, the other ticks unseen, WAITING FOR PLAYERS). Repeat it:
+    `ctm_session.py --scenario skipopening`.
   - **A peak run ranks nobody:** `iRanking` keeps the 9s it is cleared to (the handler grades against the goal), and the
     final standings, the podium and the hub's results read it. A client sets the places by time or points once the event
     is over (`PcCtmRunPlaces`). A won run's places in the records are its medal's tier for both. A missed one stored
