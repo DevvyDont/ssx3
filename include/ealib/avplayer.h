@@ -63,6 +63,10 @@ CHECK_OFFSET(RCMP_AV_AUDIO, mStream, 0x0C);
 CHECK_OFFSET(RCMP_AV_AUDIO, mRequest, 0x10);
 CHECK_SIZE(RCMP_AV_AUDIO, 0x14);
 
+// Where a movie comes from (names ours): files that are streamed, files loaded whole, or data in memory.
+enum { kAVSOURCE_STREAM = 0, kAVSOURCE_FILE = 1, kAVSOURCE_MEMORY = 2 };
+enum { kAVSPEED_NORMAL = 0x1000 };
+
 struct RCMP_AV_PLAYER;
 struct RCMP_AV_SUBTITLE;
 struct RCMP_AV_SUBTITLE_ARRAY;

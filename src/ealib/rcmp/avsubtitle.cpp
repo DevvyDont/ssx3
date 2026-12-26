@@ -11,16 +11,13 @@
 #include "placementnew.h"
 #endif
 
+// The movies' subtitles, read from a spreadsheet's text.
+// Matched in part in candidtheartist's (github.com/candidtheartist/ssx3) fork.
+
 //100%
 INCLUDE_ASM("ealib/rcmp/avsubtitle", AV_SUBTITLE_ARRAY__22RCMP_AV_SUBTITLE_ARRAY);
 #ifdef SKIP_ASM
-/**
- * Constructs an empty subtitle array (no entries, count 0).
- *
- * Nothing in the code or data calls it.
- *
- * @return table
- */
+// Constructs an empty subtitle array (no entries, count 0).
 void * RCMP_AV_SUBTITLE_ARRAY::AV_SUBTITLE_ARRAY()
 {
     mSubTitle = 0;
@@ -31,17 +28,9 @@ void * RCMP_AV_SUBTITLE_ARRAY::AV_SUBTITLE_ARRAY()
 //100%
 INCLUDE_ASM("ealib/rcmp/avsubtitle", RCMP_AV_SUBTITLE_ARRAY__AV_SUBTITLE_ARRAY);
 #ifdef SKIP_ASM
-// From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 inline void RCMP_AV_SUBTITLE::operator delete[](void* p) { RCMP_rcmp_sys.FreeMemFunc(p); }
 
-/**
- * Destroys a subtitle array: deletes its entries and clears the count.
- *
- * Runs delete[] on the entries (0x34-byte elements, freed through RCMP_rcmp_sys's free function) and nulls the pointer;
- * with flags bit 0 frees the array itself. Nothing in the code or data calls it.
- *
- * @param flags  bit 0 frees the array itself
- */
+// Destroys a subtitle array: deletes its entries and clears the count.
 extern "C" void RCMP_AV_SUBTITLE_ARRAY__AV_SUBTITLE_ARRAY(RCMP_AV_SUBTITLE_ARRAY* self, int flags)
 {
     if (self->mSubTitle) {
@@ -55,8 +44,8 @@ extern "C" void RCMP_AV_SUBTITLE_ARRAY__AV_SUBTITLE_ARRAY(RCMP_AV_SUBTITLE_ARRAY
 //100%
 INCLUDE_ASM("ealib/rcmp/avsubtitle", Init__22RCMP_AV_SUBTITLE_ARRAYUiiiii);
 #ifdef SKIP_ASM
-extern "C" void* AV_SUBTITLE__16RCMP_AV_SUBTITLE(RCMP_AV_SUBTITLE*);
-extern "C" void f03A8_F0C8(void*, int) __asm__("RCMP_AV_SUBTITLE_SetPosX");
+extern "C" void RCMP_AV_SUBTITLE_SetPosX(int* entry, int value);
+
 // g++ 2.95's array-new block for the subtitles: the element count in a 0x10-byte header, then the elements (the
 // operator delete[] of RCMP_AV_SUBTITLE reads the count back).
 struct RCMP_AV_SUBTITLE_NEWBLOCK {
@@ -65,20 +54,7 @@ struct RCMP_AV_SUBTITLE_NEWBLOCK {
     RCMP_AV_SUBTITLE elements[1];       // 0x10
 };
 
-/**
- * Fills a subtitle array with a number of default subtitles at one position and size.
- *
- * Allocates count AV_SUBTITLEs (array new with a 0x10-byte count header, tag str_empty_q) and constructs each with
- * RCMP_AV_SUBTITLE::AV_SUBTITLE, sets the first one's frame number to 0 (RCMP_AV_SUBTITLE::SetFrameNumber), then gives each the position (RCMP_AV_SUBTITLE_SetPosX,
- * RCMP_AV_SUBTITLE::SetPosY), size (RCMP_AV_SUBTITLE::SetWidth, RCMP_AV_SUBTITLE::SetHeight) and its index as string id (RCMP_AV_SUBTITLE::SetStrID). It does not free
- * earlier entries. Nothing in the code or data calls it.
- *
- * @param count  number of subtitles
- * @param posX  x position
- * @param posY  y position
- * @param width  width
- * @param height  height
- */
+// Fills a subtitle array with a number of default subtitles at one position and size.
 void RCMP_AV_SUBTITLE_ARRAY::Init(unsigned int count, int posX, int posY, int width, int height)
 {
     RCMP_AV_SUBTITLE_NEWBLOCK* raw;
@@ -106,7 +82,7 @@ void RCMP_AV_SUBTITLE_ARRAY::Init(unsigned int count, int posX, int posY, int wi
         arr->SetFrameNumber(0);
     }
     for (k = 0; k < mNumberOfSubtitle; k++) {
-        f03A8_F0C8(&mSubTitle[k], posX);
+        RCMP_AV_SUBTITLE_SetPosX((int*)&mSubTitle[k], posX);
         mSubTitle[k].SetPosY(posY);
         mSubTitle[k].SetWidth(width);
         mSubTitle[k].SetHeight(height);
@@ -117,15 +93,8 @@ void RCMP_AV_SUBTITLE_ARRAY::Init(unsigned int count, int posX, int posY, int wi
 //100%
 INCLUDE_ASM("ealib/rcmp/avsubtitle", GetSubtitle__22RCMP_AV_SUBTITLE_ARRAYUi);
 #ifdef SKIP_ASM
-/**
- * Returns a subtitle array's entry by index.
- *
- * Likely bug: the bound test is count < index, so index == count returns the address one past the last entry. Nothing
- * in the code or data calls it.
- *
- * @param i  the entry index
- * @return the entry (0x34-byte stride), or 0 when index > count
- */
+// Returns a subtitle array's entry by index. EA's slip: the bound test is count < index, so index == count returns
+// the address one past the last entry.
 RCMP_AV_SUBTITLE* RCMP_AV_SUBTITLE_ARRAY::GetSubtitle(unsigned int i)
 {
     if (mNumberOfSubtitle < i) {
@@ -137,16 +106,7 @@ RCMP_AV_SUBTITLE* RCMP_AV_SUBTITLE_ARRAY::GetSubtitle(unsigned int i)
 //100%
 INCLUDE_ASM("ealib/rcmp/avsubtitle", FindSubtitle__22RCMP_AV_SUBTITLE_ARRAYUi);
 #ifdef SKIP_ASM
-// From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-/**
- * Finds the subtitle shown at a frame: the last entry whose frame number is below it.
- *
- * Binary-searches the entries by their frame number (mFrameNumber), which must be ascending, and clamps the result to
- * the array. Called by RCMP_AV_PLAYER::GetSubtitle with the movie player's current frame.
- *
- * @param key  the frame number
- * @return the entry, or 0 for an empty array
- */
+// Finds the subtitle shown at a frame: the last entry whose frame number is below it.
 RCMP_AV_SUBTITLE* RCMP_AV_SUBTITLE_ARRAY::FindSubtitle(unsigned int key)
 {
     if (mNumberOfSubtitle == 0) {
@@ -172,13 +132,7 @@ RCMP_AV_SUBTITLE* RCMP_AV_SUBTITLE_ARRAY::FindSubtitle(unsigned int key)
 //100%
 INCLUDE_ASM("ealib/rcmp/avsubtitle", GetNumberOfSubtitle__22RCMP_AV_SUBTITLE_ARRAY);
 #ifdef SKIP_ASM
-/**
- * Returns a subtitle array's entry count.
- *
- * Nothing in the code or data calls it.
- *
- * @return the count (+0x4)
- */
+// Returns a subtitle array's entry count.
 int RCMP_AV_SUBTITLE_ARRAY::GetNumberOfSubtitle()
 {
     return ((int)mNumberOfSubtitle);
@@ -187,16 +141,7 @@ int RCMP_AV_SUBTITLE_ARRAY::GetNumberOfSubtitle()
 //100%
 INCLUDE_ASM("ealib/rcmp/avsubtitle", SkipWhiteSpace);
 #ifdef SKIP_ASM
-// From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-/**
- * Skips leading whitespace in a text span.
- *
- * Advances the text pointer past characters whose _ctype_ + 1 class byte has bit 3 (space) set and shortens the length
- * to match. Used by FindFirstCommand in the subtitle-file parser.
- *
- * @param pp  in/out: the text pointer
- * @param plen  in/out: the remaining length
- */
+// Skips leading whitespace in a text span.
 extern "C" void SkipWhiteSpace(char** pp, unsigned int* plen)
 {
     unsigned int i;
@@ -210,19 +155,8 @@ extern "C" void SkipWhiteSpace(char** pp, unsigned int* plen)
 //100%
 INCLUDE_ASM("ealib/rcmp/avsubtitle", MyStrCmpi);
 #ifdef SKIP_ASM
-// From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-
-static inline int to_lower_3AF378(int c) { if ((_ctype_ + 1)[c] & 1) return c + 0x20; return c; }
-/**
- * Compares two strings ignoring case.
- *
- * Lowers characters whose _ctype_ + 1 class byte has bit 0 (upper case) by adding 0x20. Quirk: the difference is summed,
- * and once a string ends it returns the raw difference of the last characters. Used by FindJust.
- *
- * @param lhs  first string
- * @param rhs  second string
- * @return 0 when equal, else the first nonzero difference
- */
+static inline int toLower(int c) { if ((_ctype_ + 1)[c] & 1) return c + 0x20; return c; }
+// Compares two strings ignoring case.
 extern "C" int MyStrCmpi(const char* lhs, const char* rhs)
 {
     int i;
@@ -230,7 +164,7 @@ extern "C" int MyStrCmpi(const char* lhs, const char* rhs)
     diff = 0;
     i = 0;
     while (lhs[i] != 0 && rhs[i] != 0) {
-        diff += to_lower_3AF378(lhs[i]) - to_lower_3AF378(rhs[i]);
+        diff += toLower(lhs[i]) - toLower(rhs[i]);
         if (diff != 0) {
             return diff;
         }
@@ -248,18 +182,7 @@ struct sJustifyValues { unsigned int e[5]; };
 extern const sJustifyNames RCMP_justifyNames;
 extern const sJustifyValues RCMP_justifyValues;
 
-/**
- * Parses a justification keyword (RIGHT, TOP, CENTER, LEFT, BOTTOM) into its value.
- *
- * Temporarily ends the word at the first tab or carriage return, compares it case-insensitively (MyStrCmpi) with
- * the names in RCMP_justifyNames and returns the matching value from RCMP_justifyValues (0..4, the order of On Tour's AV_SUBTITLE
- * JUSTIFY_ENUM), then restores the character. Used by the subtitle-file parser RCMP_AV_SUBTITLE_ARRAY_parseFile for JUSTIFY_X and
- * JUSTIFY_Y.
- *
- * @param text  the text, modified temporarily
- * @param len  its length
- * @return the justification value, or 0xFFFFFFFF for an unknown word
- */
+// Parses a justification keyword (RIGHT, TOP, CENTER, LEFT, BOTTOM) into its value.
 extern "C" unsigned int FindJust(char* text, unsigned int len)
 {
     unsigned int i;
@@ -296,18 +219,7 @@ INCLUDE_ASM("ealib/rcmp/avsubtitle", ReadNumber);
 // PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 extern "C" long strtol(unsigned char *s, unsigned char **end, int base);
 
-/**
- * Parses a decimal integer from a text span and advances past it.
- *
- * Temporarily ends the text at the first tab or newline, converts with strtol (base 10), shortens the length by the
- * characters read, then restores the character. Quirk: the restore compares the found position with the already
- * shortened length. Used by the subtitle-file parser RCMP_AV_SUBTITLE_ARRAY_parseFile for numeric keywords.
- *
- * @param pp  in: the text pointer (not advanced)
- * @param plen  in/out: the remaining length
- * @param out  receives the value
- * @return true when a number was read
- */
+// Parses a decimal integer from a text span and advances past it.
 extern "C" bool ReadNumber(unsigned char **pp, unsigned int *plen, int *out) {
     unsigned int i;
     int ch = 9;
@@ -337,22 +249,9 @@ extern "C" bool ReadNumber(unsigned char **pp, unsigned int *plen, int *out) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/rcmp/avsubtitle", FindFirstCommand);
 #ifdef SKIP_ASM
-// From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-/**
- * Finds the first of several keywords in a text span and moves past it.
- *
- * Skips leading whitespace (SkipWhiteSpace), then for each position tries every keyword in order; on the first match it
- * sets the text pointer just after it, shortens the length and reports the keyword index. Without a match (or without
- * text) it clears pointer and length and reports 0xFFFFFFFF. Used by the subtitle-file parser RCMP_AV_SUBTITLE_ARRAY_parseFile.
- *
- * @param ps  in/out: the text pointer
- * @param plen  in/out: the remaining length
- * @param words  the keywords
- * @param lens  their lengths
- * @param nwords  number of keywords
- * @param outIdx  receives the matched index or 0xFFFFFFFF
- */
-extern "C" void FindFirstCommand(char** ps, unsigned int* plen, char** words, unsigned int* lens, unsigned int nwords, unsigned int* outIdx)
+// Finds the first of several keywords in a text span and moves past it.
+extern "C" void FindFirstCommand(char** ps, unsigned int* plen, char** words, unsigned int* lens, unsigned int nwords,
+                                 unsigned int* outIdx)
 {
     char* text = *ps;
     if (text == 0) {
@@ -399,20 +298,7 @@ static inline int PrevRow(int r)
 }
 
 // FAKEMATCH: the last loop stands in a `do { } while (0)`; plain form 99.04%. It behaves like the plain form.
-/**
- * Fills a subtitle array from a tab-separated text (a spreadsheet's export). On Tour's name for it is
- * RCMP::AV_SUBTITLE_ARRAY::Init(Data, DataSize); the names of the locals are from there.
- *
- * Finds the first line that has one of the 13 column names, allocates one subtitle for each line after it, and notes
- * in which column each name stands. Then it reads the lines: a number per cell (ReadNumber), a word for the two
- * justifications (FindJust). A cell without a value takes the value of the row before, and each new row starts as a
- * copy of the row before. The text is changed for a moment (a cell is ended with a 0) and put back. Without a header
- * line the array is empty. Nothing in the code or data calls it.
- *
- * @param self      the array; entries it has are not freed
- * @param File      the text
- * @param DataSize  its length
- */
+// Fills a subtitle array from a tab-separated text (a spreadsheet's export).
 extern "C" void RCMP_AV_SUBTITLE_ARRAY_parseFile(RCMP_AV_SUBTITLE_ARRAY* self, char* File, unsigned int DataSize)
 {
     unsigned int i;
@@ -590,7 +476,7 @@ extern "C" void RCMP_AV_SUBTITLE_ARRAY_parseFile(RCMP_AV_SUBTITLE_ARRAY* self, c
                     char* CurFilePos = &File[i];
                     int x = self->mSubTitle[PrevRow(CurRow)].GetPosX();
                     ReadNumber((unsigned char**)&CurFilePos, &DataLeft, &x);
-                    f03A8_F0C8(&self->mSubTitle[CurRow], x);
+                    RCMP_AV_SUBTITLE_SetPosX((int*)&self->mSubTitle[CurRow], x);
                 } else if (CurColumn == YColumn) {
                     unsigned int DataLeft = DataSize - i;
                     char* CurFilePos = &File[i];
@@ -644,15 +530,7 @@ extern "C" void RCMP_AV_SUBTITLE_ARRAY_parseFile(RCMP_AV_SUBTITLE_ARRAY* self, c
 //100%
 INCLUDE_ASM("ealib/rcmp/avsubtitle", AV_SUBTITLE__16RCMP_AV_SUBTITLE);
 #ifdef SKIP_ASM
-/**
- * Constructs a subtitle entry with its defaults.
- *
- * Position (0x20, 350), size 600 x 50, string id and frame number 0xFFFFFFFF, both justifications 2 (CENTER), shape
- * index 0, colour bytes A, R, G, B 0xFF, and the texture, string and wrapped-string pointers (+0x28..+0x30) null. Used
- * by RCMP_AV_SUBTITLE_ARRAY::Init and the subtitle-file parser RCMP_AV_SUBTITLE_ARRAY_parseFile.
- *
- * @return self
- */
+// Constructs a subtitle entry with its defaults.
 void * RCMP_AV_SUBTITLE::AV_SUBTITLE()
 {
     mPosX = 0x20;
@@ -677,15 +555,7 @@ void * RCMP_AV_SUBTITLE::AV_SUBTITLE()
 //100%
 INCLUDE_ASM("ealib/rcmp/avsubtitle", RCMP_AV_SUBTITLE_SetPosX);
 #ifdef SKIP_ASM
-/**
- * Sets a subtitle entry's x position.
- *
- * Stores the value at +0x0 (mPosX). Called by the subtitle-file parser RCMP_AV_SUBTITLE_ARRAY_parseFile for the keyword X, and by
- * RCMP_AV_SUBTITLE_ARRAY::Init.
- *
- * @param entry  the AV_SUBTITLE entry
- * @param value  the x position
- */
+// Sets a subtitle entry's x position.
 extern "C" void RCMP_AV_SUBTITLE_SetPosX(int *entry, int value) {
     *entry = value;
 }
@@ -693,14 +563,7 @@ extern "C" void RCMP_AV_SUBTITLE_SetPosX(int *entry, int value) {
 //100%
 INCLUDE_ASM("ealib/rcmp/avsubtitle", SetPosY__16RCMP_AV_SUBTITLEi);
 #ifdef SKIP_ASM
-/**
- * Sets a subtitle entry's y position.
- *
- * Stores the value at +0x4 (mPosY). Called by the subtitle-file parser RCMP_AV_SUBTITLE_ARRAY_parseFile for the keyword Y, and by
- * RCMP_AV_SUBTITLE_ARRAY::Init.
- *
- * @param value  the y position
- */
+// Sets a subtitle entry's y position.
 void RCMP_AV_SUBTITLE::SetPosY(int value)
 {
     mPosY = value;
@@ -709,14 +572,7 @@ void RCMP_AV_SUBTITLE::SetPosY(int value)
 //100%
 INCLUDE_ASM("ealib/rcmp/avsubtitle", SetWidth__16RCMP_AV_SUBTITLEi);
 #ifdef SKIP_ASM
-/**
- * Sets a subtitle entry's width.
- *
- * Stores the value at +0x8 (mWidth). Called by the subtitle-file parser RCMP_AV_SUBTITLE_ARRAY_parseFile for the keyword WIDTH, and by
- * RCMP_AV_SUBTITLE_ARRAY::Init.
- *
- * @param value  the width
- */
+// Sets a subtitle entry's width.
 void RCMP_AV_SUBTITLE::SetWidth(int value)
 {
     mWidth = value;
@@ -725,14 +581,7 @@ void RCMP_AV_SUBTITLE::SetWidth(int value)
 //100%
 INCLUDE_ASM("ealib/rcmp/avsubtitle", SetHeight__16RCMP_AV_SUBTITLEi);
 #ifdef SKIP_ASM
-/**
- * Sets a subtitle entry's height.
- *
- * Stores the value at +0xC (mHeight). Called by the subtitle-file parser RCMP_AV_SUBTITLE_ARRAY_parseFile for the keyword HEIGHT, and by
- * RCMP_AV_SUBTITLE_ARRAY::Init.
- *
- * @param value  the height
- */
+// Sets a subtitle entry's height.
 void RCMP_AV_SUBTITLE::SetHeight(int value)
 {
     mHeight = value;
@@ -741,14 +590,7 @@ void RCMP_AV_SUBTITLE::SetHeight(int value)
 //100%
 INCLUDE_ASM("ealib/rcmp/avsubtitle", SetStrID__16RCMP_AV_SUBTITLEi);
 #ifdef SKIP_ASM
-/**
- * Sets a subtitle entry's string id.
- *
- * Stores the value at +0x10 (mStrID). Called by the subtitle-file parser RCMP_AV_SUBTITLE_ARRAY_parseFile for the keyword STRINGID, and by
- * RCMP_AV_SUBTITLE_ARRAY::Init.
- *
- * @param index  the string id (RCMP_AV_SUBTITLE_ARRAY::Init passes the entry index)
- */
+// Sets a subtitle entry's string id.
 void RCMP_AV_SUBTITLE::SetStrID(int index)
 {
     mStrID = index;
@@ -757,14 +599,7 @@ void RCMP_AV_SUBTITLE::SetStrID(int index)
 //100%
 INCLUDE_ASM("ealib/rcmp/avsubtitle", SetFrameNumber__16RCMP_AV_SUBTITLEi);
 #ifdef SKIP_ASM
-/**
- * Sets a subtitle entry's first frame.
- *
- * Stores the value at +0x14 (mFrameNumber). Called by the subtitle-file parser RCMP_AV_SUBTITLE_ARRAY_parseFile for the keyword FRAME, and
- * by RCMP_AV_SUBTITLE_ARRAY::Init.
- *
- * @param value  the frame number from which it shows
- */
+// Sets a subtitle entry's first frame.
 void RCMP_AV_SUBTITLE::SetFrameNumber(int value)
 {
     mFrameNumber = value;
@@ -773,14 +608,7 @@ void RCMP_AV_SUBTITLE::SetFrameNumber(int value)
 //100%
 INCLUDE_ASM("ealib/rcmp/avsubtitle", SetJustifyX__16RCMP_AV_SUBTITLEi);
 #ifdef SKIP_ASM
-/**
- * Sets a subtitle entry's horizontal justification.
- *
- * Stores the value at +0x18 (mJustifyX). Called by the subtitle-file parser RCMP_AV_SUBTITLE_ARRAY_parseFile for the keyword JUSTIFY_X
- * (value parsed by FindJust).
- *
- * @param value  the justification (0 RIGHT, 1 TOP, 2 CENTER, 3 LEFT, 4 BOTTOM)
- */
+// Sets a subtitle entry's horizontal justification.
 void RCMP_AV_SUBTITLE::SetJustifyX(int value)
 {
     mJustifyX = value;
@@ -789,14 +617,7 @@ void RCMP_AV_SUBTITLE::SetJustifyX(int value)
 //100%
 INCLUDE_ASM("ealib/rcmp/avsubtitle", SetJustifyY__16RCMP_AV_SUBTITLEi);
 #ifdef SKIP_ASM
-/**
- * Sets a subtitle entry's vertical justification.
- *
- * Stores the value at +0x1C (mJustifyY). Called by the subtitle-file parser RCMP_AV_SUBTITLE_ARRAY_parseFile for the keyword JUSTIFY_Y
- * (value parsed by FindJust).
- *
- * @param value  the justification (0 RIGHT, 1 TOP, 2 CENTER, 3 LEFT, 4 BOTTOM)
- */
+// Sets a subtitle entry's vertical justification.
 void RCMP_AV_SUBTITLE::SetJustifyY(int value)
 {
     mJustifyY = value;
@@ -805,13 +626,7 @@ void RCMP_AV_SUBTITLE::SetJustifyY(int value)
 //100%
 INCLUDE_ASM("ealib/rcmp/avsubtitle", SetShapeIndex__16RCMP_AV_SUBTITLEi);
 #ifdef SKIP_ASM
-/**
- * Sets a subtitle entry's shape index.
- *
- * Stores the value at +0x20 (mShapeIndex). Called by the subtitle-file parser RCMP_AV_SUBTITLE_ARRAY_parseFile for the keyword SHAPE.
- *
- * @param value  the shape index
- */
+// Sets a subtitle entry's shape index.
 void RCMP_AV_SUBTITLE::SetShapeIndex(int value)
 {
     mShapeIndex = value;
@@ -820,13 +635,7 @@ void RCMP_AV_SUBTITLE::SetShapeIndex(int value)
 //100%
 INCLUDE_ASM("ealib/rcmp/avsubtitle", SetA__16RCMP_AV_SUBTITLEUi);
 #ifdef SKIP_ASM
-/**
- * Sets a subtitle entry's alpha byte.
- *
- * Stores the value at +0x24 (mA). Called by the subtitle-file parser RCMP_AV_SUBTITLE_ARRAY_parseFile for the keyword A.
- *
- * @param value  the alpha value (low byte stored)
- */
+// Sets a subtitle entry's alpha byte.
 void RCMP_AV_SUBTITLE::SetA(unsigned int value)
 {
     mA = value;
@@ -835,13 +644,7 @@ void RCMP_AV_SUBTITLE::SetA(unsigned int value)
 //100%
 INCLUDE_ASM("ealib/rcmp/avsubtitle", SetR__16RCMP_AV_SUBTITLEUi);
 #ifdef SKIP_ASM
-/**
- * Sets a subtitle entry's red byte.
- *
- * Stores the value at +0x25 (mR). Called by the subtitle-file parser RCMP_AV_SUBTITLE_ARRAY_parseFile for the keyword R.
- *
- * @param value  the red value (low byte stored)
- */
+// Sets a subtitle entry's red byte.
 void RCMP_AV_SUBTITLE::SetR(unsigned int value)
 {
     mR = value;
@@ -850,13 +653,7 @@ void RCMP_AV_SUBTITLE::SetR(unsigned int value)
 //100%
 INCLUDE_ASM("ealib/rcmp/avsubtitle", SetG__16RCMP_AV_SUBTITLEUi);
 #ifdef SKIP_ASM
-/**
- * Sets a subtitle entry's green byte.
- *
- * Stores the value at +0x26 (mG). Called by the subtitle-file parser RCMP_AV_SUBTITLE_ARRAY_parseFile for the keyword G.
- *
- * @param value  the green value (low byte stored)
- */
+// Sets a subtitle entry's green byte.
 void RCMP_AV_SUBTITLE::SetG(unsigned int value)
 {
     mG = value;
@@ -865,13 +662,7 @@ void RCMP_AV_SUBTITLE::SetG(unsigned int value)
 //100%
 INCLUDE_ASM("ealib/rcmp/avsubtitle", SetB__16RCMP_AV_SUBTITLEUi);
 #ifdef SKIP_ASM
-/**
- * Sets a subtitle entry's blue byte.
- *
- * Stores the value at +0x27 (mB). Called by the subtitle-file parser RCMP_AV_SUBTITLE_ARRAY_parseFile for the keyword B.
- *
- * @param value  the blue value (low byte stored)
- */
+// Sets a subtitle entry's blue byte.
 void RCMP_AV_SUBTITLE::SetB(unsigned int value)
 {
     mB = value;

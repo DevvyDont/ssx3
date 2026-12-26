@@ -132,7 +132,7 @@ enum DETECTED_USABILITY_ENUM {
 };
 
 // RCMP::CODEC (0x4 [O]: no data, only a vptr; abstract). Vtable _vt$Q24RCMP5CODEC = RCMP_CODEC_vtbl: slot 1 the
-// destructor, slots 2-6 pure virtual (func_00411530): Init, GetFrame, GetCurrentFrameNumber, GetFrameRate,
+// destructor, slots 2-6 pure virtual (__pure_virtual): Init, GetFrame, GetCurrentFrameNumber, GetFrameRate,
 // ReleaseFrame ([O] method order and types; the DECODER forwarders call slots 2 / 3 / 4 / 5 / 6 for them).
 // The destructor is inline: [R] ~PS2_SONY_CODEC_INTERNAL ends by storing RCMP_CODEC_vtbl itself; retail's out-of-line
 // copy RCMP_CODEC__CODEC (0x42E278) stays a C function in seg/seg_32F020.c, with the class allocators' copies.
