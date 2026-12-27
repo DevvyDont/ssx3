@@ -656,7 +656,6 @@ int RunMissionWorldScripts(cWScriptMan* wm, int ws)
         luno_cLunoVar ret;
         luno_cLunoVM vm;
         func.init(code, 0);
-        ret.setNil();
         vm.run(func, table, ret);
         ran++;
     }

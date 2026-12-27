@@ -320,6 +320,8 @@ extern "C" void queueRivalChallengeMessages();
 extern "C" void queueRivalPointsResultMessage(int locationID, int raceResult);
 extern "C" void queueRivalResultMessage(int gameEvent, int locationID, int raceResult);
 extern "C" void queueRivalTimeResultMessage(int locationID, int raceResult);
+extern "C" bool canOpenMessageCenter(unsigned int titleId, unsigned int msgId);
+extern "C" void requestMessageCenter(unsigned int titleId, unsigned int msgId);
 extern "C" void queueTimeChallengeMessage(int which, int flag);
 extern "C" void queueTrophyMessages(int player);
 extern "C" void removeGroupMessages(int type);

@@ -5,6 +5,7 @@
 // wscript/wscriptinterface.h, by On Tour's debug data (docs/classes/wscriptfunc.md).
 
 #include "ai/ai.h"
+#include "ai/missionrider.h"
 #include "ai/player.h"
 #include "ai/rider.h"
 #include "bx/math3d.h"
@@ -12,6 +13,7 @@
 #include "be/beinterface.h"
 #include "be/beintnewrace.h"
 #include "camera/camera.h"
+#include "main/crowdman2d.h"
 #include "main/game.h"
 #include "main/gameviewman.h"
 #include "main/sectionman.h"
@@ -19,6 +21,8 @@
 #include "object/instancenode.h"
 #include "object/railmannode.h"
 #include "replay/replay.h"
+#include "scripter/nislistid.h"
+#include "scripter/ssxscriptengine.h"
 #include "sound/audiointerface.h"
 #include "sound/ssxaudio.h"
 #include "world/instancerecord.h"
@@ -75,6 +79,15 @@ enum eSectionCmd {
     kSectionCmd_SkySwap = 5
 };
 
+// tCrowd2dData::Cmd (Crowd2dFunc): a bone of the instance follows the crowd's shared movement; nothing; the instance gets
+// a place among the crowd's quads, or gives it back.
+enum eCrowd2dCmd {
+    kCrowd2dCmd_Attach = 0,
+    kCrowd2dCmd_Ignored = 1,
+    kCrowd2dCmd_AddQuad = 2,
+    kCrowd2dCmd_RemoveQuad = 3
+};
+
 extern "C" void cRailManNode_addRail(tResourceID rid, int add);
 extern int SetGameModeFunc_sectionModeTable[8]; // the section manager's mode (eSectionManMode) for each script mode
 extern eCamShakeType CameraShakeFunc_shakeTypeTable[2]; // the camera's shake type for each of the script's
@@ -99,12 +112,17 @@ static inline void aiEvent(int eventId, int being, float arg)
 
 static inline void worldSound(tInstanceRecord* inst, int audiopatch)
 {
-    bxAudio__15cAudioInterface()->WorldSound(inst, audiopatch);
+    cAudioInterface::bxAudio()->WorldSound(inst, audiopatch);
 }
 
 static inline void attachSound(tInstanceRecord* inst, int audiopatch, int mesh)
 {
-    bxAudio__15cAudioInterface()->AttachSound(inst, audiopatch, mesh);
+    cAudioInterface::bxAudio()->AttachSound(inst, audiopatch, mesh);
+}
+
+static inline void detachSound(tInstanceRecord* inst, int audiopatch, int mesh)
+{
+    cAudioInterface::bxAudio()->DetachSound(inst, audiopatch, mesh);
 }
 
 static inline void setRail(tResourceID splineId, int cmd)
@@ -294,6 +312,40 @@ static inline void cameraShake(int being, int type, tInstanceRecord* inst, float
             }
         }
     }
+}
+
+static inline void crowd2d(tInstanceRecord* inst, int cmd, int mesh, int context)
+{
+    unsigned int instId = inst->m_RID;
+    if (cmd == kCrowd2dCmd_Attach)
+        TheCrowdMan2d->attachBoneToCrowdPose(instId, mesh, context);
+    else if (cmd == kCrowd2dCmd_Ignored) {
+    } else if (cmd == kCrowd2dCmd_AddQuad)
+        TheCrowdMan2d->addQuad(instId);
+    else if (cmd == kCrowd2dCmd_RemoveQuad)
+        TheCrowdMan2d->removeQuad(instId);
+}
+
+// Whether a rider is near enough to pos (300 m) for new particles to be worth it; always so while a cutscene plays.
+static inline bool isNearRider(const t4Vector& pos)
+{
+    const float kParticleDistance = 30000.0f;
+    bool isNISPlaying = ScriptEngine->mPlayingNISList != keNISList_Num;
+    if (isNISPlaying)
+        return true;
+    int numPlayers = SSXApp->Game->AI->NumberOfPlayersAllocated;
+    for (int i = 0; i < numPlayers; i++) {
+        t4Vector toRider = pos - *SSXApp->Game->AI->Players[i]->getPosition();
+        if (Vec4Length(toRider) < kParticleDistance)
+            return true;
+    }
+    int numMissionRiders = SSXApp->Game->AI->NumberOfMissionRidersLoaded;
+    for (int i = 0; i < numMissionRiders; i++) {
+        t4Vector toRider = pos - *SSXApp->Game->AI->MissionRiders[i]->getPosition();
+        if (Vec4Length(toRider) < kParticleDistance)
+            return true;
+    }
+    return false;
 }
 
 static inline void dangerStart(tResourceID instId, float radius, float delay)

@@ -470,16 +470,10 @@ void cMoveNode::addMagnet(const t4Matrix& mat, float radius, float magnetSpeed)
 #endif
 
 //100%
-INCLUDE_ASM("object/movenode", addAvaSpline__9cMoveNode);
+INCLUDE_ASM("object/movenode", addAvaSpline__9cMoveNodeP15tInstanceRecord);
 #ifdef SKIP_ASM
-/**
- * Puts a move node on the avalanche spline, unless the avalanche cookie check failed.
- *
- * When cAvalanche::m_badCookie is 0, allocates a 144-byte "AvaSplineModifier" for Instance
- * (cAvaSplineModifier::cAvaSplineModifier) and installs it with cMoveNode::addTransformModifier. Its caller in
- * seg_1FBE38 passes the instance record as a second argument, which this body never reads.
- */
-void cMoveNode::addAvaSpline()
+// Puts the object on the avalanche's spline. (inst is the node's own instance; it is not read.)
+void cMoveNode::addAvaSpline(tInstanceRecord* inst)
 {
     if (cAvalanche::m_badCookie == 0) {
         addTransformModifier(new ("AvaSplineModifier", 0x20000000, 0) cAvaSplineModifier(Instance));

@@ -1225,8 +1225,8 @@ extern "C" int getNextMessageInGroup(int messageIndex)
 //100%
 INCLUDE_ASM("fe/messagecenter", requestMessageCenter);
 #ifdef SKIP_ASM
-// A world script's: opens the message center at its help, in the career only.
-extern "C" void requestMessageCenter()
+// A world script's: opens the message center at its help, in the career only. The message the script names is not read.
+extern "C" void requestMessageCenter(unsigned int titleId, unsigned int msgId)
 {
     if (PC_HOOK_HANDLED(freeroam_mission, -1)) // PC: no message center in a multi-rider free ride (pc/net)
         return;
@@ -1241,7 +1241,7 @@ extern "C" void requestMessageCenter()
 //100%
 INCLUDE_ASM("fe/messagecenter", canOpenMessageCenter);
 #ifdef SKIP_ASM
-extern "C" bool canOpenMessageCenter()
+extern "C" bool canOpenMessageCenter(unsigned int titleId, unsigned int msgId)
 {
     cBENewRaceInterface* newRace = (cBENewRaceInterface*)cBE::getBE()->getInterface(kInt_Newrace);
     if (newRace->getGamePath() != kGAMEPATH_WORLDCIRCUIT) {

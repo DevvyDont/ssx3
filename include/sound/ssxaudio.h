@@ -499,7 +499,7 @@ struct cSSXAudio : cController {
     void WipeoutTumbleEnd(cRider* obj);
     void WorldSound(tInstanceRecord* evt, int n);
     void AttachSound(tInstanceRecord* obj, int type, int id);
-    void DetachSound(tInstanceRecord* inst, int patch);
+    void DetachSound(tInstanceRecord* inst, int patch, int mesh);
     void InitAttachedSounds();
     void UpdateAttachedSounds();
     void ResetAttachedSounds();

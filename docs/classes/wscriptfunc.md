@@ -33,14 +33,23 @@ The macro is ours; that EA had one is likely (the 100 functions read alike to th
 - `getCurrentRider()` is ours: EA writes `static_cast<cRider*>(getBeing(man->getBeing()))` out each time.
 - `setGameMode` and `sectionCommand` stand in wscriptfunc.cpp, for their PC hooks (tools/pc/override_check.py reads src/);
   `sectionCommand` takes the being too, for its hook.
+- `detachSound` and `crowd2d` are [O]'s; `isNearRider` is ours. `crowd2d` takes the instance here, its id in [O].
 - `eScriptRiderQuery`, `eSectionCmd`, `eRailCmd`, `eScriptIconType` are ours; [O] passes ints.
+
+The parameter blocks (`tSignalData` ...) are in include/wscript/wscriptfuncdata.h, those that a node or a modifier keeps
+in its header under object/. The names, order and types are [O]'s; `tMiniAvalancheData`, `tTriggerMiniAvalancheData` and
+`tAddAvaSplineData` are ours, for [O] has those functions empty or not at all. `SectionFunc`,
+`RiderMetricFunc`, `UpdateDisplayHeightFunc`, `CameraShakeFunc` and `MiniAvalancheFunc` came first from peak3project's fork
+(github.com/peak3project/ssx3), `RiderActionFunc` from candidtheartist's (github.com/candidtheartist/ssx3).
+
+The functions that add a modifier to a moving object (`Add...Func`, `SignalFunc`, `ExpireFunc`) do not check that the
+instance was found. Retail reads its node through a null pointer then.
 
 ## Not EA's spelling yet
 
 - `IsGamePathFunc`, `IsGameModeFunc`, `IsGameEventFunc`: with the macro, two saved registers change places. They match with
   the reading and the return each in a `do ... while (0)`.
 - `IsIconEnabledFunc` has [O] `isIconEnabled`'s switch written out: called as a function, retail's compiler gives other code.
-- `DetachAudioFunc`, `Crowd2dFunc`, `Crowd3dFunc` call through labels: the headers' parameters differ from what retail passes.
 - `MovieFunc` looks its instance up and hands it to `movie`, which is empty in retail (and in [O]).
 
 ## The compiler's names for the statics
