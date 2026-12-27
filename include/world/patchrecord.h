@@ -77,6 +77,12 @@ struct tPatchRecord {
                                     //       cache record index at +0x1A6[lod]; cPS2BezierMan::AddPatch reads +0x1A6 / +0x1A8 /
                                     //       +0x1AA into tBezierPatchEntry::unk_0C
     char unk_1AC[0x4];              // 0x1AC padding to the 0x1B0 size
+
+    // The UVs at a corner: 0 and 1 the first row's ends, 2 and 3 the last row's.
+    const t2Vector& getCornerUV(int corner) const { return ((const t2Vector*)m_fUV0)[corner]; }
+    // Its rectangle in the lightmap.
+    const t2Vector& getLightmapOffset() const { return ((const t2Vector*)m_fMapScale)[0]; }
+    const t2Vector& getLightmapSize() const { return ((const t2Vector*)m_fMapScale)[1]; }
 };
 
 CHECK_OFFSET(tPatchRecord, m_iIntersect, 0x000);
