@@ -116,7 +116,7 @@ cFEStateNet::~cFEStateNet()
     events->clear();
     operator_delete((int*)events->mpHead);
 }
-#endif /* !RETAIL_VTABLES */
+#endif
 
 //100%
 INCLUDE_ASM("fe/festatenet", setFEPath__11cFEStateNeti);
