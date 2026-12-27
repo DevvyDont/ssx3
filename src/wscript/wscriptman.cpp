@@ -196,10 +196,8 @@ void cWScriptMan::updateWorld()
                 luno_cLunoTable* locals = new ("SetupLocalTable", 0x20000000, 0) luno_cLunoTable(8);
                 const char* data = getScriptCode(missions[j].MissionScriptId[3]);
                 if (data != 0) {
-                    luno_cLunoFunc func;
+                    luno_cLunoFunc func(data, 0);
                     luno_cLunoVar result;
-                    func.init(data, 0);
-                    result.setNil();
                     luno_cLunoVM vm;
                     vm.run(func, *locals, result);
                 }
@@ -597,10 +595,8 @@ INCLUDE_ASM("wscript/wscriptman", runScript__11cWScriptManRC11tResourceID);
 // With the globals of the script's section.
 void cWScriptMan::runScript(const tResourceID& scriptId)
 {
-    luno_cLunoFunc func;
+    luno_cLunoFunc func(World->getWScriptScript(scriptId), 0);
     luno_cLunoVar result;
-    func.init(World->getWScriptScript(scriptId), 0);
-    result.setNil();
     luno_cLunoTable* globals = GlobalTables[scriptId.m_bfRID.m_uiSectionID];
     luno_cLunoVM vm;
     vm.run(func, *globals, result);
@@ -612,12 +608,10 @@ INCLUDE_ASM("wscript/wscriptman", runScript__11cWScriptManRC11tResourceIDP15tIns
 #ifdef SKIP_ASM
 void cWScriptMan::runScript(const tResourceID& scriptId, tInstanceRecord* inst)
 {
-    luno_cLunoFunc func;
-    luno_cLunoVar result;
     tInstanceRecord* savedInst = Inst;
     Inst = inst;
-    func.init(World->getWScriptScript(scriptId), 0);
-    result.setNil();
+    luno_cLunoFunc func(World->getWScriptScript(scriptId), 0);
+    luno_cLunoVar result;
     luno_cLunoTable* globals = GlobalTables[scriptId.m_bfRID.m_uiSectionID];
     luno_cLunoVM vm;
     vm.run(func, *globals, result);
@@ -646,7 +640,6 @@ void cWScriptMan::runFunc(unsigned int sectionId, unsigned int funcId)
     luno_cLunoVar key(funcId);
     luno_cLunoFunc func = GlobalTables[sectionId]->get(key).castFunc();
     luno_cLunoVar result;
-    result.setNil();
     luno_cLunoVM vm;
     vm.run(func, *GlobalTables[sectionId], result);
 }
@@ -715,10 +708,8 @@ void cWScriptMan::doOnCollideScript(const tCollideInfo* tc, const tIntersectInfo
             if (CurrentProcess == 0 && CurrentTask == 0) {
                 runScript(scriptId);
             } else {
-                luno_cLunoFunc func;
+                luno_cLunoFunc func(World->getWScriptScript(scriptId), 0);
                 luno_cLunoVar result;
-                func.init(World->getWScriptScript(scriptId), 0);
-                result.setNil();
                 luno_cLunoVM vm;
                 cWScriptProcess* process = CurrentTask != 0 ? CurrentTask->Process : CurrentProcess;
                 luno_cLunoTable* locals = process->Local;
@@ -1065,14 +1056,12 @@ INCLUDE_ASM("wscript/wscriptman", runScriptCode__11cWScriptManP15cWScriptProcess
 #ifdef SKIP_ASM
 void cWScriptMan::runScriptCode(cWScriptProcess* process, const char* data)
 {
-    luno_cLunoFunc func;
-    luno_cLunoVar result;
     tInstanceRecord* savedInst;
     cWScriptProcess* savedProcess = CurrentProcess;
     CurrentProcess = process;
     savedInst = Inst;
-    func.init(data, 0);
-    result.setNil();
+    luno_cLunoFunc func(data, 0);
+    luno_cLunoVar result;
     luno_cLunoVM vm;
     luno_cLunoTable* locals = CurrentProcess->Local;
     if (locals != 0) {
@@ -1092,14 +1081,12 @@ INCLUDE_ASM("wscript/wscriptman", runScriptCode__11cWScriptManP12cWScriptTaskPCc
 #ifdef SKIP_ASM
 void cWScriptMan::runScriptCode(cWScriptTask* task, const char* data)
 {
-    luno_cLunoFunc func;
-    luno_cLunoVar result;
     tInstanceRecord* savedInst;
     cWScriptTask* savedTask = CurrentTask;
     CurrentTask = task;
     savedInst = Inst;
-    func.init(data, 0);
-    result.setNil();
+    luno_cLunoFunc func(data, 0);
+    luno_cLunoVar result;
     luno_cLunoVM vm;
     luno_cLunoTable* locals = CurrentTask->Process->Local;
     if (locals != 0) {
@@ -1652,7 +1639,7 @@ void cWScriptMan::writeToReplayFrame(cReplayFramePtr* data)
     for (i = 0; i < kNumGlobalTables; i++) {
         if (GlobalTables[i] != 0) {
             data->write((const char*)&i, sizeof(i));
-            int base = (int)World->m_pWScriptCache->getScriptBase(i);
+            const char* base = (const char*)World->m_pWScriptCache->getScriptBase(i);
             GlobalTables[i]->writeToReplayFrame(data, base);
         }
     }
@@ -1704,7 +1691,7 @@ void cWScriptMan::readFromReplayFrame(cReplayFramePtr* data)
     for (int i = 0; i < numTables; i++) {
         int sectionId;
         data->read((char*)&sectionId, sizeof(sectionId));
-        int base = (int)World->m_pWScriptCache->getScriptBase(sectionId);
+        const char* base = (const char*)World->m_pWScriptCache->getScriptBase(sectionId);
         GlobalTables[sectionId]->readFromReplayFrame(data, base);
     }
     Inst = 0;

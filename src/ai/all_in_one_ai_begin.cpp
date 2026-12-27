@@ -211,7 +211,7 @@ void sti_0013FB20(int init, int prio)
 #endif
 
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", _$_6cBeing);
+INCLUDE_ASM("ai/all_in_one_ai_begin", cBeing__cBeing);
 #ifdef SKIP_ASM
 #if RETAIL_VTABLES
 /**
@@ -219,7 +219,7 @@ INCLUDE_ASM("ai/all_in_one_ai_begin", _$_6cBeing);
  *
  * @param flags  g++ destructor flags; bit 0 set frees the object's memory
  */
-extern "C" void _$_6cBeing(cBeing* self, int flags)
+extern "C" void cBeing__cBeing(cBeing* self, int flags)
 {
     *(void***)self = cBeing_vtbl;
     if (flags & 1) {
@@ -1877,7 +1877,7 @@ int cRider::getNaturalAirMode()
 #endif
 
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", _$_13cGroundMotion);
+INCLUDE_ASM("ai/all_in_one_ai_begin", cGroundMotion__cGroundMotion);
 #ifdef SKIP_ASM
 #if RETAIL_VTABLES
 // From peak3project's fork (github.com/peak3project/ssx3).
@@ -1896,8 +1896,7 @@ cVbDtor00140D80::~cVbDtor00140D80()
 }
 
 // PORT: the compiler names this dtor _$_15cVbDtor00140D80; expose it under the address-derived name.
-__asm__(".globl _$_13cGroundMotion\n.type _$_13cGroundMotion,@function\n"
-        "_$_13cGroundMotion = _$_15cVbDtor00140D80\n.size _$_13cGroundMotion,0x15C\n");
+__asm__(".globl cGroundMotion__cGroundMotion\n.type cGroundMotion__cGroundMotion,@function\ncGroundMotion__cGroundMotion = _$_15cVbDtor00140D80\n.size cGroundMotion__cGroundMotion,0x15C\n");
 
 // PORT: cRiderVb_hpc's dtor is cRider's (_$_6cRider).
 __asm__("_$_12cRiderVb_hpc = _$_6cRider\n");
@@ -1922,7 +1921,7 @@ cGroundMotion::~cGroundMotion()
 #endif
 
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", _$_10cAirMotion);
+INCLUDE_ASM("ai/all_in_one_ai_begin", cAirMotion__cAirMotion);
 #ifdef SKIP_ASM
 #if RETAIL_VTABLES
 // From peak3project's fork (github.com/peak3project/ssx3).
@@ -1941,8 +1940,7 @@ cVbDtor00140EE0::~cVbDtor00140EE0()
 }
 
 // PORT: the compiler names this dtor _$_15cVbDtor00140EE0; expose it under the address-derived name.
-__asm__(".globl _$_10cAirMotion\n.type _$_10cAirMotion,@function\n"
-        "_$_10cAirMotion = _$_15cVbDtor00140EE0\n.size _$_10cAirMotion,0x15C\n");
+__asm__(".globl cAirMotion__cAirMotion\n.type cAirMotion__cAirMotion,@function\ncAirMotion__cAirMotion = _$_15cVbDtor00140EE0\n.size cAirMotion__cAirMotion,0x15C\n");
 
 // PORT: the retail names of the vtables and dtors g++ references here.
 __asm__("_vt$15cVbDtor00140EE0$13cRiderVbC_hpc = cAirMotion_cScriptObject_vtbl\n"
@@ -1963,7 +1961,7 @@ cAirMotion::~cAirMotion()
 #endif
 
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", _$_16cRailslideMotion);
+INCLUDE_ASM("ai/all_in_one_ai_begin", cRailslideMotion__cRailslideMotion);
 #ifdef SKIP_ASM
 #if RETAIL_VTABLES
 // From peak3project's fork (github.com/peak3project/ssx3).
@@ -1982,8 +1980,7 @@ cVbDtor00141040::~cVbDtor00141040()
 }
 
 // PORT: the compiler names this dtor _$_15cVbDtor00141040; expose it under the address-derived name.
-__asm__(".globl _$_16cRailslideMotion\n.type _$_16cRailslideMotion,@function\n"
-        "_$_16cRailslideMotion = _$_15cVbDtor00141040\n.size _$_16cRailslideMotion,0x15C\n");
+__asm__(".globl cRailslideMotion__cRailslideMotion\n.type cRailslideMotion__cRailslideMotion,@function\ncRailslideMotion__cRailslideMotion = _$_15cVbDtor00141040\n.size cRailslideMotion__cRailslideMotion,0x15C\n");
 
 // PORT: the retail names of the vtables and dtors g++ references here.
 __asm__("_vt$15cVbDtor00141040$13cRiderVbC_hpc = cRailslideMotion_cScriptObject_vtbl\n"
@@ -2057,7 +2054,7 @@ const t4Vector& cWipeoutMotion::getRiderAngVel()
 #endif
 
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", _$_13cStaticMotion);
+INCLUDE_ASM("ai/all_in_one_ai_begin", cStaticMotion__cStaticMotion);
 #ifdef SKIP_ASM
 #if RETAIL_VTABLES
 // From peak3project's fork (github.com/peak3project/ssx3).
@@ -2076,8 +2073,7 @@ cHandPlant11C0::~cHandPlant11C0()
 }
 
 // PORT: the compiler names this dtor _$_14cHandPlant11C0; expose it under the address-derived name.
-__asm__(".globl _$_13cStaticMotion\n.type _$_13cStaticMotion,@function\n"
-        "_$_13cStaticMotion = _$_14cHandPlant11C0\n.size _$_13cStaticMotion,0x15C\n");
+__asm__(".globl cStaticMotion__cStaticMotion\n.type cStaticMotion__cStaticMotion,@function\ncStaticMotion__cStaticMotion = _$_14cHandPlant11C0\n.size cStaticMotion__cStaticMotion,0x15C\n");
 
 // PORT: the retail names of the vtables and dtors g++ references here.
 __asm__("_vt$14cHandPlant11C0$13cRiderVbC_hpc = cStaticMotion_cScriptObject_vtbl\n"
@@ -2098,7 +2094,7 @@ cStaticMotion::~cStaticMotion()
 #endif
 
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", _$_16cHandplantMotion);
+INCLUDE_ASM("ai/all_in_one_ai_begin", cHandplantMotion__cHandplantMotion);
 #ifdef SKIP_ASM
 #if RETAIL_VTABLES
 // From peak3project's fork (github.com/peak3project/ssx3).
@@ -2117,8 +2113,7 @@ cVbDtor00141320::~cVbDtor00141320()
 }
 
 // PORT: the compiler names this dtor _$_15cVbDtor00141320; expose it under the address-derived name.
-__asm__(".globl _$_16cHandplantMotion\n.type _$_16cHandplantMotion,@function\n"
-        "_$_16cHandplantMotion = _$_15cVbDtor00141320\n.size _$_16cHandplantMotion,0x15C\n");
+__asm__(".globl cHandplantMotion__cHandplantMotion\n.type cHandplantMotion__cHandplantMotion,@function\ncHandplantMotion__cHandplantMotion = _$_15cVbDtor00141320\n.size cHandplantMotion__cHandplantMotion,0x15C\n");
 
 // PORT: the retail names of the vtables and dtors g++ references here.
 __asm__("_vt$15cVbDtor00141320$13cRiderVbC_hpc = cHandplantMotion_cScriptObject_vtbl\n"
@@ -2152,7 +2147,7 @@ cHandplantMotion::cHandplantMotion()
 #endif
 
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", _$_14cCruiseControl);
+INCLUDE_ASM("ai/all_in_one_ai_begin", cCruiseControl__cCruiseControl);
 #ifdef SKIP_ASM
 #if RETAIL_VTABLES
 // From peak3project's fork (github.com/peak3project/ssx3).
@@ -2171,8 +2166,7 @@ cVbDtor001415C8::~cVbDtor001415C8()
 }
 
 // PORT: the compiler names this dtor _$_15cVbDtor001415C8; expose it under the address-derived name.
-__asm__(".globl _$_14cCruiseControl\n.type _$_14cCruiseControl,@function\n"
-        "_$_14cCruiseControl = _$_15cVbDtor001415C8\n.size _$_14cCruiseControl,0x15C\n");
+__asm__(".globl cCruiseControl__cCruiseControl\n.type cCruiseControl__cCruiseControl,@function\ncCruiseControl__cCruiseControl = _$_15cVbDtor001415C8\n.size cCruiseControl__cCruiseControl,0x15C\n");
 
 // PORT: the retail names of the vtables and dtors g++ references here.
 __asm__("_vt$15cVbDtor001415C8$13cRiderVbC_hpc = cCruiseControl_cScriptObject_vtbl\n"
@@ -2193,7 +2187,7 @@ cCruiseControl::~cCruiseControl()
 #endif
 
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", _$_18cBoardPressControl);
+INCLUDE_ASM("ai/all_in_one_ai_begin", cBoardPressControl__cBoardPressControl);
 #ifdef SKIP_ASM
 #if RETAIL_VTABLES
 // From peak3project's fork (github.com/peak3project/ssx3).
@@ -2212,8 +2206,7 @@ cVbDtor00141728::~cVbDtor00141728()
 }
 
 // PORT: the compiler names this dtor _$_15cVbDtor00141728; expose it under the address-derived name.
-__asm__(".globl _$_18cBoardPressControl\n.type _$_18cBoardPressControl,@function\n"
-        "_$_18cBoardPressControl = _$_15cVbDtor00141728\n.size _$_18cBoardPressControl,0x15C\n");
+__asm__(".globl cBoardPressControl__cBoardPressControl\n.type cBoardPressControl__cBoardPressControl,@function\ncBoardPressControl__cBoardPressControl = _$_15cVbDtor00141728\n.size cBoardPressControl__cBoardPressControl,0x15C\n");
 
 // PORT: the retail names of the vtables and dtors g++ references here.
 __asm__("_vt$15cVbDtor00141728$13cRiderVbC_hpc = cBoardPressControl_cScriptObject_vtbl\n"
@@ -2234,7 +2227,7 @@ cBoardPressControl::~cBoardPressControl()
 #endif
 
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", _$_15cPrewindControl);
+INCLUDE_ASM("ai/all_in_one_ai_begin", cPrewindControl__cPrewindControl);
 #ifdef SKIP_ASM
 #if RETAIL_VTABLES
 // From peak3project's fork (github.com/peak3project/ssx3).
@@ -2253,8 +2246,7 @@ cVbDtor00141888::~cVbDtor00141888()
 }
 
 // PORT: the compiler names this dtor _$_15cVbDtor00141888; expose it under the address-derived name.
-__asm__(".globl _$_15cPrewindControl\n.type _$_15cPrewindControl,@function\n"
-        "_$_15cPrewindControl = _$_15cVbDtor00141888\n.size _$_15cPrewindControl,0x15C\n");
+__asm__(".globl cPrewindControl__cPrewindControl\n.type cPrewindControl__cPrewindControl,@function\ncPrewindControl__cPrewindControl = _$_15cVbDtor00141888\n.size cPrewindControl__cPrewindControl,0x15C\n");
 
 // PORT: the retail names of the vtables and dtors g++ references here.
 __asm__("_vt$15cVbDtor00141888$13cRiderVbC_hpc = cPrewindControl_cScriptObject_vtbl\n"
@@ -2275,7 +2267,7 @@ cPrewindControl::~cPrewindControl()
 #endif
 
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", _$_12cBumpControl);
+INCLUDE_ASM("ai/all_in_one_ai_begin", cBumpControl__cBumpControl);
 #ifdef SKIP_ASM
 #if RETAIL_VTABLES
 // From peak3project's fork (github.com/peak3project/ssx3).
@@ -2294,8 +2286,7 @@ cVbDtor001419E8::~cVbDtor001419E8()
 }
 
 // PORT: the compiler names this dtor _$_15cVbDtor001419E8; expose it under the address-derived name.
-__asm__(".globl _$_12cBumpControl\n.type _$_12cBumpControl,@function\n"
-        "_$_12cBumpControl = _$_15cVbDtor001419E8\n.size _$_12cBumpControl,0x15C\n");
+__asm__(".globl cBumpControl__cBumpControl\n.type cBumpControl__cBumpControl,@function\ncBumpControl__cBumpControl = _$_15cVbDtor001419E8\n.size cBumpControl__cBumpControl,0x15C\n");
 
 // PORT: the retail names of the vtables and dtors g++ references here.
 __asm__("_vt$15cVbDtor001419E8$13cRiderVbC_hpc = cBumpControl_cScriptObject_vtbl\n"
@@ -2316,7 +2307,7 @@ cBumpControl::~cBumpControl()
 #endif
 
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", _$_18cNaturalAirControl);
+INCLUDE_ASM("ai/all_in_one_ai_begin", cNaturalAirControl__cNaturalAirControl);
 #ifdef SKIP_ASM
 #if RETAIL_VTABLES
 // From peak3project's fork (github.com/peak3project/ssx3).
@@ -2335,8 +2326,7 @@ cVbDtor00141B48::~cVbDtor00141B48()
 }
 
 // PORT: the compiler names this dtor _$_15cVbDtor00141B48; expose it under the address-derived name.
-__asm__(".globl _$_18cNaturalAirControl\n.type _$_18cNaturalAirControl,@function\n"
-        "_$_18cNaturalAirControl = _$_15cVbDtor00141B48\n.size _$_18cNaturalAirControl,0x15C\n");
+__asm__(".globl cNaturalAirControl__cNaturalAirControl\n.type cNaturalAirControl__cNaturalAirControl,@function\ncNaturalAirControl__cNaturalAirControl = _$_15cVbDtor00141B48\n.size cNaturalAirControl__cNaturalAirControl,0x15C\n");
 
 // PORT: the retail names of the vtables and dtors g++ references here.
 __asm__("_vt$15cVbDtor00141B48$13cRiderVbC_hpc = cNaturalAirControl_cScriptObject_vtbl\n"
@@ -2357,7 +2347,7 @@ cNaturalAirControl::~cNaturalAirControl()
 #endif
 
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", _$_12cSpinControl);
+INCLUDE_ASM("ai/all_in_one_ai_begin", cSpinControl__cSpinControl);
 #ifdef SKIP_ASM
 #if RETAIL_VTABLES
 // From peak3project's fork (github.com/peak3project/ssx3).
@@ -2376,8 +2366,7 @@ cVbDtor00141CA8::~cVbDtor00141CA8()
 }
 
 // PORT: the compiler names this dtor _$_15cVbDtor00141CA8; expose it under the address-derived name.
-__asm__(".globl _$_12cSpinControl\n.type _$_12cSpinControl,@function\n"
-        "_$_12cSpinControl = _$_15cVbDtor00141CA8\n.size _$_12cSpinControl,0x15C\n");
+__asm__(".globl cSpinControl__cSpinControl\n.type cSpinControl__cSpinControl,@function\ncSpinControl__cSpinControl = _$_15cVbDtor00141CA8\n.size cSpinControl__cSpinControl,0x15C\n");
 
 // PORT: the retail names of the vtables and dtors g++ references here.
 __asm__("_vt$15cVbDtor00141CA8$13cRiderVbC_hpc = cSpinControl_cScriptObject_vtbl\n"
@@ -2398,7 +2387,7 @@ cSpinControl::~cSpinControl()
 #endif
 
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", _$_12cGateControl);
+INCLUDE_ASM("ai/all_in_one_ai_begin", cGateControl__cGateControl);
 #ifdef SKIP_ASM
 #if RETAIL_VTABLES
 // From peak3project's fork (github.com/peak3project/ssx3).
@@ -2417,8 +2406,7 @@ cVbDtor00141E08::~cVbDtor00141E08()
 }
 
 // PORT: the compiler names this dtor _$_15cVbDtor00141E08; expose it under the address-derived name.
-__asm__(".globl _$_12cGateControl\n.type _$_12cGateControl,@function\n"
-        "_$_12cGateControl = _$_15cVbDtor00141E08\n.size _$_12cGateControl,0x15C\n");
+__asm__(".globl cGateControl__cGateControl\n.type cGateControl__cGateControl,@function\ncGateControl__cGateControl = _$_15cVbDtor00141E08\n.size cGateControl__cGateControl,0x15C\n");
 
 // PORT: the retail names of the vtables and dtors g++ references here.
 __asm__("_vt$15cVbDtor00141E08$13cRiderVbC_hpc = cGateControl_cScriptObject_vtbl\n"
@@ -2439,7 +2427,7 @@ cGateControl::~cGateControl()
 #endif
 
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", _$_17cRailslideControl);
+INCLUDE_ASM("ai/all_in_one_ai_begin", cRailslideControl__cRailslideControl);
 #ifdef SKIP_ASM
 #if RETAIL_VTABLES
 // From peak3project's fork (github.com/peak3project/ssx3).
@@ -2458,8 +2446,7 @@ cVbDtor00141F68::~cVbDtor00141F68()
 }
 
 // PORT: the compiler names this dtor _$_15cVbDtor00141F68; expose it under the address-derived name.
-__asm__(".globl _$_17cRailslideControl\n.type _$_17cRailslideControl,@function\n"
-        "_$_17cRailslideControl = _$_15cVbDtor00141F68\n.size _$_17cRailslideControl,0x15C\n");
+__asm__(".globl cRailslideControl__cRailslideControl\n.type cRailslideControl__cRailslideControl,@function\ncRailslideControl__cRailslideControl = _$_15cVbDtor00141F68\n.size cRailslideControl__cRailslideControl,0x15C\n");
 
 // PORT: the retail names of the vtables and dtors g++ references here.
 __asm__("_vt$15cVbDtor00141F68$13cRiderVbC_hpc = cRailslideControl_cScriptObject_vtbl\n"
@@ -2480,7 +2467,7 @@ cRailslideControl::~cRailslideControl()
 #endif
 
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", _$_17cUberGrindControl);
+INCLUDE_ASM("ai/all_in_one_ai_begin", cUberGrindControl__cUberGrindControl);
 #ifdef SKIP_ASM
 #if RETAIL_VTABLES
 // From peak3project's fork (github.com/peak3project/ssx3).
@@ -2499,8 +2486,7 @@ cVbDtor001420C8::~cVbDtor001420C8()
 }
 
 // PORT: the compiler names this dtor _$_15cVbDtor001420C8; expose it under the address-derived name.
-__asm__(".globl _$_17cUberGrindControl\n.type _$_17cUberGrindControl,@function\n"
-        "_$_17cUberGrindControl = _$_15cVbDtor001420C8\n.size _$_17cUberGrindControl,0x15C\n");
+__asm__(".globl cUberGrindControl__cUberGrindControl\n.type cUberGrindControl__cUberGrindControl,@function\ncUberGrindControl__cUberGrindControl = _$_15cVbDtor001420C8\n.size cUberGrindControl__cUberGrindControl,0x15C\n");
 
 // PORT: the retail names of the vtables and dtors g++ references here.
 __asm__("_vt$15cVbDtor001420C8$13cRiderVbC_hpc = cUberGrindControl_cScriptObject_vtbl\n"
@@ -2521,7 +2507,7 @@ cUberGrindControl::~cUberGrindControl()
 #endif
 
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", _$_15cWipeoutControl);
+INCLUDE_ASM("ai/all_in_one_ai_begin", cWipeoutControl__cWipeoutControl);
 #ifdef SKIP_ASM
 #if RETAIL_VTABLES
 // From peak3project's fork (github.com/peak3project/ssx3).
@@ -2540,8 +2526,7 @@ cVbDtor00142228::~cVbDtor00142228()
 }
 
 // PORT: the compiler names this dtor _$_15cVbDtor00142228; expose it under the address-derived name.
-__asm__(".globl _$_15cWipeoutControl\n.type _$_15cWipeoutControl,@function\n"
-        "_$_15cWipeoutControl = _$_15cVbDtor00142228\n.size _$_15cWipeoutControl,0x15C\n");
+__asm__(".globl cWipeoutControl__cWipeoutControl\n.type cWipeoutControl__cWipeoutControl,@function\ncWipeoutControl__cWipeoutControl = _$_15cVbDtor00142228\n.size cWipeoutControl__cWipeoutControl,0x15C\n");
 
 // PORT: the retail names of the vtables and dtors g++ references here.
 __asm__("_vt$15cVbDtor00142228$13cRiderVbC_hpc = cWipeoutControl_cScriptObject_vtbl\n"
@@ -2575,7 +2560,7 @@ cWipeoutControl::cWipeoutControl()
 #endif
 
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", _$_18cFinishLineControl);
+INCLUDE_ASM("ai/all_in_one_ai_begin", cFinishLineControl__cFinishLineControl);
 #ifdef SKIP_ASM
 #if RETAIL_VTABLES
 // From peak3project's fork (github.com/peak3project/ssx3).
@@ -2594,8 +2579,7 @@ cVbDtor001424D0::~cVbDtor001424D0()
 }
 
 // PORT: the compiler names this dtor _$_15cVbDtor001424D0; expose it under the address-derived name.
-__asm__(".globl _$_18cFinishLineControl\n.type _$_18cFinishLineControl,@function\n"
-        "_$_18cFinishLineControl = _$_15cVbDtor001424D0\n.size _$_18cFinishLineControl,0x15C\n");
+__asm__(".globl cFinishLineControl__cFinishLineControl\n.type cFinishLineControl__cFinishLineControl,@function\ncFinishLineControl__cFinishLineControl = _$_15cVbDtor001424D0\n.size cFinishLineControl__cFinishLineControl,0x15C\n");
 
 // PORT: the retail names of the vtables and dtors g++ references here.
 __asm__("_vt$15cVbDtor001424D0$13cRiderVbC_hpc = cFinishLineControl_cScriptObject_vtbl\n"
@@ -2616,7 +2600,7 @@ cFinishLineControl::~cFinishLineControl()
 #endif
 
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", _$_13cResetControl);
+INCLUDE_ASM("ai/all_in_one_ai_begin", cResetControl__cResetControl);
 #ifdef SKIP_ASM
 #if RETAIL_VTABLES
 // From peak3project's fork (github.com/peak3project/ssx3).
@@ -2635,8 +2619,7 @@ cVbDtor00142630::~cVbDtor00142630()
 }
 
 // PORT: the compiler names this dtor _$_15cVbDtor00142630; expose it under the address-derived name.
-__asm__(".globl _$_13cResetControl\n.type _$_13cResetControl,@function\n"
-        "_$_13cResetControl = _$_15cVbDtor00142630\n.size _$_13cResetControl,0x15C\n");
+__asm__(".globl cResetControl__cResetControl\n.type cResetControl__cResetControl,@function\ncResetControl__cResetControl = _$_15cVbDtor00142630\n.size cResetControl__cResetControl,0x15C\n");
 
 // PORT: the retail names of the vtables and dtors g++ references here.
 __asm__("_vt$15cVbDtor00142630$13cRiderVbC_hpc = cResetControl_cScriptObject_vtbl\n"
@@ -2657,7 +2640,7 @@ cResetControl::~cResetControl()
 #endif
 
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", _$_12cVoidControl);
+INCLUDE_ASM("ai/all_in_one_ai_begin", cVoidControl__cVoidControl);
 #ifdef SKIP_ASM
 #if RETAIL_VTABLES
 // From peak3project's fork (github.com/peak3project/ssx3).
@@ -2676,8 +2659,7 @@ cVbDtor00142790::~cVbDtor00142790()
 }
 
 // PORT: the compiler names this dtor _$_15cVbDtor00142790; expose it under the address-derived name.
-__asm__(".globl _$_12cVoidControl\n.type _$_12cVoidControl,@function\n"
-        "_$_12cVoidControl = _$_15cVbDtor00142790\n.size _$_12cVoidControl,0x15C\n");
+__asm__(".globl cVoidControl__cVoidControl\n.type cVoidControl__cVoidControl,@function\ncVoidControl__cVoidControl = _$_15cVbDtor00142790\n.size cVoidControl__cVoidControl,0x15C\n");
 
 // PORT: the retail names of the vtables and dtors g++ references here.
 __asm__("_vt$15cVbDtor00142790$13cRiderVbC_hpc = cVoidControl_cScriptObject_vtbl\n"
@@ -2698,7 +2680,7 @@ cVoidControl::~cVoidControl()
 #endif
 
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", _$_17cHandplantControl);
+INCLUDE_ASM("ai/all_in_one_ai_begin", cHandplantControl__cHandplantControl);
 #ifdef SKIP_ASM
 #if RETAIL_VTABLES
 // From peak3project's fork (github.com/peak3project/ssx3).
@@ -2717,8 +2699,7 @@ cVbDtor001428F0::~cVbDtor001428F0()
 }
 
 // PORT: the compiler names this dtor _$_15cVbDtor001428F0; expose it under the address-derived name.
-__asm__(".globl _$_17cHandplantControl\n.type _$_17cHandplantControl,@function\n"
-        "_$_17cHandplantControl = _$_15cVbDtor001428F0\n.size _$_17cHandplantControl,0x15C\n");
+__asm__(".globl cHandplantControl__cHandplantControl\n.type cHandplantControl__cHandplantControl,@function\ncHandplantControl__cHandplantControl = _$_15cVbDtor001428F0\n.size cHandplantControl__cHandplantControl,0x15C\n");
 
 // PORT: the retail names of the vtables and dtors g++ references here.
 __asm__("_vt$15cVbDtor001428F0$13cRiderVbC_hpc = cHandplantControl_cScriptObject_vtbl\n"
@@ -2739,7 +2720,7 @@ cHandplantControl::~cHandplantControl()
 #endif
 
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", _$_13cRiderHandler);
+INCLUDE_ASM("ai/all_in_one_ai_begin", cRiderHandler__cRiderHandler);
 #ifdef SKIP_ASM
 #if RETAIL_VTABLES
 // From peak3project's fork (github.com/peak3project/ssx3).
@@ -2759,8 +2740,7 @@ cVbDtor00142A50::~cVbDtor00142A50()
 }
 
 // PORT: the compiler names this dtor _$_15cVbDtor00142A50; expose it under the address-derived name.
-__asm__(".globl _$_13cRiderHandler\n.type _$_13cRiderHandler,@function\n"
-        "_$_13cRiderHandler = _$_15cVbDtor00142A50\n.size _$_13cRiderHandler,0x15A0\n");
+__asm__(".globl cRiderHandler__cRiderHandler\n.type cRiderHandler__cRiderHandler,@function\ncRiderHandler__cRiderHandler = _$_15cVbDtor00142A50\n.size cRiderHandler__cRiderHandler,0x15A0\n");
 
 // PORT: the retail names of the vtables and dtors g++ references here.
 __asm__("_vt$15cVbDtor00142A50 = cRiderHandler_vtbl\n"

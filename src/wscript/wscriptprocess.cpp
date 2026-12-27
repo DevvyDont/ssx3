@@ -609,7 +609,7 @@ INCLUDE_ASM("wscript/wscriptprocess", writeToReplayFrame__15cWScriptProcessP15cR
 void cWScriptProcess::writeToReplayFrame(cReplayFramePtr* stream)
 {
     stream->write((const char*)&State, 0x10);
-    int base = (int)cWorld_m_pTheWorld->m_pWScriptCache->getScriptBase(SectionId);
+    const char* base = (const char*)cWorld_m_pTheWorld->m_pWScriptCache->getScriptBase(SectionId);
     int has = Local != 0;
     stream->write((const char*)&has, 4);
     if (has) {
@@ -639,7 +639,7 @@ INCLUDE_ASM("wscript/wscriptprocess", readFromReplayFrame__15cWScriptProcessP15c
 void cWScriptProcess::readFromReplayFrame(cReplayFramePtr* stream)
 {
     stream->read((char*)&State, 0x10);
-    int base = (int)cWorld_m_pTheWorld->m_pWScriptCache->getScriptBase(SectionId);
+    const char* base = (const char*)cWorld_m_pTheWorld->m_pWScriptCache->getScriptBase(SectionId);
     delete Local;
     Local = 0;
     int has;

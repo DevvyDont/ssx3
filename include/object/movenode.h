@@ -147,7 +147,7 @@ struct cMoveNode : public cInstanceNode {
     void addDebounce(const tAddDebounceData& data);
     void addPosition1(const t4Matrix& desc);
     void addMagnet(const t4Matrix& mat, float radius, float magnetSpeed);
-    void addAvaSpline() __asm__("addAvaSpline__9cMoveNodeP15tInstanceRecord");
+    void addAvaSpline();
     void addSpline1(tAddSplineData* desc) __asm__("cMoveNode_addSpline1");
     void addSpline(const tAddMultiSplineData& desc);
     void addUVScroll(const tAddUVScrollData& udata);

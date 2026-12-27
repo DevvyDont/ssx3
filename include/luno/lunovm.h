@@ -1,8 +1,8 @@
 #ifndef LUNO_LUNOVM_H
 #define LUNO_LUNOVM_H
 
-// luno::cLunoVM: runs one function of a compiled Luno script (src/luno/lunovm.cpp). It is no more than the function's
-// registers, which run allocates and execute frees, so callers build one on the stack for each call.
+// luno::cLunoVM: runs one function of a compiled Luno script. It is no more than the function's registers, which run
+// allocates and execute frees, so callers build one on the stack for each call.
 
 #include "layout.h"
 #include "luno/lunofunc.h"
@@ -13,21 +13,26 @@ namespace luno {
 
 class cLunoVM {
 public:
-    cLunoVar* Registers;            // 0x0
+    cLunoVar* Registers;            // 0x0 0: the globals, 1: the function's argument
 
-    cLunoVM() __asm__("__Q24luno7cLunoVM");      // [O]
+    cLunoVM();
     ~cLunoVM() {}
-    // Runs a function with the table it sees as its globals, and gets what it returned.
-    void run(const luno_cLunoFunc& func, const cLunoTable& table, cLunoVar& result)
-        __asm__("run__Q24luno7cLunoVMRCQ24luno9cLunoFuncRCQ24luno10cLunoTableRQ24luno8cLunoVar"); // [O]
+    // Runs a function with the table it sees as its globals (and an argument), and gets what it returned.
+    void run(const cLunoFunc& func, const cLunoTable& global, cLunoVar& retVar);
+    void run(const cLunoFunc& func, const cLunoTable& global, const cLunoVar& args, cLunoVar& retVar);
+    void execute(const cLunoFunc& func, cLunoVar& retVar);
 };
+
+CHECK_OFFSET(cLunoVM, Registers, 0x0);
+CHECK_SIZE(cLunoVM, 0x4);
+
+// The C functions a script can call, by number (wscript/wscriptfunc.cpp).
+typedef cLunoVar (*tLunoCFunc)(int numArgs, cLunoCArg* args);
+extern tLunoCFunc gLunoCFuncHooks[] __asm__("D_00441F38");
 
 } // namespace luno
 
 typedef luno::cLunoVM luno_cLunoVM;
-
-CHECK_OFFSET(luno_cLunoVM, Registers, 0x0);
-CHECK_SIZE(luno_cLunoVM, 0x4);
 
 extern "C" void func_00225DE8(int initialize, int priority);
 

@@ -19,7 +19,7 @@
 
 
 //100%
-INCLUDE_ASM("intersect/riderspheretree", __16cRiderSphereTree);
+INCLUDE_ASM("intersect/riderspheretree", cRiderSphereTree_cRiderSphereTree__FP16cRiderSphereTree);
 #ifdef SKIP_ASM
 inline void* operator new[](unsigned int, void* p) { return p; }
 
@@ -46,7 +46,7 @@ cRiderSphereTree* cRiderSphereTree_cRiderSphereTree(cRiderSphereTree* self)
 #endif
 
 //100%
-INCLUDE_ASM("intersect/riderspheretree", __16cRiderSphereTreeRC16cRiderSphereTree);
+INCLUDE_ASM("intersect/riderspheretree", cRiderSphereTree1__16cRiderSphereTreeP16cRiderSphereTree);
 #ifdef SKIP_ASM
 /**
  * Copy-constructs a rider sphere tree: builds its sphere list and assigns the source tree to it.

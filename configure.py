@@ -59,6 +59,8 @@ COMMON_CFLAGS = "-O2"
 UNIT_CFLAGS = {
     # Its inlined methods and constructors match as plain C++ only with the flag (docs/classes/rider.md).
     "ai/rider": "-fno-rtti -fforce-addr",
+    # The script values' and tables' inline methods match as plain C++ only with the flag; no function needs it off.
+    "luno/": "-fforce-addr",
     "ealib/": "-G0",
     "ealib/spch/": "",
     "dirtysock/buddyapi": "-G0",
