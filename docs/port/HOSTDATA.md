@@ -120,7 +120,7 @@ so that the link closes.
 | C++ class (clang layout) | `gUISoundNull` (cUISoundInterface, 8 B) | Host-side storage of `sizeof(cUISoundInterface)`, dropped from hostdata. `__sti__all_in_one_ui_cpp` constructs it. |
 | HOST_OWN_LAYOUT | `cAvalanche_m_activeNodes` (tActiveAvalancheNode[], 48,128 B) | Host-side array of the host type, dropped from hostdata. |
 | Retail vptr stored at run time | 18 debug menus `__AvalancheMenu` .. `__VisualEffectsTestMenu` (456 to 9,544 B) | Host storage of `sizeof(T)`. Their `cXMenu_cXMenu` constructors, called from `__sti__visualeffectsmenu_cpp` / `__sti__aivisualeffectsmenu_cpp`, become real C++ constructors (the VPTR_OF conversion). |
-| Retail vptr stored at run time | `D_004C9428` (cSSXApp, 288 B) | The same, for `cSSXApp_cSSXApp` (streampause.cpp). |
+| Retail vptr stored at run time | `D_004C9428` (cSSXApp, 288 B) | The same, for `cSSXApp::cSSXApp` (streampause.cpp). |
 | Retail vptr stored at run time | `RCMP_rcmp_sys` (RCMP_RCMP_SYSTEM, 4 B: a vptr only) | Host storage. `__sti__rcmpbase_cpp` stores `RCMP_RCMP_SYSTEM_vtbl`, which becomes a real constructor. |
 
 **Limits of the scan:**

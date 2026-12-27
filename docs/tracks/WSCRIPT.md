@@ -59,7 +59,7 @@ world checksum (FORMAT.md §6.5), then count + offset pairs. Retail order, each 
 LiteralOffset = ChunkSize: no literals. The instruction words run from +0x10 to FunctionOffset; then 16 bytes per
 function: `-(the entry's own offset)` (a self-relative pointer to the chunk start), the first instruction, the
 **register count**, the **argument-stack depth** [verified: both inferred from the code equal retail's on every
-script]. `luno_cLunoVM_run` sizes the registers from **function 0's** count, so function 0 carries the largest. Register
+script]. `luno::cLunoVM::run` sizes the registers from **function 0's** count, so function 0 carries the largest. Register
 0 holds the section's global table, register 1 the argument (nil for the manager's runs).
 
 A word is `op | A << 8 | B << 16 | C << 24`; jumps hold a 16-bit instruction index in B-C; some ops take the next word.
