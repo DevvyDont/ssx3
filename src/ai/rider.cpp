@@ -492,7 +492,7 @@ void cRider::loadRider()
                     } else {
                         int size = unpacksizez((unsigned char*)loader->DataPtr);
                         if (size > 0) {
-                            void* unpacked = MEM_alloc(loader, size, 0x100);
+                            void* unpacked = MEM_alloc((const char*)loader, size, 0x100);
                             unpack(loader->DataPtr, unpacked);
                             MEM_free(loader->DataPtr);
                             loader->DataPtr = unpacked;

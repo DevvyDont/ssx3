@@ -1,504 +1,272 @@
 #include "common.h"
-#include "main/debugmenu.h"
-#include "visualfx/avalanche.h"
 #include "eevarargs.h"
+#include "libc.h"
+#ifdef SKIP_ASM
+#pragma implementation "memstd.h"
+#endif
 #include "mem/memstd.h"
-#include "movie/videodriver.h"
-#include "movie/movieplayer.h"
-#include "online/commchannel.h"
-#include "ealib/rcmpbase.h"
-#include "placementnew.h"
+#include "mem/memfill.h"
 #include "bx/memory.h"
 #include "ealib/mem.h"
-#include "mem/memfill.h"
+#include "ealib/printstr.h"
 #include "ealib/threads.h"
-#include "fe/ovstate.h"
 #include "input/inputmap.h"
-#include "libc.h"
-
 
 //100%
 INCLUDE_ASM("mem/memstd", MEM_initblock);
 #ifdef SKIP_ASM
-/**
- * Writes a memory-manager block header: the "MB" magic (0x424D), flags, size and the next and previous
- * blocks.
- *
- * Belongs to the memory manager (its only callers are in mem/memstd); the name and header-size arguments are
- * not
- * stored.
- *
- * @param name  the heap name (unused)
- * @param size  block size in bytes, excluding the 16-byte header
- * @param infoSize  the heap's extra header size (unused)
- * @param flags  block flags
- * @param prev  the previous block
- * @param next  the next block
- * @return @p size + 16, the block's size with its header (declared as a pointer)
- */
-extern "C" void* MEM_initblock(void* self, int name, void* size, int infoSize, short flags, int prev, int next)
+// Writes a block's header and returns the block's size with it. The name and the class's infosize are not kept.
+extern "C" int MEM_initblock(MEMBLOCK* block, const char* name, int size, int infosize, int memtype, MEMBLOCK* prev,
+                             MEMBLOCK* next)
 {
-    *(short*)self = 16973;
-    *(short*)((char*)self + 0x2) = flags;
-    *(int*)((char*)self + 0x4) = (int)size;
-    *(int*)((char*)self + 0x8) = next;
-    *(int*)((char*)self + 0xc) = prev;
-    return (char*)size + 0x10;
+    block->signature = kMemSigAlloc;
+    block->type = memtype;
+    block->size = size;
+    block->next = next;
+    block->prev = prev;
+    return size + sizeof(MEMBLOCK);
 }
 #endif
-
 
 //100%
 INCLUDE_ASM("mem/memstd", clearMemClassBuffer);
 #ifdef SKIP_ASM
-extern char memclass_2[] __asm__("memclass");
-
-/**
- * Clears the 256-byte buffer memclass with MEM_fill.
- */
-extern "C" void clearMemClassBuffer(void)
+extern "C" void clearMemClassBuffer()
 {
-    MEM_fill(memclass_2, 0, 0x100);
+    MEM_fill(memclass, 0, 64 * 4);
 }
 #endif
 
 //100%
 INCLUDE_ASM("mem/memstd", MEMCLASS_create);
 #ifdef SKIP_ASM
-// PORT: debugmenu defines MEM_initblock with a short flags parameter; this caller passes the int unconverted.
-extern "C" void* MEM_initblock_2(void* self, const char* name, int size, int hdr, int flags, void* prev, void* next)
-    __asm__("MEM_initblock");
-extern char str_pct_s_LOW[];
-extern char str_pct_s_HIGH[];
-
-
-
-/**
- * Creates a memory class (heap) over a block of memory and registers it under an id.
- *
- * Builds the "<name> LOW" sentinel block at the start, one free block covering the aligned middle, and the
- * "<name> HIGH" sentinel at the end, sets up the class record (+0x10) with its free list, stores it in the
- * class table (memclass, id & 63) and optionally creates its mutex.
- *
- * @param id     class id; its low 6 bits index the class table, and it also seeds the block flags
- * @param name   class name (copied into the record and used in the sentinel names)
- * @param mem    start of the memory block
- * @param size   size of the block in bytes
- * @param sizeAlign    stored at class +0x28, which _MEM_free uses to round allocation sizes (MEM_initadr: 0x40)
- * @param align  alignment of the first free block's data (MEM_initadr: 0x80)
- * @param hdr    extra header bytes per block
- * @param endMarker     nonzero sets block flag 0x2000, which the block check uses to expect a "BEND" end marker
- * @param nameBlocks     nonzero sets block flag 0x1000 (meaning unknown)
- * @param lock   nonzero creates a mutex and marks the class locked
- * @return the size of the initial free block
- */
-extern "C" int MEMCLASS_create(int id, char* name, MEMCLASS* mem, int size, int sizeAlign, int align, int hdr, int endMarker, int nameBlocks, int lock)
+// Lays a region out: a sentinel block with the class in it, one free block and a sentinel at the end. Returns the free
+// block's size.
+extern "C" int MEMCLASS_create(int id, const char* name, char* mem, int size, int defaultalign, int align, int infosize,
+                               int endmarked, int named, int lock)
 {
-    // ORIGINAL-PTR: a byte heap laid out over raw memory: the first free block's data is aligned up (address & -align),
-    // the top block sits at a byte offset from the end, the free block's size is the byte distance to the next block,
-    // and the free list is searched from the end nearer to the block's address.
-    char buf[0x100];
+    char blockName[0x100];
     int flags = id;
-    if (endMarker) {
-        flags |= 0x2000;
-    }
-    if (nameBlocks) {
-        flags |= 0x1000;
-    }
-    char* data = ((char*)mem);
-    data += hdr + 0x60;
-    data += align + 47;
+    if (endmarked) flags |= kMemEndMarked;
+    if (named) flags |= kMemNamed;
+
+    // The free block's data is aligned as asked.
+    char* data = mem;
+    data += infosize + sizeof(MEMBLOCK) + sizeof(MEMCLASS);
+    data += align + 2 * sizeof(FREEBLOCK) - 1;
     data = (char*)((int)data & -align);
-    char* end = ((char*)mem) + size;
-    end -= hdr + 0x30;
-    sprintf(buf, str_pct_s_LOW, name);
-    FREEBLOCK* blk = (FREEBLOCK*)(data - 0x10);
-    MEMCLASS* cls = (MEMCLASS*)(&mem->freehead);
-    MEM_initblock_2(mem, buf, 80, hdr, flags | 0x8000, 0, blk);
-    MEM_initblock_2(blk, 0, end - (char*)blk - 0x10, hdr, flags, mem, end);
-    sprintf(buf, str_pct_s_HIGH, name);
-    MEM_initblock_2(end, buf, 0, hdr, flags | 0x8100, blk, 0);
-    memclass[id & 0x3F] = cls;
-    MEM_fill(cls, 0, 80);
+    char* end = mem + size;
+    end -= infosize + 2 * sizeof(FREEBLOCK);
+
+    sprintf(blockName, "%s LOW", name);
+    FREEBLOCK* block = (FREEBLOCK*)(data - sizeof(MEMBLOCK));
+    MEMBLOCK* bottom = (MEMBLOCK*)mem;
+    MEMCLASS* cls = (MEMCLASS*)bottom->data();
+    MEM_initblock(bottom, blockName, sizeof(MEMCLASS), infosize, flags | kMemSentinel, 0, block);
+    MEM_initblock(block, 0, end - (char*)block - sizeof(MEMBLOCK), infosize, flags, bottom, (MEMBLOCK*)end);
+    sprintf(blockName, "%s HIGH", name);
+    MEM_initblock((MEMBLOCK*)end, blockName, 0, infosize, flags | kMemSentinel | kMemFromTop, block, 0);
+
+    memclass[id & kMemClassMask] = cls;
+    MEM_fill(cls, 0, sizeof(MEMCLASS));
     strcpy(cls->name, name);
-    mem->freehead.prev = (struct MEMBLOCK*)end;
-    mem->freehead.next = (struct MEMBLOCK*)((char*)mem);
-    ((FREEBLOCK*)cls->bottomblock)->signature = 16979;
-    ((FREEBLOCK*)cls->topblock)->signature = 16979;
-    *(unsigned short*)&mem->freehead.nextfree = 16979;
-    mem->freehead.prevfree = (struct FREEBLOCK*)0x7FFFFFFF;
-    mem->hasmutex = sizeAlign;
-    mem->mutex.reserved[0] = align;
-    mem->mutex.reserved[1] = hdr;
-    mem->mutex.reserved[2] = flags;
-    FREEBLOCK* head = (FREEBLOCK*)(&mem->freehead.nextfree);
-    mem->infosize = (int)head;
-    mem->flags = (int)head;
-    mem->mutex.reserved[3] = 0;
-    FREEBLOCK* nextNode = head;
-    FREEBLOCK* prevNode = nextNode;
-    int sz = *(char**)(data - 8) - (char*)blk;
-    if ((char*)mem->infosize + ((char*)mem->flags - (char*)mem->infosize) / 2 < (char*)blk) {
-        do
-            prevNode = prevNode->prevfree;
-        while (blk < prevNode);
-        nextNode = prevNode->nextfree;
-    } else {
-        do
-            nextNode = nextNode->nextfree;
-        while (nextNode < blk);
-        prevNode = nextNode->prevfree;
-    }
-    blk->size = sz;
-    blk->nextfree = nextNode;
-    blk->prevfree = prevNode;
-    prevNode->nextfree = blk;
-    nextNode->prevfree = blk;
-    blk->signature = 16966;
-    blk->type |= 0x4000;
+    cls->topblock = (MEMBLOCK*)end;
+    cls->bottomblock = bottom;
+    cls->bottomblock->signature = kMemSigSentinel;
+    cls->topblock->signature = kMemSigSentinel;
+    cls->freehead.signature = kMemSigSentinel;
+    cls->freehead.size = 0x7FFFFFFF;
+    cls->defaultalign = defaultalign;
+    cls->align = align;
+    cls->infosize = infosize;
+    cls->flags = flags;
+    cls->freehead.nextfree = &cls->freehead;
+    cls->freehead.prevfree = &cls->freehead;
+    cls->hasmutex = 0;
+    FREE_add(cls, block);
     if (lock) {
-        MUTEX_create(((int*)&cls->mutex));
+        MUTEX_create(&cls->mutex);
         cls->hasmutex = 1;
     }
-    return blk->size;
+    return block->size;
 }
 #endif
 
 //100%
 INCLUDE_ASM("mem/memstd", remove__8MEMCLASSi);
 #ifdef SKIP_ASM
-/**
- * Removes memory class @p id from the class table: deletes its mutex (MUTEX_destroy) when the class is locked, zeroes
- * the 80-byte class record and clears its slot in memclass (id & 63).
- *
- * The blocks inside the class are not freed.
- *
- * @param id  memory class id
- * @return 1 when the class existed, else 0
- */
+// Forgets a class; its blocks are not freed. Returns 1 if there was one.
 int MEMCLASS::remove(int id)
 {
-    void** slot = &memclass[id & 0x3F];
-    MEMCLASS* cls = (MEMCLASS*)*slot;
+    MEMCLASS** slot = &memclass[id & kMemClassMask];
+    MEMCLASS* cls = *slot;
     int removed = 0;
     if (cls != 0) {
-        if (cls->hasmutex != 0) {
-            MUTEX_destroy(((int*)&cls->mutex));
-        }
-        MEM_fill(cls, 0, 80);
+        if (cls->hasmutex) MUTEX_destroy(&cls->mutex);
+        MEM_fill(cls, 0, sizeof(MEMCLASS));
         *slot = 0;
         removed = 1;
     }
     return removed;
 }
 #endif
+
 //100%
 INCLUDE_ASM("mem/memstd", purge__8MEMCLASSi);
 #ifdef SKIP_ASM
-/**
- * Frees every block of memory class @p id: walks its block list from the first block and calls MEM_free on the data
- * (block + 0x10) of each block not flagged 0xC000 (free or sentinel), stopping when a free fails.
- *
- * The walk reads each block's next pointer after freeing it.
- *
- * @param id  memory class id
- * @return 1, or the failing MEM_free's result
- */
+// Frees all of a class's blocks. Likely bug: it reads a block's next after it freed the block.
 void* MEMCLASS::purge(int id)
 {
-    MEMCLASS* cls = (MEMCLASS*)memclass[id & 0x3F];
-    void* freeResult = (void*)1;
-    for (MEMBLOCK* n = cls->bottomblock; n != 0 && freeResult != 0; n = n->next) {
-        if (!(n->type & 0xC000)) {
-            freeResult = MEM_free(n + 1);
-        }
+    MEMCLASS* cls = get(id);
+    void* freed = (void*)1;
+    for (MEMBLOCK* block = cls->bottomblock; block != 0 && freed != 0; block = block->next) {
+        if (!(block->type & (kMemFree | kMemSentinel))) freed = MEM_free(block->data());
     }
-    return freeResult;
+    return freed;
 }
 #endif
+
 //100%
 INCLUDE_ASM("mem/memstd", getfree__8MEMCLASS);
 #ifdef SKIP_ASM
-/**
- * Returns the first unused memory class id: the first empty slot of memclass from 2 on (0x40 when all are used).
- *
- * @return a free class id, or 64
- */
 int MEMCLASS::getfree()
 {
-    int i = 2;
-    while (i < 0x40 && memclass[i] != 0) {
-        i++;
-    }
-    return i;
+    int id = 2;
+    while (id < 64 && memclass[id] != 0) id++;
+    return id;
 }
 #endif
+
 //100%
 INCLUDE_ASM("mem/memstd", MEM_largestunused);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-// From peak3project's fork (github.com/peak3project/ssx3).
-// FAKEMATCH: an empty ASSERT macro (`ASSERT_1AC0(best != 0)`, `do { } while (0)`) before the return, perhaps EA's compiled-out assert but unconfirmed; its loop notes give retail's extra no-op before `jr ra`; plain form 97.22%. Byte-identical and behaves like the plain form; landed marked under
-// the 2026-11-14 ruling (portable, behaviour-preserving steering only); replace it when an honest spelling matches.
-extern int MEM_defaultClass_1AC0 __asm__("MEM_defaultClass");
-// Release-build assert (compiled out); EA code asserts its pointers
-#define ASSERT_1AC0(cond) do { } while (0)
-/**
- * Returns the size of the largest free block of memory class @p id (0 means the default class MEM_defaultClass).
- *
- * Walks the free list from the class head, keeping the block with the largest size - 16, until it meets the sentinel
- * (tag 0x4253). Returns that block's size field, header included, or 0 when there is none.
- *
- * @param id  memory class id, or 0
- * @return the largest free block's size
- */
-extern "C" int MEM_largestunused(int id)
+extern "C" int MEM_largestunused(int memtype)
 {
-    if (id == 0) {
-        id = MEM_defaultClass_1AC0;
-    }
-    MEMCLASS* cls = (MEMCLASS*)memclass[id & 0x3F];
-    FREEBLOCK* n = (*(&cls->freehead)).nextfree;
-    FREEBLOCK* best = 0;
-    int largestData = 0;
-    for (;;) {
-        if (largestData < n->size - 0x10) {
-            if (n->signature == 16979) {
-                break;
-            }
-            best = n;
-            largestData = best->size - 0x10;
-        }
-        n = n->nextfree;
-    }
-    ASSERT_1AC0(best != 0);
-    return best != 0 ? best->size : 0;
+    if (memtype == 0) memtype = MEM_defaultClass;
+    FREEBLOCK* block = FREE_findlargest(MEMCLASS::get(memtype), 0, 0);
+    return block != 0 ? block->size : 0;
 }
 #endif
+
 //100%
 INCLUDE_ASM("mem/memstd", MEM_totalunused);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-// From peak3project's fork (github.com/peak3project/ssx3).
-// FAKEMATCH: an empty ASSERT macro (`ASSERT_1B50(n != 0)`, `do { } while (0)`) in the loop body, perhaps EA's compiled-out assert but unconfirmed; its loop notes give retail's extra no-op before `jr ra`; plain form 95.83%. Byte-identical and behaves like the plain form; landed marked under
-// the 2026-11-14 ruling (portable, behaviour-preserving steering only); replace it when an honest spelling matches.
-extern void* memclass[];
-
-extern int MEM_defaultClass_1B50 __asm__("MEM_defaultClass");
-
-// Release-build assert (compiled out); EA code asserts its pointers
-#define ASSERT_1B50(cond) do { } while (0)
-/**
- * Returns the total free memory of memory class @p id (0 means the default class MEM_defaultClass): the sum of size - 16 over
- * its free list up to the sentinel (tag 0x4253).
- *
- * @param id  memory class id, or 0
- * @return the free bytes
- */
-extern "C" int MEM_totalunused(int id)
+extern "C" int MEM_totalunused(int memtype)
 {
-    if (id == 0) {
-        id = MEM_defaultClass_1B50;
-    }
-    MEMCLASS* cls = (MEMCLASS*)memclass[id & 0x3F];
-    int total = 0;
-    FREEBLOCK* n = (*(&cls->freehead)).nextfree;
-    while (n->signature != 16979) {
-        ASSERT_1B50(n != 0);
-        total += n->size - 0x10;
-        n = n->nextfree;
-    }
-    return total;
+    if (memtype == 0) memtype = MEM_defaultClass;
+    return FREE_gettotalfree(MEMCLASS::get(memtype), 0);
 }
 #endif
+
 //100%
 INCLUDE_ASM("mem/memstd", MEM_findcontaining);
 #ifdef SKIP_ASM
-/**
- * Finds the block that contains address @p memadr: searches the block list of every memory class for a block whose data
- * (block + 0x10, size bytes) holds it.
- *
- * @param memadr  any address
- * @return the block's data pointer, or 0 when none holds it or the block is free or a sentinel (flags 0xC000)
- */
+// The data of the block in use that an address is in, 0 when it is in none.
 extern "C" void* MEM_findcontaining(const void* memadr)
 {
-    // ORIGINAL-PTR: allocator block headers: a block's data (size bytes) follows its MEMBLOCK header.
-    int i;
-    for (i = 0; i < 0x40; i++) {
-        MEMCLASS* cls = (MEMCLASS*)memclass[i & 0x3F];
+    for (int id = 0; id < 64; id++) {
+        MEMCLASS* cls = MEMCLASS::get(id);
         if (cls != 0) {
-            MEMBLOCK* n = cls->bottomblock;
+            MEMBLOCK* block = cls->bottomblock;
             char* data;
             while (1) {
-                n = n->next;
-                if (n == 0) break;
-                data = (char*)(n + 1);
-                if ((const char*)memadr >= data && (const char*)memadr < data + n->size) break;
+                block = block->next;
+                if (block == 0) break;
+                data = block->data();
+                if (memadr >= data && memadr < data + block->size) break;
             }
-            if (n != 0 && !(n->type & 0xC000)) {
-                return data;
-            }
+            if (block != 0 && !(block->type & (kMemFree | kMemSentinel))) return data;
         }
     }
     return 0;
 }
 #endif
+
 //100%
 INCLUDE_ASM("mem/memstd", MEM_find);
 #ifdef SKIP_ASM
-int strcasecmp_view(int, int) __asm__("strcasecmp");
-
-/**
- * Finds a block by name: searches the block lists of every memory class for a block whose name (MEM_name) matches
- * @p name case-insensitively (strcasecmp).
- *
- * MEM_name returns 0 in this build (no block names), so the search never matches.
- *
- * @param name  the block name
- * @return the block's data pointer, or 0
- */
-extern "C" void* MEM_find(int name)
+// The data of the block with a name. No block has one here (MEM_name), so it finds nothing.
+extern "C" void* MEM_find(const char* name)
 {
-    int i;
-    for (i = 0; i < 0x40; i++) {
-        MEMCLASS* cls = (MEMCLASS*)memclass[i & 0x3F];
+    for (int id = 0; id < 64; id++) {
+        MEMCLASS* cls = MEMCLASS::get(id);
         if (cls != 0) {
-            MEMBLOCK* n = cls->bottomblock;
-            void* data = n + 1;
+            MEMBLOCK* block = cls->bottomblock;
+            char* data = block->data();
             do {
-                int blockName = MEM_name(data);
-                if (blockName != 0 && strcasecmp_view(blockName, name) == 0) {
-                    return data;
-                }
-                n = n->next;
-                data = n + 1;
-            } while (n != 0);
+                const char* blockName = MEM_name(data);
+                if (blockName != 0 && strcasecmp(blockName, name) == 0) return data;
+                block = block->next;
+                data = block->data();
+            } while (block != 0);
         }
     }
     return 0;
 }
 #endif
+
 //100%
 INCLUDE_ASM("mem/memstd", MEM_initsize);
 #ifdef SKIP_ASM
-/**
- * Returns 0; a stub in this build (the first of the three stubs before MEM_initadr).
- *
- * @return 0
- */
-extern "C" int MEM_initsize(void) {
+extern "C" int MEM_initsize()
+{
     return 0;
 }
 #endif
+
 //100%
 INCLUDE_ASM("mem/memstd", MEM_init);
 #ifdef SKIP_ASM
-/**
- * Returns 0; a stub in this build (the second of the three stubs before MEM_initadr).
- *
- * @return 0
- */
-extern "C" int MEM_init(void) {
+extern "C" int MEM_init()
+{
     return 0;
 }
 #endif
+
 //100%
 INCLUDE_ASM("mem/memstd", MEM_restore);
 #ifdef SKIP_ASM
-/**
- * Does nothing (the last of the three stubs before MEM_initadr).
- */
-extern "C" void MEM_restore(void) {
-
+extern "C" void MEM_restore()
+{
 }
 #endif
+
 //100%
 INCLUDE_ASM("mem/memstd", MEM_initadr);
 #ifdef SKIP_ASM
-/**
- * Creates the main "RAM" memory class over a block of memory.
- *
- * Calls MEMCLASS_create() for class 0 with that name and fixed settings (0x40, alignment 0x80, no header, lock
- * on).
- *
- * @param mem   start of the memory block
- * @param size  size of the block in bytes
- * @return MEMCLASS_create()'s result
- */
 extern "C" int MEM_initadr(char* mem, int size)
 {
-    return MEMCLASS_create(0, "RAM", (MEMCLASS*)mem, size, 0x40, 0x80, 0, 0, 0, 1);
+    return MEMCLASS_create(0, "RAM", mem, size, 0x40, 0x80, 0, 0, 0, 1);
 }
 #endif
 
 //100%
 INCLUDE_ASM("mem/memstd", link__8MEMCLASSiPci);
 #ifdef SKIP_ASM
-// PORT: debugmenu defines MEM_initblock with a short flags parameter; this caller passes the int unconverted.
-extern char str_pct_s_LINK[];
-
-
-
-
-/**
- * Adds another block of memory to an existing memory class.
- *
- * Turns the class's old HIGH sentinel into a "<name> LINK" block pointing at the new memory, which gets a
- * LINK block of its own, one free block and a new HIGH sentinel. The free block is inserted into the class's
- * sorted free list (searched from whichever end is nearer).
- *
- * @param id    class id (low 6 bits index the class table)
- * @param mem   start of the memory to add
- * @param size  its size in bytes
- * @return always 1
- */
+// The class's last sentinel now leads to the new memory, which gets a free block between two sentinels of its own.
 int MEMCLASS::link(int id, char* mem, int size)
 {
-    // ORIGINAL-PTR: a byte heap laid out over raw memory: the free block's data is aligned up (address & -align), the
-    // top block sits at a byte offset from the end, the free block's size is the byte distance to the next block, and
-    // the free list is searched from the end nearer to the block's address.
-    MEMCLASS* cls = (MEMCLASS*)memclass[id & 0x3F];
-    char buf[0x100];
-    int hdr = cls->infosize;
+    MEMCLASS* cls = get(id);
+    char blockName[0x100];
+    int infosize = cls->infosize;
     int align = cls->align;
     char* end = mem + size;
     char* data = mem;
-    data += hdr + 0x10;
-    data += align + 47;
+    data += infosize + sizeof(MEMBLOCK);
+    data += align + 2 * sizeof(FREEBLOCK) - 1;
     data = (char*)((int)data & -align);
-    end -= hdr + 0x30;
+    end -= infosize + 2 * sizeof(FREEBLOCK);
     int flags = cls->flags;
-    FREEBLOCK* blk = (FREEBLOCK*)(data - 0x10);
+    FREEBLOCK* block = (FREEBLOCK*)(data - sizeof(MEMBLOCK));
     MEMBLOCK* last = cls->topblock;
-    sprintf(buf, str_pct_s_LINK, cls);
-    MEM_initblock_2(last, buf, 0, hdr, flags | 0x8000, last->prev, mem);
-    MEM_initblock_2(mem, buf, 0, hdr, flags | 0x8000, last, blk);
-    MEM_initblock_2(blk, 0, end - (char*)blk - 0x10, hdr, flags, mem, end);
-    sprintf(buf, str_pct_s_HIGH, cls);
-    MEM_initblock_2(end, buf, 0, hdr, flags | 0x8100, blk, 0);
-    (*(char**)&cls->topblock) = end;
-    FREEBLOCK* nextNode = &(*(&cls->freehead));
-    FREEBLOCK* prevNode = nextNode;
-    int sz = *(char**)(data - 8) - (char*)blk;
-    if ((char*)(*(&cls->freehead)).nextfree + ((char*)(*(&cls->freehead)).prevfree - (char*)(*(&cls->freehead)).nextfree) / 2 < (char*)blk) {
-        do
-            prevNode = prevNode->prevfree;
-        while (blk < prevNode);
-        nextNode = prevNode->nextfree;
-    } else {
-        do
-            nextNode = nextNode->nextfree;
-        while (nextNode < blk);
-        prevNode = nextNode->prevfree;
-    }
-    blk->size = sz;
-    blk->nextfree = nextNode;
-    blk->prevfree = prevNode;
-    prevNode->nextfree = blk;
-    nextNode->prevfree = blk;
-    blk->signature = 16966;
-    blk->type |= 0x4000;
+    sprintf(blockName, "%s LINK", cls->name);
+    MEM_initblock(last, blockName, 0, infosize, flags | kMemSentinel, last->prev, (MEMBLOCK*)mem);
+    MEM_initblock((MEMBLOCK*)mem, blockName, 0, infosize, flags | kMemSentinel, last, block);
+    MEM_initblock(block, 0, end - (char*)block - sizeof(MEMBLOCK), infosize, flags, (MEMBLOCK*)mem, (MEMBLOCK*)end);
+    sprintf(blockName, "%s HIGH", cls->name);
+    MEM_initblock((MEMBLOCK*)end, blockName, 0, infosize, flags | kMemSentinel | kMemFromTop, block, 0);
+    cls->topblock = (MEMBLOCK*)end;
+    FREE_add(cls, block);
     return 1;
 }
 #endif
@@ -506,52 +274,29 @@ int MEMCLASS::link(int id, char* mem, int size)
 //100%
 INCLUDE_ASM("mem/memstd", DEBUG_trace);
 #ifdef SKIP_ASM
-extern "C" void PRINT_string(int, char*);
-
-/**
- * Prints a printf-style debug message on print channel 2.
- *
- * Formats @p fmt into a 512-byte stack buffer with vsprintf (vsprintf) and passes it to PRINT_string.
- * MEM_printclass uses it as the line printer for MEM_printclassf.
- *
- * @param fmt  printf-style format, followed by its arguments
- */
 extern "C" void DEBUG_trace(const char* fmt, ...)
 {
-    char buf[0x200];
-    va_list ap;
-    va_start(ap, fmt);
-    vsprintf(buf, fmt, ap);
-    va_end(ap);
-    PRINT_string(2, buf);
+    char text[0x200];
+    va_list args;
+    va_start(args, fmt);
+    vsprintf(text, fmt, args);
+    va_end(args);
+    PRINT_string(2, text);
 }
 #endif
-
 
 //100%
-INCLUDE_ASM("mem/memstd", MEM_printclass__FPv);
+INCLUDE_ASM("mem/memstd", MEM_printclass__Fi);
 #ifdef SKIP_ASM
-/**
- * Prints a report of a memory class's blocks to the debug output.
- *
- * Calls MEM_printclassf() with the row format "%-12s %-24.24s %08lx %11lu %11lu %04x %04x %3s %s" and
- * DEBUG_trace(), a printf that writes through PRINT_string(2, ...).
- *
- * @param thing  the memory class to report
- */
-void MEM_printclass(void* thing)
+void MEM_printclass(int memtype)
 {
-    MEM_printclassf(thing, "%-12s %-24.24s %08lx %11lu %11lu %04x %04x %3s %s", DEBUG_trace);
+    MEM_printclassf(memtype, "%-12s %-24.24s %08lx %11lu %11lu %04x %04x %3s %s", DEBUG_trace);
 }
 #endif
-
 
 //99.25%
 INCLUDE_ASM("mem/memstd", MEM_print__Fv);
 #ifdef SKIP_ASM
-/**
- * Prints a report of the default memory class (MEM_defaultClass) through MEM_printclass().
- */
 void MEM_print()
 {
     MEM_printclass(MEM_defaultClass);
@@ -561,69 +306,46 @@ void MEM_print()
 //100%
 INCLUDE_ASM("mem/memstd", MEM_printclassf);
 #ifdef SKIP_ASM
-extern "C" int MEM_crc16(void* p, int size, int seed);
-extern char str_Type_Name_Address_Size_Actual_Type_CRC_S[];
-extern char str_Not_initialized[];
-extern char str_SPACE[];
-extern char str_TOTAL_FREE_MEMORY_pct_ld_pct_08lx[];
-
-
-
-
-/**
- * Prints a table of every block in a memory class through a printf-like callback.
- *
- * Prints a header, then one row per block: free blocks as "FREE" with "   SPACE " as the name, others as
- * "unknown" with the names from MEM_name/MEM_comment; each row has the address, size, span, flags, a
- * CRC (MEM_crc16, seed 0xFBEA; 0 for sentinels) and the block check's status text. Ends with the total
- * free memory, or prints "Not initialized" if the class does not exist.
- *
- * @param thing  memory class id (masked with 63), passed as a pointer
- * @param fmt    row format string handed to the callback
- * @param cb     printf-like output function
- */
-// PORT: thing is a memory class id (masked with 0x3F) passed through a void* parameter.
-extern "C" void MEM_printclassf(void* thing, const char* fmt, void (*cb)(const char*, ...))
+// A table of a class's blocks: a row for each, in the format given.
+extern "C" void MEM_printclassf(int memtype, const char* fmt, void (*print)(const char*, ...))
 {
-    int total = 0;
+    enum { kCrcSeed = 0xFBEA };
+    int totalFree = 0;
     int crc = 0;
-    cb(str_Type_Name_Address_Size_Actual_Type_CRC_S);
-    cb("--------------------------------------------------------------------------------------\n");
-    MEMCLASS* cls = (MEMCLASS*)memclass[(int)thing & 0x3F];
+    print("Type         Name                      Address        Size      Actual Type  CRC Sentinel\n");
+    print("--------------------------------------------------------------------------------------\n");
+    MEMCLASS* cls = MEMCLASS::get(memtype);
     if (cls == 0) {
-        cb(str_Not_initialized);
+        print("Not initialized\n");
         return;
     }
-    for (MEMBLOCK* blk = cls->bottomblock; blk != 0; blk = (MEMBLOCK*)blk->next) {
-        char* data = (char*)blk + 0x10;
-        char* blockName = (char*)MEM_name(data);
-        if (blockName == 0)
-            blockName = "";
-        char* comment = (char*)MEM_comment(data);
-        if (comment == 0)
-            comment = "";
-        if (blk->type & 0x4000) {
-            int sz = blk->size;
-            if (sz > 0x10 && !(blk->type & 0x8000))
-                crc = MEM_crc16((char*)blk + 0x18, sz - 0x18, 64490);
-            total += sz;
-            int st = checksentinel(blk);
-            cb(fmt, "FREE", str_SPACE, data, sz, ((char*)blk->next) - (char*)blk, blk->type, crc,
-               MEM_blockStateNameTable[st],
-               "");
+    for (MEMBLOCK* block = cls->bottomblock; block != 0; block = block->next) {
+        char* data = block->data();
+        const char* name = MEM_name(data);
+        if (name == 0) name = "";
+        const char* comment = (const char*)MEM_comment(data);
+        if (comment == 0) comment = "";
+        if (block->type & kMemFree) {
+            int size = block->size;
+            if (size > (int)sizeof(MEMBLOCK) && !(block->type & kMemSentinel)) {
+                crc = MEM_crc16((FREEBLOCK*)block + 1, size - sizeof(FREEBLOCK), kCrcSeed);
+            }
+            totalFree += size;
+            int valid = checksentinel(block);
+            print(fmt, "FREE", "   SPACE ", data, size, (char*)block->next - (char*)block, block->type, crc,
+                  MEM_blockStateNameTable[valid], "");
         } else {
-            int sz = blk->size;
+            int size = block->size;
             crc = 0;
-            if (sz != 0 && !(blk->type & 0x8000))
-                crc = MEM_crc16(data, sz, 64490);
-            int st = checksentinel(blk);
-            cb(fmt, "unknown", blockName, data, blk->size, ((char*)blk->next) - (char*)blk, blk->type, crc,
-               MEM_blockStateNameTable[st], comment);
+            if (size != 0 && !(block->type & kMemSentinel)) crc = MEM_crc16(data, size, kCrcSeed);
+            int valid = checksentinel(block);
+            print(fmt, "unknown", name, data, block->size, (char*)block->next - (char*)block, block->type, crc,
+                  MEM_blockStateNameTable[valid], comment);
         }
-        cb("\n");
+        print("\n");
     }
-    cb(str_TOTAL_FREE_MEMORY_pct_ld_pct_08lx, total, total);
-    cb("--------------------------------------------------------------------------------------\n");
+    print("\nTOTAL FREE MEMORY: %ld ($%08lx)\n", totalFree, totalFree);
+    print("--------------------------------------------------------------------------------------\n");
 }
 #endif
 
@@ -632,92 +354,71 @@ INCLUDE_ASM("mem/memstd", checkfree);
 #ifdef SKIP_ASM
 extern "C" int MEMSYS_validaddress(void* p, int size, int flags);
 
-/**
- * Checks a free-list link: it must point at a readable 0x18-byte block (MEMSYS_validaddress) tagged as free
- * (kMemSigFree) or as a sentinel (kMemSigSentinel).
- *
- * On failure sets the memory error code MEM_errorCode to 1.
- *
- * @return 1 when the link is valid, else 0
- */
-extern "C" int checkfree(FREEBLOCK* self)
+// MEM_errorCode after a check that failed (names ours).
+enum { kMemError_Link = 1, kMemError_Sentinel = 2, kMemError_EndMarker = 3, kMemError_Signature = 4 };
+
+// Whether a link of the free list leads to a block that may be on it.
+extern "C" int checkfree(FREEBLOCK* block)
 {
-    int ok = 0;
-    if (MEMSYS_validaddress(self, 0x18, 0) != 0) {
-        unsigned short blockTag = *(unsigned short*)self;
-        if (blockTag == kMemSigFree || blockTag == kMemSigSentinel) {
-            ok = 1;
+    int valid = 0;
+    if (MEMSYS_validaddress(block, sizeof(FREEBLOCK), 0)) {
+        unsigned short signature = block->signature;
+        if (signature == kMemSigFree || signature == kMemSigSentinel) {
+            valid = 1;
         } else {
-            MEM_errorCode = 1;
+            MEM_errorCode = kMemError_Link;
         }
     } else {
-        MEM_errorCode = 1;
+        MEM_errorCode = kMemError_Link;
     }
-    return ok;
+    return valid;
 }
 #endif
 
 //100%
 INCLUDE_ASM("mem/memstd", checksentinel);
 #ifdef SKIP_ASM
-static inline unsigned int readBE32_002522B0(unsigned char* p)
+static inline unsigned int readBigEndian(const unsigned char* p)
 {
     return (p[0] << 24) | (p[1] << 16) | (p[2] << 8) | p[3];
 }
 
-/**
- * Checks one heap block's integrity by its tag and records the failure kind in MEM_errorCode.
- *
- * A sentinel (kMemSigSentinel) needs flag 0x8000 (else error 2); a free block (kMemSigFree) with flag 0x4000 needs
- * valid next and previous links (checkfree); an allocated block (kMemSigAlloc) with flag 0x2000 needs the big-endian
- * end marker "BEND" (kMemEndMarker) just past its data (else error 3); any other tag is error 4. MEM_printclassf prints
- * its result.
- *
- * @param blk  the block header
- * @return 1 when the block is consistent, else 0
- */
-extern "C" int checksentinel(MEMBLOCK* blk)
+// Whether a block's header is whole, and what follows its data where that is marked.
+extern "C" int checksentinel(MEMBLOCK* block)
 {
-    // ORIGINAL-PTR: allocator block headers: an allocated block's data follows its MEMBLOCK header, and the end marker
-    // follows the data.
-    int ok = 0;
-    unsigned short tag = blk->signature;
-    if (tag == kMemSigSentinel) {
-        if (blk->type & 0x8000) {
-            ok = 1;
+    int valid = 0;
+    unsigned short signature = block->signature;
+    if (signature == kMemSigSentinel) {
+        if (block->type & kMemSentinel) {
+            valid = 1;
         } else {
-            MEM_errorCode = 2;
+            MEM_errorCode = kMemError_Sentinel;
         }
-    } else if (tag == kMemSigFree) {
-        if (blk->type & 0x4000) {
-            ok = checkfree(((FREEBLOCK*)blk)->nextfree);
-            if (ok) {
-                ok = checkfree(((FREEBLOCK*)blk)->prevfree);
-            }
+    } else if (signature == kMemSigFree) {
+        if (block->type & kMemFree) {
+            FREEBLOCK* freeBlock = (FREEBLOCK*)block;
+            valid = checkfree(freeBlock->nextfree);
+            if (valid) valid = checkfree(freeBlock->prevfree);
         }
-    } else if (tag == kMemSigAlloc) {
-        if (!(blk->type & 0x2000)
-            || readBE32_002522B0((unsigned char*)(blk + 1) + blk->size) == kMemEndMarker) {
-            ok = 1;
+    } else if (signature == kMemSigAlloc) {
+        if (!(block->type & kMemEndMarked)
+            || readBigEndian((const unsigned char*)(block + 1) + block->size) == kMemEndMarker) {
+            valid = 1;
         } else {
-            MEM_errorCode = 3;
+            MEM_errorCode = kMemError_EndMarker;
         }
     } else {
-        MEM_errorCode = 4;
+        MEM_errorCode = kMemError_Signature;
     }
-    return ok;
+    return valid;
 }
 #endif
 
 //100%
 INCLUDE_ASM("mem/memstd", MEM_validate);
 #ifdef SKIP_ASM
-/**
- * Returns 1: the heap validation is a stub in this build.
- *
- * @return 1
- */
-extern "C" int MEM_validate(void) {
+extern "C" int MEM_validate()
+{
     return 1;
 }
 #endif
@@ -725,17 +426,9 @@ extern "C" int MEM_validate(void) {
 //100%
 INCLUDE_ASM("mem/memstd", MEM_free);
 #ifdef SKIP_ASM
-/**
- * Frees a block through the memory manager, ignoring a null pointer.
- *
- * @param self  block to free, or 0
- * @return always 1
- */
-extern "C" void* MEM_free(void* self)
+extern "C" void* MEM_free(void* p)
 {
-    if (self != 0) {
-        cMemMan_free(self);
-    }
+    if (p != 0) cMemMan_free(p);
     return (void*)1;
 }
 #endif
@@ -743,171 +436,90 @@ extern "C" void* MEM_free(void* self)
 //100%
 INCLUDE_ASM("mem/memstd", _MEM_free);
 #ifdef SKIP_ASM
-static inline void Unlink_2523D0(FREEBLOCK* b)
-{
-    FREEBLOCK* p = b->prevfree;
-    FREEBLOCK* n = b->nextfree;
-    p->nextfree = n;
-    n->prevfree = p;
-}
+// The header of the block an allocator returned. The subtraction is done on an int: on a pointer the compiler writes
+// it another way.
+static inline MEMBLOCK* blockOf(void* data) { return (MEMBLOCK*)((int)data - sizeof(MEMBLOCK)); }
 
-/**
- * Frees a block of the EA heap, merging it with free neighbours, and puts it on the class's sorted free list.
- *
- * The class comes from the block's type word (data - 0xE, & 63). Under the class mutex when locked, it absorbs a free
- * previous block and a free next block (unlinking them and retagging them 0x424F), then re-places the start right after
- * the previous block's used size plus its tail (MEM_tailsize), rounded up to the class's size alignment (+0x28), and
- * inserts the block into the address-sorted free list, searching from whichever end is nearer. The block becomes tag
- * 0x4246 with flag 0x4000. A null @p mem does nothing.
- *
- * @param mem  the data pointer returned by the allocator
- * @return 1
- */
-// PORT: pointer arithmetic done in int (see MEM_comment).
+// Frees a block, together with the free blocks on either side of it.
 extern "C" int _MEM_free(void* mem)
 {
-    MEMCLASS* cls;
-    FREEBLOCK* blk;
-    FREEBLOCK* back;
-    FREEBLOCK* fwd;
-    FREEBLOCK* split;
-    FREEBLOCK* prevFree;
-    FREEBLOCK* nextFree;
-
-    int size;
-    int sz;
-
-    // ORIGINAL-PTR: allocator block headers: the block's MEMBLOCK header sits right before its data; the merged block
-    // is re-placed at the aligned byte offset after its neighbour, and the free list is searched from the end nearer
-    // to its address.
     if (mem != 0) {
-        cls = (MEMCLASS*)memclass[((MEMBLOCK*)((int)mem - 0x10))->type & 0x3F];
-        blk = (FREEBLOCK*)((int)mem - 0x10);
-        if (cls->hasmutex) {
-            MUTEX_lock(((char*)&cls->mutex));
+        MEMCLASS* cls = MEMCLASS::get(blockOf(mem)->type);
+        FREEBLOCK* block = (FREEBLOCK*)blockOf(mem);
+        if (cls->hasmutex) MUTEX_lock(&cls->mutex);
+        MEMBLOCK* prev = blockOf(mem)->prev;
+        MEMBLOCK* next = blockOf(mem)->next;
+        if (prev->type & kMemFree) {
+            FREE_remove((FREEBLOCK*)prev);
+            block = (FREEBLOCK*)prev;
+            prev = block->prev;
+            block->next = next;
+            prev->next = block;
+            next->prev = block;
         }
-        back = (FREEBLOCK*)((MEMBLOCK*)((int)mem - 0x10))->prev;
-        fwd = (FREEBLOCK*)((MEMBLOCK*)((int)mem - 0x10))->next;
-        if (back->type & 0x4000) {
-            Unlink_2523D0(back);
-            back->signature = 16975;
-            back->type &= ~0x4000;
-            blk = back;
-            back = ((FREEBLOCK*)blk->prev);
-            (*(FREEBLOCK**)&blk->next) = fwd;
-            (*(FREEBLOCK**)&back->next) = blk;
-            (*(FREEBLOCK**)&fwd->prev) = blk;
+        if (next->type & kMemFree) {
+            FREE_remove((FREEBLOCK*)next);
+            next = next->next;
+            block->prev = prev;
+            block->next = next;
+            next->prev = block;
         }
-        if (fwd->type & 0x4000) {
-            Unlink_2523D0(fwd);
-            fwd->signature = 16975;
-            fwd->type &= ~0x4000;
-            fwd = ((FREEBLOCK*)fwd->next);
-            (*(FREEBLOCK**)&blk->prev) = back;
-            (*(FREEBLOCK**)&blk->next) = fwd;
-            (*(FREEBLOCK**)&fwd->prev) = blk;
+
+        // The block before may leave room between its end and this one.
+        int size = prev->size + MEM_tailsize(MEM_name(prev->data()), prev->type);
+        if (size < 8) size = 8;
+        int prevSize = (size + cls->defaultalign + (int)sizeof(MEMBLOCK) - 1) & -cls->defaultalign;
+        FREEBLOCK* start = (FREEBLOCK*)((char*)prev + prevSize);
+        if (block != start) {
+            start->type = block->type;
+            block = start;
+            block->next = next;
+            block->prev = prev;
+            prev->next = block;
+            next->prev = block;
         }
-        size = back->size + MEM_tailsize(MEM_name(&back->nextfree), back->type);
-        if (size <= 7) {
-            size = 8;
-        }
-        split = (FREEBLOCK*)((char*)back + ((size + cls->defaultalign + 0xF) & -cls->defaultalign));
-        if (blk != split) {
-            split->type = blk->type;
-            blk = split;
-            (*(FREEBLOCK**)&blk->next) = fwd;
-            (*(FREEBLOCK**)&blk->prev) = back;
-            (*(FREEBLOCK**)&back->next) = blk;
-            (*(FREEBLOCK**)&fwd->prev) = blk;
-        }
-        nextFree = &(*(&cls->freehead));
-        prevFree = nextFree;
-        sz = (char*)((FREEBLOCK*)blk->next) - (char*)blk;
-        if ((char*)(*(&cls->freehead)).nextfree + ((char*)(*(&cls->freehead)).prevfree - (char*)(*(&cls->freehead)).nextfree) / 2 < (char*)blk) {
-            do
-                prevFree = prevFree->prevfree;
-            while (blk < prevFree);
-            nextFree = prevFree->nextfree;
-        } else {
-            do
-                nextFree = nextFree->nextfree;
-            while (nextFree < blk);
-            prevFree = nextFree->prevfree;
-        }
-        blk->size = sz;
-        blk->nextfree = nextFree;
-        blk->prevfree = prevFree;
-        prevFree->nextfree = blk;
-        nextFree->prevfree = blk;
-        blk->signature = 16966;
-        blk->type |= 0x4000;
-        if (cls->hasmutex) {
-            MUTEX_unlock(((char*)&cls->mutex));
-        }
+        FREE_add(cls, block);
+        if (cls->hasmutex) MUTEX_unlock(&cls->mutex);
     }
     return 1;
 }
 #endif
+
 //100%
 INCLUDE_ASM("mem/memstd", blockSize);
 #ifdef SKIP_ASM
-extern "C" int cMemMan_internalBlockSize(int);
-
-/**
- * Returns the size of a memory-manager block: cMemMan_internalBlockSize under the cMemMan_m_mutex lock.
- *
- * @param memBlock  the block's data pointer
- * @return the block size
- */
-extern "C" int blockSize(int memBlock) {
-    int result;
-
-    MUTEX_lock(&cMemMan_m_mutex);
-    result = cMemMan_internalBlockSize(memBlock);
-    MUTEX_unlock(&cMemMan_m_mutex);
-    return result;
+extern "C" int blockSize(void* block)
+{
+    MUTEX_lock(cMemMan_m_mutex);
+    int size = cMemMan_internalBlockSize(block);
+    MUTEX_unlock(cMemMan_m_mutex);
+    return size;
 }
 #endif
+
 //100%
 INCLUDE_ASM("mem/memstd", _MEM_size);
 #ifdef SKIP_ASM
-/**
- * Returns an EA heap block's data size, the int stored at @p allocation - 0xC.
- *
- * @param allocation  the block's data pointer
- * @return the size in bytes
- */
-extern "C" int _MEM_size(void *allocation) {
-    // ORIGINAL-PTR: allocator block headers: the block's MEMBLOCK header sits right before its data.
-    return ((MEMBLOCK*)allocation - 1)->size;
+extern "C" int _MEM_size(void* mem)
+{
+    return ((MEMBLOCK*)mem - 1)->size;
 }
 #endif
+
 //100%
 INCLUDE_ASM("mem/memstd", MEM_type);
 #ifdef SKIP_ASM
-/**
- * Returns an EA heap block's type word (class id and flags), the halfword at @p allocation - 0xE.
- *
- * @param allocation  the block's data pointer
- * @return the type word
- */
-extern "C" unsigned short MEM_type(void *allocation) {
-    // ORIGINAL-PTR: allocator block headers: the block's MEMBLOCK header sits right before its data.
-    return ((MEMBLOCK*)allocation - 1)->type;
+extern "C" unsigned short MEM_type(void* mem)
+{
+    return ((MEMBLOCK*)mem - 1)->type;
 }
 #endif
 
 //100%
 INCLUDE_ASM("mem/memstd", MEM_name__FPv);
 #ifdef SKIP_ASM
-/**
- * Returns 0: block names are not stored in this build.
- *
- * MEM_find, MEM_printclassf and _MEM_free ask it for a block's name.
- *
- * @return 0
- */
-int MEM_name(void* self)
+// The blocks' names are not kept.
+const char* MEM_name(void* mem)
 {
     return 0;
 }
@@ -916,778 +528,289 @@ int MEM_name(void* self)
 //100%
 INCLUDE_ASM("mem/memstd", MEM_comment);
 #ifdef SKIP_ASM
-struct sMemUnalignedInt {
+struct sUnalignedInt {
     int value;
 } __attribute__((packed));
 
-/**
- * Returns an EA heap block's comment word: when its type word (@p allocation - 0xE) has flag 0x800, the unaligned int
- * stored 4 bytes past the end of its data (@p allocation + size + 4), else 0.
- *
- * MEM_printclassf prints it as the block comment.
- *
- * @param allocation  the block's data pointer
- * @return the stored value, or 0
- */
-// PORT: pointer arithmetic done in int; a plain `(char*)p - 0xE` makes gcc 2.95
-// emit the offset as unsigned 0xFFFFFFF2 (addiu -0x8000 / 0x7ff2 split).
-extern "C" int MEM_comment(void* allocation)
+// The word kept 4 bytes after a block's data, for a block that has one.
+extern "C" int MEM_comment(void* mem)
 {
-    // ORIGINAL-PTR: allocator block headers: the block's MEMBLOCK header sits right before its data, and the comment
-    // word is stored unaligned 4 bytes past the end of the data.
-    int trailerValue = 0;
-    if (((MEMBLOCK*)((int)allocation - 0x10))->type & 0x800) {
-        trailerValue =
-            ((sMemUnalignedInt*)((char*)allocation + ((MEMBLOCK*)((int)allocation - 0x10))->size + 4))->value;
+    int comment = 0;
+    if (blockOf(mem)->type & kMemComment) {
+        comment = ((sUnalignedInt*)((char*)mem + blockOf(mem)->size + 4))->value;
     }
-    return trailerValue;
+    return comment;
 }
 #endif
 
 //100%
 INCLUDE_ASM("mem/memstd", MEM_setcomment);
 #ifdef SKIP_ASM
-/**
- * Stores @p trailerValue in an EA heap block's comment slot (4 bytes past the end of its data), when its type word has
- * flag 0x800.
- *
- * @param allocation  the block's data pointer
- * @param trailerValue  the value to store
- * @return 1 when stored, else 0
- */
-// PORT: pointer arithmetic done in int (see MEM_comment).
-extern "C" int MEM_setcomment(void* allocation, int trailerValue)
+extern "C" int MEM_setcomment(void* mem, int comment)
 {
-    // ORIGINAL-PTR: allocator block headers: the block's MEMBLOCK header sits right before its data, and the comment
-    // word is stored unaligned 4 bytes past the end of the data.
-    int written = 0;
-    if (((MEMBLOCK*)((int)allocation - 0x10))->type & 0x800) {
-        written = 1;
-        ((sMemUnalignedInt*)((char*)allocation + ((MEMBLOCK*)((int)allocation - 0x10))->size + 4))->value =
-            trailerValue;
+    int stored = 0;
+    if (blockOf(mem)->type & kMemComment) {
+        stored = 1;
+        ((sUnalignedInt*)((char*)mem + blockOf(mem)->size + 4))->value = comment;
     }
-    return written;
+    return stored;
 }
 #endif
 
 //100%
 INCLUDE_ASM("mem/memstd", resizeBlock);
 #ifdef SKIP_ASM
-/**
- * Resizes a memory-manager block: cMemMan_internalResizeBlock under the cMemMan_m_mutex lock.
- *
- * The sound bank monitor installs it as its resize hook (pathxSND_resizeHook).
- *
- * @param block  the block's data pointer
- * @param size  the new size
- * @return the (possibly moved) block
- */
 extern "C" void* resizeBlock(void* block, int size)
 {
-    void* newBlock;
     MUTEX_lock(cMemMan_m_mutex);
-    newBlock = cMemMan_internalResizeBlock(block, size);
+    void* resized = cMemMan_internalResizeBlock(block, size);
     MUTEX_unlock(cMemMan_m_mutex);
-    return newBlock;
+    return resized;
 }
 #endif
 
 //100%
 INCLUDE_ASM("mem/memstd", _MEM_resize);
 #ifdef SKIP_ASM
-static inline void Unlink_252718(FREEBLOCK* b)
-{
-    FREEBLOCK* p = b->prevfree;
-    FREEBLOCK* n = b->nextfree;
-    p->nextfree = n;
-    n->prevfree = p;
-}
-
-/**
- * Resizes an EA heap block in place, absorbing a free block after it and splitting off any large remainder.
- *
- * Under the class mutex when locked: a free next block is unlinked (tag 0x424F) and merged. The wanted size (8 at
- * least; kMemResizeMax means 0x40000000, i.e. as much as possible) plus the class tail (MEM_tailsize) is rounded to the
- * class alignment and capped at the space up to the next block. MEM_move moves the tail data to the new end, the block
- * size is updated, and a remainder of more than 0x40 bytes becomes a new free block (MEM_initblock) inserted into the
- * address-sorted free list. The data never moves.
- *
- * @param mem  the block's data pointer
- * @param size  the new size
- * @return @p mem
- */
-// PORT: pointer arithmetic done in int (see MEM_comment).
+// Makes a block smaller or larger where it is, into the free block after it if there is one. It gets what there is
+// when that is less than asked.
 extern "C" void* _MEM_resize(void* mem, int size)
 {
-    // ORIGINAL-PTR: allocator block headers: the block's MEMBLOCK header sits right before its data; the free space up
-    // to the next block and the split-off remainder are byte offsets, and the free list is searched from the end
-    // nearer to the remainder's address.
-    int id = ((MEMBLOCK*)((int)mem - 0x10))->type;
-    MEMCLASS* cls = (MEMCLASS*)memclass[id & 0x3F];
-    FREEBLOCK* blk = (FREEBLOCK*)((int)mem - 0x10);
-    FREEBLOCK* fwd;
-    FREEBLOCK* nb;
-    FREEBLOCK* prevFree;
-    FREEBLOCK* nextFree;
-    int want;
-    int avail;
-    int hdr;
-    int sz;
+    int memtype = blockOf(mem)->type;
+    MEMCLASS* cls = MEMCLASS::get(memtype);
+    MEMBLOCK* block = blockOf(mem);
+    if (cls->hasmutex) MUTEX_lock(&cls->mutex);
+    MEMBLOCK* next = blockOf(mem)->next;
+    if (next->type & kMemFree) {
+        FREE_remove((FREEBLOCK*)next);
+        next = next->next;
+        blockOf(mem)->next = next;
+        next->prev = block;
+    }
 
-    if (cls->hasmutex) {
-        MUTEX_lock(((char*)&cls->mutex));
-    }
-    fwd = (FREEBLOCK*)((MEMBLOCK*)((int)mem - 0x10))->next;
-    if (fwd->type & 0x4000) {
-        Unlink_252718(fwd);
-        fwd->signature = 16975;
-        fwd->type &= ~0x4000;
-        fwd = ((FREEBLOCK*)fwd->next);
-        ((MEMBLOCK*)((int)mem - 0x10))->next = (MEMBLOCK*)fwd;
-        (*(FREEBLOCK**)&fwd->prev) = blk;
-    }
-    want = size;
-    if (want < 8) {
-        if (want == kMemResizeMax) {
-            want = 0x40000000;
-        } else if (want >= 0) {
-            want = 8;
+    int wanted = size;
+    if (wanted < 8) {
+        if (wanted == kMemResizeMax) {
+            wanted = 0x40000000;
+        } else if (wanted >= 0) {
+            wanted = 8;
         }
     }
-    hdr = MEM_tailsize(0, id);
-    avail = ((char*)fwd - (char*)blk) - 0x10;
-    want = (((want + hdr + 0x10) + (cls->defaultalign - 1)) & -cls->defaultalign) - 0x10;
-    if (avail < want) {
-        want = avail;
-        size = avail - hdr;
+    int tailsize = MEM_tailsize(0, memtype);
+    int room = (char*)next - (char*)block - sizeof(MEMBLOCK);
+    wanted = ((wanted + tailsize + sizeof(MEMBLOCK) + (cls->defaultalign - 1)) & -cls->defaultalign) - sizeof(MEMBLOCK);
+    if (room < wanted) {
+        wanted = room;
+        size = room - tailsize;
     }
-    MEM_move((unsigned char*)((char*)mem + size), (unsigned char*)((char*)mem + blk->size), hdr);
-    blk->size = size;
-    if (avail - want > 0x40) {
-        nb = (FREEBLOCK*)((char*)mem + (want + 0x10));
-        MEM_initblock_2(nb, 0, 0, 0, 0, blk, fwd);
-        nextFree = &(*(&cls->freehead));
-        prevFree = nextFree;
-        sz = (char*)((FREEBLOCK*)nb->next) - (char*)nb;
-        if ((char*)(*(&cls->freehead)).nextfree + ((char*)(*(&cls->freehead)).prevfree - (char*)(*(&cls->freehead)).nextfree) / 2 < (char*)nb) {
-            do
-                prevFree = prevFree->prevfree;
-            while (nb < prevFree);
-            nextFree = prevFree->nextfree;
-        } else {
-            do
-                nextFree = nextFree->nextfree;
-            while (nextFree < nb);
-            prevFree = nextFree->prevfree;
-        }
-        nb->size = sz;
-        nb->nextfree = nextFree;
-        nb->prevfree = prevFree;
-        prevFree->nextfree = nb;
-        nextFree->prevfree = nb;
-        nb->signature = 16966;
-        nb->type |= 0x4000;
-        (*(FREEBLOCK**)&fwd->prev) = nb;
-        (*(FREEBLOCK**)&blk->next) = nb;
+    MEM_move((char*)mem + size, (char*)mem + block->size, tailsize);
+    block->size = size;
+    if (room - wanted > 0x40) {
+        FREEBLOCK* rest = (FREEBLOCK*)((char*)mem + (wanted + sizeof(MEMBLOCK)));
+        MEM_initblock(rest, 0, 0, 0, 0, block, next);
+        FREE_add(cls, rest);
+        next->prev = rest;
+        block->next = rest;
     }
-    if (cls->hasmutex) {
-        MUTEX_unlock(((char*)&cls->mutex));
-    }
+    if (cls->hasmutex) MUTEX_unlock(&cls->mutex);
     return mem;
 }
 #endif
+
 //100%
 INCLUDE_ASM("mem/memstd", MEM_tailsize);
 #ifdef SKIP_ASM
-/**
- * Returns the per-block tail size of memory class @p id: the class record's int at +0x30 (MEMCLASS_create's hdr).
- *
- * @param ignoredName  ignored (callers pass 0 or a block name)
- * @param id  memory class id (masked with 63)
- * @return the tail bytes each block of the class reserves
- */
-extern "C" int MEM_tailsize(int ignoredName, int id)
+extern "C" int MEM_tailsize(const char* name, int memtype)
 {
-    return ((MEMCLASS*)memclass[id & 0x3F])->infosize;
+    return MEMCLASS::get(memtype)->infosize;
 }
 #endif
 
 //100%
 INCLUDE_ASM("mem/memstd", MEM_allocaligna);
 #ifdef SKIP_ASM
-/**
- * Allocates a named block with a given alignment from the EA memory manager.
- *
- * Converts @p align to a power-of-two level with memlog2 (memlog2), minus 2 and at least 0, and calls
- * operator_new with @p size, the name, @p flags | level << 24 | 0x10000000 and the header size @p hdrsize. The abort
- * flag is not used.
- *
- * @param tag     the block's name (On Tour name)
- * @param size    bytes to allocate
- * @param align   required alignment in bytes
- * @param hdrsize       header size (On Tour hdrsize)
- * @param flags   memory type flags (On Tour memtype)
- * @param abortflag  On Tour abortflag (not read)
- * @return the new block
- */
-void* MEM_allocaligna(void* tag, int size, int align, int hdrsize, int flags, int abortflag)
+void* MEM_allocaligna(const char* name, int size, int align, int hdrsize, int memtype, int abortflag)
 {
-    int lvl = memlog2(align) - 2 < 0 ? 0 : memlog2(align) - 2;
-    return operator_new(size, (const char*)tag, flags | (lvl << 24) | 0x10000000, hdrsize);
+    int level = memlog2(align) - 2 < 0 ? 0 : memlog2(align) - 2;
+    return operator_new(size, name, memtype | (level << 24) | 0x10000000, hdrsize);
 }
 #endif
 
 //100%
 INCLUDE_ASM("mem/memstd", _MEM_allocaligna);
 #ifdef SKIP_ASM
-struct sMemHdr_2A10 {
-    unsigned short tag;
-    unsigned short flags;
-    int size;
-    FREEBLOCK* pnext;       // 0x8
-    FREEBLOCK* pprev;       // 0xC
-};
-
-
-extern int MEM_defaultClass_2A10 __asm__("MEM_defaultClass");
-
-// First free block of at least size bytes (same body as FREE_find).
-static inline FREEBLOCK* FirstFit_2A10(MEMCLASS* cls, int size, int back)
+// Allocates from a class so that the data is aligned hdrsize bytes in. align 0: as the class says. When there is no
+// room MEM_outOfMemoryHook may make some and return 1. abortflag is not read.
+extern "C" void* _MEM_allocaligna(const char* name, int size, int align, int hdrsize, int memtype, int abortflag)
 {
-    FREEBLOCK* n = &(*(&cls->freehead));
-    if (back == 0) {
-        do {
-            n = n->nextfree;
-        } while (n->size < size);
-    } else {
-        do {
-            n = n->prevfree;
-        } while (n->size < size);
-    }
-    return n->signature != kMemSigSentinel ? n : 0;
-}
-
-// Largest free block holding min bytes (same body as FREE_findlargest).
-static inline FREEBLOCK* BestFit_2A10(MEMCLASS* cls, int min, int back)
-{
-    int v = min - 1;
-    if (v < 0) {
-        v = 0;
-    }
-    FREEBLOCK* best = 0;
-    FREEBLOCK* n = &(*(&cls->freehead));
-    if (back == 0) {
-        n = (*(&cls->freehead)).nextfree;
-        for (;;) {
-            if (v < n->size - 0x10) {
-                if (n->signature == kMemSigSentinel) {
-                    break;
-                }
-                best = n;
-                v = best->size - 0x10;
-            }
-            n = n->nextfree;
-        }
-    } else {
-        n = (*(&cls->freehead)).prevfree;
-        for (;;) {
-            if (v < n->size - 0x10) {
-                if (n->signature == kMemSigSentinel) {
-                    break;
-                }
-                best = n;
-                v = best->size - 0x10;
-            }
-            n = n->prevfree;
-        }
-    }
-    return best;
-}
-
-// Inserts a block into the address-sorted free list (same body as FREE_add).
-static inline void InsertFree_2A10(MEMCLASS* cls, FREEBLOCK* blk)
-{
-    FREEBLOCK* q = &(*(&cls->freehead));
-    FREEBLOCK* p = q;
-    int sz = (char*)((FREEBLOCK*)blk->next) - (char*)blk;
-    if ((char*)(*(&cls->freehead)).nextfree + ((char*)(*(&cls->freehead)).prevfree - (char*)(*(&cls->freehead)).nextfree) / 2 < (char*)blk) {
-        do
-            p = p->prevfree;
-        while (blk < p);
-        q = p->nextfree;
-    } else {
-        do
-            q = q->nextfree;
-        while (q < blk);
-        p = q->prevfree;
-    }
-    blk->size = sz;
-    blk->nextfree = q;
-    blk->prevfree = p;
-    p->nextfree = blk;
-    q->prevfree = blk;
-    blk->signature = 0x4246;
-    blk->type |= 0x4000;
-}
-
-// Takes a block off the free list (same body as FREE_remove).
-static inline void RemoveFree_2A10(FREEBLOCK* blk)
-{
-    FREEBLOCK* prev = blk->prevfree;
-    FREEBLOCK* next = blk->nextfree;
-    prev->nextfree = next;
-    next->prevfree = prev;
-    blk->signature = 0x424F;
-    blk->type &= 0xBFFF;
-}
-
-// Allocates size bytes from the class picked by flags, aligned so that (p + offset) is aligned;
-// retries while the out-of-memory callback asks for it.
-extern "C" char* _MEM_allocaligna_impl(void* name, int size, int align, int offset, int flags, int unused) __asm__("_MEM_allocaligna");
-/**
- * Allocates @p size bytes from the EA heap class @p flags selects, aligned so that data + @p offset is aligned.
- *
- * Flags 0 means the default class MEM_defaultClass; bit 0x200 picks the largest fitting free block (FREE_findlargest style)
- * instead of the first (FREE_find style), bit 0x100 searches and places from the top, bit 0x400 uses the class's
- * big alignment (+0x2C) when @p align is 0. The size grows by the class tail (MEM_tailsize), 8 at least. The chosen
- * free block is unlinked, the data placed at its aligned start (or end, from the top), a remainder of more than
- * alignment + 0x30 becomes a new free block, and MEM_initblock writes the header with the class's header size (+0x30)
- * and @p flags. When nothing fits, the out-of-memory callback MEM_outOfMemoryHook (0, size, flags) is asked and a result of 1
- * retries. Runs under the class mutex when the class is locked. A negative size returns 0.
- *
- * @param name  the block's name (not stored)
- * @param size  bytes wanted
- * @param align  alignment, or 0 for the class default
- * @param offset  offset within the block that must be aligned
- * @param flags  memory class id and placement flags
- * @param abortFlag  abort-on-failure flag, ignored here
- * @return the data pointer, or 0
- */
-extern "C" char* _MEM_allocaligna_impl(void* name, int size, int align, int offset, int flags, int abortFlag)
-{
-    sMemHdr_2A10 save;
-    char* allocation = 0;
+    MEMBLOCK links;                     // those of the free block that is used
+    char* mem = 0;
     int retry;
-    if (flags == 0)
-        flags = MEM_defaultClass_2A10;
-    MEMCLASS* cls = (MEMCLASS*)memclass[flags & 0x3F];
-    if (size < 0)
-        return 0;
-    int top = flags & 0x200;
-    int back = flags & 0x100;
+    if (memtype == 0) memtype = MEM_defaultClass;
+    MEMCLASS* cls = MEMCLASS::get(memtype);
+    if (size < 0) return 0;
+    int largest = memtype & kMemLargest;
+    int fromTop = memtype & kMemFromTop;
     do {
         retry = 0;
-        if (cls->hasmutex != 0)
-            MUTEX_lock(((int*)&cls->mutex));
-        int amask = cls->defaultalign - 1;
+        if (cls->hasmutex) MUTEX_lock(&cls->mutex);
+        int defaultMask = cls->defaultalign - 1;
         int mask;
         if (align == 0) {
-            mask = amask;
-            if (flags & 0x400)
-                mask = cls->align - 1;
+            mask = defaultMask;
+            if (memtype & kMemClassAlign) mask = cls->align - 1;
         } else {
             mask = align - 1;
         }
-        int n = size + MEM_tailsize(0, flags);
-        if (n < 8)
-            n = 8;
-        int alignSlack = mask + 0x10;
-        int need = n + alignSlack;
-        FREEBLOCK* blk;
-        if (top)
-            blk = BestFit_2A10(cls, need, back);
-        else
-            blk = FirstFit_2A10(cls, need, back);
-        if (blk != 0) {
+        int dataSize = size + MEM_tailsize(0, memtype);
+        if (dataSize < 8) dataSize = 8;
+        int slack = mask + sizeof(MEMBLOCK);
+        int needed = dataSize + slack;
+        FREEBLOCK* block;
+        if (largest) {
+            block = FREE_findlargest(cls, needed, fromTop);
+        } else {
+            block = FREE_find(cls, needed, fromTop);
+        }
+        if (block != 0) {
             FREEBLOCK* rest = 0;
-            int bsize = blk->size;
-            RemoveFree_2A10(blk);
-            save.pnext = ((FREEBLOCK*)blk->next);
-            save.pprev = ((FREEBLOCK*)blk->prev);
-            if (back) {
-                allocation = (char*)(((int)blk + bsize - n + offset) & ~mask) - offset;
-                rest = blk;
+            int room = block->size;
+            FREE_remove(block);
+            links.next = block->next;
+            links.prev = block->prev;
+            if (fromTop) {
+                mem = (char*)(((int)block + room - dataSize + hdrsize) & ~mask) - hdrsize;
+                rest = block;
             } else {
-                allocation = (char*)(((int)((char*)blk + (mask + 0x10)) + offset) & ~mask) - offset;
+                mem = (char*)(((int)((char*)block + (mask + sizeof(MEMBLOCK))) + hdrsize) & ~mask) - hdrsize;
             }
-            blk = (FREEBLOCK*)(allocation - 0x10);
-            ((sMemHdr_2A10*)((int)allocation - 0x10))->pnext = save.pnext;
-            ((sMemHdr_2A10*)((int)allocation - 0x10))->pprev = save.pprev;
-            if (amask + 0x30 < bsize - need) {
-                if (back) {
-                    (*(FREEBLOCK**)&((FREEBLOCK*)rest->next)->prev) = blk;
-                    ((sMemHdr_2A10*)((int)allocation - 0x10))->pnext = ((FREEBLOCK*)rest->next);
-                    ((sMemHdr_2A10*)((int)allocation - 0x10))->pprev = rest;
-                    MEM_initblock_2(rest, 0, 0, 0, 0, ((FREEBLOCK*)rest->prev), blk);
-                    InsertFree_2A10(cls, rest);
+            block = (FREEBLOCK*)(mem - sizeof(MEMBLOCK));
+            blockOf(mem)->next = links.next;
+            blockOf(mem)->prev = links.prev;
+            if (defaultMask + 0x30 < room - needed) {
+                if (fromTop) {
+                    rest->next->prev = block;
+                    blockOf(mem)->next = rest->next;
+                    blockOf(mem)->prev = rest;
+                    MEM_initblock(rest, 0, 0, 0, 0, rest->prev, block);
+                    FREE_add(cls, rest);
                 } else {
-                    rest = (FREEBLOCK*)(((int)allocation + n + amask) & ~amask);
-                    (*(FREEBLOCK**)&((FREEBLOCK*)blk->next)->prev) = rest;
-                    (*(FREEBLOCK**)&((FREEBLOCK*)blk->prev)->next) = blk;
-                    MEM_initblock_2(rest, 0, 0, 0, 0, blk, ((sMemHdr_2A10*)((int)allocation - 0x10))->pnext);
-                    InsertFree_2A10(cls, rest);
-                    (*(FREEBLOCK**)&blk->next) = rest;
+                    rest = (FREEBLOCK*)(((int)mem + dataSize + defaultMask) & ~defaultMask);
+                    block->next->prev = rest;
+                    block->prev->next = block;
+                    MEM_initblock(rest, 0, 0, 0, 0, block, blockOf(mem)->next);
+                    FREE_add(cls, rest);
+                    block->next = rest;
                 }
             } else {
-                (*(FREEBLOCK**)&((FREEBLOCK*)blk->next)->prev) = blk;
-                (*(FREEBLOCK**)&((FREEBLOCK*)blk->prev)->next) = blk;
+                block->next->prev = block;
+                block->prev->next = block;
             }
-            MEM_initblock_2((FREEBLOCK*)(allocation - 0x10), 0, size, cls->infosize, flags, ((FREEBLOCK*)blk->prev),
-                ((FREEBLOCK*)blk->next));
+            MEM_initblock((MEMBLOCK*)(mem - sizeof(MEMBLOCK)), 0, size, cls->infosize, memtype, block->prev, block->next);
         } else if (MEM_outOfMemoryHook != 0) {
-            retry = MEM_outOfMemoryHook(0, size, flags);
+            retry = MEM_outOfMemoryHook(0, size, memtype);
         }
-        if (cls->hasmutex != 0)
-            MUTEX_unlock(((int*)&cls->mutex));
-    } while (retry == true);
-    return allocation;
+        if (cls->hasmutex) MUTEX_unlock(&cls->mutex);
+    } while (retry == 1);
+    return mem;
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+// The other allocators. One with a z returns 0 when there is no room; the others ask for an abort.
+
+//100%
 INCLUDE_ASM("mem/memstd", MEM_allocalign);
 #ifdef SKIP_ASM
-// PORT: the project's symbol name says (void*), but callers pass and this
-// forwards 5 args (see cMoviePlayer_SSXAllocMemFunc); the real body is bound by asm label.
-
-/**
- * Allocates an aligned block that aborts on failure: MEM_allocaligna(@p name, @p size, @p alignment, @p hdrSize,
- * @p memType, 1).
- *
- * @param name  the block's name
- * @param size  bytes wanted
- * @param alignment  alignment
- * @param hdrSize  aligned offset (header bytes)
- * @param memType  memory class and flags
- * @return MEM_allocaligna's result
- */
-void* MEM_allocalign(void* name, int size, int alignment, int hdrSize, int memType)
+void* MEM_allocalign(const char* name, int size, int align, int hdrsize, int memtype)
 {
-    return MEM_allocaligna(name, size, alignment, hdrSize, memType, 1);
+    return MEM_allocaligna(name, size, align, hdrsize, memtype, 1);
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("mem/memstd", _MEM_allocalign);
 #ifdef SKIP_ASM
-extern "C" void _MEM_allocaligna(int, int, int, int, int, int);
-
-/**
- * Allocates an aligned block from the EA heap, aborting on failure: _MEM_allocaligna(@p name, @p size, @p alignment,
- * @p hdrSize, @p memType, 1).
- *
- * @param name  the block's name
- * @param size  bytes wanted
- * @param alignment  alignment
- * @param hdrSize  aligned offset (header bytes)
- * @param memType  memory class and flags
- */
-extern "C" void _MEM_allocalign(int name, int size, int alignment, int hdrSize, int memType) {
-    _MEM_allocaligna(name, size, alignment, hdrSize, memType, 1);
+extern "C" void* _MEM_allocalign(const char* name, int size, int align, int hdrsize, int memtype)
+{
+    return _MEM_allocaligna(name, size, align, hdrsize, memtype, 1);
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("mem/memstd", MEM_alloc);
 #ifdef SKIP_ASM
-/**
- * Allocates a named block with the default 128-byte alignment.
- *
- * Calls MEM_allocaligna (MEM_allocaligna) with alignment 0x80, no header and the abort flag set.
- *
- * @param name  the block's name
- * @param size  bytes to allocate
- * @param memtype  memory type flags
- * @return the new block
- */
-extern "C" void* MEM_alloc(void* name, int size, int memtype)
+extern "C" void* MEM_alloc(const char* name, int size, int memtype)
 {
     return MEM_allocaligna(name, size, 0x80, 0, memtype, 1);
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("mem/memstd", _MEM_alloc);
 #ifdef SKIP_ASM
-/**
- * Allocates a block from the EA heap with 128-byte alignment, aborting on failure: _MEM_allocaligna(@p name, @p size,
- * 0x80, 0, @p memType, 1).
- *
- * @param name  the block's name
- * @param size  bytes wanted
- * @param memType  memory class and flags
- */
-extern "C" void _MEM_alloc(int name, int size, int memType)
+extern "C" void* _MEM_alloc(const char* name, int size, int memtype)
 {
-    _MEM_allocaligna(name, size, 0x80, 0, memType, 1);
+    return _MEM_allocaligna(name, size, 0x80, 0, memtype, 1);
 }
 #endif
+
 //100%
 INCLUDE_ASM("mem/memstd", MEM_allocz);
 #ifdef SKIP_ASM
-/**
- * Allocates a block that returns 0 instead of aborting on failure: MEM_allocaligna(@p name, @p size, 0, 0,
- * @p memType, 0), with the class's default alignment.
- *
- * @param name  the block's name
- * @param size  bytes wanted
- * @param memType  memory class and flags
- */
-extern "C" void MEM_allocz(void* name, int size, int memType)
+extern "C" void* MEM_allocz(const char* name, int size, int memtype)
 {
-    MEM_allocaligna(name, size, 0, 0, memType, 0);
+    return MEM_allocaligna(name, size, 0, 0, memtype, 0);
 }
 #endif
-//100% - objdiff report; single-function view differs only in a relocation name
+
+//100%
 INCLUDE_ASM("mem/memstd", _MEM_allocz);
 #ifdef SKIP_ASM
-/**
- * Allocates a block from the EA heap that returns 0 instead of aborting: _MEM_allocaligna(@p name, @p size, 0, 0,
- * @p memType, 0).
- *
- * @param name  the block's name
- * @param size  bytes wanted
- * @param memType  memory class and flags
- */
-extern "C" void _MEM_allocz(int name, int size, int memType) {
-    _MEM_allocaligna(name, size, 0, 0, memType, 0);
+extern "C" void* _MEM_allocz(const char* name, int size, int memtype)
+{
+    return _MEM_allocaligna(name, size, 0, 0, memtype, 0);
 }
 #endif
+
 //100%
 INCLUDE_ASM("mem/memstd", MEM_allocsize);
 #ifdef SKIP_ASM
-/**
- * Allocates @p size bytes, unnamed, from the default class, aborting on failure: MEM_allocaligna(0, @p size, 0, 0, 0,
- * 1).
- *
- * @param size  bytes wanted
- */
-extern "C" void MEM_allocsize(int size)
+extern "C" void* MEM_allocsize(int size)
 {
-    MEM_allocaligna(0, size, 0, 0, 0, 1);
+    return MEM_allocaligna(0, size, 0, 0, 0, 1);
 }
 #endif
-//100% - objdiff report; single-function view differs only in a relocation name
+
+//100%
 INCLUDE_ASM("mem/memstd", _MEM_allocsize);
 #ifdef SKIP_ASM
-/**
- * Allocates @p size bytes, unnamed, from the EA heap's default class, aborting on failure: _MEM_allocaligna(0, @p size, 0,
- * 0, 0, 1).
- *
- * @param size  bytes wanted
- */
-extern "C" void _MEM_allocsize(int size) {
-    _MEM_allocaligna(0, size, 0, 0, 0, 1);
+extern "C" void* _MEM_allocsize(int size)
+{
+    return _MEM_allocaligna(0, size, 0, 0, 0, 1);
 }
 #endif
+
 //100%
 INCLUDE_ASM("mem/memstd", MEM_allocsizez);
 #ifdef SKIP_ASM
-/**
- * Allocates @p size bytes, unnamed, from the default class, returning 0 instead of aborting: MEM_allocaligna(0,
- * @p size, 0, 0, 0, 0).
- *
- * @param size  bytes wanted
- */
-extern "C" void MEM_allocsizez(int size)
+extern "C" void* MEM_allocsizez(int size)
 {
-    MEM_allocaligna(0, size, 0, 0, 0, 0);
+    return MEM_allocaligna(0, size, 0, 0, 0, 0);
 }
 #endif
-//100% - objdiff report; single-function view differs only in a relocation name
+
+//100%
 INCLUDE_ASM("mem/memstd", _MEM_allocsizez);
 #ifdef SKIP_ASM
-/**
- * Allocates @p size bytes, unnamed, from the EA heap's default class, returning 0 instead of aborting: _MEM_allocaligna(0,
- * @p size, 0, 0, 0, 0).
- *
- * @param size  bytes wanted
- */
-extern "C" void _MEM_allocsizez(int size) {
-    _MEM_allocaligna(0, size, 0, 0, 0, 0);
-}
-#endif
-//100%
-INCLUDE_ASM("mem/memstd", FREE_find);
-#ifdef SKIP_ASM
-/**
- * Returns the first free block of the EA heap class @p cls that holds at least @p size bytes (size field, header
- * included), walking the free list from the head forwards, or backwards when @p back is nonzero.
- *
- * The sentinel (tag kMemSigSentinel) stops the walk; reaching it returns 0. _MEM_allocaligna inlines the same search.
- *
- * @param cls  the memory class
- * @param size  minimum block size
- * @param back  nonzero to search from the top of memory down
- * @return the block, or 0
- */
-extern "C" FREEBLOCK* FREE_find(MEMCLASS* cls, int size, int back)
+extern "C" void* _MEM_allocsizez(int size)
 {
-    FREEBLOCK* n = &(*(&cls->freehead));
-    if (back == 0) {
-        do {
-            n = n->nextfree;
-        } while (n->size < size);
-    } else {
-        do {
-            n = n->prevfree;
-        } while (n->size < size);
-    }
-    return n->signature != kMemSigSentinel ? n : 0;
+    return _MEM_allocaligna(0, size, 0, 0, 0, 0);
 }
 #endif
-//100%
-INCLUDE_ASM("mem/memstd", FREE_findlargest);
-#ifdef SKIP_ASM
-/**
- * Returns the largest free block of the EA heap class @p cls whose data (size - 16) exceeds @p size - 1, walking the
- * free list forwards, or backwards when @p dir is nonzero, up to the sentinel (tag kMemSigSentinel).
- *
- * _MEM_allocaligna inlines the same search for its best-fit mode (flag 0x200).
- *
- * @param cls  the memory class
- * @param size  minimum data size
- * @param dir  nonzero to walk the list backwards
- * @return the block, or 0 when none is big enough
- */
-// From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-// Largest block in the class whose payload exceeds size - 1, walking forward
-// (dir 0) or backward; 0 if none.
-extern "C" FREEBLOCK* FREE_findlargest(MEMCLASS* cls, int size, int dir)
-{
-    int best = size - 1;
-    if (best < 0) {
-        best = 0;
-    }
-    FREEBLOCK* bestNode = 0;
-    FREEBLOCK* node;
-    if (dir == 0) {
-        node = (*(&cls->freehead)).nextfree;
-        for (;;) {
-            if (best < node->size - 0x10) {
-                if (node->signature == kMemSigSentinel) {
-                    break;
-                }
-                bestNode = node;
-                best = bestNode->size - 0x10;
-            }
-            node = node->nextfree;
-        }
-    } else {
-        node = (*(&cls->freehead)).prevfree;
-        for (;;) {
-            if (best < node->size - 0x10) {
-                if (node->signature == kMemSigSentinel) {
-                    break;
-                }
-                bestNode = node;
-                best = bestNode->size - 0x10;
-            }
-            node = node->prevfree;
-        }
-    }
-    return bestNode;
-}
-#endif
-//100%
-INCLUDE_ASM("mem/memstd", FREE_gettotalfree);
-#ifdef SKIP_ASM
-/**
- * Returns the total free data bytes of the EA heap class @p cls: the sum of size - 16 over its free list up to the
- * sentinel (tag kMemSigSentinel).
- *
- * Both directions give the same total; @p back only chooses which end the walk starts from.
- *
- * @param cls  the memory class
- * @param back  nonzero to walk the list backwards
- * @return the free bytes
- */
-extern "C" int FREE_gettotalfree(MEMCLASS* cls, int back)
-{
-    int total = 0;
-    if (back == 0) {
-        FREEBLOCK* n = (*(&cls->freehead)).nextfree;
-        while (n->signature != kMemSigSentinel) {
-            int size = n->size;
-            int rest = total - 0x10;
-            n = n->nextfree;
-            total = rest + size;
-        }
-    } else {
-        FREEBLOCK* n = (*(&cls->freehead)).prevfree;
-        while (n->signature != kMemSigSentinel) {
-            int size = n->size;
-            int rest = total - 0x10;
-            n = n->prevfree;
-            total = rest + size;
-        }
-    }
-    return total;
-}
-#endif
-//100%
-INCLUDE_ASM("mem/memstd", FREE_add);
-#ifdef SKIP_ASM
-/**
- * Inserts block @p blk into the address-sorted free list of the EA heap class @p cls.
- *
- * Sets the block's size to the distance to the next block in memory (end), finds its place by walking from the list end
- * nearer to its address, links it in, and tags it free (0x4246, flag 0x4000). _MEM_allocaligna inlines the same code.
- *
- * @param cls  the memory class
- * @param blk  the block to insert
- */
-extern "C" void FREE_add(MEMCLASS* cls, FREEBLOCK* blk)
-{
-    // ORIGINAL-PTR: allocator block headers: a free block's size is the byte distance to the next block, and the
-    // address-sorted free list is searched from the end nearer to the block's address.
-    FREEBLOCK* nextNode = &(*(&cls->freehead));
-    FREEBLOCK* prevNode = nextNode;
-    int sz = ((char*)blk->next) - (char*)blk;
-    if ((char*)(*(&cls->freehead)).nextfree + ((char*)(*(&cls->freehead)).prevfree - (char*)(*(&cls->freehead)).nextfree) / 2 < (char*)blk) {
-        do
-            prevNode = prevNode->prevfree;
-        while (blk < prevNode);
-        nextNode = prevNode->nextfree;
-    } else {
-        do
-            nextNode = nextNode->nextfree;
-        while (nextNode < blk);
-        prevNode = nextNode->prevfree;
-    }
-    blk->size = sz;
-    blk->nextfree = nextNode;
-    blk->prevfree = prevNode;
-    prevNode->nextfree = blk;
-    nextNode->prevfree = blk;
-    blk->signature = 16966;
-    blk->type |= 0x4000;
-}
-#endif
-//100%
-INCLUDE_ASM("mem/memstd", FREE_remove);
-#ifdef SKIP_ASM
-struct sMemBlock {
-    unsigned short magic;
-    unsigned short flags;
-    int size;
-    char pad[8];
-    sMemBlock* next;
-    sMemBlock* prev;
-};
 
-/**
- * Takes block @p blk off the EA heap's free list: unlinks it (next/prev), tags it 0x424F and clears its free flag
- * (0x4000).
- *
- * @param blk  the free block
- */
-extern "C" void FREE_remove(sMemBlock* blk) {
-    sMemBlock* prev = blk->prev;
-    sMemBlock* next = blk->next;
-    prev->next = next;
-    next->prev = prev;
-    blk->magic = 16975;
-    blk->flags &= 0xBFFF;
-}
-#endif
+// The copies of the inline functions in mem/memstd.h.
+HEADER_INCLUDE_ASM("mem/memstd", FREE_find);
+HEADER_INCLUDE_ASM("mem/memstd", FREE_findlargest);
+HEADER_INCLUDE_ASM("mem/memstd", FREE_gettotalfree);
+HEADER_INCLUDE_ASM("mem/memstd", FREE_add);
+HEADER_INCLUDE_ASM("mem/memstd", FREE_remove);

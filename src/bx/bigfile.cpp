@@ -1,4 +1,5 @@
 #include "common.h"
+#include "ealib/mem.h"
 #include "bx/bigfile.h"
 
 //100%
@@ -72,7 +73,6 @@ int cBigFile::close()
 //100%
 INCLUDE_ASM("bx/bigfile", open__8cBigFilePCci);
 #ifdef SKIP_ASM
-extern int MEM_defaultClass;
 extern "C" int FILESYS_existssync(const char* name, int a1);
 extern "C" int FILESYS_addbigsync(const char* name, int memtype, int a2, cBigFile* out);
 

@@ -15,8 +15,6 @@
 #include "movie/ps2/ps2videodriver.h"
 
 #ifdef SKIP_ASM
-extern "C" void* MEM_free(void* self);
-void* MEM_allocalign(void* name, int size, int alignment, int hdrSize, int memType);
 #endif
 
 //100%
@@ -412,7 +410,7 @@ void* cMoviePlayer_SSXAllocMemFunc(void* blockName, int byteCount, int align, in
     if (align < 64) {
         align = 64;
     }
-    return MEM_allocalign(blockName, byteCount, align, hdrSize, memType);
+    return MEM_allocalign((const char*)blockName, byteCount, align, hdrSize, memType);
 }
 #endif
 

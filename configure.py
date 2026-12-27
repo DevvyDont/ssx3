@@ -57,6 +57,11 @@ COMMON_CFLAGS = "-O2"
 # library (ealib/spch/) that uses $gp and default flags. Evidence: notes/stuck.md "ealib".
 # A name that ends in / is a folder: the nearest one above a file holds for it, if the file has no line of its own.
 UNIT_CFLAGS = {
+    # cSSXApp::initload keeps the address of Fonts across the calls after it: plain C++ only with the flag; none of the
+    # unit's 16 other functions changes (2026-12-26).
+    "main/ssxapp": "-fforce-addr",
+    # The heap's inlined free-list functions match as plain C++ only with the flag; no function needs it off (2026-12-26).
+    "mem/memstd": "-fforce-addr",
     # Its inlined methods and constructors match as plain C++ only with the flag (docs/classes/rider.md).
     "ai/rider": "-fno-rtti -fforce-addr",
     # The script values' and tables' inline methods match as plain C++ only with the flag; no function needs it off.

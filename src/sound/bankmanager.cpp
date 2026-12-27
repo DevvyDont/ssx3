@@ -152,7 +152,7 @@ void cBankInstance::SyncLoad(char* file, int align)
         if (mAllocLocation == keSoundMemLocation_Sound) {
             SNDbankheadercopy(mpMainMemData, mBankHandle);
         } else {
-            void* headerMem = MEM_alloc((void*)file, headerSize, 0);
+            void* headerMem = MEM_alloc(file, headerSize, 0);
             mpMainMemData = (char*)headerMem;
             SNDbankheadercopy(headerMem, mBankHandle);
             MEM_free(data);

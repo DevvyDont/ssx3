@@ -28,7 +28,7 @@ extern "C" {
 #endif
 extern void (*pathxSND_syncCallback)();
 extern void (*pathxSND_timerClientId)();
-extern void*(*pathxSND_allocHook)(void*, int, int);
+extern void*(*pathxSND_allocHook)(const char*, int, int);
 extern void*(*pathxSND_freeHook)(void*);
 extern void*(*pathxSND_resizeHook)(void*, int);
 
