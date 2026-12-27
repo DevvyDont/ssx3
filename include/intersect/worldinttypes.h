@@ -67,6 +67,12 @@ struct cWorldIntersectType {
                                     //       sQuery_333EF8 / sQry_336F30 / sQry_335D78 max at 0x20)
     t4Vector boxMin;                // 0x030 [O]; [R] ditto; [U] ditto (min at 0x30)
     t4Vector boxCenter;             // 0x040 [O]; [R] the derived ctors
+
+    cWorldIntersectType()
+    {
+        useRejectNormal = 0;
+        isTransformed = 0;
+    }
     // 0x050: the vptr (the size rounds up to 0x60, the class's 16-byte alignment). [R] the derived ctors / dtors store
     //   their vtable here. Slots: [R] cWorldSphTree_vtbl / cWorldSphere_vtbl / cWorldRider_vtbl 1-9 (10 is the derived
     //   destructor, where there is one); [O] On Tour's cWorldIntersectType: names and order (its pure entries lost

@@ -35,8 +35,6 @@ INCLUDE_ASM("intersect/worldline", __10cWorldLineRC8t4VectorT1f13tIntPrecision);
 cWorldLine::cWorldLine(const t4Vector& ap0, const t4Vector& ap1, float aIdealParam, tIntPrecision precision)
 {
     mPrecision = precision;
-    useRejectNormal = 0;
-    isTransformed = 0;
     origP0 = ap0;
     p0 = origP0;
     origDp = sphereCapsuleSub(&ap1, &ap0);

@@ -1,5 +1,6 @@
 #ifndef OBJECT_BEING_H
 #define OBJECT_BEING_H
+#pragma interface
 
 // cBeing: anything that moves through the world as a rider does: position, velocity and transform, its AI index,
 // human or computer, boosts and controller vibration. cRider's second base (ai/rider.h: cRider : cRiderState,
@@ -7,8 +8,7 @@
 // inline virtual bodies emitted in ai/all_in_one_ai_begin (0x001406B0-0x00140700) at its lines 13-21, by vtable
 // slot against the July 2003 preview's line info.
 //
-// A real polymorphic class with no data: ee-gcc 2.95.3 puts the vptr at 0x0 (no own data before it). Nothing defines a
-// member here, so no vtable or type_info is emitted.
+// A real polymorphic class with no data: ee-gcc 2.95.3 puts the vptr at 0x0 (no own data before it).
 // Evidence:
 //   [R] retail cRider_vtbl (the vptr cRider::cRider stores at 0x6C0) and the per-component copies (cRider is a virtual
 //       base of cPlayer, cComputer and ~30 components): slots 1-15 are cBeing's (retail cBeing_vtbl has exactly 15);
@@ -23,31 +23,31 @@
 // Slot 20 is cRider's pure virtual scorePath (ai/rider.h; On Tour: cRider::scorePath() = 0; cPlayer::scorePath /
 // cComputer::scorePath fill it).
 
+#include "bx/math3d.h"
+#include "bx/mathconst.h"
 #include "layout.h"
 #include "vtable.h"
 
-struct t4Vector;
-struct t4Matrix;
 struct tInstanceRecord;
 
 class cBeing {
 public:
     // 0x000: the vptr (in a cRider: 0x6C0). Slots:
-    virtual ~cBeing();                                       // 1  _$_6cRider (deleting dtor)
-    virtual t4Vector* getVelocity() __asm__("getVelocity__6cBeing");                         // 2  cRider_getVelocity
-    virtual bool isIntersecting(tInstanceRecord* inst) const;      // 3  cRider::isIntersecting
-    virtual void applyBoost(const t4Vector& v);  // 4  cRider::applyBoost
-    virtual t4Vector* getPosition() __asm__("getPosition__6cBeing");                         // 5  cRider_getPosition
-    virtual t4Matrix* getTransform() const;                        // 6  cBeing::getTransform
-    virtual int getAIIndex() const;  // 7  cRider::getAIIndex
-    virtual bool isHuman() const;                                  // 8  cRider::isHuman
-    virtual bool isComputer() const;  // 9  cRider::isComputer
-    virtual void transport(const t4Matrix& mat);  // 10 cRider::transport
-    virtual void resetToPath();                              // 11 cBeing::resetToPath
-    virtual void initForMission(const t4Matrix& mat);              // 12 cRider::initForMission
-    virtual void flagEventSpeedBoost(float sec);             // 13 cRider::flagEventSpeedBoost
-    virtual void flagEventTrickBoost(float sec);             // 14 cRider::flagEventTrickBoost
-    virtual void flagEventTrickMultiplier(float mult);       // 15 cRider::flagEventTrickMultiplier
+    virtual ~cBeing() {}                                        // 1  _$_6cRider (deleting dtor)
+    virtual t4Vector* getVelocity() { return (t4Vector*)&t4vect_Zero; }   // 2  cRider_getVelocity
+    virtual bool isIntersecting(tInstanceRecord* inst) const { return false; }   // 3  cRider::isIntersecting
+    virtual void applyBoost(const t4Vector& v) {}   // 4  cRider::applyBoost
+    virtual t4Vector* getPosition() { return (t4Vector*)&t4vect_Zero; }   // 5  cRider_getPosition
+    virtual t4Matrix* getTransform() const { return &t4mat_Identity; }   // 6  cBeing::getTransform
+    virtual int getAIIndex() const { return 0; }   // 7  cRider::getAIIndex
+    virtual bool isHuman() const { return false; }   // 8  cRider::isHuman
+    virtual bool isComputer() const { return false; }   // 9  cRider::isComputer
+    virtual void transport(const t4Matrix& mat) {}   // 10 cRider::transport
+    virtual void resetToPath() {}   // 11 cBeing::resetToPath
+    virtual void initForMission(const t4Matrix& mat) {}   // 12 cRider::initForMission
+    virtual void flagEventSpeedBoost(float sec) {}   // 13 cRider::flagEventSpeedBoost
+    virtual void flagEventTrickBoost(float sec) {}   // 14 cRider::flagEventTrickBoost
+    virtual void flagEventTrickMultiplier(float mult) {}   // 15 cRider::flagEventTrickMultiplier
 };
 
 CHECK_SIZE(cBeing, 0x4);

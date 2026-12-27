@@ -72,8 +72,7 @@ INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_gainFocus);
 void cWipeoutMotion::gainFocus(eMotionState prev)
 {
     if (BoardSphereTree == 0)
-        BoardSphereTree = cRiderSphereTree_cRiderSphereTree(
-            (cRiderSphereTree*)cMemMan_alloc(sizeof(cRiderSphereTree), "BoardSphereTree", 0, 0));
+        BoardSphereTree = new ("BoardSphereTree", 0, 0) cRiderSphereTree;
     BoardIntersectBox.MinPoint = mPosition;
     BoardIntersectBox.MaxPoint = mPosition;
     if (prev == MS_Ground) {

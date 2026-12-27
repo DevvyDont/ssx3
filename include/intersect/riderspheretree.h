@@ -17,13 +17,13 @@
 struct tPose;
 
 // One sphere of a rider's collision list (On Tour struct tSphereList, 0x20): its centre in bone space, radius and bone.
-// [U] cRiderSphereTree's methods walk sphList 0x20 apart. On Tour's has an (implicit) default constructor; the
-// constructors model it with a local derived type (tSphereListInit in intersect/riderspheretree.cpp), not here: a
-// constructor here would give cWorldRider (which embeds a cRiderSphereTree) one, and its locals would run it.
+// [U] cRiderSphereTree's methods walk sphList 0x20 apart.
 struct tSphereList {
     t4vect cen;                     // 0x00 [O]
     float rad;                      // 0x10 [O]
     int bone;                       // 0x14 [O]
+
+    tSphereList() {}
 };
 
 CHECK_OFFSET(tSphereList, cen, 0x00);
@@ -48,9 +48,10 @@ struct cRiderSphereTree {
     tSphereList sphList[20];        // 0x030 [O] tSphereList[20] (0x280 bytes)
 
     // Methods bound to their retail symbols by asm labels.
+    cRiderSphereTree();
+    cRiderSphereTree(const cRiderSphereTree& src);
     ~cRiderSphereTree();
     static void operator delete(void* p) { operator_delete((int*)p); }
-    void* cRiderSphereTree1(cRiderSphereTree* src);
     void Init1(float radius);
     void Init(tPose* poses, int n, const int* ids, const float* radii, int user, float radius)
         __asm__("cRiderSphereTree_Init");
@@ -74,7 +75,5 @@ CHECK_OFFSET(cRiderSphereTree, sphMask, 0x028);
 CHECK_OFFSET(cRiderSphereTree, listLen, 0x02C);
 CHECK_OFFSET(cRiderSphereTree, sphList, 0x030);
 CHECK_SIZE(cRiderSphereTree, 0x2B0);
-
-cRiderSphereTree* cRiderSphereTree_cRiderSphereTree(cRiderSphereTree* self);
 
 #endif

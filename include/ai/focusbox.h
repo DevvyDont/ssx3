@@ -19,6 +19,7 @@
 
 #include "layout.h"
 #include "bx/math3d.h"   // t4Vector
+#include "world/instancerecord.h"
 
 struct cReplayFramePtr;
 struct sFocusBoxes;
@@ -144,7 +145,18 @@ CHECK_OFFSET(FocusCallback, boxes, 0x4);
 CHECK_OFFSET(FocusCallback, numboxes, 0x8);
 CHECK_SIZE(FocusCallback, 0xC);
 
-extern t4Vector kRiderBoxOffset;
+// The order the instances get in and out of focus in: by their numbers.
+struct InstanceCompare {
+    bool operator()(const tInstanceRecord* a, const tInstanceRecord* b) const { return a->m_RID < b->m_RID; }
+};
+
+// Sorts [first, last) into out; the input is scratch. (EA's are templates; retail has one copy of each.)
+extern "C" void mergesort(tInstanceRecord** first, tInstanceRecord** last, tInstanceRecord** out,
+                          const InstanceCompare& compare);
+extern "C" void mergesort__(tInstanceRecord** first, tInstanceRecord** last, tInstanceRecord** out,
+                            const InstanceCompare& compare);
+
+extern t4Vector kRiderBoxOffset;    // half a focus box: 150 m each way
 
 extern "C" void cFocusMan_update(sFocusBoxes* self);
 

@@ -28,6 +28,23 @@ mRootPoseOverridePos / mRootPoseOverrideRot and mBoundsMin / mBoundsMax as one m
 BoardOrientation`, `tBoundBox BoundBox`); here `getOrientation()`, `getBoardOrientation()` and `getBoundBox()` stand for
 them.
 
+## Inline functions
+
+The getters and setters stand in the class, as On Tour has them; so do cBeing's virtuals, `cRiderHandler`'s destructor and
+the destructors of its motion and control states, which the compiler makes. Retail's copies lie together in
+ai/all_in_one_ai_begin.cpp, in the headers' order, and nothing calls them: every caller has its own. That file names the
+headers with `#pragma implementation`, and `HEADER_INCLUDE_ASM` marks each copy's place. (peak3project's fork,
+github.com/peak3project/ssx3, first matched the destructors, by hand.)
+
+`getSide`, `getFront`, `getUp` and `getBoundBox` are cRider's by the symbols' order; [O] agrees.
+
+The unit's own code is `mergesort` of the focus box's instances (On Tour: `mergesort<tInstanceRecord *, InstanceCompare>`,
+library code), the start-up constants and `cRiderState`'s constructor. Nine curves (`kUnreadCurve1` to `9`, names ours) are
+built there and never read.
+
+`cRiderSphereTree` (intersect/riderspheretree.h) and `cWorldIntersectType` have constructors of their own; `cWorldRider`'s
+code shows them in that order.
+
 ## The compiler
 
 rider.cpp is built with `-fforce-addr` (configure.py's UNIT_CFLAGS). The option makes the compiler put addresses into

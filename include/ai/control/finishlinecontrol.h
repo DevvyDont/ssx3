@@ -26,11 +26,6 @@ public:
     void update(const tFinishLineCmd& cmd);
     void writeToReplayFrame(cReplayFramePtr* data);
     void readFromReplayFrame(cReplayFramePtr* data);
-
-    // Implicit on the PS2 (cRiderHandler's destructor expands it); the host has it in ai/all_in_one_ai_begin.cpp.
-#if !RETAIL_VTABLES
-    ~cFinishLineControl();
-#endif
 };
 
 CHECK_OFFSET(cFinishLineControlState, FinishState, 0x00);

@@ -13,7 +13,7 @@
 // IsSphTreeInt, IsBoxInt, cWorldIntersectType::IntersectSubPatch, IsInBoxTransformed, ~cWorldRider), stored by
 // the constructor and the destructor _$_11cWorldRider.
 // Size 0x320: [O] On Tour's cWorldRider is 0x320 with localTree (cRiderSphereTree, 0x2B0) at 0x70; [R] retail's ctor
-// constructs localTree at +0x70 (cRiderSphereTree_cRiderSphereTree__FP16cRiderSphereTree) and cRiderSphereTree is
+// constructs localTree at +0x70 (cRiderSphereTree::cRiderSphereTree) and cRiderSphereTree is
 // 0x2B0 (intersect/riderspheretree.h), so the class ends at 0x320; no allocation (stack objects only; the callers'
 // frames hold it with room to spare and store nothing past +0x320).
 // Base: cWorldIntersectType (0x00-0x60; EA header intersect/worldinttypes.h).
@@ -51,10 +51,7 @@ struct cWorldRider : cWorldIntersectType {
                                     //       UnTransform back to origSt
     cRiderSphereTree* origSt;       // 0x064 [O]; [R] ctor = ast; [P] preview 0x54; [U] UnTransform restores st from it
     char unk_068[0x8];              // 0x068 padding (localTree is 16-byte aligned)
-    cRiderSphereTree localTree;     // 0x070 [O]; [R] ctor constructs it, dtor destroys it (cRiderSphereTree's ctor /
-                                    //       dtor, called by hand: the fork declares neither on cRiderSphereTree);
-                                    //       [U] Transform copies *st into it (cRiderSphereTree::operatorE) and
-                                    //       cRiderSphereTree::ApplyTransform's it
+    cRiderSphereTree localTree;     // 0x070 [O]; [U] Transform copies *st into it and moves it
 
     cWorldRider(cRiderSphereTree* ast, bool isLow) __asm__("cWorldRider_cWorldRider");
     virtual ~cWorldRider();         // g++'s own symbol _$_11cWorldRider (cWorldRider_vtbl slot 10)

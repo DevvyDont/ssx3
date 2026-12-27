@@ -58,9 +58,10 @@ public:
     void writeToReplayFrame(cReplayFramePtr* data);
     void readFromReplayFrame(cReplayFramePtr* data);
 
-    cRiderSphereTree* getBoardSphereTree();
-    int getWipeoutMotionState();
-    const t4Vector& getRiderAngVel();
+    cRiderSphereTree* getBoardSphereTree() { return BoardSphereTree; }
+    tBoundBox& getBoardBoundBox() { return BoardIntersectBox; }
+    int getWipeoutMotionState() { return WipeoutMotionState; }
+    const t4Vector& getRiderAngVel() { return RiderAngVelocity; }
 };
 
 CHECK_OFFSET(cWipeoutMotionState, BoardVelocity, 0x10);
@@ -75,11 +76,6 @@ RETAIL_VTABLE_ALIAS("_vt$14cWipeoutMotion$15cScriptObjRider", "cRider_cScriptObj
 class cStaticMotion : virtual public cRider {
 public:
     char pad_04[0xC];
-
-    // Implicit on the PS2, where cRiderHandler's destructor expands it; the host's is in ai/all_in_one_ai_begin.cpp.
-#if !RETAIL_VTABLES
-    ~cStaticMotion();
-#endif
 
     void step();
     void resolve();

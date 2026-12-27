@@ -11,20 +11,13 @@
 #include "intersect/worldinttypes.h"
 #include "bx/memory.h"
 
-#ifdef SKIP_ASM
-inline void* operator new[](unsigned int, void* p) { return p; }
-
-cRiderSphereTree* cRiderSphereTree_cRiderSphereTree(cRiderSphereTree* self);
-#endif
-
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("intersect/worldrider", cWorldRider_cWorldRider);
 #ifdef SKIP_ASM
 /**
  * Wraps a rider's collision spheres as a world intersection object.
  *
- * Constructs the embedded sphere tree (cRiderSphereTree's constructor, called by hand: the fork declares none on the
- * class), makes @p ast both the current and the original tree, starts at Low precision for a low-detail query (else
+ * Makes @p ast both the current and the original tree, starts at Low precision for a low-detail query (else
  * Med) and caches the masked bounding box (cRiderSphereTree::GetMaskBoundBox) and its centre.
  *
  * @param ast    the rider's sphere tree
@@ -32,9 +25,6 @@ INCLUDE_ASM("intersect/worldrider", cWorldRider_cWorldRider);
  */
 cWorldRider::cWorldRider(cRiderSphereTree* ast, bool isLow)
 {
-    useRejectNormal = 0;
-    isTransformed = 0;
-    cRiderSphereTree_cRiderSphereTree(&localTree);
     origSt = ast;
     st = ast;
     mPrecision = isLow ? kIntPrecision_Low : kIntPrecision_Med;

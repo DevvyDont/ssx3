@@ -26,17 +26,7 @@ class cGroundMotion : public cGroundMotionState, virtual public cRider {
 public:
     char pad_1C[0x4];
 
-    // The retail label on the PS2 build only (a class with a virtual base: see cSndPlayOpts in sound/bankmonitor.h).
-#if RETAIL_VTABLES
-    cGroundMotion() __asm__("__13cGroundMotioni");
-#else
     cGroundMotion();
-#endif
-    // Implicit on the PS2, where cRiderHandler's destructor expands it; the host's is in ai/all_in_one_ai_begin.cpp.
-#if !RETAIL_VTABLES
-    ~cGroundMotion();
-#endif
-
     void gainFocus(eMotionState prev);
     void step();
     void resolve();

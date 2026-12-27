@@ -27,11 +27,6 @@ public:
     void writeToReplayFrame(cReplayFramePtr* data);
     void readFromReplayFrame(cReplayFramePtr* data);
     void gainFocus(eControlState prev);
-
-    // Implicit on the PS2 (cRiderHandler's destructor expands it); the host has it in ai/all_in_one_ai_begin.cpp.
-#if !RETAIL_VTABLES
-    ~cUberGrindControl();
-#endif
 };
 
 CHECK_OFFSET(cUberGrindControlState, CurrentGrind, 0x04);

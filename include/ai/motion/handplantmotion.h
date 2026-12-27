@@ -36,17 +36,7 @@ class cHandplantMotion : public cHandplantMotionState, virtual public cRider {
 public:
     char pad_A4[0xC];
 
-    // The retail label on the PS2 build only (a class with a virtual base: see cSndPlayOpts in sound/bankmonitor.h).
-#if RETAIL_VTABLES
-    cHandplantMotion() __asm__("__16cHandplantMotioni");
-#else
     cHandplantMotion();
-#endif
-    // Implicit on the PS2, where cRiderHandler's destructor expands it; the host's is in ai/all_in_one_ai_begin.cpp.
-#if !RETAIL_VTABLES
-    ~cHandplantMotion();
-#endif
-
     void init(float enterSec, const tIntersectInfo& ti);
     void gainFocus(eMotionState prev);
     void step();

@@ -410,16 +410,11 @@ struct cRiderState {
     // Riding with the other foot forward than the rider's own.
     bool getFakie() const { return IsRidingFakie != IsGoofyStance; }
 
-    t4Vector getSide() const { return mMatrix.row[0]; }
-    t4Vector getFront() const { return mMatrix.row[1]; }
-    t4Vector getUp() const { return mMatrix.row[2]; }
     // The pose's, not the ride's.
     t4Vector getPosedSide() const { return RiderRoot.row[0]; }
     t4Vector getPosedFront() const { return RiderRoot.row[1]; }
     t4Vector getPosedUp() const { return RiderRoot.row[2]; }
     t4Vector getPosedPosition() const { return RiderRoot.row[3]; }
-    tBoundBox& getBoundBox() { return *(tBoundBox*)&mBoundsMin; }
-
     // Every slider at rest: the landing tolerance's scale at 1, the others at 0.
     void resetSliders()
     {
@@ -654,50 +649,58 @@ struct cRider : public cRiderState, public cBeing, public cScriptObjRider {
     void renderAttachedEmitterFX();
     void SetRiderLights();
     void flushActiveLights();
-    void setRenderFlag(bool renderFlag);
-    int getRenderFlag() const;
-    void setSafeRenderTick(int safeRenderTick);
-    int getSafeRenderTick() const;
-    int GetRiderLOD();
-    int IsRiderOnScreen();
+    void setRenderFlag(bool renderFlag) { mRenderFlag = renderFlag; mSafeRenderTick = -1; }
+    int getRenderFlag() const { return mRenderFlag; }
+    void setSafeRenderTick(int safeRenderTick) { mSafeRenderTick = safeRenderTick; }
+    int getSafeRenderTick() const { return mSafeRenderTick; }
+    int GetRiderLOD() { return mLOD; }
+    int IsRiderOnScreen() { return mIsOnScreen; }
 
     // Who it is.
-    virtual int getAIIndex() const;
-    void setAIIndex(int aiIndex);
-    int getViewIndex() const;
-    void setViewIndex(int viewIndex);
-    virtual bool isHuman() const;
-    void setHuman();
-    virtual bool isComputer() const;
-    int isActor() const;
-    void setActor();
-    int isLocal();
-    void setLocal(bool isLocal);
-    int isLocalHuman() const;
+    virtual int getAIIndex() const { return mAIIndex; }
+    void setAIIndex(int aiIndex) { mAIIndex = aiIndex; }
+    int getViewIndex() const { return mViewIndex; }
+    void setViewIndex(int viewIndex) { mViewIndex = viewIndex; }
+    virtual bool isHuman() const { return mIsHuman; }
+    void setHuman() { mIsHuman = true; }
+    virtual bool isComputer() const { return !mIsHuman; }
+    int isActor() const { return mIsActor; }
+    void setActor() { mIsActor = true; }
+    int isLocal() { return mIsLocal; }
+    void setLocal(bool isLocal) { mIsLocal = isLocal; }
+    int isLocalHuman() const { return mIsHuman && mIsLocal; }
     int getIdentity() const;
     int getCheatIdentity();
 
     // Where it is and how it moves.
-    virtual t4Vector* getPosition() __asm__("getPosition__6cRider");
-    virtual t4Vector* getVelocity() __asm__("getVelocity__6cRider");
-    void setVelocity(const t4Vector& velocity);
+    virtual t4Vector* getPosition() { return &mPosition; }
+    virtual t4Vector* getVelocity() { return &mVelocity; }
+    const t4Vector* getPositionPointer() const { return &mPosition; }
+    t4Vector getRotation() const { return mRotation; }
+    t4Vector getSide() const { return mMatrix.row[0]; }
+    t4Vector getFront() const { return mMatrix.row[1]; }
+    t4Vector getUp() const { return mMatrix.row[2]; }
+    t4Vector getGroundNormal() const { return mGroundNormal; }
+    tBoundBox& getBoundBox() { return *(tBoundBox*)&mBoundsMin; }
+    t2Vector& getPatchUV() { return PatchUV; }
+    void setVelocity(const t4Vector& velocity) { mVelocity = velocity; }
     t4Vector getHipPosition() const;
     t4Vector getHeadPosition() const;
-    float getHeading();
-    float getSmoothedHeading();
+    float getHeading() { return ATan2F(getFront().y, getFront().x); }
+    float getSmoothedHeading() { return mSmoothedHeading; }
     float getMass() const;
-    float getVerticalJump();
-    int didPop();
+    float getVerticalJump() { return VerticalJump; }
+    int didPop() { return DidPop; }
     int isPipeJump();
     bool isInVertZone();
     int isVertZoneApplicable();
     static float getVertDangerAngleMin();
     int isGroundNormalValid();
-    int isRidingFlexRail();
-    int isInTunnel();
-    void setInTunnel(bool value);
-    int getPatchRID();
-    int getSectionID();
+    int isRidingFlexRail() { return RidingFlexRail; }
+    int isInTunnel() { return InTunnel; }
+    void setInTunnel(bool value) { InTunnel = value; }
+    int getPatchRID() { return mGroundPolyId.m_uiRID; }
+    int getSectionID() { return mGroundMaterial; }
     void EulerToQuat(tQuaternion& quat, float heading, float pitch, float roll);
     void rotateOrientation(const t4Vector& axis, float angle);
     void updateOrientationImplicit();
@@ -725,8 +728,8 @@ struct cRider : public cRiderState, public cBeing, public cScriptObjRider {
     void undoRailslideModeOrientation();
     void verifyRailslideModeDEBUG();
     float getGrabAnimSpeedScale() const;
-    int isUberGrabAllowed();
-    int isUberRailAllowed();
+    int isUberGrabAllowed() { return mUberFlags & 1; }
+    int isUberRailAllowed() { return (mUberFlags >> 1) & 1; }
     int getMissionInt(eMissionQuery query) __asm__("cRider_getMissionInt");
 
     // Whether it is time to start something. true: it has.
@@ -781,24 +784,24 @@ struct cRider : public cRiderState, public cBeing, public cScriptObjRider {
     // The race.
     void doFinishEvent();
     void quitEvent();
-    void setStartTick(int startTick);
-    int getStartTick();
-    void setFinishTick(int finishTick);
-    int getFinishTick();
-    void setPenaltyTicks(int penaltyTicks);
-    int getPenaltyTicks();
-    void setDidNotFinish(bool didNotFinish);
-    int getDidNotFinish();
-    void setRaceUnfinished();
-    void setFinishedRace();
-    int isPastFinishLine();
-    int isFinishedRace();
+    void setStartTick(int startTick) { mStartTick = startTick; }
+    int getStartTick() { return mStartTick; }
+    void setFinishTick(int finishTick) { mFinishTick = finishTick; }
+    int getFinishTick() { return mFinishTick; }
+    void setPenaltyTicks(int penaltyTicks) { mPenaltyTicks = penaltyTicks; }
+    int getPenaltyTicks() { return mPenaltyTicks; }
+    void setDidNotFinish(bool didNotFinish) { mDidNotFinish = didNotFinish; }
+    int getDidNotFinish() { return mDidNotFinish; }
+    void setRaceUnfinished() { mFinishTime = -1.0f; }
+    void setFinishedRace() { if (mFinishTime < 0.0f) mFinishTime = 0.0f; }
+    int isPastFinishLine() { return mFinishTime >= 0.0f; }
+    int isFinishedRace() { return mFinishTime >= 10.0f; }
     int estimateFinishTick();
     int estimateFinishScore();
-    void setPreviousRanking(int value);
-    int getPreviousRanking();
-    bool isOnRaceCourse();
-    bool isOnHalfPipeCourse();
+    void setPreviousRanking(int value) { PrevRanking = value; }
+    int getPreviousRanking() { return PrevRanking; }
+    bool isOnRaceCourse() { return mGroundMaterial < 17; }
+    bool isOnHalfPipeCourse() { return mGroundMaterial >= 11 && mGroundMaterial <= 13; }
 
     // The paths.
     void initPath(bool flag);
@@ -812,36 +815,38 @@ struct cRider : public cRiderState, public cBeing, public cScriptObjRider {
     float calculateAheadDist(int useNormalDistance);
     float getDistanceLeft() const;
     float getTotalPathDistance() const;
-    void setTotalPathDistance(float fparg0);
-    cTrackPath* getTrackPath();
-    void setTrackPath(cTrackPath* value);
-    cAIPath* getAIPath();
-    void setAIPath(cAIPath* value);
+    void setTotalPathDistance(float fparg0) { TotalPathDistance = fparg0; }
+    t4Vector& getPathPos() { return PathPos; }
+    t4Vector& getIntersectPos() { return IntersectPos; }
+    cTrackPath* getTrackPath() { return TrackPath; }
+    void setTrackPath(cTrackPath* value) { TrackPath = value; }
+    cAIPath* getAIPath() { return AIPath; }
+    void setAIPath(cAIPath* value) { AIPath = value; }
 
     // What the race's rules set.
     void initBoost();
-    void setInitialBoost(float fparg0);
-    void setBoostMode(eBoostMode boostMode);
-    int getBoostMode();
-    void setBoostPowerSource(int sourceMask);
+    void setInitialBoost(float fparg0) { mBoostMeterStart = fparg0; }
+    void setBoostMode(eBoostMode boostMode) { mBoostMode = boostMode; initBoost(); }
+    int getBoostMode() { return mBoostMode; }
+    void setBoostPowerSource(int sourceMask) { mBoostSourceMask = sourceMask; }
     void setUbersAllowed(int uberAllowedFlags);
-    void setWipeoutRecoveryMode(eWipeoutRecoveryMode value);
-    int getWipeoutRecoveryMode();
-    void setLaunchDelaySecs(int handicap);
-    int getLaunchDelaySecs();
-    void setNaturalAirMode(int value);
-    int getNaturalAirMode();
-    void setForcedAttribLevel(int statsIndex);
+    void setWipeoutRecoveryMode(eWipeoutRecoveryMode value) { mWipeoutRecoveryMode = value; }
+    int getWipeoutRecoveryMode() { return mWipeoutRecoveryMode; }
+    void setLaunchDelaySecs(int handicap) { mStartHandicap = handicap; }
+    int getLaunchDelaySecs() { return mStartHandicap; }
+    void setNaturalAirMode(int value) { mAllowNaturalAir = value; }
+    int getNaturalAirMode() { return mAllowNaturalAir; }
+    void setForcedAttribLevel(int statsIndex) { mStatsIndex = statsIndex; }
 
     // Its parts.
-    cAnimModel* getAnimModel();
-    cRiderAnim* getRiderAnim();
-    cRiderHandler* getRiderHandler();
-    cRiderMetrix* getMetrix();
-    cAirPredictor* getAirPredictor();
-    cRiderSphereTree* getSphereTree();
-    void* getFocusBox();
-    void* getShadow() const;
+    cAnimModel* getAnimModel() { return mAnimModel; }
+    cRiderAnim* getRiderAnim() { return mRiderAnim; }
+    cRiderHandler* getRiderHandler() { return mRiderHandler; }
+    cRiderMetrix* getMetrix() { return mMetrix; }
+    cAirPredictor* getAirPredictor() { return mAirPredictor; }
+    cRiderSphereTree* getSphereTree() { return mSphereTree; }
+    void* getFocusBox() { return mFocusBox; }
+    void* getShadow() const { return mShadow; }
 
     // As an actor in a script.
     virtual void OnStartObjectUse(int playerID);
@@ -849,32 +854,32 @@ struct cRider : public cRiderState, public cBeing, public cScriptObjRider {
     virtual void OnInSeqUpdate(cScriptPlayerEntity* pEntity, int type, float currFrame, float frameDelta,
                                int eventBits);
     virtual void OnInSeqKeyEvent(cScriptPlayerEntity* pEntity, int type, float currFrame, int eventBits);
-    virtual cRider* GetAttachedRider();
+    virtual cRider* GetAttachedRider() { return this; }
     void DoInSeqAnimUpdate(tSSXFrameActor* pFrameInfo, float currFrame, float frameDelta, int eventBits);
     void DoInSeqSoundUpdate(tSSXFrameActor* pFrameInfo, float currFrame, float frameDelta, int eventBits)
         __asm__("cRider_DoInSeqSoundUpdate");
     void SetNISGroundVectors(t4Vector* pRiderPos) __asm__("cRider_SetNISGroundVectors");
     t4Vector GetNISEndPosition();
-    int IsInNIS();
-    int IsOnGroundInNIS();
-    int DoForceBoardVisualFXForNIS();
+    int IsInNIS() { return mIsInNIS; }
+    int IsOnGroundInNIS() { return mOnGroundNIS; }
+    int DoForceBoardVisualFXForNIS() { return mIsInNIS && !mHiddenNIS && mNISShowBoardVisualFX; }
     void cancelRiderTransitions();
 
     // Its sounds.
-    int GetWipeoutSlideHandle();
-    void SetWipeoutSlideHandle(int slideHandle);
-    int GetWipeoutTumbleHandle();
-    void SetWipeoutTumbleHandle(int tumbleHandle);
-    float getAudioBraking_0_to_1() const;
-    float getAudioEdging_0_to_1() const;
-    float getAudioPressure_0_to_1() const;
-    float getAudioSpeed_0_to_1() const;
+    int GetWipeoutSlideHandle() { return mWipeoutSlideHandle; }
+    void SetWipeoutSlideHandle(int slideHandle) { mWipeoutSlideHandle = slideHandle; }
+    int GetWipeoutTumbleHandle() { return mWipeoutTumbleHandle; }
+    void SetWipeoutTumbleHandle(int tumbleHandle) { mWipeoutTumbleHandle = tumbleHandle; }
+    float getAudioBraking_0_to_1() const { return mAudioBraking; }
+    float getAudioEdging_0_to_1() const { return mAudioEdging; }
+    float getAudioPressure_0_to_1() const { return mAudioPressure; }
+    float getAudioSpeed_0_to_1() const { return mAudioSpeed; }
 
     // The player's controller shakes; nothing for the others.
-    virtual void vibrationReset();
-    virtual void vibrationBump(float);
-    virtual void vibrationRumble(float);
-    virtual void vibrationUpdate();
+    virtual void vibrationReset() {}
+    virtual void vibrationBump(float) {}
+    virtual void vibrationRumble(float) {}
+    virtual void vibrationUpdate() {}
 
     // How well a path suits the computer.
     virtual float scorePath(cAIPath* path) = 0;
@@ -1058,29 +1063,6 @@ CHECK_OFFSET(cRider, mBoostSourceMask, 0xB28);
 CHECK_OFFSET(cRider, mUberFlags, 0xB2C);
 CHECK_OFFSET(cRider, mStartHandicap, 0xB30);
 CHECK_OFFSET(cRider, mStatsIndex, 0xB34);
-
-// EA's inline getters. ai/all_in_one_ai_begin.cpp has their out-of-line copies written out: it defines
-// RIDER_GETTERS_WRITTEN_OUT, and nobody else emits a copy.
-#ifndef RIDER_GETTERS_WRITTEN_OUT
-#ifdef HOST
-#define RIDER_GETTER inline __attribute__((gnu_inline))
-#else
-#define RIDER_GETTER inline
-#endif
-RIDER_GETTER float cRider::getAudioSpeed_0_to_1() const { return mAudioSpeed; }
-RIDER_GETTER int cRider::getViewIndex() const { return mViewIndex; }
-RIDER_GETTER int cRider::isLocal() { return mIsLocal; }
-RIDER_GETTER int cRider::isLocalHuman() const { return mIsHuman && mIsLocal; }
-RIDER_GETTER int cRider::isPastFinishLine() { return mFinishTime >= 0.0f; }
-RIDER_GETTER int cRider::IsOnGroundInNIS() { return mOnGroundNIS; }
-RIDER_GETTER int cRider::DoForceBoardVisualFXForNIS()
-{
-    int force = 0;
-    if (mIsInNIS != 0 && mHiddenNIS == 0) force = mNISShowBoardVisualFX != 0;
-    return force;
-}
-#undef RIDER_GETTER
-#endif
 
 extern char cRider_cScriptObjRider_vtbl[];
 extern float kTerminalVelocityTable[2][3][4][2];

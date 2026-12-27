@@ -39,10 +39,6 @@ public:
     void doGateRock(const tGateCmd& cmd);
 
     cGateControl(); // inline: defined in ai/riderhandler.cpp, the unit that builds cRiderHandler
-    // Implicit on the PS2 (cRiderHandler's destructor expands it); the host has it in ai/all_in_one_ai_begin.cpp.
-#if !RETAIL_VTABLES
-    ~cGateControl();
-#endif
 };
 
 CHECK_OFFSET(cGateControlState, GateAnticipate, 0x10);

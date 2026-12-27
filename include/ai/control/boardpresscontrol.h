@@ -47,11 +47,6 @@ public:
     void handleBalanceState(const tBoardPressCmd& cmd);
     void handleIntoAirState(const tBoardPressCmd& cmd);
     void handleExitState(const tBoardPressCmd& cmd);
-
-    // Implicit on the PS2 (cRiderHandler's destructor expands it); the host has it in ai/all_in_one_ai_begin.cpp.
-#if !RETAIL_VTABLES
-    ~cBoardPressControl();
-#endif
 };
 
 CHECK_OFFSET(cBoardPressControlState, IsOllieHeld, 0x10);

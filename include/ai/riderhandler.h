@@ -875,7 +875,7 @@ public:
 
     // [R] cRiderHandler_cRiderHandler (ai/riderhandler.cpp); cPlayer and cComputer run it not in charge. The destructor
     // is inline (written out: under `#pragma interface` g++ would call the implicit one out of line): cPlayer's and
-    // cComputer's destructors expand it; retail's out-of-line copy cRiderHandler__cRiderHandler is a view in
+    // cComputer's destructors expand it; retail's out-of-line copy cRiderHandler::~cRiderHandler is a view in
     // ai/all_in_one_ai_begin.cpp.
     // The retail label on the PS2 build only (a class with a virtual base: see cSndPlayOpts in sound/bankmonitor.h).
 #if RETAIL_VTABLES
@@ -883,11 +883,7 @@ public:
 #else
     cRiderHandler();
 #endif /* RETAIL_VTABLES */
-#if RETAIL_VTABLES
     ~cRiderHandler() {}
-#else
-    ~cRiderHandler(); // ai/control/handplantcontrol.cpp (the site of retail's out-of-line copy)
-#endif /* RETAIL_VTABLES */
     // The virtuals of _vt$13cRiderHandler, in slot order ([O] cRiderHandler's virtual order): slot 1 is pure
     // (cPlayer::getControlCmd, cComputer::getControlCmd), slots 2 and 3 call every part's own writeToReplayFrame /
     // readFromReplayFrame (and reset the FX).
@@ -912,8 +908,8 @@ public:
     void _setControlState(eControlState cstate) __asm__("cRiderHandler__setControlState");
     const char* _getMotionStateName();
     const char* _getControlStateName() const;
-    int _getMotionState() const;
-    int _getControlState() const;
+    int _getMotionState() const { return MotionState; }
+    int _getControlState() const { return ControlState; }
 
     static const char* motionStateNames[] __asm__("cRiderHandler_motionStateNames");
 };

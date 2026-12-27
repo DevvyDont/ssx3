@@ -16,11 +16,6 @@ public:
     char pad_04[0xC];
 
     void update(const tBumpCmd& cmd);
-
-    // Implicit on the PS2 (cRiderHandler's destructor expands it); the host has it in ai/all_in_one_ai_begin.cpp.
-#if !RETAIL_VTABLES
-    ~cBumpControl();
-#endif
 };
 
 CHECK_SIZE(cBumpControl, 0x10 + sizeof(cRider));

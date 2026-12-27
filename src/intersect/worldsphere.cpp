@@ -39,8 +39,6 @@ INCLUDE_ASM("intersect/worldsphere", __12cWorldSphereRC8t4Vectorfi);
 cWorldSphere::cWorldSphere(const t4Vector& sphereCenter, float sphereRadius, int flag)
 {
     t4Vector boxCorner;
-    useRejectNormal = 0;
-    isTransformed = 0;
     if (flag != 0) {
         mPrecision = kIntPrecision_Low;
     } else {

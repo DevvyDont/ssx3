@@ -119,17 +119,10 @@ struct sFocusBox {
     sFocusBox() {}
 };
 
-// An instance record in a cell's list (tInstanceRecord): 0x100 = in focus, 0x200 = the focus pass parity.
-struct tFocusRec {
-    tFocusRec* next;
-    int f4;
-    unsigned int flags;
-};
-
 // The instances FocusQuery::addcell collects.
 struct sFocusList {
     int n;
-    tFocusRec* items[512];
+    tInstanceRecord* items[512];
 };
 
 // One focus instance: the position it follows and that position at the last update.
@@ -146,7 +139,7 @@ struct sFocusBoxes {
     int lastTime;                       // 0xD0
     int parity;                         // 0xD4
     int numInstances;                   // 0xD8
-    tFocusRec* instances[512];          // 0xDC
+    tInstanceRecord* instances[512];    // 0xDC
 };
 #ifdef HOST
 // The view's members where cFocusMan has them (the host's form, ai/focusbox.h).
@@ -156,12 +149,8 @@ typedef char check_sFocusBoxes_instances[__builtin_offsetof(sFocusBoxes, instanc
                                          == __builtin_offsetof(cFocusMan, FocusInstances) ? 1 : -1];
 #endif /* HOST */
 
-struct InstanceCompare {
-};
-
-extern "C" void mergesort(tFocusRec** first, tFocusRec** last, tFocusRec** out, const InstanceCompare& cmp);
-extern "C" void downFocusScript__11cWScriptManP15tInstanceRecord(int, tFocusRec*);
-extern "C" void upFocusScript__11cWScriptManP15tInstanceRecord(int, tFocusRec*);
+extern "C" void downFocusScript__11cWScriptManP15tInstanceRecord(int, tInstanceRecord*);
+extern "C" void upFocusScript__11cWScriptManP15tInstanceRecord(int, tInstanceRecord*);
 
 struct FocusCallbackInline;
 // Retail's out-of-line copy of FocusCallback::operator() (matched in ai/control/handplantcontrol); the
@@ -289,33 +278,33 @@ extern "C" void cFocusMan_update(sFocusBoxes* self)
         t4Vector focusPos = *self->inst[i].pos;
         self->inst[i].last = focusPos;
     }
-    tFocusRec* focusinstances[256];
-    tFocusRec* unfocusinstances[256];
+    tInstanceRecord* focusinstances[256];
+    tInstanceRecord* unfocusinstances[256];
     int numfocusinstances = 0;
     int numunfocusinstances = 0;
     self->parity ^= 1;
     for (int i = 0; i < list.n; i++) {
-        tFocusRec* focusRec = list.items[i];
-        if (!(focusRec->flags & 0x100)) {
+        tInstanceRecord* focusRec = list.items[i];
+        if (!(focusRec->m_iFlags & 0x100)) {
             focusinstances[numfocusinstances++] = focusRec;
-            focusRec->flags |= 0x100;
+            focusRec->m_iFlags |= 0x100;
         }
         if (self->parity) {
-            focusRec->flags &= ~0x200;
+            focusRec->m_iFlags &= ~0x200u;
         } else {
-            focusRec->flags |= 0x200;
+            focusRec->m_iFlags |= 0x200;
         }
     }
     for (int i = 0; i < self->numInstances; i++) {
-        tFocusRec* focusRec = self->instances[i];
-        if (((focusRec->flags & 0x200) == 0) != self->parity) {
+        tInstanceRecord* focusRec = self->instances[i];
+        if (((focusRec->m_iFlags & 0x200) == 0) != self->parity) {
             unfocusinstances[numunfocusinstances++] = focusRec;
-            focusRec->flags &= ~0x100;
+            focusRec->m_iFlags &= ~0x100u;
         }
     }
     self->numInstances = list.n;
     MEM_copy(self->instances, list.items, list.n << 2);
-    tFocusRec* sorted[256];
+    tInstanceRecord* sorted[256];
     if (numunfocusinstances) {
         mergesort(unfocusinstances, unfocusinstances + numunfocusinstances, sorted, InstanceCompare());
         for (int i = 0; i < numunfocusinstances; i++) {

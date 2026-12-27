@@ -20,11 +20,6 @@ class cAirMotion : public cAirMotionState, virtual public cRider {
 public:
     char pad_08[0x8];
 
-    // Implicit on the PS2, where cRiderHandler's destructor expands it; the host's is in ai/all_in_one_ai_begin.cpp.
-#if !RETAIL_VTABLES
-    ~cAirMotion();
-#endif
-
     void gainFocus(eMotionState prev) __asm__("cAirMotion_gainFocus");
     void step();
     void resolve();

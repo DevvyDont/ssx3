@@ -12,11 +12,6 @@
 class cVoidControl : virtual public cRider {
 public:
     char pad_04[0xC];
-
-    // Implicit on the PS2 (cRiderHandler's destructor expands it); the host has it in ai/all_in_one_ai_begin.cpp.
-#if !RETAIL_VTABLES
-    ~cVoidControl();
-#endif
 };
 
 CHECK_SIZE(cVoidControl, 0x10 + sizeof(cRider));

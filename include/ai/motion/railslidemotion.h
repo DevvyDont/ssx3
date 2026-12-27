@@ -35,11 +35,6 @@ public:
     char pad_54[0xC];
 
     cRailslideMotion(); // inline: defined in ai/riderhandler.cpp, the unit that builds cRiderHandler
-    // Implicit on the PS2, where cRiderHandler's destructor expands it; the host's is in ai/all_in_one_ai_begin.cpp.
-#if !RETAIL_VTABLES
-    ~cRailslideMotion();
-#endif
-
     void gainFocus(eMotionState prev);
     void step();
     void resolve();

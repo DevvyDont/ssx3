@@ -35,11 +35,6 @@ public:
     void loseFocus(eControlState next) __asm__("cNaturalAirControl_loseFocus");
     void writeToReplayFrame(cReplayFramePtr* data);
     void readFromReplayFrame(cReplayFramePtr* data);
-
-    // Implicit on the PS2 (cRiderHandler's destructor expands it); the host has it in ai/all_in_one_ai_begin.cpp.
-#if !RETAIL_VTABLES
-    ~cNaturalAirControl();
-#endif
 };
 
 CHECK_OFFSET(cNaturalAirControlState, InitGrabHeld, 0x10);

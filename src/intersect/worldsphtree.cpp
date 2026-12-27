@@ -36,8 +36,6 @@ extern "C" void* __10SphereTree(void* p);
  */
 cWorldSphTree::cWorldSphTree(bxSphereTree* ast, bool isLow)
 {
-    useRejectNormal = 0;
-    isTransformed = 0;
     if (isLow) {
         mPrecision = kIntPrecision_Low;
     } else {

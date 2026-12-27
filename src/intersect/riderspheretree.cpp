@@ -19,51 +19,22 @@
 
 
 //100%
-INCLUDE_ASM("intersect/riderspheretree", cRiderSphereTree_cRiderSphereTree__FP16cRiderSphereTree);
+INCLUDE_ASM("intersect/riderspheretree", __16cRiderSphereTree);
 #ifdef SKIP_ASM
-inline void* operator new[](unsigned int, void* p) { return p; }
-
-// tSphereList with On Tour's (implicit) default constructor, which ours lacks: [O] On Tour's tSphereList lists one (its
-// t4Vector has an empty constructor); [R] the constructors keep the dead array-constructor loop over sphList (li 0x13,
-// li -1), which only a non-POD element type produces. Not in the header: cWorldRider embeds a cRiderSphereTree and
-// calls its constructor by hand, which an implicit member constructor would duplicate.
-struct tSphereListInit : tSphereList {
-    tSphereListInit() {}
-};
-
-/**
- * Constructs a rider sphere tree with its 20 spheres and no source assigned (both IDs -1).
- *
- * @return @p self
- */
-cRiderSphereTree* cRiderSphereTree_cRiderSphereTree(cRiderSphereTree* self)
+cRiderSphereTree::cRiderSphereTree()
 {
-    new (self->sphList) tSphereListInit[20];
-    self->boundBone = -1;
-    self->sphMask = 0xFFFFFFFF;
-    return self;
+    boundBone = -1;
+    sphMask = 0xFFFFFFFF;
 }
 #endif
 
 //100%
-INCLUDE_ASM("intersect/riderspheretree", cRiderSphereTree1__16cRiderSphereTreeP16cRiderSphereTree);
+INCLUDE_ASM("intersect/riderspheretree", __16cRiderSphereTreeRC16cRiderSphereTree);
 #ifdef SKIP_ASM
-/**
- * Copy-constructs a rider sphere tree: builds its sphere list and assigns the source tree to it.
- *
- * Runs the (empty) constructor over the 20 sphere entries and calls cRiderSphereTree::operatorE with @p src. Nothing
- * calls it.
- *
- * @param src  the tree to copy
- * @return @p self
- */
-// NOTE: the array's offset is unconstrained by the target: the empty-ctor loop is deleted
-// (vec_mark), leaving only the dead `li 0x13; li -1` pair.
-void* cRiderSphereTree::cRiderSphereTree1(cRiderSphereTree* src)
+// (Nothing calls it.)
+cRiderSphereTree::cRiderSphereTree(const cRiderSphereTree& src)
 {
-    new (sphList) tSphereListInit[20];
-    operatorE(src);
-    return ((void*)this);
+    operatorE(const_cast<cRiderSphereTree*>(&src));
 }
 #endif
 

@@ -24,6 +24,7 @@
 #include "bx/ps2main.h"
 #include "fe/ovstatehud.h"
 #include "libc.h"
+#include "mem/memfill.h"
 #include "sound/audiointerface.h"
 #include "vu0prog.h"
 #include "ai/controlcmd.h"
@@ -95,8 +96,6 @@
 #include "sound/crowdsys.h"
 #include "visualfx/splashfx.h"
 #include "placementnew.h"
-
-extern "C" void MEM_fill(void* dst, int value, int size);
 
 enum { kMaxWornParts = 52 }; // nothing checks it
 const float kDropOffHeight = 2999.9426f;
@@ -184,12 +183,8 @@ cRider::cRider()
 INCLUDE_ASM("ai/rider", _$_6cRider);
 #ifdef SKIP_ASM
 #if RETAIL_VTABLES
-// EA has these in their headers; retail inlines both below.
-inline cScriptObjRider::~cScriptObjRider() {}
-inline cBeing::~cBeing() {}
-#else
-// Once, in their own files.
-#endif /* RETAIL_VTABLES */
+inline cScriptObjRider::~cScriptObjRider() {} // in EA's header; on the PC it is scripter/all_in_one_scripter's
+#endif
 
 cRider::~cRider()
 {
@@ -440,8 +435,6 @@ static inline tPose combine(const tPose& a, const tPose& b)
 #endif /* EE_INLINE_ASM */
 }
 
-void unpack(const void* src, void* dst) __asm__("unpack");
-
 enum { kMaxPendingLoads = 10 };
 
 // Takes the data of a finished load and closes its file; false while it still loads.
@@ -492,7 +485,7 @@ void cRider::loadRider()
                     } else {
                         int size = unpacksizez((unsigned char*)loader->DataPtr);
                         if (size > 0) {
-                            void* unpacked = MEM_alloc((const char*)loader, size, 0x100);
+                            void* unpacked = MEM_alloc(loader->FileName, size, 0x100);
                             unpack(loader->DataPtr, unpacked);
                             MEM_free(loader->DataPtr);
                             loader->DataPtr = unpacked;
@@ -673,8 +666,7 @@ void cRider::loadRider()
         sphRad[8] = 25.0f;
         sphBone[9] = mAnimModel->getBoneSkelIndex(0, "shinright");
         sphRad[9] = 20.0f;
-        mSphereTree = cRiderSphereTree_cRiderSphereTree(
-            (cRiderSphereTree*)cMemMan_alloc(sizeof(cRiderSphereTree), "RiderSphereTree", 0, 0));
+        mSphereTree = new ("RiderSphereTree", 0, 0) cRiderSphereTree;
         mSphereTree->Init(mAnimModel->getSkelPose(), 10, sphBone, sphRad, sphBone[0], scale * 92.0f);
         mLoadStep = kLoadStepDone;
         initAlways();
@@ -1981,22 +1973,10 @@ extern "C" void drawEmptyHud2DPass(void)
 //100%
 INCLUDE_ASM("ai/rider", RenderShadow__6cRider);
 #ifdef SKIP_ASM
-// RenderShadow's static direction of the light, straight down, and g++'s flag for it: by their retail names, so that
-// the linker finds them.
-extern t3Vector lightDir __asm__("cRider_RenderShadow_lnorm");
-extern int lightDirIsSet __asm__("D_004A4C00");
-
 // mats[bone].getOffset(). The shift stays: with an index the compiler adds the two the other way round.
 static inline t4Vector offsetOf(const t4Matrix* mats, int bone)
 {
     return ((const t4Matrix*)((const char*)mats + (bone << 6)))->getOffset();
-}
-
-static inline void set(t3Vector& v, float x, float y, float z)
-{
-    v.x = x;
-    v.y = y;
-    v.z = z;
 }
 
 // Draws the shadow's texture, once a frame, and hands the shadow to the renderer, in each view.
@@ -2007,10 +1987,7 @@ void cRider::RenderShadow()
         GrMan->PushDrawState();
         t3Vector center((offsetOf(mAnimModel->getSkelMatrices(), LeftLeg.FootSkelIndex)
                          + offsetOf(mAnimModel->getSkelMatrices(), RightLeg.FootSkelIndex)) * 0.5f);
-        if (!lightDirIsSet) {
-            set(lightDir, 0.0f, 0.0f, -1.0f);
-            lightDirIsSet = 1;
-        }
+        static t3Vector lightDir(0.0f, 0.0f, -1.0f); // straight down
         t3Vector up(getUp());
         float boardGrey = 0.3f;
         mShadow->CalculateShadowProjection(center, up, lightDir, mAnimModel->SkelMatrices, 0);

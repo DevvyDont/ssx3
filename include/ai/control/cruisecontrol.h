@@ -20,11 +20,6 @@ public:
     void update(const tCruiseCmd& cmd);
     void loseFocus(eControlState next) __asm__("cCruiseControl_loseFocus");
     bool checkAirMotion();
-
-    // Implicit on the PS2 (cRiderHandler's destructor expands it); the host has it in ai/all_in_one_ai_begin.cpp.
-#if !RETAIL_VTABLES
-    ~cCruiseControl();
-#endif
 };
 
 CHECK_SIZE(cCruiseControl, 0x10 + sizeof(cRider));

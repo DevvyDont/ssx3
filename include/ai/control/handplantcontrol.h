@@ -35,11 +35,6 @@ public:
     void playHandplantAnim(eHandplantMode mode, eHandplantType type);
     void writeToReplayFrame(cReplayFramePtr* data);
     void readFromReplayFrame(cReplayFramePtr* data);
-
-    // Implicit on the PS2 (cRiderHandler's destructor expands it); the host has it in ai/all_in_one_ai_begin.cpp.
-#if !RETAIL_VTABLES
-    ~cHandplantControl();
-#endif
 };
 
 CHECK_OFFSET(cHandplantControlState, HandplantType, 0x10);

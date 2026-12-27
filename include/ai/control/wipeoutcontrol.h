@@ -60,16 +60,7 @@ public:
     // His time is taken: he needn't get up any more.
     bool isRaceOver() const { return mFinishTime >= 0.0f; }
 
-    // The retail label on the PS2 build only (a class with a virtual base: see cSndPlayOpts in sound/bankmonitor.h).
-#if RETAIL_VTABLES
-    cWipeoutControl() __asm__("__15cWipeoutControli");
-#else
     cWipeoutControl();
-#endif
-    // Implicit on the PS2 (cRiderHandler's destructor expands it); the host has it in ai/all_in_one_ai_begin.cpp.
-#if !RETAIL_VTABLES
-    ~cWipeoutControl();
-#endif
 };
 
 CHECK_OFFSET(cWipeoutControlState, pad_74, 0x74);
