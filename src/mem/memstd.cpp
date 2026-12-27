@@ -706,7 +706,8 @@ extern "C" void* _MEM_allocaligna(const char* name, int size, int align, int hdr
                 block->next->prev = block;
                 block->prev->next = block;
             }
-            MEM_initblock((MEMBLOCK*)(mem - sizeof(MEMBLOCK)), 0, size, cls->infosize, memtype, block->prev, block->next);
+            MEM_initblock((MEMBLOCK*)(mem - sizeof(MEMBLOCK)), 0, size, cls->infosize, memtype, block->prev,
+                          block->next);
         } else if (MEM_outOfMemoryHook != 0) {
             retry = MEM_outOfMemoryHook(0, size, memtype);
         }

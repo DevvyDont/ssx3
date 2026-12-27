@@ -194,7 +194,8 @@ void luno::cLunoVM::execute(const cLunoFunc& func, cLunoVar& retVar)
                 break;
             }
 #endif /* HOST */
-            Registers[op.CCall.Ret] = gLunoCFuncHooks[op.CCall.CFunc](op.CCall.NumArgs, &argStack[argDepth - op.CCall.NumArgs]);
+            Registers[op.CCall.Ret] = gLunoCFuncHooks[op.CCall.CFunc](
+                op.CCall.NumArgs, &argStack[argDepth - op.CCall.NumArgs]);
             argDepth -= op.CCall.NumArgs;
             break;
         case kLunoOp_TableSet:

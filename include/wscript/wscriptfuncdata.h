@@ -2,8 +2,8 @@
 #define WSCRIPT_WSCRIPTFUNCDATA_H
 
 // What the script functions (wscript/wscriptfunc.cpp) take: a block each, with SSX On Tour's names, that is filled from
-// the script's arguments. The blocks the nodes and modifiers keep are in object/. An instance id of -1 means the instance
-// the script is about.
+// the script's arguments. The blocks the nodes and modifiers keep are in object/. An instance id of -1 means the
+// instance the script is about.
 
 #include "object/flexbridgenode.h"
 #include "object/particlenode.h"

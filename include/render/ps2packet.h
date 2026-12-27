@@ -88,13 +88,14 @@ enum eGSRegister {
     kGS_FINISH = 0x61
 };
 
-// PRIM: what the vertices make, and how it is drawn.
+// PRIM: what the vertices make (a sprite: a rectangle from two), and how it is drawn.
 enum eGSPrim {
-    kPRIM_Triangle = 3, kPRIM_Strip = 4, kPRIM_Fan = 5, kPRIM_Sprite = 6, kPRIM_Smooth = 0x8,
-    kPRIM_Textured = 0x10, kPRIM_Blended = 0x40, kPRIM_ByUV = 0x100,
-    kPRIM_Context2 = 0x200,         // with the second set of the GS's registers
-    kPRIM_TexturedStrip = kPRIM_Strip | kPRIM_Smooth | kPRIM_Textured | kPRIM_Blended,
-    kPRIM_TexturedFan = kPRIM_Fan | kPRIM_Smooth | kPRIM_Textured | kPRIM_Blended
+    kGSPrim_Triangle = 3, kGSPrim_Strip = 4, kGSPrim_Fan = 5, kGSPrim_Sprite = 6, kGSPrim_Smooth = 1 << 3,
+    kGSPrim_Textured = 1 << 4, kGSPrim_Blended = 1 << 6,
+    kGSPrim_TexelCoords = 1 << 8,   // the texture's place in texels (UV)
+    kGSPrim_Context2 = 1 << 9,      // with the second set of the GS's registers
+    kGSPrim_TexturedStrip = kGSPrim_Strip | kGSPrim_Smooth | kGSPrim_Textured | kGSPrim_Blended,
+    kGSPrim_TexturedFan = kGSPrim_Fan | kGSPrim_Smooth | kGSPrim_Textured | kGSPrim_Blended
 };
 
 // The registers' values.
@@ -113,10 +114,6 @@ enum eGSDepthTest { kGS_ZTST_NEVER = 0, kGS_ZTST_ALWAYS = 1, kGS_ZTST_GEQUAL = 2
 #define GS_TEST_MARKED(depthTest) (GS_TEST_DEPTH(depthTest) | (1 << 14) | (1 << 15))
 #define GS_TEST_UNMARKED(depthTest) (GS_TEST_DEPTH(depthTest) | (1 << 14))
 
-// What is drawn: triangles in pairs that make a rectangle, with a texture, blended, the texture's place in texels (UV).
-enum eGSPrim {
-    kGSPrim_Sprite = 6, kGSPrim_Textured = 1 << 4, kGSPrim_Blended = 1 << 6, kGSPrim_TexelCoords = 1 << 8
-};
 enum eGSTextureFunction { kGS_MODULATE = 0, kGS_DECAL = 1 };     // times the vertex's colour, or as it is
 // A texture without a palette: 1 << widthLog by 1 << heightLog texels, with its own alpha.
 #define GS_TEX0(block, width64, format, widthLog, heightLog, function)                                     \

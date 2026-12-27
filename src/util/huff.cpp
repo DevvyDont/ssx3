@@ -1221,8 +1221,8 @@ extern "C" void HUFF_analysis(HuffEncodeContext *EC, unsigned int opt, unsigned 
 //100%
 INCLUDE_ASM("util/huff", HUFF_pack);
 #ifdef SKIP_ASM
-// Writes the header after the sizes, the data and the end. A run is written the shortest of three ways: byte by byte, as
-// the clue and its length, or with the clues that stand for a length each. Some locals have two uses, which retail's
+// Writes the header after the sizes, the data and the end. A run is written the shortest of three ways: byte by byte,
+// as the clue and its length, or with the clues that stand for a length each. Some locals have two uses, which retail's
 // registers need: run is also the place in the table of bytes, last the byte looked for there, k tells that a
 // difference was written.
 extern "C" void HUFF_pack(HuffEncodeContext* EC, HUFFMemStruct* dest, int opt)
@@ -1341,7 +1341,8 @@ extern "C" void HUFF_pack(HuffEncodeContext* EC, HUFFMemStruct* dest, int opt)
 INCLUDE_ASM("util/huff", HUFF_packfile);
 #ifdef SKIP_ASM
 // Packs a file whose length was ulen before the difference passes.
-extern "C" int HUFF_packfile(HuffEncodeContext* EC, HUFFMemStruct* infile, HUFFMemStruct* outfile, int ulen, int deltaed)
+extern "C" int HUFF_packfile(HuffEncodeContext* EC, HUFFMemStruct* infile, HUFFMemStruct* outfile, int ulen,
+                             int deltaed)
 {
     enum { kOptions = 57, kLongestCode = 15 };
     unsigned int i;

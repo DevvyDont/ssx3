@@ -48,7 +48,8 @@ extern "C" void* func_0013F8B8(void* p, ...)
 //100%
 INCLUDE_ASM("ai/all_in_one_ai_begin", mergesort__);
 #ifdef SKIP_ASM
-// Sorts [first, last), two or more, into out, the lowest number first. What is in [first, last) afterwards is of no use.
+// Sorts [first, last), two or more, into out, the lowest number first. What is in [first, last) afterwards is of
+// no use.
 extern "C" void mergesort__(tInstanceRecord** first, tInstanceRecord** last, tInstanceRecord** out,
                             const InstanceCompare& compare)
 {

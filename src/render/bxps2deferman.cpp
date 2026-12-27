@@ -701,13 +701,13 @@ void cPS2DeferManager::writeVu1ProgramSetup(int type, int mode, unsigned int w3,
             copyView(packet, 3, view);
             packet[18] = 0x0000008000000080;    // grey, for the GS's RGBAQ
             packet[19] = 0x0000008000000080;
-            packet[20] = GIF_TAG(0, 1, 1, kPRIM_TexturedStrip, kGIF_PACKED, 3);
+            packet[20] = GIF_TAG(0, 1, 1, kGSPrim_TexturedStrip, kGIF_PACKED, 3);
             packet[21] = kGIFList_ST_RGBAQ_XYZF2;
-            packet[22] = GIF_TAG(0, 1, 1, kPRIM_TexturedStrip | kPRIM_Context2, kGIF_PACKED, 3);
+            packet[22] = GIF_TAG(0, 1, 1, kGSPrim_TexturedStrip | kGSPrim_Context2, kGIF_PACKED, 3);
             packet[23] = kGIFList_ST_RGBAQ_XYZF2;
-            packet[24] = GIF_TAG(0, 1, 1, kPRIM_TexturedFan, kGIF_PACKED, 3);
+            packet[24] = GIF_TAG(0, 1, 1, kGSPrim_TexturedFan, kGIF_PACKED, 3);
             packet[25] = kGIFList_ST_RGBAQ_XYZF2;
-            packet[26] = GIF_TAG(0, 1, 1, kPRIM_TexturedFan | kPRIM_Context2, kGIF_PACKED, 3);
+            packet[26] = GIF_TAG(0, 1, 1, kGSPrim_TexturedFan | kGSPrim_Context2, kGIF_PACKED, 3);
             packet[27] = kGIFList_ST_RGBAQ_XYZF2;
             packet[28] = 0;
             packet[29] = VIF_PAIR(0, VIF_UNPACK_QUADS(42, 0x200));
@@ -890,7 +890,7 @@ void cPS2DeferManager::writeVu1ProgramSetup(int type, int mode, unsigned int w3,
             packet[19] = 0;
             packet[20] = 0;
             packet[21] = VIF_PAIR(0, VIF_UNPACK_QUADS(4, 0x392));
-            packet[22] = GIF_TAG(0, 1, 1, kPRIM_TexturedStrip | kPRIM_Context2, kGIF_PACKED, 3);
+            packet[22] = GIF_TAG(0, 1, 1, kGSPrim_TexturedStrip | kGSPrim_Context2, kGIF_PACKED, 3);
             packet[23] = kGIFList_ST_RGBAQ_XYZF2;
             tRenderMatrix textureMatrix = view->mWorld;
             textureMatrix = texBiasMatrix * textureMatrix;
@@ -913,7 +913,7 @@ void cPS2DeferManager::writeVu1ProgramSetup(int type, int mode, unsigned int w3,
             packet[17] = 0;
             packet[18] = 0;
             packet[19] = VIF_PAIR(0, VIF_UNPACK_QUADS(4, 0x392));
-            packet[20] = GIF_TAG(0, 1, 1, kPRIM_TexturedStrip | kPRIM_Context2, kGIF_PACKED, 3);
+            packet[20] = GIF_TAG(0, 1, 1, kGSPrim_TexturedStrip | kGSPrim_Context2, kGIF_PACKED, 3);
             packet[21] = kGIFList_ST_RGBAQ_XYZF2;
             tRenderMatrix textureMatrix = view->mWorld;
             textureMatrix = texBiasMatrix * textureMatrix;

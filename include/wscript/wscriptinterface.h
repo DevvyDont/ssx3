@@ -79,8 +79,8 @@ enum eSectionCmd {
     kSectionCmd_SkySwap = 5
 };
 
-// tCrowd2dData::Cmd (Crowd2dFunc): a bone of the instance follows the crowd's shared movement; nothing; the instance gets
-// a place among the crowd's quads, or gives it back.
+// tCrowd2dData::Cmd (Crowd2dFunc): a bone of the instance follows the crowd's shared movement; nothing; the instance
+// gets a place among the crowd's quads, or gives it back.
 enum eCrowd2dCmd {
     kCrowd2dCmd_Attach = 0,
     kCrowd2dCmd_Ignored = 1,

@@ -817,7 +817,7 @@ void cPS2GraphicsMan::DrawRotatedSprite(const t4Vector& pos, const t2Vector& hal
         packet[3] = VIF_PAIR(0, VIF_DIRECT(6));
         packet[4] = GIF_TAG(1, 1, 0, 0, kGIF_REGLIST, 10);
         packet[5] = 0x5252525210;   // PRIM RGBAQ, then ST XYZ2 for each corner
-        packet[6] = kPRIM_Strip | kPRIM_Textured | kPRIM_Blended;
+        packet[6] = kGSPrim_Strip | kGSPrim_Textured | kGSPrim_Blended;
         packet[7] = GS_RGBAQ(red, green, blue, alpha, *(unsigned int*)&q);
         packet[8] = GS_ST(st0[0], st0[1]);
         packet[9] = GS_XYZ(x0, y0, z);
@@ -1064,10 +1064,10 @@ INCLUDE_ASM("render/ps2graphicsman", RenderTriStrip__15cPS2GraphicsManiP9tBxVert
 static inline void getStripFormat(const sDrawState& state, int& prim, ulong& registers)
 {
     if (state.m_textureState.m_texid[0] >= 0) {
-        prim = kPRIM_TexturedStrip;
+        prim = kGSPrim_TexturedStrip;
         registers = kGIFList_ST_RGBAQ_XYZF2;
     } else {
-        prim = kPRIM_Strip | kPRIM_Smooth | kPRIM_Blended;
+        prim = kGSPrim_Strip | kGSPrim_Smooth | kGSPrim_Blended;
         registers = kGIFList_NOP_RGBAQ_XYZF2;
     }
 }
@@ -1088,10 +1088,10 @@ void cPS2GraphicsMan::RenderTriStrip(int numVerts, tBxVertex* src, int)
     int prim;
     ulong registers;
     if (m_pCurrentDrawState->m_textureState.m_texid[0] >= 0) {
-        prim = kPRIM_TexturedStrip;
+        prim = kGSPrim_TexturedStrip;
         registers = kGIFList_ST_RGBAQ_XYZF2;
     } else {
-        prim = kPRIM_Strip | kPRIM_Smooth | kPRIM_Blended;
+        prim = kGSPrim_Strip | kGSPrim_Smooth | kGSPrim_Blended;
         registers = kGIFList_NOP_RGBAQ_XYZF2;
     }
     cPS2ScratchPad* spr = SPRMan;
@@ -1170,7 +1170,7 @@ void cPS2GraphicsMan::RenderIndexedTriList(int NumTris, int, const unsigned char
         packet[3] = VIF_PAIR(0, direct);
         packet[4] = GIF_TAG(1, 0, 0, 0, kGIF_PACKED, 1);
         packet[5] = kGIF_AD;
-        packet[6] = kPRIM_Triangle | kPRIM_Smooth | kPRIM_Textured | kPRIM_Blended;
+        packet[6] = kGSPrim_Triangle | kGSPrim_Smooth | kGSPrim_Textured | kGSPrim_Blended;
         packet[7] = kGS_PRIM;
         packet[8] = GIF_TAG(NumTris, 1, 0, 0, kGIF_REGLIST, 9);
         packet[9] = 0x512512512UL;  // ST RGBAQ XYZ2, three times
@@ -1198,7 +1198,7 @@ void cPS2GraphicsMan::RenderIndexedTriList(int NumTris, int, const unsigned char
         packet[3] = VIF_PAIR(0, direct);
         packet[4] = GIF_TAG(1, 0, 0, 0, kGIF_PACKED, 1);
         packet[5] = kGIF_AD;
-        packet[6] = kPRIM_Triangle | kPRIM_Smooth | kPRIM_Blended;
+        packet[6] = kGSPrim_Triangle | kGSPrim_Smooth | kGSPrim_Blended;
         packet[7] = kGS_PRIM;
         packet[8] = GIF_TAG(NumTris, 1, 0, 0, kGIF_REGLIST, 6);
         packet[9] = 0x515151;       // RGBAQ XYZ2, three times
@@ -1239,10 +1239,10 @@ ulong* cPS2GraphicsMan::beginTriStripPacket(int n)
     SetDmaDataPtr(0);
     updateNetMat();
     if (m_pCurrentDrawState->m_textureState.m_texid[0] >= 0) {
-        prim = kPRIM_TexturedStrip;
+        prim = kGSPrim_TexturedStrip;
         registers = kGIFList_ST_RGBAQ_XYZF2;
     } else {
-        prim = kPRIM_Strip | kPRIM_Smooth | kPRIM_Blended;
+        prim = kGSPrim_Strip | kGSPrim_Smooth | kGSPrim_Blended;
         registers = kGIFList_NOP_RGBAQ_XYZF2;
     }
     ulong* start = mVifCursor;
@@ -2168,7 +2168,7 @@ void cPS2GraphicsMan::TakeScreenGrab(const tScreenGrabHandle& screenGrabHandle)
     packet[17] = kGS_TEX1_1;
     packet[18] = (int64_t)displayBlock | (int64_t)displayWidth64 << 14 | 0x2A8000000L;  // 1024 x 1024, decal
     packet[19] = kGS_TEX0_1;
-    packet[20] = kPRIM_Sprite | kPRIM_Textured | kPRIM_ByUV;
+    packet[20] = kGSPrim_Sprite | kGSPrim_Textured | kGSPrim_TexelCoords;
     packet[21] = kGS_PRIM;
     union {
         float f;
@@ -3609,7 +3609,7 @@ void cPS2GraphicsMan::flipDisplayBuffers(int en1, int waitVsync)
             int blend = mScreenAlpha != kGSAlphaOne;
             packet[24] = GIF_TAG(1, 0, 0, 0, kGIF_REGLIST, 2);
             packet[25] = 0x10;          // PRIM RGBAQ
-            packet[26] = ((ulong)blend << 6) | kPRIM_Sprite | kPRIM_Smooth | kPRIM_Textured | kPRIM_ByUV;
+            packet[26] = ((ulong)blend << 6) | kGSPrim_Sprite | kGSPrim_Smooth | kGSPrim_Textured | kGSPrim_TexelCoords;
         }
         {
             int red = clampInt((int)((float)mBrightnessColour[0] * mScreenBrightness), 0, 255);
@@ -3727,7 +3727,7 @@ void cPS2GraphicsMan::flipDisplayBuffers(int en1, int waitVsync)
         packet[1] = kGIF_AD;
         packet[2] = GS_TEST_DEPTH(kGS_ZTST_ALWAYS);
         packet[3] = kGS_TEST_1;
-        packet[4] = kPRIM_Sprite;
+        packet[4] = kGSPrim_Sprite;
         packet[5] = kGS_PRIM;
         packet[6] = (ulong)(mClearColour | 0x80000000) | ((ulong)kFloatOneBits << 32);
         packet[7] = kGS_RGBAQ;
@@ -5052,10 +5052,10 @@ void cPS2GraphicsMan::sendTrailRibbon(tBxVertex** rings, int start, int count, i
     int64_t registers;
     trailRibbonFirstFlag = 0;
     if (textured) {
-        primBits = kPRIM_TexturedStrip;
+        primBits = kGSPrim_TexturedStrip;
         registers = kGIFList_ST_RGBAQ_XYZF2;
     } else {
-        primBits = kPRIM_Strip;
+        primBits = kGSPrim_Strip;
         registers = kGIFList_NOP_RGBAQ_XYZF2;
     }
     ulong* packet = UNCACHED(mVifCursor);
@@ -5225,7 +5225,7 @@ void cPS2GraphicsMan::sendWakeRibbon(tBxVertex** strips, int start, int ring, in
                                      float alphaStart, float dt)
 {
     unsigned int program = (unsigned int)(wakeRibbonFirstFlag ? D_3A00 : D_3A08) >> 3;
-    int prim = kPRIM_TexturedStrip;
+    int prim = kGSPrim_TexturedStrip;
     ulong registers = kGIFList_ST_RGBAQ_XYZF2;
     int first = 1;
     ulong* packet = UNCACHED(mVifCursor);

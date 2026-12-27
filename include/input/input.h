@@ -15,7 +15,7 @@
 
 struct cInputMap;
 
-// The inputs, as the input maps (data/config/input.map) name them: cSSXApp::loadInputMap compiles the statement of each.
+// The inputs, as the input maps (data/config/input.map) name them: cSSXApp::loadInputMap compiles each's statement.
 // On Tour's enum eInputStates, with retail's numbers. Of a rider's (to kIS_ResetPath) cPlayer::getControlCmd fills the
 // command field of the same name. kIS_MenuKey's value is a tMenuKeys (util/menusys.h).
 enum eInputStates {
