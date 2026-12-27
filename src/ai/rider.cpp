@@ -183,7 +183,9 @@ cRider::cRider()
 INCLUDE_ASM("ai/rider", _$_6cRider);
 #ifdef SKIP_ASM
 #if RETAIL_VTABLES
-inline cScriptObjRider::~cScriptObjRider() {} // in EA's header; on the PC it is scripter/all_in_one_scripter's
+inline cScriptObjRider::~cScriptObjRider() {} // in EA's header
+#else
+// Once, in scripter/all_in_one_scripter.
 #endif /* RETAIL_VTABLES */
 
 cRider::~cRider()
