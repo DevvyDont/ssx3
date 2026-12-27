@@ -164,13 +164,6 @@ void cPS2DeferManager::bucketRecords()
 //100%
 INCLUDE_ASM("render/bxps2deferman", buildDmaChains__16cPS2DeferManagerPPUlN31);
 #ifdef SKIP_ASM
-struct tPassSplit {
-    int layer[2];
-};
-
-// The frame is drawn in three passes, cut where these layers begin: POSTGAME, then OVERLAY0.
-extern const tPassSplit cPS2DeferManager_passSplitTypes[];
-
 // Forgets what the GS has set up: the full-screen effects have changed it.
 static inline void restartState(cPS2DeferManager* self, cTextureMan* texMan, ulong** pp)
 {
@@ -251,7 +244,7 @@ void cPS2DeferManager::buildDmaChains(ulong** draws, ulong** drawsOver, ulong** 
             }
         }
 
-        split = cPS2DeferManager_passSplitTypes[0];
+        split = passSplitTypes[0];
         for (int j = 0; j < 2; j++) {
             int lo = (j == 0) ? 0 : passEnd[j - 1];
             int hi = mNumSortItems;
@@ -628,10 +621,6 @@ void cPS2DeferManager::setCurrentState(const sDrawState* src)
 INCLUDE_ASM("render/bxps2deferman", writeVu1ProgramSetup__16cPS2DeferManageriiUiPPUl);
 #ifdef SKIP_ASM
 // The VU1 programs: chains that end in a RET, to be called.
-// From a texture's -1..1 to its 0..1, v downwards. (A static of the function below; the flag is the compiler's.)
-extern t4Matrix cPS2DeferManager_writeVu1ProgramSetup_texBiasMatrix;
-extern int cPS2DeferManager_writeVu1ProgramSetup_initFlag;
-
 static inline void setMatrix(t4Matrix& m, float ax, float bx, float cx, float dx, float ay, float by, float cy,
                              float dy, float az, float bz, float cz, float dz, float aw, float bw, float cw, float dw)
 {
@@ -712,14 +701,14 @@ void cPS2DeferManager::writeVu1ProgramSetup(int type, int mode, unsigned int w3,
             copyView(packet, 3, view);
             packet[18] = 0x0000008000000080;    // grey, for the GS's RGBAQ
             packet[19] = 0x0000008000000080;
-            packet[20] = GIF_TAG(0, 1, 1, 0x5C, kGIF_PACKED, 3);    // textured strips
-            packet[21] = 0x412;
-            packet[22] = GIF_TAG(0, 1, 1, 0x25C, kGIF_PACKED, 3);   // the same in the GS's second context
-            packet[23] = 0x412;
-            packet[24] = GIF_TAG(0, 1, 1, 0x5D, kGIF_PACKED, 3);    // textured fans
-            packet[25] = 0x412;
-            packet[26] = GIF_TAG(0, 1, 1, 0x25D, kGIF_PACKED, 3);
-            packet[27] = 0x412;
+            packet[20] = GIF_TAG(0, 1, 1, kPRIM_TexturedStrip, kGIF_PACKED, 3);
+            packet[21] = kGIFList_ST_RGBAQ_XYZF2;
+            packet[22] = GIF_TAG(0, 1, 1, kPRIM_TexturedStrip | kPRIM_Context2, kGIF_PACKED, 3);
+            packet[23] = kGIFList_ST_RGBAQ_XYZF2;
+            packet[24] = GIF_TAG(0, 1, 1, kPRIM_TexturedFan, kGIF_PACKED, 3);
+            packet[25] = kGIFList_ST_RGBAQ_XYZF2;
+            packet[26] = GIF_TAG(0, 1, 1, kPRIM_TexturedFan | kPRIM_Context2, kGIF_PACKED, 3);
+            packet[27] = kGIFList_ST_RGBAQ_XYZF2;
             packet[28] = 0;
             packet[29] = VIF_PAIR(0, VIF_UNPACK_QUADS(42, 0x200));
             cPS2BezierMan* bezierMan = (cPS2BezierMan*)cBezierMan_TheBezierMan;
@@ -883,10 +872,10 @@ void cPS2DeferManager::writeVu1ProgramSetup(int type, int mode, unsigned int w3,
         }
         break;
     case kVifCode_Characters:
-        if (cPS2DeferManager_writeVu1ProgramSetup_initFlag == 0) {
-            setMatrix(cPS2DeferManager_writeVu1ProgramSetup_texBiasMatrix, 0.5f, 0.0f, 0.0f, 0.5f, 0.0f, -0.5f, 0.0f,
+        if (texBiasMatrixSet == 0) {
+            setMatrix(texBiasMatrix, 0.5f, 0.0f, 0.0f, 0.5f, 0.0f, -0.5f, 0.0f,
                       0.5f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f);
-            cPS2DeferManager_writeVu1ProgramSetup_initFlag = 1;
+            texBiasMatrixSet = 1;
         }
         switch (mode) {
         case kSetup_Program: {
@@ -901,10 +890,10 @@ void cPS2DeferManager::writeVu1ProgramSetup(int type, int mode, unsigned int w3,
             packet[19] = 0;
             packet[20] = 0;
             packet[21] = VIF_PAIR(0, VIF_UNPACK_QUADS(4, 0x392));
-            packet[22] = GIF_TAG(0, 1, 1, 0x25C, kGIF_PACKED, 3);
-            packet[23] = 0x412;
+            packet[22] = GIF_TAG(0, 1, 1, kPRIM_TexturedStrip | kPRIM_Context2, kGIF_PACKED, 3);
+            packet[23] = kGIFList_ST_RGBAQ_XYZF2;
             tRenderMatrix textureMatrix = view->mWorld;
-            textureMatrix = cPS2DeferManager_writeVu1ProgramSetup_texBiasMatrix * textureMatrix;
+            textureMatrix = texBiasMatrix * textureMatrix;
             ((quadword*)packet)[12] = *(const quadword*)&textureMatrix.row[0];
             ((quadword*)packet)[13] = *(const quadword*)&textureMatrix.row[1];
             ((quadword*)packet)[14] = *(const quadword*)&textureMatrix.row[2];
@@ -924,10 +913,10 @@ void cPS2DeferManager::writeVu1ProgramSetup(int type, int mode, unsigned int w3,
             packet[17] = 0;
             packet[18] = 0;
             packet[19] = VIF_PAIR(0, VIF_UNPACK_QUADS(4, 0x392));
-            packet[20] = GIF_TAG(0, 1, 1, 0x25C, kGIF_PACKED, 3);
-            packet[21] = 0x412;
+            packet[20] = GIF_TAG(0, 1, 1, kPRIM_TexturedStrip | kPRIM_Context2, kGIF_PACKED, 3);
+            packet[21] = kGIFList_ST_RGBAQ_XYZF2;
             tRenderMatrix textureMatrix = view->mWorld;
-            textureMatrix = cPS2DeferManager_writeVu1ProgramSetup_texBiasMatrix * textureMatrix;
+            textureMatrix = texBiasMatrix * textureMatrix;
             ((quadword*)packet)[11] = *(const quadword*)&textureMatrix.row[0];
             ((quadword*)packet)[12] = *(const quadword*)&textureMatrix.row[1];
             ((quadword*)packet)[13] = *(const quadword*)&textureMatrix.row[2];

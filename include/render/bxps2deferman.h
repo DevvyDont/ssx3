@@ -132,6 +132,11 @@ struct tTextureUse {
     int mCount;                     // 0x4  less one
 };
 
+// The layers at which the frame's list is cut.
+struct tPassSplit {
+    int layer[2];
+};
+
 struct cPS2DeferManager {
     enum {
         kMaxSubmitDMA = 2600, kMaxDrawStates = 1024, kMaxStates = 2048, kMaxSortElements = 1024, kMaxNumViewState = 12,
@@ -193,6 +198,11 @@ struct cPS2DeferManager {
 
     static tTextureUse textureUseTable[kMaxTextures] __asm__("cPS2DeferManager_textureUseTable");
     static tDeferSortItem sortSwapBuffer[] __asm__("cPS2DeferManager_sortSwapBuffer");
+    // The frame is drawn in three passes, cut where these layers begin: POSTGAME, then OVERLAY0.
+    static const tPassSplit passSplitTypes[] __asm__("cPS2DeferManager_passSplitTypes");
+    // From a texture's -1..1 to its 0..1, v downwards. (A static of writeVu1ProgramSetup; the flag is the compiler's.)
+    static t4Matrix texBiasMatrix __asm__("cPS2DeferManager_writeVu1ProgramSetup_texBiasMatrix");
+    static int texBiasMatrixSet __asm__("cPS2DeferManager_writeVu1ProgramSetup_initFlag");
 };
 
 CHECK_OFFSET(cPS2DeferManager, mNumSubmitDMA, 0x00000);

@@ -66,6 +66,8 @@ enum eVIFUnpackFormat {
 enum eGIFRegister {
     kGIF_PRIM = 0, kGIF_RGBAQ = 1, kGIF_ST = 2, kGIF_UV = 3, kGIF_XYZF2 = 4, kGIF_XYZ2 = 5, kGIF_AD = 14, kGIF_NOP = 15
 };
+// The two lists that the strips' vertices use.
+enum eGIFRegisterList { kGIFList_ST_RGBAQ_XYZF2 = 0x412, kGIFList_NOP_RGBAQ_XYZF2 = 0x41F };
 enum eGIFFormat { kGIF_PACKED = 0, kGIF_REGLIST = 1, kGIF_IMAGE = 2 };
 
 #define GIF_TAG(loops, end, hasPrim, prim, format, numRegisters)                                            \
@@ -84,6 +86,15 @@ enum eGSRegister {
     kGS_ZBUF_1 = 0x4E, kGS_ZBUF_2 = 0x4F,
     kGS_BITBLTBUF = 0x50, kGS_TRXPOS = 0x51, kGS_TRXREG = 0x52, kGS_TRXDIR = 0x53,
     kGS_FINISH = 0x61
+};
+
+// PRIM: what the vertices make, and how it is drawn.
+enum eGSPrim {
+    kPRIM_Triangle = 3, kPRIM_Strip = 4, kPRIM_Fan = 5, kPRIM_Sprite = 6, kPRIM_Smooth = 0x8,
+    kPRIM_Textured = 0x10, kPRIM_Blended = 0x40, kPRIM_ByUV = 0x100,
+    kPRIM_Context2 = 0x200,         // with the second set of the GS's registers
+    kPRIM_TexturedStrip = kPRIM_Strip | kPRIM_Smooth | kPRIM_Textured | kPRIM_Blended,
+    kPRIM_TexturedFan = kPRIM_Fan | kPRIM_Smooth | kPRIM_Textured | kPRIM_Blended
 };
 
 // The registers' values.

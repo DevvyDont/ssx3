@@ -817,7 +817,7 @@ void cPS2GraphicsMan::DrawRotatedSprite(const t4Vector& pos, const t2Vector& hal
         packet[3] = VIF_PAIR(0, VIF_DIRECT(6));
         packet[4] = GIF_TAG(1, 1, 0, 0, kGIF_REGLIST, 10);
         packet[5] = 0x5252525210;   // PRIM RGBAQ, then ST XYZ2 for each corner
-        packet[6] = 0x54;           // a strip, textured and blended
+        packet[6] = kPRIM_Strip | kPRIM_Textured | kPRIM_Blended;
         packet[7] = GS_RGBAQ(red, green, blue, alpha, *(unsigned int*)&q);
         packet[8] = GS_ST(st0[0], st0[1]);
         packet[9] = GS_XYZ(x0, y0, z);
@@ -1064,11 +1064,11 @@ INCLUDE_ASM("render/ps2graphicsman", RenderTriStrip__15cPS2GraphicsManiP9tBxVert
 static inline void getStripFormat(const sDrawState& state, int& prim, ulong& registers)
 {
     if (state.m_textureState.m_texid[0] >= 0) {
-        prim = 0x5C;
-        registers = 0x412;      // ST RGBAQ XYZF2
+        prim = kPRIM_TexturedStrip;
+        registers = kGIFList_ST_RGBAQ_XYZF2;
     } else {
-        prim = 0x4C;
-        registers = 0x41F;      // nothing, RGBAQ XYZF2
+        prim = kPRIM_Strip | kPRIM_Smooth | kPRIM_Blended;
+        registers = kGIFList_NOP_RGBAQ_XYZF2;
     }
 }
 
@@ -1088,11 +1088,11 @@ void cPS2GraphicsMan::RenderTriStrip(int numVerts, tBxVertex* src, int)
     int prim;
     ulong registers;
     if (m_pCurrentDrawState->m_textureState.m_texid[0] >= 0) {
-        prim = 0x5C;
-        registers = 0x412;      // ST RGBAQ XYZF2
+        prim = kPRIM_TexturedStrip;
+        registers = kGIFList_ST_RGBAQ_XYZF2;
     } else {
-        prim = 0x4C;
-        registers = 0x41F;      // nothing, RGBAQ XYZF2
+        prim = kPRIM_Strip | kPRIM_Smooth | kPRIM_Blended;
+        registers = kGIFList_NOP_RGBAQ_XYZF2;
     }
     cPS2ScratchPad* spr = SPRMan;
     ulong* start = mVifCursor;
@@ -1170,7 +1170,7 @@ void cPS2GraphicsMan::RenderIndexedTriList(int NumTris, int, const unsigned char
         packet[3] = VIF_PAIR(0, direct);
         packet[4] = GIF_TAG(1, 0, 0, 0, kGIF_PACKED, 1);
         packet[5] = kGIF_AD;
-        packet[6] = 0x5B;           // triangles, smooth, textured and blended
+        packet[6] = kPRIM_Triangle | kPRIM_Smooth | kPRIM_Textured | kPRIM_Blended;
         packet[7] = kGS_PRIM;
         packet[8] = GIF_TAG(NumTris, 1, 0, 0, kGIF_REGLIST, 9);
         packet[9] = 0x512512512UL;  // ST RGBAQ XYZ2, three times
@@ -1198,7 +1198,7 @@ void cPS2GraphicsMan::RenderIndexedTriList(int NumTris, int, const unsigned char
         packet[3] = VIF_PAIR(0, direct);
         packet[4] = GIF_TAG(1, 0, 0, 0, kGIF_PACKED, 1);
         packet[5] = kGIF_AD;
-        packet[6] = 0x4B;           // the same without a texture
+        packet[6] = kPRIM_Triangle | kPRIM_Smooth | kPRIM_Blended;
         packet[7] = kGS_PRIM;
         packet[8] = GIF_TAG(NumTris, 1, 0, 0, kGIF_REGLIST, 6);
         packet[9] = 0x515151;       // RGBAQ XYZ2, three times
@@ -1239,11 +1239,11 @@ ulong* cPS2GraphicsMan::beginTriStripPacket(int n)
     SetDmaDataPtr(0);
     updateNetMat();
     if (m_pCurrentDrawState->m_textureState.m_texid[0] >= 0) {
-        prim = 0x5C;
-        registers = 0x412;      // ST RGBAQ XYZF2
+        prim = kPRIM_TexturedStrip;
+        registers = kGIFList_ST_RGBAQ_XYZF2;
     } else {
-        prim = 0x4C;
-        registers = 0x41F;      // nothing, RGBAQ XYZF2
+        prim = kPRIM_Strip | kPRIM_Smooth | kPRIM_Blended;
+        registers = kGIFList_NOP_RGBAQ_XYZF2;
     }
     ulong* start = mVifCursor;
     mStripPacketStart = start;
@@ -1982,7 +1982,6 @@ void cPS2GraphicsMan::SetTextureMemType(int memType)
 INCLUDE_ASM("render/ps2graphicsman", AddTexture__15cPS2GraphicsManPC5SHAPEPCciii);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" double dpmul(double, double);
 
 static inline int clampLod(int value, int low, int high)
 {
@@ -2041,12 +2040,10 @@ int cPS2GraphicsMan::AddTexture(const SHAPE* pShp, const char* textureName, int 
                                 clutFormat, (const char*)clut, lockType, copyMem, bindId);
     if ((shape->flags & 0xF0000000) != 0 && shape->centerx != 0) {
         // K = -16 log2(240 / size)
-        double lod = fptodp(240.0f / ((float)shape->centerx * (1.0f / 16384.0f)));
-        lod = log(lod);
-        lod = dpmul(lod, 1.4426950408889634);
-        lod = dpsub(0.0, lod);
-        lod = dpmul(lod, 16.0);
-        int k = dptoli(lod);
+        double lod = log(240.0f / ((float)shape->centerx * (1.0f / 16384.0f)));
+        lod = lod * 1.4426950408889634;
+        lod = 0.0 - lod;
+        int k = (int)(lod * 16.0);
         k = clampLod(k, -0x7FF, -135);
         setTextureFilter(textureId, 5, 1, 0, k);
     }
@@ -2171,7 +2168,7 @@ void cPS2GraphicsMan::TakeScreenGrab(const tScreenGrabHandle& screenGrabHandle)
     packet[17] = kGS_TEX1_1;
     packet[18] = (int64_t)displayBlock | (int64_t)displayWidth64 << 14 | 0x2A8000000L;  // 1024 x 1024, decal
     packet[19] = kGS_TEX0_1;
-    packet[20] = 0x116;                     // a sprite, textured by UV
+    packet[20] = kPRIM_Sprite | kPRIM_Textured | kPRIM_ByUV;
     packet[21] = kGS_PRIM;
     union {
         float f;
@@ -3255,9 +3252,6 @@ void cPS2GraphicsMan::RenderSpline(const t4Matrix& BezMat, const tARGB& col, int
 //100%
 INCLUDE_ASM("render/ps2graphicsman", DrawSphere__15cPS2GraphicsManP8t4VectorPffi);
 #ifdef SKIP_ASM
-extern t4Vector cPS2GraphicsMan_DrawSphere_circleTable[];
-extern int cPS2GraphicsMan_DrawSphere_initFlag;
-
 // Draws a circle where a sphere is, for debugging. @p segs: only every so many of its 16 points, 0 to choose by the
 // distance.
 void cPS2GraphicsMan::DrawSphere(t4Vector* pos, float* col, float radius, int segs)
@@ -3281,25 +3275,16 @@ void cPS2GraphicsMan::DrawSphere(t4Vector* pos, float* col, float radius, int se
     } else {
         step = 1;
     }
-    if (cPS2GraphicsMan_DrawSphere_initFlag == 0) {
-        SET_VECTOR(cPS2GraphicsMan_DrawSphere_circleTable[0], 0.0f, 1.0f, 0.0f, 0.0f);
-        SET_VECTOR(cPS2GraphicsMan_DrawSphere_circleTable[1], 0.38f, 0.92f, 0.0f, 0.0f);
-        SET_VECTOR(cPS2GraphicsMan_DrawSphere_circleTable[2], 0.71f, 0.71f, 0.0f, 0.0f);
-        SET_VECTOR(cPS2GraphicsMan_DrawSphere_circleTable[3], 0.92f, 0.38f, 0.0f, 0.0f);
-        SET_VECTOR(cPS2GraphicsMan_DrawSphere_circleTable[4], 1.0f, 0.0f, 0.0f, 0.0f);
-        SET_VECTOR(cPS2GraphicsMan_DrawSphere_circleTable[5], 0.92f, -0.38f, 0.0f, 0.0f);
-        SET_VECTOR(cPS2GraphicsMan_DrawSphere_circleTable[6], 0.71f, -0.71f, 0.0f, 0.0f);
-        SET_VECTOR(cPS2GraphicsMan_DrawSphere_circleTable[7], 0.38f, -0.92f, 0.0f, 0.0f);
-        SET_VECTOR(cPS2GraphicsMan_DrawSphere_circleTable[8], 0.0f, -1.0f, 0.0f, 0.0f);
-        SET_VECTOR(cPS2GraphicsMan_DrawSphere_circleTable[9], -0.38f, -0.92f, 0.0f, 0.0f);
-        SET_VECTOR(cPS2GraphicsMan_DrawSphere_circleTable[10], -0.71f, -0.71f, 0.0f, 0.0f);
-        SET_VECTOR(cPS2GraphicsMan_DrawSphere_circleTable[11], -0.92f, -0.38f, 0.0f, 0.0f);
-        SET_VECTOR(cPS2GraphicsMan_DrawSphere_circleTable[12], -1.0f, 0.0f, 0.0f, 0.0f);
-        SET_VECTOR(cPS2GraphicsMan_DrawSphere_circleTable[13], -0.92f, 0.38f, 0.0f, 0.0f);
-        SET_VECTOR(cPS2GraphicsMan_DrawSphere_circleTable[14], -0.71f, 0.71f, 0.0f, 0.0f);
-        SET_VECTOR(cPS2GraphicsMan_DrawSphere_circleTable[15], -0.38f, 0.92f, 0.0f, 0.0f);
-        cPS2GraphicsMan_DrawSphere_initFlag = 1;
-    }
+    static const t4Vector circle[16] = {
+        t4Vector(0.0f, 1.0f, 0.0f, 0.0f), t4Vector(0.38f, 0.92f, 0.0f, 0.0f),
+        t4Vector(0.71f, 0.71f, 0.0f, 0.0f), t4Vector(0.92f, 0.38f, 0.0f, 0.0f),
+        t4Vector(1.0f, 0.0f, 0.0f, 0.0f), t4Vector(0.92f, -0.38f, 0.0f, 0.0f),
+        t4Vector(0.71f, -0.71f, 0.0f, 0.0f), t4Vector(0.38f, -0.92f, 0.0f, 0.0f),
+        t4Vector(0.0f, -1.0f, 0.0f, 0.0f), t4Vector(-0.38f, -0.92f, 0.0f, 0.0f),
+        t4Vector(-0.71f, -0.71f, 0.0f, 0.0f), t4Vector(-0.92f, -0.38f, 0.0f, 0.0f),
+        t4Vector(-1.0f, 0.0f, 0.0f, 0.0f), t4Vector(-0.92f, 0.38f, 0.0f, 0.0f),
+        t4Vector(-0.71f, 0.71f, 0.0f, 0.0f), t4Vector(-0.38f, 0.92f, 0.0f, 0.0f),
+    };
     m_pCurrentDrawState->m_textureState.m_texid[0] = sTextureState::kNoTexture;
     SetBlendMode(GM_SRCxONE__DSTxZERO, 0);
     PushView();
@@ -3312,7 +3297,7 @@ void cPS2GraphicsMan::DrawSphere(t4Vector* pos, float* col, float radius, int se
         verts[i].g = (int)(col[2] * 128.0f);
         verts[i].b = (int)(col[3] * 128.0f);
         verts[i].a = (int)(col[0] * 128.0f);
-        t4Vector circlePoint = viewCenter + cPS2GraphicsMan_DrawSphere_circleTable[k] * radius;
+        t4Vector circlePoint = viewCenter + circle[k] * radius;
         verts[i].p = circlePoint;
         i++;
     }
@@ -3320,7 +3305,7 @@ void cPS2GraphicsMan::DrawSphere(t4Vector* pos, float* col, float radius, int se
     verts[i].g = (int)(col[2] * 128.0f);
     verts[i].b = (int)(col[3] * 128.0f);
     verts[i].a = (int)(col[0] * 128.0f);
-    t4Vector circlePoint = viewCenter + cPS2GraphicsMan_DrawSphere_circleTable[0] * radius;
+    t4Vector circlePoint = viewCenter + circle[0] * radius;
     verts[i].p = circlePoint;
     i++;
     RenderLineStrip(i, verts, 0);
@@ -3624,7 +3609,7 @@ void cPS2GraphicsMan::flipDisplayBuffers(int en1, int waitVsync)
             int blend = mScreenAlpha != kGSAlphaOne;
             packet[24] = GIF_TAG(1, 0, 0, 0, kGIF_REGLIST, 2);
             packet[25] = 0x10;          // PRIM RGBAQ
-            packet[26] = ((ulong)blend << 6) | 0x11E;       // sprites, textured by UV
+            packet[26] = ((ulong)blend << 6) | kPRIM_Sprite | kPRIM_Smooth | kPRIM_Textured | kPRIM_ByUV;
         }
         {
             int red = clampInt((int)((float)mBrightnessColour[0] * mScreenBrightness), 0, 255);
@@ -3742,7 +3727,7 @@ void cPS2GraphicsMan::flipDisplayBuffers(int en1, int waitVsync)
         packet[1] = kGIF_AD;
         packet[2] = GS_TEST_DEPTH(kGS_ZTST_ALWAYS);
         packet[3] = kGS_TEST_1;
-        packet[4] = 6;                  // sprites
+        packet[4] = kPRIM_Sprite;
         packet[5] = kGS_PRIM;
         packet[6] = (ulong)(mClearColour | 0x80000000) | ((ulong)kFloatOneBits << 32);
         packet[7] = kGS_RGBAQ;
@@ -4516,7 +4501,7 @@ void cPS2GridMesh::layOutPackets(int numStrips, int stripLen, tGridMeshStrip* st
     packet += 2;
     int prim = 0xB9;        // PRIM 0x5C with the bit that says there is one
     ulong numRegisters = 3;
-    ulong registers = 0x412;    // ST RGBAQ XYZF2
+    ulong registers = kGIFList_ST_RGBAQ_XYZF2;
     int strip = 0;
     for (int i = 0; i < mNumBatches; i++) {
         int base = 0x1B;    // the first batch comes behind the object's constants
@@ -5050,7 +5035,6 @@ struct tLastVertices {
     int mFirst;
     int mSecond;
 };
-extern const tLastVertices D_004A43A8[];
 enum { kTrailRingVerts = 54 };
 
 /**
@@ -5068,11 +5052,11 @@ void cPS2GraphicsMan::sendTrailRibbon(tBxVertex** rings, int start, int count, i
     int64_t registers;
     trailRibbonFirstFlag = 0;
     if (textured) {
-        primBits = 0x5C;
-        registers = 0x412;      // ST RGBAQ XYZF2
+        primBits = kPRIM_TexturedStrip;
+        registers = kGIFList_ST_RGBAQ_XYZF2;
     } else {
-        primBits = 4;
-        registers = 0x41F;      // nothing, RGBAQ XYZF2
+        primBits = kPRIM_Strip;
+        registers = kGIFList_NOP_RGBAQ_XYZF2;
     }
     ulong* packet = UNCACHED(mVifCursor);
     if (count != 0) {
@@ -5082,7 +5066,7 @@ void cPS2GraphicsMan::sendTrailRibbon(tBxVertex** rings, int start, int count, i
             int untilEnd = kTrailRingVerts - start;
             int headCount = batchCount < untilEnd ? batchCount : untilEnd;
             int wrapCount = batchCount - headCount;
-            tLastVertices last = D_004A43A8[0];
+            tLastVertices last = { -1, -1 };
             if (wrapCount < 0) {
                 wrapCount = 0;
             }
@@ -5241,8 +5225,8 @@ void cPS2GraphicsMan::sendWakeRibbon(tBxVertex** strips, int start, int ring, in
                                      float alphaStart, float dt)
 {
     unsigned int program = (unsigned int)(wakeRibbonFirstFlag ? D_3A00 : D_3A08) >> 3;
-    int prim = 0x5C;
-    ulong registers = 0x412;        // ST RGBAQ XYZF2
+    int prim = kPRIM_TexturedStrip;
+    ulong registers = kGIFList_ST_RGBAQ_XYZF2;
     int first = 1;
     ulong* packet = UNCACHED(mVifCursor);
     wakeRibbonFirstFlag = 0;
