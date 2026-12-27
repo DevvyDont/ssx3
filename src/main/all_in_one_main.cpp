@@ -120,7 +120,7 @@ extern "C" void __sti__all_in_one_main_cpp(int init, int prio)
             kNullNameField_main_word1 = 0;
             kNullNameField_main = 0;
             WPR_CONSTRUCT(main);
-            __7cSSXApp(&TheApp);
+            new (&TheApp) cSSXApp;
             cRandom_init((int*)GMrandom);
         } else {
             TheApp.cSSXApp::~cSSXApp();

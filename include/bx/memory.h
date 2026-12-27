@@ -15,6 +15,7 @@ extern "C" void cMemMan_validate();
 extern "C" void operator_delete1(void* self);
 extern "C" void* cMemMan_internalAlloc(unsigned int size, unsigned int align, int flags, int top);
 extern "C" void* cMemMan_internalResizeBlock(void* old, unsigned int size);
+extern "C" unsigned int cMemMan_internalBlockSize(void* block);
 void cMemMan_free(void* p);
 void operator_delete(int* p);
 void operator_delete_array(void* self) __asm__("operator_delete_array__FPv");

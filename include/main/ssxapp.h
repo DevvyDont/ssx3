@@ -2,21 +2,9 @@
 #define MAIN_SSXAPP_H
 #pragma interface
 
-// cSSXApp: the application object. There is one instance (constructed by cSSXApp::cSSXApp); the global SSXApp points
-// at it, and most subsystems are reached through it (SSXApp->Game, SSXApp->FELocale, ...).
-//
-// cSSXApp derives from cAppMan ([O] base cAppMan at offset 0; [R] the constructor calls cAppMan::cAppMan first), and
-// its own members follow at their retail offsets; the vptr is cAppMan's (0x5C), its virtuals cAppMan's slots.
-//
-// Member names are EA's, from SSX On Tour's PSP dev-build DWARF (class cSSXApp), placed at their retail offsets by:
-//   [P] the July 2003 preview's inline accessors (getBE = lw 0x54 ... getFELocale = lw 0x68; Inputs 0x80,
-//       InputMaps 0x88, getGameManager 0x90, getUserName 0x94, getNetMan 0xA0, GetFEAsyncManager 0xC4), which
-//       retail moved by a constant per block (+0x24 up to FELocale, +0x30 from InputPads to NetMan);
-//   [R] retail's own code: cSSXApp::cSSXApp and cSSXApp::init store each subsystem with its allocation tag
-//       ("InputPad", "loadicon", "LoadIndicator", "FEAsyncManager"; cConsoleConfig::construct, cGameModeMan::getGM);
-//   [U] how retail code uses the field (which class's functions receive it).
-// On Tour's layout differs before Game (it adds three Apt UI members) and keeps one input per player
-// (getNumInputs is 2 in SSX 3). Unnamed fields are unk_XXX; rename only with evidence, and say which kind.
+// cSSXApp: the application. It makes and loads every part of the game, and most of them are reached through the one
+// SSXApp: SSXApp->Game, SSXApp->FELocale, ...
+// Where the names come from: docs/classes/ssxapp.md.
 
 #include "layout.h"
 #include "vtable.h"
@@ -46,58 +34,48 @@ struct t4Vector;
 
 
 struct cSSXApp : cAppMan {
-    // cAppMan (bx/appman.h, 0x00 .. 0x5F): modules, frame timer, load state, vptr
-    int UseRealFE;                          // 0x060 [R] set to 1 by the constructor
-    int ShowHUD;                          // 0x064 [R] set to 1 by the constructor
-    int EnableAudioTool;                 // 0x068 [O] cSSXApp::EnableAudioTool (bool), the first of the three members
-                                         //       On Tour has between ShowHUD and AutoLobby; [R] zeroed by the
-                                         //       constructor with the next two, right after AutoLobby (as On Tour's)
-    int EnableScreenShot;                // 0x06C [O] cSSXApp::EnableScreenShot (see EnableAudioTool); [R] zeroed
-    int EnableSpeechEvents;              // 0x070 [O] cSSXApp::EnableSpeechEvents (see EnableAudioTool); [R] zeroed
-    int AutoLobby;                          // 0x074 [R] zeroed by the constructor
-    cBE* BE;                             // 0x078 [P] getBE; [U] passed to cBE_getInterface
-    cFE* RealFE;                         // 0x07C [P] getRealFE; [U] +0xB0 is cFE::mRiderManager (as in On Tour)
-    cDebugFE* DebugFE;                   // 0x080 [P] getDebugFE
-    cGame* Game;                         // 0x084 [P] getGame; [U] passed to cGame_exit, cGame::partialRestart
-    cUIFontInterface* Fonts;             // 0x088 [U] stored into cUIEngine::mpFontInterface (+0x8)
-    cFELocale* FELocale;                 // 0x08C [P] getFELocale; [U] passed to util/locale's functions
-    cAnimDataBase* AnimDataBase;         // 0x090 On Tour member order (between FELocale and ConsoleConfig)
-    cGameAnimMap* GameAnimMap;           // 0x094 On Tour member order
-    cConfMan* ConfMan;                   // 0x098 On Tour member order
-    cConsoleConfig* ConsoleConfig;       // 0x09C [R] init stores cConsoleConfig::construct()
-    int LoadIconTextureID;               // 0x0A0 [R] init loads the "loadicon" texture into it
-    cLoadIndicator* LoadIndicator;       // 0x0A4 [R] init: new ("LoadIndicator")
-    cInputPad* InputPads[2];             // 0x0A8 [R] init: one 0x2A4-byte "InputPad" per player
-    cInput* Inputs[2];                   // 0x0B0 [P] getInput(i)
-    cInputMap* InputMaps[2];             // 0x0B8 [P] getInputMap(i)
-    cGameModeMan* GameModeMan;           // 0x0C0 [P] getGameManager; [R] init stores cGameModeMan::getGM()
-    cBXString UserName;                  // 0x0C4 [P] getUserName: a cBXString (4 bytes: its text pointer)
-    cBXString Password;                  // 0x0C8 [P] getPassword: a cBXString
-    cBXString CommandLineTrack;          // 0x0CC On Tour member order: a cBXString (the ctor sets all three)
-    cNetMan* NetMan;                     // 0x0D0 [P] getNetMan
-    // Big-file handles (FILESYS_addbigsync's out handle; purge closes each with FILESYS_delbigsync). [R] zeroed by the
-    // constructor; [U] cSSXApp::initload opens the named file into each; [O] On Tour's members of the same names, in
-    // the same order (int handles, 4 bytes lower there like NetMan).
-    int mAudioBigFile;                   // 0x0D4 [O]; [U] "data/audio/audio.big" (when present)
-    int mMusicBigFile;                   // 0x0D8 [O]; [U] "data/audio/music.big" (when present)
-    int mMusic2BigFile;                  // 0x0DC [O]; [U] "data/audio/music2.big" (when present)
-    int mSpeechBigFile;                  // 0x0E0 [O]; [U] "data/audio/speech.big" (when present)
-    int mScriptDataBigFile;              // 0x0E4 [O]; [U] "data/scripts/scdat.big"
-    int mModelBigFile;                   // 0x0E8 [O]; [U] "data/char/mdlps2.big"
-    int mTextureBigFile[11];             // 0x0EC [U] the cSSXApp_textureBigFileTable list: "data/char/mobytxp.big" .. "viggotxp.big" (ten
-                                         //       riders), then "othertxp.big" = [O] On Tour's mTextureBigFileOthers
-    int mRewardsBigFile;                 // 0x118 [O]; [U] "data/char/rwrdps2.big"
-    cFEAsyncManager* mFEAsyncManager;    // 0x11C [P] GetFEAsyncManager; [R] init: new ("FEAsyncManager")
+    int UseRealFE;                           // 0x060 and not the debug menus (cDebugFE)
+    int ShowHUD;                             // 0x064
+    int EnableAudioTool;                     // 0x068
+    int EnableScreenShot;                    // 0x06C
+    int EnableSpeechEvents;                  // 0x070
+    int AutoLobby;                           // 0x074
+    cBE* BE;                                 // 0x078
+    cFE* RealFE;                             // 0x07C
+    cDebugFE* DebugFE;                       // 0x080
+    cGame* Game;                             // 0x084
+    cUIFontInterface* Fonts;                 // 0x088
+    cFELocale* FELocale;                     // 0x08C the texts, in the language chosen
+    cAnimDataBase* AnimDataBase;             // 0x090
+    cGameAnimMap* GameAnimMap;               // 0x094
+    cConfMan* ConfMan;                       // 0x098 the tuning values
+    cConsoleConfig* ConsoleConfig;           // 0x09C
+    int LoadIconTextureID;                   // 0x0A0
+    cLoadIndicator* LoadIndicator;           // 0x0A4 the loading icon
+    cInputPad* InputPads[2];                 // 0x0A8 one a player
+    cInput* Inputs[2];                       // 0x0B0
+    cInputMap* InputMaps[2];                 // 0x0B8
+    cGameModeMan* GameModeMan;               // 0x0C0 the race and its rules
+    cBXString UserName;                      // 0x0C4 online
+    cBXString Password;                      // 0x0C8
+    cBXString CommandLineTrack;              // 0x0CC
+    cNetMan* NetMan;                         // 0x0D0
+    int mAudioBigFile;                       // 0x0D4 the open big files, 0 when there is none
+    int mMusicBigFile;                       // 0x0D8
+    int mMusic2BigFile;                      // 0x0DC
+    int mSpeechBigFile;                      // 0x0E0
+    int mScriptDataBigFile;                  // 0x0E4
+    int mModelBigFile;                       // 0x0E8
+    enum { kNumTextureBigFiles = 11 };
+    int mTextureBigFile[kNumTextureBigFiles];// 0x0EC ten riders', then the others'
+    int mRewardsBigFile;                     // 0x118
+    cFEAsyncManager* mFEAsyncManager;        // 0x11C
 
-    // Methods bound to their retail symbols by asm labels.
-    void init(int argc, char** argv);
-#if !RETAIL_VTABLES
-    // Host build: the constructor retail has only as the C function cSSXApp::cSSXApp (main/ssxapp).
     cSSXApp();
-#endif
-    cInputMap* loadInputMap(const char* path);   // [O] cInputMap* loadInputMap(fn)
-    void initload();                                  // [O]
-    void activateBEOptions();                // [O]
+    void init(int argc, char** argv);
+    cInputMap* loadInputMap(const char* path);
+    void initload();
+    void activateBEOptions();
     void parseCommandLine(int argc, char** argv);
     bool preUpdate();
     void purge();
@@ -126,7 +104,6 @@ struct cSSXApp : cAppMan {
     int InFE();
     cFEAsyncManager* GetFEAsyncManager();
     void loadexecpurge();
-    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
     virtual int flush();
     virtual void timerCallback();
     cMCOverlayManager* getMCManager();
@@ -184,13 +161,11 @@ CHECK_OFFSET(cSSXApp, mRewardsBigFile, 0x118);
 CHECK_OFFSET(cSSXApp, mFEAsyncManager, 0x11C);
 RETAIL_VTABLE_ALIAS("_vt$7cSSXApp", "cSSXApp_vtbl")
 
-// The application object (On Tour: SSXApp, a cSSXApp * in its linker map; retail D_004A28A8).
 extern cSSXApp* SSXApp;
 
 extern char loadicon[];
 extern void* cSSXApp_vtbl[];
 
-extern "C" cSSXApp* __7cSSXApp(cSSXApp* self);
 extern "C" void func_0040B130(int a);
 extern "C" void vu0_storeTwoMatrices(const t4Matrix* firstMatrix, const t4Matrix* secondMatrix);
 extern "C" void vu0_storeVectorAndMatrix(int index, const t4Vector* vector, const t4Matrix* matrix);

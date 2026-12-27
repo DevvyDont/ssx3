@@ -295,5 +295,6 @@ CHECK_SIZE(cWorldTriggerManager, 0x344);
 extern cWorldTriggerManager* gWorldTriggerManager;
 
 void WORLDTRIGGERMANAGER_Init();
+extern "C" void WORLDTRIGGERMANAGER_DeInit();
 
 #endif /* SOUND_ICEPICK_WORLDTRIGGERMANAGER_H */

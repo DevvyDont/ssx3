@@ -254,7 +254,7 @@ INCLUDE_ASM("bx/bxiop", bxIop_installPowerOffHandler);
  * as its argument, and registers bxIop_onPowerOff with sceCdPOffCallback as the callback, with the same argument. initOnline
  * calls it.
  */
-extern "C" void bxIop_installPowerOffHandler(void)
+extern "C" void bxIop_installPowerOffHandler(void* self)
 {
     ThreadParam tp;
     SemaParam sema;

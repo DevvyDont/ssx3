@@ -33,6 +33,7 @@
 // struct copy stops at 0x4C, so those are separate statics in retail.
 
 #include "layout.h"
+#include "bx/bxstring.h"
 #include "vtable.h"
 #include "be/beinterface.h"
 #include "be/begamemode.h"
@@ -192,7 +193,7 @@ struct cBENewRaceInterface : public cBEInterface {
     void* getModeName() const;
 
     static int bIsBamLocation __asm__("cBENewRaceInterface_bIsBamLocation");
-    static int commandLineTrack __asm__("cBENewRaceInterface_commandLineTrack");
+    static cBXString commandLineTrack __asm__("cBENewRaceInterface_commandLineTrack");
     static int mNextLocation __asm__("cBENewRaceInterface_mNextLocation");
 };
 

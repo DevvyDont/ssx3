@@ -19,6 +19,13 @@ struct cLoadIndicator {
     int locale;                     // 0x08 [O] (unsigned int); [R] ctor 0; no retail use seen
     tARGB colour;                   // 0x0C [O]; [R] ctor (1, 1, 1, 1); [U] render passes it to DrawSprite
 
+    cLoadIndicator()
+    {
+        phase = 0.0f;
+        alpha = 0.0f;
+        locale = 0;
+        colour = tARGB(1.0f, 1.0f, 1.0f, 1.0f);
+    }
     void render();
     void update();
 };

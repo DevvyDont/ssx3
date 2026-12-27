@@ -20,12 +20,6 @@
 
 // Parts of this file were first matched in peak3project's fork (github.com/peak3project/ssx3).
 
-// The pad's inputs the two hand-steered cameras read (cInput::getValue; EA's names, eInputStates).
-enum {
-    kIS_CameraTurn = 48, kIS_CameraPitch = 49, kIS_CameraMove = 50, kIS_CameraStrafe = 51, kIS_CameraBoost = 52,
-    kIS_ChaseManualCamHeading = 190, kIS_ChaseManualCamPitch = 191, kIS_ChaseManualCamStrafe = 192
-};
-
 //100%
 INCLUDE_ASM("camera/cameraalgorithms", __21cBasicCameraAlgorithm);
 #ifdef SKIP_ASM

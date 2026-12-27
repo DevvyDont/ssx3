@@ -79,7 +79,7 @@ extern "C" void __sti__all_in_one_be_cpp(int init, int prio)
         if (init != 0) {
             CFM_SAV_CONSTRUCT_STATIC(be);
             new (&kAnimIDInvalid_be) tAnimID(-1, -1);
-            cBXString_cBXString2(&cBENewRaceInterface::commandLineTrack, str_empty_B028);
+            new (&cBENewRaceInterface::commandLineTrack) cBXString(str_empty_B028);
             new (&cBELibrary_boltDB) cBEBoltDB;
             new (cBELibrary::profileLib) sProfileLib_B028;
             new (&cBELibrary::rewardDB) cBERewardDB;
@@ -266,7 +266,6 @@ HEADER_INCLUDE_ASM("be/all_in_one_be", setDebugNonBAMLocation__19cBENewRaceInter
 //100%
 INCLUDE_ASM("be/all_in_one_be", setCmdLineTrack__19cBENewRaceInterfacePCc);
 #ifdef SKIP_ASM
-extern "C" void cBXString_operatorE1(int* string, const char* src);
 
 /**
  * Re-initialises the static string cBENewRaceInterface::commandLineTrack from @p track.
@@ -278,13 +277,12 @@ extern "C" void cBXString_operatorE1(int* string, const char* src);
  */
 void cBENewRaceInterface::setCmdLineTrack(const char* track)
 {
-    cBXString_operatorE1(&cBENewRaceInterface::commandLineTrack, track);
+    commandLineTrack = track;
 }
 #endif
 //100%
 INCLUDE_ASM("be/all_in_one_be", cBENewRaceInterface_getCmdLineTrack);
 #ifdef SKIP_ASM
-extern "C" void cBXString_cBXString1(void*, int*);
 
 /**
  * Returns a copy of the static string cBENewRaceInterface::commandLineTrack (set by
@@ -294,7 +292,7 @@ extern "C" void cBXString_cBXString1(void*, int*);
  */
 void* cBENewRaceInterface::getCmdLineTrack()
 {
-    cBXString_cBXString1(this, &cBENewRaceInterface::commandLineTrack);
+    new (this) cBXString(commandLineTrack);
     return ((void*)this);
 }
 #endif

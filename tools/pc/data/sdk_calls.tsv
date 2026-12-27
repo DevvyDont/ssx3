@@ -298,7 +298,7 @@ ea-mem	MEM_initblock	mem/memstd	link__8MEMCLASSiPci	mem/memstd.cpp	boundary
 ea-mem	MEM_initblock	mem/memstd	link__8MEMCLASSiPci	mem/memstd.cpp	boundary
 ea-mem	MEM_initblock	mem/memstd	link__8MEMCLASSiPci	mem/memstd.cpp	boundary
 ea-mem	MEM_initblock	mem/memstd	link__8MEMCLASSiPci	mem/memstd.cpp	boundary
-ea-mem	MEM_printclassf	mem/memstd	MEM_printclass__FPv	mem/memstd.cpp	boundary
+ea-mem	MEM_printclassf	mem/memstd	MEM_printclass__Fi	mem/memstd.cpp	boundary
 ea-mem	MEM_printclass	mem/memstd	MEM_print__Fv	mem/memstd.cpp	boundary
 ea-mem	MEM_name	mem/memstd	MEM_printclassf	mem/memstd.cpp	boundary
 ea-mem	MEM_comment	mem/memstd	MEM_printclassf	mem/memstd.cpp	boundary

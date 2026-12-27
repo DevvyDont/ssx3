@@ -21,39 +21,6 @@ extern "C" void func_00316CC8(void) {
 //100%
 INCLUDE_ASM("bx/appman", __7cAppMan);
 #ifdef SKIP_ASM
-#if RETAIL_VTABLES
-/**
- * Constructs the application manager with its defaults and makes it the global instance (cAppMan_TheAppMan, On Tour
- * TheAppMan).
- *
- * Up to 12 update steps per frame, game rate 1.0, frame-rate damping 0.9, no 30 fps lock, no modules.
- *
- * @return @p self
- */
-extern "C" void* __7cAppMan(cAppMan* self)
-{
-    VPTR_OF(cAppMan, self) = (void**)cAppMan_vtbl;
-    self->MaxUpdateSteps = 0xC;
-    self->GameRate = 1.0f;
-    self->FrameRateDamp = 0.9f;
-    self->mLock30Fps = 0;
-    self->ActiveModule = 0;
-    self->LoadingModule = 0;
-    self->Tick = 0;
-    self->TimerTick = 0;
-    self->FracTick = 0.0f;
-    self->FrameRate = 0.0f;
-    self->m_AIUpdatesPerRender = 0;
-    cAppMan_TheAppMan = self;
-    return ((void*)self);
-}
-#else
-/**
- * Constructs the application manager with its defaults and makes it the global instance (cAppMan_TheAppMan, On Tour
- * TheAppMan).
- *
- * Up to 12 update steps per frame, game rate 1.0, frame-rate damping 0.9, no 30 fps lock, no modules.
- */
 cAppMan::cAppMan()
 {
     MaxUpdateSteps = 0xC;
@@ -69,7 +36,6 @@ cAppMan::cAppMan()
     m_AIUpdatesPerRender = 0;
     cAppMan_TheAppMan = this;
 }
-#endif /* RETAIL_VTABLES */
 #endif
 
 

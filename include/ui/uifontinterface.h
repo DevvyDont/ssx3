@@ -55,6 +55,7 @@ struct cUIFontInterface {
     cUIFontInterface() : mpFontTableHeader(0) { mFontCount = 0; mpEngine = 0; mpFontPath = 0; mpFontExt = 0; }
 
     cFont* getFontByHashName(unsigned int hashname);  // [O]
+    ~cUIFontInterface() { purgeFonts(); }
     void purgeFonts();
     void setData(tUIFontTableHeader* hdr);
     void loadFonts();
