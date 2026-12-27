@@ -1,10 +1,9 @@
 #include "common.h"
-#include "util/consoleconfig.h"
-#include "main/ssxapp.h"
-#include "bx/memnew.h"
-#include "util/huff.h"
-#include "bx/memory.h"
 #include "libc.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "util/codex.h"
+#include "util/huff.h"
 
 //100%
 INCLUDE_ASM("util/huff", HUFF_decompress);
@@ -13,29 +12,31 @@ INCLUDE_ASM("util/huff", HUFF_decompress);
 // Command & Conquer Generals Zero Hour source release (Electronic Arts, published under the GNU General Public
 // License, version 3), in the older version SSX 3 links (no 0x8000 4-byte-size header, no `if (n)` guard in
 // SQgetbits). This function stays under GPL v3; the repository's CC0 dedication does not apply to it (README, License).
-// EA HUFF codec decoder (huffman with run/delta clues).
-#define HUFF_GET16BITS_76C0()                                   \
+//
+// The stream: a type, the length, the clue byte, how many codes there are of each length, the bytes in the order of
+// their codes, then the codes. The clue byte's code starts a run of the byte before it, a byte written out or the end.
+#define HUFF_GET16BITS()                                   \
     bitsunshifted = qs[0] | (bitsunshifted << 8);              \
     bitsunshifted = qs[1] | (bitsunshifted << 8);              \
     qs += 2;
 
-#define HUFF_REFILL_76C0()                                      \
+#define HUFF_REFILL()                                      \
     if (bitsleft < 0) {                                         \
-        HUFF_GET16BITS_76C0()                                   \
+        HUFF_GET16BITS()                                   \
                                                                 \
         bits = bitsunshifted << (-bitsleft);                    \
         bitsleft += 16;                                         \
     }
 
-#define HUFF_GETBITS_76C0(v, n)                                 \
+#define HUFF_GETBITS(v, n)                                 \
     v = bits >> (32 - (n));                                     \
     bits <<= (n);                                               \
     bitsleft -= (n);                                            \
-    HUFF_REFILL_76C0()
+    HUFF_REFILL()
 
-#define HUFF_GETNUM_76C0(v)                                     \
+#define HUFF_GETNUM(v)                                     \
     if ((int)bits < 0) {                                        \
-        HUFF_GETBITS_76C0(v, 3);                                \
+        HUFF_GETBITS(v, 3);                                \
         v -= 4;                                                 \
     } else {                                                    \
         int n;                                                  \
@@ -49,26 +50,26 @@ INCLUDE_ASM("util/huff", HUFF_decompress);
             } while ((int)bits >= 0);                           \
             bits <<= 1;                                         \
             bitsleft -= (n - 1);                                \
-            HUFF_REFILL_76C0()                            \
+            HUFF_REFILL()                            \
         } else {                                                \
             n = 2;                                              \
             do {                                                \
                 ++n;                                            \
-                HUFF_GETBITS_76C0(v, 1);                        \
+                HUFF_GETBITS(v, 1);                        \
             } while (!v);                                       \
         }                                                       \
         if (n > 16) {                                           \
-            HUFF_GETBITS_76C0(v, n - 16);                       \
-            HUFF_GETBITS_76C0(v1, 16);                          \
+            HUFF_GETBITS(v, n - 16);                       \
+            HUFF_GETBITS(v1, 16);                          \
             v = (v1 | (v << 16)) + (1 << n) - 4;                \
         } else {                                                \
-            HUFF_GETBITS_76C0(v, n);                            \
+            HUFF_GETBITS(v, n);                            \
             v = (v + (1 << n) - 4);                             \
         }                                                       \
     }
 
 /* note: requires 'amt' be a multiple of 16 */
-#define HUFF_MEMSET_76C0(ptr, val, amt)                         \
+#define HUFF_MEMSET(ptr, val, amt)                         \
     {                                                           \
         int i = amt / 16;                                       \
         int intval = (val << 24) | (val << 16) | (val << 8) | val; \
@@ -84,25 +85,11 @@ INCLUDE_ASM("util/huff", HUFF_decompress);
         }                                                       \
     }
 
-/**
- * Decompresses an EA HUFF stream from @p packbuf into @p unpackbuf and returns the uncompressed length.
- *
- * EA's HUFF_decompress (Huffman codes plus a clue byte for run lengths and explicit bytes): reads the 16-bit type (bit
- * 0x100: skip a stored length), the 24-bit unpacked length and the clue byte, the per-bit-length code counts and the
- * leapfrog-coded symbol table, builds 8-bit fast lookup tables, then decodes with an 8-bit fast path and a 16-bit
- * compare path. The clue introduces a run of the previous byte, the end of the stream, or an explicit byte. Type 13051
- * then undoes a byte delta and 13563 a double delta. A null @p packbuf returns 0. HUFF_decode calls it.
- *
- * @param packbuf  compressed data
- * @param unpackbuf  output buffer, large enough for the unpacked length
- * @return the unpacked length
- */
 // FAKEMATCH: stand-in constant `leap[nextchar] = !leapdelta;` for the leap-table store's literal 1; plain form 99.63%.
 // leapdelta is always 0 once `while (leapdelta)` exits, so the value is 1 and behaviour is unchanged. cse1 leaves `!leapdelta`
 // unfolded, so loop.c sees no invariant QImode 1 for combine_movables to merge into the SImode 1 of GETNUM's `1 << n`; that 1
 // is hoisted alone (savings 2), and cse2 folds the store value to a block-local `li 1` via the loop-exit jump equivalence.
-// Decodes a HUFF stream from packbuf into unpackbuf; returns the uncompressed length.
-// Same layout as EA's EAC HUFF_decompress, without the 4-byte size (0x8000) header form.
+// Returns the unpacked length.
 extern "C" int HUFF_decompress(unsigned char* packbuf, unsigned char* unpackbuf)
 {
     unsigned int type;
@@ -136,18 +123,18 @@ extern "C" int HUFF_decompress(unsigned char* packbuf, unsigned char* unpackbuf)
 
             bitsleft = -16; /* init bit stream */
             bits = 0;
-            HUFF_REFILL_76C0()
+            HUFF_REFILL()
 
-            HUFF_GETBITS_76C0(type, 16);
+            HUFF_GETBITS(type, 16);
 
-            if (type & 0x100) { /* skip ulen */
-                HUFF_GETBITS_76C0(v, 8);
-                HUFF_GETBITS_76C0(v, 16);
+            if (type & kHuffTwoSizes) { /* skip ulen */
+                HUFF_GETBITS(v, 8);
+                HUFF_GETBITS(v, 16);
             }
-            type &= ~0x100;
+            type &= ~kHuffTwoSizes;
 
-            HUFF_GETBITS_76C0(v, 8); /* unpack len */
-            HUFF_GETBITS_76C0(ulen, 16);
+            HUFF_GETBITS(v, 8); /* unpack len */
+            HUFF_GETBITS(ulen, 16);
             ulen |= (v << 16);
 
             {
@@ -159,7 +146,7 @@ extern "C" int HUFF_decompress(unsigned char* packbuf, unsigned char* unpackbuf)
 
                         {
                             unsigned int t;
-                            HUFF_GETBITS_76C0(t, 8); /* clue byte */
+                            HUFF_GETBITS(t, 8); /* clue byte */
                             clue = (unsigned char)t;
                         }
 
@@ -172,7 +159,7 @@ extern "C" int HUFF_decompress(unsigned char* packbuf, unsigned char* unpackbuf)
                             basecmp <<= 1;
                             deltatbl[numbits] = basecmp - numchars;
 
-                            HUFF_GETNUM_76C0(bitnum); /* # of codes of n bits */
+                            HUFF_GETNUM(bitnum); /* # of codes of n bits */
                             bitnumtbl[numbits] = bitnum;
 
                             numchars += bitnum;
@@ -195,13 +182,13 @@ extern "C" int HUFF_decompress(unsigned char* packbuf, unsigned char* unpackbuf)
                         signed char leap[256];
                         unsigned char nextchar;
 
-                        HUFF_MEMSET_76C0(leap, 0, 256);
+                        HUFF_MEMSET(leap, 0, 256);
                         nextchar = (unsigned char)-1;
 
                         for (i = 0; i < numchars; ++i) {
                             int leapdelta = 0;
 
-                            HUFF_GETNUM_76C0(leapdelta);
+                            HUFF_GETNUM(leapdelta);
                             ++leapdelta;
 
                             do {
@@ -217,7 +204,7 @@ extern "C" int HUFF_decompress(unsigned char* packbuf, unsigned char* unpackbuf)
                 }
 
                 /* make fast 8 tables */
-                HUFF_MEMSET_76C0(quicklentbl, 64, 256);
+                HUFF_MEMSET(quicklentbl, 64, 256);
 
                 {
                     int bits;
@@ -266,7 +253,7 @@ extern "C" int HUFF_decompress(unsigned char* packbuf, unsigned char* unpackbuf)
                 /* quick 8 fetch */
                 do {
                     *qd++ = quickcodeptr[bits >> 24];
-                    HUFF_GET16BITS_76C0();
+                    HUFF_GET16BITS();
                     bits = bitsunshifted << (16 - bitsleft);
 
                     /* quick 8 decode */
@@ -334,7 +321,7 @@ extern "C" int HUFF_decompress(unsigned char* packbuf, unsigned char* unpackbuf)
                     }
 
                     if (bitsleft < 0) {
-                        HUFF_GET16BITS_76C0();
+                        HUFF_GET16BITS();
                         bits = bitsunshifted << -bitsleft;
                         bitsleft += 16;
                     }
@@ -350,7 +337,7 @@ extern "C" int HUFF_decompress(unsigned char* packbuf, unsigned char* unpackbuf)
                         unsigned char* runCursor = qd;
                         unsigned char* dest;
 
-                        HUFF_GETNUM_76C0(runlen);
+                        HUFF_GETNUM(runlen);
                         if (runlen) { /* runlength sequence */
                             dest = runCursor + runlen;
                             code = *(runCursor - 1);
@@ -363,13 +350,13 @@ extern "C" int HUFF_decompress(unsigned char* packbuf, unsigned char* unpackbuf)
                         }
                     }
 
-                    HUFF_GETBITS_76C0(v, 1); /* end of file */
+                    HUFF_GETBITS(v, 1); /* end of file */
                     if (v)
                         break;
 
                     {
                         unsigned int t;
-                        HUFF_GETBITS_76C0(t, 8); /* explicit byte */
+                        HUFF_GETBITS(t, 8); /* explicit byte */
                         code = (unsigned char)t;
                     }
                     *qd++ = code;
@@ -382,14 +369,14 @@ extern "C" int HUFF_decompress(unsigned char* packbuf, unsigned char* unpackbuf)
                 int i;
                 int nextchar;
 
-                if (type == 13051) { /* deltaed? */
+                if (type == kHuffDelta) { /* deltaed? */
                     i = 0;
                     qd = unpackbuf;
                     while (qd < unpackbuf + ulen) {
                         i += (int)*qd;
                         *qd++ = (unsigned char)i;
                     }
-                } else if (type == 13563) { /* accelerated? */
+                } else if (type == kHuffDoubleDelta) { /* accelerated? */
                     i = 0;
                     nextchar = 0;
                     qd = unpackbuf;
@@ -409,65 +396,29 @@ extern "C" int HUFF_decompress(unsigned char* packbuf, unsigned char* unpackbuf)
 //100%
 INCLUDE_ASM("util/huff", HUFF_about);
 #ifdef SKIP_ASM
-// PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
-// result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
-extern char D_004865D8[] __attribute__((aligned(8)));
-extern char D_004A3988[] __attribute__((aligned(8)));
-extern char D_004865F0[] __attribute__((aligned(8)));
-
-// EA codex "about" block describing the Huffman/RLE codec.
-struct sCodexAbout_HUFF {
-    int signature;                  // 0x0
-    int size;                       // 0x4
-    int version;                    // 0x8
-    unsigned int b0 : 1;            // 0xC
-    unsigned int b1 : 1;
-    unsigned int b2 : 1;
-    unsigned int b3 : 1;
-    unsigned int b4 : 1;
-    unsigned int pad : 27;
-    int f10;
-    int f14;
-    int f18;
-    int f1C;
-    int f20;
-    char author[32];                // 0x24
-    char versionstr[8];             // 0x44
-    char shorttypestr[8];           // 0x4C
-    char longtypestr[16];           // 0x54
-    char desc[32];                  // 0x64
-};
-
-/**
- * Returns a newly allocated "CODEXABOUT" block describing EA's Huffman/RLE codec (short name "huf", version
- * 1.03).
- *
- * The caller owns the block.
- *
- * @return the block, or 0 when allocation failed
- */
-extern "C" void* HUFF_about(void)
+// What EA's packers say about themselves.
+extern "C" void* HUFF_about()
 {
-    sCodexAbout_HUFF* about = (sCodexAbout_HUFF*)operator new(132, "CODEXABOUT", 0x20000000, 0);
+    CODEXABOUT* about = new ("CODEXABOUT", 0x20000000, 0) CODEXABOUT;
     if (about != 0) {
-        memset(about, 0, 132);
+        memset(about, 0, sizeof(CODEXABOUT));
         about->signature = 'HUFF';
-        about->size = 132;
+        about->size = sizeof(CODEXABOUT);
         about->version = 100;
-        about->b0 = 1;
-        about->b1 = 1;
-        about->b2 = 1;
-        about->b3 = 1;
-        about->b4 = 0;
-        about->f14 = 0;
-        about->f18 = 0;
-        about->f1C = 1;
-        about->f20 = 0;
-        __builtin_memcpy(about->author, D_004865D8, 18);
-        __builtin_memcpy(about->versionstr, "1.03", 5);
-        __builtin_memcpy(about->shorttypestr, D_004A3988, 4);
-        __builtin_memcpy(about->longtypestr, "Huffman", 8);
-        __builtin_memcpy(about->desc, D_004865F0, 12);
+        about->decode = 1;
+        about->encode = 1;
+        about->lossless = 1;
+        about->overlap = 1;
+        about->external = 0;
+        about->encodememory = 0;
+        about->decodememory = 0;
+        about->encodebuffers = 1;
+        about->decodebuffers = 0;
+        strcpy(about->authorstr, "FrANK G. Barchard");
+        strcpy(about->versionstr, "1.03");
+        strcpy(about->shorttypestr, "huf");
+        strcpy(about->wordtypestr, "Huffman");
+        strcpy(about->longtypestr, "Huffman RLE");
     }
     return about;
 }
@@ -476,20 +427,11 @@ extern "C" void* HUFF_about(void)
 //100%
 INCLUDE_ASM("util/huff", bxggetm);
 #ifdef SKIP_ASM
-/**
- * Reads a big-endian unsigned number of @p n bytes.
- *
- * HUFF_is and HUFF_size read the header fields of HUFF-compressed data with it.
- *
- * @param bytes  the first byte
- * @param n  how many bytes to read (0 gives 0)
- * @return the value
- */
-extern "C" unsigned bxggetm(unsigned char *bytes, int n) {
-    unsigned value = 0;
-    while (n--) {
-        value = (value << 8) + *bytes++;
-    }
+// A number of n bytes, the highest first.
+extern "C" unsigned int bxggetm(const unsigned char* bytes, int n)
+{
+    unsigned int value = 0;
+    while (n--) value = (value << 8) + *bytes++;
     return value;
 }
 #endif
@@ -497,25 +439,13 @@ extern "C" unsigned bxggetm(unsigned char *bytes, int n) {
 //100%
 INCLUDE_ASM("util/huff", HUFF_is);
 #ifdef SKIP_ASM
-extern "C" unsigned bxggetm(unsigned char *p, int n);
-
-/**
- * Tells whether a buffer starts with a HUFF compression header.
- *
- * Reads the first two bytes (big-endian, bxggetm) and gives 100 for the ids 0x30FB, 0x31FB, 0x32FB, 0x33FB,
- * 0x34FB and 0x35FB, else 0. Nothing in the build calls it.
- *
- * @param compressed  the compressed data
- * @return 100 for a HUFF header, else 0
- */
-extern "C" int HUFF_is(unsigned char *compressed) {
+// 100 when data is packed with this, else 0.
+extern "C" int HUFF_is(const unsigned char* packed)
+{
     int confidence = 0;
-    if (bxggetm(compressed, 2) == 12539
-        || bxggetm(compressed, 2) == 12795
-        || bxggetm(compressed, 2) == 13051
-        || bxggetm(compressed, 2) == 13307
-        || bxggetm(compressed, 2) == 13563
-        || bxggetm(compressed, 2) == 13819) {
+    if (bxggetm(packed, 2) == kHuffPlain || bxggetm(packed, 2) == (kHuffPlain | kHuffTwoSizes)
+        || bxggetm(packed, 2) == kHuffDelta || bxggetm(packed, 2) == (kHuffDelta | kHuffTwoSizes)
+        || bxggetm(packed, 2) == kHuffDoubleDelta || bxggetm(packed, 2) == (kHuffDoubleDelta | kHuffTwoSizes)) {
         confidence = 100;
     }
     return confidence;
@@ -525,67 +455,40 @@ extern "C" int HUFF_is(unsigned char *compressed) {
 //100%
 INCLUDE_ASM("util/huff", HUFF_size);
 #ifdef SKIP_ASM
-/**
- * Reads the uncompressed size from a HUFF compression header.
- *
- * Reads the 2-byte id (bxggetm); when bit 0x100 is set the 3-byte big-endian size at offset 5 is read, otherwise
- * the one at offset 2. The C declares no return value, but the code returns the last read (it is left in the return
- * register). Nothing in the build calls it.
- *
- * @param compressed  the compressed data
- */
-extern "C" void HUFF_size(unsigned char *compressed) {
-    if (bxggetm(compressed, 2) & 0x100) {
-        bxggetm(compressed + 5, 3);
+// The unpacked length.
+extern "C" int HUFF_size(const unsigned char* packed)
+{
+    int size;
+    if (bxggetm(packed, 2) & kHuffTwoSizes) {
+        size = bxggetm(packed + 5, 3);
     } else {
-        bxggetm(compressed + 2, 3);
+        size = bxggetm(packed + 2, 3);
     }
+    return size;
 }
 #endif
 
 //100%
 INCLUDE_ASM("util/huff", HUFF_decode);
 #ifdef SKIP_ASM
-extern "C" int HUFF_decompress_2(int, int) __asm__("HUFF_decompress");
-
-/**
- * Decompresses HUFF data into a buffer: returns HUFF_decompress(@p packBuf, @p unpackBuf).
- *
- * @p packedSizePtr is not used. The replay code (cReplayFramePtr::loadBlock, cPlaybackMan::setupFile, cReplayCache::load) calls it
- * with 0 there.
- *
- * @param packBuf  the compressed data
- * @param packedSizePtr  not used (callers pass 0)
- * @param unpackBuf  the output buffer
- * @return what HUFF_decompress returns
- */
-extern "C" int HUFF_decode(int packBuf, int packedSizePtr, int unpackBuf) {
-    return HUFF_decompress_2(packBuf, unpackBuf);
+extern "C" int HUFF_decode(void* packed, int* packedSize, void* unpacked)
+{
+    return HUFF_decompress((unsigned char*)packed, (unsigned char*)unpacked);
 }
 #endif
 
 //100%
 INCLUDE_ASM("util/huff", HUFF_deltabytes);
 #ifdef SKIP_ASM
-/**
- * Delta-encodes a byte buffer for the Huffman compressor: each output byte is the input byte minus the previous
- * one.
- *
- * The first byte is taken relative to 0.
- *
- * @param src  the bytes to encode
- * @param dst  receives the deltas (n bytes)
- * @param n    the number of bytes
- */
-extern "C" void HUFF_deltabytes(unsigned char *src, unsigned char *dst, int n) {
-    unsigned char *end = src + n;
+// Each byte becomes its difference from the one before.
+extern "C" void HUFF_deltabytes(const unsigned char* src, unsigned char* dst, int len)
+{
+    const unsigned char* end = src + len;
     int prev = 0;
-    if (src < end) {
-        do {
-            int curByte = *src++;
-            *dst++ = curByte - prev;
-            prev = curByte;
-        } while (src < end);
+    while (src < end) {
+        int byte = *src++;
+        *dst++ = byte - prev;
+        prev = byte;
     }
 }
 #endif
@@ -593,31 +496,22 @@ extern "C" void HUFF_deltabytes(unsigned char *src, unsigned char *dst, int n) {
 //100%
 INCLUDE_ASM("util/huff", HUFF_writebits);
 #ifdef SKIP_ASM
-// PORT: the unit declares this with other parameter types; defined under an asm label
-extern "C" void HUFF_writebits_impl(HuffEncodeContext* s, HUFFMemStruct* out, unsigned int code, unsigned int len) __asm__("HUFF_writebits");
-/**
- * Appends up to 32 bits of a code to the packed output, most significant first, flushing whole bytes.
- *
- * @param encodeCtx  the encoder context (On Tour HuffEncodeContext* EC)
- * @param out  the output buffer (On Tour HUFFMemStruct* dest)
- * @param code  the bits to write, right-aligned
- * @param len  number of bits
- */
-extern "C" void HUFF_writebits_impl(HuffEncodeContext* encodeCtx, HUFFMemStruct* out, unsigned int code, unsigned int len)
+// Appends the low len bits of a pattern, the highest first.
+extern "C" void HUFF_writebits(HuffEncodeContext* EC, HUFFMemStruct* dest, unsigned int bitpattern, unsigned int len)
 {
     if (len > 16) {
-        HUFF_writebits_impl(encodeCtx, out, code >> 16, len - 16);
-        HUFF_writebits_impl(encodeCtx, out, code, 16);
+        HUFF_writebits(EC, dest, bitpattern >> 16, len - 16);
+        HUFF_writebits(EC, dest, bitpattern, 16);
         return;
     }
-    encodeCtx->packbits += len;
-    encodeCtx->workpattern += (code & encodeCtx->masks[len]) << (24 - encodeCtx->packbits);
-    while (encodeCtx->packbits >= 8) {
-        ((unsigned char*)out->ptr)[out->len] = (unsigned char)(encodeCtx->workpattern >> 16);
-        out->len++;
-        encodeCtx->workpattern <<= 8;
-        encodeCtx->packbits -= 8;
-        encodeCtx->plen++;
+    EC->packbits += len;
+    EC->workpattern += (bitpattern & EC->masks[len]) << (24 - EC->packbits);
+    while (EC->packbits >= 8) {
+        ((unsigned char*)dest->ptr)[dest->len] = (unsigned char)(EC->workpattern >> 16);
+        dest->len++;
+        EC->workpattern <<= 8;
+        EC->packbits -= 8;
+        EC->plen++;
     }
 }
 #endif
@@ -625,92 +519,86 @@ extern "C" void HUFF_writebits_impl(HuffEncodeContext* encodeCtx, HUFFMemStruct*
 //100%
 INCLUDE_ASM("util/huff", HUFF_treechase);
 #ifdef SKIP_ASM
-/**
- * Walks the Huffman tree from a node and records each leaf's code length.
- *
- * @param i  the node; values below 256 are byte symbols (On Tour node)
- * @param bits  the node's depth
- */
-extern "C" void HUFF_treechase(HuffEncodeContext *self, unsigned i, int bits) {
-    if (i < 0x100) {
-        self->bitsarray[i] = bits;
+// The length of the code of every byte below a node, bits deep. Nodes below 256 are the bytes.
+extern "C" void HUFF_treechase(HuffEncodeContext* EC, unsigned int node, unsigned int bits)
+{
+    if (node < 256) {
+        EC->bitsarray[node] = bits;
         return;
     }
-    HUFF_treechase(self, self->tree_left[i], bits + 1);
-    HUFF_treechase(self, self->tree_right[i], bits + 1);
+    HUFF_treechase(EC, EC->tree_left[node], bits + 1);
+    HUFF_treechase(EC, EC->tree_right[node], bits + 1);
 }
 #endif
 
 //100%
 INCLUDE_ASM("util/huff", HUFF_maketree);
 #ifdef SKIP_ASM
+// The code lengths from the counts: the two rarest nodes are joined until two are left. A byte that doesn't occur gets
+// the length 99.
 // From peak3project's fork (github.com/peak3project/ssx3).
-/**
- * Builds the Huffman tree from the byte frequencies by joining the two lightest nodes until one is left, then
- * sets the code lengths.
- *
- * Bytes that never occur get length 99; a single used byte gets length 1.
- */
-extern "C" void HUFF_maketree(HuffEncodeContext *self) {
-    unsigned w[260];
-    unsigned id[260];
-    unsigned n = 1;
+extern "C" void HUFF_maketree(HuffEncodeContext* EC)
+{
+    unsigned int counts[260];
+    unsigned int nodes[260];
+    unsigned int n = 1;
     int node = 256;
-    unsigned i;
-    w[0] = 0;
+    unsigned int i;
+    counts[0] = 0;                  // ends the search below
     for (i = 0; i < 256; i++) {
-        self->bitsarray[i] = 99;
-        if (self->count[i]) {
-            w[n] = self->count[i];
-            id[n] = i;
+        EC->bitsarray[i] = 99;
+        if (EC->count[i]) {
+            counts[n] = EC->count[i];
+            nodes[n] = i;
             n++;
         }
     }
-    self->codes = n - 1;
+    EC->codes = n - 1;
     if (n >= 3) {
         do {
+            // The rarest and the next.
             i = n - 1;
-            unsigned mx = w[i];
-            int imax = i;
+            unsigned int nextCount = counts[i];
+            int next = i;
             i--;
-            unsigned mn = w[i];
-            int imin = i;
-            if (mx < mn) {
-                mn = mx;
-                mx = w[i];
-                imin = imax;
-                imax = i;
+            unsigned int leastCount = counts[i];
+            int least = i;
+            if (nextCount < leastCount) {
+                leastCount = nextCount;
+                nextCount = counts[i];
+                least = next;
+                next = i;
             }
-            if (i != 0)
+            if (i != 0) {
                 for (;;) {
-                    while (mx < w[--i]) ;
-                    if (i == 0)
-                        break;
-                    mx = w[i];
-                    if (mn < mx) {
-                        imax = i;
+                    while (nextCount < counts[--i]) ;
+                    if (i == 0) break;
+                    nextCount = counts[i];
+                    if (leastCount < nextCount) {
+                        next = i;
                     } else {
-                        mx = mn;
-                        imax = imin;
-                        mn = w[i];
-                        imin = i;
+                        nextCount = leastCount;
+                        next = least;
+                        leastCount = counts[i];
+                        least = i;
                     }
                 }
+            }
 
-            unsigned left = id[imax];
-            unsigned right = id[imin];
-            w[imax] = mx + mn;
-            id[imax] = node;
-            self->tree_left[node] = left;
+            unsigned int left = nodes[next];
+            unsigned int right = nodes[least];
+            counts[next] = nextCount + leastCount;
+            nodes[next] = node;
+            EC->tree_left[node] = left;
             n--;
-            w[imin] = w[n];
-            self->tree_right[node] = right;
+            counts[least] = counts[n];
+            EC->tree_right[node] = right;
             node++;
-            id[imin] = id[n];
+            nodes[least] = nodes[n];
         } while (n >= 3);
-        HUFF_treechase(self, node - 1, 0);
+        HUFF_treechase(EC, node - 1, 0);
     } else {
-        HUFF_treechase(self, id[n - 1], 1);
+        HUFF_treechase(EC, nodes[n - 1], 1);
     }
 }
 #endif
@@ -718,66 +606,40 @@ extern "C" void HUFF_maketree(HuffEncodeContext *self) {
 //100%
 INCLUDE_ASM("util/huff", HUFF_minrep);
 #ifdef SKIP_ASM
+// The fewest bits for a run of remaining bytes, with the clue bytes for runs of up to r.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-/**
- * Returns the cheapest bit cost of coding a run with the repeat codes up to @p n, or with one clue-coded run
- * length.
- *
- * @param remaining  the run length still to code
- * @param n  the longest repeat code to consider (On Tour r)
- * @return the cost in bits
- */
-extern "C" int HUFF_minrep(HuffEncodeContext* self, unsigned remaining, unsigned n)
+extern "C" int HUFF_minrep(HuffEncodeContext* EC, unsigned int remaining, unsigned int r)
 {
-    int best;
-    if (n != 0) {
-        best = HUFF_minrep(self, remaining, n - 1);
-        if (self->count[self->clue + n] != 0) {
-            unsigned repCount = remaining / n;
-            int cost = HUFF_minrep(self, remaining - repCount * n, n - 1) + self->bitsarray[self->clue + n] * repCount;
-            if (cost < best) {
-                best = cost;
-            }
+    int min;
+    if (r != 0) {
+        min = HUFF_minrep(EC, remaining, r - 1);
+        if (EC->count[EC->clue + r] != 0) {
+            unsigned int uses = remaining / r;
+            int bits = HUFF_minrep(EC, remaining - uses * r, r - 1) + EC->bitsarray[EC->clue + r] * uses;
+            if (bits < min) min = bits;
         }
     } else {
-        best = 0;
+        min = 0;
         if (remaining != 0) {
-            best = 20;
-            if (remaining < 0xFC) {
-                best = self->bitsarray[self->clue] + 3 + self->repbits[remaining] * 2;
-            }
+            min = 20;
+            if (remaining < 252) min = EC->bitsarray[EC->clue] + 3 + EC->repbits[remaining] * 2;
         }
     }
-    return best;
+    return min;
 }
 #endif
 
 //100%
 INCLUDE_ASM("util/huff", HUFF_writenum);
 #ifdef SKIP_ASM
-extern "C" void HUFF_writebits_8A78(HuffEncodeContext* s, HUFFMemStruct* out, unsigned int code, unsigned int len)
-    __asm__("HUFF_writebits");
-
-// PORT: the unit declares this with other parameter types; defined under an asm label
-/**
- * Writes a number to the Huffman bit stream as a size prefix followed by the offset within that size class.
- *
- * For values below 0xFC the bit count and base come from the context's tables (+0xD44 and +0x1134, one entry per
- * value); larger values fall into fixed classes: 6 bits from 0xFC, 7 from 0x1FC, ... 16 from 0x3FFFC, 17 from 0x80000
- * and 18 from 0x100000. It then calls HUFF_writebits twice: the value 1 in bits + 1 bits (the prefix) and @p num minus
- * the base in bits + 2 bits. Called by HUFF_pack and by HUFF_writeexp.
- *
- * @param encodeContext    the encoder context (On Tour HuffEncodeContext)
- * @param out  the output stream (HUFFMemStruct)
- * @param num    the number to write
- */
-extern "C" void HUFF_writenum(HuffEncodeContext* encodeContext, HUFFMemStruct* out, unsigned int num)
+// A number: a one after as many zeros as tell the length, then the distance from the first number of that length.
+extern "C" void HUFF_writenum(HuffEncodeContext* EC, HUFFMemStruct* dest, unsigned int num)
 {
     unsigned int base;
     unsigned int bits;
     if (num < 0xFC) {
-        bits = encodeContext->repbits[num];
-        base = encodeContext->repbase[num];
+        bits = EC->repbits[num];
+        base = EC->repbase[num];
     } else if (num < 0x1FC) {
         bits = 6;
         base = 0xFC;
@@ -818,102 +680,66 @@ extern "C" void HUFF_writenum(HuffEncodeContext* encodeContext, HUFFMemStruct* o
         bits = 18;
         base = 0x100000;
     }
-    HUFF_writebits_8A78(encodeContext, out, 1, bits + 1);
-    HUFF_writebits_8A78(encodeContext, out, num - base, bits + 2);
+    HUFF_writebits(EC, dest, 1, bits + 1);
+    HUFF_writebits(EC, dest, num - base, bits + 2);
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("util/huff", HUFF_writeexp);
 #ifdef SKIP_ASM
-extern void HUFF_writebits_8C30(HuffEncodeContext *, HUFFMemStruct *, int, int) __asm__("HUFF_writebits");
-
-extern "C" void HUFF_writeexp_impl(HuffEncodeContext *self, HUFFMemStruct *out, int y) __asm__("HUFF_writeexp");
-/**
- * Writes an escaped symbol: the escape code, a zero count, then the symbol itself as a raw 9-bit value.
- *
- * The escape symbol is the context's +0x2DCC entry; its bit pattern comes from the code table (+0x2964) and its length
- * from the length table (+0x2564), written with HUFF_writebits. Then HUFF_writenum writes 0 and
- * HUFF_writebits writes @p y in 9 bits.
- *
- * @param out  the output stream (HUFFMemStruct)
- * @param y  the symbol to write
- */
-extern "C" void HUFF_writeexp_impl(HuffEncodeContext *self, HUFFMemStruct *out, int y) {
-    HUFF_writebits_8C30(self, out, self->patternarray[self->clue], self->bitsarray[self->clue]);
-    HUFF_writenum(self, out, 0);
-    HUFF_writebits_8C30(self, out, y, 9);
+// A byte written out, after the clue.
+extern "C" void HUFF_writeexp(HuffEncodeContext* EC, HUFFMemStruct* dest, unsigned int code)
+{
+    HUFF_writebits(EC, dest, EC->patternarray[EC->clue], EC->bitsarray[EC->clue]);
+    HUFF_writenum(EC, dest, 0);
+    HUFF_writebits(EC, dest, code, 9);
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("util/huff", HUFF_writecode);
 #ifdef SKIP_ASM
-struct HS_8CA8 { char pad[0x2564]; int a[256]; int b[0x11A]; int cur; };
-extern "C" void HUFF_writebits(HS_8CA8 *, int, int, int);
-extern "C" void HUFF_writeexp(HS_8CA8 *, int, int);
-
-/**
- * Writes one symbol's Huffman code to the bit stream.
- *
- * If @p idx is the escape symbol (+0x2DCC) it goes through HUFF_writeexp; otherwise HUFF_writebits writes
- * its bit pattern (code table +0x2964) with its length (length table +0x2564).
- *
- * @param x    the output stream (HUFFMemStruct)
- * @param idx  the symbol to write
- */
-extern "C" void HUFF_writecode(HS_8CA8 *self, int x, int idx) {
-    if (idx == self->cur) {
-        HUFF_writeexp(self, x, idx);
+extern "C" void HUFF_writecode(HuffEncodeContext* EC, HUFFMemStruct* dest, unsigned int code)
+{
+    if (code == EC->clue) {
+        HUFF_writeexp(EC, dest, code);
         return;
     }
-    HUFF_writebits(self, x, self->b[idx], self->a[idx]);
+    HUFF_writebits(EC, dest, EC->patternarray[code], EC->bitsarray[code]);
 }
 #endif
 
 //100%
 INCLUDE_ASM("util/huff", HUFF_init);
 #ifdef SKIP_ASM
-struct HuffState_8CF8 {
-    char pad0[0xD44];
-    unsigned int len[252];      // 0xD44
-    unsigned int base[252];     // 0x1134
-};
-
-/**
- * Fills the Huffman encoder's length and base tables for byte values 0 to 251.
- *
- * Values are grouped in runs of 4, 8, 16, 32, 64 and 128: each run gets the extra-bit count 0 to 5 in len[] and
- * its first value (0, 4, 12, 28, 60, 124) in base[].
- *
- * @param EC  the encoder state (On Tour HuffEncodeContext*)
- */
-extern "C" void HUFF_init(HuffState_8CF8* EC)
+// The lengths that HUFF_writenum writes the numbers below 252 with.
+extern "C" void HUFF_init(HuffEncodeContext* EC)
 {
     unsigned int i;
     for (i = 0; i < 4; i++) {
-        EC->len[i] = 0;
-        EC->base[i] = 0;
+        EC->repbits[i] = 0;
+        EC->repbase[i] = 0;
     }
     for (; i < 12; i++) {
-        EC->len[i] = 1;
-        EC->base[i] = 4;
+        EC->repbits[i] = 1;
+        EC->repbase[i] = 4;
     }
     for (; i < 28; i++) {
-        EC->len[i] = 2;
-        EC->base[i] = 12;
+        EC->repbits[i] = 2;
+        EC->repbase[i] = 12;
     }
     for (; i < 60; i++) {
-        EC->len[i] = 3;
-        EC->base[i] = 28;
+        EC->repbits[i] = 3;
+        EC->repbase[i] = 28;
     }
     for (; i < 124; i++) {
-        EC->len[i] = 4;
-        EC->base[i] = 60;
+        EC->repbits[i] = 4;
+        EC->repbase[i] = 60;
     }
     for (; i < 252; i++) {
-        EC->len[i] = 5;
-        EC->base[i] = 124;
+        EC->repbits[i] = 5;
+        EC->repbase[i] = 124;
     }
 }
 #endif
@@ -925,21 +751,11 @@ INCLUDE_ASM("util/huff", HUFF_analysis);
 // (Copyright 2025 Electronic Arts Inc., published under the GNU General Public License, version 3 or later; the
 // original file: Copyright (C) Electronic Arts Canada Inc. 1995-2002). This function stays under GPL v3; the
 // repository's CC0 dedication does not apply to it (README, License).
-extern "C" void HUFF_maketree(HuffEncodeContext *self);
-extern "C" int HUFF_minrep(HuffEncodeContext *self, unsigned remaining, unsigned n);
-/**
- * Plans the Huffman coding of a buffer: which unused bytes become the clue codes and every symbol's length and code.
- *
- * Counts the bytes, the deltas and the runs, takes the two longest ranges of unused bytes as the clues for runs and
- * deltas, and builds a first tree with their counts. With its lengths it counts again, each run and delta as the
- * cheaper form, and builds the second tree. Codes longer than @p chainsaw bits are shortened by grafting. At the end
- * the symbols are sorted by length (sortptr) and get their codes (patternarray).
- *
- * @param EC        the encoder's context: the buffer, its end and length are set
- * @param opt       what is allowed: bit 0 runs, 1 more run lengths, 2 deltas, 3 codes other than 8 bits; bit 5 forces
- *                  a clue byte
- * @param chainsaw  the longest code in bits
- */
+//
+// Chooses the clue bytes among those that don't occur (the first for runs, dclue's for differences), then every byte's
+// code, in two passes: the first counts the bytes, the second what will be written with the codes of the first.
+// opt: 1 runs, 2 a clue for each short run, 4 differences, 8 codes of other than 8 bits, 32 at least one clue.
+// chainsaw is the longest code, in bits.
 extern "C" void HUFF_analysis(HuffEncodeContext *EC, unsigned int opt, unsigned int chainsaw)
 {
     unsigned char           *bptr1;
@@ -1405,27 +1221,12 @@ extern "C" void HUFF_analysis(HuffEncodeContext *EC, unsigned int opt, unsigned 
 //100%
 INCLUDE_ASM("util/huff", HUFF_pack);
 #ifdef SKIP_ASM
-extern "C" void huffBits_9A48(void* s, void* out, unsigned int code, unsigned int len) __asm__("HUFF_writebits");
-extern "C" void huffSym_9A48(void* s, void* out, unsigned int sym) __asm__("HUFF_writecode");
-
-/**
- * Writes the packed stream: code table, symbol order, then the data as literals, clue-coded runs and byte
- * deltas, then an end code.
- *
- * Each run is coded the cheapest of three ways (literal repeats, a clue code and length, or repeat codes).
- *
- * @param vs  the encoder context (On Tour HuffEncodeContext* EC)
- * @param out  the output buffer (On Tour HUFFMemStruct* dest)
- * @param opt  packing options (On Tour opt)
- */
-// Huffman pack: writes the clue byte, code-length counts and the move-to-front symbol order, then
-// codes src..srcend with literals, clue-coded runs and delta codes, and ends with an end code.
-// Locals are reused the way the original does (run doubles as the MTF cursor, last holds the order
-// value, k is also the "coded as delta" flag, d becomes the delta code index); the register
-// allocation depends on that reuse.
-extern "C" void HUFF_pack(HuffEncodeContext* vs, HUFFMemStruct* out, int opt)
+// Writes the header after the sizes, the data and the end. A run is written the shortest of three ways: byte by byte, as
+// the clue and its length, or with the clues that stand for a length each. Some locals have two uses, which retail's
+// registers need: run is also the place in the table of bytes, last the byte looked for there, k tells that a
+// difference was written.
+extern "C" void HUFF_pack(HuffEncodeContext* EC, HUFFMemStruct* dest, int opt)
 {
-    HuffEncodeContext* encoder = vs;
     unsigned int i;
     unsigned int k;
     unsigned int repCount;
@@ -1435,59 +1236,59 @@ extern "C" void HUFF_pack(HuffEncodeContext* vs, HUFFMemStruct* out, int opt)
     unsigned int mode;
     unsigned char* srcPtr;
 
-    huffBits_9A48(encoder, out, encoder->clue, 8);
-    for (i = 1; i <= encoder->mostbits; i++)
-        HUFF_writenum(encoder, out, encoder->bitnum[i]);
+    HUFF_writebits(EC, dest, EC->clue, 8);
+    for (i = 1; i <= EC->mostbits; i++)
+        HUFF_writenum(EC, dest, EC->bitnum[i]);
     for (i = 0; i < 256; i++)
-        encoder->qleapcode[i] = 0;
+        EC->qleapcode[i] = 0;
     run = 0xFF;
-    for (i = 0; i < encoder->codes; i++) {
+    for (i = 0; i < EC->codes; i++) {
         int n = -1;
-        last = encoder->sortptr[i];
+        last = EC->sortptr[i];
         do {
             run = (run + 1) & 0xFF;
-            if (!encoder->qleapcode[run])
+            if (!EC->qleapcode[run])
                 n++;
         } while (last != run);
-        encoder->qleapcode[run] = 1;
-        HUFF_writenum(encoder, out, n);
+        EC->qleapcode[run] = 1;
+        HUFF_writenum(EC, dest, n);
     }
-    mode = encoder->clues;
+    mode = EC->clues;
     if (mode == 0)
-        encoder->clue = 32000;
-    srcPtr = encoder->buffer;
+        EC->clue = 32000;
+    srcPtr = EC->buffer;
     last = 0x100;
-    while (srcPtr < encoder->bufptr) {
+    while (srcPtr < EC->bufptr) {
         i = *srcPtr++;
         if (i == last) {
             unsigned char* lim = srcPtr + 30000;
-            if (encoder->bufptr < lim)
-                lim = encoder->bufptr;
+            if (EC->bufptr < lim)
+                lim = EC->bufptr;
             run = 0;
-            mode = encoder->clues;
+            mode = EC->clues;
             if (srcPtr < lim) {
                 do {
                     i = *srcPtr++;
                     run++;
                 } while (i == last && srcPtr < lim);
             }
-            unsigned int cost1 = run * encoder->bitsarray[last];
+            unsigned int cost1 = run * EC->bitsarray[last];
             unsigned int cost2 = 32000;
             unsigned int cost3 = 32000;
             if (mode != 0) {
-                if (encoder->count[encoder->clue] != 0) {
+                if (EC->count[EC->clue] != 0) {
                     cost2 = 20;
                     if (run < 252)
-                        cost2 = encoder->bitsarray[encoder->clue] + 3 + encoder->repbits[run] * 2;
+                        cost2 = EC->bitsarray[EC->clue] + 3 + EC->repbits[run] * 2;
                 }
                 if (mode >= 2) {
                     rem = run;
                     cost3 = 0;
                     for (k = mode - 1; k != 0; k--) {
-                        if (encoder->count[encoder->clue + k] != 0) {
+                        if (EC->count[EC->clue + k] != 0) {
                             repCount = rem / k;
                             rem -= repCount * k;
-                            cost3 += repCount * encoder->bitsarray[encoder->clue + k];
+                            cost3 += repCount * EC->bitsarray[EC->clue + k];
                         }
                     }
                     if (rem != 0)
@@ -1496,158 +1297,132 @@ extern "C" void HUFF_pack(HuffEncodeContext* vs, HUFFMemStruct* out, int opt)
             }
             if (cost1 <= cost2 && cost1 <= cost3) {
                 while (run--)
-                    huffSym_9A48(encoder, out, last);
+                    HUFF_writecode(EC, dest, last);
             } else if (cost2 < cost3) {
-                huffBits_9A48(encoder, out, encoder->patternarray[encoder->clue], encoder->bitsarray[encoder->clue]);
-                HUFF_writenum(encoder, out, run);
+                HUFF_writebits(EC, dest, EC->patternarray[EC->clue], EC->bitsarray[EC->clue]);
+                HUFF_writenum(EC, dest, run);
             } else {
                 rem = run;
                 for (k = mode - 1; k != 0; k--) {
-                    if (encoder->count[encoder->clue + k] != 0) {
+                    if (EC->count[EC->clue + k] != 0) {
                         repCount = rem / k;
                         rem -= repCount * k;
                         while (repCount--)
-                            huffSym_9A48(encoder, out, encoder->clue + k);
+                            HUFF_writecode(EC, dest, EC->clue + k);
                     }
                 }
             }
         }
         k = 0;
-        if (((int)encoder->dclues) != 0) {
+        if (EC->dclues) {
             int diff = i - last;
-            if (diff <= encoder->maxdelta && diff >= encoder->mindelta) {
-                diff = (diff - 1) * 2 + encoder->dclue;
+            if (diff <= EC->maxdelta && diff >= EC->mindelta) {
+                diff = (diff - 1) * 2 + EC->dclue;
                 if (i < last)
-                    diff = ((last - i) - 1) * 2 + encoder->dclue + 1;
-                if (encoder->bitsarray[diff] < encoder->bitsarray[i]) {
-                    huffBits_9A48(encoder, out, encoder->patternarray[diff], encoder->bitsarray[diff]);
+                    diff = ((last - i) - 1) * 2 + EC->dclue + 1;
+                if (EC->bitsarray[diff] < EC->bitsarray[i]) {
+                    HUFF_writebits(EC, dest, EC->patternarray[diff], EC->bitsarray[diff]);
                     k = 1;
                 }
             }
         }
         last = i;
         if (!k)
-            huffSym_9A48(encoder, out, i);
+            HUFF_writecode(EC, dest, i);
     }
-    huffBits_9A48(encoder, out, encoder->patternarray[encoder->clue], encoder->bitsarray[encoder->clue]);
-    HUFF_writenum(encoder, out, 0);
-    huffBits_9A48(encoder, out, 2, 2);
-    huffBits_9A48(encoder, out, 0, 7);
+    HUFF_writebits(EC, dest, EC->patternarray[EC->clue], EC->bitsarray[EC->clue]);
+    HUFF_writenum(EC, dest, 0);
+    HUFF_writebits(EC, dest, 2, 2);
+    HUFF_writebits(EC, dest, 0, 7);
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("util/huff", HUFF_packfile);
 #ifdef SKIP_ASM
-extern "C" void HUFF_init_9F60(HuffEncodeContext* s) __asm__("HUFF_init");
-extern "C" void HUFF_writebits_9F60(HuffEncodeContext* s, HUFFMemStruct* out, unsigned int code, unsigned int len) __asm__("HUFF_writebits");
-
-/**
- * Packs a buffer with a Huffman header: 0x30FB-0x35FB by delta mode, plus the sizes.
- *
- * The odd header forms (0x31FB...) also store @p len when it differs from the input length.
- *
- * @param EC  the encoder context
- * @param in  the input (On Tour HUFFMemStruct* infile)
- * @param out  the output; its length is set to the packed size
- * @param len  the original (unpacked) length
- * @param mode  delta mode: 0 none, 1 or 2 delta passes
- * @return the packed size in bytes
- */
-extern "C" int HUFF_packfile(HuffEncodeContext* EC, HUFFMemStruct* in, HUFFMemStruct* out, int len, int mode)
+// Packs a file whose length was ulen before the difference passes.
+extern "C" int HUFF_packfile(HuffEncodeContext* EC, HUFFMemStruct* infile, HUFFMemStruct* outfile, int ulen, int deltaed)
 {
+    enum { kOptions = 57, kLongestCode = 15 };
     unsigned int i;
-    unsigned int code;
+    unsigned int type;
     EC->packbits = 0;
     EC->workpattern = 0;
     EC->masks[0] = 0;
     for (i = 1; i < 17; i++) {
         EC->masks[i] = EC->masks[i - 1] * 2 + 1;
     }
-    HUFF_init_9F60(EC);
-    EC->buffer = (unsigned char*)in->ptr;
-    {
-        int n = in->len;
-        EC->flen = n;
-        EC->ulen = n;
-        EC->bufptr = EC->buffer + n;
-    }
-    out->len = 0;
+    HUFF_init(EC);
+    EC->buffer = (unsigned char*)infile->ptr;
+    int len = infile->len;
+    EC->flen = len;
+    EC->ulen = len;
+    EC->bufptr = EC->buffer + len;
+    outfile->len = 0;
     EC->packbits = 0;
     EC->workpattern = 0;
     EC->plen = 0;
-    HUFF_analysis(EC, 57, 0xF);
-    if (len == in->len) {
-        code = 0;
-        if (mode == 0) code = 12539;
-        else if (mode == 1) code = 13051;
-        else if (mode == 2) code = 13563;
-        HUFF_writebits_9F60(EC, out, code, 16);
-        HUFF_writebits_9F60(EC, out, in->len, 24);
+    HUFF_analysis(EC, kOptions, kLongestCode);
+    if (ulen == infile->len) {
+        type = 0;
+        if (deltaed == 0) type = kHuffPlain;
+        else if (deltaed == 1) type = kHuffDelta;
+        else if (deltaed == 2) type = kHuffDoubleDelta;
+        HUFF_writebits(EC, outfile, type, 16);
+        HUFF_writebits(EC, outfile, infile->len, 24);
     } else {
-        code = 0;
-        if (mode == 0) code = 12795;
-        else if (mode == 1) code = 13307;
-        else if (mode == 2) code = 13819;
-        HUFF_writebits_9F60(EC, out, code, 16);
-        HUFF_writebits_9F60(EC, out, len, 24);
-        HUFF_writebits_9F60(EC, out, in->len, 24);
+        type = 0;
+        if (deltaed == 0) type = kHuffPlain | kHuffTwoSizes;
+        else if (deltaed == 1) type = kHuffDelta | kHuffTwoSizes;
+        else if (deltaed == 2) type = kHuffDoubleDelta | kHuffTwoSizes;
+        HUFF_writebits(EC, outfile, type, 16);
+        HUFF_writebits(EC, outfile, ulen, 24);
+        HUFF_writebits(EC, outfile, infile->len, 24);
     }
-    HUFF_pack(EC, out, 57);
-    return out->len;
+    HUFF_pack(EC, outfile, kOptions);
+    return outfile->len;
 }
 #endif
 
 //100%
 INCLUDE_ASM("util/huff", HUFF_encode);
 #ifdef SKIP_ASM
-/**
- * Huffman-packs a buffer into @p dst, after 0, 1 or 2 byte-delta passes ("huffdeltadata") chosen by the
- * options.
- *
- * Allocates and frees its own "HuffEncodeContext". The output's capacity is not checked.
- *
- * @param src  the data to pack
- * @param len  its length in bytes
- * @param dst  the output buffer
- * @param opts  the delta mode in its first int, or 0 for none
- * @return the packed size, or 0 when the context could not be allocated
- */
-extern "C" int HUFF_encode(void* src, int len, void* dst, int* opts)
+// Packs len bytes and returns the packed length, 0 without the memory to work in. The first of opts, if there are any,
+// is how many times to take differences first: 0, 1 or 2. The room in packed isn't checked.
+extern "C" int HUFF_encode(void* unpacked, int len, void* packed, int* opts)
 {
-    void* deltaBuf = 0;
-    int mode = 0;
-    int result = 0;
-    void* encodeCtx;
-    if (opts) mode = *opts;
-    encodeCtx = cMemMan_alloc(12780, "HuffEncodeContext", 0x20000000, 0);
-    if (encodeCtx) {
-        HUFFMemStruct in;
-        HUFFMemStruct out;
-        switch (mode) {
+    unsigned char* deltaBuffer = 0;
+    int deltaed = 0;
+    int packedLen = 0;
+    if (opts) deltaed = *opts;
+    HuffEncodeContext* EC = new ("HuffEncodeContext", 0x20000000, 0) HuffEncodeContext;
+    if (EC) {
+        HUFFMemStruct infile;
+        HUFFMemStruct outfile;
+        switch (deltaed) {
         case 1:
-            deltaBuf = operator_new(len, "huffdeltadata", 0x20000000, 0);
-            HUFF_deltabytes((unsigned char*)src, (unsigned char*)deltaBuf, len);
-            in.ptr = (char*)deltaBuf;
+            deltaBuffer = new ("huffdeltadata", 0x20000000, 0) unsigned char[len];
+            HUFF_deltabytes((unsigned char*)unpacked, deltaBuffer, len);
+            infile.ptr = (char*)deltaBuffer;
             break;
         case 2:
-            deltaBuf = operator_new(len, "huffdeltadata", 0x20000000, 0);
-            HUFF_deltabytes((unsigned char*)src, (unsigned char*)deltaBuf, len);
-            HUFF_deltabytes((unsigned char*)deltaBuf, (unsigned char*)deltaBuf, len);
-            in.ptr = (char*)deltaBuf;
+            deltaBuffer = new ("huffdeltadata", 0x20000000, 0) unsigned char[len];
+            HUFF_deltabytes((unsigned char*)unpacked, deltaBuffer, len);
+            HUFF_deltabytes(deltaBuffer, deltaBuffer, len);
+            infile.ptr = (char*)deltaBuffer;
             break;
         case 0:
         default:
-            in.ptr = (char*)src;
+            infile.ptr = (char*)unpacked;
             break;
         }
-        in.len = len;
-        out.ptr = (char*)dst;
-        out.len = len;
-        result = HUFF_packfile((HuffEncodeContext*)encodeCtx, &in, &out, len, mode);
-        if (deltaBuf) cMemMan_free(deltaBuf);
-        operator_delete((int*)encodeCtx);
+        infile.len = len;
+        outfile.ptr = (char*)packed;
+        outfile.len = len;
+        packedLen = HUFF_packfile(EC, &infile, &outfile, len, deltaed);
+        if (deltaBuffer) cMemMan_free(deltaBuffer);
+        delete EC;
     }
-    return result;
+    return packedLen;
 }
 #endif

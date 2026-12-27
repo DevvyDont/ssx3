@@ -29,6 +29,7 @@
 #include "bx/memory.h"
 #include "ealib/mem.h"
 #include "fe/festaterewards.h"
+#include "util/huff.h"
 
 //100%
 INCLUDE_ASM("replay/frameptr", begin__16cReplayHighlightP12cReplayFramePC11tRiderStats);
@@ -292,8 +293,6 @@ short cReplayFramePtr::peekObjNodeType()
 //100%
 INCLUDE_ASM("replay/frameptr", loadBlock__15cReplayFramePtrPPcP13tFramePtrSave);
 #ifdef SKIP_ASM
-extern "C" int HUFF_decode(void* src, int a, char* dst);
-
 /**
  * Loads a saved replay frame block: unpacks the saved bytes into Block and rewinds the read cursor.
  *

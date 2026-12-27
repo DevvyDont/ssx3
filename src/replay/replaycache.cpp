@@ -16,10 +16,10 @@
 #include "ealib/mem.h"
 #include "fe/ovstate.h"
 #include "libc.h"
+#include "util/huff.h"
 
 #ifdef SKIP_ASM
 extern "C" void MEM_fill(void* dst, int c, int n);
-extern "C" int HUFF_decode(void* src, int a, void* dst);
 #endif
 
 //100%

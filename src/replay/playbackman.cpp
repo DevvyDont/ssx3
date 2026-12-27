@@ -25,6 +25,7 @@
 #include "ealib/threads.h"
 #include "fe/ovstate.h"
 #include "libc.h"
+#include "util/huff.h"
 
 //100%
 INCLUDE_ASM("replay/playbackman", __12cPlaybackMani);
@@ -605,8 +606,6 @@ int cPlaybackMan::findFileById(int id)
 //100%
 INCLUDE_ASM("replay/playbackman", setupFile__12cPlaybackMani);
 #ifdef SKIP_ASM
-extern "C" int HUFF_decode(void* src, int a, void* dst);
-
 /**
  * Unpacks playback file entry @p idx into the current frame (CurrentFrame), or clears that frame when the file has
  * no data.
