@@ -594,7 +594,7 @@ option (`SSX3_SERVER=ADDR:PORT` goes through getaddrinfo, so `0.0.0.0` or a Tail
 |---|---|---|
 | Machine | Windows 11 Pro, Ryzen 9 9950X3D | a Proxmox VM: Ryzen 5 3600, GTX 1660, Windows 11 Home |
 | Tailscale IP | <a tailnet address> | <a tailnet address> |
-| Reached by | WSL interop (`cmd.exe`): WSL's NAT drops UDP from Windows to Linux, so every process is the Windows exe | Windows OpenSSH (`DevClaude`, a key), no desktop session: hidden null-renderer processes only |
+| Reached by | WSL interop (`cmd.exe`): WSL's NAT drops UDP from Windows to Linux, so every process is the Windows exe | Windows OpenSSH (an account of its own, a key), no desktop session: hidden null-renderer processes only |
 | Folder | `%TEMP%\ssx3_xpc` (local disk: a write to the `\\wsl.localhost` share takes 40-120 ms, §8.5's note) | `C:\ssx3test\n1i` |
 
 - **The path.** `tailscale ping` reports a direct path (the second PC's public endpoint, no DERP relay). The round
