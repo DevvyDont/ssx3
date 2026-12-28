@@ -2349,7 +2349,8 @@ def main():
                     "REAL_TIME")
     ap.add_argument("--commit", type=int, default=3600, help="ticks between a world segment's commits")
     ap.add_argument("--sandbox", action="store_true", help="the servers in the box's sandbox (race_sandbox.py)")
-    ap.add_argument("--char-a", type=int, default=4, help="the first player's rider (0-9)")
+    ap.add_argument("--char-a", type=int, default=6, help="the first player's rider (0-9; not 4: the offline table's "
+                    "default, which hid the lodge storing points on the offline rider)")
     ap.add_argument("--char-b", type=int, default=3, help="the second player's rider (0-9)")
     ap.add_argument("--career-a", default="", help="the first player's start career: a career file, or a preset of "
                     "craft()'s: peaks (all open), last (all done but one event), eve (Peak 2 a medal away) (a test "

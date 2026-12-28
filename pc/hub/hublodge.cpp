@@ -332,7 +332,12 @@ int Pin(cUIEngine* engine, int mode, const PcCtmCareer* c, const char* base, int
     cBENewPlayerInterface_setPlayerCtrlID(np, 0, 0);
     cBENewPlayerInterface_setPlayerCharID(np, 0, character);
     cBENewPlayerInterface_setPlayerCheatCharID(np, 0, gL.cheatStart);
-    cBELibrary_playerDB[0].cCheatCharacterID = (signed char)gL.cheatStart;     // (the table too: see OrderJson)
+    // The player table too: the interface only stages its copy, and the lodge's screens read the table. Buy Attributes
+    // pays for and stores its points with cBELibrary_getCharacterID(0): with another offline rider in the table they
+    // went to that rider's record, and the order found nothing changed. Restore puts the whole row back.
+    cBELibrary_playerDB[0].iControllerID = 0;
+    cBELibrary_playerDB[0].cCharacterID = (signed char)character;
+    cBELibrary_playerDB[0].cCheatCharacterID = (signed char)gL.cheatStart;     // (see OrderJson)
     return 1;
 }
 
