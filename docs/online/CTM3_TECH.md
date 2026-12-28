@@ -382,6 +382,16 @@ inside a simulation two machines share. So: a boundary.
   difference would hold the sections loaded since the start (8.3 MB of disc data [M K0 B]): never sent (rule 1).
   Fallback: the regroup (no partner snapshot, a failed check, a desync during the join). The server's own snapshot
   cannot serve it (Linux image, Windows client).
+- **A co-op rider back from its lodge (round LODGE1): its own snapshot.** Its game keeps the newest hash-confirmed
+  snapshot of the world as it leaves (56 MB of host memory, nothing on disk), loads the segment again on Continue,
+  replays the section commits from its own disc, puts its own snapshot back and catches up from the server's frames;
+  the partner rides on and loads nothing. Nothing from the partner's process comes into it: the exchange is with the
+  server alone. The lodge's purchases ride in on one tick: the hub hands the career the lodge left to the segment's
+  server (`career SLOT HASH` in its control file), the server sends it to both games ahead of the unpark, and every
+  machine changes the rider's record at the unpark's tick; that rider's commits are made from that career on. A
+  parked rider's record earns nothing, so the change loses nothing; what the partner earns meanwhile is the partner's
+  own career's, as in every park. A visit over 4 minutes, a new process, or any failed step: the regroup. The parts,
+  the limits and the numbers: section 11, LODGE1.
 - **A partner who joins later** (drop-in co-op, at the lodge or between events): a regroup (a segment start).
 - **A desync:** the snapshot resync (SESSION.md 18). A trimmed world segment has no reload from tick 0: the fallback
   is the snapshot join (co-op) or a commit and a new segment (solo).
@@ -1418,6 +1428,48 @@ proves the trusted pipeline end to end; co-op builds on it.
   - **The user's call (2026-12-22): off for 0.10.0.** The server's `SSX3_NET_SNAPJOIN` and the hub's
     `SSX3_HUB_SNAPJOIN` default to off since fork f8a4c25b (1 turns each on: tests), so a dropped member's
     Continue regroups (K12's). The code stays, to revisit with the 64-bit build (CFG, a wider image layout).
+- **LODGE1's notes for later rounds** (fork pc/net/snapjoin.cpp's own-snapshot half and stream 5, pc/net/heapbase.cpp,
+  pc/ctm/gear.cpp, pc/ctm/ctm.cpp's swaps, world.cpp's `Unpark`; career_sessions.py `CTM_LODGEJOIN`; ctm_session.py's
+  `lodge` and `lodgefail`):
+  - **Why a snapshot fits another load.** What a rollback keeps live (the sound's and the file layer's state, the
+    renderer's caches) points into the game's heap, so the new load must place every block where the old one did.
+    It does once two things are out of the way at the load's start (heapbase.cpp): the front end's string files,
+    unloaded there and no later, and the small-block pools. Some 50 of their slots outlive a world or are the
+    menus', elsewhere each time; a co-op world therefore takes its slots from a line up (`kLine`), the rest from the
+    pool's start, the free lists are put in order at the load's start, its first block and `gainFocus`, and every
+    allocation looks at the side it is due (`PcHeapBaseAlloc`: the menus load while the world still runs and frees). The same
+    slots in use is not enough to see (the hash of the first version was equal, and other objects sat in them):
+    `SSX3_HEAP_LIST=DIR` writes every block with its first words. The mounted archives' nodes went to the
+    presentation pool (host/plat/rollset.c). A return whose layout differs from the snapshot's is a regroup.
+  - **Texture ids are such a table too.** The restored state holds them (models, the HUD); the renderer's list gave the
+    id freed last, so a later load numbered the same textures otherwise, and the returning player saw skin on the boost
+    meter and riders without their clothes: every hash right, only a picture showed it. A co-op world now takes the
+    lowest free id from `kWorldTexture` up, all else the ids below (`GfxTextureSide`), and a return whose textures are
+    not the snapshot's by id, name and size is a regroup (`OwnTextures`).
+  - **What is still moved by hand:** pointers to the host's objects, and pointers into the presentation pool, which
+    take this load's value at the same place or are found by the block's name and size (`PoolPointers`). Before
+    this and the line above, the second leave after a return crashed in the world painter's list, 3 runs of 3; which
+    of the two it was, was not separated.
+  - **The look** (gear.cpp): the simulation keeps the model the world was loaded with; the machines that draw build
+    a second one from the disc's files in the presentation pool, a file a frame, and draw it in the first one's pose.
+    New cloth does not blow about and the shadow keeps the old outline until the next load.
+  - **The wait grows with the visit:** the catch-up plays every tick since the snapshot, 1.7 ms each at best and
+    about 4.7 ms on a PC busy with other games: 3 minutes away cost 77 s behind the loading screen there. The hub
+    regroups after 150 s (`CTM_SNAPJOIN_S`).
+  - **Every way out ends in the regroup, and soon:** a client that cannot join says so (FAIL, also before its first
+    REQ), and a return the server will not take as a join (over the longest visit, switched off) fails as it
+    connects. Both once waited for a clock (90 s and 150 s): `lodgefail` fails a regroup slower than a minute.
+  - **The world can end while a rider loads its way back** (the partner's gate, a Transport, a refused return): the
+    load is called off at its barrier. The overlay's "go on" it left (`cOVStateManager_mStatus`) crashed the next
+    world's first update; an online load clears it now (`PcHook_game_load`; round R5C had met the same static).
+  - **Where it comes back:** at the station's start (session point 0, off at 30 km/h), as the game's own entry to a
+    station (`cRider::initAlways`) and as both riders do after a regroup. The door was tried first: there it stands
+    against the building, drifts along the wall and in 3 returns of 6 hardly got away (81 to 303 units in the time of
+    1,160). Only turned away from the door was tried.
+  - **Limits:** 16 visits a segment and rider; a re-run of a world segment's input log would not know a visit's
+    career (world segments write none).
+  - Test switches: `SSX3_NET_LODGEJOIN=0` (server) or `SSX3_HUB_LODGEJOIN=0`: every return regroups;
+    `SSX3_NET_LODGE_TICKS`: the longest visit; `SSX3_NET_SNAPJOIN_FAIL=keep|list|restore|hash|career`.
 - **K11b's notes for later rounds** (fork pc/ctm/event_trick.cpp's and event_peak.cpp's co-op parts, event.cpp's
   co-op ranking and `PcCtmEventCoopResult`'s kind, world.cpp's Transport lock, coophud.cpp's texts by kind, four
   `PC_HOOK` lines in src/main/gamemode.cpp; hub_stub.py; HUB.md 86; tests in the report):

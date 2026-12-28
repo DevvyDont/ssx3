@@ -5862,6 +5862,13 @@ segments; an event segment's drop is K12's park and regroup; solo, races, Free R
   game memory, bounded to its own rollback set; the career record and boards stay the server's (CTM3_TECH.md 3).
   Round K12c: the server takes the restore only when the joiner's state hash of the restored tick is its own, and
   the joiner refuses received words of two pointer shapes (CTM3_TECH.md 11, K12c's notes: what remains).
+- **Round LODGE1: back from the lodge** (`CTM_LODGEJOIN`, on; `SSX3_HUB_LODGEJOIN=0`: the regroup): a member in its
+  lodge whose partner rides the world on gets the running segment again on Continue, with `joins` one higher (its
+  client's cue to take the same segment again) and the careers the segment was loaded with. When the lodge changed its career, the hub first
+  writes the file beside the segment's own and `career SLOT HASH` into the server's control file. The server's
+  `[ctm] unpark slot S race_tick T career H|- after commit N` names the career the rider rides from there: the part's
+  commits must be made from it. Another one than the account's own: the regroup, its commits left out and the
+  partner's still stored.
 - **Tests:** the career self-test's K12b part (the drop's park, the Continue's same token and no regroup, the unpark
   line, the commits in pairs again, the chain whole); K12's regroup part runs with the join off.
 

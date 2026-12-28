@@ -4053,5 +4053,12 @@ A co-op career world rider whose process died rejoins from its partner's snapsho
   restored tick (PcNetGlueHash). The server keeps its own of every check tick (taken at the entry of the frame after
   it, where a snapshot of that tick is taken; the last 2,048) and ends the join only when they are equal, else FAIL
   (the regroup). The joiner runs no tick between DONE and the server's echo.
+- **Round LODGE1 (protocol 19): a rider back from its lodge.** The same messages with the server alone: REQ and
+  COMMITS, no partner exchange, DONE with the state hash of the client's own snapshot. Stream 5 is the server's own,
+  to one client, acknowledged and resent as DATA is: a rider's career (`kGiveCareer`: its visit's number, the file)
+  or a scheduled command (`kGiveCmd`: those the server had scheduled past the restored tick). The server echoes DONE
+  once the joiner has them all, and schedules the unpark once both games have the career; 20 s without: the regroup.
+  From the park on the server keeps its frames back to the visit's start (`PcNetServerLogKeep`), at most the longest
+  visit; a client trims its frames behind the tick it has reached, not behind the newest that came.
 - **net_selftest:** JOIN's round trip, its short and over-long refusals (TestCodecs), and the fuzz decoder's seed
   (sectest.cpp). `PcNetReadHead` reads types up to JOIN.
