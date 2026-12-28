@@ -68,7 +68,6 @@
 #include "fe/ovstatemanager.h"
 #include "fe/ovstates.h"
 #include "main/ssxappdtor.h"
-#include "seg/dirtynet.h"
 #include "sound/audiointerface.h"
 #include "util/bxps2memcard.h"
 #include "util/objectinterface.h"

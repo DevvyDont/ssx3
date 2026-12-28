@@ -25,7 +25,7 @@
 #include "replay/playbackman.h"
 #include "replay/replay.h"
 #include "scripter/ssxscriptengine.h"
-#include "seg/dirtynet.h"
+#include "dirtysock/netconn.h"
 #include "sound/audiointerface.h"
 #include "sound/icepick/worldsound.h"
 #include "sound/ssxaudio.h"

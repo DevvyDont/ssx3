@@ -18,7 +18,7 @@
 #include "bx/memory.h"
 #include "ealib/threads.h"
 #include "fe/ovstate.h"
-#include "seg/dirtynet.h"
+#include "dirtysock/netconn.h"
 
 //100%
 INCLUDE_ASM("online/commsystem", cCommSystem_construct);
@@ -58,8 +58,6 @@ INCLUDE_ASM("online/commsystem", __11cCommSystem);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void ccs_6448(void *, int, int) __asm__("MEM_fill");
-extern "C" void ccs_3B18(void *) __asm__("NetConnStartup");
-extern char str_www_ea_com[];
 /**
  * Constructs the comm system: its message-element pool, the channel slot and an idle net connection.
  *
@@ -90,7 +88,7 @@ cCommSystem::cCommSystem()
     mBroadBand = 0;
     mInterfaceType = 1;
     mNetConnState = kNetConn_Idle;
-    ccs_3B18(str_www_ea_com);
+    NetConnStartup("www.ea.com");
 }
 #endif
 
@@ -133,7 +131,6 @@ char* cCommSystem::getSignature() {
 INCLUDE_ASM("online/commsystem", update__11cCommSystem);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" int NetConnConnect(void* params, int a);
 extern "C" void netConnFailed__11cCommSystemi(cCommSystem* self, int reason);
 extern "C" void cCommSystem_netConnLocalAddr(cCommSystem* self, int* out);
 // cCommSystem::mNetConns: the 'netw'/'list' reply buffer (cCommSystem_netConnQuery), 10 entries of 0x100 bytes; +0x80
@@ -429,8 +426,6 @@ void cCommSystem::freeCommMsgElem(tCommMsgElem* node)
 //100%
 INCLUDE_ASM("online/commsystem", cCommSystem_netConnQuery);
 #ifdef SKIP_ASM
-extern "C" int NetConnQuery_5F20(const char *, void *, int) __asm__("NetConnQuery");
-
 /**
  * Reads the list of network configurations into cCommSystem::mNetConns.
  *
@@ -442,7 +437,7 @@ extern "C" int NetConnQuery_5F20(const char *, void *, int) __asm__("NetConnQuer
  * @return 1
  */
 extern "C" int cCommSystem_netConnQuery(void *commSystem, const char* listParam) {
-    cCommSystem_mNumNetConn = NetConnQuery_5F20(listParam, cCommSystem::mNetConns, 10);
+    cCommSystem_mNumNetConn = NetConnQuery(listParam, cCommSystem::mNetConns, 10);
     return 1;
 }
 #endif

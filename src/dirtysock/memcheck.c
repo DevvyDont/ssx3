@@ -1,99 +1,73 @@
 #include "common.h"
-#include "ealib/lobbyapi.h"
+#include "dirtysock/lobbymd5.h"
+#include "dirtysock/lobbyutil.h"
+
+// DirtySock's memory check: the server names ranges of memory and gets their digest back, to see whether the program
+// was changed. These functions were matched in peak3project's fork (github.com/peak3project/ssx3).
 
 //100%
 INCLUDE_ASM("dirtysock/memcheck", LobbyUtil_parseHex);
 #ifdef SKIP_ASM
-/**
- * Parses a hexadecimal number (digits 0-9, a-f, A-F) from text.
- *
- * Stops at the first other character; no prefix or sign is accepted.
- *
- * @param cursor  the text
- * @param out  receives the value
- * @return the position after the digits
- */
-// From peak3project's fork (github.com/peak3project/ssx3).
-char* LobbyUtil_parseHex(char* cursor, int* out) {
-    int value = 0;
+#define IS_HEX_DIGIT(c) \
+    ((unsigned char)((c) - '0') < 10 || (unsigned char)((c) - 'a') < 6 || (unsigned char)((c) - 'A') < 6)
+
+// Returns what follows the number.
+char* LobbyUtil_parseHex(char* text, unsigned int* value) {
+    int number = 0;
     int digit;
-    for (;; cursor++) {
-        if ((unsigned char)(*(unsigned char*)cursor - '0') < 10 || (unsigned char)(*(unsigned char*)cursor - 'a') < 6 || (unsigned char)(*(unsigned char*)cursor - 'A') < 6) {
-            digit = *cursor;
+
+    for (;; text++) {
+        if (IS_HEX_DIGIT(*(unsigned char*)text)) {
+            digit = *text;
             if (digit >= ':') {
                 digit = (char)(digit + 9);
             }
-            value = (value << 4) | (digit & 0xF);
+            number = (number << 4) | (digit & 0xF);
             continue;
         }
         break;
     }
-    *out = value;
-    return cursor;
+    *value = number;
+    return text;
 }
 #endif
 
 //100%
 INCLUDE_ASM("dirtysock/memcheck", LobbyUtil_parseHexRange);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-char* LobbyUtil_parseHexRange_p(char* s, int* lo, int* hi) __asm__("LobbyUtil_parseHexRange");
-/**
- * Parses one "lo:hi" hexadecimal range from a list, skipping a following comma.
- *
- * @param rangeText  the text
- * @param lo  receives the start
- * @param hi  receives the end
- * @return the position after the range, or 0 when the ':' is missing
- */
-char* LobbyUtil_parseHexRange_p(char* rangeText, int* lo, int* hi) {
-    rangeText = LobbyUtil_parseHex(rangeText, lo);
-    if (*rangeText++ != ':') return 0;
-    rangeText = LobbyUtil_parseHex(rangeText, hi);
-    if (*rangeText == ',') rangeText++;
-    return rangeText;
+// Reads "low:high," and returns what follows; 0 when it isn't one.
+char* LobbyUtil_parseHexRange(char* text, unsigned int* low, unsigned int* high) {
+    text = LobbyUtil_parseHex(text, low);
+    if (*text++ != ':') return 0;
+    text = LobbyUtil_parseHex(text, high);
+    if (*text == ',') text++;
+    return text;
 }
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("dirtysock/memcheck", LobbyUtil_hashMemoryRanges);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-extern unsigned int LobbyUtil_parseHexRange(unsigned int, unsigned int*, unsigned int*);
-extern void LobbyMd5_update(void*, unsigned int, int);
-extern void LobbyMd5_final(void*, int, int);
-/**
- * Computes an MD5 digest over a range list and the memory ranges it names (a memory check).
- *
- * Starts an MD5 context (LobbyMd5_init, the 0x67452301... constants), adds the range-list text (LobbyMd5_update), then
- * parses its "lo:hi," entries (LobbyUtil_parseHexRange) until one is empty and adds every range with lo < hi inside [LobbyUtil_hashRangeLow,
- * LobbyUtil_hashRangeHigh) (0x00100000 to 0x02000000); then adds the text again and finishes into @p digestOut (LobbyMd5_final).
- * LobbyMan::onauthentication calls it.
- *
- * @param rangeSpec  the range-list text
- * @param specLen  its length
- * @param digestOut  the digest output
- * @param digestLen  the digest output size
- */
-void LobbyUtil_hashMemoryRanges(unsigned int rangeSpec, int specLen, int digestOut, int digestLen) {
-    char buf[96];
-    unsigned int lo, hi;
-    unsigned int orig;
-    LobbyMd5_init(buf);
-    orig = rangeSpec;
-    LobbyMd5_update(buf, orig, specLen);
-    if (orig) {
+void LobbyUtil_hashMemoryRanges(char* ranges, int len, char* digest, int digestSize) {
+    Md5Ctx md5;
+    unsigned int low, high;
+    char* text;
+
+    LobbyMd5_init(&md5);
+    text = ranges;
+    LobbyMd5_update(&md5, text, len);
+    if (text) {
         do {
-            rangeSpec = LobbyUtil_parseHexRange(rangeSpec, &lo, &hi);
-            if (!lo || !hi) {
+            ranges = LobbyUtil_parseHexRange(ranges, &low, &high);
+            if (!low || !high) {
                 break;
             }
-            if (lo >= LobbyUtil_hashRangeLow && hi < LobbyUtil_hashRangeHigh && lo < hi) {
-                LobbyMd5_update(buf, lo, hi - lo);
+            if (low >= LobbyUtil_hashRangeLow && high < LobbyUtil_hashRangeHigh && low < high) {
+                LobbyMd5_update(&md5, (void*)low, high - low);
             }
-        } while (rangeSpec);
+        } while (ranges);
     }
-    LobbyMd5_update(buf, orig, specLen);
-    LobbyMd5_final(buf, digestOut, digestLen);
+    LobbyMd5_update(&md5, text, len);
+    LobbyMd5_final(&md5, (unsigned char*)digest, digestSize);
 }
 #endif

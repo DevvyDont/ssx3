@@ -1,7 +1,6 @@
 #include "common.h"
 #include "ealib/netgamelink.h"
 #include "dirtysock/netlib.h"
-#include "seg/dirtynet.h"
 #include "ealib/ealib.h"
 #include "libc.h"
 

@@ -2,7 +2,6 @@
 #include "ealib/ealib.h"
 #include "dirtysock/netlib.h"
 #include "dirtysock/pingrpc.h"
-#include "seg/dirtynet.h"
 #include "sce/eekernel.h"
 #include "libc.h"
 

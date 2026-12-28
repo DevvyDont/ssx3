@@ -5,7 +5,6 @@
 #include "ealib/ealib.h"
 #include "ealib/file.h"
 #include "ealib/mem.h"
-#include "seg/dirtynet.h"
 #include "libc.h"
 
 // Matched in part in peak3project's (github.com/peak3project/ssx3) fork.

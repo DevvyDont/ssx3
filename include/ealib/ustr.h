@@ -17,6 +17,7 @@ int USTR_findchar(unsigned short* str, int wanted);
 int USTR_find(const unsigned short* src, const unsigned short* target);
 int USTR_length(const unsigned short* str);
 int USTR_ncompare(const unsigned short* lhs, const unsigned short* rhs, int n);
+int _Utf8DecodeStringToUCS2(unsigned short* dst, int size, char* src);
 int Utf8_decodeChar(unsigned short* out, char* src);
 int Utf8_encodeChar(char* dst, int ch);
 int Utf8_getLeadLength(unsigned char x);

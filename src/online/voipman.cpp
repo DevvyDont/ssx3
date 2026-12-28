@@ -21,7 +21,7 @@
 #include "fe/debugfe.h"
 #include "fe/fereal.h"
 #include "fe/ovstate.h"
-#include "seg/dirtynet.h"
+#include "dirtysock/voiprpc.h"
 
 #ifdef SKIP_ASM
 // The inlined std::list constructor: a circular list of just its head node ("StlBlock"). The new node is written and
@@ -140,15 +140,13 @@ void cVoipMan::connect(unsigned int peerAddr)
 //100%
 INCLUDE_ASM("online/voipman", disconnect__8cVoipMan);
 #ifdef SKIP_ASM
-extern "C" void voipRpc_disconnect(void* self);
-
 /**
  * Disconnects voice chat: when connected (+0x0), stops the voice module (voipRpc_disconnect) and clears the connected word.
  */
 void cVoipMan::disconnect()
 {
     if (*(void**)this != 0) {
-        voipRpc_disconnect(this);
+        voipRpc_disconnect();
         *(void**)this = 0;
     }
 }
@@ -175,21 +173,17 @@ void cVoipMan::turnVoiceOn()
 //100%
 INCLUDE_ASM("online/voipman", turnVoiceOff__8cVoipMan);
 #ifdef SKIP_ASM
-extern "C" void voipRpc_turnVoiceOff(void* self);
-
 /**
  * Turns the voice off (voipRpc_turnVoiceOff) when connected and on, and clears the voice-on word (+0x4).
  */
 void cVoipMan::turnVoiceOff()
 {
     if (*(int*)this != 0 && mVoiceOn != 0) {
-        voipRpc_turnVoiceOff(this);
+        voipRpc_turnVoiceOff();
         mVoiceOn = 0;
     }
 }
 #endif
-
-void* voipRpc_getStatusWord_view(void* self) __asm__("voipRpc_getStatusWord");
 
 //100%
 INCLUDE_ASM("online/voipman", toggleVoice__8cVoipMan);
@@ -209,8 +203,6 @@ void cVoipMan::toggleVoice()
 //100%
 INCLUDE_ASM("online/voipman", func_00266F08);
 #ifdef SKIP_ASM
-extern "C" int voipRpc_getStatusBit0(void*);
-
 /**
  * Returns bit 0 of the voice module's status word (voipRpc_getStatusBit0) when connected (+0x0).
  *
@@ -218,7 +210,7 @@ extern "C" int voipRpc_getStatusBit0(void*);
  */
 extern "C" int func_00266F08(int* self)
 {
-    return *self != 0 ? voipRpc_getStatusBit0(self) : 0;
+    return *self != 0 ? voipRpc_getStatusBit0() : 0;
 }
 #endif
 
@@ -234,7 +226,7 @@ INCLUDE_ASM("online/voipman", getVoiceStatus__8cVoipMan);
  */
 void* cVoipMan::getVoiceStatus()
 {
-    return voipRpc_getStatusWord_view(this);
+    return (void*)voipRpc_getStatusWord();
 }
 #endif
 
@@ -262,8 +254,6 @@ void cVoipMan::setVoiceLevel(int level, int maxLevel)
 //100%
 INCLUDE_ASM("online/voipman", getVoiceLevel__8cVoipManPvT1);
 #ifdef SKIP_ASM
-extern "C" void voipRpc_getVoiceLevel(void* a, void* b);
-
 /**
  * Reads two words from the voice module (voipRpc_getVoiceLevel) when connected; otherwise leaves them unchanged.
  *
@@ -275,7 +265,7 @@ extern "C" void voipRpc_getVoiceLevel(void* a, void* b);
 void cVoipMan::getVoiceLevel(void* outLevel, void* outMax)
 {
     if (*(int*)this != 0) {
-        voipRpc_getVoiceLevel(outLevel, outMax);
+        voipRpc_getVoiceLevel((int*)outLevel, (int*)outMax);
     }
 }
 #endif

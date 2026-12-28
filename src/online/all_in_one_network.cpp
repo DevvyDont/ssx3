@@ -17,7 +17,7 @@
 #include "bx/memnew.h"
 #include "bx/memory.h"
 #include "ealib/lobbyapi.h"
-#include "seg/buddyapi.h"
+#include "dirtysock/buddyapi.h"
 #include "placementnew.h"
 #include "util/cfm_sav.h"
 #include "vtable.h"

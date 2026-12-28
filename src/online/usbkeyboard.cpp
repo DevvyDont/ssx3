@@ -5,7 +5,7 @@
 #include "online/commchannel.h"
 #include "online/onlineevent.h"
 #include "online/usbkeyboard.h"
-#include "seg/kbreader.h"
+#include "dirtysock/kbreader.h"
 #include "online/connman.h"
 #include "online/buddyman.h"
 #include "be/beintnewrace.h"
@@ -20,6 +20,7 @@
 #include "fe/fereal.h"
 #include "fe/ovstate.h"
 #include "sce/libusbkb.h"
+#include "ui/virtualkey.h"
 
 #ifdef SKIP_ASM
 extern "C" void* MEM_fill(void* dst, int value, int size);
@@ -62,8 +63,6 @@ void cUsbKeyboard::destroyInstance() {
 //100%
 INCLUDE_ASM("online/usbkeyboard", __12cUsbKeyboard);
 #ifdef SKIP_ASM
-extern "C" int kbReader_init(int a0, int a1, void* name, void* cb, int a4);
-
 /**
  * Constructs the USB keyboard reader: starts the keyboard library and clears the 8 key rings.
  *
@@ -75,7 +74,7 @@ extern "C" int kbReader_init(int a0, int a1, void* name, void* cb, int a4);
 cUsbKeyboard::cUsbKeyboard()
 {
     mEnabled = 0;
-    if (kbReader_init(0, 0, cUsbKeyboard::readerBuffers, (void*)usbkeyboard_setupKeyboard, 0) >= 0) {
+    if (kbReader_init(0, 0, cUsbKeyboard::readerBuffers, usbkeyboard_setupKeyboard, 0) >= 0) {
         mEnabled = 1;
     }
     MEM_fill(this, 0, 1120);
@@ -122,8 +121,6 @@ extern "C" void usbkeyboard_setupKeyboard(int keyboard, int on)
 //100%
 INCLUDE_ASM("online/usbkeyboard", update__12cUsbKeyboard);
 #ifdef SKIP_ASM
-extern "C" unsigned char* kbReader_translateKey(sKbRead* readBuf, int mapMode, int keyIndex);
-
 static inline int ringIdx_668E8(int w)
 {
     return w % 64;
@@ -153,22 +150,22 @@ void cUsbKeyboard::update()
     int n = kbReader_getMaxKeyboards();
     for (int j = 0; j < n; j++) {
         if (mSlots[j].mBits.active) {
-            sKbRead* readBlock = (sKbRead*)kbReader_takeReadBuffer(j);
+            sKbRead* readBlock = kbReader_takeReadBuffer(j);
             if (readBlock != 0) {
                 for (int k = 0; k < readBlock->len; k++) {
-                    unsigned char* translated = kbReader_translateKey(readBlock, 0, k);
-                    if (translated[0] != 0 || translated[1] != 0) {
+                    sKbKey* translated = kbReader_translateKey(readBlock, 0, k);
+                    if (translated->virtualKey != 0 || translated->character != 0) {
                         int w = mSlots[j].mCount;
                         int idx = ringIdx_668E8(w);
                         int ringStart = mSlots[j].mRead;
                         if (w - ringStart >= 0x40)
                             mSlots[j].mRead = ringStart + 1;
-                        mSlots[j].mKeys[idx][0] = translated[0];
-                        mSlots[j].mKeys[idx][1] = translated[1];
+                        mSlots[j].mKeys[idx][0] = translated->virtualKey;
+                        mSlots[j].mKeys[idx][1] = translated->character;
                         mSlots[j].mCount++;
                     }
                 }
-                if (kbReader_isKeyDown((struct sKbRead*)readBlock, 0, 0, 0x10))
+                if (kbReader_isKeyDown(readBlock, 0, 0, kVK_Shift))
                     mSlots[j].mBits.shiftDown = 1;
                 else
                     mSlots[j].mBits.shiftDown = 0;

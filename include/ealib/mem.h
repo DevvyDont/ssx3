@@ -10,6 +10,7 @@ extern char* MEM_blockStateNameTable[];
 extern int (*MEM_outOfMemoryHook)(int, int, int);
 extern int MEM_errorCode;
 extern int MEM_defaultClass;
+extern unsigned short crctab[];                  // MEM_crc16's table
 
 int MEM_initblock(struct MEMBLOCK* block, const char* name, int size, int infosize, int memtype, struct MEMBLOCK* prev,
                   struct MEMBLOCK* next);

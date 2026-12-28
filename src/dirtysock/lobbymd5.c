@@ -1,46 +1,42 @@
 #include "common.h"
-#include "seg/buddyapi.h"
-#include "ealib/lobbyapi.h"
-#include "libc.h"
-#include "dirtysock/dirtydnas.h"
+#include "dirtysock/lobbymd5.h"
+
+// DirtySock's MD5 (dirtysock/lobbymd5.h). Most of these functions were matched in peak3project's fork
+// (github.com/peak3project/ssx3).
 
 //100%
 INCLUDE_ASM("dirtysock/lobbymd5", LobbyMd5_transform);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-
 #define MD5_F(x, y, z) ((z) ^ (((y) ^ (z)) & (x)))
 #define MD5_G(x, y, z) ((y) ^ (((x) ^ (y)) & (z)))
 #define MD5_H(x, y, z) ((x) ^ (y) ^ (z))
 #define MD5_I(x, y, z) ((y) ^ ((x) | ~(z)))
-#define MD5_STEP(f, a, b, c, d, x, s, ac)     { (a) += f((b), (c), (d)) + (x) + (unsigned int)(ac);       (a) = ((a) << (s)) | ((a) >> (32 - (s)));       (a) += (b); }
-struct Md5Ctx { unsigned int count; unsigned int state[4]; unsigned char buf[64]; };
-/**
- * Runs the MD5 compression function on the 64-byte block buffered in an MD5 context.
- *
- * Loads the block (+0x14) as sixteen little-endian words, runs the four MD5 rounds of sixteen steps with the standard
- * constants and shifts, and adds the result into the state words (+0x4..+0x10). LobbyMd5_update calls it each time the
- * buffer fills.
- *
- * @param ctx  the MD5 context: byte count, four state words, 64-byte block
- */
-void LobbyMd5_transform(struct Md5Ctx* ctx) {
-    struct Md5Ctx* st = ctx;
+#define MD5_STEP(f, a, b, c, d, x, s, ac)                       \
+    {                                                           \
+        (a) += f((b), (c), (d)) + (x) + (unsigned int)(ac);     \
+        (a) = ((a) << (s)) | ((a) >> (32 - (s)));               \
+        (a) += (b);                                             \
+    }
+
+// Hashes the 64 bytes in the buffer.
+void LobbyMd5_transform(Md5Ctx* ctx) {
+    Md5Ctx* st = ctx;
     unsigned int x[16];
     unsigned int a, b, c, d;
-    unsigned char* srcByte;
-    unsigned int* dstWord;
-    dstWord = x + 16;
+    unsigned char* src;
+    unsigned int* dst;
+
+    dst = x + 16;
     a = 16;
-    srcByte = st->buf + 64;
+    src = st->buf + sizeof(st->buf);
     do {
-        dstWord--;
-        b = *--srcByte;
+        dst--;
+        b = *--src;
         a--;
-        b = (b << 8) + *--srcByte;
-        b = (b << 8) + *--srcByte;
-        b = (b << 8) + *--srcByte;
-        *dstWord = b;
+        b = (b << 8) + *--src;
+        b = (b << 8) + *--src;
+        b = (b << 8) + *--src;
+        *dst = b;
     } while (a);
     a = st->state[0];
     b = st->state[1];
@@ -120,58 +116,38 @@ void LobbyMd5_transform(struct Md5Ctx* ctx) {
 //100%
 INCLUDE_ASM("dirtysock/lobbymd5", LobbyMd5_init);
 #ifdef SKIP_ASM
-/**
- * Initialises an MD5 context: byte count 0 and the standard state words 0x67452301, 0xEFCDAB89, 0x98BADCFE, 0x10325476.
- *
- * @param md5Ctx  the context
- */
-// From peak3project's fork (github.com/peak3project/ssx3).
-void LobbyMd5_init(unsigned int* md5Ctx) {
-    md5Ctx[0] = 0;
-    md5Ctx[1] = 0x67452301;
-    md5Ctx[2] = 0xEFCDAB89;
-    md5Ctx[3] = 0x98BADCFE;
-    md5Ctx[4] = 0x10325476;
+void LobbyMd5_init(Md5Ctx* ctx) {
+    ctx->count = 0;
+    ctx->state[0] = 0x67452301;
+    ctx->state[1] = 0xEFCDAB89;
+    ctx->state[2] = 0x98BADCFE;
+    ctx->state[3] = 0x10325476;
 }
 #endif
 
 //100%
 INCLUDE_ASM("dirtysock/lobbymd5", LobbyMd5_update);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
+void LobbyMd5_update(Md5Ctx* ctx, const void* data, int len) {
+    const unsigned char* bytes = data;
+    const unsigned char* src;
+    unsigned int pos;
 
-
-
-
-
-/**
- * Feeds bytes into an MD5 context.
- *
- * A negative @p len means @p data is NUL-terminated (its length is counted). Bytes are appended to the block buffer one
- * at a time, counting them in +0x0, and LobbyMd5_transform hashes each full 64-byte block.
- *
- * @param ctx  the MD5 context
- * @param data  bytes to hash
- * @param len  byte count, or negative for a C string
- */
-void LobbyMd5_update(struct Md5Ctx* ctx, unsigned char* data, int len) {
-    unsigned int idx;
-    unsigned char* cursor;
-    cursor = data;
+    src = bytes;
     if (len < 0) {
         len = 0;
-        while (data[len]) {
+        while (bytes[len]) {
             len++;
         }
     }
-    idx = ctx->count & 0x3F;
+    pos = ctx->count % sizeof(ctx->buf);
     while (len > 0) {
-        ctx->buf[idx] = *cursor++;
+        ctx->buf[pos] = *src++;
         ctx->count++;
-        idx++;
-        if (idx == 0x40) {
+        pos++;
+        if (pos == sizeof(ctx->buf)) {
             LobbyMd5_transform(ctx);
-            idx = 0;
+            pos = 0;
         }
         len--;
     }
@@ -181,63 +157,51 @@ void LobbyMd5_update(struct Md5Ctx* ctx, unsigned char* data, int len) {
 //100%
 INCLUDE_ASM("dirtysock/lobbymd5", LobbyMd5_final);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-typedef struct { unsigned count; unsigned st[4]; unsigned char buf[64]; } sMd5;
-/**
- * Finishes an MD5 hash and writes the digest as 16 raw bytes or as 32 lower-case hex characters.
- *
- * Pads the buffered block with 0x80 and zeros up to byte 56 (hashing a full block with LobbyMd5_transform on the way),
- * stores the message length in bits (byte count << 3) little-endian in bytes 56..63 and hashes the last block. Then
- * walks the 16 digest bytes of the state words: @p n == 16 writes them raw; @p n > 32 writes two hex digits each
- * (digits from LobbyMd5_hexDigits) and a NUL. Likely bug: for any other positive @p n the zero-fill loop never decrements
- * @p n, so it writes zeros forever.
- *
- * @param ctx  the MD5 context
- * @param out  digest output
- * @param n  output size: 16 for raw bytes, more than 32 for hex text
- */
-void LobbyMd5_final(sMd5 *ctx, unsigned char *out, int n) {
-    unsigned char fillByte = 0x80;
-    unsigned w = 0;
+// Any other size would never return: EA's loop that clears the digest doesn't count.
+void LobbyMd5_final(Md5Ctx* ctx, unsigned char* digest, int size) {
+    unsigned char pad = 0x80;
+    unsigned int word = 0;
     int i;
-    i = ctx->count & 0x3F;
+
+    i = ctx->count % sizeof(ctx->buf);
     do {
-        ctx->buf[i] = fillByte;
+        ctx->buf[i] = pad;
         i++;
-        fillByte = 0;
-        if (i == 0x40) {
+        pad = 0;
+        if (i == sizeof(ctx->buf)) {
             LobbyMd5_transform(ctx);
             i = 0;
         }
-    } while (i != 0x38);
+    } while (i != 56);
+    // The length in bits, low byte first.
     ctx->buf[61] = 0;
-    ctx->buf[0x38] = (unsigned char)ctx->count << 3;
-    ctx->buf[0x3E] = 0;
-    ctx->buf[0x3F] = 0;
+    ctx->buf[56] = (unsigned char)ctx->count << 3;
+    ctx->buf[62] = 0;
+    ctx->buf[63] = 0;
     ctx->buf[57] = ctx->count >> 5;
     ctx->buf[58] = ctx->count >> 13;
     ctx->buf[59] = ctx->count >> 21;
-    ctx->buf[0x3C] = ctx->count >> 29;
+    ctx->buf[60] = ctx->count >> 29;
     LobbyMd5_transform(ctx);
     for (i = 0; i < 16; i++) {
-        if ((i & 3) == 0) w = ctx->st[i >> 2];
-        if (n == 16) {
-            *out = w;
-            out++;
-        } else if (n > 32) {
-            *out = LobbyMd5_hexDigits[(w >> 4) & 0xF];
-            out++;
-            *out = LobbyMd5_hexDigits[w & 0xF];
-            out++;
+        if ((i & 3) == 0) word = ctx->state[i >> 2];
+        if (size == 16) {
+            *digest = word;
+            digest++;
+        } else if (size > 32) {
+            *digest = LobbyMd5_hexDigits[(word >> 4) & 0xF];
+            digest++;
+            *digest = LobbyMd5_hexDigits[word & 0xF];
+            digest++;
         }
-        w >>= 8;
+        word >>= 8;
     }
-    if (n > 32) {
-        *out = 0;
-    } else if (n != 16) {
-        while (n > 0) {
-            *out = 0;
-            out++;
+    if (size > 32) {
+        *digest = 0;
+    } else if (size != 16) {
+        while (size > 0) {
+            *digest = 0;
+            digest++;
         }
     }
 }

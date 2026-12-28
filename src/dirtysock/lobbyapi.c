@@ -2,9 +2,14 @@
 #include "eevarargs.h"
 #include "ealib/lobbyapi.h"
 #include "dirtysock/pingrpc.h"
-#include "dirtysock/sortlistuse.h"
+#include "dirtysock/dirtymem.h"
+#include "dirtysock/hashtable.h"
+#include "dirtysock/lobbycrypt.h"
+#include "dirtysock/lobbyutil.h"
+#include "dirtysock/netlib.h"
+#include "dirtysock/netsession.h"
+#include "dirtysock/sortlist.h"
 #include "dirtysock/tags.h"
-#include "seg/dirtynet.h"
 #include "libc.h"
 
 // DirtySock's client for EA's lobby server (ealib/lobbyapi.h). Several functions were matched in peak3project's

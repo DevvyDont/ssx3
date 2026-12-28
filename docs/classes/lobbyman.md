@@ -135,7 +135,7 @@ creating_account .. reporting_abuse one lower (retail has two connecting states,
 - `LobbyApiRefT* mpLobbyApi`: 0x054 [P] preview "lobbyapi" (offset 0x28 there); [R] ctor 0; [U]
   LobbyMan::createLobbyApi stores LobbyApi_create's handle; every request uses it
 - `HostentT* mpHostLookup`: 0x058 [R] ctor 0; [U] connect stores SocketLookup(mServerName, 0) (a DirtySock host
-  lookup, seg/dirtynet.h: addr +0x4, Done +0x8, Free +0xC); update polls/frees it through those
+  lookup, dirtysock/dirtynet.h: addr +0x4, Done +0x8, Free +0xC); update polls/frees it through those
 - `void* mpRoomList`: 0x05C [P] getnumrooms() reads it (preview 0x30); [U] LobbyMan::openLists: LobbyApi_openList(api,
   0, onroomlistupdate thunk); LobbyMan::getnumrooms/F150/F180
 - `void* mpUserList`: 0x060 [U] LobbyApi_openList(api, 1, onuserlistupdate thunk); LobbyMan::getNumUsers..

@@ -24,10 +24,12 @@
 #include "bx/memory.h"
 #include "fe/ovstate.h"
 #include "libc.h"
-#include "seg/dirtynet.h"
 #include "online/privatemessage.h"
 #include "util/bxps2memcard.h"
-#include "seg/buddyapi.h"
+#include "dirtysock/buddyapi.h"
+#include "dirtysock/dirtynet.h"
+#include "dirtysock/lobbyutil.h"
+#include "dirtysock/netconn.h"
 #include "ealib/lobbyapi.h"
 #include "bx/bxstring.h"
 #include "be/beintoption.h"
@@ -55,9 +57,6 @@
 extern "C" char* cDirtysock_tag_TagFieldFind(const char* record, const char* name);
 extern "C" int cDirtysock_tag_TagFieldSetString(char* record, int size, const char* name, const char* value);
 extern "C" void cDirtysock_tag_TagFieldGetUnk(const char* tag, char* dst, int size, const char* defval);
-extern "C" void* SortList_getAt(SortListT* list, int i);
-extern "C" void SortList_setSort(SortListT* list, int param, int flags, void* compare);
-extern "C" void LobbyUtil_hashMemoryRanges(const char* text, int len, void* out, int size);
 
 extern "C" LobbyApiRefT* LobbyApi_create(const char* tags, void* debugData, void* debugProc);
 extern "C" void LobbyApi_destroy(LobbyApiRefT* lobby);
@@ -74,27 +73,9 @@ extern "C" int LobbyApi_ping(LobbyApiRefT* lobby, const char* name, int addr, in
 extern "C" char* LobbyApi_getText(LobbyApiRefT* lobby, int what);
 extern "C" void* LobbyApi_getStatus(LobbyApiRefT* lobby, int what);
 
-typedef void BuddyApiProcT(BuddyApiRefT* buddy, BuddyApiMsgT* msg, void* data);
-extern "C" void BuddyApi_configure(BuddyApiRefT* buddy, const char* product, int productKey, const char* languages,
-                                   int allowDottedNames);
-extern "C" void BuddyApi_connect(BuddyApiRefT* buddy, const char* server, int port, int timeout, const char* login,
-                                 const char* path, BuddyApiProcT* proc, void* data);
-extern "C" void BuddyApi_setReceiveCallback(BuddyApiRefT* buddy, BuddyApiProcT* proc, void* data);
-extern "C" SortListT* BuddyApi_requestRoster(BuddyApiRefT* buddy, BuddyApiProcT* proc, void* data);
-extern "C" void BuddyApi_update(BuddyApiRefT* buddy);
-extern "C" int BuddyApi_addUser(BuddyApiRefT* buddy, tBuddyRosterEntry* user, BuddyApiProcT* proc, void* data,
-                                int timeout);
-extern "C" void BuddyApi_removeUser(BuddyApiRefT* buddy, tBuddyRosterEntry* user, BuddyApiProcT* proc, void* data,
-                                    int timeout);
-extern "C" void BuddyApi_sendMessage(BuddyApiRefT* buddy, const char* tags, BuddyApiProcT* proc, void* data,
-                                     int timeout);
-extern "C" void BuddyApi_setPresence(BuddyApiRefT* buddy, const char* resource, int show, int delay);
-
 // Two calls leave an argument in the register it came in; naming it changes the PS2 code. The host passes it.
-#ifdef HOST
-extern "C" tBuddyRosterEntry* BuddyApi_findRosterEntry(BuddyApiRefT* buddy, const char* name);
-#else
-extern "C" tBuddyRosterEntry* BuddyApi_findRosterEntry(BuddyApiRefT* buddy);
+#ifndef HOST
+extern "C" tBuddyRosterEntry* BuddyApi_findRosterEntry_noarg(BuddyApiRefT* buddy) __asm__("BuddyApi_findRosterEntry");
 extern "C" int BuddyMan_getNumRosterEntries_noarg() __asm__("getNumRosterEntries__8BuddyMan");
 #endif /* HOST */
 
@@ -644,9 +625,9 @@ void LobbyMan::openLists()
 {
     int i;
     mpRoomList = LobbyApi_openList(mpLobbyApi, kLOBBYLIST_ROOMS, LobbyFunctor_onroomlistupdate_invoke, this);
-    SortList_setSort(mpRoomList, 0, 0, (void*)lobbyman_compareRoomNames);
+    SortList_setSort(mpRoomList, 0, 0, lobbyman_compareRoomNames);
     mpUserList = LobbyApi_openList(mpLobbyApi, kLOBBYLIST_USERS, LobbyFunctor_onuserlistupdate_invoke, this);
-    SortList_setSort(mpUserList, 0, 0, (void*)lobbyman_compareUserNames);
+    SortList_setSort(mpUserList, 0, 0, lobbyman_compareUserNames);
     mpRankList = LobbyApi_openList(mpLobbyApi, kLOBBYLIST_RANKS, LobbyFunctor_onranklistupdate_invoke, this);
     for (i = 0; i < kRankSlot_Count; i++) {
         mRankCount[i] = 0xFFFFFFFF;
@@ -2789,7 +2770,7 @@ INCLUDE_ASM("online/lobbyman", createBuddyApi__8BuddyManPCc);
 #ifdef SKIP_ASM
 void BuddyMan::createBuddyApi(const char* resourceName)
 {
-    BuddyApiRefT* buddyApi = (BuddyApiRefT*)BuddyApi_create(resourceName, "2003-10-20");
+    BuddyApiRefT* buddyApi = BuddyApi_create(resourceName, "2003-10-20");
     mpBuddyApi = buddyApi;
     BuddyApi_setReceiveCallback(buddyApi, BuddyFunctor_onReceiveMessage_invoke, this);
 }
@@ -2822,7 +2803,7 @@ void BuddyMan::onconnect(BuddyApiMsgT* msg)
 {
     switch (msg->mKind) {
     case kBuddyMsg_conn: {
-        int state = msg->unk_04;
+        int state = msg->mType;
         if (state == 2) {               // no such server
             mbDisconnected = 1;
             if (miError == 0) {
@@ -2848,15 +2829,15 @@ void BuddyMan::onconnect(BuddyApiMsgT* msg)
         break;
     }
     case kBuddyMsg_auth:
-        if (msg->unk_08 == 0) {
+        if (msg->mCode == 0) {
             mpRoster = BuddyApi_requestRoster(mpBuddyApi, BuddyFunctor_onrosterupdate_invoke, this);
-            SortList_setSort(mpRoster, 0, 0, (void*)lobbyman_compareRosterNames);
+            SortList_setSort(mpRoster, 0, 0, lobbyman_compareRosterNames);
             setPresence(1, kPresence_Online, 0, 0, 0);
             mState = 0;
             mbLoggedIn = 1;
         } else {
             LobbyMan_mLobbyMan->postEvent(kNetEvent_BuddyConnect);
-            int error = msg->unk_08;
+            int error = msg->mCode;
             mbDisconnected = 1;
             miError = error;
         }
@@ -2984,7 +2965,7 @@ void BuddyMan::moveToRosterList(const char* name, eBuddyRosterList list, eBuddyR
 #ifdef HOST
     tBuddyRosterEntry* entry = BuddyApi_findRosterEntry(mpBuddyApi, name);
 #else
-    tBuddyRosterEntry* entry = BuddyApi_findRosterEntry(mpBuddyApi);    // the name is still in $a1
+    tBuddyRosterEntry* entry = BuddyApi_findRosterEntry_noarg(mpBuddyApi);    // the name is still in $a1
 #endif /* HOST */
     if (entry == 0) {
         addRosterEntry(name, list, error, 0);
@@ -3316,9 +3297,9 @@ void BuddyMan::setPresence(int show, int locationId, const char* detail1, const 
             }
         }
     }
-    BuddyApi_clearPresenceTexts((char*)mpBuddyApi);
-    BuddyApi_setProductText((char*)mpBuddyApi, tags);
-    BuddyApi_setStatusText((char*)mpBuddyApi, "is playing SSX 3", "en");
+    BuddyApi_clearPresenceTexts(mpBuddyApi);
+    BuddyApi_setProductText(mpBuddyApi, tags);
+    BuddyApi_setStatusText(mpBuddyApi, "is playing SSX 3", "en");
     const char* resource = mResource.Str;
     BuddyApi_setPresence(mpBuddyApi, resource, checkPresenceState(show), 2000);
 }

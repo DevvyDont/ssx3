@@ -42,7 +42,7 @@
 #include "render/lightman.h"
 #include "render/ps2graphicsman.h"
 #include "scripter/ssxscriptengine.h"
-#include "seg/dirtynet.h"
+#include "dirtysock/voiprpc.h"
 #include "sound/audiointerface.h"
 #include "sound/icepick/worldtriggermanager.h"
 #include "sound/ssxaudio.h"

@@ -58,7 +58,7 @@
 #include "bx/bxutil.h"
 #include "bx/memnew.h"
 #include "bx/memory.h"
-#include "dirtysock/sortlist.h"
+#include "ealib/ustr.h"
 #include "dirtysock/tags.h"
 #include "fe/festatecharselect.h"
 #include "fe/festaterewards.h"

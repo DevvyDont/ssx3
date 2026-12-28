@@ -18,7 +18,7 @@
 #include "ealib/filesys.h"
 #include "ealib/threads.h"
 #include "fe/ovstate.h"
-#include "seg/dirtynet.h"
+#include "dirtysock/netconn.h"
 
 //100%
 INCLUDE_ASM("online/dnasman", netConfig_launchGui);
@@ -181,7 +181,6 @@ INCLUDE_ASM("online/dnasman", startCheck__7DNASMan);
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern tDNASKey D_004A2ED8;
 extern "C" void MEM_fill_62D0(void *, int, int) __asm__("MEM_fill");
-extern "C" void DirtyDnas_init(void *);
 
 /**
  * Starts the DNAS check itself once the program and data are loaded.
@@ -328,9 +327,7 @@ void DNASMan::updateLoadConfig()
 //100%
 INCLUDE_ASM("online/dnasman", updateResult__7DNASMan);
 #ifdef SKIP_ASM
-extern "C" int DirtyDnas_update_65E0(int) __asm__("DirtyDnas_update");
 extern "C" void MEM_fill_65E0(void *, int, int) __asm__("MEM_fill");
-extern "C" int DirtyDnas_exit_65E0(tDNASResult *) __asm__("DirtyDnas_exit");
 extern "C" void USTR_copy_65E0(unsigned short *, const unsigned short *) __asm__("USTR_copy");
 
 /**
@@ -342,12 +339,12 @@ extern "C" void USTR_copy_65E0(unsigned short *, const unsigned short *) __asm__
  */
 void DNASMan::updateResult()
 {
-    if (DirtyDnas_update_65E0(CancelRequest) == 0) {
+    if (DirtyDnas_update(CancelRequest) == 0) {
         tDNASResult *infoBuf = &Result;
         MEM_fill_65E0(infoBuf, 0, sizeof(Result));
         unsigned short *secondText = ErrorText2;
         unsigned short *thirdText = ErrorText3;
-        int result = DirtyDnas_exit_65E0(infoBuf);
+        int result = DirtyDnas_exit(infoBuf);
         ErrorText1[0] = 0;
         secondText[0] = 0;
         thirdText[0] = 0;

@@ -25,6 +25,8 @@ CHECK_SIZE(PingRpcT, 0x854);
 #ifdef __cplusplus
 extern "C" {
 #endif
+extern int PingRpc_responseService[];
+
 struct PingRpcT* PingRpc_create(void);
 void PingRpc_destroy(struct PingRpcT* ping);
 int PingRpc_request(struct PingRpcT* ping, int address, char* payload, int payloadLen);

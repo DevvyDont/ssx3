@@ -11,12 +11,10 @@
 #include "bx/bxstring.h"
 #include "bx/memman.h"
 #include "bx/ptrvector.h"
+#include "dirtysock/buddyapi.h"
 #include "online/buddyroster.h"
 #include "online/lobbyman.h"        // tLobbyStats
 
-struct BuddyApiRefT;
-struct BuddyApiMsgT;
-struct SortListT;
 struct cPrivateMessage;
 struct cChallenger;
 
@@ -34,26 +32,6 @@ inline void vector_insertAux(vector<cChallenger*>* self, cChallenger** pos, cCha
 {
     vector_cChallenger_M_insert_aux(self, pos, x);
 }
-
-// tBuddyRosterEntry::mFlags (names ours; BuddyApi has more).
-enum {
-    kRosterFlag_Buddy = 0x4,
-    kRosterFlag_Blocked = 0x200,
-    kRosterFlag_Temp = 0x100000,
-    kRosterFlag_WatchPresence = 0x800000    // BuddyApi asks the server for the player's presence
-};
-
-// An entry of the roster that BuddyApi keeps (the layout is seg/seg_2F0F40.c's; names ours).
-struct tBuddyRosterEntry {
-    char mName[0x20];                   // 0x00
-    char mGroup[0x20];                  // 0x20
-    char mProduct[0x14];                // 0x40 the game the player is in
-    char mPresence[0x50];               // 0x54 what that game says about it: tags, as setPresence writes them
-    char mLanguage[3];                  // 0xA4
-    char mShow;                         // 0xA7 0 offline, 1 online, 2 away, 3 away for long, 4 busy, 5 passive
-    int mFlags;                         // 0xA8 kRosterFlag_*
-    char unk_AC[0x14];
-};
 
 struct BuddyMan {
     char mServerName[0x40];             // 0x000 the login, kept for reconnect()
@@ -175,8 +153,6 @@ CHECK_OFFSET(BuddyMan, unk_0E4, 0x0E4);
 CHECK_OFFSET(BuddyMan, mbRosterDone, 0x0E8);
 CHECK_OFFSET(BuddyMan, mResource, 0x0EC);
 CHECK_SIZE(BuddyMan, 0xF0);
-CHECK_OFFSET(tBuddyRosterEntry, mPresence, 0x54);
-CHECK_OFFSET(tBuddyRosterEntry, mFlags, 0xA8);
 
 // The buddy-list manager; BuddyMan::createInstance makes it.
 extern BuddyMan* BuddyMan_mBuddyMan;

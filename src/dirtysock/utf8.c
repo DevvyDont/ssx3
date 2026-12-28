@@ -1,5 +1,4 @@
 #include "common.h"
-#include "dirtysock/sortlist.h"
 #include "ealib/ustr.h"
 
 /* A code point range of an 8-bit translation table (Utf8_toByteString walks a list of them, ended by last == 0). */

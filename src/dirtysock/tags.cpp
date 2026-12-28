@@ -2,6 +2,7 @@
 #include "eevarargs.h"
 #include "dirtysock/tags.h"
 #include "ealib/lobbyapi.h"
+#include "dirtysock/lobbyutil.h"
 #include "fe/ovstate.h"
 #include "libc.h"
 
@@ -1075,7 +1076,6 @@ struct sDsTmK2 {
 };
 
 // ds_timeinsecs / ds_secstotime
-extern "C" unsigned int LobbyUtil_getCurrentTime();
 extern "C" sDsTmK2* LobbyApi_secondsToCalendar(sDsTmK2* tm, ulong secs);
 
 /**

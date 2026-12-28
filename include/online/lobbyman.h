@@ -14,7 +14,7 @@ struct LobbyApiRefT;
 struct LobbyApiMsgT;
 struct LobbyApiRankT;
 struct SortListT;
-struct HostentT;                    // DirtySock's lookup of a server's name (seg/dirtynet.h)
+struct HostentT;                    // DirtySock's lookup of a server's name (dirtysock/dirtynet.h)
 struct NetGameUtilRefT;
 struct tRiderStats;
 typedef void (*LobbyApiProcT)(LobbyApiRefT* lobby, LobbyApiMsgT* msg, void* context);

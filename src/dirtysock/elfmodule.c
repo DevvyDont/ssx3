@@ -1,95 +1,102 @@
 #include "common.h"
-#include "dirtysock/dirtydnas.h"
+#include "dirtysock/elfmodule.h"
 #include "libc.h"
 
-#ifdef SKIP_ASM
-struct sSym;
-/* A loaded ELF relocatable module (name ours): elfModule_open fills it from the image; the section, symbol and
- * relocation routines below read it. 0x30 bytes ([U] DirtyDnas_loadModule keeps one on its stack). */
-struct sElfModule {
-    char* image;                /* 0x00 the ELF image */
-    int imageSize;              /* 0x04 */
-    char* text;                 /* 0x08 the .text section in the image */
-    int textSize;               /* 0x0C */
-    struct sSym* symtab;        /* 0x10 the .symtab section in the image */
-    int numSyms;                /* 0x14 */
-    int pad18[2];
-    char* strtab;               /* 0x20 the .strtab section in the image */
-    int pad24[3];
-};
+// The linker for the DNAS library (dirtysock/elfmodule.h). These functions were matched in peak3project's fork
+// (github.com/peak3project/ssx3).
 
-/* The relocation context (name ours; [U] DirtyDnas_loadModule builds it, elfModule_applyRelSection reads it): a
-   reference into the
- * module's [start, start + size) is redirected to the word at the same offset of table. The addresses are kept as
- * integers, like the symbol addresses elfModule_findSymbol returns. */
-struct sRelocCtx {
-    int size;                   /* 0x0 the table's size */
-    int start;                  /* 0x4 the address of the module's "reloctable" symbol */
-    int table;                  /* 0x8 the address of the game's import table (DirtyDnas_importTable) */
-};
-#endif
+// The object file's own structures, with the names of the ELF specification.
+typedef struct Elf32_Ehdr {
+    unsigned char e_ident[16];
+    unsigned short e_type;
+    unsigned short e_machine;
+    int e_version;
+    int e_entry;
+    int e_phoff;
+    int e_shoff;
+    int e_flags;
+    unsigned short e_ehsize;
+    unsigned short e_phentsize;
+    unsigned short e_phnum;
+    unsigned short e_shentsize;
+    unsigned short e_shnum;
+    unsigned short e_shstrndx;
+} Elf32_Ehdr;
+
+typedef struct Elf32_Shdr {
+    int sh_name;
+    int sh_type;
+    int sh_flags;
+    int sh_addr;
+    int sh_offset;
+    unsigned int sh_size;
+    int sh_link;
+    int sh_info;
+    int sh_addralign;
+    int sh_entsize;
+} Elf32_Shdr;
+
+typedef struct Elf32_Sym {
+    int st_name;
+    int st_value;
+    int st_size;
+    unsigned char st_info;
+    unsigned char st_other;
+    unsigned short st_shndx;
+} Elf32_Sym;
+
+typedef struct Elf32_Rel {
+    unsigned int r_offset;
+    unsigned int r_info;
+} Elf32_Rel;
+
+#define ELF_MAGIC 0x464C457F            // "\x7FELF"
+#define ELF_TYPE_MIPS_REL 0x80001       // e_type ET_REL and e_machine EM_MIPS
+
+#define SHN_LORESERVE 0xFF00
+#define SHN_ABS 0xFFF1
+
+#define ELF32_R_SYM(info) ((info) >> 8)
+#define ELF32_R_TYPE(info) ((info) & 0xFF)
+
+enum { R_MIPS_32 = 2, R_MIPS_26 = 4, R_MIPS_HI16 = 5, R_MIPS_LO16 = 6 };
+
+#define MAX_HI16 31
 
 //100%
 INCLUDE_ASM("dirtysock/elfmodule", elfModule_hasElfMagic);
 #ifdef SKIP_ASM
-/**
- * Returns whether an image starts with the ELF magic "\x7FELF".
- *
- * @param elfImage  the image
- * @return 1 or 0
- */
-// From peak3project's fork (github.com/peak3project/ssx3).
-int elfModule_hasElfMagic(int *elfImage) {
-    return *elfImage == 0x464C457F;
+int elfModule_hasElfMagic(int* image) {
+    return *image == ELF_MAGIC;
 }
 #endif
 
 //100%
 INCLUDE_ASM("dirtysock/elfmodule", elfModule_getSectionHeader);
 #ifdef SKIP_ASM
-struct sShdr { int name; int type; int flags; int addr; int offset; int size; int link; int info; int align; int entsize; };
-struct sEhdr { char pad[0x20]; int shoff; char pad2[0xC]; unsigned short shnum; unsigned short shstrndx; };
-/**
- * Returns the address of section header @p n of a loaded ELF image (40 bytes each from e_shoff).
- *
- * @param elfModule  the module descriptor (image first)
- * @param n  section index
- * @return the section header's address
- */
-// From peak3project's fork (github.com/peak3project/ssx3).
-struct sShdr* elfModule_getSectionHeader(struct sElfModule* elfModule, int n) {
-    char* base = elfModule->image;
-    struct sEhdr* elfHeader = (struct sEhdr*)base;
-    // ORIGINAL-PTR: an ELF image locates its section header table by a byte offset (System V gABI Elf32_Ehdr e_shoff,
-    // an Elf32_Off), so the loader adds it to the image address
-    return (struct sShdr*)(base + elfHeader->shoff + n * 40);
+Elf32_Shdr* elfModule_getSectionHeader(sElfModule* module, int section) {
+    char* image = module->image;
+    Elf32_Ehdr* header = (Elf32_Ehdr*)image;
+
+    return (Elf32_Shdr*)(image + header->e_shoff + section * sizeof(Elf32_Shdr));
 }
 #endif
 
 //100%
 INCLUDE_ASM("dirtysock/elfmodule", elfModule_findSection);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-/**
- * Finds a section of a loaded ELF image by name (through the section-name string table).
- *
- * @param elfModule  the module descriptor (image first)
- * @param name  section name
- * @return the section header, or 0
- */
-struct sShdr* elfModule_findSection(struct sElfModule* elfModule, char* name) {
-    struct sEhdr* elfHeader = (struct sEhdr*)elfModule->image;
-    // ORIGINAL-PTR: an ELF image locates its section header table and section names by byte offsets (System V gABI
-    // Elf32_Ehdr e_shoff, Elf32_Shdr sh_offset / sh_name), so the loader adds them to the image address
-    struct sShdr* sh = (struct sShdr*)((char*)elfHeader + elfHeader->shoff);
-    int strtab = sh[elfHeader->shstrndx].offset;
+Elf32_Shdr* elfModule_findSection(sElfModule* module, const char* name) {
+    Elf32_Ehdr* header = (Elf32_Ehdr*)module->image;
+    Elf32_Shdr* section = (Elf32_Shdr*)((char*)header + header->e_shoff);
+    int names = section[header->e_shstrndx].sh_offset;
     unsigned int i = 0;
-    while (i < elfHeader->shnum) {
-        if (strcmp((char*)elfHeader + (strtab + sh->name), name) == 0) {
-            return sh;
+
+    while (i < header->e_shnum) {
+        if (strcmp((char*)header + (names + section->sh_name), name) == 0) {
+            return section;
         }
         i++;
-        sh++;
+        section++;
     }
     return 0;
 }
@@ -98,96 +105,78 @@ struct sShdr* elfModule_findSection(struct sElfModule* elfModule, char* name) {
 //100%
 INCLUDE_ASM("dirtysock/elfmodule", elfModule_getSectionBase);
 #ifdef SKIP_ASM
-/**
- * Returns the image offset of an ELF section index for symbol addressing: the section's file offset for indexes up to
- * 0xFEFF, 0xFFF00000 for SHN_ABS (0xFFF1) and 0 for the other reserved indexes.
- *
- * @param elfModule  the module descriptor
- * @param n  section index
- * @return the offset
- */
-// From peak3project's fork (github.com/peak3project/ssx3).
-unsigned elfModule_getSectionBase(struct sElfModule* elfModule, unsigned n) {
-    unsigned sectionBase;
-    if (n <= 65279) {
-        sectionBase = elfModule_getSectionHeader(elfModule, n)->offset;
+// Where the section starts in the image; the symbols' values count from there.
+unsigned int elfModule_getSectionBase(sElfModule* module, unsigned int section) {
+    unsigned int base;
+
+    if (section < SHN_LORESERVE) {
+        base = elfModule_getSectionHeader(module, section)->sh_offset;
     } else {
-        sectionBase = n == 65521 ? 0xFFF00000 : 0;
+        base = section == SHN_ABS ? 0xFFF00000 : 0;
     }
-    return sectionBase;
+    return base;
 }
 #endif
 
 //100%
 INCLUDE_ASM("dirtysock/elfmodule", elfModule_applyRelSection);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-// (prototype from their definition at line 207)
+// Puts the addresses into one section. An address comes in two halves when code loads it: the high ones wait for the
+// next low one, whose sign they need. (Only the first one's own offset counts; EA's compiler never made another.)
+void elfModule_applyRelSection(sElfModule* module, const char* section, const char* relSection, sRelocCtx* imports) {
+    char name[0x100];
+    struct {
+        unsigned int word;
+        unsigned int value;
+    } high[MAX_HI16];
+    Elf32_Shdr* target;
+    Elf32_Shdr* rels;
 
-struct sHiEnt { unsigned int idx; unsigned int val; };
-/**
- * Applies one REL section of a loaded ELF image to its target section, in place.
- *
- * For each 8-byte entry: resolves the symbol (elfModule_getSymbolAddress); an address inside the context's range [start,
- * start + size) is replaced by the word at the same offset of its table. R_MIPS_32 adds the address, R_MIPS_26
- * adds it shifted right by 2 (unmasked), R_MIPS_HI16 entries are queued (up to 31), and R_MIPS_LO16 completes the low
- * half and fills every queued HI16 with the carried high half. Quirk: the LO16 sum uses only the first queued HI16's
- * addend. Does nothing when either section is missing.
- *
- * @param elfModule  the module descriptor
- * @param targetName  name of the section to patch
- * @param relName  name of its REL section
- * @param ctx  relocation context {range size, range start, replacement table}
- */
-void elfModule_applyRelSection(struct sElfModule* elfModule, char* targetName, char* relName, struct sRelocCtx* ctx) {
-    char symName[0x100];
-    struct sHiEnt hi[31];
-    struct sShdr* tsec;
-    struct sShdr* rsec;
-    tsec = elfModule_findSection(elfModule, targetName);
-    rsec = elfModule_findSection(elfModule, relName);
-    if (tsec != 0 && rsec != 0) {
-        unsigned int cnt = 0;
-        unsigned int n = (unsigned int)rsec->size >> 3;
-        // ORIGINAL-PTR: ELF sections sit at byte offsets in the image (System V gABI Elf32_Shdr sh_offset) and
-        // relocation works on Elf32_Addr integers (S + A), so the loader does this address arithmetic as integers
-        unsigned int* ent = (unsigned int*)(elfModule->image + rsec->offset);
-        unsigned int* data = (unsigned int*)(elfModule->image + tsec->offset);
+    target = elfModule_findSection(module, section);
+    rels = elfModule_findSection(module, relSection);
+    if (target != 0 && rels != 0) {
+        unsigned int numHigh = 0;
+        unsigned int n = rels->sh_size / sizeof(Elf32_Rel);
+        Elf32_Rel* rel = (Elf32_Rel*)(module->image + rels->sh_offset);
+        unsigned int* data = (unsigned int*)(module->image + target->sh_offset);
         unsigned int i;
-        for (i = 0; i < n; i++, ent += 2) {
-            unsigned int idx = ent[0] >> 2;
-            unsigned int type = ent[1] & 0xFF;
-            unsigned int val = data[idx];
-            unsigned int sym = elfModule_getSymbolAddress(elfModule, ent[1] >> 8, symName);
-            if (sym >= (unsigned int)ctx->start && sym < (unsigned int)ctx->start + ctx->size) {
-                sym = *(unsigned int*)(sym - ctx->start + ctx->table);
+
+        for (i = 0; i < n; i++, rel++) {
+            unsigned int word = rel->r_offset / sizeof(int);
+            unsigned int type = ELF32_R_TYPE(rel->r_info);
+            unsigned int value = data[word];
+            unsigned int address = elfModule_getSymbolAddress(module, ELF32_R_SYM(rel->r_info), name);
+
+            if (address >= (unsigned int)imports->start && address < (unsigned int)imports->start + imports->size) {
+                address = *(unsigned int*)(address - imports->start + imports->table);
             }
             switch (type) {
-            case 2:
-                val += sym;
-                data[idx] = val;
+            case R_MIPS_32:
+                value += address;
+                data[word] = value;
                 break;
-            case 4:
-                val += sym >> 2;
-                data[idx] = val;
+            case R_MIPS_26:
+                value += address >> 2;
+                data[word] = value;
                 break;
-            case 5:
-                if (cnt < 31) {
-                    hi[cnt].idx = idx;
-                    hi[cnt].val = val;
-                    cnt++;
+            case R_MIPS_HI16:
+                if (numHigh < MAX_HI16) {
+                    high[numHigh].word = word;
+                    high[numHigh].value = value;
+                    numHigh++;
                 }
                 break;
-            case 6: {
+            case R_MIPS_LO16: {
                 unsigned int j;
                 unsigned int carry;
-                sym += ((hi[0].val & 0xFFFF) << 16) + (short)val;
-                data[idx] = (val & 0xFFFF0000) | (sym & 0xFFFF);
-                carry = (sym & 0x8000) != 0;
-                for (j = 0; j < cnt; j++) {
-                    data[hi[j].idx] = (hi[j].val & 0xFFFF0000) | ((sym >> 16) + carry);
+
+                address += ((high[0].value & 0xFFFF) << 16) + (short)value;
+                data[word] = (value & 0xFFFF0000) | (address & 0xFFFF);
+                carry = (address & 0x8000) != 0;
+                for (j = 0; j < numHigh; j++) {
+                    data[high[j].word] = (high[j].value & 0xFFFF0000) | ((address >> 16) + carry);
                 }
-                cnt = 0;
+                numHigh = 0;
                 break;
             }
             }
@@ -199,45 +188,31 @@ void elfModule_applyRelSection(struct sElfModule* elfModule, char* targetName, c
 //100%
 INCLUDE_ASM("dirtysock/elfmodule", elfModule_open);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-// (prototype from their definition at line 207)
-
-/**
- * Opens an ELF relocatable image as a module descriptor.
- *
- * Requires the ELF magic and e_type 1 with e_machine 8 (MIPS). Stores the image (+0x0), @p x (+0x4), the .text address
- * and size (+0x8, +0xC), the .symtab address and symbol count (+0x10, +0x14) and the .strtab address (+0x20).
- *
- * @param elfModule  the descriptor to fill
- * @param image  the image
- * @param x  the image size
- * @return 1 when it is a MIPS relocatable, else 0
- */
-int elfModule_open(struct sElfModule* elfModule, char* image, int x) {
-    int* img = (int*)image;
+int elfModule_open(sElfModule* module, char* image, int imageSize) {
+    int* words = (int*)image;
     int ok = 0;
-    struct sShdr* textSec;
-    struct sShdr* symtabSec;
-    struct sShdr* strtabSec;
-    if (elfModule_hasElfMagic(img)) {
-        if (img[4] == 0x80001) {
-            elfModule->imageSize = x;
-            elfModule->image = image;
+    Elf32_Shdr* text;
+    Elf32_Shdr* symtab;
+    Elf32_Shdr* strtab;
+
+    if (elfModule_hasElfMagic(words)) {
+        if (words[4] == ELF_TYPE_MIPS_REL) {
+            module->imageSize = imageSize;
+            module->image = image;
             ok = 1;
-            textSec = elfModule_findSection(elfModule, ".text");
-            symtabSec = elfModule_findSection(elfModule, ".symtab");
-            strtabSec = elfModule_findSection(elfModule, ".strtab");
-            if (textSec) {
-                elfModule->text = image + textSec->offset;
-                elfModule->textSize = textSec->size;
+            text = elfModule_findSection(module, ".text");
+            symtab = elfModule_findSection(module, ".symtab");
+            strtab = elfModule_findSection(module, ".strtab");
+            if (text) {
+                module->text = image + text->sh_offset;
+                module->textSize = text->sh_size;
             }
-            if (strtabSec) {
-                elfModule->strtab = image + strtabSec->offset;
+            if (strtab) {
+                module->strtab = image + strtab->sh_offset;
             }
-            if (symtabSec) {
-                elfModule->numSyms = (unsigned int)symtabSec->size >> 4;
-                // ORIGINAL-PTR: an ELF section sits at a byte offset in the image (System V gABI Elf32_Shdr sh_offset)
-                elfModule->symtab = (struct sSym*)(image + symtabSec->offset);
+            if (symtab) {
+                module->numSyms = symtab->sh_size / sizeof(Elf32_Sym);
+                module->symtab = (Elf32_Sym*)(image + symtab->sh_offset);
             }
         }
     }
@@ -248,82 +223,55 @@ int elfModule_open(struct sElfModule* elfModule, char* image, int x) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("dirtysock/elfmodule", elfModule_relocate);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-/**
- * Relocates a loaded ELF module's .text, .data and .rodata with their .rel.* sections (elfModule_applyRelSection).
- *
- * @param elfModule  the module descriptor
- * @param relocCtx  the relocation context
- */
-void elfModule_relocate(struct sElfModule* elfModule, struct sRelocCtx* relocCtx) {
-    elfModule_applyRelSection(elfModule, ".text", ".rel.text", relocCtx);
-    elfModule_applyRelSection(elfModule, ".data", ".rel.data", relocCtx);
-    elfModule_applyRelSection(elfModule, ".rodata", ".rel.rodata", relocCtx);
+void elfModule_relocate(sElfModule* module, sRelocCtx* imports) {
+    elfModule_applyRelSection(module, ".text", ".rel.text", imports);
+    elfModule_applyRelSection(module, ".data", ".rel.data", imports);
+    elfModule_applyRelSection(module, ".rodata", ".rel.rodata", imports);
 }
 #endif
 
 //100%
 INCLUDE_ASM("dirtysock/elfmodule", elfModule_getSymbolAddress);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-extern char* strcpy(char* d, const char* s);
-struct sSym { int name; int val; int size; unsigned char info; unsigned char other; unsigned short shndx; };
-/**
- * Returns the address of symbol @p idx of a loaded ELF module (image + section offset + value) and copies its name to
- * @p dst.
- *
- * @param elfModule  the module descriptor
- * @param idx  symbol index
- * @param dst  receives the name
- * @return the address, or 0 without a symbol or string table
- */
-int elfModule_getSymbolAddress(struct sElfModule* elfModule, int idx, char* dst) {
-    int symAddr = 0;
-    struct sSym* symtab = elfModule->symtab;
+// Copies the symbol's name to name, too.
+int elfModule_getSymbolAddress(sElfModule* module, int symbol, char* name) {
+    int address = 0;
+    Elf32_Sym* symtab = module->symtab;
+
     if (symtab) {
-        char* strtab = elfModule->strtab;
+        char* strtab = module->strtab;
         if (strtab) {
-            // PORT: indexed in integer arithmetic; symtab + idx changes the register allocation
-            struct sSym* sym = (struct sSym*)(idx * 16 + (int)symtab);
-            strcpy(dst, strtab + sym->name);
-            // An ELF symbol's address is an Elf32_Addr integer (System V gABI: the section's sh_offset in
-            // the image plus st_value), so the loader adds them to the image address as integers
-            symAddr = (int)elfModule->image + elfModule_getSectionBase(elfModule, sym->shndx) + sym->val;
+            // &symtab[symbol] takes other registers than retail.
+            Elf32_Sym* sym = (Elf32_Sym*)(symbol * sizeof(Elf32_Sym) + (int)symtab);
+            strcpy(name, strtab + sym->st_name);
+            address = (int)module->image + elfModule_getSectionBase(module, sym->st_shndx) + sym->st_value;
         }
     }
-    return symAddr;
+    return address;
 }
 #endif
 
 //100%
 INCLUDE_ASM("dirtysock/elfmodule", elfModule_findSymbol);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-/**
- * Finds a symbol of a loaded ELF module by name and returns its address (image + section offset + value).
- *
- * @param elfModule  the module descriptor
- * @param name  symbol name
- * @return the address, or 0 when not found
- */
-int elfModule_findSymbol(struct sElfModule* elfModule, char* name) {
-    int symAddr = 0;
-    struct sSym* symtab = elfModule->symtab;
+int elfModule_findSymbol(sElfModule* module, const char* name) {
+    int address = 0;
+    Elf32_Sym* symtab = module->symtab;
+
     if (symtab) {
-        if (elfModule->strtab) {
-            struct sSym* sym = symtab;
+        if (module->strtab) {
+            Elf32_Sym* sym = symtab;
             unsigned int i;
-            for (i = 0; i < (unsigned int)elfModule->numSyms; i++) {
-                if (strcmp(elfModule->strtab + sym->name, name) == 0) {
-                    // ORIGINAL-PTR: an ELF symbol's address is an Elf32_Addr integer (System V gABI: the section's
-                    // sh_offset in the image plus st_value), so the loader adds them to the image address as integers
-                    symAddr = (int)elfModule->image + elfModule_getSectionBase(elfModule, sym->shndx) + sym->val;
+
+            for (i = 0; i < (unsigned int)module->numSyms; i++) {
+                if (strcmp(module->strtab + sym->st_name, name) == 0) {
+                    address = (int)module->image + elfModule_getSectionBase(module, sym->st_shndx) + sym->st_value;
                     break;
                 }
                 sym++;
             }
         }
     }
-    return symAddr;
+    return address;
 }
 #endif

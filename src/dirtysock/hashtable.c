@@ -1,70 +1,27 @@
 #include "common.h"
-#include "ealib/lobbyapi.h"
+#include "dirtysock/dirtymem.h"
+#include "dirtysock/hashtable.h"
 #include "libc.h"
-#include "seg/dirtynet.h"
 
-/* A hash table entry (12 bytes). Its key is a string or an integer, by the functions used. Entries come in chunks
-   (HashTable_addNodes) whose first entry links the chunks. */
-typedef struct HashNodeT {
-    struct HashNodeT *pNext;        /* 0x0 */
-    int value;                      /* 0x4 */
-    union {
-        char *name;                 /* the string tables' key (HashTable_addString) */
-        int id;                     /* the integer tables' key (HashTable_addInt) */
-    } key;                          /* 0x8 */
-} HashNodeT;
-
-typedef int (*HashCompareT)(char *lhs, char *rhs);
-
-/* A hash table: 36 bytes (HashTable_create). */
-typedef struct HashTableT {
-    int count;                      /* 0x00 */
-    int drainBucket;                /* 0x04 HashTable_takeAny's bucket cursor */
-    int iterBucket;                 /* 0x08 HashTable_next's bucket cursor (HashTable_rewind resets it) */
-    HashNodeT *pIterNode;           /* 0x0C HashTable_next's next entry */
-    int bucketCount;                /* 0x10 */
-    HashNodeT **pBuckets;           /* 0x14 */
-    HashNodeT *pChunks;             /* 0x18 */
-    HashNodeT *pFree;               /* 0x1C */
-    HashCompareT compareFn;         /* 0x20 the string key compare (HashTable_compareKeys by default) */
-} HashTableT;
-
-#ifdef SKIP_ASM
-extern int* lobbyman_alloc(int);
-extern void lobbyman_free(void*);
-#endif
+// DirtySock's hash table (dirtysock/hashtable.h). Most of these functions were matched in peak3project's fork
+// (github.com/peak3project/ssx3).
 
 //100%
 INCLUDE_ASM("dirtysock/hashtable", HashTable_create);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-extern int HashTable_compareKeys();
-/**
- * Creates a string-keyed hash table.
- *
- * The hash table is a 36-byte block of words: [0] entries, [1] drain cursor, [2] and [3] iteration bucket and node, [4]
- * bucket count, [5] bucket array, [6] chunk list, [7] free-node list, [8] string compare function; a node is 12 bytes
- * (next, value, key).
- *
- * Allocates and zeroes the table and its bucket array ("Lobby" heap) with at least 16 buckets, sets the compare
- * function to HashTable_compareKeys (case- and space-insensitive) and preallocates the nodes (HashTable_addNodes).
- *
- * @param n  the number of nodes to preallocate (at least 1)
- * @param bucketCount  the number of buckets (at least 16)
- * @return the new table
- */
 HashTableT* HashTable_create(int n, int bucketCount) {
-    int cnt = n > 0 ? n : 1;
-    int nb = bucketCount > 15 ? bucketCount : 16;
+    int nodes = n > 0 ? n : 1;
+    int buckets = bucketCount > 15 ? bucketCount : 16;
     HashTableT* table;
-    table = (HashTableT*)lobbyman_alloc(sizeof(HashTableT));
+
+    table = lobbyman_alloc(sizeof(HashTableT));
     memset(table, 0, sizeof(HashTableT));
-    table->bucketCount = nb;
-    table->pBuckets = (HashNodeT**)lobbyman_alloc(nb * 4);
-    memset(table->pBuckets, 0, table->bucketCount * 4);
-    table->compareFn = HashTable_compareKeys;
-    if (cnt > 0) {
-        HashTable_addNodes(table, cnt);
+    table->iBucketCount = buckets;
+    table->ppBuckets = lobbyman_alloc(buckets * sizeof(HashNodeT*));
+    memset(table->ppBuckets, 0, table->iBucketCount * sizeof(HashNodeT*));
+    table->pCompare = HashTable_compareKeys;
+    if (nodes > 0) {
+        HashTable_addNodes(table, nodes);
     }
     return table;
 }
@@ -74,21 +31,13 @@ HashTableT* HashTable_create(int n, int bucketCount) {
 //100%
 INCLUDE_ASM("dirtysock/hashtable", HashTable_destroy);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-/**
- * Destroys a hash table: frees its node chunks, its bucket array and the table itself.
- *
- * @param table  the hash table
- */
 void HashTable_destroy(HashTableT* table) {
-    if (table->pChunks) {
-        do {
-            HashNodeT* chunk = table->pChunks;
-            table->pChunks = chunk->pNext;
-            lobbyman_free(chunk);
-        } while (table->pChunks);
+    while (table->pBlocks) {
+        HashNodeT* block = table->pBlocks;
+        table->pBlocks = block->pNext;
+        lobbyman_free(block);
     }
-    lobbyman_free(table->pBuckets);
+    lobbyman_free(table->ppBuckets);
     lobbyman_free(table);
 }
 
@@ -97,17 +46,8 @@ void HashTable_destroy(HashTableT* table) {
 //100%
 INCLUDE_ASM("dirtysock/hashtable", HashTable_setCompare);
 #ifdef SKIP_ASM
-/**
- * Sets a hash table's key compare function (word [8]).
- *
- * No retail code calls it.
- *
- * @param table  the hash table
- * @param compareFunc  the compare function (key, key); 0 means equal
- */
-// From peak3project's fork (github.com/peak3project/ssx3).
-void HashTable_setCompare(HashTableT* table, HashCompareT compareFunc) {
-    table->compareFn = compareFunc;
+void HashTable_setCompare(HashTableT* table, HashCompareT compare) {
+    table->pCompare = compare;
 }
 
 #endif
@@ -115,23 +55,16 @@ void HashTable_setCompare(HashTableT* table, HashCompareT compareFunc) {
 //100%
 INCLUDE_ASM("dirtysock/hashtable", HashTable_clear);
 #ifdef SKIP_ASM
-/**
- * Empties a hash table, returning every node to the free list.
- *
- * No retail code calls it.
- *
- * @param table  the hash table
- */
-// From peak3project's fork (github.com/peak3project/ssx3).
 void HashTable_clear(HashTableT* table) {
     int i;
-    table->count = 0;
-    for (i = 0; i < table->bucketCount; i++) {
-        HashNodeT* n;
-        while ((n = table->pBuckets[i]) != 0) {
-            table->pBuckets[i] = n->pNext;
-            n->pNext = table->pFree;
-            table->pFree = n;
+
+    table->iCount = 0;
+    for (i = 0; i < table->iBucketCount; i++) {
+        HashNodeT* node;
+        while ((node = table->ppBuckets[i]) != 0) {
+            table->ppBuckets[i] = node->pNext;
+            node->pNext = table->pFree;
+            table->pFree = node;
         }
     }
 }
@@ -141,43 +74,34 @@ void HashTable_clear(HashTableT* table) {
 //100%
 INCLUDE_ASM("dirtysock/hashtable", HashTable_addNodes);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-/**
- * Adds a chunk of free nodes to a hash table.
- *
- * Allocates (count + 1) 12-byte entries ("Lobby" heap): the first links the chunk into the chunk list, the others go to
- * the free-node list.
- *
- * @param table  the hash table
- * @param n  the number of nodes (at least 1)
- * @return the number of nodes added, or -1 when out of memory
- */
+// Adds n free entries, at least one. Returns how many, -1 when there is no memory.
 int HashTable_addNodes(HashTableT* table, int n) {
-    int hasCount = n > 0;
-    int cnt = 1;
+    int enough = n > 0;
+    int count = 1;
     int size;
-    HashNodeT* mem;
-    HashNodeT* item;
+    HashNodeT* block;
+    HashNodeT* node;
     HashNodeT* end;
-    if (hasCount) {
-        cnt = n;
+
+    if (enough) {
+        count = n;
     }
-    cnt++;
-    size = cnt * 12;
-    mem = (HashNodeT*)lobbyman_alloc(size);
-    if (!mem) {
+    count++;        // the first one links the blocks
+    size = count * sizeof(HashNodeT);
+    block = lobbyman_alloc(size);
+    if (!block) {
         return -1;
     }
-    mem->pNext = table->pChunks;
-    table->pChunks = mem;
-    item = mem + 1;
-    end = mem + cnt;
-    while (item != end) {
-        item->pNext = table->pFree;
-        table->pFree = item;
-        item++;
+    block->pNext = table->pBlocks;
+    table->pBlocks = block;
+    node = block + 1;
+    end = block + count;
+    while (node != end) {
+        node->pNext = table->pFree;
+        table->pFree = node;
+        node++;
     }
-    return cnt - 1;
+    return count - 1;
 }
 
 #endif
@@ -185,31 +109,23 @@ int HashTable_addNodes(HashTableT* table, int n) {
 //100%
 INCLUDE_ASM("dirtysock/hashtable", HashTable_takeAny);
 #ifdef SKIP_ASM
-/**
- * Removes one entry from a hash table and returns its value.
- *
- * Moves the drain cursor to the next non-empty bucket (wrapping) and frees that bucket's first node.
- *
- * @param table  the hash table
- * @return the removed value, or 0 when the table is empty
- */
-// From peak3project's fork (github.com/peak3project/ssx3).
 int HashTable_takeAny(HashTableT* table) {
-    HashNodeT* n;
-    if (!table->count) {
+    HashNodeT* node;
+
+    if (!table->iCount) {
         return 0;
     }
-    if (!table->pBuckets[table->drainBucket]) {
+    if (!table->ppBuckets[table->iTakeBucket]) {
         do {
-            table->drainBucket = (table->drainBucket + 1) % table->bucketCount;
-        } while (!table->pBuckets[table->drainBucket]);
+            table->iTakeBucket = (table->iTakeBucket + 1) % table->iBucketCount;
+        } while (!table->ppBuckets[table->iTakeBucket]);
     }
-    n = table->pBuckets[table->drainBucket];
-    table->pBuckets[table->drainBucket] = n->pNext;
-    n->pNext = table->pFree;
-    table->pFree = n;
-    table->count--;
-    return n->value;
+    node = table->ppBuckets[table->iTakeBucket];
+    table->ppBuckets[table->iTakeBucket] = node->pNext;
+    node->pNext = table->pFree;
+    table->pFree = node;
+    table->iCount--;
+    return node->iValue;
 }
 
 #endif
@@ -217,28 +133,19 @@ int HashTable_takeAny(HashTableT* table) {
 //100%
 INCLUDE_ASM("dirtysock/hashtable", HashTable_hashString);
 #ifdef SKIP_ASM
-/**
- * Hashes a string key to a bucket of a hash table.
- *
- * Skips characters at or below a space (and bytes above 0x7F, which are negative), folds case with & 0x5F and computes
- * hash * 131 + character, then takes it modulo the bucket count.
- *
- * @param table  the hash table
- * @param key  the key string
- * @return the bucket index
- */
-// From peak3project's fork (github.com/peak3project/ssx3).
-int HashTable_hashString(HashTableT* table, char* key) {
-    char* cursor = key;
+// Returns the key's bucket. Like the comparison it leaves out blanks and case.
+int HashTable_hashString(HashTableT* table, const char* key) {
+    const char* c = key;
     int hash = 0;
-    while (*cursor) {
-        if (*cursor > 32) {
-            hash = hash * 131 + (*cursor & 0x5F);
+
+    while (*c) {
+        if (*c > ' ') {
+            hash = hash * 131 + (*c & 0x5F);
         }
-        cursor++;
+        c++;
     }
     hash &= 0x7FFFFFFF;
-    return hash % table->bucketCount;
+    return hash % table->iBucketCount;
 }
 
 #endif
@@ -246,29 +153,21 @@ int HashTable_hashString(HashTableT* table, char* key) {
 //100%
 INCLUDE_ASM("dirtysock/hashtable", HashTable_compareKeys);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-/**
- * Compares two strings without regard to case, ignoring spaces and control characters.
- *
- * Both strings go through HashTable_keyFoldTable, which upper-cases letters and maps characters 1 to 0x20 to 1; those are skipped.
- * Used as the hash tables' default key compare.
- *
- * @param leftText  the first string
- * @param rightText  the second string
- * @return the difference of the first differing characters, or 0 when equal
- */
-int HashTable_compareKeys(unsigned char* leftText, unsigned char* rightText) {
-    int leftChar, rightChar, charDiff;
+int HashTable_compareKeys(const char* lhs, const char* rhs) {
+    const unsigned char* left = (const unsigned char*)lhs;
+    const unsigned char* right = (const unsigned char*)rhs;
+    int leftChar, rightChar, diff;
+
     do {
         do {
-            leftChar = HashTable_keyFoldTable[*leftText++];
+            leftChar = HashTable_keyFoldTable[*left++];
         } while (leftChar == 1);
         do {
-            rightChar = HashTable_keyFoldTable[*rightText++];
+            rightChar = HashTable_keyFoldTable[*right++];
         } while (rightChar == 1);
-        charDiff = leftChar - rightChar;
-        if (charDiff != 0) {
-            return charDiff;
+        diff = leftChar - rightChar;
+        if (diff != 0) {
+            return diff;
         }
     } while (leftChar != 0);
     return 0;
@@ -278,31 +177,21 @@ int HashTable_compareKeys(unsigned char* leftText, unsigned char* rightText) {
 //100%
 INCLUDE_ASM("dirtysock/hashtable", HashTable_addString);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-/**
- * Adds a string-keyed entry to a hash table.
- *
- * Takes a free node (growing the pool by (entries * 3 + 10) / 2 when none is left), stores the key pointer and value
- * and puts it at the head of the key's bucket (HashTable_hashString). Duplicate keys are not checked.
- *
- * @param table  the hash table
- * @param key  the key string (kept, not copied)
- * @param value  the value
- * @return 1, or -1 when the pool cannot grow
- */
-int HashTable_addString(HashTableT* table, char* key, int value) {
+// Doesn't look whether the key is there already. Returns 1, -1 when there is no memory.
+int HashTable_addString(HashTableT* table, const char* key, int value) {
     int bucket = HashTable_hashString(table, key);
-    HashNodeT* n;
-    if (!table->pFree && HashTable_addNodes(table, (table->count * 3 + 10) / 2) <= 0) {
+    HashNodeT* node;
+
+    if (!table->pFree && HashTable_addNodes(table, (table->iCount * 3 + 10) / 2) <= 0) {
         return -1;
     }
-    n = table->pFree;
-    table->pFree = n->pNext;
-    n->key.name = key;
-    n->value = value;
-    n->pNext = table->pBuckets[bucket];
-    table->pBuckets[bucket] = n;
-    table->count++;
+    node = table->pFree;
+    table->pFree = node->pNext;
+    node->Key.pName = key;
+    node->iValue = value;
+    node->pNext = table->ppBuckets[bucket];
+    table->ppBuckets[bucket] = node;
+    table->iCount++;
     return 1;
 }
 
@@ -311,26 +200,17 @@ int HashTable_addString(HashTableT* table, char* key, int value) {
 //100%
 INCLUDE_ASM("dirtysock/hashtable", HashTable_replaceString);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-/**
- * Replaces the value of a string-keyed hash table entry.
- *
- * Looks the key up with the table's compare function. No retail code calls it.
- *
- * @param table  the hash table
- * @param key  the key string
- * @param val  the new value
- * @return the old value, or 0 when the key is not found
- */
-int HashTable_replaceString(HashTableT* table, char* key, int val) {
-    HashNodeT* n = table->pBuckets[HashTable_hashString(table, key)];
-    while (n) {
-        if (!table->compareFn(n->key.name, key)) {
-            int old = n->value;
-            n->value = val;
+// Returns the old value, 0 when the key isn't there.
+int HashTable_replaceString(HashTableT* table, const char* key, int value) {
+    HashNodeT* node = table->ppBuckets[HashTable_hashString(table, key)];
+
+    while (node) {
+        if (!table->pCompare(node->Key.pName, key)) {
+            int old = node->iValue;
+            node->iValue = value;
             return old;
         }
-        n = n->pNext;
+        node = node->pNext;
     }
     return 0;
 }
@@ -340,21 +220,14 @@ int HashTable_replaceString(HashTableT* table, char* key, int val) {
 //100%
 INCLUDE_ASM("dirtysock/hashtable", HashTable_findString);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-/**
- * Looks up a string key in a hash table.
- *
- * @param table  the hash table
- * @param key  the key string
- * @return the value, or 0 when the key is not found
- */
-int HashTable_findString(HashTableT* table, char* key) {
-    HashNodeT* n = table->pBuckets[HashTable_hashString(table, key)];
-    while (n) {
-        if (!table->compareFn(n->key.name, key)) {
-            return n->value;
+int HashTable_findString(HashTableT* table, const char* key) {
+    HashNodeT* node = table->ppBuckets[HashTable_hashString(table, key)];
+
+    while (node) {
+        if (!table->pCompare(node->Key.pName, key)) {
+            return node->iValue;
         }
-        n = n->pNext;
+        node = node->pNext;
     }
     return 0;
 }
@@ -364,34 +237,26 @@ int HashTable_findString(HashTableT* table, char* key) {
 //100%
 INCLUDE_ASM("dirtysock/hashtable", HashTable_removeString);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-/**
- * Removes a string-keyed entry from a hash table.
- *
- * Unlinks the first matching node from its bucket and returns it to the free list.
- *
- * @param table  the hash table
- * @param key  the key string
- * @return the removed value, or 0 when the key is not found
- */
-int HashTable_removeString(HashTableT* table, char* key) {
-    HashNodeT* n;
-    HashNodeT** prev = &table->pBuckets[HashTable_hashString(table, key)];
+// Returns the value, 0 when the key isn't there.
+int HashTable_removeString(HashTableT* table, const char* key) {
+    HashNodeT* node;
+    HashNodeT** link = &table->ppBuckets[HashTable_hashString(table, key)];
+
     for (;;) {
-        n = *prev;
-        if (!n) {
+        node = *link;
+        if (!node) {
             return 0;
         }
-        if (!table->compareFn(n->key.name, key)) {
+        if (!table->pCompare(node->Key.pName, key)) {
             break;
         }
-        prev = &(*prev)->pNext;
+        link = &(*link)->pNext;
     }
-    *prev = n->pNext;
-    n->pNext = table->pFree;
-    table->pFree = n;
-    table->count--;
-    return n->value;
+    *link = node->pNext;
+    node->pNext = table->pFree;
+    table->pFree = node;
+    table->iCount--;
+    return node->iValue;
 }
 
 #endif
@@ -399,31 +264,21 @@ int HashTable_removeString(HashTableT* table, char* key) {
 //100%
 INCLUDE_ASM("dirtysock/hashtable", HashTable_addInt);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-/**
- * Adds an integer-keyed entry to a hash table.
- *
- * The bucket is |key| modulo the bucket count; otherwise like HashTable_addString. Duplicate keys are not checked.
- *
- * @param table  the hash table
- * @param key  the integer key
- * @param value  the value
- * @return 1, or -1 when the pool cannot grow
- */
 int HashTable_addInt(HashTableT* table, int key, int value) {
     int bucket;
-    HashNodeT* n;
-    bucket = (key < 0 ? -key : key) % table->bucketCount;
-    if (!table->pFree && HashTable_addNodes(table, (table->count * 3 + 10) / 2) <= 0) {
+    HashNodeT* node;
+
+    bucket = (key < 0 ? -key : key) % table->iBucketCount;
+    if (!table->pFree && HashTable_addNodes(table, (table->iCount * 3 + 10) / 2) <= 0) {
         return -1;
     }
-    n = table->pFree;
-    table->pFree = n->pNext;
-    n->key.id = key;
-    n->value = value;
-    n->pNext = table->pBuckets[bucket];
-    table->pBuckets[bucket] = n;
-    table->count++;
+    node = table->pFree;
+    table->pFree = node->pNext;
+    node->Key.iNumber = key;
+    node->iValue = value;
+    node->pNext = table->ppBuckets[bucket];
+    table->ppBuckets[bucket] = node;
+    table->iCount++;
     return 1;
 }
 
@@ -432,27 +287,17 @@ int HashTable_addInt(HashTableT* table, int key, int value) {
 //100%
 INCLUDE_ASM("dirtysock/hashtable", HashTable_replaceInt);
 #ifdef SKIP_ASM
-/**
- * Replaces the value of an integer-keyed hash table entry.
- *
- * No retail code calls it.
- *
- * @param table  the hash table
- * @param key  the integer key
- * @param val  the new value
- * @return the old value, or 0 when the key is not found
- */
-// From peak3project's fork (github.com/peak3project/ssx3).
-int HashTable_replaceInt(HashTableT* table, int key, int val) {
-    int k = key >= 0 ? key : -key;
-    HashNodeT* n = table->pBuckets[k % table->bucketCount];
-    while (n) {
-        if (n->key.id == key) {
-            int old = n->value;
-            n->value = val;
+int HashTable_replaceInt(HashTableT* table, int key, int value) {
+    int hash = key >= 0 ? key : -key;
+    HashNodeT* node = table->ppBuckets[hash % table->iBucketCount];
+
+    while (node) {
+        if (node->Key.iNumber == key) {
+            int old = node->iValue;
+            node->iValue = value;
             return old;
         }
-        n = n->pNext;
+        node = node->pNext;
     }
     return 0;
 }
@@ -462,22 +307,15 @@ int HashTable_replaceInt(HashTableT* table, int key, int val) {
 //100%
 INCLUDE_ASM("dirtysock/hashtable", HashTable_findInt);
 #ifdef SKIP_ASM
-/**
- * Looks up an integer key in a hash table.
- *
- * @param table  the hash table
- * @param key  the integer key
- * @return the value, or 0 when the key is not found
- */
-// From peak3project's fork (github.com/peak3project/ssx3).
 int HashTable_findInt(HashTableT* table, int key) {
-    int k = key >= 0 ? key : -key;
-    HashNodeT* n = table->pBuckets[k % table->bucketCount];
-    while (n) {
-        if (n->key.id == key) {
-            return n->value;
+    int hash = key >= 0 ? key : -key;
+    HashNodeT* node = table->ppBuckets[hash % table->iBucketCount];
+
+    while (node) {
+        if (node->Key.iNumber == key) {
+            return node->iValue;
         }
-        n = n->pNext;
+        node = node->pNext;
     }
     return 0;
 }
@@ -487,33 +325,26 @@ int HashTable_findInt(HashTableT* table, int key) {
 //100%
 INCLUDE_ASM("dirtysock/hashtable", HashTable_removeInt);
 #ifdef SKIP_ASM
-/**
- * Removes an integer-keyed entry from a hash table.
- *
- * @param table  the hash table
- * @param key  the integer key
- * @return the removed value, or 0 when the key is not found
- */
-// From peak3project's fork (github.com/peak3project/ssx3).
 int HashTable_removeInt(HashTableT* table, int key) {
-    int k = key >= 0 ? key : -key;
-    HashNodeT** prev = &table->pBuckets[k % table->bucketCount];
-    HashNodeT* n;
+    int hash = key >= 0 ? key : -key;
+    HashNodeT** link = &table->ppBuckets[hash % table->iBucketCount];
+    HashNodeT* node;
+
     for (;;) {
-        n = *prev;
-        if (!n) {
+        node = *link;
+        if (!node) {
             return 0;
         }
-        if (n->key.id == key) {
+        if (node->Key.iNumber == key) {
             break;
         }
-        prev = &n->pNext;
+        link = &node->pNext;
     }
-    *prev = n->pNext;
-    n->pNext = table->pFree;
-    table->pFree = n;
-    table->count--;
-    return n->value;
+    *link = node->pNext;
+    node->pNext = table->pFree;
+    table->pFree = node;
+    table->iCount--;
+    return node->iValue;
 }
 
 #endif
@@ -521,17 +352,9 @@ int HashTable_removeInt(HashTableT* table, int key) {
 //100%
 INCLUDE_ASM("dirtysock/hashtable", HashTable_rewind);
 #ifdef SKIP_ASM
-/**
- * Restarts iteration over a hash table (clears words [2] and [3]).
- *
- * No retail code calls it.
- *
- * @param table  the hash table
- */
-// From peak3project's fork (github.com/peak3project/ssx3).
 void HashTable_rewind(HashTableT* table) {
-    table->iterBucket = 0;
-    table->pIterNode = 0;
+    table->iNextBucket = 0;
+    table->pNextNode = 0;
 }
 
 #endif
@@ -539,38 +362,30 @@ void HashTable_rewind(HashTableT* table) {
 //100%
 INCLUDE_ASM("dirtysock/hashtable", HashTable_next);
 #ifdef SKIP_ASM
-/**
- * Returns the next entry of a hash table iteration.
- *
- * Walks the buckets from the iteration bucket [2] and node [3]; HashTable_rewind restarts it. An entry whose value is 0
- * cannot be told from the end. No retail code calls it.
- *
- * @param table  the hash table
- * @param key  receives the entry key; may be null
- * @return the entry value, or 0 at the end or for an empty table
- */
+// Goes through the table from HashTable_rewind on: the next value, 0 at the end. key, when given, is for numbers.
 int HashTable_next(HashTableT* table, int* key) {
-    HashNodeT* n;
-    if (table->count == 0) {
+    HashNodeT* node;
+
+    if (table->iCount == 0) {
         return 0;
     }
-    if (table->pIterNode == 0) {
-        for (; table->iterBucket < table->bucketCount; table->iterBucket++) {
-            if (table->pBuckets[table->iterBucket]) {
+    if (table->pNextNode == 0) {
+        for (; table->iNextBucket < table->iBucketCount; table->iNextBucket++) {
+            if (table->ppBuckets[table->iNextBucket]) {
                 break;
             }
         }
-        if (table->iterBucket >= table->bucketCount) {
+        if (table->iNextBucket >= table->iBucketCount) {
             return 0;
         }
-        table->pIterNode = table->pBuckets[table->iterBucket++];
+        table->pNextNode = table->ppBuckets[table->iNextBucket++];
     }
-    n = table->pIterNode;
-    table->pIterNode = n->pNext;
+    node = table->pNextNode;
+    table->pNextNode = node->pNext;
     if (key) {
-        *key = n->key.id;
+        *key = node->Key.iNumber;
     }
-    return n->value;
+    return node->iValue;
 }
 
 #endif

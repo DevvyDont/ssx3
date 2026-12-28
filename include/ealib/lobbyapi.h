@@ -21,8 +21,6 @@
 #include "layout.h"
 #include "common.h"
 
-struct Md5Ctx;
-struct sCipherState;
 
 // C units (dirtysock/lobbyapi.c) name the type without the struct keyword (the CHECK lines below need it too).
 #ifndef __cplusplus
@@ -33,7 +31,7 @@ struct LobbyApiMsgT;
 struct LobbyApiRefT;
 struct HashTableT;
 struct SortListT;
-struct sSess;
+struct NetSessionT;
 struct PingRpcT;
 
 #ifndef __cplusplus
@@ -161,7 +159,7 @@ struct LobbyApiRankT {
 CHECK_SIZE(LobbyApiRankT, 0xA8);
 
 struct LobbyApiRefT {
-    struct sSess* mpSession;            // 0x000 [R] create: NetSession_create(0x8000) (the packet session, as in
+    struct NetSessionT* mpSession;      // 0x000 [R] create: NetSession_create(0x8000) (the packet session, as in
                                         //       BuddyApiRefT); [U] LobbyApi_disconnect and LobbyApi_connect disconnect it
                                         //       (NetSession_disconnect), LobbyApi_connect connects it (NetSession_connect),
                                         //       LobbyApi_sendCommand / LobbyApi_ping send on it (NetSession_send); LobbyApi_handlePings
@@ -290,20 +288,11 @@ CHECK_SIZE(LobbyApiMsgT, 0x10);
 #ifdef __cplusplus
 extern "C" {
 #endif
-extern char* LobbyMd5_hexDigits;
 extern int LobbyApi_monthDaysTable[];
-extern int LobbyCrypt_sharedStateKeyedFlag;
-extern int LobbyUtil_timeZoneOffset;
-extern unsigned int LobbyCrypt_crcTable[];
-extern unsigned int LobbyUtil_hashRangeHigh;
-extern unsigned int LobbyUtil_hashRangeLow;
 
 int LobbyApi_cancelCallbacks(struct LobbyApiRefT* lobby, int id);
 int LobbyApi_pickRoom(struct LobbyApiRefT* lobby, int limit, unsigned int mask, unsigned int val, char* name, int def);
 int LobbyApi_takeEvent(struct LobbyApiRefT* lobby);
-int LobbyCrypt_encodeText(
-        char* out, int n, unsigned char* in, unsigned char* cipherKey, int cipherKeyLen, int cipherRounds);
-short LobbyUtil_findCodeName(void* self, int key, short* list, int n, char* x, int y);
 ulong LobbyApi_calendarToSeconds(int* key);
 void LobbyApi_debugPrintf(struct LobbyApiRefT* lobby, const char* fmt, ...);
 void LobbyApi_dropConnection(struct LobbyApiRefT* lobby, int reason, int flags);
@@ -313,10 +302,6 @@ void LobbyApi_pingServer(struct LobbyApiRefT* lobby);
 void LobbyApi_printMessage(struct LobbyApiRefT* lobby, struct LobbyApiMsgT* msg);
 void LobbyApi_resetServerPing(struct LobbyApiRefT* lobby);
 void LobbyApi_setRoomPopulation(struct LobbyApiRefT* lobby, int roomId, int population);
-void LobbyCrypt_apply(struct sCipherState* cipherState, unsigned char* buf, int n);
-void LobbyCrypt_setKey(struct sCipherState* cipherState, unsigned char* key, int klen, int rounds);
-void LobbyMd5_init(unsigned int* md5Ctx);
-void LobbyMd5_transform(struct Md5Ctx* ctx);
 struct LobbyApiRequestT* LobbyApi_queueRequest(struct LobbyApiRefT* lobby, int kind, LobbyApiProcT pProc,
                                                void* context);
 #ifdef __cplusplus

@@ -72,7 +72,7 @@ struct cUsbKeyboard {
     static void createInstance();
     static void destroyInstance();
 
-    static char readerBuffers[] __asm__("cUsbKeyboard_readerBuffers");
+    static struct sKbRead readerBuffers[] __asm__("cUsbKeyboard_readerBuffers");
 };
 
 CHECK_OFFSET(cUsbKeyboard, mSlots, 0x000);

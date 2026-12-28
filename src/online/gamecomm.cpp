@@ -33,7 +33,6 @@
 #include "libc.h"
 #include "main/ssxappdtor.h"
 #include "dirtysock/pingrpc.h"
-#include "seg/dirtynet.h"
 
 //100%
 INCLUDE_ASM("online/gamecomm", RpcAlloc);
