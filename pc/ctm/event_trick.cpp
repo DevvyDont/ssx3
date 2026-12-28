@@ -448,6 +448,17 @@ extern "C" int PcCtmTrickCoopScore(int idx, unsigned int* score)
     return 1;
 }
 
+extern "C" int PcCtmTrickCoopSoFar(int idx, int* value)
+{
+    cGMBigAirHandler* h = Handler();
+    cAI* ai = SSXApp && SSXApp->Game ? SSXApp->Game->AI : 0;
+    if (!h || !Coop() || !ai || idx < 0 || idx >= kHumans || !ai->Riders[idx] || ai->Riders[idx]->mFinishTime < 0.0f
+        || ai->isRaceFinished())
+        return 0;
+    *value = (int)h->uiScore[HeatRow()][kDuoCol];
+    return 1;
+}
+
 extern "C" int PcCtmTrickCoopRank(int* rank, int* score)
 {
     const cGMBigAirHandler* h = Handler();

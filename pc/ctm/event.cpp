@@ -1267,6 +1267,8 @@ extern "C" void PcHook_career_coop_total(int idx, int* value)
     const int kCleared = 0x09090909;                    // (cGameModeMan's clear, a memset with 9)
     if (sShown.coop && sShown.trick && idx == 1)
         *value = (int)cGameModeMan::uiFinalScores[0];
+    if (sShown.coop && sShown.trick)
+        PcCtmTrickCoopSoFar(idx, value);                // round CTMPOL1 (CTM_PLAY2.md B5): 0 until the partner was in
     if (!PcNetSessionOn() || idx < 0 || idx >= kRaceRiders)
         return;
     if (*value == kCleared) {

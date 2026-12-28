@@ -1182,6 +1182,48 @@ def race(r):
     ride_event(r, r.a1, 0, 0, want_medal=True, shots="race")
 
 
+def watch(r):
+    """Waiting for the partner past the line (CTM_PLAY2.md B4, B5): R1 shows the partner, never a computer, and its
+    finish goes back to the own view; the Race at Snow Jam (computers ride too), then the Big Air at Crow's Nest."""
+    names = {c.name.upper() for c in r.players()}
+    for loc, event, shots in ((0, 0, "watchrace"), (8, 3, "watchair")):
+        marks, done = {c.name: c.log.mark() for c in r.players()}, threading.Event()
+
+        def wait_past(c):
+            n = 0
+            while not done.is_set():
+                if len(c.log.all(r"the local rider is past the line", marks[c.name])) <= n:
+                    time.sleep(0.2)
+                    continue
+                n += 1
+                time.sleep(1.5)
+                c.shot(f"{shots}_{n}_finished")
+                time.sleep(2.5)
+                c.send("press r1.none 30")
+                time.sleep(2.5)
+                c.shot(f"{shots}_{n}_watching")
+        ts = [threading.Thread(target=wait_past, args=(c,), daemon=True) for c in r.players()]
+        for t in ts:
+            t.start()
+        if event == 3:                          # (the first player sets off late in each heat: the other waits)
+            def late():
+                n = 0
+                while not done.is_set():
+                    if len(r.a1.log.all(r"\[race\] countdown: after", marks[r.a1.name])) > n:
+                        n += 1
+                        r.a1.send("auto 0")
+                        time.sleep(14)
+                        r.a1.send("auto 1")
+                    time.sleep(0.1)
+            threading.Thread(target=late, daemon=True).start()
+        ride_event(r, r.a1, loc, event, scores=("250000,300000,400000",) * 2 if event == 3 else None)
+        done.set()
+        seen = [m.group(1) for c in r.players() for m in c.log.all(r"\[spectate\] race tick .*: watching (.+)",
+                                                                   marks[c.name])]
+        r.step(f"{PLACES[loc]}: whoever waits past the line watches the partner alone", seen and all(
+            any(x.strip().startswith(n) for n in names) for x in seen), str(seen))
+
+
 def race2(r):
     """The co-op Race at Metro-City (its medal opens the peak's rival event)."""
     ride_event(r, r.b1, 1, 0, want_medal=True)
@@ -1347,6 +1389,39 @@ def killed(r):
     career_page(r, b, rider=False)
     back(r, b, seg, "a killed game")
     r.store_check("after a killed game's return")
+
+
+def loadleave(r):
+    """Both close their games while the next segment loads (CTM_PLAY2.md B3): its server ends within seconds, not at
+    the 180 s load cap; the players start again, one Continue takes both back."""
+    a, b, was = r.a1, r.b1, r.segment()
+    propose(r, a, 0 if was["location"] != 0 else 14, -1, "cross")
+    seg = r.next_segment(was, 25)
+    if not r.step("the next segment loads", seg, ""):
+        return
+    log = r.server_log()
+    r.until(lambda: len(log.all(r"slot \d reports its load")) >= 2, 40, 0.05)
+    r.step("neither rides yet", not log.find(r"the race starts in"), "")
+    for c in (a, b):
+        threading.Thread(target=c.quit).start()
+    t = time.monotonic()
+    ok = r.until(lambda: not r.running(seg), 100, 0.5)
+    r.step("its server ends soon after", ok and log.find(r"every player left while"), f"{time.monotonic() - t:.0f} s")
+    for c in (a, b):
+        r.until(lambda c=c: not c.alive(), 40)
+        c.start("signedin")
+        c.page = 0
+    for c in (a, b):
+        r.until(lambda c=c: c.log.find(r"SSX3_HUB_TEST: signedin") or not c.alive(), 90)
+    time.sleep(3)
+    career_page(r, a, rider=False)
+    career_page(r, b, rider=False)
+    r.until(lambda: a.log.find(r"ui: career: parked"), 20)
+    a.shot("left_while_loading")
+    a.send("hub focus:cont," + CLICK)
+    nxt = r.next_segment(seg, 60)
+    r.step("Continue: both ride again", nxt and nxt["riders"] == 2 and r.ridden(nxt), "")
+    r.store_check("after both left a loading segment")
 
 
 def cut(r, ms, label):
@@ -2303,14 +2378,14 @@ def hold(r):
     r.until(lambda: (r.out / "stop").exists(), 7200, 0.5)
 
 
-SCENARIOS = {f.__name__: f for f in (start, world, vote, apart, grudge, challenges, race, race2, slopestyle, bigair,
-                                     superpipe, rival, run, clock, lodge, session, pause, cruise, usage, solo_start,
-                                     dropin, solofree, lostfinal,
-                                     killed, loss7, loss10, loss120, eventloss, quits, crash, hubstop, hubkill, finish,
-                                     records, release, locked2, peak1race, peak1free, peak2race, peak2free, peak3race,
-                                     peak3free, spend, stations, duel, lostrun, conquered, third, lobbycrash, firstride,
-                                     skipopening, solo23, duelrace, free23, allpeaks, onecareer, riders, offline, wononly, woncoop,
-                                     medals, hold)}
+SCENARIOS = {f.__name__: f for f in (start, world, vote, apart, grudge, challenges, race, watch, race2, slopestyle,
+                                     bigair, superpipe, rival, run, clock, lodge, session, pause, cruise, usage,
+                                     solo_start, dropin, solofree, lostfinal, killed, loadleave, loss7, loss10, loss120,
+                                     eventloss, quits, crash, hubstop, hubkill, finish, records, release, locked2,
+                                     peak1race, peak1free, peak2race, peak2free, peak3race, peak3free, spend, stations,
+                                     duel, lostrun, conquered, third, lobbycrash, firstride, skipopening, solo23,
+                                     duelrace, free23, allpeaks, onecareer, riders, offline, wononly, woncoop, medals,
+                                     hold)}
 
 
 # Real time only (--speed). Judged by the clock on the wall: a loss, a timeout, what an evening costs. And the lodge: its

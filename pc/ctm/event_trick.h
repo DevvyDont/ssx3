@@ -57,6 +57,9 @@ int PcCtmTrickHeatEnd(int run, int tick, int place, int next, const char* state)
  */
 int PcCtmTrickCoopFinish(int idx);
 int PcCtmTrickCoopScore(int idx, unsigned int* score);
+/** Round CTMPOL1: while rider @p idx is across and its partner still rides, the duo's score so far (the points of who is
+ *  across) in *@p value: the final scores wait for both. @return 1 with *@p value set, else 0. Read only. */
+int PcCtmTrickCoopSoFar(int idx, int* value);
 int PcCtmTrickCoopRank(int* rank, int* score);
 int PcCtmTrickCoopHeat(int* place1, int* score1);
 

@@ -133,6 +133,8 @@
 #include "smooth.h"
 #include "spectate.h"
 #include "../ctm/coophud.h"
+#include "../ctm/ctm.h"
+#include "../ctm/event.h"
 #include "../ctm/world.h"
 
 extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's (as race.cpp)
@@ -452,6 +454,20 @@ int Next(cAI* ai, const cRider* me, int from, int dir)
         return order[0];
     }
     return dir > 0 ? order[0] : order[n - 1];
+}
+
+/**
+ * Round CTMPOL1 (CTM_PLAY2.md B4): in a co-op career event the partner is the one to watch: the rider index of another
+ * human still racing, or -1 (none, or not such an event).
+ */
+int CoopPartner(cAI* ai, const cRider* me)
+{
+    if (!PcCtmCoop() || !PcCtmEventOn() || Viewer())
+        return -1;
+    for (int i = 0; i < kPcRaceSlots; i++)
+        if (Racing(ai, i, me) && SlotOf(ai, ai->Riders[i]) >= 0)
+            return i;
+    return -1;
 }
 
 cOVStateHUD1P* Hud(cGame* game)
@@ -938,7 +954,9 @@ extern "C" void PcNetSpectateTick(struct cGame* game)
         const int was = ChoiceAt(tick - 1);
         int w = sFade.phase == kFadeOut ? sFade.target : was;  // round SP: a fade-out leads on to its target
         if (w >= 0 && !Racing(ai, w, me))
-            w = Next(ai, me, w, 1);             // it finished: the next one still racing, or none
+            // it finished: the next one still racing, or none (a co-op event: the partner or none, never on to a
+            // computer: the partner's finish ends the heat, so a computer's view flashed up before the next one)
+            w = PcCtmCoop() && PcCtmEventOn() && !view ? CoopPartner(ai, me) : Next(ai, me, w, 1);
         const bool cooling = Cooling();         // round SP: the press waits (kept) until the cooldown's end
         if (PcRaceSpectator() && !s.leader && ai->CurrentAIState == AIS_Race) {
             // round SV1: a live spectator shows its presented slot until the race's start, then the leader (unless
@@ -952,7 +970,10 @@ extern "C" void PcNetSpectateTick(struct cGame* game)
                     take ? "shown" : w >= 0 || s.press || s.pick ? "the spectator chose" : "the presented one");
         }
         if (s.finishTick >= 0 && tick >= s.finishTick + wait && s.press && !cooling)
-            w = Next(ai, me, w < 0 && view ? RiderIndex(ai, me) : w, s.press);    // (a viewer: from its own rider)
+        {
+            const int mate = w < 0 ? CoopPartner(ai, me) : -1;     // (a co-op event's first press: the partner)
+            w = mate >= 0 ? mate : Next(ai, me, w < 0 && view ? RiderIndex(ai, me) : w, s.press);  // (a viewer: from
+        }                                                                                          // its own rider)
         if (view && w >= 0 && ai->Riders[w] == me)
             w = -1;                             // round RP1: the local rider is its own view
         if (s.finishTick >= 0 && s.pick > 0 && Racing(ai, s.pick - 1, me) && !cooling)
