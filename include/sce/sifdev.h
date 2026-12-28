@@ -51,7 +51,7 @@ int sceSifCallRpc(void* client, int function, int mode, void* send, int sendSize
 int sceSifCheckStatRpc(void* client);
 int sceSifBindRpc(void* client, int rpcNumber, int mode);
 int sceSifDmaStat(int);
-int sceSifLoadModule(char*, int, int);
+int sceSifLoadModule(const char* path, int argSize, const char* args);
 int sceSifRebootIop(const char* img);
 int sceSifSearchModuleByName(char* modName);
 int sceSifSetDma(void*, int);
@@ -64,9 +64,9 @@ void sceSifAddCmdHandler(int, void*, void*);
 void sceSifExitCmd(void);
 void sceSifInitCmd(void);
 void sceSifInitIopHeap(void);
-void sceSifSendCmd(int, void*, int, int, int, int);
+int sceSifSendCmd(int, void*, int, int, int, int);
 void sceSifSetCmdBuffer(void*, int);
-void sceSifUnloadModule(int fd);
+int sceSifUnloadModule(int module);
 #ifdef __cplusplus
 }
 #endif

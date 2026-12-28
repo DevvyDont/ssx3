@@ -10,8 +10,8 @@ int sceScfGetDateFormat(void);
 int sceScfGetLanguage(void);
 int sceScfGetSpdif(void);
 int sceScfGetTimeNotation(void);
-void sceScfGetGMTfromRTC(void*);
-void sceScfGetLocalTimefromRTC(unsigned char* clock);
+void sceScfGetGMTfromRTC(void* clock);
+void sceScfGetLocalTimefromRTC(void* clock);
 #ifdef __cplusplus
 }
 #endif

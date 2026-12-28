@@ -10,6 +10,18 @@ typedef struct sceCdRMode {
     unsigned char pad;
 } sceCdRMode;
 
+// The console's clock, in BCD.
+typedef struct sceCdCLOCK {
+    unsigned char stat;
+    unsigned char second;
+    unsigned char minute;
+    unsigned char hour;
+    unsigned char pad;
+    unsigned char day;
+    unsigned char month;
+    unsigned char year;
+} sceCdCLOCK;
+
 #ifdef __cplusplus
 extern "C" {
 #endif
