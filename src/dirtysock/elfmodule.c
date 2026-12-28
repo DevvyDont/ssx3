@@ -188,6 +188,7 @@ void elfModule_applyRelSection(sElfModule* module, const char* section, const ch
 //100%
 INCLUDE_ASM("dirtysock/elfmodule", elfModule_open);
 #ifdef SKIP_ASM
+// Finds the sections of a module that is in memory. Nothing is copied: module points into image.
 int elfModule_open(sElfModule* module, char* image, int imageSize) {
     int* words = (int*)image;
     int ok = 0;

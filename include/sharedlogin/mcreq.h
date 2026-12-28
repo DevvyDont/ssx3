@@ -100,6 +100,11 @@ enum {
     kMCSTATE_READ
 };
 
+// The second bytes of the symbols, in ASCII's order without the letters and digits.
+typedef struct {
+    unsigned char code[33];
+} sSjisSymbols;
+
 typedef int (*McStepT)(int result, int* status, int* value);
 typedef int (*McCheckT)(int result, int status, int value);
 
@@ -169,6 +174,7 @@ extern struct sMcReq* mcReq_current;
 extern struct sMcDrv* mcReq_driver;
 extern McStepT mcReq_opHandlerTable[];
 extern McCheckT mcReq_stateHandlerTable[];
+extern sSjisSymbols mcReq_sjisSymbolTable;
 
 int mcReq_open(int* units, struct sMcCallbacks* callbacks, void* heap);     // units: a list that ends with -1
 int mcReq_close(void);

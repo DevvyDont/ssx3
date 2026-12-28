@@ -281,6 +281,7 @@ void kbReader_setQueryPeriod(int updates) {
 //100%
 INCLUDE_ASM("dirtysock/kbreader", kbReader_update);
 #ifdef SKIP_ASM
+// Once a frame. A read goes on all the time, but every queryPeriod updates it is asked which keyboards are there.
 void kbReader_update(void) {
     switch (kbReader_state.state) {
     case kKB_QUERY:

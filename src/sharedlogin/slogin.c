@@ -140,6 +140,7 @@ int slogin_advanceOperation(int* status) {
 //100%
 INCLUDE_ASM("sharedlogin/slogin", slogin_runModeStep);
 #ifdef SKIP_ASM
+// One step a frame: a mode starts its card work, polls it, and hands over to the next mode or to the error's.
 int slogin_runModeStep(int* status) {
     int startFailStatus;
     int pollStatus;
@@ -626,6 +627,7 @@ int slogin_endOperation(void) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sharedlogin/slogin", slogin_enterCardMode);
 #ifdef SKIP_ASM
+// save: keep the mode in saved too, for slogin_getSavedMode; the close after an error doesn't.
 int slogin_enterCardMode(int mode, unsigned char save) {
     int error = 0;
 
@@ -1000,6 +1002,7 @@ int slogin_getAccountRecordSize(int* size) {
 //100%
 INCLUDE_ASM("sharedlogin/slogin", slogin_buildSaveDescription);
 #ifdef SKIP_ASM
+// How the console's browser shows the save: its title, on dark blue, and EA's icon.
 int slogin_buildSaveDescription(void* iconData) {
     sMcSaveParam saveDesc;
     iconIVECTOR bgColor[4];
@@ -1017,7 +1020,7 @@ int slogin_buildSaveDescription(void* iconData) {
     if (iconData == 0) error = kLOGIN_BADARGUMENT;
     if (error == 0) {
         memset(&saveDesc.icon, 0, sizeof(saveDesc.icon));
-        strcpy((char*)saveDesc.icon.Head, "PS2D");
+        memcpy(saveDesc.icon.Head, "PS2D", sizeof("PS2D"));
         mcReq_asciiToSjis("EA Login", saveDesc.icon.TitleName);
         saveDesc.icon.OffsLF = 16;
         saveDesc.icon.TransRate = 0x60;
@@ -1025,9 +1028,9 @@ int slogin_buildSaveDescription(void* iconData) {
         memcpy(saveDesc.icon.LightDir, lightDir, sizeof(lightDir));
         memcpy(saveDesc.icon.LightColor, lightColor, sizeof(lightColor));
         memcpy(saveDesc.icon.Ambient, ambient, sizeof(ambient));
-        strcpy((char*)saveDesc.icon.FnameView, "view.ico");
-        strcpy((char*)saveDesc.icon.FnameCopy, "view.ico");
-        strcpy((char*)saveDesc.icon.FnameDel, "view.ico");
+        memcpy(saveDesc.icon.FnameView, "view.ico", sizeof("view.ico"));
+        memcpy(saveDesc.icon.FnameCopy, "view.ico", sizeof("view.ico"));
+        memcpy(saveDesc.icon.FnameDel, "view.ico", sizeof("view.ico"));
         saveDesc.iconData = iconData;
         saveDesc.iconSize = ICON_SIZE;
         saveDesc.recordSize = sizeof(sLoginAccount);

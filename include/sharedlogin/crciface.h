@@ -25,10 +25,18 @@ struct sDigestIface {
     int (*getDigestSize)(int* size);
 };
 
+struct sCrcState {
+    unsigned int* table;                // 0: not started
+    struct sDigestBlock out;
+    unsigned int crc;
+    void* heap;
+};
+
 #ifdef __cplusplus
 extern "C" {
 #endif
 extern struct sDigestIface crcIface_funcTable;
+extern struct sCrcState crcIface_state;
 extern unsigned int crcIface_digest;
 
 struct sDigestIface* crcIface_get(void);

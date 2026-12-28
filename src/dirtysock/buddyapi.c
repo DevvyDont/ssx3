@@ -494,6 +494,7 @@ void BuddyApi_freeRoster(BuddyApiRefT* buddy) {
 //100%
 INCLUDE_ASM("dirtysock/buddyapi", BuddyApi_requestRoster);
 #ifdef SKIP_ASM
+// The roster is empty at first: the server sends its entries one by one, and then the blocked players.
 SortListT* BuddyApi_requestRoster(BuddyApiRefT* buddy, BuddyApiProcT* proc, void* data) {
     char tags[0x100];
 
@@ -532,6 +533,7 @@ SortListT* BuddyApi_getRoster(BuddyApiRefT* buddy) {
 //100%
 INCLUDE_ASM("dirtysock/buddyapi", BuddyApi_addUser);
 #ifdef SKIP_ASM
+// Puts the player in the roster at once; the server's answer to a RADD takes the pending mark away.
 int BuddyApi_addUser(BuddyApiRefT* buddy, tBuddyRosterEntry* user, BuddyApiProcT* proc, void* data, int timeout) {
     char tags[0x100];
     tBuddyRosterEntry* entry;

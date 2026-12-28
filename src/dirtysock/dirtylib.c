@@ -567,6 +567,8 @@ int NetLib_pingIop(void) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("dirtysock/dirtylib", NetLib_startQueue);
 #ifdef SKIP_ASM
+// Lays the queue out twice, here and in the IOP's memory, tells the IOP where, and starts the thread that takes the
+// answers.
 int NetLib_startQueue(int arg) {
     struct NetLibQueueT* queue = &NetLib_queue;
     NetLibHeaderT header;

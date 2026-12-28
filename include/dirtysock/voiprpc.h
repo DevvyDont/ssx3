@@ -16,6 +16,16 @@ int voipRpc_getStatusBit0(void);
 void voipRpc_getVoiceLevel(int* level, int* maxLevel);
 void voipRpc_setVoiceLevel(int level, int maxLevel);
 int voipRpc_getStatusWord(void);
+
+// voiprpc.c's own.
+extern struct sceSifClientData voipRpc_client;
+extern int voipRpc_sendBuffer[];
+extern int voipRpc_recvBuffer[];
+extern int voipRpc_statusWord[];                     // the module writes it
+extern int* voipRpc_uncachedStatusWord;
+extern unsigned char voipRpc_boundFlag;
+
+void voipRpc_call(int function, int first, int second, void* receive, int receiveSize);
 #ifdef __cplusplus
 }
 #endif

@@ -48,6 +48,7 @@ char* LobbyUtil_parseHexRange(char* text, unsigned int* low, unsigned int* high)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("dirtysock/memcheck", LobbyUtil_hashMemoryRanges);
 #ifdef SKIP_ASM
+// The server names the ranges ("low:high," in hex) and compares the digest: a check against changed code.
 void LobbyUtil_hashMemoryRanges(char* ranges, int len, char* digest, int digestSize) {
     Md5Ctx md5;
     unsigned int low, high;

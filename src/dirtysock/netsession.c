@@ -127,6 +127,7 @@ void NetSession_update(NetSessionT* session) {
 //100%
 INCLUDE_ASM("dirtysock/netsession", NetSession_send);
 #ifdef SKIP_ASM
+// The packet's header is big-endian: kind, code and the length with the header.
 int NetSession_send(NetSessionT* session, int kind, int code, const char* data, int len) {
     unsigned char header[PACKET_HEADER];
     struct {
@@ -179,6 +180,7 @@ int NetSession_onRecvDone(int key, int flags, int word10, int result, void* data
 //100%
 INCLUDE_ASM("dirtysock/netsession", NetSession_peek);
 #ifdef SKIP_ASM
+// When everything received is read, this asks the IOP for more; it arrives by the next calls.
 int NetSession_peek(NetSessionT* session, int* kind, int* code, char** data) {
     int len;
 

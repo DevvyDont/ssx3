@@ -20,24 +20,17 @@ enum {
     kVOIP_GETLEVEL
 };
 
-extern struct sceSifClientData voipRpc_client;
-extern int voipRpc_sendBuffer[];
-extern int voipRpc_recvBuffer[];
-extern int voipRpc_statusWord[];
-extern int* voipRpc_uncachedStatusWord;
-extern unsigned char voipRpc_boundFlag;
-
 //100%
 INCLUDE_ASM("dirtysock/voiprpc", voipRpc_call);
 #ifdef SKIP_ASM
-void voipRpc_call(int function, int arg0, int arg1, void* receive, int receiveSize) {
+void voipRpc_call(int function, int first, int second, void* receive, int receiveSize) {
     int* send = voipRpc_sendBuffer;
 
     if (voipRpc_boundFlag) {
         while (sceSifCheckStatRpc(&voipRpc_client) > 0) {
         }
-        send[0] = arg0;
-        send[1] = arg1;
+        send[0] = first;
+        send[1] = second;
         do {
             if (sceSifCallRpc(&voipRpc_client, function, 0, voipRpc_sendBuffer, VOIP_BUFFER_SIZE, receive, receiveSize,
                               0, 0) >= 0) break;

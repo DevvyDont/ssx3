@@ -571,6 +571,7 @@ int saveRec_startWriteRecord(sSaveParams* params, int key, int index, char* reco
 //100%
 INCLUDE_ASM("sharedlogin/saverec", saveRec_startReadRecord);
 #ifdef SKIP_ASM
+// size has to be the record's own. The bytes go to record, and its header to the room before it.
 int saveRec_startReadRecord(sSaveParams* params, int key, int index, char* record, int size) {
     sSaveRecSession* session = saveRec_session;
     sSaveRecEntry* entry;

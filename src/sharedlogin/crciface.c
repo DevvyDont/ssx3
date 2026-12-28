@@ -8,15 +8,6 @@
 #define CRC32_POLYNOMIAL 0xEDB88320     // the usual one, lowest bit first
 #define CRC_TABLE_SIZE (256 * sizeof(unsigned int))
 
-struct sCrcState {
-    unsigned int* table;                // 0: not started
-    sDigestBlock out;
-    unsigned int crc;
-    void* heap;
-};
-
-extern struct sCrcState crcIface_state;
-
 //100%
 INCLUDE_ASM("sharedlogin/crciface", crcIface_makeTableEntry);
 #ifdef SKIP_ASM

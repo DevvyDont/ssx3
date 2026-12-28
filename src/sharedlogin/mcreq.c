@@ -19,13 +19,6 @@
 #define SJIS_LOWER (0x8281 - 'a')
 #define SJIS_SYMBOL 0x8100          // and a byte of mcReq_sjisSymbolTable
 
-// The second bytes of the symbols, in ASCII's order without the letters and digits.
-typedef struct {
-    unsigned char code[33];
-} sSjisSymbols;
-
-extern sSjisSymbols mcReq_sjisSymbolTable;
-
 //100%
 INCLUDE_ASM("sharedlogin/mcreq", mcReq_findLowestSlot);
 #ifdef SKIP_ASM
@@ -352,6 +345,7 @@ int mcReq_stepNoOperation(int result, int* status, int* value) {
 //100%
 INCLUDE_ASM("sharedlogin/mcreq", mcReq_stepOpen);
 #ifdef SKIP_ASM
+// Leaves the data file open, for saverec to read and write.
 int mcReq_stepOpen(int result, int* status, int* value) {
     int operation;
     int unit;
@@ -926,6 +920,7 @@ int mcReq_startWrite(sMcReqBody* body, void* data, int size) {
 //100%
 INCLUDE_ASM("sharedlogin/mcreq", mcReq_update);
 #ifdef SKIP_ASM
+// Looks at the card call that runs. When it is done, its result is checked and the operation takes its next step.
 int mcReq_update(int* status, int* value) {
     int result;
 
@@ -1175,6 +1170,7 @@ void mcReq_buildSaveNames(char* dir, char* file, sMcSaveParam* saveDesc, char* n
 //100%
 INCLUDE_ASM("sharedlogin/mcreq", mcReq_stepCreate);
 #ifdef SKIP_ASM
+// Makes the directory, the icon, icon.sys and an empty data file, when there is room for all of it.
 int mcReq_stepCreate(int result, int* status, int* value) {
     char pattern[80];
     int found;
