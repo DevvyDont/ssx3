@@ -51,10 +51,14 @@ CTM_PARK_RE = re.compile(r"\[ctm\] park slot (\d) kind (lodge|drop) location (-?
 # Round K12b (CTM3_TECH.md 5.6): a dropped co-op member's Continue while its partner rides the world on: its new game
 # connects to the running segment with the same token and joins from the partner's snapshot (the server decides; it
 # regroups itself when the join cannot run or fails). The server's line once its rider rides again:
-CTM_UNPARK_RE = re.compile(r"\[ctm\] unpark slot (\d) race_tick (-?\d+)")
+CTM_UNPARK_RE = re.compile(r"\[ctm\] unpark slot (\d) race_tick (-?\d+)"
+                           r"(?: career ([0-9a-f]{64}|-) after commit (\d+))?")
 # The user's call (2026-12-22, after K12c): off by default for 0.10.0 (its residual risk: CTM3_TECH.md 5.6), so every
 # Continue regroups; 1 turns it on (tests), with the server's SSX3_NET_SNAPJOIN=1.
 CTM_SNAPJOIN = os.environ.get("SSX3_HUB_SNAPJOIN", "0") == "1"
+# Round LODGE1: a member back from its lodge while its partner rides on joins the running segment from its own snapshot
+# (its game keeps one as it leaves); SSX3_HUB_LODGEJOIN=0: every return regroups.
+CTM_LODGEJOIN = os.environ.get("SSX3_HUB_LODGEJOIN", "1") == "1"
 CTM_SNAPJOIN_S = 150                    # a snapshot join's member not riding again by then: the regroup (K12's)
 CTM_LODGES = range(17, 22)              # round K12: the lodges' locations (a lodge's door: UserSelect 4)
 
@@ -91,6 +95,7 @@ class CtmPart:
     def __init__(self, acc, start_hash, slot, character, run_key):
         self.acc, self.start_hash, self.last_hash, self.slot = acc, start_hash, start_hash, slot
         self.character, self.last_seq, self.run_key = character, 0, run_key
+        self.loaded = start_hash                # round LODGE1: what every game loads the segment with (json)
 
 
 class CtmSegment:
@@ -111,7 +116,7 @@ class CtmSegment:
                                 + time.strftime("_%Y%m%d-%H%M%S"))
         self.run_key = os.path.basename(self.dir)
         rs = sess.riders() or sess.members()[:1]    # round K12: the riders who ride (a co-op member away: solo)
-        self.start_hash = self.last_hash = sess.hash_of(rs[0])
+        self.start_hash = self.last_hash = self.loaded = sess.hash_of(rs[0])
         self.last_seq, self.slot, self.character = 0, 0, sess.char_of(rs[0])
         self.state, self.proc, self.token, self.exit = "starting", None, None, None
         self.boundary, self.result, self.where, self.why = None, "", location, ""
@@ -128,6 +133,8 @@ class CtmSegment:
         self.records_by, self.xp_by = {}, {}    # round K11: a co-op event's badges and XP by account
         self.acc, self.parts, self.pend, self.tokens = rs[0], [self], {}, {}
         self.parked = {}                        # round K12: slot -> (kind, location, its last commit): a park line's
+        self.stray = set()                      # round LODGE1: slots riding another career than their own (on_unpark)
+        self.joins = 0                          # round LODGE1: the snapshot joins into it so far (the client's cue)
         self.rode = False                       # round K15: its race started (a tick ran: there may be progress)
         if len(rs) == 2:                        # round K9: co-op (world segments only: the session's rule)
             self.parts.append(CtmPart(rs[1], sess.hash_of(rs[1]), 1, sess.char_of(rs[1]), self.run_key))
@@ -260,6 +267,23 @@ class CtmSegment:
                  f"{self.start}, {len(self.parts)} rider(s)) server pid {self.proc.pid} on {self.server}, career "
                  f"{self.start_hash[:12]}; log {self.log_path}")
 
+    def career_to_server(self, slot, h):
+        """Round LODGE1, under LOCK: career H (slot SLOT's, as its lodge left it) into the running segment: its file
+        beside the segment's own, then the server's control line. @return False when it could not be written"""
+        data = career.CTM.store.file(h)
+        try:
+            if data is None:
+                raise OSError("not in the store")
+            with open(os.path.join(self.dir, "careers", f"{h}.ssx3car"), "wb") as f:
+                f.write(data)
+            with open(os.path.join(self.dir, "server.ctl"), "a") as f:
+                f.write(f"career {slot} {h}\n")
+        except OSError as e:
+            core.log(f"ctm {self.sess.id}: segment {self.number}: career {h[:12]} for slot {slot}: {e}")
+            return False
+        core.log(f"ctm {self.sess.id}: segment {self.number}: slot {slot} comes back on career {h[:12]}")
+        return True
+
     def read_log(self):
         """The server log's new lines since the last read (whole lines only)."""
         try:
@@ -312,15 +336,24 @@ class CtmSegment:
             return
         m = CTM_UNPARK_RE.search(line)
         if m and len(self.parts) == 2:          # round K12b: a snapshot join's rider rides (and commits) again
-            slot = int(m.group(1))
-            self.parked.pop(slot, None)
+            slot, ridden = int(m.group(1)), m.group(3)
+            was = self.parked.pop(slot, None)
             part = next((x for x in self.parts if x.slot == slot), None)
+            if part is not None and ridden and ridden != "-":
+                # round LODGE1: it rides on from the career its lodge left it: its commits are made from that one now
+                # (ctm_recover, reading the line again: a commit stored after it has moved the career on)
+                part.start_hash = ridden
+                if part.last_seq <= int(m.group(4)):
+                    part.last_hash = ridden
             core.log(
                 f"ctm {self.sess.id}: segment {self.number}: slot {slot} rides again from race tick {m.group(2)} (its "
                 f"snapshot join)")
             if part is not None:
                 with core.LOCK:
-                    self.sess.on_unpark(part.acc)
+                    ok = self.sess.on_unpark(part.acc, part)
+                if ok is False and was is not None:     # (its commits are of a career not its own: the partner's alone)
+                    self.parked[slot] = was
+                    self.stray.add(slot)
             return
         m = CTM_OVER_RE.search(line)
         if m:
@@ -372,7 +405,7 @@ class CtmSegment:
         """Round K9: each co-op commit whose two files (slots 0 and 1) are named, in order, into both careers in one
         transaction (CareerStore.commit_pair): both stored or neither."""
         for seq in sorted(self.pend):
-            paths = self.pend[seq]
+            paths = {s: x for s, x in self.pend[seq].items() if s not in self.stray}
             if seq <= self.last_seq:
                 del self.pend[seq]
                 continue
@@ -468,11 +501,13 @@ class CtmSegment:
 
     def json(self, acc=None):
         out = {"number": self.number, "kind": self.kind, "location": self.location, "start": self.start,
-               "state": self.state, "career": self.start_hash, "commits": len(self.stored)}
+               "state": self.state, "career": self.loaded, "commits": len(self.stored)}
+        if self.joins:
+            out["joins"] = self.joins
         if self.event:                          # round K15: a backcountry's event (4-11), for the client's texts
             out["event"] = self.event
         if len(self.parts) == 2:                # round K9: the careers by slot (both clients load both)
-            out["careers"] = [part.start_hash for part in self.parts]
+            out["careers"] = [part.loaded for part in self.parts]
         slot, token = self.tokens.get(acc.id if acc is not None else self.acc.id, (self.slot, None))
         if self.state == "running" and token is not None:
             out.update({"server": self.server, "slot": slot, "token": token.hex(),
@@ -633,13 +668,22 @@ class CtmSession:
                  f"{self.other(acc).name} rides on")
         self.push_all()
 
-    def on_unpark(self, acc):
-        """Round K12b, under LOCK: ACC's rider rides again in the running segment (its snapshot join)."""
+    def on_unpark(self, acc, part):
+        """Round K12b, under LOCK: ACC's rider rides again in the running segment (its snapshot join). Round LODGE1:
+        on another career than its own as stored (PART, the segment's: never seen; its commits would be refused), the
+        regroup. @return False then"""
+        if part.last_hash != self.hash_of(acc):
+            core.log(f"ctm {self.id}: {acc.name} rides career {part.last_hash[:12]}, its own is at "
+                     f"{self.hash_of(acc)[:12]}: the regroup")
+            self.snapjoin.pop(acc.id, None)
+            self.regroup(acc, "another career than its own", snapjoin=False)
+            return False
         if self.snapjoin.pop(acc.id, None) is not None or self.away.get(acc.id) == "dropped":
             self.away.pop(acc.id, None)
             self.rejoin.discard(acc.id)
-            core.log(f"ctm {self.id}: {acc.name} rides again (joined from the partner's snapshot)")
+            core.log(f"ctm {self.id}: {acc.name} rides again in segment {self.cur.number if self.cur else 0}")
             self.push_all()
+        return True
 
     def snapjoin_due(self, seg):
         """Round K12b, under LOCK: a snapshot join's member not riding again after CTM_SNAPJOIN_S (its game never
@@ -660,10 +704,18 @@ class CtmSession:
         joins the running segment from the partner's snapshot instead (the same token: its game connects; the
         server regroups itself when the join cannot run). @return the reply's word"""
         seg = self.cur
-        if (snapjoin and CTM_SNAPJOIN and self.away.get(acc.id) == "dropped" and self.state == "running"
+        how = self.away.get(acc.id)
+        if (snapjoin and ((CTM_SNAPJOIN and how == "dropped") or (CTM_LODGEJOIN and how == "lodge"))
+                and self.state == "running"
                 and seg is not None and seg.kind == "world" and seg.state == "running" and len(seg.parts) == 2
                 and acc.id in seg.tokens):
+            part = next(x for x in seg.parts if x.acc is acc)
+            if how == "lodge" and part.last_hash != self.hash_of(acc) and not seg.career_to_server(
+                    part.slot, self.hash_of(acc)):
+                return self.regroup(acc, why, snapjoin=False)
             self.away[acc.id] = "snapjoin"
+            self.lodge.pop(acc.id, None)
+            seg.joins += 1                      # (its client takes the segment it left again)
             self.snapjoin[acc.id] = time.monotonic()
             self.rejoin.add(acc.id)             # (a fallback regroup: it rides the next segment)
             try:
@@ -672,7 +724,8 @@ class CtmSession:
             except OSError:
                 pass
             core.log(
-                f"ctm {self.id}: {acc.name} rejoins ({why}): joins segment {seg.number} from the partner's snapshot")
+                f"ctm {self.id}: {acc.name} rejoins ({why}): joins segment {seg.number} from "
+                f"{'its own' if how == 'lodge' else 'its partner'} snapshot")
             core.S.push(acc, "career.segment", {"session": self.json(acc)})
             self.push_all()
             return "snapjoin"

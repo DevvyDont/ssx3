@@ -627,7 +627,7 @@ def ctm_file_call(acc, query):
     if not mine:                                # round K9: the partner's career that the co-op segment rides
         sess = CTM.sessions.get(acc.id)
         mine = sess is not None and sess.partner is not None and sess.cur is not None \
-            and h in [part.start_hash for part in sess.cur.parts]
+            and h in [part.loaded for part in sess.cur.parts]
     data = CTM.store.file(h) if mine else None
     if data is None:
         return 404, {"error": "not_found", "message": "No such career of yours."}
@@ -730,6 +730,7 @@ def ctm_recover():
         seg = career_sessions.CtmSegment.__new__(career_sessions.CtmSegment)
         seg.sess, seg.dir, seg.run_key, seg.number = _CtmGone(), d, os.path.basename(d), 0
         seg.log_path, seg.read_at, seg.parts, seg.pend = os.path.join(d, "server.log"), 0, [], {}
+        seg.stray = set()
         seg.parked, seg.stored, seg.refused, seg.rode = {}, [], [], False
         seg.boundary, seg.result, seg.where = None, "", -1
         for account, slot, character, start in riders:

@@ -181,6 +181,34 @@ if desc.get("career") == "2":           # round K9: a co-op world: two careers, 
         say("[ctm] boundary quit arg 1 location 1 ai_tick 1900 race_tick 1900")
         pair(4, 2, 1899, "boundary: Quit")
         sys.exit(0)
+    if stage in (80, 90):               # round LODGE1: slot 0 at a lodge's door; its Continue joins this segment again
+        pay(500)
+        pair(1, 1, 600, "the interval")
+        say("[ctm] park slot 0 kind lodge location 17 race_tick 650 commit 1: rider 0 is held (a test)")
+        one(2, 1, 1, 1200, "the interval")
+        end = time.time() + 30
+        while time.time() < end and not os.path.exists(os.path.join(os.path.dirname(out), "snapjoin.txt")):
+            time.sleep(0.1)
+        told = re.findall(r"^career 0 ([0-9a-f]{64})$", open(env["SSX3_CTL"]).read(), re.M)
+        if told:                        # (its career as the lodge left it: the file, read as the server does)
+            cr[0] = bytearray(CR.parse(open(os.path.join(env["SSX3_CAREER_DIR"], told[-1] + ".ssx3car"),
+                                            "rb").read())["records"])
+            bases[0] = told[-1]
+        say("[ctm] unpark slot 0 race_tick 1250 career %s after commit 2: rider 0 rides again (a test)"
+            % (told[-1] if told and stage == 80 else "-"))
+        time.sleep(0.3)
+        if stage == 90:                 # (a server that did not take the career: the hub's regroup)
+            end = time.time() + 20
+            while time.time() < end and "regroup" not in open(env["SSX3_CTL"]).read():
+                time.sleep(0.1)
+            say("[ctm] boundary regroup arg 0 location 17 ai_tick 1300 race_tick 1300")
+            pair(3, 2, 1299, "boundary: the regroup")
+            sys.exit(0)
+        pay(40)
+        pair(3, 1, 1800, "the interval")
+        say("[ctm] boundary quit arg 1 location 1 ai_tick 1900 race_tick 1900")
+        pair(4, 2, 1899, "boundary: Quit")
+        sys.exit(0)
     if stage == 40:                     # round K15: a co-op world's gate, then (41) slot 1 gone in the event
         say("[ctm] boundary event arg 0 location 0 ai_tick 50 race_tick 50")
         pair(1, 2, 49, "boundary: the gate")
@@ -198,8 +226,8 @@ if desc.get("career") == "2":           # round K9: a co-op world: two careers, 
         say("[ctm] boundary hub arg 0 location 1 ai_tick 900 race_tick 900")
         pair(1, 2, 899, "boundary: the hub's end")
         sys.exit(0)
-    if stage == 2 or stage == 10:       # round K12: a co-op Quit (2: slot 1's; 10: the drop-in's host, slot 0)
-        say("[ctm] boundary quit arg %d location 1 ai_tick 50 race_tick 50" % (1 if stage == 2 else 0))
+    if stage in (2, 10, 91):       # round K12: a co-op Quit (2: slot 1's; 10: the drop-in's host, slot 0)
+        say("[ctm] boundary quit arg %d location 1 ai_tick 50 race_tick 50" % (0 if stage == 10 else 1))
         pair(1, 2, 49, "boundary: Quit")
         sys.exit(0)
     if desc.get("freeride") != "1" and desc.get("event") == "4":    # round K11b: a co-op rival time (2v2): the
@@ -1019,7 +1047,9 @@ def career_self_test():  # noqa: C901
         check(f"K12: the order done on the player's own career ({sp and sp.get('order')})", sp is not None
               and sp["order"]["state"] == "done" and cs.hash == sp["order"]["hash"])
         shop = cs.hash
+        career_sessions.CTM_LODGEJOIN = False   # (the regroup, every failed return's way; round LODGE1's join below)
         st, o = call(P, "POST", "/v1/career/session/continue", {})
+        career_sessions.CTM_LODGEJOIN = True
         check(f"K12: the lodge's Continue: the regroup ({st})", st == 200)
         wait(P, lambda x: x is None, 40)
         sq = wait(Q, lambda x: x is None, 5)
@@ -1083,6 +1113,58 @@ def career_self_test():  # noqa: C901
         rq = career.CTM.store.commits(Q.id)
         check("K12b: Q's chain whole", all(rq[i]["hash_before"] == rq[i - 1]["hash_after"]
                                           for i in range(1, len(rq))))
+        # round LODGE1: P at a lodge's door buys; its Continue while Q rides the world on: the same segment again, its
+        # career to the server first; it rides, and both commit, P on the lodge's career. Then a server that rides it
+        # on another career: the regroup, nothing lost
+        for stage, name in ((80, "the join"), (90, "a server without the career")):
+            open(os.path.join(core.ARGS.runs, "k12_stage"), "w").write(str(stage))
+            for a in (Q, P):
+                call(a, "DELETE", "/v1/career/session")
+            wait(P, lambda x: x is None, 40)
+            wait(Q, lambda x: x is None, 40)
+            for a, ch in ((P, 4), (Q, 3)):
+                call(a, "POST", "/v1/career/sessions", {"character": ch, "party": True})
+            cs = career.CTM.sessions.get(P.id)
+            sp = wait(P, lambda x: x and x.get("coop", {}).get("away") == "lodge", 30)
+            g = cs.segments[0]
+            was, tok = g.json()["careers"], g.tokens.get(P.id)
+            time.sleep(0.5)
+            call(P, "POST", "/v1/career/orders", {"character": 4, "base": cs.hash, "attributes": [1] + [0] * 6})
+            sp = wait(P, lambda x: x and (x.get("order") or {}).get("state") in ("done", "refused"), 30)
+            shop = cs.hash
+            check(f"LODGE1: {name}: an order at the lodge ({sp and sp.get('order')})",
+                  sp is not None and sp["order"]["state"] == "done" and shop != was[0])
+            st, o = call(P, "POST", "/v1/career/session/continue", {})
+            mine = o.get("session") or {}
+            sg = mine.get("segment") or {}
+            check(f"LODGE1: {name}: the Continue: the running segment again, loaded as before ({st}, {sg})",
+                  st == 200 and mine.get("state") == "running" and sg.get("token") == tok[1].hex()
+                  and sg.get("joins") == 1 and sg.get("careers") == was and len(cs.segments) == 1)
+            wait(P, lambda x: x is None or not cs.away, 30)
+            if stage == 80:
+                check(f"LODGE1: it rides again in the same segment ({cs.away}, {len(cs.segments)})",
+                      not cs.away and len(cs.segments) == 1 and g.json()["careers"] == was)
+            wait(Q, lambda x: x is None, 40)
+            rp = [r for r in career.CTM.store.commits(P.id) if r["run_key"] == g.run_key]
+            rq = [r for r in career.CTM.store.commits(Q.id) if r["run_key"] == g.run_key]
+            want = (3, 4, "quit") if stage == 80 else (1, 3, "regroup")
+            check(f"LODGE1: {name}: its commits, the partner's, the end ({len(rp)}, {len(rq)}, {g.boundary}, "
+                  f"{g.refused})", (len(rp), len(rq), g.boundary[0]) == want and not g.refused)
+            if stage == 80:
+                rec = career_store.CAREER_REC.parse(career.CTM.store.file(rp[1]["hash_after"]))["records"]
+                shp = career_store.CAREER_REC.parse(career.CTM.store.file(shop))["records"]
+                at = 4 * career_store.CAREER_REC.RECORD
+                money = [struct.unpack_from("<i", x, at + 0xAC4)[0] for x in (shp, rec)]
+                check(f"LODGE1: the career rides on from the lodge's: what it bought, its money and what it earned "
+                      f"({money})", rec[at + 0xBDF:at + 0xBE6] == shp[at + 0xBDF:at + 0xBE6]
+                      and money[1] == money[0] + 40)
+            for a in (P, Q):
+                r = career.CTM.store.commits(a.id)
+                check(f"LODGE1: {name}: {a.name}'s chain whole", all(
+                    r[i]["hash_before"] == r[i - 1]["hash_after"] for i in range(1, len(r))))
+        for a in (Q, P):
+            call(a, "DELETE", "/v1/career/session")
+        wait(P, lambda x: x is None, 40)
         # round K15: the partner gone in a co-op event: the other rides on alone on the mountain, the dropped one may
         # rejoin; an invite taken back; the career's last rider; a killed hub's segment
         while not Q.events.empty():
