@@ -1,45 +1,45 @@
 #include "common.h"
-#include "seg/dirtynet.h"
+#include "sharedlogin/crciface.h"
+#include "sharedlogin/tibextmem.h"
 
-#ifdef SKIP_ASM
-extern void TibExtMemFree(int, char *, int, int);
-extern void *TibExtMemAlloc(int, int, int);
-#endif
+// The shared login's checksum (sharedlogin/crciface.h). These functions were matched in peak3project's fork
+// (github.com/peak3project/ssx3).
+
+#define CRC32_POLYNOMIAL 0xEDB88320     // the usual one, lowest bit first
+#define CRC_TABLE_SIZE (256 * sizeof(unsigned int))
+
+struct sCrcState {
+    unsigned int* table;                // 0: not started
+    sDigestBlock out;
+    unsigned int crc;
+    void* heap;
+};
+
+extern struct sCrcState crcIface_state;
 
 //100%
 INCLUDE_ASM("sharedlogin/crciface", crcIface_makeTableEntry);
 #ifdef SKIP_ASM
-/**
- * Computes one entry of the CRC-32 table: eight shifts of @p crc with the reflected polynomial 0xEDB88320.
- *
- * @param crc  the table index
- * @return the table entry
- */
-// From peak3project's fork (github.com/peak3project/ssx3).
-unsigned int crcIface_makeTableEntry(unsigned int crc) {
-    unsigned char i = 8;
+unsigned int crcIface_makeTableEntry(unsigned int i) {
+    unsigned char bit = 8;
+
     do {
-        if (crc & 1) {
-            crc = (crc >> 1) ^ 0xEDB88320;
+        if (i & 1) {
+            i = (i >> 1) ^ CRC32_POLYNOMIAL;
         } else {
-            crc >>= 1;
+            i >>= 1;
         }
-    } while (--i != 0);
-    return crc;
+    } while (--bit != 0);
+    return i;
 }
 #endif
 
 //100%
 INCLUDE_ASM("sharedlogin/crciface", crcIface_fillTable);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-/**
- * Fills a 256-entry CRC-32 table (crcIface_makeTableEntry for each index).
- *
- * @param table  the table
- */
-void crcIface_fillTable(unsigned int *table) {
+void crcIface_fillTable(unsigned int* table) {
     unsigned int i;
+
     for (i = 0; i < 256; i++) {
         *table++ = crcIface_makeTableEntry(i);
     }
@@ -49,31 +49,18 @@ void crcIface_fillTable(unsigned int *table) {
 //100%
 INCLUDE_ASM("sharedlogin/crciface", crcIface_start);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-/* crcIface_state: the CRC-32 state (crcIface_start allocates the 0x400-byte table). */
-/* outSize / outDigest are the output block (sDigestBlock: size, digest pointer) its finish slot hands back */
-struct sCrc { unsigned *table; int outSize; int *outDigest; unsigned crc; int heap; };
+int crcIface_start(void* heap) {
+    unsigned int* table;
 
-extern struct sCrc crcIface_state;
-
-/**
- * Starts the CRC interface crcIface_state: allocates its 1 KB table from @p heapId, fills it, and resets the digest (all ones)
- * and the output block.
- *
- * @param heapId  heap
- * @return 0; 5 when already started, 1 when the allocation fails
- */
-int crcIface_start(unsigned heapId) {
-    unsigned *table;
-    if (crcIface_state.table != 0) return 5;
-    table = TibExtMemAlloc(heapId, 0x400, 4);
+    if (crcIface_state.table != 0) return kCRC_STARTED;
+    table = TibExtMemAlloc(heap, CRC_TABLE_SIZE, TIBMEM_ALIGN4);
     crcIface_state.table = table;
-    if (table == 0) return 1;
-    crcIface_state.heap = heapId;
+    if (table == 0) return kCRC_NOMEMORY;
+    crcIface_state.heap = heap;
     crcIface_fillTable(table);
-    crcIface_state.outSize = 4;
+    crcIface_state.out.size = 4;
     crcIface_state.crc = 0xFFFFFFFF;
-    crcIface_state.outDigest = 0;
+    crcIface_state.out.digest = 0;
     return 0;
 }
 #endif
@@ -81,18 +68,11 @@ int crcIface_start(unsigned heapId) {
 //100%
 INCLUDE_ASM("sharedlogin/crciface", crcIface_stop);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-/* crcIface_state: the CRC-32 state (crcIface_start allocates the 0x400-byte table). */
-
-/**
- * Stops the CRC interface: frees its table to the heap it came from.
- *
- * @return 0, or 6 when not started
- */
 int crcIface_stop(void) {
-    struct sCrc *crcState = &crcIface_state;
-    if (crcIface_state.table == 0) return 6;
-    TibExtMemFree(crcState->heap, (char *)crcState->table, 0x400, 4);
+    struct sCrcState* state = &crcIface_state;
+
+    if (crcIface_state.table == 0) return kCRC_NOTSTARTED;
+    TibExtMemFree(state->heap, state->table, CRC_TABLE_SIZE, TIBMEM_ALIGN4);
     crcIface_state.table = 0;
     return 0;
 }
@@ -101,32 +81,18 @@ int crcIface_stop(void) {
 //100%
 INCLUDE_ASM("sharedlogin/crciface", crcIface_isStarted);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-/* crcIface_state: the CRC-32 state (crcIface_start allocates the 0x400-byte table). */
-
-/**
- * Returns whether the CRC interface is started (its table exists). Slot 2 of the CRC interface crcIface_funcTable.
- *
- * @return 1 when started, else 0
- */
-int crcIface_isStarted(void) { return crcIface_state.table != 0; }
+int crcIface_isStarted(void) {
+    return crcIface_state.table != 0;
+}
 #endif
 
 //100%
 INCLUDE_ASM("sharedlogin/crciface", crcIface_reset);
 #ifdef SKIP_ASM
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
-// From peak3project's fork (github.com/peak3project/ssx3).
-/* crcIface_state: the CRC-32 state (crcIface_start allocates the 0x400-byte table). */
-
-/**
- * Resets the CRC-32 digest to all ones. Slot 3 of the CRC interface.
- *
- * @return 0, or 6 when not started
- */
 int crcIface_reset(void) {
-    unsigned long long initialCrc = 0xFFFFFFFF;
-    if (crcIface_state.table == 0) return 6;
+    unsigned long long initialCrc = 0xFFFFFFFF;     // 64 bits, or the compiler loads -1 where retail doesn't
+
+    if (crcIface_state.table == 0) return kCRC_NOTSTARTED;
     crcIface_state.crc = initialCrc;
     return 0;
 }
@@ -135,23 +101,16 @@ int crcIface_reset(void) {
 //100%
 INCLUDE_ASM("sharedlogin/crciface", crcIface_update);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-/* crcIface_state: the CRC-32 state (crcIface_start allocates the 0x400-byte table). */
+int crcIface_update(const void* data, unsigned int size) {
+    const unsigned char* bytes = data;
+    unsigned int crc = crcIface_state.crc;
+    unsigned int i;
 
-/**
- * Adds @p n bytes to the CRC-32 digest (table-driven, reflected). Slot 4 of the CRC interface.
- *
- * @param buf  the data
- * @param n  byte count
- * @return 0; 6 when not started, 2 when @p buf is 0
- */
-int crcIface_update(unsigned char *buf, unsigned n) {
-    unsigned crc = crcIface_state.crc;
-    unsigned i;
-    if (crcIface_state.table == 0) return 6;
-    if (buf == 0) return 2;
-    for (i = 0; i < n; i++)
-        crc = ((crc >> 8) & 0xFFFFFF) ^ crcIface_state.table[(crc ^ buf[i]) & 0xFF];
+    if (crcIface_state.table == 0) return kCRC_NOTSTARTED;
+    if (bytes == 0) return kCRC_BADARGUMENT;
+    for (i = 0; i < size; i++) {
+        crc = ((crc >> 8) & 0xFFFFFF) ^ crcIface_state.table[(crc ^ bytes[i]) & 0xFF];
+    }
     crcIface_state.crc = crc;
     return 0;
 }
@@ -160,26 +119,15 @@ int crcIface_update(unsigned char *buf, unsigned n) {
 //100%
 INCLUDE_ASM("sharedlogin/crciface", crcIface_finish);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-/* crcIface_state: the CRC-32 state (crcIface_start allocates the 0x400-byte table). */
+int crcIface_finish(sDigestBlock** digest) {
+    struct sCrcState* state = &crcIface_state;
 
-/**
- * Finishes the CRC-32 digest. Slot 5 of the CRC interface.
- *
- * Stores the inverted digest in crcIface_digest and points the output block (size 4, then that pointer, at +0x4 of
- * crcIface_state) at it.
- *
- * @param out  receives the output block
- * @return 0; 6 when not started, 2 when @p out is 0
- */
-int crcIface_finish(int **out) {
-    struct sCrc *crcState = &crcIface_state;
-    if (crcIface_state.table == 0) return 6;
-    if (out == 0) return 2;
-    crcState->outDigest = &crcIface_digest;
-    crcState->outSize = 4;
-    crcIface_digest = ~crcState->crc;
-    *out = &crcState->outSize;
+    if (crcIface_state.table == 0) return kCRC_NOTSTARTED;
+    if (digest == 0) return kCRC_BADARGUMENT;
+    state->out.digest = &crcIface_digest;
+    state->out.size = 4;
+    crcIface_digest = ~state->crc;
+    *digest = &state->out;
     return 0;
 }
 #endif
@@ -187,19 +135,10 @@ int crcIface_finish(int **out) {
 //100%
 INCLUDE_ASM("sharedlogin/crciface", crcIface_getDigestSize);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-/* crcIface_state: the CRC-32 state (crcIface_start allocates the 0x400-byte table). */
-
-/**
- * Returns the digest size of the CRC interface (4 bytes). Slot 6 of the CRC interface.
- *
- * @param out  receives 4
- * @return 0; 6 when not started, 2 when @p out is 0
- */
-int crcIface_getDigestSize(int *out) {
-    if (crcIface_state.table == 0) return 6;
-    if (out == 0) return 2;
-    *out = 4;
+int crcIface_getDigestSize(int* size) {
+    if (crcIface_state.table == 0) return kCRC_NOTSTARTED;
+    if (size == 0) return kCRC_BADARGUMENT;
+    *size = 4;
     return 0;
 }
 #endif
@@ -207,11 +146,7 @@ int crcIface_getDigestSize(int *out) {
 //100%
 INCLUDE_ASM("sharedlogin/crciface", crcIface_get);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-/**
- * Returns the CRC interface crcIface_funcTable: start (crcIface_start), stop, started, reset, update, finish, digest size.
- *
- * @return the interface table
- */
-char *crcIface_get(void) { return crcIface_funcTable; }
+sDigestIface* crcIface_get(void) {
+    return &crcIface_funcTable;
+}
 #endif

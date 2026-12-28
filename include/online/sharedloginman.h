@@ -9,9 +9,7 @@
 #include "bx/memory.h"
 
 struct cPS2MemCard;
-
-// TibExtMemAlloc's alignment argument (uAlign).
-enum { TIBMEM_ALIGN4 = 4, TIBMEM_ALIGN32 = 32 };
+struct sMcCallbacks;
 
 struct cSharedLoginMan {
     // mState (names ours). Each request X is followed by X + 1 while the library works, X + 2 when it is done and
@@ -87,7 +85,7 @@ CHECK_SIZE(tSharedLoginAccount, 0x24);
 extern tSharedLoginAccount AccountData;
 
 extern char sharedlogin_accountIconData[];
-extern char sharedlogin_cardCallbackTable[];
+extern sMcCallbacks sharedlogin_cardCallbackTable;     // sharedlogin/mcreq.h
 extern char sharedlogin_dirEntryName[];
 extern cPS2MemCard* sharedlogin_memCard;
 extern int MemCardDevice;

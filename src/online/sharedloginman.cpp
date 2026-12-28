@@ -16,12 +16,13 @@
 #include "be/beintstat.h"
 #include "bx/memnew.h"
 #include "bx/memory.h"
-#include "dirtysock/dirtydnas.h"
+#include "sharedlogin/mcreq.h"
+#include "sharedlogin/slogin.h"
+#include "sharedlogin/tibextmem.h"
 #include "fe/debugfe.h"
 #include "fe/fereal.h"
 #include "fe/ovstate.h"
 #include "libc.h"
-#include "seg/dirtynet.h"
 
 #ifdef SKIP_ASM
 extern "C" void* MEM_fill(void* dst, int value, int size);
@@ -98,8 +99,7 @@ cSharedLoginMan::~cSharedLoginMan()
 INCLUDE_ASM("online/sharedloginman", init__15cSharedLoginMan);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-struct sDsInit265950 { void* buf; int len; };
-extern sDsInit265950 D_004A5B48_s __asm__("sharedlogin_initParams");
+extern sLoginInit sharedlogin_initParams;
 
 /**
  * Initializes the shared-login manager and the network-account library it serves.
@@ -118,12 +118,12 @@ void cSharedLoginMan::init()
     mState = kLogin_Idle;
     sharedlogin_cardOp = 0;
     mError = 0;
-    D_004A5B48_s.buf = sharedlogin_cardCallbackTable;
+    sharedlogin_initParams.card = &sharedlogin_cardCallbackTable;
     sharedlogin_cardCheckedFlag = 0;
     MemCardDevice = 0;
     sharedlogin_cardCheckRetryCount = 0;
-    D_004A5B48_s.len = 0;
-    slogin_init((struct sNetInit*)(&D_004A5B48_s));
+    sharedlogin_initParams.heap = 0;
+    slogin_init(&sharedlogin_initParams);
     MEM_fill(sharedlogin_dirEntryName, 0, 0x40);
     sharedlogin_memCard = (cPS2MemCard*)cMemCard::CreateInstance();
 }
@@ -361,7 +361,7 @@ void cSharedLoginMan::startReadAccount()
     mError = 0;
     sharedlogin_cardCheckedFlag = 0;
     MEM_fill(&AccountData, 0, sizeof(AccountData));
-    slogin_startReadAccount((struct sAcctOut*)(&AccountData));
+    slogin_startReadAccount((sLoginAccount*)&AccountData);
     *(int*)this = 3;
 }
 #endif
@@ -449,7 +449,7 @@ void cSharedLoginMan::startSaveAccount()
 {
     mError = 0;
     sharedlogin_cardCheckedFlag = 0;
-    slogin_startSaveAccount((char*)(&AccountData));
+    slogin_startSaveAccount((sLoginAccount*)&AccountData);
     *(int*)this = 7;
 }
 #endif
@@ -457,7 +457,6 @@ void cSharedLoginMan::startSaveAccount()
 //100%
 INCLUDE_ASM("online/sharedloginman", startCreateAccount__15cSharedLoginMan);
 #ifdef SKIP_ASM
-extern "C" int slogin_startCreateAccount(void* a, void* b);
 
 /**
  * Starts creating the account save: the shared-login manager's step for state 10.
@@ -469,7 +468,7 @@ void cSharedLoginMan::startCreateAccount()
 {
     mError = 0;
     sharedlogin_cardCheckedFlag = 0;
-    slogin_startCreateAccount(sharedlogin_accountIconData, &AccountData);
+    slogin_startCreateAccount(sharedlogin_accountIconData, (sLoginAccount*)&AccountData);
     *(int*)this = 11;
 }
 #endif
@@ -545,7 +544,6 @@ extern "C" void sharedlogin_setAccountPassword(const char* name)
 //100%
 INCLUDE_ASM("online/sharedloginman", sharedlogin_cardGetDir);
 #ifdef SKIP_ASM
-extern "C" int mcReq_getPortSlot(int code, void* out);
 
 /**
  * Memory-card callback 0 of the network-account library: starts a directory search on the card.
@@ -1104,7 +1102,7 @@ INCLUDE_ASM("online/sharedloginman", TibExtMemFree);
  *
  * @param ptr  the block, or 0
  */
-extern "C" void TibExtMemFree(void* self, void* ptr)
+extern "C" void TibExtMemFree(void* self, void* ptr, int size, int uAlign)
 {
     if (ptr != 0) {
         cMemMan_free(ptr);
