@@ -31,7 +31,7 @@ A Luno chunk (tChunkHeader, include/luno/lunofunc.h; cLunoVM::execute, src/luno/
     0x00  "LUN\\0", FunctionOffset, LiteralOffset, ChunkSize (retail: LiteralOffset = ChunkSize, no literals)
     0x10  the instruction words, up to FunctionOffset
     FunctionOffset: 16 bytes per function: -(the entry's offset in the chunk), the first instruction, the register
-          count, the argument-stack depth. luno::cLunoVM::run sizes the registers from function 0's count, so function 0's
+          count, the argument-stack depth. luno_cLunoVM_run sizes the registers from function 0's count, so function 0's
           is the largest. The world-script manager runs function 0 (cWScriptMan::runScript); register 0 holds the
           section's global table, register 1 the argument (nil).
 An instruction word is op | A << 8 | B << 16 | C << 24; jumps keep a 16-bit target (an instruction index) in B-C; some
