@@ -606,7 +606,7 @@ int cPCGraphicsMan::promptAtlas(int f)
 /** A host-owned texture (an id from the game's non-bind range, kept for the run). @return the id */
 int cPCGraphicsMan::promptTexture(const char* name, int w, int h, const unsigned char* rgba)
 {
-    int id = newTextureId(-1);
+    int id = newTextureId(-1, true);
     setTexture(id, 0, name, (unsigned int)w, (unsigned int)h, 0, GM_TEXEL_ARGB8888, 0, 0);
     mTexFunc[id] = kGfxTfxModulate;
     mTexLodK[id] = 0.0f;

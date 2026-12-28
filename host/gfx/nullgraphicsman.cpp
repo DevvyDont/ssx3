@@ -969,18 +969,70 @@ void cNullGraphicsMan::SetTextureMemType(int memType)
     mTextureMemType = memType;
 }
 
-/** A bind id is the caller's; otherwise the head of the non-bind free list (cTextureMan::AddTexture's order). */
-int cNullGraphicsMan::newTextureId(int bindId)
+volatile int GfxTextureSide = -1;
+
+int GfxTextureTable(sGfxWorldTex* out)
 {
+    const cNullGraphicsMan* const g = static_cast<cNullGraphicsMan*>(static_cast<cGraphicsMan*>(GrMan));
+    int n = 0;
+    memset(out, 0, kGfxWorldTexIds * sizeof *out);
+    for (int i = 0; g && i < cNullGraphicsMan::kMaxTextures; i++) {
+        const cNullGraphicsMan::sTexture& t = g->mTextures[i];
+        if (!t.mUsed || !t.mWorld)
+            continue;
+        memcpy(out[i].name, t.mName, sizeof out[i].name);
+        out[i].w = t.mWidth;
+        out[i].h = t.mHeight;
+        out[i].format = t.mFormat;
+        out[i].used = 1;
+        n++;
+    }
+    return n;
+}
+
+/**
+ * A bind id is the caller's; otherwise the head of the non-bind free list (cTextureMan::AddTexture's order), or, with
+ * a co-op world about (GfxTextureSide), the free id of the side that is due. @p own: only drawn, not the game's state.
+ */
+int cNullGraphicsMan::newTextureId(int bindId, bool own)
+{
+    const int side = GfxTextureSide < 0 ? -1 : GfxTextureSide && !own && !PlatPresForced();
     if (bindId >= 0) {
         if (bindId >= kFirstNonBindTexture)
             HostFatal("gfx", "AddTexture: bind id %d past the bind range", bindId);
+        mTextures[bindId].mWorld = side == 1;
         return bindId;
     }
     int id = mNonBindFreeHead;
     if (id >= kMaxTextures)
         HostFatal("gfx", "AddTexture: all %d non-bind texture ids are in use", kMaxTextures - kFirstNonBindTexture);
-    mNonBindFreeHead = mTextures[id].mNextFree;
+    if (side >= 0) {
+        int up = -1, low = -1, top = -1;    // the lowest free from the line, the lowest below it, the highest
+        for (int i = kFirstNonBindTexture; i < kMaxTextures; i++) {
+            if (mTextures[i].mUsed)
+                continue;
+            if (low < 0 && i < kWorldTexture)
+                low = i;
+            if (up < 0 && i >= kWorldTexture)
+                up = i;
+            top = i;
+        }
+        const int pick = side ? (up >= 0 ? up : low) : (low >= 0 ? low : top);
+        int before = -1;
+        while (id != pick && id < kMaxTextures) {
+            before = id;
+            id = mTextures[id].mNextFree;
+        }
+        if (id >= kMaxTextures)             // (not in the list: cannot be; the list's head then)
+            before = -1, id = mNonBindFreeHead;
+        if (before >= 0)
+            mTextures[before].mNextFree = mTextures[id].mNextFree;
+        else
+            mNonBindFreeHead = mTextures[id].mNextFree;
+    } else {
+        mNonBindFreeHead = mTextures[id].mNextFree;
+    }
+    mTextures[id].mWorld = side == 1;
     return id;
 }
 
@@ -1244,7 +1296,7 @@ void cNullGraphicsMan::CreateScreenGrabTexture(tScreenGrabHandle& handle, unsign
 {
     GFX_SLOT("CreateScreenGrabTexture", "%ux%u", width, height);
     handle.mMemory = 0;
-    handle.mTextureId = newTextureId(-1);
+    handle.mTextureId = newTextureId(-1, true);
     setTexture(handle.mTextureId, 0, "grab", width, height, 0, GM_TEXEL_ARGB8888, 0, 0);
 }
 

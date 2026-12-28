@@ -74,6 +74,18 @@ void* PlatHostObjectAlloc(unsigned int size, unsigned int ps2Size, const char* t
  * @return 1 when @p object was a host object (freed), 0 when it is not one (nothing done)
  */
 int PlatHostObjectFree(void* object);
+/** Round LODGE1: a live host object: where it is, its size, its stand-in block in the game's heap (0: none), tag. */
+struct PlatHostObject {
+    unsigned int at, size, standIn;
+    const char* tag;
+};
+/** The live host objects, oldest first, into @p out (at most @p max). @return how many there are */
+int PlatHostObjectTable(struct PlatHostObject* out, int max);
+/**
+ * Round LODGE1: the host object at @p at has its stand-in at @p standIn now: a snapshot put back brought the heap of
+ * another load of the same world, whose block that is (pc/net/snapjoin.cpp).
+ */
+void PlatHostObjectStandIn(unsigned int at, unsigned int standIn);
 
 /* ---- the rollback set (rollset.c; docs/online/ROLLBACK.md) ---------------------------------------------------- */
 
@@ -102,8 +114,21 @@ void PlatPresPoolRange(unsigned int* lo, unsigned int* hi);
  */
 void* PlatPresAlloc(int size, const char* name, unsigned int type);
 
+/** Round LODGE1: with @p on, every cMemMan_alloc of the calling thread is a pool block (a rider's new look, pc/ctm/
+ *  gear.cpp: a model the game's own code builds, which the simulation must not know). */
+void PlatPresForce(int on);
+int PlatPresForced(void);
+
 /** cMemMan_internalFree's host-only branch: @return 1 when @p block was a pool block (freed), else 0. */
 int PlatPresFree(void* block);
+
+/** The pool's blocks, by address: a rider's own snapshot finds the blocks of the last load in this one by them. */
+#define PLAT_POOL_TAG 20
+typedef struct PlatPoolBlock {
+    unsigned int lo, hi;
+    char tag[PLAT_POOL_TAG];                // the allocation's name, cut
+} PlatPoolBlock;
+int PlatPresPoolTable(PlatPoolBlock* out, int max);
 
 /** The pool's bytes in use, its peak and its block count (for the log). */
 void PlatPresPoolStats(unsigned int* inUse, unsigned int* peak, int* blocks);

@@ -206,3 +206,26 @@ extern "C" int PlatHostObjectRanges(unsigned int (*r)[2], int max)
     }
     return n;
 }
+
+extern "C" int PlatHostObjectTable(struct PlatHostObject* out, int max)
+{
+    int n = 0, i;
+    for (sHostObject* h = gObjects; h; h = h->next)
+        n++;
+    i = n;
+    for (sHostObject* h = gObjects; h; h = h->next)
+        if (--i < max) {
+            out[i].at = (unsigned int)(unsigned long)(h + 1);
+            out[i].size = h->size;
+            out[i].standIn = (unsigned int)(unsigned long)h->standIn;
+            out[i].tag = h->tag;
+        }
+    return n;
+}
+
+extern "C" void PlatHostObjectStandIn(unsigned int at, unsigned int standIn)
+{
+    for (sHostObject* h = gObjects; h; h = h->next)
+        if ((unsigned int)(unsigned long)(h + 1) == at)
+            h->standIn = (void*)(unsigned long)standIn;
+}

@@ -84,6 +84,23 @@ protected:
 // ---- the null renderer ------------------------------------------------------------------------------------------
 
 /**
+ * Round LODGE1: whose a new texture id is: 1 a co-op world's, 0 the menus' after one, -1 (the default) no matter. The
+ * game's state holds ids, and a co-op rider's own snapshot goes back into a later load of its world (pc/net/snapjoin):
+ * the world takes the lowest free id from kWorldTexture up, so every load of it gives the same ones; the menus and
+ * what only draws (the new look, grabs, the prompts) take those below, then the highest.
+ */
+extern volatile int GfxTextureSide;
+
+struct sGfxWorldTex {                ///< a co-op world's texture: what it is, not where
+    char name[8];
+    unsigned short w, h;
+    signed char format, used;
+};
+enum { kGfxWorldTexIds = 2000 };       // cNullGraphicsMan::kMaxTextures
+/** The co-op world's textures by id (@p out: kGfxWorldTexIds of them). @return how many */
+int GfxTextureTable(sGfxWorldTex* out);
+
+/**
  * cNullGraphicsMan: every cGraphicsMan slot, no output. Slots the PS2 class leaves to the base (the screen offset,
  * the active draw state, DeformMeshMatrix, the global buffers ...) run the game's base bodies.
  */
@@ -94,6 +111,7 @@ public:
         kScreenHeight = 448,
         kMaxTextures = 2000,            ///< cTextureMan's id space (kMaxTextures)
         kFirstNonBindTexture = 1500,    ///< ids below are chosen by the caller (bind ids), above allocated
+        kWorldTexture = 1650,           ///< round LODGE1: a co-op world's from here (GfxTextureSide)
         kViewStackDepth = 16,
         kViewportStackDepth = 8,
     };
@@ -319,6 +337,7 @@ protected:
         signed char mMipmaps;
         signed char mUsed;
         char mName[8];
+        signed char mWorld;         ///< round LODGE1: made for a co-op world (GfxTextureSide 1)
         int mNextFree;              ///< the non-bind free list (cTextureMan's m_pNonBindFreeTexInfo order)
         char* mOwned;               ///< an unpacked copy of a packed shape's texels (SetNewTextureData), freed with it
     };
@@ -379,10 +398,11 @@ protected:
     void setScissor(float x, float y, float w, float h);
     void setTVFormat(int df);
     void applyTVFormat();
-    int newTextureId(int bindId);
+    int newTextureId(int bindId, bool own = false);
     void freeTexture(int id);
     void setTexture(int id, const char* data, const char* name, unsigned int width, unsigned int height,
                     unsigned int mipmaps, int texelType, int clutType, const char* clut);
+    friend int GfxTextureTable(sGfxWorldTex* out);
     bool validTexture(int id) const { return id >= 0 && id < kMaxTextures && mTextures[id].mUsed; }
 
     sTexture mTextures[kMaxTextures];

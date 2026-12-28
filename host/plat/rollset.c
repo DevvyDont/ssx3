@@ -74,6 +74,7 @@ int PlatGameDataRanges(unsigned int (*ranges)[2], int max)
 static int gPoolOn = -1;
 static unsigned int gPoolLo, gPoolHi;
 static unsigned int gBlockLo[POOL_MAX_BLOCKS], gBlockHi[POOL_MAX_BLOCKS];   // the blocks in use, sorted by address
+static char gBlockTag[POOL_MAX_BLOCKS][PLAT_POOL_TAG];   // (their names, cut: PlatPresPoolTable)
 static int gBlocks;
 static unsigned int gPoolUse, gPoolPeak;
 
@@ -126,6 +127,19 @@ static int IsSoundIo(const char* name)
 }
 
 /**
+ * Round LODGE1: true for the file layer's list of mounted archives (FILESYS_addbig: a node with the archive's name as
+ * its tag, and its directory, "bigfile buf"). The list's head is the file layer's, kept live, so its nodes are too: a
+ * co-op rider's own snapshot put back after another load of its world (pc/net/snapjoin.cpp) left the live list on
+ * nodes the restored heap has elsewhere.
+ */
+static int IsArchive(const char* name, int size)
+{
+    const size_t n = strlen(name);
+    return !strcmp(name, "bigfile buf") || (size == 24 && n > 4     // (sizeof(FILEBIG_def))
+                                            && !strcmp(name + n - 4, ".big"));
+}
+
+/**
  * True for the allocations RESIDENCY.md H1 moves: hull page data of the shared bank, cHullPage and its entries, and
  * the stream manager's CD buffer (its STREAM state lives in it) and decompression buffer, which the stream manager
  * (kept live by a rollback) fills.
@@ -139,11 +153,24 @@ static int IsPresentation(const char* name, unsigned int type)
            || !strcmp(name, "cStreamMan DECOMPRESS") || IsSoundIo(name) || !strcmp(name, "cWorldSound");
 }
 
+static __thread int sForce;                 // PlatPresForce
+
+void PlatPresForce(int on)
+{
+    sForce = on;
+}
+
+int PlatPresForced(void)
+{
+    return sForce;
+}
+
 void* PlatPresAlloc(int size, const char* name, unsigned int type)
 {
     unsigned int need, at;
     int i;
-    if (!PlatPresPoolOn() || !(IsPresentation(name, type) || PlatSeamDepth() > 0))
+    if (!PlatPresPoolOn() || !(sForce || IsPresentation(name, type) || (name && IsArchive(name, size))
+                               || PlatSeamDepth() > 0))
         return 0;                           // (inside a seamed call: the sound subsystem's memory, pc/net/sndseam.cpp)
     need = ((unsigned int)(size > 0 ? size : 1) + POOL_UNIT - 1) & ~(POOL_UNIT - 1);
     if (gBlocks == POOL_MAX_BLOCKS)
@@ -156,9 +183,13 @@ void* PlatPresAlloc(int size, const char* name, unsigned int type)
         at = gBlockHi[i];
     }
     if (i > gBlocks || gPoolHi - at < need)
-        HostFatal("rollset", "presentation pool full: %u bytes in use, %u wanted (%s)", gPoolUse, need, name);
+        HostFatal("rollset", "presentation pool full: %u bytes in use, %u wanted (%s)", gPoolUse, need,
+                  name ? name : "no name");
     memmove(&gBlockLo[i + 1], &gBlockLo[i], (gBlocks - i) * sizeof gBlockLo[0]);
     memmove(&gBlockHi[i + 1], &gBlockHi[i], (gBlocks - i) * sizeof gBlockHi[0]);
+    memmove(&gBlockTag[i + 1], &gBlockTag[i], (gBlocks - i) * sizeof gBlockTag[0]);
+    memset(gBlockTag[i], 0, sizeof gBlockTag[i]);
+    strncpy(gBlockTag[i], name ? name : "", PLAT_POOL_TAG - 1);
     gBlockLo[i] = at;
     gBlockHi[i] = at + need;
     gBlocks++;
@@ -182,6 +213,7 @@ int PlatPresFree(void* block)
             gPoolUse -= gBlockHi[mid] - gBlockLo[mid];
             memmove(&gBlockLo[mid], &gBlockLo[mid + 1], (gBlocks - mid - 1) * sizeof gBlockLo[0]);
             memmove(&gBlockHi[mid], &gBlockHi[mid + 1], (gBlocks - mid - 1) * sizeof gBlockHi[0]);
+            memmove(&gBlockTag[mid], &gBlockTag[mid + 1], (gBlocks - mid - 1) * sizeof gBlockTag[0]);
             gBlocks--;
             return 1;
         }
@@ -191,6 +223,17 @@ int PlatPresFree(void* block)
             hi = mid - 1;
     }
     HostFatal("rollset", "presentation pool: free of %#x, not a block", a);
+}
+
+int PlatPresPoolTable(PlatPoolBlock* out, int max)
+{
+    int i;
+    for (i = 0; i < gBlocks && i < max; i++) {
+        out[i].lo = gBlockLo[i];
+        out[i].hi = gBlockHi[i];
+        memcpy(out[i].tag, gBlockTag[i], sizeof out[i].tag);
+    }
+    return i;
 }
 
 void PlatPresPoolStats(unsigned int* inUse, unsigned int* peak, int* blocks)

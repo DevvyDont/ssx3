@@ -863,32 +863,67 @@ static void LockstepStartWatchdog(void)
 // read.
 volatile int gHostCtlEnd;
 volatile int gHostCtlRegroup;
+// "career SLOT HASH" (round LODGE1): a co-op rider's career as its lodge left it, before it rides again (the file is
+// in SSX3_CAREER_DIR); kept in order for pc/ctm/ctm.cpp. One file may hold several lines.
+enum { kCtlCareers = 32 };
+static struct { int slot; char hex[65]; } sCtlCareer[kCtlCareers];
+static volatile int sCtlCareers;
+
+/** The control file's career line @p n (0 ..). @return 1 with its slot and hash, 0 not there (yet) */
+int HostCtlCareer(int n, int* slot, char hex[65])
+{
+    if (n < 0 || n >= __atomic_load_n(&sCtlCareers, __ATOMIC_ACQUIRE))
+        return 0;
+    *slot = sCtlCareer[n].slot;
+    memcpy(hex, sCtlCareer[n].hex, 65);
+    return 1;
+}
+
+static void CtlCareer(const char* line)
+{
+    int slot;
+    char hex[65];
+    const int n = sCtlCareers;
+    if (n >= kCtlCareers || sscanf(line, "career %d %64[0-9a-f]", &slot, hex) != 2 || strlen(hex) != 64)
+        return;
+    sCtlCareer[n].slot = slot;
+    memcpy(sCtlCareer[n].hex, hex, 65);
+    __atomic_store_n(&sCtlCareers, n + 1, __ATOMIC_RELEASE);
+    HostLog("thread", "SSX3_CTL: career of slot %d: %.12s", slot, hex);
+}
 static void* CtlThread(void* arg)
 {
     const char* path = arg;
     for (;;) {
-        char cmd[16] = { 0 };
+        char cmd[96];
+        char all[8][96];
+        int n = 0;
         FILE* f;
         usleep(500000);
         f = fopen(path, "r");
         if (!f)
             continue;
-        if (!fgets(cmd, sizeof cmd, f))
-            cmd[0] = 0;
+        while (n < 8 && fgets(all[n], sizeof all[n], f))
+            n++;
         fclose(f);
         remove(path);
-        if (strncmp(cmd, "dump", 4) == 0) {
-            OnDumpSignal(0);
-            HwDumpCounts();
-        } else if (strncmp(cmd, "regroup", 7) == 0) {
-            HostLog("thread", "SSX3_CTL: regroup (an online career's regroup)");
-            gHostCtlRegroup = 1;
-        } else if (strncmp(cmd, "end", 3) == 0) {
-            HostLog("thread", "SSX3_CTL: end (the host ends the match)");
-            gHostCtlEnd = 1;
-        } else if (strncmp(cmd, "exit", 4) == 0) {
-            HostLog("thread", "SSX3_CTL: exit");
-            exit(0);                // the atexit dumps (trap counts, gfx slots) run
+        for (int i = 0; i < n; i++) {
+            memcpy(cmd, all[i], sizeof cmd);
+            if (strncmp(cmd, "dump", 4) == 0) {
+                OnDumpSignal(0);
+                HwDumpCounts();
+            } else if (strncmp(cmd, "career ", 7) == 0) {
+                CtlCareer(cmd);
+            } else if (strncmp(cmd, "regroup", 7) == 0) {
+                HostLog("thread", "SSX3_CTL: regroup (an online career's regroup)");
+                gHostCtlRegroup = 1;
+            } else if (strncmp(cmd, "end", 3) == 0) {
+                HostLog("thread", "SSX3_CTL: end (the host ends the match)");
+                gHostCtlEnd = 1;
+            } else if (strncmp(cmd, "exit", 4) == 0) {
+                HostLog("thread", "SSX3_CTL: exit");
+                exit(0);            // the atexit dumps (trap counts, gfx slots) run
+            }
         }
     }
     return NULL;

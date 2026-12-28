@@ -30,6 +30,7 @@
 #include "../../host/plat/hostlog.h"
 #include "pc_hook.h"
 #include "tracks.h"
+#include "../net/heapbase.h"
 #include "../controls/players.h"
 
 extern tBELocationDB cBELibrary_locationDB[];   // the 23 location records (0x0043D950)
@@ -151,6 +152,7 @@ extern "C" void PcTracksLeave(void)
 extern "C" void PcHook_game_start(struct cSSXApp* app)
 {
     (void)app;
+    PcHeapBaseStart();          // round LODGE1: a co-op world's loads place their blocks alike (pc/net/heapbase.cpp)
     PcTracksPoolsReset();
     PcTracksStatsGameStart();
     PcTracksDevGameStart();
@@ -172,6 +174,7 @@ extern "C" void PcHook_game_purge(struct cGame* game)
 extern "C" void PcHook_fe_start(struct cSSXApp* app)
 {
     (void)app;
+    PcHeapBaseMenus();          // round LODGE1
     PcTracksPoolsReport();
     PcTracksLeave();
 }

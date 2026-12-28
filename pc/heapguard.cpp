@@ -37,6 +37,7 @@
 
 #include "../host/plat/hostlog.h"
 #include "../host/plat/memwatch.h"
+#include "net/heapbase.h"
 
 extern "C" char* getenv(const char* name);
 extern "C" void MUTEX_lock(void* mutex);
@@ -273,6 +274,8 @@ extern "C" void PcHook_heap_guard_size(int* size, int headersize)
     ReadEnv();
     if (g.on && headersize == 0 && *size > 0)
         *size += (int)kRoom;
+    if (PcHeapBaseSide >= 0 && headersize == 0)     // round LODGE1: a co-op world's small blocks and the menus'
+        PcHeapBaseAlloc();
 }
 
 /**

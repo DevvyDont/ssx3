@@ -223,6 +223,7 @@ void cGame::load()
     // Set here and not at their loop: that gives retail's registers.
     cTransitionMan** transitionMan = TransitionMan;
     cSplashManager** splashManager = SplashManager;
+    PC_HOOK(game_load, this); // PC: a co-op world's heap as every load of it finds it (pc/net/heapbase.cpp)
 
     cAppMan_TheAppMan->LoadTimer.startload(13.2f);
     cAppMan_TheAppMan->LoadTimer.setnextpercent(43.5f);
@@ -497,6 +498,7 @@ INCLUDE_ASM("main/game", gainFocus__5cGame);
 #ifdef SKIP_ASM
 void cGame::gainFocus()
 {
+    PC_HOOK(game_focus, this); // PC: the same, once the menus are purged (pc/net/heapbase.cpp)
     SSXApp->FELocale->unloadFE();
     cOVStateManager_mpPDATemplate = 0;
     LoadIndicator->Init();

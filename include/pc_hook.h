@@ -275,6 +275,8 @@ PC_HOOK_DECL(ai_rider, (struct cRider* rider));
  * selected track enters the virtual location 22. cSSXApp::startFELoad: location 22 is restored. */
 struct cSSXApp;
 PC_HOOK_DECL(game_start, (struct cSSXApp* app));
+PC_HOOK_DECL(game_load, (struct cGame* game));
+PC_HOOK_DECL(game_focus, (struct cGame* game));
 PC_HOOK_DECL(fe_start, (struct cSSXApp* app));
 /* Round T5F5: game_purge (cGame::purge, before the in-game audio's de-init and purge): an imported track's sound
  * banks live in host memory, attached to bank slots 8 and 9; detached here, so cSSXAudio::InGamePurge's BANK_UnLoad

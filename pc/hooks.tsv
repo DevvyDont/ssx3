@@ -36,6 +36,8 @@ race_lineup	src/main/gamemodehandler.cpp:cGMMPRaceHandler::init	a descriptor rac
 race_hold	src/main/game.cpp:cGame::update	a descriptor race's load barrier and its intro's end	-
 ai_rider	src/ai/ai.cpp:cAI::update	the rider being updated: per-rider AIrand streams	-
 game_start	src/main/ssxapp.cpp:cSSXApp::startGameLoad	a selected imported track enters location 22 (pc/tracks); each human's layout from its controller (pc/controls)	-
+game_load	src/main/game.cpp:cGame::load	a co-op world's heap as every load of it finds it (pc/net/heapbase.cpp; any online race: no overlay request of the last one)	-
+game_focus	src/main/game.cpp:cGame::gainFocus	the same, once the menus are purged: their small blocks' places stay out of the world's (pc/net/heapbase.cpp)	-
 fe_start	src/main/ssxapp.cpp:cSSXApp::startFELoad	location 22 restored when the game module ends (pc/tracks)	-
 game_purge	src/main/game.cpp:cGame::purge	the game module's teardown, before the in-game audio purge: an imported track's sound banks (host memory in slots 8 and 9) are detached, so the purge does not free them as game heap (pc/tracks)	-
 instance_pool	src/main/game.cpp:cGame::load	an imported track: the instance manager made again with the host's count (spline copies; pc/tracks/pools.cpp)	-
@@ -144,11 +146,11 @@ marathon_results	src/fe/ovstates.cpp:cOVStateManager_getResultsOverlay	a Maratho
 marathon_lineup	src/main/gamemodehandler.cpp:cGMTimeHandler::init, cGMPointHandler::init	a Marathon run (round MR): the character table (cGameModeMan::iCharacters, iCheatCharacters: the results' rows name riders by it) holds every rider's from the descriptor; the peak events' handlers fill the one player's alone, the rest -1 (blank rows); round MH: a Race's clock is the run's lenient limit (Peak 1 30 min, Peak 2 45, All Peak 60), the server's shutoff, not the career's goal (pc/net/marathon.cpp)	marathon
 marathon_rank	src/ai/aigroup.cpp:cAI::UpdateRankingPlacement	a Marathon Race (round MH): the places follow each rider's progress along the whole run (the run's locations in order, the run-outs included), not its distance left on its own location's paths; a finished rider by its finish tick (pc/net/marathon.cpp)	marathon
 marathon_radar	src/fe/ovstatehud.cpp:cOVStateHUD1P::onUpdate	a Marathon run (round MH): the course-progress tracker (the strip on the left of a race's HUD) is the whole run's, every rider at its progress along the run (pc/net/marathon.cpp)	marathon
-marathon_paths_end	src/main/game.cpp:cGame::purge	a Marathon run: the game's purge (its unload) frees its locations' path systems and puts the game's own back in gPaths before purging it (pc/net/marathon.cpp)	marathon
+marathon_paths_end	src/main/game.cpp:cGame::purge	a Marathon run: the game's purge (its unload) frees its locations' path systems and puts the game's own back in gPaths before purging it (pc/net/marathon.cpp); a co-op rider's new look freed (pc/ctm/gear.cpp)	marathon
 freeroam_collect_inst	src/wscript/wscriptman.cpp:cCollectPool::collectInst	a multi-rider free ride: every collectible leaves the world, as on every game path but the career's (round FR; pc/net/freeride.cpp); a Marathon run's world too (round MR, pc/net/marathon.cpp)	freeride
 freeroam_hud	src/fe/ovstatehud.cpp:cOVStateHUD1P::onUpdate	a multi-rider free ride's HUD: no collectibles, money, two-rider points comparison or place; the points as single-player Free Ride shows them; the session's clock when the host set a timer (rounds OF2, FR; pc/net/freeride.cpp)	freeride
 freeroam_hud_clock	src/fe/ovstatehud.cpp:cOVStateHUD1P::onUpdate	a multi-rider free ride's HUD clock: the session's time left (round OF2, pc/net/freeride.cpp)	freeride
-heap_guard_size	src/bx/bxnew.cpp:cMemMan_alloc	SSX3_HEAP_GUARD (a test switch): a block of the game heap gets 32 more bytes for its canary and trailer (pc/heapguard.cpp, round N11)	-
+heap_guard_size	src/bx/bxnew.cpp:cMemMan_alloc	SSX3_HEAP_GUARD (a test switch): a block of the game heap gets 32 more bytes for its canary and trailer (pc/heapguard.cpp, round N11); a co-op world's small blocks apart from the menus' (pc/net/heapbase.cpp)	-
 heap_guard_alloc	src/bx/bxnew.cpp:cMemMan_alloc	SSX3_HEAP_GUARD: the block's canary and trailer (its size and tag) written after its fill	-
 heap_guard_block_size	src/bx/memman.cpp:cMemMan_internalBlockSize	SSX3_HEAP_GUARD: a guarded block's size is the size asked for (the resize, the replay's frame room)	-
 heap_guard_free	src/bx/memman.cpp:cMemMan_internalFree	SSX3_HEAP_GUARD: the block's canary checked before the free; overruns reported	-
@@ -181,7 +183,7 @@ net_finish_clock_sound	src/sound/ssxSFX.cpp:cSSXAudio::UpdateTimedEvent	the same
 net_hud_clock	src/fe/ovstatehud.cpp:cOVStateHUD1P::onUpdate	online Jam: the HUD's clock is the local rider's own (pc/net/format.cpp; round OM1b)	jam
 net_hud_standings	src/fe/ovstatehud.cpp:cOVStateHUD1P::onUpdate	online trick events: the standings panel, every rider's live score, in place of the course place (pc/net/format.cpp; round UX2)	online
 net_sound_clock	src/sound/ssxSFX.cpp:cSSXAudio::UpdateTimedEvent	online Jam: the countdown's beeps follow the local rider's own clock (pc/net/format.cpp; round OM1b)	jam
-rider_draw	src/ai/rider.cpp:cRider::renderBody	online Jam: the other riders are drawn as ghosts (transparent, fading near the camera; presentation only) (pc/net/format.cpp; round OM1b)	jam
+rider_draw	src/ai/rider.cpp:cRider::renderBody	online Jam: the other riders are drawn as ghosts (transparent, fading near the camera; presentation only) (pc/net/format.cpp; round OM1b); online co-op: a rider's new look drawn (pc/ctm/gear.cpp)	jam
 sun_place	src/visualfx/sunfx.cpp:Process__8cSunHaloR9tViewInfoi	the sun's world point this frame, for its flare between ticks (pc/framerate.cpp)	fps
 sun_flare	src/visualfx/sunfx.cpp:cSunHalo::Render	the sun's sprite and lens elements, moved with the sun between ticks (pc/framerate.cpp)	fps
 track_sun	src/visualfx/sunfx.cpp:Process__8cSunHaloR9tViewInfoi	an imported track's sun: none on night and indoor courses, else the direction, colour and flares of its own sun, in the sun record (pc/tracks/sun.cpp; round SUN)	-
