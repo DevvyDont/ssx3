@@ -479,8 +479,8 @@ INCLUDE_ASM("dirtysock/sortlist", SortList_update);
  *
  * With both counters clear it returns 0. With only the change counter set it clears it and returns 1. Otherwise it
  * moves the items that pass the filter (no filter function, or filter(context, param, value) > 0) to the front of the
- * item array (the rest after them), stores their count in [5], sorts them with func_003EF210 and SortList_compareItems when a
- * sort function is set, clears both counters and returns 2.
+ * item array (the rest after them), stores their count in [5], sorts them with LobbyUtil_mergeSort and
+ * SortList_compareItems when a sort function is set, clears both counters and returns 2.
  *
  * @param list  the sorted list
  * @return 0 nothing changed, 1 changed without re-sorting, 2 re-filtered and sorted
@@ -518,7 +518,7 @@ int SortList_update(SortListT* list) {
     }
     list->itemCount = keepOut - list->pItems;
     if (list->sortFn) {
-        func_003EF210(list, list->pItems, list->passCount, 4, SortList_compareItems);
+        LobbyUtil_mergeSort(list, list->pItems, list->passCount, 4, SortList_compareItems);
     }
     list->resort = 0;
     list->changed = 0;

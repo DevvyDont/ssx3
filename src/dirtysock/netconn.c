@@ -246,7 +246,7 @@ int NetConnShutdown(void) {
 #endif
 
 //100%
-INCLUDE_ASM("dirtysock/netconn", func_003F4198);
+INCLUDE_ASM("dirtysock/netconn", NetConnElapsed);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern int NetTick(void);
@@ -257,7 +257,7 @@ extern int NetTick(void);
  *
  * @return milliseconds since the IOP queue's timer started
  */
-int func_003F4198(void) { return NetTick(); }
+int NetConnElapsed(void) { return NetTick(); }
 #endif
 
 //100%

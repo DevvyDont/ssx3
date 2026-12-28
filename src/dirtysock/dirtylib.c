@@ -14,7 +14,7 @@ extern int NetTick(void);
 #endif
 
 //100%
-INCLUDE_ASM("dirtysock/dirtylib", func_003F4330);
+INCLUDE_ASM("dirtysock/dirtylib", NetLib_getTick);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /**
@@ -24,7 +24,7 @@ INCLUDE_ASM("dirtysock/dirtylib", func_003F4330);
  *
  * @return milliseconds since the IOP queue's timer started
  */
-int func_003F4330(void) { return NetTick(); }
+int NetLib_getTick(void) { return NetTick(); }
 #endif
 
 //100%

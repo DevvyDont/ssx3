@@ -17,8 +17,8 @@ int SortList_getUserWord(struct SortListT* list);
 int SortList_grow(struct SortListT* list);
 int SortList_update(struct SortListT* list);
 struct SortListT* SortList_create(int initialSize, int growCount, int growPercent);
-void func_003EF210(struct SortListT*, union SortListNodeT**, int, int,
-                   int (*)(struct SortListT*, union SortListNodeT**, union SortListNodeT**));
+void LobbyUtil_mergeSort(struct SortListT*, union SortListNodeT**, int, int,
+                         int (*)(struct SortListT*, union SortListNodeT**, union SortListNodeT**));
 void SortList_destroy(struct SortListT* list);
 void SortList_setUserWord(struct SortListT* list, int value);
 #ifdef __cplusplus

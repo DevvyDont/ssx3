@@ -119,7 +119,7 @@ int LobbyUtil_getTimeZoneOffset(void) {
 #endif
 
 //100%
-INCLUDE_ASM("dirtysock/lobbyutil", func_003EF210);
+INCLUDE_ASM("dirtysock/lobbyutil", LobbyUtil_mergeSort);
 #ifdef SKIP_ASM
 /* memcpy with its own return type: this unit's declaration returns void, which changes the code. */
 extern void *sortMemcpy(void *, const void *, int) __asm__("func_0041605C");
@@ -139,8 +139,8 @@ extern void *sortMemcpy(void *, const void *, int) __asm__("func_0041605C");
  * @param size      the size of an item in bytes
  * @param compare   compares two items by address: above 0 when the first goes behind the second
  */
-void func_003EF210(struct SortListT *list, union SortListNodeT **items, int n, int size,
-                   int (*compare)(struct SortListT *, union SortListNodeT **, union SortListNodeT **)) {
+void LobbyUtil_mergeSort(struct SortListT *list, union SortListNodeT **items, int n, int size,
+                         int (*compare)(struct SortListT *, union SortListNodeT **, union SortListNodeT **)) {
     int localRuns[SORT_LOCAL_ITEMS];
     char **order[2];
     char *localOrder0[SORT_LOCAL_ITEMS];

@@ -14345,6 +14345,11 @@ SPCHI_buildPhrase = 0x003D9FB0; //type:func
 sceSifInitRpc = 0x00426408; //type:func
 sceSifFreeIopHeap = 0x0042AD08; //type:func
 
+// k2: names by evidence (docs/function_names.tsv)
+LobbyUtil_mergeSort = 0x003EF210; //type:func
+NetConnElapsed = 0x003F4198; //type:func
+NetLib_getTick = 0x003F4330; //type:func
+
 // Spreadsheet Auto Generation
 
 cMemMan_alloc = 0x00317D70; //type:func

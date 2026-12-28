@@ -12937,3 +12937,6 @@ j5c	0x003D88C8	SPCHI_findCandidates	func_003D88C8	ours: a slot's candidate rows
 j5c	0x003D9FB0	SPCHI_buildPhrase	func_003D9FB0	ours: draws a variant of a request's event and its rows and puts it in the play list
 j5c	0x00426408	sceSifInitRpc	func_00426408	Sony libkernel: sceSifInitRpc(0) before the first bind
 j5c	0x0042AD08	sceSifFreeIopHeap	func_0042AD08	Sony libkernel: frees what sceSifAllocIopHeap returned
+k2	0x003EF210	LobbyUtil_mergeSort	func_003EF210	the body is a natural merge sort in lobbyutil; SortList_update sorts with it (name ours)
+k2	0x003F4198	NetConnElapsed	func_003F4198	On Tour: unsigned int NetConnElapsed() in netconn, beside NetConnSleep; the body returns NetTick, retail has it just before NetConnSleep
+k2	0x003F4330	NetLib_getTick	func_003F4330	the body returns NetTick, in dirtylib; LobbyApi times its pings with it (name ours)

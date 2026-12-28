@@ -895,11 +895,11 @@ void LobbyApi_onServerPing(LobbyApiRefT *lobby, LobbyApiMsgT *msg, void *context
             if (lobby->mPingFailures == 3) {
                 lobby->mPingFailures = 0;
             } else {
-                lobby->mNextPingTime = func_003F4330();         // the time in ms
+                lobby->mNextPingTime = NetLib_getTick();         // the time in ms
             }
         } else {
             lobby->mLastPing = time;
-            lobby->mNextPingTime = func_003F4330() + 30000;
+            lobby->mNextPingTime = NetLib_getTick() + 30000;
             lobby->mPingFailures = 0;
         }
     }

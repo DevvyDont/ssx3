@@ -89,7 +89,7 @@ char* NetConnMAC(void);
 char* slogin_copyStringBounded(char* dst, char* src, int n);
 char* xorIface_get(void);
 int _SocketLookupDone(int* self);
-int func_003F4330(void);
+int NetLib_getTick(void);
 int HashTable_addInt(struct HashTableT* table, int key, int value);
 int HashTable_addNodes(struct HashTableT* table, int n);
 int HashTable_addString(struct HashTableT* table, char* key, int value);
