@@ -532,11 +532,14 @@ class Run:
                 for m in re.finditer(r"client at tick .*hashes (\d+) checked, (\d+) bad", text):
                     n, bad = n + int(m.group(1)), bad + int(m.group(2))
                 des += len(re.findall(r"DESYNC", text))
-        theirs = {m for p in (self.out / "hub" / "runs").glob("ctm*/server.log") for m in re.findall(
-            r"commit \d+ kind \w+ tick .* base \w+ hash (\w{64})", p.read_text(errors="replace"))}
+        def servers():
+            return {m for p in (self.out / "hub" / "runs").glob("ctm*/server.log") for m in re.findall(
+                r"commit \d+ kind \w+ tick .* base \w+ hash (\w{64})", p.read_text(errors="replace"))}
         mine = [m for c in (self.a1, self.b1) for p in c.dir.glob("log*.txt") for m in re.findall(
             r"commit \d+ tick -?\d+ slot \d hash (\w{64}) \((?!the segment's end).*a client",
             p.read_text(errors="replace"))]
+        self.until(lambda: set(mine) <= servers(), 5)       # (a client runs ahead: the server's line may be on its way)
+        theirs = servers()
         self.step(f"the clients' careers at each commit are the servers': {label}", mine and set(mine) <= theirs,
                   f"{len(mine)} commits, {len(set(mine) - theirs)} other")
         left = late = 0

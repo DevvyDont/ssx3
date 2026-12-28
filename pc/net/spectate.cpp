@@ -972,8 +972,11 @@ extern "C" void PcNetSpectateTick(struct cGame* game)
         if (s.finishTick >= 0 && tick >= s.finishTick + wait && s.press && !cooling)
         {
             const int mate = w < 0 ? CoopPartner(ai, me) : -1;     // (a co-op event's first press: the partner)
-            w = mate >= 0 ? mate : Next(ai, me, w < 0 && view ? RiderIndex(ai, me) : w, s.press);  // (a viewer: from
-        }                                                                                          // its own rider)
+            if (mate >= 0)
+                w = mate;
+            else if (w >= 0 || view || !PcCtmCoop() || !PcCtmEventOn())     // (the partner in too: the heat is about to
+                w = Next(ai, me, w < 0 && view ? RiderIndex(ai, me) : w, s.press);  // end, the own view stays; a
+        }                                                                           // viewer: from its own rider)
         if (view && w >= 0 && ai->Riders[w] == me)
             w = -1;                             // round RP1: the local rider is its own view
         if (s.finishTick >= 0 && s.pick > 0 && Racing(ai, s.pick - 1, me) && !cooling)
