@@ -154,7 +154,6 @@ enum {
     kResumeWaitMs = 2000,           ///< round K12: a co-op Return's wait for the partner's inputs, at most
     kFreezeLead = 30,               ///< round K12: the co-op freeze's tick ahead of the server's (both clients hold
                                     ///< there: they run ahead of it)
-                                    ///< without touching it
     kParkLead = 15                  ///< round K12: a park's tick ahead of the server's (its echo before its hash)
 };
 
