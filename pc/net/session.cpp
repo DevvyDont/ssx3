@@ -464,7 +464,7 @@ void SrvConnect(PcNetServer* s, const PlatNetAddr* from, int peer, const PcNetCo
             if ((m->flags & kNetConnJoin) && s->started && s->joinWanted && s->joinWanted(slot)) {
                 c->joining = 1;     // round K12b: a co-op career's dropped rider: its new process joins from the
                 c->joinNs = nowNs;  // partner's snapshot (pc/net/snapjoin.cpp), no frames until then
-                fprintf(stderr, "[net] server: slot %d joins from its partner's snapshot (no frames until it is "
+                fprintf(stderr, "[net] server: slot %d joins from a snapshot (no frames until it is "
                         "restored)\n", slot);
             }
         } else {
@@ -1926,8 +1926,10 @@ void CliFrames(PcNetClient* c, const PcNetFrameMsg* m, uint64_t nowNs)
     for (j = c->confirmed + 1; Held(c, j); j++) {
         c->confirmed = j;
     }
-    j = TrimShift(c->logKeep, c->logBase, c->confirmed);
-    if (j > 0) {                    // round K2: a world segment keeps its window
+    // round K2: a world segment keeps its window; round LODGE1: behind the tick it has reached, not behind what came (a
+    // catch-up of minutes has every frame long before it runs them)
+    j = TrimShift(c->logKeep, c->logBase, c->confirmed < c->simTick ? c->confirmed : c->simTick);
+    if (j > 0) {
         Drop((void**)&c->log, &c->have, &c->logCap, j, sizeof *c->log);
         c->logBase += j;
         TrimLog("client", c->logBase, c->logCap, (size_t)c->logCap * (sizeof *c->log + 1));

@@ -52,6 +52,23 @@ void PcSnapJoinClientIn(struct PcNetClient* c, const struct PcNetJoinMsg* m, uin
  *         neutral pads (no input sent, no frame needed)
  */
 int PcSnapJoinClientFrame(struct PcNetClient* c, struct cGame* game, uint64_t nowNs);
+/** Round LODGE1: a lodge visit's longest in ticks (the server keeps its frames that long): past it, the regroup. */
+int PcSnapJoinLodgeTicks(void);
+/** A new session of this process (netgame.cpp's client open): no join under way, none done. */
+void PcSnapJoinSessionNew(void);
+/**
+ * Round LODGE1: this client leaves its rider in the segment for the lodge: its newest hash-confirmed snapshot kept
+ * whole, for its return to the same segment in the same process (nothing from the partner). @return 1 kept
+ */
+int PcSnapOwnKeep(struct PcNetClient* c, struct cGame* game);
+/**
+ * Round LODGE1, the server: rider @p p's visit @p ver (pc/ctm/ctm.h PcCtmSwapGive) goes to the game that rides on, and
+ * to its own once that has restored its snapshot; PcSnapGivesHeld: 1 when both hold all they were told (the rider may
+ * ride again); PcSnapGiveFailed: slot @p slot's career cannot come: its return is the regroup.
+ */
+void PcSnapGiveCareer(int p, int ver);
+void PcSnapGiveFailed(int slot);
+int PcSnapGivesHeld(void);
 /** 1 while this process joins (its own ticks are not the session's yet: no inputs, hashes or snapshots). */
 int PcSnapJoinJoining(void);
 /** pc/net/freeride.cpp, a joiner's replay: its sections as its own disc loaded them (the section check's reference). */

@@ -133,6 +133,7 @@
 #include "race.h"
 #include "rollback.h"
 #include "snapjoin.h"
+#include "../ctm/world.h"
 #include "session.h"
 #include "statehash.h"
 #include "track.h"
@@ -1618,6 +1619,7 @@ int Open()
             return g.mode = kOff, 0;
         }
         PcSecWipe(tok, sizeof tok);
+        PcSnapJoinSessionNew();
         g.cli->joinIn = PcSnapJoinClientIn;     // round K12b: a co-op career's snapshot join (the joiner's, the
         g.cli->joinable = !g.started && !g.loaded;  // partner's); a fresh process may join by one
         g.cli->tablesHash = PcRaceTablesHash("the connect");    // round N6: the first CONNECT goes at the next poll
@@ -1905,8 +1907,17 @@ void ServerFrame(struct cGame* game, uint64_t now)
         x->hash = PcNetGlueHash(game, 0);
         g.instPend = 0;
     }
-    if (g.srv->logKeep != g.logKeep) {
-        PcNetServerLogKeep(g.srv, g.logKeep);   // round K2: a world segment's window (the race's submit set it)
+    // round K2: a world segment's window (the race's submit set it); round LODGE1: from a rider's lodge visit on (its
+    // return catches up from its own snapshot, at most a window older than its park), at most the visit's longest
+    int keep = g.logKeep;
+    for (i = 0; i < 2 && keep > 0; i++) {
+        const int away = PcCtmWorldRiderParked(i) == kPcCtmParkLodge ? PcRaceTick() - PcCtmWorldParkTick(i) : 0;
+        if (away > 0 && away <= PcSnapJoinLodgeTicks()) {
+            keep = g.logKeep + away;
+        }
+    }
+    if (g.srv->logKeep != keep) {
+        PcNetServerLogKeep(g.srv, keep);
     }
     if (g.srv->calledOff) {
         // round R2 (RANKED.md 3.6): a ranked match with fewer players at the go than its descriptor's min_humans (the
@@ -3956,6 +3967,16 @@ extern "C" int PcNetClientRacing(void)
  * menus.
  * @param why for the log
  */
+/** Round LODGE1: this client leaves its rider for the lodge (PcNetClientQuit follows): its snapshot kept (snapjoin). */
+extern "C" void PcNetClientLodge(struct cGame* game)
+{
+    pthread_mutex_lock(&g.mu);
+    if (g.mode == kClient && g.cli && g.started) {
+        PcSnapOwnKeep(g.cli, game);
+    }
+    pthread_mutex_unlock(&g.mu);
+}
+
 extern "C" void PcNetClientQuit(const char* why)
 {
     pthread_mutex_lock(&g.mu);

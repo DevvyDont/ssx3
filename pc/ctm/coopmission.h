@@ -45,6 +45,8 @@ void PcCtmMissionFrame(struct cGame* game);
 int PcCtmMissionServerCommand(int slot, int kind, int arg, int seq, int tick);
 
 /** A client's CAREER message: the server's decided answer to apply at a tick (world.cpp's Traffic). @return 1 */
+/** Round LODGE1, the server: the answers scheduled after race tick @p tick, as PcCtmWorldSchedList's. */
+int PcCtmMissionSchedList(int tick, int (*out)[4], int max);
 int PcCtmMissionClientEcho(int kind, int arg, int seq, int tick);
 
 /** The local rider's offer card is up: its rider's input is neutral (pc/net/pause.cpp's PcNetPauseNeutral). */

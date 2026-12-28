@@ -56,6 +56,7 @@
 
 #include "../../host/plat/hostlog.h"
 #include "../ctm/event.h"
+#include "../ctm/gear.h"
 #include "format.h"
 #include "freeride.h"
 #include "marathon.h"
@@ -440,7 +441,7 @@ extern "C" bool cPathSys_isStartpoint(void* tbl, int kind, int idx)
 extern "C" int PcNetPathsSession(struct cRider* rider, int id)
 {
     const int r = rider ? rider->mAIIndex : -1;
-    if (!sCfg.world || !sSim.on || r < 0 || r >= kRiders || id <= 0)
+    if (!sCfg.world || !sSim.on || r < 0 || r >= kRiders || id < 0)
         return 0;
     const int loc = sSim.attached[r];
     Install(loc);
@@ -1148,6 +1149,7 @@ extern "C" void PcHook_marathon_lineup(struct cGameModeMan* gm)
 extern "C" void PcHook_marathon_paths_end(char* paths)
 {
     (void)paths;
+    PcCtmGearEnd();                             // round LODGE1: a co-op world's looks, before the riders go
     int any = 0;
     for (int i = 0; i < kLocations; i++)
         any |= sHave[i];

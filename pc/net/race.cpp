@@ -83,6 +83,7 @@
 #include "../ctm/shop.h"
 #include "format.h"
 #include "leaver.h"
+#include "heapbase.h"
 #include "marathon.h"
 #include "race.h"
 #include "replayview.h"
@@ -730,6 +731,8 @@ void ApplyUbers(const PcRaceDesc& d)
  */
 void LogWorn(struct cGame* game)
 {
+    if (PcCtmWorldOn() && PcCtmCoop())
+        PcHeapBaseHash("barrier");      // round LODGE1
     for (int i = 0; i < game->AI->NumberOfRidersAllocated && i < kPcRaceSlots; i++) {
         cRider* r = game->AI->Riders[i];
         if (!r)
@@ -3059,6 +3062,30 @@ extern "C" unsigned int PcRaceTablesHash(const char* where)
 {
     PinBootProfiles(where);
     return sTablesHash;
+}
+
+/**
+ * Round LODGE1 (pc/ctm/ctm.cpp PcCtmSwapApply): profile @p p's records changed in a running race (a co-op rider's lodge
+ * purchases): the working attributes and the staged uber tricks from them again, as the submit makes them (LoadStats
+ * without a stats_max, ApplyUbers). Simulation state on every machine.
+ */
+extern "C" void PcRaceProfileTables(int p)
+{
+    if (p < 0 || p > 2)
+        return;
+    for (int c = 0; c < 10; c++) {
+        if (!s.desc.statsMax)
+            cBEStatInterface_currentStat[p][c] = cBELibrary_profileLib[p][c].statDB;
+        memcpy(Tricks(p, c), cBELibrary_profileLib[p][c].mTrickChoices, kTrickRecordBytes);
+    }
+}
+
+extern "C" void PcRaceAttributes(int p, int c, int out[7])
+{
+    typedef char seven_bytes[sizeof(tBEStatDB) == 7 ? 1 : -1];
+    const int ok = p >= 0 && p < 3 && c >= 0 && c < 10;
+    for (int i = 0; i < 7; i++)
+        out[i] = ok ? ((const signed char*)&cBEStatInterface_currentStat[p][c])[i] : -1;
 }
 
 /**

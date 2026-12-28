@@ -17,16 +17,22 @@
 #define HOST 1
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Weverything"
+#include "visualfx/renderstateman.h"
+#include "worldpainter/worldpainterquery.h"
 #include "ai/ai.h"
 #include "main/game.h"
+#include "bx/bigfile.h"
 #include "world/world.h"
 #include "world/worldcache.h"
 #pragma clang diagnostic pop
 
+#include "../../host/gfx/nullgraphicsman.h"
 #include "../../host/plat/arena.h"
 #include "../../host/plat/hostlog.h"
 #include "../ctm/ctm.h"
 #include "../ctm/world.h"
+#include "../ctm/coopmission.h"
+#include "../ctm/record.h"
 #include "freeride.h"
 #include "protocol.h"
 #include "race.h"
@@ -34,6 +40,7 @@
 #include "rollback.h"
 #include "session.h"
 #include "snapjoin.h"
+#include "heapbase.h"
 
 extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's
 extern "C" int atoi(const char* s);
@@ -63,11 +70,14 @@ enum {
     kResendMs = 300,
     kJoinMs = 90000,                // the server: a join's time from the connect (SSX3_NET_SNAPJOIN_MS)
     kWaitMs = 15000,                // the partner: a snapshot that fits, at most this long
+    kLodgeTicks = 14400,            // round LODGE1: a lodge visit's longest (4 minutes; 3 took 77 s to catch up
+                                    // on a busy PC, a regroup is ten seconds): past it, the regroup
     kRelayCap = 64 << 20            // the server: bytes relayed for one join, at most
 };
+enum { kGive = 5 };                 // (the server's own stream: round LODGE1)
 const unsigned int kMagicHello = 0x4842324Bu, kMagicDiff = 0x4442324Bu, kMagicChunks = 0x4342324Bu,
                    kMagicData = 0x5442324Bu;    // "K2BH", "K2BD", "K2BC", "K2BT"
-const unsigned int kStreamCap[5] = {0, 4u << 20, 4u << 20, kMaxD * 2048u + 64u, 24u << 20};
+const unsigned int kStreamCap[6] = {0, 4u << 20, 4u << 20, kMaxD * 2048u + 64u, 24u << 20, 256u << 10};
 
 /** Why a join failed (the logs; JOIN FAIL's a). */
 enum Why {
@@ -169,8 +179,9 @@ int TxDone(const Tx* t)
     return t->on && t->base >= t->parts;
 }
 
-/** Sends what is due of @p t (new parts, parts unacknowledged past kResendMs) to the server for @p t->dest. */
-void TxPump(PcNetClient* c, Tx* t, int attempt, uint64_t now)
+/** Sends what is due of @p t (new parts, parts unacknowledged past kResendMs) to the server for @p t->dest; the
+ *  server's own (@p c null: round LODGE1's kGive) from @p s to its slot @p t->dest. */
+void TxPump(PcNetClient* c, Tx* t, int attempt, uint64_t now, PcNetServer* s = 0)
 {
     if (!t->on || TxDone(t))
         return;
@@ -183,14 +194,17 @@ void TxPump(PcNetClient* c, Tx* t, int attempt, uint64_t now)
             continue;
         memset(&m, 0, sizeof m - sizeof m.data);
         m.kind = kNetJoinData;
-        m.slot = (uint8_t)t->dest;
+        m.slot = (uint8_t)(s ? kNetJoinServer : t->dest);
         m.stream = (uint8_t)t->stream;
         m.flags = (uint8_t)attempt;
         m.a = t->len;
         m.b = i * kNetJoinPart;
         m.len = (uint16_t)(t->len - m.b < kNetJoinPart ? t->len - m.b : kNetJoinPart);
         memcpy(m.data, t->buf + m.b, m.len);
-        PcNetClientSendJoin(c, &m, now);
+        if (s)
+            PcNetServerSendJoin(s, t->dest, &m, now);
+        else
+            PcNetClientSendJoin(c, &m, now);
         t->sentNs[i] = now;
         t->bytes += m.len;
         sent++;
@@ -214,7 +228,7 @@ void TxAck(Tx* t, const PcNetJoinMsg* m)
 /** A part of stream @p m->stream: kept (bounded). @return 0 a malformed part (the join fails) */
 int RxTake(Rx* r, const PcNetJoinMsg* m)
 {
-    if (m->stream < 1 || m->stream > 4 || m->a == 0 || m->a > kStreamCap[m->stream])
+    if (m->stream < 1 || m->stream > 5 || m->a == 0 || m->a > kStreamCap[m->stream])
         return 0;
     if (!r->on || r->stream != m->stream) {
         RxFree(r);
@@ -509,6 +523,7 @@ int SameLayout(const Layout* a, In* in, unsigned int* why)
 // ---- the server ----------------------------------------------------------------------------------------------------
 
 struct SrvJoin {
+    int own;                        // round LODGE1: a rider back from its lodge, on its own snapshot: nothing relayed
     int phase;                      // kPcSnapJoin*
     int partner;
     uint64_t relayed;
@@ -543,6 +558,59 @@ void SrvFail(PcNetServer* s, int slot, unsigned int why, const char* who, uint64
         PcNetServerSendJoin(s, partner, &m, now);
 }
 
+/**
+ * Round LODGE1: what the server itself tells a co-op client for a rider's return from its lodge (stream kGive): the
+ * career the visit left it (to both games, the hub's), and to the one that returns the scheduled commands after its
+ * snapshot's tick. Items of 32-bit words: kind, then the career's rider, visit, size and bytes, or the command's four.
+ */
+struct Give {
+    Tx tx;
+    int n;                          // the streams begun (their number is the messages' flags)
+    unsigned char* next;            // what waits for the one under way
+    unsigned int nextLen;
+    int careers[2];                 // each rider's newest visit told to this slot
+    uint64_t sinceNs;
+} sGive[kNetMaxSlots];
+enum { kGiveCareer = 1, kGiveCmd = 2, kGiveMs = 20000, kMaxCmds = 512 };
+
+void GiveAdd(int slot, const unsigned int* w, int words, const void* bytes, unsigned int n)
+{
+    Give& g = sGive[slot];
+    const unsigned int len = g.nextLen + 4u * words + ((n + 3) & ~3u);
+    unsigned char* b = len <= kStreamCap[kGive] ? (unsigned char*)realloc(g.next, len) : 0;
+    if (!b)
+        return;                     // (never held: the return's time runs out: the regroup)
+    memset(b + g.nextLen, 0, len - g.nextLen);
+    memcpy(b + g.nextLen, w, 4u * words);
+    if (n)
+        memcpy(b + g.nextLen + 4u * words, bytes, n);
+    g.next = b;
+    g.nextLen = len;
+}
+
+/** Rider @p p's visit @p ver to slot @p slot. */
+void GiveCareer(int slot, int p, int ver)
+{
+    static unsigned char file[kPcCtmFileMax];
+    const unsigned int n = PcCtmSwapFile(p, ver, file);
+    const unsigned int w[4] = {kGiveCareer, (unsigned int)p, (unsigned int)ver, n};
+    if (!n || slot < 0 || slot >= kNetMaxSlots)
+        return;
+    GiveAdd(slot, w, 4, file, n);
+    sGive[slot].careers[p] = ver;
+}
+
+int GiveHeld(int slot)
+{
+    return !sGive[slot].next && (!sGive[slot].tx.on || TxDone(&sGive[slot].tx));
+}
+
+/** A client: what the server told it (Give). A malformed or unfit career is not acknowledged: a regroup. */
+struct Given {
+    Rx rx;
+    int flags, bad;
+} sGiven;
+
 /** The joiner whose partner slot @p slot is (-1 none). */
 int JoinerOf(int slot)
 {
@@ -561,6 +629,7 @@ struct Joiner {
     uint64_t phaseNs, reqNs, startNs, doneNs;
     unsigned int total, have;       // the commit list
     int listed;                     // (the server's answer came: a world with no commit yet has none)
+    int own;                        // round LODGE1: from this process's own snapshot (sOwn), not the partner's
     int commitAi[kMaxCommits];
     unsigned long long commitMask[kMaxCommits];
     Layout lay;
@@ -635,6 +704,13 @@ int ForcedFail(const char* step)
 {
     const char* e = getenv("SSX3_NET_SNAPJOIN_FAIL");
     return e && *e && !strcmp(e, step);
+}
+
+/** The join from the partner's memory (K12b): off unless SSX3_NET_SNAPJOIN=1 (tests), on the clients too. */
+int PartnerJoins()
+{
+    const char* e = getenv("SSX3_NET_SNAPJOIN");
+    return e && atoi(e) == 1;
 }
 
 void JSend(PcNetClient* c, PcNetJoinMsg* m, uint64_t now)
@@ -1054,6 +1130,86 @@ struct AuditFn {
 };
 
 /**
+ * The end of a restore: the staged blocks @p staged (their addresses and lengths: heap blocks, freed here; masked
+ * bytes zero) put back at this frame's entry, with this process's host pointers and free section memory kept.
+ * @return 1 restored (sJ.stateHash set), 0 not (the join failed, or the sound thread is busy: the next frame again)
+ */
+int StagedApply(PcNetClient* c, cGame* game, char* staged, unsigned int* addrs, unsigned short* lens, unsigned int nd,
+                Shapes* shapes, unsigned int* keptOut, unsigned int* foreignOut, uint64_t now)
+{
+    // Host objects (host/plat/hostobj.cpp): a word that points into one here keeps this process's value
+    static unsigned int hr[64][2];
+    const Layout& l = sJ.lay;
+    View view;
+    if (!ViewInit(&view, staged, addrs, lens, nd)) {
+        free(view.order);
+        free(staged);
+        free(addrs);
+        free(lens);
+        JFail(c, kWhyFormat, now);
+        return 0;
+    }
+    // (round LODGE1: an own snapshot's pointers were moved already: OwnApply)
+    HostFn host = {&view, hr, sJ.own ? 0 : PlatHostObjectRanges(hr, 64), 0, 0};
+    if (!sJ.own)
+        ViewEach(&view, host);
+    *keptOut = host.kept;
+    *foreignOut = host.foreign;
+    // Free section memory is never written: its bytes stay this process's
+    for (unsigned int i = 0; i < nd; i++) {
+        char* page = staged + (unsigned long)i * kPage;
+        for (int m = MaskFrom(&l, addrs[i]); m < l.nmask && l.mask[m][0] < addrs[i] + lens[i]; m++) {
+            const unsigned int a = l.mask[m][0] > addrs[i] ? l.mask[m][0] : addrs[i];
+            const unsigned int e = l.mask[m][1] < addrs[i] + lens[i] ? l.mask[m][1] : addrs[i] + lens[i];
+            memcpy(page + (a - addrs[i]), (const void*)(unsigned long)a, e - a);
+        }
+    }
+    if (const char* au = getenv("SSX3_NET_SNAPJOIN_AUDIT")) {   // (a test's aid: tools/pc/ptrtab.py --audit)
+        AuditFn audit = {fopen(au, "wb")};
+        if (audit.f) {
+            ViewEach(&view, audit);
+            fclose(audit.f);
+        }
+    }
+    // round K12c: the received words' pointer shapes (round LODGE1: this process's own bytes need no such guard)
+    const unsigned int shape = sJ.own ? 0 : ShapeCheck(&view, shapes);
+    free(view.order);
+    if (shape || ForcedFail("pointer")) {
+        HostLog("snapjoin", "%u of %u received words that differ here refused by their pointer shape", shapes->refused,
+                shapes->words);
+        free(staged);
+        free(addrs);
+        free(lens);
+        JFail(c, shape ? shape : kWhyForced, now);
+        return 0;
+    }
+    PcJoinApply ap;
+    ap.n = (int)nd;
+    ap.addr = addrs;
+    ap.len = lens;
+    ap.data = staged;
+    ap.raceTick = sJ.T;
+    ap.aiTick = sJ.aiT;
+    ap.finishTick = sJ.finT;
+    ap.pads = sJ.pads;
+    const int r = PcRollbackJoinApply(game, &ap);
+    free(staged);
+    free(addrs);
+    free(lens);
+    if (r <= 0) {
+        if (r < 0)
+            JFail(c, kWhyApply, now);
+        return 0;                           // (0: the sound thread is busy: the next frame again)
+    }
+    // Round K12c: the state hash of the restored tick (the session's platform-independent one, the state itself, not
+    // the checks' chains) goes to the server with DONE; this process runs no tick until the server finds it its own
+    sJ.stateHash = PcNetGlueHash(game, 0);
+    if (ForcedFail("statehash"))
+        sJ.stateHash ^= 1;
+    return 1;
+}
+
+/**
  * The partner's DATA: every block that differs rebuilt from it (bounded: an op per chunk the bitmap names, a copy
  * only of a chunk of these blocks), checked (its hash the partner's; no bytes in unmodified section memory), then the
  * whole put back at this frame's entry. @return 1 restored
@@ -1168,71 +1324,10 @@ int JData(PcNetClient* c, cGame* game, uint64_t now)
         }
     }
     free(now2);
-    // Host objects (host/plat/hostobj.cpp): a word that points into one here keeps this process's value
-    static unsigned int hr[64][2];
-    View view;
-    if (!ViewInit(&view, staged, addrs, lens, sJ.nd)) {
-        free(view.order);
-        free(staged);
-        free(addrs);
-        free(lens);
-        JFail(c, kWhyFormat, now);
+    Shapes shapes;
+    unsigned int kept, foreign;
+    if (!StagedApply(c, game, staged, addrs, lens, sJ.nd, &shapes, &kept, &foreign, now))
         return 0;
-    }
-    HostFn host = {&view, hr, PlatHostObjectRanges(hr, 64), 0, 0};
-    ViewEach(&view, host);
-    const unsigned int kept = host.kept, foreign = host.foreign;
-    // Free section memory is never written: its bytes stay this process's
-    for (unsigned int i = 0; i < sJ.nd; i++) {
-        char* page = staged + (unsigned long)i * kPage;
-        for (int m = MaskFrom(&l, addrs[i]); m < l.nmask && l.mask[m][0] < addrs[i] + lens[i]; m++) {
-            const unsigned int a = l.mask[m][0] > addrs[i] ? l.mask[m][0] : addrs[i];
-            const unsigned int e = l.mask[m][1] < addrs[i] + lens[i] ? l.mask[m][1] : addrs[i] + lens[i];
-            memcpy(page + (a - addrs[i]), (const void*)(unsigned long)a, e - a);
-        }
-    }
-    if (const char* au = getenv("SSX3_NET_SNAPJOIN_AUDIT")) {   // (a test's aid: tools/pc/ptrtab.py --audit)
-        AuditFn audit = {fopen(au, "wb")};
-        if (audit.f) {
-            ViewEach(&view, audit);
-            fclose(audit.f);
-        }
-    }
-    Shapes shapes;                          // round K12c: the received words' pointer shapes
-    const unsigned int shape = ShapeCheck(&view, &shapes);
-    free(view.order);
-    if (shape || ForcedFail("pointer")) {
-        HostLog("snapjoin", "%u of %u received words that differ here refused by their pointer shape", shapes.refused,
-                shapes.words);
-        free(staged);
-        free(addrs);
-        free(lens);
-        JFail(c, shape ? shape : kWhyForced, now);
-        return 0;
-    }
-    PcJoinApply ap;
-    ap.n = (int)sJ.nd;
-    ap.addr = addrs;
-    ap.len = lens;
-    ap.data = staged;
-    ap.raceTick = sJ.T;
-    ap.aiTick = sJ.aiT;
-    ap.finishTick = sJ.finT;
-    ap.pads = sJ.pads;
-    const int r = PcRollbackJoinApply(game, &ap);
-    free(staged);
-    free(addrs);
-    free(lens);
-    if (r <= 0) {
-        if (r < 0)
-            JFail(c, kWhyApply, now);
-        return 0;                           // (0: the sound thread is busy: the next frame again)
-    }
-    // Round K12c: the state hash of the restored tick (the session's platform-independent one, the state itself, not
-    // the checks' chains) goes to the server with DONE; this process runs no tick until the server finds it its own
-    sJ.stateHash = PcNetGlueHash(game, 0);
-    if (ForcedFail("statehash"))
-        sJ.stateHash ^= 1;
     HostLog("snapjoin", "%u received words differ here: %u no image pointer, %u function entries, %u code but no "
             "entry, %u vtable address points, %u inside a vtable, %u image data; %u held a vptr here; 0 refused; the "
             "state hash at race tick %d: %016llx (the server's word decides)", shapes.words, shapes.kind[kPcPtrOther],
@@ -1244,6 +1339,368 @@ int JData(PcNetClient* c, cGame* game, uint64_t now)
             "%llu", sJ.T, sJ.nd, sJ.lits + sJ.zeros + sJ.copies, sJ.lits, sJ.zeros, sJ.copies, sJ.secLits * kChunk,
             moved, kept, foreign, (now - sJ.startNs) / 1e9, (unsigned long long)sJ.up,
             (unsigned long long)sJ.down);
+    return 1;
+}
+
+// ---- round LODGE1: this process's own snapshot ------------------------------------------------------------------
+
+/**
+ * A co-op rider's own state as it left for its lodge (host memory of its own: the menus purge the arena): its newest
+ * hash-confirmed snapshot, whole, its section commits and its section table then. Its return to the same segment, in
+ * the same process, loads the segment again, replays those commits and puts this back: nothing comes from the partner.
+ */
+enum { kMaxHost = 64, kMaxOwnDiff = 8192 };     // (a race has about 9: the renderer, the pads, the terrain ..)
+const int kMaxPool = 8192;                 // the presentation pool's blocks (host/plat/rollset.c)
+
+struct Own {
+    int have;
+    uint32_t raceId;                // the segment it is of (the race's id on the wire), and our slot in it
+    int slot;
+    int T, aiT, finT;
+    unsigned char pads[kPcRaceSnapBytes];
+    PcJoinSet set;
+    unsigned int nOther, arenaPages;
+    char* blocks;                   // every block's masked bytes: the other ranges', then the arena's pages
+    unsigned int cap;
+    SecBlock sec[kMaxSec];
+    int nsec;
+    int commits, commitAi[kMaxCommits];
+    unsigned long long commitMask[kMaxCommits];
+    PlatHostObject host[kMaxHost];  // the host's objects then, oldest first
+    int nhost;
+    unsigned int hostLo, hostHi;    // (their span)
+    unsigned int world;             // the heap's layout at its load's barrier (PcHeapBaseWorld)
+    PlatPoolBlock pool[kMaxPool];   // the presentation pool's blocks then
+    int npool;
+    sGfxWorldTex tex[kGfxWorldTexIds];  // the world's textures by id then
+    int ntex;
+} sOwn;
+
+/**
+ * The world's textures now against the snapshot's: the state holds their ids (models, the HUD), the renderer's table is
+ * this load's. @return how many ids of the snapshot's are another texture now, or none (0: it can go back)
+ */
+int OwnTextures(void)
+{
+    static sGfxWorldTex now[kGfxWorldTexIds];
+    const int n = GfxTextureTable(now);
+    int bad = 0;
+    for (int i = 0; i < kGfxWorldTexIds; i++)
+        if (sOwn.tex[i].used && memcmp(&sOwn.tex[i], &now[i], sizeof now[i]) && bad++ < 4)
+            HostLog("snapjoin", "own snapshot: texture %d was \"%.8s\" %dx%d, is \"%.8s\" %dx%d", i, sOwn.tex[i].name,
+                    sOwn.tex[i].w, sOwn.tex[i].h, now[i].used ? now[i].name : "(none)", now[i].w, now[i].h);
+    HostLog("snapjoin", "own snapshot: %d textures of the world then, %d now, %d differ", sOwn.ntex, n, bad);
+    return bad;
+}
+
+/** The own snapshot's bytes of address @p a (a multiple of 4 inside the set), or 0. */
+char* OwnAt(const Layout* l, unsigned int a)
+{
+    if (a >= sOwn.set.lo[0] && a < sOwn.set.lo[0] + sOwn.arenaPages * kPage)
+        return sOwn.blocks + (unsigned long)sOwn.nOther * kPage + (a - sOwn.set.lo[0]);
+    for (int r = 1; r < l->set.nset; r++)
+        if (a >= l->set.lo[r] && a < l->set.hi[r])
+            return sOwn.blocks + (unsigned long)l->otherFirst[r] * kPage + (a - l->set.lo[r]);
+    return 0;
+}
+
+/**
+ * The host's objects (renderer, terrain, pads) of this load against those of the snapshot's: the same ones in the same
+ * order; the snapshot's pointers to one that moved follow it. @return how many moved, -1 when they are not the same
+ */
+int OwnHostObjects(void)
+{
+    static PlatHostObject now[kMaxHost];
+    const int n = PlatHostObjectTable(now, kMaxHost);
+    if (n != sOwn.nhost || n > kMaxHost)
+        return -1;
+    int moved = 0;
+    for (int i = 0; i < n; i++) {
+        if (now[i].size != sOwn.host[i].size || strcmp(now[i].tag, sOwn.host[i].tag))
+            return -1;
+        moved += now[i].at != sOwn.host[i].at;
+    }
+    if (!moved)
+        return 0;
+    unsigned int* w = (unsigned int*)sOwn.blocks;
+    unsigned int words = 0;
+    for (unsigned long k = 0, e = (unsigned long)(sOwn.nOther + sOwn.arenaPages) * (kPage / 4); k < e; k++)
+        if (w[k] >= sOwn.hostLo && w[k] < sOwn.hostHi)
+            for (int i = 0; i < n; i++)
+                if (w[k] >= sOwn.host[i].at && w[k] < sOwn.host[i].at + sOwn.host[i].size) {
+                    w[k] += now[i].at - sOwn.host[i].at;
+                    words++;
+                    break;
+                }
+    HostLog("snapjoin", "own snapshot: %d of the host's %d objects lie elsewhere now: %u pointers follow them", moved,
+            n, words);
+    return moved;
+}
+
+/**
+ * A test's aid (SSX3_NET_SNAPJOIN_AUDIT=1): what stays live across the restore (the kept ranges, the presentation
+ * pool, the host's objects) and points at arena bytes the restore changes.
+ */
+void OwnAudit(const Layout* l)
+{
+    static unsigned int r[256][2];
+    int n = PcRollbackJoinKept(r, 200);
+    unsigned int plo, phi;
+    PlatPresPoolRange(&plo, &phi);
+    const int kept = n;
+    r[n][0] = plo;
+    r[n++][1] = phi;
+    static PlatHostObject now[kMaxHost];
+    const int h = PlatHostObjectTable(now, kMaxHost);
+    for (int i = 0; i < h && i < kMaxHost && n < 256; i++, n++) {
+        r[n][0] = now[i].at;
+        r[n][1] = now[i].at + now[i].size;
+    }
+    unsigned int seen = 0, bad = 0;
+    for (int i = 0; i < n; i++)
+        for (unsigned int a = (r[i][0] + 3) & ~3u; a + 4 <= r[i][1]; a += 4) {
+            const unsigned int v = *(const unsigned int*)(unsigned long)a & ~3u;
+            if (v < l->set.lo[0] || v > l->set.lo[0] + sOwn.arenaPages * kPage - 16)
+                continue;
+            seen++;
+            const unsigned int* own = (const unsigned int*)OwnAt(l, v);
+            const unsigned int* mine = (const unsigned int*)(unsigned long)v;
+            if (memcmp(own, mine, 16) && !Masked(l, v, 16) && bad++ < 80)
+                HostLog("snapjoin", "audit: %s %#x points at %#x: %08x %08x %08x %08x now, %08x %08x %08x %08x in the "
+                        "snapshot", i < kept ? "kept range" : i == kept ? "pool" : now[i - kept - 1].tag, a, v,
+                        mine[0], mine[1], mine[2], mine[3], own[0], own[1], own[2], own[3]);
+        }
+    HostLog("snapjoin", "audit: %u live words that may point into the arena, %u at bytes the restore changes", seen,
+            bad);
+}
+
+/** Block @p b of the rollback set as snapshot @p snap holds it (0: zero there). */
+const char* SnapBlock(const PcJoinSnap* snap, const Layout* l, unsigned int b, unsigned int addr)
+{
+    if (b >= l->nOther) {
+        unsigned int raw;
+        return PcRollbackJoinPage(snap, b - l->nOther, &raw);
+    }
+    int r = l->set.nset - 1;
+    while (r > 1 && l->otherFirst[r] > b)
+        r--;
+    const char* src = PcRollbackJoinRange(snap, r);
+    return src ? src + (addr - l->set.lo[r]) : 0;
+}
+
+/** The own snapshot's pointers into the presentation pool (OwnApply). */
+struct Pool {
+    unsigned int lo, hi;
+    PlatPoolBlock now[kMaxPool];
+    int n;
+    unsigned int follow, found, lost, odd;  // this load's word; found by the block's name; no such block; misfits
+};
+
+/** The block of @p t that holds address @p a, or 0. */
+const PlatPoolBlock* PoolBlockAt(const PlatPoolBlock* t, int n, unsigned int a)
+{
+    int lo = 0, hi = n - 1;
+    while (lo <= hi) {
+        const int mid = (lo + hi) / 2;
+        if (a < t[mid].lo)
+            hi = mid - 1;
+        else if (a >= t[mid].hi)
+            lo = mid + 1;
+        else
+            return &t[mid];
+    }
+    return 0;
+}
+
+bool PoolSame(const PlatPoolBlock& a, const PlatPoolBlock& b)
+{
+    return a.hi - a.lo == b.hi - b.lo && !memcmp(a.tag, b.tag, sizeof a.tag);
+}
+
+/**
+ * The presentation pool stays this load's across the restore, and places a block where there is room: the snapshot's
+ * pointers to its blocks (the sound's world painter queries in the game's list of them, the hull pages) are the last
+ * load's. Block @p own of the snapshot, for address @p addr where this load has @p mine: a word that pointed into a
+ * pool block takes this load's pointer at the same place when that is into a block of the same name and size, else
+ * the only such block there is. One with neither is counted and stays (a number that looks like an address, or a
+ * block this load has not).
+ */
+void PoolPointers(char* own, const char* mine, unsigned int addr, Pool* p)
+{
+    for (unsigned int k = (0u - addr) & 3; k + 4 <= kPage; k += 4) {    // (a range may start at any byte)
+        unsigned int was, is;
+        memcpy(&was, own + k, 4);
+        memcpy(&is, mine + k, 4);
+        if (was < p->lo || was >= p->hi || was == is)
+            continue;
+        const PlatPoolBlock* b = PoolBlockAt(sOwn.pool, sOwn.npool, was);
+        if (!b)
+            continue;
+        const PlatPoolBlock* h = PoolBlockAt(p->now, p->n, is);
+        if (h && PoolSame(*b, *h) && was - b->lo == is - h->lo) {
+            memcpy(own + k, &is, 4);
+            p->follow++;
+            continue;
+        }
+        const PlatPoolBlock* only = 0;
+        int same = 0;
+        for (int i = 0; i < p->n; i++)
+            if (PoolSame(*b, p->now[i])) {
+                only = &p->now[i];
+                same++;
+            }
+        if (same == 1) {
+            const unsigned int to = only->lo + (was - b->lo);
+            memcpy(own + k, &to, 4);
+            p->found++;
+        } else {
+            p->lost++;
+        }
+        if (p->odd++ < 24 && getenv("SSX3_NET_SNAPJOIN_AUDIT"))
+            HostLog("snapjoin", "own snapshot: %#x pointed %#x into '%s' (%u bytes), %#x now: %d such blocks here",
+                    addr + k, was - b->lo, b->tag, b->hi - b->lo, is, same);
+    }
+}
+
+/** A test's aid (SSX3_NET_SNAPJOIN_AUDIT): the game's list of world painter queries; is each owner's in it. */
+void QueryList(const char* when)
+{
+    if (!getenv("SSX3_NET_SNAPJOIN_AUDIT"))
+        return;
+    unsigned int plo, phi;
+    PlatPresPoolRange(&plo, &phi);
+    char line[1400];
+    int at = 0, n = 0, missing = 0;
+    const cWorldPainterQuery* list[128];
+    for (const cWorldPainterQuery* q = cWorldPainterQuery::m_queryListStart; n < 128; q = q->m_next) {
+        const unsigned int a = (unsigned int)(unsigned long)q;
+        if (at < 1300)
+            at += snprintf(line + at, sizeof line - at, " %x%s", a, a >= plo && a < phi ? "p" : "");
+        if (!q || a < 0x1000000 || a >= 0x8000000)
+            break;
+        list[n++] = q;
+    }
+    for (int i = 0; i < kNumRenderStateQueryIds; i++)
+        for (int j = 0; j < tRenderState::kNumQueries; j++) {
+            int in = 0;
+            for (int k = 0; k < n; k++)
+                in |= (const void*)list[k] == (const void*)cRenderStateMan::m_state[i].m_query[j];
+            missing += !in;
+        }
+    HostLog("snapjoin", "audit: query list %s (head at %p): %d nodes, %d of the render state's not in it:%s", when,
+            (const void*)&cWorldPainterQuery::m_queryListStart, n, missing, line);
+}
+
+/** The own snapshot back, this process's commits replayed. @return 1 restored; 0 not (failed, or the next frame) */
+int OwnApply(PcNetClient* c, cGame* game, uint64_t now)
+{
+    const uint64_t t0 = HostMonotonicNs();
+    PcHeapBaseHash("return");
+    if (!LayoutBuild(game, &sJ.lay)) {
+        JFail(c, kWhyRanges, now);
+        return 0;
+    }
+    const Layout& l = sJ.lay;
+    int same = l.set.nset == sOwn.set.nset && l.nOther == sOwn.nOther;
+    for (int i = 0; same && i < l.set.nset; i++)
+        same = l.set.lo[i] == sOwn.set.lo[i] && (i == 0 || l.set.hi[i] == sOwn.set.hi[i]);
+    if (!same) {
+        JFail(c, kWhyRanges, now);
+        return 0;
+    }
+    if (PcHeapBaseWorld() != sOwn.world) {
+        HostLog("snapjoin", "own snapshot: the heap was laid out as %08x then, as %08x now", sOwn.world,
+                PcHeapBaseWorld());
+        JFail(c, kWhyRanges, now);
+        return 0;
+    }
+    if (l.nsec != sOwn.nsec || memcmp(l.sec, sOwn.sec, (size_t)l.nsec * sizeof l.sec[0])) {
+        int n = 0;
+        for (int i = 0; i < l.nsec && i < sOwn.nsec; i++)
+            if (memcmp(&l.sec[i], &sOwn.sec[i], sizeof l.sec[0]) && n++ < 4)
+                HostLog("snapjoin", "own snapshot: section block %d: %#x fill %#x flags %#x then, %#x fill %#x flags "
+                        "%#x now", i, sOwn.sec[i].base, sOwn.sec[i].fill, sOwn.sec[i].flags, l.sec[i].base,
+                        l.sec[i].fill, l.sec[i].flags);
+        JFail(c, kWhySections, now);
+        return 0;
+    }
+    if (l.set.keepHash != sOwn.set.keepHash)
+        HostLog("snapjoin", "own snapshot: the kept-live ranges differ now (%08x, then %08x): the live ones stay",
+                l.set.keepHash, sOwn.set.keepHash);
+    if (OwnTextures()) {
+        JFail(c, kWhyRanges, now);
+        return 0;
+    }
+    const int moved = OwnHostObjects();
+    if (moved < 0) {
+        JFail(c, kWhyRanges, now);
+        return 0;
+    }
+    if (getenv("SSX3_NET_SNAPJOIN_AUDIT"))
+        OwnAudit(&l);
+    QueryList("before the restore");
+    const int archive = game->mpTrackBigFile ? game->mpTrackBigFile->Handle : -1;   // (this load's: the file layer's)
+    const unsigned int here = (l.set.hi[0] - l.set.lo[0]) / kPage;
+    const unsigned int pages = here > sOwn.arenaPages ? here : sOwn.arenaPages, n = l.nOther + pages;
+    ZeroPastSet(l.set.hi[0], l.set.arenaLimit);
+    char* staged = (char*)malloc((unsigned long)kMaxOwnDiff * kPage);
+    unsigned int* addrs = (unsigned int*)malloc(kMaxOwnDiff * 4u);
+    unsigned short* lens = (unsigned short*)malloc(kMaxOwnDiff * 2u);
+    unsigned int nd = 0, why = kWhyBounds;
+    int ok = staged && addrs && lens;
+    static Pool pool;
+    memset(&pool, 0, sizeof pool);
+    pool.n = PlatPresPoolTable(pool.now, kMaxPool);
+    PlatPresPoolRange(&pool.lo, &pool.hi);
+    static char mine[kPage];
+    static const char zero[kPage] = {0};
+    for (unsigned int b = 0; b < n && ok; b++) {
+        unsigned int addr, len;
+        if (!BlockAt(&l, b, &addr, &len)) {
+            ok = 0;
+            break;
+        }
+        const char* own = b < sOwn.nOther + sOwn.arenaPages ? sOwn.blocks + (unsigned long)b * kPage : zero;
+        MaskedCopy(&l, mine, (const char*)(unsigned long)addr, addr, len);
+        if (!memcmp(mine, own, kPage))
+            continue;
+        if (nd == kMaxOwnDiff) {
+            why = kWhyTooMany;              // (another world than the one left: about 400 differ)
+            ok = 0;
+            break;
+        }
+        memcpy(staged + (unsigned long)nd * kPage, own, kPage);
+        PoolPointers(staged + (unsigned long)nd * kPage, mine, addr, &pool);
+        addrs[nd] = addr;
+        lens[nd++] = (unsigned short)len;
+    }
+    if (!ok) {
+        free(staged);
+        free(addrs);
+        free(lens);
+        JFail(c, why, now);
+        return 0;
+    }
+    HostLog("snapjoin", "own snapshot: %u pointers into the presentation pool follow this load's blocks (%d, %d then), "
+            "%u by the block's name, %u to none here", pool.follow, pool.n, sOwn.npool, pool.found, pool.lost);
+    sJ.T = sOwn.T;
+    sJ.aiT = sOwn.aiT;
+    sJ.finT = sOwn.finT;
+    memcpy(sJ.pads, sOwn.pads, sizeof sJ.pads);
+    Shapes shapes;
+    unsigned int kept, foreign;
+    if (!StagedApply(c, game, staged, addrs, lens, nd, &shapes, &kept, &foreign, now))
+        return 0;
+    if (game->mpTrackBigFile)
+        game->mpTrackBigFile->Handle = archive;
+    QueryList("after the restore");
+    static PlatHostObject obj[kMaxHost];
+    PlatHostObjectTable(obj, kMaxHost);
+    for (int i = 0; i < sOwn.nhost; i++)
+        PlatHostObjectStandIn(obj[i].at, sOwn.host[i].standIn);
+    HostLog("snapjoin", "own snapshot of race tick %d put back: %u of %u blocks differed (the arena %u pages then, %u "
+            "now); %.1f ms, %.1f s after the start; the state hash %016llx (the server's word decides)", sJ.T, nd, n,
+            sOwn.arenaPages, here, (HostMonotonicNs() - t0) / 1e6, (now - sJ.startNs) / 1e9, sJ.stateHash);
     return 1;
 }
 
@@ -1608,19 +2065,37 @@ void PChunks(PcNetClient* c, uint64_t now)
 
 // ==== the server ====================================================================================================
 
+extern "C" int PcSnapJoinLodgeTicks(void)
+{
+    const char* e = getenv("SSX3_NET_LODGE_TICKS");
+    return e && atoi(e) > 0 ? atoi(e) : kLodgeTicks;
+}
+
 extern "C" int PcSnapJoinWanted(int slot)
 {
     // the user's call (2026-12-22, after K12c): off unless SSX3_NET_SNAPJOIN=1 (tests), so a co-op drop regroups
     // (K12's); the residual risk: CTM3_TECH.md 5.6
     const char* e = getenv("SSX3_NET_SNAPJOIN");
-    if (!(e && atoi(e) == 1) || slot < 0 || slot >= kNetMaxSlots || !PcCtmWorldOn() || !PcCtmCoop())
+    if (slot < 0 || slot >= kNetMaxSlots || !PcCtmWorldOn() || !PcCtmCoop())
         return 0;
     const int k = PcCtmCareerSlot(0) == slot ? 0 : PcCtmCareerSlot(1) == slot ? 1 : -1;
     const int partner = k >= 0 ? PcCtmCareerSlot(1 - k) : -1;
     int settled;
-    return k >= 0 && partner >= 0 && PcCtmWorldRiderParked(k) == kPcCtmParkDrop && !PcCtmWorldRiderParked(1 - k)
-           && PcNetServerSlotState(partner) == 0 && PcNetFreeRideCommitList(0, &settled, 0, 0) >= 0
-           && sSrv[slot].phase != kPcSnapJoinFailed;
+    // round LODGE1: a rider back from its lodge joins from its own snapshot (SSX3_NET_LODGEJOIN=0: the regroup)
+    const char* lodge = getenv("SSX3_NET_LODGEJOIN");
+    const int park = k >= 0 ? PcCtmWorldRiderParked(k) : 0;
+    const int may = park == kPcCtmParkLodge ? !(lodge && *lodge && !atoi(lodge))
+                                              && PcRaceTick() - PcCtmWorldParkTick(k) <= PcSnapJoinLodgeTicks()
+                    : park == kPcCtmParkDrop && e && atoi(e) == 1;
+    const int wanted = may && partner >= 0 && !PcCtmWorldRiderParked(1 - k)
+                       && PcNetServerSlotState(partner) == 0 && PcNetFreeRideCommitList(0, &settled, 0, 0) >= 0
+                       && sSrv[slot].phase != kPcSnapJoinFailed;
+    if (!wanted && park == kPcCtmParkLodge && sSrv[slot].phase == kPcSnapJoinNone) {
+        HostLog("ctm", "snapjoin: slot %d is back from its lodge after %d ticks and cannot join (%d at most): the "
+                "regroup", slot, PcRaceTick() - PcCtmWorldParkTick(k), PcSnapJoinLodgeTicks());
+        sSrv[slot].phase = kPcSnapJoinFailed;   // (CoopDropHold: a plain rejoin has nothing to catch up from)
+    }
+    return wanted;
 }
 
 extern "C" int PcSnapJoinServerState(int slot)
@@ -1639,13 +2114,20 @@ extern "C" void PcSnapJoinServerIn(PcNetServer* s, int slot, const PcNetJoinMsg*
         return;
     SrvJoin& j = sSrv[slot];
     static PcNetJoinMsg out;
+    if (m->stream == kGive) {
+        if (m->kind == kNetJoinAck && m->slot == kNetJoinServer && m->flags == (sGive[slot].n & 0xFF))
+            TxAck(&sGive[slot].tx, m);
+        return;
+    }
     if (m->kind == kNetJoinReq && s->cl[slot].joining == 1) {
         if (j.phase == kPcSnapJoinNone) {
             const int k = PcCtmCareerSlot(0) == slot ? 0 : 1;
             j.phase = kPcSnapJoinJoining;
             j.partner = PcCtmCareerSlot(1 - k);
             j.relayed = 0;
-            HostLog("ctm", "snapjoin: slot %d asks for the commit list (its partner: slot %d)", slot, j.partner);
+            j.own = PcCtmWorldRiderParked(k) == kPcCtmParkLodge;
+            HostLog("ctm", "snapjoin: slot %d asks for the commit list (%s; its partner: slot %d)", slot,
+                    j.own ? "back from its lodge, its own snapshot" : "its partner's snapshot", j.partner);
         }
         if (j.phase != kPcSnapJoinJoining)
             return;
@@ -1682,7 +2164,11 @@ extern "C" void PcSnapJoinServerIn(PcNetServer* s, int slot, const PcNetJoinMsg*
                 return;
             }
             unsigned long long own = 0;     // round K12c: the restored state's hash must be the server's own
-            if (!PcNetServerInstantHash(t, &own) || own != m->bits) {
+            const int k = PcCtmCareerSlot(0) == slot ? 0 : 1;
+            const int unhashed = PcCtmWorldRiderParked(k) == kPcCtmParkLodge && t % kNetHashEvery;
+            // (round LODGE1: a snapshot of its own just after a section commit is of no check's tick: the catch-up's
+            // checks speak for it, before its rider unparks)
+            if (!unhashed && (!PcNetServerInstantHash(t, &own) || own != m->bits)) {
                 HostLog("ctm", "snapjoin: slot %d's state hash at race tick %d: %016llx, the server's %016llx%s", slot,
                         t, (unsigned long long)m->bits, own, own ? "" : " (none kept for that tick)");
                 SrvFail(s, slot, kWhyStateHash, "the server's state hash", nowNs);
@@ -1691,12 +2177,27 @@ extern "C" void PcSnapJoinServerIn(PcNetServer* s, int slot, const PcNetJoinMsg*
             j.phase = kPcSnapJoinRestored;
             j.doneNs = nowNs;
             PcNetServerJoinEnd(s, slot, t, nowNs);
-            PcCtmWorldJoinEchoes(slot, t);
-            HostLog("ctm", "snapjoin: slot %d restored its partner's snapshot of race tick %d (%llu bytes relayed), "
-                    "its state hash the server's (%016llx): its rider unparks once its player drives", slot, t,
-                    (unsigned long long)j.relayed, own);
+            if (j.own) {                    // round LODGE1: what was scheduled while it was away, and its career
+                static int list[kMaxCmds][4];
+                int n = PcCtmWorldSchedList(t, list, kMaxCmds);
+                n += PcCtmMissionSchedList(t, list + n, kMaxCmds - n);
+                for (int i = 0; i < n; i++) {
+                    const unsigned int w[5] = {kGiveCmd, (unsigned int)list[i][0], (unsigned int)list[i][1],
+                                               (unsigned int)list[i][2], (unsigned int)list[i][3]};
+                    GiveAdd(slot, w, 5, 0, 0);
+                }
+                if (PcCtmSwapCount(k) > PcCtmSwapNow(k))
+                    GiveCareer(slot, k, PcCtmSwapCount(k));
+                HostLog("ctm", "snapjoin: slot %d is told %d commands of its absence%s", slot, n,
+                        PcCtmSwapCount(k) > PcCtmSwapNow(k) ? " and its career" : "");
+            } else {
+                PcCtmWorldJoinEchoes(slot, t);
+            }
+            HostLog("ctm", "snapjoin: slot %d restored %s snapshot of race tick %d (%llu bytes relayed), its state "
+                    "hash the server's (%016llx): its rider unparks once its player drives", slot,
+                    j.own ? "its own" : "its partner's", t, (unsigned long long)j.relayed, own);
         }
-        if (j.phase == kPcSnapJoinRestored) {
+        if (j.phase == kPcSnapJoinRestored && (!j.own || GiveHeld(slot))) {
             memset(&out, 0, sizeof out - sizeof out.data);
             out.kind = kNetJoinDone;
             out.slot = kNetJoinServer;
@@ -1709,12 +2210,16 @@ extern "C" void PcSnapJoinServerIn(PcNetServer* s, int slot, const PcNetJoinMsg*
     const int joiner = j.phase == kPcSnapJoinJoining && m->slot == j.partner ? slot
                        : m->slot < kNetMaxSlots && JoinerOf(slot) == m->slot ? m->slot : -1;
     if (joiner < 0) {
-        if (m->kind == kNetJoinFail && m->slot == kNetJoinServer && j.phase == kPcSnapJoinJoining)
+        // (round LODGE1: also before its first REQ: a joiner without a snapshot never asks for the list)
+        if (m->kind == kNetJoinFail && m->slot == kNetJoinServer
+            && (j.phase == kPcSnapJoinJoining || (j.phase == kPcSnapJoinNone && s->cl[slot].joining == 1)))
             SrvFail(s, slot, m->a, "the joiner's", nowNs);
         return;
     }
     if (m->kind != kNetJoinData && m->kind != kNetJoinAck && m->kind != kNetJoinRetry && m->kind != kNetJoinFail)
         return;
+    if (sSrv[joiner].own)
+        return;                             // round LODGE1: nothing goes between the two games on a lodge's return
     sSrv[joiner].relayed += m->len;
     if (sSrv[joiner].relayed > (uint64_t)kRelayCap) {
         SrvFail(s, joiner, kWhyBounds, "the relay's cap", nowNs);
@@ -1727,9 +2232,41 @@ extern "C" void PcSnapJoinServerIn(PcNetServer* s, int slot, const PcNetJoinMsg*
         SrvFail(s, joiner, m->a, slot == joiner ? "the joiner's" : "the partner's", nowNs);
 }
 
+extern "C" void PcSnapGiveCareer(int p, int ver)
+{
+    const int away = PcCtmCareerSlot(p), stays = PcCtmCareerSlot(1 - p);
+    (void)away;                             // (told once it has restored its snapshot: PcSnapJoinServerIn)
+    if (stays >= 0)
+        GiveCareer(stays, p, ver);
+}
+
+extern "C" void PcSnapGiveFailed(int slot)
+{
+    if (slot >= 0 && slot < kNetMaxSlots)
+        sSrv[slot].phase = kPcSnapJoinFailed;   // (CoopDropHold: the regroup)
+}
+
+extern "C" int PcSnapGivesHeld(void)
+{
+    for (int i = 0; i < kNetMaxSlots; i++)
+        if (!GiveHeld(i))
+            return 0;
+    return 1;
+}
+
 extern "C" void PcSnapJoinServerFrame(PcNetServer* s, uint64_t nowNs)
 {
     gSrv = s;
+    for (int i = 0; i < kNetMaxSlots && i < s->cfg.numSlots; i++) {
+        Give& g = sGive[i];
+        if (g.next && (!g.tx.on || TxDone(&g.tx))) {
+            TxStart(&g.tx, kGive, i, g.next, g.nextLen);
+            g.next = 0;
+            g.nextLen = 0;
+            g.n++;
+        }
+        TxPump(0, &g.tx, g.n & 0xFF, nowNs, s);
+    }
     for (int i = 0; i < kNetMaxSlots && i < s->cfg.numSlots; i++) {
         SrvJoin& j = sSrv[i];
         const PcNetServerClient* c = &s->cl[i];
@@ -1740,6 +2277,9 @@ extern "C" void PcSnapJoinServerFrame(PcNetServer* s, uint64_t nowNs)
         }
         if (j.phase == kPcSnapJoinJoining && j.partner >= 0 && PcNetServerSlotState(j.partner) & 1)
             SrvFail(s, i, kWhyGone, "the partner's absence", nowNs);
+        if (j.phase == kPcSnapJoinRestored && j.own && !PcSnapGivesHeld()
+            && nowNs - j.doneNs > (uint64_t)kGiveMs * 1000000ull)
+            SrvFail(s, i, kWhyTimeout, "a career not taken by both games", nowNs);
         if (j.phase == kPcSnapJoinRestored) {
             const int k = PcCtmCareerSlot(0) == i ? 0 : 1;
             if (!PcCtmWorldRiderParked(k)) {
@@ -1754,6 +2294,96 @@ extern "C" void PcSnapJoinServerFrame(PcNetServer* s, uint64_t nowNs)
 
 // ==== the clients ===================================================================================================
 
+extern "C" void PcSnapJoinSessionNew(void)
+{
+    TxFree(&sJ.tx);
+    RxFree(&sJ.rx);
+    free(sJ.myHash);
+    free(sJ.pHash);
+    free(sJ.d);
+    free(sJ.orig);
+    memset(&sJ, 0, sizeof sJ);
+    RxFree(&sGiven.rx);
+    memset(&sGiven, 0, sizeof sGiven);
+    LoadFree();
+    PFree();
+}
+
+extern "C" int PcSnapOwnKeep(PcNetClient* c, cGame* game)
+{
+    sOwn.have = 0;
+    const uint64_t t0 = HostMonotonicNs();
+    PcHeapBaseHash("leave");
+    QueryList("at the leave");
+    int settled;
+    const int commits = PcNetFreeRideCommitState(&settled);
+    PcJoinSnap* snap = (PcJoinSnap*)malloc(sizeof *snap);
+    static Layout l;
+    const char* why = ForcedFail("keep") ? "forced" : 0;
+    if (why)
+        ;
+    else if (!snap || !c || !game || c->acc.slot >= kNetMaxSlots)
+        why = "no session";
+    else if (commits < 0 || commits > kMaxCommits || settled < 0
+             || PcNetFreeRideCommitList(0, sOwn.commitAi, sOwn.commitMask, kMaxCommits) != commits)
+        why = "its section commits have not settled";
+    else if (!PcRollbackJoinPick(1, snap))
+        why = "no snapshot";
+    else if (snap->aiTick <= settled)
+        why = "its snapshot is from before the newest section commit";
+    else if (!LayoutBuild(game, &l))
+        why = "no rollback set";
+    else if (!PcHeapBaseWorld())
+        why = "its world was not loaded as the others are";
+    const unsigned int n = why ? 0 : l.nOther + snap->arenaPages;
+    if (!why && sOwn.cap < n) {
+        free(sOwn.blocks);
+        sOwn.blocks = (char*)malloc((unsigned long)n * kPage);
+        sOwn.cap = sOwn.blocks ? n : 0;
+        if (!sOwn.blocks)
+            why = "no memory";
+    }
+    if (why) {
+        HostLog("snapjoin", "own snapshot: none kept (%s): the return is a regroup", why);
+        free(snap);
+        return 0;
+    }
+    for (unsigned int b = 0; b < n; b++) {
+        unsigned int addr, len;
+        BlockAt(&l, b, &addr, &len);
+        MaskedCopy(&l, sOwn.blocks + (unsigned long)b * kPage, SnapBlock(snap, &l, b, addr), addr, len);
+    }
+    sOwn.raceId = c->acc.raceId;
+    sOwn.slot = c->acc.slot;
+    sOwn.T = snap->raceTick;
+    sOwn.aiT = snap->aiTick;
+    sOwn.finT = snap->finishTick;
+    memcpy(sOwn.pads, snap->pads, sizeof sOwn.pads);
+    sOwn.set = l.set;
+    sOwn.nOther = l.nOther;
+    sOwn.arenaPages = snap->arenaPages;
+    sOwn.nsec = l.nsec;
+    memcpy(sOwn.sec, l.sec, sizeof sOwn.sec);
+    sOwn.commits = commits;
+    sOwn.world = PcHeapBaseWorld();
+    sOwn.npool = PlatPresPoolTable(sOwn.pool, kMaxPool);
+    sOwn.ntex = GfxTextureTable(sOwn.tex);
+    sOwn.nhost = PlatHostObjectTable(sOwn.host, kMaxHost);
+    sOwn.hostLo = ~0u;
+    sOwn.hostHi = 0;
+    for (int i = 0; i < sOwn.nhost && i < kMaxHost; i++) {
+        const PlatHostObject& h = sOwn.host[i];
+        sOwn.hostLo = h.at < sOwn.hostLo ? h.at : sOwn.hostLo;
+        sOwn.hostHi = h.at + h.size > sOwn.hostHi ? h.at + h.size : sOwn.hostHi;
+    }
+    sOwn.have = 1;
+    free(snap);
+    HostLog("snapjoin", "own snapshot of race tick %d kept for the return (%d ticks ago): %u blocks, %.1f MB, %d "
+            "section commits, %.1f ms", sOwn.T, PcRaceTick() - sOwn.T, n, n * (kPage / 1048576.0), commits,
+            (HostMonotonicNs() - t0) / 1e6);
+    return 1;
+}
+
 extern "C" int PcSnapJoinJoining(void)
 {
     return sJ.phase >= kJCommits && sJ.phase <= kJApply;
@@ -1761,6 +2391,8 @@ extern "C" int PcSnapJoinJoining(void)
 
 extern "C" void PcSnapJoinSectionsLoaded(cGame* game)
 {
+    if (sJ.own)
+        return;                             // (nothing received: nothing to check it against)
     static SecBlock tab[kMaxSec];
     static LoadRef next[kMaxSec];
     const int n = SectionTable(game, tab, kMaxSec);
@@ -1793,8 +2425,56 @@ extern "C" void PcSnapJoinSectionsLoaded(cGame* game)
     HostLog("snapjoin", "section blocks as this process's load left them: %u KB kept (%d blocks)", kept / 1024, nn);
 }
 
+namespace {
+
+void GivenTake(void)
+{
+    In in = {sGiven.rx.buf, sGiven.rx.len, 0, 1};
+    while (in.ok && in.at < in.n && !sGiven.bad) {
+        const unsigned int kind = Get32(&in);
+        if (kind == kGiveCareer) {
+            const int p = (int)Get32(&in), ver = (int)Get32(&in);
+            const unsigned int n = Get32(&in);
+            const unsigned char* d = n <= kPcCtmFileMax ? GetBytes(&in, (n + 3) & ~3u) : 0;
+            char err[200] = "cut short";
+            if (!d || ForcedFail("career") || !PcCtmSwapGive(p, ver, d, n, err, sizeof err)) {
+                HostLog("snapjoin", "a career from the server (rider %d, visit %d) refused: %s", p, ver, err);
+                sGiven.bad = 1;
+            }
+        } else if (kind == kGiveCmd) {
+            int w[4];
+            for (int i = 0; i < 4; i++)
+                w[i] = (int)Get32(&in);
+            if (in.ok)
+                PcCtmWorldSchedTake(w[0], w[1], w[2], w[3]);
+        } else {
+            sGiven.bad = 1;
+        }
+    }
+    sGiven.bad |= !in.ok;
+}
+
+} // namespace
+
 extern "C" void PcSnapJoinClientIn(PcNetClient* c, const PcNetJoinMsg* m, uint64_t nowNs)
 {
+    if (m->slot == kNetJoinServer && m->stream == kGive) {
+        if (m->kind != kNetJoinData)
+            return;
+        if (!sGiven.rx.on || sGiven.flags != m->flags) {
+            if (sGiven.rx.on && ((m->flags - sGiven.flags) & 0x80))
+                return;                     // (an older one's repeat)
+            RxFree(&sGiven.rx);
+            sGiven.flags = m->flags;
+            sGiven.bad = 0;
+        }
+        const int was = sGiven.rx.done;
+        if (!RxTake(&sGiven.rx, m))
+            sGiven.bad = 1;
+        else if (sGiven.rx.done && !was)
+            GivenTake();
+        return;
+    }
     if (m->slot == kNetJoinServer) {
         if (m->kind == kNetJoinCommits && sJ.phase == kJCommits) {
             if (m->a > kMaxCommits || m->b != sJ.have || m->len % 12 || m->b + m->len / 12 > m->a) {
@@ -1820,8 +2500,8 @@ extern "C" void PcSnapJoinClientIn(PcNetClient* c, const PcNetJoinMsg* m, uint64
         }
         return;
     }
-    if (m->slot >= kNetMaxSlots)
-        return;
+    if (m->slot >= kNetMaxSlots || !PartnerJoins())
+        return;                             // (round LODGE1: off, no word of another player's game is taken or given)
     const int toJoiner = (m->kind == kNetJoinData && (m->stream == kDiff || m->stream == kData))
                          || (m->kind == kNetJoinAck && (m->stream == kHello || m->stream == kChunkHashes))
                          || m->kind == kNetJoinRetry
@@ -1889,6 +2569,8 @@ extern "C" void PcSnapJoinClientIn(PcNetClient* c, const PcNetJoinMsg* m, uint64
 extern "C" int PcSnapJoinClientFrame(PcNetClient* c, cGame* game, uint64_t now)
 {
     const int slot = c->acc.slot;
+    if (!sGiven.bad)
+        RxAck(c, &sGiven.rx, kNetJoinServer, sGiven.flags, now);
     // ---- the partner's service (any client of a co-op world) ----
     if (sP.phase != kPOff && game) {
         if (sP.phase == kPWait && sP.rx.on && sP.rx.done && sP.rx.stream == kHello && !sP.nJ)
@@ -1918,9 +2600,14 @@ extern "C" int PcSnapJoinClientFrame(PcNetClient* c, cGame* game, uint64_t now)
         sJ.phase = kJCommits;
         sJ.startNs = sJ.phaseNs = now;
         sJ.partner = PcCtmCareerSlot(0) == slot ? PcCtmCareerSlot(1) : PcCtmCareerSlot(0);
+        sJ.own = sOwn.have && sOwn.raceId == c->acc.raceId && sOwn.slot == slot;
         PcCtmWorldJoined(-1);
-        HostLog("snapjoin", "slot %d joins from its partner's snapshot (slot %d): the commit list first", slot,
-                sJ.partner);
+        HostLog("snapjoin", "slot %d joins from %s snapshot (its partner: slot %d): the commit list first", slot,
+                sJ.own ? "its own" : "its partner's", sJ.partner);
+        if (!sJ.own && !PartnerJoins()) {
+            JFail(c, kWhyNoSnapshot, now);
+            return 1;
+        }
         if (sJ.partner < 0 || sJ.partner == slot || !PcCtmWorldOn()) {
             JFail(c, kWhyServer, now);
             return 1;
@@ -1942,6 +2629,21 @@ extern "C" int PcSnapJoinClientFrame(PcNetClient* c, cGame* game, uint64_t now)
     static PcNetJoinMsg m;
     switch (sJ.phase) {
     case kJCommits:
+        if (sJ.listed && sJ.have == sJ.total && sJ.own) {
+            if ((int)sJ.total < sOwn.commits || memcmp(sJ.commitAi, sOwn.commitAi, sOwn.commits * sizeof(int))
+                || memcmp(sJ.commitMask, sOwn.commitMask, sOwn.commits * sizeof sOwn.commitMask[0])) {
+                JFail(c, kWhyCommits, now);
+                break;
+            }
+            if (ForcedFail("list")) {
+                JFail(c, kWhyForced, now);
+                break;
+            }
+            PcNetFreeRideReplay(sOwn.commitMask, sOwn.commits);     // (the later ones: the catch-up's own)
+            sJ.phase = kJReplay;
+            sJ.phaseNs = now;
+            break;
+        }
         if (sJ.listed && sJ.have == sJ.total) {
             PcSnapJoinSectionsLoaded(game);     // (the segment's start as this process loaded it)
             PcNetFreeRideReplay(sJ.commitMask, (int)sJ.total);
@@ -1959,6 +2661,29 @@ extern "C" int PcSnapJoinClientFrame(PcNetClient* c, cGame* game, uint64_t now)
         }
         break;
     case kJReplay:
+        if (PcNetFreeRideReplayLeft() == 0 && sJ.own) {
+            if (ForcedFail("restore")) {
+                JFail(c, kWhyForced, now);
+                break;
+            }
+            if (!OwnApply(c, game, now))
+                break;                      // (failed, or the sound thread is busy: the next frame again)
+            sOwn.have = 0;
+            free(sOwn.blocks);              // (56 MB of a 32-bit process: the next visit takes them again)
+            sOwn.blocks = 0;
+            sOwn.cap = 0;
+            sJ.stateHash ^= ForcedFail("hash");
+            sJ.phase = kJDone;
+            sJ.phaseNs = now;
+            sJ.reqNs = 0;
+            PcNetFreeRideReplayEnd();
+            PcCtmWorldJoined(sJ.T);
+            if (!PcNetClientJoinAt(c, sJ.T)) {
+                JFail(c, kWhyApply, now);
+                return 1;
+            }
+            return 3;
+        }
         if (PcNetFreeRideReplayLeft() == 0) {
             if (ForcedFail("hello")) {
                 JFail(c, kWhyForced, now);

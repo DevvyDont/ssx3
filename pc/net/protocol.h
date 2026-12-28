@@ -11,7 +11,7 @@
 #include <stdint.h>
 
 enum {
-    kNetProtocolVersion = 18,   ///< bumped on any format change; a connect with another version is rejected (N3A: 3;
+    kNetProtocolVersion = 19,   ///< bumped on any format change; a connect with another version is rejected (N3A: 3;
                                 ///< N3C: 4, the hashes are chained over every tick since the last check; H3: 5, the
                                 ///< load progress messages and START's late flag; N6: 6, the race tables' hash; N8:
                                 ///< 7, the accept's descriptor in parts: the riders' looks made it outgrow one; OF1:
@@ -26,7 +26,8 @@ enum {
                                 ///< K2: 15, CAREER: an online career's commands and their echoes, pc/ctm/world.cpp;
                                 ///< SR1: 16, RESTART: a solo event's restart request, the frames' kNetSlotRestart;
                                 ///< K12b: 17, JOIN: a co-op career's snapshot join, CONNECT's kNetConnJoin;
-                                ///< K12c: 18, JOIN DONE's bits: the joiner's state hash at the restored tick)
+                                ///< K12c: 18, JOIN DONE's bits: the joiner's state hash at the restored tick;
+                                ///< LODGE1: 19, JOIN's stream 5: the server's own to a rider back from its lodge)
     kNetButtons = 24,           ///< a cInputPad sample's values (INPUT.md: 0-13 buttons, 14-15 triggers, 16-23 sticks)
     kNetMaxSlots = 6,           ///< human slots a frame can carry (a race has 6 riders)
     kNetRiders = 6,             ///< round SV1: a race's riders (humans and computers): WATCH's and WATCHERS' indices

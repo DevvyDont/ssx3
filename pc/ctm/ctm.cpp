@@ -66,6 +66,7 @@ extern "C" void exit(int code) __attribute__((noreturn));
 extern "C" unsigned long long HostMonotonicNs(void);
 extern "C" volatile int gHostCtlEnd;                    // host/plat/eekernel.c: SSX3_CTL's "end" (round K4)
 extern "C" volatile int gHostCtlRegroup;                // and its "regroup" (round K12)
+extern "C" int HostCtlCareer(int n, int* slot, char hex[65]);   // and its "career" lines (round LODGE1)
 extern "C" int PcNetServerSlotState(int slot);         // pc/net/netgame.cpp (round K4)
 extern "C" int PcNetServerSlotHasInput(int slot, int tick);
 extern "C" int PcNetCareerTake(int* slot, int* kind, int* arg, int* seq, int* tick);
@@ -143,7 +144,8 @@ struct Sim {
     int last;                       ///< the segment tick last simulated (its ticks: AI ticks since startAi)
     int stationSkipped;             ///< round K6: the descriptor's career_skip_station passed once
     unsigned int won[kCareers];     ///< round K18b: the medals each ridden rider won its item for (record.h ItemsWon)
-    char pad[4096 - 4 - kCareers * 6 * 4 - kCareers * 4 - 8 - 6 * 4 - 4 - 4 - 8 - 4 - kCareers * 4];
+    int ver[kCareers];              ///< round LODGE1: the career each rides: 0 as loaded, n its nth lodge visit's
+    char pad[4096 - 4 - kCareers * 6 * 4 - kCareers * 4 - 8 - 6 * 4 - 4 - 4 - 8 - 4 - kCareers * 4 - kCareers * 4];
 } __attribute__((aligned(4096)));
 Sim sSim;
 
@@ -155,7 +157,6 @@ struct Cfg {
     unsigned int seed;              ///< the descriptor's seed
     int slot[kCareers];             ///< each career's human slot (-1: none)
     int character[kCareers];
-    unsigned int drawsBase[kCareers];   ///< the careers' reward_draws as loaded
     PcCtmCareer* career;            ///< [kCareers] as loaded (their ext is the commits' base; Heap)
     PcCtmCareer* now;               ///< a commit's career being built (Heap)
     unsigned char* commit;          ///< a commit file being built (kPcCtmFileMax; Heap)
@@ -195,6 +196,41 @@ struct Files {
     unsigned int givenSize[kCareers];
 };
 Files sFiles;
+
+/**
+ * Round LODGE1: the careers a rider brought back from its lodge in this segment (PcCtmSwapGive), in their order; the
+ * simulation's Sim::ver says which one a tick rides (a rollback over the swap goes back to the one before). Kept over
+ * a reload of the same segment (a client back from its lodge): `key` is the segment's (its seed and career hashes).
+ */
+struct Swaps {
+    unsigned int key;
+    int n[kCareers];
+    PcCtmCareer* c[kCareers][kPcCtmSwaps];
+};
+Swaps sSwaps;
+int sCtlSeen;                       // the server: SSX3_CTL's career lines taken so far
+
+/** The career that profile @p p rides at this tick: its commits' base (their ext, their hash). */
+const PcCtmCareer& Base(int p)
+{
+    const int v = sSim.ver[p];
+    return v > 0 && v <= sSwaps.n[p] ? *sSwaps.c[p][v - 1] : sCfg.career[p];
+}
+
+/** That career's reward_draws. */
+unsigned int DrawsOf(const PcCtmCareer& c)
+{
+    int len = 0;
+    const char* d = PcCtmExtGet(&c, "reward_draws", &len);
+    return d ? (unsigned int)strtoul(d, 0, 10) : 0;
+}
+
+/** Profile @p p's reward stream from the segment's seed and its career's @p draws. */
+void SeedStream(int p, unsigned int draws)
+{
+    cBxPseudoRng_Seed(sSim.stream[p], sCfg.seed ^ 0xC2B2AE35u ^ (0x27D4EB2Fu * (unsigned int)(p + 1))
+                                          ^ (0x165667B1u * draws));
+}
 
 /** The player's own save, built for the card while a segment runs (career_save; Heap). */
 unsigned char* sOwnSave;
@@ -258,10 +294,10 @@ void Current(int p, PcCtmCareer* c)
     for (int r = 0; r < kPcCtmRecords; r++)
         memset(c->records[r] + kPcCtmBoltsMapAt, 0, 4);
     PcCtmAccountShare(c, sCfg.character[p]);
-    memcpy(c->ext, sCfg.career[p].ext, sizeof c->ext);
-    c->extSize = sCfg.career[p].extSize;
+    memcpy(c->ext, Base(p).ext, sizeof c->ext);
+    c->extSize = Base(p).extSize;
     char v[16];
-    snprintf(v, sizeof v, "%u", sCfg.drawsBase[p] + sSim.draws[p]);
+    snprintf(v, sizeof v, "%u", DrawsOf(Base(p)) + sSim.draws[p]);
     if (!PcCtmExtSet(c, "reward_draws", v))
         HostLog("ctm", "profile %d: the ext is full: reward_draws not updated", p);
     if (!PcCtmItemsWonSet(c, sCfg.character[p], sSim.won[p]))
@@ -275,10 +311,10 @@ void Commit(int p, int kind, int tick, const char* why)
     PcCtmCareer& c = *(PcCtmCareer*)Heap((void**)&sCfg.now, sizeof(PcCtmCareer));
     Current(p, &c);
     char base[65], hash[65];
-    PcCtmHex(sCfg.career[p].hash, base);
+    PcCtmHex(Base(p).hash, base);
     PcCtmHex(c.hash, hash);
     const int ch = sCfg.character[p];
-    const Summary was = Summarize((const cBECharProfileDB*)sCfg.career[p].records[ch]);
+    const Summary was = Summarize((const cBECharProfileDB*)Base(p).records[ch]);
     const Summary now = Summarize(&cBELibrary_profileLib[p][ch]);
     if (!sCfg.writer) {
         HostLog("ctm", "commit %u tick %d slot %d hash %s (%s; a client: the server's file decides, a desync alarm "
@@ -293,7 +329,7 @@ void Commit(int p, int kind, int tick, const char* why)
     info.slot = sCfg.slot[p];
     info.character = ch;
     info.seed = sCfg.seed;
-    memcpy(info.base, sCfg.career[p].hash, kPcCtmHashBytes);
+    memcpy(info.base, Base(p).hash, kPcCtmHashBytes);
     const unsigned int n = PcCtmFileBuild(&c, &info, sCfg.commit);   // (allocated at the load)
     char path[kSaveFsPathMax + 64];
     snprintf(path, sizeof path, "%s" SAVEFS_SEP "career-%03u-s%d.ssx3car", sCfg.out, sSim.seq, sCfg.slot[p]);
@@ -309,7 +345,7 @@ void Commit(int p, int kind, int tick, const char* why)
             "earned $%u (%+d), collectibles %d (%+d), attribute points %d (%+d), reward draws %u", sSim.seq,
             kKind[kind], tick, sCfg.slot[p], ch, base, hash, path, why, now.money, now.money - was.money, now.earned,
             (int)(now.earned - was.earned), now.collected, now.collected - was.collected, now.stats,
-            now.stats - was.stats, sCfg.drawsBase[p] + sSim.draws[p]);
+            now.stats - was.stats, DrawsOf(Base(p)) + sSim.draws[p]);
 }
 
 /** S20: a commit only at a live tick: the replay records (no playback or preview holds profile 0's words). */
@@ -402,14 +438,11 @@ void Pin(int p, int slot, int character, const unsigned char want[kPcCtmHashByte
         HostFatal("ctm", "slot %d: %s holds another career than the descriptor's %.12s: stopped", slot, path, hex);
     if (!PcCtmPinRecords(p, &c, err, sizeof err))
         HostFatal("ctm", "slot %d's career %.12s does not fit this disc's records (%s): stopped", slot, hex, err);
-    int len = 0;
-    const char* d = PcCtmExtGet(&c, "reward_draws", &len);
-    sCfg.drawsBase[p] = d ? (unsigned int)strtoul(d, 0, 10) : 0;
+    const unsigned int draws = DrawsOf(c);
     sCfg.slot[p] = slot;
     sCfg.character[p] = character;
     sSim.won[p] = PcCtmItemsWon(&c, character);     // round K18b
-    cBxPseudoRng_Seed(sSim.stream[p], sCfg.seed ^ 0xC2B2AE35u ^ (0x27D4EB2Fu * (unsigned int)(p + 1))
-                                          ^ (0x165667B1u * sCfg.drawsBase[p]));
+    SeedStream(p, draws);
     const cBECharProfileDB* r = &cBELibrary_profileLib[p][character];
     const Summary s = Summarize(r);
     int shown = 0;
@@ -418,7 +451,7 @@ void Pin(int p, int slot, int character, const unsigned char want[kPcCtmHashByte
     HostLog("ctm", "slot %d rides career %s (%s, kind %d, ext %d bytes): profile %d's ten records pinned; character "
             "%d: money $%d, earned $%u, collectibles %d, attribute points %d, %d gear items shown, first time %d; the "
             "reward stream from the seed and %u draws", slot, hex, path, info.kind, c.extSize, p, character, s.money,
-            s.earned, s.collected, s.stats, shown, r->bFirstTimeWorldCircuit, sCfg.drawsBase[p]);
+            s.earned, s.collected, s.stats, shown, r->bFirstTimeWorldCircuit, draws);
 }
 
 /** Builds the player's own profile save (cBESaveInterface::generateSaveProfile's bytes) for profile @p idx. */
@@ -650,6 +683,18 @@ extern "C" void PcCtmLoad(const PcRaceDesc* d)
         a += *a == ',';
     }
     Heap((void**)&sCfg.career, kCareers * sizeof(PcCtmCareer));
+    unsigned int key = 2166136261u ^ d->seed;   // round LODGE1: the same segment loaded again keeps its swaps
+    for (int i = 0; i < kCareers * kPcCtmHashBytes; i++)
+        key = (key ^ d->ctm.rec[i / kPcCtmHashBytes][i % kPcCtmHashBytes]) * 16777619u;
+    if (key != sSwaps.key || !sCfg.coop) {
+        for (int i = 0; i < kCareers; i++)
+            for (int v = 0; v < sSwaps.n[i]; v++) {
+                free(sSwaps.c[i][v]);
+                sSwaps.c[i][v] = 0;
+            }
+        sSwaps.n[0] = sSwaps.n[1] = 0;
+        sSwaps.key = key;
+    }
     Heap((void**)&sCfg.commit, kPcCtmFileMax);
     ReplayCareers();
     for (int i = 0; i < d->humans && i < kCareers; i++)
@@ -792,6 +837,8 @@ extern "C" unsigned int PcCtmSimHash(void)
             h = (h ^ sSim.stream[p][k]) * 16777619u;
         h = (h ^ sSim.draws[p]) * 16777619u;
         h = (h ^ sSim.won[p]) * 16777619u;      // round K18b
+        if (sSim.ver[p])
+            h = (h ^ (unsigned int)sSim.ver[p]) * 16777619u;    // round LODGE1
     }
     h = PcCtmWorldHash(h);                      // round K2: the world segment's location, pools, boundary
     h = PcCtmCoopHash(h);                       // round K9: the co-op world's award banks, the riders' places
@@ -801,6 +848,124 @@ extern "C" unsigned int PcCtmSimHash(void)
     h = (h ^ (unsigned int)sSim.nextCommit) * 16777619u;
     h = (h ^ (unsigned int)sSim.startAi) * 16777619u;
     return h | 1u;
+}
+
+extern "C" int PcCtmSwapGive(int p, int ver, const unsigned char* data, unsigned int size, char* err, int errSize)
+{
+    err[0] = 0;
+    if (!PcCtmCoop() || p < 0 || p >= kCareers || sCfg.slot[p] < 0 || ver < 1 || ver > kPcCtmSwaps) {
+        snprintf(err, (size_t)errSize, "no such career here (%d, visit %d)", p, ver);
+        return 0;
+    }
+    if (ver > sSwaps.n[p] + 1) {
+        snprintf(err, (size_t)errSize, "visit %d after visit %d", ver, sSwaps.n[p]);
+        return 0;
+    }
+    PcCtmCareer* c = (PcCtmCareer*)malloc(sizeof(PcCtmCareer));
+    PcCtmCommitInfo info;
+    if (!c) {
+        snprintf(err, (size_t)errSize, "out of memory");
+        return 0;
+    }
+    if (!PcCtmFileParse(data, size, c, &info, err, errSize) || !FitsDisc(c, p, err, errSize)) {
+        free(c);
+        return 0;
+    }
+    if (ver <= sSwaps.n[p]) {                   // (told again: the same one)
+        const int same = !memcmp(c->hash, sSwaps.c[p][ver - 1]->hash, kPcCtmHashBytes);
+        free(c);
+        if (!same)
+            snprintf(err, (size_t)errSize, "another career for visit %d", ver);
+        return same;
+    }
+    sSwaps.c[p][sSwaps.n[p]++] = c;
+    char hex[65];
+    PcCtmHex(c->hash, hex);
+    HostLog("ctm", "co-op: rider %d's career from its lodge, visit %d: %.12s (%u bytes)", p, ver, hex, size);
+    return 1;
+}
+
+extern "C" unsigned int PcCtmCommitsNow(void)
+{
+    return sSim.seq;
+}
+
+extern "C" int PcCtmSwapCount(int p)
+{
+    return p >= 0 && p < kCareers ? sSwaps.n[p] : 0;
+}
+
+extern "C" int PcCtmSwapNow(int p)
+{
+    return PcCtmCoop() && p >= 0 && p < kCareers ? sSim.ver[p] : 0;
+}
+
+extern "C" unsigned int PcCtmSwapFile(int p, int ver, unsigned char out[kPcCtmFileMax])
+{
+    return p >= 0 && p < kCareers && ver >= 1 && ver <= sSwaps.n[p] ? PcCtmFileBuild(sSwaps.c[p][ver - 1], 0, out) : 0;
+}
+
+extern "C" const struct PcCtmCareer* PcCtmSwapCareer(int p, int ver)
+{
+    if (p < 0 || p >= kCareers || ver < 0 || ver > sSwaps.n[p])
+        return 0;
+    return ver ? sSwaps.c[p][ver - 1] : &sCfg.career[p];
+}
+
+extern "C" unsigned int PcCtmSwapApply(int p, int ver)
+{
+    if (!PcCtmCoop() || p < 0 || p >= kCareers || ver <= sSim.ver[p])
+        return 0;
+    if (ver > sSwaps.n[p]) {                    // (the server waits for both games: a fault: the hashes stop it)
+        HostLog("ctm", "co-op: rider %d's career of visit %d is not here: it rides on as it was", p, ver);
+        return 0;
+    }
+    const PcCtmCareer& c = *sSwaps.c[p][ver - 1];
+    char err[160];
+    if (!PcCtmPinRecords(p, &c, err, sizeof err)) {
+        HostLog("ctm", "co-op: rider %d's career of visit %d does not fit (%s): it rides on as it was", p, ver, err);
+        return 0;
+    }
+    sSim.ver[p] = ver;
+    sSim.draws[p] = 0;
+    sSim.won[p] = PcCtmItemsWon(&c, sCfg.character[p]);
+    SeedStream(p, DrawsOf(c));
+    PcRaceProfileTables(p);                     // the attributes and the uber tricks the race reads (pc/net/race.cpp)
+    return 1;
+}
+
+/** The server: SSX3_CTL's "career SLOT HASH" lines (the hub's, before a rider comes back from its lodge). */
+static void SwapsFromHub()
+{
+    int slot;
+    char hex[65], path[kSaveFsPathMax + 80], err[200] = "";
+    while (HostCtlCareer(sCtlSeen, &slot, hex)) {
+        sCtlSeen++;
+        const int p = slot == sCfg.slot[0] ? 0 : slot == sCfg.slot[1] ? 1 : -1;
+        unsigned char want[kPcCtmHashBytes], *data = 0;
+        unsigned int n = 0;
+        int ok = PcCtmCoop() && p >= 0 && PcCtmWorldRiderParked(p) == kPcCtmParkLodge && PcCtmUnhex(hex, want);
+        if (!ok)
+            snprintf(err, sizeof err, "its rider is not in a lodge");
+        snprintf(path, sizeof path, "%s" SAVEFS_SEP "%s.ssx3car", Where(), hex);
+        if (ok && SaveFsReadAll(path, &data, &n) != 0) {
+            snprintf(err, sizeof err, "no file %s", path);
+            ok = 0;
+        }
+        const int ver = p >= 0 ? sSwaps.n[p] + 1 : 0;
+        ok = ok && PcCtmSwapGive(p, ver, data, n, err, sizeof err);
+        if (ok && memcmp(sSwaps.c[p][ver - 1]->hash, want, kPcCtmHashBytes)) {
+            free(sSwaps.c[p][--sSwaps.n[p]]);
+            snprintf(err, sizeof err, "the file holds another career");
+            ok = 0;
+        }
+        free(data);
+        HostLog("ctm", "co-op: slot %d's career from the hub %.12s: %s%s", slot, hex, ok ? "taken" : "refused: ", err);
+        if (ok)
+            PcSnapGiveCareer(p, ver);           // to both games (pc/net/snapjoin.cpp)
+        else if (p >= 0)
+            PcSnapGiveFailed(sCfg.slot[p]);     // (its return is the regroup: the career is the hub's, whole)
+    }
 }
 
 extern "C" int PcCtmCareerFile(int slot, const unsigned char** data)
@@ -977,13 +1142,13 @@ int CoopDropHold(unsigned long long now)
     for (int k = 0; k < 2; k++) {
         st[k] = sCfg.slot[k] >= 0 ? PcNetServerSlotState(sCfg.slot[k]) : 1;
         const int parked = PcCtmWorldRiderParked(k) || PcCtmWorldParkPending(sCfg.slot[k]);
-        const int join = sCfg.slot[k] >= 0 && PcCtmWorldRiderParked(k) == kPcCtmParkDrop
+        const int join = sCfg.slot[k] >= 0 && PcCtmWorldRiderParked(k)
                          ? PcSnapJoinServerState(sCfg.slot[k]) : 0;
         if (join == kPcSnapJoinFailed && !PcCtmWorldBoundaryPending()) {
             EndNow(kPcCtmBoundaryRegroup, "the regroup (the snapshot join failed)");    // round K12b: the fallback
             return 1;
         }
-        if (join == kPcSnapJoinRestored && !st[k])
+        if (join == kPcSnapJoinRestored && !st[k] && PcSnapGivesHeld())
             PcCtmWorldUnparkLater(sCfg.slot[k]);        // round K12b: joined and caught up: it rides again
         if (join)
             continue;                       // (round K12b: joining, or its unpark on its way: the partner rides on)
@@ -1053,6 +1218,7 @@ extern "C" int PcCtmDropHold(void)
                 return 1;
             }
     }
+    SwapsFromHub();
     if (gHostCtlEnd && PcRaceTick() >= 0) { // the hub's end (netgame.cpp's ServerHostEnd leaves it here; before the
                                             // first tick: the hub's exit after its grace, no commit)
         HostLog("ctm", "the hub's end (SSX3_CTL) at race tick %d: the segment commits and ends", PcRaceTick());

@@ -126,6 +126,26 @@ int PcCtmPinRecords(int p, const struct PcCtmCareer* c, char* err, int errSize);
 /** Round K5: profile @p profile's record of character @p character (0xF88 bytes) while a segment's careers are
  *  pinned (the career menus and the loading card read the online record there), else 0. */
 const unsigned char* PcCtmRecordNow(int profile, int character);
+/**
+ * Round LODGE1 (CTM3_TECH.md 5.6): a co-op rider back from its lodge rides on in the running segment on the career the
+ * lodge left it (gear, attributes, uber tricks, money). PcCtmSwapGive keeps the career file @p data as rider @p p's
+ * (0, 1) @p ver th visit's (1 ..; the same one told again: fine), its hash and its fit to this disc checked as at a
+ * segment's start. @return 1, or 0 with @p err set
+ */
+enum { kPcCtmSwaps = 16 };
+int PcCtmSwapGive(int p, int ver, const unsigned char* data, unsigned int size, char* err, int errSize);
+/** The visits' careers kept for rider @p p, and the one it rides at this tick (0: the segment's start's). */
+int PcCtmSwapCount(int p);
+int PcCtmSwapNow(int p);
+/** Visit @p ver 's career of rider @p p as a career file in @p out (kPcCtmFileMax). @return its size, 0 none */
+unsigned int PcCtmSwapFile(int p, int ver, unsigned char* out);
+/** That career (0: the one its segment started on), 0 none. */
+const struct PcCtmCareer* PcCtmSwapCareer(int p, int ver);
+/** The segment's commits so far (simulation; the unpark's line for the hub). */
+unsigned int PcCtmCommitsNow(void);
+/** Rider @p p rides visit @p ver 's career from this tick's end (simulation: every machine at the unpark's tick; a
+ *  re-run again). A parked rider's record earned nothing meanwhile: nothing is lost. @return 1 changed */
+unsigned int PcCtmSwapApply(int p, int ver);
 /** Round K5 (a test): SSX3_CTM_SAVE_TEST's dump number @p n of the game's own saves (@p why: where). @return 1 */
 int PcCtmSaveDump(int n, const char* why);
 

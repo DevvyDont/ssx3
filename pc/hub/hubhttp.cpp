@@ -1348,6 +1348,7 @@ struct HttpBackend : public PcHubBackend {
         if (sg < 0 || d.n[sg].type != Node::kObj)
             return;
         c.number = d.num(sg, "number", 0);
+        c.joins = d.num(sg, "joins", 0);
         d.str(sg, "kind", word, sizeof word);
         c.kind = !strcmp(word, "event") ? kPcHubCtmEvent : kPcHubCtmWorld;
         c.event = d.num(sg, "event", 0);        // (round K15: a backcountry's event, 4-11)

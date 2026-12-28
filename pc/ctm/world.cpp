@@ -63,7 +63,9 @@
 #include "../net/rollback.h"
 #include "ctm.h"
 #include "event.h"
+#include "gear.h"
 #include "event_peak.h"
+#include "record.h"
 #include "world.h"
 #include "coophud.h"
 #include "coopmission.h"
@@ -74,6 +76,7 @@ extern "C" int PcNetServerSlotHasInput(int slot, int tick);
 extern "C" void PcNetServerHashHold(int slot, int tick);
 extern "C" int atoi(const char* s);
 extern cBERaceDB cBELibrary_raceDB;
+signed char cBELibrary_getCharacterID(int index);
 extern void* cWScriptMan_TheWScriptMan;
 extern "C" void* cBE_getBE();
 struct cBEInterface;
@@ -143,14 +146,15 @@ enum {
     kPcCtmTransportLocked = 3,      ///< round K11b: ProposeTransport's (and kPcCtmCmdTransported's arg): refused, the
                                     ///< host's record has the backcountry event locked
     kVoteLead = 30,                 ///< round K12: the server opens a proposal this far ahead (its echo's way)
-    kSched = 16,                    ///< round K12: the scheduled parks and proposals a process keeps (by tick)
-    kOut = 8,                       ///< round K12: the server's co-op echoes in flight (each to one slot)
-    kSeen = 8,                      ///< round K12: a client's scheduled echoes already taken (their server sequence)
+    kSched = 160,                   ///< round K12: the scheduled parks and proposals a process keeps (by tick)
+    kOut = 32,                      ///< round K12: the server's co-op echoes in flight (each to one slot)
+    kSeen = 160,                     ///< round K12: a client's scheduled echoes already taken (their server sequence)
     kParkAnim = 5,                  ///< round K12: a parked rider's pose (putAtStartpoint's: on the ground)
     kRegroupWaitS = 60,             ///< round K12: a regroup waits at most this long for a staying rider's challenge
     kResumeWaitMs = 2000,           ///< round K12: a co-op Return's wait for the partner's inputs, at most
     kFreezeLead = 30,               ///< round K12: the co-op freeze's tick ahead of the server's (both clients hold
                                     ///< there: they run ahead of it)
+                                    ///< without touching it
     kParkLead = 15                  ///< round K12: a park's tick ahead of the server's (its echo before its hash)
 };
 
@@ -215,7 +219,7 @@ struct WCfg {
     int menuAt, menuEvery, menuFrame, menuKeys, menuKey[24];  ///< round K5: SSX3_CTM_MENU_TEST (a client)
     int gateAt;                     ///< round K4: SSX3_CTM_GATE_TEST=tick (the server, a course's world at its gate)
     int gateAskAt;                  ///< round K11: SSX3_CTM_GATE_ASK_TEST=tick[:rider] (co-op, every machine)
-    int lodgeAt, lodgeRider;        ///< round K12: SSX3_CTM_LODGE_TEST=tick[:rider] (co-op, every machine)
+    int lodge[8][2], lodges;        ///< round K12: SSX3_CTM_LODGE_TEST=tick[:rider],... (co-op, every machine)
     int gateAskRider;
     int poolLogs;
     int ansTick[16], ansArg[16], ansN;  ///< the prompts' answers applied here, by tick (re-applied when re-simulated)
@@ -669,18 +673,47 @@ void Park(int k, int kind)
                 kind == kPcCtmParkLodge ? "its player shops in the lodge" : "its player dropped");
 }
 
-/** Round K12b: rider @p k, drop-parked, rides again (its player joined from the partner's snapshot). */
-void Unpark(int k)
+/**
+ * Rider @p k rides again from this tick's end (every machine): round K12b, its player joined from the partner's
+ * snapshot after a drop; round LODGE1, back from its lodge, on its own: at the station's start, as the game's own
+ * entry to one (cRider::initAlways: session point 0, off at 30 km/h; at the door it stood against the building and
+ * hardly got away), on the career its visit @p ver left it (0: nothing changed).
+ */
+void Unpark(int k, int ver)
 {
-    if (k < 0 || k > 1 || sW.parked[k] != kPcCtmParkDrop)
+    if (k < 0 || k > 1 || !sW.parked[k])
         return;
+    const int lodge = sW.parked[k] == kPcCtmParkLodge;
+    const int changed = lodge && ver > 0 && PcCtmSwapApply(k, ver);
+    if (lodge) {
+        cRider* r = RiderOf(k);
+        if (r && !PcNetPathsSession(r, 0)) {        // (no such point: at the door, turned round)
+            const t4Vector pos(sW.parkPos[k][0], sW.parkPos[k][1], sW.parkPos[k][2], 1.0f);
+            const t4Vector dir(-sW.parkDir[k][0], -sW.parkDir[k][1], 0.0f, 0.0f);
+            r->putAt(pos, dir, 0.0f, kParkAnim);
+        }
+    }
     sW.parked[k] = 0;
+    if (!sC.authority)
+        sC.leaveDone = 0;                   // (round LODGE1: a later lodge door takes this client there again)
     for (int i = 0; i < sC.outs; i++)       // (the server: its park's echo is no longer kept for the slot)
         if (sC.out[i].kind == kPcCtmCmdParkAt && (sC.out[i].arg & 1) == k)
             sC.out[i].keep = 0;
     if (First())                            // the hub's line (round K12b reads it): the slot rides and earns again
-        HostLog("ctm", "unpark slot %d race_tick %d: rider %d rides again (its player joined from the partner's "
-                "snapshot; parked at tick %d)", PcCtmCareerSlot(k), Tick(), k, sW.parkTick[k]);
+    {
+        char hex[65] = "-";
+        if (changed)
+            PcCtmHex(PcCtmSwapCareer(k, ver)->hash, hex);
+        HostLog("ctm", "unpark slot %d race_tick %d career %s after commit %u: rider %d rides again (%s; parked at "
+                "tick %d)", PcCtmCareerSlot(k), Tick(), hex, PcCtmCommitsNow(), k, lodge
+                ? "back from its lodge, at the station's start" : "its player joined from the partner's snapshot",
+                sW.parkTick[k]);
+        const cRider* r = RiderOf(k);
+        int at[7];
+        PcRaceAttributes(k, r ? cBELibrary_getCharacterID(r->mAIIndex) : -1, at);
+        HostLog("ctm", "rider %d rides on attributes %d %d %d %d %d %d %d from race tick %d", k, at[0], at[1], at[2],
+                at[3], at[4], at[5], at[6], Tick());
+    }
 }
 
 /** Each tick's end: the parked riders held where they parked (velocity 0, on the ground's pose). */
@@ -780,7 +813,7 @@ void Session(int k, int id)
     PcHook_career_event_rider(rd, 1);
     cWScriptMan_failActiveLocalMission(cWScriptMan_TheWScriptMan);
     PcHook_career_event_rider(rd, 0);
-    const int ok = PcNetPathsSession(rd, id);
+    const int ok = id > 0 ? PcNetPathsSession(rd, id) : 0;
     if (First())
         HostLog("ctm", "tick %d: rider %d's Session point %d: %s", Tick(), k, id,
                 ok ? "put there, its challenge failed" : "no such point here (its challenge failed)");
@@ -797,7 +830,7 @@ void SchedDue()
             else if (sC.sched[i].kind == 2)
                 OpenVote(sC.sched[i].slot, sC.sched[i].arg);
             else if (sC.sched[i].kind == 3)
-                Unpark(sC.sched[i].slot);
+                Unpark(sC.sched[i].slot, sC.sched[i].arg);
             else if (sC.sched[i].kind == 4)
                 Session(sC.sched[i].slot, sC.sched[i].arg);
         }
@@ -854,7 +887,7 @@ void Decide(int kind, int slot, int arg, int at)
         return;
     const int k = kind == 1 ? kPcCtmCmdParkAt : kind == 3 ? kPcCtmCmdUnparkAt : kind == 4 ? kPcCtmCmdSessionAt
                   : slot ? kPcCtmCmdVoteAt1 : kPcCtmCmdVoteAt0;
-    const int a = kind == 1 || kind == 4 ? slot | arg << 1 : kind == 3 ? slot : arg;
+    const int a = kind == 1 || kind == 4 || kind == 3 ? slot | arg << 1 : arg;
     for (int s = 0; s < 2; s++)
         if (PcCtmCareerSlot(s) >= 0) {
             OutQueue(PcCtmCareerSlot(s), k, a, c.seq, at);
@@ -871,7 +904,7 @@ int ClientSchedEcho(int kind, int arg, int seq, int tick)
     if (sC.joinedAt > 0 && tick <= sC.joinedAt)
         return 1;                           // round K12b: in the snapshot a join restored
     if (kind == kPcCtmCmdUnparkAt) {        // round K12b
-        WCfg::Sched u = {tick, 3, arg & 1, 0, seq};
+        WCfg::Sched u = {tick, 3, arg & 1, arg >> 1, seq};
         for (int i = 0; i < sC.seenN && i < kSeen; i++)
             if (sC.seen[i] == seq)
                 return 1;
@@ -1383,9 +1416,16 @@ extern "C" void PcCtmWorldBegin(int on, int humans, int location)
         sC.gateAskAt = -1;
     // round K12 (tests): rider R at a lodge's door at race tick T (its location a lodge's; every machine: simulation)
     const char* lt = getenv("SSX3_CTM_LODGE_TEST");
-    sC.lodgeRider = 0;
-    if (!lt || sscanf(lt, "%d:%d", &sC.lodgeAt, &sC.lodgeRider) < 1 || humans < 2)
-        sC.lodgeAt = -1;
+    sC.lodges = 0;
+    while (lt && *lt && humans == 2 && sC.lodges < 8) {
+        int* e = sC.lodge[sC.lodges];
+        e[1] = 0;
+        if (sscanf(lt, "%d:%d", &e[0], &e[1]) < 1)
+            break;
+        sC.lodges++;
+        lt = strchr(lt, ',');
+        lt += lt ? 1 : 0;
+    }
     sW.gateRider = -1;
     sW.voteRider = -1;                      // round K12
     sW.voteOutRider = -1;
@@ -1654,12 +1694,14 @@ extern "C" void PcCtmWorldTickEnd(struct cGame* game)
         PcCtmGateAsk(0, PcCtmWorldRiderLocation(sC.gateAskRider), sC.gateAskRider);
     }
     GateTick();                             // round K11: the partner's answer to a gate's ask
-    if (sC.lodgeAt >= 0 && Tick() == sC.lodgeAt) {
-        if (First())
-            HostLog("ctm", "SSX3_CTM_LODGE_TEST: tick %d: rider %d at a lodge's door (location %d)", Tick(),
-                    sC.lodgeRider, PcCtmWorldRiderLocation(sC.lodgeRider));
-        PcCtmWorldLodgeDoor(sC.lodgeRider, 4, PcCtmWorldRiderLocation(sC.lodgeRider));
-    }
+    for (int i = 0; i < sC.lodges; i++)
+        if (Tick() == sC.lodge[i][0]) {
+            const int r = sC.lodge[i][1] & 1;
+            if (First())
+                HostLog("ctm", "SSX3_CTM_LODGE_TEST: tick %d: rider %d at a lodge's door (location %d)", Tick(), r,
+                        PcCtmWorldRiderLocation(r));
+            PcCtmWorldLodgeDoor(r, 4, PcCtmWorldRiderLocation(r));
+        }
     SchedDue();                             // (round K14: solo too: a Session point)
     if (PcCtmCoop()) {                      // round K12: the parks and proposals due, a proposal's answer, the held
         VoteTick();
@@ -1890,6 +1932,7 @@ extern "C" void PcCtmFrame(struct cGame* game)
         sC.promptFrames++;
     if (PcNetSessionOn() && !PcNetIsServer())
         Traffic(game);                      // (the server's: PcCtmServerFrame, before its frame closes)
+    PcCtmGearFrame();                       // round LODGE1: a lodge visit's new clothes (pc/ctm/gear.cpp)
     PcCtmMissionFrame(game);                // round K10: a co-op Big Challenge offer's answer, its resends
     // the tests' local choices (as the player's menu would make them)
     if (open && sC.promptTest && !(PcNetSessionOn() && PcNetIsServer()) && sC.promptFrames == kPromptTestFrames
@@ -2102,13 +2145,22 @@ extern "C" int PcCtmWorldParkTick(int rider)
 extern "C" int PcCtmWorldUnparkLater(int slot)
 {
     const int k = RiderOfSlot(slot);
-    if (!PcCtmWorldOn() || !PcCtmCoop() || k < 0 || sW.parked[k] != kPcCtmParkDrop)
+    if (!PcCtmWorldOn() || !PcCtmCoop() || k < 0 || !sW.parked[k])
         return 0;
     for (int i = 0; i < sC.scheds; i++)
         if (sC.sched[i].kind == 3 && sC.sched[i].slot == k && sC.sched[i].tick > Tick())
             return 1;                       // (already scheduled)
-    Decide(3, k, 0, Tick() + kParkLead);
+    const int ver = PcCtmSwapCount(k);      // round LODGE1: its last visit's career, when it is a new one
+    Decide(3, k, ver > PcCtmSwapNow(k) ? ver : 0, Tick() + kParkLead);
     return 1;
+}
+
+/** Scheduled command @p c as its echo to the clients: the kind, the argument. */
+static void EchoOf(const WCfg::Sched& c, int* kind, int* arg)
+{
+    *kind = c.kind == 1 ? kPcCtmCmdParkAt : c.kind == 3 ? kPcCtmCmdUnparkAt : c.kind == 4 ? kPcCtmCmdSessionAt
+            : c.slot ? kPcCtmCmdVoteAt1 : kPcCtmCmdVoteAt0;
+    *arg = c.kind == 2 ? c.arg : c.slot | c.arg << 1;
 }
 
 extern "C" void PcCtmWorldJoinEchoes(int slot, int tick)
@@ -2117,17 +2169,36 @@ extern "C" void PcCtmWorldJoinEchoes(int slot, int tick)
         const WCfg::Sched& c = sC.sched[i];
         if (c.tick <= tick)
             continue;
-        const int k = c.kind == 1 ? kPcCtmCmdParkAt : c.kind == 3 ? kPcCtmCmdUnparkAt : c.slot ? kPcCtmCmdVoteAt1
-                                                                                             : kPcCtmCmdVoteAt0;
-        OutQueue(slot, k, c.kind == 1 ? c.slot | c.arg << 1 : c.kind == 3 ? c.slot : c.arg, c.seq, c.tick);
+        int k, a;
+        EchoOf(c, &k, &a);
+        OutQueue(slot, k, a, c.seq, c.tick);
         HostLog("ctm", "co-op: the scheduled command of tick %d (kind %d) told to slot %d again (its snapshot join of "
                 "tick %d)", c.tick, c.kind, slot, tick);
     }
 }
 
+extern "C" int PcCtmWorldSchedList(int tick, int (*out)[4], int max)
+{
+    int n = 0;
+    for (int i = 0; i < sC.scheds && n < max; i++)
+        if (sC.sched[i].tick > tick) {
+            EchoOf(sC.sched[i], &out[n][0], &out[n][1]);
+            out[n][2] = sC.sched[i].seq;
+            out[n++][3] = sC.sched[i].tick;
+        }
+    return n;
+}
+
+extern "C" void PcCtmWorldSchedTake(int kind, int arg, int seq, int tick)
+{
+    if (!PcCtmMissionClientEcho(kind, arg, seq, tick))
+        ClientSchedEcho(kind, arg, seq, tick);
+}
+
 extern "C" void PcCtmWorldJoined(int tick)
 {
     sC.joinedAt = tick;
+    sC.leaveDone = 1;                       // (round LODGE1: the catch-up passes its park again: it stays)
 }
 
 extern "C" int PcCtmWorldLodgeDoor(int rider, int cmd, int location)

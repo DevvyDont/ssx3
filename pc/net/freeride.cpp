@@ -113,6 +113,7 @@ extern "C" int cPauseState_Stack[];
 extern "C" int cPauseState_StackIdx;
 extern "C" int cPauseState_FlagsTable[];
 extern "C" int cOVStateManager_mStatus;
+extern "C" void PcNetClientLodge(struct cGame* game);    // pc/net/netgame.cpp (round LODGE1)
 extern "C" int cReplay_isPauseAI(void* replay) __asm__("isPauseAI__C7cReplay");
 extern "C" void cGameViewMan_updateAll(void* viewMan) __asm__("updateAll__12cGameViewMan");
 extern "C" void cSectionMan_update(void* sectionMan) __asm__("update__11cSectionMan");
@@ -1206,6 +1207,7 @@ extern "C" void PcNetFreeRideTickEnd(struct cGame* game)
         return;
     }
     if (PcCtmWorldLeaveDue(why, sizeof why)) {
+        PcNetClientLodge(game); // round LODGE1: its own snapshot, for its return to this segment
         End(game, why);         // round K12: this co-op client's rider parked at a lodge's door: off to its lodge
         return;
     }

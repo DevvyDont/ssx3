@@ -528,6 +528,10 @@ void PcRaceSnapPut(int tick, const void* buf, int size);
 unsigned int PcRaceTablesHash(const char* where);
 /** Round K5 (a test): FNV-1a of every table a race pins and puts back, as they are now (pc/net/race.cpp). */
 unsigned int PcRaceOwnTablesHashNow(void);
+/** Round LODGE1: profile @p p's attributes and uber tricks as its records have them now (a running race's). */
+void PcRaceProfileTables(int p);
+/** The seven attributes (0-55 each) the race reads for profile @p p's character @p c, now (cBEStatInterface). */
+void PcRaceAttributes(int p, int c, int out[7]);
 
 #ifdef __cplusplus
 }

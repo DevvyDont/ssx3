@@ -244,6 +244,11 @@ int PcCtmWorldParkTick(int rider);
  * (kPcCtmCmdUnparkAt). @return 1 taken
  */
 int PcCtmWorldUnparkLater(int slot);
+/** Round LODGE1, the server: the scheduled commands after race tick @p tick (a kPcCtmCmd kind, its argument, sequence
+ *  and tick each) into @p out. @return how many */
+int PcCtmWorldSchedList(int tick, int (*out)[4], int max);
+/** ... a client back from its lodge: one of them, or of the Big Challenge answers (PcCtmMissionSchedList). */
+void PcCtmWorldSchedTake(int kind, int arg, int seq, int tick);
 /** Round K12b, the server: the scheduled co-op commands past race tick @p tick echoed to slot @p slot (a joiner). */
 void PcCtmWorldJoinEchoes(int slot, int tick);
 /**

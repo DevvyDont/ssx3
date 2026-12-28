@@ -85,7 +85,8 @@ int PcNetMarathonReattaching(void);
 /**
  * Round K14: a career world's Session point for @p rider (pc/ctm/world.cpp's kPcCtmCmdSessionAt): the rider put at
  * session point @p id (startpoint type 2) of the location whose path system it rides, as the offline
- * cGFSessionTeleportState puts Players[0] (putAtStartpoint, cleanupAfterPutAt), that rider only.
+ * cGFSessionTeleportState puts Players[0] (putAtStartpoint, cleanupAfterPutAt), that rider only. Point 0 is a station's
+ * start (round LODGE1: a rider back from its lodge).
  * @return 1 put, 0 not (no career world, or no such point in its location's paths)
  */
 int PcNetPathsSession(struct cRider* rider, int id);

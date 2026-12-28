@@ -146,7 +146,7 @@ enum {
     kRiders = 2,                    ///< rider k = slot k = profile k in a co-op world (K9)
     kOfferTicks = 900,              ///< an offer not answered in 15 s is declined
     kLeadTicks = 30,                ///< the server schedules an answer this far ahead (its echo's way to the clients)
-    kCmds = 16,                     ///< answers kept per process (applied in re-runs too)
+    kCmds = 160,                    ///< answers kept per process (applied in re-runs too)
     kResend = 6, kSends = 20,       ///< a command's (and an echo's) resends: every 6 frames, 20 times
     kSeen = 64,                     ///< SSX3_CTM_MISSION_LOG: (process, function) pairs logged once
     kIcons = 64,                    ///< Big Challenge icon instances known (a location has 2 per challenge)
@@ -1213,6 +1213,21 @@ extern "C" int PcCtmMissionServerCommand(int slot, int kind, int arg, int seq, i
     }
     Decide(slot, arg & 1, serial, Tick() + sC.lead);
     return 1;
+}
+
+extern "C" int PcCtmMissionSchedList(int tick, int (*out)[4], int max)
+{
+    int n = 0;
+    for (int i = 0; On() && i < sC.cmds && n < max; i++) {
+        const Cmd& c = sC.cmd[i];
+        if (c.tick <= tick)
+            continue;
+        out[n][0] = kPcCtmCmdMissionAt;
+        out[n][1] = c.slot | c.yes << 1 | c.serial << 2;
+        out[n][2] = c.seq;
+        out[n++][3] = c.tick;
+    }
+    return n;
 }
 
 extern "C" int PcCtmMissionClientEcho(int kind, int arg, int seq, int tick)

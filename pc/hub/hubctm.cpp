@@ -90,6 +90,7 @@ struct HandOff {
     int fileError;              ///< its answer (-1: none yet)
     int fetches;                ///< round K9: downloads for this segment (a co-op segment's two careers)
     int session, handed;        ///< the session and segment last handed to the race hand-off
+    int joins;                  ///< round LODGE1: the segment's joins at that hand-off
     int back;                   ///< segments this process came back from (hub_return)
     bool racing;                ///< a segment's game module was started (its return is a segment's)
     char failWhy[120];          ///< the newest hand-off failure (the page's popup)
@@ -243,6 +244,7 @@ void HandOn()
     Wipe(&gHo.seg);
     gHo.session = gHo.seg.id;
     gHo.handed = gHo.seg.number;
+    gHo.joins = gHo.seg.joins;
     gHo.pending = false;
     gHo.step = kHanded;
     gHo.racing = PcHubRacing() != 0;
@@ -256,7 +258,9 @@ void PcHubCtmHeard(const PcHubCtm& s)
 {
     if (!s.live || s.tokenBytes != kPcHubTokenBytes || s.state != kPcHubCtmRunning)
         return;                             // (a session ending or ended: its last segment is the hub's to end)
-    if (s.id == gHo.session && s.number <= gHo.handed)
+    // (round LODGE1: the segment this player left for its lodge, again: its Continue joins it, the partner riding)
+    const bool rejoin = s.id == gHo.session && s.number == gHo.handed && s.joins > gHo.joins && !gHo.racing;
+    if (s.id == gHo.session && s.number <= gHo.handed && !rejoin)
         return;                             // (handed on already: a repeat of its event)
     if (gHo.pending && gHo.seg.id == s.id && gHo.seg.number == s.number)
         return;

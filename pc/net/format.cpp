@@ -78,6 +78,7 @@
 #include "jampickups.h"
 #include "../ctm/coophud.h"
 #include "../ctm/event.h"
+#include "../ctm/gear.h"
 #include "../ctm/world.h"
 #include "../tracks/packs.h"
 
@@ -1346,6 +1347,7 @@ extern "C" int PcHook_net_hud_standings(int* flags, int* rider, int* score)
  */
 extern "C" void PcHook_rider_draw(struct cRider* rider, int begin)
 {
+    PcCtmGearDraw(rider, begin);                // round LODGE1: a co-op rider's new clothes (pc/ctm/gear.cpp)
     sCfg.ghost = 0;
     if (!begin || !rider || !Jam() || !SSXApp || !SSXApp->Game)
         return;
