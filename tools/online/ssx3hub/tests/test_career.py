@@ -835,6 +835,9 @@ def career_self_test():  # noqa: C901
               [1].get("error") == "stale")
         st, o = call(Q, "POST", "/v1/career/session/continue", {})
         check(f"K9: the partner's Continue ({st})", st == 200)
+        st, o = call(P, "POST", "/v1/career/session/continue", {})      # (both pressed it: the evening's B3)
+        check(f"CTMPOL1: the host's Continue right after it: the same session, no refusal ({st}, {o.get('error')})",
+              st == 200 and o["session"]["id"] == cs.id and len(cs.segments) <= 2)
         sq = wait(Q, lambda s: s and s["state"] == "running" and len(cs.segments) >= 3 and s["segment"]
                   and s["segment"].get("server"), 30)   # (round K12: slot 0's Quit: P leaves, Q rides on solo)
         g2 = cs.segments[1]

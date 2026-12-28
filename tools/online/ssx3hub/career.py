@@ -366,6 +366,11 @@ def ctm_route(method, p, acc, body):
     if p == ["v1", "career", "session", "regroup"] and method == "POST":
         raise core.Fail(409, "not_away", "You are riding.")
     if p == ["v1", "career", "session", "continue"] and method == "POST":
+        if sess is not None and sess.partner is not None and acc.id not in sess.away \
+                and sess.state in ("waiting", "starting", "running"):
+            # round CTMPOL1 (CTM_PLAY2.md B3): the partner's Continue came first (this player's page still showed the
+            # session parked): the session it asked for is on its way, no refusal
+            return {"session": sess.json(acc)}
         if sess is None or sess.state != "parked":
             raise core.Fail(409, "not_parked", "No career session waits.")
         if any(a.race is not None or a.lobby is not None for a in sess.members()):     # (round K15)

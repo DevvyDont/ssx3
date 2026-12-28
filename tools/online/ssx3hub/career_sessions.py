@@ -40,7 +40,8 @@ CTM_COMMIT_RE = re.compile(r"\[ctm\] commit (\d+) kind (commit|end) tick (-?\d+)
                            r"([0-9a-f]{64}) hash ([0-9a-f]{64}) file (\S+)")
 CTM_NOTES = (("the server", "The server stopped"), ("a long pause", "Paused for 10 minutes"),     # round K15: why a
              ("the rider dropped", "Connection lost"), ("the hub", "The service stopped"),      # session is parked,
-             ("your partner left", "Your partner left"))     # for the player (a station's menu says so itself)
+             ("your partner left", "Your partner left"),
+             ("everyone left", "Closed while it loaded"))     # for the player (a station's menu says so itself)
 CTM_TOKEN_S = 12 * 3600     # round K15: a segment's connect tokens: a free ride goes on for hours, and a player whose
                             # link was lost comes back with the same token
 CTM_OPEN = "career_open:"   # round K15: meta keys: a segment under way ([account, slot, character, start career] each)
@@ -545,6 +546,8 @@ class CtmSegment:
             if not ended:
                 self.why = (f"the server stopped (exit {self.exit}) without its end commit: the career stays at commit "
                             f"{self.last_seq} of the segment")
+                if self.exit == races.CALLED_OFF_EXIT and not self.last_seq:    # (round CTMPOL1: nobody rode it)
+                    self.why = "everyone left while it loaded"
             core.log(f"ctm {self.sess.id}: segment {self.number} {self.state}: exit {self.exit}, {len(self.stored)} "
                      f"commit(s) stored" + (f", {len(self.refused)} refused" if self.refused else "")
                      + (f"; {self.why}" if self.why else ""))

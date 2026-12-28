@@ -178,6 +178,7 @@ enum {
     kFailShowMs = 8000,         ///< a refused client shows why this long, then exits
     kReconShowFrames = 30,      ///< round N3E: frames drawn with RECONNECTING... before the picture is held
     kExitCalledOff = 5,         ///< round N5: the server's exit code when the load cap finds no player in the race
+    kEmptyLoadMs = 10000,       ///< round CTMPOL1: a career segment every player has left while it loads ends this late
     kHeatWaitMs = 20000,        ///< round OL1a: a later heat starts without a present player this late at its barrier
     kCoverPicMs = 33,           ///< round RJ: under the loading screen, a catch-up draws a picture this often (30 Hz)
     kCoMaxLevel = 4,            ///< round NC: the coalescing's deepest level (a rollback at most every 4 ticks)
@@ -203,6 +204,8 @@ struct Net {
     PcNetClient* cli;
     int opened, loaded, announced, started, numSlots;
     uint64_t startNs;
+    uint64_t emptyNs;           ///< round CTMPOL1: a career segment not started: when its last player left (0: not empty)
+    int anyone;                 ///< round CTMPOL1: a player was in it before the start
     int lastClosed;             ///< server: the newest tick whose frame is closed
     int logKeep;                ///< round K2: the frame logs' window (PcNetLogKeep; 0: the whole race)
     int lastBegun;              ///< client: the newest tick begun (BeginTick)
@@ -1909,6 +1912,20 @@ void ServerFrame(struct cGame* game, uint64_t now)
         // round R2 (RANKED.md 3.6): a ranked match with fewer players at the go than its descriptor's min_humans (the
         // no-shows logged by the session): called off before tick 0, as the load cap's; the hub re-queues the others
         exit(kExitCalledOff);
+    }
+    if (!g.started && PcCtmOn()) {
+        // round CTMPOL1 (CTM_PLAY2.md B3): everyone closed the game while the segment loaded: the session was held for
+        // the load cap (180 s), with no way to go on from the career page meanwhile. Nothing was ridden: called off
+        // after kEmptyLoadMs (a reconnecting client is back in a second or two); the hub parks the session.
+        if (PcNetServerPresent(g.srv)) {
+            g.anyone = 1;
+            g.emptyNs = 0;
+        } else if (g.anyone && !g.emptyNs) {
+            g.emptyNs = now;
+        } else if (g.anyone && now - g.emptyNs >= (uint64_t)kEmptyLoadMs * 1000000ull) {
+            fprintf(stderr, "[net] server: every player left while the career segment loaded: it is called off\n");
+            exit(kExitCalledOff);
+        }
     }
     if (!g.started) {
         int all = PcNetServerAllReady(g.srv);
