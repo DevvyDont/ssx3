@@ -23,6 +23,7 @@
 #include "main/game.h"
 #include "bx/bigfile.h"
 #include "world/world.h"
+#include "world/ps2chunkresolve.h"
 #include "world/worldcache.h"
 #pragma clang diagnostic pop
 
@@ -1352,6 +1353,19 @@ int JData(PcNetClient* c, cGame* game, uint64_t now)
  */
 enum { kMaxHost = 64, kMaxOwnDiff = 8192 };     // (a race has about 9: the renderer, the pads, the terrain ..)
 const int kMaxPool = 8192;                 // the presentation pool's blocks (host/plat/rollset.c)
+const int kMaxQueries = 128;                // (79: the world lights' 1, the render state's 72, the sound's 6)
+
+/** A node of the game's list of world painter queries (cWorldPainterQuery, by m_next). */
+struct Query {
+    unsigned int at, data, type;
+};
+
+/** Round LODGE2: that list as it must be after the restore (QueryPlan). */
+struct Queries {
+    Query q[kMaxQueries];
+    int n;
+    unsigned int then, here;        // the first of the arena's: the snapshot's, this load's
+};
 
 struct Own {
     int have;
@@ -1376,6 +1390,10 @@ struct Own {
     sGfxWorldTex tex[kGfxWorldTexIds];  // the world's textures by id then
     unsigned char streamed[kGfxWorldTexIds];    // round LODGE2: 1: one of a page streamed around the camera then
     int ntex;
+    Query query[kMaxQueries];       // round LODGE2: the game's list of painter queries then (QueryWalk)
+    int nquery;
+    cWorld* mpWorld;                // ... and what the renderer's chunk resolver, a host object, points at in the arena
+    nash::Nash* mpNash;
 } sOwn;
 
 /**
@@ -1485,14 +1503,14 @@ void AuditRange(const Layout* l, const char* name, unsigned int lo, unsigned int
 {
     for (unsigned int a = (lo + 3) & ~3u; a + 4 <= hi; a += 4) {
         const unsigned int v = *(const unsigned int*)(unsigned long)a & ~3u;
-        if (v < l->set.lo[0] || v > l->set.lo[0] + sOwn.arenaPages * kPage - 16)
+        if (v < l->set.lo[0] || v > l->set.lo[0] + sOwn.arenaPages * kPage - 32)
             continue;
         ++*seen;
         const unsigned int* own = (const unsigned int*)OwnAt(l, v);
         const unsigned int* mine = (const unsigned int*)(unsigned long)v;
-        if (memcmp(own, mine, 16) && !Masked(l, v, 16) && ++*bad)
-            HostLog("snapjoin", "audit: '%s' %#x+%#x points at %#x: %08x %08x %08x %08x now, %08x %08x %08x %08x in the "
-                    "snapshot", name, lo, a - lo, *(const unsigned int*)(unsigned long)a, mine[0], mine[1], mine[2],
+        if (memcmp(own, mine, 32) && !Masked(l, v, 32) && ++*bad)       // (a whole block of the smallest pools)
+            HostLog("snapjoin", "audit: '%s' %#x+%#x points at %#x: %08x %08x %08x %08x now, %08x %08x %08x %08x in "
+                    "the snapshot", name, lo, a - lo, *(const unsigned int*)(unsigned long)a, mine[0], mine[1], mine[2],
                     mine[3], own[0], own[1], own[2], own[3]);
     }
 }
@@ -1605,33 +1623,141 @@ void PoolPointers(char* own, const char* mine, unsigned int addr, Pool* p)
     }
 }
 
-/** A test's aid (SSX3_NET_SNAPJOIN_AUDIT): the game's list of world painter queries; is each owner's in it. */
-void QueryList(const char* when)
+/**
+ * The game's list of painter queries into @p out. @return how many; 0 when it does not read (an address outside the
+ * arena, no query there, one twice, no end)
+ */
+int QueryWalk(Query* out)
+{
+    unsigned int lo, hi;
+    PlatArenaRange(&lo, &hi);
+    const cWorldPainterQuery* q = cWorldPainterQuery::m_queryListStart;
+    const unsigned int first = (unsigned int)(unsigned long)q;
+    for (int n = 0;; n++) {
+        const unsigned int a = (unsigned int)(unsigned long)q;
+        if (!a)
+            return n;
+        if (n == kMaxQueries || a < lo || a + sizeof *q > hi || (a & 3) || (n && a == first))
+            return 0;
+        const unsigned int data = (unsigned int)(unsigned long)q->m_data;
+        if (q->m_regionType.m_id > kWPRID_Danger || q->m_regionType.m_layer != q->m_regionType.m_id || data < lo
+            || data >= hi)
+            return 0;                       // (another object: a region type is (n, n), n = 0..13)
+        out[n].at = a;
+        out[n].data = data;
+        out[n].type = q->m_regionType.m_id << 8 | q->m_regionType.m_layer;
+        q = q->m_next;
+    }
+}
+
+/** A test's aid (SSX3_NET_SNAPJOIN_AUDIT): the list @p q as @p when. */
+void QueryLog(const char* when, const Query* q, int n)
 {
     if (!getenv("SSX3_NET_SNAPJOIN_AUDIT"))
         return;
     unsigned int plo, phi;
     PlatPresPoolRange(&plo, &phi);
     char line[1400];
-    int at = 0, n = 0, missing = 0;
-    const cWorldPainterQuery* list[128];
-    for (const cWorldPainterQuery* q = cWorldPainterQuery::m_queryListStart; n < 128; q = q->m_next) {
-        const unsigned int a = (unsigned int)(unsigned long)q;
-        if (at < 1300)
-            at += snprintf(line + at, sizeof line - at, " %x%s", a, a >= plo && a < phi ? "p" : "");
-        if (!q || a < 0x1000000 || a >= 0x8000000)
-            break;
-        list[n++] = q;
-    }
-    for (int i = 0; i < kNumRenderStateQueryIds; i++)
-        for (int j = 0; j < tRenderState::kNumQueries; j++) {
-            int in = 0;
-            for (int k = 0; k < n; k++)
-                in |= (const void*)list[k] == (const void*)cRenderStateMan::m_state[i].m_query[j];
-            missing += !in;
+    int at = 0;
+    line[0] = 0;
+    for (int i = 0; i < n && at < 1300; i++)
+        at += snprintf(line + at, sizeof line - at, " %x%s", q[i].at, q[i].at >= plo && q[i].at < phi ? "p" : "");
+    HostLog("snapjoin", "audit: query list %s: %d nodes:%s", when, n, line);
+}
+
+/**
+ * Round LODGE2: the list as it must be once the snapshot is back, before anything is written. The sound's queries lie
+ * in the presentation pool, which stays this load's; the others (the world lights', the render state's) in the arena,
+ * whose small blocks the section load's timing puts in another order now and then. The sound's last one points at the
+ * first of the arena's: of this load, unless it is put right (QueryPut). @return 1 when the two lists fit
+ */
+int QueryPlan(const Layout* l, Queries* want)
+{
+    static Query now[kMaxQueries];
+    unsigned int plo, phi;
+    PlatPresPoolRange(&plo, &phi);
+    const int n = QueryWalk(now);
+    QueryLog("before the restore", now, n);
+    if (n != sOwn.nquery)
+        return 0;
+    want->n = n;
+    want->then = want->here = 0;
+    for (int i = 0; i < n; i++) {
+        const Query &then = sOwn.query[i], &here = now[i];
+        const bool pool = then.at >= plo && then.at < phi;
+        if (pool != (here.at >= plo && here.at < phi) || then.type != here.type)
+            return 0;
+        want->q[i] = pool ? here : then;
+        if (!pool && !want->then) {
+            want->then = then.at;
+            want->here = here.at;
         }
-    HostLog("snapjoin", "audit: query list %s (head at %p): %d nodes, %d of the render state's not in it:%s", when,
-            (const void*)&cWorldPainterQuery::m_queryListStart, n, missing, line);
+        if (!pool) {                        // (the snapshot is some ticks older than the list: the same nodes?)
+            const cWorldPainterQuery* own = (const cWorldPainterQuery*)OwnAt(l, then.at);
+            if (!own || (unsigned int)(unsigned long)own->m_data != then.data)
+                return 0;
+        } else if (here.data < plo || here.data >= phi) {
+            want->q[i].data = then.data;    // (none: the sound's queries keep theirs in the pool too)
+        }
+    }
+    return n > 0;
+}
+
+/** The snapshot is back: the list linked as QueryPlan had it, then read again. @return 1 when it is that list */
+int QueryPut(const Queries& plan)
+{
+    const Query* const want = plan.q;
+    const int n = plan.n;
+    int links = 0, data = 0;
+    for (int i = 0; i < n; i++) {
+        cWorldPainterQuery* q = (cWorldPainterQuery*)(unsigned long)want[i].at;
+        cWorldPainterQuery* next = i + 1 < n ? (cWorldPainterQuery*)(unsigned long)want[i + 1].at : 0;
+        if (q->m_next != next) {
+            q->m_next = next;
+            links++;
+        }
+        if ((unsigned int)(unsigned long)q->m_data != want[i].data) {
+            q->m_data = (tWPInGameData*)(unsigned long)want[i].data;
+            data++;
+        }
+    }
+    cWorldPainterQuery::m_queryListStart = (cWorldPainterQuery*)(unsigned long)want[0].at;
+    static Query is[kMaxQueries];
+    const int m = QueryWalk(is);
+    QueryLog("after the restore", is, m);
+    int same = m == n && !ForcedFail("queries");
+    for (int i = 0; same && i < n; i++)
+        same = is[i].at == want[i].at && is[i].data == want[i].data && is[i].type == want[i].type;
+    for (int i = 0; same && i < kNumRenderStateQueryIds; i++)   // and every one of the render state's is in it
+        for (int j = 0; same && j < tRenderState::kNumQueries; j++) {
+            int in = 0;
+            for (int k = 0; k < m; k++)
+                in |= is[k].at == (unsigned int)(unsigned long)cRenderStateMan::m_state[i].m_query[j];
+            same = in;
+        }
+    HostLog("snapjoin", "own snapshot: the painter queries: %d %s (%d links, %d data pointers put right; the "
+            "arena's from %x then, %x in this load)", m, same ? "as at the leave" : "NOT as at the leave", links, data,
+            plan.then, plan.here);
+    return same;
+}
+
+/**
+ * Round LODGE2: the renderer's chunk resolver (a host object, live) points at the world and the texture manager, two
+ * small blocks as the queries are: at the snapshot's now.
+ */
+cPS2ChunkResolve* Resolver(void)
+{
+    return static_cast<cPS2ChunkResolve*>(cWorld_m_pTheWorld->m_pWorldCache->mp_ChunkResolve);
+}
+
+void ResolverPut(void)
+{
+    cPS2ChunkResolve* const r = Resolver();
+    if (r->mp_World != sOwn.mpWorld || r->mp_Nash != sOwn.mpNash)
+        HostLog("snapjoin", "own snapshot: the chunk resolver's world %p, now %p; its textures %p, now %p",
+                (void*)r->mp_World, (void*)sOwn.mpWorld, (void*)r->mp_Nash, (void*)sOwn.mpNash);
+    r->mp_World = sOwn.mpWorld;
+    r->mp_Nash = sOwn.mpNash;
 }
 
 /** The own snapshot back, this process's commits replayed. @return 1 restored; 0 not (failed, or the next frame) */
@@ -1686,7 +1812,13 @@ int OwnApply(PcNetClient* c, cGame* game, uint64_t now)
     }
     if (getenv("SSX3_NET_SNAPJOIN_AUDIT"))
         OwnAudit(&l);
-    QueryList("before the restore");
+    static Queries queries;
+    if (!QueryPlan(&l, &queries)) {
+        HostLog("snapjoin", "own snapshot: the list of painter queries is not the leave's (%d nodes then)",
+                sOwn.nquery);
+        JFail(c, kWhyRanges, now);
+        return 0;
+    }
     const int archive = game->mpTrackBigFile ? game->mpTrackBigFile->Handle : -1;   // (this load's: the file layer's)
     const unsigned int here = (l.set.hi[0] - l.set.lo[0]) / kPage;
     const unsigned int pages = here > sOwn.arenaPages ? here : sOwn.arenaPages, n = l.nOther + pages;
@@ -1740,9 +1872,10 @@ int OwnApply(PcNetClient* c, cGame* game, uint64_t now)
     if (!StagedApply(c, game, staged, addrs, lens, nd, &shapes, &kept, &foreign, now))
         return 0;
     PcNetPathsBack();                       // (the snapshot's heap: a commit's path file lies where it was then)
+    const int whole = QueryPut(queries);
+    ResolverPut();
     if (game->mpTrackBigFile)
         game->mpTrackBigFile->Handle = archive;
-    QueryList("after the restore");
     static PlatHostObject obj[kMaxHost];
     PlatHostObjectTable(obj, kMaxHost);
     for (int i = 0; i < sOwn.nhost; i++)
@@ -1750,6 +1883,10 @@ int OwnApply(PcNetClient* c, cGame* game, uint64_t now)
     HostLog("snapjoin", "own snapshot of race tick %d put back: %u of %u blocks differed (the arena %u pages then, %u "
             "now); %.1f ms, %.1f s after the start; the state hash %016llx (the server's word decides)", sJ.T, nd, n,
             sOwn.arenaPages, here, (HostMonotonicNs() - t0) / 1e6, (now - sJ.startNs) / 1e9, sJ.stateHash);
+    if (!whole) {                           // (no tick has run on it, and it is never told as done: the regroup)
+        JFail(c, ForcedFail("queries") ? kWhyForced : kWhyApply, now);
+        return 0;
+    }
     return 1;
 }
 
@@ -2363,7 +2500,6 @@ extern "C" int PcSnapOwnKeep(PcNetClient* c, cGame* game)
     sOwn.have = 0;
     const uint64_t t0 = HostMonotonicNs();
     PcHeapBaseHash("leave");
-    QueryList("at the leave");
     int settled;
     const int commits = PcNetFreeRideCommitState(&settled);
     PcJoinSnap* snap = (PcJoinSnap*)malloc(sizeof *snap);
@@ -2384,6 +2520,8 @@ extern "C" int PcSnapOwnKeep(PcNetClient* c, cGame* game)
         why = "no rollback set";
     else if (!PcHeapBaseWorld())
         why = "its world was not loaded as the others are";
+    else if (!(sOwn.nquery = QueryWalk(sOwn.query)))
+        why = "its list of painter queries does not read";
     const unsigned int n = why ? 0 : l.nOther + snap->arenaPages;
     if (!why && sOwn.cap < n) {
         free(sOwn.blocks);
@@ -2419,6 +2557,8 @@ extern "C" int PcSnapOwnKeep(PcNetClient* c, cGame* game)
     sOwn.ntex = GfxTextureTable(sOwn.tex);
     StreamedTextures(game, sOwn.tex, sOwn.streamed);
     PcNetPathsKeep();
+    sOwn.mpWorld = Resolver()->mp_World;
+    sOwn.mpNash = Resolver()->mp_Nash;
     sOwn.nhost = PlatHostObjectTable(sOwn.host, kMaxHost);
     sOwn.hostLo = ~0u;
     sOwn.hostHi = 0;

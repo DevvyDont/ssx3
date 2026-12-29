@@ -1252,7 +1252,7 @@ def lodgefail(r):
     cap, a new process: the regroup, with what was bought and what the partner earned (round LODGE1); the partner's own
     way into it (round LODGE2). Alone, not after `start`: the first step is in both games' first ride."""
     a, b = r.a1, r.b1
-    steps = os.environ.get("CTM_STEPS", "keep,list,restore,hash,career,cap,newgame").split(",")
+    steps = os.environ.get("CTM_STEPS", "keep,list,restore,queries,hash,career,cap,newgame").split(",")
     for step in steps:
         seg = lodge_ride(r, "600:1", {"world__SSX3_NET_LODGE_TICKS": "60"} if step == "cap" else {},
                          [f"env SSX3_NET_SNAPJOIN_FAIL={step if step not in ('cap', 'newgame') else ''}"])
