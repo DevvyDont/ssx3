@@ -276,8 +276,7 @@ ending with the crash. scrub_check's Windows rule: 13 lines, 0 failed.
 **Other traits a release doesn't need (not changed; recommendations):**
 - `.reloc` (358,400 bytes, entropy 6.72) in an image without ASLR at a fixed base: the base relocations are never
   applied (the game can't run elsewhere: WIN32.md "Memory layout"). lld's `--disable-reloc-section` drops them (and
-  marks the image RELOCS_STRIPPED). **Recommended to try** in a measured round (check first that no tool of ours reads
-  .reloc); whether the models weigh either form is unknown [U].
+  marks the image RELOCS_STRIPPED). **Tried and taken back in round AV4 (section 10.5)**; whether the models weigh either form is unknown [U].
 - Keeping the symbol table (`--strip-debug` instead of `--strip-all`, 10.0 MB): the COFF symbols land after the image
   as a 1.76 MB overlay, the shape round AV removed [M]. **Not recommended.**
 - The CodeView entry with an empty PDB path (lld's build id in `.buildid`): it ties a minidump to the symbols in
@@ -377,6 +376,236 @@ PC ran without Defender trouble (reported by the user; that PC's Defender settin
 local scan can't show, since it leaves out the cloud's verdict at first sight. Development builds were still flagged now and then (Contebrew.A!ml). So the check before each signature stays:
 the shipping exe, report only.
 
+## 10. Round AV4 (2026-12-29): three flagged releases, one sequence [M, C, U]
+
+Asked: why Defender still flags releases after AV to AV3, and what an ordinary game does differently. No scan was
+started and nothing was submitted or uploaded by this round; Defender's Operational logs were read only.
+
+### 10.1 What the logs say [M]
+
+**The flagged PC** (its owner's log; `Trojan:Win32/Bearfoos.A!ml` each time, source Real-Time Protection, type Concrete):
+
+| Release | Started (UTC) | First event 1116: the file only, opened by | Then: file and process, quarantined |
+|---|---|---|---|
+| 0.9.8 (the introduction's "The test PC") | 12-21 | a peripheral vendor's agent, about 3 min after the start | 26 s later |
+| 0.10.1 | 12-28 22:35:05 | the same agent, 121 s after the start | 24 s later |
+| 0.10.3 | 12-29 11:18:28 | the same agent, 45 s after the start, **17 min after the release** | 24 s later |
+
+No event when the launcher wrote the exe, nor at the start.
+
+**The second PC** (this round):
+- **0.5.0 was flagged there on 2026-12-10, the same model** (found now; no note had it): the process started 20:23:47 UTC;
+  at 20:24:28 **event 2010** ("used cloud protection to get additional security intelligence"), compiled that same
+  second; at 20:39:00 `svchost.exe` opened the exe: event 1116 (Concrete); the process 30 s later, and then detections
+  of the type **FastPath** (a signature the cloud delivers). So the peripheral agent is not needed, only an open.
+- That event 2010 was the only one that day, and the only one of its kind ("persistence limit: VDM version") since a batch
+  on 10-28 (27 of 399 in the log; the others are of the kind "Duration").
+- **0.10.3, the same bytes, was not flagged there:** the same definitions (1.469.14.0) and engine (1.1.26110.12), cloud
+  protection on, samples sent automatically; one run of 65 minutes: no 1116 and no 2010.
+- Defender does look at what the updater writes: on 12-28 it tried to send 0.10.2's exe as a sample while it was still in
+  `game\<id>.tmp\`, and the upload failed (event 2051, 0x80508016, an internal error by Microsoft's list). Event 2050
+  shows what it did send: 0.2.2's `ssx3.exe` (12-08) and ten of the launcher's files (12-23 and 12-29).
+
+### 10.2 The cloud is asked at the game's sign-in
+
+**The flagged PC's cloud signatures** (event 2010, "VDM version") beside the hub's log of that account, UTC [M: both logs were
+read by the coordinating session, not by this round]:
+
+| Release | Game started | Sign-in | 2010 (compiled) | 1116 |
+|---|---|---|---|---|
+| 0.9.8 | about 2.5 min before | 09:13:16 | 09:13:21 | 09:13:46 |
+| 0.10.1 | 22:35:05 | 22:36:18, 73 s after the start | 22:36:22 (22:36:19) | 22:37:06 |
+| 0.10.3 | 11:18:28 | 11:18:42, 14 s after the start | 11:18:47 (11:18:43) | 11:19:13 |
+
+Three of three arrived 4 to 5 s after the sign-in, however long the game had run. The two with a known compile time were
+compiled 1 s after it. **So something the game does then makes Defender ask the cloud, and the cloud's answer is the
+signature that the next open of the file runs into.** That order is measured. What exactly triggers it is not.
+0.5.0 on the second PC (10.1) has the same shape, 41 s after its start; whether that was a sign-in too can't be told any more:
+the hub's log begins on 2026-12-17.
+
+This corrects this round's first reading ("a verdict on a new, unsigned, rare file, whatever it does"):
+- **It is not the file alone.** The same 0.10.3 signed in on the second PC ten minutes later (started by the launcher; first
+  renewal 31 s after the start; over an hour of play): no 2010, no 1116, the same definitions and engine.
+- **It is not the behaviour alone** either, for the same reason: the same code ran there. The PC or its history counts too [U].
+- **The releases without an event prove little.** 0.9.9 to 0.10.0 were clean in our local scans only, which run nothing. So
+  "they had the timer faults too" clears neither the faults nor any other trait or behaviour.
+- One sign-in without an event (0.10.1, 12-26) isn't from the second PC either (below). If it was on the flagged PC, one release
+  signed in there once without and once with an answer: then a sign-in is needed, not enough.
+
+**What Microsoft documents** [W 4]: a cloud query "can be a result of behavior, mark of the web, or other characteristics where a
+clear verdict isn't determined"; it can be asynchronous (the file opens meanwhile); its metadata can include the parent
+process, "Connection IPs", "API calls", "System changes", the file's hashes and its signer. Behaviour monitoring watches running
+processes [W 16]. So a program's first connection can take part in such a query. That it is the trigger here is a guess [U].
+
+**Which sign-ins were on the second PC** (its game and launcher logs, read only). It keeps the newest five game logs, and they
+are of 12-18, 12-20, 12-22, 12-23 and 12-29; so no game ran there with the usual log folder on 12-21, 12-26 or 12-28.
+
+| Sign-in without an event (UTC) | The second PC? |
+|---|---|
+| 12-21 09:24:36, 11:02:46 (0.9.8), 17:15:44 (0.9.9) | no |
+| 12-22 17:37:45 (0.9.11) | a 0.9.11 run began there at 17:34:43 and signed in during it: possible by the time |
+| 12-23 21:15:31 (0.10.0) | a 0.10.0 run began there at 21:15:12; its launcher logged the first renewal at 21:15:53, 22 s later: doubtful |
+| 12-26 01:16:50, 12-28 22:38:41 (0.10.1) | no: 0.10.1 was never installed there |
+| 12-29 11:21:19 (0.10.3) | no: the game started there at 11:29:12 |
+
+The second PC's logs name one account throughout, so the account settles the two middle rows.
+
+**How to count them** (the owner's point): development builds were made and run on the flagged PC, so a run there without an event is
+weak evidence. Only a released version installed by the launcher counts, as "ran without an event", never as "clean". The
+sign-ins at 09:24:36, 11:02:46, 22:38:41 and 11:21:19 followed a quarantine of the same release; if the file had been restored or
+allowed, they show nothing. Whether Windows trusts what a PC built itself: Microsoft's pages read here say nothing of the kind
+[W 4, 15, 16], and that PC's log shows development builds sent as samples (2050), so they were looked at.
+
+**What happens around the sign-in** [C; the order also from a 0.10.3 log of the second PC]:
+
+1. Online is chosen: the back end is made (pc/hub/hub.cpp:1062) and says hello on the pipe (hubhttp.cpp:650; launcher.cpp:53 to 71:
+   two inherited handles whose numbers come in an environment variable, cleared at once; polled with PeekNamedPipe, :128).
+2. The first request starts two threads (hubhttp.cpp:737, 738), and the first frame a third that reads and hashes about 197 MB
+   of the player's disc image (pc/net/netgame.cpp:4316, datahash.cpp).
+3. The worker asks the launcher for the renewal (hubhttp.cpp:2217). **The launcher, not the game, makes that HTTPS call**, then
+   writes the new refresh token to Credential Manager (HubSignIn.cs, RenewAsync) and answers. The hub's "sign-in" is this call.
+4. **At once after it, the game's own first connections:** WinHttpOpen (hubhttp.cpp:292), then an HTTPS request by the worker
+   (:356 to :365) and the event stream by the other thread, open for good (EventsMain), both with a bearer token.
+5. Then a burst of small calls: status, account, friends, party, tracks, career; small files in the save folder.
+
+0.9.8 had no pipe: its game renewed by itself. So the pipe and the launcher's part can't be the common trigger. **Common to
+all three: the hub opening, the hash's thread, and the game's first HTTPS connections.** The time fits the connections best;
+these logs can't separate them.
+
+**The state of the process by then**, unlike an ordinary game's:
+
+| What | Where | Ordinary? |
+|---|---|---|
+| A vectored handler that answers access violations and sets the trap flag, about 360 times a second since the start (a figure from Wine) | hwmap.c:546, :516, :106, :116 | **no**: debuggers, emulators and unpackers do this |
+| The free parts of 0x20000000 to 0x3FFFFFFF reserved without access and emulated; the PS2 hardware's addresses mapped | mem.c:150, hwmap.c:538 | **no** (emulators) |
+| A second vectored handler, for heap corruption, and an unhandled-exception filter | wincrash.c:477, :476 | the filter yes, the handler less so |
+| Rollback's write protection and its handler | rollset.c:531, :575 | no; but only from the first online race on, **so not yet at the sign-in** |
+| A 32-bit image of 140 MB at a fixed base, no ASLR, unsigned | host_win32.py LINK | **no** |
+| The parent: our launcher, unsigned too, in a folder of the user; CreateProcess with no arguments, CREATE_NO_WINDOW, not suspended | Game.cs:94 to 101 | yes, but for the signature |
+| WinHTTP told to use no proxy, the agent `SSX3-PC` without a version | hubhttp.cpp:292 | **no**: Windows' own setting is the usual one [W 17] |
+
+**What would tell more**, read only: the hub's log of the second PC's account for 2026-12-10 20:23 to 20:25; and, when the owner
+plays the next release anyway, the clock time of choosing Online after some minutes offline, beside the 2010 events.
+
+### 10.3 Flagged against not flagged [M]
+
+"Not flagged" here means: clean in our local scans. None of these is shown to have run on the flagged PC without an event (10.2).
+
+The exes of 0.10.1, 0.10.2 and 0.10.3 are the shipped ones. **Missing on this PC:** 0.9.8 to 0.10.0 (`releases/` was pruned).
+0.9.8, 0.9.9, 0.9.11 and 0.10.0 were rebuilt from their commits, on the Linux disk only; 0.9.10 was not (its link failed).
+How good a rebuild is: 0.9.8's has the shipped file's exact size, 0.10.3's also its sections and imports (its bytes differ:
+a path's length shifts `.rdata` by 64). So the table compares traits, not the exact files that were judged.
+
+| Release | | Bytes | Sections | Imports (DLLs / functions) | Entropy | Program |
+|---|---|---|---|---|---|---|
+| 0.9.8 (rebuilt) | **flagged** | 8,205,312 | 10 (`.arena`) | 26 / 370 | 6.43 | console |
+| 0.9.9 (rebuilt) | scanned clean | 8,290,816 | 9 | 24 / 356 | 6.43 | GUI |
+| 0.9.11 (rebuilt) | scanned clean | 8,915,968 | 9 | 24 / 356 | 6.31 | GUI |
+| 0.10.0 (rebuilt) | scanned clean | 8,962,048 | 9 | 24 / 356 | 6.31 | GUI |
+| 0.10.1 | **flagged** | 8,904,704 | 9 | 24 / 356 | 6.35 | GUI |
+| 0.10.2 | not known | 8,844,288 | 9 | 24 / 362 | 6.35 | GUI |
+| 0.10.3 | **flagged** | 8,847,872 | 9 | 24 / 362 | 6.35 | GUI |
+
+The same in all: base 0x100000, no ASLR, no overlay, the resources, the CodeView entry with an empty PDB path, no signature.
+**Imports in every flagged release and in no other: none. Strings (five letters or more, `.reloc` left out): none.
+The other way round: none and none.** 0.10.0 and 0.10.1 (flagged) import the same 356 functions; 0.10.3 adds six of
+the C runtime's (`_getpid`, `getc`, `ungetc`, `isdigit`, `isxdigit`, `mbrlen`). So no single trait of the file was found. This says
+nothing about behaviour, which all of them share, nor about a combination of traits [U].
+
+### 10.4 What the release does at run time [M: the shipped 0.10.3 traced under Wine, no network; C]
+
+| What | Who needs it | An ordinary game | |
+|---|---|---|---|
+| Files: `%APPDATA%\SSX3` (settings, saves), `%LOCALAPPDATA%\SSX3\logs` and `crashes`; reads the player's image | the game | the same | keep |
+| Processes: starts none; reads no other process; the page in the browser through ShellExecuteW | | the same | keep |
+| Two inherited pipe handles, named in `SSX3_LAUNCHER_PIPE` (cleared at once) | the sign-in | a token on the command line, more often | keep |
+| Network: no socket and no HTTP call in 45 s of an ordinary start without the launcher | online play | the same or more | keep |
+| Input: SDL3 lists HID devices and reads their names; XInput, DirectInput. No hook, no global key state, no LED or profile API, nothing of a peripheral vendor's | gamepads | the same | keep |
+| Modules: only system DLLs, loaded by SDL and Direct3D | | the same | keep |
+| Executable memory: none is made or changed | | the same or more | keep |
+| **Page protection: 32,438 changes in 45 s**, no access to read-write and back, each from a deliberate access fault and a single step in a vectored exception handler | the PS2's timer 1, whose interrupt handler (`tmrint`, inittmr.c) touches three trapped registers about 60 times a second; at boot also about 2,800 writes through a mirror address. Online, rollback's write protection adds its own (rollset.c) | **none** | proposal 1 |
+| Read-only data of the image made writable once, filled from the disc | the clean exe | rare | keep |
+| Fixed base 0x100000, no ASLR | the PS2 addresses in the data and the arena | ASLR | can't change |
+| `SSX3_FPTRAP`: a second exception handler, only when asked for | development | none | **gone from releases** |
+
+**The same release on real Windows** (2026-12-29, the shipped files, hidden, its own folders, started by a batch file and not
+by the launcher; at least 136 s: boot, menus, a loading screen, no race) [M]: 32 to 36 threads, about 485 handles, no TCP
+connection, no UDP port, no child process, no file outside its folder's, exit 0; Defender logged only its two health events.
+One quiet run proves little (10.1), and this one had no peripheral agent opening the file as far as we know.
+
+**Could the image have ASLR with the arena as a separate allocation at its address?** (a design answer, nothing built)
+Not that way round. The loader puts the main stack, the heap and its workers' stacks into 16 to 64 MB before our first
+instruction (mem.c:95 to 99, measured), so the arena's range is taken when the game could ask for it; the image is the only
+thing mapped earlier. Reserving it from outside, in a process started suspended, would be a stranger start than today's.
+What else holds the base or the addresses:
+- everything the game treats as an object must lie below 128 MB (`GAME_LIMIT`, MEMSYS_validaddress), and the image's data below
+  the arena (`LayoutCheck`): 7 MB of room in 0.10.3, less than the loader may move an image [U: how far, for 32-bit];
+- the main stack below 0x10000000, because the mirrors clear address bits; NOFAULT may remove this one;
+- `.reloc` would have to be applied to the game's data, and the tools checked that keep addresses as numbers (gen_hostdata.py,
+  ptrtab.py, the crash reports' symbols), and what online play compares or sends between PCs.
+
+A possible way: make the game accept an arena at any address (its base a variable, the 128 MB test and the world cache's tags
+changed), and take it wherever VirtualAlloc gives it. That is a large change to the port's foundation. High-entropy ASLR needs a
+64-bit program anyway.
+
+The first 45 s to 3 min hold nothing a peripheral agent would react to but the process itself; that such an agent
+matches running games by their path and opens the exe is a guess [U].
+
+**The updater** against other launchers: a signed manifest, hashes, `.part` files, a temporary folder renamed, a version
+folder: all common. Unusual [C]: the exe starts soon after it was written, unsigned; its folder is new each release, so no path
+has a history either; nothing carries a Mark of the Web, as with most launchers. The rename may be why the sample upload of
+12-28 failed [U, one case].
+
+### 10.5 Changed
+
+- **`SSX3_FPTRAP` out of releases** (host/plat/fptrap.c), like the profiler and the tracer before it: a development switch with a
+  vectored handler of its own. Without the variable it installed nothing, so this isn't expected to end the detections.
+- **Tried and taken back: no base relocations** (`--disable-reloc-section`). It worked (370 KB less, the classic race identical
+  under Wine), but a program with neither relocations nor ASLR is rarer than one without ASLR, not more ordinary, and nothing
+  measured speaks for it.
+
+### 10.6 Proposals, not built
+
+1. **Timer 1, the mirrors and rollback's write protection without faults:** taken up as a round of its own (NOFAULT). After 10.2
+   it is the first thing to do: it is the strangest state the process is in when the cloud is asked.
+1b. **WinHTTP the usual way** (hubhttp.cpp:292): `WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY`, which Microsoft names as the one to use since
+   Windows 8.1 [W 17], and an agent with the product's name and version, as the launcher's. A player who needs a proxy can't
+   reach the hub from the game today: reason enough. **Done 2026-12-29** (after AV4), not on real Windows yet: the next
+   release's session looks at the first sign-in's time too (looking for a proxy can take seconds on some networks).
+1c. **The sign-in channel over standard input and output,** the usual way for a parent and its child, instead of handle numbers in
+   an environment variable. It isn't common to the three detections, so it is for tidiness only.
+1d. **The heap-corruption handler** (wincrash.c:477): once NOFAULT is in, the only vectored handler left. Windows Error Reporting
+   already records such crashes; the price is our own report for them. The owner's choice.
+2. **The updater unpacks into the final folder**, with "installed" recorded only at the switch, so no file changes its path
+   just after it was written. Small, but the crash-safety tests (launcher/DESIGN.md 2.5) must be redone.
+3. **A Mark of the Web on what the launcher downloads:** the honest label, and block at first sight could then judge the file
+   before it starts and not in mid-race. It may also mean more prompts and a block at the first start: to be tried on a
+   spare PC first, never shipped untested.
+4. About 600 `SSX3_*` test switches are still in a release's strings; our own tests of the shipped exe use some. Low value.
+
+### 10.7 What works for good (sources read 2026-12-29)
+
+| Way | Cost | What the file or the page shows | Covers |
+|---|---|---|---|
+| Microsoft Artifact Signing, individual | from $9.99 a month, a paid Azure subscription; **US or Canada only** [W 6, 7, 8] | the **legal name**, city, state and country; no other name possible [W 6, 7] | every release |
+| The same, as an organization (US, Canada, EU, UK and others) | the same, plus having a legal entity | the entity's registered name [W 6, 7] | every release |
+| An OV certificate | about $129 to $715 a year, plus a token or cloud key [W 9] | the validated legal name | every release |
+| Certum's open-source certificate | EUR 49 in the cloud [W 10] | "Open Source Developer" and the **person's name** [W 10] | every release; whether a decompilation qualifies is unknown |
+| SignPath Foundation | free | SignPath Foundation, not the person | **we don't qualify:** every component must be open source, none proprietary [W 11]; the fork's LICENSE itself excludes the game's code |
+| Microsoft Store | free for an individual | a publisher name of one's choice | **no:** the content must be licensed by its owner [W 12]; an .exe there needs a certificate anyway [W 13] |
+| A false-positive report to Microsoft, as a software developer | free, by hand; an account to follow it | nothing in the file | that file; nothing says the next release is covered [W 14]. Microsoft keeps no known list for developers [W 15] |
+
+- **A signature is no guarantee.** Microsoft's words: consistent signing "helps our research team quickly identify the source of
+  a program and apply previously gained knowledge"; "far less frequently" it makes the certificate trusted [W 15]. For
+  SmartScreen it lets reputation carry over from release to release; unsigned files start at zero each time, and EV no
+  longer skips the prompt [W 8]. SmartScreen and Defender Antivirus are separate systems [W 15].
+- **The only route that keeps the person's name out** and is open to us is a legal entity; its public register may still name
+  its owner. Any certificate ties a verified identity to a port of someone else's game, and can be revoked.
+
+**Recommendation:** NOFAULT first, then 1b, each because it is the normal way to do it; the owner reports each flagged release as a
+false positive (0.10.3 now); decide on signing only if a name in the files is acceptable. The game can't promise never to be
+flagged while it is new, unsigned and rare.
+
 ## Sources
 
 - [W 1] https://dylanbeattie.net/2024/12/09/dotnet-9-aot-zip-file-windows-defender-false-positives.html (a .NET 9
@@ -384,3 +613,19 @@ the shipping exe, report only.
 - [W 2] https://learn.microsoft.com/en-us/answers/questions/1622364/vb-net-desktop-forms-app-trojan-win32-wacatac-b-ml
   (`!ml`: a machine-learning detection, prone to false positives)
 - [W 3] https://learn.microsoft.com/en-us/answers/questions/4159550/wacatac-false-positive-outbreak
+- [W 4] https://learn.microsoft.com/en-us/defender-endpoint/cloud-protection-microsoft-antivirus-sample-submission (cloud protection and samples; asynchronous queries)
+- [W 5] https://learn.microsoft.com/en-us/defender-endpoint/configure-block-at-first-sight-microsoft-defender-antivirus (block at first sight)
+- [W 6] https://learn.microsoft.com/en-us/azure/artifact-signing/faq (Artifact Signing: who may, what the certificate shows)
+- [W 7] https://learn.microsoft.com/en-us/azure/artifact-signing/quickstart (the same: countries, identity validation)
+- [W 8] https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation (SmartScreen reputation, signing kinds)
+- [W 9] https://costgoat.com/compare/code-signing (a third party's price list, dated 2026-12-26)
+- [W 10] https://shop.certum.eu/open-source-code-signing-on-simplysign.html
+- [W 11] https://signpath.org/terms
+- [W 12] https://learn.microsoft.com/en-us/windows/apps/publish/store-policies (Store policies, 11.2: content)
+- [W 13] https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msi/app-package-requirements (an .exe or .msi in the Store)
+- [W 14] https://learn.microsoft.com/en-us/defender-xdr/submission-guide (submitting files; the form: https://www.microsoft.com/en-us/wdsi/filesubmission)
+- [W 15] https://learn.microsoft.com/en-us/defender-xdr/developer-faq (Microsoft's FAQ for software developers)
+- [W 16] https://learn.microsoft.com/en-us/defender-endpoint/behavior-monitor
+- [W 17] https://learn.microsoft.com/en-us/windows/win32/api/winhttp/nf-winhttp-winhttpopen
+- Event numbers: https://learn.microsoft.com/en-us/defender-endpoint/troubleshoot-microsoft-defender-antivirus
+- W 4 to W 17 were read on 2026-12-29.
