@@ -41,6 +41,7 @@
 #include "session.h"
 #include "snapjoin.h"
 #include "heapbase.h"
+#include "marathon.h"
 
 extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's
 extern "C" int atoi(const char* s);
@@ -1373,23 +1374,64 @@ struct Own {
     PlatPoolBlock pool[kMaxPool];   // the presentation pool's blocks then
     int npool;
     sGfxWorldTex tex[kGfxWorldTexIds];  // the world's textures by id then
+    unsigned char streamed[kGfxWorldTexIds];    // round LODGE2: 1: one of a page streamed around the camera then
     int ntex;
 } sOwn;
 
 /**
+ * Round LODGE2: which of the world's textures @p tex the camera's streamed pages brought (RESIDENCY.md 4.3: each
+ * machine's own, freed 11 ticks after the camera leaves, asked for again as it comes back; their table stays live
+ * across a restore). The sections' own pages are locked and stay: an image in one of those is not streamed. A streamed
+ * image's id is its number on the disc, so no other texture can have it. @return how many
+ */
+int StreamedTextures(cGame* game, const sGfxWorldTex* tex, unsigned char* streamed)
+{
+    const cWorldCache* wc = game->World ? game->World->m_pWorldCache : 0;
+    memset(streamed, 0, kGfxWorldTexIds);
+    if (!wc || !wc->mp_DataHeader)
+        return 0;
+    const unsigned int images = wc->mp_DataHeader->m_iTable[kBxStreamData_Image];
+    static unsigned char in[kGfxWorldTexIds];           // 1: in a streamed page; 2: in a section's
+    memset(in, 0, sizeof in);
+    for (unsigned int i = 0; i < wc->m_uiNumHullPage; i++) {
+        const tWorldCacheHullPage& h = wc->m_HullPages[i];
+        if (h.m_State == kHullPage_Empty || h.m_State == kHullPage_Queued || !h.mp_Page)
+            continue;
+        for (unsigned int k = 0; k < h.mp_Page->m_uiCurrentPageEntry; k++) {
+            const tPageEntry& e = h.mp_Page->m_pPageEntries[k];
+            const unsigned int id = e.m_uiGUID + (e.m_uiType == kBxStreamData_LightPage ? images : 0);
+            if ((e.m_uiType == kBxStreamData_Image || e.m_uiType == kBxStreamData_LightPage) && id < kGfxWorldTexIds)
+                in[id] |= h.m_bLock ? 2 : 1;
+        }
+    }
+    int n = 0;
+    for (int i = 0; i < kGfxWorldTexIds; i++)
+        n += streamed[i] = tex[i].used && in[i] == 1;
+    return n;
+}
+
+/**
  * The world's textures now against the snapshot's: the state holds their ids (models, the HUD), the renderer's table is
- * this load's. @return how many ids of the snapshot's are another texture now, or none (0: it can go back)
+ * this load's. One the camera had streamed may be away now (round LODGE2): it comes with the camera.
+ * @return how many ids of the snapshot's are another texture now, or none (0: it can go back)
  */
 int OwnTextures(void)
 {
     static sGfxWorldTex now[kGfxWorldTexIds];
     const int n = GfxTextureTable(now);
-    int bad = 0;
-    for (int i = 0; i < kGfxWorldTexIds; i++)
-        if (sOwn.tex[i].used && memcmp(&sOwn.tex[i], &now[i], sizeof now[i]) && bad++ < 4)
+    int bad = 0, away = 0, streamed = 0;
+    for (int i = 0; i < kGfxWorldTexIds; i++) {
+        streamed += sOwn.streamed[i];
+        if (!sOwn.tex[i].used || !memcmp(&sOwn.tex[i], &now[i], sizeof now[i]))
+            continue;
+        if (sOwn.streamed[i] && !now[i].used)
+            away++;
+        else if (bad++ < 4)
             HostLog("snapjoin", "own snapshot: texture %d was \"%.8s\" %dx%d, is \"%.8s\" %dx%d", i, sOwn.tex[i].name,
                     sOwn.tex[i].w, sOwn.tex[i].h, now[i].used ? now[i].name : "(none)", now[i].w, now[i].h);
-    HostLog("snapjoin", "own snapshot: %d textures of the world then, %d now, %d differ", sOwn.ntex, n, bad);
+    }
+    HostLog("snapjoin", "own snapshot: %d textures of the world then (%d streamed around the camera), %d now, %d "
+            "streamed ones away, %d differ", sOwn.ntex, streamed, n, away, bad);
     return bad;
 }
 
@@ -1631,6 +1673,11 @@ int OwnApply(PcNetClient* c, cGame* game, uint64_t now)
         JFail(c, kWhyRanges, now);
         return 0;
     }
+    if (!PcNetPathsKept()) {
+        HostLog("snapjoin", "own snapshot: the path systems are not those of the same locations now");
+        JFail(c, kWhySections, now);
+        return 0;
+    }
     const int moved = OwnHostObjects();
     if (moved < 0) {
         JFail(c, kWhyRanges, now);
@@ -1691,6 +1738,7 @@ int OwnApply(PcNetClient* c, cGame* game, uint64_t now)
     unsigned int kept, foreign;
     if (!StagedApply(c, game, staged, addrs, lens, nd, &shapes, &kept, &foreign, now))
         return 0;
+    PcNetPathsBack();                       // (the snapshot's heap: a commit's path file lies where it was then)
     if (game->mpTrackBigFile)
         game->mpTrackBigFile->Handle = archive;
     QueryList("after the restore");
@@ -2368,6 +2416,8 @@ extern "C" int PcSnapOwnKeep(PcNetClient* c, cGame* game)
     sOwn.world = PcHeapBaseWorld();
     sOwn.npool = PlatPresPoolTable(sOwn.pool, kMaxPool);
     sOwn.ntex = GfxTextureTable(sOwn.tex);
+    StreamedTextures(game, sOwn.tex, sOwn.streamed);
+    PcNetPathsKeep();
     sOwn.nhost = PlatHostObjectTable(sOwn.host, kMaxHost);
     sOwn.hostLo = ~0u;
     sOwn.hostHi = 0;

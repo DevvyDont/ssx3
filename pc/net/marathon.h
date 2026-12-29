@@ -92,6 +92,15 @@ int PcNetMarathonReattaching(void);
 int PcNetPathsSession(struct cRider* rider, int id);
 
 /**
+ * Round LODGE2: the locations' path systems with a co-op rider's own snapshot (pc/net/snapjoin.cpp). They are host
+ * tables of pointers into the arena, where a later load of the world puts a section commit's path file elsewhere: kept
+ * with the snapshot, put back with it (Back). Kept: 1 when this load has the same locations' systems.
+ */
+void PcNetPathsKeep(void);
+int PcNetPathsKept(void);
+void PcNetPathsBack(void);
+
+/**
  * The input bot's target (pc/net/netglue.cpp PcNetGlueBot; round MR2): past a finish line that is not the run's, or
  * while the bot is @p stuck, a point ahead on the track paths of the rider's location (past a line: the run-out to
  * the next station), where the game's AI-path look-ahead stays in the finish area.

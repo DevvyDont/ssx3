@@ -430,6 +430,33 @@ extern "C" void PcHook_marathon_replay_paths(struct cRider* rider, int* ids, int
     sSim.attached[r] = loc;
 }
 
+namespace {
+
+/** Round LODGE2: the path systems of a co-op rider's own snapshot (PcNetPathsKeep): pointers into its arena. */
+struct Kept {
+    cPathSys sets[kLocations];
+    int have[kLocations], gamePaths;
+} sKept;
+
+} // namespace
+
+extern "C" void PcNetPathsKeep(void)
+{
+    memcpy(sKept.sets, sSets, sizeof sKept.sets);
+    memcpy(sKept.have, sHave, sizeof sKept.have);
+    sKept.gamePaths = sGamePaths;
+}
+
+extern "C" int PcNetPathsKept(void)
+{
+    return !memcmp(sKept.have, sHave, sizeof sKept.have) && sKept.gamePaths == sGamePaths;
+}
+
+extern "C" void PcNetPathsBack(void)
+{
+    memcpy(sSets, sKept.sets, sizeof sKept.sets);
+}
+
 extern "C" int PcNetMarathonReattaching(void)
 {
     return sCfg.reattaching;
