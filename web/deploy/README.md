@@ -9,7 +9,7 @@ domain: they come from the box itself at install.
 |---|---|---|
 | `install-web.sh` | (run from a copy) | Sets up or updates the website's part of the box; idempotent |
 | `ssx3-web.service` | `/etc/systemd/system/ssx3-web.service` | The container: the pinned image, its limits and mounts |
-| `ssx3-web-ops` | `/usr/local/sbin/ssx3-web-ops` | `ssx3-ops web ...`: status, health, memory, start / stop, releases |
+| `ssx3-web-ops` | `/usr/local/sbin/ssx3-web-ops` | `ssx3-ops web ...`: status, health, memory, start / stop, releases, patch notes (`news-add`) |
 | `web.caddy` | `/etc/caddy/ssx3/modes/web.caddy` | `ssx3-ops site web`: hub routes, then the site; other names move |
 
 ## On the box

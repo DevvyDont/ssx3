@@ -19,6 +19,8 @@
 #   ssx3-ops web shots-add DIR            round WLB: the leaderboards' track pictures (web/tools/shots.py's set)
 #                                         checked, copied as a new set and in use at once; 3 kept
 #   ssx3-ops web shots-use ID | shots     a kept set in use again; the sets kept, and the one in use
+#   ssx3-ops web news-add VERSION FILE [--replace]   a release's patch notes (Markdown) published on /news: only for
+#                                         the version downloads/current names; --replace: over that version's post
 set -euo pipefail
 umask 027
 
@@ -502,6 +504,58 @@ sys.exit(0 if ok == "ok" else "integrity: " + ok)' $ROOT/backup/web-$t.db || die
     echo "web backup: $f ($(stat -c %s "$f") bytes)"
 }
 
+# A release's patch notes on /news, as /admin/news would publish them (NewsStore.cs, AdminActions.cs): kind "patch", the
+# picker's address and title, an audit line. The author is account 0, "SSX3+ release" (no player's account). Only the
+# release in use for downloads gets them, so notes are never up before their release. A version that has a post, a
+# draft included, is left alone without --replace, which changes its text only (and publishes a draft). web.db is
+# opened as backup() does. The site's cached pages follow by themselves: the home page in 30 s, /news in 10 minutes.
+news_add() {
+    local version=${1:?news-add VERSION FILE [--replace]} file=${2:?news-add VERSION FILE [--replace]} replace=${3:-}
+    local db=$ROOT/data/web.db live x rc=0
+    [ -z "$replace" ] || [ "$replace" = --replace ] || die "news-add: unknown option $replace"
+    [ -f $db ] || die "no web.db yet"
+    [ -f "$file" ] || die "$file: missing"
+    live=$(readlink $ROOT/downloads/current 2>/dev/null || echo none)
+    [ "${live%%+*}" = "$version" ] || die "$version is not the release in use for downloads ($live)"
+    python3 -I - $db "$version" "$file" "$replace" <<'PY' || rc=$?
+import datetime, re, sqlite3, sys
+path, version, file, replace = sys.argv[1:5]
+try:
+    body = open(file, "rb").read().decode("utf-8").replace("\r\n", "\n").strip() + "\n"
+except UnicodeDecodeError:
+    sys.exit("  the notes are not UTF-8")
+if not body.strip() or len(body) > 20000 or "\0" in body:
+    sys.exit(f"  the notes hold {len(body)} characters (1 to 20,000)")
+slug = re.sub("[^a-z0-9]+", "-", "patch " + version.lower()).strip("-")[:60].rstrip("-")
+now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+db = sqlite3.connect("file:" + path + "?mode=rw", uri=True, timeout=10, isolation_level=None)
+db.execute("BEGIN IMMEDIATE")
+old = db.execute("SELECT id, slug FROM news_posts WHERE slug = ? OR (kind = 'patch' AND version = ?)",
+                 (slug, version)).fetchall()
+if old and not replace:
+    sys.exit(f"  {version} has a post already ({old[0][1]}; perhaps a draft): --replace changes its text")
+if len(old) > 1:
+    sys.exit(f"  {version} has {len(old)} posts: change them in /admin/news")
+if old:
+    post, slug = old[0]
+    db.execute("UPDATE news_posts SET body_md = ?, updated_at = ?, published_at = coalesce(published_at, ?), "
+               "was_published = 1 WHERE id = ?", (body, now, now, post))
+else:
+    post = db.execute("INSERT INTO news_posts (slug, kind, version, title, body_md, author_account_id, author_name, "
+                      "created_at, updated_at, published_at, was_published) VALUES (?, 'patch', ?, ?, ?, 0, "
+                      "'SSX3+ release', ?, ?, ?, 1)",
+                      (slug, version, "Patch notes: " + version, body, now, now, now)).lastrowid
+db.execute("INSERT INTO audit_log (at, actor_account_id, actor_name, action, target, reason, detail, result, request_id) "
+           "VALUES (?, 0, 'SSX3+ release', ?, ?, 'the release''s patch notes', ?, 'ok', '')",
+           (now, "news.save" if old else "news.publish", f"news:{post}", slug))
+db.execute("COMMIT")
+db.close()
+print(f"patch notes of {version} published: /news/{slug} ({len(body)} characters; /news shows them within 10 minutes)")
+PY
+    for x in $db-wal $db-shm; do [ ! -e "$x" ] || chown ssx3web:ssx3web "$x"; done
+    [ $rc = 0 ] || die "news-add: nothing published (above)"
+}
+
 cmd=${1:-status}
 shift || true
 case $cmd in
@@ -523,5 +577,6 @@ case $cmd in
     shots-add) shots_add "$@" ;;
     shots-use) shots_use "$@" ;;
     shots) shots ;;
-    *) sed -n '2,21p' "$0"; exit 2 ;;
+    news-add) news_add "$@" ;;
+    *) sed -n '2,24p' "$0"; exit 2 ;;
 esac
