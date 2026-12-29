@@ -19,9 +19,26 @@
 // result, and unmasks them again in the step after it. Symbolize the addresses with
 // `llvm-symbolizer --obj=ssx3_host` (Linux) or the .exe's map. At exit a summary lists every site with its count.
 // Off (the default), nothing is installed and MXCSR keeps its masked default.
+//
+// Round AV4 (docs/port/ANTIVIRUS.md section 10): a development aid. A release (SSX3_RELEASE_BUILD) leaves it out: no switch, no
+// handler, and the two functions of fptrap.h do nothing.
 
 #define _GNU_SOURCE        // REG_EIP / REG_EBP / REG_EFL
 #include "fptrap.h"
+
+#ifdef SSX3_RELEASE_BUILD
+
+void FpTrapThreadInit(void)
+{
+}
+
+unsigned int FpTrapUnmasked(void)
+{
+    return 0;
+}
+
+#else
+
 #include "hostlog.h"
 
 #include <stdint.h>
@@ -344,3 +361,5 @@ __attribute__((constructor(103))) static void FpTrapInit(void)
             level >= 2 ? ", overflow" : "", level >= 3 ? ", underflow, denormal operands" : "",
             gAbort ? " (abort at the first)" : "");
 }
+
+#endif /* SSX3_RELEASE_BUILD */
