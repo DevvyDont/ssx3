@@ -91,6 +91,7 @@ struct HandOff {
     int fetches;                ///< round K9: downloads for this segment (a co-op segment's two careers)
     int session, handed;        ///< the session and segment last handed to the race hand-off
     int joins;                  ///< round LODGE1: the segment's joins at that hand-off
+    bool left;                  ///< round LODGE2: this player left that segment, its partner riding on (the lodge)
     int back;                   ///< segments this process came back from (hub_return)
     bool racing;                ///< a segment's game module was started (its return is a segment's)
     char failWhy[120];          ///< the newest hand-off failure (the page's popup)
@@ -245,6 +246,7 @@ void HandOn()
     gHo.session = gHo.seg.id;
     gHo.handed = gHo.seg.number;
     gHo.joins = gHo.seg.joins;
+    gHo.left = false;
     gHo.pending = false;
     gHo.step = kHanded;
     gHo.racing = PcHubRacing() != 0;
@@ -256,10 +258,22 @@ void HandOn()
 
 void PcHubCtmHeard(const PcHubCtm& s)
 {
+    if (s.id == gHo.session && s.away[0])
+        gHo.left = true;
+    if (s.boundary[0]) {                    // (round LODGE2: over, its server about to go: never one to ride)
+        if (gHo.pending && gHo.seg.id == s.id && gHo.seg.number == s.number) {
+            Wipe(&gHo.seg);
+            gHo.pending = false;
+            gHo.step = kIdle;
+        }
+        return;
+    }
     if (!s.live || s.tokenBytes != kPcHubTokenBytes || s.state != kPcHubCtmRunning)
         return;                             // (a session ending or ended: its last segment is the hub's to end)
-    // (round LODGE1: the segment this player left for its lodge, again: its Continue joins it, the partner riding)
-    const bool rejoin = s.id == gHo.session && s.number == gHo.handed && s.joins > gHo.joins && !gHo.racing;
+    // (round LODGE1: the segment this player left for its lodge, again: its Continue joins it, the partner riding;
+    // round LODGE2: never the partner, whose segment a late answer may still show running after its end)
+    const bool rejoin = s.id == gHo.session && s.number == gHo.handed && s.joins > gHo.joins && gHo.left
+                        && !gHo.racing;
     if (s.id == gHo.session && s.number <= gHo.handed && !rejoin)
         return;                             // (handed on already: a repeat of its event)
     if (gHo.pending && gHo.seg.id == s.id && gHo.seg.number == s.number)

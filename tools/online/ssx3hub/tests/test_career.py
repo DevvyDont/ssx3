@@ -1140,6 +1140,9 @@ def career_self_test():  # noqa: C901
             check(f"LODGE1: {name}: the Continue: the running segment again, loaded as before ({st}, {sg})",
                   st == 200 and mine.get("state") == "running" and sg.get("token") == tok[1].hex()
                   and sg.get("joins") == 1 and sg.get("careers") == was and len(cs.segments) == 1)
+            sg = call(Q, "GET", "/v1/career/session")[1]["session"]["segment"]
+            check(f"LODGE2: {name}: the partner is not told to join again ({sg.get('number')}, {sg.get('joins')})",
+                  sg["number"] == g.number and sg.get("token") and "joins" not in sg)
             wait(P, lambda x: x is None or not cs.away, 30)
             if stage == 80:
                 check(f"LODGE1: it rides again in the same segment ({cs.away}, {len(cs.segments)})",
@@ -1150,6 +1153,11 @@ def career_self_test():  # noqa: C901
             want = (3, 4, "quit") if stage == 80 else (1, 3, "regroup")
             check(f"LODGE1: {name}: its commits, the partner's, the end ({len(rp)}, {len(rq)}, {g.boundary}, "
                   f"{g.refused})", (len(rp), len(rq), g.boundary[0]) == want and not g.refused)
+            late, g.state = g.state, "running"      # (its boundary read, its server not gone yet)
+            over = [g.json(a) for a in (P, Q)]
+            g.state = late
+            check(f"LODGE2: {name}: over, nobody is told to join it", all(
+                "joins" not in x and "token" not in x and x["boundary"]["kind"] == want[2] for x in over))
             if stage == 80:
                 rec = career_store.CAREER_REC.parse(career.CTM.store.file(rp[1]["hash_after"]))["records"]
                 shp = career_store.CAREER_REC.parse(career.CTM.store.file(shop))["records"]

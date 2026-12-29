@@ -1157,7 +1157,7 @@ struct PcHubCtm {
     int segments;               ///< segments started
     // its segment
     int number;                 ///< 1, 2, ... (0: none yet)
-    int joins;                  ///< round LODGE1: the riders who came back into it so far (a member's own return)
+    int joins;                  ///< round LODGE1: this member's own returns into it so far (the running segment only)
     int kind;                   ///< PcHubCtmKind
     int event;                  ///< round K15: an event segment's game event when a backcountry's (4-11), else 0
     int location, start;        ///< where it rides (start -1: the game's; -2: a course's bottom)

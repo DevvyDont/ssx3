@@ -134,7 +134,7 @@ class CtmSegment:
         self.acc, self.parts, self.pend, self.tokens = rs[0], [self], {}, {}
         self.parked = {}                        # round K12: slot -> (kind, location, its last commit): a park line's
         self.stray = set()                      # round LODGE1: slots riding another career than their own (on_unpark)
-        self.joins = 0                          # round LODGE1: the snapshot joins into it so far (the client's cue)
+        self.joins = {}                         # round LODGE1: account -> its returns into it (its client's cue)
         self.rode = False                       # round K15: its race started (a tick ran: there may be progress)
         if len(rs) == 2:                        # round K9: co-op (world segments only: the session's rule)
             self.parts.append(CtmPart(rs[1], sess.hash_of(rs[1]), 1, sess.char_of(rs[1]), self.run_key))
@@ -502,21 +502,21 @@ class CtmSegment:
     def json(self, acc=None):
         out = {"number": self.number, "kind": self.kind, "location": self.location, "start": self.start,
                "state": self.state, "career": self.loaded, "commits": len(self.stored)}
-        if self.joins:
-            out["joins"] = self.joins
+        who = acc.id if acc is not None else self.acc.id
+        if self.joins.get(who) and not self.boundary:   # (round LODGE2: only who comes back, only while it runs: the
+            out["joins"] = self.joins[who]              # partner's game took it for its own cue after a regroup)
         if self.event:                          # round K15: a backcountry's event (4-11), for the client's texts
             out["event"] = self.event
         if len(self.parts) == 2:                # round K9: the careers by slot (both clients load both)
             out["careers"] = [part.loaded for part in self.parts]
-        slot, token = self.tokens.get(acc.id if acc is not None else self.acc.id, (self.slot, None))
-        if self.state == "running" and token is not None:
+        slot, token = self.tokens.get(who, (self.slot, None))
+        if self.state == "running" and token is not None and not self.boundary:     # (over: nobody connects to it)
             out.update({"server": self.server, "slot": slot, "token": token.hex(),
                         "race_id": self.run_key, "wire_id": self.wire_id, "expires_ms": CTM_TOKEN_S * 1000})
         if self.boundary:
             out["boundary"] = {"kind": self.boundary[0], "arg": self.boundary[1], "location": self.boundary[2]}
         if self.result:
             out["result"] = self.result
-        who = acc.id if acc is not None else self.acc.id
         if who in self.records_by or who in self.xp_by:     # round K11: a co-op event: each player's own
             if self.records_by.get(who):
                 out["records"] = dict(self.records_by[who])
@@ -707,7 +707,8 @@ class CtmSession:
         how = self.away.get(acc.id)
         if (snapjoin and ((CTM_SNAPJOIN and how == "dropped") or (CTM_LODGEJOIN and how == "lodge"))
                 and self.state == "running"
-                and seg is not None and seg.kind == "world" and seg.state == "running" and len(seg.parts) == 2
+                and seg is not None and seg.kind == "world" and seg.state == "running" and not seg.boundary
+                and len(seg.parts) == 2
                 and acc.id in seg.tokens):
             part = next(x for x in seg.parts if x.acc is acc)
             if how == "lodge" and part.last_hash != self.hash_of(acc) and not seg.career_to_server(
@@ -715,7 +716,7 @@ class CtmSession:
                 return self.regroup(acc, why, snapjoin=False)
             self.away[acc.id] = "snapjoin"
             self.lodge.pop(acc.id, None)
-            seg.joins += 1                      # (its client takes the segment it left again)
+            seg.joins[acc.id] = seg.joins.get(acc.id, 0) + 1    # (its client takes the segment it left again)
             self.snapjoin[acc.id] = time.monotonic()
             self.rejoin.add(acc.id)             # (a fallback regroup: it rides the next segment)
             try:
