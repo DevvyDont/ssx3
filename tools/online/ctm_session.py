@@ -394,6 +394,19 @@ class Run:
             self.until(lambda: self.server_log().find(r"server: listening on"), 30)
         return s
 
+    def linger(self, seg, secs):
+        """Segment SEG's server held still for SECS as its race is over (SIGSTOP), as a slow machine's: the hub says
+        the segment runs, and that it has ended, for so long (round LODGE2: the partner's game took it again)."""
+        log = Log(seg["log"])
+        if not self.until(lambda: log.find(r"^\[race\] race \d+ over after"), 90, 0.02):
+            return self.note(f"  segment {seg['number']} did not end")
+        try:
+            os.kill(seg["pid"], signal.SIGSTOP)
+            time.sleep(secs)
+            os.kill(seg["pid"], signal.SIGCONT)
+        except OSError as e:
+            self.step(f"segment {seg['number']}'s server held for {secs} s after its race", False, str(e))
+
     def ticks(self, seg=None):
         """The newest race tick segment SEG's server (default the newest) logged, -1 before its start."""
         seg = seg or self.segment()
@@ -1079,16 +1092,13 @@ LODGE_DOORS = ((1500, 0), (10800, 1), (16200, 0))
 
 def lodge(r):
     """The lodge: a player rides to its door while the other rides on, shops (by the game's own screens, then a look by
-    a test step, then nothing) and comes back into the running segment: nobody else loads (round LODGE1)."""
-    a, b = r.a1, r.b1
+    a test step, then nothing) and comes back into the running segment: nobody else loads (round LODGE1).
+    Alone, not after `start`: the visits are in both games' first ride (round LODGE2: its load was not as the later)."""
     doors = ",".join(f"{t}:{k}" for t, k in LODGE_DOORS)
-    r.server_env(world__SSX3_CTM_LODGE_TEST=doors)
-    for c in (a, b):
-        c.send(f"env SSX3_CTM_LODGE_TEST={doors}")
-    seg = go(r, a, 17)
-    r.server_env()
+    seg = lodge_ride(r, doors)
     if not seg:
         return
+    a, b = r.a1, r.b1
     b.send("auto 0", "pad 23=1")                # (it brakes: idle, it slides into an event gate within a minute)
     a.send("auto 0", "pad 22=1")
     lodge_visit(r, seg, a, b, doors, "screens")
@@ -1096,6 +1106,44 @@ def lodge(r):
     lodge_visit(r, seg, a, b, doors, "")
     r.hashes("after three lodge visits")
     r.store_check("after three lodge visits")
+    lodgefar(r)
+
+
+def lodgefar(r):
+    """Down Happiness to the Green Base Station (4 minutes), then its lodge (a test door): the return loads the world
+    at its start, so what the camera had streamed at the leave is not there (round LODGE2: that was a regroup)."""
+    a, b = r.a1, r.b1
+    doors = "16000:0"                           # (the autopilot is at the station from 13800-15100 to 18200-19400)
+    seg = lodge_ride(r, doors, loc=14)
+    if not seg:
+        return
+    b.send("auto 0", "pad 23=1")
+    a.send("pad", "auto 1")
+    a.parked_at = 0
+    lodge_visit(r, seg, a, b, doors, "")
+    m = r.until(lambda: a.log.find(r"own snapshot: .* (\d+) streamed ones away, (\d+) differ", a.page), 5)
+    r.step("the camera's streamed textures were away at the return", m and int(m.group(1)) > 0 and m.group(2) == "0",
+           m.group(0)[14:] if m else "no such line")
+    r.hashes("after a visit from down a course")
+
+
+def lodge_ride(r, doors, server=None, client=(), loc=17):
+    """Both ride LOC's world (the Green Base Station's) with the test DOORS (SSX3_CTM_LODGE_TEST), the server's further
+    switches SERVER and the second player's CLIENT; without a session yet, as both games' first ride. @return it"""
+    first = r.a1.proc is None
+    if first:
+        r.begin()
+    r.server_env(world__SSX3_CTM_LODGE_TEST=doors, **(server or {}))
+    for c in (r.a1, r.b1):
+        c.send(f"env SSX3_CTM_LODGE_TEST={doors}")
+    if client:
+        r.b1.send(*client)
+    r.b1.page = r.b1.log.mark()
+    seg = ride_together(r) if first else go(r, r.a1, loc)
+    r.server_env()
+    if first:
+        r.need(f"the games' first ride is {PLACES[loc]}'s", seg["location"] == loc, str(seg["location"]))
+    return seg
 
 
 def lodge_visit(r, seg, who, other, doors, buys):
@@ -1174,18 +1222,13 @@ def lodge_visit(r, seg, who, other, doors, buys):
 
 def lodgefail(r):
     """A return from the lodge that cannot join the running segment, each step of it forced to fail, a visit over the
-    cap, a new process: the regroup, with what was bought and what the partner earned (round LODGE1)."""
+    cap, a new process: the regroup, with what was bought and what the partner earned (round LODGE1); the partner's own
+    way into it (round LODGE2). Alone, not after `start`: the first step is in both games' first ride."""
     a, b = r.a1, r.b1
     steps = os.environ.get("CTM_STEPS", "keep,list,restore,hash,career,cap,newgame").split(",")
     for step in steps:
-        cap = {"world__SSX3_NET_LODGE_TICKS": "60"} if step == "cap" else {}
-        r.server_env(world__SSX3_CTM_LODGE_TEST="600:1", **cap)
-        for c in (a, b):
-            c.send("env SSX3_CTM_LODGE_TEST=600:1")
-        b.send(f"env SSX3_NET_SNAPJOIN_FAIL={step if step not in ('cap', 'newgame') else ''}")
-        b.page = b.log.mark()
-        seg = go(r, a, 17)
-        r.server_env()
+        seg = lodge_ride(r, "600:1", {"world__SSX3_NET_LODGE_TICKS": "60"} if step == "cap" else {},
+                         [f"env SSX3_NET_SNAPJOIN_FAIL={step if step not in ('cap', 'newgame') else ''}"])
         if not seg:
             return
         a.send("auto 0", "pad 23=1")
@@ -1209,15 +1252,21 @@ def lodgefail(r):
             career_page(r, b, rider=False)
             r.until(lambda: b.log.find(r"ui: career: parked", b.page) or not b.alive(), 60)
             time.sleep(1.5)
-        t0 = time.monotonic()
+        t0, on = time.monotonic(), a.log.mark()
         for c in (a, b):
             c.send("env SSX3_CTM_LODGE_TEST=" if step == "newgame" else "auto 0")
         b.send("hub focus:cont," + CLICK)
+        r.linger(seg, 5)
         nxt = r.next_segment(seg, 120)
         rides = nxt and nxt["riders"] == 2 and r.ridden(nxt)
         took = time.monotonic() - t0            # (over a minute: a failure nobody was told of, ended by a clock)
         r.step(f"{step}: the regroup: both ride the next segment", rides and took < 60,
                f"{took:.1f} s" if nxt else "no segment")
+        way = [int(x.group(1)) for x in a.log.all(r"session \d+'s segment (\d+) .*to the race hand-off", on)]
+        lost = a.log.find(r"no reply from the game server|You dropped", on)
+        r.step(f"{step}: {a.name}'s game goes from the ended segment straight into the next",
+               nxt and way == [nxt["number"]] and not lost,
+               f"handed on: {way}" + (f"; {lost.group(0)}" if lost else ""))
         com = [c["hash_after"] for c in r.careers()[b.name]["commits"]]
         r.step(f"{step}: {b.name} rides what it bought", nxt and head in com and
                r.hublog.find(rf"segment {nxt['number']} .*") and r.summary(b.name)["money"] >= now,
@@ -2512,7 +2561,7 @@ SCENARIOS = {f.__name__: f for f in (start, world, vote, apart, grudge, challeng
                                      solo_start, dropin, solofree, lostfinal, killed, loadleave, loss7, loss10, loss120,
                                      eventloss, quits, crash, hubstop, hubkill, finish, records, release, locked2,
                                      peak1race, peak1free, peak2race, peak2free, peak3race, peak3free, spend, stations,
-                                     duel, lostrun, lodgeprobe, lodgefail, conquered,
+                                     duel, lostrun, lodgefar, lodgeprobe, lodgefail, conquered,
                                      third, lobbycrash, firstride, skipopening, solo23,
                                      duelrace, free23, allpeaks, onecareer, riders, offline, wononly, woncoop, medals,
                                      hold)}
@@ -2521,7 +2570,7 @@ SCENARIOS = {f.__name__: f for f in (start, world, vote, apart, grudge, challeng
 # Real time only (--speed). Judged by the clock on the wall: a loss, a timeout, what an evening costs. And the lodge: its
 # steps take real seconds while the partner rides on, at N times the distance (at 4 it rode into an event gate).
 REAL_TIME = {"usage", "clock", "killed", "loss7", "loss10", "loss120", "eventloss", "crash", "hubstop", "hubkill",
-             "lobbycrash", "vote", "lodge", "spend", "lodgeprobe", "lodgefail",
+             "lobbycrash", "vote", "lodge", "lodgefar", "spend", "lodgeprobe", "lodgefail",
              "stations", "riders", "onecareer", "wononly", "woncoop",
              "offline", "skipopening"}
 

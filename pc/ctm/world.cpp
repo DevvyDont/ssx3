@@ -59,6 +59,7 @@
 #pragma clang diagnostic pop
 
 #include "../../host/plat/hostlog.h"
+#include "../net/nethub.h"
 #include "../net/race.h"
 #include "../net/rollback.h"
 #include "ctm.h"
@@ -570,7 +571,8 @@ int TestAnswer(int nth, int kind)
  * Round K5 (a test, a client): SSX3_CTM_MENU_TEST=TICK:FRAMES:KEY.KEY...[;...] presses the pad's KEYs (start, cross,
  * circle, triangle, square, up, down, left, right) one every FRAMES frames from world tick TICK on, the frames counted
  * while the world is frozen too: the pause menu and the map driven as a player would. Entry N (from 0, ';'-separated)
- * is the process's world segment N's; an empty entry presses nothing there.
+ * is the process's world segment N's; an empty entry presses nothing there. A rider coming back into a running segment
+ * (round LODGE2) presses once it rides again.
  */
 void MenuTestParse(const char* all)
 {
@@ -1967,7 +1969,9 @@ extern "C" void PcCtmFrame(struct cGame* game)
         }
         sC.pauseFrame++;
     }
-    if (!sC.authority && sC.menuAt >= 0 && game && (sC.menuFrame > 0 || Tick() >= sC.menuAt)) {
+    int cover;
+    if (!sC.authority && sC.menuAt >= 0 && game && (sC.menuFrame > 0 || (Tick() >= sC.menuAt
+        && !PcNetCatchUpCover(&cover) && !PcCtmWorldRiderParked(RiderOfSlot(PcRaceLocalSlot()))))) {
         if (sC.menuFrame % sC.menuEvery == 0) {     // round K5: the menus by the pad (the world may be frozen)
             const int k = sC.menuFrame / sC.menuEvery;
             HostLog("ctm", "SSX3_CTM_MENU_TEST: press %d of %d (%#x) at tick %d", k + 1, sC.menuKeys, sC.menuKey[k],

@@ -10,8 +10,8 @@ a scripted ride (SSX3_NET_PAD) and the development switches named below, the ser
 games and the hub closed and started again between them (the session waits, paused):
   1. sign in, become friends, a party of two, ride together (Happiness), a commit after a minute
   2. Continue at Crow's Nest; one at its Big Air's gate, the other joins (Cross); the event to its end; the mountain
-  3. Continue at the Green Base Station; one rides into the lodge, buys and wears, joins again; one quits, the other
-     rides on alone and quits
+  3. Continue at the Green Base Station; one rides into the lodge, buys and wears, and rides again in the same segment
+     (a new one is a regroup: a FAIL); it quits, the other rides on alone and quits
 Then both careers against every server's commit files, and the event on its board.
 Switches: at the gate (SSX3_CTM_GATE_ASK_TEST), the event's points (SSX3_CTM_TEST_SCORES, SCORES1), what is bought
 in the lodge (SSX3_CTM_LODGE_TEST), the pause menu's keys (SSX3_CTM_MENU_TEST).
@@ -275,7 +275,7 @@ def play(a, b):
     a.start("ctm:open,ctm:wait:parked,sleep:14,ctm:continue:17,ctm:segments:1,ctm:wait:parked,sleep:1,ctm:lodge,"
             "ctm:order:done,sleep:1,ctm:continue", SSX3_CTM_LODGE_TEST="attr:0:1,first",
             SSX3_CTM_MENU_TEST=";60:72:start.up.cross")
-    b.start("ctm:open", SSX3_CTM_MENU_TEST=";;60:72:start.up.cross")
+    b.start("ctm:open", SSX3_CTM_MENU_TEST=";60:72:start.up.cross")
     w = next_segment(1, "world", 17, 2, 180, "Continue: both at the Green Base Station")
     before = character(store(), a.name, 4).get("money", 0)
     ok = until(lambda: re.search(r"park slot 0 kind lodge", text(w[7])), 60)
@@ -284,8 +284,16 @@ def play(a, b):
     after = character(store(), a.name, 4).get("money", 0)
     step("the lodge: an attribute and an item bought, the item worn", ok and ok.group(1) == "done" and after < before,
          f"${before} -> ${after}" + ("" if ok else "; no order"))
-    next_segment(2, "world", None, 2, 120, "back from the lodge: both ride again")
-    next_segment(3, "world", None, 1, 90, "one quits (the pause menu): the other rides on alone")
+    # (round LODGE2: it joins the segment it left; a second one here is the regroup, its fallback)
+    ok = until(lambda: re.search(r"unpark slot 0 race_tick (\d+)", text(w[7])) or len(segments()) > 1, 120)
+    end = re.search(r"\[ctm\] boundary (\w+)", text(w[7]))
+    same = ok and ok is not True and len(segments()) == 1 and ridden(w, 2)
+    step("back from the lodge: both ride again, in the same segment", same, f"race tick {ok.group(1)}" if same else
+         f"segment 1 ended: {end.group(1)}" if end else "no return", need=True)
+    next_segment(2, "world", None, 1, 90, "one quits (the pause menu): the other rides on alone")
+    end = re.search(r"\[ctm\] boundary (\w+) arg (\d)", text(w[7]))
+    step("the segment both rode ended by that Quit", end and end.groups() == ("quit", "0"),
+         f"{end.group(1)}, slot {end.group(2)}" if end else "no boundary")
     ok = until(lambda: re.search(r"ctm \d+: ended \((.*?)\)", hub_log()), 60)
     step("the other quits: the session is over", ok, ok.group(1) if ok else "")
 
