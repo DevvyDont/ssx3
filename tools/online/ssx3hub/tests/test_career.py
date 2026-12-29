@@ -591,8 +591,17 @@ def career_self_test():  # noqa: C901
                   17 | (career_sessions.CTM_START_EVENT + 1) << 8) == {"kind": "world", "location": 17, "start": -1})
         check("a Transport to a start point: the world there",
               career_sessions.ctm_transport_next(17 | 4 << 8) == {"kind": "world", "location": 17, "start": 3})
+        # a lobby's event leaves its race on the account: under way it refuses a session, finished it doesn't
+        left = []
+        ev = type("Ev", (), {"state": "racing", "vote_open": False, "votes": {A.id}, "id": 1, "spectators": (),
+                             "push_vote": lambda self: left.append(1)})()
+        A.race = ev
+        check("a session with an event under way: 409 busy",
+              call(A, "POST", "/v1/career/sessions", {"character": 4}) == (409, {"error": "busy"}))
+        ev.state, ev.vote_open = "done", True   # (its Race Again vote open: left by the start)
         st, o = call(A, "POST", "/v1/career/sessions", {"character": 4})
-        check(f"POST /v1/career/sessions: 200 ({o})", st == 200)
+        check(f"POST /v1/career/sessions after a finished event: 200 ({o})", st == 200)
+        check("... and it left the event's vote", A.race is None and not ev.votes and left == [1])
         check("a second session: 409", call(A, "POST", "/v1/career/sessions", {"character": 4})[0] == 409)
         check("Quick Match during a session: 409 in_session", call(A, "POST", "/v1/queue", {})[1].get("error")
               == "in_session")
@@ -825,6 +834,7 @@ def career_self_test():  # noqa: C901
               == 400)
         check("K9: co-op with nobody: 404", call(P, "POST", "/v1/career/sessions", {"character": 4, "coop": 1})[0]
               == 404)
+        P.race = Q.race = type("Ev", (), {"state": "done", "vote_open": False})()   # (both back from a lobby's event)
         st, o = call(P, "POST", "/v1/career/sessions", {"character": 4, "coop": Q.id})
         check(f"K9: the first request waits for the partner's ({o})", st == 200 and o["session"] is None
               and o["pairing"]["partner"] == Q.id and call(P, "GET", "/v1/career/session")[1].get("pairing"))

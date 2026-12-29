@@ -300,7 +300,7 @@ def ctm_route(method, p, acc, body):
             raise core.Fail(503, "maintenance", core.S.maintenance)
         if sess is not None:
             raise core.Fail(409, "in_session", "Your career session is still on.")
-        if acc.race is not None or acc.lobby is not None:
+        if ctm_elsewhere(acc):
             raise core.Fail(409, "busy", "Leave your lobby or event first.")
         if (CTM.equip.get(acc.id) or {}).get("state") == "running" or acc.id in CTM.making:
             raise core.Fail(409, "order_running", "Your last order is still being checked.")  # round K7
@@ -311,6 +311,7 @@ def ctm_route(method, p, acc, body):
             return ctm_party_start(acc, ch)
         if body.get("coop") is not None:        # round K9: a co-op session
             return ctm_pair(acc, ch, body.get("coop"))
+        parties.vote_withdraw(acc)
         sess = career_sessions.CtmSession(acc, ch)
         CTM.sessions[acc.id] = sess
         CTM.queue.append(sess)
@@ -373,9 +374,9 @@ def ctm_route(method, p, acc, body):
             return {"session": sess.json(acc)}
         if sess is None or sess.state != "parked":
             raise core.Fail(409, "not_parked", "No career session waits.")
-        if any(a.race is not None or a.lobby is not None for a in sess.members()):     # (round K15)
-            raise core.Fail(409, "busy", "Leave your lobby or event first." if acc.race is not None or acc.lobby
-                            is not None else "Your partner is busy.")
+        if any(ctm_elsewhere(a) for a in sess.members()):       # (round K15)
+            raise core.Fail(409, "busy", "Leave your lobby or event first." if ctm_elsewhere(acc)
+                            else "Your partner is busy.")
         if (sess.order or {}).get("state") == "running" \
                 or any((x or {}).get("state") == "running" for a in sess.members()     # (round K15: either player's)
                        for x in (sess.order_by.get(a.id), CTM.equip.get(a.id))):
@@ -386,6 +387,8 @@ def ctm_route(method, p, acc, body):
         if not isinstance(loc, int) or not 0 <= loc < career_sessions.CTM_LOCATIONS or not isinstance(start, int) \
                 or not -1 <= start <= 250:
             raise core.Fail(400, "bad_request", "location 0-21, start -1-250")
+        for a in sess.members():
+            parties.vote_withdraw(a)
         sess.next = {"kind": "world", "location": loc, "start": start}
         st = sess.station                       # round K6: ride on from a station's menu: past its door once
         if st is not None and loc == st["location"] and start == -1:
@@ -453,6 +456,12 @@ def ctm_lodge_of(sess, acc):
     return None
 
 
+def ctm_elsewhere(acc):
+    """ACC is in a lobby or its event is under way: no career session starts. A lobby's finished event stays in acc.race
+    (social.in_race), so only the race's state tells; an open Race Again vote is left at the start (vote_withdraw)."""
+    return acc.lobby is not None or parties.race_running(acc)
+
+
 def ctm_party_start(acc, ch):
     """Round K12 (CTM3_DESIGN.md 2.3; SOCIAL.md 4): POST /v1/career/sessions {character, party: true}: ride together
     with the other rider of ACC's party of two: when that rider rides a solo session, ACC drops in (its next segment
@@ -466,6 +475,7 @@ def ctm_party_start(acc, ch):
     if host is not None:
         if host.partner is not None or host.state == "ended":
             raise core.Fail(409, "partner_busy", "Your partner is busy.")
+        parties.vote_withdraw(acc)
         host.partner, host.character2, host.hash2 = acc, ch, None
         host.away[acc.id] = "joining"
         CTM.sessions[acc.id] = host
@@ -511,10 +521,12 @@ def ctm_pair(acc, ch, pid):
         CTM.pairs[acc.id] = {"partner": pid, "character": ch, "at": time.time()}
         core.log(f"ctm: {acc.name} asks for a co-op session with {other.name} (character {ch})")
         return {"session": None, "pairing": dict(CTM.pairs[acc.id])}
-    if CTM.sessions.get(pid) is not None or other.race is not None or other.lobby is not None:
+    if CTM.sessions.get(pid) is not None or ctm_elsewhere(other):
         raise core.Fail(409, "partner_busy", "Your partner is busy.")
     del CTM.pairs[pid]
     CTM.pairs.pop(acc.id, None)
+    for a in (other, acc):
+        parties.vote_withdraw(a)
     sess = career_sessions.CtmSession(other, want["character"], acc, ch)
     CTM.sessions[other.id] = CTM.sessions[acc.id] = sess
     CTM.queue.append(sess)
