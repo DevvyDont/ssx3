@@ -570,8 +570,8 @@ has a history either; nothing carries a Mark of the Web, as with most launchers.
    it is the first thing to do: it is the strangest state the process is in when the cloud is asked.
 1b. **WinHTTP the usual way** (hubhttp.cpp:292): `WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY`, which Microsoft names as the one to use since
    Windows 8.1 [W 17], and an agent with the product's name and version, as the launcher's. A player who needs a proxy can't
-   reach the hub from the game today: reason enough. **Done 2026-12-29** (after AV4), not on real Windows yet: the next
-   release's session looks at the first sign-in's time too (looking for a proxy can take seconds on some networks).
+   reach the hub from the game today: reason enough. **Done 2026-12-29** (after AV4). The same calls timed
+   on the second PC: 0.25 s for the first request, 0.05 s without the proxy search, the same after it (it can take seconds on some networks).
 1c. **The sign-in channel over standard input and output,** the usual way for a parent and its child, instead of handle numbers in
    an environment variable. It isn't common to the three detections, so it is for tidiness only.
 1d. **The heap-corruption handler** (wincrash.c:477): once NOFAULT is in, the only vectored handler left. Windows Error Reporting
