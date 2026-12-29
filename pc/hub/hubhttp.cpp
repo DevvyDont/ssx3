@@ -284,20 +284,6 @@ struct WinHttp {
 } gWin;
 pthread_mutex_t gWinMu = PTHREAD_MUTEX_INITIALIZER;
 
-bool WinLoad()
-{
-    pthread_mutex_lock(&gWinMu);
-    if (!gWin.tried) {
-        gWin.tried = true;
-        gWin.session = WinHttpOpen(L"SSX3-PC", WINHTTP_ACCESS_TYPE_NO_PROXY, WINHTTP_NO_PROXY_NAME,
-                                   WINHTTP_NO_PROXY_BYPASS, 0);
-        gWin.ok = gWin.session != 0;
-        HostLog("hub", "http: WinHTTP %s", gWin.ok ? "ready" : "not available");
-    }
-    pthread_mutex_unlock(&gWinMu);
-    return gWin.ok;
-}
-
 /** @p s (ASCII) as UTF-16 into @p w (@p n wide characters). */
 const wchar_t* Wide(const char* s, wchar_t* w, int n)
 {
@@ -306,6 +292,24 @@ const wchar_t* Wide(const char* s, wchar_t* w, int n)
         w[i] = (wchar_t)(unsigned char)s[i];
     w[i] = 0;
     return w;
+}
+
+bool WinLoad()
+{
+    pthread_mutex_lock(&gWinMu);
+    if (!gWin.tried) {
+        gWin.tried = true;
+        // The product and its version, as the launcher's agent; the proxy is the PC's own setting (Windows 8.1 on).
+        char agent[96];
+        wchar_t wide[96];
+        snprintf(agent, sizeof agent, "SSX3Plus-Game/%s", HostBuildLabel());
+        gWin.session = WinHttpOpen(Wide(agent, wide, 96), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME,
+                                   WINHTTP_NO_PROXY_BYPASS, 0);
+        gWin.ok = gWin.session != 0;
+        HostLog("hub", "http: WinHTTP %s", gWin.ok ? "ready" : "not available");
+    }
+    pthread_mutex_unlock(&gWinMu);
+    return gWin.ok;
 }
 #endif
 
