@@ -1446,6 +1446,41 @@ proves the trusted pipeline end to end; co-op builds on it.
     meter and riders without their clothes: every hash right, only a picture showed it. A co-op world now takes the
     lowest free id from `kWorldTexture` up, all else the ids below (`GfxTextureSide`), and a return whose textures are
     not the snapshot's by id, name and size is a regroup (`OwnTextures`).
+  - **But not the camera's (round LODGE2).** The hull pages' images and light maps stream around each machine's own
+    camera and go 11 ticks after it leaves (RESIDENCY.md 4.3); their table stays live across a restore, and an image's
+    id is its number on the disc. The check above took them for the world's: a regroup for every rider who had ridden
+    down a course before the lodge (102 of 262 textures away), and on the server for one who had not (8 of 243: most
+    likely its last page still on its way at the barrier; the same build has all 243 here). `StreamedTextures` marks
+    them by the page they came in; an image of a section's own (locked) page must be there as before.
+  - **The locations' path systems** (pc/net/marathon.cpp `sSets`) are a host table of pointers into the arena. A
+    section commit during the ride puts a path file elsewhere than the same commit replayed at the return's start, so
+    after the restore they pointed at other bytes: no session point 0, a desync at the unpark, a crash at the next
+    leave. Kept with the snapshot and put back with it (`PcNetPathsKeep`, `PcNetPathsBack`).
+  - **The painter queries' list (round LODGE2): the one crash in 29 far visits.** The game links its world painter
+    queries in one list. The first six are the sound's, in the presentation pool, which stays this load's; the 73 of
+    the world lights and the render state lie in the arena's 32-byte blocks. A load gives those blocks out in another
+    order now and then, some 0x20 steps up or down (most likely the section load's timing, not measured), with the
+    same slots in use, so the layout's hash is equal. After the restore the sixth query still pointed at this load's
+    first one of the arena. That one further down the list than the snapshot's first: the nodes before it are lost,
+    nothing shows it (3 returns of 16 audited; 4 of 12 far visits with the fix put a link right), and the next leave
+    crashes in the destructor's walk. Not in the list: it points at another object, and `cWorldPainterMan::reset`
+    crashes at the unpark. The list is now kept at the leave (`QueryWalk`), compared with this load's by type before
+    anything is written (`QueryPlan`), linked again after the restore and read once more (`QueryPut`): one link to put
+    right; the sound's queries keep their data in the pool too. A list that is not the leave's is a regroup; it is
+    linked whole first, because leaving the world walks it.
+  - **What else points from live memory into the arena** (`SSX3_NET_SNAPJOIN_AUDIT=1`: by name, at bytes the restore
+    changes). A block of 8 to 512 bytes may hold another object after the restore; larger ones lie where they were.
+    - `WorldPainterQuery`: the above. `cPS2ChunkResolve`, the renderer's, live: the world and the texture manager, a
+      32- and a 256-byte block; put right too (`ResolverPut`). No return was seen with these moved but in the test.
+    - `mBankMonitorInstance`: the riders' positions; `stream manager`: the world cache. Large blocks: right as they are.
+    - `PS2GraphicsMan`: the texels and palettes its textures were made from, read once, then (the terrain's,
+      which `GetTexel` reads again, were not among them).
+    - `snd .bss`: `rendermode` 68, 320 reads as an address. The rest (the stream, sample, speech and music buffers, the
+      streamed pages): file data past their headers, mostly odd values.
+    - The host's own data: the rollback's kept ranges (set by this load, all in large blocks), its AI pointer (its ring
+      starts anew after a join), the free ride's start points (written again before each use), the path systems (above).
+  - **To test it:** `SSX3_HEAP_SHIFT=N` puts a load's queries N blocks further up, `N,all` its other 32- and 256-byte
+    blocks too; `lodgeshift` (ctm_session.py) makes returns with them lower and higher than at the leave.
   - **What is still moved by hand:** pointers to the host's objects, and pointers into the presentation pool, which
     take this load's value at the same place or are found by the block's name and size (`PoolPointers`). Before
     this and the line above, the second leave after a return crashed in the world painter's list, 3 runs of 3; which
@@ -1469,7 +1504,7 @@ proves the trusted pipeline end to end; co-op builds on it.
   - **Limits:** 16 visits a segment and rider; a re-run of a world segment's input log would not know a visit's
     career (world segments write none).
   - Test switches: `SSX3_NET_LODGEJOIN=0` (server) or `SSX3_HUB_LODGEJOIN=0`: every return regroups;
-    `SSX3_NET_LODGE_TICKS`: the longest visit; `SSX3_NET_SNAPJOIN_FAIL=keep|list|restore|hash|career`.
+    `SSX3_NET_LODGE_TICKS`: the longest visit; `SSX3_NET_SNAPJOIN_FAIL=keep|list|restore|queries|hash|career`.
 - **K11b's notes for later rounds** (fork pc/ctm/event_trick.cpp's and event_peak.cpp's co-op parts, event.cpp's
   co-op ranking and `PcCtmEventCoopResult`'s kind, world.cpp's Transport lock, coophud.cpp's texts by kind, four
   `PC_HOOK` lines in src/main/gamemode.cpp; hub_stub.py; HUB.md 86; tests in the report):

@@ -5864,7 +5864,10 @@ segments; an event segment's drop is K12's park and regroup; solo, races, Free R
   the joiner refuses received words of two pointer shapes (CTM3_TECH.md 11, K12c's notes: what remains).
 - **Round LODGE1: back from the lodge** (`CTM_LODGEJOIN`, on; `SSX3_HUB_LODGEJOIN=0`: the regroup): a member in its
   lodge whose partner rides the world on gets the running segment again on Continue, with `joins` one higher (its
-  client's cue to take the same segment again) and the careers the segment was loaded with. When the lodge changed its career, the hub first
+  client's cue to take the same segment again) and the careers the segment was loaded with. Round LODGE2: `joins` is in
+  that member's view alone and only while the segment runs; a segment with a `boundary` is over and has no `token`
+  either, and the game takes a segment again only when it was itself away from it. (Both members had `joins`, and the
+  partner, sent to the menus by a regroup, handed itself to the ended segment and missed the next.) When the lodge changed its career, the hub first
   writes the file beside the segment's own and `career SLOT HASH` into the server's control file. The server's
   `[ctm] unpark slot S race_tick T career H|- after commit N` names the career the rider rides from there: the part's
   commits must be made from it. Another one than the account's own: the regroup, its commits left out and the
