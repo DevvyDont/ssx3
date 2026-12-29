@@ -28,3 +28,8 @@ renderText__13cOVStateHUD1PP5cFontPC7tHUDDefiifPCciPC8t2VectorT8PC5tARGBP5tRecti
 renderTrickLevel__13cOVStateHUD1PPciiP8t2VectorT4f      plat/gfx  the trick-level stars, joining the flight they are centred on (Q1)
 getPos__C7tHUDDefR8t2Vector                      plat/gfx  a HUD element's position, noting the element its draws come from (U1)
 _Z6AIrandv                    pc/net/race  AIrand: per-rider streams in a descriptor race (DESIGN §4.4); else as the PS2
+TIMER_init              plat/core   the EE's timer 1 registers: host/plat/libtimer.c calls eedevices.c, no hardware address
+TIMER_restore           plat/core   the EE's timer 1 registers (libtimer.c)
+tmrint                  plat/core   the EE's timer 1 registers, every library tick (libtimer.c)
+dma_waitFromScratchpadIdle  plat/core  polls D8_CHCR: a transfer on the host is complete when it starts (libtimer.c)
+dma_waitToScratchpadIdle    plat/core  polls D9_CHCR (libtimer.c)

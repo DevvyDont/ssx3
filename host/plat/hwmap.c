@@ -5,28 +5,29 @@
 // each window is zeroed read-write memory mapped at its PS2 address before any constructor of the game runs, so the
 // scratchpad is ordinary RAM at 0x70000000 and a poll of an idle status register reads zero.
 //
-// Registers that must behave (a DMA start bit that has to clear, a timer that counts, a GS status a loop waits on)
-// sit on trapped pages: a write (and on the timer pages a read too) faults, the handler unprotects the page and
-// single-steps the faulting instruction (EFLAGS.TF), and the SIGTRAP after it applies the register's behaviour
-// (eedevices.c) and protects the page again. No instruction is decoded. Each behaviour is the minimum an init or a
-// poll needs (BOOT.md); there is no VIF / GIF / GS command emulation. Windows can do the same with a vectored
-// exception handler and the trap flag.
+// Round NOFAULT (docs/port/WIN32.md, "Hardware registers"): no code of the game that runs on the host reads or writes a
+// register at its address any more: the functions that did have host versions (libtimer.c) that call eedevices.c, whose
+// registers are ordinary memory. So the register windows (0x10000000, 0x12000000) are address space without access,
+// and an access to one ends in the crash report, with the register's name (HwDescribe). A release does nothing else.
 //
-// This is boot scaffolding: the users of this hardware (cPS2GraphicsMan, RealCore TIMER_, the DMA helpers) move to
-// EA's platform seams (a null or real graphics manager, a host TIMER_), and the trap layer stays as a logging safety
-// net. Every trapped access is counted per register; HwDumpCounts prints the counts at exit, on SIGUSR1, and on
-// SIGTERM / SIGINT / SIGABRT and a crash (then the process ends as the signal says): the inventory of the hardware
-// the host still touches. Faults outside the trapped pages go to the previous handler (a crash reporter, or the
-// default action); they are never swallowed.
+// The watch (development builds, SSX3_RELEASE_BUILD not defined; SSX3_HW_WATCH=0 turns it off, to run as a release
+// does) is the net that finds an access nobody has replaced yet: the access faults, the handler opens the page with the
+// registers' values, single-steps the instruction (EFLAGS.TF), applies the register's behaviour (eedevices.c) and
+// closes the page. No instruction is decoded. Each is counted per register; HwDumpCounts prints the counts at exit, on
+// SIGUSR1, and on SIGTERM / SIGINT / SIGABRT and a crash (then the process ends as the signal says): "no access" is
+// the normal line, and tools/pc/classic_check.sh fails on any other. Faults elsewhere go to the previous handler (a
+// crash reporter, or the default action); they are never swallowed.
 //
-// Windows (docs/port/WIN32.md): the same layer on a vectored exception handler (an access violation, then
-// EXCEPTION_SINGLE_STEP after the trap flag), the windows from VirtualAlloc, and the counts at exit or on the SSX3_CTL
-// control file (eekernel.c). The handler also emulates the EE mirrors of memory Windows cannot alias (mem.c,
-// HwMirrorRange): the image's .data / .bss, the game arena (a section of the image) and the host stacks.
+// Windows (docs/port/WIN32.md): the windows from VirtualAlloc, the watch on a vectored exception handler (a release
+// installs none here), the counts at exit or on the SSX3_CTL control file (eekernel.c). The watch also covers the EE
+// mirrors of memory Windows cannot alias (mem.c, HwMirrorRange): the image's .data / .bss, the game arena (a section
+// of the image) and the host stacks. The one user, the sound library's command buffer, has its plain address on the
+// host (audio.c, HostSndCommandBuffer). In a release the mirrors are address space without access, like the registers.
 //
 // The PS2 build never compiles this file (configure.py globs only src/ and asm/).
 #define _GNU_SOURCE
 
+#include "hostlog.h"
 #include "hwmap.h"
 
 #include <errno.h>
@@ -48,38 +49,65 @@
 typedef struct HwWindow {
     unsigned int base;      // the PS2 physical address (page aligned)
     unsigned int size;      // bytes (whole pages)
+    int registers;          // no memory: eedevices.c holds the registers (round NOFAULT)
     const char* what;
 } HwWindow;
 
-// The windows (EE User's Manual, memory map). Uncached / accelerated mirrors (0x20000000, 0x30000000) are not
-// mapped: no crash has shown the game using them on host memory yet.
+// The windows (EE User's Manual, memory map).
 static const HwWindow kHwWindows[] = {
-    { 0x10000000u, 0x10000u, "EE registers (timers, IPU, GIF, VIF, FIFOs, DMAC, INTC, SIF)" },
-    { 0x11000000u, 0x10000u, "VU0 / VU1 micro and data memory" },
-    { 0x12000000u, 0x2000u, "GS privileged registers" },
-    { 0x70000000u, 0x4000u, "scratchpad RAM" },
+    { HW_REGS_BASE, HW_REGS_SIZE, 1, "EE registers (timers, IPU, GIF, VIF, FIFOs, DMAC, INTC, SIF)" },
+    { 0x11000000u, 0x10000u, 0, "VU0 / VU1 micro and data memory" },
+    { HW_GS_BASE, HW_GS_SIZE, 1, "GS privileged registers" },
+    { 0x70000000u, 0x4000u, 0, "scratchpad RAM" },
 };
 
+#ifndef SSX3_RELEASE_BUILD
+#define HW_WATCH 1              // the watch is compiled in (never in a release)
+#endif
+
+int HwDescribe(unsigned int addr, char* out, int size)
+{
+    char buf[16];
+    const char* name;
+    if (addr - HW_REGS_BASE < HW_REGS_SIZE || addr - HW_GS_BASE < HW_GS_SIZE) {
+        name = EeRegName(addr, buf);
+        snprintf(out, (size_t)size, "the EE hardware register 0x%08X%s%s, which has no host version", addr,
+                 name ? " " : "", name ? name : "");
+        return 1;
+    }
+    if (addr >= 0x20000000u && addr < 0x40000000u) {
+        snprintf(out, (size_t)size, "0x%08X, in the range of the EE's uncached addresses (of 0x%08X, if it is one)",
+                 addr, addr & 0x0FFFFFFFu);
+        return 1;
+    }
+    return 0;
+}
+
+#ifndef _WIN32
+static struct sigaction gOldSegv, gOldTerm, gOldInt, gOldAbrt;
+#endif
+
+#ifdef HW_WATCH
+
 #define PAGE 4096u
-#define MAX_TRAPPED 24
+#define MAX_TRAPPED ((HW_REGS_SIZE + HW_GS_SIZE) / PAGE)
 #define EFLAGS_TF 0x100
 #define PF_WRITE 2              // x86 page-fault error code: the access was a write
 
+/** One watched page of registers. */
 typedef struct HwTrap {
     unsigned int page;
-    int reads;
-    HwPrepare prepare;
-    HwWritten written;
-    unsigned int* readCount;    // per 32-bit register: PAGE / 4 counters each
-    unsigned int* writeCount;
-    unsigned int* firstPc;      // the first instruction that touched each register (the inventory's "who")
-    const char** names;
+    unsigned int readCount[PAGE / 4];   // per 32-bit register
+    unsigned int writeCount[PAGE / 4];
+    unsigned int firstPc[PAGE / 4];     // the first instruction that touched each register (the inventory's "who")
 } HwTrap;
 
 static HwTrap gTraps[MAX_TRAPPED];
 static int gTrapCount;
+static int gWatching;                   // the handler is installed
+static volatile unsigned int gFaults, gSteps;   // what the handler took: faults, and single steps after them
 #ifndef _WIN32
-static struct sigaction gOldSegv, gOldTrap, gOldTerm, gOldInt, gOldAbrt;
+static struct sigaction gOldTrap;
 #else
 static void MirrorDump(void);
 #endif
@@ -88,7 +116,6 @@ static void MirrorDump(void);
 static __thread HwTrap* tStep[2];
 static __thread int tStepWrite[2];
 static __thread unsigned int tStepAddr[2];
-static __thread unsigned char tBefore[2][PAGE];
 
 static HwTrap* TrapFor(unsigned int addr)
 {
@@ -99,73 +126,30 @@ static HwTrap* TrapFor(unsigned int addr)
     return NULL;
 }
 
-static void Protect(HwTrap* t)
+/** Makes a register page accessible (for the step) or closes it again. */
+static void OpenPage(unsigned int page, int open)
 {
 #ifdef _WIN32
     DWORD old;
-    VirtualProtect((void*)(unsigned long)t->page, PAGE, t->reads ? PAGE_NOACCESS : PAGE_READONLY, &old);
+    VirtualProtect((void*)(unsigned long)page, PAGE, open ? PAGE_READWRITE : PAGE_NOACCESS, &old);
 #else
-    mprotect((void*)(unsigned long)t->page, PAGE, t->reads ? PROT_NONE : PROT_READ);
+    mprotect((void*)(unsigned long)page, PAGE, open ? PROT_READ | PROT_WRITE : PROT_NONE);
 #endif
 }
 
-static void Unprotect(HwTrap* t)
+/** Every register page is watched. */
+static void WatchRegisters(void)
 {
-#ifdef _WIN32
-    DWORD old;
-    VirtualProtect((void*)(unsigned long)t->page, PAGE, PAGE_READWRITE, &old);
-#else
-    mprotect((void*)(unsigned long)t->page, PAGE, PROT_READ | PROT_WRITE);
-#endif
+    unsigned int i, a;
+    for (i = 0; i < sizeof kHwWindows / sizeof kHwWindows[0]; i++)
+        for (a = 0; kHwWindows[i].registers && a < kHwWindows[i].size; a += PAGE)
+            gTraps[gTrapCount++].page = kHwWindows[i].base + a;
 }
 
-void HwTrapPage(unsigned int page, int reads, HwPrepare prepare, HwWritten written)
+static int WatchOn(void)
 {
-    HwTrap* t;
-    if (gTrapCount == MAX_TRAPPED)
-        abort();
-    t = &gTraps[gTrapCount++];
-    t->page = page;
-    t->reads = reads;
-    t->prepare = prepare;
-    t->written = written;
-    t->readCount = calloc(PAGE / 4, sizeof(unsigned int));
-    t->writeCount = calloc(PAGE / 4, sizeof(unsigned int));
-    t->firstPc = calloc(PAGE / 4, sizeof(unsigned int));
-    t->names = calloc(PAGE / 4, sizeof(const char*));
-    Protect(t);
-}
-
-void HwNameRegister(unsigned int addr, const char* name)
-{
-    HwTrap* t = TrapFor(addr);
-    if (t)
-        t->names[(addr - t->page) / 4] = name;
-}
-
-uint32_t HwRead32(unsigned int addr)
-{
-    HwTrap* t = TrapFor(addr);
-    uint32_t v;
-    if (t && t->reads && t != tStep[0] && t != tStep[1]) {
-        Unprotect(t);
-        v = *(volatile uint32_t*)(unsigned long)addr;
-        Protect(t);
-        return v;
-    }
-    return *(volatile uint32_t*)(unsigned long)addr;
-}
-
-void HwWrite32(unsigned int addr, uint32_t value)
-{
-    HwTrap* t = TrapFor(addr);
-    if (t && t != tStep[0] && t != tStep[1]) {
-        Unprotect(t);
-        *(volatile uint32_t*)(unsigned long)addr = value;
-        Protect(t);
-        return;
-    }
-    *(volatile uint32_t*)(unsigned long)addr = value;
+    const char* e = getenv("SSX3_HW_WATCH");
+    return !(e && *e && atoi(e) == 0);
 }
 
 // ---- the access counts (syscall-only output: it also runs from signal handlers) --------------------------------
@@ -207,18 +191,24 @@ void HwDumpCounts(void)
     int i, r;
     if (__sync_lock_test_and_set(&busy, 1))     // another thread is dumping (a signal sent to the process twice)
         return;
-    Out("[hw] trapped register accesses (reads / writes, the first instruction):\n");
+    {
+        char line[112];
+        snprintf(line, sizeof line, "[hw] watched accesses: %u faults, %u single steps%s\n", gFaults, gSteps,
+                 !gWatching ? " (the watch is off)" : gFaults ? "; reads / writes, the first instruction:" : "");
+        Out(line);
+    }
     for (i = 0; i < gTrapCount; i++) {
         HwTrap* t = &gTraps[i];
         for (r = 0; r < (int)(PAGE / 4); r++) {
-            char line[112], *p = line;
+            char line[112], *p = line, buf[16];
+            const char* name = EeRegName(t->page + (unsigned int)r * 4, buf);
             if (!t->readCount[r] && !t->writeCount[r])
                 continue;
             p = Hex(memcpy(p, "[hw]   0x", 9) + 9, t->page + (unsigned int)r * 4, 8);
             *p++ = ' ';
-            if (t->names[r]) {
-                size_t n = strlen(t->names[r]);
-                memcpy(p, t->names[r], n > 24 ? 24 : n);
+            if (name) {
+                size_t n = strlen(name);
+                memcpy(p, name, n > 24 ? 24 : n);
                 p += n > 24 ? 24 : n;
             }
             *p++ = ' ';
@@ -242,8 +232,8 @@ void HwDumpCounts(void)
 // ---- the fault / single-step handlers ----------------------------------------------------------------------------
 
 /**
- * A fault at @p addr: when it is on a trapped page (and not one this instruction already steps), counts it, opens the
- * page, runs the prepare hook and arms the single step -> 1; else 0 (not ours).
+ * A fault at @p addr: when it is on a register page (and not one this instruction already steps), counts it, opens the
+ * page with the registers' values and arms the single step -> 1; else 0 (not ours).
  */
 static int TrapFault(unsigned int addr, int write, unsigned int pc)
 {
@@ -258,17 +248,16 @@ static int TrapFault(unsigned int addr, int write, unsigned int pc)
         t->readCount[(addr - t->page) / 4]++;
     if (!t->firstPc[(addr - t->page) / 4])
         t->firstPc[(addr - t->page) / 4] = pc;
-    Unprotect(t);
+    EeRegPrepare(addr);
+    OpenPage(t->page, 1);
+    memcpy((void*)(unsigned long)t->page, HwRegister(t->page), PAGE);
     tStep[slot] = t;
-    if (t->prepare)
-        t->prepare(t->page);
-    memcpy(tBefore[slot], (void*)(unsigned long)t->page, PAGE);
     tStepWrite[slot] = write;
     tStepAddr[slot] = addr;
     return 1;
 }
 
-/** After the single step: the written hooks, and the pages closed again -> 0 when no step was armed (not ours). */
+/** After the single step: what it wrote, the registers' behaviour, the pages closed -> 0 when no step was armed. */
 static int TrapStepDone(void)
 {
     int slot;
@@ -277,15 +266,27 @@ static int TrapStepDone(void)
         return 0;
     for (slot = 0; slot < 2; slot++) {
         HwTrap* t = tStep[slot];
+        uint32_t before[4];
         if (!t)
             continue;
-        if (t->written && tStepWrite[slot])
-            t->written(tStepAddr[slot], tBefore[slot]);
-        Protect(t);
+        if (tStepWrite[slot]) {
+            memcpy(before, HwRegister(tStepAddr[slot] & ~0xFu), sizeof before);
+            memcpy(HwRegister(t->page), (void*)(unsigned long)t->page, PAGE);
+            EeRegWritten(tStepAddr[slot], before);
+        }
+        OpenPage(t->page, 0);
         tStep[slot] = NULL;
     }
     return 1;
 }
+
+#else
+
+void HwDumpCounts(void)
+{
+}
+
+#endif /* HW_WATCH */
 
 #ifndef _WIN32
 static void Chain(struct sigaction* old, int sig, siginfo_t* si, void* uc)
@@ -312,11 +313,17 @@ static void Chain(struct sigaction* old, int sig, siginfo_t* si, void* uc)
 static void FaultReport(int sig, unsigned int addr, unsigned int eip)
 {
     char line[128];
+    char what[128];
     void* frames[24];
     int n = snprintf(line, sizeof line, "[crash] signal %d: address 0x%08x, instruction 0x%08x; backtrace:\n", sig,
                      addr, eip);
     if (n > 0 && write(2, line, (size_t)n) < 0)
         return;
+    if (HwDescribe(addr, what, (int)sizeof what)) {
+        n = snprintf(line, sizeof line, "[crash] it is %s\n", what);
+        if (n > 0 && write(2, line, (size_t)n) < 0)
+            return;
+    }
     n = backtrace(frames, 24);
     backtrace_symbols_fd(frames, n, 2);
 }
@@ -325,17 +332,21 @@ static void OnSegv(int sig, siginfo_t* si, void* ucv)
 {
     ucontext_t* uc = ucv;
     unsigned int addr = (unsigned int)(unsigned long)si->si_addr;
-    int write = (uc->uc_mcontext.gregs[REG_ERR] & PF_WRITE) != 0;
 
-    if (!TrapFault(addr, write, (unsigned int)uc->uc_mcontext.gregs[REG_EIP])) {
-        HwDumpCounts();
-        FaultReport(sig, addr, (unsigned int)uc->uc_mcontext.gregs[REG_EIP]);
-        Chain(&gOldSegv, sig, si, ucv);
+#ifdef HW_WATCH
+    if (gWatching && TrapFault(addr, (uc->uc_mcontext.gregs[REG_ERR] & PF_WRITE) != 0,
+                               (unsigned int)uc->uc_mcontext.gregs[REG_EIP])) {
+        gFaults++;
+        uc->uc_mcontext.gregs[REG_EFL] |= EFLAGS_TF;
         return;
     }
-    uc->uc_mcontext.gregs[REG_EFL] |= EFLAGS_TF;
+#endif
+    HwDumpCounts();
+    FaultReport(sig, addr, (unsigned int)uc->uc_mcontext.gregs[REG_EIP]);
+    Chain(&gOldSegv, sig, si, ucv);
 }
 
+#ifdef HW_WATCH
 static void OnTrap(int sig, siginfo_t* si, void* ucv)
 {
     ucontext_t* uc = ucv;
@@ -345,8 +356,10 @@ static void OnTrap(int sig, siginfo_t* si, void* ucv)
         return;
     }
     uc->uc_mcontext.gregs[REG_EFL] &= ~EFLAGS_TF;
+    gSteps++;
     TrapStepDone();
 }
+#endif
 
 static void OnEnd(int sig, siginfo_t* si, void* uc)
 {
@@ -358,8 +371,9 @@ static void OnEnd(int sig, siginfo_t* si, void* uc)
 
 /**
  * Maps every window before anything else runs (constructor priority 101, the first one clang allows for user code;
- * the game's own static constructors run later, from main's __main), installs the trap handlers and the register
- * behaviours. A window that cannot be placed at its address stops the process: the game would fault on it anyway.
+ * the game's own static constructors run later, from main's __main), starts the registers and installs the crash
+ * report's handler, which is the watch's too. A window that cannot be placed at its address stops the process: the
+ * game would fault on it anyway.
  */
 __attribute__((constructor(101))) static void HwMapWindows(void)
 {
@@ -369,8 +383,8 @@ __attribute__((constructor(101))) static void HwMapWindows(void)
     for (i = 0; i < sizeof kHwWindows / sizeof kHwWindows[0]; i++) {
         const HwWindow* w = &kHwWindows[i];
         void* want = (void*)(unsigned long)w->base;
-        void* got = mmap(want, w->size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE,
-                         -1, 0);
+        void* got = mmap(want, w->size, w->registers ? PROT_NONE : PROT_READ | PROT_WRITE,
+                         MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
         if (got != want) {
             fprintf(stderr, "hwmap: cannot map %s at 0x%08X (+0x%X): %s\n", w->what, w->base, w->size,
                     got == MAP_FAILED ? strerror(errno) : "placed elsewhere (kernel without MAP_FIXED_NOREPLACE?)");
@@ -382,8 +396,14 @@ __attribute__((constructor(101))) static void HwMapWindows(void)
     sa.sa_flags = SA_SIGINFO | SA_NODEFER;
     sa.sa_sigaction = OnSegv;
     sigaction(SIGSEGV, &sa, &gOldSegv);
-    sa.sa_sigaction = OnTrap;
-    sigaction(SIGTRAP, &sa, &gOldTrap);
+#ifdef HW_WATCH
+    if (WatchOn()) {
+        WatchRegisters();
+        sa.sa_sigaction = OnTrap;
+        sigaction(SIGTRAP, &sa, &gOldTrap);
+        gWatching = 1;
+    }
+#endif
     sa.sa_flags = SA_SIGINFO;
     sa.sa_sigaction = OnEnd;
     sigaction(SIGTERM, &sa, &gOldTerm);
@@ -396,7 +416,9 @@ __attribute__((constructor(101))) static void HwMapWindows(void)
 
 #else /* _WIN32 */
 
-// ---- Windows: the EE mirrors of memory that cannot be aliased ------------------------------------------------------
+#ifdef HW_WATCH
+
+// ---- Windows: the watch on the EE mirrors of memory that cannot be aliased -----------------------------------------
 // The image's pages (.data / .bss, and the game arena: mem.c's .arena section) and the host thread stacks cannot be
 // mapped twice, so their mirrors (address | 0x20000000 or | 0x30000000) sit in ranges mem.c reserves (HwMirrorRange)
 // and are emulated: a fault on a mirror page commits it, copies the real page in, single-steps the instruction there,
@@ -513,6 +535,7 @@ static LONG CALLBACK HwVeh(EXCEPTION_POINTERS* ep)
         unsigned int addr = (unsigned int)er->ExceptionInformation[1];
         int write = er->ExceptionInformation[0] == 1;
         if (TrapFault(addr, write, (unsigned int)cx->Eip) || MirrorFault(addr, write, (unsigned int)cx->Eip)) {
+            InterlockedIncrement((volatile LONG*)&gFaults);
             cx->EFlags |= EFLAGS_TF;
             return EXCEPTION_CONTINUE_EXECUTION;
         }
@@ -520,6 +543,7 @@ static LONG CALLBACK HwVeh(EXCEPTION_POINTERS* ep)
     }
     if (er->ExceptionCode == EXCEPTION_SINGLE_STEP && (tStep[0] || tMir[0])) {
         cx->EFlags &= ~EFLAGS_TF;
+        InterlockedIncrement((volatile LONG*)&gSteps);
         TrapStepDone();
         MirrorStepDone();
         return EXCEPTION_CONTINUE_EXECUTION;
@@ -527,7 +551,17 @@ static LONG CALLBACK HwVeh(EXCEPTION_POINTERS* ep)
     return EXCEPTION_CONTINUE_SEARCH;
 }
 
-/** Windows: the windows from VirtualAlloc at their PS2 addresses, the handler first in the vectored chain. */
+#else
+
+void HwMirrorRange(unsigned int lo, unsigned int hi)
+{
+    (void)lo;                   // address space without access: an access there ends in the crash report
+    (void)hi;
+}
+
+#endif /* HW_WATCH */
+
+/** Windows: the windows from VirtualAlloc at their PS2 addresses; in a development build the watch's handler. */
 __attribute__((constructor(101))) static void HwMapWindows(void)
 {
     unsigned int i;
@@ -535,7 +569,8 @@ __attribute__((constructor(101))) static void HwMapWindows(void)
     for (i = 0; i < sizeof kHwWindows / sizeof kHwWindows[0]; i++) {
         const HwWindow* w = &kHwWindows[i];
         void* want = (void*)(unsigned long)w->base;
-        void* got = VirtualAlloc(want, w->size, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+        void* got = VirtualAlloc(want, w->size, MEM_RESERVE | MEM_COMMIT,
+                                 w->registers ? PAGE_NOACCESS : PAGE_READWRITE);
         if (got != want) {
             fprintf(stderr, "hwmap: cannot map %s at 0x%08X (+0x%X): error %lu\n", w->what, w->base, w->size,
                     (unsigned long)GetLastError());
@@ -543,7 +578,13 @@ __attribute__((constructor(101))) static void HwMapWindows(void)
             abort();
         }
     }
-    AddVectoredExceptionHandler(1, HwVeh);
+#ifdef HW_WATCH
+    if (WatchOn()) {
+        WatchRegisters();
+        AddVectoredExceptionHandler(1, HwVeh);
+        gWatching = 1;
+    }
+#endif
     atexit(HwDumpCounts);
     EeDevicesInstall();
 }

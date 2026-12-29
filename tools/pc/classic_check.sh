@@ -19,6 +19,8 @@
 # the game's work under any CPU load; the run goes as fast as the CPU allows). The run stops at race tick N (default
 # 3000: 50 s of racing; ticks 0..N-1 are kept), or fails when it stalls: no log line for S host seconds (default 120;
 # lockstep logs every 600th vblank) or the game's own lockstep watchdog (no virtual time for 60 s).
+# The run must also end with "[hw] watched accesses: 0 faults" (round NOFAULT, host/plat/hwmap.c): an access to a PS2
+# hardware register's address fails the check, for a release has nothing there.
 # The comparison: every race tick logged by both runs must agree on all fields (the AI tick, and per rider the
 # position, speed and motion state, as printed: 2 decimals); ticks only one run logged (a frame that ended after two
 # ticks) are skipped, but both runs must log 95% of the reference's ticks. Prints the first diverging tick and rider.
@@ -138,6 +140,14 @@ if [ "${reached:-0}" -lt "$TICKS" ]; then
     pcs=$(grep -m1 '^\[lockstep\] EE thread' "$R/log.txt" | grep -oE '0x[0-9a-f]+' | tr '\n' ' ')
     [ -n "$pcs" ] && echo "classic: stalled in: $(addr2line -f -e "$EXE" $pcs 2>/dev/null | awk 'NR % 2' |
         tr '\n' ' ' | cut -c1-300)"
+    exit 1
+fi
+# round NOFAULT: no code may touch a PS2 hardware address: a development build watches them (host/plat/hwmap.c)
+hw=$(grep '^\[hw\]' "$R/log.txt")
+if ! grep -q '^\[hw\] watched accesses: 0 faults, 0 single steps$' <<< "$hw"; then
+    echo "classic: FAILED: accesses to PS2 hardware addresses, or no count of them (host/plat/hwmap.c; a release" \
+         "would crash there):"
+    head -12 <<< "${hw:-(no [hw] line)}"
     exit 1
 fi
 if [ -n "$ACCEPT" ]; then

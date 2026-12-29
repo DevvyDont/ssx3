@@ -854,13 +854,13 @@ static void LockstepStartWatchdog(void)
         pthread_detach(th);
 }
 
-// SSX3_CTL names a control file, polled twice a second, on both hosts (round T5F6: Linux too, so a run script stops a
-// game the same way on either): "dump" prints the EE thread table and the trap counts (as SIGUSR2 + SIGUSR1 on
-// Linux), "exit" exits through exit(), so the atexit dumps run (as SIGTERM's handler). Windows has no such signals to
-// send a running process. "end" (round OL1a): an online server ends the match for everyone (the hub's host's command;
-// pc/net/netgame.cpp reads gHostCtlEnd). "regroup" (round K12): an online career's world segment ends for a regroup
-// (the hub's: a co-op rider back, a friend's drop-in; pc/ctm/ctm.cpp reads gHostCtlRegroup). The file is deleted once
-// read.
+// SSX3_CTL names a control file, polled twice a second, on both hosts (round T5F6: Linux too, so a run script stops
+// a game the same way on either): "dump" prints the EE thread table and the counts of hwmap.c's watch (as SIGUSR2 +
+// SIGUSR1 on Linux), "exit" exits through exit(), so the atexit dumps run (as SIGTERM's handler). Windows has no
+// such signals to send a running process. "end" (round OL1a): an online server ends the match for everyone (the
+// hub's host's command; pc/net/netgame.cpp reads gHostCtlEnd). "regroup" (round K12): an online career's world
+// segment ends for a regroup (the hub's: a co-op rider back, a friend's drop-in; pc/ctm/ctm.cpp reads
+// gHostCtlRegroup). The file is deleted once read.
 volatile int gHostCtlEnd;
 volatile int gHostCtlRegroup;
 // "career SLOT HASH" (round LODGE1): a co-op rider's career as its lodge left it, before it rides again (the file is
@@ -922,7 +922,7 @@ static void* CtlThread(void* arg)
                 gHostCtlEnd = 1;
             } else if (strncmp(cmd, "exit", 4) == 0) {
                 HostLog("thread", "SSX3_CTL: exit");
-                exit(0);            // the atexit dumps (trap counts, gfx slots) run
+                exit(0);            // the atexit dumps (hwmap.c's counts, gfx slots) run
             }
         }
     }

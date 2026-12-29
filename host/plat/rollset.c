@@ -469,7 +469,7 @@ static int gProtHandler;                    // 1 once the fault handler is insta
 static int ProtectPages(unsigned int a, unsigned int bytes, int writable)
 {
 #ifdef _WIN32
-    DWORD old;                              // (the mirrors are emulated by hwmap.c on the real page: nothing to do)
+    DWORD old;                              // (no mirrors on Windows, mem.c: nothing to do)
     return VirtualProtect((void*)(unsigned long)a, bytes, writable ? PAGE_READWRITE : PAGE_READONLY, &old) ? 0 : -1;
 #else
     static const unsigned int kViews[3] = {0, 0x20000000u, 0x30000000u};   // the base view and the EE's mirrors

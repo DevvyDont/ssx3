@@ -13,9 +13,11 @@
 // the executable's read-only data have no mirror (none needed yet).
 //
 // Windows (docs/port/WIN32.md, "Memory layout"): the image's .data / .bss cannot be remapped (they belong to the
-// image's own section view), and the host thread stacks sit low too, so 0x20000000-0x3FFFFFFF is reserved and hwmap.c
-// emulates an access there on the real page (HwMirrorRange). The loader fills the low 64 MB before the image's first
-// instruction, so the arena is a section of the image itself, and its mirrors are emulated too (MemMapRam below).
+// image's own section view), and the host thread stacks sit low too, so 0x20000000-0x3FFFFFFF is reserved without
+// access: the game's code on the host makes none there (round NOFAULT). A development build's hwmap.c watches it,
+// counts an access and makes it on the real page (HwMirrorRange); in a release it ends in the crash report. The loader
+// fills the low 64 MB before the image's first instruction, so the arena is a section of the image
+// itself, its mirrors like the others (MemMapRam below).
 //
 // The PS2 build never compiles this file (configure.py globs only src/ and asm/).
 #define _GNU_SOURCE
@@ -89,7 +91,7 @@ void PlatHostObjectList(FILE* f);
 /**
  * Stops the process when the game's memory lies where the game cannot use it (both hosts, after mapping): the arena
  * and the executable's .data / .bss must lie below GAME_LIMIT and apart, and on Windows the main stack below
- * 0x10000000 (hwmap.c finds the real page of an emulated mirror access by clearing the mirror bits). A change that
+ * 0x10000000 (hwmap.c finds the real page of a watched mirror access by clearing the mirror bits). A change that
  * moves the arena or the image (RACE.md crash 3, WIN32.md "Memory layout") fails here, not in a race.
  *
  * @param dataLo  the start of the executable's writable data
@@ -120,8 +122,8 @@ static void LayoutCheck(unsigned int dataLo, unsigned int dataHi, unsigned int s
 // long enough to cover the arena's range up to 128 MB from any start above the image base (IMAGE_BASE,
 // host_win32.IMAGE_BASE); the arena is that range of it (round MEM1: 127 MB; the image now ends past 128 MB, and the
 // loader's later allocations, the main stack first, follow it, all below the hardware windows at 0x10000000). Image
-// pages cannot be aliased, so the arena's mirrors are emulated as .data / .bss's are: the game made no arena mirror
-// access at the title, in the FE or loading a race (hwmap.c counts them).
+// pages cannot be aliased, so the arena has no mirrors, as .data / .bss have none: the game made no arena mirror
+// access at the title, in the FE or loading a race (a development build's hwmap.c counts them).
 //
 // Round AV3 (docs/port/ANTIVIRUS.md 8): the array is ordinary .bss, as compilers give big zero-filled data: lld
 // merges .bss into .data (its default rule, as link.exe's), so the image has no section of its own for it (it was a
@@ -134,7 +136,7 @@ __asm__(".section \".bss$~arena\",\"bw\"\n.p2align 12\n.globl _gArenaImage\n_gAr
 typedef char ArenaSpanCheck[ARENA_SPAN == ARENA_BASE + ARENA_SIZE - IMAGE_BASE ? 1 : -1];
 extern char gArenaImage[];
 
-/** Reserves the free parts of [lo, hi) as emulated mirror space (hwmap.c). */
+/** Reserves the free parts of [lo, hi) as mirror space without access (watched in a development build: hwmap.c). */
 static void ReserveMirrors(unsigned int lo, unsigned int hi)
 {
     unsigned int at = lo;
@@ -152,7 +154,7 @@ static void ReserveMirrors(unsigned int lo, unsigned int hi)
             else
                 HostLog("mem", "cannot reserve mirror space %#x..%#x", at, end);
         } else {
-            HostLog("mem", "mirror space %#x..%#x is in use (state %#lx): not emulated", at, end,
+            HostLog("mem", "mirror space %#x..%#x is in use (state %#lx): not reserved", at, end,
                     (unsigned long)mi.State);
         }
         at = end;

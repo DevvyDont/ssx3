@@ -165,31 +165,15 @@ static int gLogVoices = -1;             // SSX3_AUDIO_LOG=1: log each voice star
 static int gPrevSpuKey[48], gPrevIopKey[16];
 static char gPrevMixStatus[64];
 
-/** @p p in the EE's cached view: the uncached mirror bit (0x20000000) cleared. */
-static void* Cached(void* p)
-{
-    uintptr_t a = (uintptr_t)p;
-    return (a & 0xF0000000u) == 0x20000000u ? (void*)(a & ~(uintptr_t)0x20000000u) : p;
-}
-
 /**
- * SNDDRV_buildIopCommandBuffer lays the command buffer out in the EE's uncached view (SNDDRV_commandBuffer | 0x20000000), so the
- * IOP's DMA sees the thread's writes without a cache flush. The host is coherent, and on Windows that view of .data /
- * .bss is emulated page by page (plat/mem.c: every access trapped, far too slow for a buffer the mixer writes 94
- * times a second), so the pointers into the buffer move to the cached view. Tag 2 (routemaincpufxtoiopcpu, unused
- * here: MIX_setFxSendOutput keeps its own pointer) stays where it is.
+ * The hook snd_command_buffer (SNDDRV_buildIopCommandBuffer, pc/hooks.cpp; round NOFAULT): the command buffer is laid
+ * out at its plain address. The PS2's is the uncached one (SNDDRV_commandBuffer | 0x20000000), so the IOP's DMA sees
+ * the thread's writes without a cache flush; the host is coherent and has no memory there. Every pointer the driver
+ * keeps into the buffer comes from this one.
  */
-static void UseCachedCommandBuffer(void)
+void HostSndCommandBuffer(char** buf)
 {
-    int i;
-
-    SNDDRV_state.buf = Cached(SNDDRV_state.buf);
-    SNDDRV_state.voiceBlock = Cached(SNDDRV_state.voiceBlock);
-    SNDDRV_state.header = Cached(SNDDRV_state.header);
-    SNDDRV_state.trailer = Cached(SNDDRV_state.trailer);
-    SNDDRV_state.dtsBlock = Cached(SNDDRV_state.dtsBlock);
-    for (i = 0; i < 6; i++)
-        SNDDRV_state.pcm[i] = Cached(SNDDRV_state.pcm[i]);
+    *buf = SNDDRV_commandBuffer;
 }
 
 /**
@@ -1114,7 +1098,6 @@ int SNDPLATFORM_init(void)
     }
     SNDDRV_state.frameLength = rate == 24000 ? 0x100 : rate == 36000 ? 0x180 : 0x200;
     SNDDRV_buildIopCommandBuffer();     // the real init passes the output rate, which the builder reads from sndgs
-    UseCachedCommandBuffer();
     SNDDRV_state.voiceBlock->dryMask = 0xFFFFFFFFFFFFull;
     SNDDRV_setSpuReverbLevels(0, 8);
     SNDDRV_state.voiceBlock->iopResampleQuality = set->iopcpuresamplequality;

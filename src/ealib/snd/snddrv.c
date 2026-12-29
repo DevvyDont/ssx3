@@ -555,6 +555,7 @@ void SNDDRV_buildIopCommandBuffer(void) {
     int i;
 
     SNDDRV_state.buf = (char *)((int)SNDDRV_commandBuffer | 0x20000000);
+    PC_HOOK(snd_command_buffer, &SNDDRV_state.buf);
     memset(SNDDRV_state.buf, 0, kSNDDRV_COMMANDBUFFERSIZE);
     len = frames = (sndgs.sso.set.outputrate << 9) / 48000;
     SNDDRV_state.pos = 0;

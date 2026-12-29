@@ -198,3 +198,14 @@ extern "C" void PcHook_snd_update(struct cSSXAudio* audio)
     PcFreeRideMusicSndUpdate(audio);
     PcPackMusicSndUpdate(audio);
 }
+
+/**
+ * snd_command_buffer (SNDDRV_buildIopCommandBuffer, right after the buffer's address is set): the plain address in
+ * place of the EE's uncached one (host/plat/audio.c, round NOFAULT). Always: the platform's, not a feature.
+ * @param buf  the driver's pointer to the buffer
+ */
+extern "C" void HostSndCommandBuffer(char** buf);
+extern "C" void PcHook_snd_command_buffer(char** buf)
+{
+    HostSndCommandBuffer(buf);
+}

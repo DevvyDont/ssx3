@@ -1,7 +1,7 @@
 // Host platform layer, Windows only: process setup and the crash report (docs/port/WIN32.md).
 //
 // The Linux host reports crashes with an LD_PRELOAD handler (BOOT.md, scratch boot/segv3.so); Windows has no
-// preload, so the image reports its own: an unhandled exception (after hwmap.c's vectored handler declined it) prints
+// preload, so the image reports its own: an unhandled exception (a development build's hwmap.c watch declined it) prints
 // the exception, the registers and an EBP-chain backtrace of the return addresses inside the image to stderr, then
 // the trap counts, and the process ends with the exception's code. Symbolize the addresses with
 // `llvm-symbolizer --obj=ssx3_host.exe` (DWARF in the image). No error dialogs: the run is headless.
@@ -205,7 +205,7 @@ static LONG WINAPI OnCrash(EXCEPTION_POINTERS* ep)
 {
     EXCEPTION_RECORD* er = ep->ExceptionRecord;
     CONTEXT* cx = ep->ContextRecord;
-    char line[160];
+    char line[160], what[160];
     unsigned int fp = (unsigned int)cx->Ebp, sp = (unsigned int)cx->Esp;
     int n;
 
@@ -218,6 +218,10 @@ static LONG WINAPI OnCrash(EXCEPTION_POINTERS* ep)
         snprintf(line, sizeof line, " (%s 0x%08lX)", er->ExceptionInformation[0] == 1 ? "write" :
                  er->ExceptionInformation[0] == 8 ? "execute" : "read", (unsigned long)er->ExceptionInformation[1]);
         Say(line);
+        if (HwDescribe((unsigned int)er->ExceptionInformation[1], what, (int)sizeof what)) {
+            Say(": ");
+            Say(what);
+        }
     }
     snprintf(line, sizeof line, "\n[crash] eax %08lX ebx %08lX ecx %08lX edx %08lX esi %08lX edi %08lX ebp %08lX "
              "esp %08lX\n[crash] backtrace (EBP chain):", (unsigned long)cx->Eax, (unsigned long)cx->Ebx,

@@ -1047,6 +1047,9 @@ PC_HOOK_DECL(career_coop_total, (int idx, int* value));
 PC_HOOK_DECL(career_coop_rider, (int* rider));
 PC_HOOK_DECL(career_coop_podium, (struct cGMBigAirHandler* handler));
 PC_HOOK_DECL(career_coop_rivals, (struct cGameModeMan* gm));
+/* The sound driver's command buffer at its plain address, not the EE's uncached one (host/plat/audio.c, round
+ * NOFAULT): *@p buf, before anything is written there. */
+PC_HOOK_DECL(snd_command_buffer, (char** buf));
 #else /* the PS2 build */
 
 #define PC_HOOK(name, ...) ((void)0)

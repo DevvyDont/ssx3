@@ -28,3 +28,8 @@ renderText__13cOVStateHUD1PP5cFontPC7tHUDDefiifPCciPC8t2VectorT8PC5tARGBP5tRecti
 renderTrickLevel__13cOVStateHUD1PPciiP8t2VectorT4f                                 e731eea1a36e  skip_asm  src/fe/all_in_one_fe.cpp
 getPos__C7tHUDDefR8t2Vector                                                        fa39ee13ce4b  skip_asm  src/fe/ovstatehud.cpp
 _Z6AIrandv                                                                         b6843a9c758a  skip_asm  src/bx/bxrandom.cpp
+TIMER_init                                                                         647289de3a5e  skip_asm  src/ealib/realsystem/inittmr.c
+TIMER_restore                                                                      de33c02dad8e  skip_asm  src/ealib/realsystem/inittmr.c
+tmrint                                                                             95ef9077d305  skip_asm  src/ealib/realsystem/inittmr.c
+dma_waitFromScratchpadIdle                                                         0340c9731e34  skip_asm  src/render/ps2scratchpad.cpp
+dma_waitToScratchpadIdle                                                           bde089e190db  skip_asm  src/render/ps2scratchpad.cpp

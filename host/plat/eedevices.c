@@ -1,4 +1,9 @@
-// Host platform layer: the EE registers that must behave, on hwmap.c's trapped pages (plat/core). Boot scaffolding.
+// Host platform layer: the EE registers that must behave (plat/core). Boot scaffolding.
+//
+// Round NOFAULT: the registers' state is ordinary memory here (gRegs, gGsRegs), read and written by calls: EeRegRead32
+// and EeRegWrite32 for the host's versions of the game's functions that use a register (libtimer.c), HwRead32 /
+// HwWrite32 for the platform's own accesses. The PS2 addresses hold nothing; a development build watches them for an
+// access nobody replaced yet (hwmap.c), which then behaves as the same access by a call.
 //
 // Each behaviour is the minimum an init or a poll of the game needs (docs/port/BOOT.md), from the EE User's Manual:
 // - DMA channels: a write that sets CHCR.STR completes the transfer at once: STR clears, a normal-mode transfer
@@ -12,7 +17,7 @@
 // - GS CSR: the FIFO always reads empty, SIGNAL / FINISH / HSINT / VSINT / EDWINT are write-1-to-clear, and each
 //   vblank (59.94 Hz host clock, read lazily: a poll loop makes no kernel call) sets VSINT and toggles FIELD.
 // No VIF / GIF / GS command is interpreted. Every other register on these pages is plain memory (an idle status reads
-// zero) and is only counted (hwmap.c). The users move to EA's platform seams later; see hwmap.c.
+// zero). The users move to EA's platform seams later; see hwmap.c.
 //
 // The PS2 build never compiles this file (configure.py globs only src/ and asm/).
 #define _GNU_SOURCE
@@ -26,7 +31,7 @@
 #include <string.h>
 #include <time.h>
 
-#define REG(a) (*(volatile uint32_t*)(unsigned long)(a))   // only on the page being stepped (else HwRead32/HwWrite32)
+#define REG(a) (*HwRegister(a))
 
 #define CHCR_MOD(c) (((c) >> 2) & 3)
 #define CHCR_STR 0x100u
@@ -42,6 +47,28 @@
 #define GS_CSR_VSINT 0x8u
 #define SPR_BASE 0x70000000u
 #define SPR_SIZE 0x4000u
+
+static uint32_t gRegs[HW_REGS_SIZE / 4];        // 0x10000000: timers, IPU, GIF, VIF, FIFOs, DMAC, INTC, SIF
+static uint32_t gGsRegs[HW_GS_SIZE / 4];        // 0x12000000: the GS privileged registers
+
+uint32_t* HwRegister(unsigned int addr)
+{
+    if (addr - HW_REGS_BASE < HW_REGS_SIZE)
+        return &gRegs[(addr - HW_REGS_BASE) / 4];
+    if (addr - HW_GS_BASE < HW_GS_SIZE)
+        return &gGsRegs[(addr - HW_GS_BASE) / 4];
+    HostFatal("hw", "%#x is not a hardware register", addr);
+}
+
+uint32_t HwRead32(unsigned int addr)
+{
+    return REG(addr);
+}
+
+void HwWrite32(unsigned int addr, uint32_t value)
+{
+    REG(addr) = value;
+}
 
 // ---- DMA -------------------------------------------------------------------------------------------------------
 
@@ -111,7 +138,7 @@ static void DmaComplete(int ch)
         HostRaiseInterrupt(DmaInterrupt, ch);
 }
 
-static void DmaWritten(unsigned int addr, const unsigned char* before)
+static void DmaWritten(unsigned int addr, const uint32_t* before)
 {
     unsigned int reg = addr & ~0xFu;
     int ch = DmaChannelAt(reg & ~0xFFu);
@@ -136,11 +163,10 @@ void HwDmacAcknowledge(int channel)
 }
 
 /** Write-1-to-clear the low half, write-1-to-toggle the high half (D_STAT; I_STAT / I_MASK use one rule each). */
-static void CtrlWritten(unsigned int addr, const unsigned char* before)
+static void CtrlWritten(unsigned int addr, const uint32_t* before)
 {
     unsigned int reg = addr & ~0xFu;
-    uint32_t v = REG(reg), b;
-    memcpy(&b, before + (reg & 0xFFF), 4);
+    uint32_t v = REG(reg), b = before[0];
     if (reg == D_STAT)
         REG(reg) = (b & ~v & 0xFFFFu) | ((b ^ v) & 0xFFFF0000u);
     else if (reg == I_STAT)
@@ -224,7 +250,7 @@ static void TimersPrepare(unsigned int page)
             REG(gTimers[i].base) = TimerCount(&gTimers[i], now);
 }
 
-static void TimerWritten(unsigned int addr, const unsigned char* before)
+static void TimerWritten(unsigned int addr, const uint32_t* before)
 {
     unsigned int reg = addr & ~0xFu;
     uint64_t now = NowNs();
@@ -236,8 +262,7 @@ static void TimerWritten(unsigned int addr, const unsigned char* before)
             continue;
         count = TimerCount(t, now);                 // with the settings before this write
         if (reg == t->base + 0x10) {
-            uint32_t v = REG(reg), b;
-            memcpy(&b, before + (reg & 0xFFF), 4);
+            uint32_t v = REG(reg), b = before[0];
             REG(reg) = (v & ~(T_EQUF | T_OVFF)) | (b & ~v & (T_EQUF | T_OVFF));
         } else if (reg == t->base) {
             count = REG(reg) & 0xFFFF;
@@ -297,17 +322,54 @@ static void GsPrepare(unsigned int page)
     }
 }
 
-static void GsWritten(unsigned int addr, const unsigned char* before)
+static void GsWritten(unsigned int addr, const uint32_t* before)
 {
-    uint32_t v = REG(GS_CSR), b;
     if ((addr & ~0xFu) != GS_CSR)
         return;
-    memcpy(&b, before + (GS_CSR & 0xFFF), 4);
-    REG(GS_CSR) = (b & ~(v & 0x1Fu)) | GS_CSR_FIFO_EMPTY;          // FLUSH / RESET (bits 8, 9) don't latch
-    memcpy((void*)(unsigned long)(GS_CSR + 4), before + (GS_CSR & 0xFFF) + 4, 4);
+    REG(GS_CSR) = (before[0] & ~(REG(GS_CSR) & 0x1Fu)) | GS_CSR_FIFO_EMPTY;     // FLUSH / RESET (bits 8, 9) don't latch
+    REG(GS_CSR + 4) = before[1];
 }
 
-// ---- install ---------------------------------------------------------------------------------------------------
+// ---- a register access ----------------------------------------------------------------------------------------------
+
+void EeRegPrepare(unsigned int addr)
+{
+    unsigned int page = addr & ~0xFFFu;
+    if (page < 0x10002000u)
+        TimersPrepare(page);
+    else if (page == (GS_CSR & ~0xFFFu))
+        GsPrepare(page);
+}
+
+void EeRegWritten(unsigned int addr, const uint32_t before[4])
+{
+    unsigned int page = addr & ~0xFFFu;
+    if (page < 0x10002000u)
+        TimerWritten(addr, before);
+    else if (page >= 0x10008000u && page < 0x1000E000u)
+        DmaWritten(addr, before);
+    else if (page >= 0x1000E000u && page < 0x10010000u)
+        CtrlWritten(addr, before);
+    else if (page == (GS_CSR & ~0xFFFu))
+        GsWritten(addr, before);
+}
+
+uint32_t EeRegRead32(unsigned int addr)
+{
+    EeRegPrepare(addr);
+    return REG(addr);
+}
+
+void EeRegWrite32(unsigned int addr, uint32_t value)
+{
+    uint32_t before[4];
+    EeRegPrepare(addr);
+    memcpy(before, HwRegister(addr & ~0xFu), sizeof before);
+    REG(addr) = value;
+    EeRegWritten(addr, before);
+}
+
+// ---- names and start ------------------------------------------------------------------------------------------------
 
 static const struct { unsigned int addr; const char* name; } kNames[] = {
     { 0x10000000u, "T0_COUNT" }, { 0x10000010u, "T0_MODE" }, { 0x10000020u, "T0_COMP" },
@@ -325,29 +387,23 @@ static const struct { unsigned int addr; const char* name; } kNames[] = {
     { 0x120000E0u, "GS_BGCOLOR" }, { GS_CSR, "GS_CSR" }, { 0x12001010u, "GS_IMR" }, { 0x12001040u, "GS_BUSDIR" },
 };
 
-void EeDevicesInstall(void)
+const char* EeRegName(unsigned int addr, char buf[16])
 {
     static const char* const kRegs[] = { "CHCR", "MADR", "QWC", "TADR", "ASR0", "ASR1", 0, 0, "SADR" };
-    static char names[10][9][16];
-    unsigned int page;
-    int ch, r;
+    unsigned int off = addr & 0xFFu;
+    int ch = DmaChannelAt(addr & ~0xFFu);
     size_t i;
+    for (i = 0; i < sizeof kNames / sizeof kNames[0]; i++)
+        if (kNames[i].addr == (addr & ~3u))
+            return kNames[i].name;
+    if (ch < 0 || (off & 0xC) || off / 0x10 >= sizeof kRegs / sizeof kRegs[0] || !kRegs[off / 0x10])
+        return NULL;
+    snprintf(buf, 16, "D%d_%s", ch, kRegs[off / 0x10]);
+    return buf;
+}
 
+void EeDevicesInstall(void)
+{
     REG(GS_CSR) = GS_CSR_FIFO_EMPTY;
     gGsField = NowNs() / VBLANK_NS;
-    for (page = 0x10000000u; page < 0x10010000u; page += 0x1000u) {
-        int timers = page < 0x10002000u, dma = page >= 0x10008000u && page < 0x1000E000u;
-        HwTrapPage(page, 1, timers ? TimersPrepare : NULL,
-                   timers ? TimerWritten : dma ? DmaWritten : page >= 0x1000E000u ? CtrlWritten : NULL);
-    }
-    HwTrapPage(0x12000000u, 1, NULL, NULL);
-    HwTrapPage(0x12001000u, 1, GsPrepare, GsWritten);
-    for (i = 0; i < sizeof kNames / sizeof kNames[0]; i++)
-        HwNameRegister(kNames[i].addr, kNames[i].name);
-    for (ch = 0; ch < 10; ch++)
-        for (r = 0; r < 9; r++)
-            if (kRegs[r]) {
-                snprintf(names[ch][r], sizeof names[ch][r], "D%d_%s", ch, kRegs[r]);
-                HwNameRegister(kDmaChannel[ch] + (unsigned int)r * 0x10, names[ch][r]);
-            }
 }
