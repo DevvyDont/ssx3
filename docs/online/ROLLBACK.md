@@ -653,6 +653,7 @@ rest (models, world data, tables loaded before the countdown) never are. So the 
 - At the race's first point (`Activate`) the point is a whole copy; then `PlatSetProtectBegin` (host/plat/rollset.c)
   makes the arena range read-only on every view (Linux: `mprotect` of the base view and the two EE mirrors; Windows:
   `VirtualProtect` of the image's `.arena` pages, whose mirrors hwmap.c emulates on the real page).
+  Round NOFAULT measured the ways without a fault (port/WIN32.md, "Hardware registers"): none is cheap enough yet.
 - A page's first write faults once (Linux SIGSEGV with `SEGV_ACCERR`; Windows a first-chance access violation, a
   vectored handler first in the chain). The handler keeps the page's contents ("its image"), makes it writable on every
   view, sets its bit and logs it, under a spin lock (other signals blocked on Linux), and the write runs again. The

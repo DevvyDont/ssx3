@@ -83,7 +83,7 @@ until the backend rules on it); they can tell within the hour when a release has
 | ShellExecuteW | hubstore.cpp: the sign-in page in the browser | yes | kept |
 | K32EnumProcessModules | libunwind (finds each module's .eh_frame for C++ exceptions: i686 mingw unwinds with DWARF) [M: llvm-nm] | yes | kept (its own process) |
 | K32GetProcessMemoryInfo, VirtualQuery | pc/net/procmem.c (the online gates' memory line), wincrash.c, hwmap.c | yes (own process) | kept |
-| VirtualAlloc, VirtualProtect (RW / RO / NOACCESS only), AddVectoredExceptionHandler, SetUnhandledExceptionFilter, SetErrorMode | the trap layer (hwmap.c), rollset.c's write protection, host/clean's fill of read-only data, mingw's pseudo-relocations; the crash handler | yes: the port's design | kept |
+| VirtualAlloc, VirtualProtect (RW / RO / NOACCESS only), AddVectoredExceptionHandler, SetUnhandledExceptionFilter, SetErrorMode | the trap layer (hwmap.c; not in a release since round NOFAULT: WIN32.md "Hardware registers"), rollset.c's write protection, host/clean's fill of read-only data, mingw's pseudo-relocations; the crash handler | yes: the port's design | kept |
 | MoveFileExA / W | savefs.c, inputlog.cpp: atomic replaces | yes | kept |
 | GetShortPathNameW | host/clean/discdata.c: a disc path the ANSI code page can't spell | yes (rare) | kept |
 | BCryptGenRandom, ws2_32, WinHTTP | pc/net/secure.cpp; the race's UDP; the hub | yes | kept |

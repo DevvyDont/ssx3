@@ -53,9 +53,10 @@ Flags (game): `-msse2 -mfpmath=sse -ffp-contract=off -fno-auto-import -mno-ms-bi
 - **mem.c**: the 44 MB arena at 0x01400000 (48 MB at 0x01000000 before round B1) is part of the image (an
   uninitialised `.arena` section, Memory layout).
   Image pages cannot be aliased, so all of 0x20000000-0x3FFFFFFF that is free is reserved PAGE_NOACCESS and the
-  mirrors of the arena, .data / .bss and the thread stacks are emulated by hwmap.c. `LayoutCheck` stops at startup if
+  mirrors of the arena, .data / .bss and the thread stacks have no memory: nothing uses them since round NOFAULT
+  ("Hardware registers" below; hwmap.c emulated them before, and a development build still does, as a net). `LayoutCheck` stops at startup if
   the layout moves (both hosts).
-- **hwmap.c**: the MMIO trap layer on a vectored exception handler plus the trap flag (OS-neutral `TrapFault` /
+- **hwmap.c** (as it was up to 0.10.3; now "Hardware registers" below): the MMIO trap layer on a vectored exception handler plus the trap flag (OS-neutral `TrapFault` /
   `TrapStepDone`, shared with the Linux SIGSEGV / SIGTRAP path). Mirror emulation: on a fault in a reserved mirror,
   commit the page, copy the real page in, single-step, copy changed bytes back, re-protect (up to 4,096 pages counted).
 - **eekernel.c**: winpthreads; Windows has no SIGUSR1/2 / TERM to send, so `SSX3_CTL` names a control file polled
@@ -71,7 +72,7 @@ Flags (game): `-msse2 -mfpmath=sse -ffp-contract=off -fno-auto-import -mno-ms-bi
 - `host-gfx-win32.patch` (host/gfx, P4a's): gfxslots.c's signal chaining is Linux-only; on Windows the slot table
   prints at exit.
 
-**Do .data / .bss still need mirrors?** Yes. Before the null renderer (fork 93662a54) cPS2GraphicsMan_flipDisplayBuffers
+**Do .data / .bss still need mirrors?** Not since round NOFAULT ("Hardware registers" below). Up to then: yes. Before the null renderer (fork 93662a54) cPS2GraphicsMan_flipDisplayBuffers
 wrote ~9,000 times a second into .bss through the +0x30000000 mirror (all emulated, and slow). At b165e06f only
 SNDDRV_init's clear of D_00512B80 through +0x20000000 remains (11,264 bytes, once). A real renderer port that
 keeps PS2-style uncached writes would need those objects moved into the arena or the code changed. **The arena's
@@ -330,6 +331,70 @@ Credential Manager: crypt32 is no longer linked (host_win32.LIBS: `-ladvapi32` i
 (`--opt 2 --clean --build-id`, stripped) against the same tree before: crypt32.dll gone (CryptProtectData,
 CryptUnprotectData), advapi32.dll CredDeleteW, CredFree, CredReadW and CredWriteW new; 26 DLLs either way, 354 -> 356
 functions, 8,066,048 -> 8,066,560 bytes [M]. The Windows check: tools/pc/hubstore_check/hubstore_check.sh windows.
+
+## Hardware registers (round NOFAULT, 2026-12-29)
+
+**What was.** The game's library timer (`tmrint`, src/ealib/realsystem/inittmr.c) reads and writes the EE's timer registers at
+their PS2 addresses. Those pages had no access, so each of the five accesses a library tick was a fault that a vectored
+handler (Linux: SIGSEGV) resolved: page opened, one instruction single-stepped (trap flag), the register's behaviour
+applied, page closed. The sound driver's start wrote its command buffer through its uncached address
+(+0x20000000), 2,840 writes, each emulated the same way. It was scaffolding from the port's first boot (BOOT.md), when
+hundreds of the renderer's accesses a frame needed it; by 0.10.3 these two were all that was left.
+
+**What is.** The registers are ordinary arrays in eedevices.c, and the code that uses them calls it:
+- host/plat/libtimer.c holds the host's `TIMER_init`, `TIMER_restore` and `tmrint` (host/replaced_functions.txt), with
+  the same accesses in the same order, so the clock is read as often as before (in lockstep each reading costs virtual
+  time: one more or fewer would move every tick). `dma_waitFromScratchpadIdle` / `ToScratchpadIdle` do nothing: a
+  transfer is complete when it starts.
+- `PC_HOOK(snd_command_buffer, ...)` in snddrv.c gives the driver its command buffer's plain address (audio.c).
+- The register windows (0x10000000, 0x12000000) and, on Windows, the mirrors stay reserved without access. **A release
+  installs no handler for them**: an access that nobody has replaced ends in the crash report, which names the register
+  (`HwDescribe`: "the EE hardware register 0x10000810 T1_MODE, which has no host version").
+- **The watch:** a development build keeps the old handler as the net that finds such an access: it works, is counted,
+  and is listed at exit. "[hw] watched accesses: 0 faults, 0 single steps" is the normal line; classic_check.sh fails on any other.
+  `SSX3_HW_WATCH=0` runs a development build as a release does. `tools/pc/hw_selftest.sh [--wine]` proves that the watch
+  counts and that a call and a watched access behave alike.
+
+**A new access** (the watch lists it, or a crash report names it): give the function a host version that calls
+`EeRegRead32` / `EeRegWrite32` (hwmap.h), or the plain address for a mirror. Never a new handler.
+
+**Counts** (clean `--build-id` exes under Wine, its exception trace; the same scripted route: start, menus, a classic
+race of about 3,400 ticks, exit; the 3,380 ticks both runs reached are identical) [M]:
+
+| | 0.10.3's code | now |
+|---|---|---|
+| access violations | 34,410 | 0 |
+| single steps | 34,410 | 0 |
+
+The three exceptions left are 0x406D1388, the way a thread tells a debugger its name.
+
+A co-op mountain session with a lodge visit and return (development exe, Wine, the watch on): 0 watched accesses in both
+clients. On real Windows the clean exe ran start to race (5,212 race ticks, two minutes, no picture shown): exit 0, no
+event in Defender's log. Nothing counted exceptions there; the counts are Wine's.
+
+**What is left: rollback's static part** (rollset.c, online/ROLLBACK.md 11.2). In an online race the first write to
+each arena page is still one access violation, once a race and without a single step: 849 and 850 in the two clients of
+a 22,700-tick race with 409 and 433 rollbacks, each a write inside the arena, as many as the log's "arena pages
+written". A co-op mountain ride starts its ring again at each section, so it has more (about 1,770 in seven minutes).
+The game installs that handler at the first such race's start. The ordinary ways, measured in the same race [M]:
+
+| | per point | an 8-frame rollback | the ring's memory |
+|---|---|---|---|
+| read-only until written (kept) | 0.18 ms | 6.1 ms | 146 MB |
+| no split: the whole set copied (`SSX3_ROLLBACK_SPLIT=0`) | 1.7 ms, 4.4 on the worker | 21.8 ms, over a frame | 735 MB |
+| the static pages (4,498) compared with a copy | +3.0 to 3.2 ms a scan, at least one a frame and one a rollback | not built | +21 MB |
+
+Windows' own write tracking (`MEM_WRITE_WATCH`, `GetWriteWatch`) exists only for VirtualAlloc memory, and the arena is
+part of the image ("Memory layout": the loader fills its range first), so it needs another memory layout. Not measured:
+Wine makes it from faults, so only Windows could say. That is a round of its own.
+
+**The library tick in real time.** `tmrint` loses the time between its read of COUNT and its write of 0, and the
+faults lay in between. Two Linux builds side by side for 31 minutes against the wall clock: before 58.7 ticks a second, now
+59.5 (nominal 60; the rest is lost in stalls longer than a tick, the machine was busy for part of the run; the quiet first five
+minutes: 59.1 and 59.8) [M]. The music's transitions, speech callouts and system tasks run on this clock, so they are about 1.3 %
+faster and nearer the PS2's. The simulation doesn't read it (rollback keeps it out of its state), and in lockstep
+nothing moves. The same two processes used 17 % less CPU time (377 -> 313 s, no picture drawn).
+
 
 ## Crashes and stalls
 

@@ -124,7 +124,8 @@ is the cost the move to EA's gfx seams removes (the trap layer is scaffolding).
   layer, not a game change. Report first.
 
 ## Platform pieces (host/plat)
-- **hwmap.c + eedevices.c: the MMIO trap layer (boot scaffolding).** The EE register, VU memory, GS privileged and
+- **hwmap.c + eedevices.c: the MMIO trap layer (boot scaffolding;** since round NOFAULT only a development build's
+  net: WIN32.md, "Hardware registers"**).** The EE register, VU memory, GS privileged and
   scratchpad windows sit at their PS2 addresses. The 16 EE register pages and the 2 GS pages are PROT_NONE: an access
   faults, the handler unprotects the page and single-steps the instruction (EFLAGS.TF), and the SIGTRAP after it
   applies the register's behaviour and protects the page again. No instruction is decoded. Behaviours, each the
