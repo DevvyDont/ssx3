@@ -24,6 +24,9 @@ extern volatile int PcHeapBaseSide;     // 1: a co-op world is loading or stands
 /** The layout this co-op world had at its barrier: the same for every load whose snapshot fits another's; 0: none. */
 unsigned int PcHeapBaseWorld(void);
 
+/** A test's aid (SSX3_HEAP_SHIFT): after a co-op world's block named @p name was allocated (heapbase.cpp). */
+void PcHeapBaseShift(const char* name);
+
 #ifdef __cplusplus
 }
 #endif

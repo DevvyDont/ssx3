@@ -1479,39 +1479,40 @@ int OwnHostObjects(void)
     return moved;
 }
 
+/** The audit's lines of one live range or block (OwnAudit): its words that point at arena bytes the restore changes. */
+void AuditRange(const Layout* l, const char* name, unsigned int lo, unsigned int hi, unsigned int* seen,
+                unsigned int* bad)
+{
+    for (unsigned int a = (lo + 3) & ~3u; a + 4 <= hi; a += 4) {
+        const unsigned int v = *(const unsigned int*)(unsigned long)a & ~3u;
+        if (v < l->set.lo[0] || v > l->set.lo[0] + sOwn.arenaPages * kPage - 16)
+            continue;
+        ++*seen;
+        const unsigned int* own = (const unsigned int*)OwnAt(l, v);
+        const unsigned int* mine = (const unsigned int*)(unsigned long)v;
+        if (memcmp(own, mine, 16) && !Masked(l, v, 16) && ++*bad)
+            HostLog("snapjoin", "audit: '%s' %#x+%#x points at %#x: %08x %08x %08x %08x now, %08x %08x %08x %08x in the "
+                    "snapshot", name, lo, a - lo, *(const unsigned int*)(unsigned long)a, mine[0], mine[1], mine[2],
+                    mine[3], own[0], own[1], own[2], own[3]);
+    }
+}
+
 /**
  * A test's aid (SSX3_NET_SNAPJOIN_AUDIT=1): what stays live across the restore (the kept ranges, the presentation
- * pool, the host's objects) and points at arena bytes the restore changes.
+ * pool, the host's objects) and points at arena bytes the restore changes, by the range's or the block's name.
  */
 void OwnAudit(const Layout* l)
 {
     static unsigned int r[256][2];
-    int n = PcRollbackJoinKept(r, 200);
-    unsigned int plo, phi;
-    PlatPresPoolRange(&plo, &phi);
-    const int kept = n;
-    r[n][0] = plo;
-    r[n++][1] = phi;
+    static PlatPoolBlock block[kMaxPool];
     static PlatHostObject now[kMaxHost];
-    const int h = PlatHostObjectTable(now, kMaxHost);
-    for (int i = 0; i < h && i < kMaxHost && n < 256; i++, n++) {
-        r[n][0] = now[i].at;
-        r[n][1] = now[i].at + now[i].size;
-    }
     unsigned int seen = 0, bad = 0;
-    for (int i = 0; i < n; i++)
-        for (unsigned int a = (r[i][0] + 3) & ~3u; a + 4 <= r[i][1]; a += 4) {
-            const unsigned int v = *(const unsigned int*)(unsigned long)a & ~3u;
-            if (v < l->set.lo[0] || v > l->set.lo[0] + sOwn.arenaPages * kPage - 16)
-                continue;
-            seen++;
-            const unsigned int* own = (const unsigned int*)OwnAt(l, v);
-            const unsigned int* mine = (const unsigned int*)(unsigned long)v;
-            if (memcmp(own, mine, 16) && !Masked(l, v, 16) && bad++ < 80)
-                HostLog("snapjoin", "audit: %s %#x points at %#x: %08x %08x %08x %08x now, %08x %08x %08x %08x in the "
-                        "snapshot", i < kept ? "kept range" : i == kept ? "pool" : now[i - kept - 1].tag, a, v,
-                        mine[0], mine[1], mine[2], mine[3], own[0], own[1], own[2], own[3]);
-        }
+    for (int i = 0, n = PcRollbackJoinKept(r, 256); i < n; i++)
+        AuditRange(l, PcRollbackJoinKeptName(i), r[i][0], r[i][1], &seen, &bad);
+    for (int i = 0, n = PlatPresPoolTable(block, kMaxPool); i < n; i++)
+        AuditRange(l, block[i].tag, block[i].lo, block[i].hi, &seen, &bad);
+    for (int i = 0, n = PlatHostObjectTable(now, kMaxHost); i < n && i < kMaxHost; i++)
+        AuditRange(l, now[i].tag, now[i].at, now[i].at + now[i].size, &seen, &bad);
     HostLog("snapjoin", "audit: %u live words that may point into the arena, %u at bytes the restore changes", seen,
             bad);
 }

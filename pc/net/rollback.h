@@ -158,6 +158,8 @@ int PcRollbackJoinSet(struct cGame* game, PcJoinSet* out);
  * into @p out: a snapshot join's received bytes there are never written. @return their number, -1 more than @p max
  */
 int PcRollbackJoinKept(unsigned int (*out)[2], int max);
+/** The name of range @p i of PcRollbackJoinKept's (the audit's lines). */
+const char* PcRollbackJoinKeptName(int i);
 
 /** Round K12b: a snapshot picked for a join (its view lasts until the frame ends). */
 typedef struct PcJoinSnap {

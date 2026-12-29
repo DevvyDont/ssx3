@@ -151,7 +151,7 @@ freeroam_collect_inst	src/wscript/wscriptman.cpp:cCollectPool::collectInst	a mul
 freeroam_hud	src/fe/ovstatehud.cpp:cOVStateHUD1P::onUpdate	a multi-rider free ride's HUD: no collectibles, money, two-rider points comparison or place; the points as single-player Free Ride shows them; the session's clock when the host set a timer (rounds OF2, FR; pc/net/freeride.cpp)	freeride
 freeroam_hud_clock	src/fe/ovstatehud.cpp:cOVStateHUD1P::onUpdate	a multi-rider free ride's HUD clock: the session's time left (round OF2, pc/net/freeride.cpp)	freeride
 heap_guard_size	src/bx/bxnew.cpp:cMemMan_alloc	SSX3_HEAP_GUARD (a test switch): a block of the game heap gets 32 more bytes for its canary and trailer (pc/heapguard.cpp, round N11); a co-op world's small blocks apart from the menus' (pc/net/heapbase.cpp)	-
-heap_guard_alloc	src/bx/bxnew.cpp:cMemMan_alloc	SSX3_HEAP_GUARD: the block's canary and trailer (its size and tag) written after its fill	-
+heap_guard_alloc	src/bx/bxnew.cpp:cMemMan_alloc	SSX3_HEAP_GUARD: the block's canary and trailer (its size and tag) written after its fill; SSX3_HEAP_SHIFT (a test switch): PcHeapBaseShift	-
 heap_guard_block_size	src/bx/memman.cpp:cMemMan_internalBlockSize	SSX3_HEAP_GUARD: a guarded block's size is the size asked for (the resize, the replay's frame room)	-
 heap_guard_free	src/bx/memman.cpp:cMemMan_internalFree	SSX3_HEAP_GUARD: the block's canary checked before the free; overruns reported	-
 boost_bar_rider	src/sound/ssxSFX.cpp:cSSXAudio::UpdateBoostBar	online: the boost meter's charge sound and the uber countdown's beeps follow the local human in any slot (the game: riders 0 and 1, the split screen's; round N11)	-

@@ -1127,6 +1127,33 @@ def lodgefar(r):
     r.hashes("after a visit from down a course")
 
 
+def lodgeshift(r):
+    """A return whose load has its small blocks in another order than the load before the visit, both ways
+    (SSX3_HEAP_SHIFT, as the section load's timing gives it now and then): the game's list of painter queries is the
+    one of the leave (round LODGE2: nodes lost, or a crash), and the world can be left after it."""
+    a, b = r.a1, r.b1
+    ways = os.environ.get("CTM_STEPS", "lower,higher,all-lower,all-higher").split(",")
+    for way in ways:                            # (all: every 32- and 256-byte block of the load, the queries' too)
+        n, also = (3, ",all") if way.startswith("all-") else (2, "")
+        then, now = (n, 0) if way.endswith("lower") else (0, n)
+        seg = lodge_ride(r, "900:1", client=[f"env SSX3_HEAP_SHIFT={then}{also}"])
+        if not seg:
+            return
+        a.send("auto 0", "pad 23=1")
+        b.send("auto 0", "pad 23=1", f"env SSX3_HEAP_SHIFT={now}{also}")
+        b.parked_at = 0
+        lodge_visit(r, seg, b, a, "900:1", "")
+        m = r.until(lambda: b.log.find(r"own snapshot: the painter queries: (\d+) as at the leave .*from (\w+) then, "
+                                       r"(\w+) in this load", b.page), 5)
+        by = (int(m.group(3), 16) - int(m.group(2), 16)) // 32 if m else 0
+        r.step(f"{way} in the return's load: the painter queries' list is the leave's", by * (now - then) > 0,
+               m.group(0)[14:] + f": {by:+d} slots" if m else "no such line")
+    for c in (a, b):
+        c.send("pad", "auto 1", "env SSX3_CTM_LODGE_TEST=", "env SSX3_HEAP_SHIFT=")
+    r.step("the world can be left after it: both ride on at Happiness", go(r, a, 14), "")
+    r.hashes("after the returns with the small blocks in another order")
+
+
 def lodge_ride(r, doors, server=None, client=(), loc=17):
     """Both ride LOC's world (the Green Base Station's) with the test DOORS (SSX3_CTM_LODGE_TEST), the server's further
     switches SERVER and the second player's CLIENT; without a session yet, as both games' first ride. @return it"""
@@ -2561,7 +2588,8 @@ SCENARIOS = {f.__name__: f for f in (start, world, vote, apart, grudge, challeng
                                      solo_start, dropin, solofree, lostfinal, killed, loadleave, loss7, loss10, loss120,
                                      eventloss, quits, crash, hubstop, hubkill, finish, records, release, locked2,
                                      peak1race, peak1free, peak2race, peak2free, peak3race, peak3free, spend, stations,
-                                     duel, lostrun, lodgefar, lodgeprobe, lodgefail, conquered,
+                                     duel, lostrun, lodgefar, lodgeshift, lodgeprobe, lodgefail,
+                                     conquered,
                                      third, lobbycrash, firstride, skipopening, solo23,
                                      duelrace, free23, allpeaks, onecareer, riders, offline, wononly, woncoop, medals,
                                      hold)}
@@ -2570,7 +2598,7 @@ SCENARIOS = {f.__name__: f for f in (start, world, vote, apart, grudge, challeng
 # Real time only (--speed). Judged by the clock on the wall: a loss, a timeout, what an evening costs. And the lodge: its
 # steps take real seconds while the partner rides on, at N times the distance (at 4 it rode into an event gate).
 REAL_TIME = {"usage", "clock", "killed", "loss7", "loss10", "loss120", "eventloss", "crash", "hubstop", "hubkill",
-             "lobbycrash", "vote", "lodge", "lodgefar", "spend", "lodgeprobe", "lodgefail",
+             "lobbycrash", "vote", "lodge", "lodgefar", "lodgeshift", "spend", "lodgeprobe", "lodgefail",
              "stations", "riders", "onecareer", "wononly", "woncoop",
              "offline", "skipopening"}
 

@@ -26,6 +26,8 @@
 
 #include "bx/dynamicmemman.h"
 #include "bx/memblockman.h"
+#include "bx/memory.h"
+#include "bx/memnew.h"
 #include "ealib/filesys.h"
 
 #include "../../host/plat/hostlog.h"
@@ -38,6 +40,7 @@
 #include <unistd.h>
 
 extern "C" char* getenv(const char* name);
+extern "C" int atoi(const char* s);
 extern "C" void MUTEX_lock(void* mutex);
 extern "C" void MUTEX_unlock(void* mutex);
 extern void* cMemMan_m_mutex[16];
@@ -95,6 +98,7 @@ int FreeSlots(const Pool& p, unsigned char* isFree)
 const unsigned int kLine[kPools] = {100, 240, 400, 1200, 300, 150, 100};
 int sAbove = -1;                            // slots above the lines in use as the load started (0: as others)
 unsigned int sWorld;                        // the layout at the barrier (PcHeapBaseWorld)
+int sQueries;                               // this load's painter queries so far (PcHeapBaseShift)
 
 /**
  * Every pool's free list by address: a slot is handed out by what is free, not by the order it was freed in.
@@ -265,6 +269,45 @@ static void Order(int world)
     MUTEX_unlock(cMemMan_m_mutex);
 }
 
+/**
+ * A test's aid (SSX3_HEAP_SHIFT; pc/heapguard.cpp, after each block): a load's small blocks in another order, as the
+ * section load's timing gives them now and then (round LODGE2). N: N 32-byte blocks are taken before the render
+ * state's painter queries and given back after the last, so those lie N slots further up and the load's next blocks
+ * fill the gap: the same slots in use at the barrier, other objects in them. N,all: taken as the load starts, and N
+ * of 256 bytes too (the world and the texture manager lie further up as well).
+ */
+static void* sTaken[16];
+static int sNumTaken;
+
+static void ShiftTake(int size, int n)
+{
+    for (int i = 0; i < n && sNumTaken < 16; i++)
+        sTaken[sNumTaken++] = cMemMan_alloc(size, "PcHeapBaseShift", 0, 0);
+    HostLog("heap", "co-op world: %d %d-byte blocks taken for a while (SSX3_HEAP_SHIFT)", n, size);
+}
+
+static void ShiftStart(void)
+{
+    const char* e = getenv("SSX3_HEAP_SHIFT");
+    sNumTaken = sQueries = 0;
+    if (e && strstr(e, ",all")) {
+        ShiftTake(32, atoi(e));
+        ShiftTake(256, atoi(e));
+    }
+}
+
+extern "C" void PcHeapBaseShift(const char* name)
+{
+    enum { kQueries = 1 + 72 };             // the world lights' (cWorldLightMan) first, then the render state's
+    if (PcHeapBaseSide != 1 || !name || strcmp(name, "WorldPainterQuery"))
+        return;
+    const char* e = getenv("SSX3_HEAP_SHIFT");
+    if (++sQueries == 1 && e && !strstr(e, ",all"))
+        ShiftTake(32, atoi(e));
+    while (sQueries == kQueries && sNumTaken > 0)
+        cMemMan_free(sTaken[--sNumTaken]);
+}
+
 /** From game_start (pc/tracks/location.cpp): the loading screen's own small blocks, taken before the load's. */
 extern "C" void PcHeapBaseStart(void)
 {
@@ -310,4 +353,5 @@ extern "C" void PcHook_game_load(struct cGame* game)
     SSXApp->FELocale->unloadFE();
     Order(1);
     PcHeapBaseHash("load");
+    ShiftStart();
 }

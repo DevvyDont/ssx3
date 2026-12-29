@@ -287,6 +287,8 @@ extern "C" void PcHook_heap_guard_size(int* size, int headersize)
  */
 extern "C" void PcHook_heap_guard_alloc(void* block, int size, const char* name, int headersize)
 {
+    if (PcHeapBaseSide == 1 && headersize == 0)
+        PcHeapBaseShift(name);
     if (!g.on || !block || headersize != 0 || size <= (int)kRoom)
         return;
     unsigned int usable = Usable(block);

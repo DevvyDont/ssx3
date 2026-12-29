@@ -2965,6 +2965,11 @@ extern "C" int PcRollbackJoinKept(unsigned int (*out)[2], int max)
     return n < max ? n : -1;
 }
 
+extern "C" const char* PcRollbackJoinKeptName(int i)
+{
+    return i < 0 || i >= s.nkeepA + s.nkeepB ? "noted" : i < s.nkeepA ? s.keepA[i].what : s.keepB[i - s.nkeepA].what;
+}
+
 extern "C" int PcRollbackJoinPick(int minRaceTick, PcJoinSnap* out)
 {
     memset(out, 0, sizeof *out);
