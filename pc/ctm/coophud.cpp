@@ -444,7 +444,8 @@ void TrickList(cOVStateHUD1P* h, int view)
         total[i] = heat >= 3 ? score[i][2] : score[i][0] + score[i][1];
         most = total[i] > most ? total[i] : most;
     }
-    const float right = most >= 1000000 ? 225.0f : most >= 100000 ? 205.0f : 190.0f;    // (clear of DUO)
+    // (clear of DUO, which ends at 87: a digit is about 20 wide)
+    const float right = most >= 10000000 ? 251.0f : most >= 1000000 ? 231.0f : most >= 100000 ? 211.0f : 190.0f;
     float duo[4];
     OwnColour(view, duo);
     PcTeamGroup(20.0f, 20.0f);
