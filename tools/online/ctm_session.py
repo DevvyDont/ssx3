@@ -128,6 +128,8 @@ class Client:
             env["SSX3_HUB_TEST"] = env["SSX3_HUB_TEST"].replace(f"signin,name:{self.name},", "")
         env.update({k: str(v) for k, v in extra.items()})
         env.update({k[8:]: v for k, v in os.environ.items() if k.startswith("CTM_ENV_")})   # (CTM_ENV_SSX3_X=1)
+        own = f"CTM_ENV{self.key.upper()}_"     # (CTM_ENVB_SSX3_X=1: the second player's game alone)
+        env.update({k[len(own):]: v for k, v in os.environ.items() if k.startswith(own)})
         self.log = Log(log)
         if r.a.windows:
             self.proc = r.win_start(self, env, log)
