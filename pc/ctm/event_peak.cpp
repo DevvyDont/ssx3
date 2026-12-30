@@ -55,6 +55,7 @@
 #include "../net/race.h"
 #include "../net/rollback.h"
 #include "ctm.h"
+#include "../net/teams.h"
 #include "event.h"
 #include "event_peak.h"
 #include "record.h"
@@ -615,18 +616,18 @@ Outcome CoopOutcome()
     }
     if (sCfg.kind == kPcCtmPeakRival) {                 // 2v2 against the pair (riders 2-3)
         if (time) {
-            static const int kPts[kCoopRiders] = {3, 2, 1, 0};
-            for (int i = 0; i < kCoopRiders; i++) {
-                const int p = cGameModeMan_iRanking[i];
-                (i < 2 ? o.duoPts : o.pairPts) += p >= 0 && p < kCoopRiders ? kPts[p] : 0;
-            }
-            const int first = cGameModeMan_iRanking[0] == 0 || cGameModeMan_iRanking[1] == 0;
-            o.decided = o.duoPts > o.pairPts || (o.duoPts == o.pairPts && first);
+            int place[kPcTeamRiders] = {-1, -1, -1, -1, -1, -1}, pts[kPcTeams] = {0}, at[kPcTeams] = {2};
+            for (int i = 0; i < kCoopRiders; i++)
+                place[i] = cGameModeMan_iRanking[i];
+            PcTeamsPlaceScore(place, pts, at);          // round DUOUI: the event's teams (3 / 2 / 1 / 0 by place)
+            o.duoPts = pts[0];
+            o.pairPts = pts[1];
+            o.decided = at[0] == 1;
             const unsigned int faster = f[0] < f[1] ? f[0] : f[1];
             o.score[0] = o.score[1] = (int)faster;      // (platinum: the faster human's time, answer 11)
         } else {
-            o.duoPts = (int)(f[0] + f[1]);
-            o.pairPts = (int)(f[2] + f[3]);
+            o.duoPts = (int)PcTeamsSum(0, f, 0);
+            o.pairPts = (int)PcTeamsSum(1, f, 0);
             o.decided = o.duoPts > o.pairPts;
             o.score[0] = o.score[1] = o.duoPts / 2;     // (platinum: the duo's score at twice the target, answer 11)
         }

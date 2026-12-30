@@ -27,6 +27,7 @@
 int GetHashValue32(const char* name) __asm__("GetHashValue32__FPc");
 extern "C" int PcNetReconnectNotice(float* age);                 // pc/net/netgame.cpp
 extern "C" int PcNetOwnLinkLost(void);
+extern "C" int PcCtmCoopConnection(void);                      // pc/ctm/coophud.cpp: a co-op career's card says it
 
 extern cGraphicsMan* sNetGrMan __asm__("GrMan");
 extern sDrawState sNetDefaultDrawState __asm__("sDrawState_s_defaultDrawState");
@@ -327,6 +328,12 @@ extern "C" void PcNetHudRender(struct cUIState* state)
         if (u > 0.6f)
             colour.A *= 1.0f - (u - 0.6f) * 2.5f;
         text = Text(h, "kT_PCNetReconnected", "RECONNECTED", buf, 32);
+    }
+    if (PcCtmCoopConnection()) {                // round DUOUI: there the card says it: the picture dimmed only
+        if (dim <= 0.0f)
+            return;
+        buf[0] = 0;
+        text = buf;
     }
     BigText(h, text, colour, scale, dim);
 }

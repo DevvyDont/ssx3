@@ -117,6 +117,8 @@ unsigned int PcCtmEventHash(unsigned int h);
  * difficulty, 0 the Freestyle one; @p up 1 a win, 0 a loss.
  */
 void PcCtmEventCoopDifficulty(int profile, int which, int up);
+/** Round DUOUI: the rival pair of location @p location's peak (their characters). */
+void PcCtmEventRivalPair(int location, int* a, int* b);
 /** Round K11b: 1 while a co-op career event runs whose humans are ghosts of each other (a Freestyle event, a peak run:
  *  CTM3_DESIGN.md 3, 8; pc/net/format.cpp's net_contact_off), else 0. */
 int PcCtmEventGhosts(void);

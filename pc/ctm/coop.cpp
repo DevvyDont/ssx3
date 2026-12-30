@@ -344,7 +344,7 @@ int CollectText(char* out, int size, int loc, int bit, int taker)
         return 0;
     char name[32];
     PcCtmPartnerName(taker, name, sizeof name);
-    snprintf(out, size, "%s: Collectible %d/%d", name, r->mCollectibles[loc].cTotalCollected,
+    snprintf(out, size, "COLLECTIBLE|%s  %d/%d", name, r->mCollectibles[loc].cTotalCollected,
              cBELibrary_secCollectibles[loc]);
     return 1;
 }

@@ -132,6 +132,9 @@
 #include "replayview.h"
 #include "smooth.h"
 #include "spectate.h"
+#include "teams.h"
+#include "teamui.h"
+#include "viewer.h"
 #include "../ctm/coophud.h"
 #include "../ctm/ctm.h"
 #include "../ctm/event.h"
@@ -404,6 +407,8 @@ void Label(cAI* ai, int i, char* buf, int size)
     if (slot >= 0) {
         if (!PcRaceSlotName(slot, name, sizeof name) || !name[0])
             snprintf(name, sizeof name, "P%d", slot + 1);
+    } else if (PcTeamOf(i) >= 0) {
+        PcTeamsRiderName(i, name, sizeof name);     // round DUOUI: a cheat character's own name too
     } else {
         int c = cBELibrary_getCharacterID(ai->Riders[i]->mAIIndex);
         snprintf(name, sizeof name, "%s", c >= 0 && c < 10 ? kCharName[c] : "CPU");
@@ -836,19 +841,30 @@ cRider* ShownOther(cAI* ai, cRider* me, int tick)
     return w && w != me ? w : 0;
 }
 
+/** Rider @p ri's tag: its team's colour where the event has teams (round DUOUI), else its player's (@p slot; a
+ *  computer's white). */
+void TagColour(int ri, int slot, unsigned char rgb[3])
+{
+    const int team = PcTeamOf(ri);
+    rgb[0] = rgb[1] = rgb[2] = 255;
+    if (team >= 0)
+        PcTeamsColour(team, PcNetViewRider(), rgb);
+    else if (slot >= 0)
+        PcNetSlotColour(slot, rgb);
+}
+
 /**
  * Round K13: the co-op partner's marker (@p ri, its camera point @p c, its layout point @p x, @p y) where its nametag
- * is not drawn: beyond the tags' range in the picture, its name and distance over the rider at a tag's size (a world
- * mark); behind the camera or off the picture, larger, under the top's middle (the timer's and the top messages'
- * band, elements 0x1A, 0x02 and 0x0D, ends at y 80) towards its side. @p away its park.
+ * is not drawn: beyond the tags' range in the picture, its name and distance over the rider, small (a world mark);
+ * behind the camera or off the picture, at the picture's edge on its side (round DUOUI), the distance under the name in
+ * the HUD's white (its team's colour was lost on bright snow). @p away its park.
  * @return 1 when drawn here (no nametag), 0 for the nametag as usual
  */
 int PartnerMark(cOVStateHUD1P* h, cAI* ai, int ri, const cRider* r, const cRider* me, const float c[3], float x,
                 float y, const float p[3], const float toLayout[4][4], int away, float fade, bool& begun)
 {
-    const float kEdgeL = 200.0f, kEdgeR = 440.0f, kEdgeY = 94.0f;   // under the top's middle (4:3 layout; K15: clear
-                                                                    // of the Big Challenge logo, above the cards)
-    const float kEdgeScale = 0.62f;
+    const float kEdgeL = 62.0f, kEdgeR = 545.0f, kEdgeY = 200.0f;   // left of the uber meter, right of the strip
+    const float kEdgeScale = 0.42f, kFarScale = 0.30f;
     const bool inView = c[2] >= 100.0f && x >= 0.0f && x <= 640.0f && y >= 0.0f && y <= 480.0f;
     if (inView && c[2] <= kFar)
         return 0;
@@ -858,17 +874,15 @@ int PartnerMark(cOVStateHUD1P* h, cAI* ai, int ri, const cRider* r, const cRider
         const float dz = r->mPosition.z - me->mPosition.z;
         dist = __builtin_sqrtf(dx * dx + dy * dy + dz * dz);
     }
-    char label[24], line[24], text[56];
+    char label[24], line[24], text[32];
     Label(ai, ri, label, sizeof label);
     if (away)
         snprintf(line, sizeof line, "%s", away == kPcCtmParkLodge ? "Lodge" : "Away");
     else
         PcCtmDistanceText(dist, line, sizeof line);
-    unsigned char rgb[3] = {255, 255, 255};
-    const int slot = SlotOf(ai, r);
-    if (slot >= 0)
-        PcNetSlotColour(slot, rgb);
-    const float alpha = (away ? 0.75f : 0.95f) * fade, s = inView ? kTagScale : kEdgeScale;
+    unsigned char rgb[3];
+    TagColour(ri, SlotOf(ai, r), rgb);
+    const float alpha = (away ? 0.75f : 0.95f) * fade, s = inView ? kFarScale : kEdgeScale;
     if (!begun) {
         Begin2D();
         begun = true;
@@ -876,14 +890,14 @@ int PartnerMark(cOVStateHUD1P* h, cAI* ai, int ri, const cRider* r, const cRider
     if (inView) {
         GfxWorldMarkBegin(r, p, toLayout);
         Text(h, label, x, y, s, rgb, alpha, kTagLayer);
-        Text(h, line, x, y + 16.0f, s * 0.8f, rgb, alpha, kTagLayer);
+        Text(h, line, x, y + 11.0f, s, rgb, alpha, kTagLayer);
         GfxWorldMarkEnd();
         return 1;
     }
     const bool left = c[2] < 100.0f ? c[0] < 0.0f : x < 320.0f;
-    const float ex = c[2] < 100.0f ? (left ? kEdgeL : kEdgeR) : x < kEdgeL ? kEdgeL : x > kEdgeR ? kEdgeR : x;
-    snprintf(text, sizeof text, left ? "< %s  %s" : "%s  %s >", label, line);
-    Text(h, text, ex, kEdgeY, s, rgb, alpha, kTagLayer);
+    snprintf(text, sizeof text, left ? "< %s" : "%s >", label);
+    Text(h, text, left ? kEdgeL : kEdgeR, kEdgeY, s, rgb, alpha, kTagLayer);
+    Text(h, line, left ? kEdgeL : kEdgeR, kEdgeY + 15.0f, s, rgb, alpha, kTagLayer);
     return 1;
 }
 
@@ -1179,7 +1193,8 @@ extern "C" void PcNetHudUnder(struct cUIState* state)
         const bool figure = r && r->mIsInNIS;
         // round RP1: a viewer's local rider is a rider like the others: its tag shows while another is watched
         const bool own = r == me && (!Viewer() || watched < 0);
-        if (!r || (podium ? !figure : slot < 0 || (own && !figure && !preRace)) || ri == watched)
+        const bool tagged = slot >= 0 || (PcTeamOf(ri) >= 0 && PcTeams()->teams > 1);  // (a team's computers too)
+        if (!r || (podium ? !figure : !tagged || (own && !figure && !preRace)) || ri == watched)
             continue;
         float d[3] = {0.0f, 0.0f, 0.0f};
         PcSmoothDrawnOffset(ri, d);
@@ -1210,9 +1225,10 @@ extern "C" void PcNetHudUnder(struct cUIState* state)
         float alpha = (c[2] <= kFadeFrom ? 1.0f : (kFar - c[2]) / (kFar - kFadeFrom)) * fade;
         char label[24];
         Label(ai, ri, label, sizeof label);
-        unsigned char rgb[3] = {255, 255, 255};     // round PO: a computer's tag white
-        if (slot >= 0)
-            PcNetSlotColour(slot, rgb);
+        unsigned char rgb[3];                       // round PO: a computer's tag white
+        TagColour(ri, slot, rgb);
+        if (slot < 0 && !podium)
+            scale *= 0.9f;
         if (!begun) {
             Begin2D();
             begun = true;
@@ -1294,6 +1310,8 @@ extern "C" void PcNetSpectateRender(struct cUIState* state)
     }
     if (!h->mpHUDFont || !me || tick < s.finishTick + (Viewer() ? 0 : kPromptTicks))
         return;
+    if (PcTableUp())
+        return;                                 // round DUOUI: a team event's standings are over the picture
     // round SP: a fade-out names the rider it leads to (the view still the old one)
     int watched = sFade.phase == kFadeOut ? sFade.target : ChoiceAt(tick);
     if (watched < 0 && Next(ai, me, -1, 1) < 0)
@@ -1315,9 +1333,7 @@ extern "C" void PcNetSpectateRender(struct cUIState* state)
     } else if (watched >= 0) {
         char label[24];
         Label(ai, watched, label, sizeof label);
-        int slot = SlotOf(ai, ai->Riders[watched]);
-        if (slot >= 0)
-            PcNetSlotColour(slot, rgb);
+        TagColour(watched, SlotOf(ai, ai->Riders[watched]), rgb);
         snprintf(line, sizeof line, "SPECTATING %s", label);
     } else {
         snprintf(line, sizeof line, "SPECTATE");

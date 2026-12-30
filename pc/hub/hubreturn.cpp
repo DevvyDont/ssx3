@@ -113,7 +113,7 @@ bool Open()
     gRet.desc = d;
     gRet.local = local;
     gRet.count = n;
-    gRet.of = d.ctm.on == 2 && PcCtmCoopResultsDuo() ? kPcRaceSlots : n;    // round K16: the duo's place, among six
+    gRet.of = d.ctm.on == 2 && PcCtmCoopResultsDuo() ? 4 : n;    // round DUOUI: the duo's place, among the four duos
     gRet.openNs = PlatNetNowNs();
     gRet.crossNs = 0;
     gRet.feLoad = 0;

@@ -27,6 +27,8 @@
 #include "../../host/plat/hostlog.h"
 #include "colours.h"
 #include "race.h"
+#include "teams.h"
+#include "viewer.h"
 
 extern cGraphicsMan* sColGrMan __asm__("GrMan");
 
@@ -87,7 +89,8 @@ extern "C" void PcHook_net_radar(int phase, int rider, int viewer, int* icon, st
     if (rider == viewer)
         return;
     int slot = HumanSlot(rider);
-    if (slot < 0 || !sColGrMan)
+    const int team = PcTeamOf(rider);           // round DUOUI: where the event has teams, by team (computers too)
+    if ((slot < 0 && team < 0) || !sColGrMan)
         return;
     if (phase == 1) {
         if (icon && *icon == 3)
@@ -97,7 +100,10 @@ extern "C" void PcHook_net_radar(int phase, int rider, int viewer, int* icon, st
     if (!verts)
         return;
     unsigned char c[3];
-    PcNetSlotColour(slot, c);
+    if (team >= 0)
+        PcTeamsColour(team, PcNetViewRider(), c);
+    else
+        PcNetSlotColour(slot, c);
     tBxVertex q[4];
     memcpy(q, verts, sizeof q);
     if (phase == 0) {                           // the white arrow times the colour (0x80: the texture's own)

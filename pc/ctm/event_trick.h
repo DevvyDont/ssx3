@@ -63,6 +63,18 @@ int PcCtmTrickCoopSoFar(int idx, int* value);
 int PcCtmTrickCoopRank(int* rank, int* score);
 int PcCtmTrickCoopHeat(int* place1, int* score1);
 
+struct PcTeamTable;
+/** Round DUOUI: a co-op Freestyle event's teams on the score sheet into @p t (pc/net/teams.h), after the humans'. */
+void PcCtmTrickTeams(const struct PcRaceDesc* d, struct PcTeamTable* t);
+enum { kPcCtmTrickBars = 3 };       ///< the teams on the sheet: the places that give a medal
+/**
+ * Round DUOUI: a co-op Freestyle event's scores as the heat under way ranks them, the team table's teams in order (0 the
+ * humans', then the sheet's best three): @p score[team][heat 0-2], @p own[human][heat]; heats 1 and 2 add up, the final
+ * stands alone (the others 0). @p live: a rider still on the course with its points so far. Read only.
+ * @return 1 with *@p heat (1-3) set, 0 outside such an event
+ */
+int PcCtmTrickTable(unsigned int score[1 + kPcCtmTrickBars][3], unsigned int own[2][3], int* heat, int live);
+
 /**
  * The tests' and the comparison's diagnostics (PcCtmEventDiag's dispatch; every career Freestyle event, offline ones
  * too): with SSX3_CTM_EVENT_LOG=1 a line at each Freestyle heat's end on path 0 (the heat, the next, the place and

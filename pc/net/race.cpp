@@ -89,6 +89,7 @@
 #include "replayview.h"
 #include "track.h"
 #include "rollback.h"
+#include "teamui.h"
 #include "nethub.h"
 #include "watchsound.h"
 #include "../ctm/coophud.h"
@@ -2219,6 +2220,10 @@ extern "C" void PcHook_net_results_highlight(struct cUIState* state, int* first,
     if (s.results && s.spectator && (*first || *second)) {
         *first = *second = 0;                   // round SV1: a spectator has no row of its own
         HostLog("race", "results: no row marked (a spectator)");
+        return;
+    }
+    if (PcTableOn(state)) {                     // round DUOUI: a co-op event's, by team: its own colours mark it
+        *first = *second = 0;
         return;
     }
     if (!s.results || !ai || s.view < 0 || s.view >= kHumans || !ai->Players[s.view] || (!*first && !*second))

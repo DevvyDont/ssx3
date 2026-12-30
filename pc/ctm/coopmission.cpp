@@ -96,6 +96,7 @@
 #include "../../host/plat/hostlog.h"
 #include "../net/race.h"
 #include "../net/rollback.h"
+#include "../net/teamui.h"
 #include "../net/viewer.h"
 #include "ctm.h"
 #include "coophud.h"
@@ -129,6 +130,7 @@ extern "C" void cPlaybackMan_purgeLocation(void* pb) __asm__("purgeLocation__12c
 extern "C" void cReplay_reset(void* replay) __asm__("reset__7cReplay");
 extern "C" void cReplay_startRace(void* replay) __asm__("startRace__7cReplay");
 extern "C" int PcNetSessionOn(void);                    // pc/net/netgame.cpp
+extern "C" int PcNetConfirmedTick(void);                // an online client's confirmed tick (else INT_MAX)
 extern "C" int PcNetIsServer(void);
 extern "C" int PcNetCareerSend(int slot, int kind, int arg, int seq, int tick);
 extern "C" int PcRollbackRequest(int aiTick);
@@ -156,7 +158,6 @@ enum {
     kUiPrevious = 123,
     kOfferStart = 0,                ///< an offer's kind: the trigger's offer (Start / Decline)
     kOfferRetry = 1,                ///< round K10b: the failed card's (Retry / Give up)
-    kIconSoundOffer = 4,            ///< cSSXAudio::PlayIconSound's sound at an offer (cGame::updateUI's MenuStart)
     kSoundBegin = 0, kSoundComplete = 1, kSoundFailed = 2   ///< career_mission_sound's kinds
 };
 
@@ -350,11 +351,11 @@ void Notify(int rider, NoticeText text)
     char partner[32], line[72];
     PcCtmPartnerName(1 - rider, partner, sizeof partner);
     if (text == kNoticeOnIt)
-        snprintf(line, sizeof line, "%s is on this Big Challenge", partner);
+        snprintf(line, sizeof line, "BIG CHALLENGE|%s is on it", partner);
     else if (text == kNoticeComplete)
-        snprintf(line, sizeof line, "%s: Big Challenge complete", partner);
+        snprintf(line, sizeof line, "BIG CHALLENGE|%s|_Complete", partner);
     else
-        snprintf(line, sizeof line, "Big Challenge ended");
+        snprintf(line, sizeof line, "BIG CHALLENGE|_Ended");
     PcCtmNotice(kPcCtmNoticeMission, -1, Tick(), line);
 }
 
@@ -379,10 +380,7 @@ void OpenOffer(int b, unsigned int id, int kind)
     sM.offerKind[b] = kind;
     sM.offerTick[b] = Tick();
     sM.serial[b] = (sM.serial[b] + 1) & 0x7F;
-    // the game's chime at its card (cGame::updateUI's MenuStart), on the owner's machine only; every run of the tick
-    // alike (no First(): a re-simulation's call matches the first run's in pc/net/sndseam.cpp, as the game's sounds)
-    if (b == PcNetViewRider() && kind == kOfferStart && cAudioInterface_bxAudio())
-        cSSXAudio_PlayIconSound(cAudioInterface_bxAudio(), kIconSoundOffer, 0, 1.0f);
+    // (its card's sound is the card's, once: pc/net/teamui.cpp; round DUOUI: no chime of the game's beside it)
 }
 
 /** The trigger's offer of challenge @p id to rider @p b (its bank's menu entry). */
@@ -1189,6 +1187,7 @@ extern "C" void PcCtmMissionFrame(struct cGame* game)
         if (sM.offer[view] >= 0 && sC.answeredSerial[view] != sM.serial[view] && !sC.keyHeld && (next || prev)) {
             sC.answeredSerial[view] = sM.serial[view];
             Answer(view, next ? 1 : 0);
+            PcUiSoundOnce(next ? kPcUiAccept : kPcUiDecline, 0x60000000 | sM.offerTick[view], "BIG CHALLENGE, own answer");
         }
         sC.keyHeld = next || prev;
     }
@@ -1415,19 +1414,22 @@ extern "C" int PcCtmMissionCardOpen(void)
     return sC.on && On() && view >= 0 && view < kRiders && sM.offer[view] >= 0;
 }
 
-extern "C" int PcCtmMissionCard(char* title, int titleSize, char* buttons, int buttonsSize)
+extern "C" int PcCtmMissionCard(struct PcCard* c)
 {
     const int view = PcNetViewRider();
-    if (!sC.on || !On() || view < 0 || view >= kRiders || sM.offer[view] < 0 || !title || !buttons)
+    if (!sC.on || !On() || view < 0 || view >= kRiders || sM.offer[view] < 0 || !c)
         return 0;
-    char name[48];
-    MissionName((unsigned int)sM.offer[view], name, sizeof name);
+    if (PcNetSessionOn() && PcNetConfirmedTick() < sM.offerTick[view])
+        return 0;                               // (a rollback may still undo it)
+    snprintf(c->head, sizeof c->head, "BIG CHALLENGE");
     if (sM.offerKind[view] == kOfferRetry) {    // round K10b: the failed card's (cOVState_BIGCHALLENGE_FAIL)
-        snprintf(title, titleSize, "Big Challenge failed: %s", name);
-        snprintf(buttons, buttonsSize, "@cross Retry  @triangle Give up");
+        snprintf(c->line[0], sizeof c->line[0], "Failed");
+        snprintf(c->buttons, sizeof c->buttons, "@cross Retry   @triangle No");
     } else {
-        snprintf(title, titleSize, "Big Challenge: %s", name);
-        snprintf(buttons, buttonsSize, "@cross Start  @triangle Decline");
+        MissionName((unsigned int)sM.offer[view], c->line[0], sizeof c->line[0]);
+        snprintf(c->buttons, sizeof c->buttons, "@cross Start   @triangle No");
     }
+    c->key = 20 << 24 | (sM.offerTick[view] & 0xFFFFFF);
+    c->sound = kPcUiAsk;
     return 1;
 }

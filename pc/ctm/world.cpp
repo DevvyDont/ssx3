@@ -63,6 +63,7 @@
 #include "../net/protocol.h"
 #include "../net/race.h"
 #include "../net/rollback.h"
+#include "../net/teamui.h"
 #include "ctm.h"
 #include "event.h"
 #include "gear.h"
@@ -182,6 +183,7 @@ struct WSim {
     unsigned int parkSeq[2];        ///< the commit its park made (its record's last file in this segment)
     float parkPos[2][4];            ///< where it is held (its position at the park)
     float parkDir[2][2];            ///< its facing then (putAt's direction)
+    int gateOutRider, gateOutcome, gateEnd; ///< round DUOUI: the last ask's: its rider, 1 join / 2 no / 3 none, AI tick
     int voteRider;                  ///< a proposal's rider (-1: none open)
     int voteArg, voteTick, voteHeld;    ///< its PcCtmTransportArg, the AI tick it opened at, the partner's buttons
     int voteOutRider, voteOutcome, voteEnd; ///< the last one's: its rider, 1 accepted / 2 declined / 3 none, AI tick
@@ -660,7 +662,7 @@ int ParkText(char* out, int size, int k, int kind, int unused)
         return 0;
     char name[32];
     PcCtmPartnerName(k, name, sizeof name);
-    snprintf(out, size, kind == kPcCtmParkLodge ? "%s is in the lodge" : "%s dropped", name);
+    snprintf(out, size, kind == kPcCtmParkLodge ? "LODGE|%s" : "CONNECTION|%s|_Dropped", name);
     return 1;
 }
 
@@ -1496,6 +1498,7 @@ extern "C" void PcCtmWorldBegin(int on, int humans, int location)
     sW.gateRider = -1;
     sW.voteRider = -1;                      // round K12
     sW.voteOutRider = -1;
+    sW.gateOutRider = -1;
     const char* tt = getenv("SSX3_CTM_TRANSPORT_TEST");     // round K4 (a client or offline): "tick:location[:start]"
     sC.transportStart = -1;
     if (!tt || sscanf(tt, "%d:%d:%d", &sC.transportAt, &sC.transportLoc, &sC.transportStart) < 2)
@@ -1611,6 +1614,9 @@ void GateTick()
                 partner, join ? "joins" : press & 2 ? "declines (Not now)" : "did not answer", sW.gateRider,
                 sW.gateMode, sW.gateLoc, join ? ": the event for both" : ": the start cancelled for both");
     const int mode = sW.gateMode, loc = sW.gateLoc;
+    sW.gateOutRider = sW.gateRider;
+    sW.gateOutcome = join ? 1 : press & 2 ? 2 : 3;
+    sW.gateEnd = AiTick();
     sW.gateRider = -1;
     if (join)
         PcCtmBoundary(kPcCtmBoundaryEvent, mode, loc);
@@ -1651,17 +1657,60 @@ extern "C" int PcCtmGateAsk(int mode, int location, int rider)
     return 1;
 }
 
-extern "C" int PcCtmGateCard(char* title, int titleSize, char* buttons, int buttonsSize)
+/** What this player answered to prompt @p n (outcome @p out: 1 yes, 2 no, 3 none in time): its sound, once. */
+void AnswerSound(int kind, int n, int out, const char* what)
+{
+    PcUiSoundOnce(out == 1 ? kPcUiAccept : out == 2 ? kPcUiDecline : kPcUiRefused,
+                  0x60000000 | kind << 24 | (n & 0xFFFFFF), what);
+}
+
+/** 1 once a prompt opened or closed at AI tick @p ai is confirmed (online: no rollback undoes it). */
+int Sure(int ai)
+{
+    return !PcNetSessionOn() || Tick() - (AiTick() - ai) <= PcNetConfirmedTick();
+}
+
+/** A question's card for its two riders: @p asker's (its wait, then the partner's answer @p out), the partner's (its
+ *  buttons). */
+void AskCard(PcCard* c, int kind, int key, int asks, const char* partner, const char* place, int left, int out)
+{
+    static const char* const kAnswer[4] = {"", "Yes", "No", "No answer"};
+    c->key = kind << 24 | (key & 0xFFFFFF);
+    if (!asks) {
+        snprintf(c->line[0], sizeof c->line[0], "%s", partner);
+        snprintf(c->line[1], sizeof c->line[1], "%s", place);
+        snprintf(c->buttons, sizeof c->buttons, "@cross %s   @triangle No   %d", kind == 10 ? "Yes" : "Join", left);
+        c->sound = kind == 10 ? kPcUiTransport : kPcUiAsk;
+        return;
+    }
+    snprintf(c->line[0], sizeof c->line[0], "%s", place);
+    c->dark = 2;
+    c->key += out ? 2 << 24 : 1 << 24;
+    if (out)
+        snprintf(c->line[1], sizeof c->line[1], "%s: %s", partner, kAnswer[out & 3]);
+    else
+        snprintf(c->line[1], sizeof c->line[1], "Waiting for %s  %d", partner, left);
+    c->sound = !out ? kPcUiAccept : out == 1 ? kPcUiNews : kPcUiRefused;
+}
+
+extern "C" int PcCtmGateCard(struct PcCard* c)
 {
     const int view = PcNetViewRider();
-    if (!PcCtmCoop() || view < 0 || view > 1 || !title || !buttons)
+    if (!PcCtmCoop() || view < 0 || view > 1 || !c)
         return 0;
-    title[0] = buttons[0] = 0;
     char partner[32];
     PcCtmPartnerName(1 - view, partner, sizeof partner);
     if (!PcCtmWorldRiderParked(1 - view) && PcNetWaitsForPartner(PcCtmCareerSlot(1 - view))) {
         // round CTMDROP1: the partner's connection is gone (from 0.5 s; parked, the notice says it dropped)
-        snprintf(title, titleSize, "Waiting for %s", partner);
+        static unsigned long long lastNs;
+        static int n;
+        const unsigned long long now = HostMonotonicNs();
+        n += now - lastNs > 2000000000ull;      // (one wait: the partner's link may flicker)
+        lastNs = now;
+        snprintf(c->head, sizeof c->head, "CONNECTION");
+        snprintf(c->line[0], sizeof c->line[0], "Waiting for %s", partner);
+        c->key = 16 << 24 | n;
+        c->sound = kPcUiNews;
         return 1;
     }
     if (!PcCtmWorldOn())
@@ -1669,41 +1718,46 @@ extern "C" int PcCtmGateCard(char* title, int titleSize, char* buttons, int butt
     if (sC.lockedNs && HostMonotonicNs() < sC.lockedNs && sW.voteRider < 0) {
         // round K11b: this player's Transport to a backcountry event the host's record has locked (not simulation
         // state: this screen's notice only)
-        snprintf(title, titleSize, "Event locked");
+        snprintf(c->head, sizeof c->head, "TRANSPORT");
+        snprintf(c->line[0], sizeof c->line[0], "Event locked");
+        c->key = 17 << 24 | (int)(sC.lockedNs / 1000000ull & 0xFFFFFF);
+        c->sound = kPcUiRefused;
         return 1;
     }
-    if (sW.voteRider >= 0 || (sW.voteOutRider == view && sW.voteOutcome >= 2
-                              && AiTick() - sW.voteEnd < kVoteShowTicks)) {
-        // round K12: a Transport proposal: the partner's card (Accept / Decline), the proposer's wait, its answer
-        int left = (sW.voteTick + kVoteTicks - AiTick() + 59) / 60;
-        left = left < 0 ? 0 : left;
-        const int loc = sW.voteArg & 0xFF;
+    const int parked = PcCtmWorldRiderParked(1 - view);
+    if (sW.voteRider < 0 && sW.voteOutRider == 1 - view && sW.voteOutcome && AiTick() - sW.voteEnd < kVoteShowTicks
+        && !parked)
+        AnswerSound(1, sW.voteTick, sW.voteOutcome, "TRANSPORT, own answer");
+    if (sW.gateRider < 0 && sW.gateOutRider == 1 - view && sW.gateOutcome && AiTick() - sW.gateEnd < kVoteShowTicks
+        && !parked)
+        AnswerSound(2, sW.gateTick, sW.gateOutcome, "event gate, own answer");
+    if ((sW.voteRider >= 0 && Sure(sW.voteTick))
+        || (sW.voteRider < 0 && sW.voteOutRider == view && sW.voteOutcome && !parked && Sure(sW.voteEnd)
+            && AiTick() - sW.voteEnd < kVoteShowTicks)) {
+        // round K12: a Transport proposal: the partner's card (Yes / No), the proposer's wait, its answer
+        const int left = (sW.voteTick + kVoteTicks - AiTick() + 59) / 60, loc = sW.voteArg & 0xFF;
         const char* place = PlaceName(loc);
-        // round K15: which event ("(Rival Race)"): a course's own, or a backcountry's (kinds 4-11)
+        // round K15: which event: a course's own, or a backcountry's (kinds 4-11)
         const int kind = PcCtmTransportEvent(sW.voteArg);
-        if (sW.voteRider < 0)
-            snprintf(title, titleSize, sW.voteOutcome == 2 ? "%s declined" : "%s did not answer", partner);
-        else if (view == sW.voteRider) {
-            snprintf(title, titleSize, "Waiting for %s", partner);
-            snprintf(buttons, buttonsSize, "%d", left);
-        } else {
-            snprintf(title, titleSize, "%s: Transport to %s%s%s%s", partner, place[0] ? place : "the mountain",
-                     kind >= 0 ? " (" : "", kind >= 0 ? PcHubCtmEventName(loc, kind) : "", kind >= 0 ? ")" : "");
-            snprintf(buttons, buttonsSize, "@cross Accept  @triangle Decline  %d", left);
-        }
+        char where[64];
+        snprintf(where, sizeof where, "%s%s%s", place[0] ? place : "the mountain", kind >= 0 ? " - " : "",
+                 kind >= 0 ? PcHubCtmEventName(loc, kind) : "");
+        snprintf(c->head, sizeof c->head, "TRANSPORT");
+        AskCard(c, 10, sW.voteTick, sW.voteRider < 0 || view == sW.voteRider, partner, where, left < 0 ? 0 : left,
+                sW.voteRider < 0 ? sW.voteOutcome : 0);
         return 1;
     }
-    if (sW.gateRider < 0)
+    const int open = sW.gateRider >= 0;
+    if (!(open ? Sure(sW.gateTick) : sW.gateOutRider == view && sW.gateOutcome && !parked && Sure(sW.gateEnd)
+                                     && AiTick() - sW.gateEnd < kVoteShowTicks))
         return 0;
-    int left = (sW.gateTick + kGateAskTicks - AiTick() + 59) / 60;
-    left = left < 0 ? 0 : left;
-    if (view == sW.gateRider) {
-        snprintf(title, titleSize, "Waiting for %s", partner);
-        snprintf(buttons, buttonsSize, "%d", left);
-    } else {
-        snprintf(title, titleSize, "%s: %s", partner, EventName(sW.gateLoc));
-        snprintf(buttons, buttonsSize, "@cross Join  @triangle Not now  %d", left);
-    }
+    const int left = (sW.gateTick + kGateAskTicks - AiTick() + 59) / 60;
+    snprintf(c->head, sizeof c->head, "%s", PcHubCtmEventName(sW.gateLoc, sW.gateMode));
+    for (char* p = c->head; *p; p++)
+        if (*p >= 'a' && *p <= 'z')
+            *p -= 32;
+    AskCard(c, 13, sW.gateTick, !open || view == sW.gateRider, partner, EventName(sW.gateLoc), left < 0 ? 0 : left,
+            open ? 0 : sW.gateOutcome);
     return 1;
 }
 

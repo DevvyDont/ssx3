@@ -94,6 +94,7 @@
 #include "match.h"
 #include "race.h"
 #include "rollback.h"
+#include "../ctm/coopstand.h"
 #include "../ctm/event.h"
 
 extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's
@@ -2015,6 +2016,8 @@ int TransitionFrame(cGame* game, unsigned long long now)
  */
 extern "C" int PcHook_net_heat_standings(struct cUIState* state)
 {
+    if (PcCtmStandScreen(state))
+        return 1;                               // round DUOUI: a co-op career event's, by team (pc/ctm)
     cAI* ai = Ai();
     if (!sCfg.standings || !sSim.on || !ai || !state)
         return 0;
@@ -2086,6 +2089,8 @@ extern "C" int PcHook_net_heat_standings(struct cUIState* state)
  */
 extern "C" int PcHook_net_heat_standings_focus(struct cUIState* state)
 {
+    if (PcCtmStandFocus(state))
+        return 1;
     cAI* ai = Ai();
     if (!sCfg.standings || !sSim.on || !ai || !state)
         return 0;

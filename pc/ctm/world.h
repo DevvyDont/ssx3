@@ -130,11 +130,11 @@ void PcCtmBoundary(int kind, int arg, int location);
  */
 int PcCtmGateAsk(int mode, int location, int rider);
 /**
- * Round K11: the gate's ask on the view rider's HUD (the partner's card; the gate rider's wait); round K12: the
- * Transport vote's; round K13: their text for pc/ctm/coophud.cpp's card (@p buttons: "@cross Join   @triangle Not now
- * 9", the seconds left). Presentation. @return 1 when a card shows
+ * The view rider's card (pc/net/teamui.h) of a gate's ask or a Transport vote (the partner's question, the asker's wait
+ * and the answer it got), or of the partner's connection; its key: the prompt's number. This player's own answer sounds
+ * here. Presentation. @return 1 when a card shows
  */
-int PcCtmGateCard(char* title, int titleSize, char* buttons, int buttonsSize);
+int PcCtmGateCard(struct PcCard* card);
 /** The free ride's tick end: 1 (with @p why filled) when a boundary request ends the segment at this tick. */
 int PcCtmBoundaryDue(char* why, int size);
 

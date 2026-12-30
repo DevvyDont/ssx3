@@ -47,6 +47,7 @@ extern "C" void PcTracksHudRender(cUIState* state);    // pc/tracks/race.cpp: an
 extern "C" void PcNetHudRender(cUIState* state);       // pc/net/notice.cpp: an online race's RECONNECTING...
 extern "C" void PcCtmCoopHudRender(cUIState* state);   // pc/ctm/coop.cpp: a co-op career's cards and notices (K13)
 extern "C" void PcCtmMissionHudBank(cUIState* state, int on);  // pc/ctm/coopmission.cpp: the shown rider's challenge
+extern "C" void PcCtmCoopHudBank(cUIState* state, int on); // pc/ctm/coophud.cpp: what the co-op HUD takes the place of
 extern "C" void PcNetHudUnder(cUIState* state);        // pc/net/spectate.cpp: nametags, under the HUD
 extern "C" void PcNetSpectateRender(cUIState* state);  // pc/net/spectate.cpp: the spectate prompt
 extern "C" void PcNetFreeRidePromptRender(cUIState* state);    // pc/net/frprompt.cpp: a finish zone's reset prompt
@@ -238,7 +239,9 @@ void cUIStateStack::render2D()
                 if (fade < 1.0f)
                     GfxUiFadeBegin(fade);
                 PcCtmMissionHudBank(n, 1);                  // a co-op career's HUD: the shown rider's challenge (K10b)
+                PcCtmCoopHudBank(n, 1);
                 n->onRender2D();
+                PcCtmCoopHudBank(n, 0);
                 PcCtmMissionHudBank(n, 0);
                 if (fade < 1.0f)
                     GfxUiFadeEnd();

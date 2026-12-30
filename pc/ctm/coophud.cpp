@@ -3,26 +3,18 @@
 // segment): inert without it. Presentation only: it reads the simulation (the records, the world's parks and asks,
 // the event's heats), never writes it; its queue is per machine, never rolled back, and the server draws nothing.
 //
-//  - The notices (PcCtmNotice): the partner's collectible (coop.cpp), Big Challenge (coopmission.cpp), park (world.cpp:
-//    dropped, the lodge) and medal (a co-op event's lock, below), and at a segment's start whether the partner joined,
-//    left or is back (this process's previous segment: PcCtmCoopHudBegin). Each shows once its race tick has run and
-//    is confirmed online (a rollback may still undo it; a formatter drops one that no longer holds), for 3 s of race
-//    ticks (the last half second fading; a held heat's end holds it), at most two at once, in the style of the HUD's
-//    own message box (element 0x3E, cOVStateHUD1P::onRender2D's handleEvent 12 message: the front end's font, the
-//    box's backdrop colour kMessageBkgdColour padded 5) but not in its place: the bottom centre is the trick's name and
-//    the meters' lines (elements 0x1D, 0x33-0x37, 0x43-0x49) and the centre band the game's own messages (0x3A / 0x3B:
-//    a challenge's success, a collectible's cash), so the boxes stand in a narrow column at the left (190 wide, the
-//    text a little smaller than the box's, broken at spaces), under the collectibles (a race's place), a card first.
-//  - The cards (their text from PcCtmGateCard and PcCtmMissionCard): the co-op prompts (the gate's ask and the
-//    Transport vote: world.cpp; a Big Challenge's offer and retry: coopmission.cpp) in that same column, the pad's
-//    buttons as the game shows a button (a text-and-picture line at the skip prompt's size, the button page's Cross
-//    and Triangle in the line's square tile: host/gfx/prompts.cpp redraws them as the device in use shows them,
-//    pc/net/frprompt.cpp's way).
-//  - The results for two (event.cpp's K11 numbers, PcCtmEventCoopResult): from a co-op heat's end (confirmed) to the
-//    next heat's start, a card under the finish's big text with both riders' places, the duo's place and points and
-//    what comes next; after the last heat the duo's medal and each career's place, medal and cash, kept for the
-//    results screen after the race (pc/hub/hubreturn.cpp asks PcCtmCoopEndSummary). The game's own results overlays
-//    draw with the HUD off: nothing of ours over them.
+//  - One card for every prompt (round DUOUI: pc/net/teamui.cpp's, the game's radio box at the radio's place, never both:
+//    a notice waits for the radio, a question takes its place): the questions (the gate's ask and the Transport vote:
+//    world.cpp; a Big Challenge's offer and retry: coopmission.cpp), the connection (this player's, the partner's),
+//    the wait at the finish, and the notices, one at a time: the partner's collectible (coop.cpp), Big Challenge
+//    (coopmission.cpp) and park (world.cpp), and at a segment's start whether the partner joined, left or is back
+//    (this process's previous segment: PcCtmCoopHudBegin). A notice's text is "HEAD|line|_dark line". Each shows once
+//    its race tick has run and is confirmed online (a rollback may still undo it; a formatter drops one that no longer
+//    holds). Each has one sound, played once a prompt on this machine (PcUiSoundOnce).
+//  - The team HUD (PcCtmCoopHudBank): a Freestyle event's score list with the duo's row (the game's three scores to
+//    beat, its rank and its OPPONENT line left out for the frame), the partner's score under one's own; in a Race the
+//    duo's place beside one's own.
+//  - The standings between heats, the final results and the place card: pc/ctm/coopstand.cpp.
 //  - The partner's marker (pc/net/spectate.cpp's nametags pass asks PcCtmPartnerMarkRider; PcCtmDistanceText): beyond
 //    the nametags' range or off the screen, the partner's name and distance in the game's units (its metric option).
 //  - A test knob, SSX3_CTM_PREV=solo|coop|away (never in play): this process's previous segment before its first one
@@ -36,6 +28,7 @@
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Weverything"
 #include "ai/ai.h"
+#include "ai/player.h"
 #include "ai/rider.h"
 #include "be/bedbbolt.h"
 #include "be/bedbprofile.h"
@@ -58,14 +51,19 @@
 #pragma clang diagnostic pop
 
 #include "../../host/plat/hostlog.h"
+#include "../net/promptsound.h"
 #include "../net/race.h"
+#include "../net/teams.h"
+#include "../net/teamui.h"
 #include "../net/viewer.h"
 #include "coop.h"
+#include "coopstand.h"
 #include "coophud.h"
 #include "ctm.h"
 #include "coopmission.h"
 #include "event.h"
 #include "event_peak.h"
+#include "event_trick.h"
 #include "world.h"
 
 extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's
@@ -79,38 +77,22 @@ extern "C" int PcNetCardBegin(cOVStateHUD1P* h);        // pc/net/notice.cpp: th
 extern "C" void PcNetCardEnd(void);
 extern "C" int cRenderToggles_m_DisableHUD;             // the debug menu's HUD toggle
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern tHUDPictureDB gTextPictDB[];                     // the line pictures (cOVStateHUD1P::onCreateScreen fills them)
-extern tARGB sCtmBoxColour __asm__("kMessageBkgdColour");       // the message box's backdrop (cOVStateHUD1P::onRender2D)
-extern cGraphicsMan* sCtmGrMan __asm__("GrMan");
+extern "C" int PcNetReconnectNotice(float* age);        // pc/net/netgame.cpp: 1 reconnecting, 2 reconnected
+extern "C" int PcNetOwnLinkLost(void);
+extern "C" unsigned long long HostMonotonicNs(void);
 extern tBEOptionDB cBEOptionInterface_mOption;          // the game's options (iUseMetricUnits: the HUD's speed)
 
 namespace {
 
 enum {
     kNotices = 8,                   ///< notices queued on this machine
-    kShownAtOnce = 2,               ///< notices on the screen at once
-    kMsgElem = 0x3E,                ///< the HUD's message box (handleEvent 12's text: onRender2D's flag 0x20000)
-    kSkipElem = 77,                 ///< the NIS skip prompt's element (its text-and-picture line: the buttons)
     kBoltWorn = 4,                  ///< tBEProfileBolt::flags: worn (saved; pc/hub/hublodge.cpp kWorn)
-    kHeatCardTicks = 300,           ///< a heat's card stays into the next heat's first ticks (barrier, countdown)
     kStartTick = 240,               ///< the segment's start notice: 4 s into the ride (the load screen's fade gone)
-    kNoticeTicks = 180,             ///< a notice's time on the screen in race ticks (3 s; the last half second fading)
-    kFadeTicks = 30
+    kNoticeTicks = 180,             ///< a notice's time on the screen in race ticks (3 s)
+    kFinishWaitMs = 700             ///< the wait at the finish: across the line this long
 };
-const float kBoxPad = 5.0f;         ///< the backdrop's margin around the text (onRender2D's message box)
-const float kLineGap = 4.0f;        ///< between two boxes, or two lines of one box
-const float kColX = 20.0f;          ///< the notices' column: its left edge (the HUD's left margin, the speed's x)
-const float kColW = 190.0f;         ///< its text's width at most: clear of the centre's messages (x 215-425)
-const float kColScale = 0.85f;      ///< its text's scale: the message box's times this
-const float kColTop = 112.0f;       ///< its top: under the collectibles (a race's place) at the top left
-const float kHeatTop = 176.0f;      ///< a heat's card at the next heat's start: under the countdown's digit (y 100-150)
-const float kPausedX = 440.0f;      ///< round K16: the box beside the pause menu's rows (PausedDraw): its middle, its
-const float kPausedTop = 104.0f;    ///< top (the first row's), its text's width at most
-const float kPausedW = 220.0f;
-const float kFinishTop = 290.0f;    ///< at a heat's end: under the finish's text (elements 0x3A / 0x3B, 0x3F at 270)
-/// the button page's Cross and Triangle elements (host/gfx/prompts.cpp kSlotRect: texels of the 256 x 256 page)
-const float kCrossRect[4] = {56.5f, 123.5f, 76.5f, 142.5f};
-const float kTriangleRect[4] = {12.5f, 123.5f, 32.5f, 142.5f};
+const float kPausedX = 352.0f;      ///< round K16: the card beside the pause menu's rows (PausedDraw)
+const float kPausedTop = 96.0f;
 
 /** A notice waiting on this machine (never rolled back). */
 struct Notice {
@@ -136,17 +118,14 @@ struct HCfg {
     Seg prev, cur;
     int prevRead;                   ///< SSX3_CTM_PREV read
     int segNoticed;                 ///< this segment's start notice queued
-    int medalNoticed;               ///< this event's medal notice queued
     int logs;
-    int resultLogged;               ///< the results card logged for this heat (its run) / the event's end (100)
+    int salt;                       ///< the segment's share of its prompts' keys
 } sH;
 PcCtmCoopResult sEnd;           ///< the last co-op event's end on this machine (EndLines; PcCtmCoopEndSummary)
 int sEndValid;                  ///< sEnd holds it (cleared at the next segment's load)
 int sRunMissed;                 ///< round K16: the event ended was a peak run without a medal: the run again
 int sSoloMedal = -1;            ///< round K16: a solo career event's medal (the awards' list clears the game's)
 tUserAwardsData sEndAwards;     ///< round K16: the partner's awards log then (the host's is the game's own)
-
-const char* const kPlaceSuffix[7] = {"th", "st", "nd", "rd", "th", "th", "th"};
 
 /** The race tick (pc/net/race.cpp's). */
 int Tick()
@@ -161,233 +140,6 @@ int View()
     return PcCtmOn() && PcCtmCoop() && v >= 0 && v <= 1 ? v : -1;
 }
 
-/** The HUD's element table for this screen (one view, or the split screen's). */
-const tHUDDef* Defs()
-{
-    cGame* game = SSXApp ? SSXApp->Game : 0;
-    return game && game->ViewMan && game->ViewMan->m_uiNumView != 1 ? gHUD2P : gHUD1P;
-}
-
-/** The 2D draws' layer from here on (the draw state's bits 5-9, as the HUD's elements set it). */
-void SetLayer(int layer)
-{
-    sDrawState* top = sCtmGrMan->m_pCurrentDrawState;
-    top->m_bitGroups[2] = (top->m_bitGroups[2] & ~0x3E0u) | (((unsigned int)layer << 5) & 0x3E0u);
-}
-
-/**
- * The width of @p text in the message box's font at its element's scale times @p mul (cFont::textExtent, as
- * renderText2 measures it before drawing).
- */
-float TextWidth(cOVStateHUD1P* h, const char* text, float mul)
-{
-    cFont* font = h->mpFEFont;
-    t2Vector scale;
-    float extent[4] = {0.0f, 0.0f, 0.0f, 0.0f};
-    Defs()[kMsgElem].getScale(scale);
-    const t2Vector was = font->ShadowOffset, wasScale = font->Scale;
-    font->ShadowOffset.x = 0.0f;
-    font->ShadowOffset.y = 0.0f;
-    font->Scale.x = font->BaseScale.x * scale.x * mul;
-    font->Scale.y = font->BaseScale.y * scale.y * mul;
-    font->textExtent(text, extent, 0, font->Scale.x, font->Scale.y);
-    font->ShadowOffset = was;
-    font->Scale = wasScale;
-    return extent[2];
-}
-
-/**
- * Up to @p most lines of @p text broken at spaces to @p maxW wide (TextWidth at @p mul; a word wider than that stands
- * alone) into @p out. @return the lines
- */
-int Wrap(cOVStateHUD1P* h, const char* text, float mul, float maxW, char out[][72], int most)
-{
-    int n = 0;
-    const char* p = text;
-    while (*p && n < most) {
-        while (*p == ' ')
-            p++;
-        int len = 0, fit = 0;
-        for (;;) {
-            while (p[len] && p[len] != ' ' && len < 71)
-                len++;
-            char tryLine[72];
-            memcpy(tryLine, p, (size_t)len);
-            tryLine[len] = 0;
-            if (fit && TextWidth(h, tryLine, mul) > maxW)
-                break;                          // (this word goes to the next line)
-            fit = len;
-            if (!p[len] || len >= 71 || n == most - 1)
-                break;
-            len++;                              // (past the space: the next word)
-        }
-        if (n == most - 1 && p[fit])            // (the last line takes the rest)
-            fit = (int)strlen(p) < 71 ? (int)strlen(p) : 71;
-        memcpy(out[n], p, (size_t)fit);
-        out[n][fit] = 0;
-        p += fit;
-        if (fit)
-            n++;
-        else
-            break;
-    }
-    return n;
-}
-
-/**
- * One line of the message box's text with its top at @p top, its left edge at @p x (@p align -1) or its middle (0):
- * the box's element (its font, the front end's; its scale times @p mul, colour and layer) with @p alpha. @return its
- * width (0: nothing drawn), its height in @p height
- */
-float BoxText(cOVStateHUD1P* h, const char* text, float x, float top, int align, float alpha, float mul,
-              float* height)
-{
-    tHUDDef def = Defs()[kMsgElem];
-    def.px = (short)x;
-    def.py = (short)top;
-    def.pivotX = (char)align;
-    def.pivotY = -1;
-    unsigned short w[80];
-    int i = 0;
-    for (; text[i] && i < 79; i++)
-        w[i] = (unsigned short)(unsigned char)text[i];
-    w[i] = 0;
-    tARGB colour;
-    def.getColour(colour);
-    colour.A *= alpha;
-    tRect rect;
-    rect.X = rect.Y = rect.W = rect.H = 0.0f;
-    const t2Vector scale(mul, mul);
-    cFont* font = h->mpFEFont;
-    const t2Vector was = font->ShadowOffset;
-    font->ShadowOffset.x = 0.0f;                // (the message box's text has no stroke: it sits on its backdrop)
-    font->ShadowOffset.y = 0.0f;
-    h->renderText(font, &def, 0, w, 0, &scale, 0, &colour, &rect, cOVStateHUD1P::kPivotFromDef,
-                  cOVStateHUD1P::kPivotFromDef);
-    font->ShadowOffset = was;
-    if (height)
-        *height = rect.H > 0.0f ? rect.H : 16.0f;
-    return rect.W;
-}
-
-/** The box's backdrop around (@p x, @p y, @p w, @p ht) of text, in the layer under the box's text. */
-void BoxBack(cOVStateHUD1P* h, float x, float y, float w, float ht, float alpha)
-{
-    SetLayer(Defs()[kMsgElem].layer - 1);
-    const t2Vector pos(x - kBoxPad, y - kBoxPad), size(w + 2.0f * kBoxPad, ht + 2.0f * kBoxPad), one(1.0f, 1.0f);
-    const tARGB c(sCtmBoxColour.A * alpha, sCtmBoxColour.R, sCtmBoxColour.G, sCtmBoxColour.B);
-    h->renderQuad(pos, size, one, c);
-}
-
-/** A picture of the line's square tile (the button page) with @p rect's texture coordinates (0: none yet). */
-tHUDPictureDB* ButtonPicture(int triangle)
-{
-    static tHUDPictureDB pict[2];
-    static int logged;
-    const unsigned int square = (unsigned int)GetHashValue32("square");
-    const tHUDPictureDB* src = 0;
-    for (const tHUDPictureDB* p = gTextPictDB; p->ident; p++)
-        if (p->ident == square)
-            src = p;
-    if (!src || src->texID < 0)
-        return 0;
-    const float* r = triangle ? kTriangleRect : kCrossRect;
-    tHUDPictureDB& out = pict[triangle ? 1 : 0];
-    out = *src;
-    out.uv0.x = r[0] / 256.0f, out.uv0.y = r[1] / 256.0f;
-    out.uv1.x = r[2] / 256.0f, out.uv1.y = r[3] / 256.0f;
-    if (!logged++)
-        HostLog("ctm", "co-op cards: Cross and Triangle in the square's tile (%.0f x %.0f, texture %d)", src->size.x,
-                src->size.y, src->texID);
-    return &out;
-}
-
-/**
- * The buttons' line @p text ("@cross Join  @triangle Not now  9": each @cross / @triangle laid out as @square, its
- * picture then the button's) at the skip prompt's scale times @p mul, its top at @p top, its left edge at @p x
- * (@p align -1) or its middle (0). @return its width (0: not drawn), its height in @p height
- */
-float ButtonLine(cOVStateHUD1P* h, const char* text, float x, float top, int align, float alpha, float mul,
-                 float* height)
-{
-    char laid[96];
-    int pics[4], n = 0, k = 0;
-    for (const char* p = text; *p && k < (int)sizeof laid - 8;) {
-        const int cross = !strncmp(p, "@cross", 6), tri = !strncmp(p, "@triangle", 9);
-        if ((cross || tri) && n < 4) {
-            pics[n++] = tri;
-            memcpy(laid + k, "@square", 7);
-            k += 7;
-            p += cross ? 6 : 9;
-        } else {
-            laid[k++] = *p++;
-        }
-    }
-    laid[k] = 0;
-    cFont* font = h->mpFEFont;
-    tTextPictLine line;
-    makeTextPictLineAscii(&line, laid, font, kSkipTextScaleBase);
-    for (int i = 0, seg = 1; i < n && seg < line.numElems; i++, seg += 2) {
-        tHUDPictureDB* pict = ButtonPicture(pics[i]);
-        if (pict)
-            line.elems[seg].pPicture = pict;        // (the square's size: the layout stands)
-    }
-    const tHUDDef* e = &Defs()[kSkipElem];
-    t2Vector scale;
-    e->getScale(scale);
-    scale.x *= mul;
-    scale.y *= mul;
-    tARGB colour;
-    e->getColour(colour);
-    colour.A *= alpha;
-    const t2Vector was = font->ShadowOffset;
-    font->ShadowOffset.x = 0.0f;
-    font->ShadowOffset.y = 0.0f;
-    SetLayer(Defs()[kMsgElem].layer);
-    drawTextPictLine(&line, t2Vector(x, top), scale, colour, align, -1);
-    font->ShadowOffset = was;
-    if (height)
-        *height = line.height * scale.y;
-    return line.width * scale.x;
-}
-
-/**
- * One box of up to three lines and a buttons line (@p buttons, may be 0) with its top at @p top, its left edge at
- * @p x (@p align -1) or its middle (0), the text at the box's scale times @p mul, each line broken to @p maxW wide
- * (0: as it is). @return the next box's top (under this one's backdrop)
- */
-float Box(cOVStateHUD1P* h, const char* const* lines, int n, const char* buttons, float x, float top, int align,
-          float alpha, float mul = 1.0f, float maxW = 0.0f)
-{
-    float y = top, wMax = 0.0f, ht = 16.0f;
-    for (int i = 0; i < n; i++) {
-        if (!lines[i] || !lines[i][0])
-            continue;
-        char part[3][72];
-        const int parts = maxW > 0.0f ? Wrap(h, lines[i], mul, maxW, part, 3) : 1;
-        for (int k = 0; k < parts; k++) {
-            const float w = BoxText(h, maxW > 0.0f ? part[k] : lines[i], x, y, align, alpha, mul, &ht);
-            wMax = w > wMax ? w : wMax;
-            y += ht + kLineGap;
-        }
-    }
-    if (buttons && buttons[0]) {
-        const float w = ButtonLine(h, buttons, x, y, align, alpha, mul, &ht);
-        wMax = w > wMax ? w : wMax;
-        y += ht + kLineGap;
-    }
-    y -= kLineGap;
-    if (wMax > 0.0f)
-        BoxBack(h, align < 0 ? x : x - 0.5f * wMax, top, wMax, y - top, alpha);
-    return y + 2.0f * kBoxPad + kLineGap;
-}
-
-/** "1st", "2nd", ... */
-void Place(int place, char* out, int size)
-{
-    snprintf(out, size, "%d%s", place, kPlaceSuffix[place >= 0 && place <= 6 ? place : 0]);
-}
-
 const char* MedalWord(int medal)                // the record's mLastEventMedal (0 platinum .. 3 bronze)
 {
     static const char* const kName[] = {"Platinum", "Gold", "Silver", "Bronze"};
@@ -399,38 +151,6 @@ void Name(int rider, char* out, int size)
 {
     if (!PcRaceSlotName(rider, out, size) || !out[0])
         snprintf(out, size, "Player %d", rider + 1);
-}
-
-/** The medal notice's text (PcCtmNoticeText) while rider @p a's record holds medal @p b. @return 0: not (undone) */
-int NoticeMedal(char* out, int size, int a, int b, int c)
-{
-    (void)c;
-    PcCtmCoopResult r;
-    if (!PcCtmEventCoopResult(&r) || r.medal[a] != b)
-        return 0;
-    char name[32];
-    Name(a, name, sizeof name);
-    snprintf(out, size, "%s: %s medal", name, MedalWord(b));
-    return 1;
-}
-
-/** The co-op event's medal notice: the partner's record's medal, once the lock's heat is confirmed. */
-void MedalCheck(int view)
-{
-    PcCtmCoopResult r;
-    if (sH.medalNoticed || !PcCtmEventCoopResult(&r) || !r.last || !r.over)
-        return;
-    const int partner = 1 - view;
-    if (!MedalWord(r.medal[partner]))
-        return;
-    sH.medalNoticed = 1;
-    PcCtmNoticeFmt(kPcCtmNoticeSegment, 100 + partner, r.endTick, NoticeMedal, partner, r.medal[partner], 0);
-}
-
-/** "Heat 1", "Heat 2", "Final" (the game's heat 3) */
-const char* HeatName(int heat)
-{
-    return heat >= 3 ? "Final" : heat == 2 ? "Heat 2" : "Heat 1";
 }
 
 /** The duo's medal's word (0: none); round K15: a platinum in both careers reads so (it was "Gold" over the two). */
@@ -461,79 +181,11 @@ void KeepEnd(const PcCtmCoopResult& r)
     RunOrder(&sEnd);
     sEndAwards = *PcCtmCoopAwardsLog();
     sEndValid = 1;
-}
-
-/**
- * The event's end in three lines (the duo's medal; each career's place, medal and cash: K11's numbers from
- * PcCtmEventCoopResult, any event kind) once the event's last heat is over and its end confirmed. @return 3, 0: none
- */
-int EndLines(char l[3][72])
-{
-    PcCtmCoopResult r;
-    if (!PcCtmEventCoopResult(&r) || !r.last || !r.over || PcNetConfirmedTick() < r.endTick)
-        return 0;
-    KeepEnd(r);                                 // (the results screen's, after the race: PcCtmCoopEndSummary)
-    r = sEnd;
+    PcCtmStandKeepEnd();                        // (its teams' table: the results', the place card's)
     const char* medal = DuoMedal(r);
-    if (r.kind == kPcCtmCoopResultDuel)         // round K11b: a duel has no duo medal (each its own, below)
-        snprintf(l[0], sizeof l[0], "%s   Duel", HeatName(r.heat));
-    else
-        snprintf(l[0], sizeof l[0], "%s   Duo: %s", HeatName(r.heat), medal ? medal : "No medal");
-    for (int k = 0; k < 2; k++) {
-        char name[32], place[8];
-        Name(k, name, sizeof name);
-        Place(r.place[k], place, sizeof place);
-        const char* m = MedalWord(r.medal[k]);
-        snprintf(l[1 + k], sizeof l[1], "%s   %s   %s   $%u", name, place, m ? m : "-", r.cash[k]);
-    }
-    if (sH.resultLogged != 100 && sH.logs++ < 60) {
-        sH.resultLogged = 100;
-        HostLog("ctm", "co-op: the event's results on this screen: \"%s\" / \"%s\" / \"%s\"", l[0], l[1], l[2]);
-    }
-    return 3;
-}
-
-/**
- * A heat's results in three lines (both riders' places, the duo's place and points, what comes next) from the heat's
- * end (confirmed) into the next heat's first ticks; the event's end (EndLines) after its last heat. @return 3, 0: none;
- * its top in @p top (under the finish's text at a heat's end, under the countdown at the next one's start)
- */
-int HeatCard(char l[3][72], float* top)
-{
-    PcCtmCoopResult r;
-    if (!PcCtmEventCoopResult(&r))
-        return 0;
-    *top = r.over ? kFinishTop : kHeatTop;
-    if (r.last)
-        return EndLines(l);
-    const int tick = Tick();
-    const bool between = r.over && PcNetConfirmedTick() >= r.endTick;
-    const bool early = !r.over && r.run >= 1 && tick >= 0 && tick < PcCtmEventHeatBase() + kHeatCardTicks;
-    if (!between && !early)
-        return 0;
-    char n0[32], n1[32], p0[8], p1[8], duo[8];
-    Name(0, n0, sizeof n0);
-    Name(1, n1, sizeof n1);
-    Place(r.place[0], p0, sizeof p0);
-    Place(r.place[1], p1, sizeof p1);
-    Place(r.duo, duo, sizeof duo);
-    if (r.kind == kPcCtmCoopResultRival)        // round K11b: the duo against the rival pair (place points or scores)
-        snprintf(l[0], sizeof l[0], "%s   Duo %d   Pair %d", HeatName(r.heat), r.points[0], r.points[1]);
-    else if (r.kind == kPcCtmCoopResultDuel)    // (a duel's heat again: a tie)
-        snprintf(l[0], sizeof l[0], "%s   Duel: a tie", HeatName(r.heat));
-    else                                        // a Race: the duo's place points; Freestyle: the duo's score
-        snprintf(l[0], sizeof l[0], "%s   Duo %s   %d pts", HeatName(r.heat), duo, r.points[0]);
-    snprintf(l[1], sizeof l[1], "%s %s   %s %s", n0, p0, n1, p1);
-    if (r.next == r.heat)
-        snprintf(l[2], sizeof l[2], "%s again", HeatName(r.heat));
-    else
-        snprintf(l[2], sizeof l[2], "Next: %s", HeatName(r.next));
-    if (sH.resultLogged != r.run && sH.logs++ < 60) {
-        sH.resultLogged = r.run;
-        HostLog("ctm", "co-op: the heat's card on this screen (segment heat %d): \"%s\" / \"%s\" / \"%s\"", r.run, l[0],
-                l[1], l[2]);
-    }
-    return 3;
+    HostLog("ctm", "co-op: the event's end kept: the duo: %s; place %d / %d, medal %d / %d, $%u / $%u",
+            r.kind == kPcCtmCoopResultDuel ? "a duel" : medal ? medal : "no medal", sEnd.place[0], sEnd.place[1],
+            r.medal[0], r.medal[1], r.cash[0], r.cash[1]);
 }
 
 /** A new notice in the queue (0: none: no shown rider here, or one of this kind and key queued already). */
@@ -577,13 +229,13 @@ void SegmentNotice(int view)
         Name(1 - view, partner, sizeof partner);
         if ((sH.prev.mode == 2 && sH.prev.partnerAway) || (sH.prev.mode == 1 && sH.prev.partnerAway
                                                            && !strcmp(sH.prev.partner, partner)))
-            snprintf(text, sizeof text, "%s is back", partner);
+            snprintf(text, sizeof text, "DUO|%s is back", partner);
         else if (sH.prev.mode == 1)
-            snprintf(text, sizeof text, "%s joined", partner);
+            snprintf(text, sizeof text, "DUO|%s joined", partner);
         else if (sH.prev.mode == 0)
-            snprintf(text, sizeof text, "Riding with %s", partner);
+            snprintf(text, sizeof text, "DUO|Riding with %s", partner);
     } else if (sH.cur.mode == 1 && sH.prev.mode == 2 && !sH.prev.partnerAway && sH.prev.partner[0]) {
-        snprintf(text, sizeof text, "%s left", sH.prev.partner);
+        snprintf(text, sizeof text, "DUO|%s left", sH.prev.partner);
     }
     if (text[0]) {
         HostLog("ctm", "co-op: the segment's notice on this screen: \"%s\" (the previous segment: %s%s)", text,
@@ -593,30 +245,264 @@ void SegmentNotice(int view)
     }
 }
 
+/** A prompt's key: one for its sound and its card (the segment, the kind, its tick or number). */
+int Key(int kind, int n)
+{
+    return (int)(((unsigned int)sH.salt * 31u + (unsigned int)kind) * 0x01000193u ^ (unsigned int)n * 0x9E3779B1u) & 0x3FFFFFFF;
+}
+
+/** @p text "HEAD|line|_dark line" into @p c. */
+void CardText(PcCard* c, const char* text)
+{
+    int part = 0, n = 0;
+    c->head[0] = 0;
+    c->dark = 0;
+    for (int i = 0; i < kPcCardLines - 1; i++)
+        c->line[i][0] = 0;
+    for (const char* p = text; ; p++) {
+        char* out = part ? c->line[part - 1] : c->head;
+        const int size = part ? (int)sizeof c->line[0] : (int)sizeof c->head;
+        if (!*p || *p == '|') {
+            out[n] = 0;
+            n = 0;
+            if (!*p || ++part >= kPcCardLines)
+                return;
+        } else if (*p == '_' && part && !n) {
+            c->dark |= 1 << (part - 1);
+        } else if (n < size - 1) {
+            out[n++] = *p;
+        }
+    }
+}
+
+/** The event under way's name in capitals ("RACE"). */
+void EventHead(char* out, int size)
+{
+    snprintf(out, (size_t)size, "%s", PcHubCtmEventName(cBENewRaceInterface_newRace.iLocationIdx,
+                                                       cBENewRaceInterface_newRace.cGameEvent));
+    for (char* p = out; *p; p++)
+        if (*p >= 'a' && *p <= 'z')
+            *p -= 32;
+}
+
+/** The connection: this player's own (the picture stands still), or back. @return 1 with @p c */
+int ConnectionCard(PcCard* c)
+{
+    static int was, n;
+    float age = 0.0f;
+    const int kind = PcNetReconnectNotice(&age);
+    if (kind == 1 && was != 1)
+        n++;
+    was = kind;
+    if (!kind)
+        return 0;
+    CardText(c, kind == 2 ? "CONNECTION|Reconnected" : PcNetOwnLinkLost() ? "CONNECTION|Your connection"
+                                                                         : "CONNECTION|Reconnecting");
+    c->key = Key(kind == 2 ? 41 : 40, n);
+    c->sound = kind == 2 ? kPcUiNews : kPcUiRefused;
+    return 1;
+}
+
+/** At the finish with the partner still riding. */
+int FinishCard(int view, PcCard* c)
+{
+    static unsigned long long since;
+    cAI* ai = SSXApp && SSXApp->Game ? SSXApp->Game->AI : 0;
+    const unsigned long long now = HostMonotonicNs();
+    if (!PcCtmEventOn() || !ai || !ai->Players[view] || !ai->Players[1 - view] || PcCtmEventBetweenHeats()
+        || !ai->Players[view]->isPastFinishLine() || ai->Players[1 - view]->isPastFinishLine()) {
+        since = 0;
+        return 0;
+    }
+    since = since ? since : now;
+    if (now - since < (unsigned long long)kFinishWaitMs * 1000000ull)
+        return 0;                               // (a rollback may take the finish back)
+    char name[32], head[24], text[72];
+    Name(1 - view, name, sizeof name);
+    EventHead(head, sizeof head);
+    snprintf(text, sizeof text, "%s|_Waiting for %s", head, name);
+    CardText(c, text);
+    c->key = Key(42, PcCtmEventNextHeat());
+    c->sound = kPcUiNews;
+    return 1;
+}
+
+/** The question (or its wait, its answer) this player has now. @return 1 with @p c */
+int QuestionCard(int view, PcCard* c)
+{
+    memset(c, 0, sizeof *c);
+    if (ConnectionCard(c))
+        return 1;
+    if (PcCtmGateCard(c) || PcCtmMissionCard(c)) {
+        c->key = Key(c->key >> 24, c->key & 0xFFFFFF);
+        return 1;
+    }
+    return FinishCard(view, c);
+}
+
+/** The notice to show now (null: none): one at a time, after the radio's own card. */
+Notice* NoticeNow(bool radio)
+{
+    const bool online = PcNetSessionOn() && !PcNetIsServer();
+    const int now = Tick();
+    Notice* show = 0;
+    for (int i = 0; i < sH.notices && !show; i++) {
+        Notice& n = sH.notice[i];
+        if (n.done)
+            continue;
+        if (!n.shown) {
+            if (radio || now < n.tick || (online && PcNetConfirmedTick() < n.tick))
+                continue;                       // (not yet; online not confirmed yet: a rollback may still undo it)
+            if (!NoticeReady(n)) {
+                n.done = 1;                     // (undone by a rollback)
+                continue;
+            }
+            n.shown = 1;
+            n.shownTick = now;
+            if (sH.logs++ < 60)
+                HostLog("ctm", "co-op: a notice on this screen (kind %d, race tick %d): \"%s\"", n.kind, n.tick,
+                        n.text);
+        }
+        if (now - n.shownTick >= kNoticeTicks || now < n.shownTick) {
+            n.done = 1;                         // (its time over, or the race's ticks started again)
+            continue;
+        }
+        show = &n;
+    }
+    while (sH.notices && sH.notice[0].done && show != &sH.notice[0]) {
+        memmove(&sH.notice[0], &sH.notice[1], (kNotices - 1) * sizeof(Notice));
+        sH.notices--;
+        show = show ? show - 1 : 0;
+    }
+    return show;
+}
+
 /**
- * Round K16: the pause menu stands over the HUD's left (the notices were drawn over its rows): the notices wait, and
- * beside the rows stands what the player at the menu should know: that the world stands still (both players paused;
- * with one paused it runs on under the menu), or what the partner asks (its answer is the pad's in the game, so
- * without its buttons). Nothing over the map.
+ * Round K16: the pause menu stands over the HUD's left: the notices wait, and beside the rows stands what the player at
+ * the menu should know: that the world stands still (both players paused; with one paused it runs on under the menu),
+ * or what the partner asks (its answer is the pad's in the game, so without its buttons). Nothing over the map.
  */
-void PausedDraw(cOVStateHUD1P* h)
+void PausedDraw(cOVStateHUD1P* h, int view)
 {
     static char kPauseMenu[] = "cOVTemplate_PauseMenu";
+    static int holds, was;
     cUIEngine* ui = SSXApp && SSXApp->Game ? SSXApp->Game->UI : 0;
     const cUIState* top = ui ? (const cUIState*)ui->mStateStack.getCurrentState() : 0;
     if (!PcCtmCoop() || !top || top->mHashName != GetHashValue32(kPauseMenu))
         return;
-    char text[72] = "", buttons[96];
-    if (PcCtmPauseHolds())
-        snprintf(text, sizeof text, "Both paused");
-    else if (!PcCtmGateCard(text, (int)sizeof text, buttons, (int)sizeof buttons)
-             && !PcCtmMissionCard(text, (int)sizeof text, buttons, (int)sizeof buttons))
+    PcCard c;
+    memset(&c, 0, sizeof c);
+    const int hold = PcCtmPauseHolds();
+    holds += hold && !was;
+    was = hold;
+    if (hold) {
+        CardText(&c, "PAUSE|Both paused");
+        c.key = Key(43, holds);
+        c.sound = kPcUiNews;
+    } else if (!QuestionCard(view, &c)) {
         return;
-    if (!text[0] || !PcNetCardBegin(h))
+    }
+    if (!PcNetCardBegin(h))
         return;
-    const char* lines[1] = {text};
-    Box(h, lines, 1, 0, kPausedX, kPausedTop, 0, 1.0f, kColScale, kPausedW);
+    PcCardAt(h, &c, kPausedX, kPausedTop);
     PcNetCardEnd();
+}
+
+// ---- the team HUD ------------------------------------------------------------------------------------------------
+
+struct Bank {
+    int on;                         ///< the flags are masked (between the two calls of a frame)
+    unsigned int flags;             ///< the HUD's own
+} sBank;
+
+const float kWhite[4] = {1.0f, 1.0f, 1.0f, 1.0f};
+
+void OwnColour(int view, float argb[4])
+{
+    unsigned char rgb[3];
+    PcTeamsColour(PcTeamOf(view), view, rgb);
+    argb[0] = 1.0f;
+    for (int i = 0; i < 3; i++)
+        argb[1 + i] = rgb[i] / 255.0f;
+}
+
+const char* Suffix(int place)
+{
+    return place == 1 ? "ST" : place == 2 ? "ND" : place == 3 ? "RD" : "TH";
+}
+
+/** A Freestyle event's list: four scores, the duo's row marked; the partner's own under this player's. */
+void TrickList(cOVStateHUD1P* h, int view)
+{
+    const int kTeams = 1 + kPcCtmTrickBars;
+    unsigned int score[1 + kPcCtmTrickBars][3], own[2][3], total[1 + kPcCtmTrickBars];
+    int heat;
+    if (!PcCtmTrickTable(score, own, &heat, 1))
+        return;
+    for (int i = 0; i < kTeams; i++)
+        total[i] = heat >= 3 ? score[i][2] : score[i][0] + score[i][1];
+    float duo[4];
+    OwnColour(view, duo);
+    PcTeamGroup(20.0f, 20.0f);
+    int used[1 + kPcCtmTrickBars] = {0};
+    for (int row = 0; row < kTeams; row++) {
+        int best = -1;
+        for (int i = 0; i < kTeams; i++)
+            if (!used[i] && (best < 0 || total[i] > total[best]))
+                best = i;
+        used[best] = 1;
+        const float y = 20.0f + 22.0f * (float)row;
+        char text[16];
+        if (best == 0) {
+            const float bar[4] = {0.31f, duo[1], duo[2], duo[3]};
+            PcTeamQuad(h, 20.0f, y, 172.0f, 22.0f, bar, 9);
+            PcTeamText(h, 0, "DUO", 20.0f, y, -1, 1.0f, duo, 10);
+        } else {
+            snprintf(text, sizeof text, "%d", row + 1);
+            PcTeamText(h, 0, text, 20.0f, y, -1, 1.0f, kWhite, 10);
+            PcTeamText(h, 0, Suffix(row + 1), row ? 42.0f : 34.0f, y + 2.0f, -1, 0.5f, kWhite, 10);
+        }
+        snprintf(text, sizeof text, "%u", total[best]);
+        PcTeamText(h, 0, text, 190.0f, y, 1, 1.0f, best ? kWhite : duo, 10);
+    }
+    char name[32], line[48];
+    Name(1 - view, name, sizeof name);
+    const int at = heat >= 3 ? 2 : heat == 2 ? 1 : 0;
+    snprintf(line, sizeof line, "%s  %u", name, own[1 - view][at]);
+    PcTeamGroup(620.0f, 20.0f);
+    PcTeamText(h, 0, line, 620.0f, 46.0f, 1, 0.62f, duo, 19);
+}
+
+/** A Race's: the duo's place now by the riders' places now, beside one's own. */
+void DuoPlace(cOVStateHUD1P* h, int view)
+{
+    const PcTeamTable* t = PcTeams();
+    const int own = PcTeamOf(view);
+    cAI* ai = SSXApp && SSXApp->Game ? SSXApp->Game->AI : 0;
+    if (!t || !ai || own < 0 || t->scoring != kPcTeamScorePlaces || t->team[own].riders < 2)
+        return;
+    int place[kPcTeamRiders], pts[kPcTeams], of[kPcTeams];
+    for (int i = 0; i < kPcTeamRiders; i++) {
+        cRider* r = PcTeamOf(i) >= 0 ? ai->getRider(i) : 0;
+        place[i] = r ? r->RaceRanking : -1;
+    }
+    PcTeamsPlaceScore(place, pts, of);
+    float duo[4];
+    char text[8];
+    OwnColour(view, duo);
+    snprintf(text, sizeof text, "%d", of[own]);
+    PcTeamGroup(20.0f, 20.0f);
+    PcTeamText(h, 0, "DUO", 112.0f, 22.0f, -1, 0.55f, duo, 10);
+    PcTeamText(h, 0, text, 112.0f, 35.0f, -1, 0.9f, kWhite, 10);
+    PcTeamText(h, 0, Suffix(of[own]), of[own] == 1 ? 125.0f : 132.0f, 36.0f, -1, 0.5f, kWhite, 10);
+}
+
+cOVStateHUD1P* Hud(cUIState* state)
+{
+    static int hash;
+    if (!hash)
+        hash = GetHashValue32("hud");
+    return state && state->mHashName == hash ? (cOVStateHUD1P*)state : 0;
 }
 
 } // namespace
@@ -705,7 +591,7 @@ extern "C" void cUIState_showObjSafe(void* state, char* name) __asm__("showObjSa
 extern "C" void cUIIcon_setTextureByHashValue(void* self, int hash) __asm__("setTextureByHashValue__7cUIIconi");
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_gold[], str_silver[], str_bronze[], str_helptext_b[], str_title_b[], str_kT_OVRFinalResults[];
-extern char str_kT_HELPCongratWonChal[], str_kT_OVRHELPSorryLose[], str_kT_OVRCongratulationsPlatinum[];
+extern char str_kT_OVRHELPSorryLose[], str_kT_OVRCongratulationsPlatinum[];
 extern char str_kT_OVRCongratulationsGold[], str_kT_OVRCongratulationsSilver[], str_kT_OVRCongratulationsBronze[];
 
 // round K16: the awards an event gave (cOVState_REWARDS: the cash, a new jacket, a trophy, the Peak 2 pass), which the
@@ -942,6 +828,8 @@ extern "C" int PcCtmRunResultsScreen(struct cUIState* state)
 
 extern "C" void PcCtmCoopResultsFrame(const struct cUIState* top)
 {
+    PcTableFrame(const_cast<cUIState*>(top));
+    PcCtmStandFinishCard(const_cast<cUIState*>(top));
     if (sIcons.state && top == sIcons.state)
         PlaceListIcons();
     else
@@ -952,22 +840,7 @@ extern "C" int PcCtmCoopResultsScreen(struct cUIState* state)
 {
     if (!state || !state->mpScreen || !PcCtmCoopHudEnd() || sEnd.kind == kPcCtmCoopResultRun)
         return 0;
-    const bool rival = sEnd.kind == kPcCtmCoopResultRival, duel = sEnd.kind == kPcCtmCoopResultDuel;
-    if (sEnd.kind == kPcCtmCoopResultFreestyle)
-        return 1;                           // (rider 0's row is the duo's: the game's own medal and line are right)
-    const int view = PcNetViewRider() == 1 ? 1 : 0, medal = sEnd.medal[view];   // (View() is over with the event)
-    char* line = str_kT_OVRHELPSorryLose;
-    if (duel || rival)
-        line = medal == 0 || medal == 1 ? str_kT_HELPCongratWonChal : str_kT_OVRHELPSorryLose;
-    else
-        line = MedalLine(medal);
-    MedalIcons(state, 2, sEnd.place, sEnd.medal);
-    cUIText* text = (cUIText*)cUIScreen_getObjectByHashName(state->mpScreen, GetHashValue32(str_helptext_b));
-    if (text)
-        text->setUnicodeStringByID(GetHashValue32(line));
-    HostLog("ctm", "co-op: the results list: this rider's medal %s, the duo's rule (its line %s)",
-            MedalWord(medal) ? MedalWord(medal) : "none", line);
-    return 1;
+    return PcCtmStandFinal(state);
 }
 
 extern "C" void PcCtmDistanceText(float units, char* out, int size)
@@ -1008,8 +881,11 @@ extern "C" void PcCtmCoopHudBegin(const struct PcRaceDesc* d)
         sH.prev.partner[0] = 0;
     sH.notices = 0;
     sH.segNoticed = 0;
-    sH.medalNoticed = 0;
-    sH.resultLogged = 0;
+    sH.salt = d ? (int)(d->seed ^ (unsigned int)d->location << 8 ^ (unsigned int)d->gameEvent) : 0;
+    PcCardReset();
+    PcCtmStandReset();
+    if (d && d->ctm.on == 2)
+        PcPromptSoundsLoad();
     const int mode = d && d->ctm.on ? (d->ctm.on == 2 ? 2 : 1) : 0;
     if (mode == 1 && sH.prev.mode >= 1 && sH.prev.partnerAway) {
         sH.cur.mode = 1;                        // (a solo segment while the partner is away: still away)
@@ -1022,18 +898,58 @@ extern "C" void PcCtmCoopHudBegin(const struct PcRaceDesc* d)
         sH.prev.mode = 0;
 }
 
+/**
+ * Around the HUD's own drawing (host/gfx/uigroups.cpp, @p on 1 before, 0 after): what a team event's HUD or a card
+ * takes the place of is left out of this frame, by the HUD's flags, put back after it (the HUD itself never changes).
+ */
+extern "C" void PcCtmCoopHudBank(struct cUIState* state, int on)
+{
+    cOVStateHUD1P* h = Hud(state);
+    if (!h || !PcCtmOn() || !PcCtmCoop())
+        return;
+    if (!on) {
+        if (sBank.on)
+            h->mRenderFlags = sBank.flags;
+        sBank.on = 0;
+        return;
+    }
+    const int view = View();
+    if (view < 0)
+        return;
+    sBank.on = 1;
+    sBank.flags = h->mRenderFlags;
+    if (PcCardUp())
+        h->mRenderFlags &= ~(unsigned int)(cOVStateHUD1P::kRenderFlag_BigRadio | 0x8000);   // (the speed)
+    if (PcCtmTrickOn())
+        h->mRenderFlags &= ~(unsigned int)(cOVStateHUD1P::kRenderFlag_ScoreTargets | cOVStateHUD1P::kRenderFlag_Rank
+                                           | 0x8000000);                                    // (OPPONENT)
+}
+
+extern "C" int PcCtmCoopConnection(void)
+{
+    return View() >= 0;
+}
+
 extern "C" void PcCtmCoopHudDraw(struct cUIState* state)
 {
-    static int hudHash;
-    if (!hudHash)
-        hudHash = GetHashValue32("hud");
+    if (PcTableOn(state)) {                     // the standings' own part of their panel
+        cGame* game = SSXApp ? SSXApp->Game : 0;
+        cOVStateHUD1P* hud = game && game->UI ? Hud((cUIState*)game->UI->mStateStack.findState(GetHashValue32("hud")))
+                                              : 0;
+        if (hud && PcNetCardBegin(hud)) {
+            PcTableDraw(hud, state);
+            PcNetCardEnd();
+        }
+        return;
+    }
+    cOVStateHUD1P* h = Hud(state);
     if (!state || cRenderToggles_m_DisableHUD || !PcCtmOn())
         return;
     const int view = PcNetViewRider();
     if (!PcCtmCoop()) {
-        if (state->mHashName == hudHash && view == 0 && sH.cur.mode == 1 && !sH.segNoticed)
+        if (h && view == 0 && sH.cur.mode == 1 && !sH.segNoticed)
             SegmentNotice(0);                   // (a solo segment after a co-op one: "NAME left")
-        if (state->mHashName != hudHash || view != 0 || !sH.notices)
+        if (!h || view != 0 || (!sH.notices && !PcCardUp()))
             return;
     } else {
         if (view < 0 || view > 1)
@@ -1041,80 +957,39 @@ extern "C" void PcCtmCoopHudDraw(struct cUIState* state)
         // this segment's partner and its park (the next segment's notices)
         Name(1 - view, sH.cur.partner, sizeof sH.cur.partner);
         sH.cur.partnerAway = PcCtmWorldRiderParked(1 - view) != 0;
-        if (state->mHashName != hudHash)
+        if (!h)
             return;
         SegmentNotice(view);
-        MedalCheck(view);
+        PcCtmCoopHudEnd();
     }
-    cOVStateHUD1P* h = (cOVStateHUD1P*)state;
     if (!h->mpFEFont)
         return;
     if (cOVStateManager_pauseOverlayActive()) {
-        PausedDraw(h);
+        PausedDraw(h, view);
         return;
     }
-    // the card: a co-op prompt (the world's gate ask or vote, a Big Challenge's offer), else a heat's results
-    char title[2][72] = {"", ""}, buttons[96] = "", heat[3][72] = {"", "", ""};
-    int cardLines = 0;
-    float heatTop = kHeatTop;
-    if (PcCtmCoop()) {
-        if (PcCtmGateCard(title[0], (int)sizeof title[0], buttons, (int)sizeof buttons))
-            cardLines = 1;
-        else if (PcCtmMissionCard(title[0], (int)sizeof title[0], buttons, (int)sizeof buttons))
-            cardLines = 1;
-        else
-            cardLines = HeatCard(heat, &heatTop) ? 3 : 0;
+    const bool radio = (h->mRenderFlags & cOVStateHUD1P::kRenderFlag_BigRadio) && h->mBigRadioAnimFrame > 0.0f;
+    PcCard card;
+    const PcCard* want = 0;
+    if (PcCtmCoop() && QuestionCard(view, &card))
+        want = &card;
+    Notice* n = want ? 0 : NoticeNow(radio);
+    if (n) {
+        memset(&card, 0, sizeof card);
+        CardText(&card, n->text);
+        card.key = Key(50 + n->kind, n->tick * 64 + n->key);
+        card.sound = kPcUiNews;
+        want = &card;
     }
-    // the notices due: confirmed (online), still true
-    const bool online = PcNetSessionOn() && !PcNetIsServer();
-    const int now = Tick();
-    Notice* show[kShownAtOnce] = {0, 0};
-    const int most = kShownAtOnce;
-    int shown = 0;
-    for (int i = 0; i < sH.notices && shown < most; i++) {
-        Notice& n = sH.notice[i];
-        if (n.done)
-            continue;
-        if (!n.shown) {
-            if (now < n.tick || (online && PcNetConfirmedTick() < n.tick))
-                continue;                       // (not yet; online not confirmed yet: a rollback may still undo it)
-            if (!NoticeReady(n)) {
-                n.done = 1;                     // (undone by a rollback)
-                continue;
-            }
-            n.shown = 1;
-            n.shownTick = now;
-            if (sH.logs++ < 60)
-                HostLog("ctm", "co-op: a notice on this screen (kind %d, race tick %d): \"%s\"", n.kind, n.tick,
-                        n.text);
-        }
-        if (now - n.shownTick >= kNoticeTicks || now < n.shownTick) {
-            n.done = 1;                         // (its time over, or the race's ticks started again)
-            continue;
-        }
-        show[shown++] = &n;
-    }
-    while (sH.notices && sH.notice[0].done) {
-        memmove(&sH.notice[0], &sH.notice[1], (kNotices - 1) * sizeof(Notice));
-        sH.notices--;
-    }
-    if (!cardLines && !shown)
-        return;
     if (!PcNetCardBegin(h))
         return;
-    float top = kColTop;
-    if (cardLines == 1) {
-        const char* lines[1] = {title[0]};
-        top = Box(h, lines, 1, buttons, kColX, top, -1, 1.0f, kColScale, kColW);
-    } else if (cardLines == 3) {
-        const char* lines[3] = {heat[0], heat[1], heat[2]};
-        Box(h, lines, 3, 0, 320.0f, heatTop, 0, 1.0f);
+    if (PcCtmCoop() && !h->mbHideHUD && !h->mHideHUDOV && (h->mRenderFlags & cOVStateHUD1P::kRenderFlag_Rank
+                                                           || h->mRenderFlags & cOVStateHUD1P::kRenderFlag_ScoreTargets)) {
+        if (PcCtmTrickOn())
+            TrickList(h, view);
+        else if (PcCtmEventOn())
+            DuoPlace(h, view);
     }
-    for (int i = 0; i < shown; i++) {
-        const int left = kNoticeTicks - (now - show[i]->shownTick);
-        const float fade = left < kFadeTicks ? (float)left / kFadeTicks : 1.0f;
-        const char* lines[1] = {show[i]->text};
-        top = Box(h, lines, 1, 0, kColX, top, -1, fade < 0.0f ? 0.0f : fade, kColScale, kColW);
-    }
+    PcCardFrame(h, want);
     PcNetCardEnd();
 }

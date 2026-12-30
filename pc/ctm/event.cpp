@@ -49,8 +49,10 @@
 
 #include "../../host/plat/hostlog.h"
 #include "../net/race.h"
+#include "../net/teams.h"
 #include "../net/rollback.h"
 #include "coop.h"
+#include "coopstand.h"
 #include "event.h"
 #include "../net/viewer.h"
 #include "event_trick.h"
@@ -83,6 +85,7 @@ namespace {
 
 enum {
     kWaitMs = 1500,                 ///< between heats: the last picture held this long before the next heat's restart
+    kStandMs = 5000,                ///< round DUOUI: co-op: then the standings by team this long (server and clients)
     kHumanRider = 0,                ///< the human's rider (slot 0; one human)
     kRaceRiders = 6,                ///< the human and 5 AI riders (cGMRaceHandler: iNumberAI 5)
     kLastCourse = 13,               ///< locations 0-13 are the courses (14-16 the backcountry peaks)
@@ -92,9 +95,6 @@ enum {
     kCoopAi = 4,                    ///< round K11: the AI riders of a co-op Race (6 riders - 2 humans: S25)
     kDnfTicks = 360000              ///< the handler's did-not-finish time
 };
-
-/** Round K11: 2v2v2's place points per place (1st-6th), online's kPlacePoints (CTM3_DESIGN.md 5). */
-const int kPlacePoints[kRaceRiders] = {10, 8, 6, 4, 2, 1};
 
 /** One heat as it ended (the first finish-line tick). */
 struct Run {
@@ -335,28 +335,68 @@ void CoopApply(cGMRaceHandler* h)
 }
 
 /**
- * 2v2v2's scoring (CTM3_DESIGN.md 5): @p place[i] rider i's place (0-based; riders 0-1 the humans, 2-3 and 4-5 the
- * AI duos), @p fin the final. Each place's points (10 / 8 / 6 / 4 / 2 / 1) go to its duo (@p pts); the humans' duo's
- * place among the three (@p duo, 1-3: a tie goes to the duo with the better single place, and between AI duos only
- * the humans' place matters); in the final the medal as a rank (@p medal: 0 gold for 1st, 1 silver for 2nd, 2 bronze
- * for 3rd only when one of the humans placed in the top 3, else 3: none), 3 in heats 1-2. @return 1 when the duo goes
- * on (heats 1-2: not last; the final: a medal), 0 when the heat is ridden again. Pure: the self-test's too.
+ * Round DUOUI: the co-op segment's teams (pc/net/teams.h), given with it: the humans' duo first; a Race's two AI duos
+ * (riders 2-3 and 4-5) by the points of its riders' places (CTM3_DESIGN.md 5: 2v2v2); a Freestyle event's three duos on
+ * the score sheet by points added (event_trick.cpp names them); a rival event's pair; a peak run, and the world, the
+ * humans' alone.
+ */
+void GiveTeams(const PcRaceDesc* d)
+{
+    PcTeamTable t;
+    memset(&t, 0, sizeof t);
+    if (!d || d->ctm.on != 2 || d->humans != 2) {
+        PcTeamsSet(0);
+        return;
+    }
+    t.teams = 1;
+    if (!d->fr.on && PcCtmTrickEvent(d)) {
+        t.scoring = kPcTeamScoreSum;
+        PcCtmTrickTeams(d, &t);
+    } else if (!d->fr.on && d->gameEvent == kGAMEEVENT_RACE) {
+        static const int kPoints[kPcTeamRiders] = {10, 8, 6, 4, 2, 1};      // (online's kPlacePoints)
+        t.scoring = kPcTeamScorePlaces;
+        memcpy(t.placePoints, kPoints, sizeof kPoints);
+        t.teams = kDuos;
+    } else if (!d->fr.on && (d->gameEvent == kGAMEEVENT_RIVALTIME || d->gameEvent == kGAMEEVENT_RIVALPOINTS)) {
+        static const int kPoints[kPcTeamRiders] = {3, 2, 1, 0, 0, 0};       // (round K11b's)
+        t.scoring = d->gameEvent == kGAMEEVENT_RIVALTIME ? kPcTeamScorePlaces : kPcTeamScoreSum;
+        memcpy(t.placePoints, kPoints, sizeof kPoints);
+        t.teams = 2;
+        if (d->ai == 0) {                               // the duel: one against the other
+            for (int i = 0; i < 2; i++) {
+                t.team[i].riders = 1;
+                t.team[i].rider[0].rider = i;
+            }
+            PcTeamsSet(&t);
+            return;
+        }
+    }
+    for (int i = 0; i < t.teams; i++) {
+        if (t.team[i].riders)
+            continue;                                   // (named above: on the sheet)
+        t.team[i].riders = 2;
+        for (int k = 0; k < 2; k++)
+            t.team[i].rider[k].rider = i * 2 + k;
+    }
+    PcTeamsSet(&t);
+}
+
+/**
+ * 2v2v2's scoring (CTM3_DESIGN.md 5): @p place[i] rider i's place (0-based), @p fin the final. The event's teams score
+ * by their riders' places (pc/net/teams.h: a tie goes to the team with the better single place); the humans' is the
+ * table's first, its place among them @p duo (1-3); in the final the medal as a rank (@p medal: 0 gold for 1st, 1 silver
+ * for 2nd, 2 bronze for 3rd only when one of the humans placed in the top 3, else 3: none), 3 in heats 1-2. @return 1
+ * when the duo goes on (heats 1-2: not last; the final: a medal), 0 when the heat is ridden again. The self-test's too.
  */
 int CoopScore(const int place[kRaceRiders], int fin, int pts[kDuos], int* duo, int* medal)
 {
-    int best[kDuos] = {99, 99, 99};
+    int all[kPcTeams] = {0, 0, 0, 0, 0, 0}, at[kPcTeams] = {kDuos};
+    PcTeamsPlaceScore(place, all, at);
     for (int d = 0; d < kDuos; d++)
-        pts[d] = 0;
-    for (int i = 0; i < kRaceRiders; i++) {
-        const int d = i / 2;
-        pts[d] += place[i] >= 0 && place[i] < kRaceRiders ? kPlacePoints[place[i]] : 0;
-        if (place[i] >= 0 && place[i] < best[d])
-            best[d] = place[i];
-    }
-    *duo = 1;
-    for (int d = 1; d < kDuos; d++)
-        *duo += pts[d] > pts[0] || (pts[d] == pts[0] && best[d] < best[0]);
-    *medal = !fin ? 3 : *duo == 1 ? 0 : *duo == 2 ? 1 : best[0] < 3 ? 2 : 3;
+        pts[d] = all[d];
+    *duo = at[0];
+    const int top3 = (place[0] >= 0 && place[0] < 3) || (place[1] >= 0 && place[1] < 3);
+    *medal = !fin ? 3 : *duo == 1 ? 0 : *duo == 2 ? 1 : top3 ? 2 : 3;
     return fin ? *medal < 3 : *duo < kDuos;
 }
 
@@ -457,6 +497,11 @@ void CoopDifficulty(int p, int up, int which = 1)
 
 } // namespace
 
+extern "C" void PcCtmEventRivalPair(int location, int* a, int* b)
+{
+    RivalPair(location, a, b);
+}
+
 extern "C" void PcCtmEventCoopDifficulty(int profile, int which, int up)
 {
     if (profile == 0 || profile == 1)
@@ -502,6 +547,7 @@ extern "C" void PcCtmEventBegin(const PcRaceDesc* d)
 {
     memset(&sSim, 0, sizeof sSim);
     memset(&sCfg, 0, sizeof sCfg);
+    GiveTeams(d);                                       // round DUOUI: who rides with whom (pc/net/teams.h)
     PcCtmTrickBegin(d);                                 // round K3d: a Freestyle event's part (event_trick.cpp)
     sShown.coop = d && d->ctm.on == 2 && !d->fr.on;     // round K15
     sShown.trick = PcCtmTrickOn();
@@ -515,7 +561,7 @@ extern "C" void PcCtmEventBegin(const PcRaceDesc* d)
     sSim.medal1 = -1;
     sSim.coop = d->ctm.on == 2;
     sCfg.on = 1;
-    if (sSim.coop)
+    if (sSim.coop && d->gameEvent == kGAMEEVENT_RACE)
         CoopScoreTest();
     sCfg.location = d->location;
     if (PcCtmTrickOn() || PcCtmPeakBegin(d))            // (round K3d's line is event_trick.cpp's; round K3e's
@@ -701,6 +747,12 @@ extern "C" void PcCtmEventTickEnd(struct cGame* game)
     }
 }
 
+/** From a heat's end to the next heat's restart (ms). */
+static int GapMs()
+{
+    return sSim.coop ? kWaitMs + kStandMs : kWaitMs;
+}
+
 extern "C" int PcCtmEventHold(struct cGame* game)
 {
     if (!sCfg.on || sSim.endTick < 0 || Last() || !game)
@@ -719,10 +771,15 @@ extern "C" int PcCtmEventHold(struct cGame* game)
         sCfg.cardNs = now;
         PcRaceHeatEndSign(game);                                // the finish line's Loading sign down
         HostLog("ctm", "event heat over (race tick %d): the next heat in %d ms (the handler's next heat and "
-                "line-up, restarted as a match's heat)", sSim.endTick, kWaitMs);
+                "line-up, restarted as a match's heat)", sSim.endTick, GapMs());
     }
-    if (now - sCfg.cardNs < (unsigned long long)kWaitMs * 1000000ull)
+    const int left = GapMs() - (int)((now - sCfg.cardNs) / 1000000ull);
+    if (left > 0) {
+        if (sSim.coop && left <= kStandMs)
+            PcCtmStandFrame(game, left);
         return 1;
+    }
+    PcCtmStandClose(game);
     const int base = sSim.endTick + 2;
     sSim.run++;
     sSim.base = base;
@@ -733,7 +790,7 @@ extern "C" int PcCtmEventHold(struct cGame* game)
 
 extern "C" unsigned long long PcCtmEventCardDueNs(void)
 {
-    return sCfg.on && sCfg.cardNs ? sCfg.cardNs + (unsigned long long)kWaitMs * 1000000ull : 0;
+    return sCfg.on && sCfg.cardNs ? sCfg.cardNs + (unsigned long long)GapMs() * 1000000ull : 0;
 }
 
 extern "C" void PcCtmEventHeatComputers(struct cGame* game)

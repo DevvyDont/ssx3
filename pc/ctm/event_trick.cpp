@@ -58,6 +58,7 @@
 #include "../../host/plat/hostlog.h"
 #include "../net/race.h"
 #include "../net/rollback.h"
+#include "../net/teams.h"
 #include "event.h"
 #include "event_trick.h"
 
@@ -253,6 +254,81 @@ extern "C" int PcCtmTrickCheck(const PcRaceDesc* d, char* err, int errSize)
     return 1;
 }
 
+/**
+ * Round DUOUI: a co-op Freestyle event's teams on the score sheet: three duos at the doubled 1st, 2nd and 3rd scores,
+ * the first the peak's rival pair, the others of the characters neither player rides (a rival one of them rides: a
+ * stand-in). From the descriptor alone (its course and its riders), so every machine names the same.
+ */
+extern "C" void PcCtmTrickTeams(const PcRaceDesc* d, struct PcTeamTable* t)
+{
+    int pair[2], pool[10], n = 0;
+    PcCtmEventRivalPair(d->location, &pair[0], &pair[1]);
+    const int a = d->slot[0].character, b = d->slot[1].character;
+    for (int i = 0; i < 10; i++)
+        if (i != a && i != b && i != pair[0] && i != pair[1])
+            pool[n++] = i;
+    unsigned int x = 2166136261u ^ (unsigned int)d->location;       // (the course's own order: no game stream's draw)
+    for (int i = n - 1; i > 0; i--) {
+        x = x * 1664525u + 1013904223u;
+        const int k = (int)((x >> 16) % (unsigned int)(i + 1)), was = pool[i];
+        pool[i] = pool[k];
+        pool[k] = was;
+    }
+    int at = 0;
+    for (int i = 0; i < 2; i++)
+        if (pair[i] == a || pair[i] == b)
+            pair[i] = pool[at++];
+    t->teams = 1 + kBars;
+    for (int i = 1; i <= kBars; i++) {
+        t->team[i].riders = 2;
+        for (int k = 0; k < 2; k++) {
+            t->team[i].rider[k].rider = -1;
+            t->team[i].rider[k].character = i == 1 ? pair[k] : at < n ? pool[at++] : -1;
+        }
+    }
+}
+
+extern "C" int PcCtmTrickTable(unsigned int score[1 + kPcCtmTrickBars][3], unsigned int own[2][3], int* heat, int live)
+{
+    const cGMBigAirHandler* h = Handler();
+    if (!Coop() || !h)
+        return 0;
+    const int row = HeatRow(), fin = row == kHeats - 1;
+    *heat = row + 1;
+    for (int r = 0; r < kHeats; r++) {
+        const int use = fin ? r == row : r <= row;          // (the final stands alone; heats 1 and 2 add up)
+        for (int k = 0; k < 2; k++)
+            own[k][r] = use ? h->uiScore[r][kOwnCol + k] : 0;
+        if (live && r == row) {
+            const cAI* ai = SSXApp && SSXApp->Game ? SSXApp->Game->AI : 0;
+            for (int k = 0; k < 2; k++) {
+                const cRider* x = ai ? ai->Riders[HumanRider(k)] : 0;
+                if (x && x->mMetrix && x->mFinishTime < 0.0f)
+                    own[k][r] = x->mMetrix->Totals.TotalPoints > 0 ? x->mMetrix->Totals.TotalPoints : 0;
+            }
+        }
+        score[0][r] = own[0][r] + own[1][r];
+    }
+    int col[kSims];                                         // the simulated scores, best first by what ranks them here
+    for (int i = 0; i < kSims; i++)
+        col[i] = i + 1;
+    const int sum = row == 1;
+    for (int i = 0; i < kSims; i++)
+        for (int j = i + 1; j < kSims; j++) {
+            const unsigned int vi = sum ? h->uiScore[0][col[i]] + h->uiScore[1][col[i]] : h->uiScore[row][col[i]];
+            const unsigned int vj = sum ? h->uiScore[0][col[j]] + h->uiScore[1][col[j]] : h->uiScore[row][col[j]];
+            if (vj > vi) {
+                const int was = col[i];
+                col[i] = col[j];
+                col[j] = was;
+            }
+        }
+    for (int b = 0; b < kPcCtmTrickBars; b++)
+        for (int r = 0; r < kHeats; r++)
+            score[1 + b][r] = (fin ? r == row : r <= row) ? h->uiScore[r][col[b]] : 0;
+    return 1;
+}
+
 extern "C" void PcCtmTrickBegin(const PcRaceDesc* d)
 {
     memset(&sCfg, 0, sizeof sCfg);
@@ -364,12 +440,14 @@ extern "C" int PcCtmTrickCoopFinish(int idx)
     const int dnf = r->mDidNotFinish != 0;
     h->uiScore[row][kOwnCol + k] = dnf ? 0u : (unsigned int)r->mMetrix->Totals.TotalPoints;
     cGameModeMan::bDidNotFinish[idx] = dnf ? 1 : 0;
-    unsigned int duo = 0;                           // the duo's score: the riders across so far (the other's later)
+    unsigned int own[kPcTeamRiders] = {0, 0, 0, 0, 0, 0};   // the duo's score: the riders across so far (the
+    int in[kPcTeamRiders] = {0, 0, 0, 0, 0, 0};             //   other's later)
     for (int j = 0; j < 2; j++) {
         const cRider* x = ai->Riders[HumanRider(j)];
-        if (j == k || (x && x->mFinishTime >= 0.0f))
-            duo += h->uiScore[row][kOwnCol + j];
+        own[HumanRider(j)] = h->uiScore[row][kOwnCol + j];
+        in[HumanRider(j)] = j == k || (x && x->mFinishTime >= 0.0f);
     }
+    const unsigned int duo = PcTeamsSum(PcTeamOf(idx), own, in);
     h->uiScore[row][kDuoCol] = duo;
     if (!ai->isRaceFinished())
         return 1;                                   // (the partner still rides: its finish decides)
