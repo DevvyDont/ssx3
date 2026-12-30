@@ -114,7 +114,7 @@ PC_HOOK_DECL_INT(fe_load_2d, (struct cFELoadScreen* screen));
 PC_HOOK_DECL_INT(fe_load_hold, (struct cLoadScreen* screen));
 /* Round COOPLOAD: co-op Conquer the Mountain's one loading screen between two parts (pc/hub/coopload.cpp), in the two
  * modules between the ones above that have no online screen: fe_render (cRealFE::render, before its fade) nonzero drew
- * the frame, closed; game_preload_2d (cPreGameLoadScreen::render) nonzero skips the load indicator. 0 everywhere else. */
+ * the frame, closed; game_preload_2d (cPreGameLoadScreen::render) nonzero skips the load indicator. Else 0. */
 struct cRealFE;
 struct cPreGameLoadScreen;
 PC_HOOK_DECL_INT(fe_render, (struct cRealFE* fe));

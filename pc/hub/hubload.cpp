@@ -634,7 +634,7 @@ void Draw(float opacity)
     float t = (now - gLoad.openMs) / 1000.0f;
     int localPercent = SSXApp ? (int)(SSXApp->LoadTimer.loadpercent + 0.5f) : 0;
     localPercent = localPercent < 0 ? 0 : localPercent > 100 ? 100 : localPercent;
-    if (gLoad.desc.ctm.on == 2) {       // round COOPLOAD: a co-op part's: the screen that is up since the last one's end
+    if (gLoad.desc.ctm.on == 2) {   // round COOPLOAD: a co-op part's: the screen that is up since the last one's end
         PcCoopLoadNow c;
         c.local = gLoad.local;
         c.percent = localPercent;

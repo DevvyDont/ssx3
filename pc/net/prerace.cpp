@@ -600,7 +600,7 @@ extern "C" void PcHook_game_render_top(struct cGame* game)
         black = 0.0f;               // round FR: the loading screen dissolves into the start itself
     DrawBlack(black);
     PcNetDropInDraw(game);          // round HB: the drop-in's 3-2-1 over the helicopter's drop (pc/net/dropin.cpp)
-    if (s.waiting && game->UI && !PcCtmCoop()) {    // (round COOPLOAD: in co-op the card names the partner, coophud.cpp)
+    if (s.waiting && game->UI && !PcCtmCoop()) {   // (round COOPLOAD: in co-op the card names the partner, coophud.cpp)
         static int hud;
         if (!hud)
             hud = GetHashValue32("hud");

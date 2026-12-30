@@ -143,8 +143,8 @@ void Close(const char* why)
         return;
     GoTo(kOff);
     const int frames = gC.drawn ? gC.lastFrame - gC.firstFrame : 0;
-    HostLog("hub", "co-op loading: the screen closes (%s) after %.2f s: the way back %.2f, the next part's server %.2f, "
-            "its load %.2f; the next part known at %.2f; %d of %d pictures its own", why,
+    HostLog("hub", "co-op loading: the screen closes (%s) after %.2f s: the way back %.2f, the next part's server "
+            "%.2f, its load %.2f; the next part known at %.2f; %d of %d pictures its own", why,
             MsSince(gC.openNs) / 1000.0, gC.stepMs[kLeave] / 1000.0, gC.stepMs[kPage] / 1000.0,
             gC.stepMs[kGame] / 1000.0, gC.heardNs ? (gC.heardNs - gC.openNs) / 1e9 : -1.0, gC.drawn, frames);
     if (gC.quiet)
@@ -402,7 +402,7 @@ void PcCoopLoadGame(const PcCoopLoadNow& n)
     const bool desc = PcRaceGetDesc(&d) && d.ctm.on == 2;
     if (!gC.step) {
         Open(kGame, "the next part's load");
-        HubSays(true);                          // (the hand-off came before the page's first word: the lodge's Continue)
+        HubSays(true);                         // (the hand-off came before the page's first word: the lodge's Continue)
         const PcHubCtm& s = PcHubGetCtm();
         gC.partnerRides = s.known && s.partner[0] && !s.partnerAway[0] && s.number && s.joins > 0;
     }

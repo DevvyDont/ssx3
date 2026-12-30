@@ -1434,7 +1434,8 @@ def watch_loads(r, done, name):
     its times by the game's log, a picture about every 0.7 s (--frames). @return {player: [(times, screen's line)]}"""
     got = {c.name: [] for c in r.players()}
     steps = (("menus", r"^\[hub\] ui: the career page opens"), ("load", r"^\[hub\] loading: pc/ui's loading screen"),
-             ("loaded", r"^\[hub\] loading: the race's load took"), ("ride", r"^\[hub\] loading: the crossfade: the race's"),
+             ("loaded", r"^\[hub\] loading: the race's load took"),
+             ("ride", r"^\[hub\] loading: the crossfade: the race's"),
              ("end", r"^\[hub\] loading: the crossfade done"), ("closed", r"co-op loading: the screen closes"))
 
     def follow(c):
@@ -1452,8 +1453,8 @@ def watch_loads(r, done, name):
                     k, shot = k + 1, time.monotonic()
                     c.shot(f"{name}{n}_{k:02d}_{shot - t0:04.1f}s")
                 time.sleep(0.02)
-            m = c.log.find(r"co-op loading: the screen closes \((.*?)\) after ([\d.]+) s: (.*); (\d+) of (\d+) pictures",
-                           mark)
+            m = c.log.find(r"co-op loading: the screen closes \((.*?)\) after ([\d.]+) s: (.*); (\d+) of (\d+) "
+                           r"pictures", mark)
             got[c.name].append((at, m))
             r.note(f"  {c.name}: from the ended part to the ride: "
                    + ", ".join(f"{k} {v:.1f} s" for k, v in at.items()) + (f"; {m.group(0)}" if m else ""))
@@ -3108,8 +3109,8 @@ def main():
                     "REAL_TIME")
     ap.add_argument("--commit", type=int, default=3600, help="ticks between a world segment's commits")
     ap.add_argument("--sandbox", action="store_true", help="the servers in the box's sandbox (race_sandbox.py)")
-    ap.add_argument("--name-a", default="RiderA", help="the first player's name (letters and digits, 12 at most: a long "
-                    "one for the pictures; some scenarios look for the default)")
+    ap.add_argument("--name-a", default="RiderA", help="the first player's name (letters and digits, 12 at most: a "
+                    "long one for the pictures; some scenarios look for the default)")
     ap.add_argument("--name-b", default="RiderB", help="the second player's")
     ap.add_argument("--char-a", type=int, default=6, help="the first player's rider (0-9; not 4: the offline table's "
                     "default, which hid the lodge storing points on the offline rider)")
