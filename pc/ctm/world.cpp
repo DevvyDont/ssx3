@@ -60,6 +60,7 @@
 
 #include "../../host/plat/hostlog.h"
 #include "../net/nethub.h"
+#include "../net/protocol.h"
 #include "../net/race.h"
 #include "../net/rollback.h"
 #include "ctm.h"
@@ -74,7 +75,6 @@
 extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's
 extern "C" int PcNetServerSlotState(int slot);         // pc/net/netgame.cpp (round K4)
 extern "C" int PcNetServerSlotHasInput(int slot, int tick);
-extern "C" void PcNetServerHashHold(int slot, int tick);
 extern "C" int atoi(const char* s);
 extern cBERaceDB cBELibrary_raceDB;
 signed char cBELibrary_getCharacterID(int index);
@@ -96,6 +96,8 @@ extern "C" int cOVStateManager_pauseOverlayActive(void);
 extern "C" void cWScriptMan_failActiveLocalMission(void* self)
     __asm__("failActiveLocalMission__11cWScriptMan");                // round K14: a Session point's
 extern "C" int PcNetPathsSession(struct cRider* rider, int id);                // pc/net/marathon.cpp (round K14)
+extern "C" int PcNetPathsBeside(struct cRider* rider, int mate, const float* pos, const float* dir);
+extern "C" int PcNetFreeRideFollow(int rider, int mate);                       // pc/net/freeride.cpp
 // the host's vtables of the two prompts (the Itanium C++ ABI's: offset-to-top, the type info, then the slots; emitted
 // with the overlays' constructors in src/fe/all_in_one_fe.cpp)
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
@@ -119,7 +121,7 @@ extern "C" int PcNetConfirmedTick(void);
 extern "C" void PlatInputTestPress(int port, unsigned int buttons, int frames);
 extern tBELocationDB cBELibrary_locationDB[];          // be/beintnewrace: the 23 locations (round K11: the names)
 extern "C" int PcNetViewRider(void);                    // pc/net/viewer.h
-extern "C" int PcNetHeldForPartner(void);               // pc/net/netgame.cpp: the world held for the partner
+extern "C" int PcNetWaitsForPartner(int slot);          // pc/net/netgame.cpp: the partner's player is absent
 
 namespace {
 
@@ -155,6 +157,9 @@ enum {
     kResumeWaitMs = 2000,           ///< round K12: a co-op Return's wait for the partner's inputs, at most
     kFreezeLead = 30,               ///< round K12: the co-op freeze's tick ahead of the server's (both clients hold
                                     ///< there: they run ahead of it)
+    kAwayRing = 256,                ///< round CTMDROP1: ticks of the slots' flags kept (the session's kNetRing)
+    kAwayParkTicks = 150,           ///< ... absent this long (after the session's 0.5 s: 3 s of silence) parks a rider
+    kTrail = 4, kTrailTicks = 30,   ///< ... each rider's last places on the ground, one each half second
     kParkLead = 15                  ///< round K12: a park's tick ahead of the server's (its echo before its hash)
 };
 
@@ -180,6 +185,9 @@ struct WSim {
     int voteRider;                  ///< a proposal's rider (-1: none open)
     int voteArg, voteTick, voteHeld;    ///< its PcCtmTransportArg, the AI tick it opened at, the partner's buttons
     int voteOutRider, voteOutcome, voteEnd; ///< the last one's: its rider, 1 accepted / 2 declined / 3 none, AI tick
+    int awayTicks[2];               ///< round CTMDROP1: ticks in a row the rider's player has been absent
+    struct Trail { float pos[3], dir[2]; int loc; } trail[2][kTrail];   ///< each rider's last places on the ground
+    int trails[2];                  ///< places recorded (the newest at (trails - 1) % kTrail)
     int n;                          ///< instances recorded
     unsigned int id[kMaxCollect];   ///< each one's resource id, in the order the scripts registered them
     unsigned char ws[kMaxCollect];  ///< its section (world section id)
@@ -233,11 +241,10 @@ struct WCfg {
     // round K12 (co-op): each slot's command sequence on the server, the pauses, the scheduled parks and proposals
     int srvSeqS[kPcCtmSlots], srvSeqSeenS[kPcCtmSlots];
     int paused[2];                  ///< the server: each co-op player's pause menu open (the world freezes when both)
-    struct Sched { int tick, kind, slot, arg, seq; } sched[kSched];  ///< kind 1 a park (arg: its kind), 2 a proposal
+    struct Sched { int tick, kind, slot, arg, seq; } sched[kSched];  ///< kind 2 a proposal,
                                     ///< (round K14: 4 a Session point, arg: the point)
     int scheds;
-    struct Out { int slot, kind, arg, seq, tick, sends, frames, keep; } out[kOut];  ///< the server's co-op echoes
-                                    ///< (keep: resent until the segment's end: a park to its dropped slot)
+    struct Out { int slot, kind, arg, seq, tick, sends, frames; } out[kOut];    ///< the server's co-op echoes
     int outs;
     int srvBc;                      ///< the server's own sequence for co-op echoes (0x8000 | n)
     int seen[kSeen], seenN;         ///< a client: the scheduled echoes taken (their sequence)
@@ -255,9 +262,20 @@ struct WCfg {
 };
 WCfg sC;
 
+/** Round CTMDROP1: the slots' flags by tick (PcCtmWorldSetAway); fed again by a rollback, never rolled back. */
+struct AwayIn { int tick, flags; };
+AwayIn sAway[2][kAwayRing];
+
 int Tick()
 {
     return PcRaceTick();
+}
+
+/** Rider @p k's flags at this tick (kNetSlotAuto, kNetSlotAbsent); 0 offline. */
+int AwayNow(int k)
+{
+    const int t = Tick();
+    return t >= 0 && k >= 0 && k < 2 && sAway[k][t % kAwayRing].tick == t ? sAway[k][t % kAwayRing].flags : 0;
 }
 
 int AiTick()
@@ -616,6 +634,18 @@ cRider* RiderOf(int k)
     return g && g->AI && k >= 0 && k < 2 && k < g->AI->NumberOfPlayersAllocated ? g->AI->Riders[k] : 0;
 }
 
+/**
+ * Rider @p k's Cross (1) and Triangle (2) as the simulation fed its pad at this tick. The bot answers nothing: both
+ * read as held, so the player who is back must press anew (round CTMDROP1).
+ */
+int AnswerPad(int k)
+{
+    PcPadSample p;
+    if (AwayNow(k) & kNetSlotAuto)
+        return 3;
+    return PcRaceSampleAt(k, Tick(), &p) ? (p.v[kPadCross] >= 0.5f) | (p.v[kPadTriangle] >= 0.5f) << 1 : 0;
+}
+
 /** Location @p loc's name (the game's location table: the courses, the backcountry, the stations), or "". */
 const char* PlaceName(int loc)
 {
@@ -675,8 +705,34 @@ void Park(int k, int kind)
 }
 
 /**
- * Rider @p k rides again from this tick's end (every machine): round K12b, its player joined from the partner's
- * snapshot after a drop; round LODGE1, back from its lodge, on its own: at the station's start, as the game's own
+ * Round CTMDROP1: rider @p k, back from a drop, beside its partner: where the partner was on the ground some two
+ * seconds ago in the location it rides now (else where it is), on that location's paths, under its sky.
+ */
+void Beside(int k)
+{
+    cRider *r = RiderOf(k), *mate = RiderOf(1 - k);
+    if (!r || !mate)
+        return;
+    const int loc = PcNetFreeRideRiderLocation(1 - k, 0);
+    float pos[3] = {mate->mPosition.x, mate->mPosition.y, mate->mPosition.z};
+    float dir[2] = {mate->mMatrix.row[1].x, mate->mMatrix.row[1].y};
+    for (int i = sW.trails[1 - k] < kTrail ? 0 : sW.trails[1 - k] - kTrail; i < sW.trails[1 - k]; i++) {
+        const WSim::Trail& t = sW.trail[1 - k][i % kTrail];
+        if (t.loc != loc)
+            continue;
+        memcpy(pos, t.pos, sizeof pos);
+        memcpy(dir, t.dir, sizeof dir);
+        break;                              // (the oldest)
+    }
+    PcNetFreeRideFollow(k, 1 - k);
+    if (!PcNetPathsBeside(r, 1 - k, pos, dir) && First())
+        HostLog("ctm", "co-op: rider %d could not be put beside its partner: it rides on where it parked", k);
+    sW.trails[k] = 0;
+}
+
+/**
+ * Rider @p k rides again from this tick's end (every machine): round CTMDROP1, its player is back after a drop, beside
+ * the partner (Beside); round LODGE1, back from its lodge, on its own: at the station's start, as the game's own
  * entry to one (cRider::initAlways: session point 0, off at 30 km/h; at the door it stood against the building and
  * hardly got away), on the career its visit @p ver left it (0: nothing changed).
  */
@@ -693,13 +749,12 @@ void Unpark(int k, int ver)
             const t4Vector dir(-sW.parkDir[k][0], -sW.parkDir[k][1], 0.0f, 0.0f);
             r->putAt(pos, dir, 0.0f, kParkAnim);
         }
+    } else {
+        Beside(k);
     }
     sW.parked[k] = 0;
     if (!sC.authority)
         sC.leaveDone = 0;                   // (round LODGE1: a later lodge door takes this client there again)
-    for (int i = 0; i < sC.outs; i++)       // (the server: its park's echo is no longer kept for the slot)
-        if (sC.out[i].kind == kPcCtmCmdParkAt && (sC.out[i].arg & 1) == k)
-            sC.out[i].keep = 0;
     if (First())                            // the hub's line (round K12b reads it): the slot rides and earns again
     {
         char hex[65] = "-";
@@ -707,13 +762,38 @@ void Unpark(int k, int ver)
             PcCtmHex(PcCtmSwapCareer(k, ver)->hash, hex);
         HostLog("ctm", "unpark slot %d race_tick %d career %s after commit %u: rider %d rides again (%s; parked at "
                 "tick %d)", PcCtmCareerSlot(k), Tick(), hex, PcCtmCommitsNow(), k, lodge
-                ? "back from its lodge, at the station's start" : "its player joined from the partner's snapshot",
+                ? "back from its lodge, at the station's start" : "its player is back, beside the partner",
                 sW.parkTick[k]);
         const cRider* r = RiderOf(k);
         int at[7];
         PcRaceAttributes(k, r ? cBELibrary_getCharacterID(r->mAIIndex) : -1, at);
         HostLog("ctm", "rider %d rides on attributes %d %d %d %d %d %d %d from race tick %d", k, at[0], at[1], at[2],
                 at[3], at[4], at[5], at[6], Tick());
+    }
+}
+
+/**
+ * Round CTMDROP1, each tick's end in a co-op world: a rider whose player has been absent for kAwayParkTicks parks; one
+ * parked so rides again at the first tick its player rides (the session's handover). From the frames' flags alone, so
+ * every machine does it at the same tick, the one that was gone too (it catches up over it). The bot of a player who
+ * is there (a desync, a catch-up) parks nobody.
+ */
+void AwayTick()
+{
+    for (int k = 0; k < 2; k++) {
+        const int f = AwayNow(k);
+        cRider* r = RiderOf(k);
+        sW.awayTicks[k] = (f & kNetSlotAbsent) && sW.parked[k] != kPcCtmParkLodge ? sW.awayTicks[k] + 1 : 0;
+        if (!sW.parked[k] && sW.awayTicks[k] >= kAwayParkTicks && !sW.boundary)
+            Park(k, kPcCtmParkDrop);
+        else if (sW.parked[k] == kPcCtmParkDrop && !(f & (kNetSlotAuto | kNetSlotAbsent)) && !sW.boundary)
+            Unpark(k, 0);
+        if (r && !sW.parked[k] && Tick() % kTrailTicks == 0 && r->getMotionState() == MS_Ground) {
+            WSim::Trail& t = sW.trail[k][sW.trails[k]++ % kTrail];
+            t.pos[0] = r->mPosition.x, t.pos[1] = r->mPosition.y, t.pos[2] = r->mPosition.z;
+            t.dir[0] = r->mMatrix.row[1].x, t.dir[1] = r->mMatrix.row[1].y;
+            t.loc = PcNetFreeRideRiderLocation(k, 0);
+        }
     }
 }
 
@@ -742,9 +822,7 @@ void OpenVote(int k, int arg)
     sW.voteRider = k;
     sW.voteArg = arg;
     sW.voteTick = AiTick();
-    PcPadSample p;
-    sW.voteHeld = PcRaceSampleAt(1 - k, Tick(), &p) ? (p.v[kPadCross] >= 0.5f) | (p.v[kPadTriangle] >= 0.5f) << 1
-                                                    : 0;
+    sW.voteHeld = AnswerPad(1 - k);
     if (First())
         HostLog("ctm", "co-op: tick %d: rider %d proposes a Transport to location %d (start %d): the partner's card "
                 "(Accept / Decline, %d s)", Tick(), k, arg & 0xFF, PcCtmTransportStart(arg), kVoteTicks / 60);
@@ -764,9 +842,7 @@ void VoteTick()
         return;
     }
     const int partner = 1 - sW.voteRider;
-    PcPadSample p;
-    const int held = PcRaceSampleAt(partner, Tick(), &p) ? (p.v[kPadCross] >= 0.5f) | (p.v[kPadTriangle] >= 0.5f) << 1
-                                                          : 0;
+    const int held = AnswerPad(partner);
     const int press = held & ~sW.voteHeld;
     sW.voteHeld = held;
     const int left = sW.voteTick + kVoteTicks - AiTick();
@@ -826,9 +902,7 @@ void SchedDue()
     const int t = Tick();
     for (int i = 0; i < sC.scheds; i++)
         if (sC.sched[i].tick == t) {
-            if (sC.sched[i].kind == 1)
-                Park(sC.sched[i].slot, sC.sched[i].arg);
-            else if (sC.sched[i].kind == 2)
+            if (sC.sched[i].kind == 2)
                 OpenVote(sC.sched[i].slot, sC.sched[i].arg);
             else if (sC.sched[i].kind == 3)
                 Unpark(sC.sched[i].slot, sC.sched[i].arg);
@@ -846,17 +920,12 @@ void OutQueue(int slot, int kind, int arg, int seq, int tick)
         const WCfg::Out& o = sC.out[i];
         const bool same = o.slot == slot && (o.kind == kPcCtmCmdFrozen || o.kind == kPcCtmCmdResumed
                                              || o.kind == kPcCtmCmdPauseNoted);
-        if ((o.sends < kEchoSends || o.keep) && !(pause && same))
+        if (o.sends < kEchoSends && !(pause && same))
             sC.out[n++] = o;
     }
     sC.outs = n;
-    if (sC.outs >= kOut) {                  // (full: the oldest out, never a park kept for its dropped slot)
-        int i = 0;
-        while (i < sC.outs - 1 && sC.out[i].keep)
-            i++;
-        memmove(&sC.out[i], &sC.out[i + 1], (sC.outs - 1 - i) * sizeof sC.out[0]);
-        sC.outs--;
-    }
+    if (sC.outs >= kOut)                    // (full: the oldest out)
+        memmove(&sC.out[0], &sC.out[1], --sC.outs * sizeof sC.out[0]);
     WCfg::Out& o = sC.out[sC.outs++];
     o.slot = slot;
     o.kind = kind;
@@ -865,7 +934,6 @@ void OutQueue(int slot, int kind, int arg, int seq, int tick)
     o.tick = tick;
     o.sends = 0;
     o.frames = kResend;                     // (sent this frame)
-    o.keep = 0;
 }
 
 /** The server's next sequence number of its own (the co-op echoes: never a client's). */
@@ -875,31 +943,29 @@ int ServerSeq()
 }
 
 /**
- * The server or offline: command @p kind (1 park, 2 proposal, 3 unpark, 4 Session point: a solo world's too) for rider
+ * The server or offline: command @p kind (2 proposal, 3 unpark, 4 Session point: a solo world's too) for rider
  * @p slot (@p arg) at race tick @p at, kept and told to every client (one past it rolls back to it).
  */
 void Decide(int kind, int slot, int arg, int at)
 {
     WCfg::Sched c = {at, kind, slot, arg, ServerSeq()};
     SchedKeep(c);
-    HostLog("ctm", "%s%s for rider %d scheduled at tick %d", PcCtmCoop() ? "co-op: " : "", kind == 1 ? "a park"
-            : kind == 3 ? "an unpark" : kind == 4 ? "a Session point" : "a Transport proposal", slot, at);
+    HostLog("ctm", "%s%s for rider %d scheduled at tick %d", PcCtmCoop() ? "co-op: " : "",
+            kind == 3 ? "an unpark" : kind == 4 ? "a Session point" : "a Transport proposal", slot, at);
     if (!(PcNetSessionOn() && PcNetIsServer()))
         return;
-    const int k = kind == 1 ? kPcCtmCmdParkAt : kind == 3 ? kPcCtmCmdUnparkAt : kind == 4 ? kPcCtmCmdSessionAt
+    const int k = kind == 3 ? kPcCtmCmdUnparkAt : kind == 4 ? kPcCtmCmdSessionAt
                   : slot ? kPcCtmCmdVoteAt1 : kPcCtmCmdVoteAt0;
-    const int a = kind == 1 || kind == 4 || kind == 3 ? slot | arg << 1 : arg;
+    const int a = kind == 4 || kind == 3 ? slot | arg << 1 : arg;
     for (int s = 0; s < 2; s++)
-        if (PcCtmCareerSlot(s) >= 0) {
+        if (PcCtmCareerSlot(s) >= 0)
             OutQueue(PcCtmCareerSlot(s), k, a, c.seq, at);
-            sC.out[sC.outs - 1].keep = kind == 1 && s == slot;  // (the dropped one hears it whenever it is back)
-        }
 }
 
-/** A client: a scheduled command's echo (kinds kPcCtmCmdParkAt, kPcCtmCmdVoteAt0/1). @return 1 taken here */
+/** A client: a scheduled command's echo (kinds kPcCtmCmdVoteAt0/1, UnparkAt, SessionAt). @return 1 taken here */
 int ClientSchedEcho(int kind, int arg, int seq, int tick)
 {
-    if (kind != kPcCtmCmdParkAt && kind != kPcCtmCmdVoteAt0 && kind != kPcCtmCmdVoteAt1 && kind != kPcCtmCmdUnparkAt
+    if (kind != kPcCtmCmdVoteAt0 && kind != kPcCtmCmdVoteAt1 && kind != kPcCtmCmdUnparkAt
         && kind != kPcCtmCmdSessionAt)
         return 0;
     if (sC.joinedAt > 0 && tick <= sC.joinedAt)
@@ -921,13 +987,13 @@ int ClientSchedEcho(int kind, int arg, int seq, int tick)
         if (sC.seen[i] == seq)
             return 1;                       // (a resend)
     sC.seen[sC.seenN++ % kSeen] = seq;
-    const bool two = kind == kPcCtmCmdParkAt || kind == kPcCtmCmdSessionAt;     // (arg: the rider | its value << 1)
-    WCfg::Sched c = {tick, kind == kPcCtmCmdParkAt ? 1 : kind == kPcCtmCmdSessionAt ? 4 : 2, two ? arg & 1
+    const bool two = kind == kPcCtmCmdSessionAt;    // (arg: the rider | its value << 1)
+    WCfg::Sched c = {tick, two ? 4 : 2, two ? arg & 1
                      : kind == kPcCtmCmdVoteAt1, two ? arg >> 1 : arg, seq};
     SchedKeep(c);
     const int now = Tick();
     HostLog("ctm", "%sthe server scheduled %s for rider %d at tick %d (here tick %d)%s", PcCtmCoop() ? "co-op: " : "",
-            c.kind == 1 ? "a park" : c.kind == 4 ? "a Session point" : "a Transport proposal", c.slot, tick, now,
+            c.kind == 4 ? "a Session point" : "a Transport proposal", c.slot, tick, now,
             now >= tick ? ": rolled back to it" : "");
     if (now >= tick) {
         const int ai = PcRaceAiTick(tick - 1);
@@ -1319,7 +1385,7 @@ void Traffic(cGame* game)
     }
     for (int i = 0; PcNetIsServer() && i < sC.outs; i++) {  // round K12: the co-op echoes, each to its slot
         WCfg::Out& o = sC.out[i];
-        if ((o.sends < kEchoSends || o.keep) && ++o.frames >= (o.sends < kEchoSends ? kResend : 2 * kResend)) {
+        if (o.sends < kEchoSends && ++o.frames >= kResend) {
             o.frames = 0;
             o.sends++;
             PcNetCareerSend(o.slot, o.kind, o.arg, o.seq, o.tick);
@@ -1533,9 +1599,7 @@ void GateTick()
         return;
     }
     const int partner = 1 - sW.gateRider;
-    PcPadSample p;
-    const int held = PcRaceSampleAt(partner, Tick(), &p) ? (p.v[kPadCross] >= 0.5f) | (p.v[kPadTriangle] >= 0.5f) << 1
-                                                          : 0;
+    const int held = AnswerPad(partner);
     const int press = held & ~sW.gateHeld;
     sW.gateHeld = held;
     const int left = sW.gateTick + kGateAskTicks - AiTick();
@@ -1565,6 +1629,8 @@ extern "C" int PcCtmGateAsk(int mode, int location, int rider)
         return 0;                           // (solo: the gate's boundary at once, as before)
     if (sW.boundary || sW.gateRider >= 0 || rider < 0 || rider > 1)
         return 1;                           // (one ask at a time; a boundary pending: nothing more)
+    if (AwayNow(rider) & kNetSlotAuto)
+        return 1;                           // round CTMDROP1: the bot starts no event
     if (sW.parked[rider] || sW.voteRider >= 0) {
         if (First() && sC.parkLogged[rider]++ < 4)   // round K12: a parked rider's gate, a gate under a proposal:
             HostLog("ctm", "co-op: rider %d at an event gate (location %d) with %s: ignored", rider, location,
@@ -1578,9 +1644,7 @@ extern "C" int PcCtmGateAsk(int mode, int location, int rider)
     sW.gateMode = mode;
     sW.gateLoc = location;
     sW.gateTick = AiTick();
-    PcPadSample p;
-    sW.gateHeld = PcRaceSampleAt(1 - rider, Tick(), &p) ? (p.v[kPadCross] >= 0.5f) | (p.v[kPadTriangle] >= 0.5f) << 1
-                                                        : 0;
+    sW.gateHeld = AnswerPad(1 - rider);
     if (First())
         HostLog("ctm", "co-op: AI tick %d: rider %d at an event gate (mode %d, location %d): the partner's card (Join "
                 "/ Not now, %d s)", AiTick(), rider, mode, location, kGateAskTicks / 60);
@@ -1595,7 +1659,8 @@ extern "C" int PcCtmGateCard(char* title, int titleSize, char* buttons, int butt
     title[0] = buttons[0] = 0;
     char partner[32];
     PcCtmPartnerName(1 - view, partner, sizeof partner);
-    if (PcNetHeldForPartner()) {            // round K15: the world (or the event) stands still: whom it waits for
+    if (!PcCtmWorldRiderParked(1 - view) && PcNetWaitsForPartner(PcCtmCareerSlot(1 - view))) {
+        // round CTMDROP1: the partner's connection is gone (from 0.5 s; parked, the notice says it dropped)
         snprintf(title, titleSize, "Waiting for %s", partner);
         return 1;
     }
@@ -1706,6 +1771,7 @@ extern "C" void PcCtmWorldTickEnd(struct cGame* game)
     SchedDue();                             // (round K14: solo too: a Session point)
     if (PcCtmCoop()) {                      // round K12: the parks and proposals due, a proposal's answer, the held
         VoteTick();
+        AwayTick();                         // round CTMDROP1: a drop's park, a return
         HoldParked();
     }
     if (sC.offerAt >= 0 && Tick() == sC.offerAt && WM() && WM()->World) {
@@ -2117,27 +2183,23 @@ extern "C" int PcCtmWorldCommitsRider(int rider, unsigned int seq)
     return !(PcCtmWorldRiderParked(rider) && seq > sW.parkSeq[rider]);
 }
 
-extern "C" int PcCtmWorldParkPending(int slot)
+extern "C" void PcCtmWorldSetAway(int slot, int tick, int flags)
 {
-    const int k = RiderOfSlot(slot);
-    for (int i = 0; k >= 0 && i < sC.scheds; i++)
-        if (sC.sched[i].kind == 1 && sC.sched[i].slot == k && sC.sched[i].tick > Tick())
-            return sC.sched[i].arg;
-    return 0;
+    const int k = PcCtmWorldAwayMatters() && tick >= 0 ? RiderOfSlot(slot) : -1;
+    if (k < 0)
+        return;
+    sAway[k][tick % kAwayRing].tick = tick;
+    sAway[k][tick % kAwayRing].flags = flags & (kNetSlotAuto | kNetSlotAbsent);
 }
 
-extern "C" int PcCtmWorldParkLater(int slot, int kind)
+extern "C" int PcCtmWorldAwayMatters(void)
 {
-    const int k = RiderOfSlot(slot);
-    if (!PcCtmWorldOn() || !PcCtmCoop() || k < 0 || sW.parked[k] || PcCtmWorldParkPending(slot))
-        return 0;
-    // (stamped ahead, as K10's schedules: the partner's client ran ahead while the world held, so the echo must
-    // reach it before the server's hash of the park's tick does; the absent rider rides those ticks on the frames'
-    // inputs, the same on every machine)
-    Decide(1, k, kind, Tick() + kParkLead);
-    if (kind == kPcCtmParkDrop)
-        PcNetServerHashHold(slot, Tick() + kParkLead);  // (its own client hears the echo only once it is back)
-    return 1;
+    return PcCtmWorldOn() && PcCtmCoop();
+}
+
+extern "C" int PcCtmWorldRiderAuto(int rider)
+{
+    return PcCtmWorldAwayMatters() && (AwayNow(rider) & kNetSlotAuto) != 0;
 }
 
 extern "C" int PcCtmWorldParkTick(int rider)
@@ -2161,7 +2223,7 @@ extern "C" int PcCtmWorldUnparkLater(int slot)
 /** Scheduled command @p c as its echo to the clients: the kind, the argument. */
 static void EchoOf(const WCfg::Sched& c, int* kind, int* arg)
 {
-    *kind = c.kind == 1 ? kPcCtmCmdParkAt : c.kind == 3 ? kPcCtmCmdUnparkAt : c.kind == 4 ? kPcCtmCmdSessionAt
+    *kind = c.kind == 3 ? kPcCtmCmdUnparkAt : c.kind == 4 ? kPcCtmCmdSessionAt
             : c.slot ? kPcCtmCmdVoteAt1 : kPcCtmCmdVoteAt0;
     *arg = c.kind == 2 ? c.arg : c.slot | c.arg << 1;
 }
@@ -2209,8 +2271,8 @@ extern "C" int PcCtmWorldLodgeDoor(int rider, int cmd, int location)
     if (!PcCtmWorldOn() || !PcCtmCoop() || cmd != 4 || location < kHubFirst || location > kHubLast || rider < 0
         || rider > 1)
         return 0;
-    if (sW.parked[rider])
-        return 1;                           // (a parked rider opens nothing)
+    if (sW.parked[rider] || (AwayNow(rider) & kNetSlotAuto))
+        return 1;                           // (a parked rider opens nothing, nor does the bot: round CTMDROP1)
     if (sW.parked[1 - rider]) {             // (the partner away already: the station's menu for both, as solo)
         if (First())
             HostLog("ctm", "co-op: rider %d at the lodge's door (location %d) with the partner away: the station for "
@@ -2297,8 +2359,8 @@ extern "C" unsigned int PcCtmWorldHash(unsigned int h)
     const int w[] = {sW.loc, sW.pendLoc, sW.boundary, sW.boundaryArg, sW.boundaryLoc, sW.n, sW.loc1, sW.pendLoc1,
                      sW.gateRider, sW.gateMode, sW.gateLoc, sW.gateTick, sW.gateHeld, sW.parked[0], sW.parked[1],
                      sW.parkTick[0], sW.parkTick[1], sW.voteRider, sW.voteArg, sW.voteTick, sW.voteHeld,
-                     sW.voteOutcome, sW.voteEnd};
-    const unsigned int n = PcCtmCoop() ? 23 : 6;    // (round K9: the partner's two, K11: the gate's ask, K12: the
+                     sW.voteOutcome, sW.voteEnd, sW.awayTicks[0], sW.awayTicks[1], sW.trails[0], sW.trails[1]};
+    const unsigned int n = PcCtmCoop() ? 27 : 6;    // (round K9: the partner's two, K11: the gate's ask, K12: the
                                                     // parks and the proposal, in co-op only)
     for (unsigned int i = 0; i < n; i++)
         h = (h ^ (unsigned int)w[i]) * 16777619u;

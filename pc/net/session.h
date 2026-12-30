@@ -46,6 +46,7 @@ enum {
     kNetSpectatorGoneMs = 10000,    ///< round SV1: a spectator silent this long has left: its entry is freed
     kNetWatchResendMs = 500,    ///< round SV1: a spectator's WATCH again at least this often
     kNetWatchersResendMs = 1000,    ///< round SV1: the server's WATCHERS again at least this often
+    kNetAwayShift = 8,          ///< round CTMDROP1: PcNetClient::usedAuto's ABSENT bits start here (after the AUTO ones)
     kNetFinishLag = 3,          ///< round SR: ticks a finished player's client stays behind the frames' arrival
     kNetTapLook = 60,           ///< round SR: ticks the tap-aware prediction looks back for a button's previous press
     kNetSpectatorResyncs = 3,   ///< a spectator's hash mismatches that reload and fast-forward (later ones only log)
@@ -86,7 +87,11 @@ struct PcNetServerCfg {
                                 ///< but a ranked one)
     int holdAbsent;             ///< round K4: a career segment (pc/ctm PcCtmHoldsAbsent): an absent player (silent,
                                 ///< its goodbye) is only marked absent, no bot takes its slot (pc/ctm holds the world
-                                ///< and ends the segment past its grace); 0: the bot drives, as every race
+                                ///< and ends the segment past its grace); 0: the bot drives, as every race. Round
+                                ///< CTMDROP1: a solo career only: in co-op the bot drives, the partner rides on
+    int career;                 ///< round CTMDROP1: a career segment: a held server speaks every kNetHeldSayMs, and a
+                                ///< desync counts towards "it watches the rest" for kNetDesyncForgetTicks only (a
+                                ///< world runs for hours)
 };
 
 /**
@@ -97,6 +102,13 @@ struct PcNetServerCfg {
  * SSX3_NET_GO_SYNC=MS overrides it on the race server (0: none, as before round LS).
  */
 enum { kNetGoSyncMs = 2500 };
+
+enum {
+    kNetSilentMs = 10000,           ///< a client gives the server up after this much silence
+    kNetCareerSilentMs = 30000,     ///< round CTMDROP1: ... in a co-op career: back in place after a longer cut
+    kNetHeldSayMs = 100,            ///< round CTMDROP1: a career's held server sends each client a packet this often
+    kNetDesyncForgetTicks = 3600    ///< round CTMDROP1: a career's desyncs this far apart are not counted together
+};
 
 /**
  * Round OL4 (SESSION.md section 33): a load that has not moved this long (no new percent from the slot) is stalled;
@@ -126,6 +138,8 @@ struct PcNetServerClient {
     int inTick[kNetRing];       ///< which tick each entry of in[] holds (-1: none)
     int inputAck;               ///< every input up to this tick is held or moot (closed)
     int frameAck;               ///< the client holds every frame up to this tick
+    int ownUntil;               ///< round CTMDROP1: absent in a career: its own inputs run to this tick, then the bot
+    int fresh;                  ///< round CTMDROP1: a new process took the slot back (it knows nothing of the race yet)
     PcNetPad applied[kNetRing]; ///< the pad the server used at each tick
     int appliedTick[kNetRing];
     PcNetPad last;              ///< the input repeated for a tick whose input is missing
@@ -174,7 +188,6 @@ struct PcNetServer {
     int hashCap;
     uint32_t* grpLog;           ///< the group hashes of every hashed tick (desync reports): kNetMaxGroups per tick / 30
     int grpCap;                 ///< grpLog's capacity in hashed ticks
-    int hashHold[kNetMaxSlots]; ///< round K12: hashes of this tick - 1 on kept from that slot's client (0: none)
     int numGroups;
     int endTick;                ///< the race's end (-1: running)
     PcNetBotFn bot;             ///< null: an absent slot repeats its last input
@@ -396,9 +409,12 @@ struct PcNetClient {
     PcNetPad used[kNetRing][kNetMaxSlots];   ///< what the simulation used, per tick and slot
     unsigned int usedMask[kNetRing];         ///< bit s: used[t][s] is valid for tick usedTick[t]
     int usedTick[kNetRing];
-    unsigned int usedAuto[kNetRing];         ///< round OM1a: bit s: the slot's AUTO flag (kNetSlotAuto) used then
+    unsigned int usedAuto[kNetRing];         ///< round OM1a: bit s: the slot's AUTO flag (kNetSlotAuto) used then;
+                                ///< round CTMDROP1: bit kNetAwayShift + s: its ABSENT flag
     int autoMatters;            ///< round OM1a: 1 when the AUTO flag is simulation input (a Showoff): a confirmed
-                                ///< flag that differs from the one used re-simulates, as a differing input does
+                                ///< flag that differs from the one used re-simulates, as a differing input does; round
+                                ///< CTMDROP1: 2 (a co-op career's world): the ABSENT flag too
+    int silentMs;               ///< round CTMDROP1: the server's silence that ends the session (kNetSilentMs)
     int pendingRollback;        ///< the first tick whose confirmed input differs from the used one (-1: none)
     uint64_t recvNs[kNetRing];  ///< round NC: when each frame came (by tick; its receipt-to-use wait, st.ageNs)
     int ageFrom;                ///< round NC: the first frame whose wait is not counted yet
@@ -564,6 +580,8 @@ int PcNetClientInput(PcNetClient* c, int slot, int tick, PcNetPad* out);
  * @return 1 for AUTO
  */
 int PcNetClientUsedAuto(const PcNetClient* c, int slot, int tick);
+/** Round CTMDROP1: the same with its ABSENT flag: kNetSlotAuto | kNetSlotAbsent as used at @p tick. */
+int PcNetClientUsedAway(const PcNetClient* c, int slot, int tick);
 
 /** The state hash after simulating @p tick (each run: the first and every re-simulation) and its @p n groups. */
 void PcNetClientTickHash(PcNetClient* c, int tick, uint64_t hash, const uint32_t* groups, int n);

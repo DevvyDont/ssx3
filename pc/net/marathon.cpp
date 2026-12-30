@@ -38,6 +38,7 @@
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Weverything"
 #include "ai/ai.h"
+#include "animation/rideranimbase.h"
 #include "ai/player.h"
 #include "ai/rider.h"
 #include "ai/ridermetrix.h"
@@ -482,6 +483,30 @@ extern "C" int PcNetPathsSession(struct cRider* rider, int id)
     HostLog("marathon", "rider %d %s session point %d of location %d's paths", r, ok ? "put at" : "has no", id, loc);
     Install(Between());
     return ok;
+}
+
+extern "C" int PcNetPathsBeside(struct cRider* rider, int mate, const float* pos, const float* dir)
+{
+    const int r = rider ? rider->mAIIndex : -1;
+    if (!sCfg.world || !sSim.on || r < 0 || r >= kRiders || mate < 0 || mate >= kRiders)
+        return 0;
+    const float len = dir[0] * dir[0] + dir[1] * dir[1];
+    const t4Vector at(pos[0], pos[1], pos[2], 1.0f);
+    const t4Vector to(len > 1e-6f ? dir[0] : 0.0f, len > 1e-6f ? dir[1] : 1.0f, 0.0f, 0.0f);
+    sSim.attached[r] = sSim.attached[mate];
+    Install(sSim.attached[r]);
+    sCfg.reattaching = 1;
+    rider->mMetrix->evReset(true);          // (as cRider::putAtStartpoint)
+    rider->setControlState(CS_Cruise);
+    rider->setMotionState(MS_Ground);
+    rider->putAt(at, to, 0.0f, kAID_CruiseFwd);
+    rider->cleanupAfterPutAt(true);
+    rider->initPath(false);
+    sCfg.reattaching = 0;
+    if (!Quiet())
+        HostLog("marathon", "rider %d put beside rider %d on location %d's paths", r, mate, sSim.attached[r]);
+    Install(Between());
+    return 1;
 }
 
 namespace {

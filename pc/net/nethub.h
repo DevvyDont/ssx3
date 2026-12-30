@@ -163,6 +163,8 @@ void PcHubRaceLost(const char* why, int over);
  * gone. The service's news come in with the call (no hub page asks for them during a race).
  */
 int PcHubRaceGone(void);
+/** Round CTMDROP1 (pc/net/race.cpp): a co-op career's event was cut short: the hub's page says so. */
+void PcHubCtmEventStopped(void);
 
 #ifdef __cplusplus
 }

@@ -1186,6 +1186,7 @@ struct PcHubCtm {
     char partner[kPcHubNameMax];
     char away[12];              ///< this player away (its view: parked; Continue rejoins)
     char partnerAway[12];
+    int runs;                   ///< round CTMDROP1: the segment that runs now, away or not (0: none; -1: not said)
 };
 /** Round K6: a lodge order's states (the session's `order`). */
 enum PcHubCtmOrderState { kPcHubCtmOrderNone = 0, kPcHubCtmOrderRunning, kPcHubCtmOrderDone, kPcHubCtmOrderRefused };
@@ -1923,6 +1924,10 @@ int PcHubLodgeTakeTestOpen(void);
 /** Round K6: POST /v1/career/orders with body @p json (the lodge's order, pc/hub/hublodge.cpp). @return the request id,
  *  0 when it does not fit */
 int PcHubCtmOrder(const char* json);
+/** Round CTMDROP1: the lodge's last order's request (pc/hub/hublodge.cpp; 0: none): the career page shows its refusal. */
+int PcHubLodgeOrderRequest(void);
+/** Round CTMDROP1: the segment's server is lost to this client: the hub hands the same segment on again if it runs. */
+void PcHubCtmLost(void);
 /** 1 while a CTM session is on for this player (waiting, starting, running, ending or parked). */
 int PcHubCtmActive(void);
 /** 1 while the CTM hand-off waits for or starts a segment (the career page shows the loading card). */

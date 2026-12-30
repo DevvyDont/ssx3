@@ -395,6 +395,8 @@ void Offer(int b, unsigned int id)
                     Tick(), LocalOf(b));
         return;
     }
+    if (PcCtmWorldRiderAuto(b))
+        return;                             // round CTMDROP1: the bot is offered nothing
     if (!Question(kMissionCmd_IsShowIcon, id, b)) {
         if (First())                        // (its icon is not on that rider's screen: its own career's)
             HostLog("ctm", "co-op: rider %d's offer of Big Challenge %u at tick %d dropped: its career shows no icon",
@@ -432,7 +434,8 @@ void Failed(int b, unsigned int id)
     wm->doMissionCmd(id, kMissionCmd_Fail, b);
     wm->LocalMissionId = id;                // (the card's mission, as the game's: still the local one)
     SwitchTo(was);
-    sM.fails[b]++;
+    if (!PcCtmWorldRiderAuto(b))            // (round CTMDROP1: the bot's fail is not the player's: only its retry)
+        sM.fails[b]++;
     OpenOffer(b, id, kOfferRetry);          // (replaces nothing: a rider running a challenge has no offer open)
     if (First())
         HostLog("ctm", "co-op: rider %d's Big Challenge %u failed at tick %d: the retry card (offer %d; the world runs "
@@ -464,6 +467,9 @@ void Drain()
                 Failed(b, e.MissionId);
         }
     }
+    for (int b = 0; b < kRiders; b++)       // round CTMDROP1: a card waits for its player (or the park closes it)
+        if (sM.offer[b] >= 0 && PcCtmWorldRiderAuto(b))
+            sM.offerTick[b] = Tick();
     for (int b = 0; b < kRiders; b++)
         if (sM.offer[b] >= 0 && Tick() - sM.offerTick[b] >= kOfferTicks) {
             const unsigned int id = (unsigned int)sM.offer[b];

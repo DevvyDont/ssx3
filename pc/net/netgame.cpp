@@ -170,9 +170,6 @@ enum {
     kNoticeAfterMs = 300,       ///< a hold this long shows the notice (shorter ones are hitches)
     kSilentMs = 500,            ///< nothing received for this long: the notice says the connection is lost
     kGoneAskMs = 250,           ///< round K16: a hub session's link is lost: the service's news asked this often
-    kSilentHeldMs = 2000,       ///< round K15: ... in a co-op career, whose server holds the world for an absent rider
-                                ///< and then says something once a second only
-    kHeldSayMs = 1600,          ///< round K15: such a hold this long says whom it waits for (PcNetHeldForPartner)
     kHeldSettleMs = 1000,       ///< round K15: a hold this long ends with the prediction back at its cap (HeldDeep)
     kEndSilentMs = 1500,        ///< round DC2: at a settled end (EndSettled), a server silent this long has ended
     kFastDrawEvery = 16,        ///< while fast-forwarding, one picture in this many is drawn
@@ -751,6 +748,14 @@ void Feed(int slot, int tick, const PcNetPad* p)
     PcPadSample smp;
     PcNetDecode(p, smp.v);
     PcRaceSetInput(slot, tick, &smp);
+}
+
+/** ... and its flags (kNetSlot*) where they are simulation input: a Showoff's bot (round OM1a), a co-op career's
+ *  world (round CTMDROP1: the bot, the player's absence). */
+void FeedFlags(int slot, int tick, int flags)
+{
+    PcNetFormatSetAuto(slot, tick, (flags & kNetSlotAuto) != 0);
+    PcCtmWorldSetAway(slot, tick, flags);
 }
 
 /**
@@ -1398,7 +1403,7 @@ void ReplayFrame(struct cGame* game, uint64_t now)
         c->autoMode = bot;
         c->botTicks += (unsigned)bot;
         Feed(i, t, &L->frames[t].pad[i]);
-        PcNetFormatSetAuto(i, t, bot);
+        FeedFlags(i, t, L->frames[t].flags[i]);
     }
     g.lastClosed = g.srv->lastClosed = t;
 }
@@ -1526,7 +1531,8 @@ int Open()
         }
         g.numSlots = cfg.numSlots = d.humans;
         cfg.minHumans = d.minHumans;    // round R2: a ranked match's fewest players at the go (0: none)
-        cfg.holdAbsent = PcCtmHoldsAbsent(&d);  // round K4: a career segment: no bot rides an absent player (pc/ctm)
+        cfg.holdAbsent = PcCtmHoldsAbsent(&d);  // round K4: a solo career: no bot rides an absent player (pc/ctm)
+        cfg.career = d.ctm.on != 0;             // round CTMDROP1
         for (i = 0; i < d.humans && i < kNetMaxSlots; i++) {
             cfg.slotRider[i] = (uint8_t)i;
         }
@@ -2000,7 +2006,7 @@ void ServerFrame(struct cGame* game, uint64_t now)
         const PcNetFrameRec* fr = PcNetServerFrame(g.srv, t);
         RestartSeen(fr ? fr->flags[i] : 0, i, t, "the server's grant");
         Feed(i, t, &pads[i]);
-        PcNetFormatSetAuto(i, t, fr && (fr->flags[i] & kNetSlotAuto));     // round OM1a: a Showoff's input
+        FeedFlags(i, t, fr ? fr->flags[i] : 0);
         if (c->desyncTick >= 0 && c->desyncTick != g.loggedDesync[i]) {
             char names[600];
             int b, n = 0;
@@ -2388,13 +2394,16 @@ int Hold(PcNetClient* c, int t, uint64_t* now)
         return 0;
     }
     if (*now - g.holdNs >= (uint64_t)kHoldMaxMs * 1000000ull) {
-        EndHold(c, *now, "gave up");
-        return 0;
+        if (!(PcCtmOn() && PcCtmCoop())) {
+            EndHold(c, *now, "gave up");
+            return 0;
+        }                       // (round CTMDROP1: a co-op career never runs on past its ring: that was a false desync)
     }
-    if (*now - g.holdNs >= (uint64_t)kNoticeAfterMs * 1000000ull && !settled) {
+    const bool coop = PcCtmOn() && PcCtmCoop();         // (round K15: "Waiting for <partner>" says it: coophud.cpp)
+    if ((*now - g.holdNs >= (uint64_t)kNoticeAfterMs * 1000000ull
+         || (coop && *now - c->lastRecvNs >= (uint64_t)kSilentMs * 1000000ull)) && !settled) {
         // (round DC2: none at a settled end: its short wait ends in the podium, not in a lost connection)
-        const bool coop = PcCtmOn() && PcCtmCoop();     // (round K15: "Waiting for <partner>" says it: coophud.cpp)
-        Notice(*now - c->lastRecvNs >= (uint64_t)(coop ? kSilentHeldMs : kSilentMs) * 1000000ull ? 2 : coop ? 0 : 1);
+        Notice(*now - c->lastRecvNs >= (uint64_t)kSilentMs * 1000000ull ? 2 : coop ? 0 : 1);
         if (g.notice == 2 && g.hub && *now - g.goneNs >= (uint64_t)kGoneAskMs * 1000000ull) {
             // round K16: the link is lost and the service says the event (the career's segment) is over: its server
             // is gone, so nothing will answer: out now, not RECONNECTING... until the session's 10 s of silence
@@ -2705,7 +2714,7 @@ int CoTop(PcNetClient* c, struct cGame* game, int t, int m)
             for (s = 0; s < g.numSlots; s++) {
                 PcNetClientInput(c, s, u, &p);
                 Feed(s, u, &p);
-                PcNetFormatSetAuto(s, u, PcNetClientUsedAuto(c, s, u));
+                FeedFlags(s, u, PcNetClientUsedAway(c, s, u));
             }
         }
         return -1;
@@ -3128,7 +3137,9 @@ void ClientFrame(struct cGame* game, uint64_t now)
         if (Hold(c, t, &now)) {
             return;                 // skipped: drawn, not simulated; the next frame tries again
         }
-        c->autoMatters = PcNetFormatAutoMatters();  // round OM1a: in a Showoff a differing AUTO flag re-simulates
+        // round OM1a: in a Showoff a differing AUTO flag re-simulates; round CTMDROP1: a co-op world: ABSENT too
+        c->autoMatters = PcCtmWorldAwayMatters() ? 2 : PcNetFormatAutoMatters();
+        c->silentMs = PcCtmOn() && PcCtmCoop() ? kNetCareerSilentMs : kNetSilentMs;
         m = CoTop(c, game, t, PcNetClientPeekTick(c, t, now));  // round NC: done now, or put off (coalesced)
         if (g.forceLock && m < 0 && c->lockFrom >= 0 && t >= c->lockFrom && t >= 1) {
             m = t - 1;              // round HD: SSX3_NET_FORCE_ROLLBACK=lock (ReadOptions)
@@ -3146,7 +3157,7 @@ void ClientFrame(struct cGame* game, uint64_t now)
                 for (s = 0; s < g.numSlots; s++) {
                     PcNetClientInput(c, s, u, &p);
                     Feed(s, u, &p);
-                    PcNetFormatSetAuto(s, u, PcNetClientUsedAuto(c, s, u));  // round OM1a: a Showoff's input
+                    FeedFlags(s, u, PcNetClientUsedAway(c, s, u));
                 }
             }
             if (PcRaceAiTick(m) >= 0) {
@@ -3206,7 +3217,7 @@ void ClientFrame(struct cGame* game, uint64_t now)
         for (s = 0; s < g.numSlots; s++) {
             PcNetClientInput(c, s, t, &p);
             Feed(s, t, &p);
-            PcNetFormatSetAuto(s, t, PcNetClientUsedAuto(c, s, t));          // round OM1a: a Showoff's input
+            FeedFlags(s, t, PcNetClientUsedAway(c, s, t));
             sAutoShown[s] = (unsigned char)(PcNetClientUsedAuto(c, s, t) != 0);  // round OL4: the name tags
         }
         sCo.hookNs = PlatNetNowNs();    // round NC: the frame's rollback, if any, runs from here (update_begin)
@@ -3705,16 +3716,21 @@ extern "C" int PcNetReconnectNotice(float* age)
 }
 
 /**
- * Round K15 (pc/ctm/world.cpp's card): 1 while the server holds a career's world for an absent rider (this client's
- * hold has lasted kHeldSayMs with the server's packets still coming); a lost link of its own is RECONNECTING's.
+ * Round CTMDROP1 (pc/ctm/world.cpp's card): 1 while the server's newest frame has the partner in human slot @p slot
+ * absent and this client's own link is alive; a lost link of its own is "Your connection" (pc/net/notice.cpp).
  */
-extern "C" int PcNetHeldForPartner(void)
+extern "C" int PcNetWaitsForPartner(int slot)
 {
-    if (g.mode != kClient || !g.cli || !g.started || !g.holdNs)
+    if (g.mode != kClient || !g.cli || !g.started || slot < 0 || slot >= kNetMaxSlots
+        || PlatNetNowNs() - g.cli->lastRecvNs >= (uint64_t)kSilentMs * 1000000ull)
         return 0;
-    const uint64_t now = PlatNetNowNs();
-    return now - g.holdNs >= (uint64_t)kHeldSayMs * 1000000ull
-           && now - g.cli->lastRecvNs < (uint64_t)kSilentHeldMs * 1000000ull;
+    return g.cli->confirmed >= 0 && PcNetSlotAway(slot, g.cli->confirmed) == 1;
+}
+
+/** Round CTMDROP1 (pc/net/notice.cpp): 1 while RECONNECTING... stands for a co-op career's own lost link. */
+extern "C" int PcNetOwnLinkLost(void)
+{
+    return g.recon == 1 && g.notice == 2 && PcCtmOn() && PcCtmCoop();
 }
 
 /** Round OL1a (pc/net/match.cpp): an online client's confirmed tick (every input up to it final); else INT_MAX. */
@@ -3916,18 +3932,18 @@ extern "C" int PcNetServerInstantHash(int tick, unsigned long long* hash)
 }
 
 /**
- * Round K12 (pc/ctm/world.cpp's park): the dedicated server sends slot @p slot's client no state hash of race tick
- * @p tick or later (its rider parked there while its link was down: the park's echo may come after the frames it
- * catches up with, and a hash check before it would be a false desync; the regroup ends the segment soon after).
+ * Round CTMDROP1 (pc/ctm/ctm.cpp): 1 when a new process holds the dedicated server's slot @p slot again: a career world
+ * older than its frame window cannot be caught up from its start (the regroup).
  */
-extern "C" void PcNetServerHashHold(int slot, int tick)
+extern "C" int PcNetServerSlotFresh(int slot)
 {
-    if (g.mode != kServer || !g.srv || slot < 0 || slot >= g.numSlots || slot >= kNetMaxSlots || tick < 0) {
-        return;
+    if (g.mode != kServer || !g.srv || slot < 0 || slot >= g.numSlots || slot >= kNetMaxSlots) {
+        return 0;
     }
     pthread_mutex_lock(&g.mu);
-    g.srv->hashHold[slot] = tick + 1;
+    const int fresh = g.srv->cl[slot].fresh && !g.srv->cl[slot].absent;
     pthread_mutex_unlock(&g.mu);
+    return fresh;
 }
 
 /**
@@ -4167,6 +4183,44 @@ extern "C" int PcNetSlotAway(int slot, int tick)
     const int away = !f ? -1 : (f->flags[slot] & (kNetSlotAuto | kNetSlotAbsent)) == (kNetSlotAuto | kNetSlotAbsent);
     pthread_mutex_unlock(&g.mu);
     return away;
+}
+
+/** Round CTMDROP1 (pc/ctm/ctm.cpp): 1 when the dedicated server's slot @p slot went apart twice close together: the
+ *  server never hands it back (session.cpp SrvCaughtUp), so a co-op career's world regroups. */
+extern "C" int PcNetServerSlotApart(int slot)
+{
+    if (g.mode != kServer || !g.srv || slot < 0 || slot >= g.numSlots || slot >= kNetMaxSlots) {
+        return 0;
+    }
+    pthread_mutex_lock(&g.mu);
+    const int apart = g.srv->cl[slot].used && !g.srv->cl[slot].spectator && g.srv->cl[slot].desyncs >= 2;
+    pthread_mutex_unlock(&g.mu);
+    return apart;
+}
+
+/** Round CTMDROP1 (pc/ctm/ctm.cpp, an event's end): 1 when nothing has come from the dedicated server's slot @p slot for
+ *  @p ms: a lost player, not one that has just finished and left. */
+extern "C" int PcNetServerSlotLost(int slot, int ms)
+{
+    if (g.mode != kServer || !g.srv || slot < 0 || slot >= g.numSlots || slot >= kNetMaxSlots) {
+        return 0;
+    }
+    pthread_mutex_lock(&g.mu);
+    const PcNetServerClient* c = &g.srv->cl[slot];
+    const int lost = !c->used || PlatNetNowNs() - c->lastInNs >= (uint64_t)ms * 1000000ull;
+    pthread_mutex_unlock(&g.mu);
+    return lost;
+}
+
+/** Round CTMDROP1 (pc/testctl.cpp's cut): this client's link cut both ways for @p ms from now (its conditioner on). */
+extern "C" void PcNetTestCut(int ms)
+{
+    pthread_mutex_lock(&g.mu);
+    if (g.mode == kClient && g.cli && ms > 0) {
+        g.cli->tr.sim.cutMs = ms;
+        PcNetSimCut(&g.cli->tr, PlatNetNowNs());
+    }
+    pthread_mutex_unlock(&g.mu);
 }
 
 // ---- round H2: hub races (pc/net/nethub.h) --------------------------------------------------------------------------

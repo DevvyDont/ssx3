@@ -335,17 +335,17 @@ def ctm_route(method, p, acc, body):
         if equip and not (lodge and isinstance(body, dict) and body.get("character") == mine):
             return ctm_equip_order(acc, sess, body)     # round K7: Customize's equip order (no lodge)
         if not lodge:
-            raise core.Fail(409, "not_at_lodge", "The lodge opens at a lodge's door.")
+            raise ctm_order_refused(acc, 409, "not_at_lodge", "The lodge opens at a lodge's door.")
         last = sess.order_by.get(acc.id) if sess.partner is not None else sess.order
         if last is not None and last.get("state") == "running":
-            raise core.Fail(409, "order_running", "Your last order is still being checked.")
+            raise ctm_order_refused(acc, 409, "order_running", "Your last order is still being checked.")
         if core.S.maintenance:
-            raise core.Fail(503, "maintenance", core.S.maintenance)
+            raise ctm_order_refused(acc, 503, "maintenance", core.S.maintenance)
         order, why = ctm_order_check(body, sess, mine)
         if order is None:
-            raise core.Fail(400, "bad_request", why)
+            raise ctm_order_refused(acc, 400, "bad_request", why)
         if order["base"] != sess.hash_of(acc):
-            raise core.Fail(409, "stale", "Your career changed since the lodge opened.")
+            raise ctm_order_refused(acc, 409, "stale", "Your career changed since the lodge opened.")
         sess.orders += 1
         if sess.partner is not None:            # (round K12: each co-op member's order its own)
             sess.order_by[acc.id] = {"id": sess.orders, "state": "running"}
@@ -440,6 +440,12 @@ def ctm_route(method, p, acc, body):
     if p == ["v1", "career", "file"] and method == "GET":
         raise core.Fail(400, "bad_request", "GET /v1/career/file?hash=H")
     raise core.Fail(404, "not_found", f"No call {method} /{'/'.join(p)}.")
+
+
+def ctm_order_refused(acc, status, word, text):
+    """Round CTMDROP1: a lodge order (or an equip order) refused before its job: said in the hub's log too."""
+    core.log(f"ctm: {acc.name}'s order refused ({word}): {text}")
+    return core.Fail(status, word, text)
 
 
 def ctm_lodge_of(sess, acc):

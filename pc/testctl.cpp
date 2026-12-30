@@ -18,6 +18,7 @@
 //   transport L [E]   the map's Yes on the entry of location L with game event E (0-11; none: the place)
 //   session P         Session point P: the Session map's Yes
 //   states            the front end's state stack (hash, mode, on, shown, its screen), in the log
+//   cut MS            the race's link cut both ways for MS (with SSX3_NET_SIM set: its conditioner)
 //   say TEXT          TEXT in the log (a marker)
 // Nothing here is simulation state: a press reaches the game as the pad's own, an env switch as that switch does.
 #include <stdio.h>
@@ -31,6 +32,7 @@
 #include "../host/plat/input.h"
 
 extern "C" int PcRaceTick(void);                    // pc/net/race.cpp
+extern "C" void PcNetTestCut(int ms);               // pc/net/netgame.cpp
 extern "C" int PcCtmWorldRiderLocation(int rider);  // pc/ctm/world.cpp
 extern "C" int PcCtmRiderPlace(int rider, float* xyz);
 extern "C" int PcHook_ctm_transport(int location, int event);
@@ -126,6 +128,8 @@ void Run(char* line)
         int loc = -1, event = -1;
         if (sscanf(arg, "%d %d", &loc, &event) >= 1)
             PcHook_ctm_transport(loc, event + 1);
+    } else if (!strcmp(line, "cut")) {
+        PcNetTestCut(atoi(arg));
     } else if (!strcmp(line, "session")) {
         PcHook_ctm_session(atoi(arg));
     } else if (!strcmp(line, "states")) {

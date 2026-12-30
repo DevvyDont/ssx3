@@ -142,6 +142,7 @@ struct Cfg {
     unsigned long long cardNs;      ///< the wait's start (PlatNetNowNs; 0: none)
     int waitLogged;
     char why[160];                  ///< the end commit's reason
+    int cut;                        ///< round CTMDROP1: the last event ended undecided (a Quit, the server's end)
 };
 Cfg sCfg;
 
@@ -572,6 +573,8 @@ extern "C" void PcCtmEventEnd(void)
                 MedalName(sSim.medal), sSim.cash, MedalName(sSim.medal1), sSim.cash1);
     else
         HostLog("ctm", "event over: %s; medal %s, cash $%u", sCfg.why, MedalName(sSim.medal), sSim.cash);
+    sCfg.cut = sSim.outcome != kPcCtmEventDone && sSim.outcome != kPcCtmEventRunsOut
+               && sSim.outcome != kPcCtmEventLost;
     PcCtmPeakEnd();
     sCfg.on = 0;
     sSim.on = 0;
@@ -580,6 +583,11 @@ extern "C" void PcCtmEventEnd(void)
 extern "C" int PcCtmEventOn(void)
 {
     return sCfg.on;
+}
+
+extern "C" int PcCtmEventCut(void)
+{
+    return !sCfg.on && sCfg.cut;
 }
 
 extern "C" const char* PcCtmEventWhy(const char* why)

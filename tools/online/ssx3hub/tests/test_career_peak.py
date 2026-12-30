@@ -88,7 +88,7 @@ def ctm_peak_self_test():
         check("K11b: a co-op Transport to a run from the wrong backcountry: the world",
               went[-1:] == [{"kind": "world", "location": 15, "start": -1}])
         s.partner = None
-        e = types.SimpleNamespace(kind="event", boundary=None, state="done", where=1, location=14, event=6,
+        e = types.SimpleNamespace(kind="event", boundary=None, parts=[], gone=0, state="done", where=1, location=14, event=6,
                                   result="the event's end: silver, the Peak 1 time run inside its goal, time 41402")
         s.cur = e
         s.after(e)

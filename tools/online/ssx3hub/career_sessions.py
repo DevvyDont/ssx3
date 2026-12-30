@@ -47,6 +47,7 @@ CTM_TOKEN_S = 12 * 3600     # round K15: a segment's connect tokens: a free ride
 CTM_OPEN = "career_open:"   # round K15: meta keys: a segment under way ([account, slot, character, start career] each)
 CTM_WHERE_RE = re.compile(r"\[ctm\] AI tick \d+: the career's location (-?\d+) -> (-?\d+)")
 CTM_OVER_RE = re.compile(r"\[ctm\] event over: (.*)")
+CTM_GONE_RE = re.compile(r"\[ctm\] gone at the end: slots (\d+)")      # round CTMDROP1: an event's lost players
 CTM_PARK_RE = re.compile(r"\[ctm\] park slot (\d) kind (lodge|drop) location (-?\d+) race_tick (-?\d+) commit (\d+)")
 # Round K12b (CTM3_TECH.md 5.6): a dropped co-op member's Continue while its partner rides the world on: its new game
 # connects to the running segment with the same token and joins from the partner's snapshot (the server decides; it
@@ -135,6 +136,7 @@ class CtmSegment:
         self.parked = {}                        # round K12: slot -> (kind, location, its last commit): a park line's
         self.stray = set()                      # round LODGE1: slots riding another career than their own (on_unpark)
         self.joins = {}                         # round LODGE1: account -> its returns into it (its client's cue)
+        self.gone = 0                           # round CTMDROP1: an event's players lost at its end (a bit a slot)
         self.rode = False                       # round K15: its race started (a tick ran: there may be progress)
         if len(rs) == 2:                        # round K9: co-op (world segments only: the session's rule)
             self.parts.append(CtmPart(rs[1], sess.hash_of(rs[1]), 1, sess.char_of(rs[1]), self.run_key))
@@ -354,6 +356,10 @@ class CtmSegment:
                 if ok is False and was is not None:     # (its commits are of a career not its own: the partner's alone)
                     self.parked[slot] = was
                     self.stray.add(slot)
+            return
+        m = CTM_GONE_RE.search(line)
+        if m and len(self.parts) == 2:
+            self.gone = int(m.group(1))
             return
         m = CTM_OVER_RE.search(line)
         if m:
@@ -785,6 +791,8 @@ class CtmSession:
             if away and away != "snapjoin" and self.state in ("running", "waiting", "starting"):
                 # an away member's own view: parked (its Continue rejoins), its lodge's door at a lodge; no segment
                 out["coop"]["away"] = away
+                out["coop"]["runs"] = (self.cur.number if self.cur is not None and self.cur.state == "running"
+                                       and not self.cur.boundary else 0)    # (round CTMDROP1: is it the one it left?)
                 out["segment"] = None
                 if away == "joining":
                     out["state"] = "waiting"
@@ -961,6 +969,12 @@ class CtmSession:
                 return self.park("the rider dropped", here)
             if kind == "hub":
                 return self.park("the hub's end", here)
+            lost = [x.acc for x in seg.parts if seg.gone >> x.slot & 1 and x.acc in self.members()]
+            if len(lost) == 1:                  # round CTMDROP1: the bot finished for it: it rejoins from the page,
+                self.away[lost[0].id] = "dropped"           # and the partner does not wait for its load
+                self.rejoin.discard(lost[0].id)
+                core.log(f"ctm {self.id}: {lost[0].name} was gone at the event's end; {self.other(lost[0]).name} "
+                         f"rides on")
             # (round K3e: a peak run's world goes on where it left the rider: its server's "career's location" line;
             # a run that missed its goal runs again from the top, a new segment, as the offline Retry reloads it,
             # up to CTM_RUN_TRIES in a row: the player's Quit from the pause menu goes to the world instead)

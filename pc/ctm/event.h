@@ -36,6 +36,8 @@ void PcCtmEventBegin(const struct PcRaceDesc* d);
 void PcCtmEventEnd(void);
 /** 1 in a career event segment (its records pinned), else 0. */
 int PcCtmEventOn(void);
+/** Round CTMDROP1: 1 when the last career event ended before it was decided: no results to show. */
+int PcCtmEventCut(void);
 /** The end commit's reason ("the event's end: gold in heat 3", "a quit in heat 2", ...): @p why when not an event. */
 const char* PcCtmEventWhy(const char* why);
 

@@ -92,6 +92,8 @@ struct HandOff {
     int session, handed;        ///< the session and segment last handed to the race hand-off
     int joins;                  ///< round LODGE1: the segment's joins at that hand-off
     bool left;                  ///< round LODGE2: this player left that segment, its partner riding on (the lodge)
+    bool lost;                  ///< round CTMDROP1: this client lost that segment's server (the hub may say it runs)
+    char mate[kPcHubNameMax];   ///< round CTMDROP1: the last co-op session's partner (after a Quit: the way back)
     int back;                   ///< segments this process came back from (hub_return)
     bool racing;                ///< a segment's game module was started (its return is a segment's)
     char failWhy[120];          ///< the newest hand-off failure (the page's popup)
@@ -246,7 +248,7 @@ void HandOn()
     gHo.session = gHo.seg.id;
     gHo.handed = gHo.seg.number;
     gHo.joins = gHo.seg.joins;
-    gHo.left = false;
+    gHo.left = gHo.lost = false;
     gHo.pending = false;
     gHo.step = kHanded;
     gHo.racing = PcHubRacing() != 0;
@@ -260,6 +262,8 @@ void PcHubCtmHeard(const PcHubCtm& s)
 {
     if (s.id == gHo.session && s.away[0])
         gHo.left = true;
+    if (s.partner[0])
+        snprintf(gHo.mate, sizeof gHo.mate, "%s", s.partner);
     if (s.boundary[0]) {                    // (round LODGE2: over, its server about to go: never one to ride)
         if (gHo.pending && gHo.seg.id == s.id && gHo.seg.number == s.number) {
             Wipe(&gHo.seg);
@@ -272,8 +276,9 @@ void PcHubCtmHeard(const PcHubCtm& s)
         return;                             // (a session ending or ended: its last segment is the hub's to end)
     // (round LODGE1: the segment this player left for its lodge, again: its Continue joins it, the partner riding;
     // round LODGE2: never the partner, whose segment a late answer may still show running after its end)
-    const bool rejoin = s.id == gHo.session && s.number == gHo.handed && s.joins > gHo.joins && gHo.left
-                        && !gHo.racing;
+    // round CTMDROP1: an event this client lost (its own link) runs on, the bot on its rider: back into it
+    const bool rejoin = s.id == gHo.session && s.number == gHo.handed && !gHo.racing
+                        && ((s.joins > gHo.joins && gHo.left) || (gHo.lost && !s.away[0]));
     if (s.id == gHo.session && s.number <= gHo.handed && !rejoin)
         return;                             // (handed on already: a repeat of its event)
     if (gHo.pending && gHo.seg.id == s.id && gHo.seg.number == s.number)
@@ -570,9 +575,32 @@ int PcHubCtmSegmentOver(int* over)
     // a drop of this player's own leaves the segment to the partner, and this rider is back in it when the link is
     // (s.away): the server's to say. Else a parked session, another segment or none: this one is over
     const PcHubCtm& s = PcHubGetCtm();
+    if (s.known && s.away[0] && s.id == gHo.session && s.runs >= 0 && s.runs != gHo.handed) {
+        *over = 1;                          // round CTMDROP1: the partner rode on to another segment meanwhile
+        return 1;
+    }
     *over = s.known && !s.away[0] && (s.id != gHo.session || s.number > gHo.handed || s.state == kPcHubCtmParked
                                       || s.state == kPcHubCtmEnded);
     return 1;
+}
+
+void PcHubCtmLost(void)
+{
+    gHo.lost = gHo.racing;
+}
+
+void PcHubCtmEventStopped(void)
+{
+    const PcHubCtm& s = PcHubGetCtm();
+    char line[96];
+    if (!s.partner[0])
+        return;                             // (solo: the player's own Quit; in co-op the one who quits leaves at once)
+    if (s.known && s.state == kPcHubCtmParked)
+        snprintf(line, sizeof line, "The event was stopped: %s", s.note[0] ? s.note : "the service ended it.");
+    else
+        snprintf(line, sizeof line, "The event was stopped: %s quit.", s.partner);
+    PcHubToastNow(line, kPcUiToneInfo);
+    HostLog("hub", "ui: career: %s", line);
 }
 
 int PcHubCtmTestOpen(void)
@@ -797,6 +825,8 @@ struct cPCHubCareer : public cFEState {
                 mReq = 0;
                 if (ev.error)
                     error("Not now", ev.text[0] ? ev.text : PcHubErrorText(ev.error));
+            } else if (ev.type == kPcHubReply && ev.error && ev.request && ev.request == PcHubLodgeOrderRequest()) {
+                error("Order refused", ev.text[0] ? ev.text : PcHubErrorText(ev.error));    // round CTMDROP1
             }
         }
         if (gHo.failNew && !mDialog) {
@@ -909,6 +939,15 @@ struct cPCHubCareer : public cFEState {
         snprintf(line, sizeof line, "<   %s   >", PcHubCharacterName(ch));
         PcUiText(shown.x + shown.w * 0.5f, shown.y + 14.0f, 32.0f, PcUiAlpha(kPcUiWhite, in), line, kPcUiAlignCentre);
         return st.flip;
+    }
+
+    /** The party of two's ride asked for (riding as @p ch): the partner's Join, or its running session at once. */
+    void together(int ch)
+    {
+        sound(cUISoundInterface::kMenuSelect);
+        mReq = PcHubCtmStartTogether(ch);
+        mTogether = 1;
+        HostLog("hub", "ui: career: ride together with %s (request %d)", PcHubCharacterName(ch), mReq);
     }
 
     /** What the page shows (logged once per change: the tests read it). */
@@ -1067,30 +1106,37 @@ struct cPCHubCareer : public cFEState {
                 mCharacter = (ch + turn + kPcHubCharacters) % kPcHubCharacters;
                 sound(cUISoundInterface::kMenuNavVertical);
             }
-            PcUiRect b1 = {p.x + 30.0f, p.y + 160.0f, p.w - 60.0f, 64.0f};
-            st = PcHubUiButton("start", b1, c.known && !c.has ? "Start career" : "Ride", kPcUiDefault,
-                               "Ride your online career.", true, in);
-            if (st.activated && !mReq) {
-                sound(cUISoundInterface::kMenuSelect);
-                mReq = PcHubCtmStart(ch);
-                HostLog("hub", "ui: career: start with %s (request %d)", PcHubCharacterName(ch), mReq);
-            }
             // round K12: a party of two rides together (the other's invite: Join; CTM3_DESIGN.md 2.3)
             const PcHubParty& party = PcHubGetParty();
             const char* mate = 0;
             for (int i = 0; party.in && party.count == 2 && i < party.count; i++)
                 if (!party.members[i].you)
                     mate = party.members[i].name;
+            // round CTMDROP1: after a Quit from their co-op ride: the way back first
+            const bool again = mate && gHo.back && !PcHubCtmActive() && !strcmp(gHo.mate, mate);
+            if (again) {
+                PcUiRect b0 = {p.x + 30.0f, p.y + 160.0f, p.w - 60.0f, 64.0f};
+                snprintf(line, sizeof line, "Rejoin %s", mate);
+                st = PcHubUiButton("together", b0, line, kPcUiDefault, "Ride with your partner again.", true, in);
+                if (st.activated && !mReq)
+                    together(ch);
+            }
+            PcUiRect b1 = {p.x + 30.0f, p.y + (again ? 240.0f : 160.0f), p.w - 60.0f, 64.0f};
+            st = PcHubUiButton("start", b1, c.known && !c.has ? "Start career" : again ? "Ride alone" : "Ride",
+                               again ? 0 : kPcUiDefault, "Ride your online career.", !again, in);
+            if (st.activated && !mReq) {
+                sound(cUISoundInterface::kMenuSelect);
+                mReq = PcHubCtmStart(ch);
+                HostLog("hub", "ui: career: start with %s (request %d)", PcHubCharacterName(ch), mReq);
+            }
             if (mate) {
                 const bool asked = !strcmp(PcHubCtmInviteFrom(), mate);
                 PcUiRect b2 = {p.x + 30.0f, p.y + 240.0f, p.w - 60.0f, 64.0f};
                 snprintf(line, sizeof line, asked ? "Join %s" : "Ride with %s", mate);
-                st = PcHubUiButton("together", b2, line, 0, "Conquer the Mountain together.", true, in);
-                if (st.activated && !mReq) {
-                    sound(cUISoundInterface::kMenuSelect);
-                    mReq = PcHubCtmStartTogether(ch);
-                    mTogether = 1;
-                    HostLog("hub", "ui: career: ride together with %s (request %d)", PcHubCharacterName(ch), mReq);
+                if (!again) {
+                    st = PcHubUiButton("together", b2, line, 0, "Conquer the Mountain together.", true, in);
+                    if (st.activated && !mReq)
+                        together(ch);
                 }
                 if (mTogether && !PcHubCtmActive()) {
                     snprintf(line, sizeof line, "Waiting for %s", mate);

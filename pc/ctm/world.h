@@ -81,8 +81,7 @@ enum PcCtmCmdKind {
     kPcCtmCmdSession = 8,           ///< round K14: the pause menu's Session (the map's Yes): arg = the session point
     kPcCtmCmdSessionAt = 0x8B,      ///< round K14: server -> clients: a rider's Session point at race tick T: arg =
                                     ///< the rider | the point << 1 (seq: the server's own)
-    kPcCtmCmdParkAt = 0x86,         ///< round K12: server -> clients: a co-op rider parked (dropped) from race tick T:
-                                    ///< arg = the slot | PcCtmParkKind << 1 (seq: the server's own)
+                                    ///< (0x86, round K12's park, is free: since CTMDROP1 the frames' flags park)
     kPcCtmCmdVoteAt0 = 0x87,        ///< round K12: server -> clients: rider 0's Transport proposal opens at race tick
                                     ///< T: arg = PcCtmTransportArg (seq: the server's own)
     kPcCtmCmdVoteAt1 = 0x88,        ///< round K12: the same for rider 1
@@ -230,12 +229,16 @@ int PcCtmWorldRiderParked(int rider);
  */
 int PcCtmWorldCommitsRider(int rider, unsigned int seq);
 /**
- * Round K12, the co-op drop (the server's PcCtmDropHold, ctm.cpp): slot @p slot's rider parks (kind @p kind) at the
- * next tick: scheduled here and told to the clients (kPcCtmCmdParkAt; a client past it rolls back). @return 1 taken
+ * Round CTMDROP1: the net session's flags of human slot @p slot at race tick @p tick (kNetSlotAuto: the server's bot
+ * rides it, kNetSlotAbsent: nothing arrives from its player), beside every feed of its pad: simulation input of a
+ * co-op career's world. Absent for kAwayParkTicks its rider parks; ridden by its player again it is back beside the
+ * partner (world.cpp AwayTick): the same tick on every machine, with no message of its own.
  */
-int PcCtmWorldParkLater(int slot, int kind);
-/** Round K12: the co-op park's kind still to come for @p slot (scheduled, not yet applied); 0 none. */
-int PcCtmWorldParkPending(int slot);
+void PcCtmWorldSetAway(int slot, int tick, int flags);
+/** ... 1 in a co-op career's world: a confirmed frame whose flags differ from the ones used re-simulates. */
+int PcCtmWorldAwayMatters(void);
+/** ... the bot rides co-op rider @p rider at this tick: it opens no gate, no door, no menu and answers nothing. */
+int PcCtmWorldRiderAuto(int rider);
 /** Round K12b: the race tick rider @p rider parked at (-1: riding). */
 int PcCtmWorldParkTick(int rider);
 /**

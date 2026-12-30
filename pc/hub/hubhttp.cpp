@@ -1326,6 +1326,7 @@ struct HttpBackend : public PcHubBackend {
             d.str(co, "partner", c.partner, sizeof c.partner);
             d.str(co, "away", c.away, sizeof c.away);
             d.str(co, "partner_away", c.partnerAway, sizeof c.partnerAway);
+            c.runs = d.num(co, "runs", -1);     // round CTMDROP1
         }
         int nx = d.get(o, "next");
         if (nx >= 0 && d.n[nx].type == Node::kObj) {

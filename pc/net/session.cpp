@@ -222,6 +222,10 @@ void BotTakes(PcNetServer* s, PcNetServerClient* c, const char* why)
 void AbsentTakes(PcNetServer* s, PcNetServerClient* c, const char* why)
 {
     if (!s->cfg.holdAbsent) {
+        c->ownUntil = -1;
+        for (int t = s->lastClosed + 1; s->cfg.career && s->started && c->inTick[R(t)] == t; t++) {
+            c->ownUntil = t;    // round CTMDROP1: a career's rider leaves by what it rode into last (a lodge's door)
+        }
         BotTakes(s, c, why);
         return;
     }
@@ -346,6 +350,7 @@ void SrvFreshPeer(PcNetServer* s, PcNetServerClient* c, int peer, uint32_t nonce
     c->earlyN = c->earlyPos = 0;
     c->lastStartNs = 0;
     c->ackNs = nowNs;
+    c->ownUntil = -1;
 }
 
 /** Answers a connect from @p from: an accept (a new slot, a rejoin, a spectator, or a repeat) or a reject. */
@@ -458,6 +463,7 @@ void SrvConnect(PcNetServer* s, const PlatNetAddr* from, int peer, const PcNetCo
             c->rejoins++;
             fprintf(stderr, "[net] server: %s rejoins slot %d (server tick %d)\n", PlatNetAddrStr(from, a), slot,
                     s->lastClosed);
+            c->fresh = s->started != 0;     // round CTMDROP1: (a career's world: PcNetServerSlotFresh)
             BotTakes(s, c, "a rejoin");   // its new process starts from the race's start: the bot until the handover
             c->joining = 0;
             c->joinTick = -1;
@@ -630,19 +636,15 @@ int SrvSendFrom(PcNetServer* s, PcNetServerClient* c, int first, uint64_t nowNs)
     m.endTick = s->endTick;         // round OL1a: the host's end, known ahead of its tick
     m.ctrlFrom = CtrlFromOf(c);
     m.numHashes = 0;
-    const int slot = SlotOf(s, c);  // round K12: a co-op rider parked by its drop: no hash of the ticks after its park
-    const int hold = slot >= 0 && slot < kNetMaxSlots && s->hashHold[slot] ? s->hashHold[slot] - 1 : 0x7FFFFFFF;
     for (h = (first + kNetHashEvery - 1) / kNetHashEvery; h * kNetHashEvery < first + kNetMaxRun && m.numHashes < 2;
          h++) {
-        if (h >= s->hashBase && h - s->hashBase < s->hashCap && s->hashHave[h - s->hashBase]
-            && h * kNetHashEvery < hold) {
+        if (h >= s->hashBase && h - s->hashBase < s->hashCap && s->hashHave[h - s->hashBase]) {
             m.hashTick[m.numHashes] = h * kNetHashEvery;
             m.hash[m.numHashes++] = s->hashLog[h - s->hashBase];
         }
     }
     for (i = 0; i < 2; i++) {
-        if (s->hashTick[i] >= 0 && s->hashTick[i] < hold
-            && (m.numHashes == 0 || s->hashTick[i] != m.hashTick[m.numHashes - 1])) {
+        if (s->hashTick[i] >= 0 && (m.numHashes == 0 || s->hashTick[i] != m.hashTick[m.numHashes - 1])) {
             m.hashTick[m.numHashes] = s->hashTick[i];
             m.hash[m.numHashes++] = s->hash[i];
         }
@@ -708,6 +710,9 @@ void SrvDesync(PcNetServer* s, PcNetServerClient* c, const PcNetDesyncMsg* m, ui
                     mask |= 1ull << i;
                 }
             }
+        }
+        if (s->cfg.career && c->desyncTick >= 0 && m->tick - c->desyncTick >= kNetDesyncForgetTicks) {
+            c->desyncs = 0;         // round CTMDROP1: a world runs for hours: the one long ago is not counted
         }
         c->desyncTick = m->tick;
         c->desyncMask = mask;
@@ -1027,11 +1032,11 @@ void PcNetServerJoinEnd(PcNetServer* s, int slot, int tick, uint64_t nowNs)
         return;
     }
     c->joining = 2;
+    c->fresh = 0;                   // (it holds the world's state: the same as a client that never left)
     c->joinTick = tick;
     c->frameAck = tick;             // its log starts after the snapshot's tick (PcNetClientJoinAt)
     c->sentTo = tick;
     c->ackNs = nowNs;
-    s->hashHold[slot] = 0;          // (K12's hold for its park: the state restored holds the park already)
     fprintf(stderr, "[net] server: slot %d restored the snapshot of race tick %d (%.1f s after its connect): its "
             "frames from tick %d (the server at %d)\n", slot, tick, (nowNs - c->joinNs) / 1e9, tick + 1,
             s->lastClosed);
@@ -1428,7 +1433,7 @@ void PcNetServerClose(PcNetServer* s, int tick, uint64_t nowNs, PcNetPad* out, i
             c->earlyN = c->earlyPos = 0;
             c->pendingPress = 0;
         }
-        if (c->used && !c->autoMode && c->inTick[R(tick)] == tick) {
+        if (c->used && c->inTick[R(tick)] == tick && (!c->autoMode || (c->absent && tick <= c->ownUntil))) {
             p = c->in[R(tick)];
             c->last = p;
         } else if (c->autoMode) {
@@ -1495,7 +1500,10 @@ void PcNetServerResend(PcNetServer* s, uint64_t nowNs)
     PcNetServerPoll(s, nowNs);
     for (i = 0; i < kNetMaxClients; i++) {
         PcNetServerClient* c = &s->cl[i];
-        if (c->used && c->started && c->frameAck < s->lastClosed && nowNs - c->lastResendNs >= s->periodNs) {
+        // round CTMDROP1: a held career's server speaks to those with nothing to get too: silence is a lost link
+        if (c->used && c->started && nowNs - c->lastResendNs
+                >= (c->frameAck < s->lastClosed ? s->periodNs : (uint64_t)kNetHeldSayMs * 1000000ull)
+            && (c->frameAck < s->lastClosed || s->cfg.career)) {
             c->lastResendNs = nowNs;
             SrvSendFrames(s, c, nowNs);
         }
@@ -1677,6 +1685,7 @@ int PcNetClientOpen(PcNetClient* c, const char* hostPort, uint32_t buildId, uint
     c->endTick = -1;
     c->heat = 1;
     c->byeReason = -1;
+    c->silentMs = kNetSilentMs;
     c->lockFrom = -1;
     c->watchFrom = -1;
     c->watching = -1;               // round SV1: no rider shown yet
@@ -1910,7 +1919,9 @@ void CliFrames(PcNetClient* c, const PcNetFrameMsg* m, uint64_t nowNs)
             int differ = 0;
             for (s = 0; s < m->numSlots; s++) {
                 if ((c->usedMask[r] & (1u << s)) && (!PadEq(&c->used[r][s], &f->pad[s]) || (c->autoMatters
-                    && ((c->usedAuto[r] >> s & 1u) != 0) != ((f->flags[s] & kNetSlotAuto) != 0)))) {
+                    && (((c->usedAuto[r] >> s & 1u) != 0) != ((f->flags[s] & kNetSlotAuto) != 0)
+                        || (c->autoMatters > 1 && ((c->usedAuto[r] >> (kNetAwayShift + s) & 1u) != 0)
+                            != ((f->flags[s] & kNetSlotAbsent) != 0)))))) {
                     differ = 1;
                     c->st.misSlot[s]++;     // round NC: whose input it was
                 }
@@ -2255,7 +2266,7 @@ void PcNetClientPoll(PcNetClient* c, uint64_t nowNs)
         PcNetBufInit(&b, out, sizeof out, 0);
         CliSend(c, out, PcNetWriteWatch(&b, &k, c->watching), nowNs);
     }
-    if (c->lastRecvNs ? nowNs - c->lastRecvNs > 10000000000ull : nowNs - c->openNs > 120000000000ull) {
+    if (c->lastRecvNs ? nowNs - c->lastRecvNs > (uint64_t)c->silentMs * 1000000ull : nowNs - c->openNs > 120000000000ull) {
         fprintf(stderr, "[net] client: the server is silent: giving up\n");
         c->state = kNetFailed;
     }
@@ -2526,7 +2537,7 @@ void CliCheckHashes(PcNetClient* c, uint64_t nowNs)
             c->st.firstBadHashTick = t;
         }
         fprintf(stderr, "[net] client: DESYNC at tick %d: server %016llx, here %016llx\n", t,
-                (unsigned long long)c->srvHash[h], (unsigned long long)c->localHash[R(t)]);
+                (unsigned long long)c->srvHash[h - c->hashBase], (unsigned long long)c->localHash[R(t)]);
         PcNetClientLostSync(c, t, nowNs, "a desync");
         return;
     }
@@ -2654,17 +2665,19 @@ void TapPredict(const PcNetClient* c, int slot, int tick, PcNetPad* out)
 
 int PcNetClientInput(PcNetClient* c, int slot, int tick, PcNetPad* out)
 {
-    int r = R(tick), conf = 0, aut = 0;
+    int r = R(tick), conf = 0, aut = 0, absent = 0;
     const PcNetFrameRec* f = Held(c, tick);
     if (f) {
         *out = f->pad[slot];
         aut = (f->flags[slot] & kNetSlotAuto) != 0;
+        absent = (f->flags[slot] & kNetSlotAbsent) != 0;
         conf = 1;
     } else if (slot == Own(c) && c->ctrl == kNetCtrlPlayer && tick >= c->ctrlFrom && c->localTick[r] == tick) {
         *out = c->local[r];
     } else if (c->confirmed >= 0) {
         *out = c->log[c->confirmed - c->logBase].pad[slot];     // the prediction: the newest confirmed input
         aut = (c->log[c->confirmed - c->logBase].flags[slot] & kNetSlotAuto) != 0;
+        absent = (c->log[c->confirmed - c->logBase].flags[slot] & kNetSlotAbsent) != 0;
         if (c->tapAware) {
             TapPredict(c, slot, tick, out);         // round SR: a tap's button released
         }
@@ -2678,7 +2691,8 @@ int PcNetClientInput(PcNetClient* c, int slot, int tick, PcNetPad* out)
     }
     c->used[r][slot] = *out;
     c->usedMask[r] |= 1u << slot;
-    c->usedAuto[r] = (c->usedAuto[r] & ~(1u << slot)) | (unsigned int)aut << slot;
+    c->usedAuto[r] = (c->usedAuto[r] & ~((1u | 1u << kNetAwayShift) << slot)) | (unsigned int)aut << slot
+                     | (unsigned int)absent << (kNetAwayShift + slot);
     return conf;
 }
 
@@ -2686,6 +2700,12 @@ int PcNetClientUsedAuto(const PcNetClient* c, int slot, int tick)
 {
     int r = R(tick);
     return c->usedTick[r] == tick && (c->usedAuto[r] >> slot & 1u);
+}
+
+int PcNetClientUsedAway(const PcNetClient* c, int slot, int tick)
+{
+    const unsigned int u = c->usedTick[R(tick)] == tick ? c->usedAuto[R(tick)] >> slot : 0;
+    return (u & 1u ? kNetSlotAuto : 0) | (u >> kNetAwayShift & 1u ? kNetSlotAbsent : 0);
 }
 
 void PcNetClientTickHash(PcNetClient* c, int tick, uint64_t hash, const uint32_t* groups, int n)

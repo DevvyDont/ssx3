@@ -89,6 +89,7 @@
 #include "replayview.h"
 #include "track.h"
 #include "rollback.h"
+#include "nethub.h"
 #include "watchsound.h"
 #include "../ctm/coophud.h"
 #include "../ctm/coopmission.h"
@@ -3947,6 +3948,13 @@ extern "C" int PcHook_race_hold(struct cGame* game)
             // hand-off) once the session is over (pc/net's next frame ends it: ClientDone)
             if (!PcNetSessionOn())
                 LeaveToMenus(game, "a career world segment's end");
+        } else if (!s.leaving && s.desc.ctm.on && PcCtmEventCut()) {
+            // round CTMDROP1: a career event cut short (the partner's Quit, the service's end): no results, no half
+            // minute on alone: straight to the next segment, saying so
+            if (!PcNetSessionOn()) {
+                PcHubCtmEventStopped();
+                LeaveToMenus(game, "a career event cut short");
+            }
         } else if (!s.leaving && ResultsSeconds() > 0) {
             ResultsFrame(game);                                 // round N3D: the results, then the menus
         } else if (!s.leaving) {

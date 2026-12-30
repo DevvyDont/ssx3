@@ -302,6 +302,8 @@ void PcHubRaceLost(const char* why, int over)
     gFailNew = true;
     gFailKind = kind;
     gLostRace = gRace.raceId;
+    if (kind == kPcHubFailLost)
+        PcHubCtmLost();
 }
 
 int PcHubRaceGone(void)

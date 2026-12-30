@@ -98,8 +98,9 @@ int PcCtmTravelOk(int location, char* why, int size);
  */
 void PcCtmBootJob(const unsigned char* profile0);
 /**
- * Round K4 (pc/net/netgame.cpp's server open: the session's holdAbsent): 1 for a career segment, whose absent human
- * holds the world instead of the server's bot riding the career (pc/ctm/world.h PcCtmDropHold); 0 for any other race,
+ * Round K4 (pc/net/netgame.cpp's server open: the session's holdAbsent): 1 for a solo career segment, whose absent human
+ * holds the world instead of the server's bot riding the career (pc/ctm/world.h PcCtmDropHold); 0 for any other race
+ * (round CTMDROP1: a co-op career's too: the partner rides on, the bot rides the absent one's rider),
  * or with SSX3_CTM_DROP_BOT=1 (tests: the bot rides on, as K3's tests had it).
  */
 int PcCtmHoldsAbsent(const struct PcRaceDesc* d);

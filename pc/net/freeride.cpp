@@ -1028,6 +1028,19 @@ extern "C" int PcNetFreeRideRiderLocation(int rider, int next)
     return next ? sSim.next[rider] : sSim.cur[rider];
 }
 
+extern "C" int PcNetFreeRideFollow(int rider, int mate)
+{
+    if (!WorldOn() || !sSim.on || rider < 0 || rider >= kRiders || mate < 0 || mate >= kRiders)
+        return 0;
+    const int was = sSim.cur[rider];
+    sSim.cur[rider] = sSim.cur[mate];
+    sSim.next[rider] = sSim.next[mate];
+    sSim.sky[rider] = sSim.sky[mate];
+    if (was != sSim.cur[rider])
+        PcCtmWorldActivate(rider, sSim.cur[rider]);
+    return 1;
+}
+
 extern "C" void PcNetFreeRideRollRange(unsigned int* lo, unsigned int* hi)
 {
     *lo = (unsigned int)(size_t)&sSim;
@@ -1349,7 +1362,7 @@ extern "C" int PcHook_freeroam_section(int being, int cmd, int location)
     if (cmd == kCmdUserSelect || cmd == kCmdUserSelectDJ) {
         if (PcCtmWorldOn() && PcRaceTick() >= 0) {  // round K2: a career's station menu leaves the world: a boundary
                                                     // (Transport, the lodge; before the start: ignored, as here)
-            if (PcCtmWorldRiderParked(being) || PcCtmWorldLodgeDoor(being, cmd, sSim.cur[being]))
+            if (PcCtmWorldRiderParked(being) || PcCtmWorldRiderAuto(being) || PcCtmWorldLodgeDoor(being, cmd, sSim.cur[being]))
                 return 1;           // round K12: co-op: a lodge's door parks its rider (the partner rides on)
             if (!PcCtmStationSkip(cmd, sSim.cur[being]))   // round K6: unless the rider rode on from its menu
                 PcCtmBoundary(kPcCtmBoundaryStation, cmd, sSim.cur[being]);

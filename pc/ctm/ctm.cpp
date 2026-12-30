@@ -69,6 +69,9 @@ extern "C" volatile int gHostCtlRegroup;                // and its "regroup" (ro
 extern "C" int HostCtlCareer(int n, int* slot, char hex[65]);   // and its "career" lines (round LODGE1)
 extern "C" int PcNetServerSlotState(int slot);         // pc/net/netgame.cpp (round K4)
 extern "C" int PcNetServerSlotHasInput(int slot, int tick);
+extern "C" int PcNetServerSlotFresh(int slot);
+extern "C" int PcNetServerSlotLost(int slot, int ms);
+extern "C" int PcNetServerSlotApart(int slot);
 extern "C" int PcNetCareerTake(int* slot, int* kind, int* arg, int* seq, int* tick);
 extern tBELocationDB cBELibrary_locationDB[];          // be/beintnewrace: the 23 locations (their peak)
 extern tBEMissionInfo cBELibrary_missionInfo[];        // be/beintmission: the 88 Big Challenges (their location)
@@ -127,7 +130,7 @@ enum {
     kDropGraceEventMs = 11000,      ///< round K15: ... an event: longer, as its drop loses the event for everyone in
                                     ///< it (a client gives its server up after 10 s; the partner's holds for 15:
                                     ///< pc/net/netgame.cpp kHoldMaxMs)
-    kBackMs = 1000,                 ///< round K12: a dropped co-op rider back: the regroup after this long
+    kLostMs = 3000,                 ///< round CTMDROP1: a player silent this long at an event's end is not waited for
     kTravelLocations = 22           ///< round K4: a Transport's targets, locations 0-21 (22 is the debug track)
 };
 
@@ -181,7 +184,6 @@ struct Drop {
     int bot;                        ///< SSX3_CTM_DROP_BOT=1 (tests): the server's bot rides on, as before round K4
     int done;                       ///< the segment was ended here
     unsigned long long regroupNs;   ///< round K12: SSX3_CTL's regroup asked (0: none)
-    unsigned long long backNs;      ///< round K12: a rider parked by its drop is back (its client's link; 0: not)
 };
 Drop sDrop;
 
@@ -804,6 +806,14 @@ extern "C" void PcCtmSegmentEnd(const char* why)
     if (!sCfg.on || sCfg.ended)
         return;
     sCfg.ended = 1;
+    if (sCfg.coop && PcCtmEventOn() && PcNetSessionOn() && PcNetIsServer()) {
+        int lost = 0;                           // round CTMDROP1: the hub's line: who does not load the next segment
+        for (int k = 0; k < kCareers; k++)
+            if (sCfg.slot[k] >= 0 && PcNetServerSlotLost(sCfg.slot[k], kLostMs))
+                lost |= 1 << sCfg.slot[k];
+        if (lost)
+            HostLog("ctm", "gone at the end: slots %d (their riders finished on the bot)", lost);
+    }
     sSim.seq++;
     PcCtmCoopHudEnd();                          // round K15: a co-op event's end kept for the results (coophud.cpp)
     PcCtmEventEnd();                            // round K3: an event segment's outcome (event.cpp; logged)
@@ -1130,70 +1140,58 @@ void EndNow(int kind, const char* what, int arg = 0)
 
 
 /**
- * Round K12, the co-op world's drop (CTM3_TECH.md 5.6, 11), the server: a rider's absence holds
- * the world for the drop's grace as solo; past it, with the partner riding, the absent rider parks (frozen, a ghost,
- * earning nothing) and the partner rides on; a parked rider's absence holds nothing. Both absent: the solo drop (the
- * end commit, the session parks). A rider parked by its drop whose client is back (its link, the same process)
- * regroups (both reload at the partner's place). @return nonzero while the world holds
+ * Round CTMDROP1, a co-op career's drop (CTM3_TECH.md 5.6), the server: the segment runs on for whoever is there. The
+ * bot rides an absent player's rider (session.cpp), a world's parks it after some three seconds (world.cpp AwayTick)
+ * and has it ride on beside the partner once its player is back. Only with nobody there (absent, or in the lodge) does
+ * the segment hold, for the drop's grace; past it the segment commits and ends. A new process in the slot cannot catch
+ * a world up (its frames' window is trimmed): the regroup. @return nonzero while the segment holds
  */
 int CoopDropHold(unsigned long long now)
 {
-    int st[2], absent = 0, riding = 0;
+    const bool world = PcCtmWorldOn();
+    int absent = 0, here = 0;
     for (int k = 0; k < 2; k++) {
-        st[k] = sCfg.slot[k] >= 0 ? PcNetServerSlotState(sCfg.slot[k]) : 1;
-        const int parked = PcCtmWorldRiderParked(k) || PcCtmWorldParkPending(sCfg.slot[k]);
-        const int join = sCfg.slot[k] >= 0 && PcCtmWorldRiderParked(k)
-                         ? PcSnapJoinServerState(sCfg.slot[k]) : 0;
-        if (join == kPcSnapJoinFailed && !PcCtmWorldBoundaryPending()) {
-            EndNow(kPcCtmBoundaryRegroup, "the regroup (the snapshot join failed)");    // round K12b: the fallback
+        const int slot = sCfg.slot[k];
+        if (slot < 0)
+            continue;
+        const int st = PcNetServerSlotState(slot), parked = PcCtmWorldRiderParked(k);
+        const int join = parked ? PcSnapJoinServerState(slot) : 0;
+        if (world && !PcCtmWorldBoundaryPending()
+            && (join == kPcSnapJoinFailed || (!join && parked != kPcCtmParkLodge && PcNetServerSlotFresh(slot)))) {
+            EndNow(kPcCtmBoundaryRegroup, join ? "the regroup (the snapshot join failed)"
+                   : "the regroup (a rider back in a new process)");
             return 1;
         }
-        if (join == kPcSnapJoinRestored && !st[k] && PcSnapGivesHeld())
-            PcCtmWorldUnparkLater(sCfg.slot[k]);        // round K12b: joined and caught up: it rides again
-        if (join)
-            continue;                       // (round K12b: joining, or its unpark on its way: the partner rides on)
-        if (parked && !st[k] && PcCtmWorldRiderParked(k) == kPcCtmParkDrop) {
-            if (!sDrop.backNs) {            // (a second first: its park's echo reaches it and its re-run takes it)
-                sDrop.backNs = now;
-                HostLog("ctm", "co-op: slot %d is back after its drop (race tick %d): the regroup in %d ms",
-                        sCfg.slot[k], PcRaceTick(), kBackMs);
-            }
-            if (now - sDrop.backNs >= kBackMs * 1000000ull && !PcCtmWorldBoundaryPending()) {
-                EndNow(kPcCtmBoundaryRegroup, "the regroup");
-                return 1;
-            }
+        if (world && !PcCtmWorldBoundaryPending() && parked != kPcCtmParkLodge && PcNetServerSlotApart(slot)) {
+            EndNow(kPcCtmBoundaryRegroup, "the regroup (a rider's game went apart twice)");
+            return 1;
         }
-        if (parked)
+        if (join == kPcSnapJoinRestored && !st && PcSnapGivesHeld())
+            PcCtmWorldUnparkLater(slot);    // round K12b: joined and caught up: it rides again
+        if (join || parked == kPcCtmParkLodge)
             continue;
-        riding |= 1 << k;
-        if (st[k] && !(st[k] == 1 && !sDrop.since && PcNetServerSlotHasInput(sCfg.slot[k], PcRaceTick() + 1)))
-            absent |= 1 << k;               // (its inputs sent before it left run first, as solo)
+        if ((st & 1) && !PcNetServerSlotHasInput(slot, PcRaceTick() + 1))
+            absent |= 1 << slot;
+        else
+            here |= 1 << slot;              // (there, or its inputs sent before it left run first, as solo)
     }
-    if (!absent) {
+    if (here || !absent) {
         if (sDrop.since)
-            HostLog("ctm", "co-op: back after %.1f s: the world runs on after race tick %d", (now - sDrop.since) / 1e9,
-                    PcRaceTick());
+            HostLog("ctm", "co-op: back after %.1f s: the segment runs on after race tick %d",
+                    (now - sDrop.since) / 1e9, PcRaceTick());
         sDrop.since = 0;
         return 0;
     }
     if (!sDrop.since) {
         sDrop.since = now;
-        HostLog("ctm", "co-op: slot(s)%s%s absent after race tick %d: the world holds (no bot rides a career; the drop "
-                "in %d ms)", absent & 1 ? " 0" : "", absent & 2 ? " 1" : "", PcRaceTick(), sDrop.graceMs);
+        HostLog("ctm", "co-op: nobody is there after race tick %d (absent slots %d): the segment holds (the drop in %d "
+                "ms)", PcRaceTick(), absent, sDrop.graceMs);
     }
     if (now - sDrop.since < (unsigned long long)sDrop.graceMs * 1000000ull)
         return 1;
-    if (absent == riding) {                 // (nobody rides on: the solo drop)
-        HostLog("ctm", "co-op: nobody rides on: the segment commits at race tick %d and ends (the drop)", PcRaceTick());
-        EndNow(kPcCtmBoundaryDrop, "the riders dropped");
-        return 1;
-    }
-    const int k = absent & 1 ? 0 : 1;       // (one of two: it parks, the partner rides on)
-    HostLog("ctm", "co-op: slot %d did not come back in %d ms after race tick %d: it parks, the partner rides on",
-            sCfg.slot[k], sDrop.graceMs, PcRaceTick());
-    PcCtmWorldParkLater(sCfg.slot[k], kPcCtmParkDrop);
-    sDrop.since = 0;
-    return 0;
+    HostLog("ctm", "co-op: nobody came back: the segment commits at race tick %d and ends (the drop)", PcRaceTick());
+    EndNow(kPcCtmBoundaryDrop, "the riders dropped", absent);
+    return 1;
 }
 
 } // namespace
@@ -1201,7 +1199,7 @@ int CoopDropHold(unsigned long long now)
 extern "C" int PcCtmHoldsAbsent(const PcRaceDesc* d)
 {
     const char* b = getenv("SSX3_CTM_DROP_BOT");
-    return d && d->ctm.on && !(b && atoi(b) > 0);
+    return d && d->ctm.on == 1 && !(b && atoi(b) > 0);  // (round CTMDROP1: co-op: the partner rides on)
 }
 
 extern "C" int PcCtmDropHold(void)
@@ -1238,11 +1236,9 @@ extern "C" int PcCtmDropHold(void)
     }
     if (sDrop.bot || PcRaceTick() < 0 || PcCtmWorldBoundaryPending())
         return 0;                           // (a Quit or a Transport asked: its tick's end ends the segment)
-    if (sCfg.coop && PcCtmWorldOn())
-        return CoopDropHold(HostMonotonicNs());     // round K12: the partner rides on; the drop parks
-    int who = sCfg.slot[0], st = PcNetServerSlotState(who);
-    if (sCfg.coop && !st && sCfg.slot[1] >= 0)  // round K9: either human of the co-op world (the regroup: K12)
-        st = PcNetServerSlotState(who = sCfg.slot[1]);
+    if (sCfg.coop)
+        return CoopDropHold(HostMonotonicNs());
+    const int who = sCfg.slot[0], st = PcNetServerSlotState(who);
     const unsigned long long now = HostMonotonicNs();
     if (st == 1 && !sDrop.since && PcNetServerSlotHasInput(who, PcRaceTick() + 1))
         return 0;                           // its inputs sent before it left run first (a boundary they ride into,
@@ -1262,11 +1258,7 @@ extern "C" int PcCtmDropHold(void)
     if ((st & 2) || now - sDrop.since >= (unsigned long long)sDrop.graceMs * 1000000ull) {
         HostLog("ctm", "slot %d %s: the segment commits at race tick %d and ends (the solo drop: CTM3_TECH.md 5.6)",
                 who, st & 2 ? "is on the server's bot" : "did not come back", PcRaceTick());
-        int gone = 0;                       // round K15: whose absence: the hub lets a co-op partner ride on
-        for (int k = 0; k < kCareers; k++)
-            if (sCfg.slot[k] >= 0 && PcNetServerSlotState(sCfg.slot[k]))
-                gone |= 1 << sCfg.slot[k];
-        EndNow(kPcCtmBoundaryDrop, "the rider dropped", gone);
+        EndNow(kPcCtmBoundaryDrop, "the rider dropped", 1 << who);
     }
     return 1;
 }

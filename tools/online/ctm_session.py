@@ -1644,22 +1644,21 @@ def cut(r, ms, label):
     time.sleep(2)
     for c in (r.a1, r.b1):
         c.shot(f"cut_{ms // 1000}s")
-    if ms < 10000:                              # (the game holds 10 s for its server, then goes back to the page)
-        nxt = r.next_segment(seg, 60)
-        r.step(f"{label}: back by itself, both regroup", nxt and nxt["riders"] == 2 and r.ridden(nxt),
-               PLACES[nxt["location"]] if nxt else "no segment")
+    if ms < 30000:                              # (round CTMDROP1: the game holds 30 s for its server, then the page)
+        u = r.until(lambda: log.find(r"unpark slot 1") or not r.running(seg), ms / 1000 + 30)
+        r.step(f"{label}: back by itself in the same world", u and r.running(seg), "")
     else:
         back(r, b, seg, label)
     r.store_check(f"after {label}")
 
 
 def loss7(r):
-    """A network loss of 7 s: the rider parks, is back by itself, both regroup."""
+    """A network loss of 7 s: the rider parks, then rides again in the same world."""
     cut(r, 7000, "a 7 s loss")
 
 
 def loss10(r):
-    """A network loss of 10 s and more: the lost player rejoins from the career page."""
+    """A network loss of 11 s: as 7 s (before round CTMDROP1: the career page)."""
     cut(r, 11000, "a 10 s loss")
 
 
@@ -1669,7 +1668,7 @@ def loss120(r):
 
 
 def eventloss(r):
-    """In an event: a loss of 8 s is waited out; a game killed there leaves its partner riding on the mountain."""
+    """In an event: 8 s lost ride on the bot; a game killed there: its partner ends the event and rides on alone."""
     a, b = r.a1, r.b1
     b.send("env SSX3_NET_SIM=cut=8000,cutat=1500")
     seg = go(r, a, 0, 0)
@@ -1677,14 +1676,12 @@ def eventloss(r):
     if not seg:
         return
     log = r.server_log()
-    if r.until(lambda: log.find(r"slot \d is absent after race tick"), 60):
-        time.sleep(3)
-        a.shot("event_waits")
-    ok = r.until(lambda: log.find(r"slot \d is back after|did not come back"), 90)
-    r.step("an event waits out an 8 s loss", ok and "back after" in ok.group(0) and r.running(seg), "")
+    ok = r.until(lambda: log.find(r"slot 1: the player from tick") or not r.running(seg), 90)
+    r.step("an event rides on through an 8 s loss", ok and r.running(seg) and not log.find(r"segment holds"), "")
     time.sleep(5)
     b.kill()
-    nxt = r.next_segment(seg, 90)
+    nxt = r.next_segment(seg, 400)              # (the event's end, the bot on the lost player's rider)
+    r.step("the hub's line: who was gone at the end", r.hublog.find(r"RiderB was gone at the event's end"), "")
     r.step("a game killed in an event: the partner rides on, alone", nxt and nxt["riders"] == 1 and nxt["kind"] ==
            "world" and r.ridden(nxt), str(nxt and (nxt["kind"], nxt["riders"])))
     time.sleep(2)
@@ -1695,6 +1692,331 @@ def eventloss(r):
     career_page(r, b, rider=False)
     back(r, b, nxt, "a game killed in an event")
     r.store_check("after an event's drop")
+
+
+# ---- round CTMDROP1: a dropped connection never stops the partner ------------------------------------------------------
+# The cuts are the test control's (`cut MS`: both ways, the race's link only), at any moment of a segment; the link's own
+# quality is $CTM_LINK's (SSX3_NET_SIM's words: "lat=100,loss=2" is 50 ms each way and 2 % lost).
+
+
+def drop_link(r, *names):
+    """The next segments with the clients' conditioners on (a cut needs one) and the server's tick lines twice a second."""
+    sim = ",".join(x for x in (os.environ.get("CTM_LINK", ""), "cut=1,cutat=999999999") if x)
+    for c in r.players():
+        c.send(f"env SSX3_NET_SIM={sim}")
+    r.server_env(world__SSX3_NET_LOG="15", event__SSX3_NET_LOG="15", **r.event_env)
+
+
+def settle(r, secs=100):
+    """Both ride one segment again, whatever it took (an old build's regroup, a Rejoin). @return it, or None"""
+    end = time.monotonic() + secs
+    while time.monotonic() < end:
+        seg = r.segment()
+        for c in r.players():
+            if c.log.find(r"ui: career: parked", c.page):
+                c.page = c.log.mark()
+                time.sleep(1.5)
+                c.send("hub focus:cont," + CLICK)
+        if r.running(seg) and seg["riders"] == 2 and r.ticks(seg) > 60:
+            m = r.server_log().all(r"^\[net\] tick \d+:.*")[-1].group(0)
+            if not re.search(r"bot [1-9]", m) or len(r.server_log().all(r"the player from tick")) >= len(
+                    r.server_log().all(r"the bot drives it from")):
+                return seg
+        time.sleep(1.0)
+    return None
+
+
+def cut_now(r, who, ms, label, times=1, shots=False):
+    """The links of WHO cut for MS now (TIMES in a row, 4 s apart): the server's ticks go on for whoever is left, and
+    the cut ones ride on in the same segment, nobody loading; in a world a long one parks its rider meanwhile."""
+    seg, log = r.segment(), r.server_log()
+    m, both = log.mark(), len(who) == 2
+    for c in r.players():
+        c.page = c.log.mark()
+    t0, tick0 = time.monotonic(), r.ticks(seg)
+    for n in range(times):
+        for c in who:
+            c.send(f"cut {ms}")
+        if shots and ms >= 1500 and not n:
+            time.sleep(0.8)
+            for c in r.players():
+                c.shot(f"cut{ms}_{seg['kind']}")
+            if ms >= 8000:
+                time.sleep(4)
+                for c in r.players():
+                    c.shot(f"cut{ms}_{seg['kind']}_late")
+        time.sleep(max(0, t0 + (n + 1) * ms / 1000 + n * 4 - time.monotonic()))
+        if n < times - 1:
+            time.sleep(4)
+    secs, ticks = time.monotonic() - t0, r.ticks(seg) - tick0
+    rate = ticks / (60 * secs * r.a.speed)
+    held = log.find(r"the (world|segment) holds.*", m)
+    if not both:
+        r.step(f"{label}: the partner's ticks go on", secs > 0.5 and (rate > 0.75 or ms < 1000) and not held,
+               f"{ticks} ticks in {secs:.1f} s ({rate * 100:.0f} %)" + (", held" if held else ""))
+    slots = [0 if c is r.a1 else 1 for c in who]
+    ok = r.until(lambda: not r.running(seg) or all(len(log.all(rf"slot {k}: the player from tick", m)) >= 1 for k in
+                                                   slots) or (ms < 1000 and log.find(r"slot \d is back", m)), 25)
+    back_s = time.monotonic() - t0 - secs
+    time.sleep(3)
+    ok = ok and r.running(seg) and r.segment()["number"] == seg["number"] and all(
+        not c.log.find(r"ui: career: parked|back to the hub|resynchronising", c.page) for c in r.players())
+    r.step(f"{label}: rides on in the same segment, nobody loads", ok, f"{back_s:.1f} s after the link" if ok else "")
+    if seg["kind"] == "world" and not both:
+        parks, back = log.all(r"park slot \d kind drop", m), log.all(r"unpark slot \d", m)
+        long = ms * r.a.speed >= 3500 + 500 * (r.a.speed - 1)
+        r.step(f"{label}: {'parked meanwhile, then beside the partner' if long else 'its rider never parks'}",
+               ok and (len(back) == len(parks) >= 1 if long else not parks),
+               f"{len(parks) - len(back)} parks, {len(back)} returns")
+        p = r.places(r.a1)
+        if ok and long and len(p) == 2:
+            d = sum((p[0][i] - p[1][i]) ** 2 for i in (1, 2, 3)) ** 0.5
+            r.note(f"  the two are {d:.0f} units apart at locations {p[0][0]} and {p[1][0]}")
+            if shots:
+                for c in r.players():
+                    c.shot(f"cut{ms}_{seg['kind']}_back")
+    if not ok:
+        r.step(f"{label}: both ride again somewhere", settle(r), "")
+    time.sleep(2)
+    return ok
+
+
+def cutworld(r):
+    """In the world: cuts of 0.7 to 20 s, three in a row, both players at once."""
+    drop_link(r)
+    if not go(r, r.a1, 14 if r.segment()["location"] != 14 else 0):
+        return
+    r.until(lambda: r.ticks() > 900, 40)
+    for ms in (700, 1500, 2500, 4000, 8000, 20000):
+        cut_now(r, [r.b1], ms, f"world, {ms / 1000:g} s", shots=True)
+    cut_now(r, [r.b1], 1500, "world, 1.5 s three times", times=3)
+    drop_place(r)
+    cut_now(r, [r.a1], 4000, "world, the host's 4 s")
+    cut_now(r, [r.a1, r.b1], 1500, "world, both 1.5 s")
+    cut_now(r, [r.a1, r.b1], 4000, "world, both 4 s")
+    r.hashes("after the world's cuts")
+    r.store_check("after the world's cuts")
+
+
+def drop_place(r):
+    """A fresh world, away from what the autopilots ride into."""
+    seg = r.segment()
+    go(r, r.a1, 14 if seg["location"] != 14 else 0)
+    r.until(lambda: r.ticks() > 900, 40)
+
+
+def cut_event(r, loc, event, plan, label, **kw):
+    """The event at LOC with PLAN's cuts: (its race tick, who, ms) each, then its end as ride_event checks it."""
+    drop_link(r)
+    seg = go(r, r.a1, loc, event)
+    if not seg:
+        return
+    done = []
+
+    def cuts():
+        for tick, who, ms in plan:
+            r.until(lambda: r.ticks(seg) >= tick or not r.running(seg), 600, 0.1)
+            if not r.running(seg):
+                break
+            cut_now(r, who, ms, f"{label}, {' and '.join(c.name for c in who)} {ms / 1000:g} s at tick {tick}",
+                    shots=ms >= 8000)
+            done.append(ms)
+    t = threading.Thread(target=cuts, daemon=True)
+    t.start()
+    ride_event(r, r.a1, loc, event, seg=seg, **kw)
+    t.join(60)
+    r.step(f"{label}: every cut was made", len(done) == len(plan), f"{len(done)} of {len(plan)}")
+
+
+def cutrace(r):
+    """In the Race at Snow Jam: a short cut, a long one, both at once; medals and cash right after."""
+    a, b = r.a1, r.b1
+    cut_event(r, 0, 0, [(1200, [b], 1500), (2700, [b], 8000), (6000, [a, b], 2500)], "race", want_medal=True)
+    r.hashes("after the race's cuts")
+
+
+def cuttrick(r):
+    """In the Slopestyle at R&B, in its heats (the points: a test switch)."""
+    scores = ("150000,200000,310000",) * 2
+    r.event_env = {"event__SSX3_CTM_TEST_SCORES": scores[0], "event__SSX3_CTM_TEST_SCORES1": scores[1]}
+    for c in r.players():
+        c.send(f"env SSX3_CTM_TEST_SCORES={scores[0]}", f"env SSX3_CTM_TEST_SCORES1={scores[1]}")
+    cut_event(r, 5, 1, [(1200, [r.b1], 4000), (3600, [r.a1], 2500)], "slopestyle", want_medal=True)
+    r.event_env = {}
+    r.hashes("after the slopestyle's cuts")
+
+
+def cutfinish(r):
+    """A cut over the last heat's finish of the Race at Snow Jam ($CTM_FINISH: the race tick, from a run before)."""
+    cut_event(r, 0, 0, [(int(os.environ.get("CTM_FINISH", "9000")), [r.b1], 8000)], "finish", want_medal=True)
+    r.hashes("after the finish's cut")
+
+
+def cutload(r):
+    """The link cut while the next segment loads."""
+    drop_link(r)
+    drop_place(r)
+    for ms in (4000, 8000):
+        was = r.segment()
+        propose(r, r.a1, 0 if was["location"] != 0 else 14, -1, "cross")
+        seg = r.next_segment(was, 25)
+        if not r.step("the next segment loads", seg, ""):
+            return
+        r.until(lambda: r.server_log().find(r"slot 1 reports its load"), 30, 0.05)
+        r.b1.send(f"cut {ms}")
+        ok = r.until(lambda: r.ticks(seg) > 900 or not r.running(seg), 90)
+        time.sleep(ms / 1000)
+        s = settle(r, 60)
+        r.step(f"a load with a {ms / 1000:g} s cut: both ride it", ok and s and s["number"] == seg["number"], "")
+    r.hashes("after the loads' cuts")
+    r.store_check("after the loads' cuts")
+
+
+def cutlodge(r):
+    """The partner is in the lodge as the riding player's link is cut; then the return."""
+    drop_link(r)
+    doors = "900:0"
+    seg = lodge_ride(r, doors)
+    if not seg:
+        return
+    a, b, log = r.a1, r.b1, r.server_log()
+    b.send("auto 0", "pad 23=1")
+    a.page = a.log.mark()
+    r.until(lambda: log.find(r"park slot 0 kind lodge"), 60)
+    r.until(lambda: a.log.find(r"ui: career: parked at a lodge", a.page), 90)
+    time.sleep(3)
+    m, t = log.mark(), r.ticks()
+    b.send("cut 2500")
+    r.step("the riding player's 2.5 s cut with the partner in the lodge: rides on",
+           r.until(lambda: r.ticks() > t + 600 or not r.running(seg), 40) and r.running(seg), "")
+    a.send("hub focus:cont," + CLICK)
+    u = r.until(lambda: log.find(r"unpark slot 0", m) or not r.running(seg), 120)
+    r.step("the partner comes back from the lodge into the running segment", u and r.running(seg), "")
+    r.until(lambda: log.find(r"slot 0: the player from tick", m), 30)
+    time.sleep(3)
+    for c in (a, b):                            # (the door is this segment's alone: the next servers don't have it)
+        c.send("env SSX3_CTM_LODGE_TEST=")
+    cut_now(r, [a], 4000, "world, 4 s after a lodge visit")
+    r.hashes("after the lodge's cuts")
+    r.store_check("after the lodge's cuts")
+
+
+def desync(r):
+    """States forced apart on one client (SSX3_NET_DESYNC), twice in the first world: put right, nobody stops. First."""
+    r.b1_start = r.b1.start
+    r.b1.start = lambda steps="", **kw: r.b1_start(steps, SSX3_NET_DESYNC="1500,7000", **kw)
+    start(r)
+    r.b1.start = r.b1_start
+    seg, log = r.segment(), r.server_log()
+    for n in (1, 2):
+        ok = r.until(lambda: len(log.all(r"slot 1 DESYNC")) >= n or not r.running(seg), 150)
+        r.step(f"desync {n} is seen", ok and r.running(seg), "")
+        t0 = time.monotonic()
+        ok = r.until(lambda: len(log.all(r"slot 1: the player from tick")) >= n or not r.running(seg), 40)
+        bot = [m.group(1) for m in log.all(r"slot 1: the player from tick \d+ \(the bot drove (\d+) ticks")]
+        r.step(f"desync {n}: put right in the running segment", ok and r.running(seg) and r.segment() == seg,
+               f"{time.monotonic() - t0:.1f} s, the bot drove {bot[-1] if bot else '?'} ticks")
+        r.step(f"desync {n}: no hold", not log.find(r"the (world|segment) holds"), "")
+    r.store_check("after the desyncs")
+
+
+def desync2(r):
+    """Two desyncs close together: the bot would keep the rider for good, so both regroup. First, as desync."""
+    r.b1_start = r.b1.start
+    r.b1.start = lambda steps="", **kw: r.b1_start(steps, SSX3_NET_DESYNC="1500,2400", **kw)
+    start(r)
+    r.b1.start = r.b1_start
+    seg, log = r.segment(), r.server_log()
+    ok = r.until(lambda: len(log.all(r"slot 1 DESYNC")) >= 2 or not r.running(seg), 100)
+    nxt = r.next_segment(seg, 60) if ok else None
+    r.step("two desyncs close together: both regroup", nxt and nxt["riders"] == 2 and r.ridden(nxt), "")
+    r.store_check("after two desyncs close together")
+
+
+def killedevent(r):
+    """A game killed in the Race: the bot rides on for it; the game started again goes straight back there."""
+    a, b = r.a1, r.b1
+    drop_link(r)
+    seg = go(r, a, 0, 0)
+    if not seg:
+        return
+    log = r.server_log()
+    r.until(lambda: r.ticks() > 1500, 60)
+    b.kill()
+    t = r.ticks()
+    r.step("the partner's race goes on", r.until(lambda: r.ticks() > t + 900, 40) and not log.find(r"segment holds"), "")
+    b.start("signedin")
+    b.page = 0
+    m = log.mark()
+    ok = r.until(lambda: log.find(r"slot 1: the player from tick", m) or not r.running(seg), 240)
+    r.step("the game started again takes its rider back in the running race", ok and r.running(seg), "")
+    ride_event(r, a, 0, 0, seg=seg, want_medal=True)
+    r.hashes("after a killed game's return to a race")
+
+
+def cutlong(r):
+    """In the Race: a cut of 40 s, longer than the game waits (30 s): back in the hub, then in the running race again."""
+    a, b = r.a1, r.b1
+    drop_link(r)
+    seg = go(r, a, 0, 0)
+    if not seg:
+        return
+    log = r.server_log()
+    r.until(lambda: r.ticks() > 1500, 60)
+    b.page = b.log.mark()
+    b.send("env SSX3_NET_SIM=", "cut 40000")
+    t = r.ticks()
+    ok = r.until(lambda: b.log.find(r"back to the hub", b.page), 60)
+    r.step("the game gives up after 30 s; the partner's race goes on", ok and r.running(seg) and r.ticks() > t + 1200
+           and not log.find(r"segment holds"), "")
+    ok = r.until(lambda: log.find(r"slot 1: the player from tick") or not r.running(seg), 120)
+    r.step("its rider is taken back in the running race", ok and r.running(seg), "")
+    ride_event(r, a, 0, 0, seg=seg, want_medal=True)
+    r.hashes("after a 40 s cut in a race")
+
+
+def eventquit(r):
+    """One Quits in a Race: both go straight on in the world, the partner told who stopped it."""
+    a, b = r.a1, r.b1
+    seg = go(r, a, 0, 0)
+    if not seg:
+        return
+    r.until(lambda: r.ticks() > 900, 60)
+    for c in (a, b):
+        c.page = c.log.mark()
+    a.send("press start.none.none.up.none.cross 24")
+    t = time.monotonic()
+    nxt = r.next_segment(seg, 40)
+    r.step("the next segment comes at once", nxt and nxt["kind"] == "world" and nxt["riders"] == 2,
+           f"{time.monotonic() - t:.1f} s after the Quit")
+    ok = r.until(lambda: b.log.find(r"ui: career: The event was stopped: (.*)", b.page), 10)
+    b.shot("event_stopped")
+    r.step("the partner reads who stopped it", ok and "RiderA quit" in ok.group(0), ok.group(1) if ok else "")
+    r.step("the one who quit does not read it", not a.log.find(r"ui: career: The event was stopped", a.page), "")
+    r.step("both ride the world", r.ridden(nxt), "")
+    r.store_check("after a Quit in an event")
+
+
+def lodgeno(r):
+    """A lodge order the service refuses outright: said on the career page and in the hub's log (--career-a peaks
+    --career-b peaks: it needs money)."""
+    a, b = r.a1, r.b1
+    if not lodge_ride(r, "600:1"):
+        return
+    a.send("auto 0", "pad 23=1")
+    r.until(lambda: b.log.find(r"ui: career: parked at a lodge", b.page), 90)
+    r.ctl.write_text("maintenance Back in a minute.\n")
+    time.sleep(3)
+    before = r.summary(b.name).get("money", 0)
+    b.send("env SSX3_CTM_LODGE_TEST=attr:0:1", "hub focus:lodge," + CLICK)
+    ok = r.until(lambda: b.log.find(r"ui: career: dialog: Order refused.*", b.page), 40)
+    b.shot("order_refused")
+    r.ctl.write_text("maintenance off\n")
+    r.step("the career page says the order was refused", ok and "Back in a minute" in ok.group(0),
+           ok.group(0) if ok else "")
+    r.step("the hub's log says so", r.hublog.find(r"RiderB's order refused \(maintenance\)"), "")
+    r.step("nothing was paid", r.summary(b.name).get("money", 0) == before > 0, f"${before}")
+    r.store_check("after a refused order")
 
 
 def quits(r):
@@ -2586,7 +2908,9 @@ def hold(r):
 SCENARIOS = {f.__name__: f for f in (start, world, vote, apart, grudge, challenges, race, watch, race2, slopestyle,
                                      bigair, superpipe, rival, run, clock, lodge, session, pause, cruise, usage,
                                      solo_start, dropin, solofree, lostfinal, killed, loadleave, loss7, loss10, loss120,
-                                     eventloss, quits, crash, hubstop, hubkill, finish, records, release, locked2,
+                                     eventloss, cutworld, cutrace, cuttrick,
+                                     cutfinish, cutload, cutlodge, desync, desync2, killedevent, cutlong, eventquit, lodgeno,
+                                     quits, crash, hubstop, hubkill, finish, records, release, locked2,
                                      peak1race, peak1free, peak2race, peak2free, peak3race, peak3free, spend, stations,
                                      duel, lostrun, lodgefar, lodgeshift, lodgeprobe, lodgefail,
                                      conquered,

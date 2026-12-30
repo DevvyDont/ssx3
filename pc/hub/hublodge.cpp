@@ -585,3 +585,8 @@ extern "C" void PcHubTestStates(void)
                 s->mAttrBits.mVisible ? "shown" : "hidden", s->mpScreen ? "yes" : "none");
     }
 }
+
+int PcHubLodgeOrderRequest(void)
+{
+    return gL.sent;
+}

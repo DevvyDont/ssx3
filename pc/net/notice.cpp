@@ -26,6 +26,7 @@
 
 int GetHashValue32(const char* name) __asm__("GetHashValue32__FPc");
 extern "C" int PcNetReconnectNotice(float* age);                 // pc/net/netgame.cpp
+extern "C" int PcNetOwnLinkLost(void);
 
 extern cGraphicsMan* sNetGrMan __asm__("GrMan");
 extern sDrawState sNetDefaultDrawState __asm__("sDrawState_s_defaultDrawState");
@@ -314,7 +315,8 @@ extern "C" void PcNetHudRender(struct cUIState* state)
     const unsigned short* text;
     if (kind == 1) {
         dim = 0.55f;
-        text = Text(h, "kT_PCNetReconnecting", "RECONNECTING...", buf, 32);
+        text = PcNetOwnLinkLost() ? Text(h, "kT_PCNetYourConnection", "YOUR CONNECTION", buf, 32)   // round CTMDROP1
+                                  : Text(h, "kT_PCNetReconnecting", "RECONNECTING...", buf, 32);
         float u = age - (float)(int)age;                            // a slow pulse while it is drawn
         colour.A *= 0.8f + 0.2f * (u < 0.5f ? u * 2.0f : 2.0f - u * 2.0f);
     } else {

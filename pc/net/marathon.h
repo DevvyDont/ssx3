@@ -90,6 +90,11 @@ int PcNetMarathonReattaching(void);
  * @return 1 put, 0 not (no career world, or no such point in its location's paths)
  */
 int PcNetPathsSession(struct cRider* rider, int id);
+/**
+ * Round CTMDROP1: a career world's @p rider put on the ground at @p pos (x, y, z), facing @p dir (x, y) and sent off as
+ * from a Session point, on the path system rider @p mate rides. @return 1 put, 0 not (no career world)
+ */
+int PcNetPathsBeside(struct cRider* rider, int mate, const float* pos, const float* dir);
 
 /**
  * Round LODGE2: the locations' path systems with a co-op rider's own snapshot (pc/net/snapjoin.cpp). They are host

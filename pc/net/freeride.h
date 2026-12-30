@@ -80,6 +80,8 @@ void PcNetFreeRideFrame(struct cGame* game);
  * or next one (@p next 1: Load), as the multi-rider world keeps them; -1 none, or outside a free ride or Marathon run.
  */
 int PcNetFreeRideRiderLocation(int rider, int next);
+/** Round CTMDROP1: rider @p rider takes rider @p mate's location, next one and sky (it is put beside it). @return 1 */
+int PcNetFreeRideFollow(int rider, int mate);
 
 /** The simulation state the rollback keeps (pc/net/rollback.cpp's set): one page. */
 void PcNetFreeRideRollRange(unsigned int* lo, unsigned int* hi);
