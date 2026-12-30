@@ -1853,6 +1853,31 @@ def cutfinish(r):
     r.hashes("after the finish's cut")
 
 
+def cutline(r):
+    """A cut over the last line of the Race at Snow Jam itself ($CTM_LINE): the bot's finish is the rider's, a medal
+    for both; the event ends with that player gone, so the partner rides on alone, and Rejoin brings both together."""
+    a, b = r.a1, r.b1
+    drop_link(r)
+    seg = go(r, a, 0, 0)
+    if not seg:
+        return
+    log = r.server_log()
+    r.until(lambda: r.ticks(seg) >= int(os.environ.get("CTM_LINE", "33900")) or not r.running(seg), 900, 0.1)
+    b.page = b.log.mark()
+    b.send("env SSX3_NET_SIM=", "cut 20000")
+    over = r.until(lambda: log.find(r"\[ctm\] event over: .*"), 60)
+    bot = log.find(r"slot 1 crossed the finish line at race tick (3\d{4}) \(the bot driving")
+    r.step("the bot rides the lost player over the last line", bot, bot.group(0)[14:80] if bot else "")
+    r.step("a medal and its cash for both", over and len(re.findall(r"medal gold, cash \$[1-9]", over.group(0))) == 2,
+           over.group(0)[-90:] if over else "no end line")
+    nxt = r.next_segment(seg, 60)
+    r.step("the partner rides on alone", nxt and nxt["riders"] == 1 and nxt["kind"] == "world" and r.ridden(nxt), "")
+    if nxt:
+        back(r, b, nxt, "a cut over the last line")
+    r.store_check("after a cut over the last line")
+    r.hashes("after a cut over the last line")
+
+
 def cutload(r):
     """The link cut while the next segment loads."""
     drop_link(r)
@@ -2951,7 +2976,7 @@ SCENARIOS = {f.__name__: f for f in (start, world, vote, apart, grudge, challeng
                                      bigair, superpipe, rival, run, clock, lodge, session, pause, cruise, usage,
                                      solo_start, dropin, solofree, lostfinal, killed, loadleave, loss7, loss10, loss120,
                                      eventloss, cutworld, cutrace, cuttrick,
-                                     cutfinish, cutload, cutlodge, desync, desync2, desyncrace, killedevent,
+                                     cutfinish, cutline, cutload, cutlodge, desync, desync2, desyncrace, killedevent,
                                      cutlong, eventquit, lodgeno, solocut,
                                      quits, crash, hubstop, hubkill, finish, records, release, locked2,
                                      peak1race, peak1free, peak2race, peak2free, peak3race, peak3free, spend, stations,
