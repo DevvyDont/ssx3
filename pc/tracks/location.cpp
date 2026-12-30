@@ -29,6 +29,7 @@
 
 #include "../../host/plat/hostlog.h"
 #include "pc_hook.h"
+#include "../net/promptsound.h"
 #include "tracks.h"
 #include "../net/heapbase.h"
 #include "../controls/players.h"
@@ -168,6 +169,7 @@ extern "C" void PcHook_game_purge(struct cGame* game)
 {
     (void)game;
     PcTracksSoundsPurge();
+    PcPromptSoundsPurge();      // round DUOUI: the Transport request's bank, slot 11 (pc/net/promptsound.cpp)
 }
 
 /** fe_start (cSSXApp::startFELoad: the front end is built, at boot or after the game module): leave location 22. */

@@ -43,6 +43,9 @@ void AudioOutClose(void);
 int PlatAudioHold(int hold);
 /** The allocator's end of the host's SPU2 RAM in 64-byte units (audio.c; hook spu_reverb_area). */
 unsigned int PlatAudioSpuEndUnit(void);
+/** Reads @p n bytes at byte @p at of the file at ISO 9660 path @p path ("DATA/X/Y.BIG") of the user's own disc image
+ *  (SSX3_ISO): for a sound of the disc's that the game has not loaded (pc/net/promptsound.cpp). @return 1 when read */
+int PlatDiscRead(const char* path, unsigned int at, void* buf, unsigned int n);
 
 /** The driver ticks postponed by holds so far (for the log). */
 unsigned int PlatAudioHeldTicks(void);

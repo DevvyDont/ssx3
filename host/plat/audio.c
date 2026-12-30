@@ -272,23 +272,16 @@ static int ReadIso(FILE* f, unsigned char* buf, unsigned int size, unsigned long
     return fseeko(f, (off_t)offset, SEEK_SET) != 0 || fread(buf, 1, size, f) != size;
 }
 
-/**
- * Reads the file at ISO 9660 path @p path ("DIR/DIR/NAME", no version) from the user's disc image (SSX3_ISO); returns
- * a malloc'ed copy and its size in @p size, or NULL with @p why set.
- */
-static unsigned char* ReadDiscFile(const char* path, unsigned int* size, const char** why)
+/** Finds ISO 9660 path @p path ("DIR/DIR/NAME", no version) on the disc image @p f: its sector and size. 0 on success,
+ *  else @p why */
+static int FindOnDisc(FILE* f, const char* path, unsigned int* sector, unsigned int* size, const char** why)
 {
-    const char* iso = getenv("SSX3_ISO");
-    FILE* f = iso ? fopen(iso, "rb") : NULL;
-    unsigned char pvd[2048], *dir = NULL, *data = NULL;
+    unsigned char pvd[2048], *dir = NULL;
     unsigned int lsn, len;
 
-    *why = "the disc image (SSX3_ISO) does not open";
-    if (!f)
-        return NULL;
     *why = "no ISO 9660 volume";
     if (ReadIso(f, pvd, sizeof pvd, 16ull * 2048) || memcmp(pvd + 1, "CD001", 5))
-        goto done;
+        return 1;
     lsn = pvd[156 + 2] | pvd[156 + 3] << 8 | pvd[156 + 4] << 16 | (unsigned int)pvd[156 + 5] << 24;
     len = pvd[156 + 10] | pvd[156 + 11] << 8 | pvd[156 + 12] << 16 | (unsigned int)pvd[156 + 13] << 24;
     while (*path) {
@@ -299,8 +292,10 @@ static unsigned char* ReadDiscFile(const char* path, unsigned int* size, const c
         *why = "a directory does not read";
         free(dir);
         dir = len && len < (1u << 20) ? malloc(len) : NULL;
-        if (!dir || ReadIso(f, dir, len, (unsigned long long)lsn * 2048))
-            goto done;
+        if (!dir || ReadIso(f, dir, len, (unsigned long long)lsn * 2048)) {
+            free(dir);
+            return 1;
+        }
         while (at + 33 < len && !found) {
             unsigned int rec = dir[at], nameLen = rec ? dir[at + 32] : 0;
             if (!rec) {                 // records never cross a sector: on to the next one
@@ -315,21 +310,55 @@ static unsigned char* ReadDiscFile(const char* path, unsigned int* size, const c
             at += rec;
         }
         *why = "not on the disc";
-        if (!found)
-            goto done;
+        if (!found) {
+            free(dir);
+            return 1;
+        }
         path += n + (end ? 1 : 0);
     }
-    *why = "does not read";
-    data = len && len < (1u << 20) ? malloc(len) : NULL;
-    if (data && ReadIso(f, data, len, (unsigned long long)lsn * 2048)) {
-        free(data);
-        data = NULL;
-    }
-    *size = len;
-done:
     free(dir);
+    *sector = lsn;
+    *size = len;
+    return 0;
+}
+
+/**
+ * Reads the file at ISO 9660 path @p path from the user's disc image (SSX3_ISO); returns a malloc'ed copy and its size
+ * in @p size, or NULL with @p why set.
+ */
+static unsigned char* ReadDiscFile(const char* path, unsigned int* size, const char** why)
+{
+    const char* iso = getenv("SSX3_ISO");
+    FILE* f = iso ? fopen(iso, "rb") : NULL;
+    unsigned char* data = NULL;
+    unsigned int lsn, len;
+
+    *why = "the disc image (SSX3_ISO) does not open";
+    if (!f)
+        return NULL;
+    if (!FindOnDisc(f, path, &lsn, &len, why)) {
+        *why = "does not read";
+        data = len && len < (1u << 20) ? malloc(len) : NULL;
+        if (data && ReadIso(f, data, len, (unsigned long long)lsn * 2048)) {
+            free(data);
+            data = NULL;
+        }
+        *size = len;
+    }
     fclose(f);
     return data;
+}
+
+int PlatDiscRead(const char* path, unsigned int at, void* buf, unsigned int n)
+{
+    const char *iso = getenv("SSX3_ISO"), *why;
+    FILE* f = iso ? fopen(iso, "rb") : NULL;
+    unsigned int lsn, len;
+    int ok = f && !FindOnDisc(f, path, &lsn, &len, &why) && at <= len && n <= len - at
+             && !ReadIso(f, buf, n, (unsigned long long)lsn * 2048 + at);
+    if (f)
+        fclose(f);
+    return ok;
 }
 
 /** Little-endian 16 / 32-bit reads. */

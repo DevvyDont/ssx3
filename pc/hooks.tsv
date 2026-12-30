@@ -39,7 +39,7 @@ game_start	src/main/ssxapp.cpp:cSSXApp::startGameLoad	a selected imported track 
 game_load	src/main/game.cpp:cGame::load	a co-op world's heap as every load of it finds it (pc/net/heapbase.cpp; any online race: no overlay request of the last one)	-
 game_focus	src/main/game.cpp:cGame::gainFocus	the same, once the menus are purged: their small blocks' places stay out of the world's (pc/net/heapbase.cpp)	-
 fe_start	src/main/ssxapp.cpp:cSSXApp::startFELoad	location 22 restored when the game module ends (pc/tracks)	-
-game_purge	src/main/game.cpp:cGame::purge	the game module's teardown, before the in-game audio purge: an imported track's sound banks (host memory in slots 8 and 9) are detached, so the purge does not free them as game heap (pc/tracks)	-
+game_purge	src/main/game.cpp:cGame::purge	the game module's teardown, before the in-game audio purge: an imported track's sound banks (host memory in slots 8 and 9) and the Transport request's (slot 11, pc/net/promptsound.cpp) are detached, so the purge does not free them as game heap (pc/tracks)	-
 instance_pool	src/main/game.cpp:cGame::load	an imported track: the instance manager made again with the host's count (spline copies; pc/tracks/pools.cpp)	-
 object_hit	src/ai/ridercollide.cpp:cRider::checkObjectCollisions	SSX 2000's rule: an object's collide script before the response, a soft contact reacts to its rebound (pc/tracks/race.cpp)	-
 race_boot	src/main/ssxapp.cpp:cSSXApp::startFELoad	the boot's character profiles copied at the first front end's start, for descriptor races (pc/net/race.cpp)	-
