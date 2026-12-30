@@ -888,6 +888,7 @@ int PartnerMark(cOVStateHUD1P* h, cAI* ai, int ri, const cRider* r, const cRider
         begun = true;
     }
     if (inView) {
+        x = x < 40.0f ? 40.0f : x > 600.0f ? 600.0f : x;    // (whole at the picture's edge)
         GfxWorldMarkBegin(r, p, toLayout);
         Text(h, label, x, y, s, rgb, alpha, kTagLayer);
         Text(h, line, x, y + 11.0f, s, rgb, alpha, kTagLayer);

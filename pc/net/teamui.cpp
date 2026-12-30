@@ -577,6 +577,8 @@ void PcTableFrame(cUIState* top)
         p.x = m.x = p.x + m.dx;
         p.y = m.y = p.y + m.dy;
     }
+    if (sTab.final && !sTab.upNs && sTab.t.menu[0])
+        Put(top, kMenuRow, sTab.t.menu, 0);     // (its focus names the choice after the fill: "Quit")
     for (int r = 0; r < sTab.t.rows; r++) {     // (the panel's entrance puts the texts' own colours back)
         const int team = sTab.t.row[r].team;
         cUIThing* t = team >= 0 ? Find(top, (sTab.final ? kFinRider : kHeatRider) + r + 1) : 0;
