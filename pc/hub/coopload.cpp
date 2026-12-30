@@ -430,8 +430,11 @@ void PcCoopLoadGame(const PcCoopLoadNow& n)
         memcpy(gLast.rider, gC.rider, sizeof gLast.rider);
     }
     const int mate = 1 - gC.local, there = n.state[mate];
-    const float span = 100.0f - gC.base, share = there >= 0 && there <= 100 ? there : 0.0f;
-    Bars(gC.base + span * n.percent / 100.0f, share > 0.0f ? gC.base + span * share / 100.0f : 0.0f);
+    const float span = 100.0f - gC.base;
+    const bool heard = there >= 0 && there <= 100;
+    if (heard && gC.bar[mate] < gC.base)
+        gC.bar[mate] = gC.base;                 // (its game is at this load too: the steps before it are done)
+    Bars(gC.base + span * n.percent / 100.0f, heard ? gC.base + span * there / 100.0f : 0.0f);
     int state[kSlots];
     state[gC.local] = n.percent >= 100 && n.catchUp == -2 ? (int)kPcHubLoadReady : n.percent;
     state[mate] = gC.partnerRides ? (int)kRiding : there;
