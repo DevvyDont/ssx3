@@ -534,10 +534,11 @@ class Run:
     def of_rider(summ, character):
         return {**summ["account"], **summ["characters"][CR.CHARACTERS[character].lower()]}
 
-    def hashes(self, label):
+    def hashes(self, label, gone=None):
         """Every client's state hashes against the servers' so far: none different, no desync; round K18: every career a
         client made at a commit is one its server wrote. (Not at the server's goodbye, "the segment's end": a client
-        that hears it first is some ticks past the server's last commit; what it predicted there is never stored.)"""
+        that hears it first is some ticks past the server's last commit; what it predicted there is never stored. Nor
+        what GONE, a client cut off as its event ended, wrote as it left: "a quit in heat H ...".)"""
         n = bad = des = 0
         for c in (self.a1, self.b1):
             for p in sorted(c.dir.glob("log*.txt")):
@@ -549,7 +550,8 @@ class Run:
             return {m for p in (self.out / "hub" / "runs").glob("ctm*/server.log") for m in re.findall(
                 r"commit \d+ kind \w+ tick .* base \w+ hash (\w{64})", p.read_text(errors="replace"))}
         mine = [m for c in (self.a1, self.b1) for p in c.dir.glob("log*.txt") for m in re.findall(
-            r"commit \d+ tick -?\d+ slot \d hash (\w{64}) \((?!the segment's end).*a client",
+            r"commit \d+ tick -?\d+ slot \d hash (\w{64}) \((?!the segment's end" +
+            (r"|a quit in heat \d+ of the segment \(the event not decided" if c is gone else "") + r").*a client",
             p.read_text(errors="replace"))]
         self.until(lambda: set(mine) <= servers(), 5)       # (a client runs ahead: the server's line may be on its way)
         theirs = servers()
@@ -1875,7 +1877,10 @@ def cutline(r):
     if nxt:
         back(r, b, nxt, "a cut over the last line")
     r.store_check("after a cut over the last line")
-    r.hashes("after a cut over the last line")
+    stored = r.hublog.find(r"segment 2: co-op commit 1 \(segment\) stored for both careers: \w+ \(.*?\), (\w{12})")
+    r.step("the lost player's game takes the server's career, not its own guess", stored and
+           b.log.find(r"\[hub\] career: " + stored.group(1), b.page), stored.group(1) if stored else "")
+    r.hashes("after a cut over the last line", gone=b)
 
 
 def cutload(r):
