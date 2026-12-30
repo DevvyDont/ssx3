@@ -1362,7 +1362,8 @@ extern "C" int PcHook_freeroam_section(int being, int cmd, int location)
     if (cmd == kCmdUserSelect || cmd == kCmdUserSelectDJ) {
         if (PcCtmWorldOn() && PcRaceTick() >= 0) {  // round K2: a career's station menu leaves the world: a boundary
                                                     // (Transport, the lodge; before the start: ignored, as here)
-            if (PcCtmWorldRiderParked(being) || PcCtmWorldRiderAuto(being) || PcCtmWorldLodgeDoor(being, cmd, sSim.cur[being]))
+            if (PcCtmWorldRiderParked(being) || PcCtmWorldRiderAuto(being)
+                || PcCtmWorldLodgeDoor(being, cmd, sSim.cur[being]))
                 return 1;           // round K12: co-op: a lodge's door parks its rider (the partner rides on)
             if (!PcCtmStationSkip(cmd, sSim.cur[being]))   // round K6: unless the rider rode on from its menu
                 PcCtmBoundary(kPcCtmBoundaryStation, cmd, sSim.cur[being]);
