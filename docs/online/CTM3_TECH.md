@@ -1753,6 +1753,23 @@ proves the trusted pipeline end to end; co-op builds on it.
     is `away: dropped` and waits as before: the 7 s loss still comes back by itself.
   - Points events tie easily between two autopilots (both the same few points, and a tie rides the heat again, up to 8):
     the session script makes the pad jump, grab and spin in them.
+- **DUOUI's notes** (fork pc/net/teams.cpp, teamui.cpp, promptsound.cpp; pc/ctm/coophud.cpp, coopstand.cpp, event.cpp,
+  event_trick.cpp, world.cpp; pc/net/spectate.cpp, colours.cpp, notice.cpp):
+  - **One team table** (`PcTeams`, pc/net/teams.h): each team's riders, name, colour and how it scores (the sum, or place
+    points), given with the event, any number of teams of up to six riders. The rules, the HUD, the tags, the radar and
+    the standings read it; nothing in it knows co-op. One's own team is orange on one's own screen, the others in the
+    table's order.
+  - **Trick events' podium:** the three AI duos have the doubled 1st, 2nd and 3rd scores, the bars as before; the top one
+    is the peak's rival pair, the others riders neither player uses, the same on every machine.
+  - **Prompts are one card** in the radio's box (`PcCardFrame`), one at a time; the radio and the speed give way to it.
+    `PcUiSoundOnce` sounds a prompt once by its key: a tick run again, or a player who comes back to it, hears nothing.
+  - **The mountain's main bank is not the menus':** data/config/banks.inf gives [WORLD] zbxsfx.bnk and [FE]
+    SSX3Menu.bnk. zbxsfx.bnk has no patch 4, 16 or 17, so `MenuSound`'s back, challenge and mail are silent during a
+    ride. A co-op segment's load reads SSX3Menu.bnk and the Transport cutscene's bank (script 166) from the player's
+    disc into slots 6 and 11, which are empty there.
+  - **A bank in host memory must be detached at `game_purge`:** `InGamePurge` unloads every slot and frees its memory as
+    the game's own (T5F5's crash, seen here again at the end of the first segment).
+  - The panels' entrance puts its texts' places and colours back every frame: both are set again each frame.
 - **Before co-op:** K1-K4 and K9. K5-K8 can run beside K9-K10 (other files).
 - **Later:** model B (v2 CTM8, after P4b), a warm server across segments if boundaries feel slow (K0: 3-4 s after
   the server is up, Linux and Windows alike, 2.5 s of it the go's clock sync), re-checking solo logs (b) if the box ever runs short.
