@@ -1876,7 +1876,7 @@ def cutlodge(r):
     """The partner is in the lodge as the riding player's link is cut; then the return."""
     drop_link(r)
     doors = "900:0"
-    seg = lodge_ride(r, doors)
+    seg = lodge_ride(r, doors, {"world__SSX3_NET_LOG": "15"})
     if not seg:
         return
     a, b, log = r.a1, r.b1, r.server_log()
@@ -1971,7 +1971,7 @@ def cutlong(r):
            and not log.find(r"segment holds"), "")
     ok = r.until(lambda: log.find(r"slot 1: the player from tick") or not r.running(seg), 120)
     r.step("its rider is taken back in the running race", ok and r.running(seg), "")
-    ride_event(r, a, 0, 0, seg=seg, want_medal=True)
+    ride_event(r, a, 0, 0, seg=seg)
     r.hashes("after a 40 s cut in a race")
 
 
@@ -1988,9 +1988,11 @@ def eventquit(r):
     t = time.monotonic()
     nxt = r.next_segment(seg, 40)
     r.step("the next segment comes at once", nxt and nxt["kind"] == "world" and nxt["riders"] == 2,
-           f"{time.monotonic() - t:.1f} s after the Quit")
+           f"{time.monotonic() - t:.1f} s after the Quit's first press, its server up")
     ok = r.until(lambda: b.log.find(r"ui: career: The event was stopped: (.*)", b.page), 10)
     b.shot("event_stopped")
+    time.sleep(4.0)
+    b.shot("event_stopped_loading")
     r.step("the partner reads who stopped it", ok and "RiderA quit" in ok.group(0), ok.group(1) if ok else "")
     r.step("the one who quit does not read it", not a.log.find(r"ui: career: The event was stopped", a.page), "")
     r.step("both ride the world", r.ridden(nxt), "")

@@ -94,6 +94,8 @@ struct HandOff {
     bool left;                  ///< round LODGE2: this player left that segment, its partner riding on (the lodge)
     bool lost;                  ///< round CTMDROP1: this client lost that segment's server (the hub may say it runs)
     char mate[kPcHubNameMax];   ///< round CTMDROP1: the last co-op session's partner (after a Quit: the way back)
+    char stopped[96];           ///< round CTMDROP1: why the last event was cut short, on the page until the next segment
+    int stoppedBack;            ///< ... is back in its turn (`back` then)
     int back;                   ///< segments this process came back from (hub_return)
     bool racing;                ///< a segment's game module was started (its return is a segment's)
     char failWhy[120];          ///< the newest hand-off failure (the page's popup)
@@ -592,15 +594,21 @@ void PcHubCtmLost(void)
 void PcHubCtmEventStopped(void)
 {
     const PcHubCtm& s = PcHubGetCtm();
-    char line[96];
+    char* line = gHo.stopped;
+    const int size = sizeof gHo.stopped;
     if (!s.partner[0])
         return;                             // (solo: the player's own Quit; in co-op the one who quits leaves at once)
     if (s.known && s.state == kPcHubCtmParked)
-        snprintf(line, sizeof line, "The event was stopped: %s", s.note[0] ? s.note : "the service ended it.");
+        snprintf(line, size, "The event was stopped: %s", s.note[0] ? s.note : "the service ended it.");
     else
-        snprintf(line, sizeof line, "The event was stopped: %s quit.", s.partner);
-    PcHubToastNow(line, kPcUiToneInfo);
+        snprintf(line, size, "The event was stopped: %s quit.", s.partner);
+    gHo.stoppedBack = gHo.back + 1;         // (this one's return comes after)
     HostLog("hub", "ui: career: %s", line);
+}
+
+const char* PcHubCtmStoppedLine(void)
+{
+    return gHo.stopped[0] && gHo.back <= gHo.stoppedBack ? gHo.stopped : 0;
 }
 
 int PcHubCtmTestOpen(void)
@@ -1020,6 +1028,8 @@ struct cPCHubCareer : public cFEState {
             PcUiRect pic = {p.x + 30.0f, p.y + 130.0f, 300.0f, 150.0f};
             if (loc >= 0 && loc <= 16 && PcHubUiCoursePicture(loc, 0, uv))
                 PcUiImage(pic, uv, PcUiAlpha(kPcUiWhite, in), 10.0f, false);
+            if (PcHubCtmStoppedLine())
+                PcUiText(p.x + 30.0f, p.y + 314.0f, 24.0f, PcUiAlpha(kPcUiAmber, in), PcHubCtmStoppedLine(), 0);
             PcUiSpinner(p.x + p.w - 70.0f, p.y + p.h - 70.0f, 26.0f);
             PcUiText(p.x + 30.0f, p.y + p.h - 84.0f, 26.0f, PcUiAlpha(gHo.unreachable ? kPcUiAmber : kPcUiMuted, in),
                      gHo.unreachable ? "Can't reach SSX 3 Online" : s.state == kPcHubCtmWaiting ? "Waiting for a server"

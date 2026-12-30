@@ -459,9 +459,13 @@ void Panel(const PcUiRect& p, float in, int localPercent, unsigned int now)
     const char* const* tips;
     int tipCount = Tips(d, &tips);
     const char* tipText = tips[(gLoad.race > 0 ? gLoad.race - 1 : 0) % tipCount];
-    float th = PcUiTextHeight(p.w - 2.0f * pad, 20.0f, tipText);
+    const char* stopped = d.ctm.on ? PcHubCtmStoppedLine() : 0;     // round CTMDROP1: why the last event ended
+    if (stopped)
+        tipText = stopped;
+    const float tipS = stopped ? 24.0f : 20.0f;
+    float th = PcUiTextHeight(p.w - 2.0f * pad, tipS, tipText);
     float by = p.y + p.h - pad - th;
-    PcUiTextWrap(x, by, p.w - 2.0f * pad, 20.0f, PcUiAlpha(0xFFF6EACFu, in), tipText, 0);
+    PcUiTextWrap(x, by, p.w - 2.0f * pad, tipS, PcUiAlpha(stopped ? kPcUiAmber : 0xFFF6EACFu, in), tipText, 0);
     PcUiRect rule = {x, by - 12.0f, p.w - 2.0f * pad, 1.0f};
     PcUiBox(rule, PcUiAlpha(0x40F5D678u, in), PcUiAlpha(0x40F5D678u, in), false, 0.0f, 0, 0.0f);
     by -= 12.0f + 14.0f + 21.0f;

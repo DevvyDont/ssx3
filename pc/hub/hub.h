@@ -1928,6 +1928,8 @@ int PcHubCtmOrder(const char* json);
 int PcHubLodgeOrderRequest(void);
 /** Round CTMDROP1: the segment's server is lost to this client: the hub hands the same segment on again if it runs. */
 void PcHubCtmLost(void);
+/** Round CTMDROP1: why the last career event was cut short, for the loading screen of the segment after it, or 0. */
+const char* PcHubCtmStoppedLine(void);
 /** 1 while a CTM session is on for this player (waiting, starting, running, ending or parked). */
 int PcHubCtmActive(void);
 /** 1 while the CTM hand-off waits for or starts a segment (the career page shows the loading card). */
