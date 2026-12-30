@@ -1849,7 +1849,7 @@ def cuttrick(r):
 
 def cutfinish(r):
     """A cut over the last heat's finish of the Race at Snow Jam ($CTM_FINISH: the race tick, from a run before)."""
-    cut_event(r, 0, 0, [(int(os.environ.get("CTM_FINISH", "9000")), [r.b1], 8000)], "finish", want_medal=True)
+    cut_event(r, 0, 0, [(int(os.environ.get("CTM_FINISH", "33300")), [r.b1], 8000)], "finish", want_medal=True)
     r.hashes("after the finish's cut")
 
 
