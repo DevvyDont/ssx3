@@ -89,7 +89,8 @@ struct Cover {
     bool page;                  ///< the career page waits for the part (its update said so)
     bool quiet;                 ///< the front end's menu music was not started
     int retry;
-    bool catchUp;               ///< the part's catch-up runs behind the screen (back from the lodge, a rejoin)
+    bool catchUp;               ///< the part's catch-up runs behind the screen (back from the lodge, a rejoin),
+    bool wasCatchUp;            ///< ... and did at the last picture
 } gC;
 
 /** The last co-op part this process loaded: what its end needs once the race is gone. */
@@ -336,12 +337,13 @@ void Draw(const int state[kSlots], const char* line, unsigned int lineC, float i
     const int frame = GrMan ? GrMan->getCurrentFrameCount() : 0;
     if (!gC.drawn++)
         gC.firstFrame = frame - 1;
-    else if (gC.catchUp)
+    else if (gC.catchUp || gC.wasCatchUp)
         gC.firstFrame += frame - gC.lastFrame - 1;      // (the frames of ticks run again: counted, never shown)
     else if (frame - gC.lastFrame > 1)
         HostLog("hub", "co-op loading: %d pictures not its own at %.2f s (step %d)", frame - gC.lastFrame - 1,
                 MsSince(gC.openNs) / 1000.0, gC.step);
     gC.lastFrame = frame;
+    gC.wasCatchUp = gC.catchUp;
 }
 
 /** The local bar goes to @p goal (it never goes back), the partner's to @p other. */
@@ -398,8 +400,12 @@ void PcCoopLoadGame(const PcCoopLoadNow& n)
 {
     PcRaceDesc d;
     const bool desc = PcRaceGetDesc(&d) && d.ctm.on == 2;
-    if (!gC.step)
+    if (!gC.step) {
         Open(kGame, "the next part's load");
+        HubSays(true);                          // (the hand-off came before the page's first word: the lodge's Continue)
+        const PcHubCtm& s = PcHubGetCtm();
+        gC.partnerRides = s.known && s.partner[0] && !s.partnerAway[0] && s.number && s.joins > 0;
+    }
     if (gC.step != kGame) {
         GoTo(kGame);
         gC.base = gC.bar[gC.local];
