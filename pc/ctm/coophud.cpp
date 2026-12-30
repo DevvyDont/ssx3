@@ -439,8 +439,12 @@ void TrickList(cOVStateHUD1P* h, int view)
     int heat;
     if (!PcCtmTrickTable(score, own, &heat, 1))
         return;
-    for (int i = 0; i < kTeams; i++)
+    unsigned int most = 0;
+    for (int i = 0; i < kTeams; i++) {
         total[i] = heat >= 3 ? score[i][2] : score[i][0] + score[i][1];
+        most = total[i] > most ? total[i] : most;
+    }
+    const float right = most >= 1000000 ? 225.0f : most >= 100000 ? 205.0f : 190.0f;    // (clear of DUO)
     float duo[4];
     OwnColour(view, duo);
     PcTeamGroup(20.0f, 20.0f);
@@ -455,7 +459,7 @@ void TrickList(cOVStateHUD1P* h, int view)
         char text[16];
         if (best == 0) {
             const float bar[4] = {0.31f, duo[1], duo[2], duo[3]};
-            PcTeamQuad(h, 20.0f, y, 172.0f, 22.0f, bar, 9);
+            PcTeamQuad(h, 20.0f, y, right - 18.0f, 22.0f, bar, 9);
             PcTeamText(h, 0, "DUO", 20.0f, y, -1, 1.0f, duo, 10);
         } else {
             snprintf(text, sizeof text, "%d", row + 1);
@@ -463,7 +467,7 @@ void TrickList(cOVStateHUD1P* h, int view)
             PcTeamText(h, 0, Suffix(row + 1), row ? 42.0f : 34.0f, y + 2.0f, -1, 0.5f, kWhite, 10);
         }
         snprintf(text, sizeof text, "%u", total[best]);
-        PcTeamText(h, 0, text, 190.0f, y, 1, 1.0f, best ? kWhite : duo, 10);
+        PcTeamText(h, 0, text, right, y, 1, 1.0f, best ? kWhite : duo, 10);
     }
     char name[32], line[48];
     Name(1 - view, name, sizeof name);

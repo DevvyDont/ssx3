@@ -228,8 +228,10 @@ void PcUiSoundOnce(int sound, int key, const char* what)
     sKeys[sKeyAt] = key;
     sKeyAt = (sKeyAt + 1) % kKeys;
     sKeyCount++;
-    if (sound <= kPcUiSilent || sound > kPcUiPanel)
+    if (sound <= kPcUiSilent || sound > kPcUiPanel) {
+        HostLog("card", "sound: the screen's own for \"%s\", prompt %08x", what, (unsigned int)key);
         return;
+    }
     const int was = PcSndSeamPresentation(1);
     unsigned int rng[6];                                    // (a sound may draw the presentation's generator)
     memcpy(rng, BXrandom, sizeof rng);
@@ -488,7 +490,7 @@ void PcTableHeatFill(cUIState* state, const PcTable* t)
                 TeamArgb(w->team, argb);
             cUIText* x = Put(state, kBase[c] + r + 1, w ? w->cell[c] : 0, argb);
             if (x && c == 1)
-                Fit(x, w->cell[c], (t->wide ? 220.0f : 190.0f) - (w->member ? 18.0f : 0.0f));
+                Fit(x, w->cell[c], (t->wide ? 255.0f : 190.0f) - (w->member ? 18.0f : 0.0f));
         }
         if (w && w->member)
             MoveBy(state, kHeatRider + r + 1, 12.0f, 0.0f);
