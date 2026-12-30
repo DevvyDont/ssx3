@@ -1336,7 +1336,7 @@ proves the trusted pipeline end to end; co-op builds on it.
     name and distance over the rider; off the picture "< NAME  DIST" or "NAME  DIST >" under the timer's band (y 88,
     x 200-440), the slot's colour, dimmed with "Lodge" / "Away" when parked. Distances in the game's units (MPH
     players get ft / mi).
-  - The loading screen's outfit line: worn bolts whose definition has an equip category (`categoryId >= 0`), up to
+  - (Gone since round COOPLOAD, with money, collectibles and medals.) The loading screen's outfit line: worn bolts whose definition has an equip category (`categoryId >= 0`), up to
     four, as the equip screen names them. The bolt library has names only while the load starts (the race's own
     library, loaded during the load, has none), so the first names read stay for that slot's character.
   - Results for two read K11's numbers (`PcCtmEventCoopResult`: the run, heat, next, places, the duo's place and
@@ -1770,6 +1770,26 @@ proves the trusted pipeline end to end; co-op builds on it.
   - **A bank in host memory must be detached at `game_purge`:** `InGamePurge` unloads every slot and frees its memory as
     the game's own (T5F5's crash, seen here again at the end of the first segment).
   - The panels' entrance puts its texts' places and colours back every frame: both are set again each frame.
+- **COOPLOAD's notes** (fork pc/hub/coopload.cpp, new; hubload.cpp, hubreturn.cpp, hubctm.cpp; pc/net/prerace.cpp;
+  pc/ctm/world.cpp, coophud.cpp; hooks `fe_render`, `game_preload_2d`):
+  - **There were three screens in a row, not two**, each another module's: the game's own front-end load screen (1 s),
+    the career page with "Loading" (13.5 s here), the next part's loading screen (4 s): 18 to 19.5 s. After an event the
+    results were held 6 s on the way out as well. Now one cover (`coopload.cpp`) draws in all four modules' frames from
+    the first frame after the part to the crossfade into the ride; no module fades under it.
+  - **The next part is known at once:** a world's end knows its own reason (`PcCtmWorldNext`: Transport's place, the
+    gate's event), an event's end goes back to the mountain at that event's place. The hub's segment corrects it when it
+    differs. The riders and their attributes come from the ended part's record, then from the new careers' files.
+  - **What the wait is:** the next segment's server, a new process: about 5 s of start, 3 s of load, then the hash of the
+    disc's simulation data (188.9 MB), of which about 6 s are waited for on this PC; it listens only then. The clients'
+    own load is 0.5 s, the go's clock lead 2.75 s. The hash known per release and disc would save its 6 s with no
+    change to the segment change; a server started ahead, up to 5 s more. Neither is done.
+  - **When it does not take over:** the partner is gone or away, the session is parked or ends: the results, the career
+    page and its dialogs as before. After 45 s with no server the page shows again.
+  - **The start waits for the partner** (one skipped the opening, the other has not): a card names the event and
+    "Waiting for NAME" after 1 s, in DUOUI's box, in place of the lobby's line.
+  - **The lodge:** going in, the same screen says "Lodge" and the station, the partner RIDING; coming back, only this
+    player loads. A catch-up's frames there are counted by the renderer but never shown.
+  - `ctm_session.py --scenario start,loads` counts the pictures between two rides and those that were the cover's.
 - **Before co-op:** K1-K4 and K9. K5-K8 can run beside K9-K10 (other files).
 - **Later:** model B (v2 CTM8, after P4b), a warm server across segments if boundaries feel slow (K0: 3-4 s after
   the server is up, Linux and Windows alike, 2.5 s of it the go's clock sync), re-checking solo logs (b) if the box ever runs short.
