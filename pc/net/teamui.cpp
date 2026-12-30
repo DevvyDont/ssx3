@@ -218,7 +218,7 @@ void PcUiSoundOnce(int sound, int key, const char* what)
     static const struct {
         const char* name;
         int bank, patch;
-    } kSounds[] = {{"none", 0, 0}, {"Transport request (the M-Comm's)", kPcPromptMComm, 0},
+    } kSounds[] = {{"none", 0, 0}, {"Transport request (the M-Comm's)", kPcPromptMComm, 1},
                    {"question (challenge)", kPcPromptMenus, 16}, {"news (mail)", kPcPromptMenus, 17},
                    {"accept (forward)", kPcPromptMain, 3}, {"decline (back)", kPcPromptMenus, 4},
                    {"refused (error)", kPcPromptMain, 13}, {"panel (overlay)", kPcPromptMain, 18}};
