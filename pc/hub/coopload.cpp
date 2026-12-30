@@ -89,6 +89,7 @@ struct Cover {
     bool page;                  ///< the career page waits for the part (its update said so)
     bool quiet;                 ///< the front end's menu music was not started
     int retry;
+    bool catchUp;               ///< the part's catch-up runs behind the screen (back from the lodge, a rejoin)
 } gC;
 
 /** The last co-op part this process loaded: what its end needs once the race is gone. */
@@ -335,6 +336,8 @@ void Draw(const int state[kSlots], const char* line, unsigned int lineC, float i
     const int frame = GrMan ? GrMan->getCurrentFrameCount() : 0;
     if (!gC.drawn++)
         gC.firstFrame = frame - 1;
+    else if (gC.catchUp)
+        gC.firstFrame += frame - gC.lastFrame - 1;      // (the frames of ticks run again: counted, never shown)
     else if (frame - gC.lastFrame > 1)
         HostLog("hub", "co-op loading: %d pictures not its own at %.2f s (step %d)", frame - gC.lastFrame - 1,
                 MsSince(gC.openNs) / 1000.0, gC.step);
@@ -434,6 +437,7 @@ void PcCoopLoadGame(const PcCoopLoadNow& n)
     state[mate] = gC.partnerRides ? (int)kRiding : there;
     char line[64] = "";
     unsigned int c = kPcUiWhite;
+    gC.catchUp = n.catchUp > -2;
     const int left = n.deadlineMs >= 0 ? (n.deadlineMs + 999) / 1000 : -1;
     if (n.catchUp > -2) {
         if (n.catchUp >= 0)
