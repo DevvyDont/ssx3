@@ -112,6 +112,13 @@ struct cLoadScreen;
 PC_HOOK_DECL_INT(fe_preload_2d, (struct cPreFELoadScreen* screen));
 PC_HOOK_DECL_INT(fe_load_2d, (struct cFELoadScreen* screen));
 PC_HOOK_DECL_INT(fe_load_hold, (struct cLoadScreen* screen));
+/* Round COOPLOAD: co-op Conquer the Mountain's one loading screen between two parts (pc/hub/coopload.cpp), in the two
+ * modules between the ones above that have no online screen: fe_render (cRealFE::render, before its fade) nonzero drew
+ * the frame, closed; game_preload_2d (cPreGameLoadScreen::render) nonzero skips the load indicator. 0 everywhere else. */
+struct cRealFE;
+struct cPreGameLoadScreen;
+PC_HOOK_DECL_INT(fe_render, (struct cRealFE* fe));
+PC_HOOK_DECL_INT(game_preload_2d, (struct cPreGameLoadScreen* screen));
 /* cGame::update's 30 fps lock (cAppMan::mLock30Fps: split screen, or a painted area), kept or lifted by the setting
  * ps2_30fps_lock (pc/framerate.cpp); @p views is the number of views (2: split screen). */
 PC_HOOK_DECL(game_lock30fps, (int* lock, unsigned int views));

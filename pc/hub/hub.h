@@ -1184,6 +1184,8 @@ struct PcHubCtm {
     char orderWhy[160];         ///< a refused order's reason (the shop job's)
     // round K12: a co-op session (its `coop`): the partner, and who is away (dropped, lodge, joining; "": riding)
     char partner[kPcHubNameMax];
+    int coopSlot;               ///< round COOPLOAD: this player's slot in it (0 the host)
+    int partnerCharacter;       ///< ... and the partner's rider (-1: not said)
     char away[12];              ///< this player away (its view: parked; Continue rejoins)
     char partnerAway[12];
     int runs;                   ///< round CTMDROP1: the segment that runs now, away or not (0: none; -1: not said)
@@ -1934,6 +1936,12 @@ const char* PcHubCtmStoppedLine(void);
 int PcHubCtmActive(void);
 /** 1 while the CTM hand-off waits for or starts a segment (the career page shows the loading card). */
 int PcHubCtmHandingOff(void);
+/**
+ * Round COOPLOAD: the session's next segment as the hub has it, newer than the one last ridden here: its PcHubCtmKind,
+ * event (4-11, else 0) and place. @p page: the career page is up, so the segment handed on last is the next one too.
+ * @return 1 when known
+ */
+int PcHubCtmNext(int page, int* kind, int* event, int* location);
 /**
  * Each frame (PcHubUpdate): the CTM hand-off. A live segment (career.segment) brings its career file
  * (GET /v1/career/file, cached under the save folder's pc/ctm), gives it to pc/ctm (PcCtmProvide) and hands the

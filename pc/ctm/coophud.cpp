@@ -78,6 +78,7 @@ extern "C" void PcNetCardEnd(void);
 extern "C" int cRenderToggles_m_DisableHUD;             // the debug menu's HUD toggle
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" int PcNetReconnectNotice(float* age);        // pc/net/netgame.cpp: 1 reconnecting, 2 reconnected
+extern "C" int PcPreRaceWaitMs(void);                  // pc/net/prerace.cpp: this machine waits at the start
 extern "C" int PcNetOwnLinkLost(void);
 extern "C" unsigned long long HostMonotonicNs(void);
 extern tBEOptionDB cBEOptionInterface_mOption;          // the game's options (iUseMetricUnits: the HUD's speed)
@@ -89,7 +90,8 @@ enum {
     kBoltWorn = 4,                  ///< tBEProfileBolt::flags: worn (saved; pc/hub/hublodge.cpp kWorn)
     kStartTick = 240,               ///< the segment's start notice: 4 s into the ride (the load screen's fade gone)
     kNoticeTicks = 180,             ///< a notice's time on the screen in race ticks (3 s)
-    kFinishWaitMs = 700             ///< the wait at the finish: across the line this long
+    kFinishWaitMs = 700,            ///< the wait at the finish: across the line this long
+    kStartWaitMs = 1000             ///< the wait at the start: at the barrier this long (both there: it is short)
 };
 const float kPausedX = 352.0f;      ///< round K16: the card beside the pause menu's rows (PausedDraw)
 const float kPausedTop = 96.0f;
@@ -327,6 +329,28 @@ int FinishCard(int view, PcCard* c)
     return 1;
 }
 
+/** At the start with the partner still loading, or still in the opening this player skipped (round COOPLOAD). */
+int StartCard(int view, PcCard* c)
+{
+    static int n, was;
+    const bool on = PcPreRaceWaitMs() > kStartWaitMs;
+    n += on && !was;
+    was = on;
+    if (!on)
+        return 0;
+    char name[32], head[24], text[72];
+    Name(1 - view, name, sizeof name);
+    if (PcCtmEventOn())
+        EventHead(head, sizeof head);
+    else
+        snprintf(head, sizeof head, "START");
+    snprintf(text, sizeof text, "%s|_Waiting for %s", head, name);
+    CardText(c, text);
+    c->key = Key(44, n);
+    c->sound = kPcUiNews;
+    return 1;
+}
+
 /** The question (or its wait, its answer) this player has now. @return 1 with @p c */
 int QuestionCard(int view, PcCard* c)
 {
@@ -337,7 +361,7 @@ int QuestionCard(int view, PcCard* c)
         c->key = Key(c->key >> 24, c->key & 0xFFFFFF);
         return 1;
     }
-    return FinishCard(view, c);
+    return StartCard(view, c) || FinishCard(view, c);
 }
 
 /** The notice to show now (null: none): one at a time, after the radio's own card. */

@@ -414,6 +414,8 @@ bool cRealFE::render()
     if (mWaitRenderNum != 0) {
         mWaitRenderNum -= 1;
     }
+    if (PC_HOOK_HANDLED(fe_render, this)) // PC: co-op Conquer the Mountain's loading screen (pc/hub/coopload.cpp)
+        return true;
     if (drawFade() != 0) {
         GrMan->DrawFrame();
         return true;

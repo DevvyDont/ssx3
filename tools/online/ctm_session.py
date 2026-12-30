@@ -82,9 +82,10 @@ class Client:
     """One player's game: a folder of its own (saves, settings, log), its control file, its process; `runs` counts the
     processes (a killed game started again keeps its folder: the same player)."""
 
-    def __init__(self, run, name, character):
+    def __init__(self, run, name, character, key="a"):
         self.run, self.name, self.character = run, name, character
-        self.key = name[-1].lower()
+        self.sending = threading.Lock()
+        self.key = key
         self.dir = run.cdir / f"c{self.key}"
         self.dir.mkdir(parents=True, exist_ok=True)
         (self.dir / "settings.ini").write_text("")
@@ -136,6 +137,10 @@ class Client:
 
     def send(self, *cmds, wait=6):
         """Test control commands (pc/testctl.cpp), waited until the game took them. @return 1 when it did"""
+        with self.sending:                      # (a thread's pictures beside the scenario's presses)
+            return self.send_now(cmds, wait)
+
+    def send_now(self, cmds, wait):
         end = time.monotonic() + wait
         while self.ctl.exists() and time.monotonic() < end:
             time.sleep(0.05)
@@ -208,7 +213,7 @@ class Run:
         self.host, self.cdir, self.wtemp = "127.0.0.1", self.out, None
         if a.windows:
             self.win_setup()
-        self.a1, self.b1 = Client(self, "RiderA", a.char_a), Client(self, "RiderB", a.char_b)
+        self.a1, self.b1 = Client(self, a.name_a, a.char_a), Client(self, a.name_b, a.char_b, "b")
         self.c1 = None                      # a third player (scenario third)
         self.solo = False                   # the first player rides alone (solo_start)
         self.still = False                  # nobody rides between two events (wononly)
@@ -1103,7 +1108,10 @@ def lodge(r):
     a, b = r.a1, r.b1
     b.send("auto 0", "pad 23=1")                # (it brakes: idle, it slides into an event gate within a minute)
     a.send("auto 0", "pad 22=1")
+    done = threading.Event()
+    watch_loads(r, done, "lodge")
     lodge_visit(r, seg, a, b, doors, "screens")
+    done.set()
     lodge_visit(r, seg, b, a, doors, "attr:0:1,first")
     lodge_visit(r, seg, a, b, doors, "")
     r.hashes("after three lodge visits")
@@ -1412,6 +1420,70 @@ def slopestyle(r):
 def bigair(r):
     """The co-op Big Air at Crow's Nest (the points: a test switch)."""
     ride_event(r, r.a1, 8, 3, scores=("250000,300000,400000", "250000,300000,400000"), want_medal=True, shots="air")
+
+
+def watch_loads(r, done, name):
+    """Until DONE is set, in a thread per player: each way from one part to the next, from the ended race to the ride:
+    its times by the game's log, a picture about every 0.7 s (--frames). @return {player: [(times, screen's line)]}"""
+    got = {c.name: [] for c in r.players()}
+    steps = (("menus", r"^\[hub\] ui: the career page opens"), ("load", r"^\[hub\] loading: pc/ui's loading screen"),
+             ("loaded", r"^\[hub\] loading: the race's load took"), ("ride", r"^\[hub\] loading: the crossfade: the race's"),
+             ("end", r"^\[hub\] loading: the crossfade done"), ("closed", r"co-op loading: the screen closes"))
+
+    def follow(c):
+        mark, n = c.log.mark(), 0
+        while not done.is_set():
+            if not c.log.find(r"^\[race\] back to the menus|co-op loading: the screen opens", mark):
+                time.sleep(0.02)
+                continue
+            n, t0, at, shot, k = n + 1, time.monotonic(), {}, 0.0, 0
+            while not at.keys() & {"end", "closed"} and not done.is_set() and time.monotonic() - t0 < 60:
+                for key, rx in steps:
+                    if key not in at and c.log.find(rx, mark):
+                        at[key] = time.monotonic() - t0
+                if r.a.frames and n <= 3 and k < 24 and time.monotonic() - shot > 0.6:
+                    k, shot = k + 1, time.monotonic()
+                    c.shot(f"{name}{n}_{k:02d}_{shot - t0:04.1f}s")
+                time.sleep(0.02)
+            m = c.log.find(r"co-op loading: the screen closes \((.*?)\) after ([\d.]+) s: (.*); (\d+) of (\d+) pictures",
+                           mark)
+            got[c.name].append((at, m))
+            r.note(f"  {c.name}: from the ended part to the ride: "
+                   + ", ".join(f"{k} {v:.1f} s" for k, v in at.items()) + (f"; {m.group(0)}" if m else ""))
+            mark = c.log.mark()
+    for c in r.players():
+        threading.Thread(target=follow, args=(c,), daemon=True).start()
+    return got
+
+
+def loads(r):
+    """One loading screen between two parts (round COOPLOAD): mountain -> mountain, mountain -> event, event ->
+    mountain (a Big Air, the points a test switch); every picture between the two rides is that screen's."""
+    done = threading.Event()
+    got = watch_loads(r, done, "load")
+    go(r, r.a1, 0)
+    time.sleep(3)
+    mark, card = r.a1.log.mark(), []
+
+    def skip():                                 # (the first player skips the event's opening: it waits at the start)
+        if r.until(lambda: r.a1.log.find(r"loading: the crossfade done", mark), 90, 0.05):
+            time.sleep(0.5)
+            r.a1.send("press cross")
+            card.append(r.until(lambda: r.a1.log.find(r"^\[card\] .*Waiting for " + r.b1.name, mark), 15, 0.05))
+            time.sleep(0.6)
+            r.a1.shot("start_waits")
+    t = threading.Thread(target=skip, daemon=True)
+    t.start()
+    ride_event(r, r.b1, 8, 3, scores=("250000,300000,400000", "250000,300000,400000"))
+    t.join(5)
+    r.step(f"{r.a1.name} skipped the opening and reads who the start waits for", card and card[0], "")
+    time.sleep(3)
+    done.set()
+    for who, ways in got.items():
+        r.step(f"{who}: one loading screen, whole, on each of 3 ways", len(ways) == 3 and all(
+            m and m.group(1) == "the ride" and int(m.group(4)) >= int(m.group(5)) > 0 for _, m in ways),
+            "; ".join(f"{m.group(4)} of {m.group(5)} pictures in {m.group(2)} s" if m else "none" for _, m in ways))
+    r.hashes("after three ways")
 
 
 def superpipe(r):
@@ -2478,7 +2550,7 @@ def third(r):
     r.hub_start()
     r.usage_start()
     a, b = r.a1, r.b1
-    c = r.c1 = Client(r, "RiderC", 9)
+    c = r.c1 = Client(r, "RiderC", 9, "c")
     # RiderC first: a friend of RiderA's, then away (two games at a time); the party of three with RiderB away
     c.start(f"signin,name:{c.name},signedin,accept:{a.name},friends:1,acceptinvite,party:2")
     r.until(lambda: c.log.find(r"http: signed in to") or not c.alive(), 90)
@@ -2978,7 +3050,7 @@ def hold(r):
 
 
 SCENARIOS = {f.__name__: f for f in (start, world, vote, apart, grudge, challenges, race, watch, race2, slopestyle,
-                                     bigair, superpipe, rival, run, clock, lodge, session, pause, cruise, usage,
+                                     loads, bigair, superpipe, rival, run, clock, lodge, session, pause, cruise, usage,
                                      solo_start, dropin, solofree, lostfinal, killed, loadleave, loss7, loss10, loss120,
                                      eventloss, cutworld, cutrace, cuttrick,
                                      cutfinish, cutline, cutload, cutlodge, desync, desync2, desyncrace, killedevent,
@@ -3029,6 +3101,9 @@ def main():
                     "REAL_TIME")
     ap.add_argument("--commit", type=int, default=3600, help="ticks between a world segment's commits")
     ap.add_argument("--sandbox", action="store_true", help="the servers in the box's sandbox (race_sandbox.py)")
+    ap.add_argument("--name-a", default="RiderA", help="the first player's name (letters and digits, 16 at most: a long "
+                    "one for the pictures; some scenarios look for the default)")
+    ap.add_argument("--name-b", default="RiderB", help="the second player's")
     ap.add_argument("--char-a", type=int, default=6, help="the first player's rider (0-9; not 4: the offline table's "
                     "default, which hid the lodge storing points on the offline rider)")
     ap.add_argument("--char-b", type=int, default=3, help="the second player's rider (0-9)")

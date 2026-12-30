@@ -22,6 +22,7 @@
 #define SKIP_ASM 1
 #define HOST 1
 #include "pc_hook.h"
+#include "coopload.h"
 #include "hub.h"
 #include "hubpage.h"
 #include "hubui.h"
@@ -402,7 +403,8 @@ extern "C" int PcHook_hub_return(struct cUIEngine* ui)
         // round K5: an online Conquer the Mountain segment came back (a boundary: the server's goodbye): the career
         // page, where the next segment's hand-off starts (pc/hub/hubctm.cpp), or how the session ended
         ui->mStateStack.push(PcHubNewCareer(ui));
-        PcFeMenuMusic("the career page");
+        if (!PcCoopLoadOn())    // (round COOPLOAD: its loading screen goes on over the page; the page starts it)
+            PcFeMenuMusic("the career page");
         PcHubReturnOpened();    // round K15: an event's results dissolve over the page
         HostLog("hub", "back from race %d: a career segment: the career page; the account asked again (request %d)",
                 gRace.raceId, meReq);

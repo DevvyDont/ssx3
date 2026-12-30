@@ -37,6 +37,7 @@
 #include "hub.h"
 #include "hubpage.h"
 #include "hubui.h"
+#include "coopload.h"
 #include "../classic.h"
 #include "../ctm/coophud.h"
 #include "../net/nethub.h"
@@ -464,12 +465,18 @@ int Frame(float out)
 extern "C" int PcHook_fe_preload_2d(struct cPreFELoadScreen* screen)
 {
     (void)screen;
+    if (PcCoopLoadLeaving())
+        return PcCoopLoadFrame(false);      // round COOPLOAD: a co-op part's end: the loading screen from here on
     return Frame(0.0f);
 }
 
 /** fe_load_2d (cFELoadScreen::render): after an online race, the results instead of the front-end load screen. */
 extern "C" int PcHook_fe_load_2d(struct cFELoadScreen* screen)
 {
+    if (PcCoopLoadLeaving()) {
+        gRet.feLoad = screen;
+        return PcCoopLoadFrame(true);
+    }
     if (gRet.step == kShown && screen)
         gRet.feLoad = screen;   // (cFELoadScreen : cLoadScreen)
     if (gRet.step == kFadeOut)
@@ -484,6 +491,11 @@ extern "C" int PcHook_fe_load_2d(struct cFELoadScreen* screen)
  */
 extern "C" int PcHook_fe_load_hold(struct cLoadScreen* screen)
 {
+    if (screen && screen == gRet.feLoad && PcCoopLoadLeaving()) {
+        screen->FadeTimer = 0.2f;   // round COOPLOAD: nothing to read here: the front end at once, with no fade
+        HostLog("hub", "back to the menus: the front end is loaded: the co-op loading screen goes on");
+        return 0;
+    }
     if (gRet.step == kFadeOut && screen == gRet.feLoad && screen->FadeTimer >= 0.2f)
         gRet.step = kDone;      // (its fade to black is whole: cFadeScreen::loseFocus passes, the screen leaves now)
     if (gRet.step != kShown || !screen || screen != gRet.feLoad)

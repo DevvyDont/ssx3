@@ -62,6 +62,7 @@
 #include "race.h"
 #include "replayview.h"
 #include "spectate.h"
+#include "../ctm/ctm.h"
 #include "../freecam.h"
 #include "../tracks/thumbs.h"
 #include "../tracks/tracks.h"
@@ -448,6 +449,12 @@ extern "C" int PcPreRaceFastForward(void)
     return s.on && s.skip == kFast;
 }
 
+/** Round COOPLOAD: how long this machine has waited at the barrier for the other players, in ms (0: it does not). */
+extern "C" int PcPreRaceWaitMs(void)
+{
+    return s.on && s.waiting ? 1 + (int)MsSince(s.waitNs) : 0;
+}
+
 /** The race left or ended (race.cpp's leave, abort): the rate and the pictures as before. */
 extern "C" void PcPreRaceEnd(void)
 {
@@ -593,7 +600,7 @@ extern "C" void PcHook_game_render_top(struct cGame* game)
         black = 0.0f;               // round FR: the loading screen dissolves into the start itself
     DrawBlack(black);
     PcNetDropInDraw(game);          // round HB: the drop-in's 3-2-1 over the helicopter's drop (pc/net/dropin.cpp)
-    if (s.waiting && game->UI) {
+    if (s.waiting && game->UI && !PcCtmCoop()) {    // (round COOPLOAD: in co-op the card names the partner, coophud.cpp)
         static int hud;
         if (!hud)
             hud = GetHashValue32("hud");

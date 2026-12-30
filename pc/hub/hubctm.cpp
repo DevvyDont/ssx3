@@ -29,6 +29,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "coopload.h"
 #include "hub.h"
 #include "hubpage.h"
 #include "hubui.h"
@@ -496,6 +497,23 @@ int PcHubCtmHandingOff(void)
     return gHo.pending || (gHo.step == kHanded && PcHubRacing());
 }
 
+int PcHubCtmNext(int page, int* kind, int* event, int* location)
+{
+    const PcHubCtm& s = PcHubGetCtm();
+    if (!s.known || (s.away[0] && strcmp(s.away, "joining")))
+        return 0;                               // ("joining": this player's Continue, back to its riding partner)
+    if (s.number && !s.boundary[0] && (s.id != gHo.session || s.number > gHo.handed
+                                       || (page && s.number == gHo.handed && PcHubCtmHandingOff()))) {
+        *kind = s.kind, *event = s.event, *location = s.location;
+        return 1;
+    }
+    if (page && !s.number && s.nextLocation >= 0) {     // (the session's start, or its Continue: no segment yet)
+        *kind = s.nextKind, *event = s.nextEvent, *location = s.nextLocation;
+        return 1;
+    }
+    return 0;
+}
+
 /** Round K6 (the lodge, pc/hub/hublodge.cpp): career @p hash as cached (0: not there). */
 const PcCtmCareer* PcHubCtmCareerCached(const char* hash)
 {
@@ -734,52 +752,6 @@ void PcHubCtmCard(const PcUiRect& r, const PcHubCtmRider* rider, int character, 
         MedalsWon(r, y + 14.0f, *won, a);
 }
 
-void PcHubCtmStrip(const PcUiRect& r, const PcHubCtmRider* rider, const char* outfit, float a)
-{
-    PcUiPanel(r, a);
-    char line[64];
-    float x = r.x + 24.0f, y = r.y + 14.0f;
-    if (rider) {
-        char col[32], med[48];
-        snprintf(line, sizeof line, "$%d", rider->money);
-        snprintf(col, sizeof col, "%d collectible%s", rider->collectibles, rider->collectibles == 1 ? "" : "s");
-        int race = 0, trick = 0;
-        for (int p = 0; p < 3; p++)
-            race += rider->raceMedals[p], trick += rider->trickMedals[p];
-        snprintf(med, sizeof med, "Medals: Race %d   Freestyle %d", race, trick);
-        float s = 22.0f, gap = 28.0f;           // round K16: a long career's line ran out of a narrow strip (4:3)
-        const float mw = PcUiTextWidth(30.0f, line);
-        while (s > 16.0f && mw + 2.0f * gap + PcUiTextWidth(s, col) + PcUiTextWidth(s, med) > r.w - 48.0f)
-            s -= 1.0f, gap = 16.0f;
-        float w = PcUiText(x, y, 30.0f, PcUiAlpha(kPcUiLime, a), line, kPcUiBold);
-        w += PcUiText(x + w + gap, y + 6.0f, s, PcUiAlpha(kPcUiSoft, a), col, 0) + gap;
-        PcUiText(x + w + gap, y + 6.0f, s, PcUiAlpha(kPcUiSoft, a), med, 0);
-    } else {
-        PcUiText(x, y + 4.0f, 24.0f, PcUiAlpha(kPcUiMuted, a), "New career", 0);
-    }
-    y += 44.0f;
-    if (outfit && outfit[0]) {
-        char o[96];
-        snprintf(o, sizeof o, "%s", outfit);
-        for (int len = (int)strlen(o); len > 4 && PcUiTextWidth(20.0f, o) > r.w - 48.0f; len--)
-            memcpy(o + len - 4, "...", 4);      // (cut to the strip's width)
-        PcUiText(x, y, 20.0f, PcUiAlpha(kPcUiMuted, a), o, 0);
-    }
-    y += 34.0f;
-    const float colW = (r.w - 48.0f) * 0.5f, step = colW < 380.0f ? 18.0f : 22.0f;
-    for (int i = 0; i < 7; i++) {
-        const float cx = x + (i < 4 ? 0.0f : colW), cy = y + (i < 4 ? i : i - 4) * 28.0f;
-        PcUiText(cx, cy, 20.0f, PcUiAlpha(kPcUiSoft, a), kAttributeNames[i], 0);
-        int level = rider ? rider->attributes[i] / kPointsPerLevel : 0;
-        level = level < 0 ? 0 : level > 11 ? 11 : level;
-        for (int k = 0; k < 11; k++) {
-            PcUiRect pip = {cx + colW - 11.0f * step - 12.0f + k * step, cy + 4.0f, step - 5.0f, 14.0f};
-            unsigned int c = k < level ? kPcUiOrange : 0x38FFFFFFu;
-            PcUiSlantBox(pip, PcUiAlpha(c, a), PcUiAlpha(c, a), 0.25f);
-        }
-    }
-}
-
 // ---- the page ----
 
 namespace {
@@ -824,8 +796,10 @@ struct cPCHubCareer : public cFEState {
     {
         cFEState::onUpdate();
         mFrames++;
-        if (mLeaving)
+        if (mLeaving) {
+            PcCoopLoadPage(false);
             return;
+        }
         PcHubUpdate();
         PcHubEvent ev;
         while (!mLeaving && PcHubPoll(&ev)) {
@@ -856,11 +830,14 @@ struct cPCHubCareer : public cFEState {
             HostLog("hub", "ui: the career page: the service does not offer it: the hub");
             go(PcHubNewHub(mpEngine, 0));
         }
+        // round COOPLOAD: a co-op session's loading screen stands over the page while it waits for the next part
+        PcCoopLoadPage(!mLeaving && !mDialog && s.partner[0] && !s.partnerAway[0] && !gHo.unreachable
+                       && (waits || PcHubCtmHandingOff()));
     }
 
     virtual bool onInputBegin(cUIInput* input)
     {
-        if (!input || mLeaving)
+        if (!input || mLeaving || PcCoopLoadOn())
             return true;
         if (input->isNext())
             PcUiPushAction(kPcUiConfirm);
@@ -1180,6 +1157,7 @@ struct cPCHubCareer : public cFEState {
         actions[n] = kPcUiBack, labels[n++] = mDialog ? "OK" : "Hub";
         PcUiPromptBar(mDialog ? "" : PcUiHelp(), actions, labels, n);
         PcHubReturnTop();
+        PcCoopLoadOver();
         PcUiEnd();
     }
 

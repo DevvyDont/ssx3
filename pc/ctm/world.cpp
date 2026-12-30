@@ -1572,6 +1572,33 @@ extern "C" int PcCtmBoundaryDue(char* why, int size)
     return 1;
 }
 
+extern "C" int PcCtmWorldNext(int slot, int* location, int* event)
+{
+    *location = -1;
+    *event = 0;
+    if (slot < 0 || slot > 1)
+        return kPcCtmNextNone;
+    if (sC.leaveDone) {                         // (this rider's lodge: PcCtmWorldLeaveDue)
+        *location = slot ? sW.loc1 : sW.loc;
+        return kPcCtmNextLodge;
+    }
+    *location = sW.boundaryLoc;
+    switch (sW.boundary) {
+    case kPcCtmBoundaryEvent:
+        return kPcCtmNextEvent;
+    case kPcCtmBoundaryRegroup:
+        return kPcCtmNextWorld;
+    case kPcCtmBoundaryTransport: {
+        const int kind = PcCtmTransportEvent(sW.boundaryArg);
+        *location = sW.boundaryArg & 0xFF;
+        *event = kind > 0 ? kind : 0;
+        return kind > 0 || (kind == 0 && *location < kBackcountryFirst) ? kPcCtmNextEvent : kPcCtmNextWorld;
+    }
+    default:
+        return kPcCtmNextNone;
+    }
+}
+
 extern "C" void PcCtmWorldActivate(int rider, int location)
 {
     if (!PcCtmWorldOn() || location < 0 || location >= kLocations)

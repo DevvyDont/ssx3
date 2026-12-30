@@ -678,7 +678,8 @@ bool cPreGameLoadScreen::render()
         return false;
     }
     GrMan->SetScreenClearColour(tRGBInit(0.0f, 0.0f, 0.0f));
-    SSXApp->LoadIndicator->render();
+    if (!PC_HOOK_HANDLED(game_preload_2d, this)) // PC: the same screen before the game's load (pc/hub/coopload.cpp)
+        SSXApp->LoadIndicator->render();
     GrMan->DrawFrame();
     return true;
 }

@@ -115,6 +115,8 @@ game_load_hold	src/main/loadscreens.cpp:cGameLoadScreen::loseFocus	an online rac
 fe_preload_2d	src/main/loadscreens.cpp:cPreFELoadScreen::render	after an online race, pc/ui's results screen instead of the load indicator on black (pc/hub/hubreturn.cpp; round LS)	online_ui
 fe_load_2d	src/main/loadscreens.cpp:cFELoadScreen::render	after an online race, pc/ui's results screen instead of the front-end load screen's 2D (pc/hub/hubreturn.cpp; round LS)	online_ui
 fe_load_hold	src/main/loadscreens.cpp:cLoadScreen::loseFocus	after an online race, the results screen's shortest showing (pc/hub/hubreturn.cpp; round LS)	online_ui
+fe_render	src/fe/fereal.cpp:cRealFE::render	between two parts of a co-op Conquer the Mountain session: its one loading screen instead of the front end's picture (pc/hub/coopload.cpp; round COOPLOAD)	online_ui
+game_preload_2d	src/main/loadscreens.cpp:cPreGameLoadScreen::render	the same screen instead of the load indicator before the next part's load (pc/hub/coopload.cpp; round COOPLOAD)	online_ui
 pause_open	src/main/game.inl:cGame::updateUI	online: the pause menu opens over the running race (the race's pause flags, no sound pause; pc/net/pause.cpp)	-
 pause_live	src/main/game.inl:cGame::updateUI; src/fe/ovstatepause.cpp:cOVTemplate_PauseMenu::onCreateScreen	online: the race simulates under the open pause menu, its sound plays on (pc/net/pause.cpp)	-
 pause_menu	src/fe/ovstatepause.cpp:cOVTemplate_PauseMenu::onCreateScreen	online: the pause menu's rows are the 2003 network game's: Return, Options, Quit (pc/net/pause.cpp)	-

@@ -135,6 +135,15 @@ int PcCtmGateAsk(int mode, int location, int rider);
  * here. Presentation. @return 1 when a card shows
  */
 int PcCtmGateCard(struct PcCard* card);
+/** Round COOPLOAD: what follows the world segment that ended (PcCtmWorldNext). */
+enum PcCtmNextKind { kPcCtmNextNone = 0, kPcCtmNextWorld, kPcCtmNextEvent, kPcCtmNextLodge };
+/**
+ * Round COOPLOAD: what the world segment that just ended here goes on to, by its own boundary (the hub's rule, as far
+ * as this machine can know it before the hub says): a PcCtmNextKind for the player of slot @p slot, its place in
+ * @p location and a backcountry event's kind (4-11; else 0) in @p event. kPcCtmNextNone: a Quit, a drop, the hub's
+ * end, no boundary. Read after the segment, until the next load.
+ */
+int PcCtmWorldNext(int slot, int* location, int* event);
 /** The free ride's tick end: 1 (with @p why filled) when a boundary request ends the segment at this tick. */
 int PcCtmBoundaryDue(char* why, int size);
 

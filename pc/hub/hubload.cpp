@@ -45,6 +45,7 @@
 #include "main/loadscreens.h"
 #include "main/ssxapp.h"
 
+#include "coopload.h"
 #include "hub.h"
 #include "hubpage.h"
 #include "hubui.h"
@@ -631,6 +632,19 @@ void Draw(float opacity)
     float t = (now - gLoad.openMs) / 1000.0f;
     int localPercent = SSXApp ? (int)(SSXApp->LoadTimer.loadpercent + 0.5f) : 0;
     localPercent = localPercent < 0 ? 0 : localPercent > 100 ? 100 : localPercent;
+    if (gLoad.desc.ctm.on == 2) {       // round COOPLOAD: a co-op part's: the screen that is up since the last one's end
+        PcCoopLoadNow c;
+        c.local = gLoad.local;
+        c.percent = localPercent;
+        for (int i = 0; i < 2; i++)
+            c.state[i] = SlotState(i, localPercent);
+        c.deadlineMs = gLoad.deadlineMs;
+        c.syncing = gLoad.syncing && !gLoad.lateJoin;
+        c.catchUp = gLoad.cover == 1 ? gLoad.coverPct : -2;
+        PcCoopLoadGame(c);
+        PcUiEnd();
+        return;
+    }
     float w = PcUiWidth();
     PcUiRect all = {0.0f, 0.0f, w, 1080.0f};
     PcUiBox(all, 0xFF5A2E0Cu, 0xFF1E1404u, true, 0.0f, 0, 0.0f);    // the night sky behind the line-up
@@ -652,29 +666,6 @@ void Draw(float opacity)
     }
     gLoad.heatInMode = k > 0;
     PcHubUiPlate(plate, t / 0.2f > 1.0f ? 1.0f : t / 0.2f);
-    if (gLoad.desc.ctm.on == 2) {
-        // round K13 (CTM3_DESIGN.md 9, co-op): both riders, each its load card (the player, the rider, its load and
-        // READY) over its career strip (money, collectibles, medals, the outfit, the attributes); the destination in
-        // the panel; the load waits for both (round K12's flow)
-        for (int i = 0; i < 2; i++) {
-            float in = (t - 0.05f * i) / 0.2f;
-            in = in < 0.0f ? 0.0f : in > 1.0f ? 1.0f : in;
-            float ease = 1.0f - (1.0f - in) * (1.0f - in);
-            float top = 172.0f + i * 395.0f;
-            PcUiRect r = {safe.x - (1.0f - ease) * 120.0f, top, colW, 160.0f};
-            Card(i, r, ease, localPercent, now);
-            PcHubCtmRider rider;
-            char outfit[96];
-            bool have = PcHubCtmRiderOf(i, &rider, outfit, sizeof outfit) != 0;
-            PcUiRect strip = {r.x, top + 170.0f, colW, 215.0f};
-            PcHubCtmStrip(strip, have ? &rider : 0, have ? outfit : 0, ease);
-        }
-        float pin = t / 0.2f > 1.0f ? 1.0f : t / 0.2f;
-        PcUiRect p = {safe.x + safe.w - panelW + (1.0f - pin) * 80.0f, 54.0f, panelW, 1080.0f - 128.0f - 54.0f};
-        Panel(p, pin, localPercent, now);
-        PcUiEnd();
-        return;
-    }
     if (gLoad.desc.ctm.on) {
         // round K5 (CTM3_DESIGN.md 9, solo): one card, the career's rider on the online record (the pinned one)
         float in = t / 0.2f > 1.0f ? 1.0f : t / 0.2f, ease = 1.0f - (1.0f - in) * (1.0f - in);
@@ -873,6 +864,8 @@ extern "C" void PcHubLoadRenderTop(struct cGame* game)
     float a = ms <= kCrossHoldMs ? 1.0f : (float)(1.0 - (ms - kCrossHoldMs) / kCrossFadeMs);
     if (a <= 0.0f || !PcUiAssetsLoad()) {
         gLoad.cross = 3;
+        if (gLoad.desc.ctm.on == 2)
+            PcCoopLoadDone();
         HostLog("hub", "loading: the crossfade done (%.0f ms after the race's first frame)", ms);
         return;
     }
@@ -907,10 +900,11 @@ extern "C" void PcHubLoadTransition(float* alpha)
 /** game_load_pictures (cGameLoadScreen::loadTexture): online, the screen's pictures are not uploaded. */
 extern "C" int PcHook_game_load_pictures(struct cGameLoadScreen* screen)
 {
-    (void)screen;
     if (!On())
         return 0;
     Open();
+    if (screen && PcCoopLoadOn())
+        screen->FadeTimer = 0.0f;   // round COOPLOAD: its picture is up already: no fade from black
     PcUiWarm();                 // the atlas and the pass's shaders on a thread (the .bat's race never opened the hub)
     return 1;
 }

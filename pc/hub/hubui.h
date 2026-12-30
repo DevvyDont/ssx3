@@ -103,9 +103,6 @@ struct PcHubMedalsWon;
  *  with @p won (round K19) the medals the rider has won. */
 void PcHubCtmCard(const PcUiRect& r, const PcHubCtmRider* rider, int character, const char* player, float a,
                   const PcHubMedalsWon* won = 0);
-/** Round K13: a co-op loading screen's career strip under a rider's load card (money, collectibles, medals, the outfit,
- *  the attributes as levels of 11; @p rider 0: a new career's). */
-void PcHubCtmStrip(const PcUiRect& r, const PcHubCtmRider* rider, const char* outfit, float a);
 
 // ---- round TV2: matchmaking's track vote and the match lobby (pc/hub/hubvote.cpp; HUB.md section 65) ----
 struct PcHubBallotOption;
