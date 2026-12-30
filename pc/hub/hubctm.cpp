@@ -1029,7 +1029,8 @@ struct cPCHubCareer : public cFEState {
             if (loc >= 0 && loc <= 16 && PcHubUiCoursePicture(loc, 0, uv))
                 PcUiImage(pic, uv, PcUiAlpha(kPcUiWhite, in), 10.0f, false);
             if (PcHubCtmStoppedLine())
-                PcUiText(p.x + 30.0f, p.y + 314.0f, 24.0f, PcUiAlpha(kPcUiAmber, in), PcHubCtmStoppedLine(), 0);
+                PcUiTextWrap(p.x + 30.0f, p.y + 314.0f, p.w - 60.0f, 24.0f, PcUiAlpha(kPcUiAmber, in),
+                             PcHubCtmStoppedLine(), 0);
             PcUiSpinner(p.x + p.w - 70.0f, p.y + p.h - 70.0f, 26.0f);
             PcUiText(p.x + 30.0f, p.y + p.h - 84.0f, 26.0f, PcUiAlpha(gHo.unreachable ? kPcUiAmber : kPcUiMuted, in),
                      gHo.unreachable ? "Can't reach SSX 3 Online" : s.state == kPcHubCtmWaiting ? "Waiting for a server"

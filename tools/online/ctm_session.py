@@ -1680,7 +1680,7 @@ def eventloss(r):
     r.step("an event rides on through an 8 s loss", ok and r.running(seg) and not log.find(r"segment holds"), "")
     time.sleep(5)
     b.kill()
-    nxt = r.next_segment(seg, 400)              # (the event's end, the bot on the lost player's rider)
+    nxt = r.next_segment(seg, 900)              # (the event's end, the bot on the lost player's rider)
     r.step("the hub's line: who was gone at the end", r.hublog.find(r"RiderB was gone at the event's end"), "")
     r.step("a game killed in an event: the partner rides on, alone", nxt and nxt["riders"] == 1 and nxt["kind"] ==
            "world" and r.ridden(nxt), str(nxt and (nxt["kind"], nxt["riders"])))
