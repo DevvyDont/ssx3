@@ -1756,7 +1756,8 @@ def cut_now(r, who, ms, label, times=1, shots=False):
                f"{ticks} ticks in {secs:.1f} s ({rate * 100:.0f} %)" + (", held" if held else ""))
     slots = [0 if c is r.a1 else 1 for c in who]
     ok = r.until(lambda: not r.running(seg) or all(len(log.all(rf"slot {k}: the player from tick", m)) >= 1 for k in
-                                                   slots) or (ms < 1000 and log.find(r"slot \d is back", m)), 25)
+                                                   slots) or (ms < 1000 and log.find(r"slot \d is back", m))
+                 or log.find(r"(world|segment) runs on after", m), 25)    # (the last: a build before CTMDROP1, or both)
     back_s = time.monotonic() - t0 - secs
     time.sleep(3)
     ok = ok and r.running(seg) and r.segment()["number"] == seg["number"] and all(
@@ -1918,6 +1919,28 @@ def desync(r):
                f"{time.monotonic() - t0:.1f} s, the bot drove {bot[-1] if bot else '?'} ticks")
         r.step(f"desync {n}: no hold", not log.find(r"the (world|segment) holds"), "")
     r.store_check("after the desyncs")
+
+
+def desyncrace(r):
+    """States forced apart twice in the Race at Snow Jam: put right as in any online race, the event whole. First."""
+    r.b1_start = r.b1.start
+    r.b1.start = lambda steps="", **kw: r.b1_start(steps, SSX3_NET_DESYNC="4000,9600", **kw)
+    start(r)
+    r.b1.start = r.b1_start
+    seg = go(r, r.a1, 0, 0)                     # (the first world ends before tick 4000: both fall in the race)
+    if not seg:
+        return
+    log = r.server_log()
+    for n in (1, 2):
+        ok = r.until(lambda: len(log.all(r"slot 1 DESYNC")) >= n or not r.running(seg), 200)
+        r.step(f"race: desync {n} is seen", ok and r.running(seg), "")
+        ok = r.until(lambda: len(log.all(r"slot 1: the player from tick")) >= n or not r.running(seg), 40)
+        bot = [m.group(1) for m in log.all(r"slot 1: the player from tick \d+ \(the bot drove (\d+) ticks")]
+        r.step(f"race: desync {n}: put right, no hold",
+               ok and r.running(seg) and not log.find(r"segment holds|world holds"),
+               f"the bot drove {bot[-1] if bot else '?'} ticks in all")
+    ride_event(r, r.a1, 0, 0, seg=seg, want_medal=True)
+    r.store_check("after the race's desyncs")
 
 
 def desync2(r):
@@ -2928,7 +2951,8 @@ SCENARIOS = {f.__name__: f for f in (start, world, vote, apart, grudge, challeng
                                      bigair, superpipe, rival, run, clock, lodge, session, pause, cruise, usage,
                                      solo_start, dropin, solofree, lostfinal, killed, loadleave, loss7, loss10, loss120,
                                      eventloss, cutworld, cutrace, cuttrick,
-                                     cutfinish, cutload, cutlodge, desync, desync2, killedevent, cutlong, eventquit, lodgeno, solocut,
+                                     cutfinish, cutload, cutlodge, desync, desync2, desyncrace, killedevent,
+                                     cutlong, eventquit, lodgeno, solocut,
                                      quits, crash, hubstop, hubkill, finish, records, release, locked2,
                                      peak1race, peak1free, peak2race, peak2free, peak3race, peak3free, spend, stations,
                                      duel, lostrun, lodgefar, lodgeshift, lodgeprobe, lodgefail,

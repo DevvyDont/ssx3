@@ -650,6 +650,11 @@ def career_self_test():  # noqa: C901
               == 400)
         check("negative points: 400", call(B, "POST", "/v1/career/orders",
                                            dict(good, attributes=[-1, 0, 0, 0, 0, 0, 0]))[0] == 400)
+        # (round K18's; before B's orders: A's stand-in rides and quits within a second)
+        ha = career.CTM.sessions[A.id].hash
+        check("K18: the rider changes at a lodge's door only: 409",
+              call(A, "POST", "/v1/career/session/rider", {"character": 5})[1].get("error") == "not_at_lodge"
+              and career.CTM.sessions[A.id].hash == ha and career.CTM.sessions[A.id].character == 4)
         st, o = call(B, "POST", "/v1/career/orders", good)
         check(f"an order: 200, running ({o})", st == 200 and o["session"]["order"]["state"] == "running")
         check("a second order while one runs: 409", call(B, "POST", "/v1/career/orders", good)[0] == 409)
@@ -674,10 +679,6 @@ def career_self_test():  # noqa: C901
               and career.CTM.store.row(B.id)["hash"] == hb2)
         # round K18: one career per account: another rider at the lodge's door: the wallet and the progress stay, the
         # attributes and the gear are that rider's own; the session rides on with it
-        ha = career.CTM.sessions[A.id].hash
-        check("K18: the rider changes at a lodge's door only: 409",
-              call(A, "POST", "/v1/career/session/rider", {"character": 5})[1].get("error") == "not_at_lodge"
-              and career.CTM.sessions[A.id].hash == ha and career.CTM.sessions[A.id].character == 4)
         check("K18: no such rider: 400", call(B, "POST", "/v1/career/session/rider", {"character": 10})[0] == 400)
         st, o = call(B, "POST", "/v1/career/session/rider", {"character": 5})
         check(f"K18: Griff rides on from the lodge ({o.get('session', {}).get('character')})",
