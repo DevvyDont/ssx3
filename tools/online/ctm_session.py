@@ -1975,6 +1975,23 @@ def cutlong(r):
     r.hashes("after a 40 s cut in a race")
 
 
+def solocut(r):
+    """A solo career's world (after solo_start): a 2.5 s cut holds it and it runs on; no bot, no park, as before."""
+    drop_link(r)
+    a, seg = r.a1, go(r, r.a1, 14 if r.segment()["location"] != 14 else 0)
+    if not seg:
+        return
+    r.until(lambda: r.ticks() > 900, 60)
+    log = r.server_log()
+    m = log.mark()
+    a.send("cut 2500")
+    ok = r.until(lambda: log.find(r"slot 0 is back after ([\d.]+) s", m) or not r.running(seg), 30)
+    t = r.ticks()
+    r.step("a solo world holds for a 2.5 s cut, then runs on", ok and r.until(lambda: r.ticks() > t + 300, 30)
+           and r.running(seg) and not log.find(r"park slot|the bot drives it", m), ok.group(0) if ok else "")
+    r.store_check("after a solo cut")
+
+
 def eventquit(r):
     """One Quits in a Race: both go straight on in the world, the partner told who stopped it."""
     a, b = r.a1, r.b1
@@ -2911,7 +2928,7 @@ SCENARIOS = {f.__name__: f for f in (start, world, vote, apart, grudge, challeng
                                      bigair, superpipe, rival, run, clock, lodge, session, pause, cruise, usage,
                                      solo_start, dropin, solofree, lostfinal, killed, loadleave, loss7, loss10, loss120,
                                      eventloss, cutworld, cutrace, cuttrick,
-                                     cutfinish, cutload, cutlodge, desync, desync2, killedevent, cutlong, eventquit, lodgeno,
+                                     cutfinish, cutload, cutlodge, desync, desync2, killedevent, cutlong, eventquit, lodgeno, solocut,
                                      quits, crash, hubstop, hubkill, finish, records, release, locked2,
                                      peak1race, peak1free, peak2race, peak2free, peak3race, peak3free, spend, stations,
                                      duel, lostrun, lodgefar, lodgeshift, lodgeprobe, lodgefail,
