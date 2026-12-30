@@ -87,7 +87,6 @@ namespace {
 
 enum {
     kNotices = 8,                   ///< notices queued on this machine
-    kBoltWorn = 4,                  ///< tBEProfileBolt::flags: worn (saved; pc/hub/hublodge.cpp kWorn)
     kStartTick = 240,               ///< the segment's start notice: 4 s into the ride (the load screen's fade gone)
     kNoticeTicks = 180,             ///< a notice's time on the screen in race ticks (3 s)
     kFinishWaitMs = 700,            ///< the wait at the finish: across the line this long
@@ -563,29 +562,6 @@ extern "C" int PcCtmPartnerMarkRider(int* away)
     if (away)
         *away = PcCtmWorldRiderParked(1 - view);
     return 1 - view;
-}
-
-extern "C" int PcCtmOutfitText(const unsigned char* rec, int character, char* out, int size)
-{
-    if (!out || size <= 0)
-        return 0;
-    out[0] = 0;
-    const cBECharProfileDB* prof = (const cBECharProfileDB*)rec;
-    int n = 0, items = 0;
-    for (int b = 0; prof && b < prof->mNumBolts && b < 525 && items < 4; b++) {
-        const tBEProfileBolt& e = prof->mBolts[b];
-        if (!(e.flags & kBoltWorn) || e.id < 0)
-            continue;
-        const int i = cBELibrary_boltDB.findBoltIndex(character, e.id);
-        const tBEBoltDef* def = i >= 0 ? &cBELibrary_boltDB.mpCharBolts[i] : 0;
-        if (!def || def->categoryId < 0 || !def->name || !def->name[0])
-            continue;                           // (a model part, not an item of the equip screen's categories)
-        n += snprintf(out + n, (size_t)(size - n), "%s%s", items ? ", " : "", def->name);
-        items++;
-        if (n >= size - 1)
-            break;
-    }
-    return items;
 }
 
 extern "C" int PcCtmCoopHudEnd(void)

@@ -44,13 +44,6 @@ void PcCtmPartnerName(int rider, char* out, int size);
 int PcCtmPartnerMarkRider(int* away);
 
 /**
- * The outfit record @p rec (a pinned cBECharProfileDB of character @p character) wears: the names of its worn items
- * of the equip screen's categories (the model parts under them left out), at most four, comma-separated, into @p out.
- * @return the items named
- */
-int PcCtmOutfitText(const unsigned char* rec, int character, char* out, int size);
-
-/**
  * Round K13: the last co-op event's end as this machine saw it (K11's numbers: pc/ctm/event.cpp
  * PcCtmEventCoopResult, kept from its confirmed end until the next segment's load), for pc/hub/hubreturn.cpp's results
  * screen: the duo's medal ("Gold", "" for none) into @p duo, each rider's place, medal ("" none) and cash.

@@ -492,6 +492,7 @@ extern "C" int PcHook_fe_load_2d(struct cFELoadScreen* screen)
 extern "C" int PcHook_fe_load_hold(struct cLoadScreen* screen)
 {
     if (screen && screen == gRet.feLoad && PcCoopLoadLeaving()) {
+        gRet.feLoad = 0;            // (the next load screen may get its address)
         screen->FadeTimer = 0.2f;   // round COOPLOAD: nothing to read here: the front end at once, with no fade
         HostLog("hub", "back to the menus: the front end is loaded: the co-op loading screen goes on");
         return 0;

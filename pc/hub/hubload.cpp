@@ -903,8 +903,6 @@ extern "C" int PcHook_game_load_pictures(struct cGameLoadScreen* screen)
     if (!On())
         return 0;
     Open();
-    if (screen && PcCoopLoadOn())
-        screen->FadeTimer = 0.0f;   // round COOPLOAD: its picture is up already: no fade from black
     PcUiWarm();                 // the atlas and the pass's shaders on a thread (the .bat's race never opened the hub)
     return 1;
 }
@@ -956,6 +954,8 @@ extern "C" int PcHook_game_load_2d(struct cGameLoadScreen* screen)
         HostLog("hub", "loading: pc/ui's loading screen, race %d, %d riders (%d humans), local slot %d", gLoad.race,
                 gLoad.desc.riders, gLoad.desc.humans, gLoad.local);
     }
+    if (screen && PcCoopLoadOn() && !gLoad.cross)
+        screen->FadeTimer = 0.0f;   // round COOPLOAD: its picture is up already: no fade from black
     float fade = screen ? 1.0f - screen->FadeTimer / 0.2f : 1.0f;
     Draw(fade < 0.0f ? 0.0f : fade > 1.0f ? 1.0f : fade);
     return 1;

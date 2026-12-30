@@ -49,8 +49,13 @@ class Log:
 
     def __init__(self, path):
         self.path, self.at, self.lines, self.part = path, 0, [], b""
+        self.reading = threading.Lock()     # (a scenario's threads look in the same log: a line lost or read twice)
 
     def read(self):
+        with self.reading:
+            return self.read_now()
+
+    def read_now(self):
         try:
             with open(self.path, "rb") as f:
                 f.seek(self.at)
@@ -1441,7 +1446,7 @@ def watch_loads(r, done, name):
                 for key, rx in steps:
                     if key not in at and c.log.find(rx, mark):
                         at[key] = time.monotonic() - t0
-                if r.a.frames and n <= 3 and k < 24 and time.monotonic() - shot > 0.6:
+                if r.a.frames and n <= 3 and k < 20 and time.monotonic() - shot > (0.6 if k < 4 else 1.2):
                     k, shot = k + 1, time.monotonic()
                     c.shot(f"{name}{n}_{k:02d}_{shot - t0:04.1f}s")
                 time.sleep(0.02)
@@ -3101,7 +3106,7 @@ def main():
                     "REAL_TIME")
     ap.add_argument("--commit", type=int, default=3600, help="ticks between a world segment's commits")
     ap.add_argument("--sandbox", action="store_true", help="the servers in the box's sandbox (race_sandbox.py)")
-    ap.add_argument("--name-a", default="RiderA", help="the first player's name (letters and digits, 16 at most: a long "
+    ap.add_argument("--name-a", default="RiderA", help="the first player's name (letters and digits, 12 at most: a long "
                     "one for the pictures; some scenarios look for the default)")
     ap.add_argument("--name-b", default="RiderB", help="the second player's")
     ap.add_argument("--char-a", type=int, default=6, help="the first player's rider (0-9; not 4: the offline table's "

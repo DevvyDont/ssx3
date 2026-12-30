@@ -48,6 +48,7 @@ enum {
     kLevels = 11,
     kFadeMs = 200,              ///< the screen's fade in over black or the page, and out over the page
     kPageMs = 45000,            ///< the next part's server not up for so long (it takes 4 to 16 s): the page
+    kNoPageMs = 3000,           ///< the front end back for so long and no career page: the screen goes
     kRetryFrames = 30           ///< a career's file looked for this often until it is there
 };
 
@@ -81,7 +82,7 @@ struct Cover {
     Next next;
     bool partnerRides;          ///< the partner rides on in it: only this player loads (back from the lodge)
     float bar[kSlots], base;    ///< the bars as shown; the local one's at the game's own load
-    unsigned long long openNs, stepNs, heardNs, outNs, pageNs;
+    unsigned long long openNs, stepNs, heardNs, outNs, pageNs, feNs;    ///< feNs: the front end's first frame under it
     unsigned int stepMs[4];     ///< the log: each step's time
     int firstFrame, drawn;      ///< the renderer's frame at the first picture, the pictures drawn
     int lastFrame;              ///< ... at the last one (a gap: something else was shown)
@@ -414,7 +415,7 @@ void PcCoopLoadGame(const PcCoopLoadNow& n)
             if (r.have && r.career[0] && gC.partnerRides && r.character == d.slot[i].character)
                 continue;
             r.character = d.slot[i].character;
-            if (PcHubCtmRiderOf(i, &rec, 0, 0)) {
+            if (PcHubCtmRiderOf(i, &rec)) {
                 memcpy(r.points, rec.attributes, sizeof r.points);
                 r.have = true;
                 r.career[0] = 0;
@@ -465,11 +466,12 @@ int PcCoopLoadLeaving(void)
     const int race = PcRaceNumber();
     if (race == gLeft)
         return gLeftOurs && gC.step == kLeave;
+    if (!PcHubRaceReturning())
+        return 0;                               // (no way back: a race's own load)
     gLeft = race;
     gLeftOurs = false;
     Close("another part ended");
-    if (PcClassic() || !PcHubNewUi() || race <= 0 || gLast.race != race || !PcHubRaceReturning()
-        || PcHubWatchReturning())
+    if (PcClassic() || !PcHubNewUi() || race <= 0 || gLast.race != race || PcHubWatchReturning())
         return 0;
     PcHubListen();
     const PcHubCtm& s = PcHubGetCtm();
@@ -524,11 +526,6 @@ int PcCoopLoadFrame(bool frontEnd)
     PcUiFadeSince(mark, Clamp((float)(MsSince(gC.openNs) / kFadeMs)));
     PcUiEnd();
     return 1;
-}
-
-void PcCoopLoadDrop(const char* why)
-{
-    Close(why);
 }
 
 // ---- the front end (pc/hub/hubctm.cpp's page) --------------------------------------------------------------------
@@ -587,6 +584,12 @@ extern "C" int PcHook_fe_render(struct cRealFE* fe)
 {
     if (!gC.step || gC.step == kGame || !Whole() || !PcUiAssetsLoad())
         return 0;
+    if (gC.step == kLeave && !gC.feNs)
+        gC.feNs = PlatNetNowNs();
+    if (gC.step == kLeave && MsSince(gC.feNs) > kNoPageMs) {
+        Close("the front end came back without the career page");
+        return 0;
+    }
     if (fe)     // no fade from black, and none to it: the next module takes over at once (cFadeScreen::loseFocus)
         fe->FadeTimer = SSXApp && SSXApp->LoadingModule ? 0.2f : 0.0f;
     PcUiBegin();

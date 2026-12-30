@@ -542,11 +542,9 @@ int PcHubCtmRiderPinned(PcHubCtmRider* out)
     return 1;
 }
 
-int PcHubCtmRiderOf(int slot, PcHubCtmRider* out, char* outfit, int outfitSize)
+int PcHubCtmRiderOf(int slot, PcHubCtmRider* out)
 {
     PcRaceDesc d;
-    if (outfit && outfitSize > 0)
-        outfit[0] = 0;
     if (!PcCtmOn() || !PcRaceGetDesc(&d) || !d.ctm.on || slot < 0 || slot >= (d.ctm.on == 2 ? 2 : 1))
         return 0;
     const int character = d.slot[slot].character;
@@ -554,18 +552,6 @@ int PcHubCtmRiderOf(int slot, PcHubCtmRider* out, char* outfit, int outfitSize)
     if (!rec)
         return 0;
     RiderOf(rec, character, out);
-    // the outfit's names: the bolt library has them while the load starts; the race's own library (loaded during
-    // the load) has none, so the names stay as first read for the slot's character
-    static char names[2][96];
-    static int namesOf[2] = {-1, -1};
-    if (outfit && outfitSize > 0) {
-        if (PcCtmOutfitText(rec, character, outfit, outfitSize) > 0) {
-            snprintf(names[slot], sizeof names[slot], "%s", outfit);
-            namesOf[slot] = character;
-        } else if (namesOf[slot] == character) {
-            snprintf(outfit, (size_t)outfitSize, "%s", names[slot]);
-        }
-    }
     return 1;
 }
 

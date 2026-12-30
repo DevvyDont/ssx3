@@ -32,8 +32,6 @@ int PcCoopLoadOn(void);
 int PcCoopLoadLeaving(void);
 /** A frame of it, a pc/ui frame of its own (@p frontEnd: the front end loads behind it). @return 1 drawn */
 int PcCoopLoadFrame(bool frontEnd);
-/** The front end came back without the career page (hub_return): the screen ends. */
-void PcCoopLoadDrop(const char* why);
 
 /** The career page's frame (its update): @p loading: it waits for a co-op part. */
 void PcCoopLoadPage(bool loading);
