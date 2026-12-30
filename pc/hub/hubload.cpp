@@ -33,6 +33,8 @@
 // own load screen shows location 0's there); a world segment has no intro, so its HUD is not drawn under the
 // crossfade (PcHubLoadGameFrame / PcHubLoadRenderTop: the UI pass off for those frames, as pc/net/dropin.cpp's held
 // frames); co-op segments leave out the solo tips that do not hold for two (the pause, the medal).
+// Round COOPLOAD: a co-op career part's picture is pc/hub/coopload.cpp's (up since the last part's end); the hold, the
+// loads and the crossfade are this file's as before.
 #define SKIP_ASM 1
 #define HOST 1
 #include "pc_hook.h"
