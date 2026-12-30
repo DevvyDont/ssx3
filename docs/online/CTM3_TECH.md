@@ -370,6 +370,23 @@ inside a simulation two machines share. So: a boundary.
   the partner rides on; the return is the **snapshot join** below (K0), or as its fallback a **regroup** (a boundary
   for both: commit, a new segment with each rider at the session point nearest where it was), held until the staying
   rider's event or Big Challenge ends (at most 60 s).
+- **A connection that drops in co-op (round CTMDROP1, 2026-12-29; replaces the hold and the regroup above for a game
+  that is still running).** The server never holds a segment while one rider is there.
+  - *In the world:* after 0.5 s of silence the server's bot steers the absent rider, as in any online event; it answers
+    no prompt, starts no event, takes no Transport, and a Challenge does not fail or run out for that rider. 150 ticks
+    later (3 s in all) the rider is parked. The first tick that is the player's own again puts the rider beside the
+    partner (where the partner had ground under it some 2 s before) and the ride goes on. Nobody loads.
+  - *Parks are simulation:* they follow from the frames' own AUTO and ABSENT flags on one tick on every machine, so
+    there is no command, no echo and no hash hold to wait for (what made a desync unrecoverable in co-op).
+  - *Catching up in place:* a world keeps 3,600 ticks of frames, so a game silent for up to 30 s catches up from its
+    own state; a co-op career's client waits 30 s before it gives up (10 s in other events).
+  - *In an event:* the normal race's rule: the bot until the player is back, its finish counting as the player's. A
+    player still gone at the end is named (`[ctm] gone at the end: slots MASK`), the hub marks them away, and the
+    partner does not wait for them to load the next world.
+  - *Nobody there:* the segment holds (5 s in a world, 11 s in an event), commits and ends, as before.
+  - *A game that was closed and started again* still regroups in a world (both load): the partner's snapshot leaves
+    stale tables in a new process. In an event it catches up from the event's whole log and rides on.
+  - *Two desyncs within 3,600 ticks* in a world: a regroup; the server hands nobody back after the second.
 - **A co-op rider back mid-free-roam: the snapshot join (K0, the user's answer 17).** The partner's client runs the
   same Windows exe and keeps hash-confirmed snapshots (SESSION.md 18). The returning rider's new process loads the
   segment's start, **replays the segment's section commits from its own disc** (the server's list; the block layout

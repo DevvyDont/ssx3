@@ -5777,7 +5777,8 @@ the rest of CTM; solo sessions, their events and parties for other modes are unc
 - **Rejoin:** `POST /v1/career/session/continue` (or `.../regroup`) by an away player: the hub writes `regroup` to the
   running world segment's control file; the server ends it (`[ctm] boundary regroup ... location L`, L the staying
   rider's) once the staying rider's Big Challenge is over (60 s at most), both commits stored, and the next segment
-  is co-op at L, start -1. A dropped rider whose client comes back in the same process regroups without the hub.
+  is co-op at L, start -1. A dropped rider whose client comes back in the same process rides on in the same segment
+  (round CTMDROP1, section 95).
 - **Park lines:** `[ctm] park slot S kind drop|lodge location L race_tick T commit C`: commit C is that career's last
   in the segment; the hub stores later commits for the riding career alone (`store_one`), and the segment's end
   commit too.
@@ -6291,3 +6292,21 @@ runs on its changes). Older sections and notes that say "hub_stub.py" mean the h
 
 A new suite is a file in `ssx3hub/tests/` and a line in `suites.py`'s SUITES (what suites share: `helpers.py`).
 `core.LOCK` and the records' own lock are as they were: LOCK is never taken inside the records' lock.
+
+## 95. Dropped connections in co-op Conquer the Mountain (round CTMDROP1, 2026-12-29)
+
+How the game rides on: CTM3_TECH.md 5.6. What the hub adds:
+
+- **`coop.runs`** in the session JSON, for a player who is away: the segment that runs now (0: none). A client that has
+  lost its server compares it with the segment it rode: another number means the partner rode on, so it leaves for the
+  career page at once instead of waiting out its 30 s.
+- **`[ctm] gone at the end: slots MASK`** (an event server's line): the players silent for 3 s and more as the event
+  ended. The hub marks a single one away ("dropped"): the next world starts with the partner alone, the page offers
+  Rejoin.
+- **An event cut short** (the partner's Quit, the service's end) has no results: the client goes straight on, and the
+  career page and the next loading screen say why ("The event was stopped: NAME quit.").
+- **A client that lost its server** (30 s of silence) in an event that still runs is handed the same segment again by
+  itself, catches up from the log and has its rider back. In a world the player is away by then: Rejoin, the regroup.
+- **After a Quit** the page offers "Rejoin NAME" first while the party of two lasts, then "Ride alone".
+- **A refused lodge order** is in the hub's log (`ctm: NAME's order refused (WORD): ...`) and in a box on the career
+  page.
