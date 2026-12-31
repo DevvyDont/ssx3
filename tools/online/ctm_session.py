@@ -890,6 +890,18 @@ def tricks(r, seg):
         time.sleep(8)
 
 
+def flakes(r, seg, shots):
+    """While SEG runs: a picture of each of the first three collectibles taken (its counter stands at the top left for a
+    moment: what else is there then)."""
+    log, n = Log(seg["log"]), 0
+    while n < 3 and r.running(seg):
+        m = log.all(r"co-op: rider (\d) took collectible")
+        if len(m) > n:
+            n = len(m)
+            r.players()[int(m[-1].group(1))].shot(shots + "_flake")
+        time.sleep(0.1)
+
+
 def event_name(loc, event):
     return EVENTS.get(event) or ("Race", "Slopestyle", "Super Pipe", "Big Air")[map_event(loc)]
 
@@ -914,6 +926,8 @@ def ride_event(r, who, loc, event, scores=None, limit=2700, want_medal=None, sho
     log, heats, t0 = r.server_log(), 0, time.monotonic()
     if event in (5, 9, 10, 11) and not scores:  # (points without a switch: the pad's own jumps, grabs and spins)
         threading.Thread(target=tricks, args=(r, seg), daemon=True).start()
+    if shots:
+        threading.Thread(target=flakes, args=(r, seg, shots), daemon=True).start()
     while True:
         r.until(lambda: len(log.all(r"\[ctm\] event heat (\d+)")) > heats or log.find(r"\[ctm\] event over")
                 or not r.running(seg) or time.monotonic() - t0 > limit, limit, 0.5)
@@ -978,6 +992,8 @@ def ride_event(r, who, loc, event, scores=None, limit=2700, want_medal=None, sho
     nxt = r.next_segment(seg, 60)
     if nxt and nxt["kind"] == "event" and "missed its goal" in text:
         r.step("a missed run starts again from the top", nxt["riders"] == len(r.players()) and r.ridden(nxt), "")
+        if want_medal is False:
+            return None
         return ride_event(r, who, loc, event, scores, limit, want_medal, shots, seg=nxt)
     r.step("the mountain again after it", nxt and nxt["kind"] == "world" and nxt["riders"] == len(r.players())
            and r.ridden(nxt),
@@ -1178,6 +1194,31 @@ def partner(r):
         over = [m for m in marks if m[0] > m[1] + 0.51]
         r.step("the marker's steps within its speed", len(marks) > 600 and not over, f"{len(marks)} frames, "
                f"{len(over)} over, the largest {max(m[0] for m in marks):.1f}")
+
+
+def both(r):
+    """Both on a Big Challenge at once: each one's sign for the other's keeps clear of its own count and clock."""
+    if r.a1.proc is None:
+        start(r)
+    a, b = r.players()
+    if not offers(r, 1, "0:900:75677106,1:960:1"):
+        return
+    a.mark = b.mark = 0
+    ids = [take(r, 0), take(r, 1)]
+    r.step("both are on one", all(ids) and ids[0] != ids[1], str(ids))
+    time.sleep(2)
+    for n in range(3):
+        for c in (a, b):
+            c.shot(f"both_challenges{n}")
+        time.sleep(3)
+    b.send("transport 5 -1")
+    time.sleep(1.5)
+    for c in (a, b):
+        c.shot("both_transport")
+    for k, c in enumerate((a, b)):
+        leave_challenge(r, k, ids[k])
+        time.sleep(3)
+    r.hashes("both on a challenge")
 
 
 # (the lodge scenario's test doors, in race ticks: the first player's should its ride miss the real one (parked there
@@ -1595,8 +1636,8 @@ def run(r):
     ride_event(r, r.b1, 14, 6, shots="run")
 
 
-def points(r):
-    """The Peak 1 points run: the goal as the solo run has it, the partner's score under one's own."""
+def points(r, scores=("900000", "900000"), medal=True):
+    """The Peak 1 points run: the goal as the solo run has it, the partner's score under it."""
     done = threading.Event()
 
     def shots():
@@ -1606,8 +1647,15 @@ def points(r):
             for c in r.players():
                 c.shot(f"points_ride{k}")
     threading.Thread(target=shots, daemon=True).start()
-    ride_event(r, r.a1, 14, 9, scores=("900000", "900000"), want_medal=True, shots="points")     # (at the line)
+    ride_event(r, r.a1, 14, 9, scores=scores, want_medal=medal, shots="points")     # (at the line)
     done.set()
+
+
+def pointsmiss(r):
+    """The Peak 1 points run, the second player short of the goal (a test switch): no medal, the results say why."""
+    points(r, ("900000", "50000"), False)
+    r.step("the results say who missed the goal", all(c.log.find(r"results: the run's list: .*missed the goal: \d+")
+                                                      for c in r.players()), "")
 
 
 def cruise(r):
@@ -2526,7 +2574,7 @@ AGREE = "pad 10=1 8=1"
 
 
 def eventvote(r):
-    """End Event and Restart Event of a co-op event (a Race, a Slopestyle): a No, a Yes, by either rider."""
+    """End Event and Restart Event of a co-op event (a Race, a Slopestyle): no answer, a Yes, by either rider."""
     if r.a1.proc is None:
         start(r)
     a, b = r.players()
@@ -2559,9 +2607,11 @@ def eventvote(r):
         b.shot("pause_event_question")
         b.send("press triangle.none.none.none.triangle 24")
         time.sleep(3)
-        m = ask(b, a, RESTART_EVENT, "Restart Event", "press triangle")
-        r.step("a No: the event runs on", r.until(lambda: log.find(r"declines rider 1's Restart Event", m), 8)
-               and r.running(seg), "")
+        m = ask(b, a, RESTART_EVENT, "Restart Event", "press triangle")     # (a handplant: no answer)
+        ok = r.until(lambda: log.find(r"did not answer rider 1's Restart Event", m), 20)
+        r.step("a Triangle alone answers nothing, 15 s close it: the event runs on", ok and r.running(seg)
+               and not log.find(r"(accepts|declines) rider 1's Restart Event", m), "")
+        b.shot("restart_unanswered")
         time.sleep(4)
         m = ask(b, a, RESTART_EVENT, "Restart Event", AGREE)
         t = time.monotonic()
@@ -3546,8 +3596,8 @@ def hold(r):
 
 
 SCENARIOS = {f.__name__: f for f in (start, world, vote, apart, grudge, challenges, race, watch, race2, slopestyle,
-                                     loads, partner, bigair, superpipe, rival, run, clock, lodge, session, pause,
-                                     points, cruise, usage,
+                                     loads, partner, both, bigair, superpipe, rival, run, clock, lodge, session, pause,
+                                     points, pointsmiss, cruise, usage,
                                      solo_start, dropin, solofree, lostfinal, killed, loadleave, loss7, loss10, loss120,
                                      eventloss, cutworld, cutrace, cuttrick,
                                      cutfinish, cutline, cutload, cutlodge, desync, desync2, desyncrace, killedevent,
