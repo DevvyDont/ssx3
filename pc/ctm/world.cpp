@@ -2334,14 +2334,15 @@ extern "C" void PcCtmWorldStopPad(int slot, float* v, int n)
 }
 
 /**
- * The end of a stop on a slope. The brake is friction: on a steep street it leaves a steady slide (about 15 mph at
- * Metro-City), above the speed under which the game holds a braking rider still (500: groundmotion.cpp). The finish
- * line's stop takes speed off besides (cFinishLineControl), and so does this, once the brake has done its part; as
- * there, not where it is steeper than kFinishGroundNormMinZ. Simulation: once a tick on every machine.
+ * The end of a stop on a slope. The brake alone stops a rider within about 1.5 s on any street, but the game holds one
+ * still only below 30 degrees (groundmotion.cpp). On a steeper one (Metro-City's: 45 to 50) it creeps, slips sideways,
+ * after some seconds rolls backwards (which lets the brake go), turns and brakes again. So once the brake is on and the
+ * rider slow, what is left of its speed is taken off, as the finish line's stop does (cFinishLineControl). Not on a wall
+ * (over 60 degrees): there it slides on to a flatter place. Simulation: once a tick on every machine.
  */
 static void StopHold(int rider)
 {
-    const float kFrom = 4000.0f, kOff = 150.0f, kMinZ = 0.8f;
+    const float kFrom = 4000.0f, kOff = 150.0f, kMinZ = 0.5f;
     cRider* r = PcCtmWorldRiderStop(rider) ? (cRider*)RiderOf(rider) : 0;
     if (!r || r->getControlState() != CS_Cruise || r->getMotionState() != MS_Ground || r->mGroundNormal.z < kMinZ
         || (r->Brake.cur < 0.5f && r->Brake.cur > -0.5f))
