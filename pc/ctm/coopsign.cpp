@@ -107,6 +107,11 @@ void PcCtmSignReset(void)
     sS.pendingTick = -1;
 }
 
+int PcCtmSignUp(void)
+{
+    return sS.on;
+}
+
 void PcCtmSignFrame(cOVStateHUD1P* h, int view, int show)
 {
     const unsigned long long now = HostMonotonicNs();

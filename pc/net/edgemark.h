@@ -13,7 +13,7 @@ struct PcEdgeMark {
     float want;                     ///< the angle asked for in the frame before
     float offX, offY, offVx, offVy; ///< what is left of the way from its last place after a change of side
     float blend;                    ///< 0 over its point .. 1 at the edge (the size, the arrow)
-    float low;                      ///< 0 .. 1: kept above the card at the bottom left
+    float low, high;                ///< 0 .. 1: kept above the card at the bottom left, under the sign at the top left
     float x, y;                     ///< where it was drawn
     float shown;                    ///< its fade in, 0 .. 1
     float inFor;                    ///< back in the picture for so long (s)
@@ -25,7 +25,7 @@ struct PcEdgeMarkIn {
     float near;                     ///< nearer than this ahead of the camera it is not in the picture
     float halfW;                    ///< half the picture's width in the layout (320 at 4:3, 427 at 16:9)
     float textW, textH;             ///< half the text's size
-    int card;                       ///< the card at the bottom left stands
+    int card, sign;                 ///< the card at the bottom left stands; the sign at the top left
 };
 
 struct PcEdgeMarkOut {

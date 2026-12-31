@@ -137,6 +137,7 @@
 #include "teamui.h"
 #include "viewer.h"
 #include "../ctm/coophud.h"
+#include "../ctm/coopsign.h"
 #include "../ctm/ctm.h"
 #include "../ctm/event.h"
 #include "../ctm/world.h"
@@ -931,6 +932,7 @@ void PartnerMark(cOVStateHUD1P* h, cAI* ai, int ri, const cRider* r, const cRide
     in.halfW = in.halfW < 320.0f ? 320.0f : in.halfW;
     in.textW = wide < 24.0f ? 24.0f : wide;
     in.textH = kLine * kEdgeScale;
+    in.sign = PcCtmSignUp();
     in.card = PcCardUp() || (h->mRenderFlags & cOVStateHUD1P::kRenderFlag_BigRadio && h->mBigRadioAnimFrame > 0.0f);
     const unsigned long long now = HostMonotonicNs();
     const float dt = last ? (float)((double)(now - last) / 1e9) : 1.0f;

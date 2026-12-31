@@ -26,8 +26,8 @@ const float kArrow = 13.0f;             ///< from the text to the arrow's middle
 const float kArrowHalf = 8.0f;
 const float kMidX = 320.0f, kMidY = 240.0f;
 /// kept free, from the picture's edges: the meter's column at the right; 640 x 480's rows at the top (the clock, the
-/// combo) and the bottom (the trick's name; with the card there, its top)
-const float kLeft = 22.0f, kRight = 92.0f, kTop = 84.0f, kBottom = 404.0f, kCardTop = 378.0f;
+/// combo) and the bottom (the trick's name; with the card or the sign there, clear of it)
+const float kLeft = 22.0f, kRight = 92.0f, kTop = 84.0f, kBottom = 404.0f, kCardTop = 378.0f, kSignEnd = 142.0f;
 const float kInside = 14.0f, kInBottom = 428.0f, kBack = 22.0f; ///< in the picture: so far from its edge (at the
                                                     ///< right and the bottom clear of the HUD); back in it: so much more
 
@@ -58,12 +58,13 @@ float Reach(float dx, float dy, float left, float right, float top, float bottom
     return 1.0f / sqrtf(sqrtf(u * u * u * u + v * v * v * v));
 }
 
-void PathAt(const PcEdgeMarkIn& in, float low, float angle, float* x, float* y)
+void PathAt(const PcEdgeMarkIn& in, const PcEdgeMark& m, float angle, float* x, float* y)
 {
     const float out = kArrow + kArrowHalf, dx = cosf(angle), dy = sinf(angle);
-    const float bottom = kBottom + (kCardTop - kBottom) * low;
+    const float bottom = kBottom + (kCardTop - kBottom) * Smooth(m.low);
+    const float top = kTop + (kSignEnd - kTop) * Smooth(m.high);
     const float r = Reach(dx, dy, in.halfW - kLeft - out - in.textW, in.halfW - kRight - out - in.textW,
-                          kMidY - kTop - out - in.textH, bottom - kMidY - out - in.textH);
+                          kMidY - top - out - in.textH, bottom - kMidY - out - in.textH);
     *x = kMidX + r * dx;
     *y = kMidY + r * dy;
 }
@@ -104,13 +105,14 @@ void PcEdgeMarkStep(PcEdgeMark* m, const PcEdgeMarkIn& in, float dt, PcEdgeMarkO
         m->angle = m->want = want;
         m->blend = edge ? 1.0f : 0.0f;
         m->low = in.card ? 1.0f : 0.0f;
+        m->high = in.sign ? 1.0f : 0.0f;
         dt = 0.0f;
     }
     const bool turned = !fresh && edge != (m->edge != 0);
     if (turned && edge)
         m->angle = m->want = want, m->turn = 0.0f;      // (it left the picture there)
     m->edge = edge;
-    PathAt(in, Smooth(m->low), m->angle, &x, &y);
+    PathAt(in, *m, m->angle, &x, &y);
     if (turned) {
         m->offX = wasX - (edge ? x : in.x);
         m->offY = wasY - (edge ? y : in.y);
@@ -122,6 +124,7 @@ void PcEdgeMarkStep(PcEdgeMark* m, const PcEdgeMarkIn& in, float dt, PcEdgeMarkO
     for (int i = 1; i <= steps; i++) {
         const float px = x, py = y, pa = m->angle, ox = m->offX, oy = m->offY;
         m->low = Clamp(m->low + (in.card ? h : -h) / kBlendTime, 0.0f, 1.0f);
+        m->high = Clamp(m->high + (in.sign ? h : -h) / kBlendTime, 0.0f, 1.0f);
         float err = Wrap(from + way * (float)i / (float)steps - m->angle);
         if (fabsf(err) > 2.6f && err * m->turn < 0.0f)
             err += err < 0.0f ? 2.0f * kPi : -2.0f * kPi;       // (almost opposite: on the way it already goes)
@@ -131,7 +134,7 @@ void PcEdgeMarkStep(PcEdgeMark* m, const PcEdgeMarkIn& in, float dt, PcEdgeMarkO
         m->offVy += (-kSettle * kSettle * m->offY - 2.0f * kSettle * m->offVy) * h;
         m->offX += m->offVx * h;
         m->offY += m->offVy * h;
-        PathAt(in, Smooth(m->low), m->angle, &x, &y);
+        PathAt(in, *m, m->angle, &x, &y);
         // the limit: the whole step (the way along the frame and what is left of a change) cut to it
         const float sx = (edge ? x - px : 0.0f) + m->offX - ox, sy = (edge ? y - py : 0.0f) + m->offY - oy;
         const float len = sqrtf(sx * sx + sy * sy), most = kPcEdgeMarkSpeed * h;
@@ -140,7 +143,7 @@ void PcEdgeMarkStep(PcEdgeMark* m, const PcEdgeMarkIn& in, float dt, PcEdgeMarkO
             if (edge) {
                 m->angle = Wrap(pa + Wrap(m->angle - pa) * k);
                 m->turn *= k;
-                PathAt(in, Smooth(m->low), m->angle, &x, &y);
+                PathAt(in, *m, m->angle, &x, &y);
             }
             m->offX = ox + (m->offX - ox) * k, m->offY = oy + (m->offY - oy) * k;
             m->offVx *= k, m->offVy *= k;

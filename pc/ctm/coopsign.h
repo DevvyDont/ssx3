@@ -7,6 +7,8 @@ struct cOVStateHUD1P;
 
 /** A frame of it on rider @p view's screen, between PcNetCardBegin and PcNetCardEnd; @p show 0: kept up to date only. */
 void PcCtmSignFrame(cOVStateHUD1P* h, int view, int show);
+/** @return 1 while it stands */
+int PcCtmSignUp(void);
 /** Forgets it (a segment's load). */
 void PcCtmSignReset(void);
 
