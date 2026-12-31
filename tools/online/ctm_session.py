@@ -2348,6 +2348,8 @@ def challenge(r):
     a.send("press triangle")
     r.step("a No lets go", r.until(lambda: log.find(r"rider 0 declined Big Challenge"), 10), "")
     m = log.mark()
+    b.send("auto 0")                            # (the bot jumps when it stands: its Cross was a Yes)
+    time.sleep(1)
     a.send("transport 5 -1")                    # (its card lies over the partner's challenge's: that one has the pad)
     r.until(lambda: log.find(r"rider 0 proposes a Transport", m), 10)
     time.sleep(1.5)
@@ -2356,6 +2358,7 @@ def challenge(r):
     r.step("a Transport's card over the challenge's: its No answers the Transport alone",
            r.until(lambda: log.find(r"rider 1 declines rider 0's Transport", m), 8)
            and not log.find(r"rider 1 (declined|started) Big Challenge", m), "")
+    b.send("auto 1")
     time.sleep(4)                               # (the challenge's card comes back)
     t = r.ticks()
     b.send("press cross")
