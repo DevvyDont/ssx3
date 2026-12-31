@@ -23,8 +23,8 @@ CTM_TRICK_COURSES = tuple(c.location for c in courses.COURSES if c.type in ("slo
 CTM_COMMIT_TICKS = 18000                # a world segment's commit every 5 minutes (CTM3_TECH.md 4.3)
 CTM_EVENT_EXIT = -2                     # the world's start after an event: its course's bottom (kPcCtmStartBottom)
 CTM_EVENT_SIT = -3                      # round COFLOW: a co-op one: its ordinary start, both sitting (kPcCtmStartSit)
-CTM_STANDBY_S = 8                       # round COFLOW: a co-op segment runs this long before the next one's server boots
-CTM_COOP_SYNC_MS = 500                  # round COFLOW: the loading screens' SYNCING between a session's parts (2500 else)
+CTM_STANDBY_S = 8                       # round COFLOW: a co-op part runs this long before the next one's server boots
+CTM_COOP_SYNC_MS = 500                  # round COFLOW: the SYNCING between a co-op session's parts (2500 else)
 CTM_LOCATIONS = 22                      # a world segment's locations (22: the debug track / Track Packs)
 CTM_START_EVENT = 254                   # round K5: a Transport's start: to its event (pc/ctm kPcCtmStartEvent)
 # round K3e: the backcountry events (4 rival time, 5 rival points at a backcountry; 6-8 the time runs, 9-11 the points
