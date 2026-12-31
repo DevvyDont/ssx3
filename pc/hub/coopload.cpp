@@ -309,8 +309,10 @@ void Draw(const int state[kSlots], const char* line, unsigned int lineC, float i
             fill.w = bw * v / kLevels;
             if (!i)
                 fill.x = track.x + bw - fill.w;
+            unsigned int duo[2];                // (the duo's blue, light at the bar's tip)
+            PcDuoColours(i, gC.local, duo);
             if (v)
-                PcUiBox(fill, i ? 0xFF1FA2FFu : 0xFF1F6AFFu, i ? 0xFF1F6AFFu : 0xFF1FA2FFu, false, 0.0f, 0, 0.0f);
+                PcUiBox(fill, duo[!i], duo[i], false, 0.0f, 0, 0.0f);
             char n[8];
             snprintf(n, sizeof n, "%d", v);
             PcUiText(i ? track.x + bw + 12.0f : track.x - 12.0f, cy - 15.0f, 25.0f, kPcUiWhite, n,

@@ -57,6 +57,9 @@ void PcLodgePanelFrame(void);
 /** The page of both riders. */
 cUIState* PcLodgeNewPage(cUIEngine* engine);
 /** 1 while that page draws (the panel leaves the picture to it). */
+/** The colours of slot @p slot's team as slot @p local sees it: [0] the colour, [1] its light form (names, a bar's
+ *  tip). */
+void PcDuoColours(int slot, int local, unsigned int out[2]);
 int PcLodgePageUp(void);
 
 #endif /* PC_HUB_LODGEDUO_H */

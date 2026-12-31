@@ -52,12 +52,14 @@ float Fit(float x, float y, float size, float width, unsigned int c, const char*
     return s;
 }
 
-unsigned int Team(int side)
+int Slot(int side) { return side ? 1 - PcLodgeNow().slot : PcLodgeNow().slot; }
+
+/** The colour of rider @p side's team; @p light: as the names are written on the mountain. */
+unsigned int Team(int side, bool light = false)
 {
-    const int local = PcLodgeNow().slot;
-    unsigned char c[3];
-    PcTeamsColour(PcTeamOf(side ? 1 - local : local), local, c);
-    return 0xFF000000u | (unsigned int)c[2] << 16 | (unsigned int)c[1] << 8 | c[0];
+    unsigned int c[2];
+    PcDuoColours(Slot(side), PcLodgeNow().slot, c);
+    return c[light];
 }
 
 /** Where rider @p side is, and its colour. */
@@ -101,7 +103,8 @@ void Head(const PcUiRect& r, int side, float a)
     PcUiBox(edge, team, team, false, 0.0f, 0, 0.0f);
     unsigned int c;
     const char* where = Where(side, &c);
-    Fit(r.x + 16.0f, edge.y + 14.0f, 32.0f, r.w - 32.0f, PcUiAlpha(kPcUiWhite, a), p.name, kPcUiBold | kPcUiShadow);
+    Fit(r.x + 16.0f, edge.y + 14.0f, 32.0f, r.w - 32.0f, PcUiAlpha(Team(side, true), a), p.name,
+        kPcUiBold | kPcUiShadow);
     Fit(r.x + 16.0f, edge.y + 52.0f, 24.0f, r.w - 32.0f, PcUiAlpha(c, a), where, p.ready ? kPcUiBold : 0);
 }
 
@@ -116,8 +119,7 @@ void Bar(const PcUiRect& r, int side, int k, bool right, float a)
     const float step = r.w / kLevels;
     PcUiRect f = {right ? r.x + r.w - was * step : r.x, r.y, was * step, r.h};
     if (was > 0.0f)
-        PcUiBox(f, PcUiAlpha(right ? 0xFF1F6AFFu : 0xFF1FA2FFu, a), PcUiAlpha(right ? 0xFF1FA2FFu : 0xFF1F6AFFu, a), false,
-                0.0f, 0, 0.0f);
+        PcUiBox(f, PcUiAlpha(Team(side, right), a), PcUiAlpha(Team(side, !right), a), false, 0.0f, 0, 0.0f);
     f.w = (now - was) * step;
     f.x = right ? r.x + r.w - now * step : r.x + was * step;
     if (now > was)
@@ -176,7 +178,7 @@ void Panel(float a)
     char money[24];
     Money(p, money, sizeof money);
     const float mw = money[0] ? PcUiTextWidth(22.0f, money) + 12.0f : 0.0f;
-    Fit(x, r.y + 10.0f, 30.0f, tw, PcUiAlpha(kPcUiWhite, a), p.name, kPcUiBold);
+    Fit(x, r.y + 10.0f, 30.0f, tw, PcUiAlpha(Team(1, true), a), p.name, kPcUiBold);
     Fit(x, r.y + 48.0f, 23.0f, tw - mw, PcUiAlpha(c, a), where, p.ready ? kPcUiBold : 0);
     PcUiText(x + tw, r.y + 48.0f, 22.0f, PcUiAlpha(kPcUiLime, a), money, kPcUiAlignRight);
 }
@@ -208,7 +210,8 @@ void Duo(const PcUiRect& r, float a)
             char n[8];
             snprintf(n, sizeof n, "%.1f", (double)Level(v.side[i].now, k));
             if (v.side[i].haveNow)
-                PcUiText(i ? bar.x + bw + 12.0f : bar.x - 12.0f, cy - 14.0f, 24.0f, PcUiAlpha(Gained(v.side[i], k) ? kPcUiLime : kPcUiWhite, a), n,
+                PcUiText(i ? bar.x + bw + 12.0f : bar.x - 12.0f, cy - 14.0f, 24.0f,
+                         PcUiAlpha(Gained(v.side[i], k) ? kPcUiLime : kPcUiWhite, a), n,
                          (i ? kPcUiAlignLeft : kPcUiAlignRight) | kPcUiBold);
         }
     }
@@ -393,6 +396,16 @@ struct cPCLodgeDuo : public cFEState {
 };
 
 } // namespace
+
+void PcDuoColours(int slot, int local, unsigned int out[2])
+{
+    unsigned char c[3];
+    PcTeamsColour(PcTeamOf(slot), local, c);
+    for (int i = 0; i < 2; i++) {
+        out[i] = 0xFF000000u | (unsigned int)c[2] << 16 | (unsigned int)c[1] << 8 | c[0];
+        PcTeamsLight(c);
+    }
+}
 
 int PcLodgePageUp(void) { return gPageFrames < 3; }
 
