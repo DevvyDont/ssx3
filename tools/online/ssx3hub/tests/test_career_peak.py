@@ -107,19 +107,28 @@ def ctm_peak_self_test():
         s.after(e)
         check("after a rival event: its backcountry", went[-1:] == [{"kind": "world", "location": 14,
                                                                      "start": core.ARGS.ctm_event_exit}])
-        # round COCHAL: a co-op event's "boundary quit": both riders' End Event, a peak run's Restart Event, one's Quit
-        s.partner, left = types.SimpleNamespace(name="partner", id=2), []
-        s.hash2 = "cd" * 32
-        s.leave = lambda acc, why: left.append(acc.id)
-        e.parts = [types.SimpleNamespace(slot=0, acc=me), types.SimpleNamespace(slot=1, acc=s.partner)]
-        world = {"kind": "world", "location": 14, "start": core.ARGS.ctm_event_exit}
-        for quit_arg, want, gone in ((career_sessions.CTM_VOTE_END, world, []), (1, world, [2]), (0, world, [2, 1]),
+        # round COCHAL: a co-op event's "boundary quit": both riders' End Event (they sit side by side, COFLOW), a peak
+        # run's Restart Event, one's Quit (it leaves; the other rides on alone)
+        mate, left = types.SimpleNamespace(name="partner", id=2), []
+
+        def leave(acc, why):
+            left.append(acc.id)
+            s.acc, s.partner = s.other(acc), None
+
+        s.leave = leave
+        e.parts = [types.SimpleNamespace(slot=0, acc=me), types.SimpleNamespace(slot=1, acc=mate)]
+        alone = {"kind": "world", "location": 14, "start": core.ARGS.ctm_event_exit}
+        both = dict(alone, start=career_sessions.CTM_EVENT_SIT)
+        for quit_arg, want, gone in ((career_sessions.CTM_VOTE_END, both, []), (1, alone, [2]), (0, alone, [1]),
                                      (career_sessions.CTM_VOTE_RESTART, {"kind": "event", "location": 14, "start": -1,
-                                                                         "event": 6}, [2, 1])):
+                                                                         "event": 6}, [])):
+            s.acc, s.partner, s.hash2 = me, mate, "cd" * 32
+            left.clear()
             e.boundary = ("quit", quit_arg, 14)
             s.after(e)
             check(f"COCHAL: an event's quit {quit_arg}: {want['kind']}, who left {gone}", went[-1] == want
                   and left == gone)
+        s.acc = me
         # round K11b: the co-op descriptors (the session's two riders: the host P and the partner Q)
         sess.partner, sess.hash2 = types.SimpleNamespace(name="partner", id=2), "cd" * 32
 
