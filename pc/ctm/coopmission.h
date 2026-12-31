@@ -28,7 +28,8 @@ void PcCtmMissionRider(struct cRider* rider);
 
 /**
  * wscript_callc (pc/net/jampickups.cpp, a script's C call, when no Jam take runs): SSX3_CTM_MISSION_LOG's log of the
- * world scripts' calls (any career segment, solo too: probe P3b). @return 0 (never handled)
+ * world scripts' calls (any career segment, solo too: probe P3b). Round COCHAL: a running challenge's objects are
+ * noted, and another challenge's script does not hide them. @return 1 handled (*ret set: nil), else 0
  */
 int PcCtmMissionCallC(int func, int numArgs, void* args, void* ret);
 
@@ -41,7 +42,8 @@ int PcCtmMissionSkip(unsigned int id);
 /** A client's frame (PcCtmFrame, first runs): the offer card's answer and the commands' resends. */
 void PcCtmMissionFrame(struct cGame* game);
 
-/** The server's CAREER message from slot @p slot: a co-op offer's answer (world.cpp's ServerCommand). @return 1 */
+/** The server's CAREER message from slot @p slot: a co-op offer's answer, or PcCtmMissionMenu's command (world.cpp's
+ *  ServerCommand). @return 1 */
 int PcCtmMissionServerCommand(int slot, int kind, int arg, int seq, int tick);
 
 /** A client's CAREER message: the server's decided answer to apply at a tick (world.cpp's Traffic). @return 1 */
@@ -69,6 +71,22 @@ void PcCtmMissionHudBank(struct cUIState* state, int on);
 void PcCtmMissionLocationLeft(int rider);
 /** Round K12: 1 while co-op rider @p rider's Big Challenge runs (the regroup waits for it), else 0. */
 int PcCtmMissionRunning(int rider);
+
+
+/** Round COCHAL: 1 while co-op rider @p rider has a Big Challenge: started, running, or failed with its retry card up
+ *  (no Session, no Transport, no event vote for it: world.cpp). Simulation state. */
+int PcCtmMissionHolds(int rider);
+/** Round COCHAL: 1 while rider @p rider's offer or retry card waits for its answer (it brakes and stands: world.cpp's
+ *  PcCtmWorldRiderStop). Simulation state. */
+int PcCtmMissionAsks(int rider);
+/** Round COCHAL: the pause menu's Restart Challenge or Quit Challenge (its dialog's Yes) for this machine's rider: a
+ *  command the server schedules, as a card's answer. @return 1 taken */
+enum { kPcCtmMissionRestart = 1, kPcCtmMissionQuit = 2 };
+int PcCtmMissionMenu(int what);
+
+struct tIntersectInfo;
+/** Round COCHAL: jam_object_hits (pc/net/jampickups.cpp, no Jam): the partner's challenge's objects leave the hits. */
+void PcCtmMissionHits(struct cRider* rider, struct tIntersectInfo* hits, int* n);
 
 struct cMoveNode;
 /**

@@ -46,6 +46,7 @@
 #include "be/beintnewrace.h"
 #include "../ctm/coophud.h"
 #include "../ctm/ctm.h"
+#include "../ctm/event.h"
 #include "../ctm/record.h"
 #include "../net/nethub.h"
 #include "../net/race.h"
@@ -600,8 +601,8 @@ void PcHubCtmEventStopped(void)
     const PcHubCtm& s = PcHubGetCtm();
     char* line = gHo.stopped;
     const int size = sizeof gHo.stopped;
-    if (!s.partner[0])
-        return;                             // (solo: the player's own Quit; in co-op the one who quits leaves at once)
+    if (!s.partner[0] || PcCtmEventAgreed())
+        return;                             // (round COCHAL: both agreed to its end; solo: the player's own Quit; in co-op the one who quits leaves at once)
     if (s.known && s.state == kPcHubCtmParked)
         snprintf(line, size, "The event was stopped: %s", s.note[0] ? s.note : "the service ended it.");
     else

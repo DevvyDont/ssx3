@@ -38,6 +38,14 @@ void PcCtmEventEnd(void);
 int PcCtmEventOn(void);
 /** Round CTMDROP1: 1 when the last career event ended before it was decided: no results to show. */
 int PcCtmEventCut(void);
+/** Round COCHAL (eventvote.cpp): 1 while a heat is ridden (past its gate, before its end). */
+int PcCtmEventRiding(void);
+/** 1 when a co-op event can restart from its first heat. */
+int PcCtmEventRestartOk(void);
+/** The server: the riders agreed that this part ends now (PcCtmEventVoteWhat: End Event, a peak run's restart), or 0. */
+int PcCtmEventCutAsked(void);
+/** 1 when the part ended by both riders' word (kept after its end): no "the event was stopped" line. */
+int PcCtmEventAgreed(void);
 /** The end commit's reason ("the event's end: gold in heat 3", "a quit in heat 2", ...): @p why when not an event. */
 const char* PcCtmEventWhy(const char* why);
 

@@ -41,6 +41,8 @@
 #include "../hub/hub.h"
 #include "../../host/plat/input.h"
 #include "../ctm/coopmission.h"
+#include "../ctm/eventvote.h"
+#include "viewer.h"
 
 extern "C" int PcNetClientRacing(void);                         // pc/net/netgame.cpp
 extern "C" void PcNetClientQuit(const char* why);               // pc/net/netgame.cpp
@@ -59,6 +61,7 @@ extern "C" int PcNetPauseForceClose(const char* why);           // below
 extern "C" int PcNetRequestRestart(void);                       // pc/net/netgame.cpp (round SR1)
 extern "C" int PcNetMatchRestartRow(void);                      // pc/net/match.cpp (round SR1)
 extern "C" void PcNetMatchRestartAsked(void);
+extern "C" int PcNetRequestEventVote(int what);                 // pc/net/netgame.cpp (round COCHAL)
 struct cUIText;
 struct cUIThing;
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash) __asm__("getObjectByHashName__9cUIScreenUi");
@@ -86,6 +89,8 @@ enum {
     kOptQuit = 5,
     kOptQuitOnline = 13,
     kOptTransport = 11,             ///< round K5: an online career's world segment: the game's map (MAP style 2)
+    kOptRestartChal = 7,            ///< round COCHAL: the offline Big Challenge menu's Restart and Quit Challenge
+    kOptQuitChal = 8,
     kOptSession = 10,               ///< round K14: the map's session points (the race's location's)
     kReleaseTicks = 60,             ///< after the menu, neutral until the pad is released (at most this long)
     kUiUp = 114,                    ///< the UI's input states (cFEInput::isUp, isDown: cInput_getState)
@@ -97,7 +102,9 @@ enum {
     kTestPressSamples = 4,
     kTestSelectSamples = 8,         ///< round FRC: Cross and Circle (a menu's choice: SSX3_NET_PAUSE's 8)
     kAppInputs = 2,                 ///< round CF: cSSXApp::Inputs' pads (cPadDevice::construct's 2 ports)
-    kDialogRestart = 0              ///< round SR1: cOVTemplate_Dialog::kDialogRestart (the pause menu's Restart)
+    kDialogRestart = 0,             ///< round SR1: cOVTemplate_Dialog::kDialogRestart (the pause menu's Restart)
+    kDialogRestartChal = 2,         ///< round COCHAL: its kDialogRestartChallenge, kDialogQuitChallenge
+    kDialogQuitChal = 3
 };
 
 /**
@@ -110,6 +117,7 @@ enum {
 char kEndIcon[] = "rstarticon";
 char kEndIconSolo[] = "sessionicon";    ///< round SR1: End Match's beside a solo event's Restart (rstarticon is its)
 const char kEndLabel[] = "End Match";  ///< the rows' case ("Return", "Options", "Quit")
+const char kEndEvent[] = "End Event", kRestartEvent[] = "Restart Event";   ///< round COCHAL
 const char kStopLabel[] = "Stop Watching";  ///< round SV1: a live spectator's Quit (back to the lobby)
 const float kBackdropAlpha = 0.45f; ///< the PDA template (the full-screen MComm backdrop) over the live race
 const float kMenuAlpha = 0.9f;      ///< the menu's own screens (the rows, Options)
@@ -120,6 +128,7 @@ int sOpens;                         ///< menus opened this run (logged)
 int sEndRow;                        ///< round OL1a: this pause menu shows End match (the private lobby's host)
 int sEndAsk;                        ///< round OL1a: End match chose: the game's Quit dialog asks it
 int sTestRows;                      ///< round PM: SSX3_PAUSE_ROWS set this menu's rows (a test: option 13 labelled)
+int sEventRows;                     ///< round COCHAL: this pause menu shows End Event (a co-op career event)
 int sRestartRow;                    ///< round SR1: this pause menu shows Restart (a solo event)
 
 /**
@@ -360,14 +369,38 @@ extern "C" void PcHook_pause_menu(int* options, int* count)
     *count = 3;
     sEndAsk = 0;
     sEndRow = HostRacing();
+    sEventRows = 0;
     if (PcCtmWorldOn()) {               // round K5: a career world segment: Transport on the online record (pc/ctm)
         int n = 1;
-        options[n++] = kOptTransport;
+        if (PcCtmMissionRunning(PcNetViewRider())) {
+            // round COCHAL: a co-op rider's Big Challenge: the offline menu's rows for one (gPauseBigChallengeMenu:
+            // no Transport, no Session)
+            options[n++] = kOptRestartChal;
+            options[n++] = kOptOptions;
+            options[n++] = kOptQuitChal;
+            options[n++] = kOptQuit;
+            *count = n;
+            return;
+        }
+        if (!PcCtmMissionHolds(PcNetViewRider()))
+            options[n++] = kOptTransport;
         if (PcCtmSessionRow())
             options[n++] = kOptSession; // round K14: Session, as offline (pc/ctm/world.cpp's career command)
         options[n++] = kOptOptions;
         options[n++] = kOptQuit;
         *count = n;
+        return;
+    }
+    sEventRows = PcCtmEventVoteRow(kPcCtmVoteEnd) && !PcRaceSpectator();
+    if (sEventRows) {                   // round COCHAL: a co-op career event: both asked of the partner
+        int k = 1;
+        if (PcCtmEventVoteRow(kPcCtmVoteRestart))
+            options[k++] = kOptRestart;
+        options[k++] = kOptOptions;
+        options[k++] = kOptQuitOnline;
+        options[k++] = kOptQuit;
+        *count = k;
+        EndIcon(options, *count);
         return;
     }
     sRestartRow = PcNetMatchRestartRow() && !PcRaceSpectator();
@@ -393,12 +426,13 @@ extern "C" void PcHook_pause_menu(int* options, int* count)
 extern "C" void PcHook_pause_menu_text(void* screen, int* options, int count)
 {
     const bool stop = PcRaceSpectator() && PcNetClientRacing();    // round SV1: a spectator's Quit: Stop Watching
-    if (!(sEndRow || sTestRows || stop) || !screen || !options)
+    if (!(sEndRow || sEventRows || sTestRows || stop) || !screen || !options)
         return;
     char name[2] = {0, 0};
     for (int i = 0; i < count && i < 8; i++) {
         name[0] = (char)('0' + i);
-        const char* label = options[i] == kOptQuitOnline ? kEndLabel : options[i] == kOptQuit && stop ? kStopLabel : 0;
+        const char* label = options[i] == kOptQuitOnline ? sEventRows ? kEndEvent : kEndLabel
+                            : options[i] == kOptRestart && sEventRows ? kRestartEvent : options[i] == kOptQuit && stop ? kStopLabel : 0;
         cUIThing* row = label ? cUIScreen_getObjectByHashName(screen, GetHashValue32(name)) : 0;
         if (row)
             cUIText_setAsciiString((cUIText*)row, label);       // round PM (fork issue #45): was "END MATCH"
@@ -417,7 +451,9 @@ extern "C" void PcHook_pause_menu_help(cUIText* text, int option)
     if (!text || !PcNetClientRacing())
         return;
     const char* help = 0;
-    if (option == kOptQuitOnline && sEndRow)
+    if (sEventRows && (option == kOptQuitOnline || option == kOptRestart))
+        help = option == kOptRestart ? "Ask your partner to restart the event." : "Ask your partner to end the event.";
+    else if (option == kOptQuitOnline && sEndRow)
         help = "End the match for everyone.";
     else if (option == kOptQuit && PcCtmOn())
         help = "Save and end the session.";     // round K5: an online career segment
@@ -438,7 +474,8 @@ extern "C" void PcHook_pause_menu_help(cUIText* text, int option)
 namespace {
 int EndAsked(int type)
 {
-    return type == 1 && (sEndAsk || (PcRollbackResimulating() && HostRacing()));
+    return type == 1 && (sEndAsk || (PcRollbackResimulating()
+                                     && (HostRacing() || (PcNetClientRacing() && PcCtmEventVoteRow(kPcCtmVoteEnd)))));
 }
 } // namespace
 
@@ -450,7 +487,10 @@ int EndAsked(int type)
  */
 extern "C" void PcHook_net_end_title(cUIText* title, int type)
 {
-    if (EndAsked(type) && title)
+    const bool event = PcNetClientRacing() && PcCtmEventVoteRow(kPcCtmVoteEnd);    // round COCHAL
+    if (event && title && (type == kDialogRestart || EndAsked(type)))
+        cUIText_setAsciiString(title, type == kDialogRestart ? "RESTART THE EVENT?" : "END THE EVENT?");
+    else if (EndAsked(type) && title)
         cUIText_setAsciiString(title, "END THE MATCH FOR EVERYONE?");
 }
 
@@ -463,11 +503,23 @@ extern "C" void PcHook_net_end_title(cUIText* title, int type)
  */
 extern "C" int PcHook_net_end_yes(int type)
 {
+    if (PcNetClientRacing() && PcCtmEventVoteRow(kPcCtmVoteEnd) && (type == kDialogRestart || EndAsked(type))) {
+        sEndAsk = 0;                // round COCHAL: a co-op career event's: the partner is asked (first runs only)
+        if (!PcRollbackResimulating())
+            PcNetRequestEventVote(type == kDialogRestart ? kPcCtmVoteRestart : kPcCtmVoteEnd);
+        return 1;
+    }
     if (type == kDialogRestart && PcNetClientRacing()) {
         // round SR1: Restart's Yes online: the request goes to the server (first runs only; a re-simulated Yes is
         // handled the same way, so the game's own restart never runs); the restart card comes up at once
         if (!PcRollbackResimulating() && PcNetRequestRestart())
             PcNetMatchRestartAsked();
+        return 1;
+    }
+    if ((type == kDialogRestartChal || type == kDialogQuitChal) && PcNetClientRacing() && PcCtmCoop()) {
+        // round COCHAL: the co-op challenge's Restart or Quit: a command for this rider's bank (pc/ctm/coopmission.cpp)
+        if (!PcRollbackResimulating())
+            PcCtmMissionMenu(type == kDialogQuitChal ? kPcCtmMissionQuit : kPcCtmMissionRestart);
         return 1;
     }
     if (!EndAsked(type))
@@ -493,7 +545,7 @@ extern "C" int PcHook_pause_quit(int option)
 {
     if (!PcNetClientRacing() || (option != kOptQuit && option != kOptQuitOnline))
         return 0;
-    if (option == kOptQuitOnline && sEndRow) {
+    if (option == kOptQuitOnline && (sEndRow || sEventRows)) {
         sEndAsk = 1;                // round OL1a: End match: the game's yes / no dialog (net_end_title, net_end_yes)
         return 0;
     }

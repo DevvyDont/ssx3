@@ -53,6 +53,7 @@
 #include "ctm.h"
 #include "record.h"
 #include "event.h"
+#include "eventvote.h"
 #include "../net/snapjoin.h"
 #include "world.h"
 #include "coop.h"
@@ -1216,9 +1217,15 @@ extern "C" int PcCtmDropHold(void)
             if (kind == kPcCtmCmdQuit) {
                 HostLog("ctm", "slot %d's Quit (seq %d) at race tick %d: the event segment ends", slot, seq,
                         PcRaceTick());
-                EndNow(kPcCtmBoundaryQuit, "the player's Quit");
+                EndNow(kPcCtmBoundaryQuit, "the player's Quit", sCfg.coop ? slot : 0);   // (round COCHAL: who leaves)
                 return 1;
             }
+        const int cut = PcCtmEventCutAsked();       // round COCHAL: both riders' End Event, a peak run's restart
+        if (cut) {
+            EndNow(kPcCtmBoundaryQuit, cut == kPcCtmVoteEnd ? "the riders' End Event" : "the riders' Restart Event",
+                   cut == kPcCtmVoteEnd ? kPcCtmQuitVoteEnd : kPcCtmQuitVoteRestart);
+            return 1;
+        }
     }
     SwapsFromHub();
     if (gHostCtlEnd && PcRaceTick() >= 0) { // the hub's end (netgame.cpp's ServerHostEnd leaves it here; before the

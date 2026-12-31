@@ -200,6 +200,8 @@ struct PcNetServer {
     int endReqSlot;             ///< round OL1a: the slot whose END request came (-1: none; the caller checks the host)
     int restartReq[kNetMaxSlots];   ///< round SR1: each human slot's newest RESTART: the stage it is for (0: none;
                                     ///< the caller decides: a solo event's, later a vote)
+    int eventAskLogged;         ///< round COCHAL: the second of the last refused End / Restart Event logged
+    int restartFlag;            ///< round COCHAL: the mark's flag (kNetSlotRestart; a career event's kNetSlotEndEvent)
     int restartMark;            ///< round SR1: the slot whose granted restart the next closed tick flags (-1: none)
     PcNetCareerMsg careerIn[16];    ///< round K2: CAREER messages received, in order (PcNetServerCareerTake)
     uint8_t careerSlot[16];         ///< each one's slot
@@ -306,6 +308,8 @@ void PcNetServerReport(const PcNetServer* s, char* buf, int cap);
 const PcNetFrameRec* PcNetServerFrame(const PcNetServer* s, int t);
 /** Round SR1: the next closed tick flags @p slot's frame kNetSlotRestart (the restart granted), once. */
 void PcNetServerRestartMark(PcNetServer* s, int slot);
+/** Round COCHAL: the same with flag @p flag (kNetSlotEndEvent). */
+void PcNetServerFlagMark(PcNetServer* s, int slot, int flag);
 /**
  * Round K2 (docs/online/CTM3_TECH.md 4.3): a world segment keeps only the last @p ticks of its frame log (and of its
  * hashes): the older go once the log passes the window by 4,096 ticks. No rejoin or spectator from tick 0 then; a

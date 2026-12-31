@@ -2135,8 +2135,261 @@ def solocut(r):
     r.store_check("after a solo cut")
 
 
+# round COCHAL: a first challenge of each kind with gates or objects of its own, by the location whose scripts make them
+# (75677106: Make all the gates). Two a location: each rider runs one at the same time, then the other's.
+CHALLENGES_OF = {1: (75677106, 1), 0: (74627175, 74629042), 14: (108183218, 108181783), 2: (76719026, 76718866),
+                 3: (77767090, 1), 4: (78817202, 1), 8: (74627506, 1), 11: (57851426, 1), 12: (58899490, 1),
+                 15: (109224995, 109224882), 6: (109225591, 1), 10: (76718418, 1), 16: (110272770, 110285234)}
+QUIT_CHALLENGE = "press start.none.none.up.none.up.none.cross.none.none.up.none.cross 24"
+RESTART_CHALLENGE = "press start.none.none.down.none.cross.none.none.up.none.cross 24"
+OBJECTS_RX = r"tick (\d+): rider %d's Big Challenge %s (runs|is over): (\d+) objects( \(gates\))?, (\d+) in the world, " \
+             r"(\d+) hidden on rider (\d)'s screen"
+
+
+def offers(r, loc, plan, **server):
+    """Both ride LOC's world with the test offers PLAN ("rider:tick:id,..."). @return the segment"""
+    r.server_env(world__SSX3_CTM_COOP_OFFER=plan, world__SSX3_CTM_MISSION_LOG=1, **server)
+    for c in (r.a1, r.b1):
+        c.send("pad", "auto 1", f"env SSX3_CTM_COOP_OFFER={plan}", "env SSX3_CTM_MISSION_LOG=1",
+               *(f"env {k.split('__')[1]}={v}" for k, v in server.items()))
+    seg = go(r, r.a1, loc)
+    r.server_env()
+    for c in (r.a1, r.b1):
+        c.page = c.log.mark()
+        c.send("env SSX3_CTM_COOP_OFFER=", "env SSX3_CTM_MISSION_LOG=", *(f"env {k.split('__')[1]}=" for k in server))
+    return seg
+
+
+def take(r, k, card=False):
+    """Rider K's offer is open: its card, the stop, its Yes. @return the challenge's id, or None"""
+    c, log = r.players()[k], r.server_log()
+    m = r.until(lambda: log.find(rf'Big Challenge (\d+) \("[^"]*"\) offered to rider {k} at tick', c.mark), 60)
+    if not m:
+        r.step(f"{c.name} is offered a Big Challenge", False)
+        return None
+    c.mark = log.mark()
+    time.sleep(1.0 / r.a.speed)
+    if card:
+        c.shot("card")
+    c.send("press cross")
+    ok = r.until(lambda: log.find(rf"rider {k} started Big Challenge {m.group(1)}"), 12)
+    if not ok:
+        r.step(f"{c.name} starts Big Challenge {m.group(1)}", False)
+    return m.group(1) if ok else None
+
+
+def seen(r, k, cid, state, secs=12):
+    """The objects of rider K's challenge CID in STATE as each game last logged them.
+    @return [(objects, gates, in the world, hidden)] of both, or None"""
+    rx = OBJECTS_RX % (k, cid)
+
+    def last(c):
+        n = [m for m in c.log.all(rx, c.page) if m.group(2) == state]
+        return n and (int(n[-1].group(3)), bool(n[-1].group(4)), int(n[-1].group(5)), int(n[-1].group(6)))
+    r.until(lambda: all(last(c) for c in r.players()), secs)
+    out = [last(c) for c in r.players()]
+    return out if all(out) else None
+
+
+def objects(r):
+    """Every kind of Big Challenge with gates or objects of its own (CTM_STEPS=1,0,...: these locations only), one of
+    each rider's at once, then the other way round: both screens have all of them; quit from the pause menu: gone."""
+    if r.a1.proc is None:
+        r.begin()
+    todo = [int(x) for x in os.environ.get("CTM_STEPS", "").split(",") if x] or list(CHALLENGES_OF)
+    counted = 0
+    for loc in todo:
+        p, q = CHALLENGES_OF[loc]
+        seg = offers(r, loc, f"1:900:{p},0:960:{q},0:4200:{p},1:4260:{q}")
+        if not seg:
+            continue
+        for c in r.players():
+            c.mark = 0
+        for turn in (0, 1):
+            order = (1, 0) if turn == 0 else (0, 1)
+            ran = {}
+            for k in order:
+                cid = take(r, k, card=turn == 0 and loc == todo[0])
+                if cid:
+                    ran[k] = cid
+            time.sleep(4.0 / r.a.speed)
+            for k, cid in ran.items():
+                n = seen(r, k, cid, "runs", 6)
+                own = int(cid) in (p, q)
+                if not own and not n:
+                    continue                    # (the location's first challenge: one without objects)
+                ok = n and n[0][0] > 0 and n[0][:3] == n[1][:3] and n[0][3] == n[1][3] == 0 and n[0][2] > 0
+                counted += bool(ok and own)
+                r.step(f"{PLACES[loc]}: {r.players()[k].name}'s {cid}: its objects on both screens", ok,
+                       f"(objects, gates, in the world, hidden) {n}")
+            for c in r.players():
+                c.shot(f"objects_{loc}_{turn}")
+            for k in ran:
+                r.players()[k].send(QUIT_CHALLENGE)
+            log = r.server_log()
+            for k, cid in ran.items():
+                r.step(f"{r.players()[k].name} quits it from the pause menu",
+                       r.until(lambda: log.find(rf"rider {k} quit Big Challenge {cid} at tick"), 20), "")
+            time.sleep(2.0 / r.a.speed)
+            for k, cid in ran.items():
+                was, n = seen(r, k, cid, "runs", 1), seen(r, k, cid, "is over", 4)
+                if was:
+                    r.step(f"{PLACES[loc]}: {cid} over: the same left on both screens", n and n[0] == n[1],
+                           f"(objects, gates, in the world, hidden) {n}")
+        r.hashes(f"after the challenges at {PLACES[loc]}")
+    r.step("challenges with objects proved", counted > 0, f"{counted}")
+
+
+def placed(r, c):
+    """Where C's game has both riders. @return [(x, y, z), (x, y, z)]"""
+    since = c.log.mark()
+    c.send("where")
+    rx = r"\[test\] rider (\d) at location -?\d+, \((-?\d+) (-?\d+) (-?\d+)\)"
+    r.until(lambda: len(c.log.all(rx, since)) >= 2, 5, 0.05)
+    at = {int(m.group(1)): tuple(int(m.group(i)) for i in (2, 3, 4)) for m in c.log.all(rx, since)}
+    return [at[0], at[1]] if len(at) == 2 else None
+
+
+def speed_of(r, c, k):
+    """Rider K's way in one second of the game."""
+    p = placed(r, c)
+    t = r.ticks()
+    r.until(lambda: r.ticks() >= t + 60, 5, 0.05)
+    q = placed(r, c)
+    return sum((a - b) ** 2 for a, b in zip(p[k], q[k])) ** 0.5 if p and q else -1.0
+
+
+def challenge(r):
+    """The card stops the rider (offer and retry), its answer lets go; the pause menu's Restart and Quit Challenge by
+    either rider; no Session, no Transport while one runs, the partner told so; a pass, a location change after it."""
+    if r.a1.proc is None:
+        r.begin()
+    a, b = r.players()
+    if not offers(r, 1, "0:900:1,1:960:75677106,1:9000:75677106"):
+        return
+    log = r.server_log()
+    a.mark = b.mark = 0
+    m = r.until(lambda: log.find(r"offered to rider 0 at tick") and log.find(r"offered to rider 1 at tick"), 60)
+    r.step("both are offered a Big Challenge", m, "")
+    t = r.ticks()
+    r.until(lambda: r.ticks() > t + 420, 30)
+    for k, c in enumerate((a, b)):
+        c.shot("card_stopped")
+        v = speed_of(r, c, k)
+        r.step(f"{c.name} stands while its card asks", 0 <= v < 40, f"{v:.1f} units in a second")
+    t = r.ticks()
+    r.until(lambda: r.ticks() > t + 600, 30)
+    r.step("the card waits past the old 15 s", not log.find(r"not answered in"), "")
+    a.send("press triangle")
+    r.step("a No lets go", r.until(lambda: log.find(r"rider 0 declined Big Challenge"), 10), "")
+    t = r.ticks()
+    r.until(lambda: r.ticks() > t + 180, 20)
+    v = speed_of(r, a, 0)
+    r.step(f"{a.name} rides on", v > 40, f"{v:.1f} units in a second")
+    b.send("press cross")
+    r.step("the partner starts its", r.until(lambda: log.find(r"rider 1 started Big Challenge 75677106"), 10), "")
+    time.sleep(3)
+    b.send("press start")
+    time.sleep(2)
+    b.shot("pause_challenge")
+    b.send("press cross")
+    time.sleep(1)
+    was, mark = r.segment(), log.mark()
+    b.send("transport 5 -1", "session 2")
+    time.sleep(3)
+    r.step("the runner's Transport and Session are refused", not log.find(r"proposes a Transport|session point", mark)
+           and r.running(was), "")
+    m = propose(r, a, 5, -1, "")
+    r.step("the partner's Transport is refused: it is told why", r.until(lambda: log.find(r"on a Big Challenge", m), 8),
+           "")
+    time.sleep(0.6)
+    a.shot("transport_busy")
+    b.shot("transport_busy")
+    b.send(RESTART_CHALLENGE)
+    r.step("Restart Challenge", r.until(lambda: log.find(r"rider 1 restarted Big Challenge 75677106"), 20), "")
+    time.sleep(3)
+    n = seen(r, 1, "75677106", "runs", 6)
+    r.step("its gates again on both screens", n and n[0] == n[1] and n[0][2] > 0 and n[0][3] == 0, f"{n}")
+    m = r.until(lambda: log.find(r"rider 1's Big Challenge 75677106 failed at tick"), 240)
+    r.step("missed: the retry card", m, "")
+    if m:
+        t = r.ticks()
+        r.until(lambda: r.ticks() > t + 420, 30)
+        v = speed_of(r, b, 1)
+        b.shot("retry_stopped")
+        r.step(f"{b.name} stands while the retry card asks", 0 <= v < 40, f"{v:.1f} units in a second")
+        b.send("press cross")
+        r.step("the retry runs", r.until(lambda: log.find(r"rider 1 retried Big Challenge 75677106"), 10), "")
+        time.sleep(3)
+        b.send(QUIT_CHALLENGE)
+        r.step("Quit Challenge", r.until(lambda: log.find(r"rider 1 quit Big Challenge 75677106"), 20), "")
+    time.sleep(2)
+    n = seen(r, 1, "75677106", "is over", 6)
+    r.step("over: no gate left on either screen", n and n[0] == n[1] and n[0][2] == 0, f"{n}")
+    r.hashes("after the challenge")
+    nxt = go(r, b, 5)
+    r.step("the runner's Transport is there again", nxt, "")
+    r.store_check("after the challenges")
+
+
+END_EVENT = "press start.none.none.up.none.up.none.cross.none.none.up.none.cross 24"
+RESTART_EVENT = "press start.none.none.down.none.cross.none.none.up.none.cross 24"
+AGREE = "pad 10=1 8=1"
+
+
+def eventvote(r):
+    """End Event and Restart Event of a co-op event: a No, a Yes by either rider, the partner away; a peak run's; Quit
+    leaves the session."""
+    if r.a1.proc is None:
+        r.begin()
+    a, b = r.players()
+
+    def ask(who, other, keys, name, answer):
+        m = log.mark()
+        who.send("auto 0", keys)
+        ok = r.until(lambda: log.find(rf"rider \d's {name}: the partner's card", m), 25)
+        time.sleep(1.0)
+        who.shot(name.split()[0].lower() + "_asking")
+        other.shot(name.split()[0].lower() + "_asked")
+        r.step(f"{who.name} asks: {name}", ok, "")
+        if answer:
+            other.send("auto 0", answer)
+            time.sleep(1.2)
+            other.send("pad", "auto 1")
+        who.send("auto 1")
+        return m
+
+    for loc, event in ((0, 0), (5, 1)):
+        seg = go(r, a, loc, event)
+        if not seg:
+            return
+        log = r.server_log()
+        r.until(lambda: log.find(r"heat 1") and r.ticks() > 1500, 90)
+        m = ask(b, a, RESTART_EVENT, "Restart Event", "press triangle")
+        r.step("a No: the event runs on", r.until(lambda: log.find(r"declines rider 1's Restart Event", m), 8)
+               and r.running(seg), "")
+        time.sleep(4)
+        m = ask(b, a, RESTART_EVENT, "Restart Event", AGREE)
+        t = time.monotonic()
+        ok = r.until(lambda: log.find(r"co-op event: Restart Event at race tick (\d+)", m), 8)
+        again = ok and r.until(lambda: log.find(r"heat 2: the event restarts", m), 20)
+        r.step("a Yes: heat 1 again for both", again and r.running(seg), f"{time.monotonic() - t:.1f} s")
+        base = r.ticks()
+        r.step("both ride it", r.until(lambda: r.ticks() > base + 900, 60) and r.running(seg), "")
+        for c in (a, b):
+            c.shot("restarted")
+        r.hashes("after a restart")
+        m = ask(a, b, END_EVENT, "End Event", AGREE)
+        nxt = r.next_segment(seg, 60)
+        r.step("a Yes to End Event: both on the mountain", nxt and nxt["kind"] == "world" and nxt["riders"] == 2
+               and nxt["location"] == loc and r.ridden(nxt), "")
+        r.step("nobody reads that the event was stopped", not a.log.find(r"The event was stopped") and
+               not b.log.find(r"The event was stopped"), "")
+        r.store_check("after an End Event")
+
+
 def eventquit(r):
-    """One Quits in a Race: both go straight on in the world, the partner told who stopped it."""
+    """One Quits in a Race: it leaves the session, the partner rides on in the world, told who stopped the event."""
     a, b = r.a1, r.b1
     seg = go(r, a, 0, 0)
     if not seg:
@@ -2147,7 +2400,7 @@ def eventquit(r):
     a.send("press start.none.none.up.none.cross 24")
     t = time.monotonic()
     nxt = r.next_segment(seg, 40)
-    r.step("the next segment comes at once", nxt and nxt["kind"] == "world" and nxt["riders"] == 2,
+    r.step("the next segment comes at once", nxt and nxt["kind"] == "world" and nxt["riders"] == 1,
            f"{time.monotonic() - t:.1f} s after the Quit's first press, its server up")
     ok = r.until(lambda: b.log.find(r"ui: career: The event was stopped: (.*)", b.page), 10)
     b.shot("event_stopped")
@@ -2155,7 +2408,7 @@ def eventquit(r):
     b.shot("event_stopped_loading")
     r.step("the partner reads who stopped it", ok and "RiderA quit" in ok.group(0), ok.group(1) if ok else "")
     r.step("the one who quit does not read it", not a.log.find(r"ui: career: The event was stopped", a.page), "")
-    r.step("both ride the world", r.ridden(nxt), "")
+    r.step("the partner rides the world", r.ridden(nxt), "")
     r.store_check("after a Quit in an event")
 
 
@@ -3072,7 +3325,7 @@ SCENARIOS = {f.__name__: f for f in (start, world, vote, apart, grudge, challeng
                                      solo_start, dropin, solofree, lostfinal, killed, loadleave, loss7, loss10, loss120,
                                      eventloss, cutworld, cutrace, cuttrick,
                                      cutfinish, cutline, cutload, cutlodge, desync, desync2, desyncrace, killedevent,
-                                     cutlong, eventquit, lodgeno, solocut,
+                                     cutlong, eventquit, objects, challenge, eventvote, lodgeno, solocut,
                                      quits, crash, hubstop, hubkill, finish, records, release, locked2,
                                      peak1race, peak1free, peak2race, peak2free, peak3race, peak3free, spend, stations,
                                      duel, lostrun, lodgefar, lodgeshift, lodgeprobe, lodgefail,

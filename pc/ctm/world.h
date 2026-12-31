@@ -17,7 +17,7 @@ enum PcCtmBoundaryKind {
     kPcCtmBoundaryEvent = 1,        ///< an event gate (SetGameMode): the next segment is that event's (round K3 / K4)
     kPcCtmBoundaryStation = 2,      ///< a station's menu (the world scripts' UserSelect): Transport / the lodge (K4, K6)
     kPcCtmBoundaryPause = 3,        ///< the solo pause held past its limit (the user's answer 17 in CTM3: 10 minutes)
-    kPcCtmBoundaryQuit = 4,         ///< the player's Quit
+    kPcCtmBoundaryQuit = 4,         ///< the player's Quit (arg: a co-op rider's slot; an event's: PcCtmQuitArg too)
     kPcCtmBoundaryTransport = 5,    ///< round K4: the pause menu's Transport (a command; arg: PcCtmTransportArg)
     kPcCtmBoundaryDrop = 6,         ///< round K4: the solo rider's client silent past the drop's grace (the server)
     kPcCtmBoundaryHub = 7,          ///< round K4: the hub's end (SSX3_CTL's "end": its stop, a maintenance)
@@ -80,7 +80,8 @@ enum PcCtmCmdKind {
                                     ///< held client sends no inputs, and a silent one is absent after 500 ms)
     kPcCtmCmdTransport = 6,         ///< round K4: the pause menu's Transport: arg = PcCtmTransportArg (a boundary)
     kPcCtmCmdMission = 7,           ///< round K10: a co-op Big Challenge offer's answer (client -> server): arg = yes
-                                    ///< | the offer's serial << 1 (pc/ctm/coopmission.cpp)
+                                    ///< | the offer's serial << 1 (pc/ctm/coopmission.cpp); round COCHAL: | 1 << 8
+                                    ///< Restart Challenge, 2 << 8 Quit Challenge (the pause menu's)
     kPcCtmCmdSession = 8,           ///< round K14: the pause menu's Session (the map's Yes): arg = the session point
     kPcCtmCmdSessionAt = 0x8B,      ///< round K14: server -> clients: a rider's Session point at race tick T: arg =
                                     ///< the rider | the point << 1 (seq: the server's own)
@@ -93,7 +94,8 @@ enum PcCtmCmdKind {
     kPcCtmCmdPauseNoted = 0x89,     ///< round K12: server -> client: a co-op pause noted (the world runs on until the
                                     ///< partner pauses too: CTM3_TECH.md 11)
     kPcCtmCmdMissionAt = 0x85,      ///< round K10: server -> clients: an offer's answer to apply at race tick T: arg =
-                                    ///< the slot | yes << 1 | the serial << 2 (seq: the server's own)
+                                    ///< the slot | yes << 1 | the serial << 2 | the command's bits 8-9 << 9 (seq:
+                                    ///< the server's own)
     kPcCtmCmdTransported = 0x84,    ///< round K4: server -> client: a Transport's answer (arg 1 taken: the segment
                                     ///< ends at this tick's end, the server's goodbye follows; 0 refused; round K12: 2
                                     ///< proposed to the co-op partner, a vote)
@@ -235,6 +237,22 @@ int PcCtmWorldBoundaryPending(void);
  * its pads neutral, no contact, its record earning nothing (no shared credit, no Big Challenge), its location kept.
  */
 int PcCtmWorldRiderParked(int rider);
+/** Round COCHAL: why a co-op rider brakes to a stop and stands (PcCtmWorldRiderStop). */
+enum PcCtmStopReason {
+    kPcCtmStopNone = 0,
+    kPcCtmStopChallenge = 1         ///< its Big Challenge card asks (the offer, or Retry after a fail)
+};
+/**
+ * Round COCHAL: why rider @p rider of a co-op world stands still now, 0 when it rides (simulation state, read from the
+ * state that asks: nothing to set or clear). A new reason is a new line in it; the rest follows (PcCtmWorldStopPad).
+ */
+int PcCtmWorldRiderStop(int rider);
+/**
+ * Round COCHAL (pc/net/race.cpp, each slot's pad of a tick, re-simulated ones too): a stopped rider's sample @p v
+ * (@p n values) becomes the left stick held back and nothing else once it rides on the snow, so the game's own brake
+ * stops it and holds it; in the air, on a rail or in a trick it is neutral until that is over.
+ */
+void PcCtmWorldStopPad(int slot, float* v, int n);
 /**
  * Round K12: a co-op world's commit @p seq writes rider @p rider's career file: 0 for a rider parked before that commit
  * (its record is frozen from its park commit on; the hub may move its career meanwhile: the lodge's order).

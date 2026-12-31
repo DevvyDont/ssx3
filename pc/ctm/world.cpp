@@ -66,6 +66,7 @@
 #include "../net/teamui.h"
 #include "ctm.h"
 #include "event.h"
+#include "eventvote.h"
 #include "gear.h"
 #include "event_peak.h"
 #include "record.h"
@@ -145,6 +146,8 @@ enum {
     kGatePassTicks = 600,           ///< round K18b: after an event alone, a gate in the first 10 s passes (PcCtmGateAsk)
     kPadTriangle = 8,               ///< the pad sample's values (cInputPad order, host/plat/input.c): Triangle, Cross
     kPadCross = 10,
+    kPadLeftDown = 23,              ///< round COCHAL: the left stick back (CruiseBrake: the input map's LStickD)
+    kVoteBusy = 4,                  ///< round COCHAL: a question's outcome: the partner has a Big Challenge, not asked
     kVoteTicks = 900,               ///< round K12: a Transport proposal waits 15 s for the partner (CTM3_DESIGN.md 7)
     kVoteShowTicks = 180,           ///< round K12: "Partner declined" / "No answer" on the proposer's screen, 3 s
     kPcCtmTransportLocked = 3,      ///< round K11b: ProposeTransport's (and kPcCtmCmdTransported's arg): refused, the
@@ -821,6 +824,30 @@ void OpenVote(int k, int arg)
 {
     if (sW.boundary || sW.voteRider >= 0 || sW.gateRider >= 0 || k < 0 || k > 1 || sW.parked[k] || sW.parked[1 - k])
         return;
+    if (PcCtmMissionHolds(k)) {             // round COCHAL: the menu was open as its challenge began
+        if (First())
+            HostLog("ctm", "co-op: tick %d: rider %d's Transport refused: it has a Big Challenge", Tick(), k);
+        return;
+    }
+    if (PcCtmMissionHolds(1 - k)) {
+        // round COCHAL: the partner's challenge is not disturbed by a card (Cross, its Yes, is the jump): the proposer
+        // reads why, the partner that it was asked
+        sW.voteArg = arg;
+        sW.voteTick = AiTick();
+        sW.voteOutRider = k;
+        sW.voteOutcome = kVoteBusy;
+        sW.voteEnd = AiTick();
+        if (PcNetViewRider() == 1 - k) {
+            char name[32], line[96];
+            PcCtmPartnerName(k, name, sizeof name);
+            snprintf(line, sizeof line, "TRANSPORT|%s|_%s", name, PlaceName(arg & 0xFF));
+            PcCtmNotice(kPcCtmNoticeVote, arg, Tick(), line);
+        }
+        if (First())
+            HostLog("ctm", "co-op: tick %d: rider %d's Transport to location %d not asked: rider %d has a Big "
+                    "Challenge", Tick(), k, arg & 0xFF, 1 - k);
+        return;
+    }
     sW.voteRider = k;
     sW.voteArg = arg;
     sW.voteTick = AiTick();
@@ -889,6 +916,11 @@ void Session(int k, int id)
     cRider* const rd = ai && k >= 0 && k < ai->NumberOfRidersAllocated ? ai->Riders[k] : 0;
     if (!rd || sW.boundary || (PcCtmCoop() && sW.parked[k & 1]))
         return;
+    if (PcCtmCoop() && PcCtmMissionHolds(k)) {  // round COCHAL: as offline, whose menu has no Session in a challenge
+        if (First())
+            HostLog("ctm", "tick %d: rider %d's Session point %d refused: it has a Big Challenge", Tick(), k, id);
+        return;
+    }
     PcHook_career_event_rider(rd, 1);
     cWScriptMan_failActiveLocalMission(cWScriptMan_TheWScriptMan);
     PcHook_career_event_rider(rd, 0);
@@ -1070,6 +1102,10 @@ int ProposeTransport(int k, int arg, int at, const char* who)
     }
     if (k < 0 || k > 1 || sW.parked[k])
         return 0;
+    if (PcCtmMissionHolds(k)) {             // round COCHAL
+        HostLog("ctm", "rider %d's Transport to location %d refused: it has a Big Challenge (%s)", k, target, who);
+        return 0;
+    }
     if (sW.parked[1 - k])
         return Transport(arg, who);
     if (sW.boundary || sW.voteRider >= 0 || sW.gateRider >= 0) {
@@ -1673,6 +1709,19 @@ extern "C" int PcCtmGateAsk(int mode, int location, int rider)
     if (sW.parked[1 - rider])
         return 0;                           // round K12: the partner away: the gate's boundary at once, as solo (the
                                             // hub's event for the riders who ride)
+    if (PcCtmMissionHolds(1 - rider)) {     // round COCHAL: as a Transport's (OpenVote): the partner is not asked
+        if (First() && sW.gateOutcome != kVoteBusy)
+            HostLog("ctm", "co-op: AI tick %d: rider %d at an event gate (location %d): not asked, rider %d has a Big "
+                    "Challenge", AiTick(), rider, location, 1 - rider);
+        if (sW.gateOutcome != kVoteBusy || AiTick() - sW.gateEnd >= kVoteShowTicks)
+            sW.gateTick = AiTick();         // (its card's number)
+        sW.gateMode = mode;
+        sW.gateLoc = location;
+        sW.gateOutRider = rider;
+        sW.gateOutcome = kVoteBusy;
+        sW.gateEnd = AiTick();
+        return 1;
+    }
     sW.gateRider = rider;
     sW.gateMode = mode;
     sW.gateLoc = location;
@@ -1713,7 +1762,9 @@ void AskCard(PcCard* c, int kind, int key, int asks, const char* partner, const 
     snprintf(c->line[0], sizeof c->line[0], "%s", place);
     c->dark = 2;
     c->key += out ? 2 << 24 : 1 << 24;
-    if (out)
+    if (out == kVoteBusy)
+        snprintf(c->line[1], sizeof c->line[1], "%s is on a Big Challenge", partner);
+    else if (out)
         snprintf(c->line[1], sizeof c->line[1], "%s: %s", partner, kAnswer[out & 3]);
     else
         snprintf(c->line[1], sizeof c->line[1], "Waiting for %s  %d", partner, left);
@@ -1741,7 +1792,7 @@ extern "C" int PcCtmGateCard(struct PcCard* c)
         return 1;
     }
     if (!PcCtmWorldOn())
-        return 0;
+        return PcCtmEventVoteCard(c);       // round COCHAL: an event's End Event, Restart Event
     if (sC.lockedNs && HostMonotonicNs() < sC.lockedNs && sW.voteRider < 0) {
         // round K11b: this player's Transport to a backcountry event the host's record has locked (not simulation
         // state: this screen's notice only)
@@ -1752,10 +1803,10 @@ extern "C" int PcCtmGateCard(struct PcCard* c)
         return 1;
     }
     const int parked = PcCtmWorldRiderParked(1 - view);
-    if (sW.voteRider < 0 && sW.voteOutRider == 1 - view && sW.voteOutcome && AiTick() - sW.voteEnd < kVoteShowTicks
+    if (sW.voteRider < 0 && sW.voteOutRider == 1 - view && sW.voteOutcome && sW.voteOutcome != kVoteBusy && AiTick() - sW.voteEnd < kVoteShowTicks
         && !parked)
         AnswerSound(1, sW.voteTick, sW.voteOutcome, "TRANSPORT, own answer");
-    if (sW.gateRider < 0 && sW.gateOutRider == 1 - view && sW.gateOutcome && AiTick() - sW.gateEnd < kVoteShowTicks
+    if (sW.gateRider < 0 && sW.gateOutRider == 1 - view && sW.gateOutcome && sW.gateOutcome != kVoteBusy && AiTick() - sW.gateEnd < kVoteShowTicks
         && !parked)
         AnswerSound(2, sW.gateTick, sW.gateOutcome, "event gate, own answer");
     if ((sW.voteRider >= 0 && Sure(sW.voteTick))
@@ -2229,7 +2280,7 @@ extern "C" int PcHook_ctm_session(int id)
 
 extern "C" int PcCtmSessionRow(void)
 {
-    return PcCtmWorldOn() && !sW.boundary && (!PcCtmCoop() || PcNetViewRider() != 1 || sW.loc1 == sW.loc);
+    return PcCtmWorldOn() && !sW.boundary && !PcCtmMissionHolds(PcNetViewRider()) && (!PcCtmCoop() || PcNetViewRider() != 1 || sW.loc1 == sW.loc);
 }
 
 extern "C" int PcCtmWorldBoundaryPending(void)
@@ -2257,6 +2308,24 @@ extern "C" void PcCtmWorldEndNow(int kind)
 extern "C" int PcCtmWorldRiderParked(int rider)
 {
     return PcCtmWorldOn() && PcCtmCoop() && rider >= 0 && rider < 2 ? sW.parked[rider] : 0;
+}
+
+extern "C" int PcCtmWorldRiderStop(int rider)
+{
+    if (!PcCtmWorldOn() || !PcCtmCoop() || rider < 0 || rider > 1 || sW.parked[rider])
+        return kPcCtmStopNone;
+    return PcCtmMissionAsks(rider) ? kPcCtmStopChallenge : kPcCtmStopNone;
+}
+
+extern "C" void PcCtmWorldStopPad(int slot, float* v, int n)
+{
+    const int k = PcCtmWorldRiderStop(RiderOfSlot(slot));
+    cRider* r = k ? (cRider*)RiderOf(RiderOfSlot(slot)) : 0;
+    if (!r || !v || n <= kPadLeftDown)
+        return;
+    memset(v, 0, (size_t)n * sizeof *v);
+    if (r->getControlState() == CS_Cruise)  // (elsewhere the stick back pitches the rider or leans on the rail)
+        v[kPadLeftDown] = 1.0f;
 }
 
 extern "C" int PcCtmWorldCommitsRider(int rider, unsigned int seq)

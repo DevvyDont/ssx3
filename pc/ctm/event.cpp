@@ -54,6 +54,7 @@
 #include "coop.h"
 #include "coopstand.h"
 #include "event.h"
+#include "eventvote.h"
 #include "../net/viewer.h"
 #include "event_trick.h"
 #include "event_peak.h"
@@ -86,6 +87,7 @@ namespace {
 enum {
     kWaitMs = 1500,                 ///< between heats: the last picture held this long before the next heat's restart
     kStandMs = 5000,                ///< round DUOUI: co-op: then the standings by team this long (server and clients)
+    kAgainMs = 500,                 ///< round COCHAL: before a Restart Event's heat 1
     kHumanRider = 0,                ///< the human's rider (slot 0; one human)
     kRaceRiders = 6,                ///< the human and 5 AI riders (cGMRaceHandler: iNumberAI 5)
     kLastCourse = 13,               ///< locations 0-13 are the courses (14-16 the backcountry peaks)
@@ -131,7 +133,13 @@ struct Sim {
     unsigned int cash1;             ///< its mLastEventCashReward then
     int ranked;                     ///< the segment heat (run) whose lock gave both records their medal, 0 none
     CoopRun coopRuns[kPcCtmEventRuns];
-    char pad[4096 - 11 * 4 - kPcCtmEventRuns * (int)(sizeof(Run) + sizeof(CoopRun))];
+    // round COCHAL: End Event and Restart Event (eventvote.cpp)
+    PcCtmEventVote vote;
+    int again;                      ///< the heat under way ended for a Restart Event: heat 1 next, a new event
+    int cut;                        ///< PcCtmEventVoteWhat: the part ends for it (the server: PcCtmEventCutAsked)
+    int first;                      ///< the segment heat the event started (again) at: 1, ...
+    char pad[4096 - 14 * 4 - (int)sizeof(PcCtmEventVote)
+             - kPcCtmEventRuns * (int)(sizeof(Run) + sizeof(CoopRun))];
 } __attribute__((aligned(4096)));
 Sim sSim;
 
@@ -191,6 +199,8 @@ struct Shown {
 /** The heat under way is the event's last: decided, or out of heats (round K3e: a peak run's segment runs it once). */
 int Last()
 {
+    if (sSim.again)
+        return 0;                                       // (round COCHAL: a Restart Event)
     return Decided() || sSim.outcome != kPcCtmEventRunning || sSim.run >= PcCtmPeakHeatsMax(kPcCtmEventRuns);
 }
 
@@ -548,6 +558,7 @@ extern "C" void PcCtmEventBegin(const PcRaceDesc* d)
     memset(&sSim, 0, sizeof sSim);
     memset(&sCfg, 0, sizeof sCfg);
     GiveTeams(d);                                       // round DUOUI: who rides with whom (pc/net/teams.h)
+    PcCtmEventVoteBegin(0);
     PcCtmTrickBegin(d);                                 // round K3d: a Freestyle event's part (event_trick.cpp)
     sShown.coop = d && d->ctm.on == 2 && !d->fr.on;     // round K15
     sShown.trick = PcCtmTrickOn();
@@ -560,6 +571,9 @@ extern "C" void PcCtmEventBegin(const PcRaceDesc* d)
     sSim.medal = -1;
     sSim.medal1 = -1;
     sSim.coop = d->ctm.on == 2;
+    sSim.first = 1;
+    if (sSim.coop)
+        PcCtmEventVoteBegin(&sSim.vote);                // round COCHAL: End Event, Restart Event
     sCfg.on = 1;
     if (sSim.coop && d->gameEvent == kGAMEEVENT_RACE)
         CoopScoreTest();
@@ -622,6 +636,7 @@ extern "C" void PcCtmEventEnd(void)
     sCfg.cut = sSim.outcome != kPcCtmEventDone && sSim.outcome != kPcCtmEventRunsOut
                && sSim.outcome != kPcCtmEventLost;
     PcCtmPeakEnd();
+    PcCtmEventVoteBegin(0);
     sCfg.on = 0;
     sSim.on = 0;
 }
@@ -629,6 +644,28 @@ extern "C" void PcCtmEventEnd(void)
 extern "C" int PcCtmEventOn(void)
 {
     return sCfg.on;
+}
+
+extern "C" int PcCtmEventRiding(void)
+{
+    return sCfg.on && PcRaceActive() && PcRaceTick() >= 0 && sSim.endTick < 0 && !sSim.cut && SSXApp && SSXApp->Game
+           && SSXApp->Game->mCurrentStateID == kGFSM_Riding;
+}
+
+extern "C" int PcCtmEventRestartOk(void)
+{
+    // (a peak run's restart is a new part, as its missed goal's; else the three heats must fit after this one)
+    return sCfg.on && sSim.coop && (PcCtmPeakHeatsMax(kPcCtmEventRuns) == 1 || sSim.run <= kPcCtmEventRuns - 3);
+}
+
+extern "C" int PcCtmEventCutAsked(void)
+{
+    return sCfg.on ? sSim.cut : 0;
+}
+
+extern "C" int PcCtmEventAgreed(void)
+{
+    return sSim.coop && (sSim.cut || (sSim.vote.outcome == 1 && sSim.vote.apply));
 }
 
 extern "C" int PcCtmEventCut(void)
@@ -669,7 +706,30 @@ extern "C" void PcCtmEventTickEnd(struct cGame* game)
         return;
     PcCtmPeakTickEnd(game);                     // round K3e: a peak run's locations in the record (event_peak.cpp)
     const int tick = PcRaceTick();
-    if (tick < 0 || game->mCurrentStateID != kGFSM_Finishline)
+    if (tick < 0 || sSim.cut)
+        return;
+    const int over = game->mCurrentStateID == kGFSM_Finishline;
+    int voted = sSim.coop ? over ? PcCtmEventVoteHeatEnd() : PcCtmEventVoteTick() : 0;     // round COCHAL
+    if (over && (Decided() || LostFinal()))
+        voted = 0;                                              // (the event is over: its own end stands)
+    if (voted == kPcCtmVoteEnd || (voted && PcCtmPeakHeatsMax(kPcCtmEventRuns) == 1)) {
+        sSim.cut = voted;                                       // (a peak run's restart: the hub's new part of it)
+        if (!PcRollbackResimulating())
+            HostLog("ctm", "co-op event: %s at race tick %d: this part ends", voted == kPcCtmVoteEnd ? "End Event"
+                    : "Restart Event", tick);
+        return;
+    }
+    if (voted) {
+        sSim.endTick = tick;
+        sSim.again = 1;
+        sCfg.cardNs = 0;
+        sCfg.waitLogged = 0;
+        if (!PcRollbackResimulating())
+            HostLog("ctm", "co-op event: Restart Event at race tick %d (segment heat %d): heat 1 again", tick,
+                    sSim.run);
+        return;
+    }
+    if (!over)
         return;
     const cGameModeMan* gm = SSXApp->GameModeMan;
     sSim.endTick = tick;                                        // the heat's end: the results gate's tick
@@ -750,7 +810,7 @@ extern "C" void PcCtmEventTickEnd(struct cGame* game)
 /** From a heat's end to the next heat's restart (ms). */
 static int GapMs()
 {
-    return sSim.coop ? kWaitMs + kStandMs : kWaitMs;
+    return sSim.again ? kAgainMs : sSim.coop ? kWaitMs + kStandMs : kWaitMs;
 }
 
 extern "C" int PcCtmEventHold(struct cGame* game)
@@ -775,7 +835,7 @@ extern "C" int PcCtmEventHold(struct cGame* game)
     }
     const int left = GapMs() - (int)((now - sCfg.cardNs) / 1000000ull);
     if (left > 0) {
-        if (sSim.coop && left <= kStandMs)
+        if (sSim.coop && !sSim.again && left <= kStandMs)
             PcCtmStandFrame(game, left);
         return 1;
     }
@@ -784,6 +844,17 @@ extern "C" int PcCtmEventHold(struct cGame* game)
     sSim.run++;
     sSim.base = base;
     sSim.endTick = -1;
+    if (sSim.again) {
+        // round COCHAL: a new event to its handler, as cGameModeMan::initGameMode starts one: heat 1, new line-ups
+        cGameModeMan* gm = SSXApp->GameModeMan;
+        gm->bIsEventDone = true;
+        gm->bAreResultsLocked = false;
+        gm->iNextHeat = 0;
+        gm->iRestoreHeat = 0;
+        sSim.again = 0;
+        sSim.first = sSim.run;
+        sSim.ranked = 0;
+    }
     PcRaceCareerHeatRestart(game, sSim.run, base);
     return 1;
 }
@@ -843,8 +914,8 @@ extern "C" int PcCtmEventCoopResult(struct PcCtmCoopResult* out)
 {
     if (!sCfg.on || !sSim.coop || !out)
         return 0;
-    const int run = sSim.endTick >= 0 ? sSim.run : sSim.run - 1;
-    if (run < 1 || run > kPcCtmEventRuns)
+    const int run = sSim.endTick >= 0 && !sSim.again ? sSim.run : sSim.run - 1;
+    if (run < sSim.first || run > kPcCtmEventRuns)
         return 0;
     const Run& r = sSim.runs[run - 1];
     const CoopRun& c = sSim.coopRuns[run - 1];

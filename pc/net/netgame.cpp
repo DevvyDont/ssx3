@@ -134,6 +134,8 @@
 #include "rollback.h"
 #include "snapjoin.h"
 #include "../ctm/world.h"
+#include "../ctm/event.h"
+#include "../ctm/eventvote.h"
 #include "session.h"
 #include "statehash.h"
 #include "track.h"
@@ -1284,6 +1286,36 @@ int RestartVotes(const PcNetServer* srv, int stage)
 }
 
 /**
+ * Round COCHAL: a co-op career event's End Event and Restart Event requests (END, RESTART), before a frame closes: the
+ * first that may be asked now flags the asker's slot in it (pc/ctm/eventvote.cpp: the partner's vote). Under g.mu.
+ */
+void ServerEventAsk(PcNetServer* srv)
+{
+    int slot = srv->endReqSlot, what = kPcCtmVoteEnd;
+    for (int i = 0; i < g.numSlots && i < kNetMaxSlots && slot < 0; i++) {
+        if (srv->restartReq[i]) {
+            slot = i;
+            what = kPcCtmVoteRestart;
+        }
+    }
+    if (slot < 0) {
+        return;
+    }
+    const char* why = "";
+    const int stage = what == kPcCtmVoteRestart ? srv->restartReq[slot] : PcNetMatchStage();
+    const int can = PcCtmEventVoteCan(slot, what, &why) && stage == PcNetMatchStage();
+    if (can) {
+        PcNetServerFlagMark(srv, slot, what == kPcCtmVoteEnd ? kNetSlotEndEvent : kNetSlotRestart);
+    } else if (srv->eventAskLogged != g.lastClosed / 60) {
+        srv->eventAskLogged = g.lastClosed / 60;        // (each request comes three times)
+        fprintf(stderr, "[net] server: slot %d's %s is refused: %s\n", slot, what == kPcCtmVoteEnd ? "End Event"
+                : "Restart Event", stage == PcNetMatchStage() ? why : "it was for another heat");
+    }
+    srv->endReqSlot = -1;
+    memset(srv->restartReq, 0, sizeof srv->restartReq);
+}
+
+/**
  * Round SR1: the server's grant of a Restart (before closing a tick): a human slot asked for the stage under way, the
  * race may restart (PcNetMatchCanRestart: a solo event riding, no host's end), so the frame about to close carries
  * the slot's kNetSlotRestart and every machine restarts at its tick + kPcMatchCommitTicks. A request that cannot be
@@ -1292,6 +1324,10 @@ int RestartVotes(const PcNetServer* srv, int stage)
 void ServerRestart(void)
 {
     PcNetServer* srv = g.srv;
+    if (PcCtmEventOn() && PcCtmCoop()) {
+        ServerEventAsk(srv);
+        return;
+    }
     const int stage = PcNetMatchStage();
     int any = 0;
     for (int i = 0; i < g.numSlots && i < kNetMaxSlots; i++) {
@@ -1333,6 +1369,10 @@ void RestartScan(PcNetClient* c, int t)
         const int flags = PcNetClientFrameFlags(c, u);
         if (flags < 0) {
             continue;               // (not held: a trimmed window's; a race's frames are all held)
+        }
+        const PcNetFrameRec* f = PcNetClientFrame(c, u);
+        if (f && PcCtmEventVoteSeen(f->flags, u)) {
+            continue;               // round COCHAL: a co-op career event's: its riders' vote
         }
         RestartSeen(flags, -1, u, "the server's frame");     // (the slots' flags together)
     }
@@ -1442,9 +1482,10 @@ void ReplayFrame(struct cGame* game, uint64_t now)
         ViewerFast(0);              // round SR1: the run's own start
     }
     g.game = game;
+    const int voted = PcCtmEventVoteSeen(L->frames[t].flags, t);     // round COCHAL: a co-op career event's
     for (int i = 0; i < g.numSlots; i++) {
         PcNetServerClient* c = &g.srv->cl[i];
-        RestartSeen(L->frames[t].flags[i], i, t, "the log's");    // round SR1: a granted restart
+        RestartSeen(voted ? 0 : L->frames[t].flags[i], i, t, "the log's");    // round SR1: a granted restart
         const int bot = (L->frames[t].flags[i] & kNetSlotAuto) != 0;
         c->autoMode = bot;
         c->botTicks += (unsigned)bot;
@@ -2047,10 +2088,12 @@ void ServerFrame(struct cGame* game, uint64_t now)
     g.game = game;
     ServerRestart();                // round SR1: a slot's Restart, granted into this tick's frame
     PcNetServerClose(g.srv, t, now, pads, !PcNetGlueInputsLive(game));
+    const PcNetFrameRec* closed = PcNetServerFrame(g.srv, t);
+    const int voted = closed && PcCtmEventVoteSeen(closed->flags, t);   // round COCHAL: a co-op career event's
     for (i = 0; i < g.numSlots; i++) {
         const PcNetServerClient* c = &g.srv->cl[i];
         const PcNetFrameRec* fr = PcNetServerFrame(g.srv, t);
-        RestartSeen(fr ? fr->flags[i] : 0, i, t, "the server's grant");
+        RestartSeen(fr && !voted ? fr->flags[i] : 0, i, t, "the server's grant");
         Feed(i, t, &pads[i]);
         FeedFlags(i, t, fr ? fr->flags[i] : 0);
         if (c->desyncTick >= 0 && c->desyncTick != g.loggedDesync[i]) {
@@ -3928,6 +3971,28 @@ extern "C" int PcNetRequestRestart(void)
     }
     fprintf(stderr, "[net] client: Restart: %s\n", sent ? "the request is sent to the server" : why);
     pthread_mutex_unlock(&g.mu);
+    return sent;
+}
+
+/**
+ * Round COCHAL (pc/net/pause.cpp): a co-op career event's End Event or Restart Event (@p what, pc/ctm/eventvote.h)
+ * chosen, and Yes: the request goes to the server, whose next frame asks the partner. @return 1 when sent
+ */
+extern "C" int PcNetRequestEventVote(int what)
+{
+    int sent = 0;
+    pthread_mutex_lock(&g.mu);
+    if (g.mode == kClient && g.cli && g.started && !g.spectate) {
+        if (what == kPcCtmVoteEnd) {
+            PcNetClientEndReq(g.cli, PlatNetNowNs());
+        } else {
+            PcNetClientRestartReq(g.cli, PcNetMatchStage(), PlatNetNowNs());
+        }
+        sent = 1;
+    }
+    pthread_mutex_unlock(&g.mu);
+    fprintf(stderr, "[net] client: %s: %s\n", what == kPcCtmVoteEnd ? "End Event" : "Restart Event",
+            sent ? "the request is sent to the server" : "not an online race");
     return sent;
 }
 

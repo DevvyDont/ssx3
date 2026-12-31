@@ -39,6 +39,8 @@ CTM_DNF_TICKS = 360000                  # a time handler's did-not-finish time (
 CTM_RUN_TRIES = 8                       # a peak run's segments in a row while each misses its goal (K3's 8 heats)
 CTM_RUN_MISSED_RE = re.compile(r"the event's end: the .* missed its goal")
 CTM_FIRST_RIDE = 14                 # round K14: a career's first ride (its record's first time): Happiness (ABC1)
+CTM_VOTE_END, CTM_VOTE_RESTART = 16, 17     # round COCHAL: an event's "boundary quit" argument when nobody leaves (the
+                                            # riders' End Event, a peak run's Restart Event; else who quit: its slot)
 CTM_BOUNDARY_RE = re.compile(r"\[ctm\] boundary (\w+) arg (-?\d+) location (-?\d+) ai_tick (-?\d+) race_tick (-?\d+)")
 CTM_COMMIT_RE = re.compile(r"\[ctm\] commit (\d+) kind (commit|end) tick (-?\d+) slot (\d+) character (\d+) base "
                            r"([0-9a-f]{64}) hash ([0-9a-f]{64}) file (\S+)")
@@ -1081,6 +1083,13 @@ class CtmSession:
                 self.next = {"kind": "event", "location": seg.location, "start": -1, "event": seg.event}
                 return self.go()
             self.run_tries = 0
+            if kind == "quit" and b[1] == CTM_VOTE_RESTART and self.riders():
+                self.next = {"kind": "event", "location": seg.location, "start": -1, "event": getattr(seg, "event", 0)}
+                return self.go()                # round COCHAL: both riders' Restart Event of a peak run
+            if kind == "quit" and self.partner is not None and b[1] < CTM_VOTE_END:     # round COCHAL: a co-op rider's
+                who = next((x.acc for x in seg.parts if x.slot == b[1]), None)          # Quit leaves the session; the
+                if who in self.members():                                               # other rides on
+                    self.leave(who, "its Quit")
             # (round COFLOW: two riders sit side by side at the location's ordinary start; alone, --ctm-event-exit's)
             self.next = {"kind": "world", "location": seg.where if 0 <= seg.where < CTM_LOCATIONS else seg.location,
                          "start": CTM_EVENT_SIT if len(self.riders()) == 2 else core.ARGS.ctm_event_exit}

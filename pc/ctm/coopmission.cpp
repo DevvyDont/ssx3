@@ -144,14 +144,25 @@ namespace {
 
 enum {
     kRiders = 2,                    ///< rider k = slot k = profile k in a co-op world (K9)
-    kOfferTicks = 900,              ///< an offer not answered in 15 s is declined
+    kOfferTicks = 3600,             ///< an offer not answered in 60 s is declined (round COCHAL: 15 s before the rider
+                                    ///< stood still for it)
     kLeadTicks = 30,                ///< the server schedules an answer this far ahead (its echo's way to the clients)
     kCmds = 160,                    ///< answers kept per process (applied in re-runs too)
     kResend = 6, kSends = 20,       ///< a command's (and an echo's) resends: every 6 frames, 20 times
     kSeen = 64,                     ///< SSX3_CTM_MISSION_LOG: (process, function) pairs logged once
-    kIcons = 64,                    ///< Big Challenge icon instances known (a location has 2 per challenge)
-    kMakeObject = 0,                ///< the world scripts' C functions MakeObjectFunc and HideInstanceFunc
+    kIcons = 1024,                  ///< Big Challenge icon instances known (a hash table; 88 challenges, up to 4 each)
+    kObjects = 192,                 ///< round COCHAL: a running challenge's own objects (the most: 156)
+    kSendsOpen = 8,                 ///< commands (or echoes) being resent at once
+    kMakeObject = 0,                ///< the world scripts' C functions MakeObjectFunc, MakeDebounceFunc, MakeDeadFunc,
+    kMakeDebounce = 1,              ///< MakeAnimObjectFunc, HideInstanceFunc, ShowInstanceFunc, CheckGateFunc
+    kMakeDead = 2,
+    kMakeAnimObject = 3,
     kHideInstance = 29,
+    kShowInstance = 58,
+    kCheckGate = 107,
+    kActAnswer = 0,                 ///< a command: a card's answer
+    kActRestart = kPcCtmMissionRestart, ///< round COCHAL: the pause menu's Restart Challenge, Quit Challenge
+    kActQuit = kPcCtmMissionQuit,
     kUiNext = 122,                  ///< the UI's input states (cFEInput::isNext: Cross; isPrevious: Triangle)
     kUiPrevious = 123,
     kOfferStart = 0,                ///< an offer's kind: the trigger's offer (Start / Decline)
@@ -181,13 +192,22 @@ struct MSim {
     int offerKind[kRiders];         ///< round K10b: rider k's open offer's kind (kOfferStart, kOfferRetry)
     int retries[kRiders], ended[kRiders];   ///< round K10b: retries by owner; challenges ended by a location change or
                                             ///< an unloaded section
+    // round COCHAL: the objects of each rider's challenge (gates, targets, pickups): what its own scripts make or show
+    unsigned int objId[kRiders];    ///< the challenge they are of (theirs while it runs)
+    int objs[kRiders], gates[kRiders];      ///< how many; 1 when it counts gates (a gate passed stays)
+    unsigned int obj[kRiders][kObjects];
     Bank bank[kRiders];
 } __attribute__((aligned(4096)));
 MSim sM;
 
 /** An answer to apply at a race tick (kept per process: a rollback's re-run applies it again). */
 struct Cmd {
-    int tick, slot, yes, serial, seq;
+    int tick, slot, yes, serial, seq, act;
+};
+
+/** A command (a client's) or an echo (the server's) being resent. */
+struct Send {
+    int kind, arg, seq, tick, sends, frames;
 };
 
 /** Per process (never rolled back). */
@@ -197,9 +217,9 @@ struct MCfg {
     Cmd cmd[kCmds];
     int cmds;
     int srvSeq;                     ///< the server: its decided answers' sequence
-    int sendKind, sendArg, sendSeq, sendTick, sends, sendFrames, sendSlot;  ///< the command or echo being sent
+    Send send[kSendsOpen];          ///< the commands or echoes being sent (kind 0: a free place)
     int seq;                        ///< a client's commands' sequence
-    int lastSeq[kRiders + 1];       ///< the newest command taken per slot (the server), echo (a client: [kRiders])
+    int lastSeq[kRiders];           ///< the server: the newest command taken per slot
     // tests and the log
     const char* answerTest;         ///< SSX3_CTM_COOP_ANSWER="yes,no,...": rider k's offers answered in turn
     int answered[kRiders];
@@ -217,10 +237,9 @@ struct MCfg {
     int seenFunc[kSeen], seen;
     unsigned int activeLogged[kRiders][8];
     int activeLoggedN[kRiders];
-    unsigned int iconRid[kIcons];   ///< the Big Challenge icons' instances (the world-update scripts' MakeObject and
-    unsigned int iconId[kIcons];    ///< HideInstance arguments) and their challenges: icons per local rider
+    unsigned int iconRid[kIcons];   ///< the Big Challenge icons' instances (the world-update scripts' MakeObject; 0:
+    unsigned int iconId[kIcons];    ///< a free place) and their challenges: icons per local rider
     signed char iconHidden[kIcons]; ///< the log's: the last drawing decision per icon (-1 none yet)
-    int icons;
     int iconRider;                  ///< the rider a world script's IsShowIcon answered for (its next questions')
     // round K10b (per machine)
     int hudWas;                     ///< the bank held before career_hud_bank's swap (-1: no swap open)
@@ -273,6 +292,66 @@ tBEMissionFlags* Flags(int p, unsigned int id)
 }
 
 int Question(int cmd, unsigned int id, int p);
+unsigned int LocalOf(int b);
+bool Runs(int b, unsigned int id);
+
+/** Round COCHAL: challenges @p a and @p b are of one chain (each one's next: the bronze, silver and gold of it). */
+bool SameChain(unsigned int a, unsigned int b)
+{
+    for (int turn = 0; turn < 2; turn++) {
+        unsigned int id = turn ? b : a;
+        for (int guard = 0; id != 0xFFFFFFFFu && guard < 8; guard++) {
+            if (id == (turn ? a : b))
+                return true;
+            id = cBEMissionInterface_getNextMissionID(Iface(10), (int)id);
+        }
+    }
+    return false;
+}
+
+/**
+ * Rider @p b's running challenge takes challenge @p id: the same one (a process cannot run twice), or, round COCHAL,
+ * another of its chain whose objects are the same ones and are used up (hit, picked up): the two would take them from
+ * each other. Gates stay as they are passed: both riders can run a chain's gate challenges at once.
+ */
+bool Taken(int b, unsigned int id)
+{
+    const unsigned int run = LocalOf(b);
+    return run == id || (run != 0xFFFFFFFFu && sM.objId[b] == run && sM.objs[b] > 0 && !sM.gates[b]
+                         && SameChain(run, id));
+}
+
+/** Round COCHAL: instance @p rid is one of the objects of the challenge rider @p b runs now. */
+bool Uses(int b, unsigned int rid)
+{
+    if (!sM.objs[b] || !Runs(b, sM.objId[b]))
+        return false;
+    for (int i = 0; i < sM.objs[b]; i++)
+        if (sM.obj[b][i] == rid)
+            return true;
+    return false;
+}
+
+/** Round COCHAL: challenge @p id (the held bank's) makes or shows instance @p rid (simulation state). */
+void NoteObject(unsigned int id, unsigned int rid, bool gate)
+{
+    const int b = sM.cur;
+    if (sM.objId[b] != id) {
+        sM.objId[b] = id;
+        sM.objs[b] = sM.gates[b] = 0;
+    }
+    if (gate) {
+        sM.gates[b] = 1;
+        return;
+    }
+    for (int i = 0; i < sM.objs[b]; i++)
+        if (sM.obj[b][i] == rid)
+            return;
+    if (sM.objs[b] < kObjects)
+        sM.obj[b][sM.objs[b]++] = rid;
+    else if (First())
+        HostLog("ctm", "co-op: Big Challenge %u has more than %d objects: FAILED to keep %#x", id, kObjects, rid);
+}
 
 void Store(int b)
 {
@@ -399,7 +478,7 @@ void Offer(int b, unsigned int id)
                     b, id, Tick());
         return;
     }
-    if (LocalOf(other) == id) {             // the rider-along rule: one process, one owner
+    if (Taken(other, id)) {                 // the rider-along rule: one process, one owner
         sM.along[b] = (int)id;
         if (First())
             HostLog("ctm", "co-op: Big Challenge %u offered to rider %d at tick %d: the partner runs it (rider-along; "
@@ -479,6 +558,35 @@ void Drain()
         }
 }
 
+/**
+ * Round COCHAL: rider @p slot's Restart Challenge or Quit Challenge (@p act; the pause menu's) at this tick, as the
+ * offline menu's dialogs do them (the retry card's restart; cWScriptMan::quitLocalMission).
+ */
+void Menu(int slot, int act)
+{
+    const unsigned int id = slot >= 0 && slot < kRiders ? LocalOf(slot) : 0xFFFFFFFFu;
+    if (id == 0xFFFFFFFFu || sM.offer[slot] >= 0 || !Runs(slot, id)) {
+        if (First())
+            HostLog("ctm", "co-op: rider %d's %s at tick %d: it runs no Big Challenge (dropped)", slot,
+                    act == kActQuit ? "Quit Challenge" : "Restart Challenge", Tick());
+        return;
+    }
+    const int was = sM.cur;
+    SwitchTo(slot);
+    if (act == kActQuit)
+        WM()->quitLocalMission();
+    else
+        WM()->restartLocalMission();
+    SwitchTo(was);
+    if (act == kActQuit)
+        sM.ended[slot]++;
+    else
+        sM.retries[slot]++;
+    if (First())
+        HostLog("ctm", "co-op: rider %d %s Big Challenge %u at tick %d (the pause menu)", slot,
+                act == kActQuit ? "quit" : "restarted", id, Tick());
+}
+
 /** Rider @p slot's answer @p yes to its offer @p serial, at this tick (every machine: the scheduled command). */
 void Apply(int slot, int yes, int serial)
 {
@@ -507,7 +615,7 @@ void Apply(int slot, int yes, int serial)
                     Tick());
         return;
     }
-    if (yes && LocalOf(1 - slot) == id) {
+    if (yes && Taken(1 - slot, id)) {
         sM.along[slot] = (int)id;
         if (First())
             HostLog("ctm", "co-op: rider %d accepted Big Challenge %u at tick %d, but the partner started it first "
@@ -546,46 +654,74 @@ void ApplyDue()
 {
     const int t = Tick();
     for (int i = 0; i < sC.cmds; i++)
-        if (sC.cmd[i].tick == t)
-            Apply(sC.cmd[i].slot, sC.cmd[i].yes, sC.cmd[i].serial);
+        if (sC.cmd[i].tick == t) {
+            if (sC.cmd[i].act == kActAnswer)
+                Apply(sC.cmd[i].slot, sC.cmd[i].yes, sC.cmd[i].serial);
+            else
+                Menu(sC.cmd[i].slot, sC.cmd[i].act);
+        }
 }
 
-/** The server or offline: schedules rider @p slot's answer at tick @p at, and tells the clients. */
-void Decide(int slot, int yes, int serial, int at)
+/** Sends command or echo @p kind from this frame on (resent kSends times); the oldest gives its place. */
+void Queue(int kind, int arg, int seq, int tick)
 {
-    Cmd c = {at, slot, yes, serial, ++sC.srvSeq & 0xFFFF};
-    Keep(c);
-    HostLog("ctm", "co-op: rider %d's answer (%s, offer %d) scheduled at tick %d", slot, yes ? "yes" : "no", serial,
-            at);
-    if (PcNetSessionOn() && PcNetIsServer()) {
-        sC.sendKind = kPcCtmCmdMissionAt;
-        sC.sendArg = slot | yes << 1 | serial << 2;
-        sC.sendSeq = c.seq;
-        sC.sendTick = at;
-        sC.sends = 0;
-        sC.sendFrames = kResend;
+    int at = 0;
+    for (int i = 0; i < kSendsOpen; i++) {
+        if (!sC.send[i].kind) {
+            at = i;
+            break;
+        }
+        if (sC.send[i].sends > sC.send[at].sends)
+            at = i;
     }
+    const Send s = {kind, arg, seq, tick, 0, kResend};
+    sC.send[at] = s;
 }
 
-/** This machine's answer @p yes to its rider @p slot's open offer: offline at the next tick; a client sends it. */
-void Answer(int slot, int yes)
+/** A command as its echo's argument: the slot | yes << 1 | the offer's serial << 2 | the action << 9. */
+int EchoArg(const Cmd& c)
 {
-    if (slot < 0 || slot >= kRiders || sM.offer[slot] < 0)
-        return;
+    return c.slot | c.yes << 1 | c.serial << 2 | c.act << 9;
+}
+
+/** The server or offline: schedules rider @p slot's command at tick @p at, and tells the clients. */
+void Decide(int slot, int yes, int serial, int at, int act)
+{
+    Cmd c = {at, slot, yes, serial, ++sC.srvSeq & 0xFFFF, act};
+    Keep(c);
+    if (act == kActAnswer)
+        HostLog("ctm", "co-op: rider %d's answer (%s, offer %d) scheduled at tick %d", slot, yes ? "yes" : "no",
+                serial, at);
+    else
+        HostLog("ctm", "co-op: rider %d's %s scheduled at tick %d", slot,
+                act == kActQuit ? "Quit Challenge" : "Restart Challenge", at);
+    if (PcNetSessionOn() && PcNetIsServer())
+        Queue(kPcCtmCmdMissionAt, EchoArg(c), c.seq, at);
+}
+
+/** This machine's command of its rider @p slot: offline at the next tick; a client sends it. */
+void Ask(int slot, int yes, int serial, int act)
+{
     if (!PcNetSessionOn()) {
-        Decide(slot, yes, sM.serial[slot], Tick() + 1);
+        Decide(slot, yes, serial, Tick() + 1, act);
         return;
     }
     if (PcNetIsServer())
         return;
-    sC.sendKind = kPcCtmCmdMission;
-    sC.sendArg = yes | sM.serial[slot] << 1;
-    sC.sendSeq = ++sC.seq & 0xFFFF;
-    sC.sendTick = Tick();
-    sC.sends = 0;
-    sC.sendFrames = kResend;
-    HostLog("ctm", "co-op: this rider's answer (%s, offer %d) at tick %d: sent to the server", yes ? "yes" : "no",
-            sM.serial[slot], Tick());
+    for (int i = 0; i < kSendsOpen; i++)    // (one at a time: the server knows a resend by the newest sequence)
+        sC.send[i].kind = 0;
+    Queue(kPcCtmCmdMission, yes | serial << 1 | act << 8, ++sC.seq & 0xFFFF, Tick());
+}
+
+/** This machine's answer @p yes to its rider @p slot's open offer. */
+void Answer(int slot, int yes)
+{
+    if (slot < 0 || slot >= kRiders || sM.offer[slot] < 0)
+        return;
+    Ask(slot, yes, sM.serial[slot], kActAnswer);
+    if (PcNetSessionOn() && !PcNetIsServer())
+        HostLog("ctm", "co-op: this rider's answer (%s, offer %d) at tick %d: sent to the server", yes ? "yes" : "no",
+                sM.serial[slot], Tick());
 }
 
 // ---- credit ------------------------------------------------------------------------------------------------------
@@ -773,18 +909,63 @@ int WorldQuestion(int cmd, unsigned int id)
     return Question(cmd, id, sC.iconRider >= 0 ? sC.iconRider : 0);
 }
 
-/** Notes instance @p rid as challenge @p id's icon (a world-update script's MakeObject or HideInstance). */
+/** The icon table's place of instance @p rid (its own, or the free one it would take); -1: the table is full. */
+int IconAt(unsigned int rid)
+{
+    unsigned int h = rid * 2654435761u >> 22;               // (kIcons = 1 << 10)
+    for (int n = 0; n < kIcons; n++, h = (h + 1) % kIcons)
+        if (!sC.iconRid[h] || sC.iconRid[h] == rid)
+            return (int)h;
+    return -1;
+}
+
+/**
+ * Notes instance @p rid as challenge @p id's icon: what its world-update script makes (MakeObject). Round COCHAL: what
+ * that script hides is not its icon alone but every object the challenge uses (its gates, targets, pickups: HideInstance,
+ * up to 156), and its task's MakeObject makes those: taken for icons, they were hidden on the screen of the rider who
+ * ran the challenge and drawn on the partner's.
+ */
 void NoteIcon(unsigned int rid, unsigned int id)
 {
-    for (int i = 0; i < sC.icons; i++)
-        if (sC.iconRid[i] == rid) {
-            sC.iconId[i] = id;
-            return;
+    const int i = rid ? IconAt(rid) : -1;
+    if (i < 0)
+        return;
+    if (!sC.iconRid[i])
+        sC.iconHidden[i] = -1;
+    sC.iconRid[i] = rid;
+    sC.iconId[i] = id;
+}
+
+/** Rider @p view's screen hides instance @p rid: another icon than its own career's (or any, while it runs one). */
+bool IconHidden(unsigned int rid, int view)
+{
+    const int i = IconAt(rid);
+    return i >= 0 && sC.iconRid[i] == rid && !Question(kMissionCmd_IsShowIcon, sC.iconId[i], view);
+}
+
+/**
+ * The log (round COCHAL): each rider's challenge's objects as this machine has them: how many, how many of them are in
+ * the world now (not hidden), how many this screen hides. A line when one of the numbers changes, its end too.
+ */
+void LogObjects()
+{
+    static int sWas[kRiders][4];
+    for (int b = 0; b < kRiders; b++) {
+        const int run = Runs(b, sM.objId[b]);
+        int in = 0, hid = 0;
+        for (int i = 0; i < sM.objs[b]; i++) {
+            const tInstanceRecord* inst = WM()->World->getInstanceResource(sM.obj[b][i]);
+            const cInstanceNode* node = inst ? inst->m_pActiveNode : 0;
+            in += inst && !(node && node->isType(ATYPE_HIDE));
+            hid += IconHidden(sM.obj[b][i], PcNetViewRider());
         }
-    if (sC.icons < kIcons) {
-        sC.iconRid[sC.icons] = rid;
-        sC.iconHidden[sC.icons] = -1;
-        sC.iconId[sC.icons++] = id;
+        const int now[4] = {(int)sM.objId[b] + run, sM.objs[b], in, hid};
+        if (!sM.objs[b] || !memcmp(now, sWas[b], sizeof now))
+            continue;
+        memcpy(sWas[b], now, sizeof now);
+        HostLog("ctm", "mission log: tick %d: rider %d's Big Challenge %u %s: %d objects%s, %d in the world, %d hidden "
+                "on rider %d's screen", Tick(), b, sM.objId[b], run ? "runs" : "is over", sM.objs[b],
+                sM.gates[b] ? " (gates)" : "", in, hid, PcNetViewRider());
     }
 }
 
@@ -808,7 +989,6 @@ extern "C" void PcCtmMissionBegin(int on)
         sC.passTest[b] = -1;
         sC.answeredSerial[b] = -1;
     }
-    sC.lastSeq[kRiders] = -1;
     sC.hudWas = sC.eventWas = sC.soundOwner = -1;
     sC.hudLogged = 0xFFFFFFFFu;
     const char* lg = getenv("SSX3_CTM_MISSION_LOG");
@@ -898,6 +1078,8 @@ extern "C" void PcCtmMissionTickEnd(struct cGame* game)
     if (!On() || !sM.ready)
         return;
     SwitchTo(0);
+    if (sC.log && First() && Tick() % 30 == 0)
+        LogObjects();
     for (int b = 0; b < kRiders; b++)       // a test: rider b's running challenge passed at this tick (the game's own
         if (sC.passTest[b] >= 0 && Tick() == sC.passTest[b] && LocalOf(b) != 0xFFFFFFFFu) {  // Complete command)
             SwitchTo(b);
@@ -952,15 +1134,36 @@ extern "C" int PcCtmMissionSkip(unsigned int id)
 
 extern "C" int PcCtmMissionCallC(int func, int numArgs, void* args, void* ret)
 {
-    (void)ret;
     const luno_cLunoCArg* p = (const luno_cLunoCArg*)args;
-    if ((func == kMakeObject || func == kHideInstance) && numArgs > 0 && p[0].Index == 0 && On() && sM.ready) {
-        cWScriptMan* w = WM();              // a challenge's icon: its world-update script's or its task's instances
-        const unsigned int id = sC.worldCtx != 0xFFFFFFFFu ? sC.worldCtx
-                              : w->CurrentProcess && w->CurrentProcess->isMission() ? w->CurrentProcess->ProcessId
-                                                                                   : 0xFFFFFFFFu;
-        if (id != 0xFFFFFFFFu)
-            NoteIcon((unsigned int)p[0].Arg.Data.Int, id);
+    if ((func <= kMakeAnimObject || func == kShowInstance || func == kHideInstance || func == kCheckGate) && On()
+        && sM.ready) {
+        cWScriptMan* w = WM();
+        unsigned int rid = w->Inst ? w->Inst->m_RID : 0;    // (no instance named: the script's current one)
+        for (int i = 0; i < numArgs; i++)
+            if (p[i].Index == 0)
+                rid = (unsigned int)p[i].Arg.Data.Int;
+        const bool world = sC.worldCtx != 0xFFFFFFFFu;
+        const bool task = !world && w->CurrentProcess && w->CurrentProcess->isMission();
+        const unsigned int id = world ? sC.worldCtx : task ? w->CurrentProcess->ProcessId : 0xFFFFFFFFu;
+        if (func == kHideInstance) {
+            // round COCHAL: a chain's challenges share their objects, and every world update has each one that does not
+            // run hide its own: not those another rider's challenge uses now
+            for (int b = 0; id != 0xFFFFFFFFu && b < kRiders; b++)
+                if (sM.objId[b] != id && Uses(b, rid)) {
+                    if (sC.log && First())
+                        HostLog("ctm", "mission log: tick %d: Big Challenge %u hides instance %#x: kept, rider %d's %u "
+                                "uses it", Tick(), id, rid, b, sM.objId[b]);
+                    luno_cLunoVar* r = (luno_cLunoVar*)ret;
+                    r->Type = eLunoVar_Nil;
+                    r->Data.Int = 0;
+                    return 1;
+                }
+        } else if (world) {
+            if (func == kMakeObject)
+                NoteIcon(rid, id);
+        } else if (task && id == LocalOf(sM.cur) && (rid || func == kCheckGate)) {
+            NoteObject(id, rid, func == kCheckGate);
+        }
     }
     if (!sC.log || !WM() || !PcCtmWorldOn() || !First())
         return 0;
@@ -1107,16 +1310,42 @@ extern "C" int PcCtmMissionIconHidden(struct cMoveNode* node)
     if (view < 0 || view >= kRiders)
         return 0;
     const unsigned int rid = node->Instance->m_RID;
-    for (int i = 0; i < sC.icons; i++)
-        if (sC.iconRid[i] == rid) {
-            const int hidden = !Question(kMissionCmd_IsShowIcon, sC.iconId[i], view);
-            if (sC.log && hidden != sC.iconHidden[i])
-                HostLog("ctm", "mission log: tick %d: Big Challenge %u's icon (instance %#x) %s on rider %d's screen",
-                        Tick(), sC.iconId[i], rid, hidden ? "hidden" : "drawn", view);
-            sC.iconHidden[i] = (signed char)hidden;
-            return hidden;
+    const int i = IconAt(rid);
+    if (i < 0 || sC.iconRid[i] != rid)
+        return 0;
+    const int hidden = !Question(kMissionCmd_IsShowIcon, sC.iconId[i], view);
+    if (sC.log && hidden != sC.iconHidden[i])
+        HostLog("ctm", "mission log: tick %d: Big Challenge %u's icon (instance %#x) %s on rider %d's screen", Tick(),
+                sC.iconId[i], rid, hidden ? "hidden" : "drawn", view);
+    sC.iconHidden[i] = (signed char)hidden;
+    return hidden;
+}
+
+/**
+ * Round COCHAL (hook jam_object_hits: cRider::objectIntersect, the rider's static-object hits): an object of the
+ * partner's running challenge that this rider's own does not use leaves its hits: a gate, a target or a pickup counts
+ * for its runner only, and the partner rides through it.
+ */
+extern "C" void PcCtmMissionHits(struct cRider* rider, struct tIntersectInfo* hits, int* n)
+{
+    const int b = rider ? rider->mAIIndex : -1;
+    if (!hits || !n || *n <= 0 || b < 0 || b >= kRiders || !On() || !sM.ready || !sM.objs[1 - b]
+        || !Runs(1 - b, sM.objId[1 - b]))
+        return;
+    int keep = 0;
+    for (int i = 0; i < *n; i++) {
+        const tInstanceRecord* inst = hits[i].Inst;
+        if (inst && Uses(1 - b, inst->m_RID) && !Uses(b, inst->m_RID)) {
+            if (sC.log && First())
+                HostLog("ctm", "mission log: tick %d: rider %d touches %#x of rider %d's Big Challenge %u: passed "
+                        "through", Tick(), b, inst->m_RID, 1 - b, sM.objId[1 - b]);
+            continue;
         }
-    return 0;
+        if (keep != i)
+            hits[keep] = hits[i];
+        keep++;
+    }
+    *n = keep;
 }
 
 extern "C" int PcHook_career_missions_update(struct cWScriptMan* wm)
@@ -1189,14 +1418,15 @@ extern "C" void PcCtmMissionFrame(struct cGame* game)
         }
         sC.keyHeld = next || prev;
     }
-    if (sC.sendKind && sC.sends < kSends && ++sC.sendFrames >= kResend) {
-        sC.sendFrames = 0;
-        sC.sends++;
-        if (server)
-            for (int s = 0; s < kRiders; s++)
-                PcNetCareerSend(s, sC.sendKind, sC.sendArg, sC.sendSeq, sC.sendTick);
-        else
-            PcNetCareerSend(0, sC.sendKind, sC.sendArg, sC.sendSeq, sC.sendTick);
+    for (int i = 0; i < kSendsOpen; i++) {
+        Send& o = sC.send[i];
+        if (!o.kind || ++o.frames < kResend)
+            continue;
+        o.frames = 0;
+        for (int s = 0; s < (server ? kRiders : 1); s++)
+            PcNetCareerSend(s, o.kind, o.arg, o.seq, o.tick);
+        if (++o.sends >= kSends)
+            o.kind = 0;
     }
 }
 
@@ -1208,13 +1438,17 @@ extern "C" int PcCtmMissionServerCommand(int slot, int kind, int arg, int seq, i
     if (!On() || slot < 0 || slot >= kRiders || seq == sC.lastSeq[slot])
         return 1;                           // (a resend: decided once)
     sC.lastSeq[slot] = seq;
-    const int serial = arg >> 1 & 0x7F;
+    const int serial = arg >> 1 & 0x7F, act = arg >> 8 & 3;
+    if (act != kActAnswer) {                // round COCHAL: the pause menu's (dropped there if it runs none then)
+        Decide(slot, 0, 0, Tick() + sC.lead, act);
+        return 1;
+    }
     if (sM.offer[slot] < 0 || sM.serial[slot] != serial) {
         HostLog("ctm", "co-op: slot %d's answer to offer %d (seq %d) with no such offer open at tick %d: dropped", slot,
                 serial, seq, Tick());
         return 1;
     }
-    Decide(slot, arg & 1, serial, Tick() + sC.lead);
+    Decide(slot, arg & 1, serial, Tick() + sC.lead, kActAnswer);
     return 1;
 }
 
@@ -1226,7 +1460,7 @@ extern "C" int PcCtmMissionSchedList(int tick, int (*out)[4], int max)
         if (c.tick <= tick)
             continue;
         out[n][0] = kPcCtmCmdMissionAt;
-        out[n][1] = c.slot | c.yes << 1 | c.serial << 2;
+        out[n][1] = EchoArg(c);
         out[n][2] = c.seq;
         out[n++][3] = c.tick;
     }
@@ -1237,15 +1471,19 @@ extern "C" int PcCtmMissionClientEcho(int kind, int arg, int seq, int tick)
 {
     if (kind != kPcCtmCmdMissionAt)
         return 0;
-    if (!On() || seq == sC.lastSeq[kRiders])
+    if (!On())
         return 1;
-    sC.lastSeq[kRiders] = seq;
-    Cmd c = {tick, arg & 1, arg >> 1 & 1, arg >> 2 & 0x7F, seq};
+    for (int i = 0; i < sC.cmds; i++)       // (a resend; two riders' echoes can be on the way at once)
+        if (sC.cmd[i].seq == seq && sC.cmd[i].tick == tick)
+            return 1;
+    Cmd c = {tick, arg & 1, arg >> 1 & 1, arg >> 2 & 0x7F, seq, arg >> 9 & 3};
     Keep(c);
-    if (sC.sendKind == kPcCtmCmdMission && c.slot == PcNetViewRider())
-        sC.sendKind = 0;                    // (answered)
+    for (int i = 0; c.slot == PcNetViewRider() && i < kSendsOpen; i++)
+        if (sC.send[i].kind == kPcCtmCmdMission && (sC.send[i].arg >> 8 & 3) == c.act)
+            sC.send[i].kind = 0;            // (answered)
     const int now = Tick();
-    HostLog("ctm", "co-op: the server scheduled rider %d's answer (%s, offer %d) at tick %d (here tick %d)%s", c.slot,
+    HostLog("ctm", "co-op: the server scheduled rider %d's %s (%s, offer %d) at tick %d (here tick %d)%s", c.slot,
+            c.act == kActAnswer ? "answer" : c.act == kActQuit ? "Quit Challenge" : "Restart Challenge",
             c.yes ? "yes" : "no", c.serial, tick, now, now >= tick ? ": rolled back to it" : "");
     if (now >= tick) {
         const int ai = PcRaceAiTick(tick - 1);
@@ -1369,6 +1607,27 @@ extern "C" int PcCtmMissionRunning(int rider)
         return 0;
     const unsigned int id = LocalOf(rider);
     return id != 0xFFFFFFFFu && Runs(rider, id);
+}
+
+extern "C" int PcCtmMissionHolds(int rider)
+{
+    return On() && sM.ready && rider >= 0 && rider < kRiders && LocalOf(rider) != 0xFFFFFFFFu;
+}
+
+extern "C" int PcCtmMissionAsks(int rider)
+{
+    return On() && sM.ready && rider >= 0 && rider < kRiders && sM.offer[rider] >= 0;
+}
+
+extern "C" int PcCtmMissionMenu(int what)
+{
+    const int view = PcNetViewRider();
+    if (!sC.on || view < 0 || view >= kRiders || (what != kActRestart && what != kActQuit))
+        return 0;
+    HostLog("ctm", "co-op: this rider's %s at tick %d", what == kActQuit ? "Quit Challenge" : "Restart Challenge",
+            Tick());
+    Ask(view, 0, 0, what);
+    return 1;
 }
 
 extern "C" void PcCtmMissionLocationLeft(int rider)

@@ -4134,6 +4134,7 @@ extern "C" void PcRaceTickInput(struct cGame* game)
             memset(&smp, 0, sizeof smp);                        // no pad of anyone's past the finish line (no ring)
         if (PcCtmWorldRiderParked(slot))                        // round K12: a parked co-op rider (pc/ctm/world.cpp):
             memset(&smp, 0, sizeof smp);                        // neutral (simulation state: the same everywhere)
+        PcCtmWorldStopPad(slot, smp.v, kPcPadValues);           // round COCHAL: a rider a question stops: back only
         for (int k = 0; k < kPcPadValues; k++)
             if (smp.v[k] != 0.0f)
                 pads |= 1 << slot;

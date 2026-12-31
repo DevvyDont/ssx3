@@ -203,6 +203,8 @@ enum {
     kNetSlotCarried = 2,        ///< a press edge lost in a late input was carried into this tick
     kNetSlotAbsent = 4,         ///< the player is away (no packets for 500 ms)
     kNetSlotAuto = 8,           ///< the server's bot drove the slot (a drop, a rejoin or a desync: DESIGN 4.6.1)
+    kNetSlotEndEvent = 32,      ///< round COCHAL: a co-op career event: the slot asks its partner for End Event (its
+                                ///< Restart Event: kNetSlotRestart); pc/ctm/eventvote.h
     kNetSlotRestart = 16        ///< round SR1: the slot's restart was granted: the event restarts at this tick +
                                 ///< kPcMatchCommitTicks on every machine (simulation input; the input log keeps it)
 };

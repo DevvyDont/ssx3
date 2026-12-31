@@ -1482,7 +1482,7 @@ void PcNetServerClose(PcNetServer* s, int tick, uint64_t nowNs, PcNetPad* out, i
         out[i] = p;
     }
     if (s->restartMark >= 0 && s->restartMark < s->cfg.numSlots) {
-        f->flags[s->restartMark] |= kNetSlotRestart;    // round SR1: the granted restart, in the frame and the log
+        f->flags[s->restartMark] |= (uint8_t)s->restartFlag;    // round SR1: the granted restart, in the frame and the log
         s->restartMark = -1;
     }
     s->lastClosed = tick;
@@ -2394,7 +2394,13 @@ int PcNetClientFrameFlags(const PcNetClient* c, int tick)
 
 void PcNetServerRestartMark(PcNetServer* s, int slot)
 {
+    PcNetServerFlagMark(s, slot, kNetSlotRestart);
+}
+
+void PcNetServerFlagMark(PcNetServer* s, int slot, int flag)
+{
     s->restartMark = slot;
+    s->restartFlag = flag;
 }
 
 void PcNetClientLoaded(PcNetClient* c)

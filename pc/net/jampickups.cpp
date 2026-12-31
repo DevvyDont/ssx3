@@ -503,7 +503,7 @@ extern "C" int PcHook_jam_pickup_touch(struct cMagnetModifier* magnet, int being
 extern "C" int PcHook_wscript_callc(int func, int numArgs, void* args, void* ret)
 {
     if (!sTake.on)
-        return PcCtmMissionCallC(func, numArgs, args, ret);    // round K10: a mission log (pc/ctm; never handled)
+        return PcCtmMissionCallC(func, numArgs, args, ret);    // round K10: co-op Big Challenges (pc/ctm)
     if (func == kFuncCurrentInstance || func == kFuncIsIconEnabled)
         return 0;
     luno_cLunoVar* r = (luno_cLunoVar*)ret;
@@ -680,6 +680,8 @@ extern "C" void PcHook_jam_pickup_box(struct cMoveNode* node, void* box)
 extern "C" void PcHook_jam_object_hits(struct cRider* r, struct tIntersectInfo* hits, int* n)
 {
     PcJamPickups* s = PcNetFormatJamPickups();
+    if (!s)
+        PcCtmMissionHits(r, hits, n);       // round COCHAL: the partner's Big Challenge's objects (pc/ctm)
     if (!s || !r || !hits || !n || *n <= 0)
         return;
     const int slot = PcNetFormatJamSlot(r->mAIIndex);
