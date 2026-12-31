@@ -2293,7 +2293,8 @@ def endings(r):
             ok = r.until(lambda k=k: r.server_log().find(rx.format(k=k)), 60)
             n = seen(r, k, cid, "is over", 8)
             r.step(f"{r.players()[k].name}'s {cid} {name}: none left but what stood there", ok and n and n[0] == n[1]
-                   and n[0][2] <= n[0][4], f"(objects, gates, in the world, hidden, before) {n}")
+                   and n[0][2] <= n[0][4] + 2 * (name == "passed"),   # (its icon as a passed one: two objects)
+                   f"(objects, gates, in the world, hidden, before) {n}")
         r.hashes(f"after the challenges {name}")
 
 
