@@ -1273,11 +1273,12 @@ def door(r, who, loc=17, at=600, more=""):
         go(r, who, 0 if loc else 1)
     r.server_env(world__SSX3_CTM_LODGE_TEST=doors)
     for c in r.players():
-        r.need(f"{c.name}'s game has the test door", any(c.send(f"env SSX3_CTM_LODGE_TEST={doors}") for _ in range(5)))
+        r.need(f"{c.name}'s game has the test door", any(c.send(f"env SSX3_CTM_LODGE_TEST={doors}", "auto 0") for _ in range(5)))
+        # (no autopilot: it rides into the station's own door by tick 363, and its jump answers the card)
     seg = ride_together(r) if first else go(r, who, loc)
     r.server_env()
     for c in r.players():
-        c.send("env SSX3_CTM_LODGE_TEST=", "auto 0")    # (no jump of the autopilot's answers the card)
+        c.send("env SSX3_CTM_LODGE_TEST=")
         c.page = c.log.mark()
     return seg
 
@@ -1343,9 +1344,9 @@ def buys(r, c, n=2, keys=True):
 
 
 def riders_page(r, c, keys=False):
-    """C to the page of both riders (KEYS: from Buy Attributes, by Return to Game)."""
+    """C to the page of both riders (KEYS: from any of the shop's lists, by Return to Game)."""
     since = c.log.mark()
-    c.send("press triangle.none.none.none.up.none.up.none.up.none.none.cross 30" if keys else "press cross")
+    c.send("press " + "triangle.none.none.none." * 4 + "up.none.up.none.up.none.up.none.none.cross 30" if keys else "press cross")
     ok = r.until(lambda: c.log.find(r"ui: lodge: the riders' page opens", since), 25)
     time.sleep(1.5)
     return ok
@@ -1390,13 +1391,17 @@ def lodge(r):
     got = asked(r, a, "triangle", "lodge_no")
     time.sleep(0.5)
     a.shot("lodge_declined")
+    was = r.places(a)
     a.send("pad 22=1")
-    time.sleep(4)
-    r.step("a No: the asker rides on, nobody loads", got and got.group(1) == "declines" and r.running(seg)
-           and not r.server_log().find(r"boundary"), got.group(0) if got else "no answer")
-    a.send("pad")
-    # the second question, B's at tick 1500, a Yes
+    time.sleep(1.5)
+    a.send("pad 23=1")                          # (not as far as the station's own door)
+    now = r.places(a)
+    went = sum((was[0][i] - now[0][i]) ** 2 for i in (1, 2, 3)) ** 0.5
+    r.step("a No: the asker rides on, nobody loads", got and got.group(1) == "declines" and r.running(seg) and went > 100
+           and not r.server_log().find(r"boundary"), f"{got.group(0)}; {went:.0f} units on" if got else "no answer")
+    # the second question, B's at tick 1500: a Yes
     asked(r, b, "cross", "lodge")
+    a.send("pad")
     time.sleep(1.5)
     a.shot("lodge_loading")
     r.need("both are in the lodge", inside(r), "")
@@ -1413,7 +1418,7 @@ def lodge(r):
     r.step(f"{a.name} buys on the game's screen: in its career while it still shops", ok and r.summary(a.name)["money"]
            < was, f"${was} -> ${r.summary(a.name)['money']}")
     was, had = r.summary(b.name)["money"], orders(b)
-    b.send("press cross.none.none.none.cross.none.none.none.cross.none.none 30")    # (the first thing of the list)
+    b.send("press " + "cross.none.none.none." * 4 + "none 30")    # (the first of each list, and Yes)
     ok = r.until(lambda: orders(b) > had, 40)
     r.step(f"{b.name} buys gear on the game's screen", ok and r.summary(b.name)["money"] < was,
            f"${was} -> ${r.summary(b.name)['money']}")
@@ -1438,15 +1443,7 @@ def lodge(r):
     time.sleep(3)
     a.shot("shop_again")
     riders_page(r, a)
-    b.send("press triangle.none.none.none.triangle.none.none.none.none 30")
-    time.sleep(8)
-    for _ in range(3):
-        b.send("press up.none.up.none.up.none.none.cross 30")
-        if r.until(lambda: b.log.find(r"ui: lodge: the riders' page opens", b.page), 10):
-            break
-        b.send("press triangle 30")
-        time.sleep(3)
-    time.sleep(1.5)
+    r.step(f"{b.name} opens it too, from the gear's list", riders_page(r, b, True), "")
     b.shot("riders_page")
     nxt = out(r, seg)
     time.sleep(1)
@@ -2256,14 +2253,14 @@ def cutlodge(r):
     doors = "1500:0"
     r.server_env(world__SSX3_CTM_LODGE_TEST=doors, world__SSX3_NET_LOG="15")
     for c in (a, b):
-        c.send(f"env SSX3_CTM_LODGE_TEST={doors}")
+        c.send(f"env SSX3_CTM_LODGE_TEST={doors}", "auto 0")
     seg = go(r, a, 17)
     r.server_env()
     if not seg:
         return
     log = r.server_log()
     for c in (a, b):
-        c.send("env SSX3_CTM_LODGE_TEST=", "auto 0", "pad 23=1")
+        c.send("env SSX3_CTM_LODGE_TEST=", "pad 23=1")
         c.page = c.log.mark()
     r.until(lambda: r.ticks(seg) > 700, 40)
     b.send("cut 40000")
@@ -2931,11 +2928,11 @@ def lodgebusy(r):
     on = {"SSX3_CTM_COOP_OFFER": "1:900:1", "SSX3_CTM_LODGE_TEST": "1500:0"}
     r.server_env(**{f"world__{k}": v for k, v in on.items()})
     for c in (a, b):
-        c.send(*[f"env {k}={v}" for k, v in on.items()])
+        c.send(*[f"env {k}={v}" for k, v in on.items()], "auto 0")
     seg = go(r, a, 17)
     r.server_env()
     for c in (a, b):
-        c.send(*[f"env {k}=" for k in on], "auto 0")
+        c.send(*[f"env {k}=" for k in on])
     if not seg:
         return
     log = r.server_log()

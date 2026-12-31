@@ -72,13 +72,22 @@ const char* Where(int side, unsigned int* c)
         return *c = kPcUiAmber, "Connection lost";
     if (p.ready)
         return *c = kPcUiLime, "READY";
+    if (p.menu == kPcHubLodgeRiders)
+        return "Not ready";
     return p.menu >= 0 && p.menu < kPcHubLodgeMenus ? kMenus[p.menu] : "Lodge";
 }
 
-int Level(const PcHubCtmRider& r, int k)
+/** Attribute @p k of @p r in the shop's levels (8.4). */
+float Level(const PcHubCtmRider& r, int k)
 {
-    const int v = r.attributes[k] / kPoints;
-    return v < 0 ? 0 : v > kLevels ? kLevels : v;
+    const float v = (float)r.attributes[k] / kPoints;
+    return v < 0.0f ? 0.0f : v > kLevels ? (float)kLevels : v;
+}
+
+/** 1: rider @p p has more of attribute @p k than it came in with. */
+int Gained(const PcLodgeSide& p, int k)
+{
+    return p.haveWas && p.haveNow && p.now.attributes[k] > p.was.attributes[k];
 }
 
 /** The portrait card of rider @p side in @p r: the picture, the team's edge, the name, where it is. */
@@ -103,10 +112,10 @@ void Bar(const PcUiRect& r, int side, int k, bool right, float a)
     PcUiBox(r, PcUiAlpha(0x24FFFFFFu, a), PcUiAlpha(0x24FFFFFFu, a), false, 0.0f, 0, 0.0f);
     if (!p.haveNow)
         return;
-    const int now = Level(p.now, k), was = p.haveWas && Level(p.was, k) < now ? Level(p.was, k) : now;
+    const float now = Level(p.now, k), was = Gained(p, k) ? Level(p.was, k) : now;
     const float step = r.w / kLevels;
     PcUiRect f = {right ? r.x + r.w - was * step : r.x, r.y, was * step, r.h};
-    if (was)
+    if (was > 0.0f)
         PcUiBox(f, PcUiAlpha(right ? 0xFF1F6AFFu : 0xFF1FA2FFu, a), PcUiAlpha(right ? 0xFF1FA2FFu : 0xFF1F6AFFu, a), false,
                 0.0f, 0, 0.0f);
     f.w = (now - was) * step;
@@ -115,32 +124,26 @@ void Bar(const PcUiRect& r, int side, int k, bool right, float a)
         PcUiBox(f, PcUiAlpha(kPcUiLime, a), PcUiAlpha(kPcUiLime, a), false, 0.0f, 0, 0.0f);
 }
 
+/** Its money as the game writes it: $396,000. */
 void Money(const PcLodgeSide& p, char* out, int size)
 {
-    snprintf(out, size, p.haveNow ? "$%d" : "", p.now.money);
-}
-
-/** The attributes as rows of name, bar and level in @p r. */
-void Rows(const PcUiRect& r, int side, float size, float a)
-{
-    const PcLodgeSide& p = PcLodgeNow().side[side];
-    const float rowH = r.h / 7.0f, nameW = PcUiTextWidth(size, "Acceleration") + 14.0f, numW = 1.6f * size;
-    for (int k = 0; k < 7; k++) {
-        const float cy = r.y + (k + 0.5f) * rowH;
-        PcUiText(r.x, cy - 0.6f * size, size, PcUiAlpha(kPcUiSoft, a), kNames[k], 0);
-        const PcUiRect bar = {r.x + nameW, cy - 6.0f, r.w - nameW - numW, 12.0f};
-        Bar(bar, side, k, false, a);
-        char n[8];
-        snprintf(n, sizeof n, "%d", Level(p.now, k));
-        if (p.haveNow)
-            PcUiText(r.x + r.w, cy - 0.6f * size, size, PcUiAlpha(kPcUiWhite, a), n, kPcUiAlignRight | kPcUiBold);
-    }
+    const int m = p.now.money;
+    if (!p.haveNow)
+        out[0] = 0;
+    else if (m >= 1000000)
+        snprintf(out, size, "$%d,%03d,%03d", m / 1000000, m / 1000 % 1000, m % 1000);
+    else if (m >= 1000)
+        snprintf(out, size, "$%d,%03d", m / 1000, m % 1000);
+    else
+        snprintf(out, size, "$%d", m);
 }
 
 /** What rider @p side bought since it came in: a line each from @p y down, at most @p lines. */
 void News(float x, float y, float w, int side, int lines, float a)
 {
     const PcLodgeSide& p = PcLodgeNow().side[side];
+    if (!p.items)
+        return;
     PcUiText(x, y, 20.0f, PcUiAlpha(kPcUiSmall, a), "NEW", kPcUiBold);
     const int shown = p.items > lines ? lines - 1 : p.items;
     for (int i = 0; i < shown; i++)
@@ -152,68 +155,34 @@ void News(float x, float y, float w, int side, int lines, float a)
     }
 }
 
-int Layout()
-{
-    const char* e = getenv("SSX3_LODGE_LAYOUT");
-    return e && *e >= 'A' && *e <= 'C' ? *e - 'A' : 0;
-}
-
-/** The panel, layout A: a card at the picture's right edge. */
-void PanelCard(float a)
+/**
+ * The panel: a chip in the title's line, between the title and the game's logo. Everything below that line is some shop
+ * screen's (a list, a price, the rider's own picture), at 4:3 to the edges; round COLODGE's other two forms, a card at
+ * the right and a strip at the bottom, covered prices and prompts there.
+ */
+void Panel(float a)
 {
     const PcLodgeSide& p = PcLodgeNow().side[1];
-    const PcUiRect safe = PcUiSafe();
     const bool narrow = PcUiWidth() < 1600.0f;
-    const float w = narrow ? 260.0f : 340.0f;
-    const PcUiRect r = {safe.x + safe.w - w, 200.0f, w, 0.5f * w + 300.0f};
-    PcUiPanel(r, a);
-    const PcUiRect head = {r.x, r.y, w, 0.5f * w + 86.0f};
-    Head(head, 1, a);
-    char money[24];
-    Money(p, money, sizeof money);
-    PcUiText(r.x + 16.0f, head.y + head.h + 10.0f, 24.0f, PcUiAlpha(kPcUiLime, a), money, kPcUiBold);
-    const PcUiRect rows = {r.x + 16.0f, head.y + head.h + 42.0f, w - 32.0f, 160.0f};
-    Rows(rows, 1, 18.0f, a);
-}
-
-/** Layout B: a strip along the bottom. */
-void PanelStrip(float a)
-{
-    const PcLodgeSide& p = PcLodgeNow().side[1];
-    const PcUiRect safe = PcUiSafe();
-    const float w = 760.0f, h = 92.0f;
-    const PcUiRect r = {safe.x + safe.w - w, 1080.0f - 64.0f - h, w, h}, pic = {r.x + 8.0f, r.y, 2.0f * h, h};
-    const PcUiRect edge = {r.x, r.y, 8.0f, h};
+    const float w = narrow ? 500.0f : 540.0f, h = 84.0f;
+    const PcUiRect r = {PcUiWidth() - (narrow ? 290.0f : 350.0f) - w, 52.0f, w, h};    // (the logo is right of it)
+    const PcUiRect pic = {r.x + 6.0f, r.y, 2.0f * h, h}, edge = {r.x, r.y, 6.0f, h};
     PcUiPanel(r, a);
     PcHubUiPortrait(pic, p.character, !PcLodgeNow().here, a);
     PcUiBox(edge, PcUiAlpha(Team(1), a), PcUiAlpha(Team(1), a), false, 0.0f, 0, 0.0f);
     unsigned int c;
     const char* where = Where(1, &c);
-    Fit(pic.x + pic.w + 20.0f, r.y + 14.0f, 32.0f, 340.0f, PcUiAlpha(kPcUiWhite, a), p.name, kPcUiBold);
-    PcUiText(pic.x + pic.w + 20.0f, r.y + 52.0f, 24.0f, PcUiAlpha(c, a), where, 0);
+    const float x = pic.x + pic.w + 16.0f, tw = r.x + r.w - 18.0f - x;
     char money[24];
     Money(p, money, sizeof money);
-    PcUiText(r.x + r.w - 20.0f, r.y + 30.0f, 28.0f, PcUiAlpha(kPcUiLime, a), money, kPcUiAlignRight | kPcUiBold);
+    const float mw = money[0] ? PcUiTextWidth(22.0f, money) + 12.0f : 0.0f;
+    Fit(x, r.y + 10.0f, 30.0f, tw, PcUiAlpha(kPcUiWhite, a), p.name, kPcUiBold);
+    Fit(x, r.y + 48.0f, 23.0f, tw - mw, PcUiAlpha(c, a), where, p.ready ? kPcUiBold : 0);
+    PcUiText(x + tw, r.y + 48.0f, 22.0f, PcUiAlpha(kPcUiLime, a), money, kPcUiAlignRight);
 }
 
-/** Layout C: a chip at the top right. */
-void PanelChip(float a)
-{
-    const PcLodgeSide& p = PcLodgeNow().side[1];
-    const PcUiRect safe = PcUiSafe();
-    const float w = 400.0f, h = 84.0f;
-    const PcUiRect r = {safe.x + safe.w - w, 56.0f, w, h}, pic = {r.x + 8.0f, r.y, 120.0f, h}, edge = {r.x, r.y, 8.0f, h};
-    PcUiPanel(r, a);
-    PcHubUiPortrait(pic, p.character, !PcLodgeNow().here, a);
-    PcUiBox(edge, PcUiAlpha(Team(1), a), PcUiAlpha(Team(1), a), false, 0.0f, 0, 0.0f);
-    unsigned int c;
-    const char* where = Where(1, &c);
-    Fit(pic.x + pic.w + 16.0f, r.y + 10.0f, 30.0f, w - 160.0f, PcUiAlpha(kPcUiWhite, a), p.name, kPcUiBold);
-    PcUiText(pic.x + pic.w + 16.0f, r.y + 46.0f, 24.0f, PcUiAlpha(c, a), where, 0);
-}
-
-/** The page's riders, layouts A and C: the cards over one table, the two mirrored about the attributes' names. */
-void DuoMirrored(const PcUiRect& r, float a)
+/** The page's riders: the cards over one table, the two mirrored about the attributes' names. */
+void Duo(const PcUiRect& r, float a)
 {
     const PcLodgeView& v = PcLodgeNow();
     const float gap = 16.0f, hw = 0.5f * (r.w - gap), headH = 0.5f * hw + 86.0f;
@@ -229,7 +198,7 @@ void DuoMirrored(const PcUiRect& r, float a)
     const PcUiRect tab = {r.x, top, r.w, h};
     PcUiPanel(tab, a);
     const float nameW = PcUiTextWidth(23.0f, "Acceleration") + 36.0f, mid = r.x + 0.5f * r.w;
-    const float bw = 0.5f * (r.w - nameW) - 68.0f, rowH = 34.0f;
+    const float bw = 0.5f * (r.w - nameW) - 80.0f, rowH = PcUiWidth() < 1600.0f ? 34.0f : 30.0f;
     for (int k = 0; k < 7; k++) {
         const float cy = top + 14.0f + (k + 0.5f) * rowH;
         PcUiText(mid, cy - 13.0f, 23.0f, PcUiAlpha(kPcUiSoft, a), kNames[k], kPcUiAlignCentre);
@@ -237,9 +206,9 @@ void DuoMirrored(const PcUiRect& r, float a)
             const PcUiRect bar = {i ? mid + 0.5f * nameW : mid - 0.5f * nameW - bw, cy - 8.0f, bw, 16.0f};
             Bar(bar, i, k, !i, a);
             char n[8];
-            snprintf(n, sizeof n, "%d", Level(v.side[i].now, k));
+            snprintf(n, sizeof n, "%.1f", (double)Level(v.side[i].now, k));
             if (v.side[i].haveNow)
-                PcUiText(i ? bar.x + bw + 12.0f : bar.x - 12.0f, cy - 14.0f, 24.0f, PcUiAlpha(kPcUiWhite, a), n,
+                PcUiText(i ? bar.x + bw + 12.0f : bar.x - 12.0f, cy - 14.0f, 24.0f, PcUiAlpha(Gained(v.side[i], k) ? kPcUiLime : kPcUiWhite, a), n,
                          (i ? kPcUiAlignLeft : kPcUiAlignRight) | kPcUiBold);
         }
     }
@@ -247,32 +216,6 @@ void DuoMirrored(const PcUiRect& r, float a)
     const int lines = (int)((r.y + r.h - ny - 40.0f) / 28.0f);
     for (int i = 0; i < 2; i++)
         News(r.x + 20.0f + i * (hw + gap), ny, hw - 40.0f, i, lines < 1 ? 1 : lines, a);
-}
-
-/** Layout B: a column each, everything of a rider in it. */
-void DuoColumns(const PcUiRect& r, float a)
-{
-    const PcLodgeView& v = PcLodgeNow();
-    const float gap = 16.0f, hw = 0.5f * (r.w - gap);
-    for (int i = 0; i < 2; i++) {
-        const PcLodgeSide& p = v.side[i];
-        const PcUiRect col = {r.x + i * (hw + gap), r.y, hw, r.h}, pic = {col.x + 16.0f, col.y + 20.0f, 200.0f, 100.0f};
-        const PcUiRect edge = {col.x, col.y, col.w, 5.0f};
-        PcUiPanel(col, a);
-        PcUiBox(edge, PcUiAlpha(Team(i), a), PcUiAlpha(Team(i), a), false, 0.0f, 0, 0.0f);
-        PcHubUiPortrait(pic, p.character, false, a);
-        unsigned int c;
-        const char* where = Where(i, &c);
-        const float tx = pic.x + pic.w + 16.0f, tw = col.x + col.w - 16.0f - tx;
-        Fit(tx, pic.y, 30.0f, tw, PcUiAlpha(kPcUiWhite, a), p.name, kPcUiBold);
-        Fit(tx, pic.y + 36.0f, 22.0f, tw, PcUiAlpha(c, a), where, 0);
-        char money[24];
-        Money(p, money, sizeof money);
-        PcUiText(tx, pic.y + 66.0f, 28.0f, PcUiAlpha(kPcUiLime, a), money, kPcUiBold);
-        const PcUiRect rows = {col.x + 20.0f, pic.y + pic.h + 24.0f, col.w - 40.0f, 330.0f};
-        Rows(rows, i, 23.0f, a);
-        News(col.x + 20.0f, rows.y + rows.h + 20.0f, col.w - 40.0f, i, 6, a);
-    }
 }
 
 /** The page of both riders, with Ready. */
@@ -363,10 +306,7 @@ struct cPCLodgeDuo : public cFEState {
         const float bw = narrow ? 340.0f : 440.0f, gap = narrow ? 24.0f : 40.0f;
         const PcUiRect both = {safe.x, 172.0f, safe.w - bw - gap, 780.0f};
         if (v.partner) {
-            if (Layout() == 1)
-                DuoColumns(both, in);
-            else
-                DuoMirrored(both, in);
+            Duo(both, in);
         } else {                            // (the partner left the session: this player's own card)
             const PcUiRect r = {safe.x, 172.0f, 720.0f, 680.0f};
             PcHubCtmCard(r, v.side[0].haveNow ? &v.side[0].now : 0, v.side[0].character, v.side[0].name, in);
@@ -466,11 +406,12 @@ void PcLodgePanelFrame(void)
     const PcLodgeView& v = PcLodgeNow();
     if (v.partner) {
         const float a = PcUiAppear("partner", 300.0f);
-        Layout() == 0 ? PanelCard(a) : Layout() == 1 ? PanelStrip(a) : PanelChip(a);
+        Panel(a);
     }
-    if (v.note[0]) {
-        const PcUiRect safe = PcUiSafe();
-        PcUiTextWrap(safe.x, 960.0f, 0.6f * safe.w, 26.0f, kPcUiAmber, v.note, kPcUiShadow);
+    if (v.note[0]) {                        // (over the help line)
+        const PcUiRect r = {PcUiSafe().x, 780.0f, 660.0f, 92.0f};
+        PcUiPanel(r, 1.0f);
+        PcUiTextWrap(r.x + 20.0f, r.y + 14.0f, r.w - 40.0f, 25.0f, kPcUiAmber, v.note, 0);
     }
     PcCoopLoadOver();
     PcUiEnd();
