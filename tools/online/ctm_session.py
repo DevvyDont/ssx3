@@ -2367,8 +2367,7 @@ AGREE = "pad 10=1 8=1"
 
 
 def eventvote(r):
-    """End Event and Restart Event of a co-op event: a No, a Yes by either rider, the partner away; a peak run's; Quit
-    leaves the session."""
+    """End Event and Restart Event of a co-op event (a Race, a Slopestyle): a No, a Yes, by either rider."""
     if r.a1.proc is None:
         start(r)
     a, b = r.players()
@@ -2415,6 +2414,35 @@ def eventvote(r):
         r.step("nobody reads that the event was stopped", not a.log.find(r"The event was stopped") and
                not b.log.find(r"The event was stopped"), "")
         r.store_check("after an End Event")
+
+
+def eventaway(r):
+    """The partner's game is killed in a Race (the bot rides its rider): Restart Event and End Event need no vote."""
+    a, b = r.a1, r.b1
+    drop_link(r)
+    seg = go(r, a, 0, 0)
+    if not seg:
+        return
+    log = r.server_log()
+    r.until(lambda: r.ticks() > 1200, 60)
+    b.kill()
+    t = r.ticks()
+    r.until(lambda: r.ticks() > t + 600, 40)
+    m = log.mark()
+    a.send("auto 0", RESTART_EVENT)
+    ok = r.until(lambda: log.find(r"heat 2: the event restarts", m), 25)
+    r.step("a Restart Event with the partner away: at once", ok and log.find(r"away: no vote", m)
+           and not log.find(r"the partner's card", m) and r.running(seg), "")
+    a.send("auto 1")
+    t = r.ticks()
+    r.until(lambda: r.ticks() > t + 900, 60)
+    m = log.mark()
+    a.send("auto 0", END_EVENT)
+    nxt = r.next_segment(seg, 60)
+    r.step("an End Event with the partner away: at once, on the mountain", nxt and nxt["kind"] == "world"
+           and log.find(r"away: no vote", m) and r.ridden(nxt), "")
+    a.send("auto 1")
+    r.hashes("after the partner was away")
 
 
 def eventquit(r):

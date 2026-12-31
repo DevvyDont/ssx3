@@ -95,10 +95,15 @@ tHUDPictureDB* ButtonPicture(int triangle)
 float ButtonLine(cOVStateHUD1P* h, const char* text, float x, float y, float alpha, int layer, int draw)
 {
     char laid[96];
-    int pics[4], n = 0, k = 0;
+    int pics[2], n = 0, k = 0;
+    const char* rest = 0;       // round COCHAL: the game's line holds 6 pieces (2 pictures): the others follow it
     for (const char* p = text; *p && k < (int)sizeof laid - 8;) {
         const int cross = !strncmp(p, "@cross", 6), tri = !strncmp(p, "@triangle", 9);
-        if ((cross || tri) && n < 4) {
+        if ((cross || tri) && n == 2) {
+            rest = p;
+            break;
+        }
+        if (cross || tri) {
             pics[n++] = tri;
             memcpy(laid + k, "@square", 7);
             k += 7;
@@ -127,7 +132,8 @@ float ButtonLine(cOVStateHUD1P* h, const char* text, float x, float y, float alp
         font->ShadowOffset = was;
         font->setScale(t2Vector(1.0f, 1.0f));
     }
-    return line.width * scale.x;
+    const float w = line.width * scale.x;
+    return rest ? w + ButtonLine(h, rest, x + w, y, alpha, layer, draw) : w;
 }
 
 /** The radio's box with card @p c's lines, @p in of its slide and @p text of its text's fade; at (@p x, @p y) with
