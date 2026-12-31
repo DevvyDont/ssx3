@@ -2308,6 +2308,11 @@ def challenge(r):
         r.step(f"{c.name} stands while its card asks", 0 <= v < 40, f"{v:.1f} units in a second")
     r.until(lambda: r.ticks() > 960 + 1000, 30)
     r.step("the card waits past the old 15 s", not log.find(r"not answered in"), "")
+    b.send("press start.none.none.cross 24")    # (the menu over the card: Return)
+    time.sleep(3.5)
+    r.step("the pause menu's Cross does not answer the card under it",
+           b.log.find(r"pause menu \d+: the race runs on", b.page)
+           and not log.find(r"rider 1 started Big Challenge"), "")
     a.send("press triangle")
     r.step("a No lets go", r.until(lambda: log.find(r"rider 0 declined Big Challenge"), 10), "")
     t = r.ticks()
