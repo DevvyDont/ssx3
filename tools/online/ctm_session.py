@@ -2413,6 +2413,13 @@ def eventvote(r):
             return
         log = r.server_log()
         r.until(lambda: log.find(r"heat 1") and r.ticks() > 1500, 90)
+        b.send("press start.none.none.down.none.cross 24")      # (the menu, then its question; Return)
+        time.sleep(1.2)
+        b.shot("pause_event")
+        time.sleep(2.5)
+        b.shot("pause_event_question")
+        b.send("press triangle.none.none.none.triangle 24")
+        time.sleep(3)
         m = ask(b, a, RESTART_EVENT, "Restart Event", "press triangle")
         r.step("a No: the event runs on", r.until(lambda: log.find(r"declines rider 1's Restart Event", m), 8)
                and r.running(seg), "")
