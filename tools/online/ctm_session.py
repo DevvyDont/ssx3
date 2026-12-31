@@ -2334,6 +2334,9 @@ def challenge(r):
     r.step("the partner rode through its gates: none tripped or taken", log.find(r"rider 0 touches \S+ of rider 1's Big "
                                                                                 r"Challenge 75677106: passed"), "")
     r.step("missed: the retry card", m, "")
+    a.send("auto 0", "press triangle")          # (the autopilot meets icons: no card of its own from here on)
+    time.sleep(1)
+    a.send("pad 23=1")
     if m:
         t = r.ticks()
         r.until(lambda: r.ticks() > t + 420, 30)
