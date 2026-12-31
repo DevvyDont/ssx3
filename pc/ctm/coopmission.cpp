@@ -103,6 +103,7 @@
 #include "coopmission.h"
 #include "world.h"
 
+extern "C" bool cOVStateManager_pauseOverlayActive(void);
 extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's
 extern "C" int atoi(const char* s);
 extern void* cWScriptMan_TheWScriptMan;
@@ -1421,12 +1422,15 @@ extern "C" void PcCtmMissionFrame(struct cGame* game)
     if (PcNetSessionOn() && !server && view >= 0 && view < kRiders && SSXApp) {
         void* in = SSXApp->Inputs[0];
         const int next = in && cInput_getState(in, kUiNext), prev = in && cInput_getState(in, kUiPrevious);
-        if (sM.offer[view] >= 0 && sC.answeredSerial[view] != sM.serial[view] && !sC.keyHeld && (next || prev)) {
+        // round COCHAL: the pause menu over the card has the pad: its Cross answered the card too
+        const int menu = SSXApp->Game && SSXApp->Game->UI && cOVStateManager_pauseOverlayActive();
+        if (!menu && sM.offer[view] >= 0 && sC.answeredSerial[view] != sM.serial[view] && !sC.keyHeld
+            && (next || prev)) {
             sC.answeredSerial[view] = sM.serial[view];
             Answer(view, next ? 1 : 0);
             PcUiSoundOnce(next ? kPcUiAccept : kPcUiDecline, 0x60000000 | sM.offerTick[view], "BIG CHALLENGE, own answer");
         }
-        sC.keyHeld = next || prev;
+        sC.keyHeld = menu || next || prev;
     }
     for (int i = 0; i < kSendsOpen; i++) {
         Send& o = sC.send[i];
