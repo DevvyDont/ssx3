@@ -2173,7 +2173,7 @@ def take(r, k, card=False):
     if card:
         c.shot("card")
     c.send("press cross")
-    ok = r.until(lambda: log.find(rf"rider {k} started Big Challenge {m.group(1)}"), 12)
+    ok = r.until(lambda: log.find(rf"rider {k} (?:started|accepted) Big Challenge {m.group(1)}"), 12)
     if not ok:
         r.step(f"{c.name} starts Big Challenge {m.group(1)}", False)
     return m.group(1) if ok else None
