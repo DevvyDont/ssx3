@@ -528,7 +528,7 @@ void PcTableHeatFill(cUIState* state, const PcTable* t)
         for (int c = 0; c < kPcTableCells; c++) {
             cUIText* x = Put(state, kBase[c] + r + 1, w ? w->cell[c] : 0);
             if (x && c == 1)
-                Fit(x, w->cell[c], (t->wide ? 240.0f : 190.0f) - (w->member ? 34.0f : 0.0f));
+                Fit(x, w->cell[c], (t->wide ? 212.0f : 180.0f) - (w->member ? 18.0f : 0.0f));
         }
         if (w && w->member)
             MoveBy(state, kHeatRider + r + 1, 12.0f, 0.0f);
