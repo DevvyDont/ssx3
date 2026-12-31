@@ -1926,11 +1926,11 @@ extern "C" void PcCtmWorldTickEnd(struct cGame* game)
     GateTick();                             // round K11: the partner's answer to a gate's ask
     for (int i = 0; i < sC.lodges; i++)
         if (Tick() == sC.lodge[i][0]) {
-            const int r = sC.lodge[i][1] & 1;
+            const int r = sC.lodge[i][1] & 1, here = PcCtmWorldRiderLocation(r);
+            const int at = here >= kHubFirst && here <= kHubLast ? here : kHubFirst;   // (a course: the first station's)
             if (First())
-                HostLog("ctm", "SSX3_CTM_LODGE_TEST: tick %d: rider %d at a lodge's door (location %d)", Tick(), r,
-                        PcCtmWorldRiderLocation(r));
-            PcCtmWorldLodgeDoor(r, 4, PcCtmWorldRiderLocation(r));
+                HostLog("ctm", "SSX3_CTM_LODGE_TEST: tick %d: rider %d at a lodge's door (location %d)", Tick(), r, at);
+            PcCtmWorldLodgeDoor(r, 4, at);
         }
     SchedDue();                             // (round K14: solo too: a Session point)
     if (PcCtmCoop()) {                      // round K12: the parks and proposals due, a proposal's answer, the held

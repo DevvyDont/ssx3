@@ -2925,32 +2925,28 @@ def eventquit(r):
 
 
 def lodgebusy(r):
-    """The lodge's door with the partner on a Big Challenge: not asked, the asker reads why, both ride on."""
+    """The lodge's door (a test switch) with the partner on a Big Challenge: not asked, the asker reads why."""
     a, b = r.a1, r.b1
-    if r.segment()["location"] == 17:
-        go(r, a, 0)
-    on = {"SSX3_CTM_COOP_OFFER": "1:900:1", "SSX3_CTM_LODGE_TEST": "1500:0"}
-    r.server_env(**{f"world__{k}": v for k, v in on.items()})
+    if a.proc is None:
+        start(r)
     for c in (a, b):
-        c.send(*[f"env {k}={v}" for k, v in on.items()], "auto 0", "pad 23=1")
-    seg = go(r, a, 17)
-    r.server_env()
+        c.send("env SSX3_CTM_LODGE_TEST=2400:0")
+    seg = offers(r, 1, "1:900:1", world__SSX3_CTM_LODGE_TEST="2400:0")
     for c in (a, b):
-        c.send(*[f"env {k}=" for k in on])
+        c.send("env SSX3_CTM_LODGE_TEST=")
     if not seg:
         return
-    log = r.server_log()
-    if not r.step("a Big Challenge is offered to the partner", r.until(lambda: log.find(
-            r"offered to rider 1 at tick"), 40), "") :
+    b.mark = 0
+    cid, log = take(r, 1), r.server_log()
+    if not cid:
         return
-    ok = r.until(lambda: log.find(r"rider 0's lodge at location 17 not asked"), 40)
+    ok = r.until(lambda: log.find(r"rider 0's lodge at location 17 not asked"), 60)
     time.sleep(0.6)
     a.shot("lodge_busy_asker")
     b.shot("lodge_busy_partner")
     r.step("the lodge's door: the partner on a Big Challenge is not asked", ok and r.running(seg)
            and not log.find(r"boundary"), "")
-    b.send("press triangle", "pad", "auto 1")
-    a.send("pad", "auto 1")
+    leave_challenge(r, 1, cid)
 
 
 def quits(r):

@@ -168,7 +168,7 @@ void Panel(float a)
     const PcUiRect r = {PcUiWidth() - (narrow ? 290.0f : 350.0f) - w, 52.0f, w, h};    // (the logo is right of it)
     const PcUiRect pic = {r.x + 6.0f, r.y, 2.0f * h, h}, edge = {r.x, r.y, 6.0f, h};
     PcUiPanel(r, a);
-    PcHubUiPortrait(pic, p.character, !PcLodgeNow().here, a);
+    PcHubUiPortrait(pic, p.character, !PcLodgeNow().here && !PcLodgeNow().riding, a);
     PcUiBox(edge, PcUiAlpha(Team(1), a), PcUiAlpha(Team(1), a), false, 0.0f, 0, 0.0f);
     unsigned int c;
     const char* where = Where(1, &c);
