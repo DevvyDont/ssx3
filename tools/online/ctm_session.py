@@ -2163,7 +2163,13 @@ def offers(r, loc, plan, **server):
 def take(r, k, card=False):
     """Rider K's offer is open: its card, the stop, its Yes. @return the challenge's id, or None"""
     c, log = r.players()[k], r.server_log()
-    m = r.until(lambda: log.find(rf'Big Challenge (\d+) \("[^"]*"\) offered to rider {k} at tick', c.mark), 60)
+    along = rf"offered to rider {k} at tick \d+: the partner runs it"
+    r.until(lambda: log.find(rf'Big Challenge (\d+) \("[^"]*"\) offered to rider {k} at tick', c.mark)
+            or log.find(along, c.mark), 60)
+    m = log.find(rf'Big Challenge (\d+) \("[^"]*"\) offered to rider {k} at tick', c.mark)
+    if not m and log.find(along, c.mark):
+        c.mark = log.mark()
+        return None                             # (the place's only one: it rides along with the partner's)
     if not m:
         r.step(f"{c.name} is offered a Big Challenge", False)
         return None
