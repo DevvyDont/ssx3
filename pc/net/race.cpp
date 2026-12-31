@@ -95,6 +95,7 @@
 #include "../ctm/coophud.h"
 #include "../ctm/coopmission.h"
 #include "../ctm/event.h"
+#include "../ctm/heatbody.h"
 #include "../ctm/event_trick.h"
 #include "../ctm/world.h"
 
@@ -1769,9 +1770,13 @@ int HeatRestart(struct cGame* game, int heat, int base, int career)
     // loadRiders). Not the heat standings' own choice (kGFSM_NextHeat): its transport waits on the world's streaming
     // (the focus box's distance) and the AI ticks through it, so the state at the barrier hung on the load's frames (a
     // re-run of a loopback event's log parted from the live run after heat 1's restart; docs/online/CTM3_TECH.md, K3)
-    game->restart();
     if (career)
+        PcCtmBodiesBefore(game);
+    game->restart();
+    if (career) {
         PcCtmEventHeatComputers(game);  // round K3b: the computers as the offline next heat's new ones (pc/ctm)
+        PcCtmBodiesAfter(game);         // round HEATBODY: made again when their characters changed (pc/ctm/heatbody.cpp)
+    }
     return 1;
 }
 } // namespace
@@ -3883,6 +3888,8 @@ extern "C" int PcHook_race_hold(struct cGame* game)
         s.skippedFrames++;          // round OL1a: a heat is over: the card, then the next heat's restart
         return 1;
     }
+    if (s.phase == kLoading && PcCtmBodiesHold(game))
+        return 1;                   // round HEATBODY: the last heat's computer riders are still in a picture
     if (s.phase == kLoading)
         PcPreRaceLoadFrame(game, s.preTicks);                   // round N3G: the intro's skip
     if (s.phase == kLoading || s.phase == kBarrier)
@@ -3908,6 +3915,8 @@ extern "C" int PcHook_race_hold(struct cGame* game)
         HostLog("race", "race %d riders at the barrier (rider: character): %s", s.races, wn ? who : "none");
         ApplyStats(game, "the barrier");
         LogWorn(game);                                          // round N9: the parts the riders wear
+        if (PcCtmEventOn())
+            PcCtmBodiesLog(game);                               // round HEATBODY: the models they have
     }
     if (s.phase == kBarrier && s.abort)
         return Abandon(game);       // round N10: PcRaceAbort during the load (a hub race's lost server): at the barrier

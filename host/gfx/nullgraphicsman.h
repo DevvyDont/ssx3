@@ -319,6 +319,14 @@ public:
      */
     static void setUiOnly(int on) { sUiOnly = on; }
     static int uiOnly() { return sUiOnly; }
+    /** How many textures are in use (the logs': a leak check, pc/ctm/heatbody.cpp). */
+    int texturesInUse() const
+    {
+        int n = 0;
+        for (int i = 0; i < kMaxTextures; i++)
+            n += mTextures[i].mUsed != 0;
+        return n;
+    }
     virtual void update();
     virtual void loadexecpurge();
 

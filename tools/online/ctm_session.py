@@ -371,7 +371,8 @@ class Run:
 
     def server_env(self, **kv):
         """The next segments' servers' test variables: KIND_NAME=value as event__SSX3_X='1' ("" takes it out)."""
-        self.hub_cmd("ctm-env clear", *[f"ctm-env {k.replace('__', ':', 1)}={v}" for k, v in kv.items() if v != ""])
+        self.hub_cmd("ctm-env clear", *[f"ctm-env {k.replace('__', ':', 1)}={v}" for k, v in kv.items() if v != ""],
+                     *[f"ctm-env event:{k[9:]}={v}" for k, v in os.environ.items() if k.startswith("CTM_ENVS_")])
 
     # ---- the session as the hub's log tells it ----
 
@@ -581,6 +582,38 @@ class Run:
             self.note(f"  {late} resynchronised after a correction too old for the ring (no state differed)")
         return self.step(f"hashes: {label}", n and not bad and not des, f"{n} checked, {bad} bad, {des} desync lines")
 
+    def bodies(self, label, seg, marks):
+        """Every heat of the event segment SEG started with each computer rider (and podium actor) in its own
+        character's body, on the server and on every client (round HEATBODY): one model a character, none for two (heat
+        1's riders are always made for it). MARKS: {client: its log's line before}."""
+        counts, riders, wrong, own, of = {}, 0, [], {}, {}      # (each character's model, and whose each model is)
+        logs = [("server", Log(seg["log"]), 0)] + [(c.name, c.log, marks[c.name]) for c in self.players()]
+        for who, log, since in logs:
+            n, restarted, part = 0, False, None
+            for x in [*log.read()[since:], "[race] start: the log's end"]:
+                if re.search(r"^\[race\] heat \d+: the event restarts", x):
+                    restarted = True
+                elif re.search(r"^\[race\] barrier: in", x):
+                    part = []
+                elif part is not None and "[ctm] body: " in x:
+                    part.append(x.split("body: ", 1)[1].strip())
+                elif part is not None and re.search(r"^\[race\] start:", x):
+                    if part or restarted or who == "server":        # (a client's log has the worlds' starts too)
+                        n += 1
+                        wrong += [] if part else [f"{who}, heat start {n}: no body looked at"]
+                        for y in part:
+                            m = re.match(r"rider (\d).* \((character \d+, cheat \d+)\): model (\w+)", y)
+                            if not m:
+                                continue
+                            riders, k, c, b = riders + 1, *m.groups()
+                            if own.setdefault(c, b) != b or of.setdefault(b, c) != c:
+                                wrong.append(f"{who}, heat start {n}: rider {k} ({c}) in the body of {of.get(b, '?')}")
+                    restarted, part = False, None
+            counts[who] = n
+        self.step(f"each computer rider in its own body at every heat's start: {label}",
+                  riders and not wrong and len(set(counts.values())) == 1,
+                  f"heat starts {counts}, {riders} bodies; {'; '.join(wrong[:6]) or 'all right'}")
+
     # ---- what the evening costs: memory, handles, disk (DIR/usage.csv, a line a minute) ----
 
     def usage_start(self):
@@ -624,6 +657,7 @@ class Run:
 
     def begin(self):
         self.hub_start()
+        self.server_env()                   # (CTM_ENVS_SSX3_X=1: the events' servers', as CTM_ENV_SSX3_X=1 the games')
         self.usage_start()
         a, b = self.a1, self.b1
         for c in (b, a):                    # (the friend has to be known to the service when it is asked for)
@@ -911,6 +945,7 @@ def ride_event(r, who, loc, event, scores=None, limit=2700, want_medal=None, sho
     """The event at LOC from its Transport (SEG: it runs already) to the mountain again: its heats, its end, both
     records right."""
     label = f"{event_name(loc, event)} at {PLACES[loc]}"
+    marks = None if seg else {c.name: c.log.mark() for c in r.players()}
     if scores:                                  # (the points of each heat forced on the server and both clients alike)
         r.event_env = {"event__SSX3_CTM_TEST_SCORES": scores[0], "event__SSX3_CTM_TEST_SCORES1": scores[1]}
         r.server_env(**r.event_env)
@@ -993,6 +1028,8 @@ def ride_event(r, who, loc, event, scores=None, limit=2700, want_medal=None, sho
             c.shot(shots + "_results")
     text = over.group(1) if over else "no end line"
     ok = r.step(f"{label} ridden to its end", over, f"{heats} heat(s) in {time.monotonic() - t0:.0f} s; {text[:150]}")
+    if marks and event < 4:                     # (a duel and a peak's run have no computer riders)
+        r.bodies(label, seg, marks)
     nxt = r.next_segment(seg, 60)
     if nxt and nxt["kind"] == "event" and "missed its goal" in text:
         r.step("a missed run starts again from the top", nxt["riders"] == len(r.players()) and r.ridden(nxt), "")
@@ -1500,6 +1537,29 @@ def race(r):
         for c in r.players():
             c.shot("race_ride")
         ride_event(r, r.a1, 0, 0, want_medal=True, shots="race", seg=seg)
+
+
+def bodies(r):
+    """The co-op Race at Snow Jam with pictures of the computer riders ahead at each heat's start (--frames)."""
+    marks, done = {c.name: c.log.mark() for c in r.players()}, threading.Event()
+
+    def starts(c):
+        n = 0
+        while not done.is_set():
+            if len(c.log.all(r"^\[race\] countdown: after", marks[c.name])) <= n:
+                time.sleep(0.1)
+                continue
+            n += 1
+            c.send("auto 0", wait=1)            # (its player stays at the gate: the others ride past the camera)
+            for k in range(6):
+                c.shot(f"heatstart{n}_{k}")
+                time.sleep(0.5)
+            c.send("auto 1", wait=1)
+    for c in r.players():
+        threading.Thread(target=starts, args=(c,), daemon=True).start()
+    ride_event(r, r.a1, 0, 0, want_medal=True, shots="bodies")
+    done.set()
+    r.hashes("after the race")
 
 
 def watch(r):
@@ -2599,6 +2659,7 @@ def eventvote(r):
         return m
 
     for loc, event in ((0, 0), (5, 1)):
+        marks = {c.name: c.log.mark() for c in (a, b)}
         seg = go(r, a, loc, event)
         if not seg:
             return
@@ -2629,6 +2690,7 @@ def eventvote(r):
         for c in (a, b):
             c.shot("restarted")
         r.hashes("after a restart")
+        r.bodies("after a Restart Event", seg, marks)
         m = ask(a, b, END_EVENT, "End Event", AGREE)
         nxt = r.next_segment(seg, 60)
         r.step("a Yes to End Event: both on the mountain", nxt and nxt["kind"] == "world" and nxt["riders"] == 2
@@ -2636,6 +2698,119 @@ def eventvote(r):
         r.step("nobody reads that the event was stopped", not a.log.find(r"The event was stopped") and
                not b.log.find(r"The event was stopped"), "")
         r.store_check("after an End Event")
+
+
+def manyheats(r):
+    """Two co-op Races of many line-ups in one segment, by Restart Event (5: the most), the first then ridden to its 8th
+    heat: each rider in its own body, and neither the game's heap nor its textures grow (round HEATBODY)."""
+    if r.a1.proc is None:
+        start(r)
+    a, b = r.players()
+    for heats in (8, 6):
+        marks = {c.name: c.log.mark() for c in (a, b)}
+        seg = go(r, a, 0, 0)
+        if not seg:
+            return
+        log = r.server_log()
+        for heat in range(2, 7):
+            r.until(lambda: len(log.all(r"^\[race\] countdown: after")) >= heat - 1, 60)
+            time.sleep(6 / r.a.speed)
+            m = log.mark()
+            a.send("auto 0", RESTART_EVENT)
+            r.until(lambda: log.find(r"rider 0's Restart Event: the partner's card", m), 25)
+            time.sleep(1.0)
+            b.send("auto 0", AGREE)
+            time.sleep(1.2)
+            for c in (a, b):
+                c.send("pad", "auto 1")
+            if not r.step(f"a Restart Event into heat {heat}", r.until(
+                    lambda: log.find(rf"^\[race\] heat {heat}: the event restarts", m), 25) and r.running(seg), ""):
+                break
+        r.until(lambda: len(log.all(r"^\[race\] countdown: after")) >= heats or not r.running(seg),
+                60 + 900 * (heats > 6))
+        time.sleep(5)
+        r.bodies(f"{heats} heats of one event", seg, marks)
+        for who, lg, since in (("server", log, 0), *((c.name, c.log, marks[c.name]) for c in (a, b))):
+            ms = lg.all(r"\[ctm\] body: .*heap: (\d+) KB in use; (\d+) textures", since)
+            kb, tex = [int(x.group(1)) for x in ms], [int(x.group(2)) for x in ms]
+            # (a line-up's own size differs: the last heats against the first ones)
+            r.step(f"the heap and the textures do not grow: {who}", len(kb) == heats
+                   and max(kb[-3:]) < max(kb[:3]) + 1500 and max(tex[-3:]) < max(tex[:3]) + 40, f"KB {kb}, textures {tex}")
+        m = log.mark()
+        a.send("auto 0", END_EVENT)
+        r.until(lambda: log.find(r"rider 0's End Event: the partner's card", m), 25)
+        time.sleep(1.0)
+        b.send("auto 0", AGREE)
+        nxt = r.next_segment(seg, 60)
+        r.step("End Event: both on the mountain", nxt and nxt["kind"] == "world" and r.ridden(nxt), "")
+        for c in (a, b):
+            c.send("pad", "auto 1")
+    r.hashes("after 14 heats")
+
+
+def live_hashes(r, label):
+    """Each client's newest process in the running segment: its checks so far, none bad (Run.hashes reads the segments'
+    ends alone: in the middle of one it counts nothing of it)."""
+    got = {}
+    for c in r.players():
+        text = max(c.dir.glob("log*.txt"), key=lambda p: p.stat().st_mtime).read_text(errors="replace")
+        at = [m.start() for m in re.finditer(r"^\[race\] start: race tick 0 ", text, re.M)]
+        ms = re.findall(r"^\[net\] tick \d+, .*hashes (\d+) checked, (\d+) bad", text[at[-1]:] if at else "", re.M)
+        got[c.name] = tuple(int(x) for x in ms[-1]) if ms else (0, 0)
+    des = len(r.server_log().all(r"DESYNC"))
+    r.step(f"live hashes: {label}", all(n > 30 and not bad for n, bad in got.values()) and not des,
+           ", ".join(f"{who} {n} checked, {bad} bad" for who, (n, bad) in got.items()) + f", {des} desync lines")
+
+
+def heataway(r):
+    """The partner away as a Race's line-up changes: its link cut over a Restart Event, then its game killed in heat 2
+    and in heat 3 and started again (it replays each heat): everyone's riders in the same bodies (round HEATBODY)."""
+    a, b = r.a1, r.b1
+    drop_link(r)
+    marks = {c.name: c.log.mark() for c in (a, b)}
+    seg = go(r, a, 0, 0)
+    if not seg:
+        return
+    log = r.server_log()
+    r.until(lambda: r.ticks() > 1200, 60)
+    b.send("cut 9000")
+    time.sleep(4)
+    m = log.mark()
+    a.send("auto 0", RESTART_EVENT)
+    r.step("a Restart Event with the partner's link cut", r.until(
+        lambda: log.find(r"^\[race\] heat 2: the event restarts", m), 25) and r.running(seg), "")
+    a.send("pad", "auto 1")
+    r.step("the partner is back in heat 2", r.until(lambda: log.find(r"slot 1: the player from tick", m), 60), "")
+    t = r.ticks()
+    r.until(lambda: r.ticks() > max(t + 900, 3800), 60)     # (a client logs its counts every 3600 ticks)
+    live_hashes(r, "after the cut over a restart")
+    r.bodies("a link cut over a restart", seg, marks)
+    for heat in (2, 3):
+        if heat == 3:
+            m = log.mark()
+            a.send("auto 0", RESTART_EVENT)
+            r.until(lambda: log.find(r"rider 0's Restart Event: the partner's card", m), 25)
+            time.sleep(1.0)
+            b.send("auto 0", AGREE)
+            r.step("a Restart Event into heat 3, by both", r.until(
+                lambda: log.find(r"^\[race\] heat 3: the event restarts", m), 25) and r.running(seg), "")
+            for c in (a, b):
+                c.send("pad", "auto 1")
+            r.until(lambda: len(log.all(r"^\[race\] countdown: after")) >= 3, 30)
+            time.sleep(10)
+        b.kill()
+        t = r.ticks()
+        r.until(lambda: r.ticks() > t + 600, 40)
+        b.start("signedin", SSX3_NET_LOG="300")
+        b.page = marks[b.name] = 0
+        m = log.mark()
+        ok = r.until(lambda: log.find(r"slot 1: the player from tick", m) or not r.running(seg), 150)
+        if not r.step(f"the game started again takes its rider back in heat {heat}", ok and r.running(seg), ""):
+            return
+        t = r.ticks()
+        r.until(lambda: r.ticks() > t + 900, 60)
+        r.bodies(f"a game started again in heat {heat}", seg, marks)
+        live_hashes(r, f"after its return in heat {heat}")
 
 
 def eventaway(r):
@@ -3599,14 +3774,14 @@ def hold(r):
     r.until(lambda: (r.out / "stop").exists(), 7200, 0.5)
 
 
-SCENARIOS = {f.__name__: f for f in (start, world, vote, apart, grudge, challenges, race, watch, race2, slopestyle,
-                                     loads, partner, both, bigair, superpipe, rival, run, clock, lodge, session, pause,
-                                     points, pointsmiss, cruise, usage,
+SCENARIOS = {f.__name__: f for f in (start, world, vote, apart, grudge, challenges, race, bodies, watch, race2,
+                                     slopestyle, loads, partner, both, bigair, superpipe, rival, run, clock, lodge,
+                                     session, pause, points, pointsmiss, cruise, usage,
                                      solo_start, dropin, solofree, lostfinal, killed, loadleave, loss7, loss10, loss120,
                                      eventloss, cutworld, cutrace, cuttrick,
                                      cutfinish, cutline, cutload, cutlodge, desync, desync2, desyncrace, killedevent,
-                                     cutlong, eventquit, objects, endings, challenge, eventvote, eventaway, lodgeno,
-                                     solocut,
+                                     cutlong, eventquit, objects, endings, challenge, eventvote, eventaway, manyheats,
+                                     heataway, lodgeno, solocut,
                                      quits, crash, hubstop, hubkill, finish, records, release, locked2,
                                      peak1race, peak1free, peak2race, peak2free, peak3race, peak3free, spend, stations,
                                      duel, lostrun, lodgefar, lodgeshift, lodgeprobe, lodgefail,

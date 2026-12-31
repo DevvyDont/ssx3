@@ -55,6 +55,7 @@
 #include "coopstand.h"
 #include "event.h"
 #include "eventvote.h"
+#include "heatbody.h"
 #include "../net/viewer.h"
 #include "event_trick.h"
 #include "event_peak.h"
@@ -559,6 +560,7 @@ extern "C" void PcCtmEventBegin(const PcRaceDesc* d)
     memset(&sCfg, 0, sizeof sCfg);
     GiveTeams(d);                                       // round DUOUI: who rides with whom (pc/net/teams.h)
     PcCtmEventVoteBegin(0);
+    PcCtmBodiesReset();                                 // round HEATBODY
     PcCtmTrickBegin(d);                                 // round K3d: a Freestyle event's part (event_trick.cpp)
     sShown.coop = d && d->ctm.on == 2 && !d->fr.on;     // round K15
     sShown.trick = PcCtmTrickOn();
