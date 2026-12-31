@@ -197,6 +197,11 @@ struct PcNetServer {
     uint64_t loadCapNs;         ///< round N5: when the load cap falls (0: none; cfg.loadCapMs after the open)
     int heat;                   ///< round OL1a: the heat started last (1: the first; START carries it)
     int heatFirst;              ///< round OL1a: its first race tick
+    struct {
+        uint64_t startNs;
+        int first;
+    } heats[256];               ///< round HEATBODY: every later heat's start (START's heat is a byte): a rejoined
+                                ///< client replays the race from tick 0 and leaves each heat's barrier by its START
     int endReqSlot;             ///< round OL1a: the slot whose END request came (-1: none; the caller checks the host)
     int restartReq[kNetMaxSlots];   ///< round SR1: each human slot's newest RESTART: the stage it is for (0: none;
                                     ///< the caller decides: a solo event's, later a vote)

@@ -349,6 +349,7 @@ void SrvFreshPeer(PcNetServer* s, PcNetServerClient* c, int peer, uint32_t nonce
     c->echoAtNs = 0;
     c->earlyN = c->earlyPos = 0;
     c->lastStartNs = 0;
+    c->readyHeat = c->heatGo = 0;   // round HEATBODY: the old process's: the new one comes to each heat's barrier itself
     c->ackNs = nowNs;
     c->ownUntil = -1;
 }
@@ -509,18 +510,19 @@ void SrvConnect(PcNetServer* s, const PlatNetAddr* from, int peer, const PcNetCo
     SrvSendAccept(s, c, nowNs);
 }
 
-/** Sends client @p c the start (until its inputs show it has begun). */
-void SrvSendStart(PcNetServer* s, PcNetServerClient* c, uint64_t nowNs)
+/** Sends client @p c the start of @p heat, the newest or an earlier one (until its inputs show it has begun). */
+void SrvSendStart(PcNetServer* s, PcNetServerClient* c, int heat, uint64_t nowNs)
 {
     unsigned char buf[64];
     PcNetBuf b;
     PcNetClock k = SrvClock(c, nowNs);
     PcNetStartMsg m;
-    m.startUs = Us(s->startNs);
+    const int now = heat == s->heat;
+    m.startUs = Us(now ? s->startNs : s->heats[heat & 255].startNs);
     m.periodNs = s->periodNs;
     m.late = (uint8_t)(c->late != 0);
-    m.heat = (uint8_t)s->heat;                  // round OL1a: the heat (a later one: its first tick)
-    m.firstTick = s->heat > 1 ? s->heatFirst : 0;
+    m.heat = (uint8_t)heat;                     // round OL1a: the heat (a later one: its first tick)
+    m.firstTick = heat <= 1 ? 0 : now ? s->heatFirst : s->heats[heat & 255].first;
     PcNetBufInit(&b, buf, sizeof buf, 0);
     SrvSend(s, c, buf, PcNetWriteStart(&b, &k, &m), nowNs);
     c->lastStartNs = nowNs;
@@ -1095,6 +1097,9 @@ void PcNetServerPoll(PcNetServer* s, uint64_t nowNs)
                     fprintf(stderr, "[net] server: slot %d is at heat %d's barrier\n", SlotOf(s, c), heat);
                 }
             }
+            if (heat > 1 && heat < s->heat && c->autoMode && nowNs - c->lastStartNs > 50000000ull) {
+                SrvSendStart(s, c, heat, nowNs);    // round HEATBODY: a catch-up at an earlier heat's barrier
+            }
             if (heat > 1 || (heat == 0 && s->started)) {
                 continue;
             }
@@ -1206,10 +1211,10 @@ void PcNetServerPoll(PcNetServer* s, uint64_t nowNs)
             continue;
         }
         if (s->started && c->ready && !c->started && nowNs - c->lastStartNs > 50000000ull) {
-            SrvSendStart(s, c, nowNs);
+            SrvSendStart(s, c, s->heat, nowNs);
         } else if (s->started && s->heat > 1 && c->readyHeat >= s->heat && !c->heatGo
                    && nowNs - c->lastStartNs > 50000000ull) {
-            SrvSendStart(s, c, nowNs);      // round OL1a: a later heat's start, until its first inputs come
+            SrvSendStart(s, c, s->heat, nowNs);     // round OL1a: a later heat's start, until its first inputs come
         }
         if (c->spectator && s->started && nowNs - c->lastInNs > (uint64_t)kNetSpectatorGoneMs * 1000000ull) {
             SrvSpectatorGone(s, c, "silent");      // round SV1: mid-race (before the start: the 30 s below)
@@ -1297,6 +1302,8 @@ void PcNetServerHeatStart(PcNetServer* s, int heat, int firstTick, uint64_t star
     s->heat = heat;
     s->heatFirst = firstTick;
     s->startNs = startNs;
+    s->heats[heat & 255].startNs = startNs;
+    s->heats[heat & 255].first = firstTick;
     s->lastCloseNs = startNs - s->periodNs;    // the earliness' base: the gap's last tick as if closed just before
     for (i = 0; i < kNetMaxClients; i++) {
         s->cl[i].lastStartNs = 0;   // the next poll sends it
@@ -2092,7 +2099,10 @@ void PcNetClientPoll(PcNetClient* c, uint64_t nowNs)
             }
         } else if (type == kNetMsgStart && c->state == kNetStarted) {
             PcNetStartMsg m;        // round OL1a: a later heat's start
-            if (PcNetReadStart(&b, &m) && m.heat > c->heat && !c->heatPending) {
+            // (round HEATBODY: a start waiting that is not the barrier's gives way to the one that is: a rejoin's first
+            // start names the server's heat, and its repeats came here)
+            if (PcNetReadStart(&b, &m) && m.heat > c->heat
+                && (!c->heatPending || (m.heat == c->heatReady && c->heatStart.heat != c->heatReady))) {
                 c->heatStart = m;
                 c->heatPending = 1;
                 c->heatLocalNs = 0;
