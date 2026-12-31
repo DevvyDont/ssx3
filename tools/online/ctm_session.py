@@ -2432,6 +2432,8 @@ def eventvote(r):
         ok = r.until(lambda: log.find(r"co-op event: Restart Event at race tick (\d+)", m), 8)
         again = ok and r.until(lambda: log.find(r"heat 2: the event restarts", m), 20)
         r.step("a Yes: heat 1 again for both", again and r.running(seg), f"{time.monotonic() - t:.1f} s")
+        r.until(lambda: log.find(r"heat 2: every player is at its barrier", m), 40)
+        time.sleep(4)                           # (its countdown: no pause menu before the gate opens)
         base = r.ticks()
         r.step("both ride it", r.until(lambda: r.ticks() > base + 900, 60) and r.running(seg), "")
         for c in (a, b):
