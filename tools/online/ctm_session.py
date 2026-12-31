@@ -2242,8 +2242,9 @@ def objects(r):
             ran, on = {}, r.server_log().mark()
             for k in order:
                 cid = take(r, k, card=turn == 0 and loc == todo[0])
-                if cid:
-                    ran[k] = cid
+                if cid and not r.server_log().find(rf"rider {k} accepted Big Challenge {cid} at tick \d+, but the "
+                                                   r"partner", on):
+                    ran[k] = cid                # (else it rides along with the partner's: over with that one)
             time.sleep(4.0 / r.a.speed)
             for k, cid in ran.items():
                 n = seen(r, k, cid, "runs", 6)
@@ -2259,9 +2260,6 @@ def objects(r):
             for c in r.players():
                 c.send("auto 0", "pad 23=1")    # (no other icon met from here to the next offers)
             for k, cid in ran.items():
-                if r.server_log().find(rf"rider {k} accepted Big Challenge {cid} at tick \d+, but the partner",
-                                       on):
-                    continue                    # (it rides along with the partner's: over with that one)
                 leave_challenge(r, k, cid)
             time.sleep(2.0 / r.a.speed)
             for k, cid in ran.items():
