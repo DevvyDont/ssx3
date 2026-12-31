@@ -950,7 +950,7 @@ def ride_event(r, who, loc, event, scores=None, limit=2700, want_medal=None, sho
         time.sleep(1.0)
         for c in r.players():
             c.shot(shots + "_end")
-        since = {c.name: len(c.log.lines) - 40 for c in r.players()}
+        since = {c.name: c.log.mark() - 40 for c in r.players()}    # (read first: its older lines have an older end)
         for c in r.players():                   # (the podium's picture: round COFLOW)
             m = r.until(lambda c=c: c.log.find(r"the podium plays|no podium \(", since[c.name]), 20, 0.05)
             if m and "plays" in m.group(0):
@@ -971,11 +971,15 @@ def ride_event(r, who, loc, event, scores=None, limit=2700, want_medal=None, sho
         if len(r.players()) == 2:               # (round COSCREEN: the list stays until both are done)
             a, b = r.players()
             a.send("press cross")
-            time.sleep(3)
+            t1 = time.monotonic()
+            told = r.until(lambda: b.log.find(r'results: "Continue", ".* is ready"', since[b.name]), 8, 0.05)
+            took = time.monotonic() - t1
+            time.sleep(max(0.5, 3 - took))
             a.shot(shots + "_list_waits")
             b.shot(shots + "_list_ready")
-            r.step("the results wait for the partner", not a.log.find(r"back to the menus", since[a.name])
-                   and b.log.find(r'results: "Continue", ".* is ready"', since[b.name]), "")
+            left = a.log.find(r"back to the menus.*", since[a.name])
+            r.step("the results wait for the partner", told and not left,
+                   f"the partner told after {took:.1f} s; " + (left.group(0) if left else "still up"))
             b.send("press cross")
             r.step("both done: both leave", all(r.until(lambda c=c: c.log.find(
                 r"back to the menus \(both players are done", since[c.name]), 6, 0.1) for c in (a, b)), "")
