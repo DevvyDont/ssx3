@@ -2272,6 +2272,31 @@ def objects(r):
     r.step("challenges with objects proved", counted > 0, f"{counted}")
 
 
+def endings(r):
+    """A challenge of each rider's with objects, passed, then left by a change of location (test switches): none left."""
+    if r.a1.proc is None:
+        start(r)
+    for name, server, rx in (
+            ("passed", {"world__SSX3_CTM_COOP_PASS_TEST": "3900,3600"}, r"rider {k} passed Big Challenge"),
+            ("left by the location's end", {"world__SSX3_CTM_COOP_LEAVE": "1:3600:1,0:3900:1"},
+             r"SSX3_CTM_COOP_LEAVE: rider {k} ")):
+        if not offers(r, 0, "1:900:74627175,0:960:74629042", **server):
+            return
+        for c in r.players():
+            c.mark = 0
+        ran = {k: take(r, k) for k in (1, 0)}
+        for k, cid in ran.items():
+            n = seen(r, k, cid, "runs", 8)
+            r.step(f"{r.players()[k].name}'s {cid} runs: its objects on both screens", n and n[0] == n[1]
+                   and n[0][2] > n[0][4], f"{n}")
+        for k, cid in ran.items():
+            ok = r.until(lambda k=k: r.server_log().find(rx.format(k=k)), 60)
+            n = seen(r, k, cid, "is over", 8)
+            r.step(f"{r.players()[k].name}'s {cid} {name}: none left but what stood there", ok and n and n[0] == n[1]
+                   and n[0][2] <= n[0][4], f"(objects, gates, in the world, hidden, before) {n}")
+        r.hashes(f"after the challenges {name}")
+
+
 def placed(r, c):
     """Where C's game has both riders. @return [(x, y, z), (x, y, z)]"""
     since = c.log.mark()
@@ -3420,7 +3445,8 @@ SCENARIOS = {f.__name__: f for f in (start, world, vote, apart, grudge, challeng
                                      solo_start, dropin, solofree, lostfinal, killed, loadleave, loss7, loss10, loss120,
                                      eventloss, cutworld, cutrace, cuttrick,
                                      cutfinish, cutline, cutload, cutlodge, desync, desync2, desyncrace, killedevent,
-                                     cutlong, eventquit, objects, challenge, eventvote, eventaway, lodgeno, solocut,
+                                     cutlong, eventquit, objects, endings, challenge, eventvote, eventaway, lodgeno,
+                                     solocut,
                                      quits, crash, hubstop, hubkill, finish, records, release, locked2,
                                      peak1race, peak1free, peak2race, peak2free, peak3race, peak3free, spend, stations,
                                      duel, lostrun, lodgefar, lodgeshift, lodgeprobe, lodgefail,
