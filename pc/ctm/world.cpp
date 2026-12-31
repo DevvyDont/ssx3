@@ -43,6 +43,7 @@
 #include "ai/ai.h"
 #include "ai/rider.h"
 #include "be/beintnewrace.h"
+#include "bx/math3d.h"
 #include "fe/ovstatebigchallenge.h"
 #include "main/game.h"
 #include "main/ssxapp.h"
@@ -1891,6 +1892,8 @@ extern "C" void PcCtmWorldTickEnd(struct cGame* game)
                     sC.gateAskRider, PcCtmWorldRiderLocation(sC.gateAskRider));
         PcCtmGateAsk(0, PcCtmWorldRiderLocation(sC.gateAskRider), sC.gateAskRider);
     }
+    StopHold(0);                            // round COCHAL: a rider a question stops, on a slope
+    StopHold(1);
     GateTick();                             // round K11: the partner's answer to a gate's ask
     for (int i = 0; i < sC.lodges; i++)
         if (Tick() == sC.lodge[i][0]) {
@@ -2326,6 +2329,27 @@ extern "C" void PcCtmWorldStopPad(int slot, float* v, int n)
     memset(v, 0, (size_t)n * sizeof *v);
     if (r->getControlState() == CS_Cruise)  // (elsewhere the stick back pitches the rider or leans on the rail)
         v[kPadLeftDown] = 1.0f;
+}
+
+/**
+ * The end of a stop on a slope. The brake is friction: on a steep street it leaves a steady slide (about 15 mph at
+ * Metro-City), above the speed under which the game holds a braking rider still (500: groundmotion.cpp). The finish
+ * line's stop takes speed off besides (cFinishLineControl), and so does this, once the brake has done its part; as
+ * there, not where it is steeper than kFinishGroundNormMinZ. Simulation: once a tick on every machine.
+ */
+static void StopHold(int rider)
+{
+    const float kFrom = 4000.0f, kOff = 150.0f, kMinZ = 0.8f;
+    cRider* r = PcCtmWorldRiderStop(rider) ? (cRider*)RiderOf(rider) : 0;
+    if (!r || r->getControlState() != CS_Cruise || r->getMotionState() != MS_Ground || r->mGroundNormal.z < kMinZ
+        || (r->Brake.cur < 0.5f && r->Brake.cur > -0.5f))
+        return;
+    t4Vector v = r->mVelocity - r->GroundVelocity;
+    const float speed = Vec4Length(v);
+    if (speed > kFrom)
+        return;
+    v *= speed > kOff ? 1.0f - kOff / speed : 0.0f;
+    r->mVelocity = r->GroundVelocity + v;
 }
 
 extern "C" int PcCtmWorldCommitsRider(int rider, unsigned int seq)

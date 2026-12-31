@@ -3382,7 +3382,7 @@ SCENARIOS = {f.__name__: f for f in (start, world, vote, apart, grudge, challeng
                                      solo_start, dropin, solofree, lostfinal, killed, loadleave, loss7, loss10, loss120,
                                      eventloss, cutworld, cutrace, cuttrick,
                                      cutfinish, cutline, cutload, cutlodge, desync, desync2, desyncrace, killedevent,
-                                     cutlong, eventquit, objects, challenge, eventvote, lodgeno, solocut,
+                                     cutlong, eventquit, objects, challenge, eventvote, eventaway, lodgeno, solocut,
                                      quits, crash, hubstop, hubkill, finish, records, release, locked2,
                                      peak1race, peak1free, peak2race, peak2free, peak3race, peak3free, spend, stations,
                                      duel, lostrun, lodgefar, lodgeshift, lodgeprobe, lodgefail,
