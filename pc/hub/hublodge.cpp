@@ -49,7 +49,6 @@
 #include "ui/uistate.h"
 #include "ui/uistatestack.h"
 #include "ui/uithing.h"
-#include "util/locale.h"
 #include "../ctm/ctm.h"
 #include "../ctm/record.h"
 #include "../ctm/shop.h"
@@ -490,17 +489,13 @@ const PcCtmCareer* File(const char* hash)
     return 0;
 }
 
-/** Item @p id of rider @p c by its name in the game. */
+/** Item @p id of rider @p c by its name in the shop (plain text; only a category's name is a string's id). */
 void ItemName(int c, int id, char* out, int size)
 {
     const tBEBoltDef* d = Def(c, id);
-    const unsigned short* t = d && d->name && SSXApp && SSXApp->FELocale
-        ? SSXApp->FELocale->getStringByHash(GetHashValue32(d->name)) : 0;
-    int n = 0;
-    for (; t && t[n] && n < size - 1; n++)
-        out[n] = t[n] < 0x80 ? (char)t[n] : '?';
-    out[n] = 0;
-    if (!n)
+    if (d && d->name && d->name[0])
+        snprintf(out, size, "%s", d->name);
+    else
         snprintf(out, size, "Item %d", id);
 }
 
@@ -752,6 +747,11 @@ void SharedFrame()
     // the two pictures' view
     PcLodgeView& v = gView;
     v.slot = s.coopSlot;
+    if (v.partner && !s.partner[0]) {
+        char line[64];
+        snprintf(line, sizeof line, "%s left the session", v.side[1].name);
+        Note(line);
+    }
     v.partner = s.partner[0] != 0;
     v.here = s.lodge.on && s.lodge.partnerHere;
     v.riding = v.partner && !s.lodge.on;
