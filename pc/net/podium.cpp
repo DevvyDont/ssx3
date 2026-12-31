@@ -425,8 +425,9 @@ int TeamPodium(const PcRaceResultRow* rows, int n, int cast[3])
     return stood && step < 3 ? step : 3;
 }
 
-/** Where rider @p place of @p size stands on its step, from the step's middle: @p side to the cast rider's right and
- *  @p back behind it (cm). */
+/** Where rider @p place of @p size stands on its step, from the step's middle: @p side along the step and @p back
+ *  behind it (cm). The script stands a rider as on a board, its matrix's front along the row of steps and its right
+ *  side to the crowd. */
 void Spot(int size, int place, float* side, float* back)
 {
     enum { kBeside = 90, kBehind = 80, kRow = 3 };
@@ -639,8 +640,8 @@ extern "C" void PcHook_net_podium_part(struct cRider* rider, struct cScriptPlaye
             continue;
         sCrew.moved[s] = 1;
         Spot(sCrew.size[s], 0, &side, &back);
-        const t4Vector right = c->getSide();
-        MoveRider(c, right.x * side, right.y * side, right.z * side);
+        const t4Vector along = c->getFront();
+        MoveRider(c, along.x * side, along.y * side, along.z * side);
     }
     for (int i = 0; i < sCrew.mates; i++) {
         Mate& x = sCrew.mate[i];
@@ -657,11 +658,11 @@ extern "C" void PcHook_net_podium_part(struct cRider* rider, struct cScriptPlaye
             float side0, back0;
             Spot(sCrew.size[x.step], 0, &side0, &back0);
             Spot(sCrew.size[x.step], x.place, &side, &back);
-            const t4Vector right = c->getSide(), front = c->getFront();
+            const t4Vector along = c->getFront(), crowd = c->getSide();
             const float ds = side - side0;
-            MoveRider(m, c->mPosition.x + right.x * ds - front.x * back - m->mPosition.x,
-                      c->mPosition.y + right.y * ds - front.y * back - m->mPosition.y,
-                      c->mPosition.z + right.z * ds - front.z * back - m->mPosition.z);
+            MoveRider(m, c->mPosition.x + along.x * ds - crowd.x * back - m->mPosition.x,
+                      c->mPosition.y + along.y * ds - crowd.y * back - m->mPosition.y,
+                      c->mPosition.z + along.z * ds - crowd.z * back - m->mPosition.z);
             HostLog("podium", "race %d: rider %d beside rider %d on step %d (spot %d of %d), moving with part %d",
                     sPod.race, x.rider, sPod.cast[x.step], x.step + 1, x.place + 1, sCrew.size[x.step], part);
         }

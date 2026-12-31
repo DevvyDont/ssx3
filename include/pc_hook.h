@@ -836,6 +836,10 @@ PC_HOOK_DECL(music_heats, (int* heat, int* next));
  * song ends when the race's results come. */
 struct cSSXAudio;
 PC_HOOK_DECL(music_finish, (struct cSSXAudio* audio, int* end));
+/* Round COFLOW (pc/hub/coopload.cpp): loading_loop (cSSXAudio::StartLoadingLoop, fade -1, and StopLoadingLoop, its
+ * fade): between two parts of a co-op Conquer the Mountain session the loading screen's loop plays on through the
+ * front end (it faded out there and began again a second later); nonzero, handled. */
+PC_HOOK_DECL_INT(loading_loop, (struct cSSXAudio* audio, float fade));
 /* Round MU (fork issue #52): audio_duck (cSSXAudio::DuckVolume: the controls of @p mask ducked to @p level, the music
  * under a speech line among them): nonzero, left out: a duck (a level below 1) under an online catch-up's music hold,
  * whose speech is muted and whose ducks, stepped per frame at up to 32 times the race's pace, cut the music in and out

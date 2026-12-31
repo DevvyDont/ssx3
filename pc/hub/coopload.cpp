@@ -7,6 +7,8 @@
 //                                     waits for the next part (PcCoopLoadPage); the page's update runs on under it
 //   cPreGameLoadScreen                hook game_preload_2d
 //   cGameLoadScreen, then the ride    pc/hub/hubload.cpp: PcCoopLoadGame, its crossfade into the ride as before
+// Their sound is one too (hook loading_loop, round COFLOW): the loading loop that begins as the part ends plays on to
+// the ride; the front end's load stopped it, and the next part's began it again about a second later.
 // The modules' own fades (to and from black) are skipped while it is up. The page itself comes back at once when there
 // is something to say or to choose: a failure, a session parked, nothing heard for kPageMs.
 #define SKIP_ASM 1
@@ -23,6 +25,7 @@
 #include "main/loadindicator.h"
 #include "sound/audiointerface.h"
 #include "sound/ssxaudio.h"
+#include "sound/ssxaudiohelpers.h"
 
 #include "coopload.h"
 #include "hub.h"
@@ -88,6 +91,7 @@ struct Cover {
     int lastFrame;              ///< ... at the last one (a gap: something else was shown)
     bool page;                  ///< the career page waits for the part (its update said so)
     bool quiet;                 ///< the front end's menu music was not started
+    bool loop;                  ///< the loading loop plays on past the front end's load (hook loading_loop)
     int retry;
     bool catchUp;               ///< the part's catch-up runs behind the screen (back from the lodge, a rejoin),
     bool wasCatchUp;            ///< ... and did at the last picture
@@ -137,11 +141,22 @@ void Open(int step, const char* why)
     HostLog("hub", "co-op loading: the screen opens (%s)", why);
 }
 
+/** The loading loop kept past the front end's load ends: there is no next part's load to take it over. */
+void LoopOver()
+{
+    if (!gC.loop)
+        return;
+    gC.loop = false;
+    if (cSSXAudio* audio = cAudioInterface::bxAudio())
+        audio->StopLoadingLoop(1.0f);
+}
+
 void Close(const char* why)
 {
     if (!gC.step)
         return;
     GoTo(kOff);
+    LoopOver();
     const int frames = gC.drawn ? gC.lastFrame - gC.firstFrame : 0;
     HostLog("hub", "co-op loading: the screen closes (%s) after %.2f s: the way back %.2f, the next part's server "
             "%.2f, its load %.2f; the next part known at %.2f; %d of %d pictures its own", why,
@@ -394,6 +409,26 @@ int PcCoopLoadOn(void)
     return gC.step != kOff && !gC.outNs;
 }
 
+/**
+ * loading_loop (cSSXAudio::StartLoadingLoop, @p fade -1; StopLoadingLoop, its fade in seconds, 0 at the sound's own
+ * unload): the front end's load under this screen leaves the loop playing, and the next part's load takes it over.
+ * @return 1 (handled: nothing started or stopped)
+ */
+extern "C" int PcHook_loading_loop(struct cSSXAudio* audio, float fade)
+{
+    const int handle = audio->mLoadingLoopHandle;
+    const bool plays = handle >= 0 && !IsSoundOver(handle);
+    if (fade < 0.0f) {
+        const bool kept = gC.loop && plays;
+        gC.loop = false;
+        return kept;
+    }
+    if (gC.step != kLeave || !plays || fade == 0.0f)
+        return 0;
+    gC.loop = true;
+    return 1;
+}
+
 // ---- the next part's load (pc/hub/hubload.cpp) -------------------------------------------------------------------
 
 void PcCoopLoadGame(const PcCoopLoadNow& n)
@@ -571,6 +606,7 @@ void PcCoopLoadPage(bool loading)
         return;
     }
     gC.outNs = PlatNetNowNs();
+    LoopOver();
     if (gC.quiet)
         PcFeMenuMusic("the career page");
     gC.quiet = false;

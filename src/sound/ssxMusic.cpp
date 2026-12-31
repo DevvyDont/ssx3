@@ -1424,6 +1424,8 @@ INCLUDE_ASM("sound/ssxMusic", StartLoadingLoop__9cSSXAudio);
 // What one hears while the game loads. No object of the world makes a sound meanwhile.
 void cSSXAudio::StartLoadingLoop()
 {
+    if (PC_HOOK_HANDLED(loading_loop, this, -1.0f)) // PC: online, one loop over a co-op part's change (pc/hub)
+        return;
     SFX_Begin(kBANK_LoadingLoop, 0);
     OPTS_Vol(127);
     OPTS_VolControl(GetCurrAppliedVolumePtr(keVolumeControl_Music, 0));
@@ -1436,6 +1438,8 @@ INCLUDE_ASM("sound/ssxMusic", StopLoadingLoop__9cSSXAudiof);
 #ifdef SKIP_ASM
 void cSSXAudio::StopLoadingLoop(float fadeTime)
 {
+    if (PC_HOOK_HANDLED(loading_loop, this, fadeTime)) // PC: online, one loop over a co-op part's change (pc/hub)
+        return;
     if (mLoadingLoopHandle >= 0) {
         BANKMONITOR_StopHandle(mLoadingLoopHandle, MONITOR_BANK, fadeTime);
         mLoadingLoopHandle = -1;
