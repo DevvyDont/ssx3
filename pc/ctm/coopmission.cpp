@@ -166,6 +166,8 @@ enum {
     kActQuit = kPcCtmMissionQuit,
     kUiNext = 122,                  ///< the UI's input states (cFEInput::isNext: Cross; isPrevious: Triangle)
     kUiPrevious = 123,
+    kUiStart = 112,                 ///< Start, in a menu and in the ride (input/input.h kIS_UIStart, kIS_MenuButton)
+    kMenuButton = 60,
     kOfferStart = 0,                ///< an offer's kind: the trigger's offer (Start / Decline)
     kOfferRetry = 1,                ///< round K10b: the failed card's (Retry / Give up)
     kSoundBegin = 0, kSoundComplete = 1, kSoundFailed = 2   ///< career_mission_sound's kinds
@@ -1422,8 +1424,10 @@ extern "C" void PcCtmMissionFrame(struct cGame* game)
     if (PcNetSessionOn() && !server && view >= 0 && view < kRiders && SSXApp) {
         void* in = SSXApp->Inputs[0];
         const int next = in && cInput_getState(in, kUiNext), prev = in && cInput_getState(in, kUiPrevious);
-        // round COCHAL: the pause menu over the card has the pad: its Cross answered the card too
-        const int menu = SSXApp->Game && SSXApp->Game->UI && cOVStateManager_pauseOverlayActive();
+        // round COCHAL: the pause menu over the card has the pad (its Cross answered the card too), and so has the
+        // Start that opens it (the UI's Next is Cross or Start: it began the challenge)
+        const int menu = (SSXApp->Game && SSXApp->Game->UI && cOVStateManager_pauseOverlayActive())
+            || (in && (cInput_getState(in, kUiStart) || cInput_getState(in, kMenuButton)));
         if (!menu && sM.offer[view] >= 0 && sC.answeredSerial[view] != sM.serial[view] && !sC.keyHeld
             && (next || prev)) {
             sC.answeredSerial[view] = sM.serial[view];
