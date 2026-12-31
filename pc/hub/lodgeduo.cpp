@@ -154,12 +154,8 @@ void News(float x, float y, float w, int side, int lines, float a)
 
 int Layout()
 {
-    static int which = -1;
-    if (which < 0) {
-        const char* e = getenv("SSX3_LODGE_LAYOUT");
-        which = e && *e >= 'A' && *e <= 'C' ? *e - 'A' : 0;
-    }
-    return which;
+    const char* e = getenv("SSX3_LODGE_LAYOUT");
+    return e && *e >= 'A' && *e <= 'C' ? *e - 'A' : 0;
 }
 
 /** The panel, layout A: a card at the picture's right edge. */

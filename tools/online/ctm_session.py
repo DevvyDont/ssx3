@@ -1266,10 +1266,15 @@ def door(r, who, loc=17, at=600, more=""):
     """Both ride LOC's world, WHO at its lodge's door from tick AT (a test switch, on every machine; MORE further
     doors). @return the segment"""
     doors = f"{at}:{0 if who is r.a1 else 1}{more}"
+    first = r.a1.proc is None                   # (without `start`: the careers begin at the Green Base Station)
+    if first:
+        r.begin()
+    elif r.segment()["location"] == loc:        # (a Transport to where one is moves that rider only)
+        go(r, who, 0 if loc else 1)
     r.server_env(world__SSX3_CTM_LODGE_TEST=doors)
     for c in r.players():
-        c.send(f"env SSX3_CTM_LODGE_TEST={doors}")
-    seg = go(r, who, loc)
+        r.need(f"{c.name}'s game has the test door", any(c.send(f"env SSX3_CTM_LODGE_TEST={doors}") for _ in range(5)))
+    seg = ride_together(r) if first else go(r, who, loc)
     r.server_env()
     for c in r.players():
         c.send("env SSX3_CTM_LODGE_TEST=", "auto 0")    # (no jump of the autopilot's answers the card)
@@ -2246,6 +2251,8 @@ def cutlodge(r):
     link lost inside it for a while."""
     a, b = r.a1, r.b1
     drop_link(r)
+    if r.segment()["location"] == 17:
+        go(r, a, 0)
     doors = "1500:0"
     r.server_env(world__SSX3_CTM_LODGE_TEST=doors, world__SSX3_NET_LOG="15")
     for c in (a, b):
@@ -2919,6 +2926,8 @@ def eventquit(r):
 def lodgebusy(r):
     """The lodge's door with the partner on a Big Challenge: not asked, the asker reads why, both ride on."""
     a, b = r.a1, r.b1
+    if r.segment()["location"] == 17:
+        go(r, a, 0)
     on = {"SSX3_CTM_COOP_OFFER": "1:900:1", "SSX3_CTM_LODGE_TEST": "1500:0"}
     r.server_env(**{f"world__{k}": v for k, v in on.items()})
     for c in (a, b):

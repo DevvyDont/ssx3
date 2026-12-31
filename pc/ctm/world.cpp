@@ -655,6 +655,17 @@ int AnswerPad(int k)
     return PcRaceSampleAt(k, Tick(), &p) ? (p.v[kPadCross] >= 0.5f) | (p.v[kPadTriangle] >= 0.5f) << 1 : 0;
 }
 
+/**
+ * What rider @p k newly presses of its answers (AnswerPad's), @p held its last. Round COLODGE: nothing while the bot has
+ * it: a player whose connection broke off while it was asked answered Yes (the bot's 3 after its own 0).
+ */
+int AnswerPress(int k, int* held)
+{
+    const int was = *held;
+    *held = AnswerPad(k);
+    return AwayNow(k) & kNetSlotAuto ? 0 : *held & ~was;
+}
+
 /** Location @p loc's name (the game's location table: the courses, the backcountry, the stations), or "". */
 const char* PlaceName(int loc)
 {
@@ -885,9 +896,7 @@ void VoteTick()
         return;
     }
     const int partner = 1 - sW.voteRider;
-    const int held = AnswerPad(partner);
-    const int press = held & ~sW.voteHeld;
-    sW.voteHeld = held;
+    const int press = AnswerPress(partner, &sW.voteHeld);
     const int left = sW.voteTick + kVoteTicks - AiTick();
     if (!(press & 3) && left > 0)
         return;
@@ -1681,9 +1690,7 @@ void GateTick()
         return;
     }
     const int partner = 1 - sW.gateRider;
-    const int held = AnswerPad(partner);
-    const int press = held & ~sW.gateHeld;
-    sW.gateHeld = held;
+    const int press = AnswerPress(partner, &sW.gateHeld);
     const int left = sW.gateTick + kGateAskTicks - AiTick();
     if (!(press & 3) && left > 0)
         return;
