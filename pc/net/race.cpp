@@ -2233,7 +2233,7 @@ extern "C" void PcHook_net_results_highlight(struct cUIState* state, int* first,
         HostLog("race", "results: no row marked (a spectator)");
         return;
     }
-    if (PcTableOn(state)) {                     // round DUOUI: a co-op event's, by team: its own colours mark it
+    if (PcTableOn(state) || PcCtmCoopResultsRun()) {    // round DUOUI: a co-op event's, by team: its own colours mark it
         *first = *second = 0;
         return;
     }

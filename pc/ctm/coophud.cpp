@@ -877,13 +877,18 @@ extern "C" int PcCtmRunResultsScreen(struct cUIState* state)
     return 1;
 }
 
+extern "C" int PcCtmCoopResultsRun(void)
+{
+    return PcCtmCoopHudEnd() && sEnd.kind == kPcCtmCoopResultRun;
+}
+
 extern "C" void PcCtmCoopResultsFrame(const struct cUIState* top)
 {
     PcTableFrame(const_cast<cUIState*>(top));
     PcCtmStandFinishCard(const_cast<cUIState*>(top));
     if (sIcons.state && top == sIcons.state) {
         PlaceListIcons();
-        if (PcCtmCoop() && PcCtmPeakOn() == kPcCtmPeakRun)
+        if (PcCtmCoopResultsRun())
             PcTableFinalDuo(const_cast<cUIState*>(top), PcTeamOf(PcNetViewRider()));
     } else
         sIcons.state = 0;                   // (the list is gone, its things with it)

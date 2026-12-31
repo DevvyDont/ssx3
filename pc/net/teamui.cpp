@@ -379,6 +379,7 @@ struct Filled {
     PcTable t;
     Move move[24];
     int moves;
+    t3Vector nameScale;             ///< the rider texts' own scale (Fit)
     unsigned long long upNs;        ///< its entrance over since (0: not yet)
 } sTab;
 
@@ -411,12 +412,21 @@ void MoveBy(cUIState* s, int hash, float dx, float dy)
     m.x = m.y = -9999.0f;
 }
 
-/** A name cut with ".." to @p room (the font's extent units). */
+/** A name in @p room (the font's extent units): smaller, down to 4/5; still too long, cut with "..". */
 void Fit(cUIText* t, const char* full, float room)
 {
     t3Vector ext;
     char cut[40];
+    if (sTab.nameScale.x <= 0.0f)
+        sTab.nameScale = t->mScale;
+    t->mScale = sTab.nameScale;
     t->getTextExtent(&ext);
+    if (ext.x > room) {
+        const float k = room * 0.99f / ext.x;
+        t->mScale.x *= k < 0.8f ? 0.8f : k;
+        t->mScale.y *= k < 0.8f ? 0.8f : k;
+        t->getTextExtent(&ext);
+    }
     for (int len = (int)strlen(full) - 1; len > 0 && ext.x > room; len--) {
         snprintf(cut, sizeof cut, "%.*s..", len, full);
         t->setAsciiString(cut);
@@ -518,7 +528,7 @@ void PcTableHeatFill(cUIState* state, const PcTable* t)
         for (int c = 0; c < kPcTableCells; c++) {
             cUIText* x = Put(state, kBase[c] + r + 1, w ? w->cell[c] : 0);
             if (x && c == 1)
-                Fit(x, w->cell[c], (t->wide ? 255.0f : 190.0f) - (w->member ? 18.0f : 0.0f));
+                Fit(x, w->cell[c], (t->wide ? 240.0f : 190.0f) - (w->member ? 34.0f : 0.0f));
         }
         if (w && w->member)
             MoveBy(state, kHeatRider + r + 1, 12.0f, 0.0f);

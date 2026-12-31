@@ -99,6 +99,8 @@ void PcCtmCoopResultsWait(struct cUIState* state, int ready, int partner, int le
  *  and line. @return 1 when the event was one */
 void PcCtmRunPlaces(void);
 int PcCtmRunResultsScreen(struct cUIState* state);
+/** @return 1 when the results shown are a co-op peak run's (both riders on the list, one duo) */
+int PcCtmCoopResultsRun(void);
 /** Round K16: a frame of the results, @p top the UI's top state: the list's medal icons kept on the players' rows. */
 void PcCtmCoopResultsFrame(const struct cUIState* top);
 
