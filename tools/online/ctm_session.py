@@ -2332,7 +2332,8 @@ def challenge(r):
     time.sleep(3)
     r.step("the runner's Transport and Session are refused", not log.find(r"proposes a Transport|session point", mark)
            and r.running(was), "")
-    m = propose(r, a, 5, -1, "")
+    m = log.mark()
+    a.send("transport 5 -1")
     r.step("the partner's Transport is refused: it is told why", r.until(lambda: log.find(r"not asked: rider 1 has a Big Challenge", m), 8),
            "")
     time.sleep(0.6)
