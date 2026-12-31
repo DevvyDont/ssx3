@@ -250,7 +250,8 @@ void Draw(const int state[kSlots], const char* line, unsigned int lineC, float i
         const Rider& r = gC.rider[i];
         const float x = bg.x + i * (hw + gap), y = bg.y;
         const PcUiRect card = {x, y, hw, ph + 86.0f}, pic = {x, y, hw, ph}, edge = {x, y + ph, hw, 5.0f};
-        const int st = state[i];
+        // (a load not begun is no number: the moving light, not a bar that stands at 0%)
+        const int st = state[i] >= 0 && state[i] <= 100 && gC.bar[i] < 1.0f ? (int)kPcHubLoadUnknown : state[i];
         const bool ready = st == kPcHubLoadReady || st == kRiding, autoRide = st == kPcHubLoadAuto;
         unsigned char c[3];
         PcTeamsColour(PcTeamOf(i), gC.local, c);
@@ -375,7 +376,8 @@ void Bars(float goal, float other)
 void DrawWaiting(void)
 {
     const float pct = SSXApp ? SSXApp->LoadTimer.loadpercent : 0.0f;
-    float goal = kPreEnd;
+    const float s = (float)(MsSince(gC.openNs) / 300.0);
+    float goal = kPreEnd * (1.0f + s) / (2.0f + s);     // (never at 0, never still)
     if (gC.step == kLeave && gC.pageNs)         // (the front end's load: its load screen is up)
         goal = kPreEnd + (kFrontEnd - kPreEnd) * Clamp(pct / 100.0f);
     else if (gC.step == kPage) {                // (no count to show for a server's start: slower and slower)

@@ -399,7 +399,9 @@ extern "C" int PcCtmTrickHeatEnd(int run, int tick, int place, int next, const c
  * handler's own ranking reads "gold beats twice the 1st, silver twice the 2nd, bronze twice the 3rd, heats 1-2
  * qualify at twice the 3rd". A simulated rider the game named after the partner's character takes the line-up's next
  * one (iCharacters 6), so no bar wears a human's name. No draw of its own: the game's line-up and scores stay the solo
- * event's (the same seed gives the same five, doubled).
+ * event's (the same seed gives the same five, doubled). Round COFLOW: the two best of the final, whom the game then
+ * loads for the podium (cGMBigAirHandler::init), take the characters of the sheet's first duo (PcTeams' team 1), so
+ * that duo stands together on its step (pc/net/podium.cpp).
  */
 extern "C" void PcHook_career_coop_podium(struct cGMBigAirHandler* h)
 {
@@ -419,6 +421,33 @@ extern "C" void PcHook_career_coop_podium(struct cGMBigAirHandler* h)
             gm->iCharacters[kSims + 1] = partner;
             moved = i;
         }
+    const PcTeamTable* t = PcTeams();
+    int best[2] = {0, 0};
+    if (t && t->teams > 1 && t->team[1].riders == 2 && t->team[1].rider[0].rider < 0) {
+        for (int i = 1; i <= kSims; i++)
+            cGameModeMan::uiFinalScores[i] = h->uiScore[kHeats - 1][i];
+        const unsigned int own = cGameModeMan::uiFinalScores[0];
+        cGameModeMan::uiFinalScores[0] = 0;
+        gm->sortScores(kSims + 1);              // (the game's own order: init sorts so for the podium's two)
+        best[0] = cGameModeMan::iCharRank[0];
+        best[1] = cGameModeMan::iCharRank[1];
+        cGameModeMan::uiFinalScores[0] = own;
+        for (int i = 1; i <= kSims; i++)
+            cGameModeMan::uiFinalScores[i] = h->uiScore[0][i];
+        gm->sortScores(kSims + 1);
+        for (int k = 0; k < 2; k++) {
+            const int c = t->team[1].rider[k].character, at = best[k];
+            if (c < 0 || at < 1 || at > kSims || gm->iCheatCharacters[at])
+                continue;
+            for (int i = 1; i < cGameModeMan::kMaxRiders; i++)
+                if (i != at && gm->iCharacters[i] == c && !gm->iCheatCharacters[i])
+                    gm->iCharacters[i] = gm->iCharacters[at];
+            gm->iCharacters[at] = c;
+        }
+        if (!PcRollbackResimulating())
+            HostLog("ctm", "co-op Freestyle: the podium's two riders: characters %d, %d (the sheet's first duo)",
+                    gm->iCharacters[best[0]], gm->iCharacters[best[1]]);
+    }
     if (!PcRollbackResimulating())
         HostLog("ctm", "co-op Freestyle: the podium doubled: heat 1's simulated scores %u %u %u %u %u (the duo's "
                 "bars); %s", h->uiScore[0][1], h->uiScore[0][2], h->uiScore[0][3], h->uiScore[0][4], h->uiScore[0][5],

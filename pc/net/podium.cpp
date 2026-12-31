@@ -153,6 +153,7 @@ struct {
     int race;                       ///< PcRaceNumber of the race (0: no teams)
     int size[3];                    ///< each step's riders (0: nobody stands there)
     int moved[3];                   ///< the step's cast rider stands on its spot (moved from the step's middle)
+    int champion;                   ///< the champion's script plays (not one for the players' second or third place)
     int mates;                      ///< the riders beside them
     Mate mate[kPcTeamRiders];
 } sCrew;
@@ -408,14 +409,16 @@ int TeamPodium(const PcRaceResultRow* rows, int n, int cast[3])
         if (people && people == humans)
             step = s;
     }
-    // a rider beside another moves with another step's part where one plays, so that the two are not in step
-    static const int kPart[3][3] = {{1, 2, 0}, {2, 1, 1}, {1, 2, 2}};
+    // a rider beside another moves with another step's part where one plays, so that the two are not in step (the
+    // champion's own part, its board and its line, only in the scripts for a second or a third place)
+    static const int kPart[3][3] = {{1, 2, 0}, {2, 0, 1}, {1, 0, 2}};
+    sCrew.champion = !(stood && (step == 1 || step == 2));
     for (int i = 0; i < sCrew.mates; i++) {
         Mate& x = sCrew.mate[i];
         x.part = x.step;
         for (int k = 0; k < 3; k++) {
             const int part = kPart[x.step][(k + x.place - 1) % 3];
-            if (cast[part] >= 0) {
+            if (cast[part] >= 0 && (part || !x.step || !sCrew.champion)) {
                 x.part = part;
                 break;
             }
@@ -425,15 +428,18 @@ int TeamPodium(const PcRaceResultRow* rows, int n, int cast[3])
     return stood && step < 3 ? step : 3;
 }
 
-/** Where rider @p place of @p size stands on its step, from the step's middle: @p side along the step and @p back
+/** Where rider @p place of @p size stands on step @p s, from the step's middle: @p side along the step and @p back
  *  behind it (cm). The script stands a rider as on a board, its matrix's front along the row of steps and its right
- *  side to the crowd. */
-void Spot(int size, int place, float* side, float* back)
+ *  side to the crowd. The champion's script gives its rider a board at the left hand and then a close picture: a pair
+ *  leaves it nearly where the script has it, the other clear of the board. */
+void Spot(int s, int size, int place, float* side, float* back)
 {
-    enum { kBeside = 90, kBehind = 80, kRow = 3 };
+    enum { kNearly = 16, kBoard = 98, kPair = 106, kBeside = 82, kBehind = 80, kRow = 3 };  // (three fill the step)
     const int row = place / kRow, in = size - row * kRow < kRow ? size - row * kRow : kRow;
-    *side = in < 2 ? 0.0f : ((float)(place % kRow) - (float)(in - 1) * 0.5f) * (float)kBeside;
+    *side = in < 2 ? 0.0f : ((float)(place % kRow) - (float)(in - 1) * 0.5f) * (float)(in > 2 ? kBeside : kPair);
     *back = (float)(row * kBehind);
+    if (!s && size == 2 && sCrew.champion)
+        *side = place ? (float)kBoard : -(float)kNearly;
 }
 
 /** Moves rider @p r, and the part of the script it has, by (@p x, @p y, @p z). */
@@ -639,7 +645,7 @@ extern "C" void PcHook_net_podium_part(struct cRider* rider, struct cScriptPlaye
         if (!c || !c->mIsInNIS || sCrew.moved[s])
             continue;
         sCrew.moved[s] = 1;
-        Spot(sCrew.size[s], 0, &side, &back);
+        Spot(s, sCrew.size[s], 0, &side, &back);
         const t4Vector along = c->getFront();
         MoveRider(c, along.x * side, along.y * side, along.z * side);
     }
@@ -656,8 +662,8 @@ extern "C" void PcHook_net_podium_part(struct cRider* rider, struct cScriptPlaye
             m->mpEntity = entity;
             m->OnStartObjectUse(0);
             float side0, back0;
-            Spot(sCrew.size[x.step], 0, &side0, &back0);
-            Spot(sCrew.size[x.step], x.place, &side, &back);
+            Spot(x.step, sCrew.size[x.step], 0, &side0, &back0);
+            Spot(x.step, sCrew.size[x.step], x.place, &side, &back);
             const t4Vector along = c->getFront(), crowd = c->getSide();
             const float ds = side - side0;
             MoveRider(m, c->mPosition.x + along.x * ds - crowd.x * back - m->mPosition.x,

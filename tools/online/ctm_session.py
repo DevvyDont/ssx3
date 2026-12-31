@@ -934,6 +934,11 @@ def ride_event(r, who, loc, event, scores=None, limit=2700, want_medal=None, sho
         for c in r.players():
             c.shot(shots + "_end")
         since = {c.name: len(c.log.lines) - 40 for c in r.players()}
+        for c in r.players():                   # (the podium's picture: round COFLOW)
+            m = r.until(lambda c=c: c.log.find(r"the podium plays|no podium \(", since[c.name]), 20, 0.05)
+            if m and "plays" in m.group(0):
+                time.sleep(1.5)
+                c.shot(shots + "_podium")
         for c in r.players():                   # (the podium, what this rider was given, then the game's list of the
             r.until(lambda c=c: c.log.find(r"the results: overlay (11|16|22) on top", since[c.name]), 45, 0.1)
         time.sleep(1.5)                         # riders: Cross leaves each)
@@ -948,7 +953,7 @@ def ride_event(r, who, loc, event, scores=None, limit=2700, want_medal=None, sho
             c.shot(shots + "_list")
     for c in r.players():
         c.send("press cross.none.cross.none.cross 40")
-        if r.still:                             # (nobody rides on from the course's bottom: at Crow's Nest it is the
+        if r.still or shots:                    # (nobody rides on from the course's bottom: at Crow's Nest it is the
             c.send("auto 0")                    # gate's box, and the autopilot's jump would start the event again)
     if shots:                                   # (our results screen, as the menus load behind it)
         for c in r.players():
@@ -963,6 +968,11 @@ def ride_event(r, who, loc, event, scores=None, limit=2700, want_medal=None, sho
     r.step("the mountain again after it", nxt and nxt["kind"] == "world" and nxt["riders"] == len(r.players())
            and r.ridden(nxt),
            f"{PLACES[nxt['location']]}, start {nxt['start']}" if nxt else "no segment")
+    if shots:                                   # (both sit at the course's start until their players get up)
+        for c in r.players():
+            c.shot(shots + "_start")
+            if not r.still:
+                c.send("auto 1")
     if scores:
         r.event_env = {}
         r.server_env()
