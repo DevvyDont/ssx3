@@ -98,7 +98,7 @@ float ButtonLine(cOVStateHUD1P* h, const char* text, float x, float y, float alp
     char laid[96];
     int pics[2], n = 0, k = 0;
     const char* rest = 0;       // round COCHAL: the game's line holds 6 pieces (2 pictures): the others follow it
-    for (const char* p = text; *p && k < (int)sizeof laid - 8;) {
+    for (const char* p = text; *p && k < (int)sizeof laid - 9;) {
         const int cross = !strncmp(p, "@cross", 6), tri = !strncmp(p, "@triangle", 9);
         if ((cross || tri) && n == 2) {
             rest = p;
@@ -109,6 +109,8 @@ float ButtonLine(cOVStateHUD1P* h, const char* text, float x, float y, float alp
             memcpy(laid + k, "@square", 7);
             k += 7;
             p += cross ? 6 : 9;
+            if (*p && *p != ' ')        // (a picture's name ends at a space only: "@square:" has none, a null read)
+                laid[k++] = ' ';
         } else {
             laid[k++] = *p++;
         }
