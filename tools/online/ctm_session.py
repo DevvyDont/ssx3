@@ -890,7 +890,7 @@ def tricks(r, seg):
         time.sleep(8)
 
 
-def flakes(r, seg, shots):
+def counter_shots(r, seg, shots):
     """While SEG runs: a picture of each of the first three collectibles taken (its counter stands at the top left for a
     moment: what else is there then)."""
     log, n = Log(seg["log"]), 0
@@ -927,7 +927,7 @@ def ride_event(r, who, loc, event, scores=None, limit=2700, want_medal=None, sho
     if event in (5, 9, 10, 11) and not scores:  # (points without a switch: the pad's own jumps, grabs and spins)
         threading.Thread(target=tricks, args=(r, seg), daemon=True).start()
     if shots:
-        threading.Thread(target=flakes, args=(r, seg, shots), daemon=True).start()
+        threading.Thread(target=counter_shots, args=(r, seg, shots), daemon=True).start()
     while True:
         r.until(lambda: len(log.all(r"\[ctm\] event heat (\d+)")) > heats or log.find(r"\[ctm\] event over")
                 or not r.running(seg) or time.monotonic() - t0 > limit, limit, 0.5)
