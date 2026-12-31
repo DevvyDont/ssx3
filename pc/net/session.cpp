@@ -1482,7 +1482,7 @@ void PcNetServerClose(PcNetServer* s, int tick, uint64_t nowNs, PcNetPad* out, i
         out[i] = p;
     }
     if (s->restartMark >= 0 && s->restartMark < s->cfg.numSlots) {
-        f->flags[s->restartMark] |= (uint8_t)s->restartFlag;    // round SR1: the granted restart, in the frame and the log
+        f->flags[s->restartMark] |= (uint8_t)s->restartFlag;    // round SR1: the granted restart, in the log too
         s->restartMark = -1;
     }
     s->lastClosed = tick;

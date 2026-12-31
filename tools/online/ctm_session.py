@@ -2334,7 +2334,8 @@ def challenge(r):
            and r.running(was), "")
     m = log.mark()
     a.send("transport 5 -1")
-    r.step("the partner's Transport is refused: it is told why", r.until(lambda: log.find(r"not asked: rider 1 has a Big Challenge", m), 8),
+    r.step("the partner's Transport is refused: it is told why",
+           r.until(lambda: log.find(r"not asked: rider 1 has a Big Challenge", m), 8),
            "")
     time.sleep(0.6)
     a.shot("transport_busy")
@@ -2348,8 +2349,8 @@ def challenge(r):
     time.sleep(2)
     b.send("pad", "auto 1")
     m = r.until(lambda: log.find(r"rider 1's Big Challenge 75677106 failed at tick"), 180)
-    r.step("the partner rode through its gates: none tripped or taken", log.find(r"rider 0 touches \S+ of rider 1's Big "
-                                                                                r"Challenge 75677106: passed"), "")
+    r.step("the partner rode through its gates: none tripped or taken",
+           log.find(r"rider 0 touches \S+ of rider 1's Big Challenge 75677106: passed"), "")
     r.step("missed: the retry card", m, "")
     a.send("auto 0", "press triangle")          # (the autopilot meets icons: no card of its own from here on)
     time.sleep(1)

@@ -436,7 +436,8 @@ extern "C" void PcHook_pause_menu_text(void* screen, int* options, int count)
     for (int i = 0; i < count && i < 8; i++) {
         name[0] = (char)('0' + i);
         const char* label = options[i] == kOptQuitOnline ? sEventRows ? kEndEvent : kEndLabel
-                            : options[i] == kOptRestart && sEventRows ? kRestartEvent : options[i] == kOptQuit && stop ? kStopLabel : 0;
+                            : options[i] == kOptRestart && sEventRows ? kRestartEvent
+                            : options[i] == kOptQuit && stop ? kStopLabel : 0;
         cUIThing* row = label ? cUIScreen_getObjectByHashName(screen, GetHashValue32(name)) : 0;
         if (row)
             cUIText_setAsciiString((cUIText*)row, label);       // round PM (fork issue #45): was "END MATCH"

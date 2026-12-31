@@ -1,12 +1,13 @@
 // pc/ctm/eventvote.cpp: online Conquer the Mountain, a co-op career event's End Event and Restart Event (round COCHAL,
 // 2026-12-30; docs/online/CTM3_TECH.md 11). Host build only; inert outside a co-op event segment.
 //
-// The pause menu's row asks the server (the END and RESTART requests of rounds OL1a and SR1); its grant is a flag of the
-// asker's slot in the next closed frame (simulation input: the input log and a player who catches up have it), and the
-// vote opens on every machine kPcMatchCommitTicks later. The partner answers from its pad as the simulation fed it, so a
-// rollback reads the same answer again. The Transport vote's card, its sounds and its 15 s; not its buttons: the riders
-// are racing, and Cross is the jump (a partner who only rides on would have said yes within seconds). Accepted, it is
-// done kPcMatchCommitTicks later: by then every client has the answer's tick confirmed (event.cpp ends or restarts).
+// The pause menu's row asks the server (the END and RESTART requests of rounds OL1a and SR1); its grant is a flag of
+// the asker's slot in the next closed frame (simulation input: the input log and a player who catches up have it), and
+// the vote opens on every machine kPcMatchCommitTicks later. The partner answers from its pad as the simulation fed it,
+// so a rollback reads the same answer again. The Transport vote's card, its sounds and its 15 s; not its buttons: the
+// riders are racing, and Cross is the jump (a partner who only rides on would have said yes within seconds). Accepted,
+// it is done kPcMatchCommitTicks later: by then every client has the answer's tick confirmed (event.cpp ends or
+// restarts).
 #include <stdio.h>
 #include <string.h>
 
@@ -113,7 +114,8 @@ extern "C" int PcCtmEventVoteSeen(const unsigned char* flags, int t)
     if (!sV || !flags)
         return 0;
     for (int k = 0; k < 2; k++) {
-        const int what = flags[k] & kNetSlotEndEvent ? kPcCtmVoteEnd : flags[k] & kNetSlotRestart ? kPcCtmVoteRestart : 0;
+        const int what = flags[k] & kNetSlotEndEvent ? kPcCtmVoteEnd
+                         : flags[k] & kNetSlotRestart ? kPcCtmVoteRestart : 0;
         if (!what)
             continue;
         const Ask a = {t + kPcMatchCommitTicks, k, what, (flags[1 - k] & kNetSlotAuto) != 0};

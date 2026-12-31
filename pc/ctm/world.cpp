@@ -1804,10 +1804,12 @@ extern "C" int PcCtmGateCard(struct PcCard* c)
         return 1;
     }
     const int parked = PcCtmWorldRiderParked(1 - view);
-    if (sW.voteRider < 0 && sW.voteOutRider == 1 - view && sW.voteOutcome && sW.voteOutcome != kVoteBusy && AiTick() - sW.voteEnd < kVoteShowTicks
+    if (sW.voteRider < 0 && sW.voteOutRider == 1 - view && sW.voteOutcome && sW.voteOutcome != kVoteBusy
+        && AiTick() - sW.voteEnd < kVoteShowTicks
         && !parked)
         AnswerSound(1, sW.voteTick, sW.voteOutcome, "TRANSPORT, own answer");
-    if (sW.gateRider < 0 && sW.gateOutRider == 1 - view && sW.gateOutcome && sW.gateOutcome != kVoteBusy && AiTick() - sW.gateEnd < kVoteShowTicks
+    if (sW.gateRider < 0 && sW.gateOutRider == 1 - view && sW.gateOutcome && sW.gateOutcome != kVoteBusy
+        && AiTick() - sW.gateEnd < kVoteShowTicks
         && !parked)
         AnswerSound(2, sW.gateTick, sW.gateOutcome, "event gate, own answer");
     if ((sW.voteRider >= 0 && Sure(sW.voteTick))
@@ -2285,7 +2287,8 @@ extern "C" int PcHook_ctm_session(int id)
 
 extern "C" int PcCtmSessionRow(void)
 {
-    return PcCtmWorldOn() && !sW.boundary && !PcCtmMissionHolds(PcNetViewRider()) && (!PcCtmCoop() || PcNetViewRider() != 1 || sW.loc1 == sW.loc);
+    return PcCtmWorldOn() && !sW.boundary && !PcCtmMissionHolds(PcNetViewRider())
+           && (!PcCtmCoop() || PcNetViewRider() != 1 || sW.loc1 == sW.loc);
 }
 
 extern "C" int PcCtmWorldBoundaryPending(void)
@@ -2337,8 +2340,8 @@ extern "C" void PcCtmWorldStopPad(int slot, float* v, int n)
  * The end of a stop on a slope. The brake alone stops a rider within about 1.5 s on any street, but the game holds one
  * still only below 30 degrees (groundmotion.cpp). On a steeper one (Metro-City's: 45 to 50) it creeps, slips sideways,
  * after some seconds rolls backwards (which lets the brake go), turns and brakes again. So once the brake is on and the
- * rider slow, what is left of its speed is taken off, as the finish line's stop does (cFinishLineControl). Not on a wall
- * (over 60 degrees): there it slides on to a flatter place. Simulation: once a tick on every machine.
+ * rider slow, what is left of its speed is taken off, as the finish line's stop does (cFinishLineControl). Not on a
+ * wall (over 60 degrees): there it slides on to a flatter place. Simulation: once a tick on every machine.
  */
 static void StopHold(int rider)
 {

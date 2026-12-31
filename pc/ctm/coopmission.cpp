@@ -29,7 +29,7 @@
 //    ran past it rolls back), and the answer runs as the game's own overlay's does (the offer's id as LocalMissionId,
 //    startLocalMission or cancelLocalMission) in the owner's bank. A failed challenge (the menu queue's fail entry) fails in its owner's bank as the game's updateUI fails it,
 //    then the retry card is that rider's offer (round K10b): Cross restarts the challenge as the failed card's "yes"
-//    does (restartLocalMission), Triangle or 15 s gives it up as its "no" does (cancelLocalMission).
+//    does (restartLocalMission), Triangle or 60 s gives it up as its "no" does (cancelLocalMission).
 //  - Credit to both (CTM3_TECH.md 11, shared credit; hook career_mission_end): a pass completes the challenge in each
 //    record that lacks it and pays that career's rider in full (flagEventMissionSuccess, with that career's award
 //    targets, K9's banks), unlocks the next challenge of its chain in each record, and runs the pass script and the
@@ -935,9 +935,9 @@ int IconAt(unsigned int rid)
 
 /**
  * Notes instance @p rid as challenge @p id's icon: what its world-update script makes (MakeObject). Round COCHAL: what
- * that script hides is not its icon alone but every object the challenge uses (its gates, targets, pickups: HideInstance,
- * up to 156), and its task's MakeObject makes those: taken for icons, they were hidden on the screen of the rider who
- * ran the challenge and drawn on the partner's.
+ * that script hides is not its icon alone but every object the challenge uses (its gates, targets, pickups:
+ * HideInstance, up to 156), and its task's MakeObject makes those: taken for icons, they were hidden on the screen of
+ * the rider who ran the challenge and drawn on the partner's.
  */
 void NoteIcon(unsigned int rid, unsigned int id)
 {

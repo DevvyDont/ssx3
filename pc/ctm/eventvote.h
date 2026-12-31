@@ -20,7 +20,7 @@ struct PcCtmEventVote {
     int rider;                      ///< who asks (0, 1), -1 no vote open
     int what, tick;                 ///< PcCtmEventVoteWhat, the race tick it opened at
     int chord;                      ///< ticks in a row the partner has held Cross and Triangle together
-    int tri;                        ///< the partner's Triangle: 0 up, 1 pressed alone, 2 not a No (held before, Cross too)
+    int tri;                        ///< the partner's Triangle: 0 up, 1 pressed alone, 2 not a No (held before)
     int outRider, outWhat, outcome, end;    ///< the last one's: 1 yes / 2 no / 3 none, the race tick it closed at
     int apply, applyTick;           ///< an accepted one (PcCtmEventVoteWhat) and the race tick it is done at
 };

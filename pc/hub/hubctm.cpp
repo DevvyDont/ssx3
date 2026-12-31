@@ -602,7 +602,7 @@ void PcHubCtmEventStopped(void)
     char* line = gHo.stopped;
     const int size = sizeof gHo.stopped;
     if (!s.partner[0] || PcCtmEventAgreed())
-        return;                             // (round COCHAL: both agreed to its end; solo: the player's own Quit; in co-op the one who quits leaves at once)
+        return;                             // (round COCHAL: both agreed to its end, or this player quit)
     if (s.known && s.state == kPcHubCtmParked)
         snprintf(line, size, "The event was stopped: %s", s.note[0] ? s.note : "the service ended it.");
     else

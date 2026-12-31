@@ -42,7 +42,7 @@ int PcCtmEventCut(void);
 int PcCtmEventRiding(void);
 /** 1 when a co-op event can restart from its first heat. */
 int PcCtmEventRestartOk(void);
-/** The server: the riders agreed that this part ends now (PcCtmEventVoteWhat: End Event, a peak run's restart), or 0. */
+/** The server: the riders agreed that this part ends now (PcCtmEventVoteWhat), or 0. */
 int PcCtmEventCutAsked(void);
 /** 1 when the part ended by both riders' word (kept after its end): no "the event was stopped" line. */
 int PcCtmEventAgreed(void);
