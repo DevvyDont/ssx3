@@ -28,7 +28,7 @@ struct PcCard {
     int dark;                       ///< bit i: line i in the box's dark text (what is known; the light: what it is about)
     char head[24];
     char line[kPcCardLines - 1][64];
-    char buttons[64];               ///< "@cross Yes   @triangle No   13", "" none
+    char buttons[64];               ///< "@cross Yes   @triangle No   0:13", "" none
 };
 
 /**
@@ -54,6 +54,13 @@ void PcUiSoundOnce(int sound, int key, const char* what);
 /** A text in the HUD's font (@p fe: the front end's), its top at @p y, @p align -1 left, 0 middle, 1 right. */
 void PcTeamText(cOVStateHUD1P* h, int fe, const char* text, float x, float y, int align, float scale,
                 const float argb[4], int layer);
+/** PcTeamText over the world: the HUD's font with a dark edge all round. */
+void PcTeamOutlined(cOVStateHUD1P* h, const char* text, float x, float y, int align, float scale,
+                    const float argb[4], int layer);
+/** The width of @p text in the HUD's font at scale 1. */
+float PcTeamWidth(cOVStateHUD1P* h, const char* text);
+/** What a prompt or a table counts down, apart from its words and the same everywhere: "0:19". */
+void PcCountText(int seconds, char* out, int size);
 void PcTeamQuad(cOVStateHUD1P* h, float x, float y, float w, float ht, const float argb[4], int layer);
 /** Moves the draws that follow to the group placed from (@p x, @p y) (a HUD at a wide picture keeps to its edges). */
 void PcTeamGroup(float x, float y);
@@ -77,7 +84,7 @@ struct PcTable {
     int barRows[kPcTableRows];      ///<   its rows,
     int barTeam[kPcTableRows];      ///<   its team
     int bars;
-    int line;                       ///< a line under this many rows: who goes on (0 none)
+    int line;                       ///< a line between this many rows and the next: who goes on (0 none)
     int wide;                       ///< a heat's columns: 1 scores (long), 0 places
     char help[80];                  ///< what it means for this player
     char menu[32];                  ///< the menu's one row

@@ -155,7 +155,6 @@ extern "C" int PcCtmEventVoteTick(void)
         sV->what = a.what;
         sV->tick = t;
         sV->chord = 0;
-        sV->tri = 2;
         if (first)
             HostLog("ctm", "co-op event: race tick %d: rider %d's %s: the partner's card (%d s)", t, a.rider,
                     Name(a.what), kVoteTicks / 60);
@@ -166,18 +165,16 @@ extern "C" int PcCtmEventVoteTick(void)
     const int known = PcRaceSampleAt(partner, t, &p);
     const int cross = known && p.v[kPadCross] >= 0.5f, tri = known && p.v[kPadTriangle] >= 0.5f;
     sV->chord = cross && tri ? sV->chord + 1 : 0;
-    const int no = !tri && sV->tri == 1;    // (Triangle pressed and let go with no Cross meanwhile)
-    sV->tri = !tri ? 0 : cross ? 2 : sV->tri ? sV->tri : 1;
     const int yes = sV->chord >= kChordTicks;
-    if (!yes && !no && t < sV->tick + kVoteTicks)
+    if (!yes && t < sV->tick + kVoteTicks)
         return 0;
     if (first)
         HostLog("ctm", "co-op event: race tick %d: rider %d %s rider %d's %s", t, partner, yes ? "accepts"
-                : no ? "declines" : "did not answer", sV->rider, Name(sV->what));
+                : "did not answer", sV->rider, Name(sV->what));
     if (yes)
         Accept(sV->rider, sV->what);
     else
-        Close(no ? 2 : 3);
+        Close(3);
     return 0;
 }
 
@@ -199,28 +196,29 @@ extern "C" int PcCtmEventVoteCard(struct PcCard* c)
         return 0;
     const int t = PcRaceTick(), open = sV->rider >= 0, asks = (open ? sV->rider : sV->outRider) == view;
     if (!open && sV->outcome && !asks && t - sV->end < kShowTicks && Sure(sV->end))
-        PcUiSoundOnce(sV->outcome == 1 ? kPcUiAccept : sV->outcome == 2 ? kPcUiDecline : kPcUiRefused,
+        PcUiSoundOnce(sV->outcome == 1 ? kPcUiAccept : kPcUiRefused,
                       0x60000000 | 3 << 24 | (sV->end & 0xFFFFFF), "event vote, own answer");
     if (open ? !Sure(sV->tick) : !(sV->outcome && asks && Sure(sV->end) && t - sV->end < kShowTicks))
         return 0;
     char partner[32];
     PcCtmPartnerName(1 - view, partner, sizeof partner);
     const int what = open ? sV->what : sV->outWhat, left = open ? (sV->tick + kVoteTicks - t + 59) / 60 : 0;
+    char count[8];
+    PcCountText(left, count, sizeof count);
     snprintf(c->head, sizeof c->head, "%s", what == kPcCtmVoteEnd ? "END EVENT" : "RESTART EVENT");
     snprintf(c->line[0], sizeof c->line[0], "%s", partner);
     const int n = (open ? sV->tick : sV->end) & 0xFFFFFF;
     if (open && !asks) {
-        snprintf(c->buttons, sizeof c->buttons, "@cross + @triangle Yes   @triangle No   %d", left);
+        snprintf(c->buttons, sizeof c->buttons, "Hold @cross + @triangle Yes   %s", count);
         c->key = 21 << 24 | n;
         c->sound = kPcUiAsk;
         return 1;
     }
-    static const char* const kAnswer[4] = {"", "Yes", "No", "No answer"};
     c->dark = 1;
     if (open)
-        snprintf(c->line[0], sizeof c->line[0], "Waiting for %s  %d", partner, left);
+        snprintf(c->line[0], sizeof c->line[0], "Waiting for %s   %s", partner, count);
     else
-        snprintf(c->line[0], sizeof c->line[0], "%s: %s", partner, kAnswer[sV->outcome & 3]);
+        snprintf(c->line[0], sizeof c->line[0], "%s: %s", partner, sV->outcome == 1 ? "Yes" : "No answer");
     c->key = (open ? 22 : 23) << 24 | n;
     c->sound = open ? kPcUiAccept : sV->outcome == 1 ? kPcUiNews : kPcUiRefused;
     return 1;

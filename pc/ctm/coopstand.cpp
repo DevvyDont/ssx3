@@ -84,7 +84,7 @@ void TimeText(unsigned int ticks, char* out, int size)
         snprintf(out, (size_t)size, "%02u:%02u", ticks / 3600u, ticks / 60u % 60u);
 }
 
-/** "DUO" on one's own row ("Your duo" in a sentence); a team of one is its rider. */
+/** The riders of one's own team. */
 int OwnSize()
 {
     const PcTeamTable* t = PcTeams();
@@ -137,7 +137,7 @@ int TrickRows(PcTable* t, int fin, int* placeOf, int* rowOf, int* points)
             PcTableRow& w = t->row[t->rows++];
             const int member = mine && m >= 0;
             const unsigned int* v = member ? own[m] : score[team];
-            w.team = mine && !member ? team : -1;
+            w.team = team;
             w.member = member;
             if (!member)
                 snprintf(w.cell[0], sizeof w.cell[0], "%d", placeOf[team]);
@@ -157,8 +157,7 @@ int TrickRows(PcTable* t, int fin, int* placeOf, int* rowOf, int* points)
                 snprintf(w.cell[3], sizeof w.cell[3], "- - -");
             }
         }
-        if (mine)
-            Bar(t, team, rowOf[team], t->rows - rowOf[team]);
+        Bar(t, team, rowOf[team], t->rows - rowOf[team]);
     }
     *points = (int)total[0];
     return n;
@@ -299,15 +298,12 @@ void NextText(int seconds, char* out, int size)
     PcCtmCoopResult r;
     if (!PcCtmEventCoopResult(&r))
         r.next = r.heat = 1, r.kind = kPcCtmCoopResultRace;
-    const int heats = r.kind == kPcCtmCoopResultRace || r.kind == kPcCtmCoopResultFreestyle;
-    if (!heats)
-        snprintf(out, (size_t)size, "Again in %d", seconds);
-    else if (r.next <= r.heat)
-        snprintf(out, (size_t)size, "%s again in %d", HeatWord(r.next), seconds);
-    else if (r.next >= 3)
-        snprintf(out, (size_t)size, "Final round in %d", seconds);
+    char left[8];
+    PcCountText(seconds, left, sizeof left);
+    if (r.next <= r.heat)               // (short: the row starts near the panel's right end)
+        snprintf(out, (size_t)size, "Again   %s", left);
     else
-        snprintf(out, (size_t)size, "%s in %d", HeatWord(r.next), seconds);
+        snprintf(out, (size_t)size, "%s   %s", HeatWord(r.next), left);
 }
 
 void EventLine(cUIState* state)

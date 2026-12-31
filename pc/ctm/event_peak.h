@@ -92,6 +92,11 @@ int PcCtmPeakHeatsMax(int heats);
  */
 void PcCtmPeakTickEnd(struct cGame* game);
 /**
+ * Round COSCREEN: a co-op peak run's end: the riders (bits 0, 1) outside its goal *@p goal (race ticks with *@p time,
+ * else points), *@p dnf those who did not finish. @return 0: both inside it, or no such run
+ */
+int PcCtmPeakRunMissed(unsigned int* goal, int* time, int* dnf);
+/**
  * The end text of a rival event's or peak run's segment (pc/ctm/event.cpp PcCtmEventEnd's "event over" line) into
  * @p buf: @p outcome 1 decided (@p medal its name), 2 out of heats, 0 a quit; @p place and @p score the last heat's
  * (the score a time in ticks or points), @p run the segment's heat. @return 1 when written (one of these events)

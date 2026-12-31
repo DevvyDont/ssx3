@@ -65,11 +65,13 @@ unsigned int PcTeamsSum(int team, const unsigned int points[kPcTeamRiders], cons
  * others orange, magenta, ... in the table's order. Always beside a text (a colour alone tells some players nothing).
  */
 void PcTeamsColour(int team, int viewer, unsigned char rgb[3]);
+/** Colour @p rgb lighter, for a text over the world (it reads on sky, snow and shadow; the tables keep their own). */
+void PcTeamsLight(unsigned char rgb[3]);
 /** Race rider @p rider's name: its player's, or its character's (a cheat character's own). */
 void PcTeamsRiderName(int rider, char* out, int size);
 /** The name of team @p team's rider @p k (one on the sheet: its character's). */
 void PcTeamsMemberName(int team, int k, char* out, int size);
-/** Team @p team's name on @p viewer's screen: one's own "DUO" ("TRIO", "TEAM" by its size), another its riders' names
+/** Team @p team's name on @p viewer's screen: one's own "Your duo" ("Your team"), another its riders' names
  *  ("Mac & Griff"; more than two: "Mac + 2"); a team of one its rider's name. */
 void PcTeamsLabel(int team, int viewer, char* out, int size);
 

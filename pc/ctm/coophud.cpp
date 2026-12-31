@@ -13,7 +13,7 @@
 //    holds). Each has one sound, played once a prompt on this machine (PcUiSoundOnce).
 //  - The team HUD (PcCtmCoopHudBank): a Freestyle event's score list with the duo's row (the game's three scores to
 //    beat, its rank and its OPPONENT line left out for the frame), the partner's score under one's own; in a Race the
-//    duo's place beside one's own.
+//    partner's place and name under one's own place, in a peak run for points its score under the goal.
 //  - The standings between heats, the final results and the place card: pc/ctm/coopstand.cpp.
 //  - The partner's marker (pc/net/spectate.cpp's nametags pass asks PcCtmPartnerMarkRider; PcCtmDistanceText): beyond
 //    the nametags' range or off the screen, the partner's name and distance in the game's units (its metric option).
@@ -83,6 +83,7 @@ extern "C" int PcNetReconnectNotice(float* age);        // pc/net/netgame.cpp: 1
 extern "C" int PcPreRaceWaitMs(void);                  // pc/net/prerace.cpp: this machine waits at the start
 extern "C" int PcNetOwnLinkLost(void);
 extern "C" unsigned long long HostMonotonicNs(void);
+float PcUiWidth(void);                                  // pc/ui: its canvas' width (1080 high)
 extern tBEOptionDB cBEOptionInterface_mOption;          // the game's options (iUseMetricUnits: the HUD's speed)
 
 namespace {
@@ -126,6 +127,7 @@ struct HCfg {
 } sH;
 PcCtmCoopResult sEnd;           ///< the last co-op event's end on this machine (EndLines; PcCtmCoopEndSummary)
 int sEndValid;                  ///< sEnd holds it (cleared at the next segment's load)
+char sRunWhy[80];               ///< a co-op peak run without a medal: who missed the goal, and the goal ("" a medal)
 int sRunMissed;                 ///< round K16: the event ended was a peak run without a medal: the run again
 int sSoloMedal = -1;            ///< round K16: a solo career event's medal (the awards' list clears the game's)
 tUserAwardsData sEndAwards;     ///< round K16: the partner's awards log then (the host's is the game's own)
@@ -177,11 +179,39 @@ void RunOrder(PcCtmCoopResult* r)
     r->place[1] = first ? 2 : 1;
 }
 
+/** A peak run's end @p r without a medal: why, for the results' line (the first rider's 1st said nothing of it). */
+void RunWhy(const PcCtmCoopResult& r)
+{
+    sRunWhy[0] = 0;
+    unsigned int goal;
+    int time, dnf;
+    const int missed = r.kind == kPcCtmCoopResultRun ? PcCtmPeakRunMissed(&goal, &time, &dnf) : 0;
+    if (!missed)
+        return;
+    const int view = PcNetViewRider() == 1 ? 1 : 0;
+    char who[32], what[24];
+    if (missed == 3)
+        snprintf(who, sizeof who, "You both");
+    else if (missed & 1 << view)
+        snprintf(who, sizeof who, "You");
+    else
+        Name(1 - view, who, sizeof who);
+    if (time)
+        snprintf(what, sizeof what, "%u:%02u", goal / 3600u, goal / 60u % 60u);
+    else
+        snprintf(what, sizeof what, "%u", goal);
+    if ((missed & dnf) == missed)
+        snprintf(sRunWhy, sizeof sRunWhy, "%s didn't finish.", who);
+    else
+        snprintf(sRunWhy, sizeof sRunWhy, "%s missed the goal: %s.", who, what);
+}
+
 /** The event's end @p r kept for the results after it (the module's own is over with the segment). */
 void KeepEnd(const PcCtmCoopResult& r)
 {
     sEnd = r;
     RunOrder(&sEnd);
+    RunWhy(r);
     sEndAwards = *PcCtmCoopAwardsLog();
     sEndValid = 1;
     PcCtmStandKeepEnd();                        // (its teams' table: the results', the place card's)
@@ -442,10 +472,12 @@ struct Bank {
 
 const float kWhite[4] = {1.0f, 1.0f, 1.0f, 1.0f};
 
+/** One's own duo's colour for a text over the world. */
 void OwnColour(int view, float argb[4])
 {
     unsigned char rgb[3];
     PcTeamsColour(PcTeamOf(view), view, rgb);
+    PcTeamsLight(rgb);
     argb[0] = 1.0f;
     for (int i = 0; i < 3; i++)
         argb[1 + i] = rgb[i] / 255.0f;
@@ -469,7 +501,7 @@ void TrickList(cOVStateHUD1P* h, int view)
         total[i] = heat >= 3 ? score[i][2] : score[i][0] + score[i][1];
         most = total[i] > most ? total[i] : most;
     }
-    // (clear of DUO, which ends at 87: a digit is about 20 wide)
+    // (clear of the places: a digit is about 20 wide)
     const float right = most >= 10000000 ? 251.0f : most >= 1000000 ? 231.0f : most >= 100000 ? 211.0f : 190.0f;
     float duo[4];
     OwnColour(view, duo);
@@ -486,24 +518,52 @@ void TrickList(cOVStateHUD1P* h, int view)
         if (best == 0) {
             const float bar[4] = {0.31f, duo[1], duo[2], duo[3]};
             PcTeamQuad(h, 20.0f, y, right - 18.0f, 22.0f, bar, 9);
-            PcTeamText(h, 0, "DUO", 20.0f, y, -1, 1.0f, duo, 10);
-        } else {
-            snprintf(text, sizeof text, "%d", row + 1);
-            PcTeamText(h, 0, text, 20.0f, y, -1, 1.0f, kWhite, 10);
-            PcTeamText(h, 0, Suffix(row + 1), row ? 42.0f : 34.0f, y + 2.0f, -1, 0.5f, kWhite, 10);
         }
+        snprintf(text, sizeof text, "%d", row + 1);
+        PcTeamText(h, 0, text, 20.0f, y, -1, 1.0f, best ? kWhite : duo, 10);
+        PcTeamText(h, 0, Suffix(row + 1), row ? 42.0f : 34.0f, y + 2.0f, -1, 0.5f, best ? kWhite : duo, 10);
         snprintf(text, sizeof text, "%u", total[best]);
         PcTeamText(h, 0, text, right, y, 1, 1.0f, best ? kWhite : duo, 10);
     }
-    char name[32], line[48];
+    char name[32], points[16];
     Name(1 - view, name, sizeof name);
     const int at = heat >= 3 ? 2 : heat == 2 ? 1 : 0;
-    snprintf(line, sizeof line, "%s  %u", name, own[1 - view][at]);
+    snprintf(points, sizeof points, "%u", own[1 - view][at]);
     PcTeamGroup(620.0f, 20.0f);
-    PcTeamText(h, 0, line, 620.0f, 46.0f, 1, 0.62f, duo, 19);
+    const float kScale = 0.62f;
+    PcTeamOutlined(h, points, 620.0f, 45.0f, 1, kScale, kWhite, 19);
+    PcTeamOutlined(h, name, 610.0f - kScale * PcTeamWidth(h, points), 45.0f, 1, kScale, duo, 19);
 }
 
-/** A Race's: the partner's name and place now, beside one's own. */
+/** The room right of the HUD's left edge at row @p y before the clock's parts in the middle (nearer at 4:3). */
+float LeftRoom()
+{
+    const float half = 320.0f * PcUiWidth() / 1440.0f;                  // (pc/ui's canvas is 1080 high)
+    return 192.0f + (half > 320.0f ? half - 320.0f : 0.0f);
+}
+
+/** The partner's name at (@p x, @p y) in @p room: a long one smaller, then cut. */
+void PartnerName(cOVStateHUD1P* h, int view, float x, float y, float scale, float room)
+{
+    const float least = 0.8f * scale;
+    char name[32];
+    Name(1 - view, name, sizeof name);
+    for (int len = (int)strlen(name); len > 0; len--) {
+        const float wide = PcTeamWidth(h, name);
+        if (wide * scale <= room)
+            break;
+        scale = room / wide;
+        if (scale >= least)
+            break;
+        scale = least;
+        snprintf(name + (len > 2 ? len - 2 : 0), 3, "..");
+    }
+    float duo[4];
+    OwnColour(view, duo);
+    PcTeamOutlined(h, name, x, y, -1, scale, duo, 10);
+}
+
+/** A Race's: the partner's place now and its name, under one's own. */
 void PartnerPlace(cOVStateHUD1P* h, int view)
 {
     cAI* ai = SSXApp && SSXApp->Game ? SSXApp->Game->AI : 0;
@@ -511,33 +571,18 @@ void PartnerPlace(cOVStateHUD1P* h, int view)
     cRider* r = ai && own >= 0 && PcTeamOf(1 - view) == own ? ai->getRider(1 - view) : 0;
     if (!r)
         return;
-    const float kX = 112.0f, kRoom = 150.0f, kScale = 0.55f, kLeast = 0.42f;    // (the clock starts at 270)
-    char name[32], text[8];
-    Name(1 - view, name, sizeof name);
-    tRect ext;
-    float scale = kScale, wide = 0.0f;
-    for (int len = (int)strlen(name); len > 0; len--) {     // a long name smaller, then cut
-        h->mpHUDFont->setScale(t2Vector(1.0f, 1.0f));
-        h->mpHUDFont->textExtent(name, &ext, false);
-        wide = ext.W;
-        scale = wide * kScale > kRoom ? kRoom / wide : kScale;
-        if (scale >= kLeast)
-            break;
-        scale = kLeast;
-        snprintf(name + (len > 2 ? len - 2 : 0), 3, "..");
-    }
-    float duo[4];
-    OwnColour(view, duo);
+    const float kY = 70.0f, kNameX = 62.0f;
+    char text[8];
     const int place = r->RaceRanking + 1;
     snprintf(text, sizeof text, "%d", place);
     PcTeamGroup(20.0f, 20.0f);
-    PcTeamText(h, 0, name, kX, 22.0f, -1, scale, duo, 10);
-    PcTeamText(h, 0, text, kX, 35.0f, -1, 0.9f, kWhite, 10);
-    PcTeamText(h, 0, Suffix(place), place == 1 ? kX + 13.0f : kX + 20.0f, 36.0f, -1, 0.5f, kWhite, 10);
+    PcTeamOutlined(h, text, 20.0f, kY, -1, 0.9f, kWhite, 10);
+    PcTeamOutlined(h, Suffix(place), place == 1 ? 32.0f : 39.0f, kY + 1.0f, -1, 0.5f, kWhite, 10);
+    PartnerName(h, view, kNameX, kY + 3.0f, 0.7f, LeftRoom() - (kNameX - 20.0f));
 }
 
-/** A peak run for points: the partner's score under one's own (the lower one is what the medal goes by), green once it
- *  has the goal. */
+/** A peak run for points: the partner's score under the goal (the lower one is what the medal goes by), green once it
+ *  has it. */
 void PartnerPoints(cOVStateHUD1P* h, int view)
 {
     cAI* ai = SSXApp && SSXApp->Game ? SSXApp->Game->AI : 0;
@@ -546,14 +591,12 @@ void PartnerPoints(cOVStateHUD1P* h, int view)
         return;
     const int points = r->mMetrix->Totals.TotalPoints;
     const float reached[4] = {1.0f, 0.45f, 1.0f, 0.35f};
-    char name[32], line[48];
-    float duo[4];
-    Name(1 - view, name, sizeof name);
-    OwnColour(view, duo);
-    snprintf(line, sizeof line, "%s  %d", name, points);
-    PcTeamGroup(620.0f, 20.0f);
-    PcTeamText(h, 0, line, 620.0f, 46.0f, 1, 0.62f, points >= (int)SSXApp->GameModeMan->uiPointTarget ? reached : duo,
-               19);
+    char text[16];
+    snprintf(text, sizeof text, "%d", points);
+    PcTeamGroup(20.0f, 20.0f);
+    PartnerName(h, view, 20.0f, 46.0f, 0.7f, LeftRoom());
+    const int has = points >= (int)SSXApp->GameModeMan->uiPointTarget;
+    PcTeamOutlined(h, text, 20.0f, 64.0f, -1, 0.9f, has ? reached : kWhite, 10);
 }
 
 cOVStateHUD1P* Hud(cUIState* state)
@@ -872,14 +915,22 @@ extern "C" int PcCtmRunResultsScreen(struct cUIState* state)
     if (text) {
         text->setVisible(1);
         text->setUnicodeStringByID(GetHashValue32(MedalLine(mine)));
+        if (d.ctm.on == 2 && sRunWhy[0])
+            text->setAsciiString(sRunWhy);
     }
-    HostLog("ctm", "results: the run's list: this rider's medal %s", MedalWord(mine) ? MedalWord(mine) : "none");
+    HostLog("ctm", "results: the run's list: this rider's medal %s; \"%s\"", MedalWord(mine) ? MedalWord(mine) : "none",
+            d.ctm.on == 2 ? sRunWhy : "");
     return 1;
 }
 
 extern "C" int PcCtmCoopResultsRun(void)
 {
     return PcCtmCoopHudEnd() && sEnd.kind == kPcCtmCoopResultRun;
+}
+
+extern "C" int PcCtmCoopTableUp(void)
+{
+    return PcTableUp() || sIcons.state != 0;
 }
 
 extern "C" void PcCtmCoopResultsFrame(const struct cUIState* top)
@@ -899,15 +950,18 @@ namespace {
 /** The results' wait for both players (drawn over the list in PcCtmCoopHudDraw). */
 struct Wait {
     cUIState* state;
-    char row[16], line[64];
+    char row[16], line[64], count[8];
 } sWait;
 
 /** The line under the menu's row, right-aligned in the panel. */
 void WaitDraw(cOVStateHUD1P* h)
 {
     PcTeamGroup(320.0f, 240.0f);
+    const float kRight = 580.0f, y = 346.0f;    // (under the result's words: both may be long)
+    if (sWait.count[0])
+        PcTeamText(h, 1, sWait.count, kRight, y, 1, 0.6f, kWhite, 17);
     if (sWait.line[0])
-        PcTeamText(h, 1, sWait.line, 580.0f, 346.0f, 1, 0.6f, kWhite, 17);
+        PcTeamText(h, 1, sWait.line, sWait.count[0] ? kRight - 50.0f : kRight, y, 1, 0.6f, kWhite, 17);
 }
 
 } // namespace
@@ -919,11 +973,13 @@ extern "C" void PcCtmCoopResultsWait(struct cUIState* state, int ready, int part
     w.state = state;
     char name[32];
     PcCtmPartnerName(PcNetViewRider() == 1 ? 0 : 1, name, sizeof name);
-    snprintf(w.row, sizeof w.row, "%s", ready ? "Ready" : "Continue");
-    if (ready)
-        snprintf(w.line, sizeof w.line, "Waiting for %s  %d", name, left);
-    else if (partner)
+    snprintf(w.row, sizeof w.row, "%s", ready ? "" : "Continue");
+    if (ready) {
+        snprintf(w.line, sizeof w.line, "Waiting for %s", name);
+        PcCountText(left, w.count, sizeof w.count);
+    } else if (partner) {
         snprintf(w.line, sizeof w.line, "%s is ready", name);
+    }
     if (state)
         PcTableFinalMenu(state, w.row);         // (each frame: a press fills the table again)
     if (strncmp(w.line, sWait.line, 8))
@@ -1083,13 +1139,14 @@ extern "C" void PcCtmCoopHudDraw(struct cUIState* state)
     if (!PcNetCardBegin(h))
         return;
     const int hudOn = !h->mbHideHUD && !h->mHideHUDOV;
+    // (the collectible's counter takes the top left for a moment: what it takes off the HUD, ours goes with)
+    const unsigned int flags = h->mRenderFlags & ~h->mRiderInfo[0].renderFilterMask;
     if (PcCtmCoop() && hudOn && PcCtmPeakOn() == kPcCtmPeakRun
-        && h->mRenderFlags & cOVStateHUD1P::kRenderFlag_PointTarget)
+        && flags & cOVStateHUD1P::kRenderFlag_PointTarget)
         PartnerPoints(h, view);
     if (PcCtmCoop() && PcCtmWorldOn())
         PcCtmSignFrame(h, view, hudOn);
-    if (PcCtmCoop() && hudOn && (h->mRenderFlags & cOVStateHUD1P::kRenderFlag_Rank
-                                                           || h->mRenderFlags & cOVStateHUD1P::kRenderFlag_ScoreTargets)) {
+    if (PcCtmCoop() && hudOn && flags & (cOVStateHUD1P::kRenderFlag_Rank | cOVStateHUD1P::kRenderFlag_ScoreTargets)) {
         if (PcCtmTrickOn())
             TrickList(h, view);
         else if (PcCtmEventOn())

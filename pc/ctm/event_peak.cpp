@@ -664,6 +664,25 @@ Outcome CoopOutcome()
 
 } // namespace
 
+extern "C" int PcCtmPeakRunMissed(unsigned int* goal, int* time, int* dnf)
+{
+    *goal = 0, *time = TimeEvent(), *dnf = 0;
+    const cGameModeMan* gm = cGameModeHandler_pManager;
+    const cGameModeHandler* h = gm ? cGameModeMan_aHandler[gm->iCurrModeHandler] : 0;
+    if (!sCfg.coop || sCfg.kind != kPcCtmPeakRun || !h)
+        return 0;
+    *goal = *time ? (unsigned int)static_cast<const cGMTimeHandler*>(h)->uiTimeToBeat : gm->uiPointTarget;
+    int missed = 0;
+    for (int k = 0; k < 2; k++) {
+        const unsigned int f = cGameModeMan::uiFinalScores[k];
+        if (cGameModeMan::bDidNotFinish[k])
+            *dnf |= 1 << k;
+        if (cGameModeMan::bDidNotFinish[k] || (*time ? f > *goal : f < *goal))
+            missed |= 1 << k;
+    }
+    return missed;
+}
+
 extern "C" int PcCtmPeakWhy(char* buf, int size, int outcome, const char* medal, int place, int score, int run)
 {
     if (!sCfg.kind)

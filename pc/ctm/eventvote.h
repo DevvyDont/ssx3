@@ -20,8 +20,7 @@ struct PcCtmEventVote {
     int rider;                      ///< who asks (0, 1), -1 no vote open
     int what, tick;                 ///< PcCtmEventVoteWhat, the race tick it opened at
     int chord;                      ///< ticks in a row the partner has held Cross and Triangle together
-    int tri;                        ///< the partner's Triangle: 0 up, 1 pressed alone, 2 not a No (held before)
-    int outRider, outWhat, outcome, end;    ///< the last one's: 1 yes / 2 no / 3 none, the race tick it closed at
+    int outRider, outWhat, outcome, end;    ///< the last one's: 1 yes / 3 no answer, the race tick it closed at
     int apply, applyTick;           ///< an accepted one (PcCtmEventVoteWhat) and the race tick it is done at
 };
 
@@ -44,7 +43,8 @@ int PcCtmEventVoteSeen(const unsigned char* flags, int t);
 /**
  * Each tick's end of a co-op event (event.cpp; re-simulated ones too): an ask due opens, the partner's answer is read
  * from its pad as the simulation fed it. Yes: Cross and Triangle held together half a second (each alone is the jump
- * and the handplant); No: Triangle alone; 15 s: no answer. @return what is done at this tick (PcCtmEventVoteWhat), or 0
+ * and the handplant); there is no No (a handplant declined it by accident): 15 s without a Yes closes it.
+ * @return what is done at this tick (PcCtmEventVoteWhat), or 0
  */
 int PcCtmEventVoteTick(void);
 /** The heat ended (a tick's end): a vote open or accepted goes with it. @return what an accepted one asked, or 0 */

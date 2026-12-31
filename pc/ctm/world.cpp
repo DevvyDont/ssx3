@@ -841,7 +841,7 @@ void OpenVote(int k, int arg)
         if (PcNetViewRider() == 1 - k) {
             char name[32], line[96];
             PcCtmPartnerName(k, name, sizeof name);
-            snprintf(line, sizeof line, "TRANSPORT|%s|_%s", name, PlaceName(arg & 0xFF));
+            snprintf(line, sizeof line, "TRANSPORT|%s wants to go to|%s", name, PlaceName(arg & 0xFF));
             PcCtmNotice(kPcCtmNoticeVote, arg, Tick(), line);
         }
         if (First())
@@ -1753,10 +1753,12 @@ void AskCard(PcCard* c, int kind, int key, int asks, const char* partner, const 
 {
     static const char* const kAnswer[4] = {"", "Yes", "No", "No answer"};
     c->key = kind << 24 | (key & 0xFFFFFF);
+    char count[8];
+    PcCountText(left, count, sizeof count);
     if (!asks) {
         snprintf(c->line[0], sizeof c->line[0], "%s", partner);
         snprintf(c->line[1], sizeof c->line[1], "%s", place);
-        snprintf(c->buttons, sizeof c->buttons, "@cross %s   @triangle No   %d", kind == 10 ? "Yes" : "Join", left);
+        snprintf(c->buttons, sizeof c->buttons, "@cross %s   @triangle No   %s", kind == 10 ? "Yes" : "Join", count);
         c->sound = kind == 10 ? kPcUiTransport : kPcUiAsk;
         return;
     }
@@ -1768,7 +1770,7 @@ void AskCard(PcCard* c, int kind, int key, int asks, const char* partner, const 
     else if (out)
         snprintf(c->line[1], sizeof c->line[1], "%s: %s", partner, kAnswer[out & 3]);
     else
-        snprintf(c->line[1], sizeof c->line[1], "Waiting for %s  %d", partner, left);
+        snprintf(c->line[1], sizeof c->line[1], "Waiting for %s   %s", partner, count);
     c->sound = !out ? kPcUiAccept : out == 1 ? kPcUiNews : kPcUiRefused;
 }
 

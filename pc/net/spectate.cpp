@@ -879,6 +879,16 @@ void ArrowHead(float x, float y, float dx, float dy, float size, const unsigned 
     }
 }
 
+/** A tag's text with a dark edge all round (the HUD's shadow lies at one side: lost on bright snow). */
+void Outlined(cOVStateHUD1P* h, const char* a, float x, float y, float scale, const unsigned char rgb[3], float alpha)
+{
+    static const float kAt[4][2] = {{-1.0f, -1.0f}, {1.0f, -1.0f}, {-1.0f, 1.0f}, {1.0f, 1.0f}};
+    const unsigned char dark[3] = {0, 16, 40};
+    for (int i = 0; i < 4; i++)
+        Text(h, a, x + kAt[i][0], y + kAt[i][1], scale, dark, alpha * 0.7f, kTagLayer);
+    Text(h, a, x, y, scale, rgb, alpha, kTagLayer);
+}
+
 PcEdgeMark sMark;               ///< round COSCREEN: the co-op partner's marker (this machine's, never rolled back)
 
 /** SSX3_MARK_LOG=1 (a test): the marker's place in every frame. */
@@ -904,7 +914,8 @@ void MarkLog(const PcEdgeMarkOut& o, float dt, float dist)
 void PartnerMark(cOVStateHUD1P* h, cAI* ai, int ri, const cRider* r, const cRider* me, const float c[3], float x,
                  float y, const float p[3], const float toLayout[4][4], int away, float fade)
 {
-    const float kEdgeScale = 0.52f, kFarScale = 0.42f, kLine = 27.0f;   // (a line's height at scale 1)
+    const float kEdgeScale = 0.66f, kFarScale = 0.6f, kLine = 27.0f;    // (a line's height at scale 1)
+    const float kArrow = 11.0f, kArrowSize = 8.0f;                      // (the arrow under the last line, its size)
     static unsigned long long last;
     float dist = c[2];
     if (me) {
@@ -932,7 +943,8 @@ void PartnerMark(cOVStateHUD1P* h, cAI* ai, int ri, const cRider* r, const cRide
     in.halfW = in.halfW < 320.0f ? 320.0f : in.halfW;
     in.textW = wide < 24.0f ? 24.0f : wide;
     in.textH = kLine * kEdgeScale;
-    in.sign = PcCtmSignUp();
+    in.under = kArrow + kArrowSize;
+    in.sign = PcCtmSignBottom();
     in.card = PcCardUp() || (h->mRenderFlags & cOVStateHUD1P::kRenderFlag_BigRadio && h->mBigRadioAnimFrame > 0.0f);
     const unsigned long long now = HostMonotonicNs();
     const float dt = last ? (float)((double)(now - last) / 1e9) : 1.0f;
@@ -943,14 +955,16 @@ void PartnerMark(cOVStateHUD1P* h, cAI* ai, int ri, const cRider* r, const cRide
     unsigned char rgb[3];
     const unsigned char white[3] = {255, 255, 255};
     TagColour(ri, SlotOf(ai, r), rgb);
+    PcTeamsLight(rgb);
     // over the rider: a tag's size near by, and from the tags' fading distance on larger again, with the distance
     float far = (c[2] - kFadeFrom) / (kFar - kFadeFrom);
     far = away || far > 1.0f ? 1.0f : far < 0.0f ? 0.0f : far;
     const float near = c[2] < kNear ? 1.0f : kNear / c[2], tag = kTagScale * (near < 0.55f ? 0.55f : near);
     const float over = tag + (kFarScale - tag) * far, scale = over + (kEdgeScale - over) * o.edge;
     const float two = far + (1.0f - far) * o.edge, alpha = (away ? 0.75f : 0.95f) * fade * o.shown;
-    // (the name's bottom: over the rider both lines above its point, at the edge the two round the middle)
-    const float up = kLine * scale * far * (1.0f - o.edge);
+    // (from the point up: the arrow, the distance, the name; at the edge the two lines round the middle, the arrow
+    // under them: always as far from the last line)
+    const float up = (kArrow + kArrowSize + kLine * scale * far) * (1.0f - o.edge);
     // between two ticks the pictures move it: over the rider with the rider and the camera, at the edge evenly from
     // the last place to this one (a point one unit ahead of a camera that looks along z)
     const float at[3] = {o.x, o.y, 1.0f};
@@ -959,11 +973,10 @@ void PartnerMark(cOVStateHUD1P* h, cAI* ai, int ri, const cRider* r, const cRide
         GfxWorldMarkBegin(&sMark, at, flat);
     else
         GfxWorldMarkBegin(&sMark, p, toLayout);
-    Text(h, label, o.x, o.y - up, scale, rgb, alpha, kTagLayer);
+    Outlined(h, label, o.x, o.y - up, scale, rgb, alpha);
     if (two > 0.0f)
-        Text(h, line, o.x, o.y - up + kLine * scale, scale * 0.9f, white, alpha * two, kTagLayer);
-    if (o.edge > 0.0f)
-        ArrowHead(o.x + o.arrowX, o.y + o.arrowY, o.dirX, o.dirY, 6.5f, rgb, alpha * o.edge);
+        Outlined(h, line, o.x, o.y - up + kLine * scale, scale, white, alpha * two);
+    ArrowHead(o.x, o.y - up + kLine * scale * two + kArrow, o.dirX, o.dirY, kArrowSize, rgb, alpha);
     GfxWorldMarkEnd();
 }
 
@@ -1208,7 +1221,7 @@ extern "C" void PcNetHudUnder(struct cUIState* state)
     const bool shown = podium || (ai->CurrentAIState >= AIS_PreRace && ai->CurrentAIState <= AIS_EndRace);
     const float fade = (1.0f - PcNetTransitionAlpha()) * (1.0f - FadeAlpha())  // round SP: and a switch's fade;
                        * (1.0f - PcNetMatchBlack());    // round HS2: and the heat transition's black (under the UI)
-    if (!sOn || !shown || fade <= 0.0f || !h || !h->mpHUDFont || !cam)
+    if (!sOn || !shown || fade <= 0.0f || !h || !h->mpHUDFont || !cam || PcCtmCoopTableUp())    // (a tag showed through
         return;
     cRider* me = LocalRider(ai);
     int watched = PcRaceTick() >= 0 && !podium ? ChoiceAt(PcRaceTick()) : -1;
@@ -1298,12 +1311,21 @@ extern "C" void PcNetHudUnder(struct cUIState* state)
         TagColour(ri, slot, rgb);
         if (slot < 0 && !podium)
             scale *= 0.9f;
+        // round COSCREEN: one's own partner in a co-op event: lighter, larger, with a dark edge, as the marker's
+        const bool partner = PcCtmOn() && PcCtmCoop() && ri != PcNetViewRider() && PcTeamsSame(ri, PcNetViewRider());
+        if (partner) {
+            PcTeamsLight(rgb);
+            scale = 1.25f * (scale < 0.75f * kTagScale ? 0.75f * kTagScale : scale);
+        }
         if (!begun) {
             Begin2D();
             begun = true;
         }
         GfxWorldMarkBegin(r, p, toLayout);     // round N8: moved with its rider in the pictures between ticks
-        Text(h, label, x, y, scale, rgb, alpha, kTagLayer);
+        if (partner)
+            Outlined(h, label, x, y, scale, rgb, alpha);
+        else
+            Text(h, label, x, y, scale, rgb, alpha, kTagLayer);
         GfxWorldMarkEnd();
     }
     if (begun)

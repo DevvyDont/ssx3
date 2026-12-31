@@ -104,6 +104,16 @@ extern "C" void PcHook_net_radar(int phase, int rider, int viewer, int* icon, st
         PcTeamsColour(team, PcNetViewRider(), c);
     else
         PcNetSlotColour(slot, c);
+    // round COSCREEN: one's own partner's marks over the others' (they lay under a computer's at the same place)
+    const bool partner = team >= 0 && team == PcTeamOf(viewer);
+    unsigned int& layer = sColGrMan->m_pCurrentDrawState->m_bitGroups[2];
+    const unsigned int was2 = layer;
+    if (partner)
+        layer = (layer & ~0x3E0u) | (phase == 0 ? 12u : 15u) << 5;
+    struct Back {
+        unsigned int &at, was;
+        ~Back() { at = was; }
+    } back = {layer, was2};
     tBxVertex q[4];
     memcpy(q, verts, sizeof q);
     if (phase == 0) {                           // the white arrow times the colour (0x80: the texture's own)
@@ -114,6 +124,8 @@ extern "C" void PcHook_net_radar(int phase, int rider, int viewer, int* icon, st
     }
     if (phase != 2)
         return;
+    if (partner)                                // (the picture again, above the computers' layer)
+        sColGrMan->RenderTriStrip(4, verts, 0);
     static int sLogged;
     if (!sLogged++)
         HostLog("net", "radar: a human's icon at (%.1f, %.1f) .. (%.1f, %.1f), painted P%d", verts[0].p.x,

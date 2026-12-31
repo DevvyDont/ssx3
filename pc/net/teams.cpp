@@ -134,6 +134,12 @@ extern "C" void PcTeamsColour(int team, int viewer, unsigned char rgb[3])
     memcpy(rgb, kColour[i < 0 ? 0 : i % kPcTeams], 3);
 }
 
+extern "C" void PcTeamsLight(unsigned char rgb[3])
+{
+    for (int i = 0; i < 3; i++)
+        rgb[i] = (unsigned char)(rgb[i] + (255 - rgb[i]) * 65 / 100);
+}
+
 extern "C" void PcTeamsRiderName(int rider, char* out, int size)
 {
     PcRaceDesc d;
@@ -170,7 +176,7 @@ extern "C" void PcTeamsLabel(int team, int viewer, char* out, int size)
     const int n = sTable.team[team].riders;
     char a[24], b[24];
     if (n > 1 && team == PcTeamOf(viewer)) {
-        snprintf(out, (size_t)size, "%s", n == 2 ? "DUO" : n == 3 ? "TRIO" : "TEAM");
+        snprintf(out, (size_t)size, "%s", n == 2 ? "Your duo" : "Your team");
         return;
     }
     PcTeamsMemberName(team, 0, a, sizeof a);

@@ -22,14 +22,13 @@ const float kFollow = 9.0f;             ///< the angle's spring (1/s): settled i
 const float kSettle = 11.0f;            ///< the change of side's
 const float kStay = 0.2f;               ///< back in the picture so long before it leaves the edge
 const float kBlendTime = 0.25f, kFadeTime = 0.3f;
-const float kArrow = 13.0f;             ///< from the text to the arrow's middle
-const float kArrowHalf = 8.0f;
 const float kMidX = 320.0f, kMidY = 240.0f;
+const float kSignSpeed = 600.0f;        ///< the sign's bottom as it comes and goes (units a second)
 /// kept free, from the picture's edges: the meter's column at the right; 640 x 480's rows at the top (the clock, the
 /// combo) and the bottom (the trick's name; with the card or the sign there, clear of it)
-const float kLeft = 22.0f, kRight = 92.0f, kTop = 84.0f, kBottom = 404.0f, kCardTop = 378.0f, kSignEnd = 142.0f;
-const float kInside = 14.0f, kInBottom = 428.0f, kBack = 22.0f; ///< in the picture: so far from its edge (at the
-                                                    ///< right and the bottom clear of the HUD); back in it: so much more
+const float kLeft = 22.0f, kRight = 92.0f, kTop = 84.0f, kBottom = 404.0f, kCardTop = 378.0f;
+const float kInTop = 62.0f, kInBottom = 428.0f, kBack = 22.0f;  ///< in the picture: the point with its text over it
+                                        ///< clear of the edges, the clock and the meter; back in it: so much more
 
 float Clamp(float v, float lo, float hi)
 {
@@ -60,11 +59,11 @@ float Reach(float dx, float dy, float left, float right, float top, float bottom
 
 void PathAt(const PcEdgeMarkIn& in, const PcEdgeMark& m, float angle, float* x, float* y)
 {
-    const float out = kArrow + kArrowHalf, dx = cosf(angle), dy = sinf(angle);
+    const float dx = cosf(angle), dy = sinf(angle);
     const float bottom = kBottom + (kCardTop - kBottom) * Smooth(m.low);
-    const float top = kTop + (kSignEnd - kTop) * Smooth(m.high);
-    const float r = Reach(dx, dy, in.halfW - kLeft - out - in.textW, in.halfW - kRight - out - in.textW,
-                          kMidY - top - out - in.textH, bottom - kMidY - out - in.textH);
+    const float top = m.high > kTop ? m.high : kTop;
+    const float r = Reach(dx, dy, in.halfW - kLeft - in.textW, in.halfW - kRight - in.textW, kMidY - top - in.textH,
+                          bottom - kMidY - in.under - in.textH);
     *x = kMidX + r * dx;
     *y = kMidY + r * dy;
 }
@@ -83,8 +82,8 @@ float AngleOf(const PcEdgeMarkIn& in, float last)
 bool InPicture(const PcEdgeMarkIn& in, bool was)
 {
     const float m = was ? 0.0f : kBack;
-    return in.cam[2] >= in.near && in.x >= kMidX - in.halfW + kInside + m && in.x <= kMidX + in.halfW - kRight - m
-           && in.y >= kInside + m && in.y <= kInBottom - m;
+    return in.cam[2] >= in.near && in.x >= kMidX - in.halfW + kLeft + in.textW + m
+           && in.x <= kMidX + in.halfW - kRight - in.textW - m && in.y >= kInTop + m && in.y <= kInBottom - m;
 }
 
 } // namespace
@@ -105,7 +104,7 @@ void PcEdgeMarkStep(PcEdgeMark* m, const PcEdgeMarkIn& in, float dt, PcEdgeMarkO
         m->angle = m->want = want;
         m->blend = edge ? 1.0f : 0.0f;
         m->low = in.card ? 1.0f : 0.0f;
-        m->high = in.sign ? 1.0f : 0.0f;
+        m->high = in.sign;
         dt = 0.0f;
     }
     const bool turned = !fresh && edge != (m->edge != 0);
@@ -124,7 +123,7 @@ void PcEdgeMarkStep(PcEdgeMark* m, const PcEdgeMarkIn& in, float dt, PcEdgeMarkO
     for (int i = 1; i <= steps; i++) {
         const float px = x, py = y, pa = m->angle, ox = m->offX, oy = m->offY;
         m->low = Clamp(m->low + (in.card ? h : -h) / kBlendTime, 0.0f, 1.0f);
-        m->high = Clamp(m->high + (in.sign ? h : -h) / kBlendTime, 0.0f, 1.0f);
+        m->high += Clamp(in.sign - m->high, -kSignSpeed * h, kSignSpeed * h);
         float err = Wrap(from + way * (float)i / (float)steps - m->angle);
         if (fabsf(err) > 2.6f && err * m->turn < 0.0f)
             err += err < 0.0f ? 2.0f * kPi : -2.0f * kPi;       // (almost opposite: on the way it already goes)
@@ -158,10 +157,8 @@ void PcEdgeMarkStep(PcEdgeMark* m, const PcEdgeMarkIn& in, float dt, PcEdgeMarkO
     out->x = m->x, out->y = m->y;
     out->edge = Smooth(m->blend);
     out->shown = Smooth(m->shown);
-    out->dirX = cosf(m->angle), out->dirY = sinf(m->angle);
-    const float r = Reach(out->dirX, out->dirY, in.textW + kArrow, in.textW + kArrow, in.textH + kArrow,
-                          in.textH + kArrow) * (1.0f + 0.25f * fabsf(out->dirX * out->dirY));  // (past the corners)
-    out->arrowX = r * out->dirX, out->arrowY = r * out->dirY;
+    const float points = 0.5f * kPi + Wrap(m->angle - 0.5f * kPi) * out->edge;      // (over its point it points down)
+    out->dirX = cosf(points), out->dirY = sinf(points);
     const float dx = m->x - wasX, dy = m->y - wasY;
     out->step = fresh || !edge ? 0.0f : sqrtf(dx * dx + dy * dy);
 }

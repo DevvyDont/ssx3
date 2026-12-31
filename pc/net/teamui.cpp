@@ -343,6 +343,30 @@ void PcTeamText(cOVStateHUD1P* h, int fe, const char* text, float x, float y, in
     font->ShadowOffset = was;
 }
 
+void PcTeamOutlined(cOVStateHUD1P* h, const char* text, float x, float y, int align, float scale, const float argb[4],
+                    int layer)
+{
+    static const float kAt[4][2] = {{-1.0f, -1.0f}, {1.0f, -1.0f}, {-1.0f, 1.0f}, {1.0f, 1.0f}};
+    const float dark[4] = {argb[0] * 0.7f, 0.0f, 0.06f, 0.16f};
+    for (int i = 0; i < 4; i++)
+        PcTeamText(h, 0, text, x + kAt[i][0], y + kAt[i][1], align, scale, dark, layer);
+    PcTeamText(h, 0, text, x, y, align, scale, argb, layer);
+}
+
+float PcTeamWidth(cOVStateHUD1P* h, const char* text)
+{
+    tRect ext;
+    h->mpHUDFont->setScale(t2Vector(1.0f, 1.0f));
+    h->mpHUDFont->textExtent(text, &ext, false);
+    return ext.W;
+}
+
+void PcCountText(int seconds, char* out, int size)
+{
+    seconds = seconds < 0 ? 0 : seconds;
+    snprintf(out, (size_t)size, "%d:%02d", seconds / 60, seconds % 60);
+}
+
 // ---- the standings -----------------------------------------------------------------------------------------------
 
 namespace {
@@ -551,14 +575,14 @@ void PcTableHeatFill(cUIState* state, const PcTable* t)
         for (int c = 0; c < kPcTableCells; c++) {
             cUIText* x = Put(state, kBase[c] + r + 1, w ? w->cell[c] : 0);
             if (x && c == 1)
-                sTab.name[r].fit = Fit(x, w->cell[c], (t->wide ? 245.0f : 206.0f) - (w->member ? 20.0f : 0.0f));
+                sTab.name[r].fit = Fit(x, w->cell[c], (t->wide ? 234.0f : 200.0f) - (w->member ? 20.0f : 0.0f));
         }
         if (w && w->member)
             MoveBy(state, kHeatRider + r + 1, 12.0f, 0.0f);
     }
     MoveBy(state, kColRank, -7.0f, 0.0f);
     MoveBy(state, kColRider, -15.0f, 0.0f);
-    MoveBy(state, kColRun1, t->wide ? 44.0f : 20.0f, 0.0f);
+    MoveBy(state, kColRun1, t->wide ? 44.0f : 30.0f, 0.0f);
     MoveBy(state, kColRun2, t->wide ? 29.0f : 20.0f, 0.0f);
     MoveBy(state, kColTotal, 14.0f, 0.0f);
     for (int i = 1; i <= 6; i++)
@@ -599,6 +623,8 @@ void PcTableFinalFill(cUIState* state, const PcTable* t)
 
 void PcTableFinalMenu(cUIState* state, const char* text)
 {
+    if (cUIThing* icon = Find(state, kButtonIcon))
+        icon->setVisible(text[0] != 0);
     if (PcTableOn(state))
         snprintf(sTab.t.menu, sizeof sTab.t.menu, "%s", text);
     Put(state, kMenuRow, text);
@@ -695,7 +721,7 @@ void PcTableDraw(cOVStateHUD1P* h, cUIState* state)
     }
     if (t.line > 0) {
         const float line[4] = {0.56f * a, 1.0f, 1.0f, 1.0f};
-        PcTeamQuad(h, 84.0f, RowY(state, t.line) - 1.0f, 458.0f, 1.5f, line, 17);
+        PcTeamQuad(h, 84.0f, RowY(state, t.line) - 4.75f, 458.0f, 1.5f, line, 17);  // (the middle of the bars' gap)
     }
     if (sTab.final && t.head[1][0]) {
         const float head[4] = {a, 1.0f, 1.0f, 1.0f}, text[4] = {a, kRowText[1], kRowText[2], kRowText[3]};

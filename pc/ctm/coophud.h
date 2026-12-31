@@ -101,6 +101,8 @@ void PcCtmRunPlaces(void);
 int PcCtmRunResultsScreen(struct cUIState* state);
 /** @return 1 when the results shown are a co-op peak run's (both riders on the list, one duo) */
 int PcCtmCoopResultsRun(void);
+/** @return 1 while a co-op event's table or results list stands (no rider's name tag shows through it) */
+int PcCtmCoopTableUp(void);
 /** Round K16: a frame of the results, @p top the UI's top state: the list's medal icons kept on the players' rows. */
 void PcCtmCoopResultsFrame(const struct cUIState* top);
 

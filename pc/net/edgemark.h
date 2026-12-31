@@ -13,7 +13,8 @@ struct PcEdgeMark {
     float want;                     ///< the angle asked for in the frame before
     float offX, offY, offVx, offVy; ///< what is left of the way from its last place after a change of side
     float blend;                    ///< 0 over its point .. 1 at the edge (the size, the arrow)
-    float low, high;                ///< 0 .. 1: kept above the card at the bottom left, under the sign at the top left
+    float low;                      ///< 0 .. 1: kept above the card at the bottom left
+    float high;                     ///< the sign's bottom at the top left it keeps under (0 none), eased
     float x, y;                     ///< where it was drawn
     float shown;                    ///< its fade in, 0 .. 1
     float inFor;                    ///< back in the picture for so long (s)
@@ -25,15 +26,16 @@ struct PcEdgeMarkIn {
     float near;                     ///< nearer than this ahead of the camera it is not in the picture
     float halfW;                    ///< half the picture's width in the layout (320 at 4:3, 427 at 16:9)
     float textW, textH;             ///< half the text's size
-    int card, sign;                 ///< the card at the bottom left stands; the sign at the top left
+    float under;                    ///< what stands under the text (the arrow)
+    int card;                       ///< the card at the bottom left stands
+    float sign;                     ///< the sign's bottom at the top left (0 none)
 };
 
 struct PcEdgeMarkOut {
     float x, y;                     ///< the text's middle at the edge, the point itself over it
     float edge;                     ///< 0 over its point .. 1 at the edge, eased
     float shown;                    ///< its fade in
-    float arrowX, arrowY;           ///< the arrow's middle, from (x, y)
-    float dirX, dirY;               ///< where it points (length 1)
+    float dirX, dirY;               ///< where the arrow points (length 1; down over its point)
     float step;                     ///< this frame's way at the edge, in layout units
 };
 
