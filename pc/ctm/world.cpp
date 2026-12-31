@@ -1875,6 +1875,8 @@ extern "C" int PcCtmWorldPoolOf(int location, unsigned int* ids)
     return PcCtmWorldOn() && location >= 0 && location < kLocations ? PoolOf(location, -1, ids) : 0;
 }
 
+static void StopHold(int rider);             // (below, beside PcCtmWorldStopPad)
+
 extern "C" void PcCtmWorldTickEnd(struct cGame* game)
 {
     (void)game;
