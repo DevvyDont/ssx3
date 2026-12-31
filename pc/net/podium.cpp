@@ -430,16 +430,16 @@ int TeamPodium(const PcRaceResultRow* rows, int n, int cast[3])
 
 /** Where rider @p place of @p size stands on step @p s, from the step's middle: @p side along the step and @p back
  *  behind it (cm). The script stands a rider as on a board, its matrix's front along the row of steps and its right
- *  side to the crowd. The champion's script gives its rider a board at the left hand and then a close picture: a pair
- *  leaves it nearly where the script has it, the other clear of the board. */
+ *  side to the crowd. The champion's script gives its rider a board at the left hand and then a close picture: its
+ *  team leaves it nearly where the script has it, the second clear of the board, a third at its other side. */
 void Spot(int s, int size, int place, float* side, float* back)
 {
     enum { kNearly = 16, kBoard = 98, kPair = 106, kBeside = 82, kBehind = 80, kRow = 3 };  // (three fill the step)
     const int row = place / kRow, in = size - row * kRow < kRow ? size - row * kRow : kRow;
     *side = in < 2 ? 0.0f : ((float)(place % kRow) - (float)(in - 1) * 0.5f) * (float)(in > 2 ? kBeside : kPair);
     *back = (float)(row * kBehind);
-    if (!s && size == 2 && sCrew.champion)
-        *side = place ? (float)kBoard : -(float)kNearly;
+    if (!s && size > 1 && place < kRow && sCrew.champion)
+        *side = place == 1 ? (float)kBoard : place ? -(float)kBoard : size == 2 ? -(float)kNearly : 0.0f;
 }
 
 /** Moves rider @p r, and the part of the script it has, by (@p x, @p y, @p z). */
