@@ -1757,8 +1757,8 @@ proves the trusted pipeline end to end; co-op builds on it.
   event_trick.cpp, world.cpp; pc/net/spectate.cpp, colours.cpp, notice.cpp):
   - **One team table** (`PcTeams`, pc/net/teams.h): each team's riders, name, colour and how it scores (the sum, or place
     points), given with the event, any number of teams of up to six riders. The rules, the HUD, the tags, the radar and
-    the standings read it; nothing in it knows co-op. One's own team is orange on one's own screen, the others in the
-    table's order.
+    the standings read it; nothing in it knows co-op. One's own team is blue on one's own screen (orange before COSCREEN), the
+    others in the table's order.
   - **Trick events' podium:** the three AI duos have the doubled 1st, 2nd and 3rd scores, the bars as before; the top one
     is the peak's rival pair, the others riders neither player uses, the same on every machine.
   - **Prompts are one card** in the radio's box (`PcCardFrame`), one at a time; the radio and the speed give way to it.
@@ -1857,9 +1857,9 @@ proves the trusted pipeline end to end; co-op builds on it.
     proposed reads "NAME is on a Big Challenge", the runner gets a notice.
   - **End Event and Restart Event** (`eventvote.cpp`): the menu's rows send the END / RESTART requests; the server's
     grant is a flag of the asker's slot in a frame (`kNetSlotEndEvent`, `kNetSlotRestart`), the partner's card opens 32
-    ticks later on every machine and its answer is read from its pad: Yes is Cross and Triangle held half a second, No
-    is Triangle, 15 s. With the partner on the server's bot it is accepted at once. No protocol number moved: the flags
-    byte had room.
+    ticks later on every machine and its answer is read from its pad: Yes is Cross and Triangle held half a second; there
+    is no No (Triangle alone is the handplant), 15 s without a Yes close it. With the partner on the server's bot it is
+    accepted at once. No protocol number moved: the flags byte had room.
   - **Restart** starts the event's handler anew in the same segment (heat 1, new line-ups: about 3 s, against 18 to 20 s
     for a new segment); not offered past the segment's 5th heat (8 at most, 3 needed). A peak run, whose segment is one
     run, is started again by the hub (`boundary quit arg 17`). **End** is `arg 16`: both to the mountain, no medal.
@@ -1872,6 +1872,39 @@ proves the trusted pipeline end to end; co-op builds on it.
   - **A card's row of three buttons:** the game's text line holds two pictures (six pieces); `ButtonLine` goes on in a
     second line after them.
   - `ctm_session.py` scenarios `objects`, `endings`, `challenge`, `eventvote`, `eventaway`, `eventquit`.
+- **COSCREEN's notes** (fork pc/net/edgemark.cpp, pc/ctm/coopsign.cpp, new; spectate.cpp, teamui.cpp, teams.cpp,
+  format.cpp, race.cpp; pc/ctm/coophud.cpp, event.cpp, coopmission.cpp's `PcCtmMissionNowOf`; the hub's `ready` call):
+  - **Between heats 12 s** (`kStandMs` in event.cpp, the server's and both clients' own count from the confirmed end).
+  - **The final results wait for both players, by the hub:** the event's server has ended by then and the next one loads,
+    so `POST /v1/career/session/ready {segment}` tells the partner's session (`coop.partner_ready`). At most 30 s from
+    the first list: the count used to start before the podium, so the results were cut or never seen. The awards' list
+    goes on by itself after 12 s. No hub, an old hub (404) or a partner away: a press leaves at once.
+  - **Rows came before their panel** because our fill took the texts' animation off (`deleteAnimation`) and set them
+    opaque. It now leaves both alone and sets red, green and blue only, each frame. `SSX3_TABLE_LOG=1` logs the
+    opacities of an entrance.
+  - **A co-op peak run's HUD is the solo run's:** the game takes the goal away and shows OPPONENT for any two riders
+    (cOVStateHUD1P::onUpdate). `PcCtmCoopHudFlags` puts the solo flags back, in the hook that follows it. The partner's
+    score stands under the goal, green once it has it: the lower score decides both medals. Without a medal the
+    results say who missed the goal, and the goal (`PcCtmPeakRunMissed`).
+  - **The partner's marker** (`PcEdgeMarkStep`, no game in it): an angle round a rounded frame inside the picture's
+    edge; behind the camera the direction turns down to the bottom's middle, so left and right meet there and nothing
+    flips. A damped spring in steps of 1/480 s with its target moved evenly over the frame, and a speed limit
+    (`kPcEdgeMarkSpeed`): the same way at any frame rate. Between ticks the pacer moves it as a world mark with a
+    made-up matrix (a point one unit ahead of a camera along z). `SSX3_MARK_LOG=1` logs each frame.
+  - **The list is filled again when a player presses on it:** the menu's row and a peak run's colours are set each frame,
+    or they go back to the game's. A long name stands smaller (to 4/5, then ".."), its size set each frame too: the
+    entrance puts the texts' own back.
+  - **A button in a card's text needs a space after it:** the game reads a picture's name up to the next space, and a
+    name without a picture is a null read (the triangle token with a colon right after it ended the game). `ButtonLine` puts one in.
+  - `ctm_session.py --scenario start,partner` rides the marker, the challenge's sign, its pass and its fail.
+    `points` rides the Peak 1 points run (careers `peaks`: a new one has it locked), `pointsmiss` one that a rider misses; `both` has both riders on a
+    challenge at once (the sign then stands under one's own goal, count and height).
+  - **The marker is name, distance, arrow from the top down,** the arrow always as far under the last line: over the
+    rider it points down at them, at the edge it turns to them. Texts over the world take the duo's colour lighter
+    (`PcTeamsLight`) and a dark edge all round (`PcTeamOutlined`); the tables keep the plain colour.
+  - **What the collectible's counter takes off the HUD for a moment** (`renderFilterMask` of the HUD's rider: the place,
+    the goal, the scores to beat) takes ours at the same corner with it.
+  - **A countdown has one form,** `PcCountText`'s "0:19", three spaces after its words: the cards, the tables, the wait.
 - **Before co-op:** K1-K4 and K9. K5-K8 can run beside K9-K10 (other files).
 - **Later:** model B (v2 CTM8, after P4b), a warm server across segments if boundaries feel slow (K0: 3-4 s after
   the server is up, Linux and Windows alike, 2.5 s of it the go's clock sync), re-checking solo logs (b) if the box ever runs short.

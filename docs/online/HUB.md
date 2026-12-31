@@ -5779,6 +5779,9 @@ the rest of CTM; solo sessions, their events and parties for other modes are unc
   rider's) once the staying rider's Big Challenge is over (60 s at most), both commits stored, and the next segment
   is co-op at L, start -1. A dropped rider whose client comes back in the same process rides on in the same segment
   (round CTMDROP1, section 95).
+- **Done with an event's results:** `POST /v1/career/session/ready {segment}` (round COSCREEN): the partner's session
+  then shows `coop.partner_ready` for that segment. The results stay until both are done, 30 s at most (the client's
+  clock). An older hub refuses the call: a press then leaves at once, as before.
 - **Park lines:** `[ctm] park slot S kind drop|lodge location L race_tick T commit C`: commit C is that career's last
   in the segment; the hub stores later commits for the riding career alone (`store_one`), and the segment's end
   commit too.
