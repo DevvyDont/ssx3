@@ -89,6 +89,7 @@ enum {
 struct Cfg {
     int on;                         ///< a Freestyle event segment runs (PcCtmTrickBegin)
     int coop;                       ///< round K11b: "career 2", the duo
+    int podiumPair;                 ///< round COFLOW: "career_podium 1", the podium's two are the sheet's first duo
 };
 Cfg sCfg;
 
@@ -336,6 +337,7 @@ extern "C" void PcCtmTrickBegin(const PcRaceDesc* d)
         return;
     sCfg.on = 1;
     sCfg.coop = d->ctm.on == 2;
+    sCfg.podiumPair = d->ctm.podiumPair;
     if (sCfg.coop)
         HostLog("ctm", "event segment: location %d, the career's %s in co-op (path 0: cGMBigAirHandler's heats; the "
                 "duo's score, both riders' points added, against its five simulated scores doubled; the duo's medal "
@@ -399,9 +401,10 @@ extern "C" int PcCtmTrickHeatEnd(int run, int tick, int place, int next, const c
  * handler's own ranking reads "gold beats twice the 1st, silver twice the 2nd, bronze twice the 3rd, heats 1-2
  * qualify at twice the 3rd". A simulated rider the game named after the partner's character takes the line-up's next
  * one (iCharacters 6), so no bar wears a human's name. No draw of its own: the game's line-up and scores stay the solo
- * event's (the same seed gives the same five, doubled). Round COFLOW: the two best of the final, whom the game then
- * loads for the podium (cGMBigAirHandler::init), take the characters of the sheet's first duo (PcTeams' team 1), so
- * that duo stands together on its step (pc/net/podium.cpp).
+ * event's (the same seed gives the same five, doubled). Round COFLOW, with
+ * "career_podium 1": the two best of the final, whom the game then loads for the podium (cGMBigAirHandler::init),
+ * take the characters of the sheet's first duo (PcTeams' team 1), so that duo stands together on its step
+ * (pc/net/podium.cpp).
  */
 extern "C" void PcHook_career_coop_podium(struct cGMBigAirHandler* h)
 {
@@ -423,7 +426,7 @@ extern "C" void PcHook_career_coop_podium(struct cGMBigAirHandler* h)
         }
     const PcTeamTable* t = PcTeams();
     int best[2] = {0, 0};
-    if (t && t->teams > 1 && t->team[1].riders == 2 && t->team[1].rider[0].rider < 0) {
+    if (sCfg.podiumPair && t && t->teams > 1 && t->team[1].riders == 2 && t->team[1].rider[0].rider < 0) {
         for (int i = 1; i <= kSims; i++)
             cGameModeMan::uiFinalScores[i] = h->uiScore[kHeats - 1][i];
         const unsigned int own = cGameModeMan::uiFinalScores[0];

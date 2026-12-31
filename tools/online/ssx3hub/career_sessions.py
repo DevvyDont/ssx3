@@ -170,6 +170,8 @@ class CtmSegment:
                       f"slot 1 ctrl 1 char {p1.character} cheat 0 map 0 flags 0x03 camera 0 aux 0 name {name1}"]
             lines += [f"slot {s} ctrl 0 char {self.ai_chars[s - 2]} cheat 0 map 0 flags 0x02 camera 0 aux 0 name "
                       + "0" * 24 for s in range(2, 2 + ai)]
+            if self.location in CTM_TRICK_COURSES and not self.event:
+                lines.append("career_podium 1")     # round COFLOW: the podium's two riders: the sheet's first duo
         elif len(self.parts) == 2:              # round K9: a co-op world (two humans, two careers)
             p1 = self.parts[1]
             name1 = p1.acc.name.encode("ascii", "replace")[:12].hex().ljust(24, "0")

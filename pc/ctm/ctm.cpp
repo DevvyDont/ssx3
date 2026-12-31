@@ -566,6 +566,8 @@ extern "C" int PcCtmParseKey(const char* key, const char* a, PcCtmDesc* c)
     if (!strcmp(key, "career_skip_station"))   // round K6: <cmd> <location> (the world scripts' UserSelect 3 or 4)
         return sscanf(a, "%d %d", &c->skipCmd, &c->skipLocation) == 2 && (c->skipCmd == 3 || c->skipCmd == 4)
                && c->skipLocation >= 0 && c->skipLocation < 23;
+    if (!strcmp(key, "career_podium"))          // round COFLOW
+        return sscanf(a, "%d", &c->podiumPair) == 1 && (c->podiumPair == 0 || c->podiumPair == 1);
     if (strcmp(key, "career_rec"))
         return -1;
     int slot, m = 0;
@@ -592,6 +594,8 @@ extern "C" int PcCtmFormat(const PcCtmDesc* c, char* buf, int size, int n)
         n = Add(buf, size, n, "career_commit %d\n", c->commitTicks);
     if (c->skipCmd)
         n = Add(buf, size, n, "career_skip_station %d %d\n", c->skipCmd, c->skipLocation);
+    if (c->podiumPair)
+        n = Add(buf, size, n, "career_podium 1\n");
     return n;
 }
 

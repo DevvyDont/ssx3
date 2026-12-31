@@ -24,6 +24,8 @@ enum {
  *                                shared credit (CTM3_TECH.md 11: either one's collectible counts for both careers)
  *   career_rec <slot> <hex64>    that human's career, named by its hash (the career file's, 0x50; one per human)
  *   career_commit <ticks>        a world segment's commit interval (60 or more; absent: kPcCtmCommitDefault)
+ *   career_podium 1              round COFLOW: a co-op Freestyle event's two podium riders are the sheet's first duo
+ *                                (pc/ctm/event_trick.cpp; absent: the game's own two, as every kept log before it)
  */
 typedef struct PcCtmDesc {
     int on;                                         ///< "career 1" (2: round K9's co-op world, two careers)
@@ -31,6 +33,7 @@ typedef struct PcCtmDesc {
     unsigned char rec[kPcCtmSlots][kPcCtmHashBytes];    ///< each human's career hash
     int commitTicks;                                ///< career_commit (0: the default)
     int skipCmd, skipLocation;                      ///< round K6: career_skip_station <cmd> <location> (cmd 0: none)
+    int podiumPair;                                 ///< round COFLOW: career_podium
 } PcCtmDesc;
 
 struct PcRaceDesc;
