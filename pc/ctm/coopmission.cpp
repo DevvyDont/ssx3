@@ -104,6 +104,7 @@
 #include "world.h"
 
 extern "C" bool cOVStateManager_pauseOverlayActive(void);
+extern "C" unsigned long long HostMonotonicNs(void);
 extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's
 extern "C" int atoi(const char* s);
 extern void* cWScriptMan_TheWScriptMan;
@@ -228,6 +229,7 @@ struct MCfg {
     int answered[kRiders];
     int answeredSerial[kRiders];    ///< the offer this machine answered last (one answer per offer)
     int keyHeld;                    ///< the card's Cross or Triangle still held
+    unsigned long long shownNs;     ///< round COCHAL: the card was drawn then (CardShown)
     int answerDelay;                ///< frames an offer shows before the test's answer (SSX3_CTM_COOP_ANSWER_DELAY)
     int lead;                       ///< the server's lead (kLeadTicks; SSX3_CTM_COOP_LEAD, a test of the late echo)
     int passTest[kRiders];          ///< SSX3_CTM_COOP_PASS_TEST="tick0,tick1": rider k's running challenge passed then
@@ -1389,6 +1391,12 @@ extern "C" int PcHook_career_mission_end(struct cWScriptMission* m, int pass)
     return 1;
 }
 
+/** This player's challenge card is the one on the screen (a quarter second for dropped pictures): it has the pad. */
+static bool CardShown()
+{
+    return sC.shownNs && HostMonotonicNs() - sC.shownNs < 250000000ull;
+}
+
 extern "C" void PcCtmMissionFrame(struct cGame* game)
 {
     if (!sC.on || !On())
@@ -1425,8 +1433,9 @@ extern "C" void PcCtmMissionFrame(struct cGame* game)
         void* in = SSXApp->Inputs[0];
         const int next = in && cInput_getState(in, kUiNext), prev = in && cInput_getState(in, kUiPrevious);
         // round COCHAL: the pause menu over the card has the pad (its Cross answered the card too), and so has the
-        // Start that opens it (the UI's Next is Cross or Start: it began the challenge)
-        const int menu = (SSXApp->Game && SSXApp->Game->UI && cOVStateManager_pauseOverlayActive())
+        // Start that opens it (the UI's Next is Cross or Start: it began the challenge), and the partner's Transport
+        // or gate, whose card is drawn before this one
+        const int menu = !CardShown() || (SSXApp->Game && SSXApp->Game->UI && cOVStateManager_pauseOverlayActive())
             || (in && (cInput_getState(in, kUiStart) || cInput_getState(in, kMenuButton)));
         if (!menu && sM.offer[view] >= 0 && sC.answeredSerial[view] != sM.serial[view] && !sC.keyHeld
             && (next || prev)) {
@@ -1686,7 +1695,7 @@ extern "C" void PcCtmMissionLocationLeft(int rider)
 extern "C" int PcCtmMissionCardOpen(void)
 {
     const int view = PcNetViewRider();
-    return sC.on && On() && view >= 0 && view < kRiders && sM.offer[view] >= 0;
+    return sC.on && On() && view >= 0 && view < kRiders && sM.offer[view] >= 0 && CardShown();
 }
 
 extern "C" int PcCtmMissionCard(struct PcCard* c)
@@ -1706,5 +1715,6 @@ extern "C" int PcCtmMissionCard(struct PcCard* c)
     }
     c->key = 20 << 24 | (sM.offerTick[view] & 0xFFFFFF);
     c->sound = kPcUiAsk;
+    sC.shownNs = HostMonotonicNs();
     return 1;
 }
