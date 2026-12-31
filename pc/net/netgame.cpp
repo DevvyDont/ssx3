@@ -591,6 +591,8 @@ extern "C" void PcNetServerStandby(void)
     while (fgets(line, sizeof line, stdin)) {
         line[strcspn(line, "\r\n")] = 0;
         if (!strcmp(line, "go")) {
+            const char* every = getenv("SSX3_NET_LOG");     // (Boot read the waiting server's)
+            g.logEvery = every ? atoi(every) : 0;
             fprintf(stderr, "[net] server: standby: taken after %.1f s\n", (PlatNetNowNs() - t0) / 1e9);
             return;
         }
