@@ -807,9 +807,16 @@ extern "C" void PcHubLoadGameFrame(struct cGame* game)
 {
     if (gLoad.cross == 1 && game)
         game->FadeTimer = 0.0f;         // the race's fade from black: the loading screen covers its first frames
+}
+
+/** The views' render (prerace.cpp's game_render_views). */
+extern "C" void PcHubLoadRenderViews(struct cGame* game)
+{
     // round K13b: a career world segment has no intro: its HUD (the speed, the cash, the boost meter) would show
     // through the dissolve, so this frame's render draws no UI pass while the screen covers it (PcHubLoadRenderTop
-    // puts the toggle back). Presentation only, as pc/net/dropin.cpp's held frames; a debug menu's own toggle stays.
+    // puts the toggle back; round COCHAL: set at the render, not in the frame's update: a rollback point taken there
+    // held it, and a rollback to that point left the whole segment with no HUD and no cards). Presentation only, as
+    // pc/net/dropin.cpp's held frames; a debug menu's own toggle stays.
     if ((gLoad.cross == 1 || gLoad.cross == 2) && game && gLoad.desc.ctm.on && gLoad.desc.fr.on
         && !cRenderToggles_m_DisableHUD) {
         cRenderToggles_m_DisableHUD = 1;

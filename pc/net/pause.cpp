@@ -115,7 +115,8 @@ enum {
  * sessionicon (an S), mapicon (peaks), messicon (an envelope), radioicon (headphones).
  */
 char kEndIcon[] = "rstarticon";
-char kEndIconSolo[] = "sessionicon";    ///< round SR1: End Match's beside a solo event's Restart (rstarticon is its)
+char kEndIconSolo[] = "sessionicon";    ///< round SR1: End Match's beside a solo event's Restart (rstarticon is its);
+                                        ///< round COCHAL: End Event's beside Restart Event, Quit Challenge's
 const char kEndLabel[] = "End Match";  ///< the rows' case ("Return", "Options", "Quit")
 const char kEndEvent[] = "End Event", kRestartEvent[] = "Restart Event";   ///< round COCHAL
 const char kStopLabel[] = "Stop Watching";  ///< round SV1: a live spectator's Quit (back to the lobby)
@@ -357,6 +358,8 @@ extern "C" int PcHook_pause_live(struct cGame* game)
  */
 extern "C" void PcHook_pause_menu(int* options, int* count)
 {
+    static char* sHexagon = gMenuItemIcons[kOptQuitChal];   // round COCHAL: Quit's too, and the PDA has one: offline
+    gMenuItemIcons[kOptQuitChal] = sHexagon;                // that menu has no Quit, here Quit's row takes it
     if (TestRows(options, count)) {
         EndIcon(options, *count);
         return;
@@ -380,6 +383,7 @@ extern "C" void PcHook_pause_menu(int* options, int* count)
             options[n++] = kOptQuitChal;
             options[n++] = kOptQuit;
             *count = n;
+            gMenuItemIcons[kOptQuitChal] = kEndIconSolo;
             return;
         }
         if (!PcCtmMissionHolds(PcNetViewRider()))

@@ -2168,7 +2168,8 @@ def take(r, k, card=False):
         r.step(f"{c.name} is offered a Big Challenge", False)
         return None
     c.mark = log.mark()
-    time.sleep(1.0 / r.a.speed)
+    rx = r"\[card\] (?:sound: question .* for|shown:) \"BIG CHALLENGE"
+    r.step(f"{c.name} sees its card", r.until(lambda: c.log.find(rx, c.page), 6), "")
     if card:
         c.shot("card")
     c.send("press cross")
@@ -2286,22 +2287,24 @@ def challenge(r):
     m = r.until(lambda: log.find(r"offered to rider 0 at tick") and log.find(r"offered to rider 1 at tick"), 60)
     r.step("both are offered a Big Challenge", m, "")
     t = r.ticks()
-    r.until(lambda: r.ticks() > t + 420, 30)
+    r.until(lambda: r.ticks() > t + 300, 30)
+    for c in (a, b):
+        rx = r"\[card\] (?:sound: question .* for|shown:) \"BIG CHALLENGE"
+        r.step(f"{c.name} sees its card", c.log.find(rx, c.page), "")
     for k, c in enumerate((a, b)):
         c.shot("card_stopped")
         v = speed_of(r, c, k)
         r.step(f"{c.name} stands while its card asks", 0 <= v < 40, f"{v:.1f} units in a second")
-    t = r.ticks()
-    r.until(lambda: r.ticks() > t + 600, 30)
+    r.until(lambda: r.ticks() > 960 + 1000, 30)
     r.step("the card waits past the old 15 s", not log.find(r"not answered in"), "")
     a.send("press triangle")
     r.step("a No lets go", r.until(lambda: log.find(r"rider 0 declined Big Challenge"), 10), "")
     t = r.ticks()
+    b.send("press cross")
+    r.step("the partner starts its", r.until(lambda: log.find(r"rider 1 started Big Challenge 75677106"), 10), "")
     r.until(lambda: r.ticks() > t + 180, 20)
     v = speed_of(r, a, 0)
     r.step(f"{a.name} rides on", v > 40, f"{v:.1f} units in a second")
-    b.send("press cross")
-    r.step("the partner starts its", r.until(lambda: log.find(r"rider 1 started Big Challenge 75677106"), 10), "")
     time.sleep(3)
     b.send("press start")
     time.sleep(2)
@@ -2314,7 +2317,7 @@ def challenge(r):
     r.step("the runner's Transport and Session are refused", not log.find(r"proposes a Transport|session point", mark)
            and r.running(was), "")
     m = propose(r, a, 5, -1, "")
-    r.step("the partner's Transport is refused: it is told why", r.until(lambda: log.find(r"on a Big Challenge", m), 8),
+    r.step("the partner's Transport is refused: it is told why", r.until(lambda: log.find(r"not asked: rider 1 has a Big Challenge", m), 8),
            "")
     time.sleep(0.6)
     a.shot("transport_busy")
@@ -2324,7 +2327,12 @@ def challenge(r):
     time.sleep(3)
     n = seen(r, 1, "75677106", "runs", 6)
     r.step("its gates again on both screens", n and n[0] == n[1] and n[0][2] > 0 and n[0][3] == 0, f"{n}")
-    m = r.until(lambda: log.find(r"rider 1's Big Challenge 75677106 failed at tick"), 240)
+    b.send("auto 0", "pad 22=1")                # (seated at the start until it pushes off)
+    time.sleep(2)
+    b.send("pad", "auto 1")
+    m = r.until(lambda: log.find(r"rider 1's Big Challenge 75677106 failed at tick"), 180)
+    r.step("the partner rode through its gates: none tripped or taken", log.find(r"rider 0 touches \S+ of rider 1's Big "
+                                                                                r"Challenge 75677106: passed"), "")
     r.step("missed: the retry card", m, "")
     if m:
         t = r.ticks()

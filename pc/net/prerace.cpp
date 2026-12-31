@@ -73,6 +73,7 @@ extern "C" float sqrtf(float x);
 extern "C" unsigned int BXrandom[6];            // bx/bxrandom.cpp: the presentation's generator (cBxPseudoRng)
 extern "C" void PcNetMatchRenderTop(struct cGame* game);       // pc/net/match.cpp
 extern "C" void PcNetMatchStandingsDraw(struct cGame* game);   // pc/net/match.cpp (round HS2)
+extern "C" void PcHubLoadRenderViews(struct cGame* game);      // pc/hub/hubload.cpp
 extern "C" void PcHubLoadRenderTop(struct cGame* game);        // pc/hub/hubload.cpp (round LS: the crossfade)
 extern "C" void PcHubLoadTransition(float* alpha);              // pc/hub/hubload.cpp (round LS: the crossfade)
 extern "C" int PcHubLoadCovering(void);                         // pc/hub/hubload.cpp (round FR)
@@ -477,6 +478,7 @@ extern "C" void PcHook_game_render_views(struct cGame* game)
     PcTracksCameraRender(game);     // round T5F14: the eye's catch-up after a snap (pc/tracks/tubecam.cpp)
     PcThumbCamRender(game);         // round TH: a thumbnail camera stands in (pc/tracks/thumbcam.cpp)
     PcNetMatchStandingsDraw(game);  // round HS2: the heat standings' online columns, before the UI is drawn
+    PcHubLoadRenderViews(game);     // round K13b: no UI under the loading screen's dissolve (pc/hub/hubload.cpp)
     PcNetDropInRenderViews(game);   // round HB2: a drop-in's held riders: no UI, the paused frames' camera (dropin.cpp)
     if (!s.on || !game || !game->ViewMan)
         return;
