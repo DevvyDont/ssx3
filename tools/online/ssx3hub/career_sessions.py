@@ -54,7 +54,7 @@ CTM_OPEN = "career_open:"   # round K15: meta keys: a segment under way ([accoun
 CTM_WHERE_RE = re.compile(r"\[ctm\] AI tick \d+: the career's location (-?\d+) -> (-?\d+)")
 CTM_OVER_RE = re.compile(r"\[ctm\] event over: (.*)")
 CTM_GONE_RE = re.compile(r"\[ctm\] gone at the end: slots (\d+)")      # round CTMDROP1: an event's lost players
-CTM_PARK_RE = re.compile(r"\[ctm\] park slot (\d) kind (lodge|drop) location (-?\d+) race_tick (-?\d+) commit (\d+)")
+CTM_PARK_RE = re.compile(r"\[ctm\] park slot (\d) kind (drop) location (-?\d+) race_tick (-?\d+) commit (\d+)")
 # Round K12b (CTM3_TECH.md 5.6): a dropped co-op member's Continue while its partner rides the world on: its new game
 # connects to the running segment with the same token and joins from the partner's snapshot (the server decides; it
 # regroups itself when the join cannot run or fails). The server's line once its rider rides again:
@@ -63,13 +63,14 @@ CTM_UNPARK_RE = re.compile(r"\[ctm\] unpark slot (\d) race_tick (-?\d+)"
 # The user's call (2026-12-22, after K12c): off by default for 0.10.0 (its residual risk: CTM3_TECH.md 5.6), so every
 # Continue regroups; 1 turns it on (tests), with the server's SSX3_NET_SNAPJOIN=1.
 CTM_SNAPJOIN = os.environ.get("SSX3_HUB_SNAPJOIN", "0") == "1"
-# Round LODGE1: a member back from its lodge while its partner rides on joins the running segment from its own snapshot
-# (its game keeps one as it leaves); SSX3_HUB_LODGEJOIN=0: every return regroups.
-CTM_LODGEJOIN = os.environ.get("SSX3_HUB_LODGEJOIN", "1") == "1"
 # Round COFLOW: a co-op session's next server boots and waits while a segment is ridden; SSX3_HUB_STANDBY=0: none.
 CTM_STANDBY = os.environ.get("SSX3_HUB_STANDBY", "1") == "1"
 CTM_SNAPJOIN_S = 150                    # a snapshot join's member not riding again by then: the regroup (K12's)
 CTM_LODGES = range(17, 22)              # round K12: the lodges' locations (a lodge's door: UserSelect 4)
+# Round COLODGE: a co-op session's lodge is one place for both (CtmSession.shared).
+CTM_LODGE_MENUS = ("lodge", "equip", "buy", "attributes", "details", "riders")      # where a rider is in it
+CTM_LODGE_GONE_S = 4                    # a rider's game silent this long is not there (its link lost, its game closed)
+CTM_LODGE_STANDBY_S = 600               # the next segment's server waits this long for a visit's end
 
 
 def ctm_trick_event(loc):
@@ -279,23 +280,6 @@ class CtmSegment:
                  f"{f' (it waited {time.monotonic() - self.standby.since:.0f} s)' if ahead else ''}, career "
                  f"{self.start_hash[:12]}; log {self.log_path}")
 
-    def career_to_server(self, slot, h):
-        """Round LODGE1, under LOCK: career H (slot SLOT's, as its lodge left it) into the running segment: its file
-        beside the segment's own, then the server's control line. @return False when it could not be written"""
-        data = career.CTM.store.file(h)
-        try:
-            if data is None:
-                raise OSError("not in the store")
-            with open(os.path.join(self.dir, "careers", f"{h}.ssx3car"), "wb") as f:
-                f.write(data)
-            with open(os.path.join(self.dir, "server.ctl"), "a") as f:
-                f.write(f"career {slot} {h}\n")
-        except OSError as e:
-            core.log(f"ctm {self.sess.id}: segment {self.number}: career {h[:12]} for slot {slot}: {e}")
-            return False
-        core.log(f"ctm {self.sess.id}: segment {self.number}: slot {slot} comes back on career {h[:12]}")
-        return True
-
     def read_log(self):
         """The server log's new lines since the last read (whole lines only)."""
         try:
@@ -343,7 +327,7 @@ class CtmSegment:
                 f"commit {seq}")
             if part is not None:
                 with core.LOCK:
-                    self.sess.on_park(part.acc, kind, loc)
+                    self.sess.on_park(part.acc, loc)
             self.store_pairs()
             return
         m = CTM_UNPARK_RE.search(line)
@@ -702,6 +686,7 @@ class CtmSession:
         self.away, self.lodge, self.order_by = {}, {}, {}   # round K12: co-op members away (account -> dropped,
         self.rejoin = set()                                 # lodge, joining), a lodge's door, its orders; back next
         self.standby = None                                 # round COFLOW: the next segment's server, waiting
+        self.shared = None                                  # round COLODGE: both in the lodge (lodge_open)
 
     def members(self):
         """Round K9: the session's players (the partner too in co-op)."""
@@ -738,17 +723,13 @@ class CtmSession:
         for a in self.members():
             core.S.push(a, "career.session", {"session": self.json(a)})
 
-    def on_park(self, acc, kind, loc):
+    def on_park(self, acc, loc):
         """Round K12, under LOCK: co-op member ACC parked in the running segment (CTM3_TECH.md 5.6): dropped (its
-        client gone: it may rejoin, POST /v1/career/session/continue) or at a lodge's door (its own lodge, then its
-        Continue rejoins); the partner rides on."""
+        client gone: it may rejoin, POST /v1/career/session/continue); the partner rides on."""
         if acc not in self.members():
             return
-        self.away[acc.id] = "dropped" if kind == "drop" else "lodge"
-        if kind == "lodge":
-            self.lodge[acc.id] = {"location": loc, "arg": 4}
-        core.log(f"ctm {self.id}: {acc.name} {'dropped' if kind == 'drop' else 'is in the lodge'} at location {loc}; "
-                 f"{self.other(acc).name} rides on")
+        self.away[acc.id] = "dropped"
+        core.log(f"ctm {self.id}: {acc.name} dropped at location {loc}; {self.other(acc).name} rides on")
         self.push_all()
 
     def on_unpark(self, acc, part):
@@ -788,17 +769,12 @@ class CtmSession:
         server regroups itself when the join cannot run). @return the reply's word"""
         seg = self.cur
         how = self.away.get(acc.id)
-        if (snapjoin and ((CTM_SNAPJOIN and how == "dropped") or (CTM_LODGEJOIN and how == "lodge"))
+        if (snapjoin and CTM_SNAPJOIN and how == "dropped"
                 and self.state == "running"
                 and seg is not None and seg.kind == "world" and seg.state == "running" and not seg.boundary
                 and len(seg.parts) == 2
                 and acc.id in seg.tokens):
-            part = next(x for x in seg.parts if x.acc is acc)
-            if how == "lodge" and part.last_hash != self.hash_of(acc) and not seg.career_to_server(
-                    part.slot, self.hash_of(acc)):
-                return self.regroup(acc, why, snapjoin=False)
             self.away[acc.id] = "snapjoin"
-            self.lodge.pop(acc.id, None)
             seg.joins[acc.id] = seg.joins.get(acc.id, 0) + 1    # (its client takes the segment it left again)
             self.snapjoin[acc.id] = time.monotonic()
             self.rejoin.add(acc.id)             # (a fallback regroup: it rides the next segment)
@@ -808,8 +784,7 @@ class CtmSession:
             except OSError:
                 pass
             core.log(
-                f"ctm {self.id}: {acc.name} rejoins ({why}): joins segment {seg.number} from "
-                f"{'its own' if how == 'lodge' else 'its partner'} snapshot")
+                f"ctm {self.id}: {acc.name} rejoins ({why}): joins segment {seg.number} from its partner's snapshot")
             core.S.push(acc, "career.segment", {"session": self.json(acc)})
             self.push_all()
             return "snapjoin"
@@ -840,7 +815,9 @@ class CtmSession:
         stay = self.other(acc)
         if acc is self.acc:
             self.acc, self.character, self.hash = self.partner, self.character2, self.hash2
-        self.partner, self.character2, self.hash2 = None, None, None
+        self.partner, self.character2, self.hash2, self.shared = None, None, None, None
+        if stay.id in self.order_by:            # round COLODGE: the order of the one who stays is the session's now (its
+            self.order = self.order_by.pop(stay.id)     # result moves the career on: ctm_shop)
         for d in (self.away, self.lodge, self.order_by):
             d.pop(acc.id, None)
         self.rejoin.discard(acc.id)
@@ -861,6 +838,14 @@ class CtmSession:
             me = acc if acc is not None else self.acc
             out["coop"] = {"partner": other.name, "slot": 0 if mine else 1,
                            "character": self.character2 if mine else self.character}
+            if self.shared is not None and self.state == "parked":      # round COLODGE: both in the lodge
+                sh = self.shared
+                out["coop"]["lodge"] = {
+                    "you": {"menu": sh["menu"].get(me.id, ""), "ready": me.id in sh["ready"],
+                            "from": sh["from"][me.id]},
+                    "partner": {"menu": sh["menu"].get(other.id, ""), "ready": other.id in sh["ready"],
+                                "here": other.id in sh["here"], "from": sh["from"][other.id],
+                                "career": self.hash_of(other)}}
             if self.ready.get(other.id):        # round COSCREEN: done with that event's results
                 out["coop"]["partner_ready"] = self.ready[other.id]
             if self.away.get(other.id):         # round K12: who is away (dropped, in the lodge, joining)
@@ -968,11 +953,83 @@ class CtmSession:
         career.ctm_sessions_keep()
         threading.Thread(target=self.cur.run, daemon=True).start()
 
-    def park(self, why, nxt, station=None):
+    def lodge_open(self, loc, froms=None):
+        """Round COLODGE, under LOCK: both riders are in the lodge at LOC (one asked at its door, the other said yes, or
+        its player was gone): the session parked at that station, each with its own shop and orders, until both are ready
+        (lodge_step). `from`: each career as it came in (the partner view's "new"); FROMS: a restarted hub's."""
+        here = {a.id for a in self.members() if a.events is not None}
+        self.away, self.lodge = {}, {}          # (one who had dropped or stayed in a lodge: it is in this one with it)
+        self.snapjoin, self.rejoin = {}, set()
+        self.park("in the lodge", {"kind": "world", "location": loc, "start": -1}, {"location": loc, "arg": 4},
+                  {"from": {a.id: (froms or {}).get(a.id) or self.hash_of(a) for a in self.members()}, "menu": {},
+                   "ready": set(), "here": here, "since": time.monotonic()})
+
+    def lodge_call(self, acc, menu, ready, alone):
+        """Round COLODGE, under LOCK: ACC is at MENU of the lodge, READY to go back or not; ALONE: it goes on without the
+        partner. @return "" or why not"""
+        sh, other = self.shared, self.other(acc)
+        was = (sh["menu"].get(acc.id), acc.id in sh["ready"], acc.id in sh["here"])
+        sh["menu"][acc.id] = menu
+        sh["here"].add(acc.id)
+        (sh["ready"].add if ready else sh["ready"].discard)(acc.id)
+        if alone and not ready:
+            return "Say you are ready first."
+        if was != (menu, ready, True):
+            if was[1] != ready:
+                core.log(f"ctm {self.id}: {acc.name} is {'ready' if ready else 'not ready'} in the lodge")
+            core.S.push(other, "career.session", {"session": self.json(other)})
+        self.lodge_step(acc if alone else None)
+        return ""
+
+    def lodge_step(self, alone=None):
+        """Round COLODGE, under LOCK: both ready and no order under way: back to the mountain, side by side at the
+        lodge's door. ALONE: that member rides on; the other stays in the lodge (or is gone) and rejoins later."""
+        sh = self.shared
+        if sh is None or self.state != "parked":
+            return
+        going = [alone] if alone else self.members()
+        if any(a.id not in sh["ready"] or (self.order_by.get(a.id) or {}).get("state") == "running"
+               or (career.CTM.equip.get(a.id) or {}).get("state") == "running" for a in going):
+            return
+        st = self.station
+        if alone:
+            other = self.other(alone)
+            here = other.id in sh["here"]
+            self.away[other.id] = "lodge" if here else "dropped"
+            if here:
+                self.lodge[other.id] = dict(st)
+            core.log(f"ctm {self.id}: {alone.name} rides on alone; {other.name} "
+                     f"{'stays in the lodge' if here else 'is gone'}")
+        else:
+            core.log(f"ctm {self.id}: both are ready: out of the lodge")
+        for a in self.members():
+            parties.vote_withdraw(a)
+        self.next = {"kind": "world", "location": st["location"], "start": -1 if alone else CTM_EVENT_SIT,
+                     "skip": (st["arg"], st["location"])}
+        self.state, self.why, self.station, self.shared = "waiting", "", None, None
+        career.CTM.queue.append(self)
+        self.push_all()
+        ctm_pool_step()
+
+    def lodge_sweep(self, now):
+        """Round COLODGE, each second under LOCK: who is no longer there (its partner told: wait or go on), and the
+        waiting server's end after a long visit."""
+        sh = self.shared
+        for a in self.members():
+            if a.id in sh["here"] and a.events is None and now - a.seen > CTM_LODGE_GONE_S:
+                sh["here"].discard(a.id)
+                sh["ready"].discard(a.id)
+                sh["menu"].pop(a.id, None)
+                core.log(f"ctm {self.id}: {a.name} is gone from the lodge")
+                self.push_all()
+        if self.standby is not None and now - sh["since"] > CTM_LODGE_STANDBY_S:
+            self.standby_drop()
+
+    def park(self, why, nxt, station=None, shared=None):
         """Under LOCK: no segment until the player continues (POST /v1/career/session/continue); the port goes back.
         Round K6: STATION ({location, arg}: the world scripts' UserSelect, 4 a lodge door) opens the lodge's orders.
         Round K12: a co-op session parks whole: its members away ride again from the Continue (a member in the lodge
-        keeps its lodge: the station's)."""
+        keeps its lodge: the station's). Round COLODGE: SHARED: both in that lodge (lodge_open)."""
         lodge = next((self.lodge[a] for a in self.lodge if self.away.get(a) == "lodge"), None)
         if station is None and lodge is not None:
             station, nxt = dict(lodge), {"kind": "world", "location": lodge["location"], "start": -1}
@@ -980,7 +1037,9 @@ class CtmSession:
         self.lodge, self.rejoin, self.snapjoin = {}, set(), {}
         self.state, self.why, self.next, self.station = "parked", why, nxt, station
         self.note = next((t for k, t in CTM_NOTES if why.startswith(k)), "")    # round K15
-        self.standby_drop()
+        self.shared = shared
+        if shared is None:
+            self.standby_drop()
         ctm_port_give(self)
         core.log(f"ctm {self.id}: parked ({why}); next: {nxt['kind']} at location {nxt['location']}")
         career.ctm_sessions_keep()
@@ -1052,6 +1111,9 @@ class CtmSession:
                 return self.end("the player's Quit")
             elif kind == "event":
                 return self.park(f"the event at location {loc} comes with a later round", here)
+            elif kind == "station" and self.partner is not None and self.hash2 is not None and arg == 4 \
+                    and loc in CTM_LODGES:
+                return self.lodge_open(loc)     # round COLODGE
             elif kind == "station":
                 return self.park("a station's menu", here, {"location": loc, "arg": arg})
             else:
@@ -1152,6 +1214,14 @@ def ctm_port_take(sess):
 
 def ctm_port_give(sess):
     sess.port = None
+
+
+def ctm_lodge_sweep(now):
+    """Round COLODGE, each second (presence_tick, under LOCK): the shared lodges' riders still there."""
+    if career.CTM is not None:
+        for sess in {id(s): s for s in career.CTM.sessions.values()}.values():
+            if sess.shared is not None and sess.state == "parked":
+                sess.lodge_sweep(now)
 
 
 def ctm_pool_step():

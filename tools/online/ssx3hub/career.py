@@ -255,6 +255,10 @@ def ctm_shop(sess, order, n, acc=None):
         core.log(f"ctm {sess.id}: order {n} {state} in {time.monotonic() - t0:.1f} s"
                  + (f": {done['hash'][:12]} {done['delta']}" if done else f": {why}"))
         core.S.push(acc, "career.session", {"session": sess.json(acc)})
+        if sess.shared is not None:             # round COLODGE: the partner sees what is new; both ready: they go
+            other = sess.other(acc)
+            core.S.push(other, "career.session", {"session": sess.json(other)})
+            sess.lodge_step()
 
 
 def ctm_route(method, p, acc, body):
@@ -262,6 +266,7 @@ def ctm_route(method, p, acc, body):
     POST /v1/career/sessions {character} (a solo session: the new career first when none), GET /v1/career/session,
     POST /v1/career/session/continue {location?, start?} (a parked session's next segment), POST
     /v1/career/session/ready {segment} (round COSCREEN: co-op: done with that event's results), POST
+    /v1/career/session/lodge {menu, ready, alone?} (round COLODGE: both in the lodge: where, ready to go back), POST
     /v1/career/session/rider {character} (round K18: who rides on from a lodge's door), DELETE
     /v1/career/session (the session ends after its segment's end commit: the hub's end), GET
     /v1/career/file?hash=H (the player's own career file, read only). @return the reply, or None (not a CTM call)"""
@@ -379,6 +384,21 @@ def ctm_route(method, p, acc, body):
             other = sess.other(acc)
             core.S.push(other, "career.session", {"session": sess.json(other)})
         return {"session": sess.json(acc)}
+    if p == ["v1", "career", "session", "lodge"] and method == "POST":
+        # round COLODGE: where this co-op player is in the lodge, ready to go back or not, or going on alone
+        menu, ready, alone = body.get("menu"), body.get("ready"), body.get("alone", False)
+        if menu not in career_sessions.CTM_LODGE_MENUS or not isinstance(ready, bool) or not isinstance(alone, bool):
+            raise core.Fail(400, "bad_request", "menu, ready, alone")
+        if sess is None or sess.shared is None or sess.state != "parked":
+            raise core.Fail(409, "not_together", "You are not in the lodge together.")
+        if ready and core.S.maintenance:
+            raise core.Fail(503, "maintenance", core.S.maintenance)
+        if ready and ctm_elsewhere(acc):
+            raise core.Fail(409, "busy", "Leave your lobby or event first.")
+        why = sess.lodge_call(acc, menu, ready, alone)
+        if why:
+            raise core.Fail(409, "not_ready", why)
+        return {"session": sess.json(acc)}
     if p == ["v1", "career", "session", "continue"] and method == "POST":
         if sess is not None and sess.partner is not None and acc.id not in sess.away \
                 and sess.state in ("waiting", "starting", "running"):
@@ -387,6 +407,8 @@ def ctm_route(method, p, acc, body):
             return {"session": sess.json(acc)}
         if sess is None or sess.state != "parked":
             raise core.Fail(409, "not_parked", "No career session waits.")
+        if sess.shared is not None:             # round COLODGE: nobody is taken out of the lodge by the other's Continue
+            raise core.Fail(409, "together", "You leave the lodge together.")
         if any(ctm_elsewhere(a) for a in sess.members()):       # (round K15)
             raise core.Fail(409, "busy", "Leave your lobby or event first." if ctm_elsewhere(acc)
                             else "Your partner is busy.")
@@ -659,6 +681,9 @@ def ctm_file_call(acc, query):
         sess = CTM.sessions.get(acc.id)
         mine = sess is not None and sess.partner is not None and sess.cur is not None \
             and h in [part.loaded for part in sess.cur.parts]
+        if not mine and sess is not None and sess.shared is not None:   # round COLODGE: the partner's in the lodge
+            other = sess.other(acc)
+            mine = h in (sess.hash_of(other), sess.shared["from"][other.id])
     data = CTM.store.file(h) if mine else None
     if data is None:
         return 404, {"error": "not_found", "message": "No such career of yours."}
@@ -710,6 +735,7 @@ def ctm_sessions_keep():
             else seg.location
         out.append({"host": s.acc.id, "character": s.character, "partner": s.partner.id if s.partner else None,
                     "character2": s.character2, "location": place if 0 <= place < career_sessions.CTM_LOCATIONS else 17,
+                    "lodge": {str(a): h for a, h in s.shared["from"].items()} if s.shared else None,
                     "at": int(time.time())})
     CTM.store.meta_set("career_sessions", out)
 
@@ -731,6 +757,8 @@ def ctm_sessions_back(max_age=86400):
         s.next = {"kind": "world", "location": k["location"], "start": -1}
         for a in s.members():
             CTM.sessions[a.id] = s
+        if coop and k.get("lodge") and k["location"] in career_sessions.CTM_LODGES:     # round COLODGE: in the lodge still
+            s.lodge_open(k["location"], {int(a): h for a, h in k["lodge"].items()})
         n += 1
         core.log(
             f"ctm {s.id}: {' and '.join(a.name for a in s.members())}'s session from before the restart: parked at "

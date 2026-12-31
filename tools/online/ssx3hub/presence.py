@@ -3,7 +3,7 @@ game left behind is dropped.
 """
 import time
 
-from . import core, parties, trackvote
+from . import career_sessions, core, parties, trackvote
 
 
 def leave_everything(acc):
@@ -56,6 +56,8 @@ def presence_tick():
     they have the time-out again to come back."""
     while not core.STOP.is_set():
         time.sleep(1)
+        with core.LOCK:
+            career_sessions.ctm_lodge_sweep(time.monotonic())   # round COLODGE
         if core.ARGS.member_timeout > 0:
             with core.LOCK:
                 presence_sweep(time.monotonic())
