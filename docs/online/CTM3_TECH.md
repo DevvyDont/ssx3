@@ -1790,6 +1790,40 @@ proves the trusted pipeline end to end; co-op builds on it.
   - **The lodge:** going in, the same screen says "Lodge" and the station, the partner RIDING; coming back, only this
     player loads. A catch-up's frames there are counted by the renderer but never shown.
   - `ctm_session.py --scenario start,loads` counts the pictures between two rides and those that were the cover's.
+- **COFLOW's notes** (fork pc/net/match.cpp, podium.cpp, race.cpp, netgame.cpp; pc/hub/coopload.cpp; pc/sitstart.cpp;
+  pc/ctm/event_trick.cpp; hooks `net_podium_part`, `loading_loop`; the hub's career_sessions.py):
+  - **Music in every heat:** the song that is held while the partner still rides ended with no order for the next one.
+    `cGameModeMan`'s heat was read for that, which a career's event does not set; it reads the career's own count now
+    (`SongHeats`, `SongHeat`). Ordinary online heats read the right one and were never silent.
+  - **The podium's tune:** the game plays it for its champion alone, by rider 0's rank. Online, rider 0 is often not on the
+    podium: the podium was silent then, in ordinary online events too. `PodiumTune` plays it at the podium's first
+    frame in both.
+  - **Teams on the podium** (`TeamPodium`, by the table `PcTeams`, any size up to six): each step's part in the script goes
+    to the team's better rider; the others stand beside it. A script has three parts and no more, so a rider beside
+    another is driven by another step's part: its own character's cheer, not in step with its neighbour. A pair stands
+    106 cm apart, three 82 cm, more in rows behind. The players' step picks the script: the champion's, or the
+    career's own for a second or a third place. In the champion's the winner has a board at the left hand, so the
+    partner stands beyond it, and the last seconds are the winner's close picture alone, as offline.
+  - **Freestyle's podium:** the game loads two riders for it. In a co-op event they take the characters of the sheet's
+    first duo (`PcHook_career_coop_podium`, the descriptor's `career_podium 1`; a log kept without it re-runs as
+    before), so the best other duo is there whole and the third step stays empty. Four
+    riders more would be two more models and their memory for each Freestyle event: not done.
+  - **After an event** the world starts at `kPcCtmStartSit` (-3, the hub's `CTM_EVENT_SIT`): the course's ordinary free ride
+    start, both riders sitting beside each other; each gets up when its player pushes up. Alone it is the course's
+    bottom as before (-2). The bottom was also in the finish zone, whose music state cut into the ride's song.
+  - **A server that waits:** `SSX3_SERVER_STANDBY=1` starts a race server that does what every part needs (its start, the hash
+    of the disc's data) and then reads its part's variables from its standard input, up to `go`. It holds no port and
+    no descriptor until then, and ends if its input closes. The hub starts one `CTM_STANDBY_S` (8 s) after a co-op
+    part began and gives it the next part; none ready: a new process as before. It costs one idle process a session
+    (14 MB, no processor time). `SSX3_HUB_STANDBY=0` turns it off.
+  - **The go's lead** in a co-op part is 500 ms (`CTM_COOP_SYNC_MS`), 2,500 in an ordinary event: its two riders were in
+    sync in the part before.
+  - **The loads, on this PC:** mountain to mountain 18.0 s before, 4.6 to 6.7 after; mountain to event 17.9 and 4.8 to 6.8;
+    event to mountain 6.5 and 5.0 to 5.8. After a part shorter than the waiting server's own start (about 20 s with
+    its 8) the rest of that start is waited for: 11.6 to 15.7 s.
+  - **One loop:** the loading music faded out at the front end's load and began again a second later. It plays through.
+  - Not done: the client's load of the next course while the server loads (1.5 s at most), and the front end's own load on
+    the way (0.8 s), which a co-op session has no use for.
 - **Before co-op:** K1-K4 and K9. K5-K8 can run beside K9-K10 (other files).
 - **Later:** model B (v2 CTM8, after P4b), a warm server across segments if boundaries feel slow (K0: 3-4 s after
   the server is up, Linux and Windows alike, 2.5 s of it the go's clock sync), re-checking solo logs (b) if the box ever runs short.

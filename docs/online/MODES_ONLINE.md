@@ -3114,6 +3114,10 @@ How the brief's conditions are met:
   (0.8.1's race 5: the player's client, no podium, "Lost the race server") plays the podium too: the server says its
   end four times over 0.45 s, and a client at the finish line of the last heat takes 1.5 s of silence as the goodbye.
 - **Heats:** after the last heat only (`no podium after heat 1 of 2` in the log).
+- **The tune** (round COFLOW): the game plays the podium's tune by rider 0's rank, so with rider 0 off the podium it was
+  silent. `PodiumTune` (podium.cpp) starts it at the podium's first frame whoever stands there.
+- **Teams** (round COFLOW; an event with a team table, pc/net/teams.h): the teams on the steps, a team's riders side by
+  side on its own (CTM3_TECH.md 11, COFLOW's notes).
 - **A client watching on** (its session ended with a desync it did not recover): its standings may not be the
   server's, so it skips the podium (to the results, as before).
 
