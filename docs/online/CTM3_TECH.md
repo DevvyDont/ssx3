@@ -1824,6 +1824,54 @@ proves the trusted pipeline end to end; co-op builds on it.
   - **One loop:** the loading music faded out at the front end's load and began again a second later. It plays through.
   - Not done: the client's load of the next course while the server loads (1.5 s at most), and the front end's own load on
     the way (0.8 s), which a co-op session has no use for.
+- **Round COCHAL (Big Challenges for both, an event's vote):**
+  - **Gates on the partner's screen only, the cause:** a challenge's world-update script hides, with its icons, every
+    object the challenge puts out. `coopmission.cpp` took each object that script touched for an *icon*, and icons are
+    hidden from the rider whose challenge runs: so the runner lost the gates and the partner saw them. Now an icon is
+    only what the world-update script itself makes (`MakeObject`); what a running challenge makes or shows is that
+    rider's *objects* (`MSim::obj`, in the hash), drawn on both screens. The icon table (64) also overflowed: 1,024.
+  - **While one runs,** another challenge's script no longer hides an object it uses (a tier's update hid the gates it
+    shares with the next tier), and the partner rides through its objects (hook `jam_object_hits`: they leave that
+    rider's hits, so nothing is taken, tripped or broken for the runner).
+  - **The kinds** (88 challenges): 50 have no object of their own, 14 are gates, 24 have other objects (hoops, ice,
+    breakables, a moving target). `ctm_session.py --scenario start,objects` rides a first tier of each at 13 places.
+  - **The stop:** while a card asks (offer or retry) the rider's pad is the left stick held back and nothing else
+    (`PcCtmWorldStopPad`, from `PcCtmWorldRiderStop`'s reason), in simulation on every machine. Only while cruising: in
+    the air, on a rail or in a crash the pad is neutral, so that ends first. Not the finish line's state (Showoff's
+    time-out): it marks the race as over and plays the finish's reactions. The brake stops a rider in about 1.5 s; on
+    a street over 30 degrees the game lets it creep, slip and roll backwards after some seconds, so `StopHold` takes the
+    rest of its speed off, as the finish's stop does (not over 60 degrees). A new reason to stop is one line there. The
+    card asks 60 s (was 15): the partner is not held.
+  - **The card and the pause menu:** the card reads the UI's Next (Cross or Start) of this machine's pad, so Start began
+    the challenge and a Cross in the menu answered the card under it. Now nothing counts for the card from Start until
+    the menu is closed and the buttons are let go.
+  - **Two cards at once:** the partner's Transport or gate card is drawn before the challenge's, and one Cross answered
+    both. The challenge's card has the pad only while it is the card on the screen (`CardShown`).
+  - **A pass** left the challenge's gates standing until another challenge ended: `updateWorld` leaves out the manager's
+    own challenge, at a pass still the passed one. `Pass` now runs that one's world update too. (Seen with the test
+    switch, which skips the task's script; a real win may put some away itself.)
+  - **The pause menu:** Restart Challenge and Quit Challenge as offline, no Transport, no Session while one runs. They
+    are commands of the retry card's kind (`kPcCtmCmdMissionAt`, the act in its argument). The simulation refuses a
+    Session or a Transport of a rider with a challenge too.
+  - **The partner's Transport or event gate meanwhile** is not asked: Cross, the card's Yes, is the runner's jump. Who
+    proposed reads "NAME is on a Big Challenge", the runner gets a notice.
+  - **End Event and Restart Event** (`eventvote.cpp`): the menu's rows send the END / RESTART requests; the server's
+    grant is a flag of the asker's slot in a frame (`kNetSlotEndEvent`, `kNetSlotRestart`), the partner's card opens 32
+    ticks later on every machine and its answer is read from its pad: Yes is Cross and Triangle held half a second, No
+    is Triangle, 15 s. With the partner on the server's bot it is accepted at once. No protocol number moved: the flags
+    byte had room.
+  - **Restart** starts the event's handler anew in the same segment (heat 1, new line-ups: about 3 s, against 18 to 20 s
+    for a new segment); not offered past the segment's 5th heat (8 at most, 3 needed). A peak run, whose segment is one
+    run, is started again by the hub (`boundary quit arg 17`). **End** is `arg 16`: both to the mountain, no medal.
+  - **Quit in a co-op event** (arg: who) now leaves the session, as its help line says and as in the world; before, it
+    took both to the mountain. The partner rides on.
+  - **No HUD and no card for a whole segment (found on the way):** the loading screen's dissolve switched the HUD off in
+    the frame's update and on again after the render. A rollback point taken between the two held the "off", so a
+    rollback to it left the HUD off (Metro-City, every time, on a real link). Now switched off at the render
+    (`PcHubLoadRenderViews`). The rule: a presentation switch is never set where a rollback point can hold it.
+  - **A card's row of three buttons:** the game's text line holds two pictures (six pieces); `ButtonLine` goes on in a
+    second line after them.
+  - `ctm_session.py` scenarios `objects`, `endings`, `challenge`, `eventvote`, `eventaway`, `eventquit`.
 - **Before co-op:** K1-K4 and K9. K5-K8 can run beside K9-K10 (other files).
 - **Later:** model B (v2 CTM8, after P4b), a warm server across segments if boundaries feel slow (K0: 3-4 s after
   the server is up, Linux and Windows alike, 2.5 s of it the go's clock sync), re-checking solo logs (b) if the box ever runs short.
