@@ -2242,7 +2242,11 @@ def objects(r):
                        f"(objects, gates, in the world, hidden, before) {n}")
             for c in r.players():
                 c.shot(f"objects_{loc}_{turn}")
+            for c in r.players():
+                c.send("auto 0", "pad 23=1")    # (no other icon met from here to the next offers)
             for k, cid in ran.items():
+                if r.server_log().find(rf"rider {k} accepted Big Challenge {cid} at tick \d+, but the partner"):
+                    continue                    # (it rides along with the partner's: over with that one)
                 leave_challenge(r, k, cid)
             time.sleep(2.0 / r.a.speed)
             for k, cid in ran.items():
