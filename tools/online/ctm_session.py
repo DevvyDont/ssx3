@@ -2218,14 +2218,14 @@ def objects(r):
     counted = 0
     for loc in todo:
         p, q = CHALLENGES_OF[loc]
-        seg = offers(r, loc, f"1:900:{p},0:960:{q},0:4200:{p},1:4260:{q}")
+        seg = offers(r, loc, f"1:900:{p},0:960:{q},0:6000:{p},1:6060:{q}")
         if not seg:
             continue
         for c in r.players():
             c.mark = 0
         for turn in (0, 1):
             order = (1, 0) if turn == 0 else (0, 1)
-            ran = {}
+            ran, on = {}, r.server_log().mark()
             for k in order:
                 cid = take(r, k, card=turn == 0 and loc == todo[0])
                 if cid:
@@ -2245,7 +2245,8 @@ def objects(r):
             for c in r.players():
                 c.send("auto 0", "pad 23=1")    # (no other icon met from here to the next offers)
             for k, cid in ran.items():
-                if r.server_log().find(rf"rider {k} accepted Big Challenge {cid} at tick \d+, but the partner"):
+                if r.server_log().find(rf"rider {k} accepted Big Challenge {cid} at tick \d+, but the partner",
+                                       on):
                     continue                    # (it rides along with the partner's: over with that one)
                 leave_challenge(r, k, cid)
             time.sleep(2.0 / r.a.speed)
