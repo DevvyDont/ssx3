@@ -491,8 +491,9 @@ void PcHubCtmFrame(void)
         PcHubCareerFetch();
         return;
     }
-    if (!gHo.pending || PcHubRacing() || PcNetSessionOn())
-        return;                             // (a segment's game module or its session still runs: wait for its end)
+    if (!gHo.pending || PcHubRacing() || PcNetSessionOn() || (PcHubLodgeOn() && !PcHubOnlineCustomizeOn()))
+        return;                             // (a segment's game module or its session still runs: wait for its end; the
+                                            // lodge puts the offline profile back first)
     if (gHo.step == kIdle) {
         char path[kSaveFsPathMax + 80];
         const char* need[2] = {gHo.seg.segCareer, gHo.seg.segCareer2};  // (round K9: a co-op segment's two)
@@ -552,6 +553,11 @@ int PcHubCtmNext(int page, int* kind, int* event, int* location)
 const PcCtmCareer* PcHubCtmCareerCached(const char* hash)
 {
     return hash && hash[0] ? CachedCareer(hash) : 0;
+}
+
+void PcHubCtmRiderRead(const unsigned char* record, int character, PcHubCtmRider* out)
+{
+    RiderOf(record, character, out);
 }
 
 int PcHubCtmRiderFrom(const char* hash, int character, PcHubCtmRider* out)
@@ -793,7 +799,7 @@ void PlaceName(int location, int kind, int event, char* out, int size)
 struct cPCHubCareer : public cFEState {
     cPCHubCareer(cUIEngine* engine)
         : cFEState(engine), mLeaving(false), mFrames(0), mLeaveFrame(0), mCharacter(-1), mReq(0), mTogether(0),
-          mDialog(0), mAskedMs(0), mLogged(-1)
+          mDialog(0), mAskedMs(0), mLogged(-1), mShared(false), mFileMs(0)
     {
         mHashName = kPageId;
         mTitle[0] = mBody[0] = mFileHash[0] = 0;
@@ -817,7 +823,7 @@ struct cPCHubCareer : public cFEState {
         cFEState::onUpdate();
         mFrames++;
         if (mLeaving) {
-            PcCoopLoadPage(false);
+            PcCoopLoadPage(mShared);        // (into the shared lodge: the screen stands until that is up)
             return;
         }
         PcHubUpdate();
@@ -837,6 +843,9 @@ struct cPCHubCareer : public cFEState {
         }
         // the session asked again while waiting (a dropped event stream must not leave the page waiting forever)
         const PcHubCtm& s = PcHubGetCtm();
+        // round COLODGE: both are in the lodge: this player's opens by itself, under the loading screen
+        if (s.known && s.state == kPcHubCtmParked && s.lodge.on && !mDialog && !PcHubLodgeOn())
+            shared(s);
         bool waits = s.known && (s.state == kPcHubCtmWaiting || s.state == kPcHubCtmStarting
                                  || s.state == kPcHubCtmRunning || s.state == kPcHubCtmEnding);
         if (waits && !gHo.pending && PcHubNowMs() - mAskedMs > kRetryMs) {
@@ -852,7 +861,7 @@ struct cPCHubCareer : public cFEState {
         }
         // round COOPLOAD: a co-op session's loading screen stands over the page while it waits for the next part
         PcCoopLoadPage(!mLeaving && !mDialog && s.partner[0] && !s.partnerAway[0] && !gHo.unreachable
-                       && (waits || PcHubCtmHandingOff()));
+                       && (waits || PcHubCtmHandingOff() || s.lodge.on));
     }
 
     virtual bool onInputBegin(cUIInput* input)
@@ -893,6 +902,29 @@ struct cPCHubCareer : public cFEState {
     }
 
   private:
+    /** Round COLODGE: into the lodge both share, once this player's career is here. */
+    void shared(const PcHubCtm& s)
+    {
+        if (!PcHubCtmCareerCached(s.career)) {
+            char path[kSaveFsPathMax + 80];
+            if (strcmp(mFileHash, s.career) || PcHubNowMs() - mFileMs > kRetryMs) {
+                snprintf(mFileHash, sizeof mFileHash, "%s", s.career);
+                mFileMs = PcHubNowMs();
+                if (CachePath(s.career, path, sizeof path))
+                    PcHubCareerFileGet(s.career, path);
+            }
+            return;
+        }
+        char why[120];
+        if (cUIState* next = PcHubLodgeOpen(mpEngine, why, sizeof why)) {
+            HostLog("hub", "ui: career: into the lodge with %s", s.partner);
+            mShared = true;
+            go(next);
+        } else {
+            error("The lodge", why);
+        }
+    }
+
     void sound(int which)
     {
         if (mpEngine->mpSound)
@@ -1189,6 +1221,8 @@ struct cPCHubCareer : public cFEState {
     int mDialog;
     unsigned int mAskedMs;      ///< when the session was last asked for
     int mLogged;                ///< the view last logged
+    bool mShared;               ///< round COLODGE: left for the lodge both share
+    unsigned int mFileMs;       ///< ... when its career's file was asked for
     char mFileHash[65];         ///< the career whose file was asked for (the card's record)
     char mTitle[64];
     char mBody[kPcHubTextMax + 40];

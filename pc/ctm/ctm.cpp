@@ -146,7 +146,7 @@ struct Sim {
     int nextCommit;                 ///< the segment tick from which the next interval commit is due
     int startAi;                    ///< the AI tick of the segment's first simulated tick (-1: none yet)
     int last;                       ///< the segment tick last simulated (its ticks: AI ticks since startAi)
-    int stationSkipped;             ///< round K6: the descriptor's career_skip_station passed once
+    int stationSkipped;             ///< round K6: the descriptor's career_skip_station passed (a bit a rider: round COLODGE)
     unsigned int won[kCareers];     ///< round K18b: the medals each ridden rider won its item for (record.h ItemsWon)
     int ver[kCareers];              ///< round LODGE1: the career each rides: 0 as loaded, n its nth lodge visit's
     char pad[4096 - 4 - kCareers * 6 * 4 - kCareers * 4 - 8 - 6 * 4 - 4 - 4 - 8 - 4 - kCareers * 4 - kCareers * 4];
@@ -1287,15 +1287,16 @@ extern "C" int PcCtmStartPoint(void)
     return sCfg.on ? sCfg.start : -1;
 }
 
-extern "C" int PcCtmStationSkip(int cmd, int location)
+extern "C" int PcCtmStationSkip(int rider, int cmd, int location)
 {
-    if (!sCfg.on || !sCfg.skipCmd || cmd != sCfg.skipCmd || location != sCfg.skipLocation || sSim.stationSkipped
+    if (!sCfg.on || !sCfg.skipCmd || cmd != sCfg.skipCmd || location != sCfg.skipLocation
+        || (sSim.stationSkipped >> rider & 1)
         || PcRaceTick() >= kPcCtmStationSkipTicks)
         return 0;
-    sSim.stationSkipped = 1;
+    sSim.stationSkipped |= 1 << rider;
     if (!PcRollbackResimulating())
-        HostLog("ctm", "race tick %d: the station (UserSelect %d) at location %d passes: the rider rode on from its "
-                "menu (career_skip_station)", PcRaceTick(), cmd, location);
+        HostLog("ctm", "race tick %d: the station (UserSelect %d) at location %d passes: rider %d rode on from its "
+                "menu (career_skip_station)", PcRaceTick(), cmd, location, rider);
     return 1;
 }
 

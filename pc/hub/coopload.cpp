@@ -31,6 +31,7 @@
 #include "hub.h"
 #include "hubpage.h"
 #include "hubui.h"
+#include "lodgeduo.h"
 #include "../classic.h"
 #include "../ctm/coophud.h"
 #include "../ctm/event.h"
@@ -548,7 +549,6 @@ int PcCoopLoadLeaving(void)
     gC.local = gLast.local;
     memcpy(gC.rider, gLast.rider, sizeof gC.rider);
     if (how == kPcCtmNextLodge) {
-        gC.partnerRides = true;
         gC.next.known = true;
         gC.next.location = location;
         snprintf(gC.next.title, sizeof gC.next.title, "Lodge");
@@ -633,8 +633,11 @@ void PcCoopLoadOver(void)
 /** fe_render (cRealFE::render, before its fade): the screen whole in place of the front end's picture. */
 extern "C" int PcHook_fe_render(struct cRealFE* fe)
 {
-    if (!gC.step || gC.step == kGame || !Whole() || !PcUiAssetsLoad())
+    if (!gC.step || gC.step == kGame || !Whole() || !PcUiAssetsLoad()) {
+        if (PcHubLodgeShared())
+            PcLodgePanelFrame();                // round COLODGE: the partner beside the shop's menus
         return 0;
+    }
     if (gC.step == kLeave && !gC.feNs)
         gC.feNs = PlatNetNowNs();
     if (gC.step == kLeave && MsSince(gC.feNs) > kNoPageMs) {

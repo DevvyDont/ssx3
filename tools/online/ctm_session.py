@@ -1262,227 +1262,305 @@ def both(r):
     r.hashes("both on a challenge")
 
 
-# (the lodge scenario's test doors, in race ticks: the first player's should its ride miss the real one (parked there
-# already: nothing), the second player's visit, the first's second)
-LODGE_DOORS = ((1500, 0), (10800, 1), (16200, 0))
-
-
-def lodge(r):
-    """The lodge: a player rides to its door while the other rides on, shops (by the game's own screens, then a look by
-    a test step, then nothing) and comes back into the running segment: nobody else loads (round LODGE1).
-    Alone, not after `start`: the visits are in both games' first ride (round LODGE2: its load was not as the later)."""
-    doors = ",".join(f"{t}:{k}" for t, k in LODGE_DOORS)
-    seg = lodge_ride(r, doors)
-    if not seg:
-        return
-    a, b = r.a1, r.b1
-    b.send("auto 0", "pad 23=1")                # (it brakes: idle, it slides into an event gate within a minute)
-    a.send("auto 0", "pad 22=1")
-    done = threading.Event()
-    watch_loads(r, done, "lodge")
-    lodge_visit(r, seg, a, b, doors, "screens")
-    done.set()
-    lodge_visit(r, seg, b, a, doors, "attr:0:1,first")
-    lodge_visit(r, seg, a, b, doors, "")
-    r.hashes("after three lodge visits")
-    r.store_check("after three lodge visits")
-    lodgefar(r)
-
-
-def lodgefar(r):
-    """Down Happiness to the Green Base Station (4 minutes), then its lodge (a test door): the return loads the world
-    at its start, so what the camera had streamed at the leave is not there (round LODGE2: that was a regroup)."""
-    a, b = r.a1, r.b1
-    doors = "16000:0"                           # (the autopilot is at the station from 13800-15100 to 18200-19400)
-    seg = lodge_ride(r, doors, loc=14)
-    if not seg:
-        return
-    b.send("auto 0", "pad 23=1")
-    a.send("pad", "auto 1")
-    a.parked_at = 0
-    lodge_visit(r, seg, a, b, doors, "")
-    m = r.until(lambda: a.log.find(r"own snapshot: .* (\d+) streamed ones away, (\d+) differ", a.page), 5)
-    r.step("the camera's streamed textures were away at the return", m and int(m.group(1)) > 0 and m.group(2) == "0",
-           m.group(0)[14:] if m else "no such line")
-    r.hashes("after a visit from down a course")
-
-
-def lodgeshift(r):
-    """A return whose load has its small blocks in another order than the load before the visit, both ways
-    (SSX3_HEAP_SHIFT, as the section load's timing gives it now and then): the game's list of painter queries is the
-    one of the leave (round LODGE2: nodes lost, or a crash), and the world can be left after it."""
-    a, b = r.a1, r.b1
-    ways = os.environ.get("CTM_STEPS", "lower,higher,all-lower,all-higher").split(",")
-    for way in ways:                            # (all: every 32- and 256-byte block of the load, the queries' too)
-        n, also = (3, ",all") if way.startswith("all-") else (2, "")
-        then, now = (n, 0) if way.endswith("lower") else (0, n)
-        seg = lodge_ride(r, "900:1", client=[f"env SSX3_HEAP_SHIFT={then}{also}"])
-        if not seg:
-            return
-        a.send("auto 0", "pad 23=1")
-        b.send("auto 0", "pad 23=1", f"env SSX3_HEAP_SHIFT={now}{also}")
-        b.parked_at = 0
-        lodge_visit(r, seg, b, a, "900:1", "")
-        m = r.until(lambda: b.log.find(r"own snapshot: the painter queries: (\d+) as at the leave .*from (\w+) then, "
-                                       r"(\w+) in this load", b.page), 5)
-        by = (int(m.group(3), 16) - int(m.group(2), 16)) // 32 if m else 0
-        r.step(f"{way} in the return's load: the painter queries' list is the leave's", by * (now - then) > 0,
-               m.group(0)[14:] + f": {by:+d} slots" if m else "no such line")
-    for c in (a, b):
-        c.send("pad", "auto 1", "env SSX3_CTM_LODGE_TEST=", "env SSX3_HEAP_SHIFT=")
-    r.step("the world can be left after it: both ride on at Happiness", go(r, a, 14), "")
-    r.hashes("after the returns with the small blocks in another order")
-
-
-def lodge_ride(r, doors, server=None, client=(), loc=17):
-    """Both ride LOC's world (the Green Base Station's) with the test DOORS (SSX3_CTM_LODGE_TEST), the server's further
-    switches SERVER and the second player's CLIENT; without a session yet, as both games' first ride. @return it"""
-    first = r.a1.proc is None
-    if first:
-        r.begin()
-    r.server_env(world__SSX3_CTM_LODGE_TEST=doors, **(server or {}))
-    for c in (r.a1, r.b1):
+def door(r, who, loc=17, at=600, more=""):
+    """Both ride LOC's world, WHO at its lodge's door from tick AT (a test switch, on every machine; MORE further
+    doors). @return the segment"""
+    doors = f"{at}:{0 if who is r.a1 else 1}{more}"
+    r.server_env(world__SSX3_CTM_LODGE_TEST=doors)
+    for c in r.players():
         c.send(f"env SSX3_CTM_LODGE_TEST={doors}")
-    if client:
-        r.b1.send(*client)
-    r.b1.page = r.b1.log.mark()
-    seg = ride_together(r) if first else go(r, r.a1, loc)
+    seg = go(r, who, loc)
     r.server_env()
-    if first:
-        r.need(f"the games' first ride is {PLACES[loc]}'s", seg["location"] == loc, str(seg["location"]))
+    for c in r.players():
+        c.send("env SSX3_CTM_LODGE_TEST=", "auto 0")    # (no jump of the autopilot's answers the card)
+        c.page = c.log.mark()
     return seg
 
 
-def lodge_visit(r, seg, who, other, doors, buys):
-    """WHO's visit to the lodge from the running segment SEG and back; BUYS: the game's screens, test steps or none."""
-    k, log = 0 if who is r.a1 else 1, r.server_log()
-    who.page = who.log.mark()
-    marks = {c.name: c.log.mark() for c in (who, other)}
-    p = r.until(lambda: log.find(rf"park slot {k} kind lodge.*race_tick (\d+)", getattr(who, "parked_at", 0)), 330)
-    r.need(f"{who.name} at the lodge's door, {other.name} rides on", p and r.running(seg), p.group(0)[:90] if p else "")
-    r.until(lambda: who.log.find(r"ui: career: parked at a lodge", who.page), 40)
-    time.sleep(2)
-    who.send("pad")
-    who.shot("lodge_page")
-    other.shot("partner_in_lodge")
-    before = r.summary(who.name).get("money", 0)
-    if buys:
-        who.send(f"env SSX3_CTM_LODGE_TEST={'' if buys == 'screens' else buys}", "hub focus:lodge," + CLICK)
-        time.sleep(5)
-        who.shot("lodge")
-        if buys == "screens":                   # (Buy Attributes: two points of the first, Yes; then Return to Game)
-            who.send("press down.none.down.none.down.none.none.cross 30")
-            time.sleep(7)
-            who.send("press right.none.right.none.none.cross.none.none.cross.none.none 30")
-            time.sleep(3.5)
-            who.shot("lodge_attributes")
-            time.sleep(4)
-            who.send("press triangle.none.none.none.up.none.up.none.up.none.none.cross 30")
-        ok = r.until(lambda: who.log.find(r"order \d+ (done|refused)", who.page), 40)
-        time.sleep(1)
-        now = r.summary(who.name)
-        r.step(f"{who.name} buys in the lodge ({'the game screens' if buys == 'screens' else 'a test step'})", ok and
-               "done" in ok.group(0) and now["money"] < before, f"${before} -> ${now['money']}")
-        who.shot("lodge_done")
-        who.send(f"env SSX3_CTM_LODGE_TEST={doors}")    # (the segment's doors again: its catch-up meets them)
-        time.sleep(1)
-    head = r.careers()[who.name]
-    m, t0, tick = log.mark(), time.monotonic(), r.ticks()
-    who.parked_at = m
-    who.send("auto 0", "pad 23=1")              # (it stands: the autopilot's path goes into the lodge again)
-    who.send("hub focus:cont," + CLICK)
-    u = r.until(lambda: log.find(rf"unpark slot {k} race_tick (\d+) career (\S+) ", m) or not r.running(seg), 150)
-    took = time.monotonic() - t0
-    if r.a.frames:                              # (before the verdict: a run with SSX3_HUB_LODGEJOIN=0 has them too)
-        time.sleep(3)
-        who.shot("back_from_lodge")
-        other.shot("partner_back")
-    r.need(f"{who.name} is back in the running segment", u is not True and u and r.segment() == seg,
-           f"{took:.1f} s after Continue, tick {tick} -> {r.ticks()}")
-    r.step(f"{who.name} rides the career the lodge left it", u.group(2) == (head["hash"] if buys else "-"),
-           f"{u.group(2)[:12]}, the hub's {head['hash'][:12]}")
-    if buys:
-        rec = head["records"][who.character * CR.RECORD:(who.character + 1) * CR.RECORD]
-        want = " ".join(str(x) for x in rec[0xBDF:0xBE6])
-        rx = rf"rider {k} rides on attributes ([\d ]+) from race tick (\d+)"
-        r.until(lambda: all(c.log.find(rx, marks[c.name]) for c in (who, other)), 15)
-        got = [x.groups() if x else None for x in [log.find(rx, m)] + [c.log.find(rx, marks[c.name])
-                                                                      for c in (who, other)]]
-        r.step(f"{who.name}'s bought attributes on the server and both games, at one tick",
-               None not in got and len(set(got)) == 1 and got[0][0] == want, f"{got}, the store's {want}")
-    loads = len(other.log.all(r"race \d+: the back end holds the descriptor", marks[other.name]))
-    time.sleep(3)
-    was = r.places(who)
-    who.send("pad 22=1")
-    time.sleep(2.5)
-    who.send("pad 23=1")
+def asked(r, who, answer, shots="", nth=1):
+    """WHO's NTH question at the lodge's door and the partner's ANSWER; WHO stands meanwhile. @return the answer"""
+    log, k = r.server_log(), 0 if who is r.a1 else 1
+    other = r.b1 if who is r.a1 else r.a1
+    ask = r.until(lambda: len(log.all(rf"rider {k} at the lodge's door \(location \d+\): it stands")) >= nth, 60, 0.05)
+    time.sleep(2.0)
+    was = r.places(r.a1)
+    if shots:
+        who.shot(shots + "_asking")
+        other.shot(shots + "_asked")
     time.sleep(1.0)
-    now = [r.places(c) for c in (who, other)]
-    far = sum((was[k][i] - now[0][k][i]) ** 2 for i in (1, 2, 3)) ** 0.5 if was and all(now) else -1
-    gap = sum((now[1][k][i] - now[0][k][i]) ** 2 for i in (1, 2, 3)) ** 0.5 if was and all(now) else -1
-    r.step(f"{who.name} rides again by its own pad, at one place on both screens", far > 300 and 0 <= gap < 300,
-           f"{far:.0f} units ridden, {gap:.0f} apart")
-    t = r.ticks()
-    r.step(f"{other.name} rode on without a load, the segment runs on", not loads and
-           r.until(lambda: r.ticks() > t + 600, 30) and r.running(seg) and r.segment() == seg, f"tick {r.ticks()}")
+    now = r.places(r.a1)
+    far = sum((was[k][i] - now[k][i]) ** 2 for i in (1, 2, 3)) ** 0.5 if len(was) == len(now) == 2 else -1
+    r.step(f"{who.name} at the lodge's door: it stands while {other.name} is asked", ask and 0 <= far < 30,
+           f"{far:.0f} units in a second")
+    other.send(f"press {answer}")
+    return r.until(lambda: log.find(rf"rider {1 - k} (accepts|declines|did not answer) rider {k}'s lodge", 0)
+                   if nth == 1 else len(log.all(rf"rider {1 - k} (accepts|declines|did not answer) rider {k}'s lodge"))
+                   >= nth, 20)
 
 
-def lodgefail(r):
-    """A return from the lodge that cannot join the running segment, each step of it forced to fail, a visit over the
-    cap, a new process: the regroup, with what was bought and what the partner earned (round LODGE1); the partner's own
-    way into it (round LODGE2). Alone, not after `start`: the first step is in both games' first ride."""
+def inside(r, *who):
+    """Each of WHO in the lodge, by itself. @return 1 when they are"""
+    ok = all([r.until(lambda c=c: c.log.find(r"lodge: open for", c.page), 60) for c in who or r.players()])
+    time.sleep(2.5)
+    return ok
+
+
+def lodge_in(r, who, loc=17, shots=""):
+    """Both into LOC's lodge: WHO asks, the partner's Yes. @return the segment left, or None"""
+    seg = door(r, who, loc)
+    if not seg:
+        return None
+    asked(r, who, "cross", shots)
+    t0 = time.monotonic()
+    ok = inside(r)
+    r.step(f"both are in the lodge at {PLACES[loc]}", ok, f"{time.monotonic() - t0 - 2.5:.1f} s after the yes")
+    return seg if ok else None
+
+
+def orders(c):
+    """How many of C's orders are stored since its page's mark, as its game says."""
+    return len(c.log.all(r"lodge: stored: the career is", c.page))
+
+
+def buys(r, c, n=2, keys=True):
+    """C buys N points of Speed on the game's own screen, or its test steps did: stored while it is still in the shop.
+    @return the money before"""
+    before, had = r.summary(c.name), orders(c)
+    if keys:
+        c.send("press down.none.down.none.down.none.none.cross 30")
+        time.sleep(6)
+        c.send("press " + "right.none." * (n - 1) + "right.none.none.cross.none.none.cross.none.none 30")
+    ok = r.until(lambda: orders(c) > had, 60)
+    now = r.summary(c.name)
+    r.step(f"{c.name} buys: in its career while it still shops", ok and now["money"] < before["money"],
+           f"${before['money']} -> ${now['money']}, {list(now['attributes'].values())}")
+    return before
+
+
+def riders_page(r, c, keys=False):
+    """C to the page of both riders (KEYS: from Buy Attributes, by Return to Game)."""
+    since = c.log.mark()
+    c.send("press triangle.none.none.none.up.none.up.none.up.none.none.cross 30" if keys else "press cross")
+    ok = r.until(lambda: c.log.find(r"ui: lodge: the riders' page opens", since), 25)
+    time.sleep(1.5)
+    return ok
+
+
+def ready(r, c, focus="ready"):
+    c.send(f"hub focus:{focus}," + CLICK)
+
+
+def out(r, seg, who=None):
+    """Both ready: the next segment, side by side at the lodge's door, on the careers the lodge left them."""
+    t0 = time.monotonic()
+    for c in who or r.players():
+        ready(r, c)
+        time.sleep(0.6)
+    nxt = r.next_segment(seg, 60)
+    ok = nxt and nxt["riders"] == 2 and nxt["start"] == -3 and nxt["location"] == seg["location"] and r.ridden(nxt)
+    r.step("both ready: they ride on together from the door", ok, f"{time.monotonic() - t0:.1f} s" if ok else str(nxt))
+    if not ok:
+        return None
+    p, log = r.places(r.a1), r.server_log()
+    d = sum((p[0][i] - p[1][i]) ** 2 for i in (1, 2, 3)) ** 0.5 if len(p) == 2 else -1
+    r.step("... side by side", 0 < d < 1500, f"{d:.0f} units apart")
+    for k, c in enumerate(r.players()):
+        head = r.careers()[c.name]["hash"]
+        r.step(f"... {c.name} on the career the lodge left it", re.search(rf"career_rec {k} {head}", Path(
+            seg["dir"]).parent.joinpath(os.path.basename(nxt["dir"]), "race.txt").read_text()), head[:12])
+    time.sleep(4)
+    r.step("... the door behind them asks nobody", not log.find(r"at the lodge's door") and r.running(nxt), "")
+    for c in r.players():
+        c.send("auto 1")
+    return nxt
+
+
+def lodge(r):
+    """One lodge for both (round COLODGE): a No at the door, then a Yes; both buy at once, one on the game's screens and
+    one by test steps, each in its career while they still shop; the page of both riders; Ready, back out, Ready."""
     a, b = r.a1, r.b1
-    steps = os.environ.get("CTM_STEPS", "keep,list,restore,queries,hash,career,cap,newgame").split(",")
-    for step in steps:
-        seg = lodge_ride(r, "600:1", {"world__SSX3_NET_LODGE_TICKS": "60"} if step == "cap" else {},
-                         [f"env SSX3_NET_SNAPJOIN_FAIL={step if step not in ('cap', 'newgame') else ''}"])
-        if not seg:
-            return
-        a.send("auto 0", "pad 23=1")
-        p = r.until(lambda: r.server_log().find(r"park slot 1 kind lodge"), 60)
-        r.until(lambda: b.log.find(r"ui: career: parked at a lodge", b.page), 40)
-        before = r.summary(b.name).get("money", 0)
-        b.send("env SSX3_CTM_LODGE_TEST=attr:0:1", "hub focus:lodge," + CLICK)
-        ok = r.until(lambda: b.log.find(r"order \d+ (done|refused)", b.page), 40)
-        time.sleep(1)
-        head, now = r.careers()[b.name]["hash"], r.summary(b.name)["money"]
-        r.step(f"{step}: {b.name} buys in the lodge", p and ok and "done" in ok.group(0) and now < before,
-               f"${before} -> ${now}")
-        b.send("env SSX3_CTM_LODGE_TEST=600:1")
-        if step == "newgame":
-            b.kill()
-            time.sleep(2)
-            b.start("signedin")
-            b.page = 0
-            r.until(lambda: b.log.find(r"SSX3_HUB_TEST: signedin") or not b.alive(), 90)
-            time.sleep(3)
-            career_page(r, b, rider=False)
-            r.until(lambda: b.log.find(r"ui: career: parked", b.page) or not b.alive(), 60)
-            time.sleep(1.5)
-        t0, on = time.monotonic(), a.log.mark()
-        for c in (a, b):
-            c.send("env SSX3_CTM_LODGE_TEST=" if step == "newgame" else "auto 0")
-        b.send("hub focus:cont," + CLICK)
-        r.linger(seg, 5)
-        nxt = r.next_segment(seg, 120)
-        rides = nxt and nxt["riders"] == 2 and r.ridden(nxt)
-        took = time.monotonic() - t0            # (over a minute: a failure nobody was told of, ended by a clock)
-        r.step(f"{step}: the regroup: both ride the next segment", rides and took < 60,
-               f"{took:.1f} s" if nxt else "no segment")
-        way = [int(x.group(1)) for x in a.log.all(r"session \d+'s segment (\d+) .*to the race hand-off", on)]
-        lost = a.log.find(r"no reply from the game server|You dropped", on)
-        r.step(f"{step}: {a.name}'s game goes from the ended segment straight into the next",
-               nxt and way == [nxt["number"]] and not lost,
-               f"handed on: {way}" + (f"; {lost.group(0)}" if lost else ""))
-        com = [c["hash_after"] for c in r.careers()[b.name]["commits"]]
-        r.step(f"{step}: {b.name} rides what it bought", nxt and head in com and
-               r.hublog.find(rf"segment {nxt['number']} .*") and r.summary(b.name)["money"] >= now,
-               f"${r.summary(b.name)['money']}")
-        for c in (a, b):
-            c.send("pad", "auto 1", "env SSX3_CTM_LODGE_TEST=", "env SSX3_NET_SNAPJOIN_FAIL=")
-        time.sleep(4)
-    r.hashes("after the failed returns")
-    r.store_check("after the failed returns")
+    seg = door(r, a, more=",1500:1")
+    if not seg:
+        return
+    got = asked(r, a, "triangle", "lodge_no")
+    time.sleep(0.5)
+    a.shot("lodge_declined")
+    a.send("pad 22=1")
+    time.sleep(4)
+    r.step("a No: the asker rides on, nobody loads", got and got.group(1) == "declines" and r.running(seg)
+           and not r.server_log().find(r"boundary"), got.group(0) if got else "no answer")
+    a.send("pad")
+    # the second question, B's at tick 1500, a Yes
+    asked(r, b, "cross", "lodge")
+    time.sleep(1.5)
+    a.shot("lodge_loading")
+    r.need("both are in the lodge", inside(r), "")
+    for c in (a, b):
+        c.shot("lodge_main")
+    a.send("press down.none.down.none.down.none.none.cross 30")     # (Buy Attributes)
+    b.send("press down.none.down.none.none.cross 30")               # (Buy Gear)
+    time.sleep(7)
+    for c in (a, b):
+        c.shot("lodge_shops")
+    was, had = r.summary(a.name)["money"], orders(a)
+    a.send("press right.none.right.none.none.cross.none.none.cross.none.none 30")
+    ok = r.until(lambda: orders(a) > had, 60)
+    r.step(f"{a.name} buys on the game's screen: in its career while it still shops", ok and r.summary(a.name)["money"]
+           < was, f"${was} -> ${r.summary(a.name)['money']}")
+    was, had = r.summary(b.name)["money"], orders(b)
+    b.send("press cross.none.none.none.cross.none.none.none.cross.none.none 30")    # (the first thing of the list)
+    ok = r.until(lambda: orders(b) > had, 40)
+    r.step(f"{b.name} buys gear on the game's screen", ok and r.summary(b.name)["money"] < was,
+           f"${was} -> ${r.summary(b.name)['money']}")
+    time.sleep(1.5)
+    for c in (a, b):
+        c.shot("lodge_bought")
+    a.send("press triangle.none.none.none.up.none.up.none.up.none.none.cross 30")
+    r.step(f"{a.name} opens the riders' page (Return to Game)",
+           r.until(lambda: a.log.find(r"ui: lodge: the riders' page opens", a.page), 25), "")
+    time.sleep(2.0)
+    a.shot("riders_page")
+    ready(r, a)
+    ok = r.until(lambda: r.hublog.find(rf"{a.name} is ready in the lodge"), 15)
+    time.sleep(1.5)
+    r.step(f"{a.name} is ready, {b.name} still shops: nobody leaves", ok and r.segment() == seg, "")
+    a.shot("riders_page_ready")
+    b.shot("partner_ready")
+    mark = r.hublog.mark()
+    a.send("hub focus:shop," + CLICK)
+    r.step(f"{a.name} goes back to the shop: not ready any more",
+           r.until(lambda: r.hublog.find(rf"{a.name} is not ready in the lodge", mark), 15), "")
+    time.sleep(3)
+    a.shot("shop_again")
+    riders_page(r, a)
+    b.send("press triangle.none.none.none.triangle.none.none.none.none 30")
+    time.sleep(8)
+    for _ in range(3):
+        b.send("press up.none.up.none.up.none.none.cross 30")
+        if r.until(lambda: b.log.find(r"ui: lodge: the riders' page opens", b.page), 10):
+            break
+        b.send("press triangle 30")
+        time.sleep(3)
+    time.sleep(1.5)
+    b.shot("riders_page")
+    nxt = out(r, seg)
+    time.sleep(1)
+    for c in (a, b):
+        c.shot("back_from_lodge")
+    r.hashes("after the lodge")
+    r.store_check("after the lodge")
+    return nxt
+
+
+def lodgedrop(r):
+    """One player's game is killed in the lodge right after a purchase: what it bought is kept, the partner is told and
+    rides on alone after its own choice; the other comes back into its lodge, then into the ride."""
+    a, b = r.a1, r.b1
+    seg = lodge_in(r, b)
+    if not seg:
+        return
+    buys(r, b)
+    head = r.careers()[b.name]["hash"]
+    b.kill()
+    r.step(f"{b.name}'s game gone: {a.name}'s says so", r.until(lambda: r.hublog.find(
+        rf"{b.name} is gone from the lodge"), 60), "")
+    time.sleep(1.5)
+    a.shot("partner_gone")
+    riders_page(r, a)
+    a.shot("riders_page_gone")
+    r.step("nobody is taken out of the lodge by it", r.segment() == seg, "")
+    ready(r, a, "alone")
+    nxt = r.next_segment(seg, 60)
+    r.step(f"{a.name} rides on alone (its choice)", nxt and nxt["riders"] == 1 and r.ridden(nxt), str(nxt and nxt["riders"]))
+    r.step(f"{b.name} has what it bought", r.careers()[b.name]["hash"] == head, head[:12])
+    b.start("signedin")
+    b.page = 0
+    r.until(lambda: b.log.find(r"SSX3_HUB_TEST: signedin") or not b.alive(), 90)
+    time.sleep(3)
+    career_page(r, b, rider=False)
+    r.until(lambda: b.log.find(r"ui: career: parked at a lodge", b.page), 40)
+    time.sleep(1.5)
+    b.shot("page_after_crash")
+    b.send("hub focus:lodge," + CLICK)
+    r.step(f"{b.name} is back in its lodge", inside(r, b), "")
+    b.shot("lodge_partner_riding")
+    buys(r, b)
+    riders_page(r, b, True)
+    b.shot("riders_page_riding")
+    ready(r, b)
+    two = r.next_segment(nxt, 120)
+    r.step("Ride on: both ride together again", two and two["riders"] == 2 and r.ridden(two), str(two and two["riders"]))
+    r.hashes("after a crash in the lodge")
+    r.store_check("after a crash in the lodge")
+
+
+def lodgequit(r):
+    """One leaves the session in the lodge: the other shops on, and rides on alone."""
+    a, b = r.a1, r.b1
+    seg = lodge_in(r, a)
+    if not seg:
+        return
+    riders_page(r, b)
+    b.send("hub focus:end," + CLICK)
+    time.sleep(1.5)
+    b.shot("leave_asked")
+    b.send("press up.none.left.none.cross 20")
+    r.step(f"{b.name} leaves the session in the lodge", r.until(lambda: r.hublog.find(
+        rf"{b.name} left the co-op session"), 20), "")
+    time.sleep(2)
+    a.shot("partner_left")
+    b.shot("left")
+    buys(r, a)
+    riders_page(r, a, True)
+    a.shot("riders_page_alone")
+    ready(r, a)
+    nxt = r.next_segment(seg, 60)
+    r.step(f"{a.name} rides on alone", nxt and nxt["riders"] == 1 and r.ridden(nxt), "")
+    r.hashes("after a quit in the lodge")
+    r.store_check("after a quit in the lodge")
+
+
+def lodgewait(r):
+    """The partner never is ready: after a minute the other may ride on alone; the partner shops on and follows. A
+    refused order (the service in maintenance) is said and costs nothing."""
+    a, b = r.a1, r.b1
+    seg = lodge_in(r, a)
+    if not seg:
+        return
+    before = r.summary(b.name)["money"]
+    r.ctl.write_text("maintenance Back in a minute.\n")
+    time.sleep(2)
+    b.send("press down.none.down.none.down.none.none.cross 30")
+    time.sleep(6)
+    b.send("press right.none.none.cross.none.none.cross.none.none 30")
+    ok = r.until(lambda: b.log.find(r"lodge: note: Order refused.*", b.page), 40)
+    time.sleep(0.5)
+    b.shot("order_refused")
+    r.ctl.write_text("maintenance off\n")
+    time.sleep(3)
+    r.step("a refused order is said, nothing is paid", ok and "Back in a minute" in ok.group(0)
+           and r.summary(b.name)["money"] == before, ok.group(0) if ok else "not said")
+    r.step("... and the shop has the career's money again", r.until(lambda: b.log.find(
+        rf"the record is the hub's again \(career \w+, \${before}\)", b.page), 15), f"${before}")
+    riders_page(r, a)
+    ready(r, a)
+    time.sleep(30)
+    r.step("half a minute later both are still there", r.segment() == seg, "")
+    time.sleep(34)
+    a.shot("riders_page_waited")
+    ready(r, a, "alone")
+    nxt = r.next_segment(seg, 60)
+    r.step(f"{a.name} rides on alone after a minute (its choice)", nxt and nxt["riders"] == 1 and r.ridden(nxt), "")
+    was, had = r.summary(b.name)["money"], orders(b)
+    b.send("press right.none.none.cross.none.none.cross.none.none 30")
+    ok = r.until(lambda: orders(b) > had, 40)
+    r.step(f"{b.name} shops on meanwhile", ok and r.summary(b.name)["money"] < was, "")
+    riders_page(r, b, True)
+    ready(r, b)
+    two = r.next_segment(nxt, 120)
+    r.step(f"{b.name} follows: both ride together again", two and two["riders"] == 2 and r.ridden(two), "")
+    r.hashes("after one went ahead")
+    r.store_check("after one went ahead")
 
 
 def session(r):
@@ -1818,39 +1896,6 @@ def dropin(r):
     a.shot("friend_joined")
     b.shot("friend_joined")
     r.store_check("after the drop-in")
-
-
-def lodgeprobe(r):
-    """Feasibility: one player into the lodge and back (CTM_VISIT seconds), nothing bought."""
-    who, other = r.a1, r.b1
-    if os.environ.get("CTM_WHO") == "b":
-        who, other = other, who
-    slot = 0 if who is r.a1 else 1
-    visits = int(os.environ.get("CTM_VISITS", "1"))
-    doors = ",".join(f"{600 + 4800 * k}:{slot}" for k in range(visits))
-    r.server_env(world__SSX3_CTM_LODGE_TEST=doors)
-    for c in (who, other):
-        c.send(f"env SSX3_CTM_LODGE_TEST={doors}")
-    seg = go(r, who, 17)
-    r.server_env()
-    if not seg:
-        return
-    if os.environ.get("CTM_PARTNER") != "ride":
-        other.send("auto 0", "pad 23=1")    # (it brakes: idle, it slides into an event gate within a minute)
-    for k in range(visits):
-        who.page = who.log.mark()
-        r.until(lambda: who.log.find(r"ui: career: parked at a lodge", who.page), 90)
-        time.sleep(float(os.environ.get("CTM_VISIT", "20")))
-        if os.environ.get("CTM_PARTNER") == "ride":
-            other.send("auto 0", "pad 23=1")    # (its sections changed by now; on, it rides into an event gate)
-        t0, m, tick = time.monotonic(), r.server_log().mark(), r.ticks()
-        who.send("hub focus:cont," + CLICK)
-        u = r.until(lambda: r.server_log().find(r"unpark slot \d race_tick \d+", m) or not r.running(seg), 150)
-        r.step(f"{who.name} rides again in the running segment", u is not True and u and r.segment() == seg,
-               f"{time.monotonic() - t0:.1f} s, tick {tick} -> {r.ticks()}")
-        time.sleep(15)
-        r.step("the segment runs on", r.running(seg), "")
-    r.hashes("after the return")
 
 
 def back(r, who, was, label):
@@ -2197,30 +2242,35 @@ def cutload(r):
 
 
 def cutlodge(r):
-    """The partner is in the lodge as the riding player's link is cut; then the return."""
+    """The lodge's door with the partner's link gone: in at once; the partner, back, finds the lodge open for it. Then a
+    link lost inside it for a while."""
+    a, b = r.a1, r.b1
     drop_link(r)
-    doors = "900:0"
-    seg = lodge_ride(r, doors, {"world__SSX3_NET_LOG": "15"})
+    doors = "1500:0"
+    r.server_env(world__SSX3_CTM_LODGE_TEST=doors, world__SSX3_NET_LOG="15")
+    for c in (a, b):
+        c.send(f"env SSX3_CTM_LODGE_TEST={doors}")
+    seg = go(r, a, 17)
+    r.server_env()
     if not seg:
         return
-    a, b, log = r.a1, r.b1, r.server_log()
-    b.send("auto 0", "pad 23=1")
-    a.page = a.log.mark()
-    r.until(lambda: log.find(r"park slot 0 kind lodge"), 60)
-    r.until(lambda: a.log.find(r"ui: career: parked at a lodge", a.page), 90)
-    time.sleep(3)
-    m, t = log.mark(), r.ticks()
-    b.send("cut 2500")
-    r.step("the riding player's 2.5 s cut with the partner in the lodge: rides on",
-           r.until(lambda: r.ticks() > t + 600 or not r.running(seg), 40) and r.running(seg), "")
-    a.send("hub focus:cont," + CLICK)
-    u = r.until(lambda: log.find(r"unpark slot 0", m) or not r.running(seg), 120)
-    r.step("the partner comes back from the lodge into the running segment", u and r.running(seg), "")
-    r.until(lambda: log.find(r"slot 0: the player from tick", m), 30)
-    time.sleep(3)
-    for c in (a, b):                            # (the door is this segment's alone: the next servers don't have it)
-        c.send("env SSX3_CTM_LODGE_TEST=")
-    cut_now(r, [a], 4000, "world, 4 s after a lodge visit")
+    log = r.server_log()
+    for c in (a, b):
+        c.send("env SSX3_CTM_LODGE_TEST=", "auto 0", "pad 23=1")
+        c.page = c.log.mark()
+    r.until(lambda: r.ticks(seg) > 700, 40)
+    b.send("cut 40000")
+    r.step(f"{b.name}'s link lost: {a.name} at the door goes in, nobody asked", r.until(lambda: log.find(
+        r"the partner gone: in, on its own"), 40), "")
+    r.step(f"{a.name} is in the lodge", inside(r, a), "")
+    a.shot("lodge_partner_lost")
+    r.step(f"{b.name}, back, is in it too", inside(r, b), "")
+    for c in (a, b):
+        c.send("pad")
+        riders_page(r, c)
+    if out(r, seg):
+        time.sleep(4)
+        cut_now(r, [a], 4000, "world, after a lodge visit")
     r.hashes("after the lodge's cuts")
     r.store_check("after the lodge's cuts")
 
@@ -2866,26 +2916,31 @@ def eventquit(r):
     r.store_check("after a Quit in an event")
 
 
-def lodgeno(r):
-    """A lodge order the service refuses outright: said on the career page and in the hub's log (--career-a peaks
-    --career-b peaks: it needs money)."""
+def lodgebusy(r):
+    """The lodge's door with the partner on a Big Challenge: not asked, the asker reads why, both ride on."""
     a, b = r.a1, r.b1
-    if not lodge_ride(r, "600:1"):
+    on = {"SSX3_CTM_COOP_OFFER": "1:900:1", "SSX3_CTM_LODGE_TEST": "1500:0"}
+    r.server_env(**{f"world__{k}": v for k, v in on.items()})
+    for c in (a, b):
+        c.send(*[f"env {k}={v}" for k, v in on.items()])
+    seg = go(r, a, 17)
+    r.server_env()
+    for c in (a, b):
+        c.send(*[f"env {k}=" for k in on], "auto 0")
+    if not seg:
         return
-    a.send("auto 0", "pad 23=1")
-    r.until(lambda: b.log.find(r"ui: career: parked at a lodge", b.page), 90)
-    r.ctl.write_text("maintenance Back in a minute.\n")
-    time.sleep(3)
-    before = r.summary(b.name).get("money", 0)
-    b.send("env SSX3_CTM_LODGE_TEST=attr:0:1", "hub focus:lodge," + CLICK)
-    ok = r.until(lambda: b.log.find(r"ui: career: dialog: Order refused.*", b.page), 40)
-    b.shot("order_refused")
-    r.ctl.write_text("maintenance off\n")
-    r.step("the career page says the order was refused", ok and "Back in a minute" in ok.group(0),
-           ok.group(0) if ok else "")
-    r.step("the hub's log says so", r.hublog.find(r"RiderB's order refused \(maintenance\)"), "")
-    r.step("nothing was paid", r.summary(b.name).get("money", 0) == before > 0, f"${before}")
-    r.store_check("after a refused order")
+    log = r.server_log()
+    if not r.step("a Big Challenge is offered to the partner", r.until(lambda: log.find(
+            r"offered to rider 1 at tick"), 40), "") :
+        return
+    ok = r.until(lambda: log.find(r"rider 0's lodge at location 17 not asked"), 40)
+    time.sleep(0.6)
+    a.shot("lodge_busy_asker")
+    b.shot("lodge_busy_partner")
+    r.step("the lodge's door: the partner on a Big Challenge is not asked", ok and r.running(seg)
+           and not log.find(r"boundary"), "")
+    b.send("press triangle", "auto 1")
+    a.send("auto 1")
 
 
 def quits(r):
@@ -3392,79 +3447,48 @@ def duelrace(r):
 
 
 def spend(r):
-    """Both players buy attributes with what they earned (each at a lodge's door by a test switch)."""
-    for k, who in enumerate((r.a1, r.b1)):
-        other = r.b1 if who is r.a1 else r.a1
-        door = f"SSX3_CTM_LODGE_TEST=600:{k}"
-        r.server_env(**{"world__" + door.split("=")[0]: door.split("=")[1]})
-        for c in (r.a1, r.b1):
-            c.send(f"env {door}")
-        seg = go(r, who, 17)
-        r.server_env()
-        if not seg:
-            return
-        who.page = who.log.mark()
-        other.send("env SSX3_CTM_LODGE_TEST=")
-        before = r.summary(who.name)
-        level, n = before["attributes"]["speed"], 0     # (every attribute alike: as far as the money goes)
-        while level + n < 55 and 7 * sum(PRICES[(level + i) // 5 - 1] for i in range(n + 1)) <= before["money"]:
+    """Both players buy attributes with what they earned, in the lodge together (test steps: as far as each one's money
+    goes)."""
+    seg = door(r, r.a1)
+    if not seg:
+        return
+    before, steps = {}, {}
+    for c in r.players():
+        s = before[c.name] = r.summary(c.name)
+        level, n = s["attributes"]["speed"], 0          # (every attribute alike)
+        while level + n < 55 and 7 * sum(PRICES[(level + i) // 5 - 1] for i in range(n + 1)) <= s["money"]:
             n += 1
-        who.send("env SSX3_CTM_LODGE_TEST=" + ",".join(f"attr:{i}:{n}" for i in range(7)))
-        p = r.until(lambda: r.server_log().find(rf"park slot {k} kind lodge"), 60)
-        r.step(f"{who.name} at the lodge's door (a test switch)", p, "")
-        r.until(lambda: who.log.find(r"ui: career: parked at a lodge", who.page), 40)
-        time.sleep(1.5)
-        who.send("hub focus:lodge," + CLICK)
-        ok = r.until(lambda: who.log.find(r"order \d+ (done|refused)", who.page), 60)
-        time.sleep(1)
-        now = r.summary(who.name)
-        r.step(f"{who.name} buys attributes", ok and "done" in ok.group(0), f"${before['money']} -> ${now['money']}, "
-               f"{list(before['attributes'].values())} -> {list(now['attributes'].values())}")
-        who.send("env SSX3_CTM_LODGE_TEST=", "hub focus:cont," + CLICK)
-        nxt = r.next_segment(seg, 90)
-        r.step(f"{who.name} rejoins from the lodge", nxt and nxt["riders"] == 2 and r.ridden(nxt), "")
+        steps[c.name] = n
+        c.send("env SSX3_CTM_LODGE_TEST=" + ",".join([f"attr:{i}:{n}" for i in range(7)] if n else ["none"]))
+    asked(r, r.a1, "cross")
+    r.need("both are in the lodge", inside(r), "")
+    for c in r.players():
+        ok = not steps[c.name] or r.until(lambda c=c: orders(c), 60)
+        now, was = r.summary(c.name), before[c.name]
+        r.step(f"{c.name} buys attributes", ok, f"${was['money']} -> ${now['money']}, "
+               f"{list(was['attributes'].values())} -> {list(now['attributes'].values())}")
+        c.send("env SSX3_CTM_LODGE_TEST=")
+        riders_page(r, c)
+    out(r, seg)
 
 
 def stations(r):
     """The stations of Peaks 2 and 3 and their lodges: both ride there; each lodge's page and shop opened."""
     for k, loc in enumerate((18, 19, 20, 21)):
         who, other = (r.a1, r.b1) if k % 2 == 0 else (r.b1, r.a1)
-        slot = 0 if who is r.a1 else 1
-        r.server_env(world__SSX3_CTM_LODGE_TEST=f"900:{slot}")
-        for c in (r.a1, r.b1):
-            c.send(f"env SSX3_CTM_LODGE_TEST=900:{slot}")
-        seg = go(r, who, loc)
-        r.server_env()
+        seg = lodge_in(r, who, loc)
         if not seg:
             continue
-        time.sleep(3)
-        for c in (who, other):
-            c.shot(f"station_{loc}")
-        who.page = who.log.mark()
-        p = r.until(lambda: r.server_log().find(rf"park slot {slot} kind lodge location (\d+)"), 60)
-        for c in (r.a1, r.b1):
-            c.send("env SSX3_CTM_LODGE_TEST=")
-        r.step(f"the lodge at {PLACES[loc]} (its door: a test switch), the partner rides on", p and int(p.group(1)) ==
-               loc and r.running(seg), p.group(0) if p else "")
-        r.until(lambda: who.log.find(r"ui: career: parked at a lodge", who.page), 40)
-        time.sleep(1.5)
-        who.shot(f"station_{loc}_page")
-        who.send("hub focus:lodge," + CLICK)
-        time.sleep(5)
-        who.send("press down.none.down.none.cross 30")  # (Buy Gear: the store of this lodge's peak)
-        time.sleep(5)
+        who.shot(f"station_{loc}_lodge")
+        who.send("press down.none.down.none.none.cross 30")     # (Buy Gear: the store of this lodge's peak)
+        time.sleep(7)
         who.shot(f"station_{loc}_store")
-        who.send("press triangle.none.none 30")
-        time.sleep(3)
-        who.shot(f"station_{loc}_back")
-        who.send("press up.none.up.none.cross 30")
-        r.step(f"{who.name} returns from the lodge", r.until(lambda: who.log.find(r"lodge: Return to Game", who.page),
-                                                              10), "")
-        time.sleep(4)
-        who.send("hub focus:cont," + CLICK)
-        nxt = r.next_segment(seg, 90)
-        r.step(f"{who.name} rejoins from {PLACES[loc]}'s lodge", nxt and nxt["riders"] == 2 and r.ridden(nxt),
-               PLACES[nxt["location"]] if nxt else "")
+        who.send("press triangle.none.none.none.up.none.up.none.none.cross 30")
+        r.step(f"{who.name} to the riders' page", r.until(lambda: who.log.find(
+            r"ui: lodge: the riders' page opens", who.page), 25), "")
+        time.sleep(1.5)
+        riders_page(r, other)
+        out(r, seg)
     r.store_check("after the stations")
 
 
@@ -3495,26 +3519,60 @@ def collect(r, who, loc):
     return was, flakes(r, who.name), r.summary(who.name)["earned"] - m0
 
 
+def switch_together(r, who, to, steps):
+    """switch_rider() in the lodge both share: on the page of both riders."""
+    old, names = who.character, CR.CHARACTERS
+    who.send(f"env SSX3_CTM_LODGE_TEST=")
+    seg = lodge_in(r, who)
+    if not seg:
+        return
+    before = json.loads(r.careers()[who.name]["summary"])
+    riders_page(r, who)
+    way = "press:right" if (to - old) % 10 <= 5 else "press:left"
+    for _ in range(min((to - old) % 10, (old - to) % 10)):
+        since = who.log.mark()
+        who.send("hub focus:rider," + way)
+        if not r.until(lambda: who.log.find(r"lodge: (\w+) rides on \(career", since), 10):
+            break
+        time.sleep(0.6)
+    now = json.loads(r.careers()[who.name]["summary"])
+    m = r.hublog.all(rf"{who.name} rides on as (\w+)")
+    r.step(f"{who.name} changes from {names[old]} to {names[to]} in the lodge: nothing of the career moves",
+           m and m[-1].group(1) == names[to] and now == before, m[-1].group(0) if m else "no change")
+    who.character = to
+    who.shot("rider_changed")
+    who.send("hub focus:shop," + CLICK)
+    time.sleep(4)
+    buys(r, who)
+    after = json.loads(r.careers()[who.name]["summary"])
+    a, b = (x["characters"][names[to].lower()] for x in (before, after))
+    r.step(f"{names[to]} buys from the one wallet: its own attributes, {names[old]}'s as they were",
+           after["account"]["money"] < before["account"]["money"]
+           and sum(b["attributes"].values()) > sum(a["attributes"].values())
+           and all(after["characters"][n.lower()] == before["characters"][n.lower()] for n in names if n != names[to]),
+           f"${before['account']['money']} -> ${after['account']['money']}")
+    riders_page(r, who, True)
+    riders_page(r, r.b1 if who is r.a1 else r.a1)
+    if out(r, seg):
+        m = r.server_log().find(rf"slot {0 if who is r.a1 else 1} rides career .*character (\d+): (.*)")
+        r.step(f"the session rides on with {names[to]}", m and int(m.group(1)) == to, m.group(2)[:120] if m else "")
+
+
 def switch_rider(r, who, to, steps):
     """At the lodge's door WHO's page turned to rider TO (CHARACTERS' number), the lodge entered for it and STEPS bought
     (a test's steps), then Continue: the session rides on with it. The wallet and the progress stay, the attributes and
     the gear are each rider's own."""
-    old, slot, solo = who.character, 0 if who is r.a1 else 1, r.solo
-    others = [c for c in r.players() if c is not who]
-    if not solo:                                # (the door taken in at tick 600, on every machine: a test switch)
-        r.server_env(world__SSX3_CTM_LODGE_TEST=f"600:{slot}")
-        for c in r.players():
-            c.send(f"env SSX3_CTM_LODGE_TEST=600:{slot}")
+    if not r.solo:
+        return switch_together(r, who, to, steps)
+    old, slot = who.character, 0
     seg = go(r, who, 17)
     r.server_env()
     if not seg:
         return
     who.page = who.log.mark()
-    for c in others:
-        c.send("env SSX3_CTM_LODGE_TEST=")
-    who.send("auto 0", f"env SSX3_CTM_LODGE_TEST={steps}", *([] if not solo else ["pad 22=1"]))
+    who.send("auto 0", f"env SSX3_CTM_LODGE_TEST={steps}", "pad 22=1")
     ok = r.until(lambda: who.log.find(r"ui: career: parked at a lodge", who.page), 90)
-    r.step(f"{who.name} at the lodge's door{'' if solo else ' (a test switch), the partner rides on'}", ok, "")
+    r.step(f"{who.name} at the lodge's door", ok, "")
     time.sleep(2)
     who.send("pad", "auto 1")
     who.shot("rider_page_before")
@@ -3781,10 +3839,10 @@ SCENARIOS = {f.__name__: f for f in (start, world, vote, apart, grudge, challeng
                                      eventloss, cutworld, cutrace, cuttrick,
                                      cutfinish, cutline, cutload, cutlodge, desync, desync2, desyncrace, killedevent,
                                      cutlong, eventquit, objects, endings, challenge, eventvote, eventaway, manyheats,
-                                     heataway, lodgeno, solocut,
+                                     heataway, solocut,
                                      quits, crash, hubstop, hubkill, finish, records, release, locked2,
                                      peak1race, peak1free, peak2race, peak2free, peak3race, peak3free, spend, stations,
-                                     duel, lostrun, lodgefar, lodgeshift, lodgeprobe, lodgefail,
+                                     duel, lostrun, lodgedrop, lodgequit, lodgewait, lodgebusy,
                                      conquered,
                                      third, lobbycrash, firstride, skipopening, solo23,
                                      duelrace, free23, allpeaks, onecareer, riders, offline, wononly, woncoop, medals,
@@ -3794,7 +3852,7 @@ SCENARIOS = {f.__name__: f for f in (start, world, vote, apart, grudge, challeng
 # Real time only (--speed). Judged by the clock on the wall: a loss, a timeout, what an evening costs. And the lodge: its
 # steps take real seconds while the partner rides on, at N times the distance (at 4 it rode into an event gate).
 REAL_TIME = {"usage", "clock", "killed", "loss7", "loss10", "loss120", "eventloss", "crash", "hubstop", "hubkill",
-             "lobbycrash", "vote", "lodge", "lodgefar", "lodgeshift", "spend", "lodgeprobe", "lodgefail",
+             "lobbycrash", "vote", "lodge", "lodgedrop", "lodgequit", "lodgewait", "lodgebusy", "cutlodge", "spend",
              "stations", "riders", "onecareer", "wononly", "woncoop",
              "offline", "skipopening"}
 

@@ -1970,6 +1970,14 @@ int PcHubCtmReadySend(int segment)
     r.flag = segment;
     return Send(r);
 }
+int PcHubCtmLodgeSend(int menu, int ready, int alone)
+{
+    PcHubRequest r;
+    memset(&r, 0, sizeof r);
+    r.kind = kPcHubReqCtmLodge;
+    r.flag = menu | (ready ? 0x100 : 0) | (alone ? 0x200 : 0);
+    return Send(r);
+}
 int PcHubCtmEnd(void) { return Simple(kPcHubReqCtmEnd); }
 int PcHubCtmOrder(const char* json)
 {

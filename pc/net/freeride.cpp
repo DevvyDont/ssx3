@@ -1219,11 +1219,6 @@ extern "C" void PcNetFreeRideTickEnd(struct cGame* game)
         End(game, why);         // round K2: a career's boundary request (an event gate, a station's menu, a Quit)
         return;
     }
-    if (PcCtmWorldLeaveDue(why, sizeof why)) {
-        PcNetClientLodge(game); // round LODGE1: its own snapshot, for its return to this segment
-        End(game, why);         // round K12: this co-op client's rider parked at a lodge's door: off to its lodge
-        return;
-    }
     if (sCfg.fr.session > 0 && raceTicks >= sCfg.fr.session * kTicksPerSecond) {
         End(game, "the timer");
         return;
@@ -1364,8 +1359,8 @@ extern "C" int PcHook_freeroam_section(int being, int cmd, int location)
                                                     // (Transport, the lodge; before the start: ignored, as here)
             if (PcCtmWorldRiderParked(being) || PcCtmWorldRiderAuto(being)
                 || PcCtmWorldLodgeDoor(being, cmd, sSim.cur[being]))
-                return 1;           // round K12: co-op: a lodge's door parks its rider (the partner rides on)
-            if (!PcCtmStationSkip(cmd, sSim.cur[being]))   // round K6: unless the rider rode on from its menu
+                return 1;           // round COLODGE: co-op: a lodge's door asks the partner
+            if (!PcCtmStationSkip(being, cmd, sSim.cur[being]))   // round K6: unless the rider rode on from its menu
                 PcCtmBoundary(kPcCtmBoundaryStation, cmd, sSim.cur[being]);
             return 1;
         }

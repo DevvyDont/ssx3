@@ -995,9 +995,8 @@ class CtmSession:
         if alone:
             other = self.other(alone)
             here = other.id in sh["here"]
-            self.away[other.id] = "lodge" if here else "dropped"
-            if here:
-                self.lodge[other.id] = dict(st)
+            self.away[other.id] = "lodge"       # (gone or not: its lodge is there when it is back)
+            self.lodge[other.id] = dict(st)
             core.log(f"ctm {self.id}: {alone.name} rides on alone; {other.name} "
                      f"{'stays in the lodge' if here else 'is gone'}")
         else:
@@ -1012,11 +1011,15 @@ class CtmSession:
         ctm_pool_step()
 
     def lodge_sweep(self, now):
-        """Round COLODGE, each second under LOCK: who is no longer there (its partner told: wait or go on), and the
-        waiting server's end after a long visit."""
+        """Round COLODGE, each second under LOCK: who is no longer there (its partner told: wait or go on) or back, and
+        the waiting server's end after a long visit."""
         sh = self.shared
         for a in self.members():
-            if a.id in sh["here"] and a.events is None and now - a.seen > CTM_LODGE_GONE_S:
+            if a.id not in sh["here"] and a.events is not None:
+                sh["here"].add(a.id)
+                core.log(f"ctm {self.id}: {a.name} is back in the lodge")
+                self.push_all()
+            elif a.id in sh["here"] and a.events is None and now - a.seen > CTM_LODGE_GONE_S:
                 sh["here"].discard(a.id)
                 sh["ready"].discard(a.id)
                 sh["menu"].pop(a.id, None)

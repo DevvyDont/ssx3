@@ -12,6 +12,13 @@
 // behind the store's rules (pc/ctm/shop.cpp) or refuses it whole. Rider Details, Music and Save Game are hidden here
 // (hook ctm_lodge_item): the first two come with later rounds, and a save must never write the online record to the
 // card.
+//
+// Round COLODGE: a co-op session's lodge is one for both riders. The career page opens it by itself; it stays up, over
+// the same scratch copy, until both are ready (or one goes on alone), and meanwhile it is this file that listens to the
+// hub: what is bought goes in as an order as soon as the player stops buying for a moment (Stored: a crash or a lost
+// link later loses nothing; every order is made on the career the one before left, so none counts twice), the hub is
+// told where this player is and whether it is ready, and the partner's side of PcLodgeView is kept. Return to Game opens
+// the page of both riders (pc/hub/lodgeduo.cpp), which has Ready.
 #define SKIP_ASM 1
 #define HOST 1
 #include "pc_hook.h"
@@ -20,8 +27,10 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "coopload.h"
 #include "hub.h"
 #include "hubpage.h"
+#include "lodgeduo.h"
 #include "be/bedbbolt.h"
 #include "be/bedbprofile.h"
 #include "be/beinterface.h"
@@ -36,9 +45,11 @@
 #include "fe/festatelodge.h"
 #include "main/ssxapp.h"
 #include "ui/uiengine.h"
+#include "ui/uiscreen.h"
 #include "ui/uistate.h"
 #include "ui/uistatestack.h"
 #include "ui/uithing.h"
+#include "util/locale.h"
 #include "../ctm/ctm.h"
 #include "../ctm/record.h"
 #include "../ctm/shop.h"
@@ -87,7 +98,14 @@ enum {
     kOwned = 2,                 ///< tBEProfileBolt::flags: bought
     kWorn = 4,                  ///< ... worn (saved)
     kTestFrames = 90,           ///< SSX3_CTM_LODGE_TEST: the frames before its steps (the lodge's screen is up)
-    kRecords = 10
+    kRecords = 10,
+    // round COLODGE: the lodge both share
+    kStillFrames = 75,          ///< nothing bought for so long: the order goes in
+    kTopFrames = 20,            ///< a screen up for so long is not in its transition
+    kAskMs = 4000,              ///< the session asked again, a call without an effect repeated
+    kLostMs = 12000,            ///< an order without an answer or an effect: made again (on the same career: once)
+    kNoteMs = 8000,
+    kFiles = 6
 };
 
 enum { kModeLodge = 0, kModeCustomize = 1 };   ///< round K7: the lodge, or Customize on the online record
@@ -114,7 +132,34 @@ struct Lodge {
     int sent;                               ///< the last order's request id (0: none)
     bool testAsked, testOpen;
     int testWant;
+    // round COLODGE
+    bool shared;                            ///< a co-op session's: up until the session goes on
+    bool shown;                             ///< its first screen is up (the loading screen goes)
+    cUIState* top;                          ///< the front end's screen and how long it has been up
+    int topFrames;
+    int menu;                               ///< PcHubLodgeMenu
+    int goal, goalArg, goalReq;             ///< PcLodgeGoal, its call
+    unsigned int goalMs, readyMs, askMs, noteMs;
+    int said;                               ///< what the hub was told last (menu | ready << 8; -1: nothing)
+    unsigned int saidMs;
+    bool sending;                           ///< an order is out or checked: `sentRec` becomes `start` once it is stored
+    unsigned int sendMs;
+    int orderId;                            ///< the session's order before it
+    int sentCheat;
+    bool repin;                             ///< refused: the record as the hub has it, once its file is here
+    int still;                              ///< frames since the record last changed
+    bool checked;                           ///< ... and it was looked at since
+    char from[65];                          ///< the career as this player came in
 } gL;
+
+/** Round COLODGE: the record as last seen, and as the order out has it. */
+unsigned char gSeen[kPcCtmRecordBytes] __attribute__((aligned(16)));
+unsigned char gSentRec[kPcCtmRecordBytes] __attribute__((aligned(16)));
+PcLodgeView gView;
+struct { char hash[65]; unsigned int ms; } gFile[kFiles];   ///< the careers' files asked for
+int gFiles;
+char gWasKey[2][80], gNowKey[2][80];    ///< whose records gView has (the career, the rider)
+unsigned char gWas[2][kPcCtmRecordBytes] __attribute__((aligned(16)));     ///< ... as they came in
 
 unsigned char gSaved[kRecords][kPcCtmRecordBytes] __attribute__((aligned(16)));    ///< player 1's offline profile
                                                                                     ///< while the lodge is up
@@ -285,6 +330,31 @@ void Leave(bool send)
                                             // lodge's screen, its "TransitionOut" played: round K15)
 }
 
+/** Career @p c (hash @p base) pinned into profile 0, player 1 riding @p character on it. @return 1, or 0 (@p err) */
+int PinCareer(const PcCtmCareer* c, const char* base, int character, char* err, int errSize)
+{
+    if (!PcCtmPinRecords(0, c, err, errSize))
+        return 0;
+    for (int k = 0; k < kRecords; k++)          // (cBEBAGTInterface::discard's copy, profile 0's records)
+        memcpy(cBEBAGTInterface_stagedTricks + k * kTrickBytes, cBELibrary_profileLib[0][k].mTrickChoices,
+               kTrickBytes);
+    gL.character = character;
+    snprintf(gL.base, sizeof gL.base, "%s", base);
+    memcpy(gL.start, &cBELibrary_profileLib[0][character], sizeof gL.start);
+    gL.cheatStart = PcHubCtmCheatOf(c, character);
+    void* np = NewPlayer();
+    cBENewPlayerInterface_setPlayerCtrlID(np, 0, 0);
+    cBENewPlayerInterface_setPlayerCharID(np, 0, character);
+    cBENewPlayerInterface_setPlayerCheatCharID(np, 0, gL.cheatStart);
+    // The player table too: the interface only stages its copy, and the lodge's screens read the table. Buy Attributes
+    // pays for and stores its points with cBELibrary_getCharacterID(0): with another offline rider in the table they
+    // went to that rider's record, and the order found nothing changed. Restore puts the whole row back.
+    cBELibrary_playerDB[0].iControllerID = 0;
+    cBELibrary_playerDB[0].cCharacterID = (signed char)character;
+    cBELibrary_playerDB[0].cCheatCharacterID = (signed char)gL.cheatStart;     // (see OrderJson)
+    return 1;
+}
+
 /**
  * Round K7: the scratch copy of the online record for the lodge or Customize: player 1's offline profile (profile 0's
  * ten records, the working attributes, the staged uber tricks, player 1's rider, controller, cheat character, name
@@ -299,45 +369,30 @@ int Pin(cUIEngine* engine, int mode, const PcCtmCareer* c, const char* base, int
     memcpy(gSavedStats, cBEStatInterface_currentStat, sizeof gSavedStats);
     memcpy(gSavedTricks, cBEBAGTInterface_stagedTricks, sizeof gSavedTricks);
     memcpy(gSavedPlayer0, &cBELibrary_playerDB[0], sizeof gSavedPlayer0);
-    if (!PcCtmPinRecords(0, c, err, sizeof err)) {
-        memcpy(cBELibrary_profileLib[0], gSaved, sizeof gSaved);
-        HostLog("hub", "%s: the career does not fit this game's records (%s)", mode ? "customize" : "lodge", err);
-        snprintf(why, whySize, "Your career doesn't fit this game's records.");
-        return 0;
-    }
-    for (int k = 0; k < kRecords; k++)          // (cBEBAGTInterface::discard's copy, profile 0's records)
-        memcpy(cBEBAGTInterface_stagedTricks + k * kTrickBytes, cBELibrary_profileLib[0][k].mTrickChoices,
-               kTrickBytes);
-    gL.on = true;
-    gL.mode = mode;
-    gL.engine = engine;
-    gL.character = character;
-    snprintf(gL.base, sizeof gL.base, "%s", base);
-    memcpy(gL.start, &cBELibrary_profileLib[0][character], sizeof gL.start);
     void* np = NewPlayer();
     gL.character0 = cBENewPlayerInterface_getPlayerCharID(np, 0);
     gL.ctrl0 = cBENewPlayerInterface_getPlayerCtrlID(np, 0);
     gL.cheat0 = cBENewPlayerInterface_getPlayerCheatCharID(np, 0);
     const char* nm = cBENewPlayerInterface_getPlayerName(np, 0);
     snprintf(gL.name0, sizeof gL.name0, "%.12s", nm ? nm : "");
+    if (!PinCareer(c, base, character, err, sizeof err)) {
+        memcpy(cBELibrary_profileLib[0], gSaved, sizeof gSaved);
+        HostLog("hub", "%s: the career does not fit this game's records (%s)", mode ? "customize" : "lodge", err);
+        snprintf(why, whySize, "Your career doesn't fit this game's records.");
+        return 0;
+    }
+    gL.on = true;
+    gL.shared = false;
+    gL.mode = mode;
+    gL.engine = engine;
     gL.mask0 = cFECustom_getPlayerCtrlMask(engine->mpCustom, 0);
     gL.inLodge0 = gInLodge;
     gL.gamePath0 = cBENewRaceInterface_newRace.cGamePath;
     gL.frames = 0;
-    gL.cheatStart = PcHubCtmCheatOf(c, character);
     // the lodge sells uber tricks on the career's path (0); Customize only equips them (on another path the uber-trick
     // screen's buy plays the error sound)
     cBENewRaceInterface_newRace.cGamePath = (signed char)(mode == kModeLodge ? kGAMEPATH_WORLDCIRCUIT
                                                                              : kGAMEPATH_SINGLEEVENT);
-    cBENewPlayerInterface_setPlayerCtrlID(np, 0, 0);
-    cBENewPlayerInterface_setPlayerCharID(np, 0, character);
-    cBENewPlayerInterface_setPlayerCheatCharID(np, 0, gL.cheatStart);
-    // The player table too: the interface only stages its copy, and the lodge's screens read the table. Buy Attributes
-    // pays for and stores its points with cBELibrary_getCharacterID(0): with another offline rider in the table they
-    // went to that rider's record, and the order found nothing changed. Restore puts the whole row back.
-    cBELibrary_playerDB[0].iControllerID = 0;
-    cBELibrary_playerDB[0].cCharacterID = (signed char)character;
-    cBELibrary_playerDB[0].cCheatCharacterID = (signed char)gL.cheatStart;     // (see OrderJson)
     return 1;
 }
 
@@ -345,7 +400,8 @@ int Pin(cUIEngine* engine, int mode, const PcCtmCareer* c, const char* base, int
  * SSX3_CTM_LODGE_TEST (a test): steps on the scratch record through the game's own calls behind the store's checks
  * (PcCtmShopApply, as the job applies them): "attr:A:N" N points of attribute A, "buy:ID", "wear:ID" (put on as the
  * equip screen does: what it replaces comes off), "first" (round K15: buy and wear the store's first item the money
- * buys), then Return to Game ("quit": Quit instead). Comma separated.
+ * buys), then Return to Game ("quit": Quit instead; round COLODGE, the lodge both share: nothing more, "ready":
+ * Ready). Comma separated.
  */
 void TestSteps(const char* t)
 {
@@ -388,10 +444,357 @@ void TestSteps(const char* t)
     }
     HostLog("hub", "lodge: test steps \"%s\": %s%s (money $%d -> $%d)", t, ok ? "applied" : "refused: ", ok ? "" : why,
             money0, r->mMoney);
-    Leave(!quit);
+    if (!gL.shared)
+        Leave(!quit);
+    else if (strstr(t, "ready"))
+        PcLodgeWant(kPcLodgeReady, 0);
+}
+
+// ---- round COLODGE: the lodge both riders share ----
+
+cBECharProfileDB* Live() { return &cBELibrary_profileLib[0][gL.character]; }
+
+void Note(const char* text)
+{
+    snprintf(gView.note, sizeof gView.note, "%s", text);
+    gL.noteMs = PcHubNowMs();
+    HostLog("hub", "lodge: note: %s", text);
+}
+
+/** Career @p hash's file: from the cache, else asked for (again after a while). @return it, or 0 */
+const PcCtmCareer* File(const char* hash)
+{
+    if (strlen(hash) != 64)
+        return 0;
+    int k = 0;
+    while (k < kFiles && strcmp(gFile[k].hash, hash))
+        k++;
+    const unsigned int now = PcHubNowMs();
+    if (k < kFiles && now - gFile[k].ms < 500)  // (a file just asked for: not looked for each frame)
+        return 0;
+    if (const PcCtmCareer* c = PcHubCtmCareerCached(hash)) {
+        if (k < kFiles)
+            gFile[k].ms = now - 500;
+        return c;
+    }
+    char path[kSaveFsPathMax + 80];
+    if (k == kFiles) {
+        k = gFiles++ % kFiles;
+        snprintf(gFile[k].hash, sizeof gFile[k].hash, "%s", hash);
+    } else if (now - gFile[k].ms < kAskMs) {
+        return 0;
+    }
+    gFile[k].ms = now;
+    if (PcHubCtmCachePath(hash, path, sizeof path))
+        PcHubCareerFileGet(hash, path);
+    return 0;
+}
+
+/** Item @p id of rider @p c by its name in the game. */
+void ItemName(int c, int id, char* out, int size)
+{
+    const tBEBoltDef* d = Def(c, id);
+    const unsigned short* t = d && d->name && SSXApp && SSXApp->FELocale
+        ? SSXApp->FELocale->getStringByHash(GetHashValue32(d->name)) : 0;
+    int n = 0;
+    for (; t && t[n] && n < size - 1; n++)
+        out[n] = t[n] < 0x80 ? (char)t[n] : '?';
+    out[n] = 0;
+    if (!n)
+        snprintf(out, size, "Item %d", id);
+}
+
+/** What record @p now owns and @p was did not, into side @p p (what an item brings along left out, as in the order). */
+void Bought(const cBECharProfileDB* was, const cBECharProfileDB* now, int c, PcLodgeSide* p)
+{
+    p->items = 0;
+    for (int b = 0; b < now->mNumBolts && b < 525; b++) {
+        const tBEProfileBolt& e = now->mBolts[b];
+        if (!(e.flags & kOwned) || (was->mBolts[b].flags & kOwned))
+            continue;
+        const tBEBoltDef* d = Def(c, e.id);
+        if (!d || d->price < 0)
+            continue;
+        if (p->items < kPcLodgeItems)
+            ItemName(c, e.id, p->item[p->items], sizeof p->item[0]);
+        p->items++;
+    }
+}
+
+/** Side @p i's records: rider @p c of career @p from as it came in, and now (@p now's; 0: @p record, the live one). */
+void Records(int i, int c, const char* from, const char* now, const unsigned char* record)
+{
+    PcLodgeSide& p = gView.side[i];
+    char key[80];
+    if (c < 0 || c >= kRecords)
+        return;
+    p.character = c;
+    snprintf(key, sizeof key, "%s %d", from, c);
+    if (strcmp(key, gWasKey[i])) {
+        p.haveWas = false;
+        if (const PcCtmCareer* f = File(from)) {
+            memcpy(gWas[i], f->records[c], sizeof gWas[i]);
+            PcHubCtmRiderRead(gWas[i], c, &p.was);
+            p.haveWas = true;
+            snprintf(gWasKey[i], sizeof gWasKey[i], "%s", key);
+            gNowKey[i][0] = 0;
+        }
+    }
+    if (now) {
+        snprintf(key, sizeof key, "%s %d", now, c);
+        if (!strcmp(key, gNowKey[i]))
+            return;
+        const PcCtmCareer* f = File(now);
+        if (!f)
+            return;                             // (its last ones stay until the file is here)
+        record = f->records[c];
+        snprintf(gNowKey[i], sizeof gNowKey[i], "%s", key);
+    }
+    PcHubCtmRiderRead(record, c, &p.now);
+    p.haveNow = true;
+    if (p.haveWas)
+        Bought((const cBECharProfileDB*)gWas[i], (const cBECharProfileDB*)record, c, &p);
+}
+
+/** The order out is stored: career @p hash is the one the next is made on. */
+void OrderIn(const char* hash)
+{
+    HostLog("hub", "lodge: stored: the career is %.12s now (was %.12s)", hash, gL.base);
+    snprintf(gL.base, sizeof gL.base, "%s", hash);
+    memcpy(gL.start, gSentRec, sizeof gL.start);
+    gL.cheatStart = gL.sentCheat;
+    gL.sending = false;
+    gL.checked = false;
+}
+
+void Refused(const char* why)
+{
+    char line[160];
+    snprintf(line, sizeof line, "Order refused: %.120s", why && why[0] ? why : "not taken");
+    Note(line);
+    gL.sending = false;
+    gL.repin = true;
+    if (gL.goal != kPcLodgeShop)
+        PcLodgeWant(kPcLodgeShop, 0);
+}
+
+/**
+ * What this player bought and put on, stored: an order when it has stopped buying for a moment (or is not in a shop:
+ * @p rest), one at a time, each made on the career the one before left. @return true when nothing is left to store
+ */
+bool Stored(const PcHubCtm& s, bool rest)
+{
+    const unsigned int now = PcHubNowMs();
+    if (gL.repin) {
+        char err[200];
+        const PcCtmCareer* c = File(s.career);
+        if (!c)
+            return false;
+        gL.repin = false;
+        if (!PinCareer(c, s.career, gL.character, err, sizeof err))
+            HostLog("hub", "lodge: the career did not pin again (%s)", err);
+        HostLog("hub", "lodge: the record is the hub's again (career %.12s, $%d)", s.career, Live()->mMoney);
+    }
+    if (gL.sending) {
+        if (strcmp(s.career, gL.base) && s.orderState != kPcHubCtmOrderRunning)
+            OrderIn(s.career);
+        else if (s.orderId != gL.orderId && s.orderState == kPcHubCtmOrderRefused)
+            Refused(s.orderWhy);
+        else if (s.orderState != kPcHubCtmOrderRunning && now - gL.sendMs > kLostMs) {
+            HostLog("hub", "lodge: no word of the order: made again");
+            gL.sending = false;
+            gL.checked = false;
+        }
+        return false;
+    }
+    cBECharProfileDB* r = Live();
+    if (memcmp(gSeen, r, sizeof gSeen)) {
+        memcpy(gSeen, r, sizeof gSeen);
+        gL.still = 0;
+        gL.checked = false;
+    } else {
+        gL.still++;
+    }
+    const bool paid = r->mMoney != ((const cBECharProfileDB*)gL.start)->mMoney;
+    if (!rest && (!paid || gL.still < kStillFrames))
+        return !paid;
+    if (gL.checked && !rest)
+        return true;
+    static char json[kPcHubOrderMax];
+    const char* forge = getenv("SSX3_CTM_LODGE_FORGE");
+    const int o = OrderJson((const cBECharProfileDB*)gL.start, r, gL.character, forge, json, sizeof json);
+    gL.checked = true;
+    if (o < 0) {
+        Refused("a change no shop makes");
+        return false;
+    }
+    if (!o)
+        return true;
+    memcpy(gSentRec, r, sizeof gSentRec);
+    gL.sentCheat = cBELibrary_playerDB[0].cCheatCharacterID;
+    gL.orderId = s.orderId;
+    gL.sent = PcHubCtmOrder(json);
+    gL.sending = true;
+    gL.sendMs = gL.askMs = now;
+    HostLog("hub", "lodge: order sent (request %d, %d bytes, money $%d)", gL.sent, (int)strlen(json), r->mMoney);
+    if (getenv("SSX3_CTM_LODGE_TEST"))
+        HostLog("hub", "lodge: order %s", json);
+    return false;
+}
+
+/** The session went on (or ended): the offline profile back, the career page next, under the loading screen. */
+void SharedOver(const PcHubCtm& s)
+{
+    cUIState* top = gL.top;
+    HostLog("hub", "lodge: the session goes on (state %d)%s", s.state, gL.sending ? ", an order still out" : "");
+    cUIEngine* engine = gL.engine;
+    Restore();
+    gL.shared = false;
+    PcHubSetBusy(false);
+    if (s.known && s.partner[0] && s.state != kPcHubCtmParked && s.state != kPcHubCtmEnded)
+        PcCoopLoadPage(true);
+    PcHubGo(top, PcHubNewCareer(engine));
+}
+
+/** What the player asked for (gL.goal), once what it bought is stored (@p clean). */
+void Goal(const PcHubCtm& s, bool clean)
+{
+    const unsigned int now = PcHubNowMs();
+    if (gL.goal == kPcLodgeRider && s.character == gL.goalArg) {
+        const PcCtmCareer* c = File(s.career);
+        char err[200];
+        if (!c)
+            return;
+        if (!PinCareer(c, s.career, s.character, err, sizeof err))
+            HostLog("hub", "lodge: the career did not pin again (%s)", err);
+        cFERiderManager_setHumanCharacter(&SSXApp->RealFE->mRiderManager, 0, s.character, 0);
+        HostLog("hub", "lodge: %s rides on (career %.12s, $%d)", PcHubCharacterName(s.character), s.career,
+                Live()->mMoney);
+        PcLodgeWant(kPcLodgeShop, 0);
+        return;
+    }
+    if (gL.goal == kPcLodgeShop || !clean || (gL.goalReq && now - gL.goalMs < kAskMs))
+        return;
+    if (gL.goal == kPcLodgeReady && s.lodge.on)
+        return;                                 // (Say's)
+    gL.goalMs = now;
+    gL.goalReq = gL.goal == kPcLodgeReady ? PcHubCtmContinue()
+                 : gL.goal == kPcLodgeAlone ? s.lodge.on ? PcHubCtmLodgeSend(gL.menu, 1, 1) : PcHubCtmContinue()
+                 : gL.goal == kPcLodgeRider ? PcHubCtmSwitchRider(gL.goalArg) : PcHubCtmEnd();
+}
+
+/** The hub told where this player is and whether it is ready, at a change and until the session says the same. */
+void Say(const PcHubCtm& s, bool clean)
+{
+    const int ready = gL.goal == kPcLodgeReady && clean, what = gL.menu | ready << 8;
+    if (!s.lodge.on || gL.goal == kPcLodgeAlone
+        || (gL.menu == s.lodge.menu[0] && (ready != 0) == s.lodge.ready[0] && what == gL.said))
+        return;
+    if (what == gL.said && PcHubNowMs() - gL.saidMs < kAskMs)
+        return;
+    gL.said = what;
+    gL.saidMs = PcHubNowMs();
+    PcHubCtmLodgeSend(gL.menu, ready, 0);
+}
+
+/** A frame of the lodge both share. */
+void SharedFrame()
+{
+    PcHubUpdate();
+    PcHubEvent ev;
+    while (PcHubPoll(&ev)) {
+        if (ev.type != kPcHubReply || !ev.error || !ev.request)
+            continue;
+        const char* text = ev.text[0] ? ev.text : PcHubErrorText(ev.error);
+        if (gL.sending && ev.request == gL.sent) {
+            HostLog("hub", "lodge: the order's call: error %d", ev.error);
+            if (ev.error != kPcHubUnreachable)  // (no answer: it may have gone in: the session says)
+                Refused(text);
+        } else if (gL.goalReq && ev.request == gL.goalReq) {
+            gL.goalReq = 0;
+            HostLog("hub", "lodge: call for goal %d: error %d", gL.goal, ev.error);
+            if (ev.error != kPcHubUnreachable) {
+                Note(text);
+                PcLodgeWant(kPcLodgeShop, 0);
+            }
+        }
+    }
+    const PcHubCtm& s = PcHubGetCtm();
+    const unsigned int now = PcHubNowMs();
+    if (now - gL.askMs > kAskMs) {              // (the event stream may have dropped)
+        gL.askMs = now;
+        PcHubCareerFetch();
+    }
+    cUIState* top = static_cast<cUIState*>(gL.engine->mStateStack.mStack.first());
+    gL.topFrames = top == gL.top ? gL.topFrames + 1 : 0;
+    gL.top = top;
+    const bool settled = top && top->mpScreen && gL.topFrames > kTopFrames;
+    if (settled)
+        gL.shown = true;
+    if (gL.shown)
+        PcCoopLoadPage(false);
+    if (PcLodgePageUp())
+        gL.menu = kPcHubLodgeRiders;
+    else if (settled && top->mHashName == 39)   // (cFEStateLodge)
+        gL.menu = kPcHubLodgeMain;
+    if (!s.known)
+        return;
+    if (s.state != kPcHubCtmParked || s.stationArg != 4) {
+        if (settled)
+            SharedOver(s);
+        return;
+    }
+    const bool clean = Stored(s, gL.menu == kPcHubLodgeMain || gL.menu == kPcHubLodgeRiders);
+    Say(s, clean);
+    if (!(gL.goal == kPcLodgeReady && s.lodge.on && s.lodge.ready[0]))
+        gL.readyMs = now;
+    Goal(s, clean);
+    // the two pictures' view
+    PcLodgeView& v = gView;
+    v.slot = s.coopSlot;
+    v.partner = s.partner[0] != 0;
+    v.here = s.lodge.on && s.lodge.partnerHere;
+    v.riding = v.partner && !s.lodge.on;
+    v.goal = gL.goal;
+    v.saving = gL.sending || gL.repin;
+    v.readyS = (int)((now - gL.readyMs) / 1000);
+    if (v.note[0] && now - gL.noteMs > kNoteMs)
+        v.note[0] = 0;
+    const PcHubMe& me = PcHubGetMe();
+    snprintf(v.side[0].name, sizeof v.side[0].name, "%s", me.known ? me.name : "You");
+    v.side[0].menu = gL.menu;
+    v.side[0].ready = gL.goal == kPcLodgeReady && s.lodge.on && s.lodge.ready[0];
+    if (gL.frames % 10 == 0 || !v.side[0].haveNow)
+        Records(0, gL.character, s.lodge.on ? s.lodge.from[0] : gL.from, 0, (const unsigned char*)Live());
+    if (!v.partner)
+        return;
+    snprintf(v.side[1].name, sizeof v.side[1].name, "%s", s.partner);
+    v.side[1].menu = s.lodge.on ? s.lodge.menu[1] : -1;
+    v.side[1].ready = s.lodge.on && s.lodge.ready[1];
+    if (s.lodge.on)
+        Records(1, s.partnerCharacter, s.lodge.from[1], s.lodge.partnerCareer, 0);
+    else if (s.partnerCharacter >= 0)
+        v.side[1].character = s.partnerCharacter;
 }
 
 } // namespace
+
+const PcLodgeView& PcLodgeNow(void) { return gView; }
+
+void PcLodgeWant(int goal, int arg)
+{
+    gL.goal = goal;
+    gL.goalArg = arg;
+    gL.goalReq = 0;
+    gL.readyMs = PcHubNowMs();
+}
+
+void PcLodgeBackToShop(cUIState* from)
+{
+    PcHubGo(from, new ("cFEStateLodge", 0, 0) cFEStateLodge(gL.engine));
+}
+
+int PcHubLodgeShared(void) { return gL.on && gL.shared; }
 
 cUIState* PcHubLodgeOpen(cUIEngine* engine, char* why, int whySize)
 {
@@ -415,6 +818,21 @@ cUIState* PcHubLodgeOpen(cUIEngine* engine, char* why, int whySize)
     HostLog("hub", "lodge: open for %s at location %d on career %.12s (money $%d, last station %d)",
             PcHubCharacterName(s.character), s.stationLocation, s.career, r.mMoney, r.locLastHub);
     PcHubSetBusy(true);
+    gL.shared = s.partner[0] != 0;              // round COLODGE
+    if (gL.shared) {
+        gL.shown = gL.sending = gL.repin = gL.checked = false;
+        gL.top = 0;
+        gL.topFrames = gL.still = gL.goalReq = 0;
+        gL.menu = kPcHubLodgeMain;
+        gL.said = -1;
+        gL.askMs = PcHubNowMs();
+        PcLodgeWant(kPcLodgeShop, 0);
+        memset(&gView, 0, sizeof gView);
+        gView.side[1].character = -1;
+        gWasKey[0][0] = gWasKey[1][0] = gNowKey[0][0] = gNowKey[1][0] = 0;
+        snprintf(gL.from, sizeof gL.from, "%s", s.career);
+        memcpy(gSeen, Live(), sizeof gSeen);
+    }
     return new ("cFEStateLodge", 0, 0) cFEStateLodge(engine);
 }
 
@@ -449,6 +867,10 @@ void PcHubLodgeFrame(void)
     gL.frames++;
     if (gL.mode == kModeCustomize)          // round K7: Customize's own screens (its test: at the leave)
         return;
+    if (gL.shared)
+        SharedFrame();
+    if (!gL.on)
+        return;
     const char* t = getenv("SSX3_CTM_LODGE_TEST");
     if (t && *t && gL.frames == kTestFrames)
         TestSteps(t);
@@ -463,9 +885,14 @@ extern "C" int PcHook_ctm_lodge(struct cFEStateLodge* state, struct cUIThing* wi
 {
     if (!gL.on || !widget || event != cUIState::kONNEXT)
         return 0;
-    (void)state;
     if (gL.mode != kModeLodge)
         return 0;
+    if (gL.shared && widget->mMiscData == 0) {  // round COLODGE: the page of both riders, with Ready
+        PcHubGo((cUIState*)state, PcLodgeNewPage(gL.engine));
+        return 1;
+    }
+    if (gL.shared && widget->mMiscData >= 1 && widget->mMiscData <= 4)
+        gL.menu = widget->mMiscData;            // (PcHubLodgeMenu's order)
     switch (widget->mMiscData) {
     case 0:
     case 6:

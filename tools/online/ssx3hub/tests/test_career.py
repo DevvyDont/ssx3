@@ -1178,8 +1178,8 @@ def career_self_test():  # noqa: C901
                 st, o = call(P, "POST", "/v1/career/session/lodge", {"menu": "lodge", "ready": True, "alone": True})
                 Q.events = evq
                 sq = call(Q, "GET", "/v1/career/session")[1]["session"]
-                check(f"COLODGE: on alone: the gone partner may rejoin ({st}, {sq['coop']})", st == 200
-                      and sq["coop"].get("away") == "dropped" and "lodge" not in sq["coop"]
+                check(f"COLODGE: on alone: the gone partner's lodge stays for it ({st}, {sq['coop']})", st == 200
+                      and sq["coop"].get("away") == "lodge" and sq.get("station") and "lodge" not in sq["coop"]
                       and len(cs.segments[-1].parts) == 1 and cs.segments[-1].acc is P)
             elif stage == 81:
                 call(P, "POST", "/v1/career/session/lodge", {"menu": "lodge", "ready": True, "alone": True})

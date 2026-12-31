@@ -117,9 +117,9 @@ int PcCtmStartPoint(void);
 /**
  * Round K6 (pc/net/freeride.cpp, a world's station command): 1 when this station command passes without a boundary:
  * the descriptor's career_skip_station names it (the rider rode on from that station's menu: the hub's Continue) and
- * it is the segment's first such command, before race tick kPcCtmStationSkipTicks. Simulation state (the rollback's).
+ * it is rider @p rider's first such command of the segment, before race tick kPcCtmStationSkipTicks. Simulation state (the rollback's).
  */
-int PcCtmStationSkip(int cmd, int location);
+int PcCtmStationSkip(int rider, int cmd, int location);
 enum { kPcCtmStationSkipTicks = 1800 };
 /**
  * Round K6: career @p c's ten records into profile @p p (0-2) as a segment pins them (each record's bolt map pointer

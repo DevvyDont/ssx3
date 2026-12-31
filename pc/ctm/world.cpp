@@ -148,6 +148,8 @@ enum {
     kPadTriangle = 8,               ///< the pad sample's values (cInputPad order, host/plat/input.c): Triangle, Cross
     kPadCross = 10,
     kPadLeftDown = 23,              ///< round COCHAL: the left stick back (CruiseBrake: the input map's LStickD)
+    kUserSelect = 4,                ///< a lodge's door: the game's UserSelect menu (a station boundary's argument)
+    kDoorAgainTicks = 300,          ///< round COLODGE: a lodge's door asks again once its rider was away from it so long
     kVoteBusy = 4,                  ///< round COCHAL: a question's outcome: the partner has a Big Challenge, not asked
     kVoteTicks = 900,               ///< round K12: a Transport proposal waits 15 s for the partner (CTM3_DESIGN.md 7)
     kVoteShowTicks = 180,           ///< round K12: "Partner declined" / "No answer" on the proposer's screen, 3 s
@@ -191,6 +193,8 @@ struct WSim {
     int voteRider;                  ///< a proposal's rider (-1: none open)
     int voteArg, voteTick, voteHeld;    ///< its PcCtmTransportArg, the AI tick it opened at, the partner's buttons
     int voteOutRider, voteOutcome, voteEnd; ///< the last one's: its rider, 1 accepted / 2 declined / 3 none, AI tick
+    int voteLodge;                  ///< round COLODGE: 1: that question is the lodge's (voteArg its station)
+    int doorFree[2];                ///< ... the AI tick from which each rider's lodge door asks (again)
     int awayTicks[2];               ///< round CTMDROP1: ticks in a row the rider's player has been absent
     struct Trail { float pos[3], dir[2]; int loc; } trail[2][kTrail];   ///< each rider's last places on the ground
     int trails[2];                  ///< places recorded (the newest at (trails - 1) % kTrail)
@@ -254,7 +258,6 @@ struct WCfg {
     int outs;
     int srvBc;                      ///< the server's own sequence for co-op echoes (0x8000 | n)
     int seen[kSeen], seenN;         ///< a client: the scheduled echoes taken (their sequence)
-    int leaveDone;                  ///< a client: left for the lodge (once)
     int srvInSeen, srvInSeq;        ///< a client: the newest server-numbered echo taken (co-op)
     int heldTickS[kPcCtmSlots];     ///< the server: each client's tick as its last life sign said (co-op resume)
     int resumeWait;                 ///< the server: a co-op Return taken: frozen until both clients' inputs are in
@@ -693,6 +696,10 @@ void Park(int k, int kind)
     sW.parkDir[k][0] = len > 1e-6f ? f.x : 0.0f;
     sW.parkDir[k][1] = len > 1e-6f ? f.y : 1.0f;
     PcCtmMissionLocationLeft(k);            // (its challenge, offer or retry card ends: K10b's location change)
+    if (sW.voteRider == 1 - k && sW.voteLodge) {    // round COLODGE: nobody is there to say yes: in, on its own
+        sW.voteRider = -1;
+        PcCtmBoundary(kPcCtmBoundaryStation, kUserSelect, sW.voteArg);
+    }
     if (sW.voteRider >= 0) {                // (a proposal it made or must answer is moot)
         sW.voteOutRider = sW.voteRider;
         sW.voteOutcome = 3;
@@ -759,8 +766,6 @@ void Unpark(int k, int ver)
         Beside(k);
     }
     sW.parked[k] = 0;
-    if (!sC.authority)
-        sC.leaveDone = 0;                   // (round LODGE1: a later lodge door takes this client there again)
     if (First())                            // the hub's line (round K12b reads it): the slot rides and earns again
     {
         char hex[65] = "-";
@@ -820,20 +825,23 @@ void HoldParked()
     }
 }
 
-/** Rider @p k's Transport proposal (PcCtmTransportArg @p arg) opens now (simulation state; every machine). */
-void OpenVote(int k, int arg)
+/** Rider @p k's question opens now (simulation state; every machine): a Transport (PcCtmTransportArg @p arg), or with
+ *  @p lodge the lodge at station @p arg (round COLODGE: it stands still meanwhile, PcCtmWorldRiderStop). */
+void OpenVote(int k, int arg, int lodge)
 {
+    const char* const what = lodge ? "lodge" : "Transport";
     if (sW.boundary || sW.voteRider >= 0 || sW.gateRider >= 0 || k < 0 || k > 1 || sW.parked[k] || sW.parked[1 - k])
         return;
     if (PcCtmMissionHolds(k)) {             // round COCHAL: the menu was open as its challenge began
         if (First())
-            HostLog("ctm", "co-op: tick %d: rider %d's Transport refused: it has a Big Challenge", Tick(), k);
+            HostLog("ctm", "co-op: tick %d: rider %d's %s refused: it has a Big Challenge", Tick(), k, what);
         return;
     }
     if (PcCtmMissionHolds(1 - k)) {
         // round COCHAL: the partner's challenge is not disturbed by a card (Cross, its Yes, is the jump): the proposer
         // reads why, the partner that it was asked
         sW.voteArg = arg;
+        sW.voteLodge = lodge;
         sW.voteTick = AiTick();
         sW.voteOutRider = k;
         sW.voteOutcome = kVoteBusy;
@@ -841,19 +849,24 @@ void OpenVote(int k, int arg)
         if (PcNetViewRider() == 1 - k) {
             char name[32], line[96];
             PcCtmPartnerName(k, name, sizeof name);
-            snprintf(line, sizeof line, "TRANSPORT|%s wants to go to|%s", name, PlaceName(arg & 0xFF));
+            snprintf(line, sizeof line, lodge ? "LODGE|%s wants to go in|%s" : "TRANSPORT|%s wants to go to|%s", name,
+                     PlaceName(arg & 0xFF));
             PcCtmNotice(kPcCtmNoticeVote, arg, Tick(), line);
         }
         if (First())
-            HostLog("ctm", "co-op: tick %d: rider %d's Transport to location %d not asked: rider %d has a Big "
-                    "Challenge", Tick(), k, arg & 0xFF, 1 - k);
+            HostLog("ctm", "co-op: tick %d: rider %d's %s at location %d not asked: rider %d has a Big Challenge",
+                    Tick(), k, what, arg & 0xFF, 1 - k);
         return;
     }
     sW.voteRider = k;
+    sW.voteLodge = lodge;
     sW.voteArg = arg;
     sW.voteTick = AiTick();
     sW.voteHeld = AnswerPad(1 - k);
-    if (First())
+    if (First() && lodge)
+        HostLog("ctm", "co-op: tick %d: rider %d at the lodge's door (location %d): it stands, the partner's card "
+                "(Yes / No, %d s)", Tick(), k, arg, kVoteTicks / 60);
+    else if (First())
         HostLog("ctm", "co-op: tick %d: rider %d proposes a Transport to location %d (start %d): the partner's card "
                 "(Accept / Decline, %d s)", Tick(), k, arg & 0xFF, PcCtmTransportStart(arg), kVoteTicks / 60);
 }
@@ -880,15 +893,19 @@ void VoteTick()
         return;
     const int accept = (press & 1) != 0;
     if (First())
-        HostLog("ctm", "co-op: tick %d: rider %d %s rider %d's Transport to location %d%s", Tick(), partner,
-                accept ? "accepts" : press & 2 ? "declines" : "did not answer", sW.voteRider, sW.voteArg & 0xFF,
+        HostLog("ctm", "co-op: tick %d: rider %d %s rider %d's %s location %d%s", Tick(), partner,
+                accept ? "accepts" : press & 2 ? "declines" : "did not answer", sW.voteRider,
+                sW.voteLodge ? "lodge at" : "Transport to", sW.voteArg & 0xFF,
                 accept ? ": both go" : ": both ride on");
     sW.voteOutRider = sW.voteRider;
     sW.voteOutcome = accept ? 1 : press & 2 ? 2 : 3;
     sW.voteEnd = AiTick();
     const int arg = sW.voteArg;
+    sW.doorFree[sW.voteRider] = AiTick() + kDoorAgainTicks;
     sW.voteRider = -1;
-    if (accept)
+    if (accept && sW.voteLodge)
+        PcCtmBoundary(kPcCtmBoundaryStation, kUserSelect, arg);     // round COLODGE: both into the lodge
+    else if (accept)
         PcCtmBoundary(kPcCtmBoundaryTransport, arg, sW.loc);
 }
 
@@ -938,7 +955,7 @@ void SchedDue()
     for (int i = 0; i < sC.scheds; i++)
         if (sC.sched[i].tick == t) {
             if (sC.sched[i].kind == 2)
-                OpenVote(sC.sched[i].slot, sC.sched[i].arg);
+                OpenVote(sC.sched[i].slot, sC.sched[i].arg, 0);
             else if (sC.sched[i].kind == 3)
                 Unpark(sC.sched[i].slot, sC.sched[i].arg);
             else if (sC.sched[i].kind == 4)
@@ -1615,16 +1632,14 @@ extern "C" int PcCtmWorldNext(int slot, int* location, int* event)
     *event = 0;
     if (slot < 0 || slot > 1)
         return kPcCtmNextNone;
-    if (sC.leaveDone) {                         // (this rider's lodge: PcCtmWorldLeaveDue)
-        *location = slot ? sW.loc1 : sW.loc;
-        return kPcCtmNextLodge;
-    }
     *location = sW.boundaryLoc;
     switch (sW.boundary) {
     case kPcCtmBoundaryEvent:
         return kPcCtmNextEvent;
     case kPcCtmBoundaryRegroup:
         return kPcCtmNextWorld;
+    case kPcCtmBoundaryStation:                 // round COLODGE: both into the lodge
+        return PcCtmCoop() && sW.boundaryArg == kUserSelect ? kPcCtmNextLodge : kPcCtmNextNone;
     case kPcCtmBoundaryTransport: {
         const int kind = PcCtmTransportEvent(sW.boundaryArg);
         *location = sW.boundaryArg & 0xFF;
@@ -1758,7 +1773,7 @@ void AskCard(PcCard* c, int kind, int key, int asks, const char* partner, const 
     if (!asks) {
         snprintf(c->line[0], sizeof c->line[0], "%s", partner);
         snprintf(c->line[1], sizeof c->line[1], "%s", place);
-        snprintf(c->buttons, sizeof c->buttons, "@cross %s   @triangle No   %s", kind == 10 ? "Yes" : "Join", count);
+        snprintf(c->buttons, sizeof c->buttons, "@cross %s   @triangle No   %s", kind == 13 ? "Join" : "Yes", count);
         c->sound = kind == 10 ? kPcUiTransport : kPcUiAsk;
         return;
     }
@@ -1809,7 +1824,8 @@ extern "C" int PcCtmGateCard(struct PcCard* c)
     if (sW.voteRider < 0 && sW.voteOutRider == 1 - view && sW.voteOutcome && sW.voteOutcome != kVoteBusy
         && AiTick() - sW.voteEnd < kVoteShowTicks
         && !parked)
-        AnswerSound(1, sW.voteTick, sW.voteOutcome, "TRANSPORT, own answer");
+        AnswerSound(1, sW.voteTick, sW.voteOutcome, sW.voteLodge ? "LODGE, own answer"
+                                                                       : "TRANSPORT, own answer");
     if (sW.gateRider < 0 && sW.gateOutRider == 1 - view && sW.gateOutcome && sW.gateOutcome != kVoteBusy
         && AiTick() - sW.gateEnd < kVoteShowTicks
         && !parked)
@@ -1821,13 +1837,13 @@ extern "C" int PcCtmGateCard(struct PcCard* c)
         const int left = (sW.voteTick + kVoteTicks - AiTick() + 59) / 60, loc = sW.voteArg & 0xFF;
         const char* place = PlaceName(loc);
         // round K15: which event: a course's own, or a backcountry's (kinds 4-11)
-        const int kind = PcCtmTransportEvent(sW.voteArg);
+        const int kind = sW.voteLodge ? -1 : PcCtmTransportEvent(sW.voteArg);
         char where[64];
         snprintf(where, sizeof where, "%s%s%s", place[0] ? place : "the mountain", kind >= 0 ? " - " : "",
                  kind >= 0 ? PcHubCtmEventName(loc, kind) : "");
-        snprintf(c->head, sizeof c->head, "TRANSPORT");
-        AskCard(c, 10, sW.voteTick, sW.voteRider < 0 || view == sW.voteRider, partner, where, left < 0 ? 0 : left,
-                sW.voteRider < 0 ? sW.voteOutcome : 0);
+        snprintf(c->head, sizeof c->head, "%s", sW.voteLodge ? "LODGE" : "TRANSPORT");
+        AskCard(c, sW.voteLodge ? 14 : 10, sW.voteTick, sW.voteRider < 0 || view == sW.voteRider, partner, where,
+                left < 0 ? 0 : left, sW.voteRider < 0 ? sW.voteOutcome : 0);
         return 1;
     }
     const int open = sW.gateRider >= 0;
@@ -2324,6 +2340,8 @@ extern "C" int PcCtmWorldRiderStop(int rider)
 {
     if (!PcCtmWorldOn() || !PcCtmCoop() || rider < 0 || rider > 1 || sW.parked[rider])
         return kPcCtmStopNone;
+    if (sW.voteRider == rider && sW.voteLodge && !sW.boundary)
+        return kPcCtmStopLodge;
     return PcCtmMissionAsks(rider) ? kPcCtmStopChallenge : kPcCtmStopNone;
 }
 
@@ -2445,36 +2463,25 @@ extern "C" void PcCtmWorldSchedTake(int kind, int arg, int seq, int tick)
 extern "C" void PcCtmWorldJoined(int tick)
 {
     sC.joinedAt = tick;
-    sC.leaveDone = 1;                       // (round LODGE1: the catch-up passes its park again: it stays)
 }
 
 extern "C" int PcCtmWorldLodgeDoor(int rider, int cmd, int location)
 {
-    if (!PcCtmWorldOn() || !PcCtmCoop() || cmd != 4 || location < kHubFirst || location > kHubLast || rider < 0
-        || rider > 1)
+    if (!PcCtmWorldOn() || !PcCtmCoop() || cmd != kUserSelect || location < kHubFirst || location > kHubLast
+        || rider < 0 || rider > 1)
         return 0;
-    if (sW.parked[rider] || (AwayNow(rider) & kNetSlotAuto))
-        return 1;                           // (a parked rider opens nothing, nor does the bot: round CTMDROP1)
-    if (sW.parked[1 - rider]) {             // (the partner away already: the station's menu for both, as solo)
+    if (sW.parked[rider] || (AwayNow(rider) & kNetSlotAuto) || PcCtmStationSkip(rider, cmd, location) || sW.boundary)
+        return 1;                           // (a parked rider opens nothing, nor does the bot, nor who comes from it)
+    const int free = AiTick() >= sW.doorFree[rider];
+    sW.doorFree[rider] = AiTick() + kDoorAgainTicks;        // (one question a visit to the door)
+    if (sW.parked[1 - rider]) {             // (the partner's connection is gone: nobody to ask)
         if (First())
-            HostLog("ctm", "co-op: rider %d at the lodge's door (location %d) with the partner away: the station for "
-                    "both", rider, location);
+            HostLog("ctm", "co-op: rider %d at the lodge's door (location %d), the partner gone: in, on its own", rider,
+                    location);
         PcCtmBoundary(kPcCtmBoundaryStation, cmd, location);
-        return 1;
+    } else if (free) {
+        OpenVote(rider, location, 1);
     }
-    Park(rider, kPcCtmParkLodge);           // (CTM3_DESIGN.md 7: a per-player lodge; the partner rides on)
-    return 1;
-}
-
-extern "C" int PcCtmWorldLeaveDue(char* why, int size)
-{
-    const int view = PcNetViewRider();
-    if (!PcCtmWorldOn() || !PcCtmCoop() || sC.authority || sC.leaveDone || view < 0 || view > 1
-        || sW.parked[view] != kPcCtmParkLodge || PcRollbackResimulating())
-        return 0;
-    sC.leaveDone = 1;
-    snprintf(why, (size_t)size, "the lodge at location %d (the partner rides on)", view == 0 ? sW.loc : sW.loc1);
-    HostLog("ctm", "co-op: this rider parked at the lodge's door at tick %d: this client leaves for its lodge", Tick());
     return 1;
 }
 
@@ -2541,8 +2548,9 @@ extern "C" unsigned int PcCtmWorldHash(unsigned int h)
     const int w[] = {sW.loc, sW.pendLoc, sW.boundary, sW.boundaryArg, sW.boundaryLoc, sW.n, sW.loc1, sW.pendLoc1,
                      sW.gateRider, sW.gateMode, sW.gateLoc, sW.gateTick, sW.gateHeld, sW.parked[0], sW.parked[1],
                      sW.parkTick[0], sW.parkTick[1], sW.voteRider, sW.voteArg, sW.voteTick, sW.voteHeld,
-                     sW.voteOutcome, sW.voteEnd, sW.awayTicks[0], sW.awayTicks[1], sW.trails[0], sW.trails[1]};
-    const unsigned int n = PcCtmCoop() ? 27 : 6;    // (round K9: the partner's two, K11: the gate's ask, K12: the
+                     sW.voteOutcome, sW.voteEnd, sW.awayTicks[0], sW.awayTicks[1], sW.trails[0], sW.trails[1],
+                     sW.voteLodge, sW.doorFree[0], sW.doorFree[1]};
+    const unsigned int n = PcCtmCoop() ? 30 : 6;    // (round K9: the partner's two, K11: the gate's ask, K12: the
                                                     // parks and the proposal, in co-op only)
     for (unsigned int i = 0; i < n; i++)
         h = (h ^ (unsigned int)w[i]) * 16777619u;

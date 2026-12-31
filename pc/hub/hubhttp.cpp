@@ -64,6 +64,9 @@ int gDataKnown;                 ///< set (atomically) once gDataHash holds it; t
 
 namespace {
 
+/** Round COLODGE: PcHubLodgeMenu's names in the hub's API. */
+const char* const kLodgeMenus[kPcHubLodgeMenus] = {"lodge", "equip", "buy", "attributes", "details", "riders"};
+
 /** A growing byte buffer (malloc: the host's C++ is gnu++98 without the standard library's containers). */
 struct Buf {
     char* p;
@@ -1330,6 +1333,22 @@ struct HttpBackend : public PcHubBackend {
             c.partnerCharacter = d.num(co, "character", -1);
             c.runs = d.num(co, "runs", -1);     // round CTMDROP1
             c.partnerReady = d.num(co, "partner_ready", 0);
+            const int lo = d.get(co, "lodge");  // round COLODGE: both in the lodge
+            c.lodge.on = lo >= 0 && d.n[lo].type == Node::kObj;
+            for (int i = 0; c.lodge.on && i < 2; i++) {
+                const int side = d.get(lo, i ? "partner" : "you");
+                d.str(side, "menu", word, sizeof word);
+                c.lodge.menu[i] = -1;
+                for (int k = 0; k < kPcHubLodgeMenus; k++)
+                    if (!strcmp(word, kLodgeMenus[k]))
+                        c.lodge.menu[i] = k;
+                c.lodge.ready[i] = d.flag(side, "ready");
+                d.str(side, "from", c.lodge.from[i], sizeof c.lodge.from[i]);
+                if (i) {
+                    c.lodge.partnerHere = d.flag(side, "here");
+                    d.str(side, "career", c.lodge.partnerCareer, sizeof c.lodge.partnerCareer);
+                }
+            }
         }
         int nx = d.get(o, "next");
         if (nx >= 0 && d.n[nx].type == Node::kObj) {
@@ -2772,6 +2791,12 @@ struct HttpBackend : public PcHubBackend {
         case kPcHubReqCtmReady:             // round COSCREEN
             snprintf(path, sizeof path, "/v1/career/session/ready");
             snprintf(body, sizeof body, "{\"segment\":%d}", r.flag);
+            break;
+        case kPcHubReqCtmLodge:             // round COLODGE
+            snprintf(path, sizeof path, "/v1/career/session/lodge");
+            snprintf(body, sizeof body, "{\"menu\":\"%s\",\"ready\":%s%s}",
+                     kLodgeMenus[(r.flag & 0xFF) < kPcHubLodgeMenus ? r.flag & 0xFF : 0],
+                     r.flag & 0x100 ? "true" : "false", r.flag & 0x200 ? ",\"alone\":true" : "");
             break;
         case kPcHubReqCtmRider:             // round K18
             snprintf(path, sizeof path, "/v1/career/session/rider");

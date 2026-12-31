@@ -30,7 +30,7 @@ enum PcCtmBoundaryKind {
 enum PcCtmParkKind {
     kPcCtmParkNone = 0,
     kPcCtmParkDrop = 1,             ///< its client absent past the drop's grace while the partner rides on
-    kPcCtmParkLodge = 2             ///< it rode into a lodge's door: its player shops while the partner rides on
+    kPcCtmParkLodge = 2             ///< a lodge visit alone (rounds K12 to LODGE2); none since round COLODGE
 };
 
 /** Round K4: a world segment's descriptor "start -2": a course's bottom (its last Session point), after its event. */
@@ -240,7 +240,8 @@ int PcCtmWorldRiderParked(int rider);
 /** Round COCHAL: why a co-op rider brakes to a stop and stands (PcCtmWorldRiderStop). */
 enum PcCtmStopReason {
     kPcCtmStopNone = 0,
-    kPcCtmStopChallenge = 1         ///< its Big Challenge card asks (the offer, or Retry after a fail)
+    kPcCtmStopChallenge = 1,        ///< its Big Challenge card asks (the offer, or Retry after a fail)
+    kPcCtmStopLodge = 2             ///< round COLODGE: at the lodge's door, its partner asked
 };
 /**
  * Round COCHAL: why rider @p rider of a co-op world stands still now, 0 when it rides (simulation state, read from the
@@ -290,16 +291,13 @@ void PcCtmWorldJoinEchoes(int slot, int tick);
  */
 void PcCtmWorldJoined(int tick);
 /**
- * Round K12 (pc/net/freeride.cpp, a co-op world's station command): rider @p rider at a lodge's door (UserSelect
- * @p cmd at station @p location) parks for the lodge while its partner rides on; with the partner parked already the
- * station's boundary ends the segment for both. @return 1 handled (parked or a boundary), 0 not a co-op lodge door
+ * Round COLODGE (pc/net/freeride.cpp, a co-op world's station command): rider @p rider at a lodge's door (UserSelect
+ * @p cmd at station @p location): it stands still while the partner's card asks (15 s); Yes: the station's boundary for
+ * both. A partner whose connection is gone is not asked: in at once; one on a Big Challenge is not disturbed, as by a
+ * Transport. After a No the door asks again once its rider has left it for 5 s. @return 1 handled, 0 not a co-op
+ * lodge door
  */
 int PcCtmWorldLodgeDoor(int rider, int cmd, int location);
-/**
- * Round K12 (pc/net/freeride.cpp's tick end, after PcCtmBoundaryDue): 1 once on a client whose own rider parked for
- * the lodge at this tick (it leaves the segment for its lodge: the career page), with @p why filled; else 0.
- */
-int PcCtmWorldLeaveDue(char* why, int size);
 /**
  * Round K12: the regroup (the server; ctm.cpp's PcCtmDropHold on SSX3_CTL's "regroup"): 1 when it may end the segment
  * now (no staying rider's Big Challenge running, or 60 s passed since @p sinceNs); the boundary's location is the

@@ -175,6 +175,7 @@ enum PcHubRequestKind {
     kPcHubReqCtmSession,        ///< GET /v1/career/session
     kPcHubReqCtmContinue,       ///< POST /v1/career/session/continue {} (a parked session's next segment)
     kPcHubReqCtmReady,          ///< round COSCREEN: POST /v1/career/session/ready {segment} (flag: its number)
+    kPcHubReqCtmLodge,          ///< round COLODGE: POST /v1/career/session/lodge {menu, ready, alone} (flag: PcHubCtmLodgeSend)
     kPcHubReqCtmRider,          ///< round K18: POST /v1/career/session/rider {character} (flag: who rides on)
     kPcHubReqCtmEnd,            ///< DELETE /v1/career/session (the session ends after its segment's end commit)
     kPcHubReqCareerFile,        ///< GET /v1/career/file?hash=H (career) into file (written whole, then renamed)
@@ -1121,6 +1122,26 @@ struct PcHubMedalsWon {
     int n[kPcHubMedalKinds][kPcHubMedals];
 };
 
+/** Round COLODGE: where a rider is in the lodge both share (the hub's names, kPcHubLodgeMenuNames' order). */
+enum PcHubLodgeMenu {
+    kPcHubLodgeMain = 0,
+    kPcHubLodgeEquip,
+    kPcHubLodgeBuy,
+    kPcHubLodgeAttributes,
+    kPcHubLodgeDetails,
+    kPcHubLodgeRiders,          ///< the page of both riders
+    kPcHubLodgeMenus
+};
+/** Round COLODGE: a co-op session's lodge as the hub has it: this player [0] and the partner [1]. */
+struct PcHubCtmLodge {
+    bool on;
+    int menu[2];                ///< PcHubLodgeMenu (-1: not said yet)
+    bool ready[2];
+    bool partnerHere;           ///< the partner's game answers
+    char from[2][65];           ///< the careers as they came in (what is new since)
+    char partnerCareer[65];     ///< the partner's as stored now
+};
+
 /** GET /v1/me/career: the online career (one per account; its records come with the career file, by hash). */
 struct PcHubCareer {
     bool known;                 ///< answered at least once
@@ -1191,6 +1212,7 @@ struct PcHubCtm {
     char partnerAway[12];
     int partnerReady;           ///< round COSCREEN: the partner is done with this segment's results (0: none)
     int runs;                   ///< round CTMDROP1: the segment that runs now, away or not (0: none; -1: not said)
+    PcHubCtmLodge lodge;        ///< round COLODGE: both riders are in the lodge (parked at its station)
 };
 /** Round K6: a lodge order's states (the session's `order`). */
 enum PcHubCtmOrderState { kPcHubCtmOrderNone = 0, kPcHubCtmOrderRunning, kPcHubCtmOrderDone, kPcHubCtmOrderRefused };
@@ -1918,8 +1940,10 @@ int PcHubCtmSwitchRider(int character);
 int PcHubCtmEnd(void);
 /** Round K6 (pc/hub/hublodge.cpp): 1 while the online lodge is up (the offline profile put aside). */
 int PcHubLodgeOn(void);
+/** Round COLODGE: 1 while it is the one both riders of a co-op session share. */
+int PcHubLodgeShared(void);
 /** Each frame (host/plat/cheats.cpp PlatCheatsFrame: no hub page pumps while the lodge is up): the online lodge's
- *  test steps (SSX3_CTM_LODGE_TEST). */
+ *  test steps (SSX3_CTM_LODGE_TEST); round COLODGE: the lodge both share: purchases stored as made, the partner. */
 void PcHubLodgeFrame(void);
 /** SSX3_HUB_TEST's ctm:lodge: the career page opens the lodge. @return 1 once it opened */
 int PcHubLodgeTestOpen(void);
@@ -1963,11 +1987,16 @@ struct PcHubCtmRider {
     bool peak2, peak3;
 };
 int PcHubCtmRiderFrom(const char* hash, int character, PcHubCtmRider* out);
+/** Round COLODGE: ... of a record's bytes (kPcCtmRecordBytes). */
+void PcHubCtmRiderRead(const unsigned char* record, int character, PcHubCtmRider* out);
 // (between pc/hub/hub.cpp and hubctm.cpp)
 /** A request's reply (the client's sink): the career file's download. */
 void PcHubCtmReply(const PcHubRequest& req, int error);
 /** Round COSCREEN: the ready call for segment @p segment. @return the request id */
 int PcHubCtmReadySend(int segment);
+/** Round COLODGE: this player is at @p menu of the shared lodge, @p ready to go back; @p alone: on without the partner.
+ *  @return the request id */
+int PcHubCtmLodgeSend(int menu, int ready, int alone);
 /** A session heard (the client's sink, before the model takes it): a live segment's token for the hand-off. */
 void PcHubCtmHeard(const PcHubCtm& s);
 /** The career file download of @p hash into @p file (kPcHubReqCareerFile). @return the request id */
