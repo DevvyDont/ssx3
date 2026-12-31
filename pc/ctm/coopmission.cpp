@@ -790,6 +790,8 @@ void Pass(cWScriptMission* m, int owner)
         cWScriptMan_runScriptCode(wm, m, m->MissionScriptCode[1]);
     }
     cWScriptMan_updateWorld(wm);
+    m->missionUpdateWorld();                // round COCHAL: updateWorld leaves out the manager's own challenge, still
+                                            // this one: its objects stayed until another challenge's end
     wm->processPass(m);
     cReplay_reset(SSXApp->Game->Replay);
     cReplay_startRace(SSXApp->Game->Replay);

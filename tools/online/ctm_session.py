@@ -2273,13 +2273,13 @@ def objects(r):
 
 
 def endings(r):
-    """A challenge of each rider's with objects, passed, then left by a change of location (test switches): none left."""
+    """A challenge of each rider's with objects, left by a change of location, then passed (test switches): none left."""
     if r.a1.proc is None:
         start(r)
     for name, server, rx in (
-            ("passed", {"world__SSX3_CTM_COOP_PASS_TEST": "3900,3600"}, r"rider {k} passed Big Challenge"),
             ("left by the location's end", {"world__SSX3_CTM_COOP_LEAVE": "1:3600:1,0:3900:1"},
-             r"SSX3_CTM_COOP_LEAVE: rider {k} ")):
+             r"SSX3_CTM_COOP_LEAVE: rider {k} "),    # (first: a passed one is not offered again)
+            ("passed", {"world__SSX3_CTM_COOP_PASS_TEST": "3900,3600"}, r"rider {k} passed Big Challenge")):
         if not offers(r, 0, "1:900:74627175,0:960:74629042", **server):
             return
         for c in r.players():
