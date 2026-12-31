@@ -91,6 +91,9 @@ void PcTableHeatMenu(cUIState* state, const char* text);
 void PcTableFinalFill(cUIState* state, const PcTable* t);
 /** The final standings' menu row: @p text (any event's: the table need not be ours). */
 void PcTableFinalMenu(cUIState* state, const char* text);
+/** The final standings @p state filled by the game, its first two rows one duo's: their names in @p team's colour. Each
+ * frame. */
+void PcTableFinalDuo(cUIState* state, int team);
 /** Medal icon @p icon (0 gold, 1 silver, 2 bronze) of the final standings beside row @p row (0-based), or hidden (-1). */
 void PcTableMedal(cUIState* state, int icon, int row);
 /** After each update of @p top, the UI's top state: the table's columns where this layout has them (an entrance may

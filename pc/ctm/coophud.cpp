@@ -881,9 +881,11 @@ extern "C" void PcCtmCoopResultsFrame(const struct cUIState* top)
 {
     PcTableFrame(const_cast<cUIState*>(top));
     PcCtmStandFinishCard(const_cast<cUIState*>(top));
-    if (sIcons.state && top == sIcons.state)
+    if (sIcons.state && top == sIcons.state) {
         PlaceListIcons();
-    else
+        if (PcCtmCoop() && PcCtmPeakOn() == kPcCtmPeakRun)
+            PcTableFinalDuo(const_cast<cUIState*>(top), PcTeamOf(PcNetViewRider()));
+    } else
         sIcons.state = 0;                   // (the list is gone, its things with it)
 }
 
@@ -900,7 +902,7 @@ void WaitDraw(cOVStateHUD1P* h)
 {
     PcTeamGroup(320.0f, 240.0f);
     if (sWait.line[0])
-        PcTeamText(h, 1, sWait.line, 584.0f, 346.0f, 1, 0.6f, kWhite, 17);
+        PcTeamText(h, 1, sWait.line, 580.0f, 346.0f, 1, 0.6f, kWhite, 17);
 }
 
 } // namespace
@@ -917,8 +919,8 @@ extern "C" void PcCtmCoopResultsWait(struct cUIState* state, int ready, int part
         snprintf(w.line, sizeof w.line, "Waiting for %s  %d", name, left);
     else if (partner)
         snprintf(w.line, sizeof w.line, "%s is ready", name);
-    if (state && (w.state != sWait.state || strcmp(w.row, sWait.row)))
-        PcTableFinalMenu(state, w.row);
+    if (state)
+        PcTableFinalMenu(state, w.row);         // (each frame: a press fills the table again)
     if (strncmp(w.line, sWait.line, 8))
         HostLog("ctm", "results: \"%s\", \"%s\"", w.row, w.line);
     sWait = w;

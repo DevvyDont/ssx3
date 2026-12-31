@@ -571,6 +571,17 @@ void PcTableFinalMenu(cUIState* state, const char* text)
     Put(state, kMenuRow, text);
 }
 
+void PcTableFinalDuo(cUIState* state, int team)
+{
+    float name[4];
+    TeamArgb(team, name);
+    for (int r = 1; r <= 2; r++) {
+        Tint(state, kFinRank + r, kWhite + 1);
+        Tint(state, kFinRider + r, name + 1);
+        Tint(state, kFinScore + r, kRowText + 1);
+    }
+}
+
 void PcTableMedal(cUIState* state, int icon, int row)
 {
     static const int kIcon[3] = {kFinGold, kFinSilver, kFinBronze};

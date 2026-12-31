@@ -1449,7 +1449,12 @@ def pause(r):
 
 def race(r):
     """The co-op Race at Snow Jam: 2v2v2 over its heats, ridden by the autopilots."""
-    ride_event(r, r.a1, 0, 0, want_medal=True, shots="race")
+    seg = go(r, r.a1, 0, 0, "race")
+    if seg:
+        time.sleep(35)
+        for c in r.players():
+            c.shot("race_ride")
+        ride_event(r, r.a1, 0, 0, want_medal=True, shots="race", seg=seg)
 
 
 def watch(r):
@@ -1596,14 +1601,12 @@ def points(r):
 
     def shots():
         for k in range(3):
-            if done.wait(40 if k else 60):
+            if done.wait(40 if k else 100):
                 return
             for c in r.players():
                 c.shot(f"points_ride{k}")
-    seg = go(r, r.a1, 14, 9)
-    if seg:
-        threading.Thread(target=shots, daemon=True).start()
-        ride_event(r, r.a1, 14, 9, shots="points", seg=seg)
+    threading.Thread(target=shots, daemon=True).start()
+    ride_event(r, r.a1, 14, 9, scores=("900000", "900000"), want_medal=True, shots="points")     # (at the line)
     done.set()
 
 
