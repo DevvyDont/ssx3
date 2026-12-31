@@ -37,6 +37,7 @@
 #include "teamui.h"
 #include "viewer.h"
 
+extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's
 extern "C" unsigned long long HostMonotonicNs(void);    // host/plat: the wall clock
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash) __asm__("getObjectByHashName__9cUIScreenUi");
@@ -386,8 +387,9 @@ cUIThing* Find(cUIState* s, int hash)
     return s && s->mpScreen ? cUIScreen_getObjectByHashName(s->mpScreen, hash) : 0;
 }
 
-/** Text object @p hash of @p s shown with @p text (""/null: hidden) in @p argb (null: its own colour). */
-cUIText* Put(cUIState* s, int hash, const char* text, const float* argb)
+/** Text object @p hash of @p s shown with @p text (""/null: hidden). Its animation stays: the screen's entrance fades
+ *  it in with its panel (round COSCREEN: taken off before, the rows stood there before the panel). */
+cUIText* Put(cUIState* s, int hash, const char* text)
 {
     cUIThing* t = Find(s, hash);
     if (!t)
@@ -396,10 +398,6 @@ cUIText* Put(cUIState* s, int hash, const char* text, const float* argb)
     if (!text || !text[0] || t->getType() != 0x17)
         return 0;
     ((cUIText*)t)->setAsciiString(text);
-    if (argb) {
-        t->deleteAnimation();
-        t->mColour = tARGB(argb[0], argb[1], argb[2], argb[3]);
-    }
     return (cUIText*)t;
 }
 
@@ -433,6 +431,34 @@ void TeamArgb(int team, float argb[4])
     argb[0] = 1.0f;
     for (int i = 0; i < 3; i++)
         argb[1 + i] = rgb[i] / 255.0f;
+}
+
+/** Object @p hash in @p rgb (red, green, blue), its opacity the screen's. */
+void Tint(cUIState* s, int hash, const float* rgb)
+{
+    if (cUIThing* t = Find(s, hash))
+        t->mColour.R = rgb[0], t->mColour.G = rgb[1], t->mColour.B = rgb[2];
+}
+
+/** SSX3_TABLE_LOG=1 (a test): a table's opacities in each frame of its entrance. */
+void EntranceLog(cUIState* s)
+{
+    static int on = -1;
+    if (on < 0) {
+        const char* e = getenv("SSX3_TABLE_LOG");
+        on = e && *e == '1';
+    }
+    if (!on || s->mAttrBits.mMode > cUIState::kUPDATE || sTab.upNs)
+        return;
+    float a[4];
+    const int f = sTab.final, hash[4] = {kTitle, (f ? kFinRank : kHeatRank) + 1, (f ? kFinRider : kHeatRider) + 1,
+                                         (f ? kFinScore : kHeatRun1) + 1};
+    for (int i = 0; i < 4; i++) {
+        cUIThing* t = Find(s, hash[i]);
+        a[i] = t ? t->mColour.A : -1.0f;
+    }
+    HostLog("card", "entrance: mode %d title %.2f rank %.2f name %.2f value %.2f", s->mAttrBits.mMode, a[0], a[1], a[2],
+            a[3]);
 }
 
 void TableBegin(cUIState* state, const PcTable* t, int final)
@@ -473,7 +499,7 @@ void PcTableHeatMenu(cUIState* state, const char* text)
             continue;
         b->setStatic(1);                        // (nothing to choose: the next heat comes by itself)
         b->mMiscData = 0;
-        Put(state, kMenuRow + i, i ? 0 : text, 0);
+        Put(state, kMenuRow + i, i ? 0 : text);
     }
     if (cUIThing* icon = Find(state, kButtonIcon))
         icon->setVisible(0);
@@ -482,19 +508,15 @@ void PcTableHeatMenu(cUIState* state, const char* text)
 void PcTableHeatFill(cUIState* state, const PcTable* t)
 {
     TableBegin(state, t, 0);
-    Put(state, kTitle, t->title, 0);
-    Put(state, kHeadRun1, t->head[0], 0);
-    Put(state, kHeadRun2, t->head[1], 0);
-    Put(state, kHeadTotal, t->head[2], 0);
+    Put(state, kTitle, t->title);
+    Put(state, kHeadRun1, t->head[0]);
+    Put(state, kHeadRun2, t->head[1]);
+    Put(state, kHeadTotal, t->head[2]);
     static const int kBase[kPcTableCells] = {kHeatRank, kHeatRider, kHeatRun1, kHeatRun2, kHeatTotal};
     for (int r = 0; r < kPcTableRows; r++) {
         const PcTableRow* w = r < t->rows ? &t->row[r] : 0;
         for (int c = 0; c < kPcTableCells; c++) {
-            float argb[4];
-            memcpy(argb, c == 0 || c == 4 ? kWhite : kRowText, sizeof argb);
-            if (w && c == 1 && w->team >= 0)
-                TeamArgb(w->team, argb);
-            cUIText* x = Put(state, kBase[c] + r + 1, w ? w->cell[c] : 0, argb);
+            cUIText* x = Put(state, kBase[c] + r + 1, w ? w->cell[c] : 0);
             if (x && c == 1)
                 Fit(x, w->cell[c], (t->wide ? 255.0f : 190.0f) - (w->member ? 18.0f : 0.0f));
         }
@@ -507,9 +529,9 @@ void PcTableHeatFill(cUIState* state, const PcTable* t)
     MoveBy(state, kColRun2, t->wide ? 29.0f : 20.0f, 0.0f);
     MoveBy(state, kColTotal, 14.0f, 0.0f);
     for (int i = 1; i <= 6; i++)
-        Put(state, kHelpPlace + i, 0, 0);
-    Put(state, kHelpAdvance, 0, 0);
-    Put(state, kHelpSorry, t->help, 0);
+        Put(state, kHelpPlace + i, 0);
+    Put(state, kHelpAdvance, 0);
+    Put(state, kHelpSorry, t->help);
     PcTableHeatMenu(state, t->menu);
     PcTableFrame(state);
 }
@@ -517,22 +539,18 @@ void PcTableHeatFill(cUIState* state, const PcTable* t)
 void PcTableFinalFill(cUIState* state, const PcTable* t)
 {
     TableBegin(state, t, 1);
-    Put(state, kTitle, t->title, 0);
-    Put(state, kFinHead, t->head[0], 0);
+    Put(state, kTitle, t->title);
+    Put(state, kFinHead, t->head[0]);
     const int extra = t->head[1][0] != 0;
     if (extra)
         MoveBy(state, kFinHead, kFinalTimeDx, 0.0f);
     for (int r = 0; r < kPcTableRows; r++) {
         const PcTableRow* w = r < t->rows ? &t->row[r] : 0;
-        float argb[4];
-        Put(state, kFinRank + r + 1, w ? w->cell[0] : 0, kWhite);
-        memcpy(argb, kRowText, sizeof argb);
-        if (w && w->team >= 0)
-            TeamArgb(w->team, argb);
-        cUIText* x = Put(state, kFinRider + r + 1, w ? w->cell[1] : 0, argb);
+        Put(state, kFinRank + r + 1, w ? w->cell[0] : 0);
+        cUIText* x = Put(state, kFinRider + r + 1, w ? w->cell[1] : 0);
         if (x)
             Fit(x, w->cell[1], extra ? 230.0f : 280.0f);
-        Put(state, kFinScore + r + 1, w ? w->cell[2] : 0, kRowText);
+        Put(state, kFinScore + r + 1, w ? w->cell[2] : 0);
         if (w && w->member)
             MoveBy(state, kFinRider + r + 1, 12.0f, 0.0f);
         if (extra)
@@ -540,10 +558,17 @@ void PcTableFinalFill(cUIState* state, const PcTable* t)
     }
     if (cUIThing* help = Find(state, kFinHelp))
         help->setVisible(1);
-    Put(state, kFinHelp, t->help, 0);
+    Put(state, kFinHelp, t->help);
     if (t->menu[0])
-        Put(state, kMenuRow, t->menu, 0);       // (the one choice stays the game's: leave)
+        Put(state, kMenuRow, t->menu);       // (the one choice stays the game's: leave)
     PcTableFrame(state);
+}
+
+void PcTableFinalMenu(cUIState* state, const char* text)
+{
+    if (PcTableOn(state))
+        snprintf(sTab.t.menu, sizeof sTab.t.menu, "%s", text);
+    Put(state, kMenuRow, text);
 }
 
 void PcTableMedal(cUIState* state, int icon, int row)
@@ -584,16 +609,20 @@ void PcTableFrame(cUIState* top)
         p.y = m.y = p.y + m.dy;
     }
     if (sTab.final && !sTab.upNs && sTab.t.menu[0])
-        Put(top, kMenuRow, sTab.t.menu, 0);     // (its focus names the choice after the fill: "Quit")
-    for (int r = 0; r < sTab.t.rows; r++) {     // (the panel's entrance puts the texts' own colours back)
+        Put(top, kMenuRow, sTab.t.menu);     // (its focus names the choice after the fill: "Quit")
+    static const int kHeat[kPcTableCells] = {kHeatRank, kHeatRider, kHeatRun1, kHeatRun2, kHeatTotal};
+    static const int kFinal[3] = {kFinRank, kFinRider, kFinScore};
+    for (int r = 0; r < sTab.t.rows; r++) {     // (an entrance's frames put the texts' own colours back)
         const int team = sTab.t.row[r].team;
-        cUIThing* t = team >= 0 ? Find(top, (sTab.final ? kFinRider : kHeatRider) + r + 1) : 0;
-        if (!t)
-            continue;
-        float argb[4];
-        TeamArgb(team, argb);
-        t->mColour.R = argb[1], t->mColour.G = argb[2], t->mColour.B = argb[3];
+        float name[4];
+        memcpy(name, kRowText, sizeof name);
+        if (team >= 0)
+            TeamArgb(team, name);
+        for (int c = 0; c < (sTab.final ? 3 : (int)kPcTableCells); c++)
+            Tint(top, (sTab.final ? kFinal : kHeat)[c] + r + 1,
+                 (c == 1 ? name : c == 0 || c == 4 ? kWhite : kRowText) + 1);
     }
+    EntranceLog(top);
 }
 
 void PcTableDraw(cOVStateHUD1P* h, cUIState* state)

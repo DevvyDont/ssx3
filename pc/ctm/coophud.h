@@ -85,6 +85,16 @@ int PcCtmCoopHudEnd(void);
  *  (the game's table has the duo's sum and simulated riders). @return 0 at another event's end */
 int PcCtmCoopResultsOwn(int rider, int* points, int* place);
 int PcCtmCoopResultsScreen(struct cUIState* state);
+/**
+ * Round COSCREEN: the HUD's flags @p flags (cOVStateHUD1P's, just worked out for two riders) of a co-op peak run back
+ * to the solo run's: its goal, no place and no OPPONENT, which the game shows any two riders. @return 1 in such a run
+ */
+int PcCtmCoopHudFlags(int* flags);
+/**
+ * Round COSCREEN: the menu's row of the final standings @p state and the line under it, for a co-op event's results
+ * that wait for both players: @p ready this player is done, @p partner the partner is, @p left the seconds left.
+ */
+void PcCtmCoopResultsWait(struct cUIState* state, int ready, int partner, int left);
 /** Round K16: a career's peak run: its riders' places set (the podium's, the results'); its results list's name, medals
  *  and line. @return 1 when the event was one */
 void PcCtmRunPlaces(void);

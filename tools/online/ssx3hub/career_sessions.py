@@ -696,6 +696,8 @@ class CtmSession:
         self.segments, self.cur, self.next, self.why = [], None, None, ""
         self.started, self.leaving, self.note = time.time(), False, ""
         self.station, self.order, self.orders = None, None, 0     # round K6: parked at a station; the last order
+        self.ready = {}                                     # round COSCREEN: account -> the segment whose
+                                                            # results it is done with
         self.snapjoin = {}                                  # round K12b: account -> when its snapshot join began
         self.away, self.lodge, self.order_by = {}, {}, {}   # round K12: co-op members away (account -> dropped,
         self.rejoin = set()                                 # lodge, joining), a lodge's door, its orders; back next
@@ -859,6 +861,8 @@ class CtmSession:
             me = acc if acc is not None else self.acc
             out["coop"] = {"partner": other.name, "slot": 0 if mine else 1,
                            "character": self.character2 if mine else self.character}
+            if self.ready.get(other.id):        # round COSCREEN: done with that event's results
+                out["coop"]["partner_ready"] = self.ready[other.id]
             if self.away.get(other.id):         # round K12: who is away (dropped, in the lodge, joining)
                 out["coop"]["partner_away"] = ("joining" if self.away[other.id] == "snapjoin"   # (round K12b)
                                                else self.away[other.id])

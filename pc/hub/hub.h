@@ -174,6 +174,7 @@ enum PcHubRequestKind {
     kPcHubReqCtmStart,          ///< POST /v1/career/sessions {character} (flag: the character)
     kPcHubReqCtmSession,        ///< GET /v1/career/session
     kPcHubReqCtmContinue,       ///< POST /v1/career/session/continue {} (a parked session's next segment)
+    kPcHubReqCtmReady,          ///< round COSCREEN: POST /v1/career/session/ready {segment} (flag: its number)
     kPcHubReqCtmRider,          ///< round K18: POST /v1/career/session/rider {character} (flag: who rides on)
     kPcHubReqCtmEnd,            ///< DELETE /v1/career/session (the session ends after its segment's end commit)
     kPcHubReqCareerFile,        ///< GET /v1/career/file?hash=H (career) into file (written whole, then renamed)
@@ -1188,6 +1189,7 @@ struct PcHubCtm {
     int partnerCharacter;       ///< ... and the partner's rider (-1: not said)
     char away[12];              ///< this player away (its view: parked; Continue rejoins)
     char partnerAway[12];
+    int partnerReady;           ///< round COSCREEN: the partner is done with this segment's results (0: none)
     int runs;                   ///< round CTMDROP1: the segment that runs now, away or not (0: none; -1: not said)
 };
 /** Round K6: a lodge order's states (the session's `order`). */
@@ -1964,6 +1966,8 @@ int PcHubCtmRiderFrom(const char* hash, int character, PcHubCtmRider* out);
 // (between pc/hub/hub.cpp and hubctm.cpp)
 /** A request's reply (the client's sink): the career file's download. */
 void PcHubCtmReply(const PcHubRequest& req, int error);
+/** Round COSCREEN: the ready call for segment @p segment. @return the request id */
+int PcHubCtmReadySend(int segment);
 /** A session heard (the client's sink, before the model takes it): a live segment's token for the hand-off. */
 void PcHubCtmHeard(const PcHubCtm& s);
 /** The career file download of @p hash into @p file (kPcHubReqCareerFile). @return the request id */
@@ -1972,6 +1976,13 @@ int PcHubCareerFileGet(const char* hash, const char* file);
 int PcHubCtmTestOpen(void);
 /** hub_return (pc/hub/hubrace.cpp): a segment's game module came back. @return 1: the career page opens instead */
 int PcHubCtmReturn(void);
+/**
+ * Round COSCREEN: a co-op event's results wait for both players. PcHubCtmReady: this player is done with them: the hub
+ * told. PcHubCtmReadyState: 0 no session with a partner here (nobody to wait for: away, no hub, the call refused),
+ * 1 the partner still looks at them, 2 the partner is done.
+ */
+void PcHubCtmReady(void);
+int PcHubCtmReadyState(void);
 /** Round K16 (PcHubRaceGone): 1 while a career's segment runs here, @p over: the session as heard says it is over. */
 int PcHubCtmSegmentOver(int* over);
 /** The hub's Play tab: 1 once after SSX3_HUB_TEST's ctm:open (it opens the career page). */

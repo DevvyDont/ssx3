@@ -1329,6 +1329,7 @@ struct HttpBackend : public PcHubBackend {
             c.coopSlot = d.num(co, "slot", 0) == 1;
             c.partnerCharacter = d.num(co, "character", -1);
             c.runs = d.num(co, "runs", -1);     // round CTMDROP1
+            c.partnerReady = d.num(co, "partner_ready", 0);
         }
         int nx = d.get(o, "next");
         if (nx >= 0 && d.n[nx].type == Node::kObj) {
@@ -2767,6 +2768,10 @@ struct HttpBackend : public PcHubBackend {
             snprintf(path, sizeof path, "/v1/career/session/continue");
             if (r.flag >= 0 && r.flag < 23)     // (a test's place: SSX3_HUB_TEST ctm:continue:LOC)
                 snprintf(body, sizeof body, "{\"location\":%d}", r.flag);
+            break;
+        case kPcHubReqCtmReady:             // round COSCREEN
+            snprintf(path, sizeof path, "/v1/career/session/ready");
+            snprintf(body, sizeof body, "{\"segment\":%d}", r.flag);
             break;
         case kPcHubReqCtmRider:             // round K18
             snprintf(path, sizeof path, "/v1/career/session/rider");

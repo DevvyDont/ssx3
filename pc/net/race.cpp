@@ -197,6 +197,8 @@ enum {
     kCostBuckets = 5000,            // round K2: a world segment's cost histogram: 10 us buckets to 50 ms (and past)
     kCostBucketNs = 10000,
     kWorldLogKeep = 3600,           // round K2: a world segment's frame-log window (a minute; CTM3_TECH.md 4.3)
+    kCoopPodiumMost = 90,           // round COSCREEN: a co-op event's results: a podium without a list after it (s)
+    kCoopAwards = 12,               // ... the awards' list's time (s)
     kCrossButton = 0x4000,          // round CF: the DualShock's Cross (PlatInputTestPress's button word)
     kTestPressFrames = 4,           // round CF: a test press's pad samples (a press needs about 4 held)
 };
@@ -318,6 +320,9 @@ struct State {
     int results;                    // the results are on (from the race's end to the player's choice or time-out)
     unsigned long long resultsNs;   // when they began
     int resultsOverlay;             // the overlay on top at the last frame (each change is logged)
+    unsigned long long resultsListNs;   // round COSCREEN: a co-op event's: when their first list came (0: not yet)
+    int resultsReady;               // ... this player is done with them
+    int resultsAwards;              // ... the awards' list was sent on
     int resultsPressed;             // round CF: SSX3_RESULTS_PRESS's presses made in these results (ResultsPress)
     char leaveWhy[80];              // round CF: a leave asked inside a game frame, done at its end (LeaveAsk)
     int heatBase;                   // round OL1a: the race tick the barrier's release starts (a later heat's: E + 1)
@@ -835,6 +840,7 @@ void LeaveToMenus(struct cGame* game, const char* why);
 void KeepResults(const cGame* game);
 void LeaveAsk(const char* why);
 int LeaveAsked(struct cGame* game);
+int CoopEvent();
 int sManual;                                // PcRaceManualStart: SSX3_RACE's races wait for PcRaceStart
 int sRaceNext;                      // the index of the next file in the list
 
@@ -2532,6 +2538,11 @@ extern "C" int PcHook_net_results_leave(int choice)
         return 1;                       // asked already in this frame
     if (!s.results || s.leaving || !SSXApp || !SSXApp->Game)
         return 0;
+    if (CoopEvent() && PcHubCtmReadyState()) {  // round COSCREEN: both players' results: until both are done
+        PcHubCtmReady();
+        s.resultsReady = 1;
+        return 1;
+    }
     LeaveAsk("the player's choice");
     return 1;
 }
@@ -2606,6 +2617,12 @@ extern "C" void PcRaceRollRange(unsigned int* lo, unsigned int* hi)
 }
 
 namespace {
+
+/** Round COSCREEN: a co-op career's event (its results wait for both players). */
+int CoopEvent()
+{
+    return s.desc.ctm.on == 2 && !s.desc.fr.on;
+}
 
 /** The results' time-out in seconds (SSX3_RACE_RESULTS; default 30; 0: no results, back to the menus at once). */
 int ResultsSeconds()
@@ -2834,6 +2851,37 @@ int LeaveAsked(struct cGame* game)
     return 1;
 }
 
+/**
+ * Round COSCREEN: a co-op career event's results: the time-out counts from the first list (the awards' or the results';
+ * the podium before them took most of it), the awards' list goes on by itself, and the results stay until both players
+ * are done (the hub tells each the other's: the event's server is gone). @p ov the overlay on top.
+ * @return 1 when they are over
+ */
+int CoopResultsFrame(struct cGame* game, int ov, unsigned long long now)
+{
+    PcHubListen();
+    const int list = ov == kOVSTATE_REWARDS || ov == kOVSTATE_FINAL_STANDINGS;
+    if (list && !s.resultsListNs)
+        s.resultsListNs = now;
+    if (!s.resultsListNs)
+        return now - s.resultsNs >= kCoopPodiumMost * 1000000000ull;
+    const double secs = (now - s.resultsListNs) / 1e9;
+    if (ov == kOVSTATE_REWARDS && secs >= kCoopAwards && !s.resultsAwards) {
+        s.resultsAwards = 1;
+        HostLog("race", "the results: the awards' list goes on by itself (%.1f s)", secs);
+        PlatInputTestPress(0, kCrossButton, kTestPressFrames);
+    }
+    const int state = PcHubCtmReadyState(), left = (int)(ResultsSeconds() - secs + 0.999);
+    if (ov == kOVSTATE_FINAL_STANDINGS)
+        PcCtmCoopResultsWait((cUIState*)game->UI->mStateStack.getCurrentState(), s.resultsReady, state == 2,
+                             left > 0 ? left : 0);
+    if (s.resultsReady && state != 1) {
+        LeaveToMenus(game, state ? "both players are done" : "the player's choice (nobody to wait for)");
+        return 0;
+    }
+    return secs >= ResultsSeconds();
+}
+
 /** A frame of the results: the overlays shown (logged), and the time-out (not while a save dialog is up). */
 void ResultsFrame(struct cGame* game)
 {
@@ -2843,6 +2891,8 @@ void ResultsFrame(struct cGame* game)
         s.resultsNs = now;
         s.resultsOverlay = -1;
         s.resultsPressed = 0;
+        s.resultsListNs = 0;
+        s.resultsReady = s.resultsAwards = 0;
         HostLog("race", "the results: until the player leaves them (the final standings' choice) or %d s",
                 ResultsSeconds());
     }
@@ -2855,7 +2905,8 @@ void ResultsFrame(struct cGame* game)
     }
     int saving = ov == kOVSTATE_SAVEOPTIONS || ov == kOVSTATE_SAVEPROMPT || ov == kOVSTATE_AUTOSAVE
                  || ov == kOVSTATE_SAVEREPLAY;
-    if (!saving && now - s.resultsNs >= (unsigned long long)ResultsSeconds() * 1000000000ull)
+    if (!saving && !s.leaving && (CoopEvent() ? CoopResultsFrame(game, ov, now)
+                                  : now - s.resultsNs >= (unsigned long long)ResultsSeconds() * 1000000000ull))
         LeaveToMenus(game, "the time-out");
 }
 

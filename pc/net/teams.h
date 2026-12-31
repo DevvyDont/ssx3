@@ -61,8 +61,8 @@ int PcTeamsPlaceScore(const int place[kPcTeamRiders], int pts[kPcTeams], int tea
 unsigned int PcTeamsSum(int team, const unsigned int points[kPcTeamRiders], const int* in);
 
 /**
- * Team @p team's colour on the screen of race rider @p viewer (0..255 red, green, blue): one's own team orange, the
- * others blue, magenta, ... in the table's order. Always beside a text (a colour alone tells some players nothing).
+ * Team @p team's colour on the screen of race rider @p viewer (0..255 red, green, blue): one's own team blue, the
+ * others orange, magenta, ... in the table's order. Always beside a text (a colour alone tells some players nothing).
  */
 void PcTeamsColour(int team, int viewer, unsigned char rgb[3]);
 /** Race rider @p rider's name: its player's, or its character's (a cheat character's own). */

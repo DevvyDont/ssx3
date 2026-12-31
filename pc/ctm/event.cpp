@@ -86,7 +86,7 @@ namespace {
 
 enum {
     kWaitMs = 1500,                 ///< between heats: the last picture held this long before the next heat's restart
-    kStandMs = 5000,                ///< round DUOUI: co-op: then the standings by team this long (server and clients)
+    kStandMs = 10500,               ///< round DUOUI: co-op: then the standings by team this long (server and clients)
     kAgainMs = 500,                 ///< round COCHAL: before a Restart Event's heat 1
     kHumanRider = 0,                ///< the human's rider (slot 0; one human)
     kRaceRiders = 6,                ///< the human and 5 AI riders (cGMRaceHandler: iNumberAI 5)

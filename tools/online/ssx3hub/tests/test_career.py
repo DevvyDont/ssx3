@@ -876,6 +876,21 @@ def career_self_test():  # noqa: C901
         check("K9: the partner reads the host's career the segment rode; not a stranger",
               career.ctm_file_call(Q, f"hash={g.start_hash}")[0] == 200
               and career.ctm_file_call(accounts.Account(9300023, "CoopR", "email"), f"hash={g.start_hash}")[0] == 404)
+        # round COSCREEN: done with an event's results: the partner told
+        while not Q.events.empty():
+            Q.events.get_nowait()
+        st, o = call(P, "POST", "/v1/career/session/ready", {"segment": 1})
+        ev = []
+        while not Q.events.empty():
+            ev.append(str(Q.events.get_nowait()))
+        sq = call(Q, "GET", "/v1/career/session")[1]["session"]
+        check(f"COSCREEN: ready with the results of segment 1: the partner's session says so ({st}, {sq['coop']})",
+              st == 200 and "partner_ready" not in o["session"]["coop"] and sq["coop"].get("partner_ready") == 1
+              and any("career.session" in e for e in ev))
+        check("COSCREEN: ready for a segment not begun, for none, alone: refused",
+              call(P, "POST", "/v1/career/session/ready", {"segment": 99})[0] == 409
+              and call(P, "POST", "/v1/career/session/ready", {})[0] == 400
+              and call(A, "POST", "/v1/career/session/ready", {"segment": 1})[0] == 409)
         check("K12: a parked co-op session's lodge opens for each player (a stale base: 409 stale)",
               call(Q, "POST", "/v1/career/orders", {"character": 3, "base": "0" * 64, "attributes": [1] + [0] * 6})
               [1].get("error") == "stale")

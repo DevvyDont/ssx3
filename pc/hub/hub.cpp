@@ -1962,6 +1962,14 @@ int PcHubCtmSwitchRider(int character)
     HostLog("hub", "career: %s rides on from the lodge", PcHubCharacterName(character));
     return Send(r);
 }
+int PcHubCtmReadySend(int segment)
+{
+    PcHubRequest r;
+    memset(&r, 0, sizeof r);
+    r.kind = kPcHubReqCtmReady;
+    r.flag = segment;
+    return Send(r);
+}
 int PcHubCtmEnd(void) { return Simple(kPcHubReqCtmEnd); }
 int PcHubCtmOrder(const char* json)
 {

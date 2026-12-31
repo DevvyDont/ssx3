@@ -297,8 +297,22 @@ void PcHubCtmHeard(const PcHubCtm& s)
             s.kind == kPcHubCtmEvent ? "an event" : "the world", s.location);
 }
 
+/** Round COSCREEN: the segment this player said it is ready for, and the one whose call was refused (a session's). */
+static struct { int session, sent, refused; } sReady;
+
+static void ReadySession()
+{
+    if (sReady.session != gHo.session)
+        sReady.session = gHo.session, sReady.sent = sReady.refused = 0;
+}
+
 void PcHubCtmReply(const PcHubRequest& req, int error)
 {
+    if (req.kind == kPcHubReqCtmReady && error) {
+        ReadySession();
+        sReady.refused = req.flag;
+        HostLog("hub", "career: the results' ready call refused (error %d): no wait", error);
+    }
     if (req.kind == kPcHubReqCareerFile && req.id == gHo.fileReq)
         gHo.fileError = error;
     if (req.kind == kPcHubReqCtmSession)
@@ -307,6 +321,25 @@ void PcHubCtmReply(const PcHubRequest& req, int error)
         if (error)
             HostLog("hub", "career: call %d refused (error %d)", req.kind, error);
     }
+}
+
+int PcHubCtmReadyState(void)
+{
+    ReadySession();
+    const PcHubCtm& c = PcHubGetCtm();
+    if (!gHo.racing || gHo.handed <= 0 || !c.known || c.id != gHo.session || !c.partner[0] || c.partnerAway[0]
+        || c.away[0] || sReady.refused == gHo.handed)
+        return 0;
+    return c.partnerReady >= gHo.handed ? 2 : 1;
+}
+
+void PcHubCtmReady(void)
+{
+    if (!PcHubCtmReadyState() || sReady.sent == gHo.handed)
+        return;
+    sReady.sent = gHo.handed;
+    HostLog("hub", "career: segment %d's results: this player is ready", gHo.handed);
+    PcHubCtmReadySend(gHo.handed);
 }
 
 // ---- round K7: online looks, uber tricks and cheat characters from the online career (HUB.md 76) ----

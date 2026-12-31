@@ -27,13 +27,13 @@ PcTeamTable sTable;                 ///< the event's teams (sOn), a setting: nev
 int sOn;
 
 /** One's own team, then the others in the table's order (told apart by every common kind of colour blindness for the
- *  first three: round DUOPIX's check). */
+ *  first three: round DUOPIX's check; none of the others near one's own blue). */
 const unsigned char kColour[kPcTeams][3] = {
+    {84, 172, 255},     // blue
     {255, 150, 0},      // orange
-    {70, 160, 255},     // blue
     {255, 60, 170},     // magenta
     {245, 230, 60},     // yellow
-    {0, 215, 215},      // cyan
+    {80, 224, 16},      // green
     {200, 200, 200},    // grey
 };
 

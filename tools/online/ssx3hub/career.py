@@ -261,6 +261,7 @@ def ctm_route(method, p, acc, body):
     """Round K4's calls (with --ctm; under LOCK): GET /v1/me/career (the summary; null before the first session),
     POST /v1/career/sessions {character} (a solo session: the new career first when none), GET /v1/career/session,
     POST /v1/career/session/continue {location?, start?} (a parked session's next segment), POST
+    /v1/career/session/ready {segment} (round COSCREEN: co-op: done with that event's results), POST
     /v1/career/session/rider {character} (round K18: who rides on from a lodge's door), DELETE
     /v1/career/session (the session ends after its segment's end commit: the hub's end), GET
     /v1/career/file?hash=H (the player's own career file, read only). @return the reply, or None (not a CTM call)"""
@@ -366,6 +367,18 @@ def ctm_route(method, p, acc, body):
         return {"session": sess.json(acc)}
     if p == ["v1", "career", "session", "regroup"] and method == "POST":
         raise core.Fail(409, "not_away", "You are riding.")
+    if p == ["v1", "career", "session", "ready"] and method == "POST":
+        # round COSCREEN: a co-op player is done with an event's results (its segment's number); both screens then go on
+        n = body.get("segment")
+        if not isinstance(n, int) or isinstance(n, bool) or n < 1:
+            raise core.Fail(400, "bad_request", "segment: 1 up")
+        if sess is None or sess.partner is None or n > len(sess.segments):
+            raise core.Fail(409, "not_together", "No results to wait for.")
+        if n > sess.ready.get(acc.id, 0):
+            sess.ready[acc.id] = n
+            other = sess.other(acc)
+            core.S.push(other, "career.session", {"session": sess.json(other)})
+        return {"session": sess.json(acc)}
     if p == ["v1", "career", "session", "continue"] and method == "POST":
         if sess is not None and sess.partner is not None and acc.id not in sess.away \
                 and sess.state in ("waiting", "starting", "running"):

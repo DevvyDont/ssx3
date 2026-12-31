@@ -1324,6 +1324,8 @@ static int LiveOrder(const cAI* ai, int* order, int* score)
 extern "C" int PcHook_net_hud_standings(int* flags, int* rider, int* score)
 {
     const cAI* ai = Ai();
+    if (PcCtmCoopHudFlags(flags))               // round COSCREEN: a co-op peak run: the solo run's
+        return 0;
     if (!ai || !LiveStandings())
         return 0;
     int order[kSlots], sc[kSlots];

@@ -1720,3 +1720,31 @@ extern "C" int PcCtmMissionCard(struct PcCard* c)
     sC.shownNs = HostMonotonicNs();
     return 1;
 }
+
+extern "C" int PcCtmMissionNowOf(int rider, struct PcCtmMissionNow* out)
+{
+    memset(out, 0, sizeof *out);
+    out->id = -1;
+    if (!On() || !sM.ready || rider < 0 || rider >= kRiders)
+        return 0;
+    out->passes = sM.passes[rider], out->fails = sM.fails[rider], out->ended = sM.ended[rider];
+    if (!PcCtmMissionRunning(rider))
+        return 1;
+    out->id = (int)LocalOf(rider);
+    MissionName((unsigned int)out->id, out->name, sizeof out->name);
+    const cWScriptManState& s = rider == sM.cur ? *static_cast<const cWScriptManState*>(WM()) : sM.bank[rider].state;
+    char* p = out->progress;
+    const int size = (int)sizeof out->progress;
+    int n = 0;
+    if (s.MissionCountEnable)
+        n = snprintf(p, sizeof out->progress, s.MissionCountMax > 0 ? "%d / %d" : "%d", s.MissionCount,
+                     s.MissionCountMax);
+    else if (s.MissionPointsEnable)
+        n = snprintf(p, sizeof out->progress, s.MissionPointsGoal > 0 ? "%d / %d" : "%d", s.MissionPoints,
+                     s.MissionPointsGoal);
+    if (s.MissionTicksEnable && s.MissionTicks >= 0 && n >= 0 && n < size - 12) {
+        const int seconds = (s.MissionTicks + (s.MissionTicksDir < 0 ? 59 : 0)) / 60;
+        snprintf(p + n, (size_t)(size - n), "%s%d:%02d", n ? "   " : "", seconds / 60, seconds % 60);
+    }
+    return 1;
+}

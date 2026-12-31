@@ -88,6 +88,15 @@ struct tIntersectInfo;
 /** Round COCHAL: jam_object_hits (pc/net/jampickups.cpp, no Jam): the partner's challenge's objects leave the hits. */
 void PcCtmMissionHits(struct cRider* rider, struct tIntersectInfo* hits, int* n);
 
+/** Round COSCREEN: co-op rider @p rider's Big Challenge as the partner's screen shows it (reads only). */
+struct PcCtmMissionNow {
+    int id;                         ///< the one it runs, -1 none
+    char name[48];                  ///< its short description
+    char progress[32];              ///< what its scripts count now ("1 / 2", "3200 / 5000", "0:42"; "" nothing)
+    int passes, fails, ended;       ///< this segment's counts
+};
+int PcCtmMissionNowOf(int rider, struct PcCtmMissionNow* out);
+
 struct cMoveNode;
 /**
  * cMoveNode::render (pc/net/jampickups.cpp's jam_pickup_hidden when no Jam runs): nonzero, @p node is a Big

@@ -925,6 +925,9 @@ def ride_event(r, who, loc, event, scores=None, limit=2700, want_medal=None, sho
             if shots:
                 for c in r.players():
                     c.shot(f"{shots}_heat{m.group(2)}")
+                time.sleep(2.5)                 # (the standings, come in)
+                for c in r.players():
+                    c.shot(f"{shots}_heat{m.group(2)}_table")
         heats = max(heats, len(ms))
         if log.find(r"\[ctm\] event over") or not r.running(seg) or time.monotonic() - t0 > limit:
             break
@@ -951,6 +954,17 @@ def ride_event(r, who, loc, event, scores=None, limit=2700, want_medal=None, sho
         time.sleep(1.5)
         for c in r.players():
             c.shot(shots + "_list")
+        if len(r.players()) == 2:               # (round COSCREEN: the list stays until both are done)
+            a, b = r.players()
+            a.send("press cross")
+            time.sleep(3)
+            a.shot(shots + "_list_waits")
+            b.shot(shots + "_list_ready")
+            r.step("the results wait for the partner", not a.log.find(r"back to the menus", since[a.name])
+                   and b.log.find(r'results: "Continue", ".* is ready"', since[b.name]), "")
+            b.send("press cross")
+            r.step("both done: both leave", all(r.until(lambda c=c: c.log.find(
+                r"back to the menus \(both players are done", since[c.name]), 6, 0.1) for c in (a, b)), "")
     for c in r.players():
         c.send("press cross.none.cross.none.cross 40")
         if r.still or shots:                    # (nobody rides on from the course's bottom: at Crow's Nest it is the
@@ -1107,6 +1121,63 @@ def challenges(r):
     r.until(lambda: r.hublog.find(rf"segment {seg['number']}: co-op commit"), 90)
     now = {c.name: len(r.summary(c.name).get("big_challenges", [])) for c in (r.a1, r.b1)}
     r.step("two Big Challenges more in each career", all(now[k] >= before[k] + 2 for k in now), f"{before} -> {now}")
+
+
+def partner(r):
+    """What the ride shows of the partner (round COSCREEN): the marker while one stands and turns and the other rides
+    past and away (SSX3_MARK_LOG's lines: no step over its limit), a Big Challenge's sign, its pass and its fail."""
+    a, b = r.a1, r.b1
+    on = {"SSX3_CTM_COOP_OFFER": "1:900:2,1:2400:1", "SSX3_CTM_COOP_PASS_TEST": "0,1500"}
+    r.server_env(**{f"world__{k}": v for k, v in on.items()})
+    for c in (a, b):
+        c.send(*[f"env {k}={v}" for k, v in on.items()])
+    seg = go(r, a, 0)
+    r.server_env()
+    for c in (a, b):
+        c.send(*[f"env {k}=" for k in on])
+    if not seg:
+        return
+    log = r.server_log()
+    for n in (1, 2):
+        r.until(lambda n=n: len(log.all(r"\) offered to rider 1 at tick")) >= n, 90)
+        time.sleep(0.5)
+        b.send("press cross")
+        r.until(lambda n=n: len(log.all(r"rider 1 started Big Challenge")) >= n, 10)
+        time.sleep(1.5)
+        a.shot(f"sign_{n}_running")
+        b.send("press up.up")                   # (seated at its start until the player pushes up)
+        time.sleep(3)
+        a.shot(f"sign_{n}_running_later")
+        if n == 1:
+            ok = r.until(lambda: a.log.find(r"the partner's Big Challenge: .* complete"), 60, 0.1)
+        else:
+            ok = r.until(lambda: a.log.find(r"the partner's Big Challenge: .* failed"), 240, 0.1)
+        time.sleep(0.6)
+        a.shot(f"sign_{n}_end")
+        r.step(f"the partner's Big Challenge {'passed' if n == 1 else 'failed'}: said on the other's screen", ok, "")
+    if b.alive():
+        b.send("press triangle")                # (the retry card: given up)
+    done = time.monotonic() + 75 / r.a.speed
+    a.send("auto 0")
+    k = 0
+    while time.monotonic() < done:              # (it stands and turns, then rides on past, and again)
+        k += 1
+        for pad, secs in (("23=1", 3), ("20=1", 6), ("21=1", 6)):
+            a.send(f"pad {pad}")
+            for _ in range(secs * 2):
+                time.sleep(0.5)
+                if k == 1 and _ % 2 == 0:
+                    a.shot("marker")
+        a.send("pad", "auto 1")
+        time.sleep(6)
+        a.send("auto 0")
+    a.send("pad", "auto 1")
+    marks = [(float(m.group(1)), float(m.group(2)), m.group(3)) for m in
+             a.log.all(r"\[mark\] tick .*step ([\d.]+) of ([\d.]+) .*dist (\d+)")]
+    if marks:                                   # (CTM_ENV_SSX3_MARK_LOG=1)
+        over = [m for m in marks if m[0] > m[1] + 0.51]
+        r.step("the marker's steps within its speed", len(marks) > 600 and not over, f"{len(marks)} frames, "
+               f"{len(over)} over, the largest {max(m[0] for m in marks):.1f}")
 
 
 # (the lodge scenario's test doors, in race ticks: the first player's should its ride miss the real one (parked there
@@ -1517,6 +1588,23 @@ def rival(r):
 def run(r):
     """The peak run (Peak 1 Race): both riders from Happiness to the bottom."""
     ride_event(r, r.b1, 14, 6, shots="run")
+
+
+def points(r):
+    """The Peak 1 points run: the goal as the solo run has it, the partner's score under one's own."""
+    done = threading.Event()
+
+    def shots():
+        for k in range(3):
+            if done.wait(40 if k else 60):
+                return
+            for c in r.players():
+                c.shot(f"points_ride{k}")
+    seg = go(r, r.a1, 14, 9)
+    if seg:
+        threading.Thread(target=shots, daemon=True).start()
+        ride_event(r, r.a1, 14, 9, shots="points", seg=seg)
+    done.set()
 
 
 def cruise(r):
@@ -3455,7 +3543,8 @@ def hold(r):
 
 
 SCENARIOS = {f.__name__: f for f in (start, world, vote, apart, grudge, challenges, race, watch, race2, slopestyle,
-                                     loads, bigair, superpipe, rival, run, clock, lodge, session, pause, cruise, usage,
+                                     loads, partner, bigair, superpipe, rival, run, clock, lodge, session, pause,
+                                     points, cruise, usage,
                                      solo_start, dropin, solofree, lostfinal, killed, loadleave, loss7, loss10, loss120,
                                      eventloss, cutworld, cutrace, cuttrick,
                                      cutfinish, cutline, cutload, cutlodge, desync, desync2, desyncrace, killedevent,
