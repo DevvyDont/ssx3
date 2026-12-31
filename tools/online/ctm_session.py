@@ -2259,7 +2259,7 @@ def cutlodge(r):
     for c in (a, b):
         c.send(f"env SSX3_CTM_LODGE_TEST={doors}", "auto 0", "pad 23=1")
     seg = go(r, a, 17)
-    r.server_env()
+    r.server_env(world__SSX3_NET_LOG="15")      # (the way back's server too: its tick lines are what cut_now counts)
     if not seg:
         return
     log = r.server_log()
@@ -2279,6 +2279,7 @@ def cutlodge(r):
     if out(r, seg):
         time.sleep(4)
         cut_now(r, [a], 4000, "world, after a lodge visit")
+    r.server_env()
     r.hashes("after the lodge's cuts")
     r.store_check("after the lodge's cuts")
 
