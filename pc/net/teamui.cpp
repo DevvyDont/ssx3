@@ -379,7 +379,8 @@ struct Filled {
     PcTable t;
     Move move[24];
     int moves;
-    t3Vector nameScale;             ///< the rider texts' own scale (Fit)
+    float fit[kPcTableRows];        ///< each name's size of its own (Fit; 0: not ours); the entrance sets it back
+    t3Vector nameScale;             ///< the rider texts' own scale
     unsigned long long upNs;        ///< its entrance over since (0: not yet)
 } sTab;
 
@@ -413,18 +414,19 @@ void MoveBy(cUIState* s, int hash, float dx, float dy)
 }
 
 /** A name in @p room (the font's extent units): smaller, down to 4/5; still too long, cut with "..". */
-void Fit(cUIText* t, const char* full, float room)
+void Fit(cUIText* t, const char* full, float room, float* fit)
 {
     t3Vector ext;
     char cut[40];
     if (sTab.nameScale.x <= 0.0f)
         sTab.nameScale = t->mScale;
     t->mScale = sTab.nameScale;
+    *fit = 1.0f;
     t->getTextExtent(&ext);
     if (ext.x > room) {
         const float k = room * 0.99f / ext.x;
-        t->mScale.x *= k < 0.8f ? 0.8f : k;
-        t->mScale.y *= k < 0.8f ? 0.8f : k;
+        *fit = k < 0.8f ? 0.8f : k;
+        t->mScale.x *= *fit, t->mScale.y *= *fit;
         t->getTextExtent(&ext);
     }
     for (int len = (int)strlen(full) - 1; len > 0 && ext.x > room; len--) {
@@ -473,7 +475,12 @@ void EntranceLog(cUIState* s)
 
 void TableBegin(cUIState* state, const PcTable* t, int final)
 {
+    t3Vector scale;
+    memset(&scale, 0, sizeof scale);
+    if (sTab.state == state)
+        scale = sTab.nameScale;             // (filled again: a name may stand smaller)
     memset(&sTab, 0, sizeof sTab);
+    sTab.nameScale = scale;
     sTab.state = state;
     sTab.final = final;
     sTab.t = *t;
@@ -528,7 +535,7 @@ void PcTableHeatFill(cUIState* state, const PcTable* t)
         for (int c = 0; c < kPcTableCells; c++) {
             cUIText* x = Put(state, kBase[c] + r + 1, w ? w->cell[c] : 0);
             if (x && c == 1)
-                Fit(x, w->cell[c], (t->wide ? 212.0f : 180.0f) - (w->member ? 18.0f : 0.0f));
+                Fit(x, w->cell[c], (t->wide ? 212.0f : 180.0f) - (w->member ? 18.0f : 0.0f), &sTab.fit[r]);
         }
         if (w && w->member)
             MoveBy(state, kHeatRider + r + 1, 12.0f, 0.0f);
@@ -559,7 +566,7 @@ void PcTableFinalFill(cUIState* state, const PcTable* t)
         Put(state, kFinRank + r + 1, w ? w->cell[0] : 0);
         cUIText* x = Put(state, kFinRider + r + 1, w ? w->cell[1] : 0);
         if (x)
-            Fit(x, w->cell[1], extra ? 230.0f : 280.0f);
+            Fit(x, w->cell[1], extra ? 230.0f : 280.0f, &sTab.fit[r]);
         Put(state, kFinScore + r + 1, w ? w->cell[2] : 0);
         if (w && w->member)
             MoveBy(state, kFinRider + r + 1, 12.0f, 0.0f);
@@ -642,6 +649,11 @@ void PcTableFrame(cUIState* top)
         for (int c = 0; c < (sTab.final ? 3 : (int)kPcTableCells); c++)
             Tint(top, (sTab.final ? kFinal : kHeat)[c] + r + 1,
                  (c == 1 ? name : c == 0 || c == 4 ? kWhite : kRowText) + 1);
+        cUIThing* rider = sTab.fit[r] > 0.0f ? Find(top, (sTab.final ? kFinRider : kHeatRider) + r + 1) : 0;
+        if (rider) {
+            rider->mScale.x = sTab.nameScale.x * sTab.fit[r];
+            rider->mScale.y = sTab.nameScale.y * sTab.fit[r];
+        }
     }
     EntranceLog(top);
 }
