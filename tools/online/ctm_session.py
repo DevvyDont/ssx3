@@ -2232,7 +2232,8 @@ def objects(r):
         for turn in (0, 1):
             order = (1, 0) if turn == 0 else (0, 1)
             if turn:                            # (an icon beside the rider asks again: a No, then the second offers)
-                r.until(lambda: r.ticks() > 5750, 120)
+                r.until(lambda: r.ticks() >= 5400, 120)     # (its line comes every 1800 ticks)
+                time.sleep(5.0 / r.a.speed)
                 for c in r.players():
                     c.send("press triangle")
                 time.sleep(1.5 / r.a.speed)
