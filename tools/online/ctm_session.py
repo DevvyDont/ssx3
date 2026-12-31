@@ -2377,6 +2377,8 @@ def challenge(r):
     n = seen(r, 1, "75677106", "is over", 6)
     r.step("over: no gate left on either screen", n and n[0] == n[1] and n[0][2] <= n[0][4], f"{n}")
     r.hashes("after the challenge")
+    for c in (a, b):
+        c.send("pad", "auto 1")
     nxt = go(r, b, 5)
     r.step("the runner's Transport is there again", nxt, "")
     r.store_check("after the challenges")
