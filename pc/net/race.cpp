@@ -1101,6 +1101,10 @@ void PinBootProfiles(const char* where)
     PcCtmShopJob(sBootProfiles);            // round K6: SSX3_CTM_SHOP, the hub's shop job (pc/ctm/shop.cpp; exits)
 }
 
+} // namespace
+extern "C" void PcNetServerStandby(void);   // pc/net/netgame.cpp
+namespace {
+
 /** Reads SSX3_RACE once, at the first front-end frame. */
 void BootOnce()
 {
@@ -1109,6 +1113,7 @@ void BootOnce()
         return;
     done = 1;
     PinBootProfiles("the debug front end's first frame");
+    PcNetServerStandby();                   // round COFLOW: a server started ahead waits here for its race
     const char* list = getenv("SSX3_RACE");
     if (!list || !*list)
         return;

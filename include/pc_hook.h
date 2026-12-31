@@ -810,6 +810,13 @@ PC_HOOK_DECL(net_podium_anchor, (int* section));
  * static (the reset made it unfinished at its start gate: a Marathon run's winner timed out at once past the run's
  * clock, the results' "Draw", or rode the run again behind the results). */
 PC_HOOK_DECL_INT(net_podium_reset, (struct cRider* rider));
+/* Round COFLOW (pc/net/podium.cpp; docs/online/CTM3_TECH.md 11): net_podium_part (cRider::OnInSeqUpdate, before the
+ * rider's own animation step): a rider's part in a script moves on. In a podium that stands teams on its steps, the
+ * team's other riders (the script has a part for one a step) are placed beside it and move with a part of the same
+ * script. Presentation: the podium plays after the race. */
+struct cScriptPlayerEntity;
+PC_HOOK_DECL(net_podium_part, (struct cRider* rider, struct cScriptPlayerEntity* entity, float frame, float delta,
+                               int events));
 
 /* Round MU (fork issues #51-#53; docs/port/AUDIO.md): the online events' music. music_song (cMusicSys::StartSong, at
  * its end): a song starts (the [music] trace counts it; pc/net/netglue.cpp). music_event (cSSXAudio::HandleMusicEvent:

@@ -700,6 +700,21 @@ bool CarriesSong()
     const int mode = cBENewRaceInterface_newRace.cGameMode;
     return mode == kGAMEMODE_BIGAIR || mode == kGAMEMODE_HALFPIPE;
 }
+
+/**
+ * Round COFLOW: the event's heats and the one under way, for the song: a career event's are its own
+ * (pc/ctm/event.cpp: this module's match is off there, and every heat read as the last one, so the held song ended
+ * without the word to pick another and the later heats rode in silence).
+ */
+int SongHeats()
+{
+    return PcCtmEventOn() ? PcCtmEventHeats() : sSim.on ? sCfg.heats : 1;
+}
+
+int SongHeat()
+{
+    return PcCtmEventOn() ? PcCtmEventHeat() : sSim.heat;
+}
 } // namespace
 
 /**
@@ -723,14 +738,14 @@ extern "C" void PcHook_music_finish(struct cSSXAudio* audio, int* end)
         return;
     cAI* ai = Ai();
     const bool riding = ai && !cAI_isRaceFinished(ai);
-    const bool next = sSim.on && sCfg.heats > 1 && sSim.heat < sCfg.heats && CarriesSong();
+    const bool next = SongHeat() < SongHeats() && CarriesSong();
     if ((!riding && !next) || !audio->IsMusicRadioMode())
         return;
     audio->SetMusicState(kMusicPrepare);
     audio->mRaceMusicOn = 0;                                    // the next gate drop: state 37, the song on
     *end = 0;
     sMusicHeld = audio;
-    sMusicHeat = sSim.heat;
+    sMusicHeat = SongHeat();
     HostLog("music", "the local rider's finish at race tick %d: the song holds its prepare phase (%s), not ended",
             PcRaceTick(), riding ? "others still ride: the player watches them" : "another heat comes");
 }
@@ -751,14 +766,15 @@ extern "C" void PcNetMatchMusicFrame(struct cGame* game)
         sMusicHeld = 0;
         return;
     }
-    const bool last = !sSim.on || sCfg.heats < 2 || sMusicHeat >= sCfg.heats;
+    const int heat = SongHeat();
+    const bool last = sMusicHeat >= SongHeats();
     const bool change = !last && !CarriesSong();               // round MUS: the next heat, the next song
-    if (!change && sSim.heat != sMusicHeat && game->mCurrentStateID == kGFSM_Riding) {
+    if (!change && heat != sMusicHeat && game->mCurrentStateID == kGFSM_Riding) {
         sMusicHeld = 0;                                         // the next heat is under way: its gate took the song
         return;
     }
     if (PcRollbackResimulating() || (!last && !change) ||
-        (game->mCurrentStateID != kGFSM_Finishline && !(change && sSim.heat != sMusicHeat)))
+        (game->mCurrentStateID != kGFSM_Finishline && !(change && heat != sMusicHeat)))
         return;
     sMusicHeld->SetMusicState(kMusicEnd);
     if (change) {

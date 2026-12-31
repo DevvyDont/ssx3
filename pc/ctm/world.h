@@ -35,6 +35,9 @@ enum PcCtmParkKind {
 
 /** Round K4: a world segment's descriptor "start -2": a course's bottom (its last Session point), after its event. */
 enum { kPcCtmStartBottom = -2 };
+/** Round COFLOW: "start -3": the location's ordinary start (as -1), its riders sitting in the snow there side by side
+ *  until each gets up (pc/sitstart.cpp): a co-op session's world after an event. */
+enum { kPcCtmStartSit = -3 };
 
 /**
  * Round K4: a Transport's argument: the target location (0-21) and its start point + 1 (0: the game's start). Round

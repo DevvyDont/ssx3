@@ -17,7 +17,8 @@
 // The rider is put down at the end of the game's own reset for a new run (hook rider_reset, cRider::initAlways): the
 // event's start, a restart, a heat, a Free Ride's finish-zone reset. Simulation state only (the race's mode and course,
 // the AI's countdown, the riders' pads), the same on every machine. The career (Conquer the Mountain, offline or
-// online) is unchanged.
+// online) is unchanged, but for a co-op career's world after an event (round COFLOW: descriptor "start -3",
+// pc/ctm/world.h kPcCtmStartSit): its riders sit at the course's start, as Free Ride's, until each pushes up.
 // Round GS1b: a descriptor race (online, a replay, a kept log's re-run, an SSX3_RACE run) takes the start its
 // descriptor names: "sit_start 1" (its race server writes it since GS1b: pc/net/race.h PcRaceSitStartEnv) the sit-down
 // start, none the old starts, so a log made before re-runs the race it recorded. SSX3_SIT_START=0 is a test switch:
@@ -56,6 +57,7 @@
 
 #include "../host/plat/hostlog.h"
 #include "sitstart.h"
+#include "ctm/ctm.h"
 #include "ctm/world.h"
 #include "net/freeride.h"
 #include "net/race.h"
@@ -114,6 +116,7 @@ const int kGetupSteps = kGetupTicks + kGoDrawLag + 1;
  */
 const int kPushTicks = kGetupTicks - kGetupSteps / 2 - 1;
 const int kTraceTicks = 240;        ///< SSX3_SIT_TRACE's ticks after GO (4 s)
+const int kSegmentStart = 2;        ///< round COFLOW: the AI ticks a career segment's start resets its riders in
 const int kNoSection = 49;          ///< a new rider's mGroundMaterial (cRider::cRider): no section ridden yet
 
 struct State {
@@ -174,7 +177,8 @@ int CountdownCourse()
 int Wanted()
 {
     if (cBENewRaceInterface_newRace.cGameMode == kGAMEMODE_FREERIDE)
-        return (PcFreeRideStandalone() || PcNetFreeRideOn()) && !PcCtmWorldOn() ? kSitFreeRide : kSitNone;
+        return PcCtmWorldOn() ? (PcCtmStartPoint() == kPcCtmStartSit ? kSitFreeRide : kSitNone)
+               : PcFreeRideStandalone() || PcNetFreeRideOn() ? kSitFreeRide : kSitNone;
     return CountdownCourse() ? kSitCountdown : kSitNone;
 }
 
@@ -413,6 +417,9 @@ extern "C" void PcSitStartRiderReset(struct cRider* rider)
     }
     if (!mode || slot < 0 || !r->mRiderHandler || !r->mRiderAnim)
         return;
+    const cAI* now = Ai();
+    if (PcCtmWorldOn() && now && now->AITick > kSegmentStart)
+        return;                         // (a career's later resets, a Big Challenge's end: the game's own)
     r->setControlState(CS_Void);
     r->setMotionState(MS_Static);
     r->mRiderHandler->GateState = cGateControlState::kGS_Sit;

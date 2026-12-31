@@ -105,6 +105,13 @@ if env.get("SSX3_CTM_SHOP"):             # round K6: the shop job (made-up rules
     say("[ctm] shop ok base %s hash %s file %s character %d; money $%d" % (base, CR.parse(data)["hash"].hex(), path,
                                                                            ch, cash))
     sys.exit(0)
+if env.get("SSX3_SERVER_STANDBY") == "1":   # round COFLOW: started ahead: its race's environment, then "go"
+    for ln in iter(sys.stdin.readline, ""):
+        if ln == "go\n":
+            break
+        env.update([ln.rstrip("\n").split("=", 1)] if "=" in ln else [])
+    else:
+        sys.exit(0)
 lines = open(env["SSX3_RACE"]).read().splitlines()
 desc = {ln.split(" ", 1)[0]: ln.split(" ", 1)[1] for ln in lines if " " in ln and not ln.startswith("slot ")}
 if desc.get("career") == "2":           # round K9: a co-op world: two careers, each collectible paid to both, commits
@@ -905,6 +912,7 @@ def career_self_test():  # noqa: C901
         # round K11: a co-op event: either rider at a Race course's gate takes both into its event (2v2v2: two
         # humans, 4 AI), both end commits stored as a pair, then both at the course's bottom (the stand-in's Quit)
         open(os.path.join(core.ARGS.runs, "coop_gate"), "w").close()
+        career_sessions.CTM_STANDBY_S = 0       # round COFLOW: the next server from the segment's first moment
         hp, hq = career.CTM.store.row(P.id)["hash"], career.CTM.store.row(Q.id)["hash"]
         call(P, "POST", "/v1/career/sessions", {"character": 4, "coop": Q.id})
         st, o = call(Q, "POST", "/v1/career/sessions", {"character": 3, "coop": P.id})
@@ -914,11 +922,16 @@ def career_self_test():  # noqa: C901
         call(Q, "DELETE", "/v1/career/session")     # (round K12: P's Quit left Q riding solo: its End session)
         sq = wait(Q, lambda s: s is None, 60)
         segs = cs.segments if cs else []
-        check(f"K11: world -> the co-op event at Snow Jam's gate -> the world at its bottom -> P's Quit (K12: Q solo) "
+        check(f"K11: world -> the co-op event at Snow Jam's gate -> the world at its start, sitting -> P's Quit (K12: Q solo) "
               f"({[(g.kind, g.location, g.start) for g in segs]})", sq is None and [(g.kind, g.location, g.start)
                                                                                   for g in segs[1:3]]
-              == [("event", 0, -1), ("world", 0, core.ARGS.ctm_event_exit)] and segs[0].kind == "world"
+              == [("event", 0, -1), ("world", 0, career_sessions.CTM_EVENT_SIT)] and segs[0].kind == "world"
               and len(segs[3].parts) == 1 and segs[3].acc is Q and career.CTM.sessions.get(P.id) is None)
+        career_sessions.CTM_STANDBY_S = 8
+        left_over = [d for d in os.listdir(core.ARGS.runs) if "_next_" in d and d not in [g.run_key for g in segs]]
+        check(f"COFLOW: the segments after the first took the server that waited, none left over ({left_over})",
+              all(g.standby is not None and g.proc is g.standby.proc for g in segs[1:3]) and segs[0].standby is None
+              and cs.standby is None and not left_over)
         ev = segs[1] if len(segs) > 1 else None
         d = ev.descriptor().splitlines() if ev else []
         ai = [int(x.split()[5]) for x in d if x.startswith(("slot 2 ", "slot 3 ", "slot 4 ", "slot 5 "))]
@@ -956,7 +969,7 @@ def career_self_test():  # noqa: C901
         check(f"K11b: world -> the co-op rival time at Peak 1 -> the world at its backcountry -> P's Quit "
               f"({[(g.kind, g.location, g.start, getattr(g, 'event', 0)) for g in segs]})", sq is None
               and [(g.kind, g.location, g.start, g.event) for g in segs[1:3]]
-              == [("event", 14, -1, 4), ("world", 14, core.ARGS.ctm_event_exit, 0)] and len(segs[1].parts) == 2)
+              == [("event", 14, -1, 4), ("world", 14, career_sessions.CTM_EVENT_SIT, 0)] and len(segs[1].parts) == 2)
         ev = segs[1] if len(segs) > 1 else None
         d = ev.descriptor().splitlines() if ev else []
         ai = [int(x.split()[5]) for x in d if x.startswith(("slot 2 ", "slot 3 "))]

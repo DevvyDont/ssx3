@@ -6,6 +6,7 @@ import os
 import random
 import re
 import secrets
+import shutil
 import subprocess
 import sys
 import threading
@@ -21,6 +22,9 @@ CTM_TRICK_COURSES = tuple(c.location for c in courses.COURSES if c.type in ("slo
                                         # round K3d: the Freestyle courses (5-13): their solo event segments
 CTM_COMMIT_TICKS = 18000                # a world segment's commit every 5 minutes (CTM3_TECH.md 4.3)
 CTM_EVENT_EXIT = -2                     # the world's start after an event: its course's bottom (kPcCtmStartBottom)
+CTM_EVENT_SIT = -3                      # round COFLOW: a co-op one: its ordinary start, both sitting (kPcCtmStartSit)
+CTM_STANDBY_S = 8                       # round COFLOW: a co-op segment runs this long before the next one's server boots
+CTM_COOP_SYNC_MS = 500                  # round COFLOW: the loading screens' SYNCING between a session's parts (2500 else)
 CTM_LOCATIONS = 22                      # a world segment's locations (22: the debug track / Track Packs)
 CTM_START_EVENT = 254                   # round K5: a Transport's start: to its event (pc/ctm kPcCtmStartEvent)
 # round K3e: the backcountry events (4 rival time, 5 rival points at a backcountry; 6-8 the time runs, 9-11 the points
@@ -60,6 +64,8 @@ CTM_SNAPJOIN = os.environ.get("SSX3_HUB_SNAPJOIN", "0") == "1"
 # Round LODGE1: a member back from its lodge while its partner rides on joins the running segment from its own snapshot
 # (its game keeps one as it leaves); SSX3_HUB_LODGEJOIN=0: every return regroups.
 CTM_LODGEJOIN = os.environ.get("SSX3_HUB_LODGEJOIN", "1") == "1"
+# Round COFLOW: a co-op session's next server boots and waits while a segment is ridden; SSX3_HUB_STANDBY=0: none.
+CTM_STANDBY = os.environ.get("SSX3_HUB_STANDBY", "1") == "1"
 CTM_SNAPJOIN_S = 150                    # a snapshot join's member not riding again by then: the regroup (K12's)
 CTM_LODGES = range(17, 22)              # round K12: the lodges' locations (a lodge's door: UserSelect 4)
 
@@ -105,16 +111,18 @@ class CtmSegment:
     Round K9: a co-op session's world segment rides two careers ("career 2"): slot 0 the session's player's (the host,
     its mountain), slot 1 the partner's (self.parts); their commits are stored in pairs, one transaction each."""
 
-    def __init__(self, sess, kind, location, start, skip=None, event=0):
+    def __init__(self, sess, kind, location, start, skip=None, event=0, standby=None):
         sess.number += 1
+        self.standby = standby                  # round COFLOW: the server that waits for it already (CtmStandby)
         self.event = event                      # round K3e: an event segment's game event (0 a Race; 4-11)
         self.skip = skip                        # round K6: (UserSelect cmd, location): career_skip_station
         self.sess, self.kind, self.location, self.start, self.number = sess, kind, location, start, sess.number
         self.port = sess.port
         self.server, self.bind = f"{core.ARGS.race_addr}:{self.port}", f"{core.ARGS.race_bind}:{self.port}"
         self.key, self.wire_id, self.seed = os.urandom(32), secrets.randbits(31) + 1, secrets.randbits(31) | 1
-        self.dir = os.path.join(core.ARGS.runs, f"ctm{sess.id}_{self.number:02d}_{kind}{location}_{self.port}"
-                                + time.strftime("_%Y%m%d-%H%M%S"))
+        self.dir = standby.dir if standby else os.path.join(
+            core.ARGS.runs, f"ctm{sess.id}_{self.number:02d}_{kind}{location}_{self.port}"
+            + time.strftime("_%Y%m%d-%H%M%S"))
         self.run_key = os.path.basename(self.dir)
         rs = sess.riders() or sess.members()[:1]    # round K12: the riders who ride (a co-op member away: solo)
         self.start_hash = self.last_hash = self.loaded = sess.hash_of(rs[0])
@@ -208,20 +216,22 @@ class CtmSegment:
                       + "0" * 24 for s in range(1, 6)]
         return "\n".join(lines) + "\n"
 
-    def env(self):
+    def env(self, folder=None):
+        """The server's environment, on the segment's folder (FOLDER: another, the server's that waits)."""
+        d = folder or self.dir
         env = dict(os.environ)
-        env.update({"SSX3_SERVER": self.bind, "SSX3_RACE": os.path.join(self.dir, "race.txt"),
-                    "SSX3_DEDICATED": "1", "SSX3_NET_KEY_FILE": os.path.join(self.dir, "test.key"),
+        env.update({"SSX3_SERVER": self.bind, "SSX3_RACE": os.path.join(d, "race.txt"),
+                    "SSX3_DEDICATED": "1", "SSX3_NET_KEY_FILE": os.path.join(d, "test.key"),
                     "SSX3_NET_RACE_ID": str(self.wire_id), "SSX3_HIDDEN": "1", "SSX3_AUDIO": "null",
                     "SSX3_GFX": "null", "SSX3_MOVIES": "0", "SSX3_INTRO_MOVIES": "0", "SSX3_NET_LOG": "1800",
-                    "SSX3_CTL": os.path.join(self.dir, "server.ctl"),
-                    "SSX3_SAVE_DIR": os.path.join(self.dir, "server"),
-                    "SSX3_SETTINGS": os.path.join(self.dir, "server", "settings.ini"),
-                    "SSX3_CRASH_DIR": self.dir, "SSX3_NET_LOAD_WAIT": str(core.ARGS.load_wait),
-                    "SSX3_NET_INPUT_LOG": os.path.join(self.dir, races.INPUTLOG_NAME),
+                    "SSX3_CTL": os.path.join(d, "server.ctl"),
+                    "SSX3_SAVE_DIR": os.path.join(d, "server"),
+                    "SSX3_SETTINGS": os.path.join(d, "server", "settings.ini"),
+                    "SSX3_CRASH_DIR": d, "SSX3_NET_LOAD_WAIT": str(core.ARGS.load_wait),
+                    "SSX3_NET_INPUT_LOG": os.path.join(d, races.INPUTLOG_NAME),
                     "SSX3_NET_EPOCH": records.RECORDS.epoch if records.RECORDS is not None else "-",
-                    "SSX3_CAREER_DIR": os.path.join(self.dir, "careers"),
-                    "SSX3_CAREER_OUT": os.path.join(self.dir, "out")})
+                    "SSX3_CAREER_DIR": os.path.join(d, "careers"),
+                    "SSX3_CAREER_OUT": os.path.join(d, "out")})
         for k in [k for k in env if k.startswith(("DISCORD_", "SSX3_CTM_", "SSX3_PAD", "SSX3_TEXT_", "SSX3_FRAME_"))
                   or k in ("SSX3_CONNECT", "SSX3_NET_TOKEN", "SSX3_NET_SLOT", "SSX3_RACE_EXIT", "SSX3_NET_PAD",
                            "SSX3_HUB_TEST", "SSX3_RACE_RESULTS", "SSX3_ONLINE", "SSX3_ONLINE_HUB",
@@ -229,6 +239,8 @@ class CtmSegment:
             env.pop(k)
         if self.bind != self.server:
             env["SSX3_NET_PUBLIC"] = self.server
+        if len(self.parts) == 2:
+            env["SSX3_NET_GO_SYNC"] = str(CTM_COOP_SYNC_MS)
         for kv in core.ARGS.server_env + [kv.split(":", 1)[1] for kv in core.ARGS.ctm_server_env
                                           if kv.split(":", 1)[0] in (self.kind, "all")]:
             k, _, v = kv.partition("=")
@@ -255,18 +267,12 @@ class CtmSegment:
                                                             for part in self.parts])  # round K15: ctm_recover's
         env = self.env()
         open(env["SSX3_CTL"], "w").close()
-        argv = [core.ARGS.exe]
-        if core.ARGS.sandbox:
-            ro = [os.path.dirname(os.path.abspath(env["SSX3_ISO"]))] if env.get("SSX3_ISO") else []
-            argv = [sys.executable, "-I", core.ARGS.sandbox, "--race", self.dir] \
-                + [x for p in ro + core.ARGS.sandbox_ro for x in ("--ro", p)] \
-                + (["--optional"] if core.ARGS.sandbox_optional else []) + ["--", core.ARGS.exe]
         self.log_path = os.path.join(self.dir, "server.log")
-        with open(self.log_path, "wb") as err:
-            self.proc = subprocess.Popen(argv, env=env, stdout=subprocess.DEVNULL, stderr=err,
-                                         stdin=subprocess.DEVNULL, cwd=os.path.dirname(core.ARGS.exe))
+        ahead = self.standby is not None and self.standby.take(env)
+        self.proc = self.standby.proc if ahead else ctm_server_start(self.dir, self.log_path, env)
         core.log(f"ctm {self.sess.id}: segment {self.number} ({self.kind} at location {self.location}, start "
-                 f"{self.start}, {len(self.parts)} rider(s)) server pid {self.proc.pid} on {self.server}, career "
+                 f"{self.start}, {len(self.parts)} rider(s)) server pid {self.proc.pid} on {self.server}"
+                 f"{f' (it waited {time.monotonic() - self.standby.since:.0f} s)' if ahead else ''}, career "
                  f"{self.start_hash[:12]}; log {self.log_path}")
 
     def career_to_server(self, slot, h):
@@ -554,7 +560,7 @@ class CtmSegment:
                 busy = re.search(rb"\[net\] bind \S+ failed", text) is not None     # (another process's port)
             except OSError:
                 pass
-            time.sleep(0.1)
+            time.sleep(0.02)
         if not up:
             if self.proc.poll() is None:
                 self.proc.kill()
@@ -567,6 +573,7 @@ class CtmSegment:
             return
         with core.LOCK:
             self.ready()
+        ahead = time.monotonic() + CTM_STANDBY_S if len(self.parts) == 2 and CTM_STANDBY else None
         while True:                             # (the store outside LOCK: its rule, LOCK never inside it)
             alive = self.proc.poll() is None
             for line in self.read_log():
@@ -576,7 +583,10 @@ class CtmSegment:
                     self.sess.snapjoin_due(self)
             if not alive:
                 break
-            time.sleep(0.25)
+            if ahead is not None and time.monotonic() >= ahead:
+                ahead = None
+                self.sess.standby_start(self)
+            time.sleep(0.05 if self.boundary else 0.25)
         self.exit = self.proc.returncode
         self.sweep()
         career.CTM.store.meta_del(CTM_OPEN + self.run_key)  # round K15: all it wrote is stored or refused
@@ -607,6 +617,66 @@ def ctm_party_again(a, b):
     social.social_mark(b.id)
 
 
+def ctm_server_start(folder, log_path, env, stdin=subprocess.DEVNULL):
+    """A segment's server process on its FOLDER (with --sandbox: through race_sandbox.py), its log at LOG_PATH."""
+    argv = [core.ARGS.exe]
+    if core.ARGS.sandbox:
+        ro = [os.path.dirname(os.path.abspath(env["SSX3_ISO"]))] if env.get("SSX3_ISO") else []
+        argv = [sys.executable, "-I", core.ARGS.sandbox, "--race", folder] \
+            + [x for p in ro + core.ARGS.sandbox_ro for x in ("--ro", p)] \
+            + (["--optional"] if core.ARGS.sandbox_optional else []) + ["--", core.ARGS.exe]
+    with open(log_path, "wb") as err:
+        return subprocess.Popen(argv, env=env, stdout=subprocess.DEVNULL, stderr=err, stdin=stdin,
+                                cwd=os.path.dirname(core.ARGS.exe))
+
+
+class CtmStandby:
+    """Round COFLOW: the server of a co-op session's next segment, started while the one before is ridden: it boots,
+    hashes the disc's simulation files and waits on its standard input (pc/net/netgame.cpp PcNetServerStandby), with no
+    port held. The segment that takes it writes its files into this folder, then its environment and "go"; nothing of
+    the race is known to the server before that, which is after the segment before has ended and its commits are stored.
+    One a session at most; the input's end (the hub's too) ends it."""
+
+    def __init__(self, sess, seg):
+        self.dir = os.path.join(core.ARGS.runs, f"ctm{sess.id}_{sess.number + 1:02d}_next_{seg.port}"
+                                + time.strftime("_%Y%m%d-%H%M%S"))
+        for name in ("server", "careers", "out"):
+            os.makedirs(os.path.join(self.dir, name), exist_ok=True)
+        open(os.path.join(self.dir, "server.ctl"), "w").close()
+        self.env = dict(seg.env(self.dir), SSX3_SERVER_STANDBY="1")
+        self.since = time.monotonic()
+        self.proc = ctm_server_start(self.dir, os.path.join(self.dir, "server.log"), self.env, subprocess.PIPE)
+
+    def take(self, env):
+        """The race's environment ENV, then the word to go. @return False when the server is gone (a new one then)"""
+        lines = [f"{k}={v}" for k, v in env.items() if self.env.get(k) != v] + [k for k in self.env if k not in env]
+        try:
+            if self.proc.poll() is not None or any("\n" in x for x in lines):
+                raise OSError("it ended")
+            self.proc.stdin.write("".join(x + "\n" for x in lines + ["go"]).encode())
+            self.proc.stdin.close()
+        except OSError as e:
+            core.log(f"ctm: the server that waited (pid {self.proc.pid}): {e}: a new one")
+            self.stop()
+            return False
+        return True
+
+    def stop(self):
+        """Ends the process (it holds nothing)."""
+        try:
+            self.proc.stdin.close()
+        except OSError:
+            pass
+        if self.proc.poll() is None:
+            self.proc.kill()
+        self.proc.wait()
+
+    def drop(self):
+        """Not needed: the process ended, its folder (nothing of a race in it) deleted."""
+        self.stop()
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+
 class CtmSession:
     """Round K4: one player's solo CTM session (co-op: K12): its segments in order, the career's hash as stored, the
     next segment's place, and its state: waiting (for a CTM server port), starting (the new career job), running (a
@@ -625,6 +695,7 @@ class CtmSession:
         self.snapjoin = {}                                  # round K12b: account -> when its snapshot join began
         self.away, self.lodge, self.order_by = {}, {}, {}   # round K12: co-op members away (account -> dropped,
         self.rejoin = set()                                 # lodge, joining), a lodge's door, its orders; back next
+        self.standby = None                                 # round COFLOW: the next segment's server, waiting
 
     def members(self):
         """Round K9: the session's players (the partner too in co-op)."""
@@ -855,13 +926,34 @@ class CtmSession:
             self.next = self.next or {"kind": "world", "location": loc, "start": -1}
             self.go()
 
+    def standby_start(self, seg):
+        """Round COFLOW, from SEG's thread, outside LOCK: the next segment's server starts now and waits (co-op)."""
+        try:
+            ahead = CtmStandby(self, seg)
+        except OSError as e:
+            core.log(f"ctm {self.id}: no server ahead of the next segment: {e}")
+            return
+        with core.LOCK:
+            if self.cur is seg and self.state == "running" and self.standby is None and not career.CTM.closing:
+                self.standby, ahead = ahead, None
+        if ahead is not None:
+            ahead.drop()
+
+    def standby_drop(self):
+        """Round COFLOW, under LOCK: no next segment for now: its server is not needed."""
+        ahead, self.standby = self.standby, None
+        if ahead is not None:
+            ahead.drop()
+
     def go(self):
         """Under LOCK: the next segment's server (self.next) on the session's port."""
         n, self.next = self.next, None
+        ahead, self.standby = self.standby, None
         self.state, self.why, self.station, self.order = "running", "", None, None
         self.order_by = {a: o for a, o in self.order_by.items() if self.away.get(a) == "lodge"
                          or o.get("state") == "running"}        # (round K15: the last visit's order said no more)
-        self.cur = CtmSegment(self, n["kind"], n["location"], n["start"], n.get("skip"), n.get("event", 0))
+        self.cur = CtmSegment(self, n["kind"], n["location"], n["start"], n.get("skip"), n.get("event", 0),
+                              ahead)
         self.segments.append(self.cur)
         if len(self.cur.parts) == 2:
             ctm_party_again(self.acc, self.partner)
@@ -880,6 +972,7 @@ class CtmSession:
         self.lodge, self.rejoin, self.snapjoin = {}, set(), {}
         self.state, self.why, self.next, self.station = "parked", why, nxt, station
         self.note = next((t for k, t in CTM_NOTES if why.startswith(k)), "")    # round K15
+        self.standby_drop()
         ctm_port_give(self)
         core.log(f"ctm {self.id}: parked ({why}); next: {nxt['kind']} at location {nxt['location']}")
         career.ctm_sessions_keep()
@@ -890,6 +983,7 @@ class CtmSession:
     def end(self, why):
         """Under LOCK: the session is over (the career stays as stored)."""
         self.state, self.why, self.next = "ended", why, None
+        self.standby_drop()
         ctm_port_give(self)
         core.log(f"ctm {self.id}: ended ({why})")
         for a in self.members():                # (round K9: both co-op players)
@@ -985,8 +1079,9 @@ class CtmSession:
                 self.next = {"kind": "event", "location": seg.location, "start": -1, "event": seg.event}
                 return self.go()
             self.run_tries = 0
+            # (round COFLOW: two riders sit side by side at the location's ordinary start; alone, --ctm-event-exit's)
             self.next = {"kind": "world", "location": seg.where if 0 <= seg.where < CTM_LOCATIONS else seg.location,
-                         "start": core.ARGS.ctm_event_exit}
+                         "start": CTM_EVENT_SIT if len(self.riders()) == 2 else core.ARGS.ctm_event_exit}
         if not self.riders():                   # round K12: every member away (one dropped, one in the lodge)
             return self.park("nobody rides", here)
         self.go()

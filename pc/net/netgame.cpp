@@ -565,6 +565,50 @@ void* HashThread(void* arg)
     return NULL;
 }
 
+} // namespace
+
+/**
+ * Round COFLOW: SSX3_SERVER_STANDBY=1 on a race server: it boots before anyone has chosen its race, hashes the disc's
+ * simulation files, and waits here (race.cpp's BootOnce, the first front-end frame) for its standard input, holding no
+ * port and using no processor time; what it saves the riders is the boot and the hash. The hub (career_sessions.py)
+ * writes the lines "NAME=VALUE" (the environment to set; "NAME" alone clears it), then "go", once the race's files are
+ * in the folder this server was started with; it reads SSX3_RACE only then. The end of the input without a "go" (the
+ * hub let it go, or died) ends the process.
+ */
+extern "C" void PcNetServerStandby(void)
+{
+#ifndef _WIN32
+    const char* on = getenv("SSX3_SERVER_STANDBY");
+    if (g.mode != kServer || !on || *on != '1') {
+        return;
+    }
+    if (g.hashState == 0) {
+        HashThread(NULL);
+    }
+    fprintf(stderr, "[net] server: standby: ready, no port held\n");
+    const uint64_t t0 = PlatNetNowNs();
+    char line[1024];
+    while (fgets(line, sizeof line, stdin)) {
+        line[strcspn(line, "\r\n")] = 0;
+        if (!strcmp(line, "go")) {
+            fprintf(stderr, "[net] server: standby: taken after %.1f s\n", (PlatNetNowNs() - t0) / 1e9);
+            return;
+        }
+        char* eq = strchr(line, '=');
+        if (eq) {
+            *eq = 0;
+            setenv(line, eq + 1, 1);
+        } else if (line[0]) {
+            unsetenv(line);
+        }
+    }
+    fprintf(stderr, "[net] server: standby: not needed: it ends\n");
+    _exit(0);
+#endif
+}
+
+namespace {
+
 /** Reads SSX3_NET_KEY_FILE into @p sc (the secure server's keys). @return 1 secure, 0 plain, -1 an error */
 int ServerKeys(PcSecServer* sc, const PcNetServerCfg* cfg, uint64_t raceId)
 {

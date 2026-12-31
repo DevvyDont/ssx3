@@ -2394,6 +2394,7 @@ void cRider::OnInSeqUpdate(cScriptPlayerEntity* pEntity, int type, float currFra
     if (mIsInNIS) {
         tSSXFrameActor frameInfo;
         GetSSXActorFrame(pEntity, &frameInfo);
+        PC_HOOK(net_podium_part, this, pEntity, currFrame, frameDelta, eventBits); // PC: a team's podium step (pc/net)
         DoInSeqAnimUpdate(&frameInfo, currFrame, frameDelta, eventBits);
         DoInSeqSoundUpdate(&frameInfo, currFrame, frameDelta, eventBits);
     }

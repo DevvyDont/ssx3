@@ -68,7 +68,12 @@
 #include "main/gamestate.h"
 #include "main/ssxapp.h"
 #include "scripter/nislist.h"
+#include "animation/rideranimbase.h"
+#include "scripter/scriptdbobject.h"
+#include "scripter/ssxscriptdata.h"
 #include "scripter/ssxscriptengine.h"
+#include "sound/audiointerface.h"
+#include "sound/ssxaudio.h"
 #include "pc_hook.h"
 
 #include "../../host/plat/hostlog.h"
@@ -79,6 +84,8 @@
 #include "podium.h"
 #include "race.h"
 #include "rollback.h"
+#include "sndseam.h"
+#include "teams.h"
 
 extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's (as race.cpp)
 extern "C" unsigned long long HostMonotonicNs(void);     // host/plat/eekernel.c
@@ -131,6 +138,24 @@ struct {
     int aiTick;                     ///< the AI tick of the first call
     int calls;                      ///< the calls (a re-simulated one: a restore went back past the queue)
 } sQueue;
+
+/** Round COFLOW: a rider beside the one the script casts for its team's step. */
+struct Mate {
+    int rider;                      ///< its race rider
+    int step;                       ///< the step (0 the first place's)
+    int part;                       ///< the script's part it moves with (0-2; its cast rider's updates drive it)
+    int place;                      ///< its place on the step (Spot)
+    int on;                         ///< the script has it (between its first and last frame)
+};
+
+/** Round COFLOW: the teams on the podium's steps. */
+struct {
+    int race;                       ///< PcRaceNumber of the race (0: no teams)
+    int size[3];                    ///< each step's riders (0: nobody stands there)
+    int moved[3];                   ///< the step's cast rider stands on its spot (moved from the step's middle)
+    int mates;                      ///< the riders beside them
+    Mate mate[kPcTeamRiders];
+} sCrew;
 
 /** SSX3_NET_PODIUM (default 1): 0 leaves the game's own rule (tests). */
 bool On()
@@ -214,6 +239,211 @@ int Podium(const PcRaceResultRow* rows, int n, int cast[3])
     for (int j = k; j < 3; j++)
         cast[j] = -1;
     return k;
+}
+
+/** SSX3_PODIUM_TRACE=1 (a test): each part's frames in the log. */
+bool TracePodium()
+{
+    static int on = -1;
+    if (on < 0) {
+        const char* e = getenv("SSX3_PODIUM_TRACE");
+        on = e && *e == '1';
+    }
+    return on != 0;
+}
+
+/**
+ * SSX3_PODIUM_TEAMS="0,1/2,3/4,5" (a test): the finished race's teams for its podium, scored by places
+ * (10/8/6/4/2/1), where the event has none of its own.
+ */
+void TestTeams()
+{
+    const char* e = getenv("SSX3_PODIUM_TEAMS");
+    if (!e || !*e || PcTeams())
+        return;
+    static const int kPoints[kPcTeamRiders] = {10, 8, 6, 4, 2, 1};
+    PcTeamTable t;
+    memset(&t, 0, sizeof t);
+    t.scoring = kPcTeamScorePlaces;
+    memcpy(t.placePoints, kPoints, sizeof kPoints);
+    t.teams = 1;
+    for (; *e; e++) {
+        PcTeam& m = t.team[t.teams - 1];
+        if (*e == '/' && t.teams < kPcTeams)
+            t.teams++;
+        else if (*e >= '0' && *e < '0' + kPcTeamRiders && m.riders < kPcTeamRiders)
+            m.rider[m.riders++].rider = *e - '0';
+    }
+    PcTeamsSet(&t);
+    HostLog("podium", "SSX3_PODIUM_TEAMS: %d team(s) for the podium (a test)", t.teams);
+}
+
+/** Each team's place (from 1) in standings @p rows; a team with nobody in them: 0. @return 0 when nothing ranks them */
+int TeamPlaces(const PcTeamTable& t, const PcRaceResultRow* rows, int n, int at[kPcTeams])
+{
+    int place[kPcTeamRiders], pts[kPcTeams], best[kPcTeams];
+    unsigned int points[kPcTeamRiders], sum[kPcTeams];
+    for (int i = 0; i < kPcTeamRiders; i++) {
+        place[i] = -1;
+        points[i] = 0;
+    }
+    for (int i = 0; i < n; i++)
+        if (rows[i].rider >= 0 && rows[i].rider < kPcTeamRiders) {
+            place[rows[i].rider] = rows[i].place - 1;
+            points[rows[i].rider] = rows[i].dnf || rows[i].score < 0 ? 0 : (unsigned int)rows[i].score;
+        }
+    memset(at, 0, sizeof(int) * kPcTeams);
+    if (t.scoring == kPcTeamScorePlaces)
+        return PcTeamsPlaceScore(place, pts, at);
+    if (t.scoring != kPcTeamScoreSum)
+        return 0;
+    bool sheet = false;                         // (teams on the score sheet only: a co-op career's Freestyle)
+    for (int i = 0; i < t.teams; i++) {
+        best[i] = 99;
+        for (int k = 0; k < t.team[i].riders; k++) {
+            const int r = t.team[i].rider[k].rider;
+            sheet |= r < 0;
+            if (r >= 0 && r < kPcTeamRiders && place[r] >= 0 && place[r] < best[i])
+                best[i] = place[r];
+        }
+        sum[i] = PcTeamsSum(i, points, 0);
+    }
+    if (sheet) {
+        // the game ranks the team that rides as one, in its first rider's column; the others stand in the table's order
+        const int own = t.team[0].riders && t.team[0].rider[0].rider >= 0 ? t.team[0].rider[0].rider : -1;
+        if (own < 0 || place[own] < 0)
+            return 0;
+        at[0] = place[own] + 1;
+        for (int i = 1, next = 1; i < t.teams; i++, next++) {
+            next += next == at[0];
+            at[i] = next;
+        }
+        return t.teams;
+    }
+    for (int i = 0; i < t.teams; i++) {
+        at[i] = 1;
+        for (int o = 0; o < t.teams; o++)
+            at[i] += o != i && (sum[o] > sum[i] || (sum[o] == sum[i] && best[o] < best[i]));
+    }
+    return t.teams;
+}
+
+/**
+ * Round COFLOW: the podium of an event ridden in teams (pc/net/teams.h: any number of teams, of any size): the first
+ * three teams on the steps. Each step's script part goes to the team's best rider (@p cast, -1: nobody of that team is
+ * here), the others stand beside it (sCrew.mate; hook net_podium_part). A team on the score sheet only is stood for by
+ * the riders the game loaded for its podium (cAI::initAIActors) who have its characters.
+ * @param cast the parts' riders, replaced
+ * @return the step (0-2) where every human stands, 3 when they stand on several or none; -1: no teams, nothing changed
+ */
+int TeamPodium(const PcRaceResultRow* rows, int n, int cast[3])
+{
+    const PcTeamTable* t = PcTeams();
+    int at[kPcTeams];
+    sCrew.race = 0;
+    if (!t || t->scoring == kPcTeamScoreNone || !TeamPlaces(*t, rows, n, at))
+        return -1;
+    PcRaceDesc d;
+    const int humans = PcRaceGetDesc(&d) ? d.humans : 0;
+    PcCtmCoopResult own;
+    memset(&own, 0, sizeof own);
+    const bool ownPoints = PcCtmEventCoopResult(&own) && own.kind == kPcCtmCoopResultFreestyle;
+    int step = 3, stood = 0, used = 0;
+    memset(&sCrew, 0, sizeof sCrew);
+    for (int s = 0; s < 3; s++) {
+        cast[s] = -1;
+        int team = -1;
+        for (int i = 0; i < t->teams && team < 0; i++)
+            if (at[i] == s + 1 && !(used >> i & 1))
+                team = i;
+        if (team < 0)
+            continue;
+        used |= 1 << team;
+        int who[kPcTeamRiders], m = 0, people = 0;
+        for (int k = 0; k < t->team[team].riders; k++) {
+            int r = t->team[team].rider[k].rider;
+            for (int i = 0; r < 0 && i < n; i++) {      // (on the sheet: the podium's own riders by character)
+                bool taken = rows[i].rider < humans + d.ai;
+                for (int j = 0; j < m; j++)
+                    taken |= who[j] == rows[i].rider;
+                if (!taken && rows[i].character == t->team[team].rider[k].character)
+                    r = rows[i].rider;
+            }
+            bool here = false;
+            for (int i = 0; i < n; i++)
+                here |= rows[i].rider == r;
+            if (r < 0 || !here)
+                continue;
+            who[m++] = r;
+            people += r < humans;
+        }
+        for (int a = 0; a < m; a++)                     // (the better first: it has the step's part in the script)
+            for (int b = a + 1; b < m; b++) {
+                int pa = 99, pb = 99;
+                for (int i = 0; i < n; i++) {
+                    pa = rows[i].rider == who[a] ? rows[i].place : pa;
+                    pb = rows[i].rider == who[b] ? rows[i].place : pb;
+                }
+                if (ownPoints && who[a] < 2 && who[b] < 2) {    // (co-op Freestyle: each one's own points)
+                    pa = -own.own[who[a]];
+                    pb = -own.own[who[b]];
+                }
+                if (pb < pa) {
+                    const int was = who[a];
+                    who[a] = who[b];
+                    who[b] = was;
+                }
+            }
+        if (!m)
+            continue;
+        cast[s] = who[0];
+        sCrew.size[s] = m;
+        for (int k = 1; k < m && sCrew.mates < kPcTeamRiders; k++) {
+            Mate& x = sCrew.mate[sCrew.mates++];
+            x.rider = who[k];
+            x.step = s;
+            x.place = k;
+        }
+        stood += people;
+        if (people && people == humans)
+            step = s;
+    }
+    // a rider beside another moves with another step's part where one plays, so that the two are not in step
+    static const int kPart[3][3] = {{1, 2, 0}, {2, 1, 1}, {1, 2, 2}};
+    for (int i = 0; i < sCrew.mates; i++) {
+        Mate& x = sCrew.mate[i];
+        x.part = x.step;
+        for (int k = 0; k < 3; k++) {
+            const int part = kPart[x.step][(k + x.place - 1) % 3];
+            if (cast[part] >= 0) {
+                x.part = part;
+                break;
+            }
+        }
+    }
+    sCrew.race = PcRaceNumber();
+    return stood && step < 3 ? step : 3;
+}
+
+/** Where rider @p place of @p size stands on its step, from the step's middle: @p side to the cast rider's right and
+ *  @p back behind it (cm). */
+void Spot(int size, int place, float* side, float* back)
+{
+    enum { kBeside = 90, kBehind = 80, kRow = 3 };
+    const int row = place / kRow, in = size - row * kRow < kRow ? size - row * kRow : kRow;
+    *side = in < 2 ? 0.0f : ((float)(place % kRow) - (float)(in - 1) * 0.5f) * (float)kBeside;
+    *back = (float)(row * kBehind);
+}
+
+/** Moves rider @p r, and the part of the script it has, by (@p x, @p y, @p z). */
+void MoveRider(cRider* r, float x, float y, float z)
+{
+    r->mPosition.x += x;
+    r->mPosition.y += y;
+    r->mPosition.z += z;
+    r->mBaseTransform.row[3].x += x;
+    r->mBaseTransform.row[3].y += y;
+    r->mBaseTransform.row[3].z += z;
 }
 
 /** Whether location @p loc ends a Marathon run (cRider::flagEventPathEvent's rule: pc/net/marathon.cpp's). */
@@ -345,6 +575,7 @@ static int PodiumBegun(void)
  * new points. Once this race's podium has begun, on every machine that plays it: no reset. The rider keeps the race's
  * finish and result and stays where the podium left it, static (MS_Static, CS_Gate: the pose the game's reset gives a
  * race's riders). After the race only (the server never plays the podium); nothing outside a descriptor race.
+ * Round COFLOW: a team's riders who move with this one's part end with it.
  * @param rider the rider whose part in the script ends
  * @return 1 (no reset) once this race's podium has begun, else 0
  */
@@ -353,12 +584,91 @@ extern "C" int PcHook_net_podium_reset(struct cRider* rider)
     if (!rider || !PodiumBegun())
         return 0;
     cRider* r = rider;
+    for (int i = 0; sCrew.race == sPod.race && i < sCrew.mates; i++) {
+        Mate& x = sCrew.mate[i];
+        cRider* m = x.on && sPod.cast[x.part] == r->mAIIndex ? SSXApp->Game->AI->Riders[x.rider] : 0;
+        if (!m)
+            continue;
+        x.on = 0;                               // (its own OnEndObjectUse comes back here)
+        m->OnEndObjectUse(0);
+        m->mpEntity = 0;
+    }
+    for (int s = 0; s < 3; s++)
+        if (sPod.cast[s] == r->mAIIndex)
+            sCrew.moved[s] = 0;
     r->setMotionState(MS_Static);
     r->setControlState(CS_Gate);
     HostLog("podium", "race %d: rider %d's part in the script ends (game flow %d): no reset for a new run; it keeps "
             "its result and stays where the podium left it, static", sPod.race, r->mAIIndex,
             SSXApp && SSXApp->Game ? SSXApp->Game->mCurrentStateID : -1);
     return 1;
+}
+
+/**
+ * Hook net_podium_part (cRider::OnInSeqUpdate, before the rider's own animation step), round COFLOW: a rider's part in
+ * a script moves on. In a podium with teams (sCrew): at the part's first frame the cast rider steps from the step's
+ * middle to its own spot, and the riders who move with this part take theirs beside the one cast for their step: the
+ * same entity of the script gives their pose, their animation bank and the parts of the model it shows
+ * (cRider::OnStartObjectUse), then each frame their animation and steps (DoInSeqAnimUpdate; the sounds and the lines
+ * stay the cast rider's).
+ * @param rider  the rider the script casts
+ * @param entity its part's entity
+ * @param frame, delta, events the update's
+ */
+extern "C" void PcHook_net_podium_part(struct cRider* rider, struct cScriptPlayerEntity* entity, float frame,
+                                       float delta, int events)
+{
+    cRider* r = rider;
+    if (!r || !entity || !sPod.race || sPod.race != PcRaceNumber() || !SSXApp || !SSXApp->Game || !SSXApp->Game->AI)
+        return;
+    int part = -1;
+    for (int s = 0; s < 3; s++)
+        if (sPod.cast[s] == r->mAIIndex)
+            part = s;
+    if (TracePodium() && (events || ((int)frame % 60 == 0 && delta > 0.0f)))
+        HostLog("podium", "trace: part %d rider %d frame %.1f delta %.2f events 0x%x at (%.0f %.0f %.0f) front (%.2f "
+                "%.2f)", part, r->mAIIndex, (double)frame, (double)delta, events, (double)r->mPosition.x,
+                (double)r->mPosition.y, (double)r->mPosition.z, (double)r->getFront().x, (double)r->getFront().y);
+    if (part < 0 || sCrew.race != sPod.race)
+        return;
+    cAI* ai = SSXApp->Game->AI;
+    float side, back;
+    for (int s = 0; s < 3; s++) {               // (every step's cast before anyone takes a place beside it)
+        cRider* c = sPod.cast[s] >= 0 ? ai->Riders[sPod.cast[s]] : 0;
+        if (!c || !c->mIsInNIS || sCrew.moved[s])
+            continue;
+        sCrew.moved[s] = 1;
+        Spot(sCrew.size[s], 0, &side, &back);
+        const t4Vector right = c->getSide();
+        MoveRider(c, right.x * side, right.y * side, right.z * side);
+    }
+    for (int i = 0; i < sCrew.mates; i++) {
+        Mate& x = sCrew.mate[i];
+        cRider* m = x.part == part ? ai->Riders[x.rider] : 0;
+        if (!m)
+            continue;
+        if (!x.on) {
+            cRider* c = sPod.cast[x.step] >= 0 ? ai->Riders[sPod.cast[x.step]] : 0;
+            if (!c || !c->mIsInNIS)
+                continue;
+            x.on = 1;
+            m->mpEntity = entity;
+            m->OnStartObjectUse(0);
+            float side0, back0;
+            Spot(sCrew.size[x.step], 0, &side0, &back0);
+            Spot(sCrew.size[x.step], x.place, &side, &back);
+            const t4Vector right = c->getSide(), front = c->getFront();
+            const float ds = side - side0;
+            MoveRider(m, c->mPosition.x + right.x * ds - front.x * back - m->mPosition.x,
+                      c->mPosition.y + right.y * ds - front.y * back - m->mPosition.y,
+                      c->mPosition.z + right.z * ds - front.z * back - m->mPosition.z);
+            HostLog("podium", "race %d: rider %d beside rider %d on step %d (spot %d of %d), moving with part %d",
+                    sPod.race, x.rider, sPod.cast[x.step], x.step + 1, x.place + 1, sCrew.size[x.step], part);
+        }
+        tSSXFrameActor info;
+        GetSSXActorFrame(entity, &info);
+        m->DoInSeqAnimUpdate(&info, frame, delta, events);
+    }
 }
 
 /**
@@ -410,11 +720,17 @@ extern "C" int PcHook_net_podium(struct cSSXScriptEngine* engine)
         HostLog("podium", "race %d: no podium (nobody finished)", PcRaceNumber());
         return 1;
     }
+    TestTeams();
+    const int step = TeamPodium(rows, n, cast);     // round COFLOW: an event's teams on the steps
     // the career's choice for its champion (AppendEndEventSequence): the cheat characters' own script
     eSSXScriptCategory category = keSSXScriptCategory_wcraceendpodiumchampion;
-    const int cheat = cBELibrary_getCheatCharacterID(cast[0]);
+    const int cheat = cast[0] >= 0 ? cBELibrary_getCheatCharacterID(cast[0]) : -1;
     if ((unsigned)(cheat - 10) < 11 || cheat == 0x1C)
         category = keSSXScriptCategory_wcraceendpodiumchampioncheat;
+    if (step == 1)                                  // the players' one team second or third: the career's own scripts
+        category = keSSXScriptCategory_wcraceendpodiumplace2;
+    else if (step == 2)
+        category = keSSXScriptCategory_wcraceendpodiumplace3;
     int anchor = -1;
     if (PcNetMarathonKind(&d)) {
         // round MP: the run's finish course's table for this call (the script chosen now: the game's own draw, as
@@ -444,6 +760,14 @@ extern "C" int PcHook_net_podium(struct cSSXScriptEngine* engine)
             cast[1] >= 0 ? (int)cBELibrary_getCharacterID(cast[1]) : -1,
             cast[2] >= 0 ? (int)cBELibrary_getCharacterID(cast[2]) : -1, category,
             queued > 0 ? "queued" : "no script of the category here: none");
+    for (int s = 0; sCrew.race && s < 3; s++) {
+        char who[48];
+        int k = snprintf(who, sizeof who, "rider %d", cast[s]);
+        for (int i = 0; i < sCrew.mates; i++)
+            if (sCrew.mate[i].step == s)
+                k += snprintf(who + k, sizeof who - (size_t)k, ", %d", sCrew.mate[i].rider);
+        HostLog("podium", "race %d: step %d: %s", PcRaceNumber(), s + 1, cast[s] >= 0 ? who : "nobody");
+    }
     return 1;
 }
 
@@ -453,6 +777,34 @@ extern "C" void PcNetPodiumSkip(void)
         ScriptEngine->SkipNISListScripts(keNISList_Main, 1, false);
         HostLog("podium", "race %d: skipped (the replay viewer's press)", sPod.race);
     }
+}
+
+/**
+ * Round COFLOW: the champion's tune (cSSXAudio::PlayCharTune), at the podium's first frame. The game plays it as the
+ * podium begins (cGFPodiumState::gainFocus) when rider 0 is among the first three: offline the only player. Online
+ * rider 0 is whoever has the first slot, so the podium was silent whenever another rider earned it. Here it plays for
+ * every podium shown, its tune the first step's rider's (nobody of the first team here: the game's own first).
+ * Presentation: never recorded with a frame.
+ */
+static void PodiumTune(void)
+{
+    cSSXAudio* audio = cAudioInterface::bxAudio();
+    cGameModeMan* gm = SSXApp ? SSXApp->GameModeMan : 0;
+    if (!audio || !gm || (audio->mSongPlaying && audio->GetSongTag() == kSONGTAG_CharTune))
+        return;
+    const int ranking = cGameModeMan::iRanking[0], first = cGameModeMan::iCharRank[0], heat = gm->iHeatNum;
+    const int was = PcSndSeamPresentation(1);
+    cGameModeMan::iRanking[0] = 0;
+    if (sPod.cast[0] >= 0)
+        cGameModeMan::iCharRank[0] = sPod.cast[0];
+    gm->iHeatNum = cGameModeMan::kFinalHeat;
+    audio->PlayCharTune();
+    cGameModeMan::iRanking[0] = ranking;
+    cGameModeMan::iCharRank[0] = first;
+    gm->iHeatNum = heat;
+    PcSndSeamPresentation(was);
+    HostLog("music", "the podium's tune: %s (rider 0's place %d)", audio->GetSongTag() == kSONGTAG_CharTune
+            ? "the champion's, which the game keeps for a rider 0 among the first three" : "none here", ranking + 1);
 }
 
 extern "C" int PcNetPodiumFrame(struct cGame* game)
@@ -478,6 +830,8 @@ extern "C" int PcNetPodiumFrame(struct cGame* game)
             HostLog("podium", "race %d: skipped: the session ended with a desync not recovered", sPod.race);
         }
     }
+    if (!sPod.frames)
+        PodiumTune();
     sPod.frames++;
     TestPress();
     if (HostMonotonicNs() - sPod.startNs > (unsigned long long)kCapMs * 1000000ull) {
