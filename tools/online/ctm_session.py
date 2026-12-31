@@ -2143,7 +2143,7 @@ CHALLENGES_OF = {1: (75677106, 1), 0: (74627175, 74629042), 14: (108183218, 1081
 QUIT_CHALLENGE = "press start.none.none.up.none.up.none.cross.none.none.up.none.cross 24"
 RESTART_CHALLENGE = "press start.none.none.down.none.cross.none.none.up.none.cross 24"
 OBJECTS_RX = r"tick (\d+): rider %d's Big Challenge %s (runs|is over): (\d+) objects( \(gates\))?, (\d+) in the world, " \
-             r"(\d+) hidden on rider (\d)'s screen"
+             r"(\d+) hidden on rider (\d)'s screen, (\d+) stood before"
 
 
 def offers(r, loc, plan, **server):
@@ -2178,14 +2178,31 @@ def take(r, k, card=False):
     return m.group(1) if ok else None
 
 
+def leave_challenge(r, k, cid):
+    """Rider K ends its challenge CID: the pause menu's Quit Challenge, or the retry card's No when it was missed."""
+    c, log = r.players()[k], r.server_log()
+    m = log.mark()
+    if len(log.all(rf"rider {k}'s Big Challenge {cid} failed at")) > len(log.all(rf"rider {k} (?:retried|gave up) Big "
+                                                                                rf"Challenge {cid} ")):
+        c.send("press triangle")
+    else:
+        c.send(QUIT_CHALLENGE)
+    ok = r.until(lambda: log.find(rf"rider {k} (quit|gave up) Big Challenge {cid} at tick.*", m), 12)
+    if not ok and log.find(rf"rider {k}'s Big Challenge {cid} failed at", m):
+        c.send("press triangle")                # (missed while the menu was opened: the card asks)
+        ok = r.until(lambda: log.find(rf"rider {k} (quit|gave up) Big Challenge {cid} at tick.*", m), 12)
+    return r.step(f"{c.name} leaves it (Quit Challenge, or the retry card's No)", ok, ok.group(0) if ok else "")
+
+
 def seen(r, k, cid, state, secs=12):
     """The objects of rider K's challenge CID in STATE as each game last logged them.
-    @return [(objects, gates, in the world, hidden)] of both, or None"""
+    @return [(objects, gates, in the world, hidden, in the world before it)] of both, or None"""
     rx = OBJECTS_RX % (k, cid)
 
     def last(c):
         n = [m for m in c.log.all(rx, c.page) if m.group(2) == state]
-        return n and (int(n[-1].group(3)), bool(n[-1].group(4)), int(n[-1].group(5)), int(n[-1].group(6)))
+        return n and (int(n[-1].group(3)), bool(n[-1].group(4)), int(n[-1].group(5)), int(n[-1].group(6)),
+                      int(n[-1].group(8)))
     r.until(lambda: all(last(c) for c in r.players()), secs)
     out = [last(c) for c in r.players()]
     return out if all(out) else None
@@ -2195,7 +2212,7 @@ def objects(r):
     """Every kind of Big Challenge with gates or objects of its own (CTM_STEPS=1,0,...: these locations only), one of
     each rider's at once, then the other way round: both screens have all of them; quit from the pause menu: gone."""
     if r.a1.proc is None:
-        r.begin()
+        start(r)
     todo = [int(x) for x in os.environ.get("CTM_STEPS", "").split(",") if x] or list(CHALLENGES_OF)
     counted = 0
     for loc in todo:
@@ -2221,21 +2238,18 @@ def objects(r):
                 ok = n and n[0][0] > 0 and n[0][:3] == n[1][:3] and n[0][3] == n[1][3] == 0 and n[0][2] > 0
                 counted += bool(ok and own)
                 r.step(f"{PLACES[loc]}: {r.players()[k].name}'s {cid}: its objects on both screens", ok,
-                       f"(objects, gates, in the world, hidden) {n}")
+                       f"(objects, gates, in the world, hidden, before) {n}")
             for c in r.players():
                 c.shot(f"objects_{loc}_{turn}")
-            for k in ran:
-                r.players()[k].send(QUIT_CHALLENGE)
-            log = r.server_log()
             for k, cid in ran.items():
-                r.step(f"{r.players()[k].name} quits it from the pause menu",
-                       r.until(lambda: log.find(rf"rider {k} quit Big Challenge {cid} at tick"), 20), "")
+                leave_challenge(r, k, cid)
             time.sleep(2.0 / r.a.speed)
             for k, cid in ran.items():
                 was, n = seen(r, k, cid, "runs", 1), seen(r, k, cid, "is over", 4)
                 if was:
-                    r.step(f"{PLACES[loc]}: {cid} over: the same left on both screens", n and n[0] == n[1],
-                           f"(objects, gates, in the world, hidden) {n}")
+                    r.step(f"{PLACES[loc]}: {cid} over: none left but what stood there", n and n[0] == n[1]
+                           and n[0][2] <= n[0][4],
+                           f"(objects, gates, in the world, hidden, before) {n}")
         r.hashes(f"after the challenges at {PLACES[loc]}")
     r.step("challenges with objects proved", counted > 0, f"{counted}")
 
@@ -2263,7 +2277,7 @@ def challenge(r):
     """The card stops the rider (offer and retry), its answer lets go; the pause menu's Restart and Quit Challenge by
     either rider; no Session, no Transport while one runs, the partner told so; a pass, a location change after it."""
     if r.a1.proc is None:
-        r.begin()
+        start(r)
     a, b = r.players()
     if not offers(r, 1, "0:900:1,1:960:75677106,1:9000:75677106"):
         return
@@ -2321,11 +2335,18 @@ def challenge(r):
         b.send("press cross")
         r.step("the retry runs", r.until(lambda: log.find(r"rider 1 retried Big Challenge 75677106"), 10), "")
         time.sleep(3)
-        b.send(QUIT_CHALLENGE)
-        r.step("Quit Challenge", r.until(lambda: log.find(r"rider 1 quit Big Challenge 75677106"), 20), "")
+        mark = log.mark()
+        a.send("press start")
+        b.send("press start")
+        froze = r.until(lambda: log.find(r"the world freezes after tick", mark), 8)
+        time.sleep(2)
+        b.send("press up.none.up.none.cross.none.none.up.none.cross 24")    # (its menu is open: Quit Challenge)
+        r.step("Quit Challenge with both paused: the world runs again, the challenge is over", froze and r.until(
+               lambda: log.find(r"rider 1 quit Big Challenge 75677106", mark), 20), "")
+        a.send("press cross")                   # (Return)
     time.sleep(2)
     n = seen(r, 1, "75677106", "is over", 6)
-    r.step("over: no gate left on either screen", n and n[0] == n[1] and n[0][2] == 0, f"{n}")
+    r.step("over: no gate left on either screen", n and n[0] == n[1] and n[0][2] <= n[0][4], f"{n}")
     r.hashes("after the challenge")
     nxt = go(r, b, 5)
     r.step("the runner's Transport is there again", nxt, "")
@@ -2341,7 +2362,7 @@ def eventvote(r):
     """End Event and Restart Event of a co-op event: a No, a Yes by either rider, the partner away; a peak run's; Quit
     leaves the session."""
     if r.a1.proc is None:
-        r.begin()
+        start(r)
     a, b = r.players()
 
     def ask(who, other, keys, name, answer):

@@ -231,6 +231,7 @@ struct MCfg {
     int offerTest[8][3], offerTests;    ///< SSX3_CTM_COOP_OFFER="rider:tick:id,...": offers made then (as triggers do)
     int leaveTest[8][3], leaveTests;    ///< round K10b: SSX3_CTM_COOP_LEAVE="rider:tick:location,...": that rider's
                                         ///< location start then (as a Section gate's Activate: PcCtmWorldActivate)
+    signed char stood[kRiders][kObjects];   ///< round COCHAL, the log's: an object in the world before its challenge
     int log;                        ///< SSX3_CTM_MISSION_LOG=1: the world scripts' mission calls (probe P3b)
     unsigned int worldCtx;          ///< the mission whose world-update script runs (the log's), -1 none
     unsigned int seenProc[kSeen];
@@ -332,6 +333,14 @@ bool Uses(int b, unsigned int rid)
     return false;
 }
 
+/** Round COCHAL (the log's): instance @p rid is loaded and not hidden. */
+bool InWorld(unsigned int rid)
+{
+    const tInstanceRecord* inst = WM()->World->getInstanceResource(rid);
+    const cInstanceNode* node = inst ? inst->m_pActiveNode : 0;
+    return inst && !(node && node->isType(ATYPE_HIDE));
+}
+
 /** Round COCHAL: challenge @p id (the held bank's) makes or shows instance @p rid (simulation state). */
 void NoteObject(unsigned int id, unsigned int rid, bool gate)
 {
@@ -347,6 +356,8 @@ void NoteObject(unsigned int id, unsigned int rid, bool gate)
     for (int i = 0; i < sM.objs[b]; i++)
         if (sM.obj[b][i] == rid)
             return;
+    if (sC.log && sM.objs[b] < kObjects)
+        sC.stood[b][sM.objs[b]] = InWorld(rid);
     if (sM.objs[b] < kObjects)
         sM.obj[b][sM.objs[b]++] = rid;
     else if (First())
@@ -952,11 +963,10 @@ void LogObjects()
     static int sWas[kRiders][4];
     for (int b = 0; b < kRiders; b++) {
         const int run = Runs(b, sM.objId[b]);
-        int in = 0, hid = 0;
+        int in = 0, hid = 0, stood = 0;
         for (int i = 0; i < sM.objs[b]; i++) {
-            const tInstanceRecord* inst = WM()->World->getInstanceResource(sM.obj[b][i]);
-            const cInstanceNode* node = inst ? inst->m_pActiveNode : 0;
-            in += inst && !(node && node->isType(ATYPE_HIDE));
+            in += InWorld(sM.obj[b][i]);
+            stood += sC.stood[b][i];
             hid += IconHidden(sM.obj[b][i], PcNetViewRider());
         }
         const int now[4] = {(int)sM.objId[b] + run, sM.objs[b], in, hid};
@@ -964,8 +974,8 @@ void LogObjects()
             continue;
         memcpy(sWas[b], now, sizeof now);
         HostLog("ctm", "mission log: tick %d: rider %d's Big Challenge %u %s: %d objects%s, %d in the world, %d hidden "
-                "on rider %d's screen", Tick(), b, sM.objId[b], run ? "runs" : "is over", sM.objs[b],
-                sM.gates[b] ? " (gates)" : "", in, hid, PcNetViewRider());
+                "on rider %d's screen, %d stood before", Tick(), b, sM.objId[b], run ? "runs" : "is over", sM.objs[b],
+                sM.gates[b] ? " (gates)" : "", in, hid, PcNetViewRider(), stood);
     }
 }
 
