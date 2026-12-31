@@ -119,7 +119,7 @@ def ctm_peak_self_test():
                 races.descriptor_problem(d)
         g, ls, ai, bad = coop(4, 0, 0, 9)
         check(f"K11b: co-op Big Air: two humans, no AI, career 2 ({bad})", bad is None and all(
-            x in ls for x in ("mode 2", "event 3", "humans 2", "ai 0", "riders 2", "career 2",
+            x in ls for x in ("mode 2", "event 3", "humans 2", "ai 0", "riders 2", "career 2", "career_podium 1",
                               f"career_rec 1 {'cd' * 32}")) and ai == [] and len(g.parts) == 2
               and any(x.startswith("slot 1 ctrl 1 char 0 ") for x in ls))
         g, ls, ai, bad = coop(4, 0, 4, 14)
