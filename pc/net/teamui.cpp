@@ -373,14 +373,19 @@ struct Move {
     float dx, dy, x, y;             ///< the move; where it was put last
 };
 
+/** A name's size beside the screen's own (Fit); an entrance's frames set the screen's back. */
+struct Size {
+    float fit;                      ///< of the screen's (0: not ours)
+    float x, y, last;               ///< the screen's scale; the x we put last
+};
+
 struct Filled {
     cUIState* state;
     int final;
     PcTable t;
     Move move[24];
     int moves;
-    float fit[kPcTableRows];        ///< each name's size of its own (Fit; 0: not ours); the entrance sets it back
-    t3Vector nameScale;             ///< the rider texts' own scale
+    Size name[kPcTableRows];
     unsigned long long upNs;        ///< its entrance over since (0: not yet)
 } sTab;
 
@@ -413,26 +418,40 @@ void MoveBy(cUIState* s, int hash, float dx, float dy)
     m.x = m.y = -9999.0f;
 }
 
-/** A name in @p room (the font's extent units): smaller, down to 4/5; still too long, cut with "..". */
-void Fit(cUIText* t, const char* full, float room, float* fit)
+/** A name in @p room (the font's extent units at scale 1): smaller, down to 4/5; still too long, cut with "..".
+ *  @return its size */
+float Fit(cUIText* t, const char* full, float room)
 {
+    const t3Vector own = t->mScale;
     t3Vector ext;
     char cut[40];
-    if (sTab.nameScale.x <= 0.0f)
-        sTab.nameScale = t->mScale;
-    t->mScale = sTab.nameScale;
-    *fit = 1.0f;
+    t->mScale.x = t->mScale.y = 1.0f;       // (the entrance's own, about 0.7, comes with its frames)
     t->getTextExtent(&ext);
-    if (ext.x > room) {
-        const float k = room * 0.99f / ext.x;
-        *fit = k < 0.8f ? 0.8f : k;
-        t->mScale.x *= *fit, t->mScale.y *= *fit;
-        t->getTextExtent(&ext);
-    }
-    for (int len = (int)strlen(full) - 1; len > 0 && ext.x > room; len--) {
+    float fit = ext.x > room ? room * 0.99f / ext.x : 1.0f;
+    fit = fit < 0.8f ? 0.8f : fit;
+    for (int len = (int)strlen(full) - 1; len > 0 && ext.x * fit > room; len--) {
         snprintf(cut, sizeof cut, "%.*s..", len, full);
         t->setAsciiString(cut);
         t->getTextExtent(&ext);
+    }
+    t->mScale = own;
+    return fit;
+}
+
+/** The names' sizes put on the screen's own (@p back: taken off again). */
+void HoldSizes(int back)
+{
+    for (int r = 0; r < kPcTableRows; r++) {
+        Size& z = sTab.name[r];
+        if (!(z.fit > 0.0f && z.fit < 1.0f))
+            continue;
+        cUIThing* t = Find(sTab.state, (sTab.final ? kFinRider : kHeatRider) + r + 1);
+        if (!t)
+            continue;
+        if (t->mScale.x != z.last)
+            z.x = t->mScale.x, z.y = t->mScale.y;
+        t->mScale.x = z.last = back ? z.x : z.x * z.fit;
+        t->mScale.y = back ? z.y : z.y * z.fit;
     }
 }
 
@@ -475,12 +494,9 @@ void EntranceLog(cUIState* s)
 
 void TableBegin(cUIState* state, const PcTable* t, int final)
 {
-    t3Vector scale;
-    memset(&scale, 0, sizeof scale);
     if (sTab.state == state)
-        scale = sTab.nameScale;             // (filled again: a name may stand smaller)
+        HoldSizes(1);                       // (filled again)
     memset(&sTab, 0, sizeof sTab);
-    sTab.nameScale = scale;
     sTab.state = state;
     sTab.final = final;
     sTab.t = *t;
@@ -535,7 +551,7 @@ void PcTableHeatFill(cUIState* state, const PcTable* t)
         for (int c = 0; c < kPcTableCells; c++) {
             cUIText* x = Put(state, kBase[c] + r + 1, w ? w->cell[c] : 0);
             if (x && c == 1)
-                Fit(x, w->cell[c], (t->wide ? 212.0f : 180.0f) - (w->member ? 18.0f : 0.0f), &sTab.fit[r]);
+                sTab.name[r].fit = Fit(x, w->cell[c], (t->wide ? 212.0f : 180.0f) - (w->member ? 18.0f : 0.0f));
         }
         if (w && w->member)
             MoveBy(state, kHeatRider + r + 1, 12.0f, 0.0f);
@@ -566,7 +582,7 @@ void PcTableFinalFill(cUIState* state, const PcTable* t)
         Put(state, kFinRank + r + 1, w ? w->cell[0] : 0);
         cUIText* x = Put(state, kFinRider + r + 1, w ? w->cell[1] : 0);
         if (x)
-            Fit(x, w->cell[1], extra ? 230.0f : 280.0f, &sTab.fit[r]);
+            sTab.name[r].fit = Fit(x, w->cell[1], extra ? 230.0f : 280.0f);
         Put(state, kFinScore + r + 1, w ? w->cell[2] : 0);
         if (w && w->member)
             MoveBy(state, kFinRider + r + 1, 12.0f, 0.0f);
@@ -649,12 +665,8 @@ void PcTableFrame(cUIState* top)
         for (int c = 0; c < (sTab.final ? 3 : (int)kPcTableCells); c++)
             Tint(top, (sTab.final ? kFinal : kHeat)[c] + r + 1,
                  (c == 1 ? name : c == 0 || c == 4 ? kWhite : kRowText) + 1);
-        cUIThing* rider = sTab.fit[r] > 0.0f ? Find(top, (sTab.final ? kFinRider : kHeatRider) + r + 1) : 0;
-        if (rider) {
-            rider->mScale.x = sTab.nameScale.x * sTab.fit[r];
-            rider->mScale.y = sTab.nameScale.y * sTab.fit[r];
-        }
     }
+    HoldSizes(0);
     EntranceLog(top);
 }
 
