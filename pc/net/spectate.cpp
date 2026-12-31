@@ -40,10 +40,10 @@
 // of a tick and then jumped (the user's "stuttery ... jagged"). Each tag's draws are now a world mark
 // (GfxWorldMarkBegin: its anchor and its projection as a matrix), which the pacer moves in every picture to where
 // the point between the two ticks' anchors projects through the camera between theirs, as the rider is drawn.
-// Round K13: in a co-op career world the partner (pc/ctm/coophud.cpp PcCtmPartnerMarkRider) has a marker where its tag
-// is not drawn (PartnerMark): beyond the tags' range in the picture, its name and distance (the game's units) at a
-// tag's size, a world mark too; behind the camera or off the picture, larger, under the top's middle (between the
-// collectibles and the money, under the timer) towards its side; a parked partner's line "Lodge" or "Away", dimmed.
+// Round K13: in a co-op career world the partner (pc/ctm/coophud.cpp PcCtmPartnerMarkRider) has a marker in place of
+// its tag (PartnerMark): over the rider while it is in the picture, a world mark too, with the distance (the game's
+// units) from further off; else near the picture's edge on its side with an arrow, gliding round (round COSCREEN:
+// pc/net/edgemark.h); a parked partner's line "Lodge" or "Away", dimmed.
 //
 // Heats (round HT1). A match's heats run on in one race (pc/net/match.cpp): each heat restarts the event, so the
 // finish, the choices and the latched presses are the heat's, cleared at its restart (PcNetSpectateHeatRestart) and
@@ -124,6 +124,7 @@
 #include "../../host/plat/settings.h"
 #include "../ui/ui.h"
 #include "colours.h"
+#include "edgemark.h"
 #include "format.h"
 #include "match.h"
 #include "podium.h"
@@ -853,53 +854,115 @@ void TagColour(int ri, int slot, unsigned char rgb[3])
         PcNetSlotColour(slot, rgb);
 }
 
-/**
- * Round K13: the co-op partner's marker (@p ri, its camera point @p c, its layout point @p x, @p y) where its nametag
- * is not drawn: beyond the tags' range in the picture, its name and distance over the rider, small (a world mark);
- * behind the camera or off the picture, at the picture's edge on its side (round DUOUI), the distance under the name in
- * the HUD's white (its team's colour was lost on bright snow). @p away its park.
- * @return 1 when drawn here (no nametag), 0 for the nametag as usual
- */
-int PartnerMark(cOVStateHUD1P* h, cAI* ai, int ri, const cRider* r, const cRider* me, const float c[3], float x,
-                float y, const float p[3], const float toLayout[4][4], int away, float fade, bool& begun)
+/** An arrow head pointing along (@p dx, @p dy) with its middle at (@p x, @p y): black, @p rgb inside it. */
+void ArrowHead(float x, float y, float dx, float dy, float size, const unsigned char rgb[3], float alpha)
 {
-    const float kEdgeL = 62.0f, kEdgeR = 545.0f, kEdgeY = 200.0f;   // left of the uber meter, right of the strip
-    const float kEdgeScale = 0.42f, kFarScale = 0.30f;
-    const bool inView = c[2] >= 100.0f && x >= 0.0f && x <= 640.0f && y >= 0.0f && y <= 480.0f;
-    if (inView && c[2] <= kFar)
-        return 0;
+    static const float kShape[4][2] = {{-0.75f, -0.85f}, {1.0f, 0.0f}, {-0.35f, 0.0f}, {-0.75f, 0.85f}};
+    sDrawState* ds = sSpecGrMan->m_pCurrentDrawState;
+    for (int inner = 0; inner < 2; inner++) {
+        tBxVertex v[4];
+        memset(v, 0, sizeof v);
+        const float s = inner ? size : size * 1.45f;
+        for (int i = 0; i < 4; i++) {
+            const float a = kShape[i][0] * s, b = kShape[i][1] * s;
+            v[i].p.x = x + a * dx - b * dy;
+            v[i].p.y = y + a * dy + b * dx;
+            v[i].p.w = v[i].one = 1.0f;
+            v[i].a = (unsigned char)(alpha * 128.0f);
+            if (inner)
+                v[i].r = rgb[0], v[i].g = rgb[1], v[i].b = rgb[2];
+        }
+        ds->m_bitGroups[2] = (ds->m_bitGroups[2] & ~0x3E0u) | ((unsigned)kTagLayer << 5 & 0x3E0u);
+        sSpecGrMan->SetTexture(sTextureState::kNoTexture, 0);
+        sSpecGrMan->RenderTriStrip(4, v, 0);
+    }
+}
+
+PcEdgeMark sMark;               ///< round COSCREEN: the co-op partner's marker (this machine's, never rolled back)
+
+/** SSX3_MARK_LOG=1 (a test): the marker's place in every frame. */
+void MarkLog(const PcEdgeMarkOut& o, float dt, float dist)
+{
+    static int on = -1;
+    if (on < 0) {
+        const char* e = getenv("SSX3_MARK_LOG");
+        on = e && *e == '1';
+    }
+    if (on)
+        HostLog("mark", "tick %d dt %.4f %s %.2f %.2f angle %.1f step %.2f of %.2f blend %.2f dist %.0f", PcRaceTick(),
+                dt, sMark.edge ? "edge" : "over", o.x, o.y, sMark.angle * 57.29578f, o.step, kPcEdgeMarkSpeed * dt,
+                o.edge, dist);
+}
+
+/**
+ * The co-op partner's marker (@p ri; round K13; round COSCREEN its motion: pc/net/edgemark.h): its name over the rider
+ * while it is in the picture (@p c its camera point, @p x, @p y its layout point), with the distance from further off;
+ * else name, distance and an arrow near the picture's edge. The distance is in the HUD's white (its team's colour was
+ * lost on bright snow). @p away its park.
+ */
+void PartnerMark(cOVStateHUD1P* h, cAI* ai, int ri, const cRider* r, const cRider* me, const float c[3], float x,
+                 float y, const float p[3], const float toLayout[4][4], int away, float fade)
+{
+    const float kEdgeScale = 0.52f, kFarScale = 0.42f, kLine = 27.0f;   // (a line's height at scale 1)
+    static unsigned long long last;
     float dist = c[2];
     if (me) {
         const float dx = r->mPosition.x - me->mPosition.x, dy = r->mPosition.y - me->mPosition.y;
         const float dz = r->mPosition.z - me->mPosition.z;
         dist = __builtin_sqrtf(dx * dx + dy * dy + dz * dz);
     }
-    char label[24], line[24], text[32];
+    char label[24], line[24];
     Label(ai, ri, label, sizeof label);
     if (away)
         snprintf(line, sizeof line, "%s", away == kPcCtmParkLodge ? "Lodge" : "Away");
     else
         PcCtmDistanceText(dist, line, sizeof line);
+    t2Vector size;
+    tRect ext;
+    gHUD1P[kElem].getScale(size);
+    h->mpHUDFont->setScale(t2Vector(1.0f, 1.0f));
+    h->mpHUDFont->textExtent(label, &ext, false);
+    const float wide = 0.5f * ext.W * size.x * kEdgeScale;
+    PcEdgeMarkIn in;
+    memcpy(in.cam, c, sizeof in.cam);
+    in.x = x, in.y = y;
+    in.near = 100.0f;
+    in.halfW = 320.0f * PcUiWidth() / 1440.0f;          // (pc/ui's canvas is 1080 high)
+    in.halfW = in.halfW < 320.0f ? 320.0f : in.halfW;
+    in.textW = wide < 24.0f ? 24.0f : wide;
+    in.textH = kLine * kEdgeScale;
+    in.card = PcCardUp() || (h->mRenderFlags & cOVStateHUD1P::kRenderFlag_BigRadio && h->mBigRadioAnimFrame > 0.0f);
+    const unsigned long long now = HostMonotonicNs();
+    const float dt = last ? (float)((double)(now - last) / 1e9) : 1.0f;
+    last = now;
+    PcEdgeMarkOut o;
+    PcEdgeMarkStep(&sMark, in, dt, &o);
+    MarkLog(o, dt, dist);
     unsigned char rgb[3];
+    const unsigned char white[3] = {255, 255, 255};
     TagColour(ri, SlotOf(ai, r), rgb);
-    const float alpha = (away ? 0.75f : 0.95f) * fade, s = inView ? kFarScale : kEdgeScale;
-    if (!begun) {
-        Begin2D();
-        begun = true;
-    }
-    if (inView) {
-        x = x < 40.0f ? 40.0f : x > 600.0f ? 600.0f : x;    // (whole at the picture's edge)
-        GfxWorldMarkBegin(r, p, toLayout);
-        Text(h, label, x, y, s, rgb, alpha, kTagLayer);
-        Text(h, line, x, y + 11.0f, s, rgb, alpha, kTagLayer);
-        GfxWorldMarkEnd();
-        return 1;
-    }
-    const bool left = c[2] < 100.0f ? c[0] < 0.0f : x < 320.0f;
-    snprintf(text, sizeof text, left ? "< %s" : "%s >", label);
-    Text(h, text, left ? kEdgeL : kEdgeR, kEdgeY, s, rgb, alpha, kTagLayer);
-    Text(h, line, left ? kEdgeL : kEdgeR, kEdgeY + 15.0f, s, rgb, alpha, kTagLayer);
-    return 1;
+    // over the rider: a tag's size near by, and from the tags' fading distance on larger again, with the distance
+    float far = (c[2] - kFadeFrom) / (kFar - kFadeFrom);
+    far = away || far > 1.0f ? 1.0f : far < 0.0f ? 0.0f : far;
+    const float near = c[2] < kNear ? 1.0f : kNear / c[2], tag = kTagScale * (near < 0.55f ? 0.55f : near);
+    const float over = tag + (kFarScale - tag) * far, scale = over + (kEdgeScale - over) * o.edge;
+    const float two = far + (1.0f - far) * o.edge, alpha = (away ? 0.75f : 0.95f) * fade * o.shown;
+    // (the name's bottom: over the rider both lines above its point, at the edge the two round the middle)
+    const float up = kLine * scale * far * (1.0f - o.edge);
+    // between two ticks the pictures move it: over the rider with the rider and the camera, at the edge evenly from
+    // the last place to this one (a point one unit ahead of a camera that looks along z)
+    const float at[3] = {o.x, o.y, 1.0f};
+    const float flat[4][4] = {{1.0f, 0.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f, 1.0f}, {}};
+    if (sMark.edge)
+        GfxWorldMarkBegin(&sMark, at, flat);
+    else
+        GfxWorldMarkBegin(&sMark, p, toLayout);
+    Text(h, label, o.x, o.y - up, scale, rgb, alpha, kTagLayer);
+    if (two > 0.0f)
+        Text(h, line, o.x, o.y - up + kLine * scale, scale * 0.9f, white, alpha * two, kTagLayer);
+    if (o.edge > 0.0f)
+        ArrowHead(o.x + o.arrowX, o.y + o.arrowY, o.dirX, o.dirY, 6.5f, rgb, alpha * o.edge);
+    GfxWorldMarkEnd();
 }
 
 } // namespace
@@ -1207,13 +1270,16 @@ extern "C" void PcNetHudUnder(struct cUIState* state)
         float c[3];
         for (int e = 0; e < 3; e++)
             c[e] = p[0] * (&m.row[0].x)[e] + p[1] * (&m.row[1].x)[e] + p[2] * (&m.row[2].x)[e] + (&m.row[3].x)[e];
-        if (ri == mark && !preRace) {           // round K13: beyond its tag's range or off the picture, the marker
+        if (ri == mark && !preRace) {           // round K13: the partner's marker, its tag too
                                                 // (round K16: not over a first visit's opening: "1.8 MI" beside it)
             const float z = c[2] < 1.0f ? 1.0f : c[2];
             const float mx = 320.0f + kx * c[0] / z;
             const float my = (224.0f - ky * (448.0f * 1.3333334f / 640.0f) * c[1] / z) * (480.0f / 448.0f);
-            if (PartnerMark(h, ai, ri, r, me, c, mx, my, p, toLayout, away, fade, begun))
-                continue;
+            if (!begun)
+                Begin2D();
+            begun = true;
+            PartnerMark(h, ai, ri, r, me, c, mx, my, p, toLayout, away, fade);
+            continue;
         }
         if (c[2] < 100.0f || c[2] > kFar)
             continue;
