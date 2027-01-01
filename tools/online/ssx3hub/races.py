@@ -11,8 +11,8 @@ import threading
 import time
 
 from . import (
-    core, courses, gear, levels, lobbies, parties, ranked_queue, ranked_rating, records, replays, server_exe, social,
-    tokens, trackpacks, trackvote)
+    achievement_store, core, courses, gear, levels, lobbies, parties, ranked_queue, ranked_rating, records, replays,
+    server_exe, social, tokens, trackpacks, trackvote)
 
 
 # ---- who a race holds (docs/online/HUB.md section 43) ----
@@ -947,6 +947,7 @@ class Race:
             if a.race is self:
                 core.S.push(a, "race.results", {"results": self.results_for(a)})  # (round R1: its own XP)
                 social.social_after_results(a)  # round S1: the one snapshot after race.results (held while racing)
+                achievement_store.news(a)            # round ACHUB: what it earned (held while racing too)
         for a in self.spectators:               # round SV2: the shared results (no row, no XP: `spectate`)
             a.race_done_at = time.monotonic()
             if a.race is self:
@@ -1133,7 +1134,8 @@ class Race:
         own XP lines (self.xp, per account: race_results_for puts them on that rider's copy only). Never raises."""
         self.xp = {}
         try:
-            got = levels.xp_award(records.RECORDS, self.run_key, {a.id: a.tracks for a in self.humans})
+            achievement_store.event_log(records.RECORDS, self.run_key, self.log_text(), [a.id for a in self.humans])
+            got = levels.xp_award(records.RECORDS, self.run_key)
         except Exception as e:                  # (the records never stop a race or its results)
             core.log(f"race {self.id}: records: XP: {type(e).__name__}: {e}")
             return
@@ -1142,6 +1144,7 @@ class Race:
                 r["level"] = got[r["id"]]["level"]
         self.xp = got
         for aid, g in got.items():
+            achievement_store.earned_log(aid, g["steps"])
             ranked_rating.RM.levels[aid] = g["level"]  # round R2: the ranked queue's gate reads it from memory
         if got:
             core.log(f"race {self.id}: records: XP " + ", ".join(

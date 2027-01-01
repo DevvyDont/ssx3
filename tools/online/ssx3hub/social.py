@@ -10,7 +10,8 @@ import urllib.parse
 import urllib.request
 
 from . import (
-    accounts, core, courses, gear, levels, lobbies, matchmaking, parties, presence, profiles, ranked_rating, records)
+    accounts, achievement_store, core, courses, gear, levels, lobbies, matchmaking, parties, presence, profiles,
+    ranked_rating, records)
 
 
 # ---- friends, blocks and presence (docs/online/SOCIAL.md 2, 3, 7) ----
@@ -200,6 +201,7 @@ def social_json(v):
         f = shown(fid)
         if f is not None:
             friends.append({"name": f.name, "level": social_level(f), "since": records.iso(since),
+                            "look": achievement_store.look_json(f),
                             "in_party": v.party is not None and f.party is v.party,      # (round S2)
                             "invited": any(i["from"] == v.id and i["to"] == fid
                                            and parties.invite_problem(i, mono) is None

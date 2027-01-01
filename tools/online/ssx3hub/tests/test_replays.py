@@ -126,7 +126,7 @@ def replays_self_test():  # noqa: C901
             tabs = {r[0] for r in records.RECORDS.db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
             kept = records.RECORDS.db.execute("SELECT ranked FROM races WHERE run_key = 'race1_1_x'").fetchone()
         check("schema 3 -> 4: the tables, one log line, schema_version 4, the rows kept (LM's freestyle)",
-              ver == "4" and {"replays", "replay_saves", "replay_builds"} <= tabs and got.count("schema 3 -> 4") == 1
+              ver == "5" and {"replays", "replay_saves", "replay_builds"} <= tabs and got.count("schema 3 -> 4") == 1
               and kept is not None and kept[0] == "freestyle")
         records.RECORDS.db.close()
         mark = len(out.getvalue())

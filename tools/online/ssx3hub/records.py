@@ -11,7 +11,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from . import core, courses, levels, ranked_rating, trackpacks
+from . import achievement_store, core, courses, levels, ranked_rating, trackpacks
 
 
 # ---- what the file holds (docs/online/LEADERBOARDS.md) ----
@@ -33,8 +33,8 @@ COURSE_TITLES = ("Snow Jam", "Metro-City", "Ruthless Ridge", "Intimidator", "Gra
                  "Perpendiculous", "Happiness", "Ruthless", "The Throne")
 TIME_EVENTS = ("race", "peakrace")      # boards of the finish time (ms, lower is better); the others: score, higher
 DELETED_RIDER = "Deleted rider"         # a deleted account's runs stay, under this name (the user, 2026-12-10)
-RECORDS_SCHEMA = 4                      # round L4: runs.input_log, the table input_logs; round R1: levels and ranks;
-                                        # round RP2: replays, replay_saves, replay_builds
+RECORDS_SCHEMA = 5                      # round L4: runs.input_log, the table input_logs; round R1: levels and ranks;
+                                        # round RP2: replays, replay_saves, replay_builds; round ACHUB: ach_*
 RECORDS = None                          # the open Records (main; the self-test's own)
 # round LE: a run row's race format (races.format, the same file since LB1: derived, no schema change; run_format)
 RUN_FORMAT_SQL = "(SELECT races.format FROM races WHERE races.run_key = {0}.run_key) AS race_format"
@@ -399,6 +399,26 @@ class Records:
         first_bad_tick INTEGER, detail TEXT, checked_at REAL NOT NULL, PRIMARY KEY (code, build));
     """
 
+    # round ACHUB (achievement_store.py, schema 5): the earned steps (`seen`: the game has shown it; `history`: earned
+    # by the events from before the list), each account's summed facts, the [feat] counters by event and heat (heat 0:
+    # where it rode; `ride`: a career ride with no race row, its riding times), the events ridden with a friend, the titles
+    # from before the list. An older hub leaves them alone.
+    SCHEMA_5 = """
+    CREATE TABLE IF NOT EXISTS ach_steps (account_id INTEGER NOT NULL, id TEXT NOT NULL, step INTEGER NOT NULL,
+        at REAL NOT NULL, xp INTEGER NOT NULL, history INTEGER NOT NULL DEFAULT 0, seen INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (account_id, id, step));
+    CREATE TABLE IF NOT EXISTS ach_state (account_id INTEGER PRIMARY KEY, agg TEXT NOT NULL, sig TEXT NOT NULL,
+        rules INTEGER NOT NULL, updated_at REAL NOT NULL);
+    CREATE TABLE IF NOT EXISTS ach_feats (run_key TEXT NOT NULL, heat INTEGER NOT NULL, account_id INTEGER NOT NULL,
+        at REAL NOT NULL, ride TEXT, data TEXT NOT NULL, PRIMARY KEY (run_key, heat, account_id));
+    CREATE INDEX IF NOT EXISTS ach_feats_account ON ach_feats (account_id);
+    CREATE TABLE IF NOT EXISTS ach_friends (run_key TEXT NOT NULL, account_id INTEGER NOT NULL,
+        PRIMARY KEY (run_key, account_id));
+    CREATE INDEX IF NOT EXISTS ach_friends_account ON ach_friends (account_id);
+    CREATE TABLE IF NOT EXISTS ach_legacy (account_id INTEGER NOT NULL, id TEXT NOT NULL,
+        PRIMARY KEY (account_id, id));
+    """
+
     def replay_sql(self, table):
         """REPLAY_SQL on TABLE, or NULL AS replay on a file without the replays table (--records-dump of an older
         file)."""
@@ -495,6 +515,10 @@ class Records:
             had4 = self.db.execute("SELECT 1 FROM sqlite_master WHERE name = 'replays'").fetchone() is not None
             self.db.executescript(self.SCHEMA_4)   # round RP2: schema 3 -> 4 (REPLAYS.md 8)
             self.replays = True
+            had5 = self.db.execute("SELECT 1 FROM sqlite_master WHERE name = 'ach_steps'").fetchone() is not None
+            self.db.executescript(self.SCHEMA_5)   # round ACHUB: schema 4 -> 5 (HUB.md 96)
+            if old and not had5:
+                core.log("records: schema 4 -> 5 (round ACHUB: the achievements' tables)")
             if old and not had4:
                 core.log("records: schema 3 -> 4 (round RP2: replays, replay_saves, replay_builds)")
             self.migrate_ur()
@@ -898,6 +922,11 @@ class Records:
                             (now, actor[:64], action, target, reason.strip()[:200], n))
             for b in boards:
                 self.db.execute("UPDATE boards SET updated_at = ? WHERE id = ?", (now, b))
+            if n:                               # round ACHUB: an event with a run removed gives no achievement
+                aids = {r[0] for r in self.db.execute(f"SELECT DISTINCT account_id FROM runs WHERE {where}", args)}
+                for aid in sorted(aids & set(core.S.accounts)):
+                    if achievement_store.rederive(self.db, aid, now):
+                        levels.level_write(self.db, aid, now)
         core.log(f"records: {actor} {action}s {target}: {n} run(s) ({reason.strip()[:80]})")
         return n
 

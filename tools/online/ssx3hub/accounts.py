@@ -7,7 +7,7 @@ import re
 import secrets
 import time
 
-from . import career, core, levels, parties, presence, records, replays, signin, social
+from . import achievement_store, career, core, levels, parties, presence, records, replays, signin, social
 
 
 NAME_RE = re.compile(r"^[A-Za-z0-9_-]{3,12}$")
@@ -262,6 +262,7 @@ def account_delete(acc):
             with records.RECORDS.mu, records.RECORDS.tx():
                 for t in ("xp_events", "levels", "unlocks", "ratings", "penalties", "rating_events"):
                     records.RECORDS.db.execute(f"DELETE FROM {t} WHERE account_id = ?", (acc.id,))
+                achievement_store.forget(records.RECORDS.db, acc.id)     # round ACHUB
             replays.replays_forget(acc.id)      # round RP2: its replay saves (its rides stay)
             career.ctm_forget(acc)              # round K17: its online career (its career runs stay, as its others)
         except Exception as e:

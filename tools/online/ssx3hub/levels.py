@@ -5,7 +5,7 @@ import json
 import re
 import time
 
-from . import core, courses, races, records, trackpacks
+from . import achievement_list, achievement_store, core, races, records
 
 
 # ---- XP (docs/online/RANKED.md 5-7) ----
@@ -56,7 +56,12 @@ FRAME_PLAIN = "plain"                   # levels 1-9 (everyone's)
 BANNER_LEVELS = (15, 25, 35, 45)        # banners 0-5 (the hub's six slot colours) everyone's; 6, 7 ... at these
 TITLE_NAMES = dict([(t[1], t[2]) for t in LEVEL_TITLES] + list(PLAY_TITLES.items()))
 FRAME_NAMES = dict([(FRAME_PLAIN, "Plain")] + [(f[1], f[2]) for f in FRAMES])
-PREFS_DEFAULT = {"hidden": False, "title": None, "frame": None, "banner": 0, "featured_run": None}
+TITLE_NAMES.update((i, n) for (k, i), n in achievement_list.REWARDS.items() if k == "title")   # round ACHUB
+FRAME_NAMES.update((i, n) for (k, i), n in achievement_list.REWARDS.items() if k == "frame")
+# round ACHUB: `banner` stays the number an older hub and game know; an achievement's banner is `banner_id` (it wins);
+# `shown`: up to three achievements on the profile
+PREFS_DEFAULT = {"hidden": False, "title": None, "frame": None, "banner": 0, "featured_run": None, "banner_id": None,
+                 "trail": None, "nameplate": None, "mark": None, "card": None, "shown": []}
 
 
 def run_text(text):
@@ -325,53 +330,6 @@ def xp_total(db, aid):
                       (aid,)).fetchone()[0]
 
 
-def play_stats(db, aid):
-    """What the play titles read for AID (RANKED.md 5.5), from the records (non-test races that finished or ended;
-    voided matches left out): finished matches, podiums, Free Ride minutes with others, the boards with a finished run,
-    Showoff wins, Jams, 3-heat matches with every heat won, raced in the alpha."""
-    whole, one = xp_voids(db)
-    rows = db.execute("SELECT r.*, rr.slot, rr.place AS rplace, rr.finished AS rfin, rr.auto AS rauto, rr.ride_ms AS "
-                      "rride, rr.left_match AS rleft FROM race_riders rr JOIN races r USING (run_key) WHERE "
-                      "rr.account_id = ? AND r.outcome IN ('finished', 'ended') AND COALESCE(r.board_why, '') NOT "
-                      "LIKE ?", (aid, XP_TEST_RACE + "%")).fetchall()
-    st = {"finished": 0, "podiums": 0, "fr_minutes": 0.0, "boards": set(), "showoff_wins": 0, "jams": 0,
-          "heat_seeker": False, "alpha": False}
-    for r in rows:
-        k = r["run_key"]
-        if k in whole or (k, aid) in one:
-            continue
-        st["alpha"] = st["alpha"] or r["epoch"] == "alpha" or r["season"] == "alpha"
-        left = r["rleft"] if r["rleft"] is not None else r["rauto"]
-        if r["event"] == "freeride":
-            if (r["humans"] or 0) > 1 and not left:
-                st["fr_minutes"] += r["rride"] / 60000.0 if r["rride"] is not None else race_minutes(
-                    r, {"auto": r["rauto"]})
-            continue
-        if r["format"] == "jam" and not left:
-            st["jams"] += 1
-        done = r["outcome"] == "finished" and r["rfin"] and not r["rauto"]
-        if done:
-            st["finished"] += 1
-            st["podiums"] += r["rplace"] is not None and r["rplace"] <= 3
-        heats = db.execute("SELECT * FROM race_heats WHERE run_key = ? ORDER BY heat, slot", (k,)).fetchall()
-        mine = [h for h in heats if h["slot"] == r["slot"]]
-        if r["board"] and (any(not h["dnf"] and h["auto"] == 0 for h in mine) or (not mine and done)):
-            st["boards"].add(r["board"])
-        humans = {x["slot"] for x in db.execute("SELECT slot FROM race_riders WHERE run_key = ? AND account_id IS NOT "
-                                                "NULL", (k,))}
-        if done and r["format"] == "showoff":
-            other = db.execute("SELECT place FROM race_riders WHERE run_key = ? AND account_id IS NOT NULL AND slot "
-                               "!= ?", (k, r["slot"])).fetchall()
-            st["showoff_wins"] += bool(other) and all(o[0] is not None and r["rplace"] is not None
-                                                      and o[0] > r["rplace"] for o in other)
-        if len(mine) == 3 and len(humans) >= 2 and not left:
-            st["heat_seeker"] = st["heat_seeker"] or all(
-                not h["dnf"] and h["auto"] == 0 and all(x["place"] > h["place"] for x in heats
-                                                         if x["heat"] == h["heat"] and x["slot"] in humans
-                                                         and x["slot"] != h["slot"]) for h in mine)
-    return st
-
-
 def record_holder(db, aid):
     """AID holds a #1 now on a board with 5 or more riders on it (any epoch; RANKED.md 5.5, v2)."""
     for b in db.execute("SELECT board, epoch, sv FROM bests WHERE account_id = ?", (aid,)).fetchall():
@@ -382,56 +340,40 @@ def record_holder(db, aid):
     return False
 
 
-def unlocks_derive(db, aid, level, tracks=None, owned=(), live=True):
-    """AID's unlocks now (RANKED.md 5.5): {(kind, id)}: the level's titles, frames and banners, and the play titles
-    (play_stats). OWNED: the ones AID has: Collector and Alpha Tester stay once earned (new boards take Collector from
-    nobody: round BC1b). TRACKS: the client's pack tracks ({engine: hash prefix}): Collector is earned with a run on
-    every board they have now (None unknown: not earned now). LIVE: a race's award (Record Holder stays once earned);
-    else a derivation again after a void, a removal or a rebuild (Record Holder only while a #1 holds it)."""
+def unlocks_derive(db, aid, level, owned=(), live=True):
+    """AID's unlocks now (RANKED.md 5.5): {(kind, id)}: the level's titles, frames and banners, what its achievements
+    give (achievement_store.rewards: round ACHUB, most of the play titles), and the special titles. OWNED: the ones AID
+    has: Alpha Tester stays once earned. LIVE: a race's award (Record Holder stays once earned); else a derivation again
+    after a void, a removal or a rebuild (Record Holder only while a #1 holds it)."""
     out = {("title", tid) for lv, tid, _ in LEVEL_TITLES if level >= lv}
     out |= {("frame", fid) for lv, fid, _ in FRAMES if level >= lv}
     out |= {("banner", str(k)) for k in range(6)} | {("banner", str(6 + i)) for i, lv in enumerate(BANNER_LEVELS)
                                                       if level >= lv}
-    st = play_stats(db, aid)
-    for tid, ok in (("century", st["finished"] >= 100), ("thousand-club", st["finished"] >= 1000),
-                    ("podium-regular", st["podiums"] >= 50), ("freerider", st["fr_minutes"] >= 600),
-                    ("peak-to-peak", "peakrace-ebc3" in st["boards"]), ("showoff", st["showoff_wins"] >= 25),
-                    ("jam-session", st["jams"] >= 50), ("heat-seeker", st["heat_seeker"]),
-                    ("alpha-tester", st["alpha"] or ("title", "alpha-tester") in owned)):
+    out |= achievement_store.rewards(db, aid)
+    agg = achievement_store.state_of(db, aid)
+    for tid, ok in (("showoff", (agg.get("showoff-wins") or 0) >= 25), ("heat-seeker", agg.get("heat-seeker")),
+                    ("alpha-tester", agg.get("o-alpha") or ("title", "alpha-tester") in owned),
+                    ("record-holder", record_holder(db, aid) or (live and ("title", "record-holder") in owned))):
         if ok:
             out.add(("title", tid))
-    ssx3 = {b for b, v in records.BOARDS.items() if v.get("game") == "ssx3"}
-    if ssx3 and ssx3 <= st["boards"]:
-        out.add(("title", "mountain-guide"))
-    if ("title", "collector") in owned:
-        out.add(("title", "collector"))
-    elif tracks:
-        have = {records.pack_board_id(courses.TYPE_EVENTS[courses.pack_type(r["engine"])][m], r)
-                for r in trackpacks.PACKS["tracks"]
-                for m in ("race", "jam") if m in r["modes"] and tracks.get(r["engine"])
-                and r["hash"][:trackpacks.PACK_HASH_SHOWN]
-                == tracks[r["engine"]][:trackpacks.PACK_HASH_SHOWN]}  # (pack_need's rule: the client has this
-                                                                      # conversion)
-        if have and have <= st["boards"]:
-            out.add(("title", "collector"))
-    if record_holder(db, aid) or (live and ("title", "record-holder") in owned):
-        out.add(("title", "record-holder"))
     return out
 
 
 def unlocks_write(db, aid, want, at):
     """AID's unlocks table to WANT (in the caller's transaction): new ones in at AT, ones no longer earned out.
-    @return the new ones [(kind, id)] in a toast's order (titles, then frames, then banners)"""
+    @return the new ones [(kind, id)] in a toast's order (achievement_store.KINDS)"""
     have = {(r[0], r[1]) for r in db.execute("SELECT kind, id FROM unlocks WHERE account_id = ?", (aid,))}
-    new = sorted(want - have, key=lambda u: (("title", "frame", "banner").index(u[0]), u[1]))
+    new = sorted(want - have, key=lambda u: (achievement_store.KINDS.index(u[0]), u[1]))
     for k, i in new:
         db.execute("INSERT INTO unlocks VALUES (?, ?, ?, ?)", (aid, k, i, at))
     for k, i in have - want:
         db.execute("DELETE FROM unlocks WHERE account_id = ? AND kind = ? AND id = ?", (aid, k, i))
+    if want != have:
+        achievement_store.owned_forget(aid)
     return new
 
 
-def level_write(db, aid, at, tracks=None, live=True):
+def level_write(db, aid, at, live=True):
     """AID's level (the cache `levels`) and unlocks from its XP events, in the caller's transaction.
     @return (xp, level before, level now, new unlocks)"""
     xp = xp_total(db, aid)
@@ -441,14 +383,14 @@ def level_write(db, aid, at, tracks=None, live=True):
     db.execute("INSERT INTO levels VALUES (?, ?, ?, ?) ON CONFLICT (account_id) DO UPDATE SET xp = excluded.xp, "
                "level = excluded.level, updated_at = excluded.updated_at", (aid, xp, lv, at))
     owned = {(r[0], r[1]) for r in db.execute("SELECT kind, id FROM unlocks WHERE account_id = ?", (aid,))}
-    new = unlocks_write(db, aid, unlocks_derive(db, aid, lv, tracks, owned, live), at)
+    new = unlocks_write(db, aid, unlocks_derive(db, aid, lv, owned, live), at)
     return xp, before, lv, new
 
 
 def unlock_json(u):
-    kind, uid = u
+    kind, uid = u[0] if u[0] != achievement_store.BANNER_DB else "banner", u[1]
     name = TITLE_NAMES.get(uid, uid) if kind == "title" else FRAME_NAMES.get(uid, uid) if kind == "frame" \
-        else f"Banner {uid}"
+        else achievement_list.REWARDS.get((kind, uid)) or f"Banner {uid}"
     return {"kind": kind, "id": uid, "name": name}
 
 
@@ -459,12 +401,12 @@ def xp_insert(db, events, rules=XP_RULES):
                                                 rules, e["source"], e["at"]))
 
 
-def xp_award(rec, run_key, tracks=None):
+def xp_award(rec, run_key):
     """The live award at a race's end (RANKED.md 7.1's writes; Race.record_results, in the records' lock, before
     race.results): RUN_KEY's XP for its humans (xp_race with each one's stored bonuses and the board's rank-ups),
-    their levels and unlocks. Once per race (a race whose live events exist is not paid again). TRACKS: {account
-    id: the client's pack tracks} (Collector). @return {account id: {gained, lines, level, level_up, into_level,
-    level_xp, xp, unlocked}}"""
+    their achievements (round ACHUB: one line `achievement` for all their XP), their levels and unlocks. Once per race
+    (a race whose live events exist is not paid again). @return {account id: {gained, lines, level, level_up,
+    into_level, level_xp, xp, unlocked, steps: the achievements' new steps}}"""
     db, out = rec.db, {}
     with rec.mu, rec.tx():
         race = db.execute("SELECT * FROM races WHERE run_key = ?", (run_key,)).fetchone()
@@ -485,14 +427,24 @@ def xp_award(rec, run_key, tracks=None):
                    for e in xp_race(race, riders, heats, ctxs, xp_rank_ups(db, race, aids))]
             xp_insert(db, evs)
         now = time.time()
+        keep, all_riders, heats = xp_accounts(), db.execute("SELECT * FROM race_riders WHERE run_key = ? ORDER BY slot",
+                                                            (run_key,)).fetchall(), db.execute(
+            "SELECT * FROM race_heats WHERE run_key = ? ORDER BY heat, slot", (run_key,)).fetchall()
         for aid in aids:
             mine = [e for e in evs if e["account_id"] == aid]
             lines = {}
             for e in mine:
                 lines[e["reason"]] = lines.get(e["reason"], 0) + e["xp"]
-            xp, before, lv, new = level_write(db, aid, now, (tracks or {}).get(aid))
+            steps = []
+            if keep is None or aid in keep:
+                steps = achievement_store.run_done(db, race, aid, all_riders, heats, now)
+            extra = sum(achievement_list.step_xp(*k) for k in steps)
+            if extra:
+                lines[achievement_store.REASON] = extra
+            xp, before, lv, new = level_write(db, aid, now)
             _, into, need = level_of(xp)
-            out[aid] = {"gained": sum(e["xp"] for e in mine), "lines": [{"why": k, "xp": v} for k, v in lines.items()],
+            out[aid] = {"gained": sum(e["xp"] for e in mine) + extra, "steps": steps,
+                        "lines": [{"why": k, "xp": v} for k, v in lines.items()],
                         "level": lv, "level_up": lv > before, "into_level": into, "level_xp": need, "xp": xp,
                         "unlocked": [unlock_json(u) for u in new]}
     return out
@@ -531,7 +483,8 @@ def xp_rebuild(rec, dry_run=False, names=None):
     """--xp-rebuild [--dry-run] (RANKED.md 7.2; ops, offline): every XP event again from the tables (xp_walk: the
     races before the schema-3 migration by the backfill's rules, those after with rank-ups as the live award),
     voids applied; prints each account's change first (NAMES: {id: name} from --state), then (not with --dry-run)
-    replaces the events and derives levels and unlocks again. For a fix to the backfill or a rule's code: a new XP
+    replaces the events and derives the achievements (round ACHUB: achievement_store.rebuild; their XP isn't a race's
+    and is printed as it stands), levels and unlocks again. For a fix to the backfill or a rule's code: a new XP
     table applies forward only (XP_RULES). @return 0"""
     db = rec.db
     with rec.mu:
@@ -540,7 +493,7 @@ def xp_rebuild(rec, dry_run=False, names=None):
         evs = xp_walk(db, live_from=live_from)
         old = {r[0]: r[1] for r in db.execute("SELECT account_id, SUM(xp) FROM xp_events WHERE voided = 0 GROUP BY "
                                               "account_id")}
-    new = {}
+        new = {r[0]: r[1] for r in db.execute("SELECT account_id, SUM(xp) FROM ach_steps GROUP BY account_id")}
     for e in evs:
         new[e["account_id"]] = new.get(e["account_id"], 0) + e["xp"]
     changed = 0
@@ -559,5 +512,6 @@ def xp_rebuild(rec, dry_run=False, names=None):
         xp_insert(db, evs)
         now = time.time()
         for aid in sorted(set(old) | set(new) | {r[0] for r in db.execute("SELECT account_id FROM levels")}):
+            achievement_store.rebuild(db, aid, now)
             level_write(db, aid, now, live=False)
     return 0

@@ -5,7 +5,7 @@ import random
 import secrets
 import time
 
-from . import core, gear, parties, ranked_rating, records, social, trackpacks, trackvote
+from . import achievement_store, core, gear, parties, ranked_rating, records, social, trackpacks, trackvote
 
 
 def member_json(acc, order=0, assigned=-1, host=False, ready=False, again=False, needs="", spectator=False):
@@ -15,7 +15,8 @@ def member_json(acc, order=0, assigned=-1, host=False, ready=False, again=False,
     level = ranked_rating.RM.levels.get(acc.id, 1) if records.RECORDS is not None else 0
     out = {"id": acc.id, "name": acc.name, "level": level, "progress": 0, "riders": acc.riders,
            "looks": gear.looks_forward(acc), "order": order,
-           "assigned": assigned, "host": host, "ready": ready, "again": again, "needs": trackpacks.need_wire(needs)}
+           "assigned": assigned, "host": host, "ready": ready, "again": again, "needs": trackpacks.need_wire(needs),
+           "look": achievement_store.look_json(acc)}     # round ACHUB: the trail, nameplate ... it shows
     if spectator:
         out["spectator"] = True
     return out
@@ -25,7 +26,7 @@ def ai_json(character=-1):
     """An AI rider's row; round HL (fork issue #9): its character, the race's pick (-1: not known)."""
     return {"id": -1, "name": "AI rider", "level": 0, "progress": 0, "riders": [-1] * 6, "looks": [[]] * 6,
             "order": 0, "assigned": character,
-            "host": False, "ready": False, "again": False, "needs": ""}
+            "host": False, "ready": False, "again": False, "needs": "", "look": {}}
 
 
 def assign(humans):

@@ -8,7 +8,7 @@ import secrets
 import threading
 import time
 
-from . import core, courses, races, records
+from . import achievement_store, core, courses, races, records
 
 
 # ---- how replays are kept (docs/online/REPLAYS.md 4, 8, 9) ----
@@ -467,6 +467,7 @@ def replay_save(acc, code, on):
                 (code, acc.id, time.time()))
         replay_copy_saved(rp["file"])
         core.log(f"replays: account {acc.id} saves {replay_shown(code)}")
+        achievement_store.source_changed("replays", [acc.id])        # round ACHUB: Home Movies
     elif not on and acc.id in saves:
         with records.RECORDS.mu, records.RECORDS.tx():
             records.RECORDS.db.execute("DELETE FROM replay_saves WHERE code = ? AND account_id = ?", (code, acc.id))

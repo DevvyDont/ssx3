@@ -99,6 +99,9 @@ def xp_self_test():
         with records.RECORDS.mu:
             return levels.xp_total(records.RECORDS.db, acc.id)
 
+    def extra(row):                             # (round ACHUB: the achievements' line of a results' row)
+        return sum(x["xp"] for x in row["xp"]["lines"] if x["why"] == "achievement")
+
     def ai_rows(first, start):
         return [(s, s + 1, start + 100 * s, 1) for s in range(first, 6)]
 
@@ -110,7 +113,7 @@ def xp_self_test():
             ver = records.RECORDS.db.execute("SELECT value FROM meta WHERE key = 'schema_version'").fetchone()[0]
             season = records.RECORDS.db.execute("SELECT id, ended_at FROM seasons").fetchall()
             done = records.RECORDS.db.execute("SELECT 1 FROM meta WHERE key = 'xp_backfill'").fetchone()
-        check("schema 4 (round RP2), the open season, a new file's backfill marked done", ver == "4"
+        check("schema 5 (round ACHUB), the open season, a new file's backfill marked done", ver == "5"
               and done is not None and [tuple(s) for s in season] == [("alpha", None)])
         check("curve: 400, 500, ... at most 2,500",
               [levels.level_req(k) for k in (1, 2, 21, 22, 40)] == [400, 500, 2400,
@@ -150,11 +153,11 @@ def xp_self_test():
         other = next((x for x in res.get(A.id, {}).get("riders", []) if x.get("id") == B.id), {})
         bself = next((x for x in res.get(B.id, {}).get("riders", []) if x.get("id") == B.id), {})
         check("race.results: own xp on own row only, level on each human's",
-              own.get("xp", {}).get("gained") == sum(want_a.values()) and "xp" not in other
+              own.get("xp", {}).get("gained") == sum(want_a.values()) + extra(own) and "xp" not in other
               and other.get("level") == levels.level_of(total(B))[0]
               and own.get("level") == levels.level_of(total(A))[0]
-              and bself.get("xp", {}).get("gained") == sum(lb.values())
-              and own["xp"]["level_up"] is True and own["xp"]["level"] == 2
+              and bself.get("xp", {}).get("gained") == sum(lb.values()) + extra(bself) and extra(own) >= extra(bself) > 0
+              and own["xp"]["level_up"] is True and own["xp"]["level"] == levels.level_of(total(A))[0]
               and {"kind": "title", "id": "fresh-tracks", "name": "Fresh Tracks"} in own["xp"]["unlocked"]
               and "xp" not in json.dumps(r1.results))
         check("race.results: the API's copy as the push", r1.results_for(A) == res.get(A.id))

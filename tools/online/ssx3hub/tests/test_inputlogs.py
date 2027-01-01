@@ -94,8 +94,8 @@ def inputlog_self_test():
             cols = [c[1] for c in records.RECORDS.db.execute("PRAGMA table_info(runs)")]
             ver = records.RECORDS.db.execute("SELECT value FROM meta WHERE key = 'schema_version'").fetchone()[0]
             n = records.RECORDS.db.execute("SELECT COUNT(*) FROM bests").fetchone()[0]
-        check("schema: 1 -> 4 (runs.input_log, round R1's and RP2's tables; the old run kept)", "input_log" in cols
-              and ver == "4" and n == 1)
+        check("schema: 1 -> 5 (runs.input_log, round R1's and RP2's tables; the old run kept)", "input_log" in cols
+              and ver == "5" and n == 1)
         records.RECORDS.db.close()
         records.RECORDS = records.Records(os.path.join(tmp, "results.db"), "alpha")
         # 1. a first run (#1): its race's log kept, referenced, its row and sha256

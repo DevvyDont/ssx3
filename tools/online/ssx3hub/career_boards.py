@@ -9,7 +9,8 @@ import time
 import types
 
 from . import (
-    accounts, career, career_sessions, career_store, core, courses, gear, levels, races, ranked_rating, records)
+    accounts, achievement_store, career, career_sessions, career_store, core, courses, gear, levels, races,
+    ranked_rating, records)
 
 
 # ---- boards and progress (docs/online/CTM3_TECH.md 7, 11; HUB.md 77) ----
@@ -192,9 +193,12 @@ def ctm_record_event(seg):
                     if len(accs) > 1:
                         seg.records_by[a.id] = dict(b, board=bid, epoch=records.RECORDS.epoch)
                     core.log(f"{who}: records: {a.name} #{b['rank']}{' NEW BEST' if b['new_best'] else ''} on {bid}")
-        got = levels.xp_award(records.RECORDS, seg.run_key, {a.id: a.tracks for a in accs})
+        achievement_store.event_log(records.RECORDS, seg.run_key, text, [a.id for a in accs])
+        got = levels.xp_award(records.RECORDS, seg.run_key)
         for k, a in enumerate(accs):
             if a.id in got:
+                achievement_store.earned_log(a.id, got[a.id]["steps"])
+                achievement_store.news(a)
                 with core.LOCK:
                     ranked_rating.RM.levels[a.id] = got[a.id]["level"]
                 if k == 0:
@@ -253,7 +257,7 @@ def ctm_medals_json(db, account_id):
 
 def ctm_medals_won(account_id, character, least="gold"):
     """How often ACCOUNT_ID has won LEAST or better with CHARACTER, over every kind of career event, repeats included
-    (for the achievement One Trick: not built yet)."""
+    (the achievement One Trick counts the same golds over every season: achievements.career_event_facts)."""
     if career.CTM is None or records.RECORDS is None:
         return 0
     with records.RECORDS.mu:

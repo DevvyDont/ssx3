@@ -11,8 +11,8 @@ import urllib.parse
 import urllib.request
 
 from . import (
-    accounts, career, core, courses, gear, lobbies, matchmaking, parties, presence, profiles, races, ranked_queue,
-    ranked_rating, server_exe, signin, social, trackpacks, trackvote)
+    accounts, achievement_store, career, core, courses, gear, lobbies, matchmaking, parties, presence, profiles, races,
+    ranked_queue, ranked_rating, server_exe, signin, social, trackpacks, trackvote)
 
 
 BODY_MAX, CRASH_MAX, CRASH_PER_DAY = 64 * 1024, 256 * 1024, 3
@@ -231,6 +231,8 @@ def route(method, path, acc, body):
         return {"me": me_json(acc)}
     if p == ["v1", "me", "profile", "prefs"] and method == "PUT":      # round R1 (RANKED.md 6.2)
         return {"prefs": profiles.prefs_set(acc, body)[0]}
+    if p == ["v1", "me", "achievements", "seen"] and method == "POST":  # round ACHUB: the game showed the new ones
+        return achievement_store.seen(acc, body)
     if p == ["v1", "me", "notice"] and method == "DELETE":     # round K7: the client showed it
         if acc.notice:
             acc.notice = ""

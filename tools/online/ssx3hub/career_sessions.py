@@ -12,7 +12,7 @@ import sys
 import threading
 import time
 
-from . import career, career_boards, core, courses, lobbies, parties, races, records, social, tokens
+from . import achievement_store, career, career_boards, core, courses, lobbies, parties, races, records, social, tokens
 
 
 CTM_CHEATS_ONLINE = True    # round K7: a race's slot lines carry the online career's chosen cheat characters (--ctm)
@@ -579,6 +579,13 @@ class CtmSegment:
         self.sweep()
         career.CTM.store.meta_del(CTM_OPEN + self.run_key)  # round K15: all it wrote is stored or refused
         career_boards.ctm_record_event(self)    # round K8: an event's race, runs, kept log and XP (outside LOCK)
+        if self.kind != "event" and records.RECORDS is not None and any(c["kind"] == "segment" for c in self.stored):
+            try:                                # round ACHUB: free roam's counters (a crashed ride's count for nothing)
+                with open(self.log_path, "rb") as f:
+                    text = f.read().decode("ascii", "replace")
+            except OSError:
+                text = ""
+            achievement_store.career_ride(records.RECORDS, self.run_key, text, [p.acc.id for p in self.parts])
         with core.LOCK:
             ended = any(c["kind"] == "segment" for c in self.stored)
             self.state = "done" if ended else "crashed"
@@ -837,7 +844,7 @@ class CtmSession:
         if self.partner is not None:            # round K9: co-op: the other player and its rider
             other = self.partner if mine else self.acc
             me = acc if acc is not None else self.acc
-            out["coop"] = {"partner": other.name, "slot": 0 if mine else 1,
+            out["coop"] = {"partner": other.name, "slot": 0 if mine else 1, "look": achievement_store.look_json(other),
                            "character": self.character2 if mine else self.character}
             if self.shared is not None and self.state == "parked":      # round COLODGE: both in the lodge
                 sh = self.shared

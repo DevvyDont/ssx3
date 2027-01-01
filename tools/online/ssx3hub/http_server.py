@@ -17,8 +17,8 @@ import urllib.parse
 import urllib.request
 
 from . import (
-    accounts, api, career, career_boards, core, discord_signin, presence, profiles, ranked_queue, records, replays,
-    signin, social)
+    accounts, achievement_store, api, career, career_boards, core, discord_signin, presence, profiles, ranked_queue,
+    records, replays,    signin, social)
 
 
 KEEPALIVE = 10                                   # an event stream's keep-alive, seconds
@@ -231,7 +231,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.records_call(method, path, split.query)     # round LB1: public reads (no sign-in, no LOCK)
         if career.CTM is not None and (path == "/v1/progress" or path.startswith("/v1/progress/")):
             return self.records_call(method, path, split.query)     # round K8: the progress boards (--ctm only)
-        if path == "/v1/me/profile" or (path.startswith("/v1/riders/") and path.endswith("/profile")):
+        if path in ("/v1/me/profile", "/v1/me/achievements") \
+                or (path.startswith("/v1/riders/") and path.endswith("/profile")):
             return self.profile_call(method, path, split.query)     # round R1: the profiles' reads
         if path.startswith("/v1/ranked/"):
             return self.ranked_call(method, path, split.query)      # round R2: the ladders
@@ -349,6 +350,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 if acc is None:
                     raise core.Fail(401, "signed_out", "Sign in first.")
                 obj = profiles.profile_json(acc, acc.id, private=True, season=season or None)
+            elif p == ["v1", "me", "achievements"]:     # round ACHUB (ACHIEVEMENTS.md 14)
+                if acc is None:
+                    raise core.Fail(401, "signed_out", "Sign in first.")
+                with records.RECORDS.mu:
+                    obj = achievement_store.achievements_json(records.RECORDS.db, acc.id, profiles.prefs_of(acc))
             elif len(p) == 4 and p[:2] == ["v1", "riders"] and p[3] == "profile":
                 with core.LOCK:
                     who = accounts.name_owner(urllib.parse.unquote(p[2])[:64])
@@ -562,6 +568,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 acc.events.put((None, None))
             acc.events = q
             social.social_stream_open(acc)      # round S1: its last snapshot's hash forgotten (SOCIAL.md 3.2)
+            achievement_store.news(acc, stream=True)     # round ACHUB: what its game has not shown yet
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.send_header("Cache-Control", "no-cache")

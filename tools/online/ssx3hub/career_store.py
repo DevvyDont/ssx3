@@ -6,7 +6,7 @@ import os
 import threading
 import time
 
-from . import career_boards, core, gear, records
+from . import achievement_store, career_boards, core, gear, records
 
 
 # ---- how careers and segments fit together (docs/online/CTM3_TECH.md 6, 11) ----
@@ -251,6 +251,7 @@ class CareerStore:
                             (account_id, h, now))
             self.keep_blob(h, c["records"] + ext, now)
             self.progress_put(account_id, summ, now)    # round K8
+        achievement_store.source_changed("career", [account_id])    # round ACHUB (here, commit, commit_pair, shop)
         return self.row(account_id)
 
     def commit(self, account_id, seg, data):
@@ -262,7 +263,10 @@ class CareerStore:
         if c is None:
             return None, why
         with self.mu, self.tx():
-            return self.commit_apply(account_id, seg, c, data)
+            got = self.commit_apply(account_id, seg, c, data)
+        if got[0] is not None:
+            achievement_store.source_changed("career", [account_id])
+        return got
 
     def commit_check(self, seg, data):
         """commit's checks of DATA against SEG that need no row (its parse, kind, base, slot, character, order).
@@ -335,6 +339,7 @@ class CareerStore:
                     got.append(g)
         except CareerStore._Refused as e:
             return None, str(e)
+        achievement_store.source_changed("career", [x[0] for x in checked])
         return got, ""
 
 
@@ -373,4 +378,5 @@ class CareerStore:
             self.db.execute("UPDATE careers SET records = ?, ext = ?, seq = ?, hash = ?, summary = ?, updated_at = ? "
                             "WHERE account_id = ?", (c["records"], ext, seq, h, summ, now, account_id))
             self.progress_put(account_id, summ, now)    # round K8
+        achievement_store.source_changed("career", [account_id])
         return {"seq": seq, "hash": h, "delta": delta}, ""

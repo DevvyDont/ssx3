@@ -824,7 +824,7 @@ def career_self_test():  # noqa: C901
               and o["pairing"]["partner"] == Q.id and call(P, "GET", "/v1/career/session")[1].get("pairing"))
         st, o = call(Q, "POST", "/v1/career/sessions", {"character": 3, "coop": P.id})
         check(f"K9: the partner's request: one co-op session, P the host ({o})", st == 200 and o["session"]
-              and o["session"]["coop"] == {"partner": "CoopP", "slot": 1, "character": 4}
+              and o["session"]["coop"] == {"partner": "CoopP", "slot": 1, "character": 4, "look": {}}
               and career.CTM.sessions.get(P.id) is career.CTM.sessions.get(Q.id) and not career.CTM.pairs)
         sp = wait(P, lambda s: s and s["state"] == "parked")
         cs = career.CTM.sessions.get(P.id)

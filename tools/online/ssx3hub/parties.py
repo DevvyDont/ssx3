@@ -4,7 +4,8 @@
 import secrets
 import time
 
-from . import core, courses, gear, lobbies, matchmaking, ranked_queue, ranked_rating, server_exe, social
+from . import (
+    achievement_store, core, courses, gear, lobbies, matchmaking, ranked_queue, ranked_rating, server_exe, social)
 
 
 # ---- parties, invites, ranked duos (docs/online/SOCIAL.md 4, 5, 7.2) ----
@@ -97,7 +98,7 @@ def party_json(p, v):
         return None
     return {"leader": p.leader.name, "open": p.open(), "state": p.state(),
             "members": [{"name": a.name, "level": social.social_level(a), "riders": a.riders,
-                         "looks": gear.looks_forward(a),
+                         "looks": gear.looks_forward(a), "look": achievement_store.look_json(a),
                          "leader": a is p.leader, "you": a is v, "away": a.events is None, "busy": busy_of(a)}
                         for a in p.accs()]}
 
@@ -108,7 +109,8 @@ def party_reply(v, reason=""):
 
 def party_sig(p):
     return (p.leader.id, p.open(), p.state(), tuple((a.id, a.name, tuple(a.riders), repr(a.looks), a.events is None,
-                                                     busy_of(a), social.social_level(a)) for a in p.accs()))
+                                                     busy_of(a), social.social_level(a),
+                                                     repr(achievement_store.look_json(a))) for a in p.accs()))
 
 
 def party_push(a, reason=""):

@@ -15,9 +15,9 @@ import urllib.parse
 import urllib.request
 
 from . import (
-    accounts, admin, career, career_boards, career_sessions, core, courses, discord_signin, fixture, http_server,
-    internal_api, levels, lobbies, matchmaking, presence, profiles, races, ranked_queue, ranked_rating, records,
-    replays, signin, social, tokens, trackpacks)
+    accounts, achievement_store, admin, career, career_boards, career_sessions, core, courses, discord_signin, fixture,
+    http_server, internal_api, levels, lobbies, matchmaking, presence, profiles, races, ranked_queue, ranked_rating,
+    records, replays, signin, social, tokens, trackpacks)
 
 
 def alpha_config():
@@ -511,6 +511,7 @@ def serve(ap):
     replays.replays_startup()                   # round RP2: the replays folder, its saved copies, the sweep
     ranked_queue.ranked_startup()               # round R2: --ranked-level, the ranked queue's memory
     trackpacks.packs_load(core.ARGS.packs)      # round TO: the Track Packs catalogue and its boards
+    achievement_store.startup(records.RECORDS)  # round ACHUB: the history's achievements (first start), what is missing
     isrv = internal_api.internal_start() if core.ARGS.internal_sock else None  # round LB2: the website's internal API
     if core.ARGS.admin_sock:
         threading.Thread(target=admin.admin_serve, args=(admin.admin_listen(core.ARGS.admin_sock),),

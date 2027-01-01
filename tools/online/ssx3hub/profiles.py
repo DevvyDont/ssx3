@@ -7,7 +7,9 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from . import accounts, career, career_boards, core, courses, levels, ranked_queue, ranked_rating, records, replays
+from . import (
+    accounts, achievement_store, career, career_boards, core, courses, levels, ranked_queue, ranked_rating, records,
+    replays)
 
 
 # ---- the profile (RANKED.md 6.1, 6.2) ----
@@ -28,9 +30,16 @@ def profile_hidden(acc, viewer):
 
 def owned_unlocks(db, aid):
     out = {"title": [], "frame": [levels.FRAME_PLAIN], "banner": []}
+    out.update({k: [] for k in achievement_store.LOOK_KINDS + (achievement_store.BANNER_DB,)})     # round ACHUB
     for r in db.execute("SELECT kind, id FROM unlocks WHERE account_id = ? ORDER BY at, kind, id", (aid,)):
         out.setdefault(r[0], []).append(r[1])
     return out
+
+
+def achievement_of(run_key):
+    """An achievement's XP row's run_key ("ach:ID:STEP") as {id, step}."""
+    _, aid, step = run_key.split(":")
+    return {"id": aid, "step": int(step)}
 
 
 def shown_title(prefs, owned, level):
@@ -117,7 +126,10 @@ def profile_json(acc, viewer=None, private=False, season=None):
                             (prefs["featured_run"], acc.id)).fetchone()
             feat = {"board": fr["board"], "run_id": fr["id"]} if fr else None
         ranked = ranked_queue.ranked_block(db, acc, level, season)
-        xp_lines = [{"at": records.iso(e["at"]), "run_key": e["run_key"], "reason": e["reason"], "xp": e["xp"]}
+        xp_lines = [{"at": records.iso(e["at"]),
+                     "run_key": e["run_key"] if e["reason"] != achievement_store.REASON else None, "reason": e["reason"],
+                     "xp": e["xp"]}
+                    | ({"achievement": achievement_of(e["run_key"])} if e["reason"] == achievement_store.REASON else {})
                     for e in db.execute("SELECT * FROM xp_events WHERE account_id = ? AND voided = 0 ORDER BY at DESC, "
                                         "id DESC LIMIT 20", (acc.id,))] if private else []
         run_xp = {r[0]: r[1] for r in db.execute("SELECT run_key, SUM(xp) FROM xp_events WHERE account_id = ? AND "
@@ -127,6 +139,7 @@ def profile_json(acc, viewer=None, private=False, season=None):
         for r in db.execute("SELECT run_key, COUNT(*), SUM(account_id IS NOT NULL) FROM race_riders WHERE run_key IN "
                             "(SELECT run_key FROM race_riders WHERE account_id = ?) GROUP BY run_key", (acc.id,)):
             riders_in[r[0]], humans_in[r[0]] = r[1], r[2]
+        ach = achievement_store.achievements_json(db, acc.id, prefs, hidden=hidden)   # round ACHUB
         cstats = db.execute("SELECT * FROM course_stats WHERE account_id = ?", (acc.id,)).fetchall()
         rated = {r["run_key"]: r for r in db.execute(       # round R2: each rated match's RP change (none in placement;
             "SELECT run_key, SUM(rp1 - rp0) AS rp_change, SUM(rp_place) AS rp_place, SUM(rp_catch_up) AS rp_catch_up "
@@ -150,11 +163,13 @@ def profile_json(acc, viewer=None, private=False, season=None):
              "banner": prefs["banner"] if str(prefs["banner"]) in owned["banner"] else 0,
              "main_character": main, "main_character_name": courses.NAMES[main] if main is not None else None,
              "featured": feat, "hidden": hidden if not you else bool(prefs["hidden"])}
+    rider["look"] = achievement_store.look_json(acc)
     bests = records.bests_json(acc.id, epoch)["bests"]
     order = list(records.BOARDS)
     top = sorted(bests, key=lambda b: (b["rank"], order.index(b["board"]) if b["board"] in order else 9999))[:5]
     out = {"rider": rider, "level": {"level": level}, "ranked": ranked,
-           "totals": None, "records": {"top": top, "total": len(bests)}, "courses": None, "recent": None}
+           "totals": None, "records": {"top": top, "total": len(bests)}, "courses": None, "recent": None,
+           "achievements": ach}
     if private:
         out["level"].update({"xp": xp, "into_level": into, "level_xp": need, "next_unlock": next_unlock(level)})
     if not hidden:
@@ -234,7 +249,9 @@ def profile_json(acc, viewer=None, private=False, season=None):
                           "cooldowns": {"until": records.iso(cd[0]), "reason": cd[1]} if cd and cd[0] > time.time()
                           else None,
                           "owned": {"titles": owned["title"], "frames": owned["frame"],
-                                    "banners": sorted(int(b) for b in owned["banner"])},
+                                    "banners": sorted(int(b) for b in owned["banner"]),
+                                    "banner_ids": owned[achievement_store.BANNER_DB],
+                                    **{k + "s": owned[k] for k in achievement_store.LOOK_KINDS}},
                           "prefs": prefs}
     return out
 
@@ -242,18 +259,24 @@ def profile_json(acc, viewer=None, private=False, season=None):
 def prefs_set(acc, body):
     """PUT /v1/me/profile/prefs and the internal PUT .../profile-prefs (RANKED.md 6.2): any subset of hidden (bool),
     title / frame (an owned id; null: the default), banner (an owned number), featured_run (the rider's own run on a
-    board, not removed; null: none). Under LOCK. @return (prefs, changed), or raises 400"""
-    kinds = {"hidden": (bool,), "title": (str, type(None)), "frame": (str, type(None)), "banner": (int,),
-             "featured_run": (int, type(None))}
+    board, not removed; null: none). Round ACHUB: trail / nameplate / mark / card (an owned id; null: none), banner_id
+    (an achievement's banner: it shows instead of the number; null, or choosing a number: the number again), shown (up
+    to three achievements the rider has). Under LOCK. @return (prefs, changed), or raises 400"""
+    opt = (str, type(None))
+    kinds = {"hidden": (bool,), "title": opt, "frame": opt, "banner": (int,), "featured_run": (int, type(None)),
+             "banner_id": opt, "shown": (list,), **dict.fromkeys(achievement_store.LOOK_KINDS, opt)}
     for k, v in body.items():
         if k not in kinds:
             raise core.Fail(400, "bad_request", f"Unknown field {k[:40]!r}.")
         if (isinstance(v, bool) and bool not in kinds[k]) or not isinstance(v, kinds[k]):
             raise core.Fail(400, "bad_request", f"Bad field {k}.")
-    owned = {"title": [], "frame": [levels.FRAME_PLAIN], "banner": [str(k) for k in range(6)]}
+    owned = {"title": [], "frame": [levels.FRAME_PLAIN], "banner": [str(k) for k in range(6)],
+             achievement_store.BANNER_DB: [], **{k: [] for k in achievement_store.LOOK_KINDS}}
+    shown = not body.get("shown")
     if records.RECORDS is not None:
         with records.RECORDS.mu:
             owned = owned_unlocks(records.RECORDS.db, acc.id)
+            shown = shown or achievement_store.shown_ok(records.RECORDS.db, acc.id, body["shown"])
             if body.get("featured_run") is not None and not records.RECORDS.db.execute(
                     "SELECT 1 FROM runs WHERE id = ? AND account_id = ? AND removed_at IS NULL",
                     (body["featured_run"], acc.id)).fetchone():
@@ -266,8 +289,14 @@ def prefs_set(acc, body):
         raise core.Fail(400, "bad_request", "frame: a frame you have earned.")
     if "banner" in body and str(body["banner"]) not in owned["banner"]:
         raise core.Fail(400, "bad_request", "banner: a banner you have earned.")
+    for k, kind in [(k, k) for k in achievement_store.LOOK_KINDS] + [("banner_id", achievement_store.BANNER_DB)]:
+        if body.get(k) is not None and body[k] not in owned[kind]:
+            raise core.Fail(400, "bad_request", f"{k}: one you have earned.")
+    if not shown:
+        raise core.Fail(400, "bad_request", "shown: up to three achievements you have.")
     before = prefs_of(acc)
-    after = dict(before, **body)
+    after = dict(before, **{"banner_id": None} if "banner" in body else {})
+    after.update(body)
     acc.prefs = after
     changed = after != before
     if changed:

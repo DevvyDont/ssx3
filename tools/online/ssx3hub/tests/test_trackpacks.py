@@ -8,7 +8,8 @@ import sys
 import tempfile
 import types
 
-from .. import accounts, api, core, courses, fixture, levels, races, records, server_exe, trackpacks, trackvote
+from .. import (
+    accounts, achievement_store, api, core, courses, fixture, levels, races, records, server_exe, trackpacks, trackvote)
 
 
 def packs_kinds_self_test(check, call, T, tmp):
@@ -361,23 +362,17 @@ def packs_self_test():
         bj = records.bests_json(A.id)["bests"]
         check(f"bests: the game ({[(x['board'], x['game']) for x in bj]})", len(bj) == 2
               and all(x["game"] == "tricky" for x in bj))
-        # Collector (RANKED.md 5.5): a run on every board of the tracks a client has; it stays when it has more
+        # Collector (round ACHUB: the last step of Tricky Tourist or Class of 2000, test_achievements.py): whoever had
+        # it from the boards of its own tracks keeps it, through a derivation again too
         collector = lambda a: ("title", "collector") in {(u[0], u[1]) for u in records.RECORDS.db.execute(  # noqa: E731
             "SELECT kind, id FROM unlocks WHERE account_id = ?", (a.id,))}
-        full = {row["engine"]: row["hash"] for row in trackpacks.PACKS["tracks"]}
-        check("collector: earned on Garibaldi's two boards, the one track A has", collector(A))
-        for a in (A, D):
-            call(a, "PUT", "/v1/me/tracks", {"tracks": full})
-        run([A, D], T("TRK_GARI"), {"ai": False}, txt)
-        run([A, D], T("TRK_GARI", 1), {"format": "jam"}, jam)
-        check(f"collector: kept with every track's boards to ride, not earned by a rider without it ({collector(A)}, "
-              f"{collector(D)})", collector(A) and not collector(D))
-        levels.level_write(records.RECORDS.db, A.id, 0, live=False)
-        levels.level_write(records.RECORDS.db, D.id, 0, live=False)
-        check("collector: a derivation again keeps it, and gives it to nobody", collector(A) and not collector(D))
-        call(D, "PUT", "/v1/me/tracks", {"tracks": {"TRK_GARI": gari["hash"]}})
-        run([A, D], T("TRK_GARI"), {"ai": False}, txt)
-        check("collector: earned once every board D has is ridden", collector(D))
+        check("collector: two boards don't earn it", not collector(A))
+        records.RECORDS.db.execute("INSERT INTO unlocks VALUES (?, 'title', 'collector', 0)", (A.id,))
+        with records.RECORDS.mu, records.RECORDS.tx():
+            for a in (A, D):
+                achievement_store.catch_up(records.RECORDS.db, a.id, 0)
+                levels.level_write(records.RECORDS.db, a.id, 0, live=False)
+        check("collector: kept by who had it, given to nobody else", collector(A) and not collector(D))
         # another conversion of Garibaldi: new boards; the old ones kept, current false, after the current ones
         fixture.packs_fixture_set(root, second=True)
         trackpacks.packs_load(root)

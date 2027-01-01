@@ -6,7 +6,7 @@ import random
 import re
 import time
 
-from . import core, courses, levels, matchmaking, races, ranked_rating, records, server_exe, social
+from . import achievement_store, core, courses, levels, matchmaking, races, ranked_rating, records, server_exe, social
 
 
 RANKED_WINDOW = (6.0, 3.0, 15.0, 60.0)          # mu points at 0 s, + this every this many s, unlimited from (4.1)
@@ -680,7 +680,12 @@ def ranked_void(run_key, account, actor, reason, undo=False):
             for aid in aids:
                 db.execute("UPDATE xp_events SET voided = ? WHERE run_key = ? AND account_id = ?",
                            (int(run_key in whole or (run_key, aid) in one), run_key, aid))
+            # round ACHUB: the event's achievements too, of everyone in it (an event may pay no XP and still count)
+            aids |= {r[0] for r in db.execute("SELECT account_id FROM race_riders WHERE run_key = ? AND account_id IS "
+                                              "NOT NULL", (run_key,))} & set(core.S.accounts)
             for aid in sorted(aids):
+                if aid in core.S.accounts:
+                    achievement_store.rederive(db, aid, now)
                 levels.level_write(db, aid, now, live=False)
         if kind == "match" and race["ranked"] and race["season"]:
             season = race["season"]

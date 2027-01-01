@@ -379,7 +379,7 @@ def records_self_test():
                 "INSERT INTO runs (board, epoch, account_id, name_at_time, character, value, sv, "
                 "run_key, heat, slot, build, at) VALUES ('slopestyle-ass1', 'alpha', ?, 'x', 1, 10, "
                 "-10, 'race0_orphan', 1, 0, '', 1.0)", (C.id,))
-        check("schema: 4 since round RP2 (R1's levels and ranks' tables; runs keep L4's columns)", ver == "4"
+        check("schema: 5 since round ACHUB (R1's levels and ranks' tables; runs keep L4's columns)", ver == "5"
               and cols["runs"] == ["id", "board", "epoch", "account_id", "name_at_time", "character", "value", "sv",
                                    "run_key", "heat", "slot", "build", "at", "removed_at", "removed_by",
                                    "removed_reason", "input_log"] and "format" in cols["races"])

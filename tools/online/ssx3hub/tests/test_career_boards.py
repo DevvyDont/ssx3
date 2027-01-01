@@ -194,7 +194,7 @@ def ctm_boards_self_test():  # noqa: C901
               == [(1, 215833, "race-ara1"), (3, 196666, "race-ara1")])
         check("the top-10 run keeps the version 3 log", os.path.isfile(os.path.join(logs, seg.run_key + ".ssx3il"))
               and runs[1]["input_log"] == seg.run_key + ".ssx3il")
-        check(f"XP paid ({xp}), never rated ({rated})", (xp or 0) > 0 and rated == 0 and seg.xp == xp)
+        check(f"XP paid ({xp}), never rated ({rated})", (xp or 0) > 0 and rated == 0 and seg.xp >= xp)     # (round ACHUB: and achievements)
         check(f"the segment's badges ({seg.records})", seg.records is not None and seg.records["rank"] == 1
               and seg.records["new_best"] and seg.records["board"] == "race-ara1")
         rows = records.board_json("race-ara1")["rows"]
