@@ -70,12 +70,14 @@ const char* Where(int side, unsigned int* c)
     *c = kPcUiSoft;
     if (side && v.riding)
         return "On the mountain";
+    if (v.riding && !p.ready)
+        return "In the lodge";                  // (nobody waits for it)
     if (side && !v.here)
         return *c = kPcUiAmber, "Connection lost";
     if (p.ready)
         return *c = kPcUiLime, "READY";
     if (p.menu == kPcHubLodgeRiders)
-        return "Not ready";
+        return "Not  ready";                    // (the font's space is narrow at this size)
     return p.menu >= 0 && p.menu < kPcHubLodgeMenus ? kMenus[p.menu] : "Lodge";
 }
 
@@ -140,20 +142,20 @@ void Money(const PcLodgeSide& p, char* out, int size)
         snprintf(out, size, "$%d", m);
 }
 
-/** What rider @p side bought since it came in: a line each from @p y down, at most @p lines. */
+/** What rider @p side bought since it came in: a line each from @p y down, at most @p lines, in its bars' column. */
 void News(float x, float y, float w, int side, int lines, float a)
 {
     const PcLodgeSide& p = PcLodgeNow().side[side];
     if (!p.items)
         return;
-    PcUiText(x, y, 20.0f, PcUiAlpha(kPcUiSmall, a), "NEW", kPcUiBold);
+    PcUiText(x, y, 23.0f, PcUiAlpha(kPcUiLime, a), "NEW", kPcUiBold);
     const int shown = p.items > lines ? lines - 1 : p.items;
     for (int i = 0; i < shown; i++)
-        Fit(x, y + 28.0f + 28.0f * i, 23.0f, w, PcUiAlpha(kPcUiWhite, a), p.item[i], 0);
+        Fit(x, y + 30.0f * (i + 1), 23.0f, w, PcUiAlpha(kPcUiWhite, a), p.item[i], 0);
     if (p.items > shown) {
         char more[24];
         snprintf(more, sizeof more, "+%d", p.items - shown);
-        PcUiText(x, y + 28.0f + 28.0f * shown, 23.0f, PcUiAlpha(kPcUiMuted, a), more, 0);
+        PcUiText(x, y + 30.0f * (shown + 1), 23.0f, PcUiAlpha(kPcUiMuted, a), more, 0);
     }
 }
 
@@ -171,6 +173,10 @@ void Panel(float a)
     const PcUiRect pic = {r.x + 6.0f, r.y, 2.0f * h, h}, edge = {r.x, r.y, 6.0f, h};
     PcUiPanel(r, a);
     PcHubUiPortrait(pic, p.character, !PcLodgeNow().here && !PcLodgeNow().riding, a);
+    if (p.ready) {                          // (seen from inside a shop's list: the whole strip)
+        const PcUiRect strip = {pic.x + pic.w, r.y, r.w - 6.0f - pic.w, h};
+        PcUiBox(strip, PcUiAlpha(kPcUiLime, a), PcUiAlpha(kPcUiLime, a), false, 0.0f, 0, 0.0f);
+    }
     PcUiBox(edge, PcUiAlpha(Team(1), a), PcUiAlpha(Team(1), a), false, 0.0f, 0, 0.0f);
     unsigned int c;
     const char* where = Where(1, &c);
@@ -178,9 +184,10 @@ void Panel(float a)
     char money[24];
     Money(p, money, sizeof money);
     const float mw = money[0] ? PcUiTextWidth(22.0f, money) + 12.0f : 0.0f;
-    Fit(x, r.y + 10.0f, 30.0f, tw, PcUiAlpha(Team(1, true), a), p.name, kPcUiBold);
-    Fit(x, r.y + 48.0f, 23.0f, tw - mw, PcUiAlpha(c, a), where, p.ready ? kPcUiBold : 0);
-    PcUiText(x + tw, r.y + 48.0f, 22.0f, PcUiAlpha(kPcUiLime, a), money, kPcUiAlignRight);
+    const unsigned int ink = 0xFF30200Eu;       // (on the lime)
+    Fit(x, r.y + 10.0f, 30.0f, tw, PcUiAlpha(p.ready ? ink : Team(1, true), a), p.name, kPcUiBold);
+    Fit(x, r.y + 48.0f, 23.0f, tw - mw, PcUiAlpha(p.ready ? ink : c, a), where, p.ready ? kPcUiBold : 0);
+    PcUiText(x + tw, r.y + 48.0f, 22.0f, PcUiAlpha(p.ready ? ink : kPcUiLime, a), money, kPcUiAlignRight);
 }
 
 /** The page's riders: the cards over one table, the two mirrored about the attributes' names. */
@@ -216,14 +223,15 @@ void Duo(const PcUiRect& r, float a)
         }
     }
     const float ny = top + 14.0f + 7.0f * rowH + 12.0f;
-    const int lines = (int)((r.y + r.h - ny - 40.0f) / 28.0f);
+    const int lines = (int)((r.y + r.h - ny - 40.0f) / 30.0f);
     for (int i = 0; i < 2; i++)
-        News(r.x + 20.0f + i * (hw + gap), ny, hw - 40.0f, i, lines < 1 ? 1 : lines, a);
+        News(i ? mid + 0.5f * nameW : r.x + 20.0f, ny, 0.5f * (r.w - nameW) - 20.0f, i, lines < 1 ? 1 : lines, a);
 }
 
 /** The page of both riders, with Ready. */
 struct cPCLodgeDuo : public cFEState {
-    cPCLodgeDuo(cUIEngine* engine) : cFEState(engine), mLeaving(false), mFrames(0), mLeaveFrame(0), mAsk(false)
+    cPCLodgeDuo(cUIEngine* engine)
+        : cFEState(engine), mLeaving(false), mFrames(0), mLeaveFrame(0), mGone(-1), mAsk(false)
     {
         mHashName = 9;                      // (the hub pages': the front end's Back from it is handled here)
     }
@@ -320,46 +328,65 @@ struct cPCLodgeDuo : public cFEState {
         const bool ready = v.goal == kPcLodgeReady, busy = v.goal != kPcLodgeShop && !ready;
         const bool together = v.partner && !v.riding;
         PcUiRect b = {x, y, bw, 72.0f};
-        PcUiItemState st = PcHubUiButton("ready", b, !together ? "Ride on" : ready ? "Not ready" : "Ready",
-                                         kPcUiDefault | (busy ? kPcUiDisabled : 0), "", !ready, in);
-        if (st.activated)
-            want(ready ? kPcLodgeShop : kPcLodgeReady, 0, ready ? "not ready" : "ready");
-        b.y += 88.0f;
-        if (together && (!v.here || (ready && v.readyS >= kAloneAfterS))) {
-            st = PcHubUiButton("alone", b, "Ride on alone", busy ? kPcUiDisabled : 0, "", false, in);
+        PcUiItemState st;
+        // The partner's connection lost: Ride on alone in Ready's place, if it was so as the page opened. Lost later,
+        // the two stay as they are: nothing else comes under a thumb that is on Ready. Back again: Ready.
+        const int gone = together && !v.here;
+        if (mGone < 0)
+            mGone = gone;
+        if (mGone && !gone) {
+            mGone = 0;
+            PcUiFocus("ready");
+        }
+        if (!mGone) {
+            st = PcHubUiButton("ready", b, !together ? "Ride on" : ready ? "Cancel ready" : "Ready",
+                               kPcUiDefault | (busy ? kPcUiDisabled : 0), "", !ready, in);
+            if (st.activated)
+                want(ready ? kPcLodgeShop : kPcLodgeReady, 0, ready ? "not ready" : "ready");
+            b.y += 88.0f;
+        }
+        if (gone || (together && ready && v.readyS >= kAloneAfterS)) {
+            st = PcHubUiButton("alone", b, "Ride on alone", (mGone ? kPcUiDefault : 0) | (busy ? kPcUiDisabled : 0), "",
+                               mGone != 0, in);
             if (st.activated)
                 want(kPcLodgeAlone, 0, "ride on alone");
             b.y += 88.0f;
         }
-        const int still = ready || busy ? kPcUiDisabled : 0;
         st = PcHubUiButton("shop", b, "Shop", busy ? kPcUiDisabled : 0, "", false, in);
         const bool shop = st.activated;
         b.y += 88.0f;
-        // who rides on: the account's career, that rider's own attributes and gear (round K18)
-        const int ch = v.side[0].character;
-        st = PcUiItem("rider", b, kPcUiFlip | still, "");
-        PcUiBox(b, PcUiAlpha(0x40000000u, in), PcUiAlpha(0x40000000u, in), false, -12.0f, 0, 0.0f);
-        PcUiFocusBox(b, st.focus * in, st.shine, still != 0);
+        // who rides on: the account's career, that rider's own attributes and gear (round K18); not while ready
         char line[64];
-        snprintf(line, sizeof line, "<   %s   >", PcHubCharacterName(ch));
-        PcUiText(b.x + 0.5f * b.w, b.y + 19.0f, 30.0f, PcUiAlpha(still ? kPcUiMuted : kPcUiWhite, in), line,
-                 kPcUiAlignCentre);
-        if (st.flip && !still)
-            want(kPcLodgeRider, (ch + st.flip + kPcHubCharacters) % kPcHubCharacters, "another rider");
-        b.y += 88.0f;
+        if (!ready) {
+            const int ch = v.side[0].character, still = busy ? kPcUiDisabled : 0;
+            st = PcUiItem("rider", b, kPcUiFlip | still, "");
+            PcUiBox(b, PcUiAlpha(0x40000000u, in), PcUiAlpha(0x40000000u, in), false, -12.0f, 0, 0.0f);
+            PcUiFocusBox(b, st.focus * in, st.shine, still != 0);
+            snprintf(line, sizeof line, "<   %s   >", PcHubCharacterName(ch));
+            PcUiText(b.x + 0.5f * b.w, b.y + 19.0f, 30.0f, PcUiAlpha(still ? kPcUiMuted : kPcUiWhite, in), line,
+                     kPcUiAlignCentre);
+            if (st.flip && !still)
+                want(kPcLodgeRider, (ch + st.flip + kPcHubCharacters) % kPcHubCharacters, "another rider");
+            b.y += 88.0f;
+        }
         st = PcHubUiButton("end", b, "Leave session", busy ? kPcUiDisabled : 0, "", false, in);
         if (st.activated)
             mAsk = true;
-        b.y += 100.0f;
-        // what it waits for
-        if (v.note[0]) {
-            PcUiTextWrap(x, b.y, bw, 24.0f, PcUiAlpha(kPcUiAmber, in), v.note, 0);
-        } else if (v.saving || (busy && !mLeaving)) {
-            PcUiSpinner(x + 18.0f, b.y + 16.0f, 16.0f);
-            PcUiText(x + 48.0f, b.y, 26.0f, PcUiAlpha(kPcUiMuted, in), "Saving", 0);
-        } else if (ready && together) {
-            snprintf(line, sizeof line, "Waiting for %s", v.side[1].name);
-            Fit(x, b.y, 28.0f, bw, PcUiAlpha(kPcUiAmber, in), line, 0);
+        b.y += 88.0f;
+        // what it waits for, on a panel (the page's snow is light)
+        const bool saving = v.saving || (busy && !mLeaving), waits = ready && together;
+        if (v.note[0] || saving || waits) {
+            b.h = v.note[0] ? PcUiTextHeight(bw - 40.0f, 25.0f, v.note) + 32.0f : 64.0f;
+            PcUiPanel(b, in);
+            if (v.note[0]) {
+                PcUiTextWrap(x + 20.0f, b.y + 14.0f, bw - 40.0f, 25.0f, PcUiAlpha(kPcUiAmber, in), v.note, 0);
+            } else if (saving) {
+                PcUiSpinner(x + 36.0f, b.y + 32.0f, 16.0f);
+                PcUiText(x + 66.0f, b.y + 17.0f, 26.0f, PcUiAlpha(kPcUiWhite, in), "Saving", 0);
+            } else {
+                snprintf(line, sizeof line, "Waiting for %s", v.side[1].name);
+                Fit(x + 20.0f, b.y + 16.0f, 27.0f, bw - 40.0f, PcUiAlpha(kPcUiWhite, in), line, 0);
+            }
         }
         bool back = false;
         if (mAsk) {
@@ -392,6 +419,7 @@ struct cPCLodgeDuo : public cFEState {
 
     bool mLeaving;
     int mFrames, mLeaveFrame;
+    int mGone;                  ///< 1: the partner's connection was lost as the page opened (Ride on alone first)
     bool mAsk;                  ///< Leave session asked: its dialog
 };
 

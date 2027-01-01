@@ -1180,17 +1180,22 @@ def career_self_test():  # noqa: C901
                 sq = call(Q, "GET", "/v1/career/session")[1]["session"]
                 check(f"COLODGE: on alone: the gone partner's lodge stays for it ({st}, {sq['coop']})", st == 200
                       and sq["coop"].get("away") == "lodge" and sq.get("station") and "lodge" not in sq["coop"]
+                      and sq["station"].get("from") == cs.hash2
                       and len(cs.segments[-1].parts) == 1 and cs.segments[-1].acc is P)
             elif stage == 81:
+                came = cs.hash2
                 call(P, "POST", "/v1/career/session/lodge", {"menu": "lodge", "ready": True, "alone": True})
                 sq = call(Q, "GET", "/v1/career/session")[1]["session"]
                 check(f"COLODGE: on alone, the partner still shopping: its lodge stays ({sq['coop']})",
-                      sq["coop"].get("away") == "lodge" and sq.get("station") == {"location": 17, "arg": 4})
+                      sq["coop"].get("away") == "lodge"
+                      and sq.get("station") == {"location": 17, "arg": 4, "from": came})
                 h = cs.hash2
                 st, o = call(Q, "POST", "/v1/career/orders", {"character": 3, "base": h, "attributes": [1] + [0] * 6})
                 sq = wait(Q, lambda x: x and (x.get("order") or {}).get("state") in ("done", "refused"), 30)
                 check(f"COLODGE: ... and its order goes through ({st}, {sq and sq.get('order')})", sq is not None
                       and sq["order"]["state"] == "done" and cs.hash2 == career.CTM.store.row(Q.id)["hash"] != h)
+                check(f"COLODGE: ... the career it came in with still said ({sq and sq.get('station')})",
+                      sq is not None and sq["station"].get("from") == came != cs.hash2)
             elif stage == 82:
                 h = cs.hash
                 call(P, "POST", "/v1/career/orders", {"character": 4, "base": h, "attributes": [1] + [0] * 6})

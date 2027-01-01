@@ -1363,6 +1363,8 @@ struct HttpBackend : public PcHubBackend {
         int st = d.get(o, "station");           // round K6: parked at a station; the lodge's last order
         c.stationLocation = st >= 0 && d.n[st].type == Node::kObj ? d.num(st, "location", -1) : -1;
         c.stationArg = c.stationLocation >= 0 ? d.num(st, "arg", 0) : 0;
+        if (c.stationLocation >= 0)
+            d.str(st, "from", c.stationFrom, sizeof c.stationFrom);
         int od = d.get(o, "order");
         if (od >= 0 && d.n[od].type == Node::kObj) {
             c.orderId = d.num(od, "id", 0);

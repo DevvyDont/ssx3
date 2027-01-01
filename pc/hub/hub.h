@@ -1201,6 +1201,7 @@ struct PcHubCtm {
     // round K6: parked at a station (the world scripts' UserSelect: 4 a lodge's door, 3 a station's DJ; HUB.md 75)
     int stationLocation;        ///< -1: not at a station
     int stationArg;
+    char stationFrom[65];       ///< round COLODGE: in a lodge the partner rode on from: the career it came in with
     int orderId;                ///< the lodge's last order (0: none)
     int orderState;             ///< PcHubCtmOrderState
     char orderWhy[160];         ///< a refused order's reason (the shop job's)

@@ -687,6 +687,7 @@ class CtmSession:
         self.rejoin = set()                                 # lodge, joining), a lodge's door, its orders; back next
         self.standby = None                                 # round COFLOW: the next segment's server, waiting
         self.shared = None                                  # round COLODGE: both in the lodge (lodge_open)
+        self.came = {}                                      # ... account -> the career it came into its lodge with
 
     def members(self):
         """Round K9: the session's players (the partner too in co-op)."""
@@ -870,7 +871,7 @@ class CtmSession:
                     lodge = self.lodge.get(me.id)
                     out["next"] = {"kind": "world", "location": lodge["location"] if lodge else here, "start": -1}
                     if lodge:
-                        out["station"] = dict(lodge)
+                        out["station"] = self.station_of(me, lodge)
                     if self.order_by.get(me.id):
                         out["order"] = dict(self.order_by[me.id])
                 return out
@@ -881,7 +882,7 @@ class CtmSession:
         if self.state == "parked" and self.note:
             out["note"] = self.note
         if self.station is not None:
-            out["station"] = dict(self.station)
+            out["station"] = self.station_of(acc or self.acc, self.station)
         if self.partner is not None and self.order_by.get((acc or self.acc).id):
             out["order"] = dict(self.order_by[(acc or self.acc).id])    # (round K12: each member's own order)
         elif self.order is not None:
@@ -953,15 +954,22 @@ class CtmSession:
         career.ctm_sessions_keep()
         threading.Thread(target=self.cur.run, daemon=True).start()
 
+    def station_of(self, acc, st):
+        """Round COLODGE: station ST in ACC's view: `from`, the career it came into that lodge with (what is new stays new
+        when the partner has gone on without it, a restarted game included)."""
+        h = self.came.get(acc.id) if self.shared is None else None       # (both in it: coop.lodge says it)
+        return dict(st, **({"from": h} if h else {}))
+
     def lodge_open(self, loc, froms=None):
         """Round COLODGE, under LOCK: both riders are in the lodge at LOC (one asked at its door, the other said yes, or
         its player was gone): the session parked at that station, each with its own shop and orders, until both are ready
         (lodge_step). `from`: each career as it came in (the partner view's "new"); FROMS: a restarted hub's."""
         here = {a.id for a in self.members() if a.events is not None}
+        froms = froms or {a: h for a, h in self.came.items() if self.away.get(a) == "lodge"}    # (still in it)
         self.away, self.lodge = {}, {}          # (one who had dropped or stayed in a lodge: it is in this one with it)
         self.snapjoin, self.rejoin = {}, set()
         self.park("in the lodge", {"kind": "world", "location": loc, "start": -1}, {"location": loc, "arg": 4},
-                  {"from": {a.id: (froms or {}).get(a.id) or self.hash_of(a) for a in self.members()}, "menu": {},
+                  {"from": {a.id: froms.get(a.id) or self.hash_of(a) for a in self.members()}, "menu": {},
                    "ready": set(), "here": here, "since": time.monotonic()})
 
     def lodge_call(self, acc, menu, ready, alone):
@@ -992,6 +1000,7 @@ class CtmSession:
                or (career.CTM.equip.get(a.id) or {}).get("state") == "running" for a in going):
             return
         st = self.station
+        self.came = {a: h for a, h in sh["from"].items() if alone and a != alone.id}
         if alone:
             other = self.other(alone)
             here = other.id in sh["here"]
@@ -1036,6 +1045,8 @@ class CtmSession:
         lodge = next((self.lodge[a] for a in self.lodge if self.away.get(a) == "lodge"), None)
         if station is None and lodge is not None:
             station, nxt = dict(lodge), {"kind": "world", "location": lodge["location"], "start": -1}
+        self.came = (dict(shared["from"]) if shared else
+                     {a: h for a, h in self.came.items() if self.away.get(a) == "lodge"})
         self.away = {a: w for a, w in self.away.items() if w == "joining" and self.hash2 is None}
         self.lodge, self.rejoin, self.snapjoin = {}, set(), {}
         self.state, self.why, self.next, self.station = "parked", why, nxt, station

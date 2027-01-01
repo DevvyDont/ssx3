@@ -1329,11 +1329,16 @@ def orders(c):
     return len(c.log.all(r"lodge: stored: the career is", c.page))
 
 
-def buys(r, c, n=2, keys=True):
-    """C buys N points of Speed on the game's own screen, or its test steps did: stored while it is still in the shop.
-    @return the money before"""
+GEAR = "cross.none.none.none." * 4 + "none"     # Buy Gear: the first of each list, and Yes
+
+
+def buys(r, c, n=2, keys=""):
+    """C buys N points of Speed on the game's own screen from the lodge's menu, or what KEYS buy where it is: stored while
+    it is still in the shop. @return its summary before"""
     before, had = r.summary(c.name), orders(c)
     if keys:
+        c.send(f"press {keys} 30")
+    else:
         c.send("press down.none.down.none.down.none.none.cross 30")
         time.sleep(6)
         c.send("press " + "right.none." * (n - 1) + "right.none.none.cross.none.none.cross.none.none 30")
@@ -1342,6 +1347,34 @@ def buys(r, c, n=2, keys=True):
     r.step(f"{c.name} buys: in its career while it still shops", ok and now["money"] < before["money"],
            f"${before['money']} -> ${now['money']}, {list(now['attributes'].values())}")
     return before
+
+
+def shop_shows(r, c, label, attributes=True):
+    """C's shop screen shows its stored career: the money, and in Buy Attributes each attribute (read from the screen's
+    own texts)."""
+    since = c.log.mark()
+    c.send("states")
+    got = r.until(lambda: c.log.find(r"shop (\d+) shows \$([\d,]+)((?: \d+\.\d+)*)", since), 10)
+    now = r.summary(c.name)
+    want = [f"{v // 5}.{v % 5 * 2}" for v in now["attributes"].values()]
+    levels = got.group(3).split() if got else []
+    r.step(label, got and int(got.group(2).replace(",", "")) == now["money"]
+           and (levels == want if attributes else not levels), f"the screen {got.group(0) if got else 'says nothing'}; "
+           f"the store ${now['money']:,} {' '.join(want) if attributes else ''}")
+
+
+def refused(r, c, keys, label):
+    """C buys with KEYS while the service takes no orders: said, nothing paid. @return the refusal's log line"""
+    before, head, since = r.summary(c.name), r.careers()[c.name]["hash"], c.log.mark()
+    r.ctl.write_text("maintenance Back in a minute.\n")
+    time.sleep(2)
+    c.send(f"press {keys} 30")
+    ok = r.until(lambda: c.log.find(r"lodge: note: Not bought\. Try again in a minute\.", since), 40)
+    again = r.until(lambda: c.log.find(rf"the record is the hub's again \(career \w+, \${before['money']}\)", since), 20)
+    time.sleep(0.7)
+    r.ctl.write_text("maintenance off\n")
+    r.step(label, ok and again and r.careers()[c.name]["hash"] == head, ok.group(0) if ok else "not said")
+    time.sleep(3)
 
 
 def riders_page(r, c, up=0):
@@ -1463,12 +1496,17 @@ def lodgedrop(r):
     seg = lodge_in(r, b)
     if not seg:
         return
+    came = r.summary(b.name)["attributes"]
     buys(r, b)
     head = r.careers()[b.name]["hash"]
+    riders_page(r, a)
     b.kill()
     r.step(f"{b.name}'s game gone: {a.name}'s says so", r.until(lambda: r.hublog.find(
         rf"{b.name} is gone from the lodge"), 60), "")
     time.sleep(1.5)
+    a.shot("riders_page_dropped")               # (open already: its choices stay where they are)
+    a.send("hub focus:shop," + CLICK)
+    time.sleep(3)
     a.shot("partner_gone")
     riders_page(r, a)
     a.shot("riders_page_gone")
@@ -1492,6 +1530,11 @@ def lodgedrop(r):
     buys(r, b)
     riders_page(r, b, 3)
     b.shot("riders_page_riding")
+    b.send("states")
+    new = r.until(lambda: b.log.find(r"lodge: new since it came in: attributes((?: -?\d+){7}), items \d+", b.page), 10)
+    now = r.summary(b.name)["attributes"]
+    r.step("... what is new there is both visits' (the crash between them)", new and
+           [int(x) for x in new.group(1).split()] == [now[k] - came[k] for k in now], new.group(0) if new else "not said")
     ready(r, b)
     two = r.next_segment(nxt, 120)
     r.step("Ride on: both ride together again", two and two["riders"] == 2 and r.ridden(two),
@@ -1533,21 +1576,24 @@ def lodgewait(r):
     seg = lodge_in(r, a)
     if not seg:
         return
-    before = r.summary(b.name)["money"]
-    r.ctl.write_text("maintenance Back in a minute.\n")
-    time.sleep(2)
     b.send("press down.none.down.none.down.none.none.cross 30")
     time.sleep(6)
-    b.send("press right.none.none.cross.none.none.cross.none.none 30")
-    ok = r.until(lambda: b.log.find(r"lodge: note: Order refused.*", b.page), 40)
-    time.sleep(0.5)
+    shop_shows(r, b, "Buy Attributes shows the career")
+    refused(r, b, "right.none.none.cross.none.none.cross.none.none", "a refused order is said, nothing is paid")
     b.shot("order_refused")
-    r.ctl.write_text("maintenance off\n")
-    time.sleep(3)
-    r.step("a refused order is said, nothing is paid", ok and "Back in a minute" in ok.group(0)
-           and r.summary(b.name)["money"] == before, ok.group(0) if ok else "not said")
-    r.step("... and the shop has the career's money again", r.until(lambda: b.log.find(
-        rf"the record is the hub's again \(career \w+, \${before}\)", b.page), 15), f"${before}")
+    shop_shows(r, b, "... and the shop shows the stored career again")
+    buys(r, b, 1, "right.none.none.cross.none.none.cross.none.none")
+    shop_shows(r, b, "... and after the next purchase, which goes in")
+    b.shot("order_after_refusal")
+    b.send("press triangle.none.none.none.up.none.none.cross 30")       # (Buy Gear)
+    time.sleep(7)
+    shop_shows(r, b, "Buy Gear shows the career's money", False)
+    refused(r, b, GEAR, "a refused piece of gear the same")
+    shop_shows(r, b, "... its screen too", False)
+    buys(r, b, 1, GEAR)
+    shop_shows(r, b, "... and after the next one", False)
+    b.send("press " + "triangle.none.none.none." * 3 + "down.none.none.cross 30")     # (Buy Attributes again)
+    time.sleep(6)
     riders_page(r, a)
     ready(r, a)
     time.sleep(30)

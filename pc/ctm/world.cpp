@@ -1778,14 +1778,14 @@ void AskCard(PcCard* c, int kind, int key, int asks, const char* partner, const 
     char count[8];
     PcCountText(left, count, sizeof count);
     if (!asks) {
-        snprintf(c->line[0], sizeof c->line[0], "%s", partner);
+        snprintf(c->line[0], sizeof c->line[0], kind == 14 ? "%s wants to go in" : "%s", partner);
         snprintf(c->line[1], sizeof c->line[1], "%s", place);
         snprintf(c->buttons, sizeof c->buttons, "@cross %s   @triangle No   %s", kind == 13 ? "Join" : "Yes", count);
         c->sound = kind == 10 ? kPcUiTransport : kPcUiAsk;
         return;
     }
     snprintf(c->line[0], sizeof c->line[0], "%s", place);
-    c->dark = 2;
+    c->dark = kind == 14 && !out ? 0 : 2;       // (round COLODGE: at the lodge's door the wait is the news)
     c->key += out ? 2 << 24 : 1 << 24;
     if (out == kVoteBusy)
         snprintf(c->line[1], sizeof c->line[1], "%s is on a Big Challenge", partner);

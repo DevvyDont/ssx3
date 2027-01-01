@@ -36,19 +36,27 @@
 #include "be/beinterface.h"
 #include "be/beintbagt.h"
 #include "be/beintbolt.h"
+#include "be/beintecon.h"
 #include "be/beintnewrace.h"
 #include "be/beintplayer.h"
 #include "be/beintsavefile.h"
+#include "be/beintstat.h"
 #include "fe/fecustom.h"
 #include "fe/fereal.h"
 #include "fe/feridermanager.h"
+#include "fe/festatebuyattrib.h"
+#include "fe/festatecharequip.h"
 #include "fe/festatelodge.h"
+#include "fe/festateubertrick.h"
 #include "main/ssxapp.h"
 #include "ui/uiengine.h"
+#include "ui/uimenu.h"
 #include "ui/uiscreen.h"
 #include "ui/uistate.h"
 #include "ui/uistatestack.h"
+#include "ui/uitext.h"
 #include "ui/uithing.h"
+#include "util/locale.h"
 #include "../ctm/ctm.h"
 #include "../ctm/record.h"
 #include "../ctm/shop.h"
@@ -104,6 +112,8 @@ enum {
     kAskMs = 4000,              ///< the session asked again, a call without an effect repeated
     kLostMs = 12000,            ///< an order without an answer or an effect: made again (on the same career: once)
     kNoteMs = 8000,
+    kShopAttributes = 41,       ///< mHashName of the shop's screens that keep their own copy of the money
+    kShopTricks = 18,           ///< ... (Buy / Equip Gear: kFESTATE_CHAREQUIP)
     kFiles = 6
 };
 
@@ -145,6 +155,7 @@ struct Lodge {
     unsigned int sendMs;
     int orderId;                            ///< the session's order before it
     int sentCheat;
+    char refusal[64];                       ///< ... its note
     bool repin;                             ///< refused: the record as the hub has it, once its file is here
     int still;                              ///< frames since the record last changed
     bool checked;                           ///< ... and it was looked at since
@@ -489,14 +500,31 @@ const PcCtmCareer* File(const char* hash)
     return 0;
 }
 
-/** Item @p id of rider @p c by its name in the shop (plain text; only a category's name is a string's id). */
+/** Item @p id of rider @p c as the shop lists it, its category first: "Hair Styles: Skint" (an item's name is plain
+ *  text, a category's the id of a string in the game's language). */
 void ItemName(int c, int id, char* out, int size)
 {
     const tBEBoltDef* d = Def(c, id);
-    if (d && d->name && d->name[0])
-        snprintf(out, size, "%s", d->name);
+    const tBEBoltDef* kind = d;
+    while (kind && !(kind->flags & tBEBoltDef::kFlag_Category))
+        kind = kind->parentId != kind->id ? Def(c, kind->parentId) : 0;
+    const unsigned short* t = kind && kind->name && SSXApp && SSXApp->FELocale
+        ? SSXApp->FELocale->getStringByHash(GetHashValue32(kind->name)) : 0;
+    int n = 0;
+    for (; t && *t && n < size / 2; t++) {
+        if (*t < 0x80)
+            out[n++] = (char)*t;
+        else if (*t < 0x800)
+            out[n++] = (char)(0xC0 | *t >> 6), out[n++] = (char)(0x80 | (*t & 0x3F));
+    }
+    if (n > 1)                                  // (" ": no such text)
+        out[n++] = ':', out[n++] = ' ';
     else
-        snprintf(out, size, "Item %d", id);
+        n = 0;
+    if (d && d->name && d->name[0])
+        snprintf(out + n, size - n, "%s", d->name);
+    else
+        snprintf(out + n, size - n, "Item %d", id);
 }
 
 /** What record @p now owns and @p was did not, into side @p p (what an item brings along left out, as in the order). */
@@ -562,15 +590,100 @@ void OrderIn(const char* hash)
     gL.checked = false;
 }
 
-void Refused(const char* why)
+/** The order is refused (@p error a PcHubError of its call, or 0; @p why the hub's or its shop job's words, for the
+ *  log): said in plain words; the record and the shop's screen go back to the stored career (Repin). */
+void Refused(int error, const char* why)
 {
-    char line[160];
-    snprintf(line, sizeof line, "Order refused: %.120s", why && why[0] ? why : "not taken");
-    Note(line);
+    static const struct { const char* in; const char* say; } kSay[] = {
+        {"too little money", "Too little money."},
+        {"at the maximum", "It is at the maximum."},
+        {"owned already", "You own it already."},
+        {"not for sale", "It isn't sold here."},
+        {"sold in store", "It isn't sold here."},
+        {"not offered", "It isn't sold here."},
+        {"is locked", "This shop is still locked."},
+        {"worn", "That gear doesn't go together."},
+    };
+    const char* say = error == kPcHubMaintenance ? "Try again in a minute." : "Try again.";
+    for (unsigned i = 0; !error && why && i < sizeof kSay / sizeof kSay[0]; i++)
+        if (strstr(why, kSay[i].in)) {
+            say = kSay[i].say;
+            break;
+        }
+    HostLog("hub", "lodge: order refused (error %d): %s", error, why && why[0] ? why : "no reason given");
+    snprintf(gL.refusal, sizeof gL.refusal, "Not bought. %s", say);
+    Note(gL.refusal);
     gL.sending = false;
     gL.repin = true;
     if (gL.goal != kPcLodgeShop)
         PcLodgeWant(kPcLodgeShop, 0);
+}
+
+/**
+ * The record changed under shop screen @p top: what it shows is its own copy (taken when it opened: the money, the
+ * attributes' points, the list of what is for sale, the equip points), so that is taken again and drawn as the screen
+ * draws it after a purchase. The lodge's own menu and the riders' page read the record.
+ */
+void ShopAgain(cUIState* top)
+{
+    cBEStatInterface* stats = (cBEStatInterface*)cBEStatInterface::getThis();
+    stats->discard();                           // (the working attributes: from the record)
+    cBEEconInterface* econ = (cBEEconInterface*)cBE_getInterface_Fv(cBE_getBE(), kInt_Economy);
+    if (top->mHashName == kShopAttributes) {
+        cFEStateBuyAttrib* shop = static_cast<cFEStateBuyAttrib*>(top);
+        for (int i = 0; i < 7; i++) {
+            shop->mExperience[i] = stats->getStatFromProfile(0, cFEStateBuyAttrib::attributeOrder[i]);
+            shop->mExperienceLevel[i] = shop->mExperience[i] / 5;
+            shop->mPotentialExperience[i] = 0;
+            char name[16];
+            snprintf(name, sizeof name, "cost%d", i);
+            if (cUIThing* cost = shop->mpAttribScreen->getObjectByHashName(GetHashValue32(name)))
+                cost->setVisible(1);            // (updateCostPerLevel only hides it, at the top level)
+        }
+        shop->mTotalCost = 0;
+        shop->mBank = econ->getMoney(0, gL.character);
+        shop->updateTotalCost();
+        shop->updateLevels();
+        shop->updateCostPerLevel();
+        shop->updateExperienceDisplay();
+        shop->updateBank();
+    } else if (top->mHashName == kFESTATE_CHAREQUIP) {
+        cFEStateCharEquip* shop = static_cast<cFEStateCharEquip*>(top);
+        shop->mMoneyAvailable = econ->getMoney(0, gL.character);
+        shop->mCurrentPolyCount = ((cBEBoltInterface*)cBE_getInterface_Fv(cBE_getBE(), kInt_Bolt))
+                                      ->getUsedEquipPoints(0, gL.character);
+        shop->buildItemList(shop->mCategoryStack[shop->mCurrentStackPos]);
+        shop->redrawRows(1, 1);
+        shop->updateBankWidget();
+        if (!shop->isInStore())
+            shop->updatePolyBar();
+        shop->updateCharacterModel();
+    } else if (top->mHashName == kShopTricks) {
+        cFEStateUberTrick* shop = static_cast<cFEStateUberTrick*>(top);
+        if (shop->mpMainMenu && shop->mpMainMenu->mpSelected && shop->mpMainMenu->mpSelected->getMiscData() != -1) {
+            shop->updateTrickMenu();
+            if (shop->mpTrickMenu && shop->mpTrickMenu->mpSelected)
+                shop->updateTrickMenuEntry();
+        }
+    }
+}
+
+/** After a refusal: the record as the hub has it, and the shop's screen with it. Not while a question of the shop's is
+ *  up (its Yes buys from the list it was asked on) or a screen opens. @return true when done */
+bool Repin(const PcHubCtm& s)
+{
+    char err[200];
+    const PcCtmCareer* c = File(s.career);
+    if (!c || !gL.top || gL.top->mAttrBits.mIsPopup || gL.topFrames <= kTopFrames)
+        return false;
+    gL.repin = false;
+    if (memcmp(gSentRec, Live(), sizeof gSentRec))
+        Note(gL.refusal);                       // (bought since: not that either)
+    if (!PinCareer(c, s.career, gL.character, err, sizeof err))
+        HostLog("hub", "lodge: the career did not pin again (%s)", err);
+    ShopAgain(gL.top);
+    HostLog("hub", "lodge: the record is the hub's again (career %.12s, $%d)", s.career, Live()->mMoney);
+    return true;
 }
 
 /**
@@ -580,21 +693,13 @@ void Refused(const char* why)
 bool Stored(const PcHubCtm& s, bool rest)
 {
     const unsigned int now = PcHubNowMs();
-    if (gL.repin) {
-        char err[200];
-        const PcCtmCareer* c = File(s.career);
-        if (!c)
-            return false;
-        gL.repin = false;
-        if (!PinCareer(c, s.career, gL.character, err, sizeof err))
-            HostLog("hub", "lodge: the career did not pin again (%s)", err);
-        HostLog("hub", "lodge: the record is the hub's again (career %.12s, $%d)", s.career, Live()->mMoney);
-    }
+    if (gL.repin && !Repin(s))
+        return false;
     if (gL.sending) {
         if (strcmp(s.career, gL.base) && s.orderState != kPcHubCtmOrderRunning)
             OrderIn(s.career);
         else if (s.orderId != gL.orderId && s.orderState == kPcHubCtmOrderRefused)
-            Refused(s.orderWhy);
+            Refused(0, s.orderWhy);
         else if (s.orderState != kPcHubCtmOrderRunning && now - gL.sendMs > kLostMs) {
             HostLog("hub", "lodge: no word of the order: made again");
             gL.sending = false;
@@ -620,7 +725,8 @@ bool Stored(const PcHubCtm& s, bool rest)
     const int o = OrderJson((const cBECharProfileDB*)gL.start, r, gL.character, forge, json, sizeof json);
     gL.checked = true;
     if (o < 0) {
-        Refused("a change no shop makes");
+        memcpy(gSentRec, r, sizeof gSentRec);
+        Refused(0, "a change no shop makes");
         return false;
     }
     if (!o)
@@ -704,7 +810,7 @@ void SharedFrame()
         if (gL.sending && ev.request == gL.sent) {
             HostLog("hub", "lodge: the order's call: error %d", ev.error);
             if (ev.error != kPcHubUnreachable)  // (no answer: it may have gone in: the session says)
-                Refused(text);
+                Refused(ev.error, text);
         } else if (gL.goalReq && ev.request == gL.goalReq) {
             gL.goalReq = 0;
             HostLog("hub", "lodge: call for goal %d: error %d", gL.goal, ev.error);
@@ -765,7 +871,9 @@ void SharedFrame()
     v.side[0].menu = gL.menu;
     v.side[0].ready = gL.goal == kPcLodgeReady && s.lodge.on && s.lodge.ready[0];
     if (gL.frames % 10 == 0 || !v.side[0].haveNow)
-        Records(0, gL.character, s.lodge.on ? s.lodge.from[0] : gL.from, 0, (const unsigned char*)Live());
+        Records(0, gL.character,
+                s.lodge.on ? s.lodge.from[0] : s.stationFrom[0] ? s.stationFrom : gL.from, 0,
+                (const unsigned char*)Live());
     if (!v.partner)
         return;
     snprintf(v.side[1].name, sizeof v.side[1].name, "%s", s.partner);
@@ -1000,6 +1108,40 @@ void PcHubOnlineCustomizeLeave(void)
 
 int cListNode_isSentinel(cListNode*) __asm__("isSentinel__9cListNode");
 
+/** Round COLODGE (a test): what is new since this player came in, as the riders' page marks it; what the shop screen
+ *  @p top shows, read from its texts: the money, and the attributes in the record's order. */
+static void ShopShown(cUIState* top)
+{
+    if (!gL.on || !top)
+        return;
+    const PcLodgeSide& me = gView.side[0];
+    if (gL.shared && me.haveWas && me.haveNow) {
+        const int *was = me.was.attributes, *now = me.now.attributes;
+        HostLog("test", "lodge: new since it came in: attributes %d %d %d %d %d %d %d, items %d", now[0] - was[0],
+                now[1] - was[1], now[2] - was[2], now[3] - was[3], now[4] - was[4], now[5] - was[5], now[6] - was[6],
+                me.items);
+    }
+    cUIScreen* screen = top->mHashName == kShopAttributes ? static_cast<cFEStateBuyAttrib*>(top)->mpAttribScreen
+                                                          : static_cast<cUIScreen*>(top->mScreens.first());
+    const char* money = top->mHashName == kShopAttributes ? "CurrentMoney"
+                        : top->mHashName == kFESTATE_CHAREQUIP ? "1right"
+                        : top->mHashName == kShopTricks ? "have_num" : 0;
+    cUIText* t = screen && money ? (cUIText*)screen->getObjectByHashName(GetHashValue32(money)) : 0;
+    if (!t)
+        return;
+    char shown[7][16] = {"", "", "", "", "", "", ""}, name[16], line[120] = "";
+    for (int i = 0; top->mHashName == kShopAttributes && i < 7; i++) {
+        snprintf(name, sizeof name, "lvl%d", i);
+        cUIText* lvl = (cUIText*)screen->getObjectByHashName(GetHashValue32(name));
+        const int a = cFEStateBuyAttrib::attributeOrder[i];
+        if (lvl && a >= 0 && a < 7)
+            snprintf(shown[a], sizeof shown[a], "%s", lvl->getAsciiString());
+    }
+    for (int i = 0, n = 0; shown[0][0] && i < 7; i++)
+        n += snprintf(line + n, sizeof line - n, " %s", shown[i]);
+    HostLog("test", "shop %d shows %s%s", top->mHashName, t->getAsciiString(), line);
+}
+
 /** Round K15 (pc/testctl.cpp's states): the front end's state stack, in the log. */
 extern "C" void PcHubTestStates(void)
 {
@@ -1011,6 +1153,7 @@ extern "C" void PcHubTestStates(void)
                 (int)s->mAttrBits.mMode, s->mAttrBits.mEnabled ? "on" : "off",
                 s->mAttrBits.mVisible ? "shown" : "hidden", s->mpScreen ? "yes" : "none");
     }
+    ShopShown(ui ? static_cast<cUIState*>(ui->mStateStack.mStack.first()) : 0);
 }
 
 int PcHubLodgeOrderRequest(void)

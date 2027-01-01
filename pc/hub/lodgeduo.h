@@ -19,7 +19,7 @@ struct PcLodgeSide {
     int character;              ///< -1: not known
     PcHubCtmRider was, now;     ///< as it came in, and now
     bool haveWas, haveNow;
-    char item[kPcLodgeItems][40];   ///< bought since it came in
+    char item[kPcLodgeItems][64];   ///< bought since it came in ("Hair Styles: Skint")
     int items;                  ///< ... how many (more than the names kept)
     int menu;                   ///< PcHubLodgeMenu (-1: not said)
     bool ready;
