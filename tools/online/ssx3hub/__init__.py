@@ -6,6 +6,8 @@ Players and what they wear
     presence.py         riders gone silent, and what a restarted game left behind
     gear.py             looks, uber tricks, cheat characters
     profiles.py         a rider's profile; levels.py: XP, levels and what they unlock
+    achievements.py     the achievements' rules; achievement_store.py: their steps, XP and rewards, stored and served;
+                        achievement_list.py: the list itself (achievements.json)
     social.py           friends, blocks, presence, Recent riders; parties.py: parties and invites
 Getting into a race
     courses.py          the course table, events, formats and rules; trackpacks.py: the imported courses
@@ -30,5 +32,5 @@ A name of another file is written with its file, `races.start_race(...)`, `core.
 are set again at run time (core.ARGS, core.S, records.RECORDS, career.CTM ...) and the tests replace others, which a
 copied name would not see; and these files need each other in circles, which only works when a name is looked up at the
 call. What a file reads while it loads (a table made from COURSES, a base class) comes from a file that does not lead
-back to it: core, courses, trackpacks, server_exe and tokens load on their own.
+back to it: core, courses, trackpacks, server_exe, tokens and achievement_list load on their own.
 """

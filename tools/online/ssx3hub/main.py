@@ -512,6 +512,8 @@ def serve(ap):
     ranked_queue.ranked_startup()               # round R2: --ranked-level, the ranked queue's memory
     trackpacks.packs_load(core.ARGS.packs)      # round TO: the Track Packs catalogue and its boards
     achievement_store.startup(records.RECORDS)  # round ACHUB: the history's achievements (first start), what is missing
+    if core.ARGS.ctm and core.ARGS.exe:
+        threading.Thread(target=career.ctm_sold_items, daemon=True).start()     # (once; Walk-in Closet's list)
     isrv = internal_api.internal_start() if core.ARGS.internal_sock else None  # round LB2: the website's internal API
     if core.ARGS.admin_sock:
         threading.Thread(target=admin.admin_serve, args=(admin.admin_listen(core.ARGS.admin_sock),),

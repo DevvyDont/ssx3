@@ -386,13 +386,16 @@ def signature_moves(c):
 
 @rule("walk-in-closet", "career")
 def walk_in_closet(c):
-    """The items the lodges sell for a rider (sold_items), by the rider nearest to all of them."""
+    """The items the lodges sell for a rider (career.ctm_sold_items), by the rider with the most of them; one with every
+    item of its own goes first (the riders' lists are not equally long)."""
     sold = meta_json(c.db, SOLD_META) or {}
     best = (0, None)
     for name, r in (c.career["characters"] if c.career else {}).items():
         items = set(sold.get(name, []))
         have = len(items & set(r["owned"]))
-        if items and (have, -len(items)) > (best[0], -(best[1] or 1 << 30)):
+        if items and have == len(items):
+            return have, have
+        if items and have > best[0]:
             best = (have, len(items))
     return best
 

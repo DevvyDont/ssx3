@@ -182,11 +182,17 @@ def rederive(db, aid, now, history=0, seen=1):
     caller's transaction, before levels.level_write. Steps that come back after an undone void are not news (SEEN).
     @return whether a step came or went"""
     agg, got = derive(db, aid)
-    have = {k for k in steps_of(db, aid) if k[0] in achievements.RULES and k[0] not in achievements.KEPT}
+    stored = steps_of(db, aid)
+    have = {k for k in stored if k[0] in achievements.RULES and k[0] not in achievements.KEPT}
     for k in sorted(have - set(got)):
         step_drop(db, aid, k)
     for k in sorted(set(got) - have, key=lambda k: (got[k], k)):
         step_put(db, aid, k, got[k], history, seen)
+    for k in have & set(got):                   # (earned by another event now: its date)
+        if stored[k] != got[k]:
+            db.execute("UPDATE ach_steps SET at = ? WHERE account_id = ? AND id = ? AND step = ?", (got[k], aid, *k))
+            db.execute("UPDATE xp_events SET at = ? WHERE account_id = ? AND run_key = ? AND source = ?",
+                       (got[k], aid, xp_key(k), REASON))
     state_write(db, aid, agg, run_sig(db, aid), now)
     changed = have != set(got)
     if changed:
@@ -563,6 +569,19 @@ def shown_ok(db, aid, ids):
     have = {k[0] for k in steps_of(db, aid)} | {r[0] for r in db.execute(
         "SELECT id FROM unlocks WHERE account_id = ? AND kind = 'title'", (aid,)) if r[0] in SPECIAL}
     return len(ids) <= SHOWN_MAX and len(set(ids)) == len(ids) and all(isinstance(i, str) and i in have for i in ids)
+
+
+def export(acc):
+    """ACC's part of its data export: each step with its date, its counters, and the ones a heat's line gave."""
+    rec = records.RECORDS
+    if rec is None:
+        return {"steps": [], "counters": {}, "heats": []}
+    with rec.mu:
+        return {"steps": [{"id": k[0], "step": k[1], "at": records.iso(at)}
+                          for k, at in sorted(steps_of(rec.db, acc.id).items(), key=lambda x: (x[1], x[0]))],
+                "counters": state_of(rec.db, acc.id),
+                "heats": [{"run_key": r["run_key"], "heat": r["heat"], **json.loads(r["data"])} for r in rec.db.execute(
+                    "SELECT * FROM ach_feats WHERE account_id = ? ORDER BY run_key, heat", (acc.id,))]}
 
 
 def forget(db, aid):

@@ -3,10 +3,10 @@ import time
 
 from .. import core
 from . import (
-    helpers, test_alpha, test_career, test_career_boards, test_career_medals, test_career_peak, test_courses,
-    test_inputlogs, test_internal_api, test_levels, test_matchmaking, test_parties, test_presence, test_ranked,
-    test_rated, test_records, test_replays, test_sandbox, test_signin, test_social, test_spectators, test_tokens,
-    test_trackpacks, test_trackvote)
+    helpers, test_achievements, test_alpha, test_career, test_career_boards, test_career_medals, test_career_peak,
+    test_courses, test_inputlogs, test_internal_api, test_levels, test_matchmaking, test_parties, test_presence,
+    test_ranked, test_rated, test_records, test_replays, test_sandbox, test_signin, test_social, test_spectators,
+    test_tokens, test_trackpacks, test_trackvote)
 
 SUITES = (test_tokens.self_test, test_signin.auth_self_test, test_presence.presence_self_test,
           test_alpha.alpha_self_test, test_courses.tracks_self_test, test_records.records_self_test,
@@ -15,7 +15,8 @@ SUITES = (test_tokens.self_test, test_signin.auth_self_test, test_presence.prese
           test_sandbox.sandbox_self_test, test_trackpacks.packs_self_test, test_social.social_self_test,
           test_parties.party_self_test, test_matchmaking.matchmaking_self_test, test_trackvote.trackvote_self_test,
           test_spectators.spectators_self_test, test_career.career_self_test, test_career_boards.ctm_boards_self_test,
-          test_career_peak.ctm_peak_self_test, test_career_medals.ctm_medals_self_test)
+          test_career_peak.ctm_peak_self_test, test_career_medals.ctm_medals_self_test,
+          test_achievements.achievements_self_test)
 
 
 def run():

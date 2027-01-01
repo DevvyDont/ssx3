@@ -4,6 +4,7 @@ join, and the start, recovery and stop of its sessions (docs/online/CTM3_TECH.md
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -12,7 +13,9 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from . import accounts, career_boards, career_sessions, career_store, core, gear, parties, records
+from . import (
+    accounts, achievement_store, achievements, career_boards, career_sessions, career_store, core, gear, parties,
+    records)
 
 
 CTM = None                  # the CtmHub with --ctm (None: no career calls)
@@ -71,6 +74,45 @@ def ctm_new_career_job(ident):
     core.log(f"ctm: the new career job made {m.group(1)[:12]} in {time.monotonic() - t0:.1f} s"
              + (" (the totals kept)" if totals else " (no totals line)"))
     return data, ""
+
+
+CTM_SOLD_RE = re.compile(r"\[ctm\] shop list: item (\d+) category -?\d+ store ([123]) price \$([1-9]\d*) ")
+
+
+def ctm_sold_items():
+    """Round ACHUB (Walk-in Closet): what the three lodges sell to each rider, from the box's disc: the shop job's list
+    (SSX3_CTM_SHOP_LIST) on the new career's template, a job per rider, once (meta career_sold: {the rider's name as
+    in a career's summary: item ids}), then the careers' achievements again. Without it the achievement stays at 0. In
+    a thread of its own at the hub's start: about 5 s a rider. @return the table, or None"""
+    key, tmpl = achievements.SOLD_META, CTM.store.meta("career_new")
+    if CTM.store.meta(key) or not tmpl:
+        return None                             # (kept; or no career made yet: the next start)
+    data, sold, t0 = CTM.store.file(tmpl["hash"]), {}, time.monotonic()
+    for c, name in enumerate(career_store.career_rec().CHARACTERS[:10]):
+        d = os.path.join(core.ARGS.runs, f"ctm_sold{c}" + time.strftime("_%Y%m%d-%H%M%S"))
+        careers, out = os.path.join(d, "careers"), os.path.join(d, "out")
+        os.makedirs(careers, exist_ok=True)
+        os.makedirs(out, exist_ok=True)
+        with open(os.path.join(careers, tmpl["hash"] + ".ssx3car"), "wb") as f:
+            f.write(data or b"")
+        with open(os.path.join(d, "order.txt"), "w", newline="\n") as f:
+            f.write(f"ssx3shop 1\nbase {tmpl['hash']}\ncharacter {c}\nstation 17\n")
+        with CTM.job:                           # (a new rider's career waits for one job at most)
+            code, text = ctm_job(d, {"SSX3_CTM_SHOP": os.path.join(d, "order.txt"), "SSX3_CAREER_DIR": careers,
+                                     "SSX3_CAREER_OUT": out, "SSX3_CTM_SHOP_LIST": "1"})
+        sold[name.lower()] = sorted({int(m.group(1)) for m in CTM_SOLD_RE.finditer(text or "")})
+        if code != 0 or not sold[name.lower()]:
+            core.log(f"ctm: what the lodges sell to {name}: the shop job failed (exit {code}; see {d}): Walk-in "
+                     "Closet waits for the hub's next start")
+            return None
+        shutil.rmtree(d, ignore_errors=True)
+    CTM.store.meta_set(key, sold)
+    core.log(f"ctm: what the lodges sell: {min(map(len, sold.values()))} to {max(map(len, sold.values()))} items a "
+             f"rider ({time.monotonic() - t0:.0f} s)")
+    with CTM.store.mu:
+        aids = [r[0] for r in CTM.store.db.execute("SELECT account_id FROM careers")]
+    achievement_store.source_changed("career", aids)
+    return sold
 
 
 def ctm_order_check(body, sess, mine=None):

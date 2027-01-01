@@ -5786,6 +5786,50 @@
                 ]
               }
             ]
+          },
+          "achievements": {
+            "type": "object",
+            "description": "Round ACHUB. An older hub omits it.",
+            "properties": {
+              "steps": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "step": {
+                      "type": "integer"
+                    },
+                    "at": {
+                      "$ref": "#/components/schemas/Time"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "step",
+                    "at"
+                  ]
+                }
+              },
+              "counters": {
+                "type": "object",
+                "additionalProperties": true
+              },
+              "heats": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            },
+            "required": [
+              "steps",
+              "counters",
+              "heats"
+            ]
           }
         },
         "required": [
@@ -6007,6 +6051,10 @@
           "hidden": {
             "type": "boolean",
             "description": "Stats hidden from this viewer (all until the import)."
+          },
+          "look": {
+            "$ref": "#/components/schemas/Look",
+            "description": "Round ACHUB. An older hub omits it."
           }
         },
         "required": [
@@ -6892,6 +6940,48 @@
               "integer",
               "null"
             ]
+          },
+          "trail": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Round ACHUB: an owned id; null: none."
+          },
+          "nameplate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Round ACHUB: an owned id; null: none."
+          },
+          "mark": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Round ACHUB: an owned id; null: none."
+          },
+          "card": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Round ACHUB: an owned id; null: none."
+          },
+          "banner_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Round ACHUB: an owned achievement banner, shown instead of `banner`."
+          },
+          "shown": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Round ACHUB: up to three achievements the rider has."
           }
         },
         "required": [
@@ -6925,6 +7015,22 @@
                 },
                 "xp": {
                   "type": "integer"
+                },
+                "achievement": {
+                  "type": "object",
+                  "description": "Round ACHUB: reason `achievement` (run_key null).",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "step": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "step"
+                  ]
                 }
               },
               "required": [
@@ -6978,6 +7084,41 @@
                 "items": {
                   "type": "integer"
                 }
+              },
+              "banner_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Round ACHUB. An older hub omits it."
+              },
+              "trails": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Round ACHUB. An older hub omits it."
+              },
+              "nameplates": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Round ACHUB. An older hub omits it."
+              },
+              "marks": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Round ACHUB. An older hub omits it."
+              },
+              "cards": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Round ACHUB. An older hub omits it."
               }
             },
             "required": [
@@ -7084,6 +7225,10 @@
           },
           "private": {
             "$ref": "#/components/schemas/ProfilePrivate"
+          },
+          "achievements": {
+            "$ref": "#/components/schemas/Achievements",
+            "description": "Round ACHUB. An older hub omits it."
           }
         },
         "required": [
@@ -7185,6 +7330,48 @@
               "null"
             ],
             "description": "One of the rider's own runs; null: none."
+          },
+          "trail": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Round ACHUB: an owned id; null: none."
+          },
+          "nameplate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Round ACHUB: an owned id; null: none."
+          },
+          "mark": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Round ACHUB: an owned id; null: none."
+          },
+          "card": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Round ACHUB: an owned id; null: none."
+          },
+          "banner_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Round ACHUB: an owned achievement banner, shown instead of `banner`."
+          },
+          "shown": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Round ACHUB: up to three achievements the rider has."
           }
         },
         "required": [],
@@ -7262,7 +7449,11 @@
             "enum": [
               "title",
               "frame",
-              "banner"
+              "banner",
+              "trail",
+              "nameplate",
+              "mark",
+              "card"
             ]
           },
           "id": {
@@ -7696,6 +7887,170 @@
         "required": [
           "replay",
           "changed"
+        ]
+      },
+      "Look": {
+        "type": "object",
+        "description": "Round ACHUB: what a rider shows, a reward's id a kind; a kind is left out for none. `banner`: an achievement's id, or a level banner's number as text.",
+        "properties": {
+          "banner": {
+            "type": "string"
+          },
+          "trail": {
+            "type": "string"
+          },
+          "nameplate": {
+            "type": "string"
+          },
+          "mark": {
+            "type": "string"
+          },
+          "card": {
+            "type": "string"
+          }
+        }
+      },
+      "Achievements": {
+        "type": "object",
+        "description": "Round ACHUB (ACHIEVEMENTS.md 14): ids and numbers only; names, texts and steps are in tools/online/ssx3hub/achievements.json. Hidden from others: what is earned, without dates or progress.",
+        "properties": {
+          "set": {
+            "type": "integer",
+            "description": "The list's version."
+          },
+          "bars": {
+            "type": "object",
+            "properties": {
+              "main": {
+                "type": "object",
+                "properties": {
+                  "done": {
+                    "type": "integer"
+                  },
+                  "of": {
+                    "type": "integer"
+                  },
+                  "steps": {
+                    "type": "integer"
+                  },
+                  "of_steps": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "done",
+                  "of",
+                  "steps",
+                  "of_steps"
+                ]
+              },
+              "tricky": {
+                "type": "object",
+                "properties": {
+                  "done": {
+                    "type": "integer"
+                  },
+                  "of": {
+                    "type": "integer"
+                  },
+                  "steps": {
+                    "type": "integer"
+                  },
+                  "of_steps": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "done",
+                  "of",
+                  "steps",
+                  "of_steps"
+                ]
+              },
+              "ssx": {
+                "type": "object",
+                "properties": {
+                  "done": {
+                    "type": "integer"
+                  },
+                  "of": {
+                    "type": "integer"
+                  },
+                  "steps": {
+                    "type": "integer"
+                  },
+                  "of_steps": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "done",
+                  "of",
+                  "steps",
+                  "of_steps"
+                ]
+              }
+            },
+            "required": [
+              "main",
+              "tricky",
+              "ssx"
+            ]
+          },
+          "list": {
+            "type": "object",
+            "description": "An achievement's id to its progress.",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "n": {
+                  "type": "integer",
+                  "description": "Progress toward the next step, in that step's unit."
+                },
+                "step": {
+                  "type": "integer",
+                  "description": "Steps done."
+                },
+                "at": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer"
+                  },
+                  "description": "Unix time of each step done."
+                },
+                "of": {
+                  "type": "integer",
+                  "description": "The last step's goal where the list leaves it open."
+                }
+              },
+              "required": [
+                "n",
+                "step",
+                "at"
+              ]
+            }
+          },
+          "special": {
+            "type": "object",
+            "description": "A special title's id to when it was earned (unix; 0 while hidden).",
+            "additionalProperties": {
+              "type": "integer"
+            }
+          },
+          "shown": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Up to three the rider chose to show."
+          }
+        },
+        "required": [
+          "set",
+          "bars",
+          "list",
+          "special",
+          "shown"
         ]
       }
     }

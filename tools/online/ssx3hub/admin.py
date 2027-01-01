@@ -9,8 +9,8 @@ import struct
 import time
 
 from . import (
-    accounts, career, core, courses, discord_signin, races, ranked_queue, ranked_rating, records, replays, signin,
-    social, trackpacks, trackvote)
+    accounts, achievement_store, career, core, courses, discord_signin, races, ranked_queue, ranked_rating,
+    records, replays, signin, social, trackpacks, trackvote)
 
 
 def find_accounts(what):
@@ -443,6 +443,31 @@ def adm_ranked(w, rest):
             "SEASON REASON | replay SEASON [--dry-run] | repeats [N] | show WHO")
 
 
+def adm_achievements(w, rest):
+    """Round ACHUB: `achievements WHO`: its steps and bars; `achievements set-back WHO UNIX`: after a moderator put its
+    career back to how it was at UNIX: what the career gave since and no longer has goes, with its XP and rewards."""
+    usage = "achievements: WHO | set-back WHO UNIX"
+    if records.RECORDS is None:
+        return "achievements: the records are off"
+    back = bool(w) and w[0] == "set-back"
+    if not w or back and (len(w) < 3 or not w[-1].isdigit()):
+        return usage
+    acc, why = find_one(" ".join(w[1:-1]) if back else rest.strip())
+    if acc is None:
+        return f"achievements: {why}"
+    if back:
+        gone = achievement_store.career_set_back(records.RECORDS, acc.id, int(w[-1]))
+        return f"achievements set-back {acc.name or acc.id}: {len(gone)} step(s) gone" + "".join(
+            f"\n  {a} {s}" for a, s in gone)
+    with records.RECORDS.mu:
+        got = achievement_store.achievements_json(records.RECORDS.db, acc.id, acc.prefs or {})
+    bars = ", ".join(f"{b} {v['done']} of {v['of']} ({v['steps']} of {v['of_steps']} steps)"
+                     for b, v in got["bars"].items())
+    return f"achievements {acc.name or acc.id}: {bars}" + "".join(
+        f"\n  {i}: {v['step']} done, {v['n']}" + (f" of {v['of']}" if v.get("of") else "")
+        for i, v in got["list"].items() if v["step"] or v["n"])
+
+
 def adm_social(w, rest):
     """`social WHO`: counts only (friends, requests in and out, blocks made, blocked by); `social clear-requests WHO`:
     the rider's outgoing requests dropped."""
@@ -501,7 +526,8 @@ ADMIN_COMMANDS = {"help": adm_help, "status": adm_status, "invite": adm_invite, 
                   "uninvite": adm_uninvite, "accounts": adm_accounts, "kick": adm_kick, "ban": adm_ban,
                   "unban": adm_unban, "delete": adm_delete, "maintenance": adm_maintenance,
                   "max-races": adm_max_races, "races": adm_races, "records": adm_records, "packs": adm_packs,
-                  "replays": adm_replays, "ranked": adm_ranked, "social": adm_social, "ctm": adm_ctm}
+                  "replays": adm_replays, "ranked": adm_ranked, "social": adm_social, "ctm": adm_ctm,
+                  "achievements": adm_achievements}
 
 
 # ---- the admin socket ----

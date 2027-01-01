@@ -17,8 +17,8 @@ import urllib.parse
 import urllib.request
 
 from . import (
-    accounts, admin, api, career, career_boards, core, courses, discord_signin, http_server, levels, profiles, races,
-    ranked_queue, records, replays, signin, social)
+    accounts, achievement_store, admin, api, career, career_boards, core, courses, discord_signin, http_server,
+    levels, profiles, races, ranked_queue, records, replays, signin, social)
 
 
 # ---- how it is reached, and what it promises (docs/online/WEB.md 3.5 H2-H6; HUB.md section 40) ----
@@ -316,7 +316,8 @@ def export_json(acc):
                       for e in records.RECORDS.db.execute(
                               "SELECT * FROM xp_events WHERE account_id = ? ORDER BY at, id",
                               (acc.id,))]
-            unlocks = [{"kind": u["kind"], "id": u["id"], "at": records.iso(u["at"])}
+            unlocks = [{"kind": u["kind"] if u["kind"] != achievement_store.BANNER_DB else "banner", "id": u["id"],
+                        "at": records.iso(u["at"])}
                        for u in records.RECORDS.db.execute(
                                "SELECT * FROM unlocks WHERE account_id = ? ORDER BY at, kind, id",
                                (acc.id,))]
@@ -340,6 +341,7 @@ def export_json(acc):
                              "SELECT s.code, r.run_key, s.saved_at FROM replay_saves s JOIN replays "
                              "r ON r.code = s.code WHERE s.account_id = ? ORDER BY s.saved_at, "
                              "s.code", (acc.id,))]
+    out["achievements"] = achievement_store.export(acc)     # round ACHUB: its steps and counters
     out.update(level={"level": levels.level_of(xp)[0], "xp": xp}, xp_events=events, unlocks=unlocks,
                prefs=profiles.prefs_of(acc),
                ratings=ratings, rating_events=revents, replay_saves=saves)
