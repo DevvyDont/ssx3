@@ -248,6 +248,10 @@ internal sealed class Contract
                 {
                     Check(field.Value, sub, at + "." + field.Name, errors);
                 }
+                else if (ap.ValueKind == JsonValueKind.Object)      // (a map: every other field by this schema)
+                {
+                    Check(field.Value, ap, at + "." + field.Name, errors);
+                }
                 else if (!extra)
                 {
                     errors.Add($"{at}.{field.Name}: a field the contract does not list");

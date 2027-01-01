@@ -331,11 +331,12 @@ def xp_total(db, aid):
 
 
 def record_holder(db, aid):
-    """AID holds a #1 now on a board with 5 or more riders on it (any epoch; RANKED.md 5.5, v2)."""
+    """AID holds a #1 now on a board with 5 or more riders on it (any epoch; RANKED.md 5.5, v2). Round ACHUB: counted
+    from the board's runs, the deleted accounts' as one rider, as `bests` has them (that view sorts the whole board)."""
     for b in db.execute("SELECT board, epoch, sv FROM bests WHERE account_id = ?", (aid,)).fetchall():
-        n, better = db.execute("SELECT COUNT(*), SUM(sv < ?) FROM bests WHERE board = ? AND epoch = ?",
-                               (b["sv"], b["board"], b["epoch"])).fetchone()
-        if n >= 5 and not better:
+        n, first = db.execute("SELECT COUNT(DISTINCT account_id) + MAX(account_id IS NULL), MIN(sv) FROM runs WHERE "
+                              "board = ? AND epoch = ? AND removed_at IS NULL", (b["board"], b["epoch"])).fetchone()
+        if n >= 5 and first >= b["sv"]:
             return True
     return False
 
@@ -353,7 +354,7 @@ def unlocks_derive(db, aid, level, owned=(), live=True):
     agg = achievement_store.state_of(db, aid)
     for tid, ok in (("showoff", (agg.get("showoff-wins") or 0) >= 25), ("heat-seeker", agg.get("heat-seeker")),
                     ("alpha-tester", agg.get("o-alpha") or ("title", "alpha-tester") in owned),
-                    ("record-holder", record_holder(db, aid) or (live and ("title", "record-holder") in owned))):
+                    ("record-holder", (live and ("title", "record-holder") in owned) or record_holder(db, aid))):
         if ok:
             out.add(("title", tid))
     return out

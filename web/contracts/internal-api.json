@@ -7423,7 +7423,8 @@
             "type": "string",
             "enum": [
               "live",
-              "backfill"
+              "backfill",
+              "achievement"
             ]
           },
           "voided": {
@@ -7891,7 +7892,7 @@
       },
       "Look": {
         "type": "object",
-        "description": "Round ACHUB: what a rider shows, a reward's id a kind; a kind is left out for none. `banner`: an achievement's id, or a level banner's number as text.",
+        "description": "Round ACHUB: what a rider shows, a reward's id a kind (`banner`: or a number's text).",
         "properties": {
           "banner": {
             "type": "string"
@@ -7912,7 +7913,7 @@
       },
       "Achievements": {
         "type": "object",
-        "description": "Round ACHUB (ACHIEVEMENTS.md 14): ids and numbers only; names, texts and steps are in tools/online/ssx3hub/achievements.json. Hidden from others: what is earned, without dates or progress.",
+        "description": "Round ACHUB (ACHIEVEMENTS.md 14): ids and numbers (ssx3hub/achievements.json has the names).",
         "properties": {
           "set": {
             "type": "integer",

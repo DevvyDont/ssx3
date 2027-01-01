@@ -159,8 +159,9 @@ def run_facts(race, aid, riders, heats, feats, friend=False, removed=False):
         out.append(("set", "boards", race["board"]))
     elif done and not ssx3:
         out.append(("set", "pack-boards", f"{race['engine']}:{'race' if timed else 'jam'}"))
+    at = {(h["heat"], h["place"]): h for h in heats if not h["dnf"]}
     for h in done:
-        out += heat_facts(h, heats, ev, loc, race["engine"], ssx3, timed)
+        out += heat_facts(h, at.get((h["heat"], (h["place"] or 0) - 1)), ev, loc, race["engine"], ssx3, timed)
     return out
 
 
@@ -209,16 +210,16 @@ def career_event_facts(race, me, humans, fin):
     return out
 
 
-def heat_facts(h, heats, ev, loc, engine, ssx3, timed):
-    """A finished heat's: its time or score against the fixed lists, the gap to the rider ahead, the height ridden."""
+def heat_facts(h, ahead, ev, loc, engine, ssx3, timed):
+    """A finished heat's: its time or score against the fixed lists, the gap to the rider AHEAD (its row, or None), the height
+    ridden."""
     v, out = h["value"] or 0, []
     if v > 0 and timed:
         best = (MACHINE_MS.get(loc) if ssx3 else PACK_MS.get(engine)) if ev == "race" else None
         if best and v < best:
             out.append(("set", "beat-machine", str(loc) if ssx3 else engine))
-        out.append(("max", "photo", int(any(
-            x["heat"] == h["heat"] and h["place"] and x["place"] == h["place"] - 1 and not x["dnf"]
-            and (x["value"] or 0) > 0 and 0 <= v - x["value"] < 500 for x in heats))))
+        out.append(("max", "photo", int(ahead is not None and (ahead["value"] or 0) > 0
+                                        and 0 <= v - ahead["value"] < 500)))
     elif v > 0:
         out += [("max", "best-score", v), ("sum", "points", v)]
         if ssx3 and v > GOLD_SCORES.get(loc, v):

@@ -656,6 +656,15 @@ def achievements_self_test():  # noqa: C901
               owns(B, "title", "collector") and not owns(B, "title", "peak-to-peak"))
         before, res = whole(), achievement_store.startup(records.RECORDS)
         check("and its second start changes nothing", whole() == before and res["changed"] == 0)
+        # ... a number of the list set later: with RULES_VERSION raised, the history gives it
+        trap, ver = achievement_list.ACH["speed-trap"]["steps"][0], achievement_store.RULES_VERSION
+        trap["at"], achievement_store.RULES_VERSION = 2400, ver + 1
+        achievement_store.startup(records.RECORDS)
+        check("a rule's number set later: the history gives it, as news", ("speed-trap", 1) in steps(A)
+              and owns(A, "mark", "lightning") and ("speed-trap", 1) in {
+                  (i["id"], i["step"]) for x in stream(A) if not x["history"] for i in x["items"]})
+        trap["at"], achievement_store.RULES_VERSION = None, ver
+        achievement_store.startup(records.RECORDS)
         # 7. a hub of 0.10.6 in between: an event it recorded, the unlocks it dropped, a rebuild it ran
         race([A, B, C], feats)
         total = ach_xp(A)
