@@ -30,6 +30,7 @@
 #include <string.h>
 
 #include "coopload.h"
+#include "hubach.h"
 #include "hub.h"
 #include "hubpage.h"
 #include "hubui.h"
@@ -1208,6 +1209,7 @@ struct cPCHubCareer : public cFEState {
         actions[n] = kPcUiConfirm, labels[n++] = "Select";
         actions[n] = kPcUiBack, labels[n++] = mDialog ? "OK" : "Hub";
         PcUiPromptBar(mDialog ? "" : PcUiHelp(), actions, labels, n);
+        PcHubAchNewsDraw(true);     // round ACGAME: what was earned
         PcHubReturnTop();
         PcCoopLoadOver();
         PcUiEnd();

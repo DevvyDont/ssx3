@@ -6,14 +6,14 @@
 //   - the hub's Profile tab (pc/hub/hubplay.cpp): your own, with the XP bar and every section;
 //   - another rider's profile sheet, over the screen showing (the lobby's roster through its action sheet, the Last
 //     match card's rows, a Records board's rows, the Profile tab's own sheet for tests): the level only (no XP
-//     numbers), no Titles & frames, no Account.
+//     numbers), no Rewards, no Account.
 // The header: the level hexagon in the frame's colours, the name, the title, the XP bar (yours), the main rider and
 // member since; the two ladders' rank rows (the badge in its tier's colour, the bar in the division, the placement
 // "Placement 3 / 5", Champion's gate "Diamond III: Champion at 8 opponents, 3 so far", "ranks among N riders" while a
 // ladder has fewer than 10 placed riders, the season's peak). The sections (left; the focus picks one): Overview (the
 // totals, the favourite course, the ranked summary), Courses (Square changes the order: most raced, best rank, most
 // time, name), Records (the top five and how many boards), Matches (the last ten; Confirm opens a match's detail: the
-// RP change as place and catch-up, your XP), Titles & frames (yours: Confirm shows an owned one), Account (yours:
+// RP change as place and catch-up, your XP), Achievements and Rewards (round ACGAME: pc/hub/hubachpage.cpp), Account (yours:
 // rider name, account, region, "Hide my stats" left / right, Sign out). A hidden rider's stats read "NAME keeps their
 // stats private" (everyone's do until RANKED.md R4's import). Each state is logged once ("ui: profile: ...") for the
 // tests. Round URC (RANKED.md 19): the ladders are Race and Freestyle (Jam and Showoff; round LM: was Trick); no
@@ -24,71 +24,34 @@
 #include <strings.h>
 #include "hubui.h"
 #include "hub.h"
+#include "hubach.h"
 #include "../tracks/packs.h"
 #include "../ui/ui.h"
 #include "../../host/plat/hostlog.h"
 
 namespace {
 
-enum Section { kOverview = 0, kCourses, kRecords, kMatches, kUnlocks, kAccount, kSections };
-const char* const kSectionNames[kSections] = {"Overview", "Courses", "Records", "Matches", "Titles & frames",
+enum Section { kOverview = 0, kAchievements, kCourses, kRecords, kMatches, kRewards, kAccount, kSections };
+const char* const kSectionNames[kSections] = {"Overview", "Achievements", "Courses", "Records", "Matches", "Rewards",
                                               "Account"};
 enum Sort { kSortRaced = 0, kSortRank, kSortTime, kSortName, kSorts };
 const char* const kSortNames[kSorts] = {"Most events", "Best rank", "Most time", "Name"};
-
-/** The titles and frames the service gives (ssx3hub/levels.py LEVEL_TITLES, PLAY_TITLES, FRAMES; RANKED.md 5.5). */
-struct Named {
-    const char* id;
-    const char* name;
-    int level;                  ///< the level that earns it (0: earned by play)
-    const char* earn;           ///< what earns it (a play title's)
-};
-const Named kTitles[] = {
-    {"fresh-tracks", "Fresh Tracks", 1, 0},   {"rookie", "Rookie", 5, 0},
-    {"regular", "Regular", 10, 0},            {"shredder", "Shredder", 20, 0},
-    {"local", "Local", 30, 0},                {"ripper", "Ripper", 40, 0},
-    {"big-mountain", "Big Mountain", 50, 0},  {"legend", "Legend", 75, 0},
-    {"summit", "Summit", 100, 0},             {"century", "Century", 0, "100 finished events"},
-    {"thousand-club", "Thousand Club", 0, "1,000 finished events"},
-    {"podium-regular", "Podium Regular", 0, "50 podiums"},
-    {"freerider", "Freerider", 0, "10 h of Free Ride with others"},
-    {"mountain-guide", "Mountain Guide", 0, "A run on every SSX 3 board"},
-    {"collector", "Collector", 0, "A run on every Track Packs board you have"},
-    {"peak-to-peak", "Peak to Peak", 0, "The All Peak Race finished"},
-    {"record-holder", "Record Holder", 0, "A #1 on a board of 5 riders or more"},
-    {"showoff", "Showoff", 0, "25 Showoff wins"},    {"jam-session", "Jam Session", 0, "50 Jams"},
-    {"heat-seeker", "Heat Seeker", 0, "Every heat of a 3-heat match won"},
-    {"alpha-tester", "Alpha Tester", 0, "Played in the alpha season"},
-};
-const int kNumTitles = sizeof kTitles / sizeof kTitles[0];
-const Named kFrames[] = {
-    {"plain", "Plain", 1, 0},      {"powder", "Powder", 10, 0},      {"ice", "Ice", 20, 0},
-    {"glacier", "Glacier", 30, 0}, {"aurora", "Aurora", 40, 0},      {"summit", "Summit", 50, 0},
-    {"storm", "Storm", 60, 0},     {"avalanche", "Avalanche", 70, 0}, {"cornice", "Cornice", 80, 0},
-    {"couloir", "Couloir", 90, 0}, {"peak", "Peak", 100, 0},
-};
-const int kNumFrames = sizeof kFrames / sizeof kFrames[0];
-const Named* Find(const Named* list, int n, const char* id)
-{
-    for (int i = 0; id && i < n; i++)
-        if (!strcmp(list[i].id, id))
-            return &list[i];
-    return 0;
-}
 
 /** The view's memory: the tab's and the sheet's apart. */
 struct View {
     int section;
     int sort;
-    int firstRow;               ///< the list's first row in view (Courses, Matches, Titles & frames)
+    int firstRow;               ///< the list's first row in view (Courses, Matches)
     int detail;                 ///< Matches: the match whose detail is open (-1: the list)
     char name[kPcHubNameMax];   ///< the sheet's rider ("": yours)
     bool open;                  ///< the sheet is up
     char logged[200];           ///< the state last logged
     int action;                 ///< the tab: what the host screen does (PcHubProfileAction)
+    bool inSections;            ///< the focus was on the sections in the last frame
+    PcHubAchPage ach, rewards;  ///< round ACGAME: pc/hub/hubachpage.cpp's pages
 };
-View gTab = {kOverview, kSortRaced, 0, -1, "", false, "", 0};
-View gSheet = {kOverview, kSortRaced, 0, -1, "", false, "", 0};
+View gTab = {kOverview, kSortRaced, 0, -1, "", false, "", 0, true, {0, 0, 0, false}, {0, 0, 0, false}};
+View gSheet = {kOverview, kSortRaced, 0, -1, "", false, "", 0, true, {0, 0, 0, false}, {0, 0, 0, false}};
 
 void LogState(View& v, const char* line)
 {
@@ -291,10 +254,14 @@ void RankRow(const PcHubProfile& p, int ladder, float x, float y, float w, float
 void Header(const PcHubProfile& p, const PcUiRect& r, bool own, float in)
 {
     PcUiPanel(r, in);
-    unsigned int bl, br;                // round R5A: the banner's colours, a stripe along the top (RANKED.md 5.5)
-    PcUiArtBanner(p.banner, &bl, &br);
-    PcUiRect stripe = {r.x + 2.0f, r.y + 2.0f, r.w - 26.0f, 6.0f};
-    PcUiBox(stripe, PcUiAlpha(bl, in), PcUiAlpha(br, in), false, 0.0f, 0, 0.0f);
+    // round R5A: the banner along the top (RANKED.md 5.5; round ACGAME: an achievement's too), then the nameplate
+    char number[8];
+    snprintf(number, sizeof number, "%d", p.banner >= 0 && p.banner <= 9 ? p.banner : 0);
+    const char* banner = p.worn.id[kPcHubRewardBanner][0] ? p.worn.id[kPcHubRewardBanner] : number;
+    PcUiRect stripe = {r.x + 2.0f, r.y + 2.0f, r.w - 26.0f, 8.0f};
+    PcUiArtBannerId(banner, stripe, in);
+    if (p.worn.id[kPcHubRewardNameplate][0])
+        PcUiArtNameplate(p.worn.id[kPcHubRewardNameplate], r, in);
     float hx = r.x + 74.0f, hy = r.y + 0.5f * r.h;
     PcHubUiLevelFrame(hx, hy, 46.0f, p.level, p.frame, in);
     float x = r.x + 140.0f, y = r.y + 20.0f;
@@ -302,6 +269,8 @@ void Header(const PcHubProfile& p, const PcUiRect& r, bool own, float in)
     float rankW = !ranks ? 0.0f : r.w * 0.5f > 640.0f ? 640.0f : r.w * 0.5f;
     float leftW = r.w - rankW - 140.0f - 30.0f;
     float nw = PcUiText(x, y, 40.0f, PcUiAlpha(kPcUiWhite, in), p.name, kPcUiBold);
+    if (p.worn.id[kPcHubRewardMark][0] && PcUiArtMark(p.worn.id[kPcHubRewardMark], x + nw + 10.0f, y, 40.0f, in))
+        nw += 50.0f;
     if (p.title[0] && nw + 16.0f + PcUiTextWidth(24.0f, p.title) < leftW)
         PcUiText(x + nw + 16.0f, y + 12.0f, 24.0f, PcUiAlpha(kPcUiAmber, in), p.title, 0);
     y += 56.0f;
@@ -323,9 +292,9 @@ void Header(const PcHubProfile& p, const PcUiRect& r, bool own, float in)
             PcUiText(track.x + bw + 12.0f, y + 2.0f, 20.0f, PcUiAlpha(kPcUiMuted, in), line, 0);
         }
     } else if (!own) {
-        const Named* f = Find(kFrames, kNumFrames, p.frame);
-        if (f && strcmp(f->id, "plain") != 0) {
-            snprintf(line, sizeof line, "%s frame", f->name);
+        char frame[40];
+        if (p.frame[0] && strcmp(p.frame, "plain") != 0) {
+            snprintf(line, sizeof line, "%s frame", PcHubRewardName(kPcHubRewardFrame, p.frame, frame, sizeof frame));
             PcUiText(x + lw + 16.0f, y + 2.0f, 20.0f, PcUiAlpha(kPcUiMuted, in), line, 0);
         }
     }
@@ -385,6 +354,8 @@ void Overview(const PcHubProfile& p, const PcUiRect& r, float in)
 {
     float x = r.x + 26.0f, w = r.w - 52.0f, y = r.y + 22.0f;
     char v[32], line[128];
+    const float picked = PcHubAchShown(p, x, y, w, in);     // round ACGAME: the achievements picked for the profile
+    y += picked > 0.0f ? picked + 14.0f : 0.0f;
     if (p.statsKnown) {
         float tw = (w - 3.0f * 14.0f) / 4.0f;
         snprintf(v, sizeof v, "%d", p.races), Stat(x, y, tw, v, "Events", in);
@@ -404,9 +375,9 @@ void Overview(const PcHubProfile& p, const PcUiRect& r, float in)
             y += 36.0f;
         }
     } else {
-        PcUiRect m = {r.x, r.y, r.w, 230.0f};
+        PcUiRect m = {r.x, y - 22.0f, r.w, 230.0f};
         Private(p, m, in);
-        y += 240.0f;
+        y += 218.0f;
     }
     if (!PcHubShowRanks())              // round URC: Show ranks off: no ranks
         return;
@@ -673,76 +644,6 @@ void Matches(View& v, const PcHubProfile& p, const PcUiRect& r, float in)
     }
 }
 
-bool Owned(const PcHubProfile& p, bool title, const char* id)
-{
-    int n = title ? p.titleCount : p.frameCount;
-    for (int i = 0; i < n; i++)
-        if (!strcmp(title ? p.titles[i] : p.frames[i], id))
-            return true;
-    return !title && !strcmp(id, "plain");
-}
-
-/** One column of Titles & frames: owned ones selectable, locked ones with what earns them. */
-void Column(View& v, const PcHubProfile& p, bool title, float x, float y, float w, float bottom, float in)
-{
-    const Named* list = title ? kTitles : kFrames;
-    int n = title ? kNumTitles : kNumFrames;
-    PcUiText(x, y, 20.0f, PcUiAlpha(kPcUiSmall, in), title ? "TITLES" : "FRAMES", kPcUiBold);
-    y += 34.0f;
-    const char* chosen = title ? p.prefTitle : p.prefFrame;
-    int shown = 0;
-    const float rowH = 46.0f;
-    int vis = (int)((bottom - y) / rowH);
-    int first = title ? v.firstRow : 0;     // (the titles scroll; eleven frames fit)
-    if (first > n - vis)
-        first = n - vis > 0 ? n - vis : 0;
-    if (title)
-        v.firstRow = first;
-    for (int i = first; i < n && shown < vis; i++, shown++) {
-        const Named& e = list[i];
-        bool own = Owned(p, title, e.id);
-        bool on = chosen[0] ? !strcmp(chosen, e.id) : title ? !strcmp(p.title, e.name) : !strcmp(p.frame, e.id);
-        char id[8];
-        snprintf(id, sizeof id, "%c%d", title ? 't' : 'f', i);
-        PcUiRect row = {x - 8.0f, y, w + 16.0f, rowH - 6.0f};
-        PcUiItemState st = PcUiItem(id, row, own ? 0 : kPcUiDisabled, own ? "Select shows it on your profile."
-                                    : "Not earned yet.");
-        if (st.focused && title) {
-            if (i == first && i > 0)
-                v.firstRow--;
-            else if (shown == vis - 1 && i < n - 1)
-                v.firstRow++;
-        }
-        float a = in * (own ? 1.0f : 0.5f);
-        PcUiFocusBox(row, st.focus * in, st.shine, !own);
-        if (!title)
-            PcHubUiLevelFrame(row.x + 24.0f, row.y + 20.0f, 15.0f, 0, e.id, a);
-        PcUiText(row.x + (title ? 14.0f : 50.0f), row.y + 8.0f, 22.0f, PcUiAlpha(kPcUiWhite, a), e.name, kPcUiBold);
-        char earn[48];
-        if (e.level > 0)
-            snprintf(earn, sizeof earn, "Level %d", e.level);
-        else
-            snprintf(earn, sizeof earn, "%s", e.earn);
-        if (on)
-            PcHubUiBadge(row.x + row.w - 12.0f - PcUiTextWidth(16.0f, "SHOWN") - 18.0f, row.y + 20.0f, "SHOWN",
-                         kPcUiOrange, kPcUiWhite, in);
-        else if (!own)
-            PcUiText(row.x + row.w - 12.0f, row.y + 11.0f, 17.0f, PcUiAlpha(kPcUiMuted, in), earn, kPcUiAlignRight);
-        if (st.activated && own && !on) {
-            PcHubProfileSetPrefs(-1, title ? e.id : 0, title ? 0 : e.id);
-            PcHubToastNow(title ? "Title shown on your profile" : "Frame shown on your profile", kPcUiToneInfo);
-        }
-        y += rowH;
-    }
-}
-
-void Titles(View& v, const PcHubProfile& p, const PcUiRect& r, float in)
-{
-    float x = r.x + 26.0f, w = 0.5f * (r.w - 52.0f) - 18.0f;
-    Column(v, p, true, x, r.y + 18.0f, w, r.y + r.h - 10.0f, in);
-    Column(v, p, false, x + w + 36.0f, r.y + 18.0f, w, r.y + r.h - 10.0f, in);
-}
-
 void Account(View& v, const PcHubProfile* p, const PcUiRect& r, float in)
 {
     const PcHubMe& me = PcHubGetMe();
@@ -787,7 +688,7 @@ void Account(View& v, const PcHubProfile* p, const PcUiRect& r, float in)
         if (i == 2 && (st.flip || st.activated)) {
             PcHubToastNow("One region for now: Auto.", kPcUiToneInfo);
         } else if (i == 3 && !dis && (st.flip || st.activated)) {
-            PcHubProfileSetPrefs(hidden ? 0 : 1, 0, 0);
+            PcHubProfileHide(!hidden);
             PcHubToastNow(hidden ? "Your stats show to everyone" : "Your stats are private now", kPcUiToneInfo);
         } else if (i == 4 && (st.flip || st.activated)) {
             PcHubSetShowRanks(!ranks);
@@ -830,17 +731,22 @@ void Build(View& v, const char* name, const PcUiRect& area, bool own, float in)
         return;
     }
     Header(*p, head, mine, in);
-    int sections = own ? kSections : kUnlocks;
+    int sections = own ? kSections : kRewards;
     float listW = area.w < 1500.0f ? 260.0f : 300.0f;
     float y = area.y + headH + 14.0f, h = area.y + area.h - y;
     PcUiRect list = {area.x, y, listW, h}, content = {area.x + listW + 14.0f, y, area.w - listW - 14.0f, h};
     PcUiPanel(list, in);
+    bool inSections = false;
     for (int i = 0; i < sections; i++) {
         char id[8];
         snprintf(id, sizeof id, "psec%d", i);
         PcUiRect row = {list.x + 14.0f, list.y + 16.0f + i * 62.0f, list.w - 28.0f, 54.0f};
         PcUiItemState s = PcUiItem(id, row, i == v.section ? kPcUiDefault : 0, "The profile's sections.");
-        if (s.focused && v.section != i) {
+        inSections = inSections || (s.focused && (v.inSections || v.section == i));
+        if (s.focused && v.section != i && !v.inSections) {     // round ACGAME: back from the content: where it was
+            snprintf(line, sizeof line, "psec%d", v.section);
+            PcUiFocus(line);
+        } else if (s.focused && v.section != i) {
             v.section = i;
             v.firstRow = 0;
             v.detail = -1;
@@ -852,6 +758,7 @@ void Build(View& v, const char* name, const PcUiRect& area, bool own, float in)
         PcUiFocusBox(shown, s.focus * in, s.shine, false);
         PcUiText(shown.x + 20.0f, shown.y + 14.0f, 24.0f, PcUiAlpha(kPcUiWhite, in), kSectionNames[i], kPcUiBold);
     }
+    v.inSections = inSections;
     if (v.section >= sections)
         v.section = kOverview;
     PcUiPanel(content, in);
@@ -860,7 +767,8 @@ void Build(View& v, const char* name, const PcUiRect& area, bool own, float in)
     case kCourses: Courses(v, *p, content, in); break;
     case kRecords: Records(*p, content, in); break;
     case kMatches: Matches(v, *p, content, in); break;
-    case kUnlocks: Titles(v, *p, content, in); break;
+    case kAchievements: PcHubAchBuild(v.ach, *p, content, mine, in); break;     // round ACGAME
+    case kRewards: PcHubRewardsBuild(v.rewards, *p, content, in); break;
     default: Account(v, p, content, in); break;
     }
     if (st.busy)
@@ -1048,6 +956,8 @@ void PcHubProfileSheetOpen(const char* name, const char* why)
     v.firstRow = 0;
     v.detail = -1;
     v.logged[0] = 0;
+    memset(&v.ach, 0, sizeof v.ach);
+    v.inSections = true;
     PcHubProfileFetch(v.name, true);
     HostLog("hub", "ui: profile: the sheet of %s opens (%s)", v.name[0] ? v.name : "you", why);
 }

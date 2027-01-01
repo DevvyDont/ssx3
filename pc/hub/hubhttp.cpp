@@ -45,6 +45,7 @@
 #endif
 
 #include "hub.h"
+#include "hubach.h"
 #include "hubstore.h"
 #include "../launcher.h"
 #include "../trails.h"
@@ -506,7 +507,7 @@ enum { kItemMax = 64, kRequestMax = 32 };
 struct Item {
     enum Kind { kReply = 1, kStatus, kMe, kQueue, kMatch, kRace, kLobby, kGone, kResults, kVote, kAuth, kBoards,
                 kBoard, kBests, kProfile, kSocialMark, kPartyMark, kRecent, kReplay, kReplays, kMatchVote,
-                kMatchCancelled, kCareer, kCtm, kCareerOrder, kCareerInvite } kind;
+                kMatchCancelled, kCareer, kCtm, kCareerOrder, kCareerInvite, kAchNews } kind;
     PcHubRequest req;
     int error;
     char text[kPcHubTextMax];
@@ -529,6 +530,7 @@ struct Item {
         PcHubReplay replay;         ///< round RP3: a replay's info
         PcHubReplays replays;       ///< round RP3: your replays (smaller than PcHubBoards)
         PcHubCareer career;         ///< round K5: the online career
+        PcHubAchNews achNews;       ///< round ACGAME: achievements.new
         PcHubCtm ctm;               ///< round K5: the CTM session (its connect token: wiped once handed on)
     } u;
     int yesIds[kPcHubSlots];        ///< kVote: the accounts voting yes
@@ -804,6 +806,7 @@ struct HttpBackend : public PcHubBackend {
             case Item::kMatchVote: out.matchVote(it.u.match, it.matchKind); break;     // round TV2
             case Item::kMatchCancelled: out.matchCancelled(it.matchKind, it.text); break;
             case Item::kCareer: out.career(it.u.career); break;        // round K5
+            case Item::kAchNews: out.achNews(it.u.achNews); break;      // round ACGAME
             case Item::kCareerOrder: out.careerOrder(); break;          // round K7
             case Item::kCareerInvite: out.careerInvite(it.text); break; // round K12
             case Item::kCtm: out.ctm(it.u.ctm); memset(&it.u.ctm, 0, sizeof it.u.ctm); break;
@@ -869,15 +872,80 @@ struct HttpBackend : public PcHubBackend {
         if (t->pack < 0)                // round H3: an SSX 3 track's name is the game's own (TB: or its table row's)
             snprintf(t->title, sizeof t->title, "%s", PcHubCourseTitle(*t));
     }
-    /** Round ACTRAIL: a rider's row's `look` (ACHIEVEMENTS.md 14): its trail noted under @p name; no `look`: nothing. */
-    static void look(const Doc& d, int o, const char* name)
+    /** Round ACTRAIL: a rider's row's `look` (ACHIEVEMENTS.md 14): what it wears noted under @p name (the trail for
+     *  the ride; round ACGAME: the rest for the lists); no `look`: nothing. @p out a copy (0: none) */
+    static void look(const Doc& d, int o, const char* name, PcHubWorn* out = 0)
     {
         const int l = d.get(o, "look");
-        char trail[24] = "";
         if (l < 0 || d.n[l].type != Node::kObj)
             return;
-        d.str(l, "trail", trail, sizeof trail);
-        PcTrailHeard(name, trail);
+        PcHubWorn w;
+        memset(&w, 0, sizeof w);
+        for (int k = 0; k < kPcHubRewardKinds; k++)
+            d.str(l, PcHubRewardKey(k), w.id[k], sizeof w.id[k]);
+        PcTrailHeard(name, w.id[kPcHubRewardTrail]);
+        PcHubWornHeard(name, w);
+        if (out)
+            *out = w;
+    }
+    /** Round ACGAME: a profile's `achievements` (the hub's achievements_json). */
+    static void achievements(const Doc& d, int o, PcHubAchievements* a)
+    {
+        static const char* const kBars[3] = {"main", "tricky", "ssx"};
+        memset(a, 0, sizeof *a);
+        if (o < 0 || d.n[o].type != Node::kObj)
+            return;
+        a->known = true;
+        for (int b = 0; b < 3; b++) {
+            const int x = d.get(d.get(o, "bars"), kBars[b]);
+            a->done[b] = d.num(x, "done", 0), a->of[b] = d.num(x, "of", 0);
+            a->steps[b] = d.num(x, "steps", 0), a->ofSteps[b] = d.num(x, "of_steps", 0);
+        }
+        const int list = d.get(o, "list"), special = d.get(o, "special");
+        for (int i = 0; i < PcHubAchCount(); i++) {
+            const int x = d.get(list, PcHubAchAt(i).id);
+            PcHubAchState& s = a->list[i];
+            if (x < 0)
+                continue;
+            s.n = Clamped(d, x, "n"), s.of = Clamped(d, x, "of"), s.step = d.num(x, "step", 0);
+            int k = 0;
+            for (int c = d.at(d.get(x, "at"), 0); c >= 0 && k < kPcHubAchStepsMax; c = d.n[c].next)
+                s.at[k++] = (unsigned int)d.n[c].num;
+        }
+        for (int i = 0; i < PcHubAchSpecialCount(); i++) {
+            const int x = d.get(special, PcHubAchSpecialAt(i).id);
+            a->special[i] = x >= 0;
+            a->specialAt[i] = x >= 0 ? (unsigned int)d.n[x].num : 0;
+        }
+        for (int c = d.at(d.get(o, "shown"), 0); c >= 0 && a->shownCount < kPcHubAchShownMax; c = d.n[c].next) {
+            const int i = d.n[c].type == Node::kStr ? PcHubAchOf(d.n[c].str) : -1;
+            if (i >= 0)
+                a->shown[a->shownCount++] = i;
+        }
+    }
+    /** A count that may pass 2^31 (Point Machine's points). */
+    static int Clamped(const Doc& d, int o, const char* key)
+    {
+        const int x = d.get(o, key);
+        const double v = x >= 0 && d.n[x].type == Node::kNum ? d.n[x].num : 0.0;
+        return v < 0.0 ? 0 : v > 2e9 ? 2000000000 : (int)v;
+    }
+    /** Round ACGAME: achievements.new {items: [{id, step, xp}], history}; an id this build doesn't know is left for a
+     *  later one (never told here, so never marked seen). Under mu. */
+    void achNews(const Doc& d)
+    {
+        Item& it = push(Item::kAchNews);
+        PcHubAchNews& w = it.u.achNews;
+        w.history = d.flag(0, "history");
+        for (int c = d.at(d.get(0, "items"), 0); c >= 0 && w.count < kPcHubAchNewsMax; c = d.n[c].next) {
+            char id[40];
+            d.str(c, "id", id, sizeof id);
+            PcHubAchItem& x = w.items[w.count];
+            x.ach = (short)PcHubAchOf(id);
+            x.step = (short)d.num(c, "step", 0);
+            x.xp = d.num(c, "xp", 0);
+            w.count += x.ach >= 0 && x.step > 0;
+        }
     }
     void member(const Doc& d, int o, PcHubMember* m)
     {
@@ -1524,6 +1592,8 @@ struct HttpBackend : public PcHubBackend {
         d.str(d.get(rider, "title"), "name", p.title, sizeof p.title);
         d.str(rider, "frame", p.frame, sizeof p.frame);
         p.banner = d.num(rider, "banner", 0);
+        look(d, rider, p.name, &p.worn);                // round ACGAME
+        achievements(d, d.get(0, "achievements"), &p.ach);
         p.mainCharacter = d.num(rider, "main_character", -1);
         char since[32] = "";
         d.str(rider, "member_since", since, sizeof since);
@@ -1638,16 +1708,29 @@ struct HttpBackend : public PcHubBackend {
             p.cooldownS = SecondsTo(until);
             d.str(cd, "reason", p.cooldownWhy, sizeof p.cooldownWhy);
             int own = d.get(pv, "owned");
-            for (int c = d.at(d.get(own, "titles"), 0); c >= 0 && p.titleCount < kPcHubOwnedMax; c = d.n[c].next)
-                if (d.n[c].type == Node::kStr)
-                    snprintf(p.titles[p.titleCount++], sizeof p.titles[0], "%s", d.n[c].str);
-            for (int c = d.at(d.get(own, "frames"), 0); c >= 0 && p.frameCount < kPcHubOwnedMax; c = d.n[c].next)
-                if (d.n[c].type == Node::kStr)
-                    snprintf(p.frames[p.frameCount++], sizeof p.frames[0], "%s", d.n[c].str);
+            for (int k = 0; k < kPcHubRewardKinds; k++) {       // round ACGAME: every kind ("titles", "trails" ...)
+                char key[20];
+                const int pass = k == kPcHubRewardBanner ? 2 : 1;   // (the levels' are numbers, the others' "banner_ids")
+                for (int i = 0; i < pass; i++) {
+                    snprintf(key, sizeof key, i ? "%s_ids" : "%ss", PcHubRewardKey(k));
+                    for (int c = d.at(d.get(own, key), 0); c >= 0 && p.ownedCount < kPcHubOwnedMax; c = d.n[c].next) {
+                        PcHubOwned& w = p.owned[p.ownedCount++];
+                        w.kind = (signed char)k;
+                        if (d.n[c].type == Node::kStr)
+                            snprintf(w.id, sizeof w.id, "%s", d.n[c].str);
+                        else
+                            snprintf(w.id, sizeof w.id, "%d", (int)d.n[c].num);
+                    }
+                }
+            }
             int prefs = d.get(pv, "prefs");
             p.prefHidden = d.flag(prefs, "hidden");
-            d.str(prefs, "title", p.prefTitle, sizeof p.prefTitle);
-            d.str(prefs, "frame", p.prefFrame, sizeof p.prefFrame);
+            for (int k = 0; k < kPcHubRewardKinds; k++)
+                if (k != kPcHubRewardBanner)
+                    d.str(prefs, PcHubRewardKey(k), p.pref.id[k], sizeof p.pref.id[k]);
+            d.str(prefs, "banner_id", p.pref.id[kPcHubRewardBanner], sizeof p.pref.id[0]);
+            if (!p.pref.id[kPcHubRewardBanner][0])
+                snprintf(p.pref.id[kPcHubRewardBanner], sizeof p.pref.id[0], "%d", d.num(prefs, "banner", 0));
         }
     }
     void results(const Doc& d, int o)
@@ -2528,7 +2611,7 @@ struct HttpBackend : public PcHubBackend {
             pthread_mutex_unlock(&mu);
             return;
         }
-        char path[96], body[4096], rid[3072], set[512];
+        char path[96], body[6400], rid[3072], set[512];
         const char* method = "POST";
         bool hasBody = true;
         int lid, tk, race;
@@ -2601,17 +2684,22 @@ struct HttpBackend : public PcHubBackend {
             int k = snprintf(body, sizeof body, "{");
             if (r.flag >= 0)
                 k += snprintf(body + k, sizeof body - k, "\"hidden\":%s", r.flag ? "true" : "false");
-            const char* ids[2] = {r.title, r.frame};
-            const char* keys[2] = {"title", "frame"};
-            for (int i = 0; i < 2; i++) {
-                bool safe = true;
-                for (const char* q = ids[i]; *q; q++)
+            if (r.rewardKind >= 0) {            // round ACGAME: a level's banner is a number, the others' an id
+                bool safe = true, number = r.rewardKind == kPcHubRewardBanner && (!r.rewardId[0] || !r.rewardId[1]);
+                for (const char* q = r.rewardId; *q; q++)
                     safe = safe && ((*q >= 'a' && *q <= 'z') || (*q >= '0' && *q <= '9') || *q == '-');
-                if (!strcmp(ids[i], "-") || !safe)
-                    continue;
-                k += snprintf(body + k, sizeof body - k, "%s\"%s\":", k > 1 ? "," : "", keys[i]);
-                k += ids[i][0] ? snprintf(body + k, sizeof body - k, "\"%s\"", ids[i])
-                               : snprintf(body + k, sizeof body - k, "null");
+                if (safe && number)
+                    k += snprintf(body + k, sizeof body - k, "%s\"banner\":%d", k > 1 ? "," : "", atoi(r.rewardId));
+                else if (safe)
+                    k += snprintf(body + k, sizeof body - k, r.rewardId[0] ? "%s\"%s%s\":\"%s\"" : "%s\"%s%s\":null",
+                                  k > 1 ? "," : "", PcHubRewardKey(r.rewardKind),
+                                  r.rewardKind == kPcHubRewardBanner ? "_id" : "", r.rewardId);
+            }
+            if (r.achCount >= 0) {
+                k += snprintf(body + k, sizeof body - k, "%s\"shown\":[", k > 1 ? "," : "");
+                for (int i = 0; i < r.achCount && i < kPcHubAchShownMax; i++)
+                    k += snprintf(body + k, sizeof body - k, "%s\"%s\"", i ? "," : "", PcHubAchId(r.ach[i].ach));
+                k += snprintf(body + k, sizeof body - k, "]");
             }
             snprintf(body + k, sizeof body - k, "}");
             break;
@@ -2832,6 +2920,16 @@ struct HttpBackend : public PcHubBackend {
             method = "DELETE", hasBody = false;
             snprintf(path, sizeof path, "/v1/me/notice");
             break;
+        case kPcHubReqAchSeen: {            // round ACGAME: (ids are the tables': nothing to escape)
+            method = "POST";
+            snprintf(path, sizeof path, "/v1/me/achievements/seen");
+            int k = snprintf(body, sizeof body, "{\"items\":[");
+            for (int i = 0; i < r.achCount && i < kPcHubAchNewsMax && k < (int)sizeof body - 80; i++)
+                k += snprintf(body + k, sizeof body - k, "%s{\"id\":\"%s\",\"step\":%d}", i ? "," : "",
+                              PcHubAchId(r.ach[i].ach), r.ach[i].step);
+            snprintf(body + k, sizeof body - k, "]}");
+            break;
+        }
         case kPcHubReqCareerFile: {         // (a hash keeps to hex digits: nothing to escape)
             method = "GET", hasBody = false;
             bool hex = strlen(r.career) == 64;
@@ -2996,6 +3094,8 @@ struct HttpBackend : public PcHubBackend {
             lobbyId = 0;
         } else if (!strcmp(type, "career.order")) {        // round K7: an equip order ended, or the career made
             push(Item::kCareerOrder);
+        } else if (!strcmp(type, "achievements.new")) {    // round ACGAME
+            achNews(d);
         } else if (!strcmp(type, "career.invite")) {       // round K12: the party's other rider: ride together
             Item& it = push(Item::kCareerInvite);
             d.str(0, "from", it.text, kPcHubNameMax);

@@ -28,6 +28,7 @@
 #include "sound/ssxaudiohelpers.h"
 
 #include "coopload.h"
+#include "hubach.h"
 #include "hub.h"
 #include "hubpage.h"
 #include "hubui.h"
@@ -576,6 +577,7 @@ int PcCoopLoadFrame(bool frontEnd)
     const PcUiMarkPos mark = PcUiMark();
     DrawWaiting();
     PcUiFadeSince(mark, Clamp((float)(MsSince(gC.openNs) / kFadeMs)));
+    PcHubAchNewsDraw(false);        // round ACGAME: what was earned
     PcUiEnd();
     return 1;
 }

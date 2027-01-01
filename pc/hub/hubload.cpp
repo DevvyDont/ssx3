@@ -48,6 +48,7 @@
 #include "main/ssxapp.h"
 
 #include "coopload.h"
+#include "hubach.h"
 #include "hub.h"
 #include "hubpage.h"
 #include "hubui.h"
@@ -644,6 +645,7 @@ void Draw(float opacity)
         c.syncing = gLoad.syncing && !gLoad.lateJoin;
         c.catchUp = gLoad.cover == 1 ? gLoad.coverPct : -2;
         PcCoopLoadGame(c);
+        PcHubAchNewsDraw(false);     // round ACGAME: what was earned
         PcUiEnd();
         return;
     }
@@ -680,6 +682,7 @@ void Draw(float opacity)
         float pin = t / 0.2f > 1.0f ? 1.0f : t / 0.2f;
         PcUiRect p = {safe.x + safe.w - panelW + (1.0f - pin) * 80.0f, 54.0f, panelW, 1080.0f - 128.0f - 54.0f};
         Panel(p, pin, localPercent, now);
+        PcHubAchNewsDraw(false);     // round ACGAME: what was earned
         PcUiEnd();
         return;
     }
@@ -698,6 +701,7 @@ void Draw(float opacity)
     float pin = t / 0.2f > 1.0f ? 1.0f : t / 0.2f;
     PcUiRect p = {safe.x + safe.w - panelW + (1.0f - pin) * 80.0f, 54.0f, panelW, 1080.0f - 128.0f - 54.0f};
     Panel(p, pin, localPercent, now);
+    PcHubAchNewsDraw(false);     // round ACGAME: what was earned
     PcUiEnd();
 }
 

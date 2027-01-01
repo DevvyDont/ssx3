@@ -12,6 +12,7 @@
 #include <strings.h>
 
 #include "hub.h"
+#include "hubach.h"
 #include "hubstore.h"
 #include "hubui.h"
 #include "../tracks/packs.h"
@@ -841,8 +842,10 @@ struct Client : public PcHubSink {
         }
         for (int i = 0; x.known && i < x.unlockCount; i++) {
             const PcHubUnlock& u = x.unlocked[i];
-            snprintf(text, sizeof text, "%s unlocked: %s", !strcmp(u.kind, "title") ? "Title"
-                     : !strcmp(u.kind, "frame") ? "Frame" : "Banner", u.name);
+            const int kind = PcHubRewardKindOf(u.kind);
+            if (PcHubAchTells(kind, u.name))
+                continue;                       // round ACGAME: its achievement's message says it
+            snprintf(text, sizeof text, "%s unlocked: %s", kind >= 0 ? PcHubRewardKindName(kind) : "Reward", u.name);
             PcHubToast(text, kPcHubToastResult, kPcUiToneInfo, 0, 0);
         }
         // round URC (RANKED.md 19): the rank toasts name the rating ("Promoted: Platinum III (Freestyle)"), and wait
@@ -863,6 +866,13 @@ struct Client : public PcHubSink {
         if (last_.rankedQueue && r.outcome == kPcHubRaceCalledOff && !(l && l->noShow))
             PcHubToast("The ranked match was called off: back in the search.", kPcHubToastResult, kPcUiToneNet, 0,
                        "queue");
+    }
+    virtual void achNews(const PcHubAchNews& n)
+    {
+        HostLog("hub", "achievements: %d new%s", n.count, n.history ? " (from the history)" : "");
+        PcHubAchNewsAdd(n);
+        if (n.count)
+            PcHubProfileFetch(0, true);
     }
     virtual void profile(const PcHubProfile& p)
     {
@@ -966,6 +976,7 @@ struct Client : public PcHubSink {
             memset(&replaysSt_, 0, sizeof replaysSt_);
             memset(replaySlots_, 0, sizeof replaySlots_);
             clearSocial();                      // round S3: friends and party are this account's
+            PcHubAchNewsClear();                // round ACGAME
             instance_[0] = 0;
         }
         add(kPcHubAuthChanged, 0, 0, 0, a.text);
@@ -1582,7 +1593,14 @@ void TestStep()
             PcHubProfileFetch(who, true);
         }
     } else if (!strncmp(step, "hide:", 5)) {        // round R3: hide:1 / hide:0, "Hide my stats"
-        PcHubProfileSetPrefs(atoi(step + 5) ? 1 : 0, 0, 0);
+        PcHubProfileHide(atoi(step + 5) != 0);
+        done = true;
+    } else if (!strncmp(step, "wear:", 5)) {        // round ACGAME: wear:KIND:ID (no ID: taken off)
+        char kind[16] = "";
+        const char* id = strchr(step + 5, ':');
+        snprintf(kind, sizeof kind, "%.*s", (int)(id ? id - step - 5 : (long)strlen(step + 5)), step + 5);
+        if (PcHubRewardKindOf(kind) >= 0)
+            PcHubProfileWear(PcHubRewardKindOf(kind), id ? id + 1 : "");
         done = true;
     } else if (!strncmp(step, "ranks:", 6)) {       // round URC: ranks:1 / ranks:0, "Show ranks"
         PcHubSetShowRanks(atoi(step + 6) != 0);
@@ -2435,15 +2453,54 @@ const char* PcHubReplayCodeShown(const char* code, char* out)
     return out;
 }
 
-int PcHubProfileSetPrefs(int hidden, const char* title, const char* frame)
+namespace {
+/** Round ACGAME: a prefs call that changes nothing yet. */
+void PrefsRequest(PcHubRequest& r)
+{
+    memset(&r, 0, sizeof r);
+    r.kind = kPcHubReqProfilePrefs;
+    r.flag = r.rewardKind = r.achCount = -1;
+}
+} // namespace
+
+int PcHubProfileHide(bool hidden)
+{
+    PcHubRequest r;
+    PrefsRequest(r);
+    r.flag = hidden;
+    HostLog("hub", "profile: prefs: hidden %d", hidden);
+    return Send(r);
+}
+
+int PcHubProfileWear(int kind, const char* id)
+{
+    PcHubRequest r;
+    PrefsRequest(r);
+    r.rewardKind = kind;
+    snprintf(r.rewardId, sizeof r.rewardId, "%s", id ? id : "");
+    HostLog("hub", "profile: prefs: %s %s", PcHubRewardKey(kind), r.rewardId[0] ? r.rewardId : "off");
+    return Send(r);
+}
+
+int PcHubProfileShowAch(const int* ach, int count)
+{
+    PcHubRequest r;
+    PrefsRequest(r);
+    r.achCount = count < 0 ? 0 : count > kPcHubAchShownMax ? kPcHubAchShownMax : count;
+    for (int i = 0; i < r.achCount; i++)
+        r.ach[i].ach = (short)ach[i];
+    HostLog("hub", "profile: prefs: %d achievement(s) shown", r.achCount);
+    return Send(r);
+}
+
+int PcHubAchSeen(const PcHubAchItem* items, int count)
 {
     PcHubRequest r;
     memset(&r, 0, sizeof r);
-    r.kind = kPcHubReqProfilePrefs;
-    r.flag = hidden;
-    snprintf(r.title, sizeof r.title, "%s", title ? title : "-");
-    snprintf(r.frame, sizeof r.frame, "%s", frame ? frame : "-");
-    HostLog("hub", "profile: prefs: hidden %d, title %s, frame %s", hidden, r.title, r.frame);
+    r.kind = kPcHubReqAchSeen;
+    r.achCount = count < kPcHubAchNewsMax ? count : (int)kPcHubAchNewsMax;
+    memcpy(r.ach, items, sizeof r.ach[0] * (size_t)r.achCount);
+    HostLog("hub", "achievements: %d told", r.achCount);
     return Send(r);
 }
 

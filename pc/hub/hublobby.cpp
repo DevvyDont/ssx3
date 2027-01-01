@@ -30,6 +30,7 @@
 #define HOST 1
 #include "hubpage.h"
 #include "hubui.h"
+#include "hubach.h"
 #include "../ui/uibrowser.h"
 #include "fe/fecustom.h"
 #include "fe/festate.h"
@@ -336,6 +337,7 @@ struct cPCHubUiScreen : public cFEState {
         build();
         if (PcUiFocusMoved())
             sound(cUISoundInterface::kMenuNavVertical);
+        PcHubAchNewsDraw(true);     // round ACGAME: what was earned
         PcHubReturnTop();   // round LS: back from a race, its results dissolving over the page's first frames
         PcUiEnd();
     }

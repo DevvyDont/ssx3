@@ -46,6 +46,7 @@
 #include "hubpage.h"
 #include "../textentry.h"
 #include "hubui.h"
+#include "hubach.h"
 #include "fe/fecustom.h"
 #include "fe/festate.h"
 #include "fe/festatetransition.h"
@@ -1835,6 +1836,7 @@ struct cPCHubPlay : public cFEState {
             PcUiPromptBar(searching ? "Searching." : mFocusPlay ? "Find a match." : PcUiHelp(), actions, labels, n);
         else
             PcUiPromptBar(mDialog ? "" : PcUiHelp(), actions, labels, n);
+        PcHubAchNewsDraw(true);     // round ACGAME: what was earned
         PcHubReturnTop();   // round LS: back from a race, its results dissolving over the page's first frames
         PcUiEnd();
     }

@@ -135,7 +135,8 @@ enum PcHubRequestKind {
     kPcHubReqBests,             ///< round LB3: GET /v1/me/records
     kPcHubReqTracks,            ///< round TO: PUT /v1/me/tracks (the Track Packs tracks this PC has; their hashes)
     kPcHubReqProfile,           ///< round R3: GET /v1/riders/{name}/profile (name), or GET /v1/me/profile (name "")
-    kPcHubReqProfilePrefs,      ///< round R3: PUT /v1/me/profile/prefs (flag: hidden -1 kept, 0, 1; title, frame)
+    kPcHubReqProfilePrefs,      ///< round R3: PUT /v1/me/profile/prefs (flag: hidden -1 kept, 0, 1; round ACGAME:
+                                ///< rewardKind, rewardId: what to wear; achCount, ach: the achievements shown)
     kPcHubReqQueueUnranked,     ///< round R3: POST /v1/queue/unranked: the unranked offer taken (RANKED.md 4.1)
     // round S3 (SOCIAL.md 7.2, HUB.md sections 52 and 54): name is a rider's name, invite an invite's id
     kPcHubReqFriends,           ///< GET /v1/friends: the social snapshot
@@ -181,7 +182,8 @@ enum PcHubRequestKind {
     kPcHubReqCareerFile,        ///< GET /v1/career/file?hash=H (career) into file (written whole, then renamed)
     kPcHubReqCtmOrder,          ///< round K6 (HUB.md 75): POST /v1/career/orders (order: the body, built by the lodge)
     kPcHubReqCareerMake,        ///< round K7 (HUB.md 76): POST /v1/me/career (the online career made when none)
-    kPcHubReqNoticeSeen         ///< round K7: DELETE /v1/me/notice (the one-time notice was shown)
+    kPcHubReqNoticeSeen,        ///< round K7: DELETE /v1/me/notice (the one-time notice was shown)
+    kPcHubReqAchSeen            ///< round ACGAME: POST /v1/me/achievements/seen {items} (ach, achCount): told
 };
 
 /** Round H5: where the sign-in page signs in (POST /v1/auth/device's provider). */
@@ -604,7 +606,63 @@ enum {
     kPcHubProfileCourses = 24,  ///< a profile's courses kept
     kPcHubProfileMatches = 10,  ///< a profile's recent matches (the API's ten)
     kPcHubProfileTop = 5,       ///< a profile's top records (the API's five)
-    kPcHubOwnedMax = 24         ///< your owned titles (or frames) kept
+    kPcHubOwnedMax = 192,       ///< your owned rewards kept, all kinds
+    kPcHubRewardIdMax = 24,     ///< a reward's id and its NUL ("emotional-support-rider")
+    kPcHubAchMax = 64,          ///< the list's achievements, at most (pc/hub/achievements.inc; round ACGAME)
+    kPcHubAchSpecialMax = 8,    ///< ... and the special ones: numbered from kPcHubAchMax on
+    kPcHubAchStepsMax = 3,
+    kPcHubAchShownMax = 3,      ///< achievements a rider shows on the profile
+    kPcHubAchNewsMax = 128      ///< the steps of one achievements.new (the whole list is 110)
+};
+/** Round ACGAME: the kinds of rewards a rider owns and wears (ACHIEVEMENTS.md 6 in the private notes; the pages'
+ *  order, the hub's words: PcHubRewardKey). */
+enum PcHubRewardKind {
+    kPcHubRewardTitle = 0,
+    kPcHubRewardTrail,
+    kPcHubRewardNameplate,
+    kPcHubRewardMark,
+    kPcHubRewardBanner,         ///< ids "0" to "9" are the levels' (two colours)
+    kPcHubRewardFrame,
+    kPcHubRewardCard,
+    kPcHubRewardKinds
+};
+/** What a rider wears: an id by kind ("": nothing, or the default). In a roster's `look` the title is not said. */
+struct PcHubWorn {
+    char id[kPcHubRewardKinds][kPcHubRewardIdMax];
+};
+/** An owned reward. */
+struct PcHubOwned {
+    signed char kind;           ///< PcHubRewardKind
+    char id[kPcHubRewardIdMax];
+};
+/** A rider's progress in one achievement (profile_json's `achievements.list`). */
+struct PcHubAchState {
+    int n;                      ///< toward the next step, in that step's unit
+    int of;                     ///< the last step's goal where the list leaves it open (Walk-in Closet; 0: the list's)
+    int step;                   ///< steps done
+    unsigned int at[kPcHubAchStepsMax];     ///< each done step's date (Unix time; 0: not told)
+};
+/** A rider's achievements (`achievements` in a profile), by the numbers of pc/hub/hubach.h's tables. */
+struct PcHubAchievements {
+    bool known;                 ///< the answer had them (an older hub's has none)
+    int done[3], of[3], steps[3], ofSteps[3];       ///< the bars (PcHubAchBar): finished, of; steps done, of
+    PcHubAchState list[kPcHubAchMax];
+    bool special[kPcHubAchSpecialMax];
+    unsigned int specialAt[kPcHubAchSpecialMax];
+    int shownCount;
+    int shown[kPcHubAchShownMax];   ///< the ones picked for the profile (kPcHubAchMax + i: a special one)
+};
+/** A step of an achievement: one earned (achievements.new), one told. */
+struct PcHubAchItem {
+    short ach;                  ///< its number (kPcHubAchMax + i: a special one)
+    short step;                 ///< 1 on
+    int xp;
+};
+/** achievements.new: the steps earned and not told yet; @p history: found in the events of before. */
+struct PcHubAchNews {
+    bool history;
+    int count;
+    PcHubAchItem items[kPcHubAchNewsMax];
 };
 /** A results row's rank line (race.results' `ladder` on a human's row; RANKED.md 6.2, 6.3). */
 struct PcHubLadderLine {
@@ -633,13 +691,13 @@ struct PcHubRank {
 };
 /** An XP line of a results' gain (`xp.lines`). */
 struct PcHubXpLine {
-    char why[16];               ///< the reason's word ("ride", "finish", "beat", "win", "match", "day_first" ...)
+    char why[24];               ///< the reason's word ("ride", "finish", "beat", "win", "match", "achievement" ...)
     int xp;
 };
 /** An unlock a results' XP earned (`xp.unlocked`). */
 struct PcHubUnlock {
-    char kind[8];               ///< "title", "frame", "banner"
-    char name[24];              ///< its name for the player ("Regular", "Powder", "Banner 6")
+    char kind[16];              ///< "title", "frame", "banner", "trail", "nameplate", "mark", "card"
+    char name[32];              ///< its name for the player ("Regular", "Powder", "Banner 6")
 };
 /** Your XP from the last race (race.results' `xp` on your row; RANKED.md 6.2). */
 struct PcHubXpGain {
@@ -847,9 +905,11 @@ struct PcHubProfile {
     bool you;                   ///< your own
     bool hidden;                ///< the stats are private (totals, courses, matches: not given)
     char name[kPcHubNameMax];
-    char title[24];             ///< the title shown ("": none)
-    char frame[16];             ///< the frame's id ("plain", "powder" ...)
+    char title[32];             ///< the title shown ("": none)
+    char frame[kPcHubRewardIdMax];      ///< the frame's id ("plain", "powder" ...)
     int banner;
+    PcHubWorn worn;             ///< round ACGAME: what it wears (`look`)
+    PcHubAchievements ach;      ///< round ACGAME
     int mainCharacter;          ///< the most ridden character (-1: none)
     char memberSince[11];       ///< the date
     int level;
@@ -873,13 +933,10 @@ struct PcHubProfile {
     // your own only (`private`)
     int cooldownS;              ///< a ranked cooldown's seconds left at the answer (0: none)
     char cooldownWhy[16];       ///< its reason's word ("leave", "no_show")
-    int titleCount;
-    char titles[kPcHubOwnedMax][24];    ///< owned titles' ids
-    int frameCount;
-    char frames[kPcHubOwnedMax][16];    ///< owned frames' ids
+    int ownedCount;
+    PcHubOwned owned[kPcHubOwnedMax];   ///< round ACGAME: every kind (was the titles and the frames)
     bool prefHidden;            ///< "Hide my stats"
-    char prefTitle[24];         ///< the title chosen ("": the level's)
-    char prefFrame[16];         ///< the frame chosen ("": the level's)
+    PcHubWorn pref;             ///< what you chose ("": the level's title and frame; of the others nothing)
 };
 
 // ---- round S3: friends, presence, parties and invites (SOCIAL.md 6.6, 7.2; the views: pc/hub/hubsocial.cpp) ----
@@ -1102,8 +1159,10 @@ struct PcHubRequest {
                                 ///< name: a duo's partner ("": alone)
     int search;                 ///< round MM: kPcHubReqQueue: 1 queue's casual picks, 2 its ranked picks (`picks`;
                                 ///< 0: the old single search)
-    char title[24];             ///< round R3: kPcHubReqProfilePrefs: the title's id to show ("-": kept; "": default)
-    char frame[16];             ///< ... and the frame's
+    int rewardKind;             ///< round ACGAME: kPcHubReqProfilePrefs: the kind to change (-1: none) ...
+    char rewardId[kPcHubRewardIdMax];   ///< ... and what to wear ("": the default, or nothing)
+    int achCount;               ///< kPcHubReqProfilePrefs: the achievements to show (-1: kept); kPcHubReqAchSeen's
+    PcHubAchItem ach[kPcHubAchNewsMax];
     char invite[kPcHubInviteIdLen + 1];     ///< round S3: kPcHubReqInviteAccept / Decline: the invite's id
     int prefs[3];               ///< round S3: kPcHubReqSocialPrefs: requests (PcHubRequestsFrom), appear_offline,
                                 ///< party_open (-1: kept)
@@ -1246,6 +1305,8 @@ struct PcHubSink {
     virtual void bests(const PcHubBests& b) = 0;
     /** Round R3: a profile answered (before the request's reply). */
     virtual void profile(const PcHubProfile& p) = 0;
+    /** Round ACGAME: achievements.new: steps earned and not told yet (pc/hub/achnews.cpp tells them). */
+    virtual void achNews(const PcHubAchNews& n) { (void)n; }
     /** Round S3: the social snapshot (latest wins: only the newest is passed on). */
     virtual void social(const PcHubSocial& s) = 0;
     /** Round S3: your party (@p p.in false: none), with the reason it changed. */
@@ -1751,8 +1812,14 @@ int PcHubProfileFetch(const char* name, bool force);
 const PcHubReadState& PcHubProfileState(const char* name);
 /** Profile @p name as last read, or 0. */
 const PcHubProfile* PcHubGetProfile(const char* name);
-/** PUT /v1/me/profile/prefs: @p hidden -1 kept, 0, 1; @p title / @p frame an owned id, "" the level's, 0 kept. */
-int PcHubProfileSetPrefs(int hidden, const char* title, const char* frame);
+/** PUT /v1/me/profile/prefs: "Hide my stats". */
+int PcHubProfileHide(bool hidden);
+/** Round ACGAME: wear the owned reward @p id of @p kind (PcHubRewardKind; "": the level's title or frame, nothing). */
+int PcHubProfileWear(int kind, const char* id);
+/** Round ACGAME: show the achievements @p ach (at most kPcHubAchShownMax numbers) on your profile. */
+int PcHubProfileShowAch(const int* ach, int count);
+/** Round ACGAME: POST /v1/me/achievements/seen: the player was told of @p items. */
+int PcHubAchSeen(const PcHubAchItem* items, int count);
 /** A ranked search on @p ladder (PcHubLadder); @p duo a partner's name (0 / "": alone; RANKED.md 13.2). */
 int PcHubRankedStart(int ladder, const char* duo);
 /**

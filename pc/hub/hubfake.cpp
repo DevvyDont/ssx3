@@ -102,6 +102,7 @@
 #include <strings.h>
 
 #include "hub.h"
+#include "hubach.h"
 #include "../tracks/packs.h"
 #include "../tracks/tracks.h"
 #include "../../host/plat/hostlog.h"
@@ -298,7 +299,7 @@ struct FakeBackend : public PcHubBackend {
     unsigned int rankedScript;      ///< ranked:KIND bits (kRk*)
     int profiles;                   ///< profiles:KIND (0 one shown, 1 hidden, 2 shown)
     bool prefHidden;                ///< your "Hide my stats"
-    char prefTitle[24], prefFrame[16];
+    PcHubWorn worn;             ///< round ACGAME: what you chose, by kind
     int rankRp[kPcHubLadders];      ///< your RP on each ladder (-1: in placement)
     int placement;                  ///< your Showoff placement matches played
     unsigned int cooldownUntil;     ///< your ranked cooldown's end (now's clock; 0: none)
@@ -354,7 +355,7 @@ struct FakeBackend : public PcHubBackend {
         replayReadyAt = 0;
         profiles = 0;
         prefHidden = false;
-        prefTitle[0] = prefFrame[0] = 0;
+        memset(&worn, 0, sizeof worn);
         rankRp[0] = 887;                // Gold III, 87 into it: the next match promotes
         rankRp[1] = -1;
         placement = 3;
@@ -884,10 +885,10 @@ struct FakeBackend : public PcHubBackend {
             if (level >= kLevelTitles[i].level)
                 ti = i;
         snprintf(title, tsize, "%s", kLevelTitles[ti].name);
-        for (int i = 0; prefTitle[0] && i < 6; i++)
-            if (!strcmp(prefTitle, kLevelTitles[i].id))
-                snprintf(title, tsize, "%s", kLevelTitles[i].name);
-        snprintf(frame, fsize, "%s", prefFrame[0] ? prefFrame : kFakeFrames[level / 10 > 10 ? 10 : level / 10]);
+        if (worn.id[kPcHubRewardTitle][0])
+            PcHubRewardName(kPcHubRewardTitle, worn.id[kPcHubRewardTitle], title, tsize);
+        const char* chosen = worn.id[kPcHubRewardFrame];
+        snprintf(frame, fsize, "%s", chosen[0] ? chosen : kFakeFrames[level / 10 > 10 ? 10 : level / 10]);
     }
     /** The profile of @p name (you: "", or your name) into @p p. @return 0, or kPcHubLobbyNotFound */
     int makeProfile(const char* name, PcHubProfile* p) const
@@ -959,23 +960,37 @@ struct FakeBackend : public PcHubBackend {
             snprintf(p->cooldownWhy, sizeof p->cooldownWhy, "%s", left ? "leave" : "");
             // your titles: every level title of your level and below (round R5B: Shredder to Summit too), then two
             // earned by play
-            static const struct {
-                int level;
-                const char* id;
-            } kOwnTitles[] = {{1, "fresh-tracks"}, {5, "rookie"},       {10, "regular"},   {20, "shredder"},
-                              {30, "local"},       {40, "ripper"},      {50, "big-mountain"}, {75, "legend"},
-                              {100, "summit"},     {1, "alpha-tester"}, {1, "century"}};
-            for (int i = 0; i < (int)(sizeof kOwnTitles / sizeof kOwnTitles[0]); i++)
-                if (level >= kOwnTitles[i].level && p->titleCount < kPcHubOwnedMax)
-                    snprintf(p->titles[p->titleCount++], sizeof p->titles[0], "%s", kOwnTitles[i].id);
-            for (int f = 10; f >= 1; f--)       // round R5A: every frame of your level and below (level:100: all)
-                if (level >= 10 * f && p->frameCount < kPcHubOwnedMax)
-                    snprintf(p->frames[p->frameCount++], sizeof p->frames[0], "%s", kFakeFrames[f]);
-            snprintf(p->frames[p->frameCount++], sizeof p->frames[0], "plain");
+            // what you own: every reward of your level and below, and (round ACGAME) what the made-up progress below
+            // earned; the achievements: the list's first third done, the next one half way
+            PcHubAchievements& h = p->ach;
+            h.known = true;
+            h.special[1] = true, h.specialAt[1] = 1796256000u;
+            for (int i = 0; i < PcHubAchCount(); i++) {
+                const PcHubAch& a = PcHubAchAt(i);
+                PcHubAchState& s = h.list[i];
+                s.step = i % 3 == 0 ? a.steps : i % 3 == 1 ? a.steps - 1 : 0;
+                const PcHubAchStep& next = PcHubAchStepAt(i, s.step + 1);
+                s.n = s.step == a.steps ? next.at : (int)(next.at * (0.1 + 0.07 * (i % 11)));
+                for (int k = 0; k < s.step; k++)
+                    s.at[k] = 1796256000u + 86400u * (unsigned int)(i % 20);
+                if (a.bar >= 0) {
+                    h.done[a.bar] += s.step == a.steps, h.of[a.bar]++;
+                    h.steps[a.bar] += s.step, h.ofSteps[a.bar] += a.steps;
+                }
+            }
+            for (int i = 0; i < PcHubRewardCount() && p->ownedCount < kPcHubOwnedMax; i++) {
+                const PcHubReward& w = PcHubRewardAt(i);
+                if (!(w.from == kPcHubFromLevel && level >= w.arg) && !(w.from == kPcHubFromAch
+                                                                       && h.list[w.arg].step >= w.step))
+                    continue;
+                p->owned[p->ownedCount].kind = (signed char)w.kind;
+                snprintf(p->owned[p->ownedCount++].id, sizeof p->owned[0].id, "%s", w.id);
+            }
+            p->pref = p->worn = worn;
+            snprintf(p->worn.id[kPcHubRewardFrame], sizeof p->worn.id[0], "%s", p->frame);
+            PcHubWornHeard(p->name, p->worn);
             p->banner = level >= 45 ? 9 : level >= 35 ? 8 : level >= 25 ? 7 : level >= 15 ? 6 : 0;   // (round R5A)
             p->prefHidden = prefHidden;
-            snprintf(p->prefTitle, sizeof p->prefTitle, "%s", prefTitle);
-            snprintf(p->prefFrame, sizeof p->prefFrame, "%s", prefFrame);
         } else {
             static const char* const kTitlesOf[] = {"Regular", "Shredder", "Rookie", "Fresh Tracks", "Ripper",
                                                     "Century"};
@@ -1678,11 +1693,12 @@ struct FakeBackend : public PcHubBackend {
         case kPcHubReqProfilePrefs:
             if (r.flag >= 0)
                 prefHidden = r.flag != 0;
-            if (strcmp(r.title, "-") != 0)
-                snprintf(prefTitle, sizeof prefTitle, "%s", r.title);
-            if (strcmp(r.frame, "-") != 0)
-                snprintf(prefFrame, sizeof prefFrame, "%s", r.frame);
+            if (r.rewardKind >= 0)              // round ACGAME
+                snprintf(worn.id[r.rewardKind], sizeof worn.id[0], "%s", r.rewardId);
             at(150, kActReply, 0, &r);
+            break;
+        case kPcHubReqAchSeen:                              // round ACGAME
+            at(100, kActReply, 0, &r);
             break;
         case kPcHubReqQueueUnranked:                        // round R3: the unranked offer taken: Quick Match's
             if (!queue.ranked || !queue.unrankedOffer) {

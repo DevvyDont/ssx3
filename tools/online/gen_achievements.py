@@ -21,7 +21,7 @@ BARS = ("main", "tricky", "ssx")
 SIGNS = ("green", "blue", "black", "double")
 UNITS = {"cm": "Cm", "ms": "Ms", "cm/s": "Speed", "m": "M", "percent": "Percent", "": "None"}
 SLOT_COLOURS = ("Blue", "Green", "Orange", "Pink", "Yellow", "Cyan")      # banners 0-5 (pc/net/colours)
-KINDS = ("title", "frame", "banner", "trail", "nameplate", "mark", "card")
+KINDS = ("title", "trail", "nameplate", "mark", "banner", "frame", "card")
 # one goal of several in a text: "10 minutes / 1 hour / 5 hours", "Peak 1 / Peak 2", "1 course / all 11 courses"
 ONE = r"(?:all \d+ (?:courses|boards)|\d[\d,]*(?: (?:minutes|hours?|km|million|items|course))?|Peak \d|All Peaks|every item)"
 GOALS = re.compile(rf"{ONE}(?: / {ONE})+")
