@@ -457,14 +457,14 @@ void Preview(const PcHubProfile& p, const RewardRow& w, const PcUiRect& r, float
         // a roster's row with it
         const float h = w.kind == kPcHubRewardBanner ? 104.0f : 96.0f;
         const PcUiRect row = {box.x + 16.0f, cy - 0.5f * h, box.w - 32.0f, h};
-        const float ns = Fit(p.name, 34.0f, 20.0f, row.w - 130.0f);
+        const float ns = Fit(p.name, 34.0f, 13.0f, row.w - 100.0f);
         PcUiBox(row, PcUiAlpha(0xF060460Eu, a), PcUiAlpha(0xF5302005u, a), false, 0.0f, 0, 0.0f);
         if (w.kind == kPcHubRewardBanner)
-            PcUiArtBannerId(w.id, row, a, 110.0f + PcUiTextWidth(ns, p.name));
+            PcUiArtBannerId(w.id, row, a, 92.0f + PcUiTextWidth(ns, p.name));
         else
             PcUiArtNameplate(w.id, row, a);
-        PcHubUiLevelFrame(row.x + 56.0f, cy, 24.0f, p.level, p.frame, a);
-        PcUiText(row.x + 96.0f, cy - 0.5f * ns - 2.0f, ns, PcUiAlpha(kPcUiWhite, a), p.name, kPcUiBold | kPcUiShadow);
+        PcHubUiLevelFrame(row.x + 46.0f, cy, 24.0f, p.level, p.frame, a);
+        PcUiText(row.x + 78.0f, cy - 0.5f * ns - 2.0f, ns, PcUiAlpha(kPcUiWhite, a), p.name, kPcUiBold | kPcUiShadow);
     } else if (w.kind == kPcHubRewardMark) {
         const float ns = Fit(p.name, 40.0f, 22.0f, iw - 120.0f), ms = 1.3f * ns;
         const float tw = ms + 10.0f + PcUiTextWidth(ns, p.name);

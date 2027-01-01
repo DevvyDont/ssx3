@@ -268,8 +268,12 @@ void Header(const PcHubProfile& p, const PcUiRect& r, bool own, float in)
     bool ranks = PcHubShowRanks();      // round URC: Show ranks off: no ranks, the left side has the width
     float rankW = !ranks ? 0.0f : r.w * 0.5f > 640.0f ? 640.0f : r.w * 0.5f;
     float leftW = r.w - rankW - 140.0f - 30.0f;
-    float nw = PcUiText(x, y, 40.0f, PcUiAlpha(kPcUiWhite, in), p.name, kPcUiBold);
-    if (p.worn.id[kPcHubRewardMark][0] && PcUiArtMark(p.worn.id[kPcHubRewardMark], x + nw + 10.0f, y, 40.0f, in))
+    const bool mark = p.worn.id[kPcHubRewardMark][0] != 0;
+    float ns = 40.0f;                   // round ACGAME: the widest name with a mark, at 4:3
+    while (ns > 26.0f && PcUiTextWidth(ns, p.name) + (mark ? 50.0f : 0.0f) > leftW)
+        ns -= 1.0f;
+    float nw = PcUiText(x, y + 0.5f * (40.0f - ns), ns, PcUiAlpha(kPcUiWhite, in), p.name, kPcUiBold);
+    if (mark && PcUiArtMark(p.worn.id[kPcHubRewardMark], x + nw + 10.0f, y, 40.0f, in))
         nw += 50.0f;
     if (p.title[0] && nw + 16.0f + PcUiTextWidth(24.0f, p.title) < leftW)
         PcUiText(x + nw + 16.0f, y + 12.0f, 24.0f, PcUiAlpha(kPcUiAmber, in), p.title, 0);
