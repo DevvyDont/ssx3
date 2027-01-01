@@ -81,10 +81,12 @@ NUMBER_WORDS = {("cOVStateHUD1P_rankHUDDefs", 0x0047800C), ("D_00477120", 0x0047
 # "BASLUS-20772-<garbage>*", and a replay save took those bytes into its directory name (SAVE.md, round M1). str_TOS
 # "TOS" is a tag of the lobby login (LobbyMan::authenticate). str_BPM "BPM" is a music.inf key: the disc's songs set
 # 85 to 207 BPM, and every song kept the constructor's 120. D_004983C8 holds the USB keyboard map's 16-bit "IJ"
-# (0x004A0049), D_00455A18 MIPS code (subu a2, v0, s0). The report lists any other label + offset word into another
-# data label.
+# (0x004A0049), D_00455A18 MIPS code (subu a2, v0, s0). gMonsterComboTable's last two rows end in the bytes postSpin,
+# grab, lateGrab: The Automator's 0, 30, 69 = 0x00451E00 and Placebo's 0, 3, 70 = 0x00460300, both labels, so the host
+# never recognised either monster trick. The report lists any other label + offset word into another data label.
 TEXT_WORDS = {("str_REP", 0x004A2CA8), ("str_TOS", 0x004A30C0), ("str_BPM", 0x004A3818),
-              ("D_004983C8", 0x004985E0), ("D_00455A18", 0x00455E28)}
+              ("D_004983C8", 0x004985E0), ("D_00455A18", 0x00455E28),
+              ("gMonsterComboTable", 0x0043D774), ("gMonsterComboTable", 0x0043D784)}
 # retail address ranges emitted as one block with their retail layout: code indexes a label past its own end into
 # later labels, so every label in the range is emitted and a dropped object (a retail vtable) in it keeps its place as
 # zero bytes (PAD_PREFIX, no symbol). tNISList::GetVideoDBRecord: D_004823DC / D_0048247C are the widescreen / 4:3
