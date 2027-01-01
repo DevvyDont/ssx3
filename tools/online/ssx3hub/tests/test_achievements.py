@@ -54,7 +54,7 @@ def career_bytes(medals=(), flakes=0, missions=0, peaks=1, visited=0, awards=0, 
                  feats=(0,) * 8):
     """A made-up career (Zoe's record, its account part in all ten): MEDALS {score type: medal}, FLAKES collectibles
     over the 17 courses, MISSIONS Big Challenges, PEAKS open, VISITED and AWARDS as bits, TOP attributes at 55, UBERS
-    owned, ITEMS owned, FEATS the eight highlights' levels."""
+    bought, ITEMS owned, FEATS the eight highlights' levels."""
     CR = career_store.career_rec()
     r = bytearray(fixture.ctm_made_up_records(medals=dict(medals).items(), missions=missions))
     b = 4 * CR.RECORD
@@ -66,9 +66,9 @@ def career_bytes(medals=(), flakes=0, missions=0, peaks=1, visited=0, awards=0, 
     struct.pack_into("<8b", r, b + 0xBB8, *feats)
     r[b + 0xBDF:b + 0xBE6] = bytes([55] * top + [54] * (7 - top))
     for g, n in zip(CR.UBER_GRABS, CR.UBER_VARIANTS):
-        mine = min(ubers, n - 2)
+        mine = min(ubers, n - 3)                # (beside the one each grab starts with)
         ubers -= mine
-        struct.pack_into("<HH", r, b + CR.TRICKS + 6 * g + 2, 0, sum(1 << v for v in range(2, 2 + mine)))
+        struct.pack_into("<HH", r, b + CR.TRICKS + 6 * g + 2, 0, sum(1 << v for v in range(2, 3 + mine)))
     struct.pack_into("<i", r, b + 0x28C, len(items))
     for k, i in enumerate(items):
         struct.pack_into("<hH", r, b + 0x290 + 4 * k, i, 2)
@@ -122,7 +122,7 @@ def step_cases():
     car("four-of-a-kind", 1, {"awards": own(0) & ~(1 << 5) | 31}, {"awards": own(0)})
     car("four-of-a-kind", 2, {"awards": own(0) | own(2)}, {"awards": own(0) | own(1) | own(2)})
     car("fully-tuned", 1, {"top": 6}, {"top": 7})
-    for s, n in enumerate((6, 34), 1):
+    for s, n in enumerate((6, 28), 1):          # (bought: 34 with the six of the start)
         car("signature-moves", s, {"ubers": n - 1}, {"ubers": n})
     for s, n in enumerate((25, 100, 120), 1):   # (the made-up lodge sells Zoe 100-219; 7 is not sold)
         car("walk-in-closet", s, {"items": [7] + list(range(100, 99 + n))}, {"items": range(100, 100 + n)})

@@ -382,7 +382,10 @@ def fully_tuned(c):
 
 @rule("signature-moves", "career")
 def signature_moves(c):
-    return max((sum(len(v) for v in r["ubers"]["owned"]) for r in c.riders()), default=0)
+    """Six bought, then all 34 owned: every rider starts with one for each of the six grabs, which alone would be six."""
+    own = [r["ubers"]["owned"] for r in c.riders()]
+    return [max((sum(max(0, len(v) - 1) for v in o) for o in own), default=0),
+            max((sum(len(v) for v in o) for o in own), default=0)]
 
 
 @rule("walk-in-closet", "career")
