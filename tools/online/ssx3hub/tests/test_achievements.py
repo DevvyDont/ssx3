@@ -327,9 +327,11 @@ def achievements_self_test():  # noqa: C901
     look; the career's steps kept through a wipe and gone with a set-back; an older file's history as one message, a
     second start that changes nothing, a hub of 0.10.6 in between; the old titles; a deleted account."""
     core.S = core.State()
-    saved_g, saved_args = (career.CTM, records.RECORDS), (core.ARGS.state, core.ARGS.alpha, core.ARGS.test_force_event)
+    keep = ("state", "alpha", "test_force_event", "crash_dir")
+    saved_g, saved_args = (career.CTM, records.RECORDS), {k: getattr(core.ARGS, k) for k in keep}
     tmp = tempfile.mkdtemp(prefix="ssx3_ach_test_")
-    core.ARGS.state, core.ARGS.alpha, core.ARGS.test_force_event = os.path.join(tmp, "hub_state.json"), False, None
+    core.ARGS.state, core.ARGS.alpha = os.path.join(tmp, "hub_state.json"), False
+    core.ARGS.test_force_event, core.ARGS.crash_dir = None, ""
     out, real, real_time, fails, clock = io.StringIO(), sys.stdout, time.time, [], [float(fixture.FIXTURE_T0)]
     CR = career_store.career_rec()
 
@@ -715,7 +717,8 @@ def achievements_self_test():  # noqa: C901
     finally:
         sys.stdout, time.time = real, real_time
         career_boards.ctm_records_off()
-        core.ARGS.state, core.ARGS.alpha, core.ARGS.test_force_event = saved_args
+        for k, v in saved_args.items():
+            setattr(core.ARGS, k, v)
         career.CTM, records.RECORDS = saved_g
         shutil.rmtree(tmp, ignore_errors=True)
     if fails:
