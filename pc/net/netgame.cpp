@@ -124,6 +124,7 @@
 #include "../classic.h"
 #include "nethub.h"
 #include "procmem.h"
+#include "feats.h"
 #include "format.h"
 #include "freeride.h"
 #include "inputlog.h"
@@ -442,6 +443,11 @@ struct RideState {
     unsigned char botEnd[kNetMaxSlots]; ///< the server's bot drove the slot's last tick counted (its finish, or now)
 } sRide;
 
+/** Round ACLOG: FeatCount's place: the heat it counts (the session's; 0: none yet) and the newest tick counted. */
+struct FeatState {
+    int heat, lastTick;
+} sFeat;
+
 enum {
     kRideIdleTicks = 1800       ///< round R1: 30 s still before a run counts as idle (RANKED.md 5.2)
 };
@@ -537,6 +543,46 @@ void RideCount(struct cGame* game, int t)
         } else {
             sRide.ride[i]++;
         }
+    }
+}
+
+/**
+ * Round ACLOG (docs/online/SESSION.md 45; logging only): race tick @p t for the achievements' counters
+ * (pc/net/feats.cpp): each human slot's input, whether the bot drove it, whether its rider is past the heat's line. A
+ * Free Ride and a career segment are one heat from start to end (a career's rider rides on after an event's line). A
+ * re-run counts too (SSX3_NET_REPLAY: the log's frames); a viewer doesn't. Under g.mu (PcNetTickEnd).
+ */
+void FeatCount(struct cGame* game, int t)
+{
+    if (!g.srv || g.viewer || t <= sFeat.lastTick) {
+        return;
+    }
+    const int whole = PcNetFreeRideOn() || PcCtmOn();
+    const PcNetFrameRec* f = sLog.replay ? (t < sLog.rp.ticks ? &sLog.rp.frames[t] : NULL)
+                                         : t <= g.srv->lastClosed && g.srv->log ? PcNetServerFrame(g.srv, t) : NULL;
+    if (!f) {
+        return;
+    }
+    if (!sFeat.heat || (!whole && sFeat.heat != g.heat)) {
+        PcNetFeatLog(g.numSlots, 1);        // (the last heat's, unless its end logged it)
+        sFeat.heat = g.heat;
+        PcNetFeatHeat(whole || PcNetMatchHeat() <= 0 ? 1 : PcNetMatchHeat());
+    }
+    sFeat.lastTick = t;
+    for (int i = 0; i < g.numSlots && i < kNetMaxSlots; i++) {
+        const int rider = g.srv->cfg.slotRider[i];
+        const int over = PcCtmOn() ? PcNetGlueRiderFinished(game, rider) && !PcCtmWorldOn()
+                                   : g.finished[i] && !PcNetFreeRideOn();
+        PcNetFeatSlot(game, i, rider, &f->pad[i], (f->flags[i] & kNetSlotAuto) != 0, over);
+    }
+    PcNetFeatTick(g.numSlots, t);
+}
+
+/** Round ACLOG: the achievements' lines at an end (RideLine's); a Free Ride's and a career's counts go on. */
+void FeatEnd()
+{
+    if (g.srv && !g.viewer) {
+        PcNetFeatLog(g.numSlots, !PcNetFreeRideOn() && !PcCtmOn());
     }
 }
 
@@ -3431,6 +3477,7 @@ void Finish(const char* when)
     if (g.srv && sLog.replay) {
         // round L4: the replay's summary (no socket: nothing to report or close)
         const PcInputLog* L = &sLog.rp;
+        FeatEnd();                  // round ACLOG: a re-run's counts, as its race's
         fprintf(stderr, "[replay] done (%s): race ticks 0 .. %d re-run of the log's %d; state hashes compared %u, "
                 "differ %u%s\n", when, g.lastClosed, L->ticks, sLog.compared, sLog.differ,
                 sLog.differ ? "" : sLog.compared ? ": MATCH" : " (none compared)");
@@ -3452,6 +3499,7 @@ void Finish(const char* when)
     }
     if (g.srv) {
         RideLine("the session's end");  // round R1: unless the race's, a heat's or the host's end logged it
+        FeatEnd();                  // round ACLOG
         PcNetServerEndRepeat(g.srv, g.endBye ? kNetByeHostEnd : 0);    // round DC2: the end said again (~0.45 s)
         WriteInputLog(when);        // round L4: the race's input log (SSX3_NET_INPUT_LOG)
         PcNetServerReport(g.srv, line, sizeof line);
@@ -4080,6 +4128,7 @@ extern "C" void PcNetRideLog(const char* why)
     }
     pthread_mutex_lock(&g.mu);
     RideLine(why);
+    FeatEnd();                      // round ACLOG
     pthread_mutex_unlock(&g.mu);
 }
 
@@ -4237,6 +4286,7 @@ extern "C" void PcNetTickEnd(struct cGame* game)
         Faults(t);
     } else if (g.srv) {
         int i;
+        FeatCount(game, t);         // round ACLOG: the achievements' counters (logging only; before the crossings too)
         RideCount(game, t);         // round R1: the riding time per slot (logging only; before this tick's crossings)
         for (i = 0; i < g.numSlots; i++) {
             if (!g.finished[i] && PcNetGlueRiderFinished(game, g.srv->cfg.slotRider[i])) {
@@ -4362,6 +4412,7 @@ void ResetForHub()
     g.game = NULL;
     memset(g.finished, 0, sizeof g.finished);
     memset(&sRide, 0, sizeof sRide);    // round R1: per race
+    memset(&sFeat, 0, sizeof sFeat);    // round ACLOG: the same
     memset(g.loggedDesync, 0, sizeof g.loggedDesync);
     g.resyncing = 0;
     memset(g.pauseStep, 0, sizeof g.pauseStep);

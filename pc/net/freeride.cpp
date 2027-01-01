@@ -773,6 +773,10 @@ void Trace(cGame* game, int raceTick)
     HostLog("freeroam", "%s", line);
 }
 
+/** Round ACLOG: how each rider came to its current location, and its starts again (PcNetFreeRideStarts; no simulation
+ *  state: the race server never re-simulates, and nobody else reads it). */
+int sHow[kRiders], sStarts[kRiders];
+
 /** SSX3_FREEROAM_PLACE ("tick:rider:location,..."): a test's location changes at race ticks (riders not moved). */
 void Place(int raceTick)
 {
@@ -783,6 +787,7 @@ void Place(int raceTick)
         if (sSim.cur[r] == sCfg.place[i][2])
             continue;                   // (a tick's end can come twice: once is enough)
         sSim.cur[r] = sCfg.place[i][2];
+        sHow[r] = kPcFreeRideByTransport;
         sSim.next[r] = -1;
         if (!Quiet())
             HostLog("freeroam", "race tick %d: SSX3_FREEROAM_PLACE puts rider %d's location at %d (a test)", raceTick,
@@ -865,6 +870,7 @@ void Respawn(cGame* game, int r, bool zone = true)
     if (!rider)
         return;
     const int was = sSim.cur[r];
+    sStarts[r]++;
     sSim.cur[r] = sSim.startLoc;
     sSim.next[r] = -1;
     sSim.sky[r] = sSim.startLoc;
@@ -949,6 +955,8 @@ extern "C" int PcNetFreeRideFormat(const PcFreeRideDesc* fr, char* buf, int size
 extern "C" void PcNetFreeRideLoad(const PcFreeRideDesc* fr, int location, int humans)
 {
     memset(&sSim, 0, sizeof sSim);
+    memset(sHow, 0, sizeof sHow);
+    memset(sStarts, 0, sizeof sStarts);
     sCollectOut = 0;
     sCfg.fr = *fr;
     sCfg.location = location;
@@ -1028,12 +1036,19 @@ extern "C" int PcNetFreeRideRiderLocation(int rider, int next)
     return next ? sSim.next[rider] : sSim.cur[rider];
 }
 
+extern "C" int PcNetFreeRideStarts(int rider, int* how)
+{
+    *how = rider >= 0 && rider < kRiders ? sHow[rider] : kPcFreeRideByRide;
+    return rider >= 0 && rider < kRiders ? sStarts[rider] : 0;
+}
+
 extern "C" int PcNetFreeRideFollow(int rider, int mate)
 {
     if (!WorldOn() || !sSim.on || rider < 0 || rider >= kRiders || mate < 0 || mate >= kRiders)
         return 0;
     const int was = sSim.cur[rider];
     sSim.cur[rider] = sSim.cur[mate];
+    sHow[rider] = kPcFreeRideByTransport;
     sSim.next[rider] = sSim.next[mate];
     sSim.sky[rider] = sSim.sky[mate];
     if (was != sSim.cur[rider])
@@ -1331,6 +1346,7 @@ extern "C" int PcHook_freeroam_section(int being, int cmd, int location)
         } else {
             sSim.cur[being] = location;
             sSim.next[being] = -1;
+            sHow[being] = kPcFreeRideByRide;
             PcCtmWorldActivate(being, location);    // round K2: a career's location start (pc/ctm/world.cpp)
         }
         if (!Quiet() && was != location)

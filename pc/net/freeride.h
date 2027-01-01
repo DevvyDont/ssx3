@@ -80,6 +80,15 @@ void PcNetFreeRideFrame(struct cGame* game);
  * or next one (@p next 1: Load), as the multi-rider world keeps them; -1 none, or outside a free ride or Marathon run.
  */
 int PcNetFreeRideRiderLocation(int rider, int next);
+enum {
+    kPcFreeRideByRide = 0,      ///< the rider rode through the location's gate (Section Activate)
+    kPcFreeRideByTransport = 1  ///< put there (beside its partner, a test's placing)
+};
+/**
+ * Round ACLOG (pc/net/feats.cpp, the race server's log only; not simulation state): how rider @p rider came to its
+ * current location into @p how. @return how often it has been put back at its start (Respawn)
+ */
+int PcNetFreeRideStarts(int rider, int* how);
 /** Round CTMDROP1: rider @p rider takes rider @p mate's location, next one and sky (it is put beside it). @return 1 */
 int PcNetFreeRideFollow(int rider, int mate);
 

@@ -61,6 +61,7 @@
 #include "pc_hook.h"
 
 #include "../../host/plat/hostlog.h"
+#include "feats.h"
 #include "match.h"
 #include "race.h"
 #include "rollback.h"
@@ -189,6 +190,8 @@ void Handover(cSSXAudio* a, cRider* p)
 extern "C" int PcHook_snd_player(struct cRider* rider, const char* site)
 {
     cRider* me = 0;
+    if (site && !strcmp(site, "LandedMonsterCombo"))
+        PcNetFeatMonster(rider);    // round ACLOG: the race server's counters (pc/net/feats.cpp; inert elsewhere)
     Read();
     cRider* w = rider ? Shown(&me) : 0;
     if (!w)

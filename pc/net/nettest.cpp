@@ -109,6 +109,43 @@ void TestFinishAndCap(void)
     free(cp);
 }
 
+/** Round ACLOG (docs/online/SESSION.md 45): the time a pad is in use (PcNetHandsTick). */
+void TestHands(void)
+{
+    PcNetPad none, held, pad;
+    memset(&none, 0, sizeof none);
+    held = none;
+    held.q[22] = 255;
+    PcNetHands h;
+    memset(&h, 0, sizeof h);
+    for (int t = 0; t < 5000; t++) {
+        PcNetHandsTick(&h, &held, 0);
+    }
+    CHECK(h.ticks == 0, "hands: a stick wedged up from the start is nobody's (%u ticks)", h.ticks);
+    memset(&h, 0, sizeof h);
+    PcNetHandsTick(&h, &none, 0);
+    for (int t = 0; t < 1200; t++) {
+        pad = none;
+        pad.q[20] = (unsigned char)(t % 15);
+        PcNetHandsTick(&h, &pad, 0);
+    }
+    CHECK(h.ticks == 0, "hands: a worn stick's tremble is nobody's (%u ticks)", h.ticks);
+    for (int t = 0; t < 1800; t++) {        // a turn each 5 s, 30 s; then the pad put down
+        PcNetHandsTick(&h, t / 300 % 2 ? &none : &held, 0);
+    }
+    CHECK(h.ticks == 1800, "hands: a change each 5 s is in use all along (%u of 1800 ticks)", h.ticks);
+    for (int t = 0; t < 5000; t++) {
+        PcNetHandsTick(&h, &none, 0);
+    }
+    CHECK(h.ticks == 1501, "hands: put down, its quiet run counts no more (%u ticks, 1501 to the last change)", h.ticks);
+    for (int t = 0; t < 600; t++) {
+        PcNetHandsTick(&h, t / 30 % 2 ? &none : &held, 1);
+    }
+    CHECK(h.ticks == 1501, "hands: the bot's pad is nobody's (%u ticks)", h.ticks);
+    PcNetHandsTick(&h, &held, 0);
+    CHECK(h.ticks == 1502, "hands: the player back with a change (%u ticks)", h.ticks);
+}
+
 /**
  * Round R2 (RANKED.md Q-R16): the riding line's quiet ticks (PcNetRideStill). No input at all is quiet at any speed
  * (30 s of it is idle); a held tuck at speed never is; the same held pad with the rider stuck is (R1's rule); any
@@ -1346,6 +1383,7 @@ int PcNetSelfTest(int ticks, const char* const* sims)
     TestInputLog();                 // round L4
     TestRankedCallOff();            // round R2
     TestRideStill();                // round R2 (Q-R16)
+    TestHands();                    // round ACLOG
     fprintf(stderr, "[selftest] unit tests: %s\n", gFails ? "FAILED" : "OK");
     gFails += PcSecSelfTest();
     for (i = 0; (sims ? sims : kDefault)[i]; i++) {

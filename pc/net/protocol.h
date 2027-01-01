@@ -271,6 +271,23 @@ int PcNetPadNeutral(const PcNetPad* p);
 unsigned int PcNetRideStill(unsigned int still, const PcNetPad* pad, const PcNetPad* prev, int slow);
 
 /**
+ * Round ACLOG (docs/online/SESSION.md 45; logging only): the time a pad is in use: from a change of it (a button, or a stick
+ * or trigger by kNetHandsStep) until kNetHandsTicks without one; that quiet run is then taken back.
+ */
+enum {
+    kNetHandsTicks = 600,       ///< 10 s
+    kNetHandsStep = 16          ///< of a stick's 255 steps (a worn stick's tremble is less)
+};
+typedef struct PcNetHands {
+    PcNetPad ref;               ///< the pad as it last changed
+    int have;                   ///< ref is set
+    int run;                    ///< ticks since that change, -1: not in use
+    unsigned int ticks;         ///< the ticks in use so far
+} PcNetHands;
+/** One tick of pad @p pad into @p h (all zero before the first); @p bot: the server's bot drove it, not in use. */
+void PcNetHandsTick(PcNetHands* h, const PcNetPad* pad, int bot);
+
+/**
  * cInputSync's compressed form: the count (24), a 24-bit mask of the non-zero values, then those values in button
  * order. @return its length (4..28)
  */

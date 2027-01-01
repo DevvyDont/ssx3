@@ -41,6 +41,36 @@ unsigned int PcNetRideStill(unsigned int still, const PcNetPad* pad, const PcNet
     return quiet ? still + 1 : 0;
 }
 
+/** The pad changed in a way a hand makes: a button, or a stick or trigger (14 on) by kNetHandsStep. */
+static int HandsMoved(const PcNetPad* a, const PcNetPad* b)
+{
+    for (int i = 0; i < kNetButtons; i++) {
+        const int x = a->q[i], y = b->q[i];
+        if (i < 14 ? !x != !y : x - y >= kNetHandsStep || y - x >= kNetHandsStep)
+            return 1;
+    }
+    return 0;
+}
+
+void PcNetHandsTick(PcNetHands* h, const PcNetPad* pad, int bot)
+{
+    if (bot || !h->have) {
+        h->ref = *pad;
+        h->have = 1;
+        h->run = -1;
+        return;
+    }
+    if (HandsMoved(pad, &h->ref)) {
+        h->ref = *pad;
+        h->run = 0;
+    } else if (h->run >= 0 && ++h->run >= kNetHandsTicks) {
+        h->ticks -= kNetHandsTicks - 1;    // the quiet run's ticks were counted: none of them was in use
+        h->run = -1;
+    }
+    if (h->run >= 0)
+        h->ticks++;
+}
+
 unsigned int PcNetPressMask(const PcNetPad* p)
 {
     unsigned int m = 0;
