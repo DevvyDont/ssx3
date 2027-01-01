@@ -133,6 +133,7 @@ def run_facts(race, aid, riders, heats, feats, friend=False, removed=False):
     if left or removed or not hands_on(me, feats):
         return out
     out += counter_facts(feats)
+    career_event = "kind" in race.keys() and race["kind"] == "ctm"
     ev, loc, ssx3 = race["event"], race["location"], (race["pack"] if race["pack"] is not None else -1) < 0
     if ev == "freeride":
         return out + freeride_facts(race, me, way, loc if ssx3 else None)
@@ -150,10 +151,11 @@ def run_facts(race, aid, riders, heats, feats, friend=False, removed=False):
     field = max(len(riders), (race["humans"] or 0) + (race["ai"] or 0)) - absent
     if fin:
         out += finish_facts(race, me, ssx3, people, field, friend)
-        if ev == "race" and all(h["heat"] in feats for h in mine) \
+        # (a career event's counters are the whole segment's, as heat 1)
+        if ev == "race" and feats and (career_event or all(h["heat"] in feats for h in mine)) \
                 and not any(f.get("falls", 0) or f.get("resets", 0) for f in feats.values()):
             out.append(("set", "scratch", str(loc) if ssx3 else race["engine"]))
-    if "kind" in race.keys() and race["kind"] == "ctm" and race["outcome"] == "finished":
+    if career_event and race["outcome"] == "finished":
         out += career_event_facts(race, me, humans, fin)
     if done and ssx3 and race["board"]:
         out.append(("set", "boards", race["board"]))
@@ -211,8 +213,8 @@ def career_event_facts(race, me, humans, fin):
 
 
 def heat_facts(h, ahead, ev, loc, engine, ssx3, timed):
-    """A finished heat's: its time or score against the fixed lists, the gap to the rider AHEAD (its row, or None), the height
-    ridden."""
+    """A finished heat's: its time or score against the fixed lists, the gap to the rider AHEAD (its row, or None), the
+    height ridden."""
     v, out = h["value"] or 0, []
     if v > 0 and timed:
         best = (MACHINE_MS.get(loc) if ssx3 else PACK_MS.get(engine)) if ev == "race" else None
@@ -382,7 +384,7 @@ def fully_tuned(c):
 
 @rule("signature-moves", "career")
 def signature_moves(c):
-    """Six bought, then all 34 owned: every rider starts with one for each of the six grabs, which alone would be six."""
+    """Six bought, then all 34 owned: every rider starts with one for each grab, which alone would be six."""
     own = [r["ubers"]["owned"] for r in c.riders()]
     return [max((sum(max(0, len(v) - 1) for v in o) for o in own), default=0),
             max((sum(len(v) for v in o) for o in own), default=0)]

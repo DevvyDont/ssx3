@@ -46,7 +46,7 @@ def event(ev="race", loc=0, place=1, value=180000, humans=2, riders=6, fmt="", e
         hs.append({"heat": h, "slot": 0, "place": place, "value": value, "dnf": int(not finished), "auto": auto})
         if ahead is not None:
             hs.append({"heat": h, "slot": 1, "place": place - 1, "value": ahead, "dnf": 0, "auto": 0})
-    by_heat = {h: feats for h in range(1, heats + 1)} if feats is not None else {}
+    by_heat = {h: feats for h in range(1, heats + 1) if h == 1 or race["kind"] == "open"} if feats is not None else {}
     return achievements.run_facts(race, ME, rows, hs, by_heat, friend, removed)
 
 
@@ -287,6 +287,11 @@ def rules_self_test(check):
           and "won-races" not in adds(event(riders=5)) and "won-races" in adds(event()))
     check("counts: a host's end keeps the heats, not the event", adds(event(outcome="ended")) >= {"boards"}
           and "events" not in adds(event(outcome="ended")))
+    clean = {"falls": 0, "resets": 0}
+    check("counts: a career Race's counters are one for its three heats; a match's are one each",
+          "scratch" in adds(event(heats=3, medal="gold", feats=clean))
+          and "scratch" in adds(event(heats=3, feats=clean))
+          and "scratch" not in adds(event(heats=3, medal="gold", feats={"falls": 1})))
     text = ("[feat] heat 1 slot 0: hands_ms 10, air_ms 20, monsters 1f, new_key 7, falls 0\n"
             "[feat] heat 1 slot 1: hands_ms 1, air_ms oops, rail_cm -4, snow 2\n"
             "[feat] heat 1 slot 0: hands_ms 60000, air_ms 9000, monsters 3F, falls 1, resets 2, top_cms 2400\n"
