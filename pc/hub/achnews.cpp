@@ -231,7 +231,7 @@ void PcHubAchNewsDraw(bool frontEnd)
     a = a > 1.0f ? 1.0f : a;
     if (all - gN.ms < kOutMs)
         a = (all - gN.ms) / kOutMs;
-    const float slide = (1.0f - a) * (1.0f - a) * 50.0f, w = cards ? 760.0f : 720.0f, h = cards ? 112.0f : 76.0f;
+    const float slide = (1.0f - a) * (1.0f - a) * 50.0f, w = cards ? 760.0f : gN.kind == kHistory ? 880.0f : 720.0f, h = cards ? 112.0f : 76.0f;
     const PcUiRect safe = PcUiSafe();
     const float x = safe.x + 0.5f * (safe.w - w), foot = 1080.0f - 128.0f - 14.0f;
     const int rows = cards ? n : 1;
