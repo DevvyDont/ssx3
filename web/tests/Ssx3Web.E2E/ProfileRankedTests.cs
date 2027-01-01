@@ -33,7 +33,7 @@ public sealed class ProfileRankedTests(SiteFixture site)
         await page.GotoAsync(new Uri(site.ProdUrl, "/riders/Slope01").ToString());
         var head = page.Locator("[data-test=rider]");
         await Assertions.Expect(head.Locator("h2")).ToHaveTextAsync("Slope01");
-        await Assertions.Expect(head.Locator(".hub-hex")).ToHaveAttributeAsync("aria-label", "Level 5");
+        await Assertions.Expect(head.Locator(".hub-hex")).ToHaveAttributeAsync("aria-label", "Level 6");
         await Assertions.Expect(head.Locator("[data-test=title]")).ToHaveTextAsync("Rookie");
         await Assertions.Expect(head.Locator("[data-test=main]")).ToHaveTextAsync("Main rider: Psymon");
         await Assertions.Expect(head.Locator("[data-test=xp]")).ToHaveCountAsync(0);
@@ -83,7 +83,7 @@ public sealed class ProfileRankedTests(SiteFixture site)
         await Assertions.Expect(page.Locator("[data-test=placement]"))
             .ToHaveTextAsync(["Placement 2 / 5", "Placement 2 / 5"]);
         await Assertions.Expect(page.Locator("[data-test=ranked]")).Not.ToContainTextAsync("level 5");
-        await Assertions.Expect(page.Locator("[data-test=rider] .hub-hex")).ToHaveAttributeAsync("aria-label", "Level 4");
+        await Assertions.Expect(page.Locator("[data-test=rider] .hub-hex")).ToHaveAttributeAsync("aria-label", "Level 5");
         await Assertions.Expect(page.Locator("[data-test=recent] .hub-row").First.Locator("[data-test=ranked-change]"))
             .ToHaveTextAsync("Freestyle · Placement 2 / 5");          // a private lobby's Big Air Jam of 3
         await CheckAsync(page, errors, $"profile-lobby-{width}");
@@ -108,7 +108,7 @@ public sealed class ProfileRankedTests(SiteFixture site)
         await page.GotoAsync(new Uri(site.ProdUrl, "/riders/Nimbus").ToString());
         await Assertions.Expect(page.Locator("[data-test=only-you]")).ToContainTextAsync("Only you see your totals");
         await Assertions.Expect(page.Locator("[data-test=private]")).ToHaveCountAsync(0);
-        await Assertions.Expect(page.Locator("[data-test=xp]")).ToContainTextAsync("XP to level 3");
+        await Assertions.Expect(page.Locator("[data-test=xp]")).ToContainTextAsync("XP to level 4");
         await Assertions.Expect(page.Locator("[data-test=only-you] a")).ToHaveAttributeAsync("href", "account#profile");
         await CheckAsync(page, errors, $"profile-own-hidden-{width}");
         await page.Context.CloseAsync();
