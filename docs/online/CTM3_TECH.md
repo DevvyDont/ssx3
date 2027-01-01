@@ -863,6 +863,28 @@ proves the trusted pipeline end to end; co-op builds on it.
     the custom rules; event.cpp `PcCtmEventHeatComputers`, from race.cpp's heat restart). Without it heats 2 and 3 rode
     heat 1's computers: in the final the peak's rival had no shortcuts (path 1 where offline has 2) and every rider
     difficulty stayed at the record's old level. Each heat's computers are now the offline career's, value for value.
+  - **Each heat's bodies (round HEATBODY, 2026-12-31).** The riders `cGame::restart` kept also kept their models, so
+    heats 2 and 3 (and a Restart Event's heat 1) showed the first heat's bodies under the new names.
+    pc/ctm/heatbody.cpp now does the offline purge inside the restart's load, on every machine: a character or cheat
+    character changed, so the computer riders are hidden (`prepareToPurgeComputerRiders`), the game's updates held
+    until no picture shows them (4 drawn frames; 12 frames at most), then purged and made again (`cleanupAfterRace`,
+    `initAIRiders`) and loaded in the same hold, 12 ms of loading steps a frame (the event's start makes one step a
+    frame). All of them, not the changed ones alone: the game's own functions make them in one order, so every machine
+    draws the same random numbers. The same heat again keeps its riders. No ring runs there. A Freestyle event has no
+    computer riders but two podium actors, whose characters only a Restart Event changes: made again the same way. At
+    each event barrier `[ctm] body:` logs every computer rider's character with a print of the model it really has,
+    the heap in use and the textures; ctm_session.py's `bodies` check wants one model a character and no model for
+    two. `SSX3_CTM_HEAT_BODIES=0` (a test) leaves heat 1's bodies. The restart's load, from the restart to the
+    barrier: 0.36 to 0.42 s with the disc image on a local disk (0.08 to 0.2 s before); 0.8 to 1 s in WSL with the
+    image on /mnt/c, where each of the 160 or so small reads takes 2 ms. Over an event of 8 heats the heap stays
+    within 0.1 MB and the textures within 10.
+  - **A game started again after an event's first heat (round HEATBODY, 2026-12-31).** Its catch-up replays the race
+    from tick 0 and waits at each later heat's barrier for that heat's START. The server sent only the newest heat's,
+    and not that one when the slot's old process had ridden in the heat (`heatGo` stayed set), so on a fast link the
+    new process waited there to the race's end (on a slow one the first START's repeats can bring heat 2's early: it
+    got in by luck). The code is every online race's of several heats. `SrvFreshPeer` now clears both marks and the
+    server keeps every heat's start (`PcNetServer::heats`) for a catch-up at an earlier barrier. No message changed.
+    ctm_session.py `heataway`: a link cut over a restart, then the game killed in heats 2 and 3.
   - Two message picks wrote the presentation stream into the record: the foreshadow message
     (`pickForeshadowMessage`, from calculateUserTrackMedalRewards) and the rival challenge messages
     (`queueRivalChallengeMessages`, from processRiderRanking) draw BXrandom, so the commit's `mMessages` depended on
