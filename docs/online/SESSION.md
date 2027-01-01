@@ -4062,3 +4062,47 @@ A co-op career world rider whose process died rejoins from its partner's snapsho
   visit; a client trims its frames behind the tick it has reached, not behind the newest that came.
 - **net_selftest:** JOIN's round trip, its short and over-long refusals (TestCodecs), and the fuzz decoder's seed
   (sectest.cpp). `PcNetReadHead` reads types up to JOIN.
+
+## 45. The achievements' counters in the server's log (round ACLOG, 2027-01-01)
+
+The race server writes what each human slot's player did, for the hub to count (pc/net/feats.cpp, called from
+netgame.cpp at the end of each tick it simulates). Counting only: it reads the riders and writes its own memory and the
+log. A client and the replay viewer never run it; a re-run of an input log (SSX3_NET_REPLAY) does, with the same lines.
+
+```
+[feat] heat H slot S: hands_ms N, air_ms N, rail_cm N, ubers N, supers N, monsters HEX, falls N, resets N, snow N, top_cms N
+[feat] slot S at location L, tick T, by ride|transport|start
+```
+
+- **When:** the first once a minute and at the heat's end, with the heat's numbers so far: the last line of a heat and slot
+  counts. A Free Ride and a career segment are heat 1 from start to end, a co-op event's heats included. The second in Free
+  Ride only, at each change of a rider's location.
+- **Never twice:** the server simulates each tick once (it never rolls back). The game's own totals (`tRiderStats`) go back
+  to zero at a heat's start, a Free Ride's reset and a career's next part (`SumTick` falls then); the counters add what each
+  tick added, and a total that restarted counts from zero.
+- **Never the bot:** a tick the bot drove adds nothing. What began under the bot is not the player's either: after it,
+  tricks, falls and resets count from the first tick the rider is on the ground. Nothing counts past the heat's line.
+- **hands_ms** (`PcNetHandsTick`): the pad is in use from a change (a button, or a stick or trigger by 16 of 255) until 10 s
+  without one, and that quiet run is taken back. A quiet run still short of 10 s at the end counts.
+- **air_ms, rail_cm:** ticks in which the trick's air time changed, and the growth of the trick's rail distance. The game
+  has a total for each that it never writes.
+- **ubers, supers, falls, resets:** the totals' growth: landed ubers, ridden-out uber grinds among them; those from uber
+  level 6 on; wipeouts and deaths, knockdowns by others among them. `NumResets` also rises at the finish, a Transport and a
+  mission's start, so a reset counts only in the reset state.
+- **monsters:** bit n is row n of the game's table (`gMonsterComboTable`). The name is gone once the trick is paid, so the
+  hook at the game's announcement (`LandedMonsterCombo`) builds it again on a copy; a trick named in the air waits for its
+  landing.
+- **snow:** a wipeout without the board, under 1 km/h, its recovery not finished, then the automatic reset.
+- **top_cms:** the speed on the snow after 60 ticks there in a row. In the air, on rails and in a fall every rider is held to
+  the same 3,333 cm/s (120 km/h), which each long drop reaches.
+- **by ride:** the rider rode through the location's gate; by transport: a Transport, or the bot drove at the gate or for more than
+  a tenth of the way; by start: the ride's start or a reset to it.
+
+**Checked:** ten recorded online events (a six-rider race, co-op Races, pipes, Big Airs, a peak run, a Jam), each played by
+the server before the round once and by the new one twice: every per-tick state hash group equal, but for the
+presentation's random numbers (`rand.bx`, which differ between two runs of one build too); the lines the same both times. A live
+three-heat race with a drop and a rejoin: its lines equal its re-run's. A Free Ride twice, the same. A live co-op
+Race of the career, three heats. A hand count of the six-rider race from every tick's position and state: slot 0 20 ubers, 9 supers, 1 fall,
+1 reset, 58.4 s of air and 301.6 m of rail (the line: 297.1; the hand count adds the step onto each of 9 rails); slots 1 and 2 agree too.
+`net_selftest` holds the pad rule (`TestHands`). A race of two Windows clients: 486 hashes each, 0 bad. The server's cost per tick,
+six re-runs of the six-rider race each way on a busy PC: median 0.71 ms before, 0.70 after; the best run 0.52 both.

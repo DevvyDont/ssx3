@@ -1,4 +1,4 @@
-// pc/trails.h: the coloured trails behind the board (round ACTRAIL; docs/online/ACHIEVEMENTS.md 6 and 14). Host build
+// pc/trails.h: the coloured trails behind the board (round ACTRAIL; ACHIEVEMENTS.md (private notes) 6 and 14). Host build
 // only. Drawing only: nothing here touches the race, a hash or the game's own ribbon data.
 //
 // A trail is a reward a player picks on the hub; its id travels as `"look": {"trail": ID}` in the hub's rows of riders.

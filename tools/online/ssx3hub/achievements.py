@@ -1,5 +1,5 @@
 """The achievements' rules: what an event adds to its riders, and each achievement's progress from that
-(docs/online/ACHIEVEMENTS.md, HUB.md 96).
+(ACHIEVEMENTS.md (private notes), HUB.md 96).
 """
 import json
 import re

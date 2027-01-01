@@ -6271,6 +6271,7 @@ runs on its changes). Older sections and notes that say "hub_stub.py" mean the h
 | riders gone silent, a restarted game | presence.py |
 | looks, uber tricks, cheat characters | gear.py |
 | profiles; XP, levels, titles and frames | profiles.py; levels.py |
+| achievements: the list; the rules; stored, paid and served (section 96) | achievements.json, achievement_list.py; achievements.py; achievement_store.py |
 | friends, blocks, presence, Recent riders; parties and invites | social.py; parties.py |
 | the course table, events, formats, rules; the Track Packs | courses.py; trackpacks.py |
 | private lobbies and their spectators | lobbies.py |
@@ -6313,3 +6314,48 @@ How the game rides on: CTM3_TECH.md 5.6. What the hub adds:
 - **After a Quit** the page offers "Rejoin NAME" first while the party of two lasts, then "Ride alone".
 - **A refused lodge order** is in the hub's log (`ctm: NAME's order refused (WORD): ...`) and in a box on the career
   page.
+
+## 96. Achievements (round ACHUB, 2027-01-01)
+
+The design and the formats shared with the game: ACHIEVEMENTS.md (private notes) (section 14: what was added, what can't be earned yet).
+
+**How it works.** An event adds facts to each of its riders ("one more podium", "this board", "3 s in the air"); a rider's
+facts summed up are its counters (`ach_state`), and each rule in achievements.py reads those, or the career. After an
+event only its own facts are worked out, and only the rules reading a counter that changed are asked. The same facts
+from every recorded event in turn give the same counters: that is the history at the first start, a void, its undo, a
+removed run and `--xp-rebuild`, one way for all.
+
+- **The server's lines** are read at the event's end, in the career's free roam at the segment's end.
+- **An event counts** with the hands on for a third of it: `hands_ms` when the server writes it. Without it, the riding
+  time (RANKED.md 12.2): a rider nobody touches is idle there since round R2 and counts for nothing; a stick held down
+  all the way still counts until the new line is live.
+- **The career's** are read when it is saved, and kept: a new season's wipe takes none. `sudo ssx3-ops admin achievements
+  set-back WHO UNIX` is for after a career was put back to an older save: what came since and is no longer in it goes.
+  `achievements WHO` shows a rider's.
+- **XP** is one line `achievement` in race.results, for all steps of that event together, and a line each in the profile
+  (`achievement: {id, step}`, no run_key).
+- **News** (`achievements.new`) waits while an event runs and comes after race.results; again on each new event stream until
+  the game has called `seen`. The history is one message with `history: true`. An undone void is no news.
+- **What the lodges sell** (Walk-in Closet) comes from the box's own disc: at the first start the release's server lists
+  each rider's shop, ten jobs of about 5 s in the background; kept in results.db (`career_sold`), never in git. Until then that
+  achievement stands at 0.
+- **Old titles** stay with who has them while their own old rule still holds (Collector always): `ach_legacy`.
+- **The website:** the profile has `achievements` and `look`, the export has the steps and counters; web/contracts lists them.
+
+**The way back.** A hub of 0.10.6 starts on the new file, reads every profile and records events. What it writes drops
+the new rewards of the riders it touches; the next start of this hub puts them back and counts the events ridden in
+between (without their `[feat]` lines: 0.10.6 doesn't read those).
+
+**Cost,** measured on a busy PC (the box: about twice as long, a guess), 100 accounts:
+
+| History | First start, once | Later starts | After an event of four, achievements | All of its XP work, before / now |
+|---|---|---|---|---|
+| 1,000 events in all | 2.2 s | 0.1 s | 4 ms | 347 / 43 ms |
+| 1,000 events each (25,000; 98 MB) | 70 s | 1.4 s | 53 ms | over 9 s / 2.7 s |
+
+The hub answers after its start's work is done. The XP work is faster because Record Holder's check no longer sorts whole boards.
+
+**Changing a rule or a number** of the list: raise `RULES_VERSION`; the next start works every rider out again.
+
+**Tests:** `test_achievements.py`: every step just missed and just earned (those without a number too, with one set), what counts
+for nothing, then the whole way through the hub.

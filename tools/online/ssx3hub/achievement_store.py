@@ -1,5 +1,5 @@
 """The achievements as stored, paid and served: the earned steps with their XP and rewards, the history, voids, and what
-the game and the website get (docs/online/ACHIEVEMENTS.md, HUB.md 96). The rules: achievements.py.
+the game and the website get (ACHIEVEMENTS.md (private notes), HUB.md 96). The rules: achievements.py.
 """
 import json
 import time

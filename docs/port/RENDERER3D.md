@@ -2099,3 +2099,28 @@ reproduced; nothing changed.
   covers the rider, so it is drawn over the rider, which the terrain shine (ZTST GEQUAL behind the rider) cannot be.
   Candidates left: the boost's ribbons (`cSpeedBoostFX`, the user rides with the uber charged) and settings the runs
   did not try. Needs the user's settings and a clip with the shine off (TODO.md (private notes)).
+
+## Trails in colour (round ACTRAIL, 2027-01-01): a player's reward in place of the white ribbons
+
+`pc/trails.{h,cpp}`, hook `air_trail` (`cAirStreamerFX::render`, S6), setting `trail_effects` (SETTINGS.md). Drawing only:
+the ribbon's ring, the race and its hash are untouched.
+
+- **Why not a tint:** the game's ribbon is added light at 0.3, 15 wide, upright on the board. On snow a colour added to
+  near-white stays white, and from behind it is seen edge on. So the hook takes the ribbon's rows (two strips, newest row
+  first) and paints in their place: untextured, `Cs x As + Cd x (1 - As)`, one state for all of a trail, so its strips keep
+  their order.
+- **The shape:** the rows doubled along a Catmull-Rom curve, turned to the camera (the cross product of the way and the view;
+  the board's up when seen along its own line), in up to 7 strips side by side between 8 lines (`Lanes`): a deep colour at the
+  sides, a bright middle, soft edges. Past 11 m it keeps its width on the screen (to 3.5 times); nearer than the rider it gets no
+  wider on the screen and fades out between 2.4 m and 0.8 m from the camera. Where it is between the camera and its rider 0.3 of
+  it stays, so that one sees the rider.
+- **The eye** is where x, y and w of the immediate view matrix are all 0 (`GfxRibbonEye`).
+- **Frame pacing:** every strip has a key of its own (`GfxStripKey`: slot, side, lane): strips side by side from one call site
+  would else be paired with a neighbour's.
+- **Left to the game:** the trick boost's wide purple ribbon (it says something about the ride), computer riders, `classic = 1`.
+- **Who has which:** the hub's rows of riders, `"look": {"trail": ID}` (`pc/hub/hubhttp.cpp`: members, me, a co-op session's
+  partner, a replay's riders), noted by name; a race slot's trail is its name's in the race's descriptor. The newest race's are
+  in the save folder's `pc/trails.txt`, for a game started again during it.
+- **A new trail:** a row in `kTrailNames`, a case in `Lanes`.
+- **Tests (development builds):** `SSX3_TRAILS=gold,,ember` gives slots 0, 1, ... a trail; `SSX3_TRAIL_PREVIEW=1` draws
+  `PcTrailPreview` of all eight over a race; the software back end takes `SSX3_FRAME_RANGES` too.

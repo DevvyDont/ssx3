@@ -54,6 +54,7 @@ settings behind it) implement it.
 | DLSS preset | **Recommended** / Preset J / K / L / M | `dlss_preset` (round D2) | active with DLSS or DLAA |
 | Texture filtering | Bilinear / Trilinear / Anisotropic 2x, **4x**, 8x, 16x | `anisotropy` (bilinear, trilinear, 2..16) | |
 | Shadow quality | Low (PS2) / Medium / **High** / Ultra | `shadow_scale` 1..4 | |
+| Trail effects (no help line) | Off / **On** | `trail_effects` | |
 | HD texture pack | **On** / Off | `texture_pack` | applies at the next load |
 
 ## Frame Rate

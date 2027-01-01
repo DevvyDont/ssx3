@@ -438,6 +438,19 @@ secret; never public). Its records calls:
 | `mod_log` | moderation action | id, at, actor, action (remove, restore), target ("run 41", "account N, board B", "account N, every board"), reason, runs (changed) |
 | view `bests` | account x board x epoch | the account's best run there (removed runs left out; ties: the earlier run) |
 
+Schema 5 (round ACHUB, HUB.md 96) adds the achievements' tables and changes none:
+
+| Table | One row per | Columns |
+|---|---|---|
+| `ach_steps` | earned step | account_id, id, step, at, xp, history (earned by the events from before the list), seen (the game has shown it) |
+| `ach_state` | account | agg (its events summed up, JSON), sig (which events that holds), rules, updated_at |
+| `ach_feats` | event x heat x account | the server's `[feat]` counters as JSON; heat 0: where it rode; ride: a career ride outside an event |
+| `ach_friends` | event x account | rode it with a friend |
+| `ach_legacy` | account x title | a title from before the list that its holder keeps |
+
+An achievement's XP is a row of `xp_events` (reason and source `achievement`, run_key `ach:ID:STEP`). Its banner is a row of
+`unlocks` of kind `ach-banner`: a hub of 0.10.6 reads `banner` as a number.
+
 - **Times are Unix seconds** (REAL) in the file; the API gives ISO 8601.
 - **The display name** is stored with each run (`name_at_time`); the board shows the account's current one
   (`shown_name`: the one place that decides, so Q-WEB8's answer can change it).
