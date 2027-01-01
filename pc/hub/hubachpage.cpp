@@ -466,8 +466,8 @@ void Preview(const PcHubProfile& p, const RewardRow& w, const PcUiRect& r, float
     } else if (w.kind == kPcHubRewardMark) {
         const float ns = Fit(p.name, 40.0f, 22.0f, iw - 120.0f), ms = 1.3f * ns;
         const float tw = ms + 10.0f + PcUiTextWidth(ns, p.name);
-        PcUiArtMark(w.id, cx - 0.5f * tw, cy - 0.5f * ms, ms, a);
-        PcUiText(cx - 0.5f * tw + ms + 10.0f, cy - 0.5f * ns - 2.0f, ns, PcUiAlpha(kPcUiWhite, a), p.name, kPcUiBold);
+        PcUiText(cx - 0.5f * tw, cy - 0.5f * ns - 2.0f, ns, PcUiAlpha(kPcUiWhite, a), p.name, kPcUiBold);
+        PcUiArtMark(w.id, cx + 0.5f * tw - ms, cy - 0.5f * ms, ms, a);
     } else if (w.kind == kPcHubRewardFrame) {
         PcHubUiLevelFrame(cx, cy, 82.0f, p.level, w.id, a);
     } else {
@@ -545,7 +545,7 @@ void PcHubAchBuild(PcHubAchPage& v, const PcHubProfile& p, const PcUiRect& r, bo
         snprintf(id, sizeof id, "ag%d", g);
         const PcUiItemState st = PcUiItem(id, row, 0, "");
         if (st.focused) {
-            groupFocused = v.inGroups || g == v.group;
+            groupFocused = true;
             Opens(v, g, open);
         }
         if (g == kGroupSpecial)
@@ -601,7 +601,7 @@ void PcHubRewardsBuild(PcHubAchPage& v, const PcHubProfile& p, const PcUiRect& r
         snprintf(id, sizeof id, "rk%d", k);
         const PcUiItemState st = PcUiItem(id, row, 0, "");
         if (st.focused) {
-            kindFocused = v.inGroups || k == v.group;
+            kindFocused = true;
             Opens(v, k, open);
         }
         snprintf(line, sizeof line, "%d / %d", owned, n);

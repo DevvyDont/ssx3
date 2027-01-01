@@ -142,6 +142,8 @@
 #include "../ctm/event.h"
 #include "../ctm/world.h"
 
+extern "C" const char* PcHubMarkOver(const char* name);     // pc/hub/hubach.cpp
+
 extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's (as race.cpp)
 extern "C" int atoi(const char* s);
 int GetHashValue32(const char* name) __asm__("GetHashValue32__FPc");
@@ -879,6 +881,88 @@ void ArrowHead(float x, float y, float dx, float dy, float size, const unsigned 
     }
 }
 
+/** A convex polygon (or a strip's order of it) of a name mark: @p n points of a 64 x 64 square. */
+struct MarkPart {
+    unsigned char rgb[3];
+    unsigned char n;
+    float p[10][2];
+};
+const MarkPart kLightning[] = {
+    {{255, 201, 40}, 5, {{39, 3}, {46, 3}, {10, 36}, {35, 24}, {28, 36}}},
+    {{255, 201, 40}, 4, {{35, 24}, {54, 24}, {28, 36}, {21, 61}}},
+    {{255, 240, 160}, 4, {{39, 3}, {46, 3}, {10, 36}, {19, 36}}}};
+const MarkPart kPaw[] = {
+    {{200, 238, 255}, 8, {{27, 31}, {37, 31}, {17, 41}, {47, 41}, {13, 51}, {51, 51}, {18, 59}, {46, 59}}},
+    {{244, 252, 255}, 6, {{9, 21}, {14, 21}, {5, 29}, {18, 29}, {10, 38}, {15, 38}}},
+    {{244, 252, 255}, 6, {{22, 6}, {27, 6}, {17, 15}, {31, 15}, {22, 25}, {28, 25}}},
+    {{244, 252, 255}, 6, {{37, 6}, {42, 6}, {33, 15}, {47, 15}, {36, 25}, {42, 25}}},
+    {{244, 252, 255}, 6, {{50, 21}, {55, 21}, {46, 29}, {59, 29}, {49, 38}, {54, 38}}}};
+const MarkPart kTwoUp[] = {
+    {{255, 122, 42}, 6, {{38, 8}, {48, 8}, {33, 17}, {53, 17}, {38, 27}, {48, 27}}},
+    {{255, 122, 42}, 6, {{36, 30}, {50, 30}, {30, 37}, {56, 37}, {28, 50}, {58, 50}}},
+    {{184, 240, 60}, 6, {{16, 8}, {26, 8}, {11, 17}, {31, 17}, {16, 27}, {26, 27}}},
+    {{184, 240, 60}, 6, {{14, 30}, {28, 30}, {8, 37}, {34, 37}, {6, 50}, {36, 50}}},
+    {{244, 252, 255}, 4, {{6, 54}, {58, 54}, {11, 60}, {53, 60}}}};
+const MarkPart kSignature[] = {
+    {{255, 182, 46}, 7, {{58, 6}, {44, 5}, {61, 21}, {28, 23}, {45, 41}, {22, 43}, {25, 46}}},
+    {{255, 106, 34}, 5, {{44, 5}, {58, 6}, {38, 11}, {61, 21}, {56, 27}}},
+    {{244, 252, 255}, 8, {{5, 47}, {5, 52}, {15, 42}, {17, 47}, {18, 54}, {19, 59}, {58, 52}, {58, 57}}}};
+
+/**
+ * Round ACGAME: rider @p name's mark (pc/hub/hubach.cpp) after the name over them, as strips of the game's renderer:
+ * they move with the world mark, which pc/ui's pictures don't. The shapes: tools/pc/brand/make_rewards.py mark(),
+ * simpler, with the same dark edge.
+ */
+void NameMark(const char* name, float x, float y, float size, float alpha)
+{
+    const char* id = PcHubMarkOver(name);
+    const MarkPart* part = 0;
+    int n = 0;
+    if (!strcmp(id, "lightning"))
+        part = kLightning, n = sizeof kLightning / sizeof kLightning[0];
+    else if (!strcmp(id, "paw-print"))
+        part = kPaw, n = sizeof kPaw / sizeof kPaw[0];
+    else if (!strcmp(id, "two-up"))
+        part = kTwoUp, n = sizeof kTwoUp / sizeof kTwoUp[0];
+    else if (!strcmp(id, "signature"))
+        part = kSignature, n = sizeof kSignature / sizeof kSignature[0];
+    static const float kEdge[5][2] = {{-1.0f, -1.0f}, {1.0f, -1.0f}, {-1.0f, 1.0f}, {1.0f, 1.0f}, {0.0f, 0.0f}};
+    sDrawState* ds = sSpecGrMan->m_pCurrentDrawState;
+    const float k = size / 64.0f;
+    for (int pass = 0; pass < 5; pass++)            // the dark edge, four times round, then the mark
+        for (int i = 0; i < n; i++) {
+            tBxVertex v[10];
+            memset(v, 0, sizeof v);
+            for (int j = 0; j < part[i].n; j++) {
+                v[j].p.x = x + k * part[i].p[j][0] + kEdge[pass][0];
+                v[j].p.y = y + k * part[i].p[j][1] + kEdge[pass][1];
+                v[j].p.w = v[j].one = 1.0f;
+                v[j].a = (unsigned char)(alpha * (pass < 4 ? 100.0f : 128.0f));
+                v[j].r = pass < 4 ? 0 : part[i].rgb[0];
+                v[j].g = pass < 4 ? 16 : part[i].rgb[1];
+                v[j].b = pass < 4 ? 40 : part[i].rgb[2];
+            }
+            ds->m_bitGroups[2] = (ds->m_bitGroups[2] & ~0x3E0u) | ((unsigned)kTagLayer << 5 & 0x3E0u);
+            sSpecGrMan->SetTexture(sTextureState::kNoTexture, 0);
+            sSpecGrMan->RenderTriStrip(part[i].n, v, 0);
+        }
+}
+
+/** The mark of the human on slot @p slot after their label @p label, centred at @p x, its top at @p y. */
+void LabelMark(cOVStateHUD1P* h, int slot, const char* label, float x, float y, float scale, float alpha)
+{
+    char name[16] = "";
+    if (slot < 0 || !PcRaceSlotName(slot, name, sizeof name) || !PcHubMarkOver(name)[0])
+        return;
+    t2Vector size;
+    tRect ext;
+    gHUD1P[kElem].getScale(size);
+    h->mpHUDFont->setScale(t2Vector(1.0f, 1.0f));
+    h->mpHUDFont->textExtent(label, &ext, false);
+    const float s = 24.0f * scale;
+    NameMark(name, x + 0.5f * ext.W * size.x * scale + 0.2f * s, y + 0.5f * (27.0f * scale - s), s, alpha);
+}
+
 /** A tag's text with a dark edge all round (the HUD's shadow lies at one side: lost on bright snow). */
 void Outlined(cOVStateHUD1P* h, const char* a, float x, float y, float scale, const unsigned char rgb[3], float alpha)
 {
@@ -974,6 +1058,7 @@ void PartnerMark(cOVStateHUD1P* h, cAI* ai, int ri, const cRider* r, const cRide
     else
         GfxWorldMarkBegin(&sMark, p, toLayout);
     Outlined(h, label, o.x, o.y - up, scale, rgb, alpha);
+    LabelMark(h, SlotOf(ai, r), label, o.x, o.y - up, scale, alpha);
     if (two > 0.0f)
         Outlined(h, line, o.x, o.y - up + kLine * scale, scale, white, alpha * two);
     ArrowHead(o.x, o.y - up + kLine * scale * two + kArrow, o.dirX, o.dirY, kArrowSize, rgb, alpha);
@@ -1326,6 +1411,7 @@ extern "C" void PcNetHudUnder(struct cUIState* state)
             Outlined(h, label, x, y, scale, rgb, alpha);
         else
             Text(h, label, x, y, scale, rgb, alpha, kTagLayer);
+        LabelMark(h, slot, label, x, y, scale, alpha);
         GfxWorldMarkEnd();
     }
     if (begun)

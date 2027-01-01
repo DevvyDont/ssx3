@@ -289,6 +289,11 @@ void Card(int i, const PcUiRect& r, float in, int localPercent, unsigned int now
     PcUiBox(r, PcUiAlpha(0xF060460Eu, a), PcUiAlpha(0xF5302005u, a), false, -16.0f, 0, 0.0f);
     unsigned int edge = you ? kPcUiOrange : autoRide ? 0xFFFF8CB1u : 0x4DF5D678u;
     PcUiBox(r, 0, 0, false, -16.0f, PcUiAlpha(edge, a), you || autoRide ? 3.0f : 2.0f);
+    char name[24];
+    SlotName(i, name, sizeof name);
+    const PcUiRect plate = {r.x + 60.0f + 2.0f * ch, r.y, r.w - 60.0f - 2.0f * ch, ch};
+    if (!ai)
+        PcHubUiNameplate(name, plate, a);       // round ACGAME: what the rider wears (the mark after the name)
     // the start number, the player's colour along the edge
     PcUiRect strip = {r.x, r.y, 60.0f, ch};
     if (you)
@@ -324,11 +329,10 @@ void Card(int i, const PcUiRect& r, float in, int localPercent, unsigned int now
     float x = pic.x + pic.w + 20.0f, right = r.x + r.w - 24.0f, y = r.y + 0.5f * ch;
     float nameS = 28.0f * s, subS = 20.0f, emS = 30.0f * s;
     float top = y - 0.5f * (nameS * 1.15f + subS * 1.3f + 14.0f + emS);
-    PcHubUiLevel(x + 15.0f, top + 0.5f * nameS * 1.15f, 15.0f * s, 0, a);
-    char name[24];
-    SlotName(i, name, sizeof name);
+    PcHubUiRiderLevel(x + 15.0f, top + 0.5f * nameS * 1.15f, 15.0f * s, 0, ai ? "" : name, a);
     float nx = x + 42.0f * s;
     float nw = PcUiText(nx, top, nameS, ai ? PcUiAlpha(kPcUiSoft, a) : PcUiAlpha(kPcUiWhite, a), name, kPcUiBold);
+    nw += ai ? 0.0f : PcHubUiMark(name, nx + nw, top + 0.57f * nameS, nameS, a);
     float bx = nx + nw + 12.0f, by = top + 0.5f * nameS * 1.1f;
     if (you)
         PcHubUiBadge(bx, by, "YOU", kPcUiWhite, 0xFF0C41C2u, a);
@@ -402,7 +406,8 @@ void Panel(const PcUiRect& p, float in, int localPercent, unsigned int now)
     const bool pic = PcHubUiCoursePicture(d.location, d.track.on ? d.track.engine : 0, uv) != 0;  // (LU: a pack's)
     if (pic) {
         PcUiShadow(ar, PcUiAlpha(0x70000000u, in), 0.0f, 10.0f);
-        PcUiImage(ar, uv, PcUiAlpha(kPcUiWhite, in), 0.0f, false);
+        PcUiImage(PcHubUiCardInner(ar), uv, PcUiAlpha(kPcUiWhite, in), 0.0f, false);
+        PcHubUiCard(ar, in);                    // round ACGAME: your loading card
     } else if (!ctm) {
         PcUiBox(ar, PcUiAlpha(0xFFB0805Au, in), PcUiAlpha(0xFF50301Au, in), true, 0.0f, PcUiAlpha(0xFFFEFBF4u, in),
                 3.0f);

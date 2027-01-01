@@ -26,6 +26,7 @@
 #define HOST 1
 #define SKIP_ASM 1      // the game headers here (ssxapp.h) would include the PS2 build's asm labels
 #include "hub.h"
+#include "hubach.h"
 #include "hubui.h"
 #include "be/bedbbolt.h"
 #include "be/bedbprofile.h"
@@ -852,7 +853,7 @@ void PcHubScene(const PcHubSceneRider* riders, int n, const PcUiRect* stages, in
             continue;
         Tag& tg = tags[nTags++];
         tg.rider = i, tg.stage = st, tg.rank = rank, tg.cx = s.headX, tg.head = s.headY;
-        float nameW = PcUiTextWidth(28.0f, sr.name ? sr.name : "");
+        float nameW = PcUiTextWidth(28.0f, sr.name ? sr.name : "") + PcHubUiMarkWidth(sr.name, 28.0f);
         float subW = sr.sub ? PcUiTextWidth(19.0f, sr.sub) : 0.0f;
         tg.w = (nameW > subW ? nameW : subW) + 70.0f;
         if (tg.w > widest[st])
@@ -868,7 +869,7 @@ void PcHubScene(const PcHubSceneRider* riders, int n, const PcUiRect* stages, in
         float k = widest[tg.stage] > g.w ? g.w / widest[tg.stage] : 1.0f;
         tg.k = k < 0.6f ? 0.6f : k;
         const PcHubSceneRider& sr = riders[tg.rider];
-        float nameW = PcUiTextWidth(28.0f * tg.k, sr.name ? sr.name : "");
+        float nameW = PcUiTextWidth(28.0f * tg.k, sr.name ? sr.name : "") + PcHubUiMarkWidth(sr.name, 28.0f * tg.k);
         float subW = sr.sub ? PcUiTextWidth(19.0f * tg.k, sr.sub) : 0.0f;
         float w = (nameW > subW ? nameW : subW) + 70.0f * tg.k, x = tg.cx - 0.5f * w;
         x = x > g.x + g.w - w ? g.x + g.w - w : x;          // over its stage
@@ -906,9 +907,11 @@ void PcHubScene(const PcHubSceneRider* riders, int n, const PcUiRect* stages, in
                 PcUiAlpha(sr.you ? kPcUiOrange : 0x60FFFFFFu, alpha), 2.0f);
         PcUiRect bar = {plate.x + 4.0f * k, plate.y + 8.0f * k, 4.0f * k, plate.h - 16.0f * k};
         PcUiBox(bar, PcHubUiSlotColour(sr.slot, alpha), PcHubUiSlotColour(sr.slot, alpha), false, 0.0f, 0, 0.0f);
-        PcHubUiLevel(plate.x + 30.0f * k, plate.y + 31.0f * k, 15.0f * k, sr.level, alpha);
-        PcUiText(plate.x + 54.0f * k, plate.y + 5.0f * k, 28.0f * k, PcUiAlpha(kPcUiWhite, alpha),
-                 sr.name ? sr.name : "", kPcUiBold);
+        PcHubUiNameplate(sr.name, plate, alpha);            // round ACGAME: what the rider wears
+        PcHubUiRiderLevel(plate.x + 30.0f * k, plate.y + 31.0f * k, 15.0f * k, sr.level, sr.name, alpha);
+        const float nw = PcUiText(plate.x + 54.0f * k, plate.y + 5.0f * k, 28.0f * k, PcUiAlpha(kPcUiWhite, alpha),
+                                  sr.name ? sr.name : "", kPcUiBold);
+        PcHubUiMark(sr.name, plate.x + 54.0f * k + nw, plate.y + 21.0f * k, 28.0f * k, alpha);
         if (sr.sub)
             PcUiText(plate.x + 54.0f * k, plate.y + 36.0f * k, 19.0f * k, PcUiAlpha(kPcUiSoft, alpha), sr.sub, 0);
     }

@@ -207,9 +207,27 @@ float PcHubUiMark(const char* name, float x, float cy, float size, float a)
 {
     PcHubWorn w;
     if (!PcHubWornOf(name, &w) || !w.id[kPcHubRewardMark][0]
-        || !PcUiArtMark(w.id[kPcHubRewardMark], x, cy - 0.5f * size, size, a))
+        || !PcUiArtMark(w.id[kPcHubRewardMark], x + 0.3f * size, cy - 0.5f * size, size, a))
         return 0.0f;
     return size + 0.3f * size;
+}
+
+void PcHubUiRiderLevel(float cx, float cy, float radius, int level, const char* name, float a)
+{
+    PcHubWorn w;
+    if (PcHubWornOf(name, &w) && w.id[kPcHubRewardFrame][0])
+        PcHubUiLevelFrame(cx, cy, radius, level, w.id[kPcHubRewardFrame], a);
+    else
+        PcHubUiLevel(cx, cy, radius, level, a);
+}
+
+extern "C" const char* PcHubMarkOver(const char* name)
+{
+    static char id[kPcHubRewardIdMax];
+    PcHubWorn w;
+    PcHubWornOf(name, &w);
+    memcpy(id, w.id[kPcHubRewardMark], sizeof id);
+    return id;
 }
 
 PcUiRect PcHubUiCardInner(const PcUiRect& r)

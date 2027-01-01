@@ -115,10 +115,15 @@ int PcHubWornOf(const char* name, PcHubWorn* out);
  * Rider @p name's nameplate round the row or card @p r (drawn over the row, under its text). @return 1 when there is one
  */
 int PcHubUiNameplate(const char* name, const PcUiRect& r, float a);
-/** Rider @p name's mark at (@p x, @p cy), @p size square. @return the width it takes with its gap (0: none) */
+/** Rider @p name's mark after their name, which ends at @p x; @p cy its middle, @p size square. @return the width it
+ *  takes with its gap (0: none) */
 float PcHubUiMark(const char* name, float x, float cy, float size, float a);
 /** The width PcHubUiMark takes. */
 float PcHubUiMarkWidth(const char* name, float size);
+/** Rider @p name's level in the frame they wear (the plain one's as PcHubUiLevel). */
+void PcHubUiRiderLevel(float cx, float cy, float radius, int level, const char* name, float a);
+/** The mark's id for the name over a rider in an event (pc/net/spectate.cpp), "" for none. The main thread's. */
+extern "C" const char* PcHubMarkOver(const char* name);
 /** Your loading card's border round the place's picture @p r, and where the picture goes (@p r without one). */
 PcUiRect PcHubUiCardInner(const PcUiRect& r);
 void PcHubUiCard(const PcUiRect& r, float a);

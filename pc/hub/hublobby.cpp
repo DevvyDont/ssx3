@@ -967,6 +967,8 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                 if (s.you)
                     PcUiBox(row, PcUiAlpha(0x40226AFFu, in), PcUiAlpha(0x10226AFFu, in), false, 0.0f,
                             PcUiAlpha(kPcUiOrange, in), 2.0f);
+                if (s.id > 0)
+                    PcHubUiNameplate(s.name, row, in);      // round ACGAME
                 // round LM: a board place this match set (its run is the rider's best there: `new_best`) as a stamp
                 // on the top-right of the value that set it; a run the bot rode enters no board
                 const bool stamped = s.boardRank > 0 && s.newBest && !s.autoRode && s.id >= 0 && c.count > 0;
@@ -1019,11 +1021,15 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                 const char* nm = s.id < 0 ? "AI rider" : s.name;
                 const char* tag = s.autoRode ? "AUTO" : s.id < 0 ? "AI" : 0;
                 float tagW = tag ? PcUiTextWidth(16.0f, tag) + 18.0f : 0.0f;
-                float room = valuesLeft - 16.0f - nx - (tag ? tagW + 10.0f : 0.0f), ns = 23.0f;
+                float ns = 23.0f;
+                const float markW = s.id > 0 ? PcHubUiMarkWidth(s.name, 22.0f) : 0.0f;
+                const float room = valuesLeft - 16.0f - nx - (tag ? tagW + 10.0f : 0.0f) - markW;
                 while (ns > 17.0f && PcUiTextWidth(ns, nm) > room)
                     ns -= 1.0f;
                 float nw = PcUiText(nx, y + 7.0f + (23.0f - ns) * 0.5f, ns, PcUiAlpha(kPcUiWhite, in), nm, kPcUiBold);
-                float tx = nx + nw + 10.0f;
+                if (markW > 0.0f)
+                    PcHubUiMark(s.name, nx + nw, y + 20.0f, 22.0f, in);
+                float tx = nx + nw + markW + 10.0f;
                 const char* ch = PcHubCharacterName(s.character);
                 if (PcUiTextWidth(18.0f, ch) + 10.0f <= room - nw - 10.0f) {
                     tx += 10.0f + PcUiText(tx, y + 10.0f, 18.0f, PcUiAlpha(kPcUiMuted, in), ch, 0);
@@ -1195,15 +1201,16 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         PcUiFocusBox(shown, st.focus * in, st.shine, false);
         PcUiRect bar = {shown.x + 4.0f, shown.y + 12.0f, 5.0f, rowH - 24.0f};
         PcUiBox(bar, PcHubUiSlotColour(i, a), PcHubUiSlotColour(i, a), false, 0.0f, 0, 0.0f);
-        if (p.you && PcHubGetProfile(0))
-            PcHubUiLevelFrame(shown.x + 36.0f, shown.y + 0.5f * rowH, 17.0f, p.level, PcHubGetProfile(0)->frame, a);
-        else
-            PcHubUiLevel(shown.x + 36.0f, shown.y + 0.5f * rowH, 17.0f, p.level, a);
+        PcHubUiNameplate(p.name, shown, a * (1.0f - 0.6f * st.focus));      // round ACGAME: what the rider wears
+        PcHubUiRiderLevel(shown.x + 36.0f, shown.y + 0.5f * rowH, 17.0f, p.level, p.name, a);
         float chipW = PcHubUiWhereChip(shown.x + shown.w - 16.0f, shown.y + 0.5f * rowH, p.where, a);
-        float nx = shown.x + 66.0f, room = shown.w - 66.0f - 16.0f - chipW - 12.0f, ns = 27.0f;
+        float nx = shown.x + 66.0f, ns = 27.0f;
+        const float room = shown.w - 66.0f - 16.0f - chipW - 12.0f - PcHubUiMarkWidth(p.name, 26.0f);
         while (ns > 19.0f && PcUiTextWidth(ns, p.name) > room)
             ns -= 1.0f;
-        PcUiText(nx, shown.y + 10.0f + (27.0f - ns) * 0.5f, ns, PcUiAlpha(kPcUiWhite, a), p.name, kPcUiBold);
+        const float nw = PcUiText(nx, shown.y + 10.0f + (27.0f - ns) * 0.5f, ns, PcUiAlpha(kPcUiWhite, a), p.name,
+                                  kPcUiBold);
+        PcHubUiMark(p.name, nx + nw, shown.y + 26.0f, 26.0f, a);
         PcUiText(nx, shown.y + 44.0f, 20.0f, PcUiAlpha(kPcUiMuted, a),
                  p.assigned >= 0 ? PcHubCharacterName(p.assigned) : "", 0);
         if (st.activated && p.you) {
@@ -1310,13 +1317,12 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                 PcUiFocusBox(shown, st.focus * in, st.shine, false);
                 PcUiRect bar = {shown.x + 4.0f, shown.y + 12.0f, 5.0f, rowH - 24.0f};
                 PcUiBox(bar, PcHubUiSlotColour(i, in), PcHubUiSlotColour(i, in), false, 0.0f, 0, 0.0f);
-                if (p.you && PcHubGetProfile(0))   // round R3: the level in its frame (yours: your chosen frame)
-                    PcHubUiLevelFrame(shown.x + 36.0f, shown.y + 0.5f * rowH, 17.0f, p.level, PcHubGetProfile(0)->frame,
-                                      in);
-                else
-                    PcHubUiLevel(shown.x + 36.0f, shown.y + 0.5f * rowH, 17.0f, p.level, in);
+                // round ACGAME: what the rider wears: the nameplate, the level's frame (round R3), the mark
+                PcHubUiNameplate(p.name, shown, in * (1.0f - 0.6f * st.focus));
+                PcHubUiRiderLevel(shown.x + 36.0f, shown.y + 0.5f * rowH, 17.0f, p.level, p.name, in);
                 float nx = shown.x + 66.0f;
                 float nw = PcUiText(nx, shown.y + 10.0f, 27.0f, PcUiAlpha(kPcUiWhite, in), p.name, kPcUiBold);
+                nw += PcHubUiMark(p.name, nx + nw, shown.y + 26.0f, 26.0f, in);
                 if (p.host && quick)
                     PcHubUiBadge(nx + nw + 10.0f, shown.y + 10.0f + 15.0f, "HOST", 0xFF3DC2FFu, 0xFF14334Au, in);
                 if (quick && rankedAfter() >= 0 && !PcHubShowRanks()) {     // round URC: no ranks: the rider

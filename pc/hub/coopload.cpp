@@ -272,9 +272,14 @@ void Draw(const int state[kSlots], const char* line, unsigned int lineC, float i
         const unsigned int ink = ready ? kPcUiLime : autoRide ? 0xFFFF8CB1u : kPcUiWhite;
         const float emW = PcUiTextWidth(30.0f, "READY") + 14.0f;    // (its room kept: the name's size stays)
         float ns = 34.0f;
-        while (ns > 18.0f && PcUiTextWidth(ns, r.name) > hw - 36.0f - emW)
+        const float markW = PcHubUiMarkWidth(r.name, 30.0f);        // round ACGAME: what the rider wears
+        while (ns > 18.0f && PcUiTextWidth(ns, r.name) > hw - 36.0f - emW - markW)
             ns -= 1.0f;
-        PcUiText(x + 18.0f, y + ph + 13.0f + 0.55f * (34.0f - ns), ns, kPcUiWhite, r.name, kPcUiBold | kPcUiShadow);
+        const PcUiRect plate = {x, y + ph + 5.0f, hw, 81.0f};
+        PcHubUiNameplate(r.name, plate, 1.0f);
+        const float nw = PcUiText(x + 18.0f, y + ph + 13.0f + 0.55f * (34.0f - ns), ns, kPcUiWhite, r.name,
+                                  kPcUiBold | kPcUiShadow);
+        PcHubUiMark(r.name, x + 18.0f + nw, y + ph + 32.0f, 30.0f, 1.0f);
         PcUiText(x + hw - 18.0f, y + ph + 15.0f, 30.0f, ink, em, kPcUiAlignRight | kPcUiBold | kPcUiShadow);
         const PcUiRect track = {x + 18.0f, y + ph + 62.0f, hw - 36.0f, 10.0f};
         PcUiSlantBox(track, 0x29FFFFFFu, 0x29FFFFFFu, -0.25f);
@@ -329,7 +334,8 @@ void Draw(const int state[kSlots], const char* line, unsigned int lineC, float i
     if (gC.next.known && gC.next.location >= 0) {
         if (PcHubUiCoursePicture(gC.next.location, 0, uv)) {
             const PcUiRect ar = {pc - 0.5f * art, y, art, art};
-            PcUiImage(ar, uv, kPcUiWhite, 0.0f, false);
+            PcUiImage(PcHubUiCardInner(ar), uv, kPcUiWhite, 0.0f, false);
+            PcHubUiCard(ar, 1.0f);              // round ACGAME: your loading card
             y += art + 22.0f;
         } else {                                // (a station has no picture: its name where the eye looks for it)
             y += 0.5f * art - 40.0f;

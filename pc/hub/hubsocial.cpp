@@ -20,6 +20,7 @@
 #include <strings.h>
 #include "hubui.h"
 #include "hub.h"
+#include "hubach.h"
 #include "../ui/ui.h"
 #include "../../host/plat/hostlog.h"
 
@@ -258,8 +259,10 @@ void RiderRow(const PcUiRect& r, int level, const char* name, const char* line, 
     // the two lines centred in the row (round R5B: in the Friends list's 54-pixel rows the line's descenders sat on
     // the focus box's edge)
     float top = r.y + 0.5f * (r.h - 50.0f);
-    PcHubUiLevel(r.x + 30.0f, r.y + 0.5f * r.h, 17.0f, level, in);
-    PcUiText(r.x + 60.0f, top, 24.0f, PcUiAlpha(kPcUiWhite, in), name, kPcUiBold);
+    PcHubUiNameplate(name, r, in);              // round ACGAME: what the rider wears
+    PcHubUiRiderLevel(r.x + 30.0f, r.y + 0.5f * r.h, 17.0f, level, name, in);
+    const float nw = PcUiText(r.x + 60.0f, top, 24.0f, PcUiAlpha(kPcUiWhite, in), name, kPcUiBold);
+    PcHubUiMark(name, r.x + 60.0f + nw, top + 14.0f, 24.0f, in);
     if (line && line[0])
         PcUiText(r.x + 60.0f, top + 27.0f, 18.0f, PcUiAlpha(lineC, in), line, 0);
 }
@@ -564,10 +567,11 @@ void Card(const PcUiRect& c, const Entry& e, const PcHubSocial& s, float in)
     const char* why;
     if (e.kind == kEntFriend) {
         const PcHubFriend& f = s.friends[e.index];
-        PcHubUiLevel(x + 34.0f, y + 34.0f, 30.0f, f.level, in);
-        PcUiText(x + 84.0f, y + 6.0f, 36.0f, PcUiAlpha(kPcUiWhite, in), f.name, kPcUiBold);
+        PcHubUiRiderLevel(x + 34.0f, y + 34.0f, 30.0f, f.level, f.name, in);
+        float nw = PcUiText(x + 84.0f, y + 6.0f, 36.0f, PcUiAlpha(kPcUiWhite, in), f.name, kPcUiBold);
+        nw += PcHubUiMark(f.name, x + 84.0f + nw, y + 27.0f, 34.0f, in);
         if (f.inParty)
-            PcHubUiBadge(x + 84.0f + PcUiTextWidth(36.0f, f.name) + 16.0f, y + 26.0f, "PARTY", 0xFF0F53E9u,
+            PcHubUiBadge(x + 84.0f + nw + 16.0f, y + 26.0f, "PARTY", 0xFF0F53E9u,
                          kPcUiWhite, in);
         PcUiText(x + 84.0f, y + 50.0f, 22.0f,
                  PcUiAlpha(f.presence.state == kPcHubPresOffline ? kPcUiMuted : kPcUiLime, in),
@@ -597,8 +601,9 @@ void Card(const PcUiRect& c, const Entry& e, const PcHubSocial& s, float in)
             PcHubProfileSheetOpen(f.name, "the Friends tab");
     } else if (e.kind == kEntRequest) {
         const PcHubRequestRow& r = s.in[e.index];
-        PcHubUiLevel(x + 34.0f, y + 34.0f, 30.0f, r.level, in);
-        PcUiText(x + 84.0f, y + 6.0f, 36.0f, PcUiAlpha(kPcUiWhite, in), r.name, kPcUiBold);
+        PcHubUiRiderLevel(x + 34.0f, y + 34.0f, 30.0f, r.level, r.name, in);
+        const float nw = PcUiText(x + 84.0f, y + 6.0f, 36.0f, PcUiAlpha(kPcUiWhite, in), r.name, kPcUiBold);
+        PcHubUiMark(r.name, x + 84.0f + nw, y + 27.0f, 34.0f, in);
         snprintf(line, sizeof line, "Wants to be friends  -  sent %s", r.at);
         PcUiText(x + 84.0f, y + 50.0f, 22.0f, PcUiAlpha(kPcUiInk, in), line, 0);
         y += 140.0f;
@@ -970,9 +975,11 @@ float PcHubPartyCard(float x, float y, float w, float in, bool over)
         PcUiItemState st = PcUiItem(id, row, 0, lead && !m.you ? "Select: make leader, remove, or the profile."
                                     : m.you ? "You." : "Select: their profile.");
         PcUiFocusBox(row, st.focus * in, st.shine, false);
-        PcHubUiLevel(row.x + 22.0f, row.y + 0.5f * row.h, 13.0f, m.level, in);
+        PcHubUiNameplate(m.name, row, in * (1.0f - 0.6f * st.focus));       // round ACGAME: what the rider wears
+        PcHubUiRiderLevel(row.x + 22.0f, row.y + 0.5f * row.h, 13.0f, m.level, m.name, in);
         float tw = PcUiText(row.x + 46.0f, row.y + 4.0f, 21.0f, PcUiAlpha(m.you ? kPcUiOrange : kPcUiWhite, in),
                             m.name, kPcUiBold);
+        tw += PcHubUiMark(m.name, row.x + 46.0f + tw, row.y + 16.0f, 21.0f, in);
         if (m.leader) {             // the crown: three points over a band
             float cx = row.x + 46.0f + tw + 10.0f, cy = row.y + 12.0f;
             PcUiRect band = {cx, cy + 8.0f, 20.0f, 5.0f};

@@ -37,6 +37,7 @@
 #include "hub.h"
 #include "hubpage.h"
 #include "hubui.h"
+#include "hubach.h"
 #include "coopload.h"
 #include "../classic.h"
 #include "../ctm/coophud.h"
@@ -198,6 +199,11 @@ void Card(int k, const PcUiRect& r, float in)
     PcUiShadow(r, PcUiAlpha(0x60000000u, a), -16.0f, 12.0f);
     PcUiBox(r, PcUiAlpha(0xF060460Eu, a), PcUiAlpha(0xF5302005u, a), false, -16.0f, 0, 0.0f);
     PcUiBox(r, 0, 0, false, -16.0f, PcUiAlpha(you ? kPcUiOrange : 0x4DF5D678u, a), you ? 3.0f : 2.0f);
+    char name[24], res[32];
+    Name(row, name, sizeof name);
+    const PcUiRect plate = {r.x + 60.0f + 2.0f * ch, r.y, r.w - 60.0f - 2.0f * ch, ch};
+    if (!ai)
+        PcHubUiNameplate(name, plate, a);       // round ACGAME: what the rider wears (the mark after the name)
     PcUiRect strip = {r.x, r.y, 60.0f, ch};
     unsigned int medal = row.place == 1 ? 0xFF3CC8F5u : row.place == 2 ? 0xFFD8D0C8u : row.place == 3 ? 0xFF3C80C8u
                          : 0x12FFFFFFu;
@@ -231,16 +237,15 @@ void Card(int k, const PcUiRect& r, float in)
     float x = pic.x + pic.w + 20.0f, right = r.x + r.w - 24.0f, y = r.y + 0.5f * ch;
     float nameS = 28.0f * s, subS = 20.0f, resS = 34.0f * s;
     float top = y - 0.5f * (nameS * 1.15f + subS * 1.3f);
-    char name[24], res[32];
-    Name(row, name, sizeof name);
     Result(row, res, sizeof res);
     // round K16: long points beside the name on a narrow card (4:3) ran into it: the result gets smaller, then the name
-    const float room = right - x - 16.0f;
+    const float room = right - x - 16.0f - (ai ? 0.0f : PcHubUiMarkWidth(name, 28.0f * s));
     while (resS > 22.0f && PcUiTextWidth(nameS, name) + PcUiTextWidth(resS, res) > room)
         resS -= 1.0f;
     while (nameS > 18.0f && PcUiTextWidth(nameS, name) + PcUiTextWidth(resS, res) > room)
         nameS -= 1.0f;
     float nw = PcUiText(x, top, nameS, ai ? PcUiAlpha(kPcUiSoft, a) : PcUiAlpha(kPcUiWhite, a), name, kPcUiBold);
+    nw += ai ? 0.0f : PcHubUiMark(name, x + nw, top + 0.57f * nameS, 28.0f * s, a);
     float bx = x + nw + 12.0f, by = top + 0.5f * nameS * 1.1f;
     // (the badge goes to the second line where the first has no room for it)
     const float resX = right - PcUiTextWidth(resS, res), badgeW = PcUiTextWidth(16.0f, you ? "YOU" : "AI") + 18.0f;
