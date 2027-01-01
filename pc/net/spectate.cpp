@@ -948,7 +948,7 @@ void NameMark(const char* name, float x, float y, float size, float alpha)
         }
 }
 
-/** The mark of the human on slot @p slot after their label @p label, centred at @p x, its top at @p y. */
+/** The mark of the human on slot @p slot after their label @p label, centred at (@p x, @p y). */
 void LabelMark(cOVStateHUD1P* h, int slot, const char* label, float x, float y, float scale, float alpha)
 {
     char name[16] = "";
@@ -960,7 +960,7 @@ void LabelMark(cOVStateHUD1P* h, int slot, const char* label, float x, float y, 
     h->mpHUDFont->setScale(t2Vector(1.0f, 1.0f));
     h->mpHUDFont->textExtent(label, &ext, false);
     const float s = 24.0f * scale;
-    NameMark(name, x + 0.5f * ext.W * size.x * scale + 0.2f * s, y + 0.5f * (27.0f * scale - s), s, alpha);
+    NameMark(name, x + 0.5f * ext.W * size.x * scale + 0.2f * s, y - 0.5f * s, s, alpha);
 }
 
 /** A tag's text with a dark edge all round (the HUD's shadow lies at one side: lost on bright snow). */

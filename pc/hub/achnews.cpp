@@ -216,8 +216,11 @@ void PcHubAchNewsDraw(bool frontEnd)
         gN.kind = kNoneShown;
         return;
     }
-    if (!gN.sounded && gN.ms < 2000.0f)         // (the menus' bank: the main one in the front end, else the co-op ride's)
+    if (!gN.sounded && gN.ms < 2000.0f) {       // (the menus' bank: the main one in the front end, else the co-op ride's)
         gN.sounded = PcPromptSound(frontEnd ? kPcPromptMain : kPcPromptMenus, kChallengePatch) >= 0;
+        if (gN.sounded)
+            HostLog("hub", "ui: achievements: its sound, %.0f ms in", gN.ms);
+    }
     if (!gN.seen && gN.ms >= kSeenMs) {
         gN.seen = true;
         for (int i = 0; i < gN.up.count; i++)

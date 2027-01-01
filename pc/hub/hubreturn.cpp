@@ -319,7 +319,8 @@ void Panel(const PcUiRect& p, float in)
     PcUiRect ar = {x, y, art, art};
     if (PcHubUiCoursePicture(d.location, d.track.on ? d.track.engine : 0, uv)) {  // (round LU: a pack's thumbnail)
         PcUiShadow(ar, PcUiAlpha(0x70000000u, in), 0.0f, 10.0f);
-        PcUiImage(ar, uv, PcUiAlpha(kPcUiWhite, in), 0.0f, false);
+        PcUiImage(PcHubUiCardInner(ar), uv, PcUiAlpha(kPcUiWhite, in), 0.0f, false);
+        PcHubUiCard(ar, in);                    // round ACGAME: your loading card
     } else {
         PcUiBox(ar, PcUiAlpha(0xFFB0805Au, in), PcUiAlpha(0xFF50301Au, in), true, 0.0f, PcUiAlpha(0xFFFEFBF4u, in),
                 3.0f);
