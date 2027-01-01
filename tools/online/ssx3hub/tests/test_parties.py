@@ -1243,7 +1243,8 @@ def party_self_test():  # noqa: C901
                     break
             time.sleep(0.25)
         with core.LOCK:
-            races = [([a.name for a in r.humans], r.ranked, [tuple(core.S.accounts[i].name for i in d) for d in r.duos],
+            races = [([a.name for a in r.humans], r.ranked, [tuple(sorted(core.S.accounts[i].name for i in d))
+                                                           for d in r.duos],
                       r.min_humans) for r in sorted(core.S.races.values(), key=lambda r: r.id)]
         httpd.shutdown()
         httpd.server_close()
