@@ -1354,7 +1354,7 @@ def shop_shows(r, c, label, attributes=True):
     own texts)."""
     since = c.log.mark()
     c.send("states")
-    got = r.until(lambda: c.log.find(r"shop (\d+) shows \$([\d,]+)((?: \d+\.\d+)*)", since), 10)
+    got = r.until(lambda: c.log.find(r"shop (\d+) shows \$ ?([\d,]+)((?: \d+\.\d+)*)", since), 10)
     now = r.summary(c.name)
     want = [f"{v // 5}.{v % 5 * 2}" for v in (now["attributes"][k] for k in CR.ATTRIBUTES)]
     levels = got.group(3).split() if got else []
@@ -1590,7 +1590,7 @@ def lodgewait(r):
     shop_shows(r, b, "Buy Gear shows the career's money", False)
     refused(r, b, GEAR, "a refused piece of gear the same")
     shop_shows(r, b, "... its screen too", False)
-    buys(r, b, 1, GEAR)
+    buys(r, b, 1, "cross.none.none.none.cross.none.none")      # (in that list still: an item, and Yes)
     shop_shows(r, b, "... and after the next one", False)
     b.send("press " + "triangle.none.none.none." * 3 + "down.none.none.cross 30")     # (Buy Attributes again)
     time.sleep(6)

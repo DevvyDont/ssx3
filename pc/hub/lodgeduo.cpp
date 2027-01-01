@@ -376,16 +376,15 @@ struct cPCLodgeDuo : public cFEState {
         // what it waits for, in white on a dark box of its own (the snow is light; no button)
         const bool saving = v.saving || (busy && !mLeaving), waits = ready && together;
         if (v.note[0] || saving || waits) {
+            snprintf(line, sizeof line, saving ? "Saving" : "Waiting for %s", v.side[1].name);
+            const char* text = v.note[0] ? v.note : line;       // (a wide name: on a line of its own)
+            const float in0 = v.note[0] ? 20.0f : 62.0f, tw = bw - in0 - 16.0f;
             b.y += 20.0f;
-            b.h = v.note[0] ? PcUiTextHeight(bw - 40.0f, 25.0f, v.note) + 32.0f : 64.0f;
+            b.h = PcUiTextHeight(tw, 26.0f, text) + 32.0f;
             PcUiBox(b, PcUiAlpha(0xD030200Eu, in), PcUiAlpha(0xD030200Eu, in), false, 0.0f, 0, 0.0f);
-            if (v.note[0]) {
-                PcUiTextWrap(x + 20.0f, b.y + 14.0f, bw - 40.0f, 25.0f, PcUiAlpha(kPcUiAmber, in), v.note, 0);
-            } else {
-                PcUiSpinner(x + 34.0f, b.y + 32.0f, 14.0f);
-                snprintf(line, sizeof line, saving ? "Saving" : "Waiting for %s", v.side[1].name);
-                Fit(x + 62.0f, b.y + 16.0f, 27.0f, bw - 78.0f, PcUiAlpha(kPcUiWhite, in), line, 0);
-            }
+            if (!v.note[0])
+                PcUiSpinner(x + 34.0f, b.y + 0.5f * b.h, 14.0f);
+            PcUiTextWrap(x + in0, b.y + 14.0f, tw, 26.0f, PcUiAlpha(v.note[0] ? kPcUiAmber : kPcUiWhite, in), text, 0);
         }
         bool back = false;
         if (mAsk) {
