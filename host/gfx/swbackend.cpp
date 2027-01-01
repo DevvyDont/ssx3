@@ -31,6 +31,16 @@ cGfxSoftwareBackend::cGfxSoftwareBackend(const char* dirVariable)
     mEvery = every ? atoi(every) : 1;
     if (mEvery < 1)
         mEvery = 1;
+    memset(mRanges, 0, sizeof mRanges);
+    const char* ranges = getenv("SSX3_FRAME_RANGES");
+    for (int i = 0; ranges && *ranges && i < 8; i++) {
+        int a = 0, b = 0, n = 1;
+        if (sscanf(ranges, "%d-%d/%d", &a, &b, &n) < 2)
+            break;
+        mRanges[i][0] = a, mRanges[i][1] = b, mRanges[i][2] = n < 1 ? 1 : n;
+        ranges = strchr(ranges, ',');
+        ranges = ranges ? ranges + 1 : 0;
+    }
     if (mDir) {
         mFrame = (unsigned char*)malloc((size_t)kGfxScreenWidth * kGfxScreenHeight * 4);
         mDepth = (float*)malloc((size_t)kGfxScreenWidth * kGfxScreenHeight * sizeof(float));
@@ -38,6 +48,17 @@ cGfxSoftwareBackend::cGfxSoftwareBackend(const char* dirVariable)
         if (!mFrame || !mDepth || !mStencil)
             mDir = 0;
     }
+}
+
+/** 1 when frame @p frame is dumped (SSX3_FRAME_EVERY, a SSX3_FRAME_RANGES step, a test's shot). */
+int cGfxSoftwareBackend::wantDump(int frame) const
+{
+    if (frame % mEvery == 0 || GfxShotWanted(frame))        // (round K15: a test's named shot)
+        return 1;
+    for (int i = 0; i < 8 && mRanges[i][1]; i++)
+        if (frame >= mRanges[i][0] && frame <= mRanges[i][1] && (frame - mRanges[i][0]) % mRanges[i][2] == 0)
+            return 1;
+    return 0;
 }
 
 cGfxSoftwareBackend::~cGfxSoftwareBackend()
@@ -90,7 +111,7 @@ void cGfxSoftwareBackend::BeginFrame(const sGfxDrawList& list)
         mStencil = (unsigned char*)malloc((size_t)kGfxScreenWidth * kGfxScreenHeight);
     }
     mCapture = mCapture && mFrame && mDepth && mStencil;
-    mActive = (mDir != 0 && (list.mFrame % mEvery == 0 || GfxShotWanted(list.mFrame))) || mCapture;  // (K15: a shot)
+    mActive = (mDir != 0 && wantDump(list.mFrame)) || mCapture;
     if (!mActive)
         return;
     for (int i = 0; i < kGfxScreenWidth * kGfxScreenHeight; i++) {
@@ -159,7 +180,7 @@ void cGfxSoftwareBackend::EndFrame(const sGfxDrawList& list)
     if (mCapture)                           // round TH: the picture before pc/ui, as the D3D11 back end's
         GfxCapturePut(mFrame, kGfxScreenWidth, kGfxScreenHeight, kGfxScreenWidth * 4);
     mCapture = 0;
-    if (!mDir || (list.mFrame % mEvery && !GfxShotWanted(list.mFrame))) {
+    if (!mDir || !wantDump(list.mFrame)) {
         mActive = 0;
         return;
     }

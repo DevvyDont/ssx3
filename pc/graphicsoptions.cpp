@@ -82,6 +82,7 @@ const sRow kQualityRows[] = {   // round D2: upscaling, its quality, sharpening,
     {"dlss_preset", "DLSS preset", "NVIDIA DLSS's model. Recommended: NVIDIA's choice for each mode."},
     {"anisotropy", "Texture filtering", "Sharper textures at a distance."},
     {"shadow_scale", "Shadow quality", "The shadows' detail. Low is the PS2's."},
+    {"trail_effects", "Trail effects", ""},
     {"texture_pack", "HD texture pack", "The HD texture pack. Applies at the next load."},
 };
 

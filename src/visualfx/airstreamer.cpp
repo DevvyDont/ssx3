@@ -1,4 +1,5 @@
 #include "common.h"
+#include "pc_hook.h"
 #include "ai/ai.h"
 #include "ai/rider.h"
 #include "ai/riderhandler.h"
@@ -158,6 +159,8 @@ void cAirStreamerFX::render()
         seg--;
         age += 1.0f;
     }
+    if (PC_HOOK_HANDLED(air_trail, static_cast<cRider*>(this), numVertices, left, right, trickBoost))
+        numVertices = 0;    // PC: the player's coloured trail is drawn in their place (pc/trails.cpp)
     GrMan->RenderTriStrip(numVertices, left, 0);
     GrMan->RenderTriStrip(numVertices, right, 0);
     GrMan->PopDrawState();

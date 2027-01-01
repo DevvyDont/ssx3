@@ -620,6 +620,14 @@ struct tBxVertex;
  * call site @p key, as a kGfxFxStrip. Its state keeps the strip's world vertices.
  */
 void GfxStripTag(sGfxDrawList* list, const tBxVertex* src, int numVerts, const void* key);
+/**
+ * Round ACTRAIL (pc/trails.cpp): the strips drawn from now on are tagged @p key instead of their call site (null: the
+ * call site again): strips side by side from one place, each to be paired with itself a tick before.
+ */
+void GfxStripKey(const void* key);
+/** Round ACTRAIL: the eye of the view the next immediate draw is projected with, in the world. @return 0 without one
+ *  (the null renderer, a flat view) */
+int GfxRibbonEye(float eye[3]);
 
 /**
  * Round J1: how well strip fx @p b of the newer tick continues the older tick's strip @p a (same call site): the

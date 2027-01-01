@@ -1068,6 +1068,11 @@ PC_HOOK_DECL(career_coop_rivals, (struct cGameModeMan* gm));
 /* The sound driver's command buffer at its plain address, not the EE's uncached one (host/plat/audio.c, round
  * NOFAULT): *@p buf, before anything is written there. */
 PC_HOOK_DECL(snd_command_buffer, (char** buf));
+/* Round ACTRAIL (pc/trails.cpp): air_trail (cAirStreamerFX::render, its two strips of @p numVertices built, before they
+ * are drawn): nonzero, a human's coloured trail was drawn in their place; @p boosted: the trick boost's ribbon, left
+ * alone. Drawing only. */
+PC_HOOK_DECL_INT(air_trail, (struct cRider* rider, int numVertices, const struct tBxVertex* left,
+                             const struct tBxVertex* right, int boosted));
 #else /* the PS2 build */
 
 #define PC_HOOK(name, ...) ((void)0)

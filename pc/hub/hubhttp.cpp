@@ -47,6 +47,7 @@
 #include "hub.h"
 #include "hubstore.h"
 #include "../launcher.h"
+#include "../trails.h"
 #include "hubui.h"
 #include "../net/nethub.h"
 #include "../tracks/packs.h"
@@ -868,11 +869,22 @@ struct HttpBackend : public PcHubBackend {
         if (t->pack < 0)                // round H3: an SSX 3 track's name is the game's own (TB: or its table row's)
             snprintf(t->title, sizeof t->title, "%s", PcHubCourseTitle(*t));
     }
+    /** Round ACTRAIL: a rider's row's `look` (ACHIEVEMENTS.md 14): its trail noted under @p name; no `look`: nothing. */
+    static void look(const Doc& d, int o, const char* name)
+    {
+        const int l = d.get(o, "look");
+        char trail[24] = "";
+        if (l < 0 || d.n[l].type != Node::kObj)
+            return;
+        d.str(l, "trail", trail, sizeof trail);
+        PcTrailHeard(name, trail);
+    }
     void member(const Doc& d, int o, PcHubMember* m)
     {
         memset(m, 0, sizeof *m);
         m->id = d.num(o, "id", 0);
         d.str(o, "name", m->name, sizeof m->name);
+        look(d, o, m->name);
         m->level = d.num(o, "level", 0);
         m->progress = d.num(o, "progress", 0);
         int r = d.get(o, "riders");
@@ -1000,6 +1012,7 @@ struct HttpBackend : public PcHubBackend {
         it.u.me.known = true;
         it.u.me.id = myId = d.num(o, "id", myId);
         d.str(o, "name", it.u.me.name, sizeof it.u.me.name);
+        look(d, o, it.u.me.name);
         it.u.me.level = d.num(o, "level", 0);
         it.u.me.progress = d.num(o, "progress", 0);
         it.u.me.activeRace = d.num(o, "active_race", 0);
@@ -1327,6 +1340,7 @@ struct HttpBackend : public PcHubBackend {
         int co = d.get(o, "coop");              // round K12: the partner, who is away
         if (co >= 0 && d.n[co].type == Node::kObj) {
             d.str(co, "partner", c.partner, sizeof c.partner);
+            look(d, co, c.partner);             // (the partner's)
             d.str(co, "away", c.away, sizeof c.away);
             d.str(co, "partner_away", c.partnerAway, sizeof c.partnerAway);
             c.coopSlot = d.num(co, "slot", 0) == 1;
@@ -2023,6 +2037,7 @@ struct HttpBackend : public PcHubBackend {
             PcHubReplayRider& x = r.riders[r.count++];
             x.slot = d.num(c, "slot", r.count - 1);
             d.str(c, "name", x.name, sizeof x.name);
+            look(d, c, x.name);
             x.character = (signed char)d.num(c, "character", -1);
             x.ai = d.flag(c, "ai");
             x.deleted = d.flag(c, "deleted");

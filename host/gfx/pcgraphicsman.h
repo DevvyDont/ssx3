@@ -142,6 +142,8 @@ public:
      */
     unsigned char* textureRgba(int id, int* w, int* h);
 
+    t4Matrix immediateView() const { return screenWorld(); }   ///< round ACTRAIL (GfxRibbonEye)
+
 protected:
     /** A sprite corner (GS SPRITE vertex): screen pixels, GS depth, UV. */
     struct sCorner {

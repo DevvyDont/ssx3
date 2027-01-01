@@ -391,8 +391,41 @@ void StripLerp(sStripVertex* o, const sStripVertex& va, const sStripVertex& vb, 
 
 }  // namespace
 
+static const void* sStripKey;       ///< GfxStripKey's
+
+void GfxStripKey(const void* key)
+{
+    sStripKey = key;
+}
+
+int GfxRibbonEye(float eye[3])
+{
+    cPCGraphicsMan* gm = cPCGraphicsMan::sSunMan;   // the live PC renderer (0: the null one)
+    if (!gm)
+        return 0;
+    // the eye is where a point's x, y and w all come out 0: three planes (row vectors: a column of the matrix each)
+    const t4Matrix m = gm->immediateView();
+    double p[3][4];
+    for (int i = 0; i < 4; i++)
+        p[0][i] = m.row[i].x, p[1][i] = m.row[i].y, p[2][i] = m.row[i].w;
+    double c[3][3];                     // c[k]: the cross product of the other two planes' normals
+    for (int k = 0; k < 3; k++) {
+        const double *a = p[(k + 1) % 3], *b = p[(k + 2) % 3];
+        for (int j = 0; j < 3; j++)
+            c[k][j] = a[(j + 1) % 3] * b[(j + 2) % 3] - a[(j + 2) % 3] * b[(j + 1) % 3];
+    }
+    const double det = p[0][0] * c[0][0] + p[0][1] * c[0][1] + p[0][2] * c[0][2];
+    if (det > -1e-9 && det < 1e-9)
+        return 0;
+    for (int j = 0; j < 3; j++)
+        eye[j] = (float)(-(p[0][3] * c[0][j] + p[1][3] * c[1][j] + p[2][3] * c[2][j]) / det);
+    return 1;
+}
+
 void GfxStripTag(sGfxDrawList* list, const tBxVertex* src, int numVerts, const void* key)
 {
+    if (sStripKey)
+        key = sStripKey;
     if (numVerts < 3 || numVerts > kStripMaxVerts || list->mNumDraws <= 0)
         return;
     const sGfxDraw& d = list->mDraws[list->mNumDraws - 1];

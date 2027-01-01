@@ -64,6 +64,7 @@
 #include "spectate.h"
 #include "../ctm/ctm.h"
 #include "../freecam.h"
+#include "../trails.h"
 #include "../tracks/thumbs.h"
 #include "../tracks/tracks.h"
 
@@ -579,6 +580,7 @@ extern "C" void PcHook_game_render_top(struct cGame* game)
     PcThumbsDrawPreview();          // round TH: the last thumbnail shot, for a few seconds (pc/tracks/thumbs.cpp)
     PcFreeCamDraw();                // round FCAM: the free camera's overlay (pc/freecam.cpp)
     PcReplayViewDraw();             // round RP1: the replay viewer's overlay (pc/net/replayview.cpp)
+    PcTrailTestDraw();              // round ACTRAIL: a test's picture of the trails' previews (pc/trails.cpp)
     PcNetWatchersDraw();            // round SV1: the HUD's eye count (pc/net/spectate.cpp)
     PcTracksCameraRestore();        // round T5F14: the camera's own eye back (pc/tracks/tubecam.cpp)
     PcHubLoadRenderTop(game);       // round LS: the online loading screen dissolving over the race's first frames

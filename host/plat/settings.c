@@ -95,6 +95,8 @@ static const sSettingDef kDefs[] = {
     {"quality", "anisotropy", "4", "texture filtering: bilinear, trilinear (the PS2's own mip selection, TEX1 K / L; "
                                     "older files: 1), or 2 to 16: anisotropic"},
     {"quality", "shadow_scale", "3", "rider shadow textures: the PS2's 128 x 128 times N (1 to 4)"},
+    {"quality", "trail_effects", "1", "1: the players' coloured trails behind the board in the air (rewards, online "
+                                      "events); 0: everyone's the game's white ribbon"},
     {"quality", "track_translucency", "smooth", "imported tracks' sorted see-through pieces (ice, glass): smooth = "
                                                 "faint pixels write no depth, overlapping sheets all show; tricky = "
                                                 "SSX Tricky's own state (the sheets cut each other)"},

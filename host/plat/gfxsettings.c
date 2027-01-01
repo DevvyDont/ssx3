@@ -80,6 +80,7 @@ static const sFixedRow kFixedRows[] = {
     FIXED("subtle_monster_tricks", kOnOff), FIXED("music_order", kMusicOrder),
     FIXED("cutscene_letterbox", kCutsceneLetterbox), FIXED("antialiasing", kAntialiasing),
     FIXED("upscaling", kUpscaling),     FIXED("upscaling_quality", kUpscalingQuality),
+    FIXED("trail_effects", kOnOff),
     FIXED("sharpening", kSharpening),   FIXED("dlss_preset", kDlssPreset),
 };
 

@@ -89,8 +89,10 @@ private:
     unsigned char* mFrame;          ///< kGfxScreenWidth x kGfxScreenHeight RGBA
     float* mDepth;                  ///< GS-sense Z (1 near, 0 far, cleared to 0)
     unsigned char* mStencil;        ///< the mask plane (sGfxRenderState::mStencil), cleared to 0
+    int wantDump(int frame) const;
     const char* mDir;               ///< the dump directory (SSX3_FRAME_DIR), or 0
     int mEvery;                     ///< SSX3_FRAME_EVERY
+    int mRanges[8][3];              ///< SSX3_FRAME_RANGES (first, last, step), as the D3D11 back end's; last 0: none
     int mActive;                    ///< rasterizing the current frame
     int mDumped;                    ///< frames written
     int mCapture;                   ///< round TH: this frame's picture goes to GfxCapturePut (framedump.h)
