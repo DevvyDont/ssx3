@@ -133,7 +133,8 @@ def me_json(acc, packs=False):
     watching = racing and acc in getattr(acc.race, "spectators", ())   # round SV2: Watch again, not Rejoin event
     out = {"id": acc.id, "name": acc.name if acc.name_set else "", "name_set": acc.name_set,
            "account": signin.PROVIDERS.get(acc.provider, "Test name"), "level": 0, "progress": 0, "riders": acc.riders,
-           "looks": gear.looks_forward(acc), "lobby": acc.lobby.code if acc.lobby else None,
+           "looks": gear.looks_forward(acc), "look": achievement_store.look_json(acc),    # (its own trail, for the game)
+           "lobby": acc.lobby.code if acc.lobby else None,
            "active_race": acc.race.id if racing else None,
            "party": parties.party_json(acc.party, acc) if social.social_on() else None}  # round S2 (SOCIAL.md 7.2)
     if watching:

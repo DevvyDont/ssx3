@@ -122,7 +122,7 @@ def step_cases():
     car("four-of-a-kind", 1, {"awards": own(0) & ~(1 << 5) | 31}, {"awards": own(0)})
     car("four-of-a-kind", 2, {"awards": own(0) | own(2)}, {"awards": own(0) | own(1) | own(2)})
     car("fully-tuned", 1, {"top": 6}, {"top": 7})
-    for s, n in enumerate((6, 34), 1):
+    for s, n in enumerate((12, 34), 1):
         car("signature-moves", s, {"ubers": n - 1}, {"ubers": n})
     for s, n in enumerate((25, 100, 120), 1):   # (the made-up lodge sells Zoe 100-219; 7 is not sold)
         car("walk-in-closet", s, {"items": [7] + list(range(100, 99 + n))}, {"items": range(100, 100 + n)})
@@ -147,8 +147,8 @@ def step_cases():
         ev("peak-to-peak", s, [event("peakrace", loc) for loc in range(14, 13 + s)] + [event("peakjam", 16)],
            [event("peakrace", 13 + s)])
     each("mountain-guide", (10, 26), [event(board=b) for b in L["boards"]])
-    ev("speed-trap", 1, [event(feats={"top_cms": 2999}), event("slopestyle", 5, feats={"top_cms": 9999})],
-       [event(feats={"top_cms": 3000})])
+    ev("speed-trap", 1, [event(feats={"top_cms": 3194}), event("slopestyle", 5, feats={"top_cms": 9999})],
+       [event(feats={"top_cms": 3195})])
     ev("photo-finish", 1, [event(place=2, value=180500, ahead=180000)], [event(place=2, value=180499, ahead=180000)])
     ev("feet-off-the-board", 1, [event(feats={"ubers": 0})], [event(feats={"ubers": 1})])
     ev("touch-snow", 1, [event(feats={"snow": 0})], [event(feats={"snow": 1})])
@@ -162,7 +162,7 @@ def step_cases():
     for s, n in enumerate((3, 9), 1):
         ev("raise-the-bar", s, bar[:n - 1] + [event("slopestyle", int(k), value=v)
                                             for k, v in L["gold_scores"].items()], bar[:n])
-    for s, n in enumerate((10**6, 10**7, 5 * 10**7), 1):
+    for s, n in enumerate((10**6, 10**7, 10**8), 1):
         ev("point-machine", s, [event("bigair", 8, value=n // 2), event("bigair", 8, value=n // 2 - 1)],
            [event("bigair", 8, value=n // 2, heats=2)])
     count("jam-session", (10, 50), "bigair", 8, fmt="jam")
@@ -240,21 +240,19 @@ def steps_self_test(check):
     every = {(a["id"], s) for a in achievement_list.ACH.values() for s in range(1, len(a["steps"]) + 1)}
     cases = step_cases()
     check(f"steps: a case for each ({sorted(every ^ set(cases))})", every == set(cases))
-    later = {("speed-trap", 1), ("postcards", 1), ("postcards", 2), ("tricky-machine", 2), ("ssx-machine", 2)}
+    later = {("postcards", 1), ("postcards", 2), ("tricky-machine", 2), ("ssx-machine", 2)}
     for key, (missed, earned) in cases.items():
         aid, step = key
         m, e = done(aid, missed), done(aid, earned)
         want = (0, 0) if aid == "postcards" else (step - 1, step - 1 if key in later else step)
         check(f"steps: {aid} {step}: {m} done just short of it, {e} with it (wanted {want})", (m, e) == want)
-    # the numbers still to be set, set: the speed trap's speed, the three courses without a machine's time
-    trap, keep = achievement_list.ACH["speed-trap"]["steps"][0], dict(achievements.PACK_MS)
-    trap["at"] = 3000
+    # the numbers still to be set, set: the three courses without a machine's time
+    keep = dict(achievements.PACK_MS)
     achievements.PACK_MS.update({k: 100000 for k, v in keep.items() if not v})
     again = step_cases()
     for key in sorted(later - {("postcards", 1), ("postcards", 2)}):
         m, e = (done(key[0], w) for w in again[key])
         check(f"steps: {key} once its number is set ({m}, {e})", (m, e) == (key[1] - 1, key[1]))
-    trap["at"] = None
     achievements.PACK_MS.clear()
     achievements.PACK_MS.update(keep)
     for t in ("careers", "replay_saves", "replays", "race_riders"):
@@ -593,7 +591,7 @@ def achievements_self_test():  # noqa: C901
             shown=["whole-cast"]) and refused(shown=["touch-snow"] * 2) and refused(mark=3))
         put(banner_id="start-gate", title="touch-snow", shown=["touch-snow", "going-up"])
         check("the look: the banner chosen, nothing else", achievement_store.look_json(A) == {"banner": "start-gate"}
-              and lobbies.member_json(A)["look"] == {"banner": "start-gate"})
+              and lobbies.member_json(A)["look"] == api.me_json(A)["look"] == {"banner": "start-gate"})
         with records.RECORDS.mu, records.RECORDS.tx():          # (a trail, earned the long way: gold in every peak run)
             achievement_store.step_put(records.RECORDS.db, A.id, ("long-way-down", 2), clock[0])
             levels.level_write(records.RECORDS.db, A.id, clock[0])
@@ -663,14 +661,14 @@ def achievements_self_test():  # noqa: C901
               owns(B, "title", "collector") and not owns(B, "title", "peak-to-peak"))
         before, res = whole(), achievement_store.startup(records.RECORDS)
         check("and its second start changes nothing", whole() == before and res["changed"] == 0)
-        # ... a number of the list set later: with RULES_VERSION raised, the history gives it
+        # ... a number of the list changed later: with RULES_VERSION raised, the history gives it
         trap, ver = achievement_list.ACH["speed-trap"]["steps"][0], achievement_store.RULES_VERSION
-        trap["at"], achievement_store.RULES_VERSION = 2400, ver + 1
+        was, trap["at"], achievement_store.RULES_VERSION = trap["at"], 2400, ver + 1
         achievement_store.startup(records.RECORDS)
-        check("a rule's number set later: the history gives it, as news", ("speed-trap", 1) in steps(A)
+        check("a rule's number changed later: the history gives it, as news", ("speed-trap", 1) in steps(A)
               and owns(A, "mark", "lightning") and ("speed-trap", 1) in {
                   (i["id"], i["step"]) for x in stream(A) if not x["history"] for i in x["items"]})
-        trap["at"], achievement_store.RULES_VERSION = None, ver
+        trap["at"], achievement_store.RULES_VERSION = was, ver
         achievement_store.startup(records.RECORDS)
         # 7. a hub of 0.10.6 in between: an event it recorded, the unlocks it dropped, a rebuild it ran
         race([A, B, C], feats)

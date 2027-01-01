@@ -322,6 +322,7 @@ def replay_json(got, viewer=None, build=""):
     rows = []
     for r in riders:
         ch = r["character"] if r["character"] is not None else -1
+        acc = core.S.accounts.get(r["account_id"])
         if r["account_id"] is None:
             name, deleted, ai = (courses.NAMES[ch] if 0 <= ch < len(courses.NAMES) else "AI rider"), False, True
         else:
@@ -330,7 +331,8 @@ def replay_json(got, viewer=None, build=""):
                      "character_name": courses.NAMES[ch] if 0 <= ch < len(courses.NAMES) else "", "place": r["place"]
                      or 0,
                      "value": replay_value(ev, r), "finished": bool(r["finished"]), "dnf": bool(r["dnf"]),
-                     "auto": bool(r["auto"]), "you": viewer is not None and r["account_id"] == viewer})
+                     "auto": bool(r["auto"]), "you": viewer is not None and r["account_id"] == viewer,
+                     "look": {} if ai or deleted or acc is None else achievement_store.look_json(acc)})  # today's trail
     return {"code": rp["code"], "run_key": rp["run_key"], "track": records.track_json(race),
             "track_hash": rp["track_hash"] or None, "event": ev, "event_name": courses.EVENT_NAMES.get(ev, ev),
             "format": race["format"] or "", "heats": race["heats"], "at": records.iso(race["started_at"]),

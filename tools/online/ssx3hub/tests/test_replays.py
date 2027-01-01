@@ -12,11 +12,13 @@ import tempfile
 import threading
 import time
 import types
+import unittest.mock as mock
 import urllib.error
 import urllib.parse
 import urllib.request
 
-from .. import accounts, admin, core, courses, http_server, internal_api, races, records, replays, signin
+from .. import (
+    accounts, achievement_store, admin, core, courses, http_server, internal_api, races, records, replays, signin)
 from . import helpers
 
 
@@ -209,6 +211,10 @@ def replays_self_test():  # noqa: C901
               rp.get("plays") is True and call(C, "GET", f"/v1/replays/{code}", build=B2)[1]["replay"]["plays"] is None)
         accounts.name_take(A, "Renamed_A", cooldown=False)
         check("names: today's", call(C, "GET", f"/v1/replays/{code}")[1]["replay"]["riders"][0]["name"] == "Renamed_A")
+        with mock.patch.object(achievement_store, "look_json", lambda a: {"trail": a.name}):
+            got = [x["look"] for x in call(C, "GET", f"/v1/replays/{code}")[1]["replay"]["riders"][:3]]
+        check("the riders' looks: each account's own, none for an AI rider", got == [{"trail": "Renamed_A"},
+                                                                                     {"trail": Bq.name}, {}])
         st, data, hd = call(C, "GET", f"/v1/replays/{code}/log", raw=True)
         cp = os.path.join(tmp, "dl.ssx3il")
         with open(cp, "wb") as f:
