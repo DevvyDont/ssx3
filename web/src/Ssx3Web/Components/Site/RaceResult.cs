@@ -8,7 +8,7 @@ namespace Ssx3Web.Components.Site;
 /// <summary>One row of a race's result card: <see cref="Gap"/> marks a gap to the winner; <see cref="Href"/> is the
 /// rider's profile (none for AI and deleted riders).</summary>
 public sealed record ResultRow(int? Place, int Slot, string Name, string Character, string Value, bool Gap,
-    bool You, bool Ai, bool Auto, bool Dnf, string? Href);
+    bool You, bool Ai, bool Auto, bool Dnf, string? Href, HubLook? Look = null);
 
 /// <summary>
 /// Round WB4 (WEB.md 5 "Race result"): a recorded race as the lobby's Last match card shows it: riders in place order
@@ -54,7 +54,7 @@ public static class RaceResult
             return new ResultRow(r.Place > 0 && !r.Dnf ? r.Place : null, r.Slot + 1,
                 r.Ai ? "AI rider" : r.Deleted ? "Deleted rider" : r.Name, r.CharacterName, value, gap,
                 human && viewer is not null && string.Equals(r.Name, viewer, StringComparison.OrdinalIgnoreCase),
-                r.Ai, r.Auto, r.Dnf, human ? Profile(r.Name) : null);
+                r.Ai, r.Auto, r.Dnf, human ? Profile(r.Name) : null, human ? r.Look : null);
         })];
     }
 

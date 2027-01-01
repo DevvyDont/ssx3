@@ -1,0 +1,10 @@
+@* Round ACWEB: Last Chair's crest, the 100 %, its date on the ribbon (none while the rider hides it). *@
+<span class="ach-crest" data-test="crest"><img src="@Assets["art/crest.svg"]" width="128" height="160" alt="Last Chair" />@if (At is { } at)
+    {
+        <span class="ach-crest__date">@AdminText.Day(at)</span>
+    }</span>
+
+@code {
+    /// <summary>When it was earned.</summary>
+    [Parameter] public DateTimeOffset? At { get; set; }
+}

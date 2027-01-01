@@ -13,6 +13,7 @@
             {
                 @Name
             }
+            <RiderMark Look="Look" />
             @if (Tag is not null)
             {
                 <span class="hub-tag">@Tag</span>
@@ -63,4 +64,7 @@
 
     /// <summary>The signed-in rider's row.</summary>
     [Parameter] public bool You { get; set; }
+
+    /// <summary>Round ACWEB: what the rider wears, for the mark after the name.</summary>
+    [Parameter] public HubLook? Look { get; set; }
 }

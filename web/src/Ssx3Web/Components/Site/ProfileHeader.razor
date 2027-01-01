@@ -2,14 +2,25 @@
    (it was empty until progression), the name and title, the level (and, on the rider's own profile, the XP bar and
    the next unlock: others never see XP numbers), member since, the main rider, the Riders list, the featured record,
    and both ladders' ranks with their season peaks (round UR, LM: Race and Freestyle). The banner colour is the stripe
-   along its top (round R5A: its picture, our art). *@
+   along its top (round R5A: its picture, our art). Round ACWEB: the mark beside the name, and an achievement's banner
+   as the stripe; the nameplate is the panel's (RiderPage). *@
 <div class="@($"prof-head {ProfileText.Banner(Profile?.Rider.Banner ?? 0)}")">
-    <img class="prof-head__banner" src="@Assets[ProfileText.BannerArt(Profile?.Rider.Banner ?? 0)]" width="400"
-         height="8" alt="" />
+    @if (AchievementText.Banner(Profile?.Rider.Look) is { } stripe)
+    {
+        <span class="prof-head__banner @stripe" data-test="ach-banner" aria-hidden="true"></span>
+    }
+    else
+    {
+        <img class="prof-head__banner" src="@Assets[ProfileText.BannerArt(Profile?.Rider.Banner ?? 0)]" width="400"
+             height="8" alt="" />
+    }
     <div class="prof-head__id">
         <LevelHex Value="Profile?.Level.Level" Frame="@Profile?.Rider.Frame" Size="64" />
         <div class="prof-head__who">
-            <h2 class="hub-title">@Account.Name</h2>
+            <div class="prof-head__name">
+                <h2 class="hub-title">@Account.Name</h2>
+                <RiderMark Look="Profile?.Rider.Look" Size="32" Named="true" />
+            </div>
             @if (Profile?.Rider.Title is { } title)
             {
                 <p class="prof-head__title" data-test="title">@title.Name</p>

@@ -115,9 +115,9 @@ app.UseDevelopmentOnlyPaths(app.Environment);
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 app.UseRateLimiter();
 app.UseGameSignInReturn();         // round DA: a game sign-in Discord's app sent here goes on to the hub
+app.UsePrivateNoStore();           // round ACWEB: before the authentication, whose cookie handler writes its own
 app.UseAuthentication();
 app.UseCircuitGuard(app.Environment);
-app.UsePrivateNoStore();
 app.UseAuthorization();
 if (SiteCache.Enabled(app.Configuration))
 {

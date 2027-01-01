@@ -17,7 +17,8 @@ public static class SiteCache
 {
     /// <summary>The policies, as section 4's table times them.</summary>
     public const string Home = "home", Status = "status", News = "news", Leaderboards = "leaderboards",
-        Board = "board", Rider = "rider", Race = "race", Legal = "legal", Ranked = "ranked";
+        Board = "board", Rider = "rider", Race = "race", Legal = "legal", Ranked = "ranked",
+        RiderAchievements = "rider-achievements";
 
     /// <summary>The tags.</summary>
     public const string HubTag = "hub", NewsTag = "news";
@@ -53,6 +54,7 @@ public static class SiteCache
             options.AddPolicy(Board, new PagePolicy(TimeSpan.FromSeconds(60), ["page", "epoch", "game", "peak", "type"],
                 HubTag));            // round WRP: the index's filters, for the page's way back
             options.AddPolicy(Rider, new PagePolicy(TimeSpan.FromMinutes(2), ["season", "sort"], HubTag));   // R4: query
+            options.AddPolicy(RiderAchievements, new PagePolicy(TimeSpan.FromMinutes(2), ["group"], HubTag));   // ACWEB
             options.AddPolicy(Ranked, new PagePolicy(TimeSpan.FromSeconds(60), ["season", "page"], HubTag)); // R4
             options.AddPolicy(Race, new PagePolicy(TimeSpan.FromHours(24), ["view"], HubTag));
             options.AddPolicy(Legal, new PagePolicy(TimeSpan.FromHours(24), []));

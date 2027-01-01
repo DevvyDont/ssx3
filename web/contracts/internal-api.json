@@ -3163,6 +3163,10 @@
               "integer",
               "null"
             ]
+          },
+          "look": {
+            "$ref": "#/components/schemas/Look",
+            "description": "Round ACWEB: what the rider shows now. An older hub omits it."
           }
         },
         "required": [
@@ -3296,6 +3300,10 @@
             "items": {
               "$ref": "#/components/schemas/RaceRun"
             }
+          },
+          "look": {
+            "$ref": "#/components/schemas/Look",
+            "description": "Round ACWEB: what the rider shows now. An older hub omits it."
           }
         },
         "required": [
@@ -4046,6 +4054,10 @@
               "null"
             ],
             "description": "Round RP2: its race's replay code; null: none. An older hub omits it."
+          },
+          "look": {
+            "$ref": "#/components/schemas/Look",
+            "description": "Round ACWEB: what the rider shows now. An older hub omits it."
           }
         },
         "required": [
@@ -4310,6 +4322,10 @@
           "you": {
             "type": "boolean",
             "description": "The viewer's row."
+          },
+          "look": {
+            "$ref": "#/components/schemas/Look",
+            "description": "Round ACWEB: what the rider shows now. An older hub omits it."
           }
         },
         "required": [
@@ -5247,6 +5263,10 @@
           },
           "uptime_s": {
             "type": "integer"
+          },
+          "achievements": {
+            "type": "integer",
+            "description": "Round ACWEB: the achievements' list's version (`set`). An older hub omits it."
           }
         },
         "required": [
@@ -6296,6 +6316,10 @@
           },
           "you": {
             "type": "boolean"
+          },
+          "look": {
+            "$ref": "#/components/schemas/Look",
+            "description": "Round ACWEB: what the rider shows now. An older hub omits it."
           }
         },
         "required": [
@@ -7908,6 +7932,10 @@
           },
           "card": {
             "type": "string"
+          },
+          "frame": {
+            "type": "string",
+            "description": "Round ACGAME: the level frame shown; left out for the plain one."
           }
         }
       },

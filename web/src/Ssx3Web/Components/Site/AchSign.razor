@@ -1,0 +1,24 @@
+@* Round ACWEB: an achievement's trail sign, the crest for Last Chair, or a hexagon for the other special ones. *@
+@if (Sign is not null)
+{
+    <img class="ach-sign" src="@Assets[$"art/signs/{Sign}.svg"]" width="@Size" height="@Size" alt="@AchievementText.SignName(Sign)" />
+}
+else if (Id == AchievementText.LastChair)
+{
+    <img class="ach-sign" src="@Assets["art/crest.svg"]" width="@(Size * 4 / 5)" height="@Size" alt="" />
+}
+else
+{
+    <span class="ach-hex" aria-hidden="true"></span>
+}
+
+@code {
+    /// <summary>The sign's key, or none for a special one.</summary>
+    [Parameter] public string? Sign { get; set; }
+
+    /// <summary>The achievement.</summary>
+    [Parameter] public string? Id { get; set; }
+
+    /// <summary>The height in pixels.</summary>
+    [Parameter] public int Size { get; set; } = 40;
+}

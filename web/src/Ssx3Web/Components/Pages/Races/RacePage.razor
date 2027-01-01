@@ -45,7 +45,7 @@
                     @foreach (var row in rows)
                     {
                         <HubRow Place="row.Place" Slot="row.Slot" Name="@row.Name" Detail="@row.Character" Value="@row.Value"
-                                ValueClass="@(row.Gap ? "hub-gap" : null)" IsYou="row.You" IsAi="row.Ai" Href="@row.Href">
+                                ValueClass="@(row.Gap ? "hub-gap" : null)" Look="row.Look" IsYou="row.You" IsAi="row.Ai" Href="@row.Href">
                             <Badges>
                                 @if (row.You)
                                 {

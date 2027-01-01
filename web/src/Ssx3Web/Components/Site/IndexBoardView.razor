@@ -35,7 +35,7 @@ else
                 <span class="u">pts</span>
             }</span></a>
         <p class="rec__who"><IndexPlace Rank="first.Rank" /><span
-            class="rec__name">@first.Name</span>@if (tag is not null)
+            class="rec__name">@first.Name</span><RiderMark Look="first.Look" />@if (tag is not null)
             {
                 <span class="hub-tag">@tag</span>
             }<span class="lb-char">@first.CharacterName</span></p>
@@ -45,7 +45,7 @@ else
                 {
                     @foreach (var row in Board.Top.Skip(1))
                     {
-                        <li><IndexPlace Rank="row.Rank" /><span class="rec__rname">@row.Name<span
+                        <li><IndexPlace Rank="row.Rank" /><span class="rec__rname">@row.Name<RiderMark Look="row.Look" Size="16" /><span
                             class="rec__rchar">@row.CharacterName</span></span><span
                             class="rec__rval">@BoardIndex.Number(b.Kind, row.Value)</span></li>
                     }

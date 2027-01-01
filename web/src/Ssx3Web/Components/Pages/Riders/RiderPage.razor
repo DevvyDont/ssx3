@@ -13,13 +13,14 @@
    courses and races; the rider sees theirs, marked. A banned rider shows without ranks. When the profile can't be
    read, others see no stats (never what the rider may have hidden). Round UR (RANKED.md 19; WEB.md 6.13): the Race
    and Freestyle ladders; every rated match's rank points on Recent races (2 or more humans: Quick Match and
-   lobbies). Round K19: Career medals (online Conquer the Mountain's, a table per rider; hidden with the stats). *@
+   lobbies). Round K19: Career medals (online Conquer the Mountain's, a table per rider; hidden with the stats). Round ACWEB (HUB.md 96, 97): what
+   the rider wears, their achievements (none from an older hub), and their own latest XP. *@
 @attribute [Authorize(Policy = SiteAuth.ViewerPolicy)]
 @inject HubClient Hub
 @inject NavigationManager Navigation
 
 <PageTitle>@(account?.Name ?? "Rider") - SSX3+</PageTitle>
-<HeadContent><link rel="stylesheet" href="@Assets["css/leaderboards.css"]" /><link rel="stylesheet" href="@Assets["css/profile.css"]" /></HeadContent>
+<HeadContent><link rel="stylesheet" href="@Assets["css/leaderboards.css"]" /><link rel="stylesheet" href="@Assets["css/profile.css"]" /><link rel="stylesheet" href="@Assets["css/achievements.css"]" /></HeadContent>
 
 <HubPlate>Rider</HubPlate>
 <div class="site-wrap site-stack prof-page">
@@ -31,7 +32,7 @@
     }
     else
     {
-        <HubPanel Cut="HubCut.L" data-test="rider">
+        <HubPanel Cut="HubCut.L" Class="@AchievementText.Nameplate(profile?.Rider.Look)" data-test="rider">
             <ProfileHeader Account="account" Profile="profile" Featured="featured" />
         </HubPanel>
 
@@ -39,7 +40,15 @@
         {
             <p class="site-notice" role="status" data-test="profile-unread">The level, ranks and stats couldn't be read from the game server. Try again later.</p>
         }
-        else if (profile.Ranked is { } ranks)
+        @if (profile?.Achievements is { } achievements)
+        {
+            <HubPanel Title="Achievements" Cut="HubCut.M" data-test="achievements">
+                <Head><a class="admin-link" href="@AchievementText.Page(account.Name)">All of them<span
+                    class="hub-visually-hidden">: @account.Name's achievements</span></a></Head>
+                <ChildContent><ProfileAchievements Name="@account.Name" Achievements="achievements" Own="own" /></ChildContent>
+            </HubPanel>
+        }
+        @if (profile?.Ranked is { } ranks)
         {
             <HubPanel Title="Ranks" Cut="HubCut.M" data-test="ranked">
                 @if (ranks.Season is { } season)
@@ -162,6 +171,12 @@
                                  Label="@($"{account.Name}'s events, newest first")" />
                 }
             </HubPanel>
+            @if (own && profile?.Private?.XpLines is { Count: > 0 } xp)
+            {
+                <HubPanel Title="Recent XP" Cut="HubCut.M" data-test="xp-lines">
+                    <ProfileXpLines Lines="xp" />
+                </HubPanel>
+            }
         }
     }
 </div>

@@ -1,0 +1,28 @@
+@* Round ACWEB (HUB.md 96): the rider's own latest XP, newest first (ten of the hub's twenty): what for (an achievement by its name; an event's
+   links to it), the day and the XP. Only on their own profile. *@
+<table class="prof-seasons ach-xplines">
+    <caption class="hub-visually-hidden">Your latest XP, newest first</caption>
+    <thead><tr><th scope="col">For</th><th scope="col">Date</th><th scope="col" class="ach-xplines__n">XP</th></tr></thead>
+    <tbody>
+        @foreach (var line in Lines.Take(10))
+        {
+            <tr>
+                <th scope="row">@if (line.RunKey is { Length: > 0 } run)
+                    {
+                        <a class="site-rowlink" href="@RaceResult.Page(run)">@AchievementText.XpReason(line)</a>
+                    }
+                    else
+                    {
+                        @AchievementText.XpReason(line)
+                    }</th>
+                <td>@(line.At is { } at ? AdminText.Day(at) : "")</td>
+                <td class="ach-xplines__n hub-num">+@ProfileText.Number(line.Xp)</td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+@code {
+    /// <summary>The lines.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<HubXpLine> Lines { get; set; } = [];
+}

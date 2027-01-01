@@ -18,7 +18,9 @@ public sealed record HubMaintenance(bool On, string Message);
 /// <summary>The records' state [Status.records].</summary>
 public sealed record HubRecordsState(bool On, string? Epoch);
 
-/// <summary>GET /i/v1/status [Status]: what the site's status block and the admin dashboard show.</summary>
+/// <summary>GET /i/v1/status [Status]: what the site's status block and the admin dashboard show. Round ACWEB:
+/// <see cref="Achievements"/>, the version of the achievements' list the hub gives (none from an older hub: the site's
+/// menu then doesn't name them).</summary>
 public sealed record HubStatus(
     HubPublicStatus Status,
     bool InternalWrites,
@@ -35,7 +37,8 @@ public sealed record HubStatus(
     int InvitesUnused,
     HubRecordsState Records,
     DateTimeOffset StartedAt,
-    long UptimeS);
+    long UptimeS,
+    int? Achievements = null);
 
 // Round WB2 (WEB.md 3.6, 4 "/account"): web sign-in and the account page.
 
@@ -210,7 +213,8 @@ public sealed record HubTrack(int Pack, int Location, string Code, string Title,
 /// <summary>A rider in a recorded race, AI and DNF too [RaceRider]. <see cref="TimeMs"/> and <see cref="Score"/>:
 /// -1 for none.</summary>
 public sealed record HubRaceRider(int Slot, bool Ai, string Name, string NameAtTime, bool Deleted, int Character,
-    string CharacterName, int Place, bool Finished, bool Dnf, bool Auto, long TimeMs, long Score, long? MatchTotal);
+    string CharacterName, int Place, bool Finished, bool Dnf, bool Auto, long TimeMs, long Score, long? MatchTotal,
+    HubLook? Look = null);
 
 /// <summary>A recorded race [Race]. Round RP4: <see cref="Replay"/> is its replay's code (round RP2: 8 characters,
 /// shown ABCD-EFGH) while one plays (its log in, not removed or expired); null for none, and from a hub before RP2.
@@ -232,7 +236,7 @@ public sealed record HubRaceRun(long RunId, int Heat, long Value);
 /// <summary>A rider in one race's read [RaceRiderDetail].</summary>
 public sealed record HubRaceRiderDetail(int Slot, bool Ai, string Name, string NameAtTime, bool Deleted,
     int Character, string CharacterName, int Place, bool Finished, bool Dnf, bool Auto, long TimeMs, long Score,
-    long? MatchTotal, IReadOnlyList<HubHeat> Heats, IReadOnlyList<HubRaceRun> Runs);
+    long? MatchTotal, IReadOnlyList<HubHeat> Heats, IReadOnlyList<HubRaceRun> Runs, HubLook? Look = null);
 
 /// <summary>One race's read [RaceDetail]: <see cref="Rules"/> as the race server had them; <see cref="BoardWhy"/>
 /// why it has no board (empty when it has one). Round RP4: <see cref="Replay"/> as <see cref="HubRace"/>'s, and
@@ -299,7 +303,7 @@ public sealed record HubBoards(string Epoch, IReadOnlyList<HubEpoch> Epochs, IRe
 /// <see cref="HubRace.Replay"/>).</summary>
 public sealed record HubRecordRow(int Rank, long RunId, string Name, bool Deleted, int Character, string CharacterName,
     long Value, DateTimeOffset At, string Build, string BuildLabel, string Epoch, string RunKey, int Heat, bool You,
-    string? Format = null, string? Replay = null, string? Career = null);
+    string? Format = null, string? Replay = null, string? Career = null, HubLook? Look = null);
 
 /// <summary>GET /i/v1/records/{board} [BoardReply].</summary>
 public sealed record HubBoardPage(HubBoard Board, string Epoch, int Total, int Offset, int Limit,
@@ -318,7 +322,8 @@ public sealed record HubBests(string Epoch, IReadOnlyList<HubBestRow> Bests);
 // (another hub answers 404). Each ranks the accounts' online careers, one per account (round K18), higher first.
 
 /// <summary>A progress board's row [ProgressRow]: one rank for one value; the earlier to reach it first.</summary>
-public sealed record HubProgressRow(int Rank, string Name, bool Deleted, long Value, DateTimeOffset? At, bool You);
+public sealed record HubProgressRow(int Rank, string Name, bool Deleted, long Value, DateTimeOffset? At, bool You,
+    HubLook? Look = null);
 
 /// <summary>A progress board [ProgressBoard]: medals (points), completion (percent), collectibles, big-challenges
 /// (counts); <see cref="Of"/> its most (null when the hub doesn't know it yet); <see cref="Top"/> with top=.</summary>
@@ -399,7 +404,8 @@ public sealed record HubFeatured(string Board, long RunId);
 /// <summary>Who the profile is [ProfileRider]; never an account id. <see cref="Hidden"/>: the stats are hidden from
 /// this viewer (on the rider's own profile: their choice).</summary>
 public sealed record HubProfileRider(string Name, bool Deleted, bool You, DateTimeOffset MemberSince, HubTitle? Title,
-    string Frame, int Banner, int? MainCharacter, string? MainCharacterName, HubFeatured? Featured, bool Hidden);
+    string Frame, int Banner, int? MainCharacter, string? MainCharacterName, HubFeatured? Featured, bool Hidden,
+    HubLook? Look = null);
 
 /// <summary>The next thing the level opens [ProfileLevel.next_unlock]: on the rider's own profile only.</summary>
 public sealed record HubNextUnlock(int Level, string Kind, string Id, string Name);
@@ -472,8 +478,42 @@ public sealed record HubProfileRecent(string RunKey, DateTimeOffset? At, string 
 /// <summary>The profile's prefs [ProfilePrefs].</summary>
 public sealed record HubProfilePrefs(bool Hidden, string? Title, string? Frame, int Banner, long? FeaturedRun);
 
-/// <summary>The rider's own part [ProfilePrivate]: the site reads the prefs.</summary>
-public sealed record HubProfilePrivate(HubProfilePrefs Prefs);
+/// <summary>An achievement's step on an XP line [ProfilePrivate.xp_lines.achievement].</summary>
+public sealed record HubXpAchievement(string Id, int Step);
+
+/// <summary>One of the last 20 XP gains [ProfilePrivate.xp_lines]: its reason's key, its event (none for an
+/// achievement's).</summary>
+public sealed record HubXpLine(DateTimeOffset? At, string? RunKey, string Reason, long Xp,
+    HubXpAchievement? Achievement = null);
+
+/// <summary>The rider's own part [ProfilePrivate]: the site reads the prefs and the XP lines.</summary>
+public sealed record HubProfilePrivate(HubProfilePrefs Prefs, IReadOnlyList<HubXpLine>? XpLines = null);
+
+// Round ACWEB (HUB.md 96): what a rider wears, and their achievements: ids and numbers; the names and texts are the
+// site's own, made from the hub's list (Components/Site/AchievementList.g.cs). A hub before them sends neither.
+
+/// <summary>What a rider shows to others [Look]: a reward's id a kind, none for nothing. <see cref="Banner"/>: an
+/// achievement's, or a level banner's number as text; <see cref="Frame"/>: the level frame, none for the plain one.
+/// </summary>
+public sealed record HubLook(string? Banner = null, string? Trail = null, string? Nameplate = null,
+    string? Mark = null, string? Card = null, string? Frame = null);
+
+/// <summary>One completion bar [Achievements.bars]: achievements done, and their steps.</summary>
+public sealed record HubAchievementBar(int Done, int Of, int Steps, int OfSteps);
+
+/// <summary>The three bars [Achievements.bars]: the 100 %, and one per Track Packs game.</summary>
+public sealed record HubAchievementBars(HubAchievementBar Main, HubAchievementBar Tricky, HubAchievementBar Ssx);
+
+/// <summary>A rider's progress in one achievement [Achievements.list]: <see cref="N"/> toward the next step in its
+/// unit, the steps done, a Unix time for each (none while the stats are hidden), and the last step's goal where the
+/// list leaves it open.</summary>
+public sealed record HubAchievementState(long N, int Step, IReadOnlyList<long> At, long? Of = null);
+
+/// <summary>A rider's achievements [Achievements]: <see cref="Special"/>, a Unix time each (0 while hidden);
+/// <see cref="Shown"/>, up to three the rider chose for their profile.</summary>
+public sealed record HubAchievements(int Set, HubAchievementBars Bars,
+    IReadOnlyDictionary<string, HubAchievementState> List, IReadOnlyDictionary<string, long> Special,
+    IReadOnlyList<string> Shown);
 
 /// <summary>Medals of one kind of career event [MedalCounts].</summary>
 public sealed record HubMedalCounts(int Platinum, int Gold, int Silver, int Bronze);
@@ -487,11 +527,11 @@ public sealed record HubRiderMedals(int Character, string CharacterName, HubMeda
 public sealed record HubProfile(HubProfileRider Rider, HubProfileLevel Level, HubProfileRanked? Ranked,
     HubProfileTotals? Totals, HubProfileRecords Records, IReadOnlyList<HubProfileCourse>? Courses,
     IReadOnlyList<HubProfileRecent>? Recent, HubProfilePrivate? Private = null,
-    IReadOnlyList<HubRiderMedals>? MedalsWon = null);
+    IReadOnlyList<HubRiderMedals>? MedalsWon = null, HubAchievements? Achievements = null);
 
 /// <summary>A ladder's row [RankedRow]: Champion's numbered ("Champion #1").</summary>
 public sealed record HubRankedRow(int Place, string Name, bool Deleted, string Label, int Rp, int Matches, int Wins,
-    bool You);
+    bool You, HubLook? Look = null);
 
 /// <summary>A season in the ladder's list [RankedLadder.seasons]: round R4's hub.</summary>
 public sealed record HubSeasonRef(string Id, string Label, bool Current);

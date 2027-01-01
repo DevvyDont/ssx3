@@ -1,0 +1,127 @@
+@page "/achievements"
+@attribute [OutputCache(PolicyName = SiteCache.Legal)]
+@* Round ACWEB: every achievement, for everyone: the game's groups, what to do, and each step's sign, goal, rewards and
+   XP; the Track Packs and the special ones apart. "Coming later" on what can't be earned yet. Nothing here is the
+   hub's: the list is generated (AchievementList.g.cs). *@
+
+<PageTitle>Achievements - SSX3+</PageTitle>
+<HeadContent><link rel="stylesheet" href="@Assets["css/achievements.css"]" /></HeadContent>
+
+<HubPlate>Achievements</HubPlate>
+<div class="site-wrap site-stack">
+    @if (rider is not null)
+    {
+        <p class="site-links"><a class="admin-link" href="@AchievementText.Page(rider)" data-test="ach-mine">Your achievements</a></p>
+    }
+    @foreach (var (id, name) in AchievementText.Groups)
+    {
+        var list = AchievementList.All.Where(a => a.Group == id).ToList();
+        <HubPanel Title="@name" Cut="HubCut.M" data-test="@($"group-{id}")">
+            <Head><span class="hub-caption">@list.Count</span></Head>
+            <ChildContent>
+                <ol class="ach-rows">
+                    @foreach (var a in list)
+                    {
+                        <li class="@(a.Steps.All(s => s.Later) ? "ach-row ach-row--all ach-row--later" : "ach-row ach-row--all")" data-test="@($"ach-{a.Id}")">
+                            <div class="ach-row__what">
+                                <h3 class="ach-row__name">@a.Name</h3>
+                                <p class="ach-row__text">@a.Text</p>
+                            </div>
+                            <ul class="ach-steps">
+                                @foreach (var step in a.Steps)
+                                {
+                                    <li class="ach-step">
+                                        <AchSign Sign="@step.Sign" Size="24" />
+                                        <span class="ach-step__goal">@step.Goal</span>
+                                        <span class="ach-step__gives">
+                                            @foreach (var reward in step.Rewards)
+                                            {
+                                                <AchReward Reward="reward" Kind="true" />
+                                            }
+                                            @if (step.Later)
+                                            {
+                                                <span class="ach-row__later">Coming later</span>
+                                            }
+                                        </span>
+                                        <span class="ach-xp hub-num">+@AchievementList.SignXp[step.Sign].ToString("N0", System.Globalization.CultureInfo.InvariantCulture) XP</span>
+                                    </li>
+                                }
+                            </ul>
+                        </li>
+                    }
+                    @if (id == AchievementText.PacksGroup)
+                    {
+                        @foreach (var p in AchievementList.Packs)
+                        {
+                            @Apart(p.Id, $"All of {p.Name}", p.Text, p.Later, p.Rewards, false)
+                        }
+                    }
+                </ol>
+            </ChildContent>
+        </HubPanel>
+    }
+    <HubPanel Title="Special" Cut="HubCut.M" data-test="group-special">
+        <Head><span class="hub-caption">@AchievementList.Special.Count</span></Head>
+        <ChildContent>
+            <ol class="ach-rows">
+                @foreach (var s in AchievementList.Special)
+                {
+                    @Apart(s.Id, s.Name, s.Text, s.Later, s.Rewards, true)
+                }
+            </ol>
+        </ChildContent>
+    </HubPanel>
+</div>
+
+@code {
+    private string? rider;
+
+    [CascadingParameter] private Task<AuthenticationState>? Auth { get; set; }
+
+    [CascadingParameter] private HttpContext? Context { get; set; }
+
+    [Inject] private HubClient Hub { get; set; } = null!;
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        // The link to the rider's own page only where the hub has achievements (it is a 404 before).
+        if (Auth is not null && (await Auth).User is var user && user.AccountId() is { } id
+            && await Hub.GetProfileAsync(id, id, null, Context?.RequestAborted ?? CancellationToken.None)
+                is { Outcome: HubOutcome.Ok, Value: { Achievements: not null } mine })
+        {
+            rider = mine.Rider.Name;
+        }
+    }
+
+    private static RenderFragment Apart(string id, string name, string text, bool later, IReadOnlyList<Reward> rewards,
+        bool sign) => @<li class="@(later ? "ach-row ach-row--all ach-row--later" : "ach-row ach-row--all")" data-test="@($"ach-{id}")">
+            <div class="ach-row__what">
+                <h3 class="ach-row__name">@name</h3>
+                <p class="ach-row__text">@text</p>
+            </div>
+            <ul class="ach-steps">
+                <li class="ach-step">
+                    @if (sign)
+                    {
+                        <AchSign Id="@id" Size="24" />
+                    }
+                    else
+                    {
+                        <span></span>
+                    }
+                    <span class="ach-step__goal"></span>
+                    <span class="ach-step__gives">
+                        @foreach (var reward in rewards)
+                        {
+                            <AchReward Reward="reward" Kind="true" />
+                        }
+                        @if (later)
+                        {
+                            <span class="ach-row__later">Coming later</span>
+                        }
+                    </span>
+                </li>
+            </ul>
+        </li>;
+}

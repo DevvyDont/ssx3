@@ -24,7 +24,7 @@
                         else
                         {
                             <a class="site-rowlink" href="@RaceResult.Profile(row.Name)">@row.Name</a>
-                        }@if (row.You)
+                        }<RiderMark Look="row.Look" />@if (row.You)
                         {
                             <HubBadge Kind="HubBadgeKind.You" />
                         }</span>

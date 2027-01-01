@@ -29,7 +29,7 @@
                         else
                         {
                             <a class="site-rowlink" href="@RaceResult.Profile(row.Name)">@row.Name</a>
-                        }@if (tag is not null)
+                        }<RiderMark Look="row.Look" />@if (tag is not null)
                         {
                             <span class="hub-tag">@tag</span>
                         }</p>

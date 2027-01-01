@@ -48,23 +48,23 @@ internal static class SecurityHeaders
 
     /// <summary>
     /// Round WB2: a signed-in user's responses are <c>no-store</c> (their account page, devices and export never sit
-    /// in a browser's or a proxy's cache), unless a response sets its own Cache-Control (the static files). After
-    /// UseAuthentication, which tells who is signed in.
+    /// in a browser's or a proxy's cache), unless a file or a download sets its own Cache-Control. Round ACWEB: a page
+    /// always, and before UseAuthentication, so its callback runs after the cookie's (the last one added runs first):
+    /// a request that renews the session had the cookie handler's "no-cache,no-store" instead.
     /// </summary>
     internal static IApplicationBuilder UsePrivateNoStore(this IApplicationBuilder app) =>
         app.Use((context, next) =>
         {
-            if (context.User.AccountId() is not null)
+            context.Response.OnStarting(() =>
             {
-                context.Response.OnStarting(() =>
+                var response = context.Response;
+                if (context.User.AccountId() is not null && (!response.Headers.ContainsKey(HeaderNames.CacheControl)
+                    || response.ContentType?.StartsWith("text/html", StringComparison.OrdinalIgnoreCase) == true))
                 {
-                    if (!context.Response.Headers.ContainsKey(HeaderNames.CacheControl))
-                    {
-                        context.Response.Headers.CacheControl = "no-store";
-                    }
-                    return Task.CompletedTask;
-                });
-            }
+                    response.Headers.CacheControl = "no-store";
+                }
+                return Task.CompletedTask;
+            });
             return next(context);
         });
 

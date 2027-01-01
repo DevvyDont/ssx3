@@ -44,8 +44,9 @@ internal sealed class HubProcess : IAsyncDisposable
 
     /// <summary>Builds a fixture and starts a hub on it; <paramref name="writes"/> passes --internal-writes; round K8:
     /// <paramref name="ctm"/> passes --ctm to both (online Conquer the Mountain's career boards on the fixture).
-    /// </summary>
-    internal static async Task<HubProcess> StartAsync(bool writes, CancellationToken cancel, bool ctm = false)
+    /// Round ACWEB: <paramref name="achievements"/> adds riders with achievements (seed_achievements.py).</summary>
+    internal static async Task<HubProcess> StartAsync(bool writes, CancellationToken cancel, bool ctm = false,
+        bool achievements = false)
     {
         var dir = Directory.CreateTempSubdirectory("ssx3h").FullName;
         Directory.CreateDirectory(Path.Combine(dir, "runs"));
@@ -53,6 +54,15 @@ internal sealed class HubProcess : IAsyncDisposable
         if (build.Code != 0)
         {
             throw new InvalidOperationException("hub_stub.py --fixture failed: " + build.Output);
+        }
+        if (achievements)
+        {
+            var seed = await RunAsync([Path.Combine(Repo.Root, "web", "tests", "Shared", "seed_achievements.py"), dir],
+                cancel, hub: false);
+            if (seed.Code != 0)
+            {
+                throw new InvalidOperationException("seed_achievements.py failed: " + seed.Output);
+            }
         }
         var secret = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32));
         var args = new List<string>
@@ -99,10 +109,11 @@ internal sealed class HubProcess : IAsyncDisposable
         Directory.Delete(Dir, recursive: true);
     }
 
-    private static async Task<(int Code, string Output)> RunAsync(IEnumerable<string> args, CancellationToken cancel)
+    private static async Task<(int Code, string Output)> RunAsync(IEnumerable<string> args, CancellationToken cancel,
+        bool hub = true)
     {
         var output = new StringBuilder();
-        using var process = Start([Repo.HubStub, .. args], output, stdin: false);
+        using var process = Start(hub ? [Repo.HubStub, .. args] : args, output, stdin: false);
         await process.WaitForExitAsync(cancel);
         lock (output)
         {

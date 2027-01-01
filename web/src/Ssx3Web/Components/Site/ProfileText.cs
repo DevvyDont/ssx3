@@ -21,14 +21,10 @@ public static class ProfileText
     /// </summary>
     public const int Few = 10;
 
-    /// <summary>The level frames the site draws (RANKED.md 5.5): plain below level 10, then one every 10 levels.
-    /// </summary>
+    /// <summary>The level frames the site draws (RANKED.md 5.5): plain below level 10, one every 10 levels, and round
+    /// ACWEB: the achievements'.</summary>
     public static readonly IReadOnlyList<(string Id, string Name)> Frames =
-    [
-        ("plain", "Plain"), ("powder", "Powder"), ("ice", "Ice"), ("glacier", "Glacier"), ("aurora", "Aurora"),
-        ("summit", "Summit"), ("storm", "Storm"), ("avalanche", "Avalanche"), ("cornice", "Cornice"),
-        ("couloir", "Couloir"), ("peak", "Peak"),
-    ];
+        [.. AchievementList.LevelFrames, .. AchievementText.Rewards.Where(r => r.Kind == "frame").Select(r => (r.Id, r.Name))];
 
     /// <summary>The courses table's orders (<c>?sort=</c>): the key, the link's words. The first is the hub's.</summary>
     public static readonly IReadOnlyList<(string? Id, string Name)> Sorts =
@@ -255,7 +251,7 @@ public static class ProfileText
     public static string Day(DateTimeOffset? at) => at is { } a ? Admin.AdminText.Day(a) : "-";
 
     /// <summary>A number with thousands separators.</summary>
-    public static string Number(int n) => n.ToString("N0", CultureInfo.InvariantCulture);
+    public static string Number(long n) => n.ToString("N0", CultureInfo.InvariantCulture);
 
     /// <summary>The XP still needed for the next level (the rider's own profile only).</summary>
     public static string? XpLine(HubProfileLevel level) =>

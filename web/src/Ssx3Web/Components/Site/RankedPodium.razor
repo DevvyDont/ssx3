@@ -25,7 +25,7 @@
                         else
                         {
                             <a class="site-rowlink" href="@RaceResult.Profile(row.Name)">@row.Name</a>
-                        }</p>
+                        }<RiderMark Look="row.Look" /></p>
                     <p class="podium__char"><RankBadge Label="@row.Label" /></p>
                     <p class="podium__value hub-num">@ProfileText.Number(row.Rp)<span class="u">RP</span></p>
                     <p class="podium__meta">@ProfileText.Count(row.Matches, "match", "matches") · @ProfileText.Count(row.Wins, "win", "wins")</p>

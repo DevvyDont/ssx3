@@ -39,6 +39,9 @@
     /// <summary>A small tag after the name (round WB5a: "1v1" on a Showoff's run).</summary>
     [Parameter] public string? Tag { get; set; }
 
+    /// <summary>Round ACWEB: what the rider wears, for the mark after the name.</summary>
+    [Parameter] public Ssx3Web.Hub.HubLook? Look { get; set; }
+
     /// <summary>Badges after the name.</summary>
     [Parameter] public RenderFragment? Badges { get; set; }
 
@@ -73,7 +76,7 @@
             <SlotBar Slot="slot" />
         }
         <span class="hub-row__who">
-            <span class="hub-row__name">@(IsOpen ? "Open slot" : Name)@if (Tag is not null)
+            <span class="hub-row__name">@(IsOpen ? "Open slot" : Name)<RiderMark Look="Look" />@if (Tag is not null)
                 {
                     <span class="hub-tag">@Tag</span>
                 }</span>

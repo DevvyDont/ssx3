@@ -1,0 +1,35 @@
+@* Round ACWEB: a reward: its picture (round ACART's art; a trail's colours as the game paints them) and its name; a title is its
+   name in amber, as in the game. Kind: its kind in words too, else for screen readers only. *@
+<span class="ach-reward ach-reward--@Reward.Kind">
+    @switch (Reward.Kind)
+    {
+        case "trail":
+            <span class="ach-trail ach-trail--@Reward.Id" aria-hidden="true"></span>
+            break;
+        case "nameplate":
+            <span class="ach-thumb ach-plate--@Reward.Id" aria-hidden="true"></span>
+            break;
+        case "card":
+            <span class="ach-thumb ach-card--@Reward.Id" aria-hidden="true"></span>
+            break;
+        case "banner":
+            <img class="ach-banner" src="@Assets[$"art/banners/{Reward.Id}.svg"]" width="112" height="14" alt="" />
+            break;
+        case "mark":
+            <img src="@Assets[$"art/marks/{Reward.Id}.svg"]" width="24" height="24" alt="" />
+            break;
+        case "frame":
+            <img src="@Assets[$"art/frames/{Reward.Id}.svg"]" width="30" height="30" alt="" />
+            break;
+    }
+    <span class="ach-reward__name"><span class="@(Kind ? "ach-reward__kind" : "hub-visually-hidden")">@AchievementText.KindName(Reward.Kind)<span
+        class="hub-visually-hidden">:</span> </span>@Reward.Name</span>
+</span>
+
+@code {
+    /// <summary>The reward.</summary>
+    [Parameter, EditorRequired] public Reward Reward { get; set; } = null!;
+
+    /// <summary>Show its kind in words.</summary>
+    [Parameter] public bool Kind { get; set; }
+}

@@ -25,6 +25,7 @@ public sealed class SiteFixture : IAsyncLifetime
 {
     private readonly List<(Process Process, StringBuilder Log)> sites = [];
     private HubProcess? hub;
+    private HubProcess? achievementsHub;
 
     /// <summary>The root admin's Discord id in the Production site's configuration (fixture account 1002).</summary>
     public const string RootAdminDiscordId = "100000000000001002";
@@ -41,6 +42,13 @@ public sealed class SiteFixture : IAsyncLifetime
     /// <summary>Round WB7b: a Production site on the same hub with Site:Public and Site:Indexing on, its own web.db.
     /// </summary>
     public Uri PublicUrl { get; private set; } = default!;
+
+    /// <summary>Round ACWEB: a Production site on a hub of its own, whose riders have achievements
+    /// (tests/Shared/seed_achievements.py).</summary>
+    public Uri AchievementsUrl { get; private set; } = default!;
+
+    private string AchievementsDatabasePath { get; } = Path.Combine(Path.GetTempPath(),
+        "ssx3web-e2e-ach-" + Guid.NewGuid().ToString("N") + ".db");
 
     /// <summary>The public site's web.db.</summary>
     public string PublicDatabasePath { get; } = Path.Combine(Path.GetTempPath(),
@@ -60,15 +68,18 @@ public sealed class SiteFixture : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         hub = await HubProcess.StartAsync(writes: true, CancellationToken.None);
+        achievementsHub = await HubProcess.StartAsync(writes: false, CancellationToken.None, achievements: true);
         Discord = new FakeDiscord(FreePort());
         MakeDownload();
         MakeShots();
         DevUrl = Start("Development", null);
         ProdUrl = Start("Production", hub);
         PublicUrl = Start("Production", hub, open: true);
+        AchievementsUrl = Start("Production", achievementsHub, database: AchievementsDatabasePath);
         await WaitReadyAsync(DevUrl);
         await WaitReadyAsync(ProdUrl);
         await WaitReadyAsync(PublicUrl);
+        await WaitReadyAsync(AchievementsUrl);
         Playwright = await Microsoft.Playwright.Playwright.CreateAsync();
         Browser = await Playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions { Headless = true });
     }
@@ -94,8 +105,13 @@ public sealed class SiteFixture : IAsyncLifetime
         {
             await hub.DisposeAsync();
         }
+        if (achievementsHub is not null)
+        {
+            await achievementsHub.DisposeAsync();
+        }
         foreach (var file in new[] { DatabasePath, DatabasePath + "-wal", DatabasePath + "-shm", PublicDatabasePath,
-                     PublicDatabasePath + "-wal", PublicDatabasePath + "-shm" })
+                     PublicDatabasePath + "-wal", PublicDatabasePath + "-shm", AchievementsDatabasePath,
+                     AchievementsDatabasePath + "-wal", AchievementsDatabasePath + "-shm" })
         {
             File.Delete(file);
         }
@@ -279,7 +295,7 @@ public sealed class SiteFixture : IAsyncLifetime
     private static string WebRoot() =>
         Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
 
-    private Uri Start(string environment, HubProcess? withHub, bool open = false)
+    private Uri Start(string environment, HubProcess? withHub, bool open = false, string? database = null)
     {
         var bin = new DirectoryInfo(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar));
         var tfm = bin.Name;
@@ -324,7 +340,7 @@ public sealed class SiteFixture : IAsyncLifetime
             // Development site keeps the default, which HubPageTests checks).
             info.Environment["Site__RequestBurst"] = "10000000";
             info.Environment["Site__RequestsPerSecond"] = "1000000";
-            info.Environment["Site__DatabasePath"] = open ? PublicDatabasePath : DatabasePath;
+            info.Environment["Site__DatabasePath"] = database ?? (open ? PublicDatabasePath : DatabasePath);
             if (open)
             {
                 info.Environment["Site__Public"] = "true";

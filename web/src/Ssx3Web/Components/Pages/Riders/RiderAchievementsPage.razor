@@ -1,0 +1,133 @@
+@page "/riders/{Name}/achievements"
+@attribute [OutputCache(PolicyName = SiteCache.RiderAchievements)]
+@* Round ACWEB (HUB.md 96, 97): a rider's achievements as the game's page shows them: the bar, the groups (?group=; none:
+   the 49 of the 100 %), one row each. Who hides their stats shows the done ones only, without dates: the hub sends no
+   more. 404 from a hub that has no achievements yet. *@
+@attribute [Authorize(Policy = SiteAuth.ViewerPolicy)]
+@inject HubClient Hub
+@inject NavigationManager Navigation
+
+<PageTitle>@(name is null ? "Achievements" : $"{name}'s achievements") - SSX3+</PageTitle>
+<HeadContent><link rel="stylesheet" href="@Assets["css/profile.css"]" /><link rel="stylesheet" href="@Assets["css/achievements.css"]" /></HeadContent>
+
+<HubPlate>Achievements</HubPlate>
+<div class="site-wrap site-stack">
+    @if (profile?.Achievements is not { } mine || name is null)
+    {
+        <HubPanel Cut="HubCut.M">
+            <p class="site-notice">This rider's achievements couldn't be read from the game server. Try again later.</p>
+        </HubPanel>
+    }
+    else
+    {
+        var rider = profile.Rider;
+        var only = rider.Hidden && !rider.You;
+        var groups = AchievementText.GroupsOf(mine);
+        var open = groups.FirstOrDefault(g => g.Id == Group);
+        var rows = AchievementText.Rows(mine, only, open?.Id);
+        <HubPanel Cut="HubCut.L" Class="@AchievementText.Nameplate(rider.Look)" data-test="ach-head">
+            <div class="ach-head">
+                <LevelHex Value="profile.Level.Level" Frame="@rider.Frame" Size="44" />
+                <h2 class="hub-title ach-head__name"><a class="site-rowlink" href="@RaceResult.Profile(name)">@name</a></h2>
+                <RiderMark Look="rider.Look" Size="28" Named="true" />
+                @if (rider.Title is { } title)
+                {
+                    <span class="prof-head__title">@title.Name</span>
+                }
+            </div>
+        </HubPanel>
+        <HubPanel Cut="HubCut.L" data-test="ach-page">
+            @if (open?.Id == AchievementText.PacksGroup)
+            {
+                @foreach (var (game, bar) in AchievementText.PackBars(mine))
+                {
+                    <AchBar Bar="bar" Name="@game" Test="ach-pack" />
+                }
+            }
+            else
+            {
+                <AchBar Bar="mine.Bars.Main" Crest="true" Test="ach-bar" />
+            }
+            <div class="ach-cols">
+                <nav class="ach-groups" aria-label="Groups" data-test="ach-groups">
+                    <ul>
+                        <li><a class="@(AchievementText.Full(mine.Bars.Main) ? "ach-group ach-group--full" : "ach-group")" href="@AchievementText.Page(name)" aria-current="@(open is null ? "page" : null)">
+                            <span>All</span><span class="hub-num">@mine.Bars.Main.Done / @mine.Bars.Main.Of</span></a></li>
+                        @foreach (var g in groups)
+                        {
+                            <li><a class="@(g.Done == g.Of ? "ach-group ach-group--full" : "ach-group")" href="@AchievementText.Page(name, g.Id)"
+                                   aria-current="@(g == open ? "page" : null)">
+                                <span>@g.Name</span><span class="hub-num">@g.Done@(g.Of is { } of ? $" / {of}" : "")</span></a></li>
+                        }
+                    </ul>
+                </nav>
+                <div class="ach-cols__rows">
+                    @if (open?.Id == AchievementText.SpecialGroup && mine.Special.ContainsKey(AchievementText.LastChair))
+                    {
+                        <AchCrest At="AchievementText.LastChairAt(mine)" />
+                    }
+                    @if (rows.Count == 0)
+                    {
+                        <p class="site-text hub-muted">None yet.</p>
+                    }
+                    else
+                    {
+                        <AchRows Rows="rows" Label="@(open?.Name ?? "All")" />
+                    }
+                </div>
+            </div>
+        </HubPanel>
+        <p class="site-links"><a class="admin-link" href="achievements">All achievements and rewards</a></p>
+    }
+</div>
+
+@code {
+    private HubProfile? profile;
+    private string? name;
+
+    /// <summary>The rider name, as typed.</summary>
+    [Parameter] public string Name { get; set; } = "";
+
+    /// <summary>The group shown (none or unknown: all of the 100 %).</summary>
+    [SupplyParameterFromQuery(Name = "group")] private string? Group { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState>? Auth { get; set; }
+
+    [CascadingParameter] private HttpContext? Context { get; set; }
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        var cancel = Context?.RequestAborted ?? CancellationToken.None;
+        var found = await Hub.GetByNameAsync(Name, cancel);
+        if (found.Outcome != HubOutcome.Ok && found.Status is not (404 or 400))
+        {
+            return;
+        }
+        if (found.Value is not { Status: "ok" or "banned", Id: { } id } hit)
+        {
+            Navigation.NotFound();
+            return;
+        }
+        if (hit.Name is { Length: > 0 } canonical && canonical != Name)
+        {
+            Navigation.NavigateTo(AchievementText.Page(canonical,
+                AchievementText.Groups.Any(g => g.Id == Group) || Group == AchievementText.SpecialGroup ? Group : null),
+                replace: true);
+            return;
+        }
+        var me = Auth is null ? null : (await Auth).User.AccountId();
+        var read = await Hub.GetProfileAsync(id, me, null, cancel);
+        if (read is not { Outcome: HubOutcome.Ok, Value: { } p })
+        {
+            return;
+        }
+        if (p.Achievements is null)
+        {
+            Navigation.NotFound();                  // a hub from before the achievements
+            return;
+        }
+        name = p.Rider.Name;
+        profile = p;
+    }
+}

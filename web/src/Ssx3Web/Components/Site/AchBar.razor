@@ -1,0 +1,34 @@
+@* Round ACWEB: a completion bar, as the game's: how many are done ("31 / 49"), the bar of the steps and its percent;
+   the 100 % with Last Chair's crest (faint until it is earned), a Track Packs game's with its name. *@
+<div class="@Css" data-test="@Test">
+    @if (Crest)
+    {
+        <img class="ach-bar__crest" src="@Assets["art/crest.svg"]" width="40" height="50" alt="" />
+    }
+    @if (Name is not null)
+    {
+        <span class="ach-bar__name">@Name</span>
+    }
+    <span class="ach-bar__count hub-num">@Bar.Done / @Bar.Of<span class="hub-visually-hidden"> achievements</span></span>
+    <svg class="prof-bar ach-bar__fill" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true">
+        <rect class="prof-bar__track" width="100" height="6" />
+        <rect class="prof-bar__fill" width="@AchievementText.Percent(Bar)" height="6" />
+    </svg>
+    <span class="ach-bar__percent hub-num">@AchievementText.Percent(Bar) %</span>
+</div>
+
+@code {
+    /// <summary>The bar.</summary>
+    [Parameter, EditorRequired] public HubAchievementBar Bar { get; set; } = null!;
+
+    /// <summary>Its name, for a Track Packs game's.</summary>
+    [Parameter] public string? Name { get; set; }
+
+    /// <summary>Draw the crest (the 100 %).</summary>
+    [Parameter] public bool Crest { get; set; }
+
+    /// <summary>The test hook.</summary>
+    [Parameter] public string? Test { get; set; }
+
+    private string Css => "ach-bar" + (AchievementText.Full(Bar) ? " ach-bar--full" : "") + (Name is not null ? " ach-bar--pack" : Crest ? "" : " ach-bar--bare");
+}

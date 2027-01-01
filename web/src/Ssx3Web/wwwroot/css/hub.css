@@ -176,6 +176,8 @@ a:hover { color: var(--white); }
 .hub-row__who { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
 .hub-row__name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hub-row__detail { font-size: 14px; color: var(--muted); }
+/* round ACWEB: the mark a rider wears, after their name */
+.hub-mark { flex: none; display: inline-block; margin-left: 6px; vertical-align: -3px; }
 .hub-row__badges { display: flex; gap: 6px; }
 .hub-row__value { min-width: 84px; text-align: right; font-size: 18px; }
 .hub-row--you, .hub-row--you > .hub-row__link {
@@ -382,3 +384,4 @@ a:hover { color: var(--white); }
   .hub-spinner { animation-duration: 3s; }
   .hub-pips__pip { animation: none; opacity: .8; }
 }
+.bp-table__name .hub-mark { margin-left: 0; }

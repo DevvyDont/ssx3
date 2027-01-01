@@ -95,9 +95,9 @@
                 <LevelHex />
                 <LevelHex Value="7" />
                 <LevelHex Value="42" Size="44" />
-                @foreach (var (frame, _) in Site.ProfileText.Frames.Skip(1))
+                @foreach (var (frame, _) in Site.AchievementList.LevelFrames.Skip(1))
                 {
-                    <LevelHex Value="@(Site.ProfileText.Frames.ToList().FindIndex(f => f.Id == frame) * 10)" Frame="@frame" Size="44" />
+                    <LevelHex Value="@(Site.AchievementList.LevelFrames.ToList().FindIndex(f => f.Id == frame) * 10)" Frame="@frame" Size="44" />
                 }
             </div>
         </HubPanel>

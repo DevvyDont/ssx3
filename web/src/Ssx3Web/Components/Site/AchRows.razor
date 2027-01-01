@@ -1,0 +1,64 @@
+@* Round ACWEB: a rider's achievements as the game's rows: the step's sign with its steps under it, the name, what to do,
+   the reward and XP, and the progress with its bar, the date, or "Coming later". *@
+<ol class="ach-rows" aria-label="@Label">
+    @foreach (var row in Rows)
+    {
+        <li class="@($"ach-row{(row.Done ? " ach-row--done" : "")}{(row.Later ? " ach-row--later" : "")}")" data-test="@($"ach-{row.Id}")">
+            <span class="ach-row__sign">
+                <AchSign Sign="@row.Sign" Id="@row.Id" />
+                @if (row.Steps > 1)
+                {
+                    <span class="ach-dots"><span class="hub-visually-hidden">@row.StepsDone of @row.Steps steps done</span>
+                        @for (var i = 0; i < row.Steps; i++)
+                        {
+                            <span class="@(i < row.StepsDone ? "ach-dot ach-dot--on" : "ach-dot")"></span>
+                        }
+                    </span>
+                }
+            </span>
+            <div class="ach-row__what">
+                <h3 class="ach-row__name">@row.Name</h3>
+                <p class="ach-row__text">@row.Text</p>
+            </div>
+            <div class="ach-row__gives">
+                @foreach (var reward in row.Rewards)
+                {
+                    <AchReward Reward="reward" />
+                }
+                @if (row.Xp > 0)
+                {
+                    <span class="ach-xp hub-num">+@row.Xp.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) XP</span>
+                }
+            </div>
+            <div class="ach-row__state">
+                @if (row.Done)
+                {
+                    <span class="ach-row__date">@(row.At is { } at ? AdminText.Day(at) : "Done")</span>
+                }
+                else if (row.Later)
+                {
+                    <span class="ach-row__later">Coming later</span>
+                }
+                else if (row.Unit.Length > 0)
+                {
+                    <span class="ach-row__n">@AchievementText.Progress(row)</span>
+                    @if (row.Goal is not null)
+                    {
+                        <svg class="prof-bar" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true">
+                            <rect class="prof-bar__track" width="100" height="6" />
+                            <rect class="prof-bar__fill" width="@((int)(row.Near * 100))" height="6" />
+                        </svg>
+                    }
+                }
+            </div>
+        </li>
+    }
+</ol>
+
+@code {
+    /// <summary>The rows, in their order.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<AchievementRow> Rows { get; set; } = [];
+
+    /// <summary>The list's name for screen readers.</summary>
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+}

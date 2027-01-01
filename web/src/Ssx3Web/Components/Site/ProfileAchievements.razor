@@ -1,0 +1,45 @@
+@* Round ACWEB: the achievements on a rider's profile: the 100 % bar (and a Track Packs game's, for a rider who has the
+   pack), the ones they chose, Last Chair's crest, and on their own profile the nearest. *@
+@{
+    var chosen = AchievementText.Shown(Achievements);
+    var nearest = Own ? AchievementText.Nearest(Achievements, 3) : [];
+    var full = Achievements.Special.ContainsKey(AchievementText.LastChair);
+}
+<div class="@(full ? "ach-sum ach-sum--full" : "ach-sum")">
+    @if (full)
+    {
+        <AchCrest At="AchievementText.LastChairAt(Achievements)" />
+    }
+    <div class="ach-sum__main">
+        <AchBar Bar="Achievements.Bars.Main" Crest="!full" Test="ach-bar" />
+        @foreach (var (name, bar) in AchievementText.PackBars(Achievements))
+        {
+            <AchBar Bar="bar" Name="@name" Test="ach-pack" />
+        }
+        @if (chosen.Count > 0)
+        {
+            <ul class="ach-chosen" aria-label="@($"Chosen by {Name}")" data-test="ach-chosen">
+                @foreach (var row in chosen)
+                {
+                    <li class="ach-chosen__one"><AchSign Sign="@row.Sign" Id="@row.Id" Size="32" /><span>@row.Name</span></li>
+                }
+            </ul>
+        }
+    </div>
+</div>
+@if (nearest.Count > 0)
+{
+    <h3 class="hub-caption ach-nearest">Nearest</h3>
+    <AchRows Rows="nearest" Label="Nearest" />
+}
+
+@code {
+    /// <summary>The rider's name.</summary>
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+
+    /// <summary>Their achievements.</summary>
+    [Parameter, EditorRequired] public HubAchievements Achievements { get; set; } = null!;
+
+    /// <summary>The profile is the viewer's own.</summary>
+    [Parameter] public bool Own { get; set; }
+}

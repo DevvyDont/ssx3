@@ -1,0 +1,18 @@
+@* Round ACWEB: the small mark a rider wears beside their name (art/marks/, round ACART); nothing for none, or for one
+   the site doesn't know. An ornament: no words for screen readers, except where Named says it (the profile). *@
+@if (Site.AchievementText.Mark(Look) is { } mark)
+{
+    <img class="hub-mark" src="@Assets[$"art/marks/{mark.Id}.svg"]" width="@Size" height="@Size"
+         alt="@(Named ? $"Name mark: {mark.Name}" : "")" />
+}
+
+@code {
+    /// <summary>What the rider wears (none from an older hub).</summary>
+    [Parameter, EditorRequired] public Ssx3Web.Hub.HubLook? Look { get; set; }
+
+    /// <summary>The picture's size in pixels.</summary>
+    [Parameter] public int Size { get; set; } = 18;
+
+    /// <summary>Say its name to screen readers.</summary>
+    [Parameter] public bool Named { get; set; }
+}
