@@ -95,3 +95,51 @@ are R5A's, only their numbers moved.
 - `art/banners/7.svg`: original (round R5A): profile banner 7.
 - `art/banners/8.svg`: original (round R5A): profile banner 8.
 - `art/banners/9.svg`: original (round R5A): profile banner 9.
+
+The achievements' art (round ACART): original, drawn by `tools/pc/brand/make_rewards.py` (pure Python, flat shapes; the
+same script makes the game's copies, `pc/ui/uirewards.inc`). This repository's licence. A nameplate and a loading card
+are borders in nine slices, for `border-image` (`40 round` and `72 round`).
+
+- `art/signs/green.svg`: original (round ACART): the green circle trail sign.
+- `art/signs/blue.svg`: original (round ACART): the blue square trail sign.
+- `art/signs/black.svg`: original (round ACART): the black diamond trail sign.
+- `art/signs/double.svg`: original (round ACART): the double black diamond trail sign.
+- `art/marks/signature.svg`: original (round ACART): the Signature name mark.
+- `art/marks/lightning.svg`: original (round ACART): the Lightning name mark.
+- `art/marks/paw-print.svg`: original (round ACART): the Paw Print name mark.
+- `art/marks/two-up.svg`: original (round ACART): the Two Up name mark.
+- `art/frames/four-corners.svg`: original (round ACART): the Four Corners level frame.
+- `art/frames/compass.svg`: original (round ACART): the Compass level frame.
+- `art/frames/everest.svg`: original (round ACART): the Everest level frame.
+- `art/frames/last-chair.svg`: original (round ACART): the Last Chair level frame.
+- `art/crest.svg`: original (round ACART): Last Chair's crest (every achievement; its ribbon is for the date).
+- `art/banners/three-peaks.svg`: original (round ACART): the Three Peaks banner.
+- `art/banners/snowfall.svg`: original (round ACART): the Snowfall banner.
+- `art/banners/start-gate.svg`: original (round ACART): the Start Gate banner.
+- `art/banners/finish-line.svg`: original (round ACART): the Finish Line banner.
+- `art/banners/cloud-line.svg`: original (round ACART): the Cloud Line banner.
+- `art/banners/untouched.svg`: original (round ACART): the Untouched banner.
+- `art/banners/full-house.svg`: original (round ACART): the Full House banner.
+- `art/banners/ten-riders.svg`: original (round ACART): the Ten Riders banner.
+- `art/banners/split-screen.svg`: original (round ACART): the Split Screen banner.
+- `art/banners/three-peaks-stripe.svg`: original (round ACART): the Three Peaks banner as a stripe (one repeat).
+- `art/banners/snowfall-stripe.svg`: original (round ACART): the Snowfall banner as a stripe (one repeat).
+- `art/banners/start-gate-stripe.svg`: original (round ACART): the Start Gate banner as a stripe (one repeat).
+- `art/banners/finish-line-stripe.svg`: original (round ACART): the Finish Line banner as a stripe (one repeat).
+- `art/banners/cloud-line-stripe.svg`: original (round ACART): the Cloud Line banner as a stripe (one repeat).
+- `art/banners/untouched-stripe.svg`: original (round ACART): the Untouched banner as a stripe (one repeat).
+- `art/banners/full-house-stripe.svg`: original (round ACART): the Full House banner as a stripe (one repeat).
+- `art/banners/ten-riders-stripe.svg`: original (round ACART): the Ten Riders banner as a stripe (one repeat).
+- `art/banners/split-screen-stripe.svg`: original (round ACART): the Split Screen banner as a stripe (one repeat).
+- `art/nameplates/pinewood.svg`: original (round ACART): the Pinewood nameplate (nine slices of 40).
+- `art/nameplates/blue-run.svg`: original (round ACART): the Blue Run nameplate (nine slices of 40).
+- `art/nameplates/rope.svg`: original (round ACART): the Rope nameplate (nine slices of 40).
+- `art/nameplates/podium.svg`: original (round ACART): the Podium nameplate (nine slices of 40).
+- `art/nameplates/brushed-steel.svg`: original (round ACART): the Brushed Steel nameplate (nine slices of 40).
+- `art/nameplates/neon.svg`: original (round ACART): the Neon nameplate (nine slices of 40).
+- `art/nameplates/disco.svg`: original (round ACART): the Disco nameplate (nine slices of 40).
+- `art/nameplates/blueprint.svg`: original (round ACART): the Blueprint nameplate (nine slices of 40).
+- `art/cards/trail-map.svg`: original (round ACART): the Trail Map loading card's border (nine slices of 72).
+- `art/cards/photo-finish.svg`: original (round ACART): the Photo Finish loading card's border (nine slices of 72).
+- `art/cards/postcard.svg`: original (round ACART): the Postcard loading card's border (nine slices of 72).
+- `art/cards/film-strip.svg`: original (round ACART): the Film Strip loading card's border (nine slices of 72).

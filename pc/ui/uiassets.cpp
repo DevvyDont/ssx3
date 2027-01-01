@@ -25,6 +25,7 @@
 #include <strings.h>
 
 #include "ui.h"
+#include "uiint.h"
 #include "../../host/gfx/prompts.h"
 #include "../../host/gfx/texdecode.h"
 #include "../../host/gfx/uipass.h"
@@ -161,8 +162,10 @@ const int kArtY = 2048;         ///< the art's page in the atlas: rows kArtY .. 
 typedef char ArtFits[kArtY + kPcUiArtPageH <= kAtlasH && kPcUiArtPageW <= kAtlas ? 1 : -1];   ///< (fits the atlas)
 int gArt;                       // 1 in the atlas, -1 not decoded (the callers draw their plain shapes)
 
+} // namespace
+
 /** Base64 text @p s (to its end or its '=') as bytes into @p out (room for 3 / 4 of its length). @return the count */
-unsigned int Unbase64(const char* s, unsigned char* out)
+unsigned int PcUiUnbase64(const char* s, unsigned char* out)
 {
     unsigned int n = 0, acc = 0;
     int bits = 0;
@@ -186,13 +189,20 @@ unsigned int Unbase64(const char* s, unsigned char* out)
     return n;
 }
 
+int PcUiAtlasReady(void)
+{
+    return gState > 0;
+}
+
+namespace {
+
 /** The art's page into the atlas (Build's work: the warm-up thread's or the first screen's). */
 void ArtBuild()
 {
     size_t len = strlen(kPcUiArtPng);
     unsigned char* png = (unsigned char*)malloc(len / 4 * 3 + 3);
     int w = 0, h = 0;
-    unsigned char* rgba = png ? PcThumbDecodePng(png, Unbase64(kPcUiArtPng, png), &w, &h) : 0;
+    unsigned char* rgba = png ? PcThumbDecodePng(png, PcUiUnbase64(kPcUiArtPng, png), &w, &h) : 0;
     gArt = rgba && w == kPcUiArtPageW && h == kPcUiArtPageH ? 1 : -1;
     for (int y = 0; gArt > 0 && y < h; y++)
         memcpy(gPixels + (size_t)(kArtY + y) * kAtlas * 4, rgba + (size_t)y * w * 4, (size_t)w * 4);
@@ -208,11 +218,11 @@ const int kArtBanners = (int)(sizeof kPcUiArtBanners / sizeof kPcUiArtBanners[0]
 
 int PcUiArt(const char* id, float size, float uv[4])
 {
-    if (gState <= 0 || gArt <= 0 || !id || !id[0])
+    if (gState <= 0 || !id || !id[0])
         return 0;
     size_t n = strlen(id);
     const PcUiArtRect* best = 0;
-    for (unsigned int i = 0; i < sizeof kPcUiArtRects / sizeof kPcUiArtRects[0]; i++) {
+    for (unsigned int i = 0; gArt > 0 && i < sizeof kPcUiArtRects / sizeof kPcUiArtRects[0]; i++) {
         const PcUiArtRect& r = kPcUiArtRects[i];
         if (strncmp(r.id, id, n) || (r.id[n] && r.id[n] != '@'))
             continue;
@@ -221,7 +231,7 @@ int PcUiArt(const char* id, float size, float uv[4])
             best = &r;
     }
     if (!best)
-        return 0;
+        return PcUiRewardSprite(id, size, uv);      // round ACART: the achievements' art
     uv[0] = (float)best->x / kAtlas, uv[1] = (float)(kArtY + best->y) / kAtlasH;
     uv[2] = (float)(best->x + best->w) / kAtlas, uv[3] = (float)(kArtY + best->y + best->h) / kAtlasH;
     return 1;
@@ -229,6 +239,8 @@ int PcUiArt(const char* id, float size, float uv[4])
 
 const char* PcUiArtFrame(const char* frame, unsigned int* fill, unsigned int* line)
 {
+    if (const char* reward = PcUiRewardFrame(frame, fill, line))
+        return reward;
     int f = 0;
     for (int i = 0; frame && i < kArtFrames; i++)
         if (!strcmp(kPcUiArtFrames[i].id, frame))
@@ -262,6 +274,7 @@ int Build()
         return 0;
     LoadShape("DATA/UI/FE_1.SSH", "help", "helpbutton_ps2", kPageX, kPageY);
     ArtBuild();                 // round R5A: our own art (no disc needed)
+    PcUiRewardsBuild(gPixels);  // round ACART: the achievements'
     HostLog("ui", "the atlas built in %.1f ms", (HostMonotonicNs() - t0) / 1e6);
     return 1;
 }

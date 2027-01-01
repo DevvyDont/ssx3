@@ -327,9 +327,10 @@ int PcUiArtSign(const char* sign, const PcUiRect& r, float alpha);
 /**
  * Banner @p id ("three-peaks" ... "split-screen", or a level banner's number as text, "0" .. "9": a look's "banner")
  * filling @p r. Up to 20 units high it is a stripe (the profile's); higher, its picture stands at the right end and the
- * left runs on in its colours, dark enough for white text all along.
+ * left runs on in its colours, dark enough for white text. @p text: how far from @p r's left edge a name on it reaches
+ * (0: none): the part of the picture under it is toned down, so a name of 16 wide letters stays readable.
  */
-int PcUiArtBannerId(const char* id, const PcUiRect& r, float alpha);
+int PcUiArtBannerId(const char* id, const PcUiRect& r, float alpha, float text = 0.0f);
 /**
  * Nameplate @p id ("pinewood" ... "blueprint"): a border inside @p r's edges, for a name's row or card of any shape from
  * about 90 x 32 up. The middle is left as it is: draw the row first, then this, then the text.
@@ -340,10 +341,11 @@ float PcUiArtNameplateInset(const PcUiRect& r);
 /** Name mark @p id ("signature", "lightning", "paw-print", "two-up") in the square of @p size with its top left corner at
  *  (@p x, @p y); reads from 16 units up, on snow and on the dark pages. */
 int PcUiArtMark(const char* id, float x, float y, float size, float alpha);
-/** Loading card @p id ("trail-map", "photo-finish", "postcard", "film-strip"): a border over the outer part of the loading
- *  picture drawn in @p r before it (of any shape from about 120 x 120 up). */
+/** Loading card @p id ("trail-map", "photo-finish", "postcard", "film-strip"): the border of the loading picture, just
+ *  inside @p r's edges (any shape from about 120 x 120 up). Draw the picture first, in PcUiArtCardInner: a course picture
+ *  has its name along its top, which the border would cover. Its corners (a stamp, a stopwatch) lie over the picture. */
 int PcUiArtCard(const char* id, const PcUiRect& r, float alpha);
-/** The part of @p r card @p id leaves free (all of @p r for an id it doesn't know). */
+/** Where the picture goes inside card @p id drawn in @p r (all of @p r for an id it doesn't know). */
 PcUiRect PcUiArtCardInner(const char* id, const PcUiRect& r);
 /** Last Chair's crest (the 100 %), 4 wide to 5 high, as large as fits in the middle of @p r. */
 int PcUiArtCrest(const PcUiRect& r, float alpha);

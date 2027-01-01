@@ -12,6 +12,7 @@ here (`tools/pc/win_icon.py`, round DF); the launcher and the website are to reu
 | `ssx3plus_wordmark.png` | the wordmark, 1200 x 400 |
 | `make_logo.py` | drew the SVGs and rendered the PNGs (headless Chromium, which has the fonts) |
 | `make_ranks.py` | round R5A: the rank badges, the level frames and the banners (below) |
+| `make_rewards.py` | round ACART: the achievements' art (below) |
 
 The exe's .ico packs 16, 24, 32, 48, 64 and 256 (`win_icon.py`): to change the icon, replace those PNGs (and their
 sources); the next Windows build packs them again.
@@ -42,3 +43,20 @@ the white level number, with a mark per frame (Powder puffs, Ice facets, Glacier
 violet rim, Summit an orange peak on top, Storm a bolt, Avalanche a white rim with blocks, Cornice a lip, Couloir a
 chute, Peak white and gold with a star); past level 100 a star pip. Banners 0-5 are the hub's six slot colours,
 6-9 (levels 15, 25, 35, 45) two-colour gradients.
+
+## The achievements' art (round ACART)
+
+`make_rewards.py` (pure Python, no network, about 15 seconds; it uses make_ranks.py's shapes and rasterizer) draws every
+picture reward of `tools/online/ssx3hub/achievements.json` and stops when the two lists differ: nine banners, eight
+nameplates, four level frames, four name marks, four loading cards; the four trail signs; Last Chair's crest. Run it after
+any change, then commit what it writes:
+
+- the website's SVGs (web/ART.md lists them; `--art-list` prints the lines): `art/signs/`, `art/marks/`, `art/frames/`,
+  `art/crest.svg`, `art/banners/<id>.svg` (8 to 1, the picture at the right end) and `<id>-stripe.svg` (one repeat of the
+  profile's stripe), `art/nameplates/` and `art/cards/` (borders in nine slices for `border-image`, 40 and 72 units deep);
+- `pc/ui/uirewards.inc`: the same pictures as sprites in one 1024-wide page, in the UI atlas from row 2816 on.
+  pc/ui/uirewards.cpp draws with it (`PcUiArtSign`, `PcUiArtBannerId`, `PcUiArtNameplate`, `PcUiArtMark`, `PcUiArtCard`,
+  `PcUiArtCrest`: pc/ui/ui.h).
+
+`--only WORD --sheet OUT.png` draws a few while working on them. In the game, a development build with
+`SSX3_UI_ART_PAGE=1` (or 2, 3, 4, or `1,2,3,4` in turn) shows the test pages in the place of any pc/ui screen.

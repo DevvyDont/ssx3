@@ -497,9 +497,18 @@ int PcUiDialog(const char* title, const char* body, const char* const* buttons, 
     return chosen;
 }
 
+void PcUiListClear(void)
+{
+    gNumQuads = 0;
+    PcUiTextBegin();
+}
+
 void PcUiEnd(void)
 {
     DrawToast();
+#ifndef SSX3_RELEASE_BUILD
+    PcUiArtPage();              // round ACART: our art's test page in the screen's place, when one is asked for
+#endif
     if (gOpacity < 1.0f)
         for (int i = 0; i < gNumQuads; i++) {
             gQuads[i].fill = PcUiAlpha(gQuads[i].fill, gOpacity);
