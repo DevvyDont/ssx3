@@ -314,6 +314,42 @@ const char* PcUiArtFrame(const char* frame, unsigned int* fill, unsigned int* li
 /** Banner @p banner's colours (0-5 the slot colours, 6-9 at levels 15-45; others: 0), left and right. */
 void PcUiArtBanner(int banner, unsigned int* left, unsigned int* right);
 
+// ---- round ACART: the achievements' art (pc/ui/uirewards.cpp; tools/pc/brand/make_rewards.py; docs/online/ACHIEVEMENTS.md
+// 1, 6): every picture reward of tools/online/ssx3hub/achievements.json by its id there. Each call draws and returns 1,
+// or draws nothing and returns 0 for an id it doesn't know (0 and "" too) or before the atlas is ready. The new level
+// frames (four-corners, compass, everest, last-chair) are PcUiArt's and PcUiArtFrame's, as the others. ----
+/**
+ * The trail sign @p sign ("green", "blue", "black", "double": achievements.json's words), as large as fits in the middle
+ * of @p r (a square shows it best; the double one is square too, its two diamonds side by side). Edged for light and dark
+ * pages; reads from 16 units up.
+ */
+int PcUiArtSign(const char* sign, const PcUiRect& r, float alpha);
+/**
+ * Banner @p id ("three-peaks" ... "split-screen", or a level banner's number as text, "0" .. "9": a look's "banner")
+ * filling @p r. Up to 20 units high it is a stripe (the profile's); higher, its picture stands at the right end and the
+ * left runs on in its colours, dark enough for white text all along.
+ */
+int PcUiArtBannerId(const char* id, const PcUiRect& r, float alpha);
+/**
+ * Nameplate @p id ("pinewood" ... "blueprint"): a border inside @p r's edges, for a name's row or card of any shape from
+ * about 90 x 32 up. The middle is left as it is: draw the row first, then this, then the text.
+ */
+int PcUiArtNameplate(const char* id, const PcUiRect& r, float alpha);
+/** How far a nameplate's border reaches in from @p r's edges (its corners reach 2.5 times as far): the text's margin. */
+float PcUiArtNameplateInset(const PcUiRect& r);
+/** Name mark @p id ("signature", "lightning", "paw-print", "two-up") in the square of @p size with its top left corner at
+ *  (@p x, @p y); reads from 16 units up, on snow and on the dark pages. */
+int PcUiArtMark(const char* id, float x, float y, float size, float alpha);
+/** Loading card @p id ("trail-map", "photo-finish", "postcard", "film-strip"): a border over the outer part of the loading
+ *  picture drawn in @p r before it (of any shape from about 120 x 120 up). */
+int PcUiArtCard(const char* id, const PcUiRect& r, float alpha);
+/** The part of @p r card @p id leaves free (all of @p r for an id it doesn't know). */
+PcUiRect PcUiArtCardInner(const char* id, const PcUiRect& r);
+/** Last Chair's crest (the 100 %), 4 wide to 5 high, as large as fits in the middle of @p r. */
+int PcUiArtCrest(const PcUiRect& r, float alpha);
+/** The crest's ribbon in @p r, left empty for the date (dark text, centred). */
+PcUiRect PcUiArtCrestDate(const PcUiRect& r);
+
 /** The atlas rect (0 .. 1) of the game's button page element for @p action, and its texel size. @return 0: none */
 int PcUiPageGlyph(int action, float uv[4], float* w, float* h);
 /**
