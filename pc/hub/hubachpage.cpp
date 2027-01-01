@@ -105,7 +105,8 @@ int List(const PcHubProfile& p, int g, int* out)
     }
     double key[kPcHubAchMax];
     for (int i = 0; i < PcHubAchCount(); i++) {
-        if (!Shows(p, i) || (g != kGroupAll && PcHubAchAt(i).group != g - kGroupFirst)
+        if (!Shows(p, i) || (g == kGroupAll ? PcHubAchAt(i).group == kPcHubAchGroupPacks
+                                            : PcHubAchAt(i).group != g - kGroupFirst)
             || (p.hidden && !p.you && !p.ach.list[i].step))
             continue;
         const double k = Order(p, i);
@@ -174,11 +175,11 @@ void GroupRow(const PcUiRect& r, const PcUiItemState& st, bool on, const char* n
  * Entry @p i of the left list has the focus: it opens. Coming in from the rows or from the sections, the focus goes to
  * the entry that is open instead (@p open; the nearest one in height would open another).
  */
-void Opens(PcHubAchPage& v, int i, const char* open)
+void Opens(PcHubAchPage& v, int i, const char* open, bool clicked)
 {
     if (i == v.group)
         return;
-    if (!v.inGroups) {
+    if (!v.inGroups && !clicked) {
         PcUiFocus(open);
         return;
     }
@@ -237,8 +238,9 @@ void AchRow(const PcHubProfile& p, int ach, const PcUiRect& r, float in)
     const PcHubAchSpecial* sp = special ? &PcHubAchSpecialAt(ach - kPcHubAchMax) : 0;
     const PcHubAch* a = special ? 0 : &PcHubAchAt(ach);
     const PcHubAchState* s = special ? 0 : &p.ach.list[ach];
-    const bool all = special ? p.ach.special[ach - kPcHubAchMax] : Done(p, ach);
-    const int k = special ? 1 : all ? a->steps : s->step + 1;       // (the step the row is about)
+    // (one who hides their stats: the steps done, nothing of the next)
+    const bool all = special ? p.ach.special[ach - kPcHubAchMax] : Done(p, ach) || (p.hidden && !p.you);
+    const int k = special ? 1 : all ? s->step : s->step + 1;        // (the step the row is about)
     const PcHubAchStep* step = special ? 0 : &PcHubAchStepAt(ach, k);
     const bool later = !all && (special ? sp->later : step->later);
     const float dim = in * (later ? 0.55f : 1.0f);
@@ -305,13 +307,13 @@ void AchRow(const PcHubProfile& p, int ach, const PcUiRect& r, float in)
     PcUiTextWrap(tx, r.y + 38.0f, right - sideW - 18.0f - tx, 18.0f, PcUiAlpha(all ? kPcUiMuted : kPcUiSoft, dim),
                  special ? sp->text : step->text, 0);
     const float by = r.y + 52.0f;
-    const unsigned int at = all ? special ? p.ach.specialAt[ach - kPcHubAchMax] : s->at[a->steps - 1] : 0;
+    const unsigned int at = all ? special ? p.ach.specialAt[ach - kPcHubAchMax] : s->at[k - 1] : 0;
     if (all) {
         Date(at, line, sizeof line);
         PcUiText(right, by - 5.0f, 20.0f, PcUiAlpha(kPcUiLime, in), line[0] ? line : "Done", kPcUiAlignRight | kPcUiBold);
     } else if (later) {
         PcUiText(right, by - 5.0f, 20.0f, PcUiAlpha(kPcUiMuted, in), "Coming later", kPcUiAlignRight | kPcUiBold);
-    } else if (step && step->unit != kPcHubAchUnitNone && !(p.hidden && !p.you)) {
+    } else if (step && step->unit != kPcHubAchUnitNone) {
         PcHubAchNumber(s->n, step->unit, num, sizeof num);
         PcHubAchNumber(Goal(p.ach, ach), step->unit, goal, sizeof goal);
         snprintf(line, sizeof line, "%s / %s", num, goal);
@@ -546,7 +548,7 @@ void PcHubAchBuild(PcHubAchPage& v, const PcHubProfile& p, const PcUiRect& r, bo
         const PcUiItemState st = PcUiItem(id, row, 0, "");
         if (st.focused) {
             groupFocused = true;
-            Opens(v, g, open);
+            Opens(v, g, open, st.activated);
         }
         if (g == kGroupSpecial)
             snprintf(line, sizeof line, "%d", done);
@@ -602,7 +604,7 @@ void PcHubRewardsBuild(PcHubAchPage& v, const PcHubProfile& p, const PcUiRect& r
         const PcUiItemState st = PcUiItem(id, row, 0, "");
         if (st.focused) {
             kindFocused = true;
-            Opens(v, k, open);
+            Opens(v, k, open, st.activated);
         }
         snprintf(line, sizeof line, "%d / %d", owned, n);
         GroupRow(row, st, k == v.group, PcHubRewardPageName(k), line, owned == n, in);
@@ -613,6 +615,11 @@ void PcHubRewardsBuild(PcHubAchPage& v, const PcHubProfile& p, const PcUiRect& r
     const float rowH = 54.0f, bottom = r.y + r.h - 10.0f;
     int vis = (int)((bottom - top + 6.0f) / rowH);
     vis = vis < 1 ? 1 : vis;
+    int worn = 0;                               // from the kinds the preview shows what is worn, else the first: in view
+    for (int i = 0; i < n && !worn; i++)
+        worn = Wears(p, rows[i]) ? i : 0;
+    if (kindFocused)
+        v.first = worn < vis ? 0 : worn - vis / 2;
     v.first = v.first > n - vis ? n - vis : v.first;
     v.first = v.first < 0 ? 0 : v.first;
     const int first = v.first;
@@ -656,13 +663,7 @@ void PcHubRewardsBuild(PcHubAchPage& v, const PcHubProfile& p, const PcUiRect& r
     const PcUiRect side = {r.x + r.w - prevW - 4.0f, r.y + 8.0f, prevW, r.h - 16.0f};
     const PcUiRect sep = {side.x - 2.0f, r.y + 20.0f, 2.0f, r.h - 40.0f};
     PcUiBox(sep, PcUiAlpha(0x30FFFFFFu, in), PcUiAlpha(0x30FFFFFFu, in), false, 0.0f, 0, 0.0f);
-    // the row in focus; from the kinds: what is worn, else the first
-    int show = v.row;
-    for (int i = 0; kindFocused && i < n; i++)
-        if (Wears(p, rows[i])) {
-            show = i;
-            break;
-        }
+    const int show = kindFocused ? worn : v.row;
     if (n)
         Preview(p, rows[show], side, in);
 }

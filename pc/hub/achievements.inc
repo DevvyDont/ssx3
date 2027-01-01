@@ -177,8 +177,8 @@ const PcHubAch kAchs[] = {
 const PcHubAchSpecial kSpecials[] = {
     {"last-chair", "Last Chair", "Every achievement of the 100 %.", true},
     {"alpha-tester", "Alpha Tester", "Raced in the alpha.", false},
-    {"season-tier", "Season Rank", "The highest rank you reached in a season.", false},
-    {"champion", "Champion", "Ended a season in Champion.", false},
+    {"season-tier", "Season Rank", "The highest rank you reached in a season.", true},
+    {"champion", "Champion", "Ended a season in Champion.", true},
     {"record-holder", "Record Holder", "Held a first place on a board with five or more riders.", false},
     {"showoff", "Showoff", "Won 25 Showoffs.", false},
     {"heat-seeker", "Heat Seeker", "Won every heat of a three-heat match against others.", false},

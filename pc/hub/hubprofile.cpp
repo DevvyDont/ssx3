@@ -743,7 +743,7 @@ void Build(View& v, const char* name, const PcUiRect& area, bool own, float in)
         PcUiRect row = {list.x + 14.0f, list.y + 16.0f + i * 62.0f, list.w - 28.0f, 54.0f};
         PcUiItemState s = PcUiItem(id, row, i == v.section ? kPcUiDefault : 0, "The profile's sections.");
         inSections = inSections || s.focused;
-        if (s.focused && v.section != i && !v.inSections) {     // round ACGAME: back from the content: where it was
+        if (s.focused && v.section != i && !v.inSections && !s.activated) {     // round ACGAME: back from the content: where it was
             snprintf(line, sizeof line, "psec%d", v.section);
             PcUiFocus(line);
         } else if (s.focused && v.section != i) {

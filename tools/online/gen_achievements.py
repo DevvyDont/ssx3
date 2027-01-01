@@ -50,6 +50,9 @@ def step_text(a, k):
     return t
 
 
+NOT_YET = ("season-tier", "champion")       # (the hub gives neither yet: HUB.md 96)
+
+
 def later(a, k):
     """Whether step K of A can't be earned yet: its courses' times or its places are not in the lists."""
     at, lists = a["steps"][k]["at"], achievement_list.LISTS
@@ -107,7 +110,7 @@ def render():
     special = []
     for i, s in enumerate(L["special"]):
         special.append(f"    {{{q(s['id'])}, {q(s['name'])}, {q(s['text'])}, "
-                       f"{'true' if late and s['id'] == 'last-chair' else 'false'}}},")
+                       f"{'true' if s['id'] in NOT_YET or late and s['id'] == 'last-chair' else 'false'}}},")
         for r in s.get("rewards", []):
             reward(r["kind"], r["id"], r["name"], "Special", i, 0, "", late)
         if s["id"] in levels.PLAY_TITLES:
