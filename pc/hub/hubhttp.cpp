@@ -873,8 +873,9 @@ struct HttpBackend : public PcHubBackend {
             snprintf(t->title, sizeof t->title, "%s", PcHubCourseTitle(*t));
     }
     /** Round ACTRAIL: a rider's row's `look` (ACHIEVEMENTS.md 14): what it wears noted under @p name (the trail for
-     *  the ride; round ACGAME: the rest for the lists); no `look`: nothing. @p out a copy (0: none) */
-    static void look(const Doc& d, int o, const char* name, PcHubWorn* out = 0)
+     *  the ride; round ACGAME: the rest for the lists); no `look`: nothing. @p out a copy (0: none). @p ride false: not
+     *  the trail (a friends list would push the event's riders out of the trails' 96 names) */
+    static void look(const Doc& d, int o, const char* name, PcHubWorn* out = 0, bool ride = true)
     {
         const int l = d.get(o, "look");
         if (l < 0 || d.n[l].type != Node::kObj)
@@ -883,7 +884,8 @@ struct HttpBackend : public PcHubBackend {
         memset(&w, 0, sizeof w);
         for (int k = 0; k < kPcHubRewardKinds; k++)
             d.str(l, PcHubRewardKey(k), w.id[k], sizeof w.id[k]);
-        PcTrailHeard(name, w.id[kPcHubRewardTrail]);
+        if (ride)
+            PcTrailHeard(name, w.id[kPcHubRewardTrail]);
         PcHubWornHeard(name, w);
         if (out)
             *out = w;
@@ -1947,6 +1949,7 @@ struct HttpBackend : public PcHubBackend {
             PcHubFriend& f = s.friends[s.friendCount++];
             d.str(c, "name", f.name, sizeof f.name);
             f.level = d.num(c, "level", 0);
+            look(d, c, f.name, 0, false);               // round ACGAME
             Date(d, c, "since", f.since);
             f.inParty = d.flag(c, "in_party");
             f.invited = d.flag(c, "invited");
