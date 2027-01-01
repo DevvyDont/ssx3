@@ -5866,16 +5866,16 @@ segments; an event segment's drop is K12's park and regroup; solo, races, Free R
   game memory, bounded to its own rollback set; the career record and boards stay the server's (CTM3_TECH.md 3).
   Round K12c: the server takes the restore only when the joiner's state hash of the restored tick is its own, and
   the joiner refuses received words of two pointer shapes (CTM3_TECH.md 11, K12c's notes: what remains).
-- **Round LODGE1: back from the lodge** (`CTM_LODGEJOIN`, on; `SSX3_HUB_LODGEJOIN=0`: the regroup): a member in its
-  lodge whose partner rides the world on gets the running segment again on Continue, with `joins` one higher (its
-  client's cue to take the same segment again) and the careers the segment was loaded with. Round LODGE2: `joins` is in
-  that member's view alone and only while the segment runs; a segment with a `boundary` is over and has no `token`
-  either, and the game takes a segment again only when it was itself away from it. (Both members had `joins`, and the
-  partner, sent to the menus by a regroup, handed itself to the ended segment and missed the next.) When the lodge changed its career, the hub first
-  writes the file beside the segment's own and `career SLOT HASH` into the server's control file. The server's
-  `[ctm] unpark slot S race_tick T career H|- after commit N` names the career the rider rides from there: the part's
-  commits must be made from it. Another one than the account's own: the regroup, its commits left out and the
-  partner's still stored.
+- **Round COLODGE: the lodge both share** (it replaces round LODGE1's way back into the running segment, `CTM_LODGEJOIN`):
+  a co-op world that ends with `boundary station arg 4` parks the session as the lodge. `POST /v1/career/session/lodge
+  {"menu": lodge|equip|buy|attributes|details|riders, "ready": bool, "alone": bool?}` says where one is, at
+  each change: 400 `bad_request`, 409 `not_together` (no shared lodge), `not_ready`, `busy`. The
+  session's JSON has `coop.lodge` = `{"you": {menu, ready, from}, "partner": {menu, ready, here, from, career}}` (`from`:
+  the career hash one came in with; `here` false once its game's event stream has been closed for 4 s).
+  Both ready and no order running: the next world segment at the lodge. `alone`: that member rides on, the other's
+  lodge stays (`away` `lodge`, its Continue regroups; its `station` says `from` too). Continue meanwhile: 409
+  `together`. Nobody there for 10 minutes: the waiting server is let go, the session stays parked. A hub's restart
+  keeps the lodge open.
 - **Tests:** the career self-test's K12b part (the drop's park, the Continue's same token and no regroup, the unpark
   line, the commits in pairs again, the chain whole); K12's regroup part runs with the join off.
 

@@ -320,8 +320,7 @@ server session from a descriptor, as every online race is.
   catch-up [M rate]: too long; so a regroup).
 - **Session points** (the same location, no load): per rider by `putAtStartpoint` on that rider only, inside the
   segment (v2's S9 / S10 through the career context). Cheap.
-- **The lodge:** a boundary for its rider. In co-op the partner either joins (a regroup at the lodge door) or keeps
-  riding and the shopper returns by a regroup.
+- **The lodge:** a boundary for both. In co-op the rider at the door asks, the partner's yes takes both in (5.5).
 - **Memory with two apart:** each rider's location and the next plus an event's course are at most four locations;
   w2 rode two riders over eleven locations in 10 minutes inside the 384-block pool [M].
 
@@ -342,6 +341,31 @@ server session from a descriptor, as every online race is.
 
 The offline lodge is an FE state (End -> the FE's lodge -> TrackStart: CAREER.md), a whole-game purge that cannot sit
 inside a simulation two machines share. So: a boundary.
+- **One lodge for both (round COLODGE, 2026-12-31).** In co-op the lodge is a place the duo is in together. This
+  replaces the lone visit (rounds K12, LODGE1, LODGE2: one shops, the other rides on), whose dead ends were a
+  partner's Transport that ended the ride with one still inside, and a second rider at the door with no lodge.
+  - **The door asks** (pc/ctm/world.cpp, `PcCtmWorldLodgeDoor`): the asker stands (`kPcCtmStopLodge`) while the partner
+    answers a vote card, Cross or Triangle. Yes: `PcCtmBoundary(station, 4, location)`, the segment commits and ends for
+    both. No, or no answer: the asker rides on, and the door asks again only after it has been away from it for 300
+    ticks. A partner on a Big Challenge is not asked (`kVoteBusy`); one who has lost the connection is not either: in at
+    once. A Transport to a station stays the Transport vote; that station's own door then asks.
+  - **The hub** (career_sessions.py `lodge_open`, `lodge_call`, `lodge_step`, `lodge_sweep`): the session parks with
+    `shared` = each one's menu, who is ready, who is here. `POST /v1/career/session/lodge {menu, ready, alone?}` says
+    them; the session's JSON has both as `coop.lodge`. Each one's orders are shop jobs on their own career, as before.
+    Both ready and no order running: the next world segment at the lodge's door, side by side
+    (`start -3`, the waiting server of round COFLOW).
+  - **Never stuck:** the page offers "alone" when the partner's game is gone (its event stream
+    closed for `CTM_LODGE_GONE_S`) or this rider has been ready for a minute (the page's rule; the hub only asks that
+    they are ready). The other keeps its lodge (`away: lodge`) and follows by Continue, a regroup. Leaving the session in
+    the lodge leaves the other's lodge open.
+  - **Never lost, never doubled:** the client sends what changed about 1.25 s after the buying stops (`Stored`,
+    hublodge.cpp), not on the way out: a crash or a drop costs at most the purchase of that moment. A refused order says
+    why in plain words and puts the stored career back, in the shop's own screen too: Buy Attributes, Buy Gear and Buy
+    Tricks show copies of the money and points they took when they opened (`ShopAgain` takes them again).
+  - **The partner on the screen** (pc/hub/lodgeduo.cpp): a panel beside the game's shop menus, and the page of both
+    riders where Return to Game used to leave: attributes, what is new since coming in, Ready. "Coming
+    in" is the career each one entered with (`coop.lodge`'s `from`); who stays when the partner rides on keeps it
+    (`station.from`), a restarted game included.
 - **Recommended:** the rider enters the lodge door -> the segment commits and ends for that rider -> the client opens
   the game's own lodge screens (Equip Gear, Buy Gear, Buy Attributes, the uber tricks, Music) on a scratch copy of the
   online record (never saved) -> Return to Game sends the hub an order: the items bought, the attributes bought or
@@ -1468,8 +1492,9 @@ proves the trusted pipeline end to end; co-op builds on it.
     `SSX3_HUB_SNAPJOIN` default to off since fork f8a4c25b (1 turns each on: tests), so a dropped member's
     Continue regroups (K12's). The code stays, to revisit with the 64-bit build (CFG, a wider image layout).
 - **LODGE1's notes for later rounds** (fork pc/net/snapjoin.cpp's own-snapshot half and stream 5, pc/net/heapbase.cpp,
-  pc/ctm/gear.cpp, pc/ctm/ctm.cpp's swaps, world.cpp's `Unpark`; career_sessions.py `CTM_LODGEJOIN`; ctm_session.py's
-  `lodge` and `lodgefail`):
+  pc/ctm/gear.cpp, pc/ctm/ctm.cpp's swaps, world.cpp's `Unpark`).
+  **Since round COLODGE no rider visits the lodge alone:** nothing arms this return any more; the hub's part and the scenarios `lodgefar`, `lodgeshift`, `lodgefail` and
+  `lodgeprobe` are gone, the game's part is kept for a return after a lost connection:
   - **Why a snapshot fits another load.** What a rollback keeps live (the sound's and the file layer's state, the
     renderer's caches) points into the game's heap, so the new load must place every block where the old one did.
     It does once two things are out of the way at the load's start (heapbase.cpp): the front end's string files,
@@ -1542,7 +1567,7 @@ proves the trusted pipeline end to end; co-op builds on it.
     1,160). Only turned away from the door was tried.
   - **Limits:** 16 visits a segment and rider; a re-run of a world segment's input log would not know a visit's
     career (world segments write none).
-  - Test switches: `SSX3_NET_LODGEJOIN=0` (server) or `SSX3_HUB_LODGEJOIN=0`: every return regroups;
+  - Test switches: `SSX3_NET_LODGEJOIN=0` (server): every return regroups;
     `SSX3_NET_LODGE_TICKS`: the longest visit; `SSX3_NET_SNAPJOIN_FAIL=keep|list|restore|queries|hash|career`.
 - **K11b's notes for later rounds** (fork pc/ctm/event_trick.cpp's and event_peak.cpp's co-op parts, event.cpp's
   co-op ranking and `PcCtmEventCoopResult`'s kind, world.cpp's Transport lock, coophud.cpp's texts by kind, four
@@ -1846,6 +1871,16 @@ proves the trusted pipeline end to end; co-op builds on it.
   - **One loop:** the loading music faded out at the front end's load and began again a second later. It plays through.
   - Not done: the client's load of the next course while the server loads (1.5 s at most), and the front end's own load on
     the way (0.8 s), which a co-op session has no use for.
+- **Round COLODGE (one lodge for both):** what it does is in 5.5. For later rounds:
+  - The question is the Transport vote's (`OpenVote(.., lodge)`, `voteLodge`), so one is open at a time and a Transport
+    during it is refused as before. `doorFree` and `voteLodge` are in the world's hash (30 words in co-op).
+  - `career_skip_station` passes once a **rider** now (a bit each): after the lodge both start at its door.
+  - The partner's career file is readable by its session's partner while it lasts (`GET career file`): the page's
+    attributes and "new since" are read from the two records, not sent apart.
+  - **A test client must be optimised like the server** (`lin2` with `srv2`): `PcCtmMissionHash` hashes
+    `cWScriptManState` raw, padding too, and an -O0 client copies the padding otherwise: a desync at tick 30, every time.
+  - Scenarios (ctm_session.py, real time): `lodge`, `lodgedrop`, `lodgequit`, `lodgewait`, `lodgebusy`, `cutlodge`,
+    `spend`, `stations`; money from `--career-a peaks --career-b peaks`.
 - **Round COCHAL (Big Challenges for both, an event's vote):**
   - **Gates on the partner's screen only, the cause:** a challenge's world-update script hides, with its icons, every
     object the challenge puts out. `coopmission.cpp` took each object that script touched for an *icon*, and icons are
