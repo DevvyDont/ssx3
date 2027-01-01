@@ -373,19 +373,18 @@ struct cPCLodgeDuo : public cFEState {
         if (st.activated)
             mAsk = true;
         b.y += 88.0f;
-        // what it waits for, on a panel (the page's snow is light)
+        // what it waits for, in white on a dark box of its own (the snow is light; no button)
         const bool saving = v.saving || (busy && !mLeaving), waits = ready && together;
         if (v.note[0] || saving || waits) {
+            b.y += 20.0f;
             b.h = v.note[0] ? PcUiTextHeight(bw - 40.0f, 25.0f, v.note) + 32.0f : 64.0f;
-            PcUiPanel(b, in);
+            PcUiBox(b, PcUiAlpha(0xD030200Eu, in), PcUiAlpha(0xD030200Eu, in), false, 0.0f, 0, 0.0f);
             if (v.note[0]) {
                 PcUiTextWrap(x + 20.0f, b.y + 14.0f, bw - 40.0f, 25.0f, PcUiAlpha(kPcUiAmber, in), v.note, 0);
-            } else if (saving) {
-                PcUiSpinner(x + 36.0f, b.y + 32.0f, 16.0f);
-                PcUiText(x + 66.0f, b.y + 17.0f, 26.0f, PcUiAlpha(kPcUiWhite, in), "Saving", 0);
             } else {
-                snprintf(line, sizeof line, "Waiting for %s", v.side[1].name);
-                Fit(x + 20.0f, b.y + 16.0f, 27.0f, bw - 40.0f, PcUiAlpha(kPcUiWhite, in), line, 0);
+                PcUiSpinner(x + 34.0f, b.y + 32.0f, 14.0f);
+                snprintf(line, sizeof line, saving ? "Saving" : "Waiting for %s", v.side[1].name);
+                Fit(x + 62.0f, b.y + 16.0f, 27.0f, bw - 78.0f, PcUiAlpha(kPcUiWhite, in), line, 0);
             }
         }
         bool back = false;
@@ -450,7 +449,8 @@ void PcLodgePanelFrame(void)
         Panel(a);
     }
     if (v.note[0]) {                        // (over the help line)
-        const PcUiRect r = {PcUiSafe().x, 780.0f, 660.0f, 92.0f};
+        const float h = PcUiTextHeight(620.0f, 25.0f, v.note) + 32.0f;
+        const PcUiRect r = {PcUiSafe().x, 872.0f - h, 660.0f, h};
         PcUiPanel(r, 1.0f);
         PcUiTextWrap(r.x + 20.0f, r.y + 14.0f, r.w - 40.0f, 25.0f, kPcUiAmber, v.note, 0);
     }

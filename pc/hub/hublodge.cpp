@@ -1108,6 +1108,16 @@ void PcHubOnlineCustomizeLeave(void)
 
 int cListNode_isSentinel(cListNode*) __asm__("isSentinel__9cListNode");
 
+/** Text @p t's characters as plain text into @p out. */
+static void Plain(const cUIText* t, char* out, int size)
+{
+    const unsigned short* u = t ? t->getUnicodeString() : 0;
+    int n = 0;
+    for (; u && u[n] && n < size - 1; n++)
+        out[n] = u[n] < 0x80 ? (char)u[n] : '?';
+    out[n] = 0;
+}
+
 /** Round COLODGE (a test): what is new since this player came in, as the riders' page marks it; what the shop screen
  *  @p top shows, read from its texts: the money, and the attributes in the record's order. */
 static void ShopShown(cUIState* top)
@@ -1135,11 +1145,13 @@ static void ShopShown(cUIState* top)
         cUIText* lvl = (cUIText*)screen->getObjectByHashName(GetHashValue32(name));
         const int a = cFEStateBuyAttrib::attributeOrder[i];
         if (lvl && a >= 0 && a < 7)
-            snprintf(shown[a], sizeof shown[a], "%s", lvl->getAsciiString());
+            Plain(lvl, shown[a], sizeof shown[a]);
     }
+    char cash[24];
+    Plain(t, cash, sizeof cash);
     for (int i = 0, n = 0; shown[0][0] && i < 7; i++)
         n += snprintf(line + n, sizeof line - n, " %s", shown[i]);
-    HostLog("test", "shop %d shows %s%s", top->mHashName, t->getAsciiString(), line);
+    HostLog("test", "shop %d shows %s%s", top->mHashName, cash, line);
 }
 
 /** Round K15 (pc/testctl.cpp's states): the front end's state stack, in the log. */

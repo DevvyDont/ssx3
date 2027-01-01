@@ -1356,7 +1356,7 @@ def shop_shows(r, c, label, attributes=True):
     c.send("states")
     got = r.until(lambda: c.log.find(r"shop (\d+) shows \$([\d,]+)((?: \d+\.\d+)*)", since), 10)
     now = r.summary(c.name)
-    want = [f"{v // 5}.{v % 5 * 2}" for v in now["attributes"].values()]
+    want = [f"{v // 5}.{v % 5 * 2}" for v in (now["attributes"][k] for k in CR.ATTRIBUTES)]
     levels = got.group(3).split() if got else []
     r.step(label, got and int(got.group(2).replace(",", "")) == now["money"]
            and (levels == want if attributes else not levels), f"the screen {got.group(0) if got else 'says nothing'}; "
@@ -1534,7 +1534,7 @@ def lodgedrop(r):
     new = r.until(lambda: b.log.find(r"lodge: new since it came in: attributes((?: -?\d+){7}), items \d+", b.page), 10)
     now = r.summary(b.name)["attributes"]
     r.step("... what is new there is both visits' (the crash between them)", new and
-           [int(x) for x in new.group(1).split()] == [now[k] - came[k] for k in now], new.group(0) if new else "not said")
+           [int(x) for x in new.group(1).split()] == [now[k] - came[k] for k in CR.ATTRIBUTES], new.group(0) if new else "not said")
     ready(r, b)
     two = r.next_segment(nxt, 120)
     r.step("Ride on: both ride together again", two and two["riders"] == 2 and r.ridden(two),
