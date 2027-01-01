@@ -1,4 +1,5 @@
 """The achievements: each step just missed and just earned, the server's lines, what is stored, paid and served."""
+import importlib.util
 import io
 import json
 import os
@@ -318,6 +319,14 @@ def list_self_test(check):
 
 
 # ---- stored, paid, served ----
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "gen_achievements.py")
+    if os.path.exists(os.path.join(os.path.dirname(path), "..", "..", "pc", "hub", "hub.h")):   # (not on a server)
+        spec = importlib.util.spec_from_file_location("gen_achievements", path)
+        gen = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(gen)
+        wrong = gen.check()
+        check(f"the game's tables agree with the list (tools/online/gen_achievements.py): {wrong}", not wrong)
+
 
 def dump(db, tables):
     return {t: [tuple(r) for r in db.execute(f"SELECT * FROM {t} ORDER BY 1, 2")] for t in tables}
@@ -605,6 +614,20 @@ def achievements_self_test():  # noqa: C901
               == {"banner": "start-gate"})
         put(banner=0)
         check("the look: a number chosen ends the other banner", achievement_store.look_json(A) == {})
+        with records.RECORDS.mu, records.RECORDS.tx():          # round ACGAME: the level frame, for the rosters
+            records.RECORDS.db.executemany("INSERT INTO unlocks (account_id, kind, id, at) VALUES (?, 'frame', ?, 1)",
+                                           [(A.id, "powder"), (A.id, "ice")])
+            achievement_store.owned_forget(A.id)
+        best = achievement_store.look_json(A)
+        put(frame="powder")
+        chosen = achievement_store.look_json(A)
+        put(frame="plain")
+        check("the look: the highest level's frame, the one chosen, none for the plain one", best == {"frame": "ice"}
+              and chosen == {"frame": "powder"} and achievement_store.look_json(A) == {})
+        put(frame=None)
+        with records.RECORDS.mu, records.RECORDS.tx():
+            records.RECORDS.db.execute("DELETE FROM unlocks WHERE account_id = ? AND kind = 'frame'", (A.id,))
+            achievement_store.owned_forget(A.id)
         own = profiles.profile_json(A, A.id, private=True)
         line = next(x for x in own["private"]["xp_lines"] if x["reason"] == "achievement")
         check("the profile: the same object, the line's achievement, what is owned", own["achievements"]["shown"]

@@ -549,18 +549,21 @@ def owned(aid):
 
 def look_json(acc):
     """What ACC shows to others (a roster entry's `look`): {kind: id}, only what it chose and owns. A banner from the
-    levels is its number as text; number 0, everyone's, is left out."""
+    levels is its number as text; number 0, everyone's, is left out. The level frame (round ACGAME) is the one chosen,
+    else the highest level's, as the profile shows it (profiles.shown_frame); the plain one is left out."""
     prefs = getattr(acc, "prefs", None) or {}
-    want = {k: prefs.get(k) for k in LOOK_KINDS}
-    out = {k: v for k, v in want.items() if v}
-    if out or prefs.get("banner_id") or prefs.get("banner"):
-        have = owned(acc.id)
-        out = {k: v for k, v in out.items() if (k, v) in have}
-        num = str(prefs.get("banner") or 0)
-        if prefs.get("banner_id") and (BANNER_DB, prefs["banner_id"]) in have:
-            out["banner"] = prefs["banner_id"]
-        elif num != "0" and ("banner", num) in have:
-            out["banner"] = num
+    have = owned(acc.id)
+    out = {k: prefs[k] for k in LOOK_KINDS if prefs.get(k) and (k, prefs[k]) in have}
+    num = str(prefs.get("banner") or 0)
+    if prefs.get("banner_id") and (BANNER_DB, prefs["banner_id"]) in have:
+        out["banner"] = prefs["banner_id"]
+    elif num != "0" and ("banner", num) in have:
+        out["banner"] = num
+    frames = [f for _, f, _ in levels.FRAMES if ("frame", f) in have]
+    frame = prefs.get("frame") or ""
+    frame = frame if ("frame", frame) in have or frame == levels.FRAME_PLAIN else frames[-1] if frames else ""
+    if frame and frame != levels.FRAME_PLAIN:
+        out["frame"] = frame
     return out
 
 
