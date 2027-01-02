@@ -20,8 +20,8 @@
 // bot, tricks, falls and resets count again from the first tick the rider is plainly on the ground.
 //
 // When the lines go out (round ACLIVE; docs/online/HUB.md 98): the hub tells a step in the ride, so what one may hang
-// on (the first uber, a monster trick, Touch Snow, a new top speed, points, a course reached) is written within a second,
-// the slow counts (air, rails, hours) with the line each minute.
+// on (the first uber, a monster trick, Touch Snow, a new top speed, points, a course reached) is written within a
+// second, the slow counts (air, rails, hours) with the line each minute.
 #include <stdio.h>
 #include <string.h>
 

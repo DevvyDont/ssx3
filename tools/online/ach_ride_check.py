@@ -120,7 +120,8 @@ def whole(r):
     a.shot("after_the_race")
     said = [x.group(1) for x in a.log.all(TOAST, since[a.name])]
     news = [x.group(0) for x in a.log.all(r"achievements: \d+ new.*|ui: achievements: .*", since[a.name])]
-    r.step("each step told once", len(said) == len(set(said)) and m and not any(i in m.group(0) for i in got), " | ".join(news))
+    r.step("each step told once", len(said) == len(set(said)) and m and not any(i in m.group(0) for i in got),
+           " | ".join(news))
 
 
 def trick(r):
