@@ -67,7 +67,7 @@ struct Slot {
     int stuck;                  ///< lies stopped without its board: the coming reset is Touch Snow
 };
 
-/** A rider's way down (Free Ride): the location last written, and how much of the way since the bot rode. */
+/** A rider's way down (Free Ride, the career's world): the location last written, and how much of the way since the bot rode. */
 struct Way {
     int loc, starts;
     unsigned int ticks, bot;
@@ -243,7 +243,7 @@ extern "C" void PcNetFeatTick(int slots, int t)
     if (!s.heat || s.closed)
         return;
     memset(s.named, 0, sizeof s.named);
-    if (PcNetFreeRideOn() && !PcCtmOn()) {
+    if (PcNetFreeRideOn()) {             // (the career's world too: One Long Line can be ridden in either)
         for (int i = 0; i < slots && i < kNetMaxSlots; i++) {
             Way& w = s.way[i];
             const int loc = PcNetFreeRideRiderLocation(s.rider[i], 0);
