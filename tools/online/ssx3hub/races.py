@@ -143,6 +143,7 @@ def at_cap():
 # ---- races ---------------------------------------------------------------------------------------------------------
 
 RACE_MINUTES = 12.0     # a race server's limit per heat (--race-minutes)
+GONE_S = 60.0           # a Free Ride every rider has left ends after this long (the time to rejoin it)
 CALLED_OFF_EXIT = 5     # round H6: the race server's exit when its load cap calls the race off (pc/net kExitCalledOff)
 MATCH_FOUND_S = 5.0                     # Match Found's "loading in 5" (round R2's loopback self-test shortens it)
 # Round TV2p (TRACKVOTE.md 15): Match found's "Loading in N" ends when race.ready goes. race.ready needs the race server
@@ -560,7 +561,7 @@ class Race:
         # from the server's report), else its exit; a server past --race-minutes is told to exit
         t_start = time.monotonic()
         end = t_start + self.limit_minutes() * 60
-        polls, restarts = 0, 0
+        polls, restarts, gone = 0, 0, None
         while self.proc.poll() is None and not self.standings() and time.monotonic() < end:
             time.sleep(0.25)
             polls += 1
@@ -572,6 +573,10 @@ class Race:
                     core.log(f"race {self.id}: restart {n}: the run starts again; the server may run "
                              f"{(end - time.monotonic()) / 60:.0f} min more")
                     restarts = n
+                if self.event == "freeride":    # (nothing else ends it: no finish, and the bot would ride for hours)
+                    gone = (gone or time.monotonic()) if self.all_left() else None
+                    if gone is not None and time.monotonic() - gone >= GONE_S:
+                        self.end_by_host("every rider has left the Free Ride")
         if self.proc.poll() is None and not self.standings():
             self.told_exit = True
             with open(os.path.join(self.dir, "server.ctl"), "w") as f:
@@ -615,17 +620,21 @@ class Race:
                  + (f" (the server up in {self.up_s:.1f} s; the countdown {self.countdown_s:.1f} s, "
                     + (f"{late:.1f} s late)" if late >= 0.3 else "on time)") if self.up_s is not None else ""))
 
-    def end_by_host(self):
+    def all_left(self):
+        """Every rider of the running event is gone (Quit, a lost line), by the server's lines."""
+        return len(levels.away_lines(self.log_text())) >= len(self.humans) > 0
+
+    def end_by_host(self, why="the host ends the match"):
         """Round OL1b: the host's End match: the race server's end command (round OL1a's: the line `end` in its
         control file, SSX3_CTL); a server that has not ended in --end-grace seconds (one before round OL1a) is told to
-        exit. Either way the results say "ended" and every client comes back to the lobby."""
+        exit. Either way the results say "ended" and every client comes back to the lobby. WHY: for the hub's log."""
         if self.ended or self.state not in ("loading", "racing"):
             return False
         self.ended = True
         ctl = os.path.join(self.dir, "server.ctl")
         with open(ctl, "w") as f:
             f.write(core.ARGS.end_command + "\n")
-        core.log(f"race {self.id}: the host ends the match ({core.ARGS.end_command!r} to the race server)")
+        core.log(f"race {self.id}: {why} ({core.ARGS.end_command!r} to the race server)")
 
         def fallback():
             time.sleep(core.ARGS.end_grace)

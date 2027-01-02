@@ -51,14 +51,19 @@ def feat_lines(text):
 
 def way_lines(text, end_tick=None):
     """Where each slot went, from a log's "at location" lines: {slot: {"ms": {location: ms there}, "long": 1 when it
-    rode from The Throne's top to the Green Base Station without Transport}}. END_TICK: the log's last race tick."""
-    rows, out = {}, {}
-    for s, loc, tick, by in WAY_RE.findall(levels.run_text(text)[0]):
+    rode from The Throne's top to the Green Base Station without Transport}}. END_TICK: the log's last race tick; a
+    player who left was there until then."""
+    text = levels.run_text(text)[0]
+    rows, out, away = {}, {}, levels.away_lines(text)
+    for s, loc, tick, by in WAY_RE.findall(text):
         rows.setdefault(int(s), []).append((int(loc), int(tick), by))
     for s, way in rows.items():
         ms, riding, long = {}, False, 0
+        gone = away.get(s)
         for k, (loc, tick, by) in enumerate(way):
             nxt = way[k + 1][1] if k + 1 < len(way) else end_tick
+            if gone is not None:
+                nxt = gone if nxt is None else min(nxt, gone)
             if nxt is not None and nxt > tick:
                 ms[str(loc)] = ms.get(str(loc), 0) + (nxt - tick) * 1000 // 60
             riding = loc == TOP if by != "ride" else riding
@@ -69,10 +74,11 @@ def way_lines(text, end_tick=None):
 
 # ---- an event's facts ----
 
-def hands_on(rider, feats):
+def hands_on(rider, feats, free=False):
     """Whether RIDER's hands were on the controls for a third of the event: the server's count when it has one, else
-    its riding time (30 s without a touch is not riding); an event from before both is taken as it is."""
-    spent = sum(rider[k] or 0 for k in ("ride_ms", "bot_ms", "idle_ms"))
+    its riding time (30 s without a touch is not riding); an event from before both is taken as it is. FREE: a Free
+    Ride, of which only the player's own part counts (the bot's is after they left)."""
+    spent = sum(rider[k] or 0 for k in (("ride_ms", "idle_ms") if free else ("ride_ms", "bot_ms", "idle_ms")))
     hands = [f["hands_ms"] for f in feats.values() if "hands_ms" in f]
     if hands:
         return 3 * sum(hands) >= spent
@@ -120,7 +126,8 @@ def run_facts(race, aid, riders, heats, feats, friend=False, removed=False):
     """What one recorded event adds to account AID: RACE (its races row), RIDERS and HEATS (its race_riders and
     race_heats rows), FEATS ({heat: counters} of AID; heat 0: way_lines'), FRIEND (a friend rode it too), REMOVED (a
     moderator took AID's run in it off a board). @return [(how, key, value[, by])] for apply; a test, lost, crashed or
-    called-off event, and one AID left or finished on AUTO, add nothing"""
+    called-off event, and one AID left or finished on AUTO, add nothing; a Free Ride counts until AID left (there is
+    nothing to finish: leaving is how it ends)"""
     if race["outcome"] not in ("finished", "ended") or (race["board_why"] or "").startswith(levels.XP_TEST_RACE):
         return []
     me = next(r for r in riders if r["account_id"] == aid)
@@ -130,7 +137,8 @@ def run_facts(race, aid, riders, heats, feats, friend=False, removed=False):
     out = old_facts(race, me, heats, humans, fin, left)
     way = feats.get(0, {})
     feats = {h: f for h, f in feats.items() if h}
-    if left or removed or not hands_on(me, feats):
+    free = race["event"] == "freeride"
+    if left and not free or removed or not hands_on(me, feats, free):
         return out
     out += counter_facts(feats)
     career_event = "kind" in race.keys() and race["kind"] == "ctm"

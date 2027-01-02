@@ -303,6 +303,20 @@ def rules_self_test(check):
                   1: {"hands_ms": 1, "snow": 2}}, 2: {0: {"hands_ms": 5}}})
     check("lines: where they rode", achievements.way_lines(text, 1800) == {
         0: {"ms": {"16": 20000, "4": 10000}, "long": 0}, 1: {"ms": {"2": 30000}, "long": 0}})
+    # a Quit's last packets say "is back" and the goodbye again; a rider who rejoined is there
+    gone = ("[net] server: slot 0 said goodbye\n[net] server: slot 0: a goodbye: the bot drives it from tick 900\n"
+            "[net] server: slot 0 is back (the bot drives until the handover)\n[net] server: slot 0 said goodbye\n"
+            "[net] server: slot 1 is absent (silent 1000 ms)\n[net] server: slot 1: silent: the bot drives it from "
+            "tick 700\n")
+    back = "[net] server: slot 1 is back (the bot drives until the handover)\n"
+    check("lines: who is gone, and since when", levels.away_lines(gone) == {0: 900, 1: 700}
+          and levels.away_lines(gone + back) == {0: 900} and levels.away_lines("") == {})
+    check("lines: where a rider who left rode", achievements.way_lines(text + gone + back, 1800) == {
+        0: {"ms": {"16": 10000, "4": 5000}, "long": 0}, 1: {"ms": {"2": 30000}, "long": 0}})
+    quit_free = event("freeride", humans=1, riders=1, ride=600000, left=1, auto=1, outcome="ended",
+                      feats={"hands_ms": 500000, "air_ms": 4000})
+    check("a Free Ride counts until its rider left", ("sum", "freeride", 600000) in quit_free
+          and ("sum", "air", 4000) in quit_free)
     check("lines: none", achievements.feat_lines("") == {} and achievements.way_lines("") == {})
 
 

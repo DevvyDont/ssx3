@@ -39,6 +39,9 @@ XP_TABLE = {                            # RANKED.md 5.1 (v2): a match's lines in
 XP_DAY_OFFSET = 10 * 3600               # the day turns at 10:00 UTC (RANKED.md 5.1; the review's nit 9)
 XP_LOADING_S = 30                       # 7.1's one definition of minutes: the race's length less 30 s of loading
 XP_TEST_RACE = "a test race"            # races.board_why's start for a test race (--test-force-event): no XP
+# a player gone (a Quit's goodbye, a lost line), the bot in the slot, and a player there again (a Quit's last packets too)
+AWAY_RE = re.compile(r"\[net\] server: slot (\d+)(?:: [^\n:]*: the bot drives it from tick (\d+)| (said goodbye|is absent)"
+                     r"| (is back))")
 RIDE_RE = re.compile(r"\[net\] server: heat (\d+) riding \(slot: ride ms, bot ms, idle ms, the bot at the end\) to "
                      r"race tick (\d+), [^:\n]*: (.*)")
 RIDE_ROW_RE = re.compile(r"(\d+): (\d+), (\d+), (\d+), ([01])")
@@ -83,6 +86,19 @@ def ride_lines(text):
     for h, _, rest in RIDE_RE.findall(run_text(text)[0]):     # (round SR1: the run's, after any restart)
         out[int(h)] = {int(sl): (int(r), int(b), int(i), int(a)) for sl, r, b, i, a in RIDE_ROW_RE.findall(rest)}
     return out
+
+
+def away_lines(text):
+    """The slots whose player is gone at the end of a server's log TEXT: {slot: the tick the bot took it}."""
+    bot, gone = {}, set()
+    for s, tick, left, _ in AWAY_RE.findall(text):
+        if tick:
+            bot[int(s)] = int(tick)             # (one line per absence: a goodbye said again has none)
+        elif left:
+            gone.add(int(s))
+        else:
+            gone.discard(int(s))
+    return {s: t for s, t in bot.items() if s in gone}
 
 
 def level_req(level):
