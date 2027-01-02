@@ -125,11 +125,10 @@ def ctm_record_event(seg):
         res = seg.result or ""
         ended = any(c["kind"] == "segment" for c in seg.stored)
         outcome = "finished" if res.startswith("the event's end") else "ended" if ended else "crashed"
+        bev = career_sessions.ctm_board_event(ev, loc)
         if ev in career_sessions.CTM_PEAK_EVENTS:  # round K3e: a backcountry event's board (its course's, as online's)
-            bev = career_sessions.CTM_PEAK_EVENTS[ev][0]
             bid = f"{bev}-{records.LOCATION_CODES[loc].lower()}"
         else:                                    # (round K3d: a Freestyle event's score board, its Jam's)
-            bev = career_sessions.ctm_trick_event(loc) or "race"
             bid = f"{bev}-{records.LOCATION_CODES[loc].lower()}" if career_sessions.ctm_event_course(loc) else ""
         timed = bev in records.TIME_EVENTS
         heats = ctm_event_heats(text, timed)

@@ -22,6 +22,11 @@ from . import achievement_list, achievements, core, levels, records, social
 # gave goes only when a moderator sets that career back (career_set_back). Each step pays its sign's XP once: an
 # xp_events row with reason 'achievement' and run_key 'ach:ID:STEP', beside its ach_steps row in one transaction.
 #
+# Earned in the ride (round ACLIVE, HUB.md 98): achievement_live.py reads a ride's counters as its server writes them.
+# When they reach a step, what the ride has given by then goes into ach_live with it, for good: the rest of the event
+# adds only what comes on top (achievements.beyond), and a quit, a lost line or a stopped hub takes none of it back.
+# Only a void, or the event's run removed, does.
+#
 # Tables (records.Records.SCHEMA_5): ach_steps, ach_state, ach_feats (the [feat] counters of each event's log),
 # ach_friends (events ridden with a friend), ach_legacy (titles of before, kept by who had them).
 
@@ -45,7 +50,7 @@ OLD_TITLES = ("century", "thousand-club", "podium-regular", "freerider", "mounta
 
 def run_sig(db, aid):
     """What an AGG of AID holds: its events that ended (and career rides with counters), the voids on them, the runs
-    removed: "N|V|R"."""
+    removed, what was earned in a ride (ach_live): "N|V|R|L"."""
     n = db.execute("SELECT COUNT(*) FROM race_riders rr JOIN races r ON r.run_key = rr.run_key WHERE rr.account_id = ? "
                    "AND r.outcome IN ('finished', 'ended')", (aid,)).fetchone()[0]
     n += db.execute("SELECT COUNT(DISTINCT run_key) FROM ach_feats WHERE account_id = ? AND ride IS NOT NULL",
@@ -53,7 +58,8 @@ def run_sig(db, aid):
     v = db.execute("SELECT COUNT(*) FROM voids v WHERE undone_at IS NULL AND account_id IN (0, ?) AND EXISTS (SELECT 1 "
                    "FROM race_riders rr WHERE rr.run_key = v.run_key AND rr.account_id = ?)", (aid, aid)).fetchone()[0]
     r = db.execute("SELECT COUNT(*) FROM runs WHERE account_id = ? AND removed_at IS NOT NULL", (aid,)).fetchone()[0]
-    return f"{n}|{v}|{r}"
+    live = db.execute("SELECT COUNT(*) FROM ach_live WHERE account_id = ?", (aid,)).fetchone()[0]
+    return f"{n}|{v}|{r}" + (f"|{live}" if live else "")    # (none: as 0.10.7 writes it)
 
 
 def feats_of(rows):
@@ -70,9 +76,20 @@ def ride_facts(row):
     return achievements.counter_facts(feats) + [("max", "long", way.get("long", 0))]
 
 
+def live_rows(db, aid, run_key=None):
+    """What AID's rides had given when a step was earned in them, {run_key: [(when, facts)]}, the oldest first."""
+    out = {}
+    for r in db.execute("SELECT run_key, at, facts FROM ach_live WHERE account_id = ? AND (? IS NULL OR run_key = ?) "
+                        "ORDER BY n", (aid, run_key, run_key)):
+        out.setdefault(r["run_key"], []).append((r["at"], json.loads(r["facts"])))
+    return out
+
+
 def history(db, aid):
-    """AID's recorded events in the order they ended, as [(when, facts)]; voided ones left out."""
+    """AID's recorded events in the order they ended, as [(when, facts)], what was earned in the ride at its own time;
+    voided ones left out."""
     whole, one = levels.xp_voids(db)
+    live = {k: v for k, v in live_rows(db, aid).items() if k not in whole and (k, aid) not in one}
     mine = "(SELECT run_key FROM race_riders WHERE account_id = ?)"
     by = {}
     for table in ("race_riders", "race_heats"):
@@ -86,15 +103,27 @@ def history(db, aid):
     removed = {r[0] for r in db.execute("SELECT run_key FROM runs WHERE account_id = ? AND removed_at IS NOT NULL",
                                         (aid,))}
     out = []
+
+    def add(at, k, facts):
+        had = []
+        for t, f in live.pop(k, []):
+            out.append((t, k, achievements.beyond(f, had)))
+            had = f
+        out.append((at, k, achievements.beyond(facts, had)))
     for race in db.execute(f"SELECT * FROM races WHERE run_key IN {mine}", (aid,)).fetchall():
         k = race["run_key"]
         if k in whole or (k, aid) in one:
             continue
-        out.append((race["ended_at"] or race["started_at"] or 0, k,
-                    achievements.run_facts(race, aid, by["race_riders"][k], by["race_heats"].get(k, []),
-                                           feats_of(feats.get(k, [])),
-                              k in friends, k in removed)))
-    out += [(rows[0]["at"], k, ride_facts(rows)) for k, rows in feats.items() if rows[0]["ride"] is not None]
+        if k in removed:
+            live.pop(k, None)
+        add(race["ended_at"] or race["started_at"] or 0, k,
+            achievements.run_facts(race, aid, by["race_riders"][k], by["race_heats"].get(k, []),
+                                   feats_of(feats.get(k, [])), k in friends, k in removed))
+    for k, rows in feats.items():
+        if rows[0]["ride"] is not None:
+            add(rows[0]["at"], k, ride_facts(rows))
+    for k in list(live):                        # (still under way, or its end never recorded)
+        add(live[k][-1][0], k, [])
     return [(at, facts) for at, _, facts in sorted(out, key=lambda x: x[:2])]
 
 
@@ -164,9 +193,10 @@ def last_chair(db, aid, at, **how):
             step_put(db, aid, key, at, **how)
 
 
-def check(db, aid, agg, ids, at, **how):
-    """The achievements IDS of AID against what is stored: new steps in, at AT. @return them, [(id, step)]"""
-    have, c, new = steps_of(db, aid), achievements.Ctx(db, aid, agg), []
+def check(db, aid, agg, ids, at, career=False, **how):
+    """The achievements IDS of AID against what is stored: new steps in, at AT. CAREER: the career to read, not the
+    stored one. @return them, [(id, step)]"""
+    have, c, new = steps_of(db, aid), achievements.Ctx(db, aid, agg, career), []
     for a in ids:
         for s in range(1, achievements.progress(c, a)[0] + 1):
             if (a, s) not in have:
@@ -186,8 +216,9 @@ def rederive(db, aid, now, history=0, seen=1):
     have = {k for k in stored if k[0] in achievements.RULES and k[0] not in achievements.KEPT}
     for k in sorted(have - set(got)):
         step_drop(db, aid, k)
+    told = {at for rows in live_rows(db, aid).values() for at, _ in rows}     # (its game was told in the ride)
     for k in sorted(set(got) - have, key=lambda k: (got[k], k)):
-        step_put(db, aid, k, got[k], history, seen)
+        step_put(db, aid, k, got[k], history, int(seen or got[k] in told))
     for k in have & set(got):                   # (earned by another event now: its date)
         if stored[k] != got[k]:
             db.execute("UPDATE ach_steps SET at = ? WHERE account_id = ? AND id = ? AND step = ?", (got[k], aid, *k))
@@ -200,9 +231,10 @@ def rederive(db, aid, now, history=0, seen=1):
     return changed
 
 
-def ride_done(db, aid, at, now, facts):
-    """An event or a career ride of AID has just been recorded: its FACTS (a function: asked only when needed) onto the
-    AGG, in the caller's transaction. Once: a ride the AGG holds already adds nothing. @return the new steps"""
+def ride_done(db, run_key, aid, at, now, facts):
+    """An event or a career ride of AID, RUN_KEY, has just been recorded: its FACTS (a function: asked only when needed)
+    onto the AGG, less what was earned in the ride already, in the caller's transaction. Once: a ride the AGG holds
+    already adds nothing. @return the new steps"""
     row = db.execute("SELECT agg, sig, rules FROM ach_state WHERE account_id = ?", (aid,)).fetchone()
     sig = run_sig(db, aid)
     if row is not None and row["sig"] == sig and row["rules"] == RULES_VERSION:
@@ -213,7 +245,8 @@ def ride_done(db, aid, at, now, facts):
         rederive(db, aid, now, seen=0)
         return [k for k in steps_of(db, aid) if k not in before and k[0] in ACH]
     agg = json.loads(row["agg"]) if row is not None else {}
-    changed = achievements.apply(agg, facts())
+    had = live_rows(db, aid, run_key).get(run_key)
+    changed = achievements.apply(agg, achievements.beyond(facts(), had[-1][1] if had else []))
     state_write(db, aid, agg, sig, now)
     return check(db, aid, agg, [a for a in ACH if achievements.RULES[a][1] & changed], at)
 
@@ -229,7 +262,7 @@ def run_done(db, race, aid, riders, heats, now):
         feats = db.execute("SELECT * FROM ach_feats WHERE run_key = ? AND account_id = ?", (key, aid)).fetchall()
         friend = db.execute("SELECT 1 FROM ach_friends WHERE run_key = ? AND account_id = ?", (key, aid)).fetchone()
         return achievements.run_facts(race, aid, riders, heats, feats_of(feats), friend is not None)
-    return ride_done(db, aid, race["ended_at"] or now, now, facts)
+    return ride_done(db, key, aid, race["ended_at"] or now, now, facts)
 
 
 def rewards(db, aid):
@@ -296,6 +329,78 @@ def event_log(rec, run_key, text, aids):
         core.log(f"achievements: {run_key}: {type(e).__name__}: {e}")
 
 
+# ---- earned in the ride (round ACLIVE) ----
+
+LIVE_XP = {}        # (run_key, account id) -> [level before, unlocks]: a ride's steps' own, for its results (live_xp)
+
+
+def live_base(rec, aid):
+    """What AID has as a ride begins, to hold its counters against without the file: (agg, steps)."""
+    with rec.mu:
+        return state_of(rec.db, aid), set(steps_of(rec.db, aid))
+
+
+def live_new(agg, have, facts, before):
+    """The steps FACTS would give a rider with AGG and HAVE, where BEFORE of the same ride is in AGG already."""
+    agg = dict(agg)                             # (apply replaces a value, it never changes one)
+    changed = achievements.apply(agg, achievements.beyond(facts, before))
+    c = achievements.Ctx(None, None, agg)
+    return [(a, s) for a in {a for k in changed for a in achievements.READERS.get(k, ())}
+            for s in range(1, achievements.progress(c, a)[0] + 1) if (a, s) not in have]
+
+
+def live_bank(rec, run_key, aid, facts):
+    """FACTS, what ride RUN_KEY has given AID by now, for good, if they earn a step: the row, the steps, their XP and
+    rewards, in one transaction. @return the new steps"""
+    with rec.mu, rec.tx():
+        db, now = rec.db, time.time()
+        whole, one = levels.xp_voids(db)
+        if run_key in whole or (run_key, aid) in one:
+            return []
+        row = db.execute("SELECT sig, rules FROM ach_state WHERE account_id = ?", (aid,)).fetchone()
+        if row is None or row["rules"] != RULES_VERSION or row["sig"] != run_sig(db, aid):
+            rederive(db, aid, now, seen=0)
+        agg, had = state_of(db, aid), live_rows(db, aid, run_key).get(run_key)
+        had = had[-1][1] if had else []
+        if not live_new(agg, steps_of(db, aid), facts, had):
+            return []
+        changed = achievements.apply(agg, achievements.beyond(facts, had))
+        db.execute("INSERT INTO ach_live (run_key, account_id, at, facts) VALUES (?, ?, ?, ?)",
+                   (run_key, aid, now, json.dumps(facts)))
+        state_write(db, aid, agg, run_sig(db, aid), now)
+        new = check(db, aid, agg, [a for a in ACH if achievements.RULES[a][1] & changed], now)
+        live_level(db, run_key, aid, now)
+    return new
+
+
+def live_level(db, run_key, aid, now):
+    """The level and the unlocks after a step earned in ride RUN_KEY, kept for its results."""
+    _, before, _, new = levels.level_write(db, aid, now)
+    kept = LIVE_XP.setdefault((run_key, aid), [before, []])
+    kept[1] += new
+
+
+def live_xp(run_key, aid):
+    """(AID's level before the steps earned in ride RUN_KEY, their unlocks), once; None without any."""
+    return LIVE_XP.pop((run_key, aid), None)
+
+
+def career_live(rec, aid, summary, records_):
+    """AID's career as the world it rides now has it (SUMMARY, RECORDS_: not stored yet, and the ride may still lose
+    it): the steps it earns. They are the career's, which stay (KEPT). @return the new steps"""
+    with rec.mu:
+        career = achievements.career_read(rec.db, summary, records_[achievements.AWARDS_AT:achievements.AWARDS_AT + 4])
+        have, c = steps_of(rec.db, aid), achievements.Ctx(rec.db, aid, {}, career)
+        ids = achievements.READERS["career"]
+        if all(n == 0 or (a, n) in have for a, n in ((a, achievements.progress(c, a)[0]) for a in ids)):
+            return []
+        with rec.tx():
+            now = time.time()
+            new = check(rec.db, aid, {}, ids, now, career)
+            levels.level_write(rec.db, aid, now)
+    return new
+
+
 # ---- what gives steps outside an event ----
 
 def source_changed(key, aids):
@@ -333,7 +438,7 @@ def career_ride(rec, run_key, text, aids):
             for aid in aids:
                 rows = rec.db.execute("SELECT * FROM ach_feats WHERE run_key = ? AND account_id = ?",
                                       (run_key, aid)).fetchall()
-                new[aid] = ride_done(rec.db, aid, now, now, lambda: ride_facts(rows)) if rows else []
+                new[aid] = ride_done(rec.db, run_key, aid, now, now, lambda: ride_facts(rows)) if rows else []
                 if new[aid]:
                     levels.level_write(rec.db, aid, now)
         for aid, steps in new.items():
@@ -411,6 +516,11 @@ def startup(rec):
         aids = {r[0] for r in rec.db.execute("SELECT DISTINCT account_id FROM race_riders")}
         if achievements.has_table(rec.db, "careers"):
             aids |= {r[0] for r in rec.db.execute("SELECT account_id FROM careers")}
+        for (aid,) in rec.db.execute("SELECT DISTINCT account_id FROM ach_live").fetchall():
+            if aid in core.S.accounts:
+                aids.add(aid)
+            else:                               # (an account a hub from before the table deleted)
+                rec.db.execute("DELETE FROM ach_live WHERE account_id = ?", (aid,))
         aids &= set(core.S.accounts)
         for aid in sorted(aids):
             got, did = catch_up(rec.db, aid, now)
@@ -460,11 +570,32 @@ def news(acc, stream=False):
         core.log(f"achievements: account {acc.id}: {type(e).__name__}: {e}")
 
 
-def earned_log(aid, steps):
-    """The log's line of AID's new STEPS."""
+LIVE_FEATURE = "achlive"                        # X-SSX3-Features: the game shows a step during the ride
+
+
+def news_ride(acc, steps):
+    """STEPS, earned in the ride ACC is on, to its game now (`ride`: it may show them there); a game from before the
+    round, whose events wait for the ride's end, and one without a stream get them after it, as any other. Not seen yet
+    either way. Never raises."""
+    try:
+        with core.LOCK:
+            if acc.events is None or LIVE_FEATURE not in getattr(acc, "features", ()):
+                return
+            steps = [k for k in steps if k not in TOLD.setdefault(acc.id, set())]
+            if steps:
+                core.S.push(acc, "achievements.new", {"items": [
+                    {"id": a, "step": s, "xp": achievement_list.step_xp(a, s)} for a, s in steps],
+                    "history": False, "ride": True})
+                TOLD[acc.id] |= set(steps)
+    except Exception as e:                      # (never stops a ride)
+        core.log(f"achievements: account {acc.id}: {type(e).__name__}: {e}")
+
+
+def earned_log(aid, steps, where=""):
+    """The log's line of AID's new STEPS (WHERE: " in the ride")."""
     acc = core.S.accounts.get(aid)
     if steps:
-        core.log(f"achievements: {acc.name if acc else aid}: " + ", ".join(f"{a} {s}" for a, s in steps))
+        core.log(f"achievements: {acc.name if acc else aid}{where}: " + ", ".join(f"{a} {s}" for a, s in steps))
 
 
 def seen(acc, body):
@@ -626,7 +757,7 @@ def export(acc):
 
 def forget(db, aid):
     """A deleted account's (accounts.account_delete, in its transaction)."""
-    for t in ("ach_steps", "ach_state", "ach_feats", "ach_friends", "ach_legacy"):
+    for t in ("ach_steps", "ach_state", "ach_feats", "ach_friends", "ach_legacy", "ach_live"):
         db.execute(f"DELETE FROM {t} WHERE account_id = ?", (aid,))
     if aid in lent(db):
         lend_write(db, lent(db) - {aid})

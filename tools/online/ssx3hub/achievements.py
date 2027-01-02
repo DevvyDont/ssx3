@@ -20,6 +20,7 @@ PACK_MS = {k: v and v * 1000 for s in ("machine_tricky_s", "machine_ssx_s") for 
 PACK_COURSES = {"tricky": LISTS["tricky_courses"], "ssx": LISTS["ssx_courses"]}
 PLACES = 0x3FFFFF                       # mVisitLocFlags: the 17 courses and the 5 stations
 SOLD_META = "career_sold"               # results.db's meta: what the lodges sell to each rider, {name: [item ids]}
+AWARDS_AT = 0xF28                       # mAwardsReceived in a career's record (include/be/bedbprofile.h)
 TOP, BASE = 16, 17                      # The Throne; the Green Base Station (career.ctm_place)
 
 
@@ -27,7 +28,8 @@ TOP, BASE = 16, 17                      # The Throne; the Green Base Station (ca
 
 FEAT_RE = re.compile(r"\[feat\] heat (\d+) slot (\d+): ([^\n]*)")
 WAY_RE = re.compile(r"\[feat\] slot (\d+) at location (\d+), tick (\d+), by (ride|transport|start)")
-FEAT_KEYS = ("hands_ms", "air_ms", "rail_cm", "ubers", "supers", "monsters", "falls", "resets", "snow", "top_cms")
+FEAT_KEYS = ("hands_ms", "air_ms", "rail_cm", "ubers", "supers", "monsters", "falls", "resets", "snow", "top_cms",
+             "score", "ms")
 
 
 def feat_lines(text):
@@ -91,6 +93,50 @@ def counter_facts(feats):
     for f in feats.values():
         out += [("sum", "air", f.get("air_ms", 0)), ("sum", "rail", f.get("rail_cm", 0)),
                 ("sum", "snow", f.get("snow", 0)), ("bits", "monsters", f.get("monsters", 0))]
+    return out
+
+
+def live_facts(race, feats):
+    """What an event or a career ride still under way has given a rider by now (round ACLIVE): RACE (event, location,
+    pack, engine, board_why; None: a career ride outside an event), FEATS as run_facts'. Only what its server counted of
+    the player's own riding: a finish, a place and a heat's result are the end's. The hands on for a third of the time
+    so far, as the whole event needs. @return facts for apply, the event's sums so far"""
+    if race is not None and (race["board_why"] or "").startswith(levels.XP_TEST_RACE):
+        return []
+    way, rows = feats.get(0, {}), {h: f for h, f in feats.items() if h}
+    hands = sum(f.get("hands_ms", 0) for f in rows.values())
+    if not hands or any("ms" not in f for f in rows.values()) or 3 * hands < sum(f["ms"] for f in rows.values()):
+        return []                               # (no `ms`: a server from before the round)
+    out = counter_facts(rows)
+    if race is None:
+        return out + [("max", "long", way.get("long", 0))]
+    ev, loc, ssx3 = race["event"], race["location"], (race["pack"] if race["pack"] is not None else -1) < 0
+    if ev == "freeride":                        # (the time with the hands on: never more than the end's riding time)
+        return out + freeride_facts(race, {"ride_ms": hands}, way, loc if ssx3 else None)
+    out.append(("sum", "ubers", sum(f.get("ubers", 0) for f in rows.values())))
+    if ev == "race":
+        out.append(("max", "top", max(f.get("top_cms", 0) for f in rows.values())))
+    if ev not in records.TIME_EVENTS:
+        best = max(f.get("score", 0) for f in rows.values())
+        out.append(("max", "best-score", best))
+        if ssx3 and best > GOLD_SCORES.get(loc, best):
+            out.append(("set", "beat-gold", loc))
+    return out
+
+
+def beyond(facts, before):
+    """FACTS of an event without what BEFORE (the same event's, earlier in it) has added: its sums only, as anything
+    else can be added twice."""
+    had, out = {}, []
+    for how, key, v, *by in before:
+        if how in ("sum", "by"):
+            had[(key, *by)] = had.get((key, *by), 0) + v
+    for how, key, v, *by in facts:
+        if how in ("sum", "by"):
+            take = min(v, had.get((key, *by), 0))
+            had[(key, *by)] = had.get((key, *by), 0) - take
+            v -= take
+        out.append((how, key, v, *by))
     return out
 
 
@@ -283,8 +329,8 @@ class Ctx:
     """What the rules read for one account: its AGG, and its career (the store's summary's two parts and the trophies'
     bits), None without one."""
 
-    def __init__(self, db, aid, agg):
-        self.db, self.aid, self.agg, self._career = db, aid, agg, False
+    def __init__(self, db, aid, agg, career=False):
+        self.db, self.aid, self.agg, self._career = db, aid, agg, career
 
     def n(self, key):
         return self.agg.get(key) or 0
@@ -323,12 +369,16 @@ def career_of(db, aid):
     if not has_table(db, "careers"):
         return None
     r = db.execute("SELECT summary, substr(records, ?, 4) AS awards FROM careers WHERE account_id = ?",
-                   (0xF28 + 1, aid)).fetchone()     # (mAwardsReceived: include/be/bedbprofile.h)
+                   (AWARDS_AT + 1, aid)).fetchone()
     if r is None:
         return None
-    s = json.loads(r["summary"])
+    return career_read(db, json.loads(r["summary"]), r["awards"])
+
+
+def career_read(db, s, awards):
+    """A career as the rules read it, from its summary S and the four bytes of AWARDS in its records."""
     return {"account": s.get("account", {}), "characters": s.get("characters", {}),
-            "awards": int.from_bytes(bytes(r["awards"]), "little"),
+            "awards": int.from_bytes(bytes(awards), "little"),
             "values": career_boards.ctm_progress_values(s, meta_json(db, "career_totals"))}
 
 

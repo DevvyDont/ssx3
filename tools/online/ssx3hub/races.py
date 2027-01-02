@@ -11,8 +11,8 @@ import threading
 import time
 
 from . import (
-    achievement_store, core, courses, gear, levels, lobbies, parties, ranked_queue, ranked_rating, records, replays,
-    server_exe, social, tokens, trackpacks, trackvote)
+    achievement_live, achievement_store, core, courses, gear, levels, lobbies, parties, ranked_queue, ranked_rating,
+    records, replays, server_exe, social, tokens, trackpacks, trackvote)
 
 
 # ---- who a race holds (docs/online/HUB.md section 43) ----
@@ -562,8 +562,10 @@ class Race:
         t_start = time.monotonic()
         end = t_start + self.limit_minutes() * 60
         polls, restarts, gone = 0, 0, None
+        live = achievement_live.of_race(self)   # round ACLIVE: what is earned in the ride is told in it
         while self.proc.poll() is None and not self.standings() and time.monotonic() < end:
             time.sleep(0.25)
+            live.read(self.log_path)
             polls += 1
             if polls % 4 == 0:
                 self.record_heats()             # round LB1: each heat's runs at the heat's end

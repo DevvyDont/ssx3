@@ -12,7 +12,9 @@ import sys
 import threading
 import time
 
-from . import achievement_store, career, career_boards, core, courses, lobbies, parties, races, records, social, tokens
+from . import (
+    achievement_live, achievement_store, career, career_boards, core, courses, lobbies, parties, races, records, social,
+    tokens)
 
 
 CTM_CHEATS_ONLINE = True    # round K7: a race's slot lines carry the online career's chosen cheat characters (--ctm)
@@ -86,6 +88,12 @@ def ctm_event_course(loc):
     return loc in CTM_RACE_COURSES or loc in CTM_TRICK_COURSES
 
 
+def ctm_board_event(ev, loc):
+    """The event, as its board and its race row name it, of an event segment: game event EV (0: the course's own) at
+    LOC."""
+    return CTM_PEAK_EVENTS[ev][0] if ev in CTM_PEAK_EVENTS else ctm_trick_event(loc) or "race"
+
+
 def ctm_coop_rivals(humans, location, seed):
     """Round K11b (CTM3_DESIGN.md 4.2): a co-op rival event's AI riders at backcountry LOCATION for the two HUMANS'
     characters: the peak's rival pair's members neither human rides, in pair order; a stand-in (a character neither
@@ -113,6 +121,8 @@ class CtmSegment:
     watch on its log (commits stored as they come, the boundary, the career's location), its outcome at the exit.
     Round K9: a co-op session's world segment rides two careers ("career 2"): slot 0 the session's player's (the host,
     its mountain), slot 1 the partner's (self.parts); their commits are stored in pairs, one transaction each."""
+
+    live = None                                 # round ACLIVE: what is earned in it (run; ctm_recover's: nothing)
 
     def __init__(self, sess, kind, location, start, skip=None, event=0, standby=None):
         sess.number += 1
@@ -296,6 +306,12 @@ class CtmSegment:
         """One log line: a commit (stored), the boundary, the event's end, the career's location (this segment's
         thread only: not under LOCK)."""
         self.rode = self.rode or line.startswith("[net] tick ")
+        if self.live is not None:               # round ACLIVE: the counters; the career as it is now
+            self.live.line(line)
+            m = achievement_live.CAREER_RE.search(line)
+            if m:
+                self.career_now(int(m.group(1)), m.group(2))
+                return
         m = CTM_COMMIT_RE.search(line)
         if m:
             if len(self.parts) == 2:            # round K9: co-op: stored when both slots' files of the commit are named
@@ -358,6 +374,19 @@ class CtmSegment:
         m = CTM_OVER_RE.search(line)
         if m:
             self.result = m.group(1).strip()[:300]     # (its end has the medals: a co-op line runs to about 200)
+
+    def career_now(self, slot, path):
+        """Round ACLIVE: SLOT's career as the world has it now (file PATH), for what it earns in the ride alone: checked
+        as a commit, never stored as one. Only the rider's own: none of a parked one's, nor of one on another career."""
+        part = next((x for x in self.parts if x.slot == slot), None)
+        if part is None or slot in self.parked or slot in self.stray:
+            return
+        data, why = self.read_out(-1, path)
+        got, why = career.CTM.store.commit_check(part, data) if data is not None else (None, why)
+        if got is None:
+            core.log(f"ctm {self.sess.id}: segment {self.number}: the career of slot {slot} now: not read: {why}")
+            return
+        self.live.career(self.parts.index(part), got)
 
     def store_file(self, seq, path):
         """Commit SEQ's file (the server's out/ folder only) into the store, the chain checked."""
@@ -561,11 +590,13 @@ class CtmSegment:
             return
         with core.LOCK:
             self.ready()
+        self.live = achievement_live.of_segment(self)
         ahead = time.monotonic() + CTM_STANDBY_S if len(self.parts) == 2 and CTM_STANDBY else None
         while True:                             # (the store outside LOCK: its rule, LOCK never inside it)
             alive = self.proc.poll() is None
             for line in self.read_log():
                 self.take(line)
+            self.live.look()
             if self.sess.snapjoin:              # round K12b: a join not done in time: K12's regroup
                 with core.LOCK:
                     self.sess.snapjoin_due(self)

@@ -461,6 +461,9 @@ def xp_award(rec, run_key):
             if extra:
                 lines[achievement_store.REASON] = extra
             xp, before, lv, new = level_write(db, aid, now)
+            live = achievement_store.live_xp(run_key, aid)      # round ACLIVE: the steps earned in the ride: paid and
+            if live is not None:                                # told there, the level they brought told here
+                before, new = min(before, live[0]), live[1] + [u for u in new if u not in live[1]]
             _, into, need = level_of(xp)
             out[aid] = {"gained": sum(e["xp"] for e in mine) + extra, "steps": steps,
                         "lines": [{"why": k, "xp": v} for k, v in lines.items()],

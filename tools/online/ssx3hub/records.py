@@ -402,7 +402,8 @@ class Records:
     # round ACHUB (achievement_store.py, schema 5): the earned steps (`seen`: the game has shown it; `history`: earned
     # by the events from before the list), each account's summed facts, the [feat] counters by event and heat (heat 0:
     # where it rode; `ride`: a career ride with no race row, its riding times), the events ridden with a friend, the titles
-    # from before the list. An older hub leaves them alone.
+    # from before the list. An older hub leaves them alone. Round ACLIVE: ach_live, what a ride had given when a
+    # step was earned in it (a hub of 0.10.7 neither reads nor writes it).
     SCHEMA_5 = """
     CREATE TABLE IF NOT EXISTS ach_steps (account_id INTEGER NOT NULL, id TEXT NOT NULL, step INTEGER NOT NULL,
         at REAL NOT NULL, xp INTEGER NOT NULL, history INTEGER NOT NULL DEFAULT 0, seen INTEGER NOT NULL DEFAULT 0,
@@ -417,6 +418,9 @@ class Records:
     CREATE INDEX IF NOT EXISTS ach_friends_account ON ach_friends (account_id);
     CREATE TABLE IF NOT EXISTS ach_legacy (account_id INTEGER NOT NULL, id TEXT NOT NULL,
         PRIMARY KEY (account_id, id));
+    CREATE TABLE IF NOT EXISTS ach_live (n INTEGER PRIMARY KEY, run_key TEXT NOT NULL, account_id INTEGER NOT NULL,
+        at REAL NOT NULL, facts TEXT NOT NULL);
+    CREATE INDEX IF NOT EXISTS ach_live_account ON ach_live (account_id);
     """
 
     def replay_sql(self, table):
