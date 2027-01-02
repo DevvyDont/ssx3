@@ -442,7 +442,10 @@ def achievements_self_test():  # noqa: C901
                 have = achievement_store.state_of(records.RECORDS.db, a.id)
                 mine = {k: at for k, at in steps_of(a).items() if k[0] in achievements.RULES
                         and k[0] not in achievements.KEPT}
+                lv = records.RECORDS.db.execute("SELECT level FROM levels WHERE account_id = ?", (a.id,)).fetchone()
             check(f"{what}: {a.name}'s counters, steps and dates are the records' again", agg == have and got == mine)
+            check(f"{what}: {a.name}'s level in the lobby is the profile's", lobbies.member_json(a)["level"]
+                  == (lv[0] if lv else 1))
 
     def call(a, method, p, body=None):
         return api.route(method, p, a, body or {})

@@ -5,7 +5,7 @@ import json
 import re
 import time
 
-from . import achievement_list, achievement_store, core, races, records
+from . import achievement_list, achievement_store, core, races, ranked_rating, records
 
 
 # ---- XP (docs/online/RANKED.md 5-7) ----
@@ -391,7 +391,8 @@ def unlocks_write(db, aid, want, at):
 
 
 def level_write(db, aid, at, live=True):
-    """AID's level (the cache `levels`) and unlocks from its XP events, in the caller's transaction.
+    """AID's level (the cache `levels`, and the lobbies' and queue's in memory) and unlocks from its XP events, in the
+    caller's transaction.
     @return (xp, level before, level now, new unlocks)"""
     xp = xp_total(db, aid)
     row = db.execute("SELECT level FROM levels WHERE account_id = ?", (aid,)).fetchone()
@@ -399,6 +400,7 @@ def level_write(db, aid, at, live=True):
     lv = level_of(xp)[0]
     db.execute("INSERT INTO levels VALUES (?, ?, ?, ?) ON CONFLICT (account_id) DO UPDATE SET xp = excluded.xp, "
                "level = excluded.level, updated_at = excluded.updated_at", (aid, xp, lv, at))
+    ranked_rating.RM.levels[aid] = lv
     owned = {(r[0], r[1]) for r in db.execute("SELECT kind, id FROM unlocks WHERE account_id = ?", (aid,))}
     new = unlocks_write(db, aid, unlocks_derive(db, aid, lv, owned, live), at)
     return xp, before, lv, new
