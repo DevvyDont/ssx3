@@ -27,7 +27,7 @@ SHOWN = []                                      # (client, achievement): what it
 
 def steps(r, name):
     """NAME's stored steps, {(id, step): seen}."""
-    aid = next(int(k) for k, a in json.loads((r.out / "hub" / "state.json").read_text())["accounts"].items()
+    aid = next(a["id"] for a in json.loads((r.out / "hub" / "state.json").read_text())["accounts"]
                if a["name"] == name)
     db = sqlite3.connect(r.out / "hub" / "results.db", timeout=10)
     try:
