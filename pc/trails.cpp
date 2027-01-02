@@ -5,8 +5,10 @@
 //   stays white, and from behind it is seen edge on. So a trail is drawn in the ribbon's place, from the same rows
 //   (cAirStreamerFX's ring, hook air_trail), but as paint: blended by alpha, in lanes across its width with a deep
 //   colour at the sides (it reads on snow and in the sky) round a bright middle (it reads at night), turned to the
-//   camera, no thinner far away. The rows are doubled along a curve. While the trick boost runs the game's own wide
-//   purple ribbon is drawn: it says something about the ride.
+//   camera, no thinner far away. Since 0.10.8 thin and half see-through (kPaint, kThin): at full strength, as it first
+//   was, it drew the eye from the ride (the game's own ribbon is at most 0.3). The rows are
+//   doubled along a curve. While the trick boost runs the game's own wide purple ribbon is drawn: it says something
+//   about the ride.
 // - Who has which: a rider's name with its trail, heard in the hub's rows of riders (pc/hub/hubhttp.cpp). A race slot's
 //   is its name's in the race's descriptor, so it is the same in every kind of event, after a rejoin, and in a replay
 //   (whose names come from the hub with it). The newest race's are kept in the save folder (pc/trails.txt), for a game
@@ -136,7 +138,7 @@ int Lanes(int trail, float age, float d, float t, Lane l[kMaxLanes])
     case kPcTrailEmber: {
         // hot at the board, cooling to charcoal
         float deep[3] = {255, 84, 0}, bright[3] = {255, 226, 120};
-        const int n = Ribbon(l, 7.5f + 1.5f * Band(d / 2.3f - t * 3.0f, 1.0f), deep, bright, 2.5f);
+        const int n = Ribbon(l, 7.5f + 1.0f * Band(d / 4.6f - t * 1.5f, 1.0f), deep, bright, 2.5f);
         for (int i = 0; i < n; i++) {
             const bool side = i < 2 || i > 3;
             if (side)
@@ -164,8 +166,8 @@ int Lanes(int trail, float age, float d, float t, Lane l[kMaxLanes])
     }
     case kPcTrailNorthernLights: {
         // a green line with a curtain on its outer side, in rays that wander, green to violet
-        const float ray = 0.35f + 0.65f * Band(d / 3.1f + 0.35f * sinf(t * 1.3f + d * 0.25f), 1.5f);
-        const float tall = (26.0f + 22.0f * Band(d / 7.0f - t * 0.45f, 1.0f)) * Clamp(0.1f + d / 2.5f, 0.0f, 1.0f);
+        const float ray = 0.5f + 0.5f * Band(d / 6.2f + 0.35f * sinf(t * 0.7f + d * 0.25f), 1.5f);
+        const float tall = (14.0f + 8.0f * Band(d / 9.0f - t * 0.3f, 1.0f)) * Clamp(0.1f + d / 2.5f, 0.0f, 1.0f);
         Set(&l[0], -9.0f, 0, 150, 90, 0.0f);
         Set(&l[1], -6.0f, 0, 168, 96, 0.92f);
         Set(&l[2], 0.0f, 190, 255, 205, 0.97f);
@@ -179,30 +181,24 @@ int Lanes(int trail, float age, float d, float t, Lane l[kMaxLanes])
         // polished metal: dark steel sides, bands of light running back
         static const float kDeep[3] = {46, 58, 80}, kBright[3] = {196, 204, 216};
         const int n = Ribbon(l, 8.5f, kDeep, kBright, 3.0f);
-        const float glint = Band(d / 9.0f - t * 1.1f, 9.0f), shade = Band(d / 4.5f - t * 1.1f + 0.3f, 2.0f);
+        const float glint = Band(d / 14.0f - t * 0.6f, 9.0f), shade = Band(d / 7.0f - t * 0.6f + 0.3f, 2.0f);
         for (int i = 0; i < n; i++) {
             Mix(&l[i], 84, 96, 116, (i == 2 || i == 3) ? 0.75f * shade : 0.0f);
             Mix(&l[i], 255, 255, 255, (i == 2 || i == 3) ? glint : 0.25f * glint);
         }
-        for (int i = 0; i < n; i++)
-            l[i].at *= 1.0f + 0.35f * glint;
         return n;
     }
     case kPcTrailGold: {
-        // warm gold, a slow shine and small quick sparks
+        // warm gold, a slow shine
         static const float kDeep[3] = {150, 76, 0}, kBright[3] = {255, 190, 0};
         const int n = Ribbon(l, 8.5f, kDeep, kBright, 3.5f);
-        const float glint = Band(d / 11.0f - t * 0.8f, 8.0f);
-        const float spark = Band(d / 1.9f + t * 0.7f, 6.0f) * Band(d / 5.3f - t * 2.1f, 4.0f);
-        const float on = Clamp(glint + spark, 0.0f, 1.0f);
+        const float on = Band(d / 14.0f - t * 0.5f, 8.0f);
         for (int i = 0; i < n; i++)
             Mix(&l[i], 255, 246, 190, (i == 2 || i == 3) ? 0.75f * on : 0.15f * on);
-        for (int i = 0; i < n; i++)
-            l[i].at *= 1.0f + 0.35f * glint;
         return n;
     }
     case kPcTrailPrism: {
-        const float h = d / 8.0f - t * 0.55f;
+        const float h = d / 16.0f - t * 0.2f;
         static const float kAny[3] = {0, 0, 0};
         const int n = Ribbon(l, 9.0f, kAny, kAny, 2.0f);
         for (int i = 0; i < n; i++) {
@@ -401,9 +397,11 @@ enum {
 };
 const float kNearCm = 80.0f, kNearFullCm = 240.0f;      ///< toward the camera a trail fades out between these
 const float kRiderUpCm = 90.0f, kRiderCm = 170.0f;      ///< the rider's middle over the board, and round it
+const float kPaint = 0.5f;                              ///< the opacity of all trails
+const float kThin = 0.5f;                               ///< their width, of what Lanes() says
 const float kOverRider = 0.3f;                          ///< a trail between the camera and its rider: this much of it
 const float kWideFromCm = 1100.0f;                      ///< farther than this it keeps its width on the screen ...
-const float kWideMax = 3.5f;                            ///< ... up to this many times its own
+const float kWideMax = 2.5f;                            ///< ... up to this many times its own
 
 struct Vec {
     float x, y, z;
@@ -475,7 +473,7 @@ void DrawSide(int trail, const Vec* c, const Vec* other, const float* fade, int 
             way += Length(c[i] - c[i - 1]) * 0.01f;
         const float dist = Length(eye - c[i]), age = sqrtf(Clamp(1.0f - fade[i], 0.0f, 1.0f));
         count = Lanes(trail, age, way, time, lanes[i]);
-        float width = Clamp(dist / kWideFromCm, 1.0f, kWideMax) * (1.0f - 0.55f * age);
+        float width = kThin * Clamp(dist / kWideFromCm, 1.0f, kWideMax) * (1.0f - 0.55f * age);
         width *= Clamp(dist / riderDist, 0.3f, 1.0f);       // (toward the camera no wider on the screen)
         if (side < 0.0f)
             width = -width;
@@ -486,7 +484,7 @@ void DrawSide(int trail, const Vec* c, const Vec* other, const float* fade, int 
                          kOverRider, 1.0f);
         over += (1.0f - over) * Clamp(1.0f - i / 6.0f, 0.0f, 1.0f);     // (at the board it is whole)
         const float gone = 1.0f - fade[i], near = Clamp((dist - kNearCm) / (kNearFullCm - kNearCm), 0.0f, 1.0f);
-        const float shown = over * near * (1.0f - gone * gone * gone);
+        const float shown = kPaint * over * near * (1.0f - gone) * (1.0f + 0.5f * gone);
         for (int k = 0; k < count; k++)
             lanes[i][k].at *= width, lanes[i][k].a *= shown;
     }
