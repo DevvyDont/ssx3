@@ -33,6 +33,10 @@ def owned_unlocks(db, aid):
     out.update({k: [] for k in achievement_store.LOOK_KINDS + (achievement_store.BANNER_DB,)})     # round ACHUB
     for r in db.execute("SELECT kind, id FROM unlocks WHERE account_id = ? ORDER BY at, kind, id", (aid,)):
         out.setdefault(r[0], []).append(r[1])
+    if aid in achievement_store.lent(db):       # (the operator's `cosmetics WHO on`)
+        for kind, i in sorted(achievement_store.every_look()):
+            if i not in out.setdefault(kind, []):
+                out[kind].append(i)
     return out
 
 

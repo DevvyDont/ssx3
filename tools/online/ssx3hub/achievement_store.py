@@ -527,6 +527,7 @@ def achievements_json(db, aid, prefs, hidden=False):
             "shown": [i for i in prefs.get("shown") or [] if done.get(i) or i in special]}
 
 
+LENT = {}                                       # ... and what it may wear without owning it (lent), filled with OWNED
 OWNED = {}                                      # account id -> {(kind, id)}: the looks' check (rosters are made often)
 
 
@@ -544,7 +545,35 @@ def owned(aid):
         with rec.mu:                            # (filled under mu: never from before a change under way)
             got = OWNED[aid] = {(r[0], r[1]) for r in rec.db.execute(
                 "SELECT kind, id FROM unlocks WHERE account_id = ?", (aid,))}
+            LENT[aid] = every_look() if aid in lent(rec.db) else set()
     return got
+
+
+def every_look():
+    """Every reward there is, {(kind, id)} as the `unlocks` table has them."""
+    return ({("title", t) for t in levels.TITLE_NAMES} | {("frame", f) for f in levels.FRAME_NAMES}
+            | {("banner", str(k)) for k in range(6 + len(levels.BANNER_LEVELS))}
+            | {(BANNER_DB if k == "banner" else k, i) for k, i in achievement_list.REWARDS})
+
+
+def lent(db):
+    """The accounts that may wear every reward, earned or not (the operator's `cosmetics WHO on`, for trying them out):
+    a list in `meta`. It is laid over what an account owns where a look is chosen and shown; `unlocks`, the achievements
+    and the XP know nothing of it, so `off` leaves no trace (a look that isn't owned is not shown)."""
+    row = db.execute("SELECT value FROM meta WHERE key = 'cosmetics_lent'").fetchone()
+    return set(json.loads(row[0])) if row else set()
+
+
+def lend_write(db, aids):
+    db.execute("INSERT OR REPLACE INTO meta VALUES ('cosmetics_lent', ?)", (json.dumps(sorted(aids)),))
+
+
+def lend(aid, on):
+    """AID on or off that list."""
+    rec = records.RECORDS
+    with rec.mu, rec.tx():
+        lend_write(rec.db, lent(rec.db) | {aid} if on else lent(rec.db) - {aid})
+        owned_forget(aid)
 
 
 def look_json(acc):
@@ -552,14 +581,15 @@ def look_json(acc):
     levels is its number as text; number 0, everyone's, is left out. The level frame (round ACGAME) is the one chosen,
     else the highest level's, as the profile shows it (profiles.shown_frame); the plain one is left out."""
     prefs = getattr(acc, "prefs", None) or {}
-    have = owned(acc.id)
+    own = owned(acc.id)
+    have = own | LENT.get(acc.id, set())
     out = {k: prefs[k] for k in LOOK_KINDS if prefs.get(k) and (k, prefs[k]) in have}
     num = str(prefs.get("banner") or 0)
     if prefs.get("banner_id") and (BANNER_DB, prefs["banner_id"]) in have:
         out["banner"] = prefs["banner_id"]
     elif num != "0" and ("banner", num) in have:
         out["banner"] = num
-    frames = [f for _, f, _ in levels.FRAMES if ("frame", f) in have]
+    frames = [f for _, f, _ in levels.FRAMES if ("frame", f) in own]
     frame = prefs.get("frame") or ""
     frame = frame if ("frame", frame) in have or frame == levels.FRAME_PLAIN else frames[-1] if frames else ""
     if frame and frame != levels.FRAME_PLAIN:
@@ -598,4 +628,6 @@ def forget(db, aid):
     """A deleted account's (accounts.account_delete, in its transaction)."""
     for t in ("ach_steps", "ach_state", "ach_feats", "ach_friends", "ach_legacy"):
         db.execute(f"DELETE FROM {t} WHERE account_id = ?", (aid,))
+    if aid in lent(db):
+        lend_write(db, lent(db) - {aid})
     owned_forget(aid)

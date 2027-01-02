@@ -106,7 +106,7 @@ def adm_help(w, rest):
             "unban WHO | delete WHO | revoke WHO|all | expire WHO|all | maintenance MESSAGE | maintenance off | "
             "max-races N | races | end CODE|all | records ... (round LB1: `records help`) | packs [reload] (round "
             "TO) | social WHO | social clear-requests WHO (round S1) | replays ... (round RP2: `replays help`) | "
-            "ctm | ctm end WHO|all (round K17)   "
+            "ctm | ctm end WHO|all (round K17) | achievements WHO | cosmetics [WHO on|off]   "
             "(WHO: an account id, a rider name or discord:ID)")
 
 
@@ -468,6 +468,25 @@ def adm_achievements(w, rest):
         for i, v in got["list"].items() if v["step"] or v["n"])
 
 
+def adm_cosmetics(w, rest):
+    """`cosmetics WHO on|off`: WHO may wear every title, frame, banner, trail, nameplate, mark and card, to try
+    them out; nothing counts as earned, and off puts back what it owns. `cosmetics`: who has it."""
+    if records.RECORDS is None:
+        return "cosmetics: the records are off"
+    if not w:
+        with records.RECORDS.mu:
+            aids = achievement_store.lent(records.RECORDS.db)
+        return "cosmetics: on for " + (", ".join(
+            core.S.accounts[a].name or str(a) for a in sorted(aids) if a in core.S.accounts) or "nobody")
+    if len(w) < 2 or w[-1] not in ("on", "off"):
+        return "cosmetics: WHO on|off"
+    acc, why = find_one(" ".join(w[:-1]))
+    if acc is None:
+        return f"cosmetics: {why}"
+    achievement_store.lend(acc.id, w[-1] == "on")
+    return f"cosmetics {acc.name or acc.id}: {w[-1]}"
+
+
 def adm_social(w, rest):
     """`social WHO`: counts only (friends, requests in and out, blocks made, blocked by); `social clear-requests WHO`:
     the rider's outgoing requests dropped."""
@@ -527,7 +546,7 @@ ADMIN_COMMANDS = {"help": adm_help, "status": adm_status, "invite": adm_invite, 
                   "unban": adm_unban, "delete": adm_delete, "maintenance": adm_maintenance,
                   "max-races": adm_max_races, "races": adm_races, "records": adm_records, "packs": adm_packs,
                   "replays": adm_replays, "ranked": adm_ranked, "social": adm_social, "ctm": adm_ctm,
-                  "achievements": adm_achievements}
+                  "achievements": adm_achievements, "cosmetics": adm_cosmetics}
 
 
 # ---- the admin socket ----

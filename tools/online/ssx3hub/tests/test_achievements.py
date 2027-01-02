@@ -662,6 +662,31 @@ def achievements_self_test():  # noqa: C901
         with records.RECORDS.mu, records.RECORDS.tx():
             records.RECORDS.db.execute("DELETE FROM unlocks WHERE account_id = ? AND kind = 'frame'", (A.id,))
             achievement_store.owned_forget(A.id)
+        table = lambda: [tuple(r) for t in ("unlocks", "ach_steps", "xp_events", "levels")     # noqa: E731
+                         for r in records.RECORDS.db.execute(f"SELECT * FROM {t} ORDER BY 1, 2, 3, 4")]
+        before, plain = table(), profiles.profile_json(A, A.id, private=True)["private"]["owned"]
+        prefs = dict(A.prefs)
+        said = admin.ctl_command(f"cosmetics {A.id} on")
+        everything = profiles.profile_json(A, A.id, private=True)["private"]["owned"]
+        idle = achievement_store.look_json(A)
+        put(trail="prism", frame="last-chair", title="perfectionist", banner=9)
+        lent = achievement_store.look_json(A)
+        with records.RECORDS.mu:
+            other = "prism" not in profiles.owned_unlocks(records.RECORDS.db, B.id)["trail"]
+        with records.RECORDS.mu, records.RECORDS.tx():
+            levels.level_write(records.RECORDS.db, A.id, clock[0])
+        kept = achievement_store.look_json(A)
+        after = table()
+        admin.ctl_command(f"cosmetics {A.id} off")
+        check(f"cosmetics on: every reward can be worn, by this account only, and a level written keeps it "
+              f"({said}, {len(everything['trails'])}, {len(everything['banners'])}, {idle}, {lent}, {kept})",
+              said.endswith(": on") and len(everything["trails"]) == 8 and len(everything["banners"]) == 10
+              and idle == {"trail": "ember"} and lent == {"trail": "prism", "frame": "last-chair", "banner": "9"}
+              and kept == lent and other)
+        check("cosmetics off: as before, and nothing was ever counted as earned", achievement_store.look_json(A) == {}
+              and profiles.profile_json(A, A.id, private=True)["private"]["owned"] == plain
+              and [r[:3] for r in after] == [r[:3] for r in before])
+        A.prefs = prefs
         own = profiles.profile_json(A, A.id, private=True)
         line = next(x for x in own["private"]["xp_lines"] if x["reason"] == "achievement")
         check("the profile: the same object, the line's achievement, what is owned", own["achievements"]["shown"]
