@@ -509,7 +509,7 @@ def ranked_self_test():  # noqa: C901
         lj = ranked_queue.ranked_ladder_json("race", viewer=C.id)
         check("the ladder: placed riders by RP, you, few, no account id", lj["total"] == 4 and lj["few"]
               and [x["place"] for x in lj["rows"]] == [1, 2, 3, 4] and sum(x["you"] for x in lj["rows"]) == 1
-              and all(set(x) == {"place", "name", "deleted", "label", "rp", "matches", "wins", "you"}
+              and all(set(x) == {"place", "name", "deleted", "label", "rp", "matches", "wins", "you", "look"}
                       for x in lj["rows"]) and lj["rows"][0]["rp"] >= lj["rows"][-1]["rp"]
               and str(A.id) not in json.dumps(lj))
         check("the ladder: around, paging", len(ranked_queue.ranked_ladder_json("race", around=B.id)["around"]) >= 3
@@ -784,7 +784,7 @@ def ranked_self_test():  # noqa: C901
             lad = json.loads(resp.read())
         check("GET /v1/ranked/race: 6 placed riders, few, no account id", lad["total"] == 6 and lad["few"]
               and sorted(x["name"] for x in lad["rows"]) == [f"Bot_{c}" for c in "ABCDEF"]
-              and all(set(x) == {"place", "name", "deleted", "label", "rp", "matches", "wins", "you"}
+              and all(set(x) == {"place", "name", "deleted", "label", "rp", "matches", "wins", "you", "look"}
                       for x in lad["rows"]))
         live = snap()
         said = []

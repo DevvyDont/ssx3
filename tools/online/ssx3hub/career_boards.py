@@ -317,7 +317,8 @@ def ctm_progress_row(r, viewer=None):
     K18: the account's value, whichever riders earned it)."""
     name, deleted = records.rider_shown(r["account_id"], "")
     return {"rank": r["rank"], "name": name, "deleted": deleted, "value": r["value"],
-            "at": records.iso(r["reached_at"]), "you": viewer is not None and r["account_id"] == viewer}
+            "at": records.iso(r["reached_at"]), "you": viewer is not None and r["account_id"] == viewer,
+            "look": {} if deleted else achievement_store.look_of(r["account_id"])}
 
 
 def ctm_progress_meta(board, rows, of):

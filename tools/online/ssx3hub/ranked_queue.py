@@ -625,11 +625,13 @@ def ranked_ladder_json(ladder, season=None, viewer=None, page=1, limit=50, aroun
     ids = [r["account_id"] for r, _ in shown]
     first = (page - 1) * limit
     out = {"ladder": ladder, "season": sj, "total": len(out_rows), "page": page, "limit": limit,
-           "rows": out_rows[first:first + limit], "few": len(out_rows) < ranked_rating.RANKED_FEW, "around": None,
+           "rows": [], "few": len(out_rows) < ranked_rating.RANKED_FEW, "around": None,
            "seasons": seasons}
+    look = lambda a, b: [dict(x, look=achievement_store.look_of(i)) for x, i in zip(out_rows[a:b], ids[a:b])]
+    out["rows"] = look(first, first + limit)
     if around is not None:
         k = ids.index(around) if around in ids else None
-        out["around"] = [] if k is None else out_rows[max(0, k - 2):k + 3]
+        out["around"] = [] if k is None else look(max(0, k - 2), k + 3)
     return out
 
 

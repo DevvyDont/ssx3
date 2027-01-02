@@ -1022,6 +1022,14 @@ def records_paging(arg):
     return ((number("page", 1, 1, 100000) - 1) * limit if arg("page") else number("offset", 0, 0, 10 ** 7)), limit
 
 
+def board_row_json(r, viewer=None, admin=False):
+    """One row of a board everyone sees: row_json's, with what its rider shows now (round ACWEB); not for ADMIN's read."""
+    out = row_json(r, viewer, admin)
+    if not admin:
+        out["look"] = {} if out["deleted"] else achievement_store.look_of(r["account_id"])
+    return out
+
+
 def boards_json(epoch=None, top=0):
     """GET /v1/records: every board with its entries in EPOCH (default: the current), and the epochs. Round WLB: TOP
     (`top=`, 1-3; 0 none) gives each board `top`, its first TOP rows as its own page's (`[]` for an empty board; never
@@ -1032,7 +1040,7 @@ def boards_json(epoch=None, top=0):
     if top:
         tops = RECORDS.tops(epoch, top)
         for b in boards:
-            b["top"] = [row_json(r) for r in tops.get(b["id"], [])]
+            b["top"] = [board_row_json(r) for r in tops.get(b["id"], [])]
     return {"epoch": epoch, "epochs": RECORDS.epochs(), "boards": boards}
 
 
@@ -1055,14 +1063,14 @@ def board_json(board, epoch=None, offset=0, limit=25, viewer=None, around=None, 
     if admin:
         rows = sorted(list(rows) + list(RECORDS.removed_runs(board, epoch)), key=lambda r: (r["sv"], r["at"], r["id"]))
     out = {"board": board_meta(board, epoch), "epoch": epoch, "total": len(rows), "offset": offset, "limit": limit,
-           "rows": [row_json(r, viewer, admin) for r in rows[offset:offset + limit]], "around": None,
+           "rows": [board_row_json(r, viewer, admin) for r in rows[offset:offset + limit]], "around": None,
            "viewer_row": None}
     if around is not None:
         k = next((i for i, r in enumerate(rows) if r["account_id"] == around and r["rank"] is not None), None)
-        out["around"] = [] if k is None else [row_json(r, viewer, admin) for r in rows[max(0, k - 2):k + 3]]
+        out["around"] = [] if k is None else [board_row_json(r, viewer, admin) for r in rows[max(0, k - 2):k + 3]]
     if viewer is not None:
         mine = next((r for r in rows if r["account_id"] == viewer and r["rank"] is not None), None)
-        out["viewer_row"] = row_json(mine, viewer, admin) if mine else None
+        out["viewer_row"] = board_row_json(mine, viewer, admin) if mine else None
     return out
 
 

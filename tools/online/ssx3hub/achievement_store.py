@@ -567,6 +567,13 @@ def look_json(acc):
     return out
 
 
+def look_of(aid):
+    """What account AID shows now, for a row that knows only the id (boards, races, ladders): {} for an AI rider and a
+    deleted account. Never call it with the records' lock held: owned() takes it."""
+    acc = core.S.accounts.get(aid) if aid is not None else None
+    return {} if acc is None else look_json(acc)
+
+
 def shown_ok(db, aid, ids):
     """Whether IDS are up to three different achievements (or special ones) AID has."""
     have = {k[0] for k in steps_of(db, aid)} | {r[0] for r in db.execute(

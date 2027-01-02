@@ -601,6 +601,23 @@ def achievements_self_test():  # noqa: C901
         put(banner_id="start-gate", title="touch-snow", shown=["touch-snow", "going-up"])
         check("the look: the banner chosen, nothing else", achievement_store.look_json(A) == {"banner": "start-gate"}
               and lobbies.member_json(A)["look"] == api.me_json(A)["look"] == {"banner": "start-gate"})
+        # the website's rows (round ACWEB): boards, races, ladders; nothing for an AI rider and a deleted account
+        mark = {"banner": "start-gate"}
+        brow = q("SELECT board FROM runs WHERE account_id = ? AND removed_at IS NULL", A.id)
+        rows = [x for x in records.board_json(brow[0]["board"], limit=100)["rows"]] if brow else []
+        rk = q("SELECT run_key FROM race_riders WHERE account_id = ? LIMIT 1", A.id)[0]["run_key"]
+        riders = [(r["account_id"], internal_api.race_rider_json(r)["look"])
+                  for r in records.RECORDS.race_riders([rk])[rk]]
+        check(f"rows: what each rider shows on a board and in a race ({len(rows)}, {len(riders)})",
+              [x["look"] for x in rows if x["name"] == A.name] == [mark] and len(riders) > 1
+              and dict(riders)[A.id] == mark and all(lk == {} for i, lk in riders if i != A.id))
+        gone = core.S.accounts.pop(A.id)
+        try:
+            after = [x for x in records.board_json(brow[0]["board"], limit=100)["rows"] if x["deleted"]]
+            check("rows: a deleted rider shows nothing", len(after) == 1 and after[0]["look"] == {}
+                  and achievement_store.look_of(A.id) == achievement_store.look_of(None) == {})
+        finally:
+            core.S.accounts[A.id] = gone
         with records.RECORDS.mu, records.RECORDS.tx():          # (a trail, earned the long way: gold in every peak run)
             achievement_store.step_put(records.RECORDS.db, A.id, ("long-way-down", 2), clock[0])
             levels.level_write(records.RECORDS.db, A.id, clock[0])

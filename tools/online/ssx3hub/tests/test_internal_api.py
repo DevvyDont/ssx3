@@ -137,7 +137,7 @@ def internal_self_test():
         check(f"--internal-uid: another uid closed at once, its own answered ({st3})", closed and st3 == 200)
         st, d, _ = call("GET", "/i/v1/status")
         check("status", st == 200 and d["internal_writes"] is True and d["records"]["epoch"] == "alpha"
-              and d["accounts"] == 60 and d["maintenance"]["on"] is False and "status" in d)
+              and d["achievements"] == 1 and d["accounts"] == 60 and d["maintenance"]["on"] is False and "status" in d)
         internal_api.INTERNAL["writes"] = False
         st, d, _ = call("POST", "/i/v1/accounts/1002/kick")
         check("writes off: 403 writes_off", st == 403 and d["error"] == "writes_off")

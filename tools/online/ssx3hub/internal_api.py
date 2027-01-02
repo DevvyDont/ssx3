@@ -17,7 +17,7 @@ import urllib.parse
 import urllib.request
 
 from . import (
-    accounts, achievement_store, admin, api, career, career_boards, core, courses, discord_signin, http_server,
+    accounts, achievement_list, achievement_store, admin, api, career, career_boards, core, courses, discord_signin, http_server,
     levels, profiles, races, ranked_queue, records, replays, signin, social)
 
 
@@ -167,10 +167,11 @@ def account_json(acc, detail=False, discord=False):
     return out
 
 
-def race_rider_json(r, heats=None, runs=None):
+def race_rider_json(r, heats=None, runs=None, look=True):
     """A recorded race's rider, AI and DNF too: `name` and `deleted` through rider_shown (as the boards), and
     `name_at_time`, the name it raced under ("Deleted rider" for a deleted account). HEATS / RUNS (one race's read):
-    its heats, and its runs on the board (removed ones left out)."""
+    its heats, and its runs on the board (removed ones left out).
+    LOOK: with what the rider shows now (not in an export)."""
     ch = r["character"] if r["character"] is not None else -1
     if r["account_id"] is None:
         name = then = r["name_at_time"] or "AI rider"
@@ -183,6 +184,8 @@ def race_rider_json(r, heats=None, runs=None):
            "place": r["place"] or 0,
            "finished": bool(r["finished"]), "dnf": bool(r["dnf"]), "auto": bool(r["auto"]), "time_ms": r["time_ms"],
            "score": r["score"], "match_total": r["match_total"]}
+    if look:
+        out["look"] = {} if deleted else achievement_store.look_of(r["account_id"])
     if heats is not None:
         out["heats"] = [{"heat": h["heat"], "place": h["place"] or 0, "value": h["value"], "dnf": bool(h["dnf"]),
                          "auto": h["auto"] == 1} for h in heats if h["slot"] == r["slot"]]
@@ -301,7 +304,7 @@ def export_json(acc):
                      "removed": None if r["removed_at"] is None else {"at": records.iso(r["removed_at"]),
                                                                        "reason": r["removed_reason"]}}
                     for r in runs],
-           "races": [dict(race_rider_json(x), run_key=x["run_key"],
+           "races": [dict(race_rider_json(x, look=False), run_key=x["run_key"],
                           started_at=records.iso(race["started_at"]) if race else None,
                           outcome=race["outcome"] if race else "", event=race["event"] if race else "",
                           track=records.track_json(race) if race else None) for x, race in rides],
@@ -355,7 +358,7 @@ def export_json(acc):
 def internal_status():
     """GET /i/v1/status: /v1/status's payload, the builds and data accepted, maintenance, the race cap, uptime."""
     builds = [] if core.ARGS.builds in ("", "*") else core.ARGS.builds.split(",")
-    return {"status": api.status_json(), "internal_writes": INTERNAL["writes"], "alpha": bool(core.ARGS.alpha),
+    return {"achievements": achievement_list.LIST["set"], "status": api.status_json(), "internal_writes": INTERNAL["writes"], "alpha": bool(core.ARGS.alpha),
             "builds": [{"id": b, "label": core.build_label(b)} for b in builds], "builds_any": not builds,
             "data": [] if core.ARGS.data in ("", "*") else core.ARGS.data.split(","),
             "maintenance": {"on": bool(core.S.maintenance), "message": core.S.maintenance},
