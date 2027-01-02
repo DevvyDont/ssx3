@@ -1643,6 +1643,28 @@ an ended event's notice, no notice says "race", the Gaps / Times tabs under `eve
 signed-in rider on the event's Times view. The game's own words (the hub's menus, the hub's messages) are listed in
 notes/TODO.md (private notes) for a later sweep.
 
+### 6.20 The achievements (round ACWEB, 2027-01-01; HUB.md 96, 97)
+
+- **The list** is generated: `tools/online/gen_achievements.py` writes the game's table and the site's
+  (`Components/Site/AchievementList.g.cs`) from the hub's `achievements.json`; `--check` is in the contract tests and
+  the hub's self-test. `AchievementText.cs` has the rules: order, groups, numbers, pictures.
+- **Pages:** `/achievements` (everyone, signed out too; each step's sign, goal, rewards and XP; "Coming later" on what
+  can't be earned yet); `/riders/{name}/achievements` (`?group=`; cached 2 min by group). The profile has the 100 %
+  bar, a Track Packs game's bar only with a step done in it (the hub doesn't say who has a pack), the chosen ones,
+  Last Chair's crest, and on the rider's own the three nearest and the last ten XP gains.
+- **Worn:** nameplate (the profile's head panel), banner, frame, title and mark on the profile; the mark after the name
+  on boards, podiums, ladders, career boards, the index and event results (`RiderMark`), from a row's `look`.
+- **Hidden stats:** the hub sends the done ones only, without dates; the page says "Done".
+- **An older hub** sends no `achievements` or `look`: the parts are absent and the rider's page is a 404.
+- **From the hub** (landed with it; optional in the contract, an older hub omits them): `look` in the rows of boards, ladders, career
+  boards and races (empty for a deleted rider), and `achievements` (the list's `set`) in `/i/v1/status`, which shows the menu's
+  "Achievements". Not in an export, the admin's run reads or a profile's best runs: the contract tests caught it there.
+- **Cache-Control:** a request that renewed the session got the cookie handler's "no-cache,no-store" in place of the
+  site's `no-store`: nothing was ever cacheable, but the two disagreed. `UsePrivateNoStore` now stands before the
+  authentication, so it has the last word, and every signed-in page is `no-store`.
+- **Tests:** AchievementPageTests (components), AchievementTests (contract), AchievementsTests (e2e, on a hub of its
+  own with `tests/Shared/seed_achievements.py`).
+
 ## 7. Security, privacy and operations
 
 **Target:** OWASP ASVS 4.0 level 2. Keep a checklist in `ssx3/web/SECURITY.md` and walk it before WB7.
