@@ -970,12 +970,13 @@ void LabelMark(cOVStateHUD1P* h, int slot, const char* label, float x, float y, 
 }
 
 /** A tag's text with a dark edge all round (the HUD's shadow lies at one side: lost on bright snow). */
-void Outlined(cOVStateHUD1P* h, const char* a, float x, float y, float scale, const unsigned char rgb[3], float alpha)
+void Outlined(cOVStateHUD1P* h, const char* a, float x, float y, float scale, const unsigned char rgb[3], float alpha,
+              float edge = 1.0f)
 {
     static const float kAt[4][2] = {{-1.0f, -1.0f}, {1.0f, -1.0f}, {-1.0f, 1.0f}, {1.0f, 1.0f}};
     const unsigned char dark[3] = {0, 16, 40};
     for (int i = 0; i < 4; i++)
-        Text(h, a, x + kAt[i][0], y + kAt[i][1], scale, dark, alpha * 0.7f, kTagLayer);
+        Text(h, a, x + edge * kAt[i][0], y + edge * kAt[i][1], scale, dark, alpha * 0.7f, kTagLayer);
     Text(h, a, x, y, scale, rgb, alpha, kTagLayer);
 }
 
@@ -1004,8 +1005,9 @@ void MarkLog(const PcEdgeMarkOut& o, float dt, float dist)
 void PartnerMark(cOVStateHUD1P* h, cAI* ai, int ri, const cRider* r, const cRider* me, const float c[3], float x,
                  float y, const float p[3], const float toLayout[4][4], int away, float fade)
 {
-    const float kEdgeScale = 0.66f, kFarScale = 0.6f, kLine = 27.0f;    // (a line's height at scale 1)
-    const float kArrow = 11.0f, kArrowSize = 8.0f;                      // (the arrow under the last line, its size)
+    const float kSize = 0.5f;                                           // (the whole marker's, of round COSCREEN's)
+    const float kEdgeScale = kSize * 0.66f, kFarScale = kSize * 0.6f, kLine = 27.0f;    // (a line's height at scale 1)
+    const float kArrow = kSize * 11.0f, kArrowSize = kSize * 8.0f;      // (the arrow under the last line, its size)
     static unsigned long long last;
     float dist = c[2];
     if (me) {
@@ -1031,7 +1033,7 @@ void PartnerMark(cOVStateHUD1P* h, cAI* ai, int ri, const cRider* r, const cRide
     in.near = 100.0f;
     in.halfW = 320.0f * PcUiWidth() / 1440.0f;          // (pc/ui's canvas is 1080 high)
     in.halfW = in.halfW < 320.0f ? 320.0f : in.halfW;
-    in.textW = wide < 24.0f ? 24.0f : wide;
+    in.textW = wide < kSize * 24.0f ? kSize * 24.0f : wide;
     in.textH = kLine * kEdgeScale;
     in.under = kArrow + kArrowSize;
     in.sign = PcCtmSignBottom();
@@ -1049,7 +1051,7 @@ void PartnerMark(cOVStateHUD1P* h, cAI* ai, int ri, const cRider* r, const cRide
     // over the rider: a tag's size near by, and from the tags' fading distance on larger again, with the distance
     float far = (c[2] - kFadeFrom) / (kFar - kFadeFrom);
     far = away || far > 1.0f ? 1.0f : far < 0.0f ? 0.0f : far;
-    const float near = c[2] < kNear ? 1.0f : kNear / c[2], tag = kTagScale * (near < 0.55f ? 0.55f : near);
+    const float tag = kSize * kTagScale;                // (no smaller with the distance: it would not read)
     const float over = tag + (kFarScale - tag) * far, scale = over + (kEdgeScale - over) * o.edge;
     const float two = far + (1.0f - far) * o.edge, alpha = (away ? 0.75f : 0.95f) * fade * o.shown;
     // (from the point up: the arrow, the distance, the name; at the edge the two lines round the middle, the arrow
@@ -1063,10 +1065,11 @@ void PartnerMark(cOVStateHUD1P* h, cAI* ai, int ri, const cRider* r, const cRide
         GfxWorldMarkBegin(&sMark, at, flat);
     else
         GfxWorldMarkBegin(&sMark, p, toLayout);
-    Outlined(h, label, o.x, o.y - up, scale, rgb, alpha);
+    const float kEdge = 0.6f;                           // (the dark edge: thinner round small letters)
+    Outlined(h, label, o.x, o.y - up, scale, rgb, alpha, kEdge);
     LabelMark(h, SlotOf(ai, r), label, o.x, o.y - up, scale, alpha);
     if (two > 0.0f)
-        Outlined(h, line, o.x, o.y - up + kLine * scale, scale, white, alpha * two);
+        Outlined(h, line, o.x, o.y - up + kLine * scale, scale, white, alpha * two, kEdge);
     ArrowHead(o.x, o.y - up + kLine * scale * two + kArrow, o.dirX, o.dirY, kArrowSize, rgb, alpha);
     GfxWorldMarkEnd();
 }
