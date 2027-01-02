@@ -4070,12 +4070,15 @@ netgame.cpp at the end of each tick it simulates). Counting only: it reads the r
 log. A client and the replay viewer never run it; a re-run of an input log (SSX3_NET_REPLAY) does, with the same lines.
 
 ```
-[feat] heat H slot S: hands_ms N, air_ms N, rail_cm N, ubers N, supers N, monsters HEX, falls N, resets N, snow N, top_cms N
+[feat] heat H slot S: hands_ms N, air_ms N, rail_cm N, ubers N, supers N, monsters HEX, falls N, resets N, snow N, top_cms N, score N, ms N
 [feat] slot S at location L, tick T, by ride|transport|start
+[feat] career slot S file PATH
 ```
 
 - **When:** the first once a minute and at the heat's end, with the heat's numbers so far: the last line of a heat and slot
-  counts. A Free Ride and a career segment are heat 1 from start to end, a co-op event's heats included. The second in Free
+  counts. Since round ACLIVE also, for that slot alone and at most once a second, after the first uber, a monster trick, Touch
+  Snow, a new top speed from 100 km/h on, another 10,000 points, or a new location in Free Ride: the hub tells it in the ride
+  (HUB.md 98). A Free Ride and a career segment are heat 1 from start to end, a co-op event's heats included. The second in Free
   Ride only, at each change of a rider's location.
 - **Never twice:** the server simulates each tick once (it never rolls back). The game's own totals (`tRiderStats`) go back
   to zero at a heat's start, a Free Ride's reset and a career's next part (`SumTick` falls then); the counters add what each
@@ -4095,6 +4098,10 @@ log. A client and the replay viewer never run it; a re-run of an input log (SSX3
 - **snow:** a wipeout without the board, under 1 km/h, its recovery not finished, then the automatic reset.
 - **top_cms:** the speed on the snow after 60 ticks there in a row. In the air, on rails and in a fall every rider is held to
   the same 3,333 cm/s (120 km/h), which each long drop reaches.
+- **score** (round ACLIVE): the most points the player had in the heat, up to the bot's first tick in it. **ms:** the slot's ticks in
+  the heat so far, the bot's too (hands_ms is a part of it). A hub of 0.10.7 skips both.
+- **career** (round ACLIVE): the career's world only: a copy of the slot's career as it is now, when something an achievement
+  reads has changed. Not a commit (CTM3_TECH.md): nothing stores it.
 - **by ride:** the rider rode through the location's gate; by transport: a Transport, or the bot drove at the gate or for more than
   a tenth of the way; by start: the ride's start or a reset to it.
 

@@ -2111,9 +2111,13 @@ the ribbon's ring, the race and its hash are untouched.
   their order.
 - **The shape:** the rows doubled along a Catmull-Rom curve, turned to the camera (the cross product of the way and the view;
   the board's up when seen along its own line), in up to 7 strips side by side between 8 lines (`Lanes`): a deep colour at the
-  sides, a bright middle, soft edges. Past 11 m it keeps its width on the screen (to 3.5 times); nearer than the rider it gets no
+  sides, a bright middle, soft edges. Past 11 m it keeps its width on the screen (to 2.5 times); nearer than the rider it gets no
   wider on the screen and fades out between 2.4 m and 0.8 m from the camera. Where it is between the camera and its rider 0.3 of
   it stays, so that one sees the rider.
+- **Toned down for 0.10.8:** the first ones were 92 to 100 % opaque and drew the eye from the ride. All are now drawn at half
+  the opacity (`kPaint`) and half the width (`kThin`), fade evenly toward the tail and grow with the distance to 2.5 times only;
+  light runs along Platinum, Gold and Prism at about half the speed, Gold has no sparks, the curtain of Northern Lights is half as tall.
+  The Rewards page's preview keeps the full opacity and width (it has to show which is which).
 - **The eye** is where x, y and w of the immediate view matrix are all 0 (`GfxRibbonEye`).
 - **Frame pacing:** every strip has a key of its own (`GfxStripKey`: slot, side, lane): strips side by side from one call site
   would else be paired with a neighbour's.

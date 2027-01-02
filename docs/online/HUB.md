@@ -6337,7 +6337,8 @@ removed run and `--xp-rebuild`, one way for all.
   `achievements WHO` shows a rider's.
 - **XP** is one line `achievement` in race.results, for all steps of that event together, and a line each in the profile
   (`achievement: {id, step}`, no run_key).
-- **News** (`achievements.new`) waits while an event runs and comes after race.results; again on each new event stream until
+- **News** (`achievements.new`) waits while an event runs and comes after race.results (but for what was earned in the
+  ride: section 98); again on each new event stream until
   the game has called `seen`. The history is one message with `history: true`. An undone void is no news.
 - **What the lodges sell** (Walk-in Closet) comes from the box's own disc: at the first start the release's server lists
   each rider's shop, ten jobs of about 5 s in the background; kept in results.db (`career_sold`), never in git. Until then that
@@ -6363,6 +6364,11 @@ The hub answers after its start's work is done. The XP work is faster because Re
 **Tests:** `test_achievements.py`: every step just missed and just earned (those without a number too, with one set), what counts
 for nothing, then the whole way through the hub.
 
+**Every reward for one account, to try them out (round TRAILTONE, 2027-01-02):** `ssx3-ops admin cosmetics WHO on|off`; `cosmetics` says
+who has it. The account ids are in `meta` (`cosmetics_lent`). It is laid over what the account owns where a look is chosen and shown
+(`achievement_store.look_json`, `profiles.owned_unlocks`); `unlocks`, the achievements, the XP and the level know nothing of it. Off: a chosen
+reward that isn't owned is not shown any more, the choice itself stays. A hub before 0.10.8 ignores the entry.
+
 ## 97. Achievements in the game (round ACGAME, 2027-01-01)
 
 The pages and why: ACHIEVEMENTS.md (private notes) 9. Here where things are and what to know before changing them.
@@ -6377,7 +6383,50 @@ The pages and why: ACHIEVEMENTS.md (private notes) 9. Here where things are and 
   party card, the loading cards, the results behind the hub, the scene's tags, and over the riders (`pc/net/spectate.cpp`:
   the mark there is drawn with the game's renderer, as pc/ui's pictures don't move with a rider between two ticks).
 - **The message** (`pc/hub/achnews.cpp`): drawn last by the hub's pages, the lobby, the career's page and the loading
-  screens; no other code draws it, so it can't come in a ride. `seen` goes out after 1.5 s on the screen; a shorter showing
+  screens. In a ride it is another, much smaller one (section 98). `seen` goes out after 1.5 s on the screen; a shorter showing
   counts as none. Rewards an achievement gives have no "unlocked" toast of their own.
 - **Older hub:** no `achievements` in the profile: the page says so, Rewards still list what is owned.
 - **Tests:** `SSX3_HUB_TEST` step `wear:KIND:ID` (no ID: off); `hide:1|0` as before.
+
+## 98. Achievements in the ride (round ACLIVE, 2027-01-02)
+
+Which achievements, and why those: ACHIEVEMENTS.md (private notes) 17.
+
+**The way of a step.**
+1. The race server writes the rider's `[feat]` line within a second of anything a step may hang on (SESSION.md 45).
+2. The ride's thread in the hub reads its server's log every 0.25 s as before; `achievement_live.Live` takes the new lines and
+   holds them against the rider's counters and steps, kept in memory from the ride's first line. The file is not touched
+   and no lock held until a step is reached. Only the riders of a new line are looked at.
+3. **Stored first** (`achievement_store.live_bank`, one transaction): a row in `ach_live` with everything the ride has given by then,
+   the counters, the steps, their XP and rewards.
+4. **Then told**: `achievements.new` with `"ride": true`, now instead of after the results. Only to a game that names
+   `achlive` in X-SSX3-Features; an older one gets the step after the event, as always.
+
+**Counted once.** `ach_live` holds the facts of the ride so far, `live_facts`; the event's end adds only what its own facts have beyond
+them (`beyond`), and a second step in the same ride likewise. A working-out again (void, undo, rebuild, `RULES_VERSION`) goes the same
+way: the rows at their own time, then the rest at the event's end. A void or a removed run takes the event's rows too.
+A ride whose end is never recorded (the game closed, the server dead, the hub stopped) keeps its rows, nothing else.
+
+**The signature** of an account (`ach_state.sig`) gets `|L`, its rows, only once it has one: the accounts of before are not worked out
+again, and RULES_VERSION stays 1, as what an event gives at its end is the same.
+
+**A career's world** has no events; its achievements read the saved career, which is stored every five minutes. The server
+writes the career as it is now beside the commits (`[feat] career slot S file PATH`, out/now-sS.ssx3car) when a collectible, a challenge, a
+place, a feat or a trophy has changed (looked at twice a second). The hub checks it as a commit and reads the rules from it; it
+never stores it. Those steps stay even if the server dies before the next commit and the career goes back: the career's steps
+always stay. More commits instead would have changed the ride: their count is simulation state.
+
+**The results** leave out the steps told in the ride (their XP is paid), but a level or a reward they brought is in
+`level_up` and `unlocked` as before (`live_xp`).
+
+**The game:** ride news goes past the ring of hub events, which nothing empties during a ride (`PcHubBackend::achRide`), and
+`pc/net/spectate.cpp` asks for it only on a frame that draws the rider's own HUD. `seen` after 1.5 s on the screen, as in the
+menus; what was not seen joins the menus' message.
+
+**The way back.** A hub of 0.10.7 starts on the new file and leaves `ach_live` alone. It knows an event only by its end: a
+step of a ride that was quit can go there when it works an account out again, and comes back, unsaid, with the next start of
+this hub. The career's stay.
+
+**Tests:** `test_achievement_live.py`: each kind one short, then reached; quit, hub stopped, rebuilt, worked out again; counted once;
+told once; voids. `tools/online/ach_ride_check.py`: the same through real servers and two games (a Race, a Slopestyle, a Free Ride, the
+co-op career), with pictures on Windows.
