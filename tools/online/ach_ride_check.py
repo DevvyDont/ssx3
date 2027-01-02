@@ -22,7 +22,6 @@ import career_rec as CR  # noqa: E402
 import ctm_session as S  # noqa: E402
 
 TOAST = r"ui: achievements: in the ride: (\S+)"
-SHOWN = []                                      # (client, achievement): what its game said in a ride
 
 
 def steps(r, name):
@@ -60,18 +59,10 @@ def watch(r, c, since, secs, want=1, shot="toast"):
         ms = c.log.all(TOAST, since)
         if len(ms) > len(got):
             got.append(ms[len(got)].group(1))
-            SHOWN.append((c.name, got[-1]))
             time.sleep(0.6)
             c.shot(f"{shot}_{got[-1]}")
         time.sleep(0.1)
     return got
-
-
-def late(r, c, since):
-    """The hub's stored-to-shown time: each step's server line, hub line and client line are in the logs; here only the
-    count of what was told twice."""
-    said = [m.group(1) for m in c.log.all(TOAST, since)]
-    return len(said) == len(set(said)), said
 
 
 def event(r, rules, label, primed, want, secs):
@@ -106,7 +97,8 @@ def quit_at_once(r, label, got):
     r.hub_start()
     _, now = steps(r, a.name)
     ids = {i for i, _ in now}
-    r.step(f"{label}: the game and the hub killed: the steps are there", got and set(got) <= ids and set(had) <= set(now),
+    r.step(f"{label}: the game and the hub killed: the steps are there",
+           got and set(got) <= ids and set(had) <= set(now),
            ", ".join(f"{i} {s}" for i, s in sorted(now)))
 
 
@@ -126,9 +118,9 @@ def whole(r):
     r.step("the race ends", r.until(lambda: r.hublog.find(r"race \d+: the server exited"), 400, 1.0), "")
     m = r.until(lambda: a.log.find(r"ui: achievements: the message: .*", since[a.name]), 120, 0.5)
     a.shot("after_the_race")
-    once, said = late(r, a, since[a.name])
+    said = [x.group(1) for x in a.log.all(TOAST, since[a.name])]
     news = [x.group(0) for x in a.log.all(r"achievements: \d+ new.*|ui: achievements: .*", since[a.name])]
-    r.step("each step told once", once and m and not any(i in m.group(0) for i in got), " | ".join(news))
+    r.step("each step told once", len(said) == len(set(said)) and m and not any(i in m.group(0) for i in got), " | ".join(news))
 
 
 def trick(r):

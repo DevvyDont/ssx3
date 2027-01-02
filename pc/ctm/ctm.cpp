@@ -353,8 +353,8 @@ void Commit(int p, int kind, int tick, const char* why)
 
 /**
  * Round ACLIVE: the career as it is now beside the commits, for what it earns in the ride (docs/online/HUB.md 98), when
- * something an achievement reads has changed: collectibles, challenges, places, feats, trophies. Not a commit: the count
- * of those is simulation state, this is the writer's own, and the hub never stores it as the career.
+ * something an achievement reads has changed: collectibles, challenges, places, feats, trophies. Not a commit: the
+ * count of those is simulation state, this is the writer's own, and the hub never stores it as the career.
  */
 struct Now {
     unsigned int print[kCareers];   ///< of what the career had when last looked at (0: not yet)

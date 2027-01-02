@@ -19,8 +19,8 @@
 // Bot time: a tick the server's bot drove counts for nothing. And what the bot began is not the player's: after the
 // bot, tricks, falls and resets count again from the first tick the rider is plainly on the ground.
 //
-// When the lines go out (round ACLIVE; docs/online/HUB.md 98): the hub tells a step in the ride, so what one may hang on
-// (the first uber, a monster trick, Touch Snow, a new top speed, points, a course reached) is written within a second,
+// When the lines go out (round ACLIVE; docs/online/HUB.md 98): the hub tells a step in the ride, so what one may hang
+// on (the first uber, a monster trick, Touch Snow, a new top speed, points, a course reached) is written within a second,
 // the slow counts (air, rails, hours) with the line each minute.
 #include <stdio.h>
 #include <string.h>
@@ -66,7 +66,7 @@ struct Slot {
     float topCms;
     int ridden;                 ///< ticks on the snow in a row
     unsigned int ticks;         ///< the heat's so far for this slot, the bot's too
-    int score;                  ///< the most points its player had in the heat: none counted from the bot's first tick on
+    int score;                  ///< the most points its player had in the heat, before the bot's first tick in it
     int botRode;
     int told, toldTop, toldScore;   ///< in its last line: the steps' counts (News), the speed, the points
     unsigned int toldAt;        ///< s.ticks at that line (0: none yet)
