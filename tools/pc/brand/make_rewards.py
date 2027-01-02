@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Round ACART (docs/online/ACHIEVEMENTS.md 1, 6): the achievements' art, original, beside make_ranks.py's.
+"""Round ACART (ACHIEVEMENTS.md (private notes) 1, 6): the achievements' art, original, beside make_ranks.py's.
 
 One source for the game and the website, as there: every picture is a list of flat shapes drawn here, and written twice:
   - the website's SVGs under web/src/Ssx3Web/wwwroot/art/ (each listed in web/ART.md: --art-list prints the lines):

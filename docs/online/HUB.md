@@ -6359,3 +6359,22 @@ The hub answers after its start's work is done. The XP work is faster because Re
 
 **Tests:** `test_achievements.py`: every step just missed and just earned (those without a number too, with one set), what counts
 for nothing, then the whole way through the hub.
+
+## 97. Achievements in the game (round ACGAME, 2027-01-01)
+
+The pages and why: ACHIEVEMENTS.md (private notes) 9. Here where things are and what to know before changing them.
+
+- **The tables** (`pc/hub/achievements.inc`) are generated: `python3 tools/online/gen_achievements.py` after any change of
+  achievements.json or levels.py; `--check`, and the hub's self-test, fail when they differ. The game never gets names or texts
+  from the hub. An id it doesn't know: an achievement is left out, a reward shows its id's words ("Gold Racer").
+- **The pages:** `pc/hub/hubachpage.cpp`, two sections of the profile (`hubprofile.cpp`). Coming back from a list with the pad goes to
+  the entry that is open, not the one beside the row.
+- **What riders wear** (`pc/hub/hubach.cpp`): every `look` the hub sends is kept by rider name (160 names, the oldest goes),
+  because results, loading cards and the names over the riders know names only. Used by the rosters, Last match, Friends, the
+  party card, the loading cards, the results behind the hub, the scene's tags, and over the riders (`pc/net/spectate.cpp`:
+  the mark there is drawn with the game's renderer, as pc/ui's pictures don't move with a rider between two ticks).
+- **The message** (`pc/hub/achnews.cpp`): drawn last by the hub's pages, the lobby, the career's page and the loading
+  screens; no other code draws it, so it can't come in a ride. `seen` goes out after 1.5 s on the screen; a shorter showing
+  counts as none. Rewards an achievement gives have no "unlocked" toast of their own.
+- **Older hub:** no `achievements` in the profile: the page says so, Rewards still list what is owned.
+- **Tests:** `SSX3_HUB_TEST` step `wear:KIND:ID` (no ID: off); `hide:1|0` as before.

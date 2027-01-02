@@ -314,7 +314,7 @@ const char* PcUiArtFrame(const char* frame, unsigned int* fill, unsigned int* li
 /** Banner @p banner's colours (0-5 the slot colours, 6-9 at levels 15-45; others: 0), left and right. */
 void PcUiArtBanner(int banner, unsigned int* left, unsigned int* right);
 
-// ---- round ACART: the achievements' art (pc/ui/uirewards.cpp; tools/pc/brand/make_rewards.py; docs/online/ACHIEVEMENTS.md
+// ---- round ACART: the achievements' art (pc/ui/uirewards.cpp; tools/pc/brand/make_rewards.py; ACHIEVEMENTS.md (private notes)
 // 1, 6): every picture reward of tools/online/ssx3hub/achievements.json by its id there. Each call draws and returns 1,
 // or draws nothing and returns 0 for an id it doesn't know (0 and "" too) or before the atlas is ready. The new level
 // frames (four-corners, compass, everest, last-chair) are PcUiArt's and PcUiArtFrame's, as the others. ----
