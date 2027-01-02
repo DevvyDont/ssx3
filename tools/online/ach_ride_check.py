@@ -123,7 +123,7 @@ def whole(r):
     r.begin()
     log, since, got = event(r, "rules:loc=0/heats=1", "Race at Snow Jam", {"air": 599500}, 1, 150)
     a = r.a1
-    r.step("the race ends", r.until(lambda: r.hublog.find(r"race \d+: (finished|results)"), 400, 1.0), "")
+    r.step("the race ends", r.until(lambda: r.hublog.find(r"race \d+: the server exited"), 400, 1.0), "")
     m = r.until(lambda: a.log.find(r"ui: achievements: the message: .*", since[a.name]), 120, 0.5)
     a.shot("after_the_race")
     once, said = late(r, a, since[a.name])
@@ -170,17 +170,23 @@ def coop(r):
     for c in (r.a1, r.b1):
         nearly(r, c)
     since = {c.name: c.log.mark() for c in (r.a1, r.b1)}
-    r.server_env(world__SSX3_CTM_COOP_OFFER="0:900:1", world__SSX3_CTM_COOP_PASS_TEST="1500")
+    S.ride_together(r)
+    got = watch(r, r.a1, since[r.a1.name], 240, 1, "coop")
+    offer, passed = {"SSX3_CTM_COOP_OFFER": "0:900:1"}, {"SSX3_CTM_COOP_PASS_TEST": "1500"}
+    r.server_env(**{f"world__{k}": v for k, v in {**offer, **passed}.items()})
     for c in (r.a1, r.b1):
-        c.send("env SSX3_CTM_COOP_OFFER=0:900:1", "env SSX3_CTM_COOP_PASS_TEST=1500")
-    seg = S.ride_together(r)
+        c.send(*[f"env {k}={v}" for k, v in {**offer, **passed}.items()])
+    since = {c.name: c.log.mark() for c in (r.a1, r.b1)}
+    seg = S.go(r, r.a1, 0)                      # (Snow Jam's mountain has the challenges)
+    r.need("a part with Big Challenges", seg)
     log = r.server_log()
     if r.until(lambda: log.find(r"offered to rider 0 at tick"), 60):
         time.sleep(0.4)
         r.a1.send("press cross")
-    got = watch(r, r.a1, since[r.a1.name], 240, 2, "coop")
-    watch(r, r.b1, since[r.b1.name], 5, 2, "coop")
-    r.step("told in the ride", {"pocketful-of-snow", "dare-accepted"} <= set(got), ", ".join(got))
+    got += watch(r, r.a1, since[r.a1.name], 90, 1, "coop")
+    got_b = watch(r, r.b1, since[r.b1.name], 5, 1, "coop")
+    r.step("told in the ride, to both riders", {"pocketful-of-snow", "dare-accepted"} <= set(got)
+           and "dare-accepted" in got_b, ", ".join(got))
     stored = [m.group(0) for m in r.hublog.all(r"co-op commit \d+ \((interim|segment)\) stored")]
     os.kill(seg["pid"], signal.SIGKILL)
     r.note(f"  the race server (pid {seg['pid']}) killed; commits stored before: {len(stored)}")
