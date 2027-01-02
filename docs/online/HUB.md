@@ -6329,6 +6329,9 @@ removed run and `--xp-rebuild`, one way for all.
 - **An event counts** with the hands on for a third of it: `hands_ms` when the server writes it. Without it, the riding
   time (RANKED.md 12.2): a rider nobody touches is idle there since round R2 and counts for nothing; a stick held down
   all the way still counts until the new line is live.
+- **A Free Ride counts until the rider leaves** (round ACCHECK): Quit is how it ends, so the time up to it counts, and what the
+  bot rides after it doesn't. One that everybody left is ended after a minute (`GONE_S`, races.py).
+- **The level** in lobby rows and the queue is set with the profile's (`levels.level_write`), by a save or a void too.
 - **The career's** are read when it is saved, and kept: a new season's wipe takes none. `sudo ssx3-ops admin achievements
   set-back WHO UNIX` is for after a career was put back to an older save: what came since and is no longer in it goes.
   `achievements WHO` shows a rider's.
