@@ -172,6 +172,8 @@ def coop(r):
     since = {c.name: c.log.mark() for c in (r.a1, r.b1)}
     S.ride_together(r)
     got = watch(r, r.a1, since[r.a1.name], 240, 1, "coop")
+    watch(r, r.b1, since[r.b1.name], 5, 1, "coop")
+    time.sleep(3)                               # (read on both screens: one cut short comes again while loading)
     offer, passed = {"SSX3_CTM_COOP_OFFER": "0:900:1"}, {"SSX3_CTM_COOP_PASS_TEST": "1500"}
     r.server_env(**{f"world__{k}": v for k, v in {**offer, **passed}.items()})
     for c in (r.a1, r.b1):
