@@ -62,6 +62,7 @@ struct Shown {
     unsigned long long inNs, textNs, outNs;     ///< since when it slides in, its text fades in, it leaves (0: stays)
 };
 Shown sCard;
+float sCardTop;                     ///< its box's top edge in the 480 rows, as last drawn
 
 enum { kKeys = 64 };
 int sKeys[kKeys], sKeyAt, sKeyCount;            ///< the prompts sounded
@@ -186,6 +187,8 @@ void DrawCard(cOVStateHUD1P* h, const PcCard& c, float in, float text, const flo
     h->mBigRadioTextLinesNum = n;
     h->mBigRadioTextLineSongIndexMax = light;
     h->mBigRadioBkgdSize = t2Vector(w + 40.0f, ht + (buttons ? kButtonRow : 0.0f) + 28.0f);
+    if (!at)
+        sCardTop = (float)d.py - h->mBigRadioBkgdSize.y / sTeamGrMan->GetTVDisplayFormat()->mfTVYScale;
     h->mBigRadioBkgdAnimFrame = in;
     h->mBigRadioTextAnimFrame = text;
     h->renderBigRadio(defs, 1);
@@ -300,6 +303,11 @@ void PcCardAt(cOVStateHUD1P* h, const PcCard* c, float x, float y)
 int PcCardUp(void)
 {
     return sCard.on;
+}
+
+float PcCardTop(void)
+{
+    return sCard.on ? sCardTop / 480.0f : 1.0f;
 }
 
 void PcCardReset(void)

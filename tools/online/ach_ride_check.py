@@ -178,7 +178,7 @@ def coop(r):
     if r.until(lambda: log.find(r"offered to rider 0 at tick"), 60):
         time.sleep(0.4)
         r.a1.send("press cross")
-    got += watch(r, r.a1, since[r.a1.name], 90, 1, "coop")
+    got += watch(r, r.a1, since[r.a1.name], 90, 1 if got else 2, "coop")
     got_b = watch(r, r.b1, since[r.b1.name], 5, 1, "coop")
     r.step("told in the ride, to both riders", {"pocketful-of-snow", "dare-accepted"} <= set(got)
            and "dare-accepted" in got_b, ", ".join(got))

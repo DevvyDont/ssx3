@@ -201,6 +201,7 @@ const float kPromptY = 368.0f, kButtonsY = 384.0f;
 /// centred (about 59 game pixels each side of the centre, rows 20-35 of 448); under it the game puts its combo
 /// ("2X COMBO", rows 45-75: a first try there sat on it), the corners hold the place, the points and the uber meter.
 const float kEyeDx = 170.0f, kEyeY = 42.0f;
+const float kNewsFoot = 848.0f / 1080.0f;   ///< round ACLIVE: under achnews.cpp's line (kRideTop, kRideH)
 const float kHudIn = 19.0f;     ///< round ACLIVE: the HUD's left edge (45 units in), from pc/ui's safe area's (64)
 const float kHeadUp = 150.0f;   ///< the tag's anchor above the rider's position (world z units; on frames)
 const float kFigureUp = 30.0f;  ///< round N3K: the anchor above a cut-scene figure's head bone (world z units)
@@ -1429,13 +1430,13 @@ int sEyeHud;                    ///< round SV1: the HUD state drew since the las
 
 /**
  * Round ACLIVE: whether this frame may show what was earned in the ride (pc/hub/achnews.cpp): the own rider's, its HUD
- * drawn, riding: not in the countdown, past the line, paused, under a fade or with a card (a vote, a question) up.
+ * drawn, riding: not in the countdown, past the line, paused, under a fade or with a card that reaches up to its line.
  */
 static bool RideNews(const cGame* game, cAI* ai)
 {
     const cRider* me = LocalRider(ai);
     return me && ai->hasRaceStarted() && me->mFinishTime < 0.0f && s.finishTick < 0 && PcNetClientRacing()
-           && !cOVStateManager_pauseOverlayActive() && !PcCardUp() && !PcTableUp() && !PcNetMatchCardShown()
+           && !cOVStateManager_pauseOverlayActive() && PcCardTop() > kNewsFoot && !PcTableUp() && !PcNetMatchCardShown()
            && !ShownOther(ai, LocalRider(ai), PcRaceTick()) && PcNetTransitionAlpha() <= 0.0f
            && !(game->Replay && game->Replay->isPlayback()) && PcHubAchRideWaits();
 }

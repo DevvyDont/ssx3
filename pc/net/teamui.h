@@ -41,6 +41,8 @@ void PcCardFrame(cOVStateHUD1P* h, const PcCard* want);
 void PcCardAt(cOVStateHUD1P* h, const PcCard* c, float x, float y);
 /** 1 while a card stands at the radio's place (the speed and the radio wait). */
 int PcCardUp(void);
+/** Its top edge, of the picture's height (1: no card). */
+float PcCardTop(void);
 /** Forgets the card shown (a race's load); the prompts sounded stay (their keys are the segment's). */
 void PcCardReset(void);
 
