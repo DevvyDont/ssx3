@@ -110,6 +110,7 @@
 #include "main/gamemode.h"
 #include "main/gameviewman.h"
 #include "main/ssxapp.h"
+#include "replay/replay.h"
 #include "render/font.h"
 #include "render/graphicsman.h"
 #include "render/ps2graphicsman.h"
