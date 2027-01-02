@@ -84,7 +84,7 @@
 .ach-reward { display: inline-flex; align-items: center; gap: 8px; }
 .ach-reward__name { font: 600 15px/1.25 var(--font-body); color: var(--ink); }
 .ach-reward--title .ach-reward__name { color: var(--amber); }
-.ach-reward__kind { font-weight: 400; font-size: 14px; color: var(--muted); margin-right: 2px; }
+.ach-reward__kind { font-weight: 400; font-size: 14px; color: var(--muted); margin-right: 6px; }
 .ach-reward img { flex: none; display: block; }
 .ach-banner { object-fit: cover; }
 .ach-thumb { flex: none; box-sizing: border-box; width: 64px; height: 30px; border: 10px solid transparent; }
@@ -139,8 +139,9 @@
   .ach-row { grid-template-columns: 44px minmax(0, 1fr); padding: 12px; gap: 8px 12px; align-items: start; }
   .ach-row__gives, .ach-row__state { grid-column: 2; justify-content: flex-start; text-align: left; max-width: none; }
   .ach-row--all { grid-template-columns: minmax(0, 1fr); }
-  .ach-step { grid-template-columns: 24px auto minmax(0, 1fr) auto; }
-  .ach-step__goal:empty { display: none; }
+  .ach-step { grid-template-columns: 24px minmax(0, 1fr) auto; }
+  .ach-step__gives { grid-column: 2 / -1; grid-row: 2; }
+  .ach-step__gives:not(:has(*)) { display: none; }
   .ach-chosen { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .ach-sum--full { flex-direction: column; }
   .ach-sum--full .ach-sum__main { width: 100%; }
