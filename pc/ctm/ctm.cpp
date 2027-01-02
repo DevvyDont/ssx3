@@ -351,6 +351,63 @@ void Commit(int p, int kind, int tick, const char* why)
             now.stats - was.stats, DrawsOf(Base(p)) + sSim.draws[p]);
 }
 
+/**
+ * Round ACLIVE: the career as it is now beside the commits, for what it earns in the ride (docs/online/HUB.md 98), when
+ * something an achievement reads has changed: collectibles, challenges, places, feats, trophies. Not a commit: the count
+ * of those is simulation state, this is the writer's own, and the hub never stores it as the career.
+ */
+struct Now {
+    unsigned int print[kCareers];   ///< of what the career had when last looked at (0: not yet)
+    int next;                       ///< the segment tick of the next look
+} sNow;
+
+enum { kNowTicks = 30 };            ///< between two looks
+
+unsigned int NowPrint(const cBECharProfileDB* r)
+{
+    unsigned int h = 2166136261u;
+    const struct { const void* p; unsigned int n; } part[] = {
+        {r->mCollectibles, sizeof r->mCollectibles}, {r->mMissions, sizeof r->mMissions},
+        {&r->mVisitLocFlags, sizeof r->mVisitLocFlags}, {r->mCareerHighlights, sizeof r->mCareerHighlights},
+        {r->mAwardsReceived, sizeof r->mAwardsReceived}};
+    for (const auto& a : part)
+        for (unsigned int i = 0; i < a.n; i++)
+            h = (h ^ ((const unsigned char*)a.p)[i]) * 16777619u;
+    return h ? h : 1;
+}
+
+void NowWrite(int tick)
+{
+    if (tick < sNow.next)
+        return;
+    sNow.next = tick + kNowTicks;
+    for (int p = 0; p < kCareers; p++) {
+        if (sCfg.slot[p] < 0)
+            continue;
+        const unsigned int print = NowPrint(&cBELibrary_profileLib[p][sCfg.character[p]]);
+        const unsigned int was = sNow.print[p];
+        sNow.print[p] = print;
+        if (!was || was == print || PcCtmWorldRiderParked(sCfg.slot[p]))
+            continue;
+        PcCtmCareer& c = *(PcCtmCareer*)Heap((void**)&sCfg.now, sizeof(PcCtmCareer));
+        Current(p, &c);
+        PcCtmCommitInfo info;
+        memset(&info, 0, sizeof info);
+        info.kind = kPcCtmKindCommit;
+        info.seq = sSim.seq + 1;
+        info.tick = tick;
+        info.slot = sCfg.slot[p];
+        info.character = sCfg.character[p];
+        info.seed = sCfg.seed;
+        memcpy(info.base, Base(p).hash, kPcCtmHashBytes);
+        const unsigned int n = PcCtmFileBuild(&c, &info, sCfg.commit);
+        char path[kSaveFsPathMax + 64];
+        snprintf(path, sizeof path, "%s" SAVEFS_SEP "now-s%d.ssx3car", sCfg.out, sCfg.slot[p]);
+        if (SaveFsMkdirs(sCfg.out) == 0 && SaveFsWriteAtomic(path, sCfg.commit, n) == 0)
+            HostLog("feat", "career slot %d file %s", sCfg.slot[p], path);
+    }
+}
+
 /** S20: a commit only at a live tick: the replay records (no playback or preview holds profile 0's words). */
 int LiveTick(const cGame* game)
 {
@@ -644,6 +701,7 @@ extern "C" int PcCtmCheck(const PcRaceDesc* d, char* err, int errSize)
 extern "C" void PcCtmLoad(const PcRaceDesc* d)
 {
     memset(&sSim, 0, sizeof sSim);
+    memset(&sNow, 0, sizeof sNow);
     sCfg.on = 0;
     sCfg.ended = 0;
     sCfg.coop = 0;
@@ -787,6 +845,8 @@ extern "C" void PcCtmTickEnd(struct cGame* game)
             cBERewardInterface_awardUser(cBE_getInterface_Fv(cBE_getBE(), kBERewardInterface), 0, sCfg.character[0],
                                          sCfg.award[i][1]);
         }
+    if (sCfg.writer && PcNetSessionOn() && PcCtmWorldOn() && LiveTick(game) && !PcRollbackResimulating())
+        NowWrite(tick);
     if (tick < sSim.nextCommit)
         return;
     if (!LiveTick(game)) {                      // S20: deferred to the next live tick

@@ -18,6 +18,10 @@
 //
 // Bot time: a tick the server's bot drove counts for nothing. And what the bot began is not the player's: after the
 // bot, tricks, falls and resets count again from the first tick the rider is plainly on the ground.
+//
+// When the lines go out (round ACLIVE; docs/online/HUB.md 98): the hub tells a step in the ride, so what one may hang on
+// (the first uber, a monster trick, Touch Snow, a new top speed, points, a course reached) is written within a second,
+// the slow counts (air, rails, hours) with the line each minute.
 #include <stdio.h>
 #include <string.h>
 
@@ -44,8 +48,11 @@ namespace {
 
 enum {
     kRiders = 6,
-    kMinute = 3600              ///< the line's interval in ticks
+    kMinute = 3600,             ///< the line's interval in ticks
+    kSoon = 60,                 ///< the shortest time between a slot's lines
+    kPoints = 10000             ///< points worth a line (the steps are multiples of it)
 };
+const float kFast = 2778.0f;    ///< 100 km/h in cm/s: a new top speed from here on is worth a line
 const int kTopTicks = 60;       ///< a speed counts from a second on the snow: a landing brings the air's along
 const float kSnowSpeed = 1000.0f / 36.0f;   ///< 1 km/h in cm/s (cWipeoutControl::updateGround's "stopped")
 
@@ -58,6 +65,11 @@ struct Slot {
     unsigned int monsters;
     float topCms;
     int ridden;                 ///< ticks on the snow in a row
+    unsigned int ticks;         ///< the heat's so far for this slot, the bot's too
+    int score;                  ///< the most points its player had in the heat: none counted from the bot's first tick on
+    int botRode;
+    int told, toldTop, toldScore;   ///< in its last line: the steps' counts (News), the speed, the points
+    unsigned int toldAt;        ///< s.ticks at that line (0: none yet)
     // the last tick's state
     int have;                   ///< the rest is set
     float sumTick, airSec, railDist;
@@ -98,6 +110,27 @@ int Added(int now, int was, bool fresh)
 {
     const int d = fresh ? now : now - was;
     return d > 0 ? d : 0;
+}
+
+/** A number that changes when slot @p c has something new a step may hang on, beside its speed and points. */
+int News(const Slot& c)
+{
+    return (c.ubers > 0) + 2 * c.snow + (int)(c.monsters << 8);
+}
+
+/** Slot @p i 's line, with its counts so far. */
+void Line(int i)
+{
+    Slot& c = s.slot[i];
+    fprintf(stderr, "[feat] heat %d slot %d: hands_ms %u, air_ms %u, rail_cm %u, ubers %d, supers %d, monsters %X, "
+            "falls %d, resets %d, snow %d, top_cms %d, score %d, ms %u\n", s.heat, i,
+            (unsigned int)(c.hands.ticks * 1000ull / 60), (unsigned int)(c.airTicks * 1000ull / 60),
+            (unsigned int)c.railCm, c.ubers, c.supers, c.monsters, c.falls, c.resets, c.snow, (int)c.topCms, c.score,
+            (unsigned int)(c.ticks * 1000ull / 60));
+    c.told = News(c);
+    c.toldTop = (int)c.topCms;
+    c.toldScore = c.score;
+    c.toldAt = s.ticks;
 }
 
 void Keep(Slot& c, const cRiderMetrix* m)
@@ -168,6 +201,8 @@ extern "C" void PcNetFeatSlot(struct cGame* game, int slot, int rider, const PcN
         return;
     }
     PcNetHandsTick(&c.hands, pad, bot);
+    c.ticks++;
+    c.botRode |= bot != 0;
     const eControlState cs = r->getControlState();
     const bool ground = r->getMotionState() == MS_Ground && cs != CS_Wipeout && cs != CS_Reset;
     if (!c.have) {
@@ -180,6 +215,8 @@ extern "C" void PcNetFeatSlot(struct cGame* game, int slot, int rider, const PcN
     }
     const tRiderStats& t = m->Totals;
     const bool fresh = t.SumTick < c.sumTick;
+    if (!c.botRode && t.TotalPoints > c.score)
+        c.score = t.TotalPoints;
     if (bot) {
         c.foreign = 1;
         c.pending = 0;
@@ -262,10 +299,17 @@ extern "C" void PcNetFeatTick(int slots, int t)
             w.loc = loc;
             w.starts = starts;
             w.ticks = w.bot = 0;
+            s.slot[i].told = -1;        // (the line with it)
         }
     }
-    if (++s.ticks % kMinute == 0)
-        PcNetFeatLog(slots, 0);
+    s.ticks++;
+    for (int i = 0; i < slots && i < kNetMaxSlots; i++) {
+        const Slot& c = s.slot[i];
+        const bool news = c.told != News(c) || c.score / kPoints > c.toldScore / kPoints
+                          || (c.topCms >= kFast && (int)c.topCms > c.toldTop);
+        if (s.ticks % kMinute == 0 || (news && s.ticks - c.toldAt >= kSoon))
+            Line(i);
+    }
 }
 
 extern "C" void PcNetFeatLog(int slots, int last)
@@ -273,11 +317,6 @@ extern "C" void PcNetFeatLog(int slots, int last)
     if (!s.heat || s.closed || !s.ticks)
         return;
     s.closed = last;
-    for (int i = 0; i < slots && i < kNetMaxSlots; i++) {
-        const Slot& c = s.slot[i];
-        fprintf(stderr, "[feat] heat %d slot %d: hands_ms %u, air_ms %u, rail_cm %u, ubers %d, supers %d, monsters %X, "
-                "falls %d, resets %d, snow %d, top_cms %d\n", s.heat, i, (unsigned int)(c.hands.ticks * 1000ull / 60),
-                (unsigned int)(c.airTicks * 1000ull / 60), (unsigned int)c.railCm, c.ubers, c.supers, c.monsters,
-                c.falls, c.resets, c.snow, (int)c.topCms);
-    }
+    for (int i = 0; i < slots && i < kNetMaxSlots; i++)
+        Line(i);
 }

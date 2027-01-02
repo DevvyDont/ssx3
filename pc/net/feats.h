@@ -25,7 +25,8 @@ struct cRider;
  */
 void PcNetFeatSlot(struct cGame* game, int slot, int rider, const PcNetPad* pad, int bot, int over);
 
-/** The tick's end, after its slots: the way down in a Free Ride, the line once a minute. @p t the race tick. */
+/** The tick's end, after its slots: the way down in a Free Ride; the slots' lines, once a minute and within a second of
+ *  something an achievement may hang on. @p t the race tick. */
 void PcNetFeatTick(int slots, int t);
 
 /** A heat (the line's @p heat, 1 on) begins: every count from zero. Before its first PcNetFeatSlot. */
