@@ -161,9 +161,9 @@ def live_self_test():  # noqa: C901
         # 1. every kind: short of it nothing, then told in the ride; the player quits; the hub stops; a rebuild
         kinds = {k for k, (_, keys) in achievements.RULES.items()
                  if keys & {"ubers", "snow", "monsters", "top", "best-score", "air", "rail", "freeride", "freeride-at",
-                            "long", "beat-gold"}}
+                            "long"}}
         check(f"each kind a ride gives has a case ({sorted(kinds ^ {c[0][0] for c in CASES})})",
-              kinds - {c[0][0] for c in CASES} == {"raise-the-bar"})
+              kinds == {c[0][0] for c in CASES})
         for want, ev, loc, short, there in CASES:
             a, what = rider(), f"{want[0]} {want[1]}"
             r = ride([a], ev, loc)
@@ -272,10 +272,9 @@ def live_self_test():  # noqa: C901
         with records.RECORDS.mu, records.RECORDS.tx():
             achievement_store.state_write(records.RECORDS.db, a.id, {"beat-gold": [6, 7]}, "0|0|0", clock[0])
         r.live = achievement_live.of_race(r)
-        says(r, line(score=300000))
-        check("the gold score itself is not beaten", ("raise-the-bar", 1) not in steps(a))
-        says(r, line(score=300010))
-        check("raise-the-bar: beaten in the ride", ("raise-the-bar", 1) in steps(a))
+        says(r, line(score=900000))
+        check("a gold score is beaten by the heat's result, not in the ride", ("seven-figures", 2) in steps(a)
+              and ("raise-the-bar", 1) not in steps(a))
         # 5. a game from before the round: its events wait for the end, as before
         a = rider(features=())
         r = ride([a])

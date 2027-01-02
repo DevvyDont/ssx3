@@ -117,11 +117,8 @@ def live_facts(race, feats):
     if ev == "race":
         out.append(("max", "top", max(f.get("top_cms", 0) for f in rows.values())))
     if ev not in records.TIME_EVENTS:
-        best = max(f.get("score", 0) for f in rows.values())
-        out.append(("max", "best-score", best))
-        if ssx3 and best > GOLD_SCORES.get(loc, best):
-            out.append(("set", "beat-gold", loc))
-    return out
+        out.append(("max", "best-score", max(f.get("score", 0) for f in rows.values())))
+    return out                                  # (gold beaten is the heat's result: a clock run out makes it 0)
 
 
 def beyond(facts, before):
