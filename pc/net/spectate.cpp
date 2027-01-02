@@ -143,6 +143,9 @@
 #include "../ctm/world.h"
 
 extern "C" const char* PcHubMarkOver(const char* name);     // pc/hub/hubach.cpp
+extern "C" int PcNetClientRacing(void);                     // pc/net/netgame.cpp
+extern "C" int PcHubAchRideWaits(void);                     // pc/hub/achnews.cpp
+extern "C" void PcHubAchRideDraw(float left);
 
 extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's (as race.cpp)
 extern "C" int atoi(const char* s);
@@ -197,6 +200,7 @@ const float kPromptY = 368.0f, kButtonsY = 384.0f;
 /// centred (about 59 game pixels each side of the centre, rows 20-35 of 448); under it the game puts its combo
 /// ("2X COMBO", rows 45-75: a first try there sat on it), the corners hold the place, the points and the uber meter.
 const float kEyeDx = 170.0f, kEyeY = 42.0f;
+const float kHudIn = 19.0f;     ///< round ACLIVE: the HUD's left edge (45 units in), from pc/ui's safe area's (64)
 const float kHeadUp = 150.0f;   ///< the tag's anchor above the rider's position (world z units; on frames)
 const float kFigureUp = 30.0f;  ///< round N3K: the anchor above a cut-scene figure's head bone (world z units)
 const float kTagScale = 0.42f;  ///< the tag's size at 100%, of the pop-out element's
@@ -1422,13 +1426,27 @@ namespace {
 int sEyeHud;                    ///< round SV1: the HUD state drew since the last game_render_top
 } // namespace
 
+/**
+ * Round ACLIVE: whether this frame may show what was earned in the ride (pc/hub/achnews.cpp): the own rider's, its HUD
+ * drawn, riding: not in the countdown, past the line, paused, under a fade or with a card (a vote, a question) up.
+ */
+static bool RideNews(const cGame* game, cAI* ai)
+{
+    const cRider* me = LocalRider(ai);
+    return me && ai->hasRaceStarted() && me->mFinishTime < 0.0f && s.finishTick < 0 && PcNetClientRacing()
+           && !cOVStateManager_pauseOverlayActive() && !PcCardUp() && !PcTableUp() && !PcNetMatchCardShown()
+           && !ShownOther(ai, LocalRider(ai), PcRaceTick()) && PcNetTransitionAlpha() <= 0.0f
+           && !(game->Replay && game->Replay->isPlayback()) && PcHubAchRideWaits();
+}
+
 extern "C" void PcNetWatchersDraw(void)
 {
     const int hud = sEyeHud;
     sEyeHud = 0;
     cGame* game;
     cAI* ai;
-    const int n = hud && !PcRaceSpectator() && !PcReplayViewOn() && RaceShown(game, ai) ? PcNetWatchers() : 0;
+    const bool own = hud && !PcRaceSpectator() && !PcReplayViewOn() && RaceShown(game, ai);
+    const int n = own ? PcNetWatchers() : 0;
     static int shown = -1;
     if (hud && n != shown && (n > 0 || shown > 0)) {
         if (n > 0)
@@ -1438,6 +1456,12 @@ extern "C" void PcNetWatchersDraw(void)
     }
     if (hud)
         shown = n;
+    const bool news = own && !cRenderToggles_m_DisableHUD && RideNews(game, ai);
+    if (news && n <= 0) {
+        PcUiBegin();
+        PcHubAchRideDraw(PcUiSafe().x - kHudIn);
+        PcUiEnd();
+    }
     if (n <= 0 || cRenderToggles_m_DisableHUD)
         return;
     // a dark chip (it reads over snow) with an eye (a ringed pill and its iris) and the count, right of the race
@@ -1452,6 +1476,8 @@ extern "C" void PcNetWatchersDraw(void)
     PcUiBox(eye, 0, 0, false, 12.0f, kPcUiWhite, 3.5f);
     PcUiCircle(eye.x + 23.0f, eye.y + 12.0f, 7.5f, kPcUiWhite, 0, 0.0f);
     PcUiText(eye.x + 46.0f + 10.0f, chip.y + 0.5f * (h - ts), ts, kPcUiWhite, num, kPcUiBold);
+    if (news)
+        PcHubAchRideDraw(PcUiSafe().x - kHudIn);
     PcUiEnd();
 }
 

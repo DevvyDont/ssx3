@@ -1340,6 +1340,8 @@ struct PcHubBackend {
     virtual const char* name() const = 0;
     /** Takes a request; never blocks (an Http back end queues it for its worker thread). */
     virtual void send(const PcHubRequest& req) = 0;
+    /** Round ACLIVE: the steps earned in the ride under way, once, without a pump (any frame). @return whether any */
+    virtual bool achRide(PcHubAchNews* out) { (void)out; return false; }
     /** Advances to @p nowMs (the client's clock) and gives @p out what is due. Main thread, once a frame. */
     virtual void pump(unsigned int nowMs, PcHubSink& out) = 0;
     /**
@@ -1820,6 +1822,8 @@ int PcHubProfileWear(int kind, const char* id);
 int PcHubProfileShowAch(const int* ach, int count);
 /** Round ACGAME: POST /v1/me/achievements/seen: the player was told of @p items. */
 int PcHubAchSeen(const PcHubAchItem* items, int count);
+/** Round ACLIVE: PcHubBackend::achRide (pc/hub/achnews.cpp). */
+bool PcHubAchRideNews(PcHubAchNews* out);
 /** A ranked search on @p ladder (PcHubLadder); @p duo a partner's name (0 / "": alone; RANKED.md 13.2). */
 int PcHubRankedStart(int ladder, const char* duo);
 /**

@@ -2,10 +2,15 @@
 //
 // The hub sends the steps earned and not told yet (achievements.new: after an event's results, between two parts of a
 // career, at the sign-in). They wait here until a screen that may show them draws: the hub's pages, the lobby with the
-// last match, the career's page, a loading screen; never a ride. One to three are a card each (sign, name, what was done,
+// last match, the career's page, a loading screen. One to three are a card each (sign, name, what was done,
 // XP, reward), more are one line, those of the history one card. The sound plays once a message. After kSeenMs on the
 // screen the hub is told (POST .../seen) and doesn't send them again; a game closed before that gets them at its next
 // start. A message cut short before that (a load that ended) comes again on the next screen.
+//
+// In the ride (round ACLIVE; HUB.md section 98): what the hub says was earned in the ride under way is one short line
+// over the HUD's left edge, between the progress bar and the speed: sign, name, XP. One at a time, kRideMs each, on a
+// thin dark plate; no sound (the game's own for the trick or the snowflake is playing just then). Only on a frame that
+// draws the rider's own HUD (pc/net/spectate.cpp decides); what the ride could not show waits for the next screen.
 #include <stdio.h>
 #include <string.h>
 
@@ -19,6 +24,8 @@
 namespace {
 
 const float kInMs = 260.0f, kOutMs = 260.0f, kUpMs = 5200.0f, kEachMs = 1300.0f, kSeenMs = 1500.0f;
+const float kRideMs = 3000.0f, kRideInMs = 180.0f, kRideOutMs = 320.0f, kRideGapMs = 500.0f;
+const float kRideTop = 798.0f, kRideH = 46.0f;      ///< (the HUD's percentage ends at 783; a card begins at 855)
 enum { kCards = 3, kChallengePatch = 16, kNoneShown = -1, kFresh = 0, kHistory = 1 };
 
 struct News {
@@ -32,6 +39,15 @@ struct News {
     bool seen, sounded;
 };
 News gN = {{}, {}, {}, kNoneShown, 0.0f, 0, 0, false, false};
+
+/** The ride's message (round ACLIVE). */
+struct Ride {
+    PcHubAchNews wait, up;      ///< not shown yet; the steps of the one achievement on the screen (count 0: none)
+    float ms;
+    unsigned long long lastNs;
+    bool seen, told;            ///< told: PcHubAchRideTold's
+};
+Ride gR;
 
 /** One achievement's line in a message: its highest step and the XP of all its steps in it. */
 struct Entry {
@@ -93,6 +109,43 @@ void RewardLine(const Entry& e, float x, float y, float right, float a)
             return;
         x += PcUiText(x, y, 20.0f, PcUiAlpha(kPcUiAmber, a), t, kPcUiBold) + 22.0f;
     }
+}
+
+/** The steps of @p n's first achievement out of it, into @p one. */
+void TakeFirst(PcHubAchNews& n, PcHubAchNews& one)
+{
+    const int ach = n.items[0].ach;
+    int k = 0;
+    one.count = 0;
+    for (int i = 0; i < n.count; i++) {
+        if (n.items[i].ach == ach)
+            one.items[one.count++] = n.items[i];
+        else
+            n.items[k++] = n.items[i];
+    }
+    n.count = k;
+}
+
+/** The hub has to hear that @p n was told, and this game not to tell it again. */
+void Told(const PcHubAchNews& n)
+{
+    for (int i = 0; i < n.count; i++)
+        gN.told[n.items[i].ach][n.items[i].step] = true;
+    PcHubAchSeen(n.items, n.count);
+}
+
+/** What the last ride could not show, to the menus' message. */
+void RideOver(void)
+{
+    PcHubAchNews n;
+    if (PcHubAchRideNews(&n))
+        PcHubAchNewsAdd(n);
+    PcHubAchNews up = gR.up, wait = gR.wait;
+    gR.up.count = gR.wait.count = 0;
+    if (up.count && !gR.seen)
+        PcHubAchNewsAdd(up);
+    if (wait.count)
+        PcHubAchNewsAdd(wait);
 }
 
 void Plate(const PcUiRect& r, float a)
@@ -186,10 +239,83 @@ void PcHubAchNewsClear(void)
 {
     memset(&gN, 0, sizeof gN);
     gN.kind = kNoneShown;
+    PcHubAchNews n;
+    PcHubAchRideNews(&n);
+    memset(&gR, 0, sizeof gR);
+}
+
+extern "C" int PcHubAchRideWaits(void)
+{
+    PcHubAchNews n;
+    if (PcHubAchRideNews(&n)) {
+        HostLog("hub", "achievements: %d new in the ride", n.count);
+        for (int i = 0; i < n.count; i++) {
+            const PcHubAchItem& x = n.items[i];
+            if (x.ach < kPcHubAchMax + kPcHubAchSpecialMax && x.step <= kPcHubAchStepsMax && !gN.told[x.ach][x.step]
+                && gR.wait.count < kPcHubAchNewsMax)
+                gR.wait.items[gR.wait.count++] = x;
+        }
+    }
+    return gR.up.count || gR.wait.count;
+}
+
+extern "C" void PcHubAchRideDraw(float left)
+{
+    const unsigned long long ns = HostMonotonicNs();
+    const float dt = (float)((ns - gR.lastNs) / 1e6);
+    gR.lastNs = ns;
+    if (gR.up.count && dt > 1500.0f && gR.seen)         // (a pause or a fade between: read already)
+        gR.up.count = 0;
+    else if (dt > 1500.0f)
+        gR.ms = 0.0f;
+    if (!gR.up.count) {
+        if (!gR.wait.count)
+            return;
+        TakeFirst(gR.wait, gR.up);
+        gR.ms = 0.0f;
+        gR.seen = false;
+        HostLog("hub", "ui: achievements: in the ride: %s", PcHubAchId(gR.up.items[0].ach));
+    }
+    gR.ms += gR.ms > 0.0f ? (dt > 100.0f ? 100.0f : dt) : 1.0f;
+    if (!gR.seen && gR.ms >= kSeenMs) {
+        gR.seen = gR.told = true;
+        Told(gR.up);
+    }
+    if (gR.ms >= kRideMs) {
+        if (gR.ms >= kRideMs + kRideGapMs)
+            gR.up.count = 0;
+        return;
+    }
+    float a = gR.ms / kRideInMs;
+    a = a > 1.0f ? 1.0f : a;
+    if (kRideMs - gR.ms < kRideOutMs)
+        a = (kRideMs - gR.ms) / kRideOutMs;
+    Entry e[kPcHubAchNewsMax];
+    Entries(gR.up, e);
+    char xp[24];
+    const char* name = PcHubAchName(e[0].ach);
+    Xp(e[0].xp, xp, sizeof xp);
+    const float size = 23.0f, nw = PcUiTextWidth(size, name), xw = PcUiTextWidth(size, xp);
+    const float ty = kRideTop + 0.5f * (kRideH - size) - 1.0f;
+    const PcUiRect plate = {left, kRideTop, 8.0f + 34.0f + 10.0f + nw + 16.0f + xw + 16.0f, kRideH};
+    PcUiBox(plate, PcUiAlpha(0x8C201006u, a), PcUiAlpha(0x8C201006u, a), false, 8.0f, 0, 0.0f);
+    const PcUiRect sign = {left + 8.0f, kRideTop + 6.0f, 34.0f, 34.0f};
+    Sign(e[0], sign, a);
+    const float x = sign.x + sign.w + 10.0f;
+    PcUiText(x, ty, size, PcUiAlpha(kPcUiWhite, 0.92f * a), name, 0);
+    PcUiText(x + nw + 16.0f, ty, size, PcUiAlpha(kPcUiLime, 0.85f * a), xp, 0);
+}
+
+bool PcHubAchRideTold(void)
+{
+    const bool told = gR.told;
+    gR.told = false;
+    return told;
 }
 
 void PcHubAchNewsDraw(bool frontEnd)
 {
+    RideOver();
     if (gN.kind == kNoneShown)
         Next();
     if (gN.kind == kNoneShown)
@@ -223,9 +349,7 @@ void PcHubAchNewsDraw(bool frontEnd)
     }
     if (!gN.seen && gN.ms >= kSeenMs) {
         gN.seen = true;
-        for (int i = 0; i < gN.up.count; i++)
-            gN.told[gN.up.items[i].ach][gN.up.items[i].step] = true;
-        PcHubAchSeen(gN.up.items, gN.up.count);
+        Told(gN.up);
     }
     float a = gN.ms / kInMs;
     a = a > 1.0f ? 1.0f : a;

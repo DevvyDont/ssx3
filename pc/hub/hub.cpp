@@ -1899,6 +1899,8 @@ void PcHubUpdate(void)
     PcHubRaceFrame();                       // round H2: the hand-off to pc/net, while one runs
     PcHubWatchFrame();                      // round RP3: a replay's watch (the download, the view's start)
     TracksSend(c);
+    if (PcHubAchRideTold())                 // round ACLIVE: steps told in a ride since: the profile has them
+        PcHubProfileFetch(0, true);
     ToastPump(c);                           // round R3: the toast queue
     TestStep();
 }
@@ -2491,6 +2493,11 @@ int PcHubProfileShowAch(const int* ach, int count)
         r.ach[i].ach = (short)ach[i];
     HostLog("hub", "profile: prefs: %d achievement(s) shown", r.achCount);
     return Send(r);
+}
+
+bool PcHubAchRideNews(PcHubAchNews* out)
+{
+    return gMade && Get().backend->achRide(out);     // (a race without the hub starts none)
 }
 
 int PcHubAchSeen(const PcHubAchItem* items, int count)

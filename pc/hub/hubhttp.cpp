@@ -354,7 +354,7 @@ struct Conn {
             snprintf(data, sizeof data, "X-SSX3-Data: %08x\r\n", gDataHash);   // round H3: TOKENS.md 5's check
         // (round TV2, HUB.md 63.1: the capability; a match votes only when every human's client sends it)
         snprintf(headers, sizeof headers, "X-SSX3-Build: %s\r\n"
-                 "X-SSX3-Features: trackvote, spectate, packkinds\r\n%s%s%s%s%s%s",
+                 "X-SSX3-Features: trackvote, spectate, packkinds, achlive\r\n%s%s%s%s%s%s",
                  SSX3_BUILD_REV, data,
                  auth[0] ? "Authorization: Bearer " : "", auth, auth[0] ? "\r\n" : "",
                  body ? "Content-Type: application/json\r\n" : "", extra ? extra : "");
@@ -615,6 +615,10 @@ struct HttpBackend : public PcHubBackend {
     PcHubSocial* socialOut;         ///< pump()'s copy (main thread)
     PcHubParty* partyOut;
     bool socialFresh, socialMarked, partyFresh, partyMarked;
+    /** Round ACLIVE: steps earned in the ride under way, outside the ring: nothing pumps it during a ride, and what it
+     *  holds must wait for the ride's end. Under mu; rideWaits without it. */
+    PcHubAchNews rideNews;
+    int rideWaits;
     bool socialOn;                  ///< the last status named "social" (the stream's open fetches friends and party)
     /**
      * Round VC: the vote handed on once (voteOnce). The hub answers your vote call with the ballot and sends the same
@@ -633,6 +637,8 @@ struct HttpBackend : public PcHubBackend {
           voteEvents(0), voteEventMatch(0), voteEventMine(-1), voteCallFrom(0)
     {
         memset(&voteLast, 0, sizeof voteLast);
+        memset(&rideNews, 0, sizeof rideNews);
+        rideWaits = 0;
         // round AH: an optional scheme (https://: TLS, port 443 by default), host[:port], a trailing path ignored
         const char* at = address ? address : "";
         secure = !strncmp(at, "https://", 8);
@@ -759,6 +765,17 @@ struct HttpBackend : public PcHubBackend {
         pthread_mutex_unlock(&mu);
     }
 
+    virtual bool achRide(PcHubAchNews* out)
+    {
+        if (!__atomic_load_n(&rideWaits, __ATOMIC_ACQUIRE))
+            return false;
+        pthread_mutex_lock(&mu);
+        *out = rideNews;
+        rideNews.count = 0;
+        __atomic_store_n(&rideWaits, 0, __ATOMIC_RELEASE);
+        pthread_mutex_unlock(&mu);
+        return out->count > 0;
+    }
     virtual void pump(unsigned int nowMs, PcHubSink& out)
     {
         (void)nowMs;
@@ -933,11 +950,12 @@ struct HttpBackend : public PcHubBackend {
         return v < 0.0 ? 0 : v > 2e9 ? 2000000000 : (int)v;
     }
     /** Round ACGAME: achievements.new {items: [{id, step, xp}], history}; an id this build doesn't know is left for a
-     *  later one (never told here, so never marked seen). Under mu. */
+     *  later one (never told here, so never marked seen). Round ACLIVE: `ride`: earned in the ride under way. Under
+     *  mu. */
     void achNews(const Doc& d)
     {
-        Item& it = push(Item::kAchNews);
-        PcHubAchNews& w = it.u.achNews;
+        const bool ride = d.flag(0, "ride");
+        PcHubAchNews& w = ride ? rideNews : push(Item::kAchNews).u.achNews;
         w.history = d.flag(0, "history");
         for (int c = d.at(d.get(0, "items"), 0); c >= 0 && w.count < kPcHubAchNewsMax; c = d.n[c].next) {
             char id[40];
@@ -948,6 +966,8 @@ struct HttpBackend : public PcHubBackend {
             x.xp = d.num(c, "xp", 0);
             w.count += x.ach >= 0 && x.step > 0;
         }
+        if (ride)
+            __atomic_store_n(&rideWaits, 1, __ATOMIC_RELEASE);
     }
     void member(const Doc& d, int o, PcHubMember* m)
     {

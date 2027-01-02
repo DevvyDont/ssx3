@@ -146,6 +146,15 @@ float PcHubAchShown(const PcHubProfile& p, float x, float y, float w, float in);
 
 // ---- the message (pc/hub/achnews.cpp) ----
 
+/**
+ * Round ACLIVE: what was earned in the ride under way, in the ride (pc/net/spectate.cpp, once a frame, main thread).
+ * @return 1 when a small message waits or is up: PcHubAchRideDraw then draws it between PcUiBegin and PcUiEnd, its
+ *         left edge the HUD's (@p left). What no frame could show comes with the next screen's message.
+ */
+extern "C" int PcHubAchRideWaits(void);
+extern "C" void PcHubAchRideDraw(float left);
+/** 1 once after a ride told a step. */
+bool PcHubAchRideTold(void);
 /** achievements.new came (the client, main thread). */
 void PcHubAchNewsAdd(const PcHubAchNews& n);
 /** Signed out, or another account: nothing waits. */
